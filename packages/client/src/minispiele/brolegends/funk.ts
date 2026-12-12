@@ -20,15 +20,17 @@
  */
 
 import { rechneSicht } from './kern/blick';
-import { faehigkeit } from './kern/faehigkeiten';
-import { E, type Ereignis, type Feld, type FeldArt, type Geschoss, type GeschossArt, type Held, type Mauer, type Posten, type Vasall, type VasallTyp, type Welt, type Zielangabe, RUTSCH_DAUER, RUTSCH_TEMPO, VASALL, heldReichweite, heldTempo, kaufe, kaufePosten, lerne, loese, stellePosten, rutschLenken, weite, wirke, wurfBereit } from './kern/welt';
+import { PLAETZE, faehigkeit } from './kern/faehigkeiten';
+import { TASCHE } from './kern/laden';
+import { E, type Ereignis, type Feld, type FeldArt, type Geschoss, type GeschossArt, type Held, type Mauer, type Posten, type Vasall, type VasallTyp, type Welt, type Zielangabe, RUTSCH_DAUER, RUTSCH_TEMPO, VASALL, heldReichweite, heldTempo, kaufe, kaufePosten, lerne, loese, setzeChampion, sprungOrt, stellePosten, strudelZug, rutschLenken, verkaufe, weite, wirke, wurfBereit } from './kern/welt';
 
 /** So oft funkt ein Gerät (je Sekunde). */
 const FUNK_HZ = 15;
 /** Obergrenze der Zahlen in einem Funk (server/src/realtime/gateway.ts, BROLEGENDS_WERTE). */
 export const WERTE_MAX = 800;
 const KOPF = 8;
-const HELD_WERTE = 49;
+/** Je Champion: 9 Grundwerte, Champion, 4 Ränge, 4 Abklingzeiten, 22 Zustände und Uhren, 6 Taschenplätze, 4 weitere (siehe `packeHeld`). */
+const HELD_WERTE = 50;
 const POSTEN_WERTE = 6;
 const POSTEN_MAX = 8;
 const MAUER_WERTE = 9;
@@ -43,8 +45,9 @@ const FELDER_MAX = 8;
 const EREIGNISSE_JE_FUNK = 8;
 
 const TYPEN: readonly VasallTyp[] = ['nah', 'fern', 'belagerer'];
-const GESCHOSSARTEN: readonly GeschossArt[] = ['ball', 'pfeil', 'kugel', 'zapfen', 'fisch', 'lawine', 'schnee', 'harpune'];
-const FELDARTEN: readonly FeldArt[] = ['feuer', 'brocken', 'anker', 'wirbel'];
+// Neue Arten immer hinten anhängen: Die Stelle in der Liste ist die Zahl im Funk.
+const GESCHOSSARTEN: readonly GeschossArt[] = ['ball', 'pfeil', 'kugel', 'zapfen', 'fisch', 'lawine', 'schnee', 'harpune', 'haken'];
+const FELDARTEN: readonly FeldArt[] = ['feuer', 'brocken', 'anker', 'wirbel', 'strudel'];
 
 const r1 = (v: number): number => Math.round(v * 10) / 10;
 const r2 = (v: number): number => Math.round(v * 100) / 100;
@@ -64,11 +67,9 @@ function packeHeld(h: Held, aus: number[]): void {
     h.stufe,
     r1(h.xp),
     h.punkte,
-    ...h.wahl,
-    ...h.rang,
-    r1(h.abkling[0]),
-    r1(h.abkling[1]),
-    r1(h.abkling[2]),
+    h.champion,
+    ...Array.from({ length: PLAETZE }, (_, p) => h.rang[p] ?? 0),
+    ...Array.from({ length: PLAETZE }, (_, p) => r1(h.abkling[p] ?? 0)),
     h.kills,
     h.tode,
     r1(h.wiederUhr),
@@ -88,13 +89,14 @@ function packeHeld(h: Held, aus: number[]): void {
     r1(h.gefroren),
     r1(h.brennt),
     Math.floor(h.muenzen),
-    ...h.waren,
+    ...Array.from({ length: TASCHE }, (_, p) => h.tasche[p] ?? -1),
     r1(h.stumm),
     r1(h.schwach),
     r1(h.wurzel),
     r1(h.wund),
     r1(h.bann),
     h.posten,
+    r1(h.eile),
   );
 }
 
@@ -163,9 +165,10 @@ function entpackeHeld(h: Held, d: readonly number[], i: number, eigener: boolean
   h.stufe = d[i + 6]!;
   h.xp = d[i + 7]!;
   h.punkte = d[i + 8]!;
-  h.wahl = [d[i + 9]!, d[i + 10]!, d[i + 11]!];
-  h.rang = [d[i + 12]!, d[i + 13]!, d[i + 14]!];
-  h.abkling = [d[i + 15]!, d[i + 16]!, d[i + 17]!];
+  // Der Champion steht schon aus der Sicht des Moduls fest; der Funk des Gastgebers hat das letzte Wort.
+  if (h.champion !== d[i + 9]) setzeChampion(h, d[i + 9]!);
+  h.rang = [d[i + 10]!, d[i + 11]!, d[i + 12]!, d[i + 13]!];
+  h.abkling = [d[i + 14]!, d[i + 15]!, d[i + 16]!, d[i + 17]!];
   h.kills = d[i + 18]!;
   h.tode = d[i + 19]!;
   h.wiederUhr = d[i + 20]!;
@@ -184,13 +187,14 @@ function entpackeHeld(h: Held, d: readonly number[], i: number, eigener: boolean
   h.gefroren = d[i + 34]!;
   h.brennt = d[i + 35]!;
   h.muenzen = d[i + 36]!;
-  h.waren = [d[i + 37]!, d[i + 38]!, d[i + 39]!, d[i + 40]!, d[i + 41]!, d[i + 42]!];
+  h.tasche = [d[i + 37]!, d[i + 38]!, d[i + 39]!, d[i + 40]!, d[i + 41]!, d[i + 42]!];
   h.stumm = d[i + 43]!;
   h.schwach = d[i + 44]!;
   h.wurzel = d[i + 45]!;
   h.wund = d[i + 46]!;
   h.bann = d[i + 47]!;
   h.posten = d[i + 48]!;
+  h.eile = d[i + 49]!;
 }
 
 /** Einen Funk des Gastgebers in die gespiegelte Welt schreiben. Unpassende Länge wird verworfen. */
@@ -333,7 +337,7 @@ export function spiegelSchritt(w: Welt, s: Spiegel, ich: number, dt: number): vo
   for (const h of w.helden) {
     h.schlag = Math.max(0, h.schlag - dt);
     h.treffer = Math.max(0, h.treffer - dt);
-    for (let i = 0; i < 3; i += 1) h.abkling[i as 0 | 1 | 2] = Math.max(0, h.abkling[i]! - dt);
+    for (let i = 0; i < PLAETZE; i += 1) h.abkling[i] = Math.max(0, h.abkling[i]! - dt);
     if (h.sitz !== ich) gleite(h);
   }
   for (const v of w.vasallen) {
@@ -364,7 +368,10 @@ export function spiegelSchritt(w: Welt, s: Spiegel, ich: number, dt: number): vo
   // Der eigene Pinguin: dieselben Regeln wie im Kern (heldSchritt), nur ohne Schaden und Angriff.
   const h = w.helden[ich]!;
   h.bewegt = false;
-  if (h.tot || h.betaeubt > 0) return;
+  if (h.tot) return;
+  // Der Mahlstrom des Gegners zieht zur Mitte — auch Betäubte. Beim Gastgeber tut das der Kern (felderSchritt).
+  for (const f of w.felder) if (f.art === 'strudel' && f.team !== h.team) strudelZug(w, f, h, dt, true);
+  if (h.betaeubt > 0) return;
   if (h.rutschUhr > 0) {
     h.rutschUhr = Math.max(0, h.rutschUhr - dt);
     rutschLenken(h, dt);
@@ -381,7 +388,7 @@ export function spiegelSchritt(w: Welt, s: Spiegel, ich: number, dt: number): vo
   const n = Math.hypot(e.bx, e.bz);
   const tempo = heldTempo(h) * (h.langsam > 0 ? 0.6 : 1);
   const ziel = h.ziel >= 0 ? [...w.helden, ...w.vasallen, ...w.monster, ...w.tuerme, ...w.nexus, ...w.mauern].find((x) => x.id === h.ziel) : undefined;
-  const zuWeit = !!ziel && weite(h.x, h.z, ziel) > heldReichweite();
+  const zuWeit = !!ziel && weite(h.x, h.z, ziel) > heldReichweite(h);
   if (h.wurzel > 0) {
     // Festgefroren: nur drehen.
     if (ziel) h.rich = Math.atan2(ziel.x - h.x, ziel.z - h.z);
@@ -413,13 +420,13 @@ export interface Anschluss {
 }
 
 /** Befehle des Gasts im Ereignisfeld. */
-const BEFEHL = { wirke: 1, lerne: 2, kaufe: 3, kaufePosten: 4, stellePosten: 5 } as const;
+const BEFEHL = { wirke: 1, lerne: 2, kaufe: 3, kaufePosten: 4, stellePosten: 5, verkaufe: 6 } as const;
 
 /** Was der Gastgeber je Gast verwahrt. */
 interface Gastzustand {
   /** Zuletzt gefunkter Ort des Gasts — der Pinguin gleitet dorthin, statt fünfzehnmal je Sekunde zu springen. */
   soll: { x: number; z: number; bewegt: boolean } | null;
-  /** Nach einem Rücksprung (Eisloch) kurz keine Orte vom Gast annehmen: Unterwegs sind noch Funksprüche vom alten Ort. */
+  /** Nach einem Sprung (Eisloch, Bambussprung) kurz keine Orte vom Gast annehmen: Unterwegs sind noch Funksprüche vom alten Ort. */
   ortSperre: number;
 }
 
@@ -457,13 +464,16 @@ export class Gastgeber {
           h.x = g.soll.x;
           h.z = g.soll.z;
         }
-        const anker = h.ankerUhr > 0;
-        if (wirke(w, h, b[1]!, { x: b[2]!, z: b[3]!, id: b[4]! }) && anker && h.ankerUhr <= 0) {
+        const vonX = h.x;
+        const vonZ = h.z;
+        // Hat der Wurf den Champion versetzt (Rücksprung ins Eisloch, Bambussprung), gilt ab jetzt dieser Ort.
+        if (wirke(w, h, b[1]!, { x: b[2]!, z: b[3]!, id: b[4]! }) && Math.abs(h.x - vonX) + Math.abs(h.z - vonZ) > 0.5) {
           g.soll = { x: h.x, z: h.z, bewegt: false };
           g.ortSperre = 0.3;
         }
-      } else if (b[0] === BEFEHL.lerne) lerne(w, h, b[1]!, b[2]!);
+      } else if (b[0] === BEFEHL.lerne) lerne(w, h, b[1]!);
       else if (b[0] === BEFEHL.kaufe) kaufe(w, h, b[1]!);
+      else if (b[0] === BEFEHL.verkaufe) verkaufe(w, h, b[1]!);
       else if (b[0] === BEFEHL.kaufePosten) kaufePosten(w, h);
       else if (b[0] === BEFEHL.stellePosten) {
         if (g.soll && !h.tot) {
@@ -547,8 +557,8 @@ export class Gast {
         loese(w, h, true);
         continue;
       }
-      // Zurück ins Eisloch gesprungen: Der Ort des Gastgebers gilt (meist ist dieses Gerät schon dort).
-      if (neu.art === E.versetzt && neu.a === this.ich) {
+      // Zurück ins Eisloch oder mit dem Bambusstab gesprungen: Der Ort des Gastgebers gilt (meist ist dieses Gerät schon dort).
+      if ((neu.art === E.versetzt || neu.art === E.sprung) && neu.a === this.ich) {
         h.x = neu.x;
         h.z = neu.z;
       }
@@ -563,7 +573,7 @@ export class Gast {
 
   wirke(w: Welt, platz: number, ziel: Zielangabe): void {
     const h = w.helden[this.ich]!;
-    const f = faehigkeit(platz, h.wahl[platz]!);
+    const f = faehigkeit(h, platz);
     if (!f) return;
     // Rutscher, zweiter Tipp: aufstehen — hier sofort, beim Gastgeber per Befehl.
     if (f.id === 'rutscher' && h.rutschUhr > 0) {
@@ -589,17 +599,28 @@ export class Gast {
       h.rutschX = (dx / d) * RUTSCH_TEMPO;
       h.rutschZ = (dz / d) * RUTSCH_TEMPO;
     }
+    // Auch den Bambussprung: Das Gerät landet sofort, der Gastgeber rechnet die Landung von diesem Ort aus.
+    if (f.id === 'bambussprung') {
+      if (h.wurzel > 0) return;
+      const ort = sprungOrt(w, h, f.reichweite, ziel);
+      h.x = ort.x;
+      h.z = ort.z;
+    }
     // Sofort sperren, damit ein Doppeltipp nicht zweimal wirft; der Gastgeber schickt die echte Abklingzeit nach.
-    h.abkling[platz as 0 | 1 | 2] = Math.max(h.abkling[platz]!, 0.4);
+    h.abkling[platz] = Math.max(h.abkling[platz]!, 0.4);
     this.befehle.push([BEFEHL.wirke, platz, r2(ziel.x), r2(ziel.z), ziel.id]);
   }
 
-  lerne(platz: number, option: number): void {
-    this.befehle.push([BEFEHL.lerne, platz, option]);
+  lerne(platz: number): void {
+    this.befehle.push([BEFEHL.lerne, platz]);
   }
 
-  kaufe(ware: number): void {
-    this.befehle.push([BEFEHL.kaufe, ware]);
+  kaufe(gegenstand: number): void {
+    this.befehle.push([BEFEHL.kaufe, gegenstand]);
+  }
+
+  verkaufe(platz: number): void {
+    this.befehle.push([BEFEHL.verkaufe, platz]);
   }
 
   kaufePosten(): void {

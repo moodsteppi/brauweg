@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { CanvasTexture, type Sprite, SRGBColorSpace } from 'three';
 
+import { champion } from '../kern/champions';
 import { ZUSTAENDE, type Zustand } from '../kern/faehigkeiten';
 import { type Einheit, type Welt, istHeld, zustaende } from '../kern/welt';
 import { zeige } from './sichtbar';
@@ -89,7 +90,8 @@ export function Zustandsschilder({ welt }: { welt: WeltRef }): React.JSX.Element
         male(b.c, liste);
         b.t.needsUpdate = true;
       }
-      const hoch = istHeld(e) ? (e.kaiserUhr > 0 ? 7.9 : 6.5) : 4.4 + e.r * 1.6;
+      // Über dem Kopf des Champions — die Giraffe ist viel höher als die Krabbe (kern/champions.ts, `hoehe`).
+      const hoch = istHeld(e) ? champion(e.champion).hoehe * (e.kaiserUhr > 0 ? 1.35 : 1) + 2.6 : 4.4 + e.r * 1.6;
       s.position.set(e.x, hoch, e.z);
     }
   });

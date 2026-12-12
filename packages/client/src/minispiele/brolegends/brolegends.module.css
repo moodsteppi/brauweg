@@ -172,25 +172,35 @@
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
 }
 
-/* ---- Fähigkeiten ---- */
+/*
+ * ---- Fähigkeiten ----
+ * Vier Knöpfe im Block über dem Angriff (Tom, 12.12.2026: vier feste Fähigkeiten je Champion): unten Q und E,
+ * darüber F und die Ult. Als Säule wären vier Knöpfe auf kleinen Handys bis unter die Minikarte gewachsen.
+ */
 .plaetze {
   position: absolute;
   right: max(12px, env(safe-area-inset-right));
-  top: 44%;
-  transform: translateY(-50%);
+  bottom: calc(max(18px, env(safe-area-inset-bottom)) + 178px);
   display: grid;
-  gap: 14px;
-  justify-items: end;
+  grid-template-columns: auto auto;
+  gap: 20px;
+  justify-items: center;
+  align-items: center;
 }
 .platz {
   position: relative;
 }
-/* Die Ult sitzt oben und ist am größten; nach unten rücken die Knöpfe zum Angriff hin ein. */
-.platz:nth-child(2) {
-  margin-right: 10px;
+.platz[data-platz='0'] {
+  grid-area: 2 / 1;
 }
-.platz:nth-child(3) {
-  margin-right: 26px;
+.platz[data-platz='1'] {
+  grid-area: 2 / 2;
+}
+.platz[data-platz='2'] {
+  grid-area: 1 / 1;
+}
+.platz[data-platz='3'] {
+  grid-area: 1 / 2;
 }
 .knopf {
   --farbe: #6f8aa3;
@@ -206,7 +216,8 @@
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
   overflow: visible;
 }
-.knopf[data-platz='2'] {
+/* Die Ult ist am größten. */
+.knopf[data-platz='3'] {
   width: 74px;
   height: 74px;
 }
@@ -221,19 +232,33 @@
   transform: scale(1.1);
   box-shadow: 0 0 22px #ffe27a;
 }
+/* Noch nicht gelernt: Das Bild steht schon da, aber blass — man sieht, was kommt. */
 .knopf[data-leer] {
   border-style: dashed;
-  opacity: 0.75;
+}
+.knopf[data-leer] .zeichen {
+  opacity: 0.45;
+  filter: grayscale(0.6);
 }
 .zeichen {
   font-size: 30px;
   line-height: 1;
   filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.5));
 }
+/* Ab welcher Stufe es die Fähigkeit gibt — hängt dort, wo später die Rangpunkte sitzen. */
 .schloss {
-  font-size: 13px;
+  position: absolute;
+  left: 50%;
+  bottom: -10px;
+  transform: translateX(-50%);
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  background: rgba(8, 22, 40, 0.92);
+  font-size: 10.5px;
   font-weight: 800;
   color: #cfe2f2;
+  white-space: nowrap;
 }
 .abkling {
   position: absolute;
@@ -472,6 +497,10 @@
 .gegnerzeile em[data-leer] {
   opacity: 0.4;
 }
+/* Der Kopf des Champions vorn in der Zeile: Man soll sofort sehen, gegen wen man spielt. */
+.gegnerzeile em.gegnerkopf {
+  font-size: 19px;
+}
 .gegnerzeile em[data-ab] {
   opacity: 0.45;
 }
@@ -539,6 +568,30 @@
   margin: 0;
   color: var(--farbe);
 }
+.infokopf {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-right: 6px;
+  border-radius: 50%;
+  border: 1.5px solid var(--farbe);
+  background: rgba(0, 0, 0, 0.35);
+  font-size: 18px;
+  vertical-align: middle;
+}
+/* Rüstung, Magieresistenz und was die Tasche sonst bringt — klein, aber vergleichbar. */
+.wertliste {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 9px;
+  font-size: 10.5px;
+  color: #d3e4f3;
+}
+.wertliste b {
+  color: #ffe9a8;
+}
 .infospalte > small {
   font-size: 10.5px;
   color: #d3e4f3;
@@ -578,8 +631,18 @@
 .infowaren em {
   font-style: normal;
 }
+.infowaren em {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  border: 1px solid rgba(242, 197, 92, 0.55);
+  background: rgba(0, 0, 0, 0.3);
+}
 .infowaren em[data-leer] {
-  opacity: 0.3;
+  border-style: dashed;
+  opacity: 0.35;
 }
 .infowaren sub {
   font-size: 9px;
@@ -824,6 +887,9 @@
   top: 50%;
   transform: translate(-50%, -50%);
   width: min(calc(100% - 28px), 400px);
+  /* Mit Champion-Wahl und Regeln wird das Blatt lang: Auf kleinen Handys rollt es, statt aus dem Bild zu ragen. */
+  max-height: calc(100% - 20px);
+  overflow-y: auto;
 }
 .blatt h1 {
   margin: 2px 0 10px;
@@ -936,6 +1002,137 @@
   display: grid;
   grid-template-columns: 26px 1fr;
   align-items: start;
+}
+/* Die Regeln stehen aufgeklappt nur, wenn man sie will: Oben auf dem Blatt wählt man seinen Champion. */
+.mehr {
+  margin-top: 10px;
+}
+.mehr summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  list-style: none;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 800;
+  color: #f2c55c;
+}
+.mehr summary::-webkit-details-marker {
+  display: none;
+}
+.mehr summary::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  margin-top: -4px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+}
+.mehr[open] summary::after {
+  margin-top: 3px;
+  transform: rotate(-135deg);
+}
+
+/* ---- Champion-Wahl auf dem Startblatt (Tom, 12.12.2026) ---- */
+.champions {
+  margin-top: 4px;
+}
+.championreihe {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.champion {
+  --farbe: #fff;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  padding: 9px 2px 7px;
+  border-radius: 14px;
+  border: 2px solid rgba(242, 197, 92, 0.35);
+  background: linear-gradient(rgba(60, 40, 120, 0.5), rgba(20, 14, 50, 0.65));
+  color: #f6efe0;
+  font: inherit;
+  font-size: 36px;
+  line-height: 1;
+  cursor: pointer;
+}
+.champion b {
+  font-size: 12.5px;
+  font-weight: 800;
+}
+.champion[data-an] {
+  border-color: var(--farbe);
+  background: linear-gradient(rgba(96, 64, 170, 0.75), rgba(34, 22, 78, 0.85));
+  box-shadow: 0 0 16px color-mix(in srgb, var(--farbe) 65%, transparent);
+  transform: translateY(-2px);
+}
+.championrolle {
+  margin: 9px 0 0;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+.championtext {
+  margin: 3px 0 0;
+  font-size: 13px;
+  line-height: 1.35;
+  color: #ddd3f0;
+}
+.championkit {
+  list-style: none;
+  margin: 9px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.championkit li {
+  --farbe: #f2c55c;
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 3px;
+}
+.championkit li > span {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 23px;
+  border: 2px solid color-mix(in srgb, var(--farbe) 65%, #f2c55c);
+  background: radial-gradient(circle at 35% 28%, #4a3a92, #140e33 72%);
+}
+.championkit small {
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.15;
+  color: #f6efe0;
+  /* Lange Namen („Krabbenpanzer“) brechen am Handy mit Trennstrich um, statt den Nachbarn zu berühren. */
+  max-width: 100%;
+  text-align: center;
+  hyphens: auto;
+  overflow-wrap: anywhere;
+}
+.championkit kbd {
+  position: absolute;
+  left: calc(50% - 32px);
+  top: -4px;
+  min-width: 18px;
+  padding: 0 4px;
+  border-radius: 6px;
+  border: 1.5px solid #f2c55c;
+  background: #140e33;
+  color: #fff4cf;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 15px;
 }
 .warte {
   list-style: none;
@@ -1094,7 +1291,7 @@
 /*
  * ---- Am Rechner (Tom, 09.12.2026): Maus und Tastatur ----
  * Stick und Angriffsknopf fallen weg (WASD, Klicks). Die Fähigkeiten rücken als Leiste unten in die Mitte über
- * die Lebensleiste, in Tastenreihenfolge Q · E · R, daneben Magierkarte, Wachposten und Händler mit ihren Tasten.
+ * die Lebensleiste, in Tastenreihenfolge Q · E · F · R, daneben Fähigkeiten, Händler und Wachposten mit ihren Tasten.
  */
 .taste {
   position: absolute;
@@ -1121,7 +1318,6 @@
   display: none;
 }
 .spiel[data-rechner] .plaetze {
-  top: auto;
   right: auto;
   left: 50%;
   bottom: 74px;
@@ -1140,7 +1336,7 @@
   border-radius: 16px;
   cursor: pointer;
 }
-.spiel[data-rechner] .knopf[data-platz='2'] {
+.spiel[data-rechner] .knopf[data-platz='3'] {
   width: 70px;
   height: 70px;
 }
@@ -1166,14 +1362,15 @@
   font-size: 14px;
   cursor: pointer;
 }
+/* Vier Knöpfe sind breiter als drei: Die Nachbarn rücken ein Stück nach außen. */
 .spiel[data-rechner] .pfadknopf {
-  transform: translateX(calc(-100% - 150px));
+  transform: translateX(calc(-100% - 196px));
 }
 .spiel[data-rechner] .ladenknopf {
-  transform: translateX(150px);
+  transform: translateX(196px);
 }
 .spiel[data-rechner] .postenknopf {
-  transform: translateX(260px);
+  transform: translateX(306px);
 }
 .spiel[data-rechner] .postenknopf[data-an] {
   box-shadow: 0 0 18px #ffe27a;

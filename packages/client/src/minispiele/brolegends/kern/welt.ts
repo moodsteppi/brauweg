@@ -14,9 +14,10 @@
  * Kern prüfen.
  */
 
-import { PLATZ_AB, RANG_MAX, type Zustand, ZUSTAND_REIHE, faehigkeit } from './faehigkeiten';
+import { PLAETZE, RANG_MAX, type Zustand, ZUSTAND_REIHE, faehigkeit, faehigkeitNr, rangAb } from './faehigkeiten';
 import { rechneSicht, sieht } from './blick';
-import { LADEN_RADIUS, LOHN, POSTEN, WARE, WAREN, WAREN_STUFEN, warenPreis } from './laden';
+import { CHAMPIONS, champion } from './champions';
+import { GEGENSTAENDE, LADEN_RADIUS, LOHN, POSTEN, TASCHE, VERKAUF_ANTEIL, type Werte, durchlass, kaufPlan, taschenWerte } from './laden';
 import { BRUNNEN, BRUNNEN_RADIUS, HALB_X, HALB_Z, HINDERNISSE, LAGER, type MonsterTyp, NEXUS, type Team, TUERME, abstand, wegVon } from './karte';
 
 // ---------------------------------------------------------------------------
@@ -30,7 +31,7 @@ const XP_BIS = [110, 170, 230, 290, 350, 410, 470, 530];
 /** In diesem Umkreis bekommt ein Pinguin Erfahrung für gefallene Vasallen. */
 const XP_UMKREIS = 14;
 
-const HELD = { hp: 620, hpJeStufe: 90, schaden: 54, schadenJeStufe: 8, reichweite: 6.5, takt: 0.8, tempo: 6.0, radius: 0.8 } as const;
+// Die Grundwerte der Champions (Leben, Schaden, Reichweite, Tempo …) stehen in kern/champions.ts.
 export const VASALL = {
   nah: { hp: 300, schaden: 14, reichweite: 1.8, takt: 1.0, tempo: 3.6, radius: 0.55, xp: 22 },
   fern: { hp: 190, schaden: 22, reichweite: 6, takt: 1.3, tempo: 3.6, radius: 0.5, xp: 18 },
@@ -58,6 +59,14 @@ const FEUER_DAUER = 4;
 const WAND_DAUER = 30;
 const MAUER_DICKE = 0.7;
 const KAISER_DAUER = 8;
+/** So lange hält ein Schild, der nicht an eine Verwandlung gebunden ist (Bambussnack). */
+const SCHILD_DAUER = 4;
+/** Galopp: so viel schneller läuft die Giraffe, solange er wirkt. */
+export const EILE_FAKTOR = 1.4;
+/** Mahlstrom: so schnell zieht er zur Mitte (m/s) — langsamer als ein Verlangsamter läuft, heraus kommt man also. */
+const STRUDEL_ZUG = 2.0;
+/** Halsschwung: Der Bogen nach vorn ist gut ein Drittel des Kreises (Kosinus des halben Winkels). */
+const SCHWUNG_COS = Math.cos((65 * Math.PI) / 180);
 /** Zustände: so viel weniger teilt ein Schwacher aus, so viel mehr steckt ein Verwundbarer ein. */
 export const SCHWACH_FAKTOR = 0.7;
 export const WUND_FAKTOR = 1.25;
@@ -135,20 +144,28 @@ export interface Held extends Einheit {
   xp: number;
   /** Unverteilte Fähigkeitspunkte. */
   punkte: number;
-  /** Gewählte Option je Platz, −1 = noch keine. */
-  wahl: [number, number, number];
-  rang: [number, number, number];
-  abkling: [number, number, number];
+  /** Der Champion (Nummer in `CHAMPIONS`) und seine vier Fähigkeiten auf Q, E, F, R — Kennungen aus faehigkeiten.ts. */
+  champion: number;
+  kit: readonly string[];
+  /** Rang (0 = nicht gelernt, bis 3) und Abklingzeit je Platz. */
+  rang: number[];
+  abkling: number[];
   kills: number;
   tode: number;
   /** Sekunden bis zum Aufstehen, 0 = lebt. */
   wiederUhr: number;
+  /** Schild (fängt Schaden vor dem Leben ab) und wie lange er noch hält. */
   schild: number;
+  schildUhr: number;
+  /** Gewachsen: Kaiserpinguin oder Riesenpanda — größer, mehr Schaden, schnellere Schläge. */
   kaiserUhr: number;
   yetiUhr: number;
-  /** Münzen für den Laden und die gekauften Stufen je Ware (kern/laden.ts, Index = Ware). */
+  /** Galopp: so lange läuft er schneller; `tritt` ist der Zusatzschaden des nächsten Grundangriffs in dieser Zeit. */
+  eile: number;
+  tritt: number;
+  /** Münzen für den Laden und die Tasche: je Platz die Nummer eines Gegenstands (kern/laden.ts), −1 = leer. */
   muenzen: number;
-  waren: number[];
+  tasche: number[];
   /** Wachposten in der Tasche (gekauft, noch nicht gestellt). */
   posten: number;
   /** Spiegeleis: so lange prallt die nächste gegnerische Fähigkeit ab; `bannHeil` heilt dabei. */
@@ -202,7 +219,7 @@ export interface Monster extends Einheit {
   wiederUhr: number;
 }
 
-export type GeschossArt = 'ball' | 'pfeil' | 'kugel' | 'zapfen' | 'fisch' | 'lawine' | 'schnee' | 'harpune';
+export type GeschossArt = 'ball' | 'pfeil' | 'kugel' | 'zapfen' | 'fisch' | 'lawine' | 'schnee' | 'harpune' | 'haken';
 
 export interface Geschoss {
   id: number;
@@ -227,7 +244,7 @@ export interface Geschoss {
   getroffen: number[];
 }
 
-export type FeldArt = 'feuer' | 'brocken' | 'anker' | 'wirbel';
+export type FeldArt = 'feuer' | 'brocken' | 'anker' | 'wirbel' | 'strudel';
 
 /**
  * Eine Eiswand: steht wie ein Bau im Weg, hat Leben und lässt sich kaputt schlagen. Eine Strecke um die Mitte,
@@ -286,8 +303,16 @@ export const E = {
   geblockt: 18,
   /** Ein Ring am Boden für Fähigkeiten ohne eigenes Bild (a = Radius, b = Farbnummer in `RINGFARBEN`). */
   ring: 19,
-  /** Im Laden gekauft (a = Sitz, b = Ware). */
+  /** Im Laden gekauft (a = Sitz, b = Nummer des Gegenstands; −1 = Wachposten, −2 = etwas verkauft). */
   kauf: 20,
+  /** Stampfer: Die Erde bebt, alle Gegner im Umkreis fliegen hoch (a = Radius, b = Sitz des Stampfenden). */
+  beben: 21,
+  /** Ein Stoß geradeaus (a = Winkel, b = Länge in Dezimetern × 10 + Art: 0 = Kopfnuss, 1 = Bambushieb). */
+  stich: 22,
+  /** Halsschwung: ein Bogen nach vorn (a = Winkel, b = Reichweite). */
+  schwung: 23,
+  /** Bambussprung: gelandet (a = Sitz, b = Radius der Landung). Wie bei `versetzt` gilt für den Springer dieser Ort. */
+  sprung: 24,
 } as const;
 
 export interface Ereignis {
@@ -339,14 +364,19 @@ function grund(id: number, team: 0 | 1 | 2, x: number, z: number, r: number, hp:
   return { id, team, x, z, r, rich: team === 1 ? Math.PI : 0, hp, maxHp: hp, tot: false, angriffUhr: 0, ziel: -1, betaeubt: 0, langsam: 0, schlag: 0, treffer: 0, geladen: 0, gefroren: 0, brennt: 0, stumm: 0, schwach: 0, wurzel: 0, wund: 0 };
 }
 
-/** Farben für `E.ring`. */
-export const RINGFARBEN = ['#c9a27a', '#d59bff', '#e8f7ff', '#7fe3ff', '#ffe27a'] as const;
+/**
+ * Farben für `E.ring` — und damit die Nummern der Ringe: 0 Flossenhieb, 1 Maulsperre, 2 Spiegeleis, 3 Rutscher
+ * kracht ein, 4 Wachposten, 5 Galopp, 6 Bambussnack, 7 Riesenpanda, 8 Zange, 9 Krabbenpanzer.
+ */
+export const RINGFARBEN = ['#c9a27a', '#d59bff', '#e8f7ff', '#7fe3ff', '#ffe27a', '#ffd98a', '#6fbf73', '#ffe27a', '#ff9a7a', '#ffc9a8'] as const;
 
 export interface Spielerangabe {
   name: string;
   figur: string;
   bot: boolean;
   fern?: boolean;
+  /** Nummer des Champions (kern/champions.ts); ohne Angabe der Pinguin. */
+  champion?: number;
 }
 
 /**
@@ -369,8 +399,9 @@ export const teamKills = (w: Pick<Welt, 'helden'>, team: number): number => w.he
 
 function neuerHeld(sitz: number, s: Spielerangabe): Held {
   const ort = startOrt(sitz);
+  const c = champion(s.champion ?? 0);
   return {
-    ...grund(heldId(sitz), teamVonSitz(sitz), ort.x, ort.z, HELD.radius, HELD.hp),
+    ...grund(heldId(sitz), teamVonSitz(sitz), ort.x, ort.z, c.radius, c.hp),
     sitz,
     name: s.name,
     figur: s.figur,
@@ -379,17 +410,21 @@ function neuerHeld(sitz: number, s: Spielerangabe): Held {
     stufe: 1,
     xp: 0,
     punkte: 1,
-    wahl: [-1, -1, -1],
-    rang: [0, 0, 0],
-    abkling: [0, 0, 0],
+    champion: CHAMPIONS.indexOf(c),
+    kit: c.kit,
+    rang: Array.from({ length: PLAETZE }, () => 0),
+    abkling: Array.from({ length: PLAETZE }, () => 0),
     kills: 0,
     tode: 0,
     wiederUhr: 0,
     schild: 0,
+    schildUhr: 0,
     kaiserUhr: 0,
     yetiUhr: 0,
+    eile: 0,
+    tritt: 0,
     muenzen: LOHN.start,
-    waren: WAREN.map(() => 0),
+    tasche: Array.from({ length: TASCHE }, () => -1),
     posten: 0,
     bann: 0,
     bannHeil: 0,
@@ -500,8 +535,12 @@ export function angreifbar(w: Welt, e: Einheit): boolean {
   return true;
 }
 
+/** Was die Gegenstände in der Tasche zusammen bringen (kern/laden.ts). */
+export const heldWerte = (h: Pick<Held, 'tasche'>): Werte => taschenWerte(h.tasche);
+
 export function heldSchaden(h: Held): number {
-  let s = HELD.schaden + HELD.schadenJeStufe * (h.stufe - 1) + WAREN[WARE.klinge]!.jeStufe * h.waren[WARE.klinge]!;
+  const c = champion(h.champion);
+  let s = c.schaden + c.schadenJeStufe * (h.stufe - 1) + heldWerte(h).angriff;
   s *= 1 + 0.1 * h.drache;
   if (h.yetiUhr > 0) s *= 1.2;
   if (h.kaiserUhr > 0) s *= 1.35;
@@ -509,13 +548,34 @@ export function heldSchaden(h: Held): number {
 }
 
 export function heldMaxHp(h: Held): number {
-  return Math.round((HELD.hp + HELD.hpJeStufe * (h.stufe - 1) + WAREN[WARE.herz]!.jeStufe * h.waren[WARE.herz]!) * (1 + 0.1 * h.drache));
+  const c = champion(h.champion);
+  return Math.round((c.hp + c.hpJeStufe * (h.stufe - 1) + heldWerte(h).leben) * (1 + 0.1 * h.drache));
 }
 
-/** Lauftempo mit Flitzeschuhen, ohne Verlangsamung. */
-export const heldTempo = (h: Held): number => HELD.tempo * (1 + (WAREN[WARE.schuhe]!.jeStufe * h.waren[WARE.schuhe]!) / 100);
-/** Um so viel verstärkt der Zauberstab die Fähigkeiten. */
-const stabFaktor = (h: Held): number => 1 + (WAREN[WARE.stab]!.jeStufe * h.waren[WARE.stab]!) / 100;
+/** Lauftempo mit Schuhen und Galopp, ohne Verlangsamung. */
+export const heldTempo = (h: Held): number => champion(h.champion).tempo * (1 + heldWerte(h).tempo / 100) * (h.eile > 0 ? EILE_FAKTOR : 1);
+/** Sekunden zwischen zwei Grundangriffen. */
+export const heldTakt = (h: Held): number => (champion(h.champion).takt / (1 + heldWerte(h).angriffstempo / 100)) * (h.kaiserUhr > 0 ? 0.7 : 1);
+export const heldRuestung = (h: Held): number => champion(h.champion).ruestung + heldWerte(h).ruestung;
+export const heldMagieresistenz = (h: Held): number => champion(h.champion).magieresistenz + heldWerte(h).magieresistenz;
+/** Um so viel verstärkt die Zauberstärke die Fähigkeiten: je Punkt 1 %. */
+export const zauberFaktor = (h: Held): number => 1 + heldWerte(h).zauberstaerke / 100;
+/** Fähigkeitstempo: Auf diesen Anteil schrumpfen die Abklingzeiten. */
+export const abklingFaktor = (h: Held): number => 100 / (100 + heldWerte(h).faehigkeitstempo);
+
+/**
+ * Einem Sitz seinen Champion geben — vor dem Start (Auswahl auf dem Startblatt, online aus der Sicht des Moduls)
+ * und beim Gast, wenn der Funk einen anderen meldet. Das Leben bleibt im selben Verhältnis: vorher voll, nachher voll.
+ */
+export function setzeChampion(h: Held, nr: number): void {
+  const c = champion(nr);
+  const anteil = h.maxHp > 0 ? h.hp / h.maxHp : 1;
+  h.champion = CHAMPIONS.indexOf(c);
+  h.kit = c.kit;
+  h.r = c.radius;
+  h.maxHp = heldMaxHp(h);
+  h.hp = h.tot ? 0 : h.maxHp * anteil;
+}
 
 /** Die Zustände, die gerade auf einer Einheit liegen — in der Reihenfolge der Anzeige. */
 export function zustaende(e: Einheit): Zustand[] {
@@ -562,24 +622,41 @@ export function stellePosten(w: Welt, h: Held, x: number, z: number): boolean {
   return true;
 }
 
-/** Die nächste Stufe einer Ware kaufen. Gibt zurück, ob es ging. */
-export function kaufe(w: Welt, h: Held, ware: number): boolean {
-  const stufe = h.waren[ware];
-  if (w.ausgang || stufe === undefined || stufe >= WAREN_STUFEN || !ladenOffen(h)) return false;
-  const preis = warenPreis(stufe);
-  if (h.muenzen < preis) return false;
-  h.muenzen -= preis;
-  h.waren[ware] = stufe + 1;
-  if (ware === WARE.herz) {
-    const neu = heldMaxHp(h);
-    if (!h.tot) h.hp += neu - h.maxHp;
-    h.maxHp = neu;
-  }
-  melde(w, E.kauf, h.x, h.z, h.sitz, ware);
+/** Nach Kauf oder Verkauf: Das Leben wächst oder schrumpft mit dem Höchstwert, fällt dabei aber nie auf null. */
+function lebenNachTasche(h: Held): void {
+  const neu = heldMaxHp(h);
+  if (!h.tot) h.hp = Math.max(1, Math.min(neu, h.hp + (neu - h.maxHp)));
+  h.maxHp = neu;
+}
+
+/**
+ * Einen Gegenstand kaufen (Nummer in `GEGENSTAENDE`). Bauteile, die schon in der Tasche liegen, werden verbaut
+ * und vom Preis abgezogen. Gibt zurück, ob es ging.
+ */
+export function kaufe(w: Welt, h: Held, nr: number): boolean {
+  if (w.ausgang || !ladenOffen(h)) return false;
+  const plan = kaufPlan(h.tasche, nr);
+  if (!plan || !plan.platz || h.muenzen < plan.preis) return false;
+  h.muenzen -= plan.preis;
+  for (const platz of plan.verbraucht) h.tasche[platz] = -1;
+  h.tasche[h.tasche.indexOf(-1)] = nr;
+  lebenNachTasche(h);
+  melde(w, E.kauf, h.x, h.z, h.sitz, nr);
   return true;
 }
 
-export const heldReichweite = (): number => HELD.reichweite;
+/** Den Gegenstand auf einem Taschenplatz verkaufen: 60 % des Preises zurück. Geht wie Kaufen nur am Stützpunkt. */
+export function verkaufe(w: Welt, h: Held, platz: number): boolean {
+  const g = GEGENSTAENDE[h.tasche[platz] ?? -1];
+  if (w.ausgang || !g || !ladenOffen(h)) return false;
+  h.muenzen += Math.floor(g.preis * VERKAUF_ANTEIL);
+  h.tasche[platz] = -1;
+  lebenNachTasche(h);
+  melde(w, E.kauf, h.x, h.z, h.sitz, -2);
+  return true;
+}
+
+export const heldReichweite = (h: Pick<Held, 'champion'>): number => champion(h.champion).reichweite;
 export const xpBis = (stufe: number): number => XP_BIS[stufe - 1] ?? 0;
 
 /** Alle lebenden Einheiten, die `team` angreifen darf — ohne Bauten. */
@@ -703,7 +780,10 @@ function stirb(w: Welt, e: Einheit, quelle: number): void {
     e.betaeubt = 0;
     e.langsam = 0;
     e.schild = 0;
+    e.schildUhr = 0;
     e.kaiserUhr = 0;
+    e.eile = 0;
+    e.tritt = 0;
     e.rutschUhr = 0;
     e.geladen = 0;
     e.gefroren = 0;
@@ -752,10 +832,8 @@ export function schade(w: Welt, e: Einheit, roh: number, quelle: number, art: Sc
   const von = einheit(w, quelle);
   if (von && von.schwach > 0) betrag *= SCHWACH_FAKTOR;
   if (e.wund > 0) betrag *= WUND_FAKTOR;
-  if (istHeld(e)) {
-    const ware = art === 'zauber' ? WARE.mantel : WARE.panzer;
-    betrag *= 1 - (WAREN[ware]!.jeStufe * e.waren[ware]!) / 100;
-  }
+  // Rüstung dämpft Grundangriffe, Magieresistenz Fähigkeiten (kern/laden.ts, `durchlass`).
+  if (istHeld(e)) betrag *= durchlass(art === 'zauber' ? heldMagieresistenz(e) : heldRuestung(e));
   let rest = betrag;
   if (istHeld(e)) {
     if (e.schild > 0) {
@@ -848,6 +926,75 @@ function dreheZu(e: Einheit, x: number, z: number): void {
   if (Math.abs(x - e.x) + Math.abs(z - e.z) > 1e-4) e.rich = Math.atan2(x - e.x, z - e.z);
 }
 
+/** Betäuben. Der Drache schüttelt die Hälfte ab. */
+function betaeube(e: Einheit, dauer: number): void {
+  e.betaeubt = Math.max(e.betaeubt, istMonster(e) && e.typ === 'drache' ? dauer / 2 : dauer);
+}
+
+/**
+ * Eine Einheit ein Stück versetzen (Lawine, Halsschwung, Scherenhaken). Den fernen Champion bewegt sein eigenes
+ * Gerät — dem funken wir den Stoß (`E.stoss`, funk.ts).
+ */
+function stosse(w: Welt, e: Einheit, dx: number, dz: number): void {
+  if (istHeld(e) && e.fern) melde(w, E.stoss, dx, dz, e.sitz);
+  e.x += dx;
+  e.z += dz;
+  loese(w, e, istHeld(e));
+}
+
+/**
+ * Wo ein Sprung landet: am Zielpunkt, höchstens `weit` entfernt, und nie in einem Felsen oder Bau. Der Kern und
+ * das Gerät des Gasts (das seinen Champion selbst bewegt) rechnen damit dasselbe. Wer schon am Ziel steht — der
+ * Gast ist dort, bevor sein Befehl beim Gastgeber ankommt —, bleibt, wo er ist.
+ */
+export function sprungOrt(w: Pick<Welt, 'tuerme' | 'nexus' | 'mauern'>, h: { x: number; z: number; r: number }, weit: number, ziel: { x: number; z: number }): { x: number; z: number } {
+  const dx = ziel.x - h.x;
+  const dz = ziel.z - h.z;
+  const d = Math.hypot(dx, dz);
+  const p = { x: h.x, z: h.z, r: h.r };
+  if (d > 0.05) {
+    const k = Math.min(d, weit) / d;
+    p.x += dx * k;
+    p.z += dz * k;
+  }
+  loese(w, p, true);
+  return { x: p.x, z: p.z };
+}
+
+/** Mahlstrom: zieht einen Kreis ein Stück zur Mitte des Felds. */
+export function strudelZug(w: Pick<Welt, 'tuerme' | 'nexus' | 'mauern'>, f: { x: number; z: number; r: number }, e: { x: number; z: number; r: number }, dt: number, hindernisse: boolean): void {
+  const dx = f.x - e.x;
+  const dz = f.z - e.z;
+  const d = Math.hypot(dx, dz);
+  if (d < 0.3 || d > f.r + e.r) return;
+  const t = Math.min(d, STRUDEL_ZUG * dt);
+  e.x += (dx / d) * t;
+  e.z += (dz / d) * t;
+  loese(w, e, hindernisse);
+}
+
+/**
+ * Ein Grundangriff kommt an — beim Nahkämpfer sofort, beim Fernkämpfer mit dem Geschoss. Hier hängt alles, was
+ * am Treffer hängt: der Huftritt aus dem Galopp und der Lebensraub aus dem Laden.
+ */
+function grundTreffer(w: Welt, quelle: number, ziel: Einheit, schaden: number): void {
+  const vorher = ziel.hp;
+  schade(w, ziel, schaden, quelle);
+  const q = einheit(w, quelle);
+  if (!q || !istHeld(q) || q.tot) return;
+  if (q.tritt > 0 && q.eile > 0) {
+    const tritt = q.tritt;
+    q.tritt = 0;
+    if (!ziel.tot) {
+      schade(w, ziel, tritt, quelle, 'zauber');
+      if (!ziel.tot && !istBau(ziel)) ziel.langsam = Math.max(ziel.langsam, 1.5);
+    }
+  }
+  // Lebensraub nur an dem, was lebt: An Türmen, Eiswänden und Wachposten gibt es nichts zu holen.
+  const raub = heldWerte(q).lebensraub;
+  if (raub > 0 && !istBau(ziel) && !istMauer(ziel) && !istPosten(ziel)) q.hp = Math.min(q.maxHp, q.hp + (Math.max(0, vorher - Math.max(0, ziel.hp)) * raub) / 100);
+}
+
 // ---------------------------------------------------------------------------
 // Geschosse
 // ---------------------------------------------------------------------------
@@ -869,7 +1016,9 @@ function geschossSchritt(w: Welt, dt: number): void {
       const d = abstand(g.x, g.z, z.x, z.z);
       const weg = g.tempo * dt;
       if (d <= weg + z.r) {
-        schade(w, z, g.schaden, g.quelle);
+        // Der Ball ist der Grundangriff eines Champions; Pfeile und Kugeln kommen von Vasallen und Türmen.
+        if (g.art === 'ball') grundTreffer(w, g.quelle, z, g.schaden);
+        else schade(w, z, g.schaden, g.quelle);
         if (g.art === 'fisch') {
           const q = einheit(w, g.quelle);
           if (q && !q.tot) q.hp = Math.min(q.maxHp, q.hp + g.wert);
@@ -914,13 +1063,22 @@ function geschossSchritt(w: Welt, dt: number): void {
         g.rest = -1;
         break;
       }
-      if (g.art === 'lawine' && !e.tot && !istMonster(e)) {
-        // Mitreißen: Den fernen Pinguin bewegt sein eigenes Gerät — dem funken wir den Stoß.
-        if (istHeld(e) && e.fern) melde(w, E.stoss, g.dx * g.wert, g.dz * g.wert, e.sitz);
-        e.x += g.dx * g.wert;
-        e.z += g.dz * g.wert;
-        loese(w, e, istHeld(e));
+      if (g.art === 'haken') {
+        const q = einheit(w, g.quelle);
+        if (!e.tot) {
+          betaeube(e, g.wert);
+          // Heranziehen bis vor die Scheren. Monster bleiben in ihrem Lager: Die packt der Haken, zieht sie aber nicht.
+          if (q && !q.tot && !istMonster(e)) {
+            const d = abstand(q.x, q.z, e.x, e.z);
+            const soll = q.r + e.r + 0.5;
+            if (d > soll) stosse(w, e, ((q.x - e.x) * (d - soll)) / d, ((q.z - e.z) * (d - soll)) / d);
+          }
+        }
+        g.rest = -1;
+        break;
       }
+      // Mitreißen.
+      if (g.art === 'lawine' && !e.tot && !istMonster(e)) stosse(w, e, g.dx * g.wert, g.dz * g.wert);
     }
     if (g.rest <= 0) g.rest = -1;
   }
@@ -939,18 +1097,16 @@ export interface Zielangabe {
   id: number;
 }
 
-/** Einen Punkt lernen oder ausbauen. Gibt zurück, ob es ging. */
-export function lerne(w: Welt, h: Held, platz: number, option: number): boolean {
-  if (h.punkte <= 0 || platz < 0 || platz > 2) return false;
-  if (h.stufe < PLATZ_AB[platz as 0 | 1 | 2]) return false;
-  if (h.wahl[platz] === -1) {
-    if (!faehigkeit(platz, option)) return false;
-    h.wahl[platz as 0 | 1 | 2] = option;
-    h.rang[platz as 0 | 1 | 2] = 1;
-  } else {
-    if (h.rang[platz]! >= RANG_MAX) return false;
-    h.rang[platz as 0 | 1 | 2] += 1;
-  }
+/**
+ * Einen Punkt auf einen Platz setzen (0–3: Q, E, F, R): die Fähigkeit lernen oder ihren Rang heben. Welche
+ * Fähigkeit dort liegt, bestimmt der Champion. Die Ult gibt es ab Stufe 5, ihre weiteren Ränge ab 7 und 9
+ * (`rangAb`). Gibt zurück, ob es ging.
+ */
+export function lerne(w: Welt, h: Held, platz: number): boolean {
+  if (h.punkte <= 0 || !Number.isInteger(platz) || platz < 0 || platz >= PLAETZE || !faehigkeit(h, platz)) return false;
+  const rang = h.rang[platz]!;
+  if (rang >= RANG_MAX || h.stufe < rangAb(platz, rang)) return false;
+  h.rang[platz] = rang + 1;
   h.punkte -= 1;
   melde(w, E.stufe, h.x, h.z, h.sitz, -1 - platz);
   return true;
@@ -964,9 +1120,10 @@ export function wurfBereit(h: Held, platz: number): boolean {
 /** Fähigkeit eines Platzes wirken. Prüft Abklingzeit, Reichweite und Ziel; gibt zurück, ob gewirkt wurde. */
 export function wirke(w: Welt, h: Held, platz: number, ziel: Zielangabe): boolean {
   if (w.ausgang) return false;
-  const f = faehigkeit(platz, h.wahl[platz]!);
+  const f = faehigkeit(h, platz);
   if (!f) return false;
-  // Pinguin-Rutscher, zweiter Tipp: aufstehen.
+  const nr = faehigkeitNr(f.id);
+  // Bauchrutscher, zweiter Tipp: aufstehen.
   if (f.id === 'rutscher' && h.rutschUhr > 0 && !h.tot) {
     if (h.rutschUhr > RUTSCH_DAUER - 0.3) return false;
     h.rutschUhr = 0;
@@ -983,11 +1140,13 @@ export function wirke(w: Welt, h: Held, platz: number, ziel: Zielangabe): boolea
     // Das kalte Wasser tut gut: Der Rücksprung heilt (bei dieser Fähigkeit steht die Heilung im Feld `schaden`).
     h.hp = Math.min(h.maxHp, h.hp + f.schaden[i]!);
     w.felder = w.felder.filter((x) => !(x.art === 'anker' && x.quelle === h.id));
-    h.abkling[platz as 0 | 1 | 2] = f.abkling[i]!;
+    h.abkling[platz] = f.abkling[i]! * abklingFaktor(h);
     melde(w, E.versetzt, h.x, h.z, h.sitz);
-    melde(w, E.wurf, h.x, h.z, h.sitz, platz * 10 + h.wahl[platz]!);
+    melde(w, E.wurf, h.x, h.z, h.sitz, nr);
     return true;
   }
+  // Wer festgehalten wird, springt nicht.
+  if (f.id === 'bambussprung' && h.wurzel > 0) return false;
   let dx = ziel.x - h.x;
   let dz = ziel.z - h.z;
   let d = Math.hypot(dx, dz);
@@ -1012,7 +1171,7 @@ export function wirke(w: Welt, h: Held, platz: number, ziel: Zielangabe): boolea
   } else if (f.zielart !== 'sofort') {
     h.rich = Math.atan2(nx, nz);
   }
-  const schaden = f.schaden[i]! * (1 + 0.1 * h.drache) * (h.kaiserUhr > 0 ? 1.2 : 1) * stabFaktor(h);
+  const schaden = f.schaden[i]! * (1 + 0.1 * h.drache) * (h.kaiserUhr > 0 ? 1.2 : 1) * zauberFaktor(h);
   const wert = f.wert[i]!;
   switch (f.id) {
     case 'zap':
@@ -1076,9 +1235,9 @@ export function wirke(w: Welt, h: Held, platz: number, ziel: Zielangabe): boolea
       w.felder.push({ id: w.naechsteId++, art: 'anker', team: h.team as Team, quelle: h.id, x: px, z: pz, r: 1.2, rich: 0, uhr: wert, dauer: wert, schaden: 0, wert: 0 });
       // Nur kurz gesperrt: Der zweite Tipp soll bald gehen. Die volle Abklingzeit beginnt mit dem Rücksprung
       // (oder wenn das Loch zufriert, siehe heldSchritt).
-      h.abkling[platz as 0 | 1 | 2] = 1;
+      h.abkling[platz] = 1;
       h.schlag = 0.25;
-      melde(w, E.wurf, h.x, h.z, h.sitz, platz * 10 + h.wahl[platz]!);
+      melde(w, E.wurf, h.x, h.z, h.sitz, nr);
       return true;
     case 'blitz': {
       melde(w, E.blitz, h.x, h.z, Math.atan2(nx, nz), f.reichweite);
@@ -1120,13 +1279,124 @@ export function wirke(w: Welt, h: Held, platz: number, ziel: Zielangabe): boolea
     case 'kaiser':
       h.kaiserUhr = KAISER_DAUER;
       h.schild = wert;
+      h.schildUhr = KAISER_DAUER;
+      break;
+    // ---- Giraffe ----
+    case 'kopfnuss': {
+      // Der Hals trifft den Ersten auf der Linie — auch einen Vasallen: Wer hinter seiner Welle steht, ist sicher.
+      let erster: Einheit | null = null;
+      let weite1 = Infinity;
+      for (const e of gegner(w, h.team, true)) {
+        const t = (e.x - h.x) * nx + (e.z - h.z) * nz;
+        const q = Math.abs((e.x - h.x) * nz - (e.z - h.z) * nx);
+        if (t < 0 || t > f.reichweite + e.r || q > 0.8 + e.r || t >= weite1) continue;
+        weite1 = t;
+        erster = e;
+      }
+      melde(w, E.stich, h.x, h.z, Math.atan2(nx, nz), Math.round((erster ? Math.max(2, weite1) : f.reichweite) * 10) * 10);
+      if (erster && trifft(w, erster)) {
+        schade(w, erster, schaden, h.id, 'zauber');
+        if (!erster.tot) betaeube(erster, wert);
+      }
+      break;
+    }
+    case 'halsschwung':
+      melde(w, E.schwung, h.x, h.z, Math.atan2(nx, nz), f.reichweite);
+      for (const e of [...gegner(w, h.team, true)]) {
+        const ex = e.x - h.x;
+        const ez = e.z - h.z;
+        const ed = Math.hypot(ex, ez);
+        // Im Bogen nach vorn; wer ganz dicht dran steht, wird immer erwischt.
+        if (ed > f.reichweite + e.r || (ed > 1.5 && (ex * nx + ez * nz) / ed < SCHWUNG_COS) || !trifft(w, e)) continue;
+        schade(w, e, schaden, h.id, 'zauber');
+        if (e.tot) continue;
+        e.langsam = Math.max(e.langsam, 1.5);
+        // Weg von der Giraffe. Monster bleiben in ihrem Lager.
+        if (!istMonster(e)) stosse(w, e, (ed > 0.01 ? ex / ed : nx) * wert, (ed > 0.01 ? ez / ed : nz) * wert);
+      }
+      break;
+    case 'galopp':
+      h.eile = wert;
+      h.tritt = schaden;
+      melde(w, E.ring, h.x, h.z, 2.2, 5);
+      break;
+    case 'stampfer':
+      melde(w, E.beben, h.x, h.z, f.radius, h.sitz);
+      for (const e of [...gegner(w, h.team, true)]) {
+        if (abstand(h.x, h.z, e.x, e.z) > f.radius + e.r || !trifft(w, e)) continue;
+        schade(w, e, schaden, h.id, 'zauber');
+        if (!e.tot) betaeube(e, wert);
+      }
+      break;
+    // ---- Panda ----
+    case 'bambushieb':
+      melde(w, E.stich, h.x, h.z, Math.atan2(nx, nz), Math.round(f.reichweite * 10) * 10 + 1);
+      for (const e of [...gegner(w, h.team, true)]) {
+        const t = (e.x - h.x) * nx + (e.z - h.z) * nz;
+        const q = Math.abs((e.x - h.x) * nz - (e.z - h.z) * nx);
+        if (t < 0 || t > f.reichweite + e.r || q > 1 + e.r || !trifft(w, e)) continue;
+        schade(w, e, schaden, h.id, 'zauber');
+        if (!e.tot) e.langsam = Math.max(e.langsam, wert);
+      }
+      break;
+    case 'bambussprung': {
+      const ort = sprungOrt(w, h, f.reichweite, ziel);
+      h.x = ort.x;
+      h.z = ort.z;
+      melde(w, E.sprung, h.x, h.z, h.sitz, f.radius);
+      for (const e of [...gegner(w, h.team, true)]) {
+        if (abstand(h.x, h.z, e.x, e.z) > f.radius + e.r || !trifft(w, e)) continue;
+        schade(w, e, schaden, h.id, 'zauber');
+        if (!e.tot) e.langsam = Math.max(e.langsam, wert);
+      }
+      break;
+    }
+    case 'bambussnack':
+      // Bei dieser Fähigkeit steht die Heilung im Feld `schaden` — ohne Drachen- und Zauberaufschlag.
+      h.hp = Math.min(h.maxHp, h.hp + f.schaden[i]!);
+      h.schild = Math.max(h.schild, wert);
+      h.schildUhr = Math.max(h.schildUhr, SCHILD_DAUER);
+      melde(w, E.ring, h.x, h.z, 2.2, 6);
+      break;
+    case 'riesenpanda':
+      h.kaiserUhr = KAISER_DAUER;
+      h.schild = Math.max(h.schild, wert);
+      h.schildUhr = KAISER_DAUER;
+      melde(w, E.ring, h.x, h.z, f.radius, 7);
+      for (const e of [...gegner(w, h.team, true)]) {
+        if (abstand(h.x, h.z, e.x, e.z) > f.radius + e.r || !trifft(w, e)) continue;
+        schade(w, e, schaden, h.id, 'zauber');
+        if (!e.tot) e.langsam = Math.max(e.langsam, 2);
+      }
+      break;
+    // ---- Krabbe ----
+    case 'haken':
+      schiesse(w, h, 'haken', { dx: nx, dz: nz, tempo: 26, rest: f.reichweite, schaden, wert, zauber: true });
+      break;
+    case 'zange':
+      melde(w, E.ring, opfer!.x, opfer!.z, 1.8, 8);
+      if (!trifft(w, opfer!)) break;
+      schade(w, opfer!, schaden, h.id, 'zauber');
+      if (!opfer!.tot) {
+        opfer!.wurzel = Math.max(opfer!.wurzel, wert);
+        opfer!.schwach = Math.max(opfer!.schwach, 3);
+      }
+      break;
+    case 'panzerung':
+      h.bann = wert;
+      // Wie beim Spiegeleis steht die Heilung im Feld `schaden`.
+      h.bannHeil = f.schaden[i]!;
+      melde(w, E.ring, h.x, h.z, 2.4, 9);
+      break;
+    case 'mahlstrom':
+      w.felder.push({ id: w.naechsteId++, art: 'strudel', team: h.team as Team, quelle: h.id, x: px, z: pz, r: f.radius, rich: 0, uhr: wert, dauer: wert, schaden, wert: 0 });
       break;
     default:
       return false;
   }
-  h.abkling[platz as 0 | 1 | 2] = f.abkling[i]!;
+  h.abkling[platz] = f.abkling[i]! * abklingFaktor(h);
   h.schlag = 0.25;
-  melde(w, E.wurf, h.x, h.z, h.sitz, platz * 10 + h.wahl[platz]!);
+  melde(w, E.wurf, h.x, h.z, h.sitz, nr);
   return true;
 }
 
@@ -1157,6 +1427,15 @@ function felderSchritt(w: Welt, dt: number): void {
         if (abstand(f.x, f.z, e.x, e.z) > f.r + e.r) continue;
         e.langsam = Math.max(e.langsam, 0.6);
         if (Math.floor(vorher * 4) !== Math.floor(f.uhr * 4)) schade(w, e, f.schaden / 4, f.quelle, 'zauber');
+      }
+    }
+    if (f.art === 'strudel') {
+      for (const e of [...gegner(w, f.team, true)]) {
+        if (abstand(f.x, f.z, e.x, e.z) > f.r + e.r) continue;
+        e.langsam = Math.max(e.langsam, 0.4);
+        if (Math.floor(vorher * 4) !== Math.floor(f.uhr * 4)) schade(w, e, f.schaden / 4, f.quelle, 'zauber');
+        // Zur Mitte ziehen. Den fernen Champion zieht sein eigenes Gerät (funk.ts), Monster bleiben in ihrem Lager.
+        if (!e.tot && !istMonster(e) && !(istHeld(e) && e.fern)) strudelZug(w, f, e, dt, istHeld(e));
       }
     }
     if (f.art === 'brocken' && f.uhr <= 0) {
@@ -1196,7 +1475,7 @@ export function rutschLenken(h: Held, dt: number): void {
 
 /** Das Ziel für den Grundangriff: das gewählte, sonst der Pinguin in Reichweite, sonst das Nächste. */
 function waehleZiel(w: Welt, h: Held): Einheit | null {
-  const weit = HELD.reichweite;
+  const weit = heldReichweite(h);
   const gewaehlt = einheit(w, h.eingabe.zielId);
   if (gewaehlt && !gewaehlt.tot && gewaehlt.team !== h.team && sieht(w, h.team, gewaehlt) && (!istBau(gewaehlt) || angreifbar(w, gewaehlt))) {
     if (weite(h.x, h.z, gewaehlt) <= weit + (h.eingabe.angriff ? NACHSETZEN : 0)) return gewaehlt;
@@ -1219,18 +1498,22 @@ function waehleZiel(w: Welt, h: Held): Einheit | null {
 }
 
 function heldSchritt(w: Welt, h: Held, dt: number): void {
-  for (let i = 0; i < 3; i += 1) h.abkling[i as 0 | 1 | 2] = Math.max(0, h.abkling[i]! - dt);
+  for (let i = 0; i < PLAETZE; i += 1) h.abkling[i] = Math.max(0, h.abkling[i]! - dt);
   h.kaiserUhr = Math.max(0, h.kaiserUhr - dt);
-  if (h.kaiserUhr <= 0 && h.schild > 0) h.schild = 0;
+  h.schildUhr = Math.max(0, h.schildUhr - dt);
+  if (h.schildUhr <= 0 && h.schild > 0) h.schild = 0;
   h.yetiUhr = Math.max(0, h.yetiUhr - dt);
+  h.eile = Math.max(0, h.eile - dt);
+  // Der Huftritt gehört zum Galopp: Ist der vorbei, verfällt er.
+  if (h.eile <= 0) h.tritt = 0;
   if (h.ankerUhr > 0) {
     h.ankerUhr -= dt;
     // Das Eisloch friert ungenutzt zu: Jetzt erst beginnt die Abklingzeit der Fähigkeit.
     if (h.ankerUhr <= 0) {
       h.ankerUhr = 0;
-      for (let p = 0; p < 3; p += 1) {
-        const f = faehigkeit(p, h.wahl[p]!);
-        if (f?.id === 'eisloch') h.abkling[p as 0 | 1 | 2] = f.abkling[Math.max(0, h.rang[p]! - 1)]!;
+      for (let p = 0; p < PLAETZE; p += 1) {
+        const f = faehigkeit(h, p);
+        if (f?.id === 'eisloch') h.abkling[p] = f.abkling[Math.max(0, h.rang[p]! - 1)]! * abklingFaktor(h);
       }
     }
   }
@@ -1309,13 +1592,16 @@ function heldSchritt(w: Welt, h: Held, dt: number): void {
   if (ziel) {
     const d = weite(h.x, h.z, ziel);
     dreheZu(h, ziel.x, ziel.z);
-    if (d <= HELD.reichweite) {
+    if (d <= heldReichweite(h)) {
       if (h.angriffUhr <= 0) {
-        h.angriffUhr = HELD.takt * (h.kaiserUhr > 0 ? 0.7 : 1);
+        h.angriffUhr = heldTakt(h);
         h.schlag = 0.25;
         // Auf Bauten nur 60 %: Türme sollen an den Wellen fallen, nicht an einem Pinguin, der allein davorsteht —
         // im ersten Probespiel hatte der Bot den äußeren Turm nach einer Minute halb abgetragen.
-        schiesse(w, h, 'ball', { ziel: ziel.id, tempo: 20, schaden: heldSchaden(h) * (istBau(ziel) ? 0.6 : 1) * (ziel.brennt > 0 ? KOMBO.angriffAufBrennend : 1) });
+        const schaden = heldSchaden(h) * (istBau(ziel) ? 0.6 : 1) * (ziel.brennt > 0 ? KOMBO.angriffAufBrennend : 1);
+        // Nahkämpfer treffen sofort, Fernkämpfer werfen einen Schneeball, der erst ankommen muss.
+        if (champion(h.champion).nah) grundTreffer(w, h.id, ziel, schaden);
+        else schiesse(w, h, 'ball', { ziel: ziel.id, tempo: 20, schaden });
         melde(w, E.schuss, h.x, h.z, h.id);
       }
       return;
