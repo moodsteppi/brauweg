@@ -106,8 +106,16 @@ const name = params.get('name') ?? (IM_BROWEG ? 'Bro' : 'Robin');
 // ?online = Spielserver am selben Ort (Test-Dienst), ?server=ws://… = beliebiger Server
 const hier = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`;
 const serverAdresse = IM_BROWEG && !params.has('offline') ? `${hier}/ws/raid` : params.has('online') ? `${hier}/netz` : params.get('server');
+// Gruppe: aus der Lobby (?gruppe=…) oder – direkt geöffnet – eine neue Kennung in die Adresse schreiben;
+// wer genau diesen Link öffnet, kommt ins selbe Team (12.12.)
+let gruppe = params.get('gruppe')?.slice(0, 40) || '';
+const eigeneGruppe = !!serverAdresse && !gruppe;
+if (eigeneGruppe) {
+  gruppe = 'l-' + Math.random().toString(36).slice(2, 10);
+  const u = new URL(location.href); u.searchParams.set('gruppe', gruppe); history.replaceState(null, '', u.toString());
+}
 const sitzung: Sitzung = serverAdresse
-  ? new OnlineSitzung(serverAdresse, name, skin, modus, params.get('gruppe')?.slice(0, 40) || undefined)
+  ? new OnlineSitzung(serverAdresse, name, skin, modus, gruppe || undefined)
   : new OfflineSitzung((() => {
     const r = new Raum(modus, welt, weltHoehe, wege, undefined, Number(params.get('zombies') ?? 600), orte, haeuser);
     if (!params.has('frei')) r.rundeStarten(Number(params.get('tempo') ?? 1));
@@ -175,6 +183,8 @@ let inv: InventarSicht | null = null;
 let fortschritt: { dauer: number; rest: number } | null = null;
 let meldungZeit = 0;
 function melden(text: string) { anz.meldung.textContent = text; anz.meldung.style.opacity = '1'; meldungZeit = 1.8; }
+// Direkt geöffnet: einmal sagen, dass der Link Freunde ins eigene Team holt (länger stehen lassen)
+if (eigeneGruppe) setTimeout(() => { melden('Link aus der Adresszeile teilen – wer ihn öffnet, kommt in dein Team'); meldungZeit = 6; }, 4000);
 function invZeigen(i: InventarSicht) {
   const alt = inv;
   inv = i;
