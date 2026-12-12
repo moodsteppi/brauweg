@@ -88,18 +88,24 @@ vec3 leuchten = vec3(0.0);
 ${wz > 0 ? wahrzeichenStil(wz) : 'farbe = vec3(0.6, 0.5, 0.45);'}
   } else {
   bool fw = mod(art, 2.0) > 0.5, laden = mod(floor(art / 2.0), 2.0) > 0.5, neben = mod(floor(art / 4.0), 2.0) > 0.5; bool echt = mod(floor(art / 8.0), 2.0) > 0.5;
+  // 12.12. spät: Epoche aus OSM-Baujahr (backen.ts, niedrigstes Bit von Rot/Grün): 2 = 1945–1989 schlicht, 3 = ab 1990 modern
+  float epo = mod(floor(vStil.r * 255.0 + 0.5), 2.0) + 2.0 * mod(floor(vStil.g * 255.0 + 0.5), 2.0);
   // 12.12. abends (Fotos strasse_*.jpg: schmale Häuser, jedes anders; bei uns oft 20–40 m lange LoD2-Blöcke mit einem Stil): lange
   // Putzwände (über 14 m) in Hausabschnitte von ~9 m teilen – je Abschnitt eigener Stil-Samen (Fenstertakt, Fensterform, Schmuck,
   // Läden) und eigene Putzfarbe, dazwischen Fuge und Fallrohr; Abschnitt 0 bleibt wie bisher. Gleiche Rechnung im Backen
   // (backen.ts, Verdachungen). Nicht Fachwerk, Nebengebäude, Blöcke (Traufe > 13,5 m), Raster, Backstein
   float segI = 0.0;
-  bool zerlegt = !fw && !neben && L > 14.0 && traufH <= 13.5 && s <= 0.998 && vStil.b >= 0.02;
+  bool zerlegt = !fw && !neben && L > 14.0 && traufH <= 13.5 && s <= 0.998 && vStil.b >= 0.02 && epo < 1.5;
   if (zerlegt) {
     float segN = floor(L / 9.0 + 0.5), segL = L / segN;
     segI = min(segN - 1.0, floor(u / segL));
     u -= segI * segL; L = segL;
     if (segI > 0.5) s = min(254.0, floor(fract(s + segI * 0.6180339) * 255.0 + 0.5)) / 255.0;
   }
+  // Fachwerk: gleiche Abschnitte, aber nur Farbe (Balken, Gefach) und ein Eckständer an der Grenze – Raster bleibt, damit
+  // Schwellen und Knaggen aus dem Backen passen
+  float segFw = 0.0, segUfw = u, segLfw = L;
+  if (fw && !neben && L > 14.0) { float nfw = floor(L / 9.0 + 0.5); segLfw = L / nfw; segFw = min(nfw - 1.0, floor(u / segLfw)); segUfw = u - segFw * segLfw; }
   const vec3 PUTZ_P[12] = vec3[12](vec3(0.93, 0.89, 0.8), vec3(0.94, 0.93, 0.9), vec3(0.9, 0.66, 0.55), vec3(0.94, 0.76, 0.56), vec3(0.95, 0.88, 0.62), vec3(0.88, 0.72, 0.45),
     vec3(0.86, 0.66, 0.64), vec3(0.74, 0.8, 0.68), vec3(0.85, 0.76, 0.62), vec3(0.8, 0.8, 0.78), vec3(0.92, 0.84, 0.72), vec3(0.7, 0.4, 0.32));
   vec3 hausF = segI > 0.5 ? PUTZ_P[int(floor(fract(s * 37.3) * 12.0))] : vStil.rgb;
@@ -119,7 +125,9 @@ ${wz > 0 ? wahrzeichenStil(wz) : 'farbe = vec3(0.6, 0.5, 0.45);'}
   }
   // 12.12. (Foto strasse_barfuesser.jpg, Mitte): Gründerzeit-Häuser aus Sandsteinquadern (rötlich oder gelblich), feine Fugen
   // 12.12.: hohe Blöcke (Traufe über 13,5 m, aus dem Backen) = Nachkriegsbauten: schlicht, liegende Fenster, Brüstungsbänder
-  bool block = traufH > 13.5 && !fw && !neben && !ziegel && s <= 0.998;
+  bool block = (traufH > 13.5 || epo > 1.5) && !fw && !neben && !ziegel && s <= 0.998;
+  // ab 1990: glatter Putz oder Fassadenplatten, große Fenster ohne Sprossen, dunkle Rahmen, teils bodentief mit Glasbrüstung
+  bool modern = block && epo > 2.5, bodentief = modern && fract(s * 61.3) < 0.4, platten = modern && fract(s * 47.1) < 0.5;
   bool sandstein = !ziegel && !fw && !neben && !block && fract(s * 71.7) < 0.12 && s < 0.998;
   if (sandstein) {
     float zr = floor(v / 0.38), zu = (u + mod(zr, 2.0) * 0.45) / 0.9, zs = floor(zu);
@@ -132,7 +140,7 @@ ${wz > 0 ? wahrzeichenStil(wz) : 'farbe = vec3(0.6, 0.5, 0.45);'}
   // 1,4-m-Takt, durchgehende Brüstungsbänder, dazwischen breite dunkle Fenster mit Mittelpfosten; Erdgeschoss bleibt Laden
   bool rasterF = s > 0.998 && !fw && !neben;
   if (rasterF) geschoss = 3.4;
-  if (block) geschoss = traufH / max(1.0, floor(traufH / 2.85 + 0.35)); // ganze Geschosse bis zur Traufe (2,7–3,1 m)
+  if (block && traufH > 2.5) geschoss = traufH / max(1.0, floor(traufH / 2.85 + 0.35)); // Erker u. Ä. ohne Traufe (0): Standardgeschoss // ganze Geschosse bis zur Traufe (2,7–3,1 m)
   float abstand = 2.5 + fract(s * 7.3) * 1.2;
   float fb = 1.05 + fract(s * 3.1) * 0.35, fh = 1.45 + fract(s * 5.7) * 0.25;
   if (fw) {
@@ -148,23 +156,27 @@ ${wz > 0 ? wahrzeichenStil(wz) : 'farbe = vec3(0.6, 0.5, 0.45);'}
       if (hb < 0.3) streb = step(abs(bu - 0.1 - bt * 0.8), 0.05) + step(abs(bu - 0.9 + bt * 0.8), 0.05);
       else if (hb < 0.5) streb = step(abs(bu - 0.1 - bt * 0.8), 0.05);
     }
-    if ((u < 1.25 || u > L - 1.25) && fv > 0.06 && fv < 0.94) {
-      float lt = (fv - 0.06) / 0.88, lu = u < 1.25 ? u / 1.25 : (L - u) / 1.25;
+    if ((segUfw < 1.25 || segUfw > segLfw - 1.25) && fv > 0.06 && fv < 0.94) {
+      float lt = (fv - 0.06) / 0.88, lu = segUfw < 1.25 ? segUfw / 1.25 : (segLfw - segUfw) / 1.25;
       streb += step(abs(lu - 0.12 - lt * 0.76), 0.06);
     }
     float balken = clamp(balkenH + staender + streb, 0.0, 1.0);
-    vec3 gefach = vec3(0.9, 0.86, 0.78) * (0.9 + 0.1 * rauschen(vec2(u, v) * 3.0));
-    float ht = fract(s * 17.3);
+    float gt = fract(s * 5.3 + segFw * 0.29);
+    vec3 gefachF = segFw < 0.5 ? vec3(0.9, 0.86, 0.78) : gt < 0.4 ? vec3(0.92, 0.9, 0.84) : gt < 0.6 ? vec3(0.92, 0.84, 0.62) : gt < 0.8 ? vec3(0.9, 0.77, 0.71) : vec3(0.82, 0.83, 0.8);
+    vec3 gefach = gefachF * (0.9 + 0.1 * rauschen(vec2(u, v) * 3.0));
+    if (segFw > 0.5 && segUfw < 0.24) balken = 1.0; // Eckständer an der Hausgrenze
+    float ht = fract(fract(s * 17.3) + segFw * 0.381);
     vec3 holz = (ht < 0.45 ? vec3(0.4, 0.12, 0.09) : ht < 0.8 ? vec3(0.27, 0.17, 0.1) : vec3(0.15, 0.14, 0.13)) * (0.8 + 0.3 * rauschen(vec2(u * 6.0, v)));
     farbe = mix(gefach, holz, balken);
   }
   if (!fw && !neben) {
     // Sockel aus Sandstein/Naturstein, Stockwerksgesims als feines Band
     if (v < 0.55) { farbe = mix(vec3(0.5, 0.45, 0.4), vec3(0.62, 0.42, 0.36), step(0.5, fract(s * 9.1))) * (0.85 + 0.2 * rauschen(vec2(u, v) * 3.0)); rau = 0.9; }
+    if (modern && v < 0.55) farbe = vec3(0.24, 0.25, 0.26) * (0.9 + 0.1 * rauschen(vec2(u, v) * 3.0));
     float gv = mod(v, geschoss);
     // 11.12.: Foto weender.jpg – Gesimsbänder hell und kräftig (vorher 0,16 m in Putzfarbe, aus Straßenentfernung unsichtbar)
     vec3 gesimsF = ziegel ? vec3(0.86, 0.8, 0.68) : (dot(putz, vec3(0.33)) > 0.72 ? putz * vec3(0.93, 0.91, 0.86) : mix(putz, vec3(0.94, 0.91, 0.85), 0.55));
-    if (v > geschoss * 0.9 && (fract(s * 5.3) > 0.35 || ziegel) && gv < 0.24) farbe = gesimsF * (gv < 0.06 ? 0.62 : gv > 0.2 ? 1.1 : 1.0); // Backstein: Sandsteingesims
+    if (!modern && v > geschoss * 0.9 && (fract(s * 5.3) > 0.35 || ziegel) && gv < 0.24) farbe = gesimsF * (gv < 0.06 ? 0.62 : gv > 0.2 ? 1.1 : 1.0); // Backstein: Sandsteingesims
   }
   // 12.12. (Robin: Standardhäuser detaillierter; Fotos strasse_*.jpg): Eckquaderung an Putzhäusern (Läufer/Binder im Wechsel,
   // Sandstein oder hellerer Putz) und genutetes Erdgeschoss (Bossenputz) an Häusern ohne Laden
@@ -243,10 +255,11 @@ ${wz > 0 ? wahrzeichenStil(wz) : 'farbe = vec3(0.6, 0.5, 0.45);'}
     if (!fw && ft >= 0.35 && ft < 0.55) b *= 1.18;
     if (!fw && ft >= 0.55 && ft < 0.8) { hh *= 1.14; b *= 0.92; }
     if (block && !(unten && laden)) { b = 1.45 + fract(s * 3.1) * 0.5; hh = 1.38; sohle = 0.9; }
+    if (modern && !(unten && laden)) { b = min(abstand - 0.5, abstand * (0.6 + 0.22 * fract(s * 3.1))); sohle = bodentief ? 0.08 : 0.6; hh = geschoss - sohle - 0.42; }
     if (unten && laden) { b = abstand * 0.84; hh = 2.5; sohle = 0.3; }
     bool spalte = iu >= 0.0 && iu < zahl;
     // Block: Fensterreihe, die nicht mehr ganz unter die Traufe passt, weglassen (sonst angeschnittene Schlitze, runde16/block_v1.jpg)
-    if (block && stock * geschoss + sohle + hh + 0.1 > traufH + 0.5) spalte = false;
+    if (block && traufH > 2.5 && stock * geschoss + sohle + hh + 0.1 > traufH + 0.5) spalte = false;
     bool drin = spalte && abs(ru) < b * 0.5 && rv > sohle && rv < sohle + hh;
     bool rahmen = spalte && abs(ru) < b * 0.5 + 0.09 && rv > sohle - 0.12 && rv < sohle + hh + 0.09;
     // 12.12. (Foto strasse_barfuesser.jpg): Ladenzonen je Haus verschieden – Rundbögen zwischen Sandsteinpfeilern (Gründerzeit),
@@ -314,7 +327,14 @@ ${wz > 0 ? wahrzeichenStil(wz) : 'farbe = vec3(0.6, 0.5, 0.45);'}
       if (lx < 0.2) farbe = mix(putz, vec3(0.95, 0.93, 0.88), 0.35) * (lx > 0.17 ? 0.72 : 1.0);
     }
     // 12.12.: Nachkriegsblock – durchgehendes Brüstungsband unter den Fenstern (Platten pastell/sand oder Waschbeton), Fugen alle 1,25 m
-    if (block && !unten && !drin && !rahmen) {
+    // modern: Plattenfugen (1,25 m × Geschoss) oder glatter Putz mit feiner Geschossfuge
+    if (modern && v > 0.55 && !drin && !rahmen) {
+      float pu = fract(u / 1.25), pv = mod(v, geschoss);
+      if (platten && (pu < 0.012 || pv < 0.025)) farbe *= 0.72;
+      else if (!platten && pv < 0.015) farbe *= 0.85;
+      if (platten) farbe *= 0.96 + 0.06 * h21(vec2(floor(u / 1.25), floor(v / geschoss)) + s * 7.0);
+    }
+    if (block && !modern && !unten && !drin && !rahmen) {
       float bs = fract(s * 41.3);
       if (bs < 0.7 && rv > sohle - 0.95 && rv < sohle - 0.04) {
         vec3 pf = bs < 0.22 ? vec3(0.55, 0.62, 0.66) : bs < 0.42 ? vec3(0.8, 0.68, 0.46) : vec3(0.62, 0.58, 0.52) * (0.8 + 0.4 * h21(floor(vec2(u, v) * 22.0)));
@@ -384,6 +404,7 @@ ${wz > 0 ? wahrzeichenStil(wz) : 'farbe = vec3(0.6, 0.5, 0.45);'}
     // 11.12.: Foto weender.jpg – Gründerzeitfenster fast durchweg weiß gerahmt; braun/grün seltener (vorher 16/16 %, wirkte billig)
     vec3 rahmenF = rt < 0.82 ? vec3(0.92, 0.92, 0.9) : rt < 0.91 ? vec3(0.1, 0.27, 0.17) : vec3(0.3, 0.19, 0.12);
     if (block) rahmenF = rt < 0.55 ? vec3(0.6, 0.61, 0.62) : rt < 0.8 ? vec3(0.92, 0.92, 0.9) : vec3(0.28, 0.2, 0.13); // Alu, weiß, Holz dunkel
+    if (modern) rahmenF = rt < 0.7 ? vec3(0.17, 0.18, 0.19) : rt < 0.9 ? vec3(0.9, 0.9, 0.88) : vec3(0.42, 0.3, 0.2); // Anthrazit, weiß, Holz
     // 12.12. (Robin: Standardhäuser detaillierter; Fotos strasse_*.jpg): Fenster sitzen in einer Laibung – statt eines dicken
     // weißen Rahmens auf der Wand ein schattierter Putzrand (oben im Schatten des Sturzes, Seiten abgestuft), der Rahmen innen schmal
     // Fenstertiefe 0,16 m: Glas, Sprossen und Blendrahmen liegen hinter der Wand und verschieben sich mit dem Blick; sichtbar nur in
@@ -430,7 +451,12 @@ ${wz > 0 ? wahrzeichenStil(wz) : 'farbe = vec3(0.6, 0.5, 0.45);'}
       if (!fw && ft >= 0.35 && ft < 0.55) sprosse = step(abs(ru), 0.025);
       else if (!fw && ft >= 0.55 && ft < 0.8) sprosse = step(abs(ru), 0.03) + step(abs(rv - sohle - hh * 0.74), 0.03);
       else if (!fw && ft >= 0.8) sprosse = step(abs(ru), 0.03) + step(abs(rv - sohle - hh * 0.36), 0.025) + step(abs(rv - sohle - hh * 0.68), 0.025);
+      if (modern && !(laden && unten)) {
+        sprosse = b > 1.7 ? step(abs(ru), 0.025) : 0.0;
+        if (bodentief) sprosse += step(abs(rv - sohle - 0.92), 0.025); // Handlauf der Glasbrüstung
+      }
       vec3 glas = mix(vec3(0.04, 0.05, 0.07), vec3(0.2, 0.24, 0.29), smoothstep(sohle, sohle + hh, rv));
+      if (bodentief && rv < sohle + 0.92) glas = mix(glas, vec3(0.32, 0.38, 0.4), 0.35); // Glasbrüstung leicht getönt
       glas += vec3(0.12, 0.1, 0.07) * step(0.8, licht);
       if (laden && unten) {
         // Auslage: helles Ladeninneres, Regalböden, Waren als farbige Blöcke, Spiegelung oben
@@ -1101,7 +1127,7 @@ export class Stadt {
       const ab = performance.now(), versuch = this.versuche.get(name) ?? 0;
       const neu = versuch > 0 ? `?neu=${Date.now()}` : '';
       const [puffer, luft, karte] = await Promise.race([Promise.all([
-        fetch(`kacheln/${name}.grk${neu}`, versuch > 0 ? { cache: 'no-store' } : undefined).then((r) => (r.ok ? grkPuffer(r) : null)),
+        fetch(`kacheln/${name}.grk${neu}`, versuch > 0 ? { cache: 'no-store' } : undefined).then((r) => (r.ok && !(r.headers.get('content-type') ?? '').includes('html') ? grkPuffer(r) : null)), // Dev-Server liefert für fehlende Randkacheln index.html mit 200
         ladeTex(`kacheln/${name}${stufe === 'klein' ? '_klein' : ''}.jpg${neu}`).catch(() => null),
         ladeTex(`kacheln/${name}_boden.png${neu}`, false, true).catch(() => null),
       ]), new Promise<never>((_, nein) => setTimeout(() => nein(new Error('Kachel hängt')), versuch > 0 ? 8000 : 6000))]).catch((e) => {

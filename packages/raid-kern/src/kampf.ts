@@ -270,7 +270,7 @@ export function beuteVerteilen(orte: Ort[], welt: Grundrisse, wege: Wegenetz, ho
 // ---------- Treffer ----------
 
 /** r: Trefferradius (Koloss breiter), h: Höhenfaktor (Kopfhöhe, Trefferhöhe) */
-export interface Ziel { art: 'z' | 's'; id: number; x: number; y: number; z: number; team?: number; r?: number; h?: number }
+export interface Ziel { art: 'z' | 's' | 'a'; id: number; x: number; y: number; z: number; team?: number; r?: number; h?: number }
 
 /** Erstes Ziel auf einem Strahl (2,5D: Zylinder mit Radius r, Höhe ~1,9) */
 export function strahlTreffer(welt: Grundrisse, x: number, y: number, z: number, w: number, weite: number, ziele: Iterable<Ziel>, r = 0.42, team = -1): { ziel: Ziel | null; ende: number } {

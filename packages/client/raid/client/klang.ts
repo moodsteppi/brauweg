@@ -125,5 +125,21 @@ export const klang = {
     const a = ausgang(nachAbstand(abstand, 90) * 0.5); if (!a) return;
     ton(a, 0.38, 415, 412, 'square', 0.16); ton(a, 0.38, 520, 517, 'square', 0.12); ton(a, 0.38, 208, 207, 'sawtooth', 0.1);
   },
+  /** Autoexplosion (12.12. spät): dumpfer Schlag, langes tiefes Grollen (Rauschen in Schleife, Tiefpass fällt), Trümmerprasseln */
+  bumm(abstand = 0, pan = 0) {
+    const a = ausgang(nachAbstand(abstand, 260) * 0.9, pan); if (!a) return;
+    const c = ctx!, t = c.currentTime;
+    ton(a, 0.9, 70, 28, 'sine', 1.2); ton(a, 0.35, 140, 40, 'triangle', 0.5);
+    knall(a, 0.25, 6000, 1, 0.9);
+    const s = c.createBufferSource(); s.buffer = rauschen; s.loop = true;
+    const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(1800, t); f.frequency.exponentialRampToValueAtTime(90, t + 2.6); f.Q.value = 0.7;
+    const g = c.createGain(); g.gain.setValueAtTime(1.1, t); g.gain.exponentialRampToValueAtTime(0.001, t + 2.8);
+    s.connect(f).connect(g).connect(a); s.start(t); s.stop(t + 2.9);
+    for (let i = 0; i < 7; i++) setTimeout(() => { const b = ausgang(nachAbstand(abstand, 120) * 0.25, pan); if (b) knall(b, 0.06, 2500 + Math.random() * 3000, 5); }, 500 + Math.random() * 1400);
+  },
+  /** Auto fängt Feuer: Fauchen */
+  brennt(abstand = 0, pan = 0) { const a = ausgang(nachAbstand(abstand, 70) * 0.5, pan); if (a) { knall(a, 0.7, 1400, 0.6, 0.6); ton(a, 0.5, 90, 60, 'sine', 0.3); } },
+  /** Kugel trifft Blech */
+  blech(abstand = 0, pan = 0) { const a = ausgang(nachAbstand(abstand, 50) * 0.45, pan); if (a) { knall(a, 0.05, 4500, 6); ton(a, 0.18, 1900 + Math.random() * 600, 1500, 'triangle', 0.25); } },
   nachladen() { const a = ausgang(0.35); if (a) { knall(a, 0.05, 3000, 6); setTimeout(() => { const b = ausgang(0.35); if (b) knall(b, 0.06, 2000, 6); }, 260); } },
 };

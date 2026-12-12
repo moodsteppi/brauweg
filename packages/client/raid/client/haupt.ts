@@ -13,6 +13,7 @@ import { TAKT, TEAMGROESSE, type Eingabe as Eingabe_, type Modus } from '../../.
 import { OfflineSitzung, OnlineSitzung, type Sitzung } from './netz.ts';
 import { grkPuffer } from '../../../raid-kern/src/kachelformat.ts';
 import { Andere } from './andere.ts';
+import { Explosionen, AUTOTEILE } from './explosion.ts';
 import { Autos } from './autos.ts';
 import { sitzPunkt } from '../../../raid-kern/src/fahrzeuge.ts';
 import { Zombies } from './zombies.ts';
@@ -173,6 +174,15 @@ const effekte = new Effekte();
 effekte.hoehe = (x, y) => weltHoehe(x, y);
 effekte.aufschlag = (x, y, staerke) => klang.huelse(Math.hypot(x - ich.x, y - ich.y), pan(x, y), staerke);
 szene.add(effekte.gruppe);
+// 12.12. spät: Explosionen (Modul von Codex, explosion.ts) – Feuerball, Rauch, Trümmer, Lichtblitz; Auslöser: Autos (Server 'bumm')
+const explosionen = new Explosionen();
+if (HANDY) explosionen.dichte = 0.5;
+explosionen.hoehe = (x, z) => weltHoehe(x, -z);
+szene.add(explosionen.gruppe);
+// Handy: kein zweites Punktlicht (jedes Licht kostet auf jedem Pixel jedes beleuchteten Materials, auch mit Stärke 0) – der
+// Feuerball leuchtet selbst
+if (HANDY) { const l: THREE.Object3D[] = []; explosionen.gruppe.traverse((o) => { if ((o as THREE.PointLight).isPointLight) l.push(o); }); for (const o of l) o.removeFromParent(); }
+let explosionWarm = false;
 const rundebild = sitzung.runde ? new Rundebild(sitzung.runde, { renderer, szene, sonne, hemi, himmel: su, himmelMesh: sky, sonneRichtung, nacht: stadt.nacht, fog: nebel }, wege, weltHoehe, HANDY) : null;
 if (rundebild) { szene.add(rundebild.gruppe); rundebild.meinName = name; rundebild.meinTeam = sitzung.team;
   rundebild.kofferKlang = (art) => { if (art === 'da') klang.kofferDa(); else if (art === 'meins') klang.kofferMeins(); else if (art === 'fremd') klang.kofferFremd(); else klang.kofferFaellt(); };
@@ -242,6 +252,49 @@ function trefferZeigen(todlich: boolean, kopf = false) {
   anz.kreuz.style.transition = 'none'; anz.kreuz.style.opacity = '1';
   requestAnimationFrame(() => { anz.kreuz.style.transition = 'opacity .25s'; anz.kreuz.style.opacity = '0'; });
 }
+/** 12.12. spät: steht eine Hauswand bis 5,5 m neben der Explosion, platzt dort die Fassade auf (nur Bild – die Wand bleibt,
+ *  Brocken fallen, Schadensfleck). Wandrichtung aus zwei Nachbarstrahlen geschätzt. */
+/** Einschussloch: endet die Kugel an einer Wand (nicht am Boden), Wandnormale aus zwei parallel versetzten Strahlen */
+function lochAnWand(px: number, py: number, ex: number, ey: number, ez: number, gross: number) {
+  if (ez - weltHoehe(ex, ey) < 0.12) return;
+  const dx = ex - px, dy = ey - py, l = Math.hypot(dx, dy); if (l < 0.5) return;
+  const ux = dx / l, uy = dy / l, qx = -uy, qy = ux;
+  const treff = (o: number) => { const sx = ex - ux * 1.2 + qx * o, sy = ey - uy * 1.2 + qy * o, f = welt.strahl(sx, sy, sx + ux * 2.4, sy + uy * 2.4, ez); return f < 1 ? [sx + ux * 2.4 * f, sy + uy * 2.4 * f] : null; };
+  const m = treff(0); if (!m) return; // keine Wand (Kugel endete z. B. an einem Möbel oder in der Luft)
+  const a = treff(-0.15), b = treff(0.15);
+  let nx = -ux, ny = -uy;
+  if (a && b) { const tx = b[0] - a[0], ty = b[1] - a[1], tl = Math.hypot(tx, ty); if (tl > 0.01) { nx = ty / tl; ny = -tx / tl; if (nx * ux + ny * uy > 0) { nx = -nx; ny = -ny; } } }
+  effekte.loch(m[0], m[1], ez, nx, ny, gross);
+}
+
+const strahlRc = new THREE.Raycaster();
+function fassadeAnBumm(x: number, y: number, z: number) {
+  const L = 7, h = z + 1.2;
+  let best = -1, bd = 5.5;
+  for (let k = 0; k < 24; k++) { const a = (k / 24) * Math.PI * 2, d = welt.strahl(x, y, x + Math.sin(a) * L, y + Math.cos(a) * L, h) * L; if (d < bd) { bd = d; best = a; } }
+  if (best < 0) return;
+  const pkt = (a: number) => { const d = welt.strahl(x, y, x + Math.sin(a) * L, y + Math.cos(a) * L, h) * L; return d < L - 0.01 ? [x + Math.sin(a) * d, y + Math.cos(a) * d] : null; };
+  const p0 = pkt(best), p1 = pkt(best - 0.12), p2 = pkt(best + 0.12);
+  if (!p0) return;
+  let nx = -Math.sin(best), ny = -Math.cos(best);
+  if (p1 && p2) { const tx = p2[0] - p1[0], ty = p2[1] - p1[1], l = Math.hypot(tx, ty); if (l > 0.05) { nx = ty / l; ny = -tx / l; if (nx * (x - p0[0]) + ny * (y - p0[1]) < 0) { nx = -nx; ny = -ny; } } }
+  // Wandhöhe: Strahl in 0,5-m-Schritten anheben, bis er über die Wand geht (Gartenmauern/Garagen: kleiner Bruch oder keiner)
+  const boden = weltHoehe(p0[0], p0[1]);
+  let oben = boden + 1.2;
+  while (oben < boden + 12 && welt.strahl(x, y, x + Math.sin(best) * L, y + Math.cos(best) * L, oben + 0.5) < 0.99) oben += 0.5;
+  const wand = oben - boden, hoch = Math.min(4.6 - bd * 0.3, wand - 0.4);
+  if (hoch < 1.4) return;
+  // Hausfarbe der getroffenen Fassade (stil.rgb im gebackenen Fassadennetz), sonst Sandstein
+  let farbe: THREE.ColorRepresentation = 0xb5a68e;
+  strahlRc.set(new THREE.Vector3(x, h, -y), new THREE.Vector3(Math.sin(best), 0, -Math.cos(best))); strahlRc.far = L;
+  for (const tr of strahlRc.intersectObject(stadt.gruppe, true)) {
+    const st = ((tr.object as THREE.Mesh).geometry as THREE.BufferGeometry | undefined)?.getAttribute('stil');
+    if (st && tr.face && st.getX(tr.face.a) + st.getY(tr.face.a) + st.getZ(tr.face.a) > 0.15) { farbe = new THREE.Color().setRGB(st.getX(tr.face.a), st.getY(tr.face.a), st.getZ(tr.face.a), THREE.SRGBColorSpace); break; }
+  }
+  const mh = boden + Math.max(0.3, Math.min(2.6, wand - 0.3 - hoch / 2)) + hoch / 2;
+  explosionen.fassadeBrechen(new THREE.Vector3(p0[0], mh, -p0[1]), new THREE.Vector3(nx, 0, -ny), Math.min(4.2 - bd * 0.3, hoch * 1.1), hoch, farbe);
+}
+
 function ereignis(e: (string | number)[]) {
   const ichId = sitzung.ichId;
   switch (e[0]) {
@@ -254,6 +307,18 @@ function ereignis(e: (string | number)[]) {
       else klang.tuer(e[1] === ichId ? 0 : ab);
       break;
     }
+    case 'bumm': {
+      const [, id, x, y, z] = e as [string, number, number, number, number];
+      explosionen.explosion(new THREE.Vector3(x, z + 0.7, -y), 1.3, undefined, AUTOTEILE);
+      autos.bumm(id);
+      fassadeAnBumm(x, y, z);
+      const d = Math.hypot(x - ich.x, y - ich.y);
+      klang.bumm(d, pan(x, y));
+      if (d < 40) stoss(Math.min(1, 1.4 * (1 - d / 40)), d < 12 ? 0.05 : 0.02);
+      break;
+    }
+    case 'brennt': { const l = autos.lage(Number(e[1])); if (l) klang.brennt(Math.hypot(l.x - ich.x, l.y - ich.y), pan(l.x, l.y)); break; }
+    case 'blech': { const x = Number(e[2]), y = Number(e[3]); klang.blech(Math.hypot(x - ich.x, y - ich.y), pan(x, y)); break; }
     case 'schuss': {
       const [, id, nr, ex, ey, ez] = e as [string, number, number, number, number, number];
       const art = ARTEN[nr];
@@ -267,6 +332,13 @@ function ereignis(e: (string | number)[]) {
       const von: [number, number, number] = mu && Math.hypot(mu[0] - px, mu[1] - py) < 1.6 && Math.abs(mu[2] - pz - 1.1) < 0.9 ? mu
         : [px + Math.sin(w) * 0.7 + Math.cos(w) * 0.25, py + Math.cos(w) * 0.7 - Math.sin(w) * 0.25, pz + 1.0];
       effekte.schuss(von, [ex, ey, ez], art === 'schrot' ? 1.5 : art === 'gewehr' ? 1.3 : 1, pz);
+      // Einschlag an Wand/Boden: Kugel endete vor der Weite und dort steht kein Zombie (der bekommt Blut über 'treffer')
+      { const weit = DINGE[art].waffe?.weite ?? 0, d = Math.hypot(ex - px, ey - py);
+        if (d < weit - 0.6 && !zombies.istNah(ex, ey, 0.9)) {
+          const amAuto = autos.naheWagen(ex, ey, ez, 2.2);
+          effekte.einschlag(ex, ey, ez, von, art === 'gewehr' ? 1.4 : 1, amAuto);
+          if (!amAuto) lochAnWand(px, py, ex, ey, ez, art === 'gewehr' ? 1.3 : art === 'schrot' ? 0.7 : 1);
+        } }
       if (art === 'schrot') {
         // Garbe sichtbar machen: weitere Spuren im Streukegel (rein optisch, der Server rechnet die Kugeln selbst)
         const L = Math.hypot(ex - von[0], ey - von[1]);
@@ -460,7 +532,7 @@ function kameraFreiAnwenden() {
 const fern: { absicht: Partial<Eingabe_> | null } = { absicht: null };
 Object.assign(window, {
   spiel: {
-    ich, blick, stadt, kamera, szene, THREE, welt, figur, sitzung, andere, zombies, haeuser, moebel, autos,
+    ich, blick, stadt, kamera, szene, THREE, welt, figur, sitzung, andere, zombies, haeuser, moebel, autos, lochAnWand, explosionen,
     horde: (n: number, rMin?: number, rMax?: number) => sitzung instanceof OfflineSitzung ? sitzung.raum.horde.herholen(ich.x, ich.y, n, rMin, rMax) : 0,
     setzen: (x: number, y: number, gier?: number, neig?: number) => {
       ich.x = x; ich.y = y; ich.z = weltHoehe(x, y); ich.vx = ich.vy = 0;
@@ -637,6 +709,8 @@ function bild(dt: number) {
   dinge.zeichnen(dt, ich.x, ich.y);
   moebel.aktualisieren(ich.x, ich.y);
   effekte.zeichnen(dt);
+  explosionen.helligkeit = 1 - 0.78 * stadt.nacht.value;
+  explosionen.aktualisieren(dt);
   figur.zielen(zieltGerade);
   hudZeichnen(dt);
   // tot oder gerettet: einem lebenden Teammitglied zuschauen (sonst irgendwem)
@@ -658,6 +732,15 @@ function bild(dt: number) {
     rundebild.zeichnen(dt, kx, ky, kz, blick.gier, blick.neig, team, haeuser.bei(kx, ky) >= 0);
   }
   schattenFolgen();
+  // Explosion vorwärmen (einmal, sobald die ersten Kacheln stehen): sonst übersetzt der erste Knall alle Programme – gemessen 210 ms Standbild
+  // compileAsync allein half nicht (Texturen/Puffer kommen erst beim ersten Zeichnen) – daher eine kleine echte Explosion 8 m vor der
+  // Kamera, solange der Ladebildschirm alles abdeckt (Proben im Aufnahmemodus nur mit &warm, sonst wäre sie im Bild)
+  if (!explosionWarm && stadt.geladen > 0 && (!params.has('aufnahme') || params.has('warm')) && (!ladeFertig || params.has('warm'))) {
+    explosionWarm = true;
+    const v = new THREE.Vector3(0, 0, -8).applyQuaternion(kamera.quaternion).add(kamera.position);
+    explosionen.explosion(v, 0.4);
+    setTimeout(() => explosionen.leeren(), 1500);
+  }
   kachelZeit -= dt;
   if (kachelZeit <= 0) { stadt.aktualisieren(kamera.position.x, -kamera.position.z); stadt.schilderLicht(); baumbild.aktualisieren(kamera.position.x, -kamera.position.z); raeder.aktualisieren(kamera.position.x, -kamera.position.z); kachelZeit = 0.25; ortAnzeige.textContent = namen.bei(ich.x, ich.y); }
   kamera.updateMatrixWorld(); andere.schilderOrdnen(kamera, innerHeight, dt);

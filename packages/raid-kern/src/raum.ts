@@ -118,7 +118,7 @@ export class Raum {
   private autoNutzen(t: Teilnehmer): boolean {
     if (t.k.fz !== undefined && t.k.fz >= 0) { this.aussteigen(t); return true; }
     let best: Fahrzeug | null = null, bd = FZ.REICHWEITE;
-    for (const f of this.fuhrpark) { const d = Math.hypot(f.x - t.k.x, f.y - t.k.y); if (d < bd && Math.abs(f.z - t.k.z) < 2) { bd = d; best = f; } }
+    for (const f of this.fuhrpark) { if (f.wrack) continue; const d = Math.hypot(f.x - t.k.x, f.y - t.k.y); if (d < bd && Math.abs(f.z - t.k.z) < 2) { bd = d; best = f; } }
     if (!best) return false;
     const ding = this.naechstesDingBei(t.k.x, t.k.y, t.k.z);
     if (ding && Math.hypot(ding.x - t.k.x, ding.y - t.k.y) < bd - 1) return false;
@@ -150,7 +150,7 @@ export class Raum {
     }
     if (this.tick % 6 !== t.id % 6) return false;
     for (const f of this.fuhrpark) {
-      if (Math.abs(f.tempo) > 3) continue;
+      if (Math.abs(f.tempo) > 3 || f.wrack || f.brennt > 0) continue;
       const fahrer = f.sitze[0] >= 0 ? this.teilnehmer.get(f.sitze[0]) : undefined;
       if (!fahrer || fahrer.bot || fahrer.team !== t.team) continue;
       if (Math.hypot(f.x - t.k.x, f.y - t.k.y) > 12 || Math.abs(f.z - t.k.z) > 3) continue;
@@ -176,6 +176,8 @@ export class Raum {
   /** nach den Teilnehmern: Fahrerkörper ins Auto übernehmen, ohne Fahrer ausrollen, Mitfahrer auf ihre Plätze, Zombies umfahren */
   private fuhrparkSchritt(dt: number) {
     for (const f of this.fuhrpark) {
+      if (f.brennt > 0) { f.brennt -= dt; if (f.brennt <= 0) { this.bumm(f); continue; } }
+      if (f.wrack) continue;
       for (let p = 0; p < FZ.SITZE; p++) {
         const id = f.sitze[p]; if (id < 0) continue;
         const t = this.teilnehmer.get(id);
@@ -208,6 +210,43 @@ export class Raum {
       }
       if (Math.abs(f.tempo) > FZ.UMFAHREN) this.umfahren(f, fahrer);
     }
+  }
+
+  /** Treffer am Auto: Lebenspunkte runter, bei 0 fängt er Feuer (Explosion nach FZ.BRENNT s) */
+  private autoSchaden(f: Fahrzeug, schaden: number, von: number) {
+    if (f.wrack) return;
+    f.lp -= schaden; f.zuletzt = von;
+    if (f.lp <= 0 && f.brennt <= 0) { f.lp = 0; f.brennt = FZ.BRENNT; this.ereignisse.push(['brennt', f.id]); this.horde.laerm(f.x, f.y, 40); }
+  }
+
+  /** Explosion: Insassen raus, Schaden im Umkreis (Zombies, alle Spieler, andere Autos – Kettenreaktion), Wrack bleibt stehen */
+  private bumm(f: Fahrzeug) {
+    f.brennt = 0; f.wrack = true; f.tempo = 0; f.lp = 0;
+    const taeter = f.zuletzt !== undefined ? this.teilnehmer.get(f.zuletzt) ?? null : null;
+    for (const id of f.sitze) { const o = id >= 0 ? this.teilnehmer.get(id) : undefined; if (o) this.aussteigen(o); }
+    this.ereignisse.push(['bumm', f.id, Math.round(f.x * 10) / 10, Math.round(f.y * 10) / 10, Math.round(f.z * 10) / 10]);
+    const R = FZ.BUMM_R;
+    for (const z of this.horde.zombies) {
+      if (z.zustand === Z.TOT || Math.abs(z.x - f.x) > R || Math.abs(z.y - f.y) > R || Math.abs(z.z - f.z) > 4) continue;
+      const d = Math.hypot(z.x - f.x, z.y - f.y); if (d >= R) continue;
+      const tot = this.horde.verletzen(z, FZ.BUMM_Z * (1 - d / R), f.x, f.y, taeter?.id ?? -1);
+      if (tot && taeter) taeter.erledigt++;
+      const a = d || 1, w = (1 - d / R) * 2.5 * (1 - artVon(z).stossFest);
+      if (!tot && w > 0.05) { this.welt.schieben(z, ((z.x - f.x) / a) * w, ((z.y - f.y) / a) * w, 0.3, z.z); z.vx = 0; z.vy = 0; z.angriff = Math.max(z.angriff, 1.5); }
+    }
+    for (const o of this.teilnehmer.values()) {
+      if (o.leben <= 0 || o.draussen || Math.abs(o.k.z - f.z) > 4) continue;
+      const d = Math.hypot(o.k.x - f.x, o.k.y - f.y); if (d >= R) continue;
+      o.leben = Math.max(0, o.leben - FZ.BUMM_S * (1 - d / R));
+      o.inv.heilen = 0; o.inv.heilArt = null;
+      this.ereignisse.push(['treffer', 's', o.id, taeter?.id ?? -1, Math.round(o.k.x * 10) / 10, Math.round(o.k.y * 10) / 10, Math.round((o.k.z + 1.1) * 10) / 10, o.leben <= 0 ? 1 : 0, 0]);
+      if (o.leben <= 0) this.sterben(o, taeter && taeter !== o ? taeter : null);
+    }
+    for (const g of this.fuhrpark) {
+      if (g === f || g.wrack) continue;
+      const d = Math.hypot(g.x - f.x, g.y - f.y); if (d < R) this.autoSchaden(g, 200 * (1 - d / R), f.zuletzt ?? -1);
+    }
+    this.horde.laerm(f.x, f.y, 150);
   }
 
   /** Zombies vor dem Bug (bzw. hinter dem Heck beim Zurücksetzen) fallen um oder werden schwer verletzt und zur Seite geschleudert */
@@ -955,11 +994,19 @@ export class Raum {
       if (Math.abs(o.k.x - t.k.x) > weite || Math.abs(o.k.y - t.k.y) > weite) continue;
       aus.push({ art: 's', id: o.id, x: o.k.x, y: o.k.y, z: o.k.z, team: o.team });
     }
+    // Autos (nicht das, in dem der Schütze sitzt; Wracks nicht): Zylinder 1,2 m um die Wagenmitte
+    for (const f of this.fuhrpark) {
+      if (f.wrack || f.id === t.k.fz || Math.abs(f.x - t.k.x) > weite || Math.abs(f.y - t.k.y) > weite) continue;
+      aus.push({ art: 'a', id: f.id, x: f.x, y: f.y, z: f.z, r: 1.2, h: 0.8 });
+    }
     return aus;
   }
 
   /** stoss: Zombie so viele Meter vom Angreifer wegschieben und kurz aus dem Angriff bringen (Nahkampf, Schrot aus der Nähe) */
   private schaden(t: Teilnehmer, q: Ziel, schaden: number, stoss = 0, kopf = false) {
+    // Bots zielen nur auf Zombies – ein Auto in ihrer Schusslinie fängt die Kugel ab, nimmt aber keinen Schaden (sonst sprengten sie
+    // Wagen neben sich und dem Team aus Versehen)
+    if (q.art === 'a') { const f = this.fuhrpark[q.id]; if (f) { if (!t.bot) this.autoSchaden(f, schaden, t.id); this.ereignisse.push(['blech', q.id, Math.round(q.x * 10) / 10, Math.round(q.y * 10) / 10]); } return; }
     if (q.art === 'z') {
       const z = this.horde.zombies.find((x) => x.id === q.id);
       if (!z) return;
@@ -1058,7 +1105,7 @@ export class Raum {
           // ab halber Weite verliert die Kugel an Wucht
           const abfall = r.ende > w.weite / 2 ? 1 - ((r.ende - w.weite / 2) / (w.weite / 2)) * 0.5 : 1;
           let mal = 1;
-          if (!Number.isNaN(zielA)) {
+          if (!Number.isNaN(zielA) && r.ziel.art !== 'a') {
             const hf = r.ziel.h ?? 1, h = zielA + zielS * r.ende + z - r.ziel.z, [k0, k1] = r.ziel.art === 'z' ? [1.48 * hf, 1.92 * hf] : [1.25, 1.7];
             if (h >= k0 && h <= k1) { mal = 2; kopf.add(r.ziel); }
           }

@@ -40,6 +40,36 @@ const leuchtGeo = new THREE.CircleGeometry(0.16, 12);
 
 export interface Lage { x: number; y: number; z: number; kurs: number }
 
+// 12.12. spät (Robin: Video „A city you can blow up“): Schaden sichtbar – angeschlagen raucht der Motor, brennend schlagen Flammen aus
+// dem Motorraum (additive Sprites, flackernd) mit dicker schwarzer Rauchsäule, als Wrack verkohlt (eigenes dunkles Material) und
+// qualmt noch eine Weile; bei der Explosion springt der Wagen hoch und dreht sich (nur Bild, der Server lässt ihn stehen)
+function weichTextur(innen: string, aussen: string) {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d')!;
+  for (let i = 0; i < 6; i++) {
+    const x = 32 + (Math.random() - 0.5) * 16, y = 32 + (Math.random() - 0.5) * 16, r = 12 + Math.random() * 14;
+    const v = g.createRadialGradient(x, y, 0, x, y, r); v.addColorStop(0, innen); v.addColorStop(1, aussen);
+    g.fillStyle = v; g.fillRect(0, 0, 64, 64);
+  }
+  return new THREE.CanvasTexture(c);
+}
+// Flammen: deckend orange (additiv verschwanden sie im Tageslicht), darüber ein kleiner additiver Glutkern
+function flammenTextur() {
+  const c = document.createElement('canvas'); c.width = 64; c.height = 128;
+  const g = c.getContext('2d')!;
+  for (let i = 0; i < 5; i++) {
+    const x = 32 + (Math.random() - 0.5) * 14, y = 80 - i * 12, r = 26 - i * 4;
+    const v = g.createRadialGradient(x, y, 0, x, y, r);
+    v.addColorStop(0, 'rgba(255,200,80,0.95)'); v.addColorStop(0.5, 'rgba(255,110,20,0.75)'); v.addColorStop(1, 'rgba(200,40,0,0)');
+    g.fillStyle = v; g.fillRect(0, 0, 64, 128);
+  }
+  return new THREE.CanvasTexture(c);
+}
+const flammeMat = new THREE.SpriteMaterial({ map: flammenTextur(), color: 0xffffff, transparent: true, depthWrite: false });
+const glutMat = new THREE.SpriteMaterial({ map: weichTextur('rgba(255,240,200,1)', 'rgba(255,150,40,0)'), color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+const qualmTex = weichTextur('rgba(255,255,255,0.95)', 'rgba(255,255,255,0)');
+interface Qualm { s: THREE.Sprite; v: THREE.Vector3; alter: number; dauer: number; gross: number }
+
 export class Autos {
   readonly gruppe = new THREE.Group();
   private vorlage: THREE.Object3D | null = null;
@@ -53,6 +83,15 @@ export class Autos {
 
   // Handy: Last am Markt +0,8 ms mit allen 36 Wagen und Schatten – daher dort ohne Schatten
   private lichter = new Map<number, THREE.Object3D>();
+  /** Rauchwolken aller Wagen (gepoolt), Flammen je brennendem Wagen, Wrack-Material, Hüpfer nach der Explosion */
+  private qualm: Qualm[] = [];
+  private qualmFrei: THREE.Sprite[] = [];
+  private flammen = new Map<number, THREE.Sprite[]>();
+  private wrackMat: THREE.Material | null = null;
+  private hopp = new Map<number, number>();
+  private qualmTakt = new Map<number, number>();
+  /** Explosion am Wagen (Ereignis 'bumm'): Hüpfer starten */
+  bumm(id: number) { this.hopp.set(id, 0); }
 
   /** handy: Schatten aus, nur bis 120 m sichtbar; nacht: Nachtanteil der Stadt (0..1) für die Lichter */
   constructor(private handy = false, private nacht: { value: number } = { value: 0 }) {
@@ -115,6 +154,12 @@ export class Autos {
     return { ...sitzPunkt(l, s[1]), z: l.z, kurs: l.kurs };
   }
 
+  /** steht ein Wagen (gezeichnete Lage) näher als r am Punkt? – Einschlag als Metall */
+  naheWagen(x: number, y: number, z: number, r: number): boolean {
+    for (const l of this.gezeichnet.values()) if (Math.abs(l.x - x) < r && Math.abs(l.y - y) < r && Math.abs(l.z + 0.7 - z) < 1.5 && Math.hypot(l.x - x, l.y - y) < r) return true;
+    return false;
+  }
+
   /** nächster Wagen zu Fuß (HUD-Hinweis): Abstand und freier Platz (−1 voll) */
   naechstes(x: number, y: number, z: number): { id: number; d: number; platz: number } | null {
     let best: { id: number; d: number; platz: number } | null = null;
@@ -175,8 +220,76 @@ export class Autos {
       if (li) li.visible = an;
       w.position.set(l.x, l.z, -l.y);
       w.rotation.y = Math.PI - l.kurs;
+      w.rotation.x = 0; w.rotation.z = 0;
+      const zustand = rb[12] ?? 0;
+      if (w.visible) this.schadenZeigen(rb[0], w, zustand, dt);
+      // Hüpfer nach der Explosion: 1,1 s, bis 1,6 m hoch, kippt und dreht sich, landet wieder
+      const h = this.hopp.get(rb[0]);
+      if (h !== undefined) {
+        const tt = h / 1.1, hoch = Math.sin(Math.min(1, tt) * Math.PI) * 1.6;
+        w.position.y += hoch; w.rotation.z += Math.sin(Math.min(1, tt) * Math.PI) * 0.7; w.rotation.x += Math.sin(Math.min(1, tt) * Math.PI * 2) * 0.25;
+        if (h + dt > 1.1) this.hopp.delete(rb[0]); else this.hopp.set(rb[0], h + dt);
+      }
+      if (zustand === 3) { w.position.y -= 0.12; w.rotation.z += 0.04; } // Reifen verbrannt: sackt ab
       // leichtes Nicken beim Beschleunigen/Bremsen wäre schön – bisher starr
     }
-    void dt;
+    // Rauch weiterrechnen
+    for (let i = this.qualm.length - 1; i >= 0; i--) {
+      const q = this.qualm[i]; q.alter += dt;
+      if (q.alter >= q.dauer) { q.s.visible = false; this.qualmFrei.push(q.s); this.qualm.splice(i, 1); continue; }
+      q.s.position.addScaledVector(q.v, dt); q.v.y *= 1 - dt * 0.15;
+      const k = q.alter / q.dauer;
+      q.s.scale.setScalar(q.gross * (0.6 + k * 2.2));
+      (q.s.material as THREE.SpriteMaterial).opacity = Math.min(1, q.alter * 4) * (1 - k) ** 1.3 * 0.85;
+    }
+  }
+
+  private qualmDazu(x: number, y: number, z: number, dunkel: number, gross: number, dauer: number, steigen = 1) {
+    if (this.qualm.length > (this.handy ? 70 : 160)) return;
+    let s = this.qualmFrei.pop();
+    if (!s) { s = new THREE.Sprite(new THREE.SpriteMaterial({ map: qualmTex, transparent: true, depthWrite: false })); this.gruppe.add(s); }
+    s.visible = true; (s.material as THREE.SpriteMaterial).color.setScalar(dunkel); (s.material as THREE.SpriteMaterial).rotation = Math.random() * 6.28;
+    s.position.set(x + (Math.random() - 0.5) * 0.4, z, -y + (Math.random() - 0.5) * 0.4);
+    this.qualm.push({ s, v: new THREE.Vector3((Math.random() - 0.5) * 0.4 + 0.25, (1.4 + Math.random() * 0.8) * steigen, (Math.random() - 0.5) * 0.4), alter: 0, dauer, gross });
+  }
+
+  /** Rauch/Flammen/Wrack je Zustand (1 angeschlagen, 2 brennt, 3 Wrack) */
+  private schadenZeigen(id: number, w: THREE.Object3D, zustand: number, dt: number) {
+    // Motorraum vorn: Wagenmitte + 1,3 m in Fahrtrichtung (Daten), 0,9 m hoch
+    const vx = -Math.sin(w.rotation.y - Math.PI) , vz = -Math.cos(w.rotation.y - Math.PI);
+    const mx = w.position.x + vx * 1.3, mz = w.position.z + vz * 1.3, my = w.position.y + 0.9;
+    let fl = this.flammen.get(id);
+    if (zustand === 2 || zustand === 3) {
+      if (!fl) { fl = [0, 1, 2, 3, 4].map((i) => { const s = new THREE.Sprite(i === 4 ? glutMat : flammeMat); this.gruppe.add(s); return s; }); this.flammen.set(id, fl); }
+      const t = performance.now() / 1000, stark = zustand === 2 ? 1 : 0.45;
+      fl.forEach((s, i) => {
+        const fx = (i - 1.5) * 0.35, f = 0.75 + 0.35 * Math.sin(t * (9 + i * 3) + i * 2) + 0.2 * Math.sin(t * 23 + i);
+        if (i === 4) { s.position.set(mx, my + 0.15, mz); s.scale.setScalar((1.1 + 0.3 * Math.sin(t * 17)) * stark); s.visible = true; return; }
+        s.position.set(mx + vz * fx * 0.5 - vx * (i % 2) * 0.6, my + 0.35 + f * 0.45 * stark, mz - vx * fx * 0.5 - vz * (i % 2) * 0.6);
+        s.scale.set((0.8 * f + 0.3) * stark, (1.7 * f + 0.4) * stark, 1);
+        s.visible = true;
+      });
+    } else if (fl) fl.forEach((s) => { s.visible = false; });
+    if (zustand >= 1) {
+      // Rauch: angeschlagen grau und dünn, brennend schwarz und dicht, Wrack noch eine Weile dunkel
+      const takt = zustand === 2 ? 0.09 : zustand === 3 ? 0.35 : 0.5;
+      const r = (this.qualmTakt.get(id) ?? 0) + dt;
+      if (r > takt) { this.qualmTakt.set(id, 0); this.qualmDazu(mx, -mz, my + (zustand === 2 ? 1.0 : 0.4), zustand === 1 ? 0.5 : zustand === 2 ? 0.06 : 0.1, zustand === 2 ? 2.4 : 1.0, zustand === 2 ? 6 : 3, zustand === 2 ? 1.7 : 1); }
+      else this.qualmTakt.set(id, r);
+    }
+    if (zustand === 3 && !w.userData.verkohlt && w.userData.nah) {
+      if (!this.wrackMat) {
+        let m0: THREE.MeshStandardMaterial | null = null;
+        w.userData.nah.traverse((o: THREE.Object3D) => { if (!m0 && (o as THREE.Mesh).isMesh) m0 = (o as THREE.Mesh).material as THREE.MeshStandardMaterial; });
+        const m = m0 ? (m0 as THREE.MeshStandardMaterial).clone() : new THREE.MeshStandardMaterial();
+        m.color.setRGB(0.3, 0.28, 0.27); m.roughness = 1; m.metalness = 0.1;
+        // Lack verkohlt: Textur entsättigt (sonst blieb der Wagen dunkelrot), stellenweise fast schwarz
+        m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n  { float gr = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = vec3(gr) * vec3(0.55, 0.5, 0.46); }'); };
+        m.customProgramCacheKey = () => 'wrack';
+        this.wrackMat = m;
+      }
+      w.traverse((o) => { if ((o as THREE.Mesh).isMesh && !(o as THREE.Mesh).material.hasOwnProperty('uniforms') && (o as THREE.Mesh).material !== vornMat && (o as THREE.Mesh).material !== hintenMat) (o as THREE.Mesh).material = this.wrackMat!; });
+      w.userData.verkohlt = true;
+    }
   }
 }
