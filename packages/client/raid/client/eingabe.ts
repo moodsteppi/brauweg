@@ -20,6 +20,9 @@ export class Eingabe {
   private touchKnoepfe = new Set<string>();
   geraet: Steuerung['geraet'] = matchMedia('(pointer: coarse)').matches ? 'touch' : 'tastatur';
   empfindlichkeit = 0.0024;
+  /** Esc-Menü offen: alles ruhig (keine Bewegung, kein Schuss) */
+  ruhig = false;
+  ruhigStellen(an: boolean) { this.ruhig = an; this.tasten.clear(); this.maus.links = this.maus.rechts = false; this.dreh = this.neig = 0; this.touchKnoepfe.clear(); }
 
   constructor(private flaeche: HTMLElement) {
     addEventListener('keydown', (e) => { this.tasten.add(e.code); this.geraet = 'tastatur'; if (e.code === 'Space') e.preventDefault(); });
@@ -68,6 +71,7 @@ export class Eingabe {
   }
 
   abholen(dt: number): Steuerung {
+    if (this.ruhig) { this.dreh = this.neig = 0; return { vor: 0, seit: 0, rennen: false, springen: false, dreh: 0, neig: 0, zielen: false, schiessen: false, nutzen: false, wechseln: false, nachladen: false, heilen: false, lager: false, geraet: this.geraet }; }
     const t = this.tasten;
     let vor = (t.has('KeyW') || t.has('ArrowUp') ? 1 : 0) - (t.has('KeyS') || t.has('ArrowDown') ? 1 : 0);
     let seit = (t.has('KeyD') || t.has('ArrowRight') ? 1 : 0) - (t.has('KeyA') || t.has('ArrowLeft') ? 1 : 0);

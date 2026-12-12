@@ -197,6 +197,8 @@ export const WAHRZEICHEN_STIL = /* glsl */ `
     bool fKreuz = mod(floor(bits / 64.0), 2.0) > 0.5, fArkade = bits > 127.5;
     vec2 w = vec2(u, v);
     vec3 stein = sandstein(w, s, 1.0);
+    // 12.12.: vorab statt 32 eingesetzter Aufrufe (FXC rollt jede Funktion aus – Übersetzungszeit); sandstein ist linear in „hell“
+    vec3 stein14 = sandstein(w * 1.4, s, 1.0), stein13 = sandstein(w * 1.3, s, 1.0), stein12 = sandstein(w * 1.2, s, 1.0);
     bool russ = art == 63.0; if (russ) art = 28.0; // verrußter Rotsandstein (Jacobi-Turm, Foto jacobi.jpg: fast schwarzbraun, fleckig)
     bool frisch = art == 62.0; if (frisch) art = 53.0; // rosa Sandstein ohne Spritzwasserstreifen (Rathaustreppe)
     bool wand = art < 18.5 || art == 21.0 || art == 24.0 || art == 28.0 || art == 29.0 || art == 53.0 || art == 54.0 || art == 59.0;
@@ -206,17 +208,17 @@ export const WAHRZEICHEN_STIL = /* glsl */ `
       farbe = (u < q || u > L - q) ? sandstein(w + vec2(0.0, 0.07), s, 0.95) : bruchstein(w, s);
       // 12.12.: Sockel im Spiel 0,54 der Wandhelligkeit, im Foto 0,77 (runde13) – Ruß und Sockelabdunklung zusammen schwächer
       farbe *= mix(0.85, 1.0, smoothstep(1.0, 7.0, v + 2.0 * rauschen(vec2(u * 0.3, 1.0)))); // unten verrußt
-      if (v > 10.6 && v < 11.0) farbe = sandstein(w, s, 1.1) * (v < 10.68 ? 0.55 : 1.0); // Gurtgesims
+      if (v > 10.6 && v < 11.0) farbe = (stein * (1.1)) * (v < 10.68 ? 0.55 : 1.0); // Gurtgesims
       // Foto (johannis_weit): Sockelzone bis ~3,4 m (Höhe Portal-Bogenansatz) dunkelgrau verwittert (gemessen 0,67 der Wandhelligkeit), scharf abgesetzt durch ein schmales Sockelgesims
       if (v < 3.3) farbe = mix(farbe, vec3(dot(farbe, vec3(0.33))), 0.5) * (0.62 + 0.12 * rauschen(w * 1.3));
-      else if (v < 3.55) farbe = sandstein(w, s, 0.95) * (v < 3.37 ? 0.5 : 0.92);
+      else if (v < 3.55) farbe = (stein * (0.95)) * (v < 3.37 ? 0.5 : 0.92);
       rau = 0.95;
     } else if (art == 17.0 || art == 18.0) {
       // 11.12.: Johannis-Nordwand im Spiel 44/37/35 gegen Foto 132/111/106 (bewölkt) – Quader-Sandstein heller und etwas wärmer
       farbe = stein * (art == 17.0 ? vec3(1.85, 1.72, 1.66) : vec3(1.0)); rau = 0.9;
       if (v < 0.85 && art == 17.0) farbe *= 0.82; // Sockel
       if (art == 18.0) farbe = mix(farbe, vec3(0.6, 0.33, 0.29), 0.22) * 1.12; // Foto: Achtecke heller, rötlicher als das Schiff
-      if (art == 18.0 && (u < 0.2 || u > L - 0.2)) farbe = sandstein(w, s, 1.12); // Kantendienste
+      if (art == 18.0 && (u < 0.2 || u > L - 0.2)) farbe = (stein * (1.12)); // Kantendienste
     } else if (art == 53.0) {
       // heller rosa Sandstein (Jacobi-Westfront, Foto)
       farbe = mix(stein, vec3(0.78, 0.42, 0.42), 0.82) * (1.08 + 0.08 * h21(vec2(floor(u / 0.9 + 0.5 * floor(v / 0.48)), floor(v / 0.48)) + s)); rau = 0.9; // Foto: kräftig rötlich (R:G ≈ 1:0,62), Quader leicht verschieden
@@ -309,8 +311,8 @@ export const WAHRZEICHEN_STIL = /* glsl */ `
       // 12.12. früh (runde13/rathaus_wand_v4.jpg): Sandsteinteile im Foto hell orangebraun (153,113,84 bei Wand 162,147,118),
       // im Spiel dunkel-mauve (73,63,61 bei Wand 138,127,107) – deutlich heller und wärmer
       vec3 rt = vec3(1.75, 1.5, 1.15);
-      if (L > 3.0 && (u < q || u > L - q)) farbe = sandstein(w, s, 1.0) * rt;
-      if (v < 1.1 && L > 3.0) farbe = sandstein(w, s, 0.9) * rt * (v > 1.0 ? 1.25 : 1.0);
+      if (L > 3.0 && (u < q || u > L - q)) farbe = (stein * (1.0)) * rt;
+      if (v < 1.1 && L > 3.0) farbe = (stein * (0.9)) * rt * (v > 1.0 ? 1.25 : 1.0);
       rau = 0.92;
     } else if (art == 25.0) {
       float welle = rauschen(w * 3.0 + vec2(0.0, s * 9.0)) * 0.6 + rauschen(w * 9.0) * 0.4;
@@ -321,15 +323,15 @@ export const WAHRZEICHEN_STIL = /* glsl */ `
       // dunkler, verwitterter Rotsandstein (Jacobiturm): Quader, schwarze Krusten in Flecken
       // Foto: gleichmäßig dunkel rotbraun, Krusten nur fein und in senkrechten Laufspuren, keine großen Flecken
       float kruste = smoothstep(0.55, 0.85, rauschen(vec2(w.x * 3.0, w.y * 0.35) + s * 3.0) * 0.6 + rauschen(w * 2.3) * 0.4);
-      farbe = sandstein(w, s, 0.7) * mix(1.0, 0.68, kruste) * vec3(1.02, 0.9, 0.9);
+      farbe = (stein * (0.7)) * mix(1.0, 0.68, kruste) * vec3(1.02, 0.9, 0.9);
       if (L > 3.0 && (u < 0.3 || u > L - 0.3)) farbe *= 1.12;
       rau = 0.95;
     } else if (art == 29.0) {
       // weißer Kalkputz mit Sandstein-Kanten und Sockel (Kirchenschiff)
       farbe = vec3(0.86, 0.83, 0.78) * (0.93 + 0.09 * rauschen(w * 1.7) + 0.03 * rauschen(w * 13.0));
       farbe *= 1.0 - 0.12 * smoothstep(2.5, 0.0, v); // Spritzwasser unten
-      if (L > 2.5 && (u < 0.42 || u > L - 0.42)) farbe = sandstein(w, s, 0.95);
-      if (v < 0.95) farbe = sandstein(w, s, 0.85) * (v > 0.82 ? 1.2 : 1.0);
+      if (L > 2.5 && (u < 0.42 || u > L - 0.42)) farbe = (stein * (0.95));
+      if (v < 0.95) farbe = (stein * (0.85)) * (v > 0.82 ? 1.2 : 1.0);
       rau = 0.9;
     } else if (art == 30.0) {
       // Kupfer mit Patina, Stehfalze
@@ -500,9 +502,9 @@ export const WAHRZEICHEN_STIL = /* glsl */ `
         } else if (d < 0.32) {
           // Gewände und Bogensteine mit Schlussstein
           float a = atan(p.x, p.y - kz), keil = fract(a / 0.3);
-          farbe = sandstein(w * 1.3, s, 1.18) * (d < 0.06 ? 0.7 : 1.0);
+          farbe = (stein13 * (1.18)) * (d < 0.06 ? 0.7 : 1.0);
           if (p.y > kz && min(keil, 1.0 - keil) < 0.05) farbe *= 0.75;
-          if (p.y > kz + bw && abs(p.x) < 0.16) farbe = sandstein(w, s, 1.3);
+          if (p.y > kz + bw && abs(p.x) < 0.16) farbe = (stein * (1.3));
           rau = 0.9;
         }
       }
@@ -515,7 +517,7 @@ export const WAHRZEICHEN_STIL = /* glsl */ `
         float bw = 0.92, kz = 2.6 - bw;
         float d = p.y < kz ? max(abs(p.x) - bw, -p.y) : length(p - vec2(0.0, kz)) - bw;
         if (d < 0.0) { farbe = mix(vec3(0.05, 0.05, 0.06), vec3(0.16, 0.15, 0.14), p.y / 2.6); if (abs(p.x) < 0.04 || abs(p.y - 1.9) < 0.04) farbe = vec3(0.32, 0.2, 0.12); rau = 0.2; }
-        else if (d < 0.22) farbe = sandstein(w, s, 1.15) * (d < 0.03 ? 0.6 : 1.0);
+        else if (d < 0.22) farbe = (stein * (1.15)) * (d < 0.03 ? 0.6 : 1.0);
       }
     } else if (art == 32.0) {
       farbe = vec3(0.225, 0.056, 0.058) * (0.8 + 0.3 * rauschen(vec2(u * 0.5, v * 8.0))); rau = 0.8; // wie Fachwerkbalken (11.12.)
@@ -524,7 +526,7 @@ export const WAHRZEICHEN_STIL = /* glsl */ `
       // Sprossenfenster in Achsen von etwa 3,4 m. Bits: 1 Attikafenster, 2 Portal, 8 Pilaster+Gebälk, 16 Fenster
       // 11.12.: Foto Erdgeschoss 225/205/184 (B:R 0,82), Spiel 215/209/195 (0,9) – Himmelslicht kühlt, Grundton wärmer
       vec3 creme = vec3(0.98, 0.84, 0.6) * (0.95 + 0.06 * rauschen(w * 2.1 + s * 5.0) + 0.03 * rauschen(w * 17.0));
-      vec3 rotS = sandstein(w, s, 1.08) * vec3(1.08, 0.94, 0.94);
+      vec3 rotS = (stein * (1.08)) * vec3(1.08, 0.94, 0.94);
       vec3 hell = vec3(0.92, 0.86, 0.73);
       bool att = fKlein, tuer = fPortal, pil = fSchall, fen = fRecht;
       fKlein = false; fPortal = false; fSchall = false; fRecht = false; fLanz = false; fKreuz = false; fArkade = false; fLat = false;
@@ -1016,8 +1018,8 @@ export const WAHRZEICHEN_STIL = /* glsl */ `
       float b = min(L * 0.38, 2.5), hgt = oben - sohle;
       vec2 p = vec2(u - L * 0.5, v - sohle);
       // Kaffgesims unter den Fenstern
-      if (p.y > -0.62 && p.y < -0.34) farbe = sandstein(w, s, 1.15) * (p.y < -0.56 ? 0.6 : 1.0);
-      if (abs(p.x) < b * 0.5 + 0.22 && p.y > -0.3 && p.y < 0.0) farbe = sandstein(w, s, 1.12) * (p.y < -0.25 ? 0.65 : 1.0);
+      if (p.y > -0.62 && p.y < -0.34) farbe = (stein * (1.15)) * (p.y < -0.56 ? 0.6 : 1.0);
+      if (abs(p.x) < b * 0.5 + 0.22 && p.y > -0.3 && p.y < 0.0) farbe = (stein * (1.12)) * (p.y < -0.25 ? 0.65 : 1.0);
       float d = spitz(p, b, hgt);
       if (d < 0.0) {
         float n = b > 1.9 ? 3.0 : 2.0, lw = b / n;
@@ -1029,7 +1031,7 @@ export const WAHRZEICHEN_STIL = /* glsl */ `
         bool pfosten = (lf < pb && li > 0.5) || (lw - lf < pb && li < n - 0.5);
         vec3 glas = bleiglas(p, hgt, s);
         if (p.y < k + lw * 0.45 - 0.05 && lichtD < 0.0 && !pfosten) { farbe = glas; rau = 0.12; }
-        else if (p.y < k - 0.2 && pfosten) { farbe = sandstein(w, s, 1.18) * (lf < 0.025 || lw - lf < 0.025 ? 0.8 : 1.0); }
+        else if (p.y < k - 0.2 && pfosten) { farbe = (stein * (1.18)) * (lf < 0.025 || lw - lf < 0.025 ? 0.8 : 1.0); }
         else {
           // Maßwerkzone: Kreis mit Dreipass
           vec2 m = vec2(0.0, k + (hgt - k) * 0.42);
@@ -1038,12 +1040,12 @@ export const WAHRZEICHEN_STIL = /* glsl */ `
           for (int i = 0; i < 3; i++) { float a = 1.5708 + float(i) * 2.0944; pass = min(pass, length(p - m - vec2(cos(a), sin(a)) * rr * 0.42) - rr * 0.44); }
           bool offen = (dm < rr - 0.07 && pass < 0.0);
           if (offen) { farbe = glas; rau = 0.12; }
-          else farbe = sandstein(w, s, 1.08) * (abs(dm - rr) < 0.05 ? 0.7 : 1.0);
+          else farbe = (stein * (1.08)) * (abs(dm - rr) < 0.05 ? 0.7 : 1.0);
         }
       } else if (d < (b > 1.9 ? 0.46 : 0.22)) {
         // Gewände: bei großen Fenstern zweifach gestuft und breiter (Foto: breiter rosa Rahmen ums Westfenster statt dunkler Kante)
         float stufe = d < 0.07 ? 0.7 : d < 0.24 ? 1.0 : 0.86;
-        farbe = sandstein(w * 1.3, s, 1.14) * (p.x < 0.0 ? 0.7 : 0.97) * stufe * (abs(d - 0.24) < 0.025 && b > 1.9 ? 0.72 : 1.0);
+        farbe = (stein13 * (1.14)) * (p.x < 0.0 ? 0.7 : 0.97) * stufe * (abs(d - 0.24) < 0.025 && b > 1.9 ? 0.72 : 1.0);
       }
     }
     // kleine Spitzbogenfenster im Bruchstein, unregelmäßig
@@ -1072,7 +1074,7 @@ export const WAHRZEICHEN_STIL = /* glsl */ `
         vec2 p = vec2(u - cx, v - cy);
         float d = spitz(p, 0.62, 1.7);
         if (d < 0.0) { farbe = mix(vec3(0.03, 0.035, 0.04), vec3(0.12, 0.14, 0.16), smoothstep(0.0, 1.7, p.y)); rau = 0.15; }
-        else if (d < 0.17) farbe = sandstein(w * 1.4, s, 1.05) * (p.x < 0.0 ? 0.65 : 1.0);
+        else if (d < 0.17) farbe = (stein14 * (1.05)) * (p.x < 0.0 ? 0.65 : 1.0);
       }
     }
     // Westportal: gestuftes Gewände, Tympanon, Holztür mit Bändern
@@ -1090,11 +1092,11 @@ export const WAHRZEICHEN_STIL = /* glsl */ `
           farbe = holz; rau = 0.7;
         } else {
           farbe = sandstein(w * 0.7, s, 0.72) * (0.8 + 0.3 * rauschen(p * 4.0)); // Tympanon
-          if (p.y < 3.25) farbe = sandstein(w, s, 1.1);
+          if (p.y < 3.25) farbe = (stein * (1.1));
         }
       } else if (d < 0.78) {
         float st = floor(d / 0.26), sf = fract(d / 0.26);
-        farbe = sandstein(w * 1.2, s, mod(st, 2.0) < 0.5 ? 1.1 : 0.8) * (sf < 0.25 ? 0.6 : 1.0) * (p.x < 0.0 ? 0.8 : 1.0);
+        farbe = (stein12 * (mod(st, 2.0) < 0.5 ? 1.1 : 0.8)) * (sf < 0.25 ? 0.6 : 1.0) * (p.x < 0.0 ? 0.8 : 1.0);
       }
     }
     // Schallarkaden der Achtecke: Lamellen hinter gestuftem Gewände
@@ -1106,7 +1108,7 @@ export const WAHRZEICHEN_STIL = /* glsl */ `
         float hgt = oben - sohle, k = kaempfer(b, hgt);
         float lam = fract(p.y / 0.24);
         farbe = mix(vec3(0.04, 0.035, 0.03), vec3(0.24, 0.21, 0.18), smoothstep(0.55, 0.95, lam)); rau = 0.8;
-        if (abs(p.x) < 0.07 && p.y < k) farbe = sandstein(w, s, 1.1);
+        if (abs(p.x) < 0.07 && p.y < k) farbe = (stein * (1.1));
         // Maßwerk im Bogenfeld (Foto Jacobi/Johannis): zwei Spitzbögen über dem Mittelpfosten, darüber ein Vierpass
         if (p.y > k - 0.3) {
           float lw = b * 0.5;
@@ -1116,12 +1118,12 @@ export const WAHRZEICHEN_STIL = /* glsl */ `
           float pass = 1e3;
           for (int i = 0; i < 4; i++) { float a = 0.7854 + float(i) * 1.5708; pass = min(pass, length(p - m - vec2(cos(a), sin(a)) * rr * 0.42) - rr * 0.42); }
           bool offen = (li < 0.0 && p.y < k - 0.3 + lw * 0.95 - 0.05) || (dm < rr - 0.06 && pass < 0.0);
-          if (!offen) farbe = sandstein(w, s, 1.08) * (abs(dm - rr) < 0.05 || abs(li) < 0.05 ? 0.72 : 1.0);
+          if (!offen) farbe = (stein * (1.08)) * (abs(dm - rr) < 0.05 || abs(li) < 0.05 ? 0.72 : 1.0);
         }
       } else if (d < 0.32) {
-        farbe = sandstein(w * 1.3, s, d < 0.16 ? 1.12 : 0.82) * (p.x < 0.0 ? 0.7 : 1.0);
+        farbe = (stein13 * (d < 0.16 ? 1.12 : 0.82)) * (p.x < 0.0 ? 0.7 : 1.0);
       }
-      if (v > sohle - 0.45 && v < sohle - 0.2) farbe = sandstein(w, s, 1.15);
+      if (v > sohle - 0.45 && v < sohle - 0.2) farbe = (stein * (1.15));
     }
     // Kreuzstockfenster mit Sandsteingewände, gleichmäßig über die Wand, ein oder zwei Reihen
     if (fKreuz && L > 2.2) {
@@ -1136,15 +1138,15 @@ export const WAHRZEICHEN_STIL = /* glsl */ `
       // Rathaus (Foto rathaus_wand_zoom): Stockwerksgesims knapp unter den oberen Fenstern, unten mit Schattenkante
       if (art == 24.0 && reihen > 1.5) {
         float gz = sohle + rh + (rh - wh) * 0.35 - 0.5;
-        if (v > gz && v < gz + 0.24) farbe = sandstein(w * 1.4, s, 1.0) * vec3(1.66, 1.47, 1.1) * (v < gz + 0.07 ? 0.62 : v > gz + 0.18 ? 1.12 : 0.95);
+        if (v > gz && v < gz + 0.24) farbe = (stein14 * (1.0)) * vec3(1.66, 1.47, 1.1) * (v < gz + 0.07 ? 0.62 : v > gz + 0.18 ? 1.12 : 0.95);
       }
       if (ir >= 0.0 && ir < reihen) {
         bool rahmen = abs(p.x) < wb * 0.5 + 0.2 && p.y > -0.2 && p.y < wh + 0.2;
         bool glasF = abs(p.x) < wb * 0.5 && p.y > 0.0 && p.y < wh;
-        if (rahmen && !glasF) farbe = sandstein(w * 1.4, s, 1.05) * ((p.y < -0.12 || p.x < -wb * 0.5) ? 0.7 : 1.0) * (art == 24.0 ? vec3(1.75, 1.5, 1.15) : vec3(1.0));
+        if (rahmen && !glasF) farbe = (stein14 * (1.05)) * ((p.y < -0.12 || p.x < -wb * 0.5) ? 0.7 : 1.0) * (art == 24.0 ? vec3(1.75, 1.5, 1.15) : vec3(1.0));
         if (glasF) {
           bool kreuz = abs(p.x) < 0.07 || abs(p.y - wh * 0.64) < 0.07;
-          if (kreuz) farbe = sandstein(w * 1.4, s, 1.1);
+          if (kreuz) farbe = (stein14 * (1.1));
           else {
             // 12.12. Nacht: Foto zeigt braune Holzflügel mit Sprossen in jedem Feld vor hellgrauem Glas mit Gardinen statt dunkler Bleiruten (die flimmerten als Bruchmuster)
             float fx = abs(p.x) - 0.07, fb = wb * 0.5 - 0.07;
@@ -1175,7 +1177,7 @@ export const WAHRZEICHEN_STIL = /* glsl */ `
         if (p.y < 2.4 && abs(p.x) < b * 0.42) { farbe = vec3(0.07, 0.08, 0.09) + 0.05 * smoothstep(0.0, 2.4, p.y); if (abs(p.x) < 0.03 || abs(abs(p.x) - b * 0.42) < 0.05) farbe = vec3(0.12); }
       } else if (d < 0.42) {
         float keil = p.y > kz ? floor(atan(p.y - kz, p.x) / 0.2) : floor(p.y / 0.45);
-        farbe = sandstein(w * 1.2, s, 1.05 + 0.12 * (mod(keil, 2.0) - 0.5)) * (d < 0.05 ? 0.6 : 1.0);
+        farbe = (stein12 * (1.05 + 0.12 * (mod(keil, 2.0) - 0.5))) * (d < 0.05 ? 0.6 : 1.0);
       }
     }
     // Fenster der Türmerstube
@@ -1202,3 +1204,52 @@ export const WAHRZEICHEN_STIL = /* glsl */ `
       }
     }
 `;
+
+// 12.12.: Der ganze Wahrzeichen-Stil in einem Programm ließ FXC (Windows/D3D11) ~110 s übersetzen – bei Robin weißes Bild/Absturz.
+// Deshalb vier Fassungen: die zwei großen Zweige (54, 31) je allein, 33+34 zusammen, der Rest zusammen. Vorlauf und gemeinsamer
+// Schluss (Fenster, Maßwerk …) stecken in jeder Fassung; jede Fassung wird erst übersetzt, wenn ihre Wahrzeichen zu sehen sind.
+const GRUPPEN_ARTEN: number[][] = [[54], [31], [33, 34]];
+/** übrige Zweige reihum auf so viele Gruppen verteilt (Messung 12.12.: Rest in einem Programm 17 s, gedrittelt je 4–6 s) */
+const REST_TEILE = 3;
+const KOPF = /^ {4}(\} else )?if \(art == /;
+const artGruppe = new Map<number, number>();
+{
+  let k = 0;
+  for (const z of WAHRZEICHEN_STIL.split(String.fromCharCode(10))) {
+    if (!KOPF.test(z)) continue;
+    const arten = [...z.matchAll(/art == (\d+)\.0/g)].map((m) => +m[1]);
+    const fest = GRUPPEN_ARTEN.findIndex((g) => arten.some((a) => g.includes(a)));
+    const gruppe = fest >= 0 ? fest + 1 : GRUPPEN_ARTEN.length + 1 + (k++ % REST_TEILE);
+    for (const a of arten) artGruppe.set(a, gruppe);
+  }
+}
+/** Material-Gruppe 1–N für eine Wahrzeichen-Art (nach den Umdeutungen 63→28, 62→53 im Vorlauf) */
+export function wahrzeichenGruppe(art: number): number {
+  return artGruppe.get(Math.round(art)) ?? GRUPPEN_ARTEN.length + 1;
+}
+export const WAHRZEICHEN_GRUPPEN = GRUPPEN_ARTEN.length + REST_TEILE;
+const stilCache = new Map<number, string>();
+/** Wahrzeichen-Stil nur mit den Zweigen der Gruppe (1–4) */
+export function wahrzeichenStil(gruppe: number): string {
+  const fertig = stilCache.get(gruppe);
+  if (fertig) return fertig;
+  const zeilen = WAHRZEICHEN_STIL.split('\n');
+  const kopf = KOPF;
+  const erste = zeilen.findIndex((z) => kopf.test(z));
+  const sonst = zeilen.findIndex((z, i) => i > erste && z.startsWith('    } else {'));
+  const raus: string[] = zeilen.slice(0, erste);
+  raus.push('    if (false) {');
+  let behalten = false;
+  for (let i = erste; i < sonst; i++) {
+    const z = zeilen[i];
+    if (kopf.test(z)) {
+      const arten = [...z.matchAll(/art == (\d+)\.0/g)].map((m) => +m[1]);
+      behalten = arten.some((a) => wahrzeichenGruppe(a) === gruppe);
+      if (behalten) raus.push(z.replace(/^ {4}(\} else )?if/, '    } else if'));
+    } else if (behalten) raus.push(z);
+  }
+  raus.push(...zeilen.slice(sonst));
+  const text = raus.join('\n');
+  stilCache.set(gruppe, text);
+  return text;
+}
