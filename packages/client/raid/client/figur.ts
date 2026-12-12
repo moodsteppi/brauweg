@@ -24,6 +24,24 @@ function laden(skin: string) {
   return cache.get(skin)!;
 }
 
+/** Gleiter für den Absprung (12.12.): Tripo-Möwenflügel aus dem Kartrennen (kart/teile/moewe_fern.glb), 2,8 m Spannweite */
+let gleiterVorlage: Promise<THREE.Object3D> | null = null;
+function gleiterLaden() {
+  gleiterVorlage ??= lader.loadAsync('modelle/gleiter.glb').then((g) => {
+    // Kart-Norm (bausatz.ts): vorn +X, Spannweite entlang z – die Figur schaut nach +z, also um −90° drehen (sonst stand der Flügel längs)
+    const m = new THREE.Group(); g.scene.rotation.y = -Math.PI / 2; m.add(g.scene);
+    const box = new THREE.Box3().setFromObject(m), groesse = box.getSize(new THREE.Vector3());
+    const s = 2.8 / Math.max(groesse.x, groesse.z);
+    m.scale.setScalar(s);
+    const mitte = box.getCenter(new THREE.Vector3());
+    m.position.set(-mitte.x * s, -box.min.y * s, -mitte.z * s);
+    m.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = true; });
+    const h = new THREE.Group(); h.add(m);
+    return h;
+  });
+  return gleiterVorlage;
+}
+
 /** Farbe der rechten Flosse/des Arms aus der Textur: die 60 äußersten Punkte (−x) auf Höhe 0,5–0,8 m, das obere Viertel nach Helligkeit
  *  (Mittelwert und Median machten die gefleckte Kuh grau; Flecken sind die Ausnahme, nicht der Grundton) */
 function flossenFarbe(m: THREE.Object3D) {
@@ -72,6 +90,11 @@ export class Figur {
   private zuck = 0;
   private zielt = 0;
   liegt = false;
+  /** Absprung: 0 Boden, 1 Fall (Bauchlage), 2 Gleiter offen */
+  luft = 0;
+  private gleiter: THREE.Object3D | null = null;
+  private gleiterAuf = 0;
+  private schraeg = 0;
   /** Uniforms der Flossen-Drehung (alle Teilmeshes dieser Figur teilen sie) */
   private flosse = { uHeb: { value: 0 }, uKoerper: { value: new THREE.Matrix4() }, uKoerperInv: { value: new THREE.Matrix4() }, uArmDreh: { value: new THREE.Matrix4() }, uHeb2: { value: 0 }, uArmDreh2: { value: new THREE.Matrix4() } };
   private heb = 0;
@@ -245,6 +268,21 @@ export class Figur {
       this.koerper.scale.set(1 + 0.05 * k, 1 - 0.09 * k, 1 + 0.05 * k);
       this.zuck = Math.max(0, this.zuck - dt / 0.3);
       if (this.zuck === 0) this.koerper.scale.set(1, 1, 1);
+    }
+    // Absprung: im Fall Bauchlage mit leichtem Flattern, am Gleiter hängend leicht vorgebeugt und in Kurven schräg
+    if (this.luft && !this.gleiter) { this.gleiter = new THREE.Group(); gleiterLaden().then((g) => { this.gleiter!.add(g.clone()); }); this.wurzel.add(this.gleiter); }
+    this.gleiterAuf += ((this.luft >= 2 ? 1 : 0) - this.gleiterAuf) * Math.min(1, dt * 6);
+    if (this.gleiter) {
+      this.gleiter.visible = this.gleiterAuf > 0.02;
+      this.gleiter.position.set(0, 1.6, -0.05);
+      this.gleiter.scale.setScalar(Math.max(0.02, this.gleiterAuf));
+    }
+    if (this.luft) {
+      this.schraeg += (Math.max(-0.5, Math.min(0.5, -d * 3)) - this.schraeg) * Math.min(1, dt * 4);
+      this.koerper.rotation.set(this.luft === 1 ? -1.25 + Math.sin(this.phase * 0.7) * 0.05 : 0.18, 0, this.luft === 1 ? Math.sin(this.phase) * 0.08 : this.schraeg);
+      this.koerper.position.y = this.luft === 1 ? 0.6 : 0;
+      if (this.gleiter) this.gleiter.rotation.z = this.schraeg * 0.6;
+      this.phase += dt * 4;
     }
     // erledigt: umkippen
     this.koerper.rotation.x = this.liegt ? -1.45 : this.koerper.rotation.x;

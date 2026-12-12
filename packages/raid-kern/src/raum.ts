@@ -1,6 +1,6 @@
 // Übernommen aus der Werkstatt (entwuerfe/pc-spiel/spiel/src/gemeinsam/raum.ts) per werkzeug/nach_broweg.py – dort ändern, nicht hier.
 // Eine Runde mit bis zu 24 Plätzen: Spieler, Bots, Teams. Läuft auf dem Server und offline im Client.
-import { bewegen, neuerKoerper, type Absicht, type Koerper } from './bewegung.js';
+import { ABSPRUNG_HOEHE, DACH_LUFT, bewegen, neuerKoerper, type Absicht, type Koerper } from './bewegung.js';
 import type { Grundrisse } from './kollision.js';
 import { AUSBAU, AUSBAU_BIT, WERKBANK_PLAETZE, type AusbauId } from './versteck.js';
 import { BIT, PLAETZE, SKINS, TAKT, TEAMGROESSE, type Eingabe, type Modus, type SpielerZeile, type Steckbrief, type VersteckZeile, type ZombieZeile } from './protokoll.js';
@@ -91,6 +91,7 @@ export class Raum {
     orte: Ort[] = [],
     private haeuser?: HausQuelle,
   ) {
+    welt.strasseBei = (x, y) => { const k = wege.naechster(x, y); return k >= 0 ? { x: wege.x[k], y: wege.y[k] } : null; };
     wege.pruefen((ax, ay, bx, by) => welt.strahl(ax, ay, bx, by, hoehe(ax, ay) + 1) >= 0.999 && welt.strahl(bx, by, ax, ay, hoehe(bx, by) + 1) >= 0.999);
     // ein Teil der Zombies wartet in Häusern
     const innen: { x: number; y: number }[] = [];
@@ -554,7 +555,7 @@ export class Raum {
     const p = this.startpunkt(team);
     const t: Teilnehmer = {
       id: this.naechsteId++, name, skin: SKINS.includes(skin as (typeof SKINS)[number]) ? skin : 'basis', team, bot,
-      k: neuerKoerper(p.x, p.y, this.hoehe(p.x, p.y)), absicht: { ...RUHE }, warteschlange: [], ack: 0, leben: 100, spur: [], totBis: 0,
+      k: this.startKoerper(p.x, p.y), absicht: { ...RUHE }, warteschlange: [], ack: 0, leben: 100, spur: [], totBis: 0,
       inv: neuesInventar(), alt: { nutzen: false, wechseln: false, nachladen: false, heilen: false, lager: false }, erledigt: 0,
     };
     t.k.blick = this.zufall() * Math.PI * 2;
@@ -563,6 +564,15 @@ export class Raum {
   }
 
   verlassen(id: number) { this.teilnehmer.delete(id); }
+
+  /** Absprung (12.12., Robin nach dem Test mit Tom): in den ersten 60 s einer Runde startet man 200 m über dem Startpunkt,
+   *  fällt und gleitet zum selbst gewählten Landeplatz. Ohne Runde (Proben, Übungsplatz) oder mit absprung=false am Boden. */
+  absprung = true;
+  private startKoerper(x: number, y: number) {
+    const k = neuerKoerper(x, y, this.hoehe(x, y));
+    if (this.absprung && this.runde && this.runde.zeit < 60) { k.z += ABSPRUNG_HOEHE; k.luft = 1; k.amBoden = false; }
+    return k;
+  }
 
   /** Freie Plätze mit Bots füllen */
   auffuellen() {
@@ -952,21 +962,29 @@ export class Raum {
         }
         continue;
       }
-      if (t.bot) { this.botDenken(t); bewegen(t.k, t.absicht, dt, this.welt, this.hoehe, t.team); this.handeln(t, t.absicht as Eingabe); }
+      if (t.bot && t.k.luft) {
+        // Bots in der Luft: fallen lassen (Gleiter öffnet von selbst), dann langsam kreisen – landen so nah am Startpunkt
+        // über einem Dach geradeaus, sonst kreisen sie dort ewig (der Gleiter trägt über Dächern)
+        const ueberDach = t.k.luft === 2 && (this.welt.dachBei(t.k.x, t.k.y)?.h ?? -1e9) >= t.k.z - DACH_LUFT - 0.1;
+        t.absicht = { ...RUHE, vor: ueberDach ? 0 : -1, blick: t.k.blick + (t.k.luft === 2 && !ueberDach ? dt * 1.2 : 0) } as Eingabe;
+        bewegen(t.k, t.absicht, dt, this.welt, this.hoehe, t.team);
+      } else if (t.bot) { this.botDenken(t); bewegen(t.k, t.absicht, dt, this.welt, this.hoehe, t.team); this.handeln(t, t.absicht as Eingabe); }
       else {
         // Menschen: genau eine Eingabe je Takt; fehlt eine, läuft die letzte weiter (ohne Sprung und Knöpfe)
         const e = t.warteschlange.shift();
+        // Absprung: wer noch lädt (keine erste Eingabe), hängt in der Luft, statt unbemerkt zu landen
+        if (!e && t.ack === 0 && t.k.luft) continue;
         if (e) { t.absicht = e; t.ack = e.seq; }
         else t.absicht = { ...t.absicht, springen: false, schuss: false, nutzen: false } as Eingabe;
         bewegen(t.k, t.absicht, dt, this.welt, this.hoehe, t.team);
-        this.handeln(t, t.absicht as Eingabe);
+        if (!t.k.luft) this.handeln(t, t.absicht as Eingabe);
         // Rückstau abbauen, wenn der Client zu viel geschickt hat
         while (t.warteschlange.length > 4) { const x = t.warteschlange.shift()!; t.absicht = x; t.ack = x.seq; bewegen(t.k, x, dt, this.welt, this.hoehe, t.team); this.handeln(t, x); }
       }
       const letzte = t.spur[t.spur.length - 1];
       if (!letzte || Math.hypot(letzte.x - t.k.x, letzte.y - t.k.y) > 1.5) { t.spur.push({ x: t.k.x, y: t.k.y }); if (t.spur.length > 60) t.spur.shift(); }
     }
-    const beute: Beute[] = [...this.teilnehmer.values()].map((t) => ({ id: t.id, x: t.k.x, y: t.k.y, z: t.k.z, tempo: Math.hypot(t.k.vx, t.k.vy), lebt: t.leben > 0 && !t.draussen, spur: t.spur }));
+    const beute: Beute[] = [...this.teilnehmer.values()].map((t) => ({ id: t.id, x: t.k.x, y: t.k.y, z: t.k.z, tempo: Math.hypot(t.k.vx, t.k.vy), lebt: t.leben > 0 && !t.draussen && !t.k.luft, spur: t.spur }));
     for (const tr of this.horde.schritt(dt, beute)) {
       const t = this.teilnehmer.get(tr.opfer);
       if (!t || t.leben <= 0) continue;
@@ -996,7 +1014,7 @@ export class Raum {
     return [...this.teilnehmer.values()].map((t) => {
       const a = t.absicht as Eingabe;
       const bits = (t.k.amBoden ? BIT.BODEN : 0) | (a.zielen ? BIT.ZIELT : 0) | (t.inv.heilen > 0 ? BIT.HEILT : 0) | (t.inv.laden > 0 ? BIT.LAEDT : 0)
-        | (t.leben <= 0 ? BIT.TOT : 0) | (t.draussen ? BIT.RAUS : 0) | (artNr(aktiveWaffe(t.inv)) << 8);
+        | (t.leben <= 0 ? BIT.TOT : 0) | (t.draussen ? BIT.RAUS : 0) | (t.k.luft === 1 ? BIT.FALL : t.k.luft === 2 ? BIT.GLEIT : t.k.luft === 3 ? BIT.FALL | BIT.GLEIT : 0) | (artNr(aktiveWaffe(t.inv)) << 8);
       return [t.id, t.k.x, t.k.y, t.k.z, t.k.blick, t.k.vx, t.k.vy, t.k.vz, bits, Math.ceil(t.leben)];
     });
   }
