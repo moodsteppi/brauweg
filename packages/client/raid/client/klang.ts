@@ -43,6 +43,30 @@ function ton(ziel: AudioNode, dauer: number, von: number, bis: number, art: Osci
 
 const nachAbstand = (d: number, weit = 60) => Math.max(0, 1 - d / weit) ** 1.6;
 
+/** Motor des eigenen Autos (12.12.): zwei Sägezähne (Grundton + Oktave leicht verstimmt) durch einen Tiefpass, Drehzahl aus dem Tempo,
+ *  Gas öffnet den Filter. Läuft dauerhaft, solange man im Auto sitzt; sonst auf 0 geblendet. */
+let motor: { o1: OscillatorNode; o2: OscillatorNode; f: BiquadFilterNode; g: GainNode } | null = null;
+export function motorKlang(an: boolean, tempo: number, gas: number) {
+  if (!ctx || !haupt) return;
+  if (!motor) {
+    if (!an) return;
+    const o1 = ctx.createOscillator(), o2 = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    o1.type = 'sawtooth'; o2.type = 'sawtooth'; o2.detune.value = 9;
+    f.type = 'lowpass'; f.Q.value = 2; g.gain.value = 0;
+    o1.connect(f); o2.connect(f); f.connect(g).connect(haupt);
+    o1.start(); o2.start();
+    motor = { o1, o2, f, g };
+  }
+  const t = ctx.currentTime, v = Math.abs(tempo);
+  // Gangstufen: Drehzahl steigt je Gang an und fällt beim Schalten (alle 7 m/s) zurück
+  const gang = Math.min(4, Math.floor(v / 7)), imGang = (v - gang * 7) / 7;
+  const hz = 34 + gang * 6 + imGang * 38 + Math.max(0, gas) * 8;
+  motor.o1.frequency.setTargetAtTime(hz, t, 0.06);
+  motor.o2.frequency.setTargetAtTime(hz * 2, t, 0.06);
+  motor.f.frequency.setTargetAtTime(260 + Math.max(0, gas) * 700 + v * 25, t, 0.08);
+  motor.g.gain.setTargetAtTime(an ? 0.1 + Math.max(0, gas) * 0.05 : 0, t, an ? 0.08 : 0.25);
+}
+
 export const klang = {
   schuss(art: string, abstand: number, pan: number) {
     const a = ausgang(nachAbstand(abstand, art === 'gewehr' ? 400 : 250), pan); if (!a) return;
@@ -92,5 +116,9 @@ export const klang = {
   kofferFaellt() { const a = ausgang(0.5); if (a) { knall(a, 0.25, 400, 3); ton(a, 0.2, 120, 70, 'sine', 0.5); } },
   aufheben() { const a = ausgang(0.35); if (a) { ton(a, 0.08, 900, 1300, 'triangle', 0.5); } },
   klick() { const a = ausgang(0.4); if (a) knall(a, 0.03, 5000, 8); },
+  /** Autotür (einsteigen/aussteigen) */
+  tuer(abstand = 0) { const a = ausgang(nachAbstand(abstand, 25) * 0.6); if (a) { knall(a, 0.12, 600, 4); ton(a, 0.06, 220, 160, 'square', 0.2); } },
+  /** Aufprall des Autos, staerke in m/s */
+  rumms(staerke: number, abstand = 0) { const a = ausgang(nachAbstand(abstand, 50) * Math.min(1, 0.3 + staerke / 20)); if (a) { knall(a, 0.35, 900, 1.5); knall(a, 0.18, 3500, 3, 0.5); ton(a, 0.3, 90, 45, 'sine', 0.6); } },
   nachladen() { const a = ausgang(0.35); if (a) { knall(a, 0.05, 3000, 6); setTimeout(() => { const b = ausgang(0.35); if (b) knall(b, 0.06, 2000, 6); }, 260); } },
 };

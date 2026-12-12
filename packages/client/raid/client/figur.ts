@@ -92,6 +92,9 @@ export class Figur {
   liegt = false;
   /** Absprung: 0 Boden, 1 Fall (Bauchlage), 2 Gleiter offen */
   luft = 0;
+  /** im Auto: tiefer gesetzt, aufrecht, kein Watscheln */
+  sitzt = false;
+  private warSitzend = false;
   private gleiter: THREE.Object3D | null = null;
   private gleiterAuf = 0;
   private schraeg = 0;
@@ -284,6 +287,9 @@ export class Figur {
       if (this.gleiter) this.gleiter.rotation.z = this.schraeg * 0.6;
       this.phase += dt * 4;
     }
+    // im Auto: kleiner (Pinguine sind fast 1 m breit, sonst ragt die Flosse aus der Tür – Probe autofahrt.cjs), Kopf im Fenster
+    if (this.sitzt) { this.koerper.rotation.set(0, 0, 0); this.koerper.position.y = 0.12; this.koerper.scale.setScalar(0.68); this.warSitzend = true; }
+    else if (this.warSitzend) { this.warSitzend = false; if (this.zuck === 0) this.koerper.scale.set(1, 1, 1); }
     // erledigt: umkippen
     this.koerper.rotation.x = this.liegt ? -1.45 : this.koerper.rotation.x;
     // Arm: Röhre von der Schulter (im Körper) bis zur Hand, Kugel um den Griff

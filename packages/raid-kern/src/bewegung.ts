@@ -1,12 +1,15 @@
 // Übernommen aus der Werkstatt (entwuerfe/pc-spiel/spiel/src/gemeinsam/bewegung.ts) per werkzeug/nach_broweg.py – dort ändern, nicht hier.
 // Laufen, Rennen, Springen: gleiche Rechnung auf Client (Vorhersage) und Server.
 import type { Grundrisse } from './kollision.js';
+import { fahren } from './fahrzeuge.js';
 
 export const LAUF = 4.2, RENNEN = 6.8, SPRUNG = 5.2, SCHWERE = 16, RADIUS = 0.38, BESCHL = 30;
 
 /** luft: 0 = am Boden/Springen, 1 = Fall nach dem Absprung, 2 = Gleiter offen, 3 = Abstieg nach Dachberührung (zur Straße, dann senkrecht)
  *  (12.12., Robin: Absprung mit Gleiter wie im Kart) */
-export interface Koerper { x: number; y: number; z: number; vx: number; vy: number; vz: number; blick: number; amBoden: boolean; luft?: number }
+export interface Koerper { x: number; y: number; z: number; vx: number; vy: number; vz: number; blick: number; amBoden: boolean; luft?: number;
+  /** im Auto (fahrzeuge.ts): Fahrzeug-Id (fehlt/−1 = zu Fuß), Platz (0 Fahrer), Kurs des Wagens, Aufprall des letzten Takts */
+  fz?: number; platz?: number; kurs?: number; rumms?: number }
 
 // Absprung: Höhe, Fall (Endgeschwindigkeit, Steuern), Gleiter (Tempo vor/zurück, Sinken), automatisch offen unter GLEIT_AUTO
 export const DACH_LUFT = 1.5, ABSPRUNG_HOEHE = 200, FALL_MAX = 38, FALL_STEUER = 11, GLEIT_AUTO = 45, GLEIT_TEMPO = 13, GLEIT_SINK = 4.5;
@@ -72,6 +75,11 @@ function absteigen(k: Koerper, dt: number, welt: Grundrisse, hoehe: (x: number, 
 }
 
 export function bewegen(k: Koerper, a: Absicht, dt: number, welt: Grundrisse, hoehe: (x: number, y: number) => number, team = -1) {
+  if (k.fz !== undefined && k.fz >= 0) {
+    // am Steuer: der Körper ist das Auto; Mitfahrer setzt der Raum auf ihren Platz
+    if (k.platz === 0) k.rumms = fahren(k, a, dt, welt, hoehe, team); else k.blick = a.blick;
+    return;
+  }
   if (k.luft) { fliegen(k, a, dt, welt, hoehe, team); return; }
   k.blick = a.blick;
   // Blick 0 = Norden (+y), positiv im Uhrzeigersinn
