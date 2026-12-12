@@ -25,13 +25,34 @@ export interface Pokal {
   readonly name: string;
   readonly titel: string;
   readonly strecken: readonly string[];
+  /** Zufallscup: `strecken` ist leer, gezogen wird bei jedem Start neu (`zufallsStrecken`). */
+  readonly zufall?: true;
 }
 
 export const POKALE: readonly Pokal[] = [
   { name: 'bro', titel: 'Bro-Cup', strecken: ['burghof', 'wolkeninsel', 'piratenbucht', 'bergwerk'] },
   // Dieselbe Reihenfolge wie CUPS.stern im Modul (Robin, 09.12.2026: vier Rennen).
   { name: 'stern', titel: 'Stern-Cup', strecken: ['sofie', 'weihnachtsmarkt', 'eisberg', 'goettingen'] },
+  // Robin, 12.12.2026: „einfach 4 zufällige maps als cup“. Immer frei: Er ist kein Schritt auf dem Weg durch die
+  // Pokale, sondern eine Abwechslung. Seine Sterne zählen für sich (eigener Eintrag `zufall`).
+  { name: 'zufall', titel: 'Zufallscup', strecken: [], zufall: true },
 ];
+
+/** Woraus allein gezogen wird — wie `ZUFALL_STRECKEN` im Modul: jede Strecke einmal, die Nacht nicht extra. */
+export const ZUFALL_TOPF = ['burghof', 'wolkeninsel', 'piratenbucht', 'bergwerk', 'sofie', 'weihnachtsmarkt', 'eisberg', 'goettingen'] as const;
+
+/**
+ * Vier verschiedene Strecken für den Zufallscup allein. Hier reicht `Math.random`: Allein muss kein anderes Gerät
+ * dieselben ziehen. Online zieht das Modul aus der Saat des Tisches.
+ */
+export function zufallsStrecken(zufall: () => number = Math.random): string[] {
+  const topf: string[] = [...ZUFALL_TOPF];
+  for (let i = topf.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(zufall() * (i + 1));
+    [topf[i], topf[j]] = [topf[j]!, topf[i]!];
+  }
+  return topf.slice(0, 4);
+}
 
 /** Punkte je Platz, wie online. */
 export const POKAL_PUNKTE = [15, 12, 10, 9, 8, 7, 6, 5] as const;
@@ -127,6 +148,7 @@ export function sterneFuer(platz: number): number {
 /** Frei, wenn es der erste Pokal ist oder der davor schon einen Stern hat. */
 export function pokalFrei(name: string): boolean {
   const i = POKALE.findIndex((p) => p.name === name);
+  if (POKALE[i]?.zufall) return true;
   if (i <= 0) return i === 0;
   return pokalStand(POKALE[i - 1]!.name).sterne > 0;
 }

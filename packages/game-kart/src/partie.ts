@@ -65,10 +65,42 @@ export const CUPS = {
   bro: ['burghof', 'wolkeninsel', 'piratenbucht', 'bergwerk'],
   stern: ['sofie', 'weihnachtsmarkt', 'eisberg', 'goettingen'],
 } as const satisfies Record<string, readonly Streckenname[]>;
-export type Cupname = keyof typeof CUPS;
+/**
+ * Der Zufallscup (Robin, 12.12.2026: „einfach 4 zufällige maps als cup“): vier verschiedene Strecken, gezogen aus
+ * der Saat des Tisches — so sehen alle Geräte dieselben vier, und ein Modul hat ohnehin keinen eigenen Zufall.
+ * Gezogen wird aus `ZUFALL_STRECKEN` wie beim Einzelrennen „Zufall“: die Nacht ist nur eine Fassung des Burghofs.
+ */
+export const ZUFALLSCUP = 'zufall';
+export const ZUFALLSCUP_RENNEN = 4;
+export type Cupname = keyof typeof CUPS | typeof ZUFALLSCUP;
+/** Alle Cups in Lobby-Reihenfolge: die festen, dann der Zufallscup. */
+export const CUPNAMEN: readonly Cupname[] = [...(Object.keys(CUPS) as (keyof typeof CUPS)[]), ZUFALLSCUP];
 /** Spielart-Kennung eines Cups (`cup-bro`): so steht er neben den Strecken in der Lobby. */
 export const cupArt = (c: Cupname): string => `cup-${c}`;
-export const istCup = (x: unknown): x is Cupname => typeof x === 'string' && Object.prototype.hasOwnProperty.call(CUPS, x);
+export const istCup = (x: unknown): x is Cupname => typeof x === 'string' && (x === ZUFALLSCUP || Object.prototype.hasOwnProperty.call(CUPS, x));
+
+/** `ZUFALLSCUP_RENNEN` verschiedene Strecken aus der Saat (Fisher-Yates mit mulberry32). */
+export function zufallsStrecken(saat: number): Streckenname[] {
+  let a = saat >>> 0;
+  const zufall = (): number => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const topf: Streckenname[] = [...ZUFALL_STRECKEN];
+  for (let i = topf.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(zufall() * (i + 1));
+    [topf[i], topf[j]] = [topf[j]!, topf[i]!];
+  }
+  return topf.slice(0, ZUFALLSCUP_RENNEN);
+}
+
+/** Die Strecken eines Cups: fest aus `CUPS`, beim Zufallscup aus der Saat. */
+export function cupStrecken(c: Cupname, saat: number): Streckenname[] {
+  return c === ZUFALLSCUP ? zufallsStrecken(saat) : [...CUPS[c]];
+}
 /** Punkte je Platz im Cup — wie bei Mario Kart oben weit auseinander, damit ein Sieg mehr zählt als Beständigkeit. */
 export const CUP_PUNKTE = [15, 12, 10, 9, 8, 7, 6, 5] as const;
 /**
@@ -238,7 +270,7 @@ export function erzeugePartie(o: { regeln: KartRegeln; saat: number; sitze: numb
     ausgang: null,
     startFrist: true,
     stand: 0,
-    ...(o.regeln.cup ? { cup: { name: o.regeln.cup, strecken: [...CUPS[o.regeln.cup]], nr: 0, punkte: Array.from({ length: o.sitze }, () => 0), rennen: [], zuletzt: Array.from({ length: o.sitze }, () => 0) } } : {}),
+    ...(o.regeln.cup ? { cup: { name: o.regeln.cup, strecken: cupStrecken(o.regeln.cup, o.saat), nr: 0, punkte: Array.from({ length: o.sitze }, () => 0), rennen: [], zuletzt: Array.from({ length: o.sitze }, () => 0) } } : {}),
   };
 }
 

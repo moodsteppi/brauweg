@@ -182,6 +182,8 @@ export default {
   'spielart.kart.cup-bro.name': 'Bro-Cup',
   'spielart.kart.cup-bro.text': 'Vier Rennen hintereinander: Burghof-Ring, Wolkeninsel, Piratenbucht und Bergwerk. Punkte für jeden Platz, nach jedem Rennen die Zwischenwertung.',
   'spielart.kart.cup-stern.name': 'Stern-Cup',
+  'spielart.kart.cup-zufall.name': 'Zufallscup',
+  'spielart.kart.cup-zufall.text': 'Vier Rennen auf vier zufälligen Strecken, keine doppelt. Welche, zeigt sich erst am Tisch. Punkte für jeden Platz, nach jedem Rennen die Zwischenwertung.',
   'spielart.kart.cup-stern.text': 'Vier Rennen hintereinander: Sofies Bauernhof, der Weihnachtsmarkt, der Eisberg-Gletscher und Göttingen. Punkte für jeden Platz, nach jedem Rennen die Zwischenwertung.',
   'spielart.kart.bergwerk.name': 'Bergwerk',
   'spielart.kart.bergwerk.text': 'Die lange Strecke: Bergdorf, Holzbrücke über die Schlucht, Steilkurve in der Kaverne und eine Passstraße mit zwei Kehren.',

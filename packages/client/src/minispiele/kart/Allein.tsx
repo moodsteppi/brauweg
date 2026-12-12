@@ -9,7 +9,7 @@
 import { useEffect, useState } from 'react';
 
 import { type AlleinPlan, ProbeKart } from './ProbeKart';
-import { POKALE, pokaleAbgleichen, pokalFrei, pokalStand, sterneGesamt } from './pokal';
+import { POKALE, pokaleAbgleichen, pokalFrei, pokalStand, sterneGesamt, zufallsStrecken } from './pokal';
 import { STRECKEN } from './strecken';
 import stil from './kart.module.css';
 
@@ -46,9 +46,9 @@ export function Allein({ onZurueck }: { onZurueck: () => void }): React.JSX.Elem
             const frei = pokalFrei(p.name);
             const st = pokalStand(p.name);
             return (
-              <button key={p.name} type="button" disabled={!frei} data-krone={st.krone ? '' : undefined} onClick={() => waehlen({ strecken: p.strecken, pokal: p })}>
+              <button key={p.name} type="button" disabled={!frei} data-krone={st.krone ? '' : undefined} onClick={() => waehlen({ strecken: p.zufall ? zufallsStrecken() : p.strecken, pokal: p })}>
                 <b>{p.titel}</b>
-                <small>{frei ? p.strecken.map((s) => STRECKEN[s]?.name ?? s).join(' · ') : `Frei mit einem Stern im ${POKALE[i - 1]?.titel ?? ''}`}</small>
+                <small>{p.zufall ? 'Vier zufällige Strecken, keine doppelt' : frei ? p.strecken.map((s) => STRECKEN[s]?.name ?? s).join(' · ') : `Frei mit einem Stern im ${POKALE[i - 1]?.titel ?? ''}`}</small>
                 <span aria-label={`${st.sterne} von 3 Sternen`}>
                   {[1, 2, 3].map((n) => (
                     <i key={n} data-an={n <= st.sterne ? '' : undefined} />

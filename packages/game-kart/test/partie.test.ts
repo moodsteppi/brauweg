@@ -212,6 +212,39 @@ describe('Kart: Cup', () => {
     assert.ok(!kart.meta.spielarten?.some((a) => a.id === 'cup-gipfel'));
   });
 
+  it('Zufallscup: vier verschiedene Strecken aus der Saat, auf allen Geräten dieselben', () => {
+    const art = kart.meta.spielarten?.find((a) => a.id === 'cup-zufall');
+    assert.ok(art, 'als Spielart in der Lobby');
+    assert.deepEqual(kart.validateConfig(art.config, 4, 1), []);
+    const bots = [1];
+    const neu = (seed: number): KartPartie => kart.createParty({ config: art.config as typeof DEFAULT_REGELN, seats: 2, rounds: 1, seed, botSeats: bots });
+    let p = neu(11);
+    const strecken = p.cup!.strecken;
+    assert.equal(strecken.length, 4);
+    assert.equal(new Set(strecken).size, 4, 'keine Strecke doppelt');
+    assert.ok(!strecken.includes('burgnacht'), 'die Nacht ist nur eine Fassung des Burghofs');
+    assert.deepEqual(neu(11).cup!.strecken, strecken, 'gleiche Saat, gleiche Strecken');
+    // Die Saat streut: Über viele Tische kommt jede Strecke einmal vor, und nicht immer dieselbe zuerst.
+    const erste = new Set<string>();
+    const alle = new Set<string>();
+    for (let seed = 1; seed <= 200; seed += 1) {
+      const z = neu(seed).cup!.strecken;
+      erste.add(z[0]!);
+      z.forEach((x) => alle.add(x));
+    }
+    assert.equal(alle.size, 8);
+    assert.ok(erste.size >= 6);
+    // Gefahren wird in der gezogenen Reihenfolge, bis zur Endwertung.
+    for (let nr = 0; nr < 4; nr += 1) {
+      assert.equal(kart.viewFor(p, 0).strecke, strecken[nr]);
+      p = fahre(p, [0, 1], bots);
+      if (nr < 3) p = kart.act(p, 0, { art: 'weiter' });
+    }
+    assert.ok(p.ausgang);
+    // Übersteht Speichern und Laden mit denselben Strecken.
+    assert.deepEqual(kart.deserialize(kart.serialize(p)).cup!.strecken, strecken);
+  });
+
   it('verwirft späte Meldungen in der Zwischenwertung und endet, wenn alle Menschen gehen', () => {
     let p = fahre(cup(2, [1]), [0, 1], [1]);
     assert.equal(p.zwischen, true);
