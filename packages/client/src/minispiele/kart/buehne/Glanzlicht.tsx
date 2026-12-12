@@ -203,7 +203,8 @@ export const WINTERABEND: Stimmung = mitProbe({
   glanz: 0.45,
   dunst: { farbe: '#4a5290', von: 45, bis: 430 },
   himmel: { oben: '#1c2458', mitte: '#5e5a9e', horizont: '#e9a0a0', sonne: '#ffb08c', richtung: [-40, 5, 26], nacht: '#7c84bc' },
-  bloom: { staerke: 1.0, radius: 0.65, schwelle: 0.78 },
+  // Bloom 1,0 → 0,8 (12.12.2026): Laternen, Ketten und Fenster blendeten auf Dauer; der Hof bleibt, nur weicher.
+  bloom: { staerke: 0.8, radius: 0.65, schwelle: 0.78 },
   farbe: { saett: 1.08, kurve: 0.38, warm: 0.05, kuehl: 0.08, vignette: 0.45, korn: 0.02 },
   nacht: '#7c84bc',
 });

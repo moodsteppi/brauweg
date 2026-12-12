@@ -704,7 +704,8 @@ function Lichterketten({ strecke }: { strecke: Strecke }): React.JSX.Element | n
         const t = i / k;
         pos.push(a.x + (b.x - a.x) * t, hoch - Math.sin(t * Math.PI) * 1.6, a.z + (b.z - a.z) * t);
         const c = mitBunt ? bunt[i % bunt.length]! : warm;
-        farbe.push(c.r * 2.6, c.g * 2.6, c.b * 2.6);
+        // 2,6 → 1,9 (12.12.2026): Unter dem Bloom des Winterabends blendeten die Ketten in den Gassen mit.
+        farbe.push(c.r * 1.9, c.g * 1.9, c.b * 1.9);
       }
       n += 1;
     }
@@ -1111,7 +1112,7 @@ export function Marktwelt({ strecke, rennen }: { strecke: Strecke; mitte: [numbe
           const fern = MIT_FERN.has(name) ? modelle[`${name}_fern`] : undefined;
           return <Kachelschar key={name} name={name} modell={modell} fern={fern} teile={teile} sicht={QUALITAET.sicht} schatten={QUALITAET.alleSchatten || !OHNE_SCHATTEN.has(name)} />;
         })}
-      {plan?.laterne && <Laternenlicht teile={plan.laterne} strecke={strecke} rennen={rennen} />}
+      {plan?.laterne && <Laternenlicht teile={plan.laterne} strecke={strecke} rennen={rennen} hell={0.5} />}
     </group>
   );
 }

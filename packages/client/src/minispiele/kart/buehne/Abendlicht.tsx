@@ -107,7 +107,13 @@ function lampenAus(teile: readonly Scharteil[], strecke: Strecke): Lampe[] {
   });
 }
 
-export function Laternenlicht({ teile, strecke, rennen }: { teile: readonly Scharteil[]; strecke: Strecke; rennen: React.RefObject<Rennen> }): React.JSX.Element | null {
+/**
+ * `hell` dimmt alles, was eine Laterne abgibt — Glühpunkt, Kegel, Fleck und die echten Punktlichter. Der
+ * Weihnachtsmarkt nimmt 0,5: Dort stehen die Laternen in den Gassen 1,5 m neben der Bande, alle 16 m auf beiden
+ * Seiten, und unter seinem starken Bloom blendeten sie auf Dauer (Robin, 12.12.2026). Der Burghof bei Nacht
+ * bleibt bei 1 — dort sind sie die einzige Lichtquelle.
+ */
+export function Laternenlicht({ teile, strecke, rennen, hell = 1 }: { teile: readonly Scharteil[]; strecke: Strecke; rennen: React.RefObject<Rennen>; hell?: number }): React.JSX.Element | null {
   const lampen = useMemo(() => lampenAus(teile, strecke), [teile, strecke]);
   const teile3 = useMemo(() => {
     const punkt = rundVerlauf(0.25);
@@ -118,7 +124,7 @@ export function Laternenlicht({ teile, strecke, rennen }: { teile: readonly Scha
     lampen.forEach((l, i) => pos.set([l.x, l.y, l.z], i * 3));
     const pg = new BufferGeometry();
     pg.setAttribute('position', new BufferAttribute(pos, 3));
-    const pm = new PointsMaterial({ map: punkt, color: WARM.clone().multiplyScalar(3.2), size: 1.8, sizeAttenuation: true, transparent: true, depthWrite: false, blending: AdditiveBlending, toneMapped: false, fog: false });
+    const pm = new PointsMaterial({ map: punkt, color: WARM.clone().multiplyScalar(3.2 * hell), size: 1.8 * (0.6 + 0.4 * hell), sizeAttenuation: true, transparent: true, depthWrite: false, blending: AdditiveBlending, toneMapped: false, fog: false });
     pm.userData.leuchtet = true;
     const punkte = new Points(pg, pm);
     punkte.frustumCulled = false;
@@ -129,12 +135,12 @@ export function Laternenlicht({ teile, strecke, rennen }: { teile: readonly Scha
     const P = new Vector3();
     // Lichtkegel: Spitze am Glas, Fuß auf der Fahrbahn.
     const kg = new ConeGeometry(1, 1, 18, 1, true);
-    const km = new MeshBasicMaterial({ map: kegel, color: WARM.clone().multiplyScalar(0.45), transparent: true, depthWrite: false, blending: AdditiveBlending, fog: true });
+    const km = new MeshBasicMaterial({ map: kegel, color: WARM.clone().multiplyScalar(0.45 * hell), transparent: true, depthWrite: false, blending: AdditiveBlending, fog: true });
     km.userData.leuchtet = true;
     const kegelNetz = new InstancedMesh(kg, km, lampen.length);
     // Lichtfleck: flach auf der Fahrbahn, leicht angehoben, damit er nicht mit dem Belag flimmert.
     const fg = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-    const fm = new MeshBasicMaterial({ map: fleck, color: WARM.clone().multiplyScalar(0.8), transparent: true, depthWrite: false, blending: AdditiveBlending, fog: true, polygonOffset: true, polygonOffsetFactor: -2 });
+    const fm = new MeshBasicMaterial({ map: fleck, color: WARM.clone().multiplyScalar(0.8 * hell), transparent: true, depthWrite: false, blending: AdditiveBlending, fog: true, polygonOffset: true, polygonOffsetFactor: -2 });
     fm.userData.leuchtet = true;
     const fleckNetz = new InstancedMesh(fg, fm, lampen.length);
     const weg = new Matrix4().makeScale(0, 0, 0);
@@ -162,7 +168,7 @@ export function Laternenlicht({ teile, strecke, rennen }: { teile: readonly Scha
       n.renderOrder = 2;
     }
     return { punkte, kegelNetz, fleckNetz, weg: [punkt, fleck, kegel, pg, pm, kg, km, fg, fm] };
-  }, [lampen]);
+  }, [lampen, hell]);
   useEffect(() => () => teile3.weg.forEach((d) => d.dispose()), [teile3]);
 
   // Wenige echte Punktlichter, die den Laternen am eigenen Kart folgen.
@@ -185,7 +191,7 @@ export function Laternenlicht({ teile, strecke, rennen }: { teile: readonly Scha
       p.position.set((l.x + l.fx) / 2, l.y + 1.2, (l.z + l.fz) / 2);
       // Zur Reichweite hin ausblenden: Wechselt ein Licht die Laterne, ist es dort schon fast dunkel.
       const ab = Math.sqrt(e[0]);
-      p.intensity = 26 * Math.max(0, 1 - Math.max(0, ab - 20) / 18);
+      p.intensity = 26 * hell * Math.max(0, 1 - Math.max(0, ab - 20) / 18);
     });
   });
 
