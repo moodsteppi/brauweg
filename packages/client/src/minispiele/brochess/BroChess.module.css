@@ -592,6 +592,77 @@
   border-color: rgba(64, 110, 214, 0.55);
 }
 
+/* --- Pfeile und Feldmarkierungen (zeichnung.ts) -------------------------- */
+
+/* Eigene Markierung mit der rechten Maustaste. Sie steht NACH den anderen
+   Feldfarben (gewaehlt, zuletzt, vorab, Schach) und gewinnt deshalb gegen sie:
+   Wer ein Feld anmalt, will seine Farbe sehen, nicht den letzten Zug darunter.
+   Die Toene sind die von chess.com — wer von dort kommt, liest sie sofort. */
+.brett .markiert_rot {
+  background-image: linear-gradient(rgba(235, 97, 80, 0.8), rgba(235, 97, 80, 0.8));
+}
+
+.brett .markiert_gruen {
+  background-image: linear-gradient(rgba(172, 206, 89, 0.8), rgba(172, 206, 89, 0.8));
+}
+
+.brett .markiert_orange {
+  background-image: linear-gradient(rgba(255, 170, 0, 0.8), rgba(255, 170, 0, 0.8));
+}
+
+.brett .markiert_blau {
+  background-image: linear-gradient(rgba(82, 176, 220, 0.8), rgba(82, 176, 220, 0.8));
+}
+
+/* Die Pfeile liegen ueber den Figuren (auch ueber einer gleitenden, z-index 4),
+   aber unter der Figur am Finger (10) und der Umwandlung (12). Die Ebene nimmt
+   keinen Zeiger an — geklickt wird am Brett darunter. */
+.zeichenebene {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* Deckkraft an der Gruppe, nicht an Schaft und Spitze einzeln: Sonst zeichnete
+   sich die Naht zwischen beiden als dunkler Strich ab. */
+.pfeil {
+  opacity: 0.82;
+}
+
+.pfeil path {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: butt;
+  stroke-linejoin: miter;
+}
+
+.pfeil polygon {
+  fill: currentColor;
+}
+
+.pfeilEntwurf {
+  opacity: 0.5;
+}
+
+.pfeil_rot {
+  color: #f8553f;
+}
+
+.pfeil_gruen {
+  color: #9fcf3f;
+}
+
+.pfeil_orange {
+  color: #ffaa00;
+}
+
+.pfeil_blau {
+  color: #48c1f9;
+}
+
 /* Die Figur sitzt in einem Halter von Feldgroesse: So heisst „100 %" beim
    Gleiten genau ein Feld. */
 .figurHalter {
