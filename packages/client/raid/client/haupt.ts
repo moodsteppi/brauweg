@@ -50,7 +50,10 @@ document.body.prepend(renderer.domElement);
 const szene = new THREE.Scene();
 const kamera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 4000);
 /** Umgebungsverdeckung nur am PC (zweiter Szenendurchlauf), abschaltbar mit ?ohneao */
-const verdeckung = !HANDY && !params.has('ohneao') ? new Verdeckung(renderer, szene, kamera) : null;
+// 12.12.: bei Robin (League parallel) blieb die Stadt mit AO ungeladen, ein Testbrowser stürzte mit AO ab – deshalb
+// merkt sich das Spiel „ohne AO“, sobald das Laden einmal hängt, und startet dann ohne
+const AO_AUS = params.has('ohneao') || localStorage.getItem('raid-ohneao') === '1';
+let verdeckung = !HANDY && !AO_AUS ? new Verdeckung(renderer, szene, kamera) : null;
 
 // Himmel, Sonne, Dunst
 const sky = new Sky(); sky.scale.setScalar(3500); szene.add(sky);
@@ -77,6 +80,21 @@ szene.fog = nebel;
 }
 
 melde('lädt Göttingen …');
+// Ladebildschirm: Fortschritt in Schritten, am Ende wartet er auf die Kacheln um die eigene Figur
+const ladeWert = document.getElementById('laden-wert'), ladeWas = document.getElementById('laden-was');
+let ladeAnteil = 0.03;
+function ladeSchritt(anteil: number, text: string) {
+  ladeAnteil = Math.max(ladeAnteil, anteil);
+  if (ladeWert) ladeWert.style.width = `${Math.round(ladeAnteil * 100)}%`;
+  if (ladeWas) ladeWas.textContent = text;
+}
+{
+  const tipps = ['Tipp: Die Ausgänge öffnen erst in der letzten Nacht – grüner Kreis auf der Karte.', 'Tipp: Kopfschüsse machen doppelten Schaden.',
+    'Tipp: Der Koloss ist langsam, aber hält ein ganzes Magazin aus – lieber ausweichen.', 'Tipp: Mit H heilen, mit R nachladen, mit Q die Waffe wechseln.',
+    'Tipp: Im Versteck sind deine Sachen sicher – Barrikaden halten Zombies auf.', 'Tipp: Den Link aus der Adresszeile teilen holt Freunde in dein Team.'];
+  const t = document.getElementById('laden-tipp'); if (t) t.textContent = tipps[Math.floor(Math.random() * tipps.length)];
+}
+ladeSchritt(0.08, 'Stadtplan wird geladen …');
 const [gel, grundPuffer, baeume, strassen, orte, stufen] = await Promise.all([
   fetch('welt/gelaende.json').then((r) => r.json() as Promise<Gelaende>),
   fetch('welt/grundrisse.grk').then(grkPuffer),
@@ -122,7 +140,9 @@ const sitzung: Sitzung = serverAdresse
     return r;
   })(), name, skin, !params.has('ohnebots'));
 if (sitzung instanceof OnlineSitzung) sitzung.aufNeu = () => location.reload();
+ladeSchritt(0.35, sitzung.online ? 'Verbinde mit dem Server …' : 'Runde wird vorbereitet …');
 await sitzung.bereit;
+ladeSchritt(0.45, 'Häuser in der Nähe werden geladen …');
 const ich = neuerKoerper(-127, 498, weltHoehe(-127, 498));
 if (sitzung instanceof OfflineSitzung) Object.assign(ich, sitzung.raum.teilnehmer.get(sitzung.ichId)!.k);
 const figur = new Figur(skin);
@@ -490,6 +510,22 @@ function hudZeichnen(dt: number) {
 let fpsZeit = 0, fpsZahl = 0, fps = 0, kachelZeit = 0, letzteSteuerung: Steuerung | null = null;
 /** Trefferstopp (Sekunden): Animationen von Figur und Zombies stehen kurz still – Gewicht beim Nahkampftreffer; Spiellogik läuft weiter */
 let trefferStopp = 0;
+// Ladebildschirm weg, sobald um die Figur alles da ist: keine Kachel mehr unterwegs (0,6 s am Stück), Figur geladen,
+// mindestens 1,5 s Schleife (Kacheln am echten Startort angestoßen); spätestens nach 45 s trotzdem weg. ?aufnahme: sofort.
+let ladeFertig = false, ladeZeit = 0, ladeRuhig = 0;
+function ladenPruefen(dt: number) {
+  ladeZeit += dt;
+  const ruhig = stadt.ladend === 0 && stadt.geladen > 0 && figur.geladen;
+  ladeRuhig = ruhig ? ladeRuhig + dt : 0;
+  const n = stadt.geladen, offen = stadt.ladend;
+  ladeSchritt(0.45 + 0.5 * (n / Math.max(1, n + offen)) * Math.min(1, ladeZeit / 1.5), offen ? `Häuser in der Nähe werden geladen … ${n}/${n + offen}` : 'Gleich geht’s los …');
+  // hängt es nach 12 s noch ohne eine einzige Kachel: AO aus (auch für die nächsten Starts)
+  if (ladeZeit > 12 && n === 0 && verdeckung) { verdeckung = null; localStorage.setItem('raid-ohneao', '1'); }
+  if (params.has('aufnahme') || (ladeZeit > 1.5 && ladeRuhig > 0.6) || ladeZeit > 45) {
+    ladeFertig = true; ladeSchritt(1, 'Los!');
+    const l = document.getElementById('laden'); if (l) { l.classList.add('weg'); setTimeout(() => l.remove(), 800); }
+  }
+}
 function bild(dt: number) {
   const animDt = trefferStopp > 0 ? 0 : dt;
   trefferStopp = Math.max(0, trefferStopp - dt);
@@ -535,6 +571,7 @@ function bild(dt: number) {
   kachelZeit -= dt;
   if (kachelZeit <= 0) { stadt.aktualisieren(kamera.position.x, -kamera.position.z); stadt.schilderLicht(); baumbild.aktualisieren(kamera.position.x, -kamera.position.z); raeder.aktualisieren(kamera.position.x, -kamera.position.z); kachelZeit = 0.25; ortAnzeige.textContent = namen.bei(ich.x, ich.y); }
   if (verdeckung) verdeckung.zeichnen(); else renderer.render(szene, kamera);
+  if (!ladeFertig) ladenPruefen(dt);
   fpsZeit += dt; fpsZahl++;
   if (fpsZeit > 0.5) {
     fps = Math.round(fpsZahl / fpsZeit); fpsZeit = 0; fpsZahl = 0;

@@ -966,11 +966,17 @@ export class Stadt {
     this.kacheln.set(name, k);
     this.laufend++;
     try {
-      const [puffer, luft, karte] = await Promise.all([
+      // 12.12.: hängt eine Kachel länger als 12 s (bei Robin blieb das Laden stehen), wird sie verworfen und neu angefordert
+      const ab = performance.now();
+      const [puffer, luft, karte] = await Promise.race([Promise.all([
         fetch(`kacheln/${name}.grk`).then((r) => (r.ok ? grkPuffer(r) : null)),
         ladeTex(`kacheln/${name}${stufe === 'klein' ? '_klein' : ''}.jpg`).catch(() => null),
         ladeTex(`kacheln/${name}_boden.png`, false, true).catch(() => null),
-      ]);
+      ]), new Promise<never>((_, nein) => setTimeout(() => nein(new Error('Kachel hängt')), 12000))]).catch((e) => {
+        console.warn('Kachel', name, String(e), Math.round(performance.now() - ab), 'ms');
+        if (this.kacheln.get(name) === k) this.kacheln.delete(name);
+        return [null, null, null] as const;
+      });
       if (!this.kacheln.has(name)) return;
       const x0 = RASTER.x0 + i * KACHEL, y0 = RASTER.y0 + j * KACHEL;
       if (luft) k.luft = luft;
