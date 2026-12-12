@@ -274,7 +274,13 @@ export class GruppenDienst {
     const listen = await listFriendships(this.db, kontoId);
     const freundIds = new Set(listen.friends.map((f) => f.id));
     const clan = await this.clanVon(kontoId);
-    const clanFremde = (clan?.mitglieder ?? []).filter((m) => !freundIds.has(m.id));
+    // Namen der anderen frisch vom Konto: Ein Admin mit Tarnname (tarnname.ts) tauscht seinen Namen am Konto,
+    // und die Lobby seiner Freunde soll ihn sofort tragen (Robin, 12.12.2026). Gemerkt waren sonst der Name beim
+    // Beitritt (bis er selbst wieder abfragt), der in der Einladung und 30 s lang die Clan-Liste.
+    const einladend = this.einladungen.filter((e) => e.an === kontoId).map((e) => e.von);
+    const frisch = await this.namenVon([...(gruppe?.mitglieder.map((m) => m.kontoId) ?? []), ...einladend, ...(clan?.mitglieder.map((m) => m.id) ?? [])]);
+    for (const m of gruppe?.mitglieder ?? []) m.name = frisch.get(m.kontoId) ?? m.name;
+    const clanFremde = (clan?.mitglieder ?? []).filter((m) => !freundIds.has(m.id)).map((m) => ({ id: m.id, name: frisch.get(m.id) ?? m.name }));
     const aussehenVon = await this.aussehenAusDb([...freundIds, ...clanFremde.map((m) => m.id)]);
     const stand = (p: { id: string; name: string }): FreundStand => {
       const ihre = this.gruppeVonKonto(p.id);
@@ -296,7 +302,7 @@ export class GruppenDienst {
       .filter((e) => e.an === kontoId && this.gruppen.has(e.gruppeId) && e.gruppeId !== gruppe?.id)
       .map((e) => {
         const g = this.gruppen.get(e.gruppeId)!;
-        return { id: e.id, von: { id: e.von, name: e.vonName, skin: this.skins.get(e.von) ?? null }, groesse: g.mitglieder.length, modus: g.arena ?? g.modus.spiel };
+        return { id: e.id, von: { id: e.von, name: frisch.get(e.von) ?? e.vonName, skin: this.skins.get(e.von) ?? null }, groesse: g.mitglieder.length, modus: g.arena ?? g.modus.spiel };
       });
 
     return {
@@ -313,6 +319,14 @@ export class GruppenDienst {
    * frisch gelesen — wer austritt, sieht die alte Liste keinen Takt länger (codex).
    */
   private readonly clanMerker = new Map<string, { bis: number; mitglieder: { id: string; name: string }[] }>();
+
+  /** Anzeigenamen je Konto, wie sie gerade am Konto stehen (also auch ein eingeschalteter Tarnname). */
+  private async namenVon(ids: readonly string[]): Promise<Map<string, string>> {
+    const eindeutig = [...new Set(ids)];
+    if (eindeutig.length === 0) return new Map();
+    const zeilen = await this.db.select({ id: s.account.id, name: s.account.displayName }).from(s.account).where(inArray(s.account.id, eindeutig));
+    return new Map(zeilen.map((z) => [z.id, z.name]));
+  }
 
   /** Der (erste) Clan eines Kontos mit allen anderen Mitgliedern — oder null. */
   private async clanVon(kontoId: string): Promise<{ name: string; mitglieder: { id: string; name: string }[] } | null> {
