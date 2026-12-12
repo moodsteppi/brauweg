@@ -160,6 +160,7 @@ szene.add(andere.gruppe);
 const autos = new Autos(HANDY, stadt.nacht);
 szene.add(autos.gruppe);
 andere.sitzLage = (id) => autos.sitzLage(id);
+andere.fernAb = HANDY ? 20 : 45;
 andere.mitMir = (id) => { const mein = ich.fz ?? -1; return mein >= 0 && autos.sitzt.get(id)?.[0] === mein; };
 const zombies = new Zombies();
 szene.add(zombies.gruppe);
@@ -631,7 +632,7 @@ function bild(dt: number) {
   // Kamera folgt am Steuer von selbst dem Wagen, solange die Maus ruht
   if (amSteuer && tempo > 2 && Math.abs(s.dreh) < 1e-4) { let dg = kurs - blick.gier; dg = Math.atan2(Math.sin(dg), Math.cos(dg)); blick.gier += dg * Math.min(1, dt * 2.2); }
   luftHinweis();
-  andere.zeichnen(dt);
+  andere.zeichnen(dt, { x: kamera.position.x, y: -kamera.position.z });
   zombies.zeichnen(animDt, kamera);
   dinge.zeichnen(dt, ich.x, ich.y);
   moebel.aktualisieren(ich.x, ich.y);
