@@ -177,7 +177,10 @@ Stampfer, von der Krabbe den Haken; der Rest ist dazuerfunden und darf sich
 - **Wahl:** auf dem Startblatt (`Championwahl.tsx`), die letzte Wahl merkt
   sich das Gerät. Online geht sie mit „bereit“ an den Server
   (`{ art: 'bereit', champion }`, Protokoll 3) und steht in der Sicht
-  (`champions`, −1 = noch offen). Bots würfeln ihren Champion aus der Saat
+  (`champions`, −1 = noch offen). Schon vorher meldet das Gerät die
+  Vorauswahl (`{ art: 'wahl', champion }`): Läuft die Startfrist von 25 s
+  ab, bevor jemand „Bereit!“ drückt, spielt er den Champion, der auf seinem
+  Schirm markiert war. Bots würfeln ihren Champion aus der Saat
   (`botChampion`). Zum Ausprobieren: `/probe/brolegends?champion=krabbe`
   und in der Konsole `broLegendsChampion(sitz, nr)`.
 - **Grundwerte** unterscheiden sich: Leben, Angriff, Takt, Reichweite,
@@ -360,8 +363,10 @@ In der Entwicklung lässt sich jeder Zauber von Hand auslösen:
 ## Offen
 
 - **Champions** (12.12.2026): Panda, Giraffe und Krabbe stehen aus
-  Grundkörpern da, nicht als Modelle. Online ist die Champion-Wahl nur per
-  Test geprüft, nicht mit zwei echten Geräten. Die vierte Taste ist F —
+  Grundkörpern da, nicht als Modelle. Online ist die Champion-Wahl lokal
+  mit zwei Gästen in zwei Browser-Tabs durchgespielt (Wahl, „Bereit!“,
+  Lernen, Kaufen, Startfrist ohne „Bereit!“), nicht mit zwei echten
+  Handys. Die vierte Taste ist F —
   Tom hatte Q, E, R genannt und „wir können auch noch vier draus machen“.
 - **Beim Gast** fehlt die Kette des Scherenhakens, wenn die Welt den Werfer
   nicht kennt — die Schere fliegt dann frei.

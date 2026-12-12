@@ -213,6 +213,19 @@ function NetzDuell({ tableId, onBack, kontoId }: { tableId: string; onBack: () =
   const sicht = netz.view?.view ?? null;
   const ich = netz.view?.seat ?? null;
   const seats = netz.table?.seats ?? [];
+  // Solange hier noch gewählt wird, gilt für den eigenen Sitz die Wahl auf diesem Gerät, nicht das Echo des Servers.
+  const ichWaehle = !!sicht && ich !== null && !sicht.gestartet && !bereit && !sicht.bereit.includes(ich);
+
+  // Die Vorauswahl gleich melden, nicht erst mit „bereit": Läuft die Startfrist ab, bevor jemand drückt, spielt er
+  // trotzdem den Champion, der auf seinem Schirm markiert war — sonst bekäme der Gastgeber seine Vorauswahl und
+  // der Gast den Pinguin (Probe mit zwei Geräten, 12.12.2026).
+  const vorgewaehlt = useRef(-1);
+  const verbunden = netz.connected;
+  useEffect(() => {
+    if (!ichWaehle || !verbunden || vorgewaehlt.current === wahl) return;
+    vorgewaehlt.current = wahl;
+    netzRef.current.send({ art: 'wahl', champion: wahl });
+  }, [ichWaehle, verbunden, wahl]);
 
   // Die Welt einmal aufbauen, sobald Sicht, eigener Sitz und Sitzliste da sind.
   if (!rolle.current && sicht && ich !== null && seats.length > 0) {
@@ -232,9 +245,9 @@ function NetzDuell({ tableId, onBack, kontoId }: { tableId: string; onBack: () =
         bot,
         // Beim Gastgeber bewegt das Gerät des anderen Menschen dessen Pinguin.
         fern: binGastgeber && i !== ich && !bot,
-        // Bots würfeln ihren Champion aus der Saat — auf jedem Gerät derselbe. Menschen bringen ihn mit „bereit" mit;
-        // bis dahin steht der eigene Sitz mit der Vorauswahl da, die anderen als Pinguin.
-        champion: bot ? botChampion(sicht.saat, i) : istChampion(sicht.champions?.[i]) ? sicht.champions![i]! : i === ich ? wahl : 0,
+        // Bots würfeln ihren Champion aus der Saat — auf jedem Gerät derselbe. Menschen melden ihn dem Server (erst
+        // als Vorauswahl, mit „bereit" endgültig); der eigene Sitz steht bis dahin mit der Wahl auf diesem Gerät da.
+        champion: bot ? botChampion(sicht.saat, i) : i === ich && ichWaehle ? wahl : istChampion(sicht.champions?.[i]) ? sicht.champions![i]! : 0,
       };
     };
     const w = erzeugeWelt(sicht.saat, sitze.map(angabe), sicht.killZiel);
@@ -250,12 +263,16 @@ function NetzDuell({ tableId, onBack, kontoId }: { tableId: string; onBack: () =
     if (import.meta.env.DEV) (window as unknown as { broLegends?: () => Welt }).broLegends = () => welt.current;
   }
 
-  // Die Champions der Menschen kommen vom Server, sobald sie „bereit" sind: in die Welt damit, bevor sie läuft.
+  // Die Champions der Menschen kommen vom Server: in die Welt damit, bevor sie läuft.
   // (Beim Gast gleicht später ohnehin der Funk ab; der Gastgeber muss es hier wissen.)
   if (rolle.current && sicht) {
     for (const h of rolle.current.welt.helden) {
+      if (sicht.botSitze.includes(h.sitz) || (h.sitz === ich && ichWaehle)) continue;
       const nr = sicht.champions?.[h.sitz];
-      if (!sicht.botSitze.includes(h.sitz) && istChampion(nr) && h.champion !== nr) setzeChampion(h, nr);
+      // Läuft das Duell und der Server kennt keinen Champion (ein Gerät mit älterem Stand), ist es der Pinguin —
+      // auf jedem Gerät, auch auf dem des Säumigen selbst.
+      const soll = istChampion(nr) ? nr : sicht.gestartet ? 0 : null;
+      if (soll !== null && h.champion !== soll) setzeChampion(h, soll);
     }
   }
 

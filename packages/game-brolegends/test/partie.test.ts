@@ -36,6 +36,26 @@ describe('BroLegends: Start', () => {
     assert.throws(() => brolegends.act(neu(), 0, { art: 'bereit', champion: 1.5 }), /Champion/);
   });
 
+  it('die Vorauswahl zählt, wenn die Startfrist abläuft, bevor jemand „bereit" drückt', () => {
+    let p = neu();
+    p = brolegends.act(p, 0, { art: 'wahl', champion: 3 });
+    p = brolegends.act(p, 0, { art: 'wahl', champion: 2 });
+    assert.deepEqual(brolegends.viewFor(p, 1).champions, [2, -1]);
+    // Vorwählen ist nicht „bereit": Es geht noch nicht los.
+    assert.deepEqual(p.bereit, []);
+    assert.equal(p.gestartet, false);
+    assert.throws(() => brolegends.act(p, 1, { art: 'wahl', champion: CHAMPION_ZAHL }), /Champion/);
+    // Sitz 1 drückt „bereit": Sein Champion steht fest, eine spätere Vorauswahl ändert ihn nicht mehr.
+    p = brolegends.act(p, 1, { art: 'bereit', champion: 1 });
+    p = brolegends.act(p, 1, { art: 'wahl', champion: 0 });
+    // Die Frist läuft ab: Sitz 0 spielt, was er vorgewählt hatte.
+    p = brolegends.advanceInterlude!(p);
+    assert.equal(p.gestartet, true);
+    assert.deepEqual(brolegends.viewFor(p, 0).champions, [2, 1]);
+    // Nach dem Start ändert eine Vorauswahl nichts mehr.
+    assert.deepEqual(brolegends.viewFor(brolegends.act(p, 0, { art: 'wahl', champion: 0 }), 0).champions, [2, 1]);
+  });
+
   it('startet nach der Schaupause ohne den Säumigen, und die Startfrist beendet kein laufendes Duell', () => {
     const p = brolegends.act(neu(), 0, { art: 'bereit' });
     assert.ok((brolegends.interludeMs?.(p) ?? 0) > 0);
