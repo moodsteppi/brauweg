@@ -14,8 +14,9 @@ import type { Stand } from './netz.ts';
  *  Schlurfer in vier Tönen (wie bisher, grünlich, warm, fahl), Läufer heller und schmaler, Axtmann dunkler mit Axt, Koloss
  *  dunkel graugrün, breit und schwer. */
 const ART_BILD: { breite: number; toene: [number, number, number][]; clip: number }[] = [
-  { breite: 1, toene: [[1, 1, 1], [0.9, 1.0, 0.86], [1.06, 0.95, 0.88], [0.86, 0.9, 0.98]], clip: 1 },
-  { breite: 0.92, toene: [[1.12, 1.1, 1.02], [1.05, 1.1, 1.08]], clip: 1.12 },
+  // Töne deutlicher (12.12. 12:50, v2 kaum unterscheidbar): grünstichig, warm/verdreckt, bläulich-fahl
+  { breite: 1, toene: [[1, 1, 1], [0.78, 0.96, 0.7], [1.14, 0.9, 0.74], [0.76, 0.84, 1.04]], clip: 1 },
+  { breite: 0.92, toene: [[1.22, 1.16, 1.04], [1.1, 1.18, 1.14]], clip: 1.12 },
   { breite: 1.06, toene: [[0.82, 0.76, 0.68], [0.78, 0.8, 0.72]], clip: 0.92 },
   { breite: 1.18, toene: [[0.62, 0.7, 0.58]], clip: 0.72 },
 ];
