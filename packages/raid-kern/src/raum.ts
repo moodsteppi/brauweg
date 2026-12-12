@@ -37,6 +37,8 @@ export interface Teilnehmer extends Steckbrief {
   /** Tasten im letzten Takt (für Flanken) */
   alt: { nutzen: boolean; wechseln: boolean; nachladen: boolean; heilen: boolean; lager: boolean };
   altBauen?: number;
+  /** Hupe (12.12.): Tick, ab dem wieder gehupt werden darf */
+  hupeAb?: number;
   /** Bot: wann zuletzt nach Beute geschaut */
   sucheBeute?: number;
   erledigt: number;
@@ -995,7 +997,15 @@ export class Raum {
     if (nachladen && i.hand === 1 && i.fern && i.magazin < w.magazin && i.muni[w.muni as 'muni_p'] > 0 && i.laden <= 0) { i.laden = w.nachladen; i.version++; }
     if (!e.schuss || i.pause > 0 || i.laden > 0) return;
     // am Steuer wird nicht geschossen; Mitfahrer dürfen
-    if (t.k.fz !== undefined && t.k.fz >= 0 && t.k.platz === 0) return;
+    if (t.k.fz !== undefined && t.k.fz >= 0 && t.k.platz === 0) {
+      // am Steuer ist die Feuertaste die Hupe: laut (lockt im Umkreis ~70 m), höchstens alle 0,7 s
+      if (this.tick >= (t.hupeAb ?? 0)) {
+        t.hupeAb = this.tick + Math.round(TAKT * 0.7);
+        this.ereignisse.push(['hupe', t.k.fz]);
+        this.horde.laerm(t.k.x, t.k.y, 70);
+      }
+      return;
+    }
     if (i.heilen > 0) { i.heilen = 0; i.heilArt = null; i.version++; }
     const x = t.k.x, y = t.k.y, z = t.k.z;
     if (DINGE[art].typ === 'fern') {

@@ -120,5 +120,10 @@ export const klang = {
   tuer(abstand = 0) { const a = ausgang(nachAbstand(abstand, 25) * 0.6); if (a) { knall(a, 0.12, 600, 4); ton(a, 0.06, 220, 160, 'square', 0.2); } },
   /** Aufprall des Autos, staerke in m/s */
   rumms(staerke: number, abstand = 0) { const a = ausgang(nachAbstand(abstand, 50) * Math.min(1, 0.3 + staerke / 20)); if (a) { knall(a, 0.35, 900, 1.5); knall(a, 0.18, 3500, 3, 0.5); ton(a, 0.3, 90, 45, 'sine', 0.6); } },
+  /** Hupe: Zweiklang (Kleinwagen ~ 420/520 Hz), rechteckig durch einen Tiefpass gefärbt */
+  hupe(abstand = 0) {
+    const a = ausgang(nachAbstand(abstand, 90) * 0.5); if (!a) return;
+    ton(a, 0.38, 415, 412, 'square', 0.16); ton(a, 0.38, 520, 517, 'square', 0.12); ton(a, 0.38, 208, 207, 'sawtooth', 0.1);
+  },
   nachladen() { const a = ausgang(0.35); if (a) { knall(a, 0.05, 3000, 6); setTimeout(() => { const b = ausgang(0.35); if (b) knall(b, 0.06, 2000, 6); }, 260); } },
 };
