@@ -38,6 +38,14 @@
   body.touch #quelle { font-size: 8px; }
   #leben { position: fixed; left: 16px; top: 46px; width: 180px; height: 10px; background: #0007; border-radius: 5px; overflow: hidden; }
   #leben-wert { height: 100%; width: 100%; background: #6fd36f; transition: width .2s; }
+  /* Teamleiste (12.12.): Mitspieler mit Name und Leben unter dem eigenen Balken */
+  #team { position: fixed; left: 16px; top: 64px; display: flex; flex-direction: column; gap: 4px; color: #fff; font-size: 12px; text-shadow: 0 1px 3px #000c; pointer-events: none; }
+  #team .tm { display: flex; align-items: center; gap: 6px; }
+  #team .tm b { font-weight: 600; min-width: 74px; max-width: 110px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  #team .tm i { display: block; width: 70px; height: 5px; border-radius: 3px; background: #0007; overflow: hidden; }
+  #team .tm i s { display: block; height: 100%; background: #6fd36f; }
+  #team .tm.weg { opacity: .55; }
+  body.touch #team { top: 66px; left: 12px; font-size: 11px; }
   #rot { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, transparent 45%, #b00000 100%); }
   #tot { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column; background: #300a; color: #fff; font-size: 40px; font-weight: 800; text-shadow: 0 2px 8px #000; }
   #tot small { font-size: 16px; font-weight: 400; margin-top: 8px; }
@@ -95,6 +103,7 @@
 <div id="ort"></div>
 <div id="hud"></div>
 <div id="leben"><div id="leben-wert"></div></div>
+<div id="team"></div>
 <div id="rot"></div>
 <div id="tot">Erwischt!<small>Gleich geht es am Teamstart weiter …</small></div>
 <div id="fadenkreuz"></div>

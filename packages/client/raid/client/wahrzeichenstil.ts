@@ -1024,10 +1024,12 @@ export const WAHRZEICHEN_STIL = /* glsl */ `
         float lx = (p.x + b * 0.5) / lw, li = floor(lx), lf = fract(lx) * lw;
         float k = kaempfer(b, hgt);
         float lichtD = spitz(vec2(lf - lw * 0.5, p.y), lw - 0.12, k + lw * 0.45);
-        bool pfosten = (lf < 0.06 && li > 0.5) || (lw - lf < 0.06 && li < n - 0.5);
+        // 12.12. (Foto jacobi.jpg: Westfenster mit kräftigen rosa Pfosten): große Fenster mit breiteren Pfosten
+        float pb = b > 1.9 ? 0.1 : 0.06;
+        bool pfosten = (lf < pb && li > 0.5) || (lw - lf < pb && li < n - 0.5);
         vec3 glas = bleiglas(p, hgt, s);
         if (p.y < k + lw * 0.45 - 0.05 && lichtD < 0.0 && !pfosten) { farbe = glas; rau = 0.12; }
-        else if (p.y < k - 0.2 && pfosten) { farbe = sandstein(w, s, 1.1) * (lf < 0.03 || lw - lf < 0.03 ? 0.75 : 1.0); }
+        else if (p.y < k - 0.2 && pfosten) { farbe = sandstein(w, s, 1.18) * (lf < 0.025 || lw - lf < 0.025 ? 0.8 : 1.0); }
         else {
           // Maßwerkzone: Kreis mit Dreipass
           vec2 m = vec2(0.0, k + (hgt - k) * 0.42);
@@ -1038,8 +1040,10 @@ export const WAHRZEICHEN_STIL = /* glsl */ `
           if (offen) { farbe = glas; rau = 0.12; }
           else farbe = sandstein(w, s, 1.08) * (abs(dm - rr) < 0.05 ? 0.7 : 1.0);
         }
-      } else if (d < 0.22) {
-        farbe = sandstein(w * 1.3, s, 1.12) * (p.x < 0.0 ? 0.62 : 0.95) * (d < 0.07 ? 0.7 : 1.0);
+      } else if (d < (b > 1.9 ? 0.46 : 0.22)) {
+        // Gewände: bei großen Fenstern zweifach gestuft und breiter (Foto: breiter rosa Rahmen ums Westfenster statt dunkler Kante)
+        float stufe = d < 0.07 ? 0.7 : d < 0.24 ? 1.0 : 0.86;
+        farbe = sandstein(w * 1.3, s, 1.14) * (p.x < 0.0 ? 0.7 : 0.97) * stufe * (abs(d - 0.24) < 0.025 && b > 1.9 ? 0.72 : 1.0);
       }
     }
     // kleine Spitzbogenfenster im Bruchstein, unregelmäßig

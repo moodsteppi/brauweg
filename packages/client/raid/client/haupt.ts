@@ -138,6 +138,23 @@ if (rundebild) { szene.add(rundebild.gruppe); rundebild.meinName = name; rundebi
 const lebende = new Map<number, [number, number]>();
 let binRaus = false;
 const el = (id: string) => document.getElementById(id)!;
+
+/** Teamleiste: Mitspieler (auch Bots im eigenen Team) mit Name und Leben; tot = „†“, gerettet = „raus“. Nur bei Änderung neu schreiben. */
+let teamText = '';
+function teamZeigen(zeilen: readonly (readonly number[])[]) {
+  const teil: string[] = [];
+  for (const z of zeilen) {
+    if (z[0] === sitzung.ichId) continue;
+    const s = sitzung.steckbriefe.get(z[0]);
+    if (!s || s.team !== sitzung.team) continue;
+    const tot = !!(z[8] & 16), raus = !!(z[8] & 32), l = Math.max(0, Math.min(100, Math.round(z[9])));
+    const name = s.name.replace(/[<>&"]/g, '') + (s.bot && !/^bot/i.test(s.name) ? ' (Bot)' : '');
+    const farbe = l > 50 ? '#6fd36f' : l > 25 ? '#e6c84a' : '#e05050';
+    teil.push(`<div class="tm${tot || raus ? ' weg' : ''}"><b>${name}</b>${tot ? '†' : raus ? 'raus' : `<i><s style="width:${l}%;background:${farbe}"></s></i>`}</div>`);
+  }
+  const neu = teil.join('');
+  if (neu !== teamText) { teamText = neu; el('team').innerHTML = neu; }
+}
 const versteck = rundebild ? new Versteckbild(haeuser, welt, () => sitzung.team, el('versteck')) : null;
 if (versteck) szene.add(versteck.gruppe);
 // Ausbau: Zifferntasten im eigenen Versteck
@@ -277,6 +294,7 @@ sitzung.aufStand = (st) => {
   if (versteck && st.v) { versteck.verstecke(st.v); if (rundebild) rundebild.marken = versteck.marken; }
   lebende.clear();
   for (const z of st.s) if (!(z[8] & (16 | 32))) lebende.set(z[0], [z[1], z[2]]);
+  teamZeigen(st.s);
   if (st.inv) invZeigen(st.inv);
   const z = st.s.find((r) => r[0] === sitzung.ichId);
   if (!z) return;
