@@ -14,6 +14,9 @@ export interface MenueArgs {
   verlassen: () => void;
   /** Ladebildschirm noch da? Dann kein Menü */
   laedt: () => boolean;
+  /** Teamgröße dieser Runde; wechseln = neue Runde dieser Größe (Seite neu laden) */
+  modus: string;
+  modusWechseln: (m: string) => void;
 }
 
 const zahl = (k: string, d: number) => { const v = Number(localStorage.getItem(k)); return Number.isFinite(v) && localStorage.getItem(k) !== null ? v : d; };
@@ -32,6 +35,9 @@ export function menueBauen(a: MenueArgs) {
   #menue button.weg { background: #8b3434; } #menue button.weg:hover { background: #a84040; }
   #menue label { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; margin: 10px 0; }
   #menue input[type=range] { width: 150px; }
+  #menue .modi { display: flex; gap: 6px; margin: 4px 0 10px; }
+  #menue .modi button { margin: 0; padding: 8px 0; font-size: 13px; }
+  #menue .modi button.an { background: #3d6d8b; }
   #menue .tasten { font-size: 12px; opacity: .75; line-height: 1.6; margin-top: 10px; display: none; }
   #menue .tasten.offen { display: block; }
   #menueknopf { position: fixed; top: 8px; left: calc(50% + 86px); width: 34px; height: 34px; border-radius: 9px; background: #0007; color: #fff; display: none; align-items: center; justify-content: center; font-size: 18px; z-index: 30; }
@@ -43,6 +49,8 @@ export function menueBauen(a: MenueArgs) {
   m.innerHTML = `<div class="kasten">
     <h2>Menü</h2><div class="hinweis">${a.online ? 'Die Runde läuft weiter – deine Figur bleibt stehen.' : 'Die Runde läuft weiter.'}</div>
     <button class="haupt" data-m="weiter">Weiterspielen</button>
+    <label>Teamgröße</label>
+    <div class="modi">${[['solo', 'Solo'], ['duo', 'Duo'], ['trio', 'Trio'], ['squad', 'Squad']].map(([k, n]) => `<button data-modus="${k}" class="${k === a.modus ? 'an' : ''}">${n}</button>`).join('')}</div>
     <label>Lautstärke <input type="range" min="0" max="100" step="5" data-m="laut"></label>
     <label>Maus-Empfindlichkeit <input type="range" min="30" max="300" step="10" data-m="maus"></label>
     <label>Umgebungsverdeckung (schöner, braucht mehr Grafik) <input type="checkbox" data-m="ao"></label>
@@ -80,6 +88,7 @@ export function menueBauen(a: MenueArgs) {
   q('weiter').onclick = schliessen;
   q('tasten').onclick = () => m.querySelector('.tasten')!.classList.toggle('offen');
   q('raus').onclick = () => a.verlassen();
+  for (const b of m.querySelectorAll<HTMLButtonElement>('[data-modus]')) b.onclick = () => { if (b.dataset.modus !== a.modus) a.modusWechseln(b.dataset.modus!); };
   m.addEventListener('mousedown', (e) => { if (e.target === m) schliessen(); });
   knopf.addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); oeffnen(); }, { passive: false });
   knopf.addEventListener('click', oeffnen);

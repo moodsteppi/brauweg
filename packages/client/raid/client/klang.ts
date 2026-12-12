@@ -70,6 +70,26 @@ export const klang = {
     const g = c.createGain(); g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(0.5, t + 0.25); g.gain.exponentialRampToValueAtTime(0.001, t + 1.2);
     o.connect(lp).connect(g).connect(a); o.start(t); o.stop(t + 1.3);
   },
+  // Impfstoff-Koffer (Robin 12.12.: eigener Klang): erscheint = tiefes Signalhorn in zwei Stößen mit Grollen,
+  // selbst genommen = zwei Schnappschlösser + aufsteigender Dreiklang, ein anderer hat ihn = kurzer Warnton abwärts,
+  // abgelegt/Träger tot = dumpfer Fall
+  kofferDa() {
+    const a = ausgang(0.55); if (!a) return;
+    knall(a, 1.1, 180, 1, 0.5);
+    ton(a, 0.55, 196, 190, 'sawtooth', 0.12); ton(a, 0.55, 98, 96, 'sine', 0.5);
+    setTimeout(() => { const b = ausgang(0.55); if (b) { ton(b, 0.9, 261, 255, 'sawtooth', 0.12); ton(b, 0.9, 130, 128, 'sine', 0.5); } }, 420);
+  },
+  kofferMeins() {
+    const a = ausgang(0.5); if (!a) return;
+    knall(a, 0.035, 6000, 9); setTimeout(() => { const b = ausgang(0.5); if (b) knall(b, 0.035, 5200, 9); }, 90);
+    [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => { const b = ausgang(0.32); if (b) { ton(b, 0.5, f, f, 'triangle', 0.5); ton(b, 0.5, f * 2, f * 2, 'sine', 0.12); } }, 180 + i * 85));
+  },
+  kofferFremd() {
+    const a = ausgang(0.45); if (!a) return;
+    ton(a, 0.22, 880, 660, 'square', 0.12);
+    setTimeout(() => { const b = ausgang(0.45); if (b) ton(b, 0.3, 660, 440, 'square', 0.12); }, 200);
+  },
+  kofferFaellt() { const a = ausgang(0.5); if (a) { knall(a, 0.25, 400, 3); ton(a, 0.2, 120, 70, 'sine', 0.5); } },
   aufheben() { const a = ausgang(0.35); if (a) { ton(a, 0.08, 900, 1300, 'triangle', 0.5); } },
   klick() { const a = ausgang(0.4); if (a) knall(a, 0.03, 5000, 8); },
   nachladen() { const a = ausgang(0.35); if (a) { knall(a, 0.05, 3000, 6); setTimeout(() => { const b = ausgang(0.35); if (b) knall(b, 0.06, 2000, 6); }, 260); } },
