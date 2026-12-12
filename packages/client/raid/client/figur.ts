@@ -37,22 +37,60 @@ function fernLaden(skin: string) {
   return fernCache.get(skin)!;
 }
 
-/** Gleiter für den Absprung (12.12.): Tripo-Möwenflügel aus dem Kartrennen (kart/teile/moewe_fern.glb), 2,8 m Spannweite */
-let gleiterVorlage: Promise<THREE.Object3D> | null = null;
+/** Gleitschirm (12.12. spät, Robin „Flug-Animation komisch“: der umgebaute Kart-Gleiter sah von unten aus wie ein Maul mit Zähnen).
+ *  Gebaut statt geladen: gewölbte Kappe (Bogen ±52°, 3,6 m Spannweite, elliptischer Grundriss) mit Profil (oben gewölbt, unten flach),
+ *  21 Zellen in zwei Farben, Rippen dunkler, offene Eintrittskante; 16 Leinen zu zwei Tragegurten an den Schultern. Vorn = +z. */
+let gleiterVorlage: Promise<THREE.Group> | null = null;
 function gleiterLaden() {
-  gleiterVorlage ??= lader.loadAsync('modelle/gleiter.glb').then((g) => {
-    // Kart-Norm (bausatz.ts): vorn +X, Spannweite entlang z – die Figur schaut nach +z, also um −90° drehen (sonst stand der Flügel längs)
-    const m = new THREE.Group(); g.scene.rotation.y = -Math.PI / 2; m.add(g.scene);
-    const box = new THREE.Box3().setFromObject(m), groesse = box.getSize(new THREE.Vector3());
-    const s = 2.8 / Math.max(groesse.x, groesse.z);
-    m.scale.setScalar(s);
-    const mitte = box.getCenter(new THREE.Vector3());
-    m.position.set(-mitte.x * s, -box.min.y * s, -mitte.z * s);
-    m.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = true; });
-    const h = new THREE.Group(); h.add(m);
-    return h;
-  });
+  gleiterVorlage ??= Promise.resolve(gleiterBauen());
   return gleiterVorlage;
+}
+function gleiterBauen(): THREE.Group {
+  const SPANN = 3.6, TIEFE = 1.15, BOGEN = 0.9, HOCH = 1.45, NU = 42, NV = 12, ZELLEN = 21;
+  const R = SPANN / 2 / Math.sin(BOGEN);
+  const farbeA = new THREE.Color(0xe8572a), farbeB = new THREE.Color(0xf3ede2), rippe = 0.72;
+  // Punkt auf der Kappe: u −1..1 (Spannweite), v 0..1 (vorn → hinten), seite +1 oben / −1 unten
+  const punkt = (u: number, v: number, seite: number) => {
+    const c = TIEFE * Math.sqrt(Math.max(0.05, 1 - 0.8 * u * u));
+    const th = u * BOGEN;
+    const dick = c * 0.14 * (2.97 * Math.sqrt(v) - 1.26 * v - 3.52 * v * v + 2.84 * v ** 3 - 1.0 * v ** 4);
+    const off = seite > 0 ? dick * 0.75 : -dick * 0.25 * (v < 0.08 ? 0 : 1);
+    const r = R + off, y = HOCH + r * Math.cos(th) - R, x = r * Math.sin(th);
+    const z = (0.3 - v) * c - (1 - Math.cos(th)) * 0.12; // Enden etwas zurückgepfeilt
+    return new THREE.Vector3(x, y, z);
+  };
+  // je Viereck eine Farbe (nicht je Ecke, sonst verlaufen die Bahnen ineinander): 4 Vierecke je Zelle, das erste ist die Rippe
+  const pos: number[] = [], col: number[] = [];
+  const NUZ = ZELLEN * 4;
+  for (const seite of [1, -1]) for (let j = 0; j < NV; j++) for (let i = 0; i < NUZ; i++) {
+    const u0 = (i / NUZ) * 2 - 1, u1 = ((i + 1) / NUZ) * 2 - 1, v0 = j / NV, v1 = (j + 1) / NV;
+    const p00 = punkt(u0, v0, seite), p10 = punkt(u1, v0, seite), p01 = punkt(u0, v1, seite), p11 = punkt(u1, v1, seite);
+    const tri = seite > 0 ? [p00, p01, p10, p10, p01, p11] : [p00, p10, p01, p10, p11, p01];
+    for (const q of tri) pos.push(q.x, q.y, q.z);
+    const zelle = Math.floor(i / 4), grund = (zelle % 4 === 1 || zelle % 4 === 2) ? farbeB : farbeA;
+    const k = (seite > 0 ? 1 : 0.6) * (i % 4 === 0 ? rippe : 1) * (0.9 + 0.1 * Math.sin(((v0 + v1) / 2) * Math.PI));
+    for (let n = 0; n < 6; n++) col.push(grund.r * k, grund.g * k, grund.b * k);
+  }
+  void NU;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  const kappe = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide }));
+  kappe.castShadow = true;
+  // Leinen: je Seite 8 Ansatzpunkte unten (4 Spannweiten × vorn/hinten) zum Tragegurt an der Schulter
+  const lp: number[] = [];
+  for (const s of [-1, 1]) {
+    const gurt = new THREE.Vector3(s * 0.28, -0.55, 0.02);
+    for (const u of [0.15, 0.4, 0.65, 0.88]) for (const v of [0.12, 0.55]) {
+      const p = punkt(s * u, v, -1);
+      lp.push(gurt.x, gurt.y, gurt.z, p.x, p.y, p.z);
+    }
+  }
+  const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3));
+  const leinen = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0x3a3530, transparent: true, opacity: 0.75 }));
+  const h = new THREE.Group(); h.add(kappe, leinen);
+  return h;
 }
 
 /** Farbe der rechten Flosse/des Arms aus der Textur: die 60 äußersten Punkte (−x) auf Höhe 0,5–0,8 m, das obere Viertel nach Helligkeit

@@ -72,7 +72,7 @@ function zweigTextur(): THREE.Texture {
  * in Grautönen (Licht/Schatten im Büschel), Farbe kommt aus den Vertexfarben.
  */
 let laubBild: THREE.Texture | null = null;
-function laubTextur(): THREE.Texture {
+export function laubTextur(): THREE.Texture {
   if (laubBild) return laubBild;
   const c = document.createElement('canvas'); c.width = c.height = 256;
   const g = c.getContext('2d')!;

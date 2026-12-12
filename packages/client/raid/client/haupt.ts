@@ -24,6 +24,7 @@ import { ARTEN, DINGE, aufheben, type Art, type InventarSicht, type Ort } from '
 import { AUSBAU } from '../../../raid-kern/src/versteck.ts';
 import { Stadt, FASSADEN_ZEIT } from './stadt.ts';
 import { Baeume } from './baeume.ts';
+import { Rasen } from './rasen.ts';
 import { Raeder } from './raeder.ts';
 import { Eingabe as EingabeGeraet, type Steuerung } from './eingabe.ts';
 import { Figur } from './figur.ts';
@@ -64,11 +65,14 @@ let verdeckung = !HANDY && !AO_AUS ? new Verdeckung(renderer, szene, kamera) : n
 // alles noch einmal synchron (30 Programme). Daher jedes Vorab-Übersetzen mit dem Zwischenbild als Ziel.
 {
   const roh = renderer.compileAsync.bind(renderer);
+  // Dazu kurz auch Verstecktes sichtbar schalten (Nah-Fassungen von Autos/Figuren, Effekte): compile() nimmt nur Sichtbares,
+  // sonst übersetzte der erste Blick aus der Nähe kurz vor der Landung noch einmal (gemessen 363 ms)
   renderer.compileAsync = ((s: THREE.Object3D, c: THREE.Camera, z?: THREE.Scene | null) => {
-    if (!verdeckung) return roh(s, c, z);
+    const versteckt: THREE.Object3D[] = [];
+    s.traverse((o) => { if (!o.visible) { versteckt.push(o); o.visible = true; } });
     const alt = renderer.getRenderTarget();
-    renderer.setRenderTarget(verdeckung.ziel);
-    try { return roh(s, c, z); } finally { renderer.setRenderTarget(alt); }
+    if (verdeckung) renderer.setRenderTarget(verdeckung.ziel);
+    try { return roh(s, c, z); } finally { renderer.setRenderTarget(alt); for (const o of versteckt) o.visible = false; }
   }) as typeof renderer.compileAsync;
 }
 
@@ -128,6 +132,9 @@ const raeder = new Raeder(await fetch('welt/raeder.json').then((r) => (r.ok ? r.
 szene.add(raeder.gruppe);
 const baumbild = new Baeume(baeume, weltHoehe, true, HANDY ? 55 : 110, stufe.radius, params.has('winter'));
 szene.add(baumbild.gruppe);
+// Grasbüschel und Sträucher in den Grünflächen (Robin 12.12. „Parks sehr low“)
+const rasen = new Rasen((x, y) => stadt.klasseBei(x, y), weltHoehe, HANDY);
+szene.add(rasen.gruppe);
 gaenseliesel(szene, weltHoehe, HANDY);
 const namen = new Strassennamen(strassen);
 
@@ -725,6 +732,7 @@ function bild(dt: number) {
   dinge.zeichnen(dt, ich.x, ich.y);
   moebel.aktualisieren(ich.x, ich.y);
   effekte.zeichnen(dt);
+  rasen.zeit(performance.now() / 1000);
   explosionen.helligkeit = 1 - 0.78 * stadt.nacht.value;
   explosionen.aktualisieren(dt);
   figur.zielen(zieltGerade);
@@ -758,7 +766,7 @@ function bild(dt: number) {
     setTimeout(() => explosionen.leeren(), 1500);
   }
   kachelZeit -= dt;
-  if (kachelZeit <= 0) { stadt.aktualisieren(kamera.position.x, -kamera.position.z); stadt.schilderLicht(); baumbild.aktualisieren(kamera.position.x, -kamera.position.z); raeder.aktualisieren(kamera.position.x, -kamera.position.z); kachelZeit = 0.25; ortAnzeige.textContent = namen.bei(ich.x, ich.y); }
+  if (kachelZeit <= 0) { stadt.aktualisieren(kamera.position.x, -kamera.position.z); stadt.schilderLicht(); baumbild.aktualisieren(kamera.position.x, -kamera.position.z); rasen.aktualisieren(kamera.position.x, -kamera.position.z); raeder.aktualisieren(kamera.position.x, -kamera.position.z); kachelZeit = 0.25; ortAnzeige.textContent = namen.bei(ich.x, ich.y); }
   kamera.updateMatrixWorld(); andere.schilderOrdnen(kamera, innerHeight, dt);
   // solange die Fassaden-Programme im Hintergrund übersetzt werden, nicht zeichnen – der erste Zeichenaufruf würde sonst darauf warten
   if (!shaderFertig && !params.has('aufnahme') && !ladeFertig) { /* Ladebildschirm deckt ab */ }

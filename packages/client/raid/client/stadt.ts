@@ -856,8 +856,33 @@ float bodenRau = 0.95, bodenAnteil = 0.0;
     d = mix(sf * (0.85 + 0.25 * h21(p + 3.3)), vec3(0.46, 0.42, 0.41), fuge);
     anteil = 0.9; rau = 0.82;
   } else if (klasse == 4.0 || klasse == 10.0) { // Gras
-    d = mix(vec3(0.17, 0.26, 0.09), vec3(0.32, 0.38, 0.14), fbm(w * 1.3)) * (0.85 + 0.3 * h21(floor(w * 30.0)));
-    anteil = 0.55;
+    // 12.12. spät (Robin: „Parkanlagen sehen noch sehr low aus“, runde23/park_v0): vorher eine glatte grüne Fläche halb im Luftbild.
+    // Jetzt Rasen in Schichten: große Flecken (dicht/dünn, trocken-gelblich, satt-dunkel), Büschel, einzelne Halme als feine
+    // Längsstriche (mit dem Abstand ausgeblendet, sonst Flimmern), Klee und Gänseblümchen, Trampelstellen mit Erde
+    float gross = fbm(w * 0.07), mittel = fbm(w * 0.45 + 3.0), buesch = rauschen(w * 2.3);
+    vec3 satt = vec3(0.13, 0.22, 0.06), hell = vec3(0.30, 0.38, 0.12), trocken = vec3(0.42, 0.40, 0.18);
+    d = mix(satt, hell, smoothstep(0.25, 0.8, mittel));
+    d = mix(d, trocken, smoothstep(0.58, 0.82, gross) * 0.55);
+    d *= 0.82 + 0.3 * buesch;
+    float nahG = 1.0 - smoothstep(6.0, 26.0, dist);
+    if (nahG > 0.0) {
+      // Halme: schmale Striche quer zur zufälligen Wuchsrichtung je Büschel
+      vec2 hz = floor(w * 3.0); float wr = h21(hz) * 6.283;
+      vec2 r = mat2(cos(wr), -sin(wr), sin(wr), cos(wr)) * (w * 3.0);
+      float halm = h21(vec2(floor(r.x * 9.0), hz.y + 7.0));
+      d *= mix(1.0, 0.72 + 0.5 * halm, nahG * 0.8);
+      // Gänseblümchen und Klee (selten, in Nestern)
+      vec2 bz = floor(w * 7.0); float nest = smoothstep(0.62, 0.8, rauschen(w * 0.35 + 9.0));
+      float bl = step(0.985 - nest * 0.04, h21(bz + 1.7)) * step(length(fract(w * 7.0) - 0.5), 0.17);
+      d = mix(d, vec3(0.92, 0.9, 0.82), bl * nahG);
+      float klee = smoothstep(0.7, 0.85, rauschen(w * 1.1 + 31.0)) * step(0.5, h21(floor(w * 14.0)));
+      d = mix(d, vec3(0.11, 0.25, 0.07), klee * 0.6 * nahG);
+    }
+    // ausgetretene Stellen: Erde schimmert durch
+    float tritt = smoothstep(0.72, 0.86, rauschen(w * 0.18 + 51.0)) * smoothstep(0.45, 0.75, rauschen(w * 1.6));
+    d = mix(d, vec3(0.28, 0.22, 0.15) * (0.8 + 0.3 * rauschen(w * 5.0)), tritt * 0.7);
+    anteil = mix(0.72, 0.92, nahG);
+    rau = 0.92;
   } else if (klasse == 5.0) {
     d = mix(vec3(0.08, 0.14, 0.05), vec3(0.18, 0.22, 0.08), fbm(w * 0.8)); anteil = 0.45;
   } else if (klasse == 6.0) {
@@ -982,6 +1007,8 @@ float dh(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33)
 interface Kachel {
   i: number; j: number; gruppe: THREE.Group; stufe: 'klein' | 'gross'; luft?: THREE.Texture;
   boden?: THREE.Mesh; daecher?: THREE.Mesh; schilder?: THREE.Mesh; laedt: boolean;
+  /** Bodenkarte (Klassen) für klasseBei – Bild der Textur, auf der CPU erst bei Bedarf ausgelesen */
+  karte?: THREE.Texture; klassen?: Uint8Array;
 }
 
 export class Stadt {
@@ -997,6 +1024,26 @@ export class Stadt {
   constructor(private gel: Gelaende, private opt: StadtOptionen) {}
 
   hoehe = (x: number, y: number) => hoeheVon(this.gel, x, y);
+
+  /** Bodenklasse wie im Boden-Shader (4/10 Gras, 1 Fahrbahn, 2 Gehweg …), -1 wenn die Kachel (noch) keine Karte hat.
+   *  Für Grasbüschel und Sträucher (rasen.ts); die Karte wird je Kachel einmal per Canvas ausgelesen (~2 ms). */
+  klasseBei(x: number, y: number): number {
+    const i = Math.floor((x - RASTER.x0) / KACHEL), j = Math.floor((y - RASTER.y0) / KACHEL);
+    const k = this.kacheln.get(kachelName(i, j));
+    if (!k?.karte) return -1;
+    if (!k.klassen) {
+      const bild = k.karte.image as CanvasImageSource & { width: number; height: number };
+      if (!bild?.width) return -1;
+      const c = document.createElement('canvas'); c.width = bild.width; c.height = bild.height;
+      const g = c.getContext('2d', { willReadFrequently: true })!; g.drawImage(bild, 0, 0);
+      const d = g.getImageData(0, 0, c.width, c.height).data, a = new Uint8Array(c.width * c.height);
+      for (let q = 0; q < a.length; q++) a[q] = d[q * 4] % 16;
+      k.klassen = a;
+    }
+    const n = Math.round(Math.sqrt(k.klassen.length));
+    const fx = (x - RASTER.x0 - i * KACHEL) / KACHEL, fy = (y - RASTER.y0 - j * KACHEL) / KACHEL;
+    return k.klassen[Math.min(n - 1, Math.floor((1 - fy) * n)) * n + Math.min(n - 1, Math.floor(fx * n))];
+  }
 
   /** Kamera in Datenkoordinaten (x Ost, y Nord) */
   aktualisieren(x: number, y: number) {
@@ -1140,7 +1187,9 @@ export class Stadt {
       const x0 = RASTER.x0 + i * KACHEL, y0 = RASTER.y0 + j * KACHEL;
       if (luft) k.luft = luft;
       // Boden
-      const n = 51, schritt = KACHEL / (n - 1);
+      // Kacheln mit Stadtwall feiner (Böschung 9 m, Krone 8 m – bei 5 m Rasterschritt wäre der Wall ein Zickzack-Buckel)
+      const mitWall = this.gel.wall?.some((f) => f.x0 < x0 + KACHEL && f.x0 + f.nx * f.z > x0 && f.y0 < y0 + KACHEL && f.y0 + f.ny * f.z > y0);
+      const n = mitWall ? (stufe === 'gross' ? 126 : 76) : 51, schritt = KACHEL / (n - 1);
       const pos = new Float32Array(n * n * 3), uv = new Float32Array(n * n * 2), idx: number[] = [];
       for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) {
         const x = x0 + a * schritt, y = y0 + b * schritt, q = b * n + a;
@@ -1155,6 +1204,7 @@ export class Stadt {
       bg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
       bg.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
       bg.setIndex(idx); bg.computeVertexNormals();
+      if (karte) k.karte = karte;
       if (luft && karte) {
         k.boden = new THREE.Mesh(bg, bodenMaterial(luft, karte));
         k.boden.receiveShadow = true;
