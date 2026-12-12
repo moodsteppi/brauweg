@@ -328,7 +328,8 @@ export class Figur {
     }
     if (this.luft) {
       this.schraeg += (Math.max(-0.5, Math.min(0.5, -d * 3)) - this.schraeg) * Math.min(1, dt * 4);
-      this.koerper.rotation.set(this.luft === 1 ? -1.25 + Math.sin(this.phase * 0.7) * 0.05 : 0.18, 0, this.luft === 1 ? Math.sin(this.phase) * 0.08 : this.schraeg);
+      // Bauchlage: Kopf nach vorn, Bauch nach unten (vorher −1,25 = Rückenlage mit dem Gesicht zur Kamera, Robin 12.12. „Fluganimation komisch“)
+      this.koerper.rotation.set(this.luft === 1 ? 1.25 + Math.sin(this.phase * 0.7) * 0.05 : 0.18, 0, this.luft === 1 ? Math.sin(this.phase) * 0.08 : this.schraeg);
       this.koerper.position.y = this.luft === 1 ? 0.6 : 0;
       if (this.gleiter) this.gleiter.rotation.z = this.schraeg * 0.6;
       this.phase += dt * 4;

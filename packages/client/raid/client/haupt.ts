@@ -478,7 +478,7 @@ for (const k of document.querySelectorAll<HTMLElement>('[data-knopf]')) {
 const SCHULTER = { hinten: 3.6, rechts: 0.7, hoch: 1.45, ueber: 0.35, zielHinten: 2.7, zielRechts: 1.55, zielHoch: 0.18 };
 // Pinguin-Skins sind runder und breiter als die Kuh: beim Zielen weiter rechts und etwas weiter weg (sonst halbe Bildbreite Pinguin)
 if (skin !== 'kuh') Object.assign(SCHULTER, { zielHinten: 3.0, zielRechts: 1.85 });
-let kamAbstand = SCHULTER.hinten, zielAnteil = 0, autoAnteil = 0;
+let kamAbstand = SCHULTER.hinten, zielAnteil = 0, autoAnteil = 0, luftAnteil = 0;
 // Kamera-Wackeln (0..1, wirkt quadratisch) und Rückstoß (Nicken nach oben, klingt schnell ab)
 let wackeln = 0, rueck = 0;
 function stoss(w: number, r: number) { wackeln = Math.min(1, wackeln + w); rueck = Math.min(0.09, rueck + r); }
@@ -486,14 +486,16 @@ function kameraSetzen(dt: number, zielen: boolean, ix: number, iy: number, iz: n
   zielAnteil += ((zielen ? 1 : 0) - zielAnteil) * Math.min(1, dt * 10);
   // im Auto: Kamera hinter den Wagen (weiter weg, mittig, höher), beim Zielen der Mitfahrer wieder über die Schulter
   autoAnteil += (((ich.fz ?? -1) >= 0 && !zielen ? 1 : 0) - autoAnteil) * Math.min(1, dt * 3);
-  const hinten = THREE.MathUtils.lerp(SCHULTER.hinten, SCHULTER.zielHinten, zielAnteil) + 3.6 * autoAnteil;
+  // im Fall/Gleiten weiter weg und höher (Pinguin verdeckte sonst die halbe Stadt unten im Bild)
+  luftAnteil += (((ich.luft ?? 0) > 0 && (ich.luft ?? 0) < 3 ? 1 : 0) - luftAnteil) * Math.min(1, dt * 2);
+  const hinten = THREE.MathUtils.lerp(SCHULTER.hinten, SCHULTER.zielHinten, zielAnteil) + 3.6 * autoAnteil + 2.4 * luftAnteil;
   const rechts = THREE.MathUtils.lerp(SCHULTER.rechts, SCHULTER.zielRechts, zielAnteil) * (1 - autoAnteil);
   const g = blick.gier, n = blick.neig;
   // Blickrichtung in Datenkoordinaten (x Ost, y Nord); neig > 0 schaut nach unten
   const fx = Math.sin(g) * Math.cos(n), fy = Math.cos(g) * Math.cos(n), fz = -Math.sin(n);
   const rx = Math.cos(g), ry = -Math.sin(g);
   // Drehpunkt über der Schulter, Kamera dahinter und etwas höher
-  const px = ix + rx * rechts, py = iy + ry * rechts, pz = iz + SCHULTER.hoch + SCHULTER.zielHoch * zielAnteil + 0.8 * autoAnteil;
+  const px = ix + rx * rechts * (1 - luftAnteil), py = iy + ry * rechts * (1 - luftAnteil), pz = iz + SCHULTER.hoch + SCHULTER.zielHoch * zielAnteil + 0.8 * autoAnteil + 1.2 * luftAnteil;
   const wx = px - fx * hinten, wy = py - fy * hinten;
   const frei = welt.strahl(ix, iy, wx + (wx - ix) * 0.12, wy + (wy - iy) * 0.12, pz);
   const ziel = Math.max(0.6, hinten * frei - 0.25);
@@ -502,7 +504,8 @@ function kameraSetzen(dt: number, zielen: boolean, ix: number, iy: number, iz: n
   let cz = Math.max(pz - fz * kamAbstand + SCHULTER.ueber * (1 - zielAnteil * 0.6), weltHoehe(cx, cy) + 0.3);
   // drinnen: unter der Decke bleiben
   const haus = haeuser.bei(ix, iy);
-  if (haus >= 0) cz = Math.min(cz, haeuser.boden[haus] + haeuser.hoehe[haus] - 0.22);
+  // (nur wenn die Figur wirklich drin ist – im Flug über einem Dach klemmte das die Kamera unters Dach: Bild ganz braun, Robin 12.12.)
+  if (haus >= 0 && iz < haeuser.boden[haus] + haeuser.hoehe[haus]) cz = Math.min(cz, haeuser.boden[haus] + haeuser.hoehe[haus] - 0.22);
   kamera.position.set(cx, cz, -cy);
   // Blickziel weit vorn auf Schulterhöhe, damit Fadenkreuz und Figur zusammenpassen
   const zx = px + fx * 14, zy = py + fy * 14, zz = pz + fz * 14;
@@ -625,7 +628,7 @@ function hudZeichnen(dt: number) {
   // tot, gerettet oder Rundenende: kein Aufheben-Hinweis (schien durch den halbdurchsichtigen Endbildschirm)
   const imAuto = (ich.fz ?? -1) >= 0;
   const d = meinLeben > 0 && !binRaus && !imAuto ? dinge.naechstes(ich.x, ich.y, ich.z) : null;
-  const vh = meinLeben <= 0 || binRaus || imAuto ? null : versteck?.hinweis(ich.x, ich.y, inv, eingabe.geraet === 'pad' ? 'X' : eingabe.geraet === 'touch' ? 'Nutzen' : 'E');
+  const vh = meinLeben <= 0 || binRaus || imAuto || (ich.luft ?? 0) > 0 ? null : versteck?.hinweis(ich.x, ich.y, inv, eingabe.geraet === 'pad' ? 'X' : eingabe.geraet === 'touch' ? 'Nutzen' : 'E');
   const an = !imAuto && meinLeben > 0 && !binRaus ? autos.naechstes(ich.x, ich.y, ich.z) : null;
   const tasteE = eingabe.geraet === 'pad' ? 'X' : eingabe.geraet === 'touch' ? 'Nutzen' : 'E';
   if (imAuto) {
@@ -700,7 +703,8 @@ function bild(dt: number) {
   const a = Math.min(1, rest * TAKT);
   const x = vorher.x + (ich.x - vorher.x) * a, y = vorher.y + (ich.y - vorher.y) * a, z = vorher.z + (ich.z - vorher.z) * a;
   const tempo = Math.hypot(ich.vx, ich.vy);
-  figurBlick = zieltGerade ? blick.gier : tempo < 0.4 ? figurBlick : Math.atan2(ich.vx, ich.vy);
+  // in der Luft immer in Blickrichtung (beim Landeanflug zur Straße zeigte die Geschwindigkeit seitlich/rückwärts → Figur drehte sich zur Kamera um, Robin 12.12.)
+  figurBlick = zieltGerade || (ich.luft ?? 0) > 0 ? blick.gier : tempo < 0.4 ? figurBlick : Math.atan2(ich.vx, ich.vy);
   figur.luft = ich.luft ?? 0;
   // im Auto: Fahrer zeichnet den Wagen aus der Vorhersage, Mitfahrer sitzen im geglätteten Wagen
   const imAuto = (ich.fz ?? -1) >= 0, amSteuer = imAuto && ich.platz === 0;
