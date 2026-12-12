@@ -45,6 +45,9 @@ export class Andere {
     }
   }
 
+  /** Figur im Auto: Sitz in Datenkoordinaten (setzt haupt.ts aus Autos) */
+  sitzLage: ((id: number) => { x: number; y: number; z: number; kurs: number } | undefined) | null = null;
+
   stand(s: Stand) {
     this.verlauf.push(s);
     if (this.verlauf.length > 30) this.verlauf.shift();
@@ -71,6 +74,9 @@ export class Andere {
       f.figur.zielen((bits & 2) !== 0);
       f.figur.liegt = (bits & 16) !== 0;
       f.figur.luft = (bits & 192) === 192 ? 3 : bits & 64 ? 1 : bits & 128 ? 2 : 0;
+      const sl = this.sitzLage?.(zb[0]);
+      f.figur.sitzt = !!sl;
+      if (sl) { f.figur.setzen(sl.x, sl.y, sl.z, sl.kurs, 0, dt, true); continue; }
       f.figur.setzen(l(1), l(2), l(3), (bits & 2) !== 0 ? zb[4] : blick, tempo, dt, (bits & 1) === 1);
     }
   }

@@ -1,0 +1,112 @@
+// Übernommen aus der Werkstatt (entwuerfe/pc-spiel/spiel/src/client/autos.ts) per werkzeug/nach_broweg.py – dort ändern, nicht hier.
+// Fahrbare Autos zeichnen (12.12. abends): Tripo-Kleinwagen (rot, verstaubt) – rot heißt fahrbar, die grauen/bunten Kulissenautos
+// in den Kacheln fahren nicht. Fremde Wagen werden wie die anderen Spieler mit 110 ms Verzug zwischen zwei Ständen geglättet; den
+// eigenen (am Steuer) zeichnet haupt.ts aus der Vorhersage.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { FZ, sitzPunkt, type FahrzeugZeile } from '../../../raid-kern/src/fahrzeuge.ts';
+
+const VERZUG = 110;
+/** Länge des Modells in m (Kleinwagen ~3,9 m) */
+const LAENGE = 3.9;
+/** Tripo-Modell: Länge entlang z; Front nach MODELL_VORN (+1 = +z) – per Bild geprüft (`runde19/auto_*.png`) */
+export const MODELL_VORN = -1;
+const lader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+
+export interface Lage { x: number; y: number; z: number; kurs: number }
+
+export class Autos {
+  readonly gruppe = new THREE.Group();
+  private vorlage: THREE.Object3D | null = null;
+  private wagen = new Map<number, THREE.Object3D>();
+  private verlauf: { zeit: number; f: Map<number, FahrzeugZeile> }[] = [];
+  private gezeichnet = new Map<number, Lage>();
+  /** Teilnehmer-Id → [Fahrzeug-Id, Platz] aus dem letzten Stand */
+  readonly sitzt = new Map<number, [number, number]>();
+  /** letzte Zeilen nach Id */
+  readonly zeilen = new Map<number, FahrzeugZeile>();
+
+  /** handy: Schatten aus, nur bis 120 m sichtbar (Last am Markt +0,8 ms mit allen 36 Wagen und Schatten) */
+  constructor(private handy = false) {
+    lader.loadAsync('modelle/auto.glb').then((g) => {
+      const m = g.scene;
+      const box = new THREE.Box3().setFromObject(m), groesse = box.getSize(new THREE.Vector3());
+      const s = LAENGE / groesse.z;
+      m.scale.setScalar(s);
+      const mitte = box.getCenter(new THREE.Vector3());
+      m.position.set(-mitte.x * s, -box.min.y * s, -mitte.z * s);
+      m.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = !this.handy; o.receiveShadow = !this.handy; } });
+      const h = new THREE.Group(); h.add(m);
+      if (MODELL_VORN < 0) { m.rotation.y = Math.PI; m.position.x *= -1; m.position.z *= -1; }
+      this.vorlage = h;
+      for (const w of this.wagen.values()) if (!w.children.length) w.add(h.clone());
+    });
+  }
+
+  stand(f: FahrzeugZeile[] | undefined, zeit: number) {
+    if (!f) return;
+    const m = new Map<number, FahrzeugZeile>();
+    this.sitzt.clear();
+    for (const r of f) {
+      m.set(r[0], r); this.zeilen.set(r[0], r);
+      for (let p = 0; p < FZ.SITZE; p++) if (r[8 + p] >= 0) this.sitzt.set(r[8 + p], [r[0], p]);
+    }
+    this.verlauf.push({ zeit, f: m });
+    if (this.verlauf.length > 30) this.verlauf.shift();
+  }
+
+  /** gezeichnete Lage eines Wagens (Figuren darin, Kamera der Mitfahrer) */
+  lage(id: number): Lage | undefined { return this.gezeichnet.get(id); }
+
+  /** Sitz in Weltkoordinaten (Daten-x/y) für eine Figur im Wagen */
+  sitzLage(id: number): Lage | undefined {
+    const s = this.sitzt.get(id); if (!s) return undefined;
+    const l = this.gezeichnet.get(s[0]); if (!l) return undefined;
+    return { ...sitzPunkt(l, s[1]), z: l.z, kurs: l.kurs };
+  }
+
+  /** nächster Wagen zu Fuß (HUD-Hinweis): Abstand und freier Platz (−1 voll) */
+  naechstes(x: number, y: number, z: number): { id: number; d: number; platz: number } | null {
+    let best: { id: number; d: number; platz: number } | null = null;
+    for (const r of this.zeilen.values()) {
+      const d = Math.hypot(r[1] - x, r[2] - y);
+      if (d < FZ.REICHWEITE && Math.abs(r[3] - z) < 2 && (!best || d < best.d)) best = { id: r[0], d, platz: [r[8], r[9], r[10], r[11]].indexOf(-1) };
+    }
+    return best;
+  }
+
+  /** eigen: der Wagen, den man selbst fährt, mit vorhergesagter Lage */
+  zeichnen(dt: number, eigen?: { id: number } & Lage, um?: { x: number; y: number }) {
+    const weit = this.handy ? 120 : 260;
+    if (this.verlauf.length === 0) return;
+    const ziel = performance.now() - VERZUG;
+    let a = this.verlauf[0], b = this.verlauf[this.verlauf.length - 1];
+    for (let i = 0; i + 1 < this.verlauf.length; i++) {
+      if (this.verlauf[i].zeit <= ziel && this.verlauf[i + 1].zeit >= ziel) { a = this.verlauf[i]; b = this.verlauf[i + 1]; break; }
+    }
+    const t = b.zeit > a.zeit ? Math.min(1, Math.max(0, (ziel - a.zeit) / (b.zeit - a.zeit))) : 1;
+    for (const rb of b.f.values()) {
+      const ra = a.f.get(rb[0]) ?? rb;
+      let l: Lage;
+      if (eigen && eigen.id === rb[0]) l = { x: eigen.x, y: eigen.y, z: eigen.z, kurs: eigen.kurs };
+      else {
+        let dk = rb[4] - ra[4]; dk = Math.atan2(Math.sin(dk), Math.cos(dk));
+        l = { x: ra[1] + (rb[1] - ra[1]) * t, y: ra[2] + (rb[2] - ra[2]) * t, z: ra[3] + (rb[3] - ra[3]) * t, kurs: ra[4] + dk * t };
+      }
+      this.gezeichnet.set(rb[0], l);
+      let w = this.wagen.get(rb[0]);
+      if (!w) {
+        w = new THREE.Group();
+        if (this.vorlage) w.add(this.vorlage.clone());
+        this.wagen.set(rb[0], w); this.gruppe.add(w);
+      }
+      // Daten (x Ost, y Nord) → three (x, z = −y); Kurs 0 = Norden (−z in three), im Uhrzeigersinn
+      w.visible = !um || Math.hypot(l.x - um.x, l.y - um.y) < weit;
+      w.position.set(l.x, l.z, -l.y);
+      w.rotation.y = Math.PI - l.kurs;
+      // leichtes Nicken beim Beschleunigen/Bremsen wäre schön – bisher starr
+    }
+    void dt;
+  }
+}

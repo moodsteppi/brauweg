@@ -159,7 +159,7 @@ class Runde {
         : undefined;
       const vneu = this.versteckGesendet.get(id) !== raum.versteckVersion || raum.tick % 60 === 0;
       if (vneu) this.versteckGesendet.set(id, raum.versteckVersion);
-      this.senden(ws, { t: 'stand', tick: raum.tick, ack: t?.ack ?? 0, s, z: raum.zombieZeilen(id), ereignisse, inv, r, v: vneu && t ? raum.versteckZeilen(t.team) : undefined, b: vneu ? raum.barrikaden() : undefined });
+      this.senden(ws, { t: 'stand', tick: raum.tick, ack: t?.ack ?? 0, s, z: raum.zombieZeilen(id), ereignisse, inv, r, v: vneu && t ? raum.versteckZeilen(t.team) : undefined, b: vneu ? raum.barrikaden() : undefined, f: raum.fahrzeugZeilen() });
     }
   }
 }

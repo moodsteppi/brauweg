@@ -13,10 +13,12 @@ import { TAKT, TEAMGROESSE, type Eingabe as Eingabe_, type Modus } from '../../.
 import { OfflineSitzung, OnlineSitzung, type Sitzung } from './netz.ts';
 import { grkPuffer } from '../../../raid-kern/src/kachelformat.ts';
 import { Andere } from './andere.ts';
+import { Autos } from './autos.ts';
+import { sitzPunkt } from '../../../raid-kern/src/fahrzeuge.ts';
 import { Zombies } from './zombies.ts';
 import { Dinge } from './dinge.ts';
 import { Effekte } from './effekte.ts';
-import { klang } from './klang.ts';
+import { klang, motorKlang } from './klang.ts';
 import { ARTEN, DINGE, aufheben, type Art, type InventarSicht, type Ort } from '../../../raid-kern/src/kampf.ts';
 import { AUSBAU } from '../../../raid-kern/src/versteck.ts';
 import { Stadt, FASSADEN_ZEIT } from './stadt.ts';
@@ -155,6 +157,9 @@ const figur = new Figur(skin);
 szene.add(figur.wurzel);
 const andere = new Andere(() => sitzung.ichId, () => sitzung.team);
 szene.add(andere.gruppe);
+const autos = new Autos(HANDY);
+szene.add(autos.gruppe);
+andere.sitzLage = (id) => autos.sitzLage(id);
 const zombies = new Zombies();
 szene.add(zombies.gruppe);
 const moebel = new Moebelbild(haeuser, 38, stadt.nacht);
@@ -239,6 +244,13 @@ function ereignis(e: (string | number)[]) {
   const ichId = sitzung.ichId;
   switch (e[0]) {
     case 'ding+': case 'ding-': dinge.ereignis(e); break;
+    case 'einsteigen': case 'aussteigen': case 'rumms': {
+      const l = autos.lage(Number(e[e[0] === 'rumms' ? 1 : 2]));
+      const ab = l ? Math.hypot(l.x - ich.x, l.y - ich.y) : 0;
+      if (e[0] === 'rumms') { klang.rumms(Number(e[2]), ab); if (ab < 3) stoss(Math.min(0.8, Number(e[2]) / 15), 0.02); }
+      else klang.tuer(e[1] === ichId ? 0 : ab);
+      break;
+    }
     case 'schuss': {
       const [, id, nr, ex, ey, ez] = e as [string, number, number, number, number, number];
       const art = ARTEN[nr];
@@ -341,6 +353,8 @@ let seq = 0;
 const offen: Eingabe_[] = [];
 let korrektur = 0;
 sitzung.aufStand = (st) => {
+  autos.stand(st.f, st.zeit);
+  if (rundebild && st.f) rundebild.autos = st.f.map((r) => ({ x: r[1], y: r[2], kurs: r[4], besetzt: r[8] >= 0 || r[9] >= 0 || r[10] >= 0 || r[11] >= 0 }));
   andere.stand(st);
   zombies.stand(st);
   for (const e of st.e ?? []) ereignis(e);
@@ -356,6 +370,9 @@ sitzung.aufStand = (st) => {
   if (z[9] !== meinLeben) { meinLeben = z[9]; lebenBalken.style.width = `${meinLeben}%`; lebenBalken.style.background = meinLeben > 50 ? '#6fd36f' : meinLeben > 25 ? '#e6c84a' : '#e05050'; }
   const vx = ich.x, vy = ich.y;
   Object.assign(ich, { x: z[1], y: z[2], z: z[3], vx: z[5], vy: z[6], vz: z[7], amBoden: (z[8] & 1) === 1, luft: (z[8] & 192) === 192 ? 3 : z[8] & 64 ? 1 : z[8] & 128 ? 2 : 0 });
+  // im Auto? (Fahrer: der Körper ist der Wagen, Kurs aus der Fahrzeugzeile desselben Takts)
+  const meins = autos.sitzt.get(sitzung.ichId), fzr = meins ? autos.zeilen.get(meins[0]) : undefined;
+  Object.assign(ich, { fz: meins ? meins[0] : -1, platz: meins ? meins[1] : undefined, kurs: fzr ? fzr[4] : undefined });
   while (offen.length && offen[0].seq <= st.ack) offen.shift();
   for (const e of offen) bewegen(ich, e, 1 / TAKT, welt, weltHoehe, sitzung.team);
   korrektur = Math.max(korrektur * 0.9, Math.hypot(ich.x - vx, ich.y - vy));
@@ -374,20 +391,22 @@ for (const k of document.querySelectorAll<HTMLElement>('[data-knopf]')) {
 const SCHULTER = { hinten: 3.6, rechts: 0.7, hoch: 1.45, ueber: 0.35, zielHinten: 2.7, zielRechts: 1.55, zielHoch: 0.18 };
 // Pinguin-Skins sind runder und breiter als die Kuh: beim Zielen weiter rechts und etwas weiter weg (sonst halbe Bildbreite Pinguin)
 if (skin !== 'kuh') Object.assign(SCHULTER, { zielHinten: 3.0, zielRechts: 1.85 });
-let kamAbstand = SCHULTER.hinten, zielAnteil = 0;
+let kamAbstand = SCHULTER.hinten, zielAnteil = 0, autoAnteil = 0;
 // Kamera-Wackeln (0..1, wirkt quadratisch) und Rückstoß (Nicken nach oben, klingt schnell ab)
 let wackeln = 0, rueck = 0;
 function stoss(w: number, r: number) { wackeln = Math.min(1, wackeln + w); rueck = Math.min(0.09, rueck + r); }
 function kameraSetzen(dt: number, zielen: boolean, ix: number, iy: number, iz: number) {
   zielAnteil += ((zielen ? 1 : 0) - zielAnteil) * Math.min(1, dt * 10);
-  const hinten = THREE.MathUtils.lerp(SCHULTER.hinten, SCHULTER.zielHinten, zielAnteil);
-  const rechts = THREE.MathUtils.lerp(SCHULTER.rechts, SCHULTER.zielRechts, zielAnteil);
+  // im Auto: Kamera hinter den Wagen (weiter weg, mittig, höher), beim Zielen der Mitfahrer wieder über die Schulter
+  autoAnteil += (((ich.fz ?? -1) >= 0 && !zielen ? 1 : 0) - autoAnteil) * Math.min(1, dt * 3);
+  const hinten = THREE.MathUtils.lerp(SCHULTER.hinten, SCHULTER.zielHinten, zielAnteil) + 3.6 * autoAnteil;
+  const rechts = THREE.MathUtils.lerp(SCHULTER.rechts, SCHULTER.zielRechts, zielAnteil) * (1 - autoAnteil);
   const g = blick.gier, n = blick.neig;
   // Blickrichtung in Datenkoordinaten (x Ost, y Nord); neig > 0 schaut nach unten
   const fx = Math.sin(g) * Math.cos(n), fy = Math.cos(g) * Math.cos(n), fz = -Math.sin(n);
   const rx = Math.cos(g), ry = -Math.sin(g);
   // Drehpunkt über der Schulter, Kamera dahinter und etwas höher
-  const px = ix + rx * rechts, py = iy + ry * rechts, pz = iz + SCHULTER.hoch + SCHULTER.zielHoch * zielAnteil;
+  const px = ix + rx * rechts, py = iy + ry * rechts, pz = iz + SCHULTER.hoch + SCHULTER.zielHoch * zielAnteil + 0.8 * autoAnteil;
   const wx = px - fx * hinten, wy = py - fy * hinten;
   const frei = welt.strahl(ix, iy, wx + (wx - ix) * 0.12, wy + (wy - iy) * 0.12, pz);
   const ziel = Math.max(0.6, hinten * frei - 0.25);
@@ -480,7 +499,7 @@ function luftHinweis() {
 }
 let zieltGerade = false;
 let rest = 0;
-const vorher = { x: ich.x, y: ich.y, z: ich.z };
+const vorher = { x: ich.x, y: ich.y, z: ich.z, kurs: 0 };
 /** Fadenkreuz-Strahl der Kamera als Höhe über den Füßen an der Figur und Steigung je m waagerecht (für Kopftreffer auf dem Server) */
 /** Fadenkreuz-Strahl für den Server (Höhe an der Figur + Steigung). Nicht aus der Kamera des letzten Bildes, sondern mit
  *  derselben Rechnung wie kameraSetzen aus dem aktuellen Blick und der aktuellen Position (kein Takt Versatz beim schnellen
@@ -497,7 +516,7 @@ function zielStrahl(): { zielA: number; zielS: number } | null {
   return { zielA: Math.round((cz + zielS * s0 - ich.z) * 1000) / 1000, zielS: Math.round(zielS * 1000) / 1000 };
 }
 function festerTakt(s: Steuerung) {
-  vorher.x = ich.x; vorher.y = ich.y; vorher.z = ich.z;
+  vorher.x = ich.x; vorher.y = ich.y; vorher.z = ich.z; vorher.kurs = ich.kurs ?? 0;
   // Absprung: solange der Ladebildschirm steht, keine Eingaben – der Server hält Springer ohne erste Eingabe in der Luft
   if (!ladeFertig && !params.has('aufnahme')) { sitzung.takt(); return; }
   const bauJetzt = bauZeit > 0 ? bauWahl : 0;
@@ -517,9 +536,19 @@ function festerTakt(s: Steuerung) {
 let stoehnZeit = 2;
 function hudZeichnen(dt: number) {
   // tot, gerettet oder Rundenende: kein Aufheben-Hinweis (schien durch den halbdurchsichtigen Endbildschirm)
-  const d = meinLeben > 0 && !binRaus ? dinge.naechstes(ich.x, ich.y, ich.z) : null;
-  const vh = meinLeben <= 0 || binRaus ? null : versteck?.hinweis(ich.x, ich.y, inv, eingabe.geraet === 'pad' ? 'X' : eingabe.geraet === 'touch' ? 'Nutzen' : 'E');
-  if (d) {
+  const imAuto = (ich.fz ?? -1) >= 0;
+  const d = meinLeben > 0 && !binRaus && !imAuto ? dinge.naechstes(ich.x, ich.y, ich.z) : null;
+  const vh = meinLeben <= 0 || binRaus || imAuto ? null : versteck?.hinweis(ich.x, ich.y, inv, eingabe.geraet === 'pad' ? 'X' : eingabe.geraet === 'touch' ? 'Nutzen' : 'E');
+  const an = !imAuto && meinLeben > 0 && !binRaus ? autos.naechstes(ich.x, ich.y, ich.z) : null;
+  const tasteE = eingabe.geraet === 'pad' ? 'X' : eingabe.geraet === 'touch' ? 'Nutzen' : 'E';
+  if (imAuto) {
+    const touch = eingabe.geraet === 'touch';
+    anz.hinweis.innerHTML = `<kbd>${tasteE}</kbd>aussteigen` + (ich.platz === 0 ? (touch ? ' · Stick: Gas und Lenken' : ' · W/S Gas/Bremse · A/D lenken · Shift schneller') : ' · als Mitfahrer zielen und schießen');
+    anz.hinweis.style.display = 'block';
+  } else if (an && an.platz >= 0 && (!d || an.d < 2.8)) {
+    anz.hinweis.innerHTML = `<kbd>${tasteE}</kbd>${an.platz === 0 ? 'Auto fahren' : 'einsteigen (Mitfahrer)'}`;
+    anz.hinweis.style.display = 'block';
+  } else if (d) {
     const taste = eingabe.geraet === 'pad' ? 'X' : eingabe.geraet === 'touch' ? 'Nutzen' : 'E';
     const info = DINGE[d.art];
     anz.hinweis.innerHTML = `<kbd>${taste}</kbd>${info.name}${d.n > 1 && info.typ !== 'fern' ? ` (${d.n})` : ''} ${info.typ === 'wert' ? `· ${info.wert} Punkte` : 'aufheben'}`;
@@ -586,7 +615,18 @@ function bild(dt: number) {
   const tempo = Math.hypot(ich.vx, ich.vy);
   figurBlick = zieltGerade ? blick.gier : tempo < 0.4 ? figurBlick : Math.atan2(ich.vx, ich.vy);
   figur.luft = ich.luft ?? 0;
-  figur.setzen(x, y, z, figurBlick, tempo, animDt, ich.amBoden);
+  // im Auto: Fahrer zeichnet den Wagen aus der Vorhersage, Mitfahrer sitzen im geglätteten Wagen
+  const imAuto = (ich.fz ?? -1) >= 0, amSteuer = imAuto && ich.platz === 0;
+  let kurs = 0;
+  if (amSteuer) { let dk = (ich.kurs ?? 0) - vorher.kurs; dk = Math.atan2(Math.sin(dk), Math.cos(dk)); kurs = vorher.kurs + dk * a; }
+  autos.zeichnen(dt, amSteuer ? { id: ich.fz!, x, y, z, kurs } : undefined, { x, y });
+  motorKlang(imAuto, amSteuer ? Math.hypot(ich.vx, ich.vy) : imAuto ? (autos.zeilen.get(ich.fz!)?.[5] ?? 0) : 0, amSteuer ? s.vor : 0);
+  const sitz = amSteuer ? { ...sitzPunkt({ x, y, kurs }, 0), z, kurs } : imAuto ? autos.sitzLage(sitzung.ichId) : undefined;
+  figur.sitzt = !!sitz;
+  if (sitz) { figurBlick = sitz.kurs; figur.setzen(sitz.x, sitz.y, sitz.z, sitz.kurs, 0, animDt, true); }
+  else figur.setzen(x, y, z, figurBlick, tempo, animDt, ich.amBoden);
+  // Kamera folgt am Steuer von selbst dem Wagen, solange die Maus ruht
+  if (amSteuer && tempo > 2 && Math.abs(s.dreh) < 1e-4) { let dg = kurs - blick.gier; dg = Math.atan2(Math.sin(dg), Math.cos(dg)); blick.gier += dg * Math.min(1, dt * 2.2); }
   luftHinweis();
   andere.zeichnen(dt);
   zombies.zeichnen(animDt, kamera);
@@ -598,6 +638,7 @@ function bild(dt: number) {
   // tot oder gerettet: einem lebenden Teammitglied zuschauen (sonst irgendwem)
   const weg = rundebild && (binRaus || meinLeben <= 0);
   let kx = x, ky = y, kz = z;
+  if (imAuto && !amSteuer) { const l = autos.lage(ich.fz!); if (l) { kx = l.x; ky = l.y; kz = l.z; } }
   if (weg) {
     let ziel = -1;
     for (const [id] of lebende) { if (id === sitzung.ichId) continue; const t = sitzung.steckbriefe.get(id); if (t?.team === sitzung.team) { ziel = id; break; } if (ziel < 0) ziel = id; }

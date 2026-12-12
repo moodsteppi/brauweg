@@ -55,6 +55,8 @@ export class Rundebild {
   zeigeKarte = true;
   /** zusätzliche Häuschen auf der Karte (Verstecke) */
   marken: { x: number; y: number; farbe: string; text: string }[] = [];
+  /** fahrbare Autos für die Karte (haupt.ts setzt sie je Stand) */
+  autos: { x: number; y: number; kurs: number; besetzt: boolean }[] = [];
 
   constructor(readonly info: RundeInfo, private licht: Licht, wege: Wegenetz, private hoehe: (x: number, y: number) => number, private handy: boolean) {
     this.runde = new Runde(info.tempo, info.kern, info.ausgaenge, 1);
@@ -297,6 +299,14 @@ export class Rundebild {
         c.beginPath(); c.arc(X(p.x), Y(p.y), 3.5, 0, 7); c.fill();
         c.beginPath(); c.arc(X(p.x), Y(p.y), 6 + puls * (this.gross ? 10 : 5), 0, 7); c.stroke();
       }
+    }
+    // fahrbare Autos (12.12.): rote Kästchen in Fahrtrichtung, besetzte dunkler
+    for (const a of this.autos) {
+      const s = this.gross ? 1.6 : 1;
+      c.save(); c.translate(X(a.x), Y(a.y)); c.rotate(a.kurs);
+      c.fillStyle = a.besetzt ? '#7a2420' : '#ff4a3a'; c.strokeStyle = '#000'; c.lineWidth = 1;
+      c.fillRect(-2.5 * s, -4 * s, 5 * s, 8 * s); c.strokeRect(-2.5 * s, -4 * s, 5 * s, 8 * s);
+      c.restore();
     }
     if (this.koffer.da) { c.fillStyle = '#ffd040'; c.fillRect(X(this.koffer.x) - 3, Y(this.koffer.y) - 3, 6, 6); }
     c.fillStyle = '#6cb8ff';

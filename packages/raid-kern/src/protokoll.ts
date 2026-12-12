@@ -3,6 +3,7 @@
 import type { Absicht } from './bewegung.js';
 import type { DingZeile, InventarSicht } from './kampf.js';
 import type { Ausgang } from './runde.js';
+import type { FahrzeugZeile } from './fahrzeuge.js';
 
 export type Modus = 'solo' | 'duo' | 'trio' | 'squad';
 export const TEAMGROESSE: Record<Modus, number> = { solo: 1, duo: 2, trio: 3, squad: 4 };
@@ -39,7 +40,7 @@ export type AnClient =
   | { t: 'willkommen'; id: number; team: number; modus: Modus; spieler: Steckbrief[]; dinge: DingZeile[]; runde?: RundeInfo | null }
   | { t: 'dazu'; s: Steckbrief }
   | { t: 'weg'; id: number }
-  | { t: 'stand'; tick: number; ack: number; s: SpielerZeile[]; z: ZombieZeile[]; ereignisse?: unknown[]; inv?: InventarSicht; r?: (number | string)[]; v?: VersteckZeile[]; b?: [number, number, number][] };
+  | { t: 'stand'; tick: number; ack: number; s: SpielerZeile[]; z: ZombieZeile[]; ereignisse?: unknown[]; inv?: InventarSicht; r?: (number | string)[]; v?: VersteckZeile[]; b?: [number, number, number][]; /** fahrbare Autos (12.12.) */ f?: FahrzeugZeile[] };
 
 /** Versteck: team, haus, barrikade-hp, hp-max, dinge im lager, wert im lager, ausbau-bits */
 export type VersteckZeile = [number, number, number, number, number, number, number];
