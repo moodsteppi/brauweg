@@ -40,7 +40,7 @@ interface Untoter {
 // Schlag-Clip „slash“ (6,6 s): Ausholen 1,2–1,9 s, Treffer ~2,05 s, ab 2,6 s nur noch Erholung
 const SCHLAG_T = 2.05, SCHLAG_TEMPO = 1.28; // Schlagpause je Art aus ZOMBIE_ARTEN (Schlurfer 1,25 s)
 /** Drehung der Axt im Raum des rechten Handknochens (Euler xyz), per Probe zombiearten.cjs eingestellt */
-const AXT_DREHUNG: [number, number, number] = [0, 0, 0];
+const AXT_DREHUNG: [number, number, number] = [Math.PI / 2, 0, 0]; // hängt in der Hand nach unten, Blatt am Knie (axt_probe1.png, 2. von links)
 
 export class Zombies {
   readonly gruppe = new THREE.Group();
@@ -76,14 +76,14 @@ export class Zombies {
       for (const [id, u] of this.liste) { this.gruppe.remove(u.obj); this.liste.delete(id); }
       this.geladen = true;
     }).catch((e) => { console.error('Zombie-Modell', e); this.geladen = true; });
-    // Axt für den Axtmann (Tripo, 12.12.): längste Achse nach z, Stiel­ende = Griff, 0,85 m lang
+    // Axt für den Axtmann (Tripo, 12.12.): längste Achse nach z, Stielende = Griff, 0,95 m lang
     new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('modelle/zombie_axt.glb').then((g) => {
       const m = g.scene, h = new THREE.Group();
       m.quaternion.copy(hauptachsen(m)); h.add(m); h.updateMatrixWorld(true);
       const box = new THREE.Box3().setFromObject(h), gr = box.getSize(new THREE.Vector3());
       // dickes Ende (Blatt) liegt bei −z; gegriffen wird kurz vor dem Stielende (+z)
       m.position.set(-(box.min.x + gr.x * 0.5), -(box.min.y + gr.y * 0.5), -(box.min.z + gr.z * 0.88));
-      h.scale.setScalar(0.85 / Math.max(gr.x, gr.y, gr.z));
+      h.scale.setScalar(0.95 / Math.max(gr.x, gr.y, gr.z));
       m.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = true; });
       this.axt = h;
       for (const u of this.liste.values()) if (u.art === 2) this.axtAnhaengen(u);
