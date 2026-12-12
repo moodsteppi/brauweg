@@ -4,7 +4,9 @@
 import * as THREE from 'three';
 import { KACHEL, RASTER, kachelName } from '../../../raid-kern/src/welt.ts';
 
-export interface Schild { x: number; y: number; z: number; ux: number; uy: number; b: number; t: string }
+/** f: festes Farbpaar (Index in FARBEN, ohne Rahmenlinie), Text mit 
+ zweizeilig */
+export interface Schild { x: number; y: number; z: number; ux: number; uy: number; b: number; t: string; f?: number }
 
 let jeKachel: Map<string, Schild[]> | null = null;
 let laden: Promise<void> | null = null;
@@ -22,7 +24,13 @@ export function schilderLaden() {
 const FARBEN: [string, string][] = [
   ['#1d3b2a', '#f1e6c8'], ['#f2efe6', '#1b1b1b'], ['#7a1712', '#f6efe0'], ['#16263f', '#f0d58a'],
   ['#2b2b2b', '#ffffff'], ['#e9dcc0', '#5a2a14'], ['#0f4f5a', '#ffffff'], ['#6b4a1e', '#f7e9c6'],
+  // 8: nur Schrift (Grund durchsichtig, liegt auf gebauter Schildscheibe), gebrochene Schrift – Wirtshausschilder
+  ['transparent', '#1b1712'],
+  // 9: Signalrot mit weißer Schrift (DB-Schild am Bahnhof)
+  ['#b8080f', '#ffffff'],
 ];
+/** Fraktur, wo vorhanden (Old English Text MT kommt mit Office), sonst Serifenschrift */
+const FRAKTUR = '"Old English Text MT", "UnifrakturMaguntia", "Blackadder ITC", Georgia, serif';
 function hash(t: string) { let h = 2166136261; for (const c of t) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; }
 
 const SW = 256, SH = 48, JE_ZEILE = 4;
@@ -37,23 +45,28 @@ export function schilderMesh(name: string): THREE.Mesh | null {
   const pos: number[] = [], uv: number[] = [], nor: number[] = [], idx: number[] = [];
   liste.forEach((s, n) => {
     const sx = (n % JE_ZEILE) * SW, sy = Math.floor(n / JE_ZEILE) * SH;
-    const [bg, fg] = FARBEN[hash(s.t) % FARBEN.length];
-    g.fillStyle = bg; g.fillRect(sx, sy, SW, SH);
-    g.strokeStyle = fg; g.globalAlpha = 0.5; g.lineWidth = 2; g.strokeRect(sx + 4, sy + 4, SW - 8, SH - 8); g.globalAlpha = 1;
+    const [bg, fg] = FARBEN[s.f ?? hash(s.t) % FARBEN.length];
+    if (bg !== 'transparent') { g.fillStyle = bg; g.fillRect(sx, sy, SW, SH); }
+    if (s.f === undefined) { g.strokeStyle = fg; g.globalAlpha = 0.5; g.lineWidth = 2; g.strokeRect(sx + 4, sy + 4, SW - 8, SH - 8); g.globalAlpha = 1; }
     // Schrift passend zur Schildbreite: Seitenverhältnis b : 0,55 m auf 256 x 48 strecken wir über die UV-Breite
     const breitePx = Math.min(SW, Math.round((s.b / 0.55) * SH));
-    const gross = hash(s.t + 'g') % 3 === 0;
-    let fs = 30;
-    g.font = `bold ${fs}px ${hash(s.t + 'f') % 2 ? 'Georgia, serif' : 'Arial, sans-serif'}`;
-    const text = gross ? s.t.toUpperCase() : s.t;
-    while (g.measureText(text).width > breitePx - 16 && fs > 12) { fs -= 2; g.font = g.font.replace(/\d+px/, `${fs}px`); }
+    const gross = s.f === undefined && hash(s.t + 'g') % 3 === 0;
+    const teile = s.t.split('\n');
+    let fs = teile.length > 1 ? 21 : 30;
+    if (s.f === 8) fs += 3;
+    if (s.f === 9) fs = 40; // DB-Schild: große Blockschrift, Fläche 0,86 m hoch (Foto bahnhof_front.jpg)
+    g.font = s.f === 8 ? `${fs}px ${FRAKTUR}` : `bold ${fs}px ${s.f !== undefined && s.f !== 9 || hash(s.t + 'f') % 2 && s.f !== 9 ? 'Georgia, serif' : 'Arial, sans-serif'}`;
+    const texte = teile.map((z) => (gross ? z.toUpperCase() : z));
+    const rand = s.f === 8 ? 2 : 16; // Wirtshausschild: Schrift bis an den Rand der (größeren) Scheibe
+    while (Math.max(...texte.map((z) => g.measureText(z).width)) > breitePx - rand && fs > 10) { fs -= 2; g.font = g.font.replace(/\d+px/, `${fs}px`); }
     g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText(text, sx + breitePx / 2, sy + SH / 2 + 1);
+    texte.forEach((z, k) => g.fillText(z, sx + breitePx / 2, sy + SH / 2 + 1 + (k - (texte.length - 1) / 2) * fs * 0.95));
     // Quad: von außen gesehen links → rechts entlang (ux, uy)
-    const h = 0.55, x0 = s.x - s.ux * s.b / 2, y0 = s.y - s.uy * s.b / 2, x1 = s.x + s.ux * s.b / 2, y1 = s.y + s.uy * s.b / 2;
+    const h = s.f === 9 ? 0.86 : 0.55, x0 = s.x - s.ux * s.b / 2, y0 = s.y - s.uy * s.b / 2, x1 = s.x + s.ux * s.b / 2, y1 = s.y + s.uy * s.b / 2;
     const b = pos.length / 3;
     pos.push(x0, s.z, -y0, x1, s.z, -y1, x1, s.z + h, -y1, x0, s.z + h, -y0);
-    const u0 = sx / c.width, u1 = (sx + breitePx) / c.width, v0 = 1 - (sy + SH) / c.height, v1 = 1 - sy / c.height;
+    const ein = s.f === 8 ? 2 : 0; // durchsichtiger Grund: Atlas-Nachbarn nicht einbluten lassen
+    const u0 = (sx + ein) / c.width, u1 = (sx + breitePx - ein) / c.width, v0 = 1 - (sy + SH - ein) / c.height, v1 = 1 - (sy + ein) / c.height;
     uv.push(u0, v0, u1, v0, u1, v1, u0, v1);
     const nx = s.uy, ny = -s.ux; // nach außen
     for (let q = 0; q < 4; q++) nor.push(nx, 0, -ny);
@@ -65,7 +78,7 @@ export function schilderMesh(name: string): THREE.Mesh | null {
   geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   geo.setIndex(idx); geo.computeBoundingSphere();
-  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.6 }));
+  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.6, alphaTest: 0.4 }));
   m.name = 'schilder';
   return m;
 }

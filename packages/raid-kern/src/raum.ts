@@ -8,7 +8,7 @@ import {
   DINGE, aktiveWaffe, artNr, aufheben, beuteInHaeusern, beuteVerteilen, dingZeile, fallenLassen, heilenFertig, heilenStarten, nahTreffer, neuesInventar, strahlTreffer,
   type Art, type Ding, type DingZeile, type HausQuelle, type Inventar, type Ort, type Ziel,
 } from './kampf.js';
-import { Z } from './zombies.js';
+import { Z, artVon } from './zombies.js';
 import type { Wegenetz } from './wegnetz.js';
 import { Horde, type Beute } from './zombies.js';
 import { SPIELGEBIET } from './welt.js';
@@ -58,6 +58,8 @@ export class Raum {
   readonly teilnehmer = new Map<number, Teilnehmer>();
   tick = 0;
   private naechsteId = 1;
+  /** Broweg-Gruppe → Team: Freunde aus der Lobby spielen zusammen (12.12.) */
+  private gruppenTeams = new Map<string, number>();
   private saat = 12345;
   readonly horde: Horde;
   readonly dinge = new Map<number, Ding>();
@@ -515,16 +517,37 @@ export class Raum {
     return k >= 0 ? { x: this.wege.x[k] + (this.zufall() - 0.5) * 2, y: this.wege.y[k] + (this.zufall() - 0.5) * 2 } : { x: this.start.x, y: this.start.y };
   }
 
-  beitreten(name: string, skin: string, bot = false): Teilnehmer | null {
-    if (this.teilnehmer.size >= PLAETZE) {
-      if (bot) return null;
-      // Mensch verdrängt einen Bot
-      const b = [...this.teilnehmer.values()].find((t) => t.bot);
-      if (!b) return null;
-      this.verlassen(b.id);
+  beitreten(name: string, skin: string, bot = false, gruppe?: string): Teilnehmer | null {
+    let team = -1;
+    // Gruppe aus der Lobby: ins Team der Gruppe, sonst in ein Team ohne Menschen (Bots darin weichen)
+    if (!bot && gruppe) {
+      const g = this.teamgroesse, alle = [...this.teilnehmer.values()], leute = (k: number) => alle.filter((t) => t.team === k);
+      const bekannt = this.gruppenTeams.get(gruppe), kandidaten: number[] = [];
+      if (bekannt !== undefined) kandidaten.push(bekannt);
+      for (let i = 0; i < PLAETZE / g; i++) if (i !== bekannt && !leute(i).some((t) => !t.bot)) { kandidaten.push(i); break; }
+      for (const k of kandidaten) {
+        const drin = leute(k);
+        if (drin.filter((t) => !t.bot).length >= g) continue;
+        if (drin.length >= g || this.teilnehmer.size >= PLAETZE) {
+          const b = drin.find((t) => t.bot) ?? alle.find((t) => t.bot);
+          if (!b) continue;
+          this.verlassen(b.id);
+        }
+        team = k; break;
+      }
     }
-    const team = this.freiesTeam();
+    if (team < 0) {
+      if (this.teilnehmer.size >= PLAETZE) {
+        if (bot) return null;
+        // Mensch verdrängt einen Bot
+        const b = [...this.teilnehmer.values()].find((t) => t.bot);
+        if (!b) return null;
+        this.verlassen(b.id);
+      }
+      team = this.freiesTeam();
+    }
     if (team < 0) return null;
+    if (gruppe && !bot && !this.gruppenTeams.has(gruppe)) this.gruppenTeams.set(gruppe, team);
     // Neue Menschen gehen ins Team, in dem schon jemand ist (Auffüllen), sonst neues Team
     const p = this.startpunkt(team);
     const t: Teilnehmer = {
@@ -748,12 +771,12 @@ export class Raum {
     }
     if (t.inv.heilen > 0) { t.absicht = { ...RUHE, blick: t.k.blick }; return true; }
     if (t.leben < 55 && heilenStarten(t.inv, t.leben)) { t.absicht = { ...RUHE, blick: t.k.blick }; return true; }
-    let ziel: { x: number; y: number; d: number } | null = null;
+    let ziel: { x: number; y: number; z: number; d: number } | null = null;
     for (const z of this.horde.zombies) {
       if (z.zustand === Z.TOT || Math.abs(z.x - t.k.x) > 16 || Math.abs(z.y - t.k.y) > 16) continue;
       const d = Math.hypot(z.x - t.k.x, z.y - t.k.y);
       const gefaehrlich = z.zustand === Z.JAGEN || z.zustand === Z.ANGRIFF || d < 2.2;
-      if (gefaehrlich && (!ziel || d < ziel.d)) ziel = { x: z.x, y: z.y, d };
+      if (gefaehrlich && (!ziel || d < ziel.d)) ziel = { x: z.x, y: z.y, z: z.z, d };
     }
     if (!ziel) return false;
     const w = Math.atan2(ziel.x - t.k.x, ziel.y - t.k.y) + (this.zufall() - 0.5) * 0.08;
@@ -762,6 +785,8 @@ export class Raum {
     if (fern && ziel.d > 2.5 && ziel.d < 15) {
       if (t.inv.hand !== 1) e.wechseln = !t.alt.wechseln;
       e.schuss = true;
+      // Zielstrahl wie ein Spieler: waagrecht, in einem Viertel der Schüsse auf den Kopf (1,68 m), sonst auf die Brust, etwas Streuung
+      e.zielS = 0; e.zielA = (this.zufall() < 0.25 ? 1.68 : 1.2) + (this.zufall() - 0.5) * 0.16 + ziel.z - t.k.z;
     } else if (ziel.d < 1.9) {
       if (t.inv.hand !== 0) e.wechseln = !t.alt.wechseln;
       e.schuss = true;
@@ -785,7 +810,8 @@ export class Raum {
     const aus: Ziel[] = [];
     for (const z of this.horde.zombies) {
       if (z.zustand === Z.TOT || Math.abs(z.x - t.k.x) > weite || Math.abs(z.y - t.k.y) > weite) continue;
-      aus.push({ art: 'z', id: z.id, x: z.x, y: z.y, z: z.z });
+      const A = artVon(z);
+      aus.push({ art: 'z', id: z.id, x: z.x, y: z.y, z: z.z, r: 0.42 * A.groesse, h: A.groesse });
     }
     for (const o of this.teilnehmer.values()) {
       if (o === t || o.leben <= 0 || o.team === t.team) continue;
@@ -796,24 +822,25 @@ export class Raum {
   }
 
   /** stoss: Zombie so viele Meter vom Angreifer wegschieben und kurz aus dem Angriff bringen (Nahkampf, Schrot aus der Nähe) */
-  private schaden(t: Teilnehmer, q: Ziel, schaden: number, stoss = 0) {
+  private schaden(t: Teilnehmer, q: Ziel, schaden: number, stoss = 0, kopf = false) {
     if (q.art === 'z') {
       const z = this.horde.zombies.find((x) => x.id === q.id);
       if (!z) return;
       const tot = this.horde.verletzen(z, schaden, t.k.x, t.k.y, t.id);
-      if (stoss > 0 && !tot) {
+      stoss *= 1 - artVon(z).stossFest; // Koloss bleibt fast stehen
+      if (stoss > 0.05 && !tot) {
         const ax = z.x - t.k.x, ay = z.y - t.k.y, a = Math.hypot(ax, ay) || 1;
         this.welt.schieben(z, (ax / a) * stoss, (ay / a) * stoss, 0.3, z.z);
         z.vx = 0; z.vy = 0; z.angriff = Math.max(z.angriff, 0.7);
       }
-      this.ereignisse.push(['treffer', 'z', q.id, t.id, Math.round(q.x * 10) / 10, Math.round(q.y * 10) / 10, Math.round((q.z + 1.2) * 10) / 10, tot ? 1 : 0]);
+      this.ereignisse.push(['treffer', 'z', q.id, t.id, Math.round(q.x * 10) / 10, Math.round(q.y * 10) / 10, Math.round((q.z + (kopf ? 1.7 : 1.2) * (q.h ?? 1)) * 10) / 10, tot ? 1 : 0, kopf ? 1 : 0]);
       if (tot) t.erledigt++;
     } else {
       const o = this.teilnehmer.get(q.id);
       if (!o || o.leben <= 0) return;
       o.leben = Math.max(0, o.leben - schaden);
       o.inv.heilen = 0; o.inv.heilArt = null;
-      this.ereignisse.push(['treffer', 's', q.id, t.id, Math.round(q.x * 10) / 10, Math.round(q.y * 10) / 10, Math.round((q.z + 1.1) * 10) / 10, o.leben <= 0 ? 1 : 0]);
+      this.ereignisse.push(['treffer', 's', q.id, t.id, Math.round(q.x * 10) / 10, Math.round(q.y * 10) / 10, Math.round((q.z + (kopf ? 1.5 : 1.1)) * 10) / 10, o.leben <= 0 ? 1 : 0, kopf ? 1 : 0]);
       if (o.leben <= 0) this.sterben(o, t);
     }
   }
@@ -871,20 +898,28 @@ export class Raum {
       const streu = w.streuung * (e.zielen ? 0.45 : 1) * (tempo > 0.5 ? 1.7 : 1) * (t.k.amBoden ? 1 : 2.5);
       const ziele = this.ziele(t, w.weite);
       let ende = 0;
-      const getroffen = new Map<Ziel, number>();
+      const getroffen = new Map<Ziel, number>(), kopf = new Set<Ziel>();
+      // Kopftreffer: Fadenkreuz-Strahl liegt beim Ziel auf Kopfhöhe (Zombie 1,8 m: 1,48–1,92 m; Spieler 1,25–1,7 m) – doppelter Schaden
+      const zielA = Number.isFinite(e.zielA) ? Math.max(-1, Math.min(4, e.zielA!)) : NaN, zielS = Number.isFinite(e.zielS) ? Math.max(-2, Math.min(2, e.zielS!)) : NaN;
       for (let k = 0; k < w.kugeln; k++) {
         const r = strahlTreffer(this.welt, x, y, z, e.blick + (this.zufall() - 0.5) * 2 * streu, w.weite, ziele, 0.42, t.team);
         ende = Math.max(ende, r.ende);
         if (r.ziel) {
           // ab halber Weite verliert die Kugel an Wucht
           const abfall = r.ende > w.weite / 2 ? 1 - ((r.ende - w.weite / 2) / (w.weite / 2)) * 0.5 : 1;
-          getroffen.set(r.ziel, (getroffen.get(r.ziel) ?? 0) + w.schaden * abfall);
+          let mal = 1;
+          if (!Number.isNaN(zielA)) {
+            const hf = r.ziel.h ?? 1, h = zielA + zielS * r.ende + z - r.ziel.z, [k0, k1] = r.ziel.art === 'z' ? [1.48 * hf, 1.92 * hf] : [1.25, 1.7];
+            if (h >= k0 && h <= k1) { mal = 2; kopf.add(r.ziel); }
+          }
+          getroffen.set(r.ziel, (getroffen.get(r.ziel) ?? 0) + w.schaden * abfall * mal);
         }
       }
-      for (const [q, s] of getroffen) this.schaden(t, q, Math.round(s), art === 'schrot' && Math.hypot(q.x - x, q.y - y) < 6 ? 0.8 : 0);
+      for (const [q, s] of getroffen) this.schaden(t, q, Math.round(s), art === 'schrot' && Math.hypot(q.x - x, q.y - y) < 6 ? 0.8 : 0, kopf.has(q));
       this.horde.laerm(x, y, w.laerm);
       const ex = x + Math.sin(e.blick) * ende, ey = y + Math.cos(e.blick) * ende;
-      this.ereignisse.push(['schuss', t.id, artNr(art), Math.round(ex * 10) / 10, Math.round(ey * 10) / 10, Math.round((z + 1.3) * 10) / 10]);
+      const ez = Number.isNaN(zielA) ? z + 1.3 : z + Math.max(0.2, Math.min(3.5, zielA + zielS * ende)); // Spur endet, wo das Fadenkreuz hinzeigt
+      this.ereignisse.push(['schuss', t.id, artNr(art), Math.round(ex * 10) / 10, Math.round(ey * 10) / 10, Math.round(ez * 10) / 10]);
     } else {
       i.pause = w.pause;
       for (const q of nahTreffer(x, y, z, e.blick, w, this.ziele(t, 4))) this.schaden(t, q, w.schaden, art === 'faust' ? 0.35 : 0.7);
@@ -934,6 +969,11 @@ export class Raum {
       const t = this.teilnehmer.get(tr.opfer);
       if (!t || t.leben <= 0) continue;
       t.leben = Math.max(0, t.leben - tr.schaden);
+      // Axtmann/Koloss: der Schlag wirft die Figur zurück (12.12.)
+      if (tr.stoss && tr.vonX !== undefined && tr.vonY !== undefined) {
+        const ax = t.k.x - tr.vonX, ay = t.k.y - tr.vonY!, a = Math.hypot(ax, ay) || 1;
+        this.welt.schieben(t.k, (ax / a) * tr.stoss, (ay / a) * tr.stoss, 0.3, t.k.z);
+      }
       if (t.inv.heilen > 0) { t.inv.heilen = 0; t.inv.heilArt = null; t.inv.version++; }
       this.ereignisse.push(['biss', t.id, tr.von, t.leben]);
       if (t.leben <= 0) this.sterben(t, null);

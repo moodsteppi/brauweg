@@ -104,6 +104,13 @@ interface Gruppe {
     runden?: number };
   /** Der zuletzt gestartete Tisch — die Clients der Teilnehmer gehen von selbst hin. */
   tisch: Tisch | null;
+  /**
+   * Spiel mit eigener Seite statt Tisch (Göttingen Raid, /raid/): gewählt
+   * (`ziel`) und gestartet (`ausflug`) — die Clients aller Mitglieder gehen
+   * dann mit der Gruppenkennung dorthin und landen im selben Team (12.12.2026).
+   */
+  ziel?: 'raid';
+  ausflug?: { ziel: 'raid'; nr: number; am: number };
   arena?: HeimArena;
   arenaSucheSeit?: number;
   arenaStart?: { spiel: HeimArena; am: number; sitze: Map<string, ArenaSitz> };
@@ -150,6 +157,9 @@ export interface GruppenSicht {
   readonly countdownRest: number | null;
   readonly startFehler?: string;
   readonly tisch: { id: string; gameId: GameId; nr: number; teilnehmer: readonly string[] } | null;
+  /** Gewähltes Spiel mit eigener Seite (statt `modus`), und der Start dorthin (`nr` neu = alle gehen hin). */
+  readonly ziel?: 'raid';
+  readonly ausflug?: { ziel: 'raid'; nr: number };
   /** Läuft eine gemeinsame Suche: wie lange noch, wie viele (mit Fremden) im Fenster. */
   /** `config`: der Regelsatz des Suchfensters (Suchstand in schlange.ts) — das Kartrennen lädt daraus die Strecke vor. */
   readonly suche: { gameId: GameId | HeimArena; restMs: number; suchende: number; config?: unknown } | null;
@@ -431,6 +441,7 @@ export class GruppenDienst {
     }
     delete gruppe.arena;
     delete gruppe.arenaStart;
+    delete gruppe.ziel;
     gruppe.modus = { spiel, art, config, auffuellen, ...(sitze ? { sitze } : {}), ...(runden ? { runden } : {}) };
     return this.sicht(gruppe, kontoId);
   }
@@ -446,6 +457,27 @@ export class GruppenDienst {
    * und Besetzung werden zu Beginn festgeschrieben; ein zweiter Start
    * während des ersten wird abgewiesen.
    */
+  /**
+   * Spiel mit eigener Seite wählen (`los` = gleich starten): Wer führt, wählt;
+   * mit `los` gehen alle Mitglieder hin (Sicht `ausflug`, 60 s gültig).
+   */
+  zielWaehlen(kontoId: string, name: string, ziel: 'raid' | null, los: boolean): GruppenSicht {
+    this.lebt(kontoId);
+    const gruppe = this.eigeneOderNeue(kontoId, name);
+    if (gruppe.fuehrt !== kontoId) throw forbidden('nichtFuehrend');
+    if (gruppe.countdown || gruppe.startet || gruppe.suche || gruppe.arenaSucheSeit !== undefined) throw conflict('startLaeuft');
+    if (ziel) {
+      gruppe.ziel = ziel;
+      delete gruppe.arena;
+      delete gruppe.arenaStart;
+    } else delete gruppe.ziel;
+    if (ziel && los) {
+      gruppe.zaehler += 1;
+      gruppe.ausflug = { ziel, nr: gruppe.zaehler, am: this.jetzt() };
+    }
+    return this.sicht(gruppe, kontoId);
+  }
+
   arenaWaehlen(kontoId: string, name: string, spiel: HeimArena, auffuellen: 'bots' | 'online'): GruppenSicht {
     this.lebt(kontoId);
     const gruppe = this.eigeneOderNeue(kontoId, name);
@@ -453,6 +485,7 @@ export class GruppenDienst {
     if (gruppe.countdown || gruppe.startet || gruppe.suche || gruppe.arenaSucheSeit !== undefined) throw conflict('startLaeuft');
     if (gruppe.mitglieder.length > 4) throw badRequest('gruppeZuGross');
     delete gruppe.arenaStart;
+    delete gruppe.ziel;
     gruppe.arena = spiel;
     gruppe.modus.auffuellen = auffuellen;
     return this.sicht(gruppe, kontoId);
@@ -892,6 +925,8 @@ export class GruppenDienst {
       countdownRest: gruppe.countdown ? Math.max(0, gruppe.countdown.bis - this.jetzt()) : null,
       startFehler: gruppe.startFehler,
       tisch: gruppe.tisch ? { id: gruppe.tisch.id, gameId: gruppe.tisch.gameId, nr: gruppe.tisch.nr, teilnehmer: gruppe.tisch.teilnehmer } : null,
+      ...(gruppe.ziel ? { ziel: gruppe.ziel } : {}),
+      ...(gruppe.ausflug && this.jetzt() - gruppe.ausflug.am < 60_000 ? { ausflug: { ziel: gruppe.ausflug.ziel, nr: gruppe.ausflug.nr } } : {}),
       suche: fenster && gruppe.arena ? {
         gameId: gruppe.arena, restMs: Math.max(0, fenster[0]!.arenaSucheSeit! + 30_000 - this.jetzt()),
         suchende: fenster.reduce((n, g) => n + g.mitglieder.length, 0),

@@ -6,9 +6,9 @@ import type { Paket } from './kachelformat.js';
 
 export const KAT = {
   WOHNUNG: 0, SUPERMARKT: 1, APOTHEKE: 2, ARZT: 3, GASTRO: 4, KNEIPE: 5, KLEIDUNG: 6, ELEKTRONIK: 7,
-  JUWELIER: 8, BANK: 9, FRISEUR: 10, LADEN: 11, BUERO: 12, BAECKER: 13, RATSKELLER: 14,
+  JUWELIER: 8, BANK: 9, FRISEUR: 10, LADEN: 11, BUERO: 12, BAECKER: 13, RATSKELLER: 14, ZENTRALE: 15, WIRTSHAUS: 16,
 } as const;
-export const KAT_NAME = ['Wohnung', 'Supermarkt', 'Apotheke', 'Arztpraxis', 'Restaurant', 'Kneipe', 'Modeladen', 'Elektronik', 'Juwelier', 'Bank', 'Friseur', 'Laden', 'Büro', 'Bäckerei', 'Ratskeller'];
+export const KAT_NAME = ['Wohnung', 'Supermarkt', 'Apotheke', 'Arztpraxis', 'Restaurant', 'Kneipe', 'Modeladen', 'Elektronik', 'Juwelier', 'Bank', 'Friseur', 'Laden', 'Büro', 'Bäckerei', 'Ratskeller', 'Broweg-Zentrale', 'Wirtshaus'];
 
 const REGELN: [RegExp, number][] = [
   [/jewelry/, KAT.JUWELIER], [/pharmacy|chemist/, KAT.APOTHEKE], [/doctors|dentist|clinic|hospital/, KAT.ARZT],
@@ -26,7 +26,7 @@ export function kategorieVon(laeden: string[]): number {
 }
 
 export type MoebelArt = 'regal' | 'gondel' | 'kuehl' | 'theke' | 'kasse' | 'tisch' | 'stuhl' | 'sofa' | 'schrank' | 'bett' | 'kueche' | 'kommode'
-  | 'liege' | 'schreibtisch' | 'vitrine' | 'stange' | 'tresor' | 'spiegel' | 'hocker' | 'pflanze' | 'fernseher';
+  | 'liege' | 'schreibtisch' | 'vitrine' | 'stange' | 'tresor' | 'spiegel' | 'hocker' | 'pflanze' | 'fernseher' | 'friseurstuhl' | 'wand' | 'automat';
 
 /** Möbelstück als Quader: Mitte (x,y), Richtung der Breite (ux,uy), Breite w, Tiefe t, Höhe h über dem Boden ab z0 */
 export interface Kasten { x: number; y: number; ux: number; uy: number; w: number; t: number; z0: number; h: number; art: MoebelArt; fest: boolean; v: number }
@@ -35,6 +35,8 @@ export interface Platz { x: number; y: number; z: number }
 export interface Einrichtung { kaesten: Kasten[]; plaetze: Platz[] }
 
 interface Teil { art: MoebelArt; w: number; t: number; h: number; fest?: boolean; plaetze?: number[] }
+// Ablagehöhen müssen zum Bild passen (moebelbild.ts): Vitrine = Auslageboden auf 55 % der Höhe (Glas eingeschlagen),
+// Apothekenregal = Sichtwahl-Böden über dem Schubladenschrank (0,92 m); Anzahl der Plätze bleibt (Beutemenge und Zufallsfolge)
 const T = (art: MoebelArt, w: number, t: number, h: number, plaetze: number[] = [], fest = true): Teil => ({ art, w, t, h, fest, plaetze });
 
 /** An der Wand (Länge entlang der Wand) und frei im Raum, je Kategorie */
@@ -42,18 +44,22 @@ const SAETZE: Record<number, { wand: Teil[]; mitte: Teil[]; gitter: number; thek
   [KAT.WOHNUNG]: { wand: [T('schrank', 1.0, 0.6, 2.0, [1.2]), T('regal', 1.0, 0.35, 1.8, [0.9, 1.4]), T('sofa', 2.0, 0.9, 0.8), T('kommode', 1.2, 0.5, 0.9, [0.9]), T('kueche', 2.4, 0.6, 0.9, [0.92]), T('bett', 2.0, 1.4, 0.5, [0.5]), T('fernseher', 1.4, 0.45, 0.55, [0.55])], mitte: [T('tisch', 1.4, 0.9, 0.75, [0.76])], gitter: 3.6, dichte: 0.75 },
   [KAT.SUPERMARKT]: { wand: [T('kuehl', 2.0, 0.8, 2.0, [1.0, 1.5]), T('regal', 2.0, 0.5, 1.9, [0.6, 1.2])], mitte: [T('gondel', 2.6, 1.0, 1.6, [0.5, 1.1])], gitter: 2.5, theke: T('kasse', 1.8, 0.7, 0.95, [0.96]), dichte: 0.95 },
   [KAT.BAECKER]: { wand: [T('regal', 1.6, 0.5, 1.9, [1.2])], mitte: [T('tisch', 0.8, 0.8, 0.75, [0.76]), T('stuhl', 0.45, 0.45, 0.9, [], false)], gitter: 2.2, theke: T('theke', 3.0, 0.8, 1.05, [1.06]), dichte: 0.7 },
-  [KAT.APOTHEKE]: { wand: [T('regal', 2.0, 0.4, 2.2, [0.8, 1.4, 1.8])], mitte: [T('vitrine', 1.2, 0.6, 1.0, [1.0])], gitter: 3.0, theke: T('theke', 2.6, 0.7, 1.0, [1.01]), dichte: 0.9 },
+  [KAT.APOTHEKE]: { wand: [T('regal', 2.0, 0.4, 2.2, [1.03, 1.6, 1.03])], mitte: [T('vitrine', 1.2, 0.6, 1.0, [0.57])], gitter: 3.0, theke: T('theke', 2.6, 0.7, 1.0, [1.01]), dichte: 0.9 },
   [KAT.ARZT]: { wand: [T('schrank', 1.0, 0.5, 2.0, [1.0]), T('liege', 1.9, 0.7, 0.7, [0.7]), T('stuhl', 0.5, 0.5, 0.9, [], false), T('stuhl', 0.5, 0.5, 0.9, [], false)], mitte: [T('schreibtisch', 1.6, 0.8, 0.75, [0.76])], gitter: 3.4, theke: T('theke', 2.2, 0.7, 1.05, [1.06]), dichte: 0.8 },
   [KAT.GASTRO]: { wand: [T('regal', 1.4, 0.4, 1.8, [1.2])], mitte: [T('tisch', 0.8, 0.8, 0.75, [0.76])], gitter: 2.1, theke: T('theke', 3.0, 0.8, 1.1, [1.11]), dichte: 0.9 },
   // Ratskeller unter dem Gewölbe: Wandbänke, lange Wirtshaustische, Schanktheke
   [KAT.RATSKELLER]: { wand: [T('sofa', 1.8, 0.55, 0.8), T('sofa', 1.8, 0.55, 0.8), T('schrank', 1.2, 0.5, 1.9, [1.2])], mitte: [T('tisch', 1.6, 0.8, 0.75, [0.76])], gitter: 2.3, theke: T('theke', 2.4, 0.7, 1.1, [1.11]), dichte: 0.85 },
+  // Wirtshaus (Junkernschänke, 11.12. abends): Gaststube wie der Ratskeller – Wandbänke, Schrank, lange Tische, Theke
+  [KAT.WIRTSHAUS]: { wand: [T('sofa', 1.8, 0.55, 0.8), T('sofa', 1.8, 0.55, 0.8), T('schrank', 1.2, 0.5, 1.9, [1.2])], mitte: [T('tisch', 1.6, 0.8, 0.75, [0.76])], gitter: 2.3, theke: T('theke', 2.4, 0.7, 1.1, [1.11]), dichte: 0.85 },
   [KAT.KNEIPE]: { wand: [T('regal', 2.0, 0.4, 2.0, [1.2, 1.6]), T('sofa', 1.8, 0.7, 0.8)], mitte: [T('tisch', 0.8, 0.8, 0.75, [0.76]), T('hocker', 0.4, 0.4, 0.75, [], false)], gitter: 2.2, theke: T('theke', 3.6, 0.8, 1.1, [1.11]), dichte: 0.85 },
   [KAT.KLEIDUNG]: { wand: [T('regal', 2.0, 0.45, 2.0, [1.0, 1.6])], mitte: [T('stange', 1.4, 0.5, 1.5, [1.0]), T('tisch', 1.4, 0.8, 0.8, [0.81])], gitter: 2.6, theke: T('kasse', 1.6, 0.6, 1.0, [1.01]), dichte: 0.85 },
   [KAT.ELEKTRONIK]: { wand: [T('regal', 2.0, 0.45, 2.0, [1.0, 1.5])], mitte: [T('tisch', 1.6, 0.8, 0.9, [0.91])], gitter: 2.8, theke: T('kasse', 1.8, 0.6, 1.0, [1.01]), dichte: 0.9 },
-  [KAT.JUWELIER]: { wand: [T('vitrine', 1.6, 0.5, 1.6, [1.0, 1.4])], mitte: [T('vitrine', 1.2, 0.6, 1.0, [1.0])], gitter: 2.4, theke: T('theke', 2.0, 0.7, 1.0, [1.01]), dichte: 0.9 },
+  [KAT.JUWELIER]: { wand: [T('vitrine', 1.6, 0.5, 1.6, [0.9, 0.9])], mitte: [T('vitrine', 1.2, 0.6, 1.0, [0.57])], gitter: 2.4, theke: T('theke', 2.0, 0.7, 1.0, [1.01]), dichte: 0.9 },
   [KAT.BANK]: { wand: [T('tresor', 1.0, 0.8, 1.8, [1.0]), T('schrank', 1.2, 0.5, 2.0, [1.2]), T('regal', 1.6, 0.4, 2.0, [1.0, 1.6]), T('sofa', 1.8, 0.8, 0.8)], mitte: [T('schreibtisch', 1.6, 0.8, 0.75, [0.76])], gitter: 3.2, theke: T('theke', 3.2, 0.8, 1.15, [1.16]), dichte: 0.8 },
-  [KAT.FRISEUR]: { wand: [T('spiegel', 0.9, 0.5, 1.0, [1.0]), T('regal', 1.2, 0.4, 1.8, [1.2])], mitte: [T('sofa', 1.6, 0.7, 0.8)], gitter: 3.4, theke: T('kasse', 1.4, 0.6, 1.0, [1.01]), dichte: 0.8 },
+  [KAT.FRISEUR]: { wand: [T('spiegel', 0.9, 0.5, 1.0, [1.0]), T('regal', 1.2, 0.4, 1.8, [1.2])], mitte: [T('friseurstuhl', 0.7, 0.7, 1.05, [], false), T('sofa', 1.6, 0.7, 0.8)], gitter: 3.0, theke: T('kasse', 1.4, 0.6, 1.0, [1.01]), dichte: 0.8 },
   [KAT.LADEN]: { wand: [T('regal', 2.0, 0.45, 2.0, [1.0, 1.5])], mitte: [T('tisch', 1.4, 0.8, 0.85, [0.86])], gitter: 2.8, theke: T('kasse', 1.6, 0.6, 1.0, [1.01]), dichte: 0.85 },
+  // Broweg-Zentrale (Brauweg 23): Arbeitsplätze mit Bildschirm, Aktenregale, Wandbildschirm (Sofas waren zu viele)
+  [KAT.ZENTRALE]: { wand: [T('regal', 1.6, 0.4, 2.0, [1.0, 1.6]), T('fernseher', 1.4, 0.45, 0.55, [0.55]), T('schrank', 1.2, 0.5, 2.0, [1.2]), T('regal', 1.6, 0.4, 2.0, [1.0, 1.6])], mitte: [T('schreibtisch', 1.6, 0.8, 0.75, [0.76]), T('stuhl', 0.55, 0.55, 1.0, [], false)], gitter: 2.4, dichte: 0.9 },
   [KAT.BUERO]: { wand: [T('schrank', 1.2, 0.5, 2.0, [1.2]), T('regal', 1.6, 0.4, 2.0, [1.0, 1.6])], mitte: [T('schreibtisch', 1.6, 0.8, 0.75, [0.76]), T('stuhl', 0.55, 0.55, 1.0, [], false)], gitter: 2.6, dichte: 0.8 },
 };
 
@@ -99,6 +105,8 @@ export class Haeuser {
   readonly anzahl: number;
   readonly geb: Uint32Array; readonly ring: Uint32Array; readonly tuer: Float32Array; readonly boden: Float32Array;
   readonly hoehe: Float32Array; readonly art: Uint8Array; readonly tuerH: Float32Array;
+  /** Stilwert der Innenwände je Haus (0–255, wie stil.w im Wand-Shader); fehlt in alten Daten */
+  readonly stil: Uint8Array | undefined;
   private ringe: Float32Array[] = [];
   private raster = new Map<number, number[]>();
   private cache = new Map<number, Einrichtung>();
@@ -111,6 +119,7 @@ export class Haeuser {
     this.anzahl = this.geb.length;
     this.ring = f.hring as Uint32Array; this.tuer = f.htuer as Float32Array; this.boden = f.hboden as Float32Array;
     this.hoehe = f.hhoehe as Float32Array; this.art = f.hart as Uint8Array; this.tuerH = f.htuerh as Float32Array;
+    this.stil = f.hstil as Uint8Array | undefined;
     const rpos = f.rpos as Float32Array, rstart = f.rstart as Uint32Array;
     for (let h = 0; h < this.anzahl; h++) {
       const r = this.ring[h], a = rstart[r], b = r + 1 < rstart.length ? rstart[r + 1] : rpos.length / 2;
@@ -206,6 +215,62 @@ export class Haeuser {
         if (passt(k, 0.5, 0.8)) { hinzu(satz.theke, x, y, tuer.ux, tuer.uy); break; }
       }
     }
+    // 1b) Wohnungen: Trennwände mit Türlücke quer zur längsten Achse – Wohnen | Küche | Schlafen
+    let raumVon: ((x: number, y: number) => number) | null = null;
+    // (seit 11.12. abends auch das Wirtshaus: die Junkernschänke war ein 30-m-Saal, echt mehrere Stuben – Wände alle ~9 m)
+    if (kat === KAT.WOHNUNG || kat === KAT.WIRTSHAUS) {
+      let bl0 = 0, ax0 = 1, ay0 = 0;
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n, ex = ring[j * 2] - ring[i * 2], ey = ring[j * 2 + 1] - ring[i * 2 + 1], l = Math.hypot(ex, ey);
+        if (l > bl0) { bl0 = l; ax0 = ex / l; ay0 = ey / l; }
+      }
+      let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
+      for (let i = 0; i < n; i++) {
+        const a = ring[i * 2] * ax0 + ring[i * 2 + 1] * ay0, b = -ring[i * 2] * ay0 + ring[i * 2 + 1] * ax0;
+        a0 = Math.min(a0, a); a1 = Math.max(a1, a); b0 = Math.min(b0, b); b1 = Math.max(b1, b);
+      }
+      const lang = a1 - a0, tief = b1 - b0;
+      const raeume = kat === KAT.WIRTSHAUS ? Math.max(1, Math.round(lang / 9)) : lang >= 10.5 && tief >= 3.5 ? 3 : lang >= 7 && tief >= 3.5 ? 2 : 1;
+      if (raeume > 1) {
+        // Tür liegt in Raum 0 (Wohnen); Schnitte gleichmäßig, leicht verschoben
+        const ta = tuer.x * ax0 + tuer.y * ay0, vonTuer = ta - a0 < (a1 - a0) / 2 ? 1 : -1;
+        const schnitte: number[] = [];
+        for (let r = 1; r < raeume; r++) {
+          let c = a0 + (lang * r) / raeume + (zufall() - 0.5) * 0.8;
+          // Haustür freihalten: Trennwand mindestens 2 m daneben, sonst wegschieben oder weglassen
+          if (Math.abs(c - ta) < 2) c = ta + (c >= ta ? 2 : -2);
+          // Theke (Wirtshaus) nicht zerschneiden: Wand hinter das Thekenende schieben
+          for (const k of kaesten) if (k.art === 'theke') { const ka = k.x * ax0 + k.y * ay0, hw = k.w / 2 + 0.6; if (Math.abs(c - ka) < hw) c = ka + (c >= ka ? hw : -hw); }
+          if (c > a0 + 2.5 && c < a1 - 2.5) schnitte.push(c);
+        }
+        const P = (a: number, b: number): [number, number] => [a * ax0 - b * ay0, a * ay0 + b * ax0];
+        for (const a of schnitte) {
+          // innere Stücke der Schnittlinie sammeln (0,2 m Raster), Türlücke 1,0 m herausnehmen
+          const innen: number[] = [];
+          for (let b = b0 + 0.1; b < b1; b += 0.2) { const [x, y] = P(a, b); if (drinnen(x, y, ring)) innen.push(b); }
+          if (innen.length < 10) continue;
+          const lo = innen[0], hi = innen[innen.length - 1];
+          const tm = lo + 0.9 + zufall() * Math.max(0, hi - lo - 1.8);
+          // Türlücke 1,1 m (Körper 0,76 m breit)
+          for (const [s0, s1] of [[lo - 0.1, tm - 0.55], [tm + 0.55, hi + 0.1]]) {
+            if (s1 - s0 < 0.3) continue;
+            const [x, y] = P(a, (s0 + s1) / 2);
+            kaesten.push({ x, y, ux: -ay0, uy: ax0, w: s1 - s0, t: 0.12, z0: 0, h: kat === KAT.WIRTSHAUS ? this.hoehe[h] - 0.01 : 2.6, art: 'wand', fest: true, v: 0 }); // Wirtshaus: bis zur Decke
+          }
+        }
+        // gleiche Tapete für alle Trennwände der Wohnung
+        const tv = h % 6;
+        for (const k of kaesten) if (k.art === 'wand') k.v = tv;
+        schnitte.sort((p, q) => (p - q) * vonTuer);
+        if (kat === KAT.WOHNUNG) raumVon = (x: number, y: number) => {
+          const a = x * ax0 + y * ay0;
+          let r = 0;
+          for (const c of schnitte) if ((a - c) * vonTuer > 0) r++;
+          return r;
+        };
+      }
+    }
+    const RAUM_TEILE: MoebelArt[][] = [['sofa', 'sofa', 'regal', 'fernseher', 'kommode'], ['kueche', 'kueche', 'kueche', 'regal'], ['bett', 'bett', 'schrank', 'kommode']];
     // 2) An den Wänden entlang
     for (let i = 0; i < n; i++) {
       const j = (i + 1) % n;
@@ -215,11 +280,32 @@ export class Haeuser {
       const ux = (bx - ax) / l, uy = (by - ay) / l;
       // nach innen: links bei Gegen-Uhrzeigersinn
       const ix = -uy * umlauf, iy = ux * umlauf;
+      // Wirtshaus (11.12. Nacht): hohe Möbel (Schrank, Kachelofen) nicht vor die Sprossenfenster stellen – gleiches Raster wie im
+      // Wand-Shader (stadt.ts: abstand/zahl/off aus stil.w, u entlang der Fassadenrichtung, Fenster ab 1,32 m Brüstung)
+      const sw = kat === KAT.WIRTSHAUS && this.stil ? this.stil[h] / 255 : -1;
+      const fensterFrei = (s0: number, s1: number) => {
+        if (sw < 0 || l <= 2.2) return true;
+        const fhx = iy, fhy = -ix; // Fassadenrichtung wie beim Backen (aus der Außennormale)
+        const ua = ax * fhx + ay * fhy, ub = bx * fhx + by * fhy, u0 = Math.min(ua, ub);
+        const abstand = 2.5 + ((sw * 7.3) % 1) * 1.2, zahl = Math.max(1, Math.floor((l - 1.4) / abstand)), off = (l - zahl * abstand) * 0.5;
+        const bw = Math.min(1.15, abstand * 0.6) / 2 + 0.12;
+        const pa = ax + ux * s0, pb = ax + ux * s1, qa = ay + uy * s0, qb = ay + uy * s1;
+        const m0 = Math.min(pa * fhx + qa * fhy, pb * fhx + qb * fhy) - u0, m1 = Math.max(pa * fhx + qa * fhy, pb * fhx + qb * fhy) - u0;
+        for (let iu = 0; iu < zahl; iu++) { const c = off + (iu + 0.5) * abstand; if (m1 > c - bw && m0 < c + bw) return false; }
+        return true;
+      };
       let s = 0.15;
       while (s < l - 0.6) {
-        const teil = satz.wand[Math.floor(zufall() * satz.wand.length)];
+        let teil = satz.wand[Math.floor(zufall() * satz.wand.length)];
+        if (raumVon) {
+          // Wohnung mit Räumen: nur Möbel, die in diesen Raum gehören
+          const r = Math.min(2, raumVon(ax + ux * (s + 0.5), ay + uy * (s + 0.5)));
+          const art = RAUM_TEILE[r][Math.floor(zufall() * RAUM_TEILE[r].length)];
+          teil = satz.wand.find((t) => t.art === art) ?? teil;
+        }
         if (s + teil.w > l - 0.1) { s += 0.5; continue; }
         if (zufall() > satz.dichte) { s += teil.w * 0.6; continue; }
+        if (teil.h > 1.2 && !fensterFrei(s, s + teil.w)) { const bank = satz.wand.find((t2) => t2.h <= 1.2); if (bank && s + bank.w <= l - 0.1) teil = bank; else { s += 0.3; continue; } }
         const x = ax + ux * (s + teil.w / 2) + ix * (teil.t / 2 + 0.06), y = ay + uy * (s + teil.w / 2) + iy * (teil.t / 2 + 0.06);
         const k: Kasten = { x, y, ux, uy, w: teil.w, t: teil.t, z0: 0, h: teil.h, art: teil.art, fest: teil.fest !== false, v: 0 };
         if (passt(k, 0.02, 0.15)) { hinzu(teil, x, y, ux, uy); s += teil.w + 0.1 + zufall() * 0.4; } else s += 0.4;
@@ -261,6 +347,38 @@ export class Haeuser {
       const a = x0 + (x1 - x0) * zufall(), b = y0 + (y1 - y0) * zufall();
       const x = a * gux - b * guy, y = a * guy + b * gux;
       if (drinnen(x, y, ring) && Math.hypot(x - tuer.x, y - tuer.y) > 1.5) plaetze.push({ x, y, z: 0 });
+    }
+    // 5) Bank: Geldautomat (v 0) und Kontoauszugsdrucker (v 1) an der Türwand neben dem Eingang, als letzte Kästen,
+    // ohne Beuteplätze und ohne Zufallszug (Beute und Zufallsfolge bleiben). ux so gewählt, dass +c (−uy, ux) in den Raum zeigt.
+    if (kat === KAT.BANK) {
+      let gesetzt = 0;
+      for (const seite of h % 2 ? [1, -1] : [-1, 1]) for (let off = tuer.hb + 1.3; off < tuer.hb + 6 && gesetzt < 2; off += 0.3) {
+        const br = gesetzt ? 0.55 : 0.75, m = off + br / 2;
+        const k: Kasten = { x: tuer.x + tuer.ux * seite * m + tuer.nx * 0.26, y: tuer.y + tuer.uy * seite * m + tuer.ny * 0.26, ux: tuer.ny, uy: -tuer.nx, w: br, t: 0.4, z0: 0, h: 1.75, art: 'automat', fest: true, v: gesetzt };
+        if (!passt(k, 0.02, 0.15)) continue;
+        kaesten.push(k); gesetzt++; off += br + 0.3;
+      }
+      // Kein Platz an der Türwand (11.12.: Banken 898, 1266): an die nächstgelegenen anderen Wände, Front zur Raummitte –
+      // aber nur, wo der Weg von der Tür zur Automatenfront frei ist (nicht hinter dem Schaltertisch)
+      const verstellt = (k: Kasten) => {
+        const fx = k.x - k.uy * 0.5, fy = k.y + k.ux * 0.5, sx = tuer.x + tuer.nx * 0.5, sy = tuer.y + tuer.ny * 0.5;
+        return kaesten.some((o) => { if (o.art === 'automat') return false; const c = ecken(o); return [0, 1, 2, 3].some((e) => schneiden(sx, sy, fx, fy, c[e][0], c[e][1], c[(e + 1) % 4][0], c[(e + 1) % 4][1])); });
+      };
+      const kanten = Array.from({ length: n }, (_, i) => i).map((i) => {
+        const j = (i + 1) % n, ax = ring[i * 2], ay = ring[i * 2 + 1], bx = ring[j * 2], by = ring[j * 2 + 1];
+        return { ax, ay, bx, by, d: Math.hypot((ax + bx) / 2 - tuer.x, (ay + by) / 2 - tuer.y) };
+      }).sort((p, q) => p.d - q.d);
+      for (const e of kanten) {
+        if (gesetzt >= 2) break;
+        const l = Math.hypot(e.bx - e.ax, e.by - e.ay); if (l < 1.2) continue;
+        const ex = (e.bx - e.ax) / l, ey = (e.by - e.ay) / l, nx = -ey * umlauf, ny = ex * umlauf;
+        for (let s = 0.5; s < l - 0.5 && gesetzt < 2; s += 0.3) {
+          const br = gesetzt ? 0.55 : 0.75;
+          const k: Kasten = { x: e.ax + ex * s + nx * 0.26, y: e.ay + ey * s + ny * 0.26, ux: ex * umlauf, uy: ey * umlauf, w: br, t: 0.4, z0: 0, h: 1.75, art: 'automat', fest: true, v: gesetzt };
+          if (!passt(k, 0.02, 0.15) || verstellt(k)) continue;
+          kaesten.push(k); gesetzt++; s += br + 0.3;
+        }
+      }
     }
     return { kaesten, plaetze };
   }

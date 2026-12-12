@@ -28,6 +28,7 @@ import { Moebelbild } from './moebelbild.ts';
 import { Rundebild } from './rundebild.ts';
 import { Versteckbild } from './versteckbild.ts';
 import { Strassennamen } from './strassennamen.ts';
+import { Verdeckung } from './verdeckung.ts';
 
 const params = new URLSearchParams(location.search);
 const HANDY = params.has('handy') || (matchMedia('(pointer: coarse)').matches && !params.has('pc'));
@@ -48,6 +49,8 @@ document.body.prepend(renderer.domElement);
 
 const szene = new THREE.Scene();
 const kamera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 4000);
+/** Umgebungsverdeckung nur am PC (zweiter Szenendurchlauf), abschaltbar mit ?ohneao */
+const verdeckung = !HANDY && !params.has('ohneao') ? new Verdeckung(renderer, szene, kamera) : null;
 
 // Himmel, Sonne, Dunst
 const sky = new Sky(); sky.scale.setScalar(3500); szene.add(sky);
@@ -61,7 +64,7 @@ sonne.shadow.mapSize.set(stufe.schatten, stufe.schatten);
 sonne.shadow.bias = -0.0006; sonne.shadow.normalBias = 0.6;
 const sc = sonne.shadow.camera; sc.left = sc.bottom = -90; sc.right = sc.top = 90; sc.near = 10; sc.far = 900;
 szene.add(sonne, sonne.target);
-const hemi = new THREE.HemisphereLight(0xeee2cc, 0x7a6650, 0.44);
+const hemi = new THREE.HemisphereLight(0xeee2cc, 0x7a6650, 0.8); // 11.12.: 0,44 liess Schattenseiten fast schwarz (Johannis-Nordwand 30 statt ~130)
 szene.add(hemi);
 const nebel = new THREE.FogExp2(0xcdd6de, HANDY ? 0.0016 : 0.0009);
 szene.fog = nebel;
@@ -104,7 +107,7 @@ const name = params.get('name') ?? (IM_BROWEG ? 'Bro' : 'Robin');
 const hier = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`;
 const serverAdresse = IM_BROWEG && !params.has('offline') ? `${hier}/ws/raid` : params.has('online') ? `${hier}/netz` : params.get('server');
 const sitzung: Sitzung = serverAdresse
-  ? new OnlineSitzung(serverAdresse, name, skin, modus)
+  ? new OnlineSitzung(serverAdresse, name, skin, modus, params.get('gruppe')?.slice(0, 40) || undefined)
   : new OfflineSitzung((() => {
     const r = new Raum(modus, welt, weltHoehe, wege, undefined, Number(params.get('zombies') ?? 600), orte, haeuser);
     if (!params.has('frei')) r.rundeStarten(Number(params.get('tempo') ?? 1));
@@ -120,12 +123,14 @@ const andere = new Andere(() => sitzung.ichId, () => sitzung.team);
 szene.add(andere.gruppe);
 const zombies = new Zombies();
 szene.add(zombies.gruppe);
-const moebel = new Moebelbild(haeuser);
+const moebel = new Moebelbild(haeuser, 38, stadt.nacht);
 szene.add(moebel.gruppe);
 const dinge = new Dinge(HANDY ? 26 : 55, HANDY ? 34 : 70);
 dinge.setzen(sitzung.dinge);
 szene.add(dinge.gruppe);
 const effekte = new Effekte();
+effekte.hoehe = (x, y) => weltHoehe(x, y);
+effekte.aufschlag = (x, y, staerke) => klang.huelse(Math.hypot(x - ich.x, y - ich.y), pan(x, y), staerke);
 szene.add(effekte.gruppe);
 const rundebild = sitzung.runde ? new Rundebild(sitzung.runde, { renderer, szene, sonne, hemi, himmel: su, himmelMesh: sky, sonneRichtung, nacht: stadt.nacht, fog: nebel }, wege, weltHoehe, HANDY) : null;
 if (rundebild) { szene.add(rundebild.gruppe); rundebild.meinName = name; rundebild.meinTeam = sitzung.team; }
@@ -167,8 +172,9 @@ function invZeigen(i: InventarSicht) {
 }
 /** Richtung zur Quelle relativ zum Blick: -1 links … 1 rechts */
 function pan(x: number, y: number) { const w = Math.atan2(x - ich.x, y - ich.y) - blick.gier; return Math.sin(w); }
-function trefferZeigen(todlich: boolean) {
-  anz.kreuz.style.color = todlich ? '#ff4040' : '#fff';
+function trefferZeigen(todlich: boolean, kopf = false) {
+  anz.kreuz.style.color = todlich ? '#ff4040' : kopf ? '#ffd040' : '#fff';
+  anz.kreuz.style.transform = kopf ? 'scale(1.6)' : '';
   anz.kreuz.style.transition = 'none'; anz.kreuz.style.opacity = '1';
   requestAnimationFrame(() => { anz.kreuz.style.transition = 'opacity .25s'; anz.kreuz.style.opacity = '0'; });
 }
@@ -179,12 +185,16 @@ function ereignis(e: (string | number)[]) {
     case 'schuss': {
       const [, id, nr, ex, ey, ez] = e as [string, number, number, number, number, number];
       const art = ARTEN[nr];
-      let px = ich.x, py = ich.y, pz = ich.z;
+      let px = ich.x, py = ich.y, pz = ich.z, fs = figur;
       if (id === ichId) { figur.schiessen(); stoss(art === 'schrot' ? 0.55 : art === 'gewehr' ? 0.45 : 0.2, art === 'schrot' ? 0.05 : art === 'gewehr' ? 0.045 : 0.016); }
-      else { const f = andere.figur(id); if (!f) break; px = f.wurzel.position.x; py = -f.wurzel.position.z; pz = f.wurzel.position.y; f.schiessen(); }
+      else { const f = andere.figur(id); if (!f) break; px = f.wurzel.position.x; py = -f.wurzel.position.z; pz = f.wurzel.position.y; f.schiessen(); fs = f; }
       const w = Math.atan2(ex - px, ey - py);
-      const von: [number, number, number] = [px + Math.sin(w) * 0.7 + Math.cos(w) * 0.25, py + Math.cos(w) * 0.7 - Math.sin(w) * 0.25, pz + 1.0];
-      effekte.schuss(von, [ex, ey, ez], art === 'schrot' ? 1.5 : art === 'gewehr' ? 1.3 : 1);
+      // 12.12.: Spur/Feuer an der echten Mündung der gehaltenen Waffe (vorher fester Punkt 0,7 m voraus, 0,25 m rechts, 1,0 m hoch);
+      // nur wenn die gemessene Mündung plausibel nah an der Figur liegt, sonst der alte Punkt
+      const mu = fs.muendung();
+      const von: [number, number, number] = mu && Math.hypot(mu[0] - px, mu[1] - py) < 1.6 && Math.abs(mu[2] - pz - 1.1) < 0.9 ? mu
+        : [px + Math.sin(w) * 0.7 + Math.cos(w) * 0.25, py + Math.cos(w) * 0.7 - Math.sin(w) * 0.25, pz + 1.0];
+      effekte.schuss(von, [ex, ey, ez], art === 'schrot' ? 1.5 : art === 'gewehr' ? 1.3 : 1, pz);
       if (art === 'schrot') {
         // Garbe sichtbar machen: weitere Spuren im Streukegel (rein optisch, der Server rechnet die Kugeln selbst)
         const L = Math.hypot(ex - von[0], ey - von[1]);
@@ -205,13 +215,14 @@ function ereignis(e: (string | number)[]) {
       break;
     }
     case 'treffer': {
-      const [, was, zid, von, x, y, z, tot] = e as [string, string, number, number, number, number, number, number];
+      const [, was, zid, von, x, y, z, tot, kopf] = e as [string, string, number, number, number, number, number, number, number?];
       effekte.treffer(x, y, z, was === 'z' ? 0x3d1a0c : 0x8a1010, 24);
       // Fleck etwas hinter dem Getroffenen (vom Schützen weg), bei tödlichen Treffern größer
       { const sx = von === ichId ? ich.x : x, sy = von === ichId ? ich.y : y, d = Math.hypot(x - sx, y - sy) || 1, fx = x + (x - sx) / d * 0.6, fy = y + (y - sy) / d * 0.6; effekte.fleck(fx, fy, weltHoehe(fx, fy), tot ? 1.5 : 0.9); }
       if (was === 'z') zombies.getroffen(zid);
       klang.treffer(was === 'z', Math.hypot(x - ich.x, y - ich.y), pan(x, y));
-      if (von === ichId) { trefferZeigen(tot === 1); if (Math.hypot(x - ich.x, y - ich.y) < 2.6) stoss(0.28, 0); } // Nahkampftreffer: kurzer Ruck
+      if (von === ichId && kopf) klang.kopf(pan(x, y));
+      if (von === ichId) { trefferZeigen(tot === 1, kopf === 1); if (Math.hypot(x - ich.x, y - ich.y) < 2.6) { stoss(0.28, 0); trefferStopp = tot === 1 ? 0.11 : 0.07; } } // Nahkampftreffer: kurzer Ruck und Trefferstopp
       if (von === ichId && tot && was === 's') melden(`${sitzung.steckbriefe.get(zid)?.name ?? 'Jemand'} erledigt – Marke liegt am Boden`);
       break;
     }
@@ -288,6 +299,8 @@ for (const k of document.querySelectorAll<HTMLElement>('[data-knopf]')) {
 // Schulterkamera
 // Zielen: weiter rechts und etwas höher, damit der große Kopf der Figur nicht ein Drittel des Bildes verdeckt (Kampfschau 11.12.)
 const SCHULTER = { hinten: 3.6, rechts: 0.7, hoch: 1.45, ueber: 0.35, zielHinten: 2.7, zielRechts: 1.55, zielHoch: 0.18 };
+// Pinguin-Skins sind runder und breiter als die Kuh: beim Zielen weiter rechts und etwas weiter weg (sonst halbe Bildbreite Pinguin)
+if (skin !== 'kuh') Object.assign(SCHULTER, { zielHinten: 3.0, zielRechts: 1.85 });
 let kamAbstand = SCHULTER.hinten, zielAnteil = 0;
 // Kamera-Wackeln (0..1, wirkt quadratisch) und Rückstoß (Nicken nach oben, klingt schnell ab)
 let wackeln = 0, rueck = 0;
@@ -352,7 +365,7 @@ function kameraFreiAnwenden() {
 const fern: { absicht: Partial<Eingabe_> | null } = { absicht: null };
 Object.assign(window, {
   spiel: {
-    ich, blick, stadt, kamera, welt, figur, sitzung, andere, zombies, haeuser, moebel,
+    ich, blick, stadt, kamera, szene, THREE, welt, figur, sitzung, andere, zombies, haeuser, moebel,
     horde: (n: number, rMin?: number, rMax?: number) => sitzung instanceof OfflineSitzung ? sitzung.raum.horde.herholen(ich.x, ich.y, n, rMin, rMax) : 0,
     setzen: (x: number, y: number, gier?: number, neig?: number) => {
       ich.x = x; ich.y = y; ich.z = weltHoehe(x, y); ich.vx = ich.vy = 0;
@@ -383,6 +396,21 @@ let figurBlick = ich.blick;
 let zieltGerade = false;
 let rest = 0;
 const vorher = { x: ich.x, y: ich.y, z: ich.z };
+/** Fadenkreuz-Strahl der Kamera als Höhe über den Füßen an der Figur und Steigung je m waagerecht (für Kopftreffer auf dem Server) */
+/** Fadenkreuz-Strahl für den Server (Höhe an der Figur + Steigung). Nicht aus der Kamera des letzten Bildes, sondern mit
+ *  derselben Rechnung wie kameraSetzen aus dem aktuellen Blick und der aktuellen Position (kein Takt Versatz beim schnellen
+ *  Umsehen); Wackeln und Rückstoß bleiben draußen, sie sollen den Treffer nicht verziehen. */
+function zielStrahl(): { zielA: number; zielS: number } | null {
+  const g = blick.gier, n = blick.neig;
+  const fx = Math.sin(g) * Math.cos(n), fy = Math.cos(g) * Math.cos(n), fz = -Math.sin(n), rx = Math.cos(g), ry = -Math.sin(g);
+  const rechts = THREE.MathUtils.lerp(SCHULTER.rechts, SCHULTER.zielRechts, zielAnteil);
+  const px = ich.x + rx * rechts, py = ich.y + ry * rechts, pz = ich.z + SCHULTER.hoch + SCHULTER.zielHoch * zielAnteil;
+  const cx = px - fx * kamAbstand, cy = py - fy * kamAbstand, cz = pz - fz * kamAbstand + SCHULTER.ueber * (1 - zielAnteil * 0.6);
+  const dx = px + fx * 14 - cx, dy = py + fy * 14 - cy, dz = pz + fz * 14 - cz, hl = Math.hypot(dx, dy);
+  if (hl < 0.05) return null;
+  const s0 = ((ich.x - cx) * dx + (ich.y - cy) * dy) / hl, zielS = dz / hl;
+  return { zielA: Math.round((cz + zielS * s0 - ich.z) * 1000) / 1000, zielS: Math.round(zielS * 1000) / 1000 };
+}
 function festerTakt(s: Steuerung) {
   vorher.x = ich.x; vorher.y = ich.y; vorher.z = ich.z;
   const bauJetzt = bauZeit > 0 ? bauWahl : 0;
@@ -390,6 +418,7 @@ function festerTakt(s: Steuerung) {
   const e: Eingabe_ = { seq: ++seq, vor: s.vor, seit: s.seit, rennen: s.rennen && !s.zielen, springen: s.springen, blick: blick.gier,
     zielen: s.zielen, schuss: s.schiessen, nutzen: s.nutzen, wechseln: s.wechseln && !imVersteck, nachladen: s.nachladen, heilen: s.heilen && !(imVersteck && bauJetzt), lager: s.lager, bauen: bauJetzt || undefined, ...(fern.absicht ?? {}) };
   if (fern.absicht?.blick !== undefined) blick.gier = fern.absicht.blick;
+  if (e.zielen || e.schuss) { const strahl = zielStrahl(); if (strahl) Object.assign(e, strahl); }
   offen.push(e);
   zieltGerade = !!e.zielen;
   if (offen.length > 90) offen.shift();
@@ -431,7 +460,11 @@ function hudZeichnen(dt: number) {
 }
 
 let fpsZeit = 0, fpsZahl = 0, fps = 0, kachelZeit = 0, letzteSteuerung: Steuerung | null = null;
+/** Trefferstopp (Sekunden): Animationen von Figur und Zombies stehen kurz still – Gewicht beim Nahkampftreffer; Spiellogik läuft weiter */
+let trefferStopp = 0;
 function bild(dt: number) {
+  const animDt = trefferStopp > 0 ? 0 : dt;
+  trefferStopp = Math.max(0, trefferStopp - dt);
   const s = eingabe.abholen(dt);
   letzteSteuerung = s;
   blick.gier += s.dreh * (s.zielen ? 0.55 : 1);
@@ -445,9 +478,9 @@ function bild(dt: number) {
   const x = vorher.x + (ich.x - vorher.x) * a, y = vorher.y + (ich.y - vorher.y) * a, z = vorher.z + (ich.z - vorher.z) * a;
   const tempo = Math.hypot(ich.vx, ich.vy);
   figurBlick = zieltGerade ? blick.gier : tempo < 0.4 ? figurBlick : Math.atan2(ich.vx, ich.vy);
-  figur.setzen(x, y, z, figurBlick, tempo, dt, ich.amBoden);
+  figur.setzen(x, y, z, figurBlick, tempo, animDt, ich.amBoden);
   andere.zeichnen(dt);
-  zombies.zeichnen(dt, kamera);
+  zombies.zeichnen(animDt, kamera);
   dinge.zeichnen(dt, ich.x, ich.y);
   moebel.aktualisieren(ich.x, ich.y);
   effekte.zeichnen(dt);
@@ -473,7 +506,7 @@ function bild(dt: number) {
   schattenFolgen();
   kachelZeit -= dt;
   if (kachelZeit <= 0) { stadt.aktualisieren(kamera.position.x, -kamera.position.z); stadt.schilderLicht(); baumbild.aktualisieren(kamera.position.x, -kamera.position.z); raeder.aktualisieren(kamera.position.x, -kamera.position.z); kachelZeit = 0.25; ortAnzeige.textContent = namen.bei(ich.x, ich.y); }
-  renderer.render(szene, kamera);
+  if (verdeckung) verdeckung.zeichnen(); else renderer.render(szene, kamera);
   fpsZeit += dt; fpsZahl++;
   if (fpsZeit > 0.5) {
     fps = Math.round(fpsZahl / fpsZeit); fpsZeit = 0; fpsZahl = 0;
@@ -491,7 +524,7 @@ function schleife() {
   bild(dt);
   if (!params.has('aufnahme')) requestAnimationFrame(schleife);
 }
-addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); kamera.aspect = innerWidth / innerHeight; kamera.updateProjectionMatrix(); });
+addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); verdeckung?.groesse(innerWidth, innerHeight); kamera.aspect = innerWidth / innerHeight; kamera.updateProjectionMatrix(); });
 stadt.aktualisieren(ich.x, ich.y);
 baumbild.aktualisieren(ich.x, ich.y);
 raeder.aktualisieren(ich.x, ich.y);

@@ -13,6 +13,19 @@ const STREIFEN = 7; // Meter sichtbarer Streifen
 const _a = new THREE.Vector3(), _b = new THREE.Vector3();
 const blitzMat = new THREE.SpriteMaterial({ color: 0xffd58a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
 
+/** weiche graue Wolke mit leichter Körnung (die Blitztextur färbte den Rauch orange-braun) */
+function rauchTextur() {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d')!;
+  for (let i = 0; i < 7; i++) {
+    const x = 32 + (Math.random() - 0.5) * 18, y = 32 + (Math.random() - 0.5) * 18, r = 14 + Math.random() * 12;
+    const v = g.createRadialGradient(x, y, 0, x, y, r);
+    v.addColorStop(0, 'rgba(255,255,255,0.75)'); v.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = v; g.fillRect(0, 0, 64, 64);
+  }
+  return new THREE.CanvasTexture(c);
+}
+
 function blitzTextur() {
   const c = document.createElement('canvas'); c.width = c.height = 64;
   const g = c.getContext('2d')!;
@@ -37,25 +50,42 @@ function fleckTextur() {
   return t;
 }
 const FLECKEN = 60;
+const FLECK_HALT = 60, FLECK_WEG = 20;
 
 export class Effekte {
   readonly gruppe = new THREE.Group();
   private spuren: Spur[] = [];
   private spritzer: Spritzer[] = [];
   private blitze: { s: THREE.Sprite; rest: number }[] = [];
+  /** Mündungsrauch: steigt, wächst, verblasst */
+  private rauch: { s: THREE.Sprite; rest: number; v: THREE.Vector3; deck: number }[] = [];
+  /** Hülsen: fliegen rechts weg und fallen */
+  private huelsen: { m: THREE.Mesh; rest: number; v: THREE.Vector3; dreh: THREE.Vector3; boden: number; liegt: boolean }[] = [];
+  /** Geländehöhe (Daten x, y) – damit Hülsen am Aufschlagpunkt liegen statt auf der Fußhöhe des Schützen */
+  hoehe: ((x: number, y: number) => number) | null = null;
+  /** Hülse schlägt auf (Daten x, y; staerke = Aufprallgeschwindigkeit m/s) – für das Klingeln */
+  aufschlag: ((x: number, y: number, staerke: number) => void) | null = null;
+  private rauchMat = new THREE.SpriteMaterial({ color: 0xc4c2be, transparent: true, opacity: 0.35, depthWrite: false });
+  private huelsenGeo = new THREE.CylinderGeometry(0.006, 0.006, 0.03, 6);
+  private huelsenMat = new THREE.MeshStandardMaterial({ color: 0xc8a040, metalness: 0.9, roughness: 0.35 });
   private licht = new THREE.PointLight(0xffc070, 0, 14, 1.6);
   private lichtRest = 0;
   private flecken: THREE.Mesh[] = [];
   private fleckNr = 0;
+  /** Alter und Größe je Fleck: nach FLECK_HALT Sekunden trocknen sie in FLECK_WEG Sekunden ein und verschwinden */
+  private fleckAlter: number[] = [];
+  private fleckGroesse: number[] = [];
   private fleckMat: THREE.MeshStandardMaterial | null = null;
 
   constructor() {
     blitzMat.map = blitzTextur();
+    this.rauchMat.map = rauchTextur();
     this.gruppe.add(this.licht);
   }
 
   /** Datenkoordinaten (x Ost, y Nord, z Höhe) */
-  schuss(von: [number, number, number], bis: [number, number, number], stark = 1) {
+  /** boden = Fußhöhe des Schützen (Daten-z), dort bleiben die Hülsen liegen */
+  schuss(von: [number, number, number], bis: [number, number, number], stark = 1, boden = von[2] - 1.0) {
     this.streifen(von, bis, 0.09, 0.9);
     const s = new THREE.Sprite(blitzMat);
     s.position.set(von[0], von[2], -von[1]);
@@ -65,6 +95,27 @@ export class Effekte {
     this.licht.position.copy(s.position);
     this.licht.intensity = 14 * stark;
     this.lichtRest = 0.06;
+    // Rauch: drei weiche Wolken an der Mündung, die erste schießt in Schussrichtung vor und bremst ab (Pistole war kaum zu sehen)
+    const p = s.position, dx = bis[0] - von[0], dy = bis[2] - von[2], dz = -(bis[1] - von[1]), dl = Math.hypot(dx, dy, dz) || 1;
+    for (let i = 0; i < 3 && this.rauch.length < 45; i++) {
+      const r = new THREE.Sprite(this.rauchMat.clone());
+      r.position.set(p.x + (Math.random() - 0.5) * 0.08, p.y + (Math.random() - 0.5) * 0.05, p.z + (Math.random() - 0.5) * 0.08);
+      r.scale.setScalar(0.24 * stark);
+      this.gruppe.add(r);
+      const vor = i === 0 ? 2.4 : 0.5;
+      this.rauch.push({ s: r, rest: 1.2 + Math.random() * 0.5, deck: Math.min(0.65, 0.5 * stark), v: new THREE.Vector3((dx / dl) * vor + (Math.random() - 0.5) * 0.2, 0.3 + Math.random() * 0.2 + (dy / dl) * vor, (dz / dl) * vor + (Math.random() - 0.5) * 0.2) });
+    }
+    // Hülse nach rechts (vom Schuss aus gesehen) mit etwas Schwung nach oben
+    if (this.huelsen.length < 30) {
+      const dx = bis[0] - von[0], dy = bis[1] - von[1], l = Math.hypot(dx, dy) || 1;
+      const rx = dy / l, ry = -dx / l; // rechts in Daten
+      const h = new THREE.Mesh(this.huelsenGeo, this.huelsenMat);
+      h.position.set(p.x + rx * 0.05, p.y, p.z - ry * 0.05);
+      h.castShadow = false;
+      this.gruppe.add(h);
+      this.huelsen.push({ m: h, rest: 0.9, v: new THREE.Vector3(rx * (1.6 + Math.random()), 1.4 + Math.random() * 0.6, -ry * (1.6 + Math.random())),
+        dreh: new THREE.Vector3(Math.random() * 20, Math.random() * 20, Math.random() * 20), boden: boden + 0.01, liegt: false });
+    }
   }
 
   /** nur Leuchtspur (Schrotgarbe: weitere Kugeln neben der Hauptspur) */
@@ -110,24 +161,66 @@ export class Effekte {
 
   /** Blutfleck am Boden (Datenkoordinaten, boden = Geländehöhe); die ältesten werden wiederverwendet */
   fleck(x: number, y: number, boden: number, groesse = 1) {
-    if (!this.fleckMat) this.fleckMat = new THREE.MeshStandardMaterial({ map: fleckTextur(), transparent: true, depthWrite: false, roughness: 0.35, polygonOffset: true, polygonOffsetFactor: -2 });
+    if (!this.fleckMat) this.fleckMat = new THREE.MeshStandardMaterial({ map: fleckTextur(), transparent: true, depthWrite: false, roughness: 0.8, // 0,35 glänzte in der Sonne 4,3 weiß
+      polygonOffset: true, polygonOffsetFactor: -2 });
     let m = this.flecken[this.fleckNr % FLECKEN];
     if (!m) {
       const g = new THREE.PlaneGeometry(1, 1); g.rotateX(-Math.PI / 2);
       m = new THREE.Mesh(g, this.fleckMat); m.renderOrder = 1;
       this.flecken.push(m); this.gruppe.add(m);
     }
+    const i = this.fleckNr % FLECKEN;
     this.fleckNr++;
     m.position.set(x, boden + 0.03, -y);
     m.rotation.y = Math.random() * Math.PI * 2;
-    m.scale.setScalar((0.6 + Math.random() * 0.6) * groesse);
+    this.fleckGroesse[i] = (0.6 + Math.random() * 0.6) * groesse;
+    this.fleckAlter[i] = 0;
+    m.scale.setScalar(this.fleckGroesse[i]);
+    m.visible = true;
   }
 
   zeichnen(dt: number) {
+    for (let i = 0; i < this.flecken.length; i++) {
+      const m = this.flecken[i];
+      if (!m.visible) continue;
+      const a = (this.fleckAlter[i] += dt);
+      if (a <= FLECK_HALT) continue;
+      const k = 1 - (a - FLECK_HALT) / FLECK_WEG;
+      if (k <= 0) { m.visible = false; continue; }
+      m.scale.setScalar(this.fleckGroesse[i] * (0.35 + 0.65 * k));
+    }
     for (let i = this.spuren.length - 1; i >= 0; i--) {
       const s = this.spuren[i]; s.rest -= dt;
       if (s.rest <= 0) { this.gruppe.remove(s.linie); (s.linie.material as THREE.Material).dispose(); this.spuren.splice(i, 1); continue; }
       this.streifenSetzen(s);
+    }
+    for (let i = this.rauch.length - 1; i >= 0; i--) {
+      const r = this.rauch[i]; r.rest -= dt;
+      if (r.rest <= 0) { this.gruppe.remove(r.s); (r.s.material as THREE.Material).dispose(); this.rauch.splice(i, 1); continue; }
+      r.s.position.addScaledVector(r.v, dt);
+      const brems = Math.max(0, 1 - dt * 3); r.v.x *= brems; r.v.z *= brems; r.v.y = r.v.y * brems + 0.35 * (1 - brems); // vorn abbremsen, dann aufsteigen
+      r.s.scale.setScalar(r.s.scale.x + dt * 0.8);
+      (r.s.material as THREE.SpriteMaterial).opacity = Math.min(r.deck, r.rest * 0.35);
+    }
+    for (let i = this.huelsen.length - 1; i >= 0; i--) {
+      const h = this.huelsen[i]; h.rest -= dt * 0.4; // liegen ~2 s
+      if (h.rest <= 0) { this.gruppe.remove(h.m); this.huelsen.splice(i, 1); continue; }
+      if (!h.liegt) h.v.y -= 9.8 * dt;
+      h.m.position.addScaledVector(h.v, dt);
+      // Boden am Ort der Hülse (Treppe/Kante: Gelände dort, sonst Fußhöhe des Schützen), höchstens 0,5 m über der Fußhöhe
+      const b = this.hoehe ? Math.min(h.boden + 0.5, Math.max(h.boden - 3, this.hoehe(h.m.position.x, -h.m.position.z) + 0.01)) : h.boden;
+      if (!h.liegt && h.m.position.y < b) {
+        h.m.position.y = b;
+        this.aufschlag?.(h.m.position.x, -h.m.position.z, Math.abs(h.v.y));
+        if (Math.abs(h.v.y) > 1.2) { h.v.y = -h.v.y * 0.3; h.v.x *= 0.55; h.v.z *= 0.55; h.dreh.multiplyScalar(0.6); } // einmal aufspringen
+        else { h.liegt = true; h.v.y = 0; h.m.rotation.set(Math.PI / 2, 0, Math.atan2(h.v.x, -h.v.z)); h.dreh.set(0, 0, 0); } // flach hinlegen, ausrollen
+      }
+      if (h.liegt) {
+        h.m.position.y = b;
+        const sp = Math.hypot(h.v.x, h.v.z), brems = Math.max(0, sp - 2.2 * dt);
+        if (sp > 0) { h.v.x *= brems / sp; h.v.z *= brems / sp; }
+        h.m.rotateY(sp * dt / 0.006); // rollt um die eigene Achse
+      } else { h.m.rotation.x += h.dreh.x * dt; h.m.rotation.y += h.dreh.y * dt; h.m.rotation.z += h.dreh.z * dt; }
     }
     for (let i = this.blitze.length - 1; i >= 0; i--) {
       const b = this.blitze[i]; b.rest -= dt;

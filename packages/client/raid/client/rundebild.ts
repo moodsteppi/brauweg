@@ -56,7 +56,7 @@ export class Rundebild {
   /** zusätzliche Häuschen auf der Karte (Verstecke) */
   marken: { x: number; y: number; farbe: string; text: string }[] = [];
 
-  constructor(readonly info: RundeInfo, private licht: Licht, wege: Wegenetz, private hoehe: (x: number, y: number) => number, handy: boolean) {
+  constructor(readonly info: RundeInfo, private licht: Licht, wege: Wegenetz, private hoehe: (x: number, y: number) => number, private handy: boolean) {
     this.runde = new Runde(info.tempo, info.kern, info.ausgaenge, 1);
     // Nebelkörper je Zelle (nur sichtbar, wenn verseucht)
     const geo = new THREE.BoxGeometry(ZELLE, 40, ZELLE, 1, 1, 1);
@@ -193,8 +193,14 @@ export class Rundebild {
     (this.sterne.material as THREE.PointsMaterial).opacity = Math.max(0, (d - 0.5) * 2);
     this.sterne.position.set(ix, 0, -iy);
     L.sonne.intensity = THREE.MathUtils.lerp(4.3, 0.22, d);
+    // 11.12.: Handy nachts – Mondschatten nur im Nahbereich (±45 statt ±90 m): der Schattenpass kostete nachts ~0,7 Mio. Dreiecke,
+    // ferne Mondschatten sieht man nicht. Nur Kameragrenzen, kein castShadow-Wechsel (der würde alle Shader neu übersetzen)
+    if (this.handy) {
+      const sc = L.sonne.shadow.camera, ziel = d > 0.75 ? 45 : 90;
+      if (sc.right !== ziel) { sc.left = sc.bottom = -ziel; sc.right = sc.top = ziel; sc.updateProjectionMatrix(); }
+    }
     L.sonne.color.setHex(d > 0.5 ? 0x9fb4ff : 0xffeccc).lerp(new THREE.Color(0xff9a5a), Math.max(0, 1 - Math.abs(d - 0.45) * 3) * 0.6);
-    L.hemi.intensity = THREE.MathUtils.lerp(0.44, 0.08, d);
+    L.hemi.intensity = THREE.MathUtils.lerp(0.8, 0.08, d);
     L.renderer.toneMappingExposure = THREE.MathUtils.lerp(0.56, 0.62, d);
     L.himmel.rayleigh.value = THREE.MathUtils.lerp(1.4, 0.15, d);
     L.himmel.turbidity.value = THREE.MathUtils.lerp(6, 1, d);

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as skelettKlon } from 'three/addons/utils/SkeletonUtils.js';
 import { ARTEN, DINGE, type Art } from '../../../raid-kern/src/kampf.ts';
-import { modellFuer } from './dinge.ts';
+import { waffeGebacken, waffeTripo } from './dinge.ts';
 
 const lader = new GLTFLoader();
 const cache = new Map<string, Promise<THREE.Object3D>>();
@@ -18,9 +18,37 @@ function laden(skin: string) {
     m.scale.setScalar(s);
     m.position.y = -box.min.y * s;
     m.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    m.userData.armFarbe = flossenFarbe(m);
     return m;
   }));
   return cache.get(skin)!;
+}
+
+/** Farbe der rechten Flosse/des Arms aus der Textur: die 60 äußersten Punkte (−x) auf Höhe 0,5–0,8 m, das obere Viertel nach Helligkeit
+ *  (Mittelwert und Median machten die gefleckte Kuh grau; Flecken sind die Ausnahme, nicht der Grundton) */
+function flossenFarbe(m: THREE.Object3D) {
+  m.updateMatrixWorld(true);
+  const v = new THREE.Vector3(), kand: { x: number; mesh: THREE.Mesh; i: number }[] = [];
+  m.traverse((o) => {
+    const mesh = o as THREE.Mesh; if (!mesh.isMesh) return;
+    const p = mesh.geometry.attributes.position;
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(mesh.matrixWorld); if (v.y > 0.5 && v.y < 0.8) kand.push({ x: v.x, mesh, i }); }
+  });
+  kand.sort((a, b) => a.x - b.x);
+  const farben: THREE.Color[] = [];
+  const leinwand = document.createElement('canvas'), ctx = leinwand.getContext('2d', { willReadFrequently: true });
+  for (const k of kand.slice(0, 60)) {
+    const mat = k.mesh.material as THREE.MeshStandardMaterial, uv = k.mesh.geometry.attributes.uv, bild = mat.map?.image as CanvasImageSource & { width: number; height: number } | undefined;
+    let c = mat.color.clone();
+    if (bild && uv && ctx) {
+      if (leinwand.width !== bild.width) { leinwand.width = bild.width; leinwand.height = bild.height; ctx.drawImage(bild, 0, 0); }
+      const px = ctx.getImageData(Math.min(bild.width - 1, Math.max(0, Math.floor(uv.getX(k.i) * bild.width))), Math.min(bild.height - 1, Math.max(0, Math.floor(uv.getY(k.i) * bild.height))), 1, 1).data;
+      c = new THREE.Color().setRGB(px[0] / 255, px[1] / 255, px[2] / 255, THREE.SRGBColorSpace).multiply(mat.color);
+    }
+    farben.push(c);
+  }
+  farben.sort((a, b) => a.r + a.g + a.b - (b.r + b.g + b.b));
+  return farben.length ? farben[Math.floor(farben.length * 0.75)].multiplyScalar(0.85) : new THREE.Color(0.2, 0.2, 0.25); // 0,85: Textur hat eingebackene Schattierung, der glatte Arm wirkte sonst heller als der Körper
 }
 
 export class Figur {
@@ -32,17 +60,72 @@ export class Figur {
 
   /** Waffe in der rechten Flosse */
   private hand = new THREE.Group();
+  /** Arm von der Schulter zur Hand (die Modelle haben kein Armskelett): nur beim Zielen und Schlagen sichtbar,
+   *  damit die Waffe nicht frei neben dem Kopf schwebt; Farbe aus der Flossentextur des Skins */
+  private arm = new THREE.Group();
+  /** zweiter Arm (linke Flosse) zum Vorderschaft bzw. an den Pistolengriff – 12.12. Nacht, Robin: Waffen „fliegen vor den Charakteren“ */
+  private arm2 = new THREE.Group();
+  private armMat = new THREE.MeshStandardMaterial({ color: 0x333344, roughness: 0.85 });
   private waffeArt: Art = 'faust';
   private schlag = 0;
   /** Treffer-Zucken: 0..1, klingt in ~0,3 s ab */
   private zuck = 0;
   private zielt = 0;
   liegt = false;
+  /** Uniforms der Flossen-Drehung (alle Teilmeshes dieser Figur teilen sie) */
+  private flosse = { uHeb: { value: 0 }, uKoerper: { value: new THREE.Matrix4() }, uKoerperInv: { value: new THREE.Matrix4() }, uArmDreh: { value: new THREE.Matrix4() }, uHeb2: { value: 0 }, uArmDreh2: { value: new THREE.Matrix4() } };
+  private heb = 0;
+  private heb2 = 0;
+  /** 12.12. Nacht (Robin: Waffen sehen simpel aus; Machetenhieb aus der Spielkamera kaum zu sehen – der eigentliche Hieb dauert
+   *  ~0,07 s, zwei Bilder): helle Wischspur entlang der Klinge über die letzten 0,14 s, blendet aus, nur Machete */
+  private spurPunkte: { b: THREE.Vector3; s: THREE.Vector3; alter: number }[] = [];
+  private spurGeo = new THREE.BufferGeometry();
+  private spur = new THREE.Mesh(this.spurGeo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
 
   constructor(skin = 'kuh') {
     this.wurzel.add(this.koerper);
     this.koerper.add(this.hand);
-    laden(skin).then((m) => { this.koerper.add(skelettKlon(m)); this.geladen = true; });
+    const SN = 16;
+    this.spurGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(SN * 2 * 3), 3));
+    this.spurGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(SN * 2 * 4), 4));
+    const si: number[] = []; for (let i = 0; i < SN - 1; i++) si.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+    this.spurGeo.setIndex(si);
+    this.spur.frustumCulled = false; this.spur.visible = false; this.spur.renderOrder = 5;
+    this.wurzel.add(this.spur);
+    const roehre = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 1, 10, 1, true).translate(0, 0.5, 0), this.armMat);
+    const faust = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), this.armMat);
+    roehre.castShadow = faust.castShadow = true; roehre.name = 'roehre'; faust.name = 'faust';
+    this.arm.add(roehre, faust); this.arm.visible = false; this.koerper.add(this.arm);
+    const roehre2 = roehre.clone(), faust2 = faust.clone();
+    this.arm2.add(roehre2, faust2); this.arm2.visible = false; this.koerper.add(this.arm2);
+    laden(skin).then((m) => {
+      const k = skelettKlon(m);
+      // Flosse als Pseudo-Knochen: Punkte rechts außen unterhalb der Schulter (Körperraum x < −0,34, y < 0,8) drehen beim Zielen/
+      // Schlagen um die Schulter in Armrichtung – sonst hängt die Modellflosse weiter herab und man sieht drei Arme (11.12.)
+      k.traverse((o) => {
+        const me = o as THREE.Mesh; if (!me.isMesh) return;
+        const mat = (me.material as THREE.MeshStandardMaterial).clone();
+        const heben = (sh: THREE.WebGLProgramParametersWithUniforms) => {
+          Object.assign(sh.uniforms, this.flosse);
+          sh.vertexShader = 'uniform float uHeb; uniform mat4 uKoerper; uniform mat4 uKoerperInv; uniform mat4 uArmDreh; uniform float uHeb2; uniform mat4 uArmDreh2;' + String.fromCharCode(10) + sh.vertexShader.replace('#include <skinning_vertex>', `#include <skinning_vertex>
+          if (uHeb > 0.0 || uHeb2 > 0.0) {
+            vec4 fk = uKoerperInv * modelMatrix * vec4(transformed, 1.0);
+            float fy = smoothstep(0.3, 0.38, fk.y) * (1.0 - smoothstep(0.72, 0.84, fk.y)); // nicht die Füße
+            float wf = uHeb * smoothstep(-0.32, -0.42, fk.x) * fy;
+            float wf2 = uHeb2 * smoothstep(0.32, 0.42, fk.x) * fy; // linke Flosse (12.12.)
+            if (wf > 0.0) { fk = mix(fk, uArmDreh * fk, wf); transformed = (inverse(modelMatrix) * uKoerper * fk).xyz; }
+            else if (wf2 > 0.0) { fk = mix(fk, uArmDreh2 * fk, wf2); transformed = (inverse(modelMatrix) * uKoerper * fk).xyz; }
+          }`);
+        };
+        mat.onBeforeCompile = heben;
+        me.material = mat;
+        // Schatten mit derselben Drehung (sonst wirft die Flosse weiter einen hängenden Schatten)
+        const tiefe = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+        tiefe.onBeforeCompile = heben;
+        me.customDepthMaterial = tiefe;
+      });
+      this.koerper.add(k); this.armMat.color.copy(m.userData.armFarbe); this.geladen = true;
+    });
   }
 
   /** Waffe nach Art-Nummer (aus den Zustandsbits) */
@@ -50,8 +133,33 @@ export class Figur {
     const art = ARTEN[nr] ?? 'faust';
     if (art === this.waffeArt) return;
     this.waffeArt = art;
-    this.hand.clear();
-    if (art !== 'faust') { const m = modellFuer(art); m.scale.setScalar(1.6); this.hand.add(m); }
+    this.hand.clear(); this.muendungL = null;
+    if (art !== 'faust') {
+      this.hand.add(waffeGebacken(art, 1.6)); this.muendungMessen();
+      // Tripo-Modell (falls vorhanden) ersetzt die gebaute Waffe, sobald es geladen ist – nur wenn die Figur sie noch hält
+      void waffeTripo(art, 1.6).then((w) => { if (w && this.waffeArt === art) { this.hand.clear(); this.hand.add(w); this.muendungMessen(); } });
+    }
+  }
+  /** 12.12.: Mündung im Raum der Hand = Vorderkante (größtes z) der Waffen-Box, etwas über der Mitte (Lauf liegt oben) */
+  private muendungL: THREE.Vector3 | null = null;
+  private muendungMessen() {
+    const box = new THREE.Box3(), inv = new THREE.Matrix4();
+    this.hand.updateWorldMatrix(true, true); inv.copy(this.hand.matrixWorld).invert();
+    this.hand.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      const g = o.geometry as THREE.BufferGeometry; if (!g.boundingBox) g.computeBoundingBox();
+      box.union(g.boundingBox!.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)));
+    });
+    if (box.isEmpty()) return;
+    const c = box.getCenter(new THREE.Vector3()), gr = box.getSize(new THREE.Vector3());
+    this.muendungL = new THREE.Vector3(c.x, c.y + gr.y * 0.2, box.max.z);
+  }
+  /** Mündung in Spielkoordinaten (x Ost, y Nord, z Höhe) oder null (keine Feuerwaffe/noch nicht gemessen) */
+  muendung(): [number, number, number] | null {
+    if (!this.muendungL) return null;
+    this.hand.updateWorldMatrix(true, false);
+    const v = this.muendungL.clone().applyMatrix4(this.hand.matrixWorld);
+    return [v.x, -v.z, v.y];
   }
   schlagen() { this.schlag = 0.28; }
   /** Rückstoß beim Schuss */
@@ -61,6 +169,30 @@ export class Figur {
   /** x Ost, y Nord, z Höhe; blick 0 = Norden; tempo in m/s */
   /** gebissen/getroffen: kurz nach hinten zucken und einsacken */
   zucken() { this.zuck = 1; }
+
+  private spurAktualisieren(dt: number) {
+    const LEBEN = 0.14, SN = 16;
+    for (const q of this.spurPunkte) q.alter += dt;
+    this.spurPunkte = this.spurPunkte.filter((q) => q.alter < LEBEN);
+    if (this.waffeArt === 'machete' && this.schlag > 0 && !this.liegt) {
+      this.wurzel.updateMatrixWorld(true);
+      const zuW = (zz: number) => this.wurzel.worldToLocal(this.hand.localToWorld(new THREE.Vector3(0, 0, zz)));
+      this.spurPunkte.unshift({ b: zuW(0.3), s: zuW(0.92), alter: 0 });
+      if (this.spurPunkte.length > SN) this.spurPunkte.length = SN;
+    }
+    const n = this.spurPunkte.length;
+    this.spur.visible = n >= 2;
+    if (n < 2) return;
+    const pos = this.spurGeo.getAttribute('position') as THREE.BufferAttribute, col = this.spurGeo.getAttribute('color') as THREE.BufferAttribute;
+    for (let i = 0; i < SN; i++) {
+      const q = this.spurPunkte[Math.min(i, n - 1)];
+      // weiche Vorderkante (sonst stand die neueste Klingenlage als harter weißer Stab im Bild), Maximum kurz dahinter
+      const a = i < n ? 0.75 * (1 - q.alter / LEBEN) * Math.sin(Math.PI * Math.min(1, (i + 0.35) / n)) : 0;
+      pos.setXYZ(i * 2, q.b.x, q.b.y, q.b.z); pos.setXYZ(i * 2 + 1, q.s.x, q.s.y, q.s.z);
+      col.setXYZW(i * 2, 0.5 * a, 0.55 * a, 0.6 * a, 0.0); col.setXYZW(i * 2 + 1, 0.95 * a, 0.97 * a, 1.0 * a, a);
+    }
+    pos.needsUpdate = true; col.needsUpdate = true;
+  }
 
   setzen(x: number, y: number, z: number, blick: number, tempo: number, dt: number, amBoden: boolean) {
     this.wurzel.position.set(x, z, -y);
@@ -79,17 +211,34 @@ export class Figur {
     const zt = this.zielt;
     // Zielen mit Fernwaffe: Arm gestreckt nach vorn auf Augenhöhe, damit die Waffe neben dem Kopf zu sehen ist
     const zf = fern ? zt : 0;
-    this.hand.position.set(-0.52 + zt * 0.16 - zf * 0.12, 0.68 + zt * 0.22 + zf * 0.2 + (fern ? 0 : 0.05), 0.12 + zt * 0.3 + zf * 0.35);
-    this.hand.rotation.set(zt ? 0 : fern ? 0.5 : -0.6, zt ? 0.04 : 0, 0);
+    // 12.12. Nacht (Robin: Waffen fliegen vor den Figuren): in Ruhe sitzt der Griff an der Spitze der hängenden Flosse
+    // (Messung flossen.cjs ~(−0,55 | 0,42)), Lauf/Klinge schräg nach vorn unten; vorher 0,3 m darüber frei neben dem Bauch.
+    // Zielen: Langwaffe mit dem Kolben an der Schulter, etwas tiefer und näher am Körper; die linke Flosse fasst nach (arm2)
+    const lang = this.waffeArt === 'schrot' || this.waffeArt === 'gewehr';
+    const ruhe = { x: -0.56, y: 0.44, z: 0.1, rx: lang ? -0.38 : fern ? 1.05 : 0.95 }; // Langwaffe in Ruhe schräg nach vorn oben (sonst steckt der Lauf im Pflaster)
+    const ziel = fern ? { x: lang ? -0.5 : -0.56, y: lang ? 1.0 : 1.02, z: lang ? 0.45 : 0.62 } : { x: -0.36, y: 0.9, z: 0.42 }; // x so weit rechts, dass die Waffe aus der Schulterkamera neben dem Kopf bleibt
+    this.hand.position.set(ruhe.x + (ziel.x - ruhe.x) * zt, ruhe.y + (ziel.y - ruhe.y) * zt, ruhe.z + (ziel.z - ruhe.z) * zt);
+    this.hand.rotation.set(ruhe.rx * (1 - zt), zt ? 0.04 : 0, 0);
+    this.koerper.rotation.y = 0;
     if (this.schlag > 0) {
-      const k = this.schlag / 0.28;
-      this.hand.rotation.x = -1.6 + (1 - k) * 2.4;
-      this.hand.position.z += Math.sin(k * Math.PI) * 0.25;
+      // Schwung in drei Abschnitten: ausholen (Waffe quer vor die linke Schulter, Oberkörper dreht ein), schnell flach nach
+      // rechts vorn durchziehen (Oberkörper dreht mit und lehnt sich hinein), dann zurück in die Ruhelage
+      const p = 1 - this.schlag / 0.28;
+      const R = { rx: this.hand.rotation.x, rz: 0, x: this.hand.position.x, y: this.hand.position.y, z: this.hand.position.z, tw: 0, le: 0 };
+      const A = { rx: -1.9, rz: -0.9, x: 0.12, y: 0.98, z: 0.1, tw: 0.45, le: -0.04 };
+      const S = { rx: 0.05, rz: 1.35, x: -0.95, y: 1.2, z: 0.8, tw: -0.5, le: 0.12 }; // Rückhand nach rechts vorn: endet aus der Spielkamera rechts vom Kopf beim Fadenkreuz
+      const mix = (u: typeof R, v: typeof R, t: number) => ({ rx: u.rx + (v.rx - u.rx) * t, rz: u.rz + (v.rz - u.rz) * t, x: u.x + (v.x - u.x) * t, y: u.y + (v.y - u.y) * t, z: u.z + (v.z - u.z) * t, tw: u.tw + (v.tw - u.tw) * t, le: u.le + (v.le - u.le) * t });
+      const q = p < 0.3 ? mix(R, A, Math.sin((p / 0.3) * Math.PI / 2)) : p < 0.55 ? mix(A, S, 1 - (1 - (p - 0.3) / 0.25) ** 3) : mix(S, R, ((p - 0.55) / 0.45) ** 2 * (3 - 2 * ((p - 0.55) / 0.45)));
+      this.hand.rotation.set(q.rx, 0, q.rz);
+      this.hand.position.set(q.x, q.y, q.z);
+      this.koerper.rotation.y = q.tw;
+      this.koerper.rotation.x += q.le;
       this.schlag -= dt;
     } else if (this.schlag < 0) {
       this.hand.rotation.x = -0.25; this.hand.position.z -= 0.05;
       this.schlag = Math.min(0, this.schlag + dt);
     }
+    this.spurAktualisieren(dt);
     if (this.zuck > 0) {
       const k = Math.sin(this.zuck * Math.PI) * (this.zuck > 0.5 ? 1 : this.zuck * 2);
       this.koerper.rotation.x -= 0.32 * k;
@@ -99,5 +248,51 @@ export class Figur {
     }
     // erledigt: umkippen
     this.koerper.rotation.x = this.liegt ? -1.45 : this.koerper.rotation.x;
+    // Arm: Röhre von der Schulter (im Körper) bis zur Hand, Kugel um den Griff
+    const zeigen = !this.liegt && this.waffeArt !== 'faust' && (zt > 0.5 || this.schlag > 0);
+    this.arm.visible = zeigen;
+    // Modellflosse mitdrehen: Ruherichtung Schulter → Flossenspitze (Messung flossen.cjs: Spitze bei ~(−0,55 | 0,42)) auf Schulter → Hand
+    this.heb += ((zeigen ? 1 : 0) - this.heb) * Math.min(1, dt * 14);
+    this.flosse.uHeb.value = this.heb;
+    if (this.heb > 0.001) {
+      const h = this.hand.position, ziel = new THREE.Vector3(h.x - FLOSSE_DREH.x, h.y - FLOSSE_DREH.y, h.z - FLOSSE_DREH.z).normalize();
+      const q = new THREE.Quaternion().setFromUnitVectors(FLOSSE_RUHE, ziel);
+      const m = this.flosse.uArmDreh.value.makeTranslation(FLOSSE_DREH.x, FLOSSE_DREH.y, FLOSSE_DREH.z);
+      m.multiply(new THREE.Matrix4().makeRotationFromQuaternion(q)).multiply(new THREE.Matrix4().makeTranslation(-FLOSSE_DREH.x, -FLOSSE_DREH.y, -FLOSSE_DREH.z));
+      this.koerper.updateMatrixWorld(true);
+      this.flosse.uKoerper.value.copy(this.koerper.matrixWorld); this.flosse.uKoerperInv.value.copy(this.koerper.matrixWorld).invert();
+    }
+    // linke Flosse: beim Zielen mit Fernwaffe an den Vorderschaft (Langwaffe) bzw. als zweite Hand an den Pistolengriff
+    const zeigen2 = !this.liegt && fern && zt > 0.5 && this.schlag >= 0;
+    this.arm2.visible = zeigen2;
+    this.heb2 += ((zeigen2 ? 1 : 0) - this.heb2) * Math.min(1, dt * 14);
+    this.flosse.uHeb2.value = this.heb2;
+    const h2 = new THREE.Vector3(lang ? 0.0 : 0.03, lang ? -0.02 : -0.04, lang ? (this.waffeArt === 'gewehr' ? 0.5 : 0.42) : 0.0);
+    this.hand.updateMatrix(); h2.applyMatrix4(this.hand.matrix);
+    if (this.heb2 > 0.001) {
+      const ziel = new THREE.Vector3(h2.x - FLOSSE_DREH2.x, h2.y - FLOSSE_DREH2.y, h2.z - FLOSSE_DREH2.z).normalize();
+      const q = new THREE.Quaternion().setFromUnitVectors(FLOSSE_RUHE2, ziel);
+      const m = this.flosse.uArmDreh2.value.makeTranslation(FLOSSE_DREH2.x, FLOSSE_DREH2.y, FLOSSE_DREH2.z);
+      m.multiply(new THREE.Matrix4().makeRotationFromQuaternion(q)).multiply(new THREE.Matrix4().makeTranslation(-FLOSSE_DREH2.x, -FLOSSE_DREH2.y, -FLOSSE_DREH2.z));
+      this.koerper.updateMatrixWorld(true);
+      this.flosse.uKoerper.value.copy(this.koerper.matrixWorld); this.flosse.uKoerperInv.value.copy(this.koerper.matrixWorld).invert();
+    }
+    if (zeigen2) {
+      const s2 = SCHULTERPUNKT2, dx = h2.x - s2.x, dy = h2.y - s2.y, dz = h2.z - s2.z, l = Math.hypot(dx, dy, dz) || 1;
+      const [roehre2, faust2] = this.arm2.children;
+      roehre2.position.copy(s2); roehre2.scale.set(1, l, 1);
+      roehre2.quaternion.setFromUnitVectors(OBEN, new THREE.Vector3(dx / l, dy / l, dz / l));
+      faust2.position.copy(h2);
+    }
+    if (zeigen) {
+      const schulter = SCHULTERPUNKT, h = this.hand.position, dx = h.x - schulter.x, dy = h.y - schulter.y, dz = h.z - schulter.z, l = Math.hypot(dx, dy, dz) || 1;
+      const roehre = this.arm.getObjectByName('roehre')!, faust = this.arm.getObjectByName('faust')!;
+      roehre.position.copy(schulter); roehre.scale.set(1, l, 1);
+      roehre.quaternion.setFromUnitVectors(OBEN, new THREE.Vector3(dx / l, dy / l, dz / l));
+      faust.position.copy(h);
+    }
   }
 }
+const SCHULTERPUNKT = new THREE.Vector3(-0.3, 0.9, 0.04), OBEN = new THREE.Vector3(0, 1, 0);
+const FLOSSE_DREH = new THREE.Vector3(-0.36, 0.74, 0), FLOSSE_RUHE = new THREE.Vector3(-0.19, -0.32, 0).normalize();
+const SCHULTERPUNKT2 = new THREE.Vector3(0.3, 0.9, 0.04), FLOSSE_DREH2 = new THREE.Vector3(0.36, 0.74, 0), FLOSSE_RUHE2 = new THREE.Vector3(0.19, -0.32, 0).normalize();

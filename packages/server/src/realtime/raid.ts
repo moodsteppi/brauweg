@@ -33,7 +33,7 @@ export class RaidGateway {
   private welt: Welt | null = null;
   private raum: Raum | null = null;
   private readonly verbindungen = new Map<WebSocket, number>();
-  private readonly wer = new Map<WebSocket, { name: string; skin: string }>();
+  private readonly wer = new Map<WebSocket, { name: string; skin: string; gruppe?: string }>();
   private readonly jeIp = new Map<string, number>();
   private naechster = 0;
   private laeuft: ReturnType<typeof setTimeout> | null = null;
@@ -113,11 +113,13 @@ export class RaidGateway {
         if (!this.raum) this.raum = this.neuerRaum();
         const raum = this.raum;
         const vorher = new Set(raum.teilnehmer.keys());
-        const t = raum.beitreten(String(n.name ?? '').slice(0, 20) || 'Bro', String(n.skin ?? 'kuh'));
+        // Gruppe aus der Broweg-Lobby (/raid/?gruppe=…): alle mit derselben Kennung im selben Team
+        const gruppe = typeof n.gruppe === 'string' && n.gruppe ? n.gruppe.slice(0, 40) : undefined;
+        const t = raum.beitreten(String(n.name ?? '').slice(0, 20) || 'Bro', String(n.skin ?? 'kuh'), false, gruppe);
         if (!t) { ws.close(4000, 'voll'); return; }
         for (const id of vorher) if (!raum.teilnehmer.has(id)) this.anAlle({ t: 'weg', id });
         this.verbindungen.set(ws, t.id);
-        this.wer.set(ws, { name: t.name, skin: t.skin });
+        this.wer.set(ws, { name: t.name, skin: t.skin, gruppe });
         this.senden(ws, { t: 'willkommen', id: t.id, team: t.team, modus: raum.modus, spieler: raum.steckbriefe(), dinge: raum.dingZeilen(), runde: raum.rundeInfo() });
         this.anAlle({ t: 'dazu', s: { id: t.id, name: t.name, skin: t.skin, team: t.team, bot: false } });
         this.starten();
@@ -146,7 +148,7 @@ export class RaidGateway {
   private neueRunde(): void {
     const raum = (this.raum = this.neuerRaum());
     for (const [ws, info] of this.wer) {
-      const t = raum.beitreten(info.name, info.skin);
+      const t = raum.beitreten(info.name, info.skin, false, info.gruppe);
       if (t) this.verbindungen.set(ws, t.id);
     }
     raum.auffuellen();

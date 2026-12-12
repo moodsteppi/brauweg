@@ -12,6 +12,8 @@ export const SKINS = ['kuh', 'basis', 'astronaut', 'lebkuchen', 'rennfahrer', 'w
 
 export interface Eingabe extends Absicht {
   seq: number; zielen?: boolean; schuss?: boolean;
+  /** Fadenkreuz-Strahl (nur Menschen, beim Zielen/Schießen): Höhe über den Füßen an der Figur in m und Steigung je m waagerecht – für Kopftreffer */
+  zielA?: number; zielS?: number;
   nutzen?: boolean; wechseln?: boolean; nachladen?: boolean; heilen?: boolean;
   /** Versteck: alles aus dem Lager holen */
   lager?: boolean;
@@ -20,14 +22,16 @@ export interface Eingabe extends Absicht {
 }
 
 export type AnServer =
-  | { t: 'hallo'; name: string; skin: string; modus: Modus }
+  /** gruppe: Kennung der Broweg-Gruppe (Lobby) – alle mit derselben Kennung kommen ins selbe Team (12.12.) */
+  | { t: 'hallo'; name: string; skin: string; modus: Modus; gruppe?: string }
   | { t: 'ein'; e: Eingabe[] };
 
 /** Spieler im Schnappschuss: id, x, y, z, blick, vx, vy, vz, zustand-bits, leben.
  *  Bits: 1 am Boden, 2 zielt, 4 heilt, 8 lädt nach, 16 tot; Waffe in der Hand = bits >> 8 (Art-Nr.) */
 export type SpielerZeile = [number, number, number, number, number, number, number, number, number, number];
 /** Zombie im Schnappschuss: id, x, y, z, blick, tempo, zustand */
-export type ZombieZeile = [number, number, number, number, number, number, number];
+/** id, x, y, z, blick, tempo, zustand, art (Index in ZOMBIE_ARTEN, 12.12.) */
+export type ZombieZeile = [number, number, number, number, number, number, number, number];
 
 export interface Steckbrief { id: number; name: string; skin: string; team: number; bot: boolean }
 

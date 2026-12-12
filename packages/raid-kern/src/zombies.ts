@@ -10,25 +10,47 @@ const RADIUS = 0.36;
 const TEMPO = { schlurfen: 0.7, suchen: 1.9, jagen: 3.7 };
 // Angriffsweite und Halteabstand passend zur breiten Spielfigur (Kampfschau 11.12.: bei 0,85 m steckten Zombies im Kopf)
 const KOERPER = 0.95;
+// BISS_LUECKE: Umzingelt von 12 war man nach 2,8 s tot (Probe werkzeug/proben/umzingelt.ts) – jetzt beißen sie abwechselnd
+const BISS_LUECKE = 0.55;
 const SICHT = 22, ANGRIFF_WEITE = 1.3, SCHADEN = 10, ANGRIFF_PAUSE = 1.25; // 14 war zu hart: drei Zombies töteten in ~4 s
 /** Ausholen vor dem ersten Schlag: passt zum Schlag-Clip (Arme hoch ab 1,2 s, Treffer bei 2,05 s, im Client 1,28-fach) */
 export const AUSHOLEN = 0.6;
+/** Mindestabstand lebender Zombies untereinander (zwei Schlurfer; größere halten mehr) */
+const ABSTAND = 0.62;
+
+/** 12.12. (Robin: „verschiedene Zombies, vielleicht einen sehr viel stärkeren, selteneren, größeren oder einen mit Axt“):
+ *  Arten mit eigenen Werten; tempo/groesse sind Faktoren, stossFest 0…1 schluckt Rückstoß, anteil = Wahrscheinlichkeit beim Erscheinen */
+export interface ZombieArt { name: string; anteil: number; leben: number; tempo: number; schaden: number; weite: number; pause: number; ausholen: number; groesse: number; radius: number; stossFest: number; stoss: number }
+export const ZOMBIE_ARTEN: readonly ZombieArt[] = [
+  { name: 'schlurfer', anteil: 0.75, leben: 60, tempo: 1, schaden: SCHADEN, weite: ANGRIFF_WEITE, pause: ANGRIFF_PAUSE, ausholen: AUSHOLEN, groesse: 1, radius: RADIUS, stossFest: 0, stoss: 0 },
+  // Läufer: rennt los, sobald er etwas sieht, hält aber wenig aus
+  { name: 'laeufer', anteil: 0.12, leben: 40, tempo: 1.32, schaden: 8, weite: 1.3, pause: 1.0, ausholen: 0.5, groesse: 0.96, radius: 0.34, stossFest: 0, stoss: 0 },
+  // Axtmann: langsamer, holt weit aus, trifft hart und von weiter weg
+  { name: 'axt', anteil: 0.1, leben: 95, tempo: 0.9, schaden: 22, weite: 1.65, pause: 1.7, ausholen: 0.85, groesse: 1.04, radius: 0.38, stossFest: 0.3, stoss: 0.4 },
+  // Koloss: selten, ~2,5 m, steckt sehr viel ein, kaum Rückstoß, sein Schlag wirft die Figur zurück
+  { name: 'koloss', anteil: 0.03, leben: 450, tempo: 0.78, schaden: 30, weite: 1.85, pause: 2.0, ausholen: 1.0, groesse: 1.4, radius: 0.55, stossFest: 0.85, stoss: 1.6 },
+];
+export const artVon = (z: { art?: number }) => ZOMBIE_ARTEN[z.art ?? 0] ?? ZOMBIE_ARTEN[0];
 
 export interface Zombie {
   id: number; x: number; y: number; z: number; vx: number; vy: number; blick: number;
   zustand: number; leben: number;
+  /** Index in ZOMBIE_ARTEN (fehlt = Schlurfer) */
+  art?: number;
   opfer: number; zielX: number; zielY: number; zuletztGesehen: number;
   denken: number; angriff: number; wachZeit: number; totZeit: number;
 }
 
 /** Was die Horde von einem Spieler wissen muss */
 export interface Beute { id: number; x: number; y: number; z: number; tempo: number; lebt: boolean; spur: { x: number; y: number }[] }
-export interface Treffer { opfer: number; schaden: number; von: number }
+export interface Treffer { opfer: number; schaden: number; von: number; stoss?: number; vonX?: number; vonY?: number }
 
 export class Horde {
   readonly zombies: Zombie[] = [];
   private raster = new Map<number, Zombie[]>();
   private laermQuellen: { x: number; y: number; r: number }[] = [];
+  /** Zeit des letzten Bisses je Opfer: höchstens alle BISS_LUECKE s ein Biss, egal wie viele drumherum stehen */
+  private letzterBiss = new Map<number, number>();
   /** Nacht: 0 … 1, Zombies sehen weiter und rennen schneller */
   wut = 0;
   private zeit = 0;
@@ -38,7 +60,19 @@ export class Horde {
     for (let i = 0; i < anzahl; i++) this.zombies.push(this.neu(i + 1));
   }
 
+  private artWaehlen() {
+    let w = this.zufall();
+    for (let i = 0; i < ZOMBIE_ARTEN.length; i++) { w -= ZOMBIE_ARTEN[i].anteil; if (w < 0) return i; }
+    return 0;
+  }
+
   private neu(id: number, fern?: { x: number; y: number }[]): Zombie {
+    const z = this.neuOrt(id, fern), art = this.artWaehlen();
+    z.art = art; z.leben = ZOMBIE_ARTEN[art].leben;
+    return z;
+  }
+
+  private neuOrt(id: number, fern?: { x: number; y: number }[]): Zombie {
     // auf einem zufälligen Wegknoten, nicht in der Nähe von Spielern
     let x = 0, y = 0;
     // jeder sechste wartet in einem Haus
@@ -81,7 +115,7 @@ export class Horde {
           const d = Math.hypot(px - x, py - y);
           if (d < rMin * 0.6 || d > rMax * 1.6) continue;
         } else if (this.welt.strahl(x, y, px, py, this.hoehe(x, y) + 1) < 1) continue;
-        Object.assign(z, { x: px, y: py, z: this.hoehe(px, py), vx: 0, vy: 0, zustand: ziel ? Z.SUCHEN : Z.DOESEN, leben: 60, opfer: -1, zielX: ziel?.x ?? px, zielY: ziel?.y ?? py, blick: this.zufall() * 6.28, wachZeit: this.zeit });
+        Object.assign(z, { x: px, y: py, z: this.hoehe(px, py), vx: 0, vy: 0, zustand: ziel ? Z.SUCHEN : Z.DOESEN, leben: artVon(z).leben, opfer: -1, zielX: ziel?.x ?? px, zielY: ziel?.y ?? py, blick: this.zufall() * 6.28, wachZeit: this.zeit });
         k++; break;
       }
     }
@@ -97,8 +131,8 @@ export class Horde {
     // wer schlägt oder schießt, wird gejagt
     if (von >= 0) { z.opfer = von; z.zuletztGesehen = this.zeit; z.zielX = vonX; z.zielY = vonY; if (z.zustand !== Z.ANGRIFF) z.zustand = Z.JAGEN; z.denken = 0.15; }
     // Rückstoß
-    const d = Math.hypot(z.x - vonX, z.y - vonY) || 1;
-    z.vx += ((z.x - vonX) / d) * 3; z.vy += ((z.y - vonY) / d) * 3;
+    const d = Math.hypot(z.x - vonX, z.y - vonY) || 1, fest = 1 - artVon(z).stossFest;
+    z.vx += ((z.x - vonX) / d) * 3 * fest; z.vy += ((z.y - vonY) / d) * 3 * fest;
     if (z.leben <= 0) { z.zustand = Z.TOT; z.totZeit = this.zeit; return true; }
     return false;
   }
@@ -144,14 +178,16 @@ export class Horde {
         z.denken = 0.25 + this.zufall() * 0.15;
         this.denken(z, lebende);
       }
+      const A = artVon(z);
       // Ziel ansteuern
       let soll = 0;
       if (z.zustand === Z.JAGEN) soll = TEMPO.jagen * (1 + 0.22 * this.wut);
       else if (z.zustand === Z.SUCHEN) soll = TEMPO.suchen;
       else if (z.zustand === Z.DOESEN) soll = Math.hypot(z.zielX - z.x, z.zielY - z.y) > 1 ? TEMPO.schlurfen : 0;
+      soll *= A.tempo;
       const dx = z.zielX - z.x, dy = z.zielY - z.y, d = Math.hypot(dx, dy);
       // nicht in das Opfer hineinlaufen
-      if (z.zustand === Z.ANGRIFF || (z.zustand === Z.JAGEN && d < 1.05)) soll = 0;
+      if (z.zustand === Z.ANGRIFF || (z.zustand === Z.JAGEN && d < 1.05 + A.radius - RADIUS)) soll = 0;
       if (d > 0.3 && soll > 0) {
         const w = Math.atan2(dx, dy);
         let dw = w - z.blick; dw = Math.atan2(Math.sin(dw), Math.cos(dw));
@@ -162,25 +198,37 @@ export class Horde {
       // Abstand zu Nachbarn
       for (const n of this.nachbarn(z)) {
         const ax = z.x - n.x, ay = z.y - n.y, a = Math.hypot(ax, ay);
-        if (a > 0 && a < 0.75) { z.vx += (ax / a) * (0.75 - a) * 8 * zdt * 10; z.vy += (ay / a) * (0.75 - a) * 8 * zdt * 10; }
+        const ab = 0.75 + A.radius + artVon(n).radius - 2 * RADIUS;
+        if (a > 0 && a < ab) { z.vx += (ax / a) * (ab - a) * 8 * zdt * 10; z.vy += (ay / a) * (ab - a) * 8 * zdt * 10; }
       }
-      this.welt.schieben(z, z.vx * zdt, z.vy * zdt, RADIUS, z.z);
+      this.welt.schieben(z, z.vx * zdt, z.vy * zdt, A.radius, z.z);
+      // Lebende Zombies hart auseinander (beim Angriff steht die Geschwindigkeit auf null, dann reichte das Abstoßen oben nicht)
+      for (const n of this.nachbarn(z)) {
+        if (n.zustand === Z.TOT) continue;
+        const ax = z.x - n.x, ay = z.y - n.y, a = Math.hypot(ax, ay);
+        const ab = ABSTAND + A.radius + artVon(n).radius - 2 * RADIUS;
+        if (a > 0.01 && a < ab && Math.abs(n.z - z.z) < 1.5) this.welt.schieben(z, (ax / a) * (ab - a) * 0.5, (ay / a) * (ab - a) * 0.5, A.radius, z.z);
+      }
       // nicht in Spieler hineinstehen
       for (const b of lebende) {
         const ax = z.x - b.x, ay = z.y - b.y, a = Math.hypot(ax, ay);
-        if (a > 0.01 && a < KOERPER && Math.abs(b.z - z.z) < 1.5) this.welt.schieben(z, (ax / a) * (KOERPER - a), (ay / a) * (KOERPER - a), RADIUS, z.z);
+        const kp = KOERPER + A.radius - RADIUS;
+        if (a > 0.01 && a < kp && Math.abs(b.z - z.z) < 1.5) this.welt.schieben(z, (ax / a) * (kp - a), (ay / a) * (kp - a), A.radius, z.z);
       }
       z.z = this.hoehe(z.x, z.y);
 
       // Angriff
       if (z.opfer >= 0) {
         const b = lebende.find((x) => x.id === z.opfer);
-        if (b && Math.hypot(b.x - z.x, b.y - z.y) < ANGRIFF_WEITE && Math.abs(b.z - z.z) < 1.5) {
-          if (z.zustand !== Z.ANGRIFF) z.angriff = Math.max(z.angriff, AUSHOLEN);
+        if (b && Math.hypot(b.x - z.x, b.y - z.y) < A.weite && Math.abs(b.z - z.z) < 1.5) {
+          if (z.zustand !== Z.ANGRIFF) z.angriff = Math.max(z.angriff, A.ausholen);
           z.zustand = Z.ANGRIFF;
           z.blick = Math.atan2(b.x - z.x, b.y - z.y);
           z.angriff -= zdt;
-          if (z.angriff <= 0) { z.angriff = ANGRIFF_PAUSE; treffer.push({ opfer: b.id, schaden: SCHADEN, von: z.id }); }
+          if (z.angriff <= 0) {
+            if (this.zeit - (this.letzterBiss.get(b.id) ?? -99) < BISS_LUECKE) z.angriff = 0.15 + this.zufall() * 0.25; // ein anderer hat gerade gebissen: kurz warten
+            else { z.angriff = A.pause; this.letzterBiss.set(b.id, this.zeit); treffer.push({ opfer: b.id, schaden: A.schaden, von: z.id, stoss: A.stoss, vonX: z.x, vonY: z.y }); }
+          }
         } else if (z.zustand === Z.ANGRIFF) { z.zustand = Z.JAGEN; z.angriff = 0.35; }
       }
     }
@@ -238,7 +286,7 @@ export class Horde {
       if (Math.abs(z.x - x) > r || Math.abs(z.y - y) > r) continue;
       if (z.zustand === Z.TOT && this.zeit - z.totZeit > 15) continue;
       aus.push([z.id, Math.round(z.x * 100) / 100, Math.round(z.y * 100) / 100, Math.round(z.z * 100) / 100, Math.round(z.blick * 100) / 100,
-        Math.round(Math.hypot(z.vx, z.vy) * 10) / 10, z.zustand]);
+        Math.round(Math.hypot(z.vx, z.vy) * 10) / 10, z.zustand, z.art ?? 0]);
     }
     return aus;
   }

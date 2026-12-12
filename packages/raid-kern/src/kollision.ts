@@ -35,20 +35,25 @@ export class Grundrisse {
     this.rgeb = p.felder.rgeb as Uint32Array;
     const gdach = p.felder.gdach as Float32Array, gboden = p.felder.gboden as Float32Array;
     this.gebaeude = gdach.length;
-    // Türen: Lücke in der Kante ihres Rings
-    const tueren = new Map<number, number[]>();
+    // Türen: Lücke in der Kante ihres Rings – und in jedem anderen Ring desselben Gebäudes, auf dessen Kante die Tür liegt
+    // (LoD2 hat oft deckungsgleiche Ringe je Gebäudeteil; sonst bleibt der Doppelgänger als Wand in der Türöffnung stehen)
+    const tueren = new Map<number, number[][]>();
     const hring = p.felder.hring as Uint32Array | undefined, htuer = p.felder.htuer as Float32Array | undefined;
-    if (hring && htuer) for (let h = 0; h < hring.length; h++) tueren.set(hring[h], [htuer[h * 4], htuer[h * 4 + 1], htuer[h * 4 + 2], htuer[h * 4 + 3]]);
+    if (hring && htuer) for (let h = 0; h < hring.length; h++) {
+      const g = this.rgeb[hring[h]];
+      (tueren.get(g) ?? (tueren.set(g, []), tueren.get(g)!)).push([htuer[h * 4], htuer[h * 4 + 1], htuer[h * 4 + 2], htuer[h * 4 + 3]]);
+    }
     const k: number[] = [], kg: number[] = [];
     const n = this.rstart.length;
     for (let r = 0; r < n; r++) {
       const a = this.rstart[r], b = r + 1 < n ? this.rstart[r + 1] : this.rpos.length / 2;
-      const t = tueren.get(r);
+      const ts = tueren.get(this.rgeb[r]);
       for (let i = a; i < b; i++) {
         const j = i + 1 < b ? i + 1 : a;
         const x1 = this.rpos[i * 2], y1 = this.rpos[i * 2 + 1], x2 = this.rpos[j * 2], y2 = this.rpos[j * 2 + 1];
         if (x1 === x2 && y1 === y2) continue;
-        if (t && aufStrecke(t[0], t[1], x1, y1, x2, y2) && aufStrecke(t[2], t[3], x1, y1, x2, y2)) {
+        const t = ts?.find((t) => aufStrecke(t[0], t[1], x1, y1, x2, y2) && aufStrecke(t[2], t[3], x1, y1, x2, y2));
+        if (t) {
           // vom Anfang zum näheren Türpfosten, vom anderen Pfosten zum Ende
           const erst = Math.hypot(t[0] - x1, t[1] - y1) < Math.hypot(t[2] - x1, t[3] - y1);
           const [ax, ay, bx, by] = erst ? t : [t[2], t[3], t[0], t[1]];

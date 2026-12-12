@@ -2,6 +2,10 @@
 // Gegenstände in der Welt: kleine Modelle (aus Grundformen gebaut) mit Leuchtring je Sorte.
 // Nur was in der Nähe liegt, bekommt ein Modell; der Rest ist nur eine Zeile in der Liste.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { ARTEN, DINGE, type Art, type DingZeile } from '../../../raid-kern/src/kampf.ts';
 
 const RING_FARBE: Record<string, number> = { nah: 0xc8c8c8, fern: 0xff9a3c, muni: 0xf2d24b, heil: 0x6fe07a, wert: 0xffd36b, bau: 0xb08050 };
@@ -9,9 +13,54 @@ const RING_FARBE: Record<string, number> = { nah: 0xc8c8c8, fern: 0xff9a3c, muni
 const mat = (farbe: number, rau = 0.6, metall = 0) => new THREE.MeshStandardMaterial({ color: farbe, roughness: rau, metalness: metall });
 const M = {
   stahl: mat(0x2a2c30, 0.35, 0.8), dunkel: mat(0x18191b, 0.5, 0.4), holz: mat(0x6b4426, 0.7), rot: mat(0xb3221b, 0.45, 0.3),
-  messing: mat(0xc9a046, 0.35, 0.8), weiss: mat(0xeeeeea, 0.7), gruen: mat(0x2f7a3a, 0.6), silber: mat(0xc0c4c8, 0.3, 0.9),
+  messing: mat(0xc9a046, 0.35, 0.8), weiss: mat(0xeeeeea, 0.7), gruen: mat(0x2f7a3a, 0.6), silber: mat(0xc0c4c8, 0.3, 0.9), klinge: mat(0x868b90, 0.42, 0.7), // 12.12. Nacht: Machetenklinge in silber spiegelte den Himmel fast reinweiß
+ 
   gold: mat(0xe0b040, 0.25, 1), papier: mat(0x5d8a4c, 0.9), griff: mat(0x222222, 0.8), orange: mat(0xe07a20, 0.6), blau: mat(0x2b5b9a, 0.5),
+  glas: mat(0x3a5a78, 0.08, 0.6),
 };
+
+// 12.12. Nacht (Robin: „Die Waffen sehen noch sehr simpel aus“): prozedurale Oberflächen statt glatter Grundfarbe –
+// Holzmaserung, Schleifspuren und Kratzer auf Stahl, Fischhaut am Griff. Muster aus der Modellposition (Meter), keine Texturen.
+const MUSTER_GLSL = `
+varying vec3 vMP;
+float mh(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float mn(vec3 x) {
+  vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(mh(i), mh(i + vec3(1, 0, 0)), f.x), mix(mh(i + vec3(0, 1, 0)), mh(i + vec3(1, 1, 0)), f.x), f.y),
+             mix(mix(mh(i + vec3(0, 0, 1)), mh(i + vec3(1, 0, 1)), f.x), mix(mh(i + vec3(0, 1, 1)), mh(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}`;
+const MUSTER_FARBE = [
+  // Holz: Jahreslinien quer zur Längsachse (z), verzogen, mit dunklen Spätholzstreifen; Poren längs; dunkle Griffflecken
+  `float hr = fract(vMP.y * 60.0 + vMP.x * 35.0 + mn(vMP * vec3(16.0, 16.0, 2.5)) * 2.2);
+   float hl = smoothstep(0.62, 0.8, hr) * smoothstep(1.0, 0.86, hr);
+   float hp = mn(vec3(vMP.x * 300.0, vMP.y * 300.0, vMP.z * 10.0));
+   diffuseColor.rgb *= (1.0 - 0.38 * hl) * (0.86 + 0.24 * hp) * (0.92 + 0.16 * mn(vMP * vec3(9.0, 9.0, 1.5))) * (1.0 - 0.2 * smoothstep(0.64, 0.82, mn(vMP * 20.0)));`,
+  // Stahl: Brünierung fleckig, blanke Abriebstellen (heller), Schleifspuren längs, einzelne helle Kratzer
+  `float ss = mn(vec3(vMP.x * 260.0, vMP.y * 260.0, vMP.z * 5.0)), sf = mn(vMP * 28.0), ab = smoothstep(0.6, 0.78, mn(vMP * 13.0 + 3.7));
+   float kr = smoothstep(0.975, 0.995, mn(vec3(vMP.x * 150.0, vMP.y * 150.0, vMP.z * 7.0))) * step(0.55, mn(vMP * 9.0 + 1.3)); // selten, lang gezogen, nur in Abriebzonen
+   diffuseColor.rgb *= (0.8 + 0.3 * ss) * (0.85 + 0.3 * sf);
+   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.43, 0.45), ab * 0.55);
+   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.51, 0.53), kr * 0.6);`,
+  // Griff: Fischhaut (Rauten) und matte Kanten
+  `vec2 fq = fract(vec2(vMP.z + vMP.y, vMP.z - vMP.y) * 200.0);
+   float fh = smoothstep(0.08, 0.24, min(min(fq.x, 1.0 - fq.x), min(fq.y, 1.0 - fq.y)));
+   diffuseColor.rgb *= 0.62 + 0.55 * fh;`,
+];
+const MUSTER_RAU = [
+  `roughnessFactor = clamp(roughnessFactor * (0.85 + 0.3 * hp) + 0.08 * hl, 0.05, 1.0);`,
+  `roughnessFactor = clamp(roughnessFactor * (0.55 + 0.9 * sf) - 0.12 * ab - 0.2 * kr, 0.05, 1.0);`,
+  `roughnessFactor = clamp(roughnessFactor + 0.15 * (1.0 - fh), 0.05, 1.0);`,
+];
+function muster(m: THREE.MeshStandardMaterial, art: 0 | 1 | 2) {
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMP = position;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + MUSTER_GLSL)
+      .replace('#include <color_fragment>', '#include <color_fragment>\n' + MUSTER_FARBE[art])
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + MUSTER_RAU[art]);
+  };
+  m.customProgramCacheKey = () => 'muster' + art;
+}
+muster(M.holz, 0); muster(M.stahl, 1); muster(M.dunkel, 1); muster(M.klinge, 1); muster(M.griff, 2);
 
 function kreuzTextur() {
   const c = document.createElement('canvas'); c.width = c.height = 64;
@@ -24,27 +73,113 @@ function kreuzTextur() {
 let kreuz: THREE.Texture | null = null;
 
 function box(w: number, h: number, t: number, m: THREE.Material, x = 0, y = 0, z = 0) {
-  const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, t), m); o.position.set(x, y, z); o.castShadow = true; return o;
+  // 12.12. Nacht: messerscharfe Kanten ließen die Waffen wie Bauklötze wirken – Kästen ab 2 cm mit gerundeter Kante (ein Segment)
+  const k = Math.min(w, h, t);
+  const geo = k >= 0.02 ? new RoundedBoxGeometry(w, h, t, 1, Math.min(0.006, k / 4)) : new THREE.BoxGeometry(w, h, t);
+  const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; return o;
 }
 function zyl(r: number, h: number, m: THREE.Material, x = 0, y = 0, z = 0, liegend = false) {
   const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 14), m); o.position.set(x, y, z); if (liegend) o.rotation.z = Math.PI / 2; o.castShadow = true; return o;
+}
+/** Rohr entlang z (Lauf, Zielfernrohr): Mitte bei (x, y, z), Länge l, Radien hinten/vorn */
+function rohr(r0: number, r1: number, l: number, m: THREE.Material, x = 0, y = 0, z = 0, seg = 12) {
+  const o = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, l, seg), m); o.rotation.x = Math.PI / 2; o.position.set(x, y, z); o.castShadow = true; return o;
+}
+/** gekippter Quader (Griffe, Kolbenhals): Drehung um x */
+function kipp(w: number, h: number, t: number, m: THREE.Material, x: number, y: number, z: number, rx: number) { const o = box(w, h, t, m, x, y, z); o.rotation.x = rx; return o; }
+/** flaches Profil in der y-z-Ebene (Klinge, Schaft), Dicke d entlang x */
+function profil(pz: number[], py: number[], d: number, m: THREE.Material) {
+  const s = new THREE.Shape(); s.moveTo(pz[0], py[0]); for (let i = 1; i < pz.length; i++) s.lineTo(pz[i], py[i]);
+  // Kolben/Schäfte (dicker als 2 cm) mit Fase rundum, dünne Klingen ohne
+  const fa = d > 0.02 ? 0.005 : 0;
+  const g = new THREE.ExtrudeGeometry(s, fa ? { depth: d - 2 * fa, bevelEnabled: true, bevelThickness: fa, bevelSize: fa * 0.8, bevelOffset: -fa * 0.8, bevelSegments: 2 } : { depth: d, bevelEnabled: false });
+  g.translate(0, 0, fa ? -(d - 2 * fa) / 2 : -d / 2); g.rotateY(-Math.PI / 2);
+  const o = new THREE.Mesh(g, m); o.castShadow = true; return o;
+}
+
+/** Abzugsbügel als unterer Halbring in der y-z-Ebene: Mitte (y, z), Radius r */
+function buegel(r: number, y: number, z: number, m: THREE.Material) {
+  const geo = new THREE.TorusGeometry(r, 0.003, 6, 12, Math.PI); geo.rotateZ(Math.PI); geo.rotateY(Math.PI / 2);
+  const o = new THREE.Mesh(geo, m); o.position.set(0, y, z); o.castShadow = true; return o;
+}
+/** Umriss (z, y) um (zc, yc) mit Drehung rx wie kipp(), als Profil der Dicke d */
+function gedreht(pts: [number, number][], zc: number, yc: number, rx: number, d: number, m: THREE.Material) {
+  const c = Math.cos(rx), s = Math.sin(rx);
+  return profil(pts.map(([z, y]) => y * s + z * c + zc), pts.map(([z, y]) => y * c - z * s + yc), d, m);
 }
 
 /** Modell für eine Sorte; Waffen zeigen entlang +z (Lauf nach vorn) */
 export function modellFuer(art: Art): THREE.Object3D {
   const g = new THREE.Group();
   switch (art) {
+    // 12.12. Nacht (Robin: „die Waffen selbst sehen noch sehr simpel aus“): Waffen aus mehr Teilen – Schlitten/Rahmen/Abzugsbügel/
+    // Kimme, Pumpe mit Rillen und Röhrenmagazin, Repetierer mit Kammerstängel, Magazin und Zielfernrohr mit Glas; Ursprung = Griff
     case 'pistole':
-      g.add(box(0.035, 0.05, 0.2, M.stahl, 0, 0.03, 0.04), box(0.03, 0.1, 0.045, M.griff, 0, -0.03, -0.03));
+      g.add(
+        // Schlitten als Umriss: vorn schräg abgesetzte Nase, hinten leicht abgeschrägt (12.12. früh, vorher Quader)
+        profil([-0.04, 0.142, 0.15, 0.15, 0.138, -0.035, -0.04], [0.03, 0.03, 0.036, 0.054, 0.064, 0.064, 0.058], 0.03, M.dunkel),
+        box(0.028, 0.02, 0.15, M.stahl, 0, 0.02, 0.05),               // Rahmen
+        rohr(0.008, 0.008, 0.012, M.stahl, 0, 0.05, 0.152),           // Mündung
+        // 12.12. früh: Griff als Umriss statt Quader – Biberschwanz oben hinten, Fingerauflage vorn, Magazinschacht unten abgesetzt
+        gedreht([[0.023, 0.05], [0.02, 0.03], [0.024, 0.012], [0.02, -0.005], [0.024, -0.024], [0.021, -0.05], [0.016, -0.0525], [-0.018, -0.0525], [-0.022, -0.046], [-0.023, 0.03], [-0.026, 0.046], [-0.036, 0.054], [-0.03, 0.0525]], -0.022, -0.035, 0.22, 0.029, M.griff), // Neigung umgedreht: unten nach hinten (vorher zeigte der Griff unten zur Mündung)
+        box(0.03, 0.012, 0.05, M.dunkel, 0, -0.09, -0.034),          // Magazinboden (folgt der Griffneigung)
+        buegel(0.02, 0.014, 0.04, M.stahl),                           // Abzugsbügel (Halbring)
+        box(0.005, 0.02, 0.006, M.stahl, 0, 0.012, 0.032),            // Abzug
+        box(0.022, 0.01, 0.008, M.stahl, 0, 0.068, -0.03), box(0.005, 0.01, 0.008, M.stahl, 0, 0.068, 0.14), // Kimme, Korn
+        box(0.002, 0.012, 0.03, M.griff, 0.0155, 0.054, 0.085),       // Auswurffenster rechts
+        box(0.026, 0.006, 0.07, M.stahl, 0, 0.012, 0.105),            // Staubschutz vor dem Bügel
+      );
+      for (let k = 0; k < 6; k++) g.add(box(0.0312, 0.024, 0.0018, M.griff, 0, 0.049, -0.03 + k * 0.006)); // Griffrillen am Schlitten
       break;
-    case 'schrot':
-      g.add(zyl(0.018, 0.55, M.stahl, 0, 0.03, 0.25), zyl(0.016, 0.4, M.dunkel, 0, 0.0, 0.2), box(0.045, 0.07, 0.36, M.holz, 0, -0.01, -0.18));
-      g.children[0].rotation.x = Math.PI / 2; g.children[1].rotation.x = Math.PI / 2;
+    case 'schrot': {
+      g.add(
+        rohr(0.017, 0.016, 0.52, M.dunkel, 0, 0.045, 0.37),          // Lauf
+        rohr(0.013, 0.013, 0.42, M.stahl, 0, 0.014, 0.31),           // Röhrenmagazin
+        rohr(0.026, 0.026, 0.17, M.holz, 0, 0.022, 0.3, 16),         // Pumpe
+        rohr(0.024, 0.019, 0.03, M.dunkel, 0, 0.045, 0.14),          // Übergang Gehäuse–Lauf
+        box(0.03, 0.006, 0.08, M.griff, 0, -0.0005, 0.05),           // Ladeöffnung unten
+        box(0.005, 0.02, 0.006, M.stahl, 0, -0.002, -0.005),         // Abzug
+        box(0.044, 0.065, 0.2, M.dunkel, 0, 0.032, 0.03),            // Verschlussgehäuse
+        box(0.046, 0.02, 0.06, M.stahl, 0, 0.04, 0.05),              // Auswurf
+        box(0.006, 0.006, 0.06, M.stahl, 0, -0.012, -0.02), box(0.006, 0.03, 0.006, M.stahl, 0, 0.0, 0.008), // Abzugsbügel
+        // 12.12. früh: Hals und Kolben als ein Umriss – Senke hinter dem Gehäuse, halber Pistolengriff, Kolbenrücken, Fersen- und Spitzenkante
+        profil([-0.06, -0.16, -0.25, -0.435, -0.44, -0.44, -0.43, -0.26, -0.18, -0.15, -0.12, -0.095, -0.06], [0.045, 0.022, 0.026, 0.035, 0.028, -0.09, -0.097, -0.06, -0.045, -0.062, -0.066, -0.03, -0.006], 0.04, M.holz),
+        box(0.042, 0.132, 0.02, M.griff, 0, -0.031, -0.448),         // Schaftkappe
+        new THREE.Mesh(new THREE.SphereGeometry(0.006, 6, 4), M.messing), // Perlkorn
+      );
+      (g.children[g.children.length - 1] as THREE.Mesh).position.set(0, 0.066, 0.62);
+      for (const z of [0.23, 0.25, 0.27, 0.29, 0.31, 0.33, 0.35, 0.37]) g.add(rohr(0.0272, 0.0272, 0.005, M.dunkel, 0, 0.022, z, 16)); // Rillen der Pumpe
       break;
+    }
     case 'gewehr': {
-      const lauf = zyl(0.012, 0.7, M.stahl, 0, 0.035, 0.3); lauf.rotation.x = Math.PI / 2;
-      const zf = zyl(0.02, 0.22, M.dunkel, 0, 0.08, 0.05); zf.rotation.x = Math.PI / 2;
-      g.add(lauf, zf, box(0.045, 0.075, 0.55, M.holz, 0, 0, -0.1));
+      g.add(
+        rohr(0.013, 0.009, 0.5, M.stahl, 0, 0.05, 0.46),             // Lauf, verjüngt
+        // 12.12. früh: Vorderschaft mit gerundeter Spitze und schlanker werdender Unterkante statt Rechteck
+        // Schaft läuft unter dem System bis zum Kolbenhals durch (vorher Lücke zwischen Vorderschaft und Kolben)
+        profil([-0.065, 0.38, 0.41, 0.425, 0.425, 0.41, 0.3, 0.14, -0.065], [0.04, 0.04, 0.036, 0.026, 0.012, 0.004, -0.004, -0.014, -0.014], 0.04, M.holz),
+        box(0.036, 0.042, 0.17, M.stahl, 0, 0.05, 0.02),             // System
+        rohr(0.007, 0.007, 0.05, M.stahl, -0.03, 0.05, -0.04),       // Kammerstängel …
+        box(0.03, 0.045, 0.07, M.dunkel, 0, 0.0, 0.04),              // Magazin
+        box(0.006, 0.006, 0.06, M.stahl, 0, -0.012, -0.03), box(0.006, 0.03, 0.006, M.stahl, 0, 0.0, -0.002),
+        // Schaft als ein Umriss: Hals mit Senke, Pistolengriff mit Kappe, Schaftrücken mit Nase, Fersen- und Spitzenkante
+        profil([-0.06, -0.16, -0.24, -0.435, -0.44, -0.44, -0.435, -0.25, -0.2, -0.17, -0.145, -0.115, -0.09, -0.07, -0.06], [0.042, 0.03, 0.042, 0.048, 0.04, -0.08, -0.088, -0.062, -0.06, -0.064, -0.1, -0.1, -0.055, -0.02, -0.01], 0.044, M.holz),
+        box(0.006, 0.014, 0.034, M.griff, 0, -0.103, -0.13),         // Griffkappe
+        box(0.046, 0.136, 0.02, M.griff, 0, -0.02, -0.447),          // Schaftkappe
+        box(0.005, 0.02, 0.006, M.stahl, 0, -0.003, -0.02),          // Abzug
+        rohr(0.0105, 0.0105, 0.012, M.dunkel, 0, 0.05, 0.705),       // Mündung
+        zyl(0.011, 0.022, M.dunkel, 0, 0.134, 0.02),                 // Höhenturm
+        zyl(0.011, 0.022, M.dunkel, 0.026, 0.112, 0.02, true),       // Seitenturm
+        rohr(0.017, 0.017, 0.22, M.dunkel, 0, 0.112, 0.02),          // Zielfernrohr
+        rohr(0.018, 0.025, 0.06, M.dunkel, 0, 0.112, 0.16),          // Objektiv
+        rohr(0.021, 0.019, 0.05, M.dunkel, 0, 0.112, -0.115),        // Okular
+        box(0.03, 0.04, 0.02, M.stahl, 0, 0.083, -0.03), box(0.03, 0.04, 0.02, M.stahl, 0, 0.083, 0.08), // Montageringe
+        rohr(0.022, 0.022, 0.004, M.glas, 0, 0.112, 0.192), rohr(0.017, 0.017, 0.004, M.glas, 0, 0.112, -0.141), // Gläser
+      );
+      // Backe links am Schaftrücken (Rechtsschütze legt die Wange links an)
+      const backe = profil([-0.22, -0.37, -0.375, -0.24], [0.038, 0.046, 0.004, 0.006], 0.012, M.holz); backe.position.x = -0.025; g.add(backe);
+      const knauf = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 6), M.stahl); knauf.position.set(-0.055, 0.04, -0.04); knauf.castShadow = true;
+      (g.children[3] as THREE.Mesh).rotation.set(0, 0, Math.PI / 2 + 0.5); (g.children[3] as THREE.Mesh).position.set(-0.035, 0.045, -0.04);
+      g.add(knauf);
       break;
     }
     case 'brecheisen': {
@@ -53,9 +188,21 @@ export function modellFuer(art: Art): THREE.Object3D {
       g.add(s, h);
       break;
     }
-    case 'machete':
-      g.add(box(0.008, 0.06, 0.48, M.silber, 0, 0.01, 0.3), box(0.03, 0.035, 0.13, M.griff, 0, 0, 0));
+    case 'machete': {
+      // Klinge: gerader Rücken, Schneide nach vorn breiter, Spitze schräg zum Rücken (klassische Buschmachete); dunkler Rücken, blanke Schneide
+      g.add(
+        profil([0.07, 0.5, 0.56, 0.5, 0.07], [0.02, 0.022, 0.012, -0.045, -0.025], 0.006, M.klinge),
+        profil([0.07, 0.5, 0.5, 0.07], [0.022, 0.024, 0.012, 0.01], 0.0075, M.stahl),
+        box(0.03, 0.062, 0.012, M.dunkel, 0, 0.0, 0.066),            // Parierstück
+        box(0.026, 0.036, 0.125, M.griff, 0, -0.002, 0.0),            // Griff
+        box(0.03, 0.042, 0.02, M.dunkel, 0, -0.004, -0.07),           // Knauf
+      );
+      for (const z of [-0.035, 0.0, 0.035]) { const n = new THREE.Mesh(new THREE.SphereGeometry(0.006, 6, 4), M.messing); n.position.set(0.014, 0, z); g.add(n); } // Nieten
+      // 12.12. Nacht: blank geschliffene Schneide als heller Streifen entlang der Unterkante bis in die Spitze, Griff mit Fingerrillen
+      g.add(profil([0.075, 0.5, 0.548, 0.5, 0.075], [-0.025, -0.045, 0.002, -0.034, -0.015], 0.0068, M.silber));
+      for (const z of [-0.042, -0.014, 0.014, 0.042]) g.add(box(0.028, 0.038, 0.005, M.dunkel, 0, -0.002, z));
       break;
+    }
     case 'faust': break;
     case 'muni_p': case 'muni_s': case 'muni_g': {
       const f = art === 'muni_p' ? M.messing : art === 'muni_s' ? M.rot : M.gruen;
@@ -105,24 +252,141 @@ export function modellFuer(art: Art): THREE.Object3D {
 const ringGeo = new THREE.RingGeometry(0.28, 0.42, 28).rotateX(-Math.PI / 2);
 const ringMat = new Map<string, THREE.MeshBasicMaterial>();
 
-interface Platz { zeile: DingZeile; obj?: THREE.Object3D; phase: number }
+interface Platz { zeile: DingZeile; sicht: boolean; phase: number }
+/** Gebündelte Instanzen: je Sorte ein Mesh pro Material (statt 3–5 Draw Calls je Gegenstand) */
+interface Buendel { meshes: THREE.InstancedMesh[]; n: number }
+
+/** Modell einer Sorte zu je einer Geometrie pro Material zusammenbacken (liegend, skaliert, ohne Wippen) */
+function backen(art: Art): { geo: THREE.BufferGeometry; mat: THREE.Material }[] {
+  const typ = DINGE[art].typ, m = modellFuer(art);
+  if (typ === 'nah' || typ === 'fern') m.rotation.z = Math.PI / 2;
+  m.scale.setScalar(typ === 'fern' || typ === 'nah' ? 1.15 : 1.6);
+  m.updateMatrixWorld(true);
+  const jeMat = new Map<THREE.Material, THREE.BufferGeometry[]>();
+  m.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    let g = (o.geometry as THREE.BufferGeometry).clone().applyMatrix4(o.matrixWorld);
+    if (g.index) g = g.toNonIndexed(); // Extrusionen (Klinge, Kolben) sind ohne Index – sonst scheitert mergeGeometries
+    g.clearGroups();
+    const mat = o.material as THREE.Material;
+    (jeMat.get(mat) ?? (jeMat.set(mat, []), jeMat.get(mat)!)).push(g);
+  });
+  return [...jeMat].map(([mat, gs]) => ({ mat, geo: gs.length === 1 ? gs[0] : mergeGeometries(gs)! }));
+}
+
+/** Waffe für die Hand: je Material ein Mesh (Draw Calls je Figur ~4 statt ~15 Einzelteile), Ursprung am Griff */
+export function waffeGebacken(art: Art, mass: number): THREE.Object3D {
+  const m = modellFuer(art); m.scale.setScalar(mass); m.updateMatrixWorld(true);
+  const jeMat = new Map<THREE.Material, THREE.BufferGeometry[]>();
+  m.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    let g = (o.geometry as THREE.BufferGeometry).clone().applyMatrix4(o.matrixWorld);
+    if (g.index) g = g.toNonIndexed(); g.clearGroups();
+    const mat = o.material as THREE.Material;
+    (jeMat.get(mat) ?? (jeMat.set(mat, []), jeMat.get(mat)!)).push(g);
+  });
+  const grp = new THREE.Group();
+  for (const [mat, gs] of jeMat) { const me = new THREE.Mesh(gs.length === 1 ? gs[0] : mergeGeometries(gs)!, mat); me.castShadow = true; grp.add(me); }
+  return grp;
+}
+
+/** Tripo-Waffen für die Hand (12.12., Robin: „die Waffen selbst sehen noch sehr simpel aus“): Datei, echte Länge der längsten Achse in m,
+ *  Drehung (Euler xyz), damit der Lauf nach +z und oben nach +y zeigt, Griffpunkt als Anteil der gedrehten Box (0..1 je Achse) = Ursprung,
+ *  Helligkeitsfaktor auf die (oft dunkle) Tripo-Textur. Bis das Modell geladen ist, hält die Figur die gebaute Waffe. */
+interface WaffeTripo { datei: string; laenge: number; drehung: [number, number, number]; griff: [number, number, number]; ton?: number;
+  /** Modell liegt schräg (Machete): erst nach der Hauptachse der Punkte ausrichten – längste → z (dickeres Ende = Griff nach −z), zweite → y */
+  achse?: boolean }
+export const WAFFEN_TRIPO: Partial<Record<Art, WaffeTripo>> = {
+  // Tripo „worn 9mm police pistol“ (12.12., ~45 Credits): Modell längs z, oben y; Länge wie die gebaute (0,19 m vor Maß)
+  pistole: { datei: 'waffe_pistole', laenge: 0.2, drehung: [0, 0, 0], griff: [0.5, 0.6, 0.2] },
+  // Pumpgun (12.12., ~45 Credits): Länge wie die gebaute (1,08 m), Griff hinter dem Abzug
+  schrot: { datei: 'waffe_schrot', laenge: 1.08, drehung: [0, 0, 0], griff: [0.5, 0.55, 0.42] },
+  // Repetierer mit Zielfernrohr (12.12., ~45 Credits): 1,16 m wie das gebaute, Fernrohr oben → Griff tiefer in der Box
+  gewehr: { datei: 'waffe_gewehr', laenge: 1.16, drehung: [0, Math.PI, 0], griff: [0.5, 0.43, 0.39] },
+  // Buschmachete (12.12., ~45 Credits): 0,64 m wie die gebaute, Griff am hinteren Ende (Wischspur figur.ts 0,3–0,92 m an der Klinge)
+  machete: { datei: 'waffe_machete', laenge: 0.64, drehung: [0, 0, 0], griff: [0.5, 0.5, 0.14], achse: true },
+};
+const wLader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+/** Drehung, die die Hauptachsen der Modellpunkte auf z (längste) und y (zweite) legt; das dickere Ende der Längsachse zeigt nach −z */
+export function hauptachsen(m: THREE.Object3D): THREE.Quaternion {
+  m.updateMatrixWorld(true);
+  const p: THREE.Vector3[] = [], v = new THREE.Vector3();
+  m.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    const a = (o.geometry as THREE.BufferGeometry).getAttribute('position'), schritt = Math.max(1, Math.floor(a.count / 4000));
+    for (let i = 0; i < a.count; i += schritt) p.push(v.fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld).clone());
+  });
+  const mitte = p.reduce((s, x) => s.add(x), new THREE.Vector3()).divideScalar(p.length);
+  const k = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+  for (const x of p) { const d = [x.x - mitte.x, x.y - mitte.y, x.z - mitte.z]; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) k[i * 3 + j] += d[i] * d[j]; }
+  const mal = (e: THREE.Vector3) => new THREE.Vector3(k[0] * e.x + k[1] * e.y + k[2] * e.z, k[3] * e.x + k[4] * e.y + k[5] * e.z, k[6] * e.x + k[7] * e.y + k[8] * e.z);
+  const e1 = new THREE.Vector3(0.3, 0.2, 1).normalize();
+  for (let i = 0; i < 60; i++) e1.copy(mal(e1).normalize());
+  let e2 = new THREE.Vector3(1, 0.1, 0.2);
+  for (let i = 0; i < 60; i++) { e2 = mal(e2); e2.addScaledVector(e1, -e2.dot(e1)).normalize(); }
+  let e3 = new THREE.Vector3().crossVectors(e1, e2);
+  // dickeres Ende (Streuung quer zur Klinge, entlang e3) = Griff → nach −z
+  const t = p.map((x) => x.clone().sub(mitte).dot(e1)), tMin = Math.min(...t), tMax = Math.max(...t), L = tMax - tMin;
+  const dicke = (vorn: boolean) => { const w = p.filter((_, i) => vorn ? t[i] > tMax - L * 0.2 : t[i] < tMin + L * 0.2).map((x) => x.clone().sub(mitte).dot(e3)); return Math.max(...w) - Math.min(...w); };
+  if (dicke(true) > dicke(false)) { e1.negate(); e3.negate(); }
+  e3 = new THREE.Vector3().crossVectors(e2, e1); // rechtshändig: x = y × z
+  const basis = new THREE.Matrix4().makeBasis(e3, e2, e1); // Spalten = Modellachsen in Weltrichtung
+  return new THREE.Quaternion().setFromRotationMatrix(basis).invert();
+}
+const wCache = new Map<Art, Promise<THREE.Object3D | null>>();
+export function waffeTripo(art: Art, mass: number): Promise<THREE.Object3D | null> {
+  const c = WAFFEN_TRIPO[art];
+  if (!c) return Promise.resolve(null);
+  if (!wCache.has(art)) wCache.set(art, wLader.loadAsync(`modelle/${c.datei}.glb`).then((g) => {
+    const m = g.scene, h = new THREE.Group();
+    const q = c.achse ? hauptachsen(m) : new THREE.Quaternion();
+    m.quaternion.copy(new THREE.Quaternion().setFromEuler(new THREE.Euler(...c.drehung)).multiply(q)); h.add(m); h.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(h), gr = box.getSize(new THREE.Vector3());
+    m.position.set(-(box.min.x + gr.x * c.griff[0]), -(box.min.y + gr.y * c.griff[1]), -(box.min.z + gr.z * c.griff[2]));
+    h.scale.setScalar(c.laenge / Math.max(gr.x, gr.y, gr.z));
+    m.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      o.castShadow = true;
+      if (c.ton && o.material instanceof THREE.MeshStandardMaterial) { o.material = o.material.clone(); o.material.color.multiplyScalar(c.ton); }
+    });
+    return h;
+  }).catch(() => null));
+  return wCache.get(art)!.then((h) => { if (!h) return null; const k = h.clone(); k.scale.multiplyScalar(mass); return k; });
+}
+
+/** 12.12.: Beute am Boden mit den Tripo-Waffen statt der gebauten – gleich gelegt und skaliert wie backen(), je Tripo-Mesh ein Teil */
+function tripoTeile(art: Art): Promise<{ geo: THREE.BufferGeometry; mat: THREE.Material }[] | null> {
+  const typ = DINGE[art].typ;
+  return waffeTripo(art, typ === 'fern' || typ === 'nah' ? 1.15 : 1.6).then((h) => {
+    if (!h) return null;
+    const w = new THREE.Group(); w.add(h);
+    if (typ === 'nah' || typ === 'fern') w.rotation.z = Math.PI / 2;
+    w.updateMatrixWorld(true);
+    const teile: { geo: THREE.BufferGeometry; mat: THREE.Material }[] = [];
+    w.traverse((o) => { if (o instanceof THREE.Mesh) teile.push({ geo: (o.geometry as THREE.BufferGeometry).clone().applyMatrix4(o.matrixWorld), mat: o.material as THREE.Material }); });
+    return teile.length ? teile : null;
+  });
+}
 
 export class Dinge {
   readonly gruppe = new THREE.Group();
   private liste = new Map<number, Platz>();
   private zeit = 0;
-  /** Sichtweite: ab nah wird gebaut, ab fern abgebaut (Handy kürzer) */
+  private sorten = new Map<Art, { teile: { geo: THREE.BufferGeometry; mat: THREE.Material }[] } & Buendel>();
+  private ringe = new Map<string, Buendel>();
+  private m4 = new THREE.Matrix4();
+  private q = new THREE.Quaternion();
+  private achse = new THREE.Vector3(0, 1, 0);
+  private eins = new THREE.Vector3(1, 1, 1);
+  private pos = new THREE.Vector3();
+  /** Sichtweite: ab nah wird gezeigt, ab fern nicht mehr (Handy kürzer) */
   constructor(private nah = 55, private fern = 70) {}
 
-  setzen(zeilen: DingZeile[]) { for (const z of zeilen) this.liste.set(z[0], { zeile: z, phase: Math.random() * 6 }); }
+  setzen(zeilen: DingZeile[]) { for (const z of zeilen) this.liste.set(z[0], { zeile: z, sicht: false, phase: Math.random() * 6 }); }
 
   ereignis(e: (string | number)[]) {
-    if (e[0] === 'ding+') { const z = e.slice(1) as DingZeile; this.liste.set(z[0], { zeile: z, phase: 0 }); }
-    else if (e[0] === 'ding-') {
-      const p = this.liste.get(e[1] as number);
-      if (p?.obj) this.gruppe.remove(p.obj);
-      this.liste.delete(e[1] as number);
-    }
+    if (e[0] === 'ding+') { const z = e.slice(1) as DingZeile; this.liste.set(z[0], { zeile: z, sicht: false, phase: 0 }); }
+    else if (e[0] === 'ding-') this.liste.delete(e[1] as number);
   }
 
   /** nächstes Ding in Reichweite (gleiche Regel wie der Server) */
@@ -136,33 +400,66 @@ export class Dinge {
     return best ? { art: ARTEN[best[1]], n: best[2] } : null;
   }
 
+  /** Platz für n Instanzen schaffen (verdoppeln, alte Meshes ersetzen) */
+  private platz(b: Buendel, teile: { geo: THREE.BufferGeometry; mat: THREE.Material }[], n: number, schatten: boolean) {
+    const kap = b.meshes[0]?.instanceMatrix.count ?? 0;
+    if (n <= kap) return;
+    let neu = Math.max(16, kap);
+    while (neu < n) neu *= 2;
+    for (const m of b.meshes) { this.gruppe.remove(m); m.dispose(); }
+    b.meshes = teile.map(({ geo, mat }) => {
+      const m = new THREE.InstancedMesh(geo, mat, neu);
+      m.frustumCulled = false; m.castShadow = schatten; m.count = 0;
+      this.gruppe.add(m);
+      return m;
+    });
+  }
+
   zeichnen(dt: number, x: number, y: number) {
     this.zeit += dt;
+    for (const b of this.sorten.values()) b.n = 0;
+    for (const b of this.ringe.values()) b.n = 0;
+    // erst zählen, dann Platz schaffen, dann füllen
+    const sichtbar: Platz[] = [];
     for (const p of this.liste.values()) {
-      const q = p.zeile;
-      const d = Math.max(Math.abs(q[3] - x), Math.abs(q[4] - y));
-      if (!p.obj && d < this.nah) {
-        const art = ARTEN[q[1]], typ = DINGE[art].typ;
-        const o = new THREE.Group();
-        const m = modellFuer(art);
-        // Waffen flach hinlegen
-        if (typ === 'nah' || typ === 'fern') { m.rotation.z = Math.PI / 2; m.position.y = 0.05; }
-        m.scale.setScalar(typ === 'fern' || typ === 'nah' ? 1.15 : 1.6);
-        let rm = ringMat.get(typ);
-        if (!rm) { rm = new THREE.MeshBasicMaterial({ color: RING_FARBE[typ], transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }); ringMat.set(typ, rm); }
-        const ring = new THREE.Mesh(ringGeo, rm); ring.position.y = 0.03;
-        o.add(m, ring);
-        o.position.set(q[3], q[5], -q[4]);
-        o.rotation.y = (q[0] * 2.399) % (Math.PI * 2);
-        o.userData.modell = m;
-        p.obj = o;
-        this.gruppe.add(o);
-      } else if (p.obj && d > this.fern) { this.gruppe.remove(p.obj); p.obj = undefined; }
-      if (p.obj) {
-        const m = p.obj.userData.modell as THREE.Object3D;
-        m.position.y = 0.06 + Math.sin(this.zeit * 2 + p.phase) * 0.025;
+      const q = p.zeile, d = Math.max(Math.abs(q[3] - x), Math.abs(q[4] - y));
+      if (!p.sicht && d < this.nah) p.sicht = true; else if (p.sicht && d > this.fern) p.sicht = false;
+      if (!p.sicht) continue;
+      sichtbar.push(p);
+      const art = ARTEN[q[1]], typ = DINGE[art].typ;
+      let s = this.sorten.get(art);
+      if (!s) {
+        const neu = { teile: backen(art), meshes: [] as THREE.InstancedMesh[], n: 0 };
+        s = neu; this.sorten.set(art, neu);
+        // gebaute Waffe, bis das Tripo-Modell geladen ist; dann Meshes verwerfen, platz() baut sie im nächsten Bild neu
+        if (WAFFEN_TRIPO[art]) void tripoTeile(art).then((tt) => {
+          if (!tt) return;
+          for (const m of neu.meshes) { this.gruppe.remove(m); m.dispose(); }
+          neu.meshes = []; neu.teile = tt;
+        });
       }
+      s.n++;
+      let r = this.ringe.get(typ);
+      if (!r) { r = { meshes: [], n: 0 }; this.ringe.set(typ, r); }
+      r.n++;
     }
+    for (const [art, s] of this.sorten) { this.platz(s, s.teile, s.n, true); for (const m of s.meshes) m.count = 0; void art; }
+    for (const [typ, r] of this.ringe) {
+      let rm = ringMat.get(typ);
+      if (!rm) { rm = new THREE.MeshBasicMaterial({ color: RING_FARBE[typ], transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }); ringMat.set(typ, rm); }
+      this.platz(r, [{ geo: ringGeo, mat: rm }], r.n, false);
+      for (const m of r.meshes) m.count = 0;
+    }
+    for (const p of sichtbar) {
+      const q = p.zeile, art = ARTEN[q[1]], typ = DINGE[art].typ;
+      const s = this.sorten.get(art)!, r = this.ringe.get(typ)!;
+      this.q.setFromAxisAngle(this.achse, (q[0] * 2.399) % (Math.PI * 2));
+      this.m4.compose(this.pos.set(q[3], q[5] + 0.06 + Math.sin(this.zeit * 2 + p.phase) * 0.025, -q[4]), this.q, this.eins);
+      for (const m of s.meshes) m.setMatrixAt(m.count++, this.m4);
+      this.m4.compose(this.pos.set(q[3], q[5] + 0.03, -q[4]), this.q, this.eins);
+      for (const m of r.meshes) m.setMatrixAt(m.count++, this.m4);
+    }
+    for (const b of [...this.sorten.values(), ...this.ringe.values()]) for (const m of b.meshes) m.instanceMatrix.needsUpdate = true;
   }
 
   get anzahl() { return this.liste.size; }
