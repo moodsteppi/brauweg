@@ -59,6 +59,18 @@ const kamera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 40
 // merkt sich das Spiel „ohne AO“, sobald das Laden einmal hängt, und startet dann ohne
 const AO_AUS = params.has('ohneao') || localStorage.getItem('raid-ohneao') === '1';
 let verdeckung = !HANDY && !AO_AUS ? new Verdeckung(renderer, szene, kamera) : null;
+// 12.12. spät (Robin + Tom: „freezed immer mal wieder“, im Flug 7–9 s Standbild): compileAsync übersetzte für die Bildausgabe (sRGB,
+// Tonabbildung), gezeichnet wird mit Verdeckung aber ins lineare Zwischenbild – andere Programmschlüssel, also beim ersten echten Bild
+// alles noch einmal synchron (30 Programme). Daher jedes Vorab-Übersetzen mit dem Zwischenbild als Ziel.
+{
+  const roh = renderer.compileAsync.bind(renderer);
+  renderer.compileAsync = ((s: THREE.Object3D, c: THREE.Camera, z?: THREE.Scene | null) => {
+    if (!verdeckung) return roh(s, c, z);
+    const alt = renderer.getRenderTarget();
+    renderer.setRenderTarget(verdeckung.ziel);
+    try { return roh(s, c, z); } finally { renderer.setRenderTarget(alt); }
+  }) as typeof renderer.compileAsync;
+}
 
 // Himmel, Sonne, Dunst
 const sky = new Sky(); sky.scale.setScalar(3500); szene.add(sky);
