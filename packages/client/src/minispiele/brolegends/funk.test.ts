@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { botSchritt, neuerBot } from './kern/bot';
-import { erzeugeWelt, lerne, schritt, type Welt } from './kern/welt';
+import { CHAMPION, CHAMPIONS } from './kern/champions';
+import { erzeugeWelt, lerne, schritt, setzeChampion, type Welt } from './kern/welt';
 import { Gast, Gastgeber, WERTE_MAX, entpackeWelt, neuerSpiegel, packeWelt } from './funk';
 
 function neu(fern = false): Welt {
@@ -27,12 +28,17 @@ describe('BroLegends: Funk', () => {
 
   it('der Gast sieht nach dem Entpacken dieselbe Welt', () => {
     const w = neu();
-    lerne(w, w.helden[0], 0, 1);
+    setzeChampion(w.helden[0], CHAMPION.giraffe);
+    lerne(w, w.helden[0], 1);
     for (let t = 0; t < 40; t += 1 / 30) schritt(w, 1 / 30);
     const g = neu();
     expect(entpackeWelt(g, neuerSpiegel(), packeWelt(w), 1)).toBe(true);
     expect(g.vasallen.map((v) => [v.id, v.typ, v.team, v.lane])).toEqual(w.vasallen.map((v) => [v.id, v.typ, v.team, v.lane]));
-    expect(g.helden[0].wahl).toEqual(w.helden[0].wahl);
+    // Champion und Kit: Der Gast legte den Pinguin an und übernimmt, was der Gastgeber funkt.
+    expect(g.helden[0].champion).toBe(CHAMPION.giraffe);
+    expect(g.helden[0].kit).toEqual(CHAMPIONS[CHAMPION.giraffe]!.kit);
+    expect(g.helden[0].maxHp).toBe(w.helden[0].maxHp);
+    expect(g.helden[0].rang).toEqual([0, 1, 0, 0]);
     expect(g.helden[0].stufe).toBe(w.helden[0].stufe);
     expect(g.tuerme.map((t) => t.hp)).toEqual(w.tuerme.map((t) => Math.round(t.hp)));
     expect(g.zeit).toBeCloseTo(w.zeit, 1);
@@ -42,7 +48,7 @@ describe('BroLegends: Funk', () => {
     const w = neu();
     const h = w.helden[0];
     h.muenzen = 987.6;
-    h.waren = [1, 2, 0, 3, 4, 0];
+    h.tasche = [1, 12, -1, 3, 18, -1];
     h.stumm = 1.2;
     h.schwach = 2.3;
     h.wurzel = 0.4;
@@ -50,7 +56,7 @@ describe('BroLegends: Funk', () => {
     h.bann = 3.1;
     const g = neu();
     expect(entpackeWelt(g, neuerSpiegel(), packeWelt(w), 1)).toBe(true);
-    expect(g.helden[0]).toMatchObject({ muenzen: 987, waren: [1, 2, 0, 3, 4, 0], stumm: 1.2, schwach: 2.3, wurzel: 0.4, wund: 4.5, bann: 3.1 });
+    expect(g.helden[0]).toMatchObject({ muenzen: 987, tasche: [1, 12, -1, 3, 18, -1], stumm: 1.2, schwach: 2.3, wurzel: 0.4, wund: 4.5, bann: 3.1 });
   });
 
   it('2 gegen 2: vier Pinguine passen durchs Gateway und kommen beim Gast an', () => {
@@ -117,14 +123,17 @@ describe('BroLegends: Funk', () => {
     expect(befehle).toEqual([[3, 1]]);
     const h = w.helden[1];
     gastgeber.empfange(w, 1, [h.x, h.z, 0, 0, 0, 0, -1, 0], befehle);
-    expect(h.waren[1]).toBe(1);
+    expect(h.tasche).toEqual([1, -1, -1, -1, -1, -1]);
+    // Verkaufen geht genauso über den Gastgeber.
+    gastgeber.empfange(w, 1, [h.x, h.z, 0, 0, 0, 0, -1, 0], [[6, 0]]);
+    expect(h.tasche[0]).toBe(-1);
     // Mitten auf der Karte hat der Laden zu.
     gastgeber.empfange(w, 1, [17, 0, 0, 0, 0, 0, -1, 0], []);
     gastgeber.vorSchritt(w, 1);
     h.x = 17;
     h.z = 0;
     gastgeber.empfange(w, 1, [17, 0, 0, 0, 0, 0, -1, 0], [[3, 2]]);
-    expect(h.waren[2]).toBe(0);
+    expect(h.tasche.every((nr) => nr === -1)).toBe(true);
   });
 
   it('verwirft einen Funk mit falscher Länge', () => {
@@ -152,12 +161,12 @@ describe('BroLegends: Funk', () => {
       }
     };
     runde(0.5);
-    // Der Gast lernt den Eiszapfen und läuft drei Sekunden nach unten (auf den Gegner zu).
-    gast.lerne(0, 0);
+    // Der Gast lernt den Schneeball und läuft drei Sekunden nach unten (auf den Gegner zu).
+    gast.lerne(0);
     gastWelt.helden[1].eingabe.bz = -1;
     runde(3);
-    expect(host.helden[1].wahl[0]).toBe(0);
-    expect(gastWelt.helden[1].wahl[0]).toBe(0);
+    expect(host.helden[1].rang[0]).toBe(1);
+    expect(gastWelt.helden[1].rang[0]).toBe(1);
     // Vor der Basis liegt ein Felsbrocken: Weiter als bis dorthin kommt er geradeaus nicht.
     expect(gastWelt.helden[1].z).toBeLessThan(45);
     expect(Math.abs(host.helden[1].z - gastWelt.helden[1].z)).toBeLessThan(1.5);

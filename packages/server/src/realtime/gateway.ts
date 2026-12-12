@@ -84,7 +84,7 @@ const MOTIV_AB_MODULVERSION = 3;
 const KARTFUNK_WERTE = 8 * 40;
 /**
  * Obergrenze im Funk von BroLegends (seit dem 08.12.2026): Der Gastgeber funkt die ganze Welt — bis zu vier
- * Pinguine (2 gegen 2) zu je 48 Zahlen, Bauten, bis zu 48 Vasallen, Dschungel, Geschosse, Felder
+ * Champions (2 gegen 2) zu je 50 Zahlen, Bauten, bis zu 48 Vasallen, Dschungel, Geschosse, Felder
  * (client/src/minispiele/brolegends/funk.ts, WERTE_MAX).
  */
 const BROLEGENDS_WERTE = 800;

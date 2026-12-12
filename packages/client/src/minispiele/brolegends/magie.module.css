@@ -1,5 +1,5 @@
 /*
- * BroLegends: Magierkarte und Händler — das magische Gewand (Tom, 08.12.2026). Nachtblau und Violett, Gold an den
+ * BroLegends: Fähigkeitenkarte und Händler — das magische Gewand (Tom, 08.12.2026). Nachtblau und Violett, Gold an den
  * Kanten, Sterne im Grund: dieselbe Welt wie die goldenen Rahmen im Spind (/start/spind/kachel-*.webp).
  */
 
@@ -106,99 +106,87 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* ---- Magierkarte ---- */
-.karte {
-  position: relative;
-  margin-top: 10px;
-  padding: 10px 8px 4px;
-  border-radius: 18px;
-  border: 1px solid rgba(242, 197, 92, 0.45);
-  background: radial-gradient(90% 120% at 50% 50%, rgba(90, 60, 170, 0.35), rgba(10, 8, 30, 0.55));
-  display: grid;
-  gap: 4px;
-}
-.weg {
-  display: grid;
-  grid-template-columns: 66px 1fr;
-  align-items: start;
-  gap: 4px;
-  min-height: 66px;
-}
-.weg[data-zu] {
-  opacity: 0.42;
-}
-/* Der Wegname als Wimpel am linken Rand. */
-.wegname {
-  margin-top: 6px;
-  padding: 5px 10px 5px 6px;
-  font-size: 10px;
-  font-weight: 900;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: #2a1a05;
-  background: linear-gradient(#ffe9a8, var(--gold));
-  clip-path: polygon(0 0, 100% 0, 86% 50%, 100% 100%, 0 100%);
-  line-height: 1.15;
-}
-.wegname small {
-  display: block;
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0;
-  text-transform: none;
-  color: #5a3b0a;
-}
-.kreise {
-  position: relative;
+/* ---- Fähigkeitenkarte: die vier Fähigkeiten des Champions ---- */
+.vorspann {
+  margin: 10px 0 0;
   display: flex;
-  justify-content: space-between;
-  gap: 2px;
-  padding: 0 2px;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+  line-height: 1.38;
+  color: #ddd3f0;
 }
-/* Der Weg selbst: eine goldene Linie durch alle Kreise. */
-.kreise::before {
-  content: '';
-  position: absolute;
-  left: 10px;
-  right: 10px;
-  top: 21px;
-  height: 2px;
-  background: linear-gradient(90deg, transparent, rgba(242, 197, 92, 0.7) 12%, rgba(242, 197, 92, 0.7) 88%, transparent);
-}
-.kreis {
-  --farbe: #9ad0ff;
-  position: relative;
-  width: 44px;
-  height: 44px;
+.vorspann .siegel {
   flex: none;
-  margin-bottom: 20px;
-  padding: 0;
-  border-radius: 50%;
-  border: 2px solid rgba(242, 197, 92, 0.6);
-  background: radial-gradient(circle at 35% 28%, #3d2f7c, #140e33 72%);
-  font-size: 23px;
+}
+.faehigkeiten {
+  margin-top: 10px;
   display: grid;
-  place-items: center;
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.5);
+  gap: 8px;
 }
-.kreis[data-weg] {
-  opacity: 0.3;
-  filter: grayscale(0.7);
+.zeile {
+  --farbe: #ffe9a8;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px 12px;
+  align-items: start;
+  padding: 9px 10px;
+  border-radius: 14px;
+  border: 1px solid rgba(242, 197, 92, 0.3);
+  background: linear-gradient(rgba(60, 40, 120, 0.45), rgba(20, 14, 50, 0.6));
 }
-.kreis[data-mein] {
-  border-color: #fff4cf;
-  box-shadow:
-    0 0 0 2px var(--gold),
-    0 0 14px color-mix(in srgb, var(--farbe) 80%, transparent);
+.zeile[data-mein] {
+  border-color: var(--gold);
+  background: linear-gradient(rgba(96, 64, 170, 0.6), rgba(34, 22, 78, 0.7));
+  box-shadow: 0 0 14px color-mix(in srgb, var(--farbe) 35%, transparent);
 }
-.kreis[data-an] {
-  transform: scale(1.12);
-  border-color: #ffffff;
+.zeile[data-zu] {
+  opacity: 0.6;
 }
+.zeile h4 {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  font-size: 15px;
+  font-weight: 900;
+  color: #fff4cf;
+}
+.zeile h4 small {
+  font-size: 11px;
+  font-weight: 700;
+  color: #b9a9e0;
+}
+.zeile p {
+  margin: 3px 0 0;
+  font-size: 12.5px;
+  line-height: 1.38;
+  color: #ddd3f0;
+}
+.zeile .werte {
+  margin-top: 6px;
+  align-items: center;
+}
+.zeile kbd {
+  padding: 1px 7px;
+  border-radius: 6px;
+  border: 1.5px solid var(--gold);
+  background: #140e33;
+  color: #fff4cf;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 800;
+}
+.zeile .siegel {
+  position: relative;
+  margin-bottom: 14px;
+}
+/* Die Fahne unter dem Siegel: der Rang in römischen Ziffern; golden und wehend, wo ein Punkt hinkann. */
 .fahne {
   position: absolute;
   left: 50%;
-  top: 100%;
+  top: 86%;
   width: 22px;
   height: 20px;
   margin-top: 1px;
@@ -213,7 +201,7 @@
   background: linear-gradient(#6a3fc4, #3b1f86);
   clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%);
 }
-.kreis[data-frei] .fahne {
+.zeile[data-frei] .fahne {
   color: #2a1a05;
   background: linear-gradient(#fff1b8, var(--gold));
   animation: wehen 1.1s ease-in-out infinite;
@@ -224,20 +212,9 @@
   }
 }
 
-/* ---- Einzelheiten unter Karte und Regal ---- */
-.detail {
-  --farbe: #ffe9a8;
-  margin-top: 10px;
-  padding: 10px;
-  border-radius: 16px;
-  border: 1px solid rgba(242, 197, 92, 0.55);
-  background: linear-gradient(rgba(60, 40, 120, 0.55), rgba(20, 14, 50, 0.7));
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 8px 10px;
-  align-items: start;
-}
+/* ---- Gemeinsames: Siegel, Wertmarken, der goldene Knopf ---- */
 .siegel {
+  --farbe: #ffe9a8;
   width: 46px;
   height: 46px;
   border-radius: 50%;
@@ -247,24 +224,6 @@
   border: 2px solid var(--gold);
   background: radial-gradient(circle at 35% 28%, #4a3a92, #140e33 72%);
   box-shadow: 0 0 12px color-mix(in srgb, var(--farbe) 55%, transparent);
-}
-.detail h3 {
-  margin: 0;
-  font-size: 17px;
-  font-weight: 900;
-  color: #fff4cf;
-}
-.detail h3 small {
-  display: block;
-  font-size: 11px;
-  font-weight: 700;
-  color: #b9a9e0;
-}
-.detail p {
-  margin: 4px 0 0;
-  font-size: 12.5px;
-  line-height: 1.35;
-  color: #ece4f8;
 }
 .werte {
   display: flex;
@@ -280,10 +239,9 @@
   background: rgba(0, 0, 0, 0.35);
   border: 1px solid rgba(242, 197, 92, 0.35);
 }
-.zustaende {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
+.werte span[data-neu] {
+  color: #b9ffcf;
+  border-color: rgba(125, 255, 176, 0.45);
 }
 .tat {
   grid-column: 1 / -1;
@@ -309,29 +267,82 @@
   color: #b9a9e0;
   box-shadow: none;
 }
+/* Verkaufen ist kein Gold, sondern Kupfer: Man soll es nicht mit Kaufen verwechseln. */
+.tat.verkauf:not(:disabled) {
+  border-color: #ffd0b8;
+  background: linear-gradient(#ffb18a, #c9562c);
+  color: #2a0d02;
+  box-shadow:
+    0 4px 0 #7a2c10,
+    0 8px 16px rgba(0, 0, 0, 0.4);
+}
 
-/* ---- Händler ---- */
-.regal {
-  margin-top: 10px;
+/* ---- Händler: Regal, Tasche, Einzelansicht ---- */
+.laden {
+  margin-top: 4px;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 6px;
+  gap: 0;
+}
+/* Am Handy liegt die Tasche über dem Regal und die Einzelansicht darunter: Die Seitenspalte löst sich auf. */
+.seite {
+  display: contents;
+}
+.taschenblock {
+  order: -1;
+}
+.gruppe {
+  margin: 10px 0 5px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.gruppe small {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #b9a9e0;
+}
+.regal {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
 }
 .fach {
   position: relative;
   aspect-ratio: 1;
-  padding: 0 0 6px;
+  padding: 0 0 12px;
   border: 0;
-  border-radius: 14px;
+  border-radius: 12px;
   background: transparent center / 100% 100% no-repeat;
-  font-size: 30px;
+  font-size: 24px;
   display: grid;
   place-items: center;
-  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.5));
+  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.5));
 }
 .fach[data-an] {
-  transform: scale(1.07);
-  filter: drop-shadow(0 0 10px rgba(255, 220, 130, 0.9));
+  transform: scale(1.08);
+  filter: drop-shadow(0 0 10px rgba(255, 220, 130, 0.95));
+  z-index: 1;
+}
+.preis {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 13%;
+  font-size: 10px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-align: center;
+  color: #ffe9a8;
+  text-shadow: 0 1px 2px #000;
 }
 /* Ein Funkeln, wo das Geld reicht. */
 .fach[data-kaufbar]::after {
@@ -339,8 +350,8 @@
   position: absolute;
   right: 12%;
   top: 14%;
-  width: 9px;
-  height: 9px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background: #fff4cf;
   box-shadow: 0 0 10px 3px rgba(255, 220, 130, 0.9);
@@ -352,44 +363,170 @@
     opacity: 0.5;
   }
 }
-.stufen {
+/* Empfohlen für den eigenen Champion: eine goldene Ecke oben links. */
+.fach[data-tipp]::before {
+  content: '';
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 15%;
+  left: 9%;
+  top: 9%;
+  width: 0;
+  height: 0;
+  border: 7px solid transparent;
+  border-left-color: #ffd971;
+  border-top-color: #ffd971;
+  border-top-left-radius: 4px;
+  filter: drop-shadow(0 0 4px rgba(255, 217, 113, 0.9));
+}
+/* So viele davon liegen schon in der Tasche. */
+.hab {
+  position: absolute;
+  right: 4%;
+  bottom: 6%;
+  min-width: 16px;
+  padding: 0 3px;
+  border-radius: 8px;
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 900;
+  line-height: 16px;
+  text-align: center;
+  color: #06281a;
+  background: #7dffb0;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+.fachname {
+  display: none;
+}
+.tasche {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+}
+.taschenplatz {
+  aspect-ratio: 1;
+  padding: 0 0 4px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent center / 100% 100% no-repeat;
+  font-size: 24px;
+  display: grid;
+  place-items: center;
+  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.5));
+}
+.taschenplatz[data-leer] {
+  border: 2px dashed rgba(242, 197, 92, 0.4);
+  background: rgba(0, 0, 0, 0.28);
+  filter: none;
+}
+.taschenplatz[data-an] {
+  transform: scale(1.08);
+  filter: drop-shadow(0 0 10px rgba(255, 220, 130, 0.95));
+}
+.summe {
+  margin: 6px 0 0;
+}
+.detail {
+  --farbe: #ffe9a8;
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin-top: 10px;
+  padding: 10px;
+  border-radius: 16px;
+  border: 1px solid rgba(242, 197, 92, 0.55);
+  /* Deckend: Das Blatt rollt darunter durch, die Einzelansicht mit dem Kaufknopf bleibt stehen. */
+  background: linear-gradient(#2d2064, #171038);
+  box-shadow: 0 -8px 18px rgba(8, 5, 24, 0.75);
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 10px;
+  align-items: start;
+}
+.detail h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 900;
+  color: #fff4cf;
+}
+.detail h3 small {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  color: #b9a9e0;
+}
+.detail p {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: #ece4f8;
+}
+.zustaende {
   display: flex;
-  justify-content: center;
-  gap: 3px;
+  flex-wrap: wrap;
+  gap: 4px;
 }
-.stufen i {
-  width: 7px;
-  height: 7px;
-  transform: rotate(45deg);
-  border: 1px solid #fff4cf;
-  background: rgba(0, 0, 0, 0.45);
+/* „Gebaut aus" und „Wird zu": kleine Bilder mit Namen, die sich antippen lassen. */
+.bau {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 6px;
 }
-.stufen i[data-an] {
-  background: #ffd971;
-  box-shadow: 0 0 5px #ffd971;
+.bau > b {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.bau > small {
+  flex-basis: 100%;
+  font-size: 11px;
+  font-weight: 600;
+  color: #b9a9e0;
+}
+.klein {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px 3px 5px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(242, 197, 92, 0.45);
+  background: rgba(0, 0, 0, 0.35);
+  color: #fff4cf;
+  font: inherit;
+  font-size: 17px;
+}
+.klein small {
+  font-size: 11.5px;
+  font-weight: 800;
+}
+/* Dieses Teil liegt schon in der Tasche: grün, es wird verbaut. */
+.klein[data-da] {
+  border-color: #7dffb0;
+  background: rgba(40, 120, 80, 0.35);
 }
 
 /*
  * ---- Am Rechner (Tom, 09.12.2026: „da kann man ja viel mehr Platz nutzen, das ist da alles aktuell viel zu
- * groß … mehr Beschreibungen") ---- Kein Blatt über die ganze Breite, sondern eine Tafel in der Mitte: kleine
- * Bilder, dafür zu jeder Ware und jeder Fähigkeit der ganze Text und der Knopf gleich daneben.
+ * groß … mehr Beschreibungen") ---- Kein Blatt über die ganze Breite, sondern eine Tafel in der Mitte.
  */
 .blatt.breit {
   left: 50%;
   right: auto;
   bottom: auto;
   top: 50%;
-  width: min(1560px, calc(100vw - 40px));
+  width: min(1180px, calc(100vw - 40px));
   max-height: calc(100vh - 84px);
   transform: translate(-50%, -50%);
   padding: 14px 18px 16px;
   border-radius: 22px;
   border: 2px solid var(--gold);
   animation: auf 0.16s ease-out;
+}
+.blatt.breit.kit {
+  width: min(1080px, calc(100vw - 40px));
 }
 @keyframes auf {
   from {
@@ -404,45 +541,28 @@
   color: #b9a9e0;
 }
 .breit .zu,
-.breit .tat {
+.breit .tat,
+.breit .fach,
+.breit .klein,
+.breit .taschenplatz:not(:disabled) {
   cursor: pointer;
 }
 .breit .tat:disabled {
   cursor: default;
 }
-.breit .siegel {
-  position: relative;
-  width: 40px;
-  height: 40px;
-  font-size: 22px;
+/* Fähigkeitenkarte: zwei Spalten, der Knopf rechts neben dem Text. */
+.breit .faehigkeiten {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
 }
-.breit .siegel .fahne {
-  top: 80%;
+.breit .zeile {
+  grid-template-columns: auto minmax(0, 1fr) auto;
 }
-.breit h4 {
-  margin: 0;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 15px;
-  font-weight: 900;
-  color: #fff4cf;
-}
-.breit article p {
-  margin: 3px 0 0;
-  font-size: 12.5px;
-  line-height: 1.38;
-  color: #ddd3f0;
-}
-.breit article .werte {
-  margin-top: 6px;
-  align-items: center;
-}
-.breit .tat {
+.breit .zeile .tat {
   grid-column: auto;
   align-self: center;
   min-height: 36px;
-  min-width: 88px;
+  min-width: 104px;
   padding: 0 12px;
   font-size: 14px;
   border-radius: 12px;
@@ -450,121 +570,56 @@
     0 3px 0 #8a560c,
     0 6px 12px rgba(0, 0, 0, 0.4);
 }
-.breit .tat:disabled {
+.breit .zeile .tat:disabled {
   box-shadow: none;
 }
-
-/* Magierkarte: drei Wege nebeneinander. */
-.spalten {
-  margin-top: 12px;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
+/* Händler: links das Regal, rechts Tasche und Einzelansicht. */
+.breit .laden {
+  grid-template-columns: minmax(0, 1fr) 372px;
+  gap: 0 18px;
+  align-items: start;
 }
-.spalte {
+.breit .seite {
   display: grid;
-  gap: 6px;
   align-content: start;
 }
-.spalte[data-zu] {
-  opacity: 0.6;
+.breit .taschenblock {
+  order: 0;
 }
-.spalte h3 {
-  margin: 0 0 2px;
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  font-size: 15px;
-  font-weight: 900;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--gold);
+.breit .regal {
+  grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
+  gap: 6px 8px;
 }
-.spalte h3 small {
-  margin-left: auto;
+.breit .fach {
+  margin-bottom: 18px;
+  font-size: 30px;
+}
+.breit .preis {
   font-size: 11.5px;
+}
+.breit .fachname {
+  display: block;
+  position: absolute;
+  left: -6px;
+  right: -6px;
+  top: 100%;
+  margin-top: 1px;
+  overflow: hidden;
+  font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0;
-  text-transform: none;
-  color: #b9a9e0;
+  line-height: 15px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #ddd3f0;
 }
-.spalte kbd,
-.theke kbd {
-  padding: 1px 7px;
-  border-radius: 6px;
-  border: 1.5px solid var(--gold);
-  background: #140e33;
-  color: #fff4cf;
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 800;
-}
-.zeile,
-.ware {
-  --farbe: #ffe9a8;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 4px 12px;
-  align-items: start;
-  padding: 7px 10px;
-  border-radius: 14px;
-  border: 1px solid rgba(242, 197, 92, 0.3);
-  background: linear-gradient(rgba(60, 40, 120, 0.45), rgba(20, 14, 50, 0.6));
-}
-.zeile[data-mein] {
-  border-color: var(--gold);
-  background: linear-gradient(rgba(96, 64, 170, 0.6), rgba(34, 22, 78, 0.7));
-  box-shadow: 0 0 14px color-mix(in srgb, var(--farbe) 35%, transparent);
-}
-.zeile[data-weg] {
-  opacity: 0.45;
-}
-
-/* Händler: die Waren als Karten in zwei Spalten — schmaler als die Magierkarte, er hat weniger zu zeigen. */
-.blatt.breit:has(.theke) {
-  width: min(1180px, calc(100vw - 40px));
-}
-.theke {
-  margin-top: 12px;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-.ware[data-kaufbar] {
-  border-color: var(--gold);
-}
-.bild {
-  width: 62px;
-  height: 62px;
-  display: grid;
-  place-items: center;
-  padding-bottom: 3px;
-  font-size: 24px;
-  background: transparent center / 100% 100% no-repeat;
-  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.5));
-}
-.pips {
-  display: inline-flex;
-  gap: 4px;
-}
-.pips i {
-  width: 7px;
-  height: 7px;
-  transform: rotate(45deg);
-  border: 1px solid #fff4cf;
-  background: rgba(0, 0, 0, 0.45);
-}
-.pips i[data-an] {
-  background: #ffd971;
-  box-shadow: 0 0 5px #ffd971;
-}
-.ware .werte span[data-neu] {
-  color: #b9ffcf;
-  border-color: rgba(125, 255, 176, 0.45);
+.breit .detail {
+  position: static;
+  box-shadow: none;
 }
 @media (max-width: 900px) {
-  .spalten,
-  .theke {
+  .breit .faehigkeiten,
+  .breit .laden {
     grid-template-columns: 1fr;
   }
 }

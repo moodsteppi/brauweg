@@ -1,5 +1,5 @@
 /**
- * BroLegends, Bühne: alles, was kämpft — Pinguine, Vasallen, Monster, Türme,
+ * BroLegends, Bühne: alles, was kämpft — Champions, Vasallen, Monster, Türme,
  * Nexus und die Lebensbalken darüber. Jede Gruppe liest die Welt im
  * `useFrame` und stellt ihre Körper; React rendert hier nie im Takt.
  */
@@ -10,8 +10,11 @@ import { Color, type Group, type InstancedMesh, type Mesh, Object3D, Quaternion,
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as klonMitSkelett } from 'three/examples/jsm/utils/SkeletonUtils.js';
 
-import type { Einheit, Held, Welt } from '../kern/welt';
+import { CHAMPION, champion } from '../kern/champions';
+import { E, type Einheit, type Held, type Welt } from '../kern/welt';
 import { TEAMFARBE } from '../zielhilfe';
+import { type Gang, Giraffe, Krabbe, Panda } from './Figuren';
+import { flughoehe } from './huepfer';
 import { zeige } from './sichtbar';
 import { zauberbild } from './zauberbilder';
 
@@ -53,18 +56,25 @@ function winkelZu(von: number, nach: number, t: number): number {
 }
 
 // ---------------------------------------------------------------------------
-// Pinguine
+// Champions
 // ---------------------------------------------------------------------------
 
 /** Der Pinguin ist im Modell 1,8 m hoch; von schräg oben braucht er mehr, um neben Turm und Yeti zu bestehen. */
 const GROESSE = 1.7;
+/** So lange fliegt der Panda beim Bambussprung (die Regie in Zauber.tsx zeigt den Einschlag genauso spät). */
+const SPRUNG_DAUER = 0.3;
+/** Wie stark der Körper beim Laufen von Fuß zu Fuß kippt und wie schnell die Schritte kommen — je Champion. */
+const WACKELN = [0.13, 0.09, 0.025, 0.05];
+const SCHRITTTEMPO = [11, 9, 8, 17];
 
 interface Knochen {
   teile: Object3D[];
   ruhe: Quaternion[];
 }
 
-function Pinguin({ welt, sitz, ich }: { welt: WeltRef; sitz: number; ich: number }): React.JSX.Element {
+/** Der Körper des Pinguins: der Skin aus der Lobby (Tom, 08.12.2026: „der Charakter ist ab jetzt der, den man aus
+ *  der Lobby wählt"), ohne Rüstung darüber. Das Team zeigen Ring und Lebensbalken. */
+function Pinguinkoerper({ welt, sitz, gang }: { welt: WeltRef; sitz: number; gang: React.RefObject<Gang> }): React.JSX.Element {
   const figurName = welt.current.helden[sitz]!.figur;
   const vorlage = useGlb(skinDatei(figurName));
   const figur = useMemo(() => (vorlage ? klonMitSkelett(vorlage) : null), [vorlage]);
@@ -76,7 +86,42 @@ function Pinguin({ welt, sitz, ich }: { welt: WeltRef; sitz: number; ich: number
     if (teile.some((t) => !t)) return null;
     return { teile: teile as Object3D[], ruhe: (teile as Object3D[]).map((t) => t.quaternion.clone()) };
   }, [figur]);
+  useFrame(() => {
+    if (!knochen) return;
+    const { schritt, hieb } = gang.current;
+    const [, fl, fr, bl, br] = knochen.teile;
+    const stelle = (o: Object3D, i: number, achse: Vector3, w: number): void => {
+      o.quaternion.copy(knochen.ruhe[i]!).multiply(hilfQ.setFromAxisAngle(achse, w));
+    };
+    stelle(fl!, 1, Z, -hieb * 1.5 - schritt * 0.25);
+    stelle(fr!, 2, Z, hieb * 1.5 - schritt * 0.25);
+    stelle(bl!, 3, X, schritt * 0.55);
+    stelle(br!, 4, X, -schritt * 0.55);
+  });
+  return figur ? (
+    <primitive object={figur} />
+  ) : (
+    <>
+      <mesh position={[0, 0.8, 0]} scale={[0.75, 1, 0.75]}>
+        <sphereGeometry args={[0.6, 20, 16]} />
+        <meshStandardMaterial color="#25304a" />
+      </mesh>
+      <mesh position={[0, 0.75, 0.2]} scale={[0.5, 0.8, 0.5]}>
+        <sphereGeometry args={[0.6, 20, 16]} />
+        <meshStandardMaterial color="#f6f2e8" />
+      </mesh>
+    </>
+  );
+}
+
+/** Ein Champion auf der Bühne: Ort, Blick, Größe und alles, was um ihn schwebt. Den Körper zeichnet je Champion ein
+ *  eigenes Stück — der Pinguin sein Modell, Panda, Giraffe und Krabbe ihre Grundkörper (Figuren.tsx). */
+function Figur({ welt, sitz, ich }: { welt: WeltRef; sitz: number; ich: number }): React.JSX.Element {
+  // Welcher Champion hier steht, entscheidet sich erst auf dem Startblatt (und online erst mit „bereit“) — die Bühne
+  // steht da schon. Deshalb schaut jedes Bild nach und tauscht den Körper, sobald die Welt einen anderen meldet.
+  const [art, setArt] = useState(() => welt.current.helden[sitz]!.champion);
   const gruppe = useRef<Group>(null);
+  const luft = useRef<Group>(null);
   const koerper = useRef<Group>(null);
   const eis = useRef<Mesh>(null);
   const schild = useRef<Mesh>(null);
@@ -84,60 +129,96 @@ function Pinguin({ welt, sitz, ich }: { welt: WeltRef; sitz: number; ich: number
   const kreis = useRef<Mesh>(null);
   const spiegel = useRef<Group>(null);
   const scholle = useRef<Mesh>(null);
-  const phase = useRef(0);
-  const atem = useRef(sitz * 1.7);
+  const gang = useRef<Gang>({ schritt: 0, phase: 0, hieb: 0, atem: sitz * 1.7, eile: false });
+  /** Bambussprung: wann er losging und wo die Figur da stand. */
+  const sprung = useRef({ ab: -9, x: 0, z: 0 });
+  const stand = useRef({ x: 0, z: 0 });
+  const gelesen = useRef<number | null>(null);
   const farbe = TEAMFARBE[(sitz % 2) as 0 | 1];
 
-  useFrame((_, dt) => {
-    const h: Held = welt.current.helden[sitz]!;
+  useFrame((s, dt) => {
+    const w = welt.current;
+    const h: Held = w.helden[sitz]!;
+    if (h.champion !== art) setArt(h.champion);
     const g = gruppe.current;
+    const l = luft.current;
     const k = koerper.current;
-    if (!g || !k) return;
+    if (!g || !l || !k) return;
+    const jetzt = s.clock.elapsedTime;
+    // Der Kern setzt den Panda beim Bambussprung sofort ans Ziel. Damit er im Bild springt statt zu verschwinden und
+    // wieder aufzutauchen, merkt sich die Figur den Absprung und fliegt den Bogen nach. (Was schon vor dem ersten
+    // Bild gemeldet war, ist alt und zählt nicht.)
+    if (gelesen.current === null) gelesen.current = w.ereignisse.reduce((m, e) => Math.max(m, e.nr), 0);
+    for (const e of w.ereignisse) {
+      if (e.nr <= gelesen.current) continue;
+      gelesen.current = e.nr;
+      if (e.art === E.sprung && e.a === sitz) sprung.current = { ab: jetzt, x: stand.current.x, z: stand.current.z };
+    }
     // Gegner außer Sicht (hinter Felsen, im Busch) zeichnet die Bühne nicht.
-    g.visible = !h.tot && zeige(welt.current, h);
+    g.visible = !h.tot && zeige(w, h);
+    const flug = (jetzt - sprung.current.ab) / SPRUNG_DAUER;
+    const springt = g.visible && flug >= 0 && flug < 1;
+    if (!springt) {
+      stand.current.x = h.x;
+      stand.current.z = h.z;
+    }
     if (!g.visible) return;
-    g.position.set(h.x, 0, h.z);
+    const x = springt ? sprung.current.x + (h.x - sprung.current.x) * flug : h.x;
+    const z = springt ? sprung.current.z + (h.z - sprung.current.z) * flug : h.z;
+    g.position.set(x, 0, z);
+    // Ring und Schatten bleiben am Boden; nur der Körper hebt ab — beim Sprung und wenn ihn ein Stampfer hochwirft.
+    l.position.y = flughoehe(h.id, jetzt) + (springt ? Math.sin(flug * Math.PI) * 3.2 : 0);
     g.rotation.y = winkelZu(g.rotation.y, h.rich, dt * 14);
+
+    const typ = champion(art);
+    const hoch = typ.hoehe / 3.9;
     const rutscht = h.rutschUhr > 0;
-    if (h.bewegt) phase.current += dt * (rutscht ? 0 : 11);
-    const schritt = h.bewegt && !rutscht ? Math.sin(phase.current) : 0;
-    const gross = h.kaiserUhr > 0 ? 1.35 : 1;
-    k.scale.setScalar(k.scale.x + (GROESSE * gross - k.scale.x) * Math.min(1, dt * 8));
-    // Watscheln: der ganze Körper kippt von Fuß zu Fuß und hüpft dabei ein wenig.
-    k.rotation.z = schritt * 0.13;
+    const eilt = h.eile > 0;
+    const gg = gang.current;
+    if (h.bewegt && !rutscht) gg.phase += dt * (SCHRITTTEMPO[art] ?? 11) * (eilt ? 1.5 : 1);
+    gg.schritt = h.bewegt && !rutscht ? Math.sin(gg.phase) : 0;
+    gg.hieb = h.schlag > 0 ? Math.sin((1 - h.schlag / 0.25) * Math.PI) : 0;
+    gg.eile = eilt;
     // Im Stand atmet er: ein leichtes Wippen, damit niemand wie eine Statue dasteht.
-    atem.current += dt * 2.6;
-    const ruhe = h.bewegt || h.betaeubt > 0 ? 0 : Math.sin(atem.current);
+    gg.atem += dt * 2.6;
+    const schritt = gg.schritt;
+    const gross = (art === CHAMPION.pinguin ? GROESSE : 1) * (h.kaiserUhr > 0 ? 1.35 : 1);
+    k.scale.setScalar(k.scale.x + (gross - k.scale.x) * Math.min(1, dt * 8));
+    // Watscheln: der ganze Körper kippt von Fuß zu Fuß und hüpft dabei ein wenig.
+    k.rotation.z = schritt * (WACKELN[art] ?? 0.1);
+    const ruhe = h.bewegt || h.betaeubt > 0 ? 0 : Math.sin(gg.atem);
     k.position.y = Math.abs(schritt) * 0.09 + (rutscht ? 0.25 : 0) + ruhe * 0.035;
     k.scale.y *= 1 + ruhe * 0.018;
-    k.rotation.x = rutscht ? 1.35 : h.schlag > 0 ? -0.18 * (h.schlag / 0.25) : 0;
-    if (knochen) {
-      const [, fl, fr, bl, br] = knochen.teile;
-      const stelle = (o: Object3D, i: number, achse: Vector3, w: number): void => {
-        o.quaternion.copy(knochen.ruhe[i]!).multiply(hilfQ.setFromAxisAngle(achse, w));
-      };
-      const wurf = h.schlag > 0 ? Math.sin((1 - h.schlag / 0.25) * Math.PI) : 0;
-      stelle(fl!, 1, Z, -wurf * 1.5 - schritt * 0.25);
-      stelle(fr!, 2, Z, wurf * 1.5 - schritt * 0.25);
-      stelle(bl!, 3, X, schritt * 0.55);
-      stelle(br!, 4, X, -schritt * 0.55);
-    }
+    // Pinguin und Panda lehnen sich beim Ausholen zurück; Giraffe und Krabbe schlagen mit Hals und Schere.
+    const lehnt = art === CHAMPION.pinguin || art === CHAMPION.panda;
+    k.rotation.x = rutscht ? 1.35 : lehnt && h.schlag > 0 ? -0.18 * (h.schlag / 0.25) : 0;
     // Der Eisblock nur, wenn er wirklich eingefroren ist (Frostschock); sonst kreisen Sterne um den Kopf (Zauber.tsx).
-    if (eis.current) eis.current.visible = h.betaeubt > 0 && h.gefroren > 0;
-    if (schild.current) schild.current.visible = h.schild > 0;
+    if (eis.current) {
+      eis.current.visible = h.betaeubt > 0 && h.gefroren > 0;
+      const breit = art === CHAMPION.krabbe ? 2 : 1.5;
+      eis.current.scale.set(breit, 2.3 * hoch, breit);
+      eis.current.position.y = 1.7 * hoch;
+    }
+    if (schild.current) {
+      schild.current.visible = h.schild > 0;
+      schild.current.scale.y = Math.max(1, hoch);
+      schild.current.position.y = 1.4 * Math.max(1, hoch);
+    }
     if (spiegel.current) {
       spiegel.current.visible = h.bann > 0;
       spiegel.current.rotation.y += dt * 2.6;
+      spiegel.current.scale.y = hoch;
       // Die Scherben kippeln, jede in ihrem Takt: So blitzt immer eine andere auf.
       spiegel.current.children.forEach((k, j) => {
-        k.rotation.z = Math.sin(atem.current * 2.2 + j * 1.3) * 0.35;
+        k.rotation.z = Math.sin(gg.atem * 2.2 + j * 1.3) * 0.35;
       });
     }
     if (scholle.current) scholle.current.visible = h.wurzel > 0 && h.betaeubt <= 0;
     if (krone.current) {
-      krone.current.visible = h.kaiserUhr > 0;
+      // Die Krone gehört dem Kaiserpinguin; der Riesenpanda wächst nur (und steht im selben goldenen Kreis).
+      krone.current.visible = h.kaiserUhr > 0 && art === CHAMPION.pinguin;
       krone.current.rotation.y += dt * 2;
-      krone.current.position.y = 5.3 + Math.sin(atem.current * 1.6) * 0.12;
+      krone.current.position.y = 5.3 + Math.sin(gg.atem * 1.6) * 0.12;
     }
     if (kreis.current) {
       kreis.current.visible = h.kaiserUhr > 0;
@@ -156,72 +237,60 @@ function Pinguin({ welt, sitz, ich }: { welt: WeltRef; sitz: number; ich: number
         <circleGeometry args={[1.15, 24]} />
         <meshBasicMaterial color="#0b1a2a" transparent opacity={0.28} depthWrite={false} />
       </mesh>
-      <group ref={koerper} scale={GROESSE}>
-        {/* Der Pinguin ist der Skin aus der Lobby, ohne Rüstung darüber (Tom, 08.12.2026: „der Charakter ist ab jetzt
-            der, den man aus der Lobby wählt“). Das Team zeigen Ring und Lebensbalken. */}
-        {figur ? (
-          <primitive object={figur} />
-        ) : (
-          <>
-            <mesh position={[0, 0.8, 0]} scale={[0.75, 1, 0.75]}>
-              <sphereGeometry args={[0.6, 20, 16]} />
-              <meshStandardMaterial color="#25304a" />
-            </mesh>
-            <mesh position={[0, 0.75, 0.2]} scale={[0.5, 0.8, 0.5]}>
-              <sphereGeometry args={[0.6, 20, 16]} />
-              <meshStandardMaterial color="#f6f2e8" />
-            </mesh>
-          </>
-        )}
-      </group>
-      {/* Eingefroren: ein kantiger Eiskristall um den ganzen Pinguin. */}
-      <mesh ref={eis} position-y={1.7} scale={[1.5, 2.3, 1.5]} rotation-y={0.4} visible={false}>
-        <icosahedronGeometry args={[1, 0]} />
-        <meshStandardMaterial color="#cfeeff" emissive="#3f86ff" emissiveIntensity={0.35} transparent opacity={0.55} roughness={0.05} metalness={0.2} flatShading depthWrite={false} />
-      </mesh>
-      <mesh ref={schild} position-y={1.4} visible={false}>
-        <sphereGeometry args={[1.9, 24, 16]} />
-        <meshBasicMaterial color="#ffe27a" transparent opacity={0.22} depthWrite={false} />
-      </mesh>
-      {/* Spiegeleis: ein kantiger Panzer, an dem die nächste Fähigkeit abprallt. */}
-      <group ref={spiegel} visible={false}>
-        {Array.from({ length: 8 }, (_, j) => {
-          const w = (j / 8) * Math.PI * 2;
-          return (
-            <mesh key={j} position={[Math.sin(w) * 1.9, 1.1 + (j % 3) * 0.75, Math.cos(w) * 1.9]} rotation-y={w}>
-              <circleGeometry args={[0.62, 6]} />
-              <meshStandardMaterial color="#f4fbff" emissive="#9fdcff" emissiveIntensity={0.8} transparent opacity={0.72} roughness={0.02} metalness={0.6} side={2} flatShading depthWrite={false} />
-            </mesh>
-          );
-        })}
+      <group ref={luft}>
+        <group ref={koerper}>
+          {art === CHAMPION.panda ? <Panda gang={gang} /> : art === CHAMPION.giraffe ? <Giraffe gang={gang} /> : art === CHAMPION.krabbe ? <Krabbe gang={gang} /> : <Pinguinkoerper welt={welt} sitz={sitz} gang={gang} />}
+        </group>
+        {/* Eingefroren: ein kantiger Eiskristall um die ganze Figur. */}
+        <mesh ref={eis} position-y={1.7} scale={[1.5, 2.3, 1.5]} rotation-y={0.4} visible={false}>
+          <icosahedronGeometry args={[1, 0]} />
+          <meshStandardMaterial color="#cfeeff" emissive="#3f86ff" emissiveIntensity={0.35} transparent opacity={0.55} roughness={0.05} metalness={0.2} flatShading depthWrite={false} />
+        </mesh>
+        <mesh ref={schild} position-y={1.4} visible={false}>
+          <sphereGeometry args={[1.9, 24, 16]} />
+          <meshBasicMaterial color="#ffe27a" transparent opacity={0.22} depthWrite={false} />
+        </mesh>
+        {/* Spiegeleis und Krabbenpanzer: ein kantiger Panzer, an dem die nächste Fähigkeit abprallt. */}
+        <group ref={spiegel} visible={false}>
+          {Array.from({ length: 8 }, (_, j) => {
+            const w = (j / 8) * Math.PI * 2;
+            return (
+              <mesh key={j} position={[Math.sin(w) * 1.9, 1.1 + (j % 3) * 0.75, Math.cos(w) * 1.9]} rotation-y={w}>
+                <circleGeometry args={[0.62, 6]} />
+                <meshStandardMaterial color="#f4fbff" emissive="#9fdcff" emissiveIntensity={0.8} transparent opacity={0.72} roughness={0.02} metalness={0.6} side={2} flatShading depthWrite={false} />
+              </mesh>
+            );
+          })}
+        </group>
+        {/* Kaiserpinguin: eine Krone mit Zacken und Kugeln. */}
+        <group ref={krone} position-y={5.3} visible={false}>
+          <mesh>
+            <cylinderGeometry args={[0.62, 0.52, 0.34, 10, 1, true]} />
+            <meshStandardMaterial color="#ffd23f" emissive="#c8860b" emissiveIntensity={0.7} metalness={0.5} roughness={0.25} side={2} />
+          </mesh>
+          {Array.from({ length: 5 }, (_, j) => {
+            const w = (j / 5) * Math.PI * 2;
+            return (
+              <group key={j} position={[Math.sin(w) * 0.58, 0.36, Math.cos(w) * 0.58]}>
+                <mesh>
+                  <coneGeometry args={[0.15, 0.5, 4]} />
+                  <meshStandardMaterial color="#ffd23f" emissive="#c8860b" emissiveIntensity={0.7} metalness={0.5} roughness={0.25} flatShading />
+                </mesh>
+                <mesh position-y={0.3}>
+                  <sphereGeometry args={[0.09, 8, 6]} />
+                  <meshStandardMaterial color={j % 2 === 0 ? '#ff4d6d' : '#4dc3ff'} emissive={j % 2 === 0 ? '#ff4d6d' : '#4dc3ff'} emissiveIntensity={0.8} />
+                </mesh>
+              </group>
+            );
+          })}
+        </group>
       </group>
       {/* Festgefroren: Eis um die Füße. */}
       <mesh ref={scholle} position-y={0.35} visible={false}>
         <cylinderGeometry args={[1.05, 1.35, 0.7, 7]} />
         <meshStandardMaterial color="#bfe9ff" transparent opacity={0.75} flatShading roughness={0.1} />
       </mesh>
-      {/* Kaiserpinguin: eine Krone mit Zacken und Kugeln, und ein goldener Kreis unter den Füßen. */}
-      <group ref={krone} position-y={5.3} visible={false}>
-        <mesh>
-          <cylinderGeometry args={[0.62, 0.52, 0.34, 10, 1, true]} />
-          <meshStandardMaterial color="#ffd23f" emissive="#c8860b" emissiveIntensity={0.7} metalness={0.5} roughness={0.25} side={2} />
-        </mesh>
-        {Array.from({ length: 5 }, (_, j) => {
-          const w = (j / 5) * Math.PI * 2;
-          return (
-            <group key={j} position={[Math.sin(w) * 0.58, 0.36, Math.cos(w) * 0.58]}>
-              <mesh>
-                <coneGeometry args={[0.15, 0.5, 4]} />
-                <meshStandardMaterial color="#ffd23f" emissive="#c8860b" emissiveIntensity={0.7} metalness={0.5} roughness={0.25} flatShading />
-              </mesh>
-              <mesh position-y={0.3}>
-                <sphereGeometry args={[0.09, 8, 6]} />
-                <meshStandardMaterial color={j % 2 === 0 ? '#ff4d6d' : '#4dc3ff'} emissive={j % 2 === 0 ? '#ff4d6d' : '#4dc3ff'} emissiveIntensity={0.8} />
-              </mesh>
-            </group>
-          );
-        })}
-      </group>
+      {/* Kaiserpinguin und Riesenpanda: ein goldener Kreis unter den Füßen. */}
       <mesh ref={kreis} rotation-x={-Math.PI / 2} position-y={0.08} scale={5.4} visible={false}>
         <planeGeometry args={[1, 1]} />
         <meshBasicMaterial map={zauberbild('kronenkreis')} color="#ffc83a" transparent opacity={0.9} depthWrite={false} />
@@ -234,7 +303,7 @@ export function Pinguine({ welt, ich }: { welt: WeltRef; ich: number }): React.J
   return (
     <>
       {welt.current.helden.map((h) => (
-        <Pinguin key={h.sitz} welt={welt} sitz={h.sitz} ich={ich} />
+        <Figur key={h.sitz} welt={welt} sitz={h.sitz} ich={ich} />
       ))}
     </>
   );
@@ -387,7 +456,7 @@ export function Monsterschar({ welt }: { welt: WeltRef }): React.JSX.Element {
       g.visible = !m.tot;
       if (m.tot) return;
       const stoss = m.schlag > 0 ? Math.sin((1 - m.schlag / 0.3) * Math.PI) * 0.8 : 0;
-      g.position.set(m.x + Math.sin(m.rich) * stoss, m.typ === 'drache' ? 0.5 + Math.sin(s.clock.elapsedTime * 2) * 0.25 : 0, m.z + Math.cos(m.rich) * stoss);
+      g.position.set(m.x + Math.sin(m.rich) * stoss, (m.typ === 'drache' ? 0.5 + Math.sin(s.clock.elapsedTime * 2) * 0.25 : 0) + flughoehe(m.id, s.clock.elapsedTime), m.z + Math.cos(m.rich) * stoss);
       g.rotation.y = winkelZu(g.rotation.y, m.rich, dt * 8);
       const blitz = m.treffer > 0 ? 1.08 : 1;
       g.scale.setScalar(blitz);
@@ -568,7 +637,8 @@ export function Balken({ welt, ich }: { welt: WeltRef; ich: number }): React.JSX
   const hinten = useRef<InstancedMesh>(null);
   const vorn = useRef<InstancedMesh>(null);
   const kamera = useThree((s) => s.camera);
-  useFrame(() => {
+  useFrame((s) => {
+    const jetzt = s.clock.elapsedTime;
     const a = hinten.current;
     const b = vorn.current;
     if (!a || !b) return;
@@ -579,7 +649,8 @@ export function Balken({ welt, ich }: { welt: WeltRef; ich: number }): React.JSX
       if (e.tot || n >= BALKEN_MAX || (!immer && e.hp >= e.maxHp) || !zeige(w, e)) return;
       const f = Math.max(0, Math.min(1, e.hp / e.maxHp));
       stelle.quaternion.copy(kamera.quaternion);
-      stelle.position.set(e.x, hoch, e.z);
+      // Wen der Stampfer hochwirft, der nimmt seinen Balken mit.
+      stelle.position.set(e.x, hoch + flughoehe(e.id, jetzt), e.z);
       stelle.scale.set(breit + 0.12, dick + 0.1, 1);
       stelle.updateMatrix();
       a.setMatrixAt(n, stelle.matrix);
@@ -591,7 +662,8 @@ export function Balken({ welt, ich }: { welt: WeltRef; ich: number }): React.JSX
       b.setColorAt(n, e.team === 2 ? GELB : e.team === ich % 2 ? GRUEN : ROT);
       n += 1;
     };
-    for (const h of w.helden) setze(h, 2.8, h.kaiserUhr > 0 ? 6.2 : 4.8, 0.34, true);
+    // Der Balken hängt knapp über dem Kopf: je Champion anders hoch, gewachsen (Kaiser, Riesenpanda) noch höher.
+    for (const h of w.helden) setze(h, 2.8, champion(h.champion).hoehe * (h.kaiserUhr > 0 ? 1.35 : 1) + 0.9, 0.34, true);
     for (const t of w.tuerme) setze(t, 3, 7.4, 0.3, true);
     for (const x of w.nexus) setze(x, 4.2, 7.6, 0.36, true);
     for (const m of w.monster) setze(m, m.typ === 'drache' ? 3.6 : 2, m.typ === 'drache' ? 6 : m.typ === 'yeti' ? 4.2 : 2.3, 0.26, true);

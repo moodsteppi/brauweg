@@ -9,11 +9,15 @@
  * Leben zum Brunnen · nicht allein unter einem Turm stehen · den Gegner
  * angehen, wenn es sich lohnt · sonst die Lane halten, auf der es brennt ·
  * zwischendurch ein Lager im eigenen Dschungel.
+ *
+ * Seit es Champions gibt (12.12.2026), spielt er den, der ihm zugeteilt ist: Die Fähigkeiten liegen fest, und
+ * eingekauft wird nach der Bauliste des Champions (kern/champions.ts, `bau`).
  */
 
-import { faehigkeit, optionen, PLATZ_AB } from './faehigkeiten';
+import { PLAETZE, RANG_MAX, faehigkeit, rangAb } from './faehigkeiten';
 import { sieht } from './blick';
-import { POSTEN, WAREN, WAREN_STUFEN, warenPreis } from './laden';
+import { champion } from './champions';
+import { GEGENSTAENDE, POSTEN, gegenstandNr, kaufPlan } from './laden';
 import { naechsterSchritt } from './pfad';
 import { BRUNNEN, LAGER, type Team, abstand, wegVon } from './karte';
 import { type Einheit, type Held, type Welt, angreifbar, heldReichweite, istHeld, kaufe, kaufePosten, ladenOffen, lerne, stellePosten, weite, wirke, wurfBereit, zufall } from './welt';
@@ -26,36 +30,45 @@ export interface Botkopf {
   laneUhr: number;
   /** Auf dem Rückzug, bis er sich erholt hat. */
   flucht: boolean;
-  /** Welche Fähigkeit er je Platz nimmt — aus der Saat, damit nicht jeder Bot gleich spielt. */
-  bau: [number, number, number];
   /** Lager, das er gerade angeht, −1 = keins. */
   lager: number;
-  /** In dieser Reihenfolge kauft er ein (Waren-Kennungen, je Durchgang eine Stufe). */
-  einkauf: number[];
 }
 
 export function neuerBot(w: Welt): Botkopf {
-  return { denkUhr: 0.5, lane: zufall(w) < 0.5 ? 0 : 1, laneUhr: 0, flucht: false, bau: [Math.floor(zufall(w) * optionen(0).length), Math.floor(zufall(w) * optionen(1).length), Math.floor(zufall(w) * optionen(2).length)], lager: -1, einkauf: mische(w, WAREN.map((_, i) => i)) };
+  return { denkUhr: 0.5, lane: zufall(w) < 0.5 ? 0 : 1, laneUhr: 0, flucht: false, lager: -1 };
 }
 
-function mische(w: Welt, a: number[]): number[] {
-  for (let i = a.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(zufall(w) * (i + 1));
-    [a[i], a[j]] = [a[j]!, a[i]!];
-  }
-  return a;
-}
-
-/** Einkaufen, wenn der Laden offen hat: reihum die billigste nächste Stufe, solange das Geld reicht. */
-function kaufeEin(w: Welt, h: Held, k: Botkopf): void {
+/**
+ * Einkaufen, wenn der Laden offen hat: das nächste Stück der Bauliste seines Champions. Reicht das Geld noch
+ * nicht für das Ganze, nimmt er ein Bauteil davon — so wird er stetig stärker, statt lange zu sparen.
+ */
+function kaufeEin(w: Welt, h: Held): void {
   if (!ladenOffen(h)) return;
-  // Ein Wachposten für unterwegs, sobald das Geld auch noch für Ausrüstung reicht.
-  if (h.posten === 0 && w.zeit > 45 && h.muenzen >= POSTEN.preis + 120) kaufePosten(w, h);
-  for (let runde = 0; runde < 8; runde += 1) {
-    const stufe = Math.min(...h.waren);
-    if (stufe >= WAREN_STUFEN || h.muenzen < warenPreis(stufe)) return;
-    const ware = k.einkauf.find((i) => h.waren[i] === stufe);
-    if (ware === undefined || !kaufe(w, h, ware)) return;
+  // Ein Wachposten für unterwegs, sobald das Geld auch noch für ein Grundteil reicht.
+  if (h.posten === 0 && w.zeit > 45 && h.muenzen >= POSTEN.preis + 250) kaufePosten(w, h);
+  const bau = champion(h.champion).bau.map(gegenstandNr);
+  for (let runde = 0; runde < 6; runde += 1) {
+    // Was schon fertig in der Tasche liegt, ist abgehakt; das erste Stück, das fehlt, ist dran.
+    const frei = [...h.tasche];
+    const naechstes = bau.find((nr) => {
+      const platz = frei.indexOf(nr);
+      if (platz < 0) return true;
+      frei[platz] = -1;
+      return false;
+    });
+    if (naechstes === undefined) return;
+    if (kaufe(w, h, naechstes)) continue;
+    const plan = kaufPlan(h.tasche, naechstes);
+    if (!plan?.platz) return;
+    // Die Bauteile, die noch fehlen (was schon da ist, hat der Plan verrechnet).
+    const da = plan.verbraucht.map((platz) => h.tasche[platz]!);
+    const teil = GEGENSTAENDE[naechstes]!.aus.map(gegenstandNr).find((nr) => {
+      const i = da.indexOf(nr);
+      if (i < 0) return true;
+      da.splice(i, 1);
+      return false;
+    });
+    if (teil === undefined || !kaufe(w, h, teil)) return;
   }
 }
 
@@ -117,30 +130,73 @@ function lanePlatz(w: Welt, h: Held, lane: number): { x: number; z: number } {
   return { x: weg[0]!.x, z: weg[0]!.z };
 }
 
-function punkteVerteilen(w: Welt, h: Held, k: Botkopf): void {
+/** Die Reihenfolge, in der er Punkte setzt: die Ult, sobald es sie gibt, sonst Q vor E vor F. */
+const LERN_REIHE = [3, 0, 1, 2] as const;
+
+function punkteVerteilen(w: Welt, h: Held): void {
+  const kann = (p: number): boolean => h.rang[p]! < RANG_MAX && h.stufe >= rangAb(p, h.rang[p]!);
   while (h.punkte > 0) {
-    // Erst jeden offenen Platz belegen (Ult zuerst, sobald sie zu haben ist), dann von oben nach unten ausbauen.
-    const reihen = [2, 1, 0].filter((p) => h.stufe >= PLATZ_AB[p as 0 | 1 | 2]);
-    const offen = reihen.find((p) => h.wahl[p] === -1);
-    const platz = offen ?? reihen.find((p) => h.rang[p]! < 3);
-    if (platz === undefined || !lerne(w, h, platz, k.bau[platz]!)) return;
+    // Erst jede Fähigkeit einmal lernen, dann ausbauen.
+    const platz = LERN_REIHE.find((p) => h.rang[p] === 0 && kann(p)) ?? LERN_REIHE.find(kann);
+    if (platz === undefined || !lerne(w, h, platz)) return;
   }
 }
 
-/** Fähigkeiten auf ein Ziel werfen. Gibt zurück, ob etwas geworfen wurde. */
-function werfe(w: Welt, h: Held, ziel: Einheit, nurKlein: boolean): boolean {
+/** Sprünge und Rutscher, mit denen man hinein-, aber auch hinauskommt. */
+const SPRUENGE = ['rutscher', 'bambussprung'];
+
+/** Auf der Flucht: mit Sprung oder Rutscher weg vom Gegner, Richtung Brunnen. */
+function entkomme(w: Welt, h: Held, x: number, z: number): boolean {
+  for (let platz = 0; platz < PLAETZE; platz += 1) {
+    if (SPRUENGE.includes(h.kit[platz] ?? '') && wurfBereit(h, platz) && wirke(w, h, platz, { x, z, id: -1 })) return true;
+  }
+  return false;
+}
+
+/** Sich selbst helfen, wenn es brennt: der Bambussnack, sobald Leben fehlt und gerade etwas trifft. */
+function staerkeDich(w: Welt, h: Held): void {
+  if (h.hp / h.maxHp > 0.65 || h.ruhe > 4) return;
+  for (let platz = 0; platz < PLAETZE; platz += 1) {
+    if (h.kit[platz] === 'bambussnack' && wurfBereit(h, platz)) wirke(w, h, platz, { x: h.x, z: h.z, id: -1 });
+  }
+}
+
+/**
+ * Fähigkeiten auf ein Ziel werfen. Gibt zurück, ob etwas geworfen wurde. `flucht`: Er ist auf dem Rückzug — dann
+ * nichts, was ihn zum Gegner bringt oder den Gegner zu ihm.
+ */
+function werfe(w: Welt, h: Held, ziel: Einheit, nurKlein: boolean, flucht = false): boolean {
   const d = abstand(h.x, h.z, ziel.x, ziel.z);
   const vor = h.team === 0 ? 1 : -1;
-  // Normal zuerst (der Zap lädt auf, bevor der Blitz kommt), dann mittel, dann Ult.
-  for (const platz of [0, 1, 2]) {
+  // Q zuerst (sie klingt am schnellsten ab), dann E und F, zuletzt die Ult.
+  for (let platz = 0; platz < PLAETZE; platz += 1) {
     if (nurKlein && platz !== 0) continue;
     if (!wurfBereit(h, platz)) continue;
-    const f = faehigkeit(platz, h.wahl[platz]!);
+    const f = faehigkeit(h, platz);
     if (!f) continue;
+    if (flucht && (SPRUENGE.includes(f.id) || f.id === 'haken')) continue;
     switch (f.id) {
       case 'kaiser':
         if (d < 8 && wirke(w, h, platz, { x: h.x, z: h.z, id: -1 })) return true;
         continue;
+      case 'galopp':
+        // Zum Nachsetzen und zum Weglaufen gleich gut.
+        if (istHeld(ziel) && d < 12 && wirke(w, h, platz, { x: h.x, z: h.z, id: -1 })) return true;
+        continue;
+      case 'bambussnack':
+        // Entscheidet `staerkeDich` — nicht an ein Ziel gebunden.
+        continue;
+      case 'halsschwung':
+        // Nur, wenn der Gegner wirklich im Bogen steht.
+        if (d > f.reichweite - 0.5) continue;
+        break;
+      case 'bambussprung':
+        // Auf den Gegner springen — aber nicht unter seinen Turm.
+        if (!istHeld(ziel) || d > f.reichweite + 1 || d < 2.5 || turmGefahr(w, h, ziel.x, ziel.z)) continue;
+        break;
+      case 'haken':
+        if (!istHeld(ziel) || d > f.reichweite - 1.5 || d < 3) continue;
+        break;
       case 'eisloch':
         // Vor dem Kampf ein Loch hinter sich: der Rückweg, wenn es eng wird (zurückgesprungen wird in botSchritt).
         if (h.ankerUhr <= 0 && istHeld(ziel) && d < 10 && wirke(w, h, platz, { x: h.x, z: h.z - vor * 6, id: -1 })) return true;
@@ -155,10 +211,13 @@ function werfe(w: Welt, h: Held, ziel: Einheit, nurKlein: boolean): boolean {
         continue;
       case 'flossenhieb':
       case 'wirbel':
+      case 'stampfer':
+      case 'riesenpanda':
         // Nur aus der Nähe: Der Schlag geht um den Bot herum.
         if (d < f.radius - 0.5 && wirke(w, h, platz, { x: h.x, z: h.z, id: -1 })) return true;
         continue;
       case 'spiegeleis':
+      case 'panzerung':
         // Vor dem Schlagabtausch aufsetzen, wenn der Gegner etwas zu werfen hat.
         if (istHeld(ziel) && d < 11 && ziel.abkling.some((a, p) => ziel.rang[p]! > 0 && a <= 0.5) && wirke(w, h, platz, { x: h.x, z: h.z, id: -1 })) return true;
         continue;
@@ -172,7 +231,7 @@ function werfe(w: Welt, h: Held, ziel: Einheit, nurKlein: boolean): boolean {
       case 'blitz':
         // Auf Aufgeladene sofort; sonst nur, wenn der Zap nicht gleich wieder da ist.
         if (d > f.reichweite) continue;
-        if (ziel.geladen <= 0 && faehigkeit(0, h.wahl[0]!)?.id === 'zap' && h.abkling[0]! < 1.5 && d < 8) continue;
+        if (ziel.geladen <= 0 && h.kit[0] === 'zap' && h.abkling[0]! < 1.5 && d < 8) continue;
         break;
       default:
         if (d > f.reichweite + (f.zielart === 'punkt' ? f.radius * 0.6 : 0)) continue;
@@ -187,8 +246,8 @@ function werfe(w: Welt, h: Held, ziel: Einheit, nurKlein: boolean): boolean {
 /** Zurück ins Eisloch, wenn eins offen ist und es sich lohnt (weit genug weg). */
 function springeZurueck(w: Welt, h: Held): boolean {
   if (h.ankerUhr <= 0 || abstand(h.x, h.z, h.ankerX, h.ankerZ) < 4) return false;
-  for (let platz = 0; platz < 3; platz += 1) {
-    if (faehigkeit(platz, h.wahl[platz]!)?.id === 'eisloch' && wurfBereit(h, platz)) return wirke(w, h, platz, { x: h.x, z: h.z, id: -1 });
+  for (let platz = 0; platz < PLAETZE; platz += 1) {
+    if (h.kit[platz] === 'eisloch' && wurfBereit(h, platz)) return wirke(w, h, platz, { x: h.x, z: h.z, id: -1 });
   }
   return false;
 }
@@ -203,8 +262,8 @@ export function botSchritt(w: Welt, h: Held, k: Botkopf, dt: number): void {
   const e = h.eingabe;
   e.angriff = false;
   e.zielId = -1;
-  punkteVerteilen(w, h, k);
-  kaufeEin(w, h, k);
+  punkteVerteilen(w, h);
+  kaufeEin(w, h);
   if (h.tot) {
     e.bx = 0;
     e.bz = 0;
@@ -213,6 +272,7 @@ export function botSchritt(w: Welt, h: Held, k: Botkopf, dt: number): void {
     return;
   }
   const anteil = h.hp / h.maxHp;
+  staerkeDich(w, h);
   // Der Gegner, um den es geht: der nächste lebende gegnerische Pinguin, den das Team sieht. Wen er nicht sieht
   // (hinter Felsen, im Busch), für den gibt es keinen Plan — wie bei einem Menschen.
   const feinde = w.helden.filter((x) => x.team !== h.team);
@@ -227,9 +287,9 @@ export function botSchritt(w: Welt, h: Held, k: Botkopf, dt: number): void {
   if (k.flucht) {
     if (anteil > 0.8) k.flucht = false;
     else {
-      // Auf der Flucht: erst ins Eisloch zurück, dann werfen, was den Verfolger aufhält.
-      if (feindD < 10 && springeZurueck(w, h)) return;
-      if (feindD < 8) werfe(w, h, feind, false);
+      // Auf der Flucht: erst ins Eisloch zurück oder davonspringen, dann werfen, was den Verfolger aufhält.
+      if (feindD < 10 && (springeZurueck(w, h) || entkomme(w, h, brunnen.x, brunnen.z))) return;
+      if (feindD < 8) werfe(w, h, feind, false, true);
       laufe(h, brunnen.x, brunnen.z);
       return;
     }
@@ -243,7 +303,7 @@ export function botSchritt(w: Welt, h: Held, k: Botkopf, dt: number): void {
   }
 
   // 3. Den Gegner angehen
-  const weit = heldReichweite();
+  const weit = heldReichweite(h);
   if (feindD < 11) {
     const feindAnteil = feind.hp / feind.maxHp;
     const lohnt = anteil >= feindAnteil - 0.15 || feindAnteil < 0.3;
@@ -251,9 +311,13 @@ export function botSchritt(w: Welt, h: Held, k: Botkopf, dt: number): void {
       werfe(w, h, feind, false);
       e.angriff = true;
       e.zielId = feind.id;
-      // Wer einen Rundumschlag bereit hat (Flossenhieb, Eiswirbel), geht dafür nah heran.
-      const nah = [0, 1, 2].some((p) => wurfBereit(h, p) && ['flossenhieb', 'wirbel'].includes(faehigkeit(p, h.wahl[p]!)?.id ?? ''));
-      if (feindD > (nah ? 3 : weit - 0.5)) laufe(h, feind.x, feind.z);
+      // Wer einen Rundumschlag bereit hat (Stampfer, Riesenpanda, Flossenhieb, Eiswirbel), geht dafür so nah heran, dass er trifft.
+      let nah = Infinity;
+      for (let p = 0; p < PLAETZE; p += 1) {
+        const f = faehigkeit(h, p);
+        if (f && wurfBereit(h, p) && ['flossenhieb', 'wirbel', 'stampfer', 'riesenpanda'].includes(f.id)) nah = Math.min(nah, f.radius - 1.5);
+      }
+      if (feindD > Math.min(nah, weit - 0.5)) laufe(h, feind.x, feind.z);
       else {
         e.bx = 0;
         e.bz = 0;

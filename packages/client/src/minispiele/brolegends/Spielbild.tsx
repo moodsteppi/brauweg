@@ -3,7 +3,7 @@
  * Anzeigen in einem.
  *
  * Hochkant, wie Tom es beschrieben hat: unten links der Stick, rechts auf
- * halber Höhe die drei Fähigkeiten mit Abklingzeit, unten rechts der
+ * halber Höhe die vier Fähigkeiten des Champions mit Abklingzeit, unten rechts der
  * Angriff. Eine Fähigkeit antippen öffnet die Zielhilfe: Der Ring um den
  * Pinguin zeigt die Reichweite, antippbare Gegner leuchten, und ein Tipp ins
  * Feld wählt Gegner, Ort oder Richtung. Wer es eilig hat, zieht den Knopf
@@ -16,14 +16,15 @@
 
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { type Faehigkeit, PLATZ_AB, PLATZ_NAMEN, RANG_MAX, ZUSTAENDE, type Zustand, beschreibe, faehigkeit, optionen, reichweiteWort } from './kern/faehigkeiten';
+import { champion } from './kern/champions';
+import { type Faehigkeit, PLATZ_TASTE, PLATZ_ULT, RANG_MAX, ULT_AB, beschreibe, faehigkeit, rangAb, reichweiteWort } from './kern/faehigkeiten';
 import { sieht } from './kern/blick';
 import { buschBei } from './kern/karte';
-import { POSTEN, WAREN, WAREN_STUFEN, warenPreis, warenText } from './kern/laden';
+import { GEGENSTAENDE, POSTEN, WERT_INFO, WERT_REIHE, gegenstandWerte, kaufPlan } from './kern/laden';
 import { abstand } from './kern/karte';
 import { freierPunkt, naechsterSchritt } from './kern/pfad';
 import { BILD_X, BILD_Z, bildU, bildV, maleKarte } from './kern/kartenbild';
-import { E, type Einheit, type Held, type Welt, type Zielangabe, STUFE_MAX, einheit, heldReichweite, teamKills, heldSchaden, heldTempo, weite, istBau, istHeld, istMauer, istMonster, ladenOffen, wurfBereit, xpBis, ziele, zustaende } from './kern/welt';
+import { E, type Einheit, type Held, type Welt, type Zielangabe, STUFE_MAX, abklingFaktor, einheit, heldMagieresistenz, heldReichweite, heldRuestung, heldWerte, teamKills, heldSchaden, heldTempo, weite, istBau, istHeld, istMauer, istMonster, ladenOffen, wurfBereit, xpBis, ziele, zustaende } from './kern/welt';
 import { klang, klangWecken } from './klang';
 import { Haendler, Magierkarte } from './Magie';
 import { useRechner } from './rechner';
@@ -39,8 +40,12 @@ export interface Steuerung {
   /** Einmal je Bild: die Welt weiterrechnen (oder spiegeln). */
   takt(dt: number): void;
   wirke(platz: number, ziel: Zielangabe): void;
-  lerne(platz: number, option: number): void;
-  kaufe(ware: number): void;
+  /** Einen Punkt auf einen Platz setzen (0–3). */
+  lerne(platz: number): void;
+  /** Einen Gegenstand kaufen (Nummer in `GEGENSTAENDE`). */
+  kaufe(gegenstand: number): void;
+  /** Den Gegenstand auf einem Taschenplatz verkaufen. */
+  verkaufe(platz: number): void;
   kaufePosten(): void;
   stellePosten(x: number, z: number): void;
 }
@@ -57,9 +62,11 @@ function zuWelt(team: number, dx: number, dy: number): [number, number] {
   return team === 0 ? [-dx, -dy] : [dx, dy];
 }
 
-/** Platz 3 in der Zielhilfe ist kein Fähigkeitsplatz, sondern der Wachposten. */
-const PLATZ_POSTEN = 3;
-const TASTE = ['Q', 'E', 'R'] as const;
+/** Platz 4 in der Zielhilfe ist kein Fähigkeitsplatz, sondern der Wachposten (0–3 sind Q, E, F und die Ult). */
+const PLATZ_POSTEN = 4;
+/** Von der Ult abwärts: So stehen die Knöpfe am Handy von oben nach unten, am Rechner von rechts nach links. */
+const KNOPF_REIHE = [3, 2, 1, 0] as const;
+const ALLE_PLAETZE = [0, 1, 2, 3] as const;
 
 /**
  * Den Mausbefehl in Laufrichtung umsetzen: zum Ort laufen oder dem Ziel nachsetzen, bis es in Reichweite steht.
@@ -87,7 +94,7 @@ function folgeMaus(w: Welt, h: Held, b: Mausbefehl, dt: number): void {
     e.zielId = b.id;
     const d = weite(h.x, h.z, ziel);
     // Erst ein Stück in die Reichweite hinein, dann stehen bleiben, bis das Ziel sie wirklich verlässt.
-    if (d <= heldReichweite() - (b.steht ? 0 : 0.6)) {
+    if (d <= heldReichweite(h) - (b.steht ? 0 : 0.6)) {
       b.steht = true;
       b.fest = 0;
       return halt();
@@ -204,7 +211,7 @@ export function Spielbild({
           zh.z = m.mz;
           zh.gezielt = true;
           if (zh.zielart === 'einheit') {
-            const f = faehigkeit(zh.platz, welt.current.helden[ich]!.wahl[zh.platz]!);
+            const f = faehigkeit(welt.current.helden[ich]!, zh.platz);
             zh.ziel = (f ? naechsterGegnerRef.current(f, m.mx, m.mz) : null)?.id ?? -1;
           }
         }
@@ -233,8 +240,8 @@ export function Spielbild({
         } else if (e.art === E.turmFall) sage(e.b === team ? 'Dein Turm ist gefallen' : 'Gegnerischer Turm zerstört!', e.b === team ? '#ff8a7a' : '#ffe27a');
         else if (e.art === E.drache) sage('Der Eisdrache ist erwacht', '#c9b8ff');
         else if (e.art === E.monsterTod && e.a === 4) sage(e.b === team ? 'Drachenfeuer: mehr Schaden und Leben!' : 'Der Gegner hat den Drachen erlegt', e.b === team ? '#ffe27a' : '#ff8a7a');
-        else if (e.art === E.geblockt) sage(e.a === ich ? 'Abgeprallt!' : 'Spiegeleis: abgeprallt', w.helden[e.a]?.team === team ? '#e8f7ff' : '#ff8a7a');
-        else if (e.art === E.stufe && e.a === ich && e.b > 0) sage(e.b === PLATZ_AB[1] ? 'Stufe 3: mittlere Fähigkeit frei' : e.b === PLATZ_AB[2] ? 'Stufe 5: Ult frei' : `Stufe ${e.b}`, '#ffe27a');
+        else if (e.art === E.geblockt) sage(e.a === ich ? 'Abgeprallt!' : 'Abgeprallt', w.helden[e.a]?.team === team ? '#e8f7ff' : '#ff8a7a');
+        else if (e.art === E.stufe && e.a === ich && e.b > 0) sage(e.b === ULT_AB[0] ? `Stufe ${e.b}: Ult frei` : e.b === ULT_AB[1] || e.b === ULT_AB[2] ? `Stufe ${e.b}: Ult ausbaubar` : `Stufe ${e.b}`, '#ffe27a');
       }
       if (neu.length > 0) setAnsagen((a) => [...a, ...neu].slice(-3));
       setBild((x) => x + 1);
@@ -247,14 +254,15 @@ export function Spielbild({
     return () => clearTimeout(t);
   }, [ansagen]);
 
-  // Zum Start einmal von selbst den Pfad zeigen: Ohne erste Fähigkeit steht man mit leeren Knöpfen da.
+  // Zum Start einmal von selbst die Fähigkeiten zeigen: So liest man, was der Champion kann, bevor man den
+  // ersten Punkt setzt.
   // Dazu ein Satz, wohin es geht — vom Brunnen aus sieht man weder Lane noch Gegner.
   useEffect(() => {
-    if (laeuft && !pfadGezeigt.current && held().punkte > 0 && held().wahl[0] === -1) {
+    if (laeuft && !pfadGezeigt.current && held().punkte > 0 && held().rang.every((r) => r === 0)) {
       pfadGezeigt.current = true;
       setPfad(true);
-      setAnsagen((x) => [...x, { nr: -1, text: 'Wähle eine Fähigkeit, dann ab auf eine Lane!', farbe: '#ffe27a' }]);
-      if (rechner) setAnsagen((x) => [...x, { nr: -2, text: 'WASD oder Rechtsklick läuft · Linksklick visiert an · Q E R zaubern · B Händler', farbe: '#e8f7ff' }]);
+      setAnsagen((x) => [...x, { nr: -1, text: 'Setz deinen ersten Punkt, dann ab auf eine Lane!', farbe: '#ffe27a' }]);
+      if (rechner) setAnsagen((x) => [...x, { nr: -2, text: 'WASD oder Rechtsklick läuft · Linksklick visiert an · Q E F R zaubern · B Händler', farbe: '#e8f7ff' }]);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [laeuft]);
@@ -296,7 +304,7 @@ export function Spielbild({
   /** Zielhilfe für einen Platz öffnen, mit einem sinnvollen Vorschlag (nächster Gegner, sonst Blickrichtung). */
   const zielAuf = (platz: number): Faehigkeit | null => {
     const h = held();
-    const f = faehigkeit(platz, h.wahl[platz]!);
+    const f = faehigkeit(h, platz);
     if (!f || !wurfBereit(h, platz)) return null;
     const vorschlag = naechsterGegner(f);
     const z = zielhilfe.current;
@@ -352,21 +360,24 @@ export function Spielbild({
     setZielPlatz(PLATZ_POSTEN);
   };
 
-  /** Shift + Taste: einen Punkt auf diesen Platz setzen (ist noch nichts gewählt, öffnet sich die Magierkarte). */
+  /** Darf auf diesen Platz gerade ein Punkt? (Die Ult erst ab Stufe 5, ihre Ränge 2 und 3 ab 7 und 9.) */
+  const lernbar = (h: Held, platz: number): boolean => h.punkte > 0 && h.rang[platz]! < RANG_MAX && h.stufe >= rangAb(platz, h.rang[platz]!);
+
+  /** Shift + Taste (oder das Plus am Knopf): einen Punkt auf diesen Platz setzen. */
   const lerneTaste = (platz: number): void => {
     const h = held();
-    if (!laeuftRef.current || h.punkte <= 0 || h.stufe < PLATZ_AB[platz as 0 | 1 | 2] || h.rang[platz]! >= RANG_MAX) return;
+    if (!laeuftRef.current || !lernbar(h, platz)) return;
     klang.tipp();
-    if (h.wahl[platz] === -1) setPfad(true);
-    else steuerRef.current.lerne(platz, h.wahl[platz]!);
+    steuerRef.current.lerne(platz);
   };
 
   const knopfTipp = (platz: number): void => {
     const h = held();
     if (!laeuft || h.tot) return;
     klang.tipp();
+    // Noch nicht gelernt: Der Tipp setzt den Punkt, wenn einer da ist.
     if (h.rang[platz]! === 0) {
-      if (h.punkte > 0 && h.stufe >= PLATZ_AB[platz as 0 | 1 | 2]) setPfad(true);
+      if (lernbar(h, platz)) steuerRef.current.lerne(platz);
       return;
     }
     const z = zielhilfe.current;
@@ -377,12 +388,12 @@ export function Spielbild({
       return;
     }
     // Rutscht schon: Der Knopf lässt aufstehen.
-    if (faehigkeit(platz, h.wahl[platz]!)?.id === 'rutscher' && h.rutschUhr > 0) {
+    if (faehigkeit(h, platz)?.id === 'rutscher' && h.rutschUhr > 0) {
       wirf(platz, { x: h.x, z: h.z, id: -1 });
       return;
     }
     // Eisloch schon offen: Der Knopf springt zurück, ohne Zielhilfe.
-    if (faehigkeit(platz, h.wahl[platz]!)?.id === 'eisloch' && h.ankerUhr > 0 && wurfBereit(h, platz)) {
+    if (faehigkeit(h, platz)?.id === 'eisloch' && h.ankerUhr > 0 && wurfBereit(h, platz)) {
       wirf(platz, { x: h.x, z: h.z, id: -1 });
       return;
     }
@@ -443,7 +454,7 @@ export function Spielbild({
           return;
         }
         if (zh.zielart === 'einheit') {
-          const f = faehigkeit(zh.platz, h.wahl[zh.platz]!);
+          const f = faehigkeit(h, zh.platz);
           const e = f ? naechsterGegner(f, x, z) : null;
           // Nur ein Tipp nahe an einem leuchtenden Gegner zählt; daneben getippt bleibt die Zielhilfe offen.
           if (e && abstand(x, z, e.x, e.z) < e.r + 2.5) wirf(zh.platz, { x: e.x, z: e.z, id: e.id });
@@ -493,7 +504,7 @@ export function Spielbild({
       if (d < ZIEH_AB) return;
       // Mit offenem Eisloch gibt es nichts zu zielen: Loslassen springt zurück (knopfTipp).
       const hh = held();
-      if (faehigkeit(g.platz, hh.wahl[g.platz]!)?.id === 'eisloch' && hh.ankerUhr > 0) return;
+      if (faehigkeit(hh, g.platz)?.id === 'eisloch' && hh.ankerUhr > 0) return;
       if (hh.rutschUhr > 0) return;
       const f = zielAuf(g.platz);
       if (!f || f.zielart === 'sofort') {
@@ -510,7 +521,7 @@ export function Spielbild({
     z.x = h.x + wx * weit;
     z.z = h.z + wz * weit;
     if (z.zielart === 'einheit') {
-      const f = faehigkeit(g.platz, h.wahl[g.platz]!);
+      const f = faehigkeit(h, g.platz);
       z.ziel = (f ? naechsterGegner(f, z.x, z.z) : null)?.id ?? -1;
     }
   };
@@ -561,7 +572,7 @@ export function Spielbild({
     setStickBild(null);
   };
 
-  // ---- Tastatur (Rechner): WASD läuft, Q/E/R (oder 1–3) machen eine Fähigkeit bereit, B Händler, P Magierkarte ---
+  // ---- Tastatur (Rechner): WASD läuft, Q/E/F/R (oder 1–4) machen eine Fähigkeit bereit, 5 Wachposten, B Händler, P Fähigkeiten ---
   useEffect(() => {
     const runter = (e: KeyboardEvent): void => {
       const k = e.key.toLowerCase();
@@ -571,14 +582,14 @@ export function Spielbild({
         e.preventDefault();
         held().eingabe.angriff = true;
       }
-      const platz = k === 'q' || k === '1' ? 0 : k === 'e' || k === '2' ? 1 : k === 'r' || k === '3' ? 2 : -1;
+      const platz = k === 'q' || k === '1' ? 0 : k === 'e' || k === '2' ? 1 : k === 'f' || k === '3' ? 2 : k === 'r' || k === '4' ? 3 : -1;
       if (platz >= 0) {
         if (e.shiftKey) lerneTaste(platz);
         else knopfTipp(platz);
       }
       if (k === 'p') setPfad((x) => !x);
       if (k === 'b') setLaden((x) => !x);
-      if (k === '4') stellePosten();
+      if (k === '5') stellePosten();
       if (k === 'i') setInfo((x) => !x);
       if (k === 'escape') {
         zielEnde();
@@ -620,11 +631,17 @@ export function Spielbild({
   const gegnerListe = w.helden.filter((x) => x.team !== team);
   const zuViert = w.helden.length > 2;
   const offen = ladenOffen(h);
-  const kaufbar = offen && h.waren.some((st) => st < WAREN_STUFEN && h.muenzen >= warenPreis(st));
+  // Der Laden funkelt, sobald das Geld für irgendeinen Gegenstand reicht (Bauteile in der Tasche zählen mit).
+  const kaufbar =
+    offen &&
+    GEGENSTAENDE.some((_, nr) => {
+      const plan = kaufPlan(h.tasche, nr);
+      return !!plan && plan.platz && h.muenzen >= plan.preis;
+    });
   // Im Busch und von keinem Gegner gesehen: Das soll man wissen.
   const versteckt = !h.tot && buschBei(h.x, h.z) >= 0 && !w.gesehen[1 - team]!.has(h.id);
   const meine = zustaende(h);
-  const kannLernen = (platz: number): boolean => h.punkte > 0 && h.stufe >= PLATZ_AB[platz as 0 | 1 | 2] && h.rang[platz]! < RANG_MAX;
+  const kannLernen = (platz: number): boolean => lernbar(h, platz);
 
   return (
     <div className={stil.spiel} data-rechner={rechner ? '' : undefined} onContextMenu={(e) => e.preventDefault()}>
@@ -648,7 +665,7 @@ export function Spielbild({
         </span>
       </div>
 
-      {/* Infokarte: immer zu sehen, was der Gegner hat (Tom, 08.12.2026). Antippen zeigt beide Pinguine im Ganzen. */}
+      {/* Infokarte: immer zu sehen, was der Gegner hat (Tom, 08.12.2026). Antippen zeigt alle Champions im Ganzen. */}
       <button type="button" className={stil.gegner} onClick={() => setInfo(true)} aria-label="Was die Gegner haben">
         {gegnerListe.map((gegner) => (
           <span key={gegner.sitz} className={stil.gegnerblock} data-tot={gegner.tot ? '' : undefined}>
@@ -661,25 +678,30 @@ export function Spielbild({
                   {gegner.name} {gegner.stufe}
                 </small>
               )}
-              {[0, 1, 2].map((platz) => {
-                const f = faehigkeit(platz, gegner.wahl[platz]!);
+              <em className={stil.gegnerkopf} title={champion(gegner.champion).name}>
+                <Zeichen name={champion(gegner.champion).id} farbe={champion(gegner.champion).farbe} />
+              </em>
+              {ALLE_PLAETZE.map((platz) => {
+                const f = faehigkeit(gegner, platz);
+                const rang = gegner.rang[platz]!;
+                if (!f) return null;
                 return (
-                  <em key={platz} data-leer={f ? undefined : ''} data-ab={f && gegner.abkling[platz]! > 0 ? '' : undefined}>
-                    {f ? <Zeichen name={f.id} farbe={f.farbe} /> : '·'}
-                    {f && <sub>{gegner.rang[platz]}</sub>}
+                  <em key={platz} data-leer={rang > 0 ? undefined : ''} data-ab={rang > 0 && gegner.abkling[platz]! > 0 ? '' : undefined}>
+                    <Zeichen name={f.id} farbe={f.farbe} />
+                    {rang > 0 && <sub>{rang}</sub>}
                   </em>
                 );
               })}
               <u />
-              {WAREN.map((ware, i) =>
-                gegner.waren[i]! > 0 ? (
-                  <em key={ware.id}>
-                    <Zeichen name={ware.id} />
-                    <sub>{gegner.waren[i]}</sub>
+              {gegner.tasche.map((nr, i) => {
+                const g = GEGENSTAENDE[nr];
+                return g ? (
+                  <em key={i} title={g.name}>
+                    <Zeichen name={g.id} />
                   </em>
-                ) : null,
-              )}
-              {!zuViert && gegner.waren.every((x) => x === 0) && <small>noch nichts gekauft</small>}
+                ) : null;
+              })}
+              {!zuViert && gegner.tasche.every((x) => x < 0) && <small>noch nichts gekauft</small>}
               {!gegner.tot && zustaende(gegner).map((z) => <Zustandsmarke key={z} z={z} dauer={z === 'bann' ? gegner.bann : gegner[z]} />)}
             </span>
           </span>
@@ -715,25 +737,29 @@ export function Spielbild({
             </div>
           )}
 
-          {/* Die drei Fähigkeiten rechts auf halber Höhe */}
+          {/* Die vier Fähigkeiten des Champions rechts auf halber Höhe, die Ult oben */}
           <div className={stil.plaetze}>
-            {[2, 1, 0].map((platz) => {
-              const f = faehigkeit(platz, h.wahl[platz]!);
-              const zu = h.stufe < PLATZ_AB[platz as 0 | 1 | 2];
+            {KNOPF_REIHE.map((platz) => {
+              const f = faehigkeit(h, platz);
+              if (!f) return null;
+              const rang = h.rang[platz]!;
+              const gelernt = rang > 0;
+              const zu = !gelernt && h.stufe < rangAb(platz, 0);
               const ab = h.abkling[platz]!;
-              const gesamt = f ? f.abkling[Math.max(0, h.rang[platz]! - 1)]! : 1;
+              // Fähigkeitstempo aus dem Laden kürzt die Abklingzeit: Der Kreis muss mit derselben Länge rechnen.
+              const gesamt = f.abkling[Math.max(0, rang - 1)]! * abklingFaktor(h);
               return (
-                <div key={platz} className={stil.platz}>
+                <div key={platz} className={stil.platz} data-platz={platz}>
                   <button
                     type="button"
                     className={stil.knopf}
                     data-platz={platz}
                     data-an={zielPlatz === platz ? '' : undefined}
-                    data-leer={!f ? '' : undefined}
-                    data-bereit={f && ab <= 0 && !h.tot ? '' : undefined}
-                    aria-label={f ? f.name : `${PLATZ_NAMEN[platz]}: noch keine Fähigkeit`}
-                    title={rechner && f ? `${f.name} (${TASTE[platz]}) — ${beschreibe(f, Math.max(1, h.rang[platz]!))}` : undefined}
-                    style={f ? ({ '--farbe': f.farbe } as React.CSSProperties) : undefined}
+                    data-leer={gelernt ? undefined : ''}
+                    data-bereit={gelernt && ab <= 0 && !h.tot ? '' : undefined}
+                    aria-label={gelernt ? f.name : `${f.name}, noch nicht gelernt`}
+                    title={rechner ? `${f.name} (${PLATZ_TASTE[platz]}) — ${beschreibe(f, Math.max(1, rang))}` : undefined}
+                    style={{ '--farbe': f.farbe } as React.CSSProperties}
                     onPointerDown={(e) => knopfRunter(platz, e)}
                     onPointerMove={knopfZug}
                     onPointerUp={() => knopfHoch(platz)}
@@ -742,18 +768,22 @@ export function Spielbild({
                       zielEnde();
                     }}
                   >
-                    {rechner && <kbd className={stil.taste}>{TASTE[platz]}</kbd>}
-                    {f ? <span className={stil.zeichen}><Zeichen name={f.id} farbe={f.farbe} /></span> : <span className={stil.schloss}>{zu ? `St. ${PLATZ_AB[platz as 0 | 1 | 2]}` : '+'}</span>}
-                    {f && ab > 0 && (
+                    {rechner && <kbd className={stil.taste}>{PLATZ_TASTE[platz]}</kbd>}
+                    <span className={stil.zeichen}>
+                      <Zeichen name={f.id} farbe={f.farbe} />
+                    </span>
+                    {gelernt && ab > 0 && (
                       <span className={stil.abkling} style={{ background: `conic-gradient(rgba(6,14,26,0.78) ${(ab / gesamt) * 360}deg, transparent 0)` }}>
                         {ab >= 1 ? Math.ceil(ab) : ab.toFixed(1)}
                       </span>
                     )}
-                    {f?.id === 'eisloch' && h.ankerUhr > 0 && ab <= 0 && <span className={stil.zurueckmarke}><Zeichen name="zurueck" /> {Math.ceil(h.ankerUhr)}</span>}
-                    {f && (
+                    {f.id === 'eisloch' && h.ankerUhr > 0 && ab <= 0 && <span className={stil.zurueckmarke}><Zeichen name="zurueck" /> {Math.ceil(h.ankerUhr)}</span>}
+                    {zu ? (
+                      <span className={stil.schloss}>St. {rangAb(platz, 0)}</span>
+                    ) : (
                       <span className={stil.rang}>
                         {Array.from({ length: RANG_MAX }, (_, i) => (
-                          <i key={i} data-an={i < h.rang[platz]! ? '' : undefined} />
+                          <i key={i} data-an={i < rang ? '' : undefined} />
                         ))}
                       </span>
                     )}
@@ -762,11 +792,10 @@ export function Spielbild({
                     <button
                       type="button"
                       className={stil.plus}
-                      aria-label={`${PLATZ_NAMEN[platz]} ausbauen`}
+                      aria-label={`${f.name} ${gelernt ? 'ausbauen' : 'lernen'}`}
                       onClick={() => {
                         klang.tipp();
-                        if (h.wahl[platz] === -1) setPfad(true);
-                        else steuer.lerne(platz, h.wahl[platz]!);
+                        steuer.lerne(platz);
                       }}
                     >
                       +
@@ -807,7 +836,7 @@ export function Spielbild({
           {/* Wachposten: stellt einen ein paar Meter voraus. Nur zu sehen, wenn einer in der Tasche ist. */}
           {h.posten > 0 && (
             <button type="button" className={stil.postenknopf} data-an={zielPlatz === PLATZ_POSTEN ? '' : undefined} onClick={stellePosten} aria-label={`Wachposten stellen, ${h.posten} in der Tasche`}>
-              {rechner && <kbd className={stil.taste}>4</kbd>}
+              {rechner && <kbd className={stil.taste}>5</kbd>}
               <Zeichen name="auge" />
               <small>{h.posten}</small>
             </button>
@@ -859,8 +888,8 @@ export function Spielbild({
         </>
       )}
 
-      {pfad && laeuft && !w.ausgang && <Magierkarte breit={rechner} held={h} onLerne={(p, o) => steuer.lerne(p, o)} onZu={() => setPfad(false)} />}
-      {laden && laeuft && !w.ausgang && <Haendler breit={rechner} held={h} offen={offen} onKaufe={(ware) => steuer.kaufe(ware)} onPosten={() => steuer.kaufePosten()} onZu={() => setLaden(false)} />}
+      {pfad && laeuft && !w.ausgang && <Magierkarte breit={rechner} held={h} onLerne={(p) => steuer.lerne(p)} onZu={() => setPfad(false)} />}
+      {laden && laeuft && !w.ausgang && <Haendler breit={rechner} held={h} offen={offen} onKaufe={(nr) => steuer.kaufe(nr)} onVerkaufe={(platz) => steuer.verkaufe(platz)} onPosten={() => steuer.kaufePosten()} onZu={() => setLaden(false)} />}
       {info && laeuft && !w.ausgang && <Infokarte ich={h} alle={w.helden} onZu={() => setInfo(false)} />}
 
       {children}
@@ -868,45 +897,79 @@ export function Spielbild({
   );
 }
 
-/** Beide Pinguine nebeneinander: Fähigkeiten, Ausrüstung, Werte — damit man weiß, wogegen man spielt. */
+/** Die Werte eines Champions für die Infokarte: Abwehr samt Grundwert, der Rest nur, wenn die Tasche etwas bringt. */
+function wertzeilen(h: Held): { name: string; zeichen: string; wert: string; text: string }[] {
+  const w = heldWerte(h);
+  const zeile = (k: (typeof WERT_REIHE)[number], v: number): { name: string; zeichen: string; wert: string; text: string } => ({
+    name: WERT_INFO[k].name,
+    zeichen: WERT_INFO[k].zeichen,
+    wert: `${Math.round(v)}${WERT_INFO[k].prozent ? ' %' : ''}`,
+    text: WERT_INFO[k].text,
+  });
+  return [
+    zeile('ruestung', heldRuestung(h)),
+    zeile('magieresistenz', heldMagieresistenz(h)),
+    ...WERT_REIHE.filter((k) => k !== 'leben' && k !== 'angriff' && k !== 'ruestung' && k !== 'magieresistenz' && k !== 'tempo' && w[k] > 0).map((k) => zeile(k, w[k])),
+  ];
+}
+
+/** Alle Champions nebeneinander: Fähigkeiten, Tasche, Werte — damit man weiß, wogegen man spielt. */
 function Infokarte({ ich, alle, onZu }: { ich: Held; alle: readonly Held[]; onZu: () => void }): React.JSX.Element {
   const spalte = (h: Held, titel: string): React.JSX.Element => (
     <section className={stil.infospalte} style={{ '--farbe': TEAMFARBE[h.team as 0 | 1] } as React.CSSProperties}>
       <h3>
+        <span className={stil.infokopf}>
+          <Zeichen name={champion(h.champion).id} farbe={champion(h.champion).farbe} />
+        </span>
         {titel}
         <small>
-          Stufe {h.stufe} · {h.kills}/{h.tode}
+          {champion(h.champion).name} · Stufe {h.stufe} · {h.kills}/{h.tode}
         </small>
       </h3>
       <p className={stil.werte}>
         <Zeichen name="herz" farbe="#ff7a8a" /> {Math.max(0, Math.round(h.hp))}/{h.maxHp} · <Zeichen name="klinge" /> {Math.round(heldSchaden(h))} · <Zeichen name="schuhe" /> {heldTempo(h).toFixed(1).replace('.', ',')}
       </p>
-      {[0, 1, 2].map((platz) => {
-        const f = faehigkeit(platz, h.wahl[platz]!);
+      {/* Die Werte wie beim Vorbild: Rüstung und Magieresistenz samt Grundwert des Champions, der Rest aus der Tasche. */}
+      <p className={stil.wertliste}>
+        {wertzeilen(h).map((z) => (
+          <span key={z.name} title={z.text}>
+            <Zeichen name={z.zeichen} /> {z.name} <b>{z.wert}</b>
+          </span>
+        ))}
+      </p>
+      {ALLE_PLAETZE.map((platz) => {
+        const f = faehigkeit(h, platz);
+        if (!f) return null;
+        const rang = h.rang[platz]!;
         return (
-          <p key={platz} className={stil.infozeile} data-leer={f ? undefined : ''}>
-            <span>{f ? <Zeichen name={f.id} farbe={f.farbe} /> : '·'}</span>
+          <p key={platz} className={stil.infozeile} data-leer={rang > 0 ? undefined : ''}>
             <span>
-              <b>{f ? `${f.name} · Rang ${h.rang[platz]}` : `${PLATZ_NAMEN[platz]}: noch nichts`}</b>
-              {f && <small>{beschreibe(f, h.rang[platz]!)}</small>}
-              {f && (
-                <small>
-                  <Zeichen name="weite" /> {reichweiteWort(f)} · {f.abkling[Math.max(0, h.rang[platz]! - 1)]} s
-                </small>
-              )}
+              <Zeichen name={f.id} farbe={f.farbe} />
+            </span>
+            <span>
+              <b>{rang > 0 ? `${f.name} · Rang ${rang}` : `${f.name} · ${platz === PLATZ_ULT && h.stufe < ULT_AB[0] ? `ab Stufe ${ULT_AB[0]}` : 'noch nicht gelernt'}`}</b>
+              <small>{beschreibe(f, rang)}</small>
+              <small>
+                <Zeichen name="weite" /> {reichweiteWort(f)} · {f.abkling[Math.max(0, rang - 1)]} s
+              </small>
             </span>
           </p>
         );
       })}
       <p className={stil.infowaren}>
-        {WAREN.map((ware, i) => (
-          <em key={ware.id} data-leer={h.waren[i]! > 0 ? undefined : ''} title={`${ware.name}: ${warenText(ware, h.waren[i]!)}`}>
-            <Zeichen name={ware.id} />
-            <sub>{h.waren[i]}</sub>
-          </em>
-        ))}
+        {h.tasche.map((nr, i) => {
+          const g = GEGENSTAENDE[nr];
+          return (
+            <em key={i} data-leer={g ? undefined : ''} title={g ? `${g.name}: ${gegenstandWerte(g).join(', ')}` : 'leer'}>
+              {g && <Zeichen name={g.id} />}
+            </em>
+          );
+        })}
       </p>
-      {WAREN.map((ware, i) => (h.waren[i]! > 0 ? <small key={ware.id}>{`${ware.name}: ${warenText(ware, h.waren[i]!)}`}</small> : null))}
+      {h.tasche.map((nr, i) => {
+        const g = GEGENSTAENDE[nr];
+        return g ? <small key={i}>{`${g.name}: ${gegenstandWerte(g).join(', ')}`}</small> : null;
+      })}
     </section>
   );
   return (
@@ -914,7 +977,7 @@ function Infokarte({ ich, alle, onZu }: { ich: Held; alle: readonly Held[]; onZu
       <header>
         <div>
           <h2>Wer hat was?</h2>
-          <p>Fähigkeiten, Ausrüstung und Werte aller Pinguine.</p>
+          <p>Fähigkeiten, Tasche und Werte aller Champions.</p>
         </div>
         <button type="button" onClick={onZu} aria-label="Infokarte schließen">
           ✕
