@@ -49,8 +49,8 @@ export function menueBauen(a: MenueArgs) {
   m.innerHTML = `<div class="kasten">
     <h2>Menü</h2><div class="hinweis">${a.online ? 'Die Runde läuft weiter – deine Figur bleibt stehen.' : 'Die Runde läuft weiter.'}</div>
     <button class="haupt" data-m="weiter">Weiterspielen</button>
-    <label>Teamgröße</label>
-    <div class="modi">${[['solo', 'Solo'], ['duo', 'Duo'], ['trio', 'Trio'], ['squad', 'Squad']].map(([k, n]) => `<button data-modus="${k}" class="${k === a.modus ? 'an' : ''}">${n}</button>`).join('')}</div>
+    ${a.online ? '' /* Robin 12.12.: in der laufenden Online-Runde keine Teamgröße mehr wählbar (Team = Gruppe, wechseln hieße Runde verlassen) */ : `<label>Teamgröße</label>
+    <div class="modi">${[['solo', 'Solo'], ['duo', 'Duo'], ['trio', 'Trio'], ['squad', 'Squad']].map(([k, n]) => `<button data-modus="${k}" class="${k === a.modus ? 'an' : ''}">${n}</button>`).join('')}</div>`}
     <label>Lautstärke <input type="range" min="0" max="100" step="5" data-m="laut"></label>
     <label>Maus-Empfindlichkeit <input type="range" min="30" max="300" step="10" data-m="maus"></label>
     <label>Umgebungsverdeckung (schöner, braucht mehr Grafik) <input type="checkbox" data-m="ao"></label>

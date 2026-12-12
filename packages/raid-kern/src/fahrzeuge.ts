@@ -21,6 +21,9 @@ export const FZ = {
   REICHWEITE: 3.2,
   /** ab diesem Tempo fallen Zombies um, die das Auto vorn erwischt */
   UMFAHREN: 5,
+  /** 12.12. spät (Robin: Video „A city you can blow up“): Lebenspunkte; bei 0 brennt der Wagen BRENNT s, dann explodiert er –
+   *  Schaden im Umkreis BUMM_R m (Zombies BUMM_Z, Spieler BUMM_S, linear zur Mitte), danach Wrack */
+  LP: 160, BRENNT: 3.5, BUMM_R: 7, BUMM_Z: 260, BUMM_S: 95,
 };
 
 export interface Fahrzeug {
@@ -29,14 +32,19 @@ export interface Fahrzeug {
   form: number; farbe: number;
   /** Teilnehmer-Id je Platz, -1 frei; Platz 0 = Fahrer */
   sitze: number[];
+  /** Lebenspunkte, Sekunden bis zur Explosion (0 = brennt nicht), Wrack (nicht mehr nutzbar), wer zuletzt getroffen hat */
+  lp: number; brennt: number; wrack: boolean; zuletzt?: number;
 }
 
-/** Netz: id, x, y, z, kurs, tempo, form, farbe, sitz0 (Fahrer), sitz1, sitz2, sitz3 */
-export type FahrzeugZeile = [number, number, number, number, number, number, number, number, number, number, number, number];
+/** Zustand fürs Netz: 0 heil, 1 angeschlagen (unter 50 %, raucht), 2 brennt, 3 Wrack */
+export const fzZustand = (f: Fahrzeug) => f.wrack ? 3 : f.brennt > 0 ? 2 : f.lp < FZ.LP * 0.5 ? 1 : 0;
+
+/** Netz: id, x, y, z, kurs, tempo, form, farbe, sitz0 (Fahrer), sitz1, sitz2, sitz3, zustand (fzZustand) */
+export type FahrzeugZeile = [number, number, number, number, number, number, number, number, number, number, number, number, number];
 
 export function fahrzeugZeile(f: Fahrzeug): FahrzeugZeile {
   const r = (v: number) => Math.round(v * 100) / 100;
-  return [f.id, r(f.x), r(f.y), r(f.z), Math.round(f.kurs * 1000) / 1000, r(f.tempo), f.form, f.farbe, f.sitze[0], f.sitze[1], f.sitze[2], f.sitze[3]];
+  return [f.id, r(f.x), r(f.y), r(f.z), Math.round(f.kurs * 1000) / 1000, r(f.tempo), f.form, f.farbe, f.sitze[0], f.sitze[1], f.sitze[2], f.sitze[3], fzZustand(f)];
 }
 
 /** Sitzplätze relativ zur Wagenmitte (längs, quer rechts +): Fahrer links vorn (Rechtsverkehr), Beifahrer, zwei hinten */
@@ -131,7 +139,7 @@ export function fuhrparkVerteilen(welt: Grundrisse, wege: Wegenetz, hoehe: (x: n
     if (!frei(-uy * 3.2, ux * 3.2) || !frei(uy * 3.2, -ux * 3.2) || !frei(ux * 6, uy * 6) || !frei(-ux * 6, -uy * 6)) continue;
     // am rechten Rand abstellen (1,4 m neben der Mitte), leicht schräg
     const sx = cx + uy * 1.4, sy = cy - ux * 1.4;
-    aus.push({ id: aus.length, x: sx, y: sy, z: hoehe(sx, sy), kurs: Math.atan2(ux, uy) + (zufall() - 0.5) * 0.25, tempo: 0, form: 0, farbe: Math.floor(zufall() * 6), sitze: [-1, -1, -1, -1] });
+    aus.push({ id: aus.length, x: sx, y: sy, z: hoehe(sx, sy), kurs: Math.atan2(ux, uy) + (zufall() - 0.5) * 0.25, tempo: 0, form: 0, farbe: Math.floor(zufall() * 6), sitze: [-1, -1, -1, -1], lp: FZ.LP, brennt: 0, wrack: false });
     if (start && nahe < 2) nahe++;
   }
   return aus;

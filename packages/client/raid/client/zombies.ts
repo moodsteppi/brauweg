@@ -288,5 +288,13 @@ export class Zombies {
     for (const z of s.z) if (z[6] === 2 || z[6] === 3) { const d = Math.hypot(z[1] - x, z[2] - y); if (d < r) yield { x: z[1], y: z[2], d }; }
   }
 
+  /** steht ein Zombie (letzter Stand) näher als r am Punkt? – Einschlagstaub nur an Wand/Boden, nicht im Zombie */
+  istNah(x: number, y: number, r: number) {
+    const s = this.verlauf[this.verlauf.length - 1];
+    if (!s) return false;
+    for (const z of s.z) if (Math.abs(z[1] - x) < r && Math.abs(z[2] - y) < r && Math.hypot(z[1] - x, z[2] - y) < r) return true;
+    return false;
+  }
+
   get anzahl() { return this.liste.size; }
 }
