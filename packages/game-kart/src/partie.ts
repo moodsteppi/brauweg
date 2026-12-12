@@ -73,8 +73,8 @@ export const CUPS = {
 export const ZUFALLSCUP = 'zufall';
 export const ZUFALLSCUP_RENNEN = 4;
 export type Cupname = keyof typeof CUPS | typeof ZUFALLSCUP;
-/** Alle Cups in Lobby-Reihenfolge: die festen, dann der Zufallscup. */
-export const CUPNAMEN: readonly Cupname[] = [...(Object.keys(CUPS) as (keyof typeof CUPS)[]), ZUFALLSCUP];
+/** Alle Cups in Lobby-Reihenfolge: der Zufallscup zuerst, wie „Zufall“ vor den Strecken (Robin, 12.12.2026). */
+export const CUPNAMEN: readonly Cupname[] = [ZUFALLSCUP, ...(Object.keys(CUPS) as (keyof typeof CUPS)[])];
 /** Spielart-Kennung eines Cups (`cup-bro`): so steht er neben den Strecken in der Lobby. */
 export const cupArt = (c: Cupname): string => `cup-${c}`;
 export const istCup = (x: unknown): x is Cupname => typeof x === 'string' && (x === ZUFALLSCUP || Object.prototype.hasOwnProperty.call(CUPS, x));
