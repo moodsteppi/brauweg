@@ -47,6 +47,8 @@ export class Rundebild {
   private offen = 0;
   private sterne: THREE.Points;
   private lampe: THREE.SpotLight;
+  /** im Auto (12.12.): die Taschenlampe wird zum Scheinwerfer des eigenen Wagens (Lage der Wagenmitte, Kurs) */
+  scheinwerfer: { x: number; y: number; z: number; kurs: number } | null = null;
   private karte: HTMLCanvasElement; private kc: CanvasRenderingContext2D;
   private strassen: HTMLCanvasElement;
   private gross = false;
@@ -223,7 +225,15 @@ export class Rundebild {
     // Taschenlampe nachts (und drinnen bei Dämmerung)
     const an = Math.max(d, drinnen ? d * 1.5 : 0);
     this.lampe.intensity = an > 0.2 ? 60 * Math.min(1, an) : 0;
-    if (this.lampe.intensity > 0) {
+    const sw = this.scheinwerfer;
+    if (sw && d > 0.2) {
+      // Scheinwerfer: breiter, weiter, flach auf die Fahrbahn; Quelle an der Front (2 m vor der Mitte, 0,75 m hoch)
+      const sx = Math.sin(sw.kurs), sy = Math.cos(sw.kurs);
+      this.lampe.intensity = 140 * Math.min(1, d); this.lampe.distance = 60; this.lampe.angle = 0.62; this.lampe.penumbra = 0.55;
+      this.lampe.position.set(sw.x + sx * 2, sw.z + 0.75, -(sw.y + sy * 2));
+      this.lampe.target.position.set(sw.x + sx * 22, sw.z - 0.6, -(sw.y + sy * 22));
+    } else if (this.lampe.intensity > 0) {
+      this.lampe.distance = 38; this.lampe.angle = 0.42; this.lampe.penumbra = 0.45;
       const fx = Math.sin(gier) * Math.cos(neig), fy = Math.cos(gier) * Math.cos(neig), fz = -Math.sin(neig);
       this.lampe.position.set(ix + Math.cos(gier) * 0.3, iz + 1.35, -(iy - Math.sin(gier) * 0.3));
       this.lampe.target.position.set(ix + fx * 10, iz + 1.35 + fz * 10, -(iy + fy * 10));

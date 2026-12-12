@@ -157,7 +157,7 @@ const figur = new Figur(skin);
 szene.add(figur.wurzel);
 const andere = new Andere(() => sitzung.ichId, () => sitzung.team);
 szene.add(andere.gruppe);
-const autos = new Autos(HANDY);
+const autos = new Autos(HANDY, stadt.nacht);
 szene.add(autos.gruppe);
 andere.sitzLage = (id) => autos.sitzLage(id);
 const zombies = new Zombies();
@@ -244,10 +244,11 @@ function ereignis(e: (string | number)[]) {
   const ichId = sitzung.ichId;
   switch (e[0]) {
     case 'ding+': case 'ding-': dinge.ereignis(e); break;
-    case 'einsteigen': case 'aussteigen': case 'rumms': {
-      const l = autos.lage(Number(e[e[0] === 'rumms' ? 1 : 2]));
+    case 'einsteigen': case 'aussteigen': case 'rumms': case 'hupe': {
+      const l = autos.lage(Number(e[e[0] === 'einsteigen' || e[0] === 'aussteigen' ? 2 : 1]));
       const ab = l ? Math.hypot(l.x - ich.x, l.y - ich.y) : 0;
       if (e[0] === 'rumms') { klang.rumms(Number(e[2]), ab); if (ab < 3) stoss(Math.min(0.8, Number(e[2]) / 15), 0.02); }
+      else if (e[0] === 'hupe') klang.hupe(ab);
       else klang.tuer(e[1] === ichId ? 0 : ab);
       break;
     }
@@ -457,7 +458,7 @@ function kameraFreiAnwenden() {
 const fern: { absicht: Partial<Eingabe_> | null } = { absicht: null };
 Object.assign(window, {
   spiel: {
-    ich, blick, stadt, kamera, szene, THREE, welt, figur, sitzung, andere, zombies, haeuser, moebel,
+    ich, blick, stadt, kamera, szene, THREE, welt, figur, sitzung, andere, zombies, haeuser, moebel, autos,
     horde: (n: number, rMin?: number, rMax?: number) => sitzung instanceof OfflineSitzung ? sitzung.raum.horde.herholen(ich.x, ich.y, n, rMin, rMax) : 0,
     setzen: (x: number, y: number, gier?: number, neig?: number) => {
       ich.x = x; ich.y = y; ich.z = weltHoehe(x, y); ich.vx = ich.vy = 0;
@@ -543,7 +544,7 @@ function hudZeichnen(dt: number) {
   const tasteE = eingabe.geraet === 'pad' ? 'X' : eingabe.geraet === 'touch' ? 'Nutzen' : 'E';
   if (imAuto) {
     const touch = eingabe.geraet === 'touch';
-    anz.hinweis.innerHTML = `<kbd>${tasteE}</kbd>aussteigen` + (ich.platz === 0 ? (touch ? ' · Stick: Gas und Lenken' : ' · W/S Gas/Bremse · A/D lenken · Shift schneller') : ' · als Mitfahrer zielen und schießen');
+    anz.hinweis.innerHTML = `<kbd>${tasteE}</kbd>aussteigen` + (ich.platz === 0 ? (touch ? ' · Stick: Gas und Lenken · Feuer: hupen' : ' · W/S Gas/Bremse · A/D lenken · Shift schneller · Maus links hupt') : ' · als Mitfahrer zielen und schießen');
     anz.hinweis.style.display = 'block';
   } else if (an && an.platz >= 0 && (!d || an.d < 2.8)) {
     anz.hinweis.innerHTML = `<kbd>${tasteE}</kbd>${an.platz === 0 ? 'Auto fahren' : 'einsteigen (Mitfahrer)'}`;
@@ -620,6 +621,7 @@ function bild(dt: number) {
   let kurs = 0;
   if (amSteuer) { let dk = (ich.kurs ?? 0) - vorher.kurs; dk = Math.atan2(Math.sin(dk), Math.cos(dk)); kurs = vorher.kurs + dk * a; }
   autos.zeichnen(dt, amSteuer ? { id: ich.fz!, x, y, z, kurs } : undefined, { x, y });
+  if (rundebild) rundebild.scheinwerfer = imAuto ? (autos.lage(ich.fz!) ?? null) : null;
   motorKlang(imAuto, amSteuer ? Math.hypot(ich.vx, ich.vy) : imAuto ? (autos.zeilen.get(ich.fz!)?.[5] ?? 0) : 0, amSteuer ? s.vor : 0);
   const sitz = amSteuer ? { ...sitzPunkt({ x, y, kurs }, 0), z, kurs } : imAuto ? autos.sitzLage(sitzung.ichId) : undefined;
   figur.sitzt = !!sitz;

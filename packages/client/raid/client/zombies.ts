@@ -24,7 +24,7 @@ const ART_BILD: { breite: number; toene: [number, number, number][]; clip: numbe
 const VERZUG = 110;
 const HOEHE = 1.8;
 /** Reihenfolge der Clips im Export */
-const CLIPS = ['stehen', 'gehen', 'rennen', 'schlagen', 'fallen', 'treffer'] as const;
+const CLIPS = ['stehen', 'gehen', 'rennen', 'schlagen', 'fallen', 'treffer', 'hacken'] as const;
 type Clip = (typeof CLIPS)[number];
 
 interface Vorlage { szene: THREE.Object3D; clips: Map<Clip, THREE.AnimationClip> }
@@ -39,7 +39,9 @@ interface Untoter {
 }
 
 // Schlag-Clip „slash“ (6,6 s): Ausholen 1,2–1,9 s, Treffer ~2,05 s, ab 2,6 s nur noch Erholung
-const SCHLAG_T = 2.05, SCHLAG_TEMPO = 1.28; // Schlagpause je Art aus ZOMBIE_ARTEN (Schlurfer 1,25 s)
+const SCHLAG_T = 2.05, SCHLAG_TEMPO = 1.28;
+// Hackschlag „chop“ (6,6 s, Probe handbahn.cjs): Hände ab 1,3 s über den Kopf (1,87 m bei 1,9 s), Einschlag ~2,12 s (Hände 0,63 m)
+const HACK_T = 2.12; // Schlagpause je Art aus ZOMBIE_ARTEN (Schlurfer 1,25 s)
 /** Drehung der Axt im Raum des rechten Handknochens (Euler xyz), per Probe zombiearten.cjs eingestellt */
 const AXT_DREHUNG: [number, number, number] = [Math.PI / 2, 0, 0]; // hängt in der Hand nach unten, Blatt am Knie (axt_probe1.png, 2. von links)
 
@@ -73,6 +75,10 @@ export class Zombies {
         if (name) clips.set(name, c);
       });
       this.vorlage = { szene: wurzel, clips };
+      // eigener Hackschlag für den Axtmann (Tripo-Vorlage „chop“ auf dasselbe Skelett, 12.12. abends) – kommt getrennt, nur Knochenspuren
+      new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('modelle/zombie_hacken.glb').then((h) => {
+        if (h.animations[0]) clips.set('hacken', h.animations[0]);
+      }).catch(() => { /* ohne: Axtmann schlägt wie die anderen */ });
       // vorhandene Platzhalter ersetzen
       for (const [id, u] of this.liste) { this.gruppe.remove(u.obj); this.liste.delete(id); }
       this.geladen = true;
@@ -181,7 +187,11 @@ export class Zombies {
   }
 
   private spielen(u: Untoter, c: Clip, tempo = 1) {
-    const a = u.aktionen.get(c) ?? u.aktionen.get('gehen');
+    let a = u.aktionen.get(c);
+    // später geladene Clips (Hackschlag) erst bei Bedarf anlegen
+    const nach = !a && u.mixer ? this.vorlage?.clips.get(c) : undefined;
+    if (nach) { a = u.mixer!.clipAction(nach); u.aktionen.set(c, a); }
+    a ??= u.aktionen.get('gehen');
     if (!a) return;
     a.timeScale = tempo;
     if (u.jetzt === c) return;
@@ -246,9 +256,10 @@ export class Zombies {
           } else {
           // Ausholen länger als 0,6 s (Axt, Koloss): Clip langsamer durch das Ausholen ziehen
           const s = u.seit, ah = Math.min(1, 0.6 / A.ausholen);
-          const ct = s < 0 ? SCHLAG_T + s * SCHLAG_TEMPO * ah : s < 0.42 ? SCHLAG_T + s * SCHLAG_TEMPO : SCHLAG_T - (pause - s) * SCHLAG_TEMPO;
-          this.spielen(u, 'schlagen', 0);
-          const a = u.aktionen.get('schlagen'); if (a) a.time = Math.max(0.9, ct);
+          const hack = (art === 2 || art === 3) && !!this.vorlage?.clips.has('hacken'), T = hack ? HACK_T : SCHLAG_T, sc: Clip = hack ? 'hacken' : 'schlagen';
+          const ct = s < 0 ? T + s * SCHLAG_TEMPO * ah : s < 0.42 ? T + s * SCHLAG_TEMPO : T - (pause - s) * SCHLAG_TEMPO;
+          this.spielen(u, sc, 0);
+          const a = u.aktionen.get(sc); if (a) a.time = Math.max(0.9, ct);
           // Ausfallschritt zum Treffer hin
           const vor = Math.exp(-((s - 0.02) ** 2) / 0.02) * 0.28;
           u.obj.position.x += Math.sin(blick) * vor; u.obj.position.z -= Math.cos(blick) * vor;

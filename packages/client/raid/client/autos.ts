@@ -14,6 +14,30 @@ const LAENGE = 3.9;
 export const MODELL_VORN = -1;
 const lader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 
+/** Lichtkegel auf der Fahrbahn (nachts, Wagen mit Fahrer): additives Trapez 1,9–16 m vor der Mitte, kein echtes Licht (Handy) */
+const kegelMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uStaerke: { value: 0 } },
+  vertexShader: 'varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `uniform float uStaerke; varying vec2 vU;
+    void main() {
+      float l = vU.y, b = abs(vU.x - 0.5) * 2.0;
+      float a = smoothstep(0.0, 0.08, l) * pow(1.0 - l, 1.6) * (1.0 - smoothstep(0.55, 1.0, b));
+      gl_FragColor = vec4(vec3(1.0, 0.93, 0.78) * a * uStaerke * 0.55, 1.0);
+    }`,
+});
+const kegelGeo = (() => {
+  // Trapez: hinten 1,4 m breit, vorn 7 m; leicht über dem Boden gegen Flimmern
+  const g = new THREE.BufferGeometry();
+  const v = [-0.7, 0.06, 1.9, 0.7, 0.06, 1.9, 3.5, 0.06, 16, -3.5, 0.06, 16];
+  g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute([0.3, 0, 0.7, 0, 1, 1, 0, 1], 2));
+  g.setIndex([0, 2, 1, 0, 3, 2]);
+  return g;
+})();
+const vornMat = new THREE.MeshBasicMaterial({ color: 0xfff1d6, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+const hintenMat = new THREE.MeshBasicMaterial({ color: 0xff2a1a, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+const leuchtGeo = new THREE.CircleGeometry(0.16, 12);
+
 export interface Lage { x: number; y: number; z: number; kurs: number }
 
 export class Autos {
@@ -27,8 +51,11 @@ export class Autos {
   /** letzte Zeilen nach Id */
   readonly zeilen = new Map<number, FahrzeugZeile>();
 
-  /** handy: Schatten aus, nur bis 120 m sichtbar (Last am Markt +0,8 ms mit allen 36 Wagen und Schatten) */
-  constructor(private handy = false) {
+  // Handy: Last am Markt +0,8 ms mit allen 36 Wagen und Schatten – daher dort ohne Schatten
+  private lichter = new Map<number, THREE.Object3D>();
+
+  /** handy: Schatten aus, nur bis 120 m sichtbar; nacht: Nachtanteil der Stadt (0..1) für die Lichter */
+  constructor(private handy = false, private nacht: { value: number } = { value: 0 }) {
     lader.loadAsync('modelle/auto.glb').then((g) => {
       const m = g.scene;
       const box = new THREE.Box3().setFromObject(m), groesse = box.getSize(new THREE.Vector3());
@@ -76,6 +103,17 @@ export class Autos {
     return best;
   }
 
+  /** Scheinwerfer (zwei helle Scheiben vorn), Rücklichter, Lichtkegel auf der Fahrbahn – Wagenkoordinaten: +z vorn */
+  private lichtBauen(): THREE.Object3D {
+    const g = new THREE.Group();
+    for (const s of [-1, 1]) {
+      const v = new THREE.Mesh(leuchtGeo, vornMat); v.position.set(s * 0.58, 0.72, 1.97); g.add(v);
+      const h = new THREE.Mesh(leuchtGeo, hintenMat); h.scale.setScalar(0.5); h.position.set(s * 0.55, 0.88, -1.96); h.rotation.y = Math.PI; g.add(h);
+    }
+    const k = new THREE.Mesh(kegelGeo, kegelMat); k.renderOrder = 2; g.add(k);
+    return g;
+  }
+
   /** eigen: der Wagen, den man selbst fährt, mit vorhergesagter Lage */
   zeichnen(dt: number, eigen?: { id: number } & Lage, um?: { x: number; y: number }) {
     const weit = this.handy ? 120 : 260;
@@ -85,6 +123,8 @@ export class Autos {
     for (let i = 0; i + 1 < this.verlauf.length; i++) {
       if (this.verlauf[i].zeit <= ziel && this.verlauf[i + 1].zeit >= ziel) { a = this.verlauf[i]; b = this.verlauf[i + 1]; break; }
     }
+    const n = Math.min(1, Math.max(0, (this.nacht.value - 0.15) / 0.5));
+    kegelMat.uniforms.uStaerke.value = n; vornMat.opacity = n; hintenMat.opacity = 0.8 * n;
     const t = b.zeit > a.zeit ? Math.min(1, Math.max(0, (ziel - a.zeit) / (b.zeit - a.zeit))) : 1;
     for (const rb of b.f.values()) {
       const ra = a.f.get(rb[0]) ?? rb;
@@ -103,6 +143,11 @@ export class Autos {
       }
       // Daten (x Ost, y Nord) → three (x, z = −y); Kurs 0 = Norden (−z in three), im Uhrzeigersinn
       w.visible = !um || Math.hypot(l.x - um.x, l.y - um.y) < weit;
+      // Licht an, sobald jemand am Steuer sitzt (Motor läuft) – nur nachts sichtbar
+      const an = rb[8] >= 0 && n > 0.05 && w.visible;
+      let li = this.lichter.get(rb[0]);
+      if (an && !li) { li = this.lichtBauen(); this.lichter.set(rb[0], li); w.add(li); }
+      if (li) li.visible = an;
       w.position.set(l.x, l.z, -l.y);
       w.rotation.y = Math.PI - l.kurs;
       // leichtes Nicken beim Beschleunigen/Bremsen wäre schön – bisher starr
