@@ -21,6 +21,7 @@ import { tableBotLevel, tableWithSeats, tableRules } from '../src/tables/service
 import { Vermittlung } from '../src/suche/vermittlung.js';
 import { createTestContext, createVerifiedAccount, seedInvite } from './helpers.js';
 import * as schema from '../src/db/schema.js';
+import { tarnungSetzen } from '../src/tarnname.js';
 
 async function setup(arenaReservieren?: ArenaReservieren) {
   const ctx = await createTestContext();
@@ -607,4 +608,26 @@ test('Gruppenchef startet erst, wenn alle bereit sind — auch die Suche nicht (
   // Nach dem Suchstart sind die Häkchen zurückgesetzt — „Sofort mit Bots“ geht trotzdem.
   const bots = await a.rufe(a.anna, 'POST', '/api/gruppe/start', { spiel: 'skat', auffuellen: 'bots' });
   assert.equal(bots.statusCode, 200, bots.body);
+});
+
+test('Tarnname gilt in der Lobby der Freunde sofort: Freundesliste, Einladung und Gruppe', async (t) => {
+  const a = await setup();
+  t.after(() => a.close());
+  await befreunden(a, a.anna, a.bert);
+  await a.rufe(a.anna, 'POST', `/api/gruppe/einladen/${a.bert.id}`);
+
+  // Anna tarnt sich und fragt danach nicht mehr ab (Einstellungen offen, Tisch, Handy weg).
+  await tarnungSetzen(a.ctx.db, a.anna.id, true, ['Lotte']);
+  const beiBert = (await a.rufe(a.bert, 'GET', '/api/gruppe')).json() as Abruf;
+  assert.deepEqual(beiBert.freunde.map((f) => f.name), ['Lotte']);
+  assert.equal(beiBert.einladungen[0]!.von.name, 'Lotte', 'die Einladung trägt den Namen von jetzt, nicht den beim Einladen');
+
+  const drin = (await a.rufe(a.bert, 'POST', `/api/gruppe/einladung/${beiBert.einladungen[0]!.id}/annehmen`)).json() as Abruf;
+  assert.deepEqual(drin.gruppe?.mitglieder.map((m) => m.name), ['Lotte', 'Bert']);
+
+  // Häkchen wieder aus: Bert sieht beim nächsten Abruf den echten Namen, ohne dass Anna abfragt.
+  await tarnungSetzen(a.ctx.db, a.anna.id, false, ['Lotte']);
+  const wieder = (await a.rufe(a.bert, 'GET', '/api/gruppe')).json() as Abruf;
+  assert.deepEqual(wieder.gruppe?.mitglieder.map((m) => m.name), ['Anna', 'Bert']);
+  assert.deepEqual(wieder.freunde.map((f) => f.name), ['Anna']);
 });

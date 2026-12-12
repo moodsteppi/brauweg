@@ -898,6 +898,8 @@ export class Stadt {
   readonly gruppe = new THREE.Group();
   private kacheln = new Map<string, Kachel>();
   private laufend = 0;
+  /** Fehlversuche je Kachel (danach ohne Cache)*/
+  private versuche = new Map<string, number>();
   readonly nacht = { value: 0 };
   private wandMat = fassadenMaterial(this.nacht);
   private innenMat = innenMaterial(this.nacht);
@@ -966,11 +968,20 @@ export class Stadt {
     this.kacheln.set(name, k);
     this.laufend++;
     try {
-      const [puffer, luft, karte] = await Promise.all([
-        fetch(`kacheln/${name}.grk`).then((r) => (r.ok ? grkPuffer(r) : null)),
-        ladeTex(`kacheln/${name}${stufe === 'klein' ? '_klein' : ''}.jpg`).catch(() => null),
-        ladeTex(`kacheln/${name}_boden.png`, false, true).catch(() => null),
-      ]);
+      // 12.12.: hängt eine Kachel länger als 12 s (bei Robin blieb das Laden stehen), wird sie verworfen und neu angefordert
+      // Ab dem zweiten Versuch am Browser-Cache vorbei (bei Robin hing vermutlich ein Cache-Eintrag in der App)
+      const ab = performance.now(), versuch = this.versuche.get(name) ?? 0;
+      const neu = versuch > 0 ? `?neu=${Date.now()}` : '';
+      const [puffer, luft, karte] = await Promise.race([Promise.all([
+        fetch(`kacheln/${name}.grk${neu}`, versuch > 0 ? { cache: 'no-store' } : undefined).then((r) => (r.ok ? grkPuffer(r) : null)),
+        ladeTex(`kacheln/${name}${stufe === 'klein' ? '_klein' : ''}.jpg${neu}`).catch(() => null),
+        ladeTex(`kacheln/${name}_boden.png${neu}`, false, true).catch(() => null),
+      ]), new Promise<never>((_, nein) => setTimeout(() => nein(new Error('Kachel hängt')), versuch > 0 ? 8000 : 6000))]).catch((e) => {
+        console.warn('Kachel', name, 'Versuch', versuch + 1, String(e), Math.round(performance.now() - ab), 'ms');
+        this.versuche.set(name, versuch + 1);
+        if (this.kacheln.get(name) === k) this.kacheln.delete(name);
+        return [null, null, null] as const;
+      });
       if (!this.kacheln.has(name)) return;
       const x0 = RASTER.x0 + i * KACHEL, y0 = RASTER.y0 + j * KACHEL;
       if (luft) k.luft = luft;
@@ -1040,7 +1051,7 @@ export class Stadt {
         k.gruppe.add(k.daecher);
         // echte Ladenschilder nur in der Nähe (große Stufe)
         if (stufe === 'gross') {
-          await schilderLaden();
+          await Promise.race([schilderLaden(), new Promise((ok) => setTimeout(ok, 5000))]);
           const sm = schilderMesh(name);
           if (sm) { sm.receiveShadow = this.opt.schatten; k.schilder = sm; k.gruppe.add(sm); }
         }

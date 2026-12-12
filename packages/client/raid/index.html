@@ -7,6 +7,18 @@
 <style>
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; touch-action: none; user-select: none; font-family: system-ui, sans-serif; }
   canvas { display: block; }
+  /* Ladebildschirm (12.12., Robin: „aktuell chillt man in der Ansicht“): deckt alles ab, bis die Stadt um einen steht */
+  #laden { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+    background: radial-gradient(ellipse at 50% 40%, #2a3340 0%, #10141a 70%); color: #fff; transition: opacity .6s; }
+  #laden.weg { opacity: 0; pointer-events: none; }
+  #laden h1 { margin: 0; font-size: 44px; letter-spacing: .06em; font-weight: 800; text-shadow: 0 3px 12px #000; }
+  #laden h1 span { color: #e05050; }
+  #laden .unter { font-size: 14px; opacity: .7; letter-spacing: .04em; }
+  #laden .leiste { width: min(420px, 70vw); height: 10px; border-radius: 5px; background: #ffffff1c; overflow: hidden; margin-top: 18px; }
+  #laden .leiste div { height: 100%; width: 3%; background: linear-gradient(90deg, #6fd36f, #b8e86a); transition: width .3s; }
+  #laden .was { font-size: 13px; opacity: .75; min-height: 1.2em; }
+  #laden .tipp { position: absolute; bottom: 28px; left: 0; right: 0; text-align: center; font-size: 13px; opacity: .6; padding: 0 20px; }
+  body.touch #laden h1 { font-size: 30px; }
   #hud { position: fixed; right: 10px; top: 8px; font-size: 12px; color: #fffc; text-shadow: 0 0 3px #000; }
   #ort { position: fixed; left: 16px; top: 12px; font-size: 22px; font-weight: 700; color: #fff; text-shadow: 0 1px 4px #000a; letter-spacing: .02em; }
   #quelle { position: fixed; right: 8px; bottom: 6px; font-size: 10px; color: #fff9; text-shadow: 0 0 3px #000; }
@@ -100,6 +112,9 @@
 </style>
 </head>
 <body>
+<div id="laden"><h1>GÖTTINGEN <span>RAID</span></h1><div class="unter">Überleben · Plündern · Raus</div>
+<div class="leiste"><div id="laden-wert"></div></div><div class="was" id="laden-was">Stadt wird geladen …</div>
+<div class="tipp" id="laden-tipp"></div></div>
 <div id="ort"></div>
 <div id="hud"></div>
 <div id="leben"><div id="leben-wert"></div></div>
