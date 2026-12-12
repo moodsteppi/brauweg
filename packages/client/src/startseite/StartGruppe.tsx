@@ -572,6 +572,7 @@ export function StartGruppe({
    */
   const ausflugNr = istEcht && g?.ausflug?.ziel === 'raid' ? g.ausflug.nr : null;
   const meinName = mitglieder.find((m) => m.ich)?.name;
+  const meineFigur = mitglieder.find((m) => m.ich)?.figur;
   useEffect(() => {
     if (ausflugNr == null || !gruppenId) return;
     const schluessel = `raid-ausflug:${gruppenId}:${ausflugNr}`;
@@ -579,8 +580,8 @@ export function StartGruppe({
       if (sessionStorage.getItem(schluessel)) return;
       sessionStorage.setItem(schluessel, '1');
     } catch { /* ohne Speicher trotzdem los */ }
-    window.location.assign(raidAdresse(gruppenId, meinName));
-  }, [ausflugNr, gruppenId, meinName]);
+    window.location.assign(raidAdresse(gruppenId, meinName, meineFigur));
+  }, [ausflugNr, gruppenId, meinName, meineFigur]);
   // Einladen geht immer bis zur vollen Gruppe, auch wenn das gewählte Spiel
   // weniger Plätze hat (Robin, 05.12.2026: „müsste trotzdem einladen können,
   // nur dann das Spiel ändern müssen“) — `passt.art === 'zuviel'` öffnet vor
@@ -772,7 +773,7 @@ export function StartGruppe({
         .catch(() => melde('Der Golfkurs konnte nicht geöffnet werden.'))
         .finally(() => setBeschaeftigt(false));
     } else if (!gewaehlt.ziel) melde('Für diesen Tisch wird eine Verbindung zum lokalen Spielserver benötigt.');
-    else if (gewaehlt.spiel === 'raid' && g) window.location.assign(raidAdresse(g.id, mitglieder.find((m) => m.ich)?.name));
+    else if (gewaehlt.spiel === 'raid' && g) window.location.assign(raidAdresse(g.id, mitglieder.find((m) => m.ich)?.name, mitglieder.find((m) => m.ich)?.figur));
     else if (gewaehlt.ziel !== 'solo') window.location.assign(gewaehlt.ziel);
     else if (gewaehlt.spiel === 'mehrkampf') {
       setBeschaeftigt(true);
@@ -1881,10 +1882,14 @@ function FreundZeile({ f, rechts, marke }: { f: Freund; rechts: React.ReactNode;
   );
 }
 
-/** Adresse des Raids für eine Gruppe: gleiche Kennung = gleiches Team, Name aus der Lobby. */
-function raidAdresse(gruppe: string, name?: string): string {
+/** Figuren, die der Raid als Modell hat (packages/client/public/raid/modelle); andere spielen als Kuh. */
+const RAID_FIGUREN: readonly string[] = ['kuh', 'basis', 'astronaut', 'lebkuchen', 'rennfahrer', 'weihnacht'];
+
+/** Adresse des Raids für eine Gruppe: gleiche Kennung = gleiches Team, Name und Figur aus der Lobby. */
+function raidAdresse(gruppe: string, name?: string, figur?: string): string {
   const q = new URLSearchParams({ gruppe });
   if (name) q.set('name', name.slice(0, 20));
+  if (figur && RAID_FIGUREN.includes(figur)) q.set('skin', figur);
   return `/raid/?${q.toString()}`;
 }
 
