@@ -126,7 +126,10 @@ export class Rundebild {
     this.runde.zeit = r[0] as number;
     const s = r[1] as string;
     for (let i = 0; i < ZELLEN; i++) this.seuche[i] = s.charCodeAt(i) - 48;
-    this.koffer = { x: r[2] as number, y: r[3] as number, traeger: r[4] as number, da: r[6] === 1 };
+    const vorher = this.koffer.traeger, traeger = r[4] as number;
+    this.koffer = { x: r[2] as number, y: r[3] as number, traeger, da: r[6] === 1 };
+    if (this.kofferKlang && traeger !== vorher && this.kofferStand) this.kofferKlang(traeger === this.ichId ? 'meins' : traeger >= 0 ? 'fremd' : 'faellt');
+    this.kofferStand = true;
     this.offen = r[5] as number;
   }
 
@@ -145,7 +148,7 @@ export class Rundebild {
         this.faehrteZeit = 12;
         return e[1] === this.meinTeam ? 'Ihr führt – alle sehen euch kurz auf der Karte!' : `Fährte: das führende Team (${e[3]} Punkte) ist auf der Karte`;
       }
-      case 'koffer': this.banner('Impfstoff-Koffer', 'Irgendwo nahe der Mitte. Wer ihn trägt, ist für alle sichtbar.'); return null;
+      case 'koffer': this.kofferKlang?.('da'); this.banner('Impfstoff-Koffer', 'Irgendwo nahe der Mitte. Wer ihn trägt, ist für alle sichtbar.'); return null;
       case 'raus': return e[1] === ichId ? null : `${namen(e[1] as number)} ist raus (${e[2]} Punkte)`;
       case 'ende': this.ende(JSON.parse(e[1] as string), ichId); return null;
     }
@@ -167,6 +170,9 @@ export class Rundebild {
   }
   meinName = '';
   meinTeam = -1;
+  ichId = -1;
+  kofferKlang: ((art: 'da' | 'meins' | 'fremd' | 'faellt') => void) | null = null;
+  private kofferStand = false; // erster Stand nach dem Beitreten löst keinen Klang aus
   private faehrte: { x: number; y: number }[] = [];
   private faehrteZeit = 0;
 

@@ -9,7 +9,7 @@ import { bewegen, neuerKoerper, type Absicht } from '../../../raid-kern/src/bewe
 import { SPIELGEBIET, type Gelaende } from '../../../raid-kern/src/welt.ts';
 import { Raum } from '../../../raid-kern/src/raum.ts';
 import { Wegenetz, type Strasse } from '../../../raid-kern/src/wegnetz.ts';
-import { TAKT, type Eingabe as Eingabe_, type Modus } from '../../../raid-kern/src/protokoll.ts';
+import { TAKT, TEAMGROESSE, type Eingabe as Eingabe_, type Modus } from '../../../raid-kern/src/protokoll.ts';
 import { OfflineSitzung, OnlineSitzung, type Sitzung } from './netz.ts';
 import { grkPuffer } from '../../../raid-kern/src/kachelformat.ts';
 import { Andere } from './andere.ts';
@@ -118,7 +118,9 @@ const namen = new Strassennamen(strassen);
 
 // Runde: online über ?server=ws://…, sonst offline mit Bots (gleiche Simulation wie der Server)
 const wege = new Wegenetz(strassen, SPIELGEBIET);
-const modus = (params.get('modus') as Modus) ?? 'squad';
+// Teamgröße (Robin 12.12.: „kommen noch andere Teamgrößen als Squad?“): ?modus=… oder die zuletzt im Menü gewählte; der Server hat je Größe eine Runde
+const modusWahl = params.get('modus') ?? localStorage.getItem('raid-modus') ?? 'squad';
+const modus: Modus = modusWahl in TEAMGROESSE ? (modusWahl as Modus) : 'squad';
 const skin = params.get('skin') ?? 'kuh';
 // In Broweg Games (Seite /raid/) ist online die Regel: Spielserver unter /ws/raid, ?offline spielt allein mit Bots
 const IM_BROWEG = location.pathname.startsWith('/raid');
@@ -163,7 +165,9 @@ effekte.hoehe = (x, y) => weltHoehe(x, y);
 effekte.aufschlag = (x, y, staerke) => klang.huelse(Math.hypot(x - ich.x, y - ich.y), pan(x, y), staerke);
 szene.add(effekte.gruppe);
 const rundebild = sitzung.runde ? new Rundebild(sitzung.runde, { renderer, szene, sonne, hemi, himmel: su, himmelMesh: sky, sonneRichtung, nacht: stadt.nacht, fog: nebel }, wege, weltHoehe, HANDY) : null;
-if (rundebild) { szene.add(rundebild.gruppe); rundebild.meinName = name; rundebild.meinTeam = sitzung.team; }
+if (rundebild) { szene.add(rundebild.gruppe); rundebild.meinName = name; rundebild.meinTeam = sitzung.team;
+  rundebild.kofferKlang = (art) => { if (art === 'da') klang.kofferDa(); else if (art === 'meins') klang.kofferMeins(); else if (art === 'fremd') klang.kofferFremd(); else klang.kofferFaellt(); };
+}
 /** wer lebt (für Zuschauen und Karte): id → [x, y, team] */
 const lebende = new Map<number, [number, number]>();
 let binRaus = false;
@@ -178,7 +182,7 @@ function teamZeigen(zeilen: readonly (readonly number[])[]) {
     const s = sitzung.steckbriefe.get(z[0]);
     if (!s || s.team !== sitzung.team) continue;
     const tot = !!(z[8] & 16), raus = !!(z[8] & 32), l = Math.max(0, Math.min(100, Math.round(z[9])));
-    const name = s.name.replace(/[<>&"]/g, '') + (s.bot && !/^bot/i.test(s.name) ? ' (Bot)' : '');
+    const name = s.name.replace(/[<>&"]/g, '') + (s.bot && !/^bot\b/i.test(s.name) ? ' (Bot)' : '');
     const farbe = l > 50 ? '#6fd36f' : l > 25 ? '#e6c84a' : '#e05050';
     teil.push(`<div class="tm${tot || raus ? ' weg' : ''}"><b>${name}</b>${tot ? '†' : raus ? 'raus' : `<i><s style="width:${l}%;background:${farbe}"></s></i>`}</div>`);
   }
@@ -324,6 +328,8 @@ menueBauen({
   online: sitzung.online,
   verlassen: () => { if (IM_BROWEG) location.href = '/'; else location.reload(); },
   laedt: () => !ladeFertig,
+  modus,
+  modusWechseln: (m) => { localStorage.setItem('raid-modus', m); const u = new URL(location.href); u.searchParams.set('modus', m); location.href = u.toString(); },
 });
 const blick = { gier: ich.blick, neig: 0.08 };
 
@@ -336,7 +342,7 @@ sitzung.aufStand = (st) => {
   andere.stand(st);
   zombies.stand(st);
   for (const e of st.e ?? []) ereignis(e);
-  if (st.r && rundebild) rundebild.stand(st.r);
+  if (st.r && rundebild) { rundebild.ichId = sitzung.ichId; rundebild.stand(st.r); }
   if (versteck && st.b) versteck.barrikaden(st.b);
   if (versteck && st.v) { versteck.verstecke(st.v); if (rundebild) rundebild.marken = versteck.marken; }
   lebende.clear();
