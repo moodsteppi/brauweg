@@ -17,6 +17,17 @@ import stil from './BroChess.module.css';
 import { type Figurensatz, pinguinBild } from './figurensatz';
 import { koenigsschlag, markierungen } from './geheim';
 import type { BroChessSicht, BroChessZug, Farbe, Umwandlung } from './sicht';
+import { Zeichenebene } from './Zeichenebene';
+import {
+  LEERE_ZEICHNUNG,
+  type Pfeil,
+  type Tasten,
+  type Zeichnung,
+  farbeAus,
+  istLeer,
+  schalteFeld,
+  schaltePfeil,
+} from './zeichnung';
 import { pcZoom, rechteckImLayout } from '../../pc-gross';
 
 /**
@@ -48,6 +59,14 @@ import { pcZoom, rechteckImLayout } from '../../pc-gross';
  * die eigene verdeckte Dame (nur in der eigenen Sicht vorhanden), die
  * aufgedeckten, und das Feld, auf dem eine verdeckte Dame geschlagen wurde
  * oder einen König schlug.
+ *
+ * Seit dem 12.12.2026 (Tom: „wie bei chess.com"): Mit der rechten Maustaste
+ * malt man sich Notizen aufs Brett — ein Klick faerbt das Feld, Ziehen malt
+ * einen Pfeil, dieselbe Geste noch einmal nimmt ihn weg, Shift/Strg/Alt
+ * waehlen die Farbe, und ein Linksklick aufs Brett raeumt alles ab
+ * (zeichnung.ts). Das bleibt auf dem eigenen Bildschirm: Der Server erfaehrt
+ * davon nichts, und eine Regel steckt nicht darin. Am Handy gibt es die
+ * rechte Taste nicht, dort aendert sich nichts.
  */
 
 /** Figur in FEN-Schreibweise → Schriftzeichen. Die gefuellte Form fuer beide
@@ -125,9 +144,15 @@ export function Brett({
    * En-passant-Bauer zieht erst die Antwort nach; das sind Augenblicke.
    */
   const [unterwegs, setUnterwegs] = useState<{ von: string; nach: string; figur: string } | null>(null);
+  /** Eigene Pfeile und Feldmarkierungen (zeichnung.ts) — nur auf diesem Bildschirm. */
+  const [zeichnung, setZeichnung] = useState<Zeichnung>(LEERE_ZEICHNUNG);
+  /** Pfeil, der gerade mit der rechten Taste gezogen wird. */
+  const [entwurf, setEntwurf] = useState<Pfeil | null>(null);
 
   const brettRef = useRef<HTMLDivElement>(null);
   const ziehen = useRef<Ziehen | null>(null);
+  /** Laufende Rechtsklick-Geste: Ausgangsfeld und die Tasten beim Druck. */
+  const zeichnen = useRef<{ von: string; pointerId: number; tasten: Tasten } | null>(null);
   /** Zielfeld des eigenen gezogenen Zuges: Dort liegt die Figur schon. */
   const abgelegtAuf = useRef<string | null>(null);
   const ersteStellung = useRef(true);
@@ -283,9 +308,25 @@ export function Brett({
   };
 
   const druck = (e: React.PointerEvent): void => {
-    if (e.button !== 0 || umwandlung || !brettRef.current) return;
+    if (umwandlung || !brettRef.current) return;
     const { x, y, seite } = punkt(e);
     const name = feldAnPunkt(x, y, seite, unten);
+    // Rechte Taste: zeichnen statt ziehen. Was es wird — Feld oder Pfeil —,
+    // entscheidet sich erst beim Loslassen.
+    if (e.button === 2) {
+      if (!name) return;
+      brettRef.current.setPointerCapture?.(e.pointerId);
+      zeichnen.current = {
+        von: name,
+        pointerId: e.pointerId,
+        tasten: { shift: e.shiftKey, strg: e.ctrlKey || e.metaKey, alt: e.altKey },
+      };
+      return;
+    }
+    if (e.button !== 0) return;
+    // Ein Linksklick aufs Brett raeumt die Zeichnung ab, egal wohin er geht —
+    // wer zieht, ist mit dem Nachdenken fertig.
+    if (!istLeer(zeichnung)) setZeichnung(LEERE_ZEICHNUNG);
     if (!name) return;
     if (waehlt) {
       if (wahlFelder.has(name)) wahl?.onTipp(name);
@@ -315,8 +356,27 @@ export function Brett({
   };
 
   const bewegung = (e: React.PointerEvent): void => {
+    const m = zeichnen.current;
+    if (m && m.pointerId === e.pointerId) {
+      const p = punkt(e);
+      const ziel = feldAnPunkt(p.x, p.y, p.seite, unten);
+      const nach = ziel && ziel !== m.von ? ziel : null;
+      // Nur beim Feldwechsel neu zeichnen, nicht bei jedem Pixel.
+      setEntwurf((alt) =>
+        (alt?.nach ?? null) === nach ? alt : nach ? { von: m.von, nach, farbe: farbeAus(m.tasten, 'pfeil') } : null,
+      );
+      return;
+    }
     const z = ziehen.current;
     if (!z || z.pointerId !== e.pointerId) return;
+    // Rechte Taste mitten im Ziehen: Die Figur geht zurueck, ohne zu ziehen.
+    // Eine zweite Maustaste meldet der Browser nicht als Druck, sondern als
+    // Bewegung mit geaendertem `buttons`.
+    if ((e.buttons & 2) !== 0) {
+      abbrechen();
+      setGewaehlt(null);
+      return;
+    }
     const { x, y } = punkt(e);
     z.x = x;
     z.y = y;
@@ -325,6 +385,21 @@ export function Brett({
   };
 
   const loslassen = (e: React.PointerEvent): void => {
+    const m = zeichnen.current;
+    if (m && m.pointerId === e.pointerId) {
+      zeichnen.current = null;
+      setEntwurf(null);
+      const p = punkt(e);
+      const ziel = feldAnPunkt(p.x, p.y, p.seite, unten);
+      // Neben dem Brett losgelassen: Die Geste war ein Versehen.
+      if (!ziel) return;
+      setZeichnung((alt) =>
+        ziel === m.von
+          ? schalteFeld(alt, ziel, farbeAus(m.tasten, 'feld'))
+          : schaltePfeil(alt, m.von, ziel, farbeAus(m.tasten, 'pfeil')),
+      );
+      return;
+    }
     const z = ziehen.current;
     if (!z || z.pointerId !== e.pointerId) return;
     ziehen.current = null;
@@ -341,6 +416,8 @@ export function Brett({
   const abbrechen = (): void => {
     ziehen.current = null;
     setSchwebt(null);
+    zeichnen.current = null;
+    setEntwurf(null);
   };
 
   const koenigImSchach = sicht.schach
@@ -375,6 +452,10 @@ export function Brett({
       onPointerMove={bewegung}
       onPointerUp={loslassen}
       onPointerCancel={abbrechen}
+      // Die rechte Taste zeichnet; das Menue des Browsers laege sonst ueber
+      // dem Brett. (Firefox zeigt es mit Shift trotzdem — das laesst sich von
+      // einer Seite aus nicht abstellen.)
+      onContextMenu={(e) => e.preventDefault()}
     >
       {anzeigeReihenfolge(unten).map((index, position) => {
         const name = feldName(index);
@@ -404,6 +485,7 @@ export function Brett({
               : stil.ziel
             : '',
           ziele.has(name) && !amZug ? stil.zielVorab : '',
+          zeichnung.felder[name] ? (stil[`markiert_${zeichnung.felder[name]}`] ?? '') : '',
         ].filter(Boolean);
         const beschriftung = [
           nebel.has(name)
@@ -462,6 +544,8 @@ export function Brett({
           </button>
         );
       })}
+
+      <Zeichenebene pfeile={zeichnung.pfeile} entwurf={entwurf} unten={unten} />
 
       {schwebt && schwebendeFigur && seite > 0 && (
         <span
