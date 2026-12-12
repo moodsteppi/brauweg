@@ -11,7 +11,7 @@ export interface Schild { x: number; y: number; z: number; ux: number; uy: numbe
 let jeKachel: Map<string, Schild[]> | null = null;
 let laden: Promise<void> | null = null;
 export function schilderLaden() {
-  laden ??= fetch('welt/schilder.json').then((r) => (r.ok ? r.json() : [])).then((liste: Schild[]) => {
+  laden ??= fetch('welt/schilder.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : [])).then((liste: Schild[]) => {
     jeKachel = new Map();
     for (const s of liste) {
       const k = kachelName(Math.floor((s.x - RASTER.x0) / KACHEL), Math.floor((s.y - RASTER.y0) / KACHEL));
