@@ -67,10 +67,10 @@ export class OnlineSitzung implements Sitzung {
   private ws: WebSocket;
   private puffer: Eingabe[] = [];
 
-  constructor(url: string, name: string, skin: string, modus: Modus) {
+  constructor(url: string, name: string, skin: string, modus: Modus, gruppe?: string) {
     this.ws = new WebSocket(url);
     this.bereit = new Promise((ok, fehl) => {
-      this.ws.onopen = () => this.schicke({ t: 'hallo', name, skin, modus });
+      this.ws.onopen = () => this.schicke({ t: 'hallo', name, skin, modus, ...(gruppe ? { gruppe } : {}) });
       this.ws.onerror = () => fehl(new Error('Server nicht erreichbar'));
       this.ws.onmessage = (m) => {
         const n = JSON.parse(m.data as string) as AnClient;

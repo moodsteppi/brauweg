@@ -6,6 +6,7 @@ import { auspacken, grkPuffer } from '../../../raid-kern/src/kachelformat.ts';
 import { KACHEL, RASTER, kachelName, hoeheVon, type Gelaende } from '../../../raid-kern/src/welt.ts';
 import { WAHRZEICHEN_GLSL, WAHRZEICHEN_STIL } from './wahrzeichenstil.ts';
 import { schilderLaden, schilderMesh } from './schilder.ts';
+import { INNEN_STREU, INNEN_HIMMEL } from './moebelbild.ts';
 
 export interface StadtOptionen { radius: number; fein: number; schatten: boolean }
 
@@ -44,7 +45,8 @@ ${WAHRZEICHEN_GLSL}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
 vec3 leuchten = vec3(0.0);
 {
-  float u = vFass.x, v = vFass.y, L = vFass.z, s = vStil.w;
+  float u = vFass.x, v = vFass.y, L = mod(vFass.z, 10000.0), s = vStil.w;
+  float traufH = floor(vFass.z / 10000.0); // 12.12.: Traufhöhe über Boden in m (0 = unbekannt, z. B. Wahrzeichen)
   float art = floor(vArt + 0.5);
   vec3 farbe = vec3(0.5); float rau = 0.92;
   if (art > 15.5) {
@@ -65,14 +67,41 @@ ${WAHRZEICHEN_STIL}
     vec3 stein = vec3(vStil.r, vStil.g, vStil.g * 0.78) * (0.82 + 0.3 * h21(vec2(zs, zr) + s * 31.0));
     farbe = mix(stein, vec3(0.72, 0.68, 0.62), fuge) * mix(0.7, 1.0, smoothstep(0.0, 1.4, v)); rau = 0.88;
   }
+  // 12.12. (Foto strasse_barfuesser.jpg, Mitte): Gründerzeit-Häuser aus Sandsteinquadern (rötlich oder gelblich), feine Fugen
+  // 12.12.: hohe Blöcke (Traufe über 13,5 m, aus dem Backen) = Nachkriegsbauten: schlicht, liegende Fenster, Brüstungsbänder
+  bool block = traufH > 13.5 && !fw && !neben && !ziegel && s <= 0.998;
+  bool sandstein = !ziegel && !fw && !neben && !block && fract(s * 71.7) < 0.12 && s < 0.998;
+  if (sandstein) {
+    float zr = floor(v / 0.38), zu = (u + mod(zr, 2.0) * 0.45) / 0.9, zs = floor(zu);
+    vec3 st = vStil.rgb; // eigene Hausfarbe (teils aus Fotos gemessen) bleibt, nur als Quaderwerk
+    putz = st * (0.88 + 0.14 * h21(vec2(zs, zr) + s * 17.0)) * (0.92 + 0.1 * rauschen(vec2(u, v) * 5.0));
+    farbe = putz * ((fract(v / 0.38) < 0.04 || fract(zu) < 0.015) ? 0.8 : 1.0); rau = 0.85;
+  }
   float geschoss = 3.0 + s * 0.5;
+  // 12.12. früh: Stilwert 255 = Rasterfassade eines Nachkriegs-Geschäftshauses (Foto marktplatz.jpg rechts): helle Steinpfeiler im
+  // 1,4-m-Takt, durchgehende Brüstungsbänder, dazwischen breite dunkle Fenster mit Mittelpfosten; Erdgeschoss bleibt Laden
+  bool rasterF = s > 0.998 && !fw && !neben;
+  if (rasterF) geschoss = 3.4;
+  if (block) geschoss = traufH / max(1.0, floor(traufH / 2.85 + 0.35)); // ganze Geschosse bis zur Traufe (2,7–3,1 m)
   float abstand = 2.5 + fract(s * 7.3) * 1.2;
   float fb = 1.05 + fract(s * 3.1) * 0.35, fh = 1.45 + fract(s * 5.7) * 0.25;
   if (fw) {
     float fv = fract(v / geschoss);
     float balkenH = step(fv, 0.06) + step(0.94, fv);
     float staender = step(fract(u / 1.25 + s), 0.15) + step(abs(fv - 0.3), 0.028);
-    float streb = step(abs(fract((u + v * 0.9) / 2.5 + s) - 0.5), 0.045) * step(fv, 0.3);
+    // 12.12. (Foto strasse_langegeismar.jpg): statt Zickzack durch jedes Feld ruhige Gefache – Andreaskreuz oder Fußstrebe nur in
+    // einzelnen Brüstungsfeldern, an den Hausenden je eine lange Strebe über das ganze Geschoss
+    float fb2 = u / 1.25 + s, bu = fract(fb2), bt = clamp((fv - 0.06) / 0.24, 0.0, 1.0);
+    float hb = h21(vec2(floor(fb2), floor(v / geschoss) + s * 13.0));
+    float streb = 0.0;
+    if (fv > 0.06 && fv < 0.3) {
+      if (hb < 0.3) streb = step(abs(bu - 0.1 - bt * 0.8), 0.05) + step(abs(bu - 0.9 + bt * 0.8), 0.05);
+      else if (hb < 0.5) streb = step(abs(bu - 0.1 - bt * 0.8), 0.05);
+    }
+    if ((u < 1.25 || u > L - 1.25) && fv > 0.06 && fv < 0.94) {
+      float lt = (fv - 0.06) / 0.88, lu = u < 1.25 ? u / 1.25 : (L - u) / 1.25;
+      streb += step(abs(lu - 0.12 - lt * 0.76), 0.06);
+    }
     float balken = clamp(balkenH + staender + streb, 0.0, 1.0);
     vec3 gefach = vec3(0.9, 0.86, 0.78) * (0.9 + 0.1 * rauschen(vec2(u, v) * 3.0));
     float ht = fract(s * 17.3);
@@ -83,9 +112,74 @@ ${WAHRZEICHEN_STIL}
     // Sockel aus Sandstein/Naturstein, Stockwerksgesims als feines Band
     if (v < 0.55) { farbe = mix(vec3(0.5, 0.45, 0.4), vec3(0.62, 0.42, 0.36), step(0.5, fract(s * 9.1))) * (0.85 + 0.2 * rauschen(vec2(u, v) * 3.0)); rau = 0.9; }
     float gv = mod(v, geschoss);
-    if (v > geschoss * 0.9 && (fract(s * 5.3) > 0.35 || ziegel) && gv < 0.16) farbe = (ziegel ? vec3(0.86, 0.8, 0.68) : putz) * (gv < 0.05 ? 0.72 : 1.08); // Backstein: Sandsteingesims
+    // 11.12.: Foto weender.jpg – Gesimsbänder hell und kräftig (vorher 0,16 m in Putzfarbe, aus Straßenentfernung unsichtbar)
+    vec3 gesimsF = ziegel ? vec3(0.86, 0.8, 0.68) : (dot(putz, vec3(0.33)) > 0.72 ? putz * vec3(0.93, 0.91, 0.86) : mix(putz, vec3(0.94, 0.91, 0.85), 0.55));
+    if (v > geschoss * 0.9 && (fract(s * 5.3) > 0.35 || ziegel) && gv < 0.24) farbe = gesimsF * (gv < 0.06 ? 0.62 : gv > 0.2 ? 1.1 : 1.0); // Backstein: Sandsteingesims
   }
-  if (!neben && L > 2.2) {
+  // 12.12. (Robin: Standardhäuser detaillierter; Fotos strasse_*.jpg): Eckquaderung an Putzhäusern (Läufer/Binder im Wechsel,
+  // Sandstein oder hellerer Putz) und genutetes Erdgeschoss (Bossenputz) an Häusern ohne Laden
+  if (!fw && !neben && !ziegel && !rasterF && !block && v > 0.55) {
+    if (fract(s * 37.9) < 0.45) {
+      float lage = floor((v - 0.55) / 0.42), lv = fract((v - 0.55) / 0.42), qb = mod(lage, 2.0) < 0.5 ? 0.62 : 0.38;
+      float ue = min(u, L - u);
+      if (ue < qb && L > 4.0) {
+        vec3 qf = fract(s * 41.7) < 0.5 ? vec3(0.66, 0.58, 0.48) : mix(putz, vec3(0.95, 0.93, 0.88), 0.5);
+        farbe = qf * (0.9 + 0.12 * rauschen(vec2(u, v) * 4.0)) * ((lv < 0.07 || ue > qb - 0.04) ? 0.62 : 1.0); rau = 0.85;
+      }
+    }
+    if (!laden && fract(s * 19.3) < 0.3 && v < geschoss - 0.3 && v > 0.55) {
+      float nv = fract((v - 0.55) / 0.36);
+      if (nv < 0.08) farbe *= 0.7;
+    }
+  }
+  // 12.12. (Foto strasse_rote.jpg; verlassene Stadt): Plakate und Graffiti unten an freien Wandstücken – Fenster/Türen/Läden
+  // übermalen das später wieder; je Haus per Hash, Plakate in Gruppen, teils abgerissen
+  if (!neben && v > 0.6 && v < 2.5) {
+    float zelle = floor(u / 2.6), zu = fract(u / 2.6) * 2.6, hz = h21(vec2(zelle, s * 37.0));
+    // Foto strasse_rote.jpg: Plakate als fast durchgehendes Band knapp über dem Gehweg (0,45–1,15 m), nicht in Augenhöhe
+    if (fract(s * 59.1) < 0.45 && hz < 0.75 && v > 0.45 && v < 1.15 && zu > 0.1 && zu < 2.5) {
+      float pi = floor((zu - 0.1) / 0.6), px = fract((zu - 0.1) / 0.6), py = (v - 0.45) / 0.7;
+      float hp = h21(vec2(pi + zelle * 5.0, s * 11.0));
+      if (px > 0.04 && px < 0.96 && rauschen(vec2(u * 6.0, v * 6.0) + hp * 9.0) > 0.25 + 0.5 * step(0.8, hp)) {
+        vec3 pf = hp < 0.25 ? vec3(0.85, 0.2, 0.15) : hp < 0.5 ? vec3(0.95, 0.85, 0.3) : hp < 0.75 ? vec3(0.2, 0.35, 0.7) : vec3(0.92, 0.9, 0.85);
+        farbe = pf * 0.8;
+        if (py > 0.55 && py < 0.8 && abs(fract(px * 6.0) - 0.5) < 0.38) farbe = vec3(0.1); // Schriftzeile
+        if (py < 0.45 && py > 0.1) farbe = mix(farbe, vec3(h21(vec2(hp, 1.0)), h21(vec2(hp, 2.0)), h21(vec2(hp, 3.0))) * 0.7, 0.6); // Bildfeld
+        rau = 0.8;
+      }
+    } else if (fract(s * 67.3) < 0.4 && hz > 0.55 && v > 0.8 && v < 2.0) {
+      // Tag: 3–6 schräge Buchstaben aus Strichen (wie die Ladenschrift), darunter ein Schwung
+      float tx = zu - 0.35 + (v - 1.15) * 0.35, ty = (v - 1.15) / 0.5, n = 3.0 + floor(hz * 4.0);
+      float zc = floor(tx / 0.3), zf = fract(tx / 0.3) / 0.78;
+      float l1 = h21(vec2(zc, hz * 31.0)), l2 = h21(vec2(zc, hz * 31.0 + 3.0)), l3 = h21(vec2(zc, hz * 31.0 + 7.0));
+      float d = 0.2;
+      bool strich = zc >= 0.0 && zc < n && ty > 0.0 && ty < 1.0 && zf < 1.0 && (
+        (l1 > 0.3 && zf < d) || (l2 > 0.45 && zf > 1.0 - d) || (l3 < 0.45 && ty > 1.0 - d) || (l3 > 0.3 && l3 < 0.75 && abs(ty - 0.5) < d * 0.6) ||
+        (l2 < 0.4 && ty < d) || (l1 < 0.3 && abs(zf - ty) < d * 0.9) || (l1 > 0.85 && length(vec2(zf - 0.5, ty - 0.5)) > 0.38 && length(vec2(zf - 0.5, ty - 0.5)) < 0.52));
+      float sx = zu - 0.3, sw = 1.03 + 0.06 * sin(sx * 4.0 + hz * 9.0) - 0.05 * sx;
+      strich = strich || (sx > 0.0 && sx < n * 0.3 + 0.2 && abs(v - sw) < 0.025 + 0.015 * sin(sx * 3.0));
+      if (strich && zu > 0.3 && zu < 2.3) {
+        float gf = fract(hz * 13.0);
+        farbe = gf < 0.4 ? vec3(0.05) : gf < 0.6 ? vec3(0.6, 0.08, 0.1) : gf < 0.8 ? vec3(0.1, 0.25, 0.6) : vec3(0.7, 0.7, 0.72);
+        rau = 0.6;
+      }
+    }
+  }
+  if (rasterF && v > geschoss) {
+    float ru = fract(u / 1.4) * 1.4, rv = mod(v, geschoss);
+    vec3 stein = vec3(0.46, 0.48, 0.51) * (0.92 + 0.1 * rauschen(vec2(u, v) * 2.0)); // Foto: kühles Mittelgrau
+    farbe = stein; rau = 0.85;
+    bool pfeiler = ru < 0.3 || u < 0.5 || u > L - 0.5;
+    if (!pfeiler && rv > 1.0 && rv < geschoss - 0.28) {
+      float gy = (rv - 1.0) / (geschoss - 1.28);
+      farbe = mix(vec3(0.07, 0.08, 0.09), vec3(0.3, 0.34, 0.38), gy) + 0.04 * h21(vec2(floor(u / 1.4), floor(v / geschoss)));
+      if (abs(ru - 0.85) < 0.025 || ru < 0.34 || ru > 1.37 || rv < 1.04 || rv > geschoss - 0.32) farbe = vec3(0.35, 0.36, 0.37);
+      rau = 0.15;
+      leuchten = vec3(1.0, 0.85, 0.6) * uNacht * 0.3 * step(0.75, h21(vec2(floor(u / 1.4), floor(v / geschoss) + s)));
+    } else if (!pfeiler && rv < 1.0) farbe = stein * (rv > 0.92 ? 1.08 : rv < 0.06 ? 0.7 : 0.94); // Brüstungsband
+    if (pfeiler) farbe = stein * 1.06 * (ru > 0.27 && ru < 0.3 ? 0.75 : 1.0);
+  }
+  if (!neben && L > 2.2 && !(rasterF && v > geschoss)) {
     float rand = 0.7;
     float zahl = max(1.0, floor((L - 2.0 * rand) / abstand));
     float off = (L - zahl * abstand) * 0.5;
@@ -98,15 +192,57 @@ ${WAHRZEICHEN_STIL}
     float ft = fract(s * 13.7);
     if (!fw && ft >= 0.35 && ft < 0.55) b *= 1.18;
     if (!fw && ft >= 0.55 && ft < 0.8) { hh *= 1.14; b *= 0.92; }
+    if (block && !(unten && laden)) { b = 1.45 + fract(s * 3.1) * 0.5; hh = 1.38; sohle = 0.9; }
     if (unten && laden) { b = abstand * 0.84; hh = 2.5; sohle = 0.3; }
     bool spalte = iu >= 0.0 && iu < zahl;
+    // Block: Fensterreihe, die nicht mehr ganz unter die Traufe passt, weglassen (sonst angeschnittene Schlitze, runde16/block_v1.jpg)
+    if (block && stock * geschoss + sohle + hh + 0.1 > traufH + 0.5) spalte = false;
     bool drin = spalte && abs(ru) < b * 0.5 && rv > sohle && rv < sohle + hh;
     bool rahmen = spalte && abs(ru) < b * 0.5 + 0.09 && rv > sohle - 0.12 && rv < sohle + hh + 0.09;
+    // 12.12. (Foto strasse_barfuesser.jpg): Ladenzonen je Haus verschieden – Rundbögen zwischen Sandsteinpfeilern (Gründerzeit),
+    // gestrichene Holzfront mit Pilastern und Gesimsbrett (Altstadt), sonst die moderne dunkle Schaufensterzone wie bisher
+    // 12.12. (Foto strasse_rote.jpg): Barockfenster mit Segmentbogen oben (jedes vierte Putzhaus, nicht Läden/Fachwerk/Raster)
+    if (!fw && !rasterF && !block && !(unten && laden) && fract(s * 97.3) < 0.25 && spalte && abs(ru) < b * 0.5 + 0.1) {
+      float stich = 0.16 * (1.0 - pow(ru / (b * 0.5 + 0.1), 2.0));
+      drin = drin || (spalte && abs(ru) < b * 0.5 && rv >= sohle + hh && rv < sohle + hh + stich - 0.02);
+      rahmen = rahmen || (rv >= sohle + hh && rv < sohle + hh + stich + 0.09);
+    }
+    float lz = fract(s * 53.3);
+    bool bogenL = unten && laden && !fw && !rasterF && !block && lz < 0.3, holzL = unten && laden && !rasterF && !block && lz >= 0.3 && lz < 0.55;
+    if (bogenL) {
+      float rb = b * 0.5, oben = sohle + hh - rb + sqrt(max(0.0, rb * rb - ru * ru));
+      drin = drin && rv < oben;
+      rahmen = spalte && abs(ru) < rb + 0.09 && rv > sohle - 0.12 && rv < oben + 0.09 && !drin;
+      if (!drin && !rahmen && v < sohle + hh + 0.35) {
+        farbe = vec3(0.66, 0.57, 0.46) * (0.88 + 0.16 * rauschen(vec2(u, v) * 3.0)); rau = 0.85; // Sandsteinpfeiler und Bogenzwickel
+        if (abs(ru) < 0.12 && spalte && rv > oben + 0.05 && rv < oben + 0.4) farbe *= 1.12; // Schlussstein
+        if (fract((v - sohle) / 0.5) < 0.06) farbe *= 0.75; // Lagerfugen der Pfeiler
+      }
+    }
     bool bank = spalte && abs(ru) < b * 0.5 + 0.14 && rv > sohle - 0.2 && rv < sohle - 0.06 && !(unten && laden);
-    if (unten && !laden && abs(iu - floor(zahl * 0.5)) < 0.5 && s > 0.25) {
-      drin = false; bank = false; rahmen = abs(ru) < 0.72 && rv < 2.35;
-      if (abs(ru) < 0.6 && rv < 2.25) { farbe = vec3(0.24, 0.17, 0.12) * (0.8 + 0.4 * h21(vec2(iu, s * 50.0))); rau = 0.6; rahmen = false;
-        if (abs(ru - 0.45) < 0.04 && abs(rv - 1.05) < 0.04) farbe = vec3(0.7, 0.6, 0.3); }
+    bool tuerHier = unten && !laden && abs(iu - floor(zahl * 0.5)) < 0.5 && s > 0.25;
+    if (tuerHier) {
+      // 12.12. (Fotos strasse_*.jpg): Haustür mit Sandsteingewände, Oberlicht mit Sprossenfächer, Kassetten; zweiflüglig bei jedem
+      // zweiten Haus; Farbe je Haus (Eiche dunkel, Tannengrün, Taubenblau, Ochsenblut, Cremeweiß)
+      drin = false; bank = false; rahmen = false;
+      float tb = fract(s * 47.3) < 0.5 ? 0.6 : 0.75, tf = fract(s * 89.1);
+      vec3 tuerF = tf < 0.35 ? vec3(0.22, 0.15, 0.1) : tf < 0.55 ? vec3(0.08, 0.2, 0.13) : tf < 0.7 ? vec3(0.2, 0.27, 0.33) : tf < 0.85 ? vec3(0.3, 0.08, 0.07) : vec3(0.82, 0.8, 0.74);
+      if (abs(ru) < tb + 0.2 && rv < 3.0) { // Gewände
+        farbe = vec3(0.68, 0.6, 0.5) * (0.88 + 0.15 * rauschen(vec2(u, v) * 4.0)) * ((abs(ru) > tb + 0.17 || rv > 2.97) ? 0.7 : 1.0); rau = 0.85;
+        if (abs(ru) < 0.14 && rv > 2.82) farbe *= 1.12; // Schlussstein
+      }
+      if (abs(ru) < tb && rv < 2.25) {
+        float qx = abs(ru) < 0.03 && tb > 0.65 ? -1.0 : fract((tb > 0.65 ? abs(ru) : ru + tb) / (tb > 0.65 ? tb : tb * 2.0));
+        float qy = rv / 2.25;
+        bool kass = qx > 0.14 && qx < 0.86 && ((qy > 0.08 && qy < 0.42) || (qy > 0.5 && qy < 0.92));
+        bool kassK = kass && (qx < 0.2 || qx > 0.8 || abs(qy - 0.08) < 0.03 || abs(qy - 0.42) < 0.03 || abs(qy - 0.5) < 0.03 || abs(qy - 0.92) < 0.03);
+        farbe = tuerF * (qx < 0.0 ? 0.5 : kassK ? 0.7 : kass ? 1.08 : 1.0) * (0.92 + 0.12 * h21(vec2(iu, s * 50.0))); rau = 0.5;
+        if (abs(abs(ru) - (tb > 0.65 ? 0.12 : tb - 0.14)) < 0.035 && abs(rv - 1.08) < 0.035) farbe = vec3(0.72, 0.6, 0.3); // Knauf
+      } else if (abs(ru) < tb && rv < 2.78 && rv > 2.25) { // Oberlicht mit Fächersprossen
+        float oy = rv - 2.25, ang = atan(oy, ru) / 3.14159;
+        bool spr = oy < 0.05 || abs(fract(ang * 5.0) - 0.5) > 0.44 || abs(ru) > tb - 0.05 || oy > 0.49;
+        farbe = spr ? tuerF : mix(vec3(0.05, 0.06, 0.07), vec3(0.2, 0.23, 0.27), oy / 0.53); rau = spr ? 0.5 : 0.08;
+      }
     }
     if (unten && laden && rv > 2.95 && rv < 3.5 && spalte && abs(ru) < b * 0.5) { // Ladenschild mit angedeuteter Schrift
       float sf = h21(vec2(s * 31.0, 2.0));
@@ -122,14 +258,113 @@ ${WAHRZEICHEN_STIL}
       if (zeichen) farbe = schrift;
       leuchten = farbe * 0.12 * uNacht;
     }
-    if (bank) { farbe = vec3(0.72, 0.7, 0.66); rau = 0.7; }
-    // Gründerzeit-Verdachung über dem Fenster
-    if (!fw && ft >= 0.55 && ft < 0.8 && !(unten && laden) && spalte && abs(ru) < b * 0.5 + 0.2 && rv > sohle + hh + 0.12 && rv < sohle + hh + 0.3) {
-      farbe = (ziegel ? vec3(0.86, 0.8, 0.68) : putz) * (rv < sohle + hh + 0.17 ? 0.8 : 1.12); rau = 0.85;
+    // 12.12.: Lisenen – flache Wandstreifen zwischen den Fensterachsen in den Obergeschossen (ein Fünftel der Putzhäuser)
+    if (!fw && !ziegel && !rasterF && !unten && fract(s * 83.1) < 0.2 && zahl > 1.5 && spalte) {
+      float lx = abs(abs(ru) - abstand * 0.5);
+      if (lx < 0.2) farbe = mix(putz, vec3(0.95, 0.93, 0.88), 0.35) * (lx > 0.17 ? 0.72 : 1.0);
+    }
+    // 12.12.: Nachkriegsblock – durchgehendes Brüstungsband unter den Fenstern (Platten pastell/sand oder Waschbeton), Fugen alle 1,25 m
+    if (block && !unten && !drin && !rahmen) {
+      float bs = fract(s * 41.3);
+      if (bs < 0.7 && rv > sohle - 0.95 && rv < sohle - 0.04) {
+        vec3 pf = bs < 0.22 ? vec3(0.55, 0.62, 0.66) : bs < 0.42 ? vec3(0.8, 0.68, 0.46) : vec3(0.62, 0.58, 0.52) * (0.8 + 0.4 * h21(floor(vec2(u, v) * 22.0)));
+        bool kante = rv < sohle - 0.91 || rv > sohle - 0.08 || fract(u / 1.25) < 0.012;
+        farbe = pf * (kante ? 0.72 : 1.0) * (0.92 + 0.08 * rauschen(vec2(u, v) * 2.0)); rau = bs < 0.42 ? 0.5 : 0.95;
+      }
+    }
+    // 11.12.: Foto weender.jpg – Gründerzeit-Putzfassaden mit hellen Faschen um die Fenster und Brüstungsfeldern darunter
+    // (vorher glatte Wand mit Rahmen); je Haus per Hash, nicht bei Fachwerk, Backstein und Läden im Erdgeschoss
+    if (!fw && !ziegel && !block && !(unten && laden) && !tuerHier && spalte && fract(s * 29.3) < 0.65 && !rahmen) {
+      float fa = 0.15;
+      bool fasche = abs(ru) < b * 0.5 + 0.09 + fa && rv > sohle - 0.12 - 0.03 && rv < sohle + hh + 0.09 + fa;
+      if (fasche) {
+        // helle Putzhäuser: Fasche etwas dunkler/wärmer statt heller, damit sie sich abhebt
+        vec3 hellP = dot(putz, vec3(0.33)) > 0.72 ? putz * vec3(0.9, 0.87, 0.8) : mix(putz, vec3(0.94, 0.91, 0.85), 0.7);
+        farbe = hellP * ((abs(ru) > b * 0.5 + 0.09 + fa - 0.03 || rv > sohle + hh + 0.09 + fa - 0.03) ? 0.74 : 1.0); rau = 0.85;
+      }
+      // Brüstungsfeld unter dem Fenster (nur Gründerzeit-Fenstertyp und jedes zweite übrige Haus)
+      if ((ft >= 0.55 && ft < 0.8 || fract(s * 31.7) < 0.4) && !unten && abs(ru) < b * 0.5 && rv > sohle - 0.78 && rv < sohle - 0.26) {
+        bool kante = abs(ru) > b * 0.5 - 0.04 || rv < sohle - 0.74 || rv > sohle - 0.3;
+        farbe = kante ? putz * 0.8 : mix(putz, vec3(0.93, 0.9, 0.84), 0.3); rau = 0.85;
+      }
+    }
+    if (bank && !tuerHier) { farbe = vec3(0.72, 0.7, 0.66); rau = 0.7; }
+    // 12.12. (Foto strasse_rote.jpg): Transparente/Bettlaken aus einzelnen Fenstern der Obergeschosse, mit Falten und Aufdruck
+    if (!unten && spalte && fract(s * 61.7) < 0.4 && h21(vec2(iu + s * 3.0, stock * 7.0 + s * 11.0)) < 0.08) {
+      float th = h21(vec2(iu, stock + s * 5.0)), L = 1.0 + 0.7 * th, bw2 = b * 0.5 + 0.18;
+      float unterK = sohle - L + 0.06 * sin(ru * 9.0 + th * 20.0);
+      if (abs(ru) < bw2 && rv < sohle + 0.02 && rv > unterK) {
+        vec3 tuch = th < 0.5 ? vec3(0.86, 0.85, 0.8) : th < 0.7 ? vec3(0.08) : th < 0.85 ? vec3(0.62, 0.1, 0.1) : vec3(0.85, 0.55, 0.62);
+        vec3 druck = th < 0.5 ? (fract(th * 7.0) < 0.5 ? vec3(0.1) : vec3(0.7, 0.1, 0.1)) : vec3(0.92, 0.9, 0.85);
+        float qy = (sohle - rv) / L, qx = (ru + bw2) / (bw2 * 2.0);
+        float zc = floor(qx * 5.0 + 0.3 * floor(qy * 2.0)), zf = fract(qx * 5.0 + 0.3 * floor(qy * 2.0)) / 0.8, zl = fract(qy * 2.0);
+        float l1 = h21(vec2(zc, floor(qy * 2.0) + th * 9.0));
+        bool zeile = qy > 0.12 && qy < 0.88 && qx > 0.08 && qx < 0.92 && zl > 0.2 && zl < 0.75 && zf < 1.0 && l1 > 0.2;
+        bool buch = zeile && (zf < 0.22 || (l1 > 0.55 && zf > 0.78) || (l1 < 0.5 && zl > 0.62) || (l1 > 0.7 && zl < 0.33));
+        farbe = (buch ? druck : tuch) * (0.74 + 0.26 * pow(abs(sin(ru * 7.0 + th * 31.0 + rv * 1.5)), 0.6)) * (rv > sohle - 0.06 ? 0.7 : 1.0);
+        rau = 0.95;
+      }
+    }
+    // Gründerzeit-Verdachung über dem Fenster. 12.12. (runde14/weender_cmp.jpg, Foto: Fenster der Gründerzeithäuser mit
+    // vorkragenden Gesimsen, im ersten Obergeschoss oft Dreiecksgiebel): Gesims mit Schattenkante darunter und hellem Deckprofil,
+    // im 1. OG des Gründerzeit-Fenstertyps ein Dreiecksgiebel; gerade Gesimse auch bei gut der Hälfte der Häuser mit Faschen
+    bool gzF = !fw && !block && ft >= 0.55 && ft < 0.8;
+    bool faschF = !fw && !ziegel && !block && fract(s * 29.3) < 0.65 && fract(s * 17.1) < 0.55;
+    if ((gzF || faschF) && !unten && spalte) {
+      float y0 = sohle + hh + 0.09 + (faschF && !gzF ? 0.15 : 0.03), bw = b * 0.5 + (faschF && !gzF ? 0.3 : 0.22);
+      vec3 hellV = ziegel ? vec3(0.86, 0.8, 0.68) : mix(putz, vec3(0.95, 0.92, 0.86), 0.45);
+      if (abs(ru) < bw && rv > y0 && rv < y0 + 0.2) {
+        float q = rv - y0;
+        farbe = hellV * (q < 0.05 ? 0.5 : q < 0.09 ? 0.82 : q > 0.16 ? 1.12 : 1.0); rau = 0.85;
+      }
+      // Dreiecksgiebel über dem Gesims (1. OG, Gründerzeit-Fenstertyp); jedes zweite Haus Segmentbogen
+      float gh = 0.42, yg = y0 + 0.2;
+      if ((gzF || fract(s * 5.1) < 0.5) && stock > 0.5 && stock < 1.5 && rv > yg && rv < yg + gh) {
+        float q = (rv - yg) / gh;
+        bool bogen = fract(s * 7.3) < 0.5;
+        float rand = bogen ? bw * sqrt(max(0.0, 1.0 - q * q)) : bw * (1.0 - q);
+        if (abs(ru) < rand) {
+          bool kante = abs(ru) > rand - 0.07 || rv < yg + 0.03;
+          farbe = hellV * (kante ? 1.12 : 0.9); rau = 0.85;
+          if (!kante && abs(ru) > rand - 0.12) farbe = hellV * 0.62; // Schattenfuge unter dem Giebelprofil
+        }
+      }
     }
     float rt = fract(s * 23.7);
-    vec3 rahmenF = rt < 0.68 ? vec3(0.92, 0.92, 0.9) : rt < 0.84 ? vec3(0.1, 0.27, 0.17) : vec3(0.3, 0.19, 0.12);
-    if (rahmen && !drin) { farbe = (laden && unten) ? vec3(0.12, 0.12, 0.13) : fw ? vec3(0.3, 0.2, 0.13) : rahmenF; rau = 0.5; }
+    // 11.12.: Foto weender.jpg – Gründerzeitfenster fast durchweg weiß gerahmt; braun/grün seltener (vorher 16/16 %, wirkte billig)
+    vec3 rahmenF = rt < 0.82 ? vec3(0.92, 0.92, 0.9) : rt < 0.91 ? vec3(0.1, 0.27, 0.17) : vec3(0.3, 0.19, 0.12);
+    if (block) rahmenF = rt < 0.55 ? vec3(0.6, 0.61, 0.62) : rt < 0.8 ? vec3(0.92, 0.92, 0.9) : vec3(0.28, 0.2, 0.13); // Alu, weiß, Holz dunkel
+    // 12.12. (Robin: Standardhäuser detaillierter; Fotos strasse_*.jpg): Fenster sitzen in einer Laibung – statt eines dicken
+    // weißen Rahmens auf der Wand ein schattierter Putzrand (oben im Schatten des Sturzes, Seiten abgestuft), der Rahmen innen schmal
+    bool laibung = rahmen && !drin && !fw && !(laden && unten);
+    // Fachwerk: Fenster im Foto meist weiß gerahmt (vorher braun – Fenster verschwanden im Balkenwerk)
+    // Holzladenfront: Farbe je Haus (Ochsenblut, Tannengrün, Taubenblau, Schwarz), Pilaster zwischen den Fenstern, Gesimsbrett oben
+    vec3 holzF = lz < 0.37 ? vec3(0.22, 0.065, 0.055) : lz < 0.44 ? vec3(0.07, 0.16, 0.11) : lz < 0.5 ? vec3(0.13, 0.19, 0.25) : vec3(0.07);
+    if (holzL && !drin && v < sohle + hh + 0.5 && (spalte || u > 0.3)) {
+      farbe = holzF * (0.85 + 0.2 * rauschen(vec2(u * 4.0, v))); rau = 0.55;
+      if (v > sohle + hh + 0.12 && v < sohle + hh + 0.2) farbe = holzF * 0.55; // Schattenfuge unter dem Gesimsbrett
+      if (v > sohle + hh + 0.38) farbe = holzF * 1.25;                         // Gesimsbrett
+      if (abs(abs(ru) - b * 0.5 - 0.18) < 0.03 && v < sohle + hh) farbe = holzF * 1.3; // Pilasterkante
+    }
+    if (rahmen && !drin) { farbe = (laden && unten) ? (holzL ? holzF * 1.15 : bogenL ? vec3(0.2, 0.19, 0.18) : vec3(0.12, 0.12, 0.13)) : fw ? (rt < 0.7 ? vec3(0.9, 0.89, 0.86) : vec3(0.3, 0.2, 0.13)) : rahmenF; rau = 0.5; }
+    if (laibung) {
+      float sturz = smoothstep(sohle + hh - 0.02, sohle + hh + 0.09, rv);
+      farbe = (ziegel ? vec3(0.62, 0.55, 0.48) : putz) * (ru < 0.0 ? 0.62 : 0.8) * (1.0 - 0.4 * sturz); rau = 0.9;
+    }
+    // Klappläden (Barock-/Bürgerhäuser, Foto strasse_rote.jpg): je Haus ein Drittel, aufgeklappt neben dem Fenster, Lamellen
+    bool tuerSpalte = unten && !laden && abs(iu - floor(zahl * 0.5)) < 0.5 && s > 0.25;
+    bool laeden = !fw && !ziegel && !rasterF && !block && !(unten && laden) && !tuerSpalte && fract(s * 43.1) < 0.33 && abstand > b * 1.5 + 0.35;
+    if (laeden && spalte && rv > sohle - 0.05 && rv < sohle + hh + 0.05) {
+      float aus = abs(ru) - (b * 0.5 + 0.1);
+      if (aus > 0.0 && aus < b * 0.5) {
+        float lt = fract(s * 61.3);
+        vec3 lf = lt < 0.5 ? vec3(0.09, 0.24, 0.15) : lt < 0.75 ? vec3(0.36, 0.38, 0.37) : lt < 0.9 ? vec3(0.3, 0.17, 0.1) : vec3(0.72, 0.7, 0.64);
+        float lam = fract((rv - sohle) / 0.07);
+        bool kante = aus < 0.04 || aus > b * 0.5 - 0.04 || rv < sohle || rv > sohle + hh;
+        farbe = lf * (kante ? 0.75 : (lam < 0.35 ? 0.7 : 1.0)) * (0.9 + 0.15 * h21(vec2(iu + stock * 7.0, s))); rau = 0.7;
+        if (aus > b * 0.5 - 0.02) farbe = putz * 0.55; // Schattenkante zur Wand
+      }
+    }
     if (drin) {
       float licht = h21(vec2(iu + stock * 17.0, s * 91.0));
       float sprosse = step(abs(ru), 0.03) + step(abs(rv - sohle - hh * 0.62), 0.03);
@@ -142,12 +377,16 @@ ${WAHRZEICHEN_STIL}
         // Auslage: helles Ladeninneres, Regalböden, Waren als farbige Blöcke, Spiegelung oben
         float ry = rv - sohle;
         vec3 innen = vec3(0.3, 0.27, 0.22) * (0.8 + 0.3 * smoothstep(0.0, hh, ry));
-        float regal = 0.42 + 0.35 * fract(s * 41.0), breit = 0.18 + 0.3 * fract(s * 57.0);
+        // 11.12.: aus der Nähe lasen sich die Waren als große Pastellkacheln (runde10/wd_fas_nah.png) – kleinere Stücke mit
+        // eigener Höhe je Stück, Lücken dazwischen, dunkleres Ladeninneres, kräftigere Spiegelung
+        float regal = 0.38 + 0.2 * fract(s * 41.0), breit = 0.12 + 0.16 * fract(s * 57.0);
         float boden = fract(ry / regal);
         vec2 q = floor(vec2(ru / breit + iu * 7.0, ry / regal));
         vec3 ware = vec3(h21(q + s), h21(q + 3.1), h21(q + 7.7));
-        ware = mix(vec3(dot(ware, vec3(0.33))), ware, 0.55) * 0.55;
-        float da = step(0.35, h21(q + 1.3)) * step(boden, 0.75) * step(0.12, fract(ru / breit)) * step(ry, hh * 0.8);
+        ware = mix(vec3(dot(ware, vec3(0.33))), ware, 0.7) * 0.6;
+        float hoehe = 0.3 + 0.45 * h21(q + 5.9), fx = fract(ru / breit);
+        float da = step(0.3, h21(q + 1.3)) * step(boden, hoehe) * step(0.18, fx) * step(fx, 0.9) * step(ry, hh * 0.8);
+        ware *= 0.75 + 0.35 * smoothstep(0.0, hoehe, boden); // oben heller (Licht von oben)
         // Modeladen: Figuren statt Regale
         if (fract(s * 71.0) < 0.3) {
           float fx = fract(ru / 1.1 + 0.5) - 0.5, fy = ry - 0.2;
@@ -156,12 +395,14 @@ ${WAHRZEICHEN_STIL}
         }
         glas = mix(innen, ware, da);
         if (boden > 0.94 && ry < hh * 0.82 && fract(s * 71.0) >= 0.3) glas = vec3(0.5, 0.48, 0.44);
-        glas *= 0.72;
-        glas = mix(glas, vec3(0.42, 0.47, 0.52), 0.5 * smoothstep(hh * 0.35, hh, ry) + 0.1);
+        glas *= 0.6;
+        glas = mix(glas, vec3(0.42, 0.47, 0.52), 0.6 * smoothstep(hh * 0.3, hh, ry) + 0.12 + 0.08 * step(0.5, fract((ru + ry * 0.6) / 1.7)));
         leuchten = vec3(1.0, 0.85, 0.6) * uNacht * 0.08 * step(0.7, h21(vec2(iu, s * 13.0)));
       }
       farbe = mix(glas, rahmenF, clamp(sprosse, 0.0, 1.0) * ((laden && unten) ? 0.0 : 1.0));
       rau = 0.06;
+      // schmaler Blendrahmen innen in der Laibung (zur Laibung oben dunkler)
+      if (!fw && !(laden && unten) && (abs(ru) > b * 0.5 - 0.06 || rv < sohle + 0.06 || rv > sohle + hh - 0.06)) { farbe = rahmenF * (rv > sohle + hh - 0.06 ? 0.7 : 1.0); rau = 0.5; }
       if (!(laden && unten)) {
         // verlassene Stadt: Rollläden halb unten, einzelne Fenster mit Brettern vernagelt
         float wz = h21(vec2(iu * 3.7 + stock * 11.0, s * 53.0));
@@ -197,16 +438,52 @@ export function innenMaterial(nacht: { value: number }) {
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
 attribute vec3 fass; attribute vec4 stil; attribute float art;
-varying vec3 vFass; varying vec4 vStil; varying float vArt;`)
+varying vec3 vFass; varying vec4 vStil; varying float vArt; varying vec3 vInW; varying vec3 vInN;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-vFass = fass; vStil = stil; vArt = art;`);
+vFass = fass; vStil = stil; vArt = art;
+vInW = (modelMatrix * vec4(transformed, 1.0)).xyz; vInN = normalize((modelMatrix * vec4(objectNormal, 0.0)).xyz);`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
 uniform float uNacht;
-varying vec3 vFass; varying vec4 vStil; varying float vArt;
+varying vec3 vFass; varying vec4 vStil; varying float vArt; varying vec3 vInW; varying vec3 vInN;
 float h21(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 float rauschen(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
-  return mix(mix(h21(i), h21(i+vec2(1,0)), f.x), mix(h21(i+vec2(0,1)), h21(i+vec2(1,1)), f.x), f.y); }`)
+  return mix(mix(h21(i), h21(i+vec2(1,0)), f.x), mix(h21(i+vec2(0,1)), h21(i+vec2(1,1)), f.x), f.y); }
+// 12.12. Nacht: Blick durchs Innenfenster nach draußen (vorher nur hellgrauer Verlauf, runde11/gotmar_block2.png): Strahl von der
+// Kamera durch das Fenster bis zu einer gedachten Gegenfassade 11–19 m entfernt – Pflaster/Fahrbahn unten, Putzfassaden mit
+// Fenstern und Läden, darüber Himmel; verschiebt sich mit dem Blickwinkel (Parallaxe), kostet keine Geometrie
+vec3 aussenBlick(float vBoden) {
+  vec3 V = normalize(vInW - cameraPosition);
+  vec3 n = normalize(vInN);
+  float aus = max(dot(V, -n), 0.03);
+  vec3 tq = normalize(vec3(n.z, 0.0, -n.x));
+  float seed = h21(floor(vInW.xz * 0.05) + 3.0);
+  float D = 11.0 + 8.0 * seed;
+  float t = D / aus;
+  vec3 P = vInW + V * t;
+  float hoch = P.y - (vInW.y - vBoden), quer = dot(P, tq);
+  vec3 himmel = mix(vec3(0.74, 0.8, 0.86), vec3(0.46, 0.6, 0.78), clamp(V.y * 2.0, 0.0, 1.0));
+  vec3 c;
+  if (V.y < -0.001 && -vBoden / V.y < t) {
+    vec3 G = vInW + V * (-vBoden / V.y);
+    vec2 g = vec2(dot(G, tq), dot(G, -n));
+    float dd = dot(G - vInW, -n);
+    c = (dd > 3.2 && dd < D - 3.2) ? vec3(0.33, 0.34, 0.35) * (0.9 + 0.1 * rauschen(g * 3.0)) : vec3(0.55, 0.54, 0.52) * (0.85 + 0.15 * rauschen(g * 2.0));
+  } else {
+    float hz = floor(quer / 9.0);
+    float hh = 9.0 + 7.0 * h21(vec2(hz, 7.0) + seed);
+    if (hoch > hh) c = himmel;
+    else {
+      c = mix(vec3(0.82, 0.76, 0.66), vec3(0.78, 0.62, 0.56), h21(vec2(hz, 2.0))) * (0.9 + 0.1 * rauschen(vec2(quer, hoch)));
+      float fx = fract(quer / 2.4), fy = fract(hoch / 3.1);
+      if (hoch > 3.2 && abs(fx - 0.5) < 0.2 && fy > 0.3 && fy < 0.82) c = mix(vec3(0.14, 0.16, 0.19), vec3(0.95, 0.75, 0.42), uNacht * step(0.65, h21(vec2(floor(quer / 2.4), floor(hoch / 3.1)))));
+      if (hoch > 0.25 && hoch < 2.8 && abs(fx - 0.5) < 0.36) c = vec3(0.2, 0.22, 0.24);
+      if (hh - hoch < 0.35) c *= 0.75;
+    }
+  }
+  c = mix(c, himmel, 0.22);
+  return mix(c, c * vec3(0.1, 0.12, 0.2), uNacht);
+}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
 vec3 leuchten = vec3(0.0);
 {
@@ -227,12 +504,37 @@ vec3 leuchten = vec3(0.0);
     } else if (kat == 4.0 || kat == 5.0 || kat == 13.0) { // Gastro: Fliesen schräg
       vec2 p = vec2(w.x + w.y, w.x - w.y) / 0.42; vec2 f = fract(p);
       farbe = mix(vec3(0.15, 0.13, 0.12), vec3(0.72, 0.66, 0.58), mod(floor(p.x) + floor(p.y), 2.0)) * (1.0 - 0.3 * step(min(f.x, f.y), 0.03)); rau = 0.35;
+    } else if (kat == 16.0) { // Wirtshaus (Junkernschänke): breite dunkle Eichendielen, ausgetreten
+      vec2 p = w / vec2(0.26, 2.4); p.y += h21(vec2(floor(p.x), 7.0)); vec2 f = fract(p);
+      farbe = mix(vec3(0.26, 0.17, 0.1), vec3(0.36, 0.24, 0.14), h21(floor(p))) * (0.85 + 0.25 * rauschen(vec2(w.x * 22.0, w.y * 1.5)));
+      farbe *= 1.0 - 0.5 * step(f.x, 0.035) - 0.3 * step(f.y, 0.01); rau = 0.6;
     } else if (kat == 14.0) { // Ratskeller: große unregelmäßige Sandsteinplatten
       vec2 p = w / vec2(0.9, 0.6); p.x += 0.5 * mod(floor(p.y), 2.0); vec2 f = fract(p);
       farbe = mix(vec3(0.46, 0.36, 0.3), vec3(0.6, 0.5, 0.42), h21(floor(p))) * (0.85 + 0.25 * rauschen(w * 2.0)) * (1.0 - 0.45 * step(min(f.x, f.y), 0.03)); rau = 0.8;
-    } else if (kat == 9.0 || kat == 8.0) { // Stein
+    } else if (kat == 8.0) { // Juwelier: dunkler polierter Marmor mit hellen Adern, große Platten, sehr glatt
+      vec2 p = w / 1.0; vec2 f = fract(p); vec2 q = w * 1.3 + h21(floor(p)) * 7.0;
+      float ader = smoothstep(0.022, 0.0, abs(rauschen(q) + 0.5 * rauschen(q * 2.7) - 0.75)) * (0.5 + 0.5 * rauschen(q * 0.6));
+      farbe = mix(vec3(0.12, 0.12, 0.13), vec3(0.2, 0.19, 0.2), rauschen(w * 0.8 + h21(floor(p)))) + vec3(0.26, 0.25, 0.24) * ader;
+      farbe *= 1.0 - 0.4 * step(min(f.x, f.y), 0.006); rau = 0.12;
+    } else if (kat == 9.0) { // Bank: heller Naturstein
       vec2 p = w / 0.8; vec2 f = fract(p);
       farbe = vec3(0.55, 0.53, 0.5) * (0.8 + 0.3 * rauschen(w * 1.5)) * (1.0 - 0.3 * step(min(f.x, f.y), 0.015)); rau = 0.2;
+    } else if (kat == 6.0) { // Mode: Teppichboden, warmgrau mit feinem Flor und Laufspuren
+      farbe = mix(vec3(0.44, 0.4, 0.37), vec3(0.52, 0.48, 0.44), rauschen(w * 6.0)) * (0.9 + 0.1 * rauschen(w * 40.0)); rau = 0.95;
+    } else if (kat == 7.0) { // Elektronik: große anthrazitfarbene Feinsteinfliesen
+      vec2 p = w / 1.2; vec2 f = fract(p);
+      farbe = vec3(0.24, 0.25, 0.26) * (0.9 + 0.15 * h21(floor(p))) * (1.0 - 0.35 * step(min(f.x, f.y), 0.01)); rau = 0.3;
+    } else if (kat == 10.0) { // Friseur: schwarz-weißes Schachbrett, glänzend
+      vec2 p = w / 0.33; vec2 f = fract(p);
+      farbe = mix(vec3(0.1, 0.1, 0.11), vec3(0.86, 0.85, 0.82), mod(floor(p.x) + floor(p.y), 2.0)) * (1.0 - 0.25 * step(min(f.x, f.y), 0.02)); rau = 0.25;
+    } else if (kat == 2.0) { // Apotheke: warmer cremefarbener Vinylboden in Bahnen, kaum Fugen
+      vec2 p = w / vec2(2.0, 0.5); vec2 f = fract(p);
+      farbe = mix(vec3(0.74, 0.69, 0.6), vec3(0.8, 0.75, 0.66), rauschen(w * 3.0)) * (1.0 - 0.08 * step(f.x, 0.006)); rau = 0.45;
+    } else if (kat == 3.0) { // Arzt: graublaues Linoleum ohne Fugen, leicht gesprenkelt
+      farbe = mix(vec3(0.5, 0.56, 0.6), vec3(0.58, 0.63, 0.66), rauschen(w * 8.0)) * (0.94 + 0.08 * h21(floor(w * 40.0))); rau = 0.5;
+    } else if (kat == 1.0) { // Supermarkt: große graue Feinsteinfliesen mit Sprenkeln, Laufbahn abgetreten
+      vec2 p = w / 0.6; vec2 f = fract(p);
+      farbe = vec3(0.66, 0.65, 0.62) * (0.92 + 0.1 * h21(floor(p))) * (0.9 + 0.14 * step(0.85, h21(floor(w * 60.0)))) * (1.0 - 0.3 * step(min(f.x, f.y), 0.015)); rau = 0.35;
     } else { // helle Ladenfliesen
       vec2 p = w / 0.6; vec2 f = fract(p);
       farbe = vec3(0.78, 0.78, 0.76) * (0.9 + 0.12 * h21(floor(p))) * (1.0 - 0.25 * step(min(f.x, f.y), 0.02)); rau = 0.3;
@@ -249,10 +551,19 @@ vec3 leuchten = vec3(0.0);
       : wahl < 0.7 ? vec3(0.46, 0.5, 0.56) : wahl < 0.85 ? vec3(0.66, 0.62, 0.52) : vec3(0.58, 0.58, 0.56);
     if (kat < 0.5 && fract(s * 5.3) > 0.5) tapete *= 0.92 + 0.08 * step(0.5, fract(u / 0.18)); // Streifentapete
     if (kat == 14.0) tapete = vec3(0.8, 0.76, 0.68); // Ratskeller: gekalkt
+    if (kat == 16.0) tapete = vec3(0.84, 0.8, 0.72); // Wirtshaus: gekalkt über dunkler Vertäfelung (unten)
     farbe = tapete * (0.9 + 0.1 * rauschen(vec2(u, v) * 3.0));
     // Schmutz: Wasserflecken von oben, Grauschleier unten, ein paar Schrammen
     float fleck = smoothstep(0.55, 0.8, rauschen(vec2(u * 0.7, v * 0.25) + s * 9.0));
     farbe *= 1.0 - 0.35 * fleck - 0.25 * (1.0 - smoothstep(0.0, 0.7, v));
+    if (kat == 16.0 && v < 1.3) {
+      // Wirtshaus: dunkle Eichenvertäfelung bis Brusthöhe – Felder mit Rahmen, oben Abschlussleiste
+      float fu = fract(u / 0.62), fv = (v - 0.12) / 1.0;
+      vec3 eiche = vec3(0.28, 0.18, 0.1) * (0.85 + 0.2 * rauschen(vec2(u * 18.0, v * 2.0)));
+      bool rahmen = fu < 0.1 || fu > 0.9 || fv < 0.08 || fv > 0.9 || v < 0.12;
+      farbe = rahmen ? eiche * 0.82 : eiche * (fu < 0.16 || fv < 0.16 ? 1.18 : 1.0);
+      if (v > 1.2) farbe = eiche * (v > 1.26 ? 1.25 : 0.7);
+    }
     if (laden && kat > 0.5 && v < 1.4 && (kat == 4.0 || kat == 13.0 || kat == 3.0 || kat == 2.0)) farbe = mix(vec3(0.85), vec3(0.95), step(0.5, mod(floor(u / 0.2) + floor(v / 0.2), 2.0))) * 0.95;
     if (v < 0.09) { farbe = vec3(0.28, 0.24, 0.2); rau = 0.5; } // Fußleiste
     // Fenster am gleichen Raster wie außen
@@ -264,38 +575,50 @@ vec3 leuchten = vec3(0.0);
       float fu = (u - off) / abstand;
       float iu = floor(fu), ru = (fract(fu) - 0.5) * abstand;
       float b = fb, hh = fh, sohle = 0.95;
-      if (laden && kat != 14.0) { b = abstand * 0.84; hh = 2.5; sohle = 0.3; } // Ratskeller: kleine Fenster statt Schaufenster
+      if (laden && kat != 14.0 && kat != 16.0) { b = abstand * 0.84; hh = 2.5; sohle = 0.3; } // Ratskeller: kleine Fenster statt Schaufenster
+      if (kat == 16.0) { b = min(1.15, abstand * 0.6); hh = 1.85; sohle = 1.32; } // Wirtshaus (11.12. abends): hohe Sprossenfenster über der Vertäfelung wie außen, keine Schaufenster
       bool spalte = iu >= 0.0 && iu < zahl;
       bool tuerSpalte = !laden && abs(iu - floor(zahl * 0.5)) < 0.5 && s > 0.25;
       if (spalte && !tuerSpalte && abs(ru) < b * 0.5 + 0.08 && v > sohle - 0.1 && v < sohle + hh + 0.08) {
-        farbe = vec3(0.9, 0.9, 0.88); rau = 0.5;
+        farbe = kat == 16.0 ? vec3(0.3, 0.19, 0.12) : vec3(0.9, 0.9, 0.88); rau = 0.5;
         if (abs(ru) < b * 0.5 && v > sohle && v < sohle + hh) {
           float sprosse = laden ? 0.0 : step(abs(ru), 0.03) + step(abs(v - sohle - hh * 0.62), 0.03);
-          vec3 tag = mix(vec3(0.42, 0.5, 0.58), vec3(0.7, 0.78, 0.86), smoothstep(sohle, sohle + hh, v));
-          vec3 hell = mix(tag, vec3(0.03, 0.05, 0.1), uNacht);
-          farbe = mix(hell * 0.3, vec3(0.9), clamp(sprosse, 0.0, 1.0)); rau = 0.1;
+          // Wirtshaus: Kreuzstock + kleine Scheiben (Foto: Sprossen je ~0,3 m)
+          if (kat == 16.0) sprosse = step(abs(ru), 0.035) + step(abs(fract(ru / (b * 0.25) + 0.5) - 0.5) * b * 0.25, 0.018) + step(abs(fract((v - sohle) / (hh / 6.0)) - 0.5) * hh / 6.0, 0.018) + step(abs(v - sohle - hh * 0.66), 0.035);
+          vec3 hell = aussenBlick(v);
+          farbe = mix(hell * 0.3, kat == 16.0 ? vec3(0.32, 0.2, 0.13) : vec3(0.9), clamp(sprosse, 0.0, 1.0)); rau = 0.1;
           leuchten = hell * (1.0 - clamp(sprosse, 0.0, 1.0)) * 0.6;
         }
       }
     }
   } else if (flaeche < 2.5) { // Decke
     farbe = vec3(0.62, 0.61, 0.58) * (0.95 + 0.05 * rauschen(w)) * (1.0 - 0.35 * smoothstep(0.6, 0.85, rauschen(w * 0.6 + s * 5.0)));
+    if (kat == 16.0) {
+      // Wirtshaus: Balkendecke – dunkle Deckenbalken alle 0,9 m, dazwischen gekalkter Putz; Lampen als warme Kugeln zwischen den Balken
+      float bf = fract(w.x / 0.9);
+      farbe = vec3(0.8, 0.76, 0.68) * (0.9 + 0.1 * rauschen(w * 2.0));
+      if (bf < 0.24) farbe = vec3(0.24, 0.15, 0.08) * (0.8 + 0.3 * rauschen(vec2(w.x * 3.0, w.y * 12.0))) * (bf < 0.03 || bf > 0.21 ? 0.7 : 1.0);
+      vec2 pl = vec2(fract(w.x / 1.8) - 0.75, fract(w.y / 2.6) - 0.5) * vec2(1.8, 2.6);
+      if (length(pl) < 0.16) { farbe = vec3(1.0, 0.86, 0.62); leuchten = vec3(1.0, 0.72, 0.4) * (0.3 + 1.1 * uNacht) * (h21(floor(w / vec2(1.8, 2.6)) + s) > 0.25 ? 1.0 : 0.05); }
+      rau = 0.8;
+    } else {
     vec2 p = w / (laden ? 2.4 : 3.2); vec2 f = fract(p) - 0.5;
     float lampe = laden ? step(abs(f.x), 0.22) * step(abs(f.y), 0.06) : step(length(f), 0.07);
     if (lampe > 0.5) { farbe = vec3(1.0); leuchten = vec3(1.0, 0.95, 0.85) * (0.35 + 1.4 * uNacht) * (h21(floor(p) + s) > 0.2 ? 1.0 : 0.05); }
+    }
   } else { // Türrahmen und Schwelle
     farbe = laden ? vec3(0.16, 0.17, 0.18) : vec3(0.35, 0.24, 0.15); rau = 0.5;
   }
   diffuseColor.rgb = farbe;
   roughnessFactor = rau;
   // Licht, das von Fenstern und Lampen im Raum herumstreut (statt echter Lichter)
-  leuchten += farbe * vec3(0.14, 0.13, 0.11) * (1.0 - 0.75 * uNacht);
+  leuchten += farbe * vec3(${INNEN_STREU}) * (1.0 - 0.75 * uNacht);
 }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 totalEmissiveRadiance += leuchten;`)
       // drinnen kommt kaum Himmelslicht an: Umgebungslicht dämpfen, warm färben
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-reflectedLight.indirectDiffuse *= vec3(0.42, 0.38, 0.34); reflectedLight.indirectSpecular *= 0.3;`);
+reflectedLight.indirectDiffuse *= vec3(${INNEN_HIMMEL}); reflectedLight.indirectSpecular *= 0.3;`);
   };
   return m;
 }
@@ -336,10 +659,26 @@ float bodenRau = 0.95, bodenAnteil = 0.0;
     // von der 4x-Maske ab, dort lagen Gehwegpixel mit vollem Fahrbahnanteil zwischen Gehwegpixeln (Treppen in Läufen).
     // Nur Gehweg (2), Gras (4), Platten (11) und leere Pixel (0); Klinker, Parkplatz, Pflaster bleiben wie gezeichnet.
     float andere = k4.x != 1.0 ? k4.x : k4.y != 1.0 ? k4.y : k4.z != 1.0 ? k4.z : k4.w;
-    bool weich = andere == 0.0 || andere == 2.0 || andere == 4.0 || andere == 11.0;
+    bool weich = andere == 0.0 || andere == 2.0 || andere == 4.0 || andere == 11.0 || andere == 13.0; // 13 Bahnhofsplatz seit 11.12. abends (Fahrgassen über den Platz waren treppig)
     if (weich && max(max(a4.x, a4.y), max(a4.z, a4.w)) > 0.0 && (klasse == 1.0 || klasse == andere)) {
       float a = mix(mix(a4.x, a4.y, tf.x), mix(a4.z, a4.w, tf.x), tf.y);
       klasse = a > 0.5 ? 1.0 : andere;
+    }
+    // 11.12.: Kanten zwischen Flächenklassen (Rasen/Pflaster/Platten/leer, Wilhelmsplatz, Theaterplatz) waren 0,5-m-Treppen der
+    // Karte – liegen im 2x2-Block genau zwei Klassen (ohne Asphalt), entscheidet deren bilinearer Anteil mit leichtem Rauschen:
+    // schräge und runde Kanten statt Stufen. Asphaltkanten bleiben wie oben über den Fahrbahnanteil entschieden.
+    // Auch drei oder vier Klassen (Rasen, schmaler Plattenstreifen, Pflaster): es gewinnt die Klasse mit dem größten Anteil.
+    // (11.12. abends: Parkplatz 7 gehört jetzt dazu – Kante Bahnhofsplatz/Parkplatz war treppig; nur echte Fahrbahn 1 bleibt außen vor)
+    bool asph = any(equal(k4, vec4(1.0)));
+    if (!asph && klasse != 1.0 && !(k4.x == k4.y && k4.y == k4.z && k4.z == k4.w)) {
+      vec2 tn = clamp(tf + (vec2(rauschen(w * 2.5), rauschen(w * 2.5 + 9.0)) - 0.5) * 0.3, 0.0, 1.0);
+      vec4 bil = vec4((1.0 - tn.x) * (1.0 - tn.y), tn.x * (1.0 - tn.y), (1.0 - tn.x) * tn.y, tn.x * tn.y);
+      float bestW = -1.0;
+      for (int ci = 0; ci < 4; ci++) {
+        float c = ci == 0 ? k4.x : ci == 1 ? k4.y : ci == 2 ? k4.z : k4.w;
+        float wc = dot(bil, vec4(equal(k4, vec4(c))));
+        if (wc > bestW) { bestW = wc; klasse = c; }
+      }
     }
   }
   vec3 luft = diffuseColor.rgb;
@@ -353,14 +692,70 @@ float bodenRau = 0.95, bodenAnteil = 0.0;
     float fuge = step(min(f.x, f.y), 0.05);
     d = vec3(0.56, 0.54, 0.5) * (0.85 + 0.25 * h21(floor(p))) * (1.0 - 0.45 * fuge);
     anteil = 0.86;
-  } else if (klasse == 3.0) { // Altstadtpflaster
-    vec2 p = w / vec2(0.2, 0.15); p.x += 0.5 * step(1.0, mod(floor(p.y), 2.0));
+  } else if (klasse == 14.0) { // Reihenpflaster der Fußgängerzonen
+    // 11.12. abends, Foto weender.jpg (Ausschnitt runde11/weender_foto_pfl2.jpg): gerade Reihen ~11 cm, Steine 9-16 cm lang mit
+    // versetzten Stoßfugen, gesprenkelter Granit; Fugenbild wie beim Bogenpflaster ab ~5 m ausgeblendet
+    // 12.12. Nacht: Gehrichtung aus dem Grünkanal (1..16 → Winkel in 11,25°-Schritten), Reihen quer dazu; 0 = Weltachse wie vorher
+    float rc = floor(texture2D(uKarte, vMapUv).g * 255.0 / 15.0 + 0.5);
+    float rw = rc > 0.5 ? (rc - 1.0) * 0.19635 : 1.5708;
+    vec2 rt = vec2(cos(rw), sin(rw)), wr = vec2(dot(w, vec2(rt.y, -rt.x)), dot(w, rt));
+    float ry = floor(wr.y / 0.11), lang = 0.1 + 0.05 * h21(vec2(ry, 2.0));
+    vec2 p = vec2((wr.x + h21(vec2(ry, 7.0)) * 0.3) / lang, wr.y / 0.11);
     vec2 f = fract(p) - 0.5;
-    float stein = smoothstep(0.5, 0.43, max(abs(f.x), abs(f.y)));
+    float nahS = 1.0 - smoothstep(4.0, 11.0, dist);
+    float stein = mix(0.84, smoothstep(0.5, 0.4 + 0.05 * h21(floor(p) + 9.1), max(abs(f.x), abs(f.y))), nahS);
     float sh = h21(floor(p)), st = h21(floor(p) + 5.3);
-    vec3 sf = st < 0.5 ? vec3(0.66, 0.62, 0.55) : st < 0.88 ? vec3(0.6, 0.58, 0.54) : vec3(0.63, 0.55, 0.49);
-    d = mix(vec3(0.3, 0.28, 0.25), sf * (0.84 + 0.28 * sh), stein);
+    vec3 sf = st < 0.6 ? vec3(0.53, 0.555, 0.61) : vec3(0.49, 0.51, 0.56);
+    float korn = h21(floor(w * 65.0)), korn2 = h21(floor(w * 140.0) + 3.1);
+    sf *= 0.8 + 0.24 * korn + 0.16 * step(0.88, korn2) - 0.12 * step(korn2, 0.14);
+    d = mix(vec3(0.22, 0.22, 0.22), sf * (0.88 + 0.2 * sh), stein);
     anteil = 0.88; rau = 0.8;
+  } else if (klasse == 3.0) { // Altstadtpflaster
+    if (w.x > -152.0 && w.x < -119.0 && w.y > 460.0 && w.y < 524.0) {
+      // 12.12. Nacht, Foto rathaus_gaenseliesel.jpg (runde12/markt_boden_foto.jpg): der Markt hat kein Bogenpflaster, sondern gerades
+      // Reihenpflaster aus ~12-cm-Granit in großen Feldern (~6 m), eingefasst von dunklen Bändern (~0,4 m)
+      vec2 fq = fract((w - vec2(-150.0, 462.0)) / 6.0) * 6.0;
+      float band = step(min(min(fq.x, 6.0 - fq.x), min(fq.y, 6.0 - fq.y)), 0.2);
+      float ry = floor(w.y / 0.12);
+      vec2 p = vec2((w.x + h21(vec2(ry, 7.0)) * 0.3) / (0.11 + 0.04 * h21(vec2(ry, 2.0))), w.y / 0.12);
+      vec2 f = fract(p) - 0.5;
+      float nahS = 1.0 - smoothstep(4.0, 11.0, dist);
+      float stein = mix(0.84, smoothstep(0.5, 0.38 + 0.06 * h21(floor(p) + 9.1), max(abs(f.x), abs(f.y))), nahS);
+      float sh = h21(floor(p)), st = h21(floor(p) + 5.3);
+      vec3 sf = st < 0.55 ? vec3(0.55, 0.575, 0.63) : vec3(0.5, 0.52, 0.575);
+      float korn = h21(floor(w * 65.0)), korn2 = h21(floor(w * 140.0) + 3.1);
+      sf *= 0.82 + 0.22 * korn + 0.12 * step(0.86, korn2) - 0.1 * step(korn2, 0.12);
+      // 12.12. früh (runde13/marktplatz_cmp.jpg): Bänder im Foto nur gut ein Drittel dunkler als die Felder, im Spiel lief neben der
+      // Abnahmekamera ein fast schwarzer Streifen – Ton angehoben
+      if (band > 0.5) sf = vec3(0.34, 0.35, 0.375) * (0.85 + 0.2 * korn);
+      d = mix(vec3(0.22, 0.22, 0.22), sf * (0.88 + 0.2 * sh), stein);
+      anteil = 0.88; rau = 0.8;
+    } else {
+    // 11.12. abends: Segmentbogenpflaster aus ~9-cm-Granitwürfeln (Foto weender.jpg: Bögen ~1,8 m breit), vorher 20×15-cm-Rechtecke
+    // im Läuferverband. Fugenbild ab ~5 m ausgeblendet (bis 11 m) (sonst Moiré), dort bleibt nur der mittlere Ton mit Stein-Helligkeit
+    float sa = fract(w.x / 1.8) - 0.5, sb = floor(w.x / 1.8);
+    vec2 p = vec2(w.x / 0.095, (w.y - 1.3 * sa * sa) / 0.095);
+    p.x += 0.5 * step(1.0, mod(floor(p.y), 2.0));
+    vec2 f = fract(p) - 0.5;
+    float nahS = 1.0 - smoothstep(4.0, 11.0, dist);
+    float stein = mix(0.84, smoothstep(0.5, 0.36 + 0.06 * h21(floor(p) + 9.1), max(abs(f.x), abs(f.y))), nahS);
+    float sh = h21(floor(p) + sb * 17.0), st = h21(floor(p) + 5.3 + sb * 3.0);
+    // 11.12.: Foto Weender/Markt zeigt neutral graues Granitpflaster mit Körnung (gemessen 171/167/166 in der Sonne),
+    // vorher beige (176/165/149); Körnung als feines Korn je ~1,5 cm, Fugen dunkel
+    // Sonne und Luftbild-Anteil wärmen; Steine daher leicht kühl angesetzt (Ergebnis im Bild ~neutral)
+    vec3 sf = st < 0.5 ? vec3(0.55, 0.58, 0.645) : st < 0.88 ? vec3(0.505, 0.53, 0.59) : vec3(0.6, 0.6, 0.63);
+    float korn = h21(floor(w * 65.0)), korn2 = h21(floor(w * 140.0) + 3.1);
+    sf *= 0.82 + 0.22 * korn + 0.12 * step(0.86, korn2) - 0.1 * step(korn2, 0.12);
+    d = mix(vec3(0.24, 0.24, 0.24), sf * (0.86 + 0.24 * sh), stein);
+    anteil = 0.88; rau = 0.8;
+    }
+  } else if (klasse == 13.0) { // Bahnhofsplatz: große Betonplatten 0,8 m, warm hell (Foto bahnhof_front 195/173/153)
+    vec2 p = w / 0.8; vec2 f = fract(p);
+    float fuge = step(min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y)), 0.012);
+    float st = h21(floor(p));
+    d = vec3(0.6, 0.49, 0.42) * (0.9 + 0.14 * st + 0.05 * rauschen(w * 0.4)) * (1.0 - 0.3 * fuge);
+    d *= 1.0 - 0.06 * smoothstep(0.6, 0.9, h21(floor(w * 9.0))); // Abrieb, Flecken
+    anteil = 0.92; rau = 0.85;
   } else if (klasse == 12.0) { // Klinker im Fischgrät (Johanniskirchhof, Foto: rötlich-violett 154/139/147)
     vec2 q = w / 0.1; float diag = floor((q.x + q.y) / 2.0), lauf = mod(diag, 2.0);
     vec2 p = lauf < 0.5 ? vec2(floor(q.x / 2.0), floor(q.y)) : vec2(floor(q.x), floor(q.y / 2.0));
@@ -381,17 +776,39 @@ float bodenRau = 0.95, bodenAnteil = 0.0;
     d = vec3(0.45, 0.4, 0.32) * (0.75 + 0.4 * h21(floor(w * 12.0))); anteil = 0.6;
   } else if (klasse == 9.0) {
     d = vec3(0.3, 0.28, 0.26) * (0.7 + 0.5 * h21(floor(w * 14.0))); anteil = 0.6;
-  } else if (klasse != 11.0 && luft.g > luft.r * 1.06 && luft.g > luft.b * 1.04) { // grün im Luftbild: Wiese, Hof mit Rasen (nicht unter Straßenbäumen, Klasse 11)
-    d = mix(vec3(0.17, 0.26, 0.09), vec3(0.3, 0.36, 0.13), fbm(w * 1.3)); anteil = 0.5;
   } else { // Höfe, Plätze, Einfahrten: Betonplatten
     vec2 p = w / vec2(1.0, 0.5); p.x += 0.5 * step(1.0, mod(floor(p.y), 2.0)); vec2 f = fract(p);
     float fuge = step(min(f.x, f.y), 0.03);
     d = vec3(0.47, 0.45, 0.42) * (0.88 + 0.2 * h21(floor(p))) * (1.0 - 0.35 * fuge); anteil = 0.55;
+    // grün im Luftbild: Wiese, Hof mit Rasen (nicht unter Straßenbäumen, Klasse 11). 11.12. abends: weich statt hart
+    // umgeschaltet – vorher scharfkantige, flache Grünflecken auf Plätzen (Theaterplatz, runde11/theater_gruen_zoom.jpg)
+    if (klasse != 11.0) {
+      float gr = smoothstep(1.04, 1.16, luft.g / max(luft.r, 0.01)) * smoothstep(1.02, 1.12, luft.g / max(luft.b, 0.01));
+      // fbm nur wo grün und nah genug, dass die Details noch zählen (ab 220 m ist anteil 0). A/B 11.12. 23:55 mit Median-Probe:
+      // Zweig an = Handy Markt 5,3 ms, aus = 4,3 ms; zweites fbm durch ein einfaches Rauschen ersetzt
+      if (gr > 0.001 && dist < 220.0) {
+        float fb = fbm(w * 0.9);
+        gr *= smoothstep(0.25, 0.65, fb + gr * 0.5);
+        // 12.12. (runde16/neben_v1.jpg: weicher, unscharfer Grünfleck auf den Platten): am Rand wächst das Gras zuerst in den
+        // Fugen, dann deckt es; Halmkörnung aus einem Pixel-Hash (kein weiteres fbm)
+        float grF = clamp(gr * 1.7 - 0.55 + fuge * 0.9, 0.0, 1.0);
+        float halm = h21(floor(w * 38.0));
+        vec3 gras = mix(vec3(0.15, 0.24, 0.08), vec3(0.31, 0.37, 0.13), rauschen(w * 1.3)) * (0.78 + 0.4 * halm);
+        d = mix(d, gras, grF); anteil = mix(0.55, 0.62, grF);
+      }
+    }
+    // 11.12. abends: auf OSM-Plattenflächen (Theaterplatz) schlug das Grün der Baumkronen im Luftbild als Moosflecken durch
+    // (runde11/rg_theater.png) – dort Luftbild nur noch als Helligkeit, Platten deckender
+    if (klasse == 11.0) { luft = mix(luft, vec3(dot(luft, vec3(0.3, 0.59, 0.11))), 0.85); anteil = 0.75; }
   }
   anteil *= 1.0 - smoothstep(60.0, 220.0, dist);
   // Luftbild-Helligkeit (Schatten der Bäume, Flecken) etwas auf die Details übertragen
   float hl = dot(luft, vec3(0.3, 0.59, 0.11));
-  d *= mix(1.0, clamp(hl * 2.2, 0.55, 1.25), 0.28);
+  // 11.12. abends: nah übernehmen die Echtzeitschatten – eingebrannte Luftbild-Schatten lagen dort als dunkle, ausgefranste
+  // Plattenflecken ohne Bezug zur Sonne (Groner Straße, runde11/rg_groner.png). Bis ~12 m fast nur Detailfarbe, ab ~45 m wie bisher.
+  float nahL = (klasse == 4.0 || klasse == 10.0 || klasse == 5.0 || klasse == 6.0) ? 0.0 : 1.0 - smoothstep(12.0, 45.0, dist);
+  d *= mix(1.0, clamp(hl * 2.2, 0.55, 1.25), 0.28 * (1.0 - 0.85 * nahL));
+  anteil = mix(anteil, max(anteil, 0.95), nahL);
   diffuseColor.rgb = mix(luft, d, anteil);
   bodenRau = rau; bodenAnteil = anteil;
 }`)
@@ -418,9 +835,24 @@ float dh(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33)
   vec3 n = normalize(vDachN); if (n.y < 0.0) n = -n;
   float steil = 1.0 - smoothstep(0.86, 0.96, n.y);
   vec3 c = diffuseColor.rgb;
+#ifdef USE_MAP
+  // 11.12.: Dächer von oben (runde10/dach_luft.png) wirkten verwaschen lachsfarben mit eingebrannten Schatten und Gauben des
+  // Luftbilds. Für geneigte Dächer Farbton und Helligkeit aus einer stark gemittelten Stufe (ganze Dachfläche), Schatten
+  // gedeckelt; vom Pixel nur ein Rest Detail.
+  vec3 cb = texture2D(map, vMapUv, 4.0).rgb;
+  float gbl = dot(cb, vec3(0.3, 0.59, 0.11));
+  vec3 ton = cb / max(gbl, 0.02);
+  float hell = clamp(gbl, 0.17, 0.34);
+  vec3 flaeche = ton * hell;
+  // rötliche Dächer satter Richtung Tonziegel, graue bleiben grau (Schiefer, Betonstein)
+  float rot = smoothstep(1.05, 1.3, ton.r) * smoothstep(1.0, 0.85, ton.b);
+  flaeche = mix(flaeche, vec3(0.4, 0.15, 0.1) * (hell / 0.26) * vec3(1.0, 0.9 + 0.2 * (ton.g - 0.9), 1.0), rot * 0.55);
+  float gpx = dot(c, vec3(0.3, 0.59, 0.11));
+  c = mix(c, flaeche * clamp(0.85 + 0.3 * (gpx - gbl) / max(gbl, 0.05), 0.75, 1.15), 0.8);
+#endif
   float g = dot(c, vec3(0.3, 0.59, 0.11));
   // Ziegel: Luftbildfarbe kräftiger und wärmer
-  vec3 ziegel = clamp(mix(vec3(g), c, 1.45) * vec3(1.08, 0.97, 0.9), 0.0, 1.0);
+  vec3 ziegel = clamp(mix(vec3(g), c, 1.3) * vec3(1.05, 0.97, 0.92), 0.0, 1.0);
   vec2 ab = normalize(n.xz + 1e-5);
   vec2 quer = vec2(-ab.y, ab.x);
   float s = dot(vDachW.xz, ab) / max(0.3, n.y), q = dot(vDachW.xz, quer);
@@ -430,10 +862,30 @@ float dh(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33)
   float fuge = smoothstep(0.0, 0.12, fr) * smoothstep(0.0, 0.06, min(fq, 1.0 - fq));
   vec3 mitZiegel = ziegel * (0.86 + 0.2 * stein) * mix(0.62, 1.0, fuge) * mix(0.9, 1.05, fr);
   float fern = smoothstep(40.0, 140.0, length(vDachW - cameraPosition));
-  diffuseColor.rgb = mix(c, mix(mitZiegel, ziegel, fern), steil);
+  vec3 dachF = mix(mitZiegel, ziegel, fern);
+  // 12.12. (Foto strasse_rote.jpg): Dachflächenfenster, dünn gestreut (Raster 2,6 × 3,4 m, ~14 % der Felder), Glas spiegelt Himmel
+  vec2 dz = vec2(q / 2.6, s / 3.4), di = floor(dz), df = fract(dz);
+  if (dh(di + 17.3) < 0.14 && df.x > 0.36 && df.x < 0.64 && df.y > 0.3 && df.y < 0.6) {
+    bool glas = df.x > 0.38 && df.x < 0.62 && df.y > 0.32 && df.y < 0.58;
+    dachF = glas ? mix(vec3(0.1, 0.12, 0.15), vec3(0.42, 0.48, 0.56), smoothstep(0.32, 0.58, df.y)) : vec3(0.2, 0.2, 0.21);
+  }
+  // 12.12. (runde16/dach_sky.png: Flachdächer als verschmierter Luftbildfleck): flach = Kies oder Bitumenbahnen in der
+  // Luftbild-Helligkeit, Bahnenfugen alle 1 m, vereinzelt Lichtkuppeln (hell, rund) im 4-m-Raster
+  vec3 flachF = c;
+  {
+    float gF = clamp(dot(c, vec3(0.3, 0.59, 0.11)), 0.22, 0.55);
+    vec2 fw2 = vDachW.xz;
+    bool kies = dh(floor(fw2 / 30.0) + 5.1) < 0.5;
+    flachF = kies ? vec3(0.62, 0.6, 0.56) * gF * 1.6 * (0.82 + 0.3 * dh(floor(fw2 * 18.0)))
+                  : vec3(0.3, 0.3, 0.31) * gF * 2.0 * (fract(fw2.x) < 0.03 ? 0.75 : 1.0) * (0.94 + 0.08 * dh(floor(fw2 * 4.0)));
+    vec2 kz = fw2 / 4.0, ki = floor(kz), kf = fract(kz) - 0.5;
+    if (dh(ki + 9.7) < 0.07 && length(kf) < 0.14) flachF = mix(vec3(0.78, 0.8, 0.82), vec3(0.95), smoothstep(0.14, 0.0, length(kf)));
+    flachF = mix(flachF, c, smoothstep(60.0, 160.0, length(vDachW - cameraPosition)) * 0.7);
+  }
+  diffuseColor.rgb = mix(flachF, dachF, steil);
 }`);
   };
-  m.customProgramCacheKey = () => 'dach1';
+  m.customProgramCacheKey = () => 'dach4';
   return m;
 }
 

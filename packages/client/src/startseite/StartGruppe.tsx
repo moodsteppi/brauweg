@@ -518,7 +518,8 @@ export function StartGruppe({
   // In der echten Gruppe gilt der bestätigte Gruppenmodus — für alle, auch für den, der gerade die Führung übernommen hat.
   const reise = allein && ichFuehre && modus.spiel === 'golf' && modus.reise === true;
   const eigenerEinstieg = reise || allein && ichFuehre && katalog.some(m => m.spiel === modus.spiel && m.ziel && m.kategorie !== 'arena');
-  const gewuenscht = istEcht && g && !eigenerEinstieg ? { spiel: g.arena ?? g.modus.spiel, art: g.arena ? undefined : g.modus.art ?? undefined, config: g.arena ? undefined : g.modus.config, sitze: g.arena ? undefined : g.modus.sitze, runden: g.arena ? undefined : g.modus.runden } : modus;
+  // Göttingen Raid als Gruppenwahl (g.ziel) gilt für alle in der Gruppe (12.12.2026).
+  const gewuenscht = istEcht && g && g.ziel ? { spiel: g.ziel } : istEcht && g && !eigenerEinstieg ? { spiel: g.arena ?? g.modus.spiel, art: g.arena ? undefined : g.modus.art ?? undefined, config: g.arena ? undefined : g.modus.config, sitze: g.arena ? undefined : g.modus.sitze, runden: g.arena ? undefined : g.modus.runden } : modus;
   // Dezember-Kalender (App): Ein Modus, dessen Türchen noch zu ist, gibt es nicht —
   // dann der erste, den es gibt (am 1.12. Doppelkopf). Der Server sperrt den Start sonst.
   const gewaehlt = katalog.find(m => m.spiel === gewuenscht.spiel) ?? katalog[0] ?? MODI[0]!;
@@ -563,6 +564,23 @@ export function StartGruppe({
     senden.then((stand) => { if (echt.abruf) echt.setze({ ...echt.abruf, gruppe: stand }); }).catch(() => undefined);
   }, [istEcht, gruppenId, ichFuehre, serverVorgabe]);
   const kapazitaet = Math.min(GRUPPE_MAX, gewaehlt.max);
+  /*
+   * Göttingen Raid mit der Gruppe (12.12.2026): Startet, wer führt, kommt mit
+   * der Sicht ein neuer `ausflug` — jedes Mitglied geht mit der Gruppenkennung
+   * auf /raid/ und landet dort im selben Team. Jede Nummer nur einmal (zurück
+   * in der Lobby soll es nicht gleich wieder losgehen).
+   */
+  const ausflugNr = istEcht && g?.ausflug?.ziel === 'raid' ? g.ausflug.nr : null;
+  const meinName = mitglieder.find((m) => m.ich)?.name;
+  useEffect(() => {
+    if (ausflugNr == null || !gruppenId) return;
+    const schluessel = `raid-ausflug:${gruppenId}:${ausflugNr}`;
+    try {
+      if (sessionStorage.getItem(schluessel)) return;
+      sessionStorage.setItem(schluessel, '1');
+    } catch { /* ohne Speicher trotzdem los */ }
+    window.location.assign(raidAdresse(gruppenId, meinName));
+  }, [ausflugNr, gruppenId, meinName]);
   // Einladen geht immer bis zur vollen Gruppe, auch wenn das gewählte Spiel
   // weniger Plätze hat (Robin, 05.12.2026: „müsste trotzdem einladen können,
   // nur dann das Spiel ändern müssen“) — `passt.art === 'zuviel'` öffnet vor
@@ -674,6 +692,15 @@ export function StartGruppe({
       setBlatt('modus');
       return;
     }
+    // Göttingen Raid mit der Gruppe: der Server schickt alle Mitglieder hin (Sicht `ausflug`), siehe Effekt unten.
+    if (istEcht && g && gewaehlt.spiel === 'raid' && !allein) {
+      setBeschaeftigt(true);
+      void gruppeApi.ziel('raid', true)
+        .then((stand) => { if (echt.abruf) echt.setze({ ...echt.abruf, gruppe: stand }); })
+        .catch((e) => melde(e instanceof ApiError ? t(e.problems?.[0]?.messageKey ?? e.messageKey) : 'Der Raid konnte nicht starten. Bitte prüfe die Verbindung.'))
+        .finally(() => setBeschaeftigt(false));
+      return;
+    }
     // Spielen heißt starten — Spiel, Spielart/Kurs und freie Plätze stehen schon im Modus.
     // Auch allein über die Gruppe: Sie baut den Tisch mit Bots oder reiht online ein.
     if (istEcht && !reise && (!gewaehlt.ziel || gewaehlt.kategorie === 'arena')) {
@@ -745,6 +772,7 @@ export function StartGruppe({
         .catch(() => melde('Der Golfkurs konnte nicht geöffnet werden.'))
         .finally(() => setBeschaeftigt(false));
     } else if (!gewaehlt.ziel) melde('Für diesen Tisch wird eine Verbindung zum lokalen Spielserver benötigt.');
+    else if (gewaehlt.spiel === 'raid' && g) window.location.assign(raidAdresse(g.id, mitglieder.find((m) => m.ich)?.name));
     else if (gewaehlt.ziel !== 'solo') window.location.assign(gewaehlt.ziel);
     else if (gewaehlt.spiel === 'mehrkampf') {
       setBeschaeftigt(true);
@@ -1094,6 +1122,14 @@ export function StartGruppe({
             setBeschaeftigt(true);
             try {
               const option = katalog.find(k => k.spiel === m.spiel);
+              // Raid als Gruppenwahl beim Server merken (sieht dann jeder in der Gruppe); eine andere Wahl hebt sie auf.
+              if (istEcht && m.spiel === 'raid') {
+                const stand = await gruppeApi.ziel('raid');
+                if (echt.abruf) echt.setze({...echt.abruf, gruppe: stand});
+              } else if (istEcht && g?.ziel && option?.ziel && option.kategorie !== 'arena') {
+                const stand = await gruppeApi.ziel(null);
+                if (echt.abruf) echt.setze({...echt.abruf, gruppe: stand});
+              }
               if (istEcht && (!option?.ziel || option.kategorie === 'arena')) {
                 const stand = option?.kategorie === 'arena' ? await gruppeApi.arena(m.spiel, fuellen === 'keine' ? 'bots' : fuellen) : await gruppeApi.modus(m.spiel, m.art ?? null, m.config, fuellen, m.sitze, m.runden);
                 if (echt.abruf) echt.setze({...echt.abruf, gruppe: stand});
@@ -1843,6 +1879,13 @@ function FreundZeile({ f, rechts, marke }: { f: Freund; rechts: React.ReactNode;
       {rechts}
     </div>
   );
+}
+
+/** Adresse des Raids für eine Gruppe: gleiche Kennung = gleiches Team, Name aus der Lobby. */
+function raidAdresse(gruppe: string, name?: string): string {
+  const q = new URLSearchParams({ gruppe });
+  if (name) q.set('name', name.slice(0, 20));
+  return `/raid/?${q.toString()}`;
 }
 
 function EinladenBlatt({

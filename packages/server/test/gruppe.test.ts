@@ -114,6 +114,27 @@ test('per Code beitreten geht auch ohne Freundschaft; wer führt, geht weiter an
   assert.equal(cara.gruppe, null);
 });
 
+test('Göttingen Raid als Gruppenwahl: alle sehen das Ziel, der Start schickt alle hin', async (t) => {
+  const a = await setup();
+  t.after(() => a.close());
+  const { code } = (await a.rufe(a.anna, 'POST', '/api/gruppe/code')).json() as { code: string };
+  await a.rufe(a.bert, 'POST', `/api/gruppe/beitreten/${code}`);
+  // Nur wer führt, wählt und startet.
+  assert.equal((await a.rufe(a.bert, 'PUT', '/api/gruppe/ziel', { ziel: 'raid' })).statusCode, 403);
+  const gewaehlt = (await a.rufe(a.anna, 'PUT', '/api/gruppe/ziel', { ziel: 'raid' })).json() as GruppenSicht;
+  assert.equal(gewaehlt.ziel, 'raid');
+  assert.equal(gewaehlt.ausflug, undefined, 'Wählen allein schickt niemanden los');
+  const beiBert = (await a.rufe(a.bert, 'GET', '/api/gruppe')).json() as Abruf;
+  assert.equal(beiBert.gruppe?.ziel, 'raid', 'Bert sieht den Raid als Gruppenwahl');
+  const los = (await a.rufe(a.anna, 'PUT', '/api/gruppe/ziel', { ziel: 'raid', los: true })).json() as GruppenSicht;
+  assert.equal(los.ausflug?.ziel, 'raid');
+  const bertLos = (await a.rufe(a.bert, 'GET', '/api/gruppe')).json() as Abruf;
+  assert.equal(bertLos.gruppe?.ausflug?.nr, los.ausflug?.nr, 'Bert bekommt denselben Start');
+  // Ein anderes Spiel hebt die Raid-Wahl auf.
+  const skat = (await a.rufe(a.anna, 'PUT', '/api/gruppe/modus', { spiel: 'skat' })).json() as GruppenSicht;
+  assert.equal(skat.ziel, undefined);
+});
+
 test('wer lange nicht nachfragt, fällt aus der Gruppe', async (t) => {
   const a = await setup();
   t.after(() => a.close());

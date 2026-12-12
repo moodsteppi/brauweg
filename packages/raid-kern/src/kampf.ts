@@ -182,6 +182,9 @@ const NACH_KAT: Tabelle[] = [
   /* Büro */ [['elektronik', 2], ['bargeld', 1], ['verband', 1]],
   /* Bäcker */ [['konserve', 3], ['bargeld', 1]],
 ];
+// Ratskeller (14) nutzt weiter die Wohnungstabelle; Broweg-Zentrale (15): gut ausgestattet
+NACH_KAT[16] = NACH_KAT[4]; // Wirtshaus wie Gastro
+NACH_KAT[15] = [['elektronik', 3], ['bargeld', 1], ['verband', 1.5], ['medkit', 0.5], ['muni_p', 0.6], ['pistole', 0.15]];
 
 /** Häuser für die Beuteverteilung (Ausschnitt aus Haeuser) */
 export interface HausQuelle {
@@ -192,13 +195,29 @@ export interface HausQuelle {
   bei(x: number, y: number): number;
 }
 
-export function beuteInHaeusern(haeuser: HausQuelle, zufall: () => number, startId: number): Ding[] {
+/** eigene Zufallsfolge je Haus (mulberry32): ändert sich ein Haus, würfeln die übrigen gleich weiter (11.12.: Zentrale am Brauweg
+ *  verschob sonst die Beute der ganzen Stadt, am Markt +12 Draw Calls durch andere Beutesorten) */
+function hausZufall(saat: number, h: number): () => number {
+  let a = (saat ^ Math.imul(h + 1, 0x9e3779b1)) >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export function beuteInHaeusern(haeuser: HausQuelle, rundenZufall: () => number, startId: number): Ding[] {
   const aus: Ding[] = [];
   let id = startId;
+  // aus der Rundenfolge nur ein Samen, damit auch die Straßenbeute danach unabhängig von der Häuserzahl bleibt
+  const saat = Math.floor(rundenZufall() * 4294967296) >>> 0;
   for (let h = 0; h < haeuser.anzahl; h++) {
     const kat = haeuser.art[h];
     const plaetze = haeuser.einrichtung(h).plaetze;
     if (!plaetze.length) continue;
+    const zufall = hausZufall(saat, h);
     const t = NACH_KAT[kat] ?? NACH_KAT[0];
     const basis = kat === 0 ? 0.6 + zufall() * 2.2 : 3 + zufall() * 4;
     const n = Math.min(plaetze.length, Math.round(basis * Math.min(1.7, 0.6 + plaetze.length / 50)));
@@ -250,7 +269,8 @@ export function beuteVerteilen(orte: Ort[], welt: Grundrisse, wege: Wegenetz, ho
 
 // ---------- Treffer ----------
 
-export interface Ziel { art: 'z' | 's'; id: number; x: number; y: number; z: number; team?: number }
+/** r: Trefferradius (Koloss breiter), h: Höhenfaktor (Kopfhöhe, Trefferhöhe) */
+export interface Ziel { art: 'z' | 's'; id: number; x: number; y: number; z: number; team?: number; r?: number; h?: number }
 
 /** Erstes Ziel auf einem Strahl (2,5D: Zylinder mit Radius r, Höhe ~1,9) */
 export function strahlTreffer(welt: Grundrisse, x: number, y: number, z: number, w: number, weite: number, ziele: Iterable<Ziel>, r = 0.42, team = -1): { ziel: Ziel | null; ende: number } {
@@ -262,7 +282,7 @@ export function strahlTreffer(welt: Grundrisse, x: number, y: number, z: number,
     const t = ox * dx + oy * dy;
     if (t <= 0.2 || t >= bt) continue;
     const quer = Math.abs(ox * dy - oy * dx);
-    if (quer > r || Math.abs(q.z - z) > 2.2) continue;
+    if (quer > (q.r ?? r) || Math.abs(q.z - z) > 2.2) continue;
     best = q; bt = t;
   }
   return { ziel: best, ende: bt };
@@ -273,7 +293,7 @@ export function nahTreffer(x: number, y: number, z: number, w: number, waffe: Wa
   const aus: { q: Ziel; d: number }[] = [];
   for (const q of ziele) {
     const d = Math.hypot(q.x - x, q.y - y);
-    if (d > waffe.weite + 0.35 || Math.abs(q.z - z) > 1.6) continue;
+    if (d > waffe.weite + 0.35 + Math.max(0, (q.r ?? 0.42) - 0.42) || Math.abs(q.z - z) > 1.6) continue;
     let dw = Math.atan2(q.x - x, q.y - y) - w; dw = Math.atan2(Math.sin(dw), Math.cos(dw));
     if (Math.abs(dw) > (waffe.winkel ?? 1) && d > 0.6) continue;
     aus.push({ q, d });

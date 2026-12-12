@@ -48,6 +48,14 @@ export const klang = {
     else { knall(a, 0.22, 3400, 0.9, 1); ton(a, 0.12, 160, 60, 'sine', 0.6); }
   },
   schlag(abstand: number, pan: number) { const a = ausgang(nachAbstand(abstand, 25) * 0.7, pan); if (a) knall(a, 0.09, 900, 2); },
+  /** Hülse klingelt auf dem Pflaster: zwei hohe, unharmonische Teiltöne, kurz; leiser beim zweiten (schwächeren) Aufschlag */
+  huelse(abstand: number, pan: number, staerke: number) {
+    const a = ausgang(nachAbstand(abstand, 14) * Math.min(1, staerke / 4) * 0.22, pan); if (!a) return;
+    const f = 3800 + Math.random() * 900;
+    ton(a, 0.09, f, f * 0.98, 'sine', 0.7); ton(a, 0.06, f * 1.47, f * 1.45, 'sine', 0.4); knall(a, 0.02, 6000, 1, 0.5);
+  },
+  /** Kopftreffer: heller, kurzer Doppelklang über dem Treffer */
+  kopf(pan: number) { const a = ausgang(0.5, pan); if (a) { ton(a, 0.07, 1500, 1300, 'triangle', 0.35); ton(a, 0.12, 2100, 1900, 'sine', 0.25); } },
   treffer(zombie: boolean, abstand: number, pan: number) { const a = ausgang(nachAbstand(abstand, 30) * 0.6, pan); if (a) { knall(a, 0.08, zombie ? 500 : 800, 4); ton(a, 0.06, 220, 90, 'triangle', 0.3); } },
   biss() { const a = ausgang(0.8); if (a) { knall(a, 0.18, 700, 6); ton(a, 0.35, 140, 70, 'sawtooth', 0.15); } },
   stoehnen(abstand: number, pan: number) {

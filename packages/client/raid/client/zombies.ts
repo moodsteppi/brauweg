@@ -6,7 +6,19 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as skelettKlon } from 'three/addons/utils/SkeletonUtils.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import type { ZombieZeile } from '../../../raid-kern/src/protokoll.ts';
+import { ZOMBIE_ARTEN } from '../../../raid-kern/src/zombies.ts';
+import { hauptachsen } from './dinge.ts';
 import type { Stand } from './netz.ts';
+
+/** 12.12. Zombiearten im Bild: Größe (Koloss zusätzlich breiter), Farbton des Tripo-Modells je Art und Variante, Tempo der Clips.
+ *  Schlurfer in vier Tönen (wie bisher, grünlich, warm, fahl), Läufer heller und schmaler, Axtmann dunkler mit Axt, Koloss
+ *  dunkel graugrün, breit und schwer. */
+const ART_BILD: { breite: number; toene: [number, number, number][]; clip: number }[] = [
+  { breite: 1, toene: [[1, 1, 1], [0.9, 1.0, 0.86], [1.06, 0.95, 0.88], [0.86, 0.9, 0.98]], clip: 1 },
+  { breite: 0.92, toene: [[1.12, 1.1, 1.02], [1.05, 1.1, 1.08]], clip: 1.12 },
+  { breite: 1.06, toene: [[0.82, 0.76, 0.68], [0.78, 0.8, 0.72]], clip: 0.92 },
+  { breite: 1.18, toene: [[0.62, 0.7, 0.58]], clip: 0.72 },
+];
 
 const VERZUG = 110;
 const HOEHE = 1.8;
@@ -20,16 +32,24 @@ interface Untoter {
   gesehen: number; phase: number; trefferBis?: number; liegen: number; kipp: number;
   /** Sekunden seit dem letzten Schlag (negativ: holt noch aus), undefined außerhalb des Angriffs */
   seit?: number;
+  /** performance.now() des letzten Server-Bisses bzw. des Angriffsbeginns – ohne Biss danach drängelt er statt Luftschläge */
+  bissZeit?: number;
+  art: number;
 }
 
 // Schlag-Clip „slash“ (6,6 s): Ausholen 1,2–1,9 s, Treffer ~2,05 s, ab 2,6 s nur noch Erholung
-const SCHLAG_T = 2.05, SCHLAG_TEMPO = 1.28, SCHLAG_PAUSE = 1.25;
+const SCHLAG_T = 2.05, SCHLAG_TEMPO = 1.28; // Schlagpause je Art aus ZOMBIE_ARTEN (Schlurfer 1,25 s)
+/** Drehung der Axt im Raum des rechten Handknochens (Euler xyz), per Probe zombiearten.cjs eingestellt */
+const AXT_DREHUNG: [number, number, number] = [0, 0, 0];
 
 export class Zombies {
   readonly gruppe = new THREE.Group();
   private vorlage: Vorlage | null = null;
   private platzhalter: THREE.Mesh;
   private liste = new Map<number, Untoter>();
+  /** Materialklone je Art und Ton (Original → Klon), damit nicht jeder Zombie eigene Materialien hat */
+  private toene = new Map<string, Map<THREE.Material, THREE.Material>>();
+  private axt: THREE.Object3D | null = null;
   private verlauf: Stand[] = [];
   geladen = false;
 
@@ -56,6 +76,57 @@ export class Zombies {
       for (const [id, u] of this.liste) { this.gruppe.remove(u.obj); this.liste.delete(id); }
       this.geladen = true;
     }).catch((e) => { console.error('Zombie-Modell', e); this.geladen = true; });
+    // Axt für den Axtmann (Tripo, 12.12.): längste Achse nach z, Stiel­ende = Griff, 0,85 m lang
+    new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('modelle/zombie_axt.glb').then((g) => {
+      const m = g.scene, h = new THREE.Group();
+      m.quaternion.copy(hauptachsen(m)); h.add(m); h.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(h), gr = box.getSize(new THREE.Vector3());
+      // dickes Ende (Blatt) liegt bei −z; gegriffen wird kurz vor dem Stielende (+z)
+      m.position.set(-(box.min.x + gr.x * 0.5), -(box.min.y + gr.y * 0.5), -(box.min.z + gr.z * 0.88));
+      h.scale.setScalar(0.85 / Math.max(gr.x, gr.y, gr.z));
+      m.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = true; });
+      this.axt = h;
+      for (const u of this.liste.values()) if (u.art === 2) this.axtAnhaengen(u);
+    }).catch(() => { /* ohne Axt: Axtmann nur dunkler */ });
+  }
+
+  /** Axt an den rechten Handknochen; die Knochen erben die Modellskalierung, daher hier gegenrechnen */
+  private axtAnhaengen(u: Untoter) {
+    if (!this.axt || u.obj.userData.axt) return;
+    let hand: THREE.Object3D | null = null, notfall: THREE.Object3D | null = null;
+    u.obj.traverse((b) => {
+      if (!(b as THREE.Bone).isBone) return;
+      if (/right.*hand$|hand.*r$|r.?hand$/i.test(b.name) && !hand) hand = b;
+      else if (/hand$/i.test(b.name)) notfall = b;
+    });
+    const knochen = (hand ?? notfall) as THREE.Object3D | null;
+    if (!knochen) return;
+    u.obj.updateMatrixWorld(true);
+    const ws = knochen.getWorldScale(new THREE.Vector3()), os = u.obj.getWorldScale(new THREE.Vector3());
+    const a = this.axt.clone();
+    a.scale.multiplyScalar(os.y / ws.y);
+    a.rotation.set(AXT_DREHUNG[0], AXT_DREHUNG[1], AXT_DREHUNG[2]);
+    knochen.add(a); u.obj.userData.axt = a;
+  }
+
+  private toenen(obj: THREE.Object3D, art: number, id: number) {
+    const tn = ART_BILD[art]?.toene ?? [[1, 1, 1]];
+    const ti = id % tn.length, schl = `${art}:${ti}`;
+    if (art === 0 && ti === 0) return;
+    let karte = this.toene.get(schl);
+    if (!karte) { karte = new Map(); this.toene.set(schl, karte); }
+    obj.traverse((o) => {
+      const me = o as THREE.Mesh;
+      if (!me.isMesh) return;
+      const alt = me.material as THREE.Material;
+      let neu = karte!.get(alt);
+      if (!neu) {
+        neu = alt.clone();
+        if ((neu as THREE.MeshStandardMaterial).color) (neu as THREE.MeshStandardMaterial).color.multiply(new THREE.Color(...tn[ti]));
+        karte!.set(alt, neu);
+      }
+      me.material = neu;
+    });
   }
 
   /** Probe: Handbahn eines Clips abtasten (Zeit, je Hand x/y/z in Modellmetern) – für den Trefferzeitpunkt des Schlags */
@@ -77,7 +148,7 @@ export class Zombies {
   /** Server meldet einen Biss dieses Zombies: Clip auf den Trefferzeitpunkt ziehen (Bild läuft 110 ms hinterher) */
   biss(id: number) {
     const u = this.liste.get(id);
-    if (u) u.seit = -VERZUG / 1000;
+    if (u) { u.seit = -VERZUG / 1000; u.bissZeit = performance.now(); }
   }
 
   stand(s: Stand) {
@@ -85,9 +156,17 @@ export class Zombies {
     if (this.verlauf.length > 30) this.verlauf.shift();
   }
 
-  private neu(): Untoter {
-    if (!this.vorlage) return { obj: this.platzhalter.clone(), aktionen: new Map(), gesehen: 0, phase: Math.random() * 6, liegen: 0, kipp: 0 };
-    const obj = skelettKlon(this.vorlage.szene);
+  private neu(art: number, id: number): Untoter {
+    if (!this.vorlage) {
+      const p = this.platzhalter.clone(); const g = ZOMBIE_ARTEN[art]?.groesse ?? 1; p.scale.set(g * (ART_BILD[art]?.breite ?? 1), g, g * (ART_BILD[art]?.breite ?? 1));
+      return { obj: p, aktionen: new Map(), gesehen: 0, phase: Math.random() * 6, liegen: 0, kipp: 0, art };
+    }
+    const innen = skelettKlon(this.vorlage.szene);
+    // Größe und Breite der Art in einer eigenen Gruppe (obj selbst wird gedreht/gekippt)
+    const g = ZOMBIE_ARTEN[art]?.groesse ?? 1, br = ART_BILD[art]?.breite ?? 1;
+    innen.scale.set(g * br, g, g * br);
+    this.toenen(innen, art, id);
+    const obj = new THREE.Group(); obj.add(innen);
     const mixer = new THREE.AnimationMixer(obj);
     const aktionen = new Map<Clip, THREE.AnimationAction>();
     for (const [n, c] of this.vorlage.clips) {
@@ -95,7 +174,9 @@ export class Zombies {
       if (n === 'fallen') { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; }
       aktionen.set(n, a);
     }
-    return { obj, mixer, aktionen, gesehen: 0, phase: Math.random() * 6, liegen: 0, kipp: Math.random() < 0.5 ? 1 : -1 };
+    const u: Untoter = { obj, mixer, aktionen, gesehen: 0, phase: Math.random() * 6, liegen: 0, kipp: Math.random() < 0.5 ? 1 : -1, art };
+    if (art === 2) this.axtAnhaengen(u);
+    return u;
   }
 
   private spielen(u: Untoter, c: Clip, tempo = 1) {
@@ -123,7 +204,11 @@ export class Zombies {
     const kx = kamera.position.x, kz = kamera.position.z;
     for (const zb of b.z) {
       let u = this.liste.get(zb[0]);
-      if (!u) { u = this.neu(); u.obj.rotation.order = 'YXZ'; this.liste.set(zb[0], u); this.gruppe.add(u.obj); }
+      const art = zb[7] ?? 0;
+      // nach dem Tod kommt dieselbe Nummer woanders als andere Art wieder
+      if (u && u.art !== art) { this.gruppe.remove(u.obj); this.liste.delete(zb[0]); u = undefined; }
+      if (!u) { u = this.neu(art, zb[0]); u.obj.rotation.order = 'YXZ'; this.liste.set(zb[0], u); this.gruppe.add(u.obj); }
+      const A = ZOMBIE_ARTEN[art] ?? ZOMBIE_ARTEN[0], cf = ART_BILD[art]?.clip ?? 1, pause = A.pause;
       u.gesehen = jetzt;
       const za = ia.get(zb[0]) ?? zb;
       const l = (i: number) => za[i] + (zb[i] - za[i]) * t;
@@ -146,19 +231,31 @@ export class Zombies {
         else if ((u.trefferBis ?? 0) > jetzt) this.spielen(u, 'treffer', 1.6);
         else if (zustand === 3) {
           // Schlag aus dem Clip-Abschnitt Ausholen → Treffer → Nachschwung, zeitlich am Server-Biss ausgerichtet
-          if (u.seit === undefined) u.seit = -0.6;
+          if (u.seit === undefined) { u.seit = -A.ausholen; u.bissZeit = jetzt; }
           else u.seit += dt;
-          if (u.seit > SCHLAG_PAUSE) u.seit -= SCHLAG_PAUSE;
-          const s = u.seit, ct = s < 0 ? SCHLAG_T + s * SCHLAG_TEMPO : s < 0.42 ? SCHLAG_T + s * SCHLAG_TEMPO : SCHLAG_T - (SCHLAG_PAUSE - s) * SCHLAG_TEMPO;
+          if (u.seit > pause) u.seit -= pause;
+          // Im Gedränge beißt nur einer je 0,55 s (Server BISS_LUECKE): wer seit 1,6 s nicht gebissen hat, schlägt nicht mehr
+          // ins Leere, sondern drängelt (langsames Gehen auf der Stelle, Oberkörper wankt nach vorn); der nächste Biss setzt den Schlag
+          if (jetzt - (u.bissZeit ?? jetzt) > 1600 && u.seit > 0.42) {
+            u.seit = 0.42;
+            this.spielen(u, 'gehen', 0.4);
+            const w = Math.sin(jetzt / 260 + u.kipp * 3) * 0.08;
+            u.obj.position.x += Math.sin(blick) * w; u.obj.position.z -= Math.cos(blick) * w;
+            u.obj.rotation.x = 0.12 + Math.abs(w);
+          } else {
+          // Ausholen länger als 0,6 s (Axt, Koloss): Clip langsamer durch das Ausholen ziehen
+          const s = u.seit, ah = Math.min(1, 0.6 / A.ausholen);
+          const ct = s < 0 ? SCHLAG_T + s * SCHLAG_TEMPO * ah : s < 0.42 ? SCHLAG_T + s * SCHLAG_TEMPO : SCHLAG_T - (pause - s) * SCHLAG_TEMPO;
           this.spielen(u, 'schlagen', 0);
           const a = u.aktionen.get('schlagen'); if (a) a.time = Math.max(0.9, ct);
           // Ausfallschritt zum Treffer hin
           const vor = Math.exp(-((s - 0.02) ** 2) / 0.02) * 0.28;
           u.obj.position.x += Math.sin(blick) * vor; u.obj.position.z -= Math.cos(blick) * vor;
+          }
         }
-        else if (tempo > 2.6) this.spielen(u, 'rennen', 0.72);
-        else if (tempo > 0.25) this.spielen(u, 'gehen', 0.45 + tempo * 0.18);
-        else this.spielen(u, 'stehen', 0.7);
+        else if (tempo > 2.6 * A.tempo) this.spielen(u, 'rennen', 0.72 * cf);
+        else if (tempo > 0.25) this.spielen(u, 'gehen', (0.45 + tempo * 0.18) * cf);
+        else this.spielen(u, 'stehen', 0.7 * cf);
         u.phase += dt;
         if (!fern || u.phase > 0.1) { u.mixer.update(fern ? u.phase : dt); u.phase = 0; }
       } else {
