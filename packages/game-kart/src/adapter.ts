@@ -19,7 +19,9 @@ import {
   imNachlauf,
   NACHLAUF_MS,
   CUPS,
-  type Cupname,
+  ZUFALLSCUP,
+  ZUFALLSCUP_RENNEN,
+  cupStrecken,
   cupArt,
   istCup,
   rennSaat,
@@ -84,7 +86,9 @@ const meta: GameMeta = {
   // Lobby für die Bildreihe unter der Cup-Kachel — gefahren wird, was CUPS sagt.
   spielarten: [
     ...[ZUFALL, ...STRECKEN].map((id) => ({ id, config: { strecke: id, runden: DEFAULT_REGELN.runden, variante: id } })),
-    ...(Object.keys(CUPS) as Cupname[]).map((c) => ({ id: cupArt(c), config: { strecke: CUPS[c][0], cup: c, strecken: [...CUPS[c]], runden: DEFAULT_REGELN.runden, variante: cupArt(c) } })),
+    ...(Object.keys(CUPS) as (keyof typeof CUPS)[]).map((c) => ({ id: cupArt(c), config: { strecke: CUPS[c][0], cup: c, strecken: [...CUPS[c]], runden: DEFAULT_REGELN.runden, variante: cupArt(c) } })),
+    // Der Zufallscup zieht erst am Tisch; die Lobby zeigt vier Würfel statt Strecken.
+    { id: cupArt(ZUFALLSCUP), config: { strecke: ZUFALL, cup: ZUFALLSCUP, strecken: Array.from({ length: ZUFALLSCUP_RENNEN }, () => ZUFALL), runden: DEFAULT_REGELN.runden, variante: cupArt(ZUFALLSCUP) } },
   ],
 };
 
@@ -126,7 +130,7 @@ export const kart: GameModule<KartPartie, KartAktion, KartView, KartRegeln> = {
     return erzeugePartie({
       // „Zufall" wird hier zur echten Strecke: Partie und Sicht kennen nur Strecken, die die Geräte bauen können.
       regeln: istCup(c.cup)
-        ? { strecke: CUPS[c.cup][0], runden: c.runden ?? DEFAULT_REGELN.runden, cup: c.cup }
+        ? { strecke: cupStrecken(c.cup, o.seed)[0]!, runden: c.runden ?? DEFAULT_REGELN.runden, cup: c.cup }
         : { strecke: (c.strecke as string) === ZUFALL ? streckeAusSaat(o.seed) : (c.strecke ?? DEFAULT_REGELN.strecke), runden: c.runden ?? DEFAULT_REGELN.runden },
       saat: o.seed,
       sitze: o.seats,

@@ -55,13 +55,14 @@ export function KartStreckenWahl({
             label="Cup"
             gewaehlt={istCup ? aktuell : undefined}
             onWahl={(id) => id !== aktuell && onWahl(id)}
-            kacheln={cups.map((id) => ({ id, name: spielartName('kart', id), bild: spielartBild('kart', id), zeichen: '🏆' }))}
+            kacheln={cups.map((id) => ({ id, name: spielartName('kart', id), bild: spielartBild('kart', id), zeichen: id === 'cup-zufall' ? '🎲' : '🏆' }))}
           />
           {istCup && (
             // Spalten nach der Streckenzahl: Der Stern-Cup hat vorerst zwei, in vier festen Spalten klebten sie links.
             <div className="sg-cupstrecken" aria-label="Strecken im Cup" style={{ '--anzahl': Math.max(1, cupStrecken.length) } as React.CSSProperties}>
+              {/* Schlüssel mit Stelle: Der Zufallscup zeigt viermal „zufall“, gezogen wird erst am Tisch. */}
               {cupStrecken.map((s, i) => (
-                <figure key={s}>
+                <figure key={`${i}-${s}`}>
                   {spielartBild('kart', s) ? <img src={spielartBild('kart', s)!} alt="" /> : <span aria-hidden="true">{ZEICHEN[s] ?? '🏁'}</span>}
                   <figcaption>
                     {i + 1}. {spielartName('kart', s)}

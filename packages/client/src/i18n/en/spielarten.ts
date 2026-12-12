@@ -157,6 +157,8 @@ export default {
   'spielart.kart.cup-bro.name': 'Bro Cup',
   'spielart.kart.cup-bro.text': 'Four races in a row: Castle Ring, Cloud Island, Pirate Bay and Mine. Points for every place, standings after each race.',
   'spielart.kart.cup-stern.name': 'Star Cup',
+  'spielart.kart.cup-zufall.name': 'Random Cup',
+  'spielart.kart.cup-zufall.text': 'Four races on four random tracks, no repeats. You find out which at the table. Points for every place, standings after each race.',
   'spielart.kart.cup-stern.text': "Four races in a row: Sofie's Farm, the Christmas Market, the Iceberg Glacier and Göttingen. Points for every place, standings after each race.",
   'spielart.kart.burgnacht.name': 'Castle by Night',
   'spielart.kart.burgnacht.text': 'The Castle Ring at blue hour: street lamps, glowing windows and headlights.',
