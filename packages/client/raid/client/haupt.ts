@@ -160,6 +160,7 @@ szene.add(andere.gruppe);
 const autos = new Autos(HANDY, stadt.nacht);
 szene.add(autos.gruppe);
 andere.sitzLage = (id) => autos.sitzLage(id);
+andere.mitMir = (id) => { const mein = ich.fz ?? -1; return mein >= 0 && autos.sitzt.get(id)?.[0] === mein; };
 const zombies = new Zombies();
 szene.add(zombies.gruppe);
 const moebel = new Moebelbild(haeuser, 38, stadt.nacht);

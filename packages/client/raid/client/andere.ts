@@ -47,6 +47,8 @@ export class Andere {
 
   /** Figur im Auto: Sitz in Datenkoordinaten (setzt haupt.ts aus Autos) */
   sitzLage: ((id: number) => { x: number; y: number; z: number; kurs: number } | undefined) | null = null;
+  /** sitzt diese Figur mit mir im selben Wagen? Dann kein Namensschild (12.12.: drei Bot-Schilder stapelten sich über dem Auto) */
+  mitMir: ((id: number) => boolean) | null = null;
 
   stand(s: Stand) {
     this.verlauf.push(s);
@@ -87,7 +89,9 @@ export class Andere {
     const f = (hoehe / 2) / Math.tan((kamera.fov * Math.PI) / 360);
     const liste: { s: THREE.Sprite; x: number; y: number; d: number; welt: THREE.Vector3 }[] = [];
     for (const a of this.figuren.values()) {
-      if (!a.schild || !a.figur.wurzel.visible) continue;
+      if (!a.schild) continue;
+      a.schild.visible = !this.mitMir?.(a.steck.id);
+      if (!a.schild.visible || !a.figur.wurzel.visible) continue;
       const welt = a.figur.wurzel.localToWorld(new THREE.Vector3(0, 2.05, 0));
       const d = welt.distanceTo(kamera.position);
       const v = welt.clone().project(kamera);

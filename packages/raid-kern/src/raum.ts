@@ -124,13 +124,42 @@ export class Raum {
     if (ding && Math.hypot(ding.x - t.k.x, ding.y - t.k.y) < bd - 1) return false;
     const platz = best.sitze.indexOf(-1);
     if (platz < 0) return false;
+    this.einsteigen(t, best, platz);
+    return true;
+  }
+
+  private einsteigen(t: Teilnehmer, best: Fahrzeug, platz: number) {
     best.sitze[platz] = t.id;
     const v = platz === 0 ? best.tempo : 0;
     Object.assign(t.k, { fz: best.id, platz, kurs: best.kurs, vx: Math.sin(best.kurs) * v, vy: Math.cos(best.kurs) * v, vz: 0, luft: 0, amBoden: true, z: best.z });
     Object.assign(t.k, platz === 0 ? { x: best.x, y: best.y } : sitzPunkt(best, platz));
     if (t.inv.heilen > 0) { t.inv.heilen = 0; t.inv.heilArt = null; t.inv.version++; }
     this.ereignisse.push(['einsteigen', t.id, best.id, platz]);
-    return true;
+  }
+
+  /**
+   * Bots im Team eines Menschen fahren mit (12.12. abends): fährt ein Mensch aus ihrem Team einen Wagen, der fast steht, und sie sind
+   * bis 12 m dran, steigen sie als Mitfahrer ein (fahren selbst nie). Ohne Fahrer aus dem Team steigen sie wieder aus.
+   * true: sitzt im Auto (Bewegung macht dann der Wagen, schießen darf er weiter)
+   */
+  private botMitfahren(t: Teilnehmer): boolean {
+    if (t.k.fz !== undefined && t.k.fz >= 0) {
+      const f = this.fuhrpark[t.k.fz], fahrer = f && f.sitze[0] >= 0 ? this.teilnehmer.get(f.sitze[0]) : undefined;
+      if (!fahrer || fahrer.bot || fahrer.team !== t.team) { this.aussteigen(t); return false; }
+      return true;
+    }
+    if (this.tick % 6 !== t.id % 6) return false;
+    for (const f of this.fuhrpark) {
+      if (Math.abs(f.tempo) > 3) continue;
+      const fahrer = f.sitze[0] >= 0 ? this.teilnehmer.get(f.sitze[0]) : undefined;
+      if (!fahrer || fahrer.bot || fahrer.team !== t.team) continue;
+      if (Math.hypot(f.x - t.k.x, f.y - t.k.y) > 12 || Math.abs(f.z - t.k.z) > 3) continue;
+      const platz = f.sitze.indexOf(-1);
+      if (platz < 1) continue;
+      this.einsteigen(t, f, platz);
+      return true;
+    }
+    return false;
   }
 
   aussteigen(t: Teilnehmer) {
@@ -1077,7 +1106,11 @@ export class Raum {
         const ueberDach = t.k.luft === 2 && (this.welt.dachBei(t.k.x, t.k.y)?.h ?? -1e9) >= t.k.z - DACH_LUFT - 0.1;
         t.absicht = { ...RUHE, vor: ueberDach ? 0 : -1, blick: t.k.blick + (t.k.luft === 2 && !ueberDach ? dt * 1.2 : 0) } as Eingabe;
         bewegen(t.k, t.absicht, dt, this.welt, this.hoehe, t.team);
-      } else if (t.bot) { this.botDenken(t); bewegen(t.k, t.absicht, dt, this.welt, this.hoehe, t.team); this.handeln(t, t.absicht as Eingabe); }
+      } else if (t.bot) {
+        if (this.botMitfahren(t)) { if (!this.botKaempfen(t)) t.absicht = { ...RUHE, blick: t.k.blick }; }
+        else this.botDenken(t);
+        bewegen(t.k, t.absicht, dt, this.welt, this.hoehe, t.team); this.handeln(t, t.absicht as Eingabe);
+      }
       else {
         // Menschen: genau eine Eingabe je Takt; fehlt eine, läuft die letzte weiter (ohne Sprung und Knöpfe)
         const e = t.warteschlange.shift();
