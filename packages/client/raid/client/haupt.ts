@@ -118,6 +118,7 @@ const namen = new Strassennamen(strassen);
 
 // Runde: online über ?server=ws://…, sonst offline mit Bots (gleiche Simulation wie der Server)
 const wege = new Wegenetz(strassen, SPIELGEBIET);
+welt.strasseBei = (x, y) => { const k = wege.naechster(x, y); return k >= 0 ? { x: wege.x[k], y: wege.y[k] } : null; };
 // Teamgröße (Robin 12.12.: „kommen noch andere Teamgrößen als Squad?“): ?modus=… oder die zuletzt im Menü gewählte; der Server hat je Größe eine Runde
 const modusWahl = params.get('modus') ?? localStorage.getItem('raid-modus') ?? 'squad';
 const modus: Modus = modusWahl in TEAMGROESSE ? (modusWahl as Modus) : 'squad';
@@ -141,6 +142,7 @@ const sitzung: Sitzung = serverAdresse
   : new OfflineSitzung((() => {
     const r = new Raum(modus, welt, weltHoehe, wege, undefined, Number(params.get('zombies') ?? 600), orte, haeuser);
     if (!params.has('frei')) r.rundeStarten(Number(params.get('tempo') ?? 1));
+    if (params.has('ohneabsprung')) r.absprung = false;
     return r;
   })(), name, skin, !params.has('ohnebots'));
 if (sitzung instanceof OnlineSitzung) sitzung.aufNeu = () => location.reload();
@@ -353,7 +355,7 @@ sitzung.aufStand = (st) => {
   if (!z) return;
   if (z[9] !== meinLeben) { meinLeben = z[9]; lebenBalken.style.width = `${meinLeben}%`; lebenBalken.style.background = meinLeben > 50 ? '#6fd36f' : meinLeben > 25 ? '#e6c84a' : '#e05050'; }
   const vx = ich.x, vy = ich.y;
-  Object.assign(ich, { x: z[1], y: z[2], z: z[3], vx: z[5], vy: z[6], vz: z[7], amBoden: (z[8] & 1) === 1 });
+  Object.assign(ich, { x: z[1], y: z[2], z: z[3], vx: z[5], vy: z[6], vz: z[7], amBoden: (z[8] & 1) === 1, luft: (z[8] & 192) === 192 ? 3 : z[8] & 64 ? 1 : z[8] & 128 ? 2 : 0 });
   while (offen.length && offen[0].seq <= st.ack) offen.shift();
   for (const e of offen) bewegen(ich, e, 1 / TAKT, welt, weltHoehe, sitzung.team);
   korrektur = Math.max(korrektur * 0.9, Math.hypot(ich.x - vx, ich.y - vy));
@@ -464,6 +466,18 @@ Object.assign(window, {
 });
 
 let figurBlick = ich.blick;
+// Absprung: Hinweis und Höhe unten in der Mitte, solange man in der Luft ist
+const luftEl = document.createElement('div');
+luftEl.id = 'luft';
+luftEl.style.cssText = 'position:fixed;left:50%;bottom:22%;transform:translateX(-50%);padding:8px 16px;border-radius:10px;background:#0009;color:#fff;font:600 16px system-ui,sans-serif;text-align:center;display:none;z-index:20;pointer-events:none;text-shadow:0 1px 2px #000';
+document.body.appendChild(luftEl);
+let luftText = '';
+function luftHinweis() {
+  const l = ich.luft ?? 0, m = Math.max(0, Math.round(ich.z - weltHoehe(ich.x, ich.y)));
+  const touch = document.body.classList.contains('touch');
+  const text = l === 1 ? `${m} m · ${touch ? 'Sprung-Knopf' : 'Leertaste'}: Gleiter öffnen (unter 45 m von selbst)` : l === 2 ? `${m} m · ${touch ? 'Stick' : 'W/S'} schneller/langsamer · ${touch ? 'wischen' : 'Maus'} lenkt` : l === 3 ? `${m} m · Landung auf der Straße` : '';
+  if (text !== luftText) { luftText = text; luftEl.textContent = text; luftEl.style.display = text ? 'block' : 'none'; }
+}
 let zieltGerade = false;
 let rest = 0;
 const vorher = { x: ich.x, y: ich.y, z: ich.z };
@@ -484,6 +498,8 @@ function zielStrahl(): { zielA: number; zielS: number } | null {
 }
 function festerTakt(s: Steuerung) {
   vorher.x = ich.x; vorher.y = ich.y; vorher.z = ich.z;
+  // Absprung: solange der Ladebildschirm steht, keine Eingaben – der Server hält Springer ohne erste Eingabe in der Luft
+  if (!ladeFertig && !params.has('aufnahme')) { sitzung.takt(); return; }
   const bauJetzt = bauZeit > 0 ? bauWahl : 0;
   const imVersteck = !!versteck?.drin;
   const e: Eingabe_ = { seq: ++seq, vor: s.vor, seit: s.seit, rennen: s.rennen && !s.zielen, springen: s.springen, blick: blick.gier,
@@ -569,7 +585,9 @@ function bild(dt: number) {
   const x = vorher.x + (ich.x - vorher.x) * a, y = vorher.y + (ich.y - vorher.y) * a, z = vorher.z + (ich.z - vorher.z) * a;
   const tempo = Math.hypot(ich.vx, ich.vy);
   figurBlick = zieltGerade ? blick.gier : tempo < 0.4 ? figurBlick : Math.atan2(ich.vx, ich.vy);
+  figur.luft = ich.luft ?? 0;
   figur.setzen(x, y, z, figurBlick, tempo, animDt, ich.amBoden);
+  luftHinweis();
   andere.zeichnen(dt);
   zombies.zeichnen(animDt, kamera);
   dinge.zeichnen(dt, ich.x, ich.y);
@@ -597,6 +615,7 @@ function bild(dt: number) {
   schattenFolgen();
   kachelZeit -= dt;
   if (kachelZeit <= 0) { stadt.aktualisieren(kamera.position.x, -kamera.position.z); stadt.schilderLicht(); baumbild.aktualisieren(kamera.position.x, -kamera.position.z); raeder.aktualisieren(kamera.position.x, -kamera.position.z); kachelZeit = 0.25; ortAnzeige.textContent = namen.bei(ich.x, ich.y); }
+  kamera.updateMatrixWorld(); andere.schilderOrdnen(kamera, innerHeight, dt);
   // solange die Fassaden-Programme im Hintergrund übersetzt werden, nicht zeichnen – der erste Zeichenaufruf würde sonst darauf warten
   if (!shaderFertig && !params.has('aufnahme') && !ladeFertig) { /* Ladebildschirm deckt ab */ }
   else if (verdeckung) verdeckung.zeichnen(); else renderer.render(szene, kamera);

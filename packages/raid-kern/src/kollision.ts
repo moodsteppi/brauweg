@@ -134,6 +134,39 @@ export class Grundrisse {
     }
   }
   private tmp = new Set<number>();
+  private tmpDach = new Set<number>();
+  /** Absprung: nächster Straßenpunkt (setzen Raum und Client aus dem Wegenetz) – dahin trägt der Gleiter, wer über einem Dach hängt */
+  strasseBei: ((x: number, y: number) => { x: number; y: number } | null) | null = null;
+
+  /**
+   * Absprung (12.12.): Dach unter dem Punkt? Strahl nach Osten, ungerade Zahl gekreuzter Kanten eines Gebäudes = drin.
+   * Gibt die Dachhöhe (Bewegung) und die Richtung zur nächsten Außenkante zurück (dahin rutscht man vom Dach), sonst null.
+   */
+  dachBei(x: number, y: number): { h: number; rx: number; ry: number } | null {
+    const k = this.kanten, n = new Map<number, number>();
+    for (const e of this.kantenIm(x, y - 0.01, x + 160, y + 0.01, this.tmpDach)) {
+      const g = this.kanteGeb[e];
+      if (g >= this.gebaeude) continue;
+      const x1 = k[e * 4], y1 = k[e * 4 + 1], x2 = k[e * 4 + 2], y2 = k[e * 4 + 3];
+      if ((y1 > y) === (y2 > y)) continue;
+      const xs = x1 + ((y - y1) / (y2 - y1)) * (x2 - x1);
+      if (xs > x) n.set(g, (n.get(g) ?? 0) + 1);
+    }
+    let best = -1, h = -1e9;
+    for (const [g, c] of n) if (c % 2 === 1 && this.dach[g] > h) { h = this.dach[g]; best = g; }
+    if (best < 0) return null;
+    // nächste Kante dieses Gebäudes → Richtung nach außen
+    let d = 1e9, rx = 1, ry = 0;
+    for (const e of this.kantenIm(x - 40, y - 40, x + 40, y + 40, this.tmpDach)) {
+      if (this.kanteGeb[e] !== best) continue;
+      const x1 = k[e * 4], y1 = k[e * 4 + 1], ex = k[e * 4 + 2] - x1, ey = k[e * 4 + 3] - y1, l2 = ex * ex + ey * ey;
+      if (l2 < 1e-9) continue;
+      const t = Math.max(0, Math.min(1, ((x - x1) * ex + (y - y1) * ey) / l2));
+      const qx = x1 + ex * t - x, qy = y1 + ey * t - y, q = Math.hypot(qx, qy);
+      if (q < d && q > 1e-6) { d = q; rx = qx / q; ry = qy / q; }
+    }
+    return { h, rx, ry };
+  }
 
   /**
    * Strahl in der Ebene von (x0,y0) nach (x1,y1): Anteil t (0..1) bis zur ersten Wand, deren Gebäude

@@ -70,7 +70,36 @@ export class Andere {
       f.figur.waffe(bits >> 8);
       f.figur.zielen((bits & 2) !== 0);
       f.figur.liegt = (bits & 16) !== 0;
+      f.figur.luft = (bits & 192) === 192 ? 3 : bits & 64 ? 1 : bits & 128 ? 2 : 0;
       f.figur.setzen(l(1), l(2), l(3), (bits & 2) !== 0 ? zb[4] : blick, tempo, dt, (bits & 1) === 1);
+    }
+  }
+
+  /** Namensschilder entzerren (Robin 12.12.: „Bot“ und „Tom-9170“ standen übereinander, wenn alle am selben Punkt sind):
+   *  im Bild von nah nach fern; ein Schild, das ein näheres überdeckt, rückt eine Zeile höher (bis 4 Zeilen), weich angeglichen. */
+  schilderOrdnen(kamera: THREE.PerspectiveCamera, hoehe: number, dt: number) {
+    const f = (hoehe / 2) / Math.tan((kamera.fov * Math.PI) / 360);
+    const liste: { s: THREE.Sprite; x: number; y: number; d: number; welt: THREE.Vector3 }[] = [];
+    for (const a of this.figuren.values()) {
+      if (!a.schild || !a.figur.wurzel.visible) continue;
+      const welt = a.figur.wurzel.localToWorld(new THREE.Vector3(0, 2.05, 0));
+      const d = welt.distanceTo(kamera.position);
+      const v = welt.clone().project(kamera);
+      if (v.z > 1 || d < 0.5) continue;
+      liste.push({ s: a.schild, x: v.x * kamera.aspect * (hoehe / 2), y: v.y * (hoehe / 2), d, welt });
+    }
+    liste.sort((p, q) => p.d - q.d);
+    const belegt: { x0: number; x1: number; y0: number; y1: number }[] = [];
+    for (const e of liste) {
+      const hb = (0.8 * f) / e.d * 0.8, hh = (0.2 * f) / e.d * 0.8, zeile = (0.42 * f) / e.d;
+      let k = 0;
+      for (; k < 4; k++) {
+        const y = e.y + k * zeile;
+        if (!belegt.some((r) => e.x + hb > r.x0 && e.x - hb < r.x1 && y + hh > r.y0 && y - hh < r.y1)) break;
+      }
+      belegt.push({ x0: e.x - hb, x1: e.x + hb, y0: e.y + k * zeile - hh, y1: e.y + k * zeile + hh });
+      const ziel = 2.05 + k * 0.42 / Math.max(1e-3, e.s.parent?.scale.y ?? 1);
+      e.s.position.y += (ziel - e.s.position.y) * Math.min(1, dt * 10);
     }
   }
 

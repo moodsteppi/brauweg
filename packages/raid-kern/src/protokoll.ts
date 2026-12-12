@@ -46,4 +46,4 @@ export type VersteckZeile = [number, number, number, number, number, number, num
 
 export interface RundeInfo { tempo: number; kern: number; ausgaenge: Ausgang[]; folge: number[] }
 
-export const BIT = { BODEN: 1, ZIELT: 2, HEILT: 4, LAEDT: 8, TOT: 16, RAUS: 32 } as const;
+export const BIT = { BODEN: 1, ZIELT: 2, HEILT: 4, LAEDT: 8, TOT: 16, RAUS: 32, FALL: 64, GLEIT: 128 } as const;
