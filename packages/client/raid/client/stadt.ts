@@ -71,15 +71,41 @@ vec3 leuchten = vec3(0.0);
 {
   float u = vFass.x, v = vFass.y, L = mod(vFass.z, 10000.0), s = vStil.w;
   float traufH = floor(vFass.z / 10000.0); // 12.12.: Traufhöhe über Boden in m (0 = unbekannt, z. B. Wahrzeichen)
+  // 12.12. abends (Robin: Standardhäuser detaillierter, offen „Fenster ohne echte Tiefe“): Blickrichtung in Fassadenkoordinaten.
+  // Gradienten von u/v aus den Bildschirmableitungen (vor jeder Verzweigung), dann Versatz je Meter Tiefe hinter der Wand
+  vec3 dpx = dFdx(vHausW), dpy = dFdy(vHausW);
+  vec3 nF = cross(dpx, dpy), Vw = normalize(cameraPosition - vHausW);
+  nF = normalize(dot(nF, Vw) < 0.0 ? -nF : nF);
+  vec3 dpyP = cross(dpy, nF), dpxP = cross(nF, dpx);
+  float detF = dot(dpx, dpyP);
+  vec3 gU = (dpyP * dFdx(vFass.x) + dpxP * dFdy(vFass.x)) / detF, gV = (dpyP * dFdx(vFass.y) + dpxP * dFdy(vFass.y)) / detF;
+  float cosV = max(0.3, dot(Vw, nF));
+  float parU = clamp(-dot(gU, Vw) / cosV, -3.0, 3.0), parV = clamp(-dot(gV, Vw) / cosV, -3.0, 3.0);
+  if (abs(detF) < 1e-12) { parU = 0.0; parV = 0.0; }
   float art = floor(vArt + 0.5);
   vec3 farbe = vec3(0.5); float rau = 0.92;
   if (art > 15.5) {
 ${wz > 0 ? wahrzeichenStil(wz) : 'farbe = vec3(0.6, 0.5, 0.45);'}
   } else {
   bool fw = mod(art, 2.0) > 0.5, laden = mod(floor(art / 2.0), 2.0) > 0.5, neben = mod(floor(art / 4.0), 2.0) > 0.5; bool echt = mod(floor(art / 8.0), 2.0) > 0.5;
+  // 12.12. abends (Fotos strasse_*.jpg: schmale Häuser, jedes anders; bei uns oft 20–40 m lange LoD2-Blöcke mit einem Stil): lange
+  // Putzwände (über 14 m) in Hausabschnitte von ~9 m teilen – je Abschnitt eigener Stil-Samen (Fenstertakt, Fensterform, Schmuck,
+  // Läden) und eigene Putzfarbe, dazwischen Fuge und Fallrohr; Abschnitt 0 bleibt wie bisher. Gleiche Rechnung im Backen
+  // (backen.ts, Verdachungen). Nicht Fachwerk, Nebengebäude, Blöcke (Traufe > 13,5 m), Raster, Backstein
+  float segI = 0.0;
+  bool zerlegt = !fw && !neben && L > 14.0 && traufH <= 13.5 && s <= 0.998 && vStil.b >= 0.02;
+  if (zerlegt) {
+    float segN = floor(L / 9.0 + 0.5), segL = L / segN;
+    segI = min(segN - 1.0, floor(u / segL));
+    u -= segI * segL; L = segL;
+    if (segI > 0.5) s = min(254.0, floor(fract(s + segI * 0.6180339) * 255.0 + 0.5)) / 255.0;
+  }
+  const vec3 PUTZ_P[12] = vec3[12](vec3(0.93, 0.89, 0.8), vec3(0.94, 0.93, 0.9), vec3(0.9, 0.66, 0.55), vec3(0.94, 0.76, 0.56), vec3(0.95, 0.88, 0.62), vec3(0.88, 0.72, 0.45),
+    vec3(0.86, 0.66, 0.64), vec3(0.74, 0.8, 0.68), vec3(0.85, 0.76, 0.62), vec3(0.8, 0.8, 0.78), vec3(0.92, 0.84, 0.72), vec3(0.7, 0.4, 0.32));
+  vec3 hausF = segI > 0.5 ? PUTZ_P[int(floor(fract(s * 37.3) * 12.0))] : vStil.rgb;
   // Rauschen aus der Weltlage statt u: läuft über Facettenkanten runder Bauten ohne Streifen
   float wu = (vHausW.x - vHausW.z) * 0.7071;
-  vec3 putz = vStil.rgb * (0.86 + 0.11 * (rauschen(vec2(vHausW.x, v) * 1.3) + rauschen(vec2(vHausW.z, v) * 1.3))) * (0.94 + 0.03 * (rauschen(vec2(vHausW.x, v) * 7.0) + rauschen(vec2(vHausW.z, v) * 7.0)));
+  vec3 putz = hausF * (0.86 + 0.11 * (rauschen(vec2(vHausW.x, v) * 1.3) + rauschen(vec2(vHausW.z, v) * 1.3))) * (0.94 + 0.03 * (rauschen(vec2(vHausW.x, v) * 7.0) + rauschen(vec2(vHausW.z, v) * 7.0)));
   putz *= mix(0.6, 1.0, smoothstep(0.0, 1.4, v));
   putz *= 1.0 - 0.12 * smoothstep(0.6, 1.0, rauschen(vec2(wu * 0.4, v * 0.15 + s * 9.0))); // Regenschlieren
   farbe = putz; rau = 0.92;
@@ -97,7 +123,7 @@ ${wz > 0 ? wahrzeichenStil(wz) : 'farbe = vec3(0.6, 0.5, 0.45);'}
   bool sandstein = !ziegel && !fw && !neben && !block && fract(s * 71.7) < 0.12 && s < 0.998;
   if (sandstein) {
     float zr = floor(v / 0.38), zu = (u + mod(zr, 2.0) * 0.45) / 0.9, zs = floor(zu);
-    vec3 st = vStil.rgb; // eigene Hausfarbe (teils aus Fotos gemessen) bleibt, nur als Quaderwerk
+    vec3 st = hausF; // eigene Hausfarbe (teils aus Fotos gemessen) bleibt, nur als Quaderwerk
     putz = st * (0.88 + 0.14 * h21(vec2(zs, zr) + s * 17.0)) * (0.92 + 0.1 * rauschen(vec2(u, v) * 5.0));
     farbe = putz * ((fract(v / 0.38) < 0.04 || fract(zu) < 0.015) ? 0.8 : 1.0); rau = 0.85;
   }
@@ -360,6 +386,14 @@ ${wz > 0 ? wahrzeichenStil(wz) : 'farbe = vec3(0.6, 0.5, 0.45);'}
     if (block) rahmenF = rt < 0.55 ? vec3(0.6, 0.61, 0.62) : rt < 0.8 ? vec3(0.92, 0.92, 0.9) : vec3(0.28, 0.2, 0.13); // Alu, weiß, Holz dunkel
     // 12.12. (Robin: Standardhäuser detaillierter; Fotos strasse_*.jpg): Fenster sitzen in einer Laibung – statt eines dicken
     // weißen Rahmens auf der Wand ein schattierter Putzrand (oben im Schatten des Sturzes, Seiten abgestuft), der Rahmen innen schmal
+    // Fenstertiefe 0,16 m: Glas, Sprossen und Blendrahmen liegen hinter der Wand und verschieben sich mit dem Blick; sichtbar nur in
+    // der Maueröffnung (rahmen), der Rest der Öffnung ist Laibung. Nicht Fachwerk, Läden, Raster, Barockbögen
+    float ruG = ru, rvG = rv;
+    bool barockF = !fw && !rasterF && !block && !(unten && laden) && fract(s * 97.3) < 0.25;
+    if (!fw && !(unten && laden) && !rasterF && !barockF && rahmen) {
+      ruG = ru + parU * 0.16; rvG = rv + parV * 0.16;
+      drin = spalte && abs(ruG) < b * 0.5 && rvG > sohle && rvG < sohle + hh;
+    }
     bool laibung = rahmen && !drin && !fw && !(laden && unten);
     // Fachwerk: Fenster im Foto meist weiß gerahmt (vorher braun – Fenster verschwanden im Balkenwerk)
     // Holzladenfront: Farbe je Haus (Ochsenblut, Tannengrün, Taubenblau, Schwarz), Pilaster zwischen den Fenstern, Gesimsbrett oben
@@ -390,6 +424,7 @@ ${wz > 0 ? wahrzeichenStil(wz) : 'farbe = vec3(0.6, 0.5, 0.45);'}
       }
     }
     if (drin) {
+      float ru = ruG, rv = rvG; // Glasebene (Fenstertiefe, siehe oben)
       float licht = h21(vec2(iu + stock * 17.0, s * 91.0));
       float sprosse = step(abs(ru), 0.03) + step(abs(rv - sohle - hh * 0.62), 0.03);
       if (!fw && ft >= 0.35 && ft < 0.55) sprosse = step(abs(ru), 0.025);
@@ -441,6 +476,11 @@ ${wz > 0 ? wahrzeichenStil(wz) : 'farbe = vec3(0.6, 0.5, 0.45);'}
       // Strom ist weg: nur hier und da Kerzenlicht
       if (!(laden && unten)) leuchten = vec3(1.0, 0.62, 0.3) * step(0.93, licht) * uNacht * 0.7;
     }
+  }
+  // Hausgrenze zwischen den Abschnitten: dunkle Fuge, daneben ein graues Fallrohr mit Schellen (ab 0,3 m über dem Boden)
+  if (zerlegt && segI > 0.5) {
+    if (u < 0.05) { farbe = putz * 0.5; rau = 0.95; }
+    else if (u > 0.1 && u < 0.19 && v > 0.3) { farbe = vec3(0.47, 0.48, 0.49) * (u < 0.13 ? 0.8 : u > 0.17 ? 0.75 : 1.05) * (fract(v / 2.0) < 0.03 ? 0.7 : 1.0); rau = 0.45; }
   }
   }
   diffuseColor.rgb = farbe;

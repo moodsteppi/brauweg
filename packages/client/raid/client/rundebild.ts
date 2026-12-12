@@ -206,7 +206,8 @@ export class Rundebild {
     // 11.12.: Handy nachts – Mondschatten nur im Nahbereich (±45 statt ±90 m): der Schattenpass kostete nachts ~0,7 Mio. Dreiecke,
     // ferne Mondschatten sieht man nicht. Nur Kameragrenzen, kein castShadow-Wechsel (der würde alle Shader neu übersetzen)
     if (this.handy) {
-      const sc = L.sonne.shadow.camera, ziel = d > 0.75 ? 45 : 90;
+      // 12.12. abends: tagsüber ±65 statt ±90 m (Schattenpass am Markt ~0,8 Mio. Dreiecke; 1024er Karte wird dabei schärfer, 13 statt 18 cm je Texel)
+      const sc = L.sonne.shadow.camera, ziel = d > 0.75 ? 45 : 65;
       if (sc.right !== ziel) { sc.left = sc.bottom = -ziel; sc.right = sc.top = ziel; sc.updateProjectionMatrix(); }
     }
     L.sonne.color.setHex(d > 0.5 ? 0x9fb4ff : 0xffeccc).lerp(new THREE.Color(0xff9a5a), Math.max(0, 1 - Math.abs(d - 0.45) * 3) * 0.6);
