@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { brolegends } from '../src/adapter.js';
-import { type BroLegendsPartie, DEFAULT_REGELN, KILL_ZIEL } from '../src/partie.js';
+import { type BroLegendsPartie, CHAMPION_ZAHL, DEFAULT_REGELN, KILL_ZIEL } from '../src/partie.js';
 
 function neu(botSitze: number[] = []): BroLegendsPartie {
   return brolegends.createParty({ config: DEFAULT_REGELN, seats: 2, rounds: 1, seed: 42, botSeats: botSitze });
@@ -22,6 +22,18 @@ describe('BroLegends: Start', () => {
     p = brolegends.act(p, 1, { art: 'bereit' });
     assert.equal(p.gestartet, true);
     assert.equal(brolegends.act(neu([1]), 0, { art: 'bereit' }).gestartet, true);
+  });
+
+  it('mit „bereit" meldet jeder seinen Champion; alle sehen ihn, und Unbekanntes wird abgelehnt', () => {
+    let p = neu();
+    assert.deepEqual(brolegends.viewFor(p, 0).champions, [-1, -1]);
+    p = brolegends.act(p, 0, { art: 'bereit', champion: 2 });
+    assert.deepEqual(brolegends.viewFor(p, 1).champions, [2, -1]);
+    // Ohne Angabe ist es der Pinguin (so melden sich ältere Clients).
+    p = brolegends.act(p, 1, { art: 'bereit' });
+    assert.deepEqual(brolegends.viewFor(p, 0).champions, [2, 0]);
+    assert.throws(() => brolegends.act(neu(), 0, { art: 'bereit', champion: CHAMPION_ZAHL }), /Champion/);
+    assert.throws(() => brolegends.act(neu(), 0, { art: 'bereit', champion: 1.5 }), /Champion/);
   });
 
   it('startet nach der Schaupause ohne den Säumigen, und die Startfrist beendet kein laufendes Duell', () => {

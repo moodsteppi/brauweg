@@ -22,6 +22,7 @@ import { Color, Euler, type InstancedMesh, Matrix4, Quaternion, Vector3 } from '
 
 import type { VasallTyp, Welt } from '../kern/welt';
 import { TEAMFARBE } from '../zielhilfe';
+import { flughoehe } from './huepfer';
 import { zeige } from './sichtbar';
 
 type WeltRef = React.RefObject<Welt>;
@@ -154,7 +155,7 @@ export function Vasallen({ welt }: { welt: WeltRef }): React.JSX.Element {
       const sx = Math.sin(g.rich);
       const cx = Math.cos(g.rich);
       const neigung = lauf * 0.1 + stoss * (typ === 'nah' ? 0.3 : typ === 'fern' ? 0.16 : -0.2) - fall * 1.5 - (treffer ? 0.12 : 0);
-      setze(basis, EINS, g.x + sx * vor, Math.abs(sc) * 0.07 * lauf * gross + fall * 0.25, g.z + cx * vor, neigung, g.rich, sc * 0.17 * lauf, mass0, mass0, mass0);
+      setze(basis, EINS, g.x + sx * vor, Math.abs(sc) * 0.07 * lauf * gross + fall * 0.25 + flughoehe(id, zeit), g.z + cx * vor, neigung, g.rich, sc * 0.17 * lauf, mass0, mass0, mass0);
       const haut = treffer ? WEISS : farben[team]![typ];
       const flosse = treffer ? WEISS : dunkel[team]![typ];
 

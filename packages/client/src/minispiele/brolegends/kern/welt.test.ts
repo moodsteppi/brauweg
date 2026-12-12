@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
 import { botSchritt, neuerBot } from './bot';
-import { FAEHIGKEITEN, optionen, PLATZ_AB } from './faehigkeiten';
-import { LOHN, WARE, WAREN, WAREN_STUFEN, warenPreis } from './laden';
+import { CHAMPION, CHAMPIONS } from './champions';
+import { FAEHIGKEITEN, PLATZ_ULT, RANG_MAX, ULT_AB } from './faehigkeiten';
+import { GEGENSTAENDE, LOHN, TASCHE, VERKAUF_ANTEIL, durchlass, gegenstandNr, kaufPlan } from './laden';
 import { TUERME } from './karte';
 import { rechneSicht } from './blick';
-import { type Held, type Welt, BOT_ERTRAG, RUTSCH_DAUER, SCHWACH_FAKTOR, heldId, teamKills, WUND_FAKTOR, angreifbar, einheit, erzeugeWelt, heldMaxHp, heldSchaden, heldTempo, kaufe, ladenOffen, lerne, schade, schritt, wirke as wirkeEcht, wurfBereit, zustaende } from './welt';
+import { type Held, type Welt, BOT_ERTRAG, EILE_FAKTOR, RUTSCH_DAUER, SCHWACH_FAKTOR, heldId, teamKills, WUND_FAKTOR, abklingFaktor, angreifbar, einheit, erzeugeWelt, heldMaxHp, heldReichweite, heldSchaden, heldTakt, heldTempo, heldWerte, kaufe, ladenOffen, lerne, schade, schritt, setzeChampion, verkaufe, wirke as wirkeEcht, wurfBereit, zustaende } from './welt';
 
 // Als Menschen angelegt: Bots bekommen weniger Erfahrung und Münzen (`BOT_ERTRAG`), das hat seinen eigenen Test.
 const SPIELER = [
@@ -32,6 +33,17 @@ const wirke: typeof wirkeEcht = (w, ...rest) => {
   rechneSicht(w);
   return wirkeEcht(w, ...rest);
 };
+
+/**
+ * Eine beliebige Fähigkeit aus dem Katalog auf einen Platz legen, gleich gelernt. So lassen sich auch die prüfen,
+ * die gerade kein Champion im Kit hat (Zap, Blitz, Eiswand …) — der Kern kann sie weiter.
+ */
+function gib(h: Held, platz: number, id: string, rang = 1): void {
+  const kit = [...h.kit];
+  kit[platz] = id;
+  h.kit = kit;
+  h.rang[platz] = rang;
+}
 
 function laufe(w: Welt, sekunden: number, mitBots = false): void {
   const bots = mitBots ? w.helden.map(() => neuerBot(w)) : [];
@@ -109,46 +121,62 @@ describe('BroLegends: Pinguine', () => {
 });
 
 describe('BroLegends: Fähigkeiten', () => {
-  it('drei Plätze mit je fünf Optionen (mittel sechs); Mittel ab Stufe 3, Ult ab Stufe 5', () => {
-    expect([0, 1, 2].map((p) => optionen(p).length)).toEqual([5, 6, 5]);
+  it('vier feste Plätze je Champion; die Ult gibt es ab Stufe 5, ihre Ränge ab 7 und 9', () => {
     const w = neuFrei();
     const h = w.helden[0];
-    expect(lerne(w, h, 1, 0)).toBe(false);
-    expect(lerne(w, h, 0, 2)).toBe(true);
+    expect(h.kit).toEqual(CHAMPIONS[CHAMPION.pinguin]!.kit);
+    expect(h.punkte).toBe(1);
+    expect(lerne(w, h, PLATZ_ULT)).toBe(false);
+    expect(lerne(w, h, 4)).toBe(false);
+    expect(lerne(w, h, 0)).toBe(true);
     expect(h.punkte).toBe(0);
-    h.stufe = PLATZ_AB[2];
+    // Ohne Punkt geht nichts.
+    expect(lerne(w, h, 1)).toBe(false);
+    h.stufe = ULT_AB[0];
     h.punkte = 2;
-    expect(lerne(w, h, 2, 0)).toBe(true);
-    // Einmal gewählt bleibt gewählt: Der zweite Punkt hebt den Rang, die Option ändert er nicht.
-    expect(lerne(w, h, 2, 1)).toBe(true);
-    expect(h.wahl[2]).toBe(0);
-    expect(h.rang[2]).toBe(2);
+    expect(lerne(w, h, PLATZ_ULT)).toBe(true);
+    // Der zweite Rang der Ult wartet auf Stufe 7.
+    expect(lerne(w, h, PLATZ_ULT)).toBe(false);
+    h.stufe = ULT_AB[1];
+    expect(lerne(w, h, PLATZ_ULT)).toBe(true);
+    expect(h.rang[PLATZ_ULT]).toBe(2);
+    // Mehr als drei Ränge hat keine Fähigkeit.
+    h.punkte = 5;
+    expect(lerne(w, h, 0)).toBe(true);
+    expect(lerne(w, h, 0)).toBe(true);
+    expect(lerne(w, h, 0)).toBe(false);
+    expect(h.rang[0]).toBe(RANG_MAX);
   });
 
-  it.each([0, 1, 2].flatMap((p) => optionen(p).map((_, o) => [p, o] as const)))('Platz %i Option %i wirkt und klingt ab', (platz, option) => {
+  it.each(FAEHIGKEITEN.map((f) => f.id))('%s wirkt und klingt ab', (id) => {
     const w = neuFrei();
     const [a, b] = w.helden;
     a.stufe = 9;
-    a.punkte = 1;
     a.x = 22;
     a.z = -30;
     b.x = 22;
     // Nah genug für den Flossenhieb, der nur um den Pinguin herum trifft.
     b.z = -26.5;
-    expect(lerne(w, a, platz, option)).toBe(true);
+    gib(a, 0, id);
+    const f = FAEHIGKEITEN.find((x) => x.id === id)!;
     const vorher = b.hp;
-    expect(wirke(w, a, platz, { x: b.x, z: b.z, id: b.id })).toBe(true);
-    expect(a.abkling[platz]).toBeGreaterThan(0);
+    expect(wirke(w, a, 0, { x: b.x, z: b.z, id: b.id })).toBe(true);
+    expect(a.abkling[0]).toBeGreaterThan(0);
+    if (id === 'bambussnack') expect(a.schild).toBe(f.wert[0]);
     // Direkt danach geht nichts — auch das Eisloch sperrt kurz, bevor der Rücksprung frei ist.
-    expect(wirke(w, a, platz, { x: b.x, z: b.z, id: b.id })).toBe(false);
+    expect(wirke(w, a, 0, { x: b.x, z: b.z, id: b.id })).toBe(false);
     laufe(w, 1.5);
-    const f = optionen(platz)[option]!;
-    if (f.schaden[0] > 0 && f.id !== 'eisloch' && f.id !== 'spiegeleis') expect(b.hp).toBeLessThan(vorher);
-    if (f.id === 'spiegeleis') expect(a.bann).toBeGreaterThan(0);
-    if (f.id === 'rutscher') expect(a.rutschUhr).toBe(0);
-    if (f.id === 'kaiser') expect(a.schild).toBeGreaterThan(0);
-    if (f.id === 'eiswand') expect(w.mauern).toHaveLength(1);
-    if (f.id === 'eisloch') expect(a.ankerUhr).toBeGreaterThan(0);
+    // Bei diesen steht im Feld `schaden` eine Heilung oder ein Aufschlag, der erst beim nächsten Angriff fällt.
+    const ohneSchaden = ['eisloch', 'spiegeleis', 'panzerung', 'bambussnack'];
+    if (f.schaden[0] > 0 && !ohneSchaden.includes(id)) expect(b.hp).toBeLessThan(vorher);
+    if (id === 'spiegeleis' || id === 'panzerung') expect(a.bann).toBeGreaterThan(0);
+    if (id === 'rutscher') expect(a.rutschUhr).toBe(0);
+    if (id === 'kaiser' || id === 'riesenpanda') expect(a.schild).toBeGreaterThan(0);
+    if (id === 'eiswand') expect(w.mauern).toHaveLength(1);
+    if (id === 'eisloch') expect(a.ankerUhr).toBeGreaterThan(0);
+    if (id === 'galopp') expect(a.eile).toBeGreaterThan(0);
+    if (id === 'mahlstrom') expect(w.felder.some((x) => x.art === 'strudel')).toBe(true);
+    if (id === 'bambussprung') expect(a.z).toBeGreaterThan(-29);
   });
 
   it('Kombo: Der Blitz trifft härter, wenn der Zap vorher aufgeladen hat — und verbraucht die Ladung', () => {
@@ -162,8 +190,8 @@ describe('BroLegends: Fähigkeiten', () => {
       a.z = -30;
       b.x = 22;
       b.z = -25;
-      lerne(w, a, 0, 0);
-      lerne(w, a, 1, 0);
+      gib(a, 0, 'zap');
+      gib(a, 1, 'blitz');
     }
     wirke(mit, mit.helden[0], 0, { x: 22, z: -25, id: -1 });
     expect(mit.helden[1].geladen).toBeGreaterThan(0);
@@ -185,9 +213,9 @@ describe('BroLegends: Fähigkeiten', () => {
     a.z = -30;
     b.x = 22;
     b.z = -25;
-    lerne(w, a, 1, 2);
-    lerne(w, a, 2, 0);
-    lerne(w, a, 0, 1);
+    gib(a, 1, 'frostschock');
+    gib(a, 2, 'brocken');
+    gib(a, 0, 'feuerfeld');
     // Genug Leben, um alle drei Fähigkeiten und die Grundangriffe dazwischen zu überstehen.
     b.maxHp = 5000;
     b.hp = 5000;
@@ -209,7 +237,7 @@ describe('BroLegends: Fähigkeiten', () => {
       const a = w.helden[0];
       a.x = 22;
       a.z = -30;
-      lerne(w, a, 0, 1);
+      gib(a, 0, 'feuerfeld');
       a.hp = 300;
       if (mitFeld) wirke(w, a, 0, { x: 22, z: -29, id: -1 });
       laufe(w, 2);
@@ -228,7 +256,7 @@ describe('BroLegends: Fähigkeiten', () => {
     a.punkte = 1;
     a.x = 22;
     a.z = -30;
-    lerne(w, a, 1, 1);
+    gib(a, 1, 'eiswand');
     wirke(w, a, 1, { x: 22, z: -25, id: -1 });
     const wand = w.mauern[0]!;
     expect(wand.hp).toBe(400);
@@ -263,25 +291,28 @@ describe('BroLegends: Fähigkeiten', () => {
     const a = w.helden[0];
     a.x = 22;
     a.z = -30;
-    lerne(w, a, 0, 2);
-    expect(wirke(w, a, 0, { x: 22, z: -27, id: -1 })).toBe(true);
+    // Beim Pinguin liegt das Eisloch auf dem dritten Platz (F).
+    const platz = a.kit.indexOf('eisloch');
+    expect(platz).toBe(2);
+    expect(lerne(w, a, platz)).toBe(true);
+    expect(wirke(w, a, platz, { x: 22, z: -27, id: -1 })).toBe(true);
     expect(w.felder.some((f) => f.art === 'anker')).toBe(true);
     a.x = -15;
     a.z = -5;
     laufe(w, 1.2);
-    expect(wirke(w, a, 0, { x: 99, z: 99, id: -1 })).toBe(true);
+    expect(wirke(w, a, platz, { x: 99, z: 99, id: -1 })).toBe(true);
     expect(a.x).toBeCloseTo(22, 0);
     expect(a.z).toBeCloseTo(-27, 0);
     expect(w.felder.some((f) => f.art === 'anker')).toBe(false);
     // Jetzt erst läuft die volle Abklingzeit.
-    expect(a.abkling[0]).toBe(FAEHIGKEITEN.find((f) => f.id === 'eisloch')!.abkling[0]);
+    expect(a.abkling[platz]).toBe(FAEHIGKEITEN.find((f) => f.id === 'eisloch')!.abkling[0]);
   });
 
   it('eine Fähigkeit auf eine Einheit braucht ein Ziel in Reichweite', () => {
     const w = neuFrei();
     const [a, b] = w.helden;
     a.stufe = 3;
-    lerne(w, a, 1, 2);
+    gib(a, 1, 'frostschock');
     b.x = 20;
     b.z = 40;
     expect(wirke(w, a, 1, { x: b.x, z: b.z, id: b.id })).toBe(false);
@@ -292,17 +323,31 @@ describe('BroLegends: Fähigkeiten', () => {
 
 /** Einen Pinguin mit einer Fähigkeit auf Rang 1 ausstatten, den Gegner in Wurfweite davor. */
 function mit(id: string): { w: Welt; a: Held; b: Held; platz: number } {
-  const f = FAEHIGKEITEN.find((x) => x.id === id)!;
   const w = neuFrei();
   const [a, b] = w.helden;
+  a.stufe = 9;
+  a.x = 22;
+  a.z = -30;
+  b.x = 22;
+  b.z = -27;
+  gib(a, 0, id);
+  return { w, a, b, platz: 0 };
+}
+
+/** Dasselbe mit einem echten Champion: Der lernt die Fähigkeit auf dem Platz, auf dem sie in seinem Kit liegt. */
+function alsChampion(nr: number, id: string): { w: Welt; a: Held; b: Held; platz: number } {
+  const w = neuFrei();
+  const [a, b] = w.helden;
+  setzeChampion(a, nr);
   a.stufe = 9;
   a.punkte = 1;
   a.x = 22;
   a.z = -30;
   b.x = 22;
   b.z = -27;
-  expect(lerne(w, a, f.platz, optionen(f.platz).indexOf(f))).toBe(true);
-  return { w, a, b, platz: f.platz };
+  const platz = a.kit.indexOf(id);
+  expect(lerne(w, a, platz)).toBe(true);
+  return { w, a, b, platz };
 }
 
 describe('BroLegends: Zustände', () => {
@@ -319,7 +364,7 @@ describe('BroLegends: Zustände', () => {
     const { w, a, b, platz } = mit('maulsperre');
     b.stufe = 9;
     b.punkte = 1;
-    lerne(w, b, 0, 0);
+    lerne(w, b, 0);
     expect(wurfBereit(b, 0)).toBe(true);
     expect(wirke(w, a, platz, { x: b.x, z: b.z, id: -1 })).toBe(true);
     expect(zustaende(b)).toContain('stumm');
@@ -372,10 +417,8 @@ describe('BroLegends: Zustände', () => {
 
   it('Spiegeleis lässt die nächste Fähigkeit abprallen — Schaden und Zustand — und heilt', () => {
     const { w, a, b, platz } = mit('frostschock');
-    b.stufe = 9;
-    b.punkte = 1;
     const spiegel = FAEHIGKEITEN.find((x) => x.id === 'spiegeleis')!;
-    lerne(w, b, 1, optionen(1).indexOf(spiegel));
+    gib(b, 1, 'spiegeleis');
     b.hp = 300;
     expect(wirke(w, b, 1, { x: b.x, z: b.z, id: -1 })).toBe(true);
     expect(zustaende(b)).toContain('bann');
@@ -405,7 +448,7 @@ describe('BroLegends: Zustände', () => {
   });
 });
 
-describe('BroLegends: Pinguin-Rutscher', () => {
+describe('BroLegends: Bauchrutscher', () => {
   it('schlittert schneller als er läuft, höchstens vier Sekunden, und steht auf Knopfdruck auf', () => {
     const { w, a, b, platz } = mit('rutscher');
     b.x = 20;
@@ -481,9 +524,7 @@ describe('BroLegends: 2 gegen 2', () => {
     expect(teamKills(w, 0)).toBe(2);
     expect(w.ausgang).toBe(null);
     // Ein Zap des Partners trifft den eigenen Mann nicht.
-    a.stufe = 9;
-    a.punkte = 1;
-    lerne(w, a, 0, 0);
+    gib(a, 0, 'zap');
     c.x = a.x;
     c.z = a.z + 2;
     const vorher = c.hp;
@@ -576,74 +617,330 @@ describe('BroLegends: Laden', () => {
     a.z = v.z - 2;
     const vorher = a.muenzen;
     schade(w, v, 99999, a.id);
-    expect(a.muenzen - vorher).toBe(LOHN[v.typ]);
+    // Die Münzen von selbst kommen in Bruchteilen: Der Kontostand ist keine glatte Zahl.
+    expect(a.muenzen - vorher).toBeCloseTo(LOHN[v.typ], 5);
     const robbe = w.monster.find((m) => m.typ === 'robbe')!;
     schade(w, robbe, 99999, a.id);
-    expect(a.muenzen - vorher).toBe(LOHN[v.typ] + LOHN.robbe);
+    expect(a.muenzen - vorher).toBeCloseTo(LOHN[v.typ] + LOHN.robbe, 5);
     schade(w, b, 99999, a.id);
-    expect(a.muenzen - vorher).toBe(LOHN[v.typ] + LOHN.robbe + LOHN.kill);
+    expect(a.muenzen - vorher).toBeCloseTo(LOHN[v.typ] + LOHN.robbe + LOHN.kill, 5);
   });
 
-  it('gekauft wird nur am Stützpunkt (oder liegend), nur mit genug Münzen, höchstens vier Stufen', () => {
+  it('gekauft wird nur am Stützpunkt (oder liegend), nur mit genug Münzen, und die Tasche fasst sechs', () => {
     const w = neuFrei();
     const a = w.helden[0];
-    a.muenzen = 100;
-    expect(kaufe(w, a, WARE.klinge)).toBe(false);
+    const dolch = gegenstandNr('eisdolch');
+    const preis = GEGENSTAENDE[dolch]!.preis;
+    a.muenzen = preis - 1;
+    expect(kaufe(w, a, dolch)).toBe(false);
     a.muenzen = 5000;
     a.x = 17;
     a.z = 0;
     expect(ladenOffen(a)).toBe(false);
-    expect(kaufe(w, a, WARE.klinge)).toBe(false);
+    expect(kaufe(w, a, dolch)).toBe(false);
     a.tot = true;
-    expect(kaufe(w, a, WARE.klinge)).toBe(true);
+    expect(kaufe(w, a, dolch)).toBe(true);
     a.tot = false;
     a.x = 0;
     a.z = -52;
-    for (let i = 1; i < WAREN_STUFEN; i += 1) expect(kaufe(w, a, WARE.klinge)).toBe(true);
-    expect(kaufe(w, a, WARE.klinge)).toBe(false);
-    expect(a.muenzen).toBe(5000 - [0, 1, 2, 3].reduce((s, i) => s + warenPreis(i), 0));
+    for (let i = 1; i < TASCHE; i += 1) expect(kaufe(w, a, dolch)).toBe(true);
+    expect(kaufe(w, a, dolch)).toBe(false);
+    expect(kaufe(w, a, 999)).toBe(false);
+    expect(a.muenzen).toBe(5000 - TASCHE * preis);
+    // Auch mit voller Tasche lässt sich bauen: Die beiden Dolche machen Platz für die Klinge.
+    const klinge = gegenstandNr('eisklinge');
+    expect(kaufe(w, a, klinge)).toBe(true);
+    expect(a.muenzen).toBe(5000 - TASCHE * preis - (GEGENSTAENDE[klinge]!.preis - 2 * preis));
+    expect(a.tasche.filter((nr) => nr === dolch)).toHaveLength(TASCHE - 2);
+    expect(a.tasche).toContain(klinge);
   });
 
-  it('jede Ware wirkt: Leben, Angriff, Panzer, Mantel, Tempo, Stab', () => {
+  it('gebaut wird aus Grundteilen: Was schon in der Tasche liegt, zählt zum Preis und geht im Gegenstand auf', () => {
+    const w = neuFrei();
+    const a = w.helden[0];
+    a.muenzen = 2000;
+    const panzer = gegenstandNr('walrosspanzer');
+    const herz = gegenstandNr('fischherz');
+    const wams = gegenstandNr('lederwams');
+    const voll = GEGENSTAENDE[panzer]!.preis;
+    expect(GEGENSTAENDE[panzer]!.aus).toEqual(['fischherz', 'lederwams']);
+    expect(kaufPlan(a.tasche, panzer)!.preis).toBe(voll);
+    expect(kaufe(w, a, herz)).toBe(true);
+    expect(kaufPlan(a.tasche, panzer)!.preis).toBe(voll - GEGENSTAENDE[herz]!.preis);
+    expect(kaufe(w, a, wams)).toBe(true);
+    const rest = voll - GEGENSTAENDE[herz]!.preis - GEGENSTAENDE[wams]!.preis;
+    expect(kaufPlan(a.tasche, panzer)).toMatchObject({ preis: rest, platz: true });
+    // Zu wenig für den Rest: Die Teile bleiben liegen.
+    a.muenzen = rest - 1;
+    expect(kaufe(w, a, panzer)).toBe(false);
+    expect(a.tasche.filter((nr) => nr >= 0)).toHaveLength(2);
+    a.muenzen = rest;
+    expect(kaufe(w, a, panzer)).toBe(true);
+    expect(a.muenzen).toBe(0);
+    expect(a.tasche.filter((nr) => nr >= 0)).toEqual([panzer]);
+    expect(heldWerte(a)).toMatchObject({ leben: 300, ruestung: 40 });
+    // Verkaufen bringt 60 % zurück und nimmt die Werte wieder weg.
+    expect(verkaufe(w, a, a.tasche.indexOf(panzer))).toBe(true);
+    expect(a.muenzen).toBe(Math.floor(voll * VERKAUF_ANTEIL));
+    expect(heldWerte(a)).toMatchObject({ leben: 0, ruestung: 0 });
+    expect(verkaufe(w, a, 0)).toBe(false);
+  });
+
+  it('jeder fertige Gegenstand kostet mehr als seine Teile, und alle Teile gibt es einzeln', () => {
+    for (const g of GEGENSTAENDE) {
+      const teile = g.aus.map((id) => GEGENSTAENDE[gegenstandNr(id)]);
+      expect(teile.every(Boolean)).toBe(true);
+      if (teile.length > 0) expect(g.preis).toBeGreaterThan(teile.reduce((s, t) => s + t!.preis, 0));
+    }
+    // Jeder Champion bekommt eine Kaufreihenfolge aus fertigen Gegenständen.
+    for (const c of CHAMPIONS) for (const id of c.bau) expect(GEGENSTAENDE[gegenstandNr(id)]?.aus.length).toBeGreaterThan(0);
+  });
+
+  it('jeder Wert wirkt: Leben, Angriff, Rüstung, Magieresistenz, Zauberstärke, Tempo, Fähigkeits- und Angriffstempo', () => {
     const w = neuFrei();
     const [a, b] = w.helden;
     a.muenzen = 99999;
     const leben = heldMaxHp(a);
     const angriff = heldSchaden(a);
     const tempo = heldTempo(a);
-    for (let i = 0; i < WAREN.length; i += 1) expect(kaufe(w, a, i)).toBe(true);
-    expect(heldMaxHp(a)).toBe(leben + WAREN[WARE.herz]!.jeStufe);
+    const takt = heldTakt(a);
+    for (const id of ['fischherz', 'eisdolch', 'lederwams', 'wollumhang', 'zauberbuch', 'flitzeschuhe']) expect(kaufe(w, a, gegenstandNr(id))).toBe(true);
+    expect(heldMaxHp(a)).toBe(leben + 120);
     expect(a.hp).toBe(a.maxHp);
-    expect(heldSchaden(a)).toBe(angriff + WAREN[WARE.klinge]!.jeStufe);
-    expect(heldTempo(a)).toBeCloseTo(tempo * 1.06, 5);
+    expect(heldSchaden(a)).toBe(angriff + 10);
+    expect(heldTempo(a)).toBeCloseTo(tempo * 1.05, 5);
+    // Rüstung dämpft Angriffe, Magieresistenz Fähigkeiten: 15 Punkte lassen 100/115 durch.
     let vorher = a.hp;
     schade(w, a, 100, -1, 'angriff');
-    expect(vorher - a.hp).toBeCloseTo(100 - WAREN[WARE.panzer]!.jeStufe, 5);
+    expect(vorher - a.hp).toBeCloseTo(100 * durchlass(15), 5);
     vorher = a.hp;
     schade(w, a, 100, -1, 'zauber');
-    expect(vorher - a.hp).toBeCloseTo(100 - WAREN[WARE.mantel]!.jeStufe, 5);
-    // Der Stab verstärkt die eigenen Fähigkeiten.
-    a.stufe = 9;
-    a.punkte = 1;
+    expect(vorher - a.hp).toBeCloseTo(100 * durchlass(15), 5);
+    expect(durchlass(100)).toBe(0.5);
+    // Die Tasche ist voll: zwei Teile verkaufen, dann Sanduhr und Federhandschuh.
+    expect(verkaufe(w, a, 0)).toBe(true);
+    expect(verkaufe(w, a, 1)).toBe(true);
+    expect(kaufe(w, a, gegenstandNr('sanduhr'))).toBe(true);
+    expect(kaufe(w, a, gegenstandNr('federhandschuh'))).toBe(true);
+    expect(heldTakt(a)).toBeCloseTo(takt / 1.15, 5);
+    expect(abklingFaktor(a)).toBeCloseTo(100 / 110, 5);
+    // Das Zauberbuch verstärkt die eigenen Fähigkeiten um 10 %, die Sanduhr kürzt ihre Abklingzeit.
     a.x = 22;
     a.z = -30;
     b.x = 22;
     b.z = -27;
-    lerne(w, a, 0, 0);
+    gib(a, 0, 'zap');
+    const zap = FAEHIGKEITEN.find((f) => f.id === 'zap')!;
     vorher = b.hp;
     wirke(w, a, 0, { x: b.x, z: b.z, id: -1 });
-    expect(vorher - b.hp).toBeCloseTo(FAEHIGKEITEN.find((f) => f.id === 'zap')!.schaden[0] * 1.1, 5);
+    expect(vorher - b.hp).toBeCloseTo(zap.schaden[0] * 1.1, 5);
+    expect(a.abkling[0]).toBeCloseTo((zap.abkling[0] * 100) / 110, 5);
+  });
+
+  it('Lebensraub heilt beim Grundangriff', () => {
+    const w = neuFrei();
+    const [a, b] = w.helden;
+    a.muenzen = 5000;
+    expect(kaufe(w, a, gegenstandNr('eisklinge'))).toBe(true);
+    a.x = 22;
+    a.z = -30;
+    b.x = 22;
+    b.z = -27;
+    b.maxHp = 5000;
+    b.hp = 5000;
+    // Betäubt, damit er nicht zurückschießt.
+    b.betaeubt = 10;
+    a.hp = 200;
+    a.eingabe.angriff = true;
+    a.eingabe.zielId = b.id;
+    const ohne = neuFrei();
+    ohne.helden[0].x = 22;
+    ohne.helden[0].z = -30;
+    ohne.helden[0].hp = 200;
+    // Bis der erste Schneeball getroffen hat. Die zweite Welt läuft mit: So fällt die Erholung von selbst heraus.
+    for (let i = 0; i < 90 && b.hp === 5000; i += 1) {
+      schritt(w, 1 / 30);
+      schritt(ohne, 1 / 30);
+    }
+    expect(b.hp).toBeLessThan(5000);
+    expect(a.hp - ohne.helden[0].hp).toBeCloseTo((5000 - b.hp) * 0.1, 0);
+  });
+});
+
+describe('BroLegends: Champions', () => {
+  it('vier Champions, jeder mit eigenem Kit; keiner teilt eine Fähigkeit mit einem anderen', () => {
+    expect(CHAMPIONS.map((c) => c.id)).toEqual(['pinguin', 'panda', 'giraffe', 'krabbe']);
+    for (const c of CHAMPIONS) for (const id of c.kit) expect(FAEHIGKEITEN.some((f) => f.id === id)).toBe(true);
+    expect(new Set(CHAMPIONS.flatMap((c) => c.kit)).size).toBe(16);
+    // Tom, 12.12.2026: Bauchrutscher, Schneeball, Lawine als Ult und Eisloch.
+    expect([...CHAMPIONS[CHAMPION.pinguin]!.kit].sort()).toEqual(['eisloch', 'lawine', 'rutscher', 'schneeball']);
+    expect(CHAMPIONS[CHAMPION.pinguin]!.kit[PLATZ_ULT]).toBe('lawine');
+    expect(CHAMPIONS[CHAMPION.giraffe]!.kit).toEqual(expect.arrayContaining(['kopfnuss', 'stampfer']));
+    expect(CHAMPIONS[CHAMPION.krabbe]!.kit).toContain('haken');
+  });
+
+  it('der Champion bestimmt Kit, Leben, Reichweite und Abwehr — bei der Anlage und beim Wechsel', () => {
+    const w = erzeugeWelt(7, [
+      { name: 'Anna', figur: 'basis', bot: false, champion: CHAMPION.giraffe },
+      { name: 'Bert', figur: 'basis', bot: false },
+    ]);
+    const [a, b] = w.helden as [Held, Held];
+    expect(a.kit).toEqual(CHAMPIONS[CHAMPION.giraffe]!.kit);
+    expect(a.maxHp).toBe(CHAMPIONS[CHAMPION.giraffe]!.hp);
+    expect(b.champion).toBe(CHAMPION.pinguin);
+    CHAMPIONS.forEach((c, nr) => {
+      setzeChampion(a, nr);
+      expect(a.kit).toEqual(c.kit);
+      expect(a.maxHp).toBe(c.hp);
+      expect(a.hp).toBe(c.hp);
+      expect(a.r).toBe(c.radius);
+      expect(heldReichweite(a)).toBe(c.reichweite);
+    });
+    // Der Panda bringt Rüstung mit: Derselbe Schlag tut ihm weniger weh als dem Pinguin.
+    setzeChampion(a, CHAMPION.panda);
+    schade(w, a, 100, -1, 'angriff');
+    schade(w, b, 100, -1, 'angriff');
+    expect(a.maxHp - a.hp).toBeLessThan(b.maxHp - b.hp);
+  });
+
+  it('Giraffe: Die Kopfnuss trifft den Ersten auf der Linie von weit weg und betäubt', () => {
+    const { w, a, b, platz } = alsChampion(CHAMPION.giraffe, 'kopfnuss');
+    const f = FAEHIGKEITEN.find((x) => x.id === 'kopfnuss')!;
+    b.z = -20;
+    expect(heldReichweite(a)).toBeLessThan(10);
+    expect(wirke(w, a, platz, { x: b.x, z: b.z, id: -1 })).toBe(true);
+    expect(b.maxHp - b.hp).toBeCloseTo(f.schaden[0], 5);
+    expect(b.betaeubt).toBeCloseTo(f.wert[0], 5);
+    // Daneben gezielt trifft sie nicht.
+    a.abkling[platz] = 0;
+    const vorher = b.hp;
+    expect(wirke(w, a, platz, { x: a.x + 10, z: a.z, id: -1 })).toBe(true);
+    expect(b.hp).toBe(vorher);
+  });
+
+  it('Giraffe: Der Stampfer betäubt alle im großen Umkreis — wer weiter weg steht, bleibt verschont', () => {
+    const { w, a, b } = alsChampion(CHAMPION.giraffe, 'kopfnuss');
+    const f = FAEHIGKEITEN.find((x) => x.id === 'stampfer')!;
+    a.punkte = 1;
+    expect(lerne(w, a, PLATZ_ULT)).toBe(true);
+    b.z = a.z + f.radius + b.r + 0.5;
+    expect(wirke(w, a, PLATZ_ULT, { x: a.x, z: a.z, id: -1 })).toBe(true);
+    expect(b.betaeubt).toBe(0);
+    a.abkling[PLATZ_ULT] = 0;
+    b.z = a.z + f.radius - 1;
+    expect(wirke(w, a, PLATZ_ULT, { x: a.x, z: a.z, id: -1 })).toBe(true);
+    expect(b.maxHp - b.hp).toBeCloseTo(f.schaden[0], 5);
+    expect(b.betaeubt).toBeCloseTo(f.wert[0], 5);
+  });
+
+  it('Giraffe: Im Galopp ist sie schneller, und der nächste Angriff tritt zu', () => {
+    const { w, a, b, platz } = alsChampion(CHAMPION.giraffe, 'galopp');
+    const tempo = heldTempo(a);
+    b.x = 20;
+    b.z = 40;
+    expect(wirke(w, a, platz, { x: a.x, z: a.z, id: -1 })).toBe(true);
+    expect(heldTempo(a)).toBeCloseTo(tempo * EILE_FAKTOR, 5);
+    expect(a.tritt).toBeGreaterThan(0);
+    laufe(w, FAEHIGKEITEN.find((x) => x.id === 'galopp')!.wert[0] + 0.2);
+    expect(heldTempo(a)).toBeCloseTo(tempo, 5);
+    expect(a.tritt).toBe(0);
+  });
+
+  it('Panda: Der Bambussprung landet beim Ziel und trifft, was dort steht', () => {
+    const { w, a, b, platz } = alsChampion(CHAMPION.panda, 'bambussprung');
+    b.z = -23;
+    expect(wirke(w, a, platz, { x: b.x, z: b.z, id: -1 })).toBe(true);
+    expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeLessThan(3);
+    expect(b.hp).toBeLessThan(b.maxHp);
+    expect(zustaende(b)).toContain('langsam');
+    // Wer festgehalten wird, springt nicht.
+    a.abkling[platz] = 0;
+    a.wurzel = 1;
+    expect(wirke(w, a, platz, { x: a.x, z: a.z - 5, id: -1 })).toBe(false);
+  });
+
+  it('Panda: Der Bambussnack heilt und schützt, der Riesenpanda wächst und schlägt härter', () => {
+    const { w, a, platz } = alsChampion(CHAMPION.panda, 'bambussnack');
+    const snack = FAEHIGKEITEN.find((x) => x.id === 'bambussnack')!;
+    a.hp = 300;
+    expect(wirke(w, a, platz, { x: a.x, z: a.z, id: -1 })).toBe(true);
+    expect(a.hp).toBe(300 + snack.schaden[0]);
+    expect(a.schild).toBe(snack.wert[0]);
+    const schlag = heldSchaden(a);
+    a.punkte = 1;
+    expect(lerne(w, a, PLATZ_ULT)).toBe(true);
+    expect(wirke(w, a, PLATZ_ULT, { x: a.x, z: a.z, id: -1 })).toBe(true);
+    expect(a.kaiserUhr).toBeGreaterThan(0);
+    expect(heldSchaden(a)).toBeGreaterThan(schlag);
+    expect(a.schild).toBe(FAEHIGKEITEN.find((x) => x.id === 'riesenpanda')!.wert[0]);
+  });
+
+  it('Krabbe: Der Scherenhaken zieht den Getroffenen heran und betäubt ihn kurz', () => {
+    const { w, a, b, platz } = alsChampion(CHAMPION.krabbe, 'haken');
+    b.z = -20;
+    expect(wirke(w, a, platz, { x: b.x, z: b.z, id: -1 })).toBe(true);
+    for (let i = 0; i < 40 && b.betaeubt <= 0; i += 1) schritt(w, 1 / 30);
+    expect(b.betaeubt).toBeGreaterThan(0);
+    expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeLessThan(3);
+    expect(b.hp).toBeLessThan(b.maxHp);
+  });
+
+  it('Krabbe: Die Zange hält fest und schwächt; der Krabbenpanzer lässt die nächste Fähigkeit abprallen', () => {
+    const { w, a, b, platz } = alsChampion(CHAMPION.krabbe, 'zange');
+    expect(wirke(w, a, platz, { x: b.x, z: b.z, id: b.id })).toBe(true);
+    expect(zustaende(b)).toEqual(expect.arrayContaining(['wurzel', 'schwach']));
+    const panzer = FAEHIGKEITEN.find((x) => x.id === 'panzerung')!;
+    a.punkte = 1;
+    expect(lerne(w, a, a.kit.indexOf('panzerung'))).toBe(true);
+    a.hp = 300;
+    expect(wirke(w, a, a.kit.indexOf('panzerung'), { x: a.x, z: a.z, id: -1 })).toBe(true);
+    expect(zustaende(a)).toContain('bann');
+    gib(b, 0, 'frostschock');
+    expect(wirke(w, b, 0, { x: a.x, z: a.z, id: a.id })).toBe(true);
+    expect(a.hp).toBe(300 + panzer.schaden[0]);
+    expect(a.betaeubt).toBe(0);
+    expect(a.bann).toBe(0);
+  });
+
+  it('Krabbe: Der Mahlstrom zieht zur Mitte und macht Schaden, solange er sich dreht', () => {
+    const { w, a, b } = alsChampion(CHAMPION.krabbe, 'haken');
+    const f = FAEHIGKEITEN.find((x) => x.id === 'mahlstrom')!;
+    a.punkte = 1;
+    expect(lerne(w, a, PLATZ_ULT)).toBe(true);
+    const mitte = { x: 22, z: -22 };
+    b.z = -25.5;
+    expect(wirke(w, a, PLATZ_ULT, { ...mitte, id: -1 })).toBe(true);
+    expect(w.felder[0]).toMatchObject({ art: 'strudel', x: mitte.x, z: mitte.z, r: f.radius });
+    laufe(w, 1.5);
+    expect(Math.hypot(b.x - mitte.x, b.z - mitte.z)).toBeLessThan(3.5);
+    expect(b.hp).toBeLessThan(b.maxHp);
+    expect(zustaende(b)).toContain('langsam');
+    laufe(w, f.wert[0]);
+    expect(w.felder).toHaveLength(0);
   });
 });
 
 describe('BroLegends: Bot gegen Bot', () => {
-  it.each([3, 11, 42])('Saat %i endet mit einem Sieger, und beide steigen auf', (saat) => {
-    const w = neu(saat);
+  // Jeder Champion einmal auf jeder Seite — so spielt jeder Bot jedes Kit einmal durch.
+  it.each([
+    [3, CHAMPION.pinguin, CHAMPION.panda],
+    [11, CHAMPION.giraffe, CHAMPION.krabbe],
+    [42, CHAMPION.panda, CHAMPION.giraffe],
+    [5, CHAMPION.krabbe, CHAMPION.pinguin],
+  ])('Saat %i (Champion %i gegen %i) endet mit einem Sieger, und beide steigen auf', (saat, links, rechts) => {
+    const w = erzeugeWelt(saat, [
+      { ...SPIELER[0], champion: links },
+      { ...SPIELER[1], champion: rechts },
+    ]);
     laufe(w, 25 * 60, true);
     expect(w.ausgang).not.toBe(null);
-    expect(w.helden[0].stufe + w.helden[1].stufe).toBeGreaterThan(8);
-    // Beide Bots kaufen ein.
-    for (const h of w.helden) expect(h.waren.reduce((x, y) => x + y, 0)).toBeGreaterThan(2);
+    expect(w.helden[0]!.stufe + w.helden[1]!.stufe).toBeGreaterThan(8);
+    for (const h of w.helden) {
+      // Beide Bots lernen ihr Kit und setzen es ein …
+      expect(h.rang.reduce((x, y) => x + y, 0)).toBeGreaterThan(2);
+      // … und kaufen ein — mindestens ein fertig gebauter Gegenstand liegt am Ende in der Tasche.
+      expect(h.tasche.some((nr) => (GEGENSTAENDE[nr]?.aus.length ?? 0) > 0)).toBe(true);
+    }
     // Die Runde soll kurz sein (Tom: 5–8 Minuten); zwei Bots dürfen etwas länger brauchen.
     expect(w.zeit).toBeLessThan(20 * 60);
   });

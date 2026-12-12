@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { rechneSicht, sieht, verdeckt } from './blick';
 import { BUESCHE, HINDERNISSE } from './karte';
 import { POSTEN } from './laden';
-import { type Held, type Welt, erzeugeWelt, kaufePosten, lerne, schade, schritt, stellePosten, wirke, ziele } from './welt';
+import { type Held, type Welt, erzeugeWelt, kaufePosten, schade, schritt, stellePosten, wirke, ziele } from './welt';
 
 function neu(): { w: Welt; a: Held; b: Held } {
   const w = erzeugeWelt(3, [
@@ -61,10 +61,10 @@ describe('BroLegends: Sicht', () => {
   it('blind in den Busch gezappt trifft trotzdem; gezielte Fähigkeiten brauchen Sicht', () => {
     const { w, a, b } = neu();
     const busch = BUESCHE.find((x) => x.x < -20)!;
-    a.stufe = 3;
-    a.punkte = 2;
-    lerne(w, a, 0, 0);
-    lerne(w, a, 1, 2);
+    // Zap und Frostschock hat gerade kein Champion im Kit; der Kern kann sie weiter.
+    a.kit = ['zap', 'frostschock', a.kit[2]!, a.kit[3]!];
+    a.rang[0] = 1;
+    a.rang[1] = 1;
     stelle(w, b, busch.x, busch.z);
     stelle(w, a, busch.x + 5, busch.z);
     // Frostschock braucht ein sichtbares Ziel.

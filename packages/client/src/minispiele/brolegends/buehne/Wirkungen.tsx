@@ -9,7 +9,7 @@ import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { AdditiveBlending, Color, ConeGeometry, DoubleSide, type Group, type InstancedMesh, type Mesh, type MeshBasicMaterial, Object3D } from 'three';
 
-import { FAEHIGKEITEN, ZUSTAENDE, type Zustand } from '../kern/faehigkeiten';
+import { FAEHIGKEITEN, PLATZ_ULT, ZUSTAENDE, type Zustand } from '../kern/faehigkeiten';
 import { abstand } from '../kern/karte';
 import { E, type Einheit, RINGFARBEN, type Welt, zustaende, einheit, heldReichweite, istBau, istMauer, ziele } from '../kern/welt';
 import { klang } from '../klang';
@@ -36,6 +36,8 @@ const GESCHOSS = {
   lawine: { farbe: '#ffffff', gross: 1.15, hoch: 1.1 },
   schnee: { farbe: '#f4fbff', gross: 0.62, hoch: 1.3 },
   harpune: { farbe: '#1fd6c4', gross: 1, hoch: 1.5 },
+  // Der Scherenhaken der Krabbe: die Schere vorn; die Kette zurück zur Krabbe zieht die Regie (Zauber.tsx).
+  haken: { farbe: '#ff7a5c', gross: 0.6, hoch: 1.4 },
 } as const;
 /** Die Lawine ist eine Reihe rollender Schneebrocken: wo sie quer zur Richtung liegen, wie groß, wie hoch. */
 const LAWINE_BROCKEN = [
@@ -88,8 +90,9 @@ export function Geschosse({ welt }: { welt: WeltRef }): React.JSX.Element {
       }
       stelle.position.set(g.x, k.hoch, g.z);
       stelle.rotation.set(g.art === 'schnee' ? t * 12 : 0, rich, 0);
-      // Zapfen und Fisch sind länglich.
+      // Zapfen, Fisch und Schere sind länglich.
       if (g.art === 'zapfen' || g.art === 'fisch') stelle.scale.set(k.gross * 0.7, k.gross * 0.7, k.gross * 2.6);
+      else if (g.art === 'haken') stelle.scale.set(k.gross * 0.9, k.gross * 0.7, k.gross * 1.7);
       else stelle.scale.setScalar(k.gross);
       stelle.updateMatrix();
       m.setMatrixAt(n, stelle.matrix);
@@ -158,7 +161,9 @@ export function Felder({ welt }: { welt: WeltRef }): React.JSX.Element {
       const wi = wirbel.current[i]!;
       fe.visible = f.art === 'feuer';
       b.visible = f.art === 'brocken';
-      a.visible = f.art === 'anker';
+      // Der Mahlstrom der Krabbe ist dasselbe Wasser wie das Eisloch, nur so groß wie sein Feld.
+      a.visible = f.art === 'anker' || f.art === 'strudel';
+      a.scale.setScalar(f.art === 'strudel' ? f.r / 1.3 : 1);
       wi.visible = f.art === 'wirbel';
       if (f.art === 'wirbel') {
         // Der Wirbel wächst auf, dreht sich Scheibe für Scheibe schneller und atmet.
@@ -195,7 +200,7 @@ export function Felder({ welt }: { welt: WeltRef }): React.JSX.Element {
           (ring.material as MeshBasicMaterial).color.set(TEAMFARBE[f.team]);
         }
         const st = strudel.current[i];
-        if (st) st.rotation.z = -t * 2.4;
+        if (st) st.rotation.z = -t * (f.art === 'strudel' ? 4.2 : 2.4);
       }
     }
   });
@@ -492,9 +497,12 @@ export function Ereignisse({ welt, ich }: { welt: WeltRef; ich: number }): React
           }
           break;
         case E.wurf: {
-          const f = FAEHIGKEITEN.find((x) => x.platz === Math.floor(e.b / 10) && FAEHIGKEITEN.filter((y) => y.platz === x.platz).indexOf(x) === e.b % 10);
+          // b ist die Nummer der Fähigkeit im Katalog; auf welchem Platz sie liegt, weiß das Kit des Werfers.
+          const f = FAEHIGKEITEN[e.b];
           neu(e.x, e.z, 0.4, 2.4, 0.4, f?.farbe ?? '#ffffff');
-          if (nah) klang.wurf(Math.floor(e.b / 10));
+          const platz = f ? (w.helden[e.a]?.kit.indexOf(f.id) ?? 0) : 0;
+          // Drei Klänge: die Ult wuchtig, die erste Fähigkeit hell, alles dazwischen mittel.
+          if (nah) klang.wurf(platz === PLATZ_ULT ? 2 : platz > 0 ? 1 : 0);
           break;
         }
         case E.brocken:
@@ -679,7 +687,7 @@ export function Zielzeichen({ welt, ich, zielhilfe, maus }: { welt: WeltRef; ich
     if (turm.current) {
       // Der Schussring des nächsten Gegnerturms, sobald man ihm nahe kommt — so sieht man, wo es wehtut.
       let nah: { x: number; z: number } | null = null;
-      for (const t of w.tuerme) if (t.team !== ich % 2 && !t.tot && abstand(h.x, h.z, t.x, t.z) < 8.5 + heldReichweite()) nah = t;
+      for (const t of w.tuerme) if (t.team !== ich % 2 && !t.tot && abstand(h.x, h.z, t.x, t.z) < 8.5 + heldReichweite(h)) nah = t;
       turm.current.visible = !!nah && !h.tot;
       if (nah) turm.current.position.set(nah.x, 0.09, nah.z);
     }
