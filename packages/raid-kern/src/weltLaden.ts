@@ -5,11 +5,16 @@ import { Grundrisse } from './kollision.js';
 import { Haeuser } from './haeuser.js';
 import { hoeheVon, type Gelaende } from './welt.js';
 import { stufenHoehe, type Stufe } from './stufen.js';
+import type { Strasse } from './wegnetz.js';
+import { feuertonnenOrte } from './feuertonnen.js';
 
-export function weltAus(puffer: ArrayBuffer, gel: Gelaende, stufen: Stufe[] = []) {
+/** strassen: wenn gegeben, stehen die Feuertonnen (feuertonnen.ts) als feste Kästen in der Kollision */
+export function weltAus(puffer: ArrayBuffer, gel: Gelaende, stufen: Stufe[] = [], strassen?: Strasse[]) {
   const paket = auspacken(puffer);
   const haeuser = new Haeuser(paket);
-  const welt = new Grundrisse(paket, haeuser.festeKaesten());
+  const tonnen = strassen ? feuertonnenOrte(strassen, (x, y) => haeuser.bei(x, y) >= 0) : [];
+  const welt = new Grundrisse(paket, [...haeuser.festeKaesten(),
+    ...tonnen.map(([x, y]) => ({ x, y, ux: 1, uy: 0, w: 0.8, t: 0.8, boden: hoeheVon(gel, x, y), h: 0.95 }))]);
   const draussen = (x: number, y: number) => hoeheVon(gel, x, y);
   const stufe = stufenHoehe(stufen);
   const hoehe = (x: number, y: number) => {
@@ -18,5 +23,5 @@ export function weltAus(puffer: ArrayBuffer, gel: Gelaende, stufen: Stufe[] = []
     const d = draussen(x, y), s = stufe(x, y);
     return s > d ? s : d;
   };
-  return { welt, haeuser, hoehe, draussen };
+  return { welt, haeuser, hoehe, draussen, tonnen };
 }

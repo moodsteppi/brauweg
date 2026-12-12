@@ -415,6 +415,44 @@ export class Dinge {
     });
   }
 
+  /** Vorab-Übersetzen (Ladebildschirm): fertige Tripo-Modelle bekommen ein eigenes Programm – haupt.ts reicht renderer.compileAsync herein */
+  uebersetzen?: (o: THREE.Object3D) => Promise<unknown>;
+
+  private sorte(art: Art) {
+    let s = this.sorten.get(art);
+    if (!s) {
+      const neu = { teile: backen(art), meshes: [] as THREE.InstancedMesh[], n: 0 };
+      s = neu; this.sorten.set(art, neu);
+      // gebaute Waffe, bis das Tripo-Modell geladen ist; dann Meshes verwerfen, platz() baut sie im nächsten Bild neu
+      if (WAFFEN_TRIPO[art]) void tripoTeile(art).then(async (tt) => {
+        if (!tt) return;
+        if (this.uebersetzen) { // erst übersetzen, dann tauschen – sonst hängt das Bild beim ersten Anblick (13.12.: 180 ms im Flug)
+          const probe = new THREE.Group();
+          for (const { geo, mat } of tt) { const m = new THREE.InstancedMesh(geo, mat, 1); m.castShadow = true; probe.add(m); }
+          await this.uebersetzen(probe).catch(() => undefined);
+        }
+        for (const m of neu.meshes) { this.gruppe.remove(m); m.dispose(); }
+        neu.meshes = []; neu.teile = tt;
+      });
+    }
+    return s;
+  }
+
+  private ring(typ: string) {
+    let r = this.ringe.get(typ);
+    if (!r) { r = { meshes: [], n: 0 }; this.ringe.set(typ, r); }
+    return r;
+  }
+
+  /** alle Arten schon anlegen (je ein leeres Mesh), damit ihre Programme hinter dem Ladebildschirm übersetzt werden und nicht beim
+   *  ersten Anblick (13.12.: „muster0“ = Holzmaterial der Waffen hing 270–470 ms beim Landen) */
+  alleAnlegen() {
+    for (const art of ARTEN) { this.sorte(art); this.ring(DINGE[art].typ); }
+    this.zeichnen(0, 1e9, 1e9);
+    for (const [, s] of this.sorten) this.platz(s, s.teile, 1, true);
+    for (const [typ, r] of this.ringe) { const rm = ringMat.get(typ); if (rm) this.platz(r, [{ geo: ringGeo, mat: rm }], 1, false); }
+  }
+
   zeichnen(dt: number, x: number, y: number) {
     this.zeit += dt;
     for (const b of this.sorten.values()) b.n = 0;
@@ -427,21 +465,8 @@ export class Dinge {
       if (!p.sicht) continue;
       sichtbar.push(p);
       const art = ARTEN[q[1]], typ = DINGE[art].typ;
-      let s = this.sorten.get(art);
-      if (!s) {
-        const neu = { teile: backen(art), meshes: [] as THREE.InstancedMesh[], n: 0 };
-        s = neu; this.sorten.set(art, neu);
-        // gebaute Waffe, bis das Tripo-Modell geladen ist; dann Meshes verwerfen, platz() baut sie im nächsten Bild neu
-        if (WAFFEN_TRIPO[art]) void tripoTeile(art).then((tt) => {
-          if (!tt) return;
-          for (const m of neu.meshes) { this.gruppe.remove(m); m.dispose(); }
-          neu.meshes = []; neu.teile = tt;
-        });
-      }
-      s.n++;
-      let r = this.ringe.get(typ);
-      if (!r) { r = { meshes: [], n: 0 }; this.ringe.set(typ, r); }
-      r.n++;
+      this.sorte(art).n++;
+      this.ring(typ).n++;
     }
     for (const [art, s] of this.sorten) { this.platz(s, s.teile, s.n, true); for (const m of s.meshes) m.count = 0; void art; }
     for (const [typ, r] of this.ringe) {
