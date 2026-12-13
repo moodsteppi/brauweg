@@ -116,7 +116,8 @@ function aufhellen(m: THREE.MeshStandardMaterial) {
     sh.uniforms.uKistenHell = KISTEN_HELL;
     sh.fragmentShader = `uniform float uKistenHell;
 ${sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-  totalEmissiveRadiance += diffuseColor.rgb * uKistenHell;`)}`;
+  // Seitenflächen (Blicknormale kaum nach oben) bekommen fast doppelt so viel: die Front der Munitionskiste/Truhe war im Schatten schwarz
+  totalEmissiveRadiance += diffuseColor.rgb * uKistenHell * (1.0 + 0.9 * (1.0 - clamp(normal.y, 0.0, 1.0)));`)}`;
   };
   m.customProgramCacheKey = () => 'kistenhell';
   return m;
@@ -127,6 +128,13 @@ interface Kiste { x: number; y: number; z: number; n: number; offen: boolean; /*
 export class Kisten {
   readonly gruppe = new THREE.Group();
   private liste = new Map<number, Kiste>();
+  /** 16-m-Raster der Kisten (13.12.: vorher liefen zeichnen und naechsteZu jedes Bild über alle ~6.900 Kisten, je ~0,2 ms) */
+  private raster = new Map<number, Set<number>>();
+  private sichtbar: Kiste[] = [];
+  private letzt = { x: 1e9, y: 1e9 };
+  /** Liste geändert / Deckel federt noch → Matrizen neu */
+  private neu = true; private laeuft = false;
+  private dreh = new THREE.Matrix4();
   private kaesten: THREE.InstancedMesh[] = [];
   private deckel: THREE.InstancedMesh[] = [];
   private zeit = 0;
@@ -155,20 +163,33 @@ export class Kisten {
     void handy;
   }
 
+  private zelle(x: number, y: number) { return Math.floor(x / 16) * 100003 + Math.floor(y / 16); }
+  private eintragen(id: number, k: Kiste) {
+    this.austragen(id);
+    this.liste.set(id, k);
+    const c = this.zelle(k.x, k.y); (this.raster.get(c) ?? this.raster.set(c, new Set()).get(c)!).add(id);
+    this.neu = true;
+  }
+  private austragen(id: number) {
+    const alt = this.liste.get(id); if (!alt) return;
+    this.raster.get(this.zelle(alt.x, alt.y))?.delete(id); this.liste.delete(id);
+    this.neu = true;
+  }
+
   setzen(zeilen: DingZeile[]) {
-    for (const z of zeilen) if (istKiste(z[1])) this.liste.set(z[0], { x: z[3], y: z[4], z: z[5], n: z[2], offen: z[1] === NR_OFFEN, ab: -1, sicht: false });
+    for (const z of zeilen) if (istKiste(z[1])) this.eintragen(z[0], { x: z[3], y: z[4], z: z[5], n: z[2], offen: z[1] === NR_OFFEN, ab: -1, sicht: false });
   }
 
   ereignis(e: (string | number)[]) {
     if (e[0] === 'ding+' && istKiste(e[2] as number)) {
       const offen = e[2] === NR_OFFEN, x = e[4] as number, y = e[5] as number, z = e[6] as number;
-      this.liste.set(e[1] as number, { x, y, z, n: e[3] as number, offen, ab: offen ? this.zeit : -1, sicht: false });
+      this.eintragen(e[1] as number, { x, y, z, n: e[3] as number, offen, ab: offen ? this.zeit : -1, sicht: false });
       if (offen) {
         this.neuOffen.push({ x, y, z, t: this.zeit });
         if (this.staub) setTimeout(() => this.staub!(x, y, z + kisteHoehe(e[3] as number)), 160);
         this.klang?.(x, y);
       }
-    } else if (e[0] === 'ding-') this.liste.delete(e[1] as number);
+    } else if (e[0] === 'ding-') this.austragen(e[1] as number);
   }
 
   /** Deckelwinkel (rad, negativ = nach hinten auf) nach Sekunden seit dem Öffnen: Rütteln, Aufschnellen, Nachfedern */
@@ -184,14 +205,27 @@ export class Kisten {
   zeichnen(dt: number, x: number, y: number) {
     this.zeit += dt;
     while (this.neuOffen.length && this.zeit - this.neuOffen[0].t > 1.5) this.neuOffen.shift();
-    // Platz zählen
-    const zahl = [0, 0, 0];
-    const sichtbar: Kiste[] = [];
-    for (const k of this.liste.values()) {
-      const d = Math.max(Math.abs(k.x - x), Math.abs(k.y - y));
-      if (!k.sicht && d < this.nah) k.sicht = true; else if (k.sicht && d > this.fern) k.sicht = false;
-      if (k.sicht) { sichtbar.push(k); zahl[kisteSorte(k.n) % 3]++; }
+    const bewegt = Math.max(Math.abs(x - this.letzt.x), Math.abs(y - this.letzt.y)) > 4;
+    if (!this.neu && !bewegt && !this.laeuft && this.warm === 0) return;
+    // Sichtbarkeit nur nach Bewegung/Änderung neu: Zellen bis zur Fern-Grenze (Hysterese nah/fern wie vorher)
+    if (this.neu || bewegt) {
+      this.letzt.x = x; this.letzt.y = y;
+      for (const k of this.sichtbar) k.sicht = false;
+      const alt = new Set(this.sichtbar); this.sichtbar = [];
+      const r = Math.ceil(this.fern / 16);
+      for (let gy = Math.floor(y / 16) - r; gy <= Math.floor(y / 16) + r; gy++) for (let gx = Math.floor(x / 16) - r; gx <= Math.floor(x / 16) + r; gx++) {
+        const ids = this.raster.get(gx * 100003 + gy); if (!ids) continue;
+        for (const id of ids) {
+          const k = this.liste.get(id)!, d = Math.max(Math.abs(k.x - x), Math.abs(k.y - y));
+          k.sicht = d < this.nah || (alt.has(k) && d <= this.fern);
+          if (k.sicht) this.sichtbar.push(k);
+        }
+      }
     }
+    this.neu = false; this.laeuft = false;
+    const sichtbar = this.sichtbar;
+    const zahl = [0, 0, 0];
+    for (const k of sichtbar) zahl[kisteSorte(k.n) % 3]++;
     for (let s = 0; s < 3; s++) {
       if (zahl[s] > this.kaesten[s].instanceMatrix.count) { // wachsen
         let neu = this.kaesten[s].instanceMatrix.count; while (neu < zahl[s]) neu *= 2;
@@ -212,8 +246,9 @@ export class Kisten {
       this.kaesten[s].setMatrixAt(this.kaesten[s].count++, this.m);
       const t = k.ab < 0 ? 9 : this.zeit - k.ab;
       const w = k.offen ? this.winkel(t) : 0;
+      if (k.offen && t < 1.6) this.laeuft = true;
       // Deckel: zur Hinterkante (z = -T/2, Kastenhöhe) und dort um die Querachse drehen
-      this.md.makeTranslation(0, H, -T / 2).multiply(new THREE.Matrix4().makeRotationAxis(this.quer, w));
+      this.md.makeTranslation(0, H, -T / 2).multiply(this.dreh.makeRotationAxis(this.quer, w));
       this.deckel[s].setMatrixAt(this.deckel[s].count++, this.md.premultiply(this.m));
       // Lichtschein aus dem Kasten: 1,2 s, warm, nur Waffe/Wertvolles
       if (k.offen && t < 1.2 && s > 0 && licht < this.schein.length) {
@@ -233,10 +268,14 @@ export class Kisten {
   /** nächste geschlossene Kiste in Reichweite (gleiche Regel wie der Server, der lose Dinge 0,5 m vorzieht) */
   naechsteZu(x: number, y: number, z: number, r = 1.8): number {
     let bd = r, best = -1;
-    for (const [id, k] of this.liste) {
-      if (k.offen || Math.abs(k.x - x) > r || Math.abs(k.y - y) > r || Math.abs(k.z - z) > 2) continue;
-      const d = Math.hypot(k.x - x, k.y - y);
-      if (d < bd) { bd = d; best = id; }
+    for (let gy = Math.floor((y - r) / 16); gy <= Math.floor((y + r) / 16); gy++) for (let gx = Math.floor((x - r) / 16); gx <= Math.floor((x + r) / 16); gx++) {
+      const ids = this.raster.get(gx * 100003 + gy); if (!ids) continue;
+      for (const id of ids) {
+        const k = this.liste.get(id)!;
+        if (k.offen || Math.abs(k.x - x) > r || Math.abs(k.y - y) > r || Math.abs(k.z - z) > 2) continue;
+        const d = Math.hypot(k.x - x, k.y - y);
+        if (d < bd) { bd = d; best = id; }
+      }
     }
     return best >= 0 ? bd : -1;
   }

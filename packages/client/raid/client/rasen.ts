@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { laubTextur } from './baeume.ts';
+import { KISTEN_HELL } from './kisten.ts';
 
 const GRAS = (k: number) => k === 4 || k === 10;
 const h2 = (x: number, y: number) => { let h = Math.imul(Math.floor(x) | 0, 374761393) ^ Math.imul(Math.floor(y) | 0, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -85,15 +86,62 @@ function bluetenTextur(): THREE.Texture {
   return t;
 }
 
-/** Hecke: Laubkarten über einem Quader 1 × 1 × 1 (Fuß bei y=0), wird lang/hoch/tief skaliert */
+/** Laubstreu unter Bäumen: verstreute kleine Blätter (braun/ocker/oliv), zur Mitte dichter, zum Rand ausfransend (13.12.) */
+function streuTextur(): THREE.Texture {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d')!;
+  let s = 41; const z = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  const farben = [[176, 118, 56], [204, 146, 66], [150, 98, 50], [160, 146, 72], [214, 170, 82], [128, 86, 46]];
+  for (let i = 0; i < 1300; i++) {
+    const w = z() * 6.283, r = Math.pow(z(), 0.85) * 120, x = 128 + Math.cos(w) * r, y = 128 + Math.sin(w) * r;
+    const f = farben[Math.floor(z() * farben.length)], hell = 0.8 + z() * 0.35, l = 4.5 + z() * 4.5;
+    g.save(); g.translate(x, y); g.rotate(z() * 6.28);
+    g.fillStyle = `rgb(${Math.round(f[0] * hell)},${Math.round(f[1] * hell)},${Math.round(f[2] * hell)})`;
+    g.beginPath(); g.ellipse(0, 0, l, l * 0.55, 0, 0, 6.29); g.fill();
+    g.strokeStyle = 'rgba(40,28,16,0.5)'; g.lineWidth = 0.7; g.beginPath(); g.moveTo(-l, 0); g.lineTo(l, 0); g.stroke();
+    g.restore();
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return t;
+}
+
+/** Heckenlaub: dichte kleine Blätter (Liguster/Hainbuche) in Grüntönen, ohne Zweige, zum Rand hin lückig (13.12.) */
+function heckenTextur(): THREE.Texture {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d')!;
+  let s = 23; const z = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 1400; i++) {
+    const x = z() * 256, y = z() * 256, r = Math.hypot(x - 128, y - 128) / 128;
+    if (r > 0.98 || z() < r * r * 0.8) continue;
+    const hell = 0.55 + z() * 0.45, l = 7 + z() * 6;
+    g.save(); g.translate(x, y); g.rotate(z() * 6.28);
+    g.fillStyle = `rgb(${Math.round(70 * hell)},${Math.round(118 * hell)},${Math.round(48 * hell)})`;
+    g.beginPath(); g.ellipse(0, 0, l, l * 0.5, 0, 0, 6.29); g.fill();
+    g.fillStyle = `rgba(255,255,220,${0.08 + z() * 0.08})`; g.beginPath(); g.ellipse(-l * 0.2, -l * 0.12, l * 0.55, l * 0.22, 0, 0, 6.29); g.fill();
+    g.restore();
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return t;
+}
+
+/** Hecke: Laubkarten über einem Quader 1 × 1 × 1 (Fuß bei y=0), wird lang/hoch/tief skaliert.
+ *  13.12. ~02:10: vorher 18 große Karten mit Baumkronen-Laub – Blätter wirkten wie Klingen, einzelne Karten leuchteten (Normale
+ *  schräg zur Sonne), der dunkle Kern stand als Quader heraus. Jetzt 40 kleinere Karten, die Seiten und Deckel bedecken, Normalen
+ *  ruhig nach außen-oben, Textur doppelt wiederholt (kleinere Blätter). */
 function heckenForm(): THREE.BufferGeometry {
   let s = 5; const z = () => ((s = (s * 16807) % 2147483647) / 2147483647);
   const teile: THREE.BufferGeometry[] = [];
-  for (let b = 0; b < 18; b++) {
-    const m = new THREE.Vector3((z() - 0.5) * 0.95, 0.25 + z() * 0.65, (z() < 0.5 ? -1 : 1) * (0.18 + z() * 0.14));
-    const p = new THREE.PlaneGeometry(0.55 + z() * 0.3, 0.55 + z() * 0.3);
-    p.rotateX(z() * 3); p.rotateY(z() * 3); p.translate(m.x, m.y, m.z);
-    const n = p.attributes.normal; for (let i = 0; i < n.count; i++) { const d = new THREE.Vector3(m.x, m.y * 0.6 + 0.4, m.z).normalize(); n.setXYZ(i, d.x, d.y, d.z); }
+  for (let b = 0; b < 40; b++) {
+    const art = b % 5; // 0–1 Seite vorn, 2–3 Seite hinten, 4 Deckel
+    const seite = art < 2 ? 1 : art < 4 ? -1 : 0;
+    const m = seite ? new THREE.Vector3((z() - 0.5) * 1.0, 0.12 + z() * 0.72, seite * (0.2 + z() * 0.08))
+      : new THREE.Vector3((z() - 0.5) * 0.98, 0.84 + z() * 0.1, (z() - 0.5) * 0.36);
+    const p = new THREE.PlaneGeometry(0.42 + z() * 0.2, 0.4 + z() * 0.18);
+    if (seite) { p.rotateY(seite < 0 ? Math.PI : 0); p.rotateX((z() - 0.5) * 0.7); p.rotateZ(z() * 6.28); }
+    else { p.rotateX(-Math.PI / 2 + (z() - 0.5) * 0.8); p.rotateY(z() * 6.28); }
+    p.translate(m.x, m.y, m.z);
+    const d = seite ? new THREE.Vector3(m.x * 0.25, 0.45, seite).normalize() : new THREE.Vector3(m.x * 0.2, 1, m.z * 0.6).normalize();
+    const n = p.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, d.x, d.y, d.z);
     teile.push(p);
   }
   return mergeGeometries(teile)!;
@@ -106,6 +154,8 @@ export class Rasen {
   private hecken: THREE.InstancedMesh;
   private blumen: THREE.InstancedMesh;
   private heckenKern: THREE.InstancedMesh;
+  private streu: THREE.InstancedMesh;
+  private baumRaster = new Map<number, number[]>();
   private letzt = { bx: 1e9, by: 1e9, sx: 1e9, sy: 1e9 };
   private wind = { value: 0 };
 
@@ -113,7 +163,12 @@ export class Rasen {
     private klasse: (x: number, y: number) => number,
     private hoehe: (x: number, y: number) => number,
     private handy: boolean,
+    /** Flächen ohne Sträucher/Büschel (Wall-Treppen) */
+    private frei: (x: number, y: number) => boolean = () => false,
+    /** Baumstandorte (Daten x, y) für die Laubstreu */
+    baeume: ([number, number] | [number, number, number])[] = [],
   ) {
+    for (const b of baeume) { const k = Math.floor(b[0] / 16) * 100003 + Math.floor(b[1] / 16); (this.baumRaster.get(k) ?? this.baumRaster.set(k, []).get(k)!).push(b[0], b[1]); }
     const bm = new THREE.MeshStandardMaterial({ map: halmTextur(), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.95, color: 0xc2cf7c });
     bm.onBeforeCompile = (sh) => {
       sh.uniforms.uWind = this.wind;
@@ -129,12 +184,20 @@ export class Rasen {
     this.straeucher = new THREE.InstancedMesh(strauchForm(), sm, handy ? 260 : 900);
     this.straeucher.count = 0; this.straeucher.castShadow = !handy; this.straeucher.receiveShadow = true; this.straeucher.frustumCulled = false;
     // Hecken am Rand zu Straße/Gehweg/Parkplatz, Blumenbeete in Nestern (13.12., Parks weiter)
-    const hm = new THREE.MeshStandardMaterial({ map: laubTextur(), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.95, color: 0x55702f });
+    const hm = new THREE.MeshStandardMaterial({ map: heckenTextur(), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.95, color: 0xb8c8a0 });
+    // Schattenseite war fast schwarz (13.12.): wie bei den Kisten tagsüber aus der eigenen Farbe aufhellen, nachts kaum
+    hm.onBeforeCompile = (sh) => {
+      sh.uniforms.uHell = KISTEN_HELL;
+      sh.fragmentShader = `uniform float uHell;
+${sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+  totalEmissiveRadiance += diffuseColor.rgb * uHell * 0.7;`)}`;
+    };
+    hm.customProgramCacheKey = () => 'heckenhell';
     this.hecken = new THREE.InstancedMesh(heckenForm(), hm, handy ? 160 : 600);
     this.hecken.count = 0; this.hecken.castShadow = !handy; this.hecken.receiveShadow = true; this.hecken.frustumCulled = false;
     // dichter dunkler Kern, damit man nicht durch die Hecke sieht (Laubkarten allein wirkten löchrig, Seitenflächen leuchteten hell)
-    const kern = new THREE.BoxGeometry(0.96, 0.82, 0.42); kern.translate(0, 0.43, 0);
-    this.heckenKern = new THREE.InstancedMesh(kern, new THREE.MeshStandardMaterial({ color: 0x2f4220, roughness: 1 }), handy ? 160 : 600);
+    const kern = new THREE.BoxGeometry(0.98, 0.8, 0.4); kern.translate(0, 0.42, 0);
+    this.heckenKern = new THREE.InstancedMesh(kern, new THREE.MeshStandardMaterial({ color: 0x34492a, roughness: 1 }), handy ? 160 : 600);
     this.heckenKern.count = 0; this.heckenKern.receiveShadow = true; this.heckenKern.frustumCulled = false; this.heckenKern.instanceMatrix = this.hecken.instanceMatrix;
     const blm = new THREE.MeshStandardMaterial({ map: bluetenTextur(), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.9 });
     // Beetfarbe nur auf die hellen Blüten, Stängel bleiben grün (map_fragment läuft vor color_fragment)
@@ -149,8 +212,13 @@ export class Rasen {
     this.blumen.count = 0; this.blumen.receiveShadow = true; this.blumen.frustumCulled = false;
     // Instanzfarben gleich anlegen: sonst entsteht beim ersten setColorAt ein neues Programm (USE_INSTANCING_COLOR) –
     // das Vorab-Übersetzen am Ladebildschirm kannte es nicht, Ruckler beim Landen (13.12.)
-    for (const im of [this.bueschel, this.straeucher, this.hecken, this.blumen]) im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(im.instanceMatrix.count * 3).fill(1), 3);
-    this.gruppe.add(this.bueschel, this.straeucher, this.heckenKern, this.hecken, this.blumen);
+    // Laubstreu: flache Flecken knapp über dem Boden, Tiefenversatz gegen Flimmern, kein Schattenwurf
+    const stm = new THREE.MeshStandardMaterial({ map: streuTextur(), alphaTest: 0.5, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const sf = new THREE.PlaneGeometry(1, 1); sf.rotateX(-Math.PI / 2);
+    this.streu = new THREE.InstancedMesh(sf, stm, handy ? 300 : 1200);
+    this.streu.count = 0; this.streu.receiveShadow = true; this.streu.frustumCulled = false;
+    for (const im of [this.bueschel, this.straeucher, this.hecken, this.blumen, this.streu]) im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(im.instanceMatrix.count * 3).fill(1), 3);
+    this.gruppe.add(this.streu, this.bueschel, this.straeucher, this.heckenKern, this.hecken, this.blumen);
   }
 
   /** Wind (jedes Bild) */
@@ -159,7 +227,34 @@ export class Rasen {
   aktualisieren(x: number, y: number) {
     const { letzt } = this;
     if (Math.hypot(x - letzt.bx, y - letzt.by) > 5) { if (this.bueschelSetzen(x, y)) { letzt.bx = x; letzt.by = y; } }
-    if (Math.hypot(x - letzt.sx, y - letzt.sy) > 15) { if (this.straeucherSetzen(x, y) && this.heckenBlumenSetzen(x, y)) { letzt.sx = x; letzt.sy = y; } }
+    if (Math.hypot(x - letzt.sx, y - letzt.sy) > 15) { if (this.straeucherSetzen(x, y) && this.heckenBlumenSetzen(x, y) && this.streuSetzen(x, y)) { letzt.sx = x; letzt.sy = y; } }
+  }
+
+  /** Laubstreu: je Baum im Rasen 3–5 Flecken 1,4–2,6 m unter der Krone (bis 3,2 m vom Stamm) */
+  private streuSetzen(x: number, y: number): boolean {
+    const R = this.handy ? 40 : 75, max = this.streu.instanceMatrix.count;
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), sk = new THREE.Vector3(), farbe = new THREE.Color();
+    let n = 0, karteFehlt = false;
+    for (let gy = Math.floor((y - R) / 16); gy <= Math.floor((y + R) / 16); gy++) for (let gx = Math.floor((x - R) / 16); gx <= Math.floor((x + R) / 16); gx++) {
+      const l = this.baumRaster.get(gx * 100003 + gy); if (!l) continue;
+      for (let b = 0; b < l.length && n < max; b += 2) {
+        const bx = l[b], by = l[b + 1]; if (Math.hypot(bx - x, by - y) > R) continue;
+        const zahl = 3 + Math.floor(h2(bx * 7, by * 3) * 3);
+        for (let k = 0; k < zahl && n < max; k++) {
+          const w = h2(bx + k * 13, by - k * 7) * 6.283, r = 0.3 + h2(bx * 3 + k, by * 5 - k) * 2.0;
+          const px = bx + Math.cos(w) * r, py = by + Math.sin(w) * r;
+          const kl = this.klasse(px, py); if (kl < 0) { karteFehlt = true; continue; } if (!GRAS(kl) || this.frei(px, py)) continue;
+          const gr = 1.8 + h2(px * 11, py * 13) * 1.4;
+          p.set(px, this.hoehe(px, py) + 0.025, -py); q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, h2(py, px) * 6.28); sk.set(gr * (0.7 + h2(py, px * 3) * 0.6), 1, gr * (0.6 + h2(px, py * 3) * 0.6));
+          this.streu.setMatrixAt(n, m.compose(p, q, sk));
+          const t = 0.72 + h2(px * 5, py * 7) * 0.3; this.streu.setColorAt(n, farbe.setRGB(t * 0.86, t * 0.8, t * 0.72));
+          n++;
+        }
+      }
+    }
+    this.streu.count = n;
+    this.streu.instanceMatrix.needsUpdate = true; if (this.streu.instanceColor) this.streu.instanceColor.needsUpdate = true;
+    return !karteFehlt || n > 0;
   }
 
   private bueschelSetzen(x: number, y: number): boolean {
@@ -204,7 +299,7 @@ export class Rasen {
         if (!GRAS(this.klasse(px + ax * 1.2, py + ay * 1.2))) zuNah = true;
         else if (!GRAS(this.klasse(px + ax * 3, py + ay * 3))) rand = true;
       }
-      if (zuNah) continue;
+      if (zuNah || this.frei(px, py)) continue;
       const nest = glatt(px, py, 14);
       const chance = rand ? 0.45 : nest > 0.68 ? 0.6 : 0.03;
       if (h2(i * 17, j * 31) > chance) continue;
