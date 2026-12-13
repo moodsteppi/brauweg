@@ -145,7 +145,7 @@ const [gel, grundPuffer, baeume, strassen, orte, stufen] = await Promise.all([
   fetch('welt/orte.json').then((r) => r.json() as Promise<Ort[]>),
   fetch('welt/stufen.json').then((r) => (r.ok ? (r.json() as Promise<Stufe[]>) : []), () => []),
 ]);
-const { welt, haeuser, hoehe: weltHoehe, tonnen } = weltAus(grundPuffer, gel, stufen, strassen);
+const { welt, haeuser, hoehe: weltHoehe, draussen: gelaendeHoehe, tonnen } = weltAus(grundPuffer, gel, stufen, strassen);
 const stadt = new Stadt(gel, { radius: stufe.radius, fein: stufe.fein, schatten: true });
 szene.add(stadt.gruppe);
 // Sommer mit Laub als Standard (Robin 10.12.); ?winter für kahle Bäume wie auf den Dezember-Fotos
@@ -158,7 +158,7 @@ const rasen = new Rasen((x, y) => stadt.klasseBei(x, y), weltHoehe, HANDY, trepp
 szene.add(rasen.gruppe);
 // Feuer, Rauchsäulen, Bodennebel (stimmung.ts von Codex, 12.12. Nacht): Feuertonnen in den Straßen, brennende Wracks nach Explosionen.
 // Vor dem Vorab-Übersetzen dabei, weil die Punktlichter (PC 4, Handy 2) in jeden Programmschlüssel eingehen
-treppenBauen(szene, gel, weltHoehe); // Treppen am Stadtwall
+treppenBauen(szene, gel, gelaendeHoehe); // Treppen am Stadtwall (Stufen auf dem reinen Gelände; begehbar über weltHoehe)
 const stimmung = new Stimmung(HANDY);
 stimmung.hoehe = (x, z) => weltHoehe(x, -z);
 szene.add(stimmung.gruppe);

@@ -1,8 +1,9 @@
 // Übernommen aus der Werkstatt (entwuerfe/pc-spiel/spiel/src/client/treppen.ts) per werkzeug/nach_broweg.py – dort ändern, nicht hier.
 // Treppen am Stadtwall (OSM highway=steps, gebacken in gelaende.json): Sandsteinstufen auf der Böschung, je ~16 cm Steigung.
-// Nur Bild – begehbar ist die Böschung darunter (Stufenoberkante liegt höchstens eine Steigung über dem Boden).
+// Stufen aus gemeinsam/wallstufen.ts; seit 13.12. auch begehbar (weltLaden.ts) – hoehe hier ist die reine Geländehöhe.
 import * as THREE from 'three';
 import type { Gelaende } from '../../../raid-kern/src/welt.ts';
+import { wallStufen, type WallStufe } from '../../../raid-kern/src/wallstufen.ts';
 
 /** Liegt (x, y) auf einer Treppe oder bis `rand` m daneben? Für Sträucher/Büschel, die sonst die Stufen zuwachsen (13.12.) */
 export function treppenNaehe(gel: Gelaende, rand: number): (x: number, y: number) => boolean {
@@ -26,31 +27,19 @@ export function treppenNaehe(gel: Gelaende, rand: number): (x: number, y: number
 /** Wangenbreite und wie weit sie über die Stufe ragt; Handlaufhöhe über der Wange */
 const WANGE = 0.22, WANGE_UEBER = 0.14, HANDLAUF = 0.9;
 
+/** hoehe = reine Geländehöhe (weltAus().draussen ohne Stufen) */
 export function treppenBauen(szene: THREE.Scene, gel: Gelaende, hoehe: (x: number, y: number) => number) {
-  const stufen: { x: number; y: number; dx: number; dy: number; lauf: number; oben: number; unten: number; b: number }[] = [];
+  const stufen: WallStufe[] = [];
   /** Geländerpfosten (Datenlage + Fuß-Höhe) je Treppe und Seite, der Reihe nach – Handlauf verbindet benachbarte (13.12.) */
   const pfostenReihen: { x: number; y: number; h: number }[][] = [];
-  for (const t of gel.treppen ?? []) {
-    // Linienzug in gleich lange Stücke; Stufenzahl nach dem Höhenunterschied
-    const p = t.p; let L = 0; const seg: number[] = [];
-    for (let i = 1; i < p.length; i++) { const l = Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); seg.push(l); L += l; }
-    if (L < 1) continue;
-    const bei = (s: number) => { for (let i = 0; i < seg.length; i++) { if (s <= seg[i] || i === seg.length - 1) { const f = Math.min(1, s / (seg[i] || 1)); return { x: p[i][0] + (p[i + 1][0] - p[i][0]) * f, y: p[i][1] + (p[i + 1][1] - p[i][1]) * f, dx: (p[i + 1][0] - p[i][0]) / (seg[i] || 1), dy: (p[i + 1][1] - p[i][1]) / (seg[i] || 1) }; } s -= seg[i]; } return { x: p[0][0], y: p[0][1], dx: 1, dy: 0 }; };
-    const dh = Math.abs(hoehe(p[p.length - 1][0], p[p.length - 1][1]) - hoehe(p[0][0], p[0][1]));
-    if (dh < 1) continue; // Treppen, die nicht über unsere Böschung führen (Wall dort flach gebacken), weglassen
-    // fein genug, dass jede Stufe dem Hangprofil folgt (Böschung ist nicht linear): ≤ 16 cm Steigung UND ≤ 40 cm Auftritt
-    const n = Math.max(3, Math.min(120, Math.round(Math.max(dh / 0.16, L / 0.4))));
-    const lauf = L / n;
+  for (const reihe of wallStufen(gel, hoehe)) {
     const links: { x: number; y: number; h: number }[] = [], rechts: { x: number; y: number; h: number }[] = [];
-    for (let k = 0; k < n; k++) {
-      const a = bei(k * lauf), m = bei((k + 0.5) * lauf), e = bei((k + 1) * lauf);
-      const ha = hoehe(a.x, a.y), he = hoehe(e.x, e.y);
-      const s = { x: m.x, y: m.y, dx: m.dx, dy: m.dy, lauf, oben: Math.max(ha, he) + 0.03, unten: Math.min(ha, he) - 0.12, b: t.b };
+    for (const s of reihe) {
       stufen.push(s);
       // Pfosten auf den Wangen: am Anfang, alle 4 Stufen und an der letzten
-      if (k % 4 === 0 || k === n - 1) for (const [seite, reihe] of [[1, links], [-1, rechts]] as const) {
-        const o = (t.b / 2 + WANGE / 2) * seite;
-        reihe.push({ x: m.x - m.dy * o, y: m.y + m.dx * o, h: s.oben + WANGE_UEBER });
+      if (s.k % 4 === 0 || s.k === s.n - 1) for (const [seite, liste] of [[1, links], [-1, rechts]] as const) {
+        const o = (s.b / 2 + WANGE / 2) * seite;
+        liste.push({ x: s.x - s.dy * o, y: s.y + s.dx * o, h: s.oben + WANGE_UEBER });
       }
     }
     pfostenReihen.push(links, rechts);
