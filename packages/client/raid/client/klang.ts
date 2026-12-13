@@ -114,6 +114,12 @@ export const klang = {
     setTimeout(() => { const b = ausgang(0.45); if (b) ton(b, 0.3, 660, 440, 'square', 0.12); }, 200);
   },
   kofferFaellt() { const a = ausgang(0.5); if (a) { knall(a, 0.25, 400, 3); ton(a, 0.2, 120, 70, 'sine', 0.5); } },
+  /** Kiste aufklappen: kurzes Knarzen (Scharnier), dann dumpfer Holzschlag des Deckels */
+  kiste(abstand = 0) {
+    const a = ausgang(nachAbstand(abstand, 20) * 0.55); if (!a) return;
+    ton(a, 0.16, 260, 380, 'sawtooth', 0.12);
+    setTimeout(() => { const b = ausgang(nachAbstand(abstand, 20) * 0.55); if (b) { knall(b, 0.14, 500, 2.5); ton(b, 0.12, 140, 90, 'sine', 0.5); } }, 230);
+  },
   aufheben() { const a = ausgang(0.35); if (a) { ton(a, 0.08, 900, 1300, 'triangle', 0.5); } },
   klick() { const a = ausgang(0.4); if (a) knall(a, 0.03, 5000, 8); },
   /** Autotür (einsteigen/aussteigen) */

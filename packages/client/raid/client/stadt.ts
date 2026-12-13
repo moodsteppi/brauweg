@@ -716,16 +716,18 @@ reflectedLight.indirectDiffuse *= vec3(${INNEN_HIMMEL}); reflectedLight.indirect
 // ---------------------------------------------------------------------------
 // Boden: Luftbild aus der Ferne, nah Asphalt, Pflaster, Gehwegplatten, Gras nach der Bodenkarte
 // ---------------------------------------------------------------------------
+/** Nässe der Fahrbahn 0..1 (nachts: Pfützen glänzen im Mond- und Feuerlicht) – haupt.ts setzt es aus dem Nachtanteil */
+export const BODEN_NASS = { value: 0 };
 function bodenMaterial(luft: THREE.Texture, karte: THREE.Texture) {
   const m = new THREE.MeshStandardMaterial({ map: luft, roughness: 0.95, metalness: 0 });
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uKarte = { value: karte };
+    sh.uniforms.uKarte = { value: karte }; sh.uniforms.uNass = BODEN_NASS;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWelt;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWelt = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-uniform sampler2D uKarte; varying vec3 vWelt;
+uniform sampler2D uKarte; uniform float uNass; varying vec3 vWelt;
 float h21(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 float rauschen(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
   return mix(mix(h21(i), h21(i+vec2(1,0)), f.x), mix(h21(i+vec2(0,1)), h21(i+vec2(1,1)), f.x), f.y); }
@@ -777,6 +779,12 @@ float bodenRau = 0.95, bodenAnteil = 0.0;
     d = vec3(0.16, 0.16, 0.17) * (0.8 + 0.4 * fbm(w * 3.0)) + 0.03 * h21(floor(w * 40.0));
     if (klasse == 7.0) d = mix(d, vec3(0.8), step(abs(fract(w.x / 2.6) - 0.5), 0.03) * step(fract(w.y / 5.0), 0.9));
     anteil = 0.86; rau = 0.85;
+    // nass (13.12., Nachtstimmung): dunkler, in Pfützen fast spiegelnd
+    if (uNass > 0.0) {
+      float pf = smoothstep(0.52, 0.68, fbm(w * 0.21 + 3.7));
+      d *= 1.0 - uNass * (0.18 + 0.3 * pf);
+      rau = mix(rau, mix(0.42, 0.06, pf), uNass);
+    }
   } else if (klasse == 2.0) { // Gehwegplatten 40 x 40
     vec2 p = w / 0.4; vec2 f = fract(p);
     float fuge = step(min(f.x, f.y), 0.05);

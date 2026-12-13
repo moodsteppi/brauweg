@@ -16,6 +16,8 @@ export interface Eingabe extends Absicht {
   /** Fadenkreuz-Strahl (nur Menschen, beim Zielen/Schießen): Höhe über den Füßen an der Figur in m und Steigung je m waagerecht – für Kopftreffer */
   zielA?: number; zielS?: number;
   nutzen?: boolean; wechseln?: boolean; nachladen?: boolean; heilen?: boolean;
+  /** Hotbar-Platz (13.12.), solange gedrückt: 1 Nahkampf, 2 Fernwaffe, 3 Verband, 4 Erste Hilfe, 5 Bretter */
+  platz?: number;
   /** Versteck: alles aus dem Lager holen */
   lager?: boolean;
   /** Versteck-Ausbau Nr. (1-basiert), solange die Taste gedrückt ist */
