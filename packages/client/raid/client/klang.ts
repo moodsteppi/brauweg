@@ -16,6 +16,9 @@ export function klangStarten() {
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
 }
 for (const e of ['pointerdown', 'keydown', 'touchstart']) addEventListener(e, klangStarten, { once: false, passive: true });
+// 13.12.: Kontext und Rauschpuffer schon beim Laden anlegen (startet „suspended“, die erste Eingabe setzt nur fort) – das Anlegen
+// kostete sonst beim ersten Klick im Spiel ~55 ms (Ruckler direkt nach dem Ladebildschirm, wenn man die Maus fängt)
+try { klangStarten(); } catch { ctx = null; }
 
 /** lauter in der Nähe; pan -1 links … 1 rechts */
 function ausgang(laut: number, pan = 0): AudioNode | null {

@@ -197,7 +197,9 @@ ${sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissi
     this.hecken.count = 0; this.hecken.castShadow = !handy; this.hecken.receiveShadow = true; this.hecken.frustumCulled = false;
     // dichter dunkler Kern, damit man nicht durch die Hecke sieht (Laubkarten allein wirkten löchrig, Seitenflächen leuchteten hell)
     const kern = new THREE.BoxGeometry(0.98, 0.8, 0.4); kern.translate(0, 0.42, 0);
-    this.heckenKern = new THREE.InstancedMesh(kern, new THREE.MeshStandardMaterial({ color: 0x34492a, roughness: 1 }), handy ? 160 : 600);
+    const km = new THREE.MeshStandardMaterial({ color: 0x34492a, roughness: 1 });
+    km.onBeforeCompile = hm.onBeforeCompile; km.customProgramCacheKey = () => 'heckenkern'; // gleiche Aufhellung, sonst dunkler Streifen unten
+    this.heckenKern = new THREE.InstancedMesh(kern, km, handy ? 160 : 600);
     this.heckenKern.count = 0; this.heckenKern.receiveShadow = true; this.heckenKern.frustumCulled = false; this.heckenKern.instanceMatrix = this.hecken.instanceMatrix;
     const blm = new THREE.MeshStandardMaterial({ map: bluetenTextur(), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.9 });
     // Beetfarbe nur auf die hellen Blüten, Stängel bleiben grün (map_fragment läuft vor color_fragment)
