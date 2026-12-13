@@ -27,7 +27,7 @@ import { Baeume } from './baeume.ts';
 import { Rasen } from './rasen.ts';
 import { Stimmung } from './stimmung.ts';
 import { feuertonnenSetzen } from './feuerstellen.ts';
-import { treppenBauen } from './treppen.ts';
+import { treppenBauen, treppenNaehe } from './treppen.ts';
 import { Kisten, KISTEN_HELL } from './kisten.ts';
 import { Raeder } from './raeder.ts';
 import { Eingabe as EingabeGeraet, type Steuerung } from './eingabe.ts';
@@ -141,7 +141,7 @@ szene.add(raeder.gruppe);
 const baumbild = new Baeume(baeume, weltHoehe, true, HANDY ? 55 : 110, stufe.radius, params.has('winter'));
 szene.add(baumbild.gruppe);
 // Grasbüschel und Sträucher in den Grünflächen (Robin 12.12. „Parks sehr low“)
-const rasen = new Rasen((x, y) => stadt.klasseBei(x, y), weltHoehe, HANDY);
+const rasen = new Rasen((x, y) => stadt.klasseBei(x, y), weltHoehe, HANDY, treppenNaehe(gel, 1.4), baeume);
 szene.add(rasen.gruppe);
 // Feuer, Rauchsäulen, Bodennebel (stimmung.ts von Codex, 12.12. Nacht): Feuertonnen in den Straßen, brennende Wracks nach Explosionen.
 // Vor dem Vorab-Übersetzen dabei, weil die Punktlichter (PC 4, Handy 2) in jeden Programmschlüssel eingehen
@@ -768,7 +768,7 @@ function ladenPruefen(dt: number) {
   ladeZeit += dt;
   // erster Durchlauf: Szene steht (alle Lichter da) → Fassaden-Programme parallel übersetzen
   // erst wenn Kacheln + Figur da sind (oder nach 20 s): dann übersetzt compileAsync alles, was in der Szene ist, im Hintergrund
-  if (!shaderGestartet && ((stadt.ladend === 0 && stadt.geladen > 0 && figur.geladen) || ladeZeit > 20)) { shaderGestartet = true; const t = performance.now(); stadt.vorbereiten(renderer, kamera, szene).then(() => { shaderFertig = true; console.info('Fassaden-Shader bereit nach', Math.round(performance.now() - t), 'ms'); }); }
+  if (!shaderGestartet && ((stadt.ladend === 0 && stadt.geladen > 0 && figur.geladen && zombies.geladen) || ladeZeit > 20)) { shaderGestartet = true; const t = performance.now(); stadt.vorbereiten(renderer, kamera, szene).then(() => { shaderFertig = true; console.info('Fassaden-Shader bereit nach', Math.round(performance.now() - t), 'ms'); }); }
   const ruhig = stadt.ladend === 0 && stadt.geladen > 0 && figur.geladen && shaderFertig;
   ladeRuhig = ruhig ? ladeRuhig + dt : 0;
   const n = stadt.geladen, offen = stadt.ladend;
@@ -780,6 +780,24 @@ function ladenPruefen(dt: number) {
     const l = document.getElementById('laden'); if (l) { l.classList.add('weg'); setTimeout(() => l.remove(), 800); }
   }
 }
+// 13.12.: leere Instanznetze (count 0) zeichnete Three trotzdem, auch im Schattenpass – am Markt (Handy) ~55 von 215 Aufrufen.
+// Vor jedem Bild ausblenden; nur selbst Ausgeblendete werden wieder eingeblendet (eigenes visible=false der Module bleibt unberührt).
+const instanzNetze: THREE.InstancedMesh[] = [];
+let leerVersteckt = new Set<THREE.InstancedMesh>(), instanzSuche = 0;
+function leereAusblenden(dt: number) {
+  if (params.has('alleinst')) return; // Vergleich in Proben
+  instanzSuche -= dt;
+  if (instanzSuche <= 0) {
+    instanzSuche = 2; instanzNetze.length = 0;
+    szene.traverse((o) => { if ((o as THREE.InstancedMesh).isInstancedMesh) instanzNetze.push(o as THREE.InstancedMesh); });
+    const noch = new Set(instanzNetze); leerVersteckt = new Set([...leerVersteckt].filter((n) => noch.has(n)));
+  }
+  for (const n of instanzNetze) {
+    if (n.count === 0) { if (n.visible) { n.visible = false; leerVersteckt.add(n); } }
+    else if (leerVersteckt.has(n)) { n.visible = true; leerVersteckt.delete(n); }
+  }
+}
+
 function bild(dt: number) {
   const animDt = trefferStopp > 0 ? 0 : dt;
   trefferStopp = Math.max(0, trefferStopp - dt);
@@ -861,6 +879,7 @@ function bild(dt: number) {
   if (kachelZeit <= 0) { stadt.aktualisieren(kamera.position.x, -kamera.position.z); stadt.schilderLicht(); baumbild.aktualisieren(kamera.position.x, -kamera.position.z); rasen.aktualisieren(kamera.position.x, -kamera.position.z); raeder.aktualisieren(kamera.position.x, -kamera.position.z); kachelZeit = 0.25; ortAnzeige.textContent = namen.bei(ich.x, ich.y); }
   kamera.updateMatrixWorld(); andere.schilderOrdnen(kamera, innerHeight, dt);
   // solange die Fassaden-Programme im Hintergrund übersetzt werden, nicht zeichnen – der erste Zeichenaufruf würde sonst darauf warten
+  leereAusblenden(dt);
   if (!shaderFertig && !params.has('aufnahme') && !ladeFertig) { /* Ladebildschirm deckt ab */ }
   else if (verdeckung) verdeckung.zeichnen(); else renderer.render(szene, kamera);
   if (!ladeFertig) ladenPruefen(dt);

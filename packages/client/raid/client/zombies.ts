@@ -54,7 +54,9 @@ export class Zombies {
   private toene = new Map<string, Map<THREE.Material, THREE.Material>>();
   private axt: THREE.Object3D | null = null;
   private verlauf: Stand[] = [];
-  geladen = false;
+  /** Modell und Axt da (13.12.: die Axt kam sonst erst mit dem ersten Axtmann, ihr Programm übersetzte dann im Spiel – 200 ms) */
+  get geladen() { return this.modellDa && this.axtDa; }
+  private modellDa = false; private axtDa = false;
 
   constructor() {
     const g = new THREE.CapsuleGeometry(0.25, 1.2, 4, 8); g.translate(0, 0.85, 0);
@@ -81,8 +83,8 @@ export class Zombies {
       }).catch(() => { /* ohne: Axtmann schlägt wie die anderen */ });
       // vorhandene Platzhalter ersetzen
       for (const [id, u] of this.liste) { this.gruppe.remove(u.obj); this.liste.delete(id); }
-      this.geladen = true;
-    }).catch((e) => { console.error('Zombie-Modell', e); this.geladen = true; });
+      this.modellDa = true;
+    }).catch((e) => { console.error('Zombie-Modell', e); this.modellDa = true; });
     // Axt für den Axtmann (Tripo, 12.12.): längste Achse nach z, Stielende = Griff, 0,95 m lang
     new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('modelle/zombie_axt.glb').then((g) => {
       const m = g.scene, h = new THREE.Group();
@@ -94,7 +96,10 @@ export class Zombies {
       m.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = true; });
       this.axt = h;
       for (const u of this.liste.values()) if (u.art === 2) this.axtAnhaengen(u);
-    }).catch(() => { /* ohne Axt: Axtmann nur dunkler */ });
+      // unsichtbare Vorlage in der Szene: das Vorwärmen am Ladebildschirm schaltet Verstecktes kurz sichtbar und übersetzt sie mit
+      const vorlage = h.clone(); vorlage.visible = false; vorlage.position.set(0, -500, 0); this.gruppe.add(vorlage);
+      this.axtDa = true;
+    }).catch(() => { this.axtDa = true; /* ohne Axt: Axtmann nur dunkler */ });
   }
 
   /** Axt an den rechten Handknochen; die Knochen erben die Modellskalierung, daher hier gegenrechnen */
