@@ -115,7 +115,8 @@ function ladeSchritt(anteil: number, text: string) {
 }
 {
   const tipps = ['Tipp: Die Ausgänge öffnen erst in der letzten Nacht – grüner Kreis auf der Karte.', 'Tipp: Kopfschüsse machen doppelten Schaden.',
-    'Tipp: Der Koloss ist langsam, aber hält ein ganzes Magazin aus – lieber ausweichen.', 'Tipp: Mit H heilen, mit R nachladen, mit Q die Waffe wechseln.',
+    'Tipp: Der Koloss ist langsam, aber hält ein ganzes Magazin aus – lieber ausweichen.', 'Tipp: Mit H heilen, mit R nachladen, mit Q die Waffe wechseln.', 'Tipp: Beute steckt in Kisten – E gedrückt halten, bis der Deckel aufspringt.',
+    'Tipp: Mit 1–5 wählst du direkt einen Platz der Leiste unten: Nahkampf, Waffe, Verband, Erste Hilfe, Bretter.', 'Tipp: Grüne Munitionskisten haben eine Waffe drin, beschlagene Truhen etwas Wertvolles.',
     'Tipp: Im Versteck sind deine Sachen sicher – Barrikaden halten Zombies auf.', 'Tipp: Den Link aus der Adresszeile teilen holt Freunde in dein Team.'];
   const t = document.getElementById('laden-tipp'); if (t) t.textContent = tipps[Math.floor(Math.random() * tipps.length)];
 }
@@ -281,7 +282,15 @@ const hotbarPlaetze = [1, 2, 3, 4, 5].map((nr) => {
   return { d, img: d.querySelector('img')!, leer: d.querySelector<HTMLElement>('.leer')!, zahl: d.querySelector<HTMLElement>('.zahl')!, lauf: d.querySelector<HTMLElement>('.lauf')!, art: '' as string, stand: -1 };
 });
 const hotbarName = document.createElement('div'); hotbarName.className = 'name'; hotbarEl.appendChild(hotbarName);
+let hotbarAlt: number[] | null = null;
 function hotbarZeigen(i: InventarSicht) {
+  // Wert je Platz zum Vergleich (Waffe gewechselt durch Aufheben, mehr Munition, mehr Verbände …)
+  const werte = [ARTEN.indexOf(i.nah), (i.fern ? ARTEN.indexOf(i.fern) * 1000 : 0) + i.reserve + i.magazin, i.verband, i.medkit, i.bretter];
+  if (hotbarAlt) werte.forEach((w, k) => {
+    const mehr = k === 0 || k === 1 ? w !== hotbarAlt![k] && (k === 0 ? i.nah !== 'faust' : w > hotbarAlt![k]) : w > hotbarAlt![k];
+    if (mehr) { const d = hotbarPlaetze[k].d; d.classList.remove('neu'); void d.offsetWidth; d.classList.add('neu'); }
+  });
+  hotbarAlt = werte;
   const inhalt: [Art | null, string, boolean][] = [
     [i.nah, '', i.hand !== 1 || !i.fern],
     [i.fern, i.fern ? `${i.magazin}<small>/${i.reserve}</small>` : '', i.hand === 1 && !!i.fern],
@@ -624,7 +633,7 @@ Object.assign(window, {
       kamFrei = { x, y, z: weltHoehe(x, y) + h, zx, zy, zz: weltHoehe(zx, zy) + zh, fov };
     },
     kamera_aus: () => { kamFrei = null; },
-    dinge, kisten, effekte, rundebild, versteck, renderer,
+    dinge, kisten, effekte, rundebild, versteck, renderer, weltHoehe,
     /** offline: Rundenuhr stellen (Sekunden seit Start) */
     zeit: (t: number) => { if (sitzung instanceof OfflineSitzung && sitzung.raum.runde) sitzung.raum.runde.zeit = t; },
     /** offline: Gegenstand direkt ins Inventar */
@@ -841,6 +850,9 @@ function bild(dt: number) {
     const v = new THREE.Vector3(0, 0, -8).applyQuaternion(kamera.quaternion).add(kamera.position);
     explosionen.explosion(v, 0.4);
     setTimeout(() => explosionen.leeren(), 1500);
+    // 13.12.: runde Treffer-/Staubpunkte und Kisten-Schein ebenso (neue Programme beim ersten Treffer bzw. ersten Öffnen)
+    effekte.treffer(v.x, -v.z, v.y, 0x9a8a6c, 4);
+    kisten.vorwaermen(v);
   }
   kachelZeit -= dt;
   if (kachelZeit <= 0) { stadt.aktualisieren(kamera.position.x, -kamera.position.z); stadt.schilderLicht(); baumbild.aktualisieren(kamera.position.x, -kamera.position.z); rasen.aktualisieren(kamera.position.x, -kamera.position.z); raeder.aktualisieren(kamera.position.x, -kamera.position.z); kachelZeit = 0.25; ortAnzeige.textContent = namen.bei(ich.x, ich.y); }

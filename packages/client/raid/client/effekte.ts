@@ -50,6 +50,14 @@ let blitzNr = 0;
 /** Flammenzunge: kurzer Kegel in Schussrichtung (additiv), Spitze vorn */
 const zungeGeo = new THREE.ConeGeometry(1, 1, 7, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.5);
 const zungeMat = new THREE.MeshBasicMaterial({ color: 0xffb350, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+/** runde, weiche Punktform (13.12.: Staub/Blut waren eckige Quadrate) */
+const rundPunkt = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 32;
+  const g = c.getContext('2d')!, v = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+  v.addColorStop(0, 'rgba(255,255,255,1)'); v.addColorStop(0.5, 'rgba(255,255,255,0.8)'); v.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = v; g.fillRect(0, 0, 32, 32);
+  return new THREE.CanvasTexture(c);
+})();
 const funkenMat = new THREE.PointsMaterial({ color: 0xffd080, size: 0.05, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
 
 /** Einschussloch: dunkler Kern, ausgefranster heller Abplatzer-Rand (Putz), feine Risse – Alpha außen 0 */
@@ -191,7 +199,7 @@ export class Effekte {
       v.set([(Math.random() - 0.5) * 3, Math.random() * 2.5, (Math.random() - 0.5) * 3], i * 3);
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    const p = new THREE.Points(g, new THREE.PointsMaterial({ color: farbe, size: 0.1, transparent: true, opacity: 0.95, depthWrite: false }));
+    const p = new THREE.Points(g, new THREE.PointsMaterial({ color: farbe, size: 0.13, map: rundPunkt, alphaTest: 0.02, transparent: true, opacity: 0.95, depthWrite: false }));
     this.gruppe.add(p);
     this.spritzer.push({ punkte: p, v, rest: 0.5 });
   }

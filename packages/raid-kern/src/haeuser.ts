@@ -30,8 +30,9 @@ export type MoebelArt = 'regal' | 'gondel' | 'kuehl' | 'theke' | 'kasse' | 'tisc
 
 /** Möbelstück als Quader: Mitte (x,y), Richtung der Breite (ux,uy), Breite w, Tiefe t, Höhe h über dem Boden ab z0 */
 export interface Kasten { x: number; y: number; ux: number; uy: number; w: number; t: number; z0: number; h: number; art: MoebelArt; fest: boolean; v: number }
-/** Beuteplatz: Höhe über dem Boden */
-export interface Platz { x: number; y: number; z: number }
+/** Beuteplatz: Höhe über dem Boden. kiste: wo eine Kiste mit dieser Beute steht (13.12.) – Fächer liegen in Schränken/Regalen,
+ *  eine Kiste dort steckte im Möbel; dann steht sie auf dem Boden vor der Front (w = Drehung längs der Front), auf Tischen oben */
+export interface Platz { x: number; y: number; z: number; kiste?: { x: number; y: number; z: number; w: number } }
 export interface Einrichtung { kaesten: Kasten[]; plaetze: Platz[] }
 
 interface Teil { art: MoebelArt; w: number; t: number; h: number; fest?: boolean; plaetze?: number[] }
@@ -174,6 +175,7 @@ export class Haeuser {
     const zufall = zufallAus(h * 7919 + 17);
     const tuer = this.tuerVon(h);
     const kaesten: Kasten[] = [], plaetze: Platz[] = [];
+    const platzMoebel = new Map<Platz, Kasten>();
     let flaeche = 0;
     for (let i = 0, j = n - 1; i < n; j = i++) flaeche += ring[j * 2] * ring[i * 2 + 1] - ring[i * 2] * ring[j * 2 + 1];
     const umlauf = flaeche > 0 ? 1 : -1;
@@ -202,6 +204,7 @@ export class Haeuser {
         // Platz vorn am Möbel, etwas zur Seite gestreut
         const s = (zufall() - 0.5) * teil.w * 0.6;
         plaetze.push({ x: x + ux * s + -uy * 0, y: y + uy * s, z });
+        platzMoebel.set(plaetze[plaetze.length - 1], k);
       }
       return k;
     };
@@ -379,6 +382,25 @@ export class Haeuser {
           kaesten.push(k); gesetzt++; s += br + 0.3;
         }
       }
+    }
+    // 6) Kistenplätze (ohne Zufallszug): oben auf Tischen/Theken, sonst auf dem Boden vor der Möbelfront, frei von anderen Möbeln
+    for (const p of plaetze) {
+      const k = platzMoebel.get(p);
+      if (!k) { p.kiste = { x: p.x, y: p.y, z: p.z, w: 0 }; continue; }
+      const w = Math.atan2(k.uy, k.ux);
+      if (p.z >= k.h - 0.03 && k.t >= 0.45) { p.kiste = { x: p.x, y: p.y, z: p.z, w }; continue; }
+      const px = -k.uy, py = k.ux, ab = k.t / 2 + 0.36;
+      for (const s of [1, -1]) {
+        const x = p.x + px * s * ab, y = p.y + py * s * ab;
+        const stand = ecken({ x, y, ux: k.ux, uy: k.uy, w: 0.6, t: 0.4 });
+        if (!stand.every(([cx, cy]) => drinnen(cx, cy, ring))) continue;
+        if (Math.hypot(x - tuer.x, y - tuer.y) < 1.1) continue;
+        if (kaesten.some((o) => ueberlappt(stand, ecken(o, 0.05)))) continue;
+        // Vorderseite (Kiste lokal +z = Daten (sin w, −cos w)) zeigt vom Möbel weg in den Raum, Deckel-Scharnier zum Möbel
+        p.kiste = { x, y, z: 0, w: s > 0 ? w + Math.PI : w }; break;
+      }
+      // kein Platz davor: niedrige Möbel tragen sie oben, sonst bleibt sie weg (Beute fällt auf den nächsten Platz)
+      if (!p.kiste && k.h <= 1.2 && k.t >= 0.4) p.kiste = { x: p.x, y: p.y, z: k.h, w };
     }
     return { kaesten, plaetze };
   }
