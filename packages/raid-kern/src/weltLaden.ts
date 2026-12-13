@@ -5,6 +5,7 @@ import { Grundrisse } from './kollision.js';
 import { Haeuser } from './haeuser.js';
 import { hoeheVon, type Gelaende } from './welt.js';
 import { stufenHoehe, type Stufe } from './stufen.js';
+import { wallStufenBegehbar } from './wallstufen.js';
 import type { Strasse } from './wegnetz.js';
 import { feuertonnenOrte } from './feuertonnen.js';
 
@@ -16,7 +17,7 @@ export function weltAus(puffer: ArrayBuffer, gel: Gelaende, stufen: Stufe[] = []
   const welt = new Grundrisse(paket, [...haeuser.festeKaesten(),
     ...tonnen.map(([x, y]) => ({ x, y, ux: 1, uy: 0, w: 0.8, t: 0.8, boden: hoeheVon(gel, x, y), h: 0.95 }))]);
   const draussen = (x: number, y: number) => hoeheVon(gel, x, y);
-  const stufe = stufenHoehe(stufen);
+  const stufe = stufenHoehe([...stufen, ...wallStufenBegehbar(gel, draussen)]); // Wall-Treppen begehbar (13.12.)
   const hoehe = (x: number, y: number) => {
     const b = haeuser.bodenBei(x, y);
     if (b === b) return b;

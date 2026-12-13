@@ -10,7 +10,7 @@ export const SPIELGEBIET = [-1000, -500, 1000, 1500] as const;
 
 /** wall: Stadtwall als feine Höhenflecken (werkzeug/wall_backen.py), Dezimeter über dem groben Gelände; mehrere Flecken → Maximum */
 export interface WallFleck { x0: number; y0: number; z: number; nx: number; ny: number; h: number[] }
-/** treppen: Treppen am Wall (nur Bild, die Böschung darunter bleibt begehbar) – Linienzug p, Breite b */
+/** treppen: Treppen am Wall (seit 13.12. begehbar, gemeinsam/wallstufen.ts) – Linienzug p, Breite b */
 export interface Gelaende { e0: number; n0: number; zelle: number; n: number; h: number[]; wall?: WallFleck[]; treppen?: { p: [number, number][]; b: number }[] }
 
 // Flecken je 50-m-Feld vorsortiert (hoeheVon läuft für Hunderte Zombies je Schritt)
