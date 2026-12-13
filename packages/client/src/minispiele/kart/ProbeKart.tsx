@@ -45,7 +45,8 @@ export interface AlleinPlan {
   pokal?: Pokal;
 }
 
-const leererCup = (p: Pokal, n: number): KartCup => ({ name: p.name, strecken: p.strecken, nr: 0, punkte: Array.from({ length: n }, () => 0), rennen: [], zuletzt: Array.from({ length: n }, () => 0) });
+// Die Strecken aus der Folge, nicht aus dem Pokal: Beim Zufallscup sind sie erst beim Start gezogen (pokal.ts).
+const leererCup = (p: Pokal, strecken: readonly string[], n: number): KartCup => ({ name: p.name, strecken, nr: 0, punkte: Array.from({ length: n }, () => 0), rennen: [], zuletzt: Array.from({ length: n }, () => 0) });
 
 export function ProbeKart({ onZurueck, plan }: { onZurueck?: () => void; plan?: AlleinPlan } = {}): React.JSX.Element {
   const folge = plan?.strecken.length ? plan.strecken : PROBE_FOLGE;
@@ -101,7 +102,7 @@ export function ProbeKart({ onZurueck, plan }: { onZurueck?: () => void; plan?: 
     teileSetzen(rennen.current, rennen.current.ich, teile);
     if (pokal && nr === 0) {
       pokalStufe.current = botWahl;
-      setCup(leererCup(pokal, rennen.current.fahrer.length));
+      setCup(leererCup(pokal, folge, rennen.current.fahrer.length));
       setEndstand(null);
     }
     setPhase('rennen');
@@ -126,7 +127,7 @@ export function ProbeKart({ onZurueck, plan }: { onZurueck?: () => void; plan?: 
     setPhase((p) => (p === 'rennen' ? 'ziel' : p));
     if (!pokal) return;
     // Mit `?auto` gibt es kein „Bereit!“, das den Pokal anlegt — dann hier.
-    const cup = cupJetzt ?? leererCup(pokal, rennen.current.fahrer.length);
+    const cup = cupJetzt ?? leererCup(pokal, folge, rennen.current.fahrer.length);
     if (cup.rennen.length > nr) return;
     const pl = plaetze(rennen.current);
     const zuletzt = rennen.current.fahrer.map((_, i) => POKAL_PUNKTE[(pl[i] ?? 8) - 1] ?? 0);

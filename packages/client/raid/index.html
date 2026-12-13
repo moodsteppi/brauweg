@@ -9,7 +9,7 @@
   canvas { display: block; }
   /* Ladebildschirm (12.12., Robin: „aktuell chillt man in der Ansicht“): deckt alles ab, bis die Stadt um einen steht */
   #laden { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
-    background: radial-gradient(ellipse at 50% 40%, #2a3340 0%, #10141a 70%); color: #fff; transition: opacity .6s; }
+    background: radial-gradient(ellipse at 50% 40%, #2a3340 0%, #10141a 70%); color: #fff; }
   #laden.weg { opacity: 0; pointer-events: none; }
   #laden h1 { margin: 0; font-size: 44px; letter-spacing: .06em; font-weight: 800; text-shadow: 0 3px 12px #000; }
   #laden h1 span { color: #e05050; }
@@ -23,6 +23,12 @@
   #ort { position: fixed; left: 16px; top: 12px; font-size: 22px; font-weight: 700; color: #fff; text-shadow: 0 1px 4px #000a; letter-spacing: .02em; }
   #quelle { position: fixed; right: 8px; bottom: 6px; font-size: 10px; color: #fff9; text-shadow: 0 0 3px #000; }
   #fadenkreuz { position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: #fff; box-shadow: 0 0 3px #000; opacity: .8; }
+  /* Reflexvisier beim Zielen (13.12.): roter Leuchtpunkt im dünnen Ring; Schrot weiter Ring, Gewehr mit feinen Strichen */
+  #fadenkreuz.visier { width: 4px; height: 4px; margin: -2px; background: #ff3a2a; box-shadow: 0 0 4px 1px rgba(255,60,40,.9); opacity: 1; }
+  #fadenkreuz.visier::before { content: ''; position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,.55); box-shadow: 0 0 2px rgba(0,0,0,.6); }
+  #fadenkreuz.visier.schrot::before { width: 54px; height: 54px; margin: -27px; border-style: dashed; }
+  #fadenkreuz.visier.gewehr::before { width: 44px; height: 1.5px; margin: -.75px -22px; border: 0; border-radius: 0; background: linear-gradient(90deg, rgba(255,255,255,.7) 0 38%, transparent 38% 62%, rgba(255,255,255,.7) 62%); }
+  #fadenkreuz.visier.gewehr::after { content: ''; position: absolute; left: 50%; top: 50%; width: 1.5px; height: 44px; margin: -22px -.75px; background: linear-gradient(180deg, rgba(255,255,255,.7) 0 38%, transparent 38% 62%, rgba(255,255,255,.7) 62%); }
   .knopf { display: none; position: fixed; width: 64px; height: 64px; border-radius: 50%; background: #fff3; border: 2px solid #fff8; color: #fff; font-size: 13px; align-items: center; justify-content: center; }
   body.touch .knopf { display: flex; }
   .knopf.gross { width: 74px; height: 74px; font-size: 14px; font-weight: 700; }
@@ -68,6 +74,8 @@
   #taschen { font-size: 13px; margin-top: 6px; opacity: .9; }
   #taschen b { display: inline-block; min-width: 14px; }
   #hinweis { position: fixed; left: 50%; top: 58%; transform: translateX(-50%); padding: 6px 12px; border-radius: 6px; background: #000a; color: #fff; font-size: 15px; display: none; white-space: nowrap; }
+  #hinweis .halten { display: block; height: 3px; margin: 5px -4px -2px; border-radius: 2px; background: #ffffff30; overflow: hidden; }
+  #hinweis .halten b { display: block; height: 100%; background: #ffd36a; }
   #hinweis kbd { display: inline-block; padding: 1px 7px; margin-right: 6px; border-radius: 4px; background: #fff; color: #111; font: 700 13px system-ui; }
   #meldung { position: fixed; left: 50%; top: 18%; transform: translateX(-50%); color: #fff; font-size: 18px; font-weight: 700; text-shadow: 0 2px 6px #000; opacity: 0; transition: opacity .4s; pointer-events: none; text-align: center; }
   #balken { position: fixed; left: 50%; top: 54%; width: 120px; height: 6px; margin-left: -60px; background: #0008; border-radius: 3px; overflow: hidden; display: none; }
@@ -75,6 +83,23 @@
   #trefferkreuz { position: fixed; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px; opacity: 0; pointer-events: none; }
   #trefferkreuz::before, #trefferkreuz::after { content: ''; position: absolute; left: 10px; top: -2px; width: 2px; height: 26px; background: currentColor; }
   #trefferkreuz::before { transform: rotate(45deg); } #trefferkreuz::after { transform: rotate(-45deg); }
+  /* Hotbar (13.12.): fünf Plätze unten mittig, aktiver Platz hell umrandet */
+  #hotbar { position: fixed; left: 50%; bottom: 32px; transform: translateX(-50%); display: flex; gap: 6px; pointer-events: auto; user-select: none; }
+  #hotbar .platz { position: relative; width: 62px; height: 62px; border-radius: 10px; background: radial-gradient(circle at 50% 45%, #6b7378d0, #1a1d20dd 72%); border: 2px solid #ffffff22; box-shadow: 0 2px 8px #0008; transition: transform .12s, border-color .12s, opacity .2s; cursor: pointer; }
+  #hotbar .platz img { position: absolute; inset: 4px; width: 50px; height: 50px; object-fit: contain; filter: drop-shadow(0 2px 2px #000a); }
+  #hotbar .platz .nr { position: absolute; left: 5px; top: 2px; font-size: 11px; font-weight: 800; color: #fff9; }
+  #hotbar .platz .zahl { position: absolute; right: 5px; bottom: 2px; font-size: 13px; font-weight: 800; color: #fff; text-shadow: 0 1px 3px #000; }
+  #hotbar .platz .zahl small { font-size: 10px; opacity: .7; }
+  #hotbar .platz .leer { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 22px; color: #fff3; }
+  #hotbar .platz.aktiv { border-color: #ffd36a; transform: translateY(-4px) scale(1.06); box-shadow: 0 0 14px #ffc04055, 0 2px 8px #0008; }
+  #hotbar .platz.nichts { opacity: .45; }
+  /* frisch aufgenommen: kurz grün aufleuchten (13.12.) */
+  #hotbar .platz.neu { animation: hbNeu .7s ease-out; }
+  @keyframes hbNeu { 0% { box-shadow: 0 0 0 3px #7dff9a, 0 0 22px #7dff9a; transform: translateY(-6px) scale(1.12); } 100% { box-shadow: 0 2px 8px #0008; } }
+  #hotbar .platz .lauf { position: absolute; left: 0; bottom: 0; height: 3px; background: #7dff9a; border-radius: 0 0 8px 8px; }
+  #hotbar .name { position: absolute; left: 50%; bottom: 70px; transform: translateX(-50%); white-space: nowrap; font-size: 12px; font-weight: 700; color: #fff; text-shadow: 0 1px 3px #000; }
+  body.touch #hotbar { bottom: 10px; gap: 4px; transform: translateX(-50%) scale(.78); transform-origin: bottom center; }
+  body.im-versteck #hotbar { opacity: .35; pointer-events: none; }
   #hilfe { position: fixed; left: 16px; bottom: 12px; font-size: 12px; color: #fffb; text-shadow: 0 0 3px #000; }
   body.touch #hilfe { display: none; }
   #versteck { position: fixed; right: 14px; top: 250px; width: 270px; padding: 10px 12px; border-radius: 10px; background: #0b0f14d8; color: #e8edf2; font: 13px system-ui; display: none; }
@@ -134,7 +159,8 @@
 <div id="ausziehen"></div>
 <div id="ende"></div>
 <div id="waffe"><div id="waffe-name">Fäuste</div><div id="waffe-muni"></div><div id="taschen"></div></div>
-<div id="hilfe">Klick = Maus fangen · WASD laufen · Shift rennen · Leertaste springen · Rechtsklick zielen · Linksklick schießen/schlagen · E aufheben · Q Waffe · R nachladen · H heilen · M Karte · Controller geht auch</div>
+<div id="hotbar"></div>
+<div id="hilfe">Klick = Maus fangen · WASD laufen · Shift rennen · Leertaste springen · Rechtsklick zielen · Linksklick schießen/schlagen · E aufheben/Kiste öffnen · 1–5 Hotbar · Q Waffe · R nachladen · H heilen · Tab Rucksack · M Karte · Esc Menü · Controller geht auch</div>
 <div class="knopf" data-knopf="springen" style="right: 20px; bottom: 24px">Hops</div>
 <div class="knopf gross" data-knopf="schiessen" style="right: 96px; bottom: 60px">Feuer</div>
 <div class="knopf" data-knopf="nutzen" style="right: 20px; bottom: 100px; width: 56px; height: 56px">Nutzen</div>

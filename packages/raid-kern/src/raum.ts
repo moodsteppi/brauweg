@@ -1,14 +1,16 @@
 // Übernommen aus der Werkstatt (entwuerfe/pc-spiel/spiel/src/gemeinsam/raum.ts) per werkzeug/nach_broweg.py – dort ändern, nicht hier.
 // Eine Runde mit bis zu 24 Plätzen: Spieler, Bots, Teams. Läuft auf dem Server und offline im Client.
-import { bewegen, neuerKoerper, type Absicht, type Koerper } from './bewegung.js';
+import { luecken, wegDurchLuecken } from './innenweg.js';
+import { ABSPRUNG_HOEHE, DACH_LUFT, bewegen, neuerKoerper, type Absicht, type Koerper } from './bewegung.js';
 import type { Grundrisse } from './kollision.js';
+import { FZ, ausstiegsPunkt, fahren, fahrzeugZeile, fuhrparkVerteilen, sitzPunkt, type Fahrzeug, type FahrzeugZeile } from './fahrzeuge.js';
 import { AUSBAU, AUSBAU_BIT, WERKBANK_PLAETZE, type AusbauId } from './versteck.js';
 import { BIT, PLAETZE, SKINS, TAKT, TEAMGROESSE, type Eingabe, type Modus, type SpielerZeile, type Steckbrief, type VersteckZeile, type ZombieZeile } from './protokoll.js';
 import {
-  DINGE, aktiveWaffe, artNr, aufheben, beuteInHaeusern, beuteVerteilen, dingZeile, fallenLassen, heilenFertig, heilenStarten, nahTreffer, neuesInventar, strahlTreffer,
+  DINGE, aktiveWaffe, artNr, aufheben, beuteInHaeusern, beuteVerteilen, inKisten, kisteDrehung, kisteHoehe, kisteKlein, kisteSorte, dingZeile, fallenLassen, heilenFertig, heilenStarten, nahTreffer, neuesInventar, strahlTreffer,
   type Art, type Ding, type DingZeile, type HausQuelle, type Inventar, type Ort, type Ziel,
 } from './kampf.js';
-import { Z, artVon } from './zombies.js';
+import { Z, artVon, BLAEHER, PLATZ_R, PLATZ_Z, PLATZ_S } from './zombies.js';
 import type { Wegenetz } from './wegnetz.js';
 import { Horde, type Beute } from './zombies.js';
 import { SPIELGEBIET } from './welt.js';
@@ -24,7 +26,7 @@ export interface Teilnehmer extends Steckbrief {
   /** Bot: aktueller und vorheriger Wegknoten */
   ziel?: number; vorher?: number; pause?: number; merk?: { x: number; y: number; haenger: number };
   /** Bot durchsucht ein Haus: Punkte der Reihe nach, zuletzt wieder hinaus */
-  besuch?: { punkte: { x: number; y: number; nehmen: boolean }[]; i: number; zeit: number; mx: number; my: number; haenger: number; haus: number };
+  besuch?: { punkte: { x: number; y: number; nehmen: boolean }[]; i: number; zeit: number; mx: number; my: number; haenger: number; haus: number; raus?: boolean };
   /** Bot unterwegs zum eigenen Versteck */
   heim?: { zweck: 'lagern' | 'nacht' | 'holen'; knoten: number[]; i: number; innen: number; zeit: number };
   besucht?: Set<number>;
@@ -35,7 +37,11 @@ export interface Teilnehmer extends Steckbrief {
   inv: Inventar;
   /** Tasten im letzten Takt (für Flanken) */
   alt: { nutzen: boolean; wechseln: boolean; nachladen: boolean; heilen: boolean; lager: boolean };
+  /** zuletzt gedrückter Hotbar-Platz (Flanke) */
+  altPlatz?: number;
   altBauen?: number;
+  /** Hupe (12.12.): Tick, ab dem wieder gehupt werden darf */
+  hupeAb?: number;
   /** Bot: wann zuletzt nach Beute geschaut */
   sucheBeute?: number;
   erledigt: number;
@@ -63,6 +69,10 @@ export class Raum {
   private saat = 12345;
   readonly horde: Horde;
   readonly dinge = new Map<number, Ding>();
+  /** Inhalt geschlossener Kisten (Kiste = Ding mit art 'kiste'), erscheint beim Öffnen als lose Dinge */
+  readonly kistenInhalt = new Map<number, Ding[]>();
+  /** fahrbare Autos (12.12.); Index = Id */
+  fuhrpark: Fahrzeug[] = [];
   private naechstesDing = 1;
   /** Raster 8 m für Dinge */
   private dingRaster = new Map<number, Set<number>>();
@@ -91,15 +101,181 @@ export class Raum {
     orte: Ort[] = [],
     private haeuser?: HausQuelle,
   ) {
+    welt.strasseBei = (x, y) => { const k = wege.naechster(x, y); return k >= 0 ? { x: wege.x[k], y: wege.y[k] } : null; };
     wege.pruefen((ax, ay, bx, by) => welt.strahl(ax, ay, bx, by, hoehe(ax, ay) + 1) >= 0.999 && welt.strahl(bx, by, ax, ay, hoehe(bx, by) + 1) >= 0.999);
     // ein Teil der Zombies wartet in Häusern
     const innen: { x: number; y: number }[] = [];
     if (haeuser) for (let h = 0; h < haeuser.anzahl; h += 3) { const p = haeuser.einrichtung(h).plaetze[0]; if (p) innen.push(p); }
     this.horde = new Horde(welt, hoehe, wege, () => this.zufall(), zombieAnzahl, SPIELGEBIET, innen);
+    const beute: Ding[] = [];
     if (haeuser) {
-      for (const d of beuteInHaeusern(haeuser, this.zufall, 1)) this.dingDazu(d, false);
-      for (const d of beuteVerteilen([], welt, wege, hoehe, this.zufall, SPIELGEBIET, 380)) this.dingDazu(d, false);
-    } else for (const d of beuteVerteilen(orte, welt, wege, hoehe, this.zufall, SPIELGEBIET, orte.length ? 650 : 0)) this.dingDazu(d, false);
+      beute.push(...beuteInHaeusern(haeuser, this.zufall, 1));
+      beute.push(...beuteVerteilen([], welt, wege, hoehe, this.zufall, SPIELGEBIET, 380));
+    } else beute.push(...beuteVerteilen(orte, welt, wege, hoehe, this.zufall, SPIELGEBIET, orte.length ? 650 : 0));
+    // 13.12. (Robin): Beute liegt in Kisten, die man öffnet – eigener Zufall, damit die Raumfolge für Proben/Tests gleich bleibt
+    let ks = 1213;
+    const { lose, kisten } = inKisten(beute, () => ((ks = (ks * 16807) % 2147483647) / 2147483647), (d) => !!haeuser && haeuser.bei(d.x, d.y) >= 0);
+    for (const d of lose) this.dingDazu(d, false);
+    for (const { kiste, inhalt } of kisten) { this.dingDazu(kiste, false); this.kistenInhalt.set(kiste.id, inhalt); }
+    // Autos mit eigenem Zufall: der Raumzufall bleibt für alles andere unverändert (Proben und Tests rechnen mit seiner Folge)
+    let saat = 4711;
+    const zf = () => ((saat = (saat * 16807) % 2147483647) / 2147483647);
+    this.fuhrpark = fuhrparkVerteilen(welt, wege, hoehe, zf, SPIELGEBIET, 36, 90, start);
+  }
+
+  fahrzeugZeilen(): FahrzeugZeile[] { return this.fuhrpark.map(fahrzeugZeile); }
+
+  /** E: im Auto aussteigen; sonst ins nächste Auto in Reichweite (Fahrer, wenn frei, sonst der erste freie Platz), außer ein Ding liegt deutlich näher */
+  private autoNutzen(t: Teilnehmer): boolean {
+    if (t.k.fz !== undefined && t.k.fz >= 0) { this.aussteigen(t); return true; }
+    let best: Fahrzeug | null = null, bd = FZ.REICHWEITE;
+    for (const f of this.fuhrpark) { if (f.wrack) continue; const d = Math.hypot(f.x - t.k.x, f.y - t.k.y); if (d < bd && Math.abs(f.z - t.k.z) < 2) { bd = d; best = f; } }
+    if (!best) return false;
+    const ding = this.naechstesDingBei(t.k.x, t.k.y, t.k.z);
+    if (ding && Math.hypot(ding.x - t.k.x, ding.y - t.k.y) < bd - 1) return false;
+    const platz = best.sitze.indexOf(-1);
+    if (platz < 0) return false;
+    this.einsteigen(t, best, platz);
+    return true;
+  }
+
+  private einsteigen(t: Teilnehmer, best: Fahrzeug, platz: number) {
+    best.sitze[platz] = t.id;
+    const v = platz === 0 ? best.tempo : 0;
+    Object.assign(t.k, { fz: best.id, platz, kurs: best.kurs, vx: Math.sin(best.kurs) * v, vy: Math.cos(best.kurs) * v, vz: 0, luft: 0, amBoden: true, z: best.z });
+    Object.assign(t.k, platz === 0 ? { x: best.x, y: best.y } : sitzPunkt(best, platz));
+    if (t.inv.heilen > 0) { t.inv.heilen = 0; t.inv.heilArt = null; t.inv.version++; }
+    this.ereignisse.push(['einsteigen', t.id, best.id, platz]);
+  }
+
+  /**
+   * Bots im Team eines Menschen fahren mit (12.12. abends): fährt ein Mensch aus ihrem Team einen Wagen, der fast steht, und sie sind
+   * bis 12 m dran, steigen sie als Mitfahrer ein (fahren selbst nie). Ohne Fahrer aus dem Team steigen sie wieder aus.
+   * true: sitzt im Auto (Bewegung macht dann der Wagen, schießen darf er weiter)
+   */
+  private botMitfahren(t: Teilnehmer): boolean {
+    if (t.k.fz !== undefined && t.k.fz >= 0) {
+      const f = this.fuhrpark[t.k.fz], fahrer = f && f.sitze[0] >= 0 ? this.teilnehmer.get(f.sitze[0]) : undefined;
+      if (!fahrer || fahrer.bot || fahrer.team !== t.team) { this.aussteigen(t); return false; }
+      return true;
+    }
+    if (this.tick % 6 !== t.id % 6) return false;
+    for (const f of this.fuhrpark) {
+      if (Math.abs(f.tempo) > 3 || f.wrack || f.brennt > 0) continue;
+      const fahrer = f.sitze[0] >= 0 ? this.teilnehmer.get(f.sitze[0]) : undefined;
+      if (!fahrer || fahrer.bot || fahrer.team !== t.team) continue;
+      if (Math.hypot(f.x - t.k.x, f.y - t.k.y) > 12 || Math.abs(f.z - t.k.z) > 3) continue;
+      const platz = f.sitze.indexOf(-1);
+      if (platz < 1) continue;
+      this.einsteigen(t, f, platz);
+      return true;
+    }
+    return false;
+  }
+
+  aussteigen(t: Teilnehmer) {
+    const f = this.fuhrpark[t.k.fz ?? -1], platz = t.k.platz ?? 0;
+    if (f) {
+      if (f.sitze[platz] === t.id) f.sitze[platz] = -1;
+      const p = ausstiegsPunkt(f, platz, this.welt, this.hoehe);
+      Object.assign(t.k, { x: p.x, y: p.y, z: this.hoehe(p.x, p.y), vx: 0, vy: 0, vz: 0, amBoden: true });
+      this.ereignisse.push(['aussteigen', t.id, f.id]);
+    }
+    t.k.fz = -1; t.k.platz = undefined; t.k.kurs = undefined; t.k.rumms = 0;
+  }
+
+  /** nach den Teilnehmern: Fahrerkörper ins Auto übernehmen, ohne Fahrer ausrollen, Mitfahrer auf ihre Plätze, Zombies umfahren */
+  private fuhrparkSchritt(dt: number) {
+    for (const f of this.fuhrpark) {
+      if (f.brennt > 0) { f.brennt -= dt; if (f.brennt <= 0) { this.bumm(f); continue; } }
+      if (f.wrack) continue;
+      for (let p = 0; p < FZ.SITZE; p++) {
+        const id = f.sitze[p]; if (id < 0) continue;
+        const t = this.teilnehmer.get(id);
+        if (!t || t.k.fz !== f.id || t.k.platz !== p) { f.sitze[p] = -1; continue; }
+        if (t.leben <= 0 || t.draussen) this.aussteigen(t);
+      }
+      const fahrer = f.sitze[0] >= 0 ? this.teilnehmer.get(f.sitze[0]) : undefined;
+      if (fahrer) {
+        const k = fahrer.k;
+        f.x = k.x; f.y = k.y; f.z = k.z; f.kurs = k.kurs ?? f.kurs;
+        f.tempo = k.vx * Math.sin(f.kurs) + k.vy * Math.cos(f.kurs);
+        const r = k.rumms ?? 0;
+        if (r > 0) {
+          this.ereignisse.push(['rumms', f.id, Math.round(r)]);
+          // harter Aufprall tut weh, tötet aber nie (sonst wäre jede Hauswand eine Falle)
+          if (r > 12) for (const id of f.sitze) { const o = this.teilnehmer.get(id); if (o && o.leben > 0) o.leben = Math.max(1, o.leben - (r - 12) * 2.5); }
+          this.horde.laerm(f.x, f.y, 45);
+          k.rumms = 0;
+        }
+        // Motor läuft: lockt im Umkreis 25 m (stehend) bis ~60 m (Vollgas) – der Preis fürs schnelle Fortkommen
+        this.horde.laerm(f.x, f.y, 25 + Math.abs(f.tempo) * 1.5);
+      } else if (Math.abs(f.tempo) > 0.01) {
+        const k: Koerper = { x: f.x, y: f.y, z: f.z, vx: Math.sin(f.kurs) * f.tempo, vy: Math.cos(f.kurs) * f.tempo, vz: 0, blick: 0, amBoden: true, kurs: f.kurs };
+        fahren(k, RUHE, dt, this.welt, this.hoehe);
+        f.x = k.x; f.y = k.y; f.z = k.z; f.kurs = k.kurs!; f.tempo = k.vx * Math.sin(f.kurs) + k.vy * Math.cos(f.kurs);
+      }
+      for (let p = 1; p < FZ.SITZE; p++) {
+        const t = f.sitze[p] >= 0 ? this.teilnehmer.get(f.sitze[p]) : undefined;
+        if (t) Object.assign(t.k, sitzPunkt(f, p), { z: f.z, vx: Math.sin(f.kurs) * f.tempo, vy: Math.cos(f.kurs) * f.tempo, vz: 0, kurs: f.kurs });
+      }
+      if (Math.abs(f.tempo) > FZ.UMFAHREN) this.umfahren(f, fahrer);
+    }
+  }
+
+  /** Treffer am Auto: Lebenspunkte runter, bei 0 fängt er Feuer (Explosion nach FZ.BRENNT s) */
+  private autoSchaden(f: Fahrzeug, schaden: number, von: number) {
+    if (f.wrack) return;
+    f.lp -= schaden; f.zuletzt = von;
+    if (f.lp <= 0 && f.brennt <= 0) { f.lp = 0; f.brennt = FZ.BRENNT; this.ereignisse.push(['brennt', f.id]); this.horde.laerm(f.x, f.y, 40); }
+  }
+
+  /** Explosion: Insassen raus, Schaden im Umkreis (Zombies, alle Spieler, andere Autos – Kettenreaktion), Wrack bleibt stehen */
+  private bumm(f: Fahrzeug) {
+    f.brennt = 0; f.wrack = true; f.tempo = 0; f.lp = 0;
+    const taeter = f.zuletzt !== undefined ? this.teilnehmer.get(f.zuletzt) ?? null : null;
+    for (const id of f.sitze) { const o = id >= 0 ? this.teilnehmer.get(id) : undefined; if (o) this.aussteigen(o); }
+    this.ereignisse.push(['bumm', f.id, Math.round(f.x * 10) / 10, Math.round(f.y * 10) / 10, Math.round(f.z * 10) / 10]);
+    const R = FZ.BUMM_R;
+    for (const z of this.horde.zombies) {
+      if (z.zustand === Z.TOT || Math.abs(z.x - f.x) > R || Math.abs(z.y - f.y) > R || Math.abs(z.z - f.z) > 4) continue;
+      const d = Math.hypot(z.x - f.x, z.y - f.y); if (d >= R) continue;
+      const tot = this.horde.verletzen(z, FZ.BUMM_Z * (1 - d / R), f.x, f.y, taeter?.id ?? -1);
+      if (tot && taeter) taeter.erledigt++;
+      const a = d || 1, w = (1 - d / R) * 2.5 * (1 - artVon(z).stossFest);
+      if (!tot && w > 0.05) { this.welt.schieben(z, ((z.x - f.x) / a) * w, ((z.y - f.y) / a) * w, 0.3, z.z); z.vx = 0; z.vy = 0; z.angriff = Math.max(z.angriff, 1.5); }
+    }
+    for (const o of this.teilnehmer.values()) {
+      if (o.leben <= 0 || o.draussen || Math.abs(o.k.z - f.z) > 4) continue;
+      const d = Math.hypot(o.k.x - f.x, o.k.y - f.y); if (d >= R) continue;
+      o.leben = Math.max(0, o.leben - FZ.BUMM_S * (1 - d / R));
+      o.inv.heilen = 0; o.inv.heilArt = null;
+      this.ereignisse.push(['treffer', 's', o.id, taeter?.id ?? -1, Math.round(o.k.x * 10) / 10, Math.round(o.k.y * 10) / 10, Math.round((o.k.z + 1.1) * 10) / 10, o.leben <= 0 ? 1 : 0, 0]);
+      if (o.leben <= 0) this.sterben(o, taeter && taeter !== o ? taeter : null);
+    }
+    for (const g of this.fuhrpark) {
+      if (g === f || g.wrack) continue;
+      const d = Math.hypot(g.x - f.x, g.y - f.y); if (d < R) this.autoSchaden(g, 200 * (1 - d / R), f.zuletzt ?? -1);
+    }
+    this.horde.laerm(f.x, f.y, 150);
+  }
+
+  /** Zombies vor dem Bug (bzw. hinter dem Heck beim Zurücksetzen) fallen um oder werden schwer verletzt und zur Seite geschleudert */
+  private umfahren(f: Fahrzeug, fahrer?: Teilnehmer) {
+    const nx = Math.sin(f.kurs), ny = Math.cos(f.kurs), s = Math.sign(f.tempo), v = Math.abs(f.tempo);
+    const bx = f.x + nx * 1.7 * s, by = f.y + ny * 1.7 * s;
+    for (const z of this.horde.zombies) {
+      if (z.zustand === Z.TOT || Math.abs(z.x - f.x) > 4 || Math.abs(z.y - f.y) > 4) continue;
+      if (Math.hypot(z.x - bx, z.y - by) > 1.3 && Math.hypot(z.x - f.x, z.y - f.y) > 1.2) continue;
+      const tot = this.horde.verletzen(z, 60 + v * 8, f.x, f.y, fahrer?.id ?? -1);
+      // seitlich weg: auf die Seite, auf der er steht
+      const q = (z.x - f.x) * ny - (z.y - f.y) * nx >= 0 ? 1 : -1;
+      this.welt.schieben(z, (ny * q * 1.5 + nx * s) * 1.2, (-nx * q * 1.5 + ny * s) * 1.2, 0.3, z.z);
+      z.vx = 0; z.vy = 0; z.angriff = Math.max(z.angriff, 1.2);
+      f.tempo *= 0.93;
+      if (fahrer) { fahrer.k.vx *= 0.93; fahrer.k.vy *= 0.93; if (tot) fahrer.erledigt++; }
+      this.ereignisse.push(['treffer', 'z', z.id, fahrer?.id ?? -1, Math.round(z.x * 10) / 10, Math.round(z.y * 10) / 10, Math.round((z.z + 1.2) * 10) / 10, tot ? 1 : 0, 0]);
+    }
   }
 
   /** Runde starten: Ausgänge auf den Weg setzen, Kern in der Stadtmitte auswürfeln. tempo < 1 = kürzere Runde */
@@ -421,7 +597,13 @@ export class Raum {
     // erst aus dem Haus: Besuch auf den Rückweg kürzen und zu Ende laufen lassen
     if (t.besuch) {
       const b = t.besuch, rueck = b.punkte.length - 3;
-      if (b.i < rueck) b.i = rueck;
+      if (!b.raus && b.i < rueck) {
+        // 13.12.: Rückweg vom jetzigen Platz neu legen, durch die Türlücken (vorher geradeaus gegen die Trennwand)
+        b.raus = true;
+        const rest = b.punkte.slice(rueck), hs = this.haeuser;
+        b.punkte = hs ? wegDurchLuecken(this.welt, luecken(hs, b.haus), [{ x: t.k.x, y: t.k.y, nehmen: false }, ...rest], hs.boden[b.haus] + 1, (x, y) => ({ x, y, nehmen: false })).slice(1) : rest;
+        b.i = 0;
+      }
       return false;
     }
     const strafe = (k: number) => (r.verseucht(this.wege.x[k], this.wege.y[k]) ? 6 : 1);
@@ -483,13 +665,16 @@ export class Raum {
     this.ereignisse.push(['ding-', d.id]);
   }
   naechstesDingBei(x: number, y: number, z: number, r = 1.8): Ding | null {
-    let best: Ding | null = null, bd = r;
+    let best: Ding | null = null, bd = Infinity;
     const cx = Math.floor(x / 8), cy = Math.floor(y / 8);
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
       for (const id of this.dingRaster.get((cx + i + 4096) * 8192 + cy + j + 4096) ?? []) {
         const d = this.dinge.get(id)!;
-        const a = Math.hypot(d.x - x, d.y - y);
-        if (a < bd && Math.abs(d.z - z) < 2) { bd = a; best = d; }
+        if (d.art === 'kiste_offen') continue; // offene Kiste ist nur Bild – Inhalt daneben bleibt greifbar
+        const ab = Math.hypot(d.x - x, d.y - y);
+        if (ab >= r || Math.abs(d.z - z) >= 2) continue;
+        const a = ab + (d.art === 'kiste' ? 0.5 : 0); // lose Dinge vor der Kiste nehmen (Reichweite bleibt r)
+        if (a < bd) { bd = a; best = d; }
       }
     }
     return best;
@@ -514,7 +699,9 @@ export class Raum {
     const w = (team / (PLAETZE / this.teamgroesse)) * Math.PI * 2;
     const r = team === 0 ? 0 : this.start.streuung * (0.5 + 0.5 * this.zufall());
     const k = this.wege.naechster(this.start.x + Math.sin(w) * r, this.start.y + Math.cos(w) * r);
-    return k >= 0 ? { x: this.wege.x[k] + (this.zufall() - 0.5) * 2, y: this.wege.y[k] + (this.zufall() - 0.5) * 2 } : { x: this.start.x, y: this.start.y };
+    // Mitglieder im Kreis von 1,3 m um den Wegpunkt (Gassen ab ~3,4 m breit) (vorher ±1 m Zufall: Figuren und Namensschilder lagen übereinander – Test mit Tom 12.12.)
+    const n = [...this.teilnehmer.values()].filter((t) => t.team === team).length, a = n * (Math.PI / 2) + this.zufall() * 0.4, rr = n === 0 ? 0.3 : 1.3;
+    return k >= 0 ? { x: this.wege.x[k] + Math.sin(a) * rr, y: this.wege.y[k] + Math.cos(a) * rr } : { x: this.start.x, y: this.start.y };
   }
 
   beitreten(name: string, skin: string, bot = false, gruppe?: string): Teilnehmer | null {
@@ -552,7 +739,7 @@ export class Raum {
     const p = this.startpunkt(team);
     const t: Teilnehmer = {
       id: this.naechsteId++, name, skin: SKINS.includes(skin as (typeof SKINS)[number]) ? skin : 'basis', team, bot,
-      k: neuerKoerper(p.x, p.y, this.hoehe(p.x, p.y)), absicht: { ...RUHE }, warteschlange: [], ack: 0, leben: 100, spur: [], totBis: 0,
+      k: this.startKoerper(p.x, p.y), absicht: { ...RUHE }, warteschlange: [], ack: 0, leben: 100, spur: [], totBis: 0,
       inv: neuesInventar(), alt: { nutzen: false, wechseln: false, nachladen: false, heilen: false, lager: false }, erledigt: 0,
     };
     t.k.blick = this.zufall() * Math.PI * 2;
@@ -561,6 +748,15 @@ export class Raum {
   }
 
   verlassen(id: number) { this.teilnehmer.delete(id); }
+
+  /** Absprung (12.12., Robin nach dem Test mit Tom): in den ersten 60 s einer Runde startet man 200 m über dem Startpunkt,
+   *  fällt und gleitet zum selbst gewählten Landeplatz. Ohne Runde (Proben, Übungsplatz) oder mit absprung=false am Boden. */
+  absprung = true;
+  private startKoerper(x: number, y: number) {
+    const k = neuerKoerper(x, y, this.hoehe(x, y));
+    if (this.absprung && this.runde && this.runde.zeit < 60) { k.z += ABSPRUNG_HOEHE; k.luft = 1; k.amBoden = false; }
+    return k;
+  }
 
   /** Freie Plätze mit Bots füllen */
   auffuellen() {
@@ -602,8 +798,10 @@ export class Raum {
     const n = punkte.length;
     if (n === 3) return;
     punkte.push({ x: punkte[2].x, y: punkte[2].y, nehmen: false }, { x: punkte[1].x, y: punkte[1].y, nehmen: false }, { x: punkte[0].x, y: punkte[0].y, nehmen: false });
+    // 13.12.: Beute hinter einer Trennwand – Route durch die Türlücke statt gegen die Wand (die letzten drei bleiben der Ausgang)
+    const route = wegDurchLuecken(this.welt, luecken(hs, best), punkte, hs.boden[best] + 1, (x, y) => ({ x, y, nehmen: false }));
     (t.besucht ??= new Set()).add(best);
-    t.besuch = { punkte, i: 0, zeit: 0, mx: t.k.x, my: t.k.y, haenger: 0, haus: best };
+    t.besuch = { punkte: route, i: 0, zeit: 0, mx: t.k.x, my: t.k.y, haenger: 0, haus: best };
   }
 
   /** true, solange der Bot im Haus unterwegs ist */
@@ -766,19 +964,26 @@ export class Raum {
   private botKaempfen(t: Teilnehmer): boolean {
     // Beute im Vorbeigehen mitnehmen
     if (this.tick % 10 === t.id % 10) {
-      const d = this.naechstesDingBei(t.k.x, t.k.y, t.k.z, 1.8);
-      if (d) this.nehmen(t, d);
+      // Kisten öffnen sie auch etwas weiter weg (sonst sammeln Bots seit den Kisten kaum noch: weniger, gebündelte Fundstellen)
+      const d = this.naechstesDingBei(t.k.x, t.k.y, t.k.z, 2.6);
+      if (d && (d.art === 'kiste' || Math.hypot(d.x - t.k.x, d.y - t.k.y) < 1.8)) this.nehmen(t, d);
     }
     if (t.inv.heilen > 0) { t.absicht = { ...RUHE, blick: t.k.blick }; return true; }
     if (t.leben < 55 && heilenStarten(t.inv, t.leben)) { t.absicht = { ...RUHE, blick: t.k.blick }; return true; }
-    let ziel: { x: number; y: number; z: number; d: number } | null = null;
+    let ziel: { x: number; y: number; z: number; d: number; blaeher: boolean } | null = null;
     for (const z of this.horde.zombies) {
       if (z.zustand === Z.TOT || Math.abs(z.x - t.k.x) > 16 || Math.abs(z.y - t.k.y) > 16) continue;
       const d = Math.hypot(z.x - t.k.x, z.y - t.k.y);
       const gefaehrlich = z.zustand === Z.JAGEN || z.zustand === Z.ANGRIFF || d < 2.2;
-      if (gefaehrlich && (!ziel || d < ziel.d)) ziel = { x: z.x, y: z.y, z: z.z, d };
+      if (gefaehrlich && (!ziel || d < ziel.d)) ziel = { x: z.x, y: z.y, z: z.z, d, blaeher: z.art === BLAEHER };
     }
     if (!ziel) return false;
+    // Bläher (13.12.): nicht in seinem Platz-Umkreis erledigen – rückwärts weg (Blick bleibt auf ihm), erst ab PLATZ_R + 1 m schießen
+    if (ziel.blaeher && ziel.d < PLATZ_R + 1) {
+      const weg: Eingabe = { seq: 0, vor: -1, seit: 0, rennen: true, springen: false, blick: Math.atan2(ziel.x - t.k.x, ziel.y - t.k.y), zielen: false, schuss: false };
+      t.absicht = weg;
+      return true;
+    }
     const w = Math.atan2(ziel.x - t.k.x, ziel.y - t.k.y) + (this.zufall() - 0.5) * 0.08;
     const fern = t.inv.fern && (t.inv.magazin > 0 || t.inv.muni[DINGE[t.inv.fern].waffe!.muni as 'muni_p'] > 0);
     const e: Eingabe = { seq: 0, vor: 0, seit: 0, rennen: false, springen: false, blick: w, zielen: true, schuss: false };
@@ -796,7 +1001,29 @@ export class Raum {
     return true;
   }
 
+  /** Kiste öffnen: wird zur offenen Kiste (gleiche Lage/Merkmale), der Inhalt liegt darin als lose Dinge. Bots greifen gleich zu. */
+  private kisteOeffnen(t: Teilnehmer, k: Ding) {
+    const inhalt = this.kistenInhalt.get(k.id) ?? [];
+    this.kistenInhalt.delete(k.id);
+    this.dingWeg(k);
+    this.dingDazu({ id: 0, art: 'kiste_offen', n: k.n, x: k.x, y: k.y, z: k.z });
+    const w = kisteDrehung(k.n), gross = kisteKlein(k.n) ? 0.6 : 1, h = kisteHoehe(k.n);
+    const neu: Ding[] = [];
+    inhalt.forEach((d, i) => {
+      // nebeneinander im Kasten (Längsachse), leicht versetzt
+      const eng = kisteSorte(k.n) === 3 ? 0.5 : 1; // Spind ist schmal
+      const u = (i - (inhalt.length - 1) / 2) * 0.2 * gross * eng, v = ((i % 2) - 0.5) * 0.1 * gross * eng;
+      const x = k.x + Math.cos(w) * u - Math.sin(w) * v, y = k.y + Math.sin(w) * u + Math.cos(w) * v;
+      const neuD: Ding = { ...d, id: 0, x, y, z: k.z + h * 0.45 };
+      this.dingDazu(neuD); neu.push(neuD);
+    });
+    this.ereignisse.push(['kiste', t.id, k.id, inhalt.length]);
+    if (t.bot) for (const d of neu) if (this.dinge.has(d.id)) this.nehmen(t, d);
+  }
+
   private nehmen(t: Teilnehmer, d: Ding) {
+    if (d.art === 'kiste') { this.kisteOeffnen(t, d); return; }
+    if (d.art === 'kiste_offen') return;
     const { rest, abgelegt, gesagt } = aufheben(t.inv, d);
     if (rest !== d) {
       this.dingWeg(d);
@@ -818,11 +1045,19 @@ export class Raum {
       if (Math.abs(o.k.x - t.k.x) > weite || Math.abs(o.k.y - t.k.y) > weite) continue;
       aus.push({ art: 's', id: o.id, x: o.k.x, y: o.k.y, z: o.k.z, team: o.team });
     }
+    // Autos (nicht das, in dem der Schütze sitzt; Wracks nicht): Zylinder 1,2 m um die Wagenmitte
+    for (const f of this.fuhrpark) {
+      if (f.wrack || f.id === t.k.fz || Math.abs(f.x - t.k.x) > weite || Math.abs(f.y - t.k.y) > weite) continue;
+      aus.push({ art: 'a', id: f.id, x: f.x, y: f.y, z: f.z, r: 1.2, h: 0.8 });
+    }
     return aus;
   }
 
   /** stoss: Zombie so viele Meter vom Angreifer wegschieben und kurz aus dem Angriff bringen (Nahkampf, Schrot aus der Nähe) */
   private schaden(t: Teilnehmer, q: Ziel, schaden: number, stoss = 0, kopf = false) {
+    // Bots zielen nur auf Zombies – ein Auto in ihrer Schusslinie fängt die Kugel ab, nimmt aber keinen Schaden (sonst sprengten sie
+    // Wagen neben sich und dem Team aus Versehen)
+    if (q.art === 'a') { const f = this.fuhrpark[q.id]; if (f) { if (!t.bot) this.autoSchaden(f, schaden, t.id); this.ereignisse.push(['blech', q.id, Math.round(q.x * 10) / 10, Math.round(q.y * 10) / 10]); } return; }
     if (q.art === 'z') {
       const z = this.horde.zombies.find((x) => x.id === q.id);
       if (!z) return;
@@ -872,8 +1107,18 @@ export class Raum {
       if (i.heilen <= 0) { i.heilen = 0; t.leben = Math.min(100, t.leben + heilenFertig(i)); this.ereignisse.push(['geheilt', t.id, t.leben]); }
     }
     if (wechseln && i.fern) { i.hand = i.hand === 1 ? 0 : 1; i.laden = 0; i.pause = Math.max(i.pause, 0.3); i.version++; }
+    // Hotbar (13.12.): Platz gezielt wählen statt umschalten
+    const platz = e.platz && e.platz !== t.altPlatz ? e.platz : 0;
+    t.altPlatz = e.platz ?? 0;
+    if (platz === 1 || platz === 2) {
+      const hand = platz === 2 && i.fern ? 1 : 0;
+      if (hand !== i.hand) { i.hand = hand; i.laden = 0; i.pause = Math.max(i.pause, 0.3); i.version++; }
+    } else if ((platz === 3 || platz === 4) && heilenStarten(i, t.leben, platz === 3 ? 'verband' : 'medkit')) this.ereignisse.push(['heilt', t.id]);
     if (heilen && heilenStarten(i, t.leben)) this.ereignisse.push(['heilt', t.id]);
-    if (nutzen) {
+    // Bots steigen nie ein (sie kämen nicht wieder heraus)
+    if (nutzen && !t.bot && this.autoNutzen(t)) { /* ein- oder ausgestiegen */ }
+    else if (t.k.fz !== undefined && t.k.fz >= 0) { /* im Auto: kein Aufheben, kein Versteck */ }
+    else if (nutzen) {
       const d = this.naechstesDingBei(t.k.x, t.k.y, t.k.z);
       if (d) this.nehmen(t, d);
       else this.versteckNutzen(t);
@@ -885,6 +1130,16 @@ export class Raum {
     const art = aktiveWaffe(i), w = DINGE[art].waffe!;
     if (nachladen && i.hand === 1 && i.fern && i.magazin < w.magazin && i.muni[w.muni as 'muni_p'] > 0 && i.laden <= 0) { i.laden = w.nachladen; i.version++; }
     if (!e.schuss || i.pause > 0 || i.laden > 0) return;
+    // am Steuer wird nicht geschossen; Mitfahrer dürfen
+    if (t.k.fz !== undefined && t.k.fz >= 0 && t.k.platz === 0) {
+      // am Steuer ist die Feuertaste die Hupe: laut (lockt im Umkreis ~70 m), höchstens alle 0,7 s
+      if (this.tick >= (t.hupeAb ?? 0)) {
+        t.hupeAb = this.tick + Math.round(TAKT * 0.7);
+        this.ereignisse.push(['hupe', t.k.fz]);
+        this.horde.laerm(t.k.x, t.k.y, 70);
+      }
+      return;
+    }
     if (i.heilen > 0) { i.heilen = 0; i.heilArt = null; i.version++; }
     const x = t.k.x, y = t.k.y, z = t.k.z;
     if (DINGE[art].typ === 'fern') {
@@ -908,7 +1163,7 @@ export class Raum {
           // ab halber Weite verliert die Kugel an Wucht
           const abfall = r.ende > w.weite / 2 ? 1 - ((r.ende - w.weite / 2) / (w.weite / 2)) * 0.5 : 1;
           let mal = 1;
-          if (!Number.isNaN(zielA)) {
+          if (!Number.isNaN(zielA) && r.ziel.art !== 'a') {
             const hf = r.ziel.h ?? 1, h = zielA + zielS * r.ende + z - r.ziel.z, [k0, k1] = r.ziel.art === 'z' ? [1.48 * hf, 1.92 * hf] : [1.25, 1.7];
             if (h >= k0 && h <= k1) { mal = 2; kopf.add(r.ziel); }
           }
@@ -950,21 +1205,34 @@ export class Raum {
         }
         continue;
       }
-      if (t.bot) { this.botDenken(t); bewegen(t.k, t.absicht, dt, this.welt, this.hoehe, t.team); this.handeln(t, t.absicht as Eingabe); }
+      if (t.bot && t.k.luft) {
+        // Bots in der Luft: fallen lassen (Gleiter öffnet von selbst), dann langsam kreisen – landen so nah am Startpunkt
+        // über einem Dach geradeaus, sonst kreisen sie dort ewig (der Gleiter trägt über Dächern)
+        const ueberDach = t.k.luft === 2 && (this.welt.dachBei(t.k.x, t.k.y)?.h ?? -1e9) >= t.k.z - DACH_LUFT - 0.1;
+        t.absicht = { ...RUHE, vor: ueberDach ? 0 : -1, blick: t.k.blick + (t.k.luft === 2 && !ueberDach ? dt * 1.2 : 0) } as Eingabe;
+        bewegen(t.k, t.absicht, dt, this.welt, this.hoehe, t.team);
+      } else if (t.bot) {
+        if (this.botMitfahren(t)) { if (!this.botKaempfen(t)) t.absicht = { ...RUHE, blick: t.k.blick }; }
+        else this.botDenken(t);
+        bewegen(t.k, t.absicht, dt, this.welt, this.hoehe, t.team); this.handeln(t, t.absicht as Eingabe);
+      }
       else {
         // Menschen: genau eine Eingabe je Takt; fehlt eine, läuft die letzte weiter (ohne Sprung und Knöpfe)
         const e = t.warteschlange.shift();
+        // Absprung: wer noch lädt (keine erste Eingabe), hängt in der Luft, statt unbemerkt zu landen
+        if (!e && t.ack === 0 && t.k.luft) continue;
         if (e) { t.absicht = e; t.ack = e.seq; }
         else t.absicht = { ...t.absicht, springen: false, schuss: false, nutzen: false } as Eingabe;
         bewegen(t.k, t.absicht, dt, this.welt, this.hoehe, t.team);
-        this.handeln(t, t.absicht as Eingabe);
+        if (!t.k.luft) this.handeln(t, t.absicht as Eingabe);
         // Rückstau abbauen, wenn der Client zu viel geschickt hat
         while (t.warteschlange.length > 4) { const x = t.warteschlange.shift()!; t.absicht = x; t.ack = x.seq; bewegen(t.k, x, dt, this.welt, this.hoehe, t.team); this.handeln(t, x); }
       }
       const letzte = t.spur[t.spur.length - 1];
       if (!letzte || Math.hypot(letzte.x - t.k.x, letzte.y - t.k.y) > 1.5) { t.spur.push({ x: t.k.x, y: t.k.y }); if (t.spur.length > 60) t.spur.shift(); }
     }
-    const beute: Beute[] = [...this.teilnehmer.values()].map((t) => ({ id: t.id, x: t.k.x, y: t.k.y, z: t.k.z, tempo: Math.hypot(t.k.vx, t.k.vy), lebt: t.leben > 0 && !t.draussen, spur: t.spur }));
+    this.fuhrparkSchritt(dt);
+    const beute: Beute[] = [...this.teilnehmer.values()].map((t) => ({ id: t.id, x: t.k.x, y: t.k.y, z: t.k.z, tempo: Math.hypot(t.k.vx, t.k.vy), lebt: t.leben > 0 && !t.draussen && !t.k.luft, spur: t.spur }));
     for (const tr of this.horde.schritt(dt, beute)) {
       const t = this.teilnehmer.get(tr.opfer);
       if (!t || t.leben <= 0) continue;
@@ -977,6 +1245,38 @@ export class Raum {
       if (t.inv.heilen > 0) { t.inv.heilen = 0; t.inv.heilArt = null; t.inv.version++; }
       this.ereignisse.push(['biss', t.id, tr.von, t.leben]);
       if (t.leben <= 0) this.sterben(t, null);
+    }
+    this.platzen();
+  }
+
+  /** Bläher platzen (13.12.): Schaden im Umkreis PLATZ_R für Zombies (PLATZ_Z), Spieler (PLATZ_S) und Autos, linear zur Mitte;
+   *  ein Bläher im Umkreis platzt mit (Kette, höchstens 20 je Takt) */
+  private platzen() {
+    for (let n = 0; n < 20 && this.horde.platzer.length; n++) {
+      const p = this.horde.platzer.shift()!, R = PLATZ_R;
+      const taeter = p.von >= 0 ? this.teilnehmer.get(p.von) ?? null : null;
+      this.ereignisse.push(['platzt', Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10, Math.round(p.z * 10) / 10]);
+      for (const z of this.horde.zombies) {
+        if (z.zustand === Z.TOT || Math.abs(z.x - p.x) > R || Math.abs(z.y - p.y) > R || Math.abs(z.z - p.z) > 3) continue;
+        const d = Math.hypot(z.x - p.x, z.y - p.y); if (d >= R) continue;
+        const tot = this.horde.verletzen(z, PLATZ_Z * (1 - d / R), p.x, p.y, taeter?.id ?? -1);
+        if (tot && taeter) taeter.erledigt++;
+        const a = d || 1, w = (1 - d / R) * 1.6 * (1 - artVon(z).stossFest);
+        if (!tot && w > 0.05) { this.welt.schieben(z, ((z.x - p.x) / a) * w, ((z.y - p.y) / a) * w, 0.3, z.z); z.vx = 0; z.vy = 0; z.angriff = Math.max(z.angriff, 1.0); }
+      }
+      for (const o of this.teilnehmer.values()) {
+        if (o.leben <= 0 || o.draussen || Math.abs(o.k.z - p.z) > 3) continue;
+        const d = Math.hypot(o.k.x - p.x, o.k.y - p.y); if (d >= R) continue;
+        o.leben = Math.max(0, o.leben - PLATZ_S * (1 - d / R));
+        o.inv.heilen = 0; o.inv.heilArt = null;
+        this.ereignisse.push(['treffer', 's', o.id, taeter?.id ?? -1, Math.round(o.k.x * 10) / 10, Math.round(o.k.y * 10) / 10, Math.round((o.k.z + 1.1) * 10) / 10, o.leben <= 0 ? 1 : 0, 0]);
+        if (o.leben <= 0) this.sterben(o, taeter && taeter !== o ? taeter : null);
+      }
+      for (const g of this.fuhrpark) {
+        if (g.wrack) continue;
+        const d = Math.hypot(g.x - p.x, g.y - p.y); if (d < R) this.autoSchaden(g, 60 * (1 - d / R), p.von);
+      }
+      this.horde.laerm(p.x, p.y, 60);
     }
   }
 
@@ -994,7 +1294,7 @@ export class Raum {
     return [...this.teilnehmer.values()].map((t) => {
       const a = t.absicht as Eingabe;
       const bits = (t.k.amBoden ? BIT.BODEN : 0) | (a.zielen ? BIT.ZIELT : 0) | (t.inv.heilen > 0 ? BIT.HEILT : 0) | (t.inv.laden > 0 ? BIT.LAEDT : 0)
-        | (t.leben <= 0 ? BIT.TOT : 0) | (t.draussen ? BIT.RAUS : 0) | (artNr(aktiveWaffe(t.inv)) << 8);
+        | (t.leben <= 0 ? BIT.TOT : 0) | (t.draussen ? BIT.RAUS : 0) | (t.k.luft === 1 ? BIT.FALL : t.k.luft === 2 ? BIT.GLEIT : t.k.luft === 3 ? BIT.FALL | BIT.GLEIT : 0) | (artNr(aktiveWaffe(t.inv)) << 8);
       return [t.id, t.k.x, t.k.y, t.k.z, t.k.blick, t.k.vx, t.k.vy, t.k.vz, bits, Math.ceil(t.leben)];
     });
   }

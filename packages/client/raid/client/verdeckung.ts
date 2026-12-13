@@ -9,10 +9,13 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 export class Verdeckung {
   private composer: EffectComposer;
+  /** Zwischenbild der Szene (linear) – Vorab-Übersetzen muss hierhin zielen, sonst andere Programme */
+  readonly ziel: THREE.WebGLRenderTarget;
   readonly ao: GTAOPass;
   constructor(renderer: THREE.WebGLRenderer, szene: THREE.Scene, kamera: THREE.PerspectiveCamera) {
     const g = renderer.getDrawingBufferSize(new THREE.Vector2());
     const ziel = new THREE.WebGLRenderTarget(g.x, g.y, { type: THREE.HalfFloatType, samples: 4 });
+    this.ziel = ziel;
     this.composer = new EffectComposer(renderer, ziel);
     this.composer.addPass(new RenderPass(szene, kamera));
     this.ao = new GTAOPass(szene, kamera, g.x, g.y);

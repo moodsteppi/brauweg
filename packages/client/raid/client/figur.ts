@@ -3,10 +3,11 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as skelettKlon } from 'three/addons/utils/SkeletonUtils.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { ARTEN, DINGE, type Art } from '../../../raid-kern/src/kampf.ts';
 import { waffeGebacken, waffeTripo } from './dinge.ts';
 
-const lader = new GLTFLoader();
+const lader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const cache = new Map<string, Promise<THREE.Object3D>>();
 export const GROESSE = 1.6;
 
@@ -22,6 +23,74 @@ function laden(skin: string) {
     return m;
   }));
   return cache.get(skin)!;
+}
+
+/** 12.12. abends: Fernfassung je Skin (werkzeug/figur_fern.mjs, ~1.500 statt 10.000 Dreiecke, ohne Textur und Skelett) – gleiche
+ *  Lage wie das volle Modell; das Material kommt von der Figur */
+const fernCache = new Map<string, Promise<THREE.Object3D | null>>();
+function fernLaden(skin: string) {
+  if (!fernCache.has(skin)) fernCache.set(skin, Promise.all([laden(skin), lader.loadAsync(`modelle/${skin}_fern.glb`)]).then(([m, g]) => {
+    const f = g.scene;
+    f.scale.copy(m.scale); f.position.copy(m.position); f.rotation.copy(m.rotation);
+    return f;
+  }).catch(() => null));
+  return fernCache.get(skin)!;
+}
+
+/** Gleitschirm (12.12. spät, Robin „Flug-Animation komisch“: der umgebaute Kart-Gleiter sah von unten aus wie ein Maul mit Zähnen).
+ *  Gebaut statt geladen: gewölbte Kappe (Bogen ±52°, 3,6 m Spannweite, elliptischer Grundriss) mit Profil (oben gewölbt, unten flach),
+ *  21 Zellen in zwei Farben, Rippen dunkler, offene Eintrittskante; 16 Leinen zu zwei Tragegurten an den Schultern. Vorn = +z. */
+let gleiterVorlage: Promise<THREE.Group> | null = null;
+function gleiterLaden() {
+  gleiterVorlage ??= Promise.resolve(gleiterBauen());
+  return gleiterVorlage;
+}
+function gleiterBauen(): THREE.Group {
+  const SPANN = 3.6, TIEFE = 1.15, BOGEN = 0.9, HOCH = 1.45, NU = 42, NV = 12, ZELLEN = 21;
+  const R = SPANN / 2 / Math.sin(BOGEN);
+  const farbeA = new THREE.Color(0xe8572a), farbeB = new THREE.Color(0xf3ede2), rippe = 0.72;
+  // Punkt auf der Kappe: u −1..1 (Spannweite), v 0..1 (vorn → hinten), seite +1 oben / −1 unten
+  const punkt = (u: number, v: number, seite: number) => {
+    const c = TIEFE * Math.sqrt(Math.max(0.05, 1 - 0.8 * u * u));
+    const th = u * BOGEN;
+    const dick = c * 0.14 * (2.97 * Math.sqrt(v) - 1.26 * v - 3.52 * v * v + 2.84 * v ** 3 - 1.0 * v ** 4);
+    const off = seite > 0 ? dick * 0.75 : -dick * 0.25 * (v < 0.08 ? 0 : 1);
+    const r = R + off, y = HOCH + r * Math.cos(th) - R, x = r * Math.sin(th);
+    const z = (0.3 - v) * c - (1 - Math.cos(th)) * 0.12; // Enden etwas zurückgepfeilt
+    return new THREE.Vector3(x, y, z);
+  };
+  // je Viereck eine Farbe (nicht je Ecke, sonst verlaufen die Bahnen ineinander): 4 Vierecke je Zelle, das erste ist die Rippe
+  const pos: number[] = [], col: number[] = [];
+  const NUZ = ZELLEN * 4;
+  for (const seite of [1, -1]) for (let j = 0; j < NV; j++) for (let i = 0; i < NUZ; i++) {
+    const u0 = (i / NUZ) * 2 - 1, u1 = ((i + 1) / NUZ) * 2 - 1, v0 = j / NV, v1 = (j + 1) / NV;
+    const p00 = punkt(u0, v0, seite), p10 = punkt(u1, v0, seite), p01 = punkt(u0, v1, seite), p11 = punkt(u1, v1, seite);
+    const tri = seite > 0 ? [p00, p01, p10, p10, p01, p11] : [p00, p10, p01, p10, p11, p01];
+    for (const q of tri) pos.push(q.x, q.y, q.z);
+    const zelle = Math.floor(i / 4), grund = (zelle % 4 === 1 || zelle % 4 === 2) ? farbeB : farbeA;
+    const k = (seite > 0 ? 1 : 0.6) * (i % 4 === 0 ? rippe : 1) * (0.9 + 0.1 * Math.sin(((v0 + v1) / 2) * Math.PI));
+    for (let n = 0; n < 6; n++) col.push(grund.r * k, grund.g * k, grund.b * k);
+  }
+  void NU;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  const kappe = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide }));
+  kappe.castShadow = true;
+  // Leinen: je Seite 8 Ansatzpunkte unten (4 Spannweiten × vorn/hinten) zum Tragegurt an der Schulter
+  const lp: number[] = [];
+  for (const s of [-1, 1]) {
+    const gurt = new THREE.Vector3(s * 0.28, -0.55, 0.02);
+    for (const u of [0.15, 0.4, 0.65, 0.88]) for (const v of [0.12, 0.55]) {
+      const p = punkt(s * u, v, -1);
+      lp.push(gurt.x, gurt.y, gurt.z, p.x, p.y, p.z);
+    }
+  }
+  const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3));
+  const leinen = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0x3a3530, transparent: true, opacity: 0.75 }));
+  const h = new THREE.Group(); h.add(kappe, leinen);
+  return h;
 }
 
 /** Farbe der rechten Flosse/des Arms aus der Textur: die 60 äußersten Punkte (−x) auf Höhe 0,5–0,8 m, das obere Viertel nach Helligkeit
@@ -72,6 +141,14 @@ export class Figur {
   private zuck = 0;
   private zielt = 0;
   liegt = false;
+  /** Absprung: 0 Boden, 1 Fall (Bauchlage), 2 Gleiter offen */
+  luft = 0;
+  /** im Auto: tiefer gesetzt, aufrecht, kein Watscheln */
+  sitzt = false;
+  private warSitzend = false;
+  private gleiter: THREE.Object3D | null = null;
+  private gleiterAuf = 0;
+  private schraeg = 0;
   /** Uniforms der Flossen-Drehung (alle Teilmeshes dieser Figur teilen sie) */
   private flosse = { uHeb: { value: 0 }, uKoerper: { value: new THREE.Matrix4() }, uKoerperInv: { value: new THREE.Matrix4() }, uArmDreh: { value: new THREE.Matrix4() }, uHeb2: { value: 0 }, uArmDreh2: { value: new THREE.Matrix4() } };
   private heb = 0;
@@ -82,7 +159,39 @@ export class Figur {
   private spurGeo = new THREE.BufferGeometry();
   private spur = new THREE.Mesh(this.spurGeo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
 
-  constructor(skin = 'kuh') {
+  private nahK: THREE.Object3D | null = null;
+  private fernK: THREE.Object3D | null = null;
+  private fernAn = false;
+  private fernLaedt = false;
+  /** weit weg: vereinfachtes Modell zeigen (lädt beim ersten Mal nach) */
+  fern(an: boolean) {
+    if (an === this.fernAn) return;
+    this.fernAn = an;
+    if (an && !this.fernLaedt) {
+      this.fernLaedt = true;
+      void fernLaden(this.skin).then((f) => {
+        if (!f) return;
+        const k = skelettKlon(f);
+        let mat: THREE.Material | null = null, tiefe: THREE.Material | undefined;
+        const nachMat = () => this.nahK?.traverse((o) => { const me = o as THREE.Mesh; if (me.isMesh && !mat) { mat = me.material as THREE.Material; tiefe = me.customDepthMaterial; } });
+        nachMat();
+        const setzen = () => k.traverse((o) => { const me = o as THREE.Mesh; if (!me.isMesh) return; if (mat) me.material = mat; me.customDepthMaterial = tiefe; me.castShadow = true; me.receiveShadow = true; });
+        setzen();
+        this.fernK = k; this.koerper.add(k);
+        if (!mat) this.fernMat = () => { nachMat(); setzen(); };
+        this.sichtbarkeit();
+      });
+    }
+    this.sichtbarkeit();
+  }
+  private fernMat: (() => void) | null = null;
+  private sichtbarkeit() {
+    const fern = this.fernAn && !!this.fernK;
+    if (this.nahK) this.nahK.visible = !fern;
+    if (this.fernK) this.fernK.visible = fern;
+  }
+
+  constructor(private skin = 'kuh') {
     this.wurzel.add(this.koerper);
     this.koerper.add(this.hand);
     const SN = 16;
@@ -125,6 +234,7 @@ export class Figur {
         me.customDepthMaterial = tiefe;
       });
       this.koerper.add(k); this.armMat.color.copy(m.userData.armFarbe); this.geladen = true;
+      this.nahK = k; if (this.fernMat) { this.fernMat(); this.fernMat = null; } this.sichtbarkeit();
     });
   }
 
@@ -246,6 +356,25 @@ export class Figur {
       this.zuck = Math.max(0, this.zuck - dt / 0.3);
       if (this.zuck === 0) this.koerper.scale.set(1, 1, 1);
     }
+    // Absprung: im Fall Bauchlage mit leichtem Flattern, am Gleiter hängend leicht vorgebeugt und in Kurven schräg
+    if (this.luft && !this.gleiter) { this.gleiter = new THREE.Group(); gleiterLaden().then((g) => { this.gleiter!.add(g.clone()); }); this.wurzel.add(this.gleiter); }
+    this.gleiterAuf += ((this.luft >= 2 ? 1 : 0) - this.gleiterAuf) * Math.min(1, dt * 6);
+    if (this.gleiter) {
+      this.gleiter.visible = this.gleiterAuf > 0.02;
+      this.gleiter.position.set(0, 1.6, -0.05);
+      this.gleiter.scale.setScalar(Math.max(0.02, this.gleiterAuf));
+    }
+    if (this.luft) {
+      this.schraeg += (Math.max(-0.5, Math.min(0.5, -d * 3)) - this.schraeg) * Math.min(1, dt * 4);
+      // Bauchlage: Kopf nach vorn, Bauch nach unten (vorher −1,25 = Rückenlage mit dem Gesicht zur Kamera, Robin 12.12. „Fluganimation komisch“)
+      this.koerper.rotation.set(this.luft === 1 ? 1.25 + Math.sin(this.phase * 0.7) * 0.05 : 0.18, 0, this.luft === 1 ? Math.sin(this.phase) * 0.08 : this.schraeg);
+      this.koerper.position.y = this.luft === 1 ? 0.6 : 0;
+      if (this.gleiter) this.gleiter.rotation.z = this.schraeg * 0.6;
+      this.phase += dt * 4;
+    }
+    // im Auto: kleiner (Pinguine sind fast 1 m breit, sonst ragt die Flosse aus der Tür – Probe autofahrt.cjs), Kopf im Fenster
+    if (this.sitzt) { this.koerper.rotation.set(0, 0, 0); this.koerper.position.y = 0.12; this.koerper.scale.setScalar(0.68); this.warSitzend = true; }
+    else if (this.warSitzend) { this.warSitzend = false; if (this.zuck === 0) this.koerper.scale.set(1, 1, 1); }
     // erledigt: umkippen
     this.koerper.rotation.x = this.liegt ? -1.45 : this.koerper.rotation.x;
     // Arm: Röhre von der Schulter (im Körper) bis zur Hand, Kugel um den Griff

@@ -72,7 +72,7 @@ function zweigTextur(): THREE.Texture {
  * in Grautönen (Licht/Schatten im Büschel), Farbe kommt aus den Vertexfarben.
  */
 let laubBild: THREE.Texture | null = null;
-function laubTextur(): THREE.Texture {
+export function laubTextur(): THREE.Texture {
   if (laubBild) return laubBild;
   const c = document.createElement('canvas'); c.width = c.height = 256;
   const g = c.getContext('2d')!;
@@ -98,7 +98,48 @@ function laubTextur(): THREE.Texture {
 
 /** Kahler Winterbaum: Äste in drei Ordnungen als dünne, sich verjüngende Zylinder (Rinde graubraun), an den Spitzen Reisig-Karten */
 // form: 0 rund (Linde), 1 schlank-säulig (Hainbuche/Säulenahorn), 2 breit ausladend (Platane/Kastanie)
+/** Nadelbaum (Fichte/Tanne, 13.12.): Kegel aus hängenden Zweigkarten in Etagen bis ~12,5 m, Mittelstamm bis zur Spitze; Winter wie Sommer */
+function nadelKrone(seed: number, detail = 3): THREE.BufferGeometry {
+  let s = seed; const zufall = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  const teile: THREE.BufferGeometry[] = [];
+  const stamm = new THREE.CylinderGeometry(0.06, 0.2, 8, detail > 0 ? 5 : 3, 1, true); stamm.translate(0, 8.6, 0);
+  const sn = stamm.toNonIndexed(); const suv = sn.attributes.uv as THREE.BufferAttribute; for (let i = 0; i < suv.count; i++) suv.setXY(i, 0.12, 0.5);
+  teile.push(sn);
+  const stammEcken = sn.attributes.position.count;
+  const unten = 1.6, spitze = 12.6, etagen = detail > 0 ? 11 : 6;
+  for (let e = 0; e < etagen; e++) {
+    const y = unten + (spitze - unten) * (e / etagen) + zufall() * 0.3;
+    const r = 3.0 * Math.pow(1 - (y - unten) / (spitze - unten), 0.9) + 0.35;
+    const n = detail > 0 ? 7 : 4, w0 = zufall() * 6.28;
+    for (let k = 0; k < n; k++) {
+      const w = w0 + (k / n) * Math.PI * 2 + (zufall() - 0.5) * 0.4;
+      const dx = Math.cos(w), dz = Math.sin(w), qx = -dz, qz = dx;
+      const breit = (0.9 + r * 0.35) * (detail > 0 ? 1 : 1.5), haengen = 0.35 + r * 0.18;
+      // innen am Stamm, außen hängend: Karte von der Achse bis r, nach außen abfallend
+      const a = new THREE.Vector3(dx * 0.1, y + 0.15, dz * 0.1), b = new THREE.Vector3(dx * r, y - haengen, dz * r);
+      const p = [a.clone().addScaledVector(new THREE.Vector3(qx, 0, qz), -breit * 0.25), a.clone().addScaledVector(new THREE.Vector3(qx, 0, qz), breit * 0.25),
+        b.clone().addScaledVector(new THREE.Vector3(qx, 0, qz), breit / 2), b.clone().addScaledVector(new THREE.Vector3(qx, 0, qz), -breit / 2)];
+      const pos = new Float32Array([...p[0].toArray(), ...p[1].toArray(), ...p[2].toArray(), ...p[0].toArray(), ...p[2].toArray(), ...p[3].toArray()]);
+      const kg = new THREE.BufferGeometry();
+      kg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      const nv = new THREE.Vector3(dx * 0.55, 0.8, dz * 0.55).normalize(), nor = new Float32Array(18); for (let i = 0; i < 6; i++) nor.set(nv.toArray(), i * 3);
+      kg.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+      kg.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0.3, 0, 1, 0, 1, 1, 0.3, 0, 1, 1, 0.3, 1]), 2));
+      teile.push(kg);
+    }
+  }
+  const g = mergeGeometries(teile)!;
+  const farben = new Float32Array(g.attributes.position.count * 3);
+  for (let i = 0; i < g.attributes.position.count; i++) {
+    if (i < stammEcken) { farben.set([0.11, 0.08, 0.06], i * 3); continue; }
+    const t = 0.75 + zufall() * 0.3; farben.set([0.09 * t, 0.2 * t, 0.12 * t], i * 3); // dunkles Blaugrün
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(farben, 3));
+  return g;
+}
+
 function kahleKrone(seed: number, detail = 3, laub = false, form = 0): THREE.BufferGeometry {
+  if (form === 3) return nadelKrone(seed, detail);
   const teile: THREE.BufferGeometry[] = [];
   const spitzen: [THREE.Vector3, THREE.Vector3, number][] = [];
   const zweige: THREE.Vector3[] = [];
@@ -235,14 +276,24 @@ export class Baeume {
   private stufen: { stamm: THREE.InstancedMesh; kronen: THREE.InstancedMesh[] }[] = [];
   private matrizen: THREE.Matrix4[] = [];
   private sorte: number[] = [];
+  private toene: THREE.Color[] = [];
+  private stammFarbe: THREE.Color[] = [];
   private lx = 1e9; private ly = 1e9;
 
   constructor(private punkte: ([number, number] | [number, number, number])[], hoehe: (x: number, y: number) => number, schatten: boolean, private nah = 90, private weit = 900, winter = false) {
-    const stammM = new THREE.MeshStandardMaterial({ color: winter ? 0x514a42 : 0x5c4c3e, roughness: 0.95 });
+    // Stammfarbe je Baum über Instanzfarbe (Birken weiß), Grundfarbe deshalb weiß
+    const stammM = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 });
+    const stammBraun = new THREE.Color(winter ? 0x514a42 : 0x5c4c3e), stammBirke = new THREE.Color(0xcfcac0);
     const kroneM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide, map: winter ? zweigTextur() : laubTextur(), alphaTest: 0.4 });
     // Karten beidseitig: Rückseiten nicht umdrehen, sonst ist eine Seite schwarz
     kroneM.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', '')); };
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+    // Nachbarn je Baum (Raster 18 m) – trennt Park-/Waldgruppen von Straßenreihen
+    const raster = new Map<string, number[]>();
+    punkte.forEach(([x, y], i) => { const k = Math.floor(x / 18) + ',' + Math.floor(y / 18); (raster.get(k) ?? raster.set(k, []).get(k)!).push(i); });
+    const dicht = punkte.map(([x, y]) => { let c = 0; const i0 = Math.floor(x / 18), j0 = Math.floor(y / 18);
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const o of raster.get((i0 + a) + ',' + (j0 + b)) ?? []) { const [ox, oy] = punkte[o]; const d = Math.hypot(ox - x, oy - y); if (d > 0 && d < 18) c++; }
+      return c; });
     punkte.forEach(([x, y, faktor], n) => {
       const h = (Math.sin(x * 12.9898 + y * 78.233) * 43758.5453) % 1;
       const z = Math.abs(h);
@@ -253,15 +304,31 @@ export class Baeume {
       this.matrizen.push(m.clone());
       // Art je 50-m-Feld (Alleen einheitlich), alte Platzbäume breit ausladend
       const feld = Math.abs(Math.sin(Math.floor(x / 50) * 7.13 + Math.floor(y / 50) * 3.71) * 1000) % 1;
-      this.sorte.push(faktor && faktor > 1.2 ? 2 : feld < 0.5 ? 0 : feld < 0.75 ? 1 : 2); void n;
+      // 13.12. (Robin: Parks „sehr low“): je Art zwei Kronen (Index form*2+Variante) und eigener Laubton je Baum –
+      // vorher waren alle Bäume einer Art deckungsgleich und gleich grün
+      // Nadelbäume nur in dichten Gruppen (Park/Wald, ≥ 6 Nachbarn in 18 m), nie in Alleen; dort jedes dritte 50-m-Feld
+      const birke = !(faktor && faktor > 1.2) && Math.abs(Math.sin(x * 0.917 + y * 0.311) * 5531) % 1 < 0.1; // jede zehnte, einzeln gestreut
+      const form = birke ? 4 : faktor && faktor > 1.2 ? 2 : dicht[n] >= 6 && feld > 0.66 ? 3 : feld < 0.5 ? 0 : feld < 0.75 ? 1 : 2;
+      this.stammFarbe.push(birke ? stammBirke : stammBraun);
+      const v = Math.abs(Math.sin(x * 3.17 + y * 9.71) * 9973) % 1;
+      this.sorte.push(form * 2 + (v < 0.5 ? 0 : 1)); void n;
+      const t2 = Math.abs(Math.sin(x * 5.3 + y * 1.9) * 4271) % 1, hell = 0.82 + Math.abs(Math.sin(x * 0.7 - y * 2.3) * 811) % 1 * 0.32;
+      // Ton: gelbgrün (Linde/Birke) … neutral … blaugrün-dunkel (Eiche/Buche); im Winter nur Helligkeit
+      const ton = winter ? new THREE.Color(hell, hell, hell)
+        : form === 4 ? new THREE.Color().setRGB(hell * 1.25, hell * 1.12, hell * 0.62) // Birke: helles Gelbgrün
+        : new THREE.Color().setRGB(hell * (0.92 + t2 * 0.22), hell * (1.02 - t2 * 0.04), hell * (0.78 + (1 - t2) * 0.3));
+      this.toene.push(ton);
     });
     for (const [detail, stammSeiten, mitSchatten] of [[3, 7, schatten], [0, 4, false]] as const) {
       const stammG = new THREE.CylinderGeometry(0.17, 0.27, 5.2, stammSeiten);
       stammG.translate(0, 2.6, 0);
       const stamm = new THREE.InstancedMesh(stammG, stammM, punkte.length);
+      stamm.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(punkte.length * 3).fill(1), 3);
       stamm.castShadow = mitSchatten; stamm.count = 0;
-      const kronen = [11, 23, 37].map((seed, form) => {
-        const im = new THREE.InstancedMesh(kahleKrone(seed, detail, !winter, form), kroneM, punkte.length);
+      const kronen = [11, 53, 23, 71, 37, 89, 41, 97, 61, 83].map((seed, i) => {
+        // Form 4 = Birke: schlankes Gerüst (wie 1), eigene Kronen
+        const im = new THREE.InstancedMesh(kahleKrone(seed, detail, !winter, (i >> 1) === 4 ? 1 : i >> 1), kroneM, punkte.length);
+        im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(punkte.length * 3).fill(1), 3);
         im.castShadow = mitSchatten; im.receiveShadow = mitSchatten; im.count = 0;
         return im;
       });
@@ -279,10 +346,12 @@ export class Baeume {
       const d = Math.hypot(px - x, py - y);
       if (d > this.weit) return;
       const st = this.stufen[d < this.nah ? 0 : 1];
+      st.stamm.setColorAt(st.stamm.count, this.stammFarbe[i]);
       st.stamm.setMatrixAt(st.stamm.count++, this.matrizen[i]);
       const k = st.kronen[this.sorte[i]];
+      k.setColorAt(k.count, this.toene[i]);
       k.setMatrixAt(k.count++, this.matrizen[i]);
     });
-    for (const st of this.stufen) for (const im of [st.stamm, ...st.kronen]) { im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); }
+    for (const st of this.stufen) for (const im of [st.stamm, ...st.kronen]) { im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.computeBoundingSphere(); }
   }
 }

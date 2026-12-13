@@ -3,8 +3,9 @@
 import { Raum } from '../../../raid-kern/src/raum.ts';
 import type { AnClient, AnServer, Eingabe, Modus, RundeInfo, SpielerZeile, Steckbrief, VersteckZeile, ZombieZeile } from '../../../raid-kern/src/protokoll.ts';
 import { sicht, type DingZeile, type InventarSicht } from '../../../raid-kern/src/kampf.ts';
+import type { FahrzeugZeile } from '../../../raid-kern/src/fahrzeuge.ts';
 
-export interface Stand { tick: number; ack: number; s: SpielerZeile[]; z: ZombieZeile[]; e?: (string | number)[][]; inv?: InventarSicht; zeit: number; r?: (number | string)[]; v?: VersteckZeile[]; b?: [number, number, number][] }
+export interface Stand { tick: number; ack: number; s: SpielerZeile[]; z: ZombieZeile[]; e?: (string | number)[][]; inv?: InventarSicht; zeit: number; r?: (number | string)[]; v?: VersteckZeile[]; b?: [number, number, number][]; f?: FahrzeugZeile[] }
 
 export interface Sitzung {
   ichId: number;
@@ -49,7 +50,7 @@ export class OfflineSitzung implements Sitzung {
     const vneu = this.vVersion !== this.raum.versteckVersion;
     this.vVersion = this.raum.versteckVersion;
     this.aufStand({ tick: this.raum.tick, ack: ich?.ack ?? 0, s: this.raum.zeilen(), z: this.raum.zombieZeilen(this.ichId), e: this.raum.ereignisse, inv, zeit: performance.now(), r: this.raum.rundeZeile(),
-      v: vneu ? this.raum.versteckZeilen(this.team) : undefined, b: vneu ? this.raum.barrikaden() : undefined });
+      v: vneu ? this.raum.versteckZeilen(this.team) : undefined, b: vneu ? this.raum.barrikaden() : undefined, f: this.raum.fahrzeugZeilen() });
   }
 }
 
@@ -84,7 +85,7 @@ export class OnlineSitzung implements Sitzung {
           ok();
         } else if (n.t === 'dazu') { this.steckbriefe.set(n.s.id, n.s); this.aufAenderung(); }
         else if (n.t === 'weg') { this.steckbriefe.delete(n.id); this.aufAenderung(); }
-        else if (n.t === 'stand') this.aufStand({ tick: n.tick, ack: n.ack, s: n.s, z: n.z, e: n.ereignisse as (string | number)[][] | undefined, inv: n.inv, zeit: performance.now(), r: n.r, v: n.v, b: n.b });
+        else if (n.t === 'stand') this.aufStand({ tick: n.tick, ack: n.ack, s: n.s, z: n.z, e: n.ereignisse as (string | number)[][] | undefined, inv: n.inv, zeit: performance.now(), r: n.r, v: n.v, b: n.b, f: n.f });
       };
     });
   }

@@ -134,6 +134,71 @@ export class Grundrisse {
     }
   }
   private tmp = new Set<number>();
+  private tmpTuer = new Set<number>();
+  /** Türkanten (Mitte und Normale) im Rechteck – für Zombies, die ein Opfer im Haus hören (13.12.); eigene Menge, weil strahl() tmp nutzt */
+  tuerenIm(x0: number, y0: number, x1: number, y1: number): { x: number; y: number; nx: number; ny: number }[] {
+    const aus: { x: number; y: number; nx: number; ny: number }[] = [];
+    for (const e of this.kantenIm(x0, y0, x1, y1, this.tmpTuer)) {
+      if (this.tuerHaus[e] < 0) continue;
+      const k = this.kanten, ax = k[e * 4], ay = k[e * 4 + 1], bx = k[e * 4 + 2], by = k[e * 4 + 3], l = Math.hypot(bx - ax, by - ay) || 1;
+      aus.push({ x: (ax + bx) / 2, y: (ay + by) / 2, nx: -(by - ay) / l, ny: (bx - ax) / l });
+    }
+    return aus;
+  }
+  private tmpDach = new Set<number>();
+  /** Absprung: nächster Straßenpunkt (setzen Raum und Client aus dem Wegenetz) – dahin trägt der Gleiter, wer über einem Dach hängt */
+  strasseBei: ((x: number, y: number) => { x: number; y: number } | null) | null = null;
+
+  /**
+   * Absprung (12.12.): Dach unter dem Punkt? Strahl nach Osten, ungerade Zahl gekreuzter Kanten eines Gebäudes = drin.
+   * Gibt die Dachhöhe (Bewegung) und die Richtung zur nächsten Außenkante zurück (dahin rutscht man vom Dach), sonst null.
+   */
+  /** Belegungsraster (13.12., Zombie-Wegsuche um Höfe): Zelle (i, j) mit Mitte (x0 + (i+0,5)·g, y0 + (j+0,5)·g) ist belegt (1),
+   *  wenn eine Gebäudewand näher als r an der Mitte vorbeiläuft. Nur die Wände, nicht die Innenflächen: die Grundrisse sind an
+   *  Türen offen (Parität kippt dort), und durch Türen darf man ja. */
+  belegung(x0: number, y0: number, g: number, w: number, h: number, r: number): Uint8Array {
+    const k = this.kanten, aus = new Uint8Array(w * h);
+    for (const e of this.kantenIm(x0 - r, y0 - r, x0 + w * g + r, y0 + h * g + r, this.tmpDach)) {
+      if (this.kanteGeb[e] >= this.gebaeude) continue;
+      const x1 = k[e * 4], y1 = k[e * 4 + 1], x2 = k[e * 4 + 2], y2 = k[e * 4 + 3], dx = x2 - x1, dy = y2 - y1, l2 = dx * dx + dy * dy;
+      const i0 = Math.max(0, Math.floor((Math.min(x1, x2) - r - x0) / g)), i1 = Math.min(w - 1, Math.floor((Math.max(x1, x2) + r - x0) / g));
+      const j0 = Math.max(0, Math.floor((Math.min(y1, y2) - r - y0) / g)), j1 = Math.min(h - 1, Math.floor((Math.max(y1, y2) + r - y0) / g));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const c = j * w + i;
+        if (aus[c]) continue;
+        const px = x0 + (i + 0.5) * g - x1, py = y0 + (j + 0.5) * g - y1;
+        const tt = l2 > 1e-9 ? Math.max(0, Math.min(1, (px * dx + py * dy) / l2)) : 0;
+        if ((px - dx * tt) ** 2 + (py - dy * tt) ** 2 < r * r) aus[c] = 1;
+      }
+    }
+    return aus;
+  }
+
+  dachBei(x: number, y: number): { h: number; rx: number; ry: number } | null {
+    const k = this.kanten, n = new Map<number, number>();
+    for (const e of this.kantenIm(x, y - 0.01, x + 160, y + 0.01, this.tmpDach)) {
+      const g = this.kanteGeb[e];
+      if (g >= this.gebaeude) continue;
+      const x1 = k[e * 4], y1 = k[e * 4 + 1], x2 = k[e * 4 + 2], y2 = k[e * 4 + 3];
+      if ((y1 > y) === (y2 > y)) continue;
+      const xs = x1 + ((y - y1) / (y2 - y1)) * (x2 - x1);
+      if (xs > x) n.set(g, (n.get(g) ?? 0) + 1);
+    }
+    let best = -1, h = -1e9;
+    for (const [g, c] of n) if (c % 2 === 1 && this.dach[g] > h) { h = this.dach[g]; best = g; }
+    if (best < 0) return null;
+    // nächste Kante dieses Gebäudes → Richtung nach außen
+    let d = 1e9, rx = 1, ry = 0;
+    for (const e of this.kantenIm(x - 40, y - 40, x + 40, y + 40, this.tmpDach)) {
+      if (this.kanteGeb[e] !== best) continue;
+      const x1 = k[e * 4], y1 = k[e * 4 + 1], ex = k[e * 4 + 2] - x1, ey = k[e * 4 + 3] - y1, l2 = ex * ex + ey * ey;
+      if (l2 < 1e-9) continue;
+      const t = Math.max(0, Math.min(1, ((x - x1) * ex + (y - y1) * ey) / l2));
+      const qx = x1 + ex * t - x, qy = y1 + ey * t - y, q = Math.hypot(qx, qy);
+      if (q < d && q > 1e-6) { d = q; rx = qx / q; ry = qy / q; }
+    }
+    return { h, rx, ry };
+  }
 
   /**
    * Strahl in der Ebene von (x0,y0) nach (x1,y1): Anteil t (0..1) bis zur ersten Wand, deren Gebäude

@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { CUP_PUNKTE, CUPS } from '@brauweg/game-kart';
+import { CUP_PUNKTE, CUPS, ZUFALLSCUP, zufallsStrecken as modul_strecken } from '@brauweg/game-kart';
 
-import { POKALE, POKAL_PUNKTE, pokaleAbgleichen, pokalEintragen, pokalFolge, pokalFrei, pokalStand, setzePokalLeitung, sterneGesamt, zusammenfuehren } from './pokal';
+import { POKALE, POKAL_PUNKTE, pokaleAbgleichen, pokalEintragen, pokalFolge, pokalFrei, pokalStand, setzePokalLeitung, sterneGesamt, ZUFALL_TOPF, zufallsStrecken, zusammenfuehren } from './pokal';
 import { STRECKEN } from './strecken';
 
 class Ablage {
@@ -51,9 +51,30 @@ describe('Pokale allein', () => {
   });
 
   it('sind dieselben wie im Modul, mit denselben Punkten, und jede Strecke gibt es', () => {
-    expect(Object.fromEntries(POKALE.map((p) => [p.name, [...p.strecken]]))).toEqual(Object.fromEntries(Object.entries(CUPS).map(([k, v]) => [k, [...v]])));
+    expect(Object.fromEntries(POKALE.filter((p) => !p.zufall).map((p) => [p.name, [...p.strecken]]))).toEqual(Object.fromEntries(Object.entries(CUPS).map(([k, v]) => [k, [...v]])));
     expect([...POKAL_PUNKTE]).toEqual([...CUP_PUNKTE]);
     for (const p of POKALE) for (const s of p.strecken) expect(STRECKEN[s], s).toBeDefined();
+  });
+
+  it('Zufallscup: immer frei, vier verschiedene Strecken aus demselben Topf wie im Modul', () => {
+    // Zuerst, wie „Zufall“ vor den Strecken — und außerhalb der Kette: Bro bleibt ohne Stern frei, Stern braucht
+    // einen im Bro-Cup, und ein Stern im Zufallscup schaltet nichts frei.
+    expect(POKALE[0]?.name).toBe(ZUFALLSCUP);
+    expect(pokalFrei(ZUFALLSCUP)).toBe(true);
+    expect(pokalFrei('bro')).toBe(true);
+    expect(pokalFrei('stern')).toBe(false);
+    expect(pokalEintragen(ZUFALLSCUP, 1, 'leicht').frei).toBeNull();
+    expect(pokalFrei('stern')).toBe(false);
+    // Derselbe Topf wie im Modul: Ziehen dort 200 Saaten, kommen genau diese Strecken vor.
+    const modul = new Set<string>();
+    for (let saat = 1; saat <= 200; saat += 1) modul_strecken(saat).forEach((x) => modul.add(x));
+    expect([...modul].sort()).toEqual([...ZUFALL_TOPF].sort());
+    for (let i = 0; i < 50; i += 1) {
+      const z = zufallsStrecken();
+      expect(z).toHaveLength(4);
+      expect(new Set(z).size).toBe(4);
+      for (const s of z) expect(STRECKEN[s], s).toBeDefined();
+    }
   });
 
   it('Sterne je Endplatz, das Beste bleibt, die Krone nur für Gold auf Schwer', () => {

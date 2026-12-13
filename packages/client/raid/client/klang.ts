@@ -3,16 +3,22 @@
 let ctx: AudioContext | null = null;
 let rauschen: AudioBuffer | null = null;
 let haupt: GainNode | null = null;
+let lautFaktor = 1;
+/** Lautstärke aus dem Esc-Menü, 0 … 1 */
+export function klangLautstaerke(v: number) { lautFaktor = Math.max(0, Math.min(1, v)); if (haupt) haupt.gain.value = 0.55 * lautFaktor; }
 
 export function klangStarten() {
   if (ctx) { if (ctx.state === 'suspended') void ctx.resume(); return; }
   ctx = new AudioContext();
-  haupt = ctx.createGain(); haupt.gain.value = 0.55; haupt.connect(ctx.destination);
+  haupt = ctx.createGain(); haupt.gain.value = 0.55 * lautFaktor; haupt.connect(ctx.destination);
   rauschen = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
   const d = rauschen.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
 }
 for (const e of ['pointerdown', 'keydown', 'touchstart']) addEventListener(e, klangStarten, { once: false, passive: true });
+// 13.12.: Kontext und Rauschpuffer schon beim Laden anlegen (startet „suspended“, die erste Eingabe setzt nur fort) – das Anlegen
+// kostete sonst beim ersten Klick im Spiel ~55 ms (Ruckler direkt nach dem Ladebildschirm, wenn man die Maus fängt)
+try { klangStarten(); } catch { ctx = null; }
 
 /** lauter in der Nähe; pan -1 links … 1 rechts */
 function ausgang(laut: number, pan = 0): AudioNode | null {
@@ -40,6 +46,30 @@ function ton(ziel: AudioNode, dauer: number, von: number, bis: number, art: Osci
 
 const nachAbstand = (d: number, weit = 60) => Math.max(0, 1 - d / weit) ** 1.6;
 
+/** Motor des eigenen Autos (12.12.): zwei Sägezähne (Grundton + Oktave leicht verstimmt) durch einen Tiefpass, Drehzahl aus dem Tempo,
+ *  Gas öffnet den Filter. Läuft dauerhaft, solange man im Auto sitzt; sonst auf 0 geblendet. */
+let motor: { o1: OscillatorNode; o2: OscillatorNode; f: BiquadFilterNode; g: GainNode } | null = null;
+export function motorKlang(an: boolean, tempo: number, gas: number) {
+  if (!ctx || !haupt) return;
+  if (!motor) {
+    if (!an) return;
+    const o1 = ctx.createOscillator(), o2 = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    o1.type = 'sawtooth'; o2.type = 'sawtooth'; o2.detune.value = 9;
+    f.type = 'lowpass'; f.Q.value = 2; g.gain.value = 0;
+    o1.connect(f); o2.connect(f); f.connect(g).connect(haupt);
+    o1.start(); o2.start();
+    motor = { o1, o2, f, g };
+  }
+  const t = ctx.currentTime, v = Math.abs(tempo);
+  // Gangstufen: Drehzahl steigt je Gang an und fällt beim Schalten (alle 7 m/s) zurück
+  const gang = Math.min(4, Math.floor(v / 7)), imGang = (v - gang * 7) / 7;
+  const hz = 34 + gang * 6 + imGang * 38 + Math.max(0, gas) * 8;
+  motor.o1.frequency.setTargetAtTime(hz, t, 0.06);
+  motor.o2.frequency.setTargetAtTime(hz * 2, t, 0.06);
+  motor.f.frequency.setTargetAtTime(260 + Math.max(0, gas) * 700 + v * 25, t, 0.08);
+  motor.g.gain.setTargetAtTime(an ? 0.1 + Math.max(0, gas) * 0.05 : 0, t, an ? 0.08 : 0.25);
+}
+
 export const klang = {
   schuss(art: string, abstand: number, pan: number) {
     const a = ausgang(nachAbstand(abstand, art === 'gewehr' ? 400 : 250), pan); if (!a) return;
@@ -58,6 +88,18 @@ export const klang = {
   kopf(pan: number) { const a = ausgang(0.5, pan); if (a) { ton(a, 0.07, 1500, 1300, 'triangle', 0.35); ton(a, 0.12, 2100, 1900, 'sine', 0.25); } },
   treffer(zombie: boolean, abstand: number, pan: number) { const a = ausgang(nachAbstand(abstand, 30) * 0.6, pan); if (a) { knall(a, 0.08, zombie ? 500 : 800, 4); ton(a, 0.06, 220, 90, 'triangle', 0.3); } },
   biss() { const a = ausgang(0.8); if (a) { knall(a, 0.18, 700, 6); ton(a, 0.35, 140, 70, 'sawtooth', 0.15); } },
+  /** Schreier entdeckt jemanden (13.12.): hoher, rauer Schrei, der abfällt – weit zu hören */
+  schrei(abstand: number, pan: number) {
+    const a = ausgang(nachAbstand(abstand, 60) * 0.7, pan); if (!a) return;
+    const c = ctx!, t = c.currentTime, f = 520 + Math.random() * 120;
+    for (const [typ, m, v] of [['sawtooth', 1, 0.5], ['square', 1.51, 0.18]] as const) {
+      const o = c.createOscillator(); o.type = typ; o.frequency.setValueAtTime(f * m * 0.8, t); o.frequency.linearRampToValueAtTime(f * m, t + 0.15); o.frequency.exponentialRampToValueAtTime(f * m * 0.55, t + 1.3);
+      const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1400; bp.Q.value = 1.2;
+      const g = c.createGain(); g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(v, t + 0.08); g.gain.exponentialRampToValueAtTime(0.001, t + 1.4);
+      o.connect(bp).connect(g).connect(a); o.start(t); o.stop(t + 1.5);
+    }
+    knall(a, 0.5, 2200, 0.8, 0.4);
+  },
   stoehnen(abstand: number, pan: number) {
     const a = ausgang(nachAbstand(abstand, 28) * 0.45, pan); if (!a) return;
     const f = 70 + Math.random() * 50;
@@ -67,7 +109,58 @@ export const klang = {
     const g = c.createGain(); g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(0.5, t + 0.25); g.gain.exponentialRampToValueAtTime(0.001, t + 1.2);
     o.connect(lp).connect(g).connect(a); o.start(t); o.stop(t + 1.3);
   },
+  // Impfstoff-Koffer (Robin 12.12.: eigener Klang): erscheint = tiefes Signalhorn in zwei Stößen mit Grollen,
+  // selbst genommen = zwei Schnappschlösser + aufsteigender Dreiklang, ein anderer hat ihn = kurzer Warnton abwärts,
+  // abgelegt/Träger tot = dumpfer Fall
+  kofferDa() {
+    const a = ausgang(0.55); if (!a) return;
+    knall(a, 1.1, 180, 1, 0.5);
+    ton(a, 0.55, 196, 190, 'sawtooth', 0.12); ton(a, 0.55, 98, 96, 'sine', 0.5);
+    setTimeout(() => { const b = ausgang(0.55); if (b) { ton(b, 0.9, 261, 255, 'sawtooth', 0.12); ton(b, 0.9, 130, 128, 'sine', 0.5); } }, 420);
+  },
+  kofferMeins() {
+    const a = ausgang(0.5); if (!a) return;
+    knall(a, 0.035, 6000, 9); setTimeout(() => { const b = ausgang(0.5); if (b) knall(b, 0.035, 5200, 9); }, 90);
+    [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => { const b = ausgang(0.32); if (b) { ton(b, 0.5, f, f, 'triangle', 0.5); ton(b, 0.5, f * 2, f * 2, 'sine', 0.12); } }, 180 + i * 85));
+  },
+  kofferFremd() {
+    const a = ausgang(0.45); if (!a) return;
+    ton(a, 0.22, 880, 660, 'square', 0.12);
+    setTimeout(() => { const b = ausgang(0.45); if (b) ton(b, 0.3, 660, 440, 'square', 0.12); }, 200);
+  },
+  kofferFaellt() { const a = ausgang(0.5); if (a) { knall(a, 0.25, 400, 3); ton(a, 0.2, 120, 70, 'sine', 0.5); } },
+  /** Kiste aufklappen: kurzes Knarzen (Scharnier), dann dumpfer Holzschlag des Deckels */
+  kiste(abstand = 0) {
+    const a = ausgang(nachAbstand(abstand, 20) * 0.55); if (!a) return;
+    ton(a, 0.16, 260, 380, 'sawtooth', 0.12);
+    setTimeout(() => { const b = ausgang(nachAbstand(abstand, 20) * 0.55); if (b) { knall(b, 0.14, 500, 2.5); ton(b, 0.12, 140, 90, 'sine', 0.5); } }, 230);
+  },
   aufheben() { const a = ausgang(0.35); if (a) { ton(a, 0.08, 900, 1300, 'triangle', 0.5); } },
   klick() { const a = ausgang(0.4); if (a) knall(a, 0.03, 5000, 8); },
+  /** Autotür (einsteigen/aussteigen) */
+  tuer(abstand = 0) { const a = ausgang(nachAbstand(abstand, 25) * 0.6); if (a) { knall(a, 0.12, 600, 4); ton(a, 0.06, 220, 160, 'square', 0.2); } },
+  /** Aufprall des Autos, staerke in m/s */
+  rumms(staerke: number, abstand = 0) { const a = ausgang(nachAbstand(abstand, 50) * Math.min(1, 0.3 + staerke / 20)); if (a) { knall(a, 0.35, 900, 1.5); knall(a, 0.18, 3500, 3, 0.5); ton(a, 0.3, 90, 45, 'sine', 0.6); } },
+  /** Hupe: Zweiklang (Kleinwagen ~ 420/520 Hz), rechteckig durch einen Tiefpass gefärbt */
+  hupe(abstand = 0) {
+    const a = ausgang(nachAbstand(abstand, 90) * 0.5); if (!a) return;
+    ton(a, 0.38, 415, 412, 'square', 0.16); ton(a, 0.38, 520, 517, 'square', 0.12); ton(a, 0.38, 208, 207, 'sawtooth', 0.1);
+  },
+  /** Autoexplosion (12.12. spät): dumpfer Schlag, langes tiefes Grollen (Rauschen in Schleife, Tiefpass fällt), Trümmerprasseln */
+  bumm(abstand = 0, pan = 0) {
+    const a = ausgang(nachAbstand(abstand, 260) * 0.9, pan); if (!a) return;
+    const c = ctx!, t = c.currentTime;
+    ton(a, 0.9, 70, 28, 'sine', 1.2); ton(a, 0.35, 140, 40, 'triangle', 0.5);
+    knall(a, 0.25, 6000, 1, 0.9);
+    const s = c.createBufferSource(); s.buffer = rauschen; s.loop = true;
+    const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(1800, t); f.frequency.exponentialRampToValueAtTime(90, t + 2.6); f.Q.value = 0.7;
+    const g = c.createGain(); g.gain.setValueAtTime(1.1, t); g.gain.exponentialRampToValueAtTime(0.001, t + 2.8);
+    s.connect(f).connect(g).connect(a); s.start(t); s.stop(t + 2.9);
+    for (let i = 0; i < 7; i++) setTimeout(() => { const b = ausgang(nachAbstand(abstand, 120) * 0.25, pan); if (b) knall(b, 0.06, 2500 + Math.random() * 3000, 5); }, 500 + Math.random() * 1400);
+  },
+  /** Auto fängt Feuer: Fauchen */
+  brennt(abstand = 0, pan = 0) { const a = ausgang(nachAbstand(abstand, 70) * 0.5, pan); if (a) { knall(a, 0.7, 1400, 0.6, 0.6); ton(a, 0.5, 90, 60, 'sine', 0.3); } },
+  /** Kugel trifft Blech */
+  blech(abstand = 0, pan = 0) { const a = ausgang(nachAbstand(abstand, 50) * 0.45, pan); if (a) { knall(a, 0.05, 4500, 6); ton(a, 0.18, 1900 + Math.random() * 600, 1500, 'triangle', 0.25); } },
   nachladen() { const a = ausgang(0.35); if (a) { knall(a, 0.05, 3000, 6); setTimeout(() => { const b = ausgang(0.35); if (b) knall(b, 0.06, 2000, 6); }, 260); } },
 };

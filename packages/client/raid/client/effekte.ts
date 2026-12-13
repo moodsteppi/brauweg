@@ -26,12 +26,52 @@ function rauchTextur() {
   return new THREE.CanvasTexture(c);
 }
 
+/** 12.12. spät (Robin: Video „A city you can blow up“ – Waffe schießt dort knackiger): Mündungsfeuer als Stern mit 5–7
+ *  ungleichen Zacken um einen weißglühenden Kern statt weicher Kugel; je Aufruf neu gewürfelt (drei Fassungen im Wechsel) */
 function blitzTextur() {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d')!;
+  g.globalCompositeOperation = 'lighter';
+  const n = 5 + Math.floor(Math.random() * 3);
+  for (let i = 0; i < n; i++) {
+    const w = (i / n) * Math.PI * 2 + Math.random() * 0.5, l = 34 + Math.random() * 28, b = 0.16 + Math.random() * 0.12;
+    const v = g.createLinearGradient(64, 64, 64 + Math.cos(w) * l, 64 + Math.sin(w) * l);
+    v.addColorStop(0, 'rgba(255,240,190,0.95)'); v.addColorStop(0.5, 'rgba(255,170,60,0.6)'); v.addColorStop(1, 'rgba(255,90,0,0)');
+    g.fillStyle = v; g.beginPath(); g.moveTo(64 + Math.cos(w - b) * 6, 64 + Math.sin(w - b) * 6);
+    g.lineTo(64 + Math.cos(w) * l, 64 + Math.sin(w) * l); g.lineTo(64 + Math.cos(w + b) * 6, 64 + Math.sin(w + b) * 6); g.fill();
+  }
+  const k = g.createRadialGradient(64, 64, 0, 64, 64, 30);
+  k.addColorStop(0, 'rgba(255,255,240,1)'); k.addColorStop(0.35, 'rgba(255,210,120,0.85)'); k.addColorStop(1, 'rgba(255,120,0,0)');
+  g.fillStyle = k; g.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c);
+}
+const blitzMats = [0, 1, 2].map(() => new THREE.SpriteMaterial({ color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+let blitzNr = 0;
+/** Flammenzunge: kurzer Kegel in Schussrichtung (additiv), Spitze vorn */
+const zungeGeo = new THREE.ConeGeometry(1, 1, 7, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.5);
+const zungeMat = new THREE.MeshBasicMaterial({ color: 0xffb350, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+/** runde, weiche Punktform (13.12.: Staub/Blut waren eckige Quadrate) */
+const rundPunkt = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 32;
+  const g = c.getContext('2d')!, v = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+  v.addColorStop(0, 'rgba(255,255,255,1)'); v.addColorStop(0.5, 'rgba(255,255,255,0.8)'); v.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = v; g.fillRect(0, 0, 32, 32);
+  return new THREE.CanvasTexture(c);
+})();
+const funkenMat = new THREE.PointsMaterial({ color: 0xffd080, size: 0.05, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+
+/** Einschussloch: dunkler Kern, ausgefranster heller Abplatzer-Rand (Putz), feine Risse – Alpha außen 0 */
+function lochTextur() {
   const c = document.createElement('canvas'); c.width = c.height = 64;
   const g = c.getContext('2d')!;
-  const v = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  v.addColorStop(0, 'rgba(255,255,230,1)'); v.addColorStop(0.25, 'rgba(255,200,90,0.9)'); v.addColorStop(1, 'rgba(255,120,0,0)');
-  g.fillStyle = v; g.fillRect(0, 0, 64, 64);
+  const v = g.createRadialGradient(32, 32, 0, 32, 32, 30);
+  v.addColorStop(0, 'rgba(20,18,16,1)'); v.addColorStop(0.18, 'rgba(35,32,28,0.95)'); v.addColorStop(0.3, 'rgba(120,112,100,0.7)');
+  v.addColorStop(0.55, 'rgba(190,182,168,0.35)'); v.addColorStop(1, 'rgba(190,182,168,0)');
+  g.fillStyle = v; g.beginPath();
+  for (let i = 0; i <= 14; i++) { const a = (i / 14) * Math.PI * 2, r = 18 + Math.random() * 12; g.lineTo(32 + Math.cos(a) * r, 32 + Math.sin(a) * r); }
+  g.fill();
+  g.strokeStyle = 'rgba(30,26,22,0.55)'; g.lineWidth = 1;
+  for (let i = 0; i < 5; i++) { const a = Math.random() * Math.PI * 2; g.beginPath(); g.moveTo(32 + Math.cos(a) * 5, 32 + Math.sin(a) * 5); g.lineTo(32 + Math.cos(a + 0.2) * 14, 32 + Math.sin(a + 0.2) * 14); g.lineTo(32 + Math.cos(a - 0.1) * 24, 32 + Math.sin(a - 0.1) * 24); g.stroke(); }
   return new THREE.CanvasTexture(c);
 }
 
@@ -79,19 +119,29 @@ export class Effekte {
 
   constructor() {
     blitzMat.map = blitzTextur();
+    for (const m of blitzMats) { m.map = blitzTextur(); m.rotation = Math.random() * Math.PI * 2; }
     this.rauchMat.map = rauchTextur();
     this.gruppe.add(this.licht);
+    // bleibende, unsichtbare Vorlage der runden Treffer-Punkte: ihr Programm wird hinter dem Ladebildschirm mit übersetzt (13.12.)
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, -1000, 0]), 3));
+    const vorlage = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 0.13, map: rundPunkt, alphaTest: 0.02, transparent: true, opacity: 0, depthWrite: false }));
+    vorlage.frustumCulled = false; this.gruppe.add(vorlage);
+    this.lochMaterial();
   }
 
   /** Datenkoordinaten (x Ost, y Nord, z Höhe) */
   /** boden = Fußhöhe des Schützen (Daten-z), dort bleiben die Hülsen liegen */
   schuss(von: [number, number, number], bis: [number, number, number], stark = 1, boden = von[2] - 1.0) {
     this.streifen(von, bis, 0.09, 0.9);
-    const s = new THREE.Sprite(blitzMat);
+    const s = new THREE.Sprite(blitzMats[blitzNr++ % 3]);
     s.position.set(von[0], von[2], -von[1]);
-    s.scale.setScalar(0.75 * stark); // vorher 0,45: aus der Schulterkamera kaum zu sehen
+    s.scale.setScalar((0.6 + Math.random() * 0.35) * stark); // Stern, je Schuss etwas anders groß
     this.gruppe.add(s);
-    this.blitze.push({ s, rest: 0.06 });
+    this.blitze.push({ s, rest: 0.05 });
+    // Flammenzunge 0,35–0,6 m in Schussrichtung, nur zwei Bilder lang
+    { const z = new THREE.Mesh(zungeGeo, zungeMat); z.position.copy(s.position);
+      z.lookAt(bis[0], bis[2], -bis[1]); const zl = (0.35 + Math.random() * 0.25) * stark; z.scale.set(0.07 * stark, 0.07 * stark, zl);
+      this.gruppe.add(z); this.blitze.push({ s: z as unknown as THREE.Sprite, rest: 0.035 }); }
     this.licht.position.copy(s.position);
     this.licht.intensity = 14 * stark;
     this.lichtRest = 0.06;
@@ -154,9 +204,73 @@ export class Effekte {
       v.set([(Math.random() - 0.5) * 3, Math.random() * 2.5, (Math.random() - 0.5) * 3], i * 3);
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    const p = new THREE.Points(g, new THREE.PointsMaterial({ color: farbe, size: 0.1, transparent: true, opacity: 0.95, depthWrite: false }));
+    const p = new THREE.Points(g, new THREE.PointsMaterial({ color: farbe, size: 0.13, map: rundPunkt, alphaTest: 0.02, transparent: true, opacity: 0.95, depthWrite: false }));
     this.gruppe.add(p);
     this.spritzer.push({ punkte: p, v, rest: 0.5 });
+  }
+
+  /** 12.12. spät (Video „A city you can blow up“): Einschlag in Wand oder Boden – Staubwölkchen in Steinfarbe, kurze Funken,
+   *  graue Splitter; Datenkoordinaten, von = Schützenposition (Staub stößt zurück zum Schützen hin) */
+  /** Einschusslöcher (12.12. spät): 160 Stück gepoolt in einem InstancedMesh, die ältesten werden überschrieben */
+  private loecher: THREE.InstancedMesh | null = null;
+  private lochNr = 0;
+  private lochM = new THREE.Matrix4(); private lochQ = new THREE.Quaternion(); private lochS = new THREE.Vector3(); private lochP = new THREE.Vector3();
+  /** Loch an der Wand: Datenkoordinaten (x Ost, y Nord, z Höhe) und waagerechte Wandnormale (nx, ny) in Daten */
+  /** Lochmaterial, auch für Löcher in Autos (autos.ts, gleiches Programm); legt das Wand-Pool an (13.12.: schon im Konstruktor,
+   *  damit sein Programm hinter dem Ladebildschirm übersetzt wird statt beim ersten Treffer) */
+  lochMaterial(): THREE.Material {
+    if (!this.loecher) {
+      const m = new THREE.MeshStandardMaterial({ map: lochTextur(), transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -4 });
+      this.loecher = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), m, 160);
+      this.loecher.count = 0; this.loecher.frustumCulled = false; this.loecher.renderOrder = 1;
+      this.gruppe.add(this.loecher);
+    }
+    return this.loecher.material as THREE.Material;
+  }
+  loch(x: number, y: number, z: number, nx: number, ny: number, gross = 1) {
+    this.lochMaterial();
+    if (!this.loecher) return;
+    const n = new THREE.Vector3(nx, 0, -ny).normalize();
+    this.lochQ.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
+    this.lochQ.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.random() * Math.PI * 2));
+    const s = (0.13 + Math.random() * 0.06) * gross;
+    this.lochS.set(s, s, 1); this.lochP.set(x + nx * 0.02, z, -y - ny * 0.02);
+    this.lochM.compose(this.lochP, this.lochQ, this.lochS);
+    const i = this.lochNr++ % 160;
+    this.loecher.setMatrixAt(i, this.lochM); this.loecher.count = Math.max(this.loecher.count, i + 1);
+    this.loecher.instanceMatrix.needsUpdate = true;
+  }
+
+  /** stoff (13.12.): Stein (Wand/Boden), Metall (Auto, Tresor, Automat), Holz (Möbel), Glas (Vitrine, Kühlregal, Spiegel, Bildschirm) */
+  einschlag(x: number, y: number, z: number, von: [number, number, number], stark = 1, stoff: 'stein' | 'metall' | 'holz' | 'glas' = 'stein') {
+    const metall = stoff === 'metall', glas = stoff === 'glas', holz = stoff === 'holz';
+    const dx = von[0] - x, dy = von[2] - z, dz = -(von[1] - y), dl = Math.hypot(dx, dy, dz) || 1;
+    // Metall: kurzer Funkenblitz (Stern wie das Mündungsfeuer, gleiches Programm), am Tag sah man sonst nur kleine Punkte
+    if (metall) {
+      const s = new THREE.Sprite(blitzMats[blitzNr++ % 3]);
+      s.position.set(x + (dx / dl) * 0.05, z + (dy / dl) * 0.05, -y + (dz / dl) * 0.05);
+      s.scale.setScalar((0.3 + Math.random() * 0.15) * stark);
+      this.gruppe.add(s); this.blitze.push({ s, rest: 0.045 });
+    }
+    // Metall und Glas: kein Staub; Holz: brauner Staub
+    for (let i = 0; i < (metall || glas ? 0 : 2) && this.rauch.length < 60; i++) {
+      const m = this.rauchMat.clone(); if (holz) m.color.setRGB(0.6, 0.46, 0.32); else m.color.setRGB(0.72, 0.68, 0.6);
+      const r = new THREE.Sprite(m);
+      r.position.set(x + (dx / dl) * 0.08, z + (dy / dl) * 0.08, -y + (dz / dl) * 0.08);
+      r.scale.setScalar(0.18 * stark);
+      this.gruppe.add(r);
+      const sp = 0.9 + Math.random() * 0.8;
+      this.rauch.push({ s: r, rest: 0.9 + Math.random() * 0.6, deck: 0.55, v: new THREE.Vector3((dx / dl) * sp + (Math.random() - 0.5) * 0.6, (dy / dl) * sp + 0.2, (dz / dl) * sp + (Math.random() - 0.5) * 0.6) });
+    }
+    if (this.spritzer.length < 40) {
+      // Funken (additiv, schnell, kurz)
+      const n = metall ? 12 : holz || glas ? 2 : 6, pos = new Float32Array(n * 3), v = new Float32Array(n * 3), sf = metall ? 1.6 : 1;
+      for (let i = 0; i < n; i++) { pos.set([x, z, -y], i * 3); v.set([((dx / dl) * 4 + (Math.random() - 0.5) * 6) * sf, ((dy / dl) * 4 + Math.random() * 3) * sf, ((dz / dl) * 4 + (Math.random() - 0.5) * 6) * sf], i * 3); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      const p = new THREE.Points(g, funkenMat.clone()); this.gruppe.add(p);
+      this.spritzer.push({ punkte: p, v, rest: 0.18 });
+    }
+    this.treffer(x, y, z, metall ? 0x2a2624 : holz ? 0x9a7448 : glas ? 0xd0e6ee : 0x6e6a62, metall ? 5 : glas ? 16 : holz ? 12 : 10); // Splitter: Lack, Holzspäne, Scherben, Stein
   }
 
   /** Blutfleck am Boden (Datenkoordinaten, boden = Geländehöhe); die ältesten werden wiederverwendet */
@@ -236,7 +350,7 @@ export class Effekte {
       }
       a.needsUpdate = true;
       (s.punkte.material as THREE.PointsMaterial).opacity = Math.min(1, s.rest * 3);
-      if (s.rest <= 0) { this.gruppe.remove(s.punkte); s.punkte.geometry.dispose(); this.spritzer.splice(i, 1); }
+      if (s.rest <= 0) { this.gruppe.remove(s.punkte); s.punkte.geometry.dispose(); (s.punkte.material as THREE.Material).dispose(); this.spritzer.splice(i, 1); }
     }
   }
 }

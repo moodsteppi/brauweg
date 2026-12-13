@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { auspacken, grkPuffer } from '../../../raid-kern/src/kachelformat.ts';
 import { KACHEL, RASTER, kachelName, hoeheVon, type Gelaende } from '../../../raid-kern/src/welt.ts';
-import { WAHRZEICHEN_GLSL, WAHRZEICHEN_STIL } from './wahrzeichenstil.ts';
+import { WAHRZEICHEN_GLSL, WAHRZEICHEN_GRUPPEN, wahrzeichenGruppe, wahrzeichenStil } from './wahrzeichenstil.ts';
 import { schilderLaden, schilderMesh } from './schilder.ts';
 import { INNEN_STREU, INNEN_HIMMEL } from './moebelbild.ts';
 
@@ -26,10 +26,31 @@ function ladeTex(url: string, farbe = true, nah = false): Promise<THREE.Texture>
 // ---------------------------------------------------------------------------
 /** Zeit für bewegte Teile der Fassaden (Fahnen wehen), wird in der Spielschleife hochgezählt */
 export const FASSADEN_ZEIT = { value: 0 };
-export function fassadenMaterial(nacht: { value: number }) {
+// 12.12.: zwei Fassungen. Der Wahrzeichen-Teil (~88 KB GLSL) ließ den D3D11-Übersetzer (FXC) unter Windows minutenlang hängen –
+// bei Robin weißes Bild bzw. Absturz beim Laden (Testbrowser: ohne den Teil 5 s statt Absturz nach ~100 s). Normale Häuser bekommen
+// jetzt ein schlankes Programm, nur die Dreiecke der Wahrzeichen (art > 15) das große; die Kacheln teilen die Wände in zwei Gruppen.
+/** Rauschtabelle für den Fassaden-Shader: Texel (x, y) = h21(x, y) wie im Shader, wiederholt, bilinear */
+let rauschTex: THREE.DataTexture | null = null;
+function rauschTabelle() {
+  if (rauschTex) return rauschTex;
+  const n = 256, d = new Uint8Array(n * n), fr = (x: number) => x - Math.floor(x);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    let px = fr(x * 0.1031), py = fr(y * 0.103);
+    const k = px * (py + 33.33) + py * (px + 33.33); px += k; py += k;
+    d[y * n + x] = Math.round(fr((px + py) * px) * 255);
+  }
+  rauschTex = new THREE.DataTexture(d, n, n, THREE.RedFormat, THREE.UnsignedByteType);
+  rauschTex.wrapS = rauschTex.wrapT = THREE.RepeatWrapping;
+  rauschTex.magFilter = rauschTex.minFilter = THREE.LinearFilter;
+  rauschTex.generateMipmaps = false; rauschTex.needsUpdate = true;
+  return rauschTex;
+}
+/** wz: 0 = normale Häuser (ohne Wahrzeichen-Code), 1–4 = Wahrzeichen-Gruppe (siehe wahrzeichenGruppe) */
+export function fassadenMaterial(nacht: { value: number }, wz = 0) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0 });
+  m.customProgramCacheKey = () => `fass-${wz}`;
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uNacht = nacht; sh.uniforms.uZeit = FASSADEN_ZEIT;
+    sh.uniforms.uNacht = nacht; sh.uniforms.uZeit = FASSADEN_ZEIT; sh.uniforms.tRausch = { value: rauschTabelle() };
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nuniform float uZeit; attribute vec3 fass; attribute vec4 stil; attribute float art;\nvarying vec3 vFass; varying vec4 vStil; varying float vArt; varying vec3 vHausW;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFass = fass; vStil = stil; vArt = art;\nif (art > 60.5 && art < 61.5) { float sg = sign(objectNormal.x + objectNormal.z * 0.7 + 0.001); float fr = stil.w > 0.5 ? fass.z - fass.x : fass.x; transformed += objectNormal * sg * sin(uZeit * 2.3 + fr * 2.6 + fass.y * 1.4 + fract(stil.w * 2.0) * 6.28) * 0.09 * fr; }')
@@ -38,24 +59,59 @@ export function fassadenMaterial(nacht: { value: number }) {
       .replace('#include <common>', `#include <common>
 uniform float uNacht;
 varying vec3 vFass; varying vec4 vStil; varying float vArt; varying vec3 vHausW;
+uniform sampler2D tRausch;
 float h21(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+// 12.12.: Rauschen aus einer 256²-Tabelle (Texel = h21 des Gitterpunkts) statt vier h21 je Aufruf – bei ~140 Aufrufen halbiert das die
+// Übersetzungszeit unter FXC. Die Glättung (smoothstep) passiert vor dem bilinearen Filtern, also gleiches Rauschen, Periode 256.
 float rauschen(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
-  return mix(mix(h21(i), h21(i+vec2(1,0)), f.x), mix(h21(i+vec2(0,1)), h21(i+vec2(1,1)), f.x), f.y); }
+  return textureLod(tRausch, (i + f + 0.5) / 256.0, 0.0).r; }
 ${WAHRZEICHEN_GLSL}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
 vec3 leuchten = vec3(0.0);
 {
   float u = vFass.x, v = vFass.y, L = mod(vFass.z, 10000.0), s = vStil.w;
   float traufH = floor(vFass.z / 10000.0); // 12.12.: Traufhöhe über Boden in m (0 = unbekannt, z. B. Wahrzeichen)
+  // 12.12. abends (Robin: Standardhäuser detaillierter, offen „Fenster ohne echte Tiefe“): Blickrichtung in Fassadenkoordinaten.
+  // Gradienten von u/v aus den Bildschirmableitungen (vor jeder Verzweigung), dann Versatz je Meter Tiefe hinter der Wand
+  vec3 dpx = dFdx(vHausW), dpy = dFdy(vHausW);
+  vec3 nF = cross(dpx, dpy), Vw = normalize(cameraPosition - vHausW);
+  nF = normalize(dot(nF, Vw) < 0.0 ? -nF : nF);
+  vec3 dpyP = cross(dpy, nF), dpxP = cross(nF, dpx);
+  float detF = dot(dpx, dpyP);
+  vec3 gU = (dpyP * dFdx(vFass.x) + dpxP * dFdy(vFass.x)) / detF, gV = (dpyP * dFdx(vFass.y) + dpxP * dFdy(vFass.y)) / detF;
+  float cosV = max(0.3, dot(Vw, nF));
+  float parU = clamp(-dot(gU, Vw) / cosV, -3.0, 3.0), parV = clamp(-dot(gV, Vw) / cosV, -3.0, 3.0);
+  if (abs(detF) < 1e-12) { parU = 0.0; parV = 0.0; }
   float art = floor(vArt + 0.5);
   vec3 farbe = vec3(0.5); float rau = 0.92;
   if (art > 15.5) {
-${WAHRZEICHEN_STIL}
+${wz > 0 ? wahrzeichenStil(wz) : 'farbe = vec3(0.6, 0.5, 0.45);'}
   } else {
   bool fw = mod(art, 2.0) > 0.5, laden = mod(floor(art / 2.0), 2.0) > 0.5, neben = mod(floor(art / 4.0), 2.0) > 0.5; bool echt = mod(floor(art / 8.0), 2.0) > 0.5;
+  // 12.12. spät: Epoche aus OSM-Baujahr (backen.ts, niedrigstes Bit von Rot/Grün): 2 = 1945–1989 schlicht, 3 = ab 1990 modern
+  float epo = mod(floor(vStil.r * 255.0 + 0.5), 2.0) + 2.0 * mod(floor(vStil.g * 255.0 + 0.5), 2.0);
+  // 12.12. abends (Fotos strasse_*.jpg: schmale Häuser, jedes anders; bei uns oft 20–40 m lange LoD2-Blöcke mit einem Stil): lange
+  // Putzwände (über 14 m) in Hausabschnitte von ~9 m teilen – je Abschnitt eigener Stil-Samen (Fenstertakt, Fensterform, Schmuck,
+  // Läden) und eigene Putzfarbe, dazwischen Fuge und Fallrohr; Abschnitt 0 bleibt wie bisher. Gleiche Rechnung im Backen
+  // (backen.ts, Verdachungen). Nicht Fachwerk, Nebengebäude, Blöcke (Traufe > 13,5 m), Raster, Backstein
+  float segI = 0.0;
+  bool zerlegt = !fw && !neben && L > 14.0 && traufH <= 13.5 && s <= 0.998 && vStil.b >= 0.02 && epo < 1.5;
+  if (zerlegt) {
+    float segN = floor(L / 9.0 + 0.5), segL = L / segN;
+    segI = min(segN - 1.0, floor(u / segL));
+    u -= segI * segL; L = segL;
+    if (segI > 0.5) s = min(254.0, floor(fract(s + segI * 0.6180339) * 255.0 + 0.5)) / 255.0;
+  }
+  // Fachwerk: gleiche Abschnitte, aber nur Farbe (Balken, Gefach) und ein Eckständer an der Grenze – Raster bleibt, damit
+  // Schwellen und Knaggen aus dem Backen passen
+  float segFw = 0.0, segUfw = u, segLfw = L;
+  if (fw && !neben && L > 14.0) { float nfw = floor(L / 9.0 + 0.5); segLfw = L / nfw; segFw = min(nfw - 1.0, floor(u / segLfw)); segUfw = u - segFw * segLfw; }
+  const vec3 PUTZ_P[12] = vec3[12](vec3(0.93, 0.89, 0.8), vec3(0.94, 0.93, 0.9), vec3(0.9, 0.66, 0.55), vec3(0.94, 0.76, 0.56), vec3(0.95, 0.88, 0.62), vec3(0.88, 0.72, 0.45),
+    vec3(0.86, 0.66, 0.64), vec3(0.74, 0.8, 0.68), vec3(0.85, 0.76, 0.62), vec3(0.8, 0.8, 0.78), vec3(0.92, 0.84, 0.72), vec3(0.7, 0.4, 0.32));
+  vec3 hausF = segI > 0.5 ? PUTZ_P[int(floor(fract(s * 37.3) * 12.0))] : vStil.rgb;
   // Rauschen aus der Weltlage statt u: läuft über Facettenkanten runder Bauten ohne Streifen
   float wu = (vHausW.x - vHausW.z) * 0.7071;
-  vec3 putz = vStil.rgb * (0.86 + 0.11 * (rauschen(vec2(vHausW.x, v) * 1.3) + rauschen(vec2(vHausW.z, v) * 1.3))) * (0.94 + 0.03 * (rauschen(vec2(vHausW.x, v) * 7.0) + rauschen(vec2(vHausW.z, v) * 7.0)));
+  vec3 putz = hausF * (0.86 + 0.11 * (rauschen(vec2(vHausW.x, v) * 1.3) + rauschen(vec2(vHausW.z, v) * 1.3))) * (0.94 + 0.03 * (rauschen(vec2(vHausW.x, v) * 7.0) + rauschen(vec2(vHausW.z, v) * 7.0)));
   putz *= mix(0.6, 1.0, smoothstep(0.0, 1.4, v));
   putz *= 1.0 - 0.12 * smoothstep(0.6, 1.0, rauschen(vec2(wu * 0.4, v * 0.15 + s * 9.0))); // Regenschlieren
   farbe = putz; rau = 0.92;
@@ -69,11 +125,13 @@ ${WAHRZEICHEN_STIL}
   }
   // 12.12. (Foto strasse_barfuesser.jpg, Mitte): Gründerzeit-Häuser aus Sandsteinquadern (rötlich oder gelblich), feine Fugen
   // 12.12.: hohe Blöcke (Traufe über 13,5 m, aus dem Backen) = Nachkriegsbauten: schlicht, liegende Fenster, Brüstungsbänder
-  bool block = traufH > 13.5 && !fw && !neben && !ziegel && s <= 0.998;
+  bool block = (traufH > 13.5 || epo > 1.5) && !fw && !neben && !ziegel && s <= 0.998;
+  // ab 1990: glatter Putz oder Fassadenplatten, große Fenster ohne Sprossen, dunkle Rahmen, teils bodentief mit Glasbrüstung
+  bool modern = block && epo > 2.5, bodentief = modern && fract(s * 61.3) < 0.4, platten = modern && fract(s * 47.1) < 0.5;
   bool sandstein = !ziegel && !fw && !neben && !block && fract(s * 71.7) < 0.12 && s < 0.998;
   if (sandstein) {
     float zr = floor(v / 0.38), zu = (u + mod(zr, 2.0) * 0.45) / 0.9, zs = floor(zu);
-    vec3 st = vStil.rgb; // eigene Hausfarbe (teils aus Fotos gemessen) bleibt, nur als Quaderwerk
+    vec3 st = hausF; // eigene Hausfarbe (teils aus Fotos gemessen) bleibt, nur als Quaderwerk
     putz = st * (0.88 + 0.14 * h21(vec2(zs, zr) + s * 17.0)) * (0.92 + 0.1 * rauschen(vec2(u, v) * 5.0));
     farbe = putz * ((fract(v / 0.38) < 0.04 || fract(zu) < 0.015) ? 0.8 : 1.0); rau = 0.85;
   }
@@ -82,7 +140,7 @@ ${WAHRZEICHEN_STIL}
   // 1,4-m-Takt, durchgehende Brüstungsbänder, dazwischen breite dunkle Fenster mit Mittelpfosten; Erdgeschoss bleibt Laden
   bool rasterF = s > 0.998 && !fw && !neben;
   if (rasterF) geschoss = 3.4;
-  if (block) geschoss = traufH / max(1.0, floor(traufH / 2.85 + 0.35)); // ganze Geschosse bis zur Traufe (2,7–3,1 m)
+  if (block && traufH > 2.5) geschoss = traufH / max(1.0, floor(traufH / 2.85 + 0.35)); // Erker u. Ä. ohne Traufe (0): Standardgeschoss // ganze Geschosse bis zur Traufe (2,7–3,1 m)
   float abstand = 2.5 + fract(s * 7.3) * 1.2;
   float fb = 1.05 + fract(s * 3.1) * 0.35, fh = 1.45 + fract(s * 5.7) * 0.25;
   if (fw) {
@@ -98,23 +156,27 @@ ${WAHRZEICHEN_STIL}
       if (hb < 0.3) streb = step(abs(bu - 0.1 - bt * 0.8), 0.05) + step(abs(bu - 0.9 + bt * 0.8), 0.05);
       else if (hb < 0.5) streb = step(abs(bu - 0.1 - bt * 0.8), 0.05);
     }
-    if ((u < 1.25 || u > L - 1.25) && fv > 0.06 && fv < 0.94) {
-      float lt = (fv - 0.06) / 0.88, lu = u < 1.25 ? u / 1.25 : (L - u) / 1.25;
+    if ((segUfw < 1.25 || segUfw > segLfw - 1.25) && fv > 0.06 && fv < 0.94) {
+      float lt = (fv - 0.06) / 0.88, lu = segUfw < 1.25 ? segUfw / 1.25 : (segLfw - segUfw) / 1.25;
       streb += step(abs(lu - 0.12 - lt * 0.76), 0.06);
     }
     float balken = clamp(balkenH + staender + streb, 0.0, 1.0);
-    vec3 gefach = vec3(0.9, 0.86, 0.78) * (0.9 + 0.1 * rauschen(vec2(u, v) * 3.0));
-    float ht = fract(s * 17.3);
+    float gt = fract(s * 5.3 + segFw * 0.29);
+    vec3 gefachF = segFw < 0.5 ? vec3(0.9, 0.86, 0.78) : gt < 0.4 ? vec3(0.92, 0.9, 0.84) : gt < 0.6 ? vec3(0.92, 0.84, 0.62) : gt < 0.8 ? vec3(0.9, 0.77, 0.71) : vec3(0.82, 0.83, 0.8);
+    vec3 gefach = gefachF * (0.9 + 0.1 * rauschen(vec2(u, v) * 3.0));
+    if (segFw > 0.5 && segUfw < 0.24) balken = 1.0; // Eckständer an der Hausgrenze
+    float ht = fract(fract(s * 17.3) + segFw * 0.381);
     vec3 holz = (ht < 0.45 ? vec3(0.4, 0.12, 0.09) : ht < 0.8 ? vec3(0.27, 0.17, 0.1) : vec3(0.15, 0.14, 0.13)) * (0.8 + 0.3 * rauschen(vec2(u * 6.0, v)));
     farbe = mix(gefach, holz, balken);
   }
   if (!fw && !neben) {
     // Sockel aus Sandstein/Naturstein, Stockwerksgesims als feines Band
     if (v < 0.55) { farbe = mix(vec3(0.5, 0.45, 0.4), vec3(0.62, 0.42, 0.36), step(0.5, fract(s * 9.1))) * (0.85 + 0.2 * rauschen(vec2(u, v) * 3.0)); rau = 0.9; }
+    if (modern && v < 0.55) farbe = vec3(0.24, 0.25, 0.26) * (0.9 + 0.1 * rauschen(vec2(u, v) * 3.0));
     float gv = mod(v, geschoss);
     // 11.12.: Foto weender.jpg – Gesimsbänder hell und kräftig (vorher 0,16 m in Putzfarbe, aus Straßenentfernung unsichtbar)
     vec3 gesimsF = ziegel ? vec3(0.86, 0.8, 0.68) : (dot(putz, vec3(0.33)) > 0.72 ? putz * vec3(0.93, 0.91, 0.86) : mix(putz, vec3(0.94, 0.91, 0.85), 0.55));
-    if (v > geschoss * 0.9 && (fract(s * 5.3) > 0.35 || ziegel) && gv < 0.24) farbe = gesimsF * (gv < 0.06 ? 0.62 : gv > 0.2 ? 1.1 : 1.0); // Backstein: Sandsteingesims
+    if (!modern && v > geschoss * 0.9 && (fract(s * 5.3) > 0.35 || ziegel) && gv < 0.24) farbe = gesimsF * (gv < 0.06 ? 0.62 : gv > 0.2 ? 1.1 : 1.0); // Backstein: Sandsteingesims
   }
   // 12.12. (Robin: Standardhäuser detaillierter; Fotos strasse_*.jpg): Eckquaderung an Putzhäusern (Läufer/Binder im Wechsel,
   // Sandstein oder hellerer Putz) und genutetes Erdgeschoss (Bossenputz) an Häusern ohne Laden
@@ -166,18 +228,32 @@ ${WAHRZEICHEN_STIL}
     }
   }
   if (rasterF && v > geschoss) {
+    // Nachkriegs-Bürohaus am Markt (Foto 13.12.): beigegraue Steinplatten, je Achse ein vertieftes Feld mit dunkler Brüstungsplatte
+    // unten und Fenster mit weißem Rahmen und Kippflügel oben darüber, breite Pfeiler dazwischen
     float ru = fract(u / 1.4) * 1.4, rv = mod(v, geschoss);
-    vec3 stein = vec3(0.46, 0.48, 0.51) * (0.92 + 0.1 * rauschen(vec2(u, v) * 2.0)); // Foto: kühles Mittelgrau
+    vec3 stein = vec3(0.48, 0.46, 0.43) * (0.9 + 0.12 * rauschen(vec2(u, v) * 2.0));
+    // Plattenfugen
+    if (fract(v / 0.8) < 0.025 || fract(u / 0.7) < 0.02) stein *= 0.86;
     farbe = stein; rau = 0.85;
-    bool pfeiler = ru < 0.3 || u < 0.5 || u > L - 0.5;
-    if (!pfeiler && rv > 1.0 && rv < geschoss - 0.28) {
-      float gy = (rv - 1.0) / (geschoss - 1.28);
-      farbe = mix(vec3(0.07, 0.08, 0.09), vec3(0.3, 0.34, 0.38), gy) + 0.04 * h21(vec2(floor(u / 1.4), floor(v / geschoss)));
-      if (abs(ru - 0.85) < 0.025 || ru < 0.34 || ru > 1.37 || rv < 1.04 || rv > geschoss - 0.32) farbe = vec3(0.35, 0.36, 0.37);
-      rau = 0.15;
-      leuchten = vec3(1.0, 0.85, 0.6) * uNacht * 0.3 * step(0.75, h21(vec2(floor(u / 1.4), floor(v / geschoss) + s)));
-    } else if (!pfeiler && rv < 1.0) farbe = stein * (rv > 0.92 ? 1.08 : rv < 0.06 ? 0.7 : 0.94); // Brüstungsband
-    if (pfeiler) farbe = stein * 1.06 * (ru > 0.27 && ru < 0.3 ? 0.75 : 1.0);
+    bool pfeiler = ru < 0.42 || u < 0.5 || u > L - 0.5;
+    float oben = geschoss - 0.42;
+    if (!pfeiler && rv > 0.24 && rv < oben) {
+      float fu = ru - 0.42, fb = 0.98;  // Feldbreite
+      if (rv < 1.06) {
+        farbe = vec3(0.12, 0.13, 0.14) * (0.9 + 0.15 * rauschen(vec2(u, v) * 5.0)); rau = 0.5;  // dunkle Brüstungsplatte
+      } else {
+        float gy = (rv - 1.06) / (oben - 1.06);
+        farbe = mix(vec3(0.1, 0.13, 0.16), vec3(0.34, 0.4, 0.46), gy) + 0.04 * h21(vec2(floor(u / 1.4), floor(v / geschoss)));
+        rau = 0.15;
+        leuchten = vec3(1.0, 0.85, 0.6) * uNacht * 0.3 * step(0.75, h21(vec2(floor(u / 1.4), floor(v / geschoss) + s)));
+        // weißer Rahmen und Kippflügel oben (Foto: kein Mittelpfosten)
+        float r = 0.055;
+        if (fu < r || fu > fb - r || rv < 1.06 + r || rv > oben - r || abs(rv - (oben - 0.42)) < 0.03) { farbe = vec3(0.8, 0.8, 0.78); rau = 0.6; leuchten = vec3(0.0); }
+      }
+      // Laibung: Schatten links und oben im vertieften Feld
+      if (fu < 0.035 || rv > oben - 0.035) farbe *= 0.55;
+    } else if (!pfeiler && rv <= 0.24) farbe = stein * (rv < 0.04 ? 0.72 : 0.97);  // Gesimsband zwischen den Geschossen
+    if (pfeiler) farbe = stein * (ru > 0.39 && ru < 0.42 ? 0.8 : 1.0);
   }
   if (!neben && L > 2.2 && !(rasterF && v > geschoss)) {
     float rand = 0.7;
@@ -193,10 +269,11 @@ ${WAHRZEICHEN_STIL}
     if (!fw && ft >= 0.35 && ft < 0.55) b *= 1.18;
     if (!fw && ft >= 0.55 && ft < 0.8) { hh *= 1.14; b *= 0.92; }
     if (block && !(unten && laden)) { b = 1.45 + fract(s * 3.1) * 0.5; hh = 1.38; sohle = 0.9; }
+    if (modern && !(unten && laden)) { b = min(abstand - 0.5, abstand * (0.6 + 0.22 * fract(s * 3.1))); sohle = bodentief ? 0.08 : 0.6; hh = geschoss - sohle - 0.42; }
     if (unten && laden) { b = abstand * 0.84; hh = 2.5; sohle = 0.3; }
     bool spalte = iu >= 0.0 && iu < zahl;
     // Block: Fensterreihe, die nicht mehr ganz unter die Traufe passt, weglassen (sonst angeschnittene Schlitze, runde16/block_v1.jpg)
-    if (block && stock * geschoss + sohle + hh + 0.1 > traufH + 0.5) spalte = false;
+    if (block && traufH > 2.5 && stock * geschoss + sohle + hh + 0.1 > traufH + 0.5) spalte = false;
     bool drin = spalte && abs(ru) < b * 0.5 && rv > sohle && rv < sohle + hh;
     bool rahmen = spalte && abs(ru) < b * 0.5 + 0.09 && rv > sohle - 0.12 && rv < sohle + hh + 0.09;
     // 12.12. (Foto strasse_barfuesser.jpg): Ladenzonen je Haus verschieden – Rundbögen zwischen Sandsteinpfeilern (Gründerzeit),
@@ -264,7 +341,14 @@ ${WAHRZEICHEN_STIL}
       if (lx < 0.2) farbe = mix(putz, vec3(0.95, 0.93, 0.88), 0.35) * (lx > 0.17 ? 0.72 : 1.0);
     }
     // 12.12.: Nachkriegsblock – durchgehendes Brüstungsband unter den Fenstern (Platten pastell/sand oder Waschbeton), Fugen alle 1,25 m
-    if (block && !unten && !drin && !rahmen) {
+    // modern: Plattenfugen (1,25 m × Geschoss) oder glatter Putz mit feiner Geschossfuge
+    if (modern && v > 0.55 && !drin && !rahmen) {
+      float pu = fract(u / 1.25), pv = mod(v, geschoss);
+      if (platten && (pu < 0.012 || pv < 0.025)) farbe *= 0.72;
+      else if (!platten && pv < 0.015) farbe *= 0.85;
+      if (platten) farbe *= 0.96 + 0.06 * h21(vec2(floor(u / 1.25), floor(v / geschoss)) + s * 7.0);
+    }
+    if (block && !modern && !unten && !drin && !rahmen) {
       float bs = fract(s * 41.3);
       if (bs < 0.7 && rv > sohle - 0.95 && rv < sohle - 0.04) {
         vec3 pf = bs < 0.22 ? vec3(0.55, 0.62, 0.66) : bs < 0.42 ? vec3(0.8, 0.68, 0.46) : vec3(0.62, 0.58, 0.52) * (0.8 + 0.4 * h21(floor(vec2(u, v) * 22.0)));
@@ -334,8 +418,17 @@ ${WAHRZEICHEN_STIL}
     // 11.12.: Foto weender.jpg – Gründerzeitfenster fast durchweg weiß gerahmt; braun/grün seltener (vorher 16/16 %, wirkte billig)
     vec3 rahmenF = rt < 0.82 ? vec3(0.92, 0.92, 0.9) : rt < 0.91 ? vec3(0.1, 0.27, 0.17) : vec3(0.3, 0.19, 0.12);
     if (block) rahmenF = rt < 0.55 ? vec3(0.6, 0.61, 0.62) : rt < 0.8 ? vec3(0.92, 0.92, 0.9) : vec3(0.28, 0.2, 0.13); // Alu, weiß, Holz dunkel
+    if (modern) rahmenF = rt < 0.7 ? vec3(0.17, 0.18, 0.19) : rt < 0.9 ? vec3(0.9, 0.9, 0.88) : vec3(0.42, 0.3, 0.2); // Anthrazit, weiß, Holz
     // 12.12. (Robin: Standardhäuser detaillierter; Fotos strasse_*.jpg): Fenster sitzen in einer Laibung – statt eines dicken
     // weißen Rahmens auf der Wand ein schattierter Putzrand (oben im Schatten des Sturzes, Seiten abgestuft), der Rahmen innen schmal
+    // Fenstertiefe 0,16 m: Glas, Sprossen und Blendrahmen liegen hinter der Wand und verschieben sich mit dem Blick; sichtbar nur in
+    // der Maueröffnung (rahmen), der Rest der Öffnung ist Laibung. Nicht Fachwerk, Läden, Raster, Barockbögen
+    float ruG = ru, rvG = rv;
+    bool barockF = !fw && !rasterF && !block && !(unten && laden) && fract(s * 97.3) < 0.25;
+    if (!fw && !(unten && laden) && !rasterF && !barockF && rahmen) {
+      ruG = ru + parU * 0.16; rvG = rv + parV * 0.16;
+      drin = spalte && abs(ruG) < b * 0.5 && rvG > sohle && rvG < sohle + hh;
+    }
     bool laibung = rahmen && !drin && !fw && !(laden && unten);
     // Fachwerk: Fenster im Foto meist weiß gerahmt (vorher braun – Fenster verschwanden im Balkenwerk)
     // Holzladenfront: Farbe je Haus (Ochsenblut, Tannengrün, Taubenblau, Schwarz), Pilaster zwischen den Fenstern, Gesimsbrett oben
@@ -366,12 +459,18 @@ ${WAHRZEICHEN_STIL}
       }
     }
     if (drin) {
+      float ru = ruG, rv = rvG; // Glasebene (Fenstertiefe, siehe oben)
       float licht = h21(vec2(iu + stock * 17.0, s * 91.0));
       float sprosse = step(abs(ru), 0.03) + step(abs(rv - sohle - hh * 0.62), 0.03);
       if (!fw && ft >= 0.35 && ft < 0.55) sprosse = step(abs(ru), 0.025);
       else if (!fw && ft >= 0.55 && ft < 0.8) sprosse = step(abs(ru), 0.03) + step(abs(rv - sohle - hh * 0.74), 0.03);
       else if (!fw && ft >= 0.8) sprosse = step(abs(ru), 0.03) + step(abs(rv - sohle - hh * 0.36), 0.025) + step(abs(rv - sohle - hh * 0.68), 0.025);
+      if (modern && !(laden && unten)) {
+        sprosse = b > 1.7 ? step(abs(ru), 0.025) : 0.0;
+        if (bodentief) sprosse += step(abs(rv - sohle - 0.92), 0.025); // Handlauf der Glasbrüstung
+      }
       vec3 glas = mix(vec3(0.04, 0.05, 0.07), vec3(0.2, 0.24, 0.29), smoothstep(sohle, sohle + hh, rv));
+      if (bodentief && rv < sohle + 0.92) glas = mix(glas, vec3(0.32, 0.38, 0.4), 0.35); // Glasbrüstung leicht getönt
       glas += vec3(0.12, 0.1, 0.07) * step(0.8, licht);
       if (laden && unten) {
         // Auslage: helles Ladeninneres, Regalböden, Waren als farbige Blöcke, Spiegelung oben
@@ -417,6 +516,11 @@ ${WAHRZEICHEN_STIL}
       // Strom ist weg: nur hier und da Kerzenlicht
       if (!(laden && unten)) leuchten = vec3(1.0, 0.62, 0.3) * step(0.93, licht) * uNacht * 0.7;
     }
+  }
+  // Hausgrenze zwischen den Abschnitten: dunkle Fuge, daneben ein graues Fallrohr mit Schellen (ab 0,3 m über dem Boden)
+  if (zerlegt && segI > 0.5) {
+    if (u < 0.05) { farbe = putz * 0.5; rau = 0.95; }
+    else if (u > 0.1 && u < 0.19 && v > 0.3) { farbe = vec3(0.47, 0.48, 0.49) * (u < 0.13 ? 0.8 : u > 0.17 ? 0.75 : 1.05) * (fract(v / 2.0) < 0.03 ? 0.7 : 1.0); rau = 0.45; }
   }
   }
   diffuseColor.rgb = farbe;
@@ -535,6 +639,29 @@ vec3 leuchten = vec3(0.0);
     } else if (kat == 1.0) { // Supermarkt: große graue Feinsteinfliesen mit Sprenkeln, Laufbahn abgetreten
       vec2 p = w / 0.6; vec2 f = fract(p);
       farbe = vec3(0.66, 0.65, 0.62) * (0.92 + 0.1 * h21(floor(p))) * (0.9 + 0.14 * step(0.85, h21(floor(w * 60.0)))) * (1.0 - 0.3 * step(min(f.x, f.y), 0.015)); rau = 0.35;
+    } else if (kat == 11.0) { // sonstige Läden (13.12.): Belag nach Ladensorte (Rotkanal ×20, siehe backen.ts), unbekannt nach Stilwert
+      float so = floor(vStil.r * 255.0 / 20.0 + 0.5);
+      if (so < 0.5) so = s < 0.35 ? 0.0 : s < 0.6 ? 6.0 : s < 0.8 ? 3.0 : 2.0;
+      if (so == 2.0 || so == 1.0) { // Buch/Leder: dunkle, geölte Dielen
+        vec2 p = w / vec2(0.2, 1.8); p.y += h21(vec2(floor(p.x), 5.0)); vec2 f = fract(p);
+        farbe = mix(vec3(0.3, 0.19, 0.11), vec3(0.42, 0.28, 0.16), h21(floor(p))) * (0.85 + 0.25 * rauschen(vec2(w.x * 26.0, w.y * 1.8)));
+        farbe *= 1.0 - 0.45 * step(f.x, 0.04) - 0.25 * step(f.y, 0.012); rau = 0.5;
+      } else if (so == 3.0 || so == 7.0) { // Deko/Spielzeug: helle Eiche, diagonal versetzt verlegt (kein echtes Fischgrät)
+        vec2 r = vec2(w.x + w.y, w.y - w.x) * 0.7071 / 0.09; float reihe = floor(r.x / 6.0);
+        vec2 p = vec2(r.x, r.y + mod(reihe, 2.0) * 3.0) / vec2(6.0, 1.0); vec2 f = fract(p);
+        farbe = mix(vec3(0.62, 0.48, 0.32), vec3(0.74, 0.6, 0.42), h21(floor(p) + reihe)) * (0.9 + 0.18 * rauschen(vec2(w.x * 18.0, w.y * 18.0)));
+        farbe *= 1.0 - 0.35 * step(min(f.x, f.y), 0.05); rau = 0.5;
+        if (so == 7.0) { float tf = h21(floor(w / 1.2)); farbe = mix(farbe, tf > 0.93 ? vec3(0.85, 0.3, 0.22) : vec3(0.2, 0.42, 0.85), 0.8 * step(0.84, tf)); } // Spielteppich-Felder blau/rot
+      } else if (so == 4.0) { // Fahrradladen: versiegelter Industrieestrich, Reifenspuren
+        farbe = mix(vec3(0.44, 0.45, 0.46), vec3(0.52, 0.53, 0.53), rauschen(w * 1.3)) * (0.94 + 0.08 * rauschen(w * 25.0));
+        farbe *= 1.0 - 0.18 * smoothstep(0.03, 0.0, abs(fract(w.x / 4.0 + 0.3 * sin(w.y * 0.5)) - 0.5)); rau = 0.35;
+      } else if (so == 6.0) { // Blumen (und ein Teil der unbekannten): Terrakottafliesen
+        vec2 p = w / 0.3; vec2 f = fract(p);
+        farbe = mix(vec3(0.6, 0.33, 0.22), vec3(0.7, 0.42, 0.28), h21(floor(p))) * (0.88 + 0.16 * rauschen(w * 6.0)) * (1.0 - 0.4 * step(min(f.x, f.y), 0.05)); rau = 0.7;
+      } else { // Optiker und Rest: helle Ladenfliesen
+        vec2 p = w / 0.6; vec2 f = fract(p);
+        farbe = vec3(0.78, 0.78, 0.76) * (0.9 + 0.12 * h21(floor(p))) * (1.0 - 0.25 * step(min(f.x, f.y), 0.02)); rau = 0.3;
+      }
     } else { // helle Ladenfliesen
       vec2 p = w / 0.6; vec2 f = fract(p);
       farbe = vec3(0.78, 0.78, 0.76) * (0.9 + 0.12 * h21(floor(p))) * (1.0 - 0.25 * step(min(f.x, f.y), 0.02)); rau = 0.3;
@@ -626,16 +753,18 @@ reflectedLight.indirectDiffuse *= vec3(${INNEN_HIMMEL}); reflectedLight.indirect
 // ---------------------------------------------------------------------------
 // Boden: Luftbild aus der Ferne, nah Asphalt, Pflaster, Gehwegplatten, Gras nach der Bodenkarte
 // ---------------------------------------------------------------------------
+/** Nässe der Fahrbahn 0..1 (nachts: Pfützen glänzen im Mond- und Feuerlicht) – haupt.ts setzt es aus dem Nachtanteil */
+export const BODEN_NASS = { value: 0 };
 function bodenMaterial(luft: THREE.Texture, karte: THREE.Texture) {
   const m = new THREE.MeshStandardMaterial({ map: luft, roughness: 0.95, metalness: 0 });
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uKarte = { value: karte };
+    sh.uniforms.uKarte = { value: karte }; sh.uniforms.uNass = BODEN_NASS;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWelt;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWelt = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-uniform sampler2D uKarte; varying vec3 vWelt;
+uniform sampler2D uKarte; uniform float uNass; varying vec3 vWelt;
 float h21(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 float rauschen(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
   return mix(mix(h21(i), h21(i+vec2(1,0)), f.x), mix(h21(i+vec2(0,1)), h21(i+vec2(1,1)), f.x), f.y); }
@@ -687,6 +816,12 @@ float bodenRau = 0.95, bodenAnteil = 0.0;
     d = vec3(0.16, 0.16, 0.17) * (0.8 + 0.4 * fbm(w * 3.0)) + 0.03 * h21(floor(w * 40.0));
     if (klasse == 7.0) d = mix(d, vec3(0.8), step(abs(fract(w.x / 2.6) - 0.5), 0.03) * step(fract(w.y / 5.0), 0.9));
     anteil = 0.86; rau = 0.85;
+    // nass (13.12., Nachtstimmung): dunkler, in Pfützen fast spiegelnd
+    if (uNass > 0.0) {
+      float pf = smoothstep(0.52, 0.68, fbm(w * 0.21 + 3.7));
+      d *= 1.0 - uNass * (0.18 + 0.3 * pf);
+      rau = mix(rau, mix(0.42, 0.06, pf), uNass);
+    }
   } else if (klasse == 2.0) { // Gehwegplatten 40 x 40
     vec2 p = w / 0.4; vec2 f = fract(p);
     float fuge = step(min(f.x, f.y), 0.05);
@@ -766,8 +901,33 @@ float bodenRau = 0.95, bodenAnteil = 0.0;
     d = mix(sf * (0.85 + 0.25 * h21(p + 3.3)), vec3(0.46, 0.42, 0.41), fuge);
     anteil = 0.9; rau = 0.82;
   } else if (klasse == 4.0 || klasse == 10.0) { // Gras
-    d = mix(vec3(0.17, 0.26, 0.09), vec3(0.32, 0.38, 0.14), fbm(w * 1.3)) * (0.85 + 0.3 * h21(floor(w * 30.0)));
-    anteil = 0.55;
+    // 12.12. spät (Robin: „Parkanlagen sehen noch sehr low aus“, runde23/park_v0): vorher eine glatte grüne Fläche halb im Luftbild.
+    // Jetzt Rasen in Schichten: große Flecken (dicht/dünn, trocken-gelblich, satt-dunkel), Büschel, einzelne Halme als feine
+    // Längsstriche (mit dem Abstand ausgeblendet, sonst Flimmern), Klee und Gänseblümchen, Trampelstellen mit Erde
+    float gross = fbm(w * 0.07), mittel = fbm(w * 0.45 + 3.0), buesch = rauschen(w * 2.3);
+    vec3 satt = vec3(0.13, 0.22, 0.06), hell = vec3(0.30, 0.38, 0.12), trocken = vec3(0.42, 0.40, 0.18);
+    d = mix(satt, hell, smoothstep(0.25, 0.8, mittel));
+    d = mix(d, trocken, smoothstep(0.58, 0.82, gross) * 0.55);
+    d *= 0.82 + 0.3 * buesch;
+    float nahG = 1.0 - smoothstep(6.0, 26.0, dist);
+    if (nahG > 0.0) {
+      // Halme: schmale Striche quer zur zufälligen Wuchsrichtung je Büschel
+      vec2 hz = floor(w * 3.0); float wr = h21(hz) * 6.283;
+      vec2 r = mat2(cos(wr), -sin(wr), sin(wr), cos(wr)) * (w * 3.0);
+      float halm = h21(vec2(floor(r.x * 9.0), hz.y + 7.0));
+      d *= mix(1.0, 0.72 + 0.5 * halm, nahG * 0.8);
+      // Gänseblümchen und Klee (selten, in Nestern)
+      vec2 bz = floor(w * 7.0); float nest = smoothstep(0.62, 0.8, rauschen(w * 0.35 + 9.0));
+      float bl = step(0.985 - nest * 0.04, h21(bz + 1.7)) * step(length(fract(w * 7.0) - 0.5), 0.17);
+      d = mix(d, vec3(0.92, 0.9, 0.82), bl * nahG);
+      float klee = smoothstep(0.7, 0.85, rauschen(w * 1.1 + 31.0)) * step(0.5, h21(floor(w * 14.0)));
+      d = mix(d, vec3(0.11, 0.25, 0.07), klee * 0.6 * nahG);
+    }
+    // ausgetretene Stellen: Erde schimmert durch
+    float tritt = smoothstep(0.72, 0.86, rauschen(w * 0.18 + 51.0)) * smoothstep(0.45, 0.75, rauschen(w * 1.6));
+    d = mix(d, vec3(0.28, 0.22, 0.15) * (0.8 + 0.3 * rauschen(w * 5.0)), tritt * 0.7);
+    anteil = mix(0.72, 0.92, nahG);
+    rau = 0.92;
   } else if (klasse == 5.0) {
     d = mix(vec3(0.08, 0.14, 0.05), vec3(0.18, 0.22, 0.08), fbm(w * 0.8)); anteil = 0.45;
   } else if (klasse == 6.0) {
@@ -892,6 +1052,8 @@ float dh(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33)
 interface Kachel {
   i: number; j: number; gruppe: THREE.Group; stufe: 'klein' | 'gross'; luft?: THREE.Texture;
   boden?: THREE.Mesh; daecher?: THREE.Mesh; schilder?: THREE.Mesh; laedt: boolean;
+  /** Bodenkarte (Klassen) für klasseBei – Bild der Textur, auf der CPU erst bei Bedarf ausgelesen */
+  karte?: THREE.Texture; klassen?: Uint8Array;
 }
 
 export class Stadt {
@@ -901,12 +1063,32 @@ export class Stadt {
   /** Fehlversuche je Kachel (danach ohne Cache)*/
   private versuche = new Map<string, number>();
   readonly nacht = { value: 0 };
-  private wandMat = fassadenMaterial(this.nacht);
+  private wandMats = Array.from({ length: WAHRZEICHEN_GRUPPEN + 1 }, (_, g) => fassadenMaterial(this.nacht, g));
   private innenMat = innenMaterial(this.nacht);
 
   constructor(private gel: Gelaende, private opt: StadtOptionen) {}
 
   hoehe = (x: number, y: number) => hoeheVon(this.gel, x, y);
+
+  /** Bodenklasse wie im Boden-Shader (4/10 Gras, 1 Fahrbahn, 2 Gehweg …), -1 wenn die Kachel (noch) keine Karte hat.
+   *  Für Grasbüschel und Sträucher (rasen.ts); die Karte wird je Kachel einmal per Canvas ausgelesen (~2 ms). */
+  klasseBei(x: number, y: number): number {
+    const i = Math.floor((x - RASTER.x0) / KACHEL), j = Math.floor((y - RASTER.y0) / KACHEL);
+    const k = this.kacheln.get(kachelName(i, j));
+    if (!k?.karte) return -1;
+    if (!k.klassen) {
+      const bild = k.karte.image as CanvasImageSource & { width: number; height: number };
+      if (!bild?.width) return -1;
+      const c = document.createElement('canvas'); c.width = bild.width; c.height = bild.height;
+      const g = c.getContext('2d', { willReadFrequently: true })!; g.drawImage(bild, 0, 0);
+      const d = g.getImageData(0, 0, c.width, c.height).data, a = new Uint8Array(c.width * c.height);
+      for (let q = 0; q < a.length; q++) a[q] = d[q * 4] % 16;
+      k.klassen = a;
+    }
+    const n = Math.round(Math.sqrt(k.klassen.length));
+    const fx = (x - RASTER.x0 - i * KACHEL) / KACHEL, fy = (y - RASTER.y0 - j * KACHEL) / KACHEL;
+    return k.klassen[Math.min(n - 1, Math.floor((1 - fy) * n)) * n + Math.min(n - 1, Math.floor(fx * n))];
+  }
 
   /** Kamera in Datenkoordinaten (x Ost, y Nord) */
   aktualisieren(x: number, y: number) {
@@ -946,6 +1128,70 @@ export class Stadt {
   get geladen() { return [...this.kacheln.values()].filter((k) => !k.laedt).length; }
   get ladend() { return this.laufend; }
 
+  // 12.12.: Fassaden-Programme werden im Hintergrund übersetzt (KHR_parallel_shader_compile), nie beim Zeichnen – sonst blockiert
+  // FXC unter Windows die Seite (bei Robin bis ~100 s, weißes Bild). Wahrzeichen einer noch nicht übersetzten Gruppe zeigen so lange
+  // den schlichten Haus-Stil (Material 0) und schalten um, sobald ihr Programm bereit ist. ?aufnahme: sofort echt (Proben).
+  private gruppeFertig = new Set<number>();
+  private gruppeInArbeit = new Set<number>();
+  private gruppeWartet: { geo: THREE.BufferGeometry; gruppe: { materialIndex?: number }; g: number }[] = [];
+  private uebersetzer: { renderer: THREE.WebGLRenderer; kamera: THREE.Camera; szene: THREE.Scene } | null = null;
+  private readonly sofort = typeof location !== 'undefined' && new URLSearchParams(location.search).has('aufnahme');
+
+  // Wahrzeichen-Gruppen nacheinander und erst nach dem Laden: parallel übersetzt belegen sie alle Übersetzer-Fäden, und jedes andere
+  // neue Material (Figur, Zombies) wartet dahinter – Messung 12.12.: 8 s Standbild direkt nach dem Ladebildschirm.
+  private freigegeben = false;
+  private schlange: number[] = [];
+  wahrzeichenFreigeben() { this.freigegeben = true; this.naechsteGruppe(); }
+  private naechsteGruppe() {
+    if (!this.freigegeben || this.gruppeInArbeit.size) return;
+    const g = this.schlange.shift();
+    if (g !== undefined) void this.uebersetzen(g).then(() => this.naechsteGruppe());
+  }
+  private vormerken(g: number) {
+    if (g === 0) { void this.uebersetzen(0); return; }
+    if (!this.gruppeFertig.has(g) && !this.schlange.includes(g)) this.schlange.push(g);
+    this.naechsteGruppe();
+  }
+
+  private uebersetzen(g: number): Promise<unknown> {
+    if (this.gruppeFertig.has(g) || this.gruppeInArbeit.has(g) || !this.uebersetzer) return Promise.resolve();
+    this.gruppeInArbeit.add(g);
+    const { renderer, kamera, szene } = this.uebersetzer;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(9).fill(1), 3));
+    geo.setAttribute('fass', new THREE.BufferAttribute(new Float32Array(9), 3));
+    geo.setAttribute('stil', new THREE.BufferAttribute(new Uint8Array(12), 4, true));
+    geo.setAttribute('art', new THREE.BufferAttribute(new Float32Array(3), 1, false));
+    const m = new THREE.Mesh(geo, this.wandMats[g]);
+    m.castShadow = m.receiveShadow = this.opt.schatten;
+    const wurzel = new THREE.Group(); wurzel.add(m);
+    const t0 = performance.now();
+    return renderer.compileAsync(wurzel, kamera, szene).then(() => {
+      geo.dispose();
+      this.gruppeInArbeit.delete(g); this.gruppeFertig.add(g);
+      console.info('Fassaden-Programm', g, 'bereit nach', Math.round(performance.now() - t0), 'ms');
+      this.gruppeWartet = this.gruppeWartet.filter((w) => { if (w.g !== g) return true; w.gruppe.materialIndex = g; return false; });
+    });
+  }
+
+  /** Beim Laden: Haus-Programm und alles, was schon in der Szene ist (Figur, Zombies, Himmel …), im Hintergrund übersetzen.
+   *  Die Wahrzeichen-Gruppen folgen nach wahrzeichenFreigeben() einzeln. */
+  vorbereiten(renderer: THREE.WebGLRenderer, kamera: THREE.Camera, szene: THREE.Scene): Promise<unknown> {
+    this.uebersetzer = { renderer, kamera, szene };
+    for (const w of this.gruppeWartet) if (!this.schlange.includes(w.g)) this.schlange.push(w.g);
+    // Fassaden dabei nur mit dem Haus-Material: compile() nimmt sonst jedes Material der Liste, also alle Wahrzeichen-Gruppen auf einmal
+    const fassaden: THREE.Mesh[] = [];
+    this.gruppe.traverse((o) => { if ((o as THREE.Mesh).isMesh && (o as THREE.Mesh).material === this.wandMats) fassaden.push(o as THREE.Mesh); });
+    for (const m of fassaden) m.material = this.wandMats[0];
+    const rest = renderer.compileAsync(szene, kamera);
+    for (const m of fassaden) m.material = this.wandMats;
+    return Promise.all([this.uebersetzen(0), rest]);
+  }
+
+  /** Wartet eine Gruppe noch aufs Übersetzen? (für den Ladebildschirm: neue Kacheln in Sicht) */
+  get uebersetztNoch() { return this.gruppeInArbeit.size; }
+
   private async verfeinern(k: Kachel) {
     k.laedt = true; this.laufend++;
     try {
@@ -973,7 +1219,7 @@ export class Stadt {
       const ab = performance.now(), versuch = this.versuche.get(name) ?? 0;
       const neu = versuch > 0 ? `?neu=${Date.now()}` : '';
       const [puffer, luft, karte] = await Promise.race([Promise.all([
-        fetch(`kacheln/${name}.grk${neu}`, versuch > 0 ? { cache: 'no-store' } : undefined).then((r) => (r.ok ? grkPuffer(r) : null)),
+        fetch(`kacheln/${name}.grk${neu}`, versuch > 0 ? { cache: 'no-store' } : undefined).then((r) => (r.ok && !(r.headers.get('content-type') ?? '').includes('html') ? grkPuffer(r) : null)), // Dev-Server liefert für fehlende Randkacheln index.html mit 200
         ladeTex(`kacheln/${name}${stufe === 'klein' ? '_klein' : ''}.jpg${neu}`).catch(() => null),
         ladeTex(`kacheln/${name}_boden.png${neu}`, false, true).catch(() => null),
       ]), new Promise<never>((_, nein) => setTimeout(() => nein(new Error('Kachel hängt')), versuch > 0 ? 8000 : 6000))]).catch((e) => {
@@ -986,7 +1232,9 @@ export class Stadt {
       const x0 = RASTER.x0 + i * KACHEL, y0 = RASTER.y0 + j * KACHEL;
       if (luft) k.luft = luft;
       // Boden
-      const n = 51, schritt = KACHEL / (n - 1);
+      // Kacheln mit Stadtwall feiner (Böschung 9 m, Krone 8 m – bei 5 m Rasterschritt wäre der Wall ein Zickzack-Buckel)
+      const mitWall = this.gel.wall?.some((f) => f.x0 < x0 + KACHEL && f.x0 + f.nx * f.z > x0 && f.y0 < y0 + KACHEL && f.y0 + f.ny * f.z > y0);
+      const n = mitWall ? (stufe === 'gross' ? 126 : 76) : 51, schritt = KACHEL / (n - 1);
       const pos = new Float32Array(n * n * 3), uv = new Float32Array(n * n * 2), idx: number[] = [];
       for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) {
         const x = x0 + a * schritt, y = y0 + b * schritt, q = b * n + a;
@@ -1001,6 +1249,7 @@ export class Stadt {
       bg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
       bg.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
       bg.setIndex(idx); bg.computeVertexNormals();
+      if (karte) k.karte = karte;
       if (luft && karte) {
         k.boden = new THREE.Mesh(bg, bodenMaterial(luft, karte));
         k.boden.receiveShadow = true;
@@ -1016,9 +1265,22 @@ export class Stadt {
         wg.setAttribute('fass', new THREE.BufferAttribute(f.wfass, 3));
         wg.setAttribute('stil', new THREE.BufferAttribute(f.wstil, 4, true));
         wg.setAttribute('art', new THREE.BufferAttribute(f.wart, 1, false));
-        wg.setIndex(new THREE.BufferAttribute(f.widx, 1));
+        // Dreiecke nach Programm sortieren: 0 normale Häuser, 1–4 Wahrzeichen-Gruppen (je ein kleines Programm, nur wo gebraucht)
+        const idx = f.widx as Uint32Array | Uint16Array, wart = f.wart as ArrayLike<number>;
+        const gruppeVon = (a: number) => (a > 15.5 ? wahrzeichenGruppe(a === 63 ? 28 : a === 62 ? 53 : a) : 0);
+        const zahl = new Array(WAHRZEICHEN_GRUPPEN + 1).fill(0);
+        for (let d = 0; d < idx.length; d += 3) zahl[gruppeVon(wart[idx[d]])] += 3;
+        const ab = zahl.map((_, g) => zahl.slice(0, g).reduce((x, y) => x + y, 0)), pos = [...ab];
+        const neu = new (idx.constructor as Uint32ArrayConstructor)(idx.length);
+        for (let d = 0; d < idx.length; d += 3) { const g = gruppeVon(wart[idx[d]]); const q = pos[g]; neu[q] = idx[d]; neu[q + 1] = idx[d + 1]; neu[q + 2] = idx[d + 2]; pos[g] += 3; }
+        wg.setIndex(new THREE.BufferAttribute(neu, 1));
+        for (let g = 0; g <= WAHRZEICHEN_GRUPPEN; g++) if (zahl[g]) {
+          const echt = this.sofort || this.gruppeFertig.has(g);
+          wg.addGroup(ab[g], zahl[g], echt ? g : 0);
+          if (!echt) { this.gruppeWartet.push({ geo: wg, gruppe: wg.groups[wg.groups.length - 1], g }); if (this.uebersetzer) this.vormerken(g); }
+        }
         wg.computeBoundingSphere();
-        const waende = new THREE.Mesh(wg, this.wandMat);
+        const waende = new THREE.Mesh(wg, this.wandMats);
         waende.castShadow = waende.receiveShadow = this.opt.schatten;
         k.gruppe.add(waende);
         // Innenräume (Erdgeschosse der begehbaren Häuser)

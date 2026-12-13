@@ -47,6 +47,8 @@ export class Rundebild {
   private offen = 0;
   private sterne: THREE.Points;
   private lampe: THREE.SpotLight;
+  /** im Auto (12.12.): die Taschenlampe wird zum Scheinwerfer des eigenen Wagens (Lage der Wagenmitte, Kurs) */
+  scheinwerfer: { x: number; y: number; z: number; kurs: number } | null = null;
   private karte: HTMLCanvasElement; private kc: CanvasRenderingContext2D;
   private strassen: HTMLCanvasElement;
   private gross = false;
@@ -55,6 +57,8 @@ export class Rundebild {
   zeigeKarte = true;
   /** zusätzliche Häuschen auf der Karte (Verstecke) */
   marken: { x: number; y: number; farbe: string; text: string }[] = [];
+  /** fahrbare Autos für die Karte (haupt.ts setzt sie je Stand) */
+  autos: { x: number; y: number; kurs: number; besetzt: boolean }[] = [];
 
   constructor(readonly info: RundeInfo, private licht: Licht, wege: Wegenetz, private hoehe: (x: number, y: number) => number, private handy: boolean) {
     this.runde = new Runde(info.tempo, info.kern, info.ausgaenge, 1);
@@ -126,7 +130,10 @@ export class Rundebild {
     this.runde.zeit = r[0] as number;
     const s = r[1] as string;
     for (let i = 0; i < ZELLEN; i++) this.seuche[i] = s.charCodeAt(i) - 48;
-    this.koffer = { x: r[2] as number, y: r[3] as number, traeger: r[4] as number, da: r[6] === 1 };
+    const vorher = this.koffer.traeger, traeger = r[4] as number;
+    this.koffer = { x: r[2] as number, y: r[3] as number, traeger, da: r[6] === 1 };
+    if (this.kofferKlang && traeger !== vorher && this.kofferStand) this.kofferKlang(traeger === this.ichId ? 'meins' : traeger >= 0 ? 'fremd' : 'faellt');
+    this.kofferStand = true;
     this.offen = r[5] as number;
   }
 
@@ -145,7 +152,7 @@ export class Rundebild {
         this.faehrteZeit = 12;
         return e[1] === this.meinTeam ? 'Ihr führt – alle sehen euch kurz auf der Karte!' : `Fährte: das führende Team (${e[3]} Punkte) ist auf der Karte`;
       }
-      case 'koffer': this.banner('Impfstoff-Koffer', 'Irgendwo nahe der Mitte. Wer ihn trägt, ist für alle sichtbar.'); return null;
+      case 'koffer': this.kofferKlang?.('da'); this.banner('Impfstoff-Koffer', 'Irgendwo nahe der Mitte. Wer ihn trägt, ist für alle sichtbar.'); return null;
       case 'raus': return e[1] === ichId ? null : `${namen(e[1] as number)} ist raus (${e[2]} Punkte)`;
       case 'ende': this.ende(JSON.parse(e[1] as string), ichId); return null;
     }
@@ -167,6 +174,9 @@ export class Rundebild {
   }
   meinName = '';
   meinTeam = -1;
+  ichId = -1;
+  kofferKlang: ((art: 'da' | 'meins' | 'fremd' | 'faellt') => void) | null = null;
+  private kofferStand = false; // erster Stand nach dem Beitreten löst keinen Klang aus
   private faehrte: { x: number; y: number }[] = [];
   private faehrteZeit = 0;
 
@@ -196,7 +206,8 @@ export class Rundebild {
     // 11.12.: Handy nachts – Mondschatten nur im Nahbereich (±45 statt ±90 m): der Schattenpass kostete nachts ~0,7 Mio. Dreiecke,
     // ferne Mondschatten sieht man nicht. Nur Kameragrenzen, kein castShadow-Wechsel (der würde alle Shader neu übersetzen)
     if (this.handy) {
-      const sc = L.sonne.shadow.camera, ziel = d > 0.75 ? 45 : 90;
+      // 12.12. abends: tagsüber ±65 statt ±90 m (Schattenpass am Markt ~0,8 Mio. Dreiecke; 1024er Karte wird dabei schärfer, 13 statt 18 cm je Texel)
+      const sc = L.sonne.shadow.camera, ziel = d > 0.75 ? 45 : 65;
       if (sc.right !== ziel) { sc.left = sc.bottom = -ziel; sc.right = sc.top = ziel; sc.updateProjectionMatrix(); }
     }
     L.sonne.color.setHex(d > 0.5 ? 0x9fb4ff : 0xffeccc).lerp(new THREE.Color(0xff9a5a), Math.max(0, 1 - Math.abs(d - 0.45) * 3) * 0.6);
@@ -215,7 +226,15 @@ export class Rundebild {
     // Taschenlampe nachts (und drinnen bei Dämmerung)
     const an = Math.max(d, drinnen ? d * 1.5 : 0);
     this.lampe.intensity = an > 0.2 ? 60 * Math.min(1, an) : 0;
-    if (this.lampe.intensity > 0) {
+    const sw = this.scheinwerfer;
+    if (sw && d > 0.2) {
+      // Scheinwerfer: breiter, weiter, flach auf die Fahrbahn; Quelle an der Front (2 m vor der Mitte, 0,75 m hoch)
+      const sx = Math.sin(sw.kurs), sy = Math.cos(sw.kurs);
+      this.lampe.intensity = 140 * Math.min(1, d); this.lampe.distance = 60; this.lampe.angle = 0.62; this.lampe.penumbra = 0.55;
+      this.lampe.position.set(sw.x + sx * 2, sw.z + 0.75, -(sw.y + sy * 2));
+      this.lampe.target.position.set(sw.x + sx * 22, sw.z - 0.6, -(sw.y + sy * 22));
+    } else if (this.lampe.intensity > 0) {
+      this.lampe.distance = 38; this.lampe.angle = 0.42; this.lampe.penumbra = 0.45;
       const fx = Math.sin(gier) * Math.cos(neig), fy = Math.cos(gier) * Math.cos(neig), fz = -Math.sin(neig);
       this.lampe.position.set(ix + Math.cos(gier) * 0.3, iz + 1.35, -(iy - Math.sin(gier) * 0.3));
       this.lampe.target.position.set(ix + fx * 10, iz + 1.35 + fz * 10, -(iy + fy * 10));
@@ -291,6 +310,14 @@ export class Rundebild {
         c.beginPath(); c.arc(X(p.x), Y(p.y), 3.5, 0, 7); c.fill();
         c.beginPath(); c.arc(X(p.x), Y(p.y), 6 + puls * (this.gross ? 10 : 5), 0, 7); c.stroke();
       }
+    }
+    // fahrbare Autos (12.12.): rote Kästchen in Fahrtrichtung, besetzte dunkler
+    for (const a of this.autos) {
+      const s = this.gross ? 1.6 : 1;
+      c.save(); c.translate(X(a.x), Y(a.y)); c.rotate(a.kurs);
+      c.fillStyle = a.besetzt ? '#7a2420' : '#ff4a3a'; c.strokeStyle = '#000'; c.lineWidth = 1;
+      c.fillRect(-2.5 * s, -4 * s, 5 * s, 8 * s); c.strokeRect(-2.5 * s, -4 * s, 5 * s, 8 * s);
+      c.restore();
     }
     if (this.koffer.da) { c.fillStyle = '#ffd040'; c.fillRect(X(this.koffer.x) - 3, Y(this.koffer.y) - 3, 6, 6); }
     c.fillStyle = '#6cb8ff';

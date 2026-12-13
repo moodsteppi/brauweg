@@ -3,6 +3,7 @@
 import type { Absicht } from './bewegung.js';
 import type { DingZeile, InventarSicht } from './kampf.js';
 import type { Ausgang } from './runde.js';
+import type { FahrzeugZeile } from './fahrzeuge.js';
 
 export type Modus = 'solo' | 'duo' | 'trio' | 'squad';
 export const TEAMGROESSE: Record<Modus, number> = { solo: 1, duo: 2, trio: 3, squad: 4 };
@@ -15,6 +16,8 @@ export interface Eingabe extends Absicht {
   /** Fadenkreuz-Strahl (nur Menschen, beim Zielen/Schießen): Höhe über den Füßen an der Figur in m und Steigung je m waagerecht – für Kopftreffer */
   zielA?: number; zielS?: number;
   nutzen?: boolean; wechseln?: boolean; nachladen?: boolean; heilen?: boolean;
+  /** Hotbar-Platz (13.12.), solange gedrückt: 1 Nahkampf, 2 Fernwaffe, 3 Verband, 4 Erste Hilfe, 5 Bretter */
+  platz?: number;
   /** Versteck: alles aus dem Lager holen */
   lager?: boolean;
   /** Versteck-Ausbau Nr. (1-basiert), solange die Taste gedrückt ist */
@@ -24,7 +27,9 @@ export interface Eingabe extends Absicht {
 export type AnServer =
   /** gruppe: Kennung der Broweg-Gruppe (Lobby) – alle mit derselben Kennung kommen ins selbe Team (12.12.) */
   | { t: 'hallo'; name: string; skin: string; modus: Modus; gruppe?: string }
-  | { t: 'ein'; e: Eingabe[] };
+  | { t: 'ein'; e: Eingabe[] }
+  /** nur lokale Proben (Server mit GR_PROBE=1): Figur an einen Punkt setzen */
+  | { t: 'probe'; x: number; y: number };
 
 /** Spieler im Schnappschuss: id, x, y, z, blick, vx, vy, vz, zustand-bits, leben.
  *  Bits: 1 am Boden, 2 zielt, 4 heilt, 8 lädt nach, 16 tot; Waffe in der Hand = bits >> 8 (Art-Nr.) */
@@ -39,11 +44,11 @@ export type AnClient =
   | { t: 'willkommen'; id: number; team: number; modus: Modus; spieler: Steckbrief[]; dinge: DingZeile[]; runde?: RundeInfo | null }
   | { t: 'dazu'; s: Steckbrief }
   | { t: 'weg'; id: number }
-  | { t: 'stand'; tick: number; ack: number; s: SpielerZeile[]; z: ZombieZeile[]; ereignisse?: unknown[]; inv?: InventarSicht; r?: (number | string)[]; v?: VersteckZeile[]; b?: [number, number, number][] };
+  | { t: 'stand'; tick: number; ack: number; s: SpielerZeile[]; z: ZombieZeile[]; ereignisse?: unknown[]; inv?: InventarSicht; r?: (number | string)[]; v?: VersteckZeile[]; b?: [number, number, number][]; /** fahrbare Autos (12.12.) */ f?: FahrzeugZeile[] };
 
 /** Versteck: team, haus, barrikade-hp, hp-max, dinge im lager, wert im lager, ausbau-bits */
 export type VersteckZeile = [number, number, number, number, number, number, number];
 
 export interface RundeInfo { tempo: number; kern: number; ausgaenge: Ausgang[]; folge: number[] }
 
-export const BIT = { BODEN: 1, ZIELT: 2, HEILT: 4, LAEDT: 8, TOT: 16, RAUS: 32 } as const;
+export const BIT = { BODEN: 1, ZIELT: 2, HEILT: 4, LAEDT: 8, TOT: 16, RAUS: 32, FALL: 64, GLEIT: 128 } as const;
