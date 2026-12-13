@@ -1,0 +1,238 @@
+// Übernommen aus der Werkstatt (entwuerfe/pc-spiel/spiel/src/client/kisten.ts) per werkzeug/nach_broweg.py – dort ändern, nicht hier.
+// Kisten (Robin 13.12.: „statt Items, die überall rumliegen, Kisten, die man öffnet, mit Animation“).
+// Server/Raum führt Kisten als Dinge 'kiste' (zu) und 'kiste_offen' (gemeinsam/kampf.ts: Merkmale in Ding.n). Hier nur das Bild:
+// drei Sorten (Lattenkiste, Munitionskiste, beschlagene Truhe), groß draußen / klein drinnen auf Möbeln, Deckel am hinteren Scharnier.
+// Öffnen (Ereignis 'ding+' einer offenen Kiste): kurzes Rütteln, Deckel schnellt auf und federt nach, Staub, bei Waffe/Wertvollem
+// ein warmer Lichtschein aus dem Kasten. Kasten und Deckel je Sorte als InstancedMesh (6 Meshes).
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { ARTEN, kisteDrehung, kisteHoehe, kisteKlein, kisteSorte, type DingZeile } from '../../../raid-kern/src/kampf.ts';
+
+const NR_ZU = ARTEN.indexOf('kiste'), NR_OFFEN = ARTEN.indexOf('kiste_offen');
+export const istKiste = (artNr: number) => artNr === NR_ZU || artNr === NR_OFFEN;
+
+// Maße der großen Kiste (klein = × 0,6): Länge x, Tiefe z, Kastenhöhe y
+const L = 0.95, T = 0.6, H = kisteHoehe(0), DECKEL = 0.07;
+
+/** Quader mit Vertexfarbe (Datenmaße, Mitte unten bei (x, y0, z)). UV aus der Lage (0,6 m je Bildbreite), damit die Maserung
+ *  über alle Teile gleich groß läuft und auf Stirnflächen quer liegt; metall = eigenes Material (Bänder, Griffe, Schloss) */
+function quader(w: number, h: number, d: number, x: number, y0: number, z: number, farbe: THREE.Color, metall = false): THREE.BufferGeometry {
+  const g = new THREE.BoxGeometry(w, h, d).toNonIndexed(); g.translate(x, y0 + h / 2, z);
+  return faerben(g, farbe, metall, x * 7.3 + y0 * 13.1 + z * 5.7);
+}
+/** gewölbter Truhendeckel bzw. Band darüber: Halbzylinder längs x, flach gedrückt, Unterkante auf y0 */
+function wölbung(laenge: number, r: number, flach: number, x: number, y0: number, z: number, farbe: THREE.Color, metall = false): THREE.BufferGeometry {
+  const g = new THREE.CylinderGeometry(r, r, laenge, 14, 1, false, 0, Math.PI).toNonIndexed();
+  g.rotateZ(Math.PI / 2); g.scale(1, flach, 1); g.translate(x, y0, z);
+  return faerben(g, farbe, metall, x * 3.1 + z);
+}
+function faerben(g: THREE.BufferGeometry, farbe: THREE.Color, metall: boolean, saat: number): THREE.BufferGeometry {
+  const n = g.attributes.position.count, pos = g.attributes.position, nor = g.attributes.normal;
+  const f = new Float32Array(n * 3), uv = new Float32Array(n * 2), S = 1 / 0.6;
+  // leichte Farbstreuung je Brett (nicht je Ecke: sonst Verläufe über eine Fläche)
+  const streu = 0.9 + ((((saat) * 0.618) % 1) + 1) % 1 * 0.16;
+  for (let i = 0; i < n; i++) {
+    f.set([farbe.r * streu, farbe.g * streu, farbe.b * streu], i * 3);
+    const ax = Math.abs(nor.getX(i)), ay = Math.abs(nor.getY(i));
+    const px = pos.getX(i), py = pos.getY(i), pz = pos.getZ(i);
+    if (ay > 0.5) uv.set([pz * S, px * S], i * 2); // Deckelfugen längs der Leisten (sonst Gittermuster) else if (ax > 0.5) uv.set([pz * S, py * S + 0.37], i * 2); else uv.set([px * S, py * S], i * 2);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(f, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  g.userData.metall = metall;
+  return g;
+}
+/** Holzteile zuerst, Metall danach – zwei Gruppen für [Holz, Metall] */
+function zusammen(t: THREE.BufferGeometry[]): THREE.BufferGeometry {
+  const holz = t.filter((g) => !g.userData.metall), metall = t.filter((g) => g.userData.metall);
+  const teile = [mergeGeometries(holz)!]; if (metall.length) teile.push(mergeGeometries(metall)!);
+  return mergeGeometries(teile, true)!;
+}
+/** Holzmaserung (Graustufen, multipliziert mit der Vertexfarbe): Jahresringe längs, Brettfugen alle 0,15 m, ein paar Äste */
+function maserung(): THREE.CanvasTexture {
+  const N = 256, c = document.createElement('canvas'); c.width = c.height = N;
+  const g = c.getContext('2d')!, bild = g.createImageData(N, N);
+  let s = 77; const zf = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  const aeste = Array.from({ length: 5 }, () => [zf() * N, zf() * N, 3 + zf() * 5]);
+  for (let y = 0; y < N; y++) {
+    const brett = Math.floor(y / 64), fuge = Math.min(y % 64, 63 - (y % 64));
+    for (let x = 0; x < N; x++) {
+      let w = y + Math.sin(x * 0.021 + brett * 2.1) * 6 + Math.sin(x * 0.07 + brett) * 1.5;
+      for (const [ax, ay, ar] of aeste) { const dx = x - ax, dy = y - ay, d = Math.hypot(dx * 0.5, dy); if (d < ar * 4) w += (ar * 4 - d) * 0.5 * Math.sign(dy || 1); }
+      const ring = 0.5 + 0.5 * Math.sin(w * 0.9 + brett * 3), fein = 0.5 + 0.5 * Math.sin(w * 3.1 + x * 0.002);
+      let v = 0.78 + ring * 0.14 + fein * 0.06 + (zf() - 0.5) * 0.05 + (brett % 2) * 0.03;
+      for (const [ax, ay, ar] of aeste) if (Math.hypot((x - ax) * 0.8, y - ay) < ar) v *= 0.62;
+      if (fuge < 1.5) v *= 0.45; else if (fuge < 3) v *= 0.8;
+      const k = Math.max(0, Math.min(255, v * 255)), o = (y * N + x) * 4;
+      bild.data[o] = k; bild.data[o + 1] = k * 0.97; bild.data[o + 2] = k * 0.93; bild.data[o + 3] = 255;
+    }
+  }
+  g.putImageData(bild, 0, 0);
+  const tx = new THREE.CanvasTexture(c); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
+  return tx;
+}
+
+/** Kasten: Boden + vier Wände (offen nach oben, Inhalt sichtbar), dazu je Sorte Latten/Griffe/Beschläge */
+function kasten(sorte: number): THREE.BufferGeometry {
+  const holz = new THREE.Color(0xbb9566), dunkel = new THREE.Color(0x4a3726), oliv = new THREE.Color(0x88995a), blech = new THREE.Color(0x8a8e92);
+  const haupt = sorte === 1 ? oliv : sorte === 2 ? new THREE.Color(0x93603a) : holz, w = 0.045;
+  const t: THREE.BufferGeometry[] = [
+    quader(L, w, T, 0, 0, 0, haupt),
+    quader(L, H, w, 0, 0, T / 2 - w / 2, haupt), quader(L, H, w, 0, 0, -T / 2 + w / 2, haupt),
+    quader(w, H, T - 2 * w, L / 2 - w / 2, 0, 0, haupt), quader(w, H, T - 2 * w, -L / 2 + w / 2, 0, 0, haupt),
+    quader(L - 2 * w, 0.01, T - 2 * w, 0, w, 0, dunkel), // dunkler Innenboden
+  ];
+  if (sorte === 0) { // Latten: dunkle Fugen und Eckleisten
+    for (const y of [H * 0.33, H * 0.66]) for (const s of [1, -1]) t.push(quader(L + 0.004, 0.012, 0.012, 0, y, s * (T / 2 + 0.002), dunkel));
+    for (const sx of [1, -1]) for (const sz of [1, -1]) t.push(quader(0.07, H, 0.07, sx * (L / 2 - 0.03), 0, sz * (T / 2 - 0.03), holz.clone().multiplyScalar(0.8)));
+  } else if (sorte === 1) { // Munitionskiste: Griffe an den Stirnseiten, Verschlussbügel vorne, Schablonenstreifen
+    for (const sx of [1, -1]) t.push(quader(0.03, 0.04, 0.2, sx * (L / 2 + 0.015), H * 0.6, 0, blech, true));
+    for (const x of [-0.25, 0.25]) t.push(quader(0.06, 0.1, 0.02, x, H - 0.1, T / 2 + 0.01, blech, true));
+    t.push(quader(0.3, 0.05, 0.004, 0, H * 0.4, T / 2 + 0.003, new THREE.Color(0xd8c98a)));
+  } else { // Truhe: Eisenbänder und Schloss
+    for (const x of [-0.3, 0, 0.3]) t.push(quader(0.05, H + 0.004, T + 0.008, x, -0.002, 0, blech, true));
+    t.push(quader(0.1, 0.12, 0.02, 0, H - 0.13, T / 2 + 0.012, new THREE.Color(0xb08a3a), true));
+  }
+  return zusammen(t);
+}
+
+/** Deckel: Scharnier an der Hinterkante (Ursprung), liegt geschlossen in +z über dem Kasten */
+function deckel(sorte: number): THREE.BufferGeometry {
+  const holz = new THREE.Color(0xbb9566), blech = new THREE.Color(0x8a8e92);
+  const haupt = sorte === 1 ? new THREE.Color(0x88995a) : sorte === 2 ? new THREE.Color(0x93603a) : holz;
+  const t = [quader(L + 0.02, DECKEL, T + 0.02, 0, 0, T / 2, haupt)];
+  if (sorte === 0) for (const x of [-0.3, 0, 0.3]) t.push(quader(0.012, 0.01, T + 0.02, x, DECKEL, T / 2, new THREE.Color(0x4a3726)));
+  else if (sorte === 2) { // gewölbter Truhendeckel angedeutet + Bänder
+    t.push(wölbung(L + 0.02, T / 2 + 0.01, 0.42, 0, DECKEL, T / 2, haupt));
+    for (const x of [-0.3, 0, 0.3]) t.push(wölbung(0.05, T / 2 + 0.022, 0.45, x, DECKEL - 0.004, T / 2, blech, true), quader(0.05, DECKEL + 0.004, T + 0.044, x, -0.002, T / 2, blech, true));
+  } else t.push(quader(L * 0.8, 0.015, T * 0.7, 0, DECKEL, T / 2, haupt.clone().multiplyScalar(0.85)));
+  return zusammen(t);
+}
+
+/** Aufhellung der Schattenseiten (Anteil der eigenen Farbe): die Szene hat nur schwaches Himmelslicht, die Stadt-Shader hellen
+ *  Wände selbst auf – ohne das wären Kisten im Schatten fast schwarz (13.12.). haupt.ts senkt sie nachts. */
+export const KISTEN_HELL = { value: 0.45 };
+function aufhellen(m: THREE.MeshStandardMaterial) {
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uKistenHell = KISTEN_HELL;
+    sh.fragmentShader = `uniform float uKistenHell;
+${sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+  totalEmissiveRadiance += diffuseColor.rgb * uKistenHell;`)}`;
+  };
+  m.customProgramCacheKey = () => 'kistenhell';
+  return m;
+}
+
+interface Kiste { x: number; y: number; z: number; n: number; offen: boolean; /** Öffnungszeit (s, eigene Uhr); -1 = war schon offen */ ab: number; sicht: boolean }
+
+export class Kisten {
+  readonly gruppe = new THREE.Group();
+  private liste = new Map<number, Kiste>();
+  private kaesten: THREE.InstancedMesh[] = [];
+  private deckel: THREE.InstancedMesh[] = [];
+  private zeit = 0;
+  private m = new THREE.Matrix4(); private md = new THREE.Matrix4(); private q = new THREE.Quaternion(); private s = new THREE.Vector3(); private p = new THREE.Vector3();
+  private achse = new THREE.Vector3(0, 1, 0); private quer = new THREE.Vector3(1, 0, 0);
+  /** Lichtschein beim Öffnen (Waffe/Wertvolles): additive Leuchtbilder statt Punktlichter (die kosten in jedem Pixel) */
+  private schein: THREE.Sprite[] = [];
+  /** Öffnungen der letzten Sekunde (für Staub, Inhalt-Auftauchen in dinge.ts) */
+  readonly neuOffen: { x: number; y: number; z: number; t: number }[] = [];
+
+  constructor(handy: boolean, private nah = 55, private fern = 70, private staub?: (x: number, y: number, z: number) => void, private klang?: (x: number, y: number) => void) {
+    const mat = [aufhellen(new THREE.MeshStandardMaterial({ vertexColors: true, map: maserung(), roughness: 0.85, metalness: 0 })),
+      aufhellen(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.35 }))];
+    for (let s = 0; s < 3; s++) {
+      for (const [liste, geo] of [[this.kaesten, kasten(s)], [this.deckel, deckel(s)]] as const) {
+        const im = new THREE.InstancedMesh(geo, mat, 64); im.count = 0; im.castShadow = !handy; im.receiveShadow = true; im.frustumCulled = false;
+        liste.push(im); this.gruppe.add(im);
+      }
+    }
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const g = c.getContext('2d')!, v = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    v.addColorStop(0, 'rgba(255,230,160,1)'); v.addColorStop(0.35, 'rgba(255,170,60,0.45)'); v.addColorStop(1, 'rgba(255,140,40,0)');
+    g.fillStyle = v; g.fillRect(0, 0, 64, 64);
+    const sm = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
+    for (let i = 0; i < 3; i++) { const sp = new THREE.Sprite(sm.clone()); sp.visible = false; this.schein.push(sp); this.gruppe.add(sp); }
+    void handy;
+  }
+
+  setzen(zeilen: DingZeile[]) {
+    for (const z of zeilen) if (istKiste(z[1])) this.liste.set(z[0], { x: z[3], y: z[4], z: z[5], n: z[2], offen: z[1] === NR_OFFEN, ab: -1, sicht: false });
+  }
+
+  ereignis(e: (string | number)[]) {
+    if (e[0] === 'ding+' && istKiste(e[2] as number)) {
+      const offen = e[2] === NR_OFFEN, x = e[4] as number, y = e[5] as number, z = e[6] as number;
+      this.liste.set(e[1] as number, { x, y, z, n: e[3] as number, offen, ab: offen ? this.zeit : -1, sicht: false });
+      if (offen) {
+        this.neuOffen.push({ x, y, z, t: this.zeit });
+        if (this.staub) setTimeout(() => this.staub!(x, y, z + kisteHoehe(e[3] as number)), 160);
+        this.klang?.(x, y);
+      }
+    } else if (e[0] === 'ding-') this.liste.delete(e[1] as number);
+  }
+
+  /** Deckelwinkel (rad, negativ = nach hinten auf) nach Sekunden seit dem Öffnen: Rütteln, Aufschnellen, Nachfedern */
+  private winkel(t: number): number {
+    const AUF = -1.95;
+    if (t < 0.14) return -0.05 * Math.abs(Math.sin(t * 90)); // klemmt kurz
+    const u = t - 0.14;
+    if (u > 1.4) return AUF;
+    // gedämpfte Feder von 0 auf AUF, überschwingt einmal deutlich
+    return AUF * (1 - Math.exp(-7 * u) * Math.cos(11 * u));
+  }
+
+  zeichnen(dt: number, x: number, y: number) {
+    this.zeit += dt;
+    while (this.neuOffen.length && this.zeit - this.neuOffen[0].t > 1.5) this.neuOffen.shift();
+    // Platz zählen
+    const zahl = [0, 0, 0];
+    const sichtbar: Kiste[] = [];
+    for (const k of this.liste.values()) {
+      const d = Math.max(Math.abs(k.x - x), Math.abs(k.y - y));
+      if (!k.sicht && d < this.nah) k.sicht = true; else if (k.sicht && d > this.fern) k.sicht = false;
+      if (k.sicht) { sichtbar.push(k); zahl[kisteSorte(k.n) % 3]++; }
+    }
+    for (let s = 0; s < 3; s++) {
+      if (zahl[s] > this.kaesten[s].instanceMatrix.count) { // wachsen
+        let neu = this.kaesten[s].instanceMatrix.count; while (neu < zahl[s]) neu *= 2;
+        for (const liste of [this.kaesten, this.deckel]) {
+          const alt = liste[s], im = new THREE.InstancedMesh(alt.geometry, alt.material, neu);
+          im.castShadow = alt.castShadow; im.receiveShadow = true; im.frustumCulled = false;
+          this.gruppe.remove(alt); alt.dispose(); this.gruppe.add(im); liste[s] = im;
+        }
+      }
+      this.kaesten[s].count = 0; this.deckel[s].count = 0;
+    }
+    let licht = 0;
+    for (const l of this.schein) l.visible = false;
+    for (const k of sichtbar) {
+      const s = kisteSorte(k.n) % 3, g = kisteKlein(k.n) ? 0.6 : 1;
+      this.q.setFromAxisAngle(this.achse, kisteDrehung(k.n));
+      this.m.compose(this.p.set(k.x, k.z, -k.y), this.q, this.s.set(g, g, g));
+      this.kaesten[s].setMatrixAt(this.kaesten[s].count++, this.m);
+      const t = k.ab < 0 ? 9 : this.zeit - k.ab;
+      const w = k.offen ? this.winkel(t) : 0;
+      // Deckel: zur Hinterkante (z = -T/2, Kastenhöhe) und dort um die Querachse drehen
+      this.md.makeTranslation(0, H, -T / 2).multiply(new THREE.Matrix4().makeRotationAxis(this.quer, w));
+      this.deckel[s].setMatrixAt(this.deckel[s].count++, this.md.premultiply(this.m));
+      // Lichtschein aus dem Kasten: 1,2 s, warm, nur Waffe/Wertvolles
+      if (k.offen && t < 1.2 && s > 0 && licht < this.schein.length) {
+        const l = this.schein[licht++], a = Math.sin(Math.min(1, t / 1.2) * Math.PI);
+        l.visible = true; l.position.set(k.x, k.z + H * g + 0.15, -k.y); l.scale.setScalar((1.1 + 0.6 * a) * g);
+        (l.material as THREE.SpriteMaterial).opacity = a * (s === 2 ? 1 : 0.75);
+      }
+    }
+    for (const liste of [this.kaesten, this.deckel]) for (const im of liste) im.instanceMatrix.needsUpdate = true;
+  }
+
+  /** nächste geschlossene Kiste in Reichweite (gleiche Regel wie der Server, der lose Dinge 0,5 m vorzieht) */
+  naechsteZu(x: number, y: number, z: number, r = 1.8): number {
+    let bd = r, best = -1;
+    for (const [id, k] of this.liste) {
+      if (k.offen || Math.abs(k.x - x) > r || Math.abs(k.y - y) > r || Math.abs(k.z - z) > 2) continue;
+      const d = Math.hypot(k.x - x, k.y - y);
+      if (d < bd) { bd = d; best = id; }
+    }
+    return best >= 0 ? bd : -1;
+  }
+}

@@ -8,9 +8,11 @@ export const ARTEN = [
   'faust', 'brecheisen', 'machete', 'pistole', 'schrot', 'gewehr',
   'muni_p', 'muni_s', 'muni_g', 'verband', 'medkit',
   'konserve', 'medizin', 'elektronik', 'schmuck', 'bargeld', 'marke', 'koffer', 'bretter',
+  // 13.12. (Robin: Kisten statt loser Beute) – hinten angehängt, damit die Nummern der übrigen gleich bleiben
+  'kiste', 'kiste_offen',
 ] as const;
 export type Art = (typeof ARTEN)[number];
-export type Typ = 'nah' | 'fern' | 'muni' | 'heil' | 'wert' | 'bau';
+export type Typ = 'nah' | 'fern' | 'muni' | 'heil' | 'wert' | 'bau' | 'kiste';
 
 export interface Waffe { schaden: number; weite: number; pause: number; streuung: number; magazin: number; muni?: Art; laerm: number; kugeln: number; nachladen: number; winkel?: number }
 export interface DingInfo { name: string; typ: Typ; wert: number; waffe?: Waffe; stapel?: number }
@@ -35,6 +37,8 @@ export const DINGE: Record<Art, DingInfo> = {
   marke: { name: 'Erkennungsmarke', typ: 'wert', wert: 250 },
   koffer: { name: 'Impfstoff-Koffer', typ: 'wert', wert: 1500 },
   bretter: { name: 'Bretter', typ: 'bau', wert: 0, stapel: 2 },
+  kiste: { name: 'Kiste', typ: 'kiste', wert: 0 },
+  kiste_offen: { name: 'Offene Kiste', typ: 'kiste', wert: 0 },
 };
 export const MAX_BRETTER = 6;
 export const artNr = (a: Art) => ARTEN.indexOf(a);
@@ -62,11 +66,11 @@ export function neuesInventar(): Inventar {
 }
 
 /** Was der Besitzer von seinem Inventar sieht */
-export interface InventarSicht { nah: Art; fern: Art | null; hand: number; magazin: number; reserve: number; verband: number; medkit: number; bretter: number; platz: number; rucksack: Art[]; wert: number; laden: number; heilen: number; marken: number; lager?: Art[] }
+export interface InventarSicht { nah: Art; fern: Art | null; hand: number; magazin: number; reserve: number; verband: number; medkit: number; bretter: number; platz: number; rucksack: Art[]; wert: number; laden: number; heilen: number; heilArt?: 'verband' | 'medkit' | null; marken: number; lager?: Art[] }
 export function sicht(i: Inventar): InventarSicht {
   const w = i.fern ? DINGE[i.fern].waffe! : null;
   return { nah: i.nah, fern: i.fern, hand: i.hand, magazin: i.magazin, reserve: w?.muni ? i.muni[w.muni as 'muni_p'] : 0, verband: i.verband, medkit: i.medkit, bretter: i.bretter, platz: i.platz,
-    rucksack: [...i.rucksack], wert: rucksackWert(i), laden: Math.round(i.laden * 10) / 10, heilen: Math.round(i.heilen * 10) / 10, marken: i.marken.length };
+    rucksack: [...i.rucksack], wert: rucksackWert(i), laden: Math.round(i.laden * 10) / 10, heilen: Math.round(i.heilen * 10) / 10, heilArt: i.heilArt, marken: i.marken.length };
 }
 export const rucksackWert = (i: Inventar) => i.rucksack.reduce((s, a) => s + DINGE[a].wert, 0);
 
@@ -267,6 +271,43 @@ export function beuteVerteilen(orte: Ort[], welt: Grundrisse, wege: Wegenetz, ho
   return aus;
 }
 
+// ---------- Kisten ----------
+
+/** Kisten-Merkmale stecken in Ding.n (so laufen Kisten ohne neues Protokoll als Dinge): Bit 0 klein (drinnen auf Möbeln),
+ *  Bits 1–2 Sorte 0 Lattenkiste / 1 Munitionskiste (Waffe drin) / 2 beschlagene Truhe (Wertvolles drin), Bits 3–6 Drehung in 22,5°-Schritten */
+export const kisteKlein = (n: number) => (n & 1) === 1;
+export const kisteSorte = (n: number) => (n >> 1) & 3;
+export const kisteDrehung = (n: number) => ((n >> 3) & 15) * (Math.PI / 8);
+/** Höhe des Kastens (ohne Deckel) – Inhalt liegt nach dem Öffnen darin */
+export const kisteHoehe = (n: number) => (kisteKlein(n) ? 0.3 : 0.52);
+
+/** Lose Beute zu Kisten bündeln: je Kiste 1–4 Dinge, die nah beieinander liegen (gleiches Stockwerk); der Impfstoff-Koffer bleibt
+ *  sichtbar liegen. drinnen(d): Kiste klein (auf Möbeln). Gibt die Kisten (Ding mit art 'kiste') samt Inhalt zurück. */
+export function inKisten(dinge: Ding[], zufall: () => number, drinnen: (d: Ding) => boolean): { lose: Ding[]; kisten: { kiste: Ding; inhalt: Ding[] }[] } {
+  const lose: Ding[] = [], kisten: { kiste: Ding; inhalt: Ding[] }[] = [];
+  const offen = new Set<Ding>();
+  const raster = new Map<number, Ding[]>(); const key = (x: number, y: number) => (Math.floor(x / 4) + 4096) * 8192 + Math.floor(y / 4) + 4096;
+  for (const d of dinge) {
+    if (d.art === 'koffer') { lose.push(d); continue; }
+    offen.add(d); const k = key(d.x, d.y); (raster.get(k) ?? (raster.set(k, []), raster.get(k)!)).push(d);
+  }
+  for (const d of dinge) {
+    if (!offen.has(d)) continue;
+    offen.delete(d);
+    const inhalt = [d], ziel = 1 + Math.floor(zufall() * zufall() * 4); // meist 1–2, selten 4
+    const nah: Ding[] = [];
+    const cx = Math.floor(d.x / 4), cy = Math.floor(d.y / 4);
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const o of raster.get((cx + i + 4096) * 8192 + cy + j + 4096) ?? [])
+      if (offen.has(o) && Math.abs(o.z - d.z) < 0.8 && Math.hypot(o.x - d.x, o.y - d.y) < 3.5) nah.push(o);
+    nah.sort((a, b) => Math.hypot(a.x - d.x, a.y - d.y) - Math.hypot(b.x - d.x, b.y - d.y));
+    for (const o of nah) { if (inhalt.length >= ziel) break; inhalt.push(o); offen.delete(o); }
+    const sorte = inhalt.some((o) => DINGE[o.art].typ === 'fern' || DINGE[o.art].typ === 'nah') ? 1 : inhalt.some((o) => DINGE[o.art].wert >= 180) ? 2 : 0;
+    const n = (drinnen(d) ? 1 : 0) | (sorte << 1) | (Math.floor(zufall() * 16) << 3);
+    kisten.push({ kiste: { id: 0, art: 'kiste', n, x: d.x, y: d.y, z: d.z }, inhalt });
+  }
+  return { lose, kisten };
+}
+
 // ---------- Treffer ----------
 
 /** r: Trefferradius (Koloss breiter), h: Höhenfaktor (Kopfhöhe, Trefferhöhe) */
@@ -301,9 +342,9 @@ export function nahTreffer(x: number, y: number, z: number, w: number, waffe: Wa
   return aus.sort((a, b) => a.d - b.d).slice(0, 2).map((a) => a.q);
 }
 
-export function heilenStarten(i: Inventar, leben: number): boolean {
+export function heilenStarten(i: Inventar, leben: number, wunsch?: 'verband' | 'medkit'): boolean {
   if (i.heilen > 0 || leben >= 100) return false;
-  const art = leben < 45 && i.medkit > 0 ? 'medkit' : i.verband > 0 ? 'verband' : i.medkit > 0 ? 'medkit' : null;
+  const art = wunsch ? (i[wunsch] > 0 ? wunsch : null) : leben < 45 && i.medkit > 0 ? 'medkit' : i.verband > 0 ? 'verband' : i.medkit > 0 ? 'medkit' : null;
   if (!art) return false;
   i.heilArt = art; i.heilen = HEILEN[art].dauer; i.laden = 0; i.version++;
   return true;

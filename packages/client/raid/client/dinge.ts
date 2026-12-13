@@ -7,6 +7,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { ARTEN, DINGE, type Art, type DingZeile } from '../../../raid-kern/src/kampf.ts';
+import { istKiste } from './kisten.ts';
 
 const RING_FARBE: Record<string, number> = { nah: 0xc8c8c8, fern: 0xff9a3c, muni: 0xf2d24b, heil: 0x6fe07a, wert: 0xffd36b, bau: 0xb08050 };
 
@@ -252,7 +253,7 @@ export function modellFuer(art: Art): THREE.Object3D {
 const ringGeo = new THREE.RingGeometry(0.28, 0.42, 28).rotateX(-Math.PI / 2);
 const ringMat = new Map<string, THREE.MeshBasicMaterial>();
 
-interface Platz { zeile: DingZeile; sicht: boolean; phase: number }
+interface Platz { zeile: DingZeile; sicht: boolean; phase: number; /** steigt ab dieser Zeit aus einer Kiste */ auf?: number }
 /** Gebündelte Instanzen: je Sorte ein Mesh pro Material (statt 3–5 Draw Calls je Gegenstand) */
 interface Buendel { meshes: THREE.InstancedMesh[]; n: number }
 
@@ -378,26 +379,36 @@ export class Dinge {
   private q = new THREE.Quaternion();
   private achse = new THREE.Vector3(0, 1, 0);
   private eins = new THREE.Vector3(1, 1, 1);
+  private gross = new THREE.Vector3(1, 1, 1);
   private pos = new THREE.Vector3();
   /** Sichtweite: ab nah wird gezeigt, ab fern nicht mehr (Handy kürzer) */
   constructor(private nah = 55, private fern = 70) {}
 
-  setzen(zeilen: DingZeile[]) { for (const z of zeilen) this.liste.set(z[0], { zeile: z, sicht: false, phase: Math.random() * 6 }); }
+  /** Kisten-Öffnungen der letzten Sekunde (kisten.ts): Dinge, die dort auftauchen, steigen aus dem Kasten */
+  kistenOffen: { x: number; y: number; z: number; t: number }[] = [];
+
+  // Kisten zeichnet kisten.ts – hier nur lose Dinge
+  setzen(zeilen: DingZeile[]) { for (const z of zeilen) if (!istKiste(z[1])) this.liste.set(z[0], { zeile: z, sicht: false, phase: Math.random() * 6 }); }
 
   ereignis(e: (string | number)[]) {
-    if (e[0] === 'ding+') { const z = e.slice(1) as DingZeile; this.liste.set(z[0], { zeile: z, sicht: false, phase: 0 }); }
+    if (e[0] === 'ding+') {
+      const z = e.slice(1) as DingZeile; if (istKiste(z[1])) return;
+      // aus einer gerade geöffneten Kiste: erst nach dem Deckel (0,3 s) aus dem Kasten steigen
+      const aus = this.kistenOffen.some((k) => Math.hypot(k.x - z[3], k.y - z[4]) < 1.2 && Math.abs(k.z - z[5]) < 1);
+      this.liste.set(z[0], { zeile: z, sicht: false, phase: 0, auf: aus ? this.zeit + 0.3 : undefined });
+    }
     else if (e[0] === 'ding-') this.liste.delete(e[1] as number);
   }
 
   /** nächstes Ding in Reichweite (gleiche Regel wie der Server) */
-  naechstes(x: number, y: number, z: number, r = 1.8): { art: Art; n: number } | null {
+  naechstes(x: number, y: number, z: number, r = 1.8): { art: Art; n: number; x: number; y: number } | null {
     let best: DingZeile | null = null, bd = r;
     for (const { zeile: q } of this.liste.values()) {
       if (Math.abs(q[3] - x) > r || Math.abs(q[4] - y) > r) continue;
       const d = Math.hypot(q[3] - x, q[4] - y);
       if (d < bd && Math.abs(q[5] - z) < 2) { bd = d; best = q; }
     }
-    return best ? { art: ARTEN[best[1]], n: best[2] } : null;
+    return best ? { art: ARTEN[best[1]], n: best[2], x: best[3], y: best[4] } : null;
   }
 
   /** Platz für n Instanzen schaffen (verdoppeln, alte Meshes ersetzen) */
@@ -433,9 +444,40 @@ export class Dinge {
         }
         for (const m of neu.meshes) { this.gruppe.remove(m); m.dispose(); }
         neu.meshes = []; neu.teile = tt;
+        this.bilder.delete(art); this.bilderStand++;
       });
     }
     return s;
+  }
+
+  /** Hotbar-Bildchen (13.12.): das echte Modell schräg von oben in 128×128 gerendert, als data-URL; nach dem Tripo-Tausch neu */
+  private bilder = new Map<Art, string>();
+  /** zählt hoch, wenn Bildchen ungültig wurden (Hotbar zeichnet dann neu) */
+  bilderStand = 0;
+  private bildZiel: THREE.WebGLRenderTarget | null = null;
+  bildVon(art: Art, renderer: THREE.WebGLRenderer): string {
+    const fertig = this.bilder.get(art); if (fertig) return fertig;
+    const N = 128;
+    if (!this.bildZiel) { this.bildZiel = new THREE.WebGLRenderTarget(N, N, { samples: 4 }); this.bildZiel.texture.colorSpace = THREE.SRGBColorSpace; }
+    const szene = new THREE.Scene(), g = new THREE.Group();
+    for (const { geo, mat } of this.sorte(art).teile) g.add(new THREE.Mesh(geo, mat));
+    // flach hinlegen wie in der Welt, dann schräg ansehen
+    g.rotation.set(0, Math.PI * 0.25, 0); szene.add(g);
+    const box = new THREE.Box3().setFromObject(g), mitte = box.getCenter(new THREE.Vector3()), gr = box.getSize(new THREE.Vector3()).length() || 0.3;
+    const kam = new THREE.PerspectiveCamera(30, 1, 0.01, 50);
+    kam.position.copy(mitte).add(new THREE.Vector3(0, 0.75, 1).normalize().multiplyScalar(gr * 1.75)); kam.lookAt(mitte);
+    szene.add(new THREE.HemisphereLight(0xffffff, 0x404048, 2.2));
+    const l = new THREE.DirectionalLight(0xffffff, 2.4); l.position.set(1, 2, 1.5); szene.add(l);
+    const altZiel = renderer.getRenderTarget(), altFarbe = renderer.getClearColor(new THREE.Color()), altA = renderer.getClearAlpha(), altSchatten = renderer.shadowMap.autoUpdate;
+    renderer.shadowMap.autoUpdate = false;
+    renderer.setRenderTarget(this.bildZiel); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(szene, kam);
+    const px = new Uint8Array(N * N * 4); renderer.readRenderTargetPixels(this.bildZiel, 0, 0, N, N, px);
+    renderer.setRenderTarget(altZiel); renderer.setClearColor(altFarbe, altA); renderer.shadowMap.autoUpdate = altSchatten;
+    const c = document.createElement('canvas'); c.width = c.height = N; const cx = c.getContext('2d')!, bild = cx.createImageData(N, N);
+    for (let y = 0; y < N; y++) bild.data.set(px.subarray((N - 1 - y) * N * 4, (N - y) * N * 4), y * N * 4); // WebGL liest von unten
+    cx.putImageData(bild, 0, 0);
+    const url = c.toDataURL('image/png'); this.bilder.set(art, url);
+    return url;
   }
 
   private ring(typ: string) {
@@ -447,7 +489,7 @@ export class Dinge {
   /** alle Arten schon anlegen (je ein leeres Mesh), damit ihre Programme hinter dem Ladebildschirm übersetzt werden und nicht beim
    *  ersten Anblick (13.12.: „muster0“ = Holzmaterial der Waffen hing 270–470 ms beim Landen) */
   alleAnlegen() {
-    for (const art of ARTEN) { this.sorte(art); this.ring(DINGE[art].typ); }
+    for (const art of ARTEN) { if (DINGE[art].typ === 'kiste') continue; this.sorte(art); this.ring(DINGE[art].typ); }
     this.zeichnen(0, 1e9, 1e9);
     for (const [, s] of this.sorten) this.platz(s, s.teile, 1, true);
     for (const [typ, r] of this.ringe) { const rm = ringMat.get(typ); if (rm) this.platz(r, [{ geo: ringGeo, mat: rm }], 1, false); }
@@ -479,7 +521,15 @@ export class Dinge {
       const q = p.zeile, art = ARTEN[q[1]], typ = DINGE[art].typ;
       const s = this.sorten.get(art)!, r = this.ringe.get(typ)!;
       this.q.setFromAxisAngle(this.achse, (q[0] * 2.399) % (Math.PI * 2));
-      this.m4.compose(this.pos.set(q[3], q[5] + 0.06 + Math.sin(this.zeit * 2 + p.phase) * 0.025, -q[4]), this.q, this.eins);
+      // aus der Kiste steigen: vorher unsichtbar klein, dann 0,45 s hoch mit leichtem Überschießen
+      let hoch = 0, gr = 1;
+      if (p.auf !== undefined) {
+        const u = (this.zeit - p.auf) / 0.45;
+        if (u >= 1.6) p.auf = undefined;
+        else if (u < 0) { hoch = -0.3; gr = 0.01; }
+        else { const k = Math.min(1, u); hoch = -0.3 * (1 - k) + 0.12 * Math.sin(Math.min(1, u / 1.6) * Math.PI); gr = 0.3 + 0.7 * k; }
+      }
+      this.m4.compose(this.pos.set(q[3], q[5] + 0.06 + hoch + Math.sin(this.zeit * 2 + p.phase) * 0.025, -q[4]), this.q, this.gross.setScalar(gr));
       for (const m of s.meshes) m.setMatrixAt(m.count++, this.m4);
       this.m4.compose(this.pos.set(q[3], q[5] + 0.03, -q[4]), this.q, this.eins);
       for (const m of r.meshes) m.setMatrixAt(m.count++, this.m4);

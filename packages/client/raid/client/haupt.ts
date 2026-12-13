@@ -22,12 +22,13 @@ import { Effekte } from './effekte.ts';
 import { klang, motorKlang } from './klang.ts';
 import { ARTEN, DINGE, aufheben, type Art, type InventarSicht, type Ort } from '../../../raid-kern/src/kampf.ts';
 import { AUSBAU } from '../../../raid-kern/src/versteck.ts';
-import { Stadt, FASSADEN_ZEIT } from './stadt.ts';
+import { Stadt, FASSADEN_ZEIT, BODEN_NASS } from './stadt.ts';
 import { Baeume } from './baeume.ts';
 import { Rasen } from './rasen.ts';
 import { Stimmung } from './stimmung.ts';
 import { feuertonnenSetzen } from './feuerstellen.ts';
 import { treppenBauen } from './treppen.ts';
+import { Kisten, KISTEN_HELL } from './kisten.ts';
 import { Raeder } from './raeder.ts';
 import { Eingabe as EingabeGeraet, type Steuerung } from './eingabe.ts';
 import { Figur } from './figur.ts';
@@ -201,6 +202,12 @@ dinge.uebersetzen = (o) => renderer.compileAsync(o, kamera, szene);
 dinge.setzen(sitzung.dinge);
 szene.add(dinge.gruppe);
 dinge.alleAnlegen(); // Programme aller Beute-Arten hinter dem Ladebildschirm übersetzen
+// Kisten (13.12.): Staub beim Aufklappen über die Einschlag-Wölkchen, Klang dumpf-holzig
+const kisten = new Kisten(HANDY, HANDY ? 26 : 55, HANDY ? 34 : 70, (x, y, z) => effekte.treffer(x, y, z + 0.1, 0x9a8a6c, 22),
+  (x, y) => klang.kiste(Math.hypot(x - ich.x, y - ich.y)));
+dinge.kistenOffen = kisten.neuOffen;
+szene.add(kisten.gruppe);
+kisten.setzen(sitzung.dinge);
 const effekte = new Effekte();
 effekte.hoehe = (x, y) => weltHoehe(x, y);
 effekte.aufschlag = (x, y, staerke) => klang.huelse(Math.hypot(x - ich.x, y - ich.y), pan(x, y), staerke);
@@ -262,6 +269,42 @@ let meldungZeit = 0;
 function melden(text: string) { anz.meldung.textContent = text; anz.meldung.style.opacity = '1'; meldungZeit = 1.8; }
 // Direkt geöffnet: einmal sagen, dass der Link Freunde ins eigene Team holt (länger stehen lassen)
 if (eigeneGruppe) setTimeout(() => { melden('Link aus der Adresszeile teilen – wer ihn öffnet, kommt in dein Team'); meldungZeit = 6; }, 4000);
+// Hotbar (Robin 13.12.: „eine Hotbar mit Items und Waffen, die man dabei hat“): 1 Nahkampf, 2 Fernwaffe, 3 Verband, 4 Erste Hilfe, 5 Bretter.
+// Bildchen = das echte Beute-Modell (dinge.bildVon), angeklickt/angetippt wählt den Platz wie die Zifferntaste.
+const hotbarEl = el('hotbar');
+const hotbarPlaetze = [1, 2, 3, 4, 5].map((nr) => {
+  const d = document.createElement('div'); d.className = 'platz'; d.dataset.platz = String(nr);
+  d.innerHTML = `<span class="nr">${nr}</span><img alt=""><span class="leer">–</span><span class="zahl"></span><span class="lauf"></span>`;
+  hotbarEl.appendChild(d);
+  const tipp = (e: Event) => { e.preventDefault(); e.stopPropagation(); eingabe.platzTipp = nr; };
+  d.addEventListener('touchstart', tipp, { passive: false }); d.addEventListener('mousedown', tipp);
+  return { d, img: d.querySelector('img')!, leer: d.querySelector<HTMLElement>('.leer')!, zahl: d.querySelector<HTMLElement>('.zahl')!, lauf: d.querySelector<HTMLElement>('.lauf')!, art: '' as string, stand: -1 };
+});
+const hotbarName = document.createElement('div'); hotbarName.className = 'name'; hotbarEl.appendChild(hotbarName);
+function hotbarZeigen(i: InventarSicht) {
+  const inhalt: [Art | null, string, boolean][] = [
+    [i.nah, '', i.hand !== 1 || !i.fern],
+    [i.fern, i.fern ? `${i.magazin}<small>/${i.reserve}</small>` : '', i.hand === 1 && !!i.fern],
+    ['verband', i.verband ? String(i.verband) : '', i.heilen > 0 && i.heilArt === 'verband'],
+    ['medkit', i.medkit ? String(i.medkit) : '', i.heilen > 0 && i.heilArt === 'medkit'],
+    ['bretter', i.bretter ? String(i.bretter) : '', false],
+  ];
+  inhalt.forEach(([art, zahl, aktiv], k) => {
+    const p = hotbarPlaetze[k];
+    const anzahl = k === 2 ? i.verband : k === 3 ? i.medkit : k === 4 ? i.bretter : art ? 1 : 0;
+    if (art && (p.art !== art || p.stand !== dinge.bilderStand)) {
+      p.art = art; p.stand = dinge.bilderStand;
+      if (art === 'faust') { p.img.removeAttribute('src'); p.leer.textContent = '✊'; p.leer.style.color = '#fffc'; }
+      else { p.img.src = dinge.bildVon(art, renderer); p.leer.textContent = ''; }
+    } else if (!art && p.art) { p.art = ''; p.img.removeAttribute('src'); p.leer.textContent = '–'; p.leer.style.color = ''; }
+    p.img.style.display = p.img.getAttribute('src') ? '' : 'none';
+    p.zahl.innerHTML = zahl;
+    p.d.classList.toggle('aktiv', aktiv);
+    p.d.classList.toggle('nichts', anzahl <= 0 && k !== 0);
+  });
+  const waffe = i.hand === 1 && i.fern ? i.fern : i.nah;
+  hotbarName.textContent = i.heilen > 0 && i.heilArt ? (i.heilArt === 'verband' ? 'Verband anlegen …' : 'Erste Hilfe …') : DINGE[waffe].name;
+}
 function invZeigen(i: InventarSicht) {
   const alt = inv;
   inv = i;
@@ -269,7 +312,8 @@ function invZeigen(i: InventarSicht) {
   const art = i.hand === 1 && i.fern ? i.fern : i.nah;
   anz.name.textContent = DINGE[art].name;
   anz.muni.innerHTML = DINGE[art].typ === 'fern' ? `${i.magazin}<small> / ${i.reserve}</small>` : '';
-  anz.taschen.innerHTML = `🩹 <b>${i.verband}</b> · ✚ <b>${i.medkit}</b> · 🎒 <b>${i.rucksack.length}/${i.platz}</b>${i.bretter ? ` · 🪵 <b>${i.bretter}</b>` : ''} · ${i.wert} Punkte${i.marken ? ` · Marken ${i.marken}` : ''}${i.lager ? ` · Lager ${i.lager.length}` : ''}`;
+  hotbarZeigen(i);
+  anz.taschen.innerHTML = `🎒 <b>${i.rucksack.length}/${i.platz}</b> · ${i.wert} Punkte${i.marken ? ` · Marken ${i.marken}` : ''}${i.lager ? ` · Lager ${i.lager.length}` : ''}`;
   figur.waffe(ARTEN.indexOf(art));
   const t = i.laden > 0 ? i.laden : i.heilen > 0 ? i.heilen : 0;
   if (t > 0 && !(alt && (alt.laden > 0 || alt.heilen > 0))) { fortschritt = { dauer: t, rest: t }; if (i.laden > 0) klang.nachladen(); }
@@ -329,7 +373,7 @@ function fassadeAnBumm(x: number, y: number, z: number) {
 function ereignis(e: (string | number)[]) {
   const ichId = sitzung.ichId;
   switch (e[0]) {
-    case 'ding+': case 'ding-': dinge.ereignis(e); break;
+    case 'ding+': case 'ding-': kisten.ereignis(e); dinge.ereignis(e); break;
     case 'einsteigen': case 'aussteigen': case 'rumms': case 'hupe': {
       const l = autos.lage(Number(e[e[0] === 'einsteigen' || e[0] === 'aussteigen' ? 2 : 1]));
       const ab = l ? Math.hypot(l.x - ich.x, l.y - ich.y) : 0;
@@ -580,7 +624,7 @@ Object.assign(window, {
       kamFrei = { x, y, z: weltHoehe(x, y) + h, zx, zy, zz: weltHoehe(zx, zy) + zh, fov };
     },
     kamera_aus: () => { kamFrei = null; },
-    dinge, effekte, rundebild, versteck, renderer,
+    dinge, kisten, effekte, rundebild, versteck, renderer,
     /** offline: Rundenuhr stellen (Sekunden seit Start) */
     zeit: (t: number) => { if (sitzung instanceof OfflineSitzung && sitzung.raum.runde) sitzung.raum.runde.zeit = t; },
     /** offline: Gegenstand direkt ins Inventar */
@@ -625,6 +669,15 @@ function zielStrahl(): { zielA: number; zielS: number } | null {
   const s0 = ((ich.x - cx) * dx + (ich.y - cy) * dy) / hl, zielS = dz / hl;
   return { zielA: Math.round((cz + zielS * s0 - ich.z) * 1000) / 1000, zielS: Math.round(zielS * 1000) / 1000 };
 }
+// Kiste öffnen per Halten (13.12.): solange der Hinweis „Kiste öffnen“ zeigt, geht „nutzen“ erst nach 0,6 s gedrückt raus
+const KISTE_HALTEN = 0.6;
+let zielKiste = false, kisteHalten = 0;
+function kisteNutzen(gedrueckt: boolean): boolean {
+  if (!gedrueckt) { kisteHalten = 0; return false; }
+  if (!zielKiste && kisteHalten === 0) return true;
+  kisteHalten += 1 / TAKT;
+  return kisteHalten >= KISTE_HALTEN;
+}
 function festerTakt(s: Steuerung) {
   vorher.x = ich.x; vorher.y = ich.y; vorher.z = ich.z; vorher.kurs = ich.kurs ?? 0;
   // Absprung: solange der Ladebildschirm steht, keine Eingaben – der Server hält Springer ohne erste Eingabe in der Luft
@@ -632,7 +685,7 @@ function festerTakt(s: Steuerung) {
   const bauJetzt = bauZeit > 0 ? bauWahl : 0;
   const imVersteck = !!versteck?.drin;
   const e: Eingabe_ = { seq: ++seq, vor: s.vor, seit: s.seit, rennen: s.rennen && !s.zielen, springen: s.springen, blick: blick.gier,
-    zielen: s.zielen, schuss: s.schiessen, nutzen: s.nutzen, wechseln: s.wechseln && !imVersteck, nachladen: s.nachladen, heilen: s.heilen && !(imVersteck && bauJetzt), lager: s.lager, bauen: bauJetzt || undefined, ...(fern.absicht ?? {}) };
+    zielen: s.zielen, schuss: s.schiessen, nutzen: kisteNutzen(s.nutzen), wechseln: s.wechseln && !imVersteck, nachladen: s.nachladen, heilen: s.heilen && !(imVersteck && bauJetzt), lager: s.lager, platz: !imVersteck && s.platz ? s.platz : undefined, bauen: bauJetzt || undefined, ...(fern.absicht ?? {}) };
   if (fern.absicht?.blick !== undefined) blick.gier = fern.absicht.blick;
   if (e.zielen || e.schuss) { const strahl = zielStrahl(); if (strahl) Object.assign(e, strahl); }
   offen.push(e);
@@ -648,6 +701,8 @@ function hudZeichnen(dt: number) {
   // tot, gerettet oder Rundenende: kein Aufheben-Hinweis (schien durch den halbdurchsichtigen Endbildschirm)
   const imAuto = (ich.fz ?? -1) >= 0;
   const d = meinLeben > 0 && !binRaus && !imAuto ? dinge.naechstes(ich.x, ich.y, ich.z) : null;
+  const kisteD = meinLeben > 0 && !binRaus && !imAuto ? kisten.naechsteZu(ich.x, ich.y, ich.z) : -1;
+  zielKiste = false;
   const vh = meinLeben <= 0 || binRaus || imAuto || (ich.luft ?? 0) > 0 ? null : versteck?.hinweis(ich.x, ich.y, inv, eingabe.geraet === 'pad' ? 'X' : eingabe.geraet === 'touch' ? 'Nutzen' : 'E');
   const an = !imAuto && meinLeben > 0 && !binRaus ? autos.naechstes(ich.x, ich.y, ich.z) : null;
   const tasteE = eingabe.geraet === 'pad' ? 'X' : eingabe.geraet === 'touch' ? 'Nutzen' : 'E';
@@ -657,6 +712,11 @@ function hudZeichnen(dt: number) {
     anz.hinweis.style.display = 'block';
   } else if (an && an.platz >= 0 && (!d || an.d < 2.8)) {
     anz.hinweis.innerHTML = `<kbd>${tasteE}</kbd>${an.platz === 0 ? 'Auto fahren' : 'einsteigen (Mitfahrer)'}`;
+    anz.hinweis.style.display = 'block';
+  } else if (kisteD >= 0 && (!d || kisteD + 0.5 < Math.hypot(d.x - ich.x, d.y - ich.y))) {
+    zielKiste = true;
+    const p = Math.min(100, (kisteHalten / KISTE_HALTEN) * 100);
+    anz.hinweis.innerHTML = `<kbd>${tasteE}</kbd>Kiste öffnen${eingabe.geraet === 'touch' ? '' : ' (halten)'}<i class="halten"><b style="width:${p.toFixed(0)}%"></b></i>`;
     anz.hinweis.style.display = 'block';
   } else if (d) {
     const taste = eingabe.geraet === 'pad' ? 'X' : eingabe.geraet === 'touch' ? 'Nutzen' : 'E';
@@ -742,10 +802,13 @@ function bild(dt: number) {
   luftHinweis();
   andere.zeichnen(dt, { x: kamera.position.x, y: -kamera.position.z });
   zombies.zeichnen(animDt, kamera);
+  kisten.zeichnen(dt, ich.x, ich.y);
   dinge.zeichnen(dt, ich.x, ich.y);
   moebel.aktualisieren(ich.x, ich.y);
   effekte.zeichnen(dt);
   rasen.zeit(performance.now() / 1000);
+  BODEN_NASS.value = Math.min(1, stadt.nacht.value * 1.2);
+  KISTEN_HELL.value = 0.06 + 0.39 * (1 - stadt.nacht.value);
   stimmung.nacht = stadt.nacht.value; stimmung.nebel = 0.65; stimmung.aktualisieren(dt, kamera);
   explosionen.helligkeit = 1 - 0.78 * stadt.nacht.value;
   explosionen.aktualisieren(dt);

@@ -6,7 +6,7 @@ import { FZ, ausstiegsPunkt, fahren, fahrzeugZeile, fuhrparkVerteilen, sitzPunkt
 import { AUSBAU, AUSBAU_BIT, WERKBANK_PLAETZE, type AusbauId } from './versteck.js';
 import { BIT, PLAETZE, SKINS, TAKT, TEAMGROESSE, type Eingabe, type Modus, type SpielerZeile, type Steckbrief, type VersteckZeile, type ZombieZeile } from './protokoll.js';
 import {
-  DINGE, aktiveWaffe, artNr, aufheben, beuteInHaeusern, beuteVerteilen, dingZeile, fallenLassen, heilenFertig, heilenStarten, nahTreffer, neuesInventar, strahlTreffer,
+  DINGE, aktiveWaffe, artNr, aufheben, beuteInHaeusern, beuteVerteilen, inKisten, kisteDrehung, kisteHoehe, kisteKlein, dingZeile, fallenLassen, heilenFertig, heilenStarten, nahTreffer, neuesInventar, strahlTreffer,
   type Art, type Ding, type DingZeile, type HausQuelle, type Inventar, type Ort, type Ziel,
 } from './kampf.js';
 import { Z, artVon } from './zombies.js';
@@ -36,6 +36,8 @@ export interface Teilnehmer extends Steckbrief {
   inv: Inventar;
   /** Tasten im letzten Takt (für Flanken) */
   alt: { nutzen: boolean; wechseln: boolean; nachladen: boolean; heilen: boolean; lager: boolean };
+  /** zuletzt gedrückter Hotbar-Platz (Flanke) */
+  altPlatz?: number;
   altBauen?: number;
   /** Hupe (12.12.): Tick, ab dem wieder gehupt werden darf */
   hupeAb?: number;
@@ -66,6 +68,8 @@ export class Raum {
   private saat = 12345;
   readonly horde: Horde;
   readonly dinge = new Map<number, Ding>();
+  /** Inhalt geschlossener Kisten (Kiste = Ding mit art 'kiste'), erscheint beim Öffnen als lose Dinge */
+  readonly kistenInhalt = new Map<number, Ding[]>();
   /** fahrbare Autos (12.12.); Index = Id */
   fuhrpark: Fahrzeug[] = [];
   private naechstesDing = 1;
@@ -102,10 +106,16 @@ export class Raum {
     const innen: { x: number; y: number }[] = [];
     if (haeuser) for (let h = 0; h < haeuser.anzahl; h += 3) { const p = haeuser.einrichtung(h).plaetze[0]; if (p) innen.push(p); }
     this.horde = new Horde(welt, hoehe, wege, () => this.zufall(), zombieAnzahl, SPIELGEBIET, innen);
+    const beute: Ding[] = [];
     if (haeuser) {
-      for (const d of beuteInHaeusern(haeuser, this.zufall, 1)) this.dingDazu(d, false);
-      for (const d of beuteVerteilen([], welt, wege, hoehe, this.zufall, SPIELGEBIET, 380)) this.dingDazu(d, false);
-    } else for (const d of beuteVerteilen(orte, welt, wege, hoehe, this.zufall, SPIELGEBIET, orte.length ? 650 : 0)) this.dingDazu(d, false);
+      beute.push(...beuteInHaeusern(haeuser, this.zufall, 1));
+      beute.push(...beuteVerteilen([], welt, wege, hoehe, this.zufall, SPIELGEBIET, 380));
+    } else beute.push(...beuteVerteilen(orte, welt, wege, hoehe, this.zufall, SPIELGEBIET, orte.length ? 650 : 0));
+    // 13.12. (Robin): Beute liegt in Kisten, die man öffnet – eigener Zufall, damit die Raumfolge für Proben/Tests gleich bleibt
+    let ks = 1213;
+    const { lose, kisten } = inKisten(beute, () => ((ks = (ks * 16807) % 2147483647) / 2147483647), (d) => !!haeuser && haeuser.bei(d.x, d.y) >= 0);
+    for (const d of lose) this.dingDazu(d, false);
+    for (const { kiste, inhalt } of kisten) { this.dingDazu(kiste, false); this.kistenInhalt.set(kiste.id, inhalt); }
     // Autos mit eigenem Zufall: der Raumzufall bleibt für alles andere unverändert (Proben und Tests rechnen mit seiner Folge)
     let saat = 4711;
     const zf = () => ((saat = (saat * 16807) % 2147483647) / 2147483647);
@@ -648,13 +658,16 @@ export class Raum {
     this.ereignisse.push(['ding-', d.id]);
   }
   naechstesDingBei(x: number, y: number, z: number, r = 1.8): Ding | null {
-    let best: Ding | null = null, bd = r;
+    let best: Ding | null = null, bd = Infinity;
     const cx = Math.floor(x / 8), cy = Math.floor(y / 8);
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
       for (const id of this.dingRaster.get((cx + i + 4096) * 8192 + cy + j + 4096) ?? []) {
         const d = this.dinge.get(id)!;
-        const a = Math.hypot(d.x - x, d.y - y);
-        if (a < bd && Math.abs(d.z - z) < 2) { bd = a; best = d; }
+        if (d.art === 'kiste_offen') continue; // offene Kiste ist nur Bild – Inhalt daneben bleibt greifbar
+        const ab = Math.hypot(d.x - x, d.y - y);
+        if (ab >= r || Math.abs(d.z - z) >= 2) continue;
+        const a = ab + (d.art === 'kiste' ? 0.5 : 0); // lose Dinge vor der Kiste nehmen (Reichweite bleibt r)
+        if (a < bd) { bd = a; best = d; }
       }
     }
     return best;
@@ -942,8 +955,9 @@ export class Raum {
   private botKaempfen(t: Teilnehmer): boolean {
     // Beute im Vorbeigehen mitnehmen
     if (this.tick % 10 === t.id % 10) {
-      const d = this.naechstesDingBei(t.k.x, t.k.y, t.k.z, 1.8);
-      if (d) this.nehmen(t, d);
+      // Kisten öffnen sie auch etwas weiter weg (sonst sammeln Bots seit den Kisten kaum noch: weniger, gebündelte Fundstellen)
+      const d = this.naechstesDingBei(t.k.x, t.k.y, t.k.z, 2.6);
+      if (d && (d.art === 'kiste' || Math.hypot(d.x - t.k.x, d.y - t.k.y) < 1.8)) this.nehmen(t, d);
     }
     if (t.inv.heilen > 0) { t.absicht = { ...RUHE, blick: t.k.blick }; return true; }
     if (t.leben < 55 && heilenStarten(t.inv, t.leben)) { t.absicht = { ...RUHE, blick: t.k.blick }; return true; }
@@ -972,7 +986,28 @@ export class Raum {
     return true;
   }
 
+  /** Kiste öffnen: wird zur offenen Kiste (gleiche Lage/Merkmale), der Inhalt liegt darin als lose Dinge. Bots greifen gleich zu. */
+  private kisteOeffnen(t: Teilnehmer, k: Ding) {
+    const inhalt = this.kistenInhalt.get(k.id) ?? [];
+    this.kistenInhalt.delete(k.id);
+    this.dingWeg(k);
+    this.dingDazu({ id: 0, art: 'kiste_offen', n: k.n, x: k.x, y: k.y, z: k.z });
+    const w = kisteDrehung(k.n), gross = kisteKlein(k.n) ? 0.6 : 1, h = kisteHoehe(k.n);
+    const neu: Ding[] = [];
+    inhalt.forEach((d, i) => {
+      // nebeneinander im Kasten (Längsachse), leicht versetzt
+      const u = (i - (inhalt.length - 1) / 2) * 0.2 * gross, v = ((i % 2) - 0.5) * 0.1 * gross;
+      const x = k.x + Math.cos(w) * u - Math.sin(w) * v, y = k.y + Math.sin(w) * u + Math.cos(w) * v;
+      const neuD: Ding = { ...d, id: 0, x, y, z: k.z + h * 0.45 };
+      this.dingDazu(neuD); neu.push(neuD);
+    });
+    this.ereignisse.push(['kiste', t.id, k.id, inhalt.length]);
+    if (t.bot) for (const d of neu) if (this.dinge.has(d.id)) this.nehmen(t, d);
+  }
+
   private nehmen(t: Teilnehmer, d: Ding) {
+    if (d.art === 'kiste') { this.kisteOeffnen(t, d); return; }
+    if (d.art === 'kiste_offen') return;
     const { rest, abgelegt, gesagt } = aufheben(t.inv, d);
     if (rest !== d) {
       this.dingWeg(d);
@@ -1056,6 +1091,13 @@ export class Raum {
       if (i.heilen <= 0) { i.heilen = 0; t.leben = Math.min(100, t.leben + heilenFertig(i)); this.ereignisse.push(['geheilt', t.id, t.leben]); }
     }
     if (wechseln && i.fern) { i.hand = i.hand === 1 ? 0 : 1; i.laden = 0; i.pause = Math.max(i.pause, 0.3); i.version++; }
+    // Hotbar (13.12.): Platz gezielt wählen statt umschalten
+    const platz = e.platz && e.platz !== t.altPlatz ? e.platz : 0;
+    t.altPlatz = e.platz ?? 0;
+    if (platz === 1 || platz === 2) {
+      const hand = platz === 2 && i.fern ? 1 : 0;
+      if (hand !== i.hand) { i.hand = hand; i.laden = 0; i.pause = Math.max(i.pause, 0.3); i.version++; }
+    } else if ((platz === 3 || platz === 4) && heilenStarten(i, t.leben, platz === 3 ? 'verband' : 'medkit')) this.ereignisse.push(['heilt', t.id]);
     if (heilen && heilenStarten(i, t.leben)) this.ereignisse.push(['heilt', t.id]);
     // Bots steigen nie ein (sie kämen nicht wieder heraus)
     if (nutzen && !t.bot && this.autoNutzen(t)) { /* ein- oder ausgestiegen */ }
