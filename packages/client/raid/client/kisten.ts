@@ -223,7 +223,12 @@ export class Kisten {
       }
     }
     for (const liste of [this.kaesten, this.deckel]) for (const im of liste) im.instanceMatrix.needsUpdate = true;
+    if (this.warm > 0 && licht === 0) { this.warm--; this.schein[0].visible = true; (this.schein[0].material as THREE.SpriteMaterial).opacity = 0.01; }
   }
+
+  /** Schein-Programm hinter dem Ladebildschirm übersetzen: ein Leuchtbild kurz an pos (Welt) zeigen */
+  private warm = 0;
+  vorwaermen(pos: THREE.Vector3) { this.warm = 3; this.schein[0].position.copy(pos); }
 
   /** nächste geschlossene Kiste in Reichweite (gleiche Regel wie der Server, der lose Dinge 0,5 m vorzieht) */
   naechsteZu(x: number, y: number, z: number, r = 1.8): number {
