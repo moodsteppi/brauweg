@@ -22,14 +22,20 @@ const ABSTAND = 0.62;
  *  Arten mit eigenen Werten; tempo/groesse sind Faktoren, stossFest 0…1 schluckt Rückstoß, anteil = Wahrscheinlichkeit beim Erscheinen */
 export interface ZombieArt { name: string; anteil: number; leben: number; tempo: number; schaden: number; weite: number; pause: number; ausholen: number; groesse: number; radius: number; stossFest: number; stoss: number }
 export const ZOMBIE_ARTEN: readonly ZombieArt[] = [
-  { name: 'schlurfer', anteil: 0.75, leben: 60, tempo: 1, schaden: SCHADEN, weite: ANGRIFF_WEITE, pause: ANGRIFF_PAUSE, ausholen: AUSHOLEN, groesse: 1, radius: RADIUS, stossFest: 0, stoss: 0 },
+  { name: 'schlurfer', anteil: 0.68, leben: 60, tempo: 1, schaden: SCHADEN, weite: ANGRIFF_WEITE, pause: ANGRIFF_PAUSE, ausholen: AUSHOLEN, groesse: 1, radius: RADIUS, stossFest: 0, stoss: 0 },
   // Läufer: rennt los, sobald er etwas sieht, hält aber wenig aus
   { name: 'laeufer', anteil: 0.12, leben: 40, tempo: 1.32, schaden: 8, weite: 1.3, pause: 1.0, ausholen: 0.5, groesse: 0.96, radius: 0.34, stossFest: 0, stoss: 0 },
   // Axtmann: langsamer, holt weit aus, trifft hart und von weiter weg
   { name: 'axt', anteil: 0.1, leben: 95, tempo: 0.9, schaden: 22, weite: 1.65, pause: 1.7, ausholen: 0.85, groesse: 1.04, radius: 0.38, stossFest: 0.3, stoss: 0.4 },
   // Koloss: selten, ~2,5 m, steckt sehr viel ein, kaum Rückstoß, sein Schlag wirft die Figur zurück
   { name: 'koloss', anteil: 0.03, leben: 450, tempo: 0.78, schaden: 30, weite: 1.85, pause: 2.0, ausholen: 1.0, groesse: 1.4, radius: 0.55, stossFest: 0.85, stoss: 1.6 },
+  // Schreier (13.12.): schwach, schreit einmal, wenn er jemanden entdeckt – Zombies im Umkreis von SCHREI_WEITE kommen nachsehen
+  { name: 'schreier', anteil: 0.04, leben: 45, tempo: 0.95, schaden: 8, weite: ANGRIFF_WEITE, pause: ANGRIFF_PAUSE, ausholen: AUSHOLEN, groesse: 0.98, radius: RADIUS, stossFest: 0, stoss: 0 },
+  // Bläher (13.12.): aufgedunsen und langsam, platzt beim Tod – Schaden im Umkreis PLATZ_R für Zombies und Spieler (auch Kette)
+  { name: 'blaeher', anteil: 0.03, leben: 110, tempo: 0.8, schaden: 12, weite: ANGRIFF_WEITE, pause: 1.5, ausholen: 0.7, groesse: 1.06, radius: 0.5, stossFest: 0.45, stoss: 0 },
 ];
+export const SCHREIER = 4, SCHREI_WEITE = 28;
+export const BLAEHER = 5, PLATZ_R = 5, PLATZ_Z = 170, PLATZ_S = 55;
 export const artVon = (z: { art?: number }) => ZOMBIE_ARTEN[z.art ?? 0] ?? ZOMBIE_ARTEN[0];
 
 export interface Zombie {
@@ -49,6 +55,14 @@ export class Horde {
   readonly zombies: Zombie[] = [];
   private raster = new Map<number, Zombie[]>();
   private laermQuellen: { x: number; y: number; r: number }[] = [];
+  /** Schreie (13.12.): bleiben 1,5 s stehen, weil Zombies nur alle paar Zehntelsekunden denken (Lärmquellen gelten nur einen Takt) */
+  private schreie: { x: number; y: number; bis: number }[] = [];
+  /** wer schon geschrien hat (je Zombie einmal, bis er das Opfer verliert) */
+  private geschrien = new Set<number>();
+  /** 13.12.: Umweg über das Straßennetz zur Haustür, wenn weder Tür noch Zwischenpunkt zu sehen sind (mehrere Hausecken) */
+  private pfade = new Map<number, { opfer: number; knoten: number[]; vx: number; vy: number; zeit: number; punkte?: [number, number][] }>();
+  /** Routensuchen je Schritt begrenzen (A* über das Straßennetz) */
+  private routenFrei = 0;
   /** Zeit des letzten Bisses je Opfer: höchstens alle BISS_LUECKE s ein Biss, egal wie viele drumherum stehen */
   private letzterBiss = new Map<number, number>();
   /** Nacht: 0 … 1, Zombies sehen weiter und rennen schneller */
@@ -125,6 +139,9 @@ export class Horde {
   laerm(x: number, y: number, r: number) { this.laermQuellen.push({ x, y, r }); }
 
   /** Schaden an einem Zombie; true, wenn er umfällt */
+  /** gestorbene Bläher, die der Raum noch platzen lassen muss (Schaden im Umkreis, Ereignis 'platzt') */
+  platzer: { x: number; y: number; z: number; von: number }[] = [];
+
   verletzen(z: Zombie, schaden: number, vonX: number, vonY: number, von = -1): boolean {
     if (z.zustand === Z.TOT) return false;
     z.leben -= schaden;
@@ -133,7 +150,7 @@ export class Horde {
     // Rückstoß
     const d = Math.hypot(z.x - vonX, z.y - vonY) || 1, fest = 1 - artVon(z).stossFest;
     z.vx += ((z.x - vonX) / d) * 3 * fest; z.vy += ((z.y - vonY) / d) * 3 * fest;
-    if (z.leben <= 0) { z.zustand = Z.TOT; z.totZeit = this.zeit; return true; }
+    if (z.leben <= 0) { z.zustand = Z.TOT; z.totZeit = this.zeit; if (z.art === BLAEHER) this.platzer.push({ x: z.x, y: z.y, z: z.z, von }); return true; }
     return false;
   }
 
@@ -151,6 +168,7 @@ export class Horde {
 
   schritt(dt: number, beute: Beute[]): Treffer[] {
     this.zeit += dt;
+    this.routenFrei = 3;
     const treffer: Treffer[] = [];
     const lebende = beute.filter((b) => b.lebt);
     // Raster für Abstand untereinander
@@ -220,7 +238,8 @@ export class Horde {
       // Angriff
       if (z.opfer >= 0) {
         const b = lebende.find((x) => x.id === z.opfer);
-        if (b && Math.hypot(b.x - z.x, b.y - z.y) < A.weite && Math.abs(b.z - z.z) < 1.5) {
+        // 13.12.: nicht durch Wände beißen (Probe umweg.ts: Zombie draußen neben der Tür traf das Opfer 1,5 m drinnen durch die Hauswand)
+        if (b && Math.hypot(b.x - z.x, b.y - z.y) < A.weite && Math.abs(b.z - z.z) < 1.5 && this.welt.strahl(z.x, z.y, b.x, b.y, z.z + 1.0) >= 1) {
           if (z.zustand !== Z.ANGRIFF) z.angriff = Math.max(z.angriff, A.ausholen);
           z.zustand = Z.ANGRIFF;
           z.blick = Math.atan2(b.x - z.x, b.y - z.y);
@@ -233,7 +252,178 @@ export class Horde {
       }
     }
     this.laermQuellen.length = 0;
+    if (this.schreie.length && this.schreie[0].bis <= this.zeit) this.schreie = this.schreie.filter((s) => s.bis > this.zeit);
     return treffer;
+  }
+
+  /** Opfer im Haus, keine Spur zu sehen (13.12.): offene Tür in der Nähe des Opfers suchen, deren Außenseite der Zombie sieht
+   *  und von deren Innenseite das Opfer zu sehen ist – erst vor die Tür, dann hindurch. Liegt die Tür um eine Ecke, erst zu einem
+   *  Zwischenpunkt (4 oder 8 m), von dem aus sie zu sehen ist. Keine echte Wegsuche um mehrere Ecken. */
+  private tuerWeg(z: Zombie, b: Beute) {
+    let ziel: [number, number] | null = null, beste = Infinity;
+    const h = z.z + 1.2;
+    for (const t of this.welt.tuerenIm(b.x - 20, b.y - 20, b.x + 20, b.y + 20)) {
+      const s = (z.x - t.x) * t.nx + (z.y - t.y) * t.ny >= 0 ? 0.7 : -0.7;
+      const vx = t.x + t.nx * s, vy = t.y + t.ny * s, hx = t.x - t.nx * s, hy = t.y - t.ny * s;
+      const nah = Math.hypot(vx - z.x, vy - z.y) < 0.8, weg = Math.hypot(vx - z.x, vy - z.y) + Math.hypot(b.x - hx, b.y - hy);
+      if (weg >= beste || weg > 40) continue;
+      if (this.welt.strahl(hx, hy, b.x, b.y, h) < 1 || this.welt.strahl(vx, vy, hx, hy, h) < 1) continue;
+      if (!nah && this.welt.strahl(z.x, z.y, vx, vy, h) < 1) {
+        // 13.12.: Tür um die Ecke – Zwischenpunkt im Kreis um den Zombie, von dem aus die Tür zu sehen ist (eine Hausecke weit)
+        let um: [number, number] | null = null, ub = Infinity;
+        for (const r of [4, 8]) for (let k = 0; k < 12; k++) {
+          const w = (k / 12) * Math.PI * 2, px = z.x + Math.sin(w) * r, py = z.y + Math.cos(w) * r;
+          const d = r + Math.hypot(vx - px, vy - py) + Math.hypot(b.x - hx, b.y - hy);
+          if (d >= ub || d >= beste || d > 40) continue;
+          if (this.welt.strahl(z.x, z.y, px, py, h) < 1 || this.welt.strahl(px, py, vx, vy, h) < 1) continue;
+          um = [px, py]; ub = d;
+        }
+        if (um) { ziel = um; beste = ub; }
+        continue;
+      }
+      ziel = nah ? [hx, hy] : [vx, vy]; beste = weg;
+    }
+    if (ziel) { z.zielX = ziel[0]; z.zielY = ziel[1]; } else this.strassenWeg(z, b);
+  }
+
+  /** Weg über das Straßennetz bis vor die Tür, hinter der das Opfer steht; läuft den am weitesten sichtbaren Knoten an */
+  private strassenWeg(z: Zombie, b: Beute) {
+    const h = z.z + 1.2, W = this.wege;
+    let p = this.pfade.get(z.id);
+    if (!p || p.opfer !== b.id || this.zeit - p.zeit > 6) {
+      if (this.routenFrei <= 0) return;
+      this.routenFrei--;
+      let tuer: [number, number] | null = null, td = Infinity;
+      const kandidaten: { d: number; v: [number, number] }[] = [];
+      for (const t of this.welt.tuerenIm(b.x - 20, b.y - 20, b.x + 20, b.y + 20)) {
+        const s = (b.x - t.x) * t.nx + (b.y - t.y) * t.ny >= 0 ? 0.7 : -0.7; // Seite des Opfers
+        const hx = t.x + t.nx * s, hy = t.y + t.ny * s, vx = t.x - t.nx * s * 1.5, vy = t.y - t.ny * s * 1.5;
+        if (this.welt.strahl(hx, hy, b.x, b.y, h) < 1) continue;
+        // Türen, deren Vorplatz man vom nächsten Straßenknoten aus sieht, deutlich bevorzugen (sonst liegt die Tür oft in einem Hof)
+        const nk = W.naechster(vx, vy), sichtbar = nk >= 0 && this.welt.strahl(W.x[nk], W.y[nk], vx, vy, h) >= 1;
+        const d = Math.hypot(b.x - hx, b.y - hy) + 0.3 * Math.hypot(vx - z.x, vy - z.y) + (sichtbar ? 0 : 25);
+        kandidaten.push({ d, v: [vx, vy] });
+        if (d < td) { td = d; tuer = [vx, vy]; }
+      }
+      // die besten drei Türen der Reihe nach: die erste, zu der ein Rasterweg führt (Hoftüren hinter langen Blöcken fallen so raus)
+      kandidaten.sort((p1, p2) => p1.d - p2.d);
+      let punkte: [number, number][] | null = null;
+      for (const c of kandidaten.slice(0, 3)) {
+        if (Math.hypot(c.v[0] - z.x, c.v[1] - z.y) >= 45) continue;
+        punkte = this.rasterWeg(z.x, z.y, c.v[0], c.v[1]);
+        if (punkte) { tuer = c.v; break; }
+      }
+      // 13.12.: erst örtlich auf einem Raster um Zombie und Tür suchen (Türen in Höfen liegen oft 20 m vom nächsten
+      // Straßenknoten, die Straßenroute endete dann vor einer Wand); nur wenn das nichts findet, über das Straßennetz
+      const knoten = tuer && !punkte ? W.route(W.naechster(z.x, z.y), W.naechster(tuer[0], tuer[1])) : [];
+      if (!tuer || !knoten) { this.pfade.delete(z.id); return; }
+      // Neuberechnung scheitert (Zombie steht ungünstig im Raster): gefundenen Rasterweg zur selben Tür behalten
+      if (!punkte && p?.punkte && p.opfer === b.id && Math.hypot(p.vx - tuer![0], p.vy - tuer![1]) < 0.5) { p.zeit = this.zeit; }
+      else p = { opfer: b.id, knoten, vx: tuer![0], vy: tuer![1], zeit: this.zeit, punkte: punkte ?? undefined };
+      this.pfade.set(z.id, p);
+    }
+    if (this.welt.strahl(z.x, z.y, p.vx, p.vy, h) >= 1) { z.zielX = p.vx; z.zielY = p.vy; return; }
+    if (p.punkte) {
+      // Rasterweg: den am weitesten vorn liegenden sichtbaren Punkt anlaufen (höchstens 14 voraus), erreichte vorn abwerfen
+      const q = p.punkte;
+      let i = Math.min(q.length - 1, 14);
+      for (; i > 0; i--) if (this.welt.strahl(z.x, z.y, q[i][0], q[i][1], h) >= 1) break;
+      if (i > 0) q.splice(0, i);
+      while (q.length > 1 && Math.hypot(q[0][0] - z.x, q[0][1] - z.y) < 1.0) q.shift();
+      z.zielX = q[0][0]; z.zielY = q[0][1];
+      return;
+    }
+    // abkürzen: den am weitesten vorn liegenden sichtbaren Knoten (höchstens 12 voraus)
+    let i = Math.min(p.knoten.length - 1, 12);
+    for (; i > 0; i--) { const k = p.knoten[i]; if (this.welt.strahl(z.x, z.y, W.x[k], W.y[k], h) >= 1) break; }
+    if (i > 0) p.knoten = p.knoten.slice(i);
+    const k = p.knoten[0];
+    if (Math.hypot(W.x[k] - z.x, W.y[k] - z.y) < 1.2) {
+      if (p.knoten.length > 1) p.knoten = p.knoten.slice(1);
+      else {
+        // letzter Knoten erreicht: Richtung Tür – sieht er sie nicht (Tür im Hof, um die Hausecke), erst zu einem Punkt mit
+        // Türsicht (13.12.: vorher lief er hier geradeaus gegen die Wand, 26 von 40 blieben so hängen)
+        const um = this.sichtPunkt(z, p.vx, p.vy);
+        z.zielX = um ? um[0] : p.vx; z.zielY = um ? um[1] : p.vy; return;
+      }
+    }
+    const zk = p.knoten[0];
+    if (this.welt.strahl(z.x, z.y, W.x[zk], W.y[zk], h) >= 1) { z.zielX = W.x[zk]; z.zielY = W.y[zk]; return; }
+    // Knoten hinter einer Wand (der nächste Knoten liegt oft auf der anderen Seite eines Hauses): Zwischenpunkt mit Sicht auf ihn
+    const um = this.sichtPunkt(z, W.x[zk], W.y[zk]);
+    z.zielX = um ? um[0] : W.x[zk]; z.zielY = um ? um[1] : W.y[zk];
+  }
+
+  /** A* auf einem 0,5-m-Raster (belegt: Wand näher als Zombieradius + 6 cm) im Rechteck um Start und Ziel plus Rand; Weg als Punktliste
+   *  (Zellmitten, Ziel zuletzt) oder null; erst mit 12 m Rand, dann 24, dann 42 m. 0,5-m-Zellen, höchstens 264×264. */
+  private rasterWeg(sx: number, sy: number, tx: number, ty: number): [number, number][] | null {
+    return this.rasterWegRand(sx, sy, tx, ty, 12) ?? this.rasterWegRand(sx, sy, tx, ty, 24) ?? this.rasterWegRand(sx, sy, tx, ty, 42); // 13.12.: eine Grobstufe (1 m, 80 m Rand) fand 140-m-Umwege, half aber nicht – nach 25 s ohne Sicht vergisst er das Opfer
+  }
+
+  private rasterWegRand(sx: number, sy: number, tx: number, ty: number, R: number, G = 0.5): [number, number][] | null {
+    const x0 = Math.min(sx, tx) - R, y0 = Math.min(sy, ty) - R;
+    const w = Math.ceil((Math.max(sx, tx) + R - x0) / G), hh = Math.ceil((Math.max(sy, ty) + R - y0) / G);
+    if (w > 264 || hh > 264) return null;
+    // Radius mindestens halbe Zelldiagonale, sonst schlüpft eine dünne Wand zwischen den Zellmitten durch
+    const bel = this.welt.belegung(x0, y0, G, w, hh, Math.max(RADIUS + 0.06, G * 0.72));
+    const zelle = (x: number, y: number) => Math.min(hh - 1, Math.max(0, Math.floor((y - y0) / G))) * w + Math.min(w - 1, Math.max(0, Math.floor((x - x0) / G)));
+    const s = zelle(sx, sy), ziel = zelle(tx, ty);
+    bel[s] = 0; bel[ziel] = 0;
+    const n = w * hh, g = new Float32Array(n).fill(Infinity), von = new Int32Array(n).fill(-1), zu = new Uint8Array(n);
+    const hz = (c: number) => Math.hypot((c % w) - (ziel % w), Math.floor(c / w) - Math.floor(ziel / w));
+    // Binärheap nach f = g + h
+    const heap: number[] = [], f = new Float32Array(n);
+    const rein = (c: number) => {
+      f[c] = g[c] + hz(c); heap.push(c);
+      for (let i = heap.length - 1; i > 0;) { const pi = (i - 1) >> 1; if (f[heap[pi]] <= f[heap[i]]) break; [heap[pi], heap[i]] = [heap[i], heap[pi]]; i = pi; }
+    };
+    const raus = () => {
+      const top = heap[0], last = heap.pop()!;
+      if (heap.length) {
+        heap[0] = last;
+        for (let i = 0; ;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && f[heap[l]] < f[heap[m]]) m = l; if (r < heap.length && f[heap[r]] < f[heap[m]]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; }
+      }
+      return top;
+    };
+    g[s] = 0; rein(s);
+    while (heap.length) {
+      const c = raus();
+      if (c === ziel) break;
+      if (zu[c]) continue;
+      zu[c] = 1;
+      const ci = c % w, cj = Math.floor(c / w);
+      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+        if (!di && !dj) continue;
+        const ni = ci + di, nj = cj + dj;
+        if (ni < 0 || nj < 0 || ni >= w || nj >= hh) continue;
+        const nc = nj * w + ni;
+        if (bel[nc] || zu[nc]) continue;
+        if (di && dj && bel[cj * w + ni] && bel[nj * w + ci]) continue; // nicht zwischen zwei belegten Ecken durch (Belegung enthält schon den Radius)
+        const ng = g[c] + (di && dj ? 1.414 : 1);
+        if (ng < g[nc]) { g[nc] = ng; von[nc] = c; rein(nc); }
+      }
+    }
+    if (von[ziel] < 0 && ziel !== s) return null;
+    const weg: [number, number][] = [[tx, ty]];
+    for (let c = von[ziel]; c >= 0 && c !== s; c = von[c]) weg.unshift([x0 + ((c % w) + 0.5) * G, y0 + (Math.floor(c / w) + 0.5) * G]);
+    return weg;
+  }
+
+  /** Punkt im Umkreis (3/6/10 m), den der Zombie sieht und von dem aus das Ziel zu sehen ist – kürzester Umweg zuerst */
+  private sichtPunkt(z: Zombie, tx: number, ty: number): [number, number] | null {
+    const h = z.z + 1.2;
+    let beste: [number, number] | null = null, bd = Infinity;
+    for (const r of [3, 6, 10]) {
+      for (let k = 0; k < 16; k++) {
+        const w = (k / 16) * Math.PI * 2, px = z.x + Math.sin(w) * r, py = z.y + Math.cos(w) * r;
+        const d = r + Math.hypot(tx - px, ty - py);
+        if (d >= bd) continue;
+        if (this.welt.strahl(z.x, z.y, px, py, h) < 1 || this.welt.strahl(px, py, tx, ty, h) < 1) continue;
+        beste = [px, py]; bd = d;
+      }
+      if (beste) break;
+    }
+    return beste;
   }
 
   private denken(z: Zombie, beute: Beute[]) {
@@ -246,22 +436,41 @@ export class Horde {
       if (d < bd && (hoert || this.sieht(z, b))) { bd = d; bester = b; }
     }
     if (bester) {
+      if (z.art === SCHREIER && !this.geschrien.has(z.id)) { this.geschrien.add(z.id); this.schreie.push({ x: z.x, y: z.y, bis: this.zeit + 1.5 }); }
       z.opfer = bester.id; z.zuletztGesehen = this.zeit; z.zielX = bester.x; z.zielY = bester.y;
+      // 13.12.: nur gehört, Wand dazwischen (Trennwand, Hauswand) – nicht stur gegen die Wand laufen, sondern zum jüngsten Spurpunkt,
+      // den er sehen kann (meist die Türlücke, durch die das Opfer gegangen ist); vorher klebten Zombies an Trennwänden
+      if (bd > 1.2 && this.welt.strahl(z.x, z.y, bester.x, bester.y, z.z + 1.2) < 1) {
+        let spur = false;
+        for (let i = bester.spur.length - 1, n = 0; i >= 0 && n < 16; i--, n++) {
+          const p = bester.spur[i];
+          if (Math.hypot(p.x - z.x, p.y - z.y) > 0.6 && this.welt.strahl(z.x, z.y, p.x, p.y, z.z + 1.2) >= 1) { z.zielX = p.x; z.zielY = p.y; spur = true; break; }
+        }
+        if (!spur) this.tuerWeg(z, bester);
+      }
       if (z.zustand !== Z.ANGRIFF) z.zustand = Z.JAGEN;
       return;
     }
     // 2. Opfer aus den Augen: der Spur folgen, solange sie frisch ist
     if (z.opfer >= 0) {
       const b = beute.find((x) => x.id === z.opfer);
-      if (b && this.zeit - z.zuletztGesehen < 12) {
+      // auf einem Straßen-Umweg (mehrere Ecken) länger dranbleiben, sonst vergisst er das Opfer kurz vor der Tür
+      if (b && this.zeit - z.zuletztGesehen < (this.pfade.has(z.id) ? 25 : 12)) {
+        let spur = false;
         for (let i = b.spur.length - 1, n = 0; i >= 0 && n < 12; i -= 2, n++) {
           const p = b.spur[i];
-          if (this.welt.strahl(z.x, z.y, p.x, p.y, z.z + 1.2) >= 1) { z.zielX = p.x; z.zielY = p.y; break; }
+          if (this.welt.strahl(z.x, z.y, p.x, p.y, z.z + 1.2) >= 1) { z.zielX = p.x; z.zielY = p.y; spur = true; break; }
         }
+        // 13.12.: keine Spur zu sehen (Opfer steht im Haus) – weiter Richtung Tür, statt am Umweg-Punkt stehen zu bleiben
+        if (!spur && this.welt.strahl(z.x, z.y, b.x, b.y, z.z + 1.2) < 1) this.tuerWeg(z, b);
         z.zustand = Z.SUCHEN;
         return;
       }
-      z.opfer = -1;
+      z.opfer = -1; this.geschrien.delete(z.id); this.pfade.delete(z.id);
+    }
+    // 2b. Schrei eines Schreiers in der Nähe: hinlaufen, wo er stand (etwas gestreut)
+    for (const s of this.schreie) {
+      if (s.bis > this.zeit && Math.hypot(s.x - z.x, s.y - z.y) < SCHREI_WEITE) { z.zielX = s.x + (this.zufall() - 0.5) * 5; z.zielY = s.y + (this.zufall() - 0.5) * 5; z.zustand = Z.SUCHEN; z.wachZeit = this.zeit; return; }
     }
     // 3. Lärm
     for (const l of this.laermQuellen) {

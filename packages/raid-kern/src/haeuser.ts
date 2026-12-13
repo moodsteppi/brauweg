@@ -13,7 +13,7 @@ export const KAT_NAME = ['Wohnung', 'Supermarkt', 'Apotheke', 'Arztpraxis', 'Res
 const REGELN: [RegExp, number][] = [
   [/jewelry/, KAT.JUWELIER], [/pharmacy|chemist/, KAT.APOTHEKE], [/doctors|dentist|clinic|hospital/, KAT.ARZT],
   [/supermarket|convenience|kiosk|deli|beverages|wine|variety_store/, KAT.SUPERMARKT], [/bakery|pastry|confectionery/, KAT.BAECKER],
-  [/bank|atm/, KAT.BANK], [/mobile_phone|computer|electronics|photo|hearing_aids|copyshop/, KAT.ELEKTRONIK],
+  [/bank|atm/, KAT.BANK], [/mobile_phone|computer|electronics|hifi|photo|hearing_aids|copyshop/, KAT.ELEKTRONIK],
   [/restaurant|fast_food|cafe|ice_cream/, KAT.GASTRO], [/pub|bar|nightclub|hookah/, KAT.KNEIPE],
   [/clothes|shoes|tailor|fashion|boutique/, KAT.KLEIDUNG], [/hairdresser|beauty|massage|tattoo|cosmetics/, KAT.FRISEUR],
   [/post_office|library|college|social_facility|community_centre|driving_school|travel_agency|studio|music_school|kindergarten/, KAT.BUERO],
@@ -25,11 +25,29 @@ export function kategorieVon(laeden: string[]): number {
   return KAT.WOHNUNG;
 }
 
+/** Sortiment der sonstigen Läden (KAT.LADEN) aus dem OSM-Ladentyp (13.12., vorher würfelte die Tapete Schuhe/Bücher/Deko):
+ *  0 = unbekannt (würfelt weiter), 1 = Leder/Schuhe/Sport, 2 = Bücher/Papier/Musik, 3 = Deko/Geschenke/Brillen/Blumen,
+ *  4 = Fahrradladen (Räder statt Wandregale, Regal bleibt als Kollisionskörper), 5 = Optiker, 6 = Blumenladen, 7 = Spielzeug */
+export function ladenSorte(art: string): number {
+  const a = art.split('|')[0];
+  if (!a.startsWith('laden:')) return 0;
+  if (/books|stationery|newsagent|art$|music|musical_instrument|charity|second_hand|bookmaker/.test(a)) return 2;
+  if (/bicycle/.test(a) || /rental/.test(a) && /bike|rad|fahrrad/i.test(art)) return 4;
+  if (/optician|hearing_aids/.test(a)) return 5;
+  if (/florist|garden_centre/.test(a)) return 6;
+  if (/toys|games|model|hobby/.test(a)) return 7;
+  if (/shoe|bag|leather|sports|outdoor|fishing|hunting/.test(a)) return 1;
+  if (/optician|perfumery|gift|interior_decoration|florist|craft|antiques|houseware|tea|coffee|toys|fabric|sewing|furniture|lighting|kitchen|tobacco|e-cigarette|frame|bed|jewelry|cosmetics|piercing/.test(a)) return 3;
+  return 0;
+}
+
 export type MoebelArt = 'regal' | 'gondel' | 'kuehl' | 'theke' | 'kasse' | 'tisch' | 'stuhl' | 'sofa' | 'schrank' | 'bett' | 'kueche' | 'kommode'
   | 'liege' | 'schreibtisch' | 'vitrine' | 'stange' | 'tresor' | 'spiegel' | 'hocker' | 'pflanze' | 'fernseher' | 'friseurstuhl' | 'wand' | 'automat';
 
 /** Möbelstück als Quader: Mitte (x,y), Richtung der Breite (ux,uy), Breite w, Tiefe t, Höhe h über dem Boden ab z0 */
-export interface Kasten { x: number; y: number; ux: number; uy: number; w: number; t: number; z0: number; h: number; art: MoebelArt; fest: boolean; v: number }
+/** blind (13.12.): Wandmöbel an einer Wand ohne Fenster (draußen steht ein Nachbarhaus) – nur dort hängt das Bild Fernseher auf;
+ *  lager (13.12.): Wandregal im Lagerraum eines Ladens – das Bild füllt es mit Kartons statt Ladenware */
+export interface Kasten { x: number; y: number; ux: number; uy: number; w: number; t: number; z0: number; h: number; art: MoebelArt; fest: boolean; v: number; blind?: boolean; lager?: boolean }
 /** Beuteplatz: Höhe über dem Boden. kiste: wo eine Kiste mit dieser Beute steht (13.12.) – Fächer liegen in Schränken/Regalen,
  *  eine Kiste dort steckte im Möbel; dann steht sie auf dem Boden vor der Front (w = Drehung längs der Front), auf Tischen oben */
 export interface Platz { x: number; y: number; z: number; kiste?: { x: number; y: number; z: number; w: number; spind?: boolean } }
@@ -39,6 +57,14 @@ interface Teil { art: MoebelArt; w: number; t: number; h: number; fest?: boolean
 // Ablagehöhen müssen zum Bild passen (moebelbild.ts): Vitrine = Auslageboden auf 55 % der Höhe (Glas eingeschlagen),
 // Apothekenregal = Sichtwahl-Böden über dem Schubladenschrank (0,92 m); Anzahl der Plätze bleibt (Beutemenge und Zufallsfolge)
 const T = (art: MoebelArt, w: number, t: number, h: number, plaetze: number[] = [], fest = true): Teil => ({ art, w, t, h, fest, plaetze });
+/** Lagerregal (Gondel, beidseitig) im hinteren Raum großer sonstiger Läden (13.12.) */
+const LAGER_GONDEL = T('gondel', 2.4, 0.8, 1.9, [0.6, 1.2]);
+/** kurze Lagergondel für enge Lager, in die die lange nicht passt (13.12. 07:50) */
+/** niedriges Lagerregal unter Fenstern (13.12. 07:55) */
+const LAGER_NIEDRIG = T('regal', 2.0, 0.45, 0.9, [0.45, 0.85]);
+const LAGER_GONDEL_KURZ = T('gondel', 1.2, 0.8, 1.9, [0.6, 1.2]);
+/** Zeitschriftentisch im Wartezimmer der Praxis (13.12.) */
+const WARTE_TISCH = T('tisch', 0.9, 0.55, 0.45, [0.46]);
 
 /** An der Wand (Länge entlang der Wand) und frei im Raum, je Kategorie */
 const SAETZE: Record<number, { wand: Teil[]; mitte: Teil[]; gitter: number; theke?: Teil; dichte: number }> = {
@@ -108,6 +134,8 @@ export class Haeuser {
   readonly hoehe: Float32Array; readonly art: Uint8Array; readonly tuerH: Float32Array;
   /** Stilwert der Innenwände je Haus (0–255, wie stil.w im Wand-Shader); fehlt in alten Daten */
   readonly stil: Uint8Array | undefined;
+  /** Sortiment der sonstigen Läden (ladenSorte), fehlt in alten Daten */
+  readonly sorte: Uint8Array | undefined;
   private ringe: Float32Array[] = [];
   private raster = new Map<number, number[]>();
   private cache = new Map<number, Einrichtung>();
@@ -121,6 +149,7 @@ export class Haeuser {
     this.ring = f.hring as Uint32Array; this.tuer = f.htuer as Float32Array; this.boden = f.hboden as Float32Array;
     this.hoehe = f.hhoehe as Float32Array; this.art = f.hart as Uint8Array; this.tuerH = f.htuerh as Float32Array;
     this.stil = f.hstil as Uint8Array | undefined;
+    this.sorte = f.hsorte as Uint8Array | undefined;
     const rpos = f.rpos as Float32Array, rstart = f.rstart as Uint32Array;
     for (let h = 0; h < this.anzahl; h++) {
       const r = this.ring[h], a = rstart[r], b = r + 1 < rstart.length ? rstart[r + 1] : rpos.length / 2;
@@ -220,8 +249,11 @@ export class Haeuser {
     }
     // 1b) Wohnungen: Trennwände mit Türlücke quer zur längsten Achse – Wohnen | Küche | Schlafen
     let raumVon: ((x: number, y: number) => number) | null = null;
+    let lagerMitte: { x: number; y: number; ux: number; uy: number } | null = null; // Lager großer Läden (13.12.)
     // (seit 11.12. abends auch das Wirtshaus: die Junkernschänke war ein 30-m-Saal, echt mehrere Stuben – Wände alle ~9 m)
-    if (kat === KAT.WOHNUNG || kat === KAT.WIRTSHAUS) {
+    // (13.12.: auch Arztpraxen – Empfang mit Theke, dahinter Behandlungsräume alle ~5,5 m statt eines großen Saals)
+    // (13.12.: auch große sonstige Läden – hinten ein Lager mit Kartonregalen, damit der Verkaufsraum nicht ein endloser Saal ist)
+    if (kat === KAT.WOHNUNG || kat === KAT.WIRTSHAUS || kat === KAT.ARZT || kat === KAT.LADEN) {
       let bl0 = 0, ax0 = 1, ay0 = 0;
       for (let i = 0; i < n; i++) {
         const j = (i + 1) % n, ex = ring[j * 2] - ring[i * 2], ey = ring[j * 2 + 1] - ring[i * 2 + 1], l = Math.hypot(ex, ey);
@@ -233,20 +265,22 @@ export class Haeuser {
         a0 = Math.min(a0, a); a1 = Math.max(a1, a); b0 = Math.min(b0, b); b1 = Math.max(b1, b);
       }
       const lang = a1 - a0, tief = b1 - b0;
-      const raeume = kat === KAT.WIRTSHAUS ? Math.max(1, Math.round(lang / 9)) : lang >= 10.5 && tief >= 3.5 ? 3 : lang >= 7 && tief >= 3.5 ? 2 : 1;
+      const raeume = kat === KAT.WIRTSHAUS ? Math.max(1, Math.round(lang / 9)) : kat === KAT.ARZT ? (tief >= 3.5 ? Math.max(1, Math.min(5, Math.round(lang / 5.5))) : 1) : kat === KAT.LADEN ? (lang >= 14 && tief >= 5 ? 2 : 1) : lang >= 10.5 && tief >= 3.5 ? 3 : lang >= 7 && tief >= 3.5 ? 2 : 1;
       if (raeume > 1) {
         // Tür liegt in Raum 0 (Wohnen); Schnitte gleichmäßig, leicht verschoben
         const ta = tuer.x * ax0 + tuer.y * ay0, vonTuer = ta - a0 < (a1 - a0) / 2 ? 1 : -1;
         const schnitte: number[] = [];
         for (let r = 1; r < raeume; r++) {
           let c = a0 + (lang * r) / raeume + (zufall() - 0.5) * 0.8;
+          if (kat === KAT.LADEN) c = vonTuer > 0 ? a1 - lang * 0.3 : a0 + lang * 0.3; // Lager = hinteres Drittel, von der Tür aus gesehen
           // Haustür freihalten: Trennwand mindestens 2 m daneben, sonst wegschieben oder weglassen
           if (Math.abs(c - ta) < 2) c = ta + (c >= ta ? 2 : -2);
           // Theke (Wirtshaus) nicht zerschneiden: Wand hinter das Thekenende schieben
-          for (const k of kaesten) if (k.art === 'theke') { const ka = k.x * ax0 + k.y * ay0, hw = k.w / 2 + 0.6; if (Math.abs(c - ka) < hw) c = ka + (c >= ka ? hw : -hw); }
+          for (const k of kaesten) if (k.art === 'theke' || k.art === 'kasse') { const ka = k.x * ax0 + k.y * ay0, hw = k.w / 2 + 0.6; if (Math.abs(c - ka) < hw) c = ka + (c >= ka ? hw : -hw); }
           if (c > a0 + 2.5 && c < a1 - 2.5) schnitte.push(c);
         }
         const P = (a: number, b: number): [number, number] => [a * ax0 - b * ay0, a * ay0 + b * ax0];
+        if (kat === KAT.LADEN && schnitte.length) { const c = schnitte[0], [mx, my] = P((c + (vonTuer > 0 ? a1 : a0)) / 2, (b0 + b1) / 2); lagerMitte = { x: mx, y: my, ux: -ay0, uy: ax0 }; }
         for (const a of schnitte) {
           // innere Stücke der Schnittlinie sammeln (0,2 m Raster), Türlücke 1,0 m herausnehmen
           const innen: number[] = [];
@@ -265,7 +299,7 @@ export class Haeuser {
         const tv = h % 6;
         for (const k of kaesten) if (k.art === 'wand') k.v = tv;
         schnitte.sort((p, q) => (p - q) * vonTuer);
-        if (kat === KAT.WOHNUNG) raumVon = (x: number, y: number) => {
+        if (kat === KAT.WOHNUNG || kat === KAT.LADEN || kat === KAT.ARZT) raumVon = (x: number, y: number) => {
           const a = x * ax0 + y * ay0;
           let r = 0;
           for (const c of schnitte) if ((a - c) * vonTuer > 0) r++;
@@ -300,7 +334,14 @@ export class Haeuser {
       let s = 0.15;
       while (s < l - 0.6) {
         let teil = satz.wand[Math.floor(zufall() * satz.wand.length)];
-        if (raumVon) {
+        let warte = false;
+        if (raumVon && kat === KAT.ARZT) {
+          // Praxis (13.12.): vorn (Raum mit Theke/Tür) Wartezimmer – Stuhlreihe an der Wand, hinten Behandlung ohne Stuhlreihen
+          const r = raumVon(ax + ux * (s + 0.5), ay + uy * (s + 0.5));
+          const art = r === 0 ? (zufall() < 0.85 ? 'stuhl' : 'schrank') : (['liege', 'schrank', 'liege', 'stuhl'] as const)[Math.floor(zufall() * 4)];
+          teil = satz.wand.find((t2) => t2.art === art) ?? teil; warte = r === 0 && teil.art === 'stuhl';
+        }
+        if (raumVon && kat === KAT.WOHNUNG) {
           // Wohnung mit Räumen: nur Möbel, die in diesen Raum gehören
           const r = Math.min(2, raumVon(ax + ux * (s + 0.5), ay + uy * (s + 0.5)));
           const art = RAUM_TEILE[r][Math.floor(zufall() * RAUM_TEILE[r].length)];
@@ -308,10 +349,20 @@ export class Haeuser {
         }
         if (s + teil.w > l - 0.1) { s += 0.5; continue; }
         if (zufall() > satz.dichte) { s += teil.w * 0.6; continue; }
+        // Lager (13.12. 07:30, Bild lager_eng_kartons: Kartonregale standen vor Fenstern): hohe Regale im Lagerraum nur an die
+        // Brandwand zum Nachbarhaus (draußen an drei Punkten ein anderes Haus, wie beim Elektronik-Fernseher), sonst weiter
+        // 07:58: auch im Verkaufsraum (Bild lager_niedrig.png: hohes Regal vor dem Fenster)
+        if (kat === KAT.LADEN && teil.h > 1.2
+          && ![0.1, 0.5, 0.9].every((f) => { const q = this.bei(ax + ux * (s + teil.w * f) - ix * 0.1, ay + uy * (s + teil.w * f) - iy * 0.1); return q >= 0 && q !== h; })) teil = LAGER_NIEDRIG; // 07:55: unter dem Fenster ein niedriges Kartonregal statt Lücke
         if (teil.h > 1.2 && !fensterFrei(s, s + teil.w)) { const bank = satz.wand.find((t2) => t2.h <= 1.2); if (bank && s + bank.w <= l - 0.1) teil = bank; else { s += 0.3; continue; } }
         const x = ax + ux * (s + teil.w / 2) + ix * (teil.t / 2 + 0.06), y = ay + uy * (s + teil.w / 2) + iy * (teil.t / 2 + 0.06);
         const k: Kasten = { x, y, ux, uy, w: teil.w, t: teil.t, z0: 0, h: teil.h, art: teil.art, fest: teil.fest !== false, v: 0 };
-        if (passt(k, 0.02, 0.15)) { hinzu(teil, x, y, ux, uy); s += teil.w + 0.1 + zufall() * 0.4; } else s += 0.4;
+        if (passt(k, 0.02, 0.15)) {
+          hinzu(teil, x, y, ux, uy);
+          // Elektronik (13.12.): Wand ohne Fenster = draußen an drei Punkten ein anderes Haus (wie die Brandwand beim Backen)
+          if (kat === KAT.LADEN && raumVon && teil.art === 'regal' && raumVon(x, y) >= 1) kaesten[kaesten.length - 1].lager = true; // auch enge Lager ohne Gondel
+          if (kat === KAT.ELEKTRONIK) kaesten[kaesten.length - 1].blind = [0.1, 0.5, 0.9].every((f) => { const q = this.bei(ax + ux * (s + teil.w * f) - ix * 0.1, ay + uy * (s + teil.w * f) - iy * 0.1); return q >= 0 && q !== h; });
+          s += warte ? teil.w + 0.06 : teil.w + 0.1 + zufall() * 0.4; } else s += 0.4;
       }
     }
     // 3) Frei im Raum: Gitter entlang der längsten Wand
@@ -328,21 +379,39 @@ export class Haeuser {
     const g = satz.gitter;
     for (let a = x0 + g * 0.75; a < x1 - g * 0.5; a += g) for (let b = y0 + g * 0.75; b < y1 - g * 0.5; b += g) {
       if (zufall() > satz.dichte) continue;
-      const teil = satz.mitte[0];
-      const x = a * gux - b * guy, y = a * guy + b * gux;
-      const k: Kasten = { x, y, ux: gux, uy: guy, w: teil.w, t: teil.t, z0: 0, h: teil.h, art: teil.art, fest: true, v: 0 };
-      if (!passt(k, 0.85, 0.9)) continue;
-      hinzu(teil, x, y, gux, guy);
+      const lager = kat === KAT.LADEN && raumVon !== null && raumVon(a * gux - b * guy, a * guy + b * gux) >= 1;
+      // Wartezimmer ohne Schreibtisch – dafür ein niedriger Zeitschriftentisch (der erste Gitterplatz, der passt)
+      const warteTisch = kat === KAT.ARZT && raumVon !== null && raumVon(a * gux - b * guy, a * guy + b * gux) === 0;
+      if (warteTisch && kaesten.some((k) => k.art === 'tisch')) continue;
+      const teil = lager ? LAGER_GONDEL : warteTisch ? WARTE_TISCH : satz.mitte[0];
+      // Verkaufstische sonstiger Läden/Mode (13.12.): nicht im strengen Raster – bis ±0,35 m versetzt und bis ±10° verdreht (geplündert, verschoben)
+      const schief = !lager && (kat === KAT.LADEN || kat === KAT.KLEIDUNG) && teil.art === 'tisch';
+      const ja = schief ? (zufall() - 0.5) * 0.7 : 0, jb = schief ? (zufall() - 0.5) * 0.7 : 0, dw = schief ? (zufall() - 0.5) * 0.35 : 0;
+      const x = (a + ja) * gux - (b + jb) * guy, y = (a + ja) * guy + (b + jb) * gux;
+      // Lagerregale quer zur Längsachse: das Lager ist nur ~30 % der Länge tief, längs passte die 2,4-m-Gondel oft nicht hinein
+      const kux = lager ? -guy : gux * Math.cos(dw) - guy * Math.sin(dw), kuy = lager ? gux : gux * Math.sin(dw) + guy * Math.cos(dw);
+      const k: Kasten = { x, y, ux: kux, uy: kuy, w: teil.w, t: teil.t, z0: 0, h: teil.h, art: teil.art, fest: true, v: 0 };
+      if (!passt(k, lager ? 0.7 : 0.85, 0.9)) continue;
+      hinzu(teil, x, y, kux, kuy);
       // Stühle/Hocker um Tische
       const beiwerk = satz.mitte[1] ?? (teil.art === 'tisch' || teil.art === 'schreibtisch' ? T('stuhl', 0.45, 0.45, 0.9, [], false) : null);
-      if (beiwerk && (teil.art === 'tisch' || teil.art === 'schreibtisch')) {
+      if (beiwerk && !warteTisch && (teil.art === 'tisch' || teil.art === 'schreibtisch')) {
         for (const [sa, sb] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
           if (teil.art === 'schreibtisch' && sb !== 1) continue;
           const da = sa * (teil.w / 2 + 0.35), db = sb * (teil.t / 2 + 0.35);
-          const sx = x + gux * da - guy * db, sy = y + guy * da + gux * db;
+          const sx = x + kux * da - kuy * db, sy = y + kuy * da + kux * db;
           if (!drinnen(sx, sy, ring) || zufall() < 0.2) continue;
-          kaesten.push({ x: sx, y: sy, ux: gux, uy: guy, w: beiwerk.w, t: beiwerk.t, z0: 0, h: beiwerk.h, art: beiwerk.art, fest: false, v: Math.floor(zufall() * 8) });
+          kaesten.push({ x: sx, y: sy, ux: kux, uy: kuy, w: beiwerk.w, t: beiwerk.t, z0: 0, h: beiwerk.h, art: beiwerk.art, fest: false, v: Math.floor(zufall() * 8) });
         }
+      }
+    }
+    // 3b) Lager ohne Regal (Gitter traf nichts): eine Gondel in die Lagermitte oder 1 m daneben, quer zur Längsachse
+    if (lagerMitte && !kaesten.some((k) => k.art === 'gondel')) {
+      const lm = lagerMitte;
+      suche: for (const g of [LAGER_GONDEL, LAGER_GONDEL_KURZ]) for (const d of [0, 1, -1, 1.8, -1.8]) {
+        const x = lm.x + lm.ux * d, y = lm.y + lm.uy * d;
+        const k: Kasten = { x, y, ux: lm.ux, uy: lm.uy, w: g.w, t: g.t, z0: 0, h: g.h, art: 'gondel', fest: true, v: 0 };
+        if (drinnen(x, y, ring) && passt(k, 0.6, 0.7)) { hinzu(g, x, y, lm.ux, lm.uy); break suche; }
       }
     }
     // 4) Bodenplätze, falls wenig Möbel

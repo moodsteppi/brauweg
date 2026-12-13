@@ -228,18 +228,32 @@ ${wz > 0 ? wahrzeichenStil(wz) : 'farbe = vec3(0.6, 0.5, 0.45);'}
     }
   }
   if (rasterF && v > geschoss) {
+    // Nachkriegs-Bürohaus am Markt (Foto 13.12.): beigegraue Steinplatten, je Achse ein vertieftes Feld mit dunkler Brüstungsplatte
+    // unten und Fenster mit weißem Rahmen und Kippflügel oben darüber, breite Pfeiler dazwischen
     float ru = fract(u / 1.4) * 1.4, rv = mod(v, geschoss);
-    vec3 stein = vec3(0.46, 0.48, 0.51) * (0.92 + 0.1 * rauschen(vec2(u, v) * 2.0)); // Foto: kühles Mittelgrau
+    vec3 stein = vec3(0.48, 0.46, 0.43) * (0.9 + 0.12 * rauschen(vec2(u, v) * 2.0));
+    // Plattenfugen
+    if (fract(v / 0.8) < 0.025 || fract(u / 0.7) < 0.02) stein *= 0.86;
     farbe = stein; rau = 0.85;
-    bool pfeiler = ru < 0.3 || u < 0.5 || u > L - 0.5;
-    if (!pfeiler && rv > 1.0 && rv < geschoss - 0.28) {
-      float gy = (rv - 1.0) / (geschoss - 1.28);
-      farbe = mix(vec3(0.07, 0.08, 0.09), vec3(0.3, 0.34, 0.38), gy) + 0.04 * h21(vec2(floor(u / 1.4), floor(v / geschoss)));
-      if (abs(ru - 0.85) < 0.025 || ru < 0.34 || ru > 1.37 || rv < 1.04 || rv > geschoss - 0.32) farbe = vec3(0.35, 0.36, 0.37);
-      rau = 0.15;
-      leuchten = vec3(1.0, 0.85, 0.6) * uNacht * 0.3 * step(0.75, h21(vec2(floor(u / 1.4), floor(v / geschoss) + s)));
-    } else if (!pfeiler && rv < 1.0) farbe = stein * (rv > 0.92 ? 1.08 : rv < 0.06 ? 0.7 : 0.94); // Brüstungsband
-    if (pfeiler) farbe = stein * 1.06 * (ru > 0.27 && ru < 0.3 ? 0.75 : 1.0);
+    bool pfeiler = ru < 0.42 || u < 0.5 || u > L - 0.5;
+    float oben = geschoss - 0.42;
+    if (!pfeiler && rv > 0.24 && rv < oben) {
+      float fu = ru - 0.42, fb = 0.98;  // Feldbreite
+      if (rv < 1.06) {
+        farbe = vec3(0.12, 0.13, 0.14) * (0.9 + 0.15 * rauschen(vec2(u, v) * 5.0)); rau = 0.5;  // dunkle Brüstungsplatte
+      } else {
+        float gy = (rv - 1.06) / (oben - 1.06);
+        farbe = mix(vec3(0.1, 0.13, 0.16), vec3(0.34, 0.4, 0.46), gy) + 0.04 * h21(vec2(floor(u / 1.4), floor(v / geschoss)));
+        rau = 0.15;
+        leuchten = vec3(1.0, 0.85, 0.6) * uNacht * 0.3 * step(0.75, h21(vec2(floor(u / 1.4), floor(v / geschoss) + s)));
+        // weißer Rahmen und Kippflügel oben (Foto: kein Mittelpfosten)
+        float r = 0.055;
+        if (fu < r || fu > fb - r || rv < 1.06 + r || rv > oben - r || abs(rv - (oben - 0.42)) < 0.03) { farbe = vec3(0.8, 0.8, 0.78); rau = 0.6; leuchten = vec3(0.0); }
+      }
+      // Laibung: Schatten links und oben im vertieften Feld
+      if (fu < 0.035 || rv > oben - 0.035) farbe *= 0.55;
+    } else if (!pfeiler && rv <= 0.24) farbe = stein * (rv < 0.04 ? 0.72 : 0.97);  // Gesimsband zwischen den Geschossen
+    if (pfeiler) farbe = stein * (ru > 0.39 && ru < 0.42 ? 0.8 : 1.0);
   }
   if (!neben && L > 2.2 && !(rasterF && v > geschoss)) {
     float rand = 0.7;
@@ -625,6 +639,29 @@ vec3 leuchten = vec3(0.0);
     } else if (kat == 1.0) { // Supermarkt: große graue Feinsteinfliesen mit Sprenkeln, Laufbahn abgetreten
       vec2 p = w / 0.6; vec2 f = fract(p);
       farbe = vec3(0.66, 0.65, 0.62) * (0.92 + 0.1 * h21(floor(p))) * (0.9 + 0.14 * step(0.85, h21(floor(w * 60.0)))) * (1.0 - 0.3 * step(min(f.x, f.y), 0.015)); rau = 0.35;
+    } else if (kat == 11.0) { // sonstige Läden (13.12.): Belag nach Ladensorte (Rotkanal ×20, siehe backen.ts), unbekannt nach Stilwert
+      float so = floor(vStil.r * 255.0 / 20.0 + 0.5);
+      if (so < 0.5) so = s < 0.35 ? 0.0 : s < 0.6 ? 6.0 : s < 0.8 ? 3.0 : 2.0;
+      if (so == 2.0 || so == 1.0) { // Buch/Leder: dunkle, geölte Dielen
+        vec2 p = w / vec2(0.2, 1.8); p.y += h21(vec2(floor(p.x), 5.0)); vec2 f = fract(p);
+        farbe = mix(vec3(0.3, 0.19, 0.11), vec3(0.42, 0.28, 0.16), h21(floor(p))) * (0.85 + 0.25 * rauschen(vec2(w.x * 26.0, w.y * 1.8)));
+        farbe *= 1.0 - 0.45 * step(f.x, 0.04) - 0.25 * step(f.y, 0.012); rau = 0.5;
+      } else if (so == 3.0 || so == 7.0) { // Deko/Spielzeug: helle Eiche, diagonal versetzt verlegt (kein echtes Fischgrät)
+        vec2 r = vec2(w.x + w.y, w.y - w.x) * 0.7071 / 0.09; float reihe = floor(r.x / 6.0);
+        vec2 p = vec2(r.x, r.y + mod(reihe, 2.0) * 3.0) / vec2(6.0, 1.0); vec2 f = fract(p);
+        farbe = mix(vec3(0.62, 0.48, 0.32), vec3(0.74, 0.6, 0.42), h21(floor(p) + reihe)) * (0.9 + 0.18 * rauschen(vec2(w.x * 18.0, w.y * 18.0)));
+        farbe *= 1.0 - 0.35 * step(min(f.x, f.y), 0.05); rau = 0.5;
+        if (so == 7.0) { float tf = h21(floor(w / 1.2)); farbe = mix(farbe, tf > 0.93 ? vec3(0.85, 0.3, 0.22) : vec3(0.2, 0.42, 0.85), 0.8 * step(0.84, tf)); } // Spielteppich-Felder blau/rot
+      } else if (so == 4.0) { // Fahrradladen: versiegelter Industrieestrich, Reifenspuren
+        farbe = mix(vec3(0.44, 0.45, 0.46), vec3(0.52, 0.53, 0.53), rauschen(w * 1.3)) * (0.94 + 0.08 * rauschen(w * 25.0));
+        farbe *= 1.0 - 0.18 * smoothstep(0.03, 0.0, abs(fract(w.x / 4.0 + 0.3 * sin(w.y * 0.5)) - 0.5)); rau = 0.35;
+      } else if (so == 6.0) { // Blumen (und ein Teil der unbekannten): Terrakottafliesen
+        vec2 p = w / 0.3; vec2 f = fract(p);
+        farbe = mix(vec3(0.6, 0.33, 0.22), vec3(0.7, 0.42, 0.28), h21(floor(p))) * (0.88 + 0.16 * rauschen(w * 6.0)) * (1.0 - 0.4 * step(min(f.x, f.y), 0.05)); rau = 0.7;
+      } else { // Optiker und Rest: helle Ladenfliesen
+        vec2 p = w / 0.6; vec2 f = fract(p);
+        farbe = vec3(0.78, 0.78, 0.76) * (0.9 + 0.12 * h21(floor(p))) * (1.0 - 0.25 * step(min(f.x, f.y), 0.02)); rau = 0.3;
+      }
     } else { // helle Ladenfliesen
       vec2 p = w / 0.6; vec2 f = fract(p);
       farbe = vec3(0.78, 0.78, 0.76) * (0.9 + 0.12 * h21(floor(p))) * (1.0 - 0.25 * step(min(f.x, f.y), 0.02)); rau = 0.3;

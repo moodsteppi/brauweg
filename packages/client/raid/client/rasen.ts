@@ -30,11 +30,15 @@ function halmTextur(): THREE.Texture {
   return t;
 }
 
-/** Büschel: drei gekreuzte Karten, 0,7 m breit, 0,42 m hoch (Fuß bei y=0) */
+/** Büschel: drei gekreuzte Karten, 0,7 m breit, 0,42 m hoch (Fuß bei y=0). Jede Karte in zwei Hälften, die zu entgegengesetzten
+ *  Seiten um 38° kippen (13.12.: von oben sah man sonst nur dünne Striche – Büschel wirkten aus 4–7 m wie X-Sterne) */
 function bueschelForm(): THREE.BufferGeometry {
   const teile: THREE.BufferGeometry[] = [];
-  for (let k = 0; k < 3; k++) {
-    const p = new THREE.PlaneGeometry(0.7, 0.42); p.translate(0, 0.21, 0); p.rotateY((k * Math.PI) / 3);
+  for (let k = 0; k < 3; k++) for (const seite of [-1, 1]) {
+    const p = new THREE.PlaneGeometry(0.35, 0.42); p.translate(0.175 * seite, 0.21, 0);
+    // UV der Hälfte: linke Hälfte u 0…0,5, rechte 0,5…1
+    const uv = p.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * 0.5 + (seite > 0 ? 0.5 : 0));
+    p.rotateX(0.66 * seite); p.rotateY((k * Math.PI) / 3 + 0.4 * k);
     teile.push(p);
   }
   const g = mergeGeometries(teile)!;

@@ -266,6 +266,8 @@ const truemmerfarben = [0x93908a, 0x9f4e3b, 0x353b3e, 0xb9d8e1].map(farbe => new
 export const AUTOTEILE = [0x8e1f17, 0x2a2b2c, 0x141414, 0xb9d8e1, 0x8f9396, 0x5a1a14].map(farbe => new THREE.Color(farbe));
 const fensterglas = new THREE.Color(0x33444d);
 const staubgrau = new THREE.Color(0x978577);
+// Bläher (13.12.): faulige Gaswolke statt Feuer – gelbgrüner Kern, olivgrüner Schwaden, schmutziger Staub
+const giftkern = new THREE.Color(0x9fd23a), giftschwaden = new THREE.Color(0x4d5a22), giftstaub = new THREE.Color(0x7a7a4a);
 
 export class Explosionen {
   readonly gruppe = new THREE.Group();
@@ -357,14 +359,14 @@ export class Explosionen {
     this.blitz = 0; this.licht.intensity = 0;
   }
 
-  explosion(pos: THREE.Vector3, staerke = 1, getroffen?: THREE.Object3D[], teile: THREE.Color[] = truemmerfarben): void {
+  explosion(pos: THREE.Vector3, staerke = 1, getroffen?: THREE.Object3D[], teile: THREE.Color[] = truemmerfarben, gift = false): void {
     const blech = teile !== truemmerfarben;
     if (!Number.isFinite(staerke) || staerke <= 0) return;
     const s = THREE.MathUtils.clamp(staerke, .15, 5);
     this.licht.position.copy(pos);
     this.licht.distance = 22 * Math.sqrt(s);
     this.blitz = .18;
-    this.blitzkraft = 510 * s;
+    this.blitzkraft = 510 * s * (gift ? 0.25 : 1);
     this.licht.intensity = this.blitzkraft;
     this.wackeln?.(s);
 
@@ -374,7 +376,7 @@ export class Explosionen {
       const radius = i === 0 ? 0 : zufall(.45, 1.4);
       this.a.copy(pos).addScaledVector(this.b.set(Math.cos(winkel)*radius,
         zufall(-.35, .9), Math.sin(winkel)*radius), massstab);
-      this.feuer.setzen(this.a, 2, zufall(2.8, 3.8) * massstab, zufall(.52, .87), feuerfarbe, zufall(0, .13))
+      this.feuer.setzen(this.a, 2, zufall(2.8, 3.8) * massstab, zufall(.52, .87), gift ? giftkern : feuerfarbe, zufall(0, .13))
         .v.set(Math.cos(winkel)*radius, zufall(.8, 2.4), Math.sin(winkel)*radius).multiplyScalar(massstab);
     }
     // Der Kopf steigt schneller als die darunter zeitversetzt aufquellende S?ule.
@@ -385,7 +387,7 @@ export class Explosionen {
       this.a.copy(pos).addScaledVector(this.b.set(Math.cos(winkel)*radius,
         zufall(.05, 1.45), Math.sin(winkel)*radius), massstab);
       this.rauch.setzen(this.a, 0, (kopf ? zufall(3.2, 4.8) : zufall(2.3, 3.9)) * massstab,
-        zufall(8, 11), rauchgrau, kopf ? zufall(.18, .64) : zufall(.25, 1.1))
+        zufall(8, 11), gift ? giftschwaden : rauchgrau, kopf ? zufall(.18, .64) : zufall(.25, 1.1))
         .v.set(.29 + Math.cos(winkel)*radius*.16, kopf ? zufall(.57, .81) : zufall(.17, .57),
           -.13 + Math.sin(winkel)*radius*.16).multiplyScalar(massstab);
     }
@@ -394,10 +396,10 @@ export class Explosionen {
       this.b.set(Math.cos(winkel), 0, Math.sin(winkel));
       this.a.copy(pos).addScaledVector(this.b, zufall(.8, 2.4) * massstab);
       this.a.y = (this.hoehe?.(this.a.x, this.a.z) ?? 0) + zufall(.29, .64) * massstab;
-      this.rauch.setzen(this.a, 1, zufall(2.4, 4.3) * massstab, zufall(4, 7), staubgrau, zufall(.09, .43))
+      this.rauch.setzen(this.a, 1, zufall(2.4, 4.3) * massstab, zufall(4, 7), gift ? giftstaub : staubgrau, zufall(.09, .43))
         .v.copy(this.b).multiplyScalar(zufall(2.5, 5) * massstab).setY(zufall(.09, .41));
     }
-    for (let i = 0, n = Math.round(78 * this.dichte); i < n; i++) {
+    for (let i = 0, n = Math.round((gift ? 0 : 78) * this.dichte); i < n; i++) {
       this.b.set(zufall(-13, 13), zufall(2, 15), zufall(-13, 13)).multiplyScalar(massstab);
       const dauer = zufall(.27, 1.06);
       this.glut.setzen(pos, 3, zufall(.07, .23) * massstab, dauer, funkenfarbe).v.copy(this.b);

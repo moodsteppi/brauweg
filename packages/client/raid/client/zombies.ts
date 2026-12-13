@@ -6,7 +6,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as skelettKlon } from 'three/addons/utils/SkeletonUtils.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import type { ZombieZeile } from '../../../raid-kern/src/protokoll.ts';
-import { ZOMBIE_ARTEN } from '../../../raid-kern/src/zombies.ts';
+import { ZOMBIE_ARTEN, SCHREIER, BLAEHER } from '../../../raid-kern/src/zombies.ts';
 import { hauptachsen } from './dinge.ts';
 import type { Stand } from './netz.ts';
 
@@ -19,12 +19,19 @@ const ART_BILD: { breite: number; toene: [number, number, number][]; clip: numbe
   { breite: 0.92, toene: [[1.22, 1.16, 1.04], [1.1, 1.18, 1.14]], clip: 1.12 },
   { breite: 1.06, toene: [[0.82, 0.76, 0.68], [0.78, 0.8, 0.72]], clip: 0.92 },
   { breite: 1.18, toene: [[0.62, 0.7, 0.58]], clip: 0.72 },
+  // Schreier (13.12.): fahl-rötlich, etwas schmaler; 07:30 nach Bild schreier_v1 (kaum vom Schlurfer zu unterscheiden):
+  // deutlich blasser und kräftiger rot, schmaler und hager
+  { breite: 0.84, toene: [[1.5, 0.92, 0.88]], clip: 1.05 },
+  // Bläher (13.12.): aufgedunsen breit, gelbgrün-fahl, schwerfällig
+  { breite: 1.42, toene: [[1.08, 1.22, 0.62]], clip: 0.8 },
 ];
 
 const VERZUG = 110;
+/** Vorbeugen des Koloss im Stapf-Gang (rad, um die Querachse der Hüfte) */
+const KOLOSS_BEUGE = -0.3;
 const HOEHE = 1.8;
 /** Reihenfolge der Clips im Export */
-const CLIPS = ['stehen', 'gehen', 'rennen', 'schlagen', 'fallen', 'treffer', 'hacken'] as const;
+const CLIPS = ['stehen', 'gehen', 'rennen', 'schlagen', 'fallen', 'treffer', 'hacken', 'stapfen'] as const;
 type Clip = (typeof CLIPS)[number];
 
 interface Vorlage { szene: THREE.Object3D; clips: Map<Clip, THREE.AnimationClip> }
@@ -36,6 +43,10 @@ interface Untoter {
   /** performance.now() des letzten Server-Bisses bzw. des Angriffsbeginns – ohne Biss danach drängelt er statt Luftschläge */
   bissZeit?: number;
   art: number;
+  /** Bläher (13.12.): [unterster Rumpfknochen, oberster] – Bauch nach jedem Mixer-Schritt aufblähen, Brust/Arme/Kopf zurückrechnen */
+  bauch?: THREE.Object3D[];
+  /** Koloss (13.12.): Hüfte/Nacken, um den Stapf-Gang („swagger“ lehnt sich zurück) nach vorn zu beugen */
+  beuge?: [THREE.Object3D, THREE.Object3D | undefined];
 }
 
 // Schlag-Clip „slash“ (6,6 s): Ausholen 1,2–1,9 s, Treffer ~2,05 s, ab 2,6 s nur noch Erholung
@@ -67,7 +78,14 @@ export class Zombies {
       const s = HOEHE / (box.max.y - box.min.y);
       g.scene.scale.setScalar(s);
       g.scene.position.y = -box.min.y * s;
-      g.scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = true; o.receiveShadow = true; (o as THREE.Mesh).frustumCulled = false; } });
+      // 13.12.: statt frustumCulled = false (jeder Zombie wurde gezeichnet, auch hinter der Kamera – am Markt 176 Tsd. Dreiecke am Handy)
+      // eine feste Hüllkugel je Skinned-Mesh: Bindepose-Kugel doppelt so groß, deckt Ausholen, Fallen und Liegen ab; SkeletonUtils.clone übernimmt sie
+      g.scene.traverse((o) => {
+        const me = o as THREE.SkinnedMesh; if (!me.isMesh) return;
+        me.castShadow = true; me.receiveShadow = true;
+        if (me.isSkinnedMesh) { me.geometry.computeBoundingSphere(); const k = me.geometry.boundingSphere!.clone(); k.radius *= 2; me.boundingSphere = k; me.frustumCulled = true; }
+        else me.frustumCulled = false;
+      });
       const wurzel = new THREE.Group(); wurzel.add(g.scene);
       const clips = new Map<Clip, THREE.AnimationClip>();
       g.animations.forEach((c, i) => {
@@ -81,6 +99,19 @@ export class Zombies {
       new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('modelle/zombie_hacken.glb').then((h) => {
         if (h.animations[0]) clips.set('hacken', h.animations[0]);
       }).catch(() => { /* ohne: Axtmann schlägt wie die anderen */ });
+      // 13.12.: eigener Gang für den Koloss – Tripo-Vorlage „swagger“ auf dasselbe Skelett (breitbeinig, schwer). Der Clip trägt
+      // Root Motion (Hüfte wandert ~2,3 m): linearen Trend der Hüftspur abziehen, das Wippen bleibt
+      new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('modelle/zombie_stapfen.glb').then((h) => {
+        const c = h.animations[0];
+        if (!c) return;
+        for (const tr of c.tracks) {
+          if (!/hip\.position$/i.test(tr.name)) continue;
+          const v = tr.values, n = tr.times.length, T = tr.times[n - 1] || 1;
+          const d = [v[(n - 1) * 3] - v[0], v[(n - 1) * 3 + 1] - v[1], v[(n - 1) * 3 + 2] - v[2]];
+          for (let i = 0; i < n; i++) { const f = tr.times[i] / T; for (let k = 0; k < 3; k++) v[i * 3 + k] -= d[k] * f; }
+        }
+        clips.set('stapfen', c);
+      }).catch(() => { /* ohne: Koloss geht wie die anderen */ });
       // vorhandene Platzhalter ersetzen
       for (const [id, u] of this.liste) { this.gruppe.remove(u.obj); this.liste.delete(id); }
       this.modellDa = true;
@@ -177,6 +208,9 @@ export class Zombies {
     // Größe und Breite der Art in einer eigenen Gruppe (obj selbst wird gedreht/gekippt)
     const g = ZOMBIE_ARTEN[art]?.groesse ?? 1, br = ART_BILD[art]?.breite ?? 1;
     innen.scale.set(g * br, g, g * br);
+    // Das Tripo-Modell schaut in Ruhelage entlang +x (Rumpf x ±0,13, Arme z ±0,5), alles andere hier nimmt +z als vorn an –
+    // ohne diese Drehung liefen alle Zombies seit dem 9.12. um 90° verdreht seitwärts (13.12. aufgefallen, `runde24/ichblick`)
+    innen.rotation.y = -Math.PI / 2;
     this.toenen(innen, art, id);
     const obj = new THREE.Group(); obj.add(innen);
     const mixer = new THREE.AnimationMixer(obj);
@@ -187,6 +221,19 @@ export class Zombies {
       aktionen.set(n, a);
     }
     const u: Untoter = { obj, mixer, aktionen, gesehen: 0, phase: Math.random() * 6, liegen: 0, kipp: Math.random() < 0.5 ? 1 : -1, art };
+    if (art === 3) {
+      let wa: THREE.Object3D | undefined, ne: THREE.Object3D | undefined;
+      innen.traverse((b) => { if (b.name === 'Waist') wa = b; if (b.name === 'NeckTwist01') ne = b; });
+      if (wa) u.beuge = [wa, ne];
+    }
+    if (art === BLAEHER) {
+      const sp: THREE.Object3D[] = [];
+      // 13.12.: Hüfte „Waist“ aufblähen (Bauch unter dem Brustkorb), Spine01 gleicht aus, damit Brust/Arme normal bleiben
+      let wa: THREE.Object3D | undefined;
+      innen.traverse((b) => { if (b.name === 'Waist') wa = b; if ((b as THREE.Bone).isBone && /spine/i.test(b.name)) sp.push(b); });
+      if (wa && sp.length) u.bauch = [wa, sp[0]];
+      else if (sp.length) u.bauch = sp.length > 1 ? [sp[0], sp[sp.length - 1]] : [sp[0]];
+    }
     if (art === 2) this.axtAnhaengen(u);
     return u;
   }
@@ -271,10 +318,17 @@ export class Zombies {
           }
         }
         else if (tempo > 2.6 * A.tempo) this.spielen(u, 'rennen', 0.72 * cf);
+        else if (tempo > 0.25 && u.art === 3 && this.vorlage?.clips.has('stapfen')) this.spielen(u, 'stapfen', (0.55 + tempo * 0.22) * cf);
         else if (tempo > 0.25) this.spielen(u, 'gehen', (0.45 + tempo * 0.18) * cf);
         else this.spielen(u, 'stehen', 0.7 * cf);
         u.phase += dt;
-        if (!fern || u.phase > 0.1) { u.mixer.update(fern ? u.phase : dt); u.phase = 0; }
+        if (!fern || u.phase > 0.1) {
+          u.mixer.update(fern ? u.phase : dt); u.phase = 0;
+          // nur direkt nach dem Mixer (der setzt die Knochen neu), sonst summiert sich die Drehung
+          if (u.beuge && u.jetzt === 'stapfen') { u.beuge[0].rotateZ(KOLOSS_BEUGE); u.beuge[1]?.rotateZ(-KOLOSS_BEUGE * 0.6); }
+        }
+        // Bläher-Bauch: Spine01 lokal x = vorn (13.12. per Seitenbild bestimmt: z 1,7 → schmal von der Seite, x 1,7 → tief), Spine02 hebt es wieder auf
+        if (u.bauch) { const sx = 1.6, sz = 1.15; u.bauch[0].scale.set(sx, 1, sz); if (u.bauch[1]) u.bauch[1].scale.set(1 / sx, 1, 1 / sz); }
       } else {
         // Platzhalter wanken lassen
         u.phase += dt * (2 + tempo * 2);
@@ -291,6 +345,22 @@ export class Zombies {
     const s = this.verlauf[this.verlauf.length - 1];
     if (!s) return;
     for (const z of s.z) if (z[6] === 2 || z[6] === 3) { const d = Math.hypot(z[1] - x, z[2] - y); if (d < r) yield { x: z[1], y: z[2], d }; }
+  }
+
+  /** Schreier, die seit dem letzten Aufruf zu jagen begonnen haben (13.12., für den Schrei-Klang; der Server schickt kein Ereignis,
+   *  der Wechsel in Jagen/Angriff reicht) */
+  private schrieen = new Set<number>();
+  *neueSchreie(x: number, y: number, r: number) {
+    const s = this.verlauf[this.verlauf.length - 1];
+    if (!s) return;
+    for (const z of s.z) {
+      if ((z[7] ?? 0) !== SCHREIER) continue;
+      const jagt = z[6] === 2 || z[6] === 3;
+      if (!jagt) { this.schrieen.delete(z[0]); continue; }
+      if (this.schrieen.has(z[0])) continue;
+      this.schrieen.add(z[0]);
+      const d = Math.hypot(z[1] - x, z[2] - y); if (d < r) yield { x: z[1], y: z[2], d };
+    }
   }
 
   /** steht ein Zombie (letzter Stand) näher als r am Punkt? – Einschlagstaub nur an Wand/Boden, nicht im Zombie */
