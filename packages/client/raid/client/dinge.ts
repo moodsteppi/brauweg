@@ -253,7 +253,7 @@ export function modellFuer(art: Art): THREE.Object3D {
 const ringGeo = new THREE.RingGeometry(0.28, 0.42, 28).rotateX(-Math.PI / 2);
 const ringMat = new Map<string, THREE.MeshBasicMaterial>();
 
-interface Platz { zeile: DingZeile; sicht: boolean; phase: number; /** steigt ab dieser Zeit aus einer Kiste */ auf?: number }
+interface Platz { zeile: DingZeile; sicht: boolean; phase: number; /** steigt ab dieser Zeit aus einer Kiste */ auf?: number; /** lag in einer Kiste/einem Spind: kleiner Ring, der nicht aus dem Kasten ragt */ inKiste?: boolean }
 /** Gebündelte Instanzen: je Sorte ein Mesh pro Material (statt 3–5 Draw Calls je Gegenstand) */
 interface Buendel { meshes: THREE.InstancedMesh[]; n: number }
 
@@ -378,7 +378,7 @@ export class Dinge {
   private m4 = new THREE.Matrix4();
   private q = new THREE.Quaternion();
   private achse = new THREE.Vector3(0, 1, 0);
-  private eins = new THREE.Vector3(1, 1, 1);
+  private eins = new THREE.Vector3(1, 1, 1); private klein = new THREE.Vector3(0.55, 1, 0.55);
   private gross = new THREE.Vector3(1, 1, 1);
   private pos = new THREE.Vector3();
   /** Sichtweite: ab nah wird gezeigt, ab fern nicht mehr (Handy kürzer) */
@@ -395,7 +395,7 @@ export class Dinge {
       const z = e.slice(1) as DingZeile; if (istKiste(z[1])) return;
       // aus einer gerade geöffneten Kiste: erst nach dem Deckel (0,3 s) aus dem Kasten steigen
       const aus = this.kistenOffen.some((k) => Math.hypot(k.x - z[3], k.y - z[4]) < 1.2 && Math.abs(k.z - z[5]) < 1);
-      this.liste.set(z[0], { zeile: z, sicht: false, phase: 0, auf: aus ? this.zeit + 0.3 : undefined });
+      this.liste.set(z[0], { zeile: z, sicht: false, phase: 0, auf: aus ? this.zeit + 0.3 : undefined, inKiste: !!aus });
     }
     else if (e[0] === 'ding-') this.liste.delete(e[1] as number);
   }
@@ -531,7 +531,7 @@ export class Dinge {
       }
       this.m4.compose(this.pos.set(q[3], q[5] + 0.06 + hoch + Math.sin(this.zeit * 2 + p.phase) * 0.025, -q[4]), this.q, this.gross.setScalar(gr));
       for (const m of s.meshes) m.setMatrixAt(m.count++, this.m4);
-      this.m4.compose(this.pos.set(q[3], q[5] + 0.03, -q[4]), this.q, this.eins);
+      this.m4.compose(this.pos.set(q[3], q[5] + 0.03, -q[4]), this.q, p.inKiste ? this.klein : this.eins);
       for (const m of r.meshes) m.setMatrixAt(m.count++, this.m4);
     }
     for (const b of [...this.sorten.values(), ...this.ringe.values()]) for (const m of b.meshes) m.instanceMatrix.needsUpdate = true;

@@ -6,7 +6,7 @@ import { FZ, ausstiegsPunkt, fahren, fahrzeugZeile, fuhrparkVerteilen, sitzPunkt
 import { AUSBAU, AUSBAU_BIT, WERKBANK_PLAETZE, type AusbauId } from './versteck.js';
 import { BIT, PLAETZE, SKINS, TAKT, TEAMGROESSE, type Eingabe, type Modus, type SpielerZeile, type Steckbrief, type VersteckZeile, type ZombieZeile } from './protokoll.js';
 import {
-  DINGE, aktiveWaffe, artNr, aufheben, beuteInHaeusern, beuteVerteilen, inKisten, kisteDrehung, kisteHoehe, kisteKlein, dingZeile, fallenLassen, heilenFertig, heilenStarten, nahTreffer, neuesInventar, strahlTreffer,
+  DINGE, aktiveWaffe, artNr, aufheben, beuteInHaeusern, beuteVerteilen, inKisten, kisteDrehung, kisteHoehe, kisteKlein, kisteSorte, dingZeile, fallenLassen, heilenFertig, heilenStarten, nahTreffer, neuesInventar, strahlTreffer,
   type Art, type Ding, type DingZeile, type HausQuelle, type Inventar, type Ort, type Ziel,
 } from './kampf.js';
 import { Z, artVon } from './zombies.js';
@@ -996,7 +996,8 @@ export class Raum {
     const neu: Ding[] = [];
     inhalt.forEach((d, i) => {
       // nebeneinander im Kasten (Längsachse), leicht versetzt
-      const u = (i - (inhalt.length - 1) / 2) * 0.2 * gross, v = ((i % 2) - 0.5) * 0.1 * gross;
+      const eng = kisteSorte(k.n) === 3 ? 0.5 : 1; // Spind ist schmal
+      const u = (i - (inhalt.length - 1) / 2) * 0.2 * gross * eng, v = ((i % 2) - 0.5) * 0.1 * gross * eng;
       const x = k.x + Math.cos(w) * u - Math.sin(w) * v, y = k.y + Math.sin(w) * u + Math.cos(w) * v;
       const neuD: Ding = { ...d, id: 0, x, y, z: k.z + h * 0.45 };
       this.dingDazu(neuD); neu.push(neuD);

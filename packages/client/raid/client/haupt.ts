@@ -741,7 +741,7 @@ function hudZeichnen(dt: number) {
   } else if (kisteD >= 0 && (!d || kisteD + 0.5 < Math.hypot(d.x - ich.x, d.y - ich.y))) {
     zielKiste = true;
     const p = Math.min(100, (kisteHalten / KISTE_HALTEN) * 100);
-    anz.hinweis.innerHTML = `<kbd>${tasteE}</kbd>Kiste öffnen${eingabe.geraet === 'touch' ? '' : ' (halten)'}<i class="halten"><b style="width:${p.toFixed(0)}%"></b></i>`;
+    anz.hinweis.innerHTML = `<kbd>${tasteE}</kbd>${kisten.naechsteSorte === 3 ? 'Spind' : 'Kiste'} öffnen${eingabe.geraet === 'touch' ? '' : ' (halten)'}<i class="halten"><b style="width:${p.toFixed(0)}%"></b></i>`;
     anz.hinweis.style.display = 'block';
   } else if (d) {
     const taste = eingabe.geraet === 'pad' ? 'X' : eingabe.geraet === 'touch' ? 'Nutzen' : 'E';

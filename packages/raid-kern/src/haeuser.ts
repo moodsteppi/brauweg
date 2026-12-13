@@ -32,7 +32,7 @@ export type MoebelArt = 'regal' | 'gondel' | 'kuehl' | 'theke' | 'kasse' | 'tisc
 export interface Kasten { x: number; y: number; ux: number; uy: number; w: number; t: number; z0: number; h: number; art: MoebelArt; fest: boolean; v: number }
 /** Beuteplatz: Höhe über dem Boden. kiste: wo eine Kiste mit dieser Beute steht (13.12.) – Fächer liegen in Schränken/Regalen,
  *  eine Kiste dort steckte im Möbel; dann steht sie auf dem Boden vor der Front (w = Drehung längs der Front), auf Tischen oben */
-export interface Platz { x: number; y: number; z: number; kiste?: { x: number; y: number; z: number; w: number } }
+export interface Platz { x: number; y: number; z: number; kiste?: { x: number; y: number; z: number; w: number; spind?: boolean } }
 export interface Einrichtung { kaesten: Kasten[]; plaetze: Platz[] }
 
 interface Teil { art: MoebelArt; w: number; t: number; h: number; fest?: boolean; plaetze?: number[] }
@@ -384,10 +384,30 @@ export class Haeuser {
       }
     }
     // 6) Kistenplätze (ohne Zufallszug): oben auf Tischen/Theken, sonst auf dem Boden vor der Möbelfront, frei von anderen Möbeln
+    const spinde: number[][][] = [];
     for (const p of plaetze) {
       const k = platzMoebel.get(p);
       if (!k) { p.kiste = { x: p.x, y: p.y, z: p.z, w: 0 }; continue; }
       const w = Math.atan2(k.uy, k.ux);
+      // 13.12.: an hohen Wandmöbeln (Schrank/Regal) jede zweite Beute im Spind daneben – Rücken an derselben Wand, Tür zum Raum
+      if (k.h >= 1.5 && k.t >= 0.35 && (Math.abs(Math.sin(p.x * 12.9898 + p.y * 78.233) * 43758.5453) % 1) < 0.5) {
+        const nx = -k.uy, ny = k.ux, a = k.t / 2 + 0.2;
+        const vorn = drinnen(k.x + nx * a, k.y + ny * a, ring) && !drinnen(k.x - nx * a, k.y - ny * a, ring) ? 1
+          : drinnen(k.x - nx * a, k.y - ny * a, ring) && !drinnen(k.x + nx * a, k.y + ny * a, ring) ? -1 : 0;
+        if (vorn) {
+          const fx = nx * vorn, fy = ny * vorn, tief = 0.25 - k.t / 2;
+          for (const s of [1, -1]) {
+            const x = k.x + k.ux * s * (k.w / 2 + 0.3) + fx * tief, y = k.y + k.uy * s * (k.w / 2 + 0.3) + fy * tief;
+            const stand = ecken({ x, y, ux: k.ux, uy: k.uy, w: 0.5, t: 0.5 });
+            if (!stand.every(([cx, cy]) => drinnen(cx, cy, ring))) continue;
+            if (Math.hypot(x - tuer.x, y - tuer.y) < 1.4) continue;
+            if (kaesten.some((o) => ueberlappt(stand, ecken(o, 0.03))) || spinde.some((o) => ueberlappt(stand, o))) continue;
+            // Kiste lokal +z = Daten (sin w, −cos w) = Front (fx, fy)
+            p.kiste = { x, y, z: 0, w: Math.atan2(fx, -fy), spind: true }; spinde.push(ecken({ x, y, ux: k.ux, uy: k.uy, w: 0.5, t: 0.5 }, 0.05)); break;
+          }
+          if (p.kiste) continue;
+        }
+      }
       if (p.z >= k.h - 0.03 && k.t >= 0.45) { p.kiste = { x: p.x, y: p.y, z: p.z, w }; continue; }
       const px = -k.uy, py = k.ux, ab = k.t / 2 + 0.36;
       for (const s of [1, -1]) {
@@ -395,7 +415,7 @@ export class Haeuser {
         const stand = ecken({ x, y, ux: k.ux, uy: k.uy, w: 0.6, t: 0.4 });
         if (!stand.every(([cx, cy]) => drinnen(cx, cy, ring))) continue;
         if (Math.hypot(x - tuer.x, y - tuer.y) < 1.1) continue;
-        if (kaesten.some((o) => ueberlappt(stand, ecken(o, 0.05)))) continue;
+        if (kaesten.some((o) => ueberlappt(stand, ecken(o, 0.05))) || spinde.some((o) => ueberlappt(stand, o))) continue;
         // Vorderseite (Kiste lokal +z = Daten (sin w, −cos w)) zeigt vom Möbel weg in den Raum, Deckel-Scharnier zum Möbel
         p.kiste = { x, y, z: 0, w: s > 0 ? w + Math.PI : w }; break;
       }

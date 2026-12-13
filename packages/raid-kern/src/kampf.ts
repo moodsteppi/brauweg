@@ -78,7 +78,7 @@ export function aktiveWaffe(i: Inventar): Art { return i.hand === 1 && i.fern ? 
 
 /** Gegenstand in der Welt */
 export interface Ding { id: number; art: Art; n: number; x: number; y: number; z: number; /** Marke: wessen */ von?: string;
-  /** nur beim Erzeugen: Kistenplatz (Häuser, 13.12.), w = Drehung; null = kein Platz für eine Kiste (bleibt lose) */ kisteBei?: { x: number; y: number; z: number; w: number } | null }
+  /** nur beim Erzeugen: Kistenplatz (Häuser, 13.12.), w = Drehung; null = kein Platz für eine Kiste (bleibt lose) */ kisteBei?: { x: number; y: number; z: number; w: number; spind?: boolean } | null }
 /** id, art-nr, anzahl, x, y, z */
 export type DingZeile = [number, number, number, number, number, number];
 export const dingZeile = (d: Ding): DingZeile => [d.id, artNr(d.art), d.n, Math.round(d.x * 100) / 100, Math.round(d.y * 100) / 100, Math.round(d.z * 100) / 100];
@@ -194,7 +194,7 @@ NACH_KAT[15] = [['elektronik', 3], ['bargeld', 1], ['verband', 1.5], ['medkit', 
 /** Häuser für die Beuteverteilung (Ausschnitt aus Haeuser) */
 export interface HausQuelle {
   anzahl: number; art: ArrayLike<number>; boden: ArrayLike<number>;
-  einrichtung(h: number): { plaetze: { x: number; y: number; z: number; kiste?: { x: number; y: number; z: number; w: number } }[] };
+  einrichtung(h: number): { plaetze: { x: number; y: number; z: number; kiste?: { x: number; y: number; z: number; w: number; spind?: boolean } }[] };
   tuerVon(h: number): { x: number; y: number; nx: number; ny: number };
   nahe(x: number, y: number, r: number): Iterable<number>;
   bei(x: number, y: number): number;
@@ -230,7 +230,7 @@ export function beuteInHaeusern(haeuser: HausQuelle, rundenZufall: () => number,
     for (let i = 0; i < n; i++) {
       const k = frei.splice(Math.floor(zufall() * frei.length), 1)[0];
       const p = plaetze[k], art = waehle(t, zufall);
-      const kb = p.kiste ? { x: p.kiste.x, y: p.kiste.y, z: haeuser.boden[h] + p.kiste.z, w: p.kiste.w } : null;
+      const kb = p.kiste ? { x: p.kiste.x, y: p.kiste.y, z: haeuser.boden[h] + p.kiste.z, w: p.kiste.w, spind: p.kiste.spind } : null;
       aus.push({ id: id++, art, n: anzahlFuer(art, zufall), x: p.x, y: p.y, z: haeuser.boden[h] + p.z, kisteBei: kb });
     }
   }
@@ -276,12 +276,13 @@ export function beuteVerteilen(orte: Ort[], welt: Grundrisse, wege: Wegenetz, ho
 // ---------- Kisten ----------
 
 /** Kisten-Merkmale stecken in Ding.n (so laufen Kisten ohne neues Protokoll als Dinge): Bit 0 klein (drinnen auf Möbeln),
- *  Bits 1–2 Sorte 0 Lattenkiste / 1 Munitionskiste (Waffe drin) / 2 beschlagene Truhe (Wertvolles drin), Bits 3–6 Drehung in 22,5°-Schritten */
+ *  Bits 1–2 Sorte 0 Lattenkiste / 1 Munitionskiste (Waffe drin) / 2 beschlagene Truhe (Wertvolles drin) / 3 Spind (drinnen an der Wand,
+ *  13.12.), Bits 3–6 Drehung in 22,5°-Schritten */
 export const kisteKlein = (n: number) => (n & 1) === 1;
 export const kisteSorte = (n: number) => (n >> 1) & 3;
 export const kisteDrehung = (n: number) => ((n >> 3) & 15) * (Math.PI / 8);
 /** Höhe des Kastens (ohne Deckel) – Inhalt liegt nach dem Öffnen darin */
-export const kisteHoehe = (n: number) => (kisteKlein(n) ? 0.3 : 0.52);
+export const kisteHoehe = (n: number) => (kisteSorte(n) === 3 ? 2.0 : kisteKlein(n) ? 0.3 : 0.52); // Spind: Inhalt ×0,45 = Mittelboden
 
 /** Lose Beute zu Kisten bündeln: je Kiste 1–4 Dinge, die nah beieinander liegen (gleiches Stockwerk); der Impfstoff-Koffer bleibt
  *  sichtbar liegen. drinnen(d): Kiste klein (auf Möbeln). Gibt die Kisten (Ding mit art 'kiste') samt Inhalt zurück. */
@@ -303,11 +304,11 @@ export function inKisten(dinge: Ding[], zufall: () => number, drinnen: (d: Ding)
       if (offen.has(o) && Math.abs(o.z - d.z) < 0.8 && Math.hypot(o.x - d.x, o.y - d.y) < 3.5) nah.push(o);
     nah.sort((a, b) => Math.hypot(a.x - d.x, a.y - d.y) - Math.hypot(b.x - d.x, b.y - d.y));
     for (const o of nah) { if (inhalt.length >= ziel) break; inhalt.push(o); offen.delete(o); }
-    const sorte = inhalt.some((o) => DINGE[o.art].typ === 'fern' || DINGE[o.art].typ === 'nah') ? 1 : inhalt.some((o) => DINGE[o.art].wert >= 180) ? 2 : 0;
+    const sorte = d.kisteBei?.spind ? 3 : inhalt.some((o) => DINGE[o.art].typ === 'fern' || DINGE[o.art].typ === 'nah') ? 1 : inhalt.some((o) => DINGE[o.art].wert >= 180) ? 2 : 0;
     // Lage: Kistenplatz des ersten Dings (Häuser: vor dem Möbel bzw. oben drauf, längs der Front), sonst wo es lag, zufällig gedreht
     const kb = d.kisteBei, dreh = Math.floor(zufall() * 16);
     const stufe = kb ? ((Math.round(kb.w / (Math.PI / 8)) % 16) + 16) % 16 : dreh;
-    const n = (drinnen(d) ? 1 : 0) | (sorte << 1) | (stufe << 3);
+    const n = (drinnen(d) && sorte !== 3 ? 1 : 0) | (sorte << 1) | (stufe << 3);
     kisten.push({ kiste: { id: 0, art: 'kiste', n, x: kb?.x ?? d.x, y: kb?.y ?? d.y, z: kb?.z ?? d.z }, inhalt });
   }
   return { lose, kisten };
