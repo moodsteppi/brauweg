@@ -68,7 +68,6 @@ let verdeckung = !HANDY && !AO_AUS ? new Verdeckung(renderer, szene, kamera) : n
 // Tonabbildung), gezeichnet wird mit Verdeckung aber ins lineare Zwischenbild – andere Programmschlüssel, also beim ersten echten Bild
 // alles noch einmal synchron (30 Programme). Daher jedes Vorab-Übersetzen mit dem Zwischenbild als Ziel.
 {
-  const roh = renderer.compileAsync.bind(renderer);
   // Dazu kurz auch Verstecktes sichtbar schalten (Nah-Fassungen von Autos/Figuren, Effekte): compile() nimmt nur Sichtbares,
   // sonst übersetzte der erste Blick aus der Nähe kurz vor der Landung noch einmal (gemessen 363 ms)
   renderer.compileAsync = ((s: THREE.Object3D, c: THREE.Camera, z?: THREE.Scene | null) => {
@@ -76,10 +75,24 @@ let verdeckung = !HANDY && !AO_AUS ? new Verdeckung(renderer, szene, kamera) : n
     s.traverse((o) => { if (!o.visible) { versteckt.push(o); o.visible = true; } });
     const alt = renderer.getRenderTarget();
     if (verdeckung) renderer.setRenderTarget(verdeckung.ziel);
-    // 13.12.: wird ein Material, auf das compileAsync wartet, inzwischen weggeräumt (Effekt endet), wirft Three im Zeitgeber
-    // („isReady“ von undefined) und das Versprechen kommt nie – der Ladebildschirm hing dann bis 180 s. Spätestens nach 15 s weiter.
-    try { return Promise.race([roh(s, c, z), new Promise<THREE.Object3D>((r) => setTimeout(() => r(s), 15000))]); }
+    // 13.12.: Threes eigenes Warten wirft im Zeitgeber („isReady“ von undefined), wenn ein Material inzwischen entsorgt wurde
+    // (Effekt endet, Kachel wechselt – auf staging bei langsamem Netz wieder gesehen), und das Versprechen kommt nie.
+    // Daher selbst warten: compile() legt die Programme an (KHR_parallel_shader_compile übersetzt im Hintergrund), entsorgte
+    // Materialien fallen einfach heraus; spätestens nach 15 s weiter.
+    let mats: Set<THREE.Material>;
+    try { mats = new Set(renderer.compile(s, c, z ?? null) as unknown as Iterable<THREE.Material>); }
     finally { renderer.setRenderTarget(alt); for (const o of versteckt) o.visible = false; }
+    const t0 = performance.now(), parallel = renderer.extensions.has('KHR_parallel_shader_compile');
+    return new Promise<THREE.Object3D>((fertig) => {
+      const pruefen = () => {
+        for (const m of mats) {
+          const p = (renderer.properties.get(m) as { currentProgram?: { isReady(): boolean } }).currentProgram;
+          if (!p || p.isReady()) mats.delete(m);
+        }
+        if (mats.size === 0 || performance.now() - t0 > 15000) fertig(s); else setTimeout(pruefen, 10);
+      };
+      if (parallel) pruefen(); else setTimeout(pruefen, 10);
+    });
   }) as typeof renderer.compileAsync;
 }
 
