@@ -122,6 +122,10 @@ export class Effekte {
     for (const m of blitzMats) { m.map = blitzTextur(); m.rotation = Math.random() * Math.PI * 2; }
     this.rauchMat.map = rauchTextur();
     this.gruppe.add(this.licht);
+    // bleibende, unsichtbare Vorlage der runden Treffer-Punkte: ihr Programm wird hinter dem Ladebildschirm mit übersetzt (13.12.)
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, -1000, 0]), 3));
+    const vorlage = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 0.13, map: rundPunkt, alphaTest: 0.02, transparent: true, opacity: 0, depthWrite: false }));
+    vorlage.frustumCulled = false; this.gruppe.add(vorlage);
   }
 
   /** Datenkoordinaten (x Ost, y Nord, z Höhe) */

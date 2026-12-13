@@ -38,8 +38,9 @@ const rauch = /* glsl */ `
   vec3 russ = mix(vec3(.012,.008,.006),vec3(.135,.119,.105),kraft*.82+n*.18);
   russ *= mix(1.0,.55,nacht);
   // am Tag von der Sonne beleuchtet: grauer statt fast schwarz (sonst schimmert der blaue Himmel durch und der Rauch wirkt bläulich)
-  russ = mix(russ, vec3(.34,.32,.30)*(.75+n*.35), (1.0-nacht)*.7);
-  gl_FragColor = vec4(russ,rand*smoothstep(.20,.68,n)*.76*(1.0-pow(kraft,3.0)));
+  // 13.12. spät: .34 war vor hellen Fassaden unsichtbar (nur vor Himmel ein Fleck) – mittelgrau und tagsüber etwas dichter
+  russ = mix(russ, vec3(.15,.142,.135)*(.8+n*.4), (1.0-nacht)*.75);
+  gl_FragColor = vec4(russ,min(1.0,rand*smoothstep(.20,.68,n)*.76*(1.0-pow(kraft,3.0))*mix(1.3,1.0,nacht)));
 `;
 
 const funke = /* glsl */ `

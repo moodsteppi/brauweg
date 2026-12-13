@@ -76,7 +76,10 @@ let verdeckung = !HANDY && !AO_AUS ? new Verdeckung(renderer, szene, kamera) : n
     s.traverse((o) => { if (!o.visible) { versteckt.push(o); o.visible = true; } });
     const alt = renderer.getRenderTarget();
     if (verdeckung) renderer.setRenderTarget(verdeckung.ziel);
-    try { return roh(s, c, z); } finally { renderer.setRenderTarget(alt); for (const o of versteckt) o.visible = false; }
+    // 13.12.: wird ein Material, auf das compileAsync wartet, inzwischen weggeräumt (Effekt endet), wirft Three im Zeitgeber
+    // („isReady“ von undefined) und das Versprechen kommt nie – der Ladebildschirm hing dann bis 180 s. Spätestens nach 15 s weiter.
+    try { return Promise.race([roh(s, c, z), new Promise<THREE.Object3D>((r) => setTimeout(() => r(s), 15000))]); }
+    finally { renderer.setRenderTarget(alt); for (const o of versteckt) o.visible = false; }
   }) as typeof renderer.compileAsync;
 }
 
@@ -850,8 +853,8 @@ function bild(dt: number) {
     const v = new THREE.Vector3(0, 0, -8).applyQuaternion(kamera.quaternion).add(kamera.position);
     explosionen.explosion(v, 0.4);
     setTimeout(() => explosionen.leeren(), 1500);
-    // 13.12.: runde Treffer-/Staubpunkte und Kisten-Schein ebenso (neue Programme beim ersten Treffer bzw. ersten Öffnen)
-    effekte.treffer(v.x, -v.z, v.y, 0x9a8a6c, 4);
+    // 13.12.: Kisten-Schein ebenso (runde Treffer-Punkte hat Effekte als bleibende Vorlage – ein echter Treffer hier wurde während
+    // compileAsync weggeräumt und ließ es hängen)
     kisten.vorwaermen(v);
   }
   kachelZeit -= dt;
