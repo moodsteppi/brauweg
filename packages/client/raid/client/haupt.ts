@@ -790,7 +790,9 @@ function ladenPruefen(dt: number) {
   if (ladeZeit > 12 && n === 0 && verdeckung) { verdeckung = null; localStorage.setItem('raid-ohneao', '1'); }
   if (params.has('aufnahme') || (ladeZeit > 1.5 && ladeRuhig > 0.6) || ladeZeit > (shaderFertig ? 45 : 180)) {
     ladeFertig = true; ladeSchritt(1, 'Los!'); stadt.wahrzeichenFreigeben();
-    const l = document.getElementById('laden'); if (l) { l.classList.add('weg'); setTimeout(() => l.remove(), 800); }
+    // 13.12.: sofort entfernen – die 0,6-s-Überblendung des bildschirmfüllenden Verlaufs kostete ~120 ms Standbild (GPU/Compositing,
+    // Hauptthread dabei untätig); mit hartem Schnitt 0 Hänger in fluglag
+    const l = document.getElementById('laden'); if (l) { l.classList.add('weg'); l.remove(); }
   }
 }
 // 13.12.: leere Instanznetze (count 0) zeichnete Three trotzdem, auch im Schattenpass – am Markt (Handy) ~55 von 215 Aufrufen.
