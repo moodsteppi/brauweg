@@ -102,7 +102,7 @@ const SB = 0.5, SD = 0.5, SH = 1.85;
 const LACK = [0x6f8582, 0x8a8770, 0x5f7488, 0x9a9890].map((h) => new THREE.Color(h));
 const WEISS = new THREE.Color(1, 1, 1);
 function spindKorpus(): THREE.BufferGeometry {
-  const lack = WEISS, innen = new THREE.Color(0x58606a), sockel = new THREE.Color(0x2a2c2e), b = 0.018;
+  const lack = WEISS, innen = new THREE.Color(0x7a828a), sockel = new THREE.Color(0x2a2c2e), b = 0.018;
   return zusammen([
     quader(SB, 0.06, SD, 0, 0, 0, sockel, true),
     quader(SB, b, SD, 0, SH - b, 0, lack, true), quader(SB, SH, b, 0, 0, -SD / 2 + b / 2, lack, true),

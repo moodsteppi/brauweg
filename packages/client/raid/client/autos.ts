@@ -70,6 +70,7 @@ const glutMat = new THREE.SpriteMaterial({ map: weichTextur('rgba(255,240,200,1)
 const qualmTex = weichTextur('rgba(255,255,255,0.95)', 'rgba(255,255,255,0)');
 interface Qualm { s: THREE.Sprite; v: THREE.Vector3; alter: number; dauer: number; gross: number }
 
+const lochStrahl = new THREE.Raycaster(), lochGeo = new THREE.PlaneGeometry(1, 1);
 export class Autos {
   readonly gruppe = new THREE.Group();
   private vorlage: THREE.Object3D | null = null;
@@ -154,9 +155,41 @@ export class Autos {
     return { ...sitzPunkt(l, s[1]), z: l.z, kurs: l.kurs };
   }
 
+  /** Bodenhöhe des Wagens am Punkt (näher als r), sonst null */
+  wagenZ(x: number, y: number, r: number): number | null {
+    for (const l of this.gezeichnet.values()) if (Math.hypot(l.x - x, l.y - y) < r) return l.z;
+    return null;
+  }
+
   /** steht ein Wagen (gezeichnete Lage) näher als r am Punkt? – Einschlag als Metall */
   naheWagen(x: number, y: number, z: number, r: number): boolean {
     for (const l of this.gezeichnet.values()) if (Math.abs(l.x - x) < r && Math.abs(l.y - y) < r && Math.abs(l.z + 0.7 - z) < 1.5 && Math.hypot(l.x - x, l.y - y) < r) return true;
+    return false;
+  }
+
+  /** Einschussloch im Blech (13.12.): Strahl vom Schützen gegen das Modell des nahen Wagens, Loch als Kind des Wagens (fährt mit),
+   *  12 je Wagen, gleiches Material wie die Wandlöcher; Datenkoordinaten. true, wenn ein Wagen getroffen wurde */
+  einschuss(von: [number, number, number], bis: [number, number, number], mat: THREE.Material, gross = 1): boolean {
+    const a = new THREE.Vector3(von[0], von[2], -von[1]), b = new THREE.Vector3(bis[0], bis[2], -bis[1]), r = b.clone().sub(a), len = r.length();
+    if (len < 0.01) return false;
+    for (const [id, l] of this.gezeichnet) {
+      if (Math.hypot(l.x - bis[0], l.y - bis[1]) > 3.5) continue;
+      const w = this.wagen.get(id); if (!w || !w.visible || !w.userData.nah) continue;
+      w.updateMatrixWorld(true);
+      lochStrahl.set(a, r.clone().divideScalar(len)); lochStrahl.far = len + 0.8;
+      const hit = lochStrahl.intersectObject(w.userData.nah, true)[0];
+      if (!hit || !hit.face) continue;
+      const inv = w.matrixWorld.clone().invert(), n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
+      if (n.dot(r) > 0) n.negate();
+      const p = hit.point.clone().applyMatrix4(inv), nl = n.transformDirection(inv);
+      let im = w.userData.loecher as THREE.InstancedMesh | undefined;
+      if (!im) { im = new THREE.InstancedMesh(lochGeo, mat, 12); im.count = 0; im.frustumCulled = false; im.renderOrder = 1; w.add(im); w.userData.loecher = im; w.userData.lochNr = 0; }
+      const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), nl).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.random() * Math.PI * 2));
+      const s = (0.08 + Math.random() * 0.03) * gross, i = (w.userData.lochNr++) % 12;
+      im.setMatrixAt(i, new THREE.Matrix4().compose(p.addScaledVector(nl, 0.008), q, new THREE.Vector3(s, s, 1)));
+      im.count = Math.max(im.count, i + 1); im.instanceMatrix.needsUpdate = true;
+      return true;
+    }
     return false;
   }
 

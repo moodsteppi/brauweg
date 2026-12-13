@@ -1,5 +1,6 @@
 // Übernommen aus der Werkstatt (entwuerfe/pc-spiel/spiel/src/gemeinsam/raum.ts) per werkzeug/nach_broweg.py – dort ändern, nicht hier.
 // Eine Runde mit bis zu 24 Plätzen: Spieler, Bots, Teams. Läuft auf dem Server und offline im Client.
+import { luecken, wegDurchLuecken } from './innenweg.js';
 import { ABSPRUNG_HOEHE, DACH_LUFT, bewegen, neuerKoerper, type Absicht, type Koerper } from './bewegung.js';
 import type { Grundrisse } from './kollision.js';
 import { FZ, ausstiegsPunkt, fahren, fahrzeugZeile, fuhrparkVerteilen, sitzPunkt, type Fahrzeug, type FahrzeugZeile } from './fahrzeuge.js';
@@ -9,7 +10,7 @@ import {
   DINGE, aktiveWaffe, artNr, aufheben, beuteInHaeusern, beuteVerteilen, inKisten, kisteDrehung, kisteHoehe, kisteKlein, kisteSorte, dingZeile, fallenLassen, heilenFertig, heilenStarten, nahTreffer, neuesInventar, strahlTreffer,
   type Art, type Ding, type DingZeile, type HausQuelle, type Inventar, type Ort, type Ziel,
 } from './kampf.js';
-import { Z, artVon } from './zombies.js';
+import { Z, artVon, BLAEHER, PLATZ_R, PLATZ_Z, PLATZ_S } from './zombies.js';
 import type { Wegenetz } from './wegnetz.js';
 import { Horde, type Beute } from './zombies.js';
 import { SPIELGEBIET } from './welt.js';
@@ -25,7 +26,7 @@ export interface Teilnehmer extends Steckbrief {
   /** Bot: aktueller und vorheriger Wegknoten */
   ziel?: number; vorher?: number; pause?: number; merk?: { x: number; y: number; haenger: number };
   /** Bot durchsucht ein Haus: Punkte der Reihe nach, zuletzt wieder hinaus */
-  besuch?: { punkte: { x: number; y: number; nehmen: boolean }[]; i: number; zeit: number; mx: number; my: number; haenger: number; haus: number };
+  besuch?: { punkte: { x: number; y: number; nehmen: boolean }[]; i: number; zeit: number; mx: number; my: number; haenger: number; haus: number; raus?: boolean };
   /** Bot unterwegs zum eigenen Versteck */
   heim?: { zweck: 'lagern' | 'nacht' | 'holen'; knoten: number[]; i: number; innen: number; zeit: number };
   besucht?: Set<number>;
@@ -596,7 +597,13 @@ export class Raum {
     // erst aus dem Haus: Besuch auf den Rückweg kürzen und zu Ende laufen lassen
     if (t.besuch) {
       const b = t.besuch, rueck = b.punkte.length - 3;
-      if (b.i < rueck) b.i = rueck;
+      if (!b.raus && b.i < rueck) {
+        // 13.12.: Rückweg vom jetzigen Platz neu legen, durch die Türlücken (vorher geradeaus gegen die Trennwand)
+        b.raus = true;
+        const rest = b.punkte.slice(rueck), hs = this.haeuser;
+        b.punkte = hs ? wegDurchLuecken(this.welt, luecken(hs, b.haus), [{ x: t.k.x, y: t.k.y, nehmen: false }, ...rest], hs.boden[b.haus] + 1, (x, y) => ({ x, y, nehmen: false })).slice(1) : rest;
+        b.i = 0;
+      }
       return false;
     }
     const strafe = (k: number) => (r.verseucht(this.wege.x[k], this.wege.y[k]) ? 6 : 1);
@@ -791,8 +798,10 @@ export class Raum {
     const n = punkte.length;
     if (n === 3) return;
     punkte.push({ x: punkte[2].x, y: punkte[2].y, nehmen: false }, { x: punkte[1].x, y: punkte[1].y, nehmen: false }, { x: punkte[0].x, y: punkte[0].y, nehmen: false });
+    // 13.12.: Beute hinter einer Trennwand – Route durch die Türlücke statt gegen die Wand (die letzten drei bleiben der Ausgang)
+    const route = wegDurchLuecken(this.welt, luecken(hs, best), punkte, hs.boden[best] + 1, (x, y) => ({ x, y, nehmen: false }));
     (t.besucht ??= new Set()).add(best);
-    t.besuch = { punkte, i: 0, zeit: 0, mx: t.k.x, my: t.k.y, haenger: 0, haus: best };
+    t.besuch = { punkte: route, i: 0, zeit: 0, mx: t.k.x, my: t.k.y, haenger: 0, haus: best };
   }
 
   /** true, solange der Bot im Haus unterwegs ist */
@@ -961,14 +970,20 @@ export class Raum {
     }
     if (t.inv.heilen > 0) { t.absicht = { ...RUHE, blick: t.k.blick }; return true; }
     if (t.leben < 55 && heilenStarten(t.inv, t.leben)) { t.absicht = { ...RUHE, blick: t.k.blick }; return true; }
-    let ziel: { x: number; y: number; z: number; d: number } | null = null;
+    let ziel: { x: number; y: number; z: number; d: number; blaeher: boolean } | null = null;
     for (const z of this.horde.zombies) {
       if (z.zustand === Z.TOT || Math.abs(z.x - t.k.x) > 16 || Math.abs(z.y - t.k.y) > 16) continue;
       const d = Math.hypot(z.x - t.k.x, z.y - t.k.y);
       const gefaehrlich = z.zustand === Z.JAGEN || z.zustand === Z.ANGRIFF || d < 2.2;
-      if (gefaehrlich && (!ziel || d < ziel.d)) ziel = { x: z.x, y: z.y, z: z.z, d };
+      if (gefaehrlich && (!ziel || d < ziel.d)) ziel = { x: z.x, y: z.y, z: z.z, d, blaeher: z.art === BLAEHER };
     }
     if (!ziel) return false;
+    // Bläher (13.12.): nicht in seinem Platz-Umkreis erledigen – rückwärts weg (Blick bleibt auf ihm), erst ab PLATZ_R + 1 m schießen
+    if (ziel.blaeher && ziel.d < PLATZ_R + 1) {
+      const weg: Eingabe = { seq: 0, vor: -1, seit: 0, rennen: true, springen: false, blick: Math.atan2(ziel.x - t.k.x, ziel.y - t.k.y), zielen: false, schuss: false };
+      t.absicht = weg;
+      return true;
+    }
     const w = Math.atan2(ziel.x - t.k.x, ziel.y - t.k.y) + (this.zufall() - 0.5) * 0.08;
     const fern = t.inv.fern && (t.inv.magazin > 0 || t.inv.muni[DINGE[t.inv.fern].waffe!.muni as 'muni_p'] > 0);
     const e: Eingabe = { seq: 0, vor: 0, seit: 0, rennen: false, springen: false, blick: w, zielen: true, schuss: false };
@@ -1230,6 +1245,38 @@ export class Raum {
       if (t.inv.heilen > 0) { t.inv.heilen = 0; t.inv.heilArt = null; t.inv.version++; }
       this.ereignisse.push(['biss', t.id, tr.von, t.leben]);
       if (t.leben <= 0) this.sterben(t, null);
+    }
+    this.platzen();
+  }
+
+  /** Bläher platzen (13.12.): Schaden im Umkreis PLATZ_R für Zombies (PLATZ_Z), Spieler (PLATZ_S) und Autos, linear zur Mitte;
+   *  ein Bläher im Umkreis platzt mit (Kette, höchstens 20 je Takt) */
+  private platzen() {
+    for (let n = 0; n < 20 && this.horde.platzer.length; n++) {
+      const p = this.horde.platzer.shift()!, R = PLATZ_R;
+      const taeter = p.von >= 0 ? this.teilnehmer.get(p.von) ?? null : null;
+      this.ereignisse.push(['platzt', Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10, Math.round(p.z * 10) / 10]);
+      for (const z of this.horde.zombies) {
+        if (z.zustand === Z.TOT || Math.abs(z.x - p.x) > R || Math.abs(z.y - p.y) > R || Math.abs(z.z - p.z) > 3) continue;
+        const d = Math.hypot(z.x - p.x, z.y - p.y); if (d >= R) continue;
+        const tot = this.horde.verletzen(z, PLATZ_Z * (1 - d / R), p.x, p.y, taeter?.id ?? -1);
+        if (tot && taeter) taeter.erledigt++;
+        const a = d || 1, w = (1 - d / R) * 1.6 * (1 - artVon(z).stossFest);
+        if (!tot && w > 0.05) { this.welt.schieben(z, ((z.x - p.x) / a) * w, ((z.y - p.y) / a) * w, 0.3, z.z); z.vx = 0; z.vy = 0; z.angriff = Math.max(z.angriff, 1.0); }
+      }
+      for (const o of this.teilnehmer.values()) {
+        if (o.leben <= 0 || o.draussen || Math.abs(o.k.z - p.z) > 3) continue;
+        const d = Math.hypot(o.k.x - p.x, o.k.y - p.y); if (d >= R) continue;
+        o.leben = Math.max(0, o.leben - PLATZ_S * (1 - d / R));
+        o.inv.heilen = 0; o.inv.heilArt = null;
+        this.ereignisse.push(['treffer', 's', o.id, taeter?.id ?? -1, Math.round(o.k.x * 10) / 10, Math.round(o.k.y * 10) / 10, Math.round((o.k.z + 1.1) * 10) / 10, o.leben <= 0 ? 1 : 0, 0]);
+        if (o.leben <= 0) this.sterben(o, taeter && taeter !== o ? taeter : null);
+      }
+      for (const g of this.fuhrpark) {
+        if (g.wrack) continue;
+        const d = Math.hypot(g.x - p.x, g.y - p.y); if (d < R) this.autoSchaden(g, 60 * (1 - d / R), p.von);
+      }
+      this.horde.laerm(p.x, p.y, 60);
     }
   }
 

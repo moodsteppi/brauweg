@@ -30,6 +30,7 @@ import { feuertonnenSetzen } from './feuerstellen.ts';
 import { treppenBauen, treppenNaehe } from './treppen.ts';
 import { Kisten, KISTEN_HELL } from './kisten.ts';
 import { Raeder } from './raeder.ts';
+import { KAT } from '../../../raid-kern/src/haeuser.ts';
 import { Eingabe as EingabeGeraet, type Steuerung } from './eingabe.ts';
 import { Figur } from './figur.ts';
 import { Moebelbild } from './moebelbild.ts';
@@ -149,7 +150,12 @@ const { welt, haeuser, hoehe: weltHoehe, draussen: gelaendeHoehe, tonnen } = wel
 const stadt = new Stadt(gel, { radius: stufe.radius, fein: stufe.fein, schatten: true });
 szene.add(stadt.gruppe);
 // Sommer mit Laub als Standard (Robin 10.12.); ?winter für kahle Bäume wie auf den Dezember-Fotos
-const raeder = new Raeder(await fetch('welt/raeder.json').then((r) => (r.ok ? r.json() : [])).catch(() => []) as number[][], HANDY ? 60 : 110, !HANDY);
+const radListe = await fetch('welt/raeder.json').then((r) => (r.ok ? r.json() : [])).catch(() => []) as number[][];
+// 13.12.: Fahrradläden (OSM shop=bicycle, ladenSorte 4) – je Wandregal ein Rad parallel zur Wand (Regal bleibt Kollisionskörper)
+for (let h = 0; h < haeuser.anzahl; h++) if (haeuser.art[h] === KAT.LADEN && haeuser.sorte?.[h] === 4) {
+  for (const k of haeuser.einrichtung(h).kaesten) if (k.art === 'regal') radListe.push([k.x, k.y, haeuser.boden[h], k.ux, k.uy, Math.round(k.x * 7 + k.y * 3) & 7, 0]);
+}
+const raeder = new Raeder(radListe, HANDY ? 60 : 110, !HANDY);
 szene.add(raeder.gruppe);
 const baumbild = new Baeume(baeume, weltHoehe, true, HANDY ? 55 : 110, stufe.radius, params.has('winter'));
 szene.add(baumbild.gruppe);
@@ -230,6 +236,7 @@ effekte.hoehe = (x, y) => weltHoehe(x, y);
 effekte.aufschlag = (x, y, staerke) => klang.huelse(Math.hypot(x - ich.x, y - ich.y), pan(x, y), staerke);
 szene.add(effekte.gruppe);
 // 12.12. spät: Explosionen (Modul von Codex, explosion.ts) – Feuerball, Rauch, Trümmer, Lichtblitz; Auslöser: Autos (Server 'bumm')
+const BLAEH_TEILE = [0x7d8a3a, 0x5c6b2a, 0x9aa55a, 0x4a3a2a, 0x6e2a22].map((c) => new THREE.Color(c));
 const explosionen = new Explosionen();
 if (HANDY) explosionen.dichte = 0.5;
 explosionen.hoehe = (x, z) => weltHoehe(x, -z);
@@ -330,12 +337,15 @@ function hotbarZeigen(i: InventarSicht) {
   const waffe = i.hand === 1 && i.fern ? i.fern : i.nah;
   hotbarName.textContent = i.heilen > 0 && i.heilArt ? (i.heilArt === 'verband' ? 'Verband anlegen …' : 'Erste Hilfe …') : DINGE[waffe].name;
 }
+const feuerKnopf = document.querySelector<HTMLElement>('[data-knopf="schiessen"]');
 function invZeigen(i: InventarSicht) {
   const alt = inv;
   inv = i;
   rucksack.neu(i);
   const art = i.hand === 1 && i.fern ? i.fern : i.nah;
   anz.name.textContent = DINGE[art].name;
+  // 13.12.: Handy-Feuerknopf sagt, was er tut – mit Machete/Fäusten „Schlagen“
+  if (feuerKnopf) feuerKnopf.textContent = DINGE[art].typ === 'fern' ? 'Feuer' : 'Schlagen';
   anz.muni.innerHTML = DINGE[art].typ === 'fern' ? `${i.magazin}<small> / ${i.reserve}</small>` : '';
   hotbarZeigen(i);
   anz.taschen.innerHTML = `🎒 <b>${i.rucksack.length}/${i.platz}</b> · ${i.wert} Punkte${i.marken ? ` · Marken ${i.marken}` : ''}${i.lager ? ` · Lager ${i.lager.length}` : ''}`;
@@ -355,6 +365,31 @@ function trefferZeigen(todlich: boolean, kopf = false) {
 /** 12.12. spät: steht eine Hauswand bis 5,5 m neben der Explosion, platzt dort die Fassade auf (nur Bild – die Wand bleibt,
  *  Brocken fallen, Schadensfleck). Wandrichtung aus zwei Nachbarstrahlen geschätzt. */
 /** Einschussloch: endet die Kugel an einer Wand (nicht am Boden), Wandnormale aus zwei parallel versetzten Strahlen */
+/** 13.12.: Stoff am Einschlag – im Haus das getroffene Möbel (Quader der Einrichtung, 5 cm Rand), sonst Stein */
+const HOLZ_MOEBEL = new Set(['regal', 'tisch', 'stuhl', 'schrank', 'kommode', 'theke', 'schreibtisch', 'bett', 'kueche', 'hocker', 'sofa', 'stange']);
+// Löcher nur in geschlossene Körper: Regal, Gondel, Tisch, Stuhl sind seitlich offen, das Loch hinge dort in der Luft
+const LOCH_MOEBEL = new Set(['schrank', 'kommode', 'theke', 'kuehl', 'tresor', 'automat', 'kasse', 'kueche', 'vitrine', 'bett', 'sofa', 'fernseher', 'spiegel']);
+const GLAS_MOEBEL = new Set(['vitrine', 'kuehl', 'spiegel', 'fernseher']), METALL_MOEBEL = new Set(['tresor', 'automat', 'kasse', 'gondel']);
+let moebelLoch: [number, number, number, number, number] | null = null;
+function stoffBei(x: number, y: number, z: number): 'stein' | 'metall' | 'holz' | 'glas' {
+  moebelLoch = null;
+  const h = haeuser.bei(x, y);
+  if (h < 0) return 'stein';
+  const b = haeuser.boden[h];
+  for (const k of haeuser.einrichtung(h).kaesten) {
+    const dx = x - k.x, dy = y - k.y, u = dx * k.ux + dy * k.uy, v = -dx * k.uy + dy * k.ux;
+    if (Math.abs(u) > k.w / 2 + 0.05 || Math.abs(v) > k.t / 2 + 0.05 || z < b + k.z0 - 0.05 || z > b + k.z0 + k.h + 0.05) continue;
+    const stoff = GLAS_MOEBEL.has(k.art) ? 'glas' : METALL_MOEBEL.has(k.art) ? 'metall' : HOLZ_MOEBEL.has(k.art) ? 'holz' : 'stein';
+    // Einschussloch auf der nächsten Seitenfläche (13.12.); Treffer auf die Oberseite ohne Loch
+    const du = k.w / 2 - Math.abs(u), dv = k.t / 2 - Math.abs(v), dz = b + k.z0 + k.h - z;
+    if (LOCH_MOEBEL.has(k.art) && dz > Math.min(du, dv)) {
+      if (du < dv) { const sg = Math.sign(u) || 1, nx = k.ux * sg, ny = k.uy * sg; moebelLoch = [x + nx * du, y + ny * du, z, nx, ny]; }
+      else { const sg = Math.sign(v) || 1, nx = -k.uy * sg, ny = k.ux * sg; moebelLoch = [x + nx * dv, y + ny * dv, z, nx, ny]; }
+    }
+    return stoff;
+  }
+  return 'stein';
+}
 function lochAnWand(px: number, py: number, ex: number, ey: number, ez: number, gross: number) {
   if (ez - weltHoehe(ex, ey) < 0.12) return;
   const dx = ex - px, dy = ey - py, l = Math.hypot(dx, dy); if (l < 0.5) return;
@@ -418,10 +453,22 @@ function ereignis(e: (string | number)[]) {
       if (d < 40) stoss(Math.min(1, 1.4 * (1 - d / 40)), d < 12 ? 0.05 : 0.02);
       break;
     }
+    case 'platzt': {
+      // Bläher platzt (13.12.): kleine faulige Gaswolke (gelbgrün, kein Funkenflug) mit Fetzen, Knall gedämpfter als beim Auto
+      const [, x, y, z] = e as [string, number, number, number];
+      explosionen.explosion(new THREE.Vector3(x, z + 1.0, -y), 0.6, undefined, BLAEH_TEILE, true);
+      const d = Math.hypot(x - ich.x, y - ich.y);
+      klang.bumm(d * 1.6, pan(x, y));
+      if (d < 20) stoss(Math.min(0.6, 0.8 * (1 - d / 20)), d < 6 ? 0.04 : 0.02);
+      break;
+    }
     case 'brennt': { const l = autos.lage(Number(e[1])); if (l) klang.brennt(Math.hypot(l.x - ich.x, l.y - ich.y), pan(l.x, l.y)); break; }
     case 'blech': { const x = Number(e[2]), y = Number(e[3]); klang.blech(Math.hypot(x - ich.x, y - ich.y), pan(x, y)); break; }
     case 'schuss': {
-      const [, id, nr, ex, ey, ez] = e as [string, number, number, number, number, number];
+      const [, id, nr, ex, ey, ez0] = e as [string, number, number, number, number, number];
+      // Auto getroffen: der Server schießt waagerecht auf 1,3 m, die Endhöhe kommt aber aus der Fadenkreuz-Linie – zielte die über das
+      // Dach, hingen Spur und Funken in der Luft über dem Wagen (13.12.); dann auf Blechhöhe begrenzen
+      const wz = autos.wagenZ(ex, ey, 2.2), ez = wz !== null && ez0 > wz + 1.25 ? wz + 1.25 : ez0;
       const art = ARTEN[nr];
       let px = ich.x, py = ich.y, pz = ich.z, fs = figur;
       if (id === ichId) { figur.schiessen(); stoss(art === 'schrot' ? 0.55 : art === 'gewehr' ? 0.45 : 0.2, art === 'schrot' ? 0.05 : art === 'gewehr' ? 0.045 : 0.016); }
@@ -436,9 +483,11 @@ function ereignis(e: (string | number)[]) {
       // Einschlag an Wand/Boden: Kugel endete vor der Weite und dort steht kein Zombie (der bekommt Blut über 'treffer')
       { const weit = DINGE[art].waffe?.weite ?? 0, d = Math.hypot(ex - px, ey - py);
         if (d < weit - 0.6 && !zombies.istNah(ex, ey, 0.9)) {
-          const amAuto = autos.naheWagen(ex, ey, ez, 2.2);
-          effekte.einschlag(ex, ey, ez, von, art === 'gewehr' ? 1.4 : 1, amAuto);
-          if (!amAuto) lochAnWand(px, py, ex, ey, ez, art === 'gewehr' ? 1.3 : art === 'schrot' ? 0.7 : 1);
+          const amAuto = autos.naheWagen(ex, ey, ez, 2.2), stoff = amAuto ? 'metall' : stoffBei(ex, ey, ez);
+          effekte.einschlag(ex, ey, ez, von, art === 'gewehr' ? 1.4 : 1, stoff);
+          if (stoff === 'stein') lochAnWand(px, py, ex, ey, ez, art === 'gewehr' ? 1.3 : art === 'schrot' ? 0.7 : 1);
+          else if (moebelLoch) effekte.loch(...moebelLoch, (art === 'gewehr' ? 1.3 : art === 'schrot' ? 0.7 : 1) * 0.7);
+          if (amAuto) autos.einschuss(von, [ex, ey, ez], effekte.lochMaterial(), art === 'gewehr' ? 1.3 : art === 'schrot' ? 0.7 : 1);
         } }
       if (art === 'schrot') {
         // Garbe sichtbar machen: weitere Spuren im Streukegel (rein optisch, der Server rechnet die Kugeln selbst)
@@ -611,6 +660,7 @@ function kameraSetzen(dt: number, zielen: boolean, ix: number, iy: number, iz: n
   kamera.updateProjectionMatrix();
 }
 
+let schattenTakt = 0;
 function schattenFolgen() {
   const z = ich.z;
   sonne.target.position.set(ich.x, z, -ich.y);
@@ -636,7 +686,7 @@ function kameraFreiAnwenden() {
 const fern: { absicht: Partial<Eingabe_> | null } = { absicht: null };
 Object.assign(window, {
   spiel: {
-    ich, blick, stadt, kamera, szene, THREE, welt, figur, sitzung, andere, zombies, haeuser, moebel, autos, lochAnWand, explosionen, stimmung, feuertonnen,
+    ich, blick, stadt, kamera, szene, THREE, welt, figur, sitzung, andere, zombies, haeuser, moebel, autos, lochAnWand, explosionen, stimmung, feuertonnen, klang,
     horde: (n: number, rMin?: number, rMax?: number) => sitzung instanceof OfflineSitzung ? sitzung.raum.horde.herholen(ich.x, ich.y, n, rMin, rMax) : 0,
     setzen: (x: number, y: number, gier?: number, neig?: number) => {
       ich.x = x; ich.y = y; ich.z = weltHoehe(x, y); ich.vx = ich.vy = 0;
@@ -677,6 +727,7 @@ function luftHinweis() {
   if (text !== luftText) { luftText = text; luftEl.textContent = text; luftEl.style.display = text ? 'block' : 'none'; }
 }
 let zieltGerade = false;
+const fadenkreuz = el('fadenkreuz');
 let rest = 0;
 const vorher = { x: ich.x, y: ich.y, z: ich.z, kurs: 0 };
 /** Fadenkreuz-Strahl der Kamera als Höhe über den Füßen an der Figur und Steigung je m waagerecht (für Kopftreffer auf dem Server) */
@@ -733,7 +784,7 @@ function hudZeichnen(dt: number) {
   const tasteE = eingabe.geraet === 'pad' ? 'X' : eingabe.geraet === 'touch' ? 'Nutzen' : 'E';
   if (imAuto) {
     const touch = eingabe.geraet === 'touch';
-    anz.hinweis.innerHTML = `<kbd>${tasteE}</kbd>aussteigen` + (ich.platz === 0 ? (touch ? ' · Stick: Gas und Lenken · Feuer: hupen' : ' · W/S Gas/Bremse · A/D lenken · Shift schneller · Maus links hupt') : ' · als Mitfahrer zielen und schießen');
+    anz.hinweis.innerHTML = `<kbd>${tasteE}</kbd>aussteigen` + (ich.platz === 0 ? (touch ? ` · Stick: Gas und Lenken · ${feuerKnopf?.textContent ?? 'Feuer'}: hupen` : ' · W/S Gas/Bremse · A/D lenken · Shift schneller · Maus links hupt') : ' · als Mitfahrer zielen und schießen');
     anz.hinweis.style.display = 'block';
   } else if (an && an.platz >= 0 && (!d || an.d < 2.8)) {
     anz.hinweis.innerHTML = `<kbd>${tasteE}</kbd>${an.platz === 0 ? 'Auto fahren' : 'einsteigen (Mitfahrer)'}`;
@@ -762,6 +813,7 @@ function hudZeichnen(dt: number) {
     if (fortschritt.rest <= 0) fortschritt = null;
   } else anz.balken.style.display = 'none';
   if (meldungZeit > 0) { meldungZeit -= dt; if (meldungZeit <= 0) anz.meldung.style.opacity = '0'; }
+  for (const s of zombies.neueSchreie(ich.x, ich.y, 60)) klang.schrei(s.d, pan(s.x, s.y)); // Schreier entdeckt jemanden (13.12.)
   stoehnZeit -= dt;
   if (stoehnZeit <= 0) {
     stoehnZeit = 0.8 + Math.random() * 1.6;
@@ -854,10 +906,17 @@ function bild(dt: number) {
   rasen.zeit(performance.now() / 1000);
   BODEN_NASS.value = Math.min(1, stadt.nacht.value * 1.2);
   KISTEN_HELL.value = 0.06 + 0.39 * (1 - stadt.nacht.value);
+  // 13.12.: Handy nachts Schattenkarte nur jedes zweite Bild – Mondschatten (Licht 0,22) sieht man kaum, der Schattenpass kostete
+  // am Markt nachts 0,64 Mio. Dreiecke je Bild. Karte und Schattenmatrix entstehen gemeinsam, bleiben also zueinander passend.
+  if (HANDY && stadt.nacht.value > 0.75) { renderer.shadowMap.autoUpdate = false; if ((schattenTakt = (schattenTakt + 1) % 2) === 0) renderer.shadowMap.needsUpdate = true; }
+  else renderer.shadowMap.autoUpdate = true;
   stimmung.nacht = stadt.nacht.value; stimmung.nebel = 0.65; stimmung.aktualisieren(dt, kamera);
   explosionen.helligkeit = 1 - 0.78 * stadt.nacht.value;
   explosionen.aktualisieren(dt);
   figur.zielen(zieltGerade);
+  // Reflexvisier (13.12.): beim Zielen mit einer Schusswaffe roter Punkt im Ring (Schrot weiter Ring = Streuung, Gewehr mit Strichen)
+  { const fa = inv && inv.hand === 1 && inv.fern ? inv.fern : null, v = zieltGerade && fa ? (fa === 'schrot' ? 'visier schrot' : fa === 'gewehr' ? 'visier gewehr' : 'visier') : '';
+    if (fadenkreuz.className !== v) fadenkreuz.className = v; }
   hudZeichnen(dt);
   // tot oder gerettet: einem lebenden Teammitglied zuschauen (sonst irgendwem)
   const weg = rundebild && (binRaus || meinLeben <= 0);

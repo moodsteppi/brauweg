@@ -26,6 +26,9 @@ interface Figur {
   quetschX?: number;
   /** nur auf PC (Handy = einfache Grafik) */
   nurPc?: boolean;
+  /** Türloch (m, nach dem Einpassen): Dreiecke mittig quer zur Bildseite (|z| < breit/2) unterhalb `hoch` über der Unterkante
+   *  entfernen – für Portale, hinter denen eine begehbare Tür liegt (Türblatt des Modells stand sonst geschlossen davor) */
+  tuerLoch?: { breit: number; hoch: number };
   /** Laubenform: Krone ab Höhenanteil `ab` gestreckt (beginnt bei `neu`), unten um `weit` ausgestellt, oben spitz */
   laterne?: { ab: number; neu: number; weit: number };
 }
@@ -49,9 +52,11 @@ const FIGUREN: Figur[] = [
   // Breite 16,93 m, Traufe 16,09 m und First 19,29 m über Boden 11,47); Relief 15,4 m breit, 2,6 m hoch, knapp vor dem Giebelfeld;
   // Tripo-Modell liegt längs z mit der Bildseite nach x, daher Drehung -1,157 (x → Giebelnormale) und Tiefe auf 0,7 m gequetscht
   { datei: 'aularelief', x: 58.35, y: 618.04, sockel: 11.47 + 16.09 + 0.12, absolut: true, breit: 13.6, hoch: 2.65, quetschX: 0.2, drehung: -1.157, ton: [2.0, 1.95, 1.8] },
-  // Junkernschänke (Foto junkernschaenke.jpg): Steinportal am fernen Ende der Langseite (u = 21,3 m, LoD2 DENILD5500003Aca),
-  // Tripo-Modell längs z mit der Bildseite nach x → Drehung 0,275 (x → Wandnormale 0,96/0,27), Tiefe gequetscht
-  { datei: 'junkernportal', x: -30.94, y: 605.89, sockel: -0.05, hoch: 3.4, quetschX: 0.4, drehung: 0.275 },
+  // Junkernschänke (Foto junkernschaenke.jpg): Steinportal auf der kurzen Südseite an der Barfüßerstraße (13.12. umgezogen: die
+  // Portalseite im Foto trägt das Straßenschild „Barfüßerstr.“ und ist die kurze; vorher am fernen Ende der Langseite an der Jüdenstraße),
+  // im Bogen am fernen Ende von der Ecke (1,73 m vom Westende, LoD2 DENILD5500003Aca Südwand (-35,0/581,6)–(-25,3/585,3), Normale 0,36/-0,93),
+  // Mitte 0,24 m vor der Wand (Rückseite sonst 7 cm in der Gaststube), Türblatt ausgeschnitten (dahinter die begehbare Tür); Tripo-Modell längs z mit der Bildseite nach x → Drehung atan2(-0,93; 0,36) = -1,204, Tiefe gequetscht
+  { datei: 'junkernportal', x: -33.3, y: 581.99, sockel: -0.05, hoch: 3.4, quetschX: 0.4, drehung: -1.204, tuerLoch: { breit: 1.34, hoch: 2.17 } },
   // geschnitzte, bunt gefasste Figuren in den Nischen des Eckerkers (1. OG), Lage aus dem Feldraster des Fachwerk-Shaders
   // (Felder mit fi mod 4 = 0/3 im Schmuckbereich, Erkerplatte 0,4 m vor der Wand); Füße über Nischensockel = Boden 10,4 + 4,79
   // 12.12.: Foto (runde16/jk_fig_foto.jpg) – Figuren stehen klein auf den bunten Pilastern neben den Tafeln, nicht mitten in den Feldern:
@@ -99,15 +104,35 @@ function laterneFormen(wurzel: THREE.Object3D, box: THREE.Box3, l: { ab: number;
   });
 }
 
-function setzen(szene: THREE.Scene, hoehe: (x: number, y: number) => number, f: Figur): void {
-  // Tripo-Export ist meshopt-gepackt (EXT_meshopt_compression)
-  new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`modelle/${f.datei}.glb`).then((g) => {
+/** Türloch ins Modell schneiden (13.12., Junkernschänke): Box in Modellkoordinaten, sk/sy = spätere Skalierung (z bzw. y) */
+function tuerLochSchneiden(m: THREE.Object3D, box: THREE.Box3, loch: { breit: number; hoch: number }, sk: number, sy: number): void {
+  const cz = (box.min.z + box.max.z) / 2, hz = loch.breit / 2 / sk, yo = box.min.y + loch.hoch / sy;
+  m.updateMatrixWorld(true);
+  const v = new THREE.Vector3();
+  m.traverse((o) => {
+    const me = o as THREE.Mesh; if (!me.isMesh) return;
+    const geo = me.geometry as THREE.BufferGeometry, pos = geo.getAttribute('position');
+    const M = me.matrixWorld;
+    const drin = (i: number) => { v.fromBufferAttribute(pos, i).applyMatrix4(M); return Math.abs(v.z - cz) < hz && v.y < yo; };
+    const idx = geo.index ? Array.from(geo.index.array) : [...Array(pos.count).keys()];
+    const neu: number[] = [];
+    for (let k = 0; k + 2 < idx.length; k += 3) if (!(drin(idx[k]) && drin(idx[k + 1]) && drin(idx[k + 2]))) neu.push(idx[k], idx[k + 1], idx[k + 2]);
+    geo.setIndex(neu);
+  });
+}
+
+function setzen(szene: THREE.Scene, hoehe: (x: number, y: number) => number, f: Figur, handy = false): void {
+  // Tripo-Export ist meshopt-gepackt (EXT_meshopt_compression); Handy nimmt die vereinfachte Fassung (werkzeug/figuren_handy.mjs,
+  // ~30 % der Dreiecke, 13.12.), fehlt sie, das volle Modell
+  const lader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  (handy ? lader.loadAsync(`modelle/${f.datei}_handy.glb`).catch(() => lader.loadAsync(`modelle/${f.datei}.glb`)) : lader.loadAsync(`modelle/${f.datei}.glb`)).then((g) => {
     const m = g.scene;
     let box = new THREE.Box3().setFromObject(m);
     const sk = f.breit ? f.breit / Math.max(box.max.x - box.min.x, box.max.z - box.min.z) : (f.hoch ?? 1) / (box.max.y - box.min.y);
     // Breite und Höhe beide gegeben: Höhe getrennt einpassen (Giebelrelief)
     const sy = f.breit && f.hoch ? f.hoch / (box.max.y - box.min.y) : sk * (f.stauch ?? 1);
     if (f.laterne) laterneFormen(m, box, f.laterne);
+    if (f.tuerLoch) tuerLochSchneiden(m, box, f.tuerLoch, sk, f.breit && f.hoch ? f.hoch / (box.max.y - box.min.y) : sk * (f.stauch ?? 1));
     m.scale.set((f.gespiegelt ? -sk : sk) * (f.quetschX ?? 1), sy, sk);
     const halter = new THREE.Group();
     halter.add(m);
@@ -127,5 +152,5 @@ function setzen(szene: THREE.Scene, hoehe: (x: number, y: number) => number, f: 
 }
 
 export function gaenseliesel(szene: THREE.Scene, hoehe: (x: number, y: number) => number, handy = false): void {
-  for (const f of FIGUREN) if (!(handy && f.nurPc)) setzen(szene, hoehe, f);
+  for (const f of FIGUREN) if (!(handy && f.nurPc)) setzen(szene, hoehe, f, handy);
 }

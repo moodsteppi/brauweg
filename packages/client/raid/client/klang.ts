@@ -88,6 +88,18 @@ export const klang = {
   kopf(pan: number) { const a = ausgang(0.5, pan); if (a) { ton(a, 0.07, 1500, 1300, 'triangle', 0.35); ton(a, 0.12, 2100, 1900, 'sine', 0.25); } },
   treffer(zombie: boolean, abstand: number, pan: number) { const a = ausgang(nachAbstand(abstand, 30) * 0.6, pan); if (a) { knall(a, 0.08, zombie ? 500 : 800, 4); ton(a, 0.06, 220, 90, 'triangle', 0.3); } },
   biss() { const a = ausgang(0.8); if (a) { knall(a, 0.18, 700, 6); ton(a, 0.35, 140, 70, 'sawtooth', 0.15); } },
+  /** Schreier entdeckt jemanden (13.12.): hoher, rauer Schrei, der abfällt – weit zu hören */
+  schrei(abstand: number, pan: number) {
+    const a = ausgang(nachAbstand(abstand, 60) * 0.7, pan); if (!a) return;
+    const c = ctx!, t = c.currentTime, f = 520 + Math.random() * 120;
+    for (const [typ, m, v] of [['sawtooth', 1, 0.5], ['square', 1.51, 0.18]] as const) {
+      const o = c.createOscillator(); o.type = typ; o.frequency.setValueAtTime(f * m * 0.8, t); o.frequency.linearRampToValueAtTime(f * m, t + 0.15); o.frequency.exponentialRampToValueAtTime(f * m * 0.55, t + 1.3);
+      const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1400; bp.Q.value = 1.2;
+      const g = c.createGain(); g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(v, t + 0.08); g.gain.exponentialRampToValueAtTime(0.001, t + 1.4);
+      o.connect(bp).connect(g).connect(a); o.start(t); o.stop(t + 1.5);
+    }
+    knall(a, 0.5, 2200, 0.8, 0.4);
+  },
   stoehnen(abstand: number, pan: number) {
     const a = ausgang(nachAbstand(abstand, 28) * 0.45, pan); if (!a) return;
     const f = 70 + Math.random() * 50;

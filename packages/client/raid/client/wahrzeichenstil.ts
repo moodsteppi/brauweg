@@ -83,6 +83,25 @@ vec3 ziegel(vec2 w, float s) {
   c *= 0.82 + 0.3 * rauschen(w * 0.18 + s);
   return mix(c, vec3(0.24, 0.23, 0.17), 0.4 * smoothstep(0.6, 0.9, rauschen(w * 0.7 + s * 3.0)));
 }
+// Hohlpfannen (13.12., Foto Junkernschänke-Dach): S-förmig gewölbte Pfannen in geraden Spalten, Reihen ~33 cm; die Wölbung gibt
+// quer helle Kuppen und dunkle Mulden, unter der welligen Kante der Reihe darüber liegt ein Schattenband
+vec3 hohlpfanne(vec2 w, float s) {
+  // 13.12. 07:35 (jk_hohlpfanne_v2 wirkte wie ein Raster): Reihen leicht versetzt, Unterkante je Pfanne etwas verschieden hoch,
+  // einzelne dunklere oder hellere Pfannen und großflächige Farbdrift wie im Foto
+  float zh = 0.33, zeile = floor(w.y / zh);
+  float xu = w.x / 0.21 + 0.18 * (h21(vec2(zeile, s + 4.0)) - 0.5), fx = fract(xu);
+  vec2 id = vec2(floor(xu), zeile);
+  float fy = fract(w.y / zh) + 0.05 * (h21(id + 9.0) - 0.5);
+  vec3 c = mix(vec3(0.47, 0.18, 0.11), vec3(0.66, 0.31, 0.19), h21(id + s)) * (0.88 + 0.16 * h21(id + 5.0));
+  float ausr = h21(id + 13.0);
+  c *= ausr < 0.06 ? 0.68 : ausr > 0.96 ? 1.18 : 1.0;
+  c *= 0.9 + 0.2 * rauschen(w * 0.05 + s * 2.0);
+  c *= 0.74 + 0.32 * sin(fx * 6.2832 + 0.6);
+  float kante = 0.9 + 0.05 * sin(fx * 6.2832 + 0.6);
+  c *= 1.0 - 0.5 * smoothstep(kante - 0.1, kante, fy) + 0.15 * (1.0 - smoothstep(0.0, 0.06, fy));
+  c *= 0.82 + 0.3 * rauschen(w * 0.18 + s);
+  return mix(c, vec3(0.24, 0.23, 0.17), 0.35 * smoothstep(0.6, 0.9, rauschen(w * 0.7 + s * 3.0)));
+}
 vec3 schiefer(vec2 w, float s) {
   float zh = 0.19, zeile = floor(w.y / zh), fy = fract(w.y / zh);
   float xu = w.x / 0.22 + 0.5 * mod(zeile, 2.0), fx = fract(xu);
@@ -199,6 +218,11 @@ export const WAHRZEICHEN_STIL = /* glsl */ `
     vec3 stein = sandstein(w, s, 1.0);
     // 12.12.: vorab statt 32 eingesetzter Aufrufe (FXC rollt jede Funktion aus – Übersetzungszeit); sandstein ist linear in „hell“
     vec3 stein14 = sandstein(w * 1.4, s, 1.0), stein13 = sandstein(w * 1.3, s, 1.0), stein12 = sandstein(w * 1.2, s, 1.0);
+    // 13.12.: auf der weißen Jacobi-Wand (29) sind Kanten, Sockel und Fenstergewände heller rosa Sandstein wie die Westfront (53),
+    // vorher dunkler Rotsandstein – das Westfenster wirkte dunkel gerahmt (Foto jacobi.jpg: breiter rosa Rahmen)
+    vec3 rosa = mix(stein, vec3(0.78, 0.42, 0.42), 0.82) * 0.98;
+    // (nicht als „if (art == …)“ am Zeilenanfang schreiben: wahrzeichenStil() hält solche Zeilen für Zweigköpfe und zerlegt danach)
+    stein13 = art == 29.0 ? rosa * (0.97 + 0.06 * h21(floor(w / 0.45) + s)) : stein13;
     bool russ = art == 63.0; if (russ) art = 28.0; // verrußter Rotsandstein (Jacobi-Turm, Foto jacobi.jpg: fast schwarzbraun, fleckig)
     bool frisch = art == 62.0; if (frisch) art = 53.0; // rosa Sandstein ohne Spritzwasserstreifen (Rathaustreppe)
     bool wand = art < 18.5 || art == 21.0 || art == 24.0 || art == 28.0 || art == 29.0 || art == 53.0 || art == 54.0 || art == 59.0;
@@ -256,7 +280,7 @@ export const WAHRZEICHEN_STIL = /* glsl */ `
       farbe = vec3(0.74, 0.55, 0.34) * (0.94 + 0.08 * rauschen(vec2(u * 3.0, v * 3.0)));
       if (abs(fract(u / 1.1) - 0.5) > 0.48) farbe *= 0.85; rau = 0.9;
     } else if (art == 73.0) { farbe = vec3(0.72, 0.03, 0.05); rau = 0.35; // Signalrot (DB-Schild Bahnhof, Foto)
-    } else if (art == 72.0) { farbe = ziegel(w, s) * vec3(1.04, 0.6, 0.62); rau = 0.7; // rotbraun (Junkernschänke, Foto gemessen)
+    } else if (art == 72.0) { farbe = hohlpfanne(w, s) * vec3(1.04, 0.6, 0.62); rau = 0.7; // rotbraun (Junkernschänke, Foto gemessen)
     } else if (art == 70.0) { farbe = ziegel(w, s) * vec3(0.72, 0.56, 0.54); rau = 0.8; // dunkel braunrot, verwittert (Brauweg 23, Foto)
     } else if (art == 20.0) { farbe = schiefer(w, s); rau = 0.5;
     } else if (art == 21.0) { farbe = sandstein(w * vec2(0.8, 1.2), s, 1.08); rau = 0.85;
@@ -330,8 +354,8 @@ export const WAHRZEICHEN_STIL = /* glsl */ `
       // weißer Kalkputz mit Sandstein-Kanten und Sockel (Kirchenschiff)
       farbe = vec3(0.86, 0.83, 0.78) * (0.93 + 0.09 * rauschen(w * 1.7) + 0.03 * rauschen(w * 13.0));
       farbe *= 1.0 - 0.12 * smoothstep(2.5, 0.0, v); // Spritzwasser unten
-      if (L > 2.5 && (u < 0.42 || u > L - 0.42)) farbe = (stein * (0.95));
-      if (v < 0.95) farbe = (stein * (0.85)) * (v > 0.82 ? 1.2 : 1.0);
+      if (L > 2.5 && (u < 0.42 || u > L - 0.42)) farbe = (rosa * (0.95));
+      if (v < 0.95) farbe = ((L > 2.5 ? rosa : stein) * (0.85)) * (v > 0.82 ? 1.2 : 1.0); // kleine Teile (Poller-Ring, Rathaus-Stäbe) wie vorher
       rau = 0.9;
     } else if (art == 30.0) {
       // Kupfer mit Patina, Stehfalze
@@ -365,7 +389,8 @@ export const WAHRZEICHEN_STIL = /* glsl */ `
       bool ecke1 = deko && st > 0.5 && st < 1.5;
       bool mittelPfosten = (m4 < 0.5 && fu < fw * 0.5) || (m4 > 2.5 && fu >= fw * 0.5);
       // 12.12. Nacht: Erdgeschoss-Fenster im Foto erhöht (Brüstung ~1,2 m, wie innen in der Gaststube 1,32 m), vorher ab 0,75 m wie Ladenfenster
-      float f0 = st < 0.5 ? 1.2 : 0.95, f1 = hS - (st < 0.5 ? 0.5 : 0.42);
+      // 13.12. (Foto junkernschaenke.jpg): im 2. OG kurze Fenster über hoher Brüstung mit Streben (Brüstung ~ halbe Geschosshöhe)
+      float f0 = st < 0.5 ? 1.2 : st < 1.5 ? 0.95 : 1.5, f1 = hS - (st < 0.5 ? 0.5 : 0.42);
       if (ecke1 && sv > f0 - 0.08 && sv < f1 + 0.05 && mittelPfosten && (fu < pf || fu > fw - pf)) staender = false;
       farbe = gefach; rau = 0.85;
       bool riegel = abs(sv - (f0 - 0.05)) < 0.07 || abs(sv - (f1 + 0.05)) < 0.07;
@@ -392,7 +417,7 @@ export const WAHRZEICHEN_STIL = /* glsl */ `
         if (qy > 0.0 && qy < qh && qx > 0.0 && qx < qw) {
           bool rahmen = qx < 0.07 || qx > qw - 0.07 || qy < 0.07 || qy > qh - 0.07 || abs(qx - qw * 0.5) < 0.035 || abs(qy - qh * 0.64) < 0.035;
           bool sprosse = abs(fract(qx / (qw * 0.25)) - 0.5) > 0.465 || abs(fract(qy / (qh * 0.18)) - 0.5) > 0.465;
-          if (rahmen) farbe = vec3(0.5, 0.13, 0.1);
+          if (rahmen) farbe = fKlein ? vec3(0.13, 0.33, 0.42) : vec3(0.5, 0.13, 0.1);  /* fKlein: Nachbarhaus (Foto: blaugrüne Rahmen) */
           else if (sprosse) farbe = vec3(0.86, 0.85, 0.82);
           else { farbe = mix(vec3(0.05, 0.06, 0.07), vec3(0.2, 0.24, 0.28), qy / qh); rau = 0.1; leuchten = vec3(1.0, 0.72, 0.42) * uNacht * 0.45 * step(0.5, hz); }
         } else if (riegel) farbe = holz;
@@ -481,9 +506,13 @@ export const WAHRZEICHEN_STIL = /* glsl */ `
       // 12.12. Nacht: Porträt-Medaillons nicht mehr hier gemalt – der vorkragende Stockwerksbalken verdeckte sie zur Hälfte; jetzt als
       // flache Scheiben auf der Balkenstirn über den Ständern (werkzeug/wahrzeichen.ts, junkern)
       // Erdgeschoss mit Bögen: rundbogige Tür-/Fensteröffnungen an den Bogenmitten
-      // Steinportal mit Oberlicht (Foto Barfüßerstraße): Rundbogen aus Sandstein, Fächer-Oberlicht, graugrüne Flügeltür; Mitte bei u = oben
-      if (fPortal && st < 0.5) {
-        vec2 p = vec2(u - oben, v);
+      // Steinportal mit Oberlicht (Foto Barfüßerstraße): Rundbogen aus Sandstein, Fächer-Oberlicht, graugrüne Flügeltür.
+      // 13.12.: sitzt auf der kurzen Südseite (Barfüßerstraße, Bits ARKADE, oben = Ecke) im Bogen am fernen Ende von der Ecke –
+      // dort ist auch die Tür (backen.ts); die Langseite (Jüdenstraße, Bit PORTAL) zeigt kein Portal mehr, oben steuert nur den Eckschmuck
+      float naP = max(1.0, floor(L / (L > 12.0 ? 6.8 : 3.8) + 0.5));
+      float portalU = fArkade ? (oben < L * 0.5 ? L - 0.5 * L / naP : 0.5 * L / naP) : -99.0;
+      if (portalU > -50.0 && st < 0.5) {
+        vec2 p = vec2(u - portalU, v);
         float bw = 0.85, kz = 2.25;
         float d = p.y < kz ? max(abs(p.x) - bw, -p.y) : length(p - vec2(0.0, kz)) - bw;
         if (d < 0.0) {
@@ -509,16 +538,7 @@ export const WAHRZEICHEN_STIL = /* glsl */ `
         }
       }
       fPortal = false;
-      if (fArkade && st < 0.5) {
-        float sp = L / na, iu = floor(u / sp);
-        vec2 p = vec2(u - (iu + 0.5) * sp, v);
-        // Foto Barfüßerstraße: nur ein Rundbogen (die Tür, backen.ts nimmt die Bogenmitte nächst der Wandmitte), sonst rote Wand mit Fenstern
-        if (abs(iu - floor((na - 1.0) * 0.5)) > 0.5) p.y = 99.0;
-        float bw = 0.92, kz = 2.6 - bw;
-        float d = p.y < kz ? max(abs(p.x) - bw, -p.y) : length(p - vec2(0.0, kz)) - bw;
-        if (d < 0.0) { farbe = mix(vec3(0.05, 0.05, 0.06), vec3(0.16, 0.15, 0.14), p.y / 2.6); if (abs(p.x) < 0.04 || abs(p.y - 1.9) < 0.04) farbe = vec3(0.32, 0.2, 0.12); rau = 0.2; }
-        else if (d < 0.22) farbe = (stein * (1.15)) * (d < 0.03 ? 0.6 : 1.0);
-      }
+      // (13.12.: der einzelne Rundbogen der Südseite ist jetzt das Steinportal oben, kein zweiter Bogen mehr)
     } else if (art == 32.0) {
       farbe = vec3(0.225, 0.056, 0.058) * (0.8 + 0.3 * rauschen(vec2(u * 0.5, v * 8.0))); rau = 0.8; // wie Fachwerkbalken (11.12.)
     } else if (art == 33.0) {
@@ -681,7 +701,7 @@ export const WAHRZEICHEN_STIL = /* glsl */ `
         // rechteckige Fenster mit weißem Sprossenraster (4 × 5, Kämpfer), darüber glatte Wand; Pavillons und Halle unten
         // ebenfalls Rechteckfenster, Rundbögen nur in der Fensterreihe oben an der Halle. Vorher überall Rundbogen und braune Türen.
         bool fluegel = tuer && traufe > 6.0;
-        if (v < gurt - 0.2) { b = fluegel ? min(sp - 1.6, 1.7) : tuer ? 1.9 : 1.3; f0 = fluegel ? 0.95 : tuer ? 0.05 : 1.05; f1 = fluegel ? gurt - 0.1 : nische ? gurt - 1.45 : gurt - 0.55; reihe = 1.0; }
+        if (v < gurt - 0.2) { b = fluegel ? min(sp - 2.2, 1.3) : tuer ? 1.9 : 1.3; f0 = fluegel ? 0.95 : tuer ? 0.05 : 1.05; f1 = fluegel ? gurt - 0.1 : nische ? gurt - 1.45 : gurt - 0.55; reihe = 1.0; } // 13.12.: Flügelfenster schmaler, mehr Wand (bahnhof_front_nah.jpg: drei Scheiben breit)
         else if (halle && v > sohle - 0.6) { b = min(sp - 1.1, 2.3); f0 = sohle; f1 = traufe - 1.45; reihe = 3.0; }
         else if (!halle && !fluegel && v > gurt + 0.3 && v < traufe - 1.05) { b = 1.2; f0 = sohle; f1 = traufe - 1.6; reihe = 2.0; }
         if (hfront && reihe > 2.5) {
@@ -705,7 +725,7 @@ export const WAHRZEICHEN_STIL = /* glsl */ `
             } else if (reihe > 2.5) rahmen = rahmen || abs(abs(p.x) - r / 3.0) < 0.05 || abs(fract(p.y / 0.9) - 0.5) > 0.47;
             else if (bogen) rahmen = rahmen || (p.y < kz && abs(fract(p.y / (kz / 3.0)) - 0.5) > 0.475);
             else {
-              float nc = fluegel ? 4.0 : 2.0, nr = fluegel ? 5.0 : 3.0, kae = H * 0.72;
+              float nc = fluegel ? 3.0 : 2.0, nr = fluegel ? 5.0 : 3.0, kae = H * 0.72;
               rahmen = abs(abs(p.x) - r) < 0.08 || p.y < 0.08 || p.y > H - 0.08 || abs(p.y - kae) < 0.06
                 || abs(fract((p.x + r) / (b / nc)) - 0.5) > 0.5 - 0.022 * nc / b
                 || (p.y < kae ? abs(fract(p.y / (kae / (nr - 1.0))) - 0.5) > 0.5 - 0.02 * (nr - 1.0) / kae : false);
@@ -994,9 +1014,9 @@ export const WAHRZEICHEN_STIL = /* glsl */ `
       float bl = rauschen(w * 9.0) * 0.6 + rauschen(w * 23.0) * 0.4;
       farbe = mix(vec3(0.05, 0.12, 0.04), vec3(0.16, 0.3, 0.09), bl) * (0.85 + 0.25 * rauschen(w * 2.0)); rau = 0.95;
     } else {
-      // Uhrturm: Schiefer mit Zifferblatt (Mitte bei Höhe sohle)
-      farbe = schiefer(w, s); rau = 0.5;
-      vec2 p = vec2(u - L * 0.5, v - sohle); float r = length(p), R = min(L * 0.36, 0.62);
+      // Uhrturm: Schiefer mit Zifferblatt (Mitte bei Höhe sohle); schmale Auslegeruhr (L < 1): glattes dunkles Metallgehäuse
+      farbe = L < 1.0 ? vec3(0.13, 0.14, 0.15) * (0.9 + 0.15 * rauschen(w * 3.0)) : schiefer(w, s); rau = L < 1.0 ? 0.4 : 0.5;
+      vec2 p = vec2(u - L * 0.5, v - sohle); float r = length(p), R = min(L * (L < 1.0 ? 0.45 : 0.36), 0.62);  /* schmale Auslegeruhr-Blätter fast randvoll */
       if (r < R) {
         farbe = vec3(0.86, 0.84, 0.78); rau = 0.4;
         if (r > R - 0.05) farbe = vec3(0.7, 0.55, 0.22);
@@ -1016,22 +1036,23 @@ export const WAHRZEICHEN_STIL = /* glsl */ `
     // Lanzettfenster mit Maßwerk (Schiff, Chor, Westgiebel)
     if (fLanz && L > 2.4) {
       float b = min(L * 0.38, 2.5), hgt = oben - sohle;
+      b = hgt < 3.0 ? min(b, 0.95) : b; // 13.12.: kleine Fenster (Jacobi-Halbgiebel, Foto) schmal und einbahnig
       vec2 p = vec2(u - L * 0.5, v - sohle);
       // Kaffgesims unter den Fenstern
-      if (p.y > -0.62 && p.y < -0.34) farbe = (stein * (1.15)) * (p.y < -0.56 ? 0.6 : 1.0);
-      if (abs(p.x) < b * 0.5 + 0.22 && p.y > -0.3 && p.y < 0.0) farbe = (stein * (1.12)) * (p.y < -0.25 ? 0.65 : 1.0);
+      if (p.y > -0.62 && p.y < -0.34) farbe = ((art == 29.0 ? rosa : stein) * (1.15)) * (p.y < -0.56 ? 0.6 : 1.0);
+      if (abs(p.x) < b * 0.5 + 0.22 && p.y > -0.3 && p.y < 0.0) farbe = ((art == 29.0 ? rosa : stein) * (1.12)) * (p.y < -0.25 ? 0.65 : 1.0);
       float d = spitz(p, b, hgt);
       if (d < 0.0) {
-        float n = b > 1.9 ? 3.0 : 2.0, lw = b / n;
+        float n = b > 1.9 ? 3.0 : b < 1.0 ? 1.0 : 2.0, lw = b / n;
         float lx = (p.x + b * 0.5) / lw, li = floor(lx), lf = fract(lx) * lw;
         float k = kaempfer(b, hgt);
         float lichtD = spitz(vec2(lf - lw * 0.5, p.y), lw - 0.12, k + lw * 0.45);
         // 12.12. (Foto jacobi.jpg: Westfenster mit kräftigen rosa Pfosten): große Fenster mit breiteren Pfosten
         float pb = b > 1.9 ? 0.1 : 0.06;
-        bool pfosten = (lf < pb && li > 0.5) || (lw - lf < pb && li < n - 0.5);
+        bool pfosten = n > 1.5 && ((lf < pb && li > 0.5) || (lw - lf < pb && li < n - 0.5));
         vec3 glas = bleiglas(p, hgt, s);
         if (p.y < k + lw * 0.45 - 0.05 && lichtD < 0.0 && !pfosten) { farbe = glas; rau = 0.12; }
-        else if (p.y < k - 0.2 && pfosten) { farbe = (stein * (1.18)) * (lf < 0.025 || lw - lf < 0.025 ? 0.8 : 1.0); }
+        else if (p.y < k - 0.2 && pfosten) { farbe = ((art == 29.0 ? rosa : stein) * (1.18)) * (lf < 0.025 || lw - lf < 0.025 ? 0.8 : 1.0); }
         else {
           // Maßwerkzone: Kreis mit Dreipass
           vec2 m = vec2(0.0, k + (hgt - k) * 0.42);
@@ -1040,7 +1061,7 @@ export const WAHRZEICHEN_STIL = /* glsl */ `
           for (int i = 0; i < 3; i++) { float a = 1.5708 + float(i) * 2.0944; pass = min(pass, length(p - m - vec2(cos(a), sin(a)) * rr * 0.42) - rr * 0.44); }
           bool offen = (dm < rr - 0.07 && pass < 0.0);
           if (offen) { farbe = glas; rau = 0.12; }
-          else farbe = (stein * (1.08)) * (abs(dm - rr) < 0.05 ? 0.7 : 1.0);
+          else farbe = ((art == 29.0 ? rosa : stein) * (1.08)) * (abs(dm - rr) < 0.05 ? 0.7 : 1.0);
         }
       } else if (d < (b > 1.9 ? 0.46 : 0.22)) {
         // Gewände: bei großen Fenstern zweifach gestuft und breiter (Foto: breiter rosa Rahmen ums Westfenster statt dunkler Kante)
@@ -1193,7 +1214,7 @@ export const WAHRZEICHEN_STIL = /* glsl */ `
         }
       }
     }
-    if (russ) farbe *= vec3(0.58, 0.52, 0.52) * (0.8 + 0.4 * rauschen(vec2(u * 0.5, v * 0.25) + s * 9.0));
+    if (russ) farbe *= vec3(0.76, 0.68, 0.85) /* 13.12.: Foto-Median Turm 56/48/51 (violettgrau), vorher 42/37/30 braun und dunkler */ * (0.8 + 0.4 * rauschen(vec2(u * 0.5, v * 0.25) + s * 9.0));
     // Laternen und Galeriebrüstung: offen (dunkel) mit Pfosten bzw. Stäben
     if (fLat && v > sohle && v < oben) {
       if (oben - sohle < 1.2) {

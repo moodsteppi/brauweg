@@ -27,7 +27,9 @@ export interface Eingabe extends Absicht {
 export type AnServer =
   /** gruppe: Kennung der Broweg-Gruppe (Lobby) – alle mit derselben Kennung kommen ins selbe Team (12.12.) */
   | { t: 'hallo'; name: string; skin: string; modus: Modus; gruppe?: string }
-  | { t: 'ein'; e: Eingabe[] };
+  | { t: 'ein'; e: Eingabe[] }
+  /** nur lokale Proben (Server mit GR_PROBE=1): Figur an einen Punkt setzen */
+  | { t: 'probe'; x: number; y: number };
 
 /** Spieler im Schnappschuss: id, x, y, z, blick, vx, vy, vz, zustand-bits, leben.
  *  Bits: 1 am Boden, 2 zielt, 4 heilt, 8 lädt nach, 16 tot; Waffe in der Hand = bits >> 8 (Art-Nr.) */
