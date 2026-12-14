@@ -1,10 +1,8 @@
 /**
- * BroLegends: Fähigkeitenkarte und Händler (Tom, 08.12.2026: „ein cleaner, magischer Shop … Fantasy … nicht so
+ * BroLegends: der Händler (Tom, 08.12.2026: „ein cleaner, magischer Shop … Fantasy … nicht so
  * plain Graphic User Interfaces, sondern thematisch zum Spiel, so wie es in BroweGGames sonst auch ist").
+ * Die Fähigkeitenkarte, die hier stand, ist in der Übersicht auf Tab aufgegangen (`Uebersicht.tsx`, 14.12.2026).
  *
- * - **Fähigkeitenkarte:** die vier Plätze Q, E, F, R mit der Fähigkeit, die man im Draft gewählt hat (Tom,
- *   14.12.2026), jede mit Text, Reichweite, Abklingzeit und dem Knopf zum Ausbauen; ein leerer Platz öffnet den
- *   Draft. Darunter die Elemente: wie viele man hat und was jede Stufe bringt.
  * - **Händler** (Tom, 14.12.2026: „links eine Sidebar mit den Grundgegenständen … rechts die großen
  *   Spezial-Gegenstände"): links die Grundteile, rechts die Meisterstücke als große Karten, daneben (am Handy
  *   darunter) die Einzelansicht mit Rezept, Wirkung und Kaufen. Oben die Tasche mit sechs Plätzen und der
@@ -15,20 +13,16 @@
 
 import { useState } from 'react';
 
-import { PLATZ_NAMEN, PLATZ_TASTE, PLATZ_ULT, RANG_MAX, beschreibe, faehigkeit, rangAb, reichweiteWort } from './kern/faehigkeiten';
-import { ELEMENTE, ELEMENT_REIHE, type Element, HOECHSTENS, STUFEN, bonusText, elementVon, elementZeichen, taschenElemente, zaehle } from './kern/elemente';
+import { ELEMENTE, ELEMENT_REIHE, type Element, HOECHSTENS, bonusText, elementZeichen, zaehle } from './kern/elemente';
 import { GEGENSTAENDE, type Gegenstand, MEISTER_MAX, POSTEN, POSTEN_WOZU, VERKAUF_ANTEIL, WERT_INFO, WERT_REIHE, gegenstandNr, gegenstandWerte, kaufPlan, taschenWerte, wertText, wirdZu } from './kern/laden';
 import { BAU } from './kern/bot';
 import type { Held } from './kern/welt';
 import { klang } from './klang';
-import { Elementzaehler } from './Auswahl';
 import { Siegel } from './Siegel';
 import { Zeichen } from './Zeichen';
-import { Zustandsmarke } from './Zustandsmarke';
 import stil from './magie.module.css';
 import ls from './laden.module.css';
 
-const ROEMISCH = ['', 'I', 'II', 'III', 'IV'] as const;
 /** 120 s als „2 min", 90 s als „90 s". */
 const abklingWort = (s: number): string => (s % 60 === 0 ? `${s / 60} min` : `${s} s`);
 const GOLD = '#ffe9a8';
@@ -60,153 +54,6 @@ export function hauptelement(kit: readonly string[]): Element | null {
 const farbeVon = (g: Gegenstand | null): string => (g?.element ? ELEMENTE[g.element].farbe : GOLD);
 
 // ---------------------------------------------------------------------------
-// Fähigkeitenkarte
-// ---------------------------------------------------------------------------
-
-const ZIELWORT = { richtung: 'Richtung', einheit: 'Gegner wählen', punkt: 'Ort wählen', sofort: 'sofort' } as const;
-const PLAETZE = [0, 1, 2, 3] as const;
-
-/** Die Elemente mit ihren Stufen: was man hat und was als Nächstes käme. Meisterstücke mit Element zählen mit. */
-function Elementtafel({ kit, tasche }: { kit: readonly string[]; tasche: readonly number[] }): React.JSX.Element {
-  const z = zaehle(kit, tasche);
-  const steine = taschenElemente(tasche);
-  return (
-    <div className={ls.elemente}>
-      {ELEMENT_REIHE.map((e) => {
-        const n = z[e];
-        const el = ELEMENTE[e];
-        return (
-          <section key={e} className={ls.element} data-da={n > 0 ? '' : undefined} style={{ '--farbe': el.farbe } as React.CSSProperties}>
-            <header>
-              <Siegel gruppe="elemente" name={e} zeichen={elementZeichen(e)} farbe={el.farbe} groesse={30} lebendig={n >= 2} matt={n === 0} />
-              <b>{el.name}</b>
-              {steine.includes(e) && <small className={ls.mitstein}>+1 Meisterstück</small>}
-              <span className={ls.anzahl}>{n} / 4</span>
-            </header>
-            <ol>
-              {STUFEN.map((s) => (
-                <li key={s} data-an={n >= s ? '' : undefined}>
-                  <i>{s}</i>
-                  <span>{bonusText(e, s)}</span>
-                </li>
-              ))}
-            </ol>
-          </section>
-        );
-      })}
-    </div>
-  );
-}
-
-/**
- * Die Fähigkeiten des Pinguins. Am Rechner als Tafel in der Mitte mit zwei Spalten, am Handy als Blatt von unten
- * mit einer — der Inhalt ist derselbe.
- */
-export function Magierkarte({ held, onLerne, onWahl, onZu, breit }: { held: Held; onLerne: (platz: number) => void; onWahl: (platz: number) => void; onZu: () => void; breit?: boolean }): React.JSX.Element {
-  return (
-    <div className={`${stil.blatt} ${stil.kit} ${breit ? stil.breit : ''}`} role="dialog" aria-label="Deine Magie">
-      <Kopf
-        titel="Deine Magie"
-        unter={held.punkte > 0 ? <b>{held.punkte === 1 ? '1 Punkt zu setzen' : `${held.punkte} Punkte zu setzen`}</b> : 'Vier Plätze, fünf Elemente'}
-        rechts={breit ? <span className={stil.tastenhilfe}>P schließt · Shift + Q/E/F/R baut aus</span> : undefined}
-        onZu={onZu}
-      />
-      <p className={stil.vorspann}>
-        <Elementzaehler kit={held.kit} tasche={held.tasche} />
-        <span>Der erste Punkt auf einen Platz öffnet die Auswahl: drei Fähigkeiten aus verschiedenen Elementen. Gleiche Elemente verstärken sich ab 2, richtig stark mit 3 und 4. Meisterstücke mit Element zählen wie eine Fähigkeit mit.</span>
-      </p>
-      <div className={stil.faehigkeiten}>
-        {PLAETZE.map((platz) => {
-          const f = faehigkeit(held, platz);
-          const rang = held.rang[platz]!;
-          const ab = rangAb(platz, rang);
-          const voll = rang >= RANG_MAX;
-          const zuFrueh = !voll && held.stufe < ab;
-          const geht = !voll && !zuFrueh && held.punkte > 0;
-          if (!f) {
-            return (
-              <article key={platz} className={stil.zeile} data-frei={geht ? '' : undefined} data-zu={zuFrueh ? '' : undefined}>
-                <span className={stil.siegel}>
-                  <b className={ls.platzbuchstabe}>{PLATZ_TASTE[platz]}</b>
-                  {geht && <i className={stil.fahne}>+</i>}
-                </span>
-                <div>
-                  <h4>
-                    {breit && <kbd>{PLATZ_TASTE[platz]}</kbd>}
-                    {platz === PLATZ_ULT ? 'Ult' : `${PLATZ_NAMEN[platz]} Fähigkeit`}
-                    <small>{zuFrueh ? `frei ab Stufe ${ab}` : 'noch nicht gewählt'}</small>
-                  </h4>
-                  <p>Drei Angebote aus verschiedenen Elementen warten — oft passt eins zu dem, was du schon hast, manchmal gibt es nur Neues.</p>
-                </div>
-                <button
-                  type="button"
-                  className={stil.tat}
-                  disabled={!geht}
-                  onClick={() => {
-                    klang.tipp();
-                    onWahl(platz);
-                  }}
-                >
-                  {geht ? 'Wählen' : zuFrueh ? `Ab Stufe ${ab}` : 'Kein Punkt'}
-                </button>
-              </article>
-            );
-          }
-          const e = elementVon(f.id);
-          const farbe = e ? ELEMENTE[e].farbe : f.farbe;
-          // Gezeigt werden die Zahlen des Rangs, den der nächste Punkt bringt — sonst die des jetzigen.
-          const zeig = Math.min(RANG_MAX, rang + (geht ? 1 : 0)) || 1;
-          return (
-            <article key={f.id} className={stil.zeile} data-mein="" data-frei={geht ? '' : undefined} style={{ '--farbe': farbe } as React.CSSProperties}>
-              <span className={ls.siegelplatz}>
-                <Siegel gruppe="faehigkeiten" name={f.id} farbe={farbe} groesse={46} />
-                <i className={stil.fahne}>{geht ? '+' : ROEMISCH[rang]}</i>
-              </span>
-              <div>
-                <h4>
-                  {breit && <kbd>{PLATZ_TASTE[platz]}</kbd>}
-                  {f.name}
-                  <small>
-                    {e ? `${ELEMENTE[e].name} · ` : ''}
-                    {platz === PLATZ_ULT ? 'Ult · ' : ''}Rang {ROEMISCH[rang]} von {ROEMISCH[RANG_MAX]}
-                  </small>
-                </h4>
-                <p>{beschreibe(f, zeig)}</p>
-                <p className={stil.werte}>
-                  <span>
-                    <Zeichen name="weite" /> {reichweiteWort(f)}
-                  </span>
-                  <span>{String(f.abkling[zeig - 1]).replace('.', ',')} s</span>
-                  <span>{ZIELWORT[f.zielart]}</span>
-                  {f.setzt.map((z) => (
-                    <Zustandsmarke key={z} z={z} />
-                  ))}
-                </p>
-              </div>
-              <button
-                type="button"
-                className={stil.tat}
-                disabled={!geht}
-                onClick={() => {
-                  klang.tipp();
-                  onLerne(platz);
-                }}
-              >
-                {geht ? `Rang ${ROEMISCH[rang + 1]}` : voll ? 'Ausgebaut' : zuFrueh ? `Ab Stufe ${ab}` : 'Kein Punkt'}
-              </button>
-            </article>
-          );
-        })}
-      </div>
-      <h3 className={stil.gruppe}>
-        Elemente <small>ab 2 gleichen ein Bonus · die Stufen 3 und 4 bringen die starken</small>
-      </h3>
-      <Elementtafel kit={held.kit} tasche={held.tasche} />
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
 // Händler
 // ---------------------------------------------------------------------------
 
@@ -229,14 +76,42 @@ interface Wahl {
   platz: number;
 }
 
-const GRUNDTEILE = GEGENSTAENDE.map((g, nr) => ({ g, nr })).filter((x) => x.g.aus.length === 0);
-const MEISTERSTUECKE = GEGENSTAENDE.map((g, nr) => ({ g, nr })).filter((x) => x.g.aus.length > 0);
+/**
+ * Das Regal geordnet (Tom, 14.12.2026: „Die Items müssen 'n bisschen organisiert sein"): Grundteile und
+ * Meisterstücke stehen nach Art — Angriff, Magie, Abwehr, Stiefel —, innerhalb der Art nach Preis.
+ * Die Art kommt vom ersten Wert eines Gegenstands.
+ */
+type Art = 'angriff' | 'magie' | 'abwehr' | 'stiefel';
+const ARTEN: readonly { art: Art; name: string }[] = [
+  { art: 'angriff', name: 'Angriff' },
+  { art: 'magie', name: 'Magie' },
+  { art: 'abwehr', name: 'Abwehr' },
+  { art: 'stiefel', name: 'Stiefel' },
+];
+const ART_VON: Record<string, Art> = {
+  angriff: 'angriff',
+  angriffstempo: 'angriff',
+  lebensraub: 'angriff',
+  zauberstaerke: 'magie',
+  faehigkeitstempo: 'magie',
+  leben: 'abwehr',
+  ruestung: 'abwehr',
+  magieresistenz: 'abwehr',
+  tempo: 'stiefel',
+};
+const artVon = (g: Gegenstand): Art => ART_VON[Object.keys(g.werte)[0] ?? ''] ?? 'abwehr';
+const geordnet = (meister: boolean): { art: Art; name: string; liste: { g: Gegenstand; nr: number }[] }[] => {
+  const alle = GEGENSTAENDE.map((g, nr) => ({ g, nr })).filter((x) => x.g.aus.length > 0 === meister);
+  return ARTEN.map((a) => ({ ...a, liste: alle.filter((x) => artVon(x.g) === a.art).sort((x, y) => x.g.preis - y.g.preis || x.nr - y.nr) })).filter((a) => a.liste.length > 0);
+};
+const GRUNDTEILE = geordnet(false);
+const MEISTERSTUECKE = geordnet(true);
 
 export function Haendler({ held, offen, onKaufe, onVerkaufe, onPosten, onZu, breit }: HaendlerProps): React.JSX.Element {
   const haupt = hauptelement(held.kit);
   const tipps = haupt ? BAU[haupt].map(gegenstandNr) : [];
   // Vorgewählt: das Nächste aus der Empfehlung, das noch nicht in der Tasche liegt — sonst das erste Meisterstück.
-  const [wahl, setWahl] = useState<Wahl>(() => ({ nr: tipps.find((nr) => !held.tasche.includes(nr)) ?? MEISTERSTUECKE[0]!.nr, platz: -1 }));
+  const [wahl, setWahl] = useState<Wahl>(() => ({ nr: tipps.find((nr) => !held.tasche.includes(nr)) ?? MEISTERSTUECKE[0]!.liste[0]!.nr, platz: -1 }));
   const muenzen = Math.floor(held.muenzen);
   const zeige = (nr: number, platz = -1): void => {
     klang.tipp();
@@ -348,7 +223,11 @@ export function Haendler({ held, offen, onKaufe, onVerkaufe, onPosten, onZu, bre
         {/* Links die Grundteile, schmal wie eine Seitenleiste. */}
         <nav className={ls.grundteile} aria-label="Grundteile">
           <h3 className={stil.gruppe}>Grundteile</h3>
-          {GRUNDTEILE.map(({ g: ding, nr }) => {
+          {GRUNDTEILE.flatMap(({ art, name, liste }) => [
+            <h4 key={art} className={ls.art}>
+              {name}
+            </h4>,
+            ...liste.map(({ g: ding, nr }) => {
             const p = kaufPlan(held.tasche, nr);
             return (
               <button
@@ -372,7 +251,8 @@ export function Haendler({ held, offen, onKaufe, onVerkaufe, onPosten, onZu, bre
                 {habe(nr) > 0 && <i className={ls.hab}>{habe(nr)}</i>}
               </button>
             );
-          })}
+            }),
+          ])}
         </nav>
 
         {/* Rechts die Meisterstücke: große Karten, teuer nach Stärke. */}
@@ -381,7 +261,11 @@ export function Haendler({ held, offen, onKaufe, onVerkaufe, onPosten, onZu, bre
             Meisterstücke <small>{haupt ? `die Ecke markiert Tipps für ${ELEMENTE[haupt].name}` : 'aus Grundteilen gebaut'}</small>
           </h3>
           <div className={ls.karten}>
-            {MEISTERSTUECKE.map(({ g: ding, nr }) => {
+            {MEISTERSTUECKE.flatMap(({ art, name, liste }) => [
+              <h4 key={art} className={ls.art}>
+                {name}
+              </h4>,
+              ...liste.map(({ g: ding, nr }) => {
               const p = kaufPlan(held.tasche, nr);
               const preis = p ? p.preis : ding.preis;
               const f = farbeVon(ding);
@@ -419,7 +303,8 @@ export function Haendler({ held, offen, onKaufe, onVerkaufe, onPosten, onZu, bre
                   {habe(nr) > 0 && <i className={ls.hab}>{habe(nr)}</i>}
                 </button>
               );
-            })}
+              }),
+            ])}
           </div>
         </section>
 
@@ -463,17 +348,39 @@ export function Haendler({ held, offen, onKaufe, onVerkaufe, onPosten, onZu, bre
             )}
             {elementZeile}
             <p className={ls.wozu}>{g ? g.wozu : POSTEN_WOZU}</p>
+            {/* Die Bauteile, jedes gleich hier zu kaufen, ohne umzuklicken (Tom, 14.12.2026). */}
             {teile.length > 0 && (
-              <div className={ls.rezept}>
+              <div className={ls.bauteile}>
+                <b>Bauteile</b>
                 {teile.map((nr, i) => {
                   const ding = GEGENSTAENDE[nr]!;
+                  const kann = !teilDa[i] && leistbar(nr);
                   return (
-                    <span key={`${nr}-${i}`} className={ls.zutat}>
-                      {i > 0 && <i>+</i>}
-                      <button type="button" data-da={teilDa[i] ? '' : undefined} onClick={() => zeige(nr)} aria-label={`${ding.name}${teilDa[i] ? ', in der Tasche' : ''}`}>
+                    <div key={`${nr}-${i}`} className={ls.bauteil} data-da={teilDa[i] ? '' : undefined}>
+                      <button type="button" className={ls.bauteilbild} onClick={() => zeige(nr)} aria-label={`${ding.name} ansehen`}>
                         <Siegel gruppe="gegenstaende" name={ding.id} farbe={GOLD} groesse={30} matt={!teilDa[i]} />
                       </button>
-                    </span>
+                      <span>
+                        <b>{ding.name}</b>
+                        <small>{gegenstandWerte(ding)[0]}</small>
+                      </span>
+                      {teilDa[i] ? (
+                        <em>in der Tasche</em>
+                      ) : (
+                        <button
+                          type="button"
+                          className={ls.teilkauf}
+                          disabled={!kann}
+                          aria-label={`${ding.name} kaufen, ${ding.preis} Münzen`}
+                          onClick={() => {
+                            klang.tipp();
+                            onKaufe(nr);
+                          }}
+                        >
+                          <Zeichen name="muenze" /> {ding.preis}
+                        </button>
+                      )}
+                    </div>
                   );
                 })}
                 <small>{teilDa.some(Boolean) ? 'Teile aus deiner Tasche werden verbaut und abgezogen.' : `Voller Preis ${g!.preis} — wer Teile schon hat, zahlt nur den Rest.`}</small>

@@ -30,7 +30,7 @@ const FUNK_HZ = 15;
 export const WERTE_MAX = 800;
 const KOPF = 8;
 /** Je Pinguin: 9 Grundwerte, Kit, 4 Ränge, 4 Abklingzeiten, 22 Zustände und Uhren, 6 Taschenplätze, 7 weitere (siehe `packeHeld`). */
-const HELD_WERTE = 63;
+const HELD_WERTE = 67;
 const POSTEN_WERTE = 6;
 const POSTEN_MAX = 8;
 const MAUER_WERTE = 9;
@@ -128,6 +128,11 @@ function packeHeld(h: Held, aus: number[]): void {
     h.saugUhr > 0 ? h.saugZiel : -1,
     r1(h.saugUhr),
     ...Array.from({ length: TASCHE }, (_, p) => r1(h.aktivAbkling[p] ?? 0)),
+    // Protokoll 6: die Zähler für die Übersicht auf Tab.
+    h.vasallen,
+    h.lager,
+    h.drachen,
+    Math.floor(h.verdient),
   );
 }
 
@@ -236,6 +241,10 @@ function entpackeHeld(h: Held, d: readonly number[], i: number, eigener: boolean
   h.saugZiel = d[i + 55]!;
   h.saugUhr = d[i + 56]!;
   h.aktivAbkling = Array.from({ length: TASCHE }, (_, p) => d[i + 57 + p]!);
+  h.vasallen = d[i + 63]!;
+  h.lager = d[i + 64]!;
+  h.drachen = d[i + 65]!;
+  h.verdient = d[i + 66]!;
 }
 
 /** Einen Funk des Gastgebers in die gespiegelte Welt schreiben. Unpassende Länge wird verworfen. */

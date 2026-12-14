@@ -74,6 +74,14 @@ describe('BroLegends: Funk', () => {
     expect(g.helden[0]).toMatchObject({ engelUhr: 3.2, engelAbkling: 0 });
   });
 
+  it('die Zähler für die Übersicht auf Tab kommen beim Gast an', () => {
+    const w = neu();
+    Object.assign(w.helden[1], { vasallen: 57, lager: 4, drachen: 2, verdient: 4321.7 });
+    const g = neu();
+    expect(entpackeWelt(g, neuerSpiegel(), packeWelt(w), 0)).toBe(true);
+    expect(g.helden[1]).toMatchObject({ vasallen: 57, lager: 4, drachen: 2, verdient: 4321 });
+  });
+
   it('2 gegen 2: vier Pinguine passen durchs Gateway und kommen beim Gast an', () => {
     const spieler = ['Anna', 'Bert', 'Cleo', 'Dirk'].map((name) => ({ name, figur: 'basis', bot: false }));
     const w = erzeugeWelt(9, spieler);

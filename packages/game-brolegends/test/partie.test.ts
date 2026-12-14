@@ -31,7 +31,7 @@ describe('BroLegends: Start', () => {
     p = brolegends.act(p, 0, { art: 'bereit', champion: 2 } as never);
     p = brolegends.act(p, 1, { art: 'bereit' });
     assert.equal(p.gestartet, true);
-    assert.equal(brolegends.protocolVersion, 5);
+    assert.equal(brolegends.protocolVersion, 6);
   });
 
   it('startet nach der Schaupause ohne den Säumigen, und die Startfrist beendet kein laufendes Duell', () => {

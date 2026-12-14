@@ -13,6 +13,14 @@
 const F = { fill: 'currentColor', stroke: 'none' } as const;
 
 const BILDER: Record<string, React.ReactNode> = {
+  // ---- Übersicht ----
+  turm: (
+    <>
+      <path {...F} d="M6.5 22V10h11v12z" />
+      <path {...F} d="M5 9.5V3.5h3V6h2.5V3.5h3V6H16V3.5h3v6z" />
+      <path d="M10.5 22v-4.5a1.5 1.5 0 0 1 3 0V22" stroke="#0b1a2a" />
+    </>
+  ),
   // ---- Fähigkeiten ----
   zap: <polygon {...F} points="13.5,1.5 4,13.5 10.5,13.5 8.5,22.5 20,9.5 13,9.5" />,
   feuerfeld: (

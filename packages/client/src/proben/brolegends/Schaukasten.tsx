@@ -1,14 +1,15 @@
 /**
  * Schaukasten von BroLegends.
  *
- * Zeichnet die ECHTEN Tafeln — Draft (`Auswahl`), Händler und Fähigkeitenkarte (`Magie.tsx`) — mit einem
+ * Zeichnet die ECHTEN Tafeln — Draft (`Auswahl`), Händler (`Magie.tsx`) und Übersicht (`Uebersicht.tsx`) — mit einem
  * erfundenen Pinguin, ohne 3D-Spiel, ohne Server und ohne Anmeldung. Entstanden für Toms Wunsch, „die Designs"
  * zu sehen, ohne erst eine Runde zu spielen (14.12.2026); auch gut, um die bestellten Bilder zu prüfen.
  *
  * Aufruf in der Entwicklung: `npm run dev:client`, dann
  * http://localhost:5173/brolegends-schaukasten.html?fall=haendler&breit=1
  *
- *   fall    draft (Vorgabe) · ult · haendler · ring · magie · spiel
+ *   fall    draft (Vorgabe) · ult · haendler · ring · tab · spiel · lauf
+ *           tab: die Übersicht auf Tab, mit freiem Ult-Platz (Draft unten) und Zahlen für den Vergleich
  *           ring: Händler mit vier Meisterstücken in der Tasche, der Ring der Macht gewählt (neunte Runde)
  *           spiel: das Spielbild mit der Leiste 1 bis 4 und dem Engel-Fenster (mit 3D-Bühne)
  *           lauf: zwei Dunkel-Bots kämpfen in der Mitte, mit vollen Meisterstücken — zum Ansehen der Effekte
@@ -22,7 +23,8 @@ import { createRoot } from 'react-dom/client';
 
 import '../../styles.css';
 import { Auswahl } from '../../minispiele/brolegends/Auswahl';
-import { Haendler, Magierkarte } from '../../minispiele/brolegends/Magie';
+import { Haendler } from '../../minispiele/brolegends/Magie';
+import { Uebersicht } from '../../minispiele/brolegends/Uebersicht';
 import { Spielbild, type Steuerung } from '../../minispiele/brolegends/Spielbild';
 import stil from '../../minispiele/brolegends/brolegends.module.css';
 import { gegenstandNr } from '../../minispiele/brolegends/kern/laden';
@@ -75,11 +77,30 @@ if (fall === 'draft' || fall === 'ult') {
     h.engelUhr = 2.1;
   }
 } else {
-  // Drei Eis-Fähigkeiten und das Frostzepter: Eis 4 — die Ult ist Feuer.
-  h.kit = ['schneeball', 'frostschock', 'eisloch', 'meteor'];
-  h.rang = [3, 3, 2, 1];
-  h.punkte = 1;
-  h.tasche = tasche(['frostzepter', 'eisenstiefel', 'zauberbuch']);
+  // Übersicht: drei Eis-Fähigkeiten, die Ult noch frei (Draft unten), gegen einen Dunkel-Bot mit vollem Inventar.
+  h.kit = ['schneeball', 'frostschock', 'eisloch', ''];
+  h.rang = [3, 3, 2, 0];
+  h.punkte = 2;
+  h.kills = 3;
+  h.tode = 1;
+  h.vasallen = 64;
+  h.lager = 3;
+  h.drachen = 1;
+  h.verdient = 3920;
+  h.tasche = tasche(['frostzepter', 'eisenstiefel', 'zauberbuch', 'kettenhemd']);
+  const b = w.helden[1]!;
+  b.stufe = 8;
+  b.kit = ['seelenstrahl', 'fluch', 'schattenschritt', 'seelenernte'];
+  b.rang = [3, 2, 2, 1];
+  b.kills = 1;
+  b.tode = 3;
+  b.vasallen = 51;
+  b.lager = 2;
+  b.verdient = 3100;
+  b.hp = b.maxHp * 0.6;
+  b.tasche = [...['ring', 'engel', 'sturmstiefel', 'lebenskristall', 'sanduhr'].map(gegenstandNr), -1];
+  // Zwei Türme des Gegners liegen schon.
+  w.tuerme.filter((t) => t.team === 1).slice(0, 2).forEach((t) => (t.tot = true));
 }
 
 /** Das echte Spielbild, angehalten: Die Steuerung tut nichts, die Welt steht. */
@@ -107,7 +128,7 @@ createRoot(document.getElementById('root')!).render(
     <div hidden={fall === 'spiel' || fall === 'lauf'} className={stil.spiel} data-rechner={breit ? '' : undefined} style={{ background: 'radial-gradient(circle at 50% 35%, #3b7fae, #16324f 70%, #0b1a2b)' }}>
       {(fall === 'draft' || fall === 'ult') && <Auswahl held={h} saat={w.saat} platz={fall === 'ult' ? 3 : 2} breit={breit} onWaehle={nichts} onSpaeter={nichts} />}
       {(fall === 'haendler' || fall === 'ring') && <Haendler held={h} offen breit={breit} onKaufe={nichts} onVerkaufe={nichts} onPosten={nichts} onZu={nichts} />}
-      {fall === 'magie' && <Magierkarte held={h} breit={breit} onLerne={nichts} onWahl={nichts} onZu={nichts} />}
+      {fall === 'tab' && <Uebersicht welt={w} ich={h} breit={breit} gehalten={breit} draftPlatz={3} lernbar={(p) => p < 3 && h.rang[p]! < 5} onWaehle={nichts} onLerne={nichts} onZu={nichts} />}
     </div>
   </StrictMode>,
 );
