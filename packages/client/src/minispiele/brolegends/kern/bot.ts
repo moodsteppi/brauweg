@@ -10,17 +10,18 @@
  * angehen, wenn es sich lohnt · sonst die Lane halten, auf der es brennt ·
  * zwischendurch ein Lager im eigenen Dschungel.
  *
- * Seit es Champions gibt (12.12.2026), spielt er den, der ihm zugeteilt ist: Die Fähigkeiten liegen fest, und
- * eingekauft wird nach der Bauliste des Champions (kern/champions.ts, `bau`).
+ * Seit dem Draft (14.12.2026) hat er ein Lieblingselement: Im Draft nimmt er meist das, wovon er schon am meisten
+ * hat (zuerst sein Lieblingselement), manchmal etwas anderes. Eingekauft wird nach der Bauliste seines
+ * Hauptelements (`BAU`).
  */
 
 import { PLAETZE, RANG_MAX, faehigkeit, rangAb } from './faehigkeiten';
 import { sieht } from './blick';
-import { champion } from './champions';
+import { ELEMENT_REIHE, type Element, angebot, elementVon, zaehle } from './elemente';
 import { GEGENSTAENDE, POSTEN, gegenstandNr, kaufPlan } from './laden';
 import { naechsterSchritt } from './pfad';
 import { BRUNNEN, LAGER, type Team, abstand, wegVon } from './karte';
-import { type Einheit, type Held, type Welt, angreifbar, heldReichweite, istHeld, kaufe, kaufePosten, ladenOffen, lerne, stellePosten, weite, wirke, wurfBereit, zufall } from './welt';
+import { type Einheit, type Held, type Welt, angreifbar, heldReichweite, istHeld, kaufe, kaufePosten, ladenOffen, lerne, stellePosten, waehle, weite, wirke, wurfBereit, zufall } from './welt';
 
 export interface Botkopf {
   /** Sekunden bis zur nächsten Entscheidung. */
@@ -32,21 +33,61 @@ export interface Botkopf {
   flucht: boolean;
   /** Lager, das er gerade angeht, −1 = keins. */
   lager: number;
-}
-
-export function neuerBot(w: Welt): Botkopf {
-  return { denkUhr: 0.5, lane: zufall(w) < 0.5 ? 0 : 1, laneUhr: 0, flucht: false, lager: -1 };
+  /** Sein Lieblingselement: Das nimmt er im Draft, wenn es angeboten wird. */
+  element: Element;
+  /** Wie oft er im Draft beim Plan bleibt (0–1); sonst nimmt er irgendeins der Angebote. */
+  treue: number;
 }
 
 /**
- * Einkaufen, wenn der Laden offen hat: das nächste Stück der Bauliste seines Champions. Reicht das Geld noch
+ * Ein neuer Bot. Ohne `element` sucht er sich eins aus und weicht in jeder fünften Wahl davon ab; mit `element`
+ * (für die Balance-Messung) bleibt er stur dabei.
+ */
+export function neuerBot(w: Welt, element?: Element): Botkopf {
+  const lane = zufall(w) < 0.5 ? 0 : 1;
+  const e = element ?? ELEMENT_REIHE[Math.floor(zufall(w) * ELEMENT_REIHE.length)]!;
+  return { denkUhr: 0.5, lane, laneUhr: 0, flucht: false, lager: -1, element: e, treue: element ? 1 : 0.8 };
+}
+
+/**
+ * Was er je Hauptelement kauft, der Reihe nach. Magier (Eis, Feuer) bauen Zauberstärke, Blitz und Tier schlagen
+ * zu, Erde hält aus. Der Engel steht überall drin: Er ist das Stück, das ein Kampf am meisten dreht.
+ */
+export const BAU: Record<Element, readonly string[]> = {
+  eis: ['frostzepter', 'eisenstiefel', 'engel', 'glutfoliant', 'sternenmantel', 'felsenpanzer'],
+  feuer: ['glutfoliant', 'eisenstiefel', 'frostzepter', 'engel', 'sternenmantel', 'felsenpanzer'],
+  blitz: ['donnerklinge', 'sturmstiefel', 'riesenmorgenstern', 'engel', 'wildherz', 'felsenpanzer'],
+  tier: ['wildherz', 'eisenstiefel', 'riesenmorgenstern', 'engel', 'felsenpanzer', 'donnerklinge'],
+  erde: ['felsenpanzer', 'eisenstiefel', 'engel', 'wildherz', 'sternenmantel', 'frostzepter'],
+};
+
+/** Das Element, wovon er am meisten hat — bei Gleichstand sein Lieblingselement. */
+export function hauptElement(h: Held, k: Botkopf): Element {
+  const z = zaehle(h.kit);
+  return ELEMENT_REIHE.reduce((best, e) => (z[e] > z[best] || (z[e] === z[best] && e === k.element) ? e : best), k.element);
+}
+
+/** Im Draft: das Angebot mit dem Element, wovon er am meisten hat (das Lieblingselement zählt doppelt). */
+function draftWahl(w: Welt, h: Held, k: Botkopf, platz: number): string {
+  const liste = angebot(w.saat, h.sitz, platz, h.kit);
+  if (zufall(w) > k.treue) return liste[Math.floor(zufall(w) * liste.length)]!;
+  const z = zaehle(h.kit);
+  const wert = (id: string): number => {
+    const e = elementVon(id)!;
+    return z[e] + (e === k.element ? 1.5 : 0);
+  };
+  return liste.reduce((best, id) => (wert(id) > wert(best) ? id : best), liste[0]!);
+}
+
+/**
+ * Einkaufen, wenn der Laden offen hat: das nächste Stück der Bauliste seines Hauptelements. Reicht das Geld noch
  * nicht für das Ganze, nimmt er ein Bauteil davon — so wird er stetig stärker, statt lange zu sparen.
  */
-function kaufeEin(w: Welt, h: Held): void {
+function kaufeEin(w: Welt, h: Held, k: Botkopf): void {
   if (!ladenOffen(h)) return;
   // Ein Wachposten für unterwegs, sobald das Geld auch noch für ein Grundteil reicht.
   if (h.posten === 0 && w.zeit > 45 && h.muenzen >= POSTEN.preis + 250) kaufePosten(w, h);
-  const bau = champion(h.champion).bau.map(gegenstandNr);
+  const bau = BAU[hauptElement(h, k)].map(gegenstandNr);
   for (let runde = 0; runde < 6; runde += 1) {
     // Was schon fertig in der Tasche liegt, ist abgehakt; das erste Stück, das fehlt, ist dran.
     const frei = [...h.tasche];
@@ -133,17 +174,19 @@ function lanePlatz(w: Welt, h: Held, lane: number): { x: number; z: number } {
 /** Die Reihenfolge, in der er Punkte setzt: die Ult, sobald es sie gibt, sonst Q vor E vor F. */
 const LERN_REIHE = [3, 0, 1, 2] as const;
 
-function punkteVerteilen(w: Welt, h: Held): void {
+function punkteVerteilen(w: Welt, h: Held, k: Botkopf): void {
   const kann = (p: number): boolean => h.rang[p]! < RANG_MAX && h.stufe >= rangAb(p, h.rang[p]!);
   while (h.punkte > 0) {
-    // Erst jede Fähigkeit einmal lernen, dann ausbauen.
+    // Erst jeden Platz einmal belegen (Draft), dann ausbauen.
     const platz = LERN_REIHE.find((p) => h.rang[p] === 0 && kann(p)) ?? LERN_REIHE.find(kann);
-    if (platz === undefined || !lerne(w, h, platz)) return;
+    if (platz === undefined) return;
+    const ok = h.kit[platz] === '' ? waehle(w, h, platz, draftWahl(w, h, k, platz)) : lerne(w, h, platz);
+    if (!ok) return;
   }
 }
 
 /** Sprünge und Rutscher, mit denen man hinein-, aber auch hinauskommt. */
-const SPRUENGE = ['rutscher', 'bambussprung'];
+const SPRUENGE = ['rutscher', 'flammensprung', 'blitzsprung'];
 
 /** Auf der Flucht: mit Sprung oder Rutscher weg vom Gegner, Richtung Brunnen. */
 function entkomme(w: Welt, h: Held, x: number, z: number): boolean {
@@ -153,7 +196,7 @@ function entkomme(w: Welt, h: Held, x: number, z: number): boolean {
   return false;
 }
 
-/** Sich selbst helfen, wenn es brennt: der Bambussnack, sobald Leben fehlt und gerade etwas trifft. */
+/** Sich selbst helfen, wenn es brennt: der Bambussnack (Reserve), sobald Leben fehlt und gerade etwas trifft. */
 function staerkeDich(w: Welt, h: Held): void {
   if (h.hp / h.maxHp > 0.65 || h.ruhe > 4) return;
   for (let platz = 0; platz < PLAETZE; platz += 1) {
@@ -190,7 +233,8 @@ function werfe(w: Welt, h: Held, ziel: Einheit, nurKlein: boolean, flucht = fals
         // Nur, wenn der Gegner wirklich im Bogen steht.
         if (d > f.reichweite - 0.5) continue;
         break;
-      case 'bambussprung':
+      case 'flammensprung':
+      case 'blitzsprung':
         // Auf den Gegner springen — aber nicht unter seinen Turm.
         if (!istHeld(ziel) || d > f.reichweite + 1 || d < 2.5 || turmGefahr(w, h, ziel.x, ziel.z)) continue;
         break;
@@ -217,11 +261,11 @@ function werfe(w: Welt, h: Held, ziel: Einheit, nurKlein: boolean, flucht = fals
         if (d < f.radius - 0.5 && wirke(w, h, platz, { x: h.x, z: h.z, id: -1 })) return true;
         continue;
       case 'spiegeleis':
-      case 'panzerung':
+      case 'steinhaut':
         // Vor dem Schlagabtausch aufsetzen, wenn der Gegner etwas zu werfen hat.
         if (istHeld(ziel) && d < 11 && ziel.abkling.some((a, p) => ziel.rang[p]! > 0 && a <= 0.5) && wirke(w, h, platz, { x: h.x, z: h.z, id: -1 })) return true;
         continue;
-      case 'harpune':
+      case 'donnerspeer':
         if (!istHeld(ziel) || d > f.reichweite - 2) continue;
         break;
       case 'rutscher':
@@ -236,7 +280,7 @@ function werfe(w: Welt, h: Held, ziel: Einheit, nurKlein: boolean, flucht = fals
       default:
         if (d > f.reichweite + (f.zielart === 'punkt' ? f.radius * 0.6 : 0)) continue;
     }
-    // Etwas Streuung: Der Bot trifft Zap, Blitz und Brocken nicht immer.
+    // Etwas Streuung: Der Bot trifft Zap, Blitz und Meteor nicht immer.
     const streu = f.zielart === 'einheit' ? 0 : (zufall(w) - 0.5) * 3;
     if (wirke(w, h, platz, { x: ziel.x + streu, z: ziel.z + streu * 0.5, id: ziel.id })) return true;
   }
@@ -262,8 +306,8 @@ export function botSchritt(w: Welt, h: Held, k: Botkopf, dt: number): void {
   const e = h.eingabe;
   e.angriff = false;
   e.zielId = -1;
-  punkteVerteilen(w, h);
-  kaufeEin(w, h);
+  punkteVerteilen(w, h, k);
+  kaufeEin(w, h, k);
   if (h.tot) {
     e.bx = 0;
     e.bz = 0;

@@ -35,8 +35,6 @@ export interface BroLegendsView {
   readonly botSitze: readonly number[];
   readonly killZiel: number;
   readonly bereit: readonly number[];
-  /** Der gewählte Champion je Sitz (Nummer), −1 = keiner gemeldet (Bots, Säumige). */
-  readonly champions: readonly number[];
   readonly gestartet: boolean;
   readonly ausstiege: readonly number[];
   readonly ausgang: Ausgang | null;
@@ -68,8 +66,9 @@ export const brolegends: GameModule<BroLegendsPartie, BroLegendsAktion, BroLegen
    * dasselbe Duell sehen.
    * 2: Laden, Zustände, 15 Fähigkeiten, 2 gegen 2 — der Funk trägt mehr Zahlen je Pinguin (08.12.2026).
    * 3: Champions mit vier festen Fähigkeiten und baubare Gegenstände — anderer Funk, andere Regeln (12.12.2026).
+   * 4: Keine Champions mehr, Fähigkeiten-Draft mit Elementen, neuer Laden — anderer Funk (14.12.2026).
    */
-  protocolVersion: 3,
+  protocolVersion: 4,
 
   defaultConfig: () => DEFAULT_REGELN,
 
@@ -131,7 +130,6 @@ export const brolegends: GameModule<BroLegendsPartie, BroLegendsAktion, BroLegen
     botSitze: p.botSitze,
     killZiel: p.regeln.kills,
     bereit: p.bereit,
-    champions: Array.from({ length: p.sitze }, (_, s) => p.champions?.[s] ?? -1),
     gestartet: p.gestartet,
     ausstiege: p.ausstiege,
     ausgang: p.ausgang,

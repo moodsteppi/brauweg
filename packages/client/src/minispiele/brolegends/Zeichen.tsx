@@ -4,7 +4,8 @@
  * **Keine Emojis in diesem Spiel** (Tom, 08.12.2026): Sie sehen auf jedem Gerät anders aus und passen nicht zum
  * Rest. Jedes Bildchen — Fähigkeit, Ausrüstung, Münze, Knopf — steht hier als Zeichnung in einem Feld von
  * 24 × 24. Braucht es ein gemaltes Bild statt einer Strichzeichnung: bestellen (CLAUDE.md), nicht ein Emoji
- * nehmen. `kern/zeichen.test.ts` wacht darüber.
+ * nehmen. `kern/zeichen.test.ts` wacht darüber. Die gemalten Bilder aus `docs/brolegends-bildbestellung.md`
+ * ersetzen diese Zeichnungen, sobald sie da sind (`Siegel.tsx`); bis dahin stehen sie hier als Platzhalter.
  *
  * Gezeichnet wird in der Schriftfarbe (`currentColor`); `farbe` setzt sie. Die Größe folgt der Schriftgröße (1em).
  */
@@ -110,7 +111,76 @@ const BILDER: Record<string, React.ReactNode> = {
   ),
   wirbel: <path d="M3 4.5h18M5 8.7h15M7.5 12.9h11M9.5 17.1h7M11 21.3h4" strokeWidth="2.6" />,
 
-  // ---- Giraffe ----
+  // ---- Fähigkeiten im Draft (kern/elemente.ts, seit 14.12.2026) ----
+  feuerball: (
+    <>
+      <circle {...F} cx="15" cy="9" r="6" />
+      <path d="M10.5 13.5 3 21M9 9.5 2.5 12.5M14.5 15 11.5 21.5" />
+      <circle cx="16.5" cy="7.5" r="1.8" fill="#0a1420" stroke="none" opacity=".35" />
+    </>
+  ),
+  flammensprung: (
+    <>
+      <path d="M2.5 19C4.5 8 12 4 17 9" />
+      <path d="M17.5 4 17 9l-5 .5" />
+      <path {...F} d="M18 12c.5 2.4 3.5 3.4 3.5 6.5a3.5 3.5 0 0 1-7 0c0-1.3.6-2.1 1.3-2.8.1 1 .6 1.6 1.2 1.7-.2-2 .3-3.9 1-5.4z" />
+    </>
+  ),
+  meteor: (
+    <>
+      <circle {...F} cx="16" cy="16" r="6" />
+      <path d="M11.5 11.5 2.5 2.5M10 15 4 9M15 10 9 4" />
+      <circle cx="14.2" cy="14.5" r="1.4" fill="#0a1420" stroke="none" opacity=".45" />
+      <circle cx="18" cy="18" r="1" fill="#0a1420" stroke="none" opacity=".45" />
+    </>
+  ),
+  blitzsprung: (
+    <>
+      <circle cx="4.5" cy="19" r="2.6" strokeWidth="1.6" strokeDasharray="2 2" />
+      <path d="M7 16.5 10 13.5" strokeWidth="1.6" strokeDasharray="1.5 2" />
+      <polygon {...F} points="16.5,1 10,11 14.5,11 12,20 21,7.5 16,7.5 19,1" />
+    </>
+  ),
+  donnerspeer: (
+    <>
+      <path d="M3 21 15.5 8.5" strokeWidth="2.4" />
+      <polygon {...F} points="22,2 12.5,5.5 18.5,11.5" />
+      <path d="M4.5 12.5l3 1.2-1.3 2.8 3.3 1.5" strokeWidth="1.6" />
+    </>
+  ),
+  felsspalt: (
+    <>
+      <path d="M1.5 15h21" />
+      <path d="M12 15l-2 3 3 2-1.5 2.5" strokeWidth="1.8" />
+      <polygon {...F} points="3.5,14 6,7 8.5,14" />
+      <polygon {...F} points="9.5,14 12.5,2.5 15.5,14" />
+      <polygon {...F} points="16.5,14 19,8.5 21.5,14" />
+    </>
+  ),
+  wurzelgriff: (
+    <>
+      <path d="M12 22v-9M12 13c0-4-3-6-6.5-6M12 13c0-4 3-6 6.5-6M12 17c-3 0-5.5-1.5-7-4.5M12 17c3 0 5.5-1.5 7-4.5" />
+      <path d="M5.5 7C4.5 5 5 3.5 6.5 2M18.5 7c1-2 .5-3.5-1-5" strokeWidth="1.6" />
+    </>
+  ),
+  steinhaut: (
+    <>
+      <path {...F} d="M12 2.5 20 5.5v6c0 4.8-3.3 8.6-8 10.3-4.7-1.7-8-5.5-8-10.3v-6z" />
+      <path d="M4.5 10h15M12 4.5V10M8 10v5.5M16 10v5.5M6.5 15.5h11" stroke="#0a1420" strokeWidth="1.3" />
+    </>
+  ),
+  treibsand: (
+    <>
+      <ellipse cx="12" cy="15.5" rx="10" ry="5.5" />
+      <path d="M7 15.5c0-2 2.2-3 5-3s5 1 5 3-2.2 2.5-4.5 2.5S9 17 9 15.5s1.5-1.5 3-1.5" strokeWidth="1.6" />
+      <circle {...F} cx="5" cy="6" r="1.1" />
+      <circle {...F} cx="9.5" cy="3.5" r="1.1" />
+      <circle {...F} cx="15.5" cy="4.5" r="1.1" />
+      <circle {...F} cx="19.5" cy="7.5" r="1.1" />
+    </>
+  ),
+
+  // ---- Fähigkeiten aus der Zeit der Champions (bis 13.12.2026), im Draft nicht mehr im Angebot ----
   kopfnuss: (
     <>
       <path d="M3 21.5 12.5 9.5" strokeWidth="3.2" />
@@ -139,21 +209,6 @@ const BILDER: Record<string, React.ReactNode> = {
     </>
   ),
 
-  // ---- Panda ----
-  bambushieb: (
-    <>
-      <path d="M3 21 19 5" strokeWidth="3.4" />
-      <path d="M7.5 14l2.5 2.5M12.5 9l2.5 2.5" stroke="#0a1420" strokeWidth="1.5" />
-      <path {...F} d="M16.5 8c1-3.5 3.5-5.5 6.5-5.5 0 3.5-2.5 5.5-6.5 5.5z" />
-    </>
-  ),
-  bambussprung: (
-    <>
-      <path d="M2.5 19C5 7 15 3.5 20.5 13" />
-      <path d="M21 7.5 20.5 13l-5.5-.5" />
-      <path d="M13.5 20.5H23M16 17.5l-1.5-1.5M22.5 17.5 23.5 16" strokeWidth="1.8" />
-    </>
-  ),
   bambussnack: (
     <>
       <path d="M8.5 22V3.5" strokeWidth="4.2" />
@@ -173,30 +228,163 @@ const BILDER: Record<string, React.ReactNode> = {
     </>
   ),
 
-  // ---- Krabbe ----
+  // Felshaken: Kette schräg nach oben, vorn ein Haken mit Spitze.
   haken: (
     <>
-      <path d="M2 22l8.5-8.5" strokeWidth="2.6" strokeDasharray="2.4 2.6" />
-      <path {...F} d="M10.5 14.5C7.5 9 10 3.5 16.5 2c1.2 3 .2 5.5-2.3 7.3 3 .2 5.3-.8 7.3-3 2.3 5.3-2.5 11-11 8.2z" />
+      <path d="M2.5 21.5 11 13" strokeWidth="2.4" strokeDasharray="2.2 2.4" />
+      <path d="M11 13 16.5 7.5" strokeWidth="2.6" />
+      <path d="M16.5 7.5c-3-1.5-3.5-5-1-6.5 2.5-1.5 6 .2 6.5 3.2.4 2.4-1 4.6-3.6 5.3" strokeWidth="2.4" />
+      <polygon {...F} points="19.2,9.4 22.5,11.5 18.3,12.6" />
     </>
   ),
-  zange: (
+  // Entzünden: eine Flamme, die auf ein Ziel fällt (Ring unten).
+  entzuenden: (
     <>
-      <path d="M8 16.5 3 21.5" strokeWidth="3.4" />
-      <path {...F} d="M7.5 17C4 11 6.5 4 14 2.5c1.5 3.5.3 6.5-2.7 8.5 3.5.2 6.2-1 8.5-3.5 2.7 6.3-3 12.8-12.3 9.5z" />
-      <path d="M19.5 15.5l2.5 1.5M21 12h2.5" strokeWidth="1.6" />
+      <path {...F} d="M12 2c1 3.5 5.5 5.5 5.5 10.5A5.5 5.5 0 0 1 6.5 12.5c0-2.5 1.3-4 2.6-5.2.2 2 1 3 2.2 3.5C10.6 8 11 4.5 12 2z" />
+      <ellipse cx="12" cy="20.5" rx="7.5" ry="2" strokeWidth="1.8" />
     </>
   ),
-  panzerung: (
+  // Wirbelsturm: ein Trichter aus Bögen, unten eng, oben weit.
+  wirbelsturm: (
     <>
-      <path {...F} d="M2.5 16.5a9.5 9 0 0 1 19 0z" />
-      <path d="M12 7.5v9M7 9.5l1.5 7M17 9.5l-1.5 7" stroke="#0a1420" strokeWidth="1.3" />
-      <path d="M1.5 20h21" strokeWidth="2.2" />
+      <path d="M2.5 3.5c6 1.6 13 1.6 19 0" strokeWidth="2.4" />
+      <path d="M4.5 8.2c4.8 1.4 10.2 1.4 15 0" strokeWidth="2.3" />
+      <path d="M7 12.8c3.4 1.1 6.6 1.1 10 0" strokeWidth="2.2" />
+      <path d="M9.3 17c1.8.8 3.6.8 5.4 0" strokeWidth="2.1" />
+      <path d="M11.2 21c.6.4 1 .4 1.6 0" strokeWidth="2" />
     </>
   ),
-  mahlstrom: <path d="M12 12.5a1.5 1.5 0 1 0-1.5-1.5 4 4 0 1 0 4-4 6.5 6.5 0 1 0 6.5 6.5 9 9 0 0 1-9 9" strokeWidth="2.2" />,
+  // ---- Gegenstände beim Händler (kern/laden.ts): erst die Grundteile, dann die Meisterstücke ----
+  schwert: (
+    <>
+      <path d="M20.5 3.5 9 15" strokeWidth="2.8" />
+      <path d="M6 12l6 6" strokeWidth="2.4" />
+      <path d="M7.5 16.5 3 21" strokeWidth="3" />
+    </>
+  ),
+  morgenstern: (
+    <>
+      <path d="M3 21 10.5 13.5" strokeWidth="2.8" />
+      <circle {...F} cx="15" cy="9" r="5" />
+      <path d="M15 1.5V4M15 14v2.5M7.5 9H10M20 9h2.5M9.7 3.7l1.8 1.8M18.5 12.5l1.8 1.8M20.3 3.7l-1.8 1.8" strokeWidth="1.8" />
+    </>
+  ),
+  lebenskristall: (
+    <>
+      <path {...F} d="M12 1.5 19 9l-7 13.5L5 9z" />
+      <path d="M5 9h14M9 9l3 13.5L15 9M9 9l3-7.5L15 9" stroke="#0a1420" strokeWidth="1.1" />
+    </>
+  ),
+  kettenhemd: (
+    <>
+      <path d="M8 3 5 5.5l-2 4 3 2V21h12v-9.5l3-2-2-4L16 3c-.8 2-2.2 3-4 3S8.8 5 8 3z" />
+      <circle cx="9.5" cy="11" r="1.4" strokeWidth="1.2" />
+      <circle cx="14.5" cy="11" r="1.4" strokeWidth="1.2" />
+      <circle cx="12" cy="14.5" r="1.4" strokeWidth="1.2" />
+      <circle cx="9.5" cy="18" r="1.4" strokeWidth="1.2" />
+      <circle cx="14.5" cy="18" r="1.4" strokeWidth="1.2" />
+    </>
+  ),
+  runenmantel: (
+    <>
+      <path {...F} d="M12 3c2 0 3.5 1 4 2.5l4.5 15c-3 1.3-5.8 1.3-8.5 0-2.7 1.3-5.5 1.3-8.5 0L8 5.5C8.5 4 10 3 12 3z" />
+      <path d="M12 8.5v10M12 11l2.5-2M12 14l-2.5-2M12 15.5l2.5 2" stroke="#0a1420" strokeWidth="1.4" />
+    </>
+  ),
+  windstiefel: (
+    <>
+      <path {...F} d="M9.5 3h5v8l6 2.8c1 .4 1.5 1.2 1.5 2.2v3H7.5v-4.5l2-2z" />
+      <path d="M1.5 9h4.5M1 13.5h4M2 18h3" strokeWidth="1.8" />
+    </>
+  ),
+  kampfhandschuh: (
+    <>
+      <path {...F} d="M7.5 21.5v-5.5L5 12a1.7 1.7 0 0 1 2.9-1.8L9.5 12V5.5a1.5 1.5 0 0 1 3 0V4a1.5 1.5 0 0 1 3 0v1.5a1.5 1.5 0 0 1 3 0v8.5c0 3-1 5-2 6.5v1z" />
+      <path d="M7.5 18.5h9" stroke="#0a1420" strokeWidth="1.3" />
+    </>
+  ),
+  riesenmorgenstern: (
+    <>
+      <path d="M2.5 21.5 9 15M5.5 13l5.5 5.5" strokeWidth="2.4" />
+      <circle {...F} cx="15" cy="9" r="6.3" />
+      <path d="M15 .8v2M15 15.3v2M6.8 9h2M21.2 9h2M9.2 3.2l1.4 1.4M19.4 13.4l1.4 1.4M20.8 3.2l-1.4 1.4" strokeWidth="2" />
+      <circle cx="15" cy="9" r="2.2" fill="#0a1420" stroke="none" opacity=".5" />
+    </>
+  ),
+  engel: (
+    <>
+      <ellipse cx="12" cy="3" rx="4" ry="1.5" strokeWidth="1.6" />
+      <path {...F} d="M11 8C7.5 6 3.5 6.5 1.5 9c2 .5 3 1.3 3.5 2.5-1.3.2-2 .8-2.5 1.8 2 .3 3.3 1 4 2.2-1 .3-1.5.9-1.8 1.8 3 .3 5.5-1.3 6.3-4.3z" />
+      <path {...F} d="M13 8c3.5-2 7.5-1.5 9.5 1-2 .5-3 1.3-3.5 2.5 1.3.2 2 .8 2.5 1.8-2 .3-3.3 1-4 2.2 1 .3 1.5.9 1.8 1.8-3 .3-5.5-1.3-6.3-4.3z" />
+      <path d="M12 8.5V21" strokeWidth="1.8" />
+    </>
+  ),
+  frostzepter: (
+    <>
+      <path d="M3.5 21 13 11.5" strokeWidth="2.6" />
+      <path d="M17 2.5v9M12.5 7h9M13.8 3.8l6.4 6.4M20.2 3.8l-6.4 6.4" strokeWidth="1.7" />
+    </>
+  ),
+  glutfoliant: (
+    <>
+      <path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21.5z" />
+      <path d="M4 21.5h16" />
+      <path {...F} d="M12.5 4.5c.5 2.2 3.2 3.2 3.2 6.2a3.3 3.3 0 0 1-6.6 0c0-1.2.6-2 1.2-2.6.1 1 .6 1.5 1.1 1.6-.1-2 .4-3.7 1.1-5.2z" />
+    </>
+  ),
+  donnerklinge: (
+    <>
+      <path d="M20.5 3.5 9.5 14.5" strokeWidth="2.8" />
+      <path d="M6.5 11.5l6 6" strokeWidth="2.4" />
+      <path d="M8 16 3 21" strokeWidth="3" />
+      <polygon {...F} points="6.5,1 2.5,7 5,7 3.5,11.5 8.5,5.5 6,5.5 7.5,1" />
+    </>
+  ),
+  wildherz: (
+    <>
+      <path {...F} d="M12 21S3.5 15.5 3.5 9.5A4.6 4.6 0 0 1 12 7.2a4.6 4.6 0 0 1 8.5 2.3c0 6-8.5 11.5-8.5 11.5z" />
+      <path d="M8.5 9.5 10 15M12 9l1 6.5M15.5 9.5 14.5 15" stroke="#0a1420" strokeWidth="1.4" />
+    </>
+  ),
+  felsenpanzer: (
+    <>
+      <path {...F} d="M5 2.5h14l2.5 5.5-3 3v7.5L12 22l-6.5-3.5V11l-3-3z" />
+      <path d="M7 8l3 2.5 4-1 3 2.5M8 15l4-2 4 2" stroke="#0a1420" strokeWidth="1.3" />
+    </>
+  ),
+  sternenmantel: (
+    <>
+      <path d="M12 3c2 0 3.5 1 4 2.5l4.5 15c-3 1.3-5.8 1.3-8.5 0-2.7 1.3-5.5 1.3-8.5 0L8 5.5C8.5 4 10 3 12 3z" />
+      <path {...F} d="M12 8.5l1.2 3 3.2.3-2.4 2.1.7 3.1L12 15.4 9.3 17l.7-3.1-2.4-2.1 3.2-.3z" />
+    </>
+  ),
 
-  // ---- Ausrüstung ----
+  // ---- Die fünf Elemente (kern/elemente.ts) ----
+  'el-eis': (
+    <>
+      <path d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7" strokeWidth="2.2" />
+      <circle {...F} cx="12" cy="12" r="2.4" />
+    </>
+  ),
+  'el-feuer': <path {...F} d="M12 1.5c1 4.2 6.5 6 6.5 12a6.5 6.5 0 0 1-13 0c0-2.4 1.1-4 2.4-5.2.3 1.9 1.1 3 2.2 3.2C9.6 7.5 10.6 4.2 12 1.5z" />,
+  'el-blitz': <polygon {...F} points="14,1 4.5,13.5 11,13.5 9,23 19.5,9.5 13,9.5 15.5,1" />,
+  'el-tier': (
+    <>
+      <ellipse {...F} cx="12" cy="16" rx="5.5" ry="4.8" />
+      <ellipse {...F} cx="5" cy="10" rx="2.2" ry="2.8" />
+      <ellipse {...F} cx="9.5" cy="5.5" rx="2.2" ry="2.8" />
+      <ellipse {...F} cx="14.5" cy="5.5" rx="2.2" ry="2.8" />
+      <ellipse {...F} cx="19" cy="10" rx="2.2" ry="2.8" />
+    </>
+  ),
+  'el-erde': (
+    <>
+      <path {...F} d="M1.5 20.5 8.5 7l3.5 5.5L15.5 4l7 16.5z" />
+      <path d="M8.5 7 7 11M15.5 4l-1.5 5" stroke="#0a1420" strokeWidth="1.3" />
+    </>
+  ),
+
+  // ---- Anzeigen ----
   herz: <path {...F} d="M12 21.5S3 15.7 3 9.5a4.8 4.8 0 0 1 9-2.4 4.8 4.8 0 0 1 9 2.4c0 6.2-9 12-9 12z" />,
   klinge: (
     <>
@@ -204,54 +392,7 @@ const BILDER: Record<string, React.ReactNode> = {
       <path d="M5 12l7 7M3.5 20.5 7 17" strokeWidth="2.4" />
     </>
   ),
-  panzer: (
-    <>
-      <path d="M7 3l5 2 5-2 3.5 4.5-2.5 3V21H6V10.5l-2.5-3z" />
-      <path d="M12 5v16M6 14h12" strokeWidth="1.5" />
-    </>
-  ),
-  mantel: (
-    <>
-      <circle cx="12" cy="10.5" r="7.5" />
-      <path d="M7 21.5h10M9 18.5l-1 3M15 18.5l1 3" />
-      <path {...F} d="M12 6l1.2 3.3 3.3 1.2-3.3 1.2L12 15l-1.2-3.3-3.3-1.2 3.3-1.2z" />
-    </>
-  ),
   schuhe: <path {...F} d="M6.5 3h5.5v8.5l8 3.2c1 .400 1.5 1.2 1.5 2.3v3H3.5v-4.5l3-2z" />,
-  stab: (
-    <>
-      <path d="M3.5 20.5 14 10" strokeWidth="2.6" />
-      <path {...F} d="M17.5 1.5l1.5 4 4 1.5-4 1.5-1.5 4-1.5-4-4-1.5 4-1.5z" />
-    </>
-  ),
-
-  // ---- Gegenstände im Laden (kern/laden.ts): erst die Grundteile, dann die fertigen ----
-  fischherz: (
-    <>
-      <path {...F} d="M12 21S3.5 15.5 3.5 9.5A4.6 4.6 0 0 1 12 7.2a4.6 4.6 0 0 1 8.5 2.3c0 6-8.5 11.5-8.5 11.5z" />
-      <path d="M8 11c1.3 1 2.7 1 4 0 1.3 1 2.7 1 4 0" stroke="#0a1420" strokeWidth="1.3" />
-    </>
-  ),
-  eisdolch: (
-    <>
-      <path {...F} d="M21.5 2.5 13 14.5 9.5 11z" />
-      <path d="M6.5 10.5l7 7" strokeWidth="2.4" />
-      <path d="M8.5 15.5 3.5 20.5" strokeWidth="3" />
-    </>
-  ),
-  lederwams: (
-    <>
-      <path d="M8 3 5 5.5l-2 4 3 2V21h12v-9.5l3-2-2-4L16 3c-.8 2-2.2 3-4 3S8.8 5 8 3z" />
-      <path d="M12 9.5v9M10.5 11.5h3M10.5 14.5h3M10.5 17.5h3" strokeWidth="1.3" />
-    </>
-  ),
-  wollumhang: (
-    <>
-      <path {...F} d="M12 3c2 0 3.5 1 4 2.5l4.5 15c-3 1.3-5.8 1.3-8.5 0-2.7 1.3-5.5 1.3-8.5 0L8 5.5C8.5 4 10 3 12 3z" />
-      <circle cx="12" cy="6.5" r="1.4" fill="#0a1420" stroke="none" />
-      <path d="M12 9.5V20" stroke="#0a1420" strokeWidth="1.2" />
-    </>
-  ),
   zauberbuch: (
     <>
       <path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21.5z" />
@@ -259,83 +400,10 @@ const BILDER: Record<string, React.ReactNode> = {
       <path {...F} d="M12.5 5.5l1.3 3 3 1.3-3 1.3-1.3 3-1.3-3-3-1.3 3-1.3z" />
     </>
   ),
-  flitzeschuhe: (
-    <>
-      <path {...F} d="M9.5 3h5v8l6 2.8c1 .4 1.5 1.2 1.5 2.2v3H7.5v-4.5l2-2z" />
-      <path d="M1.5 9h4.5M1 13.5h4M2 18h3" strokeWidth="1.8" />
-    </>
-  ),
   sanduhr: (
     <>
       <path d="M6 2.5h12M6 21.5h12M7.5 2.5c0 5 4.5 6 4.5 9.5s-4.5 4.5-4.5 9.5M16.5 2.5c0 5-4.5 6-4.5 9.5s4.5 4.5 4.5 9.5" />
       <path {...F} d="M9 20c.5-2 2-3 3-3.5 1 .5 2.5 1.5 3 3.5z" />
-    </>
-  ),
-  federhandschuh: (
-    <>
-      <path {...F} d="M7.5 21.5v-5.5L5 12a1.7 1.7 0 0 1 2.9-1.8L9.5 12V5.5a1.5 1.5 0 0 1 3 0V4a1.5 1.5 0 0 1 3 0v1.5a1.5 1.5 0 0 1 3 0v8.5c0 3-1 5-2 6.5v1z" />
-      <path d="M7.5 18.5h9" stroke="#0a1420" strokeWidth="1.3" />
-    </>
-  ),
-  walrosspanzer: (
-    <>
-      <path {...F} d="M5 2.5h14l2.5 5.5-3 3v7.5L12 22l-6.5-3.5V11l-3-3z" />
-      <path d="M7.5 7h9" stroke="#0a1420" strokeWidth="1.3" />
-      <path d="M9.5 9.5v6M14.5 9.5v6" stroke="#0a1420" strokeWidth="2" />
-    </>
-  ),
-  geisterschleier: (
-    <>
-      <path {...F} d="M4.5 21.5v-11a7.5 7.5 0 0 1 15 0v11L17 19.5l-2.5 2-2.5-2-2.5 2-2.5-2z" />
-      <circle cx="9.5" cy="10.5" r="1.3" fill="#0a1420" stroke="none" />
-      <circle cx="14.5" cy="10.5" r="1.3" fill="#0a1420" stroke="none" />
-    </>
-  ),
-  bollwerk: (
-    <>
-      <path {...F} d="M4 2.5h3.5V5h3V2.5h3V5h3V2.5H20V11c0 5-3.5 8.5-8 10.5C7.5 19.5 4 16 4 11z" />
-      <path d="M12 9v8M8.5 13h7" stroke="#0a1420" strokeWidth="1.5" />
-    </>
-  ),
-  eisklinge: (
-    <>
-      <path {...F} d="M21.5 2.5 20.5 8 11 17.5 6.5 13 16 3.5z" />
-      <path d="M4.5 12.5l7 7" strokeWidth="2.4" />
-      <path d="M6.5 17.5 3 21" strokeWidth="3" />
-      <path {...F} d="M19.5 14.5c1.3 1.8 2 3.2 2 4.2a2 2 0 0 1-4 0c0-1 .7-2.4 2-4.2z" />
-    </>
-  ),
-  sturmfeder: (
-    <>
-      <path {...F} d="M21 3c-9.5 0-15 5-15 12.5V18l2.5-.5C15.5 17.5 21 12 21 3z" />
-      <path d="M7 17 17 7" stroke="#0a1420" strokeWidth="1.4" />
-      <path d="M2.5 21.5 6.5 17.5" strokeWidth="2.2" />
-    </>
-  ),
-  kriegshammer: (
-    <>
-      <path d="M3.5 20.5 13 11" strokeWidth="3" />
-      <polygon {...F} points="12.5,2.5 21.5,11.5 17,16 8,7" />
-    </>
-  ),
-  zauberstab: (
-    <>
-      <path d="M3.5 21 14.5 10" strokeWidth="2.8" />
-      <circle {...F} cx="17.5" cy="6.5" r="4.2" />
-      <path d="M21.5 14v3M20 15.5h3M8 2.5v3M6.5 4h3" strokeWidth="1.6" />
-    </>
-  ),
-  frostfoliant: (
-    <>
-      <path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21.5z" />
-      <path d="M4 21.5h16" />
-      <path d="M12.5 5.5v9M8.6 7.8l7.8 4.4M16.4 7.8l-7.8 4.4" strokeWidth="1.7" />
-    </>
-  ),
-  gletscherkrone: (
-    <>
-      <path {...F} d="M3 18.5 4.5 8l3 5L10 3.5l2 8.5 2-8.5 2.5 9.5 3-5L21 18.5z" />
-      <path d="M3.5 21.5h17" strokeWidth="2.3" />
     </>
   ),
   sturmstiefel: (
@@ -349,55 +417,6 @@ const BILDER: Record<string, React.ReactNode> = {
       <path {...F} d="M7.5 3h6v8.5l6.5 2.8c1 .4 1.5 1.2 1.5 2.2V20.5h-16v-5l2-2z" />
       <path d="M7.5 7.5h6M6 16.5h15.5" stroke="#0a1420" strokeWidth="1.5" />
       <circle cx="10.5" cy="5.2" r=".8" fill="#0a1420" stroke="none" />
-    </>
-  ),
-
-  // ---- Die Köpfe der Champions (kern/champions.ts) ----
-  pinguin: (
-    <>
-      <ellipse {...F} cx="12" cy="12" rx="8.5" ry="9.5" />
-      <path d="M12 8.5c-1.5-2-5-1.5-5 2 0 3.8 2 7.5 5 7.5s5-3.7 5-7.5c0-3.5-3.5-4-5-2z" stroke="#0a1420" strokeWidth="1.3" fill="none" />
-      <circle cx="9.6" cy="11.3" r="1.1" fill="#0a1420" stroke="none" />
-      <circle cx="14.4" cy="11.3" r="1.1" fill="#0a1420" stroke="none" />
-      <path d="M10.3 13.8h3.4L12 16.3z" fill="#0a1420" stroke="#0a1420" strokeWidth=".8" />
-    </>
-  ),
-  panda: (
-    <>
-      <circle cx="5.5" cy="6" r="3" fill="#0a1420" />
-      <circle cx="18.5" cy="6" r="3" fill="#0a1420" />
-      <circle {...F} cx="12" cy="13" r="8.5" />
-      <ellipse cx="8.5" cy="12" rx="2.1" ry="2.8" transform="rotate(20 8.5 12)" fill="#0a1420" stroke="none" />
-      <ellipse cx="15.5" cy="12" rx="2.1" ry="2.8" transform="rotate(-20 15.5 12)" fill="#0a1420" stroke="none" />
-      <ellipse cx="12" cy="16.8" rx="1.5" ry="1" fill="#0a1420" stroke="none" />
-    </>
-  ),
-  giraffe: (
-    <>
-      <path d="M10 6V2.5M14 6V2.5" strokeWidth="2" />
-      <circle {...F} cx="10" cy="2.2" r="1.3" />
-      <circle {...F} cx="14" cy="2.2" r="1.3" />
-      <path {...F} d="M8 9 3 7.5 7.5 12zM16 9l5-1.5L16.5 12z" />
-      <path {...F} d="M8 9c0-2.2 1.8-4 4-4s4 1.8 4 4v6c0 3.5-1.5 7-4 7s-4-3.5-4-7z" />
-      <circle cx="10" cy="10.5" r="1" fill="#0a1420" stroke="none" />
-      <circle cx="14" cy="10.5" r="1" fill="#0a1420" stroke="none" />
-      <circle cx="11" cy="18.5" r=".6" fill="#0a1420" stroke="none" />
-      <circle cx="13" cy="18.5" r=".6" fill="#0a1420" stroke="none" />
-      <circle cx="13.2" cy="14.3" r=".9" fill="#0a1420" stroke="none" opacity=".55" />
-      <circle cx="10.3" cy="15.2" r=".7" fill="#0a1420" stroke="none" opacity=".55" />
-    </>
-  ),
-  krabbe: (
-    <>
-      <path {...F} d="M4.5 11.5c-3-2.5-3-6.5.5-8.5-.3 2 .3 3.2 1.8 3.8-.2-1.5.2-2.8 1.5-3.8 2 3.5.5 7.5-3.8 8.5z" />
-      <path {...F} d="M19.5 11.5c3-2.5 3-6.5-.5-8.5.3 2-.3 3.2-1.8 3.8.2-1.5-.2-2.8-1.5-3.8-2 3.5-.5 7.5 3.8 8.5z" />
-      <path d="M6.5 14.5 4.8 11.5M17.5 14.5l1.7-3" strokeWidth="2" />
-      <path d="M10.3 11.5V8.5M13.7 11.5V8.5" strokeWidth="1.6" />
-      <circle {...F} cx="10.3" cy="7.8" r="1.3" />
-      <circle {...F} cx="13.7" cy="7.8" r="1.3" />
-      <ellipse {...F} cx="12" cy="15.5" rx="6.8" ry="4.8" />
-      <path d="M5.5 17.5 2.5 19.5M6.5 19.5l-2 2.5M18.5 17.5l3 2M17.5 19.5l2 2.5" strokeWidth="1.8" />
-      <path d="M9.8 16.8c1.4 1 3 1 4.4 0" stroke="#0a1420" strokeWidth="1.2" />
     </>
   ),
 
@@ -491,5 +510,5 @@ export function Zeichen({ name, farbe, gross }: { name: ZeichenName; farbe?: str
   );
 }
 
-/** Gibt es für diesen Namen eine Zeichnung? Für den Test: Jede Fähigkeit, jeder Gegenstand und jeder Champion braucht eine. */
+/** Gibt es für diesen Namen eine Zeichnung? Für den Test: Jede Fähigkeit, jeder Gegenstand und jedes Element braucht eine. */
 export const hatZeichen = (name: string): boolean => name === 'muenze' || name in BILDER;

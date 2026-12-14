@@ -1,0 +1,533 @@
+/*
+ * BroLegends: der große Händler (Tom, 14.12.2026) und die Elementtafel der Fähigkeitenkarte. Das Gewand (Blatt,
+ * Kopf, goldener Knopf) kommt aus magie.module.css; hier liegt nur, was der neue Laden anders macht:
+ * links die Grundteile als Seitenleiste, rechts die Meisterstücke als große Karten, dazu die Einzelansicht.
+ *
+ * Hochkant: Seitenleiste schmal (nur Bild und Preis) neben den Karten, die Einzelansicht klebt unten.
+ * Quer und am Rechner: drei Spalten nebeneinander.
+ */
+
+/* Das Blatt des Händlers ist höher als das der Fähigkeitenkarte: Es zeigt viel. */
+.blatt {
+  max-height: 94%;
+  padding-bottom: 0;
+}
+
+/* ---- Tasche ---- */
+.tasche {
+  margin-top: 8px;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr)) auto;
+  gap: 5px;
+}
+.taschenplatz {
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 12px;
+  border: 1px solid rgba(242, 197, 92, 0.45);
+  background: rgba(0, 0, 0, 0.32);
+  cursor: pointer;
+}
+.taschenplatz[data-leer] {
+  border-style: dashed;
+  border-color: rgba(242, 197, 92, 0.25);
+  cursor: default;
+}
+.taschenplatz[data-an] {
+  border: 2px solid var(--gold);
+  box-shadow: 0 0 12px rgba(242, 197, 92, 0.7);
+}
+.posten {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 1px;
+  min-width: 46px;
+  padding: 2px 4px;
+  border-radius: 12px;
+  border: 1px solid rgba(242, 197, 92, 0.45);
+  background: rgba(0, 0, 0, 0.32);
+  color: #ffe9a8;
+  font: inherit;
+  cursor: pointer;
+}
+.posten small {
+  font-size: 10px;
+  font-weight: 800;
+}
+.posten[data-an] {
+  border: 2px solid var(--gold);
+}
+.summe {
+  margin: 6px 0 0;
+}
+
+/* ---- Markt: Seitenleiste, Karten, Einzelansicht ---- */
+.markt {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  grid-template-areas:
+    'grund meister'
+    'detail detail';
+  gap: 0 8px;
+  align-items: start;
+}
+.grundteile {
+  grid-area: grund;
+  display: grid;
+  gap: 5px;
+  align-content: start;
+}
+.meister {
+  grid-area: meister;
+  min-width: 0;
+}
+.detail {
+  grid-area: detail;
+}
+
+.grundteil {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 5px 2px 4px;
+  border-radius: 12px;
+  border: 1px solid rgba(242, 197, 92, 0.3);
+  background: linear-gradient(rgba(60, 40, 120, 0.45), rgba(10, 8, 30, 0.55));
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.grundteil[data-an] {
+  border: 2px solid var(--gold);
+  box-shadow: 0 0 12px rgba(242, 197, 92, 0.6);
+}
+.grundtext {
+  display: none;
+}
+.grundtext b {
+  display: block;
+  font-size: 13px;
+  font-weight: 900;
+  color: #fff4cf;
+}
+.grundtext small {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  color: #b9ffcf;
+}
+.preis {
+  font-size: 11px;
+  font-weight: 900;
+  color: #ffe9a8;
+}
+.grundteil[data-kaufbar] .preis {
+  color: #b9ffcf;
+}
+.hab {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 900;
+  color: #10301c;
+  background: #8ff0b0;
+  border: 1px solid #fff;
+}
+
+.karten {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.karte {
+  --farbe: #ffe9a8;
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    'bild text'
+    'bild preis';
+  gap: 2px 8px;
+  align-items: center;
+  padding: 8px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--farbe) 45%, rgba(242, 197, 92, 0.4));
+  background:
+    radial-gradient(90% 90% at 0% 0%, color-mix(in srgb, var(--farbe) 20%, transparent), transparent 70%),
+    linear-gradient(#271c58, #120c2e);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
+  transition: transform 0.1s;
+}
+.karte > :first-child {
+  grid-area: bild;
+}
+.karte[data-an] {
+  border: 2px solid var(--farbe);
+  box-shadow:
+    0 0 16px color-mix(in srgb, var(--farbe) 55%, transparent),
+    0 4px 10px rgba(0, 0, 0, 0.4);
+  transform: translateY(-1px);
+}
+/* Tipp für das Hauptelement: eine goldene Ecke. */
+.karte[data-tipp]::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 18px;
+  height: 18px;
+  border-radius: 13px 0 12px 0;
+  background: linear-gradient(135deg, #fff1b8, var(--gold) 55%, transparent 56%);
+}
+.kartentext {
+  grid-area: text;
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+}
+.kartentext b {
+  font-size: 13.5px;
+  font-weight: 900;
+  line-height: 1.15;
+  color: #fff4cf;
+}
+.kartentext em {
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 800;
+  color: color-mix(in srgb, var(--farbe) 85%, #fff);
+}
+.kartentext small {
+  overflow: hidden;
+  font-size: 11px;
+  font-weight: 700;
+  color: #b9ffcf;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kartenpreis {
+  grid-area: preis;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 900;
+  color: #ffe9a8;
+}
+.kartenpreis s {
+  font-size: 10px;
+  font-weight: 700;
+  color: #9f90c8;
+}
+.karte[data-kaufbar] .kartenpreis {
+  color: #b9ffcf;
+}
+.elementecke {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+}
+
+/* Hochkant am Handy ist die Seitenleiste schmal und jede Meisterstück-Karte nur halb so breit wie das Blatt:
+   die Überschrift der Leiste kleiner, in der Karte Bild und Preis nebeneinander, der Name darunter über die
+   ganze Breite (sonst stieß er an die Element-Ecke und wurde abgeschnitten). */
+@media (orientation: portrait) {
+  .grundteile > h3 {
+    font-size: 10px;
+    letter-spacing: 0.02em;
+  }
+  .karte {
+    grid-template-areas:
+      'bild preis'
+      'text text';
+    align-items: center;
+    gap: 6px 8px;
+  }
+  .kartenpreis {
+    flex-wrap: wrap;
+    align-self: start;
+    padding: 4px 18px 0 0;
+  }
+  .kartentext b {
+    font-size: 13px;
+    hyphens: auto;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Die Einzelansicht klebt am Handy unten am Blatt: Kaufen ist immer erreichbar. */
+.detail {
+  --farbe: #ffe9a8;
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: grid;
+  gap: 6px;
+  margin: 10px -12px 0;
+  padding: 10px 12px calc(12px + env(safe-area-inset-bottom));
+  border-top: 2px solid color-mix(in srgb, var(--farbe) 60%, var(--gold));
+  background:
+    radial-gradient(80% 120% at 0% 0%, color-mix(in srgb, var(--farbe) 16%, transparent), transparent 70%),
+    linear-gradient(#20164a, #0d0924);
+  box-shadow: 0 -10px 24px rgba(0, 0, 0, 0.55);
+}
+.detailkopf {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.detailkopf > div {
+  min-width: 0;
+}
+.detailkopf h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 900;
+  color: #fff4cf;
+}
+.detailkopf small {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #b9a9e0;
+}
+.detailkopf .werte,
+.detailkopf p {
+  margin: 4px 0 0;
+}
+.passiv {
+  margin: 0;
+  padding: 6px 9px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: #f1e9ff;
+  border: 1px solid color-mix(in srgb, var(--farbe) 55%, transparent);
+  background: color-mix(in srgb, var(--farbe) 12%, rgba(0, 0, 0, 0.3));
+}
+.passiv b {
+  color: color-mix(in srgb, var(--farbe) 85%, #fff);
+}
+/* Meisterstück mit Element: zählt wie eine Fähigkeit mit. */
+.elementzeile {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 9px;
+  border-radius: 10px;
+  font-size: 12px;
+  line-height: 1.35;
+  color: #e9f2ff;
+  border: 1px dashed color-mix(in srgb, var(--farbe) 60%, transparent);
+  background: color-mix(in srgb, var(--farbe) 8%, rgba(0, 0, 0, 0.25));
+}
+.elementzeile b {
+  color: color-mix(in srgb, var(--farbe) 70%, #fff);
+}
+.mitstein {
+  /* Eine eigene Zeile unter dem Namen: In der schmalen Spalte am Rechner drückte sie sonst die Zahl um. */
+  order: 3;
+  flex-basis: 100%;
+  margin-top: -4px;
+  padding-left: 38px;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: color-mix(in srgb, var(--farbe) 70%, #fff);
+  opacity: 0.85;
+}
+.wozu {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.35;
+  color: #cbbfe6;
+}
+.rezept {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.rezept > b {
+  font-size: 12px;
+  font-weight: 900;
+  color: var(--gold);
+}
+.rezept button {
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  cursor: pointer;
+}
+.rezept button[data-da] {
+  box-shadow: 0 0 0 2px #8ff0b0;
+}
+.rezept small {
+  flex-basis: 100%;
+  font-size: 11px;
+  font-weight: 600;
+  color: #b9a9e0;
+}
+.zutat {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.zutat > i {
+  font-style: normal;
+  font-weight: 900;
+  color: var(--gold);
+}
+
+/* ---- Quer (Handy) und am Rechner: drei Spalten ---- */
+@media (orientation: landscape) {
+  /* Quer und am Rechner ist das Blatt breit: Die Taschenplätze bleiben handlich statt riesig. */
+  .tasche {
+    grid-template-columns: repeat(6, minmax(0, 68px)) 68px;
+    justify-content: start;
+  }
+  .markt {
+    grid-template-columns: minmax(150px, 200px) minmax(0, 1fr) minmax(250px, 330px);
+    grid-template-areas: 'grund meister detail';
+    gap: 0 12px;
+  }
+  .grundteil {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    justify-items: start;
+    gap: 8px;
+    padding: 5px 8px 5px 5px;
+  }
+  .grundtext {
+    display: block;
+    min-width: 0;
+  }
+  .karten {
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  }
+  .detail {
+    position: sticky;
+    top: 0;
+    bottom: auto;
+    margin: 10px 0 12px;
+    border: 2px solid color-mix(in srgb, var(--farbe) 60%, var(--gold));
+    border-radius: 16px;
+  }
+}
+/* Quer am Handy: wenig Höhe — das Blatt nimmt den ganzen Schirm. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .blatt {
+    top: 0;
+    max-height: 100%;
+    border-radius: 0;
+    padding-left: max(12px, env(safe-area-inset-left));
+    padding-right: max(12px, env(safe-area-inset-right));
+  }
+  .markt {
+    grid-template-columns: minmax(130px, 170px) minmax(0, 1fr) minmax(230px, 280px);
+  }
+  .karten {
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  }
+  .detailkopf h3 {
+    font-size: 15px;
+  }
+}
+
+/* ---- Fähigkeitenkarte: Platzbuchstabe und Elementtafel ---- */
+.siegelplatz {
+  position: relative;
+  align-self: start;
+}
+.platzbuchstabe {
+  font-size: 20px;
+  font-weight: 900;
+  color: #8f80b8;
+}
+.elemente {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 8px;
+}
+.element {
+  --farbe: #fff;
+  padding: 8px 10px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--farbe) 30%, transparent);
+  background: rgba(0, 0, 0, 0.28);
+  opacity: 0.72;
+}
+.element[data-da] {
+  opacity: 1;
+  border-color: color-mix(in srgb, var(--farbe) 60%, transparent);
+  background: color-mix(in srgb, var(--farbe) 9%, rgba(0, 0, 0, 0.3));
+}
+.element header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.element header b {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 900;
+  color: color-mix(in srgb, var(--farbe) 80%, #fff);
+}
+.anzahl {
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 900;
+  color: #cbbfe6;
+}
+.element ol {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 3px;
+}
+.element li {
+  display: flex;
+  gap: 6px;
+  font-size: 11.5px;
+  line-height: 1.3;
+  color: #9f90c8;
+}
+.element li i {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  border-radius: 5px;
+  display: grid;
+  place-items: center;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 900;
+  border: 1px solid color-mix(in srgb, var(--farbe) 50%, transparent);
+}
+.element li[data-an] {
+  color: #f6efe0;
+}
+.element li[data-an] i {
+  color: #10101e;
+  background: var(--farbe);
+}

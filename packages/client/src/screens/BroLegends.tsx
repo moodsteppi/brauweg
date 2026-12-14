@@ -7,8 +7,9 @@
  *
  * Online rechnet der Gastgeber die Welt — der kleinste menschliche Sitz —
  * und funkt sie fünfzehnmal je Sekunde (`minispiele/brolegends/funk.ts`);
- * der Gast bewegt nur seinen eigenen Champion. Das Modul `game-brolegends`
- * verwahrt Start, Champion-Wahl und Ausgang.
+ * der Gast bewegt nur seinen eigenen Pinguin. Das Modul `game-brolegends`
+ * verwahrt Start und Ausgang. Champions gibt es seit dem 14.12.2026 nicht
+ * mehr: Die Fähigkeiten wählt jeder im Spiel (Draft, `kern/elemente.ts`).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -21,11 +22,10 @@ import { TischVerbindet } from '../tisch/TischVerbindet';
 import type { KartfunkMessage } from '../protocol';
 import { useTable } from '../useTable';
 import { Allein, Endblatt, Regeln } from '../minispiele/brolegends/Allein';
-import { Championwahl, gemerkterChampion, merkeChampion } from '../minispiele/brolegends/Championwahl';
+import { Elementvorschau } from '../minispiele/brolegends/Auswahl';
 import { Gast, Gastgeber } from '../minispiele/brolegends/funk';
 import { type Botkopf, botSchritt, neuerBot } from '../minispiele/brolegends/kern/bot';
-import { botChampion, champion, istChampion } from '../minispiele/brolegends/kern/champions';
-import { type Welt, erzeugeWelt, kaufe, kaufePosten, lerne, setzeChampion, stellePosten, schritt, teamKills, verkaufe, wirke } from '../minispiele/brolegends/kern/welt';
+import { type Welt, erzeugeWelt, kaufe, kaufePosten, lerne, stellePosten, schritt, teamKills, verkaufe, waehle, wirke } from '../minispiele/brolegends/kern/welt';
 import { klang, klangWecken } from '../minispiele/brolegends/klang';
 import type { BroLegendsSicht } from '../minispiele/brolegends/sicht';
 import { Spielbild, type Steuerung } from '../minispiele/brolegends/Spielbild';
@@ -195,7 +195,6 @@ function NetzDuell({ tableId, onBack, kontoId }: { tableId: string; onBack: () =
   netzRef.current = netz;
   const [code, setCode] = useState<string | null>(null);
   const [bereit, setBereit] = useState(false);
-  const [wahl, setWahl] = useState(gemerkterChampion);
   const [geladen, setGeladen] = useState(false);
   const [gehen, setGehen] = useState(false);
   const [, setStand] = useState(0);
@@ -222,7 +221,7 @@ function NetzDuell({ tableId, onBack, kontoId }: { tableId: string; onBack: () =
     const binGastgeber = ich === vom;
     const gaeste = menschen.filter((s) => s !== ich);
     const namenlos = seats.filter((s) => s.isBot && !s.displayName).map((s) => s.seat);
-    const angabe = (i: number): { name: string; figur: string; bot: boolean; fern: boolean; champion: number } => {
+    const angabe = (i: number): { name: string; figur: string; bot: boolean; fern: boolean } => {
       const s = seats.find((x) => x.seat === i);
       const bot = sicht.botSitze.includes(i);
       return {
@@ -232,9 +231,6 @@ function NetzDuell({ tableId, onBack, kontoId }: { tableId: string; onBack: () =
         bot,
         // Beim Gastgeber bewegt das Gerät des anderen Menschen dessen Pinguin.
         fern: binGastgeber && i !== ich && !bot,
-        // Bots würfeln ihren Champion aus der Saat — auf jedem Gerät derselbe. Menschen bringen ihn mit „bereit" mit;
-        // bis dahin steht der eigene Sitz mit der Vorauswahl da, die anderen als Pinguin.
-        champion: bot ? botChampion(sicht.saat, i) : istChampion(sicht.champions?.[i]) ? sicht.champions![i]! : i === ich ? wahl : 0,
       };
     };
     const w = erzeugeWelt(sicht.saat, sitze.map(angabe), sicht.killZiel);
@@ -248,15 +244,6 @@ function NetzDuell({ tableId, onBack, kontoId }: { tableId: string; onBack: () =
       bots: binGastgeber ? sicht.botSitze.map((sitz) => ({ sitz, kopf: neuerBot(w) })) : [],
     };
     if (import.meta.env.DEV) (window as unknown as { broLegends?: () => Welt }).broLegends = () => welt.current;
-  }
-
-  // Die Champions der Menschen kommen vom Server, sobald sie „bereit" sind: in die Welt damit, bevor sie läuft.
-  // (Beim Gast gleicht später ohnehin der Funk ab; der Gastgeber muss es hier wissen.)
-  if (rolle.current && sicht) {
-    for (const h of rolle.current.welt.helden) {
-      const nr = sicht.champions?.[h.sitz];
-      if (!sicht.botSitze.includes(h.sitz) && istChampion(nr) && h.champion !== nr) setzeChampion(h, nr);
-    }
   }
 
   const steuer = useMemo<Steuerung>(
@@ -300,6 +287,12 @@ function NetzDuell({ tableId, onBack, kontoId }: { tableId: string; onBack: () =
         if (!r || ich === null) return;
         if (r.gast) r.gast.lerne(platz);
         else lerne(r.welt, r.welt.helden[ich]!, platz);
+      },
+      waehle: (platz, id) => {
+        const r = rolle.current;
+        if (!r || ich === null) return;
+        if (r.gast) r.gast.waehle(platz, id);
+        else waehle(r.welt, r.welt.helden[ich]!, platz, id);
       },
       kaufe: (nr) => {
         const r = rolle.current;
@@ -422,21 +415,15 @@ function NetzDuell({ tableId, onBack, kontoId }: { tableId: string; onBack: () =
                 <li key={h.sitz} data-bereit={da ? '' : undefined}>
                   <span style={{ width: 14, height: 14, borderRadius: '50%', background: TEAMFARBE[h.team as 0 | 1] }} />
                   <b>{h.name}</b>
-                  {/* Wer bereit ist, hat gewählt: Dann steht sein Champion dabei (der eigene schon vorher). */}
-                  <em>{da ? `${champion(h.champion).name} · bereit` : h.sitz === ich ? `${champion(h.champion).name} · wählt …` : 'wählt …'}</em>
+                  <em>{da ? 'bereit' : 'lädt …'}</em>
                 </li>
               );
             })}
           </ul>
           {!binBereit && (
             <>
-              <Championwahl
-                wahl={wahl}
-                onWahl={(nr) => {
-                  setzeChampion(w.helden[ich]!, nr);
-                  setWahl(nr);
-                }}
-              />
+              <p className={stil.unter}>Wähle im Spiel vier Fähigkeiten aus fünf Elementen. Gleiche Elemente verstärken sich.</p>
+              <Elementvorschau />
               <details className={stil.mehr}>
                 <summary>So wird gespielt</summary>
                 <Regeln />
@@ -455,8 +442,7 @@ function NetzDuell({ tableId, onBack, kontoId }: { tableId: string; onBack: () =
                 // Die Geste, die iOS für den Ton verlangt.
                 klangWecken();
                 setBereit(true);
-                merkeChampion(wahl);
-                netz.send({ art: 'bereit', champion: wahl });
+                netz.send({ art: 'bereit' });
               }}
             >
               {geladen ? 'Bereit!' : 'Lädt …'}

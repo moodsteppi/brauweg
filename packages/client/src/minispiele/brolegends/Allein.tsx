@@ -1,16 +1,16 @@
 /**
  * BroLegends allein gegen den Bot — ohne Server, ohne Tisch. Derselbe Kern
  * wie online, nur dass dieses Gerät alles rechnet. Auch als Probe unter
- * `/probe/brolegends` erreichbar (`?zu=4` für 2 gegen 2 mit drei Bots,
- * `?champion=giraffe` wählt den Champion vor).
+ * `/probe/brolegends` erreichbar (`?zu=4` für 2 gegen 2 mit drei Bots).
+ * Seit dem 14.12.2026 ohne Champions: Alle spielen den Pinguin und wählen ihre
+ * Fähigkeiten im Spiel (Draft, Auswahl.tsx).
  */
 
 import { useMemo, useRef, useState } from 'react';
 
-import { Championwahl, gemerkterChampion, merkeChampion } from './Championwahl';
+import { Elementvorschau } from './Auswahl';
 import { type Botkopf, botSchritt, neuerBot } from './kern/bot';
-import { botChampion } from './kern/champions';
-import { type Welt, erzeugeWelt, kaufe, kaufePosten, lerne, setzeChampion, stellePosten, schritt, teamKills, verkaufe, wirke } from './kern/welt';
+import { type Welt, erzeugeWelt, kaufe, kaufePosten, lerne, stellePosten, schritt, teamKills, verkaufe, waehle, wirke } from './kern/welt';
 import { klang, klangWecken } from './klang';
 import { Spielbild, type Steuerung } from './Spielbild';
 import { Zeichen } from './Zeichen';
@@ -36,27 +36,27 @@ export function Regeln(): React.JSX.Element {
         </span>
         <span>
           {rechner
-            ? 'Mit WASD laufen — oder mit Rechtsklick einen Ort anklicken, dann läuft dein Champion von selbst hin. Linksklick auf Vasallen oder Gegner visiert sie an: Er setzt nach und bleibt dran. WASD bricht beides ab.'
-            : 'Links laufen. Bleibst du stehen, greift dein Champion von selbst an, was in Reichweite ist. Den roten Knopf halten: Er läuft dem nächsten Gegner nach und greift an.'}
+            ? 'Mit WASD laufen — oder mit Rechtsklick einen Ort anklicken, dann läuft dein Pinguin von selbst hin. Linksklick auf Vasallen oder Gegner visiert sie an: Er setzt nach und bleibt dran. WASD bricht beides ab.'
+            : 'Links laufen. Bleibst du stehen, greift dein Pinguin von selbst an, was in Reichweite ist. Den roten Knopf halten: Er läuft dem nächsten Gegner nach und greift an.'}
         </span>
       </li>
       <li>
         <span>
           <Zeichen name="funken" farbe="#ffe27a" />
         </span>
-        <span>{rechner ? 'Q, E, F und R machen eine Fähigkeit bereit, der Linksklick wirft sie dorthin, wo die Maus steht. Esc oder Rechtsklick bricht ab. B öffnet den Händler, P deine Fähigkeiten, 5 stellt einen Wachposten.' : 'Fähigkeit antippen, dann Gegner, Ort oder Richtung wählen — oder den Knopf ziehen und loslassen.'}</span>
+        <span>{rechner ? 'Q, E, F und R machen eine Fähigkeit bereit, der Linksklick wirft sie dorthin, wo die Maus steht. Esc oder Rechtsklick bricht ab. B öffnet den Händler, P deine Fähigkeiten, 5 stellt einen Wachposten. In der Auswahl wählen 1, 2, 3.' : 'Fähigkeit antippen, dann Gegner, Ort oder Richtung wählen — oder den Knopf ziehen und loslassen.'}</span>
       </li>
       <li>
         <span>
           <Zeichen name="hoch" farbe="#ffe27a" />
         </span>
-        <span>Vasallen und Monster geben Erfahrung und Münzen. Jede Stufe bringt einen Punkt für eine deiner vier Fähigkeiten.</span>
+        <span>Vasallen und Monster geben Erfahrung und Münzen. Jede Stufe bringt einen Punkt. Der erste Punkt auf einen freien Platz öffnet die Auswahl: drei Fähigkeiten aus verschiedenen Elementen. Gleiche Elemente verstärken sich — ab 2 ein Bonus, mit 3 und 4 die starken. Meisterstücke mit Element zählen wie eine Fähigkeit mit.</span>
       </li>
       <li>
         <span>
           <Zeichen name="muenze" farbe="#ffe27a" />
         </span>
-        <span>Am eigenen Stützpunkt (goldene Linie) kaufst du im Laden Gegenstände und baust sie zu größeren zusammen. Oben siehst du immer, was der Gegner hat.</span>
+        <span>Am eigenen Stützpunkt (goldene Linie) kaufst du beim Händler Grundteile und baust sie zu Meisterstücken zusammen — etwa den Riesenmorgenstern oder den Engel des Lebens. Oben siehst du immer, was der Gegner hat.</span>
       </li>
       <li>
         <span>
@@ -108,23 +108,25 @@ function Runde({ name, figur, zuViert, onZurueck, onNochmal }: { name: string; f
   const [geladen, setGeladen] = useState(false);
   const [gehen, setGehen] = useState(false);
   const [ende, setEnde] = useState(false);
-  const [wahl, setWahl] = useState(gemerkterChampion);
   const welt = useRef<Welt>(null as unknown as Welt);
   const bots = useRef<Botkopf[]>([]);
   if (!welt.current) {
     const saat = (Math.random() * 0xffffffff) >>> 0;
     const figuren = BOTFIGUREN.filter((f) => f !== figur);
-    // Welchen Champion ein Bot spielt, würfelt die Saat (Sitz = i + 1).
-    const botAngabe = (i: number): { name: string; figur: string; bot: boolean; champion: number } => ({ name: BOTNAMEN[(saat + i) % BOTNAMEN.length]!, figur: figuren[(saat + i) % figuren.length]!, bot: true, champion: botChampion(saat, i + 1) });
+    const botAngabe = (i: number): { name: string; figur: string; bot: boolean } => ({ name: BOTNAMEN[(saat + i) % BOTNAMEN.length]!, figur: figuren[(saat + i) % figuren.length]!, bot: true });
     // Sitz 0 ist der Mensch; im 2 gegen 2 ist Sitz 2 sein Partner, die Sitze 1 und 3 sind die Gegner.
-    welt.current = erzeugeWelt(saat, [{ name, figur, bot: false, champion: wahl }, botAngabe(0), ...(zuViert ? [botAngabe(1), botAngabe(2)] : [])]);
+    welt.current = erzeugeWelt(saat, [{ name, figur, bot: false }, botAngabe(0), ...(zuViert ? [botAngabe(1), botAngabe(2)] : [])]);
     bots.current = welt.current.helden.slice(1).map(() => neuerBot(welt.current));
     // Nur in der Entwicklung: die Welt zum Nachsehen im Browser.
     if (import.meta.env.DEV) {
-      const fenster = window as unknown as { broLegends?: () => Welt; broLegendsWirke?: (sitz: number, platz: number, x: number, z: number, id?: number) => boolean; broLegendsChampion?: (sitz: number, nr: number) => void };
+      const fenster = window as unknown as { broLegends?: () => Welt; broLegendsWirke?: (sitz: number, platz: number, x: number, z: number, id?: number) => boolean; broLegendsKit?: (sitz: number, kit: string[]) => void };
       fenster.broLegends = () => welt.current;
-      // Zum Ansehen der Zauber: jeden Champion von Hand wirken lassen — und jedem Sitz einen anderen geben.
-      fenster.broLegendsChampion = (sitz, nr) => setzeChampion(welt.current.helden[sitz]!, nr);
+      // Zum Ansehen der Zauber: jedem Sitz ein Kit geben (alle Ränge 1) und von Hand wirken lassen.
+      fenster.broLegendsKit = (sitz, kit) => {
+        const h = welt.current.helden[sitz]!;
+        h.kit = kit;
+        h.rang = kit.map((id) => (id ? Math.max(1, h.rang[kit.indexOf(id)] ?? 1) : 0));
+      };
       fenster.broLegendsWirke = (sitz, platz, x, z, id = -1) => wirke(welt.current, welt.current.helden[sitz]!, platz, { x, z, id });
     }
   }
@@ -145,6 +147,7 @@ function Runde({ name, figur, zuViert, onZurueck, onNochmal }: { name: string; f
       },
       wirke: (platz, ziel) => void wirke(welt.current, welt.current.helden[0]!, platz, ziel),
       lerne: (platz) => void lerne(welt.current, welt.current.helden[0]!, platz),
+      waehle: (platz, id) => void waehle(welt.current, welt.current.helden[0]!, platz, id),
       kaufe: (nr) => void kaufe(welt.current, welt.current.helden[0]!, nr),
       verkaufe: (platz) => void verkaufe(welt.current, welt.current.helden[0]!, platz),
       kaufePosten: () => void kaufePosten(welt.current, welt.current.helden[0]!),
@@ -159,14 +162,9 @@ function Runde({ name, figur, zuViert, onZurueck, onNochmal }: { name: string; f
         <div className={stil.blatt} data-im-spiel="">
           <p className={stil.oben}>{zuViert ? `Du und ${w.helden[2]!.name} gegen ${w.helden[1]!.name} und ${w.helden[3]!.name}` : `Allein gegen ${w.helden[1]!.name}`}</p>
           <h1>BroLegends</h1>
-          {/* Die Wahl steht sofort in der Welt: So sieht man den Champion schon hinter dem Blatt am Brunnen stehen. */}
-          <Championwahl
-            wahl={wahl}
-            onWahl={(nr) => {
-              setzeChampion(w.helden[0]!, nr);
-              setWahl(nr);
-            }}
-          />
+          {/* Keine Champions mehr: Jeder spielt den Pinguin, die Fähigkeiten kommen im Spiel aus dem Draft. */}
+          <p className={stil.unter}>Wähle im Spiel vier Fähigkeiten aus fünf Elementen. Gleiche Elemente verstärken sich.</p>
+          <Elementvorschau />
           <details className={stil.mehr}>
             <summary>So wird gespielt</summary>
             <Regeln />
@@ -177,7 +175,6 @@ function Runde({ name, figur, zuViert, onZurueck, onNochmal }: { name: string; f
             disabled={!geladen}
             onClick={() => {
               klangWecken();
-              merkeChampion(wahl);
               setLaeuft(true);
             }}
           >

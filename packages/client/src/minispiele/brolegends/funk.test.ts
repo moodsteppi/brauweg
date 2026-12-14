@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import { botSchritt, neuerBot } from './kern/bot';
-import { CHAMPION, CHAMPIONS } from './kern/champions';
-import { erzeugeWelt, lerne, schritt, setzeChampion, type Welt } from './kern/welt';
-import { Gast, Gastgeber, WERTE_MAX, entpackeWelt, neuerSpiegel, packeWelt } from './funk';
+import { angebot } from './kern/elemente';
+import { erzeugeWelt, schritt, waehle, type Welt } from './kern/welt';
+import { Gast, Gastgeber, WERTE_MAX, entpackeKit, entpackeWelt, neuerSpiegel, packeKit, packeWelt } from './funk';
 
 function neu(fern = false): Welt {
   return erzeugeWelt(9, [
@@ -26,19 +26,26 @@ describe('BroLegends: Funk', () => {
     expect(laengste).toBeLessThanOrEqual(WERTE_MAX);
   });
 
+  it('das Kit passt gepackt in eine Zahl und kommt unverändert zurück', () => {
+    for (const kit of [['', '', '', ''], ['schneeball', '', '', ''], ['kopfnuss', 'frostschock', 'blitzsprung', 'meteor'], ['', '', 'treibsand', 'donnerspeer']]) {
+      const n = packeKit(kit);
+      expect(Number.isInteger(n)).toBe(true);
+      expect(entpackeKit(n)).toEqual(kit);
+    }
+  });
+
   it('der Gast sieht nach dem Entpacken dieselbe Welt', () => {
     const w = neu();
-    setzeChampion(w.helden[0], CHAMPION.giraffe);
-    lerne(w, w.helden[0], 1);
+    const id = angebot(w.saat, 0, 0, w.helden[0].kit)[1]!;
+    expect(waehle(w, w.helden[0], 0, id)).toBe(true);
     for (let t = 0; t < 40; t += 1 / 30) schritt(w, 1 / 30);
     const g = neu();
     expect(entpackeWelt(g, neuerSpiegel(), packeWelt(w), 1)).toBe(true);
     expect(g.vasallen.map((v) => [v.id, v.typ, v.team, v.lane])).toEqual(w.vasallen.map((v) => [v.id, v.typ, v.team, v.lane]));
-    // Champion und Kit: Der Gast legte den Pinguin an und übernimmt, was der Gastgeber funkt.
-    expect(g.helden[0].champion).toBe(CHAMPION.giraffe);
-    expect(g.helden[0].kit).toEqual(CHAMPIONS[CHAMPION.giraffe]!.kit);
+    // Das Kit aus dem Draft: Der Gast übernimmt, was der Gastgeber funkt.
+    expect(g.helden[0].kit).toEqual([id, '', '', '']);
     expect(g.helden[0].maxHp).toBe(w.helden[0].maxHp);
-    expect(g.helden[0].rang).toEqual([0, 1, 0, 0]);
+    expect(g.helden[0].rang).toEqual([1, 0, 0, 0]);
     expect(g.helden[0].stufe).toBe(w.helden[0].stufe);
     expect(g.tuerme.map((t) => t.hp)).toEqual(w.tuerme.map((t) => Math.round(t.hp)));
     expect(g.zeit).toBeCloseTo(w.zeit, 1);
@@ -54,9 +61,17 @@ describe('BroLegends: Funk', () => {
     h.wurzel = 0.4;
     h.wund = 4.5;
     h.bann = 3.1;
+    h.kalt = 20;
+    h.kaltUhr = 0.4;
+    h.engelAbkling = 123.4;
+    h.frostUhr = 1.5;
     const g = neu();
     expect(entpackeWelt(g, neuerSpiegel(), packeWelt(w), 1)).toBe(true);
-    expect(g.helden[0]).toMatchObject({ muenzen: 987, tasche: [1, 12, -1, 3, 18, -1], stumm: 1.2, schwach: 2.3, wurzel: 0.4, wund: 4.5, bann: 3.1 });
+    expect(g.helden[0]).toMatchObject({ muenzen: 987, tasche: [1, 12, -1, 3, 18, -1], stumm: 1.2, schwach: 2.3, wurzel: 0.4, wund: 4.5, bann: 3.1, kalt: 20, engelUhr: 0, engelAbkling: 123.4, frostUhr: 1.5 });
+    // Vom Engel aufgefangen: Die Liegezeit geht negativ durch den Funk.
+    h.engelUhr = 3.2;
+    expect(entpackeWelt(g, neuerSpiegel(), packeWelt(w), 1)).toBe(true);
+    expect(g.helden[0]).toMatchObject({ engelUhr: 3.2, engelAbkling: 0 });
   });
 
   it('2 gegen 2: vier Pinguine passen durchs Gateway und kommen beim Gast an', () => {
@@ -161,12 +176,14 @@ describe('BroLegends: Funk', () => {
       }
     };
     runde(0.5);
-    // Der Gast lernt den Schneeball und läuft drei Sekunden nach unten (auf den Gegner zu).
-    gast.lerne(0);
+    // Der Gast wählt im Draft den Feuerball und läuft drei Sekunden nach unten (auf den Gegner zu).
+    expect(angebot(host.saat, 1, 0, host.helden[1].kit)).toContain('feuerball');
+    gast.waehle(0, 'feuerball');
     gastWelt.helden[1].eingabe.bz = -1;
     runde(3);
     expect(host.helden[1].rang[0]).toBe(1);
     expect(gastWelt.helden[1].rang[0]).toBe(1);
+    expect(gastWelt.helden[1].kit[0]).toBe('feuerball');
     // Vor der Basis liegt ein Felsbrocken: Weiter als bis dorthin kommt er geradeaus nicht.
     expect(gastWelt.helden[1].z).toBeLessThan(45);
     expect(Math.abs(host.helden[1].z - gastWelt.helden[1].z)).toBeLessThan(1.5);

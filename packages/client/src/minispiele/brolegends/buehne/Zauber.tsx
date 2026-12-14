@@ -14,21 +14,22 @@
  *   Schallwellen · Spiegeleis – glitzernde Scherben · Rutscher – Schneegischt · Riesenbrocken – Einschlag mit
  *   Rissen im Eis · Lawine – rollende Schneewand · Kaiserpinguin – goldene Lichtsäule · Eisharpune – türkise
  *   Spur am Seil · Eiswirbel – Schneesturm, der um den Pinguin kreist.
- * Seit den Champions (Tom, 12.12.2026) dazu:
- *   Giraffe: Kopfnuss – ein bernsteinfarbener Stoß vom Kopf herab · Halsschwung – ein Bogen aus Staub · Galopp –
+ * Tier (seit 12.12.2026): Kopfnuss – ein bernsteinfarbener Stoß · Halsschwung – ein Bogen aus Staub · Galopp –
  *   Hufstaub · Stampfer – Risse, Staubwand, und alle heben ab (huepfer.ts).
- *   Panda: Bambushieb – grüner Stoß · Bambussprung – Staub am Absprung, Einschlag bei der Landung · Bambussnack –
- *   grünes Leuchten · Riesenpanda – das Brüllen als Welle.
- *   Krabbe: Scherenhaken – die Schere an der Kette · Zange – zwei rote Sicheln schnappen zu · Krabbenpanzer –
- *   Platten schließen sich · Mahlstrom – ein Strudel, der zur Mitte zieht.
+ * Seit dem Draft mit Elementen (Tom, 14.12.2026) dazu:
+ *   Feuer: Feuerball – glühende Kugel mit Rauchfahne · Flammensprung – Funken am Absprung, Feuerring bei der
+ *   Landung · Meteor – ein glühender Fels stürzt.
+ *   Blitz: Blitzsprung – Zap an der Ankunft · Donnerspeer – gelber Speer mit Funkenspur.
+ *   Erde: Felsspalt – ein Riss mit Staub · Wurzelgriff – Ranken schnappen zu · Steinhaut – Steinplatten
+ *   schließen sich · Treibsand – ein Sandstrudel.
+ *   Eis: Frosthand friert ein – ein Frostring. Engel des Lebens – goldenes Licht.
  */
 
 import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 
-import { CHAMPION, champion } from '../kern/champions';
 import { FAEHIGKEITEN } from '../kern/faehigkeiten';
-import { E, type Einheit, type Ereignis, type Held, type Welt, einheit, heldId } from '../kern/welt';
+import { E, type Einheit, type Ereignis, type Held, PINGUIN, type Welt, einheit, heldId } from '../kern/welt';
 import { TEAMFARBE } from '../zielhilfe';
 import { type Teilchen, type Teilchenart, blitzschlag, erschuettere, faellig, teilchen, zeichen, zw } from './vorrat';
 import { wirfHoch } from './huepfer';
@@ -241,24 +242,87 @@ export function Zauber({ welt, ich }: { welt: WeltRef; ich: number }): null {
             schwall('rauch', 16, e.x, 0.5, e.z, [5, 9], [0.5, 2], [0.4, 0.7], { f0: F.staub, g0: 0.8, g1: 2, bremse: 4, deck: 0.7 });
             erschuettere(0.45);
           } else if (e.b === 8) {
-            // Zange: Die Schere schnappt zu — zwei rote Sicheln von beiden Seiten.
-            zeichen('hieb', { x: e.x, z: e.z, y: 1.3, r0: 2.4, r1: 1.2, dauer: 0.26, farbe: F.koralle, drehV: -18, dreh: 0, ein: 0.05 });
-            zeichen('hieb', { x: e.x, z: e.z, y: 1.1, r0: 2.4, r1: 1.2, dauer: 0.26, farbe: F.lachs, drehV: 18, dreh: Math.PI, ein: 0.05 });
-            schwall('stern', 10, e.x, 1.3, e.z, [1, 4], [1, 4], [0.25, 0.5], { f0: F.weiss, f1: F.koralle, g0: 0.8, g1: 0.1, fall: 7 });
+            // Wurzelgriff: Ranken brechen aus dem Boden und schnappen von zwei Seiten zu.
+            zeichen('risse', { x: e.x, z: e.z, r0: 1.6, r1: 1.8, dauer: 1.4, farbe: F.braun, deck: 0.8, ein: 0.02 });
+            zeichen('hieb', { x: e.x, z: e.z, y: 1.1, r0: 2.2, r1: 1.0, dauer: 0.3, farbe: F.blatt, drehV: -16, dreh: 0, ein: 0.05 });
+            zeichen('hieb', { x: e.x, z: e.z, y: 0.7, r0: 2.2, r1: 1.0, dauer: 0.3, farbe: F.braun, drehV: 16, dreh: Math.PI, ein: 0.05 });
+            schwall('rauch', 8, e.x, 0.4, e.z, [1, 3], [1, 3], [0.3, 0.6], { f0: F.staub, g0: 0.6, g1: 1.4, bremse: 3 });
+            schwall('stern', 8, e.x, 1, e.z, [1, 3], [1, 4], [0.25, 0.5], { f0: F.hellgruen, f1: F.blatt, g0: 0.7, g1: 0.1, fall: 7 });
           } else if (e.b === 9) {
-            // Krabbenpanzer: Platten fliegen von außen heran und schließen sich um die Krabbe.
-            zeichen('stossring', { x: e.x, z: e.z, r0: 4, r1: 1.3, dauer: 0.35, farbe: F.lachs, ein: 0.3 });
+            // Steinhaut: Steinplatten fliegen von außen heran und schließen sich um den Pinguin.
+            zeichen('stossring', { x: e.x, z: e.z, r0: 4, r1: 1.3, dauer: 0.35, farbe: F.staub, ein: 0.3 });
             for (let k = 0; k < 12; k += 1) {
               const a = (k / 12) * Math.PI * 2;
               const d = zw(3, 4);
-              teilchen('splitter', { x: e.x + Math.sin(a) * d, y: zw(0.5, 2), z: e.z + Math.cos(a) * d, vx: -Math.sin(a) * d * 3, vz: -Math.cos(a) * d * 3, leben: 0.3, g0: 0.9, g1: 0.5, dreh: a, drehV: 9, f0: F.lachs, f1: F.koralle });
+              teilchen('splitter', { x: e.x + Math.sin(a) * d, y: zw(0.5, 2), z: e.z + Math.cos(a) * d, vx: -Math.sin(a) * d * 3, vz: -Math.cos(a) * d * 3, leben: 0.3, g0: 0.9, g1: 0.5, dreh: a, drehV: 9, f0: F.staub, f1: F.braun });
             }
-            schwall('stern', 8, e.x, 1.2, e.z, [1, 3], [0, 2], [0.3, 0.6], { f0: F.lachs, g0: 0.9, g1: 0.1 });
+            schwall('stern', 8, e.x, 1.2, e.z, [1, 3], [0, 2], [0.3, 0.6], { f0: F.staub, g0: 0.9, g1: 0.1 });
+          } else if (e.b === 10) {
+            // Frosthand: Die Auto-Attacke friert ein — ein Frostring und Flocken.
+            zeichen('frostkreis', { x: e.x, z: e.z, r0: 0.4, r1: e.a * 1.2, dauer: 0.6, farbe: F.eis, stoss: true, drehV: 2 });
+            schwall('flocke', 12, e.x, 1.4, e.z, [1, 4], [1, 4], [0.5, 0.9], { g0: 0.45, g1: 0.2, fall: 5, drehV: 5 });
+          } else if (e.b === 11) {
+            // Engel des Lebens: goldenes Licht fällt herab, Sterne steigen auf.
+            zeichen('runenkreis', { x: e.x, z: e.z, r0: 0.6, r1: e.a, dauer: 1.2, farbe: F.hellgold, drehV: 2, deck: 0.95 });
+            zeichen('stossring', { x: e.x, z: e.z, r0: 0.4, r1: e.a * 1.4, dauer: 0.5, farbe: F.gold, stoss: true });
+            for (let k = 0; k < 16; k += 1) teilchen('stern', { x: e.x + zw(-1.2, 1.2), y: zw(0.2, 1.5), z: e.z + zw(-1.2, 1.2), vy: zw(2, 5), leben: zw(0.8, 1.4), g0: 0.6, g1: 0.1, f0: F.hellgold, f1: F.gold });
           } else {
             zeichen('stossring', { x: e.x, z: e.z, r0: 0.4, r1: e.a, dauer: 0.4, farbe: F.gold, stoss: true });
             schwall('stern', 6, e.x, 1, e.z, [1, 3], [1, 4], [0.3, 0.6], { f0: F.gold, g0: 0.6, g1: 0.1 });
           }
           break;
+        case E.zug: {
+          // Felshaken: Die Kette spannt sich vom alten Platz bis zum Fels, Funken und Steinsplitter am Haken.
+          const vor = helden.current.get(heldId(e.a));
+          if (vor) {
+            const lang = Math.hypot(e.x - vor.x, e.z - vor.z);
+            for (let d = 0; d < lang; d += 0.7) {
+              const k = d / Math.max(lang, 0.1);
+              teilchen('weich', { x: vor.x + (e.x - vor.x) * k, y: 1.3, z: vor.z + (e.z - vor.z) * k, leben: 0.25, g0: 0.5, g1: 0.15, f0: F.staub, f1: F.braun, deck: 0.8 });
+            }
+          }
+          zeichen('stossring', { x: e.x, z: e.z, r0: 0.4, r1: 2.6, dauer: 0.35, farbe: F.bernstein, stoss: true });
+          schwall('splitter', 12, e.x, 1.2, e.z, [2, 6], [1, 5], [0.4, 0.8], { g0: 0.6, g1: 0.3, fall: 15, drehV: 9, boden: true });
+          schwall('stern', 8, e.x, 1.3, e.z, [1, 4], [1, 4], [0.2, 0.4], { f0: F.hellgold, f1: F.bernstein, g0: 0.6, g1: 0.1, fall: 9 });
+          break;
+        }
+        case E.sturm: {
+          // Wirbelsturm: Er reißt auf — alles in der Mitte fliegt hoch, Blitze zucken aus dem Trichter.
+          const r = e.a;
+          zeichen('strudel', { x: e.x, z: e.z, r0: r * 1.6, r1: 0.4, dauer: 0.5, farbe: F.staub, drehV: 18, deck: 0.9 });
+          zeichen('stossring', { x: e.x, z: e.z, r0: 0.5, r1: r * 1.5, dauer: 0.45, farbe: F.gelb, stoss: true });
+          schwall('rauch', 22, e.x, 0.6, e.z, [2, 7], [3, 9], [0.5, 0.9], { f0: F.staub, g0: 1, g1: 2.6, bremse: 2, deck: 0.8 });
+          schwall('splitter', 16, e.x, 1, e.z, [2, 6], [6, 12], [0.6, 1.1], { g0: 0.6, g1: 0.3, fall: 14, drehV: 12, boden: true });
+          for (let k = 0; k < 4; k += 1) {
+            const [px, pz] = inScheibe(e.x, e.z, r);
+            blitzschlag({ x0: e.x, y0: 7, z0: e.z, x1: px, y1: 0.3, z1: pz, dauer: zw(0.2, 0.35), farbe: k % 2 === 0 ? F.gelb : F.violett, dick: 0.12, zittern: 0.7, glieder: 6 });
+          }
+          const werfer = w.helden[e.b];
+          if (werfer) {
+            const hoch = (x: Einheit): void => {
+              if (!x.tot && x.team !== werfer.team && Math.hypot(x.x - e.x, x.z - e.z) <= r + x.r) wirfHoch(x.id, jetzt);
+            };
+            w.helden.forEach(hoch);
+            w.vasallen.forEach(hoch);
+            w.monster.forEach(hoch);
+          }
+          erschuettere(0.5);
+          break;
+        }
+        case E.zuenden: {
+          // Entzünden: Ein Funke springt vom Werfer, am Ziel schlägt die Flamme hoch.
+          const von = w.helden[e.a];
+          if (von) {
+            for (let k = 0; k < 6; k += 1) {
+              const t = 0.16 + k * 0.025;
+              teilchen('weich', { x: von.x, y: 1.6, z: von.z, vx: (e.x - von.x) / t, vz: (e.z - von.z) / t, vy: -0.4 / t, leben: t, g0: 0.5, g1: 0.2, f0: F.hellgold, f1: F.feuer });
+            }
+          }
+          zeichen('glutkreis', { x: e.x, z: e.z, r0: 0.4, r1: 1.8, dauer: 0.6, farbe: F.glut, stoss: true });
+          schwall('weich', 16, e.x, 0.6, e.z, [0.5, 2], [4, 8], [0.4, 0.8], { f0: F.hellgold, f1: F.feuer, g0: 0.7, g1: 0.05 });
+          schwall('rauch', 8, e.x, 1.2, e.z, [0.5, 1.5], [1, 3], [0.5, 0.9], { f0: F.russ, g0: 0.6, g1: 1.4, bremse: 2, deck: 0.6 });
+          break;
+        }
         case E.beben: {
           // Stampfer: Die Erde reißt auf, eine Staubwand läuft nach außen — und wen es erwischt, der hebt ab.
           const r = e.a;
@@ -284,22 +348,24 @@ export function Zauber({ welt, ich }: { welt: WeltRef; ich: number }): null {
           break;
         }
         case E.stich: {
-          // Kopfnuss (Art 0) und Bambushieb (Art 1): ein Stoß geradeaus, so lang, wie der Kern ihn meldet.
+          // Kopfnuss (Art 0) und Felsspalt (Art 1): ein Stoß geradeaus, so lang, wie der Kern ihn meldet.
           const lang = Math.floor(e.b / 10) / 10;
           const bambus = e.b % 10 === 1;
           const dx = Math.sin(e.a);
           const dz = Math.cos(e.a);
           const x1 = e.x + dx * lang;
           const z1 = e.z + dz * lang;
-          const farbe = bambus ? F.blatt : F.bernstein;
-          // Der Hals kommt von oben herab, der Stab bleibt auf Brusthöhe.
-          blitzschlag({ x0: e.x, y0: bambus ? 1.5 : 4.4, z0: e.z, x1, y1: bambus ? 1.3 : 1.8, z1, dauer: 0.2, farbe, dick: bambus ? 0.16 : 0.26, zittern: 0, glieder: 2 });
+          const farbe = bambus ? F.braun : F.bernstein;
+          // Die Kopfnuss kommt von oben herab, der Felsspalt läuft am Boden.
+          if (bambus) zeichen('risse', { x: (e.x + x1) / 2, z: (e.z + z1) / 2, r0: lang * 0.45, r1: lang * 0.5, dauer: 1.6, farbe: F.braun, deck: 0.75, ein: 0.02 });
+          blitzschlag({ x0: e.x, y0: bambus ? 0.3 : 4.4, z0: e.z, x1, y1: bambus ? 0.2 : 1.8, z1, dauer: 0.2, farbe, dick: bambus ? 0.22 : 0.26, zittern: bambus ? 0.3 : 0, glieder: bambus ? 6 : 2 });
           zeichen('stossring', { x: x1, z: z1, r0: 0.3, r1: bambus ? 1.6 : 2.4, dauer: 0.3, farbe, stoss: true });
           schwall('stern', bambus ? 6 : 12, x1, bambus ? 1.3 : 1.8, z1, [2, 6], [1, 5], [0.3, 0.6], { f0: F.hellgold, f1: farbe, g0: 0.8, g1: 0.1, fall: 8 });
           for (let d = 1.2; d < lang; d += 1.1) {
-            teilchen(bambus ? 'weich' : 'rauch', { x: e.x + dx * d, y: bambus ? 1.3 : 0.5, z: e.z + dz * d, vx: zw(-1, 1), vy: zw(0.5, 2), vz: zw(-1, 1), leben: zw(0.25, 0.45), g0: bambus ? 0.5 : 0.6, g1: bambus ? 0.05 : 1.3, f0: bambus ? F.hellgruen : F.staub, f1: bambus ? F.blatt : F.staub, deck: 0.7 });
+            teilchen('rauch', { x: e.x + dx * d, y: 0.5, z: e.z + dz * d, vx: zw(-1, 1), vy: zw(0.5, 2), vz: zw(-1, 1), leben: zw(0.25, 0.45), g0: 0.6, g1: 1.3, f0: F.staub, f1: F.staub, deck: 0.7 });
+            if (bambus) teilchen('splitter', { x: e.x + dx * d, y: 0.3, z: e.z + dz * d, vx: zw(-2, 2), vy: zw(3, 6), vz: zw(-2, 2), leben: zw(0.4, 0.7), g0: 0.5, g1: 0.3, f0: F.braun, fall: 14, drehV: 8, boden: true });
           }
-          if (!bambus) erschuettere(0.18);
+          erschuettere(bambus ? 0.12 : 0.18);
           break;
         }
         case E.schwung: {
@@ -322,20 +388,21 @@ export function Zauber({ welt, ich }: { welt: WeltRef; ich: number }): null {
           break;
         }
         case E.sprung: {
-          // Bambussprung: Staub am Absprung. Die Landung kommt im Bild erst, wenn der Panda unten ist —
+          // Flammensprung: Funken am Absprung. Die Landung kommt im Bild erst, wenn der Pinguin unten ist —
           // die Figur fliegt ihren Bogen rund eine Drittelsekunde lang (Einheiten.tsx, SPRUNG_DAUER).
           const r = e.b;
           const vor = helden.current.get(heldId(e.a));
-          if (vor && Math.hypot(vor.x - e.x, vor.z - e.z) > 1 && nah(vor.x, vor.z)) schwall('rauch', 8, vor.x, 0.4, vor.z, [1, 3], [1, 3], [0.3, 0.6], { f0: F.staub, g0: 0.7, g1: 1.6, bremse: 3 });
+          if (vor && Math.hypot(vor.x - e.x, vor.z - e.z) > 1 && nah(vor.x, vor.z)) schwall('weich', 10, vor.x, 0.6, vor.z, [1, 3], [1, 4], [0.3, 0.6], { f0: F.hellgold, f1: F.feuer, g0: 0.6, g1: 0.05 });
           const { x, z } = e;
           spaeter.current.push({
             ab: jetzt + 0.3,
             tu: () => {
-              zeichen('risse', { x, z, r0: r * 0.85, r1: r * 0.9, dauer: 2, farbe: F.weiss, deck: 0.7, ein: 0.02 });
-              zeichen('stossring', { x, z, r0: 0.4, r1: r * 1.15, dauer: 0.4, farbe: F.blatt, stoss: true });
-              schwall('rauch', 14, x, 0.5, z, [3, 7], [0.5, 2.5], [0.4, 0.7], { f0: F.schnee, g0: 0.9, g1: 2, bremse: 3 });
-              schwall('splitter', 12, x, 0.5, z, [3, 7], [3, 7], [0.5, 0.9], { g0: 0.6, g1: 0.3, fall: 16, drehV: 10, boden: true });
-              schwall('stern', 8, x, 1, z, [2, 5], [2, 5], [0.3, 0.6], { f0: F.hellgruen, f1: F.blatt, g0: 0.8, g1: 0.1, fall: 8 });
+              zeichen('risse', { x, z, r0: r * 0.85, r1: r * 0.9, dauer: 2, farbe: F.russ, deck: 0.7, ein: 0.02 });
+              zeichen('glutkreis', { x, z, r0: 0.4, r1: r * 1.1, dauer: 0.7, farbe: F.glut, stoss: true });
+              zeichen('stossring', { x, z, r0: 0.4, r1: r * 1.15, dauer: 0.4, farbe: F.feuer, stoss: true });
+              schwall('rauch', 12, x, 0.5, z, [3, 7], [0.5, 2.5], [0.4, 0.7], { f0: F.russ, g0: 0.9, g1: 2, bremse: 3, deck: 0.6 });
+              schwall('weich', 16, x, 0.6, z, [3, 8], [2, 6], [0.3, 0.6], { f0: F.hellgold, f1: F.feuer, g0: 0.7, g1: 0.05, fall: 4 });
+              schwall('stern', 8, x, 1, z, [2, 5], [2, 5], [0.3, 0.6], { f0: F.hellgold, f1: F.glut, g0: 0.8, g1: 0.1, fall: 8 });
               erschuettere(0.35);
             },
           });
@@ -451,16 +518,20 @@ export function Zauber({ welt, ich }: { welt: WeltRef; ich: number }): null {
           for (let k = faellig(16, dt); k > 0; k -= 1) teilchen('flocke', { x: g.x, y: 1.3, z: g.z, vx: zw(-1.5, 1.5), vy: zw(-0.5, 1.5), vz: zw(-1.5, 1.5), leben: zw(0.4, 0.7), g0: 0.4, g1: 0.15, drehV: zw(-6, 6) });
           break;
         case 'harpune': {
+          // Der Donnerspeer: eine Funkenspur, und kleine Blitze zucken um die Spitze.
           for (let k = faellig(70, dt); k > 0; k -= 1) {
-            const zurueck = Math.random() * 1.2;
-            teilchen('weich', { x: g.x - g.dx * zurueck, y: 1.5 + zw(-0.12, 0.12), z: g.z - g.dz * zurueck, leben: zw(0.2, 0.4), g0: 0.5, g1: 0.05, f0: F.weiss, f1: F.tuerkis });
+            const zurueck = Math.random() * 1.6;
+            teilchen('weich', { x: g.x - g.dx * zurueck, y: 1.5 + zw(-0.12, 0.12), z: g.z - g.dz * zurueck, leben: zw(0.2, 0.4), g0: 0.5, g1: 0.05, f0: F.weiss, f1: F.gelb });
           }
-          for (let k = faellig(14, dt); k > 0; k -= 1) teilchen('flocke', { x: g.x, y: 1.5, z: g.z, vx: zw(-2, 2), vy: zw(0, 2), vz: zw(-2, 2), leben: zw(0.4, 0.7), g0: 0.4, g1: 0.15, drehV: zw(-6, 6) });
-          // Das Seil zurück zum Werfer (beim Gast kennt die Welt ihn nicht — dann fliegt die Harpune frei).
-          const von = einheit(w, g.quelle);
-          if (von && !von.tot && zeige(w, von)) blitzschlag({ x0: von.x, y0: 1.6, z0: von.z, x1: g.x, y1: 1.5, z1: g.z, dauer: 0.05, farbe: F.tuerkis, dick: 0.06, zittern: 0.04, glieder: 3 });
+          for (let k = faellig(18, dt); k > 0; k -= 1) teilchen('stern', { x: g.x, y: 1.5, z: g.z, vx: zw(-3, 3), vy: zw(0, 3), vz: zw(-3, 3), leben: zw(0.2, 0.4), g0: 0.5, g1: 0.1, f0: F.gelb, f1: F.violett });
+          for (let k = faellig(8, dt); k > 0; k -= 1) blitzschlag({ x0: g.x, y0: 1.5, z0: g.z, x1: g.x + zw(-1.5, 1.5), y1: zw(0.4, 2.4), z1: g.z + zw(-1.5, 1.5), dauer: 0.08, farbe: F.strom, dick: 0.05, zittern: 0.4, glieder: 4 });
           break;
         }
+        case 'feuer':
+          // Der Feuerball: glühender Kern, Flammen und eine Rauchfahne.
+          for (let k = faellig(60, dt); k > 0; k -= 1) teilchen('weich', { x: g.x + zw(-0.15, 0.15), y: 1.4 + zw(-0.15, 0.15), z: g.z + zw(-0.15, 0.15), vx: -g.dx * 3, vz: -g.dz * 3, vy: zw(0, 1.5), leben: zw(0.2, 0.4), g0: 0.75, g1: 0.05, f0: F.hellgold, f1: F.feuer });
+          for (let k = faellig(18, dt); k > 0; k -= 1) teilchen('rauch', { x: g.x, y: 1.5, z: g.z, vx: -g.dx * 2, vz: -g.dz * 2, vy: zw(0.5, 1.5), leben: zw(0.4, 0.7), g0: 0.4, g1: 1.2, f0: F.russ, deck: 0.5 });
+          break;
         case 'lawine': {
           const qx = g.dz;
           const qz = -g.dx;
@@ -502,11 +573,17 @@ export function Zauber({ welt, ich }: { welt: WeltRef; ich: number }): null {
           schwall('flocke', 12, g.x, 1.2, g.z, [1, 5], [1, 5], [0.5, 0.9], { g0: 0.5, g1: 0.2, fall: 7, drehV: 5 });
           break;
         case 'harpune':
-          zeichen('frostkreis', { x: g.x, z: g.z, r0: 0.5, r1: 2.6, dauer: 0.9, farbe: F.tuerkis, stoss: true, drehV: 1 });
-          zeichen('stossring', { x: g.x, z: g.z, r0: 0.4, r1: 3.4, dauer: 0.35, farbe: F.tuerkis, stoss: true });
-          schwall('splitter', 16, g.x, 1.3, g.z, [2, 7], [2, 7], [0.5, 0.9], { g0: 0.8, g1: 0.35, fall: 15, drehV: 10, boden: true });
-          schwall('flocke', 10, g.x, 1.4, g.z, [1, 4], [1, 4], [0.6, 1], { g0: 0.5, g1: 0.2, fall: 5, drehV: 4 });
+          zeichen('blitzkreis', { x: g.x, z: g.z, r0: 0.5, r1: 2.8, dauer: 0.6, farbe: F.gelb, stoss: true, ein: 0.02 });
+          zeichen('stossring', { x: g.x, z: g.z, r0: 0.4, r1: 3.4, dauer: 0.35, farbe: F.strom, stoss: true });
+          for (let k = 0; k < 4; k += 1) blitzschlag({ x0: g.x + zw(-1, 1), y0: 9, z0: g.z + zw(-1, 1), x1: g.x, y1: 0.4, z1: g.z, dauer: zw(0.2, 0.35), farbe: k % 2 === 0 ? F.strom : F.violett, dick: zw(0.1, 0.18), zittern: 0.6, glieder: 6 });
+          schwall('stern', 14, g.x, 1.3, g.z, [2, 7], [2, 7], [0.3, 0.6], { f0: F.gelb, f1: F.weiss, g0: 0.7, g1: 0.1, fall: 8 });
           erschuettere(0.2);
+          break;
+        case 'feuer':
+          zeichen('glutkreis', { x: g.x, z: g.z, r0: 0.4, r1: 2, dauer: 0.5, farbe: F.glut, stoss: true });
+          zeichen('stossring', { x: g.x, z: g.z, r0: 0.3, r1: 2.2, dauer: 0.3, farbe: F.feuer, stoss: true });
+          schwall('weich', 14, g.x, 1.4, g.z, [2, 6], [1, 5], [0.25, 0.5], { f0: F.hellgold, f1: F.feuer, g0: 0.7, g1: 0.05, fall: 6 });
+          schwall('rauch', 6, g.x, 1.4, g.z, [1, 3], [1, 3], [0.5, 0.8], { f0: F.russ, g0: 0.6, g1: 1.6, deck: 0.5 });
           break;
         case 'lawine':
           schwall('rauch', 28, g.x, 1, g.z, [2, 8], [1, 5], [0.6, 1.1], { f0: F.weiss, f1: F.schnee, g0: 1.6, g1: 3.6, bremse: 2.5 });
@@ -733,8 +810,7 @@ export function Zauber({ welt, ich }: { welt: WeltRef; ich: number }): null {
     // -----------------------------------------------------------------------
     for (const h of w.helden as Held[]) {
       const kaiser = !h.tot && h.kaiserUhr > 0;
-      // Wo der Kopf ist, hängt am Champion: Die Giraffe trägt ihre Sterne viel höher als die Krabbe.
-      const kopf = champion(h.champion).hoehe * (kaiser ? 1.33 : 1);
+      const kopf = PINGUIN.hoehe * (kaiser ? 1.33 : 1);
       zustand(h, kopf);
       const alt = helden.current.get(h.id) ?? { x: h.x, z: h.z, rutscht: false, kaiser: false };
       const rutscht = !h.tot && h.rutschUhr > 0;
@@ -782,8 +858,8 @@ export function Zauber({ welt, ich }: { welt: WeltRef; ich: number }): null {
             const a = Math.random() * 6.28;
             const b = zw(0.2, 2.8);
             const r = 1.9 * Math.sin(Math.min(Math.PI - 0.3, 0.5 + b));
-            // Beim Pinguin glitzert Spiegeleis in allen Farben, bei der Krabbe schimmert der Panzer lachsrot.
-            teilchen('stern', { x: h.x + Math.sin(a) * r, y: 0.4 + b, z: h.z + Math.cos(a) * r, leben: zw(0.25, 0.5), g0: 0.15, g1: 0.9, f0: h.champion === CHAMPION.krabbe ? F.lachs : GLANZ[Math.floor(Math.random() * GLANZ.length)]! });
+            // Spiegeleis glitzert in allen Farben, die Steinhaut staubt sandfarben.
+            teilchen('stern', { x: h.x + Math.sin(a) * r, y: 0.4 + b, z: h.z + Math.cos(a) * r, leben: zw(0.25, 0.5), g0: 0.15, g1: 0.9, f0: h.kit.includes('steinhaut') ? F.staub : GLANZ[Math.floor(Math.random() * GLANZ.length)]! });
           }
         }
       }
