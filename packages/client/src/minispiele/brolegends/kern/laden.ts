@@ -242,9 +242,9 @@ export const GEGENSTAENDE: readonly Gegenstand[] = [
   {
     id: 'ring',
     name: 'Ring der Macht',
-    preis: 1600,
+    preis: 1500,
     aus: ['zauberbuch', 'runenmantel'],
-    werte: { zauberstaerke: 40, faehigkeitstempo: 10 },
+    werte: { zauberstaerke: 60, faehigkeitstempo: 15 },
     wozu: 'Er macht stark und unsichtbar — und zehrt dabei an dir.',
     passiv: { art: 'last', name: 'Last', text: 'Solange du ihn trägst, kostet er dich 1 Leben je Sekunde. Daran stirbst du nicht.' },
     aktiv: { art: 'unsichtbar', name: 'Unsichtbar', text: '5 s lang sieht dich kein Gegner, nur ein Wachposten oder wer dir auf den Füßen steht. Dein nächster Angriff oder deine nächste Fähigkeit beendet es.', abkling: 120 },

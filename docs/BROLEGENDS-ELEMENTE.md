@@ -501,8 +501,9 @@ Schrecksekunde.
 
 [Tom] „ein bisschen aus Herr der Ringe angelehnt".
 
-- **Werte:** +40 Zauberstärke, +10 Fähigkeitstempo. [Tom: „ein bisschen
-  Fähigkeitsstärke", die Zahlen sind ein Vorschlag]
+- **Werte:** +60 Zauberstärke, +15 Fähigkeitstempo. [Tom: „ein bisschen
+  Fähigkeitsstärke", die Zahlen sind ein Vorschlag; erst +40/+10, nach der
+  Messung angehoben]
 - **Last:** [Tom] Solange man ihn trägt, kostet er 1 Leben je Sekunde.
   Daran stirbt man nicht: Bei 1 Leben hört es auf. [Vorschlag] Bei vollem
   Leben gleicht die normale Erholung das aus; spürbar ist die Last, sobald
@@ -512,7 +513,7 @@ Schrecksekunde.
   auf, ebenso wer ihm auf den Füßen steht (2,2 m). Das eigene Team sieht ihn
   als blassen Schemen. [Vorschlag]
 - **Element:** Dunkel. Er zählt wie eine Dunkel-Fähigkeit für den Bonus.
-- **Preis:** 1600, aus Zauberbuch und Runenmantel. [Vorschlag]
+- **Preis:** 1500, aus Zauberbuch und Runenmantel. [Vorschlag]
 
 ### 12.4 Sechstes Element: Dunkel
 
@@ -522,8 +523,8 @@ Vorschläge, der Seelenstrahl ist Toms Idee.
 
 | Platz | Name | Ziel | Wirkung (Rang I/II/III) | Abklingzeit |
 | --- | --- | --- | --- | --- |
-| Q | **Seelenstrahl** [Tom] | Gegner, 8 m | Ein schwarzer Strahl hängt 2 s am Ziel und saugt 120/170/220 Leben ab, die Hälfte heilt dich. Er reißt, wenn das Ziel weiter als 11 m weg ist oder du betäubt oder stumm wirst | 9/8,5/8 s |
-| E | **Fluch** | Gegner, 8 m | 60/90/120 Schaden, dazu 2,5/3/3,5 s verwundbar und schwach | 14/13/12 s |
+| Q | **Seelenstrahl** [Tom] | Gegner, 8 m | Ein schwarzer Strahl hängt 2 s am Ziel und saugt 140/200/260 Leben ab, die Hälfte heilt dich. Er reißt, wenn das Ziel weiter als 11 m weg ist oder du betäubt oder stumm wirst | 8/7,5/7 s |
+| E | **Fluch** | Gegner, 8 m | 90/130/170 Schaden, dazu 2,5/3/3,5 s verwundbar und schwach | 12/11/10 s |
 | F | **Schattenschritt** | du selbst | 1,5/2/2,5 s unsichtbar und schneller. Der nächste Angriff oder die nächste Fähigkeit holt dich heraus | 16/15/14 s |
 | R | **Seelenernte** | Gegner, 7 m | Hält das Ziel 1,5 s fest und zieht 300/420/540 Leben, die Hälfte heilt dich. Stirbt das Ziel dabei, ist die Ult zur Hälfte wieder bereit | 55/50/45 s |
 
@@ -531,9 +532,12 @@ Boni:
 
 | Stufe | Bonus |
 | --- | --- |
-| 2 | Fähigkeiten heilen dich um 8 % ihres Schadens |
-| 3 | 14 % Heilung · Seelenhunger: Wer unter 30 % Leben ist, nimmt 15 % mehr Fähigkeitsschaden |
-| 4 | 20 % Heilung · Seelenhunger 25 % · ein Kill heilt 15 % deiner Leben |
+| 2 | Fähigkeiten heilen dich um 20 % ihres Schadens |
+| 3 | 30 % Heilung · Seelenhunger: Wer unter 30 % Leben ist, nimmt 20 % mehr Fähigkeitsschaden |
+| 4 | 40 % Heilung · Seelenhunger 30 % · ein Kill heilt 15 % deiner Leben |
+
+Die erste Fassung (8/14/20 % Heilung, Seelenstrahl 120/170/220, Fluch
+60/90/120, Ring +40/+10) gewann nur 18 % der Bot-Runden (Abschnitt 12.7).
 
 Im Draft gibt es damit sechs Elemente und 20 mögliche Dreier statt 10. Die
 Regeln aus Abschnitt 1 bleiben. Mit sechs Elementen kommt das eigene etwas
@@ -559,7 +563,26 @@ Seelenstrahl, Abklingzeiten der Meisterstücke) und einen neuen Befehl
 „auslösen". Darum steigt das Protokoll von 4 auf 5: Geräte mit altem Stand
 finden kein gemeinsames Duell mehr.
 
-### 12.7 Bilder dazu
+### 12.7 Balance der neunten Runde
+
+600 Bot-Runden (`werkzeug/brolegends-balance.ts 600 7000`), alle 30
+Paarungen aus sechs Elementen, Bots mit vier Meisterstücken, die sie
+auslösen:
+
+| | erste Fassung | nach dem Nachschärfen von Dunkel und Ring |
+| --- | --- | --- |
+| Blitz | 64,6 % | 62,3 % |
+| Tier | 58,5 % | 57,4 % |
+| Erde | 56,6 % | 46,2 % |
+| Feuer | 51,1 % | 45,2 % |
+| Eis | 49,7 % | 44,6 % |
+| Dunkel | 18,3 % | 43,9 % |
+
+Vor der neunten Runde lag die Spanne bei 38–62 %, jetzt bei 44–62 %. Blitz
+bleibt vorn, wie schon vorher. Der Felshaken gewinnt weiter nur rund 31 %,
+der Ring der Macht 44 %. Eine Runde dauert im Median 10,9 Minuten.
+
+### 12.8 Bilder dazu
 
 Bestellung in `docs/brolegends-bildbestellung.md`, Abschnitt „Nachbestellung
 2": das Element Dunkel, seine vier Fähigkeiten, der Ring der Macht und die

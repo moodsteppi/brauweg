@@ -167,9 +167,9 @@ export const BONUS = {
   },
   dunkel: {
     /** Seelenraub: Fähigkeiten heilen um diesen Anteil ihres Schadens (Prozent). */
-    seelenraub: [0, 0, 8, 14, 20],
+    seelenraub: [0, 0, 20, 30, 40],
     /** Seelenhunger ab 3: Wer unter der Schwelle ist, nimmt so viel mehr Fähigkeitsschaden (Prozent). */
-    hunger: [0, 0, 0, 15, 25],
+    hunger: [0, 0, 0, 20, 30],
     schwelle: 0.3,
     /** Bei 4: Ein Kill heilt diesen Anteil der eigenen Leben. */
     killHeilAb: 4,
