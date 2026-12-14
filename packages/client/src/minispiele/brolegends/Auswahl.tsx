@@ -88,6 +88,60 @@ export function Elementvorschau(): React.JSX.Element {
   );
 }
 
+/** Die drei Karten des Drafts für einen Platz — im eigenen Blatt (Auswahl) und unten in der Übersicht auf Tab. */
+export function Draftkarten({ held, saat, platz, breit, onWaehle }: Omit<AuswahlProps, 'onSpaeter'>): React.JSX.Element {
+  const liste = angebot(saat, held.sitz, platz, held.kit);
+  return (
+    <div className={stil.karten}>
+      {liste.map((id, i) => {
+        const f = faehigkeitPer(id);
+        const v = vorschau(held.kit, platz, id, held.tasche);
+        if (!f || !v) return null;
+        const el = ELEMENTE[v.element];
+        const text = v.nachher >= 2 ? bonusText(v.element, v.nachher) : `Ab 2 ${el.name}: ${bonusText(v.element, 2)}`;
+        return (
+          <button key={id} type="button" className={stil.karte} style={{ '--farbe': el.farbe } as React.CSSProperties} onClick={() => onWaehle(id)} aria-label={`${f.name} wählen, Element ${el.name}`}>
+            <span className={stil.band}>
+              <Siegel gruppe="elemente" name={v.element} zeichen={elementZeichen(v.element)} farbe={el.farbe} groesse={26} form="rund" />
+              <b>{el.name}</b>
+              {breit && <kbd>{i + 1}</kbd>}
+            </span>
+            <span className={stil.bild}>
+              <Siegel gruppe="faehigkeiten" name={f.id} farbe={el.farbe} groesse={breit ? 96 : 72} lebendig />
+            </span>
+            <span className={stil.inhalt}>
+              <span className={stil.titel}>
+                {f.name}
+                <small>
+                  {PLATZ_NAMEN[platz]} · {ZIELWORT[f.zielart]} · {reichweiteWort(f)} · {String(f.abkling[0]).replace('.', ',')} s
+                </small>
+              </span>
+              <span className={stil.text}>{beschreibe(f, 1)}</span>
+              {f.setzt.length > 0 && (
+                <span className={stil.marken}>
+                  {f.setzt.map((z) => (
+                    <Zustandsmarke key={z} z={z} />
+                  ))}
+                </span>
+              )}
+              <span className={stil.bonus} data-neu={v.nachher >= 2 && v.nachher > v.vorher ? '' : undefined}>
+                <span className={stil.bonuskopf}>
+                  <span>
+                    {el.name} {v.vorher} <i>auf</i> {v.nachher}
+                  </span>
+                  <Stufenleiste e={v.element} vorher={v.vorher} nachher={v.nachher} />
+                </span>
+                <small>{text}</small>
+              </span>
+              <span className={stil.waehlen}>Wählen</span>
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 export interface AuswahlProps {
   held: Held;
   saat: number;
@@ -98,7 +152,6 @@ export interface AuswahlProps {
 }
 
 export function Auswahl({ held, saat, platz, breit, onWaehle, onSpaeter }: AuswahlProps): React.JSX.Element {
-  const liste = angebot(saat, held.sitz, platz, held.kit);
   const ult = platz === PLATZ_ULT;
   return (
     <div className={stil.grund} role="dialog" aria-label={`Neue Fähigkeit für ${PLATZ_TASTE[platz]}`}>
@@ -110,53 +163,7 @@ export function Auswahl({ held, saat, platz, breit, onWaehle, onSpaeter }: Auswa
           </div>
           <Kitleiste kit={held.kit} platz={platz} />
         </header>
-        <div className={stil.karten}>
-          {liste.map((id, i) => {
-            const f = faehigkeitPer(id);
-            const v = vorschau(held.kit, platz, id, held.tasche);
-            if (!f || !v) return null;
-            const el = ELEMENTE[v.element];
-            const text = v.nachher >= 2 ? bonusText(v.element, v.nachher) : `Ab 2 ${el.name}: ${bonusText(v.element, 2)}`;
-            return (
-              <button key={id} type="button" className={stil.karte} style={{ '--farbe': el.farbe } as React.CSSProperties} onClick={() => onWaehle(id)} aria-label={`${f.name} wählen, Element ${el.name}`}>
-                <span className={stil.band}>
-                  <Siegel gruppe="elemente" name={v.element} zeichen={elementZeichen(v.element)} farbe={el.farbe} groesse={26} form="rund" />
-                  <b>{el.name}</b>
-                  {breit && <kbd>{i + 1}</kbd>}
-                </span>
-                <span className={stil.bild}>
-                  <Siegel gruppe="faehigkeiten" name={f.id} farbe={el.farbe} groesse={breit ? 96 : 72} lebendig />
-                </span>
-                <span className={stil.inhalt}>
-                  <span className={stil.titel}>
-                    {f.name}
-                    <small>
-                      {PLATZ_NAMEN[platz]} · {ZIELWORT[f.zielart]} · {reichweiteWort(f)} · {String(f.abkling[0]).replace('.', ',')} s
-                    </small>
-                  </span>
-                  <span className={stil.text}>{beschreibe(f, 1)}</span>
-                  {f.setzt.length > 0 && (
-                    <span className={stil.marken}>
-                      {f.setzt.map((z) => (
-                        <Zustandsmarke key={z} z={z} />
-                      ))}
-                    </span>
-                  )}
-                  <span className={stil.bonus} data-neu={v.nachher >= 2 && v.nachher > v.vorher ? '' : undefined}>
-                    <span className={stil.bonuskopf}>
-                      <span>
-                        {el.name} {v.vorher} <i>auf</i> {v.nachher}
-                      </span>
-                      <Stufenleiste e={v.element} vorher={v.vorher} nachher={v.nachher} />
-                    </span>
-                    <small>{text}</small>
-                  </span>
-                  <span className={stil.waehlen}>Wählen</span>
-                </span>
-              </button>
-            );
-          })}
-        </div>
+        <Draftkarten held={held} saat={saat} platz={platz} breit={breit} onWaehle={onWaehle} />
         <footer className={stil.fuss}>
           <Elementzaehler kit={held.kit} tasche={held.tasche} />
           <span className={stil.hinweis}>{breit ? '1 · 2 · 3 wählen · Esc später' : 'Das Spiel läuft weiter.'}</span>

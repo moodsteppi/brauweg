@@ -630,6 +630,34 @@ describe('BroLegends: Laden', () => {
     expect(a.muenzen - vorher).toBeCloseTo(LOHN[v.typ] + LOHN.robbe + LOHN.kill, 5);
   });
 
+  it('zählt für die Übersicht: Vasallen, leer geräumte Lager, Drachen und verdiente Münzen ohne den Sold', () => {
+    const w = neuFrei();
+    const [a] = w.helden;
+    laufe(w, 10);
+    // Der Sold je Sekunde zählt nicht als verdient.
+    expect(a.verdient).toBe(0);
+    const v = w.vasallen.find((x) => x.team === 1)!;
+    a.x = v.x;
+    a.z = v.z - 2;
+    schade(w, v, 99999, a.id);
+    expect(a.vasallen).toBe(1);
+    expect(a.verdient).toBeCloseTo(LOHN[v.typ], 5);
+    // Ein Lager zählt erst, wenn alle seine Monster liegen.
+    const robbe = w.monster.find((m) => m.typ === 'robbe')!;
+    const lager = w.monster.filter((m) => m.lager === robbe.lager);
+    for (const m of lager.slice(0, -1)) schade(w, m, 99999, a.id);
+    expect(a.lager).toBe(0);
+    schade(w, lager[lager.length - 1]!, 99999, a.id);
+    expect(a.lager).toBe(1);
+    // Der Drache kommt erst später: hier gleich wecken.
+    const drache = w.monster.find((m) => m.typ === 'drache')!;
+    drache.tot = false;
+    drache.hp = drache.maxHp;
+    schade(w, drache, 99999, a.id);
+    expect(a.drachen).toBe(1);
+    expect(a.lager).toBe(1);
+  });
+
   it('gekauft wird nur am Stützpunkt (oder liegend), nur mit genug Münzen, und die Tasche fasst sechs', () => {
     const w = neuFrei();
     const a = w.helden[0];

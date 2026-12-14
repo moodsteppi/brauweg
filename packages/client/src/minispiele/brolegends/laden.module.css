@@ -672,3 +672,113 @@
   color: #10101e;
   background: var(--farbe);
 }
+
+/*
+ * Das Regal nach Art (Tom, 14.12.2026): eine kleine Überschrift über jeder Gruppe, über die ganze Breite des Rasters.
+ */
+.art {
+  grid-column: 1 / -1;
+  margin: 6px 0 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #d9c27a;
+}
+.art::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(242, 197, 92, 0.45), transparent);
+}
+.grundteile > .art:first-of-type,
+.karten > .art:first-child {
+  margin-top: 0;
+}
+
+/* Die Bauteile in der Einzelansicht: jedes mit Preis und eigenem Kaufknopf, ohne umzuklicken. */
+.bauteile {
+  display: grid;
+  gap: 5px;
+}
+.bauteile > b {
+  font-size: 12px;
+  font-weight: 900;
+  color: var(--gold);
+}
+.bauteile > small {
+  font-size: 11px;
+  font-weight: 600;
+  color: #b9a9e0;
+}
+.bauteil {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px 4px 4px;
+  border-radius: 11px;
+  border: 1px solid rgba(242, 197, 92, 0.25);
+  background: rgba(0, 0, 0, 0.25);
+}
+.bauteil[data-da] {
+  border-color: rgba(143, 240, 176, 0.55);
+}
+.bauteil > span {
+  display: grid;
+  min-width: 0;
+  line-height: 1.15;
+}
+.bauteil > span b {
+  font-size: 12.5px;
+  font-weight: 900;
+  color: #fff4cf;
+}
+.bauteil > span small {
+  overflow: hidden;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #cbbfe6;
+}
+.bauteil > em {
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 800;
+  color: #8ff0b0;
+}
+.bauteilbild {
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  cursor: pointer;
+}
+.teilkauf {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1.5px solid #fff1b8;
+  background: linear-gradient(#ffd971, #e59a1c);
+  color: #2a1a05;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 900;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 2px 0 #8a560c;
+  touch-action: manipulation;
+}
+.teilkauf:disabled {
+  border-color: rgba(255, 255, 255, 0.2);
+  background: rgba(60, 50, 90, 0.7);
+  color: #9f90c8;
+  box-shadow: none;
+  cursor: default;
+}

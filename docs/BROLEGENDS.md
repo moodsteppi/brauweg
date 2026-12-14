@@ -28,17 +28,26 @@ Sterne im Grund — dieselbe Welt wie die goldenen Rahmen im Spind.
 - **Händler** (`Haendler` in `Magie.tsx`, `laden.module.css`, seit
   14.12.2026): links die Grundteile als Seitenleiste, rechts die
   Meisterstücke als große Karten mit Element-Ecke, daneben (am Handy
-  darunter, klebend) die Einzelansicht mit Wirkung, Rezept (Teile aus der
-  Tasche leuchten grün), Kaufen oder Verkaufen. Oben die Tasche mit sechs
+  darunter, klebend) die Einzelansicht mit Wirkung, Bauteilen und Kaufen
+  oder Verkaufen. Seit dem 14.12.2026 steht das Regal nach Art geordnet
+  (Angriff, Magie, Abwehr, Stiefel, je nach Preis), und jedes fehlende
+  Bauteil hat in der Einzelansicht seinen eigenen Kaufknopf — man muss nicht
+  mehr umklicken. Oben die Tasche mit sechs
   Plätzen und der Wachposten. Eine goldene Ecke markiert die Tipps für das
   eigene Hauptelement. Doppelklick kauft.
 - **Draft** (`Auswahl.tsx`, `auswahl.module.css`): drei große Karten mit
   Siegel, Element, Text und der Vorschau, was das Element danach bringt.
   Hochkant untereinander, quer nebeneinander.
-- **Fähigkeitenkarte** (`Magierkarte` in `Magie.tsx`): die vier Plätze
-  untereinander, jede mit Siegel, Taste, Element, Text, Werten und einer
-  Fahne für den Rang in römischen Ziffern; ein leerer Platz öffnet den
-  Draft. Darunter die fünf Elemente mit ihren Stufen.
+- **Übersicht** (`Uebersicht.tsx`, `uebersicht.module.css`, Tom,
+  14.12.2026): am Rechner, solange Tab gehalten wird, am Handy über den
+  Knopf „Übersicht“. Links die eigene Seite, rechts der Gegner: Werte,
+  Elemente, die vier Fähigkeiten als Karten mit Rang und Knopf zum Ausbauen,
+  das Inventar. In der Mitte der Vergleich — Kills, Vasallen, verdiente
+  Münzen, Lager, Drachen, umgeworfene Türme — und welche Türme noch stehen.
+  Ist ein Platz frei, steht unten hervorgehoben der Draft (1, 2, 3 wählen).
+  Sie ersetzt die Fähigkeitenkarte (P) und die Infokarte (I). Der Draft geht
+  nicht mehr von selbst auf (nur die allererste Wahl am Brunnen); ein
+  Stufenruf oben links sagt, dass ein Punkt frei ist.
 - **Siegel** (`Siegel.tsx`): gemaltes Bild aus `bilder/`, sobald es da ist
   (docs/brolegends-bildbestellung.md), sonst die Zeichnung aus `Zeichen.tsx`
   — mit Glühen, Schimmer und Funken.
@@ -139,9 +148,9 @@ Sterne im Grund — dieselbe Welt wie die goldenen Rahmen im Spind.
   Vasallen, Monster, Türme und Kills. Am eigenen Stützpunkt (goldene
   Punktlinie, 20 m um den Brunnen) und solange man liegt, kauft und baut
   man Gegenstände — siehe „Laden: Gegenstände bauen“ unten.
-- **Infokarte:** Unter der Kopfzeile steht immer, was der Gegner hat —
+- **Gegnerleiste:** Unter der Kopfzeile steht immer, was der Gegner hat —
   Elemente, Leben, Fähigkeiten mit Rang, Tascheninhalt, Zustände. Antippen
-  zeigt beide Seiten im Ganzen, mit allen Werten.
+  öffnet die Übersicht.
 - **Angriffsknopf:** Wer stehen bleibt, greift von selbst an, was in
   Reichweite ist. Den Knopf **halten** heißt nachsetzen: Der Pinguin läuft
   dem nächsten Gegner bis 6 m über seine Reichweite hinaus nach.
@@ -195,12 +204,14 @@ bekommt eine andere Bedienung; am Handy ändert sich nichts.
 | --- | --- |
 | W A S D / Pfeile | laufen — und jeden Mausbefehl abbrechen |
 | Rechtsklick auf den Boden | dorthin laufen, mit Wegsuche um Felsen und Türme; gehalten folgt der Pinguin dem Zeiger |
+| Rechtsklick auf die Minikarte | dorthin laufen, auch weit außerhalb des Bildes; eine goldene Linie zeigt den Weg (seit 14.12.2026, die Karte steht groß unten rechts) |
 | Linksklick auf Vasall, Monster, Gegner, Turm | anvisieren: Er läuft in Reichweite und greift an, bis das Ziel fällt oder außer Sicht ist (Rechtsklick auf einen Gegner tut dasselbe) |
 | Q · E · F · R | Fähigkeit bereit machen; die Zielhilfe folgt dem Mauszeiger, Linksklick wirft. Noch einmal dieselbe Taste wirft sofort |
 | 1 · 2 · 3 · 4 | Meisterstück auf diesem Platz auslösen, auch den Engel im Fenster nach dem tödlichen Treffer (seit 14.12.2026; vorher lagen hier die Fähigkeiten) |
-| Shift + Q/E/F/R | einen Punkt auf diesen Platz setzen |
+| Shift + Q/E/F/R | einen Punkt auf diesen Platz setzen (ist der Platz leer, öffnet der Draft) |
 | 5 | Wachposten bereit machen, Linksklick stellt ihn |
-| B · P · I | Händler · Fähigkeitenkarte · Infokarte |
+| Tab (halten) | Übersicht: beide Seiten, Vergleich, Draft unten; 1 · 2 · 3 wählen darin |
+| B | Händler |
 | Esc / Rechtsklick beim Zielen | abbrechen |
 | Leertaste (halten) | dem nächsten Gegner nachsetzen, wie der rote Knopf am Handy |
 | Mausrad | Kamera näher oder weiter |
@@ -212,9 +223,10 @@ bekommt eine andere Bedienung; am Handy ändert sich nichts.
   `mitBauten`: Für die Maus versperren auch Türme und Nexus die gerade Bahn.
   `freierPunkt` legt einen Klick in einen Felsen auf die nächste freie Stelle.
 - Stick und Angriffsknopf fallen weg; die Fähigkeiten stehen als Leiste unten
-  in der Mitte, mit ihren Tasten. Händler und Magierkarte sind Tafeln in der
-  Mitte, die alles auf einmal zeigen, mit ausführlichem Text (`breit` in
-  `Magie.tsx`, `wozu` in `kern/laden.ts`).
+  in der Mitte, mit ihren Tasten. Das Inventar steht unten links mit allen
+  sechs Fächern, die Meisterstücke mit 1 bis 4 (Tom, 14.12.2026). Händler
+  und Übersicht sind Tafeln in der Mitte, die alles auf einmal zeigen, mit
+  ausführlichem Text (`breit` in `Magie.tsx`, `wozu` in `kern/laden.ts`).
 
 ## Wo was liegt
 

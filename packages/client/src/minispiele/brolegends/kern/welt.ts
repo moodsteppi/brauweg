@@ -197,6 +197,11 @@ export interface Held extends Einheit {
   bannHeil: number;
   /** Drachenfeuer: bleibende Stapel (bis 3). */
   drache: number;
+  /** Für die Übersicht auf Tab (Tom, 14.12.2026): letzte Schläge an Vasallen, leer geräumte Lager, erlegte Drachen, verdiente Münzen ohne den Sold je Sekunde. */
+  vasallen: number;
+  lager: number;
+  drachen: number;
+  verdient: number;
   /** Engel des Lebens: so lange liegt er noch (0 = steht), und so lange, bis der Engel wieder bereit ist. */
   engelUhr: number;
   engelAbkling: number;
@@ -504,6 +509,10 @@ function neuerHeld(sitz: number, s: Spielerangabe): Held {
     bann: 0,
     bannHeil: 0,
     drache: 0,
+    vasallen: 0,
+    lager: 0,
+    drachen: 0,
+    verdient: 0,
     engelUhr: 0,
     engelAbkling: 0,
     engelQuelle: -1,
@@ -855,9 +864,11 @@ export function ziele(w: Welt, team: Team, mitBauten: boolean): Einheit[] {
 // Schaden, Tod, Erfahrung
 // ---------------------------------------------------------------------------
 
-/** Münzen gutschreiben — dem Bot etwas weniger (`BOT_ERTRAG`). */
-function lohne(h: Held, menge: number): void {
-  h.muenzen += menge * (h.bot ? BOT_ERTRAG : 1);
+/** Münzen gutschreiben — dem Bot etwas weniger (`BOT_ERTRAG`). Was nicht Sold je Sekunde ist, zählt als verdient. */
+function lohne(h: Held, menge: number, sold = false): void {
+  const m = menge * (h.bot ? BOT_ERTRAG : 1);
+  h.muenzen += m;
+  if (!sold) h.verdient += m;
 }
 
 function gibXp(w: Welt, h: Held, roh: number): void {
@@ -917,6 +928,7 @@ function stirb(w: Welt, e: Einheit, quelle: number): void {
       gibXp(w, gegner, VASALL[e.typ].xp * teil * (quelle === gegner.id ? 1.4 : 1));
       // Münzen ebenso: Dabeistehen bringt gut die Hälfte, der letzte Schlag alles.
       lohne(gegner, LOHN[e.typ] * teil * (quelle === gegner.id ? 1 : 0.6));
+      if (quelle === gegner.id) gegner.vasallen += 1;
     }
     return;
   }
@@ -931,6 +943,8 @@ function stirb(w: Welt, e: Einheit, quelle: number): void {
     if (!h) return;
     gibXp(w, h, m.xp);
     lohne(h, LOHN[e.typ]);
+    if (e.typ === 'drache') h.drachen += 1;
+    else if (w.monster.every((x) => x.lager !== e.lager || x.tot)) h.lager += 1;
     if (e.typ === 'robbe') h.hp = Math.min(h.maxHp, h.hp + h.maxHp * 0.15);
     if (e.typ === 'yeti') h.yetiUhr = YETI_DAUER;
     if (e.typ === 'drache') {
@@ -1987,7 +2001,7 @@ function heldSchritt(w: Welt, h: Held, dt: number): void {
     h.kaltUhr = Math.max(0, h.kaltUhr - mehr);
   }
   h.ruhe += dt;
-  lohne(h, LOHN.jeSekunde * dt);
+  lohne(h, LOHN.jeSekunde * dt, true);
 
   if (h.tot) {
     h.wiederUhr -= dt;

@@ -1,0 +1,533 @@
+/*
+ * BroLegends: die Übersicht auf Tab (Tom, 14.12.2026) — dasselbe magische Gewand wie Draft und Händler:
+ * Nachtblau und Violett, Gold an den Kanten. Links die eigene Seite, rechts der Gegner, in der Mitte der Vergleich,
+ * unten — hervorgehoben — der Draft, wenn ein Platz frei ist.
+ */
+
+.grund {
+  --gold: #f2c55c;
+  position: absolute;
+  inset: 0;
+  z-index: 28;
+  display: grid;
+  place-items: center;
+  padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  background: radial-gradient(circle at 50% 40%, rgba(30, 16, 70, 0.55), rgba(4, 6, 18, 0.8));
+  animation: ein 0.12s ease-out;
+}
+@keyframes ein {
+  from {
+    opacity: 0;
+  }
+}
+
+.tafel {
+  width: min(1400px, 100%);
+  max-height: 100%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 20px;
+  color: #f6efe0;
+  border: 2px solid var(--gold);
+  background:
+    radial-gradient(circle at 12% 18%, rgba(255, 255, 255, 0.45) 0 1px, transparent 1.6px),
+    radial-gradient(circle at 78% 9%, rgba(255, 240, 200, 0.55) 0 1.2px, transparent 1.8px),
+    radial-gradient(circle at 90% 74%, rgba(255, 255, 255, 0.35) 0 1.1px, transparent 1.7px),
+    radial-gradient(120% 80% at 50% 0%, rgba(140, 80, 220, 0.4), transparent 62%),
+    linear-gradient(rgba(28, 20, 64, 0.96), rgba(14, 10, 38, 0.97) 70%);
+  box-shadow:
+    0 18px 50px rgba(0, 0, 0, 0.65),
+    inset 0 2px 0 rgba(255, 244, 207, 0.3);
+}
+
+.kopf {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+.kopf h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  background: linear-gradient(#fff4cf, var(--gold) 55%, #c98a1e);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.kopf > span {
+  flex: 1;
+  font-size: 12px;
+  font-weight: 700;
+  color: #b9a9e0;
+}
+.zu {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  align-self: center;
+  border-radius: 50%;
+  border: 2px solid var(--gold);
+  background: radial-gradient(circle at 35% 30%, #3a2a78, #171038);
+  color: #fff4cf;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+/* ---- Drei Spalten: du, Vergleich, Gegner ---- */
+.spalten {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(210px, 250px) minmax(0, 1fr);
+  gap: 10px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.seiten {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
+}
+.seite {
+  --team: #8cc8ff;
+  display: grid;
+  gap: 6px;
+  padding: 8px 10px 10px;
+  border-radius: 16px;
+  border: 1.5px solid color-mix(in srgb, var(--team) 55%, transparent);
+  background:
+    radial-gradient(90% 60% at 50% 0%, color-mix(in srgb, var(--team) 18%, transparent), transparent 70%),
+    rgba(8, 6, 24, 0.45);
+}
+.seitenkopf {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.seitenkopf > div {
+  flex: 1;
+  min-width: 0;
+}
+.seitenkopf h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 900;
+  color: color-mix(in srgb, var(--team) 55%, #fff);
+}
+.seitenkopf small {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #cbbfe6;
+}
+.stufe {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 2px solid var(--gold);
+  background: #140e33;
+  font-size: 14px;
+  font-weight: 900;
+  color: #fff4cf;
+}
+.lp {
+  position: relative;
+  height: 14px;
+  border-radius: 7px;
+  overflow: hidden;
+  background: rgba(0, 0, 0, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+}
+.lp i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: linear-gradient(#7dff9c, #2bb35a);
+}
+.lp span {
+  position: relative;
+  display: block;
+  font-size: 10px;
+  font-weight: 900;
+  line-height: 13px;
+  text-align: center;
+  color: #fff;
+  text-shadow: 0 1px 2px #000;
+}
+.werte {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.werte span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #ffe9a8;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(242, 197, 92, 0.3);
+}
+
+/* Die vier Fähigkeiten als Karten, zwei nebeneinander. */
+.faehigkeiten {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.karte {
+  --farbe: #ffe9a8;
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px 8px;
+  align-items: start;
+  padding: 7px 8px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--farbe) 45%, transparent);
+  background:
+    radial-gradient(90% 90% at 0% 0%, color-mix(in srgb, var(--farbe) 16%, transparent), transparent 70%),
+    linear-gradient(rgba(44, 30, 96, 0.75), rgba(16, 11, 42, 0.85));
+}
+.karte[data-zu] {
+  opacity: 0.6;
+}
+.karte[data-leer] {
+  display: flex;
+  align-items: center;
+  border-style: dashed;
+  border-color: rgba(242, 197, 92, 0.3);
+  background: rgba(0, 0, 0, 0.25);
+}
+.karte[data-leer] p {
+  margin: 0;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #9f90c8;
+}
+.karte[data-punkt] {
+  border-color: var(--gold);
+  box-shadow: 0 0 12px rgba(242, 197, 92, 0.45);
+}
+.bild {
+  position: relative;
+}
+.taste {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 4px;
+  border-radius: 6px;
+  border: 1.5px solid var(--gold);
+  background: #140e33;
+  font-size: 11px;
+  font-weight: 900;
+  color: #fff4cf;
+}
+.bild .taste {
+  position: absolute;
+  right: -6px;
+  bottom: -4px;
+}
+.karte h4 {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  font-size: 13.5px;
+  font-weight: 900;
+  color: #fff4cf;
+}
+.karte p {
+  margin: 2px 0 0;
+  font-size: 11.5px;
+  line-height: 1.3;
+  color: #ddd3f0;
+}
+.karte small {
+  display: block;
+  margin-top: 2px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #b9a9e0;
+}
+.pips {
+  display: inline-flex;
+  gap: 3px;
+}
+.pips i {
+  width: 9px;
+  height: 9px;
+  transform: rotate(45deg);
+  border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--farbe) 70%, #fff);
+  background: rgba(0, 0, 0, 0.4);
+}
+.pips i[data-an] {
+  background: var(--farbe);
+}
+.punkt {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 4px;
+  padding: 4px 10px;
+  border-radius: 10px;
+  border: 1.5px solid #fff1b8;
+  background: linear-gradient(#ffd971, #e59a1c);
+  color: #2a1a05;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 2px 0 #8a560c;
+}
+.punkt kbd {
+  padding: 0 5px;
+  border-radius: 5px;
+  background: rgba(0, 0, 0, 0.2);
+  font-family: inherit;
+  font-size: 11px;
+}
+
+/* Das Inventar: sechs Fächer, die Meisterstücke mit ihrer Taste. */
+.inventar {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 5px;
+}
+.fach {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 2px;
+  min-height: 54px;
+  padding: 4px 2px;
+  border-radius: 10px;
+  border: 1px solid rgba(242, 197, 92, 0.35);
+  background: rgba(0, 0, 0, 0.3);
+}
+.fach[data-leer] {
+  border-style: dashed;
+  border-color: rgba(242, 197, 92, 0.18);
+}
+.fach small {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #ddd3f0;
+}
+.fachtaste {
+  position: absolute;
+  top: -5px;
+  left: -4px;
+  min-width: 16px;
+  height: 16px;
+  display: grid;
+  place-items: center;
+  border-radius: 5px;
+  border: 1px solid var(--gold);
+  background: #140e33;
+  font-size: 10px;
+  font-weight: 900;
+  color: #fff4cf;
+}
+
+/* ---- Mitte: der Vergleich ---- */
+.mitte {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 16px;
+  border: 1px solid rgba(242, 197, 92, 0.3);
+  background: rgba(0, 0, 0, 0.3);
+}
+.teams {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 900;
+}
+.teams span {
+  font-size: 11px;
+  font-weight: 700;
+  color: #9f90c8;
+}
+.vergleich {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) 42px;
+  align-items: center;
+  gap: 6px;
+}
+.vergleich > b {
+  font-size: 15px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  color: #cbbfe6;
+}
+.vergleich > b:first-child {
+  text-align: right;
+}
+.vergleich > b[data-vorn] {
+  color: #fff4cf;
+  text-shadow: 0 0 8px rgba(242, 197, 92, 0.8);
+}
+.vergleich > span {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #ddd3f0;
+}
+.balken {
+  width: 100%;
+  height: 5px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--rechts, #ff7a7a);
+}
+.balken u {
+  display: block;
+  height: 100%;
+  background: var(--links, #6fb8ff);
+}
+.turmreihen {
+  display: grid;
+  gap: 4px;
+  margin-top: 2px;
+}
+.turmreihen p {
+  --team: #8cc8ff;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.turmreihen small {
+  width: 100%;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #b9a9e0;
+}
+.turmreihen i {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  background: var(--team);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+}
+.turmreihen i[data-tot] {
+  background: rgba(80, 80, 100, 0.5);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+/* ---- Unten: der Draft, hervorgehoben ---- */
+.draft {
+  padding: 8px 10px 10px;
+  border-radius: 16px;
+  border: 2px solid var(--gold);
+  background: linear-gradient(rgba(90, 60, 20, 0.35), rgba(20, 12, 40, 0.6));
+  box-shadow:
+    0 0 22px rgba(242, 197, 92, 0.55),
+    inset 0 0 18px rgba(242, 197, 92, 0.15);
+  animation: leuchten 1.4s ease-in-out infinite;
+}
+@keyframes leuchten {
+  50% {
+    box-shadow:
+      0 0 32px rgba(242, 197, 92, 0.85),
+      inset 0 0 18px rgba(242, 197, 92, 0.2);
+  }
+}
+.draft h3 {
+  margin: 0 0 8px;
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 17px;
+  font-weight: 900;
+  color: #fff4cf;
+}
+.draft h3 span {
+  font-size: 12px;
+  font-weight: 700;
+  color: #ffe9a8;
+}
+
+/* Rechner: die Spalten tragen etwas mehr. */
+.grund[data-gehalten] .tafel {
+  box-shadow:
+    0 18px 50px rgba(0, 0, 0, 0.65),
+    0 0 0 1px rgba(242, 197, 92, 0.35);
+}
+
+/* Handy hochkant: alles untereinander, der Draft oben, damit man ihn ohne Scrollen sieht. */
+@media (max-width: 760px) {
+  .tafel {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    padding: 10px;
+  }
+  .spalten {
+    grid-template-columns: 1fr;
+    overflow: visible;
+  }
+  .draft {
+    order: -1;
+  }
+  .kopf {
+    order: -2;
+  }
+}
+/* Handy quer: wenig Höhe — die ganze Tafel scrollt, die Fähigkeiten einspaltig in den schmalen Seiten. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .tafel {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    padding: 8px 10px;
+  }
+  .spalten {
+    overflow: visible;
+    grid-template-columns: minmax(0, 1fr) 180px minmax(0, 1fr);
+  }
+  .faehigkeiten {
+    grid-template-columns: 1fr;
+  }
+  .draft {
+    order: -1;
+  }
+  .kopf {
+    order: -2;
+  }
+}
+/* Am Rechner steht der Draft etwas kleiner, damit beide Seiten darüber sichtbar bleiben. */
+@media (min-width: 761px) and (min-height: 561px) {
+  .draft > div {
+    zoom: 0.8;
+  }
+}

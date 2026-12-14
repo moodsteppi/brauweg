@@ -71,8 +71,8 @@ test('BroLegends funkt über denselben Kanal: die Welt des Gastgebers kommt beim
   });
   a.passive = true;
   b.passive = true;
-  a.join(table.id, 5, 'brolegends');
-  b.join(table.id, 5, 'brolegends');
+  a.join(table.id, 6, 'brolegends');
+  b.join(table.id, 6, 'brolegends');
   await a.waitFor(() => a.lastView !== null, 'Partiebeginn bei Anna', 30_000);
   await b.waitFor(() => b.lastView !== null, 'Partiebeginn bei Bert', 30_000);
 
