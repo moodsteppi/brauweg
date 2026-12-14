@@ -84,7 +84,7 @@ export const BONUS = {
     /** Nachbrennen ab 3: Jeder Fähigkeitstreffer brennt so lange nach und macht dabei zusammen diesen Anteil des Treffers. */
     nachbrennenAb: 3,
     brandDauer: 5,
-    brandAnteil: 0.5,
+    brandAnteil: 0.4,
   },
   blitz: {
     tempo: [0, 0, 5, 10, 15],
@@ -108,7 +108,7 @@ export const BONUS = {
     abkling: 40,
   },
   erde: {
-    ruestung: [0, 0, 6, 12, 18],
+    ruestung: [0, 0, 7, 14, 20],
     magieresistenz: [0, 0, 5, 10, 15],
     /** Felshaut ab 3: Jede gewirkte Fähigkeit gibt einen Schild (Prozent vom Leben) für `felshautDauer` s. */
     felshaut: [0, 0, 0, 4, 7],

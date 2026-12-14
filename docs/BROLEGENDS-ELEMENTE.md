@@ -72,18 +72,18 @@ starken, bei 4 den stärksten.
 
 | Element | 2 gleiche | 3 gleiche | 4 gleiche |
 | --- | --- | --- | --- |
-| **Eis** [Tom] | Fähigkeitstreffer verlangsamen zusätzlich um 10 % | 20 %. Dazu **Frosthand:** Nach jeder gewirkten Fähigkeit friert die nächste Auto-Attacke das Ziel ein (0,6 s) | 35 %. Einfrieren 1,0 s [Vorschlag] |
-| **Feuer** [Tom] | +10 % Fähigkeitsschaden, +5 Magieresistenz | +20 %, +10 Magieresistenz. Dazu **Nachbrennen:** Jeder Fähigkeitstreffer brennt 5 s nach | +30 %, +15 Magieresistenz |
-| **Blitz** [Tom: Tempo, bei 4 zappt jede Auto-Attacke] | +5 % Tempo | +10 % Tempo, +15 % Angriffstempo [Vorschlag] | +15 % Tempo, +15 % Angriffstempo. Dazu **Entladung:** Jede Auto-Attacke zappt: Zusatzschaden und ganz kurz betäubt |
-| **Tier** [Vorschlag] | +10 % Leben | +15 % Leben, +10 % Lebensraub | +25 % Leben, +15 % Lebensraub. Dazu **Urinstinkt:** Fällt das Leben unter 35 %, gibt es 4 s einen Schild von 25 % des Lebens (alle 40 s) |
-| **Erde** [Vorschlag] | +10 Rüstung, +5 Magieresistenz | +20 Rüstung, +10 Magieresistenz. Dazu **Felshaut:** Jede gewirkte Fähigkeit gibt 3 s einen Schild von 6 % des Lebens | +30 Rüstung, +15 Magieresistenz, Felshaut 10 %. Dazu **Standfest:** Betäubung, Festhalten und Verlangsamung auf dir enden 35 % früher |
+| **Eis** [Tom, Zahlen angehoben, siehe Balance] | Fähigkeitstreffer verlangsamen zusätzlich um 15 % | 30 %. Dazu **Frosthand:** Nach jeder gewirkten Fähigkeit friert die nächste Auto-Attacke das Ziel ein (1,0 s) | 45 %. Einfrieren 1,5 s [Vorschlag] |
+| **Feuer** [Tom, Schaden angehoben, siehe Balance] | +15 % Fähigkeitsschaden, +5 Magieresistenz | +25 %, +10 Magieresistenz. Dazu **Nachbrennen:** Jeder Fähigkeitstreffer brennt 5 s nach | +35 %, +15 Magieresistenz |
+| **Blitz** [Tom: Tempo, bei 4 zappt jede Auto-Attacke] | +5 % Tempo | +10 % Tempo, +10 % Angriffstempo [Vorschlag] | +15 % Tempo, +10 % Angriffstempo. Dazu **Entladung:** Jede Auto-Attacke zappt: Zusatzschaden und ganz kurz betäubt |
+| **Tier** [Vorschlag] | +8 % Leben | +12 % Leben, +10 % Lebensraub | +20 % Leben, +15 % Lebensraub. Dazu **Urinstinkt:** Fällt das Leben unter 35 %, gibt es 4 s einen Schild von 25 % des Lebens (alle 40 s) |
+| **Erde** [Vorschlag] | +7 Rüstung, +5 Magieresistenz | +14 Rüstung, +10 Magieresistenz. Dazu **Felshaut:** Jede gewirkte Fähigkeit gibt 3 s einen Schild von 4 % des Lebens | +20 Rüstung, +15 Magieresistenz, Felshaut 7 %. Dazu **Standfest:** Betäubung, Festhalten und Verlangsamung auf dir enden 25 % früher |
 
 Genauer, damit sich nichts falsch liest:
 
 - **Eis, Verlangsamen:** Jeder Treffer einer eigenen Fähigkeit macht das Ziel
-  2 s „unterkühlt": 10/20/35 % langsamer. Das kommt zu einer Verlangsamung
+  2 s „unterkühlt": 15/30/45 % langsamer. Das kommt zu einer Verlangsamung
   der Fähigkeit selbst dazu. Ein Schneeball (−40 %) mit 3 Eis macht also
-  zusammen −52 % (0,6 × 0,8).
+  zusammen −58 % (0,6 × 0,7).
 - **Eis, Frosthand:** Nach einer gewirkten Fähigkeit wartet 4 s lang ein
   Frostschlag. Die nächste Auto-Attacke friert das Ziel ein: betäubt und
   „gefroren" (Lawine und Meteor treffen Gefrorene um 35 % härter). Der Drache
@@ -92,10 +92,10 @@ Genauer, damit sich nichts falsch liest:
   Magieresistenz ein Punktwert wie bei League, deshalb +5/+10/+15 Punkte. Das
   sind rund 5/9/13 % weniger Schaden von Fähigkeiten.
 - **Feuer, Nachbrennen:** [Vorschlag für die Zahl] Der Brand macht über 5 s
-  zusammen 25 % des Treffers. Ein neuer Brand ersetzt den alten, wenn er
+  zusammen 40 % des Treffers. Ein neuer Brand ersetzt den alten, wenn er
   stärker ist (kein Aufstapeln). Wer brennt, nimmt dazu 25 % mehr von
   Auto-Attacken (die alte Glutfeld-Kombo).
-- **Blitz, Entladung:** [Vorschlag für die Zahlen] +25 Schaden + 4 je Stufe
+- **Blitz, Entladung:** [Vorschlag für die Zahlen] +15 Schaden + 3 je Stufe
   als Fähigkeitsschaden, 0,15 s betäubt, und das Ziel ist 5 s „geladen"
   (der Blitz trifft Geladene um 60 % härter). Die Betäubung ist bewusst
   winzig: Der Pinguin greift alle 0,7 s an, länger wäre Dauerbetäubung.
@@ -108,24 +108,24 @@ Welche Fähigkeiten Tom genannt hat, steht dabei.
 
 | Slot | Element | Name | Ziel | Reichweite | Abklingzeit | Wirkung (Rang I/II/III) | Rolle | Herkunft |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Q | Eis | **Schneeball** | Richtung | 14 | 6/5,5/5 | 85/120/155 Schaden am Ersten, 2/2,5/3 s langsam | Schaden, Kontrolle | Pinguin |
-| Q | Feuer | **Feuerball** | Richtung | 12 | 6/5,5/5 | 95/135/175 Schaden am Ersten, brennt 3 s | Schaden | neu [Vorschlag] |
+| Q | Eis | **Schneeball** | Richtung | 14 | 6/5,5/5 | 110/155/200 Schaden am Ersten, 2/2,5/3 s langsam | Schaden, Kontrolle | Pinguin |
+| Q | Feuer | **Feuerball** | Richtung | 12 | 6/5,5/5 | 105/150/195 Schaden am Ersten, brennt 3 s | Schaden | neu [Vorschlag] |
 | Q | Blitz | **Zap** | Ort, Ø 5,2 | 6,5 | 8/7,5/7 | 40/58/76 im Umkreis, 0,5 s betäubt, 5 s geladen | Kontrolle | [Tom] vorhanden |
 | Q | Tier | **Kopfnuss** | Richtung | 11 | 9/8,5/8 | 80/115/150 am Ersten, 0,7/0,9/1,1 s betäubt | Kontrolle, Schaden | [Tom] Giraffe |
 | Q | Erde | **Felsspalt** | Richtung | 9 | 7/6,5/6 | 75/110/145 an allen auf der Linie, 1,5/1,75/2 s langsam | Schaden, Kontrolle | umgebaut aus Bambushieb |
-| E | Eis | **Frostschock** | Gegner | 7 | 13/12/11 | 60/90/120, 1,0/1,3/1,6 s betäubt, gefroren | Kontrolle | vorhanden |
+| E | Eis | **Frostschock** | Gegner | 7 | 13/12/11 | 85/120/155, 1,0/1,3/1,6 s betäubt, gefroren | Kontrolle | vorhanden |
 | E | Feuer | **Glutfeld** | Ort, Ø 6,4 | 7 | 14/13/12 | 4 s Feuer: 20/28/36 je s, du heilst darin 8/12/16 je s | Schaden, Schutz | vorhanden |
-| E | Blitz | **Blitz** | Richtung | 13 | 9/8,5/8 | 100/145/190 an allen auf der Linie, Geladene +60 % | Schaden | [Tom] vorhanden |
+| E | Blitz | **Blitz** | Richtung | 13 | 9/8,5/8 | 90/130/170 an allen auf der Linie, Geladene +60 % | Schaden | [Tom] vorhanden |
 | E | Tier | **Flossenhieb** | um dich, Ø 9 | – | 7/6,5/6 | 90/130/170 rundum, 3/3,5/4 s schwach | Schaden | Pinguin |
 | E | Erde | **Wurzelgriff** | Gegner | 6 | 11/10/9 | 70/105/140, 1,0/1,3/1,6 s festgehalten, 3 s schwach | Kontrolle | umgebaut aus Zange |
-| F | Eis | **Eisloch** | Ort | 8 | 10/9/8 | Loch setzen; noch einmal tippen: zurückspringen und 110/160/210 heilen | Mobilität, Schutz | Pinguin |
+| F | Eis | **Eisloch** | Ort | 8 | 10/9/8 | Loch setzen; noch einmal tippen: zurückspringen und 130/185/240 heilen | Mobilität, Schutz | Pinguin |
 | F | Feuer | **Flammensprung** | Ort, Ø 6 | 8 | 13/12/11 | Sprung, auch über Felsen. Landung: 70/100/130 im Umkreis, brennt 3 s | Mobilität | umgebaut aus Bambussprung |
 | F | Blitz | **Blitzsprung** | Ort, Ø 4,8 | 9,5 | 14/13/12 | Teleport ans Ziel. Ankunft zappt: 50/75/100, 0,25 s betäubt, geladen | Mobilität | [Tom] Idee „Zap mit Teleport" |
 | F | Tier | **Bauchrutscher** | Richtung | 10 | 16/15/14 | bis 4 s schlittern, lenkbar. Aufprall 90/130/170, 0,6/0,8/1 s betäubt | Mobilität, Kontrolle | [Tom] Pinguin |
 | F | Erde | **Steinhaut** | du selbst | – | 18/16/14 | 3/3,5/4 s: die nächste gegnerische Fähigkeit prallt ab, du heilst 60/90/120 | Schutz | umgebaut aus Krabbenpanzer |
-| R | Eis | **Lawine** | Richtung | 16 | 50/45/40 | 240/340/440 an allem auf dem Weg, 4 m mitgerissen. Gefrorene +35 % | Schaden, Kontrolle | [Tom] Pinguin |
+| R | Eis | **Lawine** | Richtung | 16 | 50/45/40 | 300/420/540 an allem auf dem Weg, 4 m mitgerissen. Gefrorene +35 % | Schaden, Kontrolle | [Tom] Pinguin |
 | R | Feuer | **Meteor** | Ort, Ø 9 | 12 | 50/45/40 | nach 0,9 s: 300/420/540 im Feld, 0,6 s betäubt, brennt 3 s. Gefrorene +35 % | Schaden, Kontrolle | umgebaut aus Riesenbrocken |
-| R | Blitz | **Donnerspeer** | Richtung | 22 | 50/45/40 | trifft den ersten Pinguin oder das erste Monster: 220/310/400, 1,5/1,8/2,1 s festgehalten, 5 s verwundbar | Schaden, Kontrolle | [Tom] „Ult weiterverwenden", umgebaut aus Eisharpune |
+| R | Blitz | **Donnerspeer** | Richtung | 22 | 50/45/40 | trifft den ersten Pinguin oder das erste Monster: 200/280/360, 1,5/1,8/2,1 s festgehalten, 5 s verwundbar | Schaden, Kontrolle | [Tom] „Ult weiterverwenden", umgebaut aus Eisharpune |
 | R | Tier | **Stampfer** | um dich, Ø 16 | – | 55/50/45 | 200/280/360 im großen Umkreis, alle fliegen hoch, 1/1,25/1,5 s betäubt | Kontrolle | [Tom] Giraffe |
 | R | Erde | **Treibsand** | Ort, Ø 10 | 9 | 55/50/45 | 4 s Sog: 55/80/105 je s, langsam, zur Mitte gezogen | Kontrolle, Schaden | umgebaut aus Mahlstrom |
 
@@ -188,7 +188,7 @@ Zahlen sind Vorschläge]
 | kettenhemd | Kettenhemd | +15 Rüstung | 250 |
 | runenmantel | Runenmantel | +15 Magieresistenz | 250 |
 | lebenskristall | Lebenskristall | +150 Leben | 300 |
-| zauberbuch | Zauberbuch | +15 Zauberstärke | 300 |
+| zauberbuch | Zauberbuch | +20 Zauberstärke | 300 |
 | windstiefel | Windstiefel | +5 % Tempo | 250 |
 | sanduhr | Sanduhr | +10 Fähigkeitstempo | 250 |
 | kampfhandschuh | Kampfhandschuh | +15 % Angriffstempo | 250 |
@@ -205,9 +205,9 @@ abgezogen (wie bisher). Die Tasche fasst 6.
 | --- | --- | --- | --- | --- | --- |
 | **Riesenmorgenstern** [Tom] | – | 3 × Schwert + Morgenstern | +65 Angriff | Auto-Attacken treffen alle Gegner im Umkreis von 2,5 m um das Ziel mit 60 % Schaden | 2100 |
 | **Engel des Lebens** [Tom] | – | Lebenskristall + Runenmantel | +300 Leben, +35 Magieresistenz | Zweites Leben, siehe Abschnitt 7 | 1900 |
-| Frostzepter | Eis | 2 × Zauberbuch + Sanduhr | +40 Zauberstärke, +20 Fähigkeitstempo | Fähigkeitstreffer verlangsamen 2 s um 20 % (mit Eis-Bonus zählt der stärkere) | 1500 |
-| Glutfoliant | Feuer | 3 × Zauberbuch | +70 Zauberstärke | Brennende Gegner nehmen 15 % mehr Schaden von deinen Fähigkeiten | 1800 |
-| Donnerklinge | Blitz | Schwert + Kampfhandschuh + Windstiefel | +25 Angriff, +30 % Angriffstempo, +7 % Tempo | Jede dritte Auto-Attacke entlädt einen Blitz: +60 Schaden, das Ziel ist geladen | 1700 |
+| Frostzepter | Eis | 2 × Zauberbuch + Sanduhr | +60 Zauberstärke, +20 Fähigkeitstempo | Fähigkeitstreffer verlangsamen 2 s um 20 % (mit Eis-Bonus zählt der stärkere) | 1500 |
+| Glutfoliant | Feuer | 3 × Zauberbuch | +85 Zauberstärke | Brennende Gegner nehmen 25 % mehr Schaden von deinen Fähigkeiten | 1800 |
+| Donnerklinge | Blitz | Schwert + Kampfhandschuh + Windstiefel | +25 Angriff, +30 % Angriffstempo, +7 % Tempo | Jede dritte Auto-Attacke entlädt einen Blitz: +50 Schaden, das Ziel ist geladen | 1700 |
 | Wildherz | Tier | 2 × Lebenskristall + Schwert | +350 Leben, +20 Angriff, +10 % Lebensraub | Unter 40 % Leben: +30 % Angriffstempo | 1700 |
 | Felsenpanzer | Erde | 2 × Kettenhemd + Lebenskristall | +55 Rüstung, +250 Leben | Dornen: 25 % des Schadens gegnerischer Auto-Attacken gehen an den Angreifer zurück | 1600 |
 | Sternenmantel | – | 2 × Sanduhr + Runenmantel | +30 Fähigkeitstempo, +30 Magieresistenz | Die Ult ist 20 % schneller wieder bereit | 1400 |
@@ -257,11 +257,11 @@ der Zeit kann man Schaden bekommen, ist aber nicht tot."
 |  |   SCHNEEBALL      |   |   FEUERBALL       |   |   ZAP             |    |
 |  |   Richtung · 14 m |   |   Richtung · 12 m |   |   Ort · 6,5 m     |    |
 |  |   6 s             |   |   6 s             |   |   8 s             |    |
-|  |   85 Schaden,     |   |   95 Schaden,     |   |   40 Schaden,     |    |
+|  |   110 Schaden,    |   |   105 Schaden,    |   |   40 Schaden,     |    |
 |  |   2 s langsam     |   |   brennt 3 s      |   |   0,5 s betäubt   |    |
 |  |  ---------------  |   |  ---------------  |   |  ---------------  |    |
 |  |  Eis 1 -> 2:      |   |  Feuer 0 -> 1:    |   |  Blitz 0 -> 1:    |    |
-|  |  +10 % langsamer  |   |  noch kein Bonus  |   |  noch kein Bonus  |    |
+|  |  +15 % langsamer  |   |  noch kein Bonus  |   |  noch kein Bonus  |    |
 |  |  [   Wählen   ]   |   |  [   Wählen   ]   |   |  [   Wählen   ]   |    |
 |  +-------------------+   +-------------------+   +-------------------+    |
 |                       später wählen (Punkt bleibt)                         |
@@ -320,3 +320,56 @@ Alles oben ist so gebaut. Diese Punkte sind Vorschläge, die Tom ändern kann:
 3. Engel des Lebens mit 180 s Abklingzeit (statt einmal pro Spiel).
 4. Ein eigenes Element ist in jedem Angebot sicher dabei.
 5. Die Namen der Grundteile und der acht weiteren Spezial-Gegenstände.
+6. Eis und Feuer stärker als vorgegeben (siehe Abschnitt 11): Eis
+   verlangsamt 15/30/45 % statt 10/20/35 %, Feuer gibt +15/25/35 %
+   Fähigkeitsschaden statt +10/20/30 %. Mit Toms Zahlen gewann Eis nur jede
+   fünfte Runde.
+
+## 11. Balance, gemessen
+
+Gemessen mit `npx tsx werkzeug/brolegends-balance.ts [Runden] [Saat]`: Bot
+gegen Bot, 1 gegen 1, alle 20 Paarungen aus zwei verschiedenen Elementen
+reihum. Jeder Bot wählt im Draft sein Element, wenn es im Angebot ist, und
+kauft das passende Meisterstück. Gezählt wird die Siegquote nach
+Hauptelement (Spiegelpaarungen gibt es nicht).
+
+**Erste Fassung** (600 Runden, Zahlen wie in Abschnitt 2 ursprünglich
+geplant): Blitz 69 %, Erde 62 %, Tier 58 %, Feuer 37 %, Eis 20 %. Eis und
+Feuer machten zu wenig Schaden, Blitz und Erde waren zu zäh.
+
+**Was geändert wurde** (vier Runden, je 400 bis 600 Partien gemessen):
+
+- Eis: Verlangsamen 15/30/45 %, Frosthand friert 1,0/1,5 s ein; Schneeball,
+  Frostschock, Lawine und Eisloch mehr Schaden oder Heilung.
+- Feuer: +15/25/35 % Fähigkeitsschaden, Nachbrennen 40 % statt 25 %;
+  Feuerball mehr Schaden.
+- Zauber-Gegenstände: Zauberbuch +20, Frostzepter +60, Glutfoliant +85
+  Zauberstärke, Glut 25 %.
+- Blitz: Angriffstempo-Bonus 10 % statt 15 %, Entladung schwächer, Blitz
+  und Donnerspeer etwas weniger Schaden, Donnerklinge-Entladung 50.
+- Tier: Leben 8/12/20 % statt 10/15/25 %.
+- Erde: Rüstung 7/14/20 statt 10/20/30, Felshaut 4/7 %, Standfest 25 %.
+- Die Eis- und Feuer-Bots kaufen Eisenstiefel statt Sturmstiefel.
+
+**Ergebnis** (600 neue Runden ab Saat 7000, Median 11,3 Minuten je Runde):
+
+| Hauptelement | Siegquote | Runden |
+| --- | --- | --- |
+| Blitz | 53,4 % | 206 |
+| Feuer | 52,0 % | 198 |
+| Erde | 49,5 % | 214 |
+| Tier | 48,6 % | 216 |
+| Eis | 47,1 % | 238 |
+
+Bei rund 200 Runden je Element schwankt eine Quote zufällig um etwa ±3,5
+Punkte. Alle fünf liegen also im Rauschen. Die einzelnen Fähigkeiten liegen
+zwischen 44 % (Schneeball) und 53 % (Zap). Fast jeder Bot kommt auf 4
+Fähigkeiten seines Elements (rund 190 von 230 je Element).
+
+Bei den Meisterstücken stehen Riesenmorgenstern (69 %, nur 42 Runden) und
+Eisenstiefel (63 %) oben. Das heißt wenig: Den Riesenmorgenstern schafft nur,
+wer schon vorn liegt, und die Stiefel kauft fast jeder früh. Engel des Lebens
+53 %, die übrigen zwischen 49 und 58 %.
+
+Bots spielen nicht wie Menschen. Die Zahlen sagen, dass kein Element von
+selbst gewinnt, nicht, wie es sich in der Hand anfühlt.

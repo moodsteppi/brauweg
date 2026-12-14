@@ -248,6 +248,11 @@ Trophäen in der Produktion reicht es nicht.
 
 ## Balance, gemessen
 
+Die aktuelle Messung (Elemente, Draft, neuer Laden, 14.12.2026) steht in
+[BROLEGENDS-ELEMENTE.md](BROLEGENDS-ELEMENTE.md), Abschnitt „Balance“, und
+lässt sich mit `npx tsx werkzeug/brolegends-balance.ts` wiederholen. Die
+Tabellen hier sind ältere Fassungen.
+
 Zwei Bots gegeneinander, je Runde zufällige Fähigkeiten (08.12.2026). Die
 Zahl ist die Siegquote des Bots, der die Fähigkeit hatte — 50 % wäre
 ausgeglichen. Sie misst auch, wie gut der **Bot** eine Fähigkeit einsetzt:
