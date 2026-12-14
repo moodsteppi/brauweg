@@ -1329,3 +1329,101 @@
   text-align: center;
   color: #d8e6f5;
 }
+
+/*
+ * ---- Meisterstücke auf 1 bis 4 (Tom, 14.12.2026: „dass wir da irgendwie auf 1, 2, 3 und 4 machen. Und dann kann
+ * man die usen") ---- Eine Leiste über dem Leben. Ein Stück mit Auslöser hat einen goldenen Rand und leuchtet, wenn
+ * es bereit ist; eins ohne steht matt daneben, damit die Tasten 1 bis 4 immer zu den Plätzen passen.
+ */
+.stuecke {
+  position: absolute;
+  left: 50%;
+  bottom: calc(max(10px, env(safe-area-inset-bottom)) + 92px);
+  transform: translateX(calc(-50% - 24px));
+  display: flex;
+  gap: 8px;
+}
+.stueck {
+  position: relative;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border-radius: 12px;
+  border: 1.5px solid rgba(160, 150, 210, 0.45);
+  background: linear-gradient(rgba(44, 30, 96, 0.85), rgba(16, 11, 42, 0.9));
+  display: grid;
+  place-items: center;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.45);
+  touch-action: manipulation;
+}
+.stueck[data-aktiv] {
+  border-color: rgba(242, 197, 92, 0.8);
+}
+.stueck[data-bereit] {
+  border-color: #ffe27a;
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.3),
+    0 0 14px rgba(255, 214, 102, 0.75);
+}
+/* Der Engel wartet auf den tödlichen Treffer: bereit, aber erst dann zu rufen. */
+.stueck[data-wartet] {
+  border-color: rgba(255, 241, 184, 0.7);
+}
+.stueck .abkling {
+  inset: 0;
+  border-radius: 11px;
+  font-size: 15px;
+}
+.engelruf {
+  position: absolute;
+  left: 50%;
+  top: 38%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 22px 10px 12px;
+  border-radius: 999px;
+  border: 2px solid #fff1b8;
+  background: linear-gradient(#ffe9a0, #e5a52c);
+  color: #2a1a05;
+  font-size: 20px;
+  font-weight: 900;
+  box-shadow:
+    0 0 0 3px rgba(0, 0, 0, 0.25),
+    0 0 34px rgba(255, 236, 160, 0.9);
+  animation: engelpuls 0.6s ease-in-out infinite;
+  z-index: 3;
+}
+@keyframes engelpuls {
+  50% {
+    transform: translate(-50%, -50%) scale(1.08);
+  }
+}
+.engelruf span {
+  display: grid;
+  text-align: left;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.engelruf small {
+  font-size: 13px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.spiel[data-rechner] .stuecke {
+  bottom: 196px;
+  transform: translateX(-50%);
+  gap: 12px;
+}
+.spiel[data-rechner] .stueck {
+  width: 52px;
+  height: 52px;
+  cursor: pointer;
+}
+.spiel[data-rechner] .engelruf {
+  cursor: pointer;
+}
+.spiel[data-rechner] .abbruch {
+  bottom: 264px;
+}

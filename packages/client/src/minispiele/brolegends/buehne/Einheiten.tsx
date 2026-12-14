@@ -125,6 +125,9 @@ function Figur({ welt, sitz, ich }: { welt: WeltRef; sitz: number; ich: number }
   const kreis = useRef<Mesh>(null);
   const spiegel = useRef<Group>(null);
   const scholle = useRef<Mesh>(null);
+  const steinform = useRef<Mesh>(null);
+  /** Unsichtbar: wie durchsichtig der Körper gerade gezeichnet ist (1 = ganz da). */
+  const deckung = useRef(1);
   const gang = useRef<Gang>({ schritt: 0, phase: 0, hieb: 0, atem: sitz * 1.7, eile: false });
   /** Flammensprung: wann er losging und wo die Figur da stand. */
   const sprung = useRef({ ab: -9, x: 0, z: 0 });
@@ -217,6 +220,35 @@ function Figur({ welt, sitz, ich }: { welt: WeltRef; sitz: number; ich: number }
       kreis.current.visible = h.kaiserUhr > 0 || h.engelUhr > 0;
       kreis.current.rotation.z += dt * 0.9;
     }
+    if (steinform.current) {
+      steinform.current.visible = h.steinform > 0;
+      steinform.current.rotation.y -= dt * 0.7;
+    }
+    // Unsichtbar (Ring der Macht, Schattenschritt): Wer ihn noch sieht — das eigene Team, ein Wachposten —, sieht
+    // nur einen Schemen. Die Stoffe werden dafür beim ersten Mal je Figur kopiert, damit nicht alle verblassen.
+    const soll = h.unsichtbar > 0 ? 0.28 : 1;
+    if (Math.abs(deckung.current - soll) > 0.01) {
+      deckung.current += (soll - deckung.current) * Math.min(1, dt * 10);
+      if (Math.abs(deckung.current - soll) <= 0.01) deckung.current = soll;
+      const d = deckung.current;
+      k.traverse((o) => {
+        const m = o as Mesh;
+        if (!m.isMesh) return;
+        if (!m.userData.eigenerStoff) {
+          m.material = Array.isArray(m.material) ? m.material.map((x) => x.clone()) : m.material.clone();
+          m.userData.eigenerStoff = true;
+        }
+        for (const st of Array.isArray(m.material) ? m.material : [m.material]) {
+          if (st.userData.deckung === undefined) {
+            st.userData.deckung = st.opacity;
+            st.userData.warDurchsichtig = st.transparent;
+          }
+          st.transparent = d < 1 || st.userData.warDurchsichtig === true;
+          st.opacity = (st.userData.deckung as number) * d;
+          st.depthWrite = d >= 1;
+        }
+      });
+    }
   });
 
   return (
@@ -284,6 +316,11 @@ function Figur({ welt, sitz, ich }: { welt: WeltRef; sitz: number; ich: number }
         <meshStandardMaterial color="#bfe9ff" transparent opacity={0.75} flatShading roughness={0.1} />
       </mesh>
       {/* Kaiserpinguin und Riesenpanda: ein goldener Kreis unter den Füßen. */}
+      {/* Steinform des Felsenpanzers: eine kantige Steinhülle um den Pinguin. */}
+      <mesh ref={steinform} position-y={1.5} scale={[1.7, 2.1, 1.7]} visible={false}>
+        <dodecahedronGeometry args={[1, 0]} />
+        <meshStandardMaterial color="#b8925e" emissive="#5a3a18" emissiveIntensity={0.3} transparent opacity={0.45} roughness={0.9} flatShading depthWrite={false} />
+      </mesh>
       <mesh ref={kreis} rotation-x={-Math.PI / 2} position-y={0.08} scale={5.4} visible={false}>
         <planeGeometry args={[1, 1]} />
         <meshBasicMaterial map={zauberbild('kronenkreis')} color="#ffc83a" transparent opacity={0.9} depthWrite={false} />

@@ -176,14 +176,15 @@ describe('BroLegends: Funk', () => {
       }
     };
     runde(0.5);
-    // Der Gast wählt im Draft den Feuerball und läuft drei Sekunden nach unten (auf den Gegner zu).
-    expect(angebot(host.saat, 1, 0, host.helden[1].kit)).toContain('feuerball');
-    gast.waehle(0, 'feuerball');
+    // Der Gast wählt im Draft einen Wurf, der ohne Ziel-Einheit trifft, und läuft drei Sekunden nach unten (auf den Gegner zu).
+    const wurf = angebot(host.saat, 1, 0, host.helden[1].kit).find((id) => ['feuerball', 'schneeball', 'zap'].includes(id));
+    expect(wurf).toBeDefined();
+    gast.waehle(0, wurf!);
     gastWelt.helden[1].eingabe.bz = -1;
     runde(3);
     expect(host.helden[1].rang[0]).toBe(1);
     expect(gastWelt.helden[1].rang[0]).toBe(1);
-    expect(gastWelt.helden[1].kit[0]).toBe('feuerball');
+    expect(gastWelt.helden[1].kit[0]).toBe(wurf);
     // Vor der Basis liegt ein Felsbrocken: Weiter als bis dorthin kommt er geradeaus nicht.
     expect(gastWelt.helden[1].z).toBeLessThan(45);
     expect(Math.abs(host.helden[1].z - gastWelt.helden[1].z)).toBeLessThan(1.5);
@@ -196,7 +197,8 @@ describe('BroLegends: Funk', () => {
     gast.wirke(gastWelt, 0, { x: host.helden[0].x, z: host.helden[0].z, id: -1 });
     runde(1);
     expect(host.helden[0].hp).toBeLessThan(vorher);
-    expect(gastWelt.helden[0].hp).toBe(Math.round(host.helden[0].hp));
+    // Der Gast sieht das Leben vom letzten Funk; seither kann es sich um ein Pünktchen erholt haben.
+    expect(Math.abs(gastWelt.helden[0].hp - host.helden[0].hp)).toBeLessThan(2);
     expect(gastWelt.helden[1].abkling[0]).toBeGreaterThan(1);
   });
 });

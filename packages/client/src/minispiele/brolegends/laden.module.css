@@ -325,6 +325,14 @@
 .passiv b {
   color: color-mix(in srgb, var(--farbe) 85%, #fff);
 }
+/* Zum Auslösen: goldener Rand, damit man es vom immer wirkenden Teil unterscheidet. */
+.passiv[data-aktiv] {
+  border-color: rgba(255, 214, 102, 0.75);
+  background: linear-gradient(90deg, rgba(255, 200, 80, 0.16), rgba(0, 0, 0, 0.3));
+}
+.passiv[data-aktiv] b {
+  color: #ffe27a;
+}
 /* Meisterstück mit Element: zählt wie eine Fähigkeit mit. */
 .elementzeile {
   margin: 0;

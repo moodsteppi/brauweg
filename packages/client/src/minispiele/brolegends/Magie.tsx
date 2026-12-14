@@ -17,7 +17,7 @@ import { useState } from 'react';
 
 import { PLATZ_NAMEN, PLATZ_TASTE, PLATZ_ULT, RANG_MAX, beschreibe, faehigkeit, rangAb, reichweiteWort } from './kern/faehigkeiten';
 import { ELEMENTE, ELEMENT_REIHE, type Element, HOECHSTENS, STUFEN, bonusText, elementVon, elementZeichen, taschenElemente, zaehle } from './kern/elemente';
-import { GEGENSTAENDE, type Gegenstand, POSTEN, POSTEN_WOZU, VERKAUF_ANTEIL, WERT_INFO, WERT_REIHE, gegenstandNr, gegenstandWerte, kaufPlan, taschenWerte, wertText, wirdZu } from './kern/laden';
+import { GEGENSTAENDE, type Gegenstand, MEISTER_MAX, POSTEN, POSTEN_WOZU, VERKAUF_ANTEIL, WERT_INFO, WERT_REIHE, gegenstandNr, gegenstandWerte, kaufPlan, taschenWerte, wertText, wirdZu } from './kern/laden';
 import { BAU } from './kern/bot';
 import type { Held } from './kern/welt';
 import { klang } from './klang';
@@ -29,6 +29,8 @@ import stil from './magie.module.css';
 import ls from './laden.module.css';
 
 const ROEMISCH = ['', 'I', 'II', 'III', 'IV'] as const;
+/** 120 s als „2 min", 90 s als „90 s". */
+const abklingWort = (s: number): string => (s % 60 === 0 ? `${s / 60} min` : `${s} s`);
 const GOLD = '#ffe9a8';
 
 function Kopf({ titel, unter, rechts, onZu }: { titel: string; unter: React.ReactNode; rechts?: React.ReactNode; onZu: () => void }): React.JSX.Element {
@@ -402,7 +404,7 @@ export function Haendler({ held, offen, onKaufe, onVerkaufe, onPosten, onZu, bre
                   <Siegel gruppe="gegenstaende" name={ding.id} farbe={f} groesse={breit ? 64 : 54} lebendig={an} />
                   <span className={ls.kartentext}>
                     <b>{ding.name}</b>
-                    {ding.passiv && <em>{ding.passiv.name}</em>}
+                    {ding.passiv && <em>{ding.aktiv ? `${ding.passiv.name} · ${ding.aktiv.name}` : ding.passiv.name}</em>}
                     <small>{gegenstandWerte(ding).slice(0, 2).join(' · ')}</small>
                   </span>
                   <span className={ls.kartenpreis}>
@@ -446,6 +448,15 @@ export function Haendler({ held, offen, onKaufe, onVerkaufe, onPosten, onZu, bre
           {g?.passiv && (
             <p className={ls.passiv}>
               <b>{g.passiv.name}</b> {g.passiv.text}
+            </p>
+          )}
+          {/* Zum Auslösen auf 1 bis 4 (Tom, 14.12.2026). */}
+          {g?.aktiv && (
+            <p className={ls.passiv} data-aktiv="">
+              <b>
+                {g.aktiv.name} · auslösen, alle {abklingWort(g.aktiv.abkling)}
+              </b>{' '}
+              {g.aktiv.text}
             </p>
           )}
           {elementZeile}
@@ -500,7 +511,9 @@ export function Haendler({ held, offen, onKaufe, onVerkaufe, onPosten, onZu, bre
               }}
             >
               {g ? (
-                plan && !plan.platz ? (
+                plan && !plan.meister ? (
+                  `Schon ${MEISTER_MAX} Meisterstücke`
+                ) : plan && !plan.platz ? (
                   'Tasche voll'
                 ) : (
                   <>

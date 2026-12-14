@@ -3,10 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { BAU, botSchritt, neuerBot } from './bot';
 import { ANGEBOTE, BONUS, ELEMENT_REIHE, type Element, MISCHUNG, VORRAT, angebot, elementVon, taschenElemente, vorratVon, vorschau, zaehle } from './elemente';
 import { FAEHIGKEITEN, PLATZ_ULT, RANG_MAX, ULT_AB } from './faehigkeiten';
-import { GEGENSTAENDE, LOHN, PASSIV, TASCHE, VERKAUF_ANTEIL, durchlass, gegenstandNr, kaufPlan } from './laden';
+import { AKTIV, GEGENSTAENDE, LOHN, MEISTER_MAX, PASSIV, TASCHE, VERKAUF_ANTEIL, durchlass, gegenstandNr, kaufPlan, meisterPlaetze } from './laden';
 import { HINDERNISSE, TUERME } from './karte';
 import { rechneSicht } from './blick';
-import { type Held, type Welt, BOT_ERTRAG, E, startOrt, EILE_FAKTOR, RUTSCH_DAUER, SCHWACH_FAKTOR, heldId, teamKills, WUND_FAKTOR, PINGUIN, abklingFaktor, abklingFuer, angreifbar, einheit, erzeugeWelt, heldMagieresistenz, heldMaxHp, heldReichweite, heldRuestung, heldSchaden, heldTakt, heldTempo, heldWerte, kaufe, ladenOffen, lerne, schade, schritt, verkaufe, waehle, wirke as wirkeEcht, wurfBereit, zustaende } from './welt';
+import { type Held, type Welt, BOT_ERTRAG, E, startOrt, EILE_FAKTOR, RUTSCH_DAUER, SCHWACH_FAKTOR, heldId, teamKills, WUND_FAKTOR, PINGUIN, abklingFaktor, abklingFuer, angreifbar, einheit, erzeugeWelt, heldMagieresistenz, heldMaxHp, heldReichweite, heldRuestung, heldSchaden, heldTakt, heldTempo, heldWerte, kaufe, ladenOffen, lerne, nutze, schade, schritt, verkaufe, waehle, wirke as wirkeEcht, wurfBereit, zustaende } from './welt';
 
 // Als Menschen angelegt: Bots bekommen weniger Erfahrung und Münzen (`BOT_ERTRAG`), das hat seinen eigenen Test.
 const SPIELER = [
@@ -822,8 +822,8 @@ describe('BroLegends: Draft', () => {
         if (platz === 0) gesehen.add(q.map(elementVon).sort().join());
       }
     }
-    // Es kommt nicht immer dasselbe: Aus fünf Elementen gibt es zehn Dreier, und jede Fähigkeit kommt dran.
-    expect(gesehen.size).toBe(10);
+    // Es kommt nicht immer dasselbe: Aus sechs Elementen gibt es zwanzig Dreier, und jede Fähigkeit kommt dran.
+    expect(gesehen.size).toBe(20);
     expect(ids.size).toBe(ELEMENT_REIHE.flatMap(vorratVon).length);
   });
 
@@ -969,7 +969,7 @@ describe('BroLegends: Meisterstücke', () => {
     expect(mit.d / mit.b).toBeCloseTo(PASSIV.flaechenschlag.anteil, 2);
   });
 
-  it('Engel des Lebens: Wer fällt, liegt 5 s, lädt Leben auf und steht wieder — danach 180 s Pause', () => {
+  it('Engel des Lebens: Wer fällt, hat 3 s, um ihn zu rufen — dann steht er mit 40 % auf, danach 180 s Pause', () => {
     const w = neuFrei();
     const [a, b] = w.helden;
     a.tasche = [gegenstandNr('engel'), -1, -1, -1, -1, -1];
@@ -977,32 +977,37 @@ describe('BroLegends: Meisterstücke', () => {
     schade(w, a, 99999, b.id, 'zauber');
     expect(a.tot).toBe(false);
     expect(a.engelUhr).toBe(PASSIV.zweitesLeben.dauer);
-    expect(a.engelAbkling).toBe(PASSIV.zweitesLeben.abkling);
+    expect(PASSIV.zweitesLeben.dauer).toBe(3);
     expect(b.kills).toBe(0);
-    // Im Liegen geht nichts.
+    // Im Liegen geht nichts, und niemand kann ihm etwas tun.
     expect(wurfBereit(a, 0)).toBe(false);
-    laufe(w, PASSIV.zweitesLeben.dauer + 0.2);
+    schade(w, a, 99999, b.id, 'angriff');
+    expect(a.tot).toBe(false);
+    laufe(w, 1);
+    expect(nutze(w, a, 0)).toBe(true);
     expect(a.engelUhr).toBe(0);
-    expect(a.hp).toBeGreaterThanOrEqual(a.maxHp * PASSIV.zweitesLeben.leben);
+    expect(a.hp).toBeCloseTo(a.maxHp * PASSIV.zweitesLeben.leben, 0);
+    expect(a.engelAbkling).toBe(PASSIV.zweitesLeben.abkling);
     expect(wurfBereit(a, 0)).toBe(true);
-    expect(a.engelAbkling).toBeLessThan(PASSIV.zweitesLeben.abkling);
     // Solange er abklingt, rettet er nicht.
     schade(w, a, 99999, b.id, 'zauber');
     expect(a.tot).toBe(true);
     expect(b.kills).toBe(1);
   });
 
-  it('Engel des Lebens: Wer im Liegen noch einmal getroffen wird, ist erledigt', () => {
+  it('Engel des Lebens: Wer das Fenster verpasst, stirbt — der Kill zählt für den, der ihn gefällt hat, der Engel bleibt geladen', () => {
     const w = neuFrei();
     const [a, b] = w.helden;
     a.tasche = [gegenstandNr('engel'), -1, -1, -1, -1, -1];
+    // Ohne tödlichen Treffer lässt er sich nicht rufen.
+    expect(nutze(w, a, 0)).toBe(false);
     schade(w, a, 99999, b.id, 'angriff');
     expect(a.engelUhr).toBeGreaterThan(0);
-    laufe(w, 1);
-    schade(w, a, 99999, b.id, 'angriff');
+    laufe(w, PASSIV.zweitesLeben.dauer + 0.2);
     expect(a.tot).toBe(true);
     expect(a.engelUhr).toBe(0);
     expect(b.kills).toBe(1);
+    expect(a.engelAbkling).toBe(0);
   });
 
   it('Felsenpanzer gibt Grundangriffe zurück, Sternenmantel kürzt die Ult', () => {
@@ -1264,9 +1269,9 @@ describe('BroLegends: Bot gegen Bot', () => {
     expect(w.ausgang).not.toBe(null);
     expect(w.helden[0]!.stufe + w.helden[1]!.stufe).toBeGreaterThan(8);
     for (const h of w.helden) {
-      // Beide Bots wählen im Draft, bleiben bei einem Element und setzen ihre Punkte …
+      // Beide Bots wählen im Draft, bleiben bei einem Element (Meisterstücke mit Element zählen mit) und setzen ihre Punkte …
       expect(h.kit.filter((id) => id !== '').length).toBeGreaterThanOrEqual(3);
-      expect(Math.max(...Object.values(zaehle(h.kit)))).toBeGreaterThanOrEqual(2);
+      expect(Math.max(...Object.values(zaehle(h.kit, h.tasche)))).toBeGreaterThanOrEqual(2);
       expect(h.rang.reduce((x, y) => x + y, 0)).toBeGreaterThan(2);
       // … und kaufen ein.
       expect(h.tasche.some((nr) => nr >= 0)).toBe(true);
@@ -1275,5 +1280,194 @@ describe('BroLegends: Bot gegen Bot', () => {
     expect(w.helden.some((h) => h.tasche.some((nr) => (GEGENSTAENDE[nr]?.aus.length ?? 0) > 0))).toBe(true);
     // Die Runde soll kurz sein (Tom: 5–8 Minuten); zwei Bots dürfen etwas länger brauchen.
     expect(w.zeit).toBeLessThan(20 * 60);
+  });
+});
+
+describe('BroLegends: neunte Runde — Meisterstücke zum Auslösen, Ring der Macht, Dunkel', () => {
+  it('Höchstens vier Meisterstücke; sie liegen in der Reihenfolge der Tasche auf 1 bis 4', () => {
+    const w = neuFrei();
+    const a = w.helden[0]!;
+    a.muenzen = 99999;
+    a.x = startOrt(0).x;
+    a.z = startOrt(0).z;
+    const vier = ['engel', 'wildherz', 'ring', 'frostzepter'].map(gegenstandNr);
+    for (const nr of vier) expect(kaufe(w, a, nr)).toBe(true);
+    expect(meisterPlaetze(a.tasche).map((p) => a.tasche[p])).toEqual(vier);
+    const plan = kaufPlan(a.tasche, gegenstandNr('felsenpanzer'))!;
+    expect(plan.meister).toBe(false);
+    expect(plan.platz).toBe(false);
+    expect(kaufe(w, a, gegenstandNr('felsenpanzer'))).toBe(false);
+    // Ein Grundteil passt noch in die Tasche.
+    expect(kaufe(w, a, GEGENSTAENDE.findIndex((g) => g.aus.length === 0))).toBe(true);
+    expect(MEISTER_MAX).toBe(4);
+  });
+
+  it('Jedes teure Stück mit Auslöser hat eine lange Abklingzeit, der Ring gehört zu Dunkel', () => {
+    for (const g of GEGENSTAENDE) {
+      if (g.aktiv) expect(g.aktiv.abkling, g.id).toBeGreaterThanOrEqual(90);
+      if (g.aktiv) expect(g.aus.length, g.id).toBeGreaterThan(0);
+    }
+    const ring = GEGENSTAENDE[gegenstandNr('ring')]!;
+    expect(ring.element).toBe('dunkel');
+    expect(ring.aktiv?.art).toBe('unsichtbar');
+    expect(ring.passiv?.art).toBe('last');
+    // Hinten angehängt: Die Nummern der anderen bleiben, damit der Funk sie gleich versteht.
+    expect(gegenstandNr('ring')).toBe(GEGENSTAENDE.length - 1);
+  });
+
+  it('Wildherz heilt 30 % der fehlenden Leben und macht schneller; danach wartet es', () => {
+    const w = neuFrei();
+    const [a, b] = w.helden;
+    a.tasche = [gegenstandNr('wildherz'), -1, -1, -1, -1, -1];
+    a.hp = a.maxHp * 0.2;
+    const fehlt = a.maxHp - a.hp;
+    const vorher = a.hp;
+    expect(nutze(w, a, 0)).toBe(true);
+    expect(a.hp).toBeCloseTo(vorher + fehlt * AKTIV.heilung.anteil, 3);
+    expect(a.eile).toBeGreaterThan(0);
+    expect(a.aktivAbkling[0]).toBe(GEGENSTAENDE[gegenstandNr('wildherz')]!.aktiv!.abkling);
+    expect(nutze(w, a, 0)).toBe(false);
+    void b;
+  });
+
+  it('Ring der Macht: zehrt 1 Leben je Sekunde, aber nie unter 1; macht unsichtbar, bis man angreift', () => {
+    const w = neuFrei();
+    const [a, b] = w.helden;
+    a.tasche = [gegenstandNr('ring'), -1, -1, -1, -1, -1];
+    a.x = 0;
+    a.z = 0;
+    b.x = 0;
+    b.z = -8;
+    // Neben einem ohne Ring: Er erholt sich langsamer.
+    const ohne = neuFrei();
+    Object.assign(ohne.helden[0]!, { x: a.x, z: a.z, hp: 300 });
+    Object.assign(ohne.helden[1]!, { x: b.x, z: b.z });
+    a.hp = 300;
+    laufe(w, 2);
+    laufe(ohne, 2);
+    expect(a.hp).toBeCloseTo(ohne.helden[0]!.hp - 2 * PASSIV.last.jeSekunde, 0);
+    a.hp = 1.2;
+    laufe(w, 2);
+    expect(a.hp).toBeGreaterThanOrEqual(1);
+    expect(a.tot).toBe(false);
+    a.hp = a.maxHp;
+    rechneSicht(w);
+    expect(w.gesehen[1].has(a.id)).toBe(true);
+    expect(nutze(w, a, 0)).toBe(true);
+    expect(a.unsichtbar).toBe(AKTIV.unsichtbar.dauer);
+    rechneSicht(w);
+    expect(w.gesehen[1].has(a.id)).toBe(false);
+    // Wer ihm auf den Füßen steht, sieht ihn doch.
+    b.z = -1.5;
+    rechneSicht(w);
+    expect(w.gesehen[1].has(a.id)).toBe(true);
+    b.z = -8;
+    // Ein Angriff holt ihn heraus.
+    a.eingabe.angriff = true;
+    a.eingabe.zielId = b.id;
+    a.angriffUhr = 0;
+    laufe(w, 0.2);
+    expect(a.unsichtbar).toBe(0);
+  });
+
+  it('Riesenmorgenstern stößt alle im Umkreis zurück, Frostzepter friert ein, Steinform hält stand, Sternenmantel springt', () => {
+    const w = neuFrei();
+    const [a, b] = w.helden;
+    a.x = 0;
+    a.z = 0;
+    b.x = 0;
+    b.z = -3;
+    a.tasche = [gegenstandNr('riesenmorgenstern'), gegenstandNr('frostzepter'), gegenstandNr('felsenpanzer'), gegenstandNr('sternenmantel'), -1, -1];
+    const hp = b.hp;
+    expect(nutze(w, a, 0)).toBe(true);
+    expect(b.hp).toBeLessThan(hp);
+    expect(b.betaeubt).toBeGreaterThan(0);
+    expect(Math.abs(b.z)).toBeGreaterThan(3);
+    b.betaeubt = 0;
+    b.z = -3;
+    expect(nutze(w, a, 1)).toBe(true);
+    expect(b.betaeubt).toBeCloseTo(AKTIV.frost.dauer, 3);
+    expect(b.gefroren).toBeGreaterThan(0);
+    expect(nutze(w, a, 2)).toBe(true);
+    const ahp = a.hp;
+    schade(w, a, 100, b.id, 'zauber');
+    const mit = ahp - a.hp;
+    a.steinform = 0;
+    const ahp2 = a.hp;
+    schade(w, a, 100, b.id, 'zauber');
+    expect(mit).toBeCloseTo((ahp2 - a.hp) * AKTIV.fels.durchlass, 1);
+    a.rich = Math.PI / 2;
+    const x0 = a.x;
+    expect(nutze(w, a, 3)).toBe(true);
+    expect(a.x - x0).toBeGreaterThan(AKTIV.sprung.weite - 1.5);
+  });
+
+  it('Seelenstrahl saugt Leben ab und heilt den Werfer; zu weit weg reißt er', () => {
+    const w = neuFrei();
+    const [a, b] = w.helden;
+    a.x = 0;
+    a.z = 0;
+    b.x = 0;
+    b.z = -6;
+    a.hp = a.maxHp * 0.5;
+    b.betaeubt = 99;
+    gib(a, 0, 'seelenstrahl');
+    const ahp = a.hp;
+    const bhp = b.hp;
+    expect(wirke(w, a, 0, { x: b.x, z: b.z, id: b.id })).toBe(true);
+    expect(a.saugZiel).toBe(b.id);
+    laufe(w, 2.2);
+    expect(b.hp).toBeLessThan(bhp - 60);
+    expect(a.hp).toBeGreaterThan(ahp + 20);
+    expect(a.saugUhr).toBe(0);
+    // Neu wirken und das Ziel weit wegtragen: Der Strahl reißt.
+    a.abkling[0] = 0;
+    expect(wirke(w, a, 0, { x: b.x, z: b.z, id: b.id })).toBe(true);
+    b.z = -20;
+    laufe(w, 0.3);
+    expect(a.saugUhr).toBe(0);
+  });
+
+  it('Dunkel: Fähigkeiten heilen ab zwei, Angeschlagene nehmen ab drei mehr, bei vier heilt ein Kill', () => {
+    const w = neuFrei();
+    const [a, b] = w.helden;
+    a.kit = ['seelenstrahl', 'fluch', '', ''];
+    a.hp = a.maxHp * 0.5;
+    const vor = a.hp;
+    schade(w, b, 200, a.id, 'zauber');
+    expect(a.hp).toBeGreaterThan(vor);
+    expect(zaehle(a.kit).dunkel).toBe(2);
+    a.kit = ['seelenstrahl', 'fluch', 'schattenschritt', 'seelenernte'];
+    b.hp = b.maxHp;
+    const voll = b.hp;
+    schade(w, b, 100, a.id, 'zauber');
+    const normal = voll - b.hp;
+    b.hp = b.maxHp * 0.2;
+    const tief = b.hp;
+    schade(w, b, 100, a.id, 'zauber');
+    expect(tief - b.hp).toBeGreaterThan(normal * 1.15);
+    a.hp = a.maxHp * 0.3;
+    const vorKill = a.hp;
+    schade(w, b, 99999, a.id, 'zauber');
+    expect(b.tot).toBe(true);
+    expect(a.hp).toBeGreaterThan(vorKill + a.maxHp * BONUS.dunkel.killHeil * 0.9);
+  });
+
+  it('Schattenschritt macht unsichtbar und schneller; der Fluch macht wund und schwach', () => {
+    const w = neuFrei();
+    const [a, b] = w.helden;
+    a.x = 0;
+    a.z = 0;
+    b.x = 0;
+    b.z = -6;
+    gib(a, 1, 'fluch');
+    gib(a, 2, 'schattenschritt');
+    expect(wirke(w, a, 1, { x: b.x, z: b.z, id: b.id })).toBe(true);
+    expect(b.wund).toBeGreaterThan(0);
+    expect(b.schwach).toBeGreaterThan(0);
+    expect(wirke(w, a, 2, { x: a.x, z: a.z, id: -1 })).toBe(true);
+    expect(a.unsichtbar).toBeGreaterThan(0);
+    expect(a.eile).toBeGreaterThan(0);
+    expect(w.gesehen[1].has(a.id)).toBe(false);
   });
 });

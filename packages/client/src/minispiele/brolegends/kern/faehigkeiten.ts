@@ -55,6 +55,8 @@ export const ZUSTAENDE = {
   gefroren: { wort: 'Gefroren', farbe: '#bfe9ff', text: 'Meteor und Lawine treffen härter.' },
   bann: { wort: 'Zauberschild', farbe: '#e8f7ff', text: 'Die nächste gegnerische Fähigkeit prallt ab.' },
   frosthand: { wort: 'Frosthand', farbe: '#9fe3ff', text: 'Die nächste Auto-Attacke friert das Ziel ein (Eis-Bonus).' },
+  unsichtbar: { wort: 'Unsichtbar', farbe: '#b99cff', text: 'Gegner sehen ihn nicht — nur ein Wachposten oder wer direkt daneben steht. Ein Angriff oder eine Fähigkeit holt ihn heraus.' },
+  steinform: { wort: 'Steinform', farbe: '#d6b48a', text: 'Nimmt 40 % weniger Schaden, und nichts schiebt ihn weg (Felsenpanzer).' },
 } as const;
 export type Zustand = keyof typeof ZUSTAENDE;
 export const ZUSTAND_REIHE = Object.keys(ZUSTAENDE) as readonly Zustand[];
@@ -108,6 +110,12 @@ export const FAEHIGKEITEN: readonly Faehigkeit[] = [
   { id: 'wirbelsturm', name: 'Wirbelsturm', zielart: 'punkt', reichweite: 10, radius: 5.5, abkling: [55, 50, 45], schaden: [150, 220, 290], wert: [1, 1.25, 1.5], text: 'Ein Wirbelsturm am Zielort reißt 1,2 s lang alles im großen Umkreis zu seiner Mitte. Dann schleudert er die Gefangenen hoch: {s} Schaden und {w} s betäubt. Kombo: gleich danach Meteor, Lawine oder Stampfer.', farbe: '#d9e36a', setzt: ['betaeubt'] },
   { id: 'steinhaut', name: 'Steinhaut', zielart: 'sofort', reichweite: 0, radius: 0, abkling: [18, 16, 14], schaden: [80, 120, 160], wert: [3, 3.5, 4], text: 'Deine Haut wird für {w} s zu Stein: Die nächste gegnerische Fähigkeit prallt ab, und du heilst dich dabei um {s}.', farbe: '#d8b98a', setzt: ['bann'] },
   { id: 'treibsand', name: 'Treibsand', zielart: 'punkt', reichweite: 9, radius: 5, abkling: [55, 50, 45], schaden: [65, 95, 125], wert: [4, 4, 4], text: 'Der Boden wird zu Treibsand und dreht sich {w} s: {s} Schaden je Sekunde, Gegner darin sind langsam und werden zur Mitte gezogen.', farbe: '#d9b26a', setzt: ['langsam'] },
+  // ---- Dunkel, das sechste Element (Toms neunte Runde, 14.12.2026: „dunkle Magie … Leben ziehen. So ein Strahl,
+  //      den man Point-and-Click auf den Gegner machen kann … wie so ein Dementor"). ----
+  { id: 'seelenstrahl', name: 'Seelenstrahl', zielart: 'einheit', reichweite: 8, radius: 0, abkling: [9, 8.5, 8], schaden: [120, 170, 220], wert: [2, 2, 2], text: 'Ein schwarzer Strahl hängt {w} s an einem Gegner und saugt ihm {s} Leben ab. Die Hälfte davon heilt dich. Kommt das Ziel weiter als 11 m weg, reißt er ab.', farbe: '#a77bff', setzt: [] },
+  { id: 'fluch', name: 'Fluch', zielart: 'einheit', reichweite: 8, radius: 0, abkling: [14, 13, 12], schaden: [60, 90, 120], wert: [2.5, 3, 3.5], text: 'Ein Fluch trifft einen Gegner: {s} Schaden, und {w} s lang ist er verwundbar und schwach.', farbe: '#8a5cff', setzt: ['wund', 'schwach'] },
+  { id: 'schattenschritt', name: 'Schattenschritt', zielart: 'sofort', reichweite: 0, radius: 0, abkling: [16, 15, 14], schaden: [0, 0, 0], wert: [1.5, 2, 2.5], text: 'Du verschwindest {w} s im Schatten: unsichtbar und schneller. Dein nächster Angriff oder deine nächste Fähigkeit holt dich heraus.', farbe: '#7d6bb0', setzt: ['unsichtbar'] },
+  { id: 'seelenernte', name: 'Seelenernte', zielart: 'einheit', reichweite: 7, radius: 0, abkling: [55, 50, 45], schaden: [300, 420, 540], wert: [1.5, 1.5, 1.5], text: 'Du packst die Seele eines Gegners: {w} s festgehalten, {s} Schaden, die Hälfte heilt dich. Stirbt er dabei, ist die Ult zur Hälfte wieder bereit.', farbe: '#c49bff', setzt: ['wurzel'] },
 ];
 
 const NACH_ID = new Map(FAEHIGKEITEN.map((f, i) => [f.id, i] as const));

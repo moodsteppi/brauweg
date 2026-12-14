@@ -10,13 +10,15 @@
  * Begründungen: docs/BROLEGENDS-ELEMENTE.md. Von Tom sind die Elemente Eis, Feuer, Blitz, Tier und Erde, die Boni von
  * Eis, Feuer und Blitz, die Regel „drei Angebote, verschiedene Elemente", dass das eigene Element nicht immer dabei
  * ist und es manchmal nur Neues gibt, und dass Meisterstücke mit Element mitzählen; die Boni von Tier und Erde und
- * die Zahlen dazwischen sind dazuerfunden.
+ * die Zahlen dazwischen sind dazuerfunden. Das sechste Element, Dunkel, kam in Toms neunter Runde dazu (14.12.2026:
+ * „dunkle Magie … Leben ziehen … wie so ein Dementor"); seine Fähigkeiten außer dem Seelenstrahl und seine Boni sind
+ * Vorschläge.
  */
 
 import { GEGENSTAENDE } from './laden';
 
-export type Element = 'eis' | 'feuer' | 'blitz' | 'tier' | 'erde';
-export const ELEMENT_REIHE: readonly Element[] = ['eis', 'feuer', 'blitz', 'tier', 'erde'];
+export type Element = 'eis' | 'feuer' | 'blitz' | 'tier' | 'erde' | 'dunkel';
+export const ELEMENT_REIHE: readonly Element[] = ['eis', 'feuer', 'blitz', 'tier', 'erde', 'dunkel'];
 
 export interface Elementinfo {
   readonly name: string;
@@ -31,6 +33,7 @@ export const ELEMENTE: Record<Element, Elementinfo> = {
   blitz: { name: 'Blitz', farbe: '#ffe14d', kurz: 'Tempo, und am Ende zappt jeder Angriff.' },
   tier: { name: 'Tier', farbe: '#8fd16a', kurz: 'Leben, Lebensraub und ein Urinstinkt.' },
   erde: { name: 'Erde', farbe: '#c49a6c', kurz: 'Rüstung, Felsschild und standfest.' },
+  dunkel: { name: 'Dunkel', farbe: '#a77bff', kurz: 'Leben stehlen, verfluchen, im Schatten verschwinden.' },
 };
 
 /** Das Zeichen eines Elements in `Zeichen.tsx` (die Fähigkeit „blitz" hat ihr eigenes). */
@@ -52,6 +55,7 @@ export const VORRAT: Record<Element, readonly [readonly string[], readonly strin
   blitz: [['zap'], ['blitz'], ['blitzsprung'], ['donnerspeer', 'wirbelsturm']],
   tier: [['kopfnuss', 'halsschwung'], ['flossenhieb'], ['rutscher', 'galopp'], ['stampfer', 'kaiser']],
   erde: [['felsspalt', 'haken'], ['wurzelgriff'], ['steinhaut', 'bambussnack'], ['treibsand']],
+  dunkel: [['seelenstrahl'], ['fluch'], ['schattenschritt'], ['seelenernte']],
 };
 
 /** Alle Fähigkeiten eines Elements, Platz für Platz hintereinander. */
@@ -68,7 +72,7 @@ export const platzVon = (id: string): number => PLATZ_VON.get(id) ?? -1;
 /** Mehr gleiche als vier gibt es nicht: Die Boni haben die Stufen 2, 3 und 4. */
 export const HOECHSTENS = 4;
 
-const BIT: Record<Element, number> = { eis: 1, feuer: 2, blitz: 4, tier: 8, erde: 16 };
+const BIT: Record<Element, number> = { eis: 1, feuer: 2, blitz: 4, tier: 8, erde: 16, dunkel: 32 };
 
 /**
  * Die Elemente der Meisterstücke in einer Tasche, jedes einmal. Tom (14.12.2026): Teure Gegenstände mit Element
@@ -90,7 +94,7 @@ export function taschenElemente(tasche: readonly number[]): Element[] {
  * Tasche (`taschenElemente`). Leere Plätze (`''`) zählen nicht, mehr als `HOECHSTENS` auch nicht.
  */
 export function zaehle(kit: readonly string[], tasche: readonly number[] = []): Record<Element, number> {
-  const n: Record<Element, number> = { eis: 0, feuer: 0, blitz: 0, tier: 0, erde: 0 };
+  const n: Record<Element, number> = { eis: 0, feuer: 0, blitz: 0, tier: 0, erde: 0, dunkel: 0 };
   for (const id of kit) {
     const e = elementVon(id);
     if (e) n[e] += 1;
@@ -161,6 +165,16 @@ export const BONUS = {
     standfestAb: 4,
     standfest: 0.25,
   },
+  dunkel: {
+    /** Seelenraub: Fähigkeiten heilen um diesen Anteil ihres Schadens (Prozent). */
+    seelenraub: [0, 0, 8, 14, 20],
+    /** Seelenhunger ab 3: Wer unter der Schwelle ist, nimmt so viel mehr Fähigkeitsschaden (Prozent). */
+    hunger: [0, 0, 0, 15, 25],
+    schwelle: 0.3,
+    /** Bei 4: Ein Kill heilt diesen Anteil der eigenen Leben. */
+    killHeilAb: 4,
+    killHeil: 0.15,
+  },
 } as const;
 
 /** Was ein Element bei einer Anzahl bringt — in Worten, für Auswahl, Magierkarte und Infokarte. Leer bei 0 und 1. */
@@ -177,6 +191,8 @@ export function bonusText(e: Element, anzahl: number): string {
       return `+${BONUS.blitz.tempo[n]} % Tempo${BONUS.blitz.angriffstempo[n] > 0 ? `, +${BONUS.blitz.angriffstempo[n]} % Angriffstempo` : ''}${n >= BONUS.blitz.entladungAb ? ' · Entladung: Jede Auto-Attacke zappt, betäubt ganz kurz und lädt auf' : ''}`;
     case 'tier':
       return `+${BONUS.tier.leben[n]} % Leben${BONUS.tier.lebensraub[n] > 0 ? `, +${BONUS.tier.lebensraub[n]} % Lebensraub` : ''}${n >= BONUS.tier.urinstinktAb ? ` · Urinstinkt: Unter ${BONUS.tier.schwelle * 100} % Leben ein Schild (alle ${BONUS.tier.abkling} s)` : ''}`;
+    case 'dunkel':
+      return `Fähigkeiten heilen dich um ${BONUS.dunkel.seelenraub[n]} % ihres Schadens${BONUS.dunkel.hunger[n] > 0 ? ` · Seelenhunger: Wer unter ${BONUS.dunkel.schwelle * 100} % Leben ist, nimmt ${BONUS.dunkel.hunger[n]} % mehr Fähigkeitsschaden` : ''}${n >= BONUS.dunkel.killHeilAb ? ` · Ein Kill heilt dich um ${BONUS.dunkel.killHeil * 100} %` : ''}`;
     case 'erde':
       return `+${BONUS.erde.ruestung[n]} Rüstung, +${BONUS.erde.magieresistenz[n]} Magieresistenz${BONUS.erde.felshaut[n] > 0 ? ` · Felshaut: Jede Fähigkeit gibt ${BONUS.erde.felshaut[n]} % Schild` : ''}${n >= BONUS.erde.standfestAb ? ' · Standfest: Kontrolle auf dir endet 35 % früher' : ''}`;
   }
@@ -219,7 +235,7 @@ export const ANGEBOTE = 3;
 
 /**
  * Wie das Angebot gemischt wird, sobald man schon Fähigkeiten hat (Tom, 14.12.2026: das häufigste Element soll
- * nicht immer dabei sein, und ab und zu soll es nur Neues geben). Der Rest ist ein freier Zug aus allen fünf.
+ * nicht immer dabei sein, und ab und zu soll es nur Neues geben). Der Rest ist ein freier Zug aus allen Elementen.
  */
 export const MISCHUNG = {
   /** So oft ist das häufigste eigene Element sicher dabei. */

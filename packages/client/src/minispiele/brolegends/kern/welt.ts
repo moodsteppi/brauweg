@@ -17,7 +17,7 @@
 import { PLAETZE, PLATZ_ULT, RANG_MAX, type Zustand, ZUSTAND_REIHE, faehigkeit, faehigkeitNr, faehigkeitPer, rangAb } from './faehigkeiten';
 import { rechneSicht, sieht } from './blick';
 import { BONUS, angebot, elementWerte, zaehle } from './elemente';
-import { GEGENSTAENDE, LADEN_RADIUS, LOHN, PASSIV, POSTEN, TASCHE, VERKAUF_ANTEIL, type Werte, durchlass, hatPassiv, kaufPlan, taschenWerte } from './laden';
+import { AKTIV, type Aktiv, GEGENSTAENDE, LADEN_RADIUS, LOHN, PASSIV, POSTEN, TASCHE, VERKAUF_ANTEIL, type Werte, durchlass, hatPassiv, kaufPlan, meisterPlaetze, taschenWerte } from './laden';
 import { BRUNNEN, BRUNNEN_RADIUS, HALB_X, HALB_Z, HINDERNISSE, LAGER, type MonsterTyp, NEXUS, type Team, TUERME, abstand, wegVon } from './karte';
 
 // ---------------------------------------------------------------------------
@@ -73,6 +73,9 @@ export const EILE_FAKTOR = 1.4;
 export const STRUDEL_ZUG = 2.0;
 /** Wirbelsturm: so lange zieht er, so schnell (m/s) — da kommt keiner heraus —, und so nah an der Mitte schleudert er hoch. */
 export const STURM = { dauer: 1.2, zug: 7, mitte: 2.6 } as const;
+/** Seelenstrahl: So weit darf das Ziel weg sein, bevor er reißt; dieser Anteil vom Schaden heilt den Werfer. */
+export const SAUG_REISST = 11;
+export const SAUG_HEIL = 0.5;
 /** Halsschwung: Der Bogen nach vorn ist gut ein Drittel des Kreises (Kosinus des halben Winkels). */
 const SCHWUNG_COS = Math.cos((65 * Math.PI) / 180);
 /** Zustände: so viel weniger teilt ein Schwacher aus, so viel mehr steckt ein Verwundbarer ein. */
@@ -197,8 +200,24 @@ export interface Held extends Einheit {
   /** Engel des Lebens: so lange liegt er noch (0 = steht), und so lange, bis der Engel wieder bereit ist. */
   engelUhr: number;
   engelAbkling: number;
+  /** Engel des Lebens: Wer den tödlichen Treffer gesetzt hat — sein Kill, wenn das Fenster ungenutzt verstreicht. */
+  engelQuelle: number;
   /** Frosthand (Eis-Bonus ab 3): so lange friert die nächste Auto-Attacke ein. */
   frostUhr: number;
+  /** Unsichtbar (Ring der Macht, Schattenschritt): so lange sehen ihn Gegner nicht (kern/blick.ts). */
+  unsichtbar: number;
+  /**
+   * Seelenstrahl und Seelenernte: an wem der Strahl hängt (−1 = an keinem), wie lange noch, wie viel Schaden je
+   * Sekunde, und ob es die Ernte ist (die setzt die Ult zurück, wenn das Ziel daran stirbt).
+   */
+  saugZiel: number;
+  saugUhr: number;
+  saugDps: number;
+  saugErnte: boolean;
+  /** Steinform des Felsenpanzers: so lange weniger Schaden und nicht zu verschieben. */
+  steinform: number;
+  /** Abklingzeit der auslösbaren Meisterstücke, je Taschenplatz. */
+  aktivAbkling: number[];
   /** Urinstinkt (Tier-Bonus bei 4): so lange, bis er wieder schützen kann. */
   urinstinktUhr: number;
   /** Zählt die Auto-Attacken für die Donnerklinge (jede dritte entlädt). */
@@ -354,7 +373,18 @@ export const E = {
   sturm: 28,
   /** Entzünden: Ein Gegner fängt Feuer (x, z = Ziel, a = Sitz des Werfers). */
   zuenden: 29,
+  /** Ein Meisterstück ausgelöst (a = Sitz, b = Nummer in `AKTIV_REIHE`). Beim Sternensprung gilt für ihn dieser Ort. */
+  nutze: 30,
+  /** Seelenstrahl oder Seelenernte packt zu (x, z = Ziel, a = Sitz des Werfers, b = 1 bei der Ernte). */
+  saug: 31,
+  /** Fluch (x, z = Ziel, a = Sitz des Werfers). */
+  fluch: 32,
+  /** Schattenschritt: Er verschwindet (a = Sitz). */
+  schatten: 33,
 } as const;
+
+/** Die auslösbaren Wirkungen der Meisterstücke in fester Reihenfolge — so reisen sie in `E.nutze` durch den Funk. */
+export const AKTIV_REIHE: readonly Aktiv[] = ['engel', 'heilung', 'unsichtbar', 'beben', 'frost', 'fels', 'sprung'];
 
 export interface Ereignis {
   nr: number;
@@ -476,7 +506,15 @@ function neuerHeld(sitz: number, s: Spielerangabe): Held {
     drache: 0,
     engelUhr: 0,
     engelAbkling: 0,
+    engelQuelle: -1,
     frostUhr: 0,
+    unsichtbar: 0,
+    saugZiel: -1,
+    saugUhr: 0,
+    saugDps: 0,
+    saugErnte: false,
+    steinform: 0,
+    aktivAbkling: Array.from({ length: TASCHE }, () => 0),
     urinstinktUhr: 0,
     schlagNr: 0,
     eingabe: { bx: 0, bz: 0, angriff: false, zielId: -1 },
@@ -638,6 +676,10 @@ export function zustandUhr(e: Einheit, z: Zustand): number {
       return istHeld(e) ? e.engelUhr : 0;
     case 'frosthand':
       return istHeld(e) ? e.frostUhr : 0;
+    case 'unsichtbar':
+      return istHeld(e) ? e.unsichtbar : 0;
+    case 'steinform':
+      return istHeld(e) ? e.steinform : 0;
     case 'unterkuehlt':
       return e.kaltUhr;
     default:
@@ -716,6 +758,72 @@ export function verkaufe(w: Welt, h: Held, platz: number): boolean {
   h.tasche[platz] = -1;
   lebenNachTasche(h);
   melde(w, E.kauf, h.x, h.z, h.sitz, -2);
+  return true;
+}
+
+/**
+ * Ein Meisterstück auslösen (Tom, 14.12.2026): `nr` ist der Platz 1 bis 4 als 0 bis 3 — die Meisterstücke der
+ * Tasche in ihrer Reihenfolge. Der Engel geht nur in den 3 s nach dem tödlichen Treffer, alles andere nur, wer steht.
+ */
+export function nutze(w: Welt, h: Held, nr: number): boolean {
+  const platz = meisterPlaetze(h.tasche)[nr];
+  if (w.ausgang || platz === undefined) return false;
+  const a = GEGENSTAENDE[h.tasche[platz]!]?.aktiv;
+  if (!a) return false;
+  if (a.art === 'engel') {
+    if (h.tot || h.engelUhr <= 0 || h.engelAbkling > 0) return false;
+    h.engelUhr = 0;
+    h.engelAbkling = a.abkling;
+    h.hp = Math.max(h.hp, h.maxHp * PASSIV.zweitesLeben.leben);
+    melde(w, E.engel, h.x, h.z, h.sitz, 1);
+    melde(w, E.nutze, h.x, h.z, h.sitz, AKTIV_REIHE.indexOf('engel'));
+    return true;
+  }
+  if (h.tot || h.engelUhr > 0 || h.betaeubt > 0 || (h.aktivAbkling[platz] ?? 0) > 0) return false;
+  switch (a.art) {
+    case 'heilung':
+      h.hp = Math.min(h.maxHp, h.hp + (h.maxHp - h.hp) * AKTIV.heilung.anteil);
+      h.eile = Math.max(h.eile, AKTIV.heilung.eile);
+      break;
+    case 'unsichtbar':
+      h.unsichtbar = AKTIV.unsichtbar.dauer;
+      h.saugUhr = 0;
+      break;
+    case 'beben': {
+      const schaden = heldSchaden(h) * AKTIV.beben.faktor;
+      for (const e of [...gegner(w, h.team, true)]) {
+        const d = abstand(h.x, h.z, e.x, e.z);
+        if (d > AKTIV.beben.radius + e.r) continue;
+        schade(w, e, schaden, h.id, 'angriff');
+        if (e.tot) continue;
+        betaeube(e, AKTIV.beben.stun);
+        if (!istMonster(e) && d > 0.1) stosse(w, e, ((e.x - h.x) / d) * 2.5, ((e.z - h.z) / d) * 2.5);
+      }
+      break;
+    }
+    case 'frost':
+      for (const e of [...gegner(w, h.team, true)]) {
+        if (abstand(h.x, h.z, e.x, e.z) > AKTIV.frost.radius + e.r || !trifft(w, e)) continue;
+        betaeube(e, AKTIV.frost.dauer);
+        e.gefroren = Math.max(e.gefroren, AKTIV.frost.dauer + 2);
+      }
+      break;
+    case 'fels':
+      h.steinform = AKTIV.fels.dauer;
+      break;
+    case 'sprung': {
+      if (h.wurzel > 0) return false;
+      const ort = sprungOrt(w, h, AKTIV.sprung.weite, { x: h.x + Math.sin(h.rich) * AKTIV.sprung.weite, z: h.z + Math.cos(h.rich) * AKTIV.sprung.weite });
+      h.x = ort.x;
+      h.z = ort.z;
+      h.rutschUhr = 0;
+      break;
+    }
+  }
+  h.unsichtbar = a.art === 'unsichtbar' ? h.unsichtbar : 0;
+  h.aktivAbkling[platz] = a.abkling;
+  melde(w, E.nutze, h.x, h.z, h.sitz, AKTIV_REIHE.indexOf(a.art));
+  rechneSicht(w);
   return true;
 }
 
@@ -863,9 +971,22 @@ function stirb(w: Welt, e: Einheit, quelle: number): void {
     e.bann = 0;
     e.frostUhr = 0;
     e.engelUhr = 0;
+    e.unsichtbar = 0;
+    e.saugZiel = -1;
+    e.saugUhr = 0;
+    e.steinform = 0;
     e.ziel = -1;
+    // Seelenernte: Stirbt das Ziel am Strahl, ist die Ult des Erntenden zur Hälfte wieder bereit.
+    for (const h of w.helden) {
+      if (h.saugZiel !== e.id) continue;
+      if (h.saugErnte) for (let p = 0; p < PLAETZE; p += 1) if (h.kit[p] === 'seelenernte') h.abkling[p] = h.abkling[p]! / 2;
+      h.saugZiel = -1;
+      h.saugUhr = 0;
+    }
     if (gegner) {
       gegner.kills += 1;
+      // Dunkel bei 4: Ein Kill heilt.
+      if (anzahl(gegner, 'dunkel') >= BONUS.dunkel.killHeilAb && !gegner.tot) gegner.hp = Math.min(gegner.maxHp, gegner.hp + gegner.maxHp * BONUS.dunkel.killHeil);
       lohne(gegner, LOHN.kill);
       gibXp(w, gegner, 120 + 20 * e.stufe);
       // Wer daneben stand, bekommt die Hälfte.
@@ -898,10 +1019,15 @@ function stirb(w: Welt, e: Einheit, quelle: number): void {
 export function schade(w: Welt, e: Einheit, roh: number, quelle: number, art: Schadensart = 'angriff'): void {
   if (e.tot || roh <= 0 || w.ausgang) return;
   if (istBau(e) && !angreifbar(w, e)) return;
+  // Wer vom Engel aufgefangen liegt, dem tut niemand etwas: Er hat 3 s, um aufzustehen.
+  if (istHeld(e) && e.engelUhr > 0) return;
   let betrag = roh;
   const von = einheit(w, quelle);
   if (von && von.schwach > 0) betrag *= SCHWACH_FAKTOR;
   if (e.wund > 0) betrag *= WUND_FAKTOR;
+  if (istHeld(e) && e.steinform > 0) betrag *= AKTIV.fels.durchlass;
+  // Seelenhunger (Dunkel ab 3): Fähigkeiten treffen Angeschlagene härter.
+  if (art === 'zauber' && von && istHeld(von) && e.hp < e.maxHp * BONUS.dunkel.schwelle) betrag *= 1 + BONUS.dunkel.hunger[anzahl(von, 'dunkel')]! / 100;
   // Glutfoliant: Fähigkeiten treffen Brennende härter.
   if (art === 'zauber' && e.brennt > 0 && von && istHeld(von) && hatPassiv(von.tasche, 'glut')) betrag *= PASSIV.glut.faktor;
   // Rüstung dämpft Grundangriffe, Magieresistenz Fähigkeiten und Magie (kern/laden.ts, `durchlass`).
@@ -926,7 +1052,7 @@ export function schade(w: Welt, e: Einheit, roh: number, quelle: number, art: Sc
   e.hp -= rest;
   melde(w, E.treffer, e.x, e.z, e.id, Math.round(betrag));
   if (e.hp <= 0) {
-    if (!istHeld(e) || !engelRettet(w, e)) stirb(w, e, quelle);
+    if (!istHeld(e) || !engelRettet(w, e, quelle)) stirb(w, e, quelle);
     return;
   }
   if (von && istHeld(von) && art === 'zauber') faehigkeitsFolgen(von, e, betrag);
@@ -957,6 +1083,9 @@ function faehigkeitsFolgen(h: Held, e: Einheit, betrag: number): void {
     e.kaltUhr = Math.max(e.kaltUhr, BONUS.eis.kaltDauer, PASSIV.eiseshauch.dauer);
   }
   if (anzahl(h, 'feuer') >= BONUS.feuer.nachbrennenAb) zuende(e, (betrag * BONUS.feuer.brandAnteil) / BONUS.feuer.brandDauer, BONUS.feuer.brandDauer, h.id);
+  // Seelenraub (Dunkel ab 2): Fähigkeiten heilen um einen Teil ihres Schadens.
+  const raub = BONUS.dunkel.seelenraub[anzahl(h, 'dunkel')]!;
+  if (raub > 0 && !h.tot) h.hp = Math.min(h.maxHp, h.hp + (betrag * raub) / 100);
 }
 
 /** Urinstinkt (Tier bei 4): Fällt das Leben unter die Schwelle, gibt es einen Schild — dann eine Weile nicht mehr. */
@@ -969,16 +1098,19 @@ function urinstinkt(w: Welt, h: Held): void {
 }
 
 /**
- * Engel des Lebens: Statt zu sterben, fällt der Träger hin und kommt langsam wieder zu Kräften
- * (`PASSIV.zweitesLeben`). Wer liegt, kann weiter getroffen werden — fällt das Leben dann noch einmal auf null,
- * stirbt er wirklich. Danach braucht der Engel eine lange Pause; Verkaufen setzt sie nicht zurück.
+ * Engel des Lebens (Tom, 14.12.2026: „dass man das auslösen muss, dass man, nachdem man stirbt, irgendwie ein
+ * 3-Sekunden-Window hat"): Statt zu sterben, fällt der Träger hin. Niemand kann ihm in der Zeit etwas tun
+ * (`schade`). Löst er den Engel aus (`nutze`), steht er mit 40 % Leben auf; sonst stirbt er, wenn das Fenster
+ * verstreicht, und der Engel bleibt geladen. Die lange Abklingzeit beginnt erst beim Aufstehen.
  */
-function engelRettet(w: Welt, h: Held): boolean {
+function engelRettet(w: Welt, h: Held, quelle: number): boolean {
   if (h.engelUhr > 0 || h.engelAbkling > 0 || !hatPassiv(h.tasche, 'zweitesLeben')) return false;
   h.hp = 1;
   h.engelUhr = PASSIV.zweitesLeben.dauer;
-  h.engelAbkling = PASSIV.zweitesLeben.abkling;
+  h.engelQuelle = quelle;
   h.rutschUhr = 0;
+  h.saugZiel = -1;
+  h.saugUhr = 0;
   h.ziel = -1;
   melde(w, E.engel, h.x, h.z, h.sitz, 0);
   melde(w, E.ring, h.x, h.z, 2.6, 11);
@@ -1077,6 +1209,8 @@ function betaeube(e: Einheit, dauer: number): void {
  * Gerät — dem funken wir den Stoß (`E.stoss`, funk.ts).
  */
 function stosse(w: Welt, e: Einheit, dx: number, dz: number): void {
+  // Steinform: Nichts schiebt ihn weg.
+  if (istHeld(e) && e.steinform > 0) return;
   if (istHeld(e) && e.fern) melde(w, E.stoss, dx, dz, e.sitz);
   e.x += dx;
   e.z += dz;
@@ -1413,6 +1547,8 @@ export function wirke(w: Welt, h: Held, platz: number, ziel: Zielangabe): boolea
   }
   const schaden = f.schaden[i]! * (1 + 0.1 * h.drache) * (h.kaiserUhr > 0 ? 1.2 : 1) * zauberFaktor(h);
   const wert = f.wert[i]!;
+  // Wer aus der Unsichtbarkeit heraus wirkt, ist wieder zu sehen (der Schattenschritt setzt sie gleich neu).
+  h.unsichtbar = 0;
   switch (f.id) {
     case 'zap':
       melde(w, E.zap, px, pz, f.radius);
@@ -1655,6 +1791,32 @@ export function wirke(w: Welt, h: Held, platz: number, ziel: Zielangabe): boolea
     case 'wirbelsturm':
       w.felder.push({ id: w.naechsteId++, art: 'sturm', team: h.team as Team, quelle: h.id, x: px, z: pz, r: f.radius, rich: 0, uhr: STURM.dauer, dauer: STURM.dauer, schaden, wert });
       break;
+    case 'seelenstrahl':
+    case 'seelenernte': {
+      const ernte = f.id === 'seelenernte';
+      melde(w, E.saug, opfer!.x, opfer!.z, h.sitz, ernte ? 1 : 0);
+      if (!trifft(w, opfer!) || opfer!.tot) break;
+      if (ernte) opfer!.wurzel = Math.max(opfer!.wurzel, wert);
+      h.saugZiel = opfer!.id;
+      h.saugUhr = wert;
+      h.saugDps = schaden / wert;
+      h.saugErnte = ernte;
+      break;
+    }
+    case 'fluch':
+      melde(w, E.fluch, opfer!.x, opfer!.z, h.sitz, 0);
+      if (!trifft(w, opfer!)) break;
+      schade(w, opfer!, schaden, h.id, 'zauber');
+      if (opfer!.tot) break;
+      opfer!.wund = Math.max(opfer!.wund, wert);
+      opfer!.schwach = Math.max(opfer!.schwach, wert);
+      break;
+    case 'schattenschritt':
+      h.unsichtbar = wert;
+      h.eile = Math.max(h.eile, wert);
+      melde(w, E.schatten, h.x, h.z, h.sitz, 0);
+      rechneSicht(w);
+      break;
     case 'entzuenden':
       melde(w, E.zuenden, opfer!.x, opfer!.z, h.sitz, 0);
       if (!trifft(w, opfer!) || opfer!.tot) break;
@@ -1811,6 +1973,9 @@ function heldSchritt(w: Welt, h: Held, dt: number): void {
   h.bann = Math.max(0, h.bann - dt);
   h.engelAbkling = Math.max(0, h.engelAbkling - dt);
   h.frostUhr = Math.max(0, h.frostUhr - dt);
+  h.unsichtbar = Math.max(0, h.unsichtbar - dt);
+  h.steinform = Math.max(0, h.steinform - dt);
+  for (let p = 0; p < h.aktivAbkling.length; p += 1) h.aktivAbkling[p] = Math.max(0, h.aktivAbkling[p]! - dt);
   h.urinstinktUhr = Math.max(0, h.urinstinktUhr - dt);
   // Standfest (Erde bei 4, Eisenstiefel): Kontrolle läuft schneller ab — der stärkere Wert zählt.
   const fest = Math.max(anzahl(h, 'erde') >= BONUS.erde.standfestAb ? BONUS.erde.standfest : 0, hatPassiv(h.tasche, 'standfest') ? PASSIV.standfest.anteil : 0);
@@ -1840,14 +2005,35 @@ function heldSchritt(w: Welt, h: Held, dt: number): void {
     return;
   }
 
-  // Vom Engel aufgefangen: Er liegt, kommt langsam zu Kräften und tut sonst nichts.
+  // Vom Engel aufgefangen: Er liegt und hat 3 s, um ihn auszulösen (`nutze`). Verstreicht die Zeit, stirbt er.
   if (h.engelUhr > 0) {
     h.engelUhr = Math.max(0, h.engelUhr - dt);
-    h.hp = Math.min(h.maxHp, h.hp + ((h.maxHp * PASSIV.zweitesLeben.leben) / PASSIV.zweitesLeben.dauer) * dt);
     h.bewegt = false;
     h.ziel = -1;
-    if (h.engelUhr <= 0) melde(w, E.engel, h.x, h.z, h.sitz, 1);
+    if (h.engelUhr <= 0) {
+      h.hp = 0;
+      stirb(w, h, h.engelQuelle);
+    }
     return;
+  }
+
+  // Ring der Macht: Er zehrt — aber er tötet nicht.
+  if (hatPassiv(h.tasche, 'last') && h.hp > 1) h.hp = Math.max(1, h.hp - PASSIV.last.jeSekunde * dt);
+
+  // Seelenstrahl und Seelenernte: Viermal je Sekunde fließt Leben vom Ziel zum Werfer. Wer betäubt oder stumm
+  // wird oder das Ziel zu weit weglässt, verliert den Strahl.
+  if (h.saugUhr > 0) {
+    const ziel = einheit(w, h.saugZiel);
+    const vorher = h.saugUhr;
+    h.saugUhr = Math.max(0, h.saugUhr - dt);
+    if (!ziel || ziel.tot || h.betaeubt > 0 || h.stumm > 0 || abstand(h.x, h.z, ziel.x, ziel.z) > SAUG_REISST) {
+      h.saugUhr = 0;
+    } else if (Math.floor(vorher * 4) !== Math.floor(h.saugUhr * 4) || h.saugUhr <= 0) {
+      const hp = ziel.hp;
+      schade(w, ziel, h.saugDps / 4, h.id, 'zauber');
+      h.hp = Math.min(h.maxHp, h.hp + Math.max(0, hp - ziel.hp) * SAUG_HEIL);
+    }
+    if (h.saugUhr <= 0) h.saugZiel = -1;
   }
 
   // Erholung: am Brunnen schnell, sonst langsam und erst nach ein paar Sekunden Ruhe.
@@ -1910,6 +2096,7 @@ function heldSchritt(w: Welt, h: Held, dt: number): void {
         // Auf Bauten nur 60 %: Türme sollen an den Wellen fallen, nicht an einem Pinguin, der allein davorsteht —
         // im ersten Probespiel hatte der Bot den äußeren Turm nach einer Minute halb abgetragen.
         const schaden = heldSchaden(h) * (istBau(ziel) ? 0.6 : 1) * (ziel.brennt > 0 ? KOMBO.angriffAufBrennend : 1);
+        h.unsichtbar = 0;
         // Der Pinguin wirft einen Schneeball, der erst ankommen muss.
         schiesse(w, h, 'ball', { ziel: ziel.id, tempo: 20, schaden });
         melde(w, E.schuss, h.x, h.z, h.id);
@@ -2062,7 +2249,7 @@ function turmSchritt(w: Welt, t: Turm): void {
   if (t.tot || t.angriffUhr > 0) return;
   const weit = TURM.reichweite;
   const inReichweite = (e: Einheit): boolean => !e.tot && abstand(t.x, t.z, e.x, e.z) - e.r <= weit;
-  const feinde = w.helden.filter((h) => h.team !== t.team && inReichweite(h)).sort((a, b) => abstand(t.x, t.z, a.x, a.z) - abstand(t.x, t.z, b.x, b.z));
+  const feinde = w.helden.filter((h) => h.team !== t.team && inReichweite(h) && sieht(w, t.team, h)).sort((a, b) => abstand(t.x, t.z, a.x, a.z) - abstand(t.x, t.z, b.x, b.z));
   let ziel: Einheit | null = null;
   // Wer den eigenen Pinguin unter dem Turm angreift, zieht das Feuer auf sich.
   ziel = feinde.find((h) => h.turmZorn > 0) ?? null;

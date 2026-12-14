@@ -406,6 +406,62 @@ export function Mauern({ welt }: { welt: WeltRef }): React.JSX.Element {
 }
 
 // ---------------------------------------------------------------------------
+// Seelenstrahl
+// ---------------------------------------------------------------------------
+
+/**
+ * Seelenstrahl und Seelenernte (Dunkel): Solange der Strahl hängt, zieht sich ein schwarz-violetter Strang vom
+ * Werfer zum Ziel, der zuckt und pulsiert — Toms Dementor. Die Funken, die am Werfer ankommen, setzt die Regie.
+ */
+export function Seelenstrahlen({ welt }: { welt: WeltRef }): React.JSX.Element {
+  const gruppen = useRef<(Group | null)[]>([]);
+  useFrame((s) => {
+    const w = welt.current;
+    const t = s.clock.elapsedTime;
+    for (let i = 0; i < 4; i += 1) {
+      const g = gruppen.current[i];
+      if (!g) continue;
+      const h = w.helden[i];
+      const ziel = h && h.saugUhr > 0 ? einheit(w, h.saugZiel) : null;
+      g.visible = !!h && !!ziel && !h.tot && !ziel.tot && (zeige(w, h) || zeige(w, ziel));
+      if (!g.visible || !h || !ziel) continue;
+      const dx = ziel.x - h.x;
+      const dz = ziel.z - h.z;
+      const lang = Math.max(0.5, Math.hypot(dx, dz));
+      g.position.set((h.x + ziel.x) / 2, 1.5, (h.z + ziel.z) / 2);
+      g.rotation.set(0, Math.atan2(dx, dz), 0);
+      const puls = 1 + Math.sin(t * 22 + i) * 0.18;
+      g.children.forEach((k, j) => {
+        k.scale.set(puls * (j === 0 ? 1 : 0.45), lang, puls * (j === 0 ? 1 : 0.45));
+        k.rotation.z = Math.sin(t * 9 + j) * 0.01;
+      });
+    }
+  });
+  return (
+    <>
+      {Array.from({ length: 4 }, (_, i) => (
+        <group
+          key={i}
+          visible={false}
+          ref={(g) => {
+            gruppen.current[i] = g;
+          }}
+        >
+          <mesh rotation-x={Math.PI / 2}>
+            <cylinderGeometry args={[0.32, 0.32, 1, 8, 1, true]} />
+            <meshBasicMaterial color="#1a0830" transparent opacity={0.55} depthWrite={false} side={DoubleSide} />
+          </mesh>
+          <mesh rotation-x={Math.PI / 2}>
+            <cylinderGeometry args={[0.32, 0.32, 1, 8, 1, true]} />
+            <meshBasicMaterial color="#b98cff" transparent opacity={0.85} depthWrite={false} blending={AdditiveBlending} side={DoubleSide} />
+          </mesh>
+        </group>
+      ))}
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Kombo-Marken
 // ---------------------------------------------------------------------------
 

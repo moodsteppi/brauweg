@@ -59,7 +59,14 @@ export const WERT_GRENZE: Partial<Record<keyof Werte, number>> = { tempo: 30, an
 export const leereWerte = (): Werte => ({ leben: 0, angriff: 0, ruestung: 0, magieresistenz: 0, zauberstaerke: 0, tempo: 0, faehigkeitstempo: 0, angriffstempo: 0, lebensraub: 0 });
 
 /** Die Wirkungen der Spezial-Gegenstände. Was sie tun, rechnet kern/welt.ts; die Zahlen stehen in `PASSIV`. */
-export type Passiv = 'flaechenschlag' | 'zweitesLeben' | 'eiseshauch' | 'glut' | 'entladung' | 'blutrausch' | 'dornen' | 'ultTempo' | 'standfest';
+export type Passiv = 'flaechenschlag' | 'zweitesLeben' | 'eiseshauch' | 'glut' | 'entladung' | 'blutrausch' | 'dornen' | 'ultTempo' | 'standfest' | 'last';
+
+/**
+ * Was ein Meisterstück beim Auslösen tut (Tom, 14.12.2026: „die ganz teuren, dass man die auch usen kann … die
+ * dann also deutlich länger braucht, irgendwie 2 Minuten"). Ausgelöst wird über die Plätze 1 bis 4 (`nutze` in
+ * kern/welt.ts); die Zahlen stehen in `AKTIV`.
+ */
+export type Aktiv = 'engel' | 'heilung' | 'unsichtbar' | 'beben' | 'frost' | 'fels' | 'sprung';
 
 export interface Gegenstand {
   readonly id: string;
@@ -73,16 +80,21 @@ export interface Gegenstand {
   readonly wozu: string;
   /** Die eigene Wirkung eines Spezial-Gegenstands, mit Namen und Text für den Händler. */
   readonly passiv?: { readonly art: Passiv; readonly name: string; readonly text: string };
-  /** Passt zu diesem Element (für Bot, Tipp-Ecke und Farbe im Händler). */
-  readonly element?: 'eis' | 'feuer' | 'blitz' | 'tier' | 'erde';
+  /** Zum Auslösen: Name, Text für den Händler und Abklingzeit in Sekunden. */
+  readonly aktiv?: { readonly art: Aktiv; readonly name: string; readonly text: string; readonly abkling: number };
+  /** Passt zu diesem Element (für Bot, Tipp-Ecke und Farbe im Händler) und zählt für dessen Bonus. */
+  readonly element?: 'eis' | 'feuer' | 'blitz' | 'tier' | 'erde' | 'dunkel';
 }
 
 /** Zahlen der Wirkungen — an einer Stelle, damit Tom sie leicht ändern kann. */
 export const PASSIV = {
   /** Riesenmorgenstern: so weit um das Ziel und mit diesem Anteil trifft jede Auto-Attacke alle anderen Gegner. */
   flaechenschlag: { radius: 2.5, anteil: 0.6 },
-  /** Engel des Lebens: so lange liegt man, bis zu diesem Anteil lädt das Leben auf, so lange bis zum nächsten Mal. */
-  zweitesLeben: { dauer: 5, leben: 0.4, abkling: 180 },
+  /**
+   * Engel des Lebens (Tom, 14.12.2026: „nachdem man stirbt, irgendwie ein 3-Sekunden-Window"): so lange liegt man
+   * und kann ihn auslösen, mit diesem Anteil Leben steht man auf, so lange bis zum nächsten Mal.
+   */
+  zweitesLeben: { dauer: 3, leben: 0.4, abkling: 180 },
   /** Frostzepter: Fähigkeitstreffer machen so viel Prozent langsamer, so lange. */
   eiseshauch: { kalt: 20, dauer: 2 },
   /** Glutfoliant: Brennende nehmen so viel mehr Schaden von deinen Fähigkeiten. */
@@ -97,7 +109,28 @@ export const PASSIV = {
   ultTempo: { faktor: 0.8 },
   /** Eisenstiefel: Betäubungen enden um diesen Anteil früher. */
   standfest: { anteil: 0.2 },
+  /** Ring der Macht (Tom: „da kriegt man zwar die ganze Zeit 1 Damage pro Sekunde, weil der einen auch ein bisschen zieht"). */
+  last: { jeSekunde: 1 },
 } as const;
+
+/** Zahlen der auslösbaren Wirkungen. */
+export const AKTIV = {
+  /** Wildherz: heilt diesen Anteil der fehlenden Leben, danach so lange schneller (Galopp-Tempo). */
+  heilung: { anteil: 0.3, eile: 3 },
+  /** Ring der Macht: so lange unsichtbar. */
+  unsichtbar: { dauer: 5 },
+  /** Riesenmorgenstern: Erdstoß um den Träger — Umkreis, Schaden als Vielfaches des Angriffs, Betäubung. */
+  beben: { radius: 5, faktor: 1.5, stun: 0.6 },
+  /** Frostzepter: friert alle Gegner im Umkreis so lange ein. */
+  frost: { radius: 6, dauer: 1.2 },
+  /** Felsenpanzer: so lange weniger Schaden (Anteil, der durchkommt) und nicht zu verschieben. */
+  fels: { dauer: 4, durchlass: 0.6 },
+  /** Sternenmantel: so weit springt man in Blickrichtung. */
+  sprung: { weite: 8 },
+} as const;
+
+/** Höchstens so viele Meisterstücke trägt ein Pinguin — sie liegen auf den Plätzen 1 bis 4 (Tom, 14.12.2026). */
+export const MEISTER_MAX = 4;
 
 /** Die Reihenfolge ist zugleich die Nummer, unter der ein Gegenstand in der Tasche liegt und durch den Funk reist. */
 export const GEGENSTAENDE: readonly Gegenstand[] = [
@@ -120,6 +153,7 @@ export const GEGENSTAENDE: readonly Gegenstand[] = [
     werte: { angriff: 65 },
     wozu: 'Der schwerste Schlag im Laden. Räumt ganze Vasallenwellen ab und trifft jeden, der neben deinem Ziel steht.',
     passiv: { art: 'flaechenschlag', name: 'Flächenschlag', text: 'Deine Auto-Attacken treffen alle Gegner im Umkreis von 2,5 m um das Ziel mit 60 % Schaden.' },
+    aktiv: { art: 'beben', name: 'Erdstoß', text: 'Du rammst den Morgenstern in den Boden: Alle Gegner im Umkreis von 5 m nehmen das Anderthalbfache deines Angriffs, fliegen zurück und sind 0,6 s betäubt.', abkling: 90 },
   },
   {
     id: 'engel',
@@ -128,7 +162,8 @@ export const GEGENSTAENDE: readonly Gegenstand[] = [
     aus: ['lebenskristall', 'runenmantel'],
     werte: { leben: 300, magieresistenz: 35 },
     wozu: 'Ein zweites Leben. Wer dich erledigen will, muss es zweimal schaffen.',
-    passiv: { art: 'zweitesLeben', name: 'Zweites Leben', text: 'Ein tödlicher Treffer tötet dich nicht: Du liegst 5 s am Boden und lädst bis 40 % Leben auf. Wer dich in der Zeit trifft, kann dich noch erledigen. Danach 180 s Abklingzeit.' },
+    passiv: { art: 'zweitesLeben', name: 'Zweites Leben', text: 'Ein tödlicher Treffer tötet dich nicht gleich: Du liegst 3 s am Boden, und niemand kann dir etwas tun.' },
+    aktiv: { art: 'engel', name: 'Aufstehen', text: 'Löst du den Engel in diesen 3 s aus, stehst du mit 40 % Leben wieder auf. Verpasst du es, bist du tot — der Engel bleibt dann geladen.', abkling: 180 },
   },
   {
     id: 'frostzepter',
@@ -138,6 +173,7 @@ export const GEGENSTAENDE: readonly Gegenstand[] = [
     werte: { zauberstaerke: 60, faehigkeitstempo: 20 },
     wozu: 'Für Zauberer, die ihre Gegner nicht mehr weglaufen lassen.',
     passiv: { art: 'eiseshauch', name: 'Eiseshauch', text: 'Jeder Treffer deiner Fähigkeiten macht 2 s um 20 % langsamer. Mit dem Eis-Bonus zählt der stärkere.' },
+    aktiv: { art: 'frost', name: 'Frostnova', text: 'Alle Gegner im Umkreis von 6 m frieren 1,2 s ein: betäubt und gefroren.', abkling: 100 },
     element: 'eis',
   },
   {
@@ -168,6 +204,7 @@ export const GEGENSTAENDE: readonly Gegenstand[] = [
     werte: { leben: 350, angriff: 20, lebensraub: 10 },
     wozu: 'Viel Leben, und jeder Schlag heilt. Je enger es wird, desto wilder schlägst du zu.',
     passiv: { art: 'blutrausch', name: 'Blutrausch', text: 'Unter 40 % Leben greifst du 30 % schneller an.' },
+    aktiv: { art: 'heilung', name: 'Wilde Heilung', text: 'Heilt dich um 30 % deiner fehlenden Leben, und du läufst 3 s lang schneller.', abkling: 120 },
     element: 'tier',
   },
   {
@@ -178,6 +215,7 @@ export const GEGENSTAENDE: readonly Gegenstand[] = [
     werte: { ruestung: 55, leben: 250 },
     wozu: 'Wer dich schlägt, tut sich selbst weh. Gegen alle, die mit Auto-Attacken kommen.',
     passiv: { art: 'dornen', name: 'Dornen', text: '25 % des Schadens gegnerischer Auto-Attacken gehen an den Angreifer zurück.' },
+    aktiv: { art: 'fels', name: 'Steinform', text: '4 s lang nimmst du 40 % weniger Schaden, und nichts schiebt dich weg.', abkling: 100 },
     element: 'erde',
   },
   {
@@ -188,6 +226,7 @@ export const GEGENSTAENDE: readonly Gegenstand[] = [
     werte: { faehigkeitstempo: 30, magieresistenz: 30 },
     wozu: 'Für alle, die von ihrer Ult leben.',
     passiv: { art: 'ultTempo', name: 'Sternenlauf', text: 'Deine Ult ist 20 % schneller wieder bereit.' },
+    aktiv: { art: 'sprung', name: 'Sternensprung', text: 'Du springst 8 m in deine Laufrichtung, auch über Felsen.', abkling: 90 },
   },
   { id: 'sturmstiefel', name: 'Sturmstiefel', preis: 900, aus: ['windstiefel', 'kampfhandschuh'], werte: { tempo: 12, angriffstempo: 25 }, wozu: 'Schnell auf den Beinen und schnell mit den Fäusten.' },
   {
@@ -198,6 +237,18 @@ export const GEGENSTAENDE: readonly Gegenstand[] = [
     werte: { tempo: 10, ruestung: 25 },
     wozu: 'Schnell und gepanzert: hinein in den Kampf und heil wieder heraus.',
     passiv: { art: 'standfest', name: 'Standfest', text: 'Betäubungen auf dir enden 20 % früher.' },
+  },
+  // ---- Seit dem 14.12.2026 (Toms neunte Runde) — hinten angehängt, damit die Nummern der anderen bleiben ----
+  {
+    id: 'ring',
+    name: 'Ring der Macht',
+    preis: 1600,
+    aus: ['zauberbuch', 'runenmantel'],
+    werte: { zauberstaerke: 40, faehigkeitstempo: 10 },
+    wozu: 'Er macht stark und unsichtbar — und zehrt dabei an dir.',
+    passiv: { art: 'last', name: 'Last', text: 'Solange du ihn trägst, kostet er dich 1 Leben je Sekunde. Daran stirbst du nicht.' },
+    aktiv: { art: 'unsichtbar', name: 'Unsichtbar', text: '5 s lang sieht dich kein Gegner, nur ein Wachposten oder wer dir auf den Füßen steht. Dein nächster Angriff oder deine nächste Fähigkeit beendet es.', abkling: 120 },
+    element: 'dunkel',
   },
 ];
 
@@ -217,7 +268,11 @@ export const VERKAUF_ANTEIL = 0.6;
  * noch zu zahlen ist und ob danach Platz ist. Jedes Bauteil wird höchstens einmal verrechnet — wer für die
  * Eisklinge nur einen Eisdolch hat, zahlt den zweiten mit.
  */
-export function kaufPlan(tasche: readonly number[], nr: number): { preis: number; verbraucht: number[]; platz: boolean } | null {
+export const istMeister = (nr: number): boolean => (GEGENSTAENDE[nr]?.aus.length ?? 0) > 0;
+/** Die Meisterstücke der Tasche in ihrer Reihenfolge: Das sind die Plätze 1 bis 4 (Taschenplätze, Nummern). */
+export const meisterPlaetze = (tasche: readonly number[]): number[] => tasche.flatMap((nr, i) => (istMeister(nr) ? [i] : []));
+
+export function kaufPlan(tasche: readonly number[], nr: number): { preis: number; verbraucht: number[]; platz: boolean; meister: boolean } | null {
   const g = GEGENSTAENDE[nr];
   if (!g) return null;
   const verbraucht: number[] = [];
@@ -230,7 +285,9 @@ export function kaufPlan(tasche: readonly number[], nr: number): { preis: number
     preis -= GEGENSTAENDE[teilNr]!.preis;
   }
   const belegt = tasche.filter((x) => x >= 0).length - verbraucht.length;
-  return { preis, verbraucht, platz: belegt < TASCHE };
+  // Ein fünftes Meisterstück passt nicht: Die Plätze 1 bis 4 sind voll (verbaute Teile sind nie Meisterstücke).
+  const meister = !istMeister(nr) || tasche.filter(istMeister).length < MEISTER_MAX;
+  return { preis, verbraucht, platz: belegt < TASCHE && meister, meister };
 }
 
 /**

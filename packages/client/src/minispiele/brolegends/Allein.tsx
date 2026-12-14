@@ -10,7 +10,7 @@ import { useMemo, useRef, useState } from 'react';
 
 import { Elementvorschau } from './Auswahl';
 import { type Botkopf, botSchritt, neuerBot } from './kern/bot';
-import { type Welt, erzeugeWelt, kaufe, kaufePosten, lerne, stellePosten, schritt, teamKills, verkaufe, waehle, wirke } from './kern/welt';
+import { type Welt, erzeugeWelt, kaufe, kaufePosten, lerne, nutze, stellePosten, schritt, teamKills, verkaufe, waehle, wirke } from './kern/welt';
 import { klang, klangWecken } from './klang';
 import { Spielbild, type Steuerung } from './Spielbild';
 import { Zeichen } from './Zeichen';
@@ -152,6 +152,7 @@ function Runde({ name, figur, zuViert, onZurueck, onNochmal }: { name: string; f
       verkaufe: (platz) => void verkaufe(welt.current, welt.current.helden[0]!, platz),
       kaufePosten: () => void kaufePosten(welt.current, welt.current.helden[0]!),
       stellePosten: (x, z) => void stellePosten(welt.current, welt.current.helden[0]!, x, z),
+      nutze: (nr) => void nutze(welt.current, welt.current.helden[0]!, nr),
     }),
     [],
   );

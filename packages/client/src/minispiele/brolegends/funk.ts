@@ -22,7 +22,7 @@
 import { rechneSicht } from './kern/blick';
 import { FAEHIGKEITEN, PLAETZE, faehigkeit, faehigkeitNr } from './kern/faehigkeiten';
 import { TASCHE } from './kern/laden';
-import { E, type Ereignis, type Feld, type FeldArt, type Geschoss, type GeschossArt, type Held, type Mauer, type Posten, type Vasall, type VasallTyp, type Welt, type Zielangabe, RUTSCH_DAUER, RUTSCH_TEMPO, VASALL, heldReichweite, heldTempo, kaufe, kaufePosten, leereZustaende, lerne, loese, sprungOrt, stellePosten, strudelZug, rutschLenken, tempoVon, verkaufe, waehle, weite, wirke, wurfBereit } from './kern/welt';
+import { AKTIV_REIHE, E, type Ereignis, type Feld, type FeldArt, type Geschoss, type GeschossArt, type Held, type Mauer, type Posten, type Vasall, type VasallTyp, type Welt, type Zielangabe, RUTSCH_DAUER, RUTSCH_TEMPO, VASALL, heldReichweite, heldTempo, kaufe, kaufePosten, leereZustaende, lerne, loese, nutze, sprungOrt, stellePosten, strudelZug, rutschLenken, tempoVon, verkaufe, waehle, weite, wirke, wurfBereit } from './kern/welt';
 
 /** So oft funkt ein Gerät (je Sekunde). */
 const FUNK_HZ = 15;
@@ -30,7 +30,7 @@ const FUNK_HZ = 15;
 export const WERTE_MAX = 800;
 const KOPF = 8;
 /** Je Pinguin: 9 Grundwerte, Kit, 4 Ränge, 4 Abklingzeiten, 22 Zustände und Uhren, 6 Taschenplätze, 7 weitere (siehe `packeHeld`). */
-const HELD_WERTE = 53;
+const HELD_WERTE = 63;
 const POSTEN_WERTE = 6;
 const POSTEN_MAX = 8;
 const MAUER_WERTE = 9;
@@ -122,6 +122,12 @@ function packeHeld(h: Held, aus: number[]): void {
     // Engel: liegend als negative Restzeit, sonst die Abklingzeit.
     h.engelUhr > 0 ? -Math.max(0.1, r1(h.engelUhr)) : r1(h.engelAbkling),
     r1(h.frostUhr),
+    // Seit der neunten Runde (Protokoll 5): Unsichtbarkeit, Steinform, Seelenstrahl, Abklingzeiten der Meisterstücke.
+    r1(h.unsichtbar),
+    r1(h.steinform),
+    h.saugUhr > 0 ? h.saugZiel : -1,
+    r1(h.saugUhr),
+    ...Array.from({ length: TASCHE }, (_, p) => r1(h.aktivAbkling[p] ?? 0)),
   );
 }
 
@@ -225,6 +231,11 @@ function entpackeHeld(h: Held, d: readonly number[], i: number, eigener: boolean
   h.engelUhr = d[i + 51]! < 0 ? -d[i + 51]! : 0;
   h.engelAbkling = d[i + 51]! > 0 ? d[i + 51]! : 0;
   h.frostUhr = d[i + 52]!;
+  h.unsichtbar = d[i + 53]!;
+  h.steinform = d[i + 54]!;
+  h.saugZiel = d[i + 55]!;
+  h.saugUhr = d[i + 56]!;
+  h.aktivAbkling = Array.from({ length: TASCHE }, (_, p) => d[i + 57 + p]!);
 }
 
 /** Einen Funk des Gastgebers in die gespiegelte Welt schreiben. Unpassende Länge wird verworfen. */
@@ -451,7 +462,7 @@ export interface Anschluss {
 }
 
 /** Befehle des Gasts im Ereignisfeld. */
-const BEFEHL = { wirke: 1, lerne: 2, kaufe: 3, kaufePosten: 4, stellePosten: 5, verkaufe: 6, waehle: 7 } as const;
+const BEFEHL = { wirke: 1, lerne: 2, kaufe: 3, kaufePosten: 4, stellePosten: 5, verkaufe: 6, waehle: 7, nutze: 8 } as const;
 
 /** Was der Gastgeber je Gast verwahrt. */
 interface Gastzustand {
@@ -504,7 +515,19 @@ export class Gastgeber {
         }
       } else if (b[0] === BEFEHL.lerne) lerne(w, h, b[1]!);
       else if (b[0] === BEFEHL.waehle) waehle(w, h, b[1]!, FAEHIGKEITEN[b[2]!]?.id ?? '');
-      else if (b[0] === BEFEHL.kaufe) kaufe(w, h, b[1]!);
+      else if (b[0] === BEFEHL.nutze) {
+        // Wie beim Wurf: vom Ort aus, den der Gast hatte. Versetzt der Sternensprung ihn, gilt ab jetzt dieser Ort.
+        if (g.soll && !h.tot && h.engelUhr <= 0) {
+          h.x = g.soll.x;
+          h.z = g.soll.z;
+        }
+        const vonX = h.x;
+        const vonZ = h.z;
+        if (nutze(w, h, b[1]!) && Math.abs(h.x - vonX) + Math.abs(h.z - vonZ) > 0.5) {
+          g.soll = { x: h.x, z: h.z, bewegt: false };
+          g.ortSperre = 0.3;
+        }
+      } else if (b[0] === BEFEHL.kaufe) kaufe(w, h, b[1]!);
       else if (b[0] === BEFEHL.verkaufe) verkaufe(w, h, b[1]!);
       else if (b[0] === BEFEHL.kaufePosten) kaufePosten(w, h);
       else if (b[0] === BEFEHL.stellePosten) {
@@ -590,7 +613,7 @@ export class Gast {
         continue;
       }
       // Zurück ins Eisloch, Flammen- oder Blitzsprung, Felshaken: Der Ort des Gastgebers gilt (meist ist dieses Gerät schon dort).
-      if ((neu.art === E.versetzt || neu.art === E.sprung || neu.art === E.zug) && neu.a === this.ich) {
+      if ((neu.art === E.versetzt || neu.art === E.sprung || neu.art === E.zug || (neu.art === E.nutze && neu.b === AKTIV_REIHE.indexOf('sprung'))) && neu.a === this.ich) {
         h.x = neu.x;
         h.z = neu.z;
       }
@@ -654,6 +677,11 @@ export class Gast {
 
   kaufe(gegenstand: number): void {
     this.befehle.push([BEFEHL.kaufe, gegenstand]);
+  }
+
+  /** Ein Meisterstück auf Platz 1 bis 4 (als 0 bis 3) auslösen. Der Gastgeber prüft und schickt Abklingzeit und Wirkung. */
+  nutze(nr: number): void {
+    this.befehle.push([BEFEHL.nutze, nr]);
   }
 
   verkaufe(platz: number): void {

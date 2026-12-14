@@ -25,7 +25,7 @@ import { Allein, Endblatt, Regeln } from '../minispiele/brolegends/Allein';
 import { Elementvorschau } from '../minispiele/brolegends/Auswahl';
 import { Gast, Gastgeber } from '../minispiele/brolegends/funk';
 import { type Botkopf, botSchritt, neuerBot } from '../minispiele/brolegends/kern/bot';
-import { type Welt, erzeugeWelt, kaufe, kaufePosten, lerne, stellePosten, schritt, teamKills, verkaufe, waehle, wirke } from '../minispiele/brolegends/kern/welt';
+import { type Welt, erzeugeWelt, kaufe, kaufePosten, lerne, nutze, stellePosten, schritt, teamKills, verkaufe, waehle, wirke } from '../minispiele/brolegends/kern/welt';
 import { klang, klangWecken } from '../minispiele/brolegends/klang';
 import type { BroLegendsSicht } from '../minispiele/brolegends/sicht';
 import { Spielbild, type Steuerung } from '../minispiele/brolegends/Spielbild';
@@ -317,6 +317,12 @@ function NetzDuell({ tableId, onBack, kontoId }: { tableId: string; onBack: () =
         if (!r || ich === null) return;
         if (r.gast) r.gast.stellePosten(x, z);
         else stellePosten(r.welt, r.welt.helden[ich]!, x, z);
+      },
+      nutze: (nr) => {
+        const r = rolle.current;
+        if (!r || ich === null) return;
+        if (r.gast) r.gast.nutze(nr);
+        else nutze(r.welt, r.welt.helden[ich]!, nr);
       },
     }),
     [ich],
