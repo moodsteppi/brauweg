@@ -13,8 +13,10 @@
  * - **Saat, Sitze, Bot-Sitze.**
  * - **Startfreigabe und Champion:** Jedes Gerät meldet `bereit`, sobald die
  *   Bühne steht — und sagt dabei, welchen Champion sein Spieler gewählt hat
- *   (Tom, 12.12.2026: Pinguin, Panda, Giraffe, Krabbe). Wer nie bereit
- *   meldet, hält den anderen höchstens `BEREIT_MS` auf und spielt den Pinguin.
+ *   (Tom, 12.12.2026: Pinguin, Panda, Giraffe, Krabbe). Schon vorher meldet
+ *   es mit `wahl`, was gerade vorgewählt ist. Wer nie bereit meldet, hält den
+ *   anderen höchstens `BEREIT_MS` auf und spielt dann seine Vorauswahl — der
+ *   Champion, der auf seinem Schirm markiert war (ohne jede Meldung der Pinguin).
  *   Bots stehen hier nicht: Ihren Champion rechnet jedes Gerät aus Saat und Sitz.
  * - **Ausgang:** Sieger und Kills. Die erste Meldung zählt — der Gastgeber
  *   rechnet die Welt, der Gast sieht dasselbe Ende aus dessen Funk. Prüfen
@@ -84,6 +86,7 @@ export interface BroLegendsPartie {
 
 export type BroLegendsAktion =
   | { readonly art: 'bereit'; readonly champion?: number }
+  | { readonly art: 'wahl'; readonly champion: number }
   | { readonly art: 'ende'; readonly sieger: number; readonly kills: readonly number[]; readonly grund: 'nexus' | 'kills' }
   | { readonly art: 'aufgabe' }
   | { readonly art: 'nichts' };
@@ -117,6 +120,14 @@ function vielleichtLos(p: BroLegendsPartie): BroLegendsPartie {
   return { ...p, gestartet: true };
 }
 
+function pruefeChampion(champion: unknown): asserts champion is number {
+  if (typeof champion !== 'number' || !Number.isInteger(champion) || champion < 0 || champion >= CHAMPION_ZAHL) throw new Error('Champion unbekannt');
+}
+
+function mitChampion(p: BroLegendsPartie, sitz: number, champion: number): number[] {
+  return Array.from({ length: p.sitze }, (_, s) => (s === sitz ? champion : (p.champions?.[s] ?? -1)));
+}
+
 /** Wirft, wenn die Meldung nicht zu einem echten Duell passt (siehe Dateikopf). */
 function pruefeEnde(p: BroLegendsPartie, a: Extract<BroLegendsAktion, { art: 'ende' }>): void {
   if (a.sieger !== 0 && a.sieger !== 1) throw new Error('Sieger unbekannt');
@@ -137,9 +148,16 @@ export function verarbeite(p: BroLegendsPartie, sitz: number, a: BroLegendsAktio
       if (p.bereit.includes(sitz)) return p;
       // Ohne Angabe (ein Gerät mit älterem Stand) der Pinguin.
       const champion = a.champion ?? 0;
-      if (typeof champion !== 'number' || !Number.isInteger(champion) || champion < 0 || champion >= CHAMPION_ZAHL) throw new Error('Champion unbekannt');
-      const champions = Array.from({ length: p.sitze }, (_, s) => (s === sitz ? champion : (p.champions?.[s] ?? -1)));
-      return vielleichtLos({ ...p, bereit: [...p.bereit, sitz], champions, stand: p.stand + 1 });
+      pruefeChampion(champion);
+      return vielleichtLos({ ...p, bereit: [...p.bereit, sitz], champions: mitChampion(p, sitz, champion), stand: p.stand + 1 });
+    }
+    case 'wahl': {
+      // Die Vorauswahl zählt nur, solange noch gewählt wird: Mit „bereit" steht der Champion fest, und nach dem
+      // Start rechnet der Gastgeber längst mit dem, was hier stand.
+      if (p.gestartet || p.bereit.includes(sitz) || p.botSitze.includes(sitz)) return p;
+      pruefeChampion(a.champion);
+      if (p.champions?.[sitz] === a.champion) return p;
+      return { ...p, champions: mitChampion(p, sitz, a.champion), stand: p.stand + 1 };
     }
     case 'aufgabe':
       return ausstieg(p, sitz);
