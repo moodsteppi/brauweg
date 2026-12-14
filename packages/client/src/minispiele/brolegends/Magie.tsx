@@ -497,4 +497,3 @@ export function Haendler({ held, offen, onKaufe, onVerkaufe, onPosten, onZu, bre
     </div>
   );
 }
-

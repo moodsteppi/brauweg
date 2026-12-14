@@ -286,7 +286,7 @@ export function Spielbild({
       if (h.kit[wahl] !== '' || h.punkte <= 0) setWahl(-1);
       return;
     }
-    if (laden || h.tot) return;
+    if (laden || pfad || info || h.tot) return;
     const frei = ALLE_PLAETZE.find((p) => h.kit[p] === '' && lernbar(h, p) && !spaeter.current.has(p));
     if (frei !== undefined) setWahl(frei);
   });

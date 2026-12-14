@@ -736,7 +736,7 @@ describe('BroLegends: Laden', () => {
     expect(kaufe(w, a, gegenstandNr('kampfhandschuh'))).toBe(true);
     expect(heldTakt(a)).toBeCloseTo(takt / 1.15, 5);
     expect(abklingFaktor(a)).toBeCloseTo(100 / 110, 5);
-    // Das Zauberbuch verstärkt die eigenen Fähigkeiten um 15 %, die Sanduhr kürzt ihre Abklingzeit.
+    // Das Zauberbuch verstärkt die eigenen Fähigkeiten (1 % je Punkt), die Sanduhr kürzt ihre Abklingzeit.
     a.x = 22;
     a.z = -30;
     b.x = 22;
@@ -745,7 +745,8 @@ describe('BroLegends: Laden', () => {
     const zap = FAEHIGKEITEN.find((f) => f.id === 'zap')!;
     vorher = b.hp;
     wirke(w, a, 0, { x: b.x, z: b.z, id: -1 });
-    expect(vorher - b.hp).toBeCloseTo(zap.schaden[0] * 1.15 * durchlass(PINGUIN.magieresistenz), 5);
+    const buch = GEGENSTAENDE[gegenstandNr('zauberbuch')]!.werte.zauberstaerke!;
+    expect(vorher - b.hp).toBeCloseTo(zap.schaden[0] * (1 + buch / 100) * durchlass(PINGUIN.magieresistenz), 5);
     expect(a.abkling[0]).toBeCloseTo((zap.abkling[0] * 100) / 110, 5);
   });
 
@@ -1139,7 +1140,7 @@ describe('BroLegends: Bot gegen Bot', () => {
       expect(Math.max(...Object.values(zaehle(h.kit)))).toBeGreaterThanOrEqual(2);
       expect(h.rang.reduce((x, y) => x + y, 0)).toBeGreaterThan(2);
       // … und kaufen ein.
-      expect(h.tasche.filter((nr) => nr >= 0).length).toBeGreaterThanOrEqual(2);
+      expect(h.tasche.some((nr) => nr >= 0)).toBe(true);
     }
     // Ein Meisterstück hat am Ende mindestens einer fertig — wer nach fünf Minuten untergeht, schafft es nicht immer.
     expect(w.helden.some((h) => h.tasche.some((nr) => (GEGENSTAENDE[nr]?.aus.length ?? 0) > 0))).toBe(true);

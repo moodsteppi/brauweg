@@ -44,7 +44,7 @@ export const WERT_REIHE = ['leben', 'angriff', 'ruestung', 'magieresistenz', 'za
 export const WERT_INFO: Record<keyof Werte, { name: string; zeichen: string; prozent: boolean; text: string }> = {
   leben: { name: 'Leben', zeichen: 'lebenskristall', prozent: false, text: 'So viel hältst du aus.' },
   angriff: { name: 'Angriff', zeichen: 'schwert', prozent: false, text: 'Schaden deiner Grundangriffe.' },
-  ruestung: { name: 'Rüstung', zeichen: 'kettenhemd', prozent: false, text: 'Dämpft Grundangriffe von Champions, Vasallen, Monstern und Türmen.' },
+  ruestung: { name: 'Rüstung', zeichen: 'kettenhemd', prozent: false, text: 'Dämpft Grundangriffe von Pinguinen, Vasallen, Monstern und Türmen.' },
   magieresistenz: { name: 'Magieresistenz', zeichen: 'runenmantel', prozent: false, text: 'Dämpft den Schaden gegnerischer Fähigkeiten.' },
   zauberstaerke: { name: 'Zauberstärke', zeichen: 'zauberbuch', prozent: false, text: 'Je Punkt 1 % mehr Schaden deiner Fähigkeiten.' },
   tempo: { name: 'Tempo', zeichen: 'windstiefel', prozent: true, text: 'Du läufst schneller.' },
@@ -86,9 +86,9 @@ export const PASSIV = {
   /** Frostzepter: Fähigkeitstreffer machen so viel Prozent langsamer, so lange. */
   eiseshauch: { kalt: 20, dauer: 2 },
   /** Glutfoliant: Brennende nehmen so viel mehr Schaden von deinen Fähigkeiten. */
-  glut: { faktor: 1.15 },
+  glut: { faktor: 1.25 },
   /** Donnerklinge: jede n-te Auto-Attacke entlädt einen Blitz mit diesem Schaden. */
-  entladung: { jede: 3, schaden: 60 },
+  entladung: { jede: 3, schaden: 50 },
   /** Wildherz: unter dieser Schwelle so viel mehr Angriffstempo (Prozent). */
   blutrausch: { schwelle: 0.4, angriffstempo: 30 },
   /** Felsenpanzer: dieser Anteil vom Schaden gegnerischer Auto-Attacken geht an den Angreifer. */
@@ -107,7 +107,7 @@ export const GEGENSTAENDE: readonly Gegenstand[] = [
   { id: 'kettenhemd', name: 'Kettenhemd', preis: 250, aus: [], werte: { ruestung: 15 }, wozu: 'Rüstung gegen Grundangriffe — von Pinguinen, Vasallen, Monstern und Türmen.' },
   { id: 'runenmantel', name: 'Runenmantel', preis: 250, aus: [], werte: { magieresistenz: 15 }, wozu: 'Magieresistenz gegen alles, was aus einer Fähigkeit kommt.' },
   { id: 'lebenskristall', name: 'Lebenskristall', preis: 300, aus: [], werte: { leben: 150 }, wozu: 'Mehr Leben. Hilft gegen alles und steckt in vielen dicken Gegenständen.' },
-  { id: 'zauberbuch', name: 'Zauberbuch', preis: 300, aus: [], werte: { zauberstaerke: 15 }, wozu: 'Zauberstärke: Deine Fähigkeiten richten mehr Schaden an.' },
+  { id: 'zauberbuch', name: 'Zauberbuch', preis: 300, aus: [], werte: { zauberstaerke: 20 }, wozu: 'Zauberstärke: Deine Fähigkeiten richten mehr Schaden an.' },
   { id: 'windstiefel', name: 'Windstiefel', preis: 250, aus: [], werte: { tempo: 5 }, wozu: 'Schneller laufen: besser nachsetzen, leichter entkommen.' },
   { id: 'sanduhr', name: 'Sanduhr', preis: 250, aus: [], werte: { faehigkeitstempo: 10 }, wozu: 'Deine Fähigkeiten sind früher wieder bereit.' },
   { id: 'kampfhandschuh', name: 'Kampfhandschuh', preis: 250, aus: [], werte: { angriffstempo: 15 }, wozu: 'Du greifst öfter an.' },
@@ -135,7 +135,7 @@ export const GEGENSTAENDE: readonly Gegenstand[] = [
     name: 'Frostzepter',
     preis: 1500,
     aus: ['zauberbuch', 'zauberbuch', 'sanduhr'],
-    werte: { zauberstaerke: 40, faehigkeitstempo: 20 },
+    werte: { zauberstaerke: 60, faehigkeitstempo: 20 },
     wozu: 'Für Zauberer, die ihre Gegner nicht mehr weglaufen lassen.',
     passiv: { art: 'eiseshauch', name: 'Eiseshauch', text: 'Jeder Treffer deiner Fähigkeiten macht 2 s um 20 % langsamer. Mit dem Eis-Bonus zählt der stärkere.' },
     element: 'eis',
@@ -145,9 +145,9 @@ export const GEGENSTAENDE: readonly Gegenstand[] = [
     name: 'Glutfoliant',
     preis: 1800,
     aus: ['zauberbuch', 'zauberbuch', 'zauberbuch'],
-    werte: { zauberstaerke: 70 },
+    werte: { zauberstaerke: 85 },
     wozu: 'Die meiste Zauberstärke im Laden. Am stärksten, wenn deine Gegner schon brennen.',
-    passiv: { art: 'glut', name: 'Glut', text: 'Brennende Gegner nehmen 15 % mehr Schaden von deinen Fähigkeiten.' },
+    passiv: { art: 'glut', name: 'Glut', text: 'Brennende Gegner nehmen 25 % mehr Schaden von deinen Fähigkeiten.' },
     element: 'feuer',
   },
   {
@@ -157,7 +157,7 @@ export const GEGENSTAENDE: readonly Gegenstand[] = [
     aus: ['schwert', 'kampfhandschuh', 'windstiefel'],
     werte: { angriff: 25, angriffstempo: 30, tempo: 7 },
     wozu: 'Schnell und gefährlich: Jeder dritte Schlag ist ein Blitz.',
-    passiv: { art: 'entladung', name: 'Entladung', text: 'Jede dritte Auto-Attacke entlädt einen Blitz: 60 Schaden obendrauf, und das Ziel ist geladen (der Blitz trifft es härter).' },
+    passiv: { art: 'entladung', name: 'Entladung', text: 'Jede dritte Auto-Attacke entlädt einen Blitz: 50 Schaden obendrauf, und das Ziel ist geladen (der Blitz trifft es härter).' },
     element: 'blitz',
   },
   {
@@ -294,7 +294,7 @@ export const LADEN_RADIUS = 20;
 
 /**
  * Wachposten (Tom, 08.12.2026): im Laden kaufen, irgendwo hinstellen — dort sieht das Team, bis der Gegner ihn
- * kaputt schlägt. Zwei passen in die Tasche (eine eigene, neben den sechs Gegenständen), drei stehen je Champion zugleich.
+ * kaputt schlägt. Zwei passen in die Tasche (eine eigene, neben den sechs Gegenständen), drei stehen je Pinguin zugleich.
  */
 export const POSTEN = { preis: 70, tasche: 2, gestellt: 3, hp: 160, weite: 7, lohn: 30 } as const;
 export const POSTEN_WOZU = 'Stell ihn hin, wo du sehen willst. Er deckt alles in seiner Nähe auf — auch im hohen Gras —, bis der Gegner ihn kaputt schlägt.';

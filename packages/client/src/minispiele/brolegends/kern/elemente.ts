@@ -70,35 +70,35 @@ export function zaehle(kit: readonly string[]): Record<Element, number> {
 export const BONUS = {
   eis: {
     /** Jeder Fähigkeitstreffer macht das Ziel so viel Prozent langsamer („unterkühlt"), zusätzlich zu allem anderen. */
-    kalt: [0, 0, 10, 20, 35],
+    kalt: [0, 0, 15, 30, 45],
     kaltDauer: 2,
     /** Frosthand ab 3: Nach einer gewirkten Fähigkeit friert die nächste Auto-Attacke ein — so lange (s). */
-    frieren: [0, 0, 0, 0.6, 1.0],
+    frieren: [0, 0, 0, 1.0, 1.5],
     /** So lange wartet die Frosthand nach dem Wirken auf eine Auto-Attacke. */
     frostWarten: 4,
   },
   feuer: {
     /** Mehr Schaden aller Fähigkeiten, in Prozent. */
-    schaden: [0, 0, 10, 20, 30],
+    schaden: [0, 0, 15, 25, 35],
     magieresistenz: [0, 0, 5, 10, 15],
     /** Nachbrennen ab 3: Jeder Fähigkeitstreffer brennt so lange nach und macht dabei zusammen diesen Anteil des Treffers. */
     nachbrennenAb: 3,
     brandDauer: 5,
-    brandAnteil: 0.25,
+    brandAnteil: 0.5,
   },
   blitz: {
     tempo: [0, 0, 5, 10, 15],
-    angriffstempo: [0, 0, 0, 15, 15],
+    angriffstempo: [0, 0, 0, 10, 10],
     /** Entladung bei 4: Jede Auto-Attacke zappt — Zusatzschaden (Grund + je Stufe), ganz kurz betäubt, geladen. */
     entladungAb: 4,
-    entladungSchaden: 25,
-    entladungJeStufe: 4,
+    entladungSchaden: 15,
+    entladungJeStufe: 3,
     entladungBetaeubt: 0.15,
     geladen: 5,
   },
   tier: {
     /** Mehr Leben, in Prozent. */
-    leben: [0, 0, 10, 15, 25],
+    leben: [0, 0, 8, 12, 20],
     lebensraub: [0, 0, 0, 10, 15],
     /** Urinstinkt bei 4: Fällt das Leben unter die Schwelle, gibt es einen Schild (Anteil am Leben) — höchstens alle `abkling` s. */
     urinstinktAb: 4,
@@ -108,14 +108,14 @@ export const BONUS = {
     abkling: 40,
   },
   erde: {
-    ruestung: [0, 0, 10, 20, 30],
+    ruestung: [0, 0, 6, 12, 18],
     magieresistenz: [0, 0, 5, 10, 15],
     /** Felshaut ab 3: Jede gewirkte Fähigkeit gibt einen Schild (Prozent vom Leben) für `felshautDauer` s. */
-    felshaut: [0, 0, 0, 6, 10],
+    felshaut: [0, 0, 0, 4, 7],
     felshautDauer: 3,
     /** Standfest bei 4: Betäubung, Festhalten und Verlangsamung enden um diesen Anteil früher. */
     standfestAb: 4,
-    standfest: 0.35,
+    standfest: 0.25,
   },
 } as const;
 

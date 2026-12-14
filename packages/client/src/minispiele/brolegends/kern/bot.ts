@@ -54,8 +54,8 @@ export function neuerBot(w: Welt, element?: Element): Botkopf {
  * zu, Erde hält aus. Der Engel steht überall drin: Er ist das Stück, das ein Kampf am meisten dreht.
  */
 export const BAU: Record<Element, readonly string[]> = {
-  eis: ['frostzepter', 'sturmstiefel', 'engel', 'sternenmantel', 'glutfoliant', 'felsenpanzer'],
-  feuer: ['glutfoliant', 'sturmstiefel', 'frostzepter', 'engel', 'sternenmantel', 'felsenpanzer'],
+  eis: ['frostzepter', 'eisenstiefel', 'engel', 'glutfoliant', 'sternenmantel', 'felsenpanzer'],
+  feuer: ['glutfoliant', 'eisenstiefel', 'frostzepter', 'engel', 'sternenmantel', 'felsenpanzer'],
   blitz: ['donnerklinge', 'sturmstiefel', 'riesenmorgenstern', 'engel', 'wildherz', 'felsenpanzer'],
   tier: ['wildherz', 'eisenstiefel', 'riesenmorgenstern', 'engel', 'felsenpanzer', 'donnerklinge'],
   erde: ['felsenpanzer', 'eisenstiefel', 'engel', 'wildherz', 'sternenmantel', 'frostzepter'],
