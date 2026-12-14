@@ -37,7 +37,7 @@ function wertzeilen(h: Held): { name: string; zeichen: string; wert: string; tex
 }
 
 /** Eine Seite: ein Pinguin mit allem, was er hat. Beim eigenen lässt sich ein freier Punkt gleich setzen. */
-function Seite({ h, du, breit, lernbar, onLerne }: { h: Held; du: boolean; breit: boolean; lernbar?: (platz: number) => boolean; onLerne?: (platz: number) => void }): React.JSX.Element {
+export function Seite({ h, du, breit, lernbar, onLerne }: { h: Held; du: boolean; breit: boolean; lernbar?: (platz: number) => boolean; onLerne?: (platz: number) => void }): React.JSX.Element {
   const meister = meisterPlaetze(h.tasche);
   return (
     <section className={stil.seite} style={{ '--team': TEAMFARBE[h.team as 0 | 1] } as React.CSSProperties}>
@@ -151,6 +151,50 @@ function Vergleich({ name, a, b, zeichen }: { name: string; a: number; b: number
   );
 }
 
+/** Die Mitte: wer wie weit ist — Kills, Vasallen, verdiente Münzen, Lager, Drachen, Türme. Auch im Endbild. */
+export function Vergleichstafel({ welt: w, team }: { welt: Welt; team: number }): React.JSX.Element {
+  const meine = w.helden.filter((x) => x.team === team);
+  const gegner = w.helden.filter((x) => x.team !== team);
+  const summe = (liste: readonly Held[], k: 'vasallen' | 'lager' | 'drachen' | 'verdient'): number => Math.floor(liste.reduce((s, x) => s + x[k], 0));
+  // Türme: Wer mehr gegnerische umgeworfen hat, und welche noch stehen — je Lane von außen nach innen.
+  const tuerme = (t: number): { id: number; tot: boolean }[] =>
+    w.tuerme
+      .filter((x) => x.team === t)
+      .slice()
+      .sort((x, y) => x.lane - y.lane || x.stufe - y.stufe)
+      .map((x) => ({ id: x.id, tot: x.tot }));
+  const meineTuerme = tuerme(team);
+  const gegnerTuerme = tuerme(1 - team);
+  return (
+    <div className={stil.mitte} style={{ '--links': TEAMFARBE[team as 0 | 1], '--rechts': TEAMFARBE[(1 - team) as 0 | 1] } as React.CSSProperties}>
+      <div className={stil.teams}>
+        <b style={{ color: TEAMFARBE[team as 0 | 1] }}>{meine.length > 1 ? 'Dein Team' : 'Du'}</b>
+        <span>gegen</span>
+        <b style={{ color: TEAMFARBE[(1 - team) as 0 | 1] }}>{gegner.length > 1 ? 'Gegner' : gegner[0]?.name}</b>
+      </div>
+      <Vergleich name="Kills" zeichen="schwerter" a={teamKills(w, team)} b={teamKills(w, 1 - team)} />
+      <Vergleich name="Vasallen" zeichen="klinge" a={summe(meine, 'vasallen')} b={summe(gegner, 'vasallen')} />
+      <Vergleich name="Verdient" zeichen="muenze" a={summe(meine, 'verdient')} b={summe(gegner, 'verdient')} />
+      <Vergleich name="Lager" zeichen="kraft" a={summe(meine, 'lager')} b={summe(gegner, 'lager')} />
+      <Vergleich name="Drachen" zeichen="drache" a={summe(meine, 'drachen')} b={summe(gegner, 'drachen')} />
+      <Vergleich name="Türme" zeichen="turm" a={gegnerTuerme.filter((t) => t.tot).length} b={meineTuerme.filter((t) => t.tot).length} />
+      <div className={stil.turmreihen}>
+        {[
+          { t: team, liste: meineTuerme },
+          { t: 1 - team, liste: gegnerTuerme },
+        ].map(({ t, liste }) => (
+          <p key={t} style={{ '--team': TEAMFARBE[t as 0 | 1] } as React.CSSProperties}>
+            <small>{t === team ? 'deine Türme' : 'ihre Türme'}</small>
+            {liste.map((x) => (
+              <i key={x.id} data-tot={x.tot ? '' : undefined} />
+            ))}
+          </p>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export interface UebersichtProps {
   welt: Welt;
   ich: Held;
@@ -169,16 +213,6 @@ export function Uebersicht({ welt: w, ich, breit, gehalten, draftPlatz, lernbar,
   const team = ich.team;
   const meine = w.helden.filter((x) => x.team === team);
   const gegner = w.helden.filter((x) => x.team !== team);
-  const summe = (liste: readonly Held[], k: 'vasallen' | 'lager' | 'drachen' | 'verdient'): number => Math.floor(liste.reduce((s, x) => s + x[k], 0));
-  // Türme: Wer mehr gegnerische umgeworfen hat, und welche noch stehen — je Lane von außen nach innen.
-  const tuerme = (t: number): { id: number; tot: boolean }[] =>
-    w.tuerme
-      .filter((x) => x.team === t)
-      .slice()
-      .sort((x, y) => x.lane - y.lane || x.stufe - y.stufe)
-      .map((x) => ({ id: x.id, tot: x.tot }));
-  const meineTuerme = tuerme(team);
-  const gegnerTuerme = tuerme(1 - team);
   return (
     <div className={stil.grund} role="dialog" aria-label="Übersicht" data-gehalten={gehalten ? '' : undefined}>
       <div className={stil.tafel}>
@@ -199,32 +233,7 @@ export function Uebersicht({ welt: w, ich, breit, gehalten, draftPlatz, lernbar,
             ))}
           </div>
 
-          <div className={stil.mitte} style={{ '--links': TEAMFARBE[team as 0 | 1], '--rechts': TEAMFARBE[(1 - team) as 0 | 1] } as React.CSSProperties}>
-            <div className={stil.teams}>
-              <b style={{ color: TEAMFARBE[team as 0 | 1] }}>{meine.length > 1 ? 'Dein Team' : 'Du'}</b>
-              <span>gegen</span>
-              <b style={{ color: TEAMFARBE[(1 - team) as 0 | 1] }}>{gegner.length > 1 ? 'Gegner' : gegner[0]?.name}</b>
-            </div>
-            <Vergleich name="Kills" zeichen="schwerter" a={teamKills(w, team)} b={teamKills(w, 1 - team)} />
-            <Vergleich name="Vasallen" zeichen="klinge" a={summe(meine, 'vasallen')} b={summe(gegner, 'vasallen')} />
-            <Vergleich name="Verdient" zeichen="muenze" a={summe(meine, 'verdient')} b={summe(gegner, 'verdient')} />
-            <Vergleich name="Lager" zeichen="kraft" a={summe(meine, 'lager')} b={summe(gegner, 'lager')} />
-            <Vergleich name="Drachen" zeichen="drache" a={summe(meine, 'drachen')} b={summe(gegner, 'drachen')} />
-            <Vergleich name="Türme" zeichen="turm" a={gegnerTuerme.filter((t) => t.tot).length} b={meineTuerme.filter((t) => t.tot).length} />
-            <div className={stil.turmreihen}>
-              {[
-                { t: team, liste: meineTuerme },
-                { t: 1 - team, liste: gegnerTuerme },
-              ].map(({ t, liste }) => (
-                <p key={t} style={{ '--team': TEAMFARBE[t as 0 | 1] } as React.CSSProperties}>
-                  <small>{t === team ? 'deine Türme' : 'ihre Türme'}</small>
-                  {liste.map((x) => (
-                    <i key={x.id} data-tot={x.tot ? '' : undefined} />
-                  ))}
-                </p>
-              ))}
-            </div>
-          </div>
+          <Vergleichstafel welt={w} team={team} />
 
           <div className={stil.seiten}>
             {gegner.map((x) => (

@@ -21,7 +21,10 @@ import { useSchnellsuche } from '../spielarten/useSchnellsuche';
 import { TischVerbindet } from '../tisch/TischVerbindet';
 import type { KartfunkMessage } from '../protocol';
 import { useTable } from '../useTable';
-import { Allein, Endblatt, Regeln } from '../minispiele/brolegends/Allein';
+import { Allein, Regeln } from '../minispiele/brolegends/Allein';
+import { Endbild, Kunst, Ladebild, Logo } from '../minispiele/brolegends/Bildschirme';
+import { Zeichen } from '../minispiele/brolegends/Zeichen';
+import bs from '../minispiele/brolegends/bildschirme.module.css';
 import { Elementvorschau } from '../minispiele/brolegends/Auswahl';
 import { Gast, Gastgeber } from '../minispiele/brolegends/funk';
 import { type Botkopf, botSchritt, neuerBot } from '../minispiele/brolegends/kern/bot';
@@ -85,84 +88,83 @@ function Menue({ onBack, onTisch, onAllein }: { onBack: () => void; onTisch: (id
     }
   };
   if (suche.suchstand) return <SuchWarten gameId="brolegends" stand={suche.suchstand} unter="BroLegends" onAbbrechen={suche.brichAb} />;
+  const allein = (sitze: 2 | 4): void => {
+    klangWecken();
+    onAllein(sitze);
+  };
+  // Startbild (Tom, 14.12.2026: „den Startscreen … ein bisschen netter"): großes Bild, goldener Schriftzug,
+  // ein Hauptknopf für das schnelle Spiel, darunter die anderen Wege als Karten.
   return (
-    <Huelle>
-      <div className={stil.blatt}>
-        <p className={stil.oben}>Pinguin gegen Pinguin · 1 gegen 1 oder 2 gegen 2</p>
-        <h1>BroLegends</h1>
-        {fehler && (
-          <p className={stil.fehler} role="alert">
-            {fehler}
-          </p>
-        )}
-        {suche.fehler && (
-          <p className={stil.fehler} role="alert">
-            {t(suche.fehler)}
-          </p>
-        )}
-        <button
-          type="button"
-          className={stil.los}
-          data-einstieg="allein"
-          disabled={gesperrt}
-          onClick={() => {
-            klangWecken();
-            onAllein(2);
-          }}
-        >
-          Gegen den Bot
-        </button>
-        <button
-          type="button"
-          className={stil.zweit}
-          data-einstieg="allein-vier"
-          disabled={gesperrt}
-          onClick={() => {
-            klangWecken();
-            onAllein(4);
-          }}
-        >
-          2 gegen 2 mit Bots
-          <small>Du und ein Bot gegen zwei Bots</small>
-        </button>
-        <button type="button" className={stil.zweit} data-einstieg="quickplay" disabled={gesperrt} onClick={() => void suche.starte(undefined)}>
-          Gegner suchen
-          <small>1 gegen 1 online — kommt niemand, springt ein Bot ein</small>
-        </button>
-        {/* Kein config: Der Regelsatz kommt aus dem Modul (CLAUDE.md, „Was das Modul weiß, schreibt der Client nicht ab"). */}
-        <button type="button" className={stil.zweit} disabled={gesperrt} onClick={() => void aktion(async () => (await api.createTable({ gameId: 'brolegends', seats: 2, rounds: 1, visibility: 'public' })).id)}>
-          Freund herausfordern
-          <small>1 gegen 1 — du bekommst einen Tischcode zum Weitergeben</small>
-        </button>
-        <button type="button" className={stil.zweit} disabled={gesperrt} onClick={() => void aktion(async () => (await api.createTable({ gameId: 'brolegends', seats: 4, rounds: 1, visibility: 'public' })).id)}>
-          2 gegen 2 mit Freunden
-          <small>Vier Plätze mit Tischcode — freie Plätze füllst du mit Bots</small>
-        </button>
-        <form
-          className={stil.code}
-          onSubmit={(e) => {
-            e.preventDefault();
-            void aktion(async () => {
-              const c = code.trim().toUpperCase();
-              const v = await api.tischPerCode(c);
-              if (v.gameId !== 'brolegends') throw new Error('Anderes Spiel');
-              const res = await api.beitretenPerCode(c);
-              if (res.angefragt) throw new Error('Tisch wartet auf Zusage');
-              return res.tableId;
-            });
-          }}
-        >
-          <input aria-label="Tischcode" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="Tischcode" maxLength={10} autoCapitalize="characters" />
-          <button type="submit" disabled={gesperrt || code.trim().length < 4}>
-            Beitreten
+    <div className={bs.start}>
+      <Kunst name="titel" />
+      <div className={bs.startinhalt}>
+        <Logo unter="Pinguin gegen Pinguin" />
+        <div className={bs.modi}>
+          {(fehler || suche.fehler) && (
+            <p className={bs.startfehler} role="alert">
+              {fehler ?? t(suche.fehler!)}
+            </p>
+          )}
+          <button type="button" className={bs.hauptmodus} data-einstieg="allein" disabled={gesperrt} onClick={() => allein(2)}>
+            <Zeichen name="schwerter" />
+            <b>Gegen den Bot</b>
+            <small>1 gegen 1, sofort los</small>
           </button>
-        </form>
-        <Regeln />
-        <button type="button" className={stil.zurueck} onClick={onBack}>
-          Zurück
-        </button>
+          <div className={bs.modusraster}>
+            <button type="button" className={bs.modus} data-einstieg="quickplay" disabled={gesperrt} onClick={() => void suche.starte(undefined)}>
+              <Zeichen name="auge" />
+              <b>Gegner suchen</b>
+              <small>1 gegen 1 online, sonst springt ein Bot ein</small>
+            </button>
+            <button type="button" className={bs.modus} data-einstieg="allein-vier" disabled={gesperrt} onClick={() => allein(4)}>
+              <Zeichen name="kraft" />
+              <b>2 gegen 2</b>
+              <small>Du und ein Bot gegen zwei Bots</small>
+            </button>
+            {/* Kein config: Der Regelsatz kommt aus dem Modul (CLAUDE.md, „Was das Modul weiß, schreibt der Client nicht ab"). */}
+            <button type="button" className={bs.modus} disabled={gesperrt} onClick={() => void aktion(async () => (await api.createTable({ gameId: 'brolegends', seats: 2, rounds: 1, visibility: 'public' })).id)}>
+              <Zeichen name="pokal" />
+              <b>Freund herausfordern</b>
+              <small>1 gegen 1 mit Tischcode</small>
+            </button>
+            <button type="button" className={bs.modus} disabled={gesperrt} onClick={() => void aktion(async () => (await api.createTable({ gameId: 'brolegends', seats: 4, rounds: 1, visibility: 'public' })).id)}>
+              <Zeichen name="herz" />
+              <b>2 gegen 2 mit Freunden</b>
+              <small>Vier Plätze, freie füllen Bots</small>
+            </button>
+          </div>
+        </div>
+        <div className={bs.startunten}>
+          <form
+            className={stil.code}
+            onSubmit={(e) => {
+              e.preventDefault();
+              void aktion(async () => {
+                const c = code.trim().toUpperCase();
+                const v = await api.tischPerCode(c);
+                if (v.gameId !== 'brolegends') throw new Error('Anderes Spiel');
+                const res = await api.beitretenPerCode(c);
+                if (res.angefragt) throw new Error('Tisch wartet auf Zusage');
+                return res.tableId;
+              });
+            }}
+          >
+            <input aria-label="Tischcode" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="Tischcode" maxLength={10} autoCapitalize="characters" />
+            <button type="submit" disabled={gesperrt || code.trim().length < 4}>
+              Beitreten
+            </button>
+          </form>
+          <details className={stil.mehr}>
+            <summary>Fünf Elemente · so wird gespielt</summary>
+            <Elementvorschau />
+            <Regeln />
+          </details>
+        </div>
       </div>
-    </Huelle>
+      <button type="button" className={bs.startzurueck} onClick={onBack} aria-label="Zurück">
+        <Zeichen name="zurueck" /> Zurück
+      </button>
+    </div>
   );
 }
 
@@ -461,15 +463,18 @@ function NetzDuell({ tableId, onBack, kontoId }: { tableId: string; onBack: () =
       )}
 
       {ausgang && (
-        <Endblatt
-          team={zuViert}
+        <Endbild
+          welt={w}
+          ich={ich}
           sieg={ausgang.sieger === null ? null : ausgang.sieger === team}
           grund={grundText(ausgang.grund)}
           // Bei Aufgabe und Frist meldet der Server keine Kills: Dann gilt, was dieses Gerät gesehen hat.
           kills={ausgang.grund === 'aufgabe' || ausgang.grund === 'frist' ? [teamKills(w, team), teamKills(w, 1 - team)] : [summe(ausgang.kills, team), summe(ausgang.kills, 1 - team)]}
           onZurueck={verlassen}
+          zurueckText="Tisch verlassen"
         />
       )}
+      {!ausgang && <Ladebild geladen={geladen} zeile={zuViert ? '2 gegen 2' : `Gegen ${gegnerName}`} />}
     </Spielbild>
   );
 }

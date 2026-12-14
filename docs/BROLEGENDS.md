@@ -48,6 +48,15 @@ Sterne im Grund — dieselbe Welt wie die goldenen Rahmen im Spind.
   Sie ersetzt die Fähigkeitenkarte (P) und die Infokarte (I). Der Draft geht
   nicht mehr von selbst auf (nur die allererste Wahl am Brunnen); ein
   Stufenruf oben links sagt, dass ein Punkt frei ist.
+- **Start, Laden, Ende** (`Bildschirme.tsx`, `bildschirme.module.css`, Tom,
+  14.12.2026): Das Startbild zeigt ein großes Bild, den goldenen Schriftzug,
+  einen Hauptknopf „Gegen den Bot" und die anderen Wege als Karten. Solange
+  die Bühne lädt, liegt das Ladebild darüber (Balken, wechselnde Tipps) und
+  blendet aus. Am Ende kommt das Endbild: Sieg oder Niederlage, Stand,
+  Spielzeit, Auszeichnungen (meiste Kills, Vasallen, Münzen, Drachen,
+  Lager) und darunter die Gegenüberstellung wie in der Übersicht. Die großen
+  Bilder sind bestellt (Bildbestellung 3, Ordner `kunst/`); bis dahin malt
+  das Spiel eine Nacht über dem Eis als SVG.
 - **Siegel** (`Siegel.tsx`): gemaltes Bild aus `bilder/`, sobald es da ist
   (docs/brolegends-bildbestellung.md), sonst die Zeichnung aus `Zeichen.tsx`
   — mit Glühen, Schimmer und Funken.

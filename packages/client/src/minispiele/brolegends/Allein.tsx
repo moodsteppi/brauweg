@@ -9,6 +9,7 @@
 import { useMemo, useRef, useState } from 'react';
 
 import { Elementvorschau } from './Auswahl';
+import { Endbild, Ladebild } from './Bildschirme';
 import { type Botkopf, botSchritt, neuerBot } from './kern/bot';
 import { type Welt, erzeugeWelt, kaufe, kaufePosten, lerne, nutze, stellePosten, schritt, teamKills, verkaufe, waehle, wirke } from './kern/welt';
 import { klang, klangWecken } from './klang';
@@ -44,13 +45,13 @@ export function Regeln(): React.JSX.Element {
         <span>
           <Zeichen name="funken" farbe="#ffe27a" />
         </span>
-        <span>{rechner ? 'Q, E, F und R machen eine Fähigkeit bereit, der Linksklick wirft sie dorthin, wo die Maus steht. Esc oder Rechtsklick bricht ab. B öffnet den Händler, P deine Fähigkeiten, 5 stellt einen Wachposten. In der Auswahl wählen 1, 2, 3.' : 'Fähigkeit antippen, dann Gegner, Ort oder Richtung wählen — oder den Knopf ziehen und loslassen.'}</span>
+        <span>{rechner ? 'Q, E, F und R machen eine Fähigkeit bereit, der Linksklick wirft sie dorthin, wo die Maus steht. Esc oder Rechtsklick bricht ab. B öffnet den Händler, 5 stellt einen Wachposten, 1 bis 4 lösen Meisterstücke aus. Tab gehalten zeigt die Übersicht mit beiden Seiten; ist eine Fähigkeit frei, wählst du sie dort mit 1, 2, 3, Shift mit Q, E, F oder R baut aus.' : 'Fähigkeit antippen, dann Gegner, Ort oder Richtung wählen — oder den Knopf ziehen und loslassen.'}</span>
       </li>
       <li>
         <span>
           <Zeichen name="hoch" farbe="#ffe27a" />
         </span>
-        <span>Vasallen und Monster geben Erfahrung und Münzen. Jede Stufe bringt einen Punkt. Der erste Punkt auf einen freien Platz öffnet die Auswahl: drei Fähigkeiten aus verschiedenen Elementen. Gleiche Elemente verstärken sich — ab 2 ein Bonus, mit 3 und 4 die starken. Meisterstücke mit Element zählen wie eine Fähigkeit mit.</span>
+        <span>Vasallen und Monster geben Erfahrung und Münzen. Jede Stufe bringt einen Punkt; oben links ruft es, wenn einer frei ist. Für einen freien Platz gibt es drei Fähigkeiten aus verschiedenen Elementen zur Wahl — in der Übersicht, wann du willst. Gleiche Elemente verstärken sich — ab 2 ein Bonus, mit 3 und 4 die starken. Meisterstücke mit Element zählen wie eine Fähigkeit mit.</span>
       </li>
       <li>
         <span>
@@ -65,34 +66,6 @@ export function Regeln(): React.JSX.Element {
         <span>Yeti, Robbe und der Eisdrache im Dschungel machen dich stärker.</span>
       </li>
     </ul>
-  );
-}
-
-export function Endblatt({ sieg, grund, kills, team, onNochmal, onZurueck }: { sieg: boolean | null; grund: string; kills: readonly [number, number]; team?: boolean; onNochmal?: () => void; onZurueck: () => void }): React.JSX.Element {
-  return (
-    <div className={stil.blatt} data-im-spiel="">
-      <p className={stil.oben}>{grund}</p>
-      <h1>{sieg === null ? 'Unentschieden' : sieg ? 'Sieg!' : 'Niederlage'}</h1>
-      <div className={stil.stand}>
-        <span>
-          {kills[0]}
-          <small>{team ? 'dein Team' : 'deine Kills'}</small>
-        </span>
-        <span>:</span>
-        <span>
-          {kills[1]}
-          <small>Gegner</small>
-        </span>
-      </div>
-      {onNochmal && (
-        <button type="button" className={stil.los} onClick={onNochmal}>
-          Noch eine Runde
-        </button>
-      )}
-      <button type="button" className={stil.zurueck} onClick={onZurueck}>
-        Zurück
-      </button>
-    </div>
   );
 }
 
@@ -192,8 +165,10 @@ function Runde({ name, figur, zuViert, onZurueck, onNochmal }: { name: string; f
         </button>
       )}
       {ende && w.ausgang && (
-        <Endblatt team={zuViert} sieg={w.ausgang.sieger === 0} grund={w.ausgang.grund === 'nexus' ? 'Nexus zerstört' : `${w.killZiel} Kills erreicht`} kills={[teamKills(w, 0), teamKills(w, 1)]} onNochmal={onNochmal} onZurueck={onZurueck} />
+        <Endbild welt={w} ich={0} sieg={w.ausgang.sieger === 0} grund={w.ausgang.grund === 'nexus' ? 'Nexus zerstört' : `${w.killZiel} Kills erreicht`} kills={[teamKills(w, 0), teamKills(w, 1)]} onNochmal={onNochmal} onZurueck={onZurueck} />
       )}
+      {/* Das Ladebild liegt über allem, bis die Bühne zeichnet, und blendet dann aus. */}
+      <Ladebild geladen={geladen} zeile={zuViert ? '2 gegen 2' : `Gegen ${w.helden[1]!.name}`} />
     </Spielbild>
   );
 }
