@@ -10,10 +10,9 @@ import { Color, type Group, type InstancedMesh, type Mesh, Object3D, Quaternion,
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as klonMitSkelett } from 'three/examples/jsm/utils/SkeletonUtils.js';
 
-import { CHAMPION, champion } from '../kern/champions';
-import { E, type Einheit, type Held, type Welt } from '../kern/welt';
+import { E, type Einheit, type Held, PINGUIN, type Welt } from '../kern/welt';
 import { TEAMFARBE } from '../zielhilfe';
-import { type Gang, Giraffe, Krabbe, Panda } from './Figuren';
+import { type Gang } from './Figuren';
 import { flughoehe } from './huepfer';
 import { zeige } from './sichtbar';
 import { zauberbild } from './zauberbilder';
@@ -61,11 +60,11 @@ function winkelZu(von: number, nach: number, t: number): number {
 
 /** Der Pinguin ist im Modell 1,8 m hoch; von schräg oben braucht er mehr, um neben Turm und Yeti zu bestehen. */
 const GROESSE = 1.7;
-/** So lange fliegt der Panda beim Bambussprung (die Regie in Zauber.tsx zeigt den Einschlag genauso spät). */
+/** So lange fliegt der Pinguin beim Flammensprung (die Regie in Zauber.tsx zeigt den Einschlag genauso spät). */
 const SPRUNG_DAUER = 0.3;
 /** Wie stark der Körper beim Laufen von Fuß zu Fuß kippt und wie schnell die Schritte kommen — je Champion. */
-const WACKELN = [0.13, 0.09, 0.025, 0.05];
-const SCHRITTTEMPO = [11, 9, 8, 17];
+const WACKELN = 0.13;
+const SCHRITTTEMPO = 11;
 
 interface Knochen {
   teile: Object3D[];
@@ -114,12 +113,9 @@ function Pinguinkoerper({ welt, sitz, gang }: { welt: WeltRef; sitz: number; gan
   );
 }
 
-/** Ein Champion auf der Bühne: Ort, Blick, Größe und alles, was um ihn schwebt. Den Körper zeichnet je Champion ein
- *  eigenes Stück — der Pinguin sein Modell, Panda, Giraffe und Krabbe ihre Grundkörper (Figuren.tsx). */
+/** Ein Pinguin auf der Bühne: Ort, Blick, Größe und alles, was um ihn schwebt. Seit dem Draft (14.12.2026) spielen
+ *  alle den Pinguin mit ihrem Skin aus der Lobby. */
 function Figur({ welt, sitz, ich }: { welt: WeltRef; sitz: number; ich: number }): React.JSX.Element {
-  // Welcher Champion hier steht, entscheidet sich erst auf dem Startblatt (und online erst mit „bereit“) — die Bühne
-  // steht da schon. Deshalb schaut jedes Bild nach und tauscht den Körper, sobald die Welt einen anderen meldet.
-  const [art, setArt] = useState(() => welt.current.helden[sitz]!.champion);
   const gruppe = useRef<Group>(null);
   const luft = useRef<Group>(null);
   const koerper = useRef<Group>(null);
@@ -130,7 +126,7 @@ function Figur({ welt, sitz, ich }: { welt: WeltRef; sitz: number; ich: number }
   const spiegel = useRef<Group>(null);
   const scholle = useRef<Mesh>(null);
   const gang = useRef<Gang>({ schritt: 0, phase: 0, hieb: 0, atem: sitz * 1.7, eile: false });
-  /** Bambussprung: wann er losging und wo die Figur da stand. */
+  /** Flammensprung: wann er losging und wo die Figur da stand. */
   const sprung = useRef({ ab: -9, x: 0, z: 0 });
   const stand = useRef({ x: 0, z: 0 });
   const gelesen = useRef<number | null>(null);
@@ -139,13 +135,12 @@ function Figur({ welt, sitz, ich }: { welt: WeltRef; sitz: number; ich: number }
   useFrame((s, dt) => {
     const w = welt.current;
     const h: Held = w.helden[sitz]!;
-    if (h.champion !== art) setArt(h.champion);
     const g = gruppe.current;
     const l = luft.current;
     const k = koerper.current;
     if (!g || !l || !k) return;
     const jetzt = s.clock.elapsedTime;
-    // Der Kern setzt den Panda beim Bambussprung sofort ans Ziel. Damit er im Bild springt statt zu verschwinden und
+    // Der Kern setzt den Pinguin beim Flammensprung sofort ans Ziel. Damit er im Bild springt statt zu verschwinden und
     // wieder aufzutauchen, merkt sich die Figur den Absprung und fliegt den Bogen nach. (Was schon vor dem ersten
     // Bild gemeldet war, ist alt und zählt nicht.)
     if (gelesen.current === null) gelesen.current = w.ereignisse.reduce((m, e) => Math.max(m, e.nr), 0);
@@ -170,32 +165,30 @@ function Figur({ welt, sitz, ich }: { welt: WeltRef; sitz: number; ich: number }
     l.position.y = flughoehe(h.id, jetzt) + (springt ? Math.sin(flug * Math.PI) * 3.2 : 0);
     g.rotation.y = winkelZu(g.rotation.y, h.rich, dt * 14);
 
-    const typ = champion(art);
-    const hoch = typ.hoehe / 3.9;
+    const hoch = PINGUIN.hoehe / 3.9;
     const rutscht = h.rutschUhr > 0;
     const eilt = h.eile > 0;
     const gg = gang.current;
-    if (h.bewegt && !rutscht) gg.phase += dt * (SCHRITTTEMPO[art] ?? 11) * (eilt ? 1.5 : 1);
+    if (h.bewegt && !rutscht) gg.phase += dt * SCHRITTTEMPO * (eilt ? 1.5 : 1);
     gg.schritt = h.bewegt && !rutscht ? Math.sin(gg.phase) : 0;
     gg.hieb = h.schlag > 0 ? Math.sin((1 - h.schlag / 0.25) * Math.PI) : 0;
     gg.eile = eilt;
     // Im Stand atmet er: ein leichtes Wippen, damit niemand wie eine Statue dasteht.
     gg.atem += dt * 2.6;
     const schritt = gg.schritt;
-    const gross = (art === CHAMPION.pinguin ? GROESSE : 1) * (h.kaiserUhr > 0 ? 1.35 : 1);
+    const gross = GROESSE * (h.kaiserUhr > 0 ? 1.35 : 1);
     k.scale.setScalar(k.scale.x + (gross - k.scale.x) * Math.min(1, dt * 8));
     // Watscheln: der ganze Körper kippt von Fuß zu Fuß und hüpft dabei ein wenig.
-    k.rotation.z = schritt * (WACKELN[art] ?? 0.1);
+    k.rotation.z = schritt * WACKELN;
     const ruhe = h.bewegt || h.betaeubt > 0 ? 0 : Math.sin(gg.atem);
     k.position.y = Math.abs(schritt) * 0.09 + (rutscht ? 0.25 : 0) + ruhe * 0.035;
     k.scale.y *= 1 + ruhe * 0.018;
-    // Pinguin und Panda lehnen sich beim Ausholen zurück; Giraffe und Krabbe schlagen mit Hals und Schere.
-    const lehnt = art === CHAMPION.pinguin || art === CHAMPION.panda;
-    k.rotation.x = rutscht ? 1.35 : lehnt && h.schlag > 0 ? -0.18 * (h.schlag / 0.25) : 0;
+    // Beim Ausholen lehnt er sich zurück; vom Engel aufgefangen liegt er auf dem Rücken.
+    k.rotation.x = h.engelUhr > 0 ? -1.45 : rutscht ? 1.35 : h.schlag > 0 ? -0.18 * (h.schlag / 0.25) : 0;
     // Der Eisblock nur, wenn er wirklich eingefroren ist (Frostschock); sonst kreisen Sterne um den Kopf (Zauber.tsx).
     if (eis.current) {
       eis.current.visible = h.betaeubt > 0 && h.gefroren > 0;
-      const breit = art === CHAMPION.krabbe ? 2 : 1.5;
+      const breit = 1.5;
       eis.current.scale.set(breit, 2.3 * hoch, breit);
       eis.current.position.y = 1.7 * hoch;
     }
@@ -215,13 +208,13 @@ function Figur({ welt, sitz, ich }: { welt: WeltRef; sitz: number; ich: number }
     }
     if (scholle.current) scholle.current.visible = h.wurzel > 0 && h.betaeubt <= 0;
     if (krone.current) {
-      // Die Krone gehört dem Kaiserpinguin; der Riesenpanda wächst nur (und steht im selben goldenen Kreis).
-      krone.current.visible = h.kaiserUhr > 0 && art === CHAMPION.pinguin;
+      krone.current.visible = h.kaiserUhr > 0;
       krone.current.rotation.y += dt * 2;
       krone.current.position.y = 5.3 + Math.sin(gg.atem * 1.6) * 0.12;
     }
     if (kreis.current) {
-      kreis.current.visible = h.kaiserUhr > 0;
+      // Der goldene Kreis: Kaiserpinguin — und der Engel des Lebens, solange er den Pinguin auffängt.
+      kreis.current.visible = h.kaiserUhr > 0 || h.engelUhr > 0;
       kreis.current.rotation.z += dt * 0.9;
     }
   });
@@ -239,7 +232,7 @@ function Figur({ welt, sitz, ich }: { welt: WeltRef; sitz: number; ich: number }
       </mesh>
       <group ref={luft}>
         <group ref={koerper}>
-          {art === CHAMPION.panda ? <Panda gang={gang} /> : art === CHAMPION.giraffe ? <Giraffe gang={gang} /> : art === CHAMPION.krabbe ? <Krabbe gang={gang} /> : <Pinguinkoerper welt={welt} sitz={sitz} gang={gang} />}
+          <Pinguinkoerper welt={welt} sitz={sitz} gang={gang} />
         </group>
         {/* Eingefroren: ein kantiger Eiskristall um die ganze Figur. */}
         <mesh ref={eis} position-y={1.7} scale={[1.5, 2.3, 1.5]} rotation-y={0.4} visible={false}>
@@ -662,8 +655,8 @@ export function Balken({ welt, ich }: { welt: WeltRef; ich: number }): React.JSX
       b.setColorAt(n, e.team === 2 ? GELB : e.team === ich % 2 ? GRUEN : ROT);
       n += 1;
     };
-    // Der Balken hängt knapp über dem Kopf: je Champion anders hoch, gewachsen (Kaiser, Riesenpanda) noch höher.
-    for (const h of w.helden) setze(h, 2.8, champion(h.champion).hoehe * (h.kaiserUhr > 0 ? 1.35 : 1) + 0.9, 0.34, true);
+    // Der Balken hängt knapp über dem Kopf, beim Kaiserpinguin noch höher.
+    for (const h of w.helden) setze(h, 2.8, PINGUIN.hoehe * (h.kaiserUhr > 0 ? 1.35 : 1) + 0.9, 0.34, true);
     for (const t of w.tuerme) setze(t, 3, 7.4, 0.3, true);
     for (const x of w.nexus) setze(x, 4.2, 7.6, 0.36, true);
     for (const m of w.monster) setze(m, m.typ === 'drache' ? 3.6 : 2, m.typ === 'drache' ? 6 : m.typ === 'yeti' ? 4.2 : 2.3, 0.26, true);

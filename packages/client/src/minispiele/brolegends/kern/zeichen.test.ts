@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { hatZeichen } from '../Zeichen';
-import { CHAMPIONS } from './champions';
+import { ELEMENT_REIHE, elementZeichen } from './elemente';
 import { FAEHIGKEITEN } from './faehigkeiten';
 import { GEGENSTAENDE, WERT_INFO, WERT_REIHE } from './laden';
 
@@ -36,11 +36,11 @@ describe('BroLegends: keine Emojis (Tom, 08.12.2026)', () => {
     expect(funde).toEqual([]);
   });
 
-  it('jede Fähigkeit, jeder Gegenstand, jeder Wert und jeder Champion hat eine eigene Zeichnung', () => {
+  it('jede Fähigkeit, jeder Gegenstand, jeder Wert und jedes Element hat eine eigene Zeichnung', () => {
     for (const f of FAEHIGKEITEN) expect(hatZeichen(f.id), f.id).toBe(true);
     for (const g of GEGENSTAENDE) expect(hatZeichen(g.id), g.id).toBe(true);
     for (const k of WERT_REIHE) expect(hatZeichen(WERT_INFO[k].zeichen), k).toBe(true);
-    for (const c of CHAMPIONS) expect(hatZeichen(c.id), c.id).toBe(true);
-    for (const name of ['muenze', 'schwerter', 'auge', 'drache', 'kraft', 'blatt', 'pokal', 'stick', 'funken', 'hoch', 'weite', 'zurueck']) expect(hatZeichen(name), name).toBe(true);
+    for (const e of ELEMENT_REIHE) expect(hatZeichen(elementZeichen(e)), e).toBe(true);
+    for (const name of ['muenze', 'schwerter', 'auge', 'drache', 'kraft', 'blatt', 'pokal', 'stick', 'funken', 'hoch', 'weite', 'zurueck', 'engel']) expect(hatZeichen(name), name).toBe(true);
   });
 });

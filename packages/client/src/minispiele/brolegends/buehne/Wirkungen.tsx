@@ -35,9 +35,12 @@ const GESCHOSS = {
   fisch: { farbe: '#ff9d4a', gross: 0.42, hoch: 1.3 },
   lawine: { farbe: '#ffffff', gross: 1.15, hoch: 1.1 },
   schnee: { farbe: '#f4fbff', gross: 0.62, hoch: 1.3 },
-  harpune: { farbe: '#1fd6c4', gross: 1, hoch: 1.5 },
-  // Der Scherenhaken der Krabbe: die Schere vorn; die Kette zurück zur Krabbe zieht die Regie (Zauber.tsx).
+  // Der Donnerspeer (Geschossart `harpune`): ein Speer aus Blitz.
+  harpune: { farbe: '#ffe94d', gross: 1, hoch: 1.5 },
+  // Der Scherenhaken (Reserve): die Schere vorn; die Kette zieht die Regie (Zauber.tsx).
   haken: { farbe: '#ff7a5c', gross: 0.6, hoch: 1.4 },
+  // Der Feuerball: eine glühende Kugel, die Flammen zieht die Regie (Zauber.tsx).
+  feuer: { farbe: '#ff7a3d', gross: 0.7, hoch: 1.4 },
 } as const;
 /** Die Lawine ist eine Reihe rollender Schneebrocken: wo sie quer zur Richtung liegen, wie groß, wie hoch. */
 const LAWINE_BROCKEN = [
@@ -111,9 +114,9 @@ export function Geschosse({ welt }: { welt: WeltRef }): React.JSX.Element {
         <icosahedronGeometry args={[1, 1]} />
         <meshStandardMaterial emissive="#ffffff" emissiveIntensity={0.35} roughness={0.4} flatShading />
       </instancedMesh>
-      {/* Die Eisharpune: ein langer Speer aus Eis, der sich um seine Achse dreht. */}
+      {/* Der Donnerspeer: ein langer Speer aus Blitz, der sich um seine Achse dreht. */}
       <instancedMesh ref={speere} args={[spitze, undefined, 8]} frustumCulled={false}>
-        <meshStandardMaterial color="#d9fffb" emissive="#1fd6c4" emissiveIntensity={0.9} roughness={0.15} flatShading />
+        <meshStandardMaterial color="#fffbe0" emissive="#ffd21f" emissiveIntensity={1.1} roughness={0.15} flatShading />
       </instancedMesh>
     </>
   );
@@ -145,6 +148,7 @@ export function Felder({ welt }: { welt: WeltRef }): React.JSX.Element {
   const schatten = useRef<(Mesh | null)[]>([]);
   const ringe = useRef<(Mesh | null)[]>([]);
   const strudel = useRef<(Mesh | null)[]>([]);
+  const wasser = useRef<(Mesh | null)[]>([]);
   useFrame((s) => {
     const liste = welt.current.felder;
     const t = s.clock.elapsedTime;
@@ -161,7 +165,7 @@ export function Felder({ welt }: { welt: WeltRef }): React.JSX.Element {
       const wi = wirbel.current[i]!;
       fe.visible = f.art === 'feuer';
       b.visible = f.art === 'brocken';
-      // Der Mahlstrom der Krabbe ist dasselbe Wasser wie das Eisloch, nur so groß wie sein Feld.
+      // Der Treibsand ist derselbe Strudel wie das Eisloch, nur so groß wie sein Feld und aus Sand statt Wasser.
       a.visible = f.art === 'anker' || f.art === 'strudel';
       a.scale.setScalar(f.art === 'strudel' ? f.r / 1.3 : 1);
       wi.visible = f.art === 'wirbel';
@@ -183,7 +187,7 @@ export function Felder({ welt }: { welt: WeltRef }): React.JSX.Element {
         b.scale.setScalar(f.r);
         const fall = f.uhr / f.dauer;
         const stein = steine.current[i];
-        // Der Brocken stürzt und dreht sich, sein Schatten wächst ihm am Boden entgegen.
+        // Der Meteor stürzt und dreht sich, sein Schatten wächst ihm am Boden entgegen.
         if (stein) {
           stein.position.y = fall * 26 + 0.4;
           stein.rotation.set(t * 5, t * 3, 0);
@@ -199,8 +203,14 @@ export function Felder({ welt }: { welt: WeltRef }): React.JSX.Element {
           ring.rotation.z = t * 1.5;
           (ring.material as MeshBasicMaterial).color.set(TEAMFARBE[f.team]);
         }
+        const sand = f.art === 'strudel';
         const st = strudel.current[i];
-        if (st) st.rotation.z = -t * (f.art === 'strudel' ? 4.2 : 2.4);
+        if (st) {
+          st.rotation.z = -t * (sand ? 3.2 : 2.4);
+          (st.material as MeshBasicMaterial).color.set(sand ? '#f0c987' : '#8fd4ff');
+        }
+        const wa = wasser.current[i];
+        if (wa) (wa.material as MeshBasicMaterial).color.set(sand ? '#7a5428' : '#0d3558');
       }
     }
   });
@@ -229,7 +239,7 @@ export function Felder({ welt }: { welt: WeltRef }): React.JSX.Element {
               <meshBasicMaterial color="#ffb13a" transparent opacity={0.3} depthWrite={false} />
             </mesh>
           </group>
-          {/* Riesenbrocken: Schatten am Boden, darüber der stürzende Eisklotz. */}
+          {/* Meteor: Schatten am Boden, darüber der stürzende, glühende Fels. */}
           <group
             ref={(g) => {
               brocken.current[i] = g;
@@ -256,7 +266,7 @@ export function Felder({ welt }: { welt: WeltRef }): React.JSX.Element {
               scale={[0.5, 0.62, 0.5]}
             >
               <icosahedronGeometry args={[1, 0]} />
-              <meshStandardMaterial color="#d8f1ff" emissive="#58b4f0" emissiveIntensity={0.35} flatShading roughness={0.25} />
+              <meshStandardMaterial color="#5a3424" emissive="#ff6a1f" emissiveIntensity={0.9} flatShading roughness={0.5} />
             </mesh>
           </group>
           {/* Eiswirbel: vier Scheiben übereinander, nach oben enger — ein Sturm, der um den Pinguin steht. */}
@@ -290,7 +300,13 @@ export function Felder({ welt }: { welt: WeltRef }): React.JSX.Element {
               anker.current[i] = g;
             }}
           >
-            <mesh rotation-x={-Math.PI / 2} position-y={0.07}>
+            <mesh
+              rotation-x={-Math.PI / 2}
+              position-y={0.07}
+              ref={(m) => {
+                wasser.current[i] = m;
+              }}
+            >
               <circleGeometry args={[1.1, 28]} />
               <meshBasicMaterial color="#0d3558" />
             </mesh>

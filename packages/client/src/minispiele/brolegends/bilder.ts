@@ -1,0 +1,17 @@
+/**
+ * BroLegends: die gemalten Bilder für Fähigkeiten, Gegenstände, Elemente und Zustände (Bildbestellung,
+ * docs/brolegends-bildbestellung.md). Tom malt sie selbst; `werkzeug/brolegends-bilder.sh` legt sie als WebP nach
+ * `bilder/<gruppe>/<name>.webp`. Fehlt ein Bild, zeigt `Siegel` das gezeichnete Zeichen aus `Zeichen.tsx`.
+ */
+
+export type Bildgruppe = 'elemente' | 'faehigkeiten' | 'gegenstaende' | 'zustaende';
+
+const DATEIEN = import.meta.glob('./bilder/**/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+
+/** Die Adresse eines gemalten Bilds, oder `null`, solange es noch nicht geliefert ist. */
+export function bildUrl(gruppe: Bildgruppe, name: string): string | null {
+  return DATEIEN[`./bilder/${gruppe}/${name}.webp`] ?? null;
+}
+
+/** Wie viele Bilder schon da sind — für die Bildbestellung und den Test. */
+export const bilderDa = (): number => Object.keys(DATEIEN).length;

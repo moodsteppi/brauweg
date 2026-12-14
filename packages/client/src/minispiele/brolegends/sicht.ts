@@ -19,8 +19,6 @@ export interface BroLegendsSicht {
   readonly killZiel: number;
   /** Menschliche Sitze, die „bereit" gemeldet haben. */
   readonly bereit: readonly number[];
-  /** Der gewählte Champion je Sitz (Nummer in `kern/champions.ts`), −1 = keiner gemeldet (Bots, Säumige). */
-  readonly champions: readonly number[];
   readonly gestartet: boolean;
   readonly ausstiege: readonly number[];
   readonly ausgang: BroLegendsAusgang | null;

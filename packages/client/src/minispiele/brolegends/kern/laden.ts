@@ -2,12 +2,17 @@
  * BroLegends: der Laden.
  *
  * Für Vasallen, Monster, Türme und Kills gibt es Münzen. Am eigenen Stützpunkt (und solange man liegt) kauft man
- * davon Gegenstände — seit dem 12.12.2026 zum Zusammenbauen (Tom: „im Shop machen wir jetzt auch wie bei League
- * of Legends Items, die man bauen kann … Buch für Zauberstärke, Magieresistenz und so").
+ * davon Gegenstände zum Zusammenbauen (Tom, 12.12.2026: „wie bei League of Legends Items, die man bauen kann").
  *
- * **Grundteile** kosten wenig und bringen einen Wert. **Fertige Gegenstände** bestehen aus zwei Grundteilen und
- * einem Aufpreis; wer die Teile schon in der Tasche hat, zahlt nur noch den Rest. In die Tasche passen sechs
- * Gegenstände. Verkaufen geht auch, zu 60 % des Preises.
+ * Seit dem 14.12.2026 (Tom: „links eine Sidebar mit den Basis-Items … rechts große Spezial-Items, die man aus
+ * Basis-Teilen baut. Sie müssen teuer sein, je nach Stärke"):
+ * - **Grundteile** kosten wenig und bringen einen Wert: Schwert, Morgenstern, Kettenhemd, Runenmantel,
+ *   Lebenskristall, Zauberbuch, Windstiefel, Sanduhr, Kampfhandschuh.
+ * - **Spezial-Gegenstände** bestehen aus zwei bis vier Grundteilen und einem Aufpreis und haben eine eigene Wirkung
+ *   (`passiv`, wirkt in kern/welt.ts). Von Tom: Riesenmorgenstern (Auto-Attacken mit Flächenschaden) und Engel des
+ *   Lebens (zweites Leben). Die anderen sind dazuerfunden, je einer passend zu einem Element.
+ * Wer Teile schon in der Tasche hat, zahlt nur noch den Rest. In die Tasche passen sechs Gegenstände. Verkaufen geht
+ * auch, zu 60 % des Preises.
  *
  * **Die Werte** sind Zahlen wie beim Vorbild, damit man sie vergleichen kann:
  * - Leben und Angriff zählen einfach dazu.
@@ -37,15 +42,15 @@ export const WERT_REIHE = ['leben', 'angriff', 'ruestung', 'magieresistenz', 'za
 
 /** Wie ein Wert heißt, welches Zeichen er hat und ob hinter der Zahl ein Prozent steht. */
 export const WERT_INFO: Record<keyof Werte, { name: string; zeichen: string; prozent: boolean; text: string }> = {
-  leben: { name: 'Leben', zeichen: 'fischherz', prozent: false, text: 'So viel hältst du aus.' },
-  angriff: { name: 'Angriff', zeichen: 'eisdolch', prozent: false, text: 'Schaden deiner Grundangriffe.' },
-  ruestung: { name: 'Rüstung', zeichen: 'lederwams', prozent: false, text: 'Dämpft Grundangriffe von Champions, Vasallen, Monstern und Türmen.' },
-  magieresistenz: { name: 'Magieresistenz', zeichen: 'wollumhang', prozent: false, text: 'Dämpft den Schaden gegnerischer Fähigkeiten.' },
+  leben: { name: 'Leben', zeichen: 'lebenskristall', prozent: false, text: 'So viel hältst du aus.' },
+  angriff: { name: 'Angriff', zeichen: 'schwert', prozent: false, text: 'Schaden deiner Grundangriffe.' },
+  ruestung: { name: 'Rüstung', zeichen: 'kettenhemd', prozent: false, text: 'Dämpft Grundangriffe von Champions, Vasallen, Monstern und Türmen.' },
+  magieresistenz: { name: 'Magieresistenz', zeichen: 'runenmantel', prozent: false, text: 'Dämpft den Schaden gegnerischer Fähigkeiten.' },
   zauberstaerke: { name: 'Zauberstärke', zeichen: 'zauberbuch', prozent: false, text: 'Je Punkt 1 % mehr Schaden deiner Fähigkeiten.' },
-  tempo: { name: 'Tempo', zeichen: 'flitzeschuhe', prozent: true, text: 'Du läufst schneller.' },
+  tempo: { name: 'Tempo', zeichen: 'windstiefel', prozent: true, text: 'Du läufst schneller.' },
   faehigkeitstempo: { name: 'Fähigkeitstempo', zeichen: 'sanduhr', prozent: false, text: 'Deine Fähigkeiten sind schneller wieder bereit.' },
-  angriffstempo: { name: 'Angriffstempo', zeichen: 'federhandschuh', prozent: true, text: 'Du greifst öfter an.' },
-  lebensraub: { name: 'Lebensraub', zeichen: 'eisklinge', prozent: true, text: 'So viel vom Schaden deiner Grundangriffe heilt dich.' },
+  angriffstempo: { name: 'Angriffstempo', zeichen: 'kampfhandschuh', prozent: true, text: 'Du greifst öfter an.' },
+  lebensraub: { name: 'Lebensraub', zeichen: 'wildherz', prozent: true, text: 'So viel vom Schaden deiner Grundangriffe heilt dich.' },
 };
 
 /** Mehr als das zählt nicht — sonst gewinnt, wer sechsmal dieselben Schuhe kauft. */
@@ -53,41 +58,147 @@ export const WERT_GRENZE: Partial<Record<keyof Werte, number>> = { tempo: 30, an
 
 export const leereWerte = (): Werte => ({ leben: 0, angriff: 0, ruestung: 0, magieresistenz: 0, zauberstaerke: 0, tempo: 0, faehigkeitstempo: 0, angriffstempo: 0, lebensraub: 0 });
 
+/** Die Wirkungen der Spezial-Gegenstände. Was sie tun, rechnet kern/welt.ts; die Zahlen stehen in `PASSIV`. */
+export type Passiv = 'flaechenschlag' | 'zweitesLeben' | 'eiseshauch' | 'glut' | 'entladung' | 'blutrausch' | 'dornen' | 'ultTempo' | 'standfest';
+
 export interface Gegenstand {
   readonly id: string;
   readonly name: string;
-  /** Der volle Preis — bei fertigen Gegenständen samt der Teile. */
+  /** Der volle Preis — bei Spezial-Gegenständen samt der Teile. */
   readonly preis: number;
   /** Die Teile, aus denen er gebaut wird (Kennungen); leer bei Grundteilen. */
   readonly aus: readonly string[];
   readonly werte: Partial<Werte>;
   /** Wozu man ihn kauft — ein, zwei Sätze für den Händler. */
   readonly wozu: string;
+  /** Die eigene Wirkung eines Spezial-Gegenstands, mit Namen und Text für den Händler. */
+  readonly passiv?: { readonly art: Passiv; readonly name: string; readonly text: string };
+  /** Passt zu diesem Element (für Bot, Tipp-Ecke und Farbe im Händler). */
+  readonly element?: 'eis' | 'feuer' | 'blitz' | 'tier' | 'erde';
 }
+
+/** Zahlen der Wirkungen — an einer Stelle, damit Tom sie leicht ändern kann. */
+export const PASSIV = {
+  /** Riesenmorgenstern: so weit um das Ziel und mit diesem Anteil trifft jede Auto-Attacke alle anderen Gegner. */
+  flaechenschlag: { radius: 2.5, anteil: 0.6 },
+  /** Engel des Lebens: so lange liegt man, bis zu diesem Anteil lädt das Leben auf, so lange bis zum nächsten Mal. */
+  zweitesLeben: { dauer: 5, leben: 0.4, abkling: 180 },
+  /** Frostzepter: Fähigkeitstreffer machen so viel Prozent langsamer, so lange. */
+  eiseshauch: { kalt: 20, dauer: 2 },
+  /** Glutfoliant: Brennende nehmen so viel mehr Schaden von deinen Fähigkeiten. */
+  glut: { faktor: 1.15 },
+  /** Donnerklinge: jede n-te Auto-Attacke entlädt einen Blitz mit diesem Schaden. */
+  entladung: { jede: 3, schaden: 60 },
+  /** Wildherz: unter dieser Schwelle so viel mehr Angriffstempo (Prozent). */
+  blutrausch: { schwelle: 0.4, angriffstempo: 30 },
+  /** Felsenpanzer: dieser Anteil vom Schaden gegnerischer Auto-Attacken geht an den Angreifer. */
+  dornen: { anteil: 0.25 },
+  /** Sternenmantel: Die Abklingzeit der Ult schrumpft auf diesen Anteil. */
+  ultTempo: { faktor: 0.8 },
+  /** Eisenstiefel: Betäubungen enden um diesen Anteil früher. */
+  standfest: { anteil: 0.2 },
+} as const;
 
 /** Die Reihenfolge ist zugleich die Nummer, unter der ein Gegenstand in der Tasche liegt und durch den Funk reist. */
 export const GEGENSTAENDE: readonly Gegenstand[] = [
-  // ---- Grundteile ----
-  { id: 'fischherz', name: 'Fischherz', preis: 250, aus: [], werte: { leben: 120 }, wozu: 'Mehr Leben. Hilft gegen alles und steckt in vielen dicken Gegenständen.' },
-  { id: 'eisdolch', name: 'Eisdolch', preis: 250, aus: [], werte: { angriff: 10 }, wozu: 'Deine Grundangriffe treffen härter: Vasallen, Monster und Türme fallen schneller.' },
-  { id: 'lederwams', name: 'Lederwams', preis: 220, aus: [], werte: { ruestung: 15 }, wozu: 'Rüstung gegen Grundangriffe — von Champions, Vasallen, Monstern und Türmen.' },
-  { id: 'wollumhang', name: 'Wollumhang', preis: 220, aus: [], werte: { magieresistenz: 15 }, wozu: 'Magieresistenz gegen alles, was aus einer Fähigkeit kommt.' },
-  { id: 'zauberbuch', name: 'Zauberbuch', preis: 250, aus: [], werte: { zauberstaerke: 10 }, wozu: 'Zauberstärke: Deine Fähigkeiten richten mehr Schaden an.' },
-  { id: 'flitzeschuhe', name: 'Flitzeschuhe', preis: 220, aus: [], werte: { tempo: 5 }, wozu: 'Schneller laufen: besser nachsetzen, leichter entkommen.' },
-  { id: 'sanduhr', name: 'Sanduhr', preis: 220, aus: [], werte: { faehigkeitstempo: 10 }, wozu: 'Deine Fähigkeiten sind früher wieder bereit.' },
-  { id: 'federhandschuh', name: 'Federhandschuh', preis: 220, aus: [], werte: { angriffstempo: 15 }, wozu: 'Du greifst öfter an.' },
-  // ---- Fertige Gegenstände ----
-  { id: 'walrosspanzer', name: 'Walrosspanzer', preis: 850, aus: ['fischherz', 'lederwams'], werte: { leben: 300, ruestung: 40 }, wozu: 'Viel Leben und viel Rüstung. Für alle, die vorn stehen und gegen Gegner, die viel zuschlagen.' },
-  { id: 'geisterschleier', name: 'Geisterschleier', preis: 850, aus: ['fischherz', 'wollumhang'], werte: { leben: 300, magieresistenz: 40 }, wozu: 'Viel Leben und viel Magieresistenz. Gegen Gegner, die dich mit Fähigkeiten zerlegen.' },
-  { id: 'bollwerk', name: 'Bollwerk', preis: 800, aus: ['lederwams', 'wollumhang'], werte: { leben: 120, ruestung: 30, magieresistenz: 30 }, wozu: 'Rüstung und Magieresistenz in einem — wenn der Gegner beides kann.' },
-  { id: 'eisklinge', name: 'Eisklinge', preis: 850, aus: ['eisdolch', 'eisdolch'], werte: { angriff: 28, lebensraub: 10 }, wozu: 'Viel Angriff, und jeder Grundangriff heilt dich ein wenig. Für lange Kämpfe und den Dschungel.' },
-  { id: 'sturmfeder', name: 'Sturmfeder', preis: 850, aus: ['eisdolch', 'federhandschuh'], werte: { angriff: 16, angriffstempo: 40 }, wozu: 'Du schlägst viel öfter zu. Reißt Türme ein und zermürbt jeden, der stehen bleibt.' },
-  { id: 'kriegshammer', name: 'Kriegshammer', preis: 850, aus: ['eisdolch', 'fischherz'], werte: { angriff: 22, leben: 260 }, wozu: 'Angriff und Leben: austeilen und einstecken. Die sichere Wahl für Nahkämpfer.' },
-  { id: 'zauberstab', name: 'Zauberstab', preis: 850, aus: ['zauberbuch', 'zauberbuch'], werte: { zauberstaerke: 30 }, wozu: 'Die meiste Zauberstärke. Wenn deine Fähigkeiten den Schaden machen sollen.' },
-  { id: 'frostfoliant', name: 'Frostfoliant', preis: 850, aus: ['zauberbuch', 'sanduhr'], werte: { zauberstaerke: 18, faehigkeitstempo: 25 }, wozu: 'Zauberstärke und Fähigkeitstempo: Du wirfst härter und viel öfter.' },
-  { id: 'gletscherkrone', name: 'Gletscherkrone', preis: 850, aus: ['zauberbuch', 'fischherz'], werte: { zauberstaerke: 20, leben: 260 }, wozu: 'Zauberstärke und Leben — für Zauberer, die nicht beim ersten Treffer umfallen wollen.' },
-  { id: 'sturmstiefel', name: 'Sturmstiefel', preis: 750, aus: ['flitzeschuhe', 'federhandschuh'], werte: { tempo: 12, angriffstempo: 25 }, wozu: 'Schnell auf den Beinen und schnell mit den Fäusten.' },
-  { id: 'eisenstiefel', name: 'Eisenstiefel', preis: 750, aus: ['flitzeschuhe', 'lederwams'], werte: { tempo: 12, ruestung: 25 }, wozu: 'Schnell und gepanzert: hinein in den Kampf und heil wieder heraus.' },
+  // ---- Grundteile (Tom: „Schwert, Rüstung, Magieresistenz, Leben, Zauberbuch …") ----
+  { id: 'schwert', name: 'Schwert', preis: 300, aus: [], werte: { angriff: 12 }, wozu: 'Deine Grundangriffe treffen härter: Vasallen, Monster und Türme fallen schneller. Drei davon stecken im Riesenmorgenstern.' },
+  { id: 'morgenstern', name: 'Morgenstern', preis: 450, aus: [], werte: { angriff: 20 }, wozu: 'Ein schwerer Schlag: viel Angriff auf einmal. Das Herzstück des Riesenmorgensterns.' },
+  { id: 'kettenhemd', name: 'Kettenhemd', preis: 250, aus: [], werte: { ruestung: 15 }, wozu: 'Rüstung gegen Grundangriffe — von Pinguinen, Vasallen, Monstern und Türmen.' },
+  { id: 'runenmantel', name: 'Runenmantel', preis: 250, aus: [], werte: { magieresistenz: 15 }, wozu: 'Magieresistenz gegen alles, was aus einer Fähigkeit kommt.' },
+  { id: 'lebenskristall', name: 'Lebenskristall', preis: 300, aus: [], werte: { leben: 150 }, wozu: 'Mehr Leben. Hilft gegen alles und steckt in vielen dicken Gegenständen.' },
+  { id: 'zauberbuch', name: 'Zauberbuch', preis: 300, aus: [], werte: { zauberstaerke: 15 }, wozu: 'Zauberstärke: Deine Fähigkeiten richten mehr Schaden an.' },
+  { id: 'windstiefel', name: 'Windstiefel', preis: 250, aus: [], werte: { tempo: 5 }, wozu: 'Schneller laufen: besser nachsetzen, leichter entkommen.' },
+  { id: 'sanduhr', name: 'Sanduhr', preis: 250, aus: [], werte: { faehigkeitstempo: 10 }, wozu: 'Deine Fähigkeiten sind früher wieder bereit.' },
+  { id: 'kampfhandschuh', name: 'Kampfhandschuh', preis: 250, aus: [], werte: { angriffstempo: 15 }, wozu: 'Du greifst öfter an.' },
+  // ---- Spezial-Gegenstände ----
+  {
+    id: 'riesenmorgenstern',
+    name: 'Riesenmorgenstern',
+    preis: 2100,
+    aus: ['schwert', 'schwert', 'schwert', 'morgenstern'],
+    werte: { angriff: 65 },
+    wozu: 'Der schwerste Schlag im Laden. Räumt ganze Vasallenwellen ab und trifft jeden, der neben deinem Ziel steht.',
+    passiv: { art: 'flaechenschlag', name: 'Flächenschlag', text: 'Deine Auto-Attacken treffen alle Gegner im Umkreis von 2,5 m um das Ziel mit 60 % Schaden.' },
+  },
+  {
+    id: 'engel',
+    name: 'Engel des Lebens',
+    preis: 1900,
+    aus: ['lebenskristall', 'runenmantel'],
+    werte: { leben: 300, magieresistenz: 35 },
+    wozu: 'Ein zweites Leben. Wer dich erledigen will, muss es zweimal schaffen.',
+    passiv: { art: 'zweitesLeben', name: 'Zweites Leben', text: 'Ein tödlicher Treffer tötet dich nicht: Du liegst 5 s am Boden und lädst bis 40 % Leben auf. Wer dich in der Zeit trifft, kann dich noch erledigen. Danach 180 s Abklingzeit.' },
+  },
+  {
+    id: 'frostzepter',
+    name: 'Frostzepter',
+    preis: 1500,
+    aus: ['zauberbuch', 'zauberbuch', 'sanduhr'],
+    werte: { zauberstaerke: 40, faehigkeitstempo: 20 },
+    wozu: 'Für Zauberer, die ihre Gegner nicht mehr weglaufen lassen.',
+    passiv: { art: 'eiseshauch', name: 'Eiseshauch', text: 'Jeder Treffer deiner Fähigkeiten macht 2 s um 20 % langsamer. Mit dem Eis-Bonus zählt der stärkere.' },
+    element: 'eis',
+  },
+  {
+    id: 'glutfoliant',
+    name: 'Glutfoliant',
+    preis: 1800,
+    aus: ['zauberbuch', 'zauberbuch', 'zauberbuch'],
+    werte: { zauberstaerke: 70 },
+    wozu: 'Die meiste Zauberstärke im Laden. Am stärksten, wenn deine Gegner schon brennen.',
+    passiv: { art: 'glut', name: 'Glut', text: 'Brennende Gegner nehmen 15 % mehr Schaden von deinen Fähigkeiten.' },
+    element: 'feuer',
+  },
+  {
+    id: 'donnerklinge',
+    name: 'Donnerklinge',
+    preis: 1700,
+    aus: ['schwert', 'kampfhandschuh', 'windstiefel'],
+    werte: { angriff: 25, angriffstempo: 30, tempo: 7 },
+    wozu: 'Schnell und gefährlich: Jeder dritte Schlag ist ein Blitz.',
+    passiv: { art: 'entladung', name: 'Entladung', text: 'Jede dritte Auto-Attacke entlädt einen Blitz: 60 Schaden obendrauf, und das Ziel ist geladen (der Blitz trifft es härter).' },
+    element: 'blitz',
+  },
+  {
+    id: 'wildherz',
+    name: 'Wildherz',
+    preis: 1700,
+    aus: ['lebenskristall', 'lebenskristall', 'schwert'],
+    werte: { leben: 350, angriff: 20, lebensraub: 10 },
+    wozu: 'Viel Leben, und jeder Schlag heilt. Je enger es wird, desto wilder schlägst du zu.',
+    passiv: { art: 'blutrausch', name: 'Blutrausch', text: 'Unter 40 % Leben greifst du 30 % schneller an.' },
+    element: 'tier',
+  },
+  {
+    id: 'felsenpanzer',
+    name: 'Felsenpanzer',
+    preis: 1600,
+    aus: ['kettenhemd', 'kettenhemd', 'lebenskristall'],
+    werte: { ruestung: 55, leben: 250 },
+    wozu: 'Wer dich schlägt, tut sich selbst weh. Gegen alle, die mit Auto-Attacken kommen.',
+    passiv: { art: 'dornen', name: 'Dornen', text: '25 % des Schadens gegnerischer Auto-Attacken gehen an den Angreifer zurück.' },
+    element: 'erde',
+  },
+  {
+    id: 'sternenmantel',
+    name: 'Sternenmantel',
+    preis: 1400,
+    aus: ['sanduhr', 'sanduhr', 'runenmantel'],
+    werte: { faehigkeitstempo: 30, magieresistenz: 30 },
+    wozu: 'Für alle, die von ihrer Ult leben.',
+    passiv: { art: 'ultTempo', name: 'Sternenlauf', text: 'Deine Ult ist 20 % schneller wieder bereit.' },
+  },
+  { id: 'sturmstiefel', name: 'Sturmstiefel', preis: 900, aus: ['windstiefel', 'kampfhandschuh'], werte: { tempo: 12, angriffstempo: 25 }, wozu: 'Schnell auf den Beinen und schnell mit den Fäusten.' },
+  {
+    id: 'eisenstiefel',
+    name: 'Eisenstiefel',
+    preis: 900,
+    aus: ['windstiefel', 'kettenhemd'],
+    werte: { tempo: 10, ruestung: 25 },
+    wozu: 'Schnell und gepanzert: hinein in den Kampf und heil wieder heraus.',
+    passiv: { art: 'standfest', name: 'Standfest', text: 'Betäubungen auf dir enden 20 % früher.' },
+  },
 ];
 
 const NACH_ID = new Map(GEGENSTAENDE.map((g, i) => [g.id, i] as const));
@@ -122,9 +233,13 @@ export function kaufPlan(tasche: readonly number[], nr: number): { preis: number
   return { preis, verbraucht, platz: belegt < TASCHE };
 }
 
-/** Die Werte einer Tasche zusammengezählt, mit den Grenzen aus `WERT_GRENZE`. */
-export function taschenWerte(tasche: readonly number[]): Werte {
+/**
+ * Die Werte einer Tasche zusammengezählt, mit den Grenzen aus `WERT_GRENZE`. `dazu` sind Werte, die nicht aus der
+ * Tasche kommen (die Element-Boni, kern/elemente.ts) — sie zählen zur Grenze mit.
+ */
+export function taschenWerte(tasche: readonly number[], dazu: Partial<Werte> = {}): Werte {
   const w = leereWerte();
+  for (const k of WERT_REIHE) w[k] += dazu[k] ?? 0;
   for (const nr of tasche) {
     const g = GEGENSTAENDE[nr];
     if (!g) continue;
@@ -148,6 +263,9 @@ export const gegenstandWerte = (g: Gegenstand): string[] => WERT_REIHE.filter((k
 
 /** Wie viel vom Schaden durchkommt, wenn so viel Rüstung oder Magieresistenz davorsteht. */
 export const durchlass = (abwehr: number): number => 100 / (100 + Math.max(0, abwehr));
+
+/** Liegt ein Gegenstand mit dieser Wirkung in der Tasche? */
+export const hatPassiv = (tasche: readonly number[], art: Passiv): boolean => tasche.some((nr) => GEGENSTAENDE[nr]?.passiv?.art === art);
 
 /** Wozu sich ein Grundteil ausbauen lässt — für den Händler: „wird zu …". */
 export const wirdZu = (nr: number): Gegenstand[] => {

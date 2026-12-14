@@ -1,11 +1,12 @@
 /**
  * BroLegends: die Fähigkeiten.
  *
- * Seit dem 12.12.2026 gibt es Champions (Tom: „dass man nicht mehr so frei wählen kann … eine fixe Q, E, … R",
- * `kern/champions.ts`): Jeder Champion hat vier feste Fähigkeiten auf den Plätzen Q, E, F und R (Ult). Diese
- * Datei ist der Katalog — jede Fähigkeit einmal, unter ihrer Kennung. Welche ein Champion hat, steht in seinem
- * `kit`. Fähigkeiten der ersten Fassungen, die gerade kein Champion trägt (Zap, Blitz, Glutfeld …), bleiben als
- * Vorrat stehen: Ein fünfter Champion findet sie fertig vor, samt Bild und Test.
+ * Seit dem 14.12.2026 gibt es keine Champions mehr (Tom: Fähigkeiten-Draft mit Elementen, kern/elemente.ts): Jeder
+ * Platz (Q, E, F, R = Ult) bietet fünf Fähigkeiten, eine je Element, und wer den Platz zum ersten Mal lernt, wählt
+ * aus drei davon. Diese Datei ist der Katalog — jede Fähigkeit einmal, unter ihrer Kennung. Welche Fähigkeit auf
+ * welchem Platz und in welchem Element liegt, steht in `VORRAT` (kern/elemente.ts). Was dort nicht steht (Eiswand,
+ * Spiegeleis, Kaiserpinguin …), bleibt als Reserve im Katalog: samt Bild, Wirkung und Test, mit einer Zeile wieder
+ * in einem Platz.
  *
  * Neun Stufen, neun Punkte, vier Fähigkeiten mit je drei Rängen: Alles ausbauen geht nicht — was man stärkt,
  * entscheidet jeder selbst. Die Ult gibt es ab Stufe 5, ihre Ränge 2 und 3 ab Stufe 7 und 9.
@@ -41,24 +42,30 @@ export interface Faehigkeit {
  * solange er wirkt. Die Reihenfolge ist die der Anzeige: das Schlimmste zuerst.
  */
 export const ZUSTAENDE = {
+  schutzengel: { wort: 'Engel', farbe: '#fff1b8', text: 'Liegt am Boden und lädt Leben auf (Engel des Lebens). Fällt das Leben jetzt auf null, ist er wirklich tot.' },
   betaeubt: { wort: 'Betäubt', farbe: '#ffe94d', text: 'Kann sich nicht bewegen, nicht angreifen und nichts wirken.' },
   stumm: { wort: 'Stumm', farbe: '#d59bff', text: 'Kann keine Fähigkeiten wirken.' },
   wurzel: { wort: 'Festgehalten', farbe: '#7fe3ff', text: 'Kann nicht laufen, aber angreifen und wirken.' },
   langsam: { wort: 'Langsam', farbe: '#9ad0ff', text: 'Läuft 40 % langsamer.' },
+  unterkuehlt: { wort: 'Unterkühlt', farbe: '#b8e6ff', text: 'Läuft zusätzlich langsamer — vom Eis-Bonus oder dem Frostzepter.' },
   schwach: { wort: 'Schwach', farbe: '#c9a27a', text: 'Macht 30 % weniger Schaden.' },
   wund: { wort: 'Verwundbar', farbe: '#ff7a9a', text: 'Nimmt 25 % mehr Schaden.' },
-  brennt: { wort: 'Brennt', farbe: '#ff8a3d', text: 'Grundangriffe treffen härter.' },
+  brennt: { wort: 'Brennt', farbe: '#ff8a3d', text: 'Grundangriffe treffen härter. Mit dem Feuer-Bonus brennt es auch nach.' },
   geladen: { wort: 'Geladen', farbe: '#fff27a', text: 'Der Blitz trifft viel härter.' },
   gefroren: { wort: 'Gefroren', farbe: '#bfe9ff', text: 'Riesenbrocken und Lawine treffen härter.' },
   bann: { wort: 'Zauberschild', farbe: '#e8f7ff', text: 'Die nächste gegnerische Fähigkeit prallt ab.' },
+  frosthand: { wort: 'Frosthand', farbe: '#9fe3ff', text: 'Die nächste Auto-Attacke friert das Ziel ein (Eis-Bonus).' },
 } as const;
 export type Zustand = keyof typeof ZUSTAENDE;
 export const ZUSTAND_REIHE = Object.keys(ZUSTAENDE) as readonly Zustand[];
 
 /**
- * Der Vorrat aus den ersten Fassungen (Tom, 08.12.2026): Zap und Blitz, das Glutfeld (Phoenix), die Eiswand
- * zum Kaputtmachen (Sage) und das Eisloch zum Zurückspringen (Chamber). Dafür gingen Eiszapfen, Bauchrutscher,
- * Fischwurf und Schneesturm.
+ * Der Katalog. Herkunft: Zap und Blitz, das Glutfeld (Phoenix), die Eiswand zum Kaputtmachen (Sage) und das Eisloch
+ * zum Zurückspringen (Chamber) aus der zweiten Fassung (08.12.2026), Schneeball bis Eiswirbel aus der dritten,
+ * Bauchrutscher, Kopfnuss und Stampfer von Tom, der Rest aus der Zeit der Champions (12.12.2026). Seit den Elementen
+ * (14.12.2026) neu: Feuerball, Flammensprung, Blitzsprung (Toms Idee: „ein Zap, bei dem man sich dorthin
+ * teleportiert"); umgebaut: Felsspalt (war Bambushieb), Wurzelgriff (Zange), Steinhaut (Krabbenpanzer), Treibsand
+ * (Mahlstrom), Meteor (Riesenbrocken), Donnerspeer (Eisharpune).
  *
  * **Kombos** sind Marken, die eine Fähigkeit setzt und eine andere ausnutzt (kern/welt.ts, `KOMBO`):
  * Zap lädt auf → der Blitz trifft Aufgeladene härter. Frostschock friert ein → Riesenbrocken und Lawine
@@ -68,6 +75,8 @@ export const FAEHIGKEITEN: readonly Faehigkeit[] = [
   { id: 'zap', name: 'Zap', zielart: 'punkt', reichweite: 6.5, radius: 2.6, abkling: [8, 7.5, 7], schaden: [40, 58, 76], wert: [5, 5, 5], text: 'Ein kurzer Stromschlag im kleinen Umkreis: {s} Schaden, 0,5 s betäubt, und Getroffene sind {w} s geladen. Kombo: Der Blitz trifft Aufgeladene viel härter.', farbe: '#ffe94d', setzt: ['betaeubt', 'geladen'] },
   { id: 'feuerfeld', name: 'Glutfeld', zielart: 'punkt', reichweite: 7, radius: 3.2, abkling: [14, 13, 12], schaden: [20, 28, 36], wert: [8, 12, 16], text: 'Wirft ein Feuerfeld für 4 s: Gegner darin nehmen {s} Schaden je Sekunde und brennen, du heilst darin {w} je Sekunde. Kombo: Deine Angriffe treffen Brennende härter.', farbe: '#ff8a3d', setzt: ['brennt'] },
   { id: 'eisloch', name: 'Eisloch', zielart: 'punkt', reichweite: 8, radius: 0, abkling: [10, 9, 8], schaden: [110, 160, 210], wert: [25, 30, 35], text: 'Schlägt ein Loch ins Eis, das {w} s offen bleibt. Tippst du die Fähigkeit noch einmal, tauchst du sofort dorthin zurück und heilst dich um {s}.', farbe: '#6fd0ff', setzt: [] },
+  { id: 'feuerball', name: 'Feuerball', zielart: 'richtung', reichweite: 12, radius: 0, abkling: [6, 5.5, 5], schaden: [95, 135, 175], wert: [3, 3, 3], text: 'Ein Feuerball, der den Ersten trifft: {s} Schaden, und er brennt {w} s. Kombo: Deine Angriffe treffen Brennende härter.', farbe: '#ff7a3d', setzt: ['brennt'] },
+  { id: 'blitzsprung', name: 'Blitzsprung', zielart: 'punkt', reichweite: 9.5, radius: 2.4, abkling: [14, 13, 12], schaden: [50, 75, 100], wert: [5, 5, 5], text: 'Du fährst als Blitz an den gewählten Ort — sofort, auch über Felsen. Bei der Ankunft zappt es: {s} Schaden im Umkreis, ganz kurz betäubt und {w} s geladen.', farbe: '#ffe94d', setzt: ['betaeubt', 'geladen'] },
   { id: 'schneeball', name: 'Schneeball', zielart: 'richtung', reichweite: 14, radius: 0, abkling: [6, 5.5, 5], schaden: [85, 120, 155], wert: [2, 2.5, 3], text: 'Ein harter Schneeball, der weit fliegt und den Ersten trifft: {s} Schaden und {w} s langsam.', farbe: '#dff3ff', setzt: ['langsam'] },
   { id: 'flossenhieb', name: 'Flossenhieb', zielart: 'sofort', reichweite: 0, radius: 4.5, abkling: [7, 6.5, 6], schaden: [90, 130, 170], wert: [3, 3.5, 4], text: 'Ein Rundumschlag um dich herum, nur aus der Nähe: {s} Schaden, und Getroffene sind {w} s schwach.', farbe: '#c9a27a', setzt: ['schwach'] },
   { id: 'blitz', name: 'Blitz', zielart: 'richtung', reichweite: 13, radius: 0, abkling: [9, 8.5, 8], schaden: [100, 145, 190], wert: [60, 60, 60], text: 'Schießt einen Blitz geradeaus durch alle Gegner: {s} Schaden. Kombo: Wer vom Zap aufgeladen ist, nimmt {w} % mehr.', farbe: '#fff27a', setzt: [] },
@@ -76,27 +85,25 @@ export const FAEHIGKEITEN: readonly Faehigkeit[] = [
   { id: 'maulsperre', name: 'Maulsperre', zielart: 'punkt', reichweite: 9.5, radius: 3, abkling: [15, 14, 13], schaden: [50, 75, 100], wert: [1.8, 2.2, 2.6], text: 'Ein Schrei, der die Schnäbel zufrieren lässt: {s} Schaden im Feld, und Getroffene sind {w} s stumm — keine Fähigkeiten.', farbe: '#d59bff', setzt: ['stumm'] },
   { id: 'spiegeleis', name: 'Spiegeleis', zielart: 'sofort', reichweite: 0, radius: 0, abkling: [18, 16, 14], schaden: [60, 90, 120], wert: [3, 3.5, 4], text: 'Ein Panzer aus Spiegeleis für {w} s: Die nächste gegnerische Fähigkeit prallt ab, und du heilst dich dabei um {s}.', farbe: '#e8f7ff', setzt: ['bann'] },
   { id: 'rutscher', name: 'Bauchrutscher', zielart: 'richtung', reichweite: 10, radius: 0, abkling: [16, 15, 14], schaden: [90, 130, 170], wert: [0.6, 0.8, 1], text: 'Wirf dich auf den Bauch und schlittere bis zu 4 s, schneller als du läufst; mit dem Stick lenkst du. Krachst du in einen Gegner: {s} Rammschaden und {w} s betäubt. Noch einmal tippen: aufstehen.', farbe: '#9ad0ff', setzt: ['betaeubt'] },
-  { id: 'brocken', name: 'Riesenbrocken', zielart: 'punkt', reichweite: 12, radius: 4.5, abkling: [50, 45, 40], schaden: [300, 420, 540], wert: [0.6, 0.6, 0.6], text: 'Schleudert einen riesigen Eisbrocken: Nach kurzem Flug {s} Schaden im ganzen Feld und {w} s betäubt. Gefrorene nehmen 35 % mehr.', farbe: '#ffd166', setzt: ['betaeubt'] },
+  { id: 'meteor', name: 'Meteor', zielart: 'punkt', reichweite: 12, radius: 4.5, abkling: [50, 45, 40], schaden: [300, 420, 540], wert: [0.6, 0.6, 0.6], text: 'Ein Meteor stürzt vom Himmel: Nach kurzem Flug {s} Schaden im ganzen Feld, {w} s betäubt, und alles brennt 3 s. Gefrorene nehmen 35 % mehr.', farbe: '#ff6a3d', setzt: ['betaeubt', 'brennt'] },
   { id: 'lawine', name: 'Lawine', zielart: 'richtung', reichweite: 16, radius: 0, abkling: [50, 45, 40], schaden: [240, 340, 440], wert: [4, 4, 4], text: 'Eine breite Lawine rollt los: {s} Schaden an allem auf dem Weg, Gegner werden {w} m mitgerissen. Gefrorene nehmen 35 % mehr.', farbe: '#ffffff', setzt: [] },
   { id: 'kaiser', name: 'Kaiserpinguin', zielart: 'sofort', reichweite: 0, radius: 0, abkling: [55, 50, 45], schaden: [0, 0, 0], wert: [250, 400, 550], text: 'Du wächst 8 s lang zum Kaiserpinguin: {w} Schild, mehr Schaden und schnellere Würfe.', farbe: '#ffe27a', setzt: [] },
-  { id: 'harpune', name: 'Eisharpune', zielart: 'richtung', reichweite: 22, radius: 0, abkling: [50, 45, 40], schaden: [220, 310, 400], wert: [1.5, 1.8, 2.1], text: 'Eine Harpune über die halbe Karte, trifft den ersten Pinguin oder das erste Monster: {s} Schaden, {w} s festgefroren und 5 s verwundbar.', farbe: '#7fe3ff', setzt: ['wurzel', 'wund'] },
+  { id: 'donnerspeer', name: 'Donnerspeer', zielart: 'richtung', reichweite: 22, radius: 0, abkling: [50, 45, 40], schaden: [220, 310, 400], wert: [1.5, 1.8, 2.1], text: 'Ein Speer aus Blitz über die halbe Karte, trifft den ersten Pinguin oder das erste Monster: {s} Schaden, {w} s gelähmt (festgehalten) und 5 s verwundbar.', farbe: '#fff27a', setzt: ['wurzel', 'wund'] },
   { id: 'wirbel', name: 'Eiswirbel', zielart: 'sofort', reichweite: 0, radius: 5.5, abkling: [55, 50, 45], schaden: [110, 155, 200], wert: [5, 5, 5], text: 'Ein Wirbel aus Eis dreht sich {w} s um dich: {s} Schaden je Sekunde an allem in der Nähe, und Getroffene sind langsam.', farbe: '#a9e4ff', setzt: ['langsam'] },
-  // ---- Giraffe (Tom, 12.12.2026: „die lange Halsattacke … so eine Kopfnuss" und „ein Stampfer, wo alle in einem
-  //      riesen Umkreis kurz hochgeworfen und gestunt werden"); Halsschwung und Galopp sind dazuerfunden. ----
-  { id: 'kopfnuss', name: 'Kopfnuss', zielart: 'richtung', reichweite: 11, radius: 0, abkling: [9, 8.5, 8], schaden: [80, 115, 150], wert: [0.7, 0.9, 1.1], text: 'Der lange Hals schnellt vor und trifft den Ersten auf der Linie mit dem Kopf: {s} Schaden und {w} s betäubt.', farbe: '#f2c14e', setzt: ['betaeubt'] },
+  // ---- Aus der Zeit der Champions (12.12.2026). Kopfnuss und Stampfer hat Tom für die Giraffe genannt, den Haken für
+  //      die Krabbe; seit den Elementen gehören Kopfnuss und Stampfer zum Element Tier. ----
+  { id: 'kopfnuss', name: 'Kopfnuss', zielart: 'richtung', reichweite: 11, radius: 0, abkling: [9, 8.5, 8], schaden: [80, 115, 150], wert: [0.7, 0.9, 1.1], text: 'Du schnellst mit dem Kopf voran und triffst den Ersten auf der Linie: {s} Schaden und {w} s betäubt.', farbe: '#f2c14e', setzt: ['betaeubt'] },
   { id: 'halsschwung', name: 'Halsschwung', zielart: 'richtung', reichweite: 6, radius: 0, abkling: [10, 9, 8], schaden: [70, 100, 130], wert: [3, 3.5, 4], text: 'Der Hals fegt in einem weiten Bogen nach vorn: {s} Schaden, alle Getroffenen fliegen {w} m zurück und sind 1,5 s langsam.', farbe: '#e0a03a', setzt: ['langsam'] },
   { id: 'galopp', name: 'Galopp', zielart: 'sofort', reichweite: 0, radius: 0, abkling: [14, 13, 12], schaden: [40, 60, 80], wert: [3, 3.5, 4], text: 'Du galoppierst {w} s lang 40 % schneller. Dein nächster Angriff in dieser Zeit ist ein Huftritt: {s} Schaden obendrauf, und das Ziel ist 1,5 s langsam.', farbe: '#ffd98a', setzt: ['langsam'] },
   { id: 'stampfer', name: 'Stampfer', zielart: 'sofort', reichweite: 0, radius: 8, abkling: [55, 50, 45], schaden: [200, 280, 360], wert: [1, 1.25, 1.5], text: 'Du stampfst auf, dass die Erde bebt: Alle Gegner im riesigen Umkreis fliegen hoch, nehmen {s} Schaden und sind {w} s betäubt.', farbe: '#ffb14a', setzt: ['betaeubt'] },
-  // ---- Panda (dazuerfunden — Tom hatte nur den Namen genannt) ----
-  { id: 'bambushieb', name: 'Bambushieb', zielart: 'richtung', reichweite: 7, radius: 0, abkling: [6, 5.5, 5], schaden: [75, 110, 145], wert: [1.5, 1.75, 2], text: 'Ein Stoß mit dem Bambusstab geradeaus durch alle Gegner: {s} Schaden und {w} s langsam.', farbe: '#8fd16a', setzt: ['langsam'] },
-  { id: 'bambussprung', name: 'Bambussprung', zielart: 'punkt', reichweite: 8, radius: 3, abkling: [13, 12, 11], schaden: [70, 100, 130], wert: [1.5, 2, 2.5], text: 'Mit dem Stab im hohen Bogen an den gewählten Ort, auch über Felsen: Die Landung macht {s} Schaden im Umkreis und {w} s langsam.', farbe: '#b8e986', setzt: ['langsam'] },
+  { id: 'felsspalt', name: 'Felsspalt', zielart: 'richtung', reichweite: 9, radius: 0, abkling: [7, 6.5, 6], schaden: [75, 110, 145], wert: [1.5, 1.75, 2], text: 'Ein Riss läuft geradeaus durch den Boden und trifft alle auf der Linie: {s} Schaden und {w} s langsam.', farbe: '#c49a6c', setzt: ['langsam'] },
+  { id: 'flammensprung', name: 'Flammensprung', zielart: 'punkt', reichweite: 8, radius: 3, abkling: [13, 12, 11], schaden: [70, 100, 130], wert: [3, 3, 3], text: 'Ein Sprung im hohen Bogen an den gewählten Ort, auch über Felsen. Die Landung explodiert: {s} Schaden im Umkreis, und Getroffene brennen {w} s.', farbe: '#ff9a4a', setzt: ['brennt'] },
   { id: 'bambussnack', name: 'Bambussnack', zielart: 'sofort', reichweite: 0, radius: 0, abkling: [16, 15, 14], schaden: [70, 100, 130], wert: [60, 90, 120], text: 'Ein Bissen Bambus: heilt dich sofort um {s} und gibt dir 4 s lang {w} Schild.', farbe: '#6fbf73', setzt: [] },
   { id: 'riesenpanda', name: 'Riesenpanda', zielart: 'sofort', reichweite: 0, radius: 5, abkling: [55, 50, 45], schaden: [90, 130, 170], wert: [200, 320, 440], text: 'Du wächst 8 s lang zum Riesenpanda: {w} Schild, mehr Schaden und schnellere Schläge. Dein Brüllen beim Wachsen macht {s} Schaden um dich herum und 2 s langsam.', farbe: '#ffe27a', setzt: ['langsam'] },
-  // ---- Krabbe (Tom, 12.12.2026: „die Krabbe hat zum Beispiel einen Haken"); der Rest ist dazuerfunden. ----
   { id: 'haken', name: 'Scherenhaken', zielart: 'richtung', reichweite: 12, radius: 0, abkling: [11, 10, 9], schaden: [70, 100, 130], wert: [0.4, 0.5, 0.6], text: 'Die Schere schießt an einer Kette los und packt den Ersten, den sie trifft: {s} Schaden, {w} s betäubt — und er wird zu dir herangezogen.', farbe: '#ff7a5c', setzt: ['betaeubt'] },
-  { id: 'zange', name: 'Zange', zielart: 'einheit', reichweite: 5, radius: 0, abkling: [10, 9, 8], schaden: [80, 115, 150], wert: [1, 1.3, 1.6], text: 'Du packst einen Gegner mit der Schere: {s} Schaden, {w} s festgehalten und 3 s schwach.', farbe: '#ff9a7a', setzt: ['wurzel', 'schwach'] },
-  { id: 'panzerung', name: 'Krabbenpanzer', zielart: 'sofort', reichweite: 0, radius: 0, abkling: [18, 16, 14], schaden: [60, 90, 120], wert: [3, 3.5, 4], text: 'Du ziehst dich {w} s in den Panzer zurück: Die nächste gegnerische Fähigkeit prallt ab, und du heilst dich dabei um {s}.', farbe: '#ffc9a8', setzt: ['bann'] },
-  { id: 'mahlstrom', name: 'Mahlstrom', zielart: 'punkt', reichweite: 9, radius: 5, abkling: [55, 50, 45], schaden: [55, 80, 105], wert: [4, 4, 4], text: 'Ein Strudel bricht durchs Eis und dreht sich {w} s: {s} Schaden je Sekunde, Gegner darin sind langsam und werden zur Mitte gezogen.', farbe: '#4fb8ff', setzt: ['langsam'] },
+  { id: 'wurzelgriff', name: 'Wurzelgriff', zielart: 'einheit', reichweite: 6, radius: 0, abkling: [11, 10, 9], schaden: [70, 105, 140], wert: [1, 1.3, 1.6], text: 'Wurzeln brechen unter einem Gegner hervor: {s} Schaden, {w} s festgehalten und 3 s schwach.', farbe: '#8fbf5a', setzt: ['wurzel', 'schwach'] },
+  { id: 'steinhaut', name: 'Steinhaut', zielart: 'sofort', reichweite: 0, radius: 0, abkling: [18, 16, 14], schaden: [60, 90, 120], wert: [3, 3.5, 4], text: 'Deine Haut wird für {w} s zu Stein: Die nächste gegnerische Fähigkeit prallt ab, und du heilst dich dabei um {s}.', farbe: '#d8b98a', setzt: ['bann'] },
+  { id: 'treibsand', name: 'Treibsand', zielart: 'punkt', reichweite: 9, radius: 5, abkling: [55, 50, 45], schaden: [55, 80, 105], wert: [4, 4, 4], text: 'Der Boden wird zu Treibsand und dreht sich {w} s: {s} Schaden je Sekunde, Gegner darin sind langsam und werden zur Mitte gezogen.', farbe: '#d9b26a', setzt: ['langsam'] },
 ];
 
 const NACH_ID = new Map(FAEHIGKEITEN.map((f, i) => [f.id, i] as const));
@@ -109,7 +116,7 @@ export function faehigkeitPer(id: string | undefined): Faehigkeit | null {
 /** Nummer einer Fähigkeit im Katalog — so reist sie durch Ereignisse und Funk. */
 export const faehigkeitNr = (id: string): number => NACH_ID.get(id) ?? -1;
 
-/** Die Fähigkeit auf einem Platz (0–3) — für alles, was ein `kit` trägt (kern/champions.ts). */
+/** Die Fähigkeit auf einem Platz (0–3) — `kit` hält je Platz die Kennung, `''` = noch nicht gewählt. */
 export function faehigkeit(h: { readonly kit: readonly string[] }, platz: number): Faehigkeit | null {
   return faehigkeitPer(h.kit[platz]);
 }

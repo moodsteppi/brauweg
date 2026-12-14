@@ -11,11 +11,11 @@
  * Ende denselben Ausgang zu sehen:
  *
  * - **Saat, Sitze, Bot-Sitze.**
- * - **Startfreigabe und Champion:** Jedes Gerät meldet `bereit`, sobald die
- *   Bühne steht — und sagt dabei, welchen Champion sein Spieler gewählt hat
- *   (Tom, 12.12.2026: Pinguin, Panda, Giraffe, Krabbe). Wer nie bereit
- *   meldet, hält den anderen höchstens `BEREIT_MS` auf und spielt den Pinguin.
- *   Bots stehen hier nicht: Ihren Champion rechnet jedes Gerät aus Saat und Sitz.
+ * - **Startfreigabe:** Jedes Gerät meldet `bereit`, sobald die Bühne steht.
+ *   Wer nie bereit meldet, hält den anderen höchstens `BEREIT_MS` auf.
+ *   Champions gibt es seit dem 14.12.2026 nicht mehr: Alle spielen den
+ *   Pinguin und wählen ihre Fähigkeiten im Spiel (Draft). Die Angebote rechnet
+ *   jedes Gerät aus der Saat; die Wahl geht über den Funk des Gastgebers.
  * - **Ausgang:** Sieger und Kills. Die erste Meldung zählt — der Gastgeber
  *   rechnet die Welt, der Gast sieht dasselbe Ende aus dessen Funk. Prüfen
  *   kann ein Server ohne Spielkern nur die Form: Sieger ist ein Sitz, Kills
@@ -24,11 +24,6 @@
 
 /** So viele Kills beenden das Duell (Tom, 08.12.2026: „wer zuerst 7 Kills hat oder den Nexus zerstört“). */
 export const KILL_ZIEL = 7;
-/**
- * So viele Champions gibt es — Spiegel von `CHAMPIONS` im Client
- * (`packages/client/src/minispiele/brolegends/kern/champions.ts`). Der Server kennt nur die Nummer, nicht den Champion.
- */
-export const CHAMPION_ZAHL = 4;
 /** So lange wartet der Start höchstens auf ein Gerät, das nicht „bereit" meldet. */
 export const BEREIT_MS = 25_000;
 /**
@@ -64,11 +59,6 @@ export interface BroLegendsPartie {
   readonly regeln: BroLegendsRegeln;
   /** Menschliche Sitze, die „bereit" gemeldet haben. */
   readonly bereit: readonly number[];
-  /**
-   * Der gewählte Champion je Sitz (Nummer), −1 = (noch) keiner gemeldet. Fehlt in Partien, die vor dem
-   * 12.12.2026 angelegt wurden — dort spielen alle den Pinguin.
-   */
-  readonly champions?: readonly number[];
   readonly gestartet: boolean;
   readonly ausstiege: readonly number[];
   readonly ausgang: Ausgang | null;
@@ -83,7 +73,7 @@ export interface BroLegendsPartie {
 }
 
 export type BroLegendsAktion =
-  | { readonly art: 'bereit'; readonly champion?: number }
+  | { readonly art: 'bereit' }
   | { readonly art: 'ende'; readonly sieger: number; readonly kills: readonly number[]; readonly grund: 'nexus' | 'kills' }
   | { readonly art: 'aufgabe' }
   | { readonly art: 'nichts' };
@@ -95,7 +85,6 @@ export function erzeugePartie(o: { regeln: BroLegendsRegeln; saat: number; sitze
     botSitze: [...(o.botSitze ?? [])].sort((a, b) => a - b),
     regeln: o.regeln,
     bereit: [],
-    champions: Array.from({ length: o.sitze }, () => -1),
     gestartet: false,
     ausstiege: [],
     ausgang: null,
@@ -135,11 +124,7 @@ export function verarbeite(p: BroLegendsPartie, sitz: number, a: BroLegendsAktio
       return p;
     case 'bereit': {
       if (p.bereit.includes(sitz)) return p;
-      // Ohne Angabe (ein Gerät mit älterem Stand) der Pinguin.
-      const champion = a.champion ?? 0;
-      if (typeof champion !== 'number' || !Number.isInteger(champion) || champion < 0 || champion >= CHAMPION_ZAHL) throw new Error('Champion unbekannt');
-      const champions = Array.from({ length: p.sitze }, (_, s) => (s === sitz ? champion : (p.champions?.[s] ?? -1)));
-      return vielleichtLos({ ...p, bereit: [...p.bereit, sitz], champions, stand: p.stand + 1 });
+      return vielleichtLos({ ...p, bereit: [...p.bereit, sitz], stand: p.stand + 1 });
     }
     case 'aufgabe':
       return ausstieg(p, sitz);

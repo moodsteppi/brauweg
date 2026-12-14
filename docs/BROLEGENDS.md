@@ -25,15 +25,23 @@ Graphic User Interfaces, sondern thematisch zum Spiel, so wie es in
 BroweGGames sonst auch ist.“ Nachtblau und Violett, Gold an den Kanten,
 Sterne im Grund — dieselbe Welt wie die goldenen Rahmen im Spind.
 
-- **Händler** (`Magie.tsx`): ein Regal mit acht Grundteilen und elf
-  fertigen Gegenständen, daneben die Tasche mit sechs Plätzen und der Summe
-  ihrer Werte. Antippen zeigt Werte, Bauteile („Gebaut aus“), was daraus
-  wird, den Restpreis und den Kaufknopf; ein Platz der Tasche zeigt den
-  Verkaufsknopf. Eine Ecke markiert die Tipps für den eigenen Champion.
-- **Fähigkeitenkarte** (`Magierkarte` in `Magie.tsx`): die vier Fähigkeiten
-  des Champions untereinander, jede mit Siegel, Taste, Text, Werten und
-  einer Fahne für den Rang in römischen Ziffern. Der Knopf daneben sagt,
-  was geht: „Lernen“, „Rang II“, „Ab Stufe 5“, „Kein Punkt“, „Ausgebaut“.
+- **Händler** (`Haendler` in `Magie.tsx`, `laden.module.css`, seit
+  14.12.2026): links die Grundteile als Seitenleiste, rechts die
+  Meisterstücke als große Karten mit Element-Ecke, daneben (am Handy
+  darunter, klebend) die Einzelansicht mit Wirkung, Rezept (Teile aus der
+  Tasche leuchten grün), Kaufen oder Verkaufen. Oben die Tasche mit sechs
+  Plätzen und der Wachposten. Eine goldene Ecke markiert die Tipps für das
+  eigene Hauptelement. Doppelklick kauft.
+- **Draft** (`Auswahl.tsx`, `auswahl.module.css`): drei große Karten mit
+  Siegel, Element, Text und der Vorschau, was das Element danach bringt.
+  Hochkant untereinander, quer nebeneinander.
+- **Fähigkeitenkarte** (`Magierkarte` in `Magie.tsx`): die vier Plätze
+  untereinander, jede mit Siegel, Taste, Element, Text, Werten und einer
+  Fahne für den Rang in römischen Ziffern; ein leerer Platz öffnet den
+  Draft. Darunter die fünf Elemente mit ihren Stufen.
+- **Siegel** (`Siegel.tsx`): gemaltes Bild aus `bilder/`, sobald es da ist
+  (docs/brolegends-bildbestellung.md), sonst die Zeichnung aus `Zeichen.tsx`
+  — mit Glühen, Schimmer und Funken.
 - Kopfzeile, Knöpfe, Infokarte und Blätter tragen dasselbe Gewand (Ende von
   `brolegends.module.css`).
 
@@ -56,14 +64,15 @@ Sterne im Grund — dieselbe Welt wie die goldenen Rahmen im Spind.
   mit der Zeit Belagerer. Sie werden zäher, Türme nicht — jede Runde kippt.
 - **Dschungel:** je Seite Robbe (heilt) und Yeti (45 s mehr Schaden), in der
   Mitte ab 1:30 der Eisdrache (bleibendes Drachenfeuer, bis drei Stapel).
-- **Champions** (Tom, 12.12.2026: „dass man nicht mehr so frei wählen
-  kann“): Jeder spielt einen von vier Champions mit vier festen
-  Fähigkeiten — siehe den Abschnitt „Champions“ unten. Die freie Wahl aus
-  fünf Fähigkeiten je Platz (bis 11.12.) gibt es nicht mehr.
-- **Katalog** (`kern/faehigkeiten.ts`): Die folgenden Fähigkeiten der
-  früheren Fassungen stehen weiter im Kern und in den Tests, liegen aber
-  nur noch zum Teil in einem Kit (Schneeball, Bauchrutscher, Eisloch und
-  Lawine beim Pinguin). Der Rest wartet auf weitere Champions.
+- **Elemente und Draft** (Tom, 14.12.2026, statt der Champions): Alle spielen den Pinguin. Wird ein Platz frei, wählt
+  man aus drei Fähigkeiten aus drei Elementen; gleiche Elemente verstärken
+  sich ab 2, richtig stark mit 3 und 4. Alles dazu in
+  [BROLEGENDS-ELEMENTE.md](BROLEGENDS-ELEMENTE.md).
+- **Katalog** (`kern/faehigkeiten.ts`): Im Draft stehen 20 Fähigkeiten
+  (`VORRAT` in `kern/elemente.ts`). Die übrigen aus früheren Fassungen
+  (Eiswand, Spiegeleis, Maulsperre, Eiswirbel, Kaiserpinguin, Halsschwung,
+  Galopp, Bambussnack, Riesenpanda, Scherenhaken) kann der Kern weiter; sie
+  sind getestet, aber nicht im Angebot.
 - **Fähigkeiten** (zweite Fassung, 08.12.2026, nach Toms Vorbildern aus
   Valorant und Clash Royale): normal **Zap**, **Glutfeld** (Gegner brennen,
   man selbst heilt darin), **Eisloch** (setzen, mit demselben Knopf
@@ -127,7 +136,7 @@ Sterne im Grund — dieselbe Welt wie die goldenen Rahmen im Spind.
   Punktlinie, 20 m um den Brunnen) und solange man liegt, kauft und baut
   man Gegenstände — siehe „Laden: Gegenstände bauen“ unten.
 - **Infokarte:** Unter der Kopfzeile steht immer, was der Gegner hat —
-  Champion, Leben, Fähigkeiten mit Rang, Tascheninhalt, Zustände. Antippen
+  Elemente, Leben, Fähigkeiten mit Rang, Tascheninhalt, Zustände. Antippen
   zeigt beide Seiten im Ganzen, mit allen Werten.
 - **Angriffsknopf:** Wer stehen bleibt, greift von selbst an, was in
   Reichweite ist. Den Knopf **halten** heißt nachsetzen: Der Pinguin läuft
@@ -138,7 +147,7 @@ Sterne im Grund — dieselbe Welt wie die goldenen Rahmen im Spind.
   Kristalle, flackernde Laternen, Schneefall.
 - **Kombos** sind Marken, die eine Fähigkeit setzt und eine andere ausnutzt
   (`KOMBO` in `kern/welt.ts`): Zap lädt auf → Blitz +60 %. Frostschock
-  friert ein → Riesenbrocken und Lawine +35 %. Glutfeld setzt in Brand →
+  friert ein → Meteor und Lawine +35 %. Glutfeld setzt in Brand →
   Grundangriffe +25 %. Über markierten Vasallen schwebt ein farbiger Kristall.
 - **Vasallen** sind kleine Pinguinritter in den Farben des alten Icons, der
   eigene Pinguin ein Champion-Ritter mit Helm, Federbusch und Umhang.
@@ -152,68 +161,26 @@ Sterne im Grund — dieselbe Welt wie die goldenen Rahmen im Spind.
 - **Runde:** 5–8 Minuten sind das Ziel. Zwei Bots gegeneinander brauchen im
   Mittel rund zehn (gemessen über acht Saaten, 08.12.2026).
 
-## Champions (Tom, 12.12.2026)
+## Champions (12. bis 13.12.2026) und alter Laden
 
-„Es gibt jetzt Champions, dass man nicht mehr so frei wählen kann … vier
-Fähigkeiten pro Champion … Pinguin, Panda, Giraffe und noch Krabbe.“ Tom hat
-vom Pinguin alle vier Fähigkeiten genannt, von der Giraffe Kopfnuss und
-Stampfer, von der Krabbe den Haken; der Rest ist dazuerfunden und darf sich
-ändern.
+Vom 12. bis 13.12.2026 gab es vier Champions (Pinguin, Panda, Giraffe,
+Krabbe) mit festen Kits und einen Laden mit acht Grundteilen und elf
+Gegenständen aus je zwei Teilen. Beides ist seit dem 14.12.2026 ersetzt:
+Draft mit Elementen und der neue Händler, siehe
+[BROLEGENDS-ELEMENTE.md](BROLEGENDS-ELEMENTE.md). Kopfnuss und Stampfer
+(von der Giraffe) gehören jetzt zum Element Tier; aus Bambussprung,
+Zange, Krabbenpanzer und Mahlstrom wurden Flammensprung, Wurzelgriff,
+Steinhaut und Treibsand.
 
-| Champion | Rolle | Q | E | F | R (Ult) |
-| --- | --- | --- | --- | --- | --- |
-| Pinguin | Fernkampf, Zauberer | Schneeball | Bauchrutscher | Eisloch | Lawine |
-| Panda | Nahkampf, zäh | Bambushieb | Bambussprung | Bambussnack | Riesenpanda |
-| Giraffe | mittlere Reichweite, Kontrolle | Kopfnuss | Halsschwung | Galopp | Stampfer |
-| Krabbe | Nahkampf, Fänger | Scherenhaken | Zange | Krabbenpanzer | Mahlstrom |
-
-- **Wo es steht:** `kern/champions.ts` (Kit, Grundwerte, Kaufreihenfolge des
-  Bots), `kern/faehigkeiten.ts` (Zahlen und Texte), `kern/welt.ts`
-  (`wirke`, je Fähigkeit ein Zweig).
-- **Plätze und Punkte:** vier Plätze Q, E, F, R. Neun Stufen bringen neun
-  Punkte, jede Fähigkeit hat drei Ränge — es reicht also nicht für alles.
-  Q, E und F gibt es ab Stufe 1, die Ult ab 5, ihre Ränge ab 7 und 9
-  (`rangAb`).
-- **Wahl:** auf dem Startblatt (`Championwahl.tsx`), die letzte Wahl merkt
-  sich das Gerät. Online geht sie mit „bereit“ an den Server
-  (`{ art: 'bereit', champion }`, Protokoll 3) und steht in der Sicht
-  (`champions`, −1 = noch offen). Bots würfeln ihren Champion aus der Saat
-  (`botChampion`). Zum Ausprobieren: `/probe/brolegends?champion=krabbe`
-  und in der Konsole `broLegendsChampion(sitz, nr)`.
-- **Grundwerte** unterscheiden sich: Leben, Angriff, Takt, Reichweite,
-  Tempo, Rüstung und Magieresistenz. Der Pinguin wirft von weit und hält
-  wenig aus; Panda und Krabbe müssen hinein und bringen dafür Abwehr mit.
-- **Figuren:** Der Pinguin trägt weiter den Skin aus der Lobby. Panda,
-  Giraffe und Krabbe sind aus Grundkörpern gebaut (`buehne/Figuren.tsx`) —
-  richtige Modelle müssten bestellt werden. Der Stampfer wirft Getroffene
-  im Bild hoch (`buehne/huepfer.ts`), der Kern betäubt sie nur.
-- **Gemessen** (12.12.2026, Bot gegen Bot, jede Paarung auf beiden Seiten,
-  120 Runden): Pinguin 43 %, Panda 50 %, Giraffe 53 %, Krabbe 53 % Siege,
-  im Schnitt 11,2 Minuten. Vor dem Angleichen lagen Panda und Krabbe bei
-  73 und 80 %, der Pinguin bei 13 %. Die Zahl misst auch, wie gut der Bot
-  einen Champion spielt — gegen Menschen ist nichts gemessen.
-
-## Laden: Gegenstände bauen (Tom, 12.12.2026)
-
-„Im Shop machen wir jetzt auch wie bei League of Legends Items, die man
-bauen kann … Buch für Zauberstärke, Magieresistenz und so.“
-
-- **Acht Grundteile** (220–250 Münzen), jedes für einen Wert: Fischherz
-  (Leben), Eisdolch (Angriff), Lederwams (Rüstung), Wollumhang
-  (Magieresistenz), Zauberbuch (Zauberstärke), Flitzeschuhe (Tempo),
-  Sanduhr (Fähigkeitstempo), Federhandschuh (Angriffstempo).
-- **Elf fertige Gegenstände** (750–850 Münzen), jeder aus zwei Grundteilen:
-  Walrosspanzer, Geisterschleier, Bollwerk, Eisklinge (mit Lebensraub),
-  Sturmfeder, Kriegshammer, Zauberstab, Frostfoliant, Gletscherkrone,
-  Sturmstiefel, Eisenstiefel. Teile, die schon in der Tasche liegen, werden
-  verbaut und vom Preis abgezogen (`kaufPlan`) — das geht auch mit voller
-  Tasche.
-- **Tasche:** sechs Plätze. Verkaufen bringt 60 % zurück.
+- **Plätze und Punkte** bleiben: vier Plätze Q, E, F, R. Neun Stufen
+  bringen neun Punkte, jede Fähigkeit hat drei Ränge. Q, E und F gibt es ab
+  Stufe 1, die Ult ab 5, ihre Ränge ab 7 und 9 (`rangAb`). Der erste Punkt
+  auf einen leeren Platz wählt im Draft.
 - **Rechnung:** Rüstung dämpft Grundangriffe, Magieresistenz Fähigkeiten,
-  beide über `100 / (100 + Wert)` — 100 Punkte halbieren den Schaden.
+  beide über `100 / (100 + Wert)` — 100 Punkte halbieren den Schaden. Der
+  Pinguin bringt von beidem 10 mit (`PINGUIN` in `kern/welt.ts`).
   Zauberstärke hebt den Schaden der Fähigkeiten um 1 % je Punkt,
   Fähigkeitstempo kürzt Abklingzeiten auf `100 / (100 + Wert)`.
-- Katalog und Texte: `kern/laden.ts` (`GEGENSTAENDE`, `WERT_INFO`).
 
 ## Am Rechner: Maus und Tastatur (Tom, 09.12.2026)
 
@@ -255,6 +222,10 @@ bekommt eine andere Bedienung; am Handy ändert sich nichts.
 | Steuerung und Anzeigen | `…/brolegends/Spielbild.tsx` |
 | Allein gegen den Bot | `…/brolegends/Allein.tsx`, auch `/probe/brolegends` |
 | Menü und Online-Duell | `packages/client/src/screens/BroLegends.tsx` |
+| Elemente, Vorrat, Angebot, Boni | `…/brolegends/kern/elemente.ts` |
+| Draft, Händler, Siegel | `…/brolegends/Auswahl.tsx`, `…/brolegends/Magie.tsx`, `…/brolegends/Siegel.tsx` |
+| Gemalte Bilder (sobald da) | `…/brolegends/bilder/`, Bestellung in `docs/brolegends-bildbestellung.md` |
+| Balance messen | `werkzeug/brolegends-balance.ts` |
 
 ## Wer rechnet
 
@@ -359,10 +330,10 @@ In der Entwicklung lässt sich jeder Zauber von Hand auslösen:
 
 ## Offen
 
-- **Champions** (12.12.2026): Panda, Giraffe und Krabbe stehen aus
-  Grundkörpern da, nicht als Modelle. Online ist die Champion-Wahl nur per
-  Test geprüft, nicht mit zwei echten Geräten. Die vierte Taste ist F —
-  Tom hatte Q, E, R genannt und „wir können auch noch vier draus machen“.
+- **Draft und Elemente** (14.12.2026): Online ist die Wahl per Test
+  geprüft (Befehl `waehle` vom Gast an den Gastgeber), nicht mit zwei
+  echten Geräten. Die gemalten Bilder (58 Stück) sind bestellt, bis dahin
+  stehen die Zeichnungen aus `Zeichen.tsx`.
 - **Beim Gast** fehlt die Kette des Scherenhakens, wenn die Welt den Werfer
   nicht kennt — die Schere fliegt dann frei.
 - **Zauberbilder nicht am Handy gemessen**: im Rechner-Browser 60 Bilder mit

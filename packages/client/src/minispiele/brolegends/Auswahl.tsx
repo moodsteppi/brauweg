@@ -1,0 +1,159 @@
+/**
+ * BroLegends: der Draft (Tom, 14.12.2026). Wird ein Platz (Q, E, F, R) frei, öffnet sich dieser große Bildschirm
+ * mit drei Fähigkeiten aus verschiedenen Elementen. Jede Karte zeigt Bild, Element, Wirkung und was sie an
+ * Element-Bonus bringt — so sieht man vor der Wahl, ob die Synergie wächst. Das Spiel läuft dabei weiter; „Später"
+ * schließt ihn, der Platz bleibt offen, bis man wählt.
+ *
+ * Die Angebote rechnet `angebot` (kern/elemente.ts) aus Saat, Sitz und Platz — auf jedem Gerät dieselben.
+ * Keine Emojis (docs/BROLEGENDS.md).
+ */
+
+import { PLATZ_NAMEN, PLATZ_TASTE, PLATZ_ULT, beschreibe, faehigkeitPer, reichweiteWort } from './kern/faehigkeiten';
+import { ELEMENTE, ELEMENT_REIHE, type Element, STUFEN, angebot, bonusText, elementVon, elementZeichen, vorschau, zaehle } from './kern/elemente';
+import type { Held } from './kern/welt';
+import { Siegel } from './Siegel';
+import { Zustandsmarke } from './Zustandsmarke';
+import stil from './auswahl.module.css';
+
+const ZIELWORT = { richtung: 'Richtung', einheit: 'Gegner wählen', punkt: 'Ort wählen', sofort: 'sofort' } as const;
+
+/** Die vier Plätze als kleine Leiste: was schon gewählt ist, und welcher gerade dran ist. */
+function Kitleiste({ kit, platz }: { kit: readonly string[]; platz: number }): React.JSX.Element {
+  return (
+    <span className={stil.kitleiste}>
+      {kit.map((id, p) => {
+        const f = faehigkeitPer(id);
+        const e = elementVon(id);
+        return (
+          <span key={p} className={stil.kitplatz} data-dran={p === platz ? '' : undefined} data-leer={f ? undefined : ''}>
+            {f && e ? <Siegel gruppe="faehigkeiten" name={f.id} farbe={ELEMENTE[e].farbe} groesse={30} /> : <b>{PLATZ_TASTE[p]}</b>}
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
+/** Die Elemente, die das Kit schon hat, mit Anzahl. */
+export function Elementzaehler({ kit, klein }: { kit: readonly string[]; klein?: boolean }): React.JSX.Element | null {
+  const z = zaehle(kit);
+  const da = ELEMENT_REIHE.filter((e) => z[e] > 0);
+  if (da.length === 0) return null;
+  return (
+    <span className={stil.zaehler} data-klein={klein ? '' : undefined}>
+      {da.map((e) => (
+        <span key={e} className={stil.zaehlchip} data-aktiv={z[e] >= 2 ? '' : undefined} style={{ '--farbe': ELEMENTE[e].farbe } as React.CSSProperties} title={`${ELEMENTE[e].name}: ${z[e]}${z[e] >= 2 ? ` — ${bonusText(e, z[e])}` : ''}`}>
+          <Siegel gruppe="elemente" name={e} zeichen={elementZeichen(e)} farbe={ELEMENTE[e].farbe} groesse={klein ? 18 : 22} />
+          <b>{z[e]}</b>
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** Vier Pips: wie viele des Elements es nach der Wahl sind; die Stufen 2, 3, 4 sind markiert. */
+function Stufenleiste({ e, vorher, nachher }: { e: Element; vorher: number; nachher: number }): React.JSX.Element {
+  return (
+    <span className={stil.stufen} style={{ '--farbe': ELEMENTE[e].farbe } as React.CSSProperties}>
+      {[1, 2, 3, 4].map((n) => (
+        <i key={n} data-an={n <= vorher ? '' : undefined} data-neu={n > vorher && n <= nachher ? '' : undefined} data-stufe={(STUFEN as readonly number[]).includes(n) ? '' : undefined} />
+      ))}
+    </span>
+  );
+}
+
+/** Die fünf Elemente auf einen Blick — fürs Startblatt, bevor die erste Wahl kommt. */
+export function Elementvorschau(): React.JSX.Element {
+  return (
+    <ul className={stil.vorschau}>
+      {ELEMENT_REIHE.map((e) => (
+        <li key={e} style={{ '--farbe': ELEMENTE[e].farbe } as React.CSSProperties}>
+          <Siegel gruppe="elemente" name={e} zeichen={elementZeichen(e)} farbe={ELEMENTE[e].farbe} groesse={34} form="rund" lebendig />
+          <b>{ELEMENTE[e].name}</b>
+          <small>{ELEMENTE[e].kurz}</small>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export interface AuswahlProps {
+  held: Held;
+  saat: number;
+  platz: number;
+  breit?: boolean;
+  onWaehle: (id: string) => void;
+  onSpaeter: () => void;
+}
+
+export function Auswahl({ held, saat, platz, breit, onWaehle, onSpaeter }: AuswahlProps): React.JSX.Element {
+  const liste = angebot(saat, held.sitz, platz, held.kit);
+  const ult = platz === PLATZ_ULT;
+  return (
+    <div className={stil.grund} role="dialog" aria-label={`Neue Fähigkeit für ${PLATZ_TASTE[platz]}`}>
+      <div className={stil.tafel}>
+        <header className={stil.kopf}>
+          <div>
+            <h2>{ult ? 'Wähle deine Ult' : `Neue Magie auf ${PLATZ_TASTE[platz]}`}</h2>
+            <p>Gleiche Elemente verstärken sich: ab 2 ein Bonus, mit 3 und 4 die starken.</p>
+          </div>
+          <Kitleiste kit={held.kit} platz={platz} />
+        </header>
+        <div className={stil.karten}>
+          {liste.map((id, i) => {
+            const f = faehigkeitPer(id);
+            const v = vorschau(held.kit, platz, id);
+            if (!f || !v) return null;
+            const el = ELEMENTE[v.element];
+            const text = v.nachher >= 2 ? bonusText(v.element, v.nachher) : `Ab 2 ${el.name}: ${bonusText(v.element, 2)}`;
+            return (
+              <button key={id} type="button" className={stil.karte} style={{ '--farbe': el.farbe } as React.CSSProperties} onClick={() => onWaehle(id)} aria-label={`${f.name} wählen, Element ${el.name}`}>
+                <span className={stil.band}>
+                  <Siegel gruppe="elemente" name={v.element} zeichen={elementZeichen(v.element)} farbe={el.farbe} groesse={26} form="rund" />
+                  <b>{el.name}</b>
+                  {breit && <kbd>{i + 1}</kbd>}
+                </span>
+                <span className={stil.bild}>
+                  <Siegel gruppe="faehigkeiten" name={f.id} farbe={el.farbe} groesse={breit ? 96 : 72} lebendig />
+                </span>
+                <span className={stil.inhalt}>
+                  <span className={stil.titel}>
+                    {f.name}
+                    <small>
+                      {PLATZ_NAMEN[platz]} · {ZIELWORT[f.zielart]} · {reichweiteWort(f)} · {String(f.abkling[0]).replace('.', ',')} s
+                    </small>
+                  </span>
+                  <span className={stil.text}>{beschreibe(f, 1)}</span>
+                  {f.setzt.length > 0 && (
+                    <span className={stil.marken}>
+                      {f.setzt.map((z) => (
+                        <Zustandsmarke key={z} z={z} />
+                      ))}
+                    </span>
+                  )}
+                  <span className={stil.bonus} data-neu={v.nachher >= 2 && v.nachher > v.vorher ? '' : undefined}>
+                    <span className={stil.bonuskopf}>
+                      <span>
+                        {el.name} {v.vorher} <i>auf</i> {v.nachher}
+                      </span>
+                      <Stufenleiste e={v.element} vorher={v.vorher} nachher={v.nachher} />
+                    </span>
+                    <small>{text}</small>
+                  </span>
+                  <span className={stil.waehlen}>Wählen</span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        <footer className={stil.fuss}>
+          <Elementzaehler kit={held.kit} />
+          <span className={stil.hinweis}>{breit ? '1 · 2 · 3 wählen · Esc später' : 'Das Spiel läuft weiter.'}</span>
+          <button type="button" className={stil.spaeter} onClick={onSpaeter}>
+            Später wählen
+          </button>
+        </footer>
+      </div>
+    </div>
+  );
+}

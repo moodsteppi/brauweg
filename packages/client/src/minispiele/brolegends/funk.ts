@@ -20,17 +20,17 @@
  */
 
 import { rechneSicht } from './kern/blick';
-import { PLAETZE, faehigkeit } from './kern/faehigkeiten';
+import { FAEHIGKEITEN, PLAETZE, faehigkeit, faehigkeitNr } from './kern/faehigkeiten';
 import { TASCHE } from './kern/laden';
-import { E, type Ereignis, type Feld, type FeldArt, type Geschoss, type GeschossArt, type Held, type Mauer, type Posten, type Vasall, type VasallTyp, type Welt, type Zielangabe, RUTSCH_DAUER, RUTSCH_TEMPO, VASALL, heldReichweite, heldTempo, kaufe, kaufePosten, lerne, loese, setzeChampion, sprungOrt, stellePosten, strudelZug, rutschLenken, verkaufe, weite, wirke, wurfBereit } from './kern/welt';
+import { E, type Ereignis, type Feld, type FeldArt, type Geschoss, type GeschossArt, type Held, type Mauer, type Posten, type Vasall, type VasallTyp, type Welt, type Zielangabe, RUTSCH_DAUER, RUTSCH_TEMPO, VASALL, heldReichweite, heldTempo, kaufe, kaufePosten, leereZustaende, lerne, loese, sprungOrt, stellePosten, strudelZug, rutschLenken, tempoVon, verkaufe, waehle, weite, wirke, wurfBereit } from './kern/welt';
 
 /** So oft funkt ein Gerät (je Sekunde). */
 const FUNK_HZ = 15;
 /** Obergrenze der Zahlen in einem Funk (server/src/realtime/gateway.ts, BROLEGENDS_WERTE). */
 export const WERTE_MAX = 800;
 const KOPF = 8;
-/** Je Champion: 9 Grundwerte, Champion, 4 Ränge, 4 Abklingzeiten, 22 Zustände und Uhren, 6 Taschenplätze, 4 weitere (siehe `packeHeld`). */
-const HELD_WERTE = 50;
+/** Je Pinguin: 9 Grundwerte, Kit, 4 Ränge, 4 Abklingzeiten, 22 Zustände und Uhren, 6 Taschenplätze, 7 weitere (siehe `packeHeld`). */
+const HELD_WERTE = 53;
 const POSTEN_WERTE = 6;
 const POSTEN_MAX = 8;
 const MAUER_WERTE = 9;
@@ -46,11 +46,31 @@ const EREIGNISSE_JE_FUNK = 8;
 
 const TYPEN: readonly VasallTyp[] = ['nah', 'fern', 'belagerer'];
 // Neue Arten immer hinten anhängen: Die Stelle in der Liste ist die Zahl im Funk.
-const GESCHOSSARTEN: readonly GeschossArt[] = ['ball', 'pfeil', 'kugel', 'zapfen', 'fisch', 'lawine', 'schnee', 'harpune', 'haken'];
+const GESCHOSSARTEN: readonly GeschossArt[] = ['ball', 'pfeil', 'kugel', 'zapfen', 'fisch', 'lawine', 'schnee', 'harpune', 'haken', 'feuer'];
 const FELDARTEN: readonly FeldArt[] = ['feuer', 'brocken', 'anker', 'wirbel', 'strudel'];
 
 const r1 = (v: number): number => Math.round(v * 10) / 10;
 const r2 = (v: number): number => Math.round(v * 100) / 100;
+
+/**
+ * Das Kit (vier Fähigkeiten aus dem Draft) als eine Zahl: je Platz die Nummer der Fähigkeit plus eins (0 = leer),
+ * zur Basis 64 — Platz Q ganz rechts.
+ */
+export function packeKit(kit: readonly string[]): number {
+  let n = 0;
+  for (let p = PLAETZE - 1; p >= 0; p -= 1) n = n * 64 + (kit[p] ? faehigkeitNr(kit[p]!) + 1 : 0);
+  return n;
+}
+
+export function entpackeKit(n: number): string[] {
+  const kit: string[] = [];
+  for (let p = 0; p < PLAETZE; p += 1) {
+    const nr = Math.floor(n) % 64;
+    kit.push(nr > 0 ? (FAEHIGKEITEN[nr - 1]?.id ?? '') : '');
+    n = Math.floor(n / 64);
+  }
+  return kit;
+}
 
 // ---------------------------------------------------------------------------
 // Packen (Gastgeber)
@@ -67,7 +87,7 @@ function packeHeld(h: Held, aus: number[]): void {
     h.stufe,
     r1(h.xp),
     h.punkte,
-    h.champion,
+    packeKit(h.kit),
     ...Array.from({ length: PLAETZE }, (_, p) => h.rang[p] ?? 0),
     ...Array.from({ length: PLAETZE }, (_, p) => r1(h.abkling[p] ?? 0)),
     h.kills,
@@ -97,6 +117,11 @@ function packeHeld(h: Held, aus: number[]): void {
     r1(h.bann),
     h.posten,
     r1(h.eile),
+    // Unterkühlt: nur die Stärke, solange es wirkt — der Gast rechnet damit sein Tempo.
+    h.kaltUhr > 0 ? Math.round(h.kalt) : 0,
+    // Engel: liegend als negative Restzeit, sonst die Abklingzeit.
+    h.engelUhr > 0 ? -Math.max(0.1, r1(h.engelUhr)) : r1(h.engelAbkling),
+    r1(h.frostUhr),
   );
 }
 
@@ -165,8 +190,8 @@ function entpackeHeld(h: Held, d: readonly number[], i: number, eigener: boolean
   h.stufe = d[i + 6]!;
   h.xp = d[i + 7]!;
   h.punkte = d[i + 8]!;
-  // Der Champion steht schon aus der Sicht des Moduls fest; der Funk des Gastgebers hat das letzte Wort.
-  if (h.champion !== d[i + 9]) setzeChampion(h, d[i + 9]!);
+  // Das Kit wählt jeder im Draft; der Funk des Gastgebers hat das letzte Wort.
+  if (packeKit(h.kit) !== d[i + 9]) h.kit = entpackeKit(d[i + 9]!);
   h.rang = [d[i + 10]!, d[i + 11]!, d[i + 12]!, d[i + 13]!];
   h.abkling = [d[i + 14]!, d[i + 15]!, d[i + 16]!, d[i + 17]!];
   h.kills = d[i + 18]!;
@@ -195,6 +220,11 @@ function entpackeHeld(h: Held, d: readonly number[], i: number, eigener: boolean
   h.bann = d[i + 47]!;
   h.posten = d[i + 48]!;
   h.eile = d[i + 49]!;
+  h.kalt = d[i + 50]!;
+  h.kaltUhr = h.kalt > 0 ? 0.3 : 0;
+  h.engelUhr = d[i + 51]! < 0 ? -d[i + 51]! : 0;
+  h.engelAbkling = d[i + 51]! > 0 ? d[i + 51]! : 0;
+  h.frostUhr = d[i + 52]!;
 }
 
 /** Einen Funk des Gastgebers in die gespiegelte Welt schreiben. Unpassende Länge wird verworfen. */
@@ -251,7 +281,7 @@ export function entpackeWelt(w: Welt, s: Spiegel, d: readonly number[], ich: num
     const typ = TYPEN[Math.floor(kode / 4)] ?? 'nah';
     let v: Vasall | undefined = alt.get(id);
     if (!v) {
-      v = { id, team: ((kode >> 1) & 1) as 0 | 1, x: d[i + 1]!, z: d[i + 2]!, r: VASALL[typ].radius, rich: 0, hp: 1000, maxHp: 1000, tot: false, angriffUhr: 0, ziel: -1, betaeubt: 0, langsam: 0, schlag: 0, treffer: 0, geladen: 0, gefroren: 0, brennt: 0, stumm: 0, schwach: 0, wurzel: 0, wund: 0, typ, lane: kode & 1, weg: 0, denkUhr: 0 };
+      v = { id, team: ((kode >> 1) & 1) as 0 | 1, x: d[i + 1]!, z: d[i + 2]!, r: VASALL[typ].radius, rich: 0, hp: 1000, maxHp: 1000, tot: false, angriffUhr: 0, ziel: -1, ...leereZustaende(), typ, lane: kode & 1, weg: 0, denkUhr: 0 };
     }
     const dx = d[i + 1]! - v.x;
     const dz = d[i + 2]! - v.z;
@@ -284,7 +314,7 @@ export function entpackeWelt(w: Welt, s: Spiegel, d: readonly number[], ich: num
   const mauern: Mauer[] = [];
   for (let k = 0; k < nM; k += 1, i += MAUER_WERTE) {
     const id = d[i]!;
-    const m: Mauer = altM.get(id) ?? { id, team: d[i + 1]! as 0 | 1, x: d[i + 2]!, z: d[i + 3]!, r: 1.2, rich: d[i + 4]!, hp: 1000, maxHp: 1000, tot: false, angriffUhr: 0, ziel: -1, betaeubt: 0, langsam: 0, schlag: 0, treffer: 0, geladen: 0, gefroren: 0, brennt: 0, stumm: 0, schwach: 0, wurzel: 0, wund: 0, halb: d[i + 5]!, uhr: d[i + 7]!, dauer: d[i + 8]! };
+    const m: Mauer = altM.get(id) ?? { id, team: d[i + 1]! as 0 | 1, x: d[i + 2]!, z: d[i + 3]!, r: 1.2, rich: d[i + 4]!, hp: 1000, maxHp: 1000, tot: false, angriffUhr: 0, ziel: -1, ...leereZustaende(), halb: d[i + 5]!, uhr: d[i + 7]!, dauer: d[i + 8]! };
     m.x = d[i + 2]!;
     m.z = d[i + 3]!;
     m.rich = d[i + 4]!;
@@ -298,7 +328,7 @@ export function entpackeWelt(w: Welt, s: Spiegel, d: readonly number[], ich: num
   for (let k = 0; k < nP; k += 1, i += POSTEN_WERTE) {
     const id = d[i]!;
     const alt = altP.get(id);
-    const p: Posten = alt && alt.von === d[i + 5] ? alt : { id, team: d[i + 1]! as 0 | 1, x: d[i + 2]!, z: d[i + 3]!, r: 0.6, rich: 0, hp: d[i + 4]!, maxHp: Math.max(1, d[i + 4]!), tot: false, angriffUhr: 0, ziel: -1, betaeubt: 0, langsam: 0, schlag: 0, treffer: 0, geladen: 0, gefroren: 0, brennt: 0, stumm: 0, schwach: 0, wurzel: 0, wund: 0, von: d[i + 5]! };
+    const p: Posten = alt && alt.von === d[i + 5] ? alt : { id, team: d[i + 1]! as 0 | 1, x: d[i + 2]!, z: d[i + 3]!, r: 0.6, rich: 0, hp: d[i + 4]!, maxHp: Math.max(1, d[i + 4]!), tot: false, angriffUhr: 0, ziel: -1, ...leereZustaende(), von: d[i + 5]! };
     p.x = d[i + 2]!;
     p.z = d[i + 3]!;
     p.hp = d[i + 4]!;
@@ -371,7 +401,8 @@ export function spiegelSchritt(w: Welt, s: Spiegel, ich: number, dt: number): vo
   if (h.tot) return;
   // Der Mahlstrom des Gegners zieht zur Mitte — auch Betäubte. Beim Gastgeber tut das der Kern (felderSchritt).
   for (const f of w.felder) if (f.art === 'strudel' && f.team !== h.team) strudelZug(w, f, h, dt, true);
-  if (h.betaeubt > 0) return;
+  // Betäubt oder vom Engel aufgefangen: Er steht (liegt) still.
+  if (h.betaeubt > 0 || h.engelUhr > 0) return;
   if (h.rutschUhr > 0) {
     h.rutschUhr = Math.max(0, h.rutschUhr - dt);
     rutschLenken(h, dt);
@@ -386,7 +417,7 @@ export function spiegelSchritt(w: Welt, s: Spiegel, ich: number, dt: number): vo
   }
   const e = h.eingabe;
   const n = Math.hypot(e.bx, e.bz);
-  const tempo = heldTempo(h) * (h.langsam > 0 ? 0.6 : 1);
+  const tempo = tempoVon(h, heldTempo(h));
   const ziel = h.ziel >= 0 ? [...w.helden, ...w.vasallen, ...w.monster, ...w.tuerme, ...w.nexus, ...w.mauern].find((x) => x.id === h.ziel) : undefined;
   const zuWeit = !!ziel && weite(h.x, h.z, ziel) > heldReichweite(h);
   if (h.wurzel > 0) {
@@ -420,7 +451,7 @@ export interface Anschluss {
 }
 
 /** Befehle des Gasts im Ereignisfeld. */
-const BEFEHL = { wirke: 1, lerne: 2, kaufe: 3, kaufePosten: 4, stellePosten: 5, verkaufe: 6 } as const;
+const BEFEHL = { wirke: 1, lerne: 2, kaufe: 3, kaufePosten: 4, stellePosten: 5, verkaufe: 6, waehle: 7 } as const;
 
 /** Was der Gastgeber je Gast verwahrt. */
 interface Gastzustand {
@@ -466,12 +497,13 @@ export class Gastgeber {
         }
         const vonX = h.x;
         const vonZ = h.z;
-        // Hat der Wurf den Champion versetzt (Rücksprung ins Eisloch, Bambussprung), gilt ab jetzt dieser Ort.
+        // Hat der Wurf den Pinguin versetzt (Rücksprung ins Eisloch, Flammen- oder Blitzsprung), gilt ab jetzt dieser Ort.
         if (wirke(w, h, b[1]!, { x: b[2]!, z: b[3]!, id: b[4]! }) && Math.abs(h.x - vonX) + Math.abs(h.z - vonZ) > 0.5) {
           g.soll = { x: h.x, z: h.z, bewegt: false };
           g.ortSperre = 0.3;
         }
       } else if (b[0] === BEFEHL.lerne) lerne(w, h, b[1]!);
+      else if (b[0] === BEFEHL.waehle) waehle(w, h, b[1]!, FAEHIGKEITEN[b[2]!]?.id ?? '');
       else if (b[0] === BEFEHL.kaufe) kaufe(w, h, b[1]!);
       else if (b[0] === BEFEHL.verkaufe) verkaufe(w, h, b[1]!);
       else if (b[0] === BEFEHL.kaufePosten) kaufePosten(w, h);
@@ -557,7 +589,7 @@ export class Gast {
         loese(w, h, true);
         continue;
       }
-      // Zurück ins Eisloch oder mit dem Bambusstab gesprungen: Der Ort des Gastgebers gilt (meist ist dieses Gerät schon dort).
+      // Zurück ins Eisloch, Flammen- oder Blitzsprung: Der Ort des Gastgebers gilt (meist ist dieses Gerät schon dort).
       if ((neu.art === E.versetzt || neu.art === E.sprung) && neu.a === this.ich) {
         h.x = neu.x;
         h.z = neu.z;
@@ -599,9 +631,9 @@ export class Gast {
       h.rutschX = (dx / d) * RUTSCH_TEMPO;
       h.rutschZ = (dz / d) * RUTSCH_TEMPO;
     }
-    // Auch den Bambussprung: Das Gerät landet sofort, der Gastgeber rechnet die Landung von diesem Ort aus.
-    if (f.id === 'bambussprung') {
-      if (h.wurzel > 0) return;
+    // Auch Flammen- und Blitzsprung: Das Gerät landet sofort, der Gastgeber rechnet die Landung von diesem Ort aus.
+    if (f.id === 'flammensprung' || f.id === 'blitzsprung') {
+      if (f.id === 'flammensprung' && h.wurzel > 0) return;
       const ort = sprungOrt(w, h, f.reichweite, ziel);
       h.x = ort.x;
       h.z = ort.z;
@@ -613,6 +645,11 @@ export class Gast {
 
   lerne(platz: number): void {
     this.befehle.push([BEFEHL.lerne, platz]);
+  }
+
+  /** Draft: Diese Fähigkeit auf den leeren Platz. Der Gastgeber prüft, ob sie im Angebot war. */
+  waehle(platz: number, id: string): void {
+    this.befehle.push([BEFEHL.waehle, platz, faehigkeitNr(id)]);
   }
 
   kaufe(gegenstand: number): void {

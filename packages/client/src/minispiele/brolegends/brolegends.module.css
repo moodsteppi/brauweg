@@ -1035,105 +1035,6 @@
   transform: rotate(-135deg);
 }
 
-/* ---- Champion-Wahl auf dem Startblatt (Tom, 12.12.2026) ---- */
-.champions {
-  margin-top: 4px;
-}
-.championreihe {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
-}
-.champion {
-  --farbe: #fff;
-  display: grid;
-  justify-items: center;
-  gap: 3px;
-  padding: 9px 2px 7px;
-  border-radius: 14px;
-  border: 2px solid rgba(242, 197, 92, 0.35);
-  background: linear-gradient(rgba(60, 40, 120, 0.5), rgba(20, 14, 50, 0.65));
-  color: #f6efe0;
-  font: inherit;
-  font-size: 36px;
-  line-height: 1;
-  cursor: pointer;
-}
-.champion b {
-  font-size: 12.5px;
-  font-weight: 800;
-}
-.champion[data-an] {
-  border-color: var(--farbe);
-  background: linear-gradient(rgba(96, 64, 170, 0.75), rgba(34, 22, 78, 0.85));
-  box-shadow: 0 0 16px color-mix(in srgb, var(--farbe) 65%, transparent);
-  transform: translateY(-2px);
-}
-.championrolle {
-  margin: 9px 0 0;
-  font-size: 11.5px;
-  font-weight: 800;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-}
-.championtext {
-  margin: 3px 0 0;
-  font-size: 13px;
-  line-height: 1.35;
-  color: #ddd3f0;
-}
-.championkit {
-  list-style: none;
-  margin: 9px 0 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
-}
-.championkit li {
-  --farbe: #f2c55c;
-  position: relative;
-  display: grid;
-  justify-items: center;
-  align-content: start;
-  gap: 3px;
-}
-.championkit li > span {
-  width: 42px;
-  height: 42px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  font-size: 23px;
-  border: 2px solid color-mix(in srgb, var(--farbe) 65%, #f2c55c);
-  background: radial-gradient(circle at 35% 28%, #4a3a92, #140e33 72%);
-}
-.championkit small {
-  font-size: 10.5px;
-  font-weight: 700;
-  line-height: 1.15;
-  color: #f6efe0;
-  /* Lange Namen („Krabbenpanzer“) brechen am Handy mit Trennstrich um, statt den Nachbarn zu berühren. */
-  max-width: 100%;
-  text-align: center;
-  hyphens: auto;
-  overflow-wrap: anywhere;
-}
-.championkit kbd {
-  position: absolute;
-  left: calc(50% - 32px);
-  top: -4px;
-  min-width: 18px;
-  padding: 0 4px;
-  border-radius: 6px;
-  border: 1.5px solid #f2c55c;
-  background: #140e33;
-  color: #fff4cf;
-  font-family: inherit;
-  font-size: 11px;
-  font-weight: 800;
-  line-height: 15px;
-}
 .warte {
   list-style: none;
   margin: 10px 0;
@@ -1389,4 +1290,42 @@
 }
 .spiel[data-rechner] .gegner {
   cursor: pointer;
+}
+
+/* ---- Draft (14.12.2026): ein leerer Platz zeigt seine Taste; ist ein Punkt da, pulsiert ein goldenes Plus. ---- */
+.leerbuchstabe {
+  font-size: 22px;
+  font-weight: 900;
+  color: #cfe0f0;
+}
+.knopf[data-wahl] {
+  border-color: #f2c55c;
+  border-style: solid;
+  background: radial-gradient(circle at 50% 40%, rgba(242, 197, 92, 0.45), rgba(20, 14, 50, 0.85));
+  animation: wahlpuls 1.1s ease-in-out infinite;
+  cursor: pointer;
+}
+.knopf[data-wahl] .zeichen {
+  opacity: 1;
+  filter: none;
+}
+.knopf[data-wahl] .leerbuchstabe {
+  font-size: 34px;
+  color: #fff1b8;
+}
+@keyframes wahlpuls {
+  50% {
+    box-shadow: 0 0 22px rgba(242, 197, 92, 0.95);
+  }
+}
+.staerkung em[data-bereit] {
+  box-shadow: 0 0 8px rgba(255, 241, 184, 0.8);
+}
+.unter {
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: center;
+  color: #d8e6f5;
 }
