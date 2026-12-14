@@ -1,8 +1,8 @@
 # BroLegends: Bildbestellung (58 + 10 + 8 + 6 Bilder)
 
-Stand 14.12.2026, nachmittags: 76 sind geliefert und eingebaut (die ersten 58
-und beide Nachbestellungen). Offen ist nur Bildbestellung 3 ganz unten: sechs
-große Bilder für Start, Laden und Ende. Tom generiert die Bilder selbst (Cursor, z. B. mit Grok),
+Stand 14.12.2026, abends: Alles ist geliefert und eingebaut, auch
+Bildbestellung 3 (sechs große Bilder für Start, Laden und Ende). Dazu kamen
+ohne Bestellung noch Riesenpanda und Spiegeleis. Insgesamt 84 Bilder. Tom generiert die Bilder selbst (Cursor, z. B. mit Grok),
 Claude baut sie ein. Bis ein Bild da ist, zeigt das Spiel an seiner Stelle
 das SVG-Zeichen aus `Zeichen.tsx`. Es kann also in beliebiger Reihenfolge und
 in Teilen geliefert werden.
