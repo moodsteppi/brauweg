@@ -46,7 +46,7 @@ const EREIGNISSE_JE_FUNK = 8;
 
 const TYPEN: readonly VasallTyp[] = ['nah', 'fern', 'belagerer'];
 // Neue Arten immer hinten anhängen: Die Stelle in der Liste ist die Zahl im Funk.
-const GESCHOSSARTEN: readonly GeschossArt[] = ['ball', 'pfeil', 'kugel', 'zapfen', 'fisch', 'lawine', 'schnee', 'harpune', 'haken', 'feuer'];
+const GESCHOSSARTEN: readonly GeschossArt[] = ['ball', 'pfeil', 'kugel', 'zapfen', 'fisch', 'lawine', 'schnee', 'harpune', 'haken', 'feuer', 'frost'];
 const FELDARTEN: readonly FeldArt[] = ['feuer', 'brocken', 'anker', 'wirbel', 'strudel', 'sturm'];
 
 const r1 = (v: number): number => Math.round(v * 10) / 10;

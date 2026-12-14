@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { rechneSicht, sieht, verdeckt } from './blick';
-import { BUESCHE, HINDERNISSE } from './karte';
+import { BUESCHE, HINDERNISSE, laneX } from './karte';
 import { POSTEN } from './laden';
 import { type Held, type Welt, erzeugeWelt, kaufePosten, schade, schritt, stellePosten, wirke, ziele } from './welt';
 
@@ -41,8 +41,8 @@ describe('BroLegends: Sicht', () => {
     stelle(w, b, fels.x + 4, fels.z);
     expect(sieht(w, 0, b)).toBe(false);
     // Auf der Lane, ohne Fels dazwischen, auf dieselbe Entfernung: sichtbar.
-    stelle(w, a, -17, 0);
-    stelle(w, b, -17, 8);
+    stelle(w, a, laneX(0, 0), 0);
+    stelle(w, b, laneX(0, 8), 8);
     expect(sieht(w, 0, b)).toBe(true);
   });
 

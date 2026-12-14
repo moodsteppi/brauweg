@@ -35,6 +35,8 @@ const nachStueck: Zaehler = new Map();
 const tiefe = new Map<string, number>();
 const laengen: number[] = [];
 let offen = 0;
+/** Siege je Seite: Die Karte ist punktgespiegelt, beide Seiten sollten gleich oft gewinnen. */
+const seite = [0, 0];
 
 function haupt(kit: readonly string[]): { e: Element; n: number } {
   const z = zaehle(kit);
@@ -60,6 +62,7 @@ for (let r = 0; r < RUNDEN; r += 1) {
   }
   laengen.push(w.zeit / 60);
   const sieger = w.ausgang.sieger;
+  seite[sieger] = (seite[sieger] ?? 0) + 1;
   const [a, b] = w.helden as [(typeof w.helden)[0], (typeof w.helden)[0]];
   const ha = haupt(a.kit);
   const hb = haupt(b.kit);
@@ -92,6 +95,7 @@ const tabelle = (titel: string, m: Zaehler): void => {
 laengen.sort((x, y) => x - y);
 const q = (p: number): string => (laengen[Math.floor(p * (laengen.length - 1))] ?? 0).toFixed(1);
 console.log(`${RUNDEN} Runden ab Saat ${SAAT}, ${offen} ohne Sieger. Länge: Median ${q(0.5)} min, 80 % zwischen ${q(0.1)} und ${q(0.9)} min.`);
+console.log(`Siege je Seite: Team 0 (unten) ${seite[0]}, Team 1 (oben) ${seite[1]}.`);
 tabelle('Siegquote nach Hauptelement (ohne Spiegelpaarungen)', nachElement);
 tabelle('Siegquote nach Fähigkeit (nur wer sie allein hatte)', nachFaehigkeit);
 tabelle('Siegquote nach Meisterstück am Ende (nur wer es allein hatte)', nachStueck);

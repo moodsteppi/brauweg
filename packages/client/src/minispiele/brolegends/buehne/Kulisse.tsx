@@ -7,6 +7,7 @@
  *   `/kart/berg/modelle/`, die leichten `_fern`-Fassungen) — Tom, 08.12.2026: „das bitte mit etablieren".
  * - **Tannen** wiegen sich, **Eiskristalle** im Dschungel pulsieren.
  * - **Laternen** säumen die Lanes und flackern, **Banner** und **Brunnen** stehen an den Stützpunkten.
+ *   Seit der neuen Karte (14.12.2026) folgt alles, was an den Lanes steht, ihrem Schwung (`kern/karte.ts`).
  * - **Schnee** fällt um die Kamera herum.
  *
  * Alles in Instanznetzen: Die ganze Kulisse kostet rund dreißig Zeichenaufrufe, egal wie viel herumsteht.
@@ -16,7 +17,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { AdditiveBlending, Box3, CanvasTexture, Color, ConeGeometry, type Group, type InstancedMesh, type Material, type Mesh, type MeshBasicMaterial, type MeshStandardMaterial, Object3D, RepeatWrapping, Vector3 } from 'three';
 
-import { BRUNNEN, BUESCHE, HALB_X, HALB_Z, HINDERNISSE, LAGER, LANE_X, NEXUS, TUERME } from '../kern/karte';
+import { BRUNNEN, BUESCHE, HALB_X, HALB_Z, HINDERNISSE, LAGER, LANE_X, NEXUS, TUERME, biege, laneX } from '../kern/karte';
 import { TEAMFARBE } from '../zielhilfe';
 import { useGlb } from './Einheiten';
 
@@ -183,7 +184,7 @@ const KRISTALLE = [
       return { x: l.x + Math.cos(w) * d, z: l.z + Math.sin(w) * d, gross: (l.typ === 'drache' ? 1.5 : 0.9) + rausch(i * 9 + j, 25) * 0.6, lila: l.typ === 'drache' };
     }),
   ),
-  ...Array.from({ length: 14 }, (_, i) => ({ x: (rausch(i, 26) - 0.5) * 20, z: (rausch(i, 27) - 0.5) * 70, gross: 0.5 + rausch(i, 28) * 0.5, lila: false })),
+  ...Array.from({ length: 14 }, (_, i) => ({ ...biege((rausch(i, 26) - 0.5) * 20, (rausch(i, 27) - 0.5) * 70), gross: 0.5 + rausch(i, 28) * 0.5, lila: false })),
 ];
 
 function Wald(): React.JSX.Element {
@@ -203,11 +204,15 @@ function Wald(): React.JSX.Element {
     const w = wehen.current;
     if (w) {
       for (let i = 0; i < WEHEN; i += 1) {
-        // Wehen liegen am Rand und zwischen Lane und Dschungel — nie auf dem Pflaster.
+        // Wehen liegen am Rand und zwischen Lane und Dschungel — nie auf dem Pflaster. Wo die Lane bis an den Rand
+        // schwingt, rückt die Wehe hinter das Ufer.
         const amRand = i % 3 !== 0;
-        const x = amRand ? (i % 2 === 0 ? -1 : 1) * (HALB_X - 1.5 - rausch(i, 31) * 2.2) : (i % 2 === 0 ? -1 : 1) * (LANE_X - 5.2 - rausch(i, 31) * 1.2);
+        const seite = i % 2 === 0 ? -1 : 1;
         const z = (rausch(i, 32) - 0.5) * 2 * (HALB_Z - 8);
         const r = 0.9 + rausch(i, 33) * 1.4;
+        let x = amRand ? seite * (HALB_X - 1.5 - rausch(i, 31) * 2.2) : biege(seite * (LANE_X - 5.2 - rausch(i, 31) * 1.2), z).x;
+        const lane = laneX(seite === -1 ? 0 : 1, z);
+        if (amRand && Math.abs(x - lane) < 5 + r) x = lane + seite * (5 + r * 1.5);
         stelle.position.set(x, 0, z);
         stelle.rotation.set(0, rausch(i, 34) * 6, 0);
         stelle.scale.set(r * 1.5, r * 0.32, r);
@@ -459,12 +464,38 @@ function Modelle({ url, hoehe, plaetze }: { url: string; hoehe: number; plaetze:
   );
 }
 
-/** Laternen am äußeren Rand jeder Lane, in festen Abständen — innen stehen die Felsen des Dschungels. */
-const LATERNEN: readonly Platz[] = [-1, 1].flatMap((sx) => [-44, -27, -6, 6, 27, 44].map((z) => ({ x: sx * (LANE_X + 4.6), z, dreh: 0 })));
+/**
+ * Laternen am äußeren Rand jeder Lane, in festen Abständen — innen stehen die Felsen des Dschungels. Sie stehen
+ * quer zur Lane 4,6 m neben ihrer Mitte, auch wo sie schräg läuft; wo ein Busch oder eine Felsnase im Weg ist,
+ * rücken sie ein Stück die Lane entlang.
+ */
+const LATERNEN: readonly Platz[] = [0, 1].flatMap((lane) =>
+  [-41, -27, -8, 8, 27, 41].map((z0) => {
+    const seite = lane === 0 ? -1 : 1;
+    for (const dz of [0, 3, -3, 6, -6]) {
+      const z = z0 + dz;
+      const wx = laneX(lane, z + 1) - laneX(lane, z - 1);
+      const l = Math.hypot(wx, 2);
+      // Die Normale, die nach außen zeigt (weg vom Dschungel).
+      const nx = (2 / l) * seite;
+      const nz = (-wx / l) * seite;
+      const x = laneX(lane, z) + nx * 4.6;
+      const zz = z + nz * 4.6;
+      const frei = [...BUESCHE, ...HINDERNISSE].every((h) => Math.hypot(h.x - x, h.z - zz) > h.r + 0.8);
+      if (frei || dz === -6) return { x, z: zz, dreh: 0 };
+    }
+    return { x: 0, z: 0, dreh: 0 };
+  }),
+);
 const BANNER: readonly Platz[] = NEXUS.flatMap((n, team) => [-1, 1].map((sx) => ({ x: n.x + sx * 7.5, z: n.z + (team === 0 ? -1 : 1) * 3.5, dreh: team === 0 ? 0 : Math.PI })));
 const BRUNNEN_PLAETZE: readonly Platz[] = BRUNNEN.map((b) => ({ x: b.x, z: b.z, dreh: 0 }));
-const FAESSER: readonly Platz[] = TUERME.filter((t) => t.stufe === 1).map((t, i) => ({ x: t.x + (t.x < 0 ? -1 : 1) * 4.2, z: t.z + (t.team === 0 ? -1 : 1) * 2.5, dreh: i * 1.3 }));
-const KISTEN: readonly Platz[] = TUERME.filter((t) => t.stufe === 0).map((t, i) => ({ x: t.x + (t.x < 0 ? -1 : 1) * 4.4, z: t.z + (t.team === 0 ? -1 : 1) * 2.2, dreh: i * 0.9 }));
+/** Fässer und Kisten neben den Türmen, außen an der Lane; wo die Lane bis ans Ufer schwingt, bleiben sie auf der Scholle. */
+const nebenTurm = (t: (typeof TUERME)[number], weit: number): number => {
+  const x = t.x + (t.lane === 0 ? -1 : 1) * weit;
+  return Math.max(-HALB_X - 1.6, Math.min(HALB_X + 1.6, x));
+};
+const FAESSER: readonly Platz[] = TUERME.filter((t) => t.stufe === 1).map((t, i) => ({ x: nebenTurm(t, 4.2), z: t.z + (t.team === 0 ? -1 : 1) * 2.5, dreh: i * 1.3 }));
+const KISTEN: readonly Platz[] = TUERME.filter((t) => t.stufe === 0).map((t, i) => ({ x: nebenTurm(t, 4.4), z: t.z + (t.team === 0 ? -1 : 1) * 2.2, dreh: i * 0.9 }));
 
 function Stuetzpunkte(): React.JSX.Element {
   const lichter = useRef<InstancedMesh>(null);

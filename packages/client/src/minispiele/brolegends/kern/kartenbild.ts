@@ -7,10 +7,13 @@
  * Zweite Fassung (Tom, 08.12.2026: „noch zu billig — Texturen, mehr Details"): Die Lanes sind gepflasterte Wege
  * mit Schneerand statt einer hellen Linie, der Schnee hat Wehen und Glitzer, der Fluss Risse und Stege, die
  * Lager einen Steinkreis, die Stützpunkte ein Eisparkett. Alles kommt aus `rausch`, also bei jedem Malen gleich.
+ *
+ * Dritte Fassung (neue Karte, 14.12.2026): Lanes, Dschungel und Stege folgen dem Schwung der Lanes (`kern/karte.ts`);
+ * der Fluss steigt zu den Rändern hin an, so dass die Lanes ihn deutlich schräg kreuzen.
  */
 
 import { LADEN_RADIUS } from './laden';
-import { BRUNNEN, BRUNNEN_RADIUS, BUESCHE, HALB_X, HALB_Z, HINDERNISSE, LAGER, NEXUS, TUERME, WEG } from './karte';
+import { BRUNNEN, BRUNNEN_RADIUS, BUESCHE, HALB_X, HALB_Z, HINDERNISSE, LAGER, NEXUS, TUERME, WEG, biege, grundX, laneX } from './karte';
 
 /** Ausschnitt der Welt, den das Bild zeigt (Meter). */
 export const BILD_X = 34;
@@ -24,6 +27,46 @@ export const bildV = (z: number): number => (z + BILD_Z) / (BILD_Z * 2);
 function rausch(a: number, b: number): number {
   const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
   return s - Math.floor(s);
+}
+
+/**
+ * Der zugefrorene Fluss: eine flache S-Kurve durch die Drachengrube, punktgespiegelt wie die Karte. In der Mitte
+ * liegt er quer, zu den Rändern steigt er an — die Lanes kreuzen ihn darum deutlich schräg.
+ */
+const FLUSS = [
+  { x: -HALB_X - 4, z: -5 },
+  { x: -12, z: 3 },
+  { x: 12, z: -3 },
+  { x: HALB_X + 4, z: 5 },
+] as const;
+
+function flussPunkt(t: number): { x: number; z: number } {
+  const u = 1 - t;
+  const [a, b, c, d] = FLUSS;
+  const k = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t] as const;
+  return { x: k[0] * a.x + k[1] * b.x + k[2] * c.x + k[3] * d.x, z: k[0] * a.z + k[1] * b.z + k[2] * c.z + k[3] * d.z };
+}
+
+/** Wo der Fluss bei x liegt (die Kurve läuft in x nur vorwärts, also genügt eine Halbierungssuche). */
+function flussZ(x: number): number {
+  let lo = 0;
+  let hi = 1;
+  for (let i = 0; i < 30; i += 1) {
+    const m = (lo + hi) / 2;
+    if (flussPunkt(m).x < x) lo = m;
+    else hi = m;
+  }
+  return flussPunkt((lo + hi) / 2).z;
+}
+
+/** Wo eine Lane den Fluss kreuzt und in welche Richtung sie dort läuft — für die Stege. */
+export function steg(lane: number): { x: number; z: number; wx: number; wz: number } {
+  let z = 0;
+  for (let i = 0; i < 12; i += 1) z = flussZ(laneX(lane, z));
+  const x = laneX(lane, z);
+  const wx = laneX(lane, z + 1) - laneX(lane, z - 1);
+  const l = Math.hypot(wx, 2);
+  return { x, z, wx: wx / l, wz: 2 / l };
 }
 
 export function maleKarte(c: HTMLCanvasElement, breit: number, hoch: number): void {
@@ -69,16 +112,18 @@ export function maleKarte(c: HTMLCanvasElement, breit: number, hoch: number): vo
   scholle(0);
   g.clip();
 
-  // Dschungel: dunklerer, bläulicher Schnee zwischen den Lanes
+  // Dschungel: dunklerer, bläulicher Schnee zwischen den Lanes — im Grundriss ein Rechteck mit runden Ecken,
+  // mit den Lanes gebogen.
   g.fillStyle = 'rgba(120,170,190,0.28)';
   g.beginPath();
-  g.roundRect(X(-12.5), Z(-41), 25 * m, 82 * m, 8 * m);
+  dschungelUmriss().forEach((p, i) => (i === 0 ? g.moveTo(X(p.x), Z(p.z)) : g.lineTo(X(p.x), Z(p.z))));
+  g.closePath();
   g.fill();
   // Schneewehen: große weiche Flecken, hell und schattig, damit die Fläche nicht wie ein Blatt Papier liegt.
   for (let i = 0; i < 520; i += 1) {
     const x = (rausch(i, 11) - 0.5) * 2 * (HALB_X + 3);
     const z = (rausch(i, 12) - 0.5) * 2 * (HALB_Z + 3);
-    const innen = Math.abs(x) < 12.5 && Math.abs(z) < 41;
+    const innen = Math.abs(grundX(x, z)) < 12.5 && Math.abs(z) < 41;
     const hell = rausch(i, 17) > 0.5;
     g.fillStyle = innen ? (hell ? `rgba(190,225,235,${0.06 + rausch(i, 13) * 0.08})` : `rgba(50,105,125,${0.05 + rausch(i, 13) * 0.08})`) : hell ? `rgba(255,255,255,${0.1 + rausch(i, 13) * 0.14})` : `rgba(120,160,200,${0.05 + rausch(i, 13) * 0.09})`;
     g.beginPath();
@@ -100,8 +145,8 @@ export function maleKarte(c: HTMLCanvasElement, breit: number, hoch: number): vo
   }
   // Gefrorenes Gras und Moos im Dschungel: dunkle Büschel.
   for (let i = 0; i < 420; i += 1) {
-    const x = (rausch(i, 41) - 0.5) * 24;
     const z = (rausch(i, 42) - 0.5) * 80;
+    const x = biege((rausch(i, 41) - 0.5) * 24, z).x;
     g.strokeStyle = `rgba(${40 + rausch(i, 43) * 30},${95 + rausch(i, 44) * 40},${105 + rausch(i, 45) * 30},${0.3 + rausch(i, 46) * 0.3})`;
     g.lineWidth = 0.09 * m;
     for (let k = -1; k <= 1; k += 1) {
@@ -135,8 +180,8 @@ export function maleKarte(c: HTMLCanvasElement, breit: number, hoch: number): vo
     g.lineWidth = breite * m;
     g.lineCap = 'round';
     g.beginPath();
-    g.moveTo(X(-HALB_X - 4), Z(3));
-    g.bezierCurveTo(X(-10), Z(-4), X(10), Z(4), X(HALB_X + 4), Z(-3));
+    g.moveTo(X(FLUSS[0].x), Z(FLUSS[0].z));
+    g.bezierCurveTo(X(FLUSS[1].x), Z(FLUSS[1].z), X(FLUSS[2].x), Z(FLUSS[2].z), X(FLUSS[3].x), Z(FLUSS[3].z));
     g.stroke();
   };
   fluss(9, 'rgba(255,255,255,0.75)');
@@ -147,7 +192,7 @@ export function maleKarte(c: HTMLCanvasElement, breit: number, hoch: number): vo
   g.lineWidth = 0.25 * m;
   for (let i = 0; i < 60; i += 1) {
     const x = (rausch(i, 21) - 0.5) * 2 * HALB_X;
-    const z = (rausch(i, 22) - 0.5) * 5 + (x / HALB_X) * -2;
+    const z = (rausch(i, 22) - 0.5) * 5 + flussZ(x);
     // Risse im Eis: ein Knick, manchmal ein Ast.
     const kx = x + (rausch(i, 23) - 0.5) * 3;
     const kz = z + (rausch(i, 24) - 0.5) * 1.8;
@@ -220,19 +265,24 @@ export function maleKarte(c: HTMLCanvasElement, breit: number, hoch: number): vo
       }
     }
   }
-  // Stege aus Holz, wo die Lanes über den Fluss gehen.
-  for (const sx of [-1, 1]) {
-    const x = sx * 17;
-    const z = sx * -0.4;
+  // Stege aus Holz, wo die Lanes über den Fluss gehen — längs der Lane gedreht, sie kreuzt ihn ja schräg.
+  for (const lane of [0, 1]) {
+    const st = steg(lane);
+    g.save();
+    g.translate(X(st.x), Z(st.z));
+    g.rotate(Math.atan2(st.wz, st.wx) - Math.PI / 2);
+    g.fillStyle = 'rgba(30,60,80,0.35)';
+    g.fillRect(-4.2 * m, -5.2 * m, 8.4 * m, 10.4 * m);
     g.fillStyle = '#6b4a2e';
-    g.fillRect(X(x - 3.9), Z(z - 4.9), 7.8 * m, 9.8 * m);
+    g.fillRect(-3.9 * m, -4.9 * m, 7.8 * m, 9.8 * m);
     for (let k = 0; k < 13; k += 1) {
       g.fillStyle = k % 2 === 0 ? '#a9794a' : '#96683d';
-      g.fillRect(X(x - 3.7), Z(z - 4.8 + k * 0.74), 7.4 * m, 0.64 * m);
+      g.fillRect(-3.7 * m, (-4.8 + k * 0.74) * m, 7.4 * m, 0.64 * m);
     }
     g.fillStyle = '#4e3520';
-    g.fillRect(X(x - 3.9), Z(z - 4.9), 0.35 * m, 9.8 * m);
-    g.fillRect(X(x + 3.55), Z(z - 4.9), 0.35 * m, 9.8 * m);
+    g.fillRect(-3.9 * m, -4.9 * m, 0.35 * m, 9.8 * m);
+    g.fillRect(3.55 * m, -4.9 * m, 0.35 * m, 9.8 * m);
+    g.restore();
   }
   // Turmsockel: ein Steinkranz in Teamfarbe unter jedem Turm, dazu der Kreis, in dem er schießt.
   for (const t of TUERME) {
@@ -348,4 +398,28 @@ export function maleKarte(c: HTMLCanvasElement, breit: number, hoch: number): vo
     }
   }
   g.restore();
+}
+
+/** Der Umriss des Dschungels: im Grundriss ein Rechteck (x ±12,5, z ±41) mit runden Ecken, gebogen wie die Lanes. */
+function dschungelUmriss(): { x: number; z: number }[] {
+  const r = 8;
+  const ecken = [
+    { x: 12.5 - r, z: 41 - r, w0: 0 },
+    { x: -12.5 + r, z: 41 - r, w0: Math.PI / 2 },
+    { x: -12.5 + r, z: -41 + r, w0: Math.PI },
+    { x: 12.5 - r, z: -41 + r, w0: (Math.PI * 3) / 2 },
+  ];
+  const punkte: { x: number; z: number }[] = [];
+  for (const e of ecken) {
+    for (let k = 0; k <= 6; k += 1) {
+      const w = e.w0 + (k / 6) * (Math.PI / 2);
+      punkte.push({ x: e.x + Math.cos(w) * r, z: e.z + Math.sin(w) * r });
+    }
+    // Zwischen zwei Ecken die lange Seite in Schritten, damit sie dem Schwung folgt.
+    const naechste = ecken[(ecken.indexOf(e) + 1) % 4]!;
+    const von = punkte[punkte.length - 1]!;
+    const nach = { x: naechste.x + Math.cos(naechste.w0) * r, z: naechste.z + Math.sin(naechste.w0) * r };
+    for (let k = 1; k < 20; k += 1) punkte.push({ x: von.x + ((nach.x - von.x) * k) / 20, z: von.z + ((nach.z - von.z) * k) / 20 });
+  }
+  return punkte.map((p) => biege(p.x, p.z));
 }

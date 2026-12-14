@@ -33,6 +33,7 @@ import { AKTIV_REIHE, E, type Einheit, type Ereignis, type Held, PINGUIN, type W
 import { AKTIV } from '../kern/laden';
 import { TEAMFARBE } from '../zielhilfe';
 import { type Teilchen, type Teilchenart, blitzschlag, erschuettere, faellig, teilchen, zeichen, zw } from './vorrat';
+import { frostHoehe } from './Eisturm';
 import { wirfHoch } from './huepfer';
 import { zeige } from './sichtbar';
 
@@ -628,6 +629,13 @@ export function Zauber({ welt, ich }: { welt: WeltRef; ich: number }): null {
         case 'kugel':
           for (let k = faellig(34, dt); k > 0; k -= 1) teilchen('weich', { x: g.x + zw(-0.1, 0.1), y: 2.2 + zw(-0.1, 0.1), z: g.z + zw(-0.1, 0.1), vy: zw(0, 1), leben: zw(0.2, 0.4), g0: 0.55, g1: 0.05, f0: F.hellgold, f1: F.feuer });
           break;
+        case 'frost': {
+          // Der Frostbolzen der Eistürme: eine Spur aus Reif in Teamfarbe, dazu ein paar Flocken.
+          const y = frostHoehe(w, g.team, g.x, g.z);
+          for (let k = faellig(44, dt); k > 0; k -= 1) teilchen('weich', { x: g.x + zw(-0.1, 0.1), y: y + zw(-0.1, 0.1), z: g.z + zw(-0.1, 0.1), leben: zw(0.2, 0.35), g0: 0.6, g1: 0.05, f0: F.weiss, f1: TEAM[g.team % 2]! });
+          for (let k = faellig(10, dt); k > 0; k -= 1) teilchen('flocke', { x: g.x, y, z: g.z, vx: zw(-1, 1), vy: zw(-0.5, 1), vz: zw(-1, 1), leben: zw(0.3, 0.6), g0: 0.3, g1: 0.1, drehV: zw(-6, 6) });
+          break;
+        }
         default:
           break;
       }
@@ -665,6 +673,11 @@ export function Zauber({ welt, ich }: { welt: WeltRef; ich: number }): null {
           break;
         case 'ball':
           schwall('stern', 3, g.x, 1.3, g.z, [1, 3], [0.5, 2.5], [0.15, 0.3], { f0: F.weiss, f1: TEAM[g.team % 2]!, g0: 0.6, g1: 0.05 });
+          break;
+        case 'frost':
+          zeichen('frostkreis', { x: g.x, z: g.z, r0: 0.3, r1: 1.7, dauer: 0.45, farbe: F.eis, stoss: true, drehV: 2 });
+          schwall('splitter', 5, g.x, 1.3, g.z, [1, 4], [1, 4], [0.25, 0.45], { g0: 0.35, g1: 0.15, fall: 12, drehV: 8, boden: true });
+          schwall('weich', 5, g.x, 1.3, g.z, [1, 3], [0.5, 2], [0.15, 0.3], { f0: F.weiss, f1: TEAM[g.team % 2]!, g0: 0.5, g1: 0.05 });
           break;
         case 'kugel':
           zeichen('stossring', { x: g.x, z: g.z, r0: 0.3, r1: 1.6, dauer: 0.25, farbe: F.glut, stoss: true });
