@@ -1,0 +1,322 @@
+# BroLegends: Elemente, Fähigkeiten-Draft, neuer Laden
+
+Stand 14.12.2026. Toms Auftrag: Champions raus, stattdessen wählt man jede
+Fähigkeit selbst aus drei Angeboten, und gleiche Elemente stapeln sich wie bei
+Merge Tactics. Dazu ein großer Laden mit Spezial-Gegenständen und eigene
+Bilder für alles. Tom: „Vollende mal meine Gedanken."
+
+**So ist die Datei markiert:**
+
+- **[Tom]** steht vor allem, was Tom vorgegeben hat. Das bleibt fest.
+- **[Vorschlag]** steht vor dem, was ich ergänzt oder erfunden habe. Das darf
+  Tom ändern.
+- Alle **Zahlen** sind ein erster Stand und änderbar. Sie stehen an drei
+  Stellen im Code: `kern/elemente.ts` (Elemente und Boni),
+  `kern/faehigkeiten.ts` (Fähigkeiten), `kern/laden.ts` (Gegenstände und
+  Preise). Pfade ab `packages/client/src/minispiele/brolegends/`.
+
+## Auf einen Blick
+
+1. **Keine Champions mehr.** [Tom] Jeder spielt den Pinguin aus der Lobby,
+   alle mit denselben Grundwerten (Abschnitt 5).
+2. **Draft:** [Tom] Wer einen leeren Platz (Q, E, F oder R) zum ersten Mal
+   lernt, bekommt einen großen Auswahl-Bildschirm mit drei Fähigkeiten. Jede
+   zeigt Bild, Element, Wirkung und was sie an Element-Bonus bringt.
+3. **Fünf Elemente:** Eis, Feuer, Blitz, Tier [Tom] und Erde [Tom nannte
+   Erde, die Ausgestaltung ist ein Vorschlag]. Je Platz gibt es eine
+   Fähigkeit je Element, also 5 × 4 = 20 Fähigkeiten.
+4. **Synergie:** [Tom] Ein Element allein bringt nichts. Ab 2 gleichen gibt
+   es einen kleinen Bonus, die starken Boni kommen bei 3 und 4.
+5. **Neuer Laden:** [Tom] Links die Grundteile, rechts große
+   Spezial-Gegenstände mit eigener Wirkung, darunter **Riesenmorgenstern**
+   und **Engel des Lebens**.
+6. **Eigene Bilder:** [Tom] Jede Fähigkeit, jeder Gegenstand, jedes Element
+   und jeder Zustand bekommt ein gemaltes Bild mit leichter Animation. Die
+   Bestellung steht in `docs/brolegends-bildbestellung.md`. Bis die Bilder
+   da sind, zeigt das Spiel die SVG-Zeichen aus `Zeichen.tsx`.
+
+## 1. Der Draft
+
+- **Wann:** [Tom] sobald man einen Platz freischaltet. Konkret: Der erste
+  Punkt auf einen leeren Platz öffnet die Auswahl für diesen Platz. Das geht
+  über das Plus am Knopf, über Shift + Q/E/F/R am Rechner oder über die
+  Magierkarte. Die Ränge danach laufen wie bisher: 9 Stufen bringen 9 Punkte,
+  jede Fähigkeit hat 3 Ränge, die Ult gibt es ab Stufe 5.
+- **Zum Start** öffnet sich die Wahl für Q von selbst. [Vorschlag] Man steht
+  da noch am Brunnen, und der erste Punkt ist sofort da.
+- **Angebote:** [Tom] drei Fähigkeiten aus dem Vorrat des Platzes (fünf, eine
+  je Element), immer drei verschiedene Elemente.
+- **Ein eigenes Element ist immer dabei.** [Vorschlag] Hat man schon
+  Fähigkeiten, liegt unter den drei Angeboten sicher eine aus dem Element,
+  von dem man am meisten hat. Ohne diese Regel käme man auf vier gleiche nur
+  in gut jedem fünften Spiel (3/5 × 3/5 × 3/5). Mit ihr steht man bei jeder
+  Wahl vor der Frage: stapeln oder mischen?
+- **Gewählt ist gewählt.** [Vorschlag] Kein Tauschen im Spiel, kein
+  Neu-Würfeln. Beides ließe sich später ergänzen (z. B. einmal neu würfeln
+  für 100 Münzen).
+- **Das Spiel läuft weiter**, solange der Auswahl-Bildschirm offen ist. Wer
+  ihn schließt, behält den Punkt und kann später wählen.
+- **Gleiche Angebote auf allen Geräten:** Die Angebote rechnen sich aus der
+  Saat der Partie, dem Sitz und dem Platz. Online muss dafür nichts gefunkt
+  werden; der Gastgeber prüft nur, ob die gewählte Fähigkeit wirklich
+  angeboten war.
+- **Bots** wählen das Angebot ihres häufigsten Elements, ab und zu bewusst
+  ein anderes, damit nicht jeder Bot vier gleiche hat.
+
+## 2. Elemente und Synergien
+
+Gezählt wird, wie viele der vier gewählten Fähigkeiten zu einem Element
+gehören (die Ult zählt mit). Es gilt immer nur die höchste erreichte Stufe
+eines Elements. Bei 2 + 2 hat man also zwei kleine Boni, bei 3 + 1 einen
+starken, bei 4 den stärksten.
+
+| Element | 2 gleiche | 3 gleiche | 4 gleiche |
+| --- | --- | --- | --- |
+| **Eis** [Tom] | Fähigkeitstreffer verlangsamen zusätzlich um 10 % | 20 %. Dazu **Frosthand:** Nach jeder gewirkten Fähigkeit friert die nächste Auto-Attacke das Ziel ein (0,6 s) | 35 %. Einfrieren 1,0 s [Vorschlag] |
+| **Feuer** [Tom] | +10 % Fähigkeitsschaden, +5 Magieresistenz | +20 %, +10 Magieresistenz. Dazu **Nachbrennen:** Jeder Fähigkeitstreffer brennt 5 s nach | +30 %, +15 Magieresistenz |
+| **Blitz** [Tom: Tempo, bei 4 zappt jede Auto-Attacke] | +5 % Tempo | +10 % Tempo, +15 % Angriffstempo [Vorschlag] | +15 % Tempo, +15 % Angriffstempo. Dazu **Entladung:** Jede Auto-Attacke zappt: Zusatzschaden und ganz kurz betäubt |
+| **Tier** [Vorschlag] | +10 % Leben | +15 % Leben, +10 % Lebensraub | +25 % Leben, +15 % Lebensraub. Dazu **Urinstinkt:** Fällt das Leben unter 35 %, gibt es 4 s einen Schild von 25 % des Lebens (alle 40 s) |
+| **Erde** [Vorschlag] | +10 Rüstung, +5 Magieresistenz | +20 Rüstung, +10 Magieresistenz. Dazu **Felshaut:** Jede gewirkte Fähigkeit gibt 3 s einen Schild von 6 % des Lebens | +30 Rüstung, +15 Magieresistenz, Felshaut 10 %. Dazu **Standfest:** Betäubung, Festhalten und Verlangsamung auf dir enden 35 % früher |
+
+Genauer, damit sich nichts falsch liest:
+
+- **Eis, Verlangsamen:** Jeder Treffer einer eigenen Fähigkeit macht das Ziel
+  2 s „unterkühlt": 10/20/35 % langsamer. Das kommt zu einer Verlangsamung
+  der Fähigkeit selbst dazu. Ein Schneeball (−40 %) mit 3 Eis macht also
+  zusammen −52 % (0,6 × 0,8).
+- **Eis, Frosthand:** Nach einer gewirkten Fähigkeit wartet 4 s lang ein
+  Frostschlag. Die nächste Auto-Attacke friert das Ziel ein: betäubt und
+  „gefroren" (Lawine und Meteor treffen Gefrorene um 35 % härter). Der Drache
+  schüttelt wie immer die Hälfte ab.
+- **Feuer, Magieresistenz:** Tom schrieb „5 % Magieresistenz". Im Spiel ist
+  Magieresistenz ein Punktwert wie bei League, deshalb +5/+10/+15 Punkte. Das
+  sind rund 5/9/13 % weniger Schaden von Fähigkeiten.
+- **Feuer, Nachbrennen:** [Vorschlag für die Zahl] Der Brand macht über 5 s
+  zusammen 25 % des Treffers. Ein neuer Brand ersetzt den alten, wenn er
+  stärker ist (kein Aufstapeln). Wer brennt, nimmt dazu 25 % mehr von
+  Auto-Attacken (die alte Glutfeld-Kombo).
+- **Blitz, Entladung:** [Vorschlag für die Zahlen] +25 Schaden + 4 je Stufe
+  als Fähigkeitsschaden, 0,15 s betäubt, und das Ziel ist 5 s „geladen"
+  (der Blitz trifft Geladene um 60 % härter). Die Betäubung ist bewusst
+  winzig: Der Pinguin greift alle 0,7 s an, länger wäre Dauerbetäubung.
+
+## 3. Die 20 Fähigkeiten
+
+Zahlen je Rang I/II/III. Reichweite in Metern. **Neu** heißt: gab es noch
+nicht. **Umgebaut** heißt: Mechanik von früher, neues Element, neuer Name.
+Welche Fähigkeiten Tom genannt hat, steht dabei.
+
+| Slot | Element | Name | Ziel | Reichweite | Abklingzeit | Wirkung (Rang I/II/III) | Rolle | Herkunft |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Q | Eis | **Schneeball** | Richtung | 14 | 6/5,5/5 | 85/120/155 Schaden am Ersten, 2/2,5/3 s langsam | Schaden, Kontrolle | Pinguin |
+| Q | Feuer | **Feuerball** | Richtung | 12 | 6/5,5/5 | 95/135/175 Schaden am Ersten, brennt 3 s | Schaden | neu [Vorschlag] |
+| Q | Blitz | **Zap** | Ort, Ø 5,2 | 6,5 | 8/7,5/7 | 40/58/76 im Umkreis, 0,5 s betäubt, 5 s geladen | Kontrolle | [Tom] vorhanden |
+| Q | Tier | **Kopfnuss** | Richtung | 11 | 9/8,5/8 | 80/115/150 am Ersten, 0,7/0,9/1,1 s betäubt | Kontrolle, Schaden | [Tom] Giraffe |
+| Q | Erde | **Felsspalt** | Richtung | 9 | 7/6,5/6 | 75/110/145 an allen auf der Linie, 1,5/1,75/2 s langsam | Schaden, Kontrolle | umgebaut aus Bambushieb |
+| E | Eis | **Frostschock** | Gegner | 7 | 13/12/11 | 60/90/120, 1,0/1,3/1,6 s betäubt, gefroren | Kontrolle | vorhanden |
+| E | Feuer | **Glutfeld** | Ort, Ø 6,4 | 7 | 14/13/12 | 4 s Feuer: 20/28/36 je s, du heilst darin 8/12/16 je s | Schaden, Schutz | vorhanden |
+| E | Blitz | **Blitz** | Richtung | 13 | 9/8,5/8 | 100/145/190 an allen auf der Linie, Geladene +60 % | Schaden | [Tom] vorhanden |
+| E | Tier | **Flossenhieb** | um dich, Ø 9 | – | 7/6,5/6 | 90/130/170 rundum, 3/3,5/4 s schwach | Schaden | Pinguin |
+| E | Erde | **Wurzelgriff** | Gegner | 6 | 11/10/9 | 70/105/140, 1,0/1,3/1,6 s festgehalten, 3 s schwach | Kontrolle | umgebaut aus Zange |
+| F | Eis | **Eisloch** | Ort | 8 | 10/9/8 | Loch setzen; noch einmal tippen: zurückspringen und 110/160/210 heilen | Mobilität, Schutz | Pinguin |
+| F | Feuer | **Flammensprung** | Ort, Ø 6 | 8 | 13/12/11 | Sprung, auch über Felsen. Landung: 70/100/130 im Umkreis, brennt 3 s | Mobilität | umgebaut aus Bambussprung |
+| F | Blitz | **Blitzsprung** | Ort, Ø 4,8 | 9,5 | 14/13/12 | Teleport ans Ziel. Ankunft zappt: 50/75/100, 0,25 s betäubt, geladen | Mobilität | [Tom] Idee „Zap mit Teleport" |
+| F | Tier | **Bauchrutscher** | Richtung | 10 | 16/15/14 | bis 4 s schlittern, lenkbar. Aufprall 90/130/170, 0,6/0,8/1 s betäubt | Mobilität, Kontrolle | [Tom] Pinguin |
+| F | Erde | **Steinhaut** | du selbst | – | 18/16/14 | 3/3,5/4 s: die nächste gegnerische Fähigkeit prallt ab, du heilst 60/90/120 | Schutz | umgebaut aus Krabbenpanzer |
+| R | Eis | **Lawine** | Richtung | 16 | 50/45/40 | 240/340/440 an allem auf dem Weg, 4 m mitgerissen. Gefrorene +35 % | Schaden, Kontrolle | [Tom] Pinguin |
+| R | Feuer | **Meteor** | Ort, Ø 9 | 12 | 50/45/40 | nach 0,9 s: 300/420/540 im Feld, 0,6 s betäubt, brennt 3 s. Gefrorene +35 % | Schaden, Kontrolle | umgebaut aus Riesenbrocken |
+| R | Blitz | **Donnerspeer** | Richtung | 22 | 50/45/40 | trifft den ersten Pinguin oder das erste Monster: 220/310/400, 1,5/1,8/2,1 s festgehalten, 5 s verwundbar | Schaden, Kontrolle | [Tom] „Ult weiterverwenden", umgebaut aus Eisharpune |
+| R | Tier | **Stampfer** | um dich, Ø 16 | – | 55/50/45 | 200/280/360 im großen Umkreis, alle fliegen hoch, 1/1,25/1,5 s betäubt | Kontrolle | [Tom] Giraffe |
+| R | Erde | **Treibsand** | Ort, Ø 10 | 9 | 55/50/45 | 4 s Sog: 55/80/105 je s, langsam, zur Mitte gezogen | Kontrolle, Schaden | umgebaut aus Mahlstrom |
+
+**Jedes Element hat über die vier Plätze Schaden, Kontrolle und Mobilität
+oder Schutz** [Tom]:
+
+| Element | Schaden | Kontrolle | Mobilität / Schutz |
+| --- | --- | --- | --- |
+| Eis | Schneeball, Lawine | Frostschock, Verlangsamen | Eisloch |
+| Feuer | Feuerball, Glutfeld, Meteor | Meteor (betäubt) | Flammensprung, Glutfeld heilt |
+| Blitz | Blitz, Donnerspeer | Zap, Donnerspeer | Blitzsprung |
+| Tier | Flossenhieb, Kopfnuss | Kopfnuss, Rutscher, Stampfer | Bauchrutscher |
+| Erde | Felsspalt, Treibsand | Wurzelgriff, Treibsand | Steinhaut |
+
+**Kombos über Elemente hinweg** (gab es schon, bleiben): Zap und Blitzsprung
+laden auf, der Blitz trifft Geladene härter. Frostschock und Frosthand frieren
+ein, Lawine und Meteor treffen Gefrorene härter. Was brennt, nimmt mehr von
+Auto-Attacken. Eis + Feuer ist damit eine eigene kleine Mischung.
+
+**Im Vorrat** (bleiben im Code und in den Tests, liegen in keinem Platz):
+Eiswand, Spiegeleis, Eiswirbel, Maulsperre, Kaiserpinguin, Halsschwung,
+Galopp, Bambussnack, Riesenpanda, Scherenhaken. Jede lässt sich mit einer
+Zeile in einen Platz tauschen (`VORRAT` in `kern/elemente.ts`).
+
+## 4. Feuerball, Flammensprung, Blitzsprung: was neu ist
+
+- **Feuerball** [Vorschlag]: wie der Schneeball, aber er setzt in Brand
+  statt zu verlangsamen und macht etwas mehr Schaden.
+- **Flammensprung** [Vorschlag]: die Bewegung des Bambussprungs mit
+  Feuerlandung.
+- **Blitzsprung** [Tom: „ein Zap, bei dem man sich mit etwas mehr Reichweite
+  dorthin teleportiert"]: 9,5 m statt 8 m beim Flammensprung, dafür kein
+  Bogen, sondern sofort da. Felsen und Türme kann man nicht als Ziel nehmen,
+  der Sprung landet am nächsten freien Punkt.
+
+## 5. Der Pinguin für alle
+
+[Vorschlag] Ohne Champions spielen alle denselben Pinguin mit dem Skin aus
+der Lobby. Grundwerte (Werte des bisherigen Pinguins, etwas mehr Abwehr, weil
+die Spezial-Gegenstände teurer sind):
+
+| Leben | je Stufe | Angriff | je Stufe | Reichweite | Takt | Tempo | Rüstung | Magieresistenz |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 700 | +90 | 66 | +8 | 7 m (Fernkampf) | 0,72 s | 6 m/s | 10 | 10 |
+
+Panda, Giraffe und Krabbe verschwinden als Figuren. Ihre Fähigkeiten leben
+in den Elementen weiter (Kopfnuss, Stampfer, Felsspalt, Wurzelgriff …).
+
+## 6. Der Laden
+
+### Grundteile (links in der Seitenleiste)
+
+[Tom: „Schwert, Rüstung, Magieresistenz, Leben, Zauberbuch …"; die Namen und
+Zahlen sind Vorschläge]
+
+| Bild | Name | Wert | Preis |
+| --- | --- | --- | --- |
+| schwert | Schwert | +12 Angriff | 300 |
+| morgenstern | Morgenstern | +20 Angriff | 450 |
+| kettenhemd | Kettenhemd | +15 Rüstung | 250 |
+| runenmantel | Runenmantel | +15 Magieresistenz | 250 |
+| lebenskristall | Lebenskristall | +150 Leben | 300 |
+| zauberbuch | Zauberbuch | +15 Zauberstärke | 300 |
+| windstiefel | Windstiefel | +5 % Tempo | 250 |
+| sanduhr | Sanduhr | +10 Fähigkeitstempo | 250 |
+| kampfhandschuh | Kampfhandschuh | +15 % Angriffstempo | 250 |
+
+Dazu wie bisher der **Wachposten** (70 Münzen, eigene Tasche).
+
+### Spezial-Gegenstände (rechts, groß)
+
+[Tom: „teuer, je nach Stärke"] Jeder hat neben den Werten eine eigene
+Wirkung. Teile, die schon in der Tasche liegen, werden verbaut und vom Preis
+abgezogen (wie bisher). Die Tasche fasst 6.
+
+| Name | Element | Rezept | Werte | Wirkung | Preis |
+| --- | --- | --- | --- | --- | --- |
+| **Riesenmorgenstern** [Tom] | – | 3 × Schwert + Morgenstern | +65 Angriff | Auto-Attacken treffen alle Gegner im Umkreis von 2,5 m um das Ziel mit 60 % Schaden | 2100 |
+| **Engel des Lebens** [Tom] | – | Lebenskristall + Runenmantel | +300 Leben, +35 Magieresistenz | Zweites Leben, siehe Abschnitt 7 | 1900 |
+| Frostzepter | Eis | 2 × Zauberbuch + Sanduhr | +40 Zauberstärke, +20 Fähigkeitstempo | Fähigkeitstreffer verlangsamen 2 s um 20 % (mit Eis-Bonus zählt der stärkere) | 1500 |
+| Glutfoliant | Feuer | 3 × Zauberbuch | +70 Zauberstärke | Brennende Gegner nehmen 15 % mehr Schaden von deinen Fähigkeiten | 1800 |
+| Donnerklinge | Blitz | Schwert + Kampfhandschuh + Windstiefel | +25 Angriff, +30 % Angriffstempo, +7 % Tempo | Jede dritte Auto-Attacke entlädt einen Blitz: +60 Schaden, das Ziel ist geladen | 1700 |
+| Wildherz | Tier | 2 × Lebenskristall + Schwert | +350 Leben, +20 Angriff, +10 % Lebensraub | Unter 40 % Leben: +30 % Angriffstempo | 1700 |
+| Felsenpanzer | Erde | 2 × Kettenhemd + Lebenskristall | +55 Rüstung, +250 Leben | Dornen: 25 % des Schadens gegnerischer Auto-Attacken gehen an den Angreifer zurück | 1600 |
+| Sternenmantel | – | 2 × Sanduhr + Runenmantel | +30 Fähigkeitstempo, +30 Magieresistenz | Die Ult ist 20 % schneller wieder bereit | 1400 |
+| Sturmstiefel | – | Windstiefel + Kampfhandschuh | +12 % Tempo, +25 % Angriffstempo | – | 900 |
+| Eisenstiefel | – | Windstiefel + Kettenhemd | +10 % Tempo, +25 Rüstung | Betäubungen auf dir enden 20 % früher | 900 |
+
+Alle außer Riesenmorgenstern und Engel sind [Vorschlag].
+
+**Wie teuer ist teuer?** Ein Pinguin verdient in einer Runde von 8–10
+Minuten grob 4000–5000 Münzen (1 je Sekunde von selbst, dazu Vasallen,
+Monster, Türme, Kills). Das reicht für zwei, drei Spezial-Gegenstände. Mehr
+nicht: Man muss sich entscheiden. Die Zahl wird mit Bot-Runden geprüft und
+die Preise danach angepasst.
+
+## 7. Engel des Lebens: die Regeln
+
+[Tom] „Wenn man stirbt, liegt man etwa 5 s still und lädt langsam HP auf. In
+der Zeit kann man Schaden bekommen, ist aber nicht tot."
+
+1. Ein tödlicher Treffer tötet nicht, wenn der Engel in der Tasche liegt und
+   bereit ist. Stattdessen fällt man hin: 1 Leben, 5 s liegen.
+2. Beim Liegen kann man nichts tun (nicht laufen, nicht angreifen, nicht
+   wirken). Über dem Pinguin steht „Engel", goldene Flügel leuchten.
+3. In den 5 s lädt das Leben langsam auf, bis 40 % des Höchstwerts.
+4. Gegner, Türme und Vasallen können weiter treffen. Fällt das Leben dabei
+   auf 0, ist man wirklich tot, und der Kill zählt für den, der zuletzt
+   getroffen hat.
+5. Übersteht man die 5 s, steht man mit dem aufgeladenen Leben auf.
+6. **Abklingzeit: 180 s** [Vorschlag]. Tom ließ offen, ob einmal pro Spiel
+   oder 2–3 min. Ich empfehle 3 Minuten: Eine Runde dauert 8–11 Minuten, so
+   wirkt er zwei-, höchstens dreimal. „Einmal pro Spiel" machte ihn spät
+   gekauft fast wertlos, und kürzer als 2 Minuten wäre bei 7 Kills zum Sieg
+   zu stark.
+7. Verkaufen und neu kaufen setzt die Abklingzeit nicht zurück.
+
+## 8. Skizzen
+
+### Auswahl-Bildschirm (Querformat)
+
+```
++----------------------------------------------------------------------------+
+|  ~ Wähle deine Q-Fähigkeit ~                          Deine Elemente: [E1] |
+|                                                                            |
+|  +-------------------+   +-------------------+   +-------------------+    |
+|  |   (  BILD  )      |   |   (  BILD  )      |   |   (  BILD  )      |    |
+|  |   Eis-Siegel      |   |   Feuer-Siegel    |   |   Blitz-Siegel    |    |
+|  |   SCHNEEBALL      |   |   FEUERBALL       |   |   ZAP             |    |
+|  |   Richtung · 14 m |   |   Richtung · 12 m |   |   Ort · 6,5 m     |    |
+|  |   6 s             |   |   6 s             |   |   8 s             |    |
+|  |   85 Schaden,     |   |   95 Schaden,     |   |   40 Schaden,     |    |
+|  |   2 s langsam     |   |   brennt 3 s      |   |   0,5 s betäubt   |    |
+|  |  ---------------  |   |  ---------------  |   |  ---------------  |    |
+|  |  Eis 1 -> 2:      |   |  Feuer 0 -> 1:    |   |  Blitz 0 -> 1:    |    |
+|  |  +10 % langsamer  |   |  noch kein Bonus  |   |  noch kein Bonus  |    |
+|  |  [   Wählen   ]   |   |  [   Wählen   ]   |   |  [   Wählen   ]   |    |
+|  +-------------------+   +-------------------+   +-------------------+    |
+|                       später wählen (Punkt bleibt)                         |
++----------------------------------------------------------------------------+
+```
+
+Hochformat: die drei Karten untereinander, jede als breite Zeile (Bild links,
+Text rechts), der Bonus darunter. Gold an den Kanten, Sterne im Grund, die
+Karte im Farbton ihres Elements.
+
+### Laden (Querformat)
+
+```
++----------------------------------------------------------------------------+
+|  ~ Händler ~                           Münzen 1240      Tasche [][][][][][] |
++--------------+-------------------------------------------------------------+
+| GRUNDTEILE   |  SPEZIAL-GEGENSTÄNDE                                        |
+| [] Schwert   |  +-------------+ +-------------+ +-------------+            |
+|    +12 · 300 |  | (BILD gross)| | (BILD gross)| | (BILD gross)|            |
+| [] Morgenst. |  | Riesen-     | | Engel des   | | Frostzepter |            |
+|    +20 · 450 |  | morgenstern | | Lebens      | |   1500      |            |
+| [] Kettenh.  |  |   2100      | |   1900      | +-------------+            |
+| [] Runenm.   |  +-------------+ +-------------+  ...                       |
+| [] Lebenskr. |  +-----------------------------------------------------+    |
+| [] Zauberb.  |  | Riesenmorgenstern            Rezept:                 |    |
+| [] Windst.   |  | +65 Angriff                  [Schwert][Schwert]      |    |
+| [] Sanduhr   |  | Auto-Attacken treffen alle   [Schwert][Morgenstern]  |    |
+| [] Kampfh.   |  | im Umkreis von 2,5 m.        Rest: 1650  [ Kaufen ]  |    |
+| [] Wachposten|  +-----------------------------------------------------+    |
++--------------+-------------------------------------------------------------+
+```
+
+Hochformat: die Grundteile als Leiste oben zum Wischen, darunter die
+Spezial-Gegenstände zweispaltig, die Einzelansicht mit Rezept und Kaufknopf
+als Blatt von unten.
+
+## 9. Bilder und Animation
+
+- Jede Fähigkeit, jeder Gegenstand, jedes Element und jeder Zustand bekommt
+  ein eigenes Bild (Bestellung: `docs/brolegends-bildbestellung.md`, 58
+  Bilder).
+- Tom legt die Bilder in einen Ordner, ein Skript macht daraus kleine WebP
+  im Spielordner. Das Spiel findet sie von selbst (per `import.meta.glob`).
+  Fehlt ein Bild, steht dort das SVG aus `Zeichen.tsx`.
+- **Animation** macht das Spiel selbst, nicht das Bild: Die Siegel glühen im
+  Farbton ihres Elements, ein Schimmer läuft über bereite Fähigkeiten, die Ult
+  und die Spezial-Gegenstände haben aufsteigende Funken. Alles CSS, auch für
+  die SVG-Platzhalter.
+
+## 10. Für Tom zu entscheiden
+
+Alles oben ist so gebaut. Diese Punkte sind Vorschläge, die Tom ändern kann:
+
+1. Erde als fünftes Element mit Rüstung, Schild und „Standfest".
+2. Tier-Boni: Leben, Lebensraub, Urinstinkt-Schild.
+3. Engel des Lebens mit 180 s Abklingzeit (statt einmal pro Spiel).
+4. Ein eigenes Element ist in jedem Angebot sicher dabei.
+5. Die Namen der Grundteile und der acht weiteren Spezial-Gegenstände.
