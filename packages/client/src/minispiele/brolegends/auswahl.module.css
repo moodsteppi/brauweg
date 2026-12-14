@@ -458,3 +458,115 @@
   line-height: 1.25;
   color: #cbd6e6;
 }
+
+/*
+ * Am Handy (hochkant und quer) ist jeder Pixel Höhe knapp (Tom, 14.12.2026: „für Handy optimiert"): Bild und Name
+ * stehen nebeneinander, der Text läuft darunter über die ganze Kartenbreite, und „Wählen" sitzt als Knopf oben im
+ * Elementband statt als eigene Zeile. Die ganze Karte bleibt der Knopf.
+ */
+@media (max-width: 700px), (orientation: landscape) and (max-height: 560px) {
+  .kopf p {
+    font-size: 11px;
+    line-height: 1.3;
+  }
+  .karten {
+    gap: 8px;
+  }
+  .karte {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: none;
+    gap: 5px 10px;
+    padding: 0 10px 10px;
+  }
+  .band {
+    margin: 0 -10px;
+    padding: 5px 10px;
+  }
+  .inhalt {
+    display: contents;
+  }
+  .bild {
+    grid-column: 1;
+    grid-row: 2;
+    justify-self: start;
+    padding-top: 2px;
+    zoom: 0.72;
+  }
+  .titel {
+    grid-column: 2;
+    grid-row: 2;
+    align-self: center;
+    margin: 0;
+    text-align: left;
+    font-size: 16px;
+  }
+  .text,
+  .marken,
+  .bonus {
+    grid-column: 1 / -1;
+  }
+  .text {
+    font-size: 12.5px;
+  }
+  .text,
+  .bonus small {
+    hyphens: auto;
+    overflow-wrap: break-word;
+  }
+  .bonus {
+    padding: 5px 8px;
+  }
+  .waehlen {
+    position: absolute;
+    top: 5px;
+    right: 8px;
+    margin: 0;
+    padding: 3px 16px;
+    border-width: 1.5px;
+    border-radius: 999px;
+    font-size: 13px;
+    box-shadow: 0 2px 0 #8a560c;
+  }
+}
+/* Quer am Handy: noch flacher, drei Karten nebeneinander. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .karte {
+    gap: 3px 8px;
+    padding: 0 8px 8px;
+  }
+  .band {
+    margin: 0 -8px;
+    padding: 3px 8px;
+  }
+  .bild {
+    zoom: 0.56;
+  }
+  .titel {
+    font-size: 14px;
+  }
+  .titel small {
+    font-size: 10px;
+  }
+  .text,
+  .bonus small {
+    font-size: 11px;
+    line-height: 1.3;
+  }
+  .bonuskopf {
+    font-size: 11px;
+  }
+  .waehlen {
+    top: 3px;
+    padding: 2px 12px;
+    font-size: 12px;
+  }
+}
+/* Hochkant: Die Überschrift passt neben die Kitleiste in eine Zeile. */
+@media (orientation: portrait) and (max-width: 700px) {
+  .kopf {
+    align-items: flex-start;
+  }
+  .kopf h2 {
+    font-size: 18px;
+  }
+}

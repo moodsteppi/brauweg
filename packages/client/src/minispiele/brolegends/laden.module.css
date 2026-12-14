@@ -288,6 +288,11 @@
     linear-gradient(#20164a, #0d0924);
   box-shadow: 0 -10px 24px rgba(0, 0, 0, 0.55);
 }
+.detailinhalt {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
 .detailkopf {
   display: flex;
   align-items: center;
@@ -457,6 +462,134 @@
   }
   .detailkopf h3 {
     font-size: 15px;
+  }
+}
+
+/*
+ * Handy (Tom, 14.12.2026: „für Handy optimiert"). Die Wertsumme ist eine Zeile, die man seitlich wischt, statt
+ * drei Zeilen hoch. Die Einzelansicht ist in der Höhe begrenzt und scrollt in sich, der Kaufknopf klebt an ihrem
+ * unteren Rand: So bleibt hochkant die Liste darüber sichtbar und quer der Knopf immer im Bild.
+ */
+@media (max-width: 700px), (orientation: landscape) and (max-height: 560px) {
+  p.summe {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin-right: -12px;
+    padding-right: 12px;
+  }
+  p.summe::-webkit-scrollbar {
+    display: none;
+  }
+  p.summe > span {
+    flex: none;
+  }
+  .detail {
+    display: flex;
+    flex-direction: column;
+  }
+  .detailinhalt {
+    flex: 0 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .detail > button:last-child {
+    flex: none;
+  }
+  .passiv,
+  .elementzeile {
+    font-size: 12px;
+  }
+}
+@media (orientation: portrait) and (max-width: 700px) {
+  .detail {
+    max-height: min(44vh, 400px);
+  }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  .tasche {
+    margin-top: 4px;
+    grid-template-columns: repeat(6, 44px) 52px;
+  }
+  .taschenplatz {
+    border-radius: 10px;
+  }
+  /* Das Blatt füllt genau den Schirm; Grundteile, Meisterstücke und Einzelansicht scrollen jede für sich, so
+     bleibt der Kaufknopf immer im Bild. */
+  .blatt {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+    gap: 0 12px;
+    height: 100%;
+    overflow: hidden;
+    padding-bottom: 0;
+  }
+  /* Kopf und Markt über die ganze Breite, Tasche und Wertsumme teilen sich eine Zeile. */
+  .blatt > :first-child,
+  .markt {
+    grid-column: 1 / -1;
+  }
+  .blatt > :first-child > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 10px;
+  }
+  p.summe {
+    align-self: center;
+    margin: 4px 0 0;
+  }
+  .detailkopf > :first-child {
+    zoom: 0.72;
+  }
+  .markt {
+    min-height: 0;
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+  }
+  .grundteile,
+  .meister {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-bottom: 8px;
+  }
+  .detail {
+    position: relative;
+    top: auto;
+    min-height: 0;
+    margin: 6px 0 8px;
+    padding-bottom: 8px;
+  }
+  .detail > button:last-child {
+    min-height: 38px;
+    font-size: 14px;
+  }
+}
+/* Schmal und quer (kleines Handy): Die Grundteile zeigen nur Bild und Preis wie hochkant, damit die Meisterstücke
+   breit genug für ihre Namen bleiben. */
+@media (orientation: landscape) and (max-height: 560px) and (max-width: 760px) {
+  .markt {
+    grid-template-columns: 62px minmax(0, 1fr) minmax(210px, 250px);
+    gap: 0 8px;
+  }
+  .grundteile > h3 {
+    font-size: 10px;
+    letter-spacing: 0.02em;
+  }
+  .grundteil {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    gap: 2px;
+    padding: 5px 2px 4px;
+  }
+  .grundtext {
+    display: none;
+  }
+  .karten {
+    grid-template-columns: 1fr;
   }
 }
 

@@ -425,68 +425,71 @@ export function Haendler({ held, offen, onKaufe, onVerkaufe, onPosten, onZu, bre
 
         {/* Die Einzelansicht: Wirkung, Rezept, Kaufen oder Verkaufen. */}
         <section className={ls.detail} style={{ '--farbe': farbe } as React.CSSProperties}>
-          <div className={ls.detailkopf}>
-            <Siegel gruppe="gegenstaende" name={g ? g.id : 'wachposten'} zeichen={g ? g.id : 'auge'} farbe={farbe} groesse={breit ? 76 : 60} lebendig />
-            <div>
-              <h3>{g ? g.name : 'Wachposten'}</h3>
-              <small>
-                {g
-                  ? `${g.aus.length > 0 ? 'Meisterstück' : 'Grundteil'}${g.element ? ` · ${ELEMENTE[g.element].name}` : ''}${ausTasche ? ' · in deiner Tasche' : tipps.includes(wahl.nr) && haupt ? ` · Tipp für ${ELEMENTE[haupt].name}` : ''}`
-                  : `${held.posten} von ${POSTEN.tasche} in der Tasche`}
-              </small>
-              {g && (
-                <p className={stil.werte}>
-                  {gegenstandWerte(g).map((t) => (
-                    <span key={t} data-neu="">
-                      {t}
+          {/* Am Handy scrollt nur dieser Teil; der Knopf darunter bleibt stehen. */}
+          <div className={ls.detailinhalt}>
+            <div className={ls.detailkopf}>
+              <Siegel gruppe="gegenstaende" name={g ? g.id : 'wachposten'} zeichen={g ? g.id : 'auge'} farbe={farbe} groesse={breit ? 76 : 60} lebendig />
+              <div>
+                <h3>{g ? g.name : 'Wachposten'}</h3>
+                <small>
+                  {g
+                    ? `${g.aus.length > 0 ? 'Meisterstück' : 'Grundteil'}${g.element ? ` · ${ELEMENTE[g.element].name}` : ''}${ausTasche ? ' · in deiner Tasche' : tipps.includes(wahl.nr) && haupt ? ` · Tipp für ${ELEMENTE[haupt].name}` : ''}`
+                    : `${held.posten} von ${POSTEN.tasche} in der Tasche`}
+                </small>
+                {g && (
+                  <p className={stil.werte}>
+                    {gegenstandWerte(g).map((t) => (
+                      <span key={t} data-neu="">
+                        {t}
+                      </span>
+                    ))}
+                  </p>
+                )}
+              </div>
+            </div>
+            {g?.passiv && (
+              <p className={ls.passiv}>
+                <b>{g.passiv.name}</b> {g.passiv.text}
+              </p>
+            )}
+            {/* Zum Auslösen auf 1 bis 4 (Tom, 14.12.2026). */}
+            {g?.aktiv && (
+              <p className={ls.passiv} data-aktiv="">
+                <b>
+                  {g.aktiv.name} · auslösen, alle {abklingWort(g.aktiv.abkling)}
+                </b>{' '}
+                {g.aktiv.text}
+              </p>
+            )}
+            {elementZeile}
+            <p className={ls.wozu}>{g ? g.wozu : POSTEN_WOZU}</p>
+            {teile.length > 0 && (
+              <div className={ls.rezept}>
+                {teile.map((nr, i) => {
+                  const ding = GEGENSTAENDE[nr]!;
+                  return (
+                    <span key={`${nr}-${i}`} className={ls.zutat}>
+                      {i > 0 && <i>+</i>}
+                      <button type="button" data-da={teilDa[i] ? '' : undefined} onClick={() => zeige(nr)} aria-label={`${ding.name}${teilDa[i] ? ', in der Tasche' : ''}`}>
+                        <Siegel gruppe="gegenstaende" name={ding.id} farbe={GOLD} groesse={30} matt={!teilDa[i]} />
+                      </button>
                     </span>
-                  ))}
-                </p>
-              )}
-            </div>
+                  );
+                })}
+                <small>{teilDa.some(Boolean) ? 'Teile aus deiner Tasche werden verbaut und abgezogen.' : `Voller Preis ${g!.preis} — wer Teile schon hat, zahlt nur den Rest.`}</small>
+              </div>
+            )}
+            {ausbau.length > 0 && (
+              <div className={ls.rezept}>
+                <b>Wird zu</b>
+                {ausbau.map((ziel) => (
+                  <button key={ziel.id} type="button" onClick={() => zeige(gegenstandNr(ziel.id))} aria-label={ziel.name}>
+                    <Siegel gruppe="gegenstaende" name={ziel.id} farbe={farbeVon(ziel)} groesse={30} />
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
-          {g?.passiv && (
-            <p className={ls.passiv}>
-              <b>{g.passiv.name}</b> {g.passiv.text}
-            </p>
-          )}
-          {/* Zum Auslösen auf 1 bis 4 (Tom, 14.12.2026). */}
-          {g?.aktiv && (
-            <p className={ls.passiv} data-aktiv="">
-              <b>
-                {g.aktiv.name} · auslösen, alle {abklingWort(g.aktiv.abkling)}
-              </b>{' '}
-              {g.aktiv.text}
-            </p>
-          )}
-          {elementZeile}
-          <p className={ls.wozu}>{g ? g.wozu : POSTEN_WOZU}</p>
-          {teile.length > 0 && (
-            <div className={ls.rezept}>
-              {teile.map((nr, i) => {
-                const ding = GEGENSTAENDE[nr]!;
-                return (
-                  <span key={`${nr}-${i}`} className={ls.zutat}>
-                    {i > 0 && <i>+</i>}
-                    <button type="button" data-da={teilDa[i] ? '' : undefined} onClick={() => zeige(nr)} aria-label={`${ding.name}${teilDa[i] ? ', in der Tasche' : ''}`}>
-                      <Siegel gruppe="gegenstaende" name={ding.id} farbe={GOLD} groesse={30} matt={!teilDa[i]} />
-                    </button>
-                  </span>
-                );
-              })}
-              <small>{teilDa.some(Boolean) ? 'Teile aus deiner Tasche werden verbaut und abgezogen.' : `Voller Preis ${g!.preis} — wer Teile schon hat, zahlt nur den Rest.`}</small>
-            </div>
-          )}
-          {ausbau.length > 0 && (
-            <div className={ls.rezept}>
-              <b>Wird zu</b>
-              {ausbau.map((ziel) => (
-                <button key={ziel.id} type="button" onClick={() => zeige(gegenstandNr(ziel.id))} aria-label={ziel.name}>
-                  <Siegel gruppe="gegenstaende" name={ziel.id} farbe={farbeVon(ziel)} groesse={30} />
-                </button>
-              ))}
-            </div>
-          )}
           {ausTasche ? (
             <button
               type="button"
