@@ -29,7 +29,8 @@ import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 
 import { FAEHIGKEITEN } from '../kern/faehigkeiten';
-import { E, type Einheit, type Ereignis, type Held, PINGUIN, type Welt, einheit, heldId } from '../kern/welt';
+import { AKTIV_REIHE, E, type Einheit, type Ereignis, type Held, PINGUIN, type Welt, einheit, heldId } from '../kern/welt';
+import { AKTIV } from '../kern/laden';
 import { TEAMFARBE } from '../zielhilfe';
 import { type Teilchen, type Teilchenart, blitzschlag, erschuettere, faellig, teilchen, zeichen, zw } from './vorrat';
 import { wirfHoch } from './huepfer';
@@ -49,6 +50,8 @@ const F = {
   gelb: 0xffe94d,
   strom: 0xffc400,
   violett: 0x7a5cff,
+  nacht: 0x2a0d4a,
+  seele: 0xc9a8ff,
   lila: 0xb05cff,
   flieder: 0xe0b8ff,
   gold: 0xffc83a,
@@ -307,6 +310,73 @@ export function Zauber({ welt, ich }: { welt: WeltRef; ich: number }): null {
             w.monster.forEach(hoch);
           }
           erschuettere(0.5);
+          break;
+        }
+        case E.saug: {
+          // Seelenstrahl, Seelenernte: Am Ziel reißt etwas Helles heraus; den Strang zeichnet Seelenstrahlen (Wirkungen.tsx).
+          const ernte = e.b === 1;
+          zeichen('runenkreis', { x: e.x, z: e.z, r0: 0.6, r1: ernte ? 3 : 2, dauer: ernte ? 1.4 : 0.7, farbe: F.violett, drehV: -3, deck: 0.85 });
+          schwall('rauch', ernte ? 18 : 10, e.x, 1, e.z, [0.5, 2], [0.5, 2.5], [0.6, 1.1], { f0: F.nacht, g0: 0.8, g1: 2, bremse: 2, deck: 0.8 });
+          schwall('weich', ernte ? 20 : 10, e.x, 1.4, e.z, [0.5, 2.5], [2, 6], [0.4, 0.8], { f0: F.seele, f1: F.violett, g0: 0.6, g1: 0.1 });
+          if (ernte) {
+            // Die Ernte packt zu: Klauen aus Schatten schließen sich um das Ziel.
+            zeichen('risse', { x: e.x, z: e.z, r0: 1.6, r1: 2.2, dauer: 1.5, farbe: F.nacht, deck: 0.9, ein: 0.05 });
+            erschuettere(0.25);
+          }
+          break;
+        }
+        case E.fluch: {
+          // Fluch: ein schwarzes Siegel über dem Ziel, das sich zusammenzieht.
+          const von = w.helden[e.a];
+          if (von) {
+            for (let k = 0; k < 8; k += 1) {
+              const t = 0.22 + k * 0.02;
+              teilchen('rauch', { x: von.x, y: 1.6, z: von.z, vx: (e.x - von.x) / t, vz: (e.z - von.z) / t, vy: 0, leben: t, g0: 0.5, g1: 0.3, f0: F.nacht, deck: 0.8 });
+            }
+          }
+          zeichen('runenkreis', { x: e.x, z: e.z, r0: 2.4, r1: 0.8, dauer: 0.8, farbe: F.lila, drehV: 6, deck: 0.95 });
+          schwall('stern', 10, e.x, 2.2, e.z, [0.5, 2], [1, 3], [0.5, 0.9], { f0: F.lila, f1: F.nacht, g0: 0.4, g1: 0.1 });
+          break;
+        }
+        case E.schatten: {
+          // Schattenschritt: Er zerfällt zu schwarzem Rauch.
+          zeichen('strudel', { x: e.x, z: e.z, r0: 0.6, r1: 2.2, dauer: 0.5, farbe: F.nacht, drehV: -10, deck: 0.85 });
+          schwall('rauch', 24, e.x, 1, e.z, [1, 4], [0.5, 3], [0.6, 1.1], { f0: F.nacht, g0: 0.9, g1: 2.4, bremse: 2.5, deck: 0.85 });
+          schwall('weich', 10, e.x, 1.4, e.z, [1, 3], [1, 4], [0.3, 0.6], { f0: F.violett, f1: F.nacht, g0: 0.5, g1: 0.05 });
+          break;
+        }
+        case E.nutze: {
+          // Ein Meisterstück ausgelöst: jedes mit eigenem Bild.
+          const art = AKTIV_REIHE[e.b];
+          if (art === 'heilung') {
+            zeichen('runenkreis', { x: e.x, z: e.z, r0: 0.6, r1: 2.6, dauer: 0.8, farbe: F.blatt, drehV: 3, deck: 0.8 });
+            schwall('weich', 22, e.x, 0.6, e.z, [0.3, 1.5], [3, 7], [0.6, 1.1], { f0: F.hellgruen, f1: F.blatt, g0: 0.6, g1: 0.1 });
+          } else if (art === 'unsichtbar') {
+            // Der Ring: Ein goldener Schimmer, dann ist er fort.
+            zeichen('stossring', { x: e.x, z: e.z, r0: 2.4, r1: 0.3, dauer: 0.45, farbe: F.gold, deck: 0.9 });
+            schwall('rauch', 18, e.x, 1, e.z, [0.5, 2.5], [0.5, 2], [0.6, 1], { f0: F.nacht, g0: 0.8, g1: 2, bremse: 2, deck: 0.75 });
+            schwall('stern', 8, e.x, 2, e.z, [0.5, 2], [1, 3], [0.4, 0.7], { f0: F.hellgold, f1: F.gold, g0: 0.35, g1: 0.05 });
+          } else if (art === 'beben') {
+            const r = AKTIV.beben.radius;
+            zeichen('risse', { x: e.x, z: e.z, r0: r * 0.9, r1: r, dauer: 1.6, farbe: F.staub, deck: 0.9, ein: 0.02 });
+            zeichen('stossring', { x: e.x, z: e.z, r0: 0.5, r1: r * 1.3, dauer: 0.5, farbe: F.bernstein, stoss: true });
+            schwall('splitter', 26, e.x, 0.5, e.z, [4, 10], [4, 10], [0.7, 1.2], { g0: 0.8, g1: 0.4, fall: 16, drehV: 9, boden: true });
+            schwall('rauch', 16, e.x, 0.4, e.z, [3, 7], [0.5, 2], [0.6, 1], { f0: F.staub, g0: 1.1, g1: 2.8, bremse: 3, deck: 0.8 });
+            erschuettere(0.45);
+          } else if (art === 'frost') {
+            const r = AKTIV.frost.radius;
+            zeichen('frostkreis', { x: e.x, z: e.z, r0: 0.8, r1: r, dauer: 1.4, farbe: F.eis, drehV: 1.5, deck: 0.95, ein: 0.04 });
+            zeichen('stossring', { x: e.x, z: e.z, r0: 0.5, r1: r * 1.2, dauer: 0.5, farbe: F.eisblau, stoss: true });
+            schwall('flocke', 40, e.x, 0.8, e.z, [4, 10], [1, 4], [0.7, 1.3], { g0: 0.5, g1: 0.25, fall: 3, drehV: 4 });
+            schwall('splitter', 14, e.x, 0.8, e.z, [5, 11], [2, 6], [0.5, 0.9], { f0: F.eis, g0: 0.6, g1: 0.3, fall: 12, drehV: 10 });
+            erschuettere(0.2);
+          } else if (art === 'fels') {
+            zeichen('risse', { x: e.x, z: e.z, r0: 1.4, r1: 1.8, dauer: 1.2, farbe: F.braun, deck: 0.85, ein: 0.02 });
+            schwall('splitter', 16, e.x, 0.6, e.z, [1, 4], [3, 7], [0.5, 0.9], { f0: F.braun, g0: 0.6, g1: 0.3, fall: 14, drehV: 8, boden: true });
+          } else if (art === 'sprung') {
+            zeichen('stossring', { x: e.x, z: e.z, r0: 0.4, r1: 3.2, dauer: 0.45, farbe: F.flieder, stoss: true });
+            schwall('stern', 18, e.x, 1.2, e.z, [1, 5], [2, 6], [0.4, 0.8], { f0: F.hellgold, f1: F.flieder, g0: 0.4, g1: 0.05 });
+          }
           break;
         }
         case E.zuenden: {

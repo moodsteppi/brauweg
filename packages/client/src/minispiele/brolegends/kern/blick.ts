@@ -7,6 +7,9 @@
  *
  * Was ein Team nicht sieht, kann es nicht anvisieren, und die Bühne zeichnet es nicht. Flächenschaden trifft
  * trotzdem: Wer blind in den Busch zappt, erwischt, wer drinsteht.
+ *
+ * Unsichtbar (Ring der Macht, Schattenschritt; Toms neunte Runde) ist ein Pinguin auch im Freien: Ihn deckt nur
+ * ein Wachposten auf, oder wer ihm fast auf den Füßen steht.
  */
 
 import { HINDERNISSE, buschBei } from './karte';
@@ -22,13 +25,15 @@ export interface Sichtquelle {
   r: number;
   /** Busch, in dem die Quelle steht (−1 = keiner). */
   busch: number;
+  /** Ein Wachposten: Er deckt auch Unsichtbare auf. */
+  posten?: boolean;
 }
 
 /** Alles, womit ein Team sieht. */
 export function sichtquellen(w: Welt, team: number): Sichtquelle[] {
   const q: Sichtquelle[] = [];
   for (const h of w.helden) if (h.team === team && !h.tot) q.push({ x: h.x, z: h.z, r: SICHTWEITE.held, busch: buschBei(h.x, h.z) });
-  for (const p of w.posten) if (p.team === team && !p.tot) q.push({ x: p.x, z: p.z, r: SICHTWEITE.posten, busch: buschBei(p.x, p.z) });
+  for (const p of w.posten) if (p.team === team && !p.tot) q.push({ x: p.x, z: p.z, r: SICHTWEITE.posten, busch: buschBei(p.x, p.z), posten: true });
   for (const v of w.vasallen) if (v.team === team && !v.tot) q.push({ x: v.x, z: v.z, r: SICHTWEITE.vasall, busch: -1 });
   for (const t of w.tuerme) if (t.team === team && !t.tot) q.push({ x: t.x, z: t.z, r: SICHTWEITE.turm, busch: -1 });
   const n = w.nexus[team];
@@ -53,12 +58,14 @@ export function verdeckt(ax: number, az: number, bx: number, bz: number): boolea
   return false;
 }
 
-function siehtPunkt(quellen: readonly Sichtquelle[], x: number, z: number): boolean {
+function siehtPunkt(quellen: readonly Sichtquelle[], x: number, z: number, unsichtbar = false): boolean {
   const busch = buschBei(x, z);
   for (const q of quellen) {
     const d2 = (q.x - x) * (q.x - x) + (q.z - z) * (q.z - z);
     if (d2 > q.r * q.r) continue;
-    if (busch >= 0 && q.busch !== busch && d2 > AUF_DEN_FUESSEN * AUF_DEN_FUESSEN) continue;
+    const nah = d2 <= AUF_DEN_FUESSEN * AUF_DEN_FUESSEN;
+    if (unsichtbar && !nah && !q.posten) continue;
+    if (busch >= 0 && q.busch !== busch && !nah) continue;
     if (!verdeckt(q.x, q.z, x, z)) return true;
   }
   return false;
@@ -71,7 +78,7 @@ export function rechneSicht(w: Welt): void {
     const s = w.gesehen[team]!;
     s.clear();
     const pruefe = (e: Einheit): void => {
-      if (e.team !== team && !e.tot && siehtPunkt(quellen, e.x, e.z)) s.add(e.id);
+      if (e.team !== team && !e.tot && siehtPunkt(quellen, e.x, e.z, 'unsichtbar' in e && (e as { unsichtbar: number }).unsichtbar > 0)) s.add(e.id);
     };
     for (const h of w.helden) pruefe(h);
     for (const v of w.vasallen) pruefe(v);

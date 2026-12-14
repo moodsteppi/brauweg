@@ -1,7 +1,8 @@
-# BroLegends: Bildbestellung (58 + 10 Bilder)
+# BroLegends: Bildbestellung (58 + 10 + 8 Bilder)
 
-Stand 14.12.2026: Die ersten 58 sind geliefert und eingebaut. Offen ist die
-Nachbestellung der zehn Fähigkeiten unten. Tom generiert die Bilder selbst (Cursor, z. B. mit Grok),
+Stand 14.12.2026: Die ersten 58 sind geliefert und eingebaut. Offen sind die
+beiden Nachbestellungen unten: zehn Fähigkeiten, dann acht Bilder für die
+dunkle Magie, den Ring der Macht und die Steinform. Tom generiert die Bilder selbst (Cursor, z. B. mit Grok),
 Claude baut sie ein. Bis ein Bild da ist, zeigt das Spiel an seiner Stelle
 das SVG-Zeichen aus `Zeichen.tsx`. Es kann also in beliebiger Reihenfolge und
 in Teilen geliefert werden.
@@ -178,3 +179,20 @@ Stil, gleicher Ordner wie oben):
   das SVG aus `Zeichen.tsx`. Kein Eintrag in einer Liste nötig.
 - Der Dateiname ist die Kennung im Code (Fähigkeit, Gegenstand, Element,
   Zustand). Wer eine Kennung umbenennt, benennt das Bild mit.
+
+## Nachbestellung 2 (14.12.2026): dunkle Magie und Ring der Macht
+
+Toms neunte Runde (Konzept Abschnitt 12): ein sechstes Element, Dunkel, mit
+vier Fähigkeiten, dazu der Ring der Macht als Meisterstück und die Zustände
+„unsichtbar" und „Steinform". Gleicher Stil wie oben.
+
+| Datei | Was | Prompt |
+| --- | --- | --- |
+| `elemente/dunkel.png` | Element Dunkel | Round fantasy element emblem: a swirling black and deep violet shadow flame with a pale glowing eye-shaped core, carved dark stone rim, painted game icon in the style of League of Legends, simple bold shape readable at small size, plain very dark navy background outside the circle, no text, no frame |
+| `faehigkeiten/seelenstrahl.png` | Q · Dunkel | Fantasy ability icon: a black and violet beam of dark magic connecting two penguins, pale ghostly wisps of life flowing back along the beam toward the caster, dementor-like dark energy, deep violet and black palette, painted game ability icon in the style of League of Legends, cute magical arctic penguin world, bold centered silhouette, dramatic rim light, dark shadowy vignette background, no text, no frame |
+| `faehigkeiten/fluch.png` | E · Dunkel | Fantasy ability icon: a glowing violet curse rune burning above a cowering target, black chains of smoke wrapping around it, deep violet and black palette, painted game ability icon in the style of League of Legends, cute magical arctic penguin world, bold centered silhouette, dramatic rim light, dark shadowy vignette background, no text, no frame |
+| `faehigkeiten/schattenschritt.png` | F · Dunkel | Fantasy ability icon: a penguin dissolving into black smoke and shadow mid-step, half transparent, violet sparks trailing, deep violet and black palette, painted game ability icon in the style of League of Legends, cute magical arctic penguin world, bold centered silhouette, dramatic rim light, dark shadowy vignette background, no text, no frame |
+| `faehigkeiten/seelenernte.png` | R · Dunkel | Fantasy ultimate ability icon: a huge shadowy hooded wraith hand ripping a pale glowing soul out of a target, swirling black vortex, deep violet black and pale cyan palette, painted game ability icon in the style of League of Legends, cute magical arctic penguin world, bold centered silhouette, dramatic rim light, golden glow accents for an ultimate, dark shadowy vignette background, no text, no frame |
+| `gegenstaende/ring.png` | Ring der Macht | Fantasy item icon: a plain heavy golden ring floating above a dark stone, faint glowing violet runes on its inner side, ominous black smoke curling around it, gold violet and black palette, painted game item icon in the style of League of Legends, bold centered silhouette, dramatic rim light, dark vignette background, no text, no frame |
+| `zustaende/unsichtbar.png` | Unsichtbar | Small round status effect emblem: a faint translucent penguin outline fading into violet mist, simple bold shape readable at tiny size, painted game status icon in the style of League of Legends, plain very dark navy background outside the circle, no text, no frame |
+| `zustaende/steinform.png` | Steinform (Felsenpanzer ausgelöst) | Small round status effect emblem: a penguin silhouette encased in a rough cracked shell of brown stone plates, warm amber glow in the cracks, simple bold shape readable at tiny size, painted game status icon in the style of League of Legends, plain very dark navy background outside the circle, no text, no frame |

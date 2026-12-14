@@ -18,10 +18,10 @@
 import { PLAETZE, RANG_MAX, faehigkeit, rangAb } from './faehigkeiten';
 import { sieht } from './blick';
 import { ELEMENT_REIHE, type Element, angebot, elementVon, zaehle } from './elemente';
-import { GEGENSTAENDE, POSTEN, gegenstandNr, kaufPlan } from './laden';
+import { AKTIV, GEGENSTAENDE, PASSIV, POSTEN, gegenstandNr, kaufPlan, meisterPlaetze } from './laden';
 import { naechsterSchritt } from './pfad';
 import { BRUNNEN, LAGER, type Team, abstand, wegVon } from './karte';
-import { type Einheit, type Held, type Welt, angreifbar, heldReichweite, istHeld, kaufe, kaufePosten, ladenOffen, lerne, stellePosten, waehle, weite, wirke, wurfBereit, zufall } from './welt';
+import { type Einheit, type Held, type Welt, angreifbar, heldReichweite, istHeld, kaufe, kaufePosten, ladenOffen, lerne, nutze, stellePosten, waehle, weite, wirke, wurfBereit, zufall } from './welt';
 
 export interface Botkopf {
   /** Sekunden bis zur nächsten Entscheidung. */
@@ -50,16 +50,42 @@ export function neuerBot(w: Welt, element?: Element): Botkopf {
 }
 
 /**
- * Was er je Hauptelement kauft, der Reihe nach. Magier (Eis, Feuer) bauen Zauberstärke, Blitz und Tier schlagen
- * zu, Erde hält aus. Der Engel steht überall drin: Er ist das Stück, das ein Kampf am meisten dreht.
+ * Was er je Hauptelement kauft, der Reihe nach — vier Meisterstücke, mehr passen nicht (`MEISTER_MAX`). Magier
+ * (Eis, Feuer, Dunkel) bauen Zauberstärke, Blitz und Tier schlagen zu, Erde hält aus. Der Engel steht fast überall
+ * drin: Er ist das Stück, das einen Kampf am meisten dreht.
  */
 export const BAU: Record<Element, readonly string[]> = {
-  eis: ['frostzepter', 'eisenstiefel', 'engel', 'glutfoliant', 'sternenmantel', 'felsenpanzer'],
-  feuer: ['glutfoliant', 'eisenstiefel', 'frostzepter', 'engel', 'sternenmantel', 'felsenpanzer'],
-  blitz: ['donnerklinge', 'sturmstiefel', 'riesenmorgenstern', 'engel', 'wildherz', 'felsenpanzer'],
-  tier: ['wildherz', 'eisenstiefel', 'riesenmorgenstern', 'engel', 'felsenpanzer', 'donnerklinge'],
-  erde: ['felsenpanzer', 'eisenstiefel', 'engel', 'wildherz', 'sternenmantel', 'frostzepter'],
+  eis: ['frostzepter', 'eisenstiefel', 'engel', 'glutfoliant'],
+  feuer: ['glutfoliant', 'eisenstiefel', 'frostzepter', 'engel'],
+  blitz: ['donnerklinge', 'sturmstiefel', 'riesenmorgenstern', 'engel'],
+  tier: ['wildherz', 'eisenstiefel', 'riesenmorgenstern', 'engel'],
+  erde: ['felsenpanzer', 'eisenstiefel', 'engel', 'wildherz'],
+  dunkel: ['ring', 'eisenstiefel', 'engel', 'glutfoliant'],
 };
+
+/**
+ * Meisterstücke auslösen (Tom, 14.12.2026), wenn es passt: heilen, wenn es eng wird; Erdstoß und Frostnova, wenn
+ * der Gegner nah ist; Steinform im Schlagabtausch; Ring und Sternensprung zum Entkommen.
+ */
+function botNutze(w: Welt, h: Held, feindD: number, anteil: number): void {
+  meisterPlaetze(h.tasche).forEach((platz, nr) => {
+    const a = GEGENSTAENDE[h.tasche[platz]!]?.aktiv;
+    if (!a || (h.aktivAbkling[platz] ?? 0) > 0) return;
+    const passt =
+      a.art === 'heilung'
+        ? anteil < 0.45 && feindD < 12
+        : a.art === 'unsichtbar' || a.art === 'sprung'
+          ? anteil < 0.3 && feindD < 9
+          : a.art === 'beben'
+            ? feindD < AKTIV.beben.radius - 0.5
+            : a.art === 'frost'
+              ? feindD < AKTIV.frost.radius - 1
+              : a.art === 'fels'
+                ? anteil < 0.6 && feindD < 7
+                : false;
+    if (passt) nutze(w, h, nr);
+  });
+}
 
 /** Das Element, wovon er am meisten hat — bei Gleichstand sein Lieblingselement. */
 export function hauptElement(h: Held, k: Botkopf): Element {
@@ -261,6 +287,10 @@ function werfe(w: Welt, h: Held, ziel: Einheit, nurKlein: boolean, flucht = fals
         if (d < f.radius - 0.5 && wirke(w, h, platz, { x: h.x, z: h.z, id: -1 })) return true;
         continue;
       case 'spiegeleis':
+      case 'schattenschritt':
+        // Hinein in den Kampf, um aus dem Schatten zuzuschlagen — oder hinaus, wenn das Leben knapp wird.
+        if (((istHeld(ziel) && d < 9) || h.hp < h.maxHp * 0.35) && wirke(w, h, platz, { x: h.x, z: h.z, id: -1 })) return true;
+        continue;
       case 'steinhaut':
         // Vor dem Schlagabtausch aufsetzen, wenn der Gegner etwas zu werfen hat.
         if (istHeld(ziel) && d < 11 && ziel.abkling.some((a, p) => ziel.rang[p]! > 0 && a <= 0.5) && wirke(w, h, platz, { x: h.x, z: h.z, id: -1 })) return true;
@@ -308,6 +338,11 @@ export function botSchritt(w: Welt, h: Held, k: Botkopf, dt: number): void {
   e.zielId = -1;
   punkteVerteilen(w, h, k);
   kaufeEin(w, h, k);
+  // Vom Engel aufgefangen: nach einer Schrecksekunde aufstehen.
+  if (h.engelUhr > 0) {
+    if (h.engelUhr < PASSIV.zweitesLeben.dauer - 0.6 - zufall(w) * 0.8) nutze(w, h, meisterPlaetze(h.tasche).findIndex((p) => GEGENSTAENDE[h.tasche[p]!]?.aktiv?.art === 'engel'));
+    return;
+  }
   if (h.tot) {
     e.bx = 0;
     e.bz = 0;
@@ -322,6 +357,7 @@ export function botSchritt(w: Welt, h: Held, k: Botkopf, dt: number): void {
   const feinde = w.helden.filter((x) => x.team !== h.team);
   const feind = feinde.filter((x) => !x.tot && sieht(w, h.team, x)).sort((a, b) => abstand(h.x, h.z, a.x, a.z) - abstand(h.x, h.z, b.x, b.z))[0] ?? feinde[0]!;
   const feindD = feind.tot || !sieht(w, h.team, feind) ? Infinity : abstand(h.x, h.z, feind.x, feind.z);
+  botNutze(w, h, feindD, anteil);
   // Wachposten stellen: vor den eigenen Türmen, wo noch keiner des Teams steht — am Rand zum Dschungel.
   if (h.posten > 0 && Math.abs(h.z) < 16 && !w.posten.some((p) => p.team === h.team && abstand(p.x, p.z, h.x, h.z) < 18)) stellePosten(w, h, h.x * 0.6, h.z);
   const brunnen = BRUNNEN[h.team as Team];

@@ -254,6 +254,37 @@ const BILDER: Record<string, React.ReactNode> = {
       <path d="M11.2 21c.6.4 1 .4 1.6 0" strokeWidth="2" />
     </>
   ),
+  // ---- Dunkel (Toms neunte Runde, 14.12.2026) ----
+  // Seelenstrahl: ein zuckender Strahl von der Hand zu einer kleinen Seele rechts oben.
+  seelenstrahl: (
+    <>
+      <path d="M2.5 20.5 7 15l2 2 3.5-5 2 2 3-4.5" strokeWidth="2.4" />
+      <path {...F} d="M18.5 2.5c2 0 3.5 1.5 3.5 3.4 0 1.6-.9 2.6-2 3.4l.5 2.2-1.8-1.1-1.8 1.1.5-2.2c-1.1-.8-2-1.8-2-3.4 0-1.9 1.5-3.4 3.1-3.4z" />
+    </>
+  ),
+  // Fluch: ein Auge in einem Siegelkreis mit vier Zacken.
+  fluch: (
+    <>
+      <circle cx="12" cy="12" r="9.5" strokeWidth="1.8" strokeDasharray="3 2" />
+      <path d="M4.5 12c2-3.5 4.6-5 7.5-5s5.5 1.5 7.5 5c-2 3.5-4.6 5-7.5 5s-5.5-1.5-7.5-5z" strokeWidth="2" />
+      <circle {...F} cx="12" cy="12" r="2.4" />
+    </>
+  ),
+  // Schattenschritt: ein Fußabdruck, der hinter Schleiern verschwindet.
+  schattenschritt: (
+    <>
+      <path {...F} d="M7 21.5c-2 0-3-1.4-2.6-3.4l1-4.6c.4-1.7 2.2-2.3 3.4-1.1 1 1 1 2.3.6 3.7l-1 3.7c-.3 1-.6 1.7-1.4 1.7z" />
+      <path d="M13 5.5h8M14.5 10h6.5M16 14.5h5M17.5 19h3.5" strokeWidth="2" />
+    </>
+  ),
+  // Seelenernte: eine Sense über einer Seele.
+  seelenernte: (
+    <>
+      <path d="M5 21.5 15.5 4" strokeWidth="2.4" />
+      <path {...F} d="M15.5 4C11.5 1.5 5.5 2 2 6c4-1.2 8-.7 11.8 1.6z" />
+      <path {...F} d="M17.5 13c1.8 0 3.2 1.3 3.2 3.1 0 1.4-.8 2.4-1.8 3.1l.5 2-1.9-1-1.9 1 .5-2c-1-.7-1.8-1.7-1.8-3.1 0-1.8 1.4-3.1 3.2-3.1z" />
+    </>
+  ),
   // ---- Gegenstände beim Händler (kern/laden.ts): erst die Grundteile, dann die Meisterstücke ----
   schwert: (
     <>
@@ -319,6 +350,14 @@ const BILDER: Record<string, React.ReactNode> = {
       <path d="M12 8.5V21" strokeWidth="1.8" />
     </>
   ),
+  // Ring der Macht: ein schwerer Ring mit glühender Schrift.
+  ring: (
+    <>
+      <ellipse cx="12" cy="13" rx="8.5" ry="7.5" strokeWidth="3.2" />
+      <path d="M7.5 12.5c1-.8 2-.8 3 0s2 .8 3 0 2-.8 3 0" strokeWidth="1.3" />
+      <path {...F} d="M12 1.5 13.3 4 12 5.5 10.7 4z" />
+    </>
+  ),
   frostzepter: (
     <>
       <path d="M3.5 21 13 11.5" strokeWidth="2.6" />
@@ -375,6 +414,13 @@ const BILDER: Record<string, React.ReactNode> = {
       <ellipse {...F} cx="9.5" cy="5.5" rx="2.2" ry="2.8" />
       <ellipse {...F} cx="14.5" cy="5.5" rx="2.2" ry="2.8" />
       <ellipse {...F} cx="19" cy="10" rx="2.2" ry="2.8" />
+    </>
+  ),
+  // Dunkel: eine Mondsichel mit einem Stern in ihrer Höhlung.
+  'el-dunkel': (
+    <>
+      <path {...F} d="M14.5 2.5A9.8 9.8 0 1 0 21.5 17 8 8 0 0 1 14.5 2.5z" />
+      <path {...F} d="m18 5 .8 1.9 2 .2-1.5 1.3.5 2-1.8-1.1-1.8 1.1.5-2L15.2 7l2-.2z" />
     </>
   ),
   'el-erde': (

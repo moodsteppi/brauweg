@@ -19,7 +19,7 @@ import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useStat
 import { type Faehigkeit, PLATZ_TASTE, PLATZ_ULT, RANG_MAX, ULT_AB, beschreibe, faehigkeit, rangAb, reichweiteWort } from './kern/faehigkeiten';
 import { sieht } from './kern/blick';
 import { buschBei } from './kern/karte';
-import { GEGENSTAENDE, POSTEN, WERT_INFO, WERT_REIHE, gegenstandWerte, kaufPlan } from './kern/laden';
+import { GEGENSTAENDE, POSTEN, WERT_INFO, WERT_REIHE, gegenstandWerte, kaufPlan, meisterPlaetze } from './kern/laden';
 import { abstand } from './kern/karte';
 import { freierPunkt, naechsterSchritt } from './kern/pfad';
 import { BILD_X, BILD_Z, bildU, bildV, maleKarte } from './kern/kartenbild';
@@ -30,6 +30,7 @@ import { Auswahl, Elementzaehler } from './Auswahl';
 import { klang, klangWecken } from './klang';
 import { Haendler, Magierkarte } from './Magie';
 import { useRechner } from './rechner';
+import { Siegel } from './Siegel';
 import { Zeichen } from './Zeichen';
 import { Zustandsmarke } from './Zustandsmarke';
 import { TEAMFARBE, type Mausbefehl, type Zielhilfe, leereZielhilfe, leererMausbefehl } from './zielhilfe';
@@ -52,6 +53,8 @@ export interface Steuerung {
   verkaufe(platz: number): void;
   kaufePosten(): void;
   stellePosten(x: number, z: number): void;
+  /** Ein Meisterstück auf Platz 1 bis 4 (als 0 bis 3) auslösen — auch den Engel im Fenster nach dem tödlichen Treffer. */
+  nutze(nr: number): void;
 }
 
 const STICK_RADIUS = 56;
@@ -408,6 +411,19 @@ export function Spielbild({
     else steuerRef.current.lerne(platz);
   };
 
+  /** Taste 1 bis 4 oder ein Tipp auf die Leiste: das Meisterstück auf diesem Platz auslösen. */
+  const nutzeTaste = (nr: number): void => {
+    const h = held();
+    if (!laeuftRef.current) return;
+    const platz = meisterPlaetze(h.tasche)[nr];
+    const a = platz === undefined ? undefined : GEGENSTAENDE[h.tasche[platz]!]?.aktiv;
+    if (!a || platz === undefined) return;
+    // Der Engel geht nur im Fenster nach dem tödlichen Treffer, alles andere nur, wer steht.
+    if (a.art === 'engel' ? h.engelUhr <= 0 : h.tot || h.engelUhr > 0 || (h.aktivAbkling[platz] ?? 0) > 0) return;
+    klang.tipp();
+    steuerRef.current.nutze(nr);
+  };
+
   const knopfTipp = (platz: number): void => {
     const h = held();
     if (!laeuft || h.tot) return;
@@ -612,7 +628,7 @@ export function Spielbild({
     setStickBild(null);
   };
 
-  // ---- Tastatur (Rechner): WASD läuft, Q/E/F/R (oder 1–4) machen eine Fähigkeit bereit, 5 Wachposten, B Händler, P Fähigkeiten ---
+  // ---- Tastatur (Rechner): WASD läuft, Q/E/F/R machen eine Fähigkeit bereit, 1–4 lösen ein Meisterstück aus, 5 Wachposten, B Händler, P Fähigkeiten ---
   useEffect(() => {
     const runter = (e: KeyboardEvent): void => {
       const k = e.key.toLowerCase();
@@ -632,11 +648,14 @@ export function Spielbild({
         if (k === 'escape') legeWeg();
         return;
       }
-      const platz = k === 'q' || k === '1' ? 0 : k === 'e' || k === '2' ? 1 : k === 'f' || k === '3' ? 2 : k === 'r' || k === '4' ? 3 : -1;
+      const platz = k === 'q' ? 0 : k === 'e' ? 1 : k === 'f' ? 2 : k === 'r' ? 3 : -1;
       if (platz >= 0) {
         if (e.shiftKey) lerneTaste(platz);
         else knopfTipp(platz);
       }
+      // Tom (14.12.2026): Die Meisterstücke liegen auf 1, 2, 3 und 4.
+      const stueck = k === '1' ? 0 : k === '2' ? 1 : k === '3' ? 2 : k === '4' ? 3 : -1;
+      if (stueck >= 0) nutzeTaste(stueck);
       if (k === 'p') setPfad((x) => !x);
       if (k === 'b') setLaden((x) => !x);
       if (k === '5') stellePosten();
@@ -694,6 +713,9 @@ export function Spielbild({
   const meine = zustaende(h);
   const kannLernen = (platz: number): boolean => lernbar(h, platz);
   const engel = hatPassiv(h.tasche, 'zweitesLeben');
+  // Die Meisterstücke auf 1 bis 4 (Tom, 14.12.2026), in der Reihenfolge der Tasche.
+  const stuecke = meisterPlaetze(h.tasche).map((platz, nr) => ({ platz, nr, g: GEGENSTAENDE[h.tasche[platz]!]! }));
+  const engelNr = stuecke.find((x) => x.g.aktiv?.art === 'engel')?.nr ?? -1;
 
   return (
     <div className={stil.spiel} data-rechner={rechner ? '' : undefined} onContextMenu={(e) => e.preventDefault()}>
@@ -883,6 +905,51 @@ export function Spielbild({
               );
             })}
           </div>
+
+          {/* Die Meisterstücke auf 1 bis 4: Tippen löst aus. Ohne Auslöser (etwa Glutfoliant) steht das Stück nur da. */}
+          {stuecke.length > 0 && (
+            <div className={stil.stuecke}>
+              {stuecke.map(({ platz, nr, g }) => {
+                const a = g.aktiv;
+                const ab = h.aktivAbkling[platz] ?? 0;
+                const engelZu = a?.art === 'engel' && h.engelAbkling > 0;
+                const rest = a?.art === 'engel' ? h.engelAbkling : ab;
+                const bereit = !!a && rest <= 0 && !h.tot && (a.art !== 'engel' || h.engelUhr > 0);
+                return (
+                  <button
+                    key={platz}
+                    type="button"
+                    className={stil.stueck}
+                    data-aktiv={a ? '' : undefined}
+                    data-bereit={bereit ? '' : undefined}
+                    data-wartet={a?.art === 'engel' && h.engelUhr <= 0 && !engelZu ? '' : undefined}
+                    aria-label={a ? `${g.name}: ${a.name}` : g.name}
+                    title={rechner ? (a ? `${g.name} (${nr + 1}) — ${a.name}: ${a.text}` : `${g.name} — nichts zum Auslösen`) : undefined}
+                    onClick={() => nutzeTaste(nr)}
+                  >
+                    {rechner && <kbd className={stil.taste}>{nr + 1}</kbd>}
+                    <Siegel gruppe="gegenstaende" name={g.id} groesse={rechner ? 40 : 34} matt={!a} />
+                    {a && rest > 0 && (
+                      <span className={stil.abkling} style={{ background: `conic-gradient(rgba(6,14,26,0.78) ${(rest / a.abkling) * 360}deg, transparent 0)` }}>
+                        {Math.ceil(rest)}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Vom Engel aufgefangen: drei Sekunden, um ihn zu rufen (Tom, 14.12.2026). */}
+          {h.engelUhr > 0 && engelNr >= 0 && (
+            <button type="button" className={stil.engelruf} onClick={() => nutzeTaste(engelNr)}>
+              <Siegel gruppe="gegenstaende" name="engel" groesse={54} lebendig />
+              <span>
+                Engel rufen{rechner ? ` (${engelNr + 1})` : ''}
+                <small>{h.engelUhr.toFixed(1)} s</small>
+              </span>
+            </button>
+          )}
 
           {zielPlatz >= 0 && (
             <button type="button" className={stil.abbruch} onClick={zielEnde}>

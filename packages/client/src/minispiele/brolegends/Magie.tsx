@@ -17,7 +17,7 @@ import { useState } from 'react';
 
 import { PLATZ_NAMEN, PLATZ_TASTE, PLATZ_ULT, RANG_MAX, beschreibe, faehigkeit, rangAb, reichweiteWort } from './kern/faehigkeiten';
 import { ELEMENTE, ELEMENT_REIHE, type Element, HOECHSTENS, STUFEN, bonusText, elementVon, elementZeichen, taschenElemente, zaehle } from './kern/elemente';
-import { GEGENSTAENDE, type Gegenstand, POSTEN, POSTEN_WOZU, VERKAUF_ANTEIL, WERT_INFO, WERT_REIHE, gegenstandNr, gegenstandWerte, kaufPlan, taschenWerte, wertText, wirdZu } from './kern/laden';
+import { GEGENSTAENDE, type Gegenstand, MEISTER_MAX, POSTEN, POSTEN_WOZU, VERKAUF_ANTEIL, WERT_INFO, WERT_REIHE, gegenstandNr, gegenstandWerte, kaufPlan, taschenWerte, wertText, wirdZu } from './kern/laden';
 import { BAU } from './kern/bot';
 import type { Held } from './kern/welt';
 import { klang } from './klang';
@@ -29,6 +29,8 @@ import stil from './magie.module.css';
 import ls from './laden.module.css';
 
 const ROEMISCH = ['', 'I', 'II', 'III', 'IV'] as const;
+/** 120 s als „2 min", 90 s als „90 s". */
+const abklingWort = (s: number): string => (s % 60 === 0 ? `${s / 60} min` : `${s} s`);
 const GOLD = '#ffe9a8';
 
 function Kopf({ titel, unter, rechts, onZu }: { titel: string; unter: React.ReactNode; rechts?: React.ReactNode; onZu: () => void }): React.JSX.Element {
@@ -402,7 +404,7 @@ export function Haendler({ held, offen, onKaufe, onVerkaufe, onPosten, onZu, bre
                   <Siegel gruppe="gegenstaende" name={ding.id} farbe={f} groesse={breit ? 64 : 54} lebendig={an} />
                   <span className={ls.kartentext}>
                     <b>{ding.name}</b>
-                    {ding.passiv && <em>{ding.passiv.name}</em>}
+                    {ding.passiv && <em>{ding.aktiv ? `${ding.passiv.name} · ${ding.aktiv.name}` : ding.passiv.name}</em>}
                     <small>{gegenstandWerte(ding).slice(0, 2).join(' · ')}</small>
                   </span>
                   <span className={ls.kartenpreis}>
@@ -423,59 +425,71 @@ export function Haendler({ held, offen, onKaufe, onVerkaufe, onPosten, onZu, bre
 
         {/* Die Einzelansicht: Wirkung, Rezept, Kaufen oder Verkaufen. */}
         <section className={ls.detail} style={{ '--farbe': farbe } as React.CSSProperties}>
-          <div className={ls.detailkopf}>
-            <Siegel gruppe="gegenstaende" name={g ? g.id : 'wachposten'} zeichen={g ? g.id : 'auge'} farbe={farbe} groesse={breit ? 76 : 60} lebendig />
-            <div>
-              <h3>{g ? g.name : 'Wachposten'}</h3>
-              <small>
-                {g
-                  ? `${g.aus.length > 0 ? 'Meisterstück' : 'Grundteil'}${g.element ? ` · ${ELEMENTE[g.element].name}` : ''}${ausTasche ? ' · in deiner Tasche' : tipps.includes(wahl.nr) && haupt ? ` · Tipp für ${ELEMENTE[haupt].name}` : ''}`
-                  : `${held.posten} von ${POSTEN.tasche} in der Tasche`}
-              </small>
-              {g && (
-                <p className={stil.werte}>
-                  {gegenstandWerte(g).map((t) => (
-                    <span key={t} data-neu="">
-                      {t}
+          {/* Am Handy scrollt nur dieser Teil; der Knopf darunter bleibt stehen. */}
+          <div className={ls.detailinhalt}>
+            <div className={ls.detailkopf}>
+              <Siegel gruppe="gegenstaende" name={g ? g.id : 'wachposten'} zeichen={g ? g.id : 'auge'} farbe={farbe} groesse={breit ? 76 : 60} lebendig />
+              <div>
+                <h3>{g ? g.name : 'Wachposten'}</h3>
+                <small>
+                  {g
+                    ? `${g.aus.length > 0 ? 'Meisterstück' : 'Grundteil'}${g.element ? ` · ${ELEMENTE[g.element].name}` : ''}${ausTasche ? ' · in deiner Tasche' : tipps.includes(wahl.nr) && haupt ? ` · Tipp für ${ELEMENTE[haupt].name}` : ''}`
+                    : `${held.posten} von ${POSTEN.tasche} in der Tasche`}
+                </small>
+                {g && (
+                  <p className={stil.werte}>
+                    {gegenstandWerte(g).map((t) => (
+                      <span key={t} data-neu="">
+                        {t}
+                      </span>
+                    ))}
+                  </p>
+                )}
+              </div>
+            </div>
+            {g?.passiv && (
+              <p className={ls.passiv}>
+                <b>{g.passiv.name}</b> {g.passiv.text}
+              </p>
+            )}
+            {/* Zum Auslösen auf 1 bis 4 (Tom, 14.12.2026). */}
+            {g?.aktiv && (
+              <p className={ls.passiv} data-aktiv="">
+                <b>
+                  {g.aktiv.name} · auslösen, alle {abklingWort(g.aktiv.abkling)}
+                </b>{' '}
+                {g.aktiv.text}
+              </p>
+            )}
+            {elementZeile}
+            <p className={ls.wozu}>{g ? g.wozu : POSTEN_WOZU}</p>
+            {teile.length > 0 && (
+              <div className={ls.rezept}>
+                {teile.map((nr, i) => {
+                  const ding = GEGENSTAENDE[nr]!;
+                  return (
+                    <span key={`${nr}-${i}`} className={ls.zutat}>
+                      {i > 0 && <i>+</i>}
+                      <button type="button" data-da={teilDa[i] ? '' : undefined} onClick={() => zeige(nr)} aria-label={`${ding.name}${teilDa[i] ? ', in der Tasche' : ''}`}>
+                        <Siegel gruppe="gegenstaende" name={ding.id} farbe={GOLD} groesse={30} matt={!teilDa[i]} />
+                      </button>
                     </span>
-                  ))}
-                </p>
-              )}
-            </div>
+                  );
+                })}
+                <small>{teilDa.some(Boolean) ? 'Teile aus deiner Tasche werden verbaut und abgezogen.' : `Voller Preis ${g!.preis} — wer Teile schon hat, zahlt nur den Rest.`}</small>
+              </div>
+            )}
+            {ausbau.length > 0 && (
+              <div className={ls.rezept}>
+                <b>Wird zu</b>
+                {ausbau.map((ziel) => (
+                  <button key={ziel.id} type="button" onClick={() => zeige(gegenstandNr(ziel.id))} aria-label={ziel.name}>
+                    <Siegel gruppe="gegenstaende" name={ziel.id} farbe={farbeVon(ziel)} groesse={30} />
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
-          {g?.passiv && (
-            <p className={ls.passiv}>
-              <b>{g.passiv.name}</b> {g.passiv.text}
-            </p>
-          )}
-          {elementZeile}
-          <p className={ls.wozu}>{g ? g.wozu : POSTEN_WOZU}</p>
-          {teile.length > 0 && (
-            <div className={ls.rezept}>
-              {teile.map((nr, i) => {
-                const ding = GEGENSTAENDE[nr]!;
-                return (
-                  <span key={`${nr}-${i}`} className={ls.zutat}>
-                    {i > 0 && <i>+</i>}
-                    <button type="button" data-da={teilDa[i] ? '' : undefined} onClick={() => zeige(nr)} aria-label={`${ding.name}${teilDa[i] ? ', in der Tasche' : ''}`}>
-                      <Siegel gruppe="gegenstaende" name={ding.id} farbe={GOLD} groesse={30} matt={!teilDa[i]} />
-                    </button>
-                  </span>
-                );
-              })}
-              <small>{teilDa.some(Boolean) ? 'Teile aus deiner Tasche werden verbaut und abgezogen.' : `Voller Preis ${g!.preis} — wer Teile schon hat, zahlt nur den Rest.`}</small>
-            </div>
-          )}
-          {ausbau.length > 0 && (
-            <div className={ls.rezept}>
-              <b>Wird zu</b>
-              {ausbau.map((ziel) => (
-                <button key={ziel.id} type="button" onClick={() => zeige(gegenstandNr(ziel.id))} aria-label={ziel.name}>
-                  <Siegel gruppe="gegenstaende" name={ziel.id} farbe={farbeVon(ziel)} groesse={30} />
-                </button>
-              ))}
-            </div>
-          )}
           {ausTasche ? (
             <button
               type="button"
@@ -500,7 +514,9 @@ export function Haendler({ held, offen, onKaufe, onVerkaufe, onPosten, onZu, bre
               }}
             >
               {g ? (
-                plan && !plan.platz ? (
+                plan && !plan.meister ? (
+                  `Schon ${MEISTER_MAX} Meisterstücke`
+                ) : plan && !plan.platz ? (
                   'Tasche voll'
                 ) : (
                   <>

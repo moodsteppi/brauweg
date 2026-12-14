@@ -19,7 +19,7 @@ import { Nebel, Wachposten } from './buehne/Sicht';
 import { setzeZuschauer } from './buehne/sichtbar';
 import { Funken } from './buehne/Funken';
 import { bebenJetzt } from './buehne/vorrat';
-import { Ereignisse, Felder, Geschosse, Kombomarken, Mauern, Zielzeichen } from './buehne/Wirkungen';
+import { Ereignisse, Felder, Geschosse, Kombomarken, Mauern, Seelenstrahlen, Zielzeichen } from './buehne/Wirkungen';
 import { Zauber } from './buehne/Zauber';
 import { Zustandsschilder } from './buehne/Zustandsschilder';
 import type { Mausbefehl, Zielhilfe } from './zielhilfe';
@@ -182,6 +182,7 @@ export function Buehne({
       <Felder welt={welt} />
       <Nebel welt={welt} />
       <Mauern welt={welt} />
+      <Seelenstrahlen welt={welt} />
       <Wachposten welt={welt} />
       <Kombomarken welt={welt} />
       <Geschosse welt={welt} />

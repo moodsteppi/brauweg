@@ -68,6 +68,10 @@ Sterne im Grund — dieselbe Welt wie die goldenen Rahmen im Spind.
   man aus drei Fähigkeiten aus drei Elementen; gleiche Elemente verstärken
   sich ab 2, richtig stark mit 3 und 4. Alles dazu in
   [BROLEGENDS-ELEMENTE.md](BROLEGENDS-ELEMENTE.md).
+- **Meisterstücke auf 1 bis 4** (Tom, neunte Runde, 14.12.2026): höchstens
+  vier große Stücke, die meisten mit einer Wirkung zum Auslösen (lange
+  Abklingzeit). Der Engel des Lebens muss in 3 s gerufen werden. Neu: der Ring
+  der Macht und das sechste Element Dunkel. Abschnitt 12 im Konzept.
 - **Katalog** (`kern/faehigkeiten.ts`): Im Draft stehen 20 Fähigkeiten
   (`VORRAT` in `kern/elemente.ts`). Die übrigen aus früheren Fassungen
   (Eiswand, Spiegeleis, Maulsperre, Eiswirbel, Kaiserpinguin, Halsschwung,
@@ -192,7 +196,8 @@ bekommt eine andere Bedienung; am Handy ändert sich nichts.
 | W A S D / Pfeile | laufen — und jeden Mausbefehl abbrechen |
 | Rechtsklick auf den Boden | dorthin laufen, mit Wegsuche um Felsen und Türme; gehalten folgt der Pinguin dem Zeiger |
 | Linksklick auf Vasall, Monster, Gegner, Turm | anvisieren: Er läuft in Reichweite und greift an, bis das Ziel fällt oder außer Sicht ist (Rechtsklick auf einen Gegner tut dasselbe) |
-| Q · E · F · R (oder 1 · 2 · 3 · 4) | Fähigkeit bereit machen; die Zielhilfe folgt dem Mauszeiger, Linksklick wirft. Noch einmal dieselbe Taste wirft sofort |
+| Q · E · F · R | Fähigkeit bereit machen; die Zielhilfe folgt dem Mauszeiger, Linksklick wirft. Noch einmal dieselbe Taste wirft sofort |
+| 1 · 2 · 3 · 4 | Meisterstück auf diesem Platz auslösen, auch den Engel im Fenster nach dem tödlichen Treffer (seit 14.12.2026; vorher lagen hier die Fähigkeiten) |
 | Shift + Q/E/F/R | einen Punkt auf diesen Platz setzen |
 | 5 | Wachposten bereit machen, Linksklick stellt ihn |
 | B · P · I | Händler · Fähigkeitenkarte · Infokarte |
@@ -225,7 +230,7 @@ bekommt eine andere Bedienung; am Handy ändert sich nichts.
 | Elemente, Vorrat, Angebot, Boni | `…/brolegends/kern/elemente.ts` |
 | Draft, Händler, Siegel | `…/brolegends/Auswahl.tsx`, `…/brolegends/Magie.tsx`, `…/brolegends/Siegel.tsx` |
 | Gemalte Bilder | `…/brolegends/bilder/` (alle 58 der ersten Bestellung da, 14.12.2026), Bestellung in `docs/brolegends-bildbestellung.md`, einbauen mit `werkzeug/brolegends-bilder.sh` |
-| Schaukasten (Draft, Händler, Magie ohne Spiel) | `packages/client/brolegends-schaukasten.html`, `src/proben/brolegends/Schaukasten.tsx` |
+| Schaukasten (Draft, Händler, Magie ohne Spiel; `fall=spiel` zeigt das angehaltene Spielbild mit Leiste und Engel-Fenster) | `packages/client/brolegends-schaukasten.html`, `src/proben/brolegends/Schaukasten.tsx` |
 | Balance messen | `werkzeug/brolegends-balance.ts` |
 
 ## Wer rechnet

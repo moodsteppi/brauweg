@@ -22,16 +22,19 @@ Bilder für alles. Tom: „Vollende mal meine Gedanken."
 2. **Draft:** [Tom] Wer einen leeren Platz (Q, E, F oder R) zum ersten Mal
    lernt, bekommt einen großen Auswahl-Bildschirm mit drei Fähigkeiten. Jede
    zeigt Bild, Element, Wirkung und was sie an Element-Bonus bringt.
-3. **Fünf Elemente:** Eis, Feuer, Blitz, Tier [Tom] und Erde [Tom nannte
-   Erde, die Ausgestaltung ist ein Vorschlag]. Je Platz und Element gibt es
-   eine oder zwei Fähigkeiten, zusammen 30 (Abschnitt 3). [Tom, 14.12.2026:
-   „von den Fähigkeiten insgesamt gerne noch ein bisschen mehr Abwechslung"]
+3. **Sechs Elemente:** Eis, Feuer, Blitz, Tier [Tom], Erde [Tom nannte
+   Erde, die Ausgestaltung ist ein Vorschlag] und seit der neunten Runde
+   Dunkel [Tom: „dunkle Magie"]. Je Platz und Element gibt es eine oder zwei
+   Fähigkeiten, zusammen 34 (Abschnitte 3 und 12). [Tom, 14.12.2026: „von den
+   Fähigkeiten insgesamt gerne noch ein bisschen mehr Abwechslung"]
 4. **Synergie:** [Tom] Ein Element allein bringt nichts. Ab 2 gleichen gibt
    es einen kleinen Bonus, die starken Boni kommen bei 3 und 4. Die fünf
    Meisterstücke mit Element zählen wie eine Fähigkeit mit (Abschnitt 6).
 5. **Neuer Laden:** [Tom] Links die Grundteile, rechts große
    Spezial-Gegenstände mit eigener Wirkung, darunter **Riesenmorgenstern**
-   und **Engel des Lebens**.
+   und **Engel des Lebens**. Seit der neunten Runde trägt man höchstens vier
+   davon; sie liegen auf den Tasten 1 bis 4, und die meisten lassen sich
+   auslösen (Abschnitt 12).
 6. **Eigene Bilder:** [Tom] Jede Fähigkeit, jeder Gegenstand, jedes Element
    und jeder Zustand bekommt ein gemaltes Bild mit leichter Animation. Die
    Bestellung steht in `docs/brolegends-bildbestellung.md`; die ersten 58
@@ -271,6 +274,10 @@ die Preise danach angepasst.
 
 ## 7. Engel des Lebens: die Regeln
 
+> **Seit der neunten Runde gilt Abschnitt 12.2:** Man liegt 3 s, niemand kann
+> einem etwas tun, und man muss den Engel selbst rufen (Taste oder Knopf).
+> Die Regeln unten waren die erste Fassung.
+
 [Tom] „Wenn man stirbt, liegt man etwa 5 s still und lädt langsam HP auf. In
 der Zeit kann man Schaden bekommen, ist aber nicht tot."
 
@@ -436,3 +443,148 @@ wer schon vorn liegt, und die Stiefel kauft fast jeder früh. Engel des Lebens
 
 Bots spielen nicht wie Menschen. Die Zahlen sagen, dass kein Element von
 selbst gewinnt, nicht, wie es sich in der Hand anfühlt.
+
+## 12. Neunte Runde: Meisterstücke zum Auslösen, Ring der Macht, dunkle Magie
+
+Toms Wunsch vom 14.12.2026 (unterwegs, per Sprache):
+
+> „… wenn man so Sachen kauft im Shop, die ganz teuren, dass man die auch
+> usen kann, dass die auch eine Ability haben, die dann also deutlich länger
+> braucht. Ja, irgendwie 2 Minuten oder so. Zum Beispiel, dass man geheilt
+> wird. … nachdem man stirbt, irgendwie ein 3-Sekunden-Window … 4 Sachen
+> kaufen … von den Big Items, dass wir da irgendwie auf 1, 2, 3 und 4
+> machen. … Ring der Macht … die ganze Zeit 1 Damage pro Sekunde … usen und
+> dann wird man so 5 Sekunden unsichtbar … dunkle Magie … Leben ziehen. So
+> ein Strahl, Point-and-Click … wie so ein Dementor."
+
+### 12.1 Vier Meisterstücke auf den Tasten 1 bis 4
+
+- [Tom] Ein Pinguin trägt höchstens **vier Meisterstücke**. Sie liegen in
+  der Reihenfolge der Tasche auf den Plätzen 1 bis 4. Am Rechner lösen die
+  Tasten 1 bis 4 sie aus. Am Handy steht eine Leiste mit vier kleinen
+  Knöpfen über der Lebensleiste.
+- Die Tasche hat weiter sechs Plätze. Die zwei übrigen nehmen Grundteile.
+  Ein Grundteil, das zu einem Meisterstück verbaut wird, verschwindet wie
+  bisher.
+- Wer ein fünftes Meisterstück kaufen will, sieht beim Händler „Schon 4
+  Meisterstücke" statt des Kaufknopfs. Er muss erst eins verkaufen.
+- Ein Stück ohne Auslöser (Glutfoliant, Donnerklinge, die Stiefel) steht
+  matt in der Leiste. So passen die Tasten immer zu den Plätzen.
+- Fähigkeiten liegen am Rechner nur noch auf Q, E, F und R (früher auch auf
+  1 bis 4).
+
+### 12.2 Was man auslösen kann
+
+[Tom] Die teuren Stücke bekommen eine Wirkung zum Auslösen, die lange
+abklingt. Nicht jedes hat eine. Die Zahlen stehen in `kern/laden.ts`
+(`AKTIV` und je Gegenstand `aktiv`).
+
+| Meisterstück | Auslösen | Abklingzeit | Herkunft |
+| --- | --- | --- | --- |
+| **Engel des Lebens** | Ein tödlicher Treffer wirft einen hin. **3 s** liegt man, niemand kann einem etwas tun. Ruft man den Engel in der Zeit, steht man mit 40 % Leben auf. Verpasst man es, ist man tot; der Kill zählt für den, der getroffen hat, und der Engel bleibt geladen | 180 s, ab dem Aufstehen | [Tom] Fenster nach dem Tod; „niemand kann einem etwas tun" ist ein Vorschlag |
+| **Wildherz** | Heilt 30 % der fehlenden Leben, danach 3 s schneller (Galopp-Tempo) | 120 s | [Tom] „dass man geheilt wird" |
+| **Ring der Macht** (neu) | 5 s unsichtbar. Der erste Angriff oder die erste Fähigkeit beendet es | 120 s | [Tom] |
+| **Riesenmorgenstern** | Erdstoß: Alle Gegner im Umkreis von 5 m nehmen das Anderthalbfache des Angriffs, fliegen 2,5 m zurück und sind 0,6 s betäubt | 90 s | [Vorschlag] |
+| **Frostzepter** | Frostnova: Alle Gegner im Umkreis von 6 m sind 1,2 s eingefroren | 100 s | [Vorschlag] |
+| **Felsenpanzer** | Steinform: 4 s lang 40 % weniger Schaden, nichts schiebt einen weg | 100 s | [Vorschlag] |
+| **Sternenmantel** | Sternensprung: 8 m in Laufrichtung, auch über Felsen | 90 s | [Vorschlag] |
+
+Glutfoliant, Donnerklinge und die Stiefel haben keinen Auslöser. Sie
+wirken nur mit ihren Werten und ihrer Passiven. [Vorschlag]
+
+Die Bots lösen ihre Stücke selbst aus: Heilung, wenn es eng wird; Erdstoß
+und Frostnova, wenn der Gegner nah ist; Steinform im Schlagabtausch; Ring
+und Sternensprung zur Flucht. Den Engel rufen sie nach einer kurzen
+Schrecksekunde.
+
+### 12.3 Ring der Macht
+
+[Tom] „ein bisschen aus Herr der Ringe angelehnt".
+
+- **Werte:** +60 Zauberstärke, +15 Fähigkeitstempo. [Tom: „ein bisschen
+  Fähigkeitsstärke", die Zahlen sind ein Vorschlag; erst +40/+10, nach der
+  Messung angehoben]
+- **Last:** [Tom] Solange man ihn trägt, kostet er 1 Leben je Sekunde.
+  Daran stirbt man nicht: Bei 1 Leben hört es auf. [Vorschlag] Bei vollem
+  Leben gleicht die normale Erholung das aus; spürbar ist die Last, sobald
+  man angeschlagen ist.
+- **Auslösen:** [Tom] 5 s unsichtbar. Gegner sehen den Pinguin nicht, Bots
+  und Türme verlieren ihn als Ziel. Ein Wachposten in der Nähe deckt ihn
+  auf, ebenso wer ihm auf den Füßen steht (2,2 m). Das eigene Team sieht ihn
+  als blassen Schemen. [Vorschlag]
+- **Element:** Dunkel. Er zählt wie eine Dunkel-Fähigkeit für den Bonus.
+- **Preis:** 1500, aus Zauberbuch und Runenmantel. [Vorschlag]
+
+### 12.4 Sechstes Element: Dunkel
+
+[Tom] „dunkle Magie … ein paar schwarze Sachen machen, wie Leben ziehen".
+Farbe: tiefes Violett mit Schwarz. Die Fähigkeiten und Zahlen sind
+Vorschläge, der Seelenstrahl ist Toms Idee.
+
+| Platz | Name | Ziel | Wirkung (Rang I/II/III) | Abklingzeit |
+| --- | --- | --- | --- | --- |
+| Q | **Seelenstrahl** [Tom] | Gegner, 8 m | Ein schwarzer Strahl hängt 2 s am Ziel und saugt 140/200/260 Leben ab, die Hälfte heilt dich. Er reißt, wenn das Ziel weiter als 11 m weg ist oder du betäubt oder stumm wirst | 8/7,5/7 s |
+| E | **Fluch** | Gegner, 8 m | 90/130/170 Schaden, dazu 2,5/3/3,5 s verwundbar und schwach | 12/11/10 s |
+| F | **Schattenschritt** | du selbst | 1,5/2/2,5 s unsichtbar und schneller. Der nächste Angriff oder die nächste Fähigkeit holt dich heraus | 16/15/14 s |
+| R | **Seelenernte** | Gegner, 7 m | Hält das Ziel 1,5 s fest und zieht 300/420/540 Leben, die Hälfte heilt dich. Stirbt das Ziel dabei, ist die Ult zur Hälfte wieder bereit | 55/50/45 s |
+
+Boni:
+
+| Stufe | Bonus |
+| --- | --- |
+| 2 | Fähigkeiten heilen dich um 20 % ihres Schadens |
+| 3 | 30 % Heilung · Seelenhunger: Wer unter 30 % Leben ist, nimmt 20 % mehr Fähigkeitsschaden |
+| 4 | 40 % Heilung · Seelenhunger 30 % · ein Kill heilt 15 % deiner Leben |
+
+Die erste Fassung (8/14/20 % Heilung, Seelenstrahl 120/170/220, Fluch
+60/90/120, Ring +40/+10) gewann nur 18 % der Bot-Runden (Abschnitt 12.7).
+
+Im Draft gibt es damit sechs Elemente und 20 mögliche Dreier statt 10. Die
+Regeln aus Abschnitt 1 bleiben. Mit sechs Elementen kommt das eigene etwas
+seltener zufällig dazu; die feste Hälfte (`MISCHUNG.eigenes`) bleibt.
+
+### 12.5 Weitere Elemente: Vorschläge für später
+
+Tom fragte nach weiteren Ideen. Nicht gebaut, nur zur Wahl:
+
+- **Licht** als Gegenstück zu Dunkel: Schilde für den Mitspieler, Blenden
+  (der Gegner trifft 2 s nicht), ein Heilstrahl im 2 gegen 2. Gut fürs
+  Zusammenspiel.
+- **Wind:** Rückstoß, Sprünge und ein Rückenwind, der den Mitspieler
+  schneller macht. Das Element für Bewegung.
+- **Wasser:** Wellen, die Gegner wegspülen, und Blasen, die festhalten. Passt
+  zur Eiswelt der Pinguine und könnte mit Eis zusammenspielen (Nasses
+  friert schneller).
+
+### 12.6 Online
+
+Der Funk trägt je Pinguin zehn Zahlen mehr (unsichtbar, Steinform,
+Seelenstrahl, Abklingzeiten der Meisterstücke) und einen neuen Befehl
+„auslösen". Darum steigt das Protokoll von 4 auf 5: Geräte mit altem Stand
+finden kein gemeinsames Duell mehr.
+
+### 12.7 Balance der neunten Runde
+
+600 Bot-Runden (`werkzeug/brolegends-balance.ts 600 7000`), alle 30
+Paarungen aus sechs Elementen, Bots mit vier Meisterstücken, die sie
+auslösen:
+
+| | erste Fassung | nach dem Nachschärfen von Dunkel und Ring |
+| --- | --- | --- |
+| Blitz | 64,6 % | 62,3 % |
+| Tier | 58,5 % | 57,4 % |
+| Erde | 56,6 % | 46,2 % |
+| Feuer | 51,1 % | 45,2 % |
+| Eis | 49,7 % | 44,6 % |
+| Dunkel | 18,3 % | 43,9 % |
+
+Vor der neunten Runde lag die Spanne bei 38–62 %, jetzt bei 44–62 %. Blitz
+bleibt vorn, wie schon vorher. Der Felshaken gewinnt weiter nur rund 31 %,
+der Ring der Macht 44 %. Eine Runde dauert im Median 10,9 Minuten.
+
+### 12.8 Bilder dazu
+
+Bestellung in `docs/brolegends-bildbestellung.md`, Abschnitt „Nachbestellung
+2": das Element Dunkel, seine vier Fähigkeiten, der Ring der Macht und die
+Zustände „unsichtbar" und „Steinform". Bis sie da sind, zeigt das Spiel die SVG-Zeichen aus
+`Zeichen.tsx`.

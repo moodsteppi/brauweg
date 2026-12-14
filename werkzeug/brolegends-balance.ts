@@ -1,7 +1,7 @@
 /**
  * BroLegends: Balance messen, Bot gegen Bot (docs/BROLEGENDS-ELEMENTE.md, „Balance").
  *
- * Jede Runde bekommen die beiden Bots ein Lieblingselement (alle 20 Paarungen reihum, jede auf beiden Seiten),
+ * Jede Runde bekommen die beiden Bots ein Lieblingselement (alle Paarungen reihum, jede auf beiden Seiten),
  * wählen im Draft und kaufen nach ihrer Bauliste. Gezählt wird, wer gewinnt — nach Hauptelement am Ende, nach
  * Fähigkeit und nach Meisterstück in der Tasche. Paarungen, in denen beide dasselbe haben, zählen nicht mit.
  *

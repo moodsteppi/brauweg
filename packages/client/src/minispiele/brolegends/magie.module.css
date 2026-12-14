@@ -623,3 +623,60 @@
     grid-template-columns: 1fr;
   }
 }
+
+/*
+ * Fähigkeitenkarte am Handy (Tom, 14.12.2026: „für Handy optimiert"). Quer: das Blatt nimmt die ganze Höhe, die
+ * Fähigkeiten stehen zu zweit nebeneinander, Knöpfe und Vorspann flacher — sonst sah man nur eine einzige Zeile.
+ */
+@media (max-width: 700px), (orientation: landscape) and (max-height: 560px) {
+  .blatt:not(.breit) .zeile > .tat {
+    min-height: 38px;
+    font-size: 14px;
+  }
+  .blatt:not(.breit) .vorspann {
+    font-size: 11.5px;
+    line-height: 1.3;
+  }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  .blatt:not(.breit) {
+    max-height: 100%;
+    border-radius: 0;
+    padding: 8px max(12px, env(safe-area-inset-right)) 10px max(12px, env(safe-area-inset-left));
+  }
+  .blatt:not(.breit)::before {
+    display: none;
+  }
+  .blatt:not(.breit) .kopf h2 {
+    font-size: 18px;
+  }
+  .blatt:not(.breit) .kopf > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 10px;
+  }
+  .blatt:not(.breit) .vorspann {
+    margin-top: 6px;
+  }
+  .blatt:not(.breit) .faehigkeiten {
+    margin-top: 6px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .blatt:not(.breit) .zeile {
+    gap: 4px 10px;
+    padding: 7px 8px;
+  }
+  .blatt:not(.breit) .zeile h4 {
+    font-size: 14px;
+  }
+  .blatt:not(.breit) .zeile p {
+    font-size: 11.5px;
+    line-height: 1.3;
+  }
+  .blatt:not(.breit) .zeile > .tat {
+    min-height: 32px;
+    font-size: 13px;
+  }
+}
