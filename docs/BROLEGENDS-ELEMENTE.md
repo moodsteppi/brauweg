@@ -320,10 +320,17 @@ Alles oben ist so gebaut. Diese Punkte sind Vorschläge, die Tom ändern kann:
 3. Engel des Lebens mit 180 s Abklingzeit (statt einmal pro Spiel).
 4. Ein eigenes Element ist in jedem Angebot sicher dabei.
 5. Die Namen der Grundteile und der acht weiteren Spezial-Gegenstände.
-6. Eis und Feuer stärker als vorgegeben (siehe Abschnitt 11): Eis
-   verlangsamt 15/30/45 % statt 10/20/35 %, Feuer gibt +15/25/35 %
-   Fähigkeitsschaden statt +10/20/30 %. Mit Toms Zahlen gewann Eis nur jede
-   fünfte Runde.
+Entschieden:
+
+- Eis und Feuer bleiben stärker als zuerst vorgegeben (Tom, 14.12.2026):
+  Eis verlangsamt 15/30/45 % statt 10/20/35 %, Feuer gibt +15/25/35 %
+  Fähigkeitsschaden statt +10/20/30 % (Abschnitt 11). Mit den ersten Zahlen
+  gewann Eis nur jede fünfte Runde.
+
+Toms nächste Idee (14.12.2026), noch nicht gebaut: Teure Gegenstände im
+Laden tragen ein Element und zählen für die Synergie mit. So kann man ein
+Element auf 4 auffüllen, auch wenn man im Draft schon etwas anderes genommen
+hat, oder nebenbei ein zweites Element hochziehen.
 
 ## 11. Balance, gemessen
 
