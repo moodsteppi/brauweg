@@ -16,6 +16,7 @@ import { type Gang } from './Figuren';
 import { flughoehe } from './huepfer';
 import { zeige } from './sichtbar';
 import { zauberbild } from './zauberbilder';
+import { Eistuerme, TURM_HOEHE } from './Eisturm';
 
 type WeltRef = React.RefObject<Welt>;
 
@@ -533,24 +534,14 @@ function Truemmer({ r }: { r: number }): React.JSX.Element {
   );
 }
 
+/** Türme (die Eistürme, buehne/Eisturm.tsx) und die beiden Nexus. */
 export function Bauten({ welt }: { welt: WeltRef }): React.JSX.Element {
-  const vorlage = useGlb('/kart/modelle/turm.glb');
-  const tuerme = useMemo(() => welt.current.tuerme.map(() => (vorlage ? vorlage.clone(true) : null)), [vorlage, welt]);
-  const heil = useRef<(Group | null)[]>([]);
-  const kaputt = useRef<(Group | null)[]>([]);
-  const kristall = useRef<(Mesh | null)[]>([]);
   const nexusHeil = useRef<(Group | null)[]>([]);
   const nexusKaputt = useRef<(Group | null)[]>([]);
   const stein = useRef<(Mesh | null)[]>([]);
 
   useFrame((s, dt) => {
     const w = welt.current;
-    w.tuerme.forEach((t, i) => {
-      if (heil.current[i]) heil.current[i]!.visible = !t.tot;
-      if (kaputt.current[i]) kaputt.current[i]!.visible = t.tot;
-      const k = kristall.current[i];
-      if (k) k.scale.setScalar(1 + (t.schlag > 0 ? 0.6 * (t.schlag / 0.25) : 0) + (t.treffer > 0 ? 0.2 : 0));
-    });
     w.nexus.forEach((n, i) => {
       if (nexusHeil.current[i]) nexusHeil.current[i]!.visible = !n.tot;
       if (nexusKaputt.current[i]) nexusKaputt.current[i]!.visible = n.tot;
@@ -566,45 +557,7 @@ export function Bauten({ welt }: { welt: WeltRef }): React.JSX.Element {
 
   return (
     <>
-      {welt.current.tuerme.map((t, i) => (
-        <group key={t.id} position={[t.x, 0, t.z]}>
-          <mesh rotation-x={-Math.PI / 2} position-y={0.05}>
-            <ringGeometry args={[1.9, 2.3, 40]} />
-            <meshBasicMaterial color={TEAMFARBE[t.team as 0 | 1]} transparent opacity={0.8} depthWrite={false} />
-          </mesh>
-          <group
-            ref={(g) => {
-              heil.current[i] = g;
-            }}
-          >
-            {tuerme[i] ? (
-              <primitive object={tuerme[i]!} scale={5.6} rotation-y={t.team === 0 ? 0 : Math.PI} />
-            ) : (
-              <mesh position-y={2.6}>
-                <cylinderGeometry args={[1.2, 1.6, 5.2, 10]} />
-                <meshLambertMaterial color="#aab4bf" />
-              </mesh>
-            )}
-            <mesh
-              position-y={6.3}
-              ref={(m) => {
-                kristall.current[i] = m;
-              }}
-            >
-              <octahedronGeometry args={[0.55]} />
-              <meshStandardMaterial color={TEAMFARBE[t.team as 0 | 1]} emissive={TEAMFARBE[t.team as 0 | 1]} emissiveIntensity={1.4} />
-            </mesh>
-          </group>
-          <group
-            visible={false}
-            ref={(g) => {
-              kaputt.current[i] = g;
-            }}
-          >
-            <Truemmer r={1.6} />
-          </group>
-        </group>
-      ))}
+      <Eistuerme welt={welt} />
       {welt.current.nexus.map((n, i) => (
         <group key={n.id} position={[n.x, 0, n.z]}>
           {/* Sockel aus Eis mit Teamring; darüber schwebt der Kristall — hoch und schlank, damit er von oben nicht wie ein Würfel aussieht. */}
@@ -694,7 +647,7 @@ export function Balken({ welt, ich }: { welt: WeltRef; ich: number }): React.JSX
     };
     // Der Balken hängt knapp über dem Kopf, beim Kaiserpinguin noch höher.
     for (const h of w.helden) setze(h, 2.8, PINGUIN.hoehe * (h.kaiserUhr > 0 ? 1.35 : 1) + 0.9, 0.34, true);
-    for (const t of w.tuerme) setze(t, 3, 7.4, 0.3, true);
+    for (const t of w.tuerme) setze(t, 3, TURM_HOEHE + 0.8, 0.3, true);
     for (const x of w.nexus) setze(x, 4.2, 7.6, 0.36, true);
     for (const m of w.monster) setze(m, m.typ === 'drache' ? 3.6 : 2, m.typ === 'drache' ? 6 : m.typ === 'yeti' ? 4.2 : 2.3, 0.26, true);
     for (const v of w.vasallen) setze(v, 1.1, v.typ === 'belagerer' ? 2.9 : 2.0, 0.16, true);

@@ -4,7 +4,7 @@ import { BAU, botSchritt, neuerBot } from './bot';
 import { ANGEBOTE, BONUS, ELEMENT_REIHE, type Element, MISCHUNG, VORRAT, angebot, elementVon, taschenElemente, vorratVon, vorschau, zaehle } from './elemente';
 import { FAEHIGKEITEN, PLATZ_ULT, RANG_MAX, ULT_AB } from './faehigkeiten';
 import { AKTIV, GEGENSTAENDE, LOHN, MEISTER_MAX, PASSIV, TASCHE, VERKAUF_ANTEIL, durchlass, gegenstandNr, kaufPlan, meisterPlaetze } from './laden';
-import { HINDERNISSE, TUERME } from './karte';
+import { BUESCHE, HINDERNISSE, LAGER, TUERME, WEG, laneX, wegVon } from './karte';
 import { rechneSicht } from './blick';
 import { type Held, type Welt, BOT_ERTRAG, E, startOrt, EILE_FAKTOR, RUTSCH_DAUER, SCHWACH_FAKTOR, heldId, teamKills, WUND_FAKTOR, PINGUIN, abklingFaktor, abklingFuer, angreifbar, einheit, erzeugeWelt, heldMagieresistenz, heldMaxHp, heldReichweite, heldRuestung, heldSchaden, heldTakt, heldTempo, heldWerte, kaufe, ladenOffen, lerne, nutze, schade, schritt, verkaufe, waehle, wirke as wirkeEcht, wurfBereit, zustaende } from './welt';
 
@@ -55,9 +55,32 @@ function laufe(w: Welt, sekunden: number, mitBots = false): void {
 }
 
 describe('BroLegends: Karte und Bauten', () => {
-  it('hat acht Türme, vier je Team, und ist spiegelgleich', () => {
+  it('hat acht Türme, vier je Team, und ist punktgleich: um die Mitte gedreht, liegt jeder Turm auf einem gegnerischen', () => {
     expect(TUERME).toHaveLength(8);
-    for (const t of TUERME) expect(TUERME.some((u) => u.team !== t.team && u.x === t.x && u.z === -t.z && u.stufe === t.stufe)).toBe(true);
+    // Die Karte ist seit dem 14.12.2026 nicht mehr an der Querachse gespiegelt, sondern um die Mitte gedreht: Lane 0
+    // des einen Teams ist Lane 1 des anderen.
+    for (const t of TUERME) expect(TUERME.some((u) => u.team !== t.team && u.x === -t.x && u.z === -t.z && u.lane === 1 - t.lane && u.stufe === t.stufe)).toBe(true);
+    for (const t of TUERME) expect(Math.abs(t.x - laneX(t.lane, t.z))).toBeLessThan(0.5);
+    for (const liste of [HINDERNISSE, BUESCHE]) for (const h of liste) expect(liste.some((g) => g.x === -h.x && g.z === -h.z && g.r === h.r)).toBe(true);
+    for (const l of LAGER) expect(LAGER.some((m) => m.typ === l.typ && m.x === -l.x && m.z === -l.z)).toBe(true);
+  });
+
+  it('die Lanes laufen schräg, und jeder Weg ist gleich lang: kein Team und keine Lane im Vorteil', () => {
+    const laenge = (weg: readonly { x: number; z: number }[]): number => weg.slice(1).reduce((s, p, i) => s + Math.hypot(p.x - weg[i]!.x, p.z - weg[i]!.z), 0);
+    const soll = laenge(wegVon(0, 0));
+    for (const team of [0, 1] as const) for (const lane of [0, 1]) expect(laenge(wegVon(team, lane))).toBeCloseTo(soll, 6);
+    // Keine Gerade: Jede Lane schwingt zwischen den Basen um mehrere Meter zur Seite.
+    for (const weg of WEG) {
+      const xs = weg.filter((p) => Math.abs(p.z) <= 36).map((p) => p.x);
+      expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(6);
+    }
+    // Und kein Fels ragt in den Belag (3,2 m zu jeder Seite der Lanemitte).
+    for (const lane of [0, 1]) {
+      for (let z = -40; z <= 40; z += 0.5) {
+        const x = laneX(lane, z);
+        for (const h of HINDERNISSE) expect(Math.hypot(h.x - x, h.z - z) - h.r).toBeGreaterThan(3);
+      }
+    }
   });
 
   it('der innere Turm fällt erst nach dem äußeren, der Nexus erst nach einem inneren', () => {
@@ -83,7 +106,7 @@ describe('BroLegends: Pinguine', () => {
     laufe(w, 6);
     expect(w.vasallen.length).toBe(16);
     const h = w.helden[0];
-    h.x = -17;
+    h.x = laneX(0, -4);
     h.z = -4;
     laufe(w, 40);
     expect(h.stufe).toBeGreaterThan(1);
@@ -458,7 +481,7 @@ describe('BroLegends: Bauchrutscher', () => {
     b.x = 20;
     b.z = 40;
     // Auf der Lane: Dort liegt kein Fels im Weg.
-    a.x = 17;
+    a.x = laneX(1, a.z);
     expect(wirke(w, a, platz, { x: a.x, z: a.z + 5, id: -1 })).toBe(true);
     laufe(w, 1);
     // Ein Läufer schafft in einer Sekunde 6 m.
@@ -478,9 +501,9 @@ describe('BroLegends: Bauchrutscher', () => {
   it('kracht in den Gegner: Rammschaden, betäubt, und der Rutscher ist zu Ende', () => {
     const { w, a, b, platz } = mit('rutscher');
     // Mitten auf der Lane, außer Reichweite aller Türme.
-    a.x = 17;
+    a.x = laneX(1, -2);
     a.z = -2;
-    b.x = 17;
+    b.x = laneX(1, 3);
     b.z = 3;
     const vorher = b.hp;
     expect(wirke(w, a, platz, { x: b.x, z: b.z, id: -1 })).toBe(true);

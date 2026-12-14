@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { BRUNNEN, BUESCHE, HINDERNISSE, LAGER, LANE_X, TUERME, buschBei } from './karte';
+import { BRUNNEN, BUESCHE, HINDERNISSE, LAGER, TUERME, buschBei, laneX } from './karte';
 import { freieBahn, freierPunkt, naechsterSchritt, wegLaenge } from './pfad';
 
 describe('BroLegends: Dschungel und Wegsuche', () => {
@@ -10,7 +10,7 @@ describe('BroLegends: Dschungel und Wegsuche', () => {
   });
 
   it('jedes Lager ist von beiden Brunnen und beiden Lanes aus zu erreichen', () => {
-    const starts = [...BRUNNEN.map((b) => ({ x: b.x, z: b.z + (b.z < 0 ? 4 : -4) })), { x: -LANE_X, z: 0 }, { x: LANE_X, z: 0 }];
+    const starts = [...BRUNNEN.map((b) => ({ x: b.x, z: b.z + (b.z < 0 ? 4 : -4) })), { x: laneX(0, 0), z: 0 }, { x: laneX(1, 0), z: 0 }];
     for (const l of LAGER) for (const s of starts) expect(wegLaenge(s.x, s.z, l.x, l.z + (l.typ === 'drache' ? 4 : 2.5))).toBeLessThan(140);
   });
 
@@ -18,13 +18,13 @@ describe('BroLegends: Dschungel und Wegsuche', () => {
     for (const l of LAGER) for (const h of HINDERNISSE) expect(Math.hypot(l.x - h.x, l.z - h.z)).toBeGreaterThan(h.r + 2);
     for (const b of BUESCHE) for (const h of HINDERNISSE) expect(Math.hypot(b.x - h.x, b.z - h.z)).toBeGreaterThan(h.r + 0.8);
     expect(buschBei(BUESCHE[0]!.x, BUESCHE[0]!.z)).toBe(0);
-    expect(buschBei(-LANE_X, 0)).toBe(-1);
+    expect(buschBei(laneX(0, 0), 0)).toBe(-1);
   });
 
   it('wer den Schritten folgt, kommt von der Lane durch die Gassen zum Yeti', () => {
     const yeti = LAGER[0]!;
-    let x = LANE_X;
     let z = -20;
+    let x = laneX(1, z);
     expect(freieBahn(x, z, yeti.x, yeti.z)).toBe(false);
     let weg = 0;
     for (let i = 0; i < 400 && Math.hypot(x - yeti.x, z - yeti.z) > 3; i += 1) {
@@ -67,6 +67,7 @@ describe('BroLegends: Dschungel und Wegsuche', () => {
     const h = HINDERNISSE[0]!;
     const q = freierPunkt(h.x, h.z);
     expect(Math.hypot(q.x - h.x, q.z - h.z)).toBeGreaterThan(h.r);
-    expect(freierPunkt(LANE_X + 0.13, 0.27)).toEqual({ x: LANE_X + 0.13, z: 0.27 });
+    const frei = laneX(1, 0.27) + 0.13;
+    expect(freierPunkt(frei, 0.27)).toEqual({ x: frei, z: 0.27 });
   });
 });

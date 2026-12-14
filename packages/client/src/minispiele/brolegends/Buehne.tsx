@@ -54,7 +54,8 @@ function Kamera({ welt, ich }: { welt: WeltRef; ich: number }): null {
     zoomJetzt.current += (zoom.current - zoomJetzt.current) * Math.min(1, dt * 10);
     const hoch = (hochkant ? 30 : 22) * zoomJetzt.current;
     const zurueck = (hochkant ? 15 : 13) * zoomJetzt.current;
-    const x = Math.max(-17, Math.min(17, h.x));
+    // Seitlich folgt sie nur bis kurz vor den Rand: Die Lanes schwingen bis 21,6 m hinaus, dahinter ist Meer.
+    const x = Math.max(-19, Math.min(19, h.x));
     ort.set(x, hoch, h.z - vor * zurueck);
     blick.set(x, 0, h.z + vor * (hochkant ? 5 : 2));
     if (erst.current) {

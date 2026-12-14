@@ -274,7 +274,8 @@ export interface Monster extends Einheit {
 }
 
 /** `harpune` ist der Donnerspeer (der Name blieb, weil der Funk die Arten nach ihrer Stelle zählt), `feuer` der Feuerball. */
-export type GeschossArt = 'ball' | 'pfeil' | 'kugel' | 'zapfen' | 'fisch' | 'lawine' | 'schnee' | 'harpune' | 'haken' | 'feuer';
+/** `frost`: der Frostbolzen der Eistürme (seit 14.12.2026; vorher schossen sie die Kugel der Belagerer). */
+export type GeschossArt = 'ball' | 'pfeil' | 'kugel' | 'zapfen' | 'fisch' | 'lawine' | 'schnee' | 'harpune' | 'haken' | 'feuer' | 'frost';
 
 export interface Geschoss {
   id: number;
@@ -2295,7 +2296,7 @@ function turmSchritt(w: Welt, t: Turm): void {
   // Auf Pinguine tut jeder weitere Schuss mehr weh: Unter dem Turm steht man nicht lange.
   const schaden = istHeld(ziel) ? (TURM.schaden + 10) * (1 + 0.3 * t.folge) : TURM.schaden;
   if (istHeld(ziel)) t.folge = Math.min(4, t.folge + 1);
-  schiesse(w, t, 'kugel', { ziel: ziel.id, tempo: 20, schaden });
+  schiesse(w, t, 'frost', { ziel: ziel.id, tempo: 20, schaden });
   melde(w, E.schuss, t.x, t.z, t.id);
 }
 

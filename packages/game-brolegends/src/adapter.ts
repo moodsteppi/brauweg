@@ -69,8 +69,9 @@ export const brolegends: GameModule<BroLegendsPartie, BroLegendsAktion, BroLegen
    * 4: Keine Champions mehr, Fähigkeiten-Draft mit Elementen, neuer Laden — anderer Funk (14.12.2026).
    * 5: Auslösbare Meisterstücke auf 1 bis 4, Ring der Macht, Element Dunkel — der Funk trägt mehr je Pinguin (14.12.2026).
    * 6: Zähler für die Übersicht auf Tab (Vasallen, Lager, Drachen, verdiente Münzen) je Pinguin im Funk (14.12.2026).
+   * 7: Neue Karte mit schrägen Lanes und Eistürmen (14.12.2026).
    */
-  protocolVersion: 6,
+  protocolVersion: 7,
 
   defaultConfig: () => DEFAULT_REGELN,
 

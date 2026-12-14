@@ -75,9 +75,33 @@ Sterne im Grund — dieselbe Welt wie die goldenen Rahmen im Spind.
   die beiden Lanes auf. Geht ein Mitspieler, spielt ein Bot seinen Pinguin
   weiter; geht der Letzte eines Teams oder der Gastgeber, gewinnt das andere
   Team. Solo zum Ausprobieren: `/probe/brolegends?zu=4`.
-- **Karte:** zwei Lanes links und rechts, dazwischen der Dschungel. Je Lane
-  und Team zwei Türme hintereinander; der innere fällt erst nach dem
-  äußeren, der Nexus erst nach einem inneren. In beiden Achsen spiegelgleich.
+- **Karte** (neu seit 14.12.2026, Tom: „nicht 2 Geraden, sondern so ein
+  bisschen schräg“, `kern/karte.ts`): Die beiden Lanes verlassen die Basis
+  schräg und schwingen in einer flachen S-Kurve über das Feld — jede läuft
+  in der eigenen Hälfte weit außen und in der gegnerischen eng am Dschungel,
+  die andere Lane genau umgekehrt; am Fluss liegen sie 18 m auseinander, an
+  den Basen 16 m. Den Fluss kreuzen sie schräg über Stege, der Fluss selbst
+  zieht als flaches S durch die Drachengrube. Die Karte ist nicht mehr an
+  der Querachse gespiegelt, sondern um die Mitte gedreht (Punktspiegelung):
+  Beide Teams sehen aus ihrer Kamera dieselbe Karte, und alle vier Wege sind
+  gleich lang (110,4 m von Basis zu Basis). 600 Bot-Runden (Saat 7000):
+  302 Siege unten, 297 oben, eine ohne Sieger, Median 11,3 Minuten. Je Lane und Team zwei Türme
+  hintereinander, mitten auf der Lane bei z ±12 und ±32; der innere fällt
+  erst nach dem äußeren, der Nexus erst nach einem inneren. Dschungel,
+  Lager und Büsche sind im alten geraden Grundriss entworfen und mit den
+  Lanes mitgebogen (`biege`), so bleiben Gassen und Kammern eng und kein
+  Fels ragt in den Belag. Neu ist die Bucht außen an der Lane, die eng am
+  Dschungel läuft: ein Busch neben der Lane zwischen zwei Felsen, dahinter
+  ein freier Streifen am Ufer.
+- **Eistürme** (`buehne/Eisturm.tsx`, alles gezeichnet, nichts geladen):
+  bereifter Felssockel mit Schneehaube, Runenband in Teamfarbe und Eisblumen
+  am Boden; darauf eine gedrehte, sechskantige Eissäule mit Adern in
+  Teamfarbe, oben eine Krone aus Eisspitzen um einen leuchtenden Kern,
+  vier kreisende Splitter und eine schwebende Spitze. Beim Schuss pulsieren
+  Kern, Krone und Band, der Turm schießt einen Frostsplitter (Geschossart
+  `frost`) im Bogen vom Kern. Fällt er, fliegen Krone und Splitter weg,
+  übrig bleibt ein abgebrochener, trüber Stumpf. Alle acht Türme zusammen
+  sind zehn Instanznetze (zehn Zeichenaufrufe).
 - **Vasallen** kommen alle 25 s je Lane: drei Nahkämpfer, ein Fernkämpfer,
   mit der Zeit Belagerer. Sie werden zäher, Türme nicht — jede Runde kippt.
 - **Dschungel:** je Seite Robbe (heilt) und Yeti (45 s mehr Schaden), in der
@@ -164,7 +188,8 @@ Sterne im Grund — dieselbe Welt wie die goldenen Rahmen im Spind.
   Reichweite ist. Den Knopf **halten** heißt nachsetzen: Der Pinguin läuft
   dem nächsten Gegner bis 6 m über seine Reichweite hinaus nach.
 - **Kulisse** (`buehne/Kulisse.tsx`, `kern/kartenbild.ts`): gepflasterte
-  Lanes, Stege über den Fluss, Turmsockel, Eisparkett an den Stützpunkten;
+  Lanes, die der S-Kurve folgen, schräge Stege über den Fluss, Laternen,
+  Fässer und Kisten am Lanerand, Eisparkett an den Stützpunkten;
   Meer mit Schaum, Schollen und Eisbergen, wiegende Tannen, pulsierende
   Kristalle, flackernde Laternen, Schneefall.
 - **Kombos** sind Marken, die eine Fähigkeit setzt und eine andere ausnutzt
@@ -251,7 +276,7 @@ bekommt eine andere Bedienung; am Handy ändert sich nichts.
 | Elemente, Vorrat, Angebot, Boni | `…/brolegends/kern/elemente.ts` |
 | Draft, Händler, Siegel | `…/brolegends/Auswahl.tsx`, `…/brolegends/Magie.tsx`, `…/brolegends/Siegel.tsx` |
 | Gemalte Bilder | `…/brolegends/bilder/` (alle 58 der ersten Bestellung da, 14.12.2026), Bestellung in `docs/brolegends-bildbestellung.md`, einbauen mit `werkzeug/brolegends-bilder.sh` |
-| Schaukasten (Draft, Händler, Magie ohne Spiel; `fall=spiel` zeigt das angehaltene Spielbild mit Leiste und Engel-Fenster) | `packages/client/brolegends-schaukasten.html`, `src/proben/brolegends/Schaukasten.tsx` |
+| Schaukasten (Draft, Händler, Magie ohne Spiel; `fall=spiel` zeigt das angehaltene Spielbild mit Leiste und Engel-Fenster, `fall=karte` die ganze Karte von oben, `fall=turm` einen Eisturm aus der Nähe, mit `kaputt=1` gefallen) | `packages/client/brolegends-schaukasten.html`, `src/proben/brolegends/Schaukasten.tsx` |
 | Balance messen | `werkzeug/brolegends-balance.ts` |
 
 ## Wer rechnet

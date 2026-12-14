@@ -14,6 +14,7 @@ import { abstand } from '../kern/karte';
 import { E, type Einheit, RINGFARBEN, type Welt, zustaende, einheit, heldReichweite, istBau, istMauer, ziele } from '../kern/welt';
 import { klang } from '../klang';
 import { TEAMFARBE, type Mausbefehl, type Zielhilfe } from '../zielhilfe';
+import { frostHoehe } from './Eisturm';
 import { zeige } from './sichtbar';
 import { zauberbild } from './zauberbilder';
 
@@ -41,6 +42,8 @@ const GESCHOSS = {
   haken: { farbe: '#ff7a5c', gross: 0.6, hoch: 1.4 },
   // Der Feuerball: eine glühende Kugel, die Flammen zieht die Regie (Zauber.tsx).
   feuer: { farbe: '#ff7a3d', gross: 0.7, hoch: 1.4 },
+  // Der Frostbolzen der Eistürme: ein Eissplitter, der vom Kern im Bogen herabfährt (Höhe: `frostHoehe`).
+  frost: { farbe: '#d8f6ff', gross: 0.42, hoch: 1.3 },
 } as const;
 /** Die Lawine ist eine Reihe rollender Schneebrocken: wo sie quer zur Richtung liegen, wie groß, wie hoch. */
 const LAWINE_BROCKEN = [
@@ -91,10 +94,10 @@ export function Geschosse({ welt }: { welt: WeltRef }): React.JSX.Element {
         });
         continue;
       }
-      stelle.position.set(g.x, k.hoch, g.z);
-      stelle.rotation.set(g.art === 'schnee' ? t * 12 : 0, rich, 0);
-      // Zapfen, Fisch und Schere sind länglich.
-      if (g.art === 'zapfen' || g.art === 'fisch') stelle.scale.set(k.gross * 0.7, k.gross * 0.7, k.gross * 2.6);
+      stelle.position.set(g.x, g.art === 'frost' ? frostHoehe(welt.current, g.team, g.x, g.z) : k.hoch, g.z);
+      stelle.rotation.set(g.art === 'schnee' ? t * 12 : 0, rich, g.art === 'frost' ? t * 9 : 0);
+      // Zapfen, Fisch, Frostbolzen und Schere sind länglich.
+      if (g.art === 'zapfen' || g.art === 'fisch' || g.art === 'frost') stelle.scale.set(k.gross * 0.7, k.gross * 0.7, k.gross * 2.6);
       else if (g.art === 'haken') stelle.scale.set(k.gross * 0.9, k.gross * 0.7, k.gross * 1.7);
       else stelle.scale.setScalar(k.gross);
       stelle.updateMatrix();

@@ -20,7 +20,7 @@ import { sieht } from './blick';
 import { ELEMENT_REIHE, type Element, angebot, elementVon, zaehle } from './elemente';
 import { AKTIV, GEGENSTAENDE, PASSIV, POSTEN, gegenstandNr, kaufPlan, meisterPlaetze } from './laden';
 import { naechsterSchritt } from './pfad';
-import { BRUNNEN, LAGER, type Team, abstand, wegVon } from './karte';
+import { BRUNNEN, LAGER, type Team, abstand, laneX, mitteBei, naechsteLane, wegVon } from './karte';
 import { type Einheit, type Held, type Welt, angreifbar, heldReichweite, istHeld, kaufe, kaufePosten, ladenOffen, lerne, nutze, stellePosten, waehle, weite, wirke, wurfBereit, zufall } from './welt';
 
 export interface Botkopf {
@@ -178,11 +178,19 @@ function laneDruck(w: Welt, h: Held, lane: number): number {
     if (v.team !== h.team) druck += 1 + tief * 4;
     else druck += 0.3;
   }
-  for (const feind of w.helden) if (feind.team !== h.team && !feind.tot && Math.sign(feind.x) === (lane === 0 ? -1 : 1) && Math.abs(feind.x) > 9) druck += 2;
+  // Ein Gegner zählt für die Lane, auf der er steht (die Lanes schwingen — maßgeblich ist der Abstand zur Mitte der Lane).
+  for (const feind of w.helden) {
+    if (feind.team === h.team || feind.tot) continue;
+    const n = naechsteLane(feind.x, feind.z);
+    if (n.lane === lane && n.quer < 8) druck += 2;
+  }
   return druck;
 }
 
-/** Wo sich der Bot auf seiner Lane hinstellt: kurz hinter dem vordersten eigenen Vasallen, sonst am vordersten eigenen Turm. */
+/**
+ * Wo sich der Bot auf seiner Lane hinstellt: kurz hinter dem vordersten eigenen Vasallen, sonst am vordersten eigenen
+ * Turm — immer auf der Mitte der Lane, auch wo sie schräg läuft.
+ */
 function lanePlatz(w: Welt, h: Held, lane: number): { x: number; z: number } {
   const vor = h.team === 0 ? 1 : -1;
   let best: Einheit | null = null;
@@ -190,9 +198,15 @@ function lanePlatz(w: Welt, h: Held, lane: number): { x: number; z: number } {
     if (v.team !== h.team || v.lane !== lane) continue;
     if (!best || v.z * vor > best.z * vor) best = v;
   }
-  if (best) return { x: best.x, z: best.z - vor * 2.5 };
+  if (best) {
+    const z = best.z - vor * 2.5;
+    return { x: laneX(lane, z), z };
+  }
   const tuerme = w.tuerme.filter((t) => t.team === h.team && t.lane === lane && !t.tot).sort((a, b) => b.z * vor - a.z * vor);
-  if (tuerme[0]) return { x: tuerme[0].x, z: tuerme[0].z - vor * 2 };
+  if (tuerme[0]) {
+    const z = tuerme[0].z - vor * 2;
+    return { x: laneX(lane, z), z };
+  }
   const weg = wegVon(h.team as Team, lane);
   return { x: weg[0]!.x, z: weg[0]!.z };
 }
@@ -358,8 +372,9 @@ export function botSchritt(w: Welt, h: Held, k: Botkopf, dt: number): void {
   const feind = feinde.filter((x) => !x.tot && sieht(w, h.team, x)).sort((a, b) => abstand(h.x, h.z, a.x, a.z) - abstand(h.x, h.z, b.x, b.z))[0] ?? feinde[0]!;
   const feindD = feind.tot || !sieht(w, h.team, feind) ? Infinity : abstand(h.x, h.z, feind.x, feind.z);
   botNutze(w, h, feindD, anteil);
-  // Wachposten stellen: vor den eigenen Türmen, wo noch keiner des Teams steht — am Rand zum Dschungel.
-  if (h.posten > 0 && Math.abs(h.z) < 16 && !w.posten.some((p) => p.team === h.team && abstand(p.x, p.z, h.x, h.z) < 18)) stellePosten(w, h, h.x * 0.6, h.z);
+  // Wachposten stellen: vor den eigenen Türmen, wo noch keiner des Teams steht — am Rand zum Dschungel, also ein
+  // Stück zur Mitte zwischen den Lanes hin.
+  if (h.posten > 0 && Math.abs(h.z) < 16 && !w.posten.some((p) => p.team === h.team && abstand(p.x, p.z, h.x, h.z) < 18)) stellePosten(w, h, h.x + (mitteBei(h.z) - h.x) * 0.4, h.z);
   const brunnen = BRUNNEN[h.team as Team];
 
   // 1. Rückzug
@@ -375,10 +390,12 @@ export function botSchritt(w: Welt, h: Held, k: Botkopf, dt: number): void {
     }
   }
 
-  // 2. Nicht allein unter dem Turm
+  // 2. Nicht allein unter dem Turm: zurück, auf der Lane die Lane entlang.
   if (turmGefahr(w, h, h.x, h.z)) {
     const vor = h.team === 0 ? 1 : -1;
-    laufe(h, h.x, h.z - vor * 6);
+    const z = h.z - vor * 6;
+    const n = naechsteLane(h.x, h.z);
+    laufe(h, n.quer < 6 ? laneX(n.lane, z) : h.x, z);
     return;
   }
 
@@ -414,7 +431,8 @@ export function botSchritt(w: Welt, h: Held, k: Botkopf, dt: number): void {
     const b = laneDruck(w, h, 1);
     // Zu zweit teilt man sich auf: Der Bot nimmt die Lane, auf der sein Partner nicht steht (zwei Bots: fest nach Sitz).
     const partner = w.helden.find((x) => x.team === h.team && x !== h);
-    const geteilt = !partner ? -1 : partner.bot ? (h.sitz < partner.sitz ? 0 : 1) : partner.tot || Math.abs(partner.x) < 9 ? -1 : partner.x < 0 ? 1 : 0;
+    const beiPartner = partner ? naechsteLane(partner.x, partner.z) : null;
+    const geteilt = !partner ? -1 : partner.bot ? (h.sitz < partner.sitz ? 0 : 1) : partner.tot || !beiPartner || beiPartner.quer > 8 ? -1 : 1 - beiPartner.lane;
     const neu = geteilt >= 0 ? geteilt : a > b + 1.5 ? 0 : b > a + 1.5 ? 1 : k.lane;
     if (neu !== k.lane) k.lager = -1;
     k.lane = neu;
