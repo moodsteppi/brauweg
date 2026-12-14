@@ -1,8 +1,8 @@
-# BroLegends: Bildbestellung (58 + 10 + 8 Bilder)
+# BroLegends: Bildbestellung (58 + 10 + 8 + 6 Bilder)
 
-Stand 14.12.2026: Die ersten 58 sind geliefert und eingebaut. Offen sind die
-beiden Nachbestellungen unten: zehn Fähigkeiten, dann acht Bilder für die
-dunkle Magie, den Ring der Macht und die Steinform. Tom generiert die Bilder selbst (Cursor, z. B. mit Grok),
+Stand 14.12.2026, nachmittags: 76 sind geliefert und eingebaut (die ersten 58
+und beide Nachbestellungen). Offen ist nur Bildbestellung 3 ganz unten: sechs
+große Bilder für Start, Laden und Ende. Tom generiert die Bilder selbst (Cursor, z. B. mit Grok),
 Claude baut sie ein. Bis ein Bild da ist, zeigt das Spiel an seiner Stelle
 das SVG-Zeichen aus `Zeichen.tsx`. Es kann also in beliebiger Reihenfolge und
 in Teilen geliefert werden.
@@ -196,3 +196,28 @@ vier Fähigkeiten, dazu der Ring der Macht als Meisterstück und die Zustände
 | `gegenstaende/ring.png` | Ring der Macht | Fantasy item icon: a plain heavy golden ring floating above a dark stone, faint glowing violet runes on its inner side, ominous black smoke curling around it, gold violet and black palette, painted game item icon in the style of League of Legends, bold centered silhouette, dramatic rim light, dark vignette background, no text, no frame |
 | `zustaende/unsichtbar.png` | Unsichtbar | Small round status effect emblem: a faint translucent penguin outline fading into violet mist, simple bold shape readable at tiny size, painted game status icon in the style of League of Legends, plain very dark navy background outside the circle, no text, no frame |
 | `zustaende/steinform.png` | Steinform (Felsenpanzer ausgelöst) | Small round status effect emblem: a penguin silhouette encased in a rough cracked shell of brown stone plates, warm amber glow in the cracks, simple bold shape readable at tiny size, painted game status icon in the style of League of Legends, plain very dark navy background outside the circle, no text, no frame |
+
+## Bildbestellung 3 (14.12.2026): Startbild, Ladebild, Sieg und Niederlage — Ordner `kunst/`
+
+Toms elfte Runde: ein schöneres Startbild, ein Ladebild und ein Endbild. Das
+Spiel malt bis dahin selbst eine Nacht über dem Eis mit Nordlicht und zwei
+Eistürmen (`Bildschirme.tsx`). Diese Bilder sind **nicht quadratisch**: Das
+Einbau-Skript behält bei `kunst/` das Seitenverhältnis und verkleinert nur auf
+1600 Pixel an der längsten Seite.
+
+Stil wie oben (gemalt, League-of-Legends-Splash-Art, freche Pinguine in einer
+magischen Eiswelt, kein Text, keine Buchstaben, kein Rahmen), aber als großes
+Szenenbild. **Wichtig für den Schnitt:** Das Spiel legt oben (Startbild: in
+der Mitte) den goldenen Schriftzug und unten die Knöpfe darüber. Das Motiv
+gehört deshalb in die Mitte bis obere Mitte, der untere Rand darf ruhig
+dunkel und ruhig sein. Hochkant 9:16 (1080 × 1920), quer 16:9 (1920 × 1080).
+
+| Datei | Was | Prompt |
+| --- | --- | --- |
+| `kunst/titel-hoch.png` | Startbild, Handy | Epic fantasy splash art, vertical 9:16: two heroic cute penguins facing each other across a frozen river in a magical ice arena at night, one glowing with blue team light on the left, one with red team light on the right, each in front of a towering crystal ice tower with a glowing core in its team color, green and violet aurora in a starry sky, snowy mountains, sparkling ice, painted game key art in the style of League of Legends splash art, dramatic rim light, rich colors, the lower third calm and dark, no text, no letters, no logo, no frame |
+| `kunst/titel-quer.png` | Startbild, Rechner | Same scene as wide 16:9 key art: two heroic cute penguins facing each other across a frozen river in a magical ice arena at night, blue team on the left and red team on the right, each in front of a towering crystal ice tower with a glowing team-colored core, aurora in a starry sky, snowy mountains, painted game key art in the style of League of Legends splash art, the left half a bit calmer for a title, no text, no letters, no logo, no frame |
+| `kunst/laden-hoch.png` | Ladebild, Handy | Fantasy loading screen art, vertical 9:16: a small brave penguin mage standing on an ice cliff, holding up a staff while six glowing element orbs circle around it (ice blue, fire orange, lightning yellow-violet, nature green, earth brown, shadow violet), a vast frozen battle arena with crystal towers far below, aurora and stars, painted in the style of League of Legends splash art, the lower third dark and calm, no text, no letters, no frame |
+| `kunst/laden-quer.png` | Ladebild, Rechner | The same loading scene as wide 16:9 art: a small brave penguin mage on an ice cliff with six glowing element orbs circling it, a vast frozen battle arena with crystal ice towers below, aurora and stars, painted in the style of League of Legends splash art, the lower third dark and calm, no text, no letters, no frame |
+| `kunst/sieg.png` | Endbild, Sieg | Wide 16:9 victory banner art: a triumphant cute penguin hero standing on top of a shattered enemy crystal nexus, raising a glowing golden trophy, golden light rays and sparkles, cheering penguin minions around, warm gold and ice blue palette, painted in the style of League of Legends splash art, subject in the upper middle, no text, no letters, no frame |
+| `kunst/niederlage.png` | Endbild, Niederlage | Wide 16:9 defeat banner art, funny not sad: a grumpy cute penguin hero sitting in the snow next to a cracked toppled ice tower, a little snow cloud raining flakes on its head, cold blue and violet palette, soft moonlight, painted in the style of League of Legends splash art, subject in the upper middle, no text, no letters, no frame |
+

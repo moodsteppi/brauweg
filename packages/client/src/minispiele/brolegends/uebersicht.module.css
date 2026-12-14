@@ -525,6 +525,12 @@
     order: -2;
   }
 }
+/* Schmale Handys: die Fähigkeitenkarten untereinander, sonst wird der Text zu eng. */
+@media (max-width: 480px) {
+  .faehigkeiten {
+    grid-template-columns: 1fr;
+  }
+}
 /* Am Rechner steht der Draft etwas kleiner, damit beide Seiten darüber sichtbar bleiben. */
 @media (min-width: 761px) and (min-height: 561px) {
   .draft > div {
