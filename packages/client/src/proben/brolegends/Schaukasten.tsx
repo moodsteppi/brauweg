@@ -10,6 +10,7 @@
  *
  *   fall    draft (Vorgabe) · ult · haendler · ring · tab · spiel · lauf
  *           tab: die Übersicht auf Tab, mit freiem Ult-Platz (Draft unten) und Zahlen für den Vergleich
+ *           start: das Startbild (Menü) · laden: das Ladebild · ende / niederlage: das Endbild mit allen Zahlen
  *           ring: Händler mit vier Meisterstücken in der Tasche, der Ring der Macht gewählt (neunte Runde)
  *           spiel: das Spielbild mit der Leiste 1 bis 4 und dem Engel-Fenster (mit 3D-Bühne)
  *           lauf: zwei Dunkel-Bots kämpfen in der Mitte, mit vollen Meisterstücken — zum Ansehen der Effekte
@@ -25,6 +26,8 @@ import '../../styles.css';
 import { Auswahl } from '../../minispiele/brolegends/Auswahl';
 import { Haendler } from '../../minispiele/brolegends/Magie';
 import { Uebersicht } from '../../minispiele/brolegends/Uebersicht';
+import { Endbild, Ladebild } from '../../minispiele/brolegends/Bildschirme';
+import { BroLegends } from '../../screens/BroLegends';
 import { Spielbild, type Steuerung } from '../../minispiele/brolegends/Spielbild';
 import stil from '../../minispiele/brolegends/brolegends.module.css';
 import { gegenstandNr } from '../../minispiele/brolegends/kern/laden';
@@ -101,6 +104,7 @@ if (fall === 'draft' || fall === 'ult') {
   b.tasche = [...['ring', 'engel', 'sturmstiefel', 'lebenskristall', 'sanduhr'].map(gegenstandNr), -1];
   // Zwei Türme des Gegners liegen schon.
   w.tuerme.filter((t) => t.team === 1).slice(0, 2).forEach((t) => (t.tot = true));
+  w.zeit = 754;
 }
 
 /** Das echte Spielbild, angehalten: Die Steuerung tut nichts, die Welt steht. */
@@ -125,9 +129,12 @@ function Spiel(): React.JSX.Element {
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     {fall === 'spiel' || fall === 'lauf' ? <Spiel /> : null}
-    <div hidden={fall === 'spiel' || fall === 'lauf'} className={stil.spiel} data-rechner={breit ? '' : undefined} style={{ background: 'radial-gradient(circle at 50% 35%, #3b7fae, #16324f 70%, #0b1a2b)' }}>
+    {fall === 'start' ? <BroLegends onBack={nichts} /> : null}
+    <div hidden={fall === 'spiel' || fall === 'lauf' || fall === 'start'} className={stil.spiel} data-rechner={breit ? '' : undefined} style={{ background: 'radial-gradient(circle at 50% 35%, #3b7fae, #16324f 70%, #0b1a2b)' }}>
       {(fall === 'draft' || fall === 'ult') && <Auswahl held={h} saat={w.saat} platz={fall === 'ult' ? 3 : 2} breit={breit} onWaehle={nichts} onSpaeter={nichts} />}
       {(fall === 'haendler' || fall === 'ring') && <Haendler held={h} offen breit={breit} onKaufe={nichts} onVerkaufe={nichts} onPosten={nichts} onZu={nichts} />}
+      {fall === 'laden' && <Ladebild geladen={false} zeile="Gegen Bot" />}
+      {(fall === 'ende' || fall === 'niederlage') && <Endbild welt={w} ich={0} sieg={fall === 'ende'} grund={fall === 'ende' ? 'Nexus zerstört' : '7 Kills erreicht'} kills={fall === 'ende' ? [3, 1] : [4, 7]} onNochmal={nichts} onZurueck={nichts} />}
       {fall === 'tab' && <Uebersicht welt={w} ich={h} breit={breit} gehalten={breit} draftPlatz={3} lernbar={(p) => p < 3 && h.rang[p]! < 5} onWaehle={nichts} onLerne={nichts} onZu={nichts} />}
     </div>
   </StrictMode>,

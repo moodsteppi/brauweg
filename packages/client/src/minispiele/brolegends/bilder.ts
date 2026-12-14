@@ -13,5 +13,13 @@ export function bildUrl(gruppe: Bildgruppe, name: string): string | null {
   return DATEIEN[`./bilder/${gruppe}/${name}.webp`] ?? null;
 }
 
+/**
+ * Die großen Bilder für Start, Laden und Ende (Bildbestellung 3, 14.12.2026), etwa `titel-hoch` oder `sieg`.
+ * Sie liegen unter `bilder/kunst/` und sind nicht quadratisch; bis sie da sind, malt `Bildschirme.tsx` selbst.
+ */
+export function kunstUrl(name: string): string | null {
+  return DATEIEN[`./bilder/kunst/${name}.webp`] ?? null;
+}
+
 /** Wie viele Bilder schon da sind — für die Bildbestellung und den Test. */
 export const bilderDa = (): number => Object.keys(DATEIEN).length;
