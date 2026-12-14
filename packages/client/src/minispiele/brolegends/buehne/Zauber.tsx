@@ -271,6 +271,58 @@ export function Zauber({ welt, ich }: { welt: WeltRef; ich: number }): null {
             schwall('stern', 6, e.x, 1, e.z, [1, 3], [1, 4], [0.3, 0.6], { f0: F.gold, g0: 0.6, g1: 0.1 });
           }
           break;
+        case E.zug: {
+          // Felshaken: Die Kette spannt sich vom alten Platz bis zum Fels, Funken und Steinsplitter am Haken.
+          const vor = helden.current.get(heldId(e.a));
+          if (vor) {
+            const lang = Math.hypot(e.x - vor.x, e.z - vor.z);
+            for (let d = 0; d < lang; d += 0.7) {
+              const k = d / Math.max(lang, 0.1);
+              teilchen('weich', { x: vor.x + (e.x - vor.x) * k, y: 1.3, z: vor.z + (e.z - vor.z) * k, leben: 0.25, g0: 0.5, g1: 0.15, f0: F.staub, f1: F.braun, deck: 0.8 });
+            }
+          }
+          zeichen('stossring', { x: e.x, z: e.z, r0: 0.4, r1: 2.6, dauer: 0.35, farbe: F.bernstein, stoss: true });
+          schwall('splitter', 12, e.x, 1.2, e.z, [2, 6], [1, 5], [0.4, 0.8], { g0: 0.6, g1: 0.3, fall: 15, drehV: 9, boden: true });
+          schwall('stern', 8, e.x, 1.3, e.z, [1, 4], [1, 4], [0.2, 0.4], { f0: F.hellgold, f1: F.bernstein, g0: 0.6, g1: 0.1, fall: 9 });
+          break;
+        }
+        case E.sturm: {
+          // Wirbelsturm: Er reißt auf — alles in der Mitte fliegt hoch, Blitze zucken aus dem Trichter.
+          const r = e.a;
+          zeichen('strudel', { x: e.x, z: e.z, r0: r * 1.6, r1: 0.4, dauer: 0.5, farbe: F.staub, drehV: 18, deck: 0.9 });
+          zeichen('stossring', { x: e.x, z: e.z, r0: 0.5, r1: r * 1.5, dauer: 0.45, farbe: F.gelb, stoss: true });
+          schwall('rauch', 22, e.x, 0.6, e.z, [2, 7], [3, 9], [0.5, 0.9], { f0: F.staub, g0: 1, g1: 2.6, bremse: 2, deck: 0.8 });
+          schwall('splitter', 16, e.x, 1, e.z, [2, 6], [6, 12], [0.6, 1.1], { g0: 0.6, g1: 0.3, fall: 14, drehV: 12, boden: true });
+          for (let k = 0; k < 4; k += 1) {
+            const [px, pz] = inScheibe(e.x, e.z, r);
+            blitzschlag({ x0: e.x, y0: 7, z0: e.z, x1: px, y1: 0.3, z1: pz, dauer: zw(0.2, 0.35), farbe: k % 2 === 0 ? F.gelb : F.violett, dick: 0.12, zittern: 0.7, glieder: 6 });
+          }
+          const werfer = w.helden[e.b];
+          if (werfer) {
+            const hoch = (x: Einheit): void => {
+              if (!x.tot && x.team !== werfer.team && Math.hypot(x.x - e.x, x.z - e.z) <= r + x.r) wirfHoch(x.id, jetzt);
+            };
+            w.helden.forEach(hoch);
+            w.vasallen.forEach(hoch);
+            w.monster.forEach(hoch);
+          }
+          erschuettere(0.5);
+          break;
+        }
+        case E.zuenden: {
+          // Entzünden: Ein Funke springt vom Werfer, am Ziel schlägt die Flamme hoch.
+          const von = w.helden[e.a];
+          if (von) {
+            for (let k = 0; k < 6; k += 1) {
+              const t = 0.16 + k * 0.025;
+              teilchen('weich', { x: von.x, y: 1.6, z: von.z, vx: (e.x - von.x) / t, vz: (e.z - von.z) / t, vy: -0.4 / t, leben: t, g0: 0.5, g1: 0.2, f0: F.hellgold, f1: F.feuer });
+            }
+          }
+          zeichen('glutkreis', { x: e.x, z: e.z, r0: 0.4, r1: 1.8, dauer: 0.6, farbe: F.glut, stoss: true });
+          schwall('weich', 16, e.x, 0.6, e.z, [0.5, 2], [4, 8], [0.4, 0.8], { f0: F.hellgold, f1: F.feuer, g0: 0.7, g1: 0.05 });
+          schwall('rauch', 8, e.x, 1.2, e.z, [0.5, 1.5], [1, 3], [0.5, 0.9], { f0: F.russ, g0: 0.6, g1: 1.4, bremse: 2, deck: 0.6 });
+          break;
+        }
         case E.beben: {
           // Stampfer: Die Erde reißt auf, eine Staubwand läuft nach außen — und wen es erwischt, der hebt ab.
           const r = e.a;

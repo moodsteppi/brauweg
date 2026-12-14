@@ -176,14 +176,14 @@ describe('BroLegends: Funk', () => {
       }
     };
     runde(0.5);
-    // Der Gast wählt im Draft den Schneeball und läuft drei Sekunden nach unten (auf den Gegner zu).
-    expect(angebot(host.saat, 1, 0, host.helden[1].kit)).toContain('schneeball');
-    gast.waehle(0, 'schneeball');
+    // Der Gast wählt im Draft den Feuerball und läuft drei Sekunden nach unten (auf den Gegner zu).
+    expect(angebot(host.saat, 1, 0, host.helden[1].kit)).toContain('feuerball');
+    gast.waehle(0, 'feuerball');
     gastWelt.helden[1].eingabe.bz = -1;
     runde(3);
     expect(host.helden[1].rang[0]).toBe(1);
     expect(gastWelt.helden[1].rang[0]).toBe(1);
-    expect(gastWelt.helden[1].kit[0]).toBe('schneeball');
+    expect(gastWelt.helden[1].kit[0]).toBe('feuerball');
     // Vor der Basis liegt ein Felsbrocken: Weiter als bis dorthin kommt er geradeaus nicht.
     expect(gastWelt.helden[1].z).toBeLessThan(45);
     expect(Math.abs(host.helden[1].z - gastWelt.helden[1].z)).toBeLessThan(1.5);

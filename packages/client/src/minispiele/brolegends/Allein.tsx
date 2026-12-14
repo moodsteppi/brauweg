@@ -50,7 +50,7 @@ export function Regeln(): React.JSX.Element {
         <span>
           <Zeichen name="hoch" farbe="#ffe27a" />
         </span>
-        <span>Vasallen und Monster geben Erfahrung und Münzen. Jede Stufe bringt einen Punkt. Der erste Punkt auf einen freien Platz öffnet die Auswahl: drei Fähigkeiten aus verschiedenen Elementen. Gleiche Elemente verstärken sich — ab 2 ein Bonus, mit 3 und 4 die starken.</span>
+        <span>Vasallen und Monster geben Erfahrung und Münzen. Jede Stufe bringt einen Punkt. Der erste Punkt auf einen freien Platz öffnet die Auswahl: drei Fähigkeiten aus verschiedenen Elementen. Gleiche Elemente verstärken sich — ab 2 ein Bonus, mit 3 und 4 die starken. Meisterstücke mit Element zählen wie eine Fähigkeit mit.</span>
       </li>
       <li>
         <span>

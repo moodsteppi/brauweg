@@ -47,7 +47,7 @@ const EREIGNISSE_JE_FUNK = 8;
 const TYPEN: readonly VasallTyp[] = ['nah', 'fern', 'belagerer'];
 // Neue Arten immer hinten anhängen: Die Stelle in der Liste ist die Zahl im Funk.
 const GESCHOSSARTEN: readonly GeschossArt[] = ['ball', 'pfeil', 'kugel', 'zapfen', 'fisch', 'lawine', 'schnee', 'harpune', 'haken', 'feuer'];
-const FELDARTEN: readonly FeldArt[] = ['feuer', 'brocken', 'anker', 'wirbel', 'strudel'];
+const FELDARTEN: readonly FeldArt[] = ['feuer', 'brocken', 'anker', 'wirbel', 'strudel', 'sturm'];
 
 const r1 = (v: number): number => Math.round(v * 10) / 10;
 const r2 = (v: number): number => Math.round(v * 100) / 100;
@@ -399,8 +399,8 @@ export function spiegelSchritt(w: Welt, s: Spiegel, ich: number, dt: number): vo
   const h = w.helden[ich]!;
   h.bewegt = false;
   if (h.tot) return;
-  // Der Mahlstrom des Gegners zieht zur Mitte — auch Betäubte. Beim Gastgeber tut das der Kern (felderSchritt).
-  for (const f of w.felder) if (f.art === 'strudel' && f.team !== h.team) strudelZug(w, f, h, dt, true);
+  // Treibsand und Wirbelsturm des Gegners ziehen zur Mitte — auch Betäubte. Beim Gastgeber tut das der Kern (felderSchritt).
+  for (const f of w.felder) if ((f.art === 'strudel' || f.art === 'sturm') && f.team !== h.team) strudelZug(w, f, h, dt, true);
   // Betäubt oder vom Engel aufgefangen: Er steht (liegt) still.
   if (h.betaeubt > 0 || h.engelUhr > 0) return;
   if (h.rutschUhr > 0) {
@@ -589,8 +589,8 @@ export class Gast {
         loese(w, h, true);
         continue;
       }
-      // Zurück ins Eisloch, Flammen- oder Blitzsprung: Der Ort des Gastgebers gilt (meist ist dieses Gerät schon dort).
-      if ((neu.art === E.versetzt || neu.art === E.sprung) && neu.a === this.ich) {
+      // Zurück ins Eisloch, Flammen- oder Blitzsprung, Felshaken: Der Ort des Gastgebers gilt (meist ist dieses Gerät schon dort).
+      if ((neu.art === E.versetzt || neu.art === E.sprung || neu.art === E.zug) && neu.a === this.ich) {
         h.x = neu.x;
         h.z = neu.z;
       }

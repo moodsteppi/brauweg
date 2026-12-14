@@ -363,6 +363,16 @@
   font-size: 11px;
   padding-right: 5px;
 }
+/* Der Stein: Ein Meisterstück aus der Tasche zählt für dieses Element mit. */
+.stein {
+  width: 7px;
+  height: 7px;
+  margin-left: 1px;
+  transform: rotate(45deg);
+  border-radius: 1px;
+  background: linear-gradient(135deg, #fff, var(--farbe));
+  box-shadow: 0 0 5px var(--farbe);
+}
 
 /* Quer: drei Karten nebeneinander, das Bild groß oben. */
 @media (orientation: landscape) {

@@ -9,7 +9,7 @@
  */
 
 import { PLATZ_NAMEN, PLATZ_TASTE, PLATZ_ULT, beschreibe, faehigkeitPer, reichweiteWort } from './kern/faehigkeiten';
-import { ELEMENTE, ELEMENT_REIHE, type Element, STUFEN, angebot, bonusText, elementVon, elementZeichen, vorschau, zaehle } from './kern/elemente';
+import { ELEMENTE, ELEMENT_REIHE, type Element, STUFEN, angebot, bonusText, elementVon, elementZeichen, taschenElemente, vorschau, zaehle } from './kern/elemente';
 import type { Held } from './kern/welt';
 import { Siegel } from './Siegel';
 import { Zustandsmarke } from './Zustandsmarke';
@@ -34,17 +34,28 @@ function Kitleiste({ kit, platz }: { kit: readonly string[]; platz: number }): R
   );
 }
 
-/** Die Elemente, die das Kit schon hat, mit Anzahl. */
-export function Elementzaehler({ kit, klein }: { kit: readonly string[]; klein?: boolean }): React.JSX.Element | null {
-  const z = zaehle(kit);
+/**
+ * Die Elemente, die das Kit schon hat, mit Anzahl. Zählt ein Meisterstück aus der Tasche mit, steht ein kleiner
+ * Stein neben der Zahl.
+ */
+export function Elementzaehler({ kit, tasche = [], klein }: { kit: readonly string[]; tasche?: readonly number[]; klein?: boolean }): React.JSX.Element | null {
+  const z = zaehle(kit, tasche);
+  const steine = taschenElemente(tasche);
   const da = ELEMENT_REIHE.filter((e) => z[e] > 0);
   if (da.length === 0) return null;
   return (
     <span className={stil.zaehler} data-klein={klein ? '' : undefined}>
       {da.map((e) => (
-        <span key={e} className={stil.zaehlchip} data-aktiv={z[e] >= 2 ? '' : undefined} style={{ '--farbe': ELEMENTE[e].farbe } as React.CSSProperties} title={`${ELEMENTE[e].name}: ${z[e]}${z[e] >= 2 ? ` — ${bonusText(e, z[e])}` : ''}`}>
+        <span
+          key={e}
+          className={stil.zaehlchip}
+          data-aktiv={z[e] >= 2 ? '' : undefined}
+          style={{ '--farbe': ELEMENTE[e].farbe } as React.CSSProperties}
+          title={`${ELEMENTE[e].name}: ${z[e]}${steine.includes(e) ? ', eins davon ein Meisterstück' : ''}${z[e] >= 2 ? ` — ${bonusText(e, z[e])}` : ''}`}
+        >
           <Siegel gruppe="elemente" name={e} zeichen={elementZeichen(e)} farbe={ELEMENTE[e].farbe} groesse={klein ? 18 : 22} />
           <b>{z[e]}</b>
+          {steine.includes(e) && <i className={stil.stein} aria-label="mit Meisterstück" />}
         </span>
       ))}
     </span>
@@ -95,14 +106,14 @@ export function Auswahl({ held, saat, platz, breit, onWaehle, onSpaeter }: Auswa
         <header className={stil.kopf}>
           <div>
             <h2>{ult ? 'Wähle deine Ult' : `Neue Magie auf ${PLATZ_TASTE[platz]}`}</h2>
-            <p>Gleiche Elemente verstärken sich: ab 2 ein Bonus, mit 3 und 4 die starken.</p>
+            <p>Gleiche Elemente verstärken sich: ab 2 ein Bonus, mit 3 und 4 die starken. Meisterstücke mit Element zählen mit.</p>
           </div>
           <Kitleiste kit={held.kit} platz={platz} />
         </header>
         <div className={stil.karten}>
           {liste.map((id, i) => {
             const f = faehigkeitPer(id);
-            const v = vorschau(held.kit, platz, id);
+            const v = vorschau(held.kit, platz, id, held.tasche);
             if (!f || !v) return null;
             const el = ELEMENTE[v.element];
             const text = v.nachher >= 2 ? bonusText(v.element, v.nachher) : `Ab 2 ${el.name}: ${bonusText(v.element, 2)}`;
@@ -147,7 +158,7 @@ export function Auswahl({ held, saat, platz, breit, onWaehle, onSpaeter }: Auswa
           })}
         </div>
         <footer className={stil.fuss}>
-          <Elementzaehler kit={held.kit} />
+          <Elementzaehler kit={held.kit} tasche={held.tasche} />
           <span className={stil.hinweis}>{breit ? '1 · 2 · 3 wählen · Esc später' : 'Das Spiel läuft weiter.'}</span>
           <button type="button" className={stil.spaeter} onClick={onSpaeter}>
             Später wählen

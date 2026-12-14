@@ -70,7 +70,9 @@ const SCHILD_DAUER = 4;
 /** Galopp: so viel schneller läuft die Giraffe, solange er wirkt. */
 export const EILE_FAKTOR = 1.4;
 /** Mahlstrom: so schnell zieht er zur Mitte (m/s) — langsamer als ein Verlangsamter läuft, heraus kommt man also. */
-const STRUDEL_ZUG = 2.0;
+export const STRUDEL_ZUG = 2.0;
+/** Wirbelsturm: so lange zieht er, so schnell (m/s) — da kommt keiner heraus —, und so nah an der Mitte schleudert er hoch. */
+export const STURM = { dauer: 1.2, zug: 7, mitte: 2.6 } as const;
 /** Halsschwung: Der Bogen nach vorn ist gut ein Drittel des Kreises (Kosinus des halben Winkels). */
 const SCHWUNG_COS = Math.cos((65 * Math.PI) / 180);
 /** Zustände: so viel weniger teilt ein Schwacher aus, so viel mehr steckt ein Verwundbarer ein. */
@@ -273,7 +275,7 @@ export interface Geschoss {
   getroffen: number[];
 }
 
-export type FeldArt = 'feuer' | 'brocken' | 'anker' | 'wirbel' | 'strudel';
+export type FeldArt = 'feuer' | 'brocken' | 'anker' | 'wirbel' | 'strudel' | 'sturm';
 
 /**
  * Eine Eiswand: steht wie ein Bau im Weg, hat Leben und lässt sich kaputt schlagen. Eine Strecke um die Mitte,
@@ -346,6 +348,12 @@ export const E = {
   engel: 25,
   /** Draft: eine Fähigkeit gewählt (a = Sitz, b = Nummer der Fähigkeit). */
   wahl: 26,
+  /** Felshaken: Der Werfer wird an den Fels gezogen (x, z = Ankunft, a = Sitz). Wie bei `versetzt` gilt dieser Ort. */
+  zug: 27,
+  /** Wirbelsturm: Er schleudert hoch (a = Radius, b = Sitz des Werfers). */
+  sturm: 28,
+  /** Entzünden: Ein Gegner fängt Feuer (x, z = Ziel, a = Sitz des Werfers). */
+  zuenden: 29,
 } as const;
 
 export interface Ereignis {
@@ -579,10 +587,10 @@ export function angreifbar(w: Welt, e: Einheit): boolean {
 }
 
 /** Was Tasche (kern/laden.ts) und Element-Boni (kern/elemente.ts) zusammen bringen. */
-export const heldWerte = (h: Pick<Held, 'tasche' | 'kit'>): Werte => taschenWerte(h.tasche, elementWerte(h.kit));
+export const heldWerte = (h: Pick<Held, 'tasche' | 'kit'>): Werte => taschenWerte(h.tasche, elementWerte(h.kit, h.tasche));
 
-/** Wie viele Fähigkeiten eines Elements der Pinguin hat (0–4) — daran hängen die Element-Boni. */
-export const anzahl = (h: Pick<Held, 'kit'>, e: keyof typeof BONUS): number => Math.min(4, zaehle(h.kit)[e]);
+/** Wie viele eines Elements der Pinguin hat (0–4): Fähigkeiten und je ein Meisterstück — daran hängen die Element-Boni. */
+export const anzahl = (h: Pick<Held, 'kit' | 'tasche'>, e: keyof typeof BONUS): number => zaehle(h.kit, h.tasche)[e];
 
 export function heldSchaden(h: Held): number {
   let s = PINGUIN.schaden + PINGUIN.schadenJeStufe * (h.stufe - 1) + heldWerte(h).angriff;
@@ -931,6 +939,16 @@ export function schade(w: Welt, e: Einheit, roh: number, quelle: number, art: Sc
  * Was ein Fähigkeitstreffer außer dem Schaden noch tut — die Element-Boni des Werfers (kern/elemente.ts) und das
  * Frostzepter: Eis unterkühlt (langsamer), Feuer ab 3 zündet ein Nachbrennen von einem Viertel des Treffers über 5 s.
  */
+/** Ein Brand: `dps` Schaden je Sekunde, `dauer` s lang. Ein schwächerer Brand ersetzt keinen stärkeren. */
+function zuende(e: Einheit, dps: number, dauer: number, quelle: number): void {
+  if (e.brandUhr <= 0 || dps >= e.brand) {
+    e.brand = dps;
+    e.brandQuelle = quelle;
+  }
+  e.brandUhr = Math.max(e.brandUhr, dauer);
+  e.brennt = Math.max(e.brennt, e.brandUhr);
+}
+
 function faehigkeitsFolgen(h: Held, e: Einheit, betrag: number): void {
   if (e.tot || istBau(e) || istMauer(e) || istPosten(e)) return;
   const kalt = kaltVon(h);
@@ -938,15 +956,7 @@ function faehigkeitsFolgen(h: Held, e: Einheit, betrag: number): void {
     e.kalt = e.kaltUhr > 0 ? Math.max(e.kalt, kalt) : kalt;
     e.kaltUhr = Math.max(e.kaltUhr, BONUS.eis.kaltDauer, PASSIV.eiseshauch.dauer);
   }
-  if (anzahl(h, 'feuer') >= BONUS.feuer.nachbrennenAb) {
-    const dps = (betrag * BONUS.feuer.brandAnteil) / BONUS.feuer.brandDauer;
-    if (e.brandUhr <= 0 || dps >= e.brand) {
-      e.brand = dps;
-      e.brandQuelle = h.id;
-    }
-    e.brandUhr = BONUS.feuer.brandDauer;
-    e.brennt = Math.max(e.brennt, BONUS.feuer.brandDauer);
-  }
+  if (anzahl(h, 'feuer') >= BONUS.feuer.nachbrennenAb) zuende(e, (betrag * BONUS.feuer.brandAnteil) / BONUS.feuer.brandDauer, BONUS.feuer.brandDauer, h.id);
 }
 
 /** Urinstinkt (Tier bei 4): Fällt das Leben unter die Schwelle, gibt es einen Schild — dann eine Weile nicht mehr. */
@@ -1092,13 +1102,13 @@ export function sprungOrt(w: Pick<Welt, 'tuerme' | 'nexus' | 'mauern'>, h: { x: 
   return { x: p.x, z: p.z };
 }
 
-/** Mahlstrom: zieht einen Kreis ein Stück zur Mitte des Felds. */
-export function strudelZug(w: Pick<Welt, 'tuerme' | 'nexus' | 'mauern'>, f: { x: number; z: number; r: number }, e: { x: number; z: number; r: number }, dt: number, hindernisse: boolean): void {
+/** Treibsand und Wirbelsturm: ziehen einen Kreis ein Stück zur Mitte des Felds (der Sturm viel schneller). */
+export function strudelZug(w: Pick<Welt, 'tuerme' | 'nexus' | 'mauern'>, f: { x: number; z: number; r: number; art?: FeldArt }, e: { x: number; z: number; r: number }, dt: number, hindernisse: boolean): void {
   const dx = f.x - e.x;
   const dz = f.z - e.z;
   const d = Math.hypot(dx, dz);
   if (d < 0.3 || d > f.r + e.r) return;
-  const t = Math.min(d, STRUDEL_ZUG * dt);
+  const t = Math.min(d, (f.art === 'sturm' ? STURM.zug : STRUDEL_ZUG) * dt);
   e.x += (dx / d) * t;
   e.z += (dz / d) * t;
   loese(w, e, hindernisse);
@@ -1167,6 +1177,27 @@ function grundTreffer(w: Welt, quelle: number, ziel: Einheit, schaden: number): 
 // Geschosse
 // ---------------------------------------------------------------------------
 
+/**
+ * Ob an dieser Stelle etwas Festes steht, an dem der Felshaken hält: Fels oder eine Eiswand. Türme und Nexus
+ * nicht — der Haken zog sonst jeden, der auf einen Gegner nahe dessen Turm zielte, mitten unter den Turm.
+ */
+function hakenFasst(w: Welt, x: number, z: number): boolean {
+  for (const h of HINDERNISSE) if (Math.hypot(x - h.x, z - h.z) < h.r) return true;
+  for (const m of w.mauern) if (!m.tot && mauerAbstand(m, x, z).d < MAUER_DICKE) return true;
+  return false;
+}
+
+/** Der Felshaken hat gefasst: Der Werfer landet direkt davor (nie im Fels). Den Gast setzt sein Gerät um (`E.zug`). */
+function ziehHin(w: Welt, g: Geschoss): void {
+  const h = einheit(w, g.quelle);
+  if (!h || !istHeld(h) || h.tot || h.betaeubt > 0 || h.wurzel > 0) return;
+  const ort = sprungOrt(w, h, 99, { x: g.x - g.dx * (h.r + 0.4), z: g.z - g.dz * (h.r + 0.4) });
+  h.x = ort.x;
+  h.z = ort.z;
+  h.rutschUhr = 0;
+  melde(w, E.zug, ort.x, ort.z, h.sitz, 0);
+}
+
 function schiesse(w: Welt, von: Einheit, art: GeschossArt, o: Partial<Geschoss>): Geschoss {
   const g: Geschoss = { id: w.naechsteId++, art, team: von.team, quelle: von.id, x: von.x, z: von.z, dx: 0, dz: 1, tempo: 18, ziel: -1, rest: 0, schaden: 0, wert: 0, zauber: false, getroffen: [], ...o };
   w.geschosse.push(g);
@@ -1204,6 +1235,12 @@ function geschossSchritt(w: Welt, dt: number): void {
     g.x += g.dx * weg;
     g.z += g.dz * weg;
     g.rest -= weg;
+    // Der Felshaken schlägt in Fels, Mauer oder Turm ein und zieht den Werfer hin.
+    if (g.art === 'haken' && hakenFasst(w, g.x, g.z)) {
+      ziehHin(w, g);
+      g.rest = -1;
+      continue;
+    }
     const breit = g.art === 'lawine' ? 2.2 : 0.7;
     for (const e of gegner(w, g.team, true)) {
       if (g.getroffen.includes(e.id) || abstand(g.x, g.z, e.x, e.z) > breit + e.r) continue;
@@ -1615,6 +1652,14 @@ export function wirke(w: Welt, h: Held, platz: number, ziel: Zielangabe): boolea
     case 'treibsand':
       w.felder.push({ id: w.naechsteId++, art: 'strudel', team: h.team as Team, quelle: h.id, x: px, z: pz, r: f.radius, rich: 0, uhr: wert, dauer: wert, schaden, wert: 0 });
       break;
+    case 'wirbelsturm':
+      w.felder.push({ id: w.naechsteId++, art: 'sturm', team: h.team as Team, quelle: h.id, x: px, z: pz, r: f.radius, rich: 0, uhr: STURM.dauer, dauer: STURM.dauer, schaden, wert });
+      break;
+    case 'entzuenden':
+      melde(w, E.zuenden, opfer!.x, opfer!.z, h.sitz, 0);
+      if (!trifft(w, opfer!) || opfer!.tot) break;
+      zuende(opfer!, schaden / wert, wert, h.id);
+      break;
     default:
       return false;
   }
@@ -1652,6 +1697,22 @@ function felderSchritt(w: Welt, dt: number): void {
         if (abstand(f.x, f.z, e.x, e.z) > f.r + e.r) continue;
         e.langsam = Math.max(e.langsam, 0.6);
         if (Math.floor(vorher * 4) !== Math.floor(f.uhr * 4)) schade(w, e, f.schaden / 4, f.quelle, 'zauber');
+      }
+    }
+    if (f.art === 'sturm') {
+      // Erst ziehen — so schnell, dass keiner herauskommt —, am Ende alle nahe der Mitte hochschleudern.
+      for (const e of [...gegner(w, f.team, true)]) {
+        if (abstand(f.x, f.z, e.x, e.z) > f.r + e.r) continue;
+        if (!e.tot && !istMonster(e) && !(istHeld(e) && e.fern)) strudelZug(w, f, e, dt, istHeld(e));
+      }
+      if (f.uhr <= 0) {
+        const q = einheit(w, f.quelle);
+        melde(w, E.sturm, f.x, f.z, STURM.mitte + 1, q && istHeld(q) ? q.sitz : -1);
+        for (const e of [...gegner(w, f.team, true)]) {
+          if (abstand(f.x, f.z, e.x, e.z) > STURM.mitte + 1 + e.r || !trifft(w, e)) continue;
+          schade(w, e, f.schaden, f.quelle, 'zauber');
+          if (!e.tot) betaeube(e, istMonster(e) && e.typ === 'drache' ? f.wert / 2 : f.wert);
+        }
       }
     }
     if (f.art === 'strudel') {

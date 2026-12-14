@@ -16,7 +16,7 @@
 import { useState } from 'react';
 
 import { PLATZ_NAMEN, PLATZ_TASTE, PLATZ_ULT, RANG_MAX, beschreibe, faehigkeit, rangAb, reichweiteWort } from './kern/faehigkeiten';
-import { ELEMENTE, ELEMENT_REIHE, type Element, STUFEN, bonusText, elementVon, elementZeichen, zaehle } from './kern/elemente';
+import { ELEMENTE, ELEMENT_REIHE, type Element, HOECHSTENS, STUFEN, bonusText, elementVon, elementZeichen, taschenElemente, zaehle } from './kern/elemente';
 import { GEGENSTAENDE, type Gegenstand, POSTEN, POSTEN_WOZU, VERKAUF_ANTEIL, WERT_INFO, WERT_REIHE, gegenstandNr, gegenstandWerte, kaufPlan, taschenWerte, wertText, wirdZu } from './kern/laden';
 import { BAU } from './kern/bot';
 import type { Held } from './kern/welt';
@@ -64,19 +64,21 @@ const farbeVon = (g: Gegenstand | null): string => (g?.element ? ELEMENTE[g.elem
 const ZIELWORT = { richtung: 'Richtung', einheit: 'Gegner wählen', punkt: 'Ort wählen', sofort: 'sofort' } as const;
 const PLAETZE = [0, 1, 2, 3] as const;
 
-/** Die Elemente mit ihren Stufen: was man hat und was als Nächstes käme. */
-function Elementtafel({ kit }: { kit: readonly string[] }): React.JSX.Element {
-  const z = zaehle(kit);
+/** Die Elemente mit ihren Stufen: was man hat und was als Nächstes käme. Meisterstücke mit Element zählen mit. */
+function Elementtafel({ kit, tasche }: { kit: readonly string[]; tasche: readonly number[] }): React.JSX.Element {
+  const z = zaehle(kit, tasche);
+  const steine = taschenElemente(tasche);
   return (
     <div className={ls.elemente}>
       {ELEMENT_REIHE.map((e) => {
-        const n = Math.min(4, z[e]);
+        const n = z[e];
         const el = ELEMENTE[e];
         return (
           <section key={e} className={ls.element} data-da={n > 0 ? '' : undefined} style={{ '--farbe': el.farbe } as React.CSSProperties}>
             <header>
               <Siegel gruppe="elemente" name={e} zeichen={elementZeichen(e)} farbe={el.farbe} groesse={30} lebendig={n >= 2} matt={n === 0} />
               <b>{el.name}</b>
+              {steine.includes(e) && <small className={ls.mitstein}>+1 Meisterstück</small>}
               <span className={ls.anzahl}>{n} / 4</span>
             </header>
             <ol>
@@ -108,8 +110,8 @@ export function Magierkarte({ held, onLerne, onWahl, onZu, breit }: { held: Held
         onZu={onZu}
       />
       <p className={stil.vorspann}>
-        <Elementzaehler kit={held.kit} />
-        <span>Der erste Punkt auf einen Platz öffnet die Auswahl: drei Fähigkeiten aus verschiedenen Elementen. Gleiche Elemente verstärken sich ab 2, richtig stark mit 3 und 4.</span>
+        <Elementzaehler kit={held.kit} tasche={held.tasche} />
+        <span>Der erste Punkt auf einen Platz öffnet die Auswahl: drei Fähigkeiten aus verschiedenen Elementen. Gleiche Elemente verstärken sich ab 2, richtig stark mit 3 und 4. Meisterstücke mit Element zählen wie eine Fähigkeit mit.</span>
       </p>
       <div className={stil.faehigkeiten}>
         {PLAETZE.map((platz) => {
@@ -132,7 +134,7 @@ export function Magierkarte({ held, onLerne, onWahl, onZu, breit }: { held: Held
                     {platz === PLATZ_ULT ? 'Ult' : `${PLATZ_NAMEN[platz]} Fähigkeit`}
                     <small>{zuFrueh ? `frei ab Stufe ${ab}` : 'noch nicht gewählt'}</small>
                   </h4>
-                  <p>Drei Angebote aus verschiedenen Elementen warten — eins davon passt immer zu dem, was du schon hast.</p>
+                  <p>Drei Angebote aus verschiedenen Elementen warten — oft passt eins zu dem, was du schon hast, manchmal gibt es nur Neues.</p>
                 </div>
                 <button
                   type="button"
@@ -197,7 +199,7 @@ export function Magierkarte({ held, onLerne, onWahl, onZu, breit }: { held: Held
       <h3 className={stil.gruppe}>
         Elemente <small>ab 2 gleichen ein Bonus · die Stufen 3 und 4 bringen die starken</small>
       </h3>
-      <Elementtafel kit={held.kit} />
+      <Elementtafel kit={held.kit} tasche={held.tasche} />
     </div>
   );
 }
@@ -266,6 +268,27 @@ export function Haendler({ held, offen, onKaufe, onVerkaufe, onPosten, onZu, bre
   })();
   const ausbau = g && g.aus.length === 0 ? wirdZu(wahl.nr) : [];
   const farbe = farbeVon(g);
+  // Meisterstück mit Element: zählt wie eine Fähigkeit dieses Elements (je Element eins, höchstens 4).
+  const elementZeile = ((): React.ReactNode => {
+    const e = g?.element;
+    if (!e) return null;
+    const el = ELEMENTE[e];
+    const vorher = zaehle(held.kit, held.tasche)[e];
+    const nachher = ausTasche ? vorher : zaehle(held.kit, [...held.tasche, wahl.nr])[e];
+    let text: string;
+    if (ausTasche) text = `Zählt für ${el.name} mit: du hast ${el.name} ${vorher}.${vorher >= 2 ? ` ${bonusText(e, vorher)}.` : ''}`;
+    else if (nachher > vorher) text = `${el.name} ${vorher} auf ${nachher}.${nachher >= 2 ? ` ${bonusText(e, nachher)}.` : ' Ab 2 gibt es den ersten Bonus.'}`;
+    else if (vorher >= HOECHSTENS) text = `Dein ${el.name} ist schon voll (4).`;
+    else text = `Du hast schon ein ${el.name}-Meisterstück, je Element zählt eins.`;
+    return (
+      <p className={ls.elementzeile}>
+        <Siegel gruppe="elemente" name={e} zeichen={elementZeichen(e)} farbe={el.farbe} groesse={22} form="rund" lebendig={nachher > vorher} />
+        <span>
+          <b>Zählt als eine {el.name}-Fähigkeit.</b> {text}
+        </span>
+      </p>
+    );
+  })();
 
   return (
     <div className={`${stil.blatt} ${ls.blatt} ${breit ? stil.breit : ''}`} role="dialog" aria-label="Händler">
@@ -387,7 +410,7 @@ export function Haendler({ held, offen, onKaufe, onVerkaufe, onPosten, onZu, bre
                     {preis < ding.preis && <s>{ding.preis}</s>}
                   </span>
                   {ding.element && (
-                    <span className={ls.elementecke}>
+                    <span className={ls.elementecke} title={`Zählt als eine ${ELEMENTE[ding.element].name}-Fähigkeit`}>
                       <Siegel gruppe="elemente" name={ding.element} zeichen={elementZeichen(ding.element)} farbe={f} groesse={18} form="rund" />
                     </span>
                   )}
@@ -425,6 +448,7 @@ export function Haendler({ held, offen, onKaufe, onVerkaufe, onPosten, onZu, bre
               <b>{g.passiv.name}</b> {g.passiv.text}
             </p>
           )}
+          {elementZeile}
           <p className={ls.wozu}>{g ? g.wozu : POSTEN_WOZU}</p>
           {teile.length > 0 && (
             <div className={ls.rezept}>

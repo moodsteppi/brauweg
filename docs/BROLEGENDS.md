@@ -224,7 +224,8 @@ bekommt eine andere Bedienung; am Handy ändert sich nichts.
 | Menü und Online-Duell | `packages/client/src/screens/BroLegends.tsx` |
 | Elemente, Vorrat, Angebot, Boni | `…/brolegends/kern/elemente.ts` |
 | Draft, Händler, Siegel | `…/brolegends/Auswahl.tsx`, `…/brolegends/Magie.tsx`, `…/brolegends/Siegel.tsx` |
-| Gemalte Bilder (sobald da) | `…/brolegends/bilder/`, Bestellung in `docs/brolegends-bildbestellung.md` |
+| Gemalte Bilder | `…/brolegends/bilder/` (alle 58 der ersten Bestellung da, 14.12.2026), Bestellung in `docs/brolegends-bildbestellung.md`, einbauen mit `werkzeug/brolegends-bilder.sh` |
+| Schaukasten (Draft, Händler, Magie ohne Spiel) | `packages/client/brolegends-schaukasten.html`, `src/proben/brolegends/Schaukasten.tsx` |
 | Balance messen | `werkzeug/brolegends-balance.ts` |
 
 ## Wer rechnet

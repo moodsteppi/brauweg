@@ -2,15 +2,18 @@
  * BroLegends: Elemente und Fähigkeiten-Draft (Tom, 14.12.2026).
  *
  * Statt Champions wählt jeder seine vier Fähigkeiten selbst: Wer einen leeren Platz (Q, E, F, R) zum ersten Mal
- * lernt, bekommt drei Angebote aus dem Vorrat dieses Platzes — fünf Fähigkeiten, eine je Element, die drei immer
- * aus verschiedenen Elementen. Gleiche Elemente stapeln sich wie bei Merge Tactics: Eins allein bringt nichts, ab
+ * lernt, bekommt drei Angebote aus dem Vorrat dieses Platzes — je Element eine oder zwei Fähigkeiten, die drei
+ * Angebote immer aus verschiedenen Elementen. Gleiche Elemente stapeln sich wie bei Merge Tactics: Eins allein bringt nichts, ab
  * zwei gibt es einen kleinen Bonus, die starken kommen bei drei und vier.
  *
  * Alle Zahlen der Boni stehen hier (`BONUS`), damit Tom sie an einer Stelle ändern kann. Das Konzept mit allen
  * Begründungen: docs/BROLEGENDS-ELEMENTE.md. Von Tom sind die Elemente Eis, Feuer, Blitz, Tier und Erde, die Boni von
- * Eis, Feuer und Blitz und die Regel „drei Angebote, verschiedene Elemente"; die Boni von Tier und Erde, die Zahlen
- * dazwischen und „ein eigenes Element ist immer dabei" sind dazuerfunden.
+ * Eis, Feuer und Blitz, die Regel „drei Angebote, verschiedene Elemente", dass das eigene Element nicht immer dabei
+ * ist und es manchmal nur Neues gibt, und dass Meisterstücke mit Element mitzählen; die Boni von Tier und Erde und
+ * die Zahlen dazwischen sind dazuerfunden.
  */
+
+import { GEGENSTAENDE } from './laden';
 
 export type Element = 'eis' | 'feuer' | 'blitz' | 'tier' | 'erde';
 export const ELEMENT_REIHE: readonly Element[] = ['eis', 'feuer', 'blitz', 'tier', 'erde'];
@@ -34,32 +37,73 @@ export const ELEMENTE: Record<Element, Elementinfo> = {
 export const elementZeichen = (e: Element): string => `el-${e}`;
 
 /**
- * Der Vorrat: je Element eine Fähigkeit auf Q, E, F und R (Ult). Kennungen aus `faehigkeiten.ts`. Eine Fähigkeit
- * gehört zu genau einem Element und einem Platz. Wer tauschen will: hier eine Kennung ersetzen, fertig.
+ * Der Vorrat: je Element und Platz (Q, E, F, R = Ult) eine oder mehrere Fähigkeiten. Kennungen aus
+ * `faehigkeiten.ts`. Eine Fähigkeit gehört zu genau einem Element und einem Platz. Kommt ein Element im Draft dran,
+ * wird aus seiner Liste für diesen Platz eine gezogen. Wer tauschen will: hier eine Kennung ersetzen oder ergänzen.
+ *
+ * Seit Toms Wunsch nach mehr Abwechslung (14.12.2026) liegen auch wieder Fähigkeiten von früher im Angebot
+ * (Maulsperre, Eiswand, Eiswirbel, Halsschwung, Galopp, Kaiserpinguin, Bambussnack), dazu neu Entzünden (Toms
+ * „etwas in Richtung Ignite"), der Felshaken (Toms Haken: Gegner heranziehen oder sich an Fels ziehen) und der
+ * Wirbelsturm (Toms Strudel, der alles auf einen Fleck zieht).
  */
-export const VORRAT: Record<Element, readonly [string, string, string, string]> = {
-  eis: ['schneeball', 'frostschock', 'eisloch', 'lawine'],
-  feuer: ['feuerball', 'feuerfeld', 'flammensprung', 'meteor'],
-  blitz: ['zap', 'blitz', 'blitzsprung', 'donnerspeer'],
-  tier: ['kopfnuss', 'flossenhieb', 'rutscher', 'stampfer'],
-  erde: ['felsspalt', 'wurzelgriff', 'steinhaut', 'treibsand'],
+export const VORRAT: Record<Element, readonly [readonly string[], readonly string[], readonly string[], readonly string[]]> = {
+  eis: [['schneeball'], ['frostschock', 'maulsperre'], ['eisloch', 'eiswand'], ['lawine', 'wirbel']],
+  feuer: [['feuerball'], ['feuerfeld', 'entzuenden'], ['flammensprung'], ['meteor']],
+  blitz: [['zap'], ['blitz'], ['blitzsprung'], ['donnerspeer', 'wirbelsturm']],
+  tier: [['kopfnuss', 'halsschwung'], ['flossenhieb'], ['rutscher', 'galopp'], ['stampfer', 'kaiser']],
+  erde: [['felsspalt', 'haken'], ['wurzelgriff'], ['steinhaut', 'bambussnack'], ['treibsand']],
 };
 
-const ELEMENT_VON = new Map<string, Element>(ELEMENT_REIHE.flatMap((e) => VORRAT[e].map((id) => [id, e] as const)));
-const PLATZ_VON = new Map<string, number>(ELEMENT_REIHE.flatMap((e) => VORRAT[e].map((id, platz) => [id, platz] as const)));
+/** Alle Fähigkeiten eines Elements, Platz für Platz hintereinander. */
+export const vorratVon = (e: Element): string[] => VORRAT[e].flatMap((liste) => [...liste]);
+
+const ELEMENT_VON = new Map<string, Element>(ELEMENT_REIHE.flatMap((e) => vorratVon(e).map((id) => [id, e] as const)));
+const PLATZ_VON = new Map<string, number>(ELEMENT_REIHE.flatMap((e) => VORRAT[e].flatMap((liste, platz) => liste.map((id) => [id, platz] as const))));
 
 /** Zu welchem Element eine Fähigkeit gehört (null: liegt in keinem Platz, etwa die Eiswand). */
 export const elementVon = (id: string | undefined): Element | null => ELEMENT_VON.get(id ?? '') ?? null;
 /** Auf welchem Platz eine Fähigkeit angeboten wird, −1 = auf keinem. */
 export const platzVon = (id: string): number => PLATZ_VON.get(id) ?? -1;
 
-/** Wie viele Fähigkeiten eines Kits zu jedem Element gehören. Leere Plätze (`''`) zählen nicht. */
-export function zaehle(kit: readonly string[]): Record<Element, number> {
+/** Mehr gleiche als vier gibt es nicht: Die Boni haben die Stufen 2, 3 und 4. */
+export const HOECHSTENS = 4;
+
+const BIT: Record<Element, number> = { eis: 1, feuer: 2, blitz: 4, tier: 8, erde: 16 };
+
+/**
+ * Die Elemente der Meisterstücke in einer Tasche, jedes einmal. Tom (14.12.2026): Teure Gegenstände mit Element
+ * zählen für die Synergie mit — so füllt man ein Element auf 4 auf, auch wenn der Draft es nicht mehr angeboten hat,
+ * oder zieht nebenbei ein zweites hoch. Je Element zählt höchstens ein Gegenstand (zwei Frostzepter sind nicht zwei
+ * Eis).
+ */
+export function taschenElemente(tasche: readonly number[]): Element[] {
+  const da: Element[] = [];
+  for (const nr of tasche) {
+    const e = GEGENSTAENDE[nr]?.element;
+    if (e && !da.includes(e)) da.push(e);
+  }
+  return da;
+}
+
+/**
+ * Wie viele Fähigkeiten eines Kits zu jedem Element gehören, dazu je ein Meisterstück mit diesem Element aus der
+ * Tasche (`taschenElemente`). Leere Plätze (`''`) zählen nicht, mehr als `HOECHSTENS` auch nicht.
+ */
+export function zaehle(kit: readonly string[], tasche: readonly number[] = []): Record<Element, number> {
   const n: Record<Element, number> = { eis: 0, feuer: 0, blitz: 0, tier: 0, erde: 0 };
   for (const id of kit) {
     const e = elementVon(id);
     if (e) n[e] += 1;
   }
+  // Ohne neue Liste: Hier rechnet jeder Treffer mit (welt.ts, `anzahl`).
+  let gesehen = 0;
+  for (const nr of tasche) {
+    const e = GEGENSTAENDE[nr]?.element;
+    if (!e || gesehen & BIT[e]) continue;
+    gesehen |= BIT[e];
+    n[e] += 1;
+  }
+  for (const e of ELEMENT_REIHE) if (n[e] > HOECHSTENS) n[e] = HOECHSTENS;
   return n;
 }
 
@@ -142,9 +186,9 @@ export function bonusText(e: Element, anzahl: number): string {
 export const STUFEN = [2, 3, 4] as const;
 
 /** Die Werte, die die Elemente eines Kits zusammen bringen (Prozent und Punkte wie im Laden). */
-export function elementWerte(kit: readonly string[]): { ruestung: number; magieresistenz: number; tempo: number; angriffstempo: number; lebensraub: number } {
-  const n = zaehle(kit);
-  const i = (e: Element): number => Math.min(4, n[e]);
+export function elementWerte(kit: readonly string[], tasche: readonly number[] = []): { ruestung: number; magieresistenz: number; tempo: number; angriffstempo: number; lebensraub: number } {
+  const n = zaehle(kit, tasche);
+  const i = (e: Element): number => n[e];
   return {
     ruestung: BONUS.erde.ruestung[i('erde')]!,
     magieresistenz: BONUS.feuer.magieresistenz[i('feuer')]! + BONUS.erde.magieresistenz[i('erde')]!,
@@ -174,45 +218,69 @@ function wuerfel(saat: number, sitz: number, platz: number): () => number {
 export const ANGEBOTE = 3;
 
 /**
+ * Wie das Angebot gemischt wird, sobald man schon Fähigkeiten hat (Tom, 14.12.2026: das häufigste Element soll
+ * nicht immer dabei sein, und ab und zu soll es nur Neues geben). Der Rest ist ein freier Zug aus allen fünf.
+ */
+export const MISCHUNG = {
+  /** So oft ist das häufigste eigene Element sicher dabei. */
+  eigenes: 0.5,
+  /** So oft gibt es nur Elemente, die man noch nicht hat — dann muss man etwas Neues nehmen. */
+  nurNeu: 0.25,
+} as const;
+
+/** Fisher-Yates mit dem Würfel des Angebots. */
+function mische<T>(liste: T[], z: () => number): T[] {
+  for (let i = liste.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(z() * (i + 1));
+    [liste[i], liste[j]] = [liste[j]!, liste[i]!];
+  }
+  return liste;
+}
+
+/**
  * Die drei Fähigkeiten, aus denen ein Pinguin für einen Platz wählt. Immer drei verschiedene Elemente (Tom). Hat er
- * auf anderen Plätzen schon Fähigkeiten, ist eine aus seinem häufigsten Element sicher dabei — sonst käme man auf
- * vier gleiche nur in gut jedem fünften Spiel. Bei Gleichstand entscheidet der Zufall, welches.
+ * auf anderen Plätzen schon Fähigkeiten, wird gewürfelt (`MISCHUNG`): Mal ist sein häufigstes Element sicher dabei,
+ * mal gibt es nur Elemente, die er noch nicht hat, sonst drei beliebige. Aus jedem Element kommt eine der
+ * Fähigkeiten, die es für diesen Platz gibt. Saat, Sitz und Platz legen alles fest — jedes Gerät rechnet dasselbe.
  */
 export function angebot(saat: number, sitz: number, platz: number, kit: readonly string[]): string[] {
   const z = wuerfel(saat, sitz, platz);
   const andere = kit.filter((_, p) => p !== platz);
   const n = zaehle(andere);
   const meist = Math.max(...ELEMENT_REIHE.map((e) => n[e]));
-  const gesetzt: Element[] = [];
-  if (meist > 0) {
+  const art = z();
+  let wahl: Element[];
+  if (meist > 0 && art < MISCHUNG.eigenes) {
     const fuehrend = ELEMENT_REIHE.filter((e) => n[e] === meist);
-    gesetzt.push(fuehrend[Math.floor(z() * fuehrend.length)]!);
+    const gesetzt = fuehrend[Math.floor(z() * fuehrend.length)]!;
+    wahl = [gesetzt, ...mische(ELEMENT_REIHE.filter((e) => e !== gesetzt), z)].slice(0, ANGEBOTE);
+  } else if (meist > 0 && art < MISCHUNG.eigenes + MISCHUNG.nurNeu) {
+    // Nur Neues; hat er schon drei Elemente, bleiben zwei neue, das dritte Angebot kommt aus dem Rest.
+    const neu = mische(ELEMENT_REIHE.filter((e) => n[e] === 0), z);
+    const alt = mische(ELEMENT_REIHE.filter((e) => n[e] > 0), z);
+    wahl = [...neu, ...alt].slice(0, ANGEBOTE);
+  } else {
+    wahl = mische([...ELEMENT_REIHE], z).slice(0, ANGEBOTE);
   }
-  // Der Rest gemischt (Fisher-Yates).
-  const rest = ELEMENT_REIHE.filter((e) => !gesetzt.includes(e));
-  for (let i = rest.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(z() * (i + 1));
-    [rest[i], rest[j]] = [rest[j]!, rest[i]!];
-  }
-  const wahl = [...gesetzt, ...rest].slice(0, ANGEBOTE);
   // Die Reihenfolge noch einmal mischen: Das eigene Element soll nicht immer links stehen.
-  for (let i = wahl.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(z() * (i + 1));
-    [wahl[i], wahl[j]] = [wahl[j]!, wahl[i]!];
-  }
-  return wahl.map((e) => VORRAT[e][platz]!);
+  mische(wahl, z);
+  return wahl.map((e) => {
+    const liste = VORRAT[e][platz]!;
+    return liste[Math.floor(z() * liste.length)]!;
+  });
 }
 
 /**
  * Was eine Wahl an Element-Bonus bringt — für die Vorschau auf der Karte: das Element, die Anzahl vorher und
- * nachher und der Bonus, der damit gilt (leer, solange es weniger als zwei sind).
+ * nachher und der Bonus, der damit gilt (leer, solange es weniger als zwei sind). Meisterstücke mit Element in der
+ * Tasche zählen mit.
  */
-export function vorschau(kit: readonly string[], platz: number, id: string): { element: Element; vorher: number; nachher: number; text: string } | null {
+export function vorschau(kit: readonly string[], platz: number, id: string, tasche: readonly number[] = []): { element: Element; vorher: number; nachher: number; text: string } | null {
   const e = elementVon(id);
   if (!e) return null;
   const neu = [...kit];
   neu[platz] = id;
-  const vorher = zaehle(kit)[e];
-  const nachher = zaehle(neu)[e];
+  const vorher = zaehle(kit, tasche)[e];
+  const nachher = zaehle(neu, tasche)[e];
   return { element: e, vorher, nachher, text: bonusText(e, nachher) };
 }

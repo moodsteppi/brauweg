@@ -168,14 +168,18 @@ export function Felder({ welt }: { welt: WeltRef }): React.JSX.Element {
       // Der Treibsand ist derselbe Strudel wie das Eisloch, nur so groß wie sein Feld und aus Sand statt Wasser.
       a.visible = f.art === 'anker' || f.art === 'strudel';
       a.scale.setScalar(f.art === 'strudel' ? f.r / 1.3 : 1);
-      wi.visible = f.art === 'wirbel';
-      if (f.art === 'wirbel') {
-        // Der Wirbel wächst auf, dreht sich Scheibe für Scheibe schneller und atmet.
-        const auf = Math.min(1, (f.dauer - f.uhr) / 0.3, f.uhr / 0.4);
-        wi.scale.set(f.r * auf, auf, f.r * auf);
+      wi.visible = f.art === 'wirbel' || f.art === 'sturm';
+      if (f.art === 'wirbel' || f.art === 'sturm') {
+        // Der Wirbel wächst auf, dreht sich Scheibe für Scheibe schneller und atmet. Der Wirbelsturm ist derselbe
+        // Trichter, doppelt so hoch, schneller und staubig-gelb statt eisblau.
+        const sturm = f.art === 'sturm';
+        const auf = Math.min(1, (f.dauer - f.uhr) / (sturm ? 0.15 : 0.3), sturm ? 1 : f.uhr / 0.4);
+        wi.scale.set(f.r * auf, auf * (sturm ? 2.2 : 1), f.r * auf);
         wi.children.forEach((k, j) => {
-          if (j < WIRBEL_STUFEN.length) k.rotation.z = t * (5 + j * 2.5) + j;
-          else k.rotation.y = -t * 6;
+          if (j < WIRBEL_STUFEN.length) {
+            k.rotation.z = t * (sturm ? 11 + j * 4 : 5 + j * 2.5) + j;
+            ((k as Mesh).material as MeshBasicMaterial).color.set(j === 0 ? (sturm ? '#d9c27a' : '#58b4f0') : sturm ? '#fff6c8' : '#ffffff');
+          } else k.rotation.y = -t * (sturm ? 12 : 6);
         });
       } else if (f.art === 'feuer') {
         // Die Glut dreht sich träge und pulsiert; am Ende sinkt sie zusammen.

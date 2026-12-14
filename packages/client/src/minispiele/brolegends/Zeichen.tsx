@@ -228,10 +228,30 @@ const BILDER: Record<string, React.ReactNode> = {
     </>
   ),
 
+  // Felshaken: Kette schräg nach oben, vorn ein Haken mit Spitze.
   haken: (
     <>
-      <path d="M2 22l8.5-8.5" strokeWidth="2.6" strokeDasharray="2.4 2.6" />
-      <path {...F} d="M10.5 14.5C7.5 9 10 3.5 16.5 2c1.2 3 .2 5.5-2.3 7.3 3 .2 5.3-.8 7.3-3 2.3 5.3-2.5 11-11 8.2z" />
+      <path d="M2.5 21.5 11 13" strokeWidth="2.4" strokeDasharray="2.2 2.4" />
+      <path d="M11 13 16.5 7.5" strokeWidth="2.6" />
+      <path d="M16.5 7.5c-3-1.5-3.5-5-1-6.5 2.5-1.5 6 .2 6.5 3.2.4 2.4-1 4.6-3.6 5.3" strokeWidth="2.4" />
+      <polygon {...F} points="19.2,9.4 22.5,11.5 18.3,12.6" />
+    </>
+  ),
+  // Entzünden: eine Flamme, die auf ein Ziel fällt (Ring unten).
+  entzuenden: (
+    <>
+      <path {...F} d="M12 2c1 3.5 5.5 5.5 5.5 10.5A5.5 5.5 0 0 1 6.5 12.5c0-2.5 1.3-4 2.6-5.2.2 2 1 3 2.2 3.5C10.6 8 11 4.5 12 2z" />
+      <ellipse cx="12" cy="20.5" rx="7.5" ry="2" strokeWidth="1.8" />
+    </>
+  ),
+  // Wirbelsturm: ein Trichter aus Bögen, unten eng, oben weit.
+  wirbelsturm: (
+    <>
+      <path d="M2.5 3.5c6 1.6 13 1.6 19 0" strokeWidth="2.4" />
+      <path d="M4.5 8.2c4.8 1.4 10.2 1.4 15 0" strokeWidth="2.3" />
+      <path d="M7 12.8c3.4 1.1 6.6 1.1 10 0" strokeWidth="2.2" />
+      <path d="M9.3 17c1.8.8 3.6.8 5.4 0" strokeWidth="2.1" />
+      <path d="M11.2 21c.6.4 1 .4 1.6 0" strokeWidth="2" />
     </>
   ),
   // ---- Gegenstände beim Händler (kern/laden.ts): erst die Grundteile, dann die Meisterstücke ----

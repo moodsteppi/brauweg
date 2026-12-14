@@ -730,7 +730,7 @@ export function Spielbild({
                   {gegner.name} {gegner.stufe}
                 </small>
               )}
-              <Elementzaehler kit={gegner.kit} klein />
+              <Elementzaehler kit={gegner.kit} tasche={gegner.tasche} klein />
               {ALLE_PLAETZE.map((platz) => {
                 const f = faehigkeit(gegner, platz);
                 const rang = gegner.rang[platz]!;
@@ -960,7 +960,7 @@ export function Spielbild({
                   <Zeichen name="engel" farbe="#fff1b8" /> {h.engelUhr > 0 ? Math.ceil(h.engelUhr) : h.engelAbkling > 0 ? Math.ceil(h.engelAbkling) : 'bereit'}
                 </em>
               )}
-              <Elementzaehler kit={h.kit} klein />
+              <Elementzaehler kit={h.kit} tasche={h.tasche} klein />
               {versteckt && (
                 <em className={stil.versteckt}>
                   <Zeichen name="blatt" /> Versteckt
@@ -1019,7 +1019,7 @@ function Infokarte({ ich, alle, onZu }: { ich: Held; alle: readonly Held[]; onZu
           Stufe {h.stufe} · {h.kills}/{h.tode}
         </small>
       </h3>
-      <Elementzaehler kit={h.kit} />
+      <Elementzaehler kit={h.kit} tasche={h.tasche} />
       <p className={stil.werte}>
         <Zeichen name="herz" farbe="#ff7a8a" /> {Math.max(0, Math.round(h.hp))}/{h.maxHp} · <Zeichen name="klinge" /> {Math.round(heldSchaden(h))} · <Zeichen name="schuhe" /> {heldTempo(h).toFixed(1).replace('.', ',')}
       </p>

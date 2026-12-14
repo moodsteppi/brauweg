@@ -1,6 +1,7 @@
-# BroLegends: Bildbestellung (58 Bilder)
+# BroLegends: Bildbestellung (58 + 10 Bilder)
 
-Stand 14.12.2026. Tom generiert die Bilder selbst (Cursor, z. B. mit Grok),
+Stand 14.12.2026: Die ersten 58 sind geliefert und eingebaut. Offen ist die
+Nachbestellung der zehn Fähigkeiten unten. Tom generiert die Bilder selbst (Cursor, z. B. mit Grok),
 Claude baut sie ein. Bis ein Bild da ist, zeigt das Spiel an seiner Stelle
 das SVG-Zeichen aus `Zeichen.tsx`. Es kann also in beliebiger Reihenfolge und
 in Teilen geliefert werden.
@@ -150,6 +151,25 @@ besonders einfache Motive.
 | `unterkuehlt.png` | Unterkühlt | Small round status effect emblem: a thermometer covered in frost with a snowflake, icy blue, simple bold shape readable at tiny size, painted game status icon in the style of League of Legends, plain very dark navy background outside the circle, no text, no frame |
 | `frosthand.png` | Frosthand | Small round status effect emblem: a penguin flipper glowing with frost ready to strike, icy cyan, simple bold shape readable at tiny size, painted game status icon in the style of League of Legends, plain very dark navy background outside the circle, no text, no frame |
 | `schutzengel.png` | Engel (liegt) | Small round status effect emblem: small white angel wings around a glowing halo, golden light, simple bold shape readable at tiny size, painted game status icon in the style of League of Legends, plain very dark navy background outside the circle, no text, no frame |
+
+## Nachbestellung 14.12.2026: zehn weitere Fähigkeiten — Ordner `faehigkeiten/`
+
+Tom wollte mehr Abwechslung im Draft. Seitdem gibt es je Element und Platz
+oft zwei Fähigkeiten. Diese zehn fehlen noch in der ersten Bestellung (gleicher
+Stil, gleicher Ordner wie oben):
+
+| Datei | Fähigkeit | Prompt |
+| --- | --- | --- |
+| `maulsperre.png` | E · Eis | Fantasy ability icon: a penguin beak frozen shut by a ring of ice, violet sound waves of a shriek freezing in the air, icy cyan and violet palette, painted game ability icon in the style of League of Legends, cute magical arctic penguin world, bold centered silhouette, dramatic rim light, dark icy vignette background, no text, no frame |
+| `entzuenden.png` | E · Feuer | Fantasy ability icon: a single burning ember mark falling onto a target, the target ring catching fire, intense orange flame with white hot core, orange and red palette, painted game ability icon in the style of League of Legends, cute magical arctic penguin world, bold centered silhouette, dramatic rim light, dark ember vignette background, no text, no frame |
+| `halsschwung.png` | Q · Tier | Fantasy ability icon: a long neck swinging in a wide arc, curved motion trail sweeping enemies away, green and warm brown palette, painted game ability icon in the style of League of Legends, cute magical arctic penguin world, bold centered silhouette, dramatic rim light, dark vignette background, no text, no frame |
+| `haken.png` | Q · Erde | Fantasy ability icon: a heavy iron climbing hook on a chain biting into a rock wall, sparks and stone chips flying, chain pulling taut, stone brown and moss green palette, painted game ability icon in the style of League of Legends, cute magical arctic penguin world, bold centered silhouette, dramatic rim light, dark earthy vignette background, no text, no frame |
+| `eiswand.png` | F · Eis | Fantasy ability icon: a thick wall of blue ice blocks rising from snowy ground, frost mist at its base, icy cyan palette, painted game ability icon in the style of League of Legends, cute magical arctic penguin world, bold centered silhouette, dramatic rim light, dark icy vignette background, no text, no frame |
+| `galopp.png` | F · Tier | Fantasy ability icon: a hoof kicking up a cloud of dust and sparks, speed lines, amber and warm brown palette, painted game ability icon in the style of League of Legends, cute magical arctic penguin world, bold centered silhouette, dramatic rim light, dark vignette background, no text, no frame |
+| `bambussnack.png` | F · Erde | Fantasy ability icon: a fresh green bamboo shoot glowing with healing light and a soft leafy shield around it, moss green and gold palette, painted game ability icon in the style of League of Legends, cute magical arctic penguin world, bold centered silhouette, dramatic rim light, dark earthy vignette background, no text, no frame |
+| `wirbel.png` | R · Eis | Fantasy ultimate ability icon: a spinning ring of ice shards and snow swirling around a penguin, cold storm, icy cyan and white palette, painted game ability icon in the style of League of Legends, cute magical arctic penguin world, bold centered silhouette, dramatic rim light, golden glow accents for an ultimate, dark icy vignette background, no text, no frame |
+| `wirbelsturm.png` | R · Blitz | Fantasy ultimate ability icon: a towering tornado funnel crackling with lightning, sucking snow and debris into its center, yellow violet and grey palette, painted game ability icon in the style of League of Legends, cute magical arctic penguin world, bold centered silhouette, dramatic rim light, golden glow accents for an ultimate, dark stormy vignette background, no text, no frame |
+| `kaiser.png` | R · Tier | Fantasy ultimate ability icon: a huge majestic emperor penguin growing to giant size with a golden crown glow and shield aura, green and gold palette, painted game ability icon in the style of League of Legends, cute magical arctic penguin world, bold centered silhouette, dramatic rim light, golden glow accents for an ultimate, dark vignette background, no text, no frame |
 
 ## Für Claude: wie die Bilder ins Spiel kommen
 

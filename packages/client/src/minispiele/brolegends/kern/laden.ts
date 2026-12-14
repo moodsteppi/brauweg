@@ -145,7 +145,7 @@ export const GEGENSTAENDE: readonly Gegenstand[] = [
     name: 'Glutfoliant',
     preis: 1800,
     aus: ['zauberbuch', 'zauberbuch', 'zauberbuch'],
-    werte: { zauberstaerke: 85 },
+    werte: { zauberstaerke: 75 },
     wozu: 'Die meiste Zauberstärke im Laden. Am stärksten, wenn deine Gegner schon brennen.',
     passiv: { art: 'glut', name: 'Glut', text: 'Brennende Gegner nehmen 25 % mehr Schaden von deinen Fähigkeiten.' },
     element: 'feuer',

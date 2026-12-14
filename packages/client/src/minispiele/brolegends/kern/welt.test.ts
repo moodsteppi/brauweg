@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
 import { BAU, botSchritt, neuerBot } from './bot';
-import { ANGEBOTE, BONUS, ELEMENT_REIHE, type Element, VORRAT, angebot, elementVon, zaehle } from './elemente';
+import { ANGEBOTE, BONUS, ELEMENT_REIHE, type Element, MISCHUNG, VORRAT, angebot, elementVon, taschenElemente, vorratVon, vorschau, zaehle } from './elemente';
 import { FAEHIGKEITEN, PLATZ_ULT, RANG_MAX, ULT_AB } from './faehigkeiten';
 import { GEGENSTAENDE, LOHN, PASSIV, TASCHE, VERKAUF_ANTEIL, durchlass, gegenstandNr, kaufPlan } from './laden';
-import { TUERME } from './karte';
+import { HINDERNISSE, TUERME } from './karte';
 import { rechneSicht } from './blick';
-import { type Held, type Welt, BOT_ERTRAG, EILE_FAKTOR, RUTSCH_DAUER, SCHWACH_FAKTOR, heldId, teamKills, WUND_FAKTOR, PINGUIN, abklingFaktor, abklingFuer, angreifbar, einheit, erzeugeWelt, heldMagieresistenz, heldMaxHp, heldReichweite, heldRuestung, heldSchaden, heldTakt, heldTempo, heldWerte, kaufe, ladenOffen, lerne, schade, schritt, verkaufe, waehle, wirke as wirkeEcht, wurfBereit, zustaende } from './welt';
+import { type Held, type Welt, BOT_ERTRAG, E, startOrt, EILE_FAKTOR, RUTSCH_DAUER, SCHWACH_FAKTOR, heldId, teamKills, WUND_FAKTOR, PINGUIN, abklingFaktor, abklingFuer, angreifbar, einheit, erzeugeWelt, heldMagieresistenz, heldMaxHp, heldReichweite, heldRuestung, heldSchaden, heldTakt, heldTempo, heldWerte, kaufe, ladenOffen, lerne, schade, schritt, verkaufe, waehle, wirke as wirkeEcht, wurfBereit, zustaende } from './welt';
 
 // Als Menschen angelegt: Bots bekommen weniger Erfahrung und Münzen (`BOT_ERTRAG`), das hat seinen eigenen Test.
 const SPIELER = [
@@ -130,7 +130,7 @@ describe('BroLegends: Fähigkeiten', () => {
     expect(lerne(w, h, 0)).toBe(false);
     const q = angebot(w.saat, h.sitz, 0, h.kit);
     expect(q).toHaveLength(ANGEBOTE);
-    expect(waehle(w, h, 0, VORRAT.eis[1])).toBe(false);
+    expect(waehle(w, h, 0, VORRAT.eis[1][0]!)).toBe(false);
     expect(waehle(w, h, 0, 'gibtsnicht')).toBe(false);
     expect(waehle(w, h, PLATZ_ULT, angebot(w.saat, h.sitz, PLATZ_ULT, h.kit)[0]!)).toBe(false);
     expect(waehle(w, h, 4, q[0]!)).toBe(false);
@@ -187,6 +187,7 @@ describe('BroLegends: Fähigkeiten', () => {
     if (id === 'eisloch') expect(a.ankerUhr).toBeGreaterThan(0);
     if (id === 'galopp') expect(a.eile).toBeGreaterThan(0);
     if (id === 'treibsand') expect(w.felder.some((x) => x.art === 'strudel')).toBe(true);
+    if (id === 'entzuenden') expect(b.brandUhr).toBeGreaterThan(0);
     if (id === 'flammensprung' || id === 'blitzsprung') expect(a.z).toBeGreaterThan(-29);
   });
 
@@ -304,7 +305,7 @@ describe('BroLegends: Fähigkeiten', () => {
     a.z = -30;
     // Im Draft liegt das Eisloch auf dem dritten Platz (F).
     const platz = 2;
-    expect(VORRAT.eis[platz]).toBe('eisloch');
+    expect(VORRAT.eis[platz]).toContain('eisloch');
     gib(a, platz, 'eisloch');
     expect(wirke(w, a, platz, { x: 22, z: -27, id: -1 })).toBe(true);
     expect(w.felder.some((f) => f.art === 'anker')).toBe(true);
@@ -348,7 +349,7 @@ function mit(id: string, platz = 0): { w: Welt; a: Held; b: Held; platz: number 
 
 /** Die ersten `n` Fähigkeiten eines Elements auf die Plätze 0 bis n − 1, gelernt; das Leben folgt dem Tier-Bonus. */
 function mitKit(h: Held, e: Element, n: number): void {
-  for (let p = 0; p < n; p += 1) gib(h, p, VORRAT[e][p]!);
+  for (let p = 0; p < n; p += 1) gib(h, p, VORRAT[e][p]![0]!);
   h.maxHp = heldMaxHp(h);
   h.hp = h.maxHp;
 }
@@ -781,47 +782,70 @@ describe('BroLegends: Laden', () => {
 });
 
 describe('BroLegends: Draft', () => {
-  it('fünf Elemente mit je vier Fähigkeiten — eine je Platz, keine doppelt, die Ult auf R', () => {
-    const alle = ELEMENT_REIHE.flatMap((e) => VORRAT[e]);
-    expect(alle).toHaveLength(20);
-    expect(new Set(alle).size).toBe(20);
+  it('fünf Elemente, je Platz eine oder mehr Fähigkeiten — keine doppelt, die Ult auf R', () => {
+    const alle = ELEMENT_REIHE.flatMap(vorratVon);
+    expect(alle.length).toBeGreaterThanOrEqual(30);
+    expect(new Set(alle).size).toBe(alle.length);
     for (const e of ELEMENT_REIHE) {
-      for (const id of VORRAT[e]) {
+      expect(VORRAT[e]).toHaveLength(4);
+      for (const liste of VORRAT[e]) expect(liste.length).toBeGreaterThan(0);
+      for (const id of vorratVon(e)) {
         expect(FAEHIGKEITEN.some((f) => f.id === id), id).toBe(true);
         expect(elementVon(id)).toBe(e);
       }
     }
-    // Tom, 14.12.2026: Blitz bekommt den Teleport-Zap als Mobilität.
-    expect(VORRAT.blitz).toContain('blitzsprung');
+    // Tom, 14.12.2026: Blitz bekommt den Teleport-Zap; später Haken, Strudel und etwas wie Ignite.
+    expect(VORRAT.blitz[2]).toContain('blitzsprung');
+    expect(VORRAT.feuer[1]).toContain('entzuenden');
+    expect(VORRAT.erde[0]).toContain('haken');
+    expect(VORRAT.blitz[PLATZ_ULT]).toContain('wirbelsturm');
     // Die Ults klingen lange ab, die kleinen Fähigkeiten nicht.
     for (const e of ELEMENT_REIHE) {
-      const ult = FAEHIGKEITEN.find((f) => f.id === VORRAT[e][PLATZ_ULT])!;
-      expect(ult.abkling[0], ult.id).toBeGreaterThanOrEqual(40);
-      for (const p of [0, 1, 2]) expect(FAEHIGKEITEN.find((f) => f.id === VORRAT[e][p])!.abkling[0], VORRAT[e][p]).toBeLessThan(25);
+      for (const id of VORRAT[e][PLATZ_ULT]!) expect(FAEHIGKEITEN.find((f) => f.id === id)!.abkling[0], id).toBeGreaterThanOrEqual(40);
+      for (const p of [0, 1, 2]) for (const id of VORRAT[e][p]!) expect(FAEHIGKEITEN.find((f) => f.id === id)!.abkling[0], id).toBeLessThan(25);
     }
   });
 
   it('das Angebot: drei Fähigkeiten aus drei Elementen, für den Platz, auf jedem Gerät gleich', () => {
     const leer = ['', '', '', ''];
     const gesehen = new Set<string>();
+    const ids = new Set<string>();
     for (let saat = 1; saat < 300; saat += 1) {
       for (const platz of [0, 1, 2, 3]) {
         const q = angebot(saat, saat % 4, platz, leer);
         expect(angebot(saat, saat % 4, platz, leer)).toEqual(q);
         expect(new Set(q.map(elementVon)).size).toBe(ANGEBOTE);
-        for (const id of q) expect(VORRAT[elementVon(id)!][platz]).toBe(id);
-        if (platz === 0) gesehen.add([...q].sort().join());
+        for (const id of q) {
+          expect(VORRAT[elementVon(id)!][platz]).toContain(id);
+          ids.add(id);
+        }
+        if (platz === 0) gesehen.add(q.map(elementVon).sort().join());
       }
     }
-    // Es kommt nicht immer dasselbe: Aus fünf Elementen gibt es zehn Dreier.
+    // Es kommt nicht immer dasselbe: Aus fünf Elementen gibt es zehn Dreier, und jede Fähigkeit kommt dran.
     expect(gesehen.size).toBe(10);
+    expect(ids.size).toBe(ELEMENT_REIHE.flatMap(vorratVon).length);
   });
 
-  it('wer schon ein Element führt, bekommt es immer wieder angeboten', () => {
-    for (let saat = 1; saat < 200; saat += 1) {
-      expect(angebot(saat, 1, 2, ['feuerball', 'feuerfeld', '', '']).map(elementVon)).toContain('feuer');
-      expect(angebot(saat, 0, 3, ['zap', 'flossenhieb', 'blitzsprung', '']).map(elementVon)).toContain('blitz');
+  it('das eigene Element kommt oft, aber nicht immer — und manchmal gibt es nur Neues', () => {
+    const runden = 600;
+    let feuer = 0;
+    let nurNeu = 0;
+    let neuBeiDrei = 0;
+    for (let saat = 1; saat <= runden; saat += 1) {
+      const q = angebot(saat, 1, 2, ['feuerball', 'feuerfeld', '', '']).map(elementVon);
+      if (q.includes('feuer')) feuer += 1;
+      else nurNeu += 1;
+      // Hat er schon drei Elemente, sind im „nur Neues"-Fall beide übrigen dabei.
+      const d = angebot(saat, 0, 3, ['zap', 'flossenhieb', 'felsspalt', '']).map(elementVon);
+      if (d.includes('eis') && d.includes('feuer')) neuBeiDrei += 1;
     }
+    // Erwartet: sicher dabei (50 %) plus zufällig dabei (25 % × 3/5) = 65 %.
+    const erwartet = MISCHUNG.eigenes + (1 - MISCHUNG.eigenes - MISCHUNG.nurNeu) * 0.6;
+    expect(feuer / runden).toBeGreaterThan(erwartet - 0.08);
+    expect(feuer / runden).toBeLessThan(erwartet + 0.08);
+    expect(nurNeu / runden).toBeGreaterThan(0.2);
+    expect(neuBeiDrei).toBeGreaterThan(runden * 0.2);
   });
 });
 
@@ -993,6 +1017,111 @@ describe('BroLegends: Meisterstücke', () => {
     const faktor = 100 / (100 + heldWerte(a).faehigkeitstempo);
     expect(abklingFuer(a, 0, 10)).toBeCloseTo(10 * faktor, 5);
     expect(abklingFuer(a, PLATZ_ULT, 50)).toBeCloseTo(50 * faktor * PASSIV.ultTempo.faktor, 5);
+  });
+});
+
+describe('BroLegends: Meisterstücke mit Element (Tom, 14.12.2026)', () => {
+  const nr = (id: string): number => gegenstandNr(id);
+
+  it('ein Meisterstück mit Element zählt wie eine Fähigkeit — je Element eins, höchstens 4', () => {
+    const kit = ['schneeball', 'frostschock', '', ''];
+    expect(zaehle(kit).eis).toBe(2);
+    expect(zaehle(kit, [nr('frostzepter'), -1, -1, -1, -1, -1]).eis).toBe(3);
+    // Zwei Frostzepter sind nicht zwei Eis.
+    expect(zaehle(kit, [nr('frostzepter'), nr('frostzepter'), -1, -1, -1, -1]).eis).toBe(3);
+    // Grundteile und Meisterstücke ohne Element zählen nicht.
+    expect(zaehle(kit, [nr('zauberbuch'), nr('engel'), -1, -1, -1, -1]).eis).toBe(2);
+    // Vier Eis sind voll.
+    expect(zaehle(['schneeball', 'frostschock', 'eisloch', 'lawine'], [nr('frostzepter')]).eis).toBe(4);
+    // Ein zweites Element nebenbei.
+    const z = zaehle(['felsspalt', '', '', ''], [nr('felsenpanzer'), nr('wildherz')]);
+    expect([z.erde, z.tier]).toEqual([2, 1]);
+    expect(taschenElemente([nr('wildherz'), nr('frostzepter'), nr('wildherz')])).toEqual(['tier', 'eis']);
+  });
+
+  it('die Draft-Vorschau zählt das Meisterstück mit', () => {
+    const v = vorschau(['schneeball', '', '', ''], 1, 'frostschock', [nr('frostzepter')]);
+    expect(v).toMatchObject({ element: 'eis', vorher: 2, nachher: 3 });
+  });
+
+  it('mit dem Frostzepter wird aus 2 Eis die Frosthand — verkauft ist sie wieder weg', () => {
+    const { w, a, b } = mit('schneeball');
+    mitKit(a, 'eis', 2);
+    expect(wirke(w, a, 0, { x: b.x, z: b.z, id: -1 })).toBe(true);
+    expect(a.frostUhr).toBe(0);
+    a.abkling[0] = 0;
+    a.tasche[0] = nr('frostzepter');
+    expect(wirke(w, a, 0, { x: b.x, z: b.z, id: -1 })).toBe(true);
+    expect(a.frostUhr).toBeGreaterThan(0);
+    // Verkaufen geht nur am Stützpunkt.
+    const start = startOrt(a.sitz);
+    a.x = start.x;
+    a.z = start.z;
+    expect(verkaufe(w, a, 0)).toBe(true);
+    expect(zaehle(a.kit, a.tasche).eis).toBe(2);
+  });
+
+  it('der Felsenpanzer hebt mit einer Erde-Fähigkeit auf Erde 2: mehr Rüstung als seine eigene', () => {
+    const { a } = mit('felsspalt');
+    const ohne = heldRuestung(a);
+    a.tasche[0] = nr('felsenpanzer');
+    const panzer = GEGENSTAENDE[nr('felsenpanzer')]!.werte.ruestung!;
+    expect(heldRuestung(a)).toBe(ohne + panzer + BONUS.erde.ruestung[2]!);
+  });
+});
+
+describe('BroLegends: Entzünden, Wirbelsturm, Felshaken (Tom, 14.12.2026)', () => {
+  it('Entzünden: Das Ziel brennt 5 s und verliert dabei den ganzen Schaden', () => {
+    const { w, a, b, platz } = mit('entzuenden', 1);
+    b.x = a.x;
+    b.z = a.z + 4;
+    b.betaeubt = 99;
+    const f = FAEHIGKEITEN.find((x) => x.id === 'entzuenden')!;
+    expect(wirke(w, a, platz, { x: b.x, z: b.z, id: b.id })).toBe(true);
+    // Der Werfer soll nicht nebenher zuschlagen: Wer still steht, greift an, was in Reichweite ist.
+    a.betaeubt = 99;
+    expect(b.brennt).toBeGreaterThan(4);
+    laufe(w, f.wert[0] + 0.3);
+    expect(b.brandUhr).toBe(0);
+    // Der ganze Brand nach Magieresistenz — abzüglich dessen, was der Pinguin in den 5 s nachheilt.
+    const brand = f.schaden[0] * durchlass(PINGUIN.magieresistenz);
+    expect(b.maxHp - b.hp).toBeGreaterThan(brand * 0.8);
+    expect(b.maxHp - b.hp).toBeLessThanOrEqual(brand + 0.01);
+  });
+
+  it('Wirbelsturm: zieht alles im Umkreis zur Mitte und schleudert es dann hoch', () => {
+    const { w, a, b, platz } = mit('wirbelsturm', 3);
+    const ort = { x: a.x, z: a.z + 7 };
+    b.x = ort.x + 4.5;
+    b.z = ort.z;
+    expect(wirke(w, a, platz, { ...ort, id: -1 })).toBe(true);
+    expect(w.felder.some((f) => f.art === 'sturm')).toBe(true);
+    for (let i = 0; i < 60 && b.betaeubt <= 0; i += 1) schritt(w, 1 / 30);
+    expect(Math.hypot(b.x - ort.x, b.z - ort.z)).toBeLessThan(2.5);
+    expect(b.betaeubt).toBeGreaterThan(0);
+    expect(b.hp).toBeLessThan(b.maxHp);
+    expect(w.felder.some((f) => f.art === 'sturm')).toBe(false);
+  });
+
+  it('Felshaken: schlägt er in Fels ein, zieht er den Werfer hin', () => {
+    const { w, a, b, platz } = mit('haken');
+    b.x = 40;
+    b.z = 40;
+    // Ein Fels, vor dem 8 m frei sind: dort hinstellen und auf ihn zielen.
+    const fels = HINDERNISSE.find((h) => {
+      const p = { x: h.x, z: h.z - h.r - 8, r: a.r };
+      return Math.abs(p.x) < 28 && Math.abs(p.z) < 50 && HINDERNISSE.every((o) => Math.hypot(p.x - o.x, p.z - o.z) > o.r + a.r + 1);
+    })!;
+    expect(fels).toBeDefined();
+    a.x = fels.x;
+    a.z = fels.z - fels.r - 8;
+    const vorher = { x: a.x, z: a.z };
+    expect(wirke(w, a, platz, { x: fels.x, z: fels.z, id: -1 })).toBe(true);
+    for (let i = 0; i < 30 && Math.hypot(a.x - vorher.x, a.z - vorher.z) < 1; i += 1) schritt(w, 1 / 30);
+    expect(Math.hypot(a.x - vorher.x, a.z - vorher.z)).toBeGreaterThan(4);
+    const amFels = Math.min(...HINDERNISSE.map((h) => Math.hypot(a.x - h.x, a.z - h.z) - h.r));
+    expect(amFels).toBeLessThan(a.r + 1);
+    expect(w.ereignisse.some((e) => e.art === E.zug)).toBe(true);
   });
 });
 
