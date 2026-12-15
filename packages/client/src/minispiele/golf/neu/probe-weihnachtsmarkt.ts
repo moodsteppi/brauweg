@@ -64,3 +64,75 @@ export const WEIHNACHTSMARKT_1: Karte = {
   beschreibung: 'Links um die Buden, über die Eisbahn und zwischen den Christbaumkugeln durch zum Weihnachtsbaum.',
   tags: ['eis', 'bumper', 'zickzack'],
 };
+
+/**
+ * Weihnachtsmarkt 2 — Der Adventsplatz (seit dem 15.12.2026, Rohbau).
+ *
+ * Robins Wunsch zu Tag 1 der Serie: „eine neue Golf Map im Weihnachtsmarkt
+ * Style mit Lichterketten, Adventskränzen". Die Lichterketten und die Kränze
+ * auf den Masten kommen vom Kurs (`advent` in kurse3d.ts), die Bahn selbst
+ * trägt den größten Kranz: **vier Kerzen im Ring** mitten auf dem Platz,
+ * innen glatt wie die Eisbahn.
+ *
+ *   y  0 bis 7,8 ─ vor dem Weihnachtsbaum; Loch bei (7, 3,4), links und
+ *                  rechts je ein Schneehaufen
+ *   y  7,8       ─ zwei Budenreihen, dazwischen eine Gasse (x 5,2 bis 8,8)
+ *   y  9 bis 19  ─ der Adventskranz: vier Kerzen (Bumper) bei 12, 3, 6 und
+ *                  9 Uhr um (7, 14), innen Eis; die Bühne legt den Tannenring
+ *                  darunter (`adventskranz` in zonen3d.tsx)
+ *   y 22,5       ─ Abschlag
+ *
+ * Gerade durch geht nicht: Die Kerze bei 6 Uhr steht genau im Weg. Sicher
+ * ist links oder rechts am Kranz vorbei und dann schräg in die Gasse; wer
+ * mutig ist, spielt zwischen zwei Kerzen durch den Kranz — das Eis trägt den
+ * Ball bis an die Gasse.
+ *
+ * Kisten: links und rechts am Kranz, vor dem Loch.
+ */
+export const WEIHNACHTSMARKT_2: Karte = {
+  id: 'probe-weihnachtsmarkt-2-adventsplatz',
+  name: 'Der Adventsplatz',
+  schwierigkeit: 2,
+  breite: 14,
+  hoehe: 26,
+  par: 3,
+  schlagLimit: 8,
+  zeitLimitS: 90,
+  abschlaege: [
+    [6.4, 22.5],
+    [7.6, 22.5],
+    [6.4, 23.7],
+    [7.6, 23.7],
+  ],
+  loch: [7, 3.4],
+  waende: [
+    // Die Budenreihen links und rechts der Gasse.
+    { x: 0, y: 7.8, w: 5.2, h: 0.8 },
+    { x: 8.8, y: 7.8, w: 5.2, h: 0.8 },
+  ],
+  zonen: [
+    // Innen im Kranz glattes Eis.
+    { art: 'eis', x: 5.4, y: 12.4, w: 3.2, h: 3.2 },
+    // Der Kranz: vier Kugeln im Ring um (8, 14).
+    { art: 'bumper', x: 7, y: 11.6, r: 0.6 },
+    { art: 'bumper', x: 9.4, y: 14, r: 0.6 },
+    { art: 'bumper', x: 7, y: 16.4, r: 0.6 },
+    { art: 'bumper', x: 4.6, y: 14, r: 0.6 },
+    // Schneehaufen links und rechts vor dem Baum.
+    { art: 'sand', x: 2.8, y: 3.6, r: 1.3 },
+    { art: 'sand', x: 11.2, y: 4.2, r: 1.3 },
+    // Und zwei kleine am Eingang, damit der weite Schlag zur Seite nicht geschenkt ist.
+    { art: 'sand', x: 2.6, y: 19.6, r: 1 },
+    { art: 'sand', x: 11.4, y: 19.6, r: 1 },
+  ],
+  kisten: [
+    [2, 14],
+    [12, 14],
+    [7, 6],
+  ],
+  dekor: 'eis',
+  kurs: 'weihnachtsmarkt',
+  thema: 'Weihnachtsmarkt',
+  beschreibung: 'Am Adventskranz vorbei oder mitten hindurch, dann durch die Budengasse zum Weihnachtsbaum.',
+  tags: ['eis', 'bumper', 'gasse'],
+};

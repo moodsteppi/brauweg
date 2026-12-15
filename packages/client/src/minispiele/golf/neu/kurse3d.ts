@@ -150,6 +150,13 @@ export interface Kurs3d {
   matte: readonly [string, string];
   /** Die Deckleiste auf der Bande: Ton über der Bandenkachel und Farbe ohne Bild. */
   deckleiste: { ton: string; farbe: string };
+  /**
+   * Advent (seit dem 15.12.2026, nur der Weihnachtsmarkt): Die Wimpelketten
+   * werden zu Lichterketten mit diesen Birnenfarben, weitere Ketten hängen
+   * quer über die Bahn, und auf den Masten sitzt ein Adventskranz statt des
+   * Fahnentuchs. Ohne Angabe bleibt alles Wimpel und Fahne.
+   */
+  advent?: { birnen: readonly string[] };
 }
 
 /* --------------------------------------------------------------------------
@@ -625,9 +632,16 @@ const WEIHNACHTSMARKT: Kurs3d = {
       { modell: 'schneemann', ersatz: 'eisberg/schneemann', hoehe: [1.6, 1.9], breit: 0.82 },
       { modell: 'stehtisch', ersatz: 'bank', hoehe: [1.1, 1.25], breit: 0.85 },
       { modell: 'nussknacker', hoehe: [1.6, 1.9], breit: 0.47 },
+      // Tag 1 der Wunschserie (15.12.2026): mehr Weihnachten zwischen den Buden.
+      { modell: 'engel', hoehe: [1.7, 2], breit: 0.84 },
+      { modell: 'rentier', hoehe: [1.5, 1.8], breit: 0.78 },
+      { modell: 'schlitten', hoehe: [1.1, 1.3], breit: 1.28 },
+      { modell: 'lebkuchenmann', hoehe: [1.3, 1.6], breit: 0.82 },
     ],
     klein: [
       { modell: 'geschenke', hoehe: [0.6, 0.8], breit: 1.04 },
+      // Der Türkranz der Kartstrecke, aufrecht an die Bande gelehnt.
+      { modell: 'kranz', hoehe: [0.8, 1], breit: 1 },
       { modell: 'kerze', hoehe: [0.6, 0.75], breit: 0.99 },
       { modell: 'zuckerstange', hoehe: [0.9, 1.1], breit: 0.46 },
     ],
@@ -640,6 +654,8 @@ const WEIHNACHTSMARKT: Kurs3d = {
   lochfahne: '#c8282e',
   matte: ['#7a2a26', '#2f6a38'],
   deckleiste: { ton: '#f0d2a8', farbe: '#8a5a32' },
+  // Warmweiß überwiegt; ein paar bunte Birnen, damit es nach Markt aussieht und nicht nach Büro.
+  advent: { birnen: ['#ffd98a', '#ffb347', '#fff2c4', '#ff6b5a', '#ffd98a', '#9fd8ff', '#fff2c4', '#7dff9a'] },
 };
 
 export const KURSE3D: readonly Kurs3d[] = [BURGHOF, PIRATENBUCHT, EISBERG, WOLKENINSELN, VULKANGIPFEL, WEIHNACHTSMARKT];
