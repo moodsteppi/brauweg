@@ -10,8 +10,8 @@ import { PROBEBAHNEN, PROBE_HOEHE, PROBE_ZONEN, probebahn } from './probe-bahnen
 import { bodenAn, drehkreuzGrad, kisteDa, kistenort, kistenzahl, lochEffekt, windAn } from './zustandslese';
 
 describe('Bahnen der Probe', () => {
-  it('gibt es unter ihren drei Kennungen; alles andere ist das Burgtor', () => {
-    expect(Object.keys(PROBEBAHNEN).sort()).toEqual(['burgtor', 'hoehe', 'zonen']);
+  it('gibt es unter ihren vier Kennungen; alles andere ist das Burgtor', () => {
+    expect(Object.keys(PROBEBAHNEN).sort()).toEqual(['burgtor', 'hoehe', 'weihnachtsmarkt', 'zonen']);
     expect(probebahn('zonen').karte).toBe(PROBE_ZONEN);
     expect(probebahn('gibt-es-nicht')).toBe(PROBEBAHNEN.burgtor);
     expect(probebahn(null)).toBe(PROBEBAHNEN.burgtor);
