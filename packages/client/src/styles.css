@@ -18606,9 +18606,43 @@ span.hub-angebot-art.poker-jeton-stapel {
 }
 /* `hidden` allein reicht nicht: display:flex oben schlaegt das Attribut. */
 .anbieter-knoepfe[hidden] { display: none; }
-/* Geburtsdatum bei der Erstanmeldung — sieht aus wie das Feld im Formular. */
-.anbieter-nachfrage { margin-top: 0.75rem; }
-.anbieter-nachfrage p { margin: 0 0 0.4rem; }
+/* Geburtsdatum bei der Erstanmeldung — sieht aus wie das Feld im Formular.
+   Ein Blatt von unten ueber allem: Als Kasten an der Stelle der Knoepfe lag
+   es am Handy unter dem Rand (14.12.2026, AnbieterKnoepfe.tsx). */
+.anbieter-nachfrage-schirm {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom));
+  background: rgba(0, 0, 0, 0.6);
+  overflow-y: auto;
+}
+.anbieter-nachfrage {
+  width: 100%;
+  max-width: 26rem;
+  padding: 1.1rem;
+  border-radius: 1rem;
+  background: var(--panel, #1d2430);
+  box-shadow: 0 -0.5rem 2rem rgba(0, 0, 0, 0.5);
+}
+.anbieter-nachfrage-titel { margin: 0 0 0.3rem; font-size: 1.25rem; }
+.anbieter-nachfrage p { margin: 0 0 0.6rem; }
+.anbieter-nachfrage label { display: block; margin-bottom: 0.7rem; }
+/* iOS zeichnet ein leeres Datumsfeld als leere Flaeche — ohne Hinweis sieht
+   es kaputt aus. Nur dort: Chrome hat einen eigenen Platzhalter und zeigte
+   ihn sonst doppelt (`-webkit-touch-callout` kennt nur iOS-WebKit). */
+@supports (-webkit-touch-callout: none) {
+  .anbieter-nachfrage input[type='date'][data-leer]::before {
+    content: 'TT.MM.JJJJ';
+    opacity: 0.5;
+  }
+  .anbieter-nachfrage input[type='date'][data-leer]:focus::before { content: ''; }
+}
+.anbieter-nachfrage .row { display: flex; gap: 0.6rem; }
+.anbieter-nachfrage .row .primary { flex: 1; }
 .anbieter-google {
   display: flex;
   justify-content: center;
