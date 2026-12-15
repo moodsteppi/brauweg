@@ -5,6 +5,7 @@ import { aktiveSprache, t } from '../i18n';
 import { inApp, pcClient } from '../laufzeit';
 import { ladeAnbieterConfig, ladeApple, ladeGoogle, type Anbieter, type AnbieterConfig } from './anbieter';
 import { appleNativAnmelden, kannAppleNativ } from './apple-nativ';
+import { meldeSchritt } from '../statistik-ereignis';
 
 /**
  * Die Knoepfe "Mit Apple anmelden" und "Mit Google anmelden".
@@ -408,6 +409,14 @@ function AnbieterKnoepfeWeb({
  * Anmeldung; dann geht es zurueck zu den Knoepfen, und die Absage steht, wo
  * jede andere Anmeldemeldung steht.
  *
+ * Seit dem 15.12.2026 ein eigenes Blatt ueber allem statt eines Kastens an
+ * der Stelle der Knoepfe: Am 14.12. hat sich jemand in der iOS-App mit Apple
+ * angemeldet und ist genau hier verschwunden. Der Kasten stand ganz unten im
+ * Startbildschirm, Geburtstag und „Konto anlegen“ lagen unter dem Rand (bei
+ * 812 px Hoehe auf 918 und 1021 px) — fuer ihn sah es aus, als waere der
+ * Apple-Knopf nur verschwunden. Der Trichter zaehlt den Schritt seitdem als
+ * `anbieter_nachfrage`.
+ *
  * Kein eigenes `<form>`: Die Knoepfe stehen auf dem Auth-Bildschirm INNERHALB
  * des Anmeldeformulars, ein Formular darin waere ungueltig. Deshalb faengt die
  * Eingabe ihr Enter selbst ab — sonst schickte es das Passwortformular
@@ -433,6 +442,15 @@ function GeburtstagNachfrage({
   const [name, setName] = useState(namensvorschlag === 'Spieler' ? '' : namensvorschlag);
   const [busy, setBusy] = useState(false);
   const nameOk = name.trim().length >= 2 && name.trim().length <= 30;
+  const nameFeld = useRef<HTMLInputElement | null>(null);
+  const datumFeld = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    meldeSchritt('anbieter_nachfrage');
+    // Den Blick gleich aufs erste leere Feld — am Handy oeffnet das die Tastatur
+    // bzw. das Datumsrad nicht von selbst, markiert aber, wo es weitergeht.
+    (nameFeld.current?.value ? datumFeld.current : nameFeld.current)?.focus({ preventScroll: true });
+  }, []);
 
   const absenden = async (): Promise<void> => {
     if (!datum || !nameOk || busy) return;
@@ -451,51 +469,57 @@ function GeburtstagNachfrage({
   };
 
   return (
-    <div className="anbieter-nachfrage" role="group" aria-label={t('anmeldung.nachfrage.titel')}>
-      <p>{t('anmeldung.nachfrage.text')}</p>
-      <label>
-        {t('anmeldung.nachfrage.spielername')}
-        <input
-          type="text"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              e.preventDefault();
-              void absenden();
-            }
-          }}
-          minLength={2}
-          maxLength={30}
-          autoComplete="nickname"
-          required
-        />
-        <span className="muted">{t('anmeldung.nachfrage.spielernameHinweis')}</span>
-      </label>
-      <label>
-        {t('anmeldung.geburtstag')}
-        <input
-          type="date"
-          value={datum}
-          onChange={(e) => setDatum(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              e.preventDefault();
-              void absenden();
-            }
-          }}
-          max={new Date().toISOString().slice(0, 10)}
-          required
-        />
-        <span className="muted">{t('anmeldung.mindestalter')}</span>
-      </label>
-      <div className="row">
-        <button type="button" className="primary" onClick={() => void absenden()} disabled={!datum || !nameOk || busy}>
-          {t('anmeldung.kontoAnlegen')}
-        </button>
-        <button type="button" onClick={onVerworfen} disabled={busy}>
-          {t('anmeldung.nachfrage.abbrechen')}
-        </button>
+    <div className="anbieter-nachfrage-schirm">
+      <div className="anbieter-nachfrage" role="dialog" aria-modal="true" aria-label={t('anmeldung.nachfrage.titel')}>
+        <h2 className="anbieter-nachfrage-titel">{t('anmeldung.nachfrage.ueberschrift')}</h2>
+        <p>{t('anmeldung.nachfrage.text')}</p>
+        <label>
+          {t('anmeldung.nachfrage.spielername')}
+          <input
+            ref={nameFeld}
+            type="text"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                void absenden();
+              }
+            }}
+            minLength={2}
+            maxLength={30}
+            autoComplete="nickname"
+            required
+          />
+          <span className="muted">{t('anmeldung.nachfrage.spielernameHinweis')}</span>
+        </label>
+        <label>
+          {t('anmeldung.geburtstag')}
+          <input
+            ref={datumFeld}
+            type="date"
+            value={datum}
+            data-leer={datum === '' ? '' : undefined}
+            onChange={(e) => setDatum(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                void absenden();
+              }
+            }}
+            max={new Date().toISOString().slice(0, 10)}
+            required
+          />
+          <span className="muted">{t('anmeldung.mindestalter')}</span>
+        </label>
+        <div className="row">
+          <button type="button" className="primary" onClick={() => void absenden()} disabled={!datum || !nameOk || busy}>
+            {t('anmeldung.kontoAnlegen')}
+          </button>
+          <button type="button" onClick={onVerworfen} disabled={busy}>
+            {t('anmeldung.nachfrage.abbrechen')}
+          </button>
+        </div>
       </div>
     </div>
   );

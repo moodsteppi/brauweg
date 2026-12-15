@@ -61,7 +61,8 @@ export default {
   'anmeldung.anbieter.googleWeiter': 'Weiter mit Google',
 
   'anmeldung.nachfrage.titel': 'Spielername und Geburtsdatum',
-  'anmeldung.nachfrage.text': 'Fast geschafft - noch zwei Angaben, dann legen wir dein Konto an.',
+  'anmeldung.nachfrage.ueberschrift': 'Fast geschafft!',
+  'anmeldung.nachfrage.text': 'Noch zwei Angaben, dann legen wir dein Konto an.',
   'anmeldung.nachfrage.spielername': 'Spielername',
   'anmeldung.nachfrage.spielernameHinweis': 'So sehen dich die anderen am Tisch und in den Ranglisten.',
   'anmeldung.nachfrage.abbrechen': 'Abbrechen',
