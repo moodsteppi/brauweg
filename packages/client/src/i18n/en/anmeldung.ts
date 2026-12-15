@@ -60,7 +60,8 @@ export default {
   'anmeldung.anbieter.googleWeiter': 'Continue with Google',
 
   'anmeldung.nachfrage.titel': 'Player name and date of birth',
-  'anmeldung.nachfrage.text': "Almost done - just two more details and we'll create your account.",
+  'anmeldung.nachfrage.ueberschrift': 'Almost done!',
+  'anmeldung.nachfrage.text': "Just two more details and we'll create your account.",
   'anmeldung.nachfrage.spielername': 'Player name',
   'anmeldung.nachfrage.spielernameHinweis': 'This is how others see you at the table and on the leaderboards.',
   'anmeldung.nachfrage.abbrechen': 'Cancel',
