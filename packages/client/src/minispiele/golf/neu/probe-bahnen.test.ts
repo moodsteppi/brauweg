@@ -7,11 +7,12 @@ import { neuePartie, starteLoch } from '../physik';
 import { KACHELROLLEN, KURSE3D, kursVon, modellwuensche } from './kurse3d';
 import { Lauf } from './lauf';
 import { PROBEBAHNEN, PROBE_HOEHE, PROBE_ZONEN, probebahn } from './probe-bahnen';
+import { adventskranz } from './zonen3d';
 import { bodenAn, drehkreuzGrad, kisteDa, kistenort, kistenzahl, lochEffekt, windAn } from './zustandslese';
 
 describe('Bahnen der Probe', () => {
-  it('gibt es unter ihren vier Kennungen; alles andere ist das Burgtor', () => {
-    expect(Object.keys(PROBEBAHNEN).sort()).toEqual(['burgtor', 'hoehe', 'weihnachtsmarkt', 'zonen']);
+  it('gibt es unter ihren fünf Kennungen; alles andere ist das Burgtor', () => {
+    expect(Object.keys(PROBEBAHNEN).sort()).toEqual(['burgtor', 'hoehe', 'weihnachtsmarkt', 'weihnachtsmarkt2', 'zonen']);
     expect(probebahn('zonen').karte).toBe(PROBE_ZONEN);
     expect(probebahn('gibt-es-nicht')).toBe(PROBEBAHNEN.burgtor);
     expect(probebahn(null)).toBe(PROBEBAHNEN.burgtor);
@@ -19,6 +20,13 @@ describe('Bahnen der Probe', () => {
     expect(probebahn('constructor')).toBe(PROBEBAHNEN.burgtor);
     // Echte neue Bahnen gehen über ihre Kennung (seit dem 06.12.2026).
     expect(probebahn('neu-vulkangipfel-1-basaltsaeulen').karte.id).toBe('neu-vulkangipfel-1-basaltsaeulen');
+  });
+
+  it('der Adventsplatz hat seinen Adventskranz, die Glühweingasse nicht', () => {
+    expect(adventskranz(PROBEBAHNEN.weihnachtsmarkt2.karte)).toEqual({ x: 7, y: 14, r: expect.closeTo(2.4, 5) });
+    // Zwei Kugeln sind kein Kranz, und außerhalb des Weihnachtsmarkts bleibt ein Bumper ein Bumper.
+    expect(adventskranz(PROBEBAHNEN.weihnachtsmarkt.karte)).toBeNull();
+    expect(adventskranz({ ...PROBEBAHNEN.weihnachtsmarkt2.karte, kurs: 'burghof' })).toBeNull();
   });
 
   it('„zonen" enthält jede der neun Zonenarten', () => {
