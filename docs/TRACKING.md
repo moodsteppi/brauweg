@@ -24,7 +24,8 @@ stehen nur Konstanten, nie Kennungen, Adressen oder freie Texte.
   `instagram`, `eigene`, `flyer`, …). Ein neuer Topf braucht eine Zeile auf
   **beiden** Seiten; fehlt er beim Server, fällt der Besuch ganz weg.
 - **Schritte** (`TRICHTER_SCHRITTE`): `anmeldung_gezeigt`, `gast_gewaehlt`,
-  `registrieren_gewaehlt`, `anbieter_gewaehlt`, `registriert`,
+  `registrieren_gewaehlt`, `anbieter_nachfrage` (seit 15.12.: Apple/Google
+  fragt Name und Geburtsdatum), `anbieter_gewaehlt`, `registriert`,
   `hub_erreicht`, `spiel_geoeffnet`, `am_tisch`.
 - **Stufen**: Klicks `1-2 | 3-5 | 6-10 | 11-20 | 21+`, Zeit `0-10s | 11-30s |
   31-60s | 1-3min | 3-10min | 10min+`. Gezählt werden `pointerdown` vom Start

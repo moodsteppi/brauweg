@@ -22,6 +22,7 @@ const TRICHTER: readonly [string, string][] = [
   ['gast_gewaehlt', '„Ohne Konto“ getippt'],
   ['registrieren_gewaehlt', 'Registrieren geöffnet'],
   ['registriert', 'Registriert'],
+  ['anbieter_nachfrage', 'Apple/Google: Geburtsdatum gefragt'],
   ['anbieter_gewaehlt', 'Apple/Google angemeldet'],
   ['hub_erreicht', 'Im Hub angekommen'],
   ['spiel_geoeffnet', 'Erstes Spiel geöffnet'],

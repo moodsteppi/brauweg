@@ -324,10 +324,12 @@
 
 /* Die Geburtstags-Nachfrage nach der ersten Anbieter-Anmeldung. */
 .anmeldung .anbieter-nachfrage {
-  padding: 0.9rem;
+  padding: 1.1rem;
   border-radius: 1rem;
-  background: var(--anm-flaeche);
+  /* Undurchsichtig: Das Blatt liegt ueber dem Startbild (styles.css). */
+  background: var(--anm-grund);
   border: 1.5px solid var(--anm-linie);
+  color: var(--anm-tinte);
 }
 .anmeldung .anbieter-nachfrage input {
   width: 100%;

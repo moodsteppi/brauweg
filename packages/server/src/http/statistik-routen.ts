@@ -120,8 +120,14 @@ export const TRICHTER_SCHRITTE = [
   'gast_gewaehlt',
   /** Formular „Konto anlegen“ geoeffnet. */
   'registrieren_gewaehlt',
-  /** Mit Google oder Apple angefangen. */
+  /** Mit Google oder Apple angemeldet — angekommen, auch nach der Nachfrage unten. */
   'anbieter_gewaehlt',
+  /**
+   * Erstanmeldung mit Apple/Google: Spielername und Geburtsdatum werden
+   * gefragt (15.12.2026). Ohne Abschluss entsteht kein Konto — am 14.12. ist
+   * genau hier jemand aus der App verschwunden.
+   */
+  'anbieter_nachfrage',
   /** Registrierung abgeschickt und angenommen — wartet jetzt auf die Mail. */
   'registriert',
   /** Die Startseite mit den Spielen ist erreicht (angemeldet oder als Gast). */

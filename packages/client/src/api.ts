@@ -30,6 +30,7 @@ export type TrichterSchritt =
   | 'gast_gewaehlt'
   | 'registrieren_gewaehlt'
   | 'anbieter_gewaehlt'
+  | 'anbieter_nachfrage'
   | 'registriert'
   | 'hub_erreicht'
   | 'spiel_geoeffnet'
