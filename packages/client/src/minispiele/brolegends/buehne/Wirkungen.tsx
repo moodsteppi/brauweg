@@ -584,6 +584,18 @@ export function Ereignisse({ welt, ich }: { welt: WeltRef; ich: number }): React
           if (nah) klang.wurf(platz === PLATZ_ULT ? 2 : platz > 0 ? 1 : 0);
           break;
         }
+        case E.wirkt: {
+          // Ein Pinguin holt aus: der Ton steigt, solange die Wirkzeit läuft. Gegner im Verborgenen hört man nicht.
+          const f = FAEHIGKEITEN[e.b];
+          const von = w.helden[e.a];
+          if (f && von && nah && zeige(w, von)) klang.aufbau(f.wirkzeit, von.kit.indexOf(f.id) === PLATZ_ULT);
+          break;
+        }
+        case E.abbruch: {
+          const von = w.helden[e.a];
+          if (von && nah && zeige(w, von)) klang.abbruch();
+          break;
+        }
         case E.brocken:
           neu(e.x, e.z, 0.5, e.a * 1.25, 0.55, '#ffcf8a');
           if (nah) klang.brocken();

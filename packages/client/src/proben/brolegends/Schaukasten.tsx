@@ -17,6 +17,10 @@
  *           blick: das Spielbild an der Stelle x, z (Vorgabe: am äußeren Turm der engen Lane), die Welt läuft
  *           karte: die ganze Karte von oben, ohne Nebel (neue Karte, 14.12.2026)
  *           turm: ein Eisturm aus der Nähe; `kaputt=1` zeigt ihn gefallen
+ *           wirkt: die Wirkzeit (18.12.2026) — Tom holt zu `was=<Fähigkeit>` aus, angehalten bei `stand=<0–1>`
+ *             (Vorgabe 0,6); `stand=lauf` lässt den Wurf in Echtzeit ablaufen und setzt ihn immer wieder neu an.
+ *             `seite=1` zeigt dasselbe von der anderen Seite: als Gegner, mit der roten Ansage. `d=<m>` ist der
+ *             Abstand zum Gegner, `sturz=<0–1>` zeigt beim Meteor den Fall nach dem Ausholen.
  *   breit   1 = Rechner-Ansicht (Maus und Tastatur), sonst Handy
  *   x, z    Ort für `blick` (fx, fz: Ort des Gegners, etwa unter dem Turm), `vor=<s>` lässt die Welt vorher so lange
  *           laufen, `tempo` ist der Zeitraffer (Vorgabe 4); `turm=<0–7>` wählt den Turm für `turm`
@@ -39,8 +43,12 @@ import { BroLegends } from '../../screens/BroLegends';
 import { Spielbild, type Steuerung } from '../../minispiele/brolegends/Spielbild';
 import stil from '../../minispiele/brolegends/brolegends.module.css';
 import { gegenstandNr } from '../../minispiele/brolegends/kern/laden';
+import { rechneSicht } from '../../minispiele/brolegends/kern/blick';
+import { VORRAT } from '../../minispiele/brolegends/kern/elemente';
+import { PLATZ_ULT, faehigkeitPer } from '../../minispiele/brolegends/kern/faehigkeiten';
+import { laneX } from '../../minispiele/brolegends/kern/karte';
 import { botSchritt, neuerBot } from '../../minispiele/brolegends/kern/bot';
-import { type Welt, erzeugeWelt, schritt, startOrt } from '../../minispiele/brolegends/kern/welt';
+import { type Welt, type Zielangabe, erzeugeWelt, schritt, spuleWirkzeit, startOrt, wirke } from '../../minispiele/brolegends/kern/welt';
 import { Bauten, Monsterschar } from '../../minispiele/brolegends/buehne/Einheiten';
 import { Grund } from '../../minispiele/brolegends/buehne/Grund';
 import { Himmel, Licht } from '../../minispiele/brolegends/buehne/Himmel';
@@ -51,6 +59,8 @@ const suche = new URLSearchParams(location.search);
 const fall = suche.get('fall') ?? 'draft';
 const breit = suche.get('breit') === '1';
 const nichts = (): void => undefined;
+/** `fall=wirkt`: von welchem Sitz aus geschaut wird (0 = der Werfer, 1 = sein Gegner). */
+const seite = suche.get('seite') === '1' ? 1 : 0;
 
 const w = erzeugeWelt(Number(suche.get('saat') ?? 11), [
   { name: 'Tom', figur: 'basis', bot: false },
@@ -93,6 +103,27 @@ if (fall === 'draft' || fall === 'ult') {
   b.z = Number(suche.get('fz') ?? 54);
   // `vor=<s>`: so viele Sekunden vorlaufen lassen, damit Wellen am Turm stehen und er schießt.
   for (let i = 0; i < Number(suche.get('vor') ?? 0) * 30; i += 1) schritt(w, 1 / 30);
+} else if (fall === 'wirkt') {
+  // Wirkzeit: beide auf der Lane, frei von Felsen und Büschen; Tom hat die gewünschte Fähigkeit, der Gegner steht
+  // so, dass sie ihn träfe.
+  const f = faehigkeitPer(suche.get('was') ?? 'zap') ?? faehigkeitPer('zap')!;
+  const platz = wirktPlatz(f.id);
+  const rest = ['schneeball', 'frostschock', 'eisloch', 'lawine'].map((id, i) => (i === platz || id === f.id ? '' : id));
+  rest[platz] = f.id;
+  h.kit = rest;
+  h.rang = rest.map((id) => (id ? 1 : 0));
+  const b = w.helden[1]!;
+  b.stufe = 9;
+  b.kit = ['feuerball', 'feuerfeld', 'flammensprung', 'meteor'];
+  b.rang = [3, 2, 2, 1];
+  const weit = Number(suche.get('d') ?? (f.zielart === 'sofort' ? Math.max(2.5, f.radius * 0.55) : Math.min(7.5, f.reichweite * 0.8)));
+  h.z = Number(suche.get('z') ?? -26);
+  h.x = laneX(1, h.z);
+  b.z = h.z + weit;
+  b.x = laneX(1, b.z);
+  h.angriffUhr = 999;
+  b.angriffUhr = 999;
+  rechneSicht(w);
 } else if (fall === 'turm' || fall === 'karte') {
   const nr = Number(suche.get('turm') ?? 2);
   if (suche.get('kaputt') === '1') w.tuerme[nr]!.tot = true;
@@ -134,10 +165,77 @@ if (fall === 'draft' || fall === 'ult') {
   w.zeit = 754;
 }
 
+/** Auf welchem Platz eine Fähigkeit im Schaukasten liegt: Ults auf R, alles andere auf Q. */
+function wirktPlatz(id: string): number {
+  return Object.values(VORRAT).some((plaetze) => plaetze[PLATZ_ULT]!.includes(id)) ? PLATZ_ULT : 0;
+}
+
+/**
+ * `fall=wirkt`: Tom setzt den Wurf an. Angehalten bleibt die Wirkzeit bei `stand` stehen (die Welt rechnet nicht,
+ * nur die Bühne spielt weiter) und wird alle paar Augenblicke neu angesetzt, damit der Zauberkreis nicht erlischt;
+ * mit `stand=lauf` läuft alles in Echtzeit und beginnt nach einer Pause von vorn.
+ */
+function wirktTakt(): (dt: number) => void {
+  const f = faehigkeitPer(h.kit[wirktPlatz(suche.get('was') ?? 'zap')])!;
+  const platz = h.kit.indexOf(f.id);
+  const b = w.helden[1]!;
+  const lauf = suche.get('stand') === 'lauf';
+  const stand = lauf ? 0 : Math.max(0, Math.min(0.999, Number(suche.get('stand') ?? 0.6)));
+  const sturz = suche.get('sturz');
+  let uhr = 0;
+  const setzeAn = (): void => {
+    h.wirkPlatz = -1;
+    h.abkling = h.abkling.map(() => 0);
+    h.betaeubt = 0;
+    for (const x of [h, b]) {
+      x.hp = x.maxHp;
+      x.angriffUhr = 999;
+    }
+    b.betaeubt = 0;
+    b.stumm = 0;
+    b.wurzel = 0;
+    b.gefroren = 0;
+    rechneSicht(w);
+    const ziel: Zielangabe = f.zielart === 'sofort' ? { x: h.x, z: h.z, id: -1 } : { x: b.x, z: b.z, id: b.id };
+    wirke(w, h, platz, ziel);
+  };
+  return (dt) => {
+    if (lauf) {
+      schritt(w, dt);
+      if (h.wirkPlatz < 0) {
+        uhr -= dt;
+        if (uhr <= 0) {
+          setzeAn();
+          uhr = 2.2;
+        }
+      }
+      return;
+    }
+    if (sturz !== null && f.id === 'meteor') {
+      // Der Meteor fällt: Ausholen überspringen, den Brocken auf halbem Weg festhalten.
+      let feld = w.felder.find((x) => x.art === 'brocken');
+      if (!feld) {
+        setzeAn();
+        spuleWirkzeit(w, h);
+        feld = w.felder.find((x) => x.art === 'brocken');
+      }
+      if (feld) feld.uhr = feld.dauer * (1 - Math.max(0, Math.min(0.98, Number(sturz))));
+      return;
+    }
+    uhr -= dt;
+    if (h.wirkPlatz < 0 || uhr <= 0) {
+      setzeAn();
+      uhr = f.wirkzeit + 0.05;
+    }
+    h.wirkUhr = f.wirkzeit * (1 - stand);
+  };
+}
+
 /** Das echte Spielbild, angehalten: Die Steuerung tut nichts, die Welt steht (bei `blick` läuft sie, ohne Bots). */
 function Spiel(): React.JSX.Element {
   const welt = useRef<Welt>(w);
   const bots = useMemo(() => (fall === 'lauf' ? w.helden.map(() => neuerBot(w, 'dunkel')) : []), []);
+  const wirkt = useMemo(() => (fall === 'wirkt' ? wirktTakt() : nichts), []);
   const steuer = useMemo<Steuerung>(
     () => ({
       takt:
@@ -148,11 +246,13 @@ function Spiel(): React.JSX.Element {
             }
           : fall === 'blick'
             ? (dt: number) => schritt(w, dt * Number(suche.get('tempo') ?? 4))
-            : nichts,
+            : fall === 'wirkt'
+              ? wirkt
+              : nichts,
       wirke: nichts, lerne: nichts, waehle: nichts, kaufe: nichts, verkaufe: nichts, kaufePosten: nichts, stellePosten: nichts, nutze: nichts }),
-    [],
+    [wirkt],
   );
-  return <Spielbild welt={welt} ich={0} laeuft steuer={steuer} />;
+  return <Spielbild welt={welt} ich={fall === 'wirkt' ? seite : 0} laeuft steuer={steuer} />;
 }
 
 /** Die Kamera für `karte` und `turm`: fest, ohne Pinguin. */
@@ -204,10 +304,10 @@ function Kartenblick(): React.JSX.Element {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    {fall === 'spiel' || fall === 'lauf' || fall === 'blick' ? <Spiel /> : null}
+    {fall === 'spiel' || fall === 'lauf' || fall === 'blick' || fall === 'wirkt' ? <Spiel /> : null}
     {fall === 'karte' || fall === 'turm' ? <Kartenblick /> : null}
     {fall === 'start' ? <BroLegends onBack={nichts} /> : null}
-    <div hidden={fall === 'spiel' || fall === 'lauf' || fall === 'blick' || fall === 'karte' || fall === 'turm' || fall === 'start'} className={stil.spiel} data-rechner={breit ? '' : undefined} style={{ background: 'radial-gradient(circle at 50% 35%, #3b7fae, #16324f 70%, #0b1a2b)' }}>
+    <div hidden={fall === 'spiel' || fall === 'lauf' || fall === 'blick' || fall === 'wirkt' || fall === 'karte' || fall === 'turm' || fall === 'start'} className={stil.spiel} data-rechner={breit ? '' : undefined} style={{ background: 'radial-gradient(circle at 50% 35%, #3b7fae, #16324f 70%, #0b1a2b)' }}>
       {(fall === 'draft' || fall === 'ult') && <Auswahl held={h} saat={w.saat} platz={fall === 'ult' ? 3 : 2} breit={breit} onWaehle={nichts} onSpaeter={nichts} />}
       {(fall === 'haendler' || fall === 'ring') && <Haendler held={h} offen breit={breit} onKaufe={nichts} onVerkaufe={nichts} onPosten={nichts} onZu={nichts} />}
       {fall === 'laden' && <Ladebild geladen={false} zeile="Gegen Bot" />}

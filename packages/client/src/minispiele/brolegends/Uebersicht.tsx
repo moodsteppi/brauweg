@@ -8,7 +8,7 @@
 
 import React from 'react';
 
-import { PLATZ_TASTE, PLATZ_ULT, RANG_MAX, beschreibe, faehigkeit, rangAb, reichweiteWort } from './kern/faehigkeiten';
+import { PLATZ_TASTE, PLATZ_ULT, RANG_MAX, beschreibe, faehigkeit, rangAb, reichweiteWort, wirkzeitWort } from './kern/faehigkeiten';
 import { ELEMENTE, elementVon } from './kern/elemente';
 import { GEGENSTAENDE, WERT_INFO, WERT_REIHE, gegenstandWerte, meisterPlaetze } from './kern/laden';
 import { type Held, type Welt, heldMagieresistenz, heldRuestung, heldSchaden, heldTempo, heldWerte, teamKills } from './kern/welt';
@@ -102,7 +102,7 @@ export function Seite({ h, du, breit, lernbar, onLerne }: { h: Held; du: boolean
                 <p>{beschreibe(f, Math.max(1, rang))}</p>
                 <small>
                   {element ? `${ELEMENTE[element].name} · ` : ''}
-                  {reichweiteWort(f)} · {String(f.abkling[Math.max(0, rang - 1)]).replace('.', ',')} s{platz === PLATZ_ULT ? ' · Ult' : ''}
+                  {reichweiteWort(f)} · {wirkzeitWort(f)} · {String(f.abkling[Math.max(0, rang - 1)]).replace('.', ',')} s Abklingzeit{platz === PLATZ_ULT ? ' · Ult' : ''}
                 </small>
               </div>
               {kannPunkt && (

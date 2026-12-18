@@ -197,6 +197,10 @@ Sterne im Grund — dieselbe Welt wie die goldenen Rahmen im Spind.
   (`KOMBO` in `kern/welt.ts`): Zap lädt auf → Blitz +60 %. Frostschock
   friert ein → Meteor und Lawine +35 %. Glutfeld setzt in Brand →
   Grundangriffe +25 %. Über markierten Vasallen schwebt ein farbiger Kristall.
+- **Wirkzeit** (seit 18.12.2026): Fähigkeiten holen erst aus, sagen sich am
+  Boden an und wirken dann. Wer aus der Fläche läuft, wird nicht getroffen;
+  Betäubung bricht den Wurf ab. Schilde, Sprünge und Verwandlungen bleiben
+  sofort. Alles dazu im Abschnitt „Wirkzeit“ weiter unten.
 - **Vasallen** sind kleine Pinguinritter in den Farben des alten Icons, der
   eigene Pinguin ein Champion-Ritter mit Helm, Federbusch und Umhang.
   Seit dem 09.12.2026 (Tom: „richtige Pinguine … richtige Ritter, noch viel
@@ -359,7 +363,8 @@ legt alles als WebP nach `…/brolegends/bilder/karte/`. Zusammen 1,17 MB:
 | Gemalte Bilder | `…/brolegends/bilder/` (alle 58 der ersten Bestellung da, 14.12.2026), Bestellung in `docs/brolegends-bildbestellung.md`, einbauen mit `werkzeug/brolegends-bilder.sh` |
 | Kartenbilder (Boden, Fels, Zeichen, Panorama; Higgsfield, 18.12.2026) | `…/brolegends/bilder/karte/`, Originale in `~/Desktop/brolegends-bilder/karte-higgsfield/`, einbauen mit `werkzeug/brolegends-kartenbilder.py` |
 | Boden, Himmel und Licht der Bühne | `…/brolegends/buehne/Grund.tsx`, `…/brolegends/buehne/Himmel.tsx`, `…/brolegends/buehne/kartenbilder.ts`; Karte, Auflage und Maske malt `…/brolegends/kern/kartenbild.ts` |
-| Schaukasten (Draft, Händler, Magie ohne Spiel; `fall=spiel` zeigt das angehaltene Spielbild mit Leiste und Engel-Fenster, `fall=karte` die ganze Karte von oben, `fall=turm` einen Eisturm aus der Nähe, mit `kaputt=1` gefallen; `einfach=1` zeigt beide mit dem nur gemalten Boden) | `packages/client/brolegends-schaukasten.html`, `src/proben/brolegends/Schaukasten.tsx` |
+| Schaukasten (Draft, Händler, Magie ohne Spiel; `fall=spiel` zeigt das angehaltene Spielbild mit Leiste und Engel-Fenster, `fall=karte` die ganze Karte von oben, `fall=turm` einen Eisturm aus der Nähe, mit `kaputt=1` gefallen; `einfach=1` zeigt beide mit dem nur gemalten Boden; `fall=wirkt&was=<Kennung>` zeigt eine Fähigkeit mitten im Ausholen — siehe „Wirkzeit“) | `packages/client/brolegends-schaukasten.html`, `src/proben/brolegends/Schaukasten.tsx` |
+| Wirkzeit: Ansagen am Boden, Aufbau am Werfer | `…/brolegends/buehne/Ansagen.tsx`, `…/brolegends/buehne/aufbau.ts` (Regeln: `WIRK` in `kern/welt.ts`) |
 | Balance messen | `werkzeug/brolegends-balance.ts` |
 
 ## Wer rechnet
@@ -446,6 +451,193 @@ Laden: Die Bots kaufen im Mittel 13,6 der 24 Stufen je Runde (erste Preise:
 Rundenlänge Bot gegen Bot: Median 11,6 Minuten (80 % zwischen 8,8 und
 15,4) — über Toms Ziel von 5–8 Minuten.
 
+## Wirkzeit: Fähigkeiten holen erst aus (Tom, 18.12.2026)
+
+Tom: „Die Fähigkeiten sind alle instant, das ist das Problem. Die brauchen
+unterschiedliche Cooldowns und eine Aktivierung: erst eine Animation, ein
+Kreis, der sich bildet, und dann kommt der Schaden.“ Seitdem hat jede
+Fähigkeit eine **Wirkzeit** (`wirkzeit` in `kern/faehigkeiten.ts`, Sekunden,
+0 = sofort). Das Modell ist das übliche aus Lane-Spielen dieser Gattung:
+ausholen, ansagen, wirken. Namen, Figuren und Fähigkeiten sind unsere.
+
+### Ablauf
+
+1. `wirke` (kern/welt.ts) prüft wie bisher (Rang, Abklingzeit, Reichweite,
+   stumm, betäubt) und **beginnt** den Wurf: Der Pinguin dreht sich zum
+   Ziel, die Abklingzeit läuft los, die Bühne bekommt `E.wirkt`.
+2. `wirkSchritt` zählt die Wirkzeit herunter. Der Pinguin **steht** und
+   greift nicht an. Nur Flossenhieb und Eiswirbel wirken **im Lauf**
+   (`imLauf`) — beide treffen um den Werfer herum, der Kreis wandert mit.
+3. Ist die Zeit um, kommt die Wirkung (`loeseAus`, Ereignis `E.wurf`):
+   Schaden, Geschoss, Feld — alles wie vorher, nur später.
+
+Fähigkeiten mit Wirkzeit 0 überspringen Schritt 2 und wirken im selben
+Augenblick wie früher.
+
+### Regeln
+
+| Frage | Regel |
+| --- | --- |
+| Was steht fest? | **Ort und Richtung** ab dem Beginn. Wer aus der Fläche oder aus der Bahn läuft, wird nicht getroffen. |
+| Ziel auf einen Gegner | Der Wurf **folgt dem Ziel**. Er **verpufft**, wenn das Ziel stirbt, nicht mehr zu sehen ist (Busch, Nebel, unsichtbar) oder weiter weg gerät als Reichweite + Körper + 4 m (`WIRK.leine`). Weglaufen reicht dafür nicht, ein Sprung oder Rutscher schon. |
+| Was bricht ab? | **Betäubung** ab 0,2 s, **Stummheit**, **Tod** und die Rettung durch den Engel. Die Entladung des Blitz-Bonus (0,15 s) hält die Wirkzeit nur kurz an. Festhalten, Verlangsamen und Rückstoß brechen nicht ab. |
+| Abklingzeit | Beginnt **mit dem Ausholen**, nicht mit der Wirkung. Nach Abbruch oder Verpuffen bleibt höchstens ein **Viertel** der vollen Abklingzeit, mindestens 1,5 s (`WIRK.abbruchAnteil`, `WIRK.abbruchMindestens`). Wer unterbricht, gewinnt also Zeit, aber nicht die ganze Fähigkeit. |
+| Zweite Fähigkeit | Während des Ausholens geht keine andere Fähigkeit. **Meisterstücke** lassen sich weiter auslösen (Steinform, Heilung …). |
+| Zauberschild | Steinhaut und Spiegeleis sind sofort da und fangen ab, was erst danach wirkt — die Antwort auf eine Ansage. |
+| Unsichtbar | Wer ausholt, wird sichtbar (Schattenschritt, Ring der Macht). |
+| Zweiter Tipp, Boni | Der zweite Tipp bleibt sofort (Eisloch-Rückweg, Aufstehen aus dem Rutscher). Frosthand und Felshaut zählen ab der Wirkung, nicht ab dem Ausholen. |
+
+### Alle Fähigkeiten
+
+Richtwerte: **sofort** bleibt, was nur den Pinguin selbst betrifft (Schild,
+Sprung, Tempo, Verwandlung, zweiter Tipp). **0,2–0,35 s** für Geschosse und
+schnelle Stiche — dort warnt schon der Flug. **0,4–0,8 s** für Flächen am
+Boden und für Kontrolle, die sicher trifft. **Ults** warnen am längsten;
+gezählt wird die Zeit bis zum Schaden: Der Meteor holt 0,5 s aus und fällt
+dann 0,9 s, der Wirbelsturm zieht nach 0,8 s noch 1,2 s, Lawine und
+Donnerspeer fliegen nach dem Ausholen.
+
+| Element | Taste | Fähigkeit | Wirkzeit | Abklingzeit (Stufe 1/2/3) | Warum |
+| --- | --- | --- | --- | --- | --- |
+| Eis | Q | Schneeball | 0,25 s | 5,5 / 5 / 4,5 s (vorher 6 / 5,5 / 5) | Stichelwurf: Der Flug ist schon die Warnung, der Ausholer zeigt nur die Richtung. |
+| Eis | E | Frostschock | 0,4 s | 12 / 11 / 10 s (vorher 13 / 12 / 11) | Sichere Betäubung auf ein Ziel: braucht ein Fenster für Schild, Sprung oder Unterbrechen. |
+| Eis | E | Maulsperre | 0,5 s | 15 / 14 / 13 s | Stumm in der Fläche ohne Flugzeit: Der Kreis muss sich erst füllen. |
+| Eis | F | Eisloch | sofort | 10 / 9 / 8 s | Fluchtwerkzeug mit zweitem Tipp, kein Schaden: bleibt sofort. |
+| Eis | F | Eiswand | 0,5 s | 18 / 16 / 14 s (vorher 20 / 18 / 16) | Sperrt einen Gang: Wer hinsieht, kommt noch durch. |
+| Eis | R (Ult) | Lawine | 0,6 s | 50 / 45 / 40 s | Ult auf breiter Bahn mit Mitreißen: deutliche Ansage, danach rollt sie noch bis zu 0,8 s. |
+| Eis | R (Ult) | Eiswirbel | 0,5 s (im Lauf) | 50 / 45 / 40 s (vorher 55 / 50 / 45) | Ult um den Werfer; er läuft dabei weiter (Nahkampf), der Kreis wandert mit. |
+| Feuer | Q | Feuerball | 0,25 s | 6 / 5,5 / 5 s | Stichelwurf wie der Schneeball: kurz ausholen, dann fliegt er. |
+| Feuer | E | Glutfeld | 0,5 s | 14 / 13 / 12 s | Bodenfläche mit Dauerschaden: eine halbe Sekunde zum Rauslaufen. |
+| Feuer | E | Entzünden | 0,25 s | 12 / 11 / 10 s | Schwaches Brandmal ohne Kontrolle: kurz, nur damit man es kommen sieht. |
+| Feuer | F | Flammensprung | sofort | 13 / 12 / 11 s | Sprung: Beweglichkeit bleibt sofort, die Flugbahn ist die Ansage. |
+| Feuer | R (Ult) | Meteor | 0,5 s | 50 / 45 / 40 s | Ult: kurz ausholen, dann fällt er 0,9 s — zusammen 1,4 s Warnung am Boden. |
+| Blitz | Q | Zap | 0,4 s | 9 / 8,5 / 8 s (vorher 8 / 7,5 / 7) | Kleiner Kreis ohne Flugzeit mit Mini-Betäubung: braucht ein kurzes Fenster. |
+| Blitz | E | Blitz | 0,4 s | 9 / 8,5 / 8 s | Trifft die ganze Bahn ohne Flug: deshalb länger als ein Geschoss. |
+| Blitz | F | Blitzsprung | sofort | 16 / 15 / 14 s (vorher 14 / 13 / 12) | Blink: bleibt sofort, sonst taugt er nicht als Flucht. |
+| Blitz | R (Ult) | Donnerspeer | 0,6 s | 50 / 45 / 40 s | Ult-Geschoss über die halbe Karte mit Festhalten: deutliches Ausholen. |
+| Blitz | R (Ult) | Wirbelsturm | 0,8 s | 55 / 50 / 45 s | Ult-Fläche mit Sog und Betäubung: die längste Ansage unter den Flächen. |
+| Tier | Q | Kopfnuss | 0,3 s | 9 / 8,5 / 8 s | Betäubendes Geschoss: etwas länger als ein Stichelwurf. |
+| Tier | Q | Halsschwung | 0,3 s | 10 / 9 / 8 s | Nahkampf-Bogen mit Rückstoß: kurz, sonst trifft er nie. |
+| Tier | E | Flossenhieb | 0,25 s (im Lauf) | 7 / 6,5 / 6 s | Rundumschlag aus der Nähe; im Lauf, sonst käme der Nahkämpfer nie heran. |
+| Tier | F | Bauchrutscher | sofort | 16 / 15 / 14 s | Fortbewegung mit zweitem Tipp: bleibt sofort. |
+| Tier | F | Galopp | sofort | 14 / 13 / 12 s | Tempo-Schub auf sich selbst: bleibt sofort. |
+| Tier | R (Ult) | Kaiserpinguin | sofort | 60 / 55 / 50 s (vorher 55 / 50 / 45) | Verwandlung mit Schild auf sich selbst: bleibt sofort. |
+| Tier | R (Ult) | Stampfer | 0,9 s | 55 / 50 / 45 s | Ult, riesiger Kreis, alle fliegen hoch: die längste Wirkzeit im Spiel, fast eine Sekunde zum Rauslaufen. |
+| Erde | Q | Felsspalt | 0,35 s | 7 / 6,5 / 6 s | Riss ohne Flugzeit auf kurzer Bahn: etwas mehr als ein Geschoss. |
+| Erde | Q | Felshaken | 0,35 s | 10 / 9 / 8 s | Greifhaken, der heranzieht: Ausholen, dann fliegt er noch. |
+| Erde | E | Wurzelgriff | 0,4 s | 11 / 10 / 9 s | Sicheres Festhalten auf ein Ziel: Fenster wie beim Frostschock. |
+| Erde | F | Bambussnack | sofort | 16 / 15 / 14 s | Heilung und Schild auf sich selbst: bleibt sofort. |
+| Erde | F | Steinhaut | sofort | 18 / 16 / 14 s | Zauberschild: muss sofort sein, er ist die Antwort auf einen Ausholer. |
+| Erde | R (Ult) | Treibsand | 0,7 s | 55 / 50 / 45 s | Ult-Fläche mit Sog: Wer am Rand steht, kommt noch heraus. |
+| Dunkel | Q | Seelenstrahl | 0,25 s | 7 / 6,5 / 6 s (vorher 8 / 7,5 / 7) | Saugstrahl als Stichelei: kurz, das Abreißen bei 11 m ist der Konter. |
+| Dunkel | E | Fluch | 0,3 s | 11 / 10 / 9 s (vorher 12 / 11 / 10) | Schwächung auf ein Ziel: kurzes Fenster für den Schild. |
+| Dunkel | F | Schattenschritt | sofort | 14 / 13 / 12 s (vorher 16 / 15 / 14) | Unsichtbar werden: bleibt sofort. |
+| Dunkel | R (Ult) | Seelenernte | 0,5 s | 50 / 45 / 40 s (vorher 55 / 50 / 45) | Ult, hält fest und heilt: halbe Sekunde zum Unterbrechen oder Wegspringen. |
+| — | — | Spiegeleis | sofort | 18 / 16 / 14 s | Zauberschild (nicht im Draft): sofort, wie die Steinhaut. |
+| — | — | Riesenpanda | 0,4 s | 55 / 50 / 45 s | Verwandlung mit Brüllen im Umkreis (nicht im Draft): das Brüllen kündigt sich an. |
+
+### Abklingzeiten nach Rolle
+
+Die Abklingzeiten waren schon gestaffelt; geändert ist nur, was durch die
+Wirkzeit schief stand (in der Tabelle mit „vorher“):
+
+| Rolle | Abklingzeit Stufe 1 | Beispiele |
+| --- | --- | --- |
+| Sticheln (Q, Geschoss oder Riss) | 5,5–7 s | Schneeball, Feuerball, Felsspalt, Seelenstrahl |
+| Q mit Kontrolle (Betäubung, Rückstoß, Heranziehen) | 9–10 s | Zap, Kopfnuss, Halsschwung, Felshaken |
+| Fläche, Schwächung, harte Kontrolle (E) | 9–15 s | Blitz, Fluch, Wurzelgriff, Frostschock, Glutfeld, Maulsperre (der Flossenhieb als Nahkampf-Rundumschlag: 7 s) |
+| Beweglichkeit und Schutz (F), alle sofort | 10–18 s | Eisloch, Flammensprung, Blitzsprung, Steinhaut |
+| Ult | 50–60 s | Lawine, Meteor, Stampfer, Kaiserpinguin |
+
+**Was sich geändert hat und warum** (alles in `kern/faehigkeiten.ts`):
+
+- **Sofort-Knöpfe kosten mehr.** Sprung und Verwandlung sind jetzt die
+  einzige Antwort ohne Ausholen, also mehr wert: Blitzsprung 16/15/14 s
+  (vorher 14/13/12), Kaiserpinguin 60/55/50 s (vorher 55/50/45). Der Zap
+  betäubt und steht deshalb bei den Kontroll-Q: 9/8,5/8 s (vorher 8/7,5/7).
+- **Eis und Dunkel bekommen zurück, was die Wirkzeit sie kostet.** Beide
+  leben nur von Fähigkeiten und stehen beim Ausholen am längsten; in der
+  ersten Messung mit Wirkzeit fiel Eis auf 37 %. Kürzer: Schneeball
+  5,5/5/4,5 s, Frostschock 12/11/10 s, Eiswand 18/16/14 s, Eiswirbel
+  50/45/40 s, Seelenstrahl 7/6,5/6 s, Fluch 11/10/9 s, Schattenschritt
+  14/13/12 s, Seelenernte 50/45/40 s.
+- **Dazu etwas mehr Wirkung** (Rang I/II/III): Schneeball 120/165/210
+  (vorher 110/155/200), Frostschock 115/160/205 (100/140/180), Eisloch
+  heilt 150/210/270 (130/185/240), Eiswirbel 125/175/225 je s
+  (110/155/200), Seelenstrahl 155/220/285 (140/200/260), Fluch 105/150/195
+  (90/130/170), Seelenernte 320/450/580 (300/420/540). Die Lawine rollt mit
+  20 statt 16 m/s, damit sie nach dem Ausholen noch jemanden erreicht.
+
+### Ansagen und Aufbau auf der Bühne
+
+Beide Teams sehen, was kommt — drei Dateien in `…/brolegends/buehne/`:
+
+- `Ansagen.tsx` zeichnet die **Warnung am Boden**: ein Netz mit bis zu 12
+  Vierecken und einem Shader, ein Zeichenaufruf. Fünf Formen: Kreis (füllt
+  sich von innen), Bahn mit Pfeilspitze (füllt sich vom Werfer weg), Bogen
+  (Halsschwung), Marke auf einem anvisierten Gegner (ein Ring zieht sich
+  zu) und Balken (Eiswand). **Das eigene Team sieht die Farbe der
+  Fähigkeit, der Gegner Rot mit Streifen und Pulsen.** Alle haben einen
+  dunklen Saum, weil der Boden hell ist. Der Meteor-Kreis füllt sich über
+  Ausholen und Fall zusammen.
+- `aufbau.ts` ist der **Aufbau am Werfer**: Funken sammeln sich in der
+  Farbe der Fähigkeit an der Flosse, ein Zauberkreis schließt sich über die
+  Wirkzeit, zum Schluss ein Blitz. Jede Fähigkeit hat ihr eigenes Rezept
+  (Flocken, Glut, Blitzadern, Steinbrocken, Schatten …). Alles aus dem
+  Vorrat der Teilchen (`vorrat.ts`), keine neuen Zeichenaufrufe.
+- `Einheiten.tsx` zeigt den **Wirkbalken** unter dem Lebensbalken (eigene
+  in der Farbe der Fähigkeit, gegnerische orange) und die Pose: Flosse
+  hoch, Körper lehnt zurück.
+
+Dazu ein ansteigender Ton (`klang.aufbau`), ein dumpfer beim Abbruch
+(`klang.abbruch`), und der Knopf der Fähigkeit leuchtet, solange sie
+ausholt.
+
+**Nebel:** Eine Ansage sieht nur, wer den Werfer sieht. Aus dem Busch
+gewirkt, kommt sie ohne Warnung — wie der Werfer selbst.
+
+### Online
+
+Der Gastgeber rechnet. Je Pinguin gehen drei Zahlen mehr durch den Funk
+(`funk.ts`, 70 statt 67 je Pinguin): Platz und Restzeit des laufenden
+Wurfs, dazu das Ziel (Kennung des Gegners oder Ort). Der Gast sagt seinen
+eigenen Wurf voraus: Er steht sofort und sieht seine Ansage, auch wenn die
+Antwort des Gastgebers erst eine Funkrunde später kommt. Lehnt der
+Gastgeber ab, läuft er nach 0,35 s weiter (`EIGENWURF_FRIST`).
+**Protokoll 8** an allen vier Stellen (Adapter, `client/src/protocol.ts`,
+zwei Tests).
+
+### Der Bot
+
+- Er **hält vor**: Auf Ort und Richtung zielt er dorthin, wo der Gegner
+  nach der Wirkzeit steht (80 % von dessen Lauf).
+- Er wirft lange Ausholer nicht auf der Flucht und zündet Rundum-Ults erst,
+  wenn der Gegner tief genug im Kreis steht.
+- Er **weicht aus**: Bei 40 % der gegnerischen Ansagen (`BOT_AUSWEICHEN`),
+  nach 0,12–0,24 s Schreck, auf dem kürzesten Weg aus der Fläche — wenn
+  der reicht und nicht unter einen Turm führt. Reicht er nicht, zündet er
+  Steinhaut oder Spiegeleis.
+
+### Im Schaukasten
+
+`brolegends-schaukasten.html?fall=wirkt&was=<Kennung>` hält eine Fähigkeit
+mitten im Ausholen an. `stand=0.6` wählt den Fortschritt (0 bis 1),
+`stand=lauf` lässt sie in Schleife laufen, `seite=1` zeigt dieselbe Szene
+aus der Sicht des Gegners (rote Ansage), `d=` den Abstand, `sturz=` den
+fallenden Meteor.
+
+### Nicht geprüft
+
+- **Bilder je Sekunde am echten Handy** mit Ansagen und Aufbau (im
+  Rechner-Browser unauffällig; die Ansagen sind ein Zeichenaufruf, der
+  Aufbau nutzt den Teilchen-Vorrat).
+- **Online mit zwei echten Geräten.** Der Funk ist per Test geprüft
+  (Ansage beim Gast für Ort, Gegner, Richtung und Rundum; Vorhersage und
+  Ablehnung), nicht mit echtem Netz und echter Verzögerung.
+- **Töne** nur als Code, nicht gehört.
+- Gegen Menschen ist nichts gemessen: Die Wirkzeiten sind begründete
+  Richtwerte, kein Ergebnis aus Spielrunden.
+
 ## Zauberbilder (Tom, 08.12.2026: „eigene Effekte, nicht alles gleich“)
 
 Jede Fähigkeit hat ihre Farbe und ihre Form. Drei Dateien in
@@ -470,6 +662,10 @@ In der Entwicklung lässt sich jeder Zauber von Hand auslösen:
 
 ## Offen
 
+- **Wirkzeit** (18.12.2026): Bilder je Sekunde am echten Handy, Online mit
+  zwei echten Geräten und die neuen Töne sind nicht geprüft (Abschnitt
+  „Wirkzeit“, „Nicht geprüft“). Dunkel bleibt in der Bot-Messung das
+  schwächste Element (`docs/BROLEGENDS-ELEMENTE.md`, Abschnitt 13).
 - **Draft und Elemente** (14.12.2026): Online ist die Wahl per Test
   geprüft (Befehl `waehle` vom Gast an den Gastgeber), nicht mit zwei
   echten Geräten. Die gemalten Bilder (58 Stück) sind bestellt, bis dahin
