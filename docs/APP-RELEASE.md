@@ -732,6 +732,29 @@ Schlüssel da sind — Variablen, Anlässe und Prüfweg stehen in `docs/PUSH.md`
   `brauweg:push-tisch` bzw. `window.BRAUWEG_APP.pushTisch` — auch beim
   Kaltstart.
 
+### 4.10a Der Brückenvertrag (05.12.2026)
+
+Was Client und Hülle einander zusagen, steht in **einer** Datei:
+`packages/client/src/bruecke/vertrag.json` — je Befehl Name, Weg in der
+Seite (`BrauwegNativ.…`, `BroRemoteNativ`, `navigator.vibrate`), Daten,
+Antwort-Ereignis und ob jede Hülle ihn können muss. Geprüft wird an drei
+Stellen gegen dieselbe Datei:
+
+- **Client** `bruecke/index.ts`: `hat(name)` und `rufe(name, daten)` (ein
+  Versprechen, das mit `nicht_unterstuetzt` oder `fehlgeschlagen`
+  scheitert, statt stumm nichts zu tun), Adapter austauschbar
+  (`setzeAdapter`, für Tests und einen späteren Capacitor-Weg). Sagt die
+  Hülle `BRAUWEG_APP.faehigkeiten` an, gilt die Liste; ältere Hüllen ohne
+  Ansage prüft der Client am Weg selbst.
+- **iOS** `BrueckeVertragTests.swift`, **Android** `BrueckeVertragTest.kt`:
+  rot, wenn ein Pflichtbefehl in `faehigkeiten` fehlt, wenn die Hülle etwas
+  ansagt, das der Vertrag nicht kennt, oder wenn der Weg nicht verdrahtet ist.
+
+Ein neuer Befehl heißt also: Eintrag in `vertrag.json`, `BefehlName` und
+Adapter in `bruecke/index.ts`, beide Hüllen — sonst wird eine der drei
+Prüfungen rot. Bisher geht nur `useBroWache` über `rufe`; die übrigen Stellen
+(Push, Apple, BroRemote, Teilen) ziehen nach und nach um.
+
 ### 4.11 Android 1.3 — derselbe Stand wie iOS 1.3 (05.12.2026)
 
 Die Hülle kann seit Version 1.3 alles, was die iOS-Hülle 1.3 kann; der
@@ -748,7 +771,7 @@ Web-Client ist ohnehin derselbe. Was dazukam:
 | BroRemote im LAN | Network.framework, QR mit Kamera | Java-WebSocket, QR über den Scanner von Google Play (**keine Kameraerlaubnis**) |
 | App im Hintergrund | `brauweg:hintergrund` | ebenso (`onStop`) |
 | Würfelglanz | ja | ja (seit 05.12.2026, `nurIos` heißt „nur in den Apps") |
-| `faehigkeiten` im Vorspann | — | `teilen`, `wachHalten`, `summen`, `pushErlauben` (mit Push), `broremote`, `pflichtUpdate` |
+| `faehigkeiten` im Vorspann | seit dem Brückenvertrag dieselben, dazu `appleAnmelden`, ohne Schalter für `broremote` | `teilen`, `wachHalten`, `summen`, `pushErlauben` (mit Push), `broremote`, `pflichtUpdate` |
 
 **Im Emulator abgenommen am 05.12.2026** (Android 16, Debug-APK gegen
 staging): Anmeldung ohne Apple-Knopf, Kalender, Hub mit Startbühne, Shop
