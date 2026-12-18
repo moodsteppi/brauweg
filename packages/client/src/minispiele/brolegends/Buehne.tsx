@@ -6,14 +6,15 @@
  * wird im Kern (`kern/welt.ts`), gezielt im Bildschirm (`Spielbild.tsx`).
  */
 
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { CanvasTexture, Color, NeutralToneMapping, SRGBColorSpace, Vector3 } from 'three';
+import { NeutralToneMapping, Vector3 } from 'three';
 
-import { BILD_X, BILD_Z, maleKarte } from './kern/kartenbild';
 import type { Welt } from './kern/welt';
 import { Balken, Bauten, Monsterschar, Pinguine } from './buehne/Einheiten';
 import { Vasallen } from './buehne/Vasallen';
+import { Grund } from './buehne/Grund';
+import { Himmel, Licht } from './buehne/Himmel';
 import { Kulisse } from './buehne/Kulisse';
 import { Nebel, Wachposten } from './buehne/Sicht';
 import { setzeZuschauer } from './buehne/sichtbar';
@@ -74,33 +75,6 @@ function Kamera({ welt, ich }: { welt: WeltRef; ich: number }): null {
   return null;
 }
 
-/** Boden: das gemalte Kartenbild auf einer Fläche. Ein Tipp darauf geht als Weltpunkt an den Bildschirm. */
-function Boden({ onBoden }: { onBoden: (x: number, z: number, taste: number, maus: boolean) => void }): React.JSX.Element {
-  const textur = useMemo(() => {
-    const c = document.createElement('canvas');
-    maleKarte(c, 1024, 2048);
-    const t = new CanvasTexture(c);
-    t.colorSpace = SRGBColorSpace;
-    t.anisotropy = 8;
-    return t;
-  }, []);
-  useEffect(() => () => textur.dispose(), [textur]);
-  return (
-    <>
-      <mesh
-        rotation-x={-Math.PI / 2}
-        onPointerDown={(e) => {
-          e.stopPropagation();
-          onBoden(e.point.x, e.point.z, e.button, e.pointerType === 'mouse');
-        }}
-      >
-        <planeGeometry args={[BILD_X * 2, BILD_Z * 2]} />
-        <meshLambertMaterial map={textur} />
-      </mesh>
-    </>
-  );
-}
-
 /**
  * Wo der Mauszeiger auf den Boden trifft — in jedem Bild neu gerechnet, denn die Kamera fährt mit dem Pinguin
  * mit, auch wenn die Maus still liegt. Der Bildschirm zielt damit (Q, E, R) und lenkt bei gehaltener rechter Taste.
@@ -156,7 +130,6 @@ export function Buehne({
   onBoden: (x: number, z: number, taste: number, maus: boolean) => void;
   onGeladen?: () => void;
 }): React.JSX.Element {
-  const himmel = useMemo(() => new Color('#1d5f8f'), []);
   // Für wen gezeichnet wird: Gegner außer Sicht bleiben unsichtbar (buehne/sichtbar.ts).
   setzeZuschauer(ich % 2);
   return (
@@ -167,14 +140,13 @@ export function Buehne({
       gl={{ antialias: true, powerPreference: 'high-performance', toneMapping: NeutralToneMapping }}
       style={{ position: 'absolute', inset: 0, touchAction: 'none' }}
     >
-      <color attach="background" args={[himmel]} />
-      {/* Dunst in Meerfarbe: Eisberge und ferne Schollen verschwimmen, statt hart am Bildrand zu enden. */}
-      <fog attach="fog" args={['#1d5f8f', 70, 190]} />
-      <hemisphereLight args={['#ffffff', '#9db8d0', 1.5]} />
-      <directionalLight position={[20, 40, -10]} intensity={1.6} color="#fff4e0" />
+      {/* Himmel, Dunst und Licht: Polarnacht über dem Eis (buehne/Himmel.tsx). Der Boden mischt gekachelte Bilder
+          nach dem Kartenbild und trägt Runensiegel und Basisplatten (buehne/Grund.tsx). */}
+      <Himmel />
+      <Licht />
       <Kamera welt={welt} ich={ich} />
       <Mauszeiger maus={maus} />
-      <Boden onBoden={onBoden} />
+      <Grund onBoden={onBoden} />
       <Kulisse />
       <Bauten welt={welt} />
       <Vasallen welt={welt} />

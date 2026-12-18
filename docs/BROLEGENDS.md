@@ -188,10 +188,11 @@ Sterne im Grund — dieselbe Welt wie die goldenen Rahmen im Spind.
   Reichweite ist. Den Knopf **halten** heißt nachsetzen: Der Pinguin läuft
   dem nächsten Gegner bis 6 m über seine Reichweite hinaus nach.
 - **Kulisse** (`buehne/Kulisse.tsx`, `kern/kartenbild.ts`): gepflasterte
-  Lanes, die der S-Kurve folgen, schräge Stege über den Fluss, Laternen,
-  Fässer und Kisten am Lanerand, Eisparkett an den Stützpunkten;
-  Meer mit Schaum, Schollen und Eisbergen, wiegende Tannen, pulsierende
-  Kristalle, flackernde Laternen, Schneefall.
+  Lanes, die der S-Kurve folgen, schräge Stege über den Fluss, Laternen
+  am Lanerand; Meer mit Schaum, Schollen und Eisbergen, wiegende Tannen
+  mit Schnee, pulsierende Kristalle, flackernde Laternen, Schneefall.
+  Boden, Fels, Zeichen, Himmel und Licht sind seit dem 18.12.2026 neu:
+  siehe „Kartenbild“ weiter unten.
 - **Kombos** sind Marken, die eine Fähigkeit setzt und eine andere ausnutzt
   (`KOMBO` in `kern/welt.ts`): Zap lädt auf → Blitz +60 %. Frostschock
   friert ein → Meteor und Lawine +35 %. Glutfeld setzt in Brand →
@@ -262,6 +263,86 @@ bekommt eine andere Bedienung; am Handy ändert sich nichts.
   und Übersicht sind Tafeln in der Mitte, die alles auf einmal zeigen, mit
   ausführlichem Text (`breit` in `Magie.tsx`, `wozu` in `kern/laden.ts`).
 
+## Kartenbild: Boden, Fels, Zeichen, Himmel (Tom, 18.12.2026)
+
+Tom: „Dafür muss die Map auch noch viel besser werden“ und „nutz
+higgsfield jetzt für die map“. Geändert ist nur das Aussehen: Aufbau der
+Karte, Regeln und Protokoll sind dieselben.
+
+**Die acht Bilder** sind am 18.12.2026 mit Higgsfield erzeugt. Die
+Originale (PNG, 2048 × 2048, das Panorama 3120 × 1328) liegen in
+`~/Desktop/brolegends-bilder/karte-higgsfield/`. Ins Spiel bringt sie
+`python3 werkzeug/brolegends-kartenbilder.py ~/Desktop/brolegends-bilder/karte-higgsfield`
+(braucht Pillow, numpy, scipy): Es macht die Kacheln nahtlos, schneidet bei
+den Zeichen das Schwarz weg, blendet das Panorama oben und unten aus und
+legt alles als WebP nach `…/brolegends/bilder/karte/`. Zusammen 1,17 MB:
+
+| Bild | Größe | Gewicht | wofür |
+| --- | --- | --- | --- |
+| `schnee` | 1024 × 1024 | 38 kB | Boden: Grundfläche |
+| `pflaster` | 1024 × 1024 | 215 kB | Boden: Lanes |
+| `eis` | 1024 × 1024 | 114 kB | Boden: Fluss, Brunnen, Drachengrube |
+| `waldboden` | 1024 × 1024 | 210 kB | Boden: Dschungel |
+| `eisfels` | 768 × 768 | 97 kB | Felsen und Gebirge |
+| `drachensiegel` | 1024 × 1024, mit Durchsicht | 230 kB | Zeichen in der Drachengrube |
+| `basisplatte` | 1024 × 1024, mit Durchsicht | 183 kB | Platte unter jedem Nexus |
+| `panorama` | 2048 × 872 | 78 kB | Himmel, Spiegelbild im Meer |
+
+- **Boden** (`buehne/Grund.tsx`): Früher lag das gemalte Kartenbild als
+  eine Textur auf der Fläche, aus der Nähe weich. Jetzt mischt ein Shader
+  die vier Kacheln nach einer Maske. Die Maske (`maleMaske` in
+  `kern/kartenbild.ts`, 512 × 1024: Rot die Lanes, Grün das Eis, Blau der
+  Dschungel) entsteht aus denselben Formen wie die Karte, der Aufbau bleibt
+  also genau der alte. Die Kacheln wiederholen sich alle 12 bis 19 m und
+  sind aus jeder Nähe scharf. An den Übergängen verschiebt die Helligkeit
+  der Kachel die Kante: Am Lanerand stehen einzelne Steine aus dem Schnee,
+  der Waldboden franst aus. Was auf dem Boden liegt (Schlagschatten, Stege,
+  Turmsockel und Reichweiten, Teamfarben, Ladenlinie, Buschflecken,
+  Lagerkreise, Schneekanten an Lane und Fluss), malt `maleAuflage` auf eine
+  durchsichtige Leinwand darüber: 1024 × 2048, mit Maus und großer
+  Grafikkarte 2048 × 4096. Gemaltes Pflaster, Risse und Parkett gibt es dort
+  nicht mehr, das übernehmen die Kacheln.
+- **`maleKarte` bleibt** das ganze, deckende Bild: für die Minikarte, für
+  die Tests (läuft ohne Browser) und als einfacher Boden.
+- **Einfacher Boden:** Wer weniger als acht Textureinheiten hat, wem eine
+  Kachel fehlt oder wer die Bühne nicht flüssig schafft, bekommt den alten,
+  nur gemalten Boden. Gemessen wird einmal, 4 bis 10 Sekunden nach dem
+  ersten Bild; unter 25 Bildern je Sekunde schaltet `Grund` zurück und
+  bleibt dabei. Im Schaukasten erzwingt `einfach=1` diesen Boden.
+- **Scholle:** Die Bodenfläche hat die Form der Scholle und endet an ihrer
+  Kante, das bewegte Meer reicht bis ans Eis. Tipps nimmt weiter das ganze
+  Rechteck entgegen (eine unsichtbare Fläche).
+- **Fels** (`Felsen` in `buehne/Kulisse.tsx`): Felsen und Gebirge tragen
+  `eisfels` statt der sandfarbenen Textur aus dem Kartrennen, im Weltraster
+  von drei Seiten aufgelegt (nichts verzerrt, egal wie ein Brocken gedreht
+  und gestreckt ist), und Schnee auf allem, was nach oben zeigt. Weiter
+  fünf Instanznetze, fünf Zeichenaufrufe.
+- **Zeichen:** das Runensiegel (15 m) in der Drachengrube, seine Runen
+  pulsieren leise; die gemeißelte Platte (18,6 m) unter jedem Nexus, blau
+  oder rot getönt.
+- **Himmel und Dunst** (`buehne/Himmel.tsx`): Das Panorama liegt auf einer
+  Kugel um die Kamera, gespiegelt wiederholt, damit es rundum ohne Naht
+  anschließt. **Die Spielkamera sieht es nie:** Sie schaut so steil nach
+  unten, dass ihr oberer Bildrand rund 26° unter dem Horizont liegt, im
+  Hochformat wie im Querformat und am Rechner. Zu sehen ist der Himmel nur
+  aus flachen Kameras (`fall=turm` im Schaukasten). Im Spiel kommen seine
+  Farben an: Hintergrund und Nebel haben die Farbe seines Dunstbands
+  (`#13274a`, ab 62 m), das Meer ist nachtblau (`#1a4478`) und spiegelt
+  das Polarlicht (ein Texturzugriff je Bildpunkt Wasser).
+- **Winterwelt:** Die Tannen tragen Schnee (Shader auf dem alten Modell),
+  das Gras in den Büschen ist frostig mit hellen Spitzen. Fässer und Kisten
+  aus dem Kartrennen sind weg, an den Türmen stehen kleine Kristalle; statt
+  der Dorfbanner hängen an den Stützpunkten gezeichnete Wimpel in
+  Teamfarbe (drei Zeichenaufrufe).
+- **Licht:** kühles Himmelslicht (`#dce9ff` von oben, `#6c8ec4` von unten:
+  blaue Schatten) und ein warmes Hauptlicht von der Seite (`#ffe9c9`). Von
+  der Seite, damit beide Teams dieselbe Zeichnung sehen; die gemalten
+  Schlagschatten fallen passend dazu.
+- **Kosten:** kein Nachbearbeiten des Bildes, keine Vollbild-Effekte. Der
+  Boden ist ein Zeichenaufruf mit sieben Texturzugriffen je Bildpunkt,
+  dazu Siegel, zwei Platten und der Himmel (je einer). Im Rechner-Browser
+  rund 70 Zeichenaufrufe je Bild am äußeren Turm, 60 Bilder je Sekunde.
+
 ## Wo was liegt
 
 | Teil | Ort |
@@ -276,7 +357,9 @@ bekommt eine andere Bedienung; am Handy ändert sich nichts.
 | Elemente, Vorrat, Angebot, Boni | `…/brolegends/kern/elemente.ts` |
 | Draft, Händler, Siegel | `…/brolegends/Auswahl.tsx`, `…/brolegends/Magie.tsx`, `…/brolegends/Siegel.tsx` |
 | Gemalte Bilder | `…/brolegends/bilder/` (alle 58 der ersten Bestellung da, 14.12.2026), Bestellung in `docs/brolegends-bildbestellung.md`, einbauen mit `werkzeug/brolegends-bilder.sh` |
-| Schaukasten (Draft, Händler, Magie ohne Spiel; `fall=spiel` zeigt das angehaltene Spielbild mit Leiste und Engel-Fenster, `fall=karte` die ganze Karte von oben, `fall=turm` einen Eisturm aus der Nähe, mit `kaputt=1` gefallen) | `packages/client/brolegends-schaukasten.html`, `src/proben/brolegends/Schaukasten.tsx` |
+| Kartenbilder (Boden, Fels, Zeichen, Panorama; Higgsfield, 18.12.2026) | `…/brolegends/bilder/karte/`, Originale in `~/Desktop/brolegends-bilder/karte-higgsfield/`, einbauen mit `werkzeug/brolegends-kartenbilder.py` |
+| Boden, Himmel und Licht der Bühne | `…/brolegends/buehne/Grund.tsx`, `…/brolegends/buehne/Himmel.tsx`, `…/brolegends/buehne/kartenbilder.ts`; Karte, Auflage und Maske malt `…/brolegends/kern/kartenbild.ts` |
+| Schaukasten (Draft, Händler, Magie ohne Spiel; `fall=spiel` zeigt das angehaltene Spielbild mit Leiste und Engel-Fenster, `fall=karte` die ganze Karte von oben, `fall=turm` einen Eisturm aus der Nähe, mit `kaputt=1` gefallen; `einfach=1` zeigt beide mit dem nur gemalten Boden) | `packages/client/brolegends-schaukasten.html`, `src/proben/brolegends/Schaukasten.tsx` |
 | Balance messen | `werkzeug/brolegends-balance.ts` |
 
 ## Wer rechnet
@@ -406,6 +489,15 @@ In der Entwicklung lässt sich jeder Zauber von Hand auslösen:
   suchen“ bleibt 1 gegen 1; 2 gegen 2 geht über einen Tisch mit Code.
 - **Bilder je Sekunde mit der neuen Kulisse sind nicht gemessen** — Felsen,
   Büsche und Gebirge bringen rund 250 000 Dreiecke dazu.
+- **Der neue Boden ist nicht am Handy gemessen** (18.12.2026). Er kostet
+  sieben Texturzugriffe je Bildpunkt statt einem; im Rechner-Browser hält
+  die Bühne 60 Bilder. Ob ein älteres Handy das schafft, ist offen — für
+  den Fall schaltet `Grund` auf den gemalten Boden zurück (siehe
+  „Kartenbild“). Die Schwelle (25 Bilder je Sekunde) ist geschätzt, nicht
+  an Geräten erprobt.
+- **Schneewehen und Laternen** sind noch die alten Körper: Die Wehen sind
+  glatte weiße Flächen neben dem nun gezeichneten Schnee, die Laternen
+  stammen aus dem Kartrennen. Eigene Modelle: bestellen.
 - Mit Dschungel, Sicht und Wachposten (08.12.2026): 100 Duelle Bot gegen
   Bot im Median 9,5 Minuten, 50 zu 50; 40 Runden 2 gegen 2 im Median 7,9.
 - **Der Rutscher ist nicht in der Balance-Messung** oben. 2 gegen 2 mit

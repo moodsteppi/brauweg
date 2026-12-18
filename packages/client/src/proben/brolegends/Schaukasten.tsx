@@ -20,14 +20,15 @@
  *   breit   1 = Rechner-Ansicht (Maus und Tastatur), sonst Handy
  *   x, z    Ort für `blick` (fx, fz: Ort des Gegners, etwa unter dem Turm), `vor=<s>` lässt die Welt vorher so lange
  *           laufen, `tempo` ist der Zeitraffer (Vorgabe 4); `turm=<0–7>` wählt den Turm für `turm`
+ *   einfach 1 = `karte` und `turm` mit dem alten, nur gemalten Boden (wie auf schwachen Geräten)
  *
  * Ein Tipp kauft und wählt nichts.
  */
 
-import { StrictMode, useEffect, useMemo, useRef } from 'react';
+import { StrictMode, useMemo, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { CanvasTexture, NeutralToneMapping, SRGBColorSpace } from 'three';
+import { NeutralToneMapping } from 'three';
 
 import '../../styles.css';
 import { Auswahl } from '../../minispiele/brolegends/Auswahl';
@@ -40,8 +41,9 @@ import stil from '../../minispiele/brolegends/brolegends.module.css';
 import { gegenstandNr } from '../../minispiele/brolegends/kern/laden';
 import { botSchritt, neuerBot } from '../../minispiele/brolegends/kern/bot';
 import { type Welt, erzeugeWelt, schritt, startOrt } from '../../minispiele/brolegends/kern/welt';
-import { BILD_X, BILD_Z, maleKarte } from '../../minispiele/brolegends/kern/kartenbild';
 import { Bauten, Monsterschar } from '../../minispiele/brolegends/buehne/Einheiten';
+import { Grund } from '../../minispiele/brolegends/buehne/Grund';
+import { Himmel, Licht } from '../../minispiele/brolegends/buehne/Himmel';
 import { Kulisse } from '../../minispiele/brolegends/buehne/Kulisse';
 import { Vasallen } from '../../minispiele/brolegends/buehne/Vasallen';
 
@@ -181,15 +183,6 @@ function FesteKamera(): null {
 /** Karte von oben oder ein Turm aus der Nähe: Boden, Kulisse und Bauten wie im Spiel, nur ohne Nebel und Spielbild. */
 function Kartenblick(): React.JSX.Element {
   const welt = useRef<Welt>(w);
-  const boden = useMemo(() => {
-    const c = document.createElement('canvas');
-    maleKarte(c, 1024, 2048);
-    const t = new CanvasTexture(c);
-    t.colorSpace = SRGBColorSpace;
-    t.anisotropy = 8;
-    return t;
-  }, []);
-  useEffect(() => () => boden.dispose(), [boden]);
   return (
     <Canvas
       dpr={[1, 2]}
@@ -197,15 +190,10 @@ function Kartenblick(): React.JSX.Element {
       gl={{ antialias: true, toneMapping: NeutralToneMapping }}
       style={{ position: 'fixed', inset: 0 }}
     >
-      <color attach="background" args={['#1d5f8f']} />
-      {fall === 'turm' ? <fog attach="fog" args={['#1d5f8f', 70, 190]} /> : null}
-      <hemisphereLight args={['#ffffff', '#9db8d0', 1.5]} />
-      <directionalLight position={[20, 40, -10]} intensity={1.6} color="#fff4e0" />
+      <Himmel nebel={fall === 'turm'} />
+      <Licht />
       <FesteKamera />
-      <mesh rotation-x={-Math.PI / 2}>
-        <planeGeometry args={[BILD_X * 2, BILD_Z * 2]} />
-        <meshLambertMaterial map={boden} />
-      </mesh>
+      <Grund einfach={suche.get('einfach') === '1'} />
       <Kulisse />
       <Bauten welt={welt} />
       <Monsterschar welt={welt} />

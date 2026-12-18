@@ -21,5 +21,14 @@ export function kunstUrl(name: string): string | null {
   return DATEIEN[`./bilder/kunst/${name}.webp`] ?? null;
 }
 
+/**
+ * Die Bilder der Karte (18.12.2026, mit Higgsfield erzeugt): Kacheln für den Boden, das Runensiegel, die
+ * Basisplatte und das Panorama. Sie liegen unter `bilder/karte/`; `werkzeug/brolegends-kartenbilder.py` baut sie
+ * aus den Originalen. Die Bühne lädt sie über `buehne/kartenbilder.ts`.
+ */
+export function kartenUrl(name: string): string | null {
+  return DATEIEN[`./bilder/karte/${name}.webp`] ?? null;
+}
+
 /** Wie viele Bilder schon da sind — für die Bildbestellung und den Test. */
 export const bilderDa = (): number => Object.keys(DATEIEN).length;
