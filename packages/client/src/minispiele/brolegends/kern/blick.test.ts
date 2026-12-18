@@ -71,6 +71,9 @@ describe('BroLegends: Sicht', () => {
     expect(wirke(w, a, 1, { x: b.x, z: b.z, id: b.id })).toBe(false);
     const vorher = b.hp;
     expect(wirke(w, a, 0, { x: b.x, z: b.z, id: -1 })).toBe(true);
+    // Der Zap holt erst aus (Wirkzeit): Noch ist nichts passiert. Die Welt läuft weiter, bis er einschlägt.
+    expect(b.hp).toBe(vorher);
+    for (let i = 0; i < 30 && a.wirkPlatz >= 0; i += 1) schritt(w, 1 / 30);
     expect(b.hp).toBeLessThan(vorher);
   });
 });

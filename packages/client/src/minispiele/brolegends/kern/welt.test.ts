@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { BAU, botSchritt, neuerBot } from './bot';
+import { BAU, BOT_AUSWEICHEN, botSchritt, neuerBot } from './bot';
 import { ANGEBOTE, BONUS, ELEMENT_REIHE, type Element, MISCHUNG, VORRAT, angebot, elementVon, taschenElemente, vorratVon, vorschau, zaehle } from './elemente';
-import { FAEHIGKEITEN, PLATZ_ULT, RANG_MAX, ULT_AB } from './faehigkeiten';
+import { FAEHIGKEITEN, PLATZ_ULT, RANG_MAX, ULT_AB, wirkzeitWort } from './faehigkeiten';
 import { AKTIV, GEGENSTAENDE, LOHN, MEISTER_MAX, PASSIV, TASCHE, VERKAUF_ANTEIL, durchlass, gegenstandNr, kaufPlan, meisterPlaetze } from './laden';
 import { BUESCHE, HINDERNISSE, LAGER, TUERME, WEG, laneX, wegVon } from './karte';
 import { rechneSicht } from './blick';
-import { type Held, type Welt, BOT_ERTRAG, E, startOrt, EILE_FAKTOR, RUTSCH_DAUER, SCHWACH_FAKTOR, heldId, teamKills, WUND_FAKTOR, PINGUIN, abklingFaktor, abklingFuer, angreifbar, einheit, erzeugeWelt, heldMagieresistenz, heldMaxHp, heldReichweite, heldRuestung, heldSchaden, heldTakt, heldTempo, heldWerte, kaufe, ladenOffen, lerne, nutze, schade, schritt, verkaufe, waehle, wirke as wirkeEcht, wurfBereit, zustaende } from './welt';
+import { type Held, type Welt, BOT_ERTRAG, E, startOrt, EILE_FAKTOR, RUTSCH_DAUER, SCHWACH_FAKTOR, heldId, teamKills, WUND_FAKTOR, PINGUIN, abklingFaktor, abklingFuer, angreifbar, einheit, erzeugeWelt, heldMagieresistenz, heldMaxHp, heldReichweite, heldRuestung, heldSchaden, heldTakt, heldTempo, heldWerte, kaufe, ladenOffen, lerne, nutze, schade, schritt, spuleWirkzeit, verkaufe, waehle, wirkStand, wirke as wirkeEcht, wurfBereit, zustaende, WIRK } from './welt';
 
 // Als Menschen angelegt: Bots bekommen weniger Erfahrung und Münzen (`BOT_ERTRAG`), das hat seinen eigenen Test.
 const SPIELER = [
@@ -28,11 +28,30 @@ function neuFrei(): Welt {
   return w;
 }
 
-/** Wer von Hand versetzt wurde, wird erst nach dem nächsten Rechnen gesehen — hier vor jedem Wurf. */
-const wirke: typeof wirkeEcht = (w, ...rest) => {
+/** Wer von Hand versetzt wurde, wird erst nach dem nächsten Rechnen gesehen — hier vor jedem Wurf. Der Wurf beginnt nur: Die Wirkzeit läuft noch. */
+const hebeAn: typeof wirkeEcht = (w, ...rest) => {
   rechneSicht(w);
   return wirkeEcht(w, ...rest);
 };
+
+/**
+ * Werfen und die Wirkzeit gleich ablaufen lassen (seit dem 18.12.2026 wirkt nicht mehr alles sofort): für die
+ * Proben, die nur messen, was eine Fähigkeit tut. Liefe hier die ganze Welt weiter, rechneten Grundangriffe und
+ * Erholung in jede Zahl hinein. Dass die Wirkung wirklich erst nach der Wirkzeit kommt, prüft der Abschnitt
+ * „Wirkzeit" unten — dort läuft die Welt Schritt für Schritt.
+ */
+const wirke: typeof wirkeEcht = (w, h, ...rest) => {
+  const ok = hebeAn(w, h, ...rest);
+  if (ok) spuleWirkzeit(w, h);
+  return ok;
+};
+
+/** Die Welt so lange laufen lassen, bis der Pinguin ausgeholt hat (oder der Wurf abgebrochen ist). Gibt die Sekunden zurück. */
+function warteAb(w: Welt, h: Held): number {
+  const ab = w.zeit;
+  for (let n = 0; h.wirkPlatz >= 0 && n < 120; n += 1) schritt(w, 1 / 30);
+  return w.zeit - ab;
+}
 
 /**
  * Eine beliebige Fähigkeit aus dem Katalog auf einen Platz legen, gleich gelernt — am Draft vorbei. So lassen sich
@@ -1520,5 +1539,398 @@ describe('BroLegends: neunte Runde — Meisterstücke zum Auslösen, Ring der Ma
     expect(a.unsichtbar).toBeGreaterThan(0);
     expect(a.eile).toBeGreaterThan(0);
     expect(w.gesehen[1].has(a.id)).toBe(false);
+  });
+});
+
+describe('BroLegends: Wirkzeit (Tom, 18.12.2026)', () => {
+  const F = (id: string) => FAEHIGKEITEN.find((x) => x.id === id)!;
+  const nr = (id: string) => FAEHIGKEITEN.findIndex((x) => x.id === id);
+  const dt = 1 / 30;
+  const abstand = (ax: number, az: number, bx: number, bz: number): number => Math.hypot(ax - bx, az - bz);
+
+  it('jede Fähigkeit hat eine Wirkzeit: Schilde, Sprünge und Verwandlungen sofort, Würfe kurz, Felder länger, Ults am längsten', () => {
+    for (const f of FAEHIGKEITEN) {
+      expect(typeof f.wirkzeit, f.id).toBe('number');
+      expect(f.wirkzeit, f.id).toBeGreaterThanOrEqual(0);
+      expect(f.wirkzeit, f.id).toBeLessThanOrEqual(1.5);
+    }
+    // Sofort bleibt nur, was den Pinguin selbst betrifft: Schild, Sprung, Tempo, Verwandlung.
+    const sofort = FAEHIGKEITEN.filter((f) => f.wirkzeit === 0).map((f) => f.id).sort();
+    expect(sofort).toEqual(['bambussnack', 'blitzsprung', 'eisloch', 'flammensprung', 'galopp', 'kaiser', 'rutscher', 'schattenschritt', 'spiegeleis', 'steinhaut']);
+    // Schnelle Würfe und Stiche: höchstens 0,4 s.
+    for (const id of ['schneeball', 'feuerball', 'kopfnuss', 'halsschwung', 'felsspalt', 'haken', 'seelenstrahl', 'entzuenden', 'fluch', 'flossenhieb']) {
+      expect(F(id).wirkzeit, id).toBeGreaterThanOrEqual(0.2);
+      expect(F(id).wirkzeit, id).toBeLessThanOrEqual(0.4);
+    }
+    // Felder und Kontrolle: spürbar länger als ein Wurf.
+    for (const id of ['zap', 'blitz', 'frostschock', 'wurzelgriff', 'feuerfeld', 'eiswand', 'maulsperre']) {
+      expect(F(id).wirkzeit, id).toBeGreaterThanOrEqual(0.4);
+      expect(F(id).wirkzeit, id).toBeLessThanOrEqual(0.8);
+    }
+    // Ults mit Schaden: mindestens eine halbe Sekunde Ansage. Der Meteor fällt danach noch 0,9 s.
+    for (const id of ['meteor', 'lawine', 'donnerspeer', 'wirbel', 'wirbelsturm', 'treibsand', 'stampfer', 'seelenernte']) {
+      expect(F(id).wirkzeit, id).toBeGreaterThanOrEqual(0.5);
+    }
+    // Die Karte nennt die Wirkzeit in Worten.
+    expect(wirkzeitWort(F('steinhaut'))).toBe('sofort');
+    expect(wirkzeitWort(F('zap'))).toBe('0,4 s Wirkzeit');
+  });
+
+  it('vor Ablauf der Wirkzeit passiert nichts: kein Schaden, kein Zustand — danach beides', () => {
+    const { w, a, b, platz } = mit('zap');
+    const vorher = b.hp;
+    expect(hebeAn(w, a, platz, { x: b.x, z: b.z, id: -1 })).toBe(true);
+    // Die Ansage steht sofort: Der Pinguin holt aus, der Ort ist fest, und die Bühne erfährt es.
+    expect(a.wirkPlatz).toBe(platz);
+    expect(a.wirkUhr).toBeCloseTo(F('zap').wirkzeit, 5);
+    expect([a.wirkX, a.wirkZ]).toEqual([b.x, b.z]);
+    expect(w.ereignisse.some((e) => e.art === E.wirkt && e.a === a.sitz && e.b === nr('zap'))).toBe(true);
+    expect(w.ereignisse.some((e) => e.art === E.wurf)).toBe(false);
+    expect(wirkStand(a)!.anteil).toBe(0);
+    // Bis kurz vor dem Ende: nichts.
+    let zeit = 0;
+    while (zeit + dt < F('zap').wirkzeit - 1e-6) {
+      schritt(w, dt);
+      zeit += dt;
+      expect(b.hp).toBe(vorher);
+      expect(b.betaeubt).toBe(0);
+      expect(a.wirkPlatz).toBe(platz);
+    }
+    expect(wirkStand(a)!.anteil).toBeGreaterThan(0.8);
+    schritt(w, dt);
+    schritt(w, dt);
+    expect(b.hp).toBeLessThan(vorher);
+    expect(b.betaeubt).toBeGreaterThan(0);
+    expect(a.wirkPlatz).toBe(-1);
+    expect(wirkStand(a)).toBeNull();
+    expect(w.ereignisse.some((e) => e.art === E.wurf && e.a === a.sitz && e.b === nr('zap'))).toBe(true);
+  });
+
+  it('wer aus dem Feld läuft, wird nicht getroffen — der Ort steht ab dem Ausholen fest', () => {
+    const { w, a, b, platz } = mit('zap');
+    const f = F('zap');
+    // Der Zap zielt knapp neben den Gegner: Er steht noch im Feld, aber nah am Rand.
+    const ort = { x: b.x - (f.radius + b.r - 1.2), z: b.z, id: -1 };
+    const vorher = b.hp;
+    expect(hebeAn(w, a, platz, ort)).toBe(true);
+    expect(abstand(ort.x, ort.z, b.x, b.z)).toBeLessThan(f.radius + b.r);
+    // Er sieht den Kreis und läuft hinaus.
+    b.eingabe.bx = 1;
+    warteAb(w, a);
+    expect(abstand(ort.x, ort.z, b.x, b.z)).toBeGreaterThan(f.radius + b.r);
+    expect(b.hp).toBe(vorher);
+    expect(b.betaeubt).toBe(0);
+    // Gegenprobe: Wer stehen bleibt, bekommt ihn ab.
+    const zwei = mit('zap');
+    expect(hebeAn(zwei.w, zwei.a, 0, { x: zwei.b.x - (f.radius + zwei.b.r - 1.2), z: zwei.b.z, id: -1 })).toBe(true);
+    zwei.b.betaeubt = 0;
+    warteAb(zwei.w, zwei.a);
+    expect(zwei.b.hp).toBeLessThan(vorher);
+  });
+
+  it('auch die Richtung steht fest: Wer zur Seite tritt, den verfehlt die Kopfnuss', () => {
+    const { w, a, b, platz } = mit('kopfnuss');
+    b.z = -22;
+    const vorher = b.hp;
+    expect(hebeAn(w, a, platz, { x: b.x, z: b.z, id: -1 })).toBe(true);
+    expect([a.wirkX, a.wirkZ]).toEqual([0, 1]);
+    b.x -= 4;
+    warteAb(w, a);
+    expect(b.hp).toBe(vorher);
+    expect(b.betaeubt).toBe(0);
+  });
+
+  it('der Pinguin steht beim Ausholen und greift nicht an; nur Fähigkeiten im Lauf lassen ihn weiterlaufen', () => {
+    const { w, a, b } = mit('stampfer', PLATZ_ULT);
+    b.betaeubt = 99;
+    expect(hebeAn(w, a, PLATZ_ULT, { x: a.x, z: a.z, id: -1 })).toBe(true);
+    const ort = [a.x, a.z];
+    a.eingabe.bx = -1;
+    a.angriffUhr = 0;
+    for (let i = 0; i < 20; i += 1) schritt(w, dt);
+    expect(a.wirkPlatz).toBe(PLATZ_ULT);
+    expect([a.x, a.z]).toEqual(ort);
+    expect(a.bewegt).toBe(false);
+    // Kein Grundangriff, obwohl der Gegner in Reichweite steht und die Uhr frei ist.
+    a.eingabe.bx = 0;
+    for (let i = 0; i < 4; i += 1) schritt(w, dt);
+    expect(w.geschosse.filter((g) => g.quelle === a.id)).toHaveLength(0);
+    expect(b.hp).toBe(b.maxHp);
+    // Der Flossenhieb hängt am Pinguin: Er läuft dabei weiter.
+    const lauf = mit('flossenhieb');
+    lauf.b.z = lauf.a.z + 30;
+    expect(F('flossenhieb').imLauf).toBe(true);
+    expect(hebeAn(lauf.w, lauf.a, 0, { x: lauf.a.x, z: lauf.a.z, id: -1 })).toBe(true);
+    lauf.a.eingabe.bx = -1;
+    for (let i = 0; i < 4; i += 1) schritt(lauf.w, dt);
+    expect(lauf.a.wirkPlatz).toBe(0);
+    expect(lauf.a.x).toBeLessThan(22 - 0.5);
+  });
+
+  it('die Abklingzeit beginnt mit dem Wurf, und solange er ausholt, geht keine zweite Fähigkeit', () => {
+    const { w, a, b } = mit('stampfer', PLATZ_ULT);
+    gib(a, 0, 'schneeball');
+    gib(a, 2, 'steinhaut');
+    expect(hebeAn(w, a, PLATZ_ULT, { x: a.x, z: a.z, id: -1 })).toBe(true);
+    expect(a.abkling[PLATZ_ULT]).toBeCloseTo(F('stampfer').abkling[0], 5);
+    expect(wurfBereit(a, 0)).toBe(false);
+    expect(hebeAn(w, a, 0, { x: b.x, z: b.z, id: -1 })).toBe(false);
+    expect(hebeAn(w, a, 2, { x: a.x, z: a.z, id: -1 })).toBe(false);
+    expect(a.wirkPlatz).toBe(PLATZ_ULT);
+    const dauer = warteAb(w, a);
+    expect(dauer).toBeGreaterThan(F('stampfer').wirkzeit - 0.01);
+    expect(dauer).toBeLessThan(F('stampfer').wirkzeit + 0.07);
+    expect(wurfBereit(a, 0)).toBe(true);
+    // Die Uhr ist seit dem Ausholen gelaufen und nicht beim Auslösen neu gestartet.
+    expect(a.abkling[PLATZ_ULT]).toBeLessThan(F('stampfer').abkling[0] - F('stampfer').wirkzeit + 0.05);
+  });
+
+  it('Betäubung bricht den Wurf ab: keine Wirkung, und die Fähigkeit ist nach einem Viertel der Abklingzeit wieder da', () => {
+    const { w, a, b } = mit('stampfer', PLATZ_ULT);
+    const f = F('stampfer');
+    b.stufe = 9;
+    gib(b, 0, 'kopfnuss');
+    expect(hebeAn(w, a, PLATZ_ULT, { x: a.x, z: a.z, id: -1 })).toBe(true);
+    // Die Kopfnuss (0,3 s) ist schneller als der Stampfer (0,9 s).
+    expect(hebeAn(w, b, 0, { x: a.x, z: a.z, id: -1 })).toBe(true);
+    warteAb(w, b);
+    expect(a.betaeubt).toBeGreaterThan(0);
+    expect(a.wirkPlatz).toBe(-1);
+    expect(w.ereignisse.some((e) => e.art === E.abbruch && e.a === a.sitz && e.b === nr('stampfer'))).toBe(true);
+    const viertel = f.abkling[0] * WIRK.abbruchAnteil;
+    expect(a.abkling[PLATZ_ULT]).toBeLessThanOrEqual(viertel);
+    expect(a.abkling[PLATZ_ULT]).toBeGreaterThan(viertel - 0.1);
+    // Auch später kommt nichts nach.
+    b.angriffUhr = 99;
+    a.angriffUhr = 99;
+    for (let i = 0; i < 60; i += 1) schritt(w, dt);
+    expect(b.betaeubt).toBe(0);
+    expect(b.hp).toBe(b.maxHp);
+    expect(w.ereignisse.some((e) => e.art === E.wurf && e.a === a.sitz && e.b === nr('stampfer'))).toBe(false);
+    // Kurze Abklingzeiten fallen nicht unter anderthalb Sekunden.
+    const kurz = mit('schneeball');
+    kurz.b.stufe = 9;
+    gib(kurz.b, 0, 'zap');
+    kurz.b.wirkPlatz = -1;
+    expect(hebeAn(kurz.w, kurz.a, 0, { x: kurz.b.x, z: kurz.b.z, id: -1 })).toBe(true);
+    // Der Zap des Gegners ist schon fast fertig.
+    expect(hebeAn(kurz.w, kurz.b, 0, { x: kurz.a.x, z: kurz.a.z, id: -1 })).toBe(true);
+    kurz.b.wirkUhr = 0.05;
+    for (let i = 0; i < 3; i += 1) schritt(kurz.w, dt);
+    expect(kurz.a.wirkPlatz).toBe(-1);
+    expect(kurz.a.betaeubt).toBeGreaterThan(0);
+    expect(kurz.a.abkling[0]).toBeGreaterThan(WIRK.abbruchMindestens - 0.11);
+    expect(kurz.a.abkling[0]).toBeLessThanOrEqual(WIRK.abbruchMindestens);
+    expect(kurz.w.geschosse.filter((g) => g.quelle === kurz.a.id)).toHaveLength(0);
+  });
+
+  it('Stummheit und Tod brechen ebenfalls ab', () => {
+    const stumm = mit('stampfer', PLATZ_ULT);
+    stumm.b.stufe = 9;
+    gib(stumm.b, 0, 'maulsperre');
+    expect(hebeAn(stumm.w, stumm.a, PLATZ_ULT, { x: stumm.a.x, z: stumm.a.z, id: -1 })).toBe(true);
+    expect(hebeAn(stumm.w, stumm.b, 0, { x: stumm.a.x, z: stumm.a.z, id: -1 })).toBe(true);
+    warteAb(stumm.w, stumm.b);
+    expect(stumm.a.stumm).toBeGreaterThan(0);
+    expect(stumm.a.wirkPlatz).toBe(-1);
+    expect(stumm.w.ereignisse.some((e) => e.art === E.abbruch && e.a === stumm.a.sitz)).toBe(true);
+    for (let i = 0; i < 40; i += 1) schritt(stumm.w, dt);
+    expect(stumm.b.betaeubt).toBe(0);
+
+    const tot = mit('stampfer', PLATZ_ULT);
+    expect(hebeAn(tot.w, tot.a, PLATZ_ULT, { x: tot.a.x, z: tot.a.z, id: -1 })).toBe(true);
+    schritt(tot.w, dt);
+    schade(tot.w, tot.a, 99999, tot.b.id);
+    expect(tot.a.tot).toBe(true);
+    expect(tot.a.wirkPlatz).toBe(-1);
+    tot.b.angriffUhr = 99;
+    for (let i = 0; i < 40; i += 1) schritt(tot.w, dt);
+    expect(tot.b.betaeubt).toBe(0);
+    expect(tot.b.hp).toBe(tot.b.maxHp);
+  });
+
+  it('die kurze Entladung des Blitz-Bonus hält die Wirkzeit nur an, sie bricht nicht ab', () => {
+    const { w, a, b } = mit('stampfer', PLATZ_ULT);
+    // Der Gegner hat vier Blitz-Fähigkeiten: Jeder Grundangriff betäubt für einen Wimpernschlag.
+    b.stufe = 9;
+    mitKit(b, 'blitz', 4);
+    expect(BONUS.blitz.entladungBetaeubt).toBeLessThan(WIRK.unterbrichtAb);
+    b.angriffUhr = 0;
+    expect(hebeAn(w, a, PLATZ_ULT, { x: a.x, z: a.z, id: -1 })).toBe(true);
+    let gestockt = false;
+    let zeit = 0;
+    for (; a.wirkPlatz >= 0 && zeit < 3; zeit += dt) {
+      schritt(w, dt);
+      if (a.betaeubt > 0) gestockt = true;
+    }
+    expect(gestockt).toBe(true);
+    // Der Stampfer kam trotzdem — nur später, um die Zeit der Betäubung.
+    expect(zeit).toBeGreaterThan(F('stampfer').wirkzeit + 0.05);
+    expect(w.ereignisse.some((e) => e.art === E.abbruch)).toBe(false);
+    expect(w.ereignisse.some((e) => e.art === E.wurf && e.a === a.sitz && e.b === nr('stampfer'))).toBe(true);
+    expect(b.betaeubt).toBeGreaterThan(0);
+  });
+
+  it('ein anvisiertes Ziel wird verfolgt; stirbt es, verschwindet es oder springt es weit weg, verpufft der Wurf', () => {
+    const f = F('frostschock');
+    // Weglaufen reicht nicht: Der Frostschock folgt dem Ziel.
+    const lauf = mit('frostschock');
+    expect(hebeAn(lauf.w, lauf.a, 0, { x: lauf.b.x, z: lauf.b.z, id: lauf.b.id })).toBe(true);
+    expect(lauf.a.wirkZiel).toBe(lauf.b.id);
+    lauf.b.eingabe.bz = 1;
+    warteAb(lauf.w, lauf.a);
+    expect(lauf.b.z).toBeGreaterThan(-26);
+    expect(lauf.b.betaeubt).toBeGreaterThan(0);
+    expect(lauf.b.hp).toBeLessThan(lauf.b.maxHp);
+
+    // Das Ziel stirbt in der Wirkzeit.
+    const tot = mit('frostschock');
+    expect(hebeAn(tot.w, tot.a, 0, { x: tot.b.x, z: tot.b.z, id: tot.b.id })).toBe(true);
+    schritt(tot.w, dt);
+    schade(tot.w, tot.b, 99999, -1);
+    expect(tot.b.tot).toBe(true);
+    schritt(tot.w, dt);
+    expect(tot.a.wirkPlatz).toBe(-1);
+    expect(tot.w.ereignisse.some((e) => e.art === E.abbruch && e.a === tot.a.sitz && e.b === nr('frostschock'))).toBe(true);
+    expect(tot.w.ereignisse.some((e) => e.art === E.wurf)).toBe(false);
+    expect(tot.a.abkling[0]).toBeLessThanOrEqual(f.abkling[0] * WIRK.abbruchAnteil);
+    expect(tot.a.abkling[0]).toBeGreaterThan(f.abkling[0] * WIRK.abbruchAnteil - 0.1);
+
+    // Das Ziel springt weit weg (ein Sprung, kein Schritt).
+    const weg = mit('frostschock');
+    expect(hebeAn(weg.w, weg.a, 0, { x: weg.b.x, z: weg.b.z, id: weg.b.id })).toBe(true);
+    schritt(weg.w, dt);
+    weg.b.z = weg.a.z + f.reichweite + weg.b.r + WIRK.leine + 1;
+    warteAb(weg.w, weg.a);
+    expect(weg.b.betaeubt).toBe(0);
+    expect(weg.b.hp).toBe(weg.b.maxHp);
+    expect(weg.w.ereignisse.some((e) => e.art === E.abbruch)).toBe(true);
+
+    // Das Ziel wird unsichtbar (Schattenschritt).
+    const fort = mit('frostschock');
+    fort.b.z = fort.a.z + 6;
+    expect(hebeAn(fort.w, fort.a, 0, { x: fort.b.x, z: fort.b.z, id: fort.b.id })).toBe(true);
+    fort.b.unsichtbar = 3;
+    warteAb(fort.w, fort.a);
+    expect(fort.b.betaeubt).toBe(0);
+    expect(fort.b.hp).toBe(fort.b.maxHp);
+    expect(fort.w.ereignisse.some((e) => e.art === E.abbruch)).toBe(true);
+  });
+
+  it('wer die Ansage sieht, kann antworten: Die Steinhaut, in der Wirkzeit gezündet, lässt den Frostschock abprallen', () => {
+    const { w, a, b } = mit('frostschock');
+    b.stufe = 9;
+    gib(b, 2, 'steinhaut');
+    b.hp = 300;
+    expect(hebeAn(w, a, 0, { x: b.x, z: b.z, id: b.id })).toBe(true);
+    schritt(w, dt);
+    // Die Steinhaut wirkt sofort.
+    expect(hebeAn(w, b, 2, { x: b.x, z: b.z, id: -1 })).toBe(true);
+    expect(b.wirkPlatz).toBe(-1);
+    expect(b.bann).toBeGreaterThan(0);
+    const mitHaut = b.hp;
+    b.angriffUhr = 99;
+    warteAb(w, a);
+    expect(b.betaeubt).toBe(0);
+    expect(b.bann).toBe(0);
+    expect(b.hp).toBeGreaterThanOrEqual(mitHaut);
+  });
+
+  it('wer unsichtbar ausholt, ist sofort zu sehen; Gegenstände lassen sich dabei weiter auslösen', () => {
+    const { w, a, b } = mit('stampfer', PLATZ_ULT);
+    a.unsichtbar = 5;
+    expect(hebeAn(w, a, PLATZ_ULT, { x: a.x, z: a.z, id: -1 })).toBe(true);
+    expect(a.unsichtbar).toBe(0);
+    // Der Felsenpanzer (Steinform) geht auch mitten im Ausholen los, und der Stampfer kommt trotzdem.
+    a.tasche = [gegenstandNr('felsenpanzer'), -1, -1, -1, -1, -1];
+    expect(nutze(w, a, 0)).toBe(true);
+    expect(a.steinform).toBeGreaterThan(0);
+    expect(a.wirkPlatz).toBe(PLATZ_ULT);
+    warteAb(w, a);
+    expect(b.betaeubt).toBeGreaterThan(0);
+  });
+
+  it('der Bot sieht die Ansage: Manchmal läuft er aus dem Kreis, manchmal trifft es ihn', () => {
+    const f = F('maulsperre');
+    let entkommen = 0;
+    let getroffen = 0;
+    const runden = 60;
+    for (let saat = 1; saat <= runden; saat += 1) {
+      const w = erzeugeWelt(saat, [{ ...SPIELER[0] }, { ...SPIELER[1] }]);
+      for (const t of w.tuerme) t.tot = true;
+      const [a, b] = w.helden;
+      a.stufe = 9;
+      a.x = 22;
+      a.z = -30;
+      b.x = 22;
+      b.z = -25;
+      gib(a, 0, 'maulsperre');
+      const kopf = neuerBot(w);
+      // Der Kreis liegt seitlich versetzt: Der Bot steht darin, aber zum Rand ist es nur gut ein Meter — das
+      // schafft er in der halben Sekunde, wenn er die Ansage bemerkt.
+      const ort = { x: b.x + 2.7, z: b.z, id: -1 };
+      expect(hebeAn(w, a, 0, ort)).toBe(true);
+      for (let n = 0; a.wirkPlatz >= 0 && n < 60; n += 1) {
+        botSchritt(w, b, kopf, dt);
+        schritt(w, dt);
+      }
+      if (b.stumm > 0) getroffen += 1;
+      else {
+        entkommen += 1;
+        expect(Math.hypot(b.x - ort.x, b.z - ort.z)).toBeGreaterThan(f.radius + b.r);
+      }
+    }
+    // Rund vier von zehn Ansagen weicht er aus (`BOT_AUSWEICHEN`) — nie allen, nie keiner.
+    expect(BOT_AUSWEICHEN).toBeGreaterThan(0.2);
+    expect(BOT_AUSWEICHEN).toBeLessThan(0.6);
+    expect(entkommen).toBeGreaterThan(runden * 0.2);
+    expect(getroffen).toBeGreaterThan(runden * 0.4);
+  });
+
+  it('der Bot hält vor: Auf einen laufenden Gegner zielt er dorthin, wo der nach der Wirkzeit ist', () => {
+    let vorn = 0;
+    const runden = 40;
+    for (let saat = 1; saat <= runden; saat += 1) {
+      const w = erzeugeWelt(saat, [{ ...SPIELER[0] }, { ...SPIELER[1] }]);
+      for (const t of w.tuerme) t.tot = true;
+      const [a, b] = w.helden;
+      a.stufe = 9;
+      a.x = 22;
+      a.z = -30;
+      b.x = 22;
+      b.z = -27;
+      gib(a, 0, 'zap');
+      // Der Gegner läuft weg (nach +z).
+      b.eingabe.bz = 1;
+      const kopf = neuerBot(w);
+      kopf.denkUhr = 0;
+      for (let n = 0; a.wirkPlatz < 0 && n < 30; n += 1) {
+        schritt(w, dt);
+        botSchritt(w, a, kopf, dt);
+      }
+      expect(a.wirkPlatz).toBe(0);
+      // Der Zielpunkt liegt in Laufrichtung vor dem Gegner: 0,4 s Wirkzeit sind knapp zwei Meter, die Streuung
+      // längs höchstens ±0,75 m.
+      if (a.wirkZ > b.z + 0.5) vorn += 1;
+    }
+    expect(vorn).toBe(runden);
+  });
+
+  it('der Meteor: erst ausholen, dann fällt er — fast anderthalb Sekunden, um aus dem Feld zu laufen', () => {
+    const { w, a, b } = mit('meteor', PLATZ_ULT);
+    const f = F('meteor');
+    b.z = a.z + 8;
+    const vorher = b.hp;
+    expect(hebeAn(w, a, PLATZ_ULT, { x: b.x, z: b.z, id: -1 })).toBe(true);
+    expect(w.felder.some((x) => x.art === 'brocken')).toBe(false);
+    warteAb(w, a);
+    expect(w.felder.some((x) => x.art === 'brocken')).toBe(true);
+    expect(b.hp).toBe(vorher);
+    // Er läuft aus dem Feld, bevor der Brocken einschlägt.
+    b.eingabe.bz = 1;
+    for (let i = 0; i < 32; i += 1) schritt(w, dt);
+    expect(w.felder.some((x) => x.art === 'brocken')).toBe(false);
+    expect(abstand(22, a.z + 8, b.x, b.z)).toBeGreaterThan(f.radius + b.r);
+    expect(b.hp).toBe(vorher);
   });
 });

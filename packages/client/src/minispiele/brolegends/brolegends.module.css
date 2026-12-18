@@ -287,6 +287,19 @@
   transform: scale(1.1);
   box-shadow: 0 0 22px #ffe27a;
 }
+/* Wirkzeit: Diese Fähigkeit holt gerade aus — der Knopf glüht in ihrer Farbe, bis sie wirkt. */
+.knopf[data-wirkt] {
+  border-color: #fff;
+  box-shadow:
+    0 0 0 3px var(--farbe),
+    0 0 26px var(--farbe);
+  animation: wirktpuls 0.28s ease-in-out infinite;
+}
+@keyframes wirktpuls {
+  50% {
+    transform: scale(1.07);
+  }
+}
 /* Noch nicht gelernt: Das Bild steht schon da, aber blass — man sieht, was kommt. */
 .knopf[data-leer] {
   border-style: dashed;

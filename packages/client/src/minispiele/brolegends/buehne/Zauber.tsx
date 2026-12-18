@@ -23,52 +23,25 @@
  *   Erde: Felsspalt – ein Riss mit Staub · Wurzelgriff – Ranken schnappen zu · Steinhaut – Steinplatten
  *   schließen sich · Treibsand – ein Sandstrudel.
  *   Eis: Frosthand friert ein – ein Frostring. Engel des Lebens – goldenes Licht.
+ * Seit der Wirkzeit (Tom, 18.12.2026) holt jede Fähigkeit sichtbar aus, bevor sie wirkt: Das Sammeln der Funken
+ *   steht in aufbau.ts, die Ansage am Boden in Ansagen.tsx; hier kommen nur die Ereignisse dazu an.
  */
 
 import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 
 import { FAEHIGKEITEN } from '../kern/faehigkeiten';
-import { AKTIV_REIHE, E, type Einheit, type Ereignis, type Held, PINGUIN, type Welt, einheit, heldId } from '../kern/welt';
+import { AKTIV_REIHE, E, type Einheit, type Ereignis, type Held, PINGUIN, type Welt, einheit, heldId, wirkStand } from '../kern/welt';
 import { AKTIV } from '../kern/laden';
 import { TEAMFARBE } from '../zielhilfe';
 import { type Teilchen, type Teilchenart, blitzschlag, erschuettere, faellig, teilchen, zeichen, zw } from './vorrat';
 import { frostHoehe } from './Eisturm';
 import { wirfHoch } from './huepfer';
 import { zeige } from './sichtbar';
+import { F } from './farben';
+import { anheben, aufbau, ausloesen, verpuffen } from './aufbau';
 
 type WeltRef = React.RefObject<Welt>;
-
-/** Die Farben der Zauber, als Zahl (0xRRGGBB). */
-const F = {
-  weiss: 0xffffff,
-  schnee: 0xeaf6ff,
-  eis: 0xbfe9ff,
-  eisblau: 0x58b4f0,
-  frost: 0x3f86ff,
-  wasser: 0x1f78d8,
-  tuerkis: 0x1fd6c4,
-  gelb: 0xffe94d,
-  strom: 0xffc400,
-  violett: 0x7a5cff,
-  nacht: 0x2a0d4a,
-  seele: 0xc9a8ff,
-  lila: 0xb05cff,
-  flieder: 0xe0b8ff,
-  gold: 0xffc83a,
-  hellgold: 0xfff0a0,
-  braun: 0xa86a2c,
-  staub: 0xd9c2a0,
-  glut: 0xff8a1f,
-  feuer: 0xff4a12,
-  rot: 0xff3d5a,
-  russ: 0x3a2a26,
-  bernstein: 0xffb14a,
-  blatt: 0x6fbf73,
-  hellgruen: 0xb8e986,
-  koralle: 0xff7a5c,
-  lachs: 0xffc9a8,
-} as const;
 
 const TEAM = TEAMFARBE.map((f) => Number.parseInt(f.slice(1), 16));
 const GLANZ = [F.weiss, F.eis, 0xffd6f5, 0xd6ffe9, 0xfff6c0] as const;
@@ -136,10 +109,30 @@ export function Zauber({ welt, ich }: { welt: WeltRef; ich: number }): null {
           const f = FAEHIGKEITEN[e.b];
           if (!f) break;
           const farbe = Number.parseInt(f.farbe.slice(1), 16);
-          // Der Zauberkreis unter dem Werfer, in der Farbe der Fähigkeit.
-          zeichen('runenkreis', { x: e.x, z: e.z, r0: 0.7, r1: 2.1, dauer: 0.5, farbe, drehV: 5, stoss: true, folgt: heldId(e.a), deck: 0.95 });
+          const von = w.helden[e.a];
+          if (f.wirkzeit > 0 && von) {
+            // Die Wirkzeit ist um: Der Kreis unter ihm hat sich geschlossen, jetzt blitzt es.
+            ausloesen(von, f);
+          } else {
+            // Ohne Wirkzeit: der Zauberkreis unter dem Werfer, in der Farbe der Fähigkeit.
+            zeichen('runenkreis', { x: e.x, z: e.z, r0: 0.7, r1: 2.1, dauer: 0.5, farbe, drehV: 5, stoss: true, folgt: heldId(e.a), deck: 0.95 });
+          }
           schwall('stern', 5, e.x, 1.4, e.z, [0.5, 1.6], [2, 4.5], [0.35, 0.6], { f0: farbe, g0: 0.55, g1: 0.1 });
           if (f.id === 'frostschock') frostVon.current = { x: e.x, z: e.z, zeit: jetzt };
+          break;
+        }
+        case E.wirkt: {
+          // Ein Pinguin holt aus: Der Zauberkreis unter ihm schließt sich über die Wirkzeit (das Sammeln der
+          // Funken läuft unten, Bild für Bild).
+          const f = FAEHIGKEITEN[e.b];
+          const von = w.helden[e.a];
+          if (f && von && zeige(w, von)) anheben(von, f);
+          break;
+        }
+        case E.abbruch: {
+          const f = FAEHIGKEITEN[e.b];
+          const von = w.helden[e.a];
+          if (f && von && zeige(w, von)) verpuffen(von, f);
           break;
         }
         case E.zap: {
@@ -899,6 +892,9 @@ export function Zauber({ welt, ich }: { welt: WeltRef; ich: number }): null {
       const rutscht = !h.tot && h.rutschUhr > 0;
       const sichtbar = !h.tot && zeige(w, h) && nah(h.x, h.z);
       if (sichtbar) {
+        // Wirkzeit: Was er gerade ausholt, baut sich sichtbar auf (aufbau.ts).
+        const wirkt = wirkStand(h);
+        if (wirkt) aufbau(w, h, wirkt.f, wirkt.anteil, dt);
         if (rutscht) {
           const l = Math.hypot(h.rutschX, h.rutschZ) || 1;
           const dx = h.rutschX / l;

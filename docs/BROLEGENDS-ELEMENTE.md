@@ -123,25 +123,29 @@ Zahlen je Rang I/II/III. Reichweite in Metern. **Neu** heißt: gab es noch
 nicht. **Umgebaut** heißt: Mechanik von früher, neues Element, neuer Name.
 Welche Fähigkeiten Tom genannt hat, steht dabei.
 
+Seit dem 18.12.2026 hat jede Fähigkeit eine **Wirkzeit** (ausholen, ansagen,
+wirken); die Tabelle dazu mit Begründung steht in `docs/BROLEGENDS.md`,
+Abschnitt „Wirkzeit“. Die Zahlen hier sind der Stand danach (Abschnitt 13).
+
 | Slot | Element | Name | Ziel | Reichweite | Abklingzeit | Wirkung (Rang I/II/III) | Rolle | Herkunft |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Q | Eis | **Schneeball** | Richtung | 14 | 6/5,5/5 | 110/155/200 Schaden am Ersten, 2/2,5/3 s langsam | Schaden, Kontrolle | Pinguin |
+| Q | Eis | **Schneeball** | Richtung | 14 | 5,5/5/4,5 | 120/165/210 Schaden am Ersten, 2/2,5/3 s langsam | Schaden, Kontrolle | Pinguin |
 | Q | Feuer | **Feuerball** | Richtung | 12 | 6/5,5/5 | 105/150/195 Schaden am Ersten, brennt 3 s | Schaden | neu [Vorschlag] |
-| Q | Blitz | **Zap** | Ort, Ø 5,2 | 6,5 | 8/7,5/7 | 40/58/76 im Umkreis, 0,5 s betäubt, 5 s geladen | Kontrolle | [Tom] vorhanden |
+| Q | Blitz | **Zap** | Ort, Ø 5,2 | 6,5 | 9/8,5/8 | 40/58/76 im Umkreis, 0,5 s betäubt, 5 s geladen | Kontrolle | [Tom] vorhanden |
 | Q | Tier | **Kopfnuss** | Richtung | 11 | 9/8,5/8 | 80/115/150 am Ersten, 0,7/0,9/1,1 s betäubt | Kontrolle, Schaden | [Tom] Giraffe |
 | Q | Erde | **Felsspalt** | Richtung | 9 | 7/6,5/6 | 75/110/145 an allen auf der Linie, 1,5/1,75/2 s langsam | Schaden, Kontrolle | umgebaut aus Bambushieb |
-| E | Eis | **Frostschock** | Gegner | 7 | 13/12/11 | 100/140/180, 1,0/1,3/1,6 s betäubt, gefroren | Kontrolle | vorhanden |
+| E | Eis | **Frostschock** | Gegner | 7 | 12/11/10 | 115/160/205, 1,0/1,3/1,6 s betäubt, gefroren | Kontrolle | vorhanden |
 | E | Feuer | **Glutfeld** | Ort, Ø 6,4 | 7 | 14/13/12 | 4 s Feuer: 20/28/36 je s, du heilst darin 8/12/16 je s | Schaden, Schutz | vorhanden |
 | E | Blitz | **Blitz** | Richtung | 13 | 9/8,5/8 | 90/130/170 an allen auf der Linie, Geladene +60 % | Schaden | [Tom] vorhanden |
 | E | Tier | **Flossenhieb** | um dich, Ø 9 | – | 7/6,5/6 | 90/130/170 rundum, 3/3,5/4 s schwach | Schaden | Pinguin |
 | E | Erde | **Wurzelgriff** | Gegner | 6 | 11/10/9 | 70/105/140, 1,0/1,3/1,6 s festgehalten, 3 s schwach | Kontrolle | umgebaut aus Zange |
-| F | Eis | **Eisloch** | Ort | 8 | 10/9/8 | Loch setzen; noch einmal tippen: zurückspringen und 130/185/240 heilen | Mobilität, Schutz | Pinguin |
+| F | Eis | **Eisloch** | Ort | 8 | 10/9/8 | Loch setzen; noch einmal tippen: zurückspringen und 150/210/270 heilen | Mobilität, Schutz | Pinguin |
 | F | Feuer | **Flammensprung** | Ort, Ø 6 | 8 | 13/12/11 | Sprung, auch über Felsen. Landung: 70/100/130 im Umkreis, brennt 3 s | Mobilität | umgebaut aus Bambussprung |
-| F | Blitz | **Blitzsprung** | Ort, Ø 4,8 | 9,5 | 14/13/12 | Teleport ans Ziel. Ankunft zappt: 50/75/100, 0,25 s betäubt, geladen | Mobilität | [Tom] Idee „Zap mit Teleport" |
+| F | Blitz | **Blitzsprung** | Ort, Ø 4,8 | 9,5 | 16/15/14 | Teleport ans Ziel. Ankunft zappt: 50/75/100, 0,25 s betäubt, geladen | Mobilität | [Tom] Idee „Zap mit Teleport" |
 | F | Tier | **Bauchrutscher** | Richtung | 10 | 16/15/14 | bis 4 s schlittern, lenkbar. Aufprall 90/130/170, 0,6/0,8/1 s betäubt | Mobilität, Kontrolle | [Tom] Pinguin |
 | F | Erde | **Steinhaut** | du selbst | – | 18/16/14 | 3/3,5/4 s: die nächste gegnerische Fähigkeit prallt ab, du heilst 80/120/160 | Schutz | umgebaut aus Krabbenpanzer |
 | R | Eis | **Lawine** | Richtung | 16 | 50/45/40 | 300/420/540 an allem auf dem Weg, 4 m mitgerissen. Gefrorene +35 % | Schaden, Kontrolle | [Tom] Pinguin |
-| R | Feuer | **Meteor** | Ort, Ø 9 | 12 | 50/45/40 | nach 0,9 s: 300/420/540 im Feld, 0,6 s betäubt, brennt 3 s. Gefrorene +35 % | Schaden, Kontrolle | umgebaut aus Riesenbrocken |
+| R | Feuer | **Meteor** | Ort, Ø 9 | 12 | 50/45/40 | nach 0,5 s Ausholen und 0,9 s Fall: 300/420/540 im Feld, 0,6 s betäubt, brennt 3 s. Gefrorene +35 % | Schaden, Kontrolle | umgebaut aus Riesenbrocken |
 | R | Blitz | **Donnerspeer** | Richtung | 22 | 50/45/40 | trifft den ersten Pinguin oder das erste Monster: 200/280/360, 1,5/1,8/2,1 s festgehalten, 5 s verwundbar | Schaden, Kontrolle | [Tom] „Ult weiterverwenden", umgebaut aus Eisharpune |
 | R | Tier | **Stampfer** | um dich, Ø 16 | – | 55/50/45 | 200/280/360 im großen Umkreis, alle fliegen hoch, 1/1,25/1,5 s betäubt | Kontrolle | [Tom] Giraffe |
 | R | Erde | **Treibsand** | Ort, Ø 10 | 9 | 55/50/45 | 4 s Sog: 65/95/125 je s, langsam, zur Mitte gezogen | Kontrolle, Schaden | umgebaut aus Mahlstrom |
@@ -176,12 +180,12 @@ neben den 20 oben im selben Platz und Element:
 | Q | Erde | **Felshaken** | Richtung | 12 | 10/9/8 | Packt den ersten Gegner: 80/115/150, 0,4/0,5/0,6 s betäubt, zu dir gezogen. Schlägt er vorher in Fels oder eine Eiswand ein, zieht er dich hin (Türme nicht: sonst landet man unter dem gegnerischen Turm) | neu [Tom], aus dem Scherenhaken |
 | E | Eis | **Maulsperre** | Ort, Ø 6 | 9,5 | 15/14/13 | 50/75/100 im Feld, 1,8/2,2/2,6 s stumm | zurück |
 | E | Feuer | **Entzünden** | Gegner | 6,5 | 12/11/10 | Brand: 150/210/270 über 5 s; was brennt, nimmt mehr von Auto-Attacken | neu [Tom: „Ignite"] |
-| F | Eis | **Eiswand** | Ort | 8 | 20/18/16 | Wand aus Eis, 30 s, 400/550/700 Leben | zurück |
+| F | Eis | **Eiswand** | Ort | 8 | 18/16/14 | Wand aus Eis, 30 s, 400/550/700 Leben | zurück |
 | F | Tier | **Galopp** | du selbst | – | 14/13/12 | 3/3,5/4 s 40 % schneller, nächster Angriff +40/60/80 und 1,5 s langsam | zurück |
 | F | Erde | **Bambussnack** | du selbst | – | 16/15/14 | heilt 70/100/130, 4 s Schild 60/90/120 | zurück |
-| R | Eis | **Eiswirbel** | um dich, Ø 11 | – | 55/50/45 | 5 s Wirbel: 110/155/200 je s, langsam | zurück |
+| R | Eis | **Eiswirbel** | um dich, Ø 11 | – | 50/45/40 | 5 s Wirbel: 125/175/225 je s, langsam | zurück |
 | R | Blitz | **Wirbelsturm** | Ort, Ø 11 | 10 | 55/50/45 | 1,2 s Sog, aus dem keiner herauskommt; dann fliegen alle in der Mitte hoch: 150/220/290, 1/1,25/1,5 s betäubt | neu [Tom: „Strudel … Tornado"] |
-| R | Tier | **Kaiserpinguin** | du selbst | – | 55/50/45 | 8 s groß: Schild 250/400/550, mehr Schaden, schnellere Würfe | zurück |
+| R | Tier | **Kaiserpinguin** | du selbst | – | 60/55/50 | 8 s groß: Schild 250/400/550, mehr Schaden, schnellere Würfe | zurück |
 
 - **Wirbelsturm oder Treibsand?** Der Treibsand (Erde) zieht 4 s langsam,
   man kann herauslaufen, er macht Schaden über Zeit. Der Wirbelsturm (Blitz)
@@ -523,10 +527,10 @@ Vorschläge, der Seelenstrahl ist Toms Idee.
 
 | Platz | Name | Ziel | Wirkung (Rang I/II/III) | Abklingzeit |
 | --- | --- | --- | --- | --- |
-| Q | **Seelenstrahl** [Tom] | Gegner, 8 m | Ein schwarzer Strahl hängt 2 s am Ziel und saugt 140/200/260 Leben ab, die Hälfte heilt dich. Er reißt, wenn das Ziel weiter als 11 m weg ist oder du betäubt oder stumm wirst | 8/7,5/7 s |
-| E | **Fluch** | Gegner, 8 m | 90/130/170 Schaden, dazu 2,5/3/3,5 s verwundbar und schwach | 12/11/10 s |
-| F | **Schattenschritt** | du selbst | 1,5/2/2,5 s unsichtbar und schneller. Der nächste Angriff oder die nächste Fähigkeit holt dich heraus | 16/15/14 s |
-| R | **Seelenernte** | Gegner, 7 m | Hält das Ziel 1,5 s fest und zieht 300/420/540 Leben, die Hälfte heilt dich. Stirbt das Ziel dabei, ist die Ult zur Hälfte wieder bereit | 55/50/45 s |
+| Q | **Seelenstrahl** [Tom] | Gegner, 8 m | Ein schwarzer Strahl hängt 2 s am Ziel und saugt 155/220/285 Leben ab, die Hälfte heilt dich. Er reißt, wenn das Ziel weiter als 11 m weg ist oder du betäubt oder stumm wirst | 7/6,5/6 s |
+| E | **Fluch** | Gegner, 8 m | 105/150/195 Schaden, dazu 2,5/3/3,5 s verwundbar und schwach | 11/10/9 s |
+| F | **Schattenschritt** | du selbst | 1,5/2/2,5 s unsichtbar und schneller. Der nächste Angriff oder die nächste Fähigkeit holt dich heraus | 14/13/12 s |
+| R | **Seelenernte** | Gegner, 7 m | Hält das Ziel 1,5 s fest und zieht 320/450/580 Leben, die Hälfte heilt dich. Stirbt das Ziel dabei, ist die Ult zur Hälfte wieder bereit | 50/45/40 s |
 
 Boni:
 
@@ -588,3 +592,56 @@ Bestellung in `docs/brolegends-bildbestellung.md`, Abschnitt „Nachbestellung
 2": das Element Dunkel, seine vier Fähigkeiten, der Ring der Macht und die
 Zustände „unsichtbar" und „Steinform". Bis sie da sind, zeigt das Spiel die SVG-Zeichen aus
 `Zeichen.tsx`.
+
+## 13. Wirkzeit: Balance davor und danach (18.12.2026)
+
+Seit dem 18.12.2026 holen Fähigkeiten erst aus, sagen sich am Boden an und
+wirken dann (`docs/BROLEGENDS.md`, Abschnitt „Wirkzeit“). Gemessen wie in
+Abschnitt 11, jedes Mal `node_modules/.bin/tsx werkzeug/brolegends-balance.ts
+600 7000`:
+
+| | vorher (staging) | mit Wirkzeit, Zahlen unverändert | nach dem Nachstellen |
+| --- | --- | --- | --- |
+| Runden ohne Sieger | 1 | 1 | 2 |
+| Länge, Median | 11,3 min | 11,3 min | 11,2 min |
+| 80 % der Runden zwischen | 8,4 und 16,3 min | 8,6 und 16,4 min | 8,4 und 16,7 min |
+| Siege unten / oben | 302 / 297 | 285 / 314 | 313 / 285 |
+| Blitz | 60,0 % | 60,6 % | 59,2 % |
+| Tier | 54,6 % | 57,4 % | 54,4 % |
+| Eis | 46,7 % | **37,4 %** | 49,2 % |
+| Feuer | 51,4 % | 54,3 % | 47,8 % |
+| Erde | 45,5 % | 48,3 % | 46,8 % |
+| Dunkel | 40,5 % | 42,1 % | 41,5 % |
+
+**Was die Wirkzeit verschob:** Eis fiel unter 40 %. Es lebt von Fähigkeiten,
+und fünf seiner sieben holen im Stehen aus — der Bot steht dabei, während
+Blitz und Tier weiter zuschlagen. Dunkel stand schon vorher an der unteren
+Grenze.
+
+**Nachgestellt** (Zahlen in `kern/faehigkeiten.ts`; die Liste mit Gründen
+steht in `docs/BROLEGENDS.md`, „Abklingzeiten nach Rolle“): kürzere
+Abklingzeiten und etwas mehr Wirkung für Eis und Dunkel, längere für die
+Sofort-Knöpfe Blitzsprung und Kaiserpinguin und für den Zap; Lawine und
+Maulsperre holen 0,1 s kürzer aus als in der ersten Fassung, die Lawine
+rollt schneller.
+
+**Wie fest die Zahlen stehen:** Ein Element hat in 600 Runden rund 180
+Partien, eine Quote schwankt damit von Lauf zu Lauf um gut ±7 Punkte.
+Deshalb dieselbe Fassung auf drei Saaten (7000, 8200, 9400, zusammen 1800
+Runden): Blitz 57,8 %, Tier 55,5 %, Feuer 50,5 %, Erde 46,7 %, Eis 46,6 %,
+Dunkel 42,9 %. In allen drei Läufen liegt jedes Element zwischen 40 und
+62 % (kleinster Wert Dunkel 40,8 %, größter Blitz 59,2 %). Die Seiten
+standen in den drei Läufen zusammen 933 zu 861 — über alle Messungen
+dieser Runde (14 Läufe, 8372 Partien) 50,5 % für unten, also kein fester
+Vorteil.
+
+**Dunkel bleibt das Schlusslicht.** Eine stärkere Fassung (Seelenernte
+340/480/620, Schattenschritt 2/2,5/3 s) brachte über drei Saaten 45,7 %,
+auf Saat 7000 allein aber Dunkel 39,3 % und Blitz 62,1 % — das ist die
+Streuung, kein Befund. Sie ist nicht eingebaut. Schwach sind bei Dunkel
+vor allem Seelenernte und Schattenschritt (je rund 40 % als einzelne
+Fähigkeit), beim Rest Felshaken (rund 30 %) und Halsschwung.
+
+Der Bot hält seit der Wirkzeit vor, weicht vier von zehn Ansagen aus und
+wirft lange Ausholer nicht auf der Flucht (`kern/bot.ts`). Gegen Menschen
+ist nichts gemessen.

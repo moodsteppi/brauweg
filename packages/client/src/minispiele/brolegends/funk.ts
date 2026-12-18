@@ -22,15 +22,15 @@
 import { rechneSicht } from './kern/blick';
 import { FAEHIGKEITEN, PLAETZE, faehigkeit, faehigkeitNr } from './kern/faehigkeiten';
 import { TASCHE } from './kern/laden';
-import { AKTIV_REIHE, E, type Ereignis, type Feld, type FeldArt, type Geschoss, type GeschossArt, type Held, type Mauer, type Posten, type Vasall, type VasallTyp, type Welt, type Zielangabe, RUTSCH_DAUER, RUTSCH_TEMPO, VASALL, heldReichweite, heldTempo, kaufe, kaufePosten, leereZustaende, lerne, loese, nutze, sprungOrt, stellePosten, strudelZug, rutschLenken, tempoVon, verkaufe, waehle, weite, wirke, wurfBereit } from './kern/welt';
+import { AKTIV_REIHE, E, type Ereignis, type Feld, type FeldArt, type Geschoss, type GeschossArt, type Held, type Mauer, type Posten, type Vasall, type VasallTyp, type Welt, type Zielangabe, RUTSCH_DAUER, RUTSCH_TEMPO, VASALL, einheit, heldReichweite, heldTempo, kaufe, kaufePosten, leereZustaende, lerne, loese, nutze, sprungOrt, stellePosten, strudelZug, rutschLenken, tempoVon, verkaufe, waehle, weite, wirke, wurfBereit } from './kern/welt';
 
 /** So oft funkt ein Gerät (je Sekunde). */
 const FUNK_HZ = 15;
 /** Obergrenze der Zahlen in einem Funk (server/src/realtime/gateway.ts, BROLEGENDS_WERTE). */
 export const WERTE_MAX = 800;
 const KOPF = 8;
-/** Je Pinguin: 9 Grundwerte, Kit, 4 Ränge, 4 Abklingzeiten, 22 Zustände und Uhren, 6 Taschenplätze, 7 weitere (siehe `packeHeld`). */
-const HELD_WERTE = 67;
+/** Je Pinguin: 9 Grundwerte, Kit, 4 Ränge, 4 Abklingzeiten, 22 Zustände und Uhren, 6 Taschenplätze, 7 weitere, 3 für die Wirkzeit (siehe `packeHeld`). */
+const HELD_WERTE = 70;
 const POSTEN_WERTE = 6;
 const POSTEN_MAX = 8;
 const MAUER_WERTE = 9;
@@ -133,6 +133,11 @@ function packeHeld(h: Held, aus: number[]): void {
     h.lager,
     h.drachen,
     Math.floor(h.verdient),
+    // Protokoll 8, Wirkzeit: Platz und Restzeit in einer Zahl ((Platz + 1) × 10 + Sekunden, 0 = holt nicht aus),
+    // dazu Ort oder Richtung. Bei einem anvisierten Ziel steht statt des Orts dessen Kennung — den Ort kennt der Gast.
+    h.wirkPlatz >= 0 ? (h.wirkPlatz + 1) * 10 + Math.min(9.99, Math.max(0.01, r2(h.wirkUhr))) : 0,
+    h.wirkPlatz < 0 ? 0 : h.wirkZiel >= 0 ? h.wirkZiel : r2(h.wirkX),
+    h.wirkPlatz < 0 || h.wirkZiel >= 0 ? 0 : r2(h.wirkZ),
   );
 }
 
@@ -171,9 +176,17 @@ export interface Spiegel {
   soll: Map<number, Soll>;
   /** Ist schon ein Funk angekommen? Vorher steht die Welt noch auf dem Startbild. */
   da: boolean;
+  /**
+   * Der Gast holt selbst schon aus, bevor der Gastgeber davon weiß (`Gast.wirke`): So lange (Sekunden) gilt für den
+   * eigenen Pinguin noch die eigene Wirkzeit, auch wenn ein Funk von unterwegs „holt nicht aus" sagt.
+   */
+  eigenWurf: number;
 }
 
-export const neuerSpiegel = (): Spiegel => ({ soll: new Map(), da: false });
+export const neuerSpiegel = (): Spiegel => ({ soll: new Map(), da: false, eigenWurf: 0 });
+
+/** So lange vertraut der Gast seiner eigenen Wirkzeit, bis der Gastgeber sie bestätigt hat (zwei, drei Funkrunden). */
+const EIGENWURF_FRIST = 0.35;
 
 function entpackeHeld(h: Held, d: readonly number[], i: number, eigener: boolean, s: Spiegel): void {
   const tot = (d[i + 5]! & 1) === 1;
@@ -245,6 +258,25 @@ function entpackeHeld(h: Held, d: readonly number[], i: number, eigener: boolean
   h.lager = d[i + 64]!;
   h.drachen = d[i + 65]!;
   h.verdient = d[i + 66]!;
+  // Wirkzeit: Der Gastgeber entscheidet. Nur beim eigenen Pinguin gilt kurz die eigene Vorhersage (`eigenWurf`).
+  const wirk = d[i + 67]!;
+  if (wirk > 0) {
+    h.wirkPlatz = Math.floor(wirk / 10) - 1;
+    h.wirkUhr = wirk % 10;
+    const f = faehigkeit(h, h.wirkPlatz);
+    if (f?.zielart === 'einheit') {
+      h.wirkZiel = d[i + 68]!;
+    } else {
+      h.wirkZiel = -1;
+      h.wirkX = d[i + 68]!;
+      h.wirkZ = d[i + 69]!;
+    }
+    if (eigener) s.eigenWurf = 0;
+  } else if (!eigener || s.eigenWurf <= 0) {
+    h.wirkPlatz = -1;
+    h.wirkUhr = 0;
+    h.wirkZiel = -1;
+  }
 }
 
 /** Einen Funk des Gastgebers in die gespiegelte Welt schreiben. Unpassende Länge wird verworfen. */
@@ -384,10 +416,21 @@ export function spiegelSchritt(w: Welt, s: Spiegel, ich: number, dt: number): vo
     e.x += (ziel.x - e.x) * gleit;
     e.z += (ziel.z - e.z) * gleit;
   };
+  s.eigenWurf = Math.max(0, s.eigenWurf - dt);
   for (const h of w.helden) {
     h.schlag = Math.max(0, h.schlag - dt);
     h.treffer = Math.max(0, h.treffer - dt);
     for (let i = 0; i < PLAETZE; i += 1) h.abkling[i] = Math.max(0, h.abkling[i]! - dt);
+    // Die Wirkzeit zählt für Ansage und Balken weiter; wann sie um ist, sagt der Gastgeber. Beim anvisierten Ziel
+    // wandert der Ort mit — den kennt dieses Gerät selbst.
+    if (h.wirkPlatz >= 0) {
+      h.wirkUhr = Math.max(0.01, h.wirkUhr - dt);
+      const opfer = h.wirkZiel >= 0 ? einheit(w, h.wirkZiel) : null;
+      if (opfer) {
+        h.wirkX = opfer.x;
+        h.wirkZ = opfer.z;
+      }
+    }
     if (h.sitz !== ich) gleite(h);
   }
   for (const v of w.vasallen) {
@@ -423,6 +466,11 @@ export function spiegelSchritt(w: Welt, s: Spiegel, ich: number, dt: number): vo
   for (const f of w.felder) if ((f.art === 'strudel' || f.art === 'sturm') && f.team !== h.team) strudelZug(w, f, h, dt, true);
   // Betäubt oder vom Engel aufgefangen: Er steht (liegt) still.
   if (h.betaeubt > 0 || h.engelUhr > 0) return;
+  // Wirkzeit: Er holt aus und steht dabei — außer bei Fähigkeiten im Lauf (wie im Kern, `heldSchritt`).
+  if (h.wirkPlatz >= 0 && h.rutschUhr <= 0 && !faehigkeit(h, h.wirkPlatz)?.imLauf) {
+    if (h.wirkZiel >= 0) h.rich = Math.atan2(h.wirkX - h.x, h.wirkZ - h.z);
+    return;
+  }
   if (h.rutschUhr > 0) {
     h.rutschUhr = Math.max(0, h.rutschUhr - dt);
     rutschLenken(h, dt);
@@ -669,6 +717,26 @@ export class Gast {
       const ort = sprungOrt(w, h, f.reichweite, ziel);
       h.x = ort.x;
       h.z = ort.z;
+    }
+    // Wirkzeit: Dieses Gerät holt sofort aus — der Pinguin bleibt stehen, Ansage und Balken erscheinen ohne die
+    // Funkrunde Verzug. Der Gastgeber prüft den Wurf und hat das letzte Wort (`entpackeHeld`).
+    if (f.wirkzeit > 0) {
+      const opfer = f.zielart === 'einheit' ? einheit(w, ziel.id) : null;
+      // Ein Wurf auf eine Einheit ohne gültiges Ziel beginnt gar nicht erst (der Gastgeber lehnte ihn ohnehin ab).
+      if (f.zielart === 'einheit' && (!opfer || opfer.tot || opfer.team === h.team)) return;
+      const dx = ziel.x - h.x;
+      const dz = ziel.z - h.z;
+      const d = Math.hypot(dx, dz);
+      const nx = d > 1e-3 ? dx / d : Math.sin(h.rich);
+      const nz = d > 1e-3 ? dz / d : Math.cos(h.rich);
+      const weit = Math.min(d, f.reichweite);
+      h.wirkPlatz = platz;
+      h.wirkUhr = f.wirkzeit;
+      h.wirkZiel = opfer?.id ?? -1;
+      h.wirkX = f.zielart === 'richtung' ? nx : opfer ? opfer.x : h.x + nx * weit;
+      h.wirkZ = f.zielart === 'richtung' ? nz : opfer ? opfer.z : h.z + nz * weit;
+      if (f.zielart !== 'sofort') h.rich = Math.atan2(opfer ? opfer.x - h.x : nx, opfer ? opfer.z - h.z : nz);
+      this.spiegel.eigenWurf = EIGENWURF_FRIST;
     }
     // Sofort sperren, damit ein Doppeltipp nicht zweimal wirft; der Gastgeber schickt die echte Abklingzeit nach.
     h.abkling[platz] = Math.max(h.abkling[platz]!, 0.4);

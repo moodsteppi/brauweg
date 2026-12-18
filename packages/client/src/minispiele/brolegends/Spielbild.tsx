@@ -16,7 +16,7 @@
 
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { type Faehigkeit, PLATZ_TASTE, RANG_MAX, ULT_AB, beschreibe, faehigkeit, rangAb } from './kern/faehigkeiten';
+import { type Faehigkeit, PLATZ_TASTE, RANG_MAX, ULT_AB, beschreibe, faehigkeit, rangAb, wirkzeitWort } from './kern/faehigkeiten';
 import { sieht } from './kern/blick';
 import { buschBei } from './kern/karte';
 import { GEGENSTAENDE, POSTEN, kaufPlan, meisterPlaetze } from './kern/laden';
@@ -922,8 +922,9 @@ export function Spielbild({
                     data-an={zielPlatz === platz ? '' : undefined}
                     data-leer={gelernt ? undefined : ''}
                     data-bereit={gelernt && ab <= 0 && !h.tot ? '' : undefined}
+                    data-wirkt={h.wirkPlatz === platz && !h.tot ? '' : undefined}
                     aria-label={gelernt ? f.name : `${f.name}, noch nicht gelernt`}
-                    title={rechner ? `${f.name} (${PLATZ_TASTE[platz]}) — ${beschreibe(f, Math.max(1, rang))}` : undefined}
+                    title={rechner ? `${f.name} (${PLATZ_TASTE[platz]}) — ${beschreibe(f, Math.max(1, rang))} (${wirkzeitWort(f)})` : undefined}
                     style={{ '--farbe': element ? ELEMENTE[element].farbe : f.farbe } as React.CSSProperties}
                     onPointerDown={(e) => knopfRunter(platz, e)}
                     onPointerMove={knopfZug}

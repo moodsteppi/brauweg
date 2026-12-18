@@ -17,6 +17,7 @@ import { Vasallen } from './buehne/Vasallen';
 import { Kulisse } from './buehne/Kulisse';
 import { Nebel, Wachposten } from './buehne/Sicht';
 import { setzeZuschauer } from './buehne/sichtbar';
+import { Ansagen } from './buehne/Ansagen';
 import { Funken } from './buehne/Funken';
 import { bebenJetzt } from './buehne/vorrat';
 import { Ereignisse, Felder, Geschosse, Kombomarken, Mauern, Seelenstrahlen, Zielzeichen } from './buehne/Wirkungen';
@@ -189,6 +190,7 @@ export function Buehne({
       <Geschosse welt={welt} />
       <Zielzeichen welt={welt} ich={ich} zielhilfe={zielhilfe} maus={maus} />
       <Ereignisse welt={welt} ich={ich} />
+      <Ansagen welt={welt} />
       <Zauber welt={welt} ich={ich} />
       <Funken welt={welt} />
       <Balken welt={welt} ich={ich} />

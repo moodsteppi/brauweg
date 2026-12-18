@@ -87,4 +87,8 @@ export const klang = {
     ton(1400, 0.16, { art: 'sawtooth', bis: 180, stark: 0.16 });
   },
   tipp: (): void => ton(660, 0.05, { art: 'sine', stark: 0.08 }),
+  /** Wirkzeit: ein Ton, der über die Dauer des Ausholens ansteigt — die Ult tiefer und kräftiger. */
+  aufbau: (dauer: number, ult: boolean): void => ton(ult ? 110 : 260, dauer, { art: ult ? 'sawtooth' : 'triangle', bis: ult ? 330 : 780, stark: ult ? 0.09 : 0.06 }),
+  /** Der Wurf ist abgebrochen: ein kurzer Ton, der abfällt. */
+  abbruch: (): void => ton(420, 0.16, { art: 'square', bis: 140, stark: 0.07 }),
 };

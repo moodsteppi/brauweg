@@ -154,6 +154,10 @@ const TIPPS: readonly { text: string; nur?: 'rechner' | 'handy' }[] = [
   { text: 'Der Eisdrache in der Mitte macht dein ganzes Team stärker.' },
   { text: 'Am Brunnen heilst du dich und kaufst beim Händler.' },
   { text: 'Meisterstücke mit Element zählen wie eine Fähigkeit dieses Elements.' },
+  { text: 'Fähigkeiten brauchen einen Moment: Erst holt der Pinguin aus, dann wirkt es. Läufst du aus dem Kreis, trifft es dich nicht.' },
+  { text: 'Rote Kreise und Bahnen am Boden gehören dem Gegner. Füllt sich die Fläche, schlägt es ein — raus da.' },
+  { text: 'Betäubst du einen Gegner, während er ausholt, bricht sein Wurf ab.' },
+  { text: 'Schilde und Sprünge wirken sofort. Siehst du eine Ansage kommen, ist das deine Antwort.' },
 ];
 
 /**
