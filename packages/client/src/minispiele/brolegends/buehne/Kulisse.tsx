@@ -6,20 +6,28 @@
  * - **Felsen und das Gebirge** ringsum kommen aus dem Fels-Bausatz des Kartrennens (Bergwerk,
  *   `/kart/berg/modelle/`, die leichten `_fern`-Fassungen) — Tom, 08.12.2026: „das bitte mit etablieren".
  * - **Tannen** wiegen sich, **Eiskristalle** im Dschungel pulsieren.
- * - **Laternen** säumen die Lanes und flackern, **Banner** und **Brunnen** stehen an den Stützpunkten.
+ * - **Laternen** säumen die Lanes und flackern, **Wimpel** und **Brunnen** stehen an den Stützpunkten.
  *   Seit der neuen Karte (14.12.2026) folgt alles, was an den Lanes steht, ihrem Schwung (`kern/karte.ts`).
  * - **Schnee** fällt um die Kamera herum.
+ *
+ * Eine Winterwelt (Tom, 18.12.2026: „die Map muss noch viel besser werden"): Die Felsen tragen statt ihres
+ * moosigen Sandsteins den Eisfels aus `bilder/karte/eisfels.webp` (im Raum aufgelegt, mit Schnee auf allem, was
+ * nach oben zeigt), die Tannen Schnee auf den Zweigen, das hohe Gras Reif. Fässer und Kisten — Dorf, nicht
+ * Gletscher — sind Eiskristallen gewichen, die roten Banner des Kartrennens eigenen Wimpeln in Teamfarbe. Das
+ * Meer ist das der Polarnacht (`Himmel.tsx`).
  *
  * Alles in Instanznetzen: Die ganze Kulisse kostet rund dreißig Zeichenaufrufe, egal wie viel herumsteht.
  */
 
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import { AdditiveBlending, Box3, CanvasTexture, Color, ConeGeometry, type Group, type InstancedMesh, type Material, type Mesh, type MeshBasicMaterial, type MeshStandardMaterial, Object3D, RepeatWrapping, Vector3 } from 'three';
+import { AdditiveBlending, Box3, BufferAttribute, CanvasTexture, Color, ConeGeometry, DataTexture, DoubleSide, type Group, type InstancedMesh, type Material, type Mesh, type MeshBasicMaterial, MeshLambertMaterial, Object3D, PlaneGeometry, RepeatWrapping, SRGBColorSpace, type Texture, Vector3 } from 'three';
 
 import { BRUNNEN, BUESCHE, HALB_X, HALB_Z, HINDERNISSE, LAGER, LANE_X, NEXUS, TUERME, biege, laneX } from '../kern/karte';
 import { TEAMFARBE } from '../zielhilfe';
 import { useGlb } from './Einheiten';
+import { MEER, PANORAMA_GLSL } from './Himmel';
+import { useKartenbild } from './kartenbilder';
 
 const stelle = new Object3D();
 const mass = new Vector3();
@@ -65,7 +73,39 @@ function schaumBild(): CanvasTexture {
 const SCHOLLEN = 26;
 const BERGE = 16;
 
+/**
+ * Das Wasser spiegelt das Polarlicht. Die Spielkamera schaut so steil nach unten, dass sie den Himmel nie sieht —
+ * im Meer taucht sein Leuchten trotzdem auf: Je Bildpunkt wird der Blick an der Wasserfläche nach oben geklappt
+ * und im Panorama nachgeschlagen (ein Texturzugriff). Nicht streng nach der Optik: Die Höhe ist gestaucht und
+ * angehoben, damit jeder Blick der Spielkamera (26° bis 86° nach unten) ins Lichtband trifft und nicht in die
+ * Berge darunter, und nur was heller ist als der Nachthimmel, kommt dazu. Kleine Wellen verbiegen das Bild.
+ */
+function meerMaterial(himmel: Texture | null, zeit: { value: number }): MeshLambertMaterial {
+  const m = new MeshLambertMaterial({ color: MEER });
+  if (!himmel) return m;
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uHimmel = { value: himmel };
+    s.uniforms.uZeit = zeit;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMeerOrt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMeerOrt = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform sampler2D uHimmel;\nuniform float uZeit;\nvarying vec3 vMeerOrt;\n${PANORAMA_GLSL}`).replace(
+      '#include <emissivemap_fragment>',
+      /* glsl */ `
+      #include <emissivemap_fragment>
+      vec3 blick = normalize( vMeerOrt - cameraPosition );
+      vec2 welle = vec2( sin( vMeerOrt.x * 0.31 + vMeerOrt.z * 0.17 + uZeit * 0.7 ), sin( vMeerOrt.z * 0.43 - vMeerOrt.x * 0.13 + uZeit * 0.9 ) );
+      vec3 spiegel = texture2D( uHimmel, imPanorama( atan( blick.x, blick.z ) + welle.x * 0.035, 0.107 + asin( clamp( -blick.y, 0.0, 1.0 ) ) * 0.43 + welle.y * 0.03 ) ).rgb;
+      totalEmissiveRadiance += max( spiegel - vec3( 0.03, 0.07, 0.16 ), 0.0 ) * 0.6;
+      `,
+    );
+  };
+  return m;
+}
+
 function Meer(): React.JSX.Element {
+  const himmel = useKartenbild('panorama', 'rundblick');
+  const zeit = useRef({ value: 0 });
+  const wasser = useMemo(() => meerMaterial(himmel ?? null, zeit.current), [himmel]);
+  useEffect(() => () => wasser.dispose(), [wasser]);
   const schaum = useMemo(schaumBild, []);
   const schaum2 = useMemo(() => {
     const t = schaum.clone();
@@ -117,6 +157,7 @@ function Meer(): React.JSX.Element {
   }, []);
   useFrame((s) => {
     const t = s.clock.elapsedTime;
+    zeit.current.value = t;
     schaum.offset.set(t * 0.012, t * 0.02);
     schaum2.offset.set(-t * 0.009, t * 0.013);
     const m = schollen.current;
@@ -133,17 +174,16 @@ function Meer(): React.JSX.Element {
   });
   return (
     <>
-      <mesh rotation-x={-Math.PI / 2} position-y={-0.3}>
+      <mesh rotation-x={-Math.PI / 2} position-y={-0.3} material={wasser}>
         <planeGeometry args={[520, 620]} />
-        <meshLambertMaterial color="#1d5f8f" />
       </mesh>
       <mesh rotation-x={-Math.PI / 2} position-y={-0.24}>
         <planeGeometry args={[520, 620]} />
-        <meshBasicMaterial map={schaum} transparent opacity={0.55} depthWrite={false} />
+        <meshBasicMaterial map={schaum} color="#bfe4ff" transparent opacity={0.42} depthWrite={false} />
       </mesh>
       <mesh rotation-x={-Math.PI / 2} position-y={-0.2}>
         <planeGeometry args={[520, 620]} />
-        <meshBasicMaterial map={schaum2} transparent opacity={0.35} depthWrite={false} />
+        <meshBasicMaterial map={schaum2} color="#bfe4ff" transparent opacity={0.26} depthWrite={false} />
       </mesh>
       <instancedMesh ref={schollen} args={[undefined, undefined, SCHOLLEN]} frustumCulled={false}>
         <cylinderGeometry args={[1, 0.86, 1, 7]} />
@@ -185,17 +225,53 @@ const KRISTALLE = [
     }),
   ),
   ...Array.from({ length: 14 }, (_, i) => ({ ...biege((rausch(i, 26) - 0.5) * 20, (rausch(i, 27) - 0.5) * 70), gross: 0.5 + rausch(i, 28) * 0.5, lila: false })),
+  // Neben jedem Turm, außen an der Lane, wächst ein kleines Kristallnest — dort standen früher Fässer und Kisten
+  // aus dem Dorf des Kartrennens. Wo die Lane bis ans Ufer schwingt, bleibt es auf der Scholle.
+  ...TUERME.flatMap((t, i) => {
+    const aussen = t.lane === 0 ? -1 : 1;
+    const x = Math.max(-HALB_X - 1.6, Math.min(HALB_X + 1.6, t.x + aussen * 4.5));
+    const z = t.z + (t.team === 0 ? -1 : 1) * 2.4;
+    return [0, 1, 2].map((j) => ({ x: x + Math.cos(i + j * 2.1) * 0.55, z: z + Math.sin(i + j * 2.1) * 0.55, gross: 0.45 + rausch(i * 3 + j, 29) * 0.45, lila: false }));
+  }),
 ];
+
+/**
+ * Eine Tanne im Winter: das Grün kühler, und auf allem, was nach oben zeigt, liegt Schnee. Die Schneegrenze folgt
+ * der Helligkeit der Nadeln, damit sie ausfranst statt wie ein Farbband um den Baum zu laufen.
+ */
+function mitSchnee(vorlage: Material): Material {
+  const m = vorlage.clone();
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vOben;').replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvOben = objectNormal.y;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vOben;').replace(
+      '#include <map_fragment>',
+      /* glsl */ `
+      #include <map_fragment>
+      float nadeln = dot( diffuseColor.rgb, vec3( 0.299, 0.587, 0.114 ) );
+      float schneeAuf = smoothstep( 0.2, 0.62, vOben + ( nadeln - 0.16 ) * 0.9 );
+      diffuseColor.rgb = mix( diffuseColor.rgb * vec3( 0.62, 0.86, 0.92 ), vec3( 0.88, 0.93, 1.0 ), schneeAuf * 0.9 );
+      `,
+    );
+  };
+  return m;
+}
 
 function Wald(): React.JSX.Element {
   const tanne = useGlb('/kart/modelle/tanne.glb');
   const netze = useMemo(() => {
-    const r: Mesh[] = [];
+    const r: { geometrie: Mesh['geometry']; material: Material }[] = [];
     tanne?.traverse((o) => {
-      if ((o as Mesh).isMesh) r.push(o as Mesh);
+      const netz = o as Mesh;
+      if (netz.isMesh) r.push({ geometrie: netz.geometry, material: mitSchnee(netz.material as Material) });
     });
     return r;
   }, [tanne]);
+  useEffect(
+    () => () => {
+      for (const n of netze) n.material.dispose();
+    },
+    [netze],
+  );
   const baumNetze = useRef<(InstancedMesh | null)[]>([]);
   const wehen = useRef<InstancedMesh>(null);
   const kristalle = useRef<InstancedMesh>(null);
@@ -278,7 +354,7 @@ function Wald(): React.JSX.Element {
           ref={(m) => {
             baumNetze.current[i] = m;
           }}
-          args={[n.geometry, n.material, BAEUME.length]}
+          args={[n.geometrie, n.material, BAEUME.length]}
           frustumCulled={false}
         />
       ))}
@@ -300,8 +376,52 @@ interface Stueck {
   dreh: number;
 }
 
-/** Ein Modell des Bausatzes viele Male: ein Zeichenaufruf, egal wie oft. `ton` färbt den Sandstein zu Eisfels. */
-function Bausatz({ url, stuecke, ton }: { url: string; stuecke: readonly Stueck[]; ton?: string }): React.JSX.Element | null {
+/**
+ * Eisfels: Die Modelle des Bausatzes tragen moosigen Sandstein — hier bekommen sie stattdessen das Bild
+ * `eisfels.webp`, im Raum aufgelegt (von drei Seiten, nach der Richtung der Fläche gemischt). So braucht es keine
+ * eigene Abwicklung je Modell, und die Maserung läuft über Nachbarfelsen hinweg weiter. Was nach oben zeigt, trägt
+ * Schnee; die Schneegrenze folgt der Helligkeit des Steins. `kachel` ist die Kantenlänge des Bilds in Metern.
+ */
+function eisfels(bild: Texture, kachel: number, ton: string): MeshLambertMaterial {
+  const m = new MeshLambertMaterial({ color: ton });
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uFels = { value: bild };
+    s.uniforms.uMass = { value: 1 / kachel };
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vFelsOrt;\nvarying vec3 vFelsN;').replace(
+      '#include <begin_vertex>',
+      /* glsl */ `
+      #include <begin_vertex>
+      // Ort und Richtung in der Welt, auch für Instanzen (die sind ungleich gestreckt: Richtung wie in three).
+      vec4 felsOrt = vec4( transformed, 1.0 );
+      vec3 felsN = objectNormal;
+      #ifdef USE_INSTANCING
+        felsOrt = instanceMatrix * felsOrt;
+        mat3 felsM = mat3( instanceMatrix );
+        felsN /= vec3( dot( felsM[ 0 ], felsM[ 0 ] ), dot( felsM[ 1 ], felsM[ 1 ] ), dot( felsM[ 2 ], felsM[ 2 ] ) );
+        felsN = felsM * felsN;
+      #endif
+      vFelsOrt = ( modelMatrix * felsOrt ).xyz;
+      vFelsN = normalize( mat3( modelMatrix ) * felsN );
+      `,
+    );
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uFels;\nuniform float uMass;\nvarying vec3 vFelsOrt;\nvarying vec3 vFelsN;').replace(
+      '#include <map_fragment>',
+      /* glsl */ `
+      vec3 felsN = normalize( vFelsN );
+      vec3 anteil = pow( abs( felsN ), vec3( 4.0 ) );
+      anteil /= anteil.x + anteil.y + anteil.z;
+      vec3 felsP = vFelsOrt * uMass;
+      vec3 fels = texture2D( uFels, felsP.zy ).rgb * anteil.x + texture2D( uFels, felsP.xz ).rgb * anteil.y + texture2D( uFels, felsP.xy ).rgb * anteil.z;
+      float schneeAuf = smoothstep( 0.5, 0.78, felsN.y + ( dot( fels, vec3( 0.333 ) ) - 0.3 ) * 0.7 );
+      diffuseColor.rgb *= mix( fels, vec3( 0.84, 0.90, 0.98 ), schneeAuf * 0.94 );
+      `,
+    );
+  };
+  return m;
+}
+
+/** Ein Modell des Bausatzes viele Male: ein Zeichenaufruf, egal wie oft. Das Material kommt von außen (Eisfels). */
+function Bausatz({ url, stuecke, material }: { url: string; stuecke: readonly Stueck[]; material: Material }): React.JSX.Element | null {
   const vorlage = useGlb(url);
   const teil = useMemo(() => {
     let netz: Mesh | null = null;
@@ -309,12 +429,8 @@ function Bausatz({ url, stuecke, ton }: { url: string; stuecke: readonly Stueck[
       if (!netz && (o as Mesh).isMesh) netz = o as Mesh;
     });
     if (!netz) return null;
-    const m = (netz as Mesh).material as Material;
-    const material = m.clone() as MeshStandardMaterial;
-    if (ton && material.color) material.color = new Color(ton);
     return { geometrie: (netz as Mesh).geometry, material };
-  }, [vorlage, ton]);
-  useEffect(() => () => teil?.material.dispose(), [teil]);
+  }, [vorlage, material]);
   const netz = useRef<InstancedMesh>(null);
   useEffect(() => {
     const m = netz.current;
@@ -358,12 +474,25 @@ const HALME = BUESCHE.flatMap((b, i) =>
     return { x: b.x + Math.cos(w) * d, z: b.z + Math.sin(w) * d, hoch: (1.5 + rausch(k, 83) * 0.9) * (1 - (d / b.r) * 0.25), dick: 0.75 + rausch(k, 84) * 0.7, neig: (rausch(k, 85) - 0.5) * 0.35, dreh: rausch(k, 86) * 6.3, farbe: Math.floor(rausch(k, 87) * 4) };
   }),
 );
-const HALMFARBEN = ['#5fae4a', '#7cc45a', '#4a9440', '#a8c96a'].map((f) => new Color(f));
+/** Bereiftes Gras: kühles Graugrün statt Sommerwiese; die Spitze jedes Halms ist weiß vom Reif (`halm`). */
+const HALMFARBEN = ['#8fc4b8', '#a9d6cb', '#7ab3a8', '#cfe9e5'].map((f) => new Color(f));
 
 function Gras(): React.JSX.Element {
   const netz = useRef<InstancedMesh>(null);
   // Ein Halm: ein schmaler Kegel, der auf dem Boden steht (der Fuß liegt im Ursprung).
-  const halm = useMemo(() => new ConeGeometry(0.11, 1, 4, 1, false).translate(0, 0.5, 0), []);
+  const halm = useMemo(() => {
+    const g = new ConeGeometry(0.11, 1, 4, 2, false).translate(0, 0.5, 0);
+    // Unten dunkler (der Halm steht im eigenen Schatten), oben über die Halmfarbe hinaus aufgehellt: Reif.
+    const ort = g.getAttribute('position');
+    const farbe = new Float32Array(ort.count * 3);
+    for (let i = 0; i < ort.count; i += 1) {
+      const y = ort.getY(i);
+      const hell = 0.62 + y * 0.45 + Math.max(0, y - 0.4) * 1.5;
+      farbe.set([hell, hell, hell * 1.04], i * 3);
+    }
+    g.setAttribute('color', new BufferAttribute(farbe, 3));
+    return g;
+  }, []);
   useEffect(() => () => halm.dispose(), [halm]);
   useEffect(() => {
     const m = netz.current;
@@ -388,7 +517,7 @@ function Gras(): React.JSX.Element {
   });
   return (
     <instancedMesh ref={netz} args={[halm, undefined, HALME.length]} frustumCulled={false}>
-      <meshLambertMaterial />
+      <meshLambertMaterial vertexColors />
     </instancedMesh>
   );
 }
@@ -413,23 +542,41 @@ for (let i = 0; i < 8; i += 1) {
   }
 }
 
-/** Eisfels: Der Sandstein des Bergwerks, kühl getönt — sonst stünde Wüste im Schnee. */
-const EISFELS = '#a9bfd4';
-
 function Felsen(): React.JSX.Element {
+  const bild = useKartenbild('eisfels', 'kachel');
+  // Bis das Bild da ist (oder wenn es fehlt), steht seine mittlere Farbe da: grau-blauer Fels mit Schneehaube.
+  const fleck = useMemo(() => {
+    const t = new DataTexture(new Uint8Array([138, 154, 168, 255]), 1, 1);
+    t.colorSpace = SRGBColorSpace;
+    t.needsUpdate = true;
+    return t;
+  }, []);
+  useEffect(() => () => fleck.dispose(), [fleck]);
+  // Drei Materialien, ein Shader: die Felsen im Feld (Kachel 7 m, volle Helligkeit — sie sind Hindernisse und
+  // sollen auffallen), die Wände am Rand und dahinter die hohen Zacken. Rand und Zacken sind größer gekachelt und
+  // gedämpft: Sie rahmen das Feld und sollen ihm nicht die Schau stehlen.
+  const material = useMemo(() => ({ nah: eisfels(bild ?? fleck, 7, '#ffffff'), rand: eisfels(bild ?? fleck, 11, '#c4d2ec'), fern: eisfels(bild ?? fleck, 19, '#b9c9e6') }), [bild, fleck]);
+  useEffect(
+    () => () => {
+      material.nah.dispose();
+      material.rand.dispose();
+      material.fern.dispose();
+    },
+    [material],
+  );
   return (
     <>
-      <Bausatz url="/kart/berg/modelle/felsgruppe_fern.glb" stuecke={FELS_GRUPPEN} ton={EISFELS} />
-      <Bausatz url="/kart/berg/modelle/felskuppe_fern.glb" stuecke={FELS_KUPPEN} ton={EISFELS} />
-      <Bausatz url="/kart/berg/modelle/felsnadel_fern.glb" stuecke={FELS_NADELN} ton={EISFELS} />
-      <Bausatz url="/kart/berg/modelle/felswand_breit_fern.glb" stuecke={GEBIRGE_BREIT} ton={EISFELS} />
-      <Bausatz url="/kart/berg/modelle/felswand_hoch_fern.glb" stuecke={GEBIRGE_HOCH} ton="#c9d9e8" />
+      <Bausatz url="/kart/berg/modelle/felsgruppe_fern.glb" stuecke={FELS_GRUPPEN} material={material.nah} />
+      <Bausatz url="/kart/berg/modelle/felskuppe_fern.glb" stuecke={FELS_KUPPEN} material={material.nah} />
+      <Bausatz url="/kart/berg/modelle/felsnadel_fern.glb" stuecke={FELS_NADELN} material={material.nah} />
+      <Bausatz url="/kart/berg/modelle/felswand_breit_fern.glb" stuecke={GEBIRGE_BREIT} material={material.rand} />
+      <Bausatz url="/kart/berg/modelle/felswand_hoch_fern.glb" stuecke={GEBIRGE_HOCH} material={material.fern} />
     </>
   );
 }
 
 // ---------------------------------------------------------------------------
-// Modelle aus dem Kartrennen: Laternen, Banner, Brunnen, Fässer, Kisten
+// Stützpunkte: Laternen und Brunnen aus dem Kartrennen, dazu gezeichnete Wimpel
 // ---------------------------------------------------------------------------
 
 interface Platz {
@@ -487,15 +634,94 @@ const LATERNEN: readonly Platz[] = [0, 1].flatMap((lane) =>
     return { x: 0, z: 0, dreh: 0 };
   }),
 );
-const BANNER: readonly Platz[] = NEXUS.flatMap((n, team) => [-1, 1].map((sx) => ({ x: n.x + sx * 7.5, z: n.z + (team === 0 ? -1 : 1) * 3.5, dreh: team === 0 ? 0 : Math.PI })));
+const BANNER: readonly (Platz & { team: 0 | 1 })[] = NEXUS.flatMap((n, team) => [-1, 1].map((sx) => ({ x: n.x + sx * 7.5, z: n.z + (team === 0 ? -1 : 1) * 3.5, dreh: team === 0 ? 0 : Math.PI, team: team as 0 | 1 })));
 const BRUNNEN_PLAETZE: readonly Platz[] = BRUNNEN.map((b) => ({ x: b.x, z: b.z, dreh: 0 }));
-/** Fässer und Kisten neben den Türmen, außen an der Lane; wo die Lane bis ans Ufer schwingt, bleiben sie auf der Scholle. */
-const nebenTurm = (t: (typeof TUERME)[number], weit: number): number => {
-  const x = t.x + (t.lane === 0 ? -1 : 1) * weit;
-  return Math.max(-HALB_X - 1.6, Math.min(HALB_X + 1.6, x));
-};
-const FAESSER: readonly Platz[] = TUERME.filter((t) => t.stufe === 1).map((t, i) => ({ x: nebenTurm(t, 4.2), z: t.z + (t.team === 0 ? -1 : 1) * 2.5, dreh: i * 1.3 }));
-const KISTEN: readonly Platz[] = TUERME.filter((t) => t.stufe === 0).map((t, i) => ({ x: nebenTurm(t, 4.4), z: t.z + (t.team === 0 ? -1 : 1) * 2.2, dreh: i * 0.9 }));
+/** Maße eines Wimpels (m): Mast, Querholz oben, Tuch darunter. */
+const MAST = 4.6;
+const TUCH_BREIT = 1.5;
+const TUCH_LANG = 2.3;
+
+/**
+ * Wimpel an den Stützpunkten, in Teamfarbe — gezeichnet statt geladen: Das Banner des Kartrennens war für beide
+ * Teams rot. Ein Mast mit Querholz, daran ein Tuch mit Schwalbenschwanz, das im Wind schwingt, obenauf Schnee.
+ * Drei Zeichenaufrufe für alle vier.
+ */
+function Wimpel(): React.JSX.Element {
+  const holz = useRef<InstancedMesh>(null);
+  const quer = useRef<InstancedMesh>(null);
+  const tuch = useRef<InstancedMesh>(null);
+  const tuchForm = useMemo(() => {
+    // Ein Gitter, oben am Querholz aufgehängt (der Ursprung liegt an der Oberkante); unten ein Schwalbenschwanz.
+    const g = new PlaneGeometry(TUCH_BREIT, TUCH_LANG, 4, 6).translate(0, -TUCH_LANG / 2, 0);
+    const ort = g.getAttribute('position');
+    const farbe = new Float32Array(ort.count * 3);
+    for (let i = 0; i < ort.count; i += 1) {
+      const x = ort.getX(i);
+      const y = ort.getY(i);
+      // Die unterste Reihe zur Mitte hin hochziehen: der Einschnitt.
+      if (y < -TUCH_LANG + 0.01) ort.setY(i, y + (1 - Math.abs(x) / (TUCH_BREIT / 2)) * 0.6);
+      // Ein heller Streifen quer über das Tuch und ein dunklerer Saum oben: etwas Zeichnung in der Teamfarbe.
+      const streifen = Math.abs(y + TUCH_LANG * 0.42) < 0.24 ? 1.55 : 1;
+      const hell = (y > -0.3 ? 0.72 : 1) * streifen;
+      farbe.set([hell, hell, hell], i * 3);
+    }
+    g.setAttribute('color', new BufferAttribute(farbe, 3));
+    g.computeVertexNormals();
+    return g;
+  }, []);
+  useEffect(() => () => tuchForm.dispose(), [tuchForm]);
+  useEffect(() => {
+    const h = holz.current;
+    const q = quer.current;
+    const t = tuch.current;
+    if (!h || !q || !t) return;
+    BANNER.forEach((b, i) => {
+      stelle.rotation.set(0, b.dreh, 0);
+      stelle.scale.setScalar(1);
+      stelle.position.set(b.x, MAST / 2, b.z);
+      stelle.updateMatrix();
+      h.setMatrixAt(i, stelle.matrix);
+      stelle.position.set(b.x, MAST - 0.25, b.z);
+      stelle.updateMatrix();
+      q.setMatrixAt(i, stelle.matrix);
+      t.setColorAt(i, new Color(TEAMFARBE[b.team]));
+    });
+    h.instanceMatrix.needsUpdate = true;
+    q.instanceMatrix.needsUpdate = true;
+    if (t.instanceColor) t.instanceColor.needsUpdate = true;
+  }, []);
+  useFrame((s) => {
+    const t = tuch.current;
+    if (!t) return;
+    const zeit = s.clock.elapsedTime;
+    BANNER.forEach((b, i) => {
+      // Das Tuch hängt am Querholz und schwingt um dessen Achse, jedes in seinem eigenen Takt.
+      stelle.position.set(b.x, MAST - 0.32, b.z);
+      stelle.rotation.set(0.1 + Math.sin(zeit * 1.5 + i * 1.9) * 0.13, b.dreh, 0, 'YXZ');
+      stelle.scale.setScalar(1);
+      stelle.updateMatrix();
+      t.setMatrixAt(i, stelle.matrix);
+    });
+    stelle.rotation.order = 'XYZ';
+    t.instanceMatrix.needsUpdate = true;
+  });
+  return (
+    <>
+      <instancedMesh ref={holz} args={[undefined, undefined, BANNER.length]} frustumCulled={false}>
+        <cylinderGeometry args={[0.09, 0.13, MAST, 6]} />
+        <meshLambertMaterial color="#5a4636" />
+      </instancedMesh>
+      {/* Das Querholz trägt eine Schneehaube: ein heller Balken, oben weiß — aus der Kamera sieht man fast nur sie. */}
+      <instancedMesh ref={quer} args={[undefined, undefined, BANNER.length]} frustumCulled={false}>
+        <boxGeometry args={[TUCH_BREIT + 0.3, 0.16, 0.2]} />
+        <meshLambertMaterial color="#eef5ff" />
+      </instancedMesh>
+      <instancedMesh ref={tuch} args={[tuchForm, undefined, BANNER.length]} frustumCulled={false}>
+        <meshLambertMaterial vertexColors side={DoubleSide} />
+      </instancedMesh>
+    </>
+  );
+}
 
 function Stuetzpunkte(): React.JSX.Element {
   const lichter = useRef<InstancedMesh>(null);
@@ -532,10 +758,8 @@ function Stuetzpunkte(): React.JSX.Element {
   return (
     <>
       <Modelle url="/kart/modelle/laterne.glb" hoehe={2.8} plaetze={LATERNEN} />
-      <Modelle url="/kart/modelle/banner.glb" hoehe={4.6} plaetze={BANNER} />
+      <Wimpel />
       <Modelle url="/kart/modelle/brunnen.glb" hoehe={2.4} plaetze={BRUNNEN_PLAETZE} />
-      <Modelle url="/kart/modelle/faesser.glb" hoehe={1.6} plaetze={FAESSER} />
-      <Modelle url="/kart/modelle/kisten.glb" hoehe={1.6} plaetze={KISTEN} />
       <instancedMesh ref={lichter} args={[undefined, undefined, LATERNEN.length]} frustumCulled={false}>
         <sphereGeometry args={[1, 10, 8]} />
         <meshBasicMaterial color="#ffd27a" transparent opacity={0.6} blending={AdditiveBlending} depthWrite={false} />
