@@ -70,8 +70,9 @@ export const brolegends: GameModule<BroLegendsPartie, BroLegendsAktion, BroLegen
    * 5: Auslösbare Meisterstücke auf 1 bis 4, Ring der Macht, Element Dunkel — der Funk trägt mehr je Pinguin (14.12.2026).
    * 6: Zähler für die Übersicht auf Tab (Vasallen, Lager, Drachen, verdiente Münzen) je Pinguin im Funk (14.12.2026).
    * 7: Neue Karte mit schrägen Lanes und Eistürmen (14.12.2026).
+   * 8: Wirkzeit — Fähigkeiten holen erst aus; der Funk trägt je Pinguin den laufenden Wurf (18.12.2026).
    */
-  protocolVersion: 7,
+  protocolVersion: 8,
 
   defaultConfig: () => DEFAULT_REGELN,
 

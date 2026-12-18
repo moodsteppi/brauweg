@@ -13,6 +13,10 @@
  * Seit dem Draft (14.12.2026) hat er ein Lieblingselement: Im Draft nimmt er meist das, wovon er schon am meisten
  * hat (zuerst sein Lieblingselement), manchmal etwas anderes. Eingekauft wird nach der Bauliste seines
  * Hauptelements (`BAU`).
+ *
+ * Seit der Wirkzeit (18.12.2026) zielt er vor: Ein Wurf, der erst ausholt, geht dorthin, wo der Gegner dann ist.
+ * Und er sieht die Ansagen der Gegner wie ein Mensch — manchmal läuft er aus dem Kreis oder von der Linie
+ * (`weicheAus`), manchmal setzt er rechtzeitig die Steinhaut auf, oft bleibt er stehen.
  */
 
 import { PLAETZE, RANG_MAX, faehigkeit, rangAb } from './faehigkeiten';
@@ -21,7 +25,7 @@ import { ELEMENT_REIHE, type Element, angebot, elementVon, zaehle } from './elem
 import { AKTIV, GEGENSTAENDE, PASSIV, POSTEN, gegenstandNr, kaufPlan, meisterPlaetze } from './laden';
 import { naechsterSchritt } from './pfad';
 import { BRUNNEN, LAGER, type Team, abstand, laneX, mitteBei, naechsteLane, wegVon } from './karte';
-import { type Einheit, type Held, type Welt, angreifbar, heldReichweite, istHeld, kaufe, kaufePosten, ladenOffen, lerne, nutze, stellePosten, waehle, weite, wirke, wurfBereit, zufall } from './welt';
+import { type Einheit, type Held, type Welt, angreifbar, heldReichweite, heldTempo, istHeld, kaufe, kaufePosten, ladenOffen, lerne, nutze, stellePosten, waehle, weite, wirkStand, wirke, wurfBereit, zufall } from './welt';
 
 export interface Botkopf {
   /** Sekunden bis zur nächsten Entscheidung. */
@@ -37,7 +41,25 @@ export interface Botkopf {
   element: Element;
   /** Wie oft er im Draft beim Plan bleibt (0–1); sonst nimmt er irgendeins der Angebote. */
   treue: number;
+  /**
+   * Ausweichen (`weicheAus`): Die Ansage, über die er zuletzt entschieden hat (`gefahr`, −1 = keine) und bis wann sie
+   * gilt; läuft er weg, dann so lange (`ausweichUhr`), nach einer Schrecksekunde (`schreck`), in diese Richtung und
+   * so weit (Meter, `ausweichWeit`).
+   */
+  gefahr: number;
+  gefahrBis: number;
+  ausweichUhr: number;
+  schreck: number;
+  ausweichX: number;
+  ausweichZ: number;
+  ausweichWeit: number;
 }
+
+/**
+ * Ausweichen: So oft reagiert der Bot auf eine Ansage, in der er steht (0–1). Der Rest der Würfe trifft ihn wie
+ * einen Menschen, der gerade woanders hinschaut — sonst wäre gegen zwei Bots kein Feld mehr zu treffen.
+ */
+export const BOT_AUSWEICHEN = 0.4;
 
 /**
  * Ein neuer Bot. Ohne `element` sucht er sich eins aus und weicht in jeder fünften Wahl davon ab; mit `element`
@@ -46,7 +68,7 @@ export interface Botkopf {
 export function neuerBot(w: Welt, element?: Element): Botkopf {
   const lane = zufall(w) < 0.5 ? 0 : 1;
   const e = element ?? ELEMENT_REIHE[Math.floor(zufall(w) * ELEMENT_REIHE.length)]!;
-  return { denkUhr: 0.5, lane, laneUhr: 0, flucht: false, lager: -1, element: e, treue: element ? 1 : 0.8 };
+  return { denkUhr: 0.5, lane, laneUhr: 0, flucht: false, lager: -1, element: e, treue: element ? 1 : 0.8, gefahr: -1, gefahrBis: 0, ausweichUhr: 0, schreck: 0, ausweichX: 0, ausweichZ: 0, ausweichWeit: 0 };
 }
 
 /**
@@ -244,13 +266,141 @@ function staerkeDich(w: Welt, h: Held): void {
   }
 }
 
+/** Die Rundumschläge: Sie treffen um den Bot herum, er muss dafür nah heran. */
+const RUNDUM = ['flossenhieb', 'wirbel', 'stampfer', 'riesenpanda'];
+
+/**
+ * Wie nah der Bot für einen Rundumschlag heran muss. Holt der Schlag im Stehen aus (Stampfer: 0,9 s), läuft ein
+ * Pinguin in der Zeit ein Stück weg — also um so viel näher, dass er auch dann noch im Kreis steht.
+ */
+function rundumNah(f: { radius: number; wirkzeit: number; imLauf?: boolean }, ziel: Einheit): number {
+  return f.radius - 0.5 - (istHeld(ziel) && !f.imLauf ? f.wirkzeit * 3 : 0);
+}
+
+/** Schilde, die eine Fähigkeit abprallen lassen — die Antwort auf eine Ansage, aus der man nicht herauskommt. */
+const SCHILDE = ['steinhaut', 'spiegeleis'];
+
+/** Eine Ansage, in der der Bot steht: wie lange noch, wohin es hinausgeht (Richtung, Länge 1) und wie weit. */
+interface Gefahr {
+  kennung: number;
+  zeit: number;
+  nx: number;
+  nz: number;
+  weit: number;
+}
+
+/**
+ * Steht der Bot in einer Ansage, die er sieht? Kreise am Boden (Zap, Maulsperre, Treibsand, Meteor …), Linien
+ * (Feuerball, Kopfnuss, Lawine …), Schläge um den Gegner herum (Stampfer) und Würfe, die ihn anvisieren (dann gibt
+ * es kein Hinauslaufen: `weit` ist unendlich). Die nächste, die einschlägt, zählt.
+ */
+function gefahrFuer(w: Welt, h: Held): Gefahr | null {
+  let best: Gefahr | null = null;
+  const nimm = (g: Gefahr): void => {
+    if (!best || g.zeit < best.zeit) best = g;
+  };
+  const kreis = (kennung: number, zeit: number, x: number, z: number, r: number): void => {
+    const d = abstand(h.x, h.z, x, z);
+    if (d >= r + h.r) return;
+    // Aus der Mitte heraus geht es in jede Richtung gleich weit: dann nach hinten, zum eigenen Brunnen.
+    const nx = d > 0.2 ? (h.x - x) / d : 0;
+    const nz = d > 0.2 ? (h.z - z) / d : h.team === 0 ? -1 : 1;
+    nimm({ kennung, zeit, nx, nz, weit: r + h.r - d + 0.4 });
+  };
+  for (const feind of w.helden) {
+    if (feind.team === h.team || feind.tot || !sieht(w, h.team, feind)) continue;
+    const stand = wirkStand(feind);
+    if (!stand) continue;
+    const f = stand.f;
+    const kennung = feind.sitz * 10 + feind.wirkPlatz;
+    // Der Meteor fällt nach dem Ausholen noch (das Feld `brocken` unten übernimmt dann).
+    const zeit = feind.wirkUhr + (f.id === 'meteor' ? 0.9 : 0);
+    if (f.zielart === 'einheit') {
+      if (feind.wirkZiel === h.id) nimm({ kennung, zeit, nx: 0, nz: 0, weit: Infinity });
+    } else if (f.zielart === 'sofort') {
+      if (f.radius > 0) kreis(kennung, zeit, feind.x, feind.z, f.radius);
+    } else if (f.zielart === 'punkt') {
+      // Die Eiswand tut nicht weh.
+      if (f.radius > 0 && f.id !== 'eiswand') kreis(kennung, zeit, feind.wirkX, feind.wirkZ, f.radius);
+    } else {
+      // Eine Linie vom Gegner aus: Wie weit steht der Bot seitlich daneben?
+      const lang = (h.x - feind.x) * feind.wirkX + (h.z - feind.z) * feind.wirkZ;
+      if (lang < -0.5 || lang > f.reichweite + 1) continue;
+      const quer = (h.x - feind.x) * feind.wirkZ - (h.z - feind.z) * feind.wirkX;
+      const breit = (f.id === 'halsschwung' ? 3 : f.id === 'lawine' ? 2.2 : 1.1) + h.r;
+      if (Math.abs(quer) >= breit) continue;
+      const seite = quer >= 0 ? 1 : -1;
+      nimm({ kennung, zeit, nx: feind.wirkZ * seite, nz: -feind.wirkX * seite, weit: breit - Math.abs(quer) + 0.4 });
+    }
+  }
+  for (const feld of w.felder) {
+    if (feld.art === 'brocken' && feld.team !== h.team) kreis(1000 + feld.id, feld.uhr, feld.x, feld.z, feld.r);
+  }
+  return best;
+}
+
+/**
+ * Ansagen sehen und reagieren — läuft in jedem Bild, nicht nur beim Nachdenken: Über jede Ansage entscheidet der
+ * Bot genau einmal (`BOT_AUSWEICHEN`). Reagiert er, läuft er nach einer Schrecksekunde auf dem kürzesten Weg aus
+ * dem Feld, wenn die Zeit dafür reicht und es nicht unter einen Turm führt; sonst setzt er einen Schild auf, wenn
+ * er einen hat. Gibt zurück, ob er gerade ausweicht (dann ruht der übrige Plan).
+ */
+function weicheAus(w: Welt, h: Held, k: Botkopf, dt: number): boolean {
+  if (h.tot || h.engelUhr > 0 || h.rutschUhr > 0) {
+    k.ausweichUhr = 0;
+    return false;
+  }
+  if (k.ausweichUhr > 0) {
+    k.ausweichUhr -= dt;
+    k.schreck -= dt;
+    if (k.schreck > 0) return false;
+    const e = h.eingabe;
+    e.angriff = false;
+    e.zielId = -1;
+    const geht = k.ausweichWeit > 0.05;
+    e.bx = geht ? k.ausweichX : 0;
+    e.bz = geht ? k.ausweichZ : 0;
+    if (geht && h.bewegt) k.ausweichWeit -= heldTempo(h) * dt;
+    return true;
+  }
+  const g = gefahrFuer(w, h);
+  if (!g) return false;
+  if (g.kennung === k.gefahr && w.zeit < k.gefahrBis) return false;
+  k.gefahr = g.kennung;
+  k.gefahrBis = w.zeit + g.zeit + 0.1;
+  if (zufall(w) > BOT_AUSWEICHEN) return false;
+  const schreck = 0.12 + zufall(w) * 0.12;
+  // Reicht die Zeit, um hinauszulaufen? Wer selbst im Stehen ausholt oder festgehalten wird, kommt nicht weg.
+  const steht = h.wurzel > 0 || h.betaeubt > 0 || (h.wirkPlatz >= 0 && !faehigkeit(h, h.wirkPlatz)?.imLauf);
+  const schafft = !steht && g.weit <= heldTempo(h) * (g.zeit - schreck) * 0.9;
+  if (schafft && !turmGefahr(w, h, h.x + g.nx * g.weit, h.z + g.nz * g.weit)) {
+    k.ausweichUhr = g.zeit + 0.1;
+    k.schreck = schreck;
+    k.ausweichX = g.nx;
+    k.ausweichZ = g.nz;
+    k.ausweichWeit = g.weit;
+    return false;
+  }
+  // Kein Weg hinaus: der Schild, wenn einer bereit ist (er wirkt sofort).
+  if (h.bann <= 0) {
+    for (let platz = 0; platz < PLAETZE; platz += 1) {
+      if (SCHILDE.includes(h.kit[platz] ?? '') && wurfBereit(h, platz) && wirke(w, h, platz, { x: h.x, z: h.z, id: -1 })) break;
+    }
+  }
+  return false;
+}
+
 /**
  * Fähigkeiten auf ein Ziel werfen. Gibt zurück, ob etwas geworfen wurde. `flucht`: Er ist auf dem Rückzug — dann
- * nichts, was ihn zum Gegner bringt oder den Gegner zu ihm.
+ * nichts, was ihn zum Gegner bringt oder den Gegner zu ihm, und nichts, wofür er lange stehen bleiben müsste.
  */
 function werfe(w: Welt, h: Held, ziel: Einheit, nurKlein: boolean, flucht = false): boolean {
   const d = abstand(h.x, h.z, ziel.x, ziel.z);
   const vor = h.team === 0 ? 1 : -1;
+  // Vorhalten: Läuft der Gegner, ist er nach der Wirkzeit ein Stück weiter (nicht ganz — er kann auch abdrehen).
+  const laeuft = istHeld(ziel) && ziel.bewegt && ziel.betaeubt <= 0 && ziel.wurzel <= 0;
+  const vx = laeuft ? Math.sin(ziel.rich) * heldTempo(ziel) * 0.8 : 0;
+  const vz = laeuft ? Math.cos(ziel.rich) * heldTempo(ziel) * 0.8 : 0;
   // Q zuerst (sie klingt am schnellsten ab), dann E und F, zuletzt die Ult.
   for (let platz = 0; platz < PLAETZE; platz += 1) {
     if (nurKlein && platz !== 0) continue;
@@ -258,6 +408,8 @@ function werfe(w: Welt, h: Held, ziel: Einheit, nurKlein: boolean, flucht = fals
     const f = faehigkeit(h, platz);
     if (!f) continue;
     if (flucht && (SPRUENGE.includes(f.id) || f.id === 'haken')) continue;
+    // Auf der Flucht bleibt er nicht lange stehen: nur, was schnell geht oder im Lauf wirkt.
+    if (flucht && f.wirkzeit > 0.4 && !f.imLauf) continue;
     switch (f.id) {
       case 'kaiser':
         if (d < 8 && wirke(w, h, platz, { x: h.x, z: h.z, id: -1 })) return true;
@@ -298,7 +450,7 @@ function werfe(w: Welt, h: Held, ziel: Einheit, nurKlein: boolean, flucht = fals
       case 'stampfer':
       case 'riesenpanda':
         // Nur aus der Nähe: Der Schlag geht um den Bot herum.
-        if (d < f.radius - 0.5 && wirke(w, h, platz, { x: h.x, z: h.z, id: -1 })) return true;
+        if (d < rundumNah(f, ziel) && wirke(w, h, platz, { x: h.x, z: h.z, id: -1 })) return true;
         continue;
       case 'spiegeleis':
       case 'schattenschritt':
@@ -311,6 +463,10 @@ function werfe(w: Welt, h: Held, ziel: Einheit, nurKlein: boolean, flucht = fals
         continue;
       case 'donnerspeer':
         if (!istHeld(ziel) || d > f.reichweite - 2) continue;
+        break;
+      case 'lawine':
+        // Die Lawine rollt nach dem Ausholen noch: am Ende ihrer Bahn läuft jeder heraus.
+        if (d > f.reichweite - 4) continue;
         break;
       case 'rutscher':
         // Auf den Gegner zu schlittern, wenn er in Rutschweite ist und der Weg sich lohnt.
@@ -326,7 +482,9 @@ function werfe(w: Welt, h: Held, ziel: Einheit, nurKlein: boolean, flucht = fals
     }
     // Etwas Streuung: Der Bot trifft Zap, Blitz und Meteor nicht immer.
     const streu = f.zielart === 'einheit' ? 0 : (zufall(w) - 0.5) * 3;
-    if (wirke(w, h, platz, { x: ziel.x + streu, z: ziel.z + streu * 0.5, id: ziel.id })) return true;
+    // Wohin der Gegner läuft, während der Wurf ausholt (der Meteor fällt danach noch).
+    const vorhalt = f.zielart === 'einheit' ? 0 : f.wirkzeit + (f.id === 'meteor' ? 0.5 : 0);
+    if (wirke(w, h, platz, { x: ziel.x + vx * vorhalt + streu, z: ziel.z + vz * vorhalt + streu * 0.5, id: ziel.id })) return true;
   }
   return false;
 }
@@ -344,6 +502,8 @@ export function botSchritt(w: Welt, h: Held, k: Botkopf, dt: number): void {
   if (w.ausgang) return;
   k.laneUhr -= dt;
   k.denkUhr -= dt;
+  // Ansagen der Gegner: Wer gerade aus einem Kreis läuft, plant so lange nichts anderes.
+  if (weicheAus(w, h, k, dt)) return;
   if (k.denkUhr > 0) return;
   // Rund drei Entscheidungen je Sekunde, leicht versetzt — ein Mensch reagiert auch nicht in jedem Bild.
   k.denkUhr = 0.28 + zufall(w) * 0.14;
@@ -412,7 +572,7 @@ export function botSchritt(w: Welt, h: Held, k: Botkopf, dt: number): void {
       let nah = Infinity;
       for (let p = 0; p < PLAETZE; p += 1) {
         const f = faehigkeit(h, p);
-        if (f && wurfBereit(h, p) && ['flossenhieb', 'wirbel', 'stampfer', 'riesenpanda'].includes(f.id)) nah = Math.min(nah, f.radius - 1.5);
+        if (f && wurfBereit(h, p) && RUNDUM.includes(f.id)) nah = Math.min(nah, rundumNah(f, feind) - 1);
       }
       if (feindD > Math.min(nah, weit - 0.5)) laufe(h, feind.x, feind.z);
       else {

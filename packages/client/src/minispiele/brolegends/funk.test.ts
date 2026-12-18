@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import { botSchritt, neuerBot } from './kern/bot';
 import { angebot } from './kern/elemente';
-import { erzeugeWelt, schritt, waehle, type Welt } from './kern/welt';
-import { Gast, Gastgeber, WERTE_MAX, entpackeKit, entpackeWelt, neuerSpiegel, packeKit, packeWelt } from './funk';
+import { rechneSicht } from './kern/blick';
+import { erzeugeWelt, schritt, waehle, wirkStand, wirke, type Welt } from './kern/welt';
+import { Gast, Gastgeber, WERTE_MAX, entpackeKit, entpackeWelt, neuerSpiegel, packeKit, packeWelt, spiegelSchritt } from './funk';
 
 function neu(fern = false): Welt {
   return erzeugeWelt(9, [
@@ -208,5 +209,152 @@ describe('BroLegends: Funk', () => {
     // Der Gast sieht das Leben vom letzten Funk; seither kann es sich um ein Pünktchen erholt haben.
     expect(Math.abs(gastWelt.helden[0].hp - host.helden[0].hp)).toBeLessThan(2);
     expect(gastWelt.helden[1].abkling[0]).toBeGreaterThan(1);
+  });
+
+  it('Wirkzeit: Der laufende Wurf kommt beim Gast an — Platz, Restzeit, Ort oder Ziel', () => {
+    const w = neu();
+    const [a, b] = w.helden;
+    for (const t of w.tuerme) t.tot = true;
+    a.x = 22;
+    a.z = -30;
+    b.x = 22;
+    b.z = -26;
+    a.stufe = 9;
+    a.kit = ['zap', 'frostschock', 'kopfnuss', 'stampfer'];
+    a.rang = [1, 1, 1, 1];
+    rechneSicht(w);
+    const g = neu();
+    const s = neuerSpiegel();
+    // Niemand holt aus: Beim Gast steht nichts.
+    expect(entpackeWelt(g, s, packeWelt(w), 1)).toBe(true);
+    expect(g.helden[0].wirkPlatz).toBe(-1);
+    // Ein Feld auf einen Punkt.
+    expect(wirke(w, a, 0, { x: 21, z: -25.5, id: -1 })).toBe(true);
+    schritt(w, 1 / 30);
+    expect(entpackeWelt(g, s, packeWelt(w), 1)).toBe(true);
+    expect(g.helden[0].wirkPlatz).toBe(0);
+    expect(g.helden[0].wirkUhr).toBeCloseTo(a.wirkUhr, 1);
+    expect([g.helden[0].wirkX, g.helden[0].wirkZ]).toEqual([21, -25.5]);
+    expect(wirkStand(g.helden[0])!.f.id).toBe('zap');
+    // Ist der Wurf durch, ist er auch beim Gast weg — und der Schaden da.
+    for (let i = 0; i < 20; i += 1) schritt(w, 1 / 30);
+    expect(entpackeWelt(g, s, packeWelt(w), 1)).toBe(true);
+    expect(g.helden[0].wirkPlatz).toBe(-1);
+    expect(g.helden[1].hp).toBeLessThan(g.helden[1].maxHp);
+    // Ein Wurf auf eine Einheit: Der Gast bekommt die Kennung und kennt den Ort selbst.
+    a.betaeubt = 0;
+    b.betaeubt = 0;
+    expect(wirke(w, a, 1, { x: b.x, z: b.z, id: b.id })).toBe(true);
+    expect(entpackeWelt(g, s, packeWelt(w), 1)).toBe(true);
+    expect(g.helden[0].wirkPlatz).toBe(1);
+    expect(g.helden[0].wirkZiel).toBe(b.id);
+    spiegelSchritt(g, s, 1, 1 / 30);
+    expect(g.helden[0].wirkX).toBeCloseTo(g.helden[1].x, 5);
+    expect(g.helden[0].wirkZ).toBeCloseTo(g.helden[1].z, 5);
+    for (let i = 0; i < 20; i += 1) schritt(w, 1 / 30);
+    // Eine Richtung (Länge 1) und ein Wurf um den Pinguin herum.
+    a.betaeubt = 0;
+    expect(wirke(w, a, 2, { x: a.x + 3, z: a.z + 4, id: -1 })).toBe(true);
+    expect(entpackeWelt(g, s, packeWelt(w), 1)).toBe(true);
+    expect(g.helden[0].wirkPlatz).toBe(2);
+    expect(g.helden[0].wirkX).toBeCloseTo(0.6, 2);
+    expect(g.helden[0].wirkZ).toBeCloseTo(0.8, 2);
+    for (let i = 0; i < 20; i += 1) schritt(w, 1 / 30);
+    a.betaeubt = 0;
+    expect(wirke(w, a, 3, { x: a.x, z: a.z, id: -1 })).toBe(true);
+    for (let i = 0; i < 10; i += 1) schritt(w, 1 / 30);
+    expect(entpackeWelt(g, s, packeWelt(w), 1)).toBe(true);
+    expect(g.helden[0].wirkPlatz).toBe(3);
+    expect(g.helden[0].wirkUhr).toBeCloseTo(a.wirkUhr, 1);
+    // Zwischen zwei Funkrunden zählt der Gast selbst weiter — fertig ist der Wurf aber erst, wenn der Gastgeber es sagt.
+    const vorher = g.helden[0].wirkUhr;
+    for (let i = 0; i < 60; i += 1) spiegelSchritt(g, s, 1, 1 / 30);
+    expect(g.helden[0].wirkUhr).toBeLessThan(vorher);
+    expect(g.helden[0].wirkPlatz).toBe(3);
+  });
+
+  it('Wirkzeit über Funk: Der Gast holt sofort aus und bleibt stehen, der Gastgeber löst nach der Wirkzeit aus', () => {
+    const host = neu(true);
+    const gastWelt = neu();
+    let anGast: [number[], number[][]][] = [];
+    let anHost: [number[], number[][]][] = [];
+    const gastgeber = new Gastgeber(1, { funke: (_z, d, e) => void anGast.push([[...d], e.map((x) => [...x])]) });
+    const gast = new Gast(1, { funke: (_z, d, e) => void anHost.push([[...d], e.map((x) => [...x])]) });
+    const runde = (sekunden: number): void => {
+      for (let t = 0; t < sekunden - 1e-9; t += 1 / 30) {
+        for (const [d, e] of anHost) gastgeber.empfange(host, 1, d, e);
+        anHost = [];
+        gastgeber.vorSchritt(host, 1 / 30);
+        schritt(host, 1 / 30);
+        gastgeber.nachSchritt(host, 1 / 30);
+        for (const [d, e] of anGast) gast.empfange(gastWelt, d, e);
+        anGast = [];
+        gast.takt(gastWelt, 1 / 30);
+      }
+    };
+    for (const t of host.tuerme) t.tot = true;
+    runde(0.5);
+    // Der Gast hat den Stampfer (0,9 s Wirkzeit); der Gastgeber stellt sich daneben.
+    for (const w of [host, gastWelt]) {
+      w.helden[1].stufe = 9;
+      w.helden[1].kit = ['', '', '', 'stampfer'];
+      w.helden[1].rang = [0, 0, 0, 1];
+    }
+    host.helden[0].x = gastWelt.helden[1].x + 3;
+    host.helden[0].z = gastWelt.helden[1].z;
+    host.helden[0].angriffUhr = 99;
+    runde(0.3);
+    const vorher = host.helden[0].hp;
+    const ort = [gastWelt.helden[1].x, gastWelt.helden[1].z];
+    gast.wirke(gastWelt, 3, { x: ort[0]!, z: ort[1]!, id: -1 });
+    // Ohne eine einzige Funkrunde: Auf dem Gerät des Gasts holt der Pinguin schon aus.
+    expect(gastWelt.helden[1].wirkPlatz).toBe(3);
+    expect(gastWelt.helden[1].wirkUhr).toBeCloseTo(0.9, 5);
+    // Er drückt den Stick — und bleibt trotzdem stehen, bei sich und beim Gastgeber.
+    gastWelt.helden[1].eingabe.bx = -1;
+    runde(0.5);
+    expect([gastWelt.helden[1].x, gastWelt.helden[1].z]).toEqual(ort);
+    expect(host.helden[1].wirkPlatz).toBe(3);
+    expect(gastWelt.helden[1].wirkPlatz).toBe(3);
+    expect(Math.abs(gastWelt.helden[1].wirkUhr - host.helden[1].wirkUhr)).toBeLessThan(0.15);
+    // Noch ist nichts passiert (das Leben kann sich in der halben Sekunde nur erholt haben).
+    expect(host.helden[0].hp).toBeGreaterThanOrEqual(vorher);
+    expect(host.helden[0].betaeubt).toBe(0);
+    runde(0.6);
+    // Jetzt hat der Gastgeber ausgelöst: Schaden und Betäubung, und beim Gast ist der Wurf vorbei — er läuft wieder.
+    expect(host.helden[0].hp).toBeLessThan(vorher);
+    expect(host.helden[1].wirkPlatz).toBe(-1);
+    expect(gastWelt.helden[1].wirkPlatz).toBe(-1);
+    expect(gastWelt.helden[1].x).toBeLessThan(ort[0]!);
+    expect(gastWelt.helden[1].abkling[3]).toBeGreaterThan(40);
+  });
+
+  it('Wirkzeit über Funk: Lehnt der Gastgeber den Wurf ab, steht der Gast nur einen Augenblick', () => {
+    const host = neu(true);
+    const gastWelt = neu();
+    let anGast: [number[], number[][]][] = [];
+    const gastgeber = new Gastgeber(1, { funke: (_z, d, e) => void anGast.push([[...d], e.map((x) => [...x])]) });
+    const gast = new Gast(1, { funke: () => undefined });
+    const runde = (sekunden: number): void => {
+      for (let t = 0; t < sekunden - 1e-9; t += 1 / 30) {
+        gastgeber.vorSchritt(host, 1 / 30);
+        schritt(host, 1 / 30);
+        gastgeber.nachSchritt(host, 1 / 30);
+        for (const [d, e] of anGast) gast.empfange(gastWelt, d, e);
+        anGast = [];
+        gast.takt(gastWelt, 1 / 30);
+      }
+    };
+    runde(0.5);
+    // Nur der Gast glaubt, er habe den Stampfer — sein Befehl kommt nie an (die Leitung des Gasts ist stumm).
+    gastWelt.helden[1].stufe = 9;
+    gastWelt.helden[1].kit = ['', '', '', 'stampfer'];
+    gastWelt.helden[1].rang = [0, 0, 0, 1];
+    gast.wirke(gastWelt, 3, { x: gastWelt.helden[1].x, z: gastWelt.helden[1].z, id: -1 });
+    expect(gastWelt.helden[1].wirkPlatz).toBe(3);
+    runde(0.2);
+    expect(gastWelt.helden[1].wirkPlatz).toBe(3);
+    runde(0.4);
+    expect(gastWelt.helden[1].wirkPlatz).toBe(-1);
   });
 });

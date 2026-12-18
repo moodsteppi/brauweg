@@ -8,14 +8,15 @@
  * Keine Emojis (docs/BROLEGENDS.md).
  */
 
-import { PLATZ_NAMEN, PLATZ_TASTE, PLATZ_ULT, beschreibe, faehigkeitPer, reichweiteWort } from './kern/faehigkeiten';
+import { PLATZ_NAMEN, PLATZ_TASTE, PLATZ_ULT, beschreibe, faehigkeitPer, reichweiteWort, wirkzeitWort } from './kern/faehigkeiten';
 import { ELEMENTE, ELEMENT_REIHE, type Element, STUFEN, angebot, bonusText, elementVon, elementZeichen, taschenElemente, vorschau, zaehle } from './kern/elemente';
 import type { Held } from './kern/welt';
 import { Siegel } from './Siegel';
 import { Zustandsmarke } from './Zustandsmarke';
 import stil from './auswahl.module.css';
 
-const ZIELWORT = { richtung: 'Richtung', einheit: 'Gegner wählen', punkt: 'Ort wählen', sofort: 'sofort' } as const;
+// „ohne Zielen" statt „sofort": Das Wort „sofort" gehört seit der Wirkzeit (18.12.2026) der Zeit bis zur Wirkung.
+const ZIELWORT = { richtung: 'Richtung', einheit: 'Gegner wählen', punkt: 'Ort wählen', sofort: 'ohne Zielen' } as const;
 
 /** Die vier Plätze als kleine Leiste: was schon gewählt ist, und welcher gerade dran ist. */
 function Kitleiste({ kit, platz }: { kit: readonly string[]; platz: number }): React.JSX.Element {
@@ -113,7 +114,7 @@ export function Draftkarten({ held, saat, platz, breit, onWaehle }: Omit<Auswahl
               <span className={stil.titel}>
                 {f.name}
                 <small>
-                  {PLATZ_NAMEN[platz]} · {ZIELWORT[f.zielart]} · {reichweiteWort(f)} · {String(f.abkling[0]).replace('.', ',')} s
+                  {PLATZ_NAMEN[platz]} · {ZIELWORT[f.zielart]} · {reichweiteWort(f)} · {wirkzeitWort(f)} · {String(f.abkling[0]).replace('.', ',')} s Abklingzeit
                 </small>
               </span>
               <span className={stil.text}>{beschreibe(f, 1)}</span>

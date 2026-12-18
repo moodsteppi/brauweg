@@ -14,7 +14,7 @@
  * Kern prüfen.
  */
 
-import { PLAETZE, PLATZ_ULT, RANG_MAX, type Zustand, ZUSTAND_REIHE, faehigkeit, faehigkeitNr, faehigkeitPer, rangAb } from './faehigkeiten';
+import { type Faehigkeit, PLAETZE, PLATZ_ULT, RANG_MAX, type Zustand, ZUSTAND_REIHE, faehigkeit, faehigkeitNr, faehigkeitPer, rangAb } from './faehigkeiten';
 import { rechneSicht, sieht } from './blick';
 import { BONUS, angebot, elementWerte, zaehle } from './elemente';
 import { AKTIV, type Aktiv, GEGENSTAENDE, LADEN_RADIUS, LOHN, PASSIV, POSTEN, TASCHE, VERKAUF_ANTEIL, type Werte, durchlass, hatPassiv, kaufPlan, meisterPlaetze, taschenWerte } from './laden';
@@ -90,6 +90,27 @@ const NACHSETZEN = 6;
  * Vasallen — ein Mensch läuft, kauft ein und schaut auf die Karte. Der Abschlag gleicht das aus.
  */
 export const BOT_ERTRAG = 0.72;
+/**
+ * Wirkzeit (Tom, 18.12.2026: „Die Fähigkeiten sind alle instant, das ist das Problem … erst eine Animation, ein
+ * Kreis, der sich bildet, und dann kommt der Schaden"). Wie lange eine Fähigkeit braucht, steht bei ihr
+ * (`wirkzeit` in kern/faehigkeiten.ts); hier stehen die Regeln, die für alle gelten:
+ *
+ * - `wirke` prüft und beginnt den Wurf; die Wirkung kommt, wenn die Wirkzeit um ist (`loeseAus`).
+ * - Ort und Richtung stehen ab dem Beginn fest — wer aus dem Feld läuft, wird nicht getroffen. Ein anvisiertes
+ *   Ziel wird verfolgt; der Wurf verpufft, wenn es stirbt, verschwindet oder deutlich außer Reichweite gerät.
+ * - Der Pinguin steht während der Wirkzeit (außer bei `imLauf`) und greift nicht an.
+ * - Die Abklingzeit beginnt mit dem Wurf. Betäubung, Stummheit und Tod brechen ihn ab; dann ist die Fähigkeit
+ *   schon nach einem Viertel ihrer Abklingzeit wieder da.
+ */
+export const WIRK = {
+  /** Abgebrochen oder verpufft: Von der Abklingzeit bleibt höchstens dieser Anteil, aber nicht weniger als `abbruchMindestens` s. */
+  abbruchAnteil: 0.25,
+  abbruchMindestens: 1.5,
+  /** So weit darf ein anvisiertes Ziel über die Reichweite hinaus sein (Meter). Weglaufen reicht dafür nicht, ein Sprung oder Rutscher schon. */
+  leine: 4,
+  /** Kürzere Betäubungen (die Entladung des Blitz-Bonus) brechen nicht ab — sie halten die Wirkzeit nur kurz an. */
+  unterbrichtAb: 0.2,
+} as const;
 /** Pinguin-Rutscher: höchstens so lange, so schnell, und so stark lässt er sich mit dem Stick lenken (rad/s). */
 export const RUTSCH_DAUER = 4;
 export const RUTSCH_TEMPO = 10.5;
@@ -174,6 +195,16 @@ export interface Held extends Einheit {
   /** Rang (0 = nicht gelernt, bis 3) und Abklingzeit je Platz. */
   rang: number[];
   abkling: number[];
+  /**
+   * Wirkzeit (`WIRK`): der Platz, der gerade gewirkt wird (−1 = keiner), und wie lange es noch dauert. `wirkX`,
+   * `wirkZ` halten fest, wohin: bei `punkt` der Ort, bei `richtung` die Richtung (Länge 1), bei `einheit` der
+   * letzte Ort des Ziels mit der Kennung `wirkZiel`.
+   */
+  wirkPlatz: number;
+  wirkUhr: number;
+  wirkX: number;
+  wirkZ: number;
+  wirkZiel: number;
   kills: number;
   tode: number;
   /** Sekunden bis zum Aufstehen, 0 = lebt. */
@@ -387,6 +418,10 @@ export const E = {
   fluch: 32,
   /** Schattenschritt: Er verschwindet (a = Sitz). */
   schatten: 33,
+  /** Wirkzeit: Ein Pinguin holt aus (a = Sitz, b = Nummer der Fähigkeit). Die Ansage selbst liest die Bühne am Pinguin ab (`wirkPlatz`). */
+  wirkt: 34,
+  /** Wirkzeit: Der Wurf ist abgebrochen (betäubt, stumm) oder verpufft (Ziel weg); a = Sitz, b = Nummer der Fähigkeit. */
+  abbruch: 35,
 } as const;
 
 /** Die auslösbaren Wirkungen der Meisterstücke in fester Reihenfolge — so reisen sie in `E.nutze` durch den Funk. */
@@ -495,6 +530,11 @@ function neuerHeld(sitz: number, s: Spielerangabe): Held {
     kit: Array.from({ length: PLAETZE }, () => ''),
     rang: Array.from({ length: PLAETZE }, () => 0),
     abkling: Array.from({ length: PLAETZE }, () => 0),
+    wirkPlatz: -1,
+    wirkUhr: 0,
+    wirkX: 0,
+    wirkZ: 0,
+    wirkZiel: -1,
     kills: 0,
     tode: 0,
     wiederUhr: 0,
@@ -806,7 +846,7 @@ export function nutze(w: Welt, h: Held, nr: number): boolean {
         if (d > AKTIV.beben.radius + e.r) continue;
         schade(w, e, schaden, h.id, 'angriff');
         if (e.tot) continue;
-        betaeube(e, AKTIV.beben.stun);
+        betaeube(w, e, AKTIV.beben.stun);
         if (!istMonster(e) && d > 0.1) stosse(w, e, ((e.x - h.x) / d) * 2.5, ((e.z - h.z) / d) * 2.5);
       }
       break;
@@ -814,7 +854,7 @@ export function nutze(w: Welt, h: Held, nr: number): boolean {
     case 'frost':
       for (const e of [...gegner(w, h.team, true)]) {
         if (abstand(h.x, h.z, e.x, e.z) > AKTIV.frost.radius + e.r || !trifft(w, e)) continue;
-        betaeube(e, AKTIV.frost.dauer);
+        betaeube(w, e, AKTIV.frost.dauer);
         e.gefroren = Math.max(e.gefroren, AKTIV.frost.dauer + 2);
       }
       break;
@@ -991,6 +1031,8 @@ function stirb(w: Welt, e: Einheit, quelle: number): void {
     e.saugUhr = 0;
     e.steinform = 0;
     e.ziel = -1;
+    // Wer mitten im Wurf stirbt, hat nicht geworfen.
+    brichAb(w, e, true);
     // Seelenernte: Stirbt das Ziel am Strahl, ist die Ult des Erntenden zur Hälfte wieder bereit.
     for (const h of w.helden) {
       if (h.saugZiel !== e.id) continue;
@@ -1124,6 +1166,7 @@ function engelRettet(w: Welt, h: Held, quelle: number): boolean {
   h.engelUhr = PASSIV.zweitesLeben.dauer;
   h.engelQuelle = quelle;
   h.rutschUhr = 0;
+  brichAb(w, h);
   h.saugZiel = -1;
   h.saugUhr = 0;
   h.ziel = -1;
@@ -1214,9 +1257,34 @@ function dreheZu(e: Einheit, x: number, z: number): void {
   if (Math.abs(x - e.x) + Math.abs(z - e.z) > 1e-4) e.rich = Math.atan2(x - e.x, z - e.z);
 }
 
-/** Betäuben. Der Drache schüttelt die Hälfte ab. */
-function betaeube(e: Einheit, dauer: number): void {
+/** Betäuben. Der Drache schüttelt die Hälfte ab. Wer gerade ausholt, dem bricht der Wurf ab (`WIRK`). */
+function betaeube(w: Welt, e: Einheit, dauer: number): void {
   e.betaeubt = Math.max(e.betaeubt, istMonster(e) && e.typ === 'drache' ? dauer / 2 : dauer);
+  if (istHeld(e) && dauer >= WIRK.unterbrichtAb) brichAb(w, e);
+}
+
+/** Stumm machen: keine Fähigkeiten — und ein Wurf, der gerade ausholt, bricht ab. */
+function verstumme(w: Welt, e: Einheit, dauer: number): void {
+  e.stumm = Math.max(e.stumm, dauer);
+  if (istHeld(e)) brichAb(w, e);
+}
+
+/**
+ * Einen Wurf abbrechen, der noch ausholt: Die Wirkung bleibt aus, und von der Abklingzeit (die mit dem Wurf
+ * begonnen hat) bleibt nur ein Viertel — mindestens anderthalb Sekunden, damit niemand im Takt neu ansetzt.
+ * `still`: ohne Meldung (der Pinguin ist tot, es gibt nichts zu zeigen).
+ */
+function brichAb(w: Welt, h: Held, still = false): void {
+  const platz = h.wirkPlatz;
+  if (platz < 0) return;
+  h.wirkPlatz = -1;
+  h.wirkUhr = 0;
+  h.wirkZiel = -1;
+  const f = faehigkeit(h, platz);
+  if (!f) return;
+  const voll = abklingFuer(h, platz, f.abkling[Math.max(0, h.rang[platz]! - 1)]!);
+  h.abkling[platz] = Math.min(h.abkling[platz]!, Math.max(WIRK.abbruchMindestens, voll * WIRK.abbruchAnteil));
+  if (!still) melde(w, E.abbruch, h.x, h.z, h.sitz, faehigkeitNr(f.id));
 }
 
 /**
@@ -1298,7 +1366,7 @@ function grundTreffer(w: Welt, quelle: number, ziel: Einheit, schaden: number): 
     q.frostUhr = 0;
     const dauer = BONUS.eis.frieren[anzahl(q, 'eis')]!;
     if (dauer > 0) {
-      betaeube(ziel, dauer);
+      betaeube(w, ziel, dauer);
       ziel.gefroren = Math.max(ziel.gefroren, dauer + 2);
       melde(w, E.ring, ziel.x, ziel.z, 1.8, 10);
     }
@@ -1307,7 +1375,7 @@ function grundTreffer(w: Welt, quelle: number, ziel: Einheit, schaden: number): 
   if (anzahl(q, 'blitz') >= BONUS.blitz.entladungAb) {
     schade(w, ziel, BONUS.blitz.entladungSchaden + BONUS.blitz.entladungJeStufe * q.stufe, quelle, 'magie');
     if (!ziel.tot) {
-      betaeube(ziel, BONUS.blitz.entladungBetaeubt);
+      betaeube(w, ziel, BONUS.blitz.entladungBetaeubt);
       ziel.geladen = Math.max(ziel.geladen, BONUS.blitz.geladen);
     }
   }
@@ -1425,7 +1493,7 @@ function geschossSchritt(w: Welt, dt: number): void {
       if (g.art === 'haken') {
         const q = einheit(w, g.quelle);
         if (!e.tot) {
-          betaeube(e, g.wert);
+          betaeube(w, e, g.wert);
           // Heranziehen bis vor die Scheren. Monster bleiben in ihrem Lager: Die packt der Haken, zieht sie aber nicht.
           if (q && !q.tot && !istMonster(e)) {
             const d = abstand(q.x, q.z, e.x, e.z);
@@ -1491,9 +1559,17 @@ export function waehle(w: Welt, h: Held, platz: number, id: string): boolean {
   return true;
 }
 
-/** Kann der Pinguin diesen Platz gerade wirken? Wer vom Engel aufgefangen am Boden liegt, nicht. */
+/** Kann der Pinguin diesen Platz gerade wirken? Wer vom Engel aufgefangen am Boden liegt oder schon ausholt, nicht. */
 export function wurfBereit(h: Held, platz: number): boolean {
-  return !h.tot && h.betaeubt <= 0 && h.stumm <= 0 && h.engelUhr <= 0 && h.rang[platz]! > 0 && h.abkling[platz]! <= 0 && h.rutschUhr <= 0;
+  return !h.tot && h.betaeubt <= 0 && h.stumm <= 0 && h.engelUhr <= 0 && h.rang[platz]! > 0 && h.abkling[platz]! <= 0 && h.rutschUhr <= 0 && h.wirkPlatz < 0;
+}
+
+/** Holt der Pinguin gerade zu einer Fähigkeit aus? Dann die Fähigkeit und wie weit er ist (0 = eben begonnen, 1 = jetzt). */
+export function wirkStand(h: Pick<Held, 'kit' | 'wirkPlatz' | 'wirkUhr' | 'tot'>): { f: Faehigkeit; anteil: number } | null {
+  if (h.tot || h.wirkPlatz < 0) return null;
+  const f = faehigkeit(h, h.wirkPlatz);
+  if (!f || f.wirkzeit <= 0) return null;
+  return { f, anteil: Math.max(0, Math.min(1, 1 - h.wirkUhr / f.wirkzeit)) };
 }
 
 /** Nach jeder gewirkten Fähigkeit: Frosthand (Eis ab 3) wird scharf, Felshaut (Erde ab 3) gibt einen Schild. */
@@ -1506,7 +1582,26 @@ function nachWurf(h: Held): void {
   }
 }
 
-/** Fähigkeit eines Platzes wirken. Prüft Abklingzeit, Reichweite und Ziel; gibt zurück, ob gewirkt wurde. */
+/** Wohin ein Wurf geht — beim Beginn festgelegt (`wirke`), beim Auslösen gebraucht (`loeseAus`). */
+interface Wurf {
+  /** Richtung vom Pinguin zum Ziel, Länge 1. */
+  nx: number;
+  nz: number;
+  /** Zielpunkt, auf die Reichweite gekürzt. */
+  px: number;
+  pz: number;
+  /** Das anvisierte Ziel bei `einheit`. */
+  opfer: Einheit | null;
+  /** Der getippte Punkt, ungekürzt (Sprünge kürzen selbst und weichen Felsen aus). */
+  zx: number;
+  zz: number;
+}
+
+/**
+ * Fähigkeit eines Platzes wirken. Prüft Abklingzeit, Reichweite und Ziel; gibt zurück, ob der Wurf begonnen hat.
+ * Hat die Fähigkeit eine Wirkzeit, holt der Pinguin jetzt aus, und die Wirkung kommt später (`heldSchritt`,
+ * `loeseAus`); ohne Wirkzeit wirkt sie sofort.
+ */
 export function wirke(w: Welt, h: Held, platz: number, ziel: Zielangabe): boolean {
   if (w.ausgang) return false;
   const f = faehigkeit(h, platz);
@@ -1560,10 +1655,89 @@ export function wirke(w: Welt, h: Held, platz: number, ziel: Zielangabe): boolea
   } else if (f.zielart !== 'sofort') {
     h.rich = Math.atan2(nx, nz);
   }
-  const schaden = f.schaden[i]! * (1 + 0.1 * h.drache) * (h.kaiserUhr > 0 ? 1.2 : 1) * zauberFaktor(h);
-  const wert = f.wert[i]!;
   // Wer aus der Unsichtbarkeit heraus wirkt, ist wieder zu sehen (der Schattenschritt setzt sie gleich neu).
   h.unsichtbar = 0;
+  const wurf: Wurf = { nx, nz, px, pz, opfer, zx: ziel.x, zz: ziel.z };
+  if (f.wirkzeit <= 0) return loeseAus(w, h, platz, f, wurf);
+  // Ausholen: Ort, Richtung oder Ziel stehen ab jetzt fest, und die Abklingzeit läuft schon.
+  h.wirkPlatz = platz;
+  h.wirkUhr = f.wirkzeit;
+  h.wirkZiel = opfer?.id ?? -1;
+  h.wirkX = f.zielart === 'richtung' ? nx : opfer ? opfer.x : f.zielart === 'sofort' ? h.x : px;
+  h.wirkZ = f.zielart === 'richtung' ? nz : opfer ? opfer.z : f.zielart === 'sofort' ? h.z : pz;
+  h.abkling[platz] = abklingFuer(h, platz, f.abkling[i]!);
+  h.ziel = -1;
+  melde(w, E.wirkt, h.x, h.z, h.sitz, nr);
+  return true;
+}
+
+/**
+ * Die Wirkzeit eines Pinguins weiterzählen (einmal je Schritt, nur wer nicht betäubt ist). Ein anvisiertes Ziel
+ * wird verfolgt; ist es tot, nicht mehr zu sehen oder deutlich zu weit weg, verpufft der Wurf. Ist die Zeit um,
+ * wirkt die Fähigkeit — auf den Ort, der beim Ausholen feststand. Gibt zurück, ob er danach noch ausholt.
+ */
+function wirkSchritt(w: Welt, h: Held, dt: number): boolean {
+  const platz = h.wirkPlatz;
+  const f = faehigkeit(h, platz);
+  if (!f) {
+    h.wirkPlatz = -1;
+    return false;
+  }
+  let opfer: Einheit | null = null;
+  if (f.zielart === 'einheit') {
+    opfer = einheit(w, h.wirkZiel);
+    if (!opfer || opfer.tot || !sieht(w, h.team, opfer) || abstand(h.x, h.z, opfer.x, opfer.z) > f.reichweite + opfer.r + WIRK.leine) {
+      brichAb(w, h);
+      return false;
+    }
+    dreheZu(h, opfer.x, opfer.z);
+    h.wirkX = opfer.x;
+    h.wirkZ = opfer.z;
+  }
+  h.wirkUhr -= dt;
+  if (h.wirkUhr > 0) return true;
+  h.wirkPlatz = -1;
+  h.wirkUhr = 0;
+  h.wirkZiel = -1;
+  let nx = h.wirkX;
+  let nz = h.wirkZ;
+  let px = h.wirkX;
+  let pz = h.wirkZ;
+  if (f.zielart === 'richtung') {
+    px = h.x + nx * f.reichweite;
+    pz = h.z + nz * f.reichweite;
+  } else {
+    // Die Richtung zum festen Ort (die Eiswand steht quer dazu); wer genau darauf steht, nimmt seinen Blick.
+    const d = Math.hypot(px - h.x, pz - h.z);
+    nx = d > 1e-3 ? (px - h.x) / d : Math.sin(h.rich);
+    nz = d > 1e-3 ? (pz - h.z) / d : Math.cos(h.rich);
+  }
+  // Wer inzwischen unsichtbar wurde (Ring der Macht), den holt die Wirkung wieder heraus.
+  h.unsichtbar = 0;
+  loeseAus(w, h, platz, f, { nx, nz, px, pz, opfer, zx: px, zz: pz });
+  return false;
+}
+
+/**
+ * Die Wirkzeit eines Pinguins auf einmal ablaufen lassen: Was er gerade ausholt, wirkt jetzt. Für Proben, die nur
+ * die Wirkung einer Fähigkeit messen wollen (ohne dass in der Zwischenzeit Grundangriffe und Erholung mitrechnen),
+ * und für die Konsole in der Entwicklung. Im Spiel zählt `schritt` die Wirkzeit herunter.
+ */
+export function spuleWirkzeit(w: Welt, h: Held): void {
+  if (h.wirkPlatz >= 0 && !h.tot && !w.ausgang) wirkSchritt(w, h, h.wirkUhr + 1e-9);
+}
+
+/**
+ * Die Wirkung einer Fähigkeit — sofort (`wirke`) oder nach der Wirkzeit (`wirkSchritt`). Schaden, Zustände,
+ * Geschosse und Felder entstehen erst hier; darum trifft nur, wer jetzt noch im Feld oder auf der Linie steht.
+ */
+function loeseAus(w: Welt, h: Held, platz: number, f: Faehigkeit, wurf: Wurf): boolean {
+  const { nx, nz, px, pz, opfer } = wurf;
+  const ziel = { x: wurf.zx, z: wurf.zz };
+  const nr = faehigkeitNr(f.id);
+  const i = Math.max(0, h.rang[platz]! - 1);
+  const schaden = f.schaden[i]! * (1 + 0.1 * h.drache) * (h.kaiserUhr > 0 ? 1.2 : 1) * zauberFaktor(h);
+  const wert = f.wert[i]!;
   switch (f.id) {
     case 'zap':
       melde(w, E.zap, px, pz, f.radius);
@@ -1573,7 +1747,7 @@ export function wirke(w: Welt, h: Held, platz: number, ziel: Zielangabe): boolea
         if (e.tot) continue;
         e.geladen = wert;
         // Eine halbe Sekunde betäubt (Tom, 08.12.2026) — der Drache schüttelt die Hälfte ab.
-        e.betaeubt = Math.max(e.betaeubt, istMonster(e) && e.typ === 'drache' ? 0.25 : 0.5);
+        betaeube(w, e, 0.5);
       }
       break;
     case 'schneeball':
@@ -1594,7 +1768,7 @@ export function wirke(w: Welt, h: Held, platz: number, ziel: Zielangabe): boolea
         if (abstand(h.x, h.z, e.x, e.z) > f.radius + e.r || !trifft(w, e)) continue;
         schade(w, e, schaden, h.id, 'zauber');
         if (e.tot) continue;
-        betaeube(e, 0.25);
+        betaeube(w, e, 0.25);
         e.geladen = Math.max(e.geladen, wert);
       }
       break;
@@ -1612,7 +1786,7 @@ export function wirke(w: Welt, h: Held, platz: number, ziel: Zielangabe): boolea
       for (const e of [...gegner(w, h.team, true)]) {
         if (abstand(px, pz, e.x, e.z) > f.radius + e.r || !trifft(w, e)) continue;
         schade(w, e, schaden, h.id, 'zauber');
-        if (!e.tot) e.stumm = Math.max(e.stumm, wert);
+        if (!e.tot) verstumme(w, e, wert);
       }
       break;
     case 'spiegeleis':
@@ -1678,7 +1852,7 @@ export function wirke(w: Welt, h: Held, platz: number, ziel: Zielangabe): boolea
       if (!opfer!.tot) {
         // Der Drache schüttelt die halbe Betäubung ab.
         const dauer = istMonster(opfer!) && opfer!.typ === 'drache' ? wert / 2 : wert;
-        opfer!.betaeubt = Math.max(opfer!.betaeubt, dauer);
+        betaeube(w, opfer!, wert);
         opfer!.gefroren = dauer + 2;
       }
       break;
@@ -1686,7 +1860,7 @@ export function wirke(w: Welt, h: Held, platz: number, ziel: Zielangabe): boolea
       w.felder.push({ id: w.naechsteId++, art: 'brocken', team: h.team as Team, quelle: h.id, x: px, z: pz, r: f.radius, rich: 0, uhr: 0.9, dauer: 0.9, schaden, wert });
       break;
     case 'lawine':
-      schiesse(w, h, 'lawine', { dx: nx, dz: nz, tempo: 16, rest: f.reichweite, schaden, wert, zauber: true });
+      schiesse(w, h, 'lawine', { dx: nx, dz: nz, tempo: 20, rest: f.reichweite, schaden, wert, zauber: true });
       break;
     case 'kaiser':
       h.kaiserUhr = KAISER_DAUER;
@@ -1708,7 +1882,7 @@ export function wirke(w: Welt, h: Held, platz: number, ziel: Zielangabe): boolea
       melde(w, E.stich, h.x, h.z, Math.atan2(nx, nz), Math.round((erster ? Math.max(2, weite1) : f.reichweite) * 10) * 10);
       if (erster && trifft(w, erster)) {
         schade(w, erster, schaden, h.id, 'zauber');
-        if (!erster.tot) betaeube(erster, wert);
+        if (!erster.tot) betaeube(w, erster, wert);
       }
       break;
     }
@@ -1737,7 +1911,7 @@ export function wirke(w: Welt, h: Held, platz: number, ziel: Zielangabe): boolea
       for (const e of [...gegner(w, h.team, true)]) {
         if (abstand(h.x, h.z, e.x, e.z) > f.radius + e.r || !trifft(w, e)) continue;
         schade(w, e, schaden, h.id, 'zauber');
-        if (!e.tot) betaeube(e, wert);
+        if (!e.tot) betaeube(w, e, wert);
       }
       break;
     // ---- Erde und Feuer (früher Panda und Krabbe) ----
@@ -1840,7 +2014,8 @@ export function wirke(w: Welt, h: Held, platz: number, ziel: Zielangabe): boolea
     default:
       return false;
   }
-  h.abkling[platz] = abklingFuer(h, platz, f.abkling[i]!);
+  // Ohne Wirkzeit beginnt die Abklingzeit hier; mit Wirkzeit läuft sie schon seit dem Ausholen.
+  if (f.wirkzeit <= 0) h.abkling[platz] = abklingFuer(h, platz, f.abkling[i]!);
   h.schlag = 0.25;
   nachWurf(h);
   melde(w, E.wurf, h.x, h.z, h.sitz, nr);
@@ -1888,7 +2063,7 @@ function felderSchritt(w: Welt, dt: number): void {
         for (const e of [...gegner(w, f.team, true)]) {
           if (abstand(f.x, f.z, e.x, e.z) > STURM.mitte + 1 + e.r || !trifft(w, e)) continue;
           schade(w, e, f.schaden, f.quelle, 'zauber');
-          if (!e.tot) betaeube(e, istMonster(e) && e.typ === 'drache' ? f.wert / 2 : f.wert);
+          if (!e.tot) betaeube(w, e, istMonster(e) && e.typ === 'drache' ? f.wert / 2 : f.wert);
         }
       }
     }
@@ -1907,7 +2082,7 @@ function felderSchritt(w: Welt, dt: number): void {
         if (abstand(f.x, f.z, e.x, e.z) > f.r + e.r || !trifft(w, e)) continue;
         schade(w, e, f.schaden * (e.gefroren > 0 ? KOMBO.eisAufGefroren : 1), f.quelle, 'zauber');
         if (!e.tot) {
-          betaeube(e, f.wert);
+          betaeube(w, e, f.wert);
           e.brennt = Math.max(e.brennt, 3);
         }
       }
@@ -2084,7 +2259,7 @@ function heldSchritt(w: Welt, h: Held, dt: number): void {
       // Vasallen kegelt er um und rutscht weiter (halber Schaden); an Pinguin oder Monster ist Schluss.
       const gross = !istVasall(e);
       schade(w, e, h.rutschSchaden * (gross ? 1 : 0.5), h.id, 'zauber');
-      if (!e.tot) e.betaeubt = Math.max(e.betaeubt, gross ? (istMonster(e) && e.typ === 'drache' ? h.rutschStun / 2 : h.rutschStun) : 0.3);
+      if (!e.tot) betaeube(w, e, gross ? h.rutschStun : 0.3);
       if (gross) {
         melde(w, E.ring, e.x, e.z, 2.6, 3);
         h.rutschUhr = 0;
@@ -2096,10 +2271,21 @@ function heldSchritt(w: Welt, h: Held, dt: number): void {
     return;
   }
 
+  // Wirkzeit: Er holt aus. Solange steht er (außer bei Fähigkeiten im Lauf) und greift nicht an.
+  let holtAus = false;
+  if (h.wirkPlatz >= 0) {
+    const imLauf = faehigkeit(h, h.wirkPlatz)?.imLauf === true;
+    holtAus = wirkSchritt(w, h, dt);
+    if (holtAus && !imLauf) {
+      h.ziel = -1;
+      return;
+    }
+  }
+
   const e = h.eingabe;
   const laeuft = Math.hypot(e.bx, e.bz) > 0.15;
   // Angreifen: mit gehaltenem Knopf immer, sonst von selbst, sobald der Daumen den Stick loslässt.
-  const ziel = e.angriff || !laeuft ? waehleZiel(w, h) : null;
+  const ziel = holtAus ? null : e.angriff || !laeuft ? waehleZiel(w, h) : null;
   h.ziel = ziel?.id ?? -1;
   if (ziel) {
     const d = weite(h.x, h.z, ziel);

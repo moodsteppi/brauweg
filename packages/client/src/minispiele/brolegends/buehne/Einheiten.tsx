@@ -10,7 +10,7 @@ import { Color, type Group, type InstancedMesh, type Mesh, Object3D, Quaternion,
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as klonMitSkelett } from 'three/examples/jsm/utils/SkeletonUtils.js';
 
-import { E, type Einheit, type Held, PINGUIN, type Welt } from '../kern/welt';
+import { E, type Einheit, type Held, PINGUIN, type Welt, wirkStand } from '../kern/welt';
 import { TEAMFARBE } from '../zielhilfe';
 import { type Gang } from './Figuren';
 import { flughoehe } from './huepfer';
@@ -175,7 +175,10 @@ function Figur({ welt, sitz, ich }: { welt: WeltRef; sitz: number; ich: number }
     const gg = gang.current;
     if (h.bewegt && !rutscht) gg.phase += dt * SCHRITTTEMPO * (eilt ? 1.5 : 1);
     gg.schritt = h.bewegt && !rutscht ? Math.sin(gg.phase) : 0;
-    gg.hieb = h.schlag > 0 ? Math.sin((1 - h.schlag / 0.25) * Math.PI) : 0;
+    // Wirkzeit: Er holt aus — die Flosse geht langsam hoch, bis die Fähigkeit wirkt (dann schlägt sie durch).
+    const wirkt = wirkStand(h);
+    const holtAus = wirkt ? 0.25 + wirkt.anteil * 0.5 : 0;
+    gg.hieb = h.schlag > 0 ? Math.sin((1 - h.schlag / 0.25) * Math.PI) : holtAus;
     gg.eile = eilt;
     // Im Stand atmet er: ein leichtes Wippen, damit niemand wie eine Statue dasteht.
     gg.atem += dt * 2.6;
@@ -188,7 +191,9 @@ function Figur({ welt, sitz, ich }: { welt: WeltRef; sitz: number; ich: number }
     k.position.y = Math.abs(schritt) * 0.09 + (rutscht ? 0.25 : 0) + ruhe * 0.035;
     k.scale.y *= 1 + ruhe * 0.018;
     // Beim Ausholen lehnt er sich zurück; vom Engel aufgefangen liegt er auf dem Rücken.
-    k.rotation.x = h.engelUhr > 0 ? -1.45 : rutscht ? 1.35 : h.schlag > 0 ? -0.18 * (h.schlag / 0.25) : 0;
+    // Während der Wirkzeit lehnt er sich immer weiter zurück und reckt sich: Man sieht ihm an, dass etwas kommt.
+    k.rotation.x = h.engelUhr > 0 ? -1.45 : rutscht ? 1.35 : h.schlag > 0 ? -0.18 * (h.schlag / 0.25) : wirkt ? -0.08 - 0.2 * wirkt.anteil : 0;
+    if (wirkt && !rutscht) k.position.y += wirkt.anteil * 0.12 + Math.sin(jetzt * 38) * 0.012 * wirkt.anteil;
     // Der Eisblock nur, wenn er wirklich eingefroren ist (Frostschock); sonst kreisen Sterne um den Kopf (Zauber.tsx).
     if (eis.current) {
       eis.current.visible = h.betaeubt > 0 && h.gefroren > 0;
@@ -609,13 +614,21 @@ export function Bauten({ welt }: { welt: WeltRef }): React.JSX.Element {
 // Lebensbalken
 // ---------------------------------------------------------------------------
 
-const BALKEN_MAX = 110;
+const BALKEN_MAX = 116;
 const GRUEN = new Color('#3ddc84');
 const ROT = new Color('#ff5a4a');
 const GELB = new Color('#ffcf40');
+/** Wirkbalken der Gegner: Orange — „da kommt gleich etwas". Die eigenen tragen die Farbe der Fähigkeit. */
+const WIRKT_FEIND = new Color('#ff9a2e');
+const wirkFarbe = new Color();
+const WEISS = new Color('#ffffff');
 const rechts = new Vector3();
 
-/** Lebensbalken über allem, was Leben hat: grün die eigenen, rot die Gegner, gelb der Dschungel. */
+/**
+ * Lebensbalken über allem, was Leben hat: grün die eigenen, rot die Gegner, gelb der Dschungel. Holt ein Pinguin
+ * zu einer Fähigkeit aus (Wirkzeit), hängt darunter ein schmaler Balken, der sich füllt — dieselben zwei
+ * Zeichenaufrufe, nur zwei Flächen mehr.
+ */
 export function Balken({ welt, ich }: { welt: WeltRef; ich: number }): React.JSX.Element {
   const hinten = useRef<InstancedMesh>(null);
   const vorn = useRef<InstancedMesh>(null);
@@ -646,7 +659,27 @@ export function Balken({ welt, ich }: { welt: WeltRef; ich: number }): React.JSX
       n += 1;
     };
     // Der Balken hängt knapp über dem Kopf, beim Kaiserpinguin noch höher.
-    for (const h of w.helden) setze(h, 2.8, PINGUIN.hoehe * (h.kaiserUhr > 0 ? 1.35 : 1) + 0.9, 0.34, true);
+    for (const h of w.helden) {
+      const hoch = PINGUIN.hoehe * (h.kaiserUhr > 0 ? 1.35 : 1) + 0.9;
+      setze(h, 2.8, hoch, 0.34, true);
+      // Wirkbalken: füllt sich von links, solange er ausholt.
+      const wirkt = wirkStand(h);
+      if (!wirkt || n >= BALKEN_MAX || !zeige(w, h)) continue;
+      const breit = 2.8;
+      const dick = 0.26;
+      stelle.quaternion.copy(kamera.quaternion);
+      stelle.position.set(h.x, hoch - 0.48 + flughoehe(h.id, jetzt), h.z);
+      stelle.scale.set(breit + 0.12, dick + 0.1, 1);
+      stelle.updateMatrix();
+      a.setMatrixAt(n, stelle.matrix);
+      stelle.position.addScaledVector(rechts, -(breit * (1 - wirkt.anteil)) / 2);
+      stelle.position.y += 0.001;
+      stelle.scale.set(Math.max(0.001, breit * wirkt.anteil), dick, 1);
+      stelle.updateMatrix();
+      b.setMatrixAt(n, stelle.matrix);
+      b.setColorAt(n, h.team === ich % 2 ? wirkFarbe.set(wirkt.f.farbe).lerp(WEISS, 0.25) : WIRKT_FEIND);
+      n += 1;
+    }
     for (const t of w.tuerme) setze(t, 3, TURM_HOEHE + 0.8, 0.3, true);
     for (const x of w.nexus) setze(x, 4.2, 7.6, 0.36, true);
     for (const m of w.monster) setze(m, m.typ === 'drache' ? 3.6 : 2, m.typ === 'drache' ? 6 : m.typ === 'yeti' ? 4.2 : 2.3, 0.26, true);

@@ -49,6 +49,12 @@ export function Regeln(): React.JSX.Element {
       </li>
       <li>
         <span>
+          <Zeichen name="sanduhr" farbe="#ffe27a" />
+        </span>
+        <span>Fähigkeiten brauchen einen Moment: Erst holt dein Pinguin aus und steht dabei, dann wirkt es. Am Boden siehst du vorher, wo es trifft — deine Ansagen in der Farbe der Fähigkeit, die der Gegner in Rot. Läufst du aus der Fläche, trifft es dich nicht; betäubst du den Werfer, bricht sein Wurf ab. Schilde und Sprünge wirken sofort.</span>
+      </li>
+      <li>
+        <span>
           <Zeichen name="hoch" farbe="#ffe27a" />
         </span>
         <span>Vasallen und Monster geben Erfahrung und Münzen. Jede Stufe bringt einen Punkt; oben links ruft es, wenn einer frei ist. Für einen freien Platz gibt es drei Fähigkeiten aus verschiedenen Elementen zur Wahl — in der Übersicht, wann du willst. Gleiche Elemente verstärken sich — ab 2 ein Bonus, mit 3 und 4 die starken. Meisterstücke mit Element zählen wie eine Fähigkeit mit.</span>
