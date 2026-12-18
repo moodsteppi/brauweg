@@ -55,6 +55,7 @@ import { waehleAppleRueckweg } from '../src/http/anbieter-routen.js';
 import { PartyRuntime } from '../src/runtime/party.js';
 import { berlinToday } from '../src/birthday.js';
 import { statistikSchreiben } from '../src/statistik.js';
+import { auswertung } from '../src/herkunft.js';
 import type { Db } from '../src/db/types.js';
 import { createTestContext, createVerifiedAccount, schema as s, seedInvite } from './helpers.js';
 
@@ -839,6 +840,60 @@ test('Erstanmeldung: Namensvorschlag kommt mit, selbst gewaehlter Name gilt, ver
   );
   const zeilen = (namen as unknown as { rows?: { display_name: string }[] }).rows ?? (namen as unknown as { display_name: string }[]);
   assert.deepEqual(zeilen.map((z) => z.display_name), ['Herzdame', 'Kartenkoenigin']);
+});
+
+test('Erstanmeldung ueber einen Werbelink: Kennung am Konto, als Direktkonto gezaehlt — beim Wiederkommen nicht noch einmal', async (t) => {
+  const a = await app({ apple: true, google: true });
+  t.after(() => a.close());
+
+  // Der erste Schritt traegt keine Kennung: Hier entsteht noch kein Konto.
+  const erste = await a.server.inject({
+    method: 'POST',
+    url: '/api/auth/google',
+    payload: { credential: jwt(googleRumpf(await a.nonce())) },
+  });
+  assert.equal(erste.json().geburtstagNoetig, true);
+  const fertig = await a.server.inject({
+    method: 'POST',
+    url: '/api/auth/anbieter/abschliessen',
+    payload: { schein: erste.json().schein, birthday: ERWACHSEN, herkunft: 'bio-fb-1216-20' },
+  });
+  assert.equal(fertig.statusCode, 200, fertig.body);
+  assert.equal(fertig.json().neu, true);
+
+  const [konto] = await a.ctx.db
+    .select({ herkunft: s.account.herkunft })
+    .from(s.account)
+    .where(eq(s.account.id, fertig.json().accountId));
+  assert.equal(konto?.herkunft, 'bio-fb-1216-20');
+  const [summe] = await auswertung(a.ctx.db, { kennung: 'bio-fb-1216-20' });
+  assert.equal(summe?.direktkonten, 1);
+  assert.equal(summe?.gastkonten, 0);
+
+  // Dasselbe Google-Konto kommt wieder: kein neues Konto, nichts zu zaehlen.
+  const wieder = await a.server.inject({
+    method: 'POST',
+    url: '/api/auth/google',
+    payload: { credential: jwt(googleRumpf(await a.nonce())), herkunft: 'bio-fb-1216-20' },
+  });
+  assert.equal(wieder.statusCode, 200, wieder.body);
+  assert.equal(wieder.json().neu, false);
+  const [danach] = await auswertung(a.ctx.db, { kennung: 'bio-fb-1216-20' });
+  assert.equal(danach?.direktkonten, 1);
+
+  // Apple ohne Kennung: Konto entsteht, Summe bleibt.
+  const apfel = await a.server.inject({
+    method: 'POST',
+    url: '/api/auth/apple',
+    payload: { idToken: jwt(appleRumpf(await a.nonce())), vorname: 'Anna' },
+  });
+  const apfelFertig = await a.server.inject({
+    method: 'POST',
+    url: '/api/auth/anbieter/abschliessen',
+    payload: { schein: apfel.json().schein, birthday: ERWACHSEN, herkunft: 'nicht gültig!' },
+  });
+  assert.equal(apfelFertig.statusCode, 200, apfelFertig.body);
+  assert.equal((await auswertung(a.ctx.db)).length, 1, 'nur die eine gueltige Kennung');
 });
 
 test('mit Client-ID: Konfiguration, Anmeldung per Cookie, Wiederholung abgewiesen', async (t) => {
