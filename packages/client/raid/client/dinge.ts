@@ -200,12 +200,14 @@ export function modellFuer(art: Art): THREE.Object3D {
       // Jetzt: Rahmen als Umriss mit Oberbrücke und Stoßboden, Trommel breiter als der Rahmen mit sechs Rillen,
       // 11-cm-Lauf mit Unterlauf-Schiene, Hahn mit Sporn nach hinten, geschwungener Holzgriff („Vogelkopf“)
       const ty = 0.042, tz = 0.028;                                  // Trommelmitte
-      const trommel = zyl(0.026, 0.044, M.stahl, 0, ty, tz); trommel.rotation.x = Math.PI / 2;
+      // Trommel samt Kammern und Rillen als eigene Gruppe (Drehpunkt = Trommelmitte, Achse z): dreht sich je Schuss um 60° (19.12. Abend)
+      const dreh = new THREE.Group(); dreh.position.set(0, ty, tz); dreh.userData.trommel = true;
+      const trommel = zyl(0.026, 0.044, M.stahl, 0, 0, 0); trommel.rotation.x = Math.PI / 2; dreh.add(trommel);
       g.add(
         // Rahmen: hinten Stoßboden bis unter den Hahn, oben Brücke über der Trommel, unten bis vor den Bügel
         profil([-0.012, 0.004, 0.004, 0.056, 0.062, 0.062, 0.05, 0.004, -0.004, -0.026, -0.03, -0.022],
                [0.004, 0.004, 0.012, 0.012, 0.02, 0.07, 0.074, 0.074, 0.07, 0.07, 0.05, 0.016], 0.02, M.stahl),
-        trommel,
+        dreh,
         rohr(0.0095, 0.0095, 0.11, M.stahl, 0, 0.056, 0.115),       // Lauf
         box(0.014, 0.018, 0.105, M.stahl, 0, 0.042, 0.115),         // Unterlauf-Schiene (Ausstoßerstange darin)
         box(0.008, 0.008, 0.11, M.stahl, 0, 0.068, 0.115),          // Laufschiene oben
@@ -219,8 +221,8 @@ export function modellFuer(art: Art): THREE.Object3D {
       );
       for (let k = 0; k < 6; k++) {
         const a = (k / 6) * Math.PI * 2, b = a + Math.PI / 6;
-        const c = zyl(0.0055, 0.045, M.dunkel, Math.sin(a) * 0.016, ty + Math.cos(a) * 0.016, tz); c.rotation.x = Math.PI / 2; g.add(c); // Kammern
-        const r = box(0.006, 0.006, 0.03, M.dunkel, Math.sin(b) * 0.024, ty + Math.cos(b) * 0.024, tz); r.rotation.z = -b; g.add(r);   // Rillen außen
+        const c = zyl(0.0055, 0.045, M.dunkel, Math.sin(a) * 0.016, Math.cos(a) * 0.016, 0); c.rotation.x = Math.PI / 2; dreh.add(c); // Kammern
+        const r = box(0.006, 0.006, 0.03, M.dunkel, Math.sin(b) * 0.024, Math.cos(b) * 0.024, 0); r.rotation.z = -b; dreh.add(r);   // Rillen außen
       }
       // Griff: Umriss in der Ebene, nach hinten geschwungen, unten gerundet (Vogelkopf), Holz mit Fase
       g.add(profil([-0.004, -0.03, -0.038, -0.046, -0.05, -0.044, -0.03, -0.012, -0.006, -0.006, 0.002],
@@ -401,16 +403,32 @@ function backen(art: Art): { geo: THREE.BufferGeometry; mat: THREE.Material }[] 
 /** Waffe für die Hand: je Material ein Mesh (Draw Calls je Figur ~4 statt ~15 Einzelteile), Ursprung am Griff */
 export function waffeGebacken(art: Art, mass: number): THREE.Object3D {
   const m = modellFuer(art); m.scale.setScalar(mass); m.updateMatrixWorld(true);
-  const jeMat = new Map<THREE.Material, THREE.BufferGeometry[]>();
-  m.traverse((o) => {
-    if (!(o instanceof THREE.Mesh)) return;
-    let g = (o.geometry as THREE.BufferGeometry).clone().applyMatrix4(o.matrixWorld);
-    if (g.index) g = g.toNonIndexed(); g.clearGroups();
-    const mat = o.material as THREE.Material;
-    (jeMat.get(mat) ?? (jeMat.set(mat, []), jeMat.get(mat)!)).push(g);
-  });
+  // bewegliche Teile (userData.trommel) werden für sich gebacken und bleiben drehbar: Untergruppe am Drehpunkt, Maß wie das Ganze
+  const backen = (wurzel: THREE.Object3D, bezug: THREE.Matrix4, ziel: THREE.Group, ohne?: THREE.Object3D) => {
+    const jeMat = new Map<THREE.Material, THREE.BufferGeometry[]>();
+    const lauf = (o: THREE.Object3D) => {
+      if (o === ohne) return;
+      if (o instanceof THREE.Mesh) {
+        let g = (o.geometry as THREE.BufferGeometry).clone().applyMatrix4(bezug.clone().multiply(o.matrixWorld));
+        if (g.index) g = g.toNonIndexed(); g.clearGroups();
+        const mat = o.material as THREE.Material;
+        (jeMat.get(mat) ?? (jeMat.set(mat, []), jeMat.get(mat)!)).push(g);
+      }
+      for (const k of o.children) lauf(k);
+    };
+    lauf(wurzel);
+    for (const [mat, gs] of jeMat) { const me = new THREE.Mesh(gs.length === 1 ? gs[0] : mergeGeometries(gs)!, mat); me.castShadow = true; ziel.add(me); }
+  };
+  let beweglich: THREE.Object3D | undefined; m.traverse((o) => { if (o.userData.trommel) beweglich = o; });
   const grp = new THREE.Group();
-  for (const [mat, gs] of jeMat) { const me = new THREE.Mesh(gs.length === 1 ? gs[0] : mergeGeometries(gs)!, mat); me.castShadow = true; grp.add(me); }
+  backen(m, new THREE.Matrix4(), grp, beweglich);
+  if (beweglich) {
+    const sub = new THREE.Group(); sub.userData.trommel = true;
+    const pos = new THREE.Vector3().setFromMatrixPosition(beweglich.matrixWorld); sub.position.copy(pos); sub.scale.setScalar(mass);
+    // Geometrie im eigenen Raum des Teils (ohne Maß), das Maß trägt die Untergruppe
+    backen(beweglich, beweglich.matrixWorld.clone().invert(), sub);
+    grp.add(sub); grp.userData.trommel = sub;
+  }
   return grp;
 }
 
@@ -429,6 +447,11 @@ export const WAFFEN_TRIPO: Partial<Record<Art, WaffeTripo>> = {
   gewehr: { datei: 'waffe_gewehr', laenge: 1.16, drehung: [0, Math.PI, 0], griff: [0.5, 0.43, 0.39] },
   // Buschmachete (12.12., ~45 Credits): 0,64 m wie die gebaute, Griff am hinteren Ende (Wischspur figur.ts 0,3–0,92 m an der Klinge)
   machete: { datei: 'waffe_machete', laenge: 0.64, drehung: [0, 0, 0], griff: [0.5, 0.5, 0.14], achse: true },
+  // 19.12. Abend (Robin: BR – „an den verschiedenen Waffen nochmal sehr arbeiten“): MP und Sturmgewehr waren als einzige noch Kästen
+  // neben den Tripo-Waffen. Je ~45 Credits wie am 12.12. (HD v3.1, Textur standard, PBR). Länge/Griffpunkt von den gebauten gemessen
+  // (MP 0,64 m, Griff bei 44 % der Länge; Sturm 1,15 m, Griff bei 36,5 %)
+  mp: { datei: 'waffe_mp', laenge: 0.64, drehung: [0, 0, 0], griff: [0.5, 0.62, 0.44] },
+  sturm: { datei: 'waffe_sturm', laenge: 1.15, drehung: [0, 0, 0], griff: [0.5, 0.6, 0.365] },
 };
 const wLader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 /** Drehung, die die Hauptachsen der Modellpunkte auf z (längste) und y (zweite) legt; das dickere Ende der Längsachse zeigt nach −z */
