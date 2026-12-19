@@ -186,6 +186,12 @@ Jetzt in allen Zuständen höchstens 0,3 m Abweichung. Wer dieselben Clips ander
   - Karte: `rundebild.abwuerfe`. Banner und Klang: `klang.abwurfAn`/`abwurfLandet`.
 - **BR-Schritt:** In `royale-kern` passt der Abwurf zum Sturmkreis. Den Platz innerhalb des nächsten Kreises wählen und die Ankündigung an die Kreisphasen hängen. Das Client-Modul kann unverändert mit.
 
+- **Nachtrag 19.12. Nacht:**
+  - **Flugzeug:** Ein Transportflugzeug (Tripo, `modelle/flugzeug.glb`, 125 KB) überfliegt den Platz mit 70 m/s. Die Truhe erscheint, wenn es darüber ist. Mit Überflugklang (`klang.flugzeug`) und drehenden Propellerscheiben.
+  - **Landeplatz** nahe dem Kern (380 m um die Mitte der letzten sauberen Zelle).
+  - **Bots:** Bewaffnete Bots holen Abwürfe aus 450 m, unbewaffnete aus 250 m (Messung `abwurfbots.ts`: 6 von 9 geöffnet statt 0 von 6).
+  - **Korrekturen:** NaN bei Fallende behoben; der Rauch blendet nahe der Kamera aus.
+
 ## 16. Waffendichte: Truhen mit Waffe (19.12. Nacht)
 
 - **Vorher:** Messung `werkzeug/proben/waffenbestand.ts` (24 Bots, ganze Karte): nur 77 Fernwaffen in 6.764 Kisten, fast alle in Munitionskisten. Nach 3 min hatten 5 von 22 Bots eine Fernwaffe.
@@ -197,3 +203,10 @@ Jetzt in allen Zuständen höchstens 0,3 m Abweichung. Wer dieselben Clips ander
 - **Bots:** Ohne Fernwaffe laufen sie jetzt auch freie Truhen an, nicht nur Munitionskisten.
 - **Für Tom:** Im royale-kern die Truhen-Beute genauso garantieren (Fortnite-Prinzip: Truhe = Waffe).
 - **Offen:** Mit fast allen bewaffnet leben nach 8 min noch 23 von 24. Die Zombies müssen dafür später härter werden, oder die Zone muss schneller drücken.
+- Munition (Messung `waffenbestand.ts`): Bewaffnete Bots haben über die ganze Runde im Median 32–51 Schuss, nur 1–4 liegen unter einem Magazin.
+- **Gegenzug Zombies** (Messung `rundenausgang.ts`): Mit Truhenwaffen starben nur noch 2–4 Bots je Runde durch Zombies statt 9–12.
+  - Härtekurve der Nachrücker jetzt 0,3/0,7/1,0/1,4/1,8 je Phase (`Raum.haerteKurve`).
+  - Grundanteile: Schlurfer 0,6, Axt 0,13, Koloss 0,045, Polizist 0,06.
+  - Ergebnis: 3–6 je Runde.
+  - Für Tom: Im BR genauso mitziehen, wenn die Truhen Waffen garantieren.
+- **Abwurf am Geschehen:** Er landet 120–280 m neben einem zufälligen Lebenden (Menschen zu 70 %). Ein neuer Abwurf lenkt Bots um. 7 von 9 werden geöffnet.

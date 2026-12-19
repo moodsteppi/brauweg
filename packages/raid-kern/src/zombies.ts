@@ -27,21 +27,23 @@ export const STURM_LAUERN = 0.75, STURM_TEMPO = 7.5, STURM_SCHADEN = 35;
 export interface ZombieArt { name: string; anteil: number; leben: number; tempo: number; schaden: number; weite: number; pause: number; ausholen: number; groesse: number; radius: number; stossFest: number; stoss: number;
   /** Schutzweste: Faktor für Kugeln in den Körper (Kopf, Explosion, Feuer, Nahkampf voll) */
   panzer?: number }
+// 19.12. Nacht (Truhen mit Waffe, fast alle bewaffnet – Messung rundenausgang.ts): Anteile zu den starken Arten verschoben –
+// Schlurfer 0,68 → 0,6, Axt 0,1 → 0,13, Koloss 0,03 → 0,045, Polizist 0,03 → 0,06
 export const ZOMBIE_ARTEN: readonly ZombieArt[] = [
-  { name: 'schlurfer', anteil: 0.68, leben: 60, tempo: 1, schaden: SCHADEN, weite: ANGRIFF_WEITE, pause: ANGRIFF_PAUSE, ausholen: AUSHOLEN, groesse: 1, radius: RADIUS, stossFest: 0, stoss: 0 },
+  { name: 'schlurfer', anteil: 0.6, leben: 60, tempo: 1, schaden: SCHADEN, weite: ANGRIFF_WEITE, pause: ANGRIFF_PAUSE, ausholen: AUSHOLEN, groesse: 1, radius: RADIUS, stossFest: 0, stoss: 0 },
   // Läufer: rennt los, sobald er etwas sieht, hält aber wenig aus
   { name: 'laeufer', anteil: 0.12, leben: 40, tempo: 1.32, schaden: 8, weite: 1.3, pause: 1.0, ausholen: 0.5, groesse: 0.96, radius: 0.34, stossFest: 0, stoss: 0 },
   // Axtmann: langsamer, holt weit aus, trifft hart und von weiter weg
-  { name: 'axt', anteil: 0.1, leben: 95, tempo: 0.9, schaden: 22, weite: 1.65, pause: 1.7, ausholen: 0.85, groesse: 1.04, radius: 0.38, stossFest: 0.3, stoss: 0.4 },
+  { name: 'axt', anteil: 0.13, leben: 95, tempo: 0.9, schaden: 22, weite: 1.65, pause: 1.7, ausholen: 0.85, groesse: 1.04, radius: 0.38, stossFest: 0.3, stoss: 0.4 },
   // Koloss: selten, ~2,5 m, steckt sehr viel ein, kaum Rückstoß, sein Schlag wirft die Figur zurück
-  { name: 'koloss', anteil: 0.03, leben: 450, tempo: 0.78, schaden: 30, weite: 1.85, pause: 2.0, ausholen: 1.0, groesse: 1.4, radius: 0.55, stossFest: 0.85, stoss: 1.6 },
+  { name: 'koloss', anteil: 0.045, leben: 450, tempo: 0.78, schaden: 30, weite: 1.85, pause: 2.0, ausholen: 1.0, groesse: 1.4, radius: 0.55, stossFest: 0.85, stoss: 1.6 },
   // Schreier (13.12.): schwach, schreit einmal, wenn er jemanden entdeckt – Zombies im Umkreis von SCHREI_WEITE kommen nachsehen
   { name: 'schreier', anteil: 0.04, leben: 45, tempo: 0.95, schaden: 8, weite: ANGRIFF_WEITE, pause: ANGRIFF_PAUSE, ausholen: AUSHOLEN, groesse: 0.98, radius: RADIUS, stossFest: 0, stoss: 0 },
   // Bläher (13.12.): aufgedunsen und langsam, platzt beim Tod – Schaden im Umkreis PLATZ_R für Zombies und Spieler (auch Kette)
   { name: 'blaeher', anteil: 0.03, leben: 110, tempo: 0.8, schaden: 12, weite: ANGRIFF_WEITE, pause: 1.5, ausholen: 0.7, groesse: 1.06, radius: 0.5, stossFest: 0.45, stoss: 0 },
   // Polizist (19.12. Abend, Robin: stärkere Zombies, mit allen Waffen eingerechnet): Schutzweste – Körpertreffer nur 30 %, der Kopf
   // zählt voll (×2). Belohnt Zielen und Jagdgewehr/Revolver, Granate und Molotow wirken voll. Lässt Munition fallen, manchmal eine Dienstwaffe.
-  { name: 'polizist', anteil: 0.03, leben: 110, tempo: 0.95, schaden: 14, weite: ANGRIFF_WEITE, pause: ANGRIFF_PAUSE, ausholen: AUSHOLEN, groesse: 1.03, radius: 0.4, stossFest: 0.4, stoss: 0.2, panzer: 0.3 },
+  { name: 'polizist', anteil: 0.06, leben: 110, tempo: 0.95, schaden: 14, weite: ANGRIFF_WEITE, pause: ANGRIFF_PAUSE, ausholen: AUSHOLEN, groesse: 1.03, radius: 0.4, stossFest: 0.4, stoss: 0.2, panzer: 0.3 },
   // Riese (19.12. Abend, Robin: BR-Gefühl, stärkere Zombies): Boss, genau einer je Runde am Bahnhofsplatz, erscheint nie zufällig.
   // ~3,3 m, Ansturm wie der Koloss, dazu Stampfen (Schockwelle im Umkreis STAMPF_R, angekündigt), unter halbem Leben wütend
   // (schneller, stampft öfter). Bleibt an der Leine um seinen Platz. Lässt legendäre Beute fallen.
