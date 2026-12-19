@@ -25,6 +25,7 @@ const TRUHE_DREH = Math.PI, TRUHE_FUGE = 0.62, TRUHE_HOCH = 1.42;
 const KISTEN_MODELLE: { sorte: number; datei: string; dreh: number; fuge: number; hoch: number }[] = [
   { sorte: 2, datei: 'modelle/truhe.glb', dreh: TRUHE_DREH, fuge: TRUHE_FUGE, hoch: TRUHE_HOCH },
   { sorte: 1, datei: 'modelle/munitionskiste.glb', dreh: MUNI_DREH, fuge: MUNI_FUGE, hoch: MUNI_HOCH },
+  { sorte: 0, datei: 'modelle/lattenkiste.glb', dreh: 0, fuge: 0.8, hoch: 1.25 }, // Modell 1,0 × 0,64 × 0,69 – kaum gestreckt
 ];
 
 /** Tripo-Truhe in Kasten und Deckel teilen: Dreiecke über der Fuge → Deckel (Ursprung am hinteren Scharnier wie deckel()),
