@@ -344,7 +344,13 @@ export const kisteKlein = (n: number) => (n & 1) === 1;
 export const kisteSorte = (n: number) => (n >> 1) & 3;
 export const kisteDrehung = (n: number) => ((n >> 3) & 15) * (Math.PI / 8);
 /** Höhe des Kastens (ohne Deckel) – Inhalt liegt nach dem Öffnen darin */
-export const kisteHoehe = (n: number) => (kisteSorte(n) === 3 ? 2.0 : kisteKlein(n) ? 0.3 : 0.52); // Spind: Inhalt ×0,45 = Mittelboden
+// 19.12. Abend: Munitionskiste (Sorte 1) flach wie echte Munitionskisten (eigenes Modell 1,0 × 0,5 × 0,28) – 0,28 statt 0,52
+export const kisteHoehe = (n: number) => {
+  const s = kisteSorte(n);
+  if (s === 3) return 2.0; // Spind: Inhalt ×0,45 = Mittelboden
+  const h = s === 1 ? 0.28 : 0.52;
+  return kisteKlein(n) ? (s === 1 ? h * 0.6 : 0.3) : h;
+};
 
 /** Lose Beute zu Kisten bündeln: je Kiste 1–4 Dinge, die nah beieinander liegen (gleiches Stockwerk); der Impfstoff-Koffer bleibt
  *  sichtbar liegen. drinnen(d): Kiste klein (auf Möbeln). Gibt die Kisten (Ding mit art 'kiste') samt Inhalt zurück. */
