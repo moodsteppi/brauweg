@@ -149,6 +149,22 @@ export class Raum {
       this.waechter++; this.bewacht.add(kiste.id); kiste.n |= 128; // Bit 7: bewacht (Client glimmt sie stärker)
       inhalt.push({ id: 0, art: lohn[Math.floor(wz() * lohn.length)], n: 1, x: kiste.x, y: kiste.y, z: kiste.z }); // Lohn: eine Waffe dazu
     }
+    // 19.12. Nacht (Robin: „Spieler sollen alle Waffen haben“; Messung waffenbestand.ts: 77 Fernwaffen in 6.764 Kisten, nach 3 min
+    // 5 von 22 Bots bewaffnet): wie im BR hat fast jede Truhe eine Fernwaffe samt passender Munition, ein Teil der Spinde auch.
+    // Eigener Zufall – die Raumfolge bleibt für Proben und Tests gleich.
+    let tsaat = 2012;
+    const tz = () => ((tsaat = (tsaat * 16807) % 2147483647) / 2147483647);
+    const TRUHEN_WAFFEN: [Art, number][] = [['pistole', 30], ['schrot', 20], ['mp', 18], ['revolver', 12], ['gewehr', 10], ['sturm', 10]];
+    const summe = TRUHEN_WAFFEN.reduce((s, [, g]) => s + g, 0);
+    for (const { kiste, inhalt } of kisten) {
+      const s = kisteSorte(kiste.n);
+      if ((s !== 2 && s !== 3) || inhalt.some((d) => DINGE[d.art].typ === 'fern') || tz() > (s === 2 ? 0.75 : 0.3)) continue;
+      let r = tz() * summe, art: Art = 'pistole';
+      for (const [a, g] of TRUHEN_WAFFEN) { r -= g; if (r < 0) { art = a; break; } }
+      const muni = DINGE[art].waffe!.muni!;
+      inhalt.push({ id: 0, art, n: 1, x: kiste.x, y: kiste.y, z: kiste.z }, { id: 0, art: muni, n: muni === 'muni_s' ? 12 : muni === 'muni_g' ? 20 : 24, x: kiste.x, y: kiste.y, z: kiste.z });
+      this.truhenWaffen++;
+    }
     // 19.12. Abend (Robin: BR-Gefühl, starke Zombies): ein Riese als Boss auf dem Bahnhofsplatz – erster freie Platz der Liste
     // (nicht im Haus, Wand frei), gesetzt aus einem dösenden Zombie. Ohne Häuser (Tests mit Testwelt) nur, wenn der Platz frei ist.
     for (const [x, y] of [[-700, 893], [-706, 884], [-692, 900], [-712, 896]] as const) {
@@ -964,7 +980,7 @@ export class Raum {
         // Liste der freien Waffenkisten draußen, alle 5 s neu (vorher je Bot und Sekunde über alle ~7.000 Dinge: +0,09 ms je Takt)
         if (!this.waffenKisten || this.tick >= this.waffenKistenAb) {
           this.waffenKistenAb = this.tick + TAKT * 5;
-          this.waffenKisten = [...this.dinge.values()].filter((k) => k.art === 'kiste' && kisteSorte(k.n) === 1 && !kisteKlein(k.n) && !this.bewacht.has(k.id));
+          this.waffenKisten = [...this.dinge.values()].filter((k) => k.art === 'kiste' && (kisteSorte(k.n) === 1 || kisteSorte(k.n) === 2) && !kisteKlein(k.n) && !this.bewacht.has(k.id)); // Truhen haben seit 19.12. Nacht meist eine Waffe
         }
         for (const k of this.waffenKisten) {
           if (k.art !== 'kiste' || !this.dinge.has(k.id) || t.wacheAus?.has(k.id)) continue;
@@ -1517,6 +1533,8 @@ export class Raum {
   riese: { x: number; y: number } | null = null;
   /** Kisten mit Wächter: Inhalt hat eine Extra-Waffe, Waffen mindestens „Selten“ */
   private bewacht = new Set<number>();
+  /** Anzahl der Truhen/Spinde, denen beim Aufbau eine Fernwaffe beigelegt wurde (Messung) */
+  truhenWaffen = 0;
   /** gelandete Versorgungsabwürfe (Kisten-Ids): Bots kommen aus 450 m (bewaffnet) bzw. 250 m (ohne Fernwaffe) – Messung abwurfbots.ts */
   private abwurfKisten = new Set<number>();
   private wuerfe: { id: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; von: number; boden: number; molotow: boolean }[] = [];

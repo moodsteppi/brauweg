@@ -185,3 +185,15 @@ Jetzt in allen Zuständen höchstens 0,3 m Abweichung. Wer dieselben Clips ander
   - Rauchzeichen aus Sprites, bis die Truhe offen ist.
   - Karte: `rundebild.abwuerfe`. Banner und Klang: `klang.abwurfAn`/`abwurfLandet`.
 - **BR-Schritt:** In `royale-kern` passt der Abwurf zum Sturmkreis. Den Platz innerhalb des nächsten Kreises wählen und die Ankündigung an die Kreisphasen hängen. Das Client-Modul kann unverändert mit.
+
+## 16. Waffendichte: Truhen mit Waffe (19.12. Nacht)
+
+- **Vorher:** Messung `werkzeug/proben/waffenbestand.ts` (24 Bots, ganze Karte): nur 77 Fernwaffen in 6.764 Kisten, fast alle in Munitionskisten. Nach 3 min hatten 5 von 22 Bots eine Fernwaffe.
+- **Jetzt:** Robins Wunsch „Spieler sollen alle Waffen haben“. Wie im BR bekommt eine Truhe zu 75 % eine Fernwaffe samt passender Munition, ein Spind zu 30 %.
+  - Gewichte: Pistole 30, Schrot 20, MP 18, Revolver 12, Jagdgewehr 10, Sturmgewehr 10.
+  - Die Seltenheit würfelt wie immer beim Öffnen.
+  - Eigener Zufall, die Raumfolge bleibt.
+- **Ergebnis:** 1.024 Fernwaffen. Nach 1 min sind 10, nach 2 min 17, nach 3 min 19 und nach 5 min 23 von 24 Bots bewaffnet.
+- **Bots:** Ohne Fernwaffe laufen sie jetzt auch freie Truhen an, nicht nur Munitionskisten.
+- **Für Tom:** Im royale-kern die Truhen-Beute genauso garantieren (Fortnite-Prinzip: Truhe = Waffe).
+- **Offen:** Mit fast allen bewaffnet leben nach 8 min noch 23 von 24. Die Zombies müssen dafür später härter werden, oder die Zone muss schneller drücken.
