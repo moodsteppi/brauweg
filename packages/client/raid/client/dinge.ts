@@ -537,7 +537,9 @@ export class Dinge {
   /** Kisten-Öffnungen der letzten Sekunde (kisten.ts): Dinge, die dort auftauchen, steigen aus dem Kasten */
   kistenOffen: { x: number; y: number; z: number; t: number }[] = [];
   /** Lichtsäulen (19.12.): offener Zylinder, additiv, steigt 0,15 s hoch und verblasst in 2,2 s */
-  private saeulen: { m: THREE.Mesh; t: number; stufe: number; x: number; y: number }[] = [];
+  private saeulen: { m: THREE.Mesh; t: number; stufe: number; x: number; y: number; max: number }[] = [];
+  /** 19.12. Nacht: Deckenhöhe über (x, y, z) – drinnen endet die Säule an der Decke (haupt.ts setzt das) */
+  decke?: (x: number, y: number, z: number) => number;
   /** 19.12. Nacht: unten (bis ~1,7 m bei 7 m Höhe) schwach – sonst überstrahlt die Säule den aufspringenden Deckel */
   private saeuleGeo = (() => {
     const g = new THREE.CylinderGeometry(0.32, 0.42, 1, 20, 28, true).translate(0, 0.5, 0), p = g.getAttribute('position'), f = new Float32Array(p.count * 3);
@@ -574,7 +576,7 @@ export class Dinge {
     if (da) { if (stufe > da.stufe) { da.stufe = stufe; (da.m.material as THREE.MeshBasicMaterial).color.setHex(STUFEN[stufe].farbe); } return; }
     const m = new THREE.Mesh(this.saeuleGeo, new THREE.MeshBasicMaterial({ color: STUFEN[stufe].farbe, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexColors: true }));
     m.position.set(x, z, -y); m.frustumCulled = false; this.gruppe.add(m);
-    this.saeulen.push({ m, t: this.zeit + 0.28, stufe, x, y }); // erst wenn der Deckel aufschnappt
+    this.saeulen.push({ m, t: this.zeit + 0.28, stufe, x, y, max: Math.max(0.8, Math.min(7, (this.decke?.(x, y, z) ?? Infinity) - z - 0.05)) }); // erst wenn der Deckel aufschnappt
     // Funken: 26 (Legendär 40) aus der Kistenöffnung, nach oben und außen, jeder etwas heller als die Stufenfarbe
     const c = this.funkenFarbe.setHex(STUFEN[stufe].farbe), n = stufe >= 4 ? 40 : 26;
     for (let i = 0; i < n && this.funken.length < 120; i++) {
@@ -708,7 +710,7 @@ export class Dinge {
       if (a > 2.2) { this.gruppe.remove(s.m); (s.m.material as THREE.Material).dispose(); this.saeulen.splice(i, 1); continue; }
       if (a < 0) { s.m.visible = false; continue; }
       s.m.visible = true;
-      const hoch = 7 * Math.min(1, a / 0.15);
+      const hoch = s.max * Math.min(1, a / 0.15);
       s.m.scale.set(1, hoch, 1);
       (s.m.material as THREE.MeshBasicMaterial).opacity = 0.55 * Math.min(1, a / 0.1) * (1 - Math.max(0, a - 0.8) / 1.4);
     }
