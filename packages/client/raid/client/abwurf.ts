@@ -3,15 +3,20 @@
 // aus 90 m herab (Server: Ereignis 'abwurf' mit Fallzeit), pendelt leicht, landet mit Staub; der Schirm sackt zur Seite weg und
 // verblasst. Danach steigt rotes Rauchzeichen auf, bis die Truhe offen ist (höchstens 120 s). Die Truhe selbst zeichnet kisten.ts.
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { kisteDrehung } from '../../../raid-kern/src/kampf.ts';
 
 const HOCH = 90, SCHIRM_R = 3.2, LEINE = 4.2;
+/** Transportflugzeug (Tripo, 19.12. Nacht): Spannweite/Länge ~30 m, fliegt 70 m/s knapp über der Abwurfhöhe; Nase im Modell zeigt nach FLUG_NASE */
+const FLUG_GROSS = 30, FLUG_TEMPO = 70, FLUG_HOCH = HOCH + 8, FLUG_NASE = Math.PI;
 
 interface Fall {
   x: number; y: number; z: number; dauer: number; t: number; dreh: number;
   gruppe: THREE.Group; schirm: THREE.Mesh; leinen: THREE.LineSegments; kiste: THREE.Group;
   gelandet: boolean; weg: number;
 }
+interface Flug { obj: THREE.Object3D; t: number; x: number; y: number; z: number; dx: number; dy: number }
 interface Rauch { x: number; y: number; z: number; t: number; uhr: number }
 interface Puff { s: THREE.Sprite; t: number; vx: number; vy: number; dauer: number; gross: number }
 
@@ -29,6 +34,8 @@ export class Abwurf {
   private faelle: Fall[] = [];
   private rauche: Rauch[] = [];
   private puffs: Puff[] = [];
+  private fluege: Flug[] = [];
+  private flugzeug?: THREE.Object3D;
   private schirmGeo: THREE.BufferGeometry;
   private schirmMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide, transparent: true });
   private leineMat = new THREE.LineBasicMaterial({ color: 0x2a2a2a, transparent: true });
@@ -54,6 +61,14 @@ export class Abwurf {
     g.scale(1, 0.75, 1); g.translate(0, -SCHIRM_R * 0.75 * Math.cos(Math.PI * 0.36), 0); // Rand auf y = 0
     g.computeVertexNormals();
     this.schirmGeo = g;
+    new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('modelle/flugzeug.glb').then((m) => {
+      const b = new THREE.Box3().setFromObject(m.scene), s = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3());
+      const k = FLUG_GROSS / Math.max(s.x, s.z), huelle = new THREE.Group();
+      m.scene.position.set(-c.x, -c.y, -c.z); m.scene.rotation.set(0, 0, 0);
+      const innen = new THREE.Group(); innen.add(m.scene); innen.scale.setScalar(k); innen.rotation.y = FLUG_NASE;
+      m.scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = false; });
+      huelle.add(innen); this.flugzeug = huelle;
+    }).catch(() => { /* ohne Flugzeug: Truhe fällt einfach vom Himmel */ });
     this.puffMat = new THREE.SpriteMaterial({ map: wolkenBild(), color: 0xe8503a, transparent: true, depthWrite: false, opacity: 0.6 });
   }
 
@@ -85,6 +100,13 @@ export class Abwurf {
     gruppe.position.set(x, z + HOCH, -y);
     this.gruppe.add(gruppe);
     this.faelle.push({ x, y, z, dauer: Math.max(1, dauer), t: 0, dreh, gruppe, schirm, leinen, kiste, gelandet: false, weg: 0 });
+    // Flugzeug: kommt aus Richtung dreh, ist nach 0,8 s über dem Platz (dann geht der Schirm auf), fliegt 14 s weiter
+    if (this.flugzeug) {
+      const w = (dreh / 16) * Math.PI * 2, dx = Math.sin(w), dy = Math.cos(w), obj = this.flugzeug.clone();
+      obj.rotation.y = Math.atan2(dx, -dy) + Math.PI; // Modell-+z entlang der Flugrichtung (Datenkoordinaten: y Nord = −z)
+      this.gruppe.add(obj);
+      this.fluege.push({ obj, t: 0, x, y, z: z + FLUG_HOCH, dx, dy });
+    }
   }
 
   /** Punkte für die Karte: noch fallende Abwürfe */
@@ -99,6 +121,9 @@ export class Abwurf {
         // fast gleichmäßig, die letzten 15 % etwas gebremst
         const h = HOCH * (u < 0.85 ? 1 - u * (0.93 / 0.85) : 0.07 * (1 - (u - 0.85) / 0.15) ** 1.4);
         const pendel = Math.sin(f.t * 1.25) * 0.11 * (1 - u * 0.6);
+        f.gruppe.visible = f.t >= 0.8 || this.fluege.length === 0; // erst wenn das Flugzeug über dem Platz ist
+        // Schirm geht in der ersten Sekunde auf
+        const auf = Math.min(1, 0.12 + f.t / 1.1); f.schirm.scale.set(auf, 0.4 + 0.6 * auf, auf);
         f.gruppe.position.set(f.x + Math.sin(f.t * 0.6) * 0.8 * (1 - u), f.z + h, -f.y);
         f.gruppe.rotation.set(pendel * 0.5, f.t * 0.12, pendel);
         if (u >= 1) {
@@ -121,6 +146,14 @@ export class Abwurf {
           this.faelle.splice(i, 1);
         }
       }
+    }
+    for (let i = this.fluege.length - 1; i >= 0; i--) {
+      const fl = this.fluege[i];
+      fl.t += dt;
+      const s = -0.8 * FLUG_TEMPO + fl.t * FLUG_TEMPO;
+      fl.obj.position.set(fl.x + fl.dx * s, fl.z + Math.sin(fl.t * 0.9) * 0.6, -(fl.y + fl.dy * s));
+      fl.obj.rotation.z = Math.sin(fl.t * 0.7) * 0.04;
+      if (fl.t > 16) { this.gruppe.remove(fl.obj); this.fluege.splice(i, 1); }
     }
     // Rauchzeichen: alle 0,16 s ein Puff, bis die Truhe offen ist (oder 120 s)
     for (let i = this.rauche.length - 1; i >= 0; i--) {
