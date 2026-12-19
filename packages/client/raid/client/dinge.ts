@@ -538,7 +538,12 @@ export class Dinge {
   kistenOffen: { x: number; y: number; z: number; t: number }[] = [];
   /** Lichtsäulen (19.12.): offener Zylinder, additiv, steigt 0,15 s hoch und verblasst in 2,2 s */
   private saeulen: { m: THREE.Mesh; t: number; stufe: number; x: number; y: number }[] = [];
-  private saeuleGeo = new THREE.CylinderGeometry(0.32, 0.42, 1, 20, 1, true).translate(0, 0.5, 0);
+  /** 19.12. Nacht: unten (bis ~1,7 m bei 7 m Höhe) schwach – sonst überstrahlt die Säule den aufspringenden Deckel */
+  private saeuleGeo = (() => {
+    const g = new THREE.CylinderGeometry(0.32, 0.42, 1, 20, 28, true).translate(0, 0.5, 0), p = g.getAttribute('position'), f = new Float32Array(p.count * 3);
+    for (let i = 0; i < p.count; i++) { const y = p.getY(i), k = Math.min(1, Math.max(0, (y - 0.08) / 0.16)), v = 0.12 + 0.88 * k * k * (3 - 2 * k); f[i * 3] = f[i * 3 + 1] = f[i * 3 + 2] = v; }
+    g.setAttribute('color', new THREE.BufferAttribute(f, 3)); return g;
+  })();
   /** 19.12. Abend: Funkenstoß beim Aufschnappen (mit der Lichtsäule) – Funken in Stufenfarbe fliegen hoch und rieseln, höchstens 120 */
   private funken: { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; r: number; g: number; b: number }[] = [];
   private funkenMesh = (() => {
@@ -567,7 +572,7 @@ export class Dinge {
   private saeule(x: number, y: number, z: number, stufe: number) {
     const da = this.saeulen.find((s) => Math.hypot(s.x - x, s.y - y) < 0.5 && this.zeit - s.t < 2.2);
     if (da) { if (stufe > da.stufe) { da.stufe = stufe; (da.m.material as THREE.MeshBasicMaterial).color.setHex(STUFEN[stufe].farbe); } return; }
-    const m = new THREE.Mesh(this.saeuleGeo, new THREE.MeshBasicMaterial({ color: STUFEN[stufe].farbe, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+    const m = new THREE.Mesh(this.saeuleGeo, new THREE.MeshBasicMaterial({ color: STUFEN[stufe].farbe, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexColors: true }));
     m.position.set(x, z, -y); m.frustumCulled = false; this.gruppe.add(m);
     this.saeulen.push({ m, t: this.zeit + 0.28, stufe, x, y }); // erst wenn der Deckel aufschnappt
     // Funken: 26 (Legendär 40) aus der Kistenöffnung, nach oben und außen, jeder etwas heller als die Stufenfarbe

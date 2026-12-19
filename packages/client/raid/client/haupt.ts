@@ -783,14 +783,17 @@ function kameraSetzen(dt: number, zielen: boolean, ix: number, iy: number, iz: n
   autoAnteil += (((ich.fz ?? -1) >= 0 && !zielen ? 1 : 0) - autoAnteil) * Math.min(1, dt * 3);
   // im Fall/Gleiten weiter weg und höher (Pinguin verdeckte sonst die halbe Stadt unten im Bild)
   luftAnteil += (((ich.luft ?? 0) > 0 && (ich.luft ?? 0) < 3 ? 1 : 0) - luftAnteil) * Math.min(1, dt * 2);
-  const hinten = THREE.MathUtils.lerp(SCHULTER.hinten, SCHULTER.zielHinten, zielAnteil) + 3.6 * autoAnteil + 2.4 * luftAnteil;
-  const rechts = THREE.MathUtils.lerp(SCHULTER.rechts, SCHULTER.zielRechts, zielAnteil) * (1 - autoAnteil);
+  const kb = zeitJetzt < kisteBlickBis && !zielen ? 1 : 0;
+  kisteAnteil += (kb - kisteAnteil) * Math.min(1, dt * (kb ? 4 : 2.5));
+  const kw = kisteAnteil * kisteAnteil * (3 - 2 * kisteAnteil);
+  const hinten = THREE.MathUtils.lerp(SCHULTER.hinten, SCHULTER.zielHinten, zielAnteil) + 3.6 * autoAnteil + 2.4 * luftAnteil - 0.6 * kw;
+  const rechts = THREE.MathUtils.lerp(SCHULTER.rechts, SCHULTER.zielRechts, zielAnteil) * (1 - autoAnteil) + 1.3 * kw;
   const g = blick.gier, n = blick.neig;
   // Blickrichtung in Datenkoordinaten (x Ost, y Nord); neig > 0 schaut nach unten
   const fx = Math.sin(g) * Math.cos(n), fy = Math.cos(g) * Math.cos(n), fz = -Math.sin(n);
   const rx = Math.cos(g), ry = -Math.sin(g);
   // Drehpunkt über der Schulter, Kamera dahinter und etwas höher
-  const px = ix + rx * rechts * (1 - luftAnteil), py = iy + ry * rechts * (1 - luftAnteil), pz = iz + SCHULTER.hoch + SCHULTER.zielHoch * zielAnteil + 0.8 * autoAnteil + 1.2 * luftAnteil;
+  const px = ix + rx * rechts * (1 - luftAnteil), py = iy + ry * rechts * (1 - luftAnteil), pz = iz + SCHULTER.hoch + SCHULTER.zielHoch * zielAnteil + 0.8 * autoAnteil + 1.2 * luftAnteil + 0.45 * kw;
   const wx = px - fx * hinten, wy = py - fy * hinten;
   const frei = welt.strahl(ix, iy, wx + (wx - ix) * 0.12, wy + (wy - iy) * 0.12, pz);
   const ziel = Math.max(0.6, hinten * frei - 0.25);
@@ -924,8 +927,13 @@ function kisteNutzen(gedrueckt: boolean): boolean {
   if (!gedrueckt) { kisteHalten = 0; return false; }
   if (!zielKiste && kisteHalten === 0) return true;
   kisteHalten += 1 / TAKT;
+  kisteBlickBis = zeitJetzt + (kisteHalten >= KISTE_HALTEN ? 1.6 : 0.15);
   return kisteHalten >= KISTE_HALTEN;
 }
+/** 19.12. Nacht: Kistenblick – beim Halten und 1,6 s nach dem Aufspringen rückt die Kamera nach rechts oben und etwas näher,
+ *  sonst steht die Figur genau zwischen Kamera und Kiste (Probe truhe.cjs SCHULTER=1: Truhe ganz verdeckt) */
+let kisteBlickBis = -9, kisteAnteil = 0;
+kisten.aufgegangen = (x, y, z) => { if (Math.hypot(x - ich.x, y - ich.y) < 2.2 && Math.abs(z - ich.z) < 1.5) kisteBlickBis = Math.max(kisteBlickBis, zeitJetzt + 1.6); };
 function festerTakt(s: Steuerung) {
   vorher.x = ich.x; vorher.y = ich.y; vorher.z = ich.z; vorher.kurs = ich.kurs ?? 0;
   // Absprung: solange der Ladebildschirm steht, keine Eingaben – der Server hält Springer ohne erste Eingabe in der Luft
