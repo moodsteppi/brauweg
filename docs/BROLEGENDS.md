@@ -759,6 +759,15 @@ Tom hat die restlichen Higgsfield-Credits freigegeben, um Effekte, Vasallen und 
 - **Effekte** (`bilder/effekte/`, zusammen rund 0,9 MB): vier Bögen, die als Atlas zusammenbleiben, und vier Einzelbilder. `funken` (16 Leuchtteilchen auf Schwarz, additiv), `stuecke` (16 gemalte Brocken, freigestellt), `siegel` (neun Runensiegel auf Schwarz: je Element eins, Beschwörung, Warnring, Stern), `wesen` (Möwen, Fledermäuse, Wolke, Irrlichter, Kugelblitz mit durchsichtigem Grund), dazu `wappen-blau`, `wappen-rot`, `stahl` und `rinde`.
 - **Im Code:** `effektUrl(name)` in `bilder.ts` gibt die Adresse, `buehne/effektbilder.ts` sagt, welches Feld eines Bogens was zeigt (`feld('siegel', 'erde')`).
 
+### Wo sie zu sehen sind (seit dem 19.12.2026 vormittags)
+
+- **Runensiegel unter dem Werfer:** Wer eine Fähigkeit wirkt, steht auf dem gemalten Siegel ihres Elements statt auf dem gezeichneten Runenkreis — während der Wirkzeit schließt es sich (`anheben` in `buehne/aufbau.ts`), ohne Wirkzeit stößt es einmal auf (`buehne/Zauber.tsx`). Wurzelbrut legt das Beschwörungssiegel dazu, ein Stufenaufstieg den Stern in Gold. Die Siegel sind Bodenzeichen mit den Namen `siegel-<element>`, `siegel-beschwoerung` und `siegel-stern` (`buehne/zauberbilder.ts`); sie bringen ihre Farbe mit, beim Zeichnen also weiß lassen.
+- **Gemalte Funken:** die neue Teilchenart `gemalt` (`buehne/vorrat.ts`) zeichnet Felder des Bogens `funken`, additiv gemischt, in einem Zeichenaufruf. Welches Feld, sagt `feld: funke('flamme')`. Genutzt für den Einschlag der Auto-Angriffe (Froststern und Eissplitter, Flamme und Glut, Blitzring und Blitz, Funkenstern mit Kieseln, Schattenwisch und Seelenkugel), für harte Treffer, gefallene Vasallen (Stern in Teamfarbe), besiegte Monster und den Stufenaufstieg.
+- **Vasallen:** das Wappen des Teams auf dem Umhang und auf dem Schild der Nahkämpfer (`wappen-blau`, `wappen-rot`), der Helm aus bereiftem Stahl (`stahl`, im Material aufgehellt, weil das Bild mittelgrau ist). Vier Zeichenaufrufe mehr.
+- **Wie die Bilder ins Spiel kommen:** `zauberbild()` holt Bogen oder Feld beim ersten Gebrauch auf eine Leinwand und macht aus Schwarz Durchsicht (Helligkeit wird Deckkraft). Bis das Bild geladen ist, bleibt das Zeichen unsichtbar.
+- **Noch nicht genutzt:** der Bogen `stuecke` (Brocken, Rauch, Splitter), `rinde`, und von `funken` die Felder `ring`, `lichtstreif`, `heilung`, `blattwirbel`, `schneeflocke`, `glimmen`. Der Auto-Angriff Tier (Nahkampf, kein Geschoss) hat keinen gemalten Einschlag.
+- **Nicht geprüft:** das Wappen vorn auf dem Schild war in keinem Bild von vorn zu sehen (nur gerechnet); echte Geräte; Bildrate am Handy.
+
 ## Offen
 
 - **Wirkzeit** (18.12.2026): Bilder je Sekunde am echten Handy, Online mit

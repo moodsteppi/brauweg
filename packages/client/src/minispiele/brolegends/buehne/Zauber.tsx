@@ -30,6 +30,7 @@
 import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 
+import { elementVon } from '../kern/elemente';
 import { FAEHIGKEITEN } from '../kern/faehigkeiten';
 import { AKTIV_REIHE, E, type Einheit, type Ereignis, type Held, PINGUIN, type Welt, einheit, heldId, wirkStand } from '../kern/welt';
 import { AKTIV } from '../kern/laden';
@@ -40,6 +41,7 @@ import { wirfHoch } from './huepfer';
 import { zeige } from './sichtbar';
 import { F } from './farben';
 import { anheben, aufbau, ausloesen, verpuffen } from './aufbau';
+import { funke } from './effektbilder';
 
 type WeltRef = React.RefObject<Welt>;
 
@@ -115,10 +117,14 @@ export function Zauber({ welt, ich }: { welt: WeltRef; ich: number }): null {
             ausloesen(von, f);
           } else {
             // Ohne Wirkzeit: der Zauberkreis unter dem Werfer, in der Farbe der Fähigkeit.
-            zeichen('runenkreis', { x: e.x, z: e.z, r0: 0.7, r1: 2.1, dauer: 0.5, farbe, drehV: 5, stoss: true, folgt: heldId(e.a), deck: 0.95 });
+            const el = elementVon(f.id);
+            if (el) zeichen(`siegel-${el}`, { x: e.x, z: e.z, r0: 0.9, r1: 2.5, dauer: 0.65, drehV: 3, stoss: true, folgt: heldId(e.a), deck: 0.95 });
+            else zeichen('runenkreis', { x: e.x, z: e.z, r0: 0.7, r1: 2.1, dauer: 0.5, farbe, drehV: 5, stoss: true, folgt: heldId(e.a), deck: 0.95 });
           }
           schwall('stern', 5, e.x, 1.4, e.z, [0.5, 1.6], [2, 4.5], [0.35, 0.6], { f0: farbe, g0: 0.55, g1: 0.1 });
           if (f.id === 'frostschock') frostVon.current = { x: e.x, z: e.z, zeit: jetzt };
+          // Wer Krabben ruft, bekommt das Beschwörungssiegel dazu: Es bleibt etwas länger liegen als der Wurf.
+          if (f.id === 'wurzelbrut') zeichen('siegel-beschwoerung', { x: e.x, z: e.z, r0: 1.6, r1: 3.2, dauer: 1.3, drehV: -1.2, deck: 0.9, ein: 0.08 });
           break;
         }
         case E.wirkt: {
@@ -513,6 +519,11 @@ export function Zauber({ welt, ich }: { welt: WeltRef; ich: number }): null {
         case E.stufe:
           if (e.b > 0) {
             zeichen('kronenkreis', { x: e.x, z: e.z, r0: 0.6, r1: 2.8, dauer: 0.8, farbe: F.gold, stoss: true, drehV: 2, folgt: heldId(e.a) });
+            zeichen('siegel-stern', { x: e.x, z: e.z, r0: 1.2, r1: 3.6, dauer: 1.1, farbe: F.hellgold, drehV: -1.4, folgt: heldId(e.a), deck: 0.85 });
+            for (let k = 0; k < 6; k += 1) {
+              const [px, pz] = inScheibe(e.x, e.z, 1.3);
+              teilchen('gemalt', { feld: funke('stern'), x: px, y: zw(0.4, 1.2), z: pz, vy: zw(3, 6), leben: zw(0.6, 1), g0: 1.1, g1: 0.2, f0: F.hellgold, deck: 0.9 });
+            }
             for (let k = 0; k < 16; k += 1) {
               const [px, pz] = inScheibe(e.x, e.z, 1.1);
               teilchen('stern', { x: px, y: zw(0.2, 1), z: pz, vy: zw(4, 8), leben: zw(0.5, 0.9), g0: 0.7, g1: 0.1, f0: F.hellgold, f1: F.gold });
@@ -548,6 +559,7 @@ export function Zauber({ welt, ich }: { welt: WeltRef; ich: number }): null {
         case E.monsterTod:
           schwall('stern', 8, e.x, 1.2, e.z, [1, 4], [2, 6], [0.4, 0.8], { f0: F.hellgold, f1: F.gold, g0: 0.8, g1: 0.1, fall: 6 });
           schwall('rauch', 6, e.x, 0.8, e.z, [1, 3], [1, 2.5], [0.5, 0.8], { f0: F.schnee, g0: 0.9, g1: 2, bremse: 2 });
+          teilchen('gemalt', { feld: funke('funkenstern'), x: e.x, y: 1.4, z: e.z, leben: 0.45, g0: 1, g1: 4.2, f0: F.hellgold, deck: 0.9, dreh: zw(0, 6.28) });
           break;
         case E.drache:
           zeichen('runenkreis', { x: e.x, z: e.z, r0: 1, r1: 9, dauer: 1.3, farbe: F.lila, stoss: true, drehV: 1.5 });
@@ -557,8 +569,20 @@ export function Zauber({ welt, ich }: { welt: WeltRef; ich: number }): null {
           schwall('stern', 8, e.x, 1.6, e.z, [0.5, 2], [2, 5], [0.4, 0.8], { f0: F.hellgold, f1: F.gold, g0: 0.7, g1: 0.1, fall: 6 });
           break;
         case E.treffer:
-          if (e.b >= 25) schwall('weich', 2, e.x, 1.3, e.z, [1, 3], [1, 3], [0.15, 0.3], { f0: F.weiss, g0: 0.4, g1: 0.05, fall: 6 });
+          if (e.b >= 25) {
+            schwall('weich', 2, e.x, 1.3, e.z, [1, 3], [1, 3], [0.15, 0.3], { f0: F.weiss, g0: 0.4, g1: 0.05, fall: 6 });
+            // Der gemalte Funkenstern: je härter der Treffer, desto größer blitzt er auf.
+            teilchen('gemalt', { feld: funke('funkenstern'), x: e.x, y: 1.3, z: e.z, leben: 0.22, g0: 0.5, g1: e.b >= 60 ? 2.6 : 1.6, deck: 0.85, dreh: zw(0, 6.28) });
+          }
           break;
+        case E.vasallTod: {
+          // Ein gefallener Ritter löst sich in einem Stern seiner Teamfarbe auf (a = Team).
+          const team = TEAM[e.a % 2]!;
+          teilchen('gemalt', { feld: funke('funkenstern'), x: e.x, y: 1, z: e.z, leben: 0.34, g0: 0.6, g1: 2.4, f0: F.weiss, f1: team, deck: 0.9, dreh: zw(0, 6.28) });
+          schwall('gemalt', 4, e.x, 0.9, e.z, [1, 3], [1.5, 4], [0.35, 0.6], { feld: funke('stern'), f0: team, g0: 0.6, g1: 0.1, fall: 5 });
+          schwall('rauch', 3, e.x, 0.5, e.z, [0.5, 1.5], [0.5, 1.5], [0.4, 0.7], { f0: F.schnee, g0: 0.6, g1: 1.4, bremse: 2, deck: 0.6 });
+          break;
+        }
         default:
           break;
       }
@@ -675,6 +699,27 @@ export function Zauber({ welt, ich }: { welt: WeltRef; ich: number }): null {
         case 'kugel':
           zeichen('stossring', { x: g.x, z: g.z, r0: 0.3, r1: 1.6, dauer: 0.25, farbe: F.glut, stoss: true });
           schwall('weich', 6, g.x, 1.4, g.z, [1, 4], [1, 4], [0.2, 0.4], { f0: F.hellgold, f1: F.feuer, g0: 0.45, g1: 0.05, fall: 8 });
+          break;
+        // Die Geschosse der Auto-Angriffe (19.12.2026): je Element ein gemalter Einschlag.
+        case 'splitter':
+          teilchen('gemalt', { feld: funke('froststern'), x: g.x, y: 1.3, z: g.z, leben: 0.3, g0: 0.6, g1: 2.1, deck: 0.9, dreh: zw(0, 6.28) });
+          schwall('gemalt', 3, g.x, 1.3, g.z, [1, 3], [1, 3], [0.3, 0.5], { feld: funke('eissplitter'), g0: 0.6, g1: 0.2, fall: 8, drehV: 4 });
+          break;
+        case 'glut':
+          teilchen('gemalt', { feld: funke('flamme'), x: g.x, y: 1.5, z: g.z, vy: 1.6, leben: 0.38, g0: 0.8, g1: 1.9, deck: 0.9 });
+          schwall('gemalt', 3, g.x, 1.3, g.z, [0.5, 2], [1, 3], [0.35, 0.6], { feld: funke('glut'), g0: 0.8, g1: 0.3, fall: 3 });
+          break;
+        case 'funke':
+          teilchen('gemalt', { feld: funke('blitzring'), x: g.x, y: 1.3, z: g.z, leben: 0.28, g0: 0.6, g1: 2.3, deck: 0.9, dreh: zw(0, 6.28) });
+          teilchen('gemalt', { feld: funke('blitz'), x: g.x, y: 1.7, z: g.z, leben: 0.2, g0: 1.5, g1: 1.1, deck: 0.95, dreh: zw(-0.5, 0.5) });
+          break;
+        case 'kiesel':
+          teilchen('gemalt', { feld: funke('funkenstern'), x: g.x, y: 1.2, z: g.z, leben: 0.24, g0: 0.5, g1: 1.8, f0: 0xffd9a0, deck: 0.85, dreh: zw(0, 6.28) });
+          schwall('splitter', 4, g.x, 1.2, g.z, [1, 4], [1, 4], [0.3, 0.5], { f0: F.braun, g0: 0.35, g1: 0.15, fall: 12, drehV: 8, boden: true });
+          break;
+        case 'schatten':
+          teilchen('gemalt', { feld: funke('schattenwisch'), x: g.x, y: 1.5, z: g.z, vy: 1, leben: 0.45, g0: 0.9, g1: 2, deck: 0.9 });
+          schwall('gemalt', 2, g.x, 1.3, g.z, [0.5, 2], [0.5, 2], [0.3, 0.5], { feld: funke('seelenkugel'), g0: 0.7, g1: 0.2, drehV: 3 });
           break;
         default:
           break;

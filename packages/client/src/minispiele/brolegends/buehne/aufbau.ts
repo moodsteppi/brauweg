@@ -12,6 +12,7 @@
  * Zeichenaufruf, nichts am Spiel.
  */
 
+import { elementVon } from '../kern/elemente';
 import type { Faehigkeit } from '../kern/faehigkeiten';
 import { type Held, PINGUIN, type Welt, einheit } from '../kern/welt';
 import { F } from './farben';
@@ -412,7 +413,10 @@ export function aufbau(w: Welt, h: Held, f: Faehigkeit, a: number, dt: number): 
 /** Der Wurf beginnt: der Zauberkreis unter dem Pinguin, der sich über die Wirkzeit schließt. */
 export function anheben(h: Held, f: Faehigkeit): void {
   const farbe = farbeVon(f);
-  zeichen('runenkreis', { x: h.x, z: h.z, r0: 2.6, r1: 1.5, dauer: f.wirkzeit + 0.12, farbe, drehV: 2.5 + 2 / f.wirkzeit, folgt: h.id, deck: 0.95, ein: 0.12 });
+  // Seit dem 19.12.2026 das gemalte Runensiegel seines Elements; nur was kein Element hat, behält den gezeichneten Kreis.
+  const el = elementVon(f.id);
+  if (el) zeichen(`siegel-${el}`, { x: h.x, z: h.z, r0: 3, r1: 1.9, dauer: f.wirkzeit + 0.12, drehV: 1.6 + 1.2 / f.wirkzeit, folgt: h.id, deck: 0.95, ein: 0.12 });
+  else zeichen('runenkreis', { x: h.x, z: h.z, r0: 2.6, r1: 1.5, dauer: f.wirkzeit + 0.12, farbe, drehV: 2.5 + 2 / f.wirkzeit, folgt: h.id, deck: 0.95, ein: 0.12 });
   if (f.id === 'stampfer') zeichen('risse', { x: h.x, z: h.z, r0: 0.6, r1: f.radius * 0.45, dauer: f.wirkzeit + 0.3, farbe: 0x5a4632, deck: 0.8, ein: 0.1 });
 }
 
@@ -434,7 +438,7 @@ export function ausloesen(h: Held, f: Faehigkeit): void {
 export function verpuffen(h: Held, f: Faehigkeit): void {
   const farbe = farbeVon(f);
   for (const z of bodenzeichen) {
-    if (z.folgt === h.id && (z.bild === 'runenkreis' || z.bild === 'risse')) z.dauer = Math.min(z.dauer, z.alter + 0.12);
+    if (z.folgt === h.id && (z.bild === 'runenkreis' || z.bild.startsWith('siegel-') || z.bild === 'risse')) z.dauer = Math.min(z.dauer, z.alter + 0.12);
   }
   const [fx, fy, fz] = flosse(h);
   for (let i = 0; i < 9; i += 1) teilchen('rauch', { x: fx + zw(-0.4, 0.4), y: fy + zw(-0.3, 0.3), z: fz + zw(-0.4, 0.4), vx: zw(-1, 1), vz: zw(-1, 1), vy: zw(0.3, 1.2), leben: zw(0.4, 0.7), g0: 0.6, g1: 1.4, f0: 0xb8c0cc, f1: 0x6a7280, deck: 0.7 });

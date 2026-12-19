@@ -13,13 +13,18 @@
  * zu, der Fernkämpfer stößt die Lanze vor, der Belagerer fängt den Rückstoß ab. Neue Ritter wachsen aus dem
  * Boden, gefallene kippen nach hinten um.
  *
- * Alles in Instanznetzen: neun Zeichenaufrufe für die ganze Schar, egal wie viele Ritter stehen.
+ * Seit dem 19.12.2026 (Tom: „Vasallen aufwerten") tragen sie das gemalte Wappen ihres Teams — auf dem Umhang und,
+ * beim Nahkämpfer, auf dem Schild — und der Helm ist aus bereiftem, genietetem Stahl
+ * (`bilder/effekte/wappen-blau`, `wappen-rot`, `stahl`).
+ *
+ * Alles in Instanznetzen: dreizehn Zeichenaufrufe für die ganze Schar, egal wie viele Ritter stehen.
  */
 
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { Color, Euler, type InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three';
+import { Color, Euler, type InstancedMesh, Matrix4, Quaternion, SRGBColorSpace, type Texture, TextureLoader, Vector3 } from 'three';
 
+import { effektUrl } from '../bilder';
 import { istBegleiterTyp } from '../kern/begleiter';
 import type { Wellentyp, Welt } from '../kern/welt';
 import { TEAMFARBE } from '../zielhilfe';
@@ -36,12 +41,26 @@ const KOERPER = [
 ] as const;
 const GROSS: Record<Wellentyp, number> = { nah: 0.95, fern: 0.86, belagerer: 1.32 };
 const STURZ_DAUER = 0.75;
+/** Der Schild steht schräg nach vorn außen: so weit ist er um die Hochachse gedreht, und dorthin zeigt seine Vorderseite. */
+const SCHILD_DREH = 0.5;
+const SCHILD_VOR = { x: -Math.cos(SCHILD_DREH), z: Math.sin(SCHILD_DREH) };
+
+/** Ein Effektbild als Textur; `null`, wenn es fehlt — dann bleibt die Stelle einfarbig. */
+function ladeBild(name: string): Texture | null {
+  const url = effektUrl(name);
+  if (!url) return null;
+  const t = new TextureLoader().load(url);
+  t.colorSpace = SRGBColorSpace;
+  return t;
+}
 
 const WEISS = new Color('#ffffff');
 const STAHL = new Color('#cfd8e2');
 const GOLD = new Color('#f2c55c');
 const HOLZ = new Color('#8a5a2b');
 const EISEN = new Color('#39424d');
+/** Das Stahlbild ist mittelgrau gemalt; auf dem Helm wird es auf das Doppelte aufgehellt, sonst steht er dunkel im Schnee. */
+const STAHL_HELL = new Color().setRGB(2.3, 2.3, 2.4);
 
 /** Was die Bühne sich je Ritter merkt: Schrittfolge, Tempo, Alter — und nach dem Tod der Sturz. */
 interface Gang {
@@ -95,6 +114,10 @@ export function Vasallen({ welt }: { welt: WeltRef }): React.JSX.Element {
   const scheibe = useRef<InstancedMesh>(null);
   const rohr = useRef<InstancedMesh>(null);
   const schatten = useRef<InstancedMesh>(null);
+  const tuchWappen = useRef<(InstancedMesh | null)[]>([null, null]);
+  const schildWappen = useRef<(InstancedMesh | null)[]>([null, null]);
+  const wappen = useMemo(() => [ladeBild('wappen-blau'), ladeBild('wappen-rot')], []);
+  const stahl = useMemo(() => ladeBild('stahl'), []);
   const farben = useMemo(() => KOERPER.map((k) => ({ nah: new Color(k.nah), fern: new Color(k.fern), belagerer: new Color(k.belagerer) })), []);
   const dunkel = useMemo(() => KOERPER.map((k) => ({ nah: new Color(k.nah).multiplyScalar(0.62), fern: new Color(k.fern).multiplyScalar(0.62), belagerer: new Color(k.belagerer).multiplyScalar(0.62) })), []);
   const teamFarben = useMemo(() => TEAMFARBE.map((f) => new Color(f)), []);
@@ -127,6 +150,8 @@ export function Vasallen({ welt }: { welt: WeltRef }): React.JSX.Element {
     let nScheibe = 0;
     let nRohr = 0;
     let nSchatten = 0;
+    const nTuch = [0, 0];
+    const nSchild = [0, 0];
     const box = (m: Matrix4, f: Color): void => {
       if (nKiste >= MAX * 8) return;
       mKiste.setMatrixAt(nKiste, m);
@@ -180,6 +205,12 @@ export function Vasallen({ welt }: { welt: WeltRef }): React.JSX.Element {
       // Umhang: hängt am Rücken, weht beim Laufen nach hinten aus.
       setze(glied, basis, 0, 0.98, -0.3, 0.2 + lauf * 0.42 + Math.sin(g.schritt * 2 + 1) * 0.07 * lauf + stoss * 0.3, 0, 0, 1, 1, 1);
       box(setze(aus, glied, 0, -0.36, -0.02, 0, 0, 0, 0.62, 0.74, 0.04), tuch[team]!);
+      // Das Wappen des Teams auf dem Umhang: eine Bildtafel dicht hinter dem Tuch, sie weht mit.
+      const mTuch = tuchWappen.current[team];
+      if (mTuch && nTuch[team]! < MAX) {
+        mTuch.setMatrixAt(nTuch[team]!, setze(aus, glied, 0, -0.33, -0.046, 0, Math.PI, 0, 0.56, 0.56, 1));
+        nTuch[team]! += 1;
+      }
 
       // Kopf: schaut sich im Stand um, nickt beim Laufen mit.
       const umschau = Math.sin(zeit * 0.9 + id * 1.3) * 0.38 * (1 - lauf) * (a >= 0 ? 0 : 1);
@@ -199,13 +230,21 @@ export function Vasallen({ welt }: { welt: WeltRef }): React.JSX.Element {
       setze(glied, basis, -0.4, 0.84, 0, links, 0, -0.3 - (typ === 'nah' ? 0 : Math.abs(sc) * 0.12 * lauf), 1, 1, 1);
       kugel(setze(aus, glied, 0, -0.24, 0, 0, 0, 0, 0.15, 0.52, 0.3), flosse);
       if (typ === 'nah' && nScheibe < MAX * 2 - 1) {
-        // Rundschild: Scheibe in Teamfarbe mit goldenem Buckel, leicht nach außen gedreht.
-        setze(aus, basis, -0.46, 0.6 + Math.abs(sc) * 0.03 * lauf, 0.3, 0, 0.5, Math.PI / 2, 1, 1, 1);
+        // Rundschild: Scheibe mit goldenem Rand, leicht nach außen gedreht; vorn das Wappen des Teams (fehlt das
+        // Bild, bleibt der goldene Buckel).
+        const schildY = 0.6 + Math.abs(sc) * 0.03 * lauf;
+        setze(aus, basis, -0.46, schildY, 0.3, 0, SCHILD_DREH, Math.PI / 2, 1, 1, 1);
         mScheibe.setMatrixAt(nScheibe, aus);
-        mScheibe.setColorAt(nScheibe++, teamFarben[team]!);
-        setze(aus, basis, -0.49, 0.6 + Math.abs(sc) * 0.03 * lauf, 0.33, 0, 0.5, Math.PI / 2, 0.34, 1.5, 0.34);
-        mScheibe.setMatrixAt(nScheibe, aus);
-        mScheibe.setColorAt(nScheibe++, GOLD);
+        mScheibe.setColorAt(nScheibe++, treffer ? WEISS : GOLD);
+        const mSchild = schildWappen.current[team];
+        if (mSchild && wappen[team] && nSchild[team]! < MAX) {
+          mSchild.setMatrixAt(nSchild[team]!, setze(aus, basis, -0.46 + SCHILD_VOR.x * 0.04, schildY, 0.3 + SCHILD_VOR.z * 0.04, 0, SCHILD_DREH - Math.PI / 2, 0, 0.64, 0.64, 1));
+          nSchild[team]! += 1;
+        } else {
+          setze(aus, basis, -0.49, schildY, 0.33, 0, SCHILD_DREH, Math.PI / 2, 0.34, 1.5, 0.34);
+          mScheibe.setMatrixAt(nScheibe, aus);
+          mScheibe.setColorAt(nScheibe++, teamFarben[team]!);
+        }
       }
 
       // Rechte Flosse mit der Waffe.
@@ -292,6 +331,13 @@ export function Vasallen({ welt }: { welt: WeltRef }): React.JSX.Element {
       m.instanceMatrix.needsUpdate = true;
       if (m.instanceColor) m.instanceColor.needsUpdate = true;
     }
+    for (const team of [0, 1] as const) {
+      for (const [m, n] of [[tuchWappen.current[team], nTuch[team]!], [schildWappen.current[team], nSchild[team]!]] as const) {
+        if (!m) continue;
+        m.count = n;
+        m.instanceMatrix.needsUpdate = true;
+      }
+    }
   });
 
   return (
@@ -318,7 +364,7 @@ export function Vasallen({ welt }: { welt: WeltRef }): React.JSX.Element {
       </instancedMesh>
       <instancedMesh ref={helm} args={[undefined, undefined, MAX]} frustumCulled={false}>
         <sphereGeometry args={[0.365, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2]} />
-        <meshStandardMaterial color="#cfd8e2" metalness={0.65} roughness={0.3} />
+        {stahl ? <meshLambertMaterial map={stahl} color={STAHL_HELL} /> : <meshStandardMaterial color="#cfd8e2" metalness={0.65} roughness={0.3} />}
       </instancedMesh>
       <instancedMesh ref={kiste} args={[undefined, undefined, MAX * 8]} frustumCulled={false}>
         <boxGeometry args={[1, 1, 1]} />
@@ -332,6 +378,36 @@ export function Vasallen({ welt }: { welt: WeltRef }): React.JSX.Element {
         <cylinderGeometry args={[0.15, 0.19, 1.2, 12]} />
         <meshStandardMaterial metalness={0.5} roughness={0.5} />
       </instancedMesh>
+      {([0, 1] as const).map((team) =>
+        wappen[team] ? (
+          <instancedMesh
+            key={`tuch${team}`}
+            ref={(m) => {
+              tuchWappen.current[team] = m;
+            }}
+            args={[undefined, undefined, MAX]}
+            frustumCulled={false}
+          >
+            <planeGeometry args={[1, 1]} />
+            <meshLambertMaterial map={wappen[team]} />
+          </instancedMesh>
+        ) : null,
+      )}
+      {([0, 1] as const).map((team) =>
+        wappen[team] ? (
+          <instancedMesh
+            key={`schild${team}`}
+            ref={(m) => {
+              schildWappen.current[team] = m;
+            }}
+            args={[undefined, undefined, MAX]}
+            frustumCulled={false}
+          >
+            <circleGeometry args={[0.5, 20]} />
+            <meshLambertMaterial map={wappen[team]} />
+          </instancedMesh>
+        ) : null,
+      )}
     </>
   );
 }

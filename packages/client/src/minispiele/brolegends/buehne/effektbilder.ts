@@ -34,3 +34,6 @@ export function feld(bogen: Bogenname, name: string): { u: number; v: number; ka
   const kante = 1 / b.teile;
   return { u: (i % b.teile) * kante, v: 1 - (Math.floor(i / b.teile) + 1) * kante, kante };
 }
+
+/** Die Nummer eines Felds im Bogen `funken`: So wählt ein Teilchen der Art `gemalt` sein Bild (`feld` in buehne/vorrat.ts). */
+export const funke = (name: (typeof BOGEN.funken.felder)[number]): number => BOGEN.funken.felder.indexOf(name);
