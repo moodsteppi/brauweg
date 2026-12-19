@@ -213,8 +213,6 @@ export function modellFuer(art: Art): THREE.Object3D {
         box(0.008, 0.008, 0.11, M.stahl, 0, 0.068, 0.115),          // Laufschiene oben
         box(0.004, 0.01, 0.01, M.stahl, 0, 0.076, 0.163),           // Korn
         box(0.012, 0.006, 0.008, M.stahl, 0, 0.077, -0.016),        // Kimme in der Brücke
-        kipp(0.008, 0.02, 0.01, M.stahl, 0, 0.073, -0.022, -0.35),  // Hahn
-        kipp(0.011, 0.005, 0.016, M.stahl, 0, 0.081, -0.031, 0.25), // Hahnsporn, flach nach hinten
         buegel(0.017, 0.006, 0.026, M.stahl),                        // Abzugsbügel
         box(0.005, 0.02, 0.006, M.stahl, 0, 0.008, 0.02),            // Abzug
         rohr(0.004, 0.004, 0.012, M.stahl, 0, ty, tz + 0.028),       // Ausstoßerkopf vor der Trommel
@@ -228,6 +226,10 @@ export function modellFuer(art: Art): THREE.Object3D {
       g.add(profil([-0.004, -0.03, -0.038, -0.046, -0.05, -0.044, -0.03, -0.012, -0.006, -0.006, 0.002],
                    [0.012, 0.05, 0.03, 0.0, -0.035, -0.06, -0.068, -0.058, -0.03, -0.004, 0.004], 0.03, M.holz));
       g.add(box(0.032, 0.006, 0.008, M.stahl, 0, 0.004, -0.004)); // Griffrahmen-Kante
+      // Hahn samt Sporn als eigene Gruppe (Drehpunkt unten am Rahmen, Achse x): schnellt beim Schuss nach vorn und spannt wieder (19.12. Abend)
+      const hahn = new THREE.Group(); hahn.position.set(0, 0.064, -0.014); hahn.userData.hahn = true;
+      hahn.add(kipp(0.008, 0.02, 0.01, M.stahl, 0, 0.009, -0.008, -0.35), kipp(0.011, 0.005, 0.016, M.stahl, 0, 0.017, -0.017, 0.25));
+      g.add(hahn);
       break;
     }
     // 19.12.: Molotow – grüne Glasflasche (Bauch + Hals), Lappen im Hals, oben ein Stück glühender Stoff
@@ -404,10 +406,10 @@ function backen(art: Art): { geo: THREE.BufferGeometry; mat: THREE.Material }[] 
 export function waffeGebacken(art: Art, mass: number): THREE.Object3D {
   const m = modellFuer(art); m.scale.setScalar(mass); m.updateMatrixWorld(true);
   // bewegliche Teile (userData.trommel) werden für sich gebacken und bleiben drehbar: Untergruppe am Drehpunkt, Maß wie das Ganze
-  const backen = (wurzel: THREE.Object3D, bezug: THREE.Matrix4, ziel: THREE.Group, ohne?: THREE.Object3D) => {
+  const backen = (wurzel: THREE.Object3D, bezug: THREE.Matrix4, ziel: THREE.Group, ohne: THREE.Object3D[] = []) => {
     const jeMat = new Map<THREE.Material, THREE.BufferGeometry[]>();
     const lauf = (o: THREE.Object3D) => {
-      if (o === ohne) return;
+      if (ohne.includes(o)) return;
       if (o instanceof THREE.Mesh) {
         let g = (o.geometry as THREE.BufferGeometry).clone().applyMatrix4(bezug.clone().multiply(o.matrixWorld));
         if (g.index) g = g.toNonIndexed(); g.clearGroups();
@@ -419,15 +421,17 @@ export function waffeGebacken(art: Art, mass: number): THREE.Object3D {
     lauf(wurzel);
     for (const [mat, gs] of jeMat) { const me = new THREE.Mesh(gs.length === 1 ? gs[0] : mergeGeometries(gs)!, mat); me.castShadow = true; ziel.add(me); }
   };
-  let beweglich: THREE.Object3D | undefined; m.traverse((o) => { if (o.userData.trommel) beweglich = o; });
+  // 19.12. Abend: mehrere bewegliche Teile (Trommel, Hahn) – je Teil eine Untergruppe, im Ganzen ausgespart
+  const teile: [THREE.Object3D, 'trommel' | 'hahn'][] = [];
+  m.traverse((o) => { if (o.userData.trommel) teile.push([o, 'trommel']); else if (o.userData.hahn) teile.push([o, 'hahn']); });
   const grp = new THREE.Group();
-  backen(m, new THREE.Matrix4(), grp, beweglich);
-  if (beweglich) {
-    const sub = new THREE.Group(); sub.userData.trommel = true;
-    const pos = new THREE.Vector3().setFromMatrixPosition(beweglich.matrixWorld); sub.position.copy(pos); sub.scale.setScalar(mass);
+  backen(m, new THREE.Matrix4(), grp, teile.map(([o]) => o));
+  for (const [teil, name] of teile) {
+    const sub = new THREE.Group(); sub.userData[name] = true;
+    const pos = new THREE.Vector3().setFromMatrixPosition(teil.matrixWorld); sub.position.copy(pos); sub.scale.setScalar(mass);
     // Geometrie im eigenen Raum des Teils (ohne Maß), das Maß trägt die Untergruppe
-    backen(beweglich, beweglich.matrixWorld.clone().invert(), sub);
-    grp.add(sub); grp.userData.trommel = sub;
+    backen(teil, teil.matrixWorld.clone().invert(), sub);
+    grp.add(sub); grp.userData[name] = sub;
   }
   return grp;
 }

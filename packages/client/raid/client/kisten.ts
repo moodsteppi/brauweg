@@ -178,6 +178,12 @@ export class Kisten {
   private glimmZiele: Kiste[] = []; private glimmUhr = 0;
   /** 19.12. Abend: nächste glimmende (geschlossene Waffen-/Wert-)Kiste – für das Glitzern im Ohr */
   naechsteGlimmend(): { x: number; y: number; wache: boolean } | null { const k = this.glimmZiele.find((k) => !k.offen); return k ? { x: k.x, y: k.y, wache: (k.n & 128) !== 0 } : null; }
+  /** 19.12. Abend: geschlossene, von einem Koloss bewachte Truhen (Karte) – nur nach Änderungen neu gesucht */
+  private bewachtListe: { x: number; y: number }[] = []; private bewachtAlt = -1; private stand = 0;
+  bewacht(): { x: number; y: number }[] {
+    if (this.bewachtAlt !== this.stand) { this.bewachtAlt = this.stand; this.bewachtListe = [...this.liste.values()].filter((k) => (k.n & 128) && !k.offen).map((k) => ({ x: k.x, y: k.y })); }
+    return this.bewachtListe;
+  }
   /** Öffnungen der letzten Sekunde (für Staub, Inhalt-Auftauchen in dinge.ts) */
   readonly neuOffen: { x: number; y: number; z: number; t: number }[] = [];
 
@@ -204,13 +210,13 @@ export class Kisten {
   private zelle(x: number, y: number) { return Math.floor(x / 16) * 100003 + Math.floor(y / 16); }
   private eintragen(id: number, k: Kiste) {
     this.austragen(id);
-    this.liste.set(id, k);
+    this.liste.set(id, k); this.stand++;
     const c = this.zelle(k.x, k.y); (this.raster.get(c) ?? this.raster.set(c, new Set()).get(c)!).add(id);
     this.neu = true;
   }
   private austragen(id: number) {
     const alt = this.liste.get(id); if (!alt) return;
-    this.raster.get(this.zelle(alt.x, alt.y))?.delete(id); this.liste.delete(id);
+    this.raster.get(this.zelle(alt.x, alt.y))?.delete(id); this.liste.delete(id); this.stand++;
     this.neu = true;
   }
 

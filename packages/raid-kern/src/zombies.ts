@@ -54,6 +54,8 @@ export const STAMPF_R = 6, STAMPF_LAUERN = 1.1, STAMPF_SCHADEN = 38, STAMPF_PAUS
  *  0,9 s ausholen, dann fliegt ein Pflasterbrocken auf die vorausberechnete Stelle (60 % Vorhalt), Einschlag im Umkreis WURF_R */
 export const WURF_AUSHOLEN = 0.9, WURF_R = 2.6, WURF_SCHADEN = 32, WURF_PAUSE = 5.5, WURF_PAUSE_WUT = 3.5, WURF_MIN = 6, WURF_MAX = 30;
 export const wurfFlug = (d: number) => 0.6 + d / 28;
+/** Leine der Koloss-Wächter um den Platz vor ihrer Truhe */
+export const WAECHTER_LEINE = 26;
 export const SCHREIER = 4, SCHREI_WEITE = 28;
 export const BLAEHER = 5, PLATZ_R = 5, PLATZ_Z = 170, PLATZ_S = 55;
 export const POLIZIST = 6;
@@ -124,6 +126,9 @@ export class Horde {
   private neu(id: number, fern?: { x: number; y: number }[]): Zombie {
     const z = this.neuOrt(id, fern), art = this.artWaehlen();
     z.art = art; z.leben = ZOMBIE_ARTEN[art].leben;
+    // 19.12. Abend: der Raum setzt den Nachrücker per Object.assign auf den alten – Platz/Leine/Boss-Zustände ausdrücklich leeren,
+    // sonst hinge ein nachgerückter Schlurfer an der Leine des gefallenen Wächters/Riesen
+    Object.assign(z, { heimX: undefined, heimY: undefined, heim: undefined, stampf: 0, stampfAb: 0, wurf: 0, wurfAb: 0, wurfZiel: undefined, sturm: 0, sturmAb: 0, getroffen: undefined });
     return z;
   }
 
@@ -263,7 +268,7 @@ export class Horde {
       if (z.denken <= 0) {
         z.denken = 0.25 + this.zufall() * 0.15;
         this.denken(z, lebende);
-        if (z.art === RIESE && z.heimX !== undefined) this.leine(z, lebende);
+        if (z.heimX !== undefined) this.leine(z, lebende);
       }
       const A = artVon(z);
       // Ziel ansteuern
@@ -665,9 +670,10 @@ export class Horde {
   /** Riese an der Leine (19.12. Abend): weiter als RIESE_LEINE vom Platz → lässt das Opfer los und geht heim, bis er wieder
    *  nah am Platz ist; jagt auf dem Heimweg nur, wer ihm näher als 7 m kommt. Ohne Opfer steht er auf seinem Platz. */
   private leine(z: Zombie, beute: Beute[]) {
-    const h = Math.hypot(z.x - z.heimX!, z.y - z.heimY!);
-    if (h > RIESE_LEINE) z.heim = true;
-    if (z.heim && h < 6) z.heim = false;
+    // 19.12. Abend: auch Koloss-Wächter (Platz vor ihrer Truhe) – kürzere Leine, danach stehen sie wieder vor der Truhe
+    const h = Math.hypot(z.x - z.heimX!, z.y - z.heimY!), leine = z.art === RIESE ? RIESE_LEINE : WAECHTER_LEINE;
+    if (h > leine) z.heim = true;
+    if (z.heim && h < (z.art === RIESE ? 6 : 2.5)) z.heim = false;
     const b = z.opfer >= 0 ? beute.find((q) => q.id === z.opfer) : undefined;
     if (z.heim && !(b && Math.hypot(b.x - z.x, b.y - z.y) < 7)) {
       z.opfer = -1; z.zustand = Z.SUCHEN; z.zielX = z.heimX!; z.zielY = z.heimY!; z.sturm = 0; this.pfade.delete(z.id);

@@ -243,9 +243,9 @@ export class Figur {
     const art = ARTEN[nr] ?? 'faust';
     if (art === this.waffeArt) return;
     this.waffeArt = art;
-    this.hand.clear(); this.muendungL = null; this.trommel = null; this.trommelZiel = 0;
+    this.hand.clear(); this.muendungL = null; this.trommel = null; this.trommelZiel = 0; this.hahn = null;
     if (art !== 'faust') {
-      const gb = waffeGebacken(art, 1.6); this.hand.add(gb); this.muendungMessen(); this.trommel = gb.userData.trommel ?? null;
+      const gb = waffeGebacken(art, 1.6); this.hand.add(gb); this.muendungMessen(); this.trommel = gb.userData.trommel ?? null; this.hahn = gb.userData.hahn ?? null;
       // Tripo-Modell (falls vorhanden) ersetzt die gebaute Waffe, sobald es geladen ist – nur wenn die Figur sie noch hält
       void waffeTripo(art, 1.6).then((w) => { if (w && this.waffeArt === art) { this.hand.clear(); this.hand.add(w); this.muendungMessen(); } });
     }
@@ -273,7 +273,10 @@ export class Figur {
   }
   schlagen() { this.schlag = 0.28; }
   /** Rückstoß beim Schuss */
-  schiessen() { this.schlag = -0.12; if (this.trommel) this.trommelZiel -= Math.PI / 3; }
+  schiessen() { this.schlag = -0.12; if (this.trommel) this.trommelZiel -= Math.PI / 3; this.hahnT = 0; }
+  /** Revolverhahn (19.12. Abend): schnellt beim Schuss nach vorn (+0,55 rad) und wird in ~0,3 s wieder gespannt */
+  private hahn: THREE.Object3D | null = null;
+  private hahnT = 9;
   /** Revolvertrommel der gehaltenen Waffe: dreht je Schuss um eine Kammer (60°) weiter, schnell eingeschwungen */
   private trommel: THREE.Object3D | null = null;
   private trommelZiel = 0;
@@ -355,6 +358,7 @@ export class Figur {
       this.schlag = Math.min(0, this.schlag + dt);
     }
     if (this.trommel) { const r = this.trommel.rotation; r.z += (this.trommelZiel - r.z) * Math.min(1, dt * 22); }
+    if (this.hahn) { this.hahnT += dt; const t = this.hahnT; this.hahn.rotation.x = t < 0.03 ? 0.55 * (t / 0.03) : t < 0.1 ? 0.55 : 0.55 * Math.max(0, 1 - (t - 0.1) / 0.22); }
     {
       const an = this.laedt && fern && !this.liegt;
       if (this.ladeVorher && !this.laedt && fern && !this.liegt) this.schlag = -0.09; // fertig: Waffe schnappt hoch (wie Rückstoß, kurz)

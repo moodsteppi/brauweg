@@ -381,7 +381,7 @@ function fundZeigen(art: Art, stufe: number) {
 /** 19.12. Abend: Lebensbalken des Riesen wie ein Boss im Battle Royale – oben mittig, sobald er näher als 45 m ist */
 const bossBalken = (() => {
   const d = document.createElement('div');
-  d.style.cssText = 'position:fixed;left:50%;top:' + (HANDY ? '118px' : '172px') + ';transform:translateX(-50%);width:' + (HANDY ? '62vw' : '420px') + ';opacity:0;' +
+  d.style.cssText = 'position:fixed;left:50%;top:' + (HANDY ? '124px' : '200px') + ';transform:translateX(-50%);width:' + (HANDY ? '62vw' : '420px') + ';opacity:0;' +
     'pointer-events:none;z-index:29;transition:opacity .4s;font:800 12px/1 system-ui,sans-serif;color:#fff;text-shadow:0 1px 2px #000;text-align:center;letter-spacing:.12em';
   d.innerHTML = '<div style="margin-bottom:4px">BAHNHOFSRIESE</div><div style="height:12px;border-radius:6px;background:#200a;box-shadow:0 0 0 2px #000a,0 0 12px #f306;overflow:hidden">' +
     '<div style="height:100%;width:100%;background:linear-gradient(180deg,#ff6a3a,#c81e10);transition:width .25s"></div></div>';
@@ -1094,6 +1094,7 @@ function bild(dt: number) {
   andere.zeichnen(dt, { x: kamera.position.x, y: -kamera.position.z });
   zombies.zeichnen(animDt, kamera);
   kisten.zeichnen(dt, ich.x, ich.y);
+  if (rundebild) rundebild.bewacht = kisten.bewacht();
   // 19.12. Abend: geschlossene Waffenkiste in der Nähe glitzert hörbar (alle 1,3 s, bis 14 m)
   glitzerUhr -= dt;
   if (glitzerUhr <= 0) {
