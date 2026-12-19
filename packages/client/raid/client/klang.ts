@@ -148,7 +148,24 @@ export const klang = {
     }, 260 + k * 95);
     if (stufe >= 4) setTimeout(() => { const a = ausgang(nachAbstand(abstand, 30) * 0.2, pan); if (a) for (let j = 0; j < 6; j++) ton(a, 0.25 + j * 0.05, 1800 + j * 260, 2400 + j * 300, 'sine', 0.12); }, 760);
   },
+  /** 19.12. Abend: Koloss setzt zum Ansturm an – tiefes, anschwellendes Brüllen (zwei verstimmte Sägezähne fallend + Rauschen), bis 45 m */
+  bruellen(abstand = 0, pan = 0) {
+    const a = ausgang(nachAbstand(abstand, 45) * 0.85, pan); if (!a) return;
+    ton(a, 0.85, 120, 62, 'sawtooth', 0.32); ton(a, 0.8, 127, 66, 'sawtooth', 0.26); ton(a, 0.6, 240, 150, 'square', 0.06);
+    knall(a, 0.75, 900, 2, 0.55);
+  },
   aufheben() { const a = ausgang(0.35); if (a) { ton(a, 0.08, 900, 1300, 'triangle', 0.5); } },
+  /** 19.12. Abend: Glitzern einer geschlossenen Waffenkiste in der Nähe (wie das Summen der Truhen im Battle Royale) – drei leise,
+   *  helle Glöckchen aus einer Pentatonik, bis 14 m hörbar; bewachte Kisten etwas tiefer und voller */
+  glitzern(abstand: number, pan = 0, wache = false) {
+    const laut = nachAbstand(abstand, 14) * 0.16; if (laut < 0.01) return;
+    const PENTA = [1568, 1760, 2093, 2349, 2637, 3136];
+    for (let k = 0; k < 3; k++) setTimeout(() => {
+      const a = ausgang(laut * (1 - k * 0.2), pan); if (!a) return;
+      const f = PENTA[Math.floor(Math.random() * PENTA.length)] * (wache ? 0.5 : 1);
+      ton(a, 0.55, f, f * 1.002, 'sine', 0.5); ton(a, 0.3, f * 2.01, f * 2.02, 'sine', 0.12);
+    }, k * 120 + Math.random() * 40);
+  },
   klick() { const a = ausgang(0.4); if (a) knall(a, 0.03, 5000, 8); },
   /** Autotür (einsteigen/aussteigen) */
   tuer(abstand = 0) { const a = ausgang(nachAbstand(abstand, 25) * 0.6); if (a) { knall(a, 0.12, 600, 4); ton(a, 0.06, 220, 160, 'square', 0.2); } },

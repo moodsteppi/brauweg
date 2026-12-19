@@ -1,6 +1,6 @@
 // Übernommen aus der Werkstatt (entwuerfe/pc-spiel/spiel/src/client/haupt.ts) per werkzeug/nach_broweg.py – dort ändern, nicht hier.
 // Göttingen Raid – Lauf-Prototyp: Stadt streamen, Bro laufen lassen, Schulterkamera.
-import { STUFEN, stufeCss } from '../../../raid-kern/src/seltenheit.ts';
+import { STUFEN, stufeCss, mitStufe } from '../../../raid-kern/src/seltenheit.ts';
 import { Schadenszahlen } from './schadenszahlen.ts';
 import { Granaten } from './granaten.ts';
 import { gaenseliesel } from './gaenseliesel.ts';
@@ -23,7 +23,7 @@ import { Zombies } from './zombies.ts';
 import { Dinge } from './dinge.ts';
 import { Effekte } from './effekte.ts';
 import { klang, motorKlang } from './klang.ts';
-import { ARTEN, DINGE, MOLOTOW_R, BRAND_DAUER, aufheben, dingZeile, type Art, type InventarSicht, type Ort } from '../../../raid-kern/src/kampf.ts';
+import { ARTEN, DINGE, MOLOTOW_R, BRAND_DAUER, aufheben, dingZeile, waffenWert, type Art, type InventarSicht, type Ort } from '../../../raid-kern/src/kampf.ts';
 import { AUSBAU } from '../../../raid-kern/src/versteck.ts';
 import { Stadt, FASSADEN_ZEIT, BODEN_NASS } from './stadt.ts';
 import { Baeume } from './baeume.ts';
@@ -64,7 +64,7 @@ document.body.prepend(renderer.domElement);
 const szene = new THREE.Scene();
 const kamera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 4000);
 const schadenszahlen = new Schadenszahlen(document.body);
-const granaten = new Granaten((x, y) => weltHoehe(x, y)); szene.add(granaten.gruppe);
+const granaten = new Granaten((x, y) => weltHoehe(x, y), (x0, y0, x1, y1, z) => welt.strahl(x0, y0, x1, y1, z)); szene.add(granaten.gruppe);
 /** Umgebungsverdeckung nur am PC (zweiter Szenendurchlauf), abschaltbar mit ?ohneao */
 // 12.12.: bei Robin (League parallel) blieb die Stadt mit AO ungeladen, ein Testbrowser stürzte mit AO ab – deshalb
 // merkt sich das Spiel „ohne AO“, sobald das Laden einmal hängt, und startet dann ohne
@@ -222,6 +222,7 @@ andere.sitzLage = (id) => autos.sitzLage(id);
 andere.fernAb = HANDY ? 20 : 45;
 andere.mitMir = (id) => { const mein = ich.fz ?? -1; return mein >= 0 && autos.sitzt.get(id)?.[0] === mein; };
 const zombies = new Zombies();
+zombies.ansturm = (x, y) => klang.bruellen(Math.hypot(x - ich.x, y - ich.y), pan(x, y));
 zombies.feuerAn = (p) => stimmung.feuer(p, 0.55); zombies.feuerWeg = (i) => stimmung.feuerWeg(i); zombies.feuerSetzen = (i, p) => stimmung.feuerSetzen(i, p);
 szene.add(zombies.gruppe);
 const moebel = new Moebelbild(haeuser, 38, stadt.nacht);
@@ -351,9 +352,38 @@ function hotbarZeigen(i: InventarSicht) {
 }
 const feuerKnopf = document.querySelector<HTMLElement>('[data-knopf="schiessen"]');
 const granatKnopf = document.querySelector<HTMLElement>('[data-knopf="werfen"]');
+/** 19.12. Abend: Fundkarte wie im Battle Royale – neue Waffe ab Selten: Stufe, Name und zwei Werte mittig unten, 1,8 s, springt auf */
+const fundKarte = (() => {
+  const d = document.createElement('div');
+  // Handy: oben unter der Uhr (unten liegt dort der Aufheben-Hinweis über der Leiste)
+  d.style.cssText = 'position:fixed;left:50%;' + (HANDY ? 'top:96px;' : 'bottom:24%;') + 'transform:translate(-50%,0) scale(.6);opacity:0;pointer-events:none;z-index:30;' +
+    'padding:8px 22px 9px;border-radius:10px;text-align:center;font:600 13px/1.25 system-ui,sans-serif;color:#fff;' +
+    'transition:transform .22s cubic-bezier(.2,1.6,.4,1),opacity .2s;text-shadow:0 1px 2px #000a;min-width:190px';
+  document.body.appendChild(d); return d;
+})();
+let fundKarteAus = 0;
+function fundZeigen(art: Art, stufe: number) {
+  const w = DINGE[art].waffe; if (!w) return;
+  const m = mitStufe(w, stufe), c = stufeCss(stufe);
+  fundKarte.style.background = `linear-gradient(180deg, ${c}, ${c}cc 55%, #111c)`, fundKarte.style.backgroundColor = '#151515';
+  fundKarte.style.boxShadow = `0 0 ${10 + stufe * 6}px ${c}, inset 0 0 0 2px #fff6`;
+  const werte = DINGE[art].typ === 'fern' ? `Schaden ${Math.round(m.schaden * m.kugeln)} · Magazin ${m.magazin}` : `Schaden ${Math.round(m.schaden)}`;
+  fundKarte.innerHTML = `<div style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;opacity:.95">${STUFEN[stufe].name}</div>` +
+    `<div style="font-size:21px;font-weight:800;margin:1px 0 2px">${DINGE[art].name}</div><div style="font-size:12px;opacity:.9">${werte}</div>`;
+  fundKarte.style.transition = 'none'; fundKarte.style.transform = 'translate(-50%,0) scale(.6)'; fundKarte.style.opacity = '0';
+  void fundKarte.offsetWidth;
+  fundKarte.style.transition = ''; fundKarte.style.transform = 'translate(-50%,0) scale(1)'; fundKarte.style.opacity = '1';
+  clearTimeout(fundKarteAus);
+  fundKarteAus = window.setTimeout(() => { fundKarte.style.opacity = '0'; fundKarte.style.transform = 'translate(-50%,8px) scale(.95)'; }, 1800);
+}
 function invZeigen(i: InventarSicht) {
   const alt = inv;
   inv = i;
+  // neue Waffe aufgenommen (nicht beim ersten Inventar): Fernwaffe oder Nahwaffe ab Selten
+  if (alt) {
+    if (i.fern && (i.fern !== alt.fern || (i.fernStufe ?? 0) !== (alt.fernStufe ?? 0)) && (i.fernStufe ?? 0) >= 2) fundZeigen(i.fern, i.fernStufe ?? 0);
+    else if (i.nah !== 'faust' && (i.nah !== alt.nah || (i.nahStufe ?? 0) !== (alt.nahStufe ?? 0)) && (i.nahStufe ?? 0) >= 2) fundZeigen(i.nah, i.nahStufe ?? 0);
+  }
   rucksack.neu(i);
   const art = i.hand === 1 && i.fern ? i.fern : i.nah;
   anz.name.textContent = DINGE[art].name;
@@ -497,6 +527,7 @@ function ereignis(e: (string | number)[]) {
       klang.bumm(d * 2.2, pan(x, y));
       break;
     }
+    case 'kolossBeute': { dinge.beuteZeigen(e[1] as number, e[2] as number, e[3] as number, e[4] as number); klang.fund(e[4] as number, Math.hypot((e[1] as number) - ich.x, (e[2] as number) - ich.y), pan(e[1] as number, e[2] as number)); break; }
     case 'platzt': {
       // Bläher platzt (13.12.): kleine faulige Gaswolke (gelbgrün, kein Funkenflug) mit Fetzen, Knall gedämpfter als beim Auto
       const [, x, y, z] = e as [string, number, number, number];
@@ -674,6 +705,7 @@ let kamAbstand = SCHULTER.hinten, zielAnteil = 0, autoAnteil = 0, luftAnteil = 0
 let wackeln = 0, rueck = 0;
 /** 19.12.: F wird gehalten (Wurfvorschau), Loslassen wirft */
 let wurfHalten = false;
+let glitzerUhr = 0;
 /** 19.12.: gewählte Wurfsorte (0 Granate, 1 Molotow) – beim Halten von F mit Q umschalten */
 let wurfWahl = 0, wahlTaste = false;
 /** 19.12.: Salve (eigene Schüsse in Folge) für Kletterblick und Fadenkreuz */
@@ -879,7 +911,16 @@ function hudZeichnen(dt: number) {
   } else if (d) {
     const taste = eingabe.geraet === 'pad' ? 'X' : eingabe.geraet === 'touch' ? 'Nutzen' : 'E';
     const info = DINGE[d.art];
-    anz.hinweis.innerHTML = `<kbd>${taste}</kbd>${info.name}${d.n > 1 && info.typ !== 'fern' ? ` (${d.n})` : ''} ${info.typ === 'wert' ? `· ${info.wert} Punkte` : 'aufheben'}`;
+    // 19.12. Abend: Waffen mit Stufe in Farbe und Pfeil – besser (▲ grün) / schlechter (▼ rot) als die eigene im selben Platz
+    let name = info.name, pfeil = '';
+    if ((info.typ === 'fern' || info.typ === 'nah') && inv) {
+      const st = d.stufe;
+      if (st > 0) name = `<b style="color:${stufeCss(st)}">${STUFEN[st].name} ${info.name}</b>`;
+      const jetzt = info.typ === 'fern' ? inv.fern : inv.nah, jetztSt = info.typ === 'fern' ? inv.fernStufe ?? 0 : inv.nahStufe ?? 0;
+      const neu = waffenWert(d.art, st), alt = jetzt ? waffenWert(jetzt, jetztSt) : 0;
+      if (!jetzt || neu > alt * 1.02) pfeil = ' <b style="color:#5ee05e">▲</b>'; else if (neu < alt * 0.98) pfeil = ' <b style="color:#ff6a5a">▼</b>';
+    }
+    anz.hinweis.innerHTML = `<kbd>${taste}</kbd>${name}${d.n > 1 && info.typ !== 'fern' ? ` (${d.n})` : ''} ${info.typ === 'wert' ? `· ${info.wert} Punkte` : 'aufheben'}${pfeil}`;
     anz.hinweis.style.display = 'block';
   } else {
     const h = vh;
@@ -989,6 +1030,13 @@ function bild(dt: number) {
   andere.zeichnen(dt, { x: kamera.position.x, y: -kamera.position.z });
   zombies.zeichnen(animDt, kamera);
   kisten.zeichnen(dt, ich.x, ich.y);
+  // 19.12. Abend: geschlossene Waffenkiste in der Nähe glitzert hörbar (alle 1,3 s, bis 14 m)
+  glitzerUhr -= dt;
+  if (glitzerUhr <= 0) {
+    glitzerUhr = 1.3;
+    const g = meinLeben > 0 ? kisten.naechsteGlimmend() : null, d = g ? Math.hypot(g.x - ich.x, g.y - ich.y) : 99;
+    if (g && d < 14) klang.glitzern(d, pan(g.x, g.y), g.wache);
+  }
   dinge.zeichnen(dt, ich.x, ich.y);
   moebel.aktualisieren(ich.x, ich.y);
   effekte.zeichnen(dt);

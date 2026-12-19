@@ -20,6 +20,10 @@ const ABSTAND = 0.62;
 
 /** 12.12. (Robin: „verschiedene Zombies, vielleicht einen sehr viel stärkeren, selteneren, größeren oder einen mit Axt“):
  *  Arten mit eigenen Werten; tempo/groesse sind Faktoren, stossFest 0…1 schluckt Rückstoß, anteil = Wahrscheinlichkeit beim Erscheinen */
+/** 19.12.: wie stark der Anteil je Art mit der Härte wächst (Schlurfer, Läufer, Axt, Koloss, Schreier, Bläher) */
+export const HAERTE_PLUS = [-0.45, 1.0, 1.2, 2.2, 0.3, 0.8];
+/** 19.12. Abend: Koloss-Ansturm */
+export const STURM_LAUERN = 0.75, STURM_TEMPO = 7.5, STURM_SCHADEN = 35;
 export interface ZombieArt { name: string; anteil: number; leben: number; tempo: number; schaden: number; weite: number; pause: number; ausholen: number; groesse: number; radius: number; stossFest: number; stoss: number }
 export const ZOMBIE_ARTEN: readonly ZombieArt[] = [
   { name: 'schlurfer', anteil: 0.68, leben: 60, tempo: 1, schaden: SCHADEN, weite: ANGRIFF_WEITE, pause: ANGRIFF_PAUSE, ausholen: AUSHOLEN, groesse: 1, radius: RADIUS, stossFest: 0, stoss: 0 },
@@ -45,6 +49,12 @@ export interface Zombie {
   art?: number;
   /** 19.12.: brennt bis zu dieser Zeit (Horde-Uhr, Molotow) */
   brenntBis?: number;
+  /** 19.12.: flieht bis zu dieser Zeit weg von (fliehX, fliehY) – Feuer */
+  fliehBis?: number; fliehX?: number; fliehY?: number;
+  /** 19.12.: Nachbrennen – wer zündete, wann zuletzt im Feuer getroffen */
+  brennVon?: number; brandZeit?: number;
+  /** 19.12. Abend: Koloss-Ansturm – 1 lauert, 2 rennt, 3 benommen (Wand); Restzeit, Richtung, ab wann wieder, wen schon getroffen */
+  sturm?: number; sturmT?: number; sturmW?: number; sturmAb?: number; sturmTraf?: number[];
   opfer: number; zielX: number; zielY: number; zuletztGesehen: number;
   denken: number; angriff: number; wachZeit: number; totZeit: number;
 }
@@ -77,9 +87,14 @@ export class Horde {
     for (let i = 0; i < anzahl; i++) this.zombies.push(this.neu(i + 1));
   }
 
-  private artWaehlen() {
-    let w = this.zufall();
-    for (let i = 0; i < ZOMBIE_ARTEN.length; i++) { w -= ZOMBIE_ARTEN[i].anteil; if (w < 0) return i; }
+  /** 19.12. Abend (Robin: stärkere Zombies einkalkulieren, Spieler haben alle Waffen): Härte 0…1 steigt mit der Runde (Raum setzt sie
+   *  je Phase); Nachrücker sind dann öfter Läufer, Axt und Koloss, seltener Schlurfer. Gewichte je Art: Faktor 1 + HAERTE_PLUS × Härte */
+  haerte = 0;
+  artWaehlen() {
+    let summe = 0;
+    for (let i = 0; i < ZOMBIE_ARTEN.length; i++) summe += ZOMBIE_ARTEN[i].anteil * Math.max(0.05, 1 + (HAERTE_PLUS[i] ?? 0) * this.haerte);
+    let w = this.zufall() * summe;
+    for (let i = 0; i < ZOMBIE_ARTEN.length; i++) { w -= ZOMBIE_ARTEN[i].anteil * Math.max(0.05, 1 + (HAERTE_PLUS[i] ?? 0) * this.haerte); if (w < 0) return i; }
     return 0;
   }
 
@@ -144,6 +159,8 @@ export class Horde {
   /** Schaden an einem Zombie; true, wenn er umfällt */
   /** gestorbene Bläher, die der Raum noch platzen lassen muss (Schaden im Umkreis, Ereignis 'platzt') */
   platzer: { x: number; y: number; z: number; von: number }[] = [];
+  /** 19.12. Abend: gefallene Kolosse (Raum lässt dort Beute fallen) */
+  gefallen: { x: number; y: number; z: number; von: number }[] = [];
 
   verletzen(z: Zombie, schaden: number, vonX: number, vonY: number, von = -1): boolean {
     if (z.zustand === Z.TOT) return false;
@@ -153,7 +170,7 @@ export class Horde {
     // Rückstoß
     const d = Math.hypot(z.x - vonX, z.y - vonY) || 1, fest = 1 - artVon(z).stossFest;
     z.vx += ((z.x - vonX) / d) * 3 * fest; z.vy += ((z.y - vonY) / d) * 3 * fest;
-    if (z.leben <= 0) { z.zustand = Z.TOT; z.totZeit = this.zeit; if (z.art === BLAEHER) this.platzer.push({ x: z.x, y: z.y, z: z.z, von }); return true; }
+    if (z.leben <= 0) { z.zustand = Z.TOT; z.totZeit = this.zeit; if (z.art === BLAEHER) this.platzer.push({ x: z.x, y: z.y, z: z.z, von }); if (ZOMBIE_ARTEN[z.art ?? 0].name === 'koloss') this.gefallen.push({ x: z.x, y: z.y, z: z.z, von }); return true; }
     return false;
   }
 
@@ -214,15 +231,61 @@ export class Horde {
         let dw = w - z.blick; dw = Math.atan2(Math.sin(dw), Math.cos(dw));
         z.blick += Math.max(-4 * zdt, Math.min(4 * zdt, dw));
       }
-      const tvx = d > 0.3 ? Math.sin(z.blick) * soll : 0, tvy = d > 0.3 ? Math.cos(z.blick) * soll : 0;
-      z.vx += (tvx - z.vx) * Math.min(1, zdt * 6); z.vy += (tvy - z.vy) * Math.min(1, zdt * 6);
+      // 19.12.: Flucht vor dem Feuer schlägt alles (auch Angriff): schnell wegdrehen, rennen
+      const flieht = (z.fliehBis ?? 0) > this.zeit;
+      if (flieht) {
+        const fx = z.x - z.fliehX!, fy = z.y - z.fliehY!, w = Math.atan2(fx, fy || 1e-6);
+        let dw = w - z.blick; dw = Math.atan2(Math.sin(dw), Math.cos(dw));
+        z.blick += Math.max(-9 * zdt, Math.min(9 * zdt, dw));
+        soll = TEMPO.jagen * A.tempo * 1.15;
+      }
+      // 19.12. Abend: Koloss-Ansturm (Robin: stärkere Zombies einkalkulieren) – lauert 0,75 s (brüllt, duckt sich, dreht nur langsam
+      // nach = Zeit zum Ausweichen), rennt dann 1,3 s geradeaus mit 7,5 m/s. Treffer: 35 + 2,8 m Stoß; Wand: 1 s benommen.
+      // Nur mit freier Sicht auf das Opfer in 5–13 m, danach 7 s Pause.
+      if (A.name === 'koloss' && !flieht) {
+        const b = z.opfer >= 0 ? lebende.find((q) => q.id === z.opfer) : undefined;
+        if (!z.sturm && b && z.zustand === Z.JAGEN && this.zeit >= (z.sturmAb ?? 0)) {
+          const bd = Math.hypot(b.x - z.x, b.y - z.y);
+          if (bd > 5 && bd < 13 && Math.abs(b.z - z.z) < 1 && this.welt.strahl(z.x, z.y, b.x, b.y, z.z + 1) >= 1) { z.sturm = 1; z.sturmT = STURM_LAUERN; }
+        }
+        if (z.sturm === 1) {
+          soll = 0;
+          if (b) { let dw = Math.atan2(b.x - z.x, b.y - z.y) - z.blick; dw = Math.atan2(Math.sin(dw), Math.cos(dw)); z.blick += Math.max(-2.5 * zdt, Math.min(2.5 * zdt, dw)); }
+          z.sturmT! -= zdt;
+          // Laufzeit nach Abstand: 2,5 m über das Ziel hinaus (v1 mit fest 1,3 s blieb bei 12 m Abstand 4 m davor stehen)
+          if (z.sturmT! <= 0) { const bd = b ? Math.hypot(b.x - z.x, b.y - z.y) : 8; z.sturm = 2; z.sturmT = Math.max(0.8, Math.min(2.2, (bd + 2.5) / STURM_TEMPO + 0.25)); z.sturmW = z.blick; z.sturmTraf = []; }
+        } else if (z.sturm === 2) {
+          z.blick = z.sturmW!; soll = STURM_TEMPO;
+          z.sturmT! -= zdt;
+          if (z.sturmT! <= 0) { z.sturm = 0; z.sturmAb = this.zeit + 7; }
+        } else if (z.sturm === 3) {
+          soll = 0; z.sturmT! -= zdt;
+          if (z.sturmT! <= 0) { z.sturm = 0; z.sturmAb = this.zeit + 7; }
+        }
+      }
+      const geht = d > 0.3 || flieht || z.sturm === 2;
+      const tvx = geht ? Math.sin(z.blick) * soll : 0, tvy = geht ? Math.cos(z.blick) * soll : 0;
+      const zug = z.sturm === 2 ? 14 : 6; // Ansturm zieht schneller an
+      z.vx += (tvx - z.vx) * Math.min(1, zdt * zug); z.vy += (tvy - z.vy) * Math.min(1, zdt * zug);
       // Abstand zu Nachbarn
       for (const n of this.nachbarn(z)) {
         const ax = z.x - n.x, ay = z.y - n.y, a = Math.hypot(ax, ay);
         const ab = 0.75 + A.radius + artVon(n).radius - 2 * RADIUS;
         if (a > 0 && a < ab) { z.vx += (ax / a) * (ab - a) * 8 * zdt * 10; z.vy += (ay / a) * (ab - a) * 8 * zdt * 10; }
       }
+      const vorX = z.x, vorY = z.y;
       this.welt.schieben(z, z.vx * zdt, z.vy * zdt, A.radius, z.z);
+      if (z.sturm === 2) {
+        // Wand: kaum vorangekommen, obwohl schon schnell → benommen
+        const soll2 = Math.hypot(z.vx, z.vy) * zdt;
+        if (soll2 > 0.08 && Math.hypot(z.x - vorX, z.y - vorY) < soll2 * 0.3) { z.sturm = 3; z.sturmT = 1; z.vx = z.vy = 0; }
+        for (const b of lebende) {
+          if (z.sturm !== 2 || z.sturmTraf!.includes(b.id) || Math.hypot(b.x - z.x, b.y - z.y) > A.radius + 0.75 || Math.abs(b.z - z.z) > 1.5) continue;
+          z.sturmTraf!.push(b.id);
+          treffer.push({ opfer: b.id, schaden: STURM_SCHADEN, von: z.id, stoss: 2.8, vonX: z.x - Math.sin(z.sturmW!), vonY: z.y - Math.cos(z.sturmW!) });
+          z.sturm = 0; z.sturmAb = this.zeit + 7; z.angriff = A.pause;
+        }
+      }
       // Lebende Zombies hart auseinander (beim Angriff steht die Geschwindigkeit auf null, dann reichte das Abstoßen oben nicht)
       for (const n of this.nachbarn(z)) {
         if (n.zustand === Z.TOT) continue;
@@ -492,13 +555,18 @@ export class Horde {
   }
 
   /** Zombies im Umkreis für einen Spieler (Sichtbereich) */
+  /** 9. Feld der Zeile: Bits 1 brennt, 2 lauert (Ansturm), 4 rennt (Ansturm), 8 benommen; 0 = Feld fehlt */
+  private merkmale(z: Zombie) {
+    if (z.zustand === Z.TOT) return 0;
+    return ((z.brenntBis ?? 0) > this.zeit ? 1 : 0) | (z.sturm === 1 ? 2 : 0) | (z.sturm === 2 ? 4 : 0) | (z.sturm === 3 ? 8 : 0);
+  }
   zeilenUm(x: number, y: number, r = 140): ZombieZeile[] {
     const aus: ZombieZeile[] = [];
     for (const z of this.zombies) {
       if (Math.abs(z.x - x) > r || Math.abs(z.y - y) > r) continue;
       if (z.zustand === Z.TOT && this.zeit - z.totZeit > 15) continue;
       aus.push([z.id, Math.round(z.x * 100) / 100, Math.round(z.y * 100) / 100, Math.round(z.z * 100) / 100, Math.round(z.blick * 100) / 100,
-        Math.round(Math.hypot(z.vx, z.vy) * 10) / 10, z.zustand, z.art ?? 0, ...((z.brenntBis ?? 0) > this.zeit && z.zustand !== Z.TOT ? [1] : [])] as ZombieZeile);
+        Math.round(Math.hypot(z.vx, z.vy) * 10) / 10, z.zustand, z.art ?? 0, ...(this.merkmale(z) ? [this.merkmale(z)] : [])] as ZombieZeile);
     }
     return aus;
   }

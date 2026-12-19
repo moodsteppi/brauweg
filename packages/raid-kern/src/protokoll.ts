@@ -36,7 +36,7 @@ export type AnServer =
 export type SpielerZeile = [number, number, number, number, number, number, number, number, number, number];
 /** Zombie im Schnappschuss: id, x, y, z, blick, tempo, zustand */
 /** id, x, y, z, blick, tempo, zustand, art (Index in ZOMBIE_ARTEN, 12.12.) */
-/** id, x, y, z, blick, tempo, zustand, art, brennt (19.12., 1 = steht im Molotow-Feuer, fehlt = nein) */
+/** id, x, y, z, blick, tempo, zustand, art, merkmale (19.12., Bits: 1 brennt, 2 lauert, 4 rennt (Koloss-Ansturm), 8 benommen; fehlt = 0) */
 export type ZombieZeile = [number, number, number, number, number, number, number, number, number?];
 
 export interface Steckbrief { id: number; name: string; skin: string; team: number; bot: boolean }

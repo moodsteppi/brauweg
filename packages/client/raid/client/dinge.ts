@@ -107,6 +107,12 @@ function buegel(r: number, y: number, z: number, m: THREE.Material) {
   const geo = new THREE.TorusGeometry(r, 0.003, 6, 12, Math.PI); geo.rotateZ(Math.PI); geo.rotateY(Math.PI / 2);
   const o = new THREE.Mesh(geo, m); o.position.set(0, y, z); o.castShadow = true; return o;
 }
+/** 19.12.: gebogenes Magazin als Umriss (z, y): oben bei y = 0 von z0 bis z0 + breite, unten bei y = tiefe (negativ) um vor nach vorn gewandert */
+function bogen(z0: number, breite: number, tiefe: number, vor: number): [number, number][] {
+  const n = 8, vorn: [number, number][] = [], hinten: [number, number][] = [];
+  for (let i = 0; i <= n; i++) { const u = i / n, dz = vor * u * u; vorn.push([z0 + breite + dz, tiefe * u]); hinten.push([z0 + dz, tiefe * u]); }
+  return [...vorn, ...hinten.reverse()];
+}
 /** Umriss (z, y) um (zc, yc) mit Drehung rx wie kipp(), als Profil der Dicke d */
 function gedreht(pts: [number, number][], zc: number, yc: number, rx: number, d: number, m: THREE.Material) {
   const c = Math.cos(rx), s = Math.sin(rx);
@@ -228,39 +234,58 @@ export function modellFuer(art: Art): THREE.Object3D {
       const ring = new THREE.Mesh(new THREE.TorusGeometry(0.014, 0.0025, 5, 14), M.silber); ring.position.set(-0.022, 0.058, 0); ring.rotation.y = Math.PI / 2; g.add(ring);
       break;
     }
-    // 19.12.: Maschinenpistole – kurzes Gehäuse, langes Stangenmagazin unten vor dem Griff, Klappschaft aus Draht, kurzer Lauf
+    // 19.12.: Maschinenpistole. v2 (Abend, Mangel „nur Quader“): Gehäuse als Umriss mit abgeschrägter Nase, Handschutz darunter,
+    // gebogenes Magazin, schräger Pistolengriff, Spannrohr über dem Lauf, Trommelkimme, Ringkorn, Schiebeschaft mit Kappe
     case 'mp': {
       g.add(
-        box(0.04, 0.06, 0.26, M.dunkel, 0, 0.035, 0.07),             // Gehäuse
-        rohr(0.011, 0.011, 0.1, M.stahl, 0, 0.045, 0.25),            // Lauf
-        rohr(0.016, 0.016, 0.03, M.dunkel, 0, 0.045, 0.3),           // Mündung
-        box(0.022, 0.15, 0.034, M.dunkel, 0, -0.06, 0.13),           // Stangenmagazin
-        box(0.032, 0.1, 0.04, M.griff, 0, -0.045, -0.02),            // Griff
-        box(0.006, 0.006, 0.06, M.stahl, 0, -0.008, 0.02), box(0.005, 0.02, 0.006, M.stahl, 0, 0.0, 0.03), // Bügel, Abzug
-        box(0.044, 0.016, 0.05, M.stahl, 0, 0.072, 0.05),            // Visierbrücke
-        box(0.004, 0.012, 0.004, M.stahl, 0, 0.072, 0.19),           // Korn
-        box(0.006, 0.006, 0.2, M.stahl, 0.016, 0.03, -0.15), box(0.006, 0.006, 0.2, M.stahl, -0.016, 0.03, -0.15), // Drahtschaft
-        box(0.04, 0.05, 0.008, M.stahl, 0, 0.015, -0.25),            // Schaftkappe
+        profil([-0.07, -0.07, -0.06, 0.16, 0.178, 0.192, 0.192, 0.17], [0.014, 0.058, 0.068, 0.068, 0.062, 0.048, 0.028, 0.014], 0.042, M.dunkel), // Gehäuse
+        box(0.046, 0.054, 0.012, M.stahl, 0, 0.041, -0.074),         // Gehäusedeckel hinten
+        profil([0.12, 0.24, 0.258, 0.258, 0.244, 0.14, 0.12], [0.03, 0.03, 0.022, 0.002, -0.012, -0.012, 0.004], 0.048, M.griff), // Handschutz
+        rohr(0.009, 0.009, 0.1, M.stahl, 0, 0.036, 0.29),            // Lauf
+        rohr(0.013, 0.012, 0.028, M.dunkel, 0, 0.036, 0.345, 10),    // Mündung
+        rohr(0.0085, 0.0085, 0.13, M.stahl, 0, 0.062, 0.25, 10),     // Spannrohr
+        box(0.008, 0.012, 0.016, M.stahl, -0.012, 0.064, 0.27),      // Spanngriff links
+        box(0.036, 0.03, 0.05, M.dunkel, 0, 0.0, 0.1),               // Magazinschacht
+        gedreht(bogen(0.0, 0.032, -0.175, 0.04), 0.084, 0.0, 0, 0.022, M.dunkel), // gebogenes Magazin
+        box(0.026, 0.008, 0.036, M.stahl, 0, -0.178, 0.137),         // Magazinboden
+        gedreht([[0.018, 0], [0.021, -0.03], [0.016, -0.045], [0.021, -0.07], [0.018, -0.1], [-0.018, -0.104], [-0.022, -0.06], [-0.02, 0]], -0.022, 0.014, 0.26, 0.032, M.griff), // Griff
+        buegel(0.019, 0.012, 0.028, M.stahl),
+        box(0.005, 0.02, 0.006, M.stahl, 0, 0.006, 0.026),           // Abzug
+        zyl(0.011, 0.022, M.stahl, 0, 0.08, -0.045, true),            // Trommelkimme
       );
+      const hood = new THREE.Mesh(new THREE.TorusGeometry(0.011, 0.0028, 6, 14), M.stahl); hood.position.set(0, 0.082, 0.235); g.add(hood, box(0.004, 0.012, 0.004, M.stahl, 0, 0.076, 0.235));
+      for (const x of [-0.017, 0.017]) g.add(rohr(0.0042, 0.0042, 0.2, M.stahl, x, 0.04, -0.17, 6)); // Schiebeschaft
+      g.add(profil([-0.262, -0.262, -0.272, -0.282, -0.282, -0.272], [-0.02, 0.07, 0.078, 0.066, -0.026, -0.032], 0.046, M.dunkel)); // Schaftkappe
+      g.add(box(0.002, 0.016, 0.04, M.griff, 0.0215, 0.05, 0.06));    // Auswurffenster rechts
       break;
     }
-    // 19.12.: Sturmgewehr – Gehäuse mit Tragegriff-Schiene, gebogenes Magazin, Handschutz mit Rillen, fester Schaft, Mündungsfeuerdämpfer
+    // 19.12.: Sturmgewehr. v2 (Abend, Mangel „nur Quader“): Ober- und Untergehäuse als Umriss (Magazinschacht ausgestellt),
+    // achteckiger Handschutz mit Schlitzen, Bananenmagazin, Dreieckskorn, Puffer-Rohr mit Schulterstütze, Spannhebel, Feuerdämpfer mit Schlitzen
     case 'sturm': {
-      const mag = box(0.026, 0.16, 0.05, M.dunkel, 0, -0.065, 0.1); mag.rotation.x = -0.32; // Boden nach vorn gebogen
       g.add(
-        box(0.044, 0.07, 0.3, M.dunkel, 0, 0.04, 0.05),              // Gehäuse
-        box(0.05, 0.055, 0.24, M.griff, 0, 0.045, 0.32),             // Handschutz
-        rohr(0.011, 0.011, 0.2, M.stahl, 0, 0.05, 0.52),             // Lauf
-        rohr(0.015, 0.013, 0.05, M.dunkel, 0, 0.05, 0.64),           // Feuerdämpfer
-        mag,
-        box(0.032, 0.1, 0.04, M.griff, 0, -0.05, -0.05),             // Pistolengriff
-        box(0.006, 0.006, 0.06, M.stahl, 0, -0.008, 0.0), box(0.005, 0.02, 0.006, M.stahl, 0, 0.0, 0.01),
-        box(0.016, 0.012, 0.3, M.stahl, 0, 0.082, 0.1),              // Schiene oben
-        box(0.02, 0.03, 0.02, M.stahl, 0, 0.098, -0.04), box(0.006, 0.03, 0.006, M.stahl, 0, 0.09, 0.44), // Kimme, Korn
-        profil([-0.1, -0.38, -0.39, -0.39, -0.1], [0.06, 0.055, 0.045, -0.06, 0.0], 0.04, M.griff), // Schaft
-        box(0.044, 0.12, 0.016, M.dunkel, 0, -0.0, -0.395),          // Schaftkappe
+        profil([-0.1, -0.1, -0.094, 0.168, 0.174, 0.174], [0.046, 0.08, 0.088, 0.088, 0.082, 0.046], 0.04, M.dunkel), // Obergehäuse
+        profil([-0.1, 0.174, 0.174, 0.148, 0.142, 0.072, 0.066, 0.02, -0.045, -0.1], [0.047, 0.047, 0.03, 0.008, -0.026, -0.026, 0.0, 0.0, 0.004, 0.022], 0.044, M.stahl), // Untergehäuse mit Schacht
+        rohr(0.026, 0.026, 0.27, M.griff, 0, 0.064, 0.31, 8),          // Handschutz (achteckig)
+        rohr(0.0105, 0.0105, 0.24, M.stahl, 0, 0.064, 0.55),         // Lauf
+        box(0.03, 0.032, 0.03, M.dunkel, 0, 0.066, 0.47),             // Gasblock
+        profil([0.456, 0.484, 0.474, 0.462], [0.08, 0.08, 0.14, 0.14], 0.012, M.dunkel), // Dreieckskorn
+        rohr(0.0145, 0.0145, 0.065, M.dunkel, 0, 0.064, 0.695, 6),    // Feuerdämpfer
+        gedreht(bogen(0.0, 0.058, -0.2, 0.06), 0.076, -0.02, 0, 0.026, M.dunkel), // Bananenmagazin
+        gedreht([[0.02, 0], [0.023, -0.028], [0.017, -0.042], [0.023, -0.065], [0.02, -0.1], [-0.019, -0.106], [-0.024, -0.06], [-0.021, 0]], -0.035, 0.008, 0.32, 0.034, M.griff), // Griff
+        buegel(0.022, 0.003, 0.03, M.stahl),
+        box(0.005, 0.022, 0.006, M.stahl, 0, -0.003, 0.028),          // Abzug
+        box(0.016, 0.012, 0.56, M.stahl, 0, 0.094, 0.17),            // Schiene über Gehäuse + Handschutz
+        box(0.022, 0.032, 0.024, M.stahl, 0, 0.114, -0.05),           // Kimme
+        box(0.034, 0.008, 0.018, M.stahl, 0, 0.084, -0.112),          // Spannhebel
+        zyl(0.008, 0.012, M.stahl, 0.024, 0.07, 0.11, true),           // Schließhilfe rechts
+        box(0.002, 0.02, 0.06, M.griff, 0.0205, 0.064, 0.07),         // Auswurffenster rechts
+        rohr(0.017, 0.017, 0.15, M.stahl, 0, 0.064, -0.17, 12),       // Puffer-Rohr
+        profil([-0.2, -0.39, -0.402, -0.402, -0.388, -0.31, -0.2], [0.092, 0.086, 0.074, -0.056, -0.062, -0.018, 0.034], 0.042, M.griff), // Schulterstütze
+        profil([-0.402, -0.418, -0.418, -0.402], [0.078, 0.074, -0.06, -0.058], 0.046, M.dunkel), // Gummikappe
       );
-      for (let z = 0.23; z < 0.42; z += 0.03) g.add(box(0.052, 0.006, 0.012, M.dunkel, 0, 0.073, z)); // Rillen am Handschutz
+      for (let z = 0.2; z < 0.43; z += 0.038) g.add(box(0.056, 0.008, 0.02, M.dunkel, 0, 0.064, z)); // Schlitze im Handschutz
+      for (let z = -0.05; z < 0.44; z += 0.03) g.add(box(0.02, 0.004, 0.01, M.dunkel, 0, 0.101, z)); // Rasten der Schiene
+      for (const r of [0, 2.1, 4.2]) { const s = box(0.004, 0.03, 0.03, M.griff, 0, 0.064, 0.705); s.rotation.z = r; g.add(s); } // Schlitze am Dämpfer
       break;
     }
     case 'brecheisen': {
@@ -470,6 +495,13 @@ export class Dinge {
   /** Lichtsäulen (19.12.): offener Zylinder, additiv, steigt 0,15 s hoch und verblasst in 2,2 s */
   private saeulen: { m: THREE.Mesh; t: number; stufe: number; x: number; y: number }[] = [];
   private saeuleGeo = new THREE.CylinderGeometry(0.32, 0.42, 1, 20, 1, true).translate(0, 0.5, 0);
+  /** 19.12. Abend: Funkenstoß beim Aufschnappen (mit der Lichtsäule) – Funken in Stufenfarbe fliegen hoch und rieseln, höchstens 120 */
+  private funken: { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; r: number; g: number; b: number }[] = [];
+  private funkenMesh = (() => {
+    const m = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.055, 0), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), 120);
+    m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(120 * 3), 3); m.count = 0; m.frustumCulled = false; return m;
+  })();
+  private funkenFarbe = new THREE.Color();
   /** 19.12.: Episch/Legendär am Boden – schmaler Lichtstrahl 2,6 m in Stufenfarbe (von Weitem zu sehen), höchstens 48 */
   private strahlen = (() => {
     const geo = new THREE.CylinderGeometry(0.05, 0.13, 2.6, 10, 1, true).translate(0, 1.3, 0);
@@ -486,12 +518,21 @@ export class Dinge {
     if (f) this.fund?.(f.stufe, f.x, f.y);
     this.fundOffen = { x, y, stufe, t: this.zeit };
   }
+  /** 19.12. Abend: Säule + Funken auch ohne Kiste (Koloss-Beute) */
+  beuteZeigen(x: number, y: number, z: number, stufe: number) { this.saeule(x, y, z - 0.3, stufe); }
   private saeule(x: number, y: number, z: number, stufe: number) {
     const da = this.saeulen.find((s) => Math.hypot(s.x - x, s.y - y) < 0.5 && this.zeit - s.t < 2.2);
     if (da) { if (stufe > da.stufe) { da.stufe = stufe; (da.m.material as THREE.MeshBasicMaterial).color.setHex(STUFEN[stufe].farbe); } return; }
     const m = new THREE.Mesh(this.saeuleGeo, new THREE.MeshBasicMaterial({ color: STUFEN[stufe].farbe, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
     m.position.set(x, z, -y); m.frustumCulled = false; this.gruppe.add(m);
     this.saeulen.push({ m, t: this.zeit + 0.28, stufe, x, y }); // erst wenn der Deckel aufschnappt
+    // Funken: 26 (Legendär 40) aus der Kistenöffnung, nach oben und außen, jeder etwas heller als die Stufenfarbe
+    const c = this.funkenFarbe.setHex(STUFEN[stufe].farbe), n = stufe >= 4 ? 40 : 26;
+    for (let i = 0; i < n && this.funken.length < 120; i++) {
+      const w = Math.random() * Math.PI * 2, v = 1.2 + Math.random() * 2.2, hell = 0.08 + Math.random() * 0.3;
+      this.funken.push({ x: x + Math.sin(w) * 0.2, y: y + Math.cos(w) * 0.2, z: z + 0.55, vx: Math.sin(w) * v * 0.55, vy: Math.cos(w) * v * 0.55, vz: 2.6 + Math.random() * 3.2,
+        t: this.zeit + 0.26 + Math.random() * 0.06, r: c.r + (1 - c.r) * hell, g: c.g + (1 - c.g) * hell, b: c.b + (1 - c.b) * hell });
+    }
   }
 
   // Kisten zeichnet kisten.ts – hier nur lose Dinge
@@ -515,14 +556,14 @@ export class Dinge {
   }
 
   /** nächstes Ding in Reichweite (gleiche Regel wie der Server) */
-  naechstes(x: number, y: number, z: number, r = 1.8): { art: Art; n: number; x: number; y: number } | null {
+  naechstes(x: number, y: number, z: number, r = 1.8): { art: Art; n: number; x: number; y: number; stufe: number } | null {
     let best: DingZeile | null = null, bd = r;
     for (const { zeile: q } of this.liste.values()) {
       if (Math.abs(q[3] - x) > r || Math.abs(q[4] - y) > r) continue;
       const d = Math.hypot(q[3] - x, q[4] - y);
       if (d < bd && Math.abs(q[5] - z) < 2) { bd = d; best = q; }
     }
-    return best ? { art: ARTEN[best[1]], n: best[2], x: best[3], y: best[4] } : null;
+    return best ? { art: ARTEN[best[1]], n: best[2], x: best[3], y: best[4], stufe: best[6] ?? 0 } : null;
   }
 
   /** Platz für n Instanzen schaffen (verdoppeln, alte Meshes ersetzen) */
@@ -622,6 +663,20 @@ export class Dinge {
       s.m.scale.set(1, hoch, 1);
       (s.m.material as THREE.MeshBasicMaterial).opacity = 0.55 * Math.min(1, a / 0.1) * (1 - Math.max(0, a - 0.8) / 1.4);
     }
+    // Funken: Schwerkraft mit Luftwiderstand, 1,1 s Leben, am Ende kleiner
+    if (!this.funkenMesh.parent) this.gruppe.add(this.funkenMesh);
+    let fn = 0;
+    for (let i = this.funken.length - 1; i >= 0; i--) {
+      const f = this.funken[i], a = this.zeit - f.t;
+      if (a > 1.1) { this.funken.splice(i, 1); continue; }
+      if (a < 0) continue;
+      f.vz -= 6 * dt; const luft = Math.exp(-2.2 * dt); f.vx *= luft; f.vy *= luft; f.vz *= Math.exp(-0.8 * dt);
+      f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt;
+      const g = (1 - a / 1.1) * (0.7 + 0.3 * Math.sin(a * 40 + i));
+      this.m4.makeScale(g, g, g).setPosition(f.x, f.z, -f.y); this.funkenMesh.setMatrixAt(fn, this.m4);
+      this.funkenMesh.setColorAt(fn++, this.funkenFarbe.setRGB(f.r, f.g, f.b));
+    }
+    this.funkenMesh.count = fn; this.funkenMesh.instanceMatrix.needsUpdate = true; if (this.funkenMesh.instanceColor) this.funkenMesh.instanceColor.needsUpdate = true;
     for (const b of this.sorten.values()) b.n = 0;
     for (const b of this.ringe.values()) b.n = 0;
     // erst zählen, dann Platz schaffen, dann füllen
