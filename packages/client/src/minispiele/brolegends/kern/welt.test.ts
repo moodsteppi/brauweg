@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { BAU, BOT_AUSWEICHEN, botSchritt, neuerBot } from './bot';
-import { ANGEBOTE, BONUS, ELEMENT_REIHE, type Element, MISCHUNG, VORRAT, angebot, elementVon, taschenElemente, vorratVon, vorschau, zaehle } from './elemente';
+import { ANGEBOTE, BONUS, ELEMENT_REIHE, type Element, HOECHSTENS, MISCHUNG, STUFEN, VORRAT, angebot, bonusText, elementVon, taschenElemente, vorratVon, vorschau, zaehle, zaehleHeld } from './elemente';
 import { FAEHIGKEITEN, PLATZ_ULT, RANG_MAX, ULT_AB, wirkzeitWort } from './faehigkeiten';
 import { AKTIV, GEGENSTAENDE, LOHN, MEISTER_MAX, PASSIV, TASCHE, VERKAUF_ANTEIL, durchlass, gegenstandNr, kaufPlan, meisterPlaetze } from './laden';
 import { BUESCHE, HINDERNISSE, LAGER, TUERME, WEG, laneX, wegVon } from './karte';
@@ -1098,7 +1098,7 @@ describe('BroLegends: Meisterstücke', () => {
 describe('BroLegends: Meisterstücke mit Element (Tom, 14.12.2026)', () => {
   const nr = (id: string): number => gegenstandNr(id);
 
-  it('ein Meisterstück mit Element zählt wie eine Fähigkeit — je Element eins, höchstens 4', () => {
+  it('ein Meisterstück mit Element zählt wie eine Fähigkeit — je Element eins', () => {
     const kit = ['schneeball', 'frostschock', '', ''];
     expect(zaehle(kit).eis).toBe(2);
     expect(zaehle(kit, [nr('frostzepter'), -1, -1, -1, -1, -1]).eis).toBe(3);
@@ -1106,8 +1106,8 @@ describe('BroLegends: Meisterstücke mit Element (Tom, 14.12.2026)', () => {
     expect(zaehle(kit, [nr('frostzepter'), nr('frostzepter'), -1, -1, -1, -1]).eis).toBe(3);
     // Grundteile und Meisterstücke ohne Element zählen nicht.
     expect(zaehle(kit, [nr('zauberbuch'), nr('engel'), -1, -1, -1, -1]).eis).toBe(2);
-    // Vier Eis sind voll.
-    expect(zaehle(['schneeball', 'frostschock', 'eisloch', 'lawine'], [nr('frostzepter')]).eis).toBe(4);
+    // Vier Fähigkeiten und das Meisterstück sind fünf (seit dem 19.12.2026 ist bei vier nicht mehr Schluss).
+    expect(zaehle(['schneeball', 'frostschock', 'eisloch', 'lawine'], [nr('frostzepter')]).eis).toBe(5);
     // Ein zweites Element nebenbei.
     const z = zaehle(['felsspalt', '', '', ''], [nr('felsenpanzer'), nr('wildherz')]);
     expect([z.erde, z.tier]).toEqual([2, 1]);
@@ -1142,6 +1142,168 @@ describe('BroLegends: Meisterstücke mit Element (Tom, 14.12.2026)', () => {
     a.tasche[0] = nr('felsenpanzer');
     const panzer = GEGENSTAENDE[nr('felsenpanzer')]!.werte.ruestung!;
     expect(heldRuestung(a)).toBe(ohne + panzer + BONUS.erde.ruestung[2]!);
+  });
+});
+
+describe('BroLegends: mehr als vier eines Elements (Tom, 19.12.2026)', () => {
+  const nr = (id: string): number => gegenstandNr(id);
+  /** Das Meisterstück jedes Elements. */
+  const STUECK: Record<Element, string> = { eis: 'frostzepter', feuer: 'glutfoliant', blitz: 'donnerklinge', tier: 'wildherz', erde: 'felsenpanzer', dunkel: 'ring' };
+
+  /** Vier Fähigkeiten und der Auto-Angriff eines Elements sind fünf, mit dem Meisterstück sechs. */
+  function mitElement(h: Held, e: Element, n: 5 | 6): void {
+    mitKit(h, e, 4);
+    h.auto = e;
+    h.tasche[0] = n === 6 ? nr(STUECK[e]) : -1;
+    h.maxHp = heldMaxHp(h);
+    h.hp = h.maxHp;
+  }
+
+  it('gezählt wird bis sechs: vier Fähigkeiten, der Auto-Angriff und ein Meisterstück', () => {
+    expect(HOECHSTENS).toBe(6);
+    expect([...STUFEN]).toEqual([2, 3, 4, 5, 6]);
+    const kit = ['schneeball', 'frostschock', 'eisloch', 'lawine'];
+    expect(zaehle(kit).eis).toBe(4);
+    expect(zaehle(kit, [], 'eis').eis).toBe(5);
+    expect(zaehle(kit, [nr('frostzepter')], 'eis').eis).toBe(6);
+    // Mehr als sechs gibt es nicht — auch nicht mit zwei Zeptern.
+    expect(zaehle(kit, [nr('frostzepter'), nr('frostzepter')], 'eis').eis).toBe(6);
+    // Der Auto-Angriff eines anderen Elements zählt dort.
+    const z = zaehle(kit, [], 'erde');
+    expect([z.eis, z.erde]).toEqual([4, 1]);
+  });
+
+  it('jeder Pinguin kommt wirklich auf fünf und sechs — für jedes Element, an einer Stelle gezählt', () => {
+    for (const e of ELEMENT_REIHE) {
+      const { a } = mit(VORRAT[e][0]![0]!);
+      mitElement(a, e, 5);
+      expect(zaehleHeld(a)[e], e).toBe(5);
+      mitElement(a, e, 6);
+      expect(zaehleHeld(a)[e], e).toBe(6);
+      // Und der Kern rechnet mit derselben Zahl: Die Draft-Vorschau und die Werte folgen ihr.
+      expect(vorschau(['', ...a.kit.slice(1)], 0, a.kit[0]!, a.tasche, a.auto), e).toMatchObject({ element: e, vorher: 5, nachher: 6 });
+    }
+  });
+
+  it('jede Stufe steht in den Zahlen und im Text: Die Tabellen reichen bis sechs und fallen nie', () => {
+    for (const e of ELEMENT_REIHE) {
+      for (const [name, reihe] of Object.entries(BONUS[e])) {
+        if (!Array.isArray(reihe)) continue;
+        expect(reihe.length, `${e}.${name}`).toBe(HOECHSTENS + 1);
+        for (let i = 1; i < reihe.length; i += 1) expect(reihe[i]!, `${e}.${name}[${i}]`).toBeGreaterThanOrEqual(reihe[i - 1]!);
+      }
+      const texte = STUFEN.map((n) => bonusText(e, n));
+      for (const t of texte) expect(t, e).not.toBe('');
+      // Jede Stufe sagt etwas anderes als die davor, und mehr als sechs gibt es nicht.
+      expect(new Set(texte).size, e).toBe(STUFEN.length);
+      expect(bonusText(e, 9), e).toBe(bonusText(e, HOECHSTENS));
+    }
+  });
+
+  it('Stufe 5 ist ein Schritt in den Zahlen: Erde 5 und 6 geben mehr Rüstung als Erde 4', () => {
+    const { a } = mit('felsspalt');
+    mitKit(a, 'erde', 4);
+    expect(heldRuestung(a)).toBe(PINGUIN.ruestung + BONUS.erde.ruestung[4]);
+    mitElement(a, 'erde', 5);
+    expect(heldRuestung(a)).toBe(PINGUIN.ruestung + BONUS.erde.ruestung[5]);
+    expect(heldMagieresistenz(a)).toBe(PINGUIN.magieresistenz + BONUS.erde.magieresistenz[5]);
+    mitElement(a, 'erde', 6);
+    expect(heldRuestung(a)).toBe(PINGUIN.ruestung + BONUS.erde.ruestung[6] + GEGENSTAENDE[nr('felsenpanzer')]!.werte.ruestung!);
+    expect(BONUS.erde.ruestung[5]).toBeGreaterThan(BONUS.erde.ruestung[4]);
+  });
+
+  it('Eis 6, Eiszeit: Wen die Frosthand einfriert, der ist verwundbar — bei fünf noch nicht', () => {
+    for (const n of [5, 6] as const) {
+      const { w, a, b } = mit('schneeball');
+      mitElement(a, 'eis', n);
+      expect(wirke(w, a, 0, { x: b.x, z: b.z, id: -1 })).toBe(true);
+      a.eingabe.angriff = true;
+      a.eingabe.zielId = b.id;
+      for (let i = 0; i < 120 && a.frostUhr > 0; i += 1) schritt(w, 1 / 30);
+      expect(b.gefroren).toBeGreaterThan(0);
+      expect(b.wund > 0).toBe(n === 6);
+    }
+  });
+
+  it('Feuer 6, Feuersbrunst: Das Nachbrennen ist stärker als bei fünf', () => {
+    const anteil = (n: 5 | 6): number => {
+      const { w, a, b } = mit('feuerball');
+      mitElement(a, 'feuer', n);
+      const vorher = b.hp;
+      expect(wirke(w, a, 0, { x: b.x, z: b.z, id: b.id })).toBe(true);
+      for (let i = 0; i < 60 && b.brand <= 0; i += 1) schritt(w, 1 / 30);
+      expect(b.brand).toBeGreaterThan(0);
+      // Der Brand macht über seine Dauer diesen Anteil des Treffers.
+      return (b.brand * BONUS.feuer.brandDauer) / (vorher - b.hp);
+    };
+    expect(anteil(5)).toBeCloseTo(BONUS.feuer.brandAnteil, 1);
+    expect(anteil(6)).toBeCloseTo(BONUS.feuer.brunstAnteil, 1);
+  });
+
+  it('Blitz 6, Kettenblitz: Die Entladung springt auf den Nachbarn über — bei fünf bleibt er heil', () => {
+    for (const n of [5, 6] as const) {
+      const { w, a, b } = mit('zap');
+      mitElement(a, 'blitz', n);
+      const m = w.monster[0]!;
+      m.x = b.x + 2.5;
+      m.z = b.z;
+      m.heimX = m.x;
+      m.heimZ = m.z;
+      a.eingabe.angriff = true;
+      a.eingabe.zielId = b.id;
+      for (let i = 0; i < 90 && b.hp === b.maxHp; i += 1) schritt(w, 1 / 30);
+      expect(b.hp).toBeLessThan(b.maxHp);
+      expect(m.hp < m.maxHp).toBe(n === 6);
+      expect(m.geladen > 0).toBe(n === 6);
+      // Betäubt wird nur das Ziel selbst.
+      expect(m.betaeubt).toBe(0);
+    }
+  });
+
+  it('Tier 6, Rudelinstinkt: Der Urinstinkt heilt dazu und ist doppelt so schnell wieder da', () => {
+    for (const n of [5, 6] as const) {
+      const { w, a } = mit('kopfnuss');
+      mitElement(a, 'tier', n);
+      a.hp = a.maxHp * 0.5;
+      schade(w, a, a.maxHp * 0.3, -1, 'magie');
+      const ohne = a.maxHp * 0.5 - a.maxHp * 0.3 * durchlass(heldMagieresistenz(a));
+      expect(a.schild).toBeCloseTo(a.maxHp * BONUS.tier.schild, 5);
+      expect(a.hp).toBeCloseTo(ohne + (n === 6 ? a.maxHp * BONUS.tier.rudelHeil : 0), 3);
+      expect(a.urinstinktUhr).toBe(n === 6 ? BONUS.tier.rudelAbkling : BONUS.tier.abkling);
+    }
+  });
+
+  it('Erde 6, Urgestein: Solange ein Schild hält, kommt weniger durch', () => {
+    for (const n of [5, 6] as const) {
+      const { w, a } = mit('felsspalt');
+      mitElement(a, 'erde', n);
+      a.schild = 500;
+      a.schildUhr = 3;
+      schade(w, a, 100, -1, 'magie');
+      expect(500 - a.schild).toBeCloseTo(100 * durchlass(heldMagieresistenz(a)) * (n === 6 ? BONUS.erde.urgestein : 1), 5);
+      // Ohne Schild gilt es nicht.
+      a.schild = 0;
+      const vorher = a.hp;
+      schade(w, a, 100, -1, 'magie');
+      expect(vorher - a.hp).toBeCloseTo(100 * durchlass(heldMagieresistenz(a)), 5);
+    }
+  });
+
+  it('Dunkel 6, Unersättlich: Der Seelenhunger gilt schon unter der halben Lebensleiste', () => {
+    for (const n of [5, 6] as const) {
+      const { w, a, b } = mit('seelenstrahl');
+      mitElement(a, 'dunkel', n);
+      // Zwischen der alten und der neuen Schwelle.
+      b.hp = b.maxHp * 0.45;
+      const vorher = b.hp;
+      schade(w, b, 100, a.id, 'zauber');
+      expect(vorher - b.hp).toBeCloseTo(100 * durchlass(heldMagieresistenz(b)) * (n === 6 ? 1 + BONUS.dunkel.hunger[6] / 100 : 1), 5);
+      // Unter der alten Schwelle gilt er bei beiden.
+      b.hp = b.maxHp * 0.2;
+      const tief = b.hp;
+      schade(w, b, 100, a.id, 'zauber');
+      expect(tief - b.hp).toBeCloseTo(100 * durchlass(heldMagieresistenz(b)) * (1 + BONUS.dunkel.hunger[n] / 100), 5);
+    }
   });
 });
 
