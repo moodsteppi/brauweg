@@ -44,7 +44,8 @@ import { Spielbild, type Steuerung } from '../../minispiele/brolegends/Spielbild
 import stil from '../../minispiele/brolegends/brolegends.module.css';
 import { gegenstandNr } from '../../minispiele/brolegends/kern/laden';
 import { rechneSicht } from '../../minispiele/brolegends/kern/blick';
-import { VORRAT } from '../../minispiele/brolegends/kern/elemente';
+import { AUTOANGRIFFE, autoNr, autoPer } from '../../minispiele/brolegends/kern/autoangriff';
+import { type Element, VORRAT } from '../../minispiele/brolegends/kern/elemente';
 import { PLATZ_ULT, faehigkeitPer } from '../../minispiele/brolegends/kern/faehigkeiten';
 import { laneX } from '../../minispiele/brolegends/kern/karte';
 import { botSchritt, neuerBot } from '../../minispiele/brolegends/kern/bot';
@@ -62,15 +63,20 @@ const nichts = (): void => undefined;
 /** `fall=wirkt`: von welchem Sitz aus geschaut wird (0 = der Werfer, 1 = sein Gegner). */
 const seite = suche.get('seite') === '1' ? 1 : 0;
 
+/** `fall=auto` und `fall=null`: welcher Auto-Angriff zu sehen ist (`was=eis` … `dunkel`). */
+const wasAuto = autoPer(autoNr((suche.get('was') ?? 'eis') as Element)) ?? 'eis';
+// `fall=startwahl` zeigt die Wahl vor dem Kampf: Dort hat noch niemand einen Auto-Angriff, und die Welt steht.
 const w = erzeugeWelt(Number(suche.get('saat') ?? 11), [
-  { name: 'Tom', figur: 'basis', bot: false },
-  { name: 'Bot', figur: 'basis', bot: true },
+  { name: 'Tom', figur: 'basis', bot: false, ...(fall === 'startwahl' ? {} : { auto: fall === 'auto' || fall === 'null' ? wasAuto : ('eis' as Element) }) },
+  { name: 'Bot', figur: 'basis', bot: true, ...(fall === 'startwahl' ? {} : { auto: 'feuer' as Element }) },
 ]);
 const h = w.helden[0]!;
 const start = startOrt(h.sitz);
 h.x = start.x;
 h.z = start.z;
-h.stufe = 9;
+h.stufe = fall === 'startwahl' || fall === 'null' || fall === 'auto' ? 0 : 9;
+// `fall=startwahl&frist=1`: wie online, mit laufender Frist.
+if (fall === 'startwahl' && suche.get('frist') === '1') w.startUhr = 14;
 h.muenzen = 2350;
 const tasche = (ids: string[]): number[] => [...ids.map(gegenstandNr), -1, -1, -1, -1, -1, -1].slice(0, h.tasche.length);
 
@@ -78,6 +84,18 @@ if (fall === 'draft' || fall === 'ult') {
   h.kit = ['schneeball', 'frostschock', '', ''];
   h.rang = [2, 1, 0, 0];
   h.punkte = 1;
+} else if (fall === 'auto' || fall === 'null') {
+  // Stufe 0 auf der Lane: nur der Auto-Angriff, der Gegner steht in Reichweite und hält still.
+  const b = w.helden[1]!;
+  for (const t of w.tuerme) t.tot = true;
+  h.x = 0;
+  h.z = -6;
+  b.x = AUTOANGRIFFE[wasAuto].nah ? 1.6 : 3.4;
+  b.z = AUTOANGRIFFE[wasAuto].nah ? -4.6 : -2.2;
+  b.hp = b.maxHp = 9000;
+  b.angriffUhr = 9999;
+  h.eingabe.zielId = fall === 'auto' ? b.id : 0;
+  h.muenzen = 0;
 } else if (fall === 'haendler') {
   h.kit = ['schneeball', 'frostschock', 'eisloch', 'meteor'];
   h.rang = [3, 2, 1, 1];
@@ -244,12 +262,18 @@ function Spiel(): React.JSX.Element {
               bots.forEach((b, i) => botSchritt(w, w.helden[i]!, b, dt));
               schritt(w, dt);
             }
-          : fall === 'blick'
-            ? (dt: number) => schritt(w, dt * Number(suche.get('tempo') ?? 4))
-            : fall === 'wirkt'
-              ? wirkt
-              : nichts,
-      wirke: nichts, lerne: nichts, waehle: nichts, kaufe: nichts, verkaufe: nichts, kaufePosten: nichts, stellePosten: nichts, nutze: nichts }),
+          : fall === 'auto' || fall === 'null'
+            ? (dt: number) => {
+                // `auto`: Der Pinguin greift ohne Pause an, damit immer ein Geschoss in der Luft ist.
+                if (fall === 'auto') h.eingabe.zielId = w.helden[1]!.id;
+                schritt(w, dt);
+              }
+            : fall === 'blick'
+              ? (dt: number) => schritt(w, dt * Number(suche.get('tempo') ?? 4))
+              : fall === 'wirkt'
+                ? wirkt
+                : nichts,
+      wirke: nichts, lerne: nichts, waehle: nichts, kaufe: nichts, verkaufe: nichts, kaufePosten: nichts, stellePosten: nichts, nutze: nichts, waehleAuto: nichts }),
     [wirkt],
   );
   return <Spielbild welt={welt} ich={fall === 'wirkt' ? seite : 0} laeuft steuer={steuer} />;
@@ -304,10 +328,10 @@ function Kartenblick(): React.JSX.Element {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    {fall === 'spiel' || fall === 'lauf' || fall === 'blick' || fall === 'wirkt' ? <Spiel /> : null}
+    {fall === 'spiel' || fall === 'lauf' || fall === 'blick' || fall === 'wirkt' || fall === 'startwahl' || fall === 'auto' || fall === 'null' ? <Spiel /> : null}
     {fall === 'karte' || fall === 'turm' ? <Kartenblick /> : null}
     {fall === 'start' ? <BroLegends onBack={nichts} /> : null}
-    <div hidden={fall === 'spiel' || fall === 'lauf' || fall === 'blick' || fall === 'wirkt' || fall === 'karte' || fall === 'turm' || fall === 'start'} className={stil.spiel} data-rechner={breit ? '' : undefined} style={{ background: 'radial-gradient(circle at 50% 35%, #3b7fae, #16324f 70%, #0b1a2b)' }}>
+    <div hidden={fall === 'spiel' || fall === 'lauf' || fall === 'blick' || fall === 'wirkt' || fall === 'startwahl' || fall === 'auto' || fall === 'null' || fall === 'karte' || fall === 'turm' || fall === 'start'} className={stil.spiel} data-rechner={breit ? '' : undefined} style={{ background: 'radial-gradient(circle at 50% 35%, #3b7fae, #16324f 70%, #0b1a2b)' }}>
       {(fall === 'draft' || fall === 'ult') && <Auswahl held={h} saat={w.saat} platz={fall === 'ult' ? 3 : 2} breit={breit} onWaehle={nichts} onSpaeter={nichts} />}
       {(fall === 'haendler' || fall === 'ring') && <Haendler held={h} offen breit={breit} onKaufe={nichts} onVerkaufe={nichts} onPosten={nichts} onZu={nichts} />}
       {fall === 'laden' && <Ladebild geladen={false} zeile="Gegen Bot" />}

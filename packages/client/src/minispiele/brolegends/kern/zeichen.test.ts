@@ -41,6 +41,8 @@ describe('BroLegends: keine Emojis (Tom, 08.12.2026)', () => {
     for (const g of GEGENSTAENDE) expect(hatZeichen(g.id), g.id).toBe(true);
     for (const k of WERT_REIHE) expect(hatZeichen(WERT_INFO[k].zeichen), k).toBe(true);
     for (const e of ELEMENT_REIHE) expect(hatZeichen(elementZeichen(e)), e).toBe(true);
+    // Die Auto-Angriffe (19.12.2026): Die gemalten Bilder heißen genauso, die Zeichnung ist der Ersatz.
+    for (const e of ELEMENT_REIHE) expect(hatZeichen(`auto-${e}`), e).toBe(true);
     for (const name of ['muenze', 'schwerter', 'auge', 'drache', 'kraft', 'blatt', 'pokal', 'stick', 'funken', 'hoch', 'weite', 'zurueck', 'engel']) expect(hatZeichen(name), name).toBe(true);
   });
 });

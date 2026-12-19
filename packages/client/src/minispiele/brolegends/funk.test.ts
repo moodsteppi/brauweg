@@ -3,7 +3,23 @@ import { describe, expect, it } from 'vitest';
 import { botSchritt, neuerBot } from './kern/bot';
 import { angebot } from './kern/elemente';
 import { rechneSicht } from './kern/blick';
-import { erzeugeWelt, schritt, waehle, wirkStand, wirke, type Welt } from './kern/welt';
+import { erzeugeWelt as erzeugeWeltEcht, schritt, waehle, waehleAuto, wirkStand, wirke, type Welt } from './kern/welt';
+
+/**
+ * Der Stand, mit dem diese Proben geschrieben sind: ohne Startwahl, auf Stufe 1 mit einem Punkt und noch ohne
+ * Auto-Angriff (der Pinguin schlägt dann mit seinen Grundwerten). Die Startwahl, Stufe 0 und die Auto-Angriffe
+ * haben eigene Proben; die bauen ihre Welt mit `erzeugeWeltEcht`.
+ */
+function erzeugeWelt(...angaben: Parameters<typeof erzeugeWeltEcht>): Welt {
+  const w = erzeugeWeltEcht(...angaben);
+  w.startUhr = 0;
+  for (const h of w.helden) {
+    h.stufe = 1;
+    h.punkte = 1;
+  }
+  return w;
+}
+
 import { Gast, Gastgeber, WERTE_MAX, entpackeKit, entpackeWelt, neuerSpiegel, packeKit, packeWelt, spiegelSchritt } from './funk';
 
 function neu(fern = false): Welt {
@@ -158,6 +174,98 @@ describe('BroLegends: Funk', () => {
     h.z = 0;
     gastgeber.empfange(w, 1, [17, 0, 0, 0, 0, 0, -1, 0], [[3, 2]]);
     expect(h.tasche.every((nr) => nr === -1)).toBe(true);
+  });
+
+  it('Startwahl über Funk: Der Gast wählt per Befehl, sieht Frist und Wahl, und kann das Spiel nicht aufhalten', () => {
+    const baue = (): { host: Welt; gastWelt: Welt; gast: Gast; runde: (sekunden: number) => void } => {
+      const host = erzeugeWeltEcht(9, [
+        { name: 'Anna', figur: 'basis', bot: false },
+        { name: 'Bert', figur: 'kuh', bot: false, fern: true },
+      ]);
+      const gastWelt = erzeugeWeltEcht(9, [
+        { name: 'Anna', figur: 'basis', bot: false },
+        { name: 'Bert', figur: 'kuh', bot: false },
+      ]);
+      let anGast: [number[], number[][]][] = [];
+      let anHost: [number[], number[][]][] = [];
+      const gastgeber = new Gastgeber(1, { funke: (_z, d, e) => void anGast.push([[...d], e.map((x) => [...x])]) });
+      const gast = new Gast(1, { funke: (_z, d, e) => void anHost.push([[...d], e.map((x) => [...x])]) });
+      const runde = (sekunden: number): void => {
+        for (let t = 0; t < sekunden; t += 1 / 30) {
+          for (const [d, e] of anHost) gastgeber.empfange(host, 1, d, e);
+          anHost = [];
+          gastgeber.vorSchritt(host, 1 / 30);
+          schritt(host, 1 / 30);
+          gastgeber.nachSchritt(host, 1 / 30);
+          for (const [d, e] of anGast) gast.empfange(gastWelt, d, e);
+          anGast = [];
+          gast.takt(gastWelt, 1 / 30);
+        }
+      };
+      return { host, gastWelt, gast, runde };
+    };
+
+    // Beide wählen: Der Gast schickt seine Wahl wie jede andere Eingabe, der Gastgeber setzt sie.
+    const a = baue();
+    a.runde(1);
+    expect(a.host.zeit).toBe(0);
+    expect(a.gastWelt.startUhr).toBeGreaterThan(18);
+    expect(a.gastWelt.startUhr).toBeLessThan(20);
+    waehleAuto(a.host, a.host.helden[0]!, 'feuer');
+    a.gast.waehleAuto('tier');
+    a.runde(0.5);
+    expect(a.host.helden.map((h) => h.auto)).toEqual(['feuer', 'tier']);
+    expect(a.gastWelt.helden.map((h) => h.auto)).toEqual(['feuer', 'tier']);
+    expect(a.host.startUhr).toBe(0);
+    expect(a.gastWelt.startUhr).toBe(0);
+    expect(a.host.zeit).toBeGreaterThan(0);
+    // Ein zweiter Befehl ändert nichts mehr, und Unsinn auch nicht.
+    a.gast.waehleAuto('eis');
+    a.runde(0.3);
+    expect(a.host.helden[1]!.auto).toBe('tier');
+
+    // Der Gast schweigt: Nach 20 s bekommt er einen zugelost, und es geht los.
+    const b = baue();
+    waehleAuto(b.host, b.host.helden[0]!, 'erde');
+    b.runde(19);
+    expect(b.host.zeit).toBe(0);
+    expect(b.host.helden[1]!.auto).toBe(null);
+    b.runde(1.5);
+    expect(b.host.startUhr).toBe(0);
+    expect(b.host.helden[1]!.auto).not.toBe(null);
+    expect(b.gastWelt.helden[1]!.auto).toBe(b.host.helden[1]!.auto);
+    expect(b.host.zeit).toBeGreaterThan(0);
+  });
+
+  it('die neuen Geschosse der Auto-Angriffe kommen mit ihrer Art beim Gast an', () => {
+    const w = erzeugeWeltEcht(9, [
+      { name: 'Anna', figur: 'basis', bot: false, auto: 'erde' },
+      { name: 'Bert', figur: 'kuh', bot: false, auto: 'dunkel' },
+    ]);
+    for (const t of w.tuerme) t.tot = true;
+    const [a, b] = w.helden as [Welt['helden'][0], Welt['helden'][0]];
+    a.x = 22;
+    a.z = -30;
+    b.x = 22;
+    b.z = -26;
+    a.eingabe.zielId = b.id;
+    b.eingabe.zielId = a.id;
+    rechneSicht(w);
+    const gast = erzeugeWeltEcht(9, [
+      { name: 'Anna', figur: 'basis', bot: false },
+      { name: 'Bert', figur: 'kuh', bot: false },
+    ]);
+    const spiegel = neuerSpiegel();
+    const gesehen = new Set<string>();
+    for (let i = 0; i < 90; i += 1) {
+      schritt(w, 1 / 30);
+      expect(entpackeWelt(gast, spiegel, packeWelt(w), 1)).toBe(true);
+      expect(gast.geschosse.map((g) => g.art)).toEqual(w.geschosse.map((g) => g.art));
+      for (const g of gast.geschosse) gesehen.add(g.art);
+    }
+    expect([...gesehen].sort()).toEqual(['kiesel', 'schatten']);
+    expect(gast.helden.map((h) => h.auto)).toEqual(['erde', 'dunkel']);
+    expect(gast.startUhr).toBe(0);
   });
 
   it('verwirft einen Funk mit falscher Länge', () => {

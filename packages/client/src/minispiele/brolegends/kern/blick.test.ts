@@ -3,7 +3,23 @@ import { describe, expect, it } from 'vitest';
 import { rechneSicht, sieht, verdeckt } from './blick';
 import { BUESCHE, HINDERNISSE, laneX } from './karte';
 import { POSTEN } from './laden';
-import { type Held, type Welt, erzeugeWelt, kaufePosten, schade, schritt, stellePosten, wirke, ziele } from './welt';
+import { type Held, type Welt, erzeugeWelt as erzeugeWeltEcht, kaufePosten, schade, schritt, stellePosten, wirke, ziele } from './welt';
+
+/**
+ * Der Stand, mit dem diese Proben geschrieben sind: ohne Startwahl, auf Stufe 1 mit einem Punkt und noch ohne
+ * Auto-Angriff (der Pinguin schlägt dann mit seinen Grundwerten). Die Startwahl, Stufe 0 und die Auto-Angriffe
+ * haben eigene Proben; die bauen ihre Welt mit `erzeugeWeltEcht`.
+ */
+function erzeugeWelt(...angaben: Parameters<typeof erzeugeWeltEcht>): Welt {
+  const w = erzeugeWeltEcht(...angaben);
+  w.startUhr = 0;
+  for (const h of w.helden) {
+    h.stufe = 1;
+    h.punkte = 1;
+  }
+  return w;
+}
+
 
 function neu(): { w: Welt; a: Held; b: Held } {
   const w = erzeugeWelt(3, [

@@ -11,7 +11,7 @@ import { AdditiveBlending, Color, ConeGeometry, DoubleSide, type Group, type Ins
 
 import { FAEHIGKEITEN, PLATZ_ULT, ZUSTAENDE, type Zustand } from '../kern/faehigkeiten';
 import { abstand } from '../kern/karte';
-import { E, type Einheit, RINGFARBEN, type Welt, zustaende, einheit, heldReichweite, istBau, istMauer, ziele } from '../kern/welt';
+import { E, type Einheit, type GeschossArt, RINGFARBEN, type Welt, zustaende, einheit, heldReichweite, istBau, istMauer, ziele } from '../kern/welt';
 import { klang } from '../klang';
 import { TEAMFARBE, type Mausbefehl, type Zielhilfe } from '../zielhilfe';
 import { frostHoehe } from './Eisturm';
@@ -44,7 +44,17 @@ const GESCHOSS = {
   feuer: { farbe: '#ff7a3d', gross: 0.7, hoch: 1.4 },
   // Der Frostbolzen der Eistürme: ein Eissplitter, der vom Kern im Bogen herabfährt (Höhe: `frostHoehe`).
   frost: { farbe: '#d8f6ff', gross: 0.42, hoch: 1.3 },
-} as const;
+  // Die Auto-Angriffe (19.12.2026), je Element eine eigene Form: ein langer Eissplitter, der sich dreht; ein
+  // pulsierender Glutbrocken; ein kleiner, zuckender Funke; ein schwerer Kiesel, der sich überschlägt; ein flacher
+  // Schatten, der wabert. Die Kette ist der Funke, der vom Ziel auf den Nächsten überspringt. Spur und Einschlag
+  // setzt die Regie dazu (Zauber.tsx).
+  splitter: { farbe: '#c4f0ff', gross: 0.3, hoch: 1.4 },
+  glut: { farbe: '#ff8a3d', gross: 0.36, hoch: 1.4 },
+  funke: { farbe: '#fff27a', gross: 0.2, hoch: 1.5 },
+  kiesel: { farbe: '#b89468', gross: 0.46, hoch: 1.6 },
+  schatten: { farbe: '#8f5cff', gross: 0.4, hoch: 1.3 },
+  kette: { farbe: '#ffe94d', gross: 0.18, hoch: 1.5 },
+} as const satisfies Record<GeschossArt, { farbe: string; gross: number; hoch: number }>;
 /** Die Lawine ist eine Reihe rollender Schneebrocken: wo sie quer zur Richtung liegen, wie groß, wie hoch. */
 const LAWINE_BROCKEN = [
   [-2.1, 0.75, 0],
@@ -94,11 +104,18 @@ export function Geschosse({ welt }: { welt: WeltRef }): React.JSX.Element {
         });
         continue;
       }
-      stelle.position.set(g.x, g.art === 'frost' ? frostHoehe(welt.current, g.team, g.x, g.z) : k.hoch, g.z);
-      stelle.rotation.set(g.art === 'schnee' ? t * 12 : 0, rich, g.art === 'frost' ? t * 9 : 0);
-      // Zapfen, Fisch, Frostbolzen und Schere sind länglich.
+      // Der Funke zuckt auf seinem Weg, der Schatten wabert.
+      const zuck = g.art === 'funke' || g.art === 'kette' ? Math.sin(t * 70 + g.id) * 0.18 : g.art === 'schatten' ? Math.sin(t * 9 + g.id) * 0.12 : 0;
+      stelle.position.set(g.x + g.dz * zuck, (g.art === 'frost' ? frostHoehe(welt.current, g.team, g.x, g.z) : k.hoch) + zuck, g.z - g.dx * zuck);
+      stelle.rotation.set(g.art === 'schnee' ? t * 12 : g.art === 'kiesel' ? t * 11 + g.id : 0, rich, g.art === 'frost' ? t * 9 : g.art === 'splitter' ? t * 16 : g.art === 'kiesel' ? g.id : 0);
+      // Zapfen, Fisch, Frostbolzen und Schere sind länglich — die Splitter und Funken der Auto-Angriffe auch.
       if (g.art === 'zapfen' || g.art === 'fisch' || g.art === 'frost') stelle.scale.set(k.gross * 0.7, k.gross * 0.7, k.gross * 2.6);
       else if (g.art === 'haken') stelle.scale.set(k.gross * 0.9, k.gross * 0.7, k.gross * 1.7);
+      else if (g.art === 'splitter') stelle.scale.set(k.gross * 0.55, k.gross * 0.8, k.gross * 3.2);
+      else if (g.art === 'funke' || g.art === 'kette') stelle.scale.set(k.gross * 0.7, k.gross * 0.7, k.gross * 2.4);
+      else if (g.art === 'glut') stelle.scale.setScalar(k.gross * (1 + Math.sin(t * 24 + g.id) * 0.18));
+      else if (g.art === 'kiesel') stelle.scale.set(k.gross, k.gross * 0.78, k.gross * 1.15);
+      else if (g.art === 'schatten') stelle.scale.set(k.gross * 1.25, k.gross * 0.7, k.gross * 1.5);
       else stelle.scale.setScalar(k.gross);
       stelle.updateMatrix();
       m.setMatrixAt(n, stelle.matrix);
@@ -608,7 +625,14 @@ export function Ereignisse({ welt, ich }: { welt: WeltRef; ich: number }): React
           if (nah) neu(e.x, e.z, 0.5, 3.5, 0.6, '#ffe27a');
           break;
         case E.schuss:
-          if (e.a === h.id) klang.schuss();
+          // Der eigene Angriff klingt immer, der eines anderen nur aus der Nähe — und je Element anders.
+          if (e.a === h.id || (e.b > 0 && abstand(e.x, e.z, h.x, h.z) < 14)) {
+            if (e.b > 0) klang.auto(e.b - 1, e.a === h.id);
+            else klang.schuss();
+          }
+          break;
+        case E.autoWahl:
+          if (e.a === ich) klang.stufe();
           break;
         case E.zap:
           neu(e.x, e.z, 0.3, e.a, 0.3, '#ffe94d');

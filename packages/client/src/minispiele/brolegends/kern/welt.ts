@@ -16,7 +16,8 @@
 
 import { type Faehigkeit, PLAETZE, PLATZ_ULT, RANG_MAX, type Zustand, ZUSTAND_REIHE, faehigkeit, faehigkeitNr, faehigkeitPer, rangAb } from './faehigkeiten';
 import { rechneSicht, sieht } from './blick';
-import { BONUS, type Element, type Elementtraeger, angebot, elementWerte, hungerSchwelle, zaehleHeld } from './elemente';
+import { AUTO, AUTO_GESCHOSSE, type AutoGeschoss, autoNr, autoVon } from './autoangriff';
+import { BONUS, ELEMENT_REIHE, type Element, type Elementtraeger, angebot, elementWerte, hungerSchwelle, zaehleHeld } from './elemente';
 import { AKTIV, type Aktiv, GEGENSTAENDE, LADEN_RADIUS, LOHN, PASSIV, POSTEN, TASCHE, VERKAUF_ANTEIL, type Werte, durchlass, hatPassiv, kaufPlan, meisterPlaetze, taschenWerte } from './laden';
 import { BRUNNEN, BRUNNEN_RADIUS, HALB_X, HALB_Z, HINDERNISSE, LAGER, type MonsterTyp, NEXUS, type Team, TUERME, abstand, wegVon } from './karte';
 
@@ -26,8 +27,20 @@ import { BRUNNEN, BRUNNEN_RADIUS, HALB_X, HALB_Z, HINDERNISSE, LAGER, type Monst
 
 export const KILL_ZIEL = 7;
 export const STUFE_MAX = 9;
-/** Erfahrung bis zur nächsten Stufe, ab Stufe 1. */
-const XP_BIS = [110, 170, 230, 290, 350, 410, 470, 530];
+/**
+ * Bis Stufe 1 braucht es so viel Erfahrung: etwa eine halbe Welle. Der Pinguin beginnt auf Stufe 0, nur mit seinem
+ * Auto-Angriff (Tom, 19.12.2026). Gemessen kommt die erste Fähigkeit auf der Lane 5 bis 14 s nach dem ersten Kontakt
+ * der Vasallen (der ist nach 21,5 s); wer zuerst ein Lager im Dschungel räumt, hat sie nach etwa 12 s. Später geht
+ * es nicht, ohne Stufe 2 zu verschieben: Die kam schon immer 13 bis 28 s nach dem Kontakt.
+ */
+export const XP_ERSTE = 50;
+/**
+ * Erfahrung bis zur nächsten Stufe, ab Stufe 0. Die ersten beiden Schritte zusammen kosten so viel wie früher der
+ * erste (110): Stufe 2 und alles danach kommt, wann es immer kam.
+ */
+const XP_BIS = [XP_ERSTE, 110 - XP_ERSTE, 170, 230, 290, 350, 410, 470, 530];
+/** So lange haben alle Zeit, vor dem Kampf ihren Auto-Angriff zu wählen (s). Wer dann keinen hat, bekommt einen zugelost. */
+export const START_WAHL = 20;
 /** In diesem Umkreis bekommt ein Pinguin Erfahrung für gefallene Vasallen. */
 const XP_UMKREIS = 14;
 
@@ -197,6 +210,8 @@ export interface Held extends Einheit {
    * Elemente mit wie eine Fähigkeit (`zaehleHeld`) — mit vier Fähigkeiten und einem Meisterstück sind es bis zu sechs.
    */
   auto: Element | null;
+  /** Zählt die Treffer des Auto-Angriffs: Eis unterkühlt bei jedem dritten, Blitz springt bei jedem vierten über. */
+  autoTreffer: number;
   /** Rang (0 = nicht gelernt, bis 3) und Abklingzeit je Platz. */
   rang: number[];
   abkling: number[];
@@ -311,7 +326,8 @@ export interface Monster extends Einheit {
 
 /** `harpune` ist der Donnerspeer (der Name blieb, weil der Funk die Arten nach ihrer Stelle zählt), `feuer` der Feuerball. */
 /** `frost`: der Frostbolzen der Eistürme (seit 14.12.2026; vorher schossen sie die Kugel der Belagerer). */
-export type GeschossArt = 'ball' | 'pfeil' | 'kugel' | 'zapfen' | 'fisch' | 'lawine' | 'schnee' | 'harpune' | 'haken' | 'feuer' | 'frost';
+/** Seit dem 19.12.2026 dazu: die Geschosse der Auto-Angriffe (kern/autoangriff.ts) und `kette`, der überspringende Funke des Funkenschlags. */
+export type GeschossArt = 'ball' | 'pfeil' | 'kugel' | 'zapfen' | 'fisch' | 'lawine' | 'schnee' | 'harpune' | 'haken' | 'feuer' | 'frost' | AutoGeschoss | 'kette';
 
 export interface Geschoss {
   id: number;
@@ -427,6 +443,14 @@ export const E = {
   wirkt: 34,
   /** Wirkzeit: Der Wurf ist abgebrochen (betäubt, stumm) oder verpufft (Ziel weg); a = Sitz, b = Nummer der Fähigkeit. */
   abbruch: 35,
+  /** Startwahl: Ein Pinguin hat seinen Auto-Angriff (a = Sitz, b = Nummer des Elements in `ELEMENT_REIHE`). */
+  autoWahl: 36,
+  /**
+   * Die besondere Wirkung eines Auto-Angriffs (a = Kennung des Pinguins, b = Nummer des Elements): Eis unterkühlt
+   * (x, z = Ziel), Blitz springt über (x, z = Ziel, von dort fliegt der Funke), Dunkel heilt (x, z = der Pinguin).
+   * Nur fürs Auge. Bei `schuss` steht seit demselben Tag in b das Element des Auto-Angriffs plus eins (0 = keiner).
+   */
+  auto: 37,
 } as const;
 
 /** Die auslösbaren Wirkungen der Meisterstücke in fester Reihenfolge — so reisen sie in `E.nutze` durch den Funk. */
@@ -473,6 +497,11 @@ export interface Welt {
   welle: number;
   killZiel: number;
   ausgang: Ausgang | null;
+  /**
+   * Startwahl: so viele Sekunden bleiben noch, den Auto-Angriff zu wählen (`START_WAHL`); 0 = das Spiel läuft.
+   * Solange die Wahl läuft, steht die Welt: keine Zeit, keine Wellen, keine Bewegung.
+   */
+  startUhr: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -500,6 +529,8 @@ export interface Spielerangabe {
   figur: string;
   bot: boolean;
   fern?: boolean;
+  /** Der Auto-Angriff steht schon fest (Proben, Schaukasten, Messungen). Haben ihn alle, entfällt die Startwahl. */
+  auto?: Element;
 }
 
 /**
@@ -529,11 +560,13 @@ function neuerHeld(sitz: number, s: Spielerangabe): Held {
     figur: s.figur,
     bot: s.bot,
     fern: !!s.fern,
-    stufe: 1,
+    // Stufe 0: noch keine Fähigkeit und kein Punkt — nur der Auto-Angriff. Der erste Punkt kommt mit Stufe 1.
+    stufe: 0,
     xp: 0,
-    punkte: 1,
+    punkte: 0,
     kit: Array.from({ length: PLAETZE }, () => ''),
-    auto: null,
+    auto: s.auto ?? null,
+    autoTreffer: 0,
     rang: Array.from({ length: PLAETZE }, () => 0),
     abkling: Array.from({ length: PLAETZE }, () => 0),
     wirkPlatz: -1,
@@ -621,6 +654,7 @@ export function erzeugeWelt(saat: number, spieler: readonly Spielerangabe[], kil
     welle: 0,
     killZiel,
     ausgang: null,
+    startUhr: spieler.every((s) => s.auto) ? 0 : START_WAHL,
   };
 }
 
@@ -681,7 +715,12 @@ export function angreifbar(w: Welt, e: Einheit): boolean {
 }
 
 /** Was Tasche (kern/laden.ts) und Element-Boni (kern/elemente.ts) zusammen bringen. */
-export const heldWerte = (h: Elementtraeger): Werte => taschenWerte(h.tasche, elementWerte(h.kit, h.tasche, h.auto));
+export const heldWerte = (h: Elementtraeger): Werte => {
+  const dazu = elementWerte(h.kit, h.tasche, h.auto);
+  // Der Flossenklatscher bringt seinen Lebensraub mit.
+  if (h.auto === 'tier') dazu.lebensraub += AUTO.tier.lebensraub;
+  return taschenWerte(h.tasche, dazu);
+};
 
 /**
  * Wie viele eines Elements der Pinguin hat (0–6): Fähigkeiten, je ein Meisterstück und der Auto-Angriff — daran
@@ -689,8 +728,13 @@ export const heldWerte = (h: Elementtraeger): Werte => taschenWerte(h.tasche, el
  */
 export const anzahl = (h: Elementtraeger, e: Element): number => zaehleHeld(h)[e];
 
+/** Stufe 0 und Stufe 1 haben dieselben Grundwerte: Der Aufstieg auf 1 bringt die erste Fähigkeit, nicht mehr Leben. */
+const stufenUeberEins = (h: Pick<Held, 'stufe'>): number => Math.max(0, h.stufe - 1);
+
+/** Schaden eines Grundangriffs: der Auto-Angriff (kern/autoangriff.ts), die Stufe, die Tasche und alles, was gerade stärkt. */
 export function heldSchaden(h: Held): number {
-  let s = PINGUIN.schaden + PINGUIN.schadenJeStufe * (h.stufe - 1) + heldWerte(h).angriff;
+  const a = autoVon(h);
+  let s = (a?.schaden ?? PINGUIN.schaden) + (a?.schadenJeStufe ?? PINGUIN.schadenJeStufe) * stufenUeberEins(h) + heldWerte(h).angriff;
   s *= 1 + 0.1 * h.drache;
   if (h.yetiUhr > 0) s *= 1.2;
   if (h.kaiserUhr > 0) s *= 1.35;
@@ -699,7 +743,7 @@ export function heldSchaden(h: Held): number {
 
 export function heldMaxHp(h: Held): number {
   const tier = 1 + BONUS.tier.leben[anzahl(h, 'tier')]! / 100;
-  return Math.round((PINGUIN.hp + PINGUIN.hpJeStufe * (h.stufe - 1) + heldWerte(h).leben) * (1 + 0.1 * h.drache) * tier);
+  return Math.round((PINGUIN.hp + PINGUIN.hpJeStufe * stufenUeberEins(h) + heldWerte(h).leben) * (1 + 0.1 * h.drache) * tier);
 }
 
 /** Lauftempo mit Schuhen, Blitz-Bonus und Galopp, ohne Verlangsamung. */
@@ -707,7 +751,7 @@ export const heldTempo = (h: Held): number => PINGUIN.tempo * (1 + heldWerte(h).
 /** Sekunden zwischen zwei Grundangriffen. Der Blutrausch des Wildherz kommt unter 40 % Leben dazu (über die Grenze hinaus). */
 export const heldTakt = (h: Held): number => {
   const rausch = hatPassiv(h.tasche, 'blutrausch') && h.hp < h.maxHp * PASSIV.blutrausch.schwelle ? PASSIV.blutrausch.angriffstempo : 0;
-  return (PINGUIN.takt / (1 + (heldWerte(h).angriffstempo + rausch) / 100)) * (h.kaiserUhr > 0 ? 0.7 : 1);
+  return ((autoVon(h)?.takt ?? PINGUIN.takt) / (1 + (heldWerte(h).angriffstempo + rausch) / 100)) * (h.kaiserUhr > 0 ? 0.7 : 1);
 };
 export const heldRuestung = (h: Held): number => PINGUIN.ruestung + heldWerte(h).ruestung;
 export const heldMagieresistenz = (h: Held): number => PINGUIN.magieresistenz + heldWerte(h).magieresistenz;
@@ -887,8 +931,44 @@ export function nutze(w: Welt, h: Held, nr: number): boolean {
 }
 
 /** Reichweite des Grundangriffs — für alle gleich, seit es keine Champions mehr gibt. */
-export const heldReichweite = (_h?: unknown): number => PINGUIN.reichweite;
-export const xpBis = (stufe: number): number => XP_BIS[stufe - 1] ?? 0;
+/** Wie weit der Grundangriff reicht: je nach Auto-Angriff — der Flossenklatscher nur im Nahkampf. */
+export const heldReichweite = (h?: { readonly auto: Element | null }): number => (h ? autoVon(h)?.reichweite : undefined) ?? PINGUIN.reichweite;
+export const xpBis = (stufe: number): number => XP_BIS[stufe] ?? 0;
+
+/**
+ * Startwahl: den Auto-Angriff festlegen. Geht nur, solange die Wahl läuft (`startUhr`) und der Pinguin noch keinen
+ * hat. Gibt zurück, ob es ging.
+ */
+export function waehleAuto(w: Welt, h: Held, e: Element): boolean {
+  if (w.ausgang || w.startUhr <= 0 || h.auto !== null || !ELEMENT_REIHE.includes(e)) return false;
+  setzeAuto(w, h, e);
+  return true;
+}
+
+function setzeAuto(w: Welt, h: Held, e: Element): void {
+  h.auto = e;
+  h.maxHp = heldMaxHp(h);
+  h.hp = h.maxHp;
+  melde(w, E.autoWahl, h.x, h.z, h.sitz, autoNr(e));
+}
+
+/**
+ * Die Startwahl läuft: Die Welt steht. Haben alle gewählt, geht es sofort los; nach `START_WAHL` Sekunden
+ * bekommt jeder, der noch fehlt, einen Auto-Angriff zugelost — niemand kann das Spiel aufhalten. Gibt zurück, ob
+ * noch gewartet wird.
+ */
+function startSchritt(w: Welt, dt: number): boolean {
+  if (w.startUhr <= 0) return false;
+  if (w.helden.every((h) => h.auto !== null)) {
+    w.startUhr = 0;
+    return false;
+  }
+  w.startUhr -= dt;
+  if (w.startUhr > 0) return true;
+  for (const h of w.helden) if (h.auto === null) setzeAuto(w, h, ELEMENT_REIHE[Math.floor(zufall(w) * ELEMENT_REIHE.length)]!);
+  w.startUhr = 0;
+  return false;
+}
 
 /** Alle lebenden Einheiten, die `team` angreifen darf — ohne Bauten. */
 function* gegner(w: Welt, team: 0 | 1 | 2, mitMonstern: boolean): Generator<Einheit> {
@@ -1358,6 +1438,47 @@ export function strudelZug(w: Pick<Welt, 'tuerme' | 'nexus' | 'mauern'>, f: { x:
  * Ein Grundangriff kommt an — beim Nahkämpfer sofort, beim Fernkämpfer mit dem Geschoss. Hier hängt alles, was
  * am Treffer hängt: der Huftritt aus dem Galopp und der Lebensraub aus dem Laden.
  */
+/**
+ * Was der Auto-Angriff eines Elements außer dem Schaden tut (kern/autoangriff.ts, `AUTO`). Tier und Erde stehen
+ * nicht hier: Der Lebensraub des Flossenklatschers steckt in `heldWerte`, der Bonus des Kieselwurfs gegen Bauten im
+ * Schaden selbst (`heldSchritt`).
+ */
+function autoWirkung(w: Welt, q: Held, ziel: Einheit, schaden: number, genommen: number, lebt: boolean): void {
+  q.autoTreffer += 1;
+  if (!lebt) return;
+  if (q.auto === 'eis') {
+    if (q.autoTreffer % AUTO.eis.jeder !== 0 || ziel.tot) return;
+    ziel.kalt = ziel.kaltUhr > 0 ? Math.max(ziel.kalt, AUTO.eis.kalt) : AUTO.eis.kalt;
+    ziel.kaltUhr = Math.max(ziel.kaltUhr, AUTO.eis.dauer);
+    melde(w, E.auto, ziel.x, ziel.z, q.id, autoNr('eis'));
+  } else if (q.auto === 'feuer') {
+    // Ein eigener kleiner Brand. Brennt schon ein stärkerer (Entzünden, Nachbrennen), bleibt der, wie er ist —
+    // sonst hielte jeder Glutwurf ihn am Leben.
+    const dps = (schaden * AUTO.feuer.brandAnteil) / AUTO.feuer.brandDauer;
+    if (!ziel.tot && (ziel.brandUhr <= 0 || dps >= ziel.brand)) zuende(ziel, dps, AUTO.feuer.brandDauer, q.id);
+  } else if (q.auto === 'blitz') {
+    if (q.autoTreffer % AUTO.blitz.jeder !== 0) return;
+    // Der Funke springt vom Ziel auf den nächsten Gegner daneben.
+    let naechster: Einheit | null = null;
+    let bestD = Infinity;
+    for (const e of gegner(w, q.team, true)) {
+      if (e === ziel || !sieht(w, q.team, e)) continue;
+      const d = abstand(ziel.x, ziel.z, e.x, e.z) - e.r;
+      if (d <= AUTO.blitz.sprungWeit && d < bestD) {
+        bestD = d;
+        naechster = e;
+      }
+    }
+    if (!naechster) return;
+    schiesse(w, q, 'kette', { x: ziel.x, z: ziel.z, ziel: naechster.id, tempo: 34, schaden: schaden * AUTO.blitz.sprungAnteil });
+    melde(w, E.auto, ziel.x, ziel.z, q.id, autoNr('blitz'));
+  } else if (q.auto === 'dunkel') {
+    if (genommen <= 0) return;
+    q.hp = Math.min(q.maxHp, q.hp + genommen * AUTO.dunkel.heilung);
+    melde(w, E.auto, q.x, q.z, q.id, autoNr('dunkel'));
+  }
+}
+
 function grundTreffer(w: Welt, quelle: number, ziel: Einheit, schaden: number): void {
   const vorher = ziel.hp;
   schade(w, ziel, schaden, quelle);
@@ -1374,7 +1495,9 @@ function grundTreffer(w: Welt, quelle: number, ziel: Einheit, schaden: number): 
   // Lebensraub nur an dem, was lebt: An Türmen, Eiswänden und Wachposten gibt es nichts zu holen.
   const lebt = !istBau(ziel) && !istMauer(ziel) && !istPosten(ziel);
   const raub = heldWerte(q).lebensraub;
-  if (raub > 0 && lebt) q.hp = Math.min(q.maxHp, q.hp + (Math.max(0, vorher - Math.max(0, ziel.hp)) * raub) / 100);
+  const genommen = Math.max(0, vorher - Math.max(0, ziel.hp));
+  if (raub > 0 && lebt) q.hp = Math.min(q.maxHp, q.hp + (genommen * raub) / 100);
+  if (q.auto) autoWirkung(w, q, ziel, schaden, genommen, lebt);
   if (!lebt) return;
   // Riesenmorgenstern: Der Schlag trifft auch, wer um das Ziel herum steht.
   if (hatPassiv(q.tasche, 'flaechenschlag')) {
@@ -1471,8 +1594,9 @@ function geschossSchritt(w: Welt, dt: number): void {
       const d = abstand(g.x, g.z, z.x, z.z);
       const weg = g.tempo * dt;
       if (d <= weg + z.r) {
-        // Der Ball ist der Grundangriff eines Champions; Pfeile und Kugeln kommen von Vasallen und Türmen.
-        if (g.art === 'ball') grundTreffer(w, g.quelle, z, g.schaden);
+        // Ball, Splitter, Glut, Funke, Kiesel und Schatten sind Grundangriffe eines Pinguins; Pfeile und Kugeln
+        // kommen von Vasallen und Türmen, die Kette ist der übergesprungene Funke.
+        if (AUTO_GESCHOSSE.includes(g.art)) grundTreffer(w, g.quelle, z, g.schaden);
         else schade(w, z, g.schaden, g.quelle);
         if (g.art === 'fisch') {
           const q = einheit(w, g.quelle);
@@ -2335,11 +2459,15 @@ function heldSchritt(w: Welt, h: Held, dt: number): void {
         h.schlag = 0.25;
         // Auf Bauten nur 60 %: Türme sollen an den Wellen fallen, nicht an einem Pinguin, der allein davorsteht —
         // im ersten Probespiel hatte der Bot den äußeren Turm nach einer Minute halb abgetragen.
-        const schaden = heldSchaden(h) * (istBau(ziel) ? 0.6 : 1) * (ziel.brennt > 0 ? KOMBO.angriffAufBrennend : 1);
+        // Der Kieselwurf trifft Bauten härter.
+        const a = autoVon(h);
+        const bau = istBau(ziel) ? 0.6 * (h.auto === 'erde' ? AUTO.erde.bauten : 1) : 1;
+        const schaden = heldSchaden(h) * bau * (ziel.brennt > 0 ? KOMBO.angriffAufBrennend : 1);
         h.unsichtbar = 0;
-        // Der Pinguin wirft einen Schneeball, der erst ankommen muss.
-        schiesse(w, h, 'ball', { ziel: ziel.id, tempo: 20, schaden });
-        melde(w, E.schuss, h.x, h.z, h.id);
+        melde(w, E.schuss, h.x, h.z, h.id, autoNr(h.auto) + 1);
+        // Im Nahkampf sitzt der Schlag sofort; alles andere fliegt und muss erst ankommen.
+        if (a?.nah) grundTreffer(w, h.id, ziel, schaden);
+        else schiesse(w, h, a?.geschoss ?? 'ball', { ziel: ziel.id, tempo: a?.tempo ?? 20, schaden });
       }
       return;
     }
@@ -2604,6 +2732,8 @@ export function schritt(w: Welt, dt: number): void {
 
 function einSchritt(w: Welt, dt: number): void {
   if (w.ausgang) return;
+  // Startwahl: Bis alle ihren Auto-Angriff haben (höchstens `START_WAHL` s), steht die Welt.
+  if (startSchritt(w, dt)) return;
   w.zeit += dt;
   w.sichtUhr -= dt;
   if (w.sichtUhr <= 0) {

@@ -11,7 +11,7 @@ import { useMemo, useRef, useState } from 'react';
 import { Elementvorschau } from './Auswahl';
 import { Endbild, Ladebild } from './Bildschirme';
 import { type Botkopf, botSchritt, neuerBot } from './kern/bot';
-import { type Welt, erzeugeWelt, kaufe, kaufePosten, lerne, nutze, stellePosten, schritt, teamKills, verkaufe, waehle, wirke } from './kern/welt';
+import { type Welt, erzeugeWelt, kaufe, kaufePosten, lerne, nutze, stellePosten, schritt, teamKills, verkaufe, waehle, waehleAuto, wirke } from './kern/welt';
 import { klang, klangWecken } from './klang';
 import { Spielbild, type Steuerung } from './Spielbild';
 import { Zeichen } from './Zeichen';
@@ -115,6 +115,8 @@ function Runde({ name, figur, zuViert, onZurueck, onNochmal }: { name: string; f
         const w = welt.current;
         if (w.ausgang) return;
         bots.current.forEach((b, i) => botSchritt(w, w.helden[i + 1]!, b, dt));
+        // Startwahl: Allein wartet niemand — die Frist läuft nicht, bis der Mensch seinen Auto-Angriff hat.
+        if (w.startUhr > 0 && w.helden[0]!.auto === null) return;
         schritt(w, dt);
         // `schritt` kann das Duell beenden; der Compiler hält `ausgang` nach der Prüfung oben noch für null.
         const aus = w.ausgang as Welt['ausgang'];
@@ -132,6 +134,7 @@ function Runde({ name, figur, zuViert, onZurueck, onNochmal }: { name: string; f
       kaufePosten: () => void kaufePosten(welt.current, welt.current.helden[0]!),
       stellePosten: (x, z) => void stellePosten(welt.current, welt.current.helden[0]!, x, z),
       nutze: (nr) => void nutze(welt.current, welt.current.helden[0]!, nr),
+      waehleAuto: (element) => void waehleAuto(welt.current, welt.current.helden[0]!, element),
     }),
     [],
   );

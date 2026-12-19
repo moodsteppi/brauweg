@@ -6,7 +6,23 @@ import { FAEHIGKEITEN, PLATZ_ULT, RANG_MAX, ULT_AB, wirkzeitWort } from './faehi
 import { AKTIV, GEGENSTAENDE, LOHN, MEISTER_MAX, PASSIV, TASCHE, VERKAUF_ANTEIL, durchlass, gegenstandNr, kaufPlan, meisterPlaetze } from './laden';
 import { BUESCHE, HINDERNISSE, LAGER, TUERME, WEG, laneX, wegVon } from './karte';
 import { rechneSicht } from './blick';
-import { type Held, type Welt, BOT_ERTRAG, E, startOrt, EILE_FAKTOR, RUTSCH_DAUER, SCHWACH_FAKTOR, heldId, teamKills, WUND_FAKTOR, PINGUIN, abklingFaktor, abklingFuer, angreifbar, einheit, erzeugeWelt, heldMagieresistenz, heldMaxHp, heldReichweite, heldRuestung, heldSchaden, heldTakt, heldTempo, heldWerte, kaufe, ladenOffen, lerne, nutze, schade, schritt, spuleWirkzeit, verkaufe, waehle, wirkStand, wirke as wirkeEcht, wurfBereit, zustaende, WIRK } from './welt';
+import { type Held, type Welt, BOT_ERTRAG, E, startOrt, EILE_FAKTOR, RUTSCH_DAUER, SCHWACH_FAKTOR, heldId, teamKills, WUND_FAKTOR, PINGUIN, abklingFaktor, abklingFuer, angreifbar, einheit, erzeugeWelt as erzeugeWeltEcht, heldMagieresistenz, heldMaxHp, heldReichweite, heldRuestung, heldSchaden, heldTakt, heldTempo, heldWerte, kaufe, ladenOffen, lerne, nutze, schade, schritt, spuleWirkzeit, verkaufe, waehle, wirkStand, wirke as wirkeEcht, wurfBereit, zustaende, WIRK } from './welt';
+
+/**
+ * Der Stand, mit dem diese Proben geschrieben sind: ohne Startwahl, auf Stufe 1 mit einem Punkt und noch ohne
+ * Auto-Angriff (der Pinguin schlägt dann mit seinen Grundwerten). Die Startwahl, Stufe 0 und die Auto-Angriffe
+ * haben eigene Proben; die bauen ihre Welt mit `erzeugeWeltEcht`.
+ */
+function erzeugeWelt(...angaben: Parameters<typeof erzeugeWeltEcht>): Welt {
+  const w = erzeugeWeltEcht(...angaben);
+  w.startUhr = 0;
+  for (const h of w.helden) {
+    h.stufe = 1;
+    h.punkte = 1;
+  }
+  return w;
+}
+
 
 // Als Menschen angelegt: Bots bekommen weniger Erfahrung und Münzen (`BOT_ERTRAG`), das hat seinen eigenen Test.
 const SPIELER = [

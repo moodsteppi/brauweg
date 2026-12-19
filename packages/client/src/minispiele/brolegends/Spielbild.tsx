@@ -23,8 +23,9 @@ import { GEGENSTAENDE, POSTEN, kaufPlan, meisterPlaetze } from './kern/laden';
 import { abstand } from './kern/karte';
 import { freierPunkt, naechsterSchritt } from './kern/pfad';
 import { BILD_X, BILD_Z, bildU, bildV, maleKarte } from './kern/kartenbild';
-import { ELEMENTE, angebot, elementVon } from './kern/elemente';
-import { E, type Einheit, type Held, type Welt, type Zielangabe, STUFE_MAX, abklingFuer, einheit, heldReichweite, teamKills, weite, istBau, istHeld, istMauer, istMonster, ladenOffen, wurfBereit, xpBis, ziele, zustaende, zustandUhr } from './kern/welt';
+import { autoVon, taktWort, weiteWort } from './kern/autoangriff';
+import { ELEMENTE, type Element, angebot, elementVon } from './kern/elemente';
+import { E, type Einheit, type Held, type Welt, type Zielangabe, START_WAHL, STUFE_MAX, abklingFuer, einheit, heldReichweite, heldSchaden, teamKills, weite, istBau, istHeld, istMauer, istMonster, ladenOffen, wurfBereit, xpBis, ziele, zustaende, zustandUhr } from './kern/welt';
 import { hatPassiv } from './kern/laden';
 import { Auswahl, Elementzaehler } from './Auswahl';
 import { klang, klangWecken } from './klang';
@@ -32,6 +33,8 @@ import { Haendler } from './Magie';
 import { Uebersicht } from './Uebersicht';
 import { useRechner } from './rechner';
 import { Siegel } from './Siegel';
+import { Startwahl } from './Startwahl';
+import autoStil from './startwahl.module.css';
 import { Zeichen } from './Zeichen';
 import { Zustandsmarke } from './Zustandsmarke';
 import { TEAMFARBE, type Mausbefehl, type Zielhilfe, leereZielhilfe, leererMausbefehl } from './zielhilfe';
@@ -56,6 +59,8 @@ export interface Steuerung {
   stellePosten(x: number, z: number): void;
   /** Ein Meisterstück auf Platz 1 bis 4 (als 0 bis 3) auslösen — auch den Engel im Fenster nach dem tödlichen Treffer. */
   nutze(nr: number): void;
+  /** Startwahl: diesen Auto-Angriff nehmen (kern/autoangriff.ts). */
+  waehleAuto(element: Element): void;
 }
 
 const STICK_RADIUS = 56;
@@ -280,14 +285,16 @@ export function Spielbild({
 
   // Zum Start öffnet der Draft für Q von selbst (der Effekt darunter); dazu ein Satz, wohin es geht — vom Brunnen
   // aus sieht man weder Lane noch Gegner.
+  // Seit dem 19.12.2026 beginnt man auf Stufe 0: erst der Satz, wohin es geht, sobald die Startwahl vorbei ist.
+  const kampfLaeuft = laeuft && welt.current.startUhr <= 0;
   useEffect(() => {
-    if (laeuft && !pfadGezeigt.current && held().punkte > 0 && held().rang.every((r) => r === 0)) {
+    if (kampfLaeuft && !pfadGezeigt.current && held().rang.every((r) => r === 0)) {
       pfadGezeigt.current = true;
-      setAnsagen((x) => [...x, { nr: -1, text: 'Wähl deine erste Fähigkeit, dann ab auf eine Lane!', farbe: '#ffe27a' }]);
+      setAnsagen((x) => [...x, { nr: -1, text: held().punkte > 0 ? 'Wähl deine erste Fähigkeit, dann ab auf eine Lane!' : 'Ab auf eine Lane! Auf Stufe 1 gibt es die erste Fähigkeit.', farbe: '#ffe27a' }]);
       if (rechner) setAnsagen((x) => [...x, { nr: -2, text: 'WASD oder Rechtsklick läuft · Q E F R zaubern · 1–4 Meisterstücke · B Händler · Tab Übersicht', farbe: '#e8f7ff' }]);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [laeuft]);
+  }, [kampfLaeuft]);
 
   // Der Draft öffnet nicht mehr von selbst mitten im Kampf (Tom, 14.12.2026): Ein Stufenruf oben links sagt, dass ein
   // Platz frei ist, gewählt wird in der Übersicht (Tab) oder über den Knopf. Nur die allererste Wahl am Brunnen
@@ -300,7 +307,10 @@ export function Spielbild({
       return;
     }
     if (laden || ueber !== 'zu' || h.tot || h.rang.some((r) => r > 0)) return;
-    if (h.kit[0] === '' && lernbar(h, 0) && !spaeter.current.has(0) && !gewaehlt.current.has(0)) setWahl(0);
+    // Die erste Wahl kommt jetzt auf der Lane (Stufe 1), nicht mehr am Brunnen: Sie öffnet nur von selbst, wenn
+    // gerade kein gegnerischer Pinguin in der Nähe zu sehen ist — sonst ruft der Stufenruf, wie bei jeder späteren.
+    const bedroht = welt.current.helden.some((g) => g.team !== team && !g.tot && sieht(welt.current, team as 0 | 1, g) && abstand(h.x, h.z, g.x, g.z) < 16);
+    if (h.kit[0] === '' && lernbar(h, 0) && !bedroht && !spaeter.current.has(0) && !gewaehlt.current.has(0)) setWahl(0);
   });
 
   // ---- Zielen ------------------------------------------------------------------------------------------------
@@ -773,6 +783,9 @@ export function Spielbild({
   const draftPlatz = h.tot && !laeuft ? -1 : (ALLE_PLAETZE.find((p) => h.kit[p] === '' && kannLernen(p) && !gewaehlt.current.has(p)) ?? -1);
   draftRef.current = draftPlatz;
   const ausbaubar = ALLE_PLAETZE.some((p) => h.kit[p] !== '' && kannLernen(p));
+  const auto = autoVon(h);
+  // Startwahl: Solange sie läuft, steht die Welt. Die Frist zählt nur, wenn jemand wartet (online) — allein steht sie.
+  const startwahl = laeuft && !w.ausgang && w.startUhr > 0;
 
   return (
     <div className={stil.spiel} data-rechner={rechner ? '' : undefined} onContextMenu={(e) => e.preventDefault()}>
@@ -1038,7 +1051,8 @@ export function Spielbild({
           <button
             type="button"
             className={stil.angriff}
-            aria-label="Angreifen: halten, um dem nächsten Gegner nachzusetzen"
+            aria-label={`${auto ? `${auto.name}: ${auto.kurz} ` : ''}Angreifen: halten, um dem nächsten Gegner nachzusetzen`}
+            style={auto ? { borderColor: ELEMENTE[auto.element].farbe } : undefined}
             onPointerDown={(e) => {
               klangWecken();
               (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -1047,9 +1061,25 @@ export function Spielbild({
             onPointerUp={() => (h.eingabe.angriff = false)}
             onPointerCancel={() => (h.eingabe.angriff = false)}
           >
-            <Zeichen name="schwerter" />
+            {auto ? (
+              <span className={autoStil.imknopf}>
+                <Siegel gruppe="faehigkeiten" name={auto.id} farbe={ELEMENTE[auto.element].farbe} groesse={52} form="rund" />
+              </span>
+            ) : (
+              <Zeichen name="schwerter" />
+            )}
             <small>halten</small>
           </button>
+          {/* Am Rechner gibt es keinen Angriffsknopf: Dort zeigt eine kleine Marke über der Leiste den Auto-Angriff. */}
+          {rechner && auto && (
+            <span className={autoStil.marke} style={{ '--farbe': ELEMENTE[auto.element].farbe } as React.CSSProperties} title={`${auto.name} (${ELEMENTE[auto.element].name}) — ${auto.text} Schaden ${Math.round(heldSchaden(h))}, Takt ${taktWort(auto)}, Reichweite ${weiteWort(auto)}.`}>
+              <Siegel gruppe="faehigkeiten" name={auto.id} farbe={ELEMENTE[auto.element].farbe} groesse={30} form="rund" />
+              <span>
+                {auto.name}
+                <small>Auto-Angriff · {ELEMENTE[auto.element].name}</small>
+              </span>
+            </span>
+          )}
 
           <button type="button" className={stil.pfadknopf} data-punkte={h.punkte > 0 && (draftPlatz >= 0 || ausbaubar) ? '' : undefined} onClick={() => setUeber((x) => (x === 'zu' ? 'klick' : 'zu'))}>
             {rechner && <kbd className={stil.taste}>Tab</kbd>}
@@ -1131,6 +1161,15 @@ export function Spielbild({
         />
       )}
       {wahl >= 0 && laeuft && !w.ausgang && h.kit[wahl] === '' && <Auswahl held={h} saat={w.saat} platz={wahl} breit={rechner} onWaehle={(id) => waehle(wahl, id)} onSpaeter={legeWeg} />}
+      {startwahl && (
+        <Startwahl
+          gewaehlt={h.auto}
+          rest={w.startUhr < START_WAHL - 0.05 ? w.startUhr : null}
+          offen={w.helden.filter((x) => x !== h && x.auto === null).length}
+          breit={rechner}
+          onWaehle={(element) => steuer.waehleAuto(element)}
+        />
+      )}
 
       {children}
     </div>
