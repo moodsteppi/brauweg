@@ -21,11 +21,12 @@ import { useSchnellsuche } from '../spielarten/useSchnellsuche';
 import { TischVerbindet } from '../tisch/TischVerbindet';
 import type { KartfunkMessage } from '../protocol';
 import { useTable } from '../useTable';
-import { Allein, Regeln } from '../minispiele/brolegends/Allein';
+import { Allein } from '../minispiele/brolegends/Allein';
 import { Endbild, Kunst, Ladebild, Logo } from '../minispiele/brolegends/Bildschirme';
 import { Zeichen } from '../minispiele/brolegends/Zeichen';
 import bs from '../minispiele/brolegends/bildschirme.module.css';
 import { Elementvorschau } from '../minispiele/brolegends/Auswahl';
+import { RegelwerkKnopf } from '../minispiele/brolegends/Regelwerk';
 import { Gast, Gastgeber } from '../minispiele/brolegends/funk';
 import { type Botkopf, botSchritt, neuerBot } from '../minispiele/brolegends/kern/bot';
 import { type Welt, erzeugeWelt, kaufe, kaufePosten, lerne, nutze, stellePosten, schritt, teamKills, verkaufe, waehle, waehleAuto, wirke } from '../minispiele/brolegends/kern/welt';
@@ -133,6 +134,8 @@ function Menue({ onBack, onTisch, onAllein }: { onBack: () => void; onTisch: (id
               <small>Vier Plätze, freie füllen Bots</small>
             </button>
           </div>
+          {/* Tom, 19.12.2026: ein Regelwerk, bevor man in die Suche geht — alle Elemente, Fähigkeiten, Auto-Angriffe, der Händler. */}
+          <RegelwerkKnopf />
         </div>
         <div className={bs.startunten}>
           <form
@@ -154,11 +157,6 @@ function Menue({ onBack, onTisch, onAllein }: { onBack: () => void; onTisch: (id
               Beitreten
             </button>
           </form>
-          <details className={stil.mehr}>
-            <summary>Fünf Elemente · so wird gespielt</summary>
-            <Elementvorschau />
-            <Regeln />
-          </details>
         </div>
       </div>
       <button type="button" className={bs.startzurueck} onClick={onBack} aria-label="Zurück">
@@ -437,12 +435,9 @@ function NetzDuell({ tableId, onBack, kontoId }: { tableId: string; onBack: () =
           </ul>
           {!binBereit && (
             <>
-              <p className={stil.unter}>Wähle im Spiel vier Fähigkeiten aus fünf Elementen. Gleiche Elemente verstärken sich.</p>
+              <p className={stil.unter}>Wähle im Spiel vier Fähigkeiten aus sechs Elementen. Gleiche Elemente verstärken sich.</p>
               <Elementvorschau />
-              <details className={stil.mehr}>
-                <summary>So wird gespielt</summary>
-                <Regeln />
-              </details>
+              <RegelwerkKnopf klein />
             </>
           )}
           {binBereit ? (
