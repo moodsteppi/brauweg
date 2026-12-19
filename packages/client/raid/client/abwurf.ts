@@ -36,6 +36,10 @@ export class Abwurf {
   private puffs: Puff[] = [];
   private fluege: Flug[] = [];
   private flugzeug?: THREE.Object3D;
+  /** Klang des Überflugs: (Sekunden bis zum nächsten Punkt, Abstand dort, Seite −1…1) – haupt.ts hängt klang.flugzeug an */
+  flugKlang?: (bis: number, nah: number, pan: number) => void;
+  /** Hörer (Kamera) für den Überflugklang: Lage und Blickrichtung (gier) in Datenkoordinaten */
+  hoerer?: () => { x: number; y: number; z: number; gier: number };
   private schirmGeo: THREE.BufferGeometry;
   private schirmMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide, transparent: true });
   private leineMat = new THREE.LineBasicMaterial({ color: 0x2a2a2a, transparent: true });
@@ -106,6 +110,15 @@ export class Abwurf {
       obj.rotation.y = Math.atan2(dx, -dy) + Math.PI; // Modell-+z entlang der Flugrichtung (Datenkoordinaten: y Nord = −z)
       this.gruppe.add(obj);
       this.fluege.push({ obj, t: 0, x, y, z: z + FLUG_HOCH, dx, dy });
+      const h = this.hoerer?.();
+      if (h && this.flugKlang) {
+        // nächster Punkt der Flugbahn zum Hörer: Bahn läuft durch (x,y) zur Zeit 0,8 s mit FLUG_TEMPO in Richtung (dx,dy)
+        const s = (h.x - x) * dx + (h.y - y) * dy, quer = (h.x - x) * dy - (h.y - y) * dx;
+        const bis = 0.8 + s / FLUG_TEMPO, nah = Math.hypot(quer, z + FLUG_HOCH - h.z);
+        // Seite: Querabstand gegen die Blickrichtung (rechts positiv)
+        const px = x + dx * s - h.x, py = y + dy * s - h.y, w = Math.atan2(px, py) - h.gier;
+        if (bis > -6 && nah < 450) this.flugKlang(Math.max(0.3, bis), nah, Math.sin(w) * 0.7);
+      }
     }
   }
 

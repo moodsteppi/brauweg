@@ -138,6 +138,26 @@ export const klang = {
     ton(a, 2.4, 72, 64, 'sawtooth', 0.08); ton(a, 2.4, 110, 104, 'sine', 0.18);
     [0, 380, 900, 1280].forEach((t, i) => setTimeout(() => { const b = ausgang(0.45); if (b) ton(b, 0.34, i % 2 ? 523 : 659, i % 2 ? 520 : 655, 'triangle', 0.5); }, t));
   },
+  /** 19.12. Nacht: Transportflugzeug zieht vorbei – vier Propeller als brummender Sägezahn mit Schwebung (zwei leicht verstimmte
+   *  Motoren, 24-Hz-Flattern), lauter bis zum nächsten Punkt (nach `bis` s, Abstand `nah` m), danach Doppler-Abfall und Ausklingen.
+   *  Lautstärke nach dem nächsten Abstand (bis 400 m hörbar), Seite nach `pan` am nächsten Punkt. */
+  flugzeug(bis: number, nah: number, pan = 0) {
+    if (!ctx || !haupt) return;
+    const laut = 0.34 * Math.max(0.15, 1 - nah / 400), a = ausgang(1, pan); if (!a) return;
+    const c = ctx, t0 = c.currentTime, t1 = t0 + Math.max(0.3, bis), t2 = t1 + 9;
+    const tp = c.createBiquadFilter(); tp.type = 'lowpass'; tp.frequency.setValueAtTime(350, t0); tp.frequency.linearRampToValueAtTime(900, t1); tp.frequency.linearRampToValueAtTime(260, t2);
+    const g = c.createGain(); g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(laut * 0.35, t0 + 0.6);
+    g.gain.exponentialRampToValueAtTime(laut, t1); g.gain.exponentialRampToValueAtTime(0.0001, t2);
+    const flattern = c.createOscillator(); flattern.frequency.value = 24;
+    const tiefe = c.createGain(); tiefe.gain.value = 0.35; const am = c.createGain(); am.gain.value = 0.65;
+    flattern.connect(tiefe).connect(am.gain);
+    for (const [f, art] of [[78, 'sawtooth'], [81.5, 'sawtooth'], [156, 'triangle']] as [number, OscillatorType][]) {
+      const o = c.createOscillator(); o.type = art;
+      o.frequency.setValueAtTime(f * 1.04, t0); o.frequency.setValueAtTime(f * 1.04, t1 - 0.8); o.frequency.linearRampToValueAtTime(f * 0.95, t1 + 1.2);
+      o.connect(am); o.start(t0); o.stop(t2 + 0.1);
+    }
+    am.connect(tp).connect(g).connect(a); flattern.start(t0); flattern.stop(t2 + 0.1);
+  },
   /** Landung des Abwurfs: dumpfer Aufprall, Holz knarzt */
   abwurfLandet(abstand = 0) {
     const a = ausgang(nachAbstand(abstand, 120) * 0.8); if (!a) return;
