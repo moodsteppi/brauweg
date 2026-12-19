@@ -528,6 +528,113 @@ const BILDER: Record<string, React.ReactNode> = {
   hoch: <path d="M12 21V4M4.5 11.5 12 4l7.5 7.5" strokeWidth="2.6" />,
   weite: <path d="M2.5 12h19M7 7.5 2.5 12 7 16.5M17 7.5l4.5 4.5-4.5 4.5" />,
   zurueck: <path d="M8.5 5 3.5 10l5 5M3.5 10H14a6 6 0 0 1 0 12h-3" strokeWidth="2.4" />,
+  // Die Wirkzeit auf den Wertmarken (karteninfo.ts).
+  uhr: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 6.5V12l3.8 2.4" />
+    </>
+  ),
+  // ---- Wirkarten (kern/wirkarten.ts, Tom, 19.12.2026): je Art ein Zeichen, `wa-<kennung>` ----
+  'wa-betaeubt': (
+    <>
+      <path {...F} d="M12 2l1.1 2.4 2.4 1.1-2.4 1.1L12 9l-1.1-2.4L8.5 5.5l2.4-1.1z" />
+      <path {...F} d="M5 7.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z" />
+      <path {...F} d="M19 7.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z" />
+      <path d="M4 17.5c2.5 3.5 13.5 3.5 16 0" />
+    </>
+  ),
+  'wa-wurzel': (
+    <>
+      <path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" />
+      <rect {...F} x="5" y="10.5" width="14" height="10.5" rx="2.2" />
+    </>
+  ),
+  'wa-stumm': (
+    <>
+      <path d="M3.5 4.5h17v11H11.5l-4.5 4v-4H3.5z" />
+      <path d="M9 7.5l6 5M15 7.5l-6 5" />
+    </>
+  ),
+  'wa-langsam': <path d="M5.5 5.5 12 11l6.5-5.5M5.5 13 12 18.5 18.5 13" strokeWidth="2.6" />,
+  'wa-schwach': (
+    <>
+      <path d="M12 2.5v5.5M12 12v4M7.5 16h9M12 16v5.5" strokeWidth="2.6" />
+      <path d="M8.5 8.5l7 2.5" />
+    </>
+  ),
+  'wa-wund': (
+    <>
+      <path d="M12 2.5l8 3v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10v-6z" />
+      <path d="M13.5 6.5l-3.5 5h4l-3 5.5" />
+    </>
+  ),
+  'wa-brennt': <path {...F} d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-2.3 1-3.8 2.2-5 .3 1.8 1 2.8 2 3C9.8 8.6 10.8 5.4 12 2z" />,
+  'wa-flaeche': (
+    <>
+      <circle {...F} cx="12" cy="12" r="3.2" />
+      <circle cx="12" cy="12" r="8.5" strokeDasharray="3.4 3.3" />
+    </>
+  ),
+  'wa-zug': (
+    <>
+      <circle {...F} cx="12" cy="12" r="2.4" />
+      <path d="M2 12h5.5M5 9.5 7.5 12 5 14.5M22 12h-5.5M19 9.5 16.5 12l2.5 2.5" />
+    </>
+  ),
+  'wa-stoss': (
+    <>
+      <circle {...F} cx="5" cy="12" r="2.6" />
+      <path d="M11 6.5l5 5.5-5 5.5M16.5 6.5l5 5.5-5 5.5" />
+    </>
+  ),
+  'wa-kombo': (
+    <>
+      <circle cx="8.8" cy="12" r="5.6" />
+      <circle cx="15.2" cy="12" r="5.6" />
+    </>
+  ),
+  'wa-sperre': <path d="M3 5.5h18v13H3zM3 12h18M9 5.5V12M15 5.5V12M12 12v6.5" />,
+  'wa-ruf': (
+    <>
+      <ellipse {...F} cx="12" cy="16" rx="4.8" ry="4" />
+      <circle {...F} cx="5.5" cy="11" r="2" />
+      <circle {...F} cx="9.6" cy="6.5" r="2.1" />
+      <circle {...F} cx="14.4" cy="6.5" r="2.1" />
+      <circle {...F} cx="18.5" cy="11" r="2" />
+    </>
+  ),
+  'wa-sprung': <path d="M3 20c1.5-11 11-14.5 17-7.5M20.5 5.5v7H13.5" strokeWidth="2.4" />,
+  'wa-tempo': <path d="M4.5 5.5 10 12l-5.5 6.5M12.5 5.5 18 12l-5.5 6.5" strokeWidth="2.6" />,
+  'wa-unsichtbar': (
+    <>
+      <path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z" />
+      <circle cx="12" cy="12" r="2.4" />
+      <path d="M4.5 20 19.5 4" strokeWidth="2.4" />
+    </>
+  ),
+  'wa-schild': <path {...F} d="M12 2.5l8 3v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10v-6z" />,
+  'wa-heilung': <path {...F} d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z" />,
+  'wa-rettung': (
+    <>
+      <ellipse cx="12" cy="4.5" rx="5.5" ry="2" />
+      <path {...F} d="M12 21.5s-7-4-7-8.6a3.7 3.7 0 0 1 7-1.8 3.7 3.7 0 0 1 7 1.8c0 4.6-7 8.6-7 8.6z" />
+    </>
+  ),
+  'wa-standfest': (
+    <>
+      <circle cx="12" cy="4.8" r="2.3" />
+      <path d="M12 7.1V21M4.5 13a7.5 7.5 0 0 0 15 0M8.5 10.5h7" />
+    </>
+  ),
+  'wa-dornen': <polygon {...F} points="12,1.5 14,8 20.5,5.5 17,11.5 22.5,14 16.5,15 17.5,21.5 12,17.5 6.5,21.5 7.5,15 1.5,14 7,11.5 3.5,5.5 10,8" />,
+  'wa-staerke': <path d="M5.5 11 12 5.5 18.5 11M5.5 18.5 12 13l6.5 5.5" strokeWidth="2.6" />,
+  'wa-last': (
+    <>
+      <circle cx="12" cy="5.5" r="2.5" />
+      <path {...F} d="M7.5 9h9L20 21.5H4z" />
+    </>
+  ),
 };
 
 export type ZeichenName = string;

@@ -163,6 +163,15 @@ if (fall === 'draft' || fall === 'ult') {
   // Zwei Türme des Gegners liegen schon.
   w.tuerme.filter((t) => t.team === 1).slice(0, 2).forEach((t) => (t.tot = true));
   w.zeit = 754;
+  // `fall=tabfrei`: die Übersicht ohne offenen Draft — volles Kit mit zwei Elementen, ein Schild, ein Zustand.
+  if (fall === 'tabfrei') {
+    h.kit = ['schneeball', 'frostschock', 'flammensprung', 'meteor'];
+    h.rang = [3, 2, 1, 1];
+    h.schild = 120;
+    h.langsam = 1.6;
+    h.drache = 1;
+    h.posten = 2;
+  }
 }
 
 /** Auf welchem Platz eine Fähigkeit im Schaukasten liegt: Ults auf R, alles andere auf Q. */
@@ -312,7 +321,7 @@ createRoot(document.getElementById('root')!).render(
       {(fall === 'haendler' || fall === 'ring') && <Haendler held={h} offen breit={breit} onKaufe={nichts} onVerkaufe={nichts} onPosten={nichts} onZu={nichts} />}
       {fall === 'laden' && <Ladebild geladen={false} zeile="Gegen Bot" />}
       {(fall === 'ende' || fall === 'niederlage') && <Endbild welt={w} ich={0} sieg={fall === 'ende'} grund={fall === 'ende' ? 'Nexus zerstört' : '7 Kills erreicht'} kills={fall === 'ende' ? [3, 1] : [4, 7]} onNochmal={nichts} onZurueck={nichts} />}
-      {fall === 'tab' && <Uebersicht welt={w} ich={h} breit={breit} gehalten={breit} draftPlatz={3} lernbar={(p) => p < 3 && h.rang[p]! < 5} onWaehle={nichts} onLerne={nichts} onZu={nichts} />}
+      {(fall === 'tab' || fall === 'tabfrei') && <Uebersicht welt={w} ich={h} breit={breit} gehalten={breit} draftPlatz={fall === 'tab' ? 3 : -1} lernbar={(p) => p < 3 && h.rang[p]! < 5} onWaehle={nichts} onLerne={nichts} onZu={nichts} />}
     </div>
   </StrictMode>,
 );
