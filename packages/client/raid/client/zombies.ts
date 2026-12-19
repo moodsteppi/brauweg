@@ -39,6 +39,8 @@ const HOEHE = 1.8;
 const RIESE_DREH = -Math.PI / 2;
 /** Anhebung des liegenden Riesenmodells (Rumpfdicke über dem Drehpunkt an den Füßen) */
 const RIESE_LIEGT = 0.5;
+/** Dauer des Durchschwungs nach dem Abwurf (s) */
+const WURF_DURCH = 0.38;
 /** Reihenfolge der Clips im Export */
 /** Root Motion entfernen: linearen Trend der Hüftspur (erster → letzter Schlüssel) abziehen, das Wippen bleibt (13.12. Stapfen, 19.12. Gehen/Rennen) */
 function ohneWurzel(c: THREE.AnimationClip, mitte = false) {
@@ -470,10 +472,11 @@ export class Zombies {
   }
 
   /** Probe: Handbahn eines Clips abtasten (Zeit, je Hand x/y/z in Modellmetern) – für den Trefferzeitpunkt des Schlags */
-  handbahn(c: Clip, n = 60) {
-    const clip = this.vorlage?.clips.get(c);
-    if (!this.vorlage || !clip) return null;
-    const o = skelettKlon(this.vorlage.szene), m = new THREE.AnimationMixer(o);
+  handbahn(c: Clip, n = 60, riese = false) {
+    const v = riese ? this.rieseVorlage : this.vorlage;
+    const clip = v?.clips.get(c);
+    if (!v || !clip) return null;
+    const o = skelettKlon(v.szene), m = new THREE.AnimationMixer(o);
     m.clipAction(clip).play();
     const haende: THREE.Object3D[] = [];
     o.traverse((b) => { if ((b as THREE.Bone).isBone && /hand$/i.test(b.name)) haende.push(b); });
@@ -671,6 +674,14 @@ export class Zombies {
           this.spielen(u, 'stehen', 0.4); const hub = k < 0.8 ? k / 0.8 : 1 - (k - 0.8) / 0.2;
           u.obj.rotation.x = -0.22 * hub; u.obj.position.y += 0.35 * hub; u.obj.rotation.z = 0.08 * hub * u.kipp;
         }
+        else if (u.wurfZeit && jetzt - u.wurfZeit < WURF_DURCH * 1000) {
+          // 19.12. Abend: Abwurf – Hacken-Clip vom Scheitel (1,95 s) bis Brusthöhe (2,11 s; bis 2,3 s hackte er fast in den Boden), Oberkörper nach vorn;
+          // vorher blieb er mit erhobenen Armen stehen und der Brocken flog ohne Bewegung los (Handbahn gemessen, `notizen/hackbahn.cjs`)
+          const k = (jetzt - u.wurfZeit) / (WURF_DURCH * 1000);
+          this.spielen(u, 'hacken', 0);
+          const a = u.aktionen.get('hacken'); if (a) a.time = 1.95 + k * 0.16;
+          u.obj.rotation.x = -0.18 + 0.32 * Math.sin(Math.min(1, k * 1.4) * Math.PI * 0.5) * (1 - k * 0.6);
+        }
         else if (merk & 4096) {
           // Riese holt zum Wurf aus: Schlag-Clip bis zu den erhobenen Armen ziehen, Oberkörper nach hinten
           if (!u.wurfSeit) u.wurfSeit = jetzt;
@@ -706,7 +717,8 @@ export class Zombies {
           u.obj.position.x += Math.sin(blick) * vor; u.obj.position.z -= Math.cos(blick) * vor;
           }
         }
-        else if (tempo > 2.6 * A.tempo) this.spielen(u, 'rennen', 0.72 * cf);
+        // Riese rennt nur beim Ansturm (Bit 4); beim Jagen stapft er schneller – im Renn-Clip lief er in Zeitlupe tief gebeugt (19.12. Abend)
+        else if (tempo > 2.6 * A.tempo && u.art !== RIESE) this.spielen(u, 'rennen', 0.72 * cf);
         else if (tempo > 0.25 && (u.art === 3 || u.art === RIESE) && this.vorlage?.clips.has('stapfen')) this.spielen(u, 'stapfen', (0.55 + tempo * 0.22) * cf);
         else if (tempo > 0.25) this.spielen(u, 'gehen', (0.45 + tempo * 0.18) * cf);
         else this.spielen(u, 'stehen', 0.7 * cf);
