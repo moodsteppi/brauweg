@@ -570,14 +570,16 @@ function Heldenzeile({ h, du, breit }: { h: Held; du: boolean; breit: boolean })
   );
 }
 
+/** Breite der großen Karte in CSS-Pixeln; die Höhe folgt dem Kartenbild (3:4, seit das Feld mit dem Außendschungel 84 m breit ist). */
 const KARTE_B = 240;
+const KARTE_H = Math.round((KARTE_B * BILD_Z) / BILD_X);
 
 /** Die große Karte: alles, was das eigene Team sieht. Team 0 sieht sie gedreht — oben ist immer der Gegner. */
 function Grosskarte({ welt: w, team, ich }: { welt: Welt; team: number; ich: Held }): React.JSX.Element {
   const leinwand = useRef<HTMLCanvasElement>(null);
   const grund = useMemo(() => {
     const c = document.createElement('canvas');
-    maleKarte(c, KARTE_B * 2, KARTE_B * 4);
+    maleKarte(c, KARTE_B * 2, KARTE_H * 2);
     return c;
   }, []);
   // Nach jedem Zeichnen der Übersicht neu: Die Welt ist dieselbe, nur weiter.
@@ -630,7 +632,7 @@ function Grosskarte({ welt: w, team, ich }: { welt: Welt; team: number; ich: Hel
     <section className={`${glas.feld} ${glas.karte}`}>
       <h3>Karte</h3>
       <div className={glas.kartenrahmen}>
-        <canvas ref={leinwand} width={KARTE_B * 2} height={KARTE_B * 4} style={{ transform: team === 0 ? 'rotate(180deg)' : undefined }} aria-label="Karte" data-welt={`${BILD_X}x${BILD_Z}`} />
+        <canvas ref={leinwand} width={KARTE_B * 2} height={KARTE_H * 2} style={{ transform: team === 0 ? 'rotate(180deg)' : undefined }} aria-label="Karte" data-welt={`${BILD_X}x${BILD_Z}`} />
         <ul className={glas.legende}>
           {zeichen.map((z) => (
             <li key={z.name} {...tipp(z.name, z.text, { farbe: z.farbe })}>

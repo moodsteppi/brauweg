@@ -251,8 +251,8 @@ export function Grund({ onBoden, einfach = false }: { onBoden?: (x: number, z: n
 
   const leinwand = useMemo(() => {
     const c = document.createElement('canvas');
-    if (schlicht) maleKarte(c, 1024, 2048);
-    else maleAuflage(c, fein ? 2048 : 1024, fein ? 4096 : 2048);
+    if (schlicht) maleKarte(c, 1536, 2048);
+    else maleAuflage(c, fein ? 3072 : 1536, fein ? 4096 : 2048);
     const t = new CanvasTexture(c);
     t.anisotropy = Math.min(8, gl.capabilities.getMaxAnisotropy());
     if (schlicht) t.colorSpace = SRGBColorSpace;
@@ -265,7 +265,7 @@ export function Grund({ onBoden, einfach = false }: { onBoden?: (x: number, z: n
   const maske = useMemo(() => {
     if (schlicht) return null;
     const c = document.createElement('canvas');
-    maleMaske(c, 512, 1024);
+    maleMaske(c, 768, 1024);
     const t = new CanvasTexture(c);
     t.generateMipmaps = false;
     t.minFilter = LinearFilter;

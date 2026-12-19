@@ -10,6 +10,7 @@ import { useEffect, useRef } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { NeutralToneMapping, Vector3 } from 'three';
 
+import { HALB_X } from './kern/karte';
 import type { Welt } from './kern/welt';
 import { Balken, Bauten, Monsterschar, Pinguine } from './buehne/Einheiten';
 import { Begleiter } from './buehne/Begleiter';
@@ -31,6 +32,8 @@ type WeltRef = React.RefObject<Welt>;
 
 const blick = new Vector3();
 const ort = new Vector3();
+/** So weit folgt die Kamera dem Pinguin zur Seite (m): bis 6 m vor den Rand des Felds. Bis zum 18.12.2026 waren es 19 von 25 m. */
+const KAMERA_X = HALB_X - 6;
 
 /** Die Kamera folgt dem eigenen Pinguin, weich, und schaut ein Stück voraus in Richtung Gegner. */
 function Kamera({ welt, ich }: { welt: WeltRef; ich: number }): null {
@@ -57,8 +60,8 @@ function Kamera({ welt, ich }: { welt: WeltRef; ich: number }): null {
     zoomJetzt.current += (zoom.current - zoomJetzt.current) * Math.min(1, dt * 10);
     const hoch = (hochkant ? 30 : 22) * zoomJetzt.current;
     const zurueck = (hochkant ? 15 : 13) * zoomJetzt.current;
-    // Seitlich folgt sie nur bis kurz vor den Rand: Die Lanes schwingen bis 21,6 m hinaus, dahinter ist Meer.
-    const x = Math.max(-19, Math.min(19, h.x));
+    // Seitlich folgt sie nur bis kurz vor den Rand: Wer im Außendschungel am Ufer steht, soll nicht das halbe Bild voll Meer haben.
+    const x = Math.max(-KAMERA_X, Math.min(KAMERA_X, h.x));
     ort.set(x, hoch, h.z - vor * zurueck);
     blick.set(x, 0, h.z + vor * (hochkant ? 5 : 2));
     if (erst.current) {
