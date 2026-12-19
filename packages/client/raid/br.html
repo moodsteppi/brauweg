@@ -144,6 +144,9 @@
   #luft { position: fixed; left: 50%; bottom: 22%; transform: translateX(-50%); padding: 8px 16px; border-radius: 10px; background: #0009; color: #fff; font: 600 16px system-ui, sans-serif; text-align: center; display: none; z-index: 20; pointer-events: none; text-shadow: 0 1px 2px #000; }
   #karte { display: none; }
   #warte, #ende { position: fixed; inset: 0; z-index: 30; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px; color: #fff; text-align: center; padding: 20px; }
+  #vorhang { position: fixed; inset: 0; z-index: 29; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: #fff; background: radial-gradient(circle at 50% 45%, #3a1a66, #120a24); pointer-events: none; }
+  #vorhang b { font-size: 42px; letter-spacing: .08em; font-weight: 800; }
+  #vorhang small { opacity: .75; font-size: 15px; }
   #warte { background: linear-gradient(180deg, #120a24aa, #1a0e30dd); }
   #ende { background: #0b0614d8; }
   #warte h1, #ende h1 { margin: 0; font-size: 46px; letter-spacing: .05em; font-weight: 800; text-shadow: 0 3px 14px #000; }
@@ -197,6 +200,7 @@
 <div class="knopf klein" data-knopf="nachladen" style="right: 112px; bottom: 148px">Laden</div>
 <div class="knopf klein" data-knopf="heilen" style="right: 180px; bottom: 96px">Heilen</div>
 <div id="warte"></div>
+<div id="vorhang"><b>Abflug</b><small>Göttingen wird geladen …</small></div>
 <div id="ende"></div>
 <div id="quelle">Geobasisdaten: © LGLN (2025), dl-de/by-2-0 · © OpenStreetMap-Mitwirkende (ODbL)</div>
 <script type="module" src="./br/haupt.ts"></script>

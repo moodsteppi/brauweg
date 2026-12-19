@@ -65,7 +65,15 @@ export class Karte {
     // wer noch drin sitzt (andere = Flugzeugposition).
     c.fillStyle = '#ffd36a';
     for (const o of andere) { c.beginPath(); c.arc(X(o.x), Y(o.y), 3, 0, 7); c.fill(); }
-    c.save(); c.translate(X(ix), Y(iy)); c.rotate(gier);
+    // Wer weit draußen gelandet ist, läge sonst außerhalb des Ausschnitts und sähe sich gar nicht: Pfeil an den Rand
+    // klemmen und eine Linie zur nächsten Zone ziehen, damit klar ist, wohin man laufen muss (Probe 19.12.).
+    const px = Math.min(g - 8, Math.max(8, X(ix))), py = Math.min(g - 8, Math.max(8, Y(iy)));
+    const ziel = z.naechster ?? z;
+    if (Math.hypot(ix - z.x, iy - z.y) > z.r) {
+      c.strokeStyle = 'rgba(255,255,255,0.8)'; c.lineWidth = 1.5; c.setLineDash([3, 4]);
+      c.beginPath(); c.moveTo(px, py); c.lineTo(X(ziel.x), Y(ziel.y)); c.stroke(); c.setLineDash([]);
+    }
+    c.save(); c.translate(px, py); c.rotate(gier);
     const s = this.gross ? 1.5 : 1;
     c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = 1.5;
     c.beginPath(); c.moveTo(0, -7 * s); c.lineTo(5 * s, 5 * s); c.lineTo(0, 2 * s); c.lineTo(-5 * s, 5 * s); c.closePath(); c.stroke(); c.fill();

@@ -55,3 +55,33 @@ test('zehn Bots spielen eine Runde bis zum Sieger', { timeout: 300_000 }, () => 
   assert.ok(gelandet > 0 && gelandet < 90, 'alle landen in den ersten 90 s');
   assert.ok(tote - zonenTote >= 2, 'Bots kämpfen gegeneinander');
 });
+
+test('ein Mensch springt ab, hebt eine Pistole auf und trifft einen Bot', () => {
+  const w = weltLaden();
+  const raum = new BrRaum(w.welt, w.hoehe, w.wege, w.haeuser, w.eimer, 99);
+  const ich = raum.beitreten('Tom', 'kuh')!;
+  raum.auffuellen();
+  let seq = 0;
+  const ein = (e: Partial<Parameters<BrRaum['eingabe']>[1][number]> = {}) =>
+    raum.eingabe(ich.id, [{ seq: ++seq, vor: 0, seit: 0, rennen: false, springen: false, blick: 0, ...e }]);
+  // ein einzelner Takt mit „springen“ genügt für den Absprung
+  for (let n = 0; n < 3 * TAKT; n++) { ein(); raum.schritt(); }
+  ein({ springen: true }); raum.schritt();
+  assert.equal(ich.imFlug, false, 'abgesprungen');
+  for (let n = 0; n < 60 * TAKT && ich.k.luft; n++) { ein(); raum.schritt(); }
+  assert.equal(ich.k.luft, 0, 'gelandet');
+  // neben die nächste Pistole stellen und aufheben
+  const pistole = [...raum.dinge.values()].filter((d) => d.art === 'pistole').sort((a, b) => Math.hypot(a.x - ich.k.x, a.y - ich.k.y) - Math.hypot(b.x - ich.k.x, b.y - ich.k.y))[0];
+  Object.assign(ich.k, { x: pistole.x + 0.4, y: pistole.y, z: pistole.z, vx: 0, vy: 0, vz: 0 });
+  ein({ nutzen: true }); raum.schritt(); ein(); raum.schritt();
+  assert.equal(ich.inv.waffen[0], 'pistole');
+  // einen Bot sechs Meter entfernt in einer Richtung ohne Wand festhalten und auf ihn schießen (Blick 0 = Norden)
+  const bot = [...raum.teilnehmer.values()].find((t) => t.bot && !t.imFlug && t.platz === 0)!;
+  let blick = 0;
+  for (let k = 0; k < 32; k++) { const b = (k / 32) * Math.PI * 2; if (w.welt.strahl(ich.k.x, ich.k.y, ich.k.x + Math.sin(b) * 8, ich.k.y + Math.cos(b) * 8, ich.k.z + 1.3, -1) >= 1) { blick = b; break; } }
+  for (let n = 0; n < 2 * TAKT; n++) {
+    Object.assign(bot.k, { x: ich.k.x + Math.sin(blick) * 6, y: ich.k.y + Math.cos(blick) * 6, z: ich.k.z, vx: 0, vy: 0, vz: 0, luft: 0, amBoden: true });
+    ein({ schuss: n % 8 === 0, zielen: true, blick }); raum.schritt();
+  }
+  assert.ok(bot.leben < 100, `Bot getroffen (Leben ${bot.leben})`);
+});

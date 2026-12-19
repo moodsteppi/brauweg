@@ -482,6 +482,22 @@ function rundeAufbauen(r: RundenStart) {
   rundeLaeuft = true;
   melden('Leertaste: aus dem Flugzeug springen', 4);
   el('karte').style.display = 'block';
+  // Der Abflugpunkt liegt bis zu 600 m von der Mitte, um die herum beim Warten geladen wurde. Bis die Kacheln dort da
+  // sind, sähe man unter dem Flugzeug nur weißen Himmel (Probe 19.12.) – deshalb ein kurzer Vorhang, solange geladen wird.
+  stadt.aktualisieren(f.x + Math.sin(f.kurs) * 150, f.y + Math.cos(f.kurs) * 150);
+  vorhangZeit = 0; vorhang.style.transition = 'none'; vorhang.style.opacity = '1'; vorhang.style.display = 'flex';
+}
+
+const vorhang = el('vorhang');
+let vorhangZeit = -1;
+function vorhangPruefen(dt: number) {
+  if (vorhangZeit < 0) return;
+  vorhangZeit += dt;
+  if ((vorhangZeit > 0.8 && stadt.ladend === 0) || vorhangZeit > 6) {
+    vorhangZeit = -1;
+    vorhang.style.transition = 'opacity .7s'; vorhang.style.opacity = '0';
+    setTimeout(() => { if (vorhangZeit < 0) vorhang.style.display = 'none'; }, 750);
+  }
 }
 
 // ---------- Stand vom Server ----------
@@ -645,7 +661,13 @@ function kisteNutzen(gedrueckt: boolean): boolean {
   return kisteHalten >= KISTE_HALTEN;
 }
 let zuschauWechsel = false;
+// Die Eingabe liest gedrückte Tasten nur einmal je Bild. Ein kurzer Tipp auf die Leertaste fällt bei wenigen Bildern je
+// Sekunde (Ladephase, schwache Geräte) zwischen zwei Bilder und ginge verloren – der Absprung ist aber genau so ein Tipp.
+// Deshalb merkt sich ein Tastendruck den Sprung bis zum nächsten Takt (Probe 19.12.: Sprung kam nicht an, Absetzen am Streckenende).
+let sprungGemerkt = false;
+addEventListener('keydown', (ev) => { if (ev.code === 'Space' && !ev.repeat) sprungGemerkt = true; });
 function festerTakt(s: Steuerung) {
+  if (sprungGemerkt) { s = { ...s, springen: true }; sprungGemerkt = false; }
   vorher.x = ich.x; vorher.y = ich.y; vorher.z = ich.z;
   if (!sitzung || !rundeLaeuft) { sitzung?.takt(); return; }
   const ichId = sitzung.ichId;
@@ -768,6 +790,7 @@ ladeSchritt(0.45, 'Häuser werden geladen …');
 let figurBlick = 0, kachelZeit = 0, fpsZeit = 0, fpsZahl = 0, uhrZeit = 0;
 function bild(dt: number) {
   uhrZeit += dt;
+  vorhangPruefen(dt);
   const s = eingabe.abholen(dt);
   blick.gier += s.dreh * (s.zielen ? 0.55 : 1);
   blick.neig = THREE.MathUtils.clamp(blick.neig + s.neig * (s.zielen ? 0.55 : 1), -0.9, 1.1);
