@@ -124,7 +124,8 @@ interface Merk {
 
 export function Begleiter({ welt }: { welt: React.RefObject<Welt> }): React.JSX.Element {
   const plaetze = useRef<(Group | null)[]>([]);
-  const teile = useRef<Record<BegleiterArt, (Group | null)[]>>({ krabbe: [], moewe: [], schneemann: [], irrlicht: [] });
+  const teile = useRef<Record<BegleiterArt, (Group | null)[]>>({ krabbe: [], moewe: [], schneemann: [], irrlicht: [], fledermaus: [] });
+  const flatter = useRef<(Sprite | null)[]>([]);
   const bilder = useRef<(Sprite | null)[]>([]);
   const lichter = useRef<(Sprite | null)[]>([]);
   const merk = useRef<Merk[]>(Array.from({ length: MAX }, () => ({ id: -1, alter: 0 })));
@@ -134,7 +135,7 @@ export function Begleiter({ welt }: { welt: React.RefObject<Welt> }): React.JSX.
     if (!url || typeof document === 'undefined') return null;
     const basis = new TextureLoader().load(url);
     basis.colorSpace = SRGBColorSpace;
-    return { auf: ausschnitt(basis, 'moewe-auf'), ab: ausschnitt(basis, 'moewe-ab'), sturz: ausschnitt(basis, 'moewe-sturz'), licht: ausschnitt(basis, 'irrlicht'), offen: ausschnitt(basis, 'irrlicht-offen') };
+    return { auf: ausschnitt(basis, 'moewe-auf'), ab: ausschnitt(basis, 'moewe-ab'), sturz: ausschnitt(basis, 'moewe-sturz'), licht: ausschnitt(basis, 'irrlicht'), offen: ausschnitt(basis, 'irrlicht-offen'), fAuf: ausschnitt(basis, 'fledermaus-auf'), fAb: ausschnitt(basis, 'fledermaus-ab') };
   }, []);
 
   useFrame((s, dt) => {
@@ -153,7 +154,7 @@ export function Begleiter({ welt }: { welt: React.RefObject<Welt> }): React.JSX.
       }
       m.alter += dt;
       g.visible = true;
-      for (const art of ['krabbe', 'moewe', 'schneemann', 'irrlicht'] as const) {
+      for (const art of ['krabbe', 'moewe', 'schneemann', 'irrlicht', 'fledermaus'] as const) {
         const t = teile.current[art][n];
         if (t) t.visible = art === v.typ;
       }
@@ -174,6 +175,20 @@ export function Begleiter({ welt }: { welt: React.RefObject<Welt> }): React.JSX.
             b.material.map = bild;
             b.material.needsUpdate = true;
           }
+        }
+      } else if (v.typ === 'fledermaus') {
+        // Der Schwarm: drei Fledermäuse, die versetzt flattern.
+        g.position.set(v.x, 1.5, v.z);
+        g.rotation.set(0, 0, 0);
+        for (let j = 0; j < 3; j += 1) {
+          const b = flatter.current[n * 3 + j];
+          if (!b || !moewe) continue;
+          const bild = Math.floor(zeit * 9 + v.id + j * 0.5) % 2 === 0 ? moewe.fAuf : moewe.fAb;
+          if (bild && b.material.map !== bild) {
+            b.material.map = bild;
+            b.material.needsUpdate = true;
+          }
+          b.position.set(Math.sin(zeit * 5 + j * 2.1) * 0.5, Math.sin(zeit * 7 + j * 1.3) * 0.3 + (j - 1) * 0.25, Math.cos(zeit * 4 + j * 2.1) * 0.5);
         }
       } else if (v.typ === 'irrlicht') {
         // Das Irrlicht flackert auf seiner Bahn und reißt im Anflug auf.
@@ -234,6 +249,20 @@ export function Begleiter({ welt }: { welt: React.RefObject<Welt> }): React.JSX.
               <mesh>
                 <sphereGeometry args={[0.28, 8, 8]} />
                 <meshBasicMaterial color="#ff9a3c" />
+              </mesh>
+            )}
+          </group>
+          <group ref={(g) => void (teile.current.fledermaus[i] = g)}>
+            {moewe?.fAuf ? (
+              [0, 1, 2].map((j) => (
+                <sprite key={j} ref={(b) => void (flatter.current[i * 3 + j] = b)} scale={[1.5, 1.5, 1]}>
+                  <spriteMaterial map={moewe.fAuf} transparent depthWrite={false} />
+                </sprite>
+              ))
+            ) : (
+              <mesh rotation={[Math.PI / 2, 0, 0]}>
+                <coneGeometry args={[0.35, 0.7, 3]} />
+                <meshStandardMaterial color="#3a2a5c" side={DoubleSide} flatShading />
               </mesh>
             )}
           </group>

@@ -143,6 +143,7 @@ export const ZUSATZ: Readonly<Record<string, readonly Wirkart[]>> = {
   moewen: ['ruf'],
   schneemann: ['ruf'],
   irrlichter: ['ruf'],
+  fledermaeuse: ['flaeche', 'heilung', 'ruf'],
 };
 
 /** Die Wirkarten der passiven Wirkungen, nach `Passiv` aus `laden.ts`. */

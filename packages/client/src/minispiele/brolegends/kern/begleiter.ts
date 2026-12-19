@@ -12,6 +12,8 @@
  *    Nähe; entfernt sich nie weiter als die Leine.
  *  - `kreist`: fliegt um seinen Pinguin und stürzt sich auf Gegner, die ihm nahe kommen.
  *  - `steht`: bleibt als Turm stehen und wirft.
+ *  - `schwarm`: fliegt geradeaus, kehrt um und kommt zurück; beißt auf dem Hin- und auf dem Rückweg jeden Gegner
+ *    einmal und heilt seinen Pinguin, wenn er heimkommt.
  *
  * Alle Zahlen stehen in `BEGLEITER`. Diese Datei holt aus kern/welt.ts nur Typen: Was sie von der Welt braucht
  * (Schaden, Sicht, Wege), bekommt sie als `Hilfen` hereingereicht — so gibt es keinen Kreis zwischen den Dateien.
@@ -19,8 +21,8 @@
 
 import type { Einheit, Held, Vasall, Welt } from './welt';
 
-export type BegleiterArt = 'krabbe' | 'moewe' | 'schneemann' | 'irrlicht';
-export type Verhalten = 'folgt' | 'kreist' | 'steht';
+export type BegleiterArt = 'krabbe' | 'moewe' | 'schneemann' | 'irrlicht' | 'fledermaus';
+export type Verhalten = 'folgt' | 'kreist' | 'steht' | 'schwarm';
 
 interface Werte {
   /** Leben, Schaden je Treffer — auf Rang 1; höhere Ränge rechnen mit `RANG_FAKTOR`. */
@@ -62,6 +64,8 @@ export const BEGLEITER = {
   /** Schneemann: ein Turm aus Schnee, der Schneebälle wirft. */
   schneemann: { hp: 300, schaden: 24, reichweite: 8, takt: 1.2, tempo: 0, radius: 0.75, xp: 8, lohn: 4, dauer: 14, verhalten: 'steht', leine: 0, sicht: 8, fliegt: false, langsam: 1.2, balken: 2.5, platzt: 0, brand: 0 },
   /** Irrlicht: kreist wie die Möwe, fliegt aber nur einmal — es platzt am ersten Gegner. */
+  /** Fledermausschwarm: ein Schwarm als eine Einheit — wer ihn abschießt, nimmt dem Pinguin die Heilung. `reichweite` ist der Biss-Umkreis. */
+  fledermaus: { hp: 110, schaden: 70, reichweite: 1.3, takt: 0, tempo: 13, radius: 0.5, xp: 3, lohn: 1, dauer: 4, verhalten: 'schwarm', leine: 9, sicht: 0, fliegt: true, langsam: 0, balken: 2.3, platzt: 0, brand: 0 },
   irrlicht: { hp: 60, schaden: 55, reichweite: 4.5, takt: 0.5, tempo: 10, radius: 0.35, xp: 2, lohn: 1, dauer: 8, verhalten: 'kreist', leine: 1.9, sicht: 5, fliegt: true, langsam: 0, balken: 2.1, platzt: 2.2, brand: 3 },
 } as const satisfies Record<BegleiterArt, Werte>;
 
@@ -71,6 +75,8 @@ export const RANG_FAKTOR = [1, 1.3, 1.6] as const;
 export const ANZAHL = { wurzelbrut: 3, moewen: 3, krabbennest: 2, irrlichter: 3 } as const;
 /** So viel des Treffers brennt ein Irrlicht über seine Brandzeit nach. */
 export const BRAND_ANTEIL = 0.4;
+/** So viel des Schadens, den der Fledermausschwarm gemacht hat, heilt er seinem Pinguin bei der Heimkehr. */
+export const BISS_HEILT = 0.5;
 /** So lange brauchen Krabben, bis sie aus dem Boden sind (vorher tun sie nichts). */
 export const SCHLUEPFEN = 0.5;
 
@@ -93,6 +99,7 @@ export interface Hilfen {
   schade(w: Welt, ziel: Einheit, betrag: number, quelle: number): void;
   /** Ein Brand auf dem Ziel: `dps` Schaden je Sekunde, `dauer` s lang. */
   brenne(w: Welt, ziel: Einheit, dps: number, dauer: number, quelle: number): void;
+  heile(w: Welt, h: Held, betrag: number): void;
   /** Der Wurf des Schneemanns. */
   wirf(w: Welt, von: Vasall, ziel: Einheit, schaden: number): void;
   /** Aus Türmen, Nexus und Wänden herausschieben. */
@@ -179,6 +186,35 @@ export function begleiterSchritt(w: Welt, v: Vasall, dt: number, hilf: Hilfen): 
     laufeZu(w, v, herr.x + Math.sin(v.phase) * k.leine, herr.z + Math.cos(v.phase) * k.leine, k.tempo * 1.3, dt, hilf, true);
     v.rich = v.phase + Math.PI / 2;
     if (v.angriffUhr <= 0) v.ziel = suche(w, v, herr.x, herr.z, k.reichweite, -1, hilf)?.id ?? -1;
+    return;
+  }
+
+  if (k.verhalten === 'schwarm' && herr) {
+    // `phase` ist der Weg, der hinaus noch bleibt; danach geht es heim.
+    if ((v.phase ?? 0) > 0) {
+      const weg = hilf.tempo(v, k.tempo) * dt;
+      v.x += Math.sin(v.rich) * weg;
+      v.z += Math.cos(v.rich) * weg;
+      v.phase = (v.phase ?? 0) - weg;
+      // Umkehr: Auf dem Rückweg beißt er jeden noch einmal.
+      if (v.phase <= 0) v.gebissen = [];
+    } else {
+      laufeZu(w, v, herr.x, herr.z, k.tempo, dt, hilf, true);
+      if (weit(v.x, v.z, herr.x, herr.z) <= herr.r + 0.5) {
+        hilf.heile(w, herr, (v.beute ?? 0) * BISS_HEILT);
+        hilf.ende(w, v);
+        return;
+      }
+    }
+    const liste = (v.gebissen ??= []);
+    for (const e of [...hilf.feinde(w, v.team)]) {
+      if (e.tot || liste.includes(e.id) || weit(v.x, v.z, e.x, e.z) - e.r > k.reichweite) continue;
+      liste.push(e.id);
+      const vorher = e.hp;
+      hilf.schade(w, e, kraft, v.id);
+      v.beute = (v.beute ?? 0) + Math.max(0, vorher - Math.max(0, e.hp));
+      v.schlag = 0.25;
+    }
     return;
   }
 

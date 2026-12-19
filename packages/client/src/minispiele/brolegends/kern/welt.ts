@@ -317,8 +317,11 @@ export interface Vasall extends Einheit {
   rest?: number;
   /** Nur Begleiter: Schaden je Treffer (nach dem Rang der Fähigkeit). */
   kraft?: number;
-  /** Nur Begleiter: Winkel auf der Kreisbahn (Möwe) oder Zeit, bis er aus dem Boden ist (Krabbe). */
+  /** Nur Begleiter: Winkel auf der Kreisbahn (Möwe), Zeit, bis er aus dem Boden ist (Krabbe), oder Weg hinaus (Schwarm). */
   phase?: number;
+  /** Nur der Fledermausschwarm: wen er auf diesem Weg schon gebissen hat, und wie viel Schaden er heimbringt. */
+  gebissen?: number[];
+  beute?: number;
 }
 
 export interface Turm extends Einheit {
@@ -2188,6 +2191,14 @@ function loeseAus(w: Welt, h: Held, platz: number, f: Faehigkeit, wurf: Wurf): b
       melde(w, E.ring, h.x, h.z, BEGLEITER.moewe.reichweite, 6);
       for (let n = 0; n < ANZAHL.moewen; n += 1) rufeBegleiter(w, h, 'moewe', h.x, h.z, i + 1, n).kraft = schaden;
       break;
+    case 'fledermaeuse': {
+      // Der Schwarm fliegt in Wurfrichtung los, so weit die Fähigkeit reicht, und kommt zurück.
+      const v = rufeBegleiter(w, h, 'fledermaus', h.x + nx * 0.8, h.z + nz * 0.8, i + 1);
+      v.kraft = schaden;
+      v.rich = Math.atan2(nx, nz);
+      v.phase = f.reichweite;
+      break;
+    }
     case 'irrlichter':
       melde(w, E.ring, h.x, h.z, BEGLEITER.irrlicht.reichweite, 3);
       for (let n = 0; n < ANZAHL.irrlichter; n += 1) rufeBegleiter(w, h, 'irrlicht', h.x, h.z, i + 1, n).kraft = schaden;
@@ -2622,6 +2633,9 @@ const BEGLEITER_HILFEN: Hilfen = {
   sieht: (w, team, e) => sieht(w, team, e),
   schade: (w, ziel, betrag, quelle) => schade(w, ziel, betrag, quelle),
   brenne: (_w, ziel, dps, dauer, quelle) => zuende(ziel, dps, dauer, quelle),
+  heile: (_w, h, betrag) => {
+    if (!h.tot) h.hp = Math.min(h.maxHp, h.hp + betrag);
+  },
   wirf: (w, von, ziel, schaden) => void schiesse(w, von, 'schneewurf', { ziel: ziel.id, tempo: 13, schaden }),
   loese: (w, e) => loese(w, e, false),
   tempo: (e, grundTempo) => tempoVon(e, grundTempo),

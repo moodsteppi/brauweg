@@ -47,7 +47,7 @@ const FELDER_MAX = 8;
 const EREIGNISSE_JE_FUNK = 8;
 
 /** Hinten angehängt: die Begleiter (kern/begleiter.ts) — sie reisen in der Liste der Vasallen mit. */
-const TYPEN: readonly VasallTyp[] = ['nah', 'fern', 'belagerer', 'krabbe', 'moewe', 'schneemann', 'irrlicht'];
+const TYPEN: readonly VasallTyp[] = ['nah', 'fern', 'belagerer', 'krabbe', 'moewe', 'schneemann', 'irrlicht', 'fledermaus'];
 // Neue Arten immer hinten anhängen: Die Stelle in der Liste ist die Zahl im Funk.
 const GESCHOSSARTEN: readonly GeschossArt[] = ['ball', 'pfeil', 'kugel', 'zapfen', 'fisch', 'lawine', 'schnee', 'harpune', 'haken', 'feuer', 'frost', 'splitter', 'glut', 'funke', 'kiesel', 'schatten', 'kette', 'schneewurf'];
 const FELDARTEN: readonly FeldArt[] = ['feuer', 'brocken', 'anker', 'wirbel', 'strudel', 'sturm'];

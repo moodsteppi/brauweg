@@ -59,7 +59,7 @@ export const VORRAT: Record<Element, readonly [readonly string[], readonly strin
   blitz: [['zap'], ['blitz'], ['blitzsprung'], ['donnerspeer', 'wirbelsturm']],
   tier: [['kopfnuss', 'halsschwung'], ['flossenhieb', 'moewen'], ['rutscher', 'galopp'], ['stampfer', 'kaiser']],
   erde: [['felsspalt', 'haken'], ['wurzelgriff', 'wurzelbrut'], ['steinhaut', 'bambussnack'], ['treibsand']],
-  dunkel: [['seelenstrahl'], ['fluch'], ['schattenschritt'], ['seelenernte']],
+  dunkel: [['seelenstrahl', 'fledermaeuse'], ['fluch'], ['schattenschritt'], ['seelenernte']],
 };
 
 /** Alle Fähigkeiten eines Elements, Platz für Platz hintereinander. */

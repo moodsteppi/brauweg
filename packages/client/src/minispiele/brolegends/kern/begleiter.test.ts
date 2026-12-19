@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { ANZAHL, BEGLEITER, BRAND_ANTEIL, RANG_FAKTOR, SCHLUEPFEN, istBegleiter, istBegleiterTyp } from './begleiter';
+import { ANZAHL, BEGLEITER, BISS_HEILT, BRAND_ANTEIL, RANG_FAKTOR, SCHLUEPFEN, istBegleiter, istBegleiterTyp } from './begleiter';
 import { rechneSicht } from './blick';
 import { botSchritt, neuerBot } from './bot';
 import { elementVon, platzVon, zaehleHeld } from './elemente';
@@ -50,7 +50,8 @@ describe('BroLegends: Begleiter (Tom, 19.12.2026)', () => {
     expect([elementVon('moewen'), platzVon('moewen')]).toEqual(['tier', 1]);
     expect([elementVon('schneemann'), platzVon('schneemann')]).toEqual(['eis', 2]);
     // Hinten angehängt: Die Nummern der alten Fähigkeiten (so reist das Kit durch den Funk) bleiben.
-    expect(FAEHIGKEITEN.slice(-4).map((f) => f.id)).toEqual(['wurzelbrut', 'moewen', 'schneemann', 'irrlichter']);
+    expect(FAEHIGKEITEN.slice(-5).map((f) => f.id)).toEqual(['wurzelbrut', 'moewen', 'schneemann', 'irrlichter', 'fledermaeuse']);
+    expect([elementVon('fledermaeuse'), platzVon('fledermaeuse')]).toEqual(['dunkel', 0]);
     expect([elementVon('irrlichter'), platzVon('irrlichter')]).toEqual(['feuer', 1]);
   });
 
@@ -203,6 +204,40 @@ describe('BroLegends: Begleiter (Tom, 19.12.2026)', () => {
     expect(weg).toBeLessThan(f.schaden[0] * 3 * (1 + BRAND_ANTEIL) + 1);
   });
 
+  it('Fledermausschwarm: fliegt hinaus und zurück, beißt hin und her je einmal und heilt bei der Heimkehr', () => {
+    const { w, a, b } = feld(5);
+    gib(a, 0, 'fledermaeuse');
+    a.hp = a.maxHp - 400;
+    const f = FAEHIGKEITEN.find((x) => x.id === 'fledermaeuse')!;
+    expect(wirke(w, a, 0, { x: b.x, z: b.z, id: -1 })).toBe(true);
+    laufe(w, f.wirkzeit + 0.6);
+    // Auf dem Hinweg ein Biss — nicht mehrere, obwohl der Schwarm durch den Gegner hindurchfliegt.
+    const einBiss = b.maxHp - b.hp;
+    expect(einBiss).toBeGreaterThan(f.schaden[0] * 0.8);
+    expect(einBiss).toBeLessThan(f.schaden[0] + 1);
+    expect(begleiter(w).map((v) => v.typ)).toEqual(['fledermaus']);
+    const vorHeimkehr = a.hp;
+    laufe(w, 2.5);
+    // Zurück: der zweite Biss, der Schwarm ist weg, und der Pinguin ist um die Hälfte des Schadens geheilt.
+    const beide = b.maxHp - b.hp;
+    expect(beide).toBeGreaterThan(einBiss * 1.8);
+    expect(beide).toBeLessThan(einBiss * 2 + 30);
+    expect(begleiter(w)).toHaveLength(0);
+    expect(a.hp - vorHeimkehr).toBeGreaterThan(einBiss * 2 * BISS_HEILT - 1);
+
+    // Wer den Schwarm abschießt, nimmt dem Pinguin die Heilung.
+    const zwei = feld(5);
+    gib(zwei.a, 0, 'fledermaeuse');
+    zwei.a.hp = zwei.a.maxHp - 400;
+    wirke(zwei.w, zwei.a, 0, { x: zwei.b.x, z: zwei.b.z, id: -1 });
+    laufe(zwei.w, f.wirkzeit + 0.6);
+    const [schwarm] = begleiter(zwei.w);
+    const vorher = zwei.a.hp;
+    schade(zwei.w, schwarm!, 9999, zwei.b.id);
+    laufe(zwei.w, 2.5);
+    expect(zwei.a.hp - vorher).toBeLessThan(40);
+  });
+
   it('Schneemann: Er steht, wirft Schneebälle und macht langsam', () => {
     const { w, a, b } = feld(9);
     gib(a, 2, 'schneemann');
@@ -248,7 +283,7 @@ describe('BroLegends: Begleiter (Tom, 19.12.2026)', () => {
   });
 
   it('Bots wirken die Begleiter-Fähigkeiten im Kampf', () => {
-    for (const [id, platz] of [['wurzelbrut', 1], ['moewen', 1], ['schneemann', 2], ['irrlichter', 1]] as const) {
+    for (const [id, platz] of [['wurzelbrut', 1], ['moewen', 1], ['schneemann', 2], ['irrlichter', 1], ['fledermaeuse', 0]] as const) {
       const { w, a, b } = feld(5);
       a.bot = true;
       a.angriffUhr = 0;

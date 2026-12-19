@@ -376,6 +376,8 @@ wird in `buehne/Begleiter.tsx`.
 | Holzkrabbe | Wurzelbrut (Erde, E), Krabbennest | 150 | 11 | 0,85 s | 1,5 m | 6,6 | 9 s | Läuft dem Pinguin nach, greift sein Ziel an, sonst den nächsten Gegner; bleibt innerhalb von 10 m |
 | Möwe | Möwenschwarm (Tier, E) | 80 | 22 / 31 / 40 | 2,4 s | 6 m um den Pinguin | 11 | 10 s | Kreist um den Pinguin und stürzt sich auf Gegner, die ihm nahe kommen |
 | Schneemann | Schneemann (Eis, F) | 300 | 24 / 34 / 44 | 1,2 s | 8 m | steht | 14 s | Turm: wirft Schneebälle, die 1,2 s langsam machen |
+| Irrlicht | Irrlichter (Feuer, E) | 60 | 55 / 80 / 105 | einmal | 4,5 m um den Pinguin | 10 | 8 s | Kreist; fliegt auf den ersten nahen Gegner und platzt im Umkreis von 2,2 m, dazu 3 s Nachbrennen (40 % des Treffers) |
+| Fledermausschwarm | Fledermausschwarm (Dunkel, Q) | 110 | 70 / 100 / 130 | je Weg einmal | 9 m geradeaus | 13 | bis zur Heimkehr | Fliegt hinaus und zurück, beißt jeden Gegner hin und zurück je einmal und heilt den Pinguin bei der Heimkehr um 50 % des Schadens |
 
 Leben wachsen mit dem Rang der Fähigkeit auf das 1,3- und 1,6-Fache, bei
 der Krabbe auch der Schaden. **Wurzelbrut** (Wirkzeit 0,6 s, Kreis von
@@ -383,14 +385,17 @@ der Krabbe auch der Schaden. **Wurzelbrut** (Wirkzeit 0,6 s, Kreis von
 und 1 / 1,2 / 1,4 s festgehalten; dann schlüpfen drei Holzkrabben, die eine
 halbe Sekunde brauchen, bis sie aus dem Boden sind. **Möwenschwarm**
 (0,3 s, im Lauf, 18 / 17 / 16 s): drei Möwen. **Schneemann** (0,5 s, 6 m
-weit setzbar, 20 / 19 / 18 s): einer. **Krabbennest** ist ein
+weit setzbar, 20 / 19 / 18 s): einer. **Irrlichter** (0,3 s, im Lauf,
+16 / 15 / 14 s): drei, jedes platzt nur einmal. **Fledermausschwarm**
+(0,3 s, in eine Richtung, 9 / 8,5 / 8 s): ein Schwarm als eine Einheit —
+wer ihn abschießt, nimmt dem Pinguin die Heilung. **Krabbennest** ist ein
 Erde-Meisterstück für 1500 Münzen (+250 Leben, +25 Rüstung, +15 Angriff);
 ausgelöst ruft es alle 90 s zwei Holzkrabben, so zäh wie auf Rang 3.
 
 Online reisen Begleiter als Vasallen mit eigenem Typ durch den Funk; bei
 sehr großen Schlachten gilt für sie dieselbe Obergrenze wie für Vasallen.
-Im Schaukasten: `fall=begleiter&was=wurzelbrut`, `moewen` oder
-`schneemann`.
+Im Schaukasten: `fall=begleiter&was=wurzelbrut`, `moewen`, `schneemann`,
+`irrlichter` oder `fledermaeuse`.
 
 ## Wo was liegt
 
