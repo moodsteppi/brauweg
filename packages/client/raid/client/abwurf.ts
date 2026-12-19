@@ -112,14 +112,14 @@ export class Abwurf {
   /** Punkte für die Karte: noch fallende Abwürfe */
   punkte(): { x: number; y: number; faellt: boolean }[] { return this.faelle.filter((f) => !f.gelandet).map((f) => ({ x: f.x, y: f.y, faellt: true })); }
 
-  zeichnen(dt: number) {
+  zeichnen(dt: number, kamera?: THREE.Vector3) {
     for (let i = this.faelle.length - 1; i >= 0; i--) {
       const f = this.faelle[i];
       f.t += dt;
       if (!f.gelandet) {
         const u = Math.min(1, f.t / f.dauer);
         // fast gleichmäßig, die letzten 15 % etwas gebremst
-        const h = HOCH * (u < 0.85 ? 1 - u * (0.93 / 0.85) : 0.07 * (1 - (u - 0.85) / 0.15) ** 1.4);
+        const h = HOCH * (u < 0.85 ? 1 - u * (0.93 / 0.85) : 0.07 * Math.max(0, 1 - (u - 0.85) / 0.15) ** 1.4); // max: (−1e−16) ** 1,4 wäre NaN
         const pendel = Math.sin(f.t * 1.25) * 0.11 * (1 - u * 0.6);
         f.gruppe.visible = f.t >= 0.8 || this.fluege.length === 0; // erst wenn das Flugzeug über dem Platz ist
         // Schirm geht in der ersten Sekunde auf
@@ -179,7 +179,9 @@ export class Abwurf {
       // groß anfangen und schnell aufquellen; Deckkraft über die Lebenszeit fast gleich (vorher: junge kleine Puffs dicht, alte große
       // unsichtbar – das ergab einen schmalen roten Strich statt einer Fahne)
       p.s.scale.setScalar(p.gross * (1.4 + 4.6 * Math.sqrt(k)));
-      p.s.material.opacity = 0.42 * Math.min(1, p.t * 2) * (1 - k * k);
+      // nahe der Kamera ausblenden (sonst wird an der Truhe das ganze Bild rot – Clip clip4, 19.12. Nacht)
+      const nah = kamera ? Math.min(1, Math.max(0, (p.s.position.distanceTo(kamera) - p.s.scale.x * 0.35 - 1) / 4)) : 1;
+      p.s.material.opacity = 0.42 * Math.min(1, p.t * 2) * (1 - k * k) * nah;
     }
   }
 }
