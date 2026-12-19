@@ -56,6 +56,8 @@ interface Untoter {
   merk?: number;
   obj: THREE.Object3D; mixer?: THREE.AnimationMixer; aktionen: Map<Clip, THREE.AnimationAction>; jetzt?: Clip;
   gesehen: number; phase: number; trefferBis?: number; liegen: number; kipp: number;
+  /** Polizist: Dienstmütze (fällt beim Tod vom Kopf, 19.12. Abend) */
+  muetze?: { o: THREE.Object3D; v?: THREE.Vector3; w?: number; boden?: number };
   /** Sekunden seit dem letzten Schlag (negativ: holt noch aus), undefined außerhalb des Angriffs */
   seit?: number;
   /** performance.now() des letzten Server-Bisses bzw. des Angriffsbeginns – ohne Biss danach drängelt er statt Luftschläge */
@@ -91,7 +93,8 @@ export class Zombies {
   private warnN = 0;
   /** 19.12. Abend: Koloss setzt zum Ansturm an (haupt: Brüllen) */
   ansturm?: (x: number, y: number) => void;
-  private loeschen(u: Untoter) { if (u.feuer !== undefined) { this.feuerWeg?.(u.feuer); u.feuer = undefined; this.brennende--; } }
+  private loeschen(u: Untoter) {
+    if (u.muetze) { u.muetze.o.removeFromParent(); this.muetzen = this.muetzen.filter((m) => m !== u.muetze); u.muetze = undefined; } if (u.feuer !== undefined) { this.feuerWeg?.(u.feuer); u.feuer = undefined; this.brennende--; } }
   /** Materialklone je Art und Ton (Original → Klon), damit nicht jeder Zombie eigene Materialien hat */
   private toene = new Map<string, Map<THREE.Material, THREE.Material>>();
   private axt: THREE.Object3D | null = null;
@@ -174,8 +177,8 @@ export class Zombies {
       const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
       const stoff = new THREE.MeshStandardMaterial({ color: 0x1b2433, roughness: 0.85 }), schrift = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 });
       const m = new THREE.Group();
-      const kappe = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.1, 0.075, 14), stoff); kappe.position.y = 0.04;
-      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.102, 0.102, 0.022, 14), new THREE.MeshStandardMaterial({ color: 0xc9d63a, roughness: 0.6 })); band.position.y = 0.012;
+      const kappe = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.1, 0.075, 14), stoff); kappe.position.y = 0.0375; // reicht bis zum Boden des Bands
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.102, 0.102, 0.022, 14, 1, true), new THREE.MeshStandardMaterial({ color: 0xc9d63a, roughness: 0.6, side: THREE.DoubleSide })); // offener Ring: umgedreht sieht man innen den dunklen Stoff band.position.y = 0.012;
       const schirm = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.01, 0.07), new THREE.MeshStandardMaterial({ color: 0x0c0f14, roughness: 0.4 })); schirm.position.set(0, 0.002, 0.1);
       m.add(kappe, band, schirm);
       // Kastenflächen: +x, -x, +y, -y, +z (vorn), -z (hinten)
@@ -203,6 +206,7 @@ export class Zombies {
       const k = this.westeTeile.muetze.clone(); k.scale.setScalar(g);
       k.position.set(pn.x, pn.y + 0.2 * g, pn.z + 0.01);
       innen.parent!.add(k); k.updateMatrixWorld(true); kopf.attach(k);
+      u.muetze = { o: k };
     }
   }
 
@@ -327,7 +331,15 @@ export class Zombies {
     u.jetzt = c;
   }
 
+  /** fallende Mützen: Wurf, Schwerkraft, Drall, bleiben am Boden liegen */
+  private muetzen: NonNullable<Untoter['muetze']>[] = [];
   zeichnen(dt: number, kamera: THREE.Camera) {
+    for (const m of this.muetzen) {
+      if (!m.v) continue;
+      m.v.y -= 9.8 * dt; m.o.position.addScaledVector(m.v, dt); m.o.rotation.x += m.w! * dt; m.o.rotation.z += m.w! * 0.6 * dt;
+      // liegt: aufrecht oder umgedreht (dann ragt die Krone 7,8 cm unter den Bezugspunkt → um so viel anheben)
+      if (m.o.position.y <= m.boden!) { const um = m.w! < 0; m.o.position.y = m.boden! + (um ? 0.078 * m.o.scale.y : 0); m.o.rotation.set(um ? Math.PI - 0.08 : 0.08, m.o.rotation.y, 0); m.v = undefined; }
+    }
     if (!this.verlauf.length) return;
     const ziel = performance.now() - VERZUG;
     let a = this.verlauf[0], b = this.verlauf[this.verlauf.length - 1];
@@ -355,6 +367,15 @@ export class Zombies {
       u.obj.rotation.y = Math.PI - blick;
       // tot: nach hinten umkippen und liegen bleiben (Tripo-„fall“ ist ein Sturz in der Luft)
       u.liegen = zb[6] === 4 ? Math.min(1, u.liegen + dt * 2.6) : 0;
+      // Mütze fliegt beim Umkippen vom Kopf (einmal), nach hinten-oben mit Drall
+      if (u.muetze && !u.muetze.boden && u.liegen > 0.2) {
+        const m = u.muetze; this.gruppe.attach(m.o);
+        const bw = Math.PI - u.obj.rotation.y; // Blick (Welt): Mütze fliegt nach hinten
+        // zur Seite (1,6–2,2 m/s) und etwas nach hinten – genau nach hinten landete sie unter dem Kopf des Liegenden (Probe polizist.cjs TOD)
+        const sd = (Math.random() < 0.5 ? -1 : 1) * (1.6 + Math.random() * 0.6), cx = Math.cos(bw), sx = Math.sin(bw);
+        m.v = new THREE.Vector3(-sx * 0.9 + cx * sd, 2.4, cx * 0.9 + sx * sd);
+        m.w = (Math.random() < 0.5 ? -1 : 1) * (6 + Math.random() * 4); m.boden = u.obj.position.y + 0.035; this.muetzen.push(m);
+      }
       const k = u.liegen * u.liegen;
       u.obj.rotation.x = -k * 1.5;
       u.obj.rotation.z = k * 0.25 * u.kipp;

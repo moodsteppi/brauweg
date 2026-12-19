@@ -80,6 +80,13 @@ Für BR wäre das der Einstieg: wenige, starke Wächter an den besten Kisten sta
   kein Mitspieler am Ziel). Steckt in `botKaempfen` im Raid-Raum.
 - Horde: `horde.haerte` 0…1 je Phase. Nachrücker werden öfter Läufer/Axt/Koloss (`HAERTE_PLUS` in `zombies.ts`).
   Für BR passend: Härte an den Kreis koppeln (je kleiner der Kreis, desto härter).
+- 19.12. Abend, Bot-Kampf (gemessen: Bot mit Pistole gegen je eine Art, 10 m, 8 Plätze):
+  - Bot schießt mit Fernwaffe auch aus nächster Nähe und weicht unter 4 m zurück (vorher lief er auf 1,9 m heran und boxte –
+    gegen den Koloss 16 s Faustkampf, jetzt 6,4 s mit 12 Schuss).
+  - Ziel nur mit freier Sicht (`welt.strahl`) und ohne geparktes Auto dazwischen (`autoImWeg`, Abstand Linie–Wagenmitte < 1,2 m).
+    Vorher leerte er das Magazin in Wände und Autos.
+  - Gegen Westenträger zielt er zu 75 % auf den Kopf.
+  Für BR: dieselben drei Regeln gelten 1:1 für Bots gegen Spieler (Sicht, Autos, Abstand halten).
 
 ## 9. Koloss: Ansturm und Beute
 

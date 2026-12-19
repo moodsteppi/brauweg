@@ -1004,7 +1004,8 @@ export class Raum {
       if (z.zustand === Z.TOT || Math.abs(z.x - t.k.x) > 16 || Math.abs(z.y - t.k.y) > 16) continue;
       const d = Math.hypot(z.x - t.k.x, z.y - t.k.y);
       const gefaehrlich = z.zustand === Z.JAGEN || z.zustand === Z.ANGRIFF || d < 2.2;
-      if (gefaehrlich && (!ziel || d < ziel.d)) ziel = { x: z.x, y: z.y, z: z.z, d, blaeher: z.art === BLAEHER, weste: !!artVon(z).panzer };
+      // 19.12. Abend: nur mit freier Sicht (oder ganz nah) – vorher schossen Bots Kugeln in Wände, hinter denen ein Zombie jagte
+      if (gefaehrlich && (!ziel || d < ziel.d) && (d < 2.2 || (this.welt.strahl(t.k.x, t.k.y, z.x, z.y, t.k.z + 1.3) >= 1 && !this.autoImWeg(t.k.x, t.k.y, z.x, z.y)))) ziel = { x: z.x, y: z.y, z: z.z, d, blaeher: z.art === BLAEHER, weste: !!artVon(z).panzer };
     }
     if (!ziel) return false;
     // Bläher (13.12.): nicht in seinem Platz-Umkreis erledigen – rückwärts weg (Blick bleibt auf ihm), erst ab PLATZ_R + 1 m schießen
@@ -1034,7 +1035,10 @@ export class Raum {
     const w = Math.atan2(ziel.x - t.k.x, ziel.y - t.k.y) + (this.zufall() - 0.5) * 0.08;
     const fern = t.inv.fern && (t.inv.magazin > 0 || t.inv.muni[DINGE[t.inv.fern].waffe!.muni as 'muni_p'] > 0);
     const e: Eingabe = { seq: 0, vor: 0, seit: 0, rennen: false, springen: false, blick: w, zielen: true, schuss: false };
-    if (fern && ziel.d > 2.5 && ziel.d < 15) {
+    // 19.12. Abend: auch aus nächster Nähe schießen und dabei zurückweichen – vorher lief der Bot zwischen 1,9 und 2,5 m auf den Zombie
+    // zu und schlug unter 1,9 m mit der Faust, obwohl die Waffe geladen war (Koloss mit 5 Schuss und Fäusten erledigt, Messung mess_bot_arten)
+    if (fern && ziel.d < 15) {
+      if (ziel.d < 4) { e.vor = -1; e.rennen = ziel.d < 2.5; }
       if (t.inv.hand !== 1) e.wechseln = !t.alt.wechseln;
       e.schuss = true;
       // Zielstrahl wie ein Spieler: waagrecht, in einem Viertel der Schüsse auf den Kopf (1,68 m), sonst auf die Brust, etwas Streuung
@@ -1047,6 +1051,18 @@ export class Raum {
     else return false;
     t.absicht = e;
     return true;
+  }
+
+  /** 19.12. Abend: steht ein Auto (Ersatzkreis 1,2 m) zwischen zwei Punkten? Autos fangen Kugeln ab, die Wand-Sichtlinie kennt sie nicht */
+  private autoImWeg(x0: number, y0: number, x1: number, y1: number) {
+    const dx = x1 - x0, dy = y1 - y0, l2 = dx * dx + dy * dy || 1;
+    for (const f of this.fuhrpark) {
+      if (Math.abs(f.x - x0) > 20 || Math.abs(f.y - y0) > 20) continue;
+      const u = Math.max(0, Math.min(1, ((f.x - x0) * dx + (f.y - y0) * dy) / l2));
+      if (u <= 0.02 || u >= 0.98) continue;
+      if (Math.hypot(x0 + dx * u - f.x, y0 + dy * u - f.y) < 1.2) return true;
+    }
+    return false;
   }
 
   /** Kiste öffnen: wird zur offenen Kiste (gleiche Lage/Merkmale), der Inhalt liegt darin als lose Dinge. Bots greifen gleich zu. */
