@@ -110,7 +110,9 @@ function botNutze(w: Welt, h: Held, feindD: number, anteil: number): void {
               ? feindD < AKTIV.frost.radius - 1
               : a.art === 'fels'
                 ? anteil < 0.6 && feindD < 7
-                : false;
+                : a.art === 'brut'
+                  ? feindD < 8
+                  : false;
     if (passt) nutze(w, h, nr);
   });
 }

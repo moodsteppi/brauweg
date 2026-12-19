@@ -167,6 +167,7 @@ export const AKTIV_ARTEN: Readonly<Record<string, readonly Wirkart[]>> = {
   frost: ['betaeubt', 'kombo'],
   fels: ['schild', 'standfest'],
   sprung: ['sprung'],
+  brut: ['ruf'],
 };
 
 /** Ohne Doppelte, in der Reihenfolge der Anzeige. */

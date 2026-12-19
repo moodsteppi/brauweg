@@ -701,6 +701,15 @@ const BILDER: Record<string, React.ReactNode> = {
       <path d="M12 7.500l3.500 1M6.800 14.500 3.500 12M17.200 14.500l3.300-2.500" strokeWidth="1.8" />
     </>
   ),
+  // Krabbennest: ein Nest aus Zweigen, aus dem eine Krabbe schaut.
+  krabbennest: (
+    <>
+      <path {...F} d="M3 13h18c0 4.500-4 7.500-9 7.500S3 17.500 3 13z" />
+      <path d="M5 16.500l14-1M6.500 19l11-2.500" strokeWidth="1.4" />
+      <ellipse {...F} cx="12" cy="9.500" rx="3.600" ry="2.600" />
+      <path d="M9 8 6.500 5M15 8l2.500-3M10.800 7V5M13.200 7V5" strokeWidth="1.8" />
+    </>
+  ),
 };
 
 export type ZeichenName = string;

@@ -3,9 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { ANZAHL, BEGLEITER, RANG_FAKTOR, SCHLUEPFEN, istBegleiter, istBegleiterTyp } from './begleiter';
 import { rechneSicht } from './blick';
 import { botSchritt, neuerBot } from './bot';
-import { elementVon, platzVon } from './elemente';
+import { elementVon, platzVon, zaehleHeld } from './elemente';
 import { FAEHIGKEITEN } from './faehigkeiten';
-import { type Held, type Welt, E, erzeugeWelt, rufeBegleiter, schade, schritt, wirke } from './welt';
+import { GEGENSTAENDE, gegenstandNr } from './laden';
+import { type Held, type Welt, E, erzeugeWelt, nutze, rufeBegleiter, schade, schritt, wirke } from './welt';
 
 const DT = 1 / 30;
 
@@ -195,6 +196,26 @@ describe('BroLegends: Begleiter (Tom, 19.12.2026)', () => {
     b.unsichtbar = 99;
     laufe(w, 3);
     expect(b.hp).toBe(b.maxHp);
+  });
+
+  it('Krabbennest: ein Erde-Meisterstück, dessen Auslösen zwei Holzkrabben ruft', () => {
+    const { w, a, b } = feld(4);
+    const nr = gegenstandNr('krabbennest');
+    expect(GEGENSTAENDE[nr]!.element).toBe('erde');
+    // Hinten angehängt: Die Nummern der anderen Gegenstände bleiben.
+    expect(nr).toBe(GEGENSTAENDE.length - 1);
+    a.tasche = [nr, ...a.tasche.slice(1)];
+    // Es zählt für Erde mit: Auto-Angriff Erde und das Nest sind schon Erde 2.
+    expect(zaehleHeld(a).erde).toBe(2);
+    expect(nutze(w, a, 0)).toBe(true);
+    const krabben = begleiter(w);
+    expect(krabben.map((k) => k.typ)).toEqual(Array.from({ length: ANZAHL.krabbennest }, () => 'krabbe'));
+    expect(krabben[0]!.hp).toBe(Math.round(BEGLEITER.krabbe.hp * RANG_FAKTOR[2]));
+    // Gleich noch einmal geht nicht: Es klingt ab.
+    expect(nutze(w, a, 0)).toBe(false);
+    laufe(w, 4);
+    expect(b.hp).toBeLessThan(b.maxHp);
+    expect(w.ereignisse.some((e) => e.art === E.nutze)).toBe(true);
   });
 
   it('Bots wirken die Begleiter-Fähigkeiten im Kampf', () => {

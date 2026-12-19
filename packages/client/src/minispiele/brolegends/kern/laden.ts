@@ -66,7 +66,7 @@ export type Passiv = 'flaechenschlag' | 'zweitesLeben' | 'eiseshauch' | 'glut' |
  * dann also deutlich länger braucht, irgendwie 2 Minuten"). Ausgelöst wird über die Plätze 1 bis 4 (`nutze` in
  * kern/welt.ts); die Zahlen stehen in `AKTIV`.
  */
-export type Aktiv = 'engel' | 'heilung' | 'unsichtbar' | 'beben' | 'frost' | 'fels' | 'sprung';
+export type Aktiv = 'engel' | 'heilung' | 'unsichtbar' | 'beben' | 'frost' | 'fels' | 'sprung' | 'brut';
 
 export interface Gegenstand {
   readonly id: string;
@@ -249,6 +249,18 @@ export const GEGENSTAENDE: readonly Gegenstand[] = [
     passiv: { art: 'last', name: 'Last', text: 'Solange du ihn trägst, kostet er dich 1 Leben je Sekunde. Daran stirbst du nicht.' },
     aktiv: { art: 'unsichtbar', name: 'Unsichtbar', text: '5 s lang sieht dich kein Gegner, nur ein Wachposten oder wer dir auf den Füßen steht. Dein nächster Angriff oder deine nächste Fähigkeit beendet es.', abkling: 120 },
     element: 'dunkel',
+  },
+  // Krabbennest (Tom, 19.12.2026: „ein Erde-Item oder eine Fähigkeit … und dann kommen kleine Holzkrabben aus dem
+  // Boden"). Hinten angehängt: Die Nummern der anderen Gegenstände (so reisen sie durch den Funk) bleiben.
+  {
+    id: 'krabbennest',
+    name: 'Krabbennest',
+    preis: 1500,
+    aus: ['lebenskristall', 'kettenhemd', 'schwert'],
+    werte: { leben: 250, ruestung: 25, angriff: 15 },
+    wozu: 'Ein Nest aus Wurzelholz. Wenn du es brauchst, krabbeln zwei Holzkrabben heraus und kämpfen für dich.',
+    aktiv: { art: 'brut', name: 'Brut', text: 'Zwei Holzkrabben schlüpfen neben dir, laufen dir nach und kämpfen 9 s lang für dich. Sie sind so zäh wie die der Wurzelbrut auf Rang 3.', abkling: 90 },
+    element: 'erde',
   },
 ];
 

@@ -467,7 +467,7 @@ export const E = {
 } as const;
 
 /** Die auslösbaren Wirkungen der Meisterstücke in fester Reihenfolge — so reisen sie in `E.nutze` durch den Funk. */
-export const AKTIV_REIHE: readonly Aktiv[] = ['engel', 'heilung', 'unsichtbar', 'beben', 'frost', 'fels', 'sprung'];
+export const AKTIV_REIHE: readonly Aktiv[] = ['engel', 'heilung', 'unsichtbar', 'beben', 'frost', 'fels', 'sprung', 'brut'];
 
 export interface Ereignis {
   nr: number;
@@ -926,6 +926,13 @@ export function nutze(w: Welt, h: Held, nr: number): boolean {
       break;
     case 'fels':
       h.steinform = AKTIV.fels.dauer;
+      break;
+    case 'brut':
+      // Krabbennest: zwei Holzkrabben links und rechts vor dem Pinguin, so stark wie die der Wurzelbrut auf Rang 3.
+      for (let n = 0; n < ANZAHL.krabbennest; n += 1) {
+        const wi = h.rich + (n === 0 ? -0.9 : 0.9);
+        rufeBegleiter(w, h, 'krabbe', h.x + Math.sin(wi) * 1.5, h.z + Math.cos(wi) * 1.5, 3, n);
+      }
       break;
     case 'sprung': {
       if (h.wurzel > 0) return false;

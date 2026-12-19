@@ -1559,8 +1559,10 @@ describe('BroLegends: neunte Runde — Meisterstücke zum Auslösen, Ring der Ma
     expect(ring.element).toBe('dunkel');
     expect(ring.aktiv?.art).toBe('unsichtbar');
     expect(ring.passiv?.art).toBe('last');
-    // Hinten angehängt: Die Nummern der anderen bleiben, damit der Funk sie gleich versteht.
-    expect(gegenstandNr('ring')).toBe(GEGENSTAENDE.length - 1);
+    // Hinten angehängt: Die Nummern der anderen bleiben, damit der Funk sie gleich versteht. Seit dem 19.12.2026
+    // steht dahinter nur noch das Krabbennest, ebenfalls angehängt.
+    expect(gegenstandNr('ring')).toBe(GEGENSTAENDE.length - 2);
+    expect(gegenstandNr('krabbennest')).toBe(GEGENSTAENDE.length - 1);
   });
 
   it('Wildherz heilt 30 % der fehlenden Leben und macht schneller; danach wartet es', () => {
