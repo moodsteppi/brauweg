@@ -138,6 +138,10 @@ export const ZUSATZ: Readonly<Record<string, readonly Wirkart[]>> = {
   seelenstrahl: ['heilung'],
   schattenschritt: ['tempo'],
   seelenernte: ['heilung'],
+  // Begleiter (kern/begleiter.ts).
+  wurzelbrut: ['flaeche', 'ruf'],
+  moewen: ['ruf'],
+  schneemann: ['ruf'],
 };
 
 /** Die Wirkarten der passiven Wirkungen, nach `Passiv` aus `laden.ts`. */

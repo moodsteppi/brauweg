@@ -679,6 +679,28 @@ const BILDER: Record<string, React.ReactNode> = {
       <path {...F} d="M4.500 20c3 1.500 12 1.500 15 0l-1.500-4-2 2.500-2.500-3-1.500 3-1.500-3-2.500 3-2-2.500z" />
     </>
   ),
+
+  // ---- Begleiter (19.12.2026); die gemalten Bilder liegen unter derselben Kennung bei den Fähigkeiten ----
+  // Wurzelbrut: eine kleine Krabbe über Wurzeln, die aus dem Boden brechen.
+  wurzelbrut: (
+    <>
+      <ellipse {...F} cx="12" cy="9" rx="5" ry="3.400" />
+      <path d="M7 8 4 5.500M17 8l3-2.500M7.500 11 5 13M16.500 11l2.500 2M10 6V4M14 6V4" strokeWidth="1.8" />
+      <path d="M3 21c2-1 2.500-3.500 4.500-3.500S10 20 12 20s2.500-2.500 4.500-2.500S19 20 21 21" strokeWidth="2" />
+    </>
+  ),
+  // Möwenschwarm: drei Möwen im Flug.
+  moewen: (
+    <path d="M2.500 9c2-2.500 4-2.500 5.500 0 1.500-2.500 3.500-2.500 5.500 0M11 16c2-2.500 4-2.500 5.500 0 1.500-2.500 3.500-2.500 5.500 0M14.500 6.500c1.200-1.500 2.400-1.500 3.300 0 .900-1.500 2.100-1.500 3.300 0" strokeWidth="2" />
+  ),
+  // Schneemann: zwei Kugeln, Mohrrübe, Zweigarme.
+  schneemann: (
+    <>
+      <circle {...F} cx="12" cy="7" r="3.600" />
+      <circle {...F} cx="12" cy="16" r="5.400" />
+      <path d="M12 7.500l3.500 1M6.800 14.500 3.500 12M17.200 14.500l3.300-2.500" strokeWidth="1.8" />
+    </>
+  ),
 };
 
 export type ZeichenName = string;

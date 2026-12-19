@@ -10,6 +10,7 @@ import { Color, type Group, type InstancedMesh, type Mesh, Object3D, Quaternion,
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as klonMitSkelett } from 'three/examples/jsm/utils/SkeletonUtils.js';
 
+import { BEGLEITER, istBegleiterTyp } from '../kern/begleiter';
 import { E, type Einheit, type Held, PINGUIN, type Welt, wirkStand } from '../kern/welt';
 import { TEAMFARBE } from '../zielhilfe';
 import { type Gang } from './Figuren';
@@ -683,7 +684,7 @@ export function Balken({ welt, ich }: { welt: WeltRef; ich: number }): React.JSX
     for (const t of w.tuerme) setze(t, 3, TURM_HOEHE + 0.8, 0.3, true);
     for (const x of w.nexus) setze(x, 4.2, 7.6, 0.36, true);
     for (const m of w.monster) setze(m, m.typ === 'drache' ? 3.6 : 2, m.typ === 'drache' ? 6 : m.typ === 'yeti' ? 4.2 : 2.3, 0.26, true);
-    for (const v of w.vasallen) setze(v, 1.1, v.typ === 'belagerer' ? 2.9 : 2.0, 0.16, true);
+    for (const v of w.vasallen) setze(v, 1.1, istBegleiterTyp(v.typ) ? BEGLEITER[v.typ].balken : v.typ === 'belagerer' ? 2.9 : 2.0, 0.16, true);
     for (const m of w.mauern) setze(m, 3, 6.2, 0.26, true);
     for (const p of w.posten) setze(p, 1.3, 3.1, 0.16, true);
     a.count = n;

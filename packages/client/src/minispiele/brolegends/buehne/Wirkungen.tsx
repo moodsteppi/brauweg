@@ -53,6 +53,7 @@ const GESCHOSS = {
   funke: { farbe: '#fff27a', gross: 0.2, hoch: 1.5 },
   kiesel: { farbe: '#b89468', gross: 0.46, hoch: 1.6 },
   schatten: { farbe: '#8f5cff', gross: 0.4, hoch: 1.3 },
+  schneewurf: { farbe: '#f4fbff', gross: 0.3, hoch: 1.6 },
   kette: { farbe: '#ffe94d', gross: 0.18, hoch: 1.5 },
 } as const satisfies Record<GeschossArt, { farbe: string; gross: number; hoch: number }>;
 /** Die Lawine ist eine Reihe rollender Schneebrocken: wo sie quer zur Richtung liegen, wie groß, wie hoch. */

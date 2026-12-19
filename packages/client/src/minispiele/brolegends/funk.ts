@@ -46,9 +46,10 @@ const FELDER_MAX = 8;
 /** Ereignisse je Funk (das Gateway nimmt höchstens acht Reihen zu je acht Zahlen). */
 const EREIGNISSE_JE_FUNK = 8;
 
-const TYPEN: readonly VasallTyp[] = ['nah', 'fern', 'belagerer'];
+/** Hinten angehängt: die Begleiter (kern/begleiter.ts) — sie reisen in der Liste der Vasallen mit. */
+const TYPEN: readonly VasallTyp[] = ['nah', 'fern', 'belagerer', 'krabbe', 'moewe', 'schneemann'];
 // Neue Arten immer hinten anhängen: Die Stelle in der Liste ist die Zahl im Funk.
-const GESCHOSSARTEN: readonly GeschossArt[] = ['ball', 'pfeil', 'kugel', 'zapfen', 'fisch', 'lawine', 'schnee', 'harpune', 'haken', 'feuer', 'frost', 'splitter', 'glut', 'funke', 'kiesel', 'schatten', 'kette'];
+const GESCHOSSARTEN: readonly GeschossArt[] = ['ball', 'pfeil', 'kugel', 'zapfen', 'fisch', 'lawine', 'schnee', 'harpune', 'haken', 'feuer', 'frost', 'splitter', 'glut', 'funke', 'kiesel', 'schatten', 'kette', 'schneewurf'];
 const FELDARTEN: readonly FeldArt[] = ['feuer', 'brocken', 'anker', 'wirbel', 'strudel', 'sturm'];
 
 const r1 = (v: number): number => Math.round(v * 10) / 10;
