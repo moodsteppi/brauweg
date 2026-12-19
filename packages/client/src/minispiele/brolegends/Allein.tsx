@@ -146,7 +146,7 @@ function Runde({ name, figur, zuViert, onZurueck, onNochmal }: { name: string; f
           <p className={stil.oben}>{zuViert ? `Du und ${w.helden[2]!.name} gegen ${w.helden[1]!.name} und ${w.helden[3]!.name}` : `Allein gegen ${w.helden[1]!.name}`}</p>
           <h1>BroLegends</h1>
           {/* Keine Champions mehr: Jeder spielt den Pinguin, die Fähigkeiten kommen im Spiel aus dem Draft. */}
-          <p className={stil.unter}>Wähle im Spiel vier Fähigkeiten aus fünf Elementen. Gleiche Elemente verstärken sich.</p>
+          <p className={stil.unter}>Wähle im Spiel vier Fähigkeiten aus sechs Elementen. Gleiche Elemente verstärken sich.</p>
           <Elementvorschau />
           <details className={stil.mehr}>
             <summary>So wird gespielt</summary>
