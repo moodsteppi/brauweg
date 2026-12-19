@@ -379,7 +379,23 @@ export function inKisten(dinge: Ding[], zufall: () => number, drinnen: (d: Ding)
 // ---------- Treffer ----------
 
 /** r: Trefferradius (Koloss breiter), h: Höhenfaktor (Kopfhöhe, Trefferhöhe) */
-export interface Ziel { art: 'z' | 's' | 'a'; id: number; x: number; y: number; z: number; team?: number; r?: number; h?: number }
+export interface Ziel { art: 'z' | 's' | 'a'; id: number; x: number; y: number; z: number; team?: number; r?: number; h?: number;
+  /** 19.12. Abend: Rechteck statt Zylinder (Autos) – Fahrtrichtung, halbe Länge, halbe Breite */
+  kurs?: number; lang?: number; breit?: number }
+
+/** Eintritt eines Strahls (Start x,y, Richtung dx,dy, Länge 1 je Einheit) in das gedrehte Rechteck eines Ziels; Infinity = verfehlt */
+export function rechteckEintritt(q: Ziel, x: number, y: number, dx: number, dy: number): number {
+  const nx = Math.sin(q.kurs!), ny = Math.cos(q.kurs!); // Längsachse; Querachse (ny, −nx)
+  const ox = x - q.x, oy = y - q.y;
+  const pl = ox * nx + oy * ny, pq = ox * ny - oy * nx, dl = dx * nx + dy * ny, dq = dx * ny - dy * nx;
+  let t0 = -Infinity, t1 = Infinity;
+  for (const [p, d, h] of [[pl, dl, q.lang!], [pq, dq, q.breit!]] as const) {
+    if (Math.abs(d) < 1e-9) { if (Math.abs(p) > h) return Infinity; continue; }
+    let a = (-h - p) / d, b = (h - p) / d; if (a > b) [a, b] = [b, a];
+    t0 = Math.max(t0, a); t1 = Math.min(t1, b); if (t0 > t1) return Infinity;
+  }
+  return t1 < 0 ? Infinity : Math.max(0, t0);
+}
 
 /** Erstes Ziel auf einem Strahl (2,5D: Zylinder mit Radius r, Höhe ~1,9) */
 export function strahlTreffer(welt: Grundrisse, x: number, y: number, z: number, w: number, weite: number, ziele: Iterable<Ziel>, r = 0.42, team = -1): { ziel: Ziel | null; ende: number } {
@@ -387,6 +403,12 @@ export function strahlTreffer(welt: Grundrisse, x: number, y: number, z: number,
   const frei = welt.strahl(x, y, x + dx * weite, y + dy * weite, z + 1.3, team) * weite;
   let best: Ziel | null = null, bt = frei;
   for (const q of ziele) {
+    if (q.lang !== undefined) {
+      if (Math.abs(q.z - z) > 2.2) continue;
+      const t = rechteckEintritt(q, x, y, dx, dy);
+      if (t > 0.2 && t < bt) { best = q; bt = t; }
+      continue;
+    }
     const ox = q.x - x, oy = q.y - y;
     const t = ox * dx + oy * dy;
     if (t <= 0.2 || t >= bt) continue;

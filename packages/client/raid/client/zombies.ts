@@ -60,6 +60,8 @@ interface Untoter {
   gesehen: number; phase: number; trefferBis?: number; liegen: number; kipp: number;
   /** Riese: hat glühende Augen bekommen */
   augen?: boolean;
+  /** Riese: Brocken in der linken Hand, sichtbar nur beim Ausholen zum Wurf (19.12. Abend) */
+  handBrocken?: THREE.Object3D;
   /** Polizist: Dienstmütze (fällt beim Tod vom Kopf, 19.12. Abend) */
   muetze?: { o: THREE.Object3D; v?: THREE.Vector3; w?: number; boden?: number };
   /** Riese: seit wann (ms) die Stampf-Ankündigung / das Ausholen zum Wurf läuft, 0 = keine */
@@ -110,8 +112,26 @@ export class Zombies {
   boss: { pct: number; x: number; y: number; zeit: number } | null = null;
   /** Brocken im Flug (19.12. Abend): Pflasterklumpen auf einer Wurfparabel, darunter ein roter Zielkreis am Einschlagort */
   private flug: { o: THREE.Mesh; ziel: THREE.Mesh; a: THREE.Vector3; b: THREE.Vector3; T: number; t: number }[] = [];
-  private brockenGeo = (() => { const g = new THREE.IcosahedronGeometry(0.42, 0); const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) * (0.85 + Math.sin(i * 7.1) * 0.15), p.getY(i) * 0.75, p.getZ(i) * (0.9 + Math.cos(i * 3.3) * 0.12)); g.computeVertexNormals(); return g; })();
-  private brockenMat = new THREE.MeshStandardMaterial({ color: 0x6f6a62, roughness: 0.95, flatShading: true });
+  // 19.12. Abend: Brocken aus der Pflasterung – Versatz nach der Lage (vorher nach Eckenindex: die Ecken des nicht indizierten
+  // Ikosaeders gehören je drei Flächen, die dann auseinanderliefen → Spalten), feiner unterteilt, Flächen einzeln getönt
+  // (Grauwacke, Sandstein, ein paar Erdreste unten); Farben als Eckfarben, ein Material
+  private brockenGeo = (() => {
+    const g = new THREE.IcosahedronGeometry(0.42, 1), p = g.attributes.position, farbe = new Float32Array(p.count * 3);
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i), f = 1 + 0.16 * Math.sin(x * 9 + y * 5) * Math.cos(z * 7 - y * 3) + 0.08 * Math.sin(x * 23 - z * 17);
+      p.setXYZ(i, x * f * 1.05, y * f * 0.74, z * f * 0.95);
+    }
+    const toene = [[0.47, 0.45, 0.42], [0.55, 0.52, 0.47], [0.6, 0.5, 0.38], [0.4, 0.39, 0.38], [0.52, 0.44, 0.36]];
+    for (let f = 0; f < p.count / 3; f++) {
+      const ym = (p.getY(f * 3) + p.getY(f * 3 + 1) + p.getY(f * 3 + 2)) / 3;
+      const h = Math.abs(Math.sin(f * 12.9898) * 43758.5453) % 1, k = 0.85 + (h * 7 % 1) * 0.3;
+      const c = ym < -0.18 && h < 0.6 ? [0.3, 0.24, 0.18] : toene[Math.floor(h * toene.length)];
+      // Töne sind sRGB-Werte, Eckfarben rechnet three linear – sonst wirkte der Stein hell wie Brot (Bild riese_wurf_v4)
+      for (let j = 0; j < 3; j++) farbe.set([(c[0] * k) ** 2.2, (c[1] * k) ** 2.2, (c[2] * k) ** 2.2], (f * 3 + j) * 3);
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(farbe, 3)); g.computeVertexNormals(); return g;
+  })();
+  private brockenMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true });
   brockenWurf(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, T: number) {
     const o = new THREE.Mesh(this.brockenGeo, this.brockenMat); o.castShadow = true;
     const ziel = new THREE.Mesh(new THREE.CircleGeometry(WURF_R, 40).rotateX(-Math.PI / 2),
@@ -325,11 +345,12 @@ export class Zombies {
 
   /** Riese (19.12. Abend): zwei glühende Augen am Kopf und ein verbogener Eisenträger (Doppel-T, rostig) in der rechten Hand */
   private rieseAusstatten(u: Untoter, innen: THREE.Object3D) {
-    let kopf: THREE.Object3D | null = null, hand: THREE.Object3D | null = null;
+    let kopf: THREE.Object3D | null = null, hand: THREE.Object3D | null = null, links: THREE.Object3D | null = null;
     innen.traverse((b) => {
       if (!(b as THREE.Bone).isBone) return;
       if (/head$/i.test(b.name) && !kopf) kopf = b;
       if (/right.*hand$|hand.*r$|r.?hand$/i.test(b.name) && !hand) hand = b;
+      if (/left.*hand$|hand.*l$|l.?hand$/i.test(b.name) && !links) links = b;
     });
     innen.updateMatrixWorld(true);
     // Lagen in der Ruhepose aus Weltrichtungen bestimmen (Knochen-Achsen des Tripo-Skeletts sind beliebig gedreht):
@@ -361,6 +382,13 @@ export class Zombies {
         .premultiply(new THREE.Quaternion().setFromAxisAngle(seite, -0.25));
       tr.quaternion.copy(h.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(qw));
       h.add(tr);
+    }
+    if (links) {
+      // derselbe Brocken wie im Flug (Maß in Weltmetern: Knochenmaß herausrechnen), etwas vor der Handfläche
+      const h = links as THREE.Object3D, s = 1 / h.getWorldScale(new THREE.Vector3()).y;
+      const b = new THREE.Mesh(this.brockenGeo, this.brockenMat); b.castShadow = true; b.scale.setScalar(s);
+      const p = h.getWorldPosition(new THREE.Vector3()).addScaledVector(vorn, 0.12 * g).addScaledVector(oben, -0.05 * g);
+      b.position.copy(h.worldToLocal(p)); b.visible = false; h.add(b); u.handBrocken = b;
     }
   }
 
@@ -550,6 +578,7 @@ export class Zombies {
         const f = this.stampfRing.children[0] as THREE.Mesh; f.scale.setScalar(Math.max(0.02, k)); (f.material as THREE.MeshBasicMaterial).opacity = 0.1 + 0.18 * k;
       } else u.stampfSeit = 0;
       if (!(merk & 4096)) u.wurfSeit = 0;
+      if (u.handBrocken) u.handBrocken.visible = (merk & 4096) !== 0;
       if (brennt && u.feuer === undefined && this.feuerAn && this.brennende < 10) { u.feuer = this.feuerAn(u.obj.position); this.brennende++; }
       if (u.feuer !== undefined) {
         if (!brennt) { this.feuerWeg?.(u.feuer); u.feuer = undefined; this.brennende--; }
