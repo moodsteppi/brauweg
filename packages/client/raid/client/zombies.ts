@@ -37,6 +37,8 @@ const KOLOSS_BEUGE = -0.3;
 const HOEHE = 1.8;
 /** Drehung des eigenen Riesenmodells um y, damit es entlang +z schaut (Tripo-Ausgabe; nach dem ersten Bild festgelegt) */
 const RIESE_DREH = -Math.PI / 2;
+/** Anhebung des liegenden Riesenmodells (Rumpfdicke über dem Drehpunkt an den Füßen) */
+const RIESE_LIEGT = 0.5;
 /** Reihenfolge der Clips im Export */
 /** Root Motion entfernen: linearen Trend der Hüftspur (erster → letzter Schlüssel) abziehen, das Wippen bleibt (13.12. Stapfen, 19.12. Gehen/Rennen) */
 function ohneWurzel(c: THREE.AnimationClip, mitte = false) {
@@ -62,10 +64,14 @@ interface Untoter {
   gesehen: number; phase: number; trefferBis?: number; liegen: number; kipp: number;
   /** Riese: hat glühende Augen bekommen */
   augen?: boolean;
+  /** Material der glühenden Augen (verlöscht beim Tod) */
+  augMat?: THREE.MeshBasicMaterial;
   /** eigene Vorlage (Riese mit eigenem Modell, 19.12. Abend) – sonst die Zombie-Vorlage */
   vorlage?: { szene: THREE.Object3D; clips: Map<Clip, THREE.AnimationClip>; dreh: number };
   /** Riese: Brocken in der linken Hand, sichtbar nur beim Ausholen zum Wurf (19.12. Abend) */
   handBrocken?: THREE.Object3D;
+  /** Zeitpunkt des letzten Wurfs (Handbrocken bleibt danach aus, auch wenn das verzögerte Bild noch ausholt) */
+  wurfZeit?: number;
   /** Polizist: Dienstmütze (fällt beim Tod vom Kopf, 19.12. Abend) */
   muetze?: { o: THREE.Object3D; v?: THREE.Vector3; w?: number; boden?: number };
   /** Riese: seit wann (ms) die Stampf-Ankündigung / das Ausholen zum Wurf läuft, 0 = keine */
@@ -115,7 +121,7 @@ export class Zombies {
   /** zuletzt gesehener Riese: Leben in Prozent, Lage (Welt x/y) */
   boss: { pct: number; x: number; y: number; zeit: number } | null = null;
   /** Brocken im Flug (19.12. Abend): Pflasterklumpen auf einer Wurfparabel, darunter ein roter Zielkreis am Einschlagort */
-  private flug: { o: THREE.Mesh; ziel: THREE.Mesh; a: THREE.Vector3; b: THREE.Vector3; T: number; t: number }[] = [];
+  private flug: { o: THREE.Mesh; ziel: THREE.Mesh; a: THREE.Vector3; b: THREE.Vector3; T: number; t: number; ab?: THREE.Vector3 }[] = [];
   // 19.12. Abend: Brocken aus der Pflasterung – Versatz nach der Lage (vorher nach Eckenindex: die Ecken des nicht indizierten
   // Ikosaeders gehören je drei Flächen, die dann auseinanderliefen → Spalten), feiner unterteilt, Flächen einzeln getönt
   // (Grauwacke, Sandstein, ein paar Erdreste unten); Farben als Eckfarben, ein Material
@@ -142,7 +148,17 @@ export class Zombies {
       new THREE.MeshBasicMaterial({ color: 0xff3018, transparent: true, opacity: 0.25, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
     ziel.position.set(x1, z1 + 0.06, -y1); ziel.renderOrder = 3;
     this.gruppe.add(o, ziel);
-    this.flug.push({ o, ziel, a: new THREE.Vector3(x0, z0, -y0), b: new THREE.Vector3(x1, z1, -y1), T, t: 0 });
+    const a = new THREE.Vector3(x0, z0, -y0);
+    // 19.12. Abend: Der Brocken sprang beim Loslassen von der Hand zum Startpunkt des Servers. Jetzt startet er an der Hand,
+    // und der Versatz klingt im ersten Drittel des Flugs aus (quadratisch). Die Hand-Kopie geht sofort aus.
+    let ab: THREE.Vector3 | undefined, best = 36;
+    for (const u of this.liste.values()) {
+      if (!u.handBrocken) continue;
+      const p = u.handBrocken.getWorldPosition(new THREE.Vector3()), d = p.distanceToSquared(a);
+      if (d < best) { best = d; ab = p.sub(a); u.wurfZeit = performance.now(); u.handBrocken.visible = false; }
+    }
+    if (ab) o.position.copy(a).add(ab);
+    this.flug.push({ o, ziel, a, b: new THREE.Vector3(x1, z1, -y1), T, t: 0, ab });
   }
   /** Schockwelle beim Stampfen: heller Ring läuft bis STAMPF_R + 1 aus, Staubscheibe darunter */
   stampfWelle(x: number, y: number, z: number) {
@@ -387,7 +403,7 @@ export class Zombies {
     // vorn = +x der Modellgruppe innen, oben = +y; danach in Knochen-Koordinaten umrechnen, damit alles mitläuft
     const vorn = new THREE.Vector3(1, 0, 0).transformDirection(innen.matrixWorld), oben = new THREE.Vector3(0, 1, 0), seite = new THREE.Vector3().crossVectors(vorn, oben).normalize();
     const g = innen.getWorldScale(new THREE.Vector3()).y;
-    const aug = new THREE.MeshBasicMaterial({ color: 0xff4a18 });
+    const aug = new THREE.MeshBasicMaterial({ color: 0xff4a18 }); u.augMat = aug;
     // eigenes Modell (19.12. Abend): glühende Augen an den Augenknochen des Skeletts, leicht vor die Augenhöhle gesetzt –
     // die festen Versätze unten passen nur zum Zombiekopf (am Riesenmodell saßen die Kugeln auf der Stirn)
     const augenKn: THREE.Object3D[] = [];
@@ -571,6 +587,7 @@ export class Zombies {
       // Parabel: Scheitel ~ 1/4 der Wurfweite über der höheren Stelle
       const scheitel = Math.max(f.a.y, f.b.y) + 2 + f.a.distanceTo(f.b) * 0.22;
       f.o.position.lerpVectors(f.a, f.b, k); f.o.position.y = (1 - k) * (1 - k) * f.a.y + 2 * (1 - k) * k * (2 * scheitel - (f.a.y + f.b.y) / 2) + k * k * f.b.y;
+      if (f.ab) { const r = Math.max(0, 1 - k * 3); f.o.position.addScaledVector(f.ab, r * r); }
       f.o.rotation.set(f.t * 7, f.t * 4, 0);
       (f.ziel.material as THREE.MeshBasicMaterial).opacity = 0.18 + 0.3 * k + 0.1 * Math.sin(f.t * 30);
       if (k >= 1) { this.gruppe.remove(f.o, f.ziel); f.ziel.geometry.dispose(); (f.ziel.material as THREE.Material).dispose(); }
@@ -604,7 +621,10 @@ export class Zombies {
       const k = u.liegen * u.liegen;
       u.obj.rotation.x = -k * 1.5;
       u.obj.rotation.z = k * 0.25 * u.kipp;
-      u.obj.position.y += k * 0.12;
+      // eigenes Riesenmodell: breiter Rumpf (Bauch) – ohne mehr Anhebung lag er bis zur Hüfte im Pflaster (`runde26/riese/riese_tod.jpg`)
+      u.obj.position.y += k * (u.vorlage ? RIESE_LIEGT : 0.12);
+      // Augen verlöschen beim Fallen (glühten im Liegen weiter, `riese_tod_v2.jpg`)
+      if (u.augMat) u.augMat.color.setHex(0xff4a18).multiplyScalar(1 - 0.85 * u.liegen);
       // 19.12.: brennt (Molotow) – Flamme folgt dem Zombie, ein Feuer je Brennendem, höchstens 10
       const merk = zb[8] ?? 0, brennt = (merk & 1) !== 0;
       // Ansturm beginnt: Brüllen (einmal je Lauern)
@@ -621,7 +641,7 @@ export class Zombies {
         const f = this.stampfRing.children[0] as THREE.Mesh; f.scale.setScalar(Math.max(0.02, k)); (f.material as THREE.MeshBasicMaterial).opacity = 0.1 + 0.18 * k;
       } else u.stampfSeit = 0;
       if (!(merk & 4096)) u.wurfSeit = 0;
-      if (u.handBrocken) u.handBrocken.visible = (merk & 4096) !== 0;
+      if (u.handBrocken) u.handBrocken.visible = (merk & 4096) !== 0 && jetzt - (u.wurfZeit ?? -1e9) > 600;
       if (brennt && u.feuer === undefined && this.feuerAn && this.brennende < 10) { u.feuer = this.feuerAn(u.obj.position); this.brennende++; }
       if (u.feuer !== undefined) {
         if (!brennt) { this.feuerWeg?.(u.feuer); u.feuer = undefined; this.brennende--; }
@@ -632,7 +652,8 @@ export class Zombies {
       const fern = Math.hypot(u.obj.position.x - kx, u.obj.position.z - kz) > 60;
       if (zustand !== 3) u.seit = undefined;
       if (u.mixer) {
-        if (zustand === 4) this.spielen(u, 'treffer', u.liegen < 1 ? 1 : 0.001);
+        // Riesenmodell: sein Treffer-Clip kauert (Beine und Arme ragten beim Liegen in die Luft) – gestreckter Stand liegt sauber
+        if (zustand === 4) this.spielen(u, u.vorlage ? 'stehen' : 'treffer', u.vorlage ? 0.001 : u.liegen < 1 ? 1 : 0.001);
         else if ((u.trefferBis ?? 0) > jetzt) this.spielen(u, 'treffer', 1.6);
         // 19.12. Abend: Koloss-Ansturm – lauert (geduckt, stampft auf der Stelle), rennt (schneller Rennclip, vorgebeugt), benommen (wankt)
         else if (merk & 2) {
