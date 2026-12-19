@@ -15,25 +15,33 @@ export const istKiste = (artNr: number) => artNr === NR_ZU || artNr === NR_OFFEN
 
 // Maße der großen Kiste (klein = × 0,6): Länge x, Tiefe z, Kastenhöhe y
 const L = 0.95, T = 0.6, H = kisteHoehe(0), DECKEL = 0.07;
+/** Kastenhöhe je Sorte (groß): Munitionskiste flacher (19.12. Abend) */
+const HS = [0, 1, 2, 3].map((s) => kisteHoehe(s << 1));
 /** 19.12. Abend: eigenes Truhenmodell (Tripo, `modelle/truhe.glb`). Drehung um y, damit das Schloss nach +z (vorn) zeigt,
  *  und Anteil der Modellhöhe, an dem die Deckelfuge liegt – beides nach dem ersten Bild festgelegt */
+const MUNI_DREH = Math.PI, MUNI_FUGE = 0.82, MUNI_HOCH = 1.0 / 0.82;
 const TRUHE_DREH = Math.PI, TRUHE_FUGE = 0.62, TRUHE_HOCH = 1.42;
+/** eigene Modelle je Sorte: Datei, Drehung, Fugenanteil, Gesamthöhe / H (19.12. Abend; Munitionskiste mit flachem Deckel) */
+const KISTEN_MODELLE: { sorte: number; datei: string; dreh: number; fuge: number; hoch: number }[] = [
+  { sorte: 2, datei: 'modelle/truhe.glb', dreh: TRUHE_DREH, fuge: TRUHE_FUGE, hoch: TRUHE_HOCH },
+  { sorte: 1, datei: 'modelle/munitionskiste.glb', dreh: MUNI_DREH, fuge: MUNI_FUGE, hoch: MUNI_HOCH },
+];
 
 /** Tripo-Truhe in Kasten und Deckel teilen: Dreiecke über der Fuge → Deckel (Ursprung am hinteren Scharnier wie deckel()),
  *  Rest → Kasten (Mitte unten). Breite/Tiefe auf L × T, Höhe so, dass die Fuge auf H liegt; Gesamthöhe H × TRUHE_HOCH. */
-function truheTeilen(szene: THREE.Object3D): { kasten: THREE.BufferGeometry; deckel: THREE.BufferGeometry; mat: THREE.Material } | null {
+function truheTeilen(szene: THREE.Object3D, dreh = TRUHE_DREH, fugeAnteil = TRUHE_FUGE, hoch = TRUHE_HOCH, H = HS[2]): { kasten: THREE.BufferGeometry; deckel: THREE.BufferGeometry; mat: THREE.Material } | null {
   let mesh: THREE.Mesh | undefined;
   szene.updateMatrixWorld(true);
   szene.traverse((o) => { if (!mesh && (o as THREE.Mesh).isMesh) mesh = o as THREE.Mesh; });
   if (!mesh) return null;
   const g = (mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone()).applyMatrix4(mesh.matrixWorld);
-  g.rotateY(TRUHE_DREH); g.computeBoundingBox();
+  g.rotateY(dreh); g.computeBoundingBox();
   const b = g.boundingBox!, gr = b.getSize(new THREE.Vector3());
   // längere Seite nach x
   if (gr.z > gr.x) { g.rotateY(Math.PI / 2); g.computeBoundingBox(); b.copy(g.boundingBox!); b.getSize(gr); }
   g.translate(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2);
-  g.scale(L / gr.x, (H * TRUHE_HOCH) / gr.y, T / gr.z);
-  const fuge = H * TRUHE_HOCH * TRUHE_FUGE, pos = g.getAttribute('position'), n = pos.count / 3;
+  g.scale(L / gr.x, (H * hoch) / gr.y, T / gr.z);
+  const fuge = H * hoch * fugeAnteil, pos = g.getAttribute('position'), n = pos.count / 3;
   const unten: number[] = [], oben: number[] = [];
   for (let i = 0; i < n; i++) ((pos.getY(3 * i) + pos.getY(3 * i + 1) + pos.getY(3 * i + 2)) / 3 > fuge ? oben : unten).push(i);
   const teil = (tris: number[], dy: number, dz: number, sy: number) => {
@@ -118,6 +126,7 @@ function maserung(): THREE.CanvasTexture {
 
 /** Kasten: Boden + vier Wände (offen nach oben, Inhalt sichtbar), dazu je Sorte Latten/Griffe/Beschläge */
 function kasten(sorte: number): THREE.BufferGeometry {
+  const H = HS[sorte];
   const holz = new THREE.Color(0xbb9566), dunkel = new THREE.Color(0x4a3726), oliv = new THREE.Color(0x88995a), blech = new THREE.Color(0x8a8e92);
   const haupt = sorte === 1 ? oliv : sorte === 2 ? new THREE.Color(0x93603a) : holz, w = 0.045;
   const t: THREE.BufferGeometry[] = [
@@ -241,11 +250,11 @@ export class Kisten {
         liste.push(im); this.gruppe.add(im);
       }
     }
-    new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('modelle/truhe.glb').then((m) => {
-      const t = truheTeilen(m.scene); if (!t) return;
-      this.kaesten[2].geometry = t.kasten; this.deckel[2].geometry = t.deckel;
-      this.kaesten[2].material = t.mat; this.deckel[2].material = t.mat;
-    }).catch(() => { /* ohne Modell: Truhe aus Grundformen */ });
+    for (const km of KISTEN_MODELLE) new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(km.datei).then((m) => {
+      const t = truheTeilen(m.scene, km.dreh, km.fuge, km.hoch, HS[km.sorte]); if (!t) return;
+      this.kaesten[km.sorte].geometry = t.kasten; this.deckel[km.sorte].geometry = t.deckel;
+      this.kaesten[km.sorte].material = t.mat; this.deckel[km.sorte].material = t.mat;
+    }).catch(() => { /* ohne Modell: Kiste aus Grundformen */ });
     const c = document.createElement('canvas'); c.width = c.height = 64;
     const g = c.getContext('2d')!, v = g.createRadialGradient(32, 32, 0, 32, 32, 32);
     v.addColorStop(0, 'rgba(255,230,160,1)'); v.addColorStop(0.35, 'rgba(255,170,60,0.45)'); v.addColorStop(1, 'rgba(255,140,40,0)');
@@ -312,7 +321,7 @@ export class Kisten {
       const g = kisteKlein(k.n) ? 0.6 : 1, puls = 0.5 + 0.5 * Math.sin(this.zeit * 2.6 + k.x * 1.7);
       // über dem Deckel (Truhe gewölbt), damit der Deckel das Leuchtbild nicht halb verdeckt; am Tag kräftig genug
       const wache = (k.n & 128) !== 0; // bewacht: groß, kräftig, rotgold – sichtbarer Lohn für den Koloss
-      sp.visible = true; sp.position.set(k.x, k.z + (H + (kisteSorte(k.n) === 2 ? 0.26 : 0.14)) * g + (wache ? 0.25 : 0), -k.y); sp.scale.setScalar((wache ? 2.4 : 1.0) * (1 + 0.35 * puls) * g);
+      sp.visible = true; sp.position.set(k.x, k.z + (HS[kisteSorte(k.n)] + (kisteSorte(k.n) === 2 ? 0.26 : 0.14)) * g + (wache ? 0.25 : 0), -k.y); sp.scale.setScalar((wache ? 2.4 : 1.0) * (1 + 0.35 * puls) * g);
       const m = sp.material as THREE.SpriteMaterial; m.color.setHex(wache ? 0xffb070 : 0xffffff);
       m.opacity = (wache ? 1 : kisteSorte(k.n) === 2 ? 0.95 : 0.7) * (0.5 + 0.5 * puls);
     });
@@ -366,12 +375,12 @@ export class Kisten {
       if (k.offen && t < 1.6) this.laeuft = true;
       // Deckel: zur Hinterkante (z = -T/2, Kastenhöhe) und dort um die Querachse drehen; Spindtür: linke Vorderkante, Hochachse
       if (s === 3) this.md.makeTranslation(-SB / 2, 0, SD / 2).multiply(this.dreh.makeRotationAxis(this.achse, w * 0.95));
-      else this.md.makeTranslation(0, H, -T / 2).multiply(this.dreh.makeRotationAxis(this.quer, w));
+      else this.md.makeTranslation(0, HS[s], -T / 2).multiply(this.dreh.makeRotationAxis(this.quer, w));
       this.deckel[s].setMatrixAt(this.deckel[s].count++, this.md.premultiply(this.m));
       // Lichtschein aus dem Kasten: 1,2 s, warm, nur Waffe/Wertvolles
       if (k.offen && t < 1.2 && (s === 1 || s === 2) && licht < this.schein.length) { // Spind verrät den Inhalt nicht
         const l = this.schein[licht++], a = Math.sin(Math.min(1, t / 1.2) * Math.PI);
-        l.visible = true; l.position.set(k.x, k.z + H * g + 0.15, -k.y); l.scale.setScalar((1.1 + 0.6 * a) * g);
+        l.visible = true; l.position.set(k.x, k.z + HS[s] * g + 0.15, -k.y); l.scale.setScalar((1.1 + 0.6 * a) * g);
         (l.material as THREE.SpriteMaterial).opacity = a * (s === 2 ? 1 : 0.75);
       }
     }
