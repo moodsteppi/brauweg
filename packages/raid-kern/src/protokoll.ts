@@ -50,6 +50,7 @@ export type AnClient =
 /** Versteck: team, haus, barrikade-hp, hp-max, dinge im lager, wert im lager, ausbau-bits */
 export type VersteckZeile = [number, number, number, number, number, number, number];
 
-export interface RundeInfo { tempo: number; kern: number; ausgaenge: Ausgang[]; folge: number[] }
+/** riese (19.12. Abend): Platz des Bosses für die Karte, fehlt = keiner */
+export interface RundeInfo { tempo: number; kern: number; ausgaenge: Ausgang[]; folge: number[]; riese?: [number, number] }
 
 export const BIT = { BODEN: 1, ZIELT: 2, HEILT: 4, LAEDT: 8, TOT: 16, RAUS: 32, FALL: 64, GLEIT: 128 } as const;

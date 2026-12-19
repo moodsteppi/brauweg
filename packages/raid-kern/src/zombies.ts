@@ -21,7 +21,7 @@ const ABSTAND = 0.62;
 /** 12.12. (Robin: „verschiedene Zombies, vielleicht einen sehr viel stärkeren, selteneren, größeren oder einen mit Axt“):
  *  Arten mit eigenen Werten; tempo/groesse sind Faktoren, stossFest 0…1 schluckt Rückstoß, anteil = Wahrscheinlichkeit beim Erscheinen */
 /** 19.12.: wie stark der Anteil je Art mit der Härte wächst (Schlurfer, Läufer, Axt, Koloss, Schreier, Bläher) */
-export const HAERTE_PLUS = [-0.45, 1.0, 1.2, 2.2, 0.3, 0.8, 1.6];
+export const HAERTE_PLUS = [-0.45, 1.0, 1.2, 2.2, 0.3, 0.8, 1.6, 0];
 /** 19.12. Abend: Koloss-Ansturm */
 export const STURM_LAUERN = 0.75, STURM_TEMPO = 7.5, STURM_SCHADEN = 35;
 export interface ZombieArt { name: string; anteil: number; leben: number; tempo: number; schaden: number; weite: number; pause: number; ausholen: number; groesse: number; radius: number; stossFest: number; stoss: number;
@@ -42,7 +42,18 @@ export const ZOMBIE_ARTEN: readonly ZombieArt[] = [
   // Polizist (19.12. Abend, Robin: stärkere Zombies, mit allen Waffen eingerechnet): Schutzweste – Körpertreffer nur 30 %, der Kopf
   // zählt voll (×2). Belohnt Zielen und Jagdgewehr/Revolver, Granate und Molotow wirken voll. Lässt Munition fallen, manchmal eine Dienstwaffe.
   { name: 'polizist', anteil: 0.03, leben: 110, tempo: 0.95, schaden: 14, weite: ANGRIFF_WEITE, pause: ANGRIFF_PAUSE, ausholen: AUSHOLEN, groesse: 1.03, radius: 0.4, stossFest: 0.4, stoss: 0.2, panzer: 0.3 },
+  // Riese (19.12. Abend, Robin: BR-Gefühl, stärkere Zombies): Boss, genau einer je Runde am Bahnhofsplatz, erscheint nie zufällig.
+  // ~3,3 m, Ansturm wie der Koloss, dazu Stampfen (Schockwelle im Umkreis STAMPF_R, angekündigt), unter halbem Leben wütend
+  // (schneller, stampft öfter). Bleibt an der Leine um seinen Platz. Lässt legendäre Beute fallen.
+  { name: 'riese', anteil: 0, leben: 2200, tempo: 0.95, schaden: 40, weite: 2.4, pause: 2.1, ausholen: 1.05, groesse: 1.85, radius: 0.72, stossFest: 0.97, stoss: 2.4 },
 ];
+export const RIESE = 7;
+/** Stampfen: Umkreis, Ankündigung (s), Schaden in der Mitte (außen 40 %), Pause (wütend kürzer); Leine um den Platz */
+export const STAMPF_R = 6, STAMPF_LAUERN = 1.1, STAMPF_SCHADEN = 38, STAMPF_PAUSE = 6.5, STAMPF_PAUSE_WUT = 4, RIESE_LEINE = 38;
+/** Brockenwurf des Riesen (19.12. Abend, Messung mess_riese: rückwärts gehend nahm man gar keinen Schaden): Opfer in 9–30 m Sicht →
+ *  0,9 s ausholen, dann fliegt ein Pflasterbrocken auf die vorausberechnete Stelle (60 % Vorhalt), Einschlag im Umkreis WURF_R */
+export const WURF_AUSHOLEN = 0.9, WURF_R = 2.6, WURF_SCHADEN = 32, WURF_PAUSE = 5.5, WURF_PAUSE_WUT = 3.5, WURF_MIN = 6, WURF_MAX = 30;
+export const wurfFlug = (d: number) => 0.6 + d / 28;
 export const SCHREIER = 4, SCHREI_WEITE = 28;
 export const BLAEHER = 5, PLATZ_R = 5, PLATZ_Z = 170, PLATZ_S = 55;
 export const POLIZIST = 6;
@@ -61,6 +72,12 @@ export interface Zombie {
   brennVon?: number; brandZeit?: number;
   /** 19.12. Abend: Koloss-Ansturm – 1 lauert, 2 rennt, 3 benommen (Wand); Restzeit, Richtung, ab wann wieder, wen schon getroffen */
   sturm?: number; sturmT?: number; sturmW?: number; sturmAb?: number; sturmTraf?: number[];
+  /** 19.12. Abend: Riese – Platz (Leine), Stampf-Ankündigung (Restzeit), ab wann wieder, kehrt gerade heim */
+  heimX?: number; heimY?: number; stampf?: number; stampfAb?: number; heim?: boolean;
+  /** Riese: Ausholen zum Brockenwurf (Restzeit), ab wann wieder */
+  wurf?: number; wurfAb?: number; wurfZiel?: number;
+  /** Riese: zuletzt getroffen (Horde-Uhr) – erholt sich nur, wenn länger niemand schießt */
+  getroffen?: number;
   opfer: number; zielX: number; zielY: number; zuletztGesehen: number;
   denken: number; angriff: number; wachZeit: number; totZeit: number;
 }
@@ -167,16 +184,24 @@ export class Horde {
   platzer: { x: number; y: number; z: number; von: number }[] = [];
   /** 19.12. Abend: gefallene Kolosse (Raum lässt dort Beute fallen) */
   gefallen: { x: number; y: number; z: number; von: number; art: string }[] = [];
+  /** 19.12. Abend: Stampfer des Riesen in diesem Takt (Raum: Ereignis 'stampf') */
+  stampfer: { x: number; y: number; z: number; id: number }[] = [];
+  /** 19.12. Abend: Brocken im Flug (Start, Ziel, Flugzeit, Zeit seit Wurf), dazu neu geworfene und eingeschlagene für die Ereignisse */
+  brocken: { x0: number; y0: number; z0: number; x1: number; y1: number; z1: number; T: number; t: number; von: number }[] = [];
+  geworfen: (typeof this.brocken)[number][] = [];
+  einschlaege: { x: number; y: number; z: number }[] = [];
+  /** geschätzte Geschwindigkeit der Spieler (für den Vorhalt beim Wurf) */
+  private zuge = new Map<number, { x: number; y: number; vx: number; vy: number }>();
 
   verletzen(z: Zombie, schaden: number, vonX: number, vonY: number, von = -1): boolean {
     if (z.zustand === Z.TOT) return false;
-    z.leben -= schaden;
+    z.leben -= schaden; z.getroffen = this.zeit;
     // wer schlägt oder schießt, wird gejagt
     if (von >= 0) { z.opfer = von; z.zuletztGesehen = this.zeit; z.zielX = vonX; z.zielY = vonY; if (z.zustand !== Z.ANGRIFF) z.zustand = Z.JAGEN; z.denken = 0.15; }
     // Rückstoß
     const d = Math.hypot(z.x - vonX, z.y - vonY) || 1, fest = 1 - artVon(z).stossFest;
     z.vx += ((z.x - vonX) / d) * 3 * fest; z.vy += ((z.y - vonY) / d) * 3 * fest;
-    if (z.leben <= 0) { z.zustand = Z.TOT; z.totZeit = this.zeit; if (z.art === BLAEHER) this.platzer.push({ x: z.x, y: z.y, z: z.z, von }); const an = ZOMBIE_ARTEN[z.art ?? 0].name; if (an === 'koloss' || an === 'polizist') this.gefallen.push({ x: z.x, y: z.y, z: z.z, von, art: an }); return true; }
+    if (z.leben <= 0) { z.zustand = Z.TOT; z.totZeit = this.zeit; if (z.art === BLAEHER) this.platzer.push({ x: z.x, y: z.y, z: z.z, von }); const an = ZOMBIE_ARTEN[z.art ?? 0].name; if (an === 'koloss' || an === 'polizist' || an === 'riese') this.gefallen.push({ x: z.x, y: z.y, z: z.z, von, art: an }); return true; }
     return false;
   }
 
@@ -197,6 +222,23 @@ export class Horde {
     this.routenFrei = 3;
     const treffer: Treffer[] = [];
     const lebende = beute.filter((b) => b.lebt);
+    for (const b of lebende) {
+      const v = this.zuge.get(b.id);
+      if (!v) this.zuge.set(b.id, { x: b.x, y: b.y, vx: 0, vy: 0 });
+      else { const k = Math.min(1, dt * 6); v.vx += ((b.x - v.x) / dt - v.vx) * k; v.vy += ((b.y - v.y) / dt - v.vy) * k; v.x = b.x; v.y = b.y; }
+    }
+    // Brocken im Flug: Einschlag → Schaden im Umkreis (nicht durch Wände), Ereignis für Bild und Klang
+    for (const k of this.brocken) {
+      k.t += dt; if (k.t < k.T) continue;
+      this.einschlaege.push({ x: k.x1, y: k.y1, z: k.z1 });
+      for (const q of lebende) {
+        const qd = Math.hypot(q.x - k.x1, q.y - k.y1);
+        if (qd >= WURF_R || Math.abs(q.z - k.z1) > 2.2 || this.welt.strahl(k.x1, k.y1, q.x, q.y, k.z1 + 0.5) < 1) continue;
+        const f = 1 - qd / WURF_R;
+        treffer.push({ opfer: q.id, schaden: Math.round(WURF_SCHADEN * (0.5 + 0.5 * f)), von: k.von, stoss: 0.6 + 1.2 * f, vonX: k.x1, vonY: k.y1 });
+      }
+    }
+    if (this.brocken.length) this.brocken = this.brocken.filter((k) => k.t < k.T);
     // Raster für Abstand untereinander
     this.raster.clear();
     for (const z of this.zombies) {
@@ -221,6 +263,7 @@ export class Horde {
       if (z.denken <= 0) {
         z.denken = 0.25 + this.zufall() * 0.15;
         this.denken(z, lebende);
+        if (z.art === RIESE && z.heimX !== undefined) this.leine(z, lebende);
       }
       const A = artVon(z);
       // Ziel ansteuern
@@ -248,7 +291,7 @@ export class Horde {
       // 19.12. Abend: Koloss-Ansturm (Robin: stärkere Zombies einkalkulieren) – lauert 0,75 s (brüllt, duckt sich, dreht nur langsam
       // nach = Zeit zum Ausweichen), rennt dann 1,3 s geradeaus mit 7,5 m/s. Treffer: 35 + 2,8 m Stoß; Wand: 1 s benommen.
       // Nur mit freier Sicht auf das Opfer in 5–13 m, danach 7 s Pause.
-      if (A.name === 'koloss' && !flieht) {
+      if ((A.name === 'koloss' || A.name === 'riese') && !flieht && !z.stampf && !z.heim) {
         const b = z.opfer >= 0 ? lebende.find((q) => q.id === z.opfer) : undefined;
         if (!z.sturm && b && z.zustand === Z.JAGEN && this.zeit >= (z.sturmAb ?? 0)) {
           const bd = Math.hypot(b.x - z.x, b.y - z.y);
@@ -259,7 +302,9 @@ export class Horde {
           if (b) { let dw = Math.atan2(b.x - z.x, b.y - z.y) - z.blick; dw = Math.atan2(Math.sin(dw), Math.cos(dw)); z.blick += Math.max(-2.5 * zdt, Math.min(2.5 * zdt, dw)); }
           z.sturmT! -= zdt;
           // Laufzeit nach Abstand: 2,5 m über das Ziel hinaus (v1 mit fest 1,3 s blieb bei 12 m Abstand 4 m davor stehen)
-          if (z.sturmT! <= 0) { const bd = b ? Math.hypot(b.x - z.x, b.y - z.y) : 8; z.sturm = 2; z.sturmT = Math.max(0.8, Math.min(2.2, (bd + 2.5) / STURM_TEMPO + 0.25)); z.sturmW = z.blick; z.sturmTraf = []; }
+          // Riese (Messung mess_riese): wer rückwärts weggeht, war beim Aufprall schon 3 m weiter – er rennt 7 m über das Ziel hinaus;
+          // ausweichen geht nur zur Seite (der Warnstreifen zeigt die Richtung)
+          if (z.sturmT! <= 0) { const bd = b ? Math.hypot(b.x - z.x, b.y - z.y) : 8, ri = A.name === 'riese'; z.sturm = 2; z.sturmT = Math.max(0.8, Math.min(ri ? 2.9 : 2.2, (bd + (ri ? 7 : 2.5)) / STURM_TEMPO + 0.25)); z.sturmW = z.blick; z.sturmTraf = []; }
         } else if (z.sturm === 2) {
           z.blick = z.sturmW!; soll = STURM_TEMPO;
           z.sturmT! -= zdt;
@@ -268,6 +313,54 @@ export class Horde {
           soll = 0; z.sturmT! -= zdt;
           if (z.sturmT! <= 0) { z.sturm = 0; z.sturmAb = this.zeit + 7; }
         }
+      }
+      // 19.12. Abend: Riese stampft – Opfer näher als STAMPF_R - 1: 1,1 s Ankündigung (hebt das Bein, Ring am Boden), dann
+      // Schockwelle: Schaden und Stoß nach außen für alle im Umkreis (nicht durch Wände). Unter halbem Leben wütend.
+      if (A.name === 'riese' && !flieht) {
+        const wut = z.leben < A.leben * 0.5;
+        const b = z.opfer >= 0 ? lebende.find((q) => q.id === z.opfer) : undefined;
+        if (!z.stampf && !z.sturm && b && this.zeit >= (z.stampfAb ?? 0) && Math.hypot(b.x - z.x, b.y - z.y) < STAMPF_R - 1 && Math.abs(b.z - z.z) < 1.5) z.stampf = STAMPF_LAUERN;
+        if (z.stampf) {
+          soll = 0; z.stampf -= zdt;
+          if (z.stampf <= 0) {
+            z.stampf = 0; z.stampfAb = this.zeit + (wut ? STAMPF_PAUSE_WUT : STAMPF_PAUSE); z.angriff = Math.max(z.angriff, 0.7);
+            this.stampfer.push({ x: z.x, y: z.y, z: z.z, id: z.id });
+            for (const q of lebende) {
+              const qd = Math.hypot(q.x - z.x, q.y - z.y);
+              if (qd >= STAMPF_R || Math.abs(q.z - z.z) > 2 || this.welt.strahl(z.x, z.y, q.x, q.y, z.z + 0.6) < 1) continue;
+              const k = 1 - qd / STAMPF_R;
+              treffer.push({ opfer: q.id, schaden: Math.round(STAMPF_SCHADEN * (0.4 + 0.6 * k)), von: z.id, stoss: 1 + 2.4 * k, vonX: z.x, vonY: z.y });
+            }
+          }
+        }
+        // Brockenwurf: Opfer in 9–30 m mit freier Sicht, nicht beim Stampfen/Ansturm/Heimweg
+        // Auf dem Heimweg (Leine) wirft er nach dem nächsten Spieler in Reichweite – wer ihn aus der Ferne über die Leine lockt,
+        // bekommt Brocken (Messung: sonst schoss man ihn gefahrlos ab, während er heimging)
+        let wb = b;
+        if (z.heim) { wb = undefined; let wd = WURF_MAX; for (const q of lebende) { const qd = Math.hypot(q.x - z.x, q.y - z.y); if (qd < wd && qd > WURF_MIN && this.welt.strahl(z.x, z.y, q.x, q.y, z.z + 2.4) >= 1) { wd = qd; wb = q; } } }
+        if (!z.wurf && !z.stampf && !z.sturm && wb && this.zeit >= (z.wurfAb ?? 4)) {
+          const bd = Math.hypot(wb.x - z.x, wb.y - z.y);
+          if (bd > WURF_MIN && bd < WURF_MAX && Math.abs(wb.z - z.z) < 4 && this.welt.strahl(z.x, z.y, wb.x, wb.y, z.z + 2.4) >= 1) { z.wurf = WURF_AUSHOLEN; z.wurfZiel = wb.id; }
+        }
+        if (z.wurf) {
+          const b = lebende.find((q) => q.id === z.wurfZiel);
+          soll = 0; z.wurf -= zdt;
+          if (b) { let dw = Math.atan2(b.x - z.x, b.y - z.y) - z.blick; dw = Math.atan2(Math.sin(dw), Math.cos(dw)); z.blick += Math.max(-3 * zdt, Math.min(3 * zdt, dw)); }
+          if (z.wurf <= 0) {
+            z.wurf = 0; z.wurfAb = this.zeit + (wut ? WURF_PAUSE_WUT : WURF_PAUSE);
+            if (b) {
+              const v = this.zuge.get(b.id), d0 = Math.hypot(b.x - z.x, b.y - z.y), T = wurfFlug(d0);
+              let x1 = b.x + (v?.vx ?? 0) * T * 0.6, y1 = b.y + (v?.vy ?? 0) * T * 0.6;
+              // Ziel hinter einer Wand (Vorhalt um die Ecke): auf die Wand kürzen
+              const fr = this.welt.strahl(b.x, b.y, x1, y1, b.z + 0.5); x1 = b.x + (x1 - b.x) * fr; y1 = b.y + (y1 - b.y) * fr;
+              const k = { x0: z.x + Math.sin(z.blick) * 0.6, y0: z.y + Math.cos(z.blick) * 0.6, z0: z.z + 3.2, x1, y1, z1: this.hoehe(x1, y1), T: wurfFlug(Math.hypot(x1 - z.x, y1 - z.y)), t: 0, von: z.id };
+              this.brocken.push(k); this.geworfen.push(k);
+            }
+          }
+        }
+        if (wut && !z.stampf && !z.wurf && z.sturm !== 2) soll *= 1.3;
+        // erholt sich auf seinem Platz, wenn 6 s niemand getroffen hat und keiner in 30 m ist (40 Leben/s)
+        if (!z.heim && this.zeit - (z.getroffen ?? -99) > 6 && !lebende.some((q) => Math.hypot(q.x - z.x, q.y - z.y) < 30)) z.leben = Math.min(A.leben, z.leben + 40 * zdt);
       }
       const geht = d > 0.3 || flieht || z.sturm === 2;
       const tvx = geht ? Math.sin(z.blick) * soll : 0, tvy = geht ? Math.cos(z.blick) * soll : 0;
@@ -311,7 +404,7 @@ export class Horde {
       if (z.opfer >= 0) {
         const b = lebende.find((x) => x.id === z.opfer);
         // 13.12.: nicht durch Wände beißen (Probe umweg.ts: Zombie draußen neben der Tür traf das Opfer 1,5 m drinnen durch die Hauswand)
-        if (b && Math.hypot(b.x - z.x, b.y - z.y) < A.weite && Math.abs(b.z - z.z) < 1.5 && this.welt.strahl(z.x, z.y, b.x, b.y, z.z + 1.0) >= 1) {
+        if (b && !z.stampf && Math.hypot(b.x - z.x, b.y - z.y) < A.weite && Math.abs(b.z - z.z) < 1.5 && this.welt.strahl(z.x, z.y, b.x, b.y, z.z + 1.0) >= 1) {
           if (z.zustand !== Z.ANGRIFF) z.angriff = Math.max(z.angriff, A.ausholen);
           z.zustand = Z.ANGRIFF;
           z.blick = Math.atan2(b.x - z.x, b.y - z.y);
@@ -561,10 +654,24 @@ export class Horde {
   }
 
   /** Zombies im Umkreis für einen Spieler (Sichtbereich) */
-  /** 9. Feld der Zeile: Bits 1 brennt, 2 lauert (Ansturm), 4 rennt (Ansturm), 8 benommen; 0 = Feld fehlt */
+  /** 9. Feld der Zeile: Bits 1 brennt, 2 lauert (Ansturm), 4 rennt (Ansturm), 8 benommen, 16 stampft gleich; 0 = Feld fehlt */
   private merkmale(z: Zombie) {
     if (z.zustand === Z.TOT) return 0;
-    return ((z.brenntBis ?? 0) > this.zeit ? 1 : 0) | (z.sturm === 1 ? 2 : 0) | (z.sturm === 2 ? 4 : 0) | (z.sturm === 3 ? 8 : 0);
+    // 19.12. Abend: 16 = Riese stampft gleich, 4096 = holt zum Wurf aus; Bits 5–11 beim Riesen: Leben in Prozent + 1 (Lebensbalken im Client)
+    const riese = z.art === RIESE ? (Math.max(0, Math.min(100, Math.round((z.leben / ZOMBIE_ARTEN[RIESE].leben) * 100))) + 1) << 5 : 0;
+    return ((z.brenntBis ?? 0) > this.zeit ? 1 : 0) | (z.sturm === 1 ? 2 : 0) | (z.sturm === 2 ? 4 : 0) | (z.sturm === 3 ? 8 : 0) | ((z.stampf ?? 0) > 0 ? 16 : 0) | ((z.wurf ?? 0) > 0 ? 4096 : 0) | riese;
+  }
+
+  /** Riese an der Leine (19.12. Abend): weiter als RIESE_LEINE vom Platz → lässt das Opfer los und geht heim, bis er wieder
+   *  nah am Platz ist; jagt auf dem Heimweg nur, wer ihm näher als 7 m kommt. Ohne Opfer steht er auf seinem Platz. */
+  private leine(z: Zombie, beute: Beute[]) {
+    const h = Math.hypot(z.x - z.heimX!, z.y - z.heimY!);
+    if (h > RIESE_LEINE) z.heim = true;
+    if (z.heim && h < 6) z.heim = false;
+    const b = z.opfer >= 0 ? beute.find((q) => q.id === z.opfer) : undefined;
+    if (z.heim && !(b && Math.hypot(b.x - z.x, b.y - z.y) < 7)) {
+      z.opfer = -1; z.zustand = Z.SUCHEN; z.zielX = z.heimX!; z.zielY = z.heimY!; z.sturm = 0; this.pfade.delete(z.id);
+    } else if (z.opfer < 0 && (z.zustand === Z.DOESEN || z.zustand === Z.SUCHEN)) { z.zielX = z.heimX!; z.zielY = z.heimY!; if (h < 1.5) z.zustand = Z.DOESEN; }
   }
   zeilenUm(x: number, y: number, r = 140): ZombieZeile[] {
     const aus: ZombieZeile[] = [];

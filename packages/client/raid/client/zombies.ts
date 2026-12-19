@@ -7,7 +7,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as skelettKlon } from 'three/addons/utils/SkeletonUtils.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import type { ZombieZeile } from '../../../raid-kern/src/protokoll.ts';
-import { ZOMBIE_ARTEN, SCHREIER, BLAEHER, POLIZIST } from '../../../raid-kern/src/zombies.ts';
+import { ZOMBIE_ARTEN, SCHREIER, BLAEHER, POLIZIST, RIESE, STAMPF_R, STAMPF_LAUERN, WURF_R, WURF_AUSHOLEN } from '../../../raid-kern/src/zombies.ts';
 import { hauptachsen } from './dinge.ts';
 import type { Stand } from './netz.ts';
 
@@ -27,6 +27,8 @@ const ART_BILD: { breite: number; toene: [number, number, number][]; clip: numbe
   { breite: 1.42, toene: [[1.08, 1.22, 0.62]], clip: 0.8 },
   // Polizist (19.12. Abend): kühl-bläulich, dazu Weste mit Schriftzug und Mütze (westeAnziehen)
   { breite: 1.04, toene: [[0.74, 0.82, 1.1]], clip: 0.98 },
+  // Riese (19.12. Abend, Boss): dunkel rotbraun-grau, sehr breit, schwerfällig; glühende Augen und Eisenträger (rieseAusstatten)
+  { breite: 1.28, toene: [[0.58, 0.44, 0.42]], clip: 0.6 },
 ];
 
 const VERZUG = 110;
@@ -56,8 +58,12 @@ interface Untoter {
   merk?: number;
   obj: THREE.Object3D; mixer?: THREE.AnimationMixer; aktionen: Map<Clip, THREE.AnimationAction>; jetzt?: Clip;
   gesehen: number; phase: number; trefferBis?: number; liegen: number; kipp: number;
+  /** Riese: hat glühende Augen bekommen */
+  augen?: boolean;
   /** Polizist: Dienstmütze (fällt beim Tod vom Kopf, 19.12. Abend) */
   muetze?: { o: THREE.Object3D; v?: THREE.Vector3; w?: number; boden?: number };
+  /** Riese: seit wann (ms) die Stampf-Ankündigung / das Ausholen zum Wurf läuft, 0 = keine */
+  stampfSeit?: number; wurfSeit?: number;
   /** Sekunden seit dem letzten Schlag (negativ: holt noch aus), undefined außerhalb des Angriffs */
   seit?: number;
   /** performance.now() des letzten Server-Bisses bzw. des Angriffsbeginns – ohne Biss danach drängelt er statt Luftschläge */
@@ -91,6 +97,35 @@ export class Zombies {
     return Array.from({ length: 4 }, () => { const m = new THREE.Mesh(geo, mat.clone()); m.visible = false; m.renderOrder = 3; return m; });
   })();
   private warnN = 0;
+  /** 19.12. Abend: Riese – roter Ring am Boden während der Stampf-Ankündigung (Radius = Schadenskreis), Schockwellen, Lebensbalken */
+  private stampfRing = (() => {
+    const m = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 64).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0xff2a1a, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+    const f = new THREE.Mesh(new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0xff3010, transparent: true, opacity: 0.12, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+    m.add(f); m.visible = false; m.renderOrder = 3; return m;
+  })();
+  private wellen: { o: THREE.Mesh; t: number }[] = [];
+  /** zuletzt gesehener Riese: Leben in Prozent, Lage (Welt x/y) */
+  boss: { pct: number; x: number; y: number; zeit: number } | null = null;
+  /** Brocken im Flug (19.12. Abend): Pflasterklumpen auf einer Wurfparabel, darunter ein roter Zielkreis am Einschlagort */
+  private flug: { o: THREE.Mesh; ziel: THREE.Mesh; a: THREE.Vector3; b: THREE.Vector3; T: number; t: number }[] = [];
+  private brockenGeo = (() => { const g = new THREE.IcosahedronGeometry(0.42, 0); const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) * (0.85 + Math.sin(i * 7.1) * 0.15), p.getY(i) * 0.75, p.getZ(i) * (0.9 + Math.cos(i * 3.3) * 0.12)); g.computeVertexNormals(); return g; })();
+  private brockenMat = new THREE.MeshStandardMaterial({ color: 0x6f6a62, roughness: 0.95, flatShading: true });
+  brockenWurf(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, T: number) {
+    const o = new THREE.Mesh(this.brockenGeo, this.brockenMat); o.castShadow = true;
+    const ziel = new THREE.Mesh(new THREE.CircleGeometry(WURF_R, 40).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0xff3018, transparent: true, opacity: 0.25, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+    ziel.position.set(x1, z1 + 0.06, -y1); ziel.renderOrder = 3;
+    this.gruppe.add(o, ziel);
+    this.flug.push({ o, ziel, a: new THREE.Vector3(x0, z0, -y0), b: new THREE.Vector3(x1, z1, -y1), T, t: 0 });
+  }
+  /** Schockwelle beim Stampfen: heller Ring läuft bis STAMPF_R + 1 aus, Staubscheibe darunter */
+  stampfWelle(x: number, y: number, z: number) {
+    const o = new THREE.Mesh(new THREE.RingGeometry(0.75, 1, 64).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0xf0d8b0, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide }));
+    o.position.set(x, z + 0.08, -y); o.renderOrder = 3; this.gruppe.add(o); this.wellen.push({ o, t: 0 });
+  }
   /** 19.12. Abend: Koloss setzt zum Ansturm an (haupt: Brüllen) */
   ansturm?: (x: number, y: number) => void;
   private loeschen(u: Untoter) {
@@ -288,6 +323,47 @@ export class Zombies {
     knochen.add(a); u.obj.userData.axt = a;
   }
 
+  /** Riese (19.12. Abend): zwei glühende Augen am Kopf und ein verbogener Eisenträger (Doppel-T, rostig) in der rechten Hand */
+  private rieseAusstatten(u: Untoter, innen: THREE.Object3D) {
+    let kopf: THREE.Object3D | null = null, hand: THREE.Object3D | null = null;
+    innen.traverse((b) => {
+      if (!(b as THREE.Bone).isBone) return;
+      if (/head$/i.test(b.name) && !kopf) kopf = b;
+      if (/right.*hand$|hand.*r$|r.?hand$/i.test(b.name) && !hand) hand = b;
+    });
+    innen.updateMatrixWorld(true);
+    // Lagen in der Ruhepose aus Weltrichtungen bestimmen (Knochen-Achsen des Tripo-Skeletts sind beliebig gedreht):
+    // vorn = +x der Modellgruppe innen, oben = +y; danach in Knochen-Koordinaten umrechnen, damit alles mitläuft
+    const vorn = new THREE.Vector3(1, 0, 0).transformDirection(innen.matrixWorld), oben = new THREE.Vector3(0, 1, 0), seite = new THREE.Vector3().crossVectors(vorn, oben).normalize();
+    const g = innen.getWorldScale(new THREE.Vector3()).y;
+    const aug = new THREE.MeshBasicMaterial({ color: 0xff4a18 });
+    if (kopf) {
+      const k = kopf as THREE.Object3D, kw = k.getWorldPosition(new THREE.Vector3()), ks = k.getWorldScale(new THREE.Vector3()).y;
+      for (const q of [-1, 1]) {
+        const m = new THREE.Mesh(new THREE.SphereGeometry(0.021 * g / ks, 8, 6), aug);
+        const p = kw.clone().addScaledVector(vorn, 0.142 * g).addScaledVector(oben, 0.07 * g).addScaledVector(seite, q * 0.033 * g);
+        m.position.copy(k.worldToLocal(p)); k.add(m);
+      }
+      u.augen = true;
+    }
+    if (hand) {
+      const h = hand as THREE.Object3D, hs = h.getWorldScale(new THREE.Vector3()).y, s = g / hs;
+      const mat = new THREE.MeshStandardMaterial({ color: 0x4a3a32, roughness: 0.85, metalness: 0.55 });
+      const tr = new THREE.Group();
+      // Doppel-T entlang y: zwei Flansche (breit in x, dünn in z) und der Steg dazwischen (dünn in x, tief in z); Griff am oberen Ende
+      const L = 1.15, b = 0.1, st = 0.018, hoch = 0.12;
+      for (const [w, d, z] of [[b, st, hoch / 2], [b, st, -hoch / 2], [st, hoch, 0]] as const) {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w * s, L * s, d * s), mat);
+        m.position.set(0, -L * 0.42 * s, z * s); tr.add(m);
+      }
+      // Weltlage in der Ruhepose: hängt nach unten, leicht nach vorn gekippt, Profil quer zur Laufrichtung
+      const qw = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(seite, oben, vorn.clone().negate()))
+        .premultiply(new THREE.Quaternion().setFromAxisAngle(seite, -0.25));
+      tr.quaternion.copy(h.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(qw));
+      h.add(tr);
+    }
+  }
+
   private toenen(obj: THREE.Object3D, art: number, id: number) {
     const tn = ART_BILD[art]?.toene ?? [[1, 1, 1]];
     const ti = id % tn.length, schl = `${art}:${ti}`;
@@ -357,7 +433,8 @@ export class Zombies {
       aktionen.set(n, a);
     }
     const u: Untoter = { obj, mixer, aktionen, gesehen: 0, phase: Math.random() * 6, liegen: 0, kipp: Math.random() < 0.5 ? 1 : -1, art };
-    if (art === 3) {
+    if (art === RIESE) this.rieseAusstatten(u, innen);
+    if (art === 3 || art === RIESE) {
       let wa: THREE.Object3D | undefined, ne: THREE.Object3D | undefined;
       innen.traverse((b) => { if (b.name === 'Waist') wa = b; if (b.name === 'NeckTwist01') ne = b; });
       if (wa) u.beuge = [wa, ne];
@@ -411,6 +488,23 @@ export class Zombies {
     const jetzt = performance.now();
     const kx = kamera.position.x, kz = kamera.position.z;
     for (const w of this.warnung) w.visible = false; this.warnN = 0;
+    this.stampfRing.visible = false;
+    for (const w of this.wellen) {
+      w.t += dt; const k = Math.min(1, w.t / 0.45);
+      w.o.scale.setScalar(0.5 + (STAMPF_R + 0.5) * (1 - (1 - k) ** 2)); (w.o.material as THREE.MeshBasicMaterial).opacity = 0.85 * (1 - k);
+      if (k >= 1) { this.gruppe.remove(w.o); w.o.geometry.dispose(); (w.o.material as THREE.Material).dispose(); }
+    }
+    this.wellen = this.wellen.filter((w) => w.t < 0.45);
+    for (const f of this.flug) {
+      f.t += dt; const k = Math.min(1, f.t / f.T);
+      // Parabel: Scheitel ~ 1/4 der Wurfweite über der höheren Stelle
+      const scheitel = Math.max(f.a.y, f.b.y) + 2 + f.a.distanceTo(f.b) * 0.22;
+      f.o.position.lerpVectors(f.a, f.b, k); f.o.position.y = (1 - k) * (1 - k) * f.a.y + 2 * (1 - k) * k * (2 * scheitel - (f.a.y + f.b.y) / 2) + k * k * f.b.y;
+      f.o.rotation.set(f.t * 7, f.t * 4, 0);
+      (f.ziel.material as THREE.MeshBasicMaterial).opacity = 0.18 + 0.3 * k + 0.1 * Math.sin(f.t * 30);
+      if (k >= 1) { this.gruppe.remove(f.o, f.ziel); f.ziel.geometry.dispose(); (f.ziel.material as THREE.Material).dispose(); }
+    }
+    this.flug = this.flug.filter((f) => f.t < f.T);
     for (const zb of b.z) {
       let u = this.liste.get(zb[0]);
       const art = zb[7] ?? 0;
@@ -445,6 +539,17 @@ export class Zombies {
       // Ansturm beginnt: Brüllen (einmal je Lauern)
       if ((merk & 2) && !((u.merk ?? 0) & 2)) this.ansturm?.(l(1), l(2));
       u.merk = merk;
+      if (art === RIESE && zb[6] !== 4) this.boss = { pct: Math.max(0, ((merk >> 5) & 127) - 1), x: l(1), y: l(2), zeit: jetzt };
+      // Stampf-Ankündigung: Ring in Schadensgröße, füllt sich bis zum Stampfen (Zeit zum Wegspringen)
+      if (merk & 16) {
+        if (!(u.stampfSeit)) u.stampfSeit = jetzt;
+        const k = Math.min(1, (jetzt - u.stampfSeit) / (STAMPF_LAUERN * 1000));
+        if (!this.stampfRing.parent) this.gruppe.add(this.stampfRing);
+        this.stampfRing.visible = true; this.stampfRing.position.set(l(1), l(3) + 0.07, -l(2)); this.stampfRing.scale.setScalar(STAMPF_R);
+        (this.stampfRing.material as THREE.MeshBasicMaterial).opacity = 0.35 + 0.35 * Math.abs(Math.sin(jetzt / 90));
+        const f = this.stampfRing.children[0] as THREE.Mesh; f.scale.setScalar(Math.max(0.02, k)); (f.material as THREE.MeshBasicMaterial).opacity = 0.1 + 0.18 * k;
+      } else u.stampfSeit = 0;
+      if (!(merk & 4096)) u.wurfSeit = 0;
       if (brennt && u.feuer === undefined && this.feuerAn && this.brennende < 10) { u.feuer = this.feuerAn(u.obj.position); this.brennende++; }
       if (u.feuer !== undefined) {
         if (!brennt) { this.feuerWeg?.(u.feuer); u.feuer = undefined; this.brennende--; }
@@ -467,6 +572,20 @@ export class Zombies {
             w.scale.set(1, 1, 11); (w.material as THREE.MeshBasicMaterial).opacity = 0.28 + 0.22 * Math.sin(jetzt / 70);
           }
         }
+        else if (merk & 16) {
+          // Riese holt zum Stampfen aus: richtet sich auf, lehnt zurück, hebt sich (Bein hoch) – im letzten Fünftel kracht er herunter
+          const k = Math.min(1, (jetzt - (u.stampfSeit || jetzt)) / (STAMPF_LAUERN * 1000));
+          this.spielen(u, 'stehen', 0.4); const hub = k < 0.8 ? k / 0.8 : 1 - (k - 0.8) / 0.2;
+          u.obj.rotation.x = -0.22 * hub; u.obj.position.y += 0.35 * hub; u.obj.rotation.z = 0.08 * hub * u.kipp;
+        }
+        else if (merk & 4096) {
+          // Riese holt zum Wurf aus: Schlag-Clip bis zu den erhobenen Armen ziehen, Oberkörper nach hinten
+          if (!u.wurfSeit) u.wurfSeit = jetzt;
+          const k = Math.min(1, (jetzt - u.wurfSeit) / (WURF_AUSHOLEN * 1000));
+          const sc: Clip = this.vorlage?.clips.has('hacken') ? 'hacken' : 'schlagen'; this.spielen(u, sc, 0);
+          const a = u.aktionen.get(sc); if (a) a.time = 1.0 + k * 0.9;
+          u.obj.rotation.x = -0.18 * k;
+        }
         else if (merk & 4) { this.spielen(u, 'rennen', 1.25 * cf); u.obj.rotation.x = 0.22; }
         else if (merk & 8) { this.spielen(u, 'treffer', 0.5); u.obj.rotation.z = Math.sin(jetzt / 140) * 0.12; }
         else if (zustand === 3) {
@@ -485,7 +604,7 @@ export class Zombies {
           } else {
           // Ausholen länger als 0,6 s (Axt, Koloss): Clip langsamer durch das Ausholen ziehen
           const s = u.seit, ah = Math.min(1, 0.6 / A.ausholen);
-          const hack = (art === 2 || art === 3) && !!this.vorlage?.clips.has('hacken'), T = hack ? HACK_T : SCHLAG_T, sc: Clip = hack ? 'hacken' : 'schlagen';
+          const hack = (art === 2 || art === 3 || art === RIESE) && !!this.vorlage?.clips.has('hacken'), T = hack ? HACK_T : SCHLAG_T, sc: Clip = hack ? 'hacken' : 'schlagen';
           const ct = s < 0 ? T + s * SCHLAG_TEMPO * ah : s < 0.42 ? T + s * SCHLAG_TEMPO : T - (pause - s) * SCHLAG_TEMPO;
           this.spielen(u, sc, 0);
           const a = u.aktionen.get(sc); if (a) a.time = Math.max(0.9, ct);
@@ -495,7 +614,7 @@ export class Zombies {
           }
         }
         else if (tempo > 2.6 * A.tempo) this.spielen(u, 'rennen', 0.72 * cf);
-        else if (tempo > 0.25 && u.art === 3 && this.vorlage?.clips.has('stapfen')) this.spielen(u, 'stapfen', (0.55 + tempo * 0.22) * cf);
+        else if (tempo > 0.25 && (u.art === 3 || u.art === RIESE) && this.vorlage?.clips.has('stapfen')) this.spielen(u, 'stapfen', (0.55 + tempo * 0.22) * cf);
         else if (tempo > 0.25) this.spielen(u, 'gehen', (0.45 + tempo * 0.18) * cf);
         else this.spielen(u, 'stehen', 0.7 * cf);
         u.phase += dt;

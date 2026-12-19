@@ -245,6 +245,8 @@ effekte.aufschlag = (x, y, staerke) => klang.huelse(Math.hypot(x - ich.x, y - ic
 szene.add(effekte.gruppe);
 // 12.12. spät: Explosionen (Modul von Codex, explosion.ts) – Feuerball, Rauch, Trümmer, Lichtblitz; Auslöser: Autos (Server 'bumm')
 const BLAEH_TEILE = [0x7d8a3a, 0x5c6b2a, 0x9aa55a, 0x4a3a2a, 0x6e2a22].map((c) => new THREE.Color(c));
+/** 19.12. Abend: Staub und Pflastersplitter beim Stampfen des Riesen */
+const STAUB_TEILE = [0x9a8f80, 0x7d7468, 0xb4aa98, 0x5e574e].map((c) => new THREE.Color(c));
 const explosionen = new Explosionen();
 if (HANDY) explosionen.dichte = 0.5;
 explosionen.hoehe = (x, z) => weltHoehe(x, -z);
@@ -375,6 +377,33 @@ function fundZeigen(art: Art, stufe: number) {
   fundKarte.style.transition = ''; fundKarte.style.transform = 'translate(-50%,0) scale(1)'; fundKarte.style.opacity = '1';
   clearTimeout(fundKarteAus);
   fundKarteAus = window.setTimeout(() => { fundKarte.style.opacity = '0'; fundKarte.style.transform = 'translate(-50%,8px) scale(.95)'; }, 1800);
+}
+/** 19.12. Abend: Lebensbalken des Riesen wie ein Boss im Battle Royale – oben mittig, sobald er näher als 45 m ist */
+const bossBalken = (() => {
+  const d = document.createElement('div');
+  d.style.cssText = 'position:fixed;left:50%;top:' + (HANDY ? '118px' : '172px') + ';transform:translateX(-50%);width:' + (HANDY ? '62vw' : '420px') + ';opacity:0;' +
+    'pointer-events:none;z-index:29;transition:opacity .4s;font:800 12px/1 system-ui,sans-serif;color:#fff;text-shadow:0 1px 2px #000;text-align:center;letter-spacing:.12em';
+  d.innerHTML = '<div style="margin-bottom:4px">BAHNHOFSRIESE</div><div style="height:12px;border-radius:6px;background:#200a;box-shadow:0 0 0 2px #000a,0 0 12px #f306;overflow:hidden">' +
+    '<div style="height:100%;width:100%;background:linear-gradient(180deg,#ff6a3a,#c81e10);transition:width .25s"></div></div>';
+  document.body.appendChild(d); return d;
+})();
+const bossFuellung = bossBalken.lastElementChild!.firstElementChild as HTMLElement;
+function bossAktualisieren() {
+  const b = zombies.boss, an = !!b && performance.now() - b.zeit < 1500 && Math.hypot(b.x - ich.x, b.y - ich.y) < 45 && meinLeben > 0;
+  bossBalken.style.opacity = an ? '1' : '0';
+  if (an) { bossFuellung.style.width = `${b!.pct}%`; bossFuellung.style.filter = b!.pct < 50 ? 'saturate(1.6) brightness(1.15)' : ''; }
+}
+/** große Meldung mittig (Boss erlegt), 3 s */
+const bossSchild = (() => {
+  const d = document.createElement('div');
+  d.style.cssText = 'position:fixed;left:50%;top:30%;transform:translate(-50%,0) scale(.7);opacity:0;pointer-events:none;z-index:31;transition:transform .3s cubic-bezier(.2,1.6,.4,1),opacity .3s;' +
+    'font:900 26px/1.2 system-ui,sans-serif;color:#ffb02e;text-shadow:0 2px 4px #000,0 0 18px #ffb02e88;text-align:center;white-space:nowrap';
+  document.body.appendChild(d); return d;
+})();
+let bossSchildAus = 0;
+function bossMeldung(text: string) {
+  bossSchild.textContent = text; bossSchild.style.opacity = '1'; bossSchild.style.transform = 'translate(-50%,0) scale(1)';
+  clearTimeout(bossSchildAus); bossSchildAus = window.setTimeout(() => { bossSchild.style.opacity = '0'; bossSchild.style.transform = 'translate(-50%,0) scale(.9)'; }, 3200);
 }
 function invZeigen(i: InventarSicht) {
   const alt = inv;
@@ -528,6 +557,39 @@ function ereignis(e: (string | number)[]) {
       break;
     }
     case 'kolossBeute': { dinge.beuteZeigen(e[1] as number, e[2] as number, e[3] as number, e[4] as number); klang.fund(e[4] as number, Math.hypot((e[1] as number) - ich.x, (e[2] as number) - ich.y), pan(e[1] as number, e[2] as number)); break; }
+    case 'stampf': {
+      // 19.12. Abend: Riese stampft – Schockwelle am Boden, Staub, Erdstoß; Kamera wackelt bis 30 m
+      const [, x, y, z] = e as [string, number, number, number];
+      zombies.stampfWelle(x, y, z);
+      explosionen.staubstoss(new THREE.Vector3(x, z + 0.2, -y), STAUB_TEILE);
+      const d = Math.hypot(x - ich.x, y - ich.y);
+      klang.stampf(d, pan(x, y));
+      if (d < 30) stoss(Math.min(0.9, 1.1 * (1 - d / 30)), d < 7 ? 0.05 : 0.02);
+      break;
+    }
+    case 'brocken': {
+      const [, x0, y0, z0, x1, y1, z1, T] = e as [string, number, number, number, number, number, number, number];
+      zombies.brockenWurf(x0, y0, z0, x1, y1, z1, T);
+      klang.wurf(Math.hypot(x0 - ich.x, y0 - ich.y), pan(x0, y0));
+      break;
+    }
+    case 'einschlag': {
+      const [, x, y, z] = e as [string, number, number, number];
+      explosionen.staubstoss(new THREE.Vector3(x, z + 0.2, -y), STAUB_TEILE);
+      const d = Math.hypot(x - ich.x, y - ich.y);
+      klang.bumm(d * 1.3, pan(x, y));
+      if (d < 18) stoss(Math.min(0.6, 0.8 * (1 - d / 18)), d < 4 ? 0.04 : 0.015);
+      break;
+    }
+    case 'riesefaellt': {
+      const [, x, y, von] = e as [string, number, number, number];
+      klang.rieseFaellt(Math.hypot(x - ich.x, y - ich.y), pan(x, y));
+      bossBalken.style.opacity = '0';
+      if (rundebild) rundebild.rieseLebt = false;
+      const wer = von === ichId ? 'Du hast' : von >= 0 ? `${sitzung.steckbriefe.get(von)?.name ?? 'Jemand'} hat` : 'Jemand hat';
+      bossMeldung(`${wer} den Bahnhofsriesen erlegt!`);
+      break;
+    }
     case 'platzt': {
       // Bläher platzt (13.12.): kleine faulige Gaswolke (gelbgrün, kein Funkenflug) mit Fetzen, Knall gedämpfter als beim Auto
       const [, x, y, z] = e as [string, number, number, number];
@@ -1091,6 +1153,7 @@ function bild(dt: number) {
   kachelZeit -= dt;
   if (kachelZeit <= 0) { stadt.aktualisieren(kamera.position.x, -kamera.position.z); stadt.schilderLicht(); baumbild.aktualisieren(kamera.position.x, -kamera.position.z); rasen.aktualisieren(kamera.position.x, -kamera.position.z); raeder.aktualisieren(kamera.position.x, -kamera.position.z); kachelZeit = 0.25; ortAnzeige.textContent = namen.bei(ich.x, ich.y); }
   kamera.updateMatrixWorld(); andere.schilderOrdnen(kamera, innerHeight, dt);
+  bossAktualisieren();
   // solange die Fassaden-Programme im Hintergrund übersetzt werden, nicht zeichnen – der erste Zeichenaufruf würde sonst darauf warten
   leereAusblenden(dt);
   if (!shaderFertig && !params.has('aufnahme') && !ladeFertig) { /* Ladebildschirm deckt ab */ }
