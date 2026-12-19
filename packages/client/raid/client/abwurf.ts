@@ -71,7 +71,14 @@ export class Abwurf {
       m.scene.position.set(-c.x, -c.y, -c.z); m.scene.rotation.set(0, 0, 0);
       const innen = new THREE.Group(); innen.add(m.scene); innen.scale.setScalar(k); innen.rotation.y = FLUG_NASE;
       m.scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = false; });
-      huelle.add(innen); this.flugzeug = huelle;
+      huelle.add(innen);
+      // drehende Propellerscheiben (Lage aus den Modellpunkten gemessen, daten/tripo_flugzeug_1912/punkte.json: Nase −z,
+      // Propeller außen x ±6,25 / z −6,1, innen x ±3,75 / z −6,8, Höhe y −1,7) – das Modell selbst ist ein Stück
+      const scheibe = propellerScheibe();
+      for (const [px, pz] of [[-6.25, -6.25], [-3.75, -6.95], [3.75, -6.95], [6.25, -6.25]]) {
+        const s = new THREE.Mesh(scheibe.geo, scheibe.mat); s.name = 'propeller'; s.position.set(px, -1.7, pz); s.rotation.z = px; huelle.add(s);
+      }
+      this.flugzeug = huelle;
     }).catch(() => { /* ohne Flugzeug: Truhe fällt einfach vom Himmel */ });
     this.puffMat = new THREE.SpriteMaterial({ map: wolkenBild(), color: 0xe8503a, transparent: true, depthWrite: false, opacity: 0.6 });
   }
@@ -166,6 +173,7 @@ export class Abwurf {
       const s = -0.8 * FLUG_TEMPO + fl.t * FLUG_TEMPO;
       fl.obj.position.set(fl.x + fl.dx * s, fl.z + Math.sin(fl.t * 0.9) * 0.6, -(fl.y + fl.dy * s));
       fl.obj.rotation.z = Math.sin(fl.t * 0.7) * 0.04;
+      for (const c of fl.obj.children) if (c.name === 'propeller') c.rotation.z -= dt * 21;
       if (fl.t > 16) { this.gruppe.remove(fl.obj); this.fluege.splice(i, 1); }
     }
     // Rauchzeichen: alle 0,16 s ein Puff, bis die Truhe offen ist (oder 120 s)
@@ -198,3 +206,19 @@ export class Abwurf {
     }
   }
 }
+
+/** Propellerscheibe: drei weich auslaufende dunkle Blattschlieren auf durchsichtigem Grund (Canvas), dreht im Bild schnell */
+function propellerScheibe() {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d')!;
+  for (let b = 0; b < 3; b++) for (let k = 0; k < 14; k++) {
+    const w = (b / 3) * Math.PI * 2 + k * 0.05;
+    g.strokeStyle = `rgba(30,32,34,${0.32 * (1 - k / 14)})`; g.lineWidth = 7;
+    g.beginPath(); g.moveTo(64 + Math.cos(w) * 8, 64 + Math.sin(w) * 8); g.lineTo(64 + Math.cos(w) * 62, 64 + Math.sin(w) * 62); g.stroke();
+  }
+  const r = g.createRadialGradient(64, 64, 4, 64, 64, 64); r.addColorStop(0, 'rgba(40,40,40,0.25)'); r.addColorStop(0.9, 'rgba(40,40,40,0.08)'); r.addColorStop(1, 'rgba(40,40,40,0)');
+  g.fillStyle = r; g.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  return { geo: new THREE.CircleGeometry(1.45, 24), mat: new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: true }) };
+}
+
