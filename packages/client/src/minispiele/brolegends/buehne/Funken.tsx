@@ -8,10 +8,11 @@
 
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { Color, DynamicDrawUsage, type Group, InstancedBufferAttribute, InstancedBufferGeometry, type InstancedMesh, type Mesh, type MeshBasicMaterial, Object3D, PlaneGeometry, ShaderMaterial } from 'three';
+import { AdditiveBlending, Color, DynamicDrawUsage, type Group, InstancedBufferAttribute, InstancedBufferGeometry, type InstancedMesh, type Mesh, type MeshBasicMaterial, NormalBlending, Object3D, PlaneGeometry, ShaderMaterial } from 'three';
 
 import { type Welt, einheit } from '../kern/welt';
 import { BLITZE_MAX, TEILCHENARTEN, TEILCHEN_MAX, type Teilchenart, ZEICHEN_MAX, blitze, bodenzeichen, funkenSchritt, leereFunken, vorrat } from './vorrat';
+import { BOGEN } from './effektbilder';
 import { zauberbild } from './zauberbilder';
 
 type WeltRef = React.RefObject<Welt>;
@@ -20,10 +21,13 @@ const SCHATTIERER_ECKE = /* glsl */ `
   attribute vec3 aOrt;
   attribute vec4 aForm;
   attribute vec3 aFarbe;
+  uniform float teile;
   varying vec2 vUv;
   varying vec4 vFarbe;
   void main() {
-    vUv = uv;
+    // Ein Bogen aus teile × teile Feldern, zeilenweise von links oben; aForm.w ist die Nummer des Felds. Ein
+    // einzelnes Bild ist ein Bogen mit einem Feld.
+    vUv = (vec2(mod(aForm.w, teile), teile - 1.0 - floor(aForm.w / teile)) + uv) / teile;
     vFarbe = vec4(aFarbe, aForm.z);
     float c = cos(aForm.y);
     float s = sin(aForm.y);
@@ -76,7 +80,16 @@ function Wolke({ art }: { art: Teilchenart }): React.JSX.Element {
     geo.setAttribute('aForm', form);
     geo.setAttribute('aFarbe', farbe);
     geo.instanceCount = 0;
-    const mat = new ShaderMaterial({ uniforms: { bild: { value: zauberbild(art) } }, vertexShader: SCHATTIERER_ECKE, fragmentShader: SCHATTIERER_FLAECHE, transparent: true, depthWrite: false });
+    // Die gemalten Funken liegen als Bogen vor und leuchten: additiv gemischt, die Farbe steckt im Bild.
+    const gemalt = art === 'gemalt';
+    const mat = new ShaderMaterial({
+      uniforms: { bild: { value: zauberbild(art) }, teile: { value: gemalt ? BOGEN.funken.teile : 1 } },
+      vertexShader: SCHATTIERER_ECKE,
+      fragmentShader: SCHATTIERER_FLAECHE,
+      transparent: true,
+      depthWrite: false,
+      blending: gemalt ? AdditiveBlending : NormalBlending,
+    });
     return { geo, mat, ort, form, farbe };
   }, [art, max]);
   useEffect(
@@ -102,6 +115,7 @@ function Wolke({ art }: { art: Teilchenart }): React.JSX.Element {
       f[i * 4 + 1] = t.dreh;
       // Kurz einblenden, lange ausblenden.
       f[i * 4 + 2] = t.deck * Math.min(1, k / 0.08, (1 - k) / 0.5);
+      f[i * 4 + 3] = t.feld;
       const a = anteile(t.f0);
       if (t.f1 === t.f0) {
         c[i * 3] = a[0];

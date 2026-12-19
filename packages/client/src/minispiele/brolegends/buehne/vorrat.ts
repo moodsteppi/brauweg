@@ -11,9 +11,9 @@
 import type { Zauberbild } from './zauberbilder';
 
 /** Die Teilchenarten: je Art ein Bild und ein Zeichendurchgang. */
-export const TEILCHENARTEN = ['weich', 'flocke', 'stern', 'rauch', 'flamme', 'splitter', 'tropfen', 'note'] as const satisfies readonly Zauberbild[];
+export const TEILCHENARTEN = ['weich', 'flocke', 'stern', 'rauch', 'flamme', 'splitter', 'tropfen', 'note', 'gemalt'] as const satisfies readonly Zauberbild[];
 export type Teilchenart = (typeof TEILCHENARTEN)[number];
-export const TEILCHEN_MAX: Record<Teilchenart, number> = { weich: 420, flocke: 260, stern: 160, rauch: 200, flamme: 160, splitter: 160, tropfen: 120, note: 40 };
+export const TEILCHEN_MAX: Record<Teilchenart, number> = { weich: 420, flocke: 260, stern: 160, rauch: 200, flamme: 160, splitter: 160, tropfen: 120, note: 40, gemalt: 160 };
 
 export interface Teilchen {
   x: number;
@@ -44,11 +44,17 @@ export interface Teilchen {
   kreis: number;
   /** Bleibt am Boden liegen, statt hindurchzufallen. */
   boden: boolean;
+  /**
+   * Nur für die Art `gemalt`: welches Feld des Bogens `funken` das Teilchen zeigt (`funke('flamme')` in
+   * buehne/effektbilder.ts). Diese Teilchen leuchten (additiv gemischt) und bringen ihre Farbe mit — `f0` weiß
+   * lassen oder nur leicht tönen.
+   */
+  feld: number;
 }
 
-const STANDARD: Teilchen = { x: 0, y: 1, z: 0, vx: 0, vy: 0, vz: 0, fall: 0, bremse: 0, alter: 0, leben: 0.6, g0: 0.4, g1: 0.1, dreh: 0, drehV: 0, f0: 0xffffff, f1: -1, deck: 1, cx: 0, cz: 0, kreis: 0, boden: false };
+const STANDARD: Teilchen = { x: 0, y: 1, z: 0, vx: 0, vy: 0, vz: 0, fall: 0, bremse: 0, alter: 0, leben: 0.6, g0: 0.4, g1: 0.1, dreh: 0, drehV: 0, f0: 0xffffff, f1: -1, deck: 1, cx: 0, cz: 0, kreis: 0, feld: 0, boden: false };
 
-export const vorrat: Record<Teilchenart, Teilchen[]> = { weich: [], flocke: [], stern: [], rauch: [], flamme: [], splitter: [], tropfen: [], note: [] };
+export const vorrat: Record<Teilchenart, Teilchen[]> = { weich: [], flocke: [], stern: [], rauch: [], flamme: [], splitter: [], tropfen: [], note: [], gemalt: [] };
 
 /** Ein Teilchen in die Welt setzen. Ist der Vorrat voll, fällt das älteste weg. */
 export function teilchen(art: Teilchenart, t: Partial<Teilchen>): void {

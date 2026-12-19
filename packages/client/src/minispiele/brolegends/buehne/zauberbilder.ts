@@ -10,6 +10,9 @@
 
 import { CanvasTexture, SRGBColorSpace } from 'three';
 
+import { effektUrl } from '../bilder';
+import { feld } from './effektbilder';
+
 export type Zauberbild =
   | 'weich'
   | 'flocke'
@@ -28,7 +31,17 @@ export type Zauberbild =
   | 'hieb'
   | 'risse'
   | 'strudel'
-  | 'kronenkreis';
+  | 'kronenkreis'
+  | Siegelbild
+  | 'gemalt';
+
+/**
+ * Die gemalten Runensiegel (19.12.2026, Bogen `siegel` der Effektbilder): eins je Element, eins für Beschwörungen
+ * und ein Stern. Anders als die gezeichneten Bilder bringen sie ihre Farbe mit — beim Zeichnen weiß lassen.
+ */
+export type Siegelbild = 'siegel-eis' | 'siegel-feuer' | 'siegel-blitz' | 'siegel-tier' | 'siegel-erde' | 'siegel-dunkel' | 'siegel-beschwoerung' | 'siegel-stern';
+/** Was hier auf die Leinwand gezeichnet wird; der Rest kommt aus den Effektbildern. */
+type Gezeichnet = Exclude<Zauberbild, Siegelbild | 'gemalt'>;
 
 type Maler = (c: CanvasRenderingContext2D, s: number) => void;
 
@@ -91,7 +104,7 @@ function zacken(c: CanvasRenderingContext2D, z: () => number, winkel: number, la
   }
 }
 
-const MALER: Record<Zauberbild, Maler> = {
+const MALER: Record<Gezeichnet, Maler> = {
   weich: (c, s) => {
     const g = c.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
     g.addColorStop(0, 'rgba(255,255,255,1)');
@@ -448,21 +461,63 @@ const MALER: Record<Zauberbild, Maler> = {
   },
 };
 
-const GROESSE: Partial<Record<Zauberbild, number>> = { weich: 64, stern: 64, flocke: 96, splitter: 96, tropfen: 64, flamme: 96, rauch: 128, note: 96 };
+const GROESSE: Partial<Record<Zauberbild, number>> = { weich: 64, stern: 64, flocke: 96, splitter: 96, tropfen: 64, flamme: 96, rauch: 128, note: 96, gemalt: 1024 };
 const lager = new Map<Zauberbild, CanvasTexture>();
 
-/** Das Bild als Textur; beim ersten Mal gemalt, danach aus dem Lager. */
+/** Schwarz bis zu dieser Helligkeit (0–255) gilt als Grund: Die Bögen sind nicht überall ganz schwarz. */
+const GRUND = 20;
+
+/**
+ * Ein Effektbild auf die Leinwand holen, sobald es geladen ist: den ganzen Bogen oder eins seiner Felder. Die
+ * Bögen `funken` und `siegel` sind auf Schwarz gemalt; hier wird die Helligkeit zur Deckkraft und die Farbe auf
+ * volle Helligkeit gezogen, damit das Bild auf dem hellen Eis nicht grau steht. Bis das Bild da ist, bleibt die
+ * Leinwand leer — das Teilchen oder Zeichen ist so lange unsichtbar.
+ */
+function ladeGemalt(t: CanvasTexture, leinwand: HTMLCanvasElement, bogen: 'funken' | 'siegel', name: string | null): void {
+  const url = effektUrl(bogen);
+  if (!url || typeof Image === 'undefined') return;
+  const bild = new Image();
+  bild.onload = () => {
+    const c = leinwand.getContext('2d', { willReadFrequently: true });
+    if (!c) return;
+    const s = leinwand.width;
+    const f = name ? feld(bogen, name) : null;
+    if (f) c.drawImage(bild, f.u * bild.width, (1 - f.v - f.kante) * bild.height, f.kante * bild.width, f.kante * bild.height, 0, 0, s, s);
+    else c.drawImage(bild, 0, 0, s, s);
+    const daten = c.getImageData(0, 0, s, s);
+    const p = daten.data;
+    for (let i = 0; i < p.length; i += 4) {
+      const hell = Math.max(p[i]!, p[i + 1]!, p[i + 2]!);
+      if (hell > GRUND) {
+        const k = 255 / hell;
+        p[i] = p[i]! * k;
+        p[i + 1] = p[i + 1]! * k;
+        p[i + 2] = p[i + 2]! * k;
+      }
+      p[i + 3] = Math.max(0, ((hell - GRUND) * 255) / (255 - GRUND));
+    }
+    c.putImageData(daten, 0, 0);
+    t.needsUpdate = true;
+  };
+  bild.src = url;
+}
+
+/** Das Bild als Textur; beim ersten Mal gemalt (oder aus den Effektbildern geholt), danach aus dem Lager. */
 export function zauberbild(name: Zauberbild): CanvasTexture {
   let t = lager.get(name);
   if (t) return t;
-  const s = GROESSE[name] ?? 256;
+  const gemalt = name === 'gemalt' ? (['funken', null] as const) : name.startsWith('siegel-') ? (['siegel', name.slice(7)] as const) : null;
+  const s = GROESSE[name] ?? (gemalt ? 512 : 256);
   const leinwand = document.createElement('canvas');
   leinwand.width = s;
   leinwand.height = s;
-  const c = leinwand.getContext('2d');
-  if (c) MALER[name](c, s);
+  if (!gemalt) {
+    const c = leinwand.getContext('2d');
+    if (c) MALER[name as Gezeichnet](c, s);
+  }
   t = new CanvasTexture(leinwand);
   t.colorSpace = SRGBColorSpace;
   lager.set(name, t);
+  if (gemalt) ladeGemalt(t, leinwand, gemalt[0], gemalt[1]);
   return t;
 }
