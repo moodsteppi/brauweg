@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { ARTEN, kisteDrehung, kisteHoehe, kisteKlein, kisteSorte, type DingZeile } from '../../../raid-kern/src/kampf.ts';
+import { ARTEN, kisteAbwurf, kisteDrehung, kisteHoehe, kisteKlein, kisteSorte, type DingZeile } from '../../../raid-kern/src/kampf.ts';
 
 const NR_ZU = ARTEN.indexOf('kiste'), NR_OFFEN = ARTEN.indexOf('kiste_offen');
 export const istKiste = (artNr: number) => artNr === NR_ZU || artNr === NR_OFFEN;
@@ -234,6 +234,16 @@ export class Kisten {
   naechsteGlimmend(): { x: number; y: number; wache: boolean } | null { const k = this.glimmZiele.find((k) => !k.offen); return k ? { x: k.x, y: k.y, wache: (k.n & 128) !== 0 } : null; }
   /** 19.12. Abend: geschlossene, von einem Koloss bewachte Truhen (Karte) – nur nach Änderungen neu gesucht */
   private bewachtListe: { x: number; y: number }[] = []; private bewachtAlt = -1; private stand = 0;
+  /** 19.12. Nacht: Teile der Truhe (Sorte 2) für den Versorgungsabwurf am Fallschirm */
+  truheTeile() { return { kasten: this.kaesten[2].geometry, deckel: this.deckel[2].geometry, mat: this.kaesten[2].material, hoehe: HS[2], tiefe: T }; }
+  /** geschlossene Abwurf-Truhen (für die Karte) */
+  abwuerfe(): { x: number; y: number }[] {
+    if (this.abwurfAlt !== this.stand) { this.abwurfAlt = this.stand; this.abwurfListe = [...this.liste.values()].filter((k) => kisteAbwurf(k.n) && !k.offen).map((k) => ({ x: k.x, y: k.y })); }
+    return this.abwurfListe;
+  }
+  private abwurfAlt = -1; private abwurfListe: { x: number; y: number }[] = [];
+  /** ist bei (x, y) eine Kiste offen? (Rauchzeichen aus) */
+  offenBei(x: number, y: number) { for (const k of this.liste.values()) if (k.offen && Math.abs(k.x - x) < 0.5 && Math.abs(k.y - y) < 0.5) return true; return false; }
   bewacht(): { x: number; y: number }[] {
     if (this.bewachtAlt !== this.stand) { this.bewachtAlt = this.stand; this.bewachtListe = [...this.liste.values()].filter((k) => (k.n & 128) && !k.offen).map((k) => ({ x: k.x, y: k.y })); }
     return this.bewachtListe;

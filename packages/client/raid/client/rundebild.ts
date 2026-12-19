@@ -152,6 +152,7 @@ export class Rundebild {
         this.faehrteZeit = 12;
         return e[1] === this.meinTeam ? 'Ihr führt – alle sehen euch kurz auf der Karte!' : `Fährte: das führende Team (${e[3]} Punkte) ist auf der Karte`;
       }
+      case 'abwurf': this.banner('Versorgungsabwurf', 'Eine Truhe schwebt herab – auf der Karte markiert. Die Landung lockt Zombies an.'); return null;
       case 'koffer': this.kofferKlang?.('da'); this.banner('Impfstoff-Koffer', 'Irgendwo nahe der Mitte. Wer ihn trägt, ist für alle sichtbar.'); return null;
       case 'raus': return e[1] === ichId ? null : `${namen(e[1] as number)} ist raus (${e[2]} Punkte)`;
       case 'ende': this.ende(JSON.parse(e[1] as string), ichId); return null;
@@ -278,6 +279,9 @@ export class Rundebild {
 
   /** 19.12. Abend: geschlossene bewachte Truhen (haupt setzt sie aus kisten.bewacht()) */
   bewacht: { x: number; y: number }[] = [];
+  /** 19.12. Nacht: Versorgungsabwürfe – fallend (Fallschirm) oder gelandet und noch zu */
+  abwuerfe: { x: number; y: number; faellt: boolean }[] = [];
+  private abwurfPuls = 0;
   /** 19.12. Abend: false, sobald der Riese gefallen ist (haupt: Ereignis riesefaellt) */
   rieseLebt = true;
   private karteMalen(ix: number, iy: number, gier: number, team: { x: number; y: number }[]) {
@@ -336,6 +340,22 @@ export class Rundebild {
       c.quadraticCurveTo(x, y - 5.5 * s, x + 4.5 * s, y - 1 * s); c.lineTo(x + 4.5 * s, y + 3 * s); c.closePath(); c.fill(); c.stroke();
       c.beginPath(); c.moveTo(x - 4.5 * s, y - 0.6 * s); c.lineTo(x + 4.5 * s, y - 0.6 * s); c.stroke();
       c.fillStyle = '#2a1a00'; c.fillRect(x - 0.9 * s, y - 1.2 * s, 1.8 * s, 2.2 * s);
+    }
+    // 19.12. Nacht: Versorgungsabwurf – roter Ring pulst, darin Fallschirm (fallend) bzw. Truhe (gelandet); immer, auch fern
+    this.abwurfPuls += 0.05;
+    for (const a of this.abwuerfe) {
+      const s = this.gross ? 1.5 : 1, x = X(a.x), y = Y(a.y), p = 0.5 + 0.5 * Math.sin(this.abwurfPuls * 3);
+      c.strokeStyle = `rgba(255,70,50,${0.45 + 0.5 * p})`; c.lineWidth = 2; c.beginPath(); c.arc(x, y, (7 + p * 3) * s, 0, 7); c.stroke();
+      c.fillStyle = '#ff4a32'; c.strokeStyle = '#000'; c.lineWidth = 1;
+      if (a.faellt) {
+        c.beginPath(); c.arc(x, y - 1 * s, 4.5 * s, Math.PI, 0); c.closePath(); c.fill(); c.stroke();
+        c.beginPath(); c.moveTo(x - 4 * s, y - 1 * s); c.lineTo(x - 1 * s, y + 3 * s); c.moveTo(x + 4 * s, y - 1 * s); c.lineTo(x + 1 * s, y + 3 * s); c.stroke();
+        c.fillStyle = '#c98a3a'; c.fillRect(x - 1.6 * s, y + 2.4 * s, 3.2 * s, 2.4 * s);
+      } else {
+        c.fillRect(x - 4 * s, y - 2 * s, 8 * s, 5 * s); c.strokeRect(x - 4 * s, y - 2 * s, 8 * s, 5 * s);
+        c.fillStyle = '#fff'; c.fillRect(x - 0.8 * s, y - 2 * s, 1.6 * s, 5 * s);
+      }
+      if (this.gross) { c.fillStyle = '#ffb0a0'; c.fillText('Abwurf', x, y - 11 * s); }
     }
     // 19.12. Abend: Riese (Boss) – roter Totenkopf auf seinem Platz, bis er fällt
     if (this.info.riese && this.rieseLebt) {

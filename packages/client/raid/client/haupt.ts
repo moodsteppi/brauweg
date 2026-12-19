@@ -32,6 +32,7 @@ import { Stimmung } from './stimmung.ts';
 import { feuertonnenSetzen } from './feuerstellen.ts';
 import { treppenBauen, treppenNaehe } from './treppen.ts';
 import { Kisten, KISTEN_HELL } from './kisten.ts';
+import { Abwurf } from './abwurf.ts';
 import { Raeder } from './raeder.ts';
 import { KAT } from '../../../raid-kern/src/haeuser.ts';
 import { Eingabe as EingabeGeraet, type Steuerung } from './eingabe.ts';
@@ -240,6 +241,13 @@ dinge.kistenOffen = kisten.neuOffen;
 dinge.decke = (x, y, z) => { const h = haeuser.bei(x, y); return h >= 0 && z < haeuser.boden[h] + haeuser.hoehe[h] ? haeuser.boden[h] + haeuser.hoehe[h] : Infinity; };
 szene.add(kisten.gruppe);
 kisten.setzen(sitzung.dinge);
+// 19.12. Nacht: Versorgungsabwurf am Fallschirm
+const abwurf = new Abwurf();
+abwurf.truhe = () => kisten.truheTeile();
+abwurf.offenBei = (x, y) => kisten.offenBei(x, y);
+abwurf.landeKlang = (x, y) => klang.abwurfLandet(Math.hypot(x - ich.x, y - ich.y));
+abwurf.staub = (x, y, z) => { for (let i = 0; i < 3; i++) effekte.treffer(x + (i - 1) * 0.5, y, z, 0x9a8a6c, 30); };
+szene.add(abwurf.gruppe);
 const effekte = new Effekte();
 effekte.hoehe = (x, y) => weltHoehe(x, y);
 effekte.aufschlag = (x, y, staerke) => klang.huelse(Math.hypot(x - ich.x, y - ich.y), pan(x, y), staerke);
@@ -697,6 +705,11 @@ function ereignis(e: (string | number)[]) {
     // Rundenende: Tot-/Gerettet-Schild weg, sonst liegen „Erwischt!“ und „Runde vorbei“ übereinander (allein gegen Bots)
     case 'ende': totSchild.style.display = 'none'; rundebild?.ereignis(e, ichId, (id) => sitzung.steckbriefe.get(id)?.name ?? '?'); break;
     case 'phase': case 'koffer': rundebild?.ereignis(e, ichId, (id) => sitzung.steckbriefe.get(id)?.name ?? '?'); break;
+    case 'abwurf':
+      abwurf.start(e[1] as number, e[2] as number, e[3] as number, e[4] as number, e[5] as number);
+      klang.abwurfAn();
+      rundebild?.ereignis(e, ichId, (id) => sitzung.steckbriefe.get(id)?.name ?? '?');
+      break;
   }
 }
 const lebenBalken = document.getElementById('leben-wert')!, rot = document.getElementById('rot')!, totSchild = document.getElementById('tot')!;
@@ -853,7 +866,7 @@ function kameraFreiAnwenden() {
 const fern: { absicht: Partial<Eingabe_> | null } = { absicht: null };
 Object.assign(window, {
   spiel: {
-    ich, blick, stadt, kamera, szene, THREE, welt, figur, sitzung, andere, zombies, haeuser, moebel, autos, lochAnWand, explosionen, stimmung, feuertonnen, klang,
+    ich, blick, stadt, kamera, szene, abwurf, THREE, welt, figur, sitzung, andere, zombies, haeuser, moebel, autos, lochAnWand, explosionen, stimmung, feuertonnen, klang,
     horde: (n: number, rMin?: number, rMax?: number) => sitzung instanceof OfflineSitzung ? sitzung.raum.horde.herholen(ich.x, ich.y, n, rMin, rMax) : 0,
     setzen: (x: number, y: number, gier?: number, neig?: number) => {
       ich.x = x; ich.y = y; ich.z = weltHoehe(x, y); ich.vx = ich.vy = 0;
@@ -1109,7 +1122,8 @@ function bild(dt: number) {
   andere.zeichnen(dt, { x: kamera.position.x, y: -kamera.position.z });
   zombies.zeichnen(animDt, kamera);
   kisten.zeichnen(dt, ich.x, ich.y);
-  if (rundebild) rundebild.bewacht = kisten.bewacht();
+  if (rundebild) { rundebild.bewacht = kisten.bewacht(); rundebild.abwuerfe = [...abwurf.punkte(), ...kisten.abwuerfe().map((p) => ({ ...p, faellt: false }))]; }
+  abwurf.zeichnen(dt);
   // 19.12. Abend: geschlossene Waffenkiste in der Nähe glitzert hörbar (alle 1,3 s, bis 14 m)
   glitzerUhr -= dt;
   if (glitzerUhr <= 0) {

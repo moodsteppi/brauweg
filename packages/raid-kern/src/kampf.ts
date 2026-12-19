@@ -342,6 +342,11 @@ export function beuteVerteilen(orte: Ort[], welt: Grundrisse, wege: Wegenetz, ho
  *  13.12.), Bits 3–6 Drehung in 22,5°-Schritten */
 export const kisteKlein = (n: number) => (n & 1) === 1;
 export const kisteSorte = (n: number) => (n >> 1) & 3;
+/** 19.12. Nacht: Bit 8 – Versorgungsabwurf (Truhe vom Fallschirm, Rauchzeichen, auf der Karte) */
+export const KISTE_ABWURF = 256;
+export const kisteAbwurf = (n: number) => (n & KISTE_ABWURF) !== 0;
+/** Fallzeit eines Abwurfs von der Ankündigung bis zur Landung (s) */
+export const ABWURF_FALL = 16;
 export const kisteDrehung = (n: number) => ((n >> 3) & 15) * (Math.PI / 8);
 /** Höhe des Kastens (ohne Deckel) – Inhalt liegt nach dem Öffnen darin */
 // 19.12. Abend: Munitionskiste (Sorte 1) flach wie echte Munitionskisten (eigenes Modell 1,0 × 0,5 × 0,28) – 0,28 statt 0,52
