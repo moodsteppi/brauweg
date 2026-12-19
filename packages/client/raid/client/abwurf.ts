@@ -84,7 +84,8 @@ export class Abwurf {
   }
 
   /** Ereignis 'abwurf': x, y, z (Boden), Fallzeit in s, Drehung (0…15) */
-  start(x: number, y: number, z: number, dauer: number, dreh: number) {
+  /** vergangen: schon gefallene Zeit (wer später dazukommt) – ohne Flugzeug, Schirm offen */
+  start(x: number, y: number, z: number, dauer: number, dreh: number, vergangen = 0) {
     const gruppe = new THREE.Group();
     const schirm = new THREE.Mesh(this.schirmGeo, this.schirmMat.clone());
     schirm.position.y = LEINE + 0.6; schirm.castShadow = true;
@@ -110,9 +111,9 @@ export class Abwurf {
     gruppe.add(schirm, leinen, kiste);
     gruppe.position.set(x, z + HOCH, -y);
     this.gruppe.add(gruppe);
-    this.faelle.push({ x, y, z, dauer: Math.max(1, dauer), t: 0, dreh, gruppe, schirm, leinen, kiste, gelandet: false, weg: 0 });
+    this.faelle.push({ x, y, z, dauer: Math.max(1, dauer), t: Math.max(0, vergangen), dreh, gruppe, schirm, leinen, kiste, gelandet: false, weg: 0 });
     // Flugzeug: kommt aus Richtung dreh, ist nach 0,8 s über dem Platz (dann geht der Schirm auf), fliegt 14 s weiter
-    if (this.flugzeug) {
+    if (this.flugzeug && vergangen < 0.5) {
       const w = (dreh / 16) * Math.PI * 2, dx = Math.sin(w), dy = Math.cos(w), obj = this.flugzeug.clone();
       obj.rotation.y = Math.atan2(dx, -dy) + Math.PI; // Modell-+z entlang der Flugrichtung (Datenkoordinaten: y Nord = −z)
       this.gruppe.add(obj);
