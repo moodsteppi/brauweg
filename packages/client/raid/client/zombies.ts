@@ -167,13 +167,63 @@ export class Zombies {
 
   /** Axt an den rechten Handknochen; die Knochen erben die Modellskalierung, daher hier gegenrechnen */
   /** 19.12. Abend: Schutzweste (Kasten am oberen Rücken-Knochen, vorn/hinten „POLIZEI“) und Dienstmütze am Kopf – einmal gebaute Teile, geteilt */
-  private westeTeile?: { weste: THREE.BufferGeometry; mats: THREE.Material[]; muetze: THREE.Object3D };
+  private westeTeile?: { weste: THREE.BufferGeometry; mats: THREE.Material[]; muetze: THREE.Object3D; haut: THREE.Material };
+  /** Hautweste je Modell nur einmal bauen (alle Polizisten teilen Skelett-Aufbau und Bindung) */
+  private westeGeo = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry | null>();
+  /** Rumpf-Dreiecke der Haut (Hauptknochen Wirbelsäule/Hüfte/Schlüsselbein, Höhe y0…y1 in Welt, ohne Arme) entlang der Normalen
+   *  um ~2,5 cm aufgeblasen, mit eigener Planprojektion als UV (vorn linke, hinten rechte Texturhälfte). Je Hautgeometrie einmal. */
+  private hautWeste(haut: THREE.SkinnedMesh, y0: number, y1: number): THREE.BufferGeometry | null {
+    const alt = this.westeGeo.get(haut.geometry); if (alt !== undefined) return alt;
+    const g = haut.geometry, pos = g.attributes.position, nor = g.attributes.normal, si = g.attributes.skinIndex, sw = g.attributes.skinWeight;
+    if (!pos || !nor || !si || !sw) { this.westeGeo.set(g, null); return null; }
+    haut.updateMatrixWorld(true);
+    const namen = haut.skeleton.bones.map((b) => b.name), rumpf = /spine|waist|pelvis|hip|clavicle|neck/i, arm = /arm|hand|elbow|shoulder|finger|thumb/i;
+    const n = pos.count, welt: THREE.Vector3[] = [], ok = new Uint8Array(n), v = new THREE.Vector3();
+    for (let i = 0; i < n; i++) {
+      haut.getVertexPosition(i, v); v.applyMatrix4(haut.matrixWorld); welt.push(v.clone());
+      let best = 0, bi = 0, armAnteil = 0;
+      for (let k = 0; k < 4; k++) { const wk = sw.getComponent(i, k), nm = namen[si.getComponent(i, k)] ?? ''; if (wk > best) { best = wk; bi = k; } if (arm.test(nm)) armAnteil += wk; }
+      ok[i] = v.y >= y0 && v.y <= y1 && rumpf.test(namen[si.getComponent(i, bi)] ?? '') && armAnteil < 0.25 ? 1 : 0;
+    }
+    const idx = g.index, tri: number[] = [];
+    const anz = idx ? idx.count : n;
+    for (let t = 0; t < anz; t += 3) { const a = idx ? idx.getX(t) : t, b = idx ? idx.getX(t + 1) : t + 1, c = idx ? idx.getX(t + 2) : t + 2; if (ok[a] && ok[b] && ok[c]) tri.push(a, b, c); }
+    if (tri.length < 300) { this.westeGeo.set(g, null); return null; }
+    // Planprojektion im Raum des Zombies (Weltbox der Auswahl): u nach x (hinten gespiegelt, damit lesbar), v nach Höhe
+    let xmin = 9, xmax = -9, mx = 0, mz = 0, k = 0;
+    for (let i = 0; i < n; i++) if (ok[i]) { const w = welt[i]; xmin = Math.min(xmin, w.x); xmax = Math.max(xmax, w.x); mx += w.x; mz += w.z; k++; }
+    mz /= k; mx = (xmin + xmax) / 2; const halb = Math.max(0.05, (xmax - xmin) / 2); // Mitte der Breite (Mittelwert lag links: Arme/Schultern ungleich verteilt)
+    const neu = new THREE.BufferGeometry(), p2 = new Float32Array(n * 3), uv = new Float32Array(n * 2);
+    const s = haut.matrixWorld.getMaxScaleOnAxis() || 1, auf = 0.025 / s; // 2,5 cm in Weltmaß
+    const nl = new THREE.Vector3(), nw = new THREE.Vector3(), nm = new THREE.Matrix3().getNormalMatrix(haut.matrixWorld);
+    for (let i = 0; i < n; i++) {
+      nl.fromBufferAttribute(nor, i);
+      p2[i * 3] = pos.getX(i) + nl.x * auf; p2[i * 3 + 1] = pos.getY(i) + nl.y * auf; p2[i * 3 + 2] = pos.getZ(i) + nl.z * auf;
+      const w = welt[i]; nw.copy(nl).applyMatrix3(nm);
+      const hinten = w.z - mz < 0 || nw.z < -0.3; // Modell schaut nach +z
+      const ux = Math.max(-1, Math.min(1, (w.x - mx) / halb)) * 0.5; // −0,5 … 0,5
+      uv[i * 2] = hinten ? 0.75 - ux * 0.5 : 0.25 + ux * 0.5;
+      uv[i * 2 + 1] = Math.max(0, Math.min(1, (w.y - y0) / (y1 - y0)));
+    }
+    neu.setAttribute('position', new THREE.BufferAttribute(p2, 3));
+    neu.setAttribute('normal', nor.clone()); neu.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    neu.setAttribute('skinIndex', si.clone()); neu.setAttribute('skinWeight', sw.clone());
+    neu.setIndex(tri);
+    this.westeGeo.set(g, neu);
+    return neu;
+  }
   private westeAnziehen(u: Untoter, innen: THREE.Object3D) {
     if (!this.westeTeile) {
-      const c = document.createElement('canvas'); c.width = 256; c.height = 128;
-      const x = c.getContext('2d')!; x.fillStyle = '#1b2433'; x.fillRect(0, 0, 256, 128);
-      x.fillStyle = '#e8ecf2'; x.font = 'bold 44px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('POLIZEI', 128, 52);
-      x.fillStyle = '#c9d63a'; x.fillRect(0, 92, 256, 10); // Reflexstreifen
+      // 19.12. Abend: Textur für die Hautweste – linke Hälfte vorn, rechte hinten (u nach Planprojektion, v = Höhe von unten);
+      // Schrift im oberen Drittel, Reflexstreifen darunter, unten Taschen angedeutet
+      const c = document.createElement('canvas'); c.width = 512; c.height = 256;
+      const x = c.getContext('2d')!; x.fillStyle = '#1b2433'; x.fillRect(0, 0, 512, 256);
+      for (const [mx, gross] of [[128, 34], [384, 46]] as const) {
+        x.fillStyle = '#e8ecf2'; x.font = `bold ${gross}px system-ui, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('POLIZEI', mx, 62);
+        x.fillStyle = '#c9d63a'; x.fillRect(mx - 128, 104, 256, 12); // Reflexstreifen rundum
+      }
+      x.fillStyle = '#141a25'; for (const tx of [40, 150]) x.fillRect(tx, 160, 62, 52); // Taschen vorn unten
+      x.strokeStyle = '#0e131b'; x.lineWidth = 3; x.beginPath(); x.moveTo(128, 0); x.lineTo(128, 256); x.stroke(); // Reißverschluss vorn
       const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
       const stoff = new THREE.MeshStandardMaterial({ color: 0x1b2433, roughness: 0.85 }), schrift = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 });
       const m = new THREE.Group();
@@ -182,7 +232,7 @@ export class Zombies {
       const schirm = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.01, 0.07), new THREE.MeshStandardMaterial({ color: 0x0c0f14, roughness: 0.4 })); schirm.position.set(0, 0.002, 0.1);
       m.add(kappe, band, schirm);
       // Kastenflächen: +x, -x, +y, -y, +z (vorn), -z (hinten)
-      this.westeTeile = { weste: new RoundedBoxGeometry(1, 1, 1, 2, 0.08), mats: [stoff, stoff, stoff, stoff, schrift, schrift], muetze: m };
+      this.westeTeile = { weste: new RoundedBoxGeometry(1, 1, 1, 2, 0.08), mats: [stoff, stoff, stoff, stoff, schrift, schrift], muetze: m, haut: new THREE.MeshStandardMaterial({ map: tex, roughness: 0.82 }) };
     }
     innen.updateMatrixWorld(true);
     let wa: THREE.Object3D | undefined, ne: THREE.Object3D | undefined, kopf: THREE.Object3D | undefined; const sp: THREE.Object3D[] = [];
@@ -199,9 +249,19 @@ export class Zombies {
       w.scale.set(0.42 * g, Math.max(0.08, y1 - y0), 0.32 * g); w.position.set((pw.x + pn.x) / 2, (y0 + y1) / 2, (pw.z + pn.z) / 2 + 0.015); w.castShadow = true;
       innen.parent!.add(w); w.updateMatrixWorld(true); knochen.attach(w);
     };
-    const mitte = po.y - 0.06;
-    teil(mitte, pn.y - 0.04, this.westeTeile.mats, oben);
-    teil(pw.y - 0.06, mitte + 0.01, this.westeTeile.mats[0], unten);
+    // 19.12. Abend: Weste als aufgeblasene Kopie der Rumpfhaut am selben Skelett – biegt sich mit (die Kästen standen beim Gehen
+    // wie ein Rucksack ab, Probe polizist.cjs RENNEN=1). Rückfall auf die zwei Kästen, falls keine Haut gefunden wird.
+    let haut: THREE.SkinnedMesh | undefined;
+    innen.traverse((o) => { const s = o as THREE.SkinnedMesh; if (s.isSkinnedMesh && (!haut || s.geometry.attributes.position.count > haut.geometry.attributes.position.count)) haut = s; });
+    const hg = haut && this.hautWeste(haut, pw.y - 0.07, pn.y - 0.05);
+    if (haut && hg) {
+      const w = new THREE.SkinnedMesh(hg, this.westeTeile.haut); w.castShadow = true; w.frustumCulled = false;
+      haut.parent!.add(w); w.bind(haut.skeleton, haut.bindMatrix);
+    } else {
+      const mitte = po.y - 0.06;
+      teil(mitte, pn.y - 0.04, this.westeTeile.mats, oben);
+      teil(pw.y - 0.06, mitte + 0.01, this.westeTeile.mats[0], unten);
+    }
     if (kopf) {
       const k = this.westeTeile.muetze.clone(); k.scale.setScalar(g);
       k.position.set(pn.x, pn.y + 0.2 * g, pn.z + 0.01);

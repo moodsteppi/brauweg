@@ -76,6 +76,7 @@ export class Andere {
       const bits = zb[8];
       f.figur.waffe(bits >> 8);
       f.figur.zielen((bits & 2) !== 0);
+      f.figur.laedt = (bits & 8) !== 0; // BIT.LAEDT
       f.figur.liegt = (bits & 16) !== 0;
       f.figur.luft = (bits & 192) === 192 ? 3 : bits & 64 ? 1 : bits & 128 ? 2 : 0;
       f.figur.fern(!!um && Math.hypot(zb[1] - um.x, zb[2] - um.y) > this.fernAb);

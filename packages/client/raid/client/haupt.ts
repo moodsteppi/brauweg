@@ -393,7 +393,7 @@ function invZeigen(i: InventarSicht) {
   anz.muni.innerHTML = DINGE[art].typ === 'fern' ? `${i.magazin}<small> / ${i.reserve}</small>` : '';
   hotbarZeigen(i);
   anz.taschen.innerHTML = `🎒 <b>${i.rucksack.length}/${i.platz}</b> · ${i.wert} Punkte${i.marken ? ` · Marken ${i.marken}` : ''}${i.lager ? ` · Lager ${i.lager.length}` : ''}${i.granaten ? ` · ${wurfWahl === 0 && i.molotows ? '▸' : ''}Granaten <b>${i.granaten}</b>` : ''}${i.molotows ? ` · ${wurfWahl === 1 && i.granaten ? '▸' : ''}Molotows <b>${i.molotows}</b>` : ''}${(i.granaten || i.molotows) && !HANDY ? (i.granaten && i.molotows ? ' (F · Q)' : ' (F)') : ''}`;
-  figur.waffe(ARTEN.indexOf(art));
+  figur.waffe(ARTEN.indexOf(art)); figur.laedt = i.laden > 0;
   const t = i.laden > 0 ? i.laden : i.heilen > 0 ? i.heilen : 0;
   if (t > 0 && !(alt && (alt.laden > 0 || alt.heilen > 0))) { fortschritt = { dauer: t, rest: t }; if (i.laden > 0) klang.nachladen(); }
   if (t === 0) fortschritt = null;

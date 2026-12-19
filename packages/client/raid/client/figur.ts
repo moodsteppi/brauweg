@@ -277,6 +277,9 @@ export class Figur {
   /** Revolvertrommel der gehaltenen Waffe: dreht je Schuss um eine Kammer (60°) weiter, schnell eingeschwungen */
   private trommel: THREE.Object3D | null = null;
   private trommelZiel = 0;
+  /** 19.12. Abend (Robin: BR-Gefühl): Nachladen sichtbar – Waffe vor die Brust, auf die Seite gekippt, linke Flosse am Magazin, am Ende zurückschnappen */
+  laedt = false;
+  private ladeK = 0; private ladeZeit = 0; private ladeVorher = false;
   zielen(an: boolean) { this.zielt = an ? 1 : 0; }
 
   /** x Ost, y Nord, z Höhe; blick 0 = Norden; tempo in m/s */
@@ -352,6 +355,23 @@ export class Figur {
       this.schlag = Math.min(0, this.schlag + dt);
     }
     if (this.trommel) { const r = this.trommel.rotation; r.z += (this.trommelZiel - r.z) * Math.min(1, dt * 22); }
+    {
+      const an = this.laedt && fern && !this.liegt;
+      if (this.ladeVorher && !this.laedt && fern && !this.liegt) this.schlag = -0.09; // fertig: Waffe schnappt hoch (wie Rückstoß, kurz)
+      this.ladeVorher = this.laedt;
+      this.ladeK += ((an ? 1 : 0) - this.ladeK) * Math.min(1, dt * (an ? 9 : 14));
+      this.ladeZeit = an ? this.ladeZeit + dt : 0;
+      if (this.ladeK > 0.01) {
+        const k = this.ladeK, w = Math.sin(this.ladeZeit * 10) * 0.06 * Math.min(1, this.ladeZeit * 3); // Rütteln am Magazin
+        // Langwaffe vor der Brust, Lauf etwas nach unten und innen, auf die Seite gekippt; kurze Waffe (Probe ladeschau.cjs SPIEL=1: vor der
+        // Brust aus der Schulterkamera hinter dem Kopf versteckt) weiter rechts neben dem Kopf, Mündung leicht hoch – wie Magazin unten raus
+        const h = this.hand.position, vor = lang ? { x: -0.4, y: 0.8, z: 0.36 } : { x: -0.54, y: 0.96, z: 0.44 };
+        h.set(h.x + (vor.x - h.x) * k, h.y + (vor.y - h.y) * k + w * 0.3 * k, h.z + (vor.z - h.z) * k);
+        const rr = this.hand.rotation;
+        if (lang) rr.set(rr.x * (1 - k) + (0.35 + w) * k, -0.45 * k, 0.85 * k);
+        else rr.set(rr.x * (1 - k) + (-0.4 + w) * k, -0.2 * k, 0.6 * k);
+      }
+    }
     this.spurAktualisieren(dt);
     if (this.zuck > 0) {
       const k = Math.sin(this.zuck * Math.PI) * (this.zuck > 0.5 ? 1 : this.zuck * 2);
@@ -382,7 +402,7 @@ export class Figur {
     // erledigt: umkippen
     this.koerper.rotation.x = this.liegt ? -1.45 : this.koerper.rotation.x;
     // Arm: Röhre von der Schulter (im Körper) bis zur Hand, Kugel um den Griff
-    const zeigen = !this.liegt && this.waffeArt !== 'faust' && (zt > 0.5 || this.schlag > 0);
+    const zeigen = !this.liegt && this.waffeArt !== 'faust' && (zt > 0.5 || this.schlag > 0 || this.ladeK > 0.3);
     this.arm.visible = zeigen;
     // Modellflosse mitdrehen: Ruherichtung Schulter → Flossenspitze (Messung flossen.cjs: Spitze bei ~(−0,55 | 0,42)) auf Schulter → Hand
     this.heb += ((zeigen ? 1 : 0) - this.heb) * Math.min(1, dt * 14);
@@ -396,11 +416,13 @@ export class Figur {
       this.flosse.uKoerper.value.copy(this.koerper.matrixWorld); this.flosse.uKoerperInv.value.copy(this.koerper.matrixWorld).invert();
     }
     // linke Flosse: beim Zielen mit Fernwaffe an den Vorderschaft (Langwaffe) bzw. als zweite Hand an den Pistolengriff
-    const zeigen2 = !this.liegt && fern && zt > 0.5 && this.schlag >= 0;
+    const zeigen2 = !this.liegt && fern && (zt > 0.5 || this.ladeK > 0.4) && this.schlag >= 0;
     this.arm2.visible = zeigen2;
     this.heb2 += ((zeigen2 ? 1 : 0) - this.heb2) * Math.min(1, dt * 14);
     this.flosse.uHeb2.value = this.heb2;
     const h2 = new THREE.Vector3(lang ? 0.0 : 0.03, lang ? -0.02 : -0.04, lang ? (this.waffeArt === 'gewehr' ? 0.5 : 0.42) : 0.0);
+    // beim Nachladen greift die linke Flosse ans Magazin (unter dem Gehäuse vor dem Abzug bzw. unten am Pistolengriff)
+    if (this.ladeK > 0.01) h2.lerp(new THREE.Vector3(0, lang ? -0.16 : -0.14, lang ? 0.1 : -0.02), this.ladeK);
     this.hand.updateMatrix(); h2.applyMatrix4(this.hand.matrix);
     if (this.heb2 > 0.001) {
       const ziel = new THREE.Vector3(h2.x - FLOSSE_DREH2.x, h2.y - FLOSSE_DREH2.y, h2.z - FLOSSE_DREH2.z).normalize();
