@@ -35,6 +35,8 @@ const VERZUG = 110;
 /** Vorbeugen des Koloss im Stapf-Gang (rad, um die Querachse der Hüfte) */
 const KOLOSS_BEUGE = -0.3;
 const HOEHE = 1.8;
+/** Drehung des eigenen Riesenmodells um y, damit es entlang +z schaut (Tripo-Ausgabe; nach dem ersten Bild festgelegt) */
+const RIESE_DREH = -Math.PI / 2;
 /** Reihenfolge der Clips im Export */
 /** Root Motion entfernen: linearen Trend der Hüftspur (erster → letzter Schlüssel) abziehen, das Wippen bleibt (13.12. Stapfen, 19.12. Gehen/Rennen) */
 function ohneWurzel(c: THREE.AnimationClip, mitte = false) {
@@ -60,6 +62,8 @@ interface Untoter {
   gesehen: number; phase: number; trefferBis?: number; liegen: number; kipp: number;
   /** Riese: hat glühende Augen bekommen */
   augen?: boolean;
+  /** eigene Vorlage (Riese mit eigenem Modell, 19.12. Abend) – sonst die Zombie-Vorlage */
+  vorlage?: { szene: THREE.Object3D; clips: Map<Clip, THREE.AnimationClip>; dreh: number };
   /** Riese: Brocken in der linken Hand, sichtbar nur beim Ausholen zum Wurf (19.12. Abend) */
   handBrocken?: THREE.Object3D;
   /** Polizist: Dienstmütze (fällt beim Tod vom Kopf, 19.12. Abend) */
@@ -152,11 +156,12 @@ export class Zombies {
     if (u.muetze) { u.muetze.o.removeFromParent(); this.muetzen = this.muetzen.filter((m) => m !== u.muetze); u.muetze = undefined; } if (u.feuer !== undefined) { this.feuerWeg?.(u.feuer); u.feuer = undefined; this.brennende--; } }
   /** Materialklone je Art und Ton (Original → Klon), damit nicht jeder Zombie eigene Materialien hat */
   private toene = new Map<string, Map<THREE.Material, THREE.Material>>();
+  private rieseVorlage: NonNullable<Untoter['vorlage']> | null = null;
   private axt: THREE.Object3D | null = null;
   private verlauf: Stand[] = [];
   /** Modell und Axt da (13.12.: die Axt kam sonst erst mit dem ersten Axtmann, ihr Programm übersetzte dann im Spiel – 200 ms) */
-  get geladen() { return this.modellDa && this.axtDa; }
-  private modellDa = false; private axtDa = false;
+  get geladen() { return this.modellDa && this.axtDa && this.rieseDa; }
+  private modellDa = false; private axtDa = false; private rieseDa = false;
 
   constructor() {
     const g = new THREE.CapsuleGeometry(0.25, 1.2, 4, 8); g.translate(0, 0.85, 0);
@@ -187,6 +192,31 @@ export class Zombies {
       // das Modell lief seiner Lage voraus und sprang je Schleife zurück (beim Koloss-Ansturm bis 10 m sichtbar). Trend abziehen wie beim Stapfen.
       for (const n of ['gehen', 'rennen'] as const) { const c = clips.get(n); if (c) ohneWurzel(c, n === 'rennen'); }
       this.vorlage = { szene: wurzel, clips };
+      // 19.12. Abend: eigenes Riesenmodell (Tripo, eigenes Rig, eigene Clips); fehlende Clips nimmt neu() von den Zombies,
+      // falls das Skelett dieselben Knochennamen trägt. Ohne Datei bleibt der Riese der vergrößerte Zombie.
+      new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('modelle/riese.glb').then((r) => {
+        const rb = new THREE.Box3().setFromObject(r.scene), rs = HOEHE / (rb.max.y - rb.min.y);
+        r.scene.scale.setScalar(rs); r.scene.position.y = -rb.min.y * rs;
+        r.scene.traverse((o) => {
+          const me = o as THREE.SkinnedMesh; if (!me.isMesh) return;
+          me.castShadow = true; me.receiveShadow = true;
+          if (me.isSkinnedMesh) { me.geometry.computeBoundingSphere(); const k = me.geometry.boundingSphere!.clone(); k.radius *= 2; me.boundingSphere = k; me.frustumCulled = true; }
+          else me.frustumCulled = false;
+        });
+        const rw = new THREE.Group(); rw.add(r.scene);
+        const rc = new Map<Clip, THREE.AnimationClip>();
+        for (const c of r.animations) {
+          const n = c.name.toLowerCase();
+          const name: Clip | undefined = /idle|wait/.test(n) ? 'stehen' : /swagger/.test(n) ? 'stapfen' : /walk/.test(n) ? 'gehen' : /run/.test(n) ? 'rennen'
+            : /chop|shovel/.test(n) ? 'hacken' : /slash|attack/.test(n) ? 'schlagen' : /fall|death|die/.test(n) ? 'fallen' : /hit|hurt/.test(n) ? 'treffer' : undefined;
+          if (name && !rc.has(name)) rc.set(name, c);
+        }
+        for (const n of ['gehen', 'rennen', 'stapfen'] as const) { const c = rc.get(n); if (c) ohneWurzel(c, n === 'rennen'); }
+        this.rieseVorlage = { szene: rw, clips: rc, dreh: RIESE_DREH };
+        // wie bei der Axt: unsichtbare Kopie in der Szene, damit Material und Textur hinter dem Ladebildschirm übersetzt werden
+        const warm = skelettKlon(rw); warm.visible = false; warm.position.set(0, -500, 0); this.gruppe.add(warm);
+        this.rieseDa = true;
+      }).catch(() => { this.rieseDa = true; /* kein eigenes Modell */ });
       // eigener Hackschlag für den Axtmann (Tripo-Vorlage „chop“ auf dasselbe Skelett, 12.12. abends) – kommt getrennt, nur Knochenspuren
       new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('modelle/zombie_hacken.glb').then((h) => {
         if (h.animations[0]) clips.set('hacken', h.animations[0]);
@@ -202,7 +232,7 @@ export class Zombies {
       // vorhandene Platzhalter ersetzen
       for (const [id, u] of this.liste) { this.loeschen(u); this.gruppe.remove(u.obj); this.liste.delete(id); }
       this.modellDa = true;
-    }).catch((e) => { console.error('Zombie-Modell', e); this.modellDa = true; });
+    }).catch((e) => { console.error('Zombie-Modell', e); this.modellDa = true; this.rieseDa = true; });
     // Axt für den Axtmann (Tripo, 12.12.): längste Achse nach z, Stielende = Griff, 0,95 m lang
     new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('modelle/zombie_axt.glb').then((g) => {
       const m = g.scene, h = new THREE.Group();
@@ -358,7 +388,18 @@ export class Zombies {
     const vorn = new THREE.Vector3(1, 0, 0).transformDirection(innen.matrixWorld), oben = new THREE.Vector3(0, 1, 0), seite = new THREE.Vector3().crossVectors(vorn, oben).normalize();
     const g = innen.getWorldScale(new THREE.Vector3()).y;
     const aug = new THREE.MeshBasicMaterial({ color: 0xff4a18 });
-    if (kopf) {
+    // eigenes Modell (19.12. Abend): glühende Augen an den Augenknochen des Skeletts, leicht vor die Augenhöhle gesetzt –
+    // die festen Versätze unten passen nur zum Zombiekopf (am Riesenmodell saßen die Kugeln auf der Stirn)
+    const augenKn: THREE.Object3D[] = [];
+    if (u.vorlage) innen.traverse((b) => { if ((b as THREE.Bone).isBone && /^[LR]_Eye$/.test(b.name)) augenKn.push(b); });
+    if (augenKn.length === 2) {
+      for (const b of augenKn) {
+        const bs = b.getWorldScale(new THREE.Vector3()).y, m = new THREE.Mesh(new THREE.SphereGeometry(0.02 * g / bs, 8, 6), aug);
+        const p = b.getWorldPosition(new THREE.Vector3()).addScaledVector(vorn, 0.018 * g);
+        m.position.copy(b.worldToLocal(p)); b.add(m);
+      }
+      u.augen = true;
+    } else if (kopf) {
       const k = kopf as THREE.Object3D, kw = k.getWorldPosition(new THREE.Vector3()), ks = k.getWorldScale(new THREE.Vector3()).y;
       for (const q of [-1, 1]) {
         const m = new THREE.Mesh(new THREE.SphereGeometry(0.021 * g / ks, 8, 6), aug);
@@ -444,23 +485,25 @@ export class Zombies {
       const p = this.platzhalter.clone(); const g = ZOMBIE_ARTEN[art]?.groesse ?? 1; p.scale.set(g * (ART_BILD[art]?.breite ?? 1), g, g * (ART_BILD[art]?.breite ?? 1));
       return { obj: p, aktionen: new Map(), gesehen: 0, phase: Math.random() * 6, liegen: 0, kipp: 0, art };
     }
-    const innen = skelettKlon(this.vorlage.szene);
+    const eigen = art === RIESE && this.rieseVorlage ? this.rieseVorlage : null;
+    const innen = skelettKlon((eigen ?? this.vorlage).szene);
     // Größe und Breite der Art in einer eigenen Gruppe (obj selbst wird gedreht/gekippt)
-    const g = ZOMBIE_ARTEN[art]?.groesse ?? 1, br = ART_BILD[art]?.breite ?? 1;
+    const g = ZOMBIE_ARTEN[art]?.groesse ?? 1, br = eigen ? 1 : ART_BILD[art]?.breite ?? 1;
     innen.scale.set(g * br, g, g * br);
     // Das Tripo-Modell schaut in Ruhelage entlang +x (Rumpf x ±0,13, Arme z ±0,5), alles andere hier nimmt +z als vorn an –
     // ohne diese Drehung liefen alle Zombies seit dem 9.12. um 90° verdreht seitwärts (13.12. aufgefallen, `runde24/ichblick`)
-    innen.rotation.y = -Math.PI / 2;
-    this.toenen(innen, art, id);
+    innen.rotation.y = eigen ? eigen.dreh : -Math.PI / 2;
+    if (!eigen) this.toenen(innen, art, id);
     const obj = new THREE.Group(); obj.add(innen);
     const mixer = new THREE.AnimationMixer(obj);
     const aktionen = new Map<Clip, THREE.AnimationAction>();
-    for (const [n, c] of this.vorlage.clips) {
+    const clipsHier = eigen ? new Map([...this.vorlage.clips, ...eigen.clips]) : this.vorlage.clips;
+    for (const [n, c] of clipsHier) {
       const a = mixer.clipAction(c);
       if (n === 'fallen') { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; }
       aktionen.set(n, a);
     }
-    const u: Untoter = { obj, mixer, aktionen, gesehen: 0, phase: Math.random() * 6, liegen: 0, kipp: Math.random() < 0.5 ? 1 : -1, art };
+    const u: Untoter = { obj, mixer, aktionen, gesehen: 0, phase: Math.random() * 6, liegen: 0, kipp: Math.random() < 0.5 ? 1 : -1, art, ...(eigen ? { vorlage: eigen } : {}) };
     if (art === RIESE) this.rieseAusstatten(u, innen);
     if (art === 3 || art === RIESE) {
       let wa: THREE.Object3D | undefined, ne: THREE.Object3D | undefined;
@@ -483,7 +526,7 @@ export class Zombies {
   private spielen(u: Untoter, c: Clip, tempo = 1) {
     let a = u.aktionen.get(c);
     // später geladene Clips (Hackschlag) erst bei Bedarf anlegen
-    const nach = !a && u.mixer ? this.vorlage?.clips.get(c) : undefined;
+    const nach = !a && u.mixer ? (u.vorlage?.clips.get(c) ?? this.vorlage?.clips.get(c)) : undefined;
     if (nach) { a = u.mixer!.clipAction(nach); u.aktionen.set(c, a); }
     a ??= u.aktionen.get('gehen');
     if (!a) return;
