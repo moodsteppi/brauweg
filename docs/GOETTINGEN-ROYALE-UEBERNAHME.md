@@ -148,3 +148,19 @@ Jetzt in allen Zuständen höchstens 0,3 m Abweichung. Wer dieselben Clips ander
 - Messung allein mit Sturmgewehr (Selten): Körper 14,5 s, Kopf 7,2 s. Siehe ABHAKLISTE.
 - **BR-Schritt:** genau das, was Fortnite mit Bossen macht. Riese an einen festen Ort mit Tresor-Beute setzen, Totenkopf auf die
   Karte. Im BR lohnt ein zweiter Boss pro Runde (anderer Ort). Die Zombie-Logik ist dieselbe Horde-Klasse, es braucht nur den Platz.
+- **Eigenes Modell** (Nachtrag 19.12. Abend): `modelle/riese.glb` (Tripo, 849 KB), gleiches 78-Knochen-Skelett wie `zombie.glb`.
+  Acht Clips: idle, walk, swagger, run, slash, chop, hit, fall. Der Client lädt die Datei als eigene Vorlage
+  (`rieseVorlage` in `client/zombies.ts`). Fehlende Clips kommen vom Zombie, ohne Datei ist der Riese der vergrößerte Zombie.
+  Die Augen sitzen an den Knochen `L_Eye`/`R_Eye`. Die Vorlage wird hinter dem Ladebildschirm vorgewärmt, `geladen` wartet darauf.
+  Für einen zweiten BR-Boss reicht ein weiteres Tripo-Modell im selben Rig plus eine Zeile im Lader.
+- **Bots und der Riese** (`raum.ts`):
+  - Sie weichen Brocken-Zielkreisen und dem Stampf-Ring aus und schießen dabei weiter.
+  - Zum Riesen halten sie 9 m Abstand.
+  - Ohne Fernwaffe ab Selten meiden sie den Bahnhofsplatz.
+  - Messung: Siege 20/24 statt 13/24, tote Bots 1/24 statt 8/24.
+  - In einer normalen Runde kommt kein Bot in die Nähe. Der Boss bleibt ein Ziel für Spieler.
+- **Bots holen Truhen** (`botWache`):
+  - Ohne Fernwaffe laufen sie über das Wegenetz eine freie Waffenkiste in bis zu 80 m an.
+  - Mit Fernwaffe, Munition und mindestens 60 Leben holen sie bewachte Truhen in bis zu 160 m.
+  - Nach 6 min haben 8 statt 3 Bots eine Fernwaffe.
+  - Für den BR genau richtig: Bots werden mit der Zeit gefährlicher.
