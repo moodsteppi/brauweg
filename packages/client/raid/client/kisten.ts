@@ -49,7 +49,8 @@ function truheTeilen(szene: THREE.Object3D): { kasten: THREE.BufferGeometry; dec
   const kasten = teil(unten, 0, 0, H / fuge);
   const deckel = teil(oben, -fuge, T / 2, 1);
   const alt = mesh.material as THREE.MeshStandardMaterial;
-  const mat = aufhellen(new THREE.MeshStandardMaterial({ map: alt.map ?? null, roughness: 0.8, metalness: 0.1 }));
+  // beidseitig: das Modell ist nur Außenhülle – offen sah man ohne Innenseiten durch den fehlenden Boden aufs Pflaster (`runde26/truhe8/oben.png`)
+  const mat = aufhellen(new THREE.MeshStandardMaterial({ map: alt.map ?? null, roughness: 0.8, metalness: 0.1, side: THREE.DoubleSide }));
   // Tripo-Textur trägt Alpha < 1 – auf der durchsichtigen Leinwand schien dann der Seitenhintergrund durch (Truhe unten milchig)
   const vorher = mat.onBeforeCompile;
   mat.onBeforeCompile = (sh, r) => { vorher.call(mat, sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.a = 1.0;'); };
