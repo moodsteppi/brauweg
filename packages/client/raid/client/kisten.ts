@@ -6,6 +6,8 @@
 // ein warmer Lichtschein aus dem Kasten. Kasten und Deckel je Sorte als InstancedMesh (6 Meshes).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { ARTEN, kisteDrehung, kisteHoehe, kisteKlein, kisteSorte, type DingZeile } from '../../../raid-kern/src/kampf.ts';
 
 const NR_ZU = ARTEN.indexOf('kiste'), NR_OFFEN = ARTEN.indexOf('kiste_offen');
@@ -13,6 +15,47 @@ export const istKiste = (artNr: number) => artNr === NR_ZU || artNr === NR_OFFEN
 
 // Maße der großen Kiste (klein = × 0,6): Länge x, Tiefe z, Kastenhöhe y
 const L = 0.95, T = 0.6, H = kisteHoehe(0), DECKEL = 0.07;
+/** 19.12. Abend: eigenes Truhenmodell (Tripo, `modelle/truhe.glb`). Drehung um y, damit das Schloss nach +z (vorn) zeigt,
+ *  und Anteil der Modellhöhe, an dem die Deckelfuge liegt – beides nach dem ersten Bild festgelegt */
+const TRUHE_DREH = Math.PI, TRUHE_FUGE = 0.62, TRUHE_HOCH = 1.42;
+
+/** Tripo-Truhe in Kasten und Deckel teilen: Dreiecke über der Fuge → Deckel (Ursprung am hinteren Scharnier wie deckel()),
+ *  Rest → Kasten (Mitte unten). Breite/Tiefe auf L × T, Höhe so, dass die Fuge auf H liegt; Gesamthöhe H × TRUHE_HOCH. */
+function truheTeilen(szene: THREE.Object3D): { kasten: THREE.BufferGeometry; deckel: THREE.BufferGeometry; mat: THREE.Material } | null {
+  let mesh: THREE.Mesh | undefined;
+  szene.updateMatrixWorld(true);
+  szene.traverse((o) => { if (!mesh && (o as THREE.Mesh).isMesh) mesh = o as THREE.Mesh; });
+  if (!mesh) return null;
+  const g = (mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone()).applyMatrix4(mesh.matrixWorld);
+  g.rotateY(TRUHE_DREH); g.computeBoundingBox();
+  const b = g.boundingBox!, gr = b.getSize(new THREE.Vector3());
+  // längere Seite nach x
+  if (gr.z > gr.x) { g.rotateY(Math.PI / 2); g.computeBoundingBox(); b.copy(g.boundingBox!); b.getSize(gr); }
+  g.translate(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2);
+  g.scale(L / gr.x, (H * TRUHE_HOCH) / gr.y, T / gr.z);
+  const fuge = H * TRUHE_HOCH * TRUHE_FUGE, pos = g.getAttribute('position'), n = pos.count / 3;
+  const unten: number[] = [], oben: number[] = [];
+  for (let i = 0; i < n; i++) ((pos.getY(3 * i) + pos.getY(3 * i + 1) + pos.getY(3 * i + 2)) / 3 > fuge ? oben : unten).push(i);
+  const teil = (tris: number[], dy: number, dz: number, sy: number) => {
+    const neu = new THREE.BufferGeometry();
+    for (const name of Object.keys(g.attributes)) {
+      const a = g.getAttribute(name) as THREE.BufferAttribute, arr = new Float32Array(tris.length * 3 * a.itemSize);
+      tris.forEach((tr, k) => { for (let v = 0; v < 3; v++) for (let c = 0; c < a.itemSize; c++) arr[(k * 3 + v) * a.itemSize + c] = a.getComponent(tr * 3 + v, c); });
+      neu.setAttribute(name, new THREE.BufferAttribute(arr, a.itemSize, a.normalized));
+    }
+    neu.scale(1, sy, 1); neu.translate(0, dy, dz); neu.computeBoundingSphere(); return neu;
+  };
+  // Kasten: Fuge auf H strecken; Deckel: Fuge auf 0, Hinterkante (z = -T/2) als Ursprung, liegt in +z
+  const kasten = teil(unten, 0, 0, H / fuge);
+  const deckel = teil(oben, -fuge, T / 2, 1);
+  const alt = mesh.material as THREE.MeshStandardMaterial;
+  const mat = aufhellen(new THREE.MeshStandardMaterial({ map: alt.map ?? null, roughness: 0.8, metalness: 0.1 }));
+  // Tripo-Textur trägt Alpha < 1 – auf der durchsichtigen Leinwand schien dann der Seitenhintergrund durch (Truhe unten milchig)
+  const vorher = mat.onBeforeCompile;
+  mat.onBeforeCompile = (sh, r) => { vorher.call(mat, sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.a = 1.0;'); };
+  mat.customProgramCacheKey = () => 'kistenhell-truhe';
+  return { kasten, deckel, mat };
+}
 
 /** Quader mit Vertexfarbe (Datenmaße, Mitte unten bei (x, y0, z)). UV aus der Lage (0,6 m je Bildbreite), damit die Maserung
  *  über alle Teile gleich groß läuft und auf Stirnflächen quer liegt; metall = eigenes Material (Bänder, Griffe, Schloss) */
@@ -197,6 +240,11 @@ export class Kisten {
         liste.push(im); this.gruppe.add(im);
       }
     }
+    new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('modelle/truhe.glb').then((m) => {
+      const t = truheTeilen(m.scene); if (!t) return;
+      this.kaesten[2].geometry = t.kasten; this.deckel[2].geometry = t.deckel;
+      this.kaesten[2].material = t.mat; this.deckel[2].material = t.mat;
+    }).catch(() => { /* ohne Modell: Truhe aus Grundformen */ });
     const c = document.createElement('canvas'); c.width = c.height = 64;
     const g = c.getContext('2d')!, v = g.createRadialGradient(32, 32, 0, 32, 32, 32);
     v.addColorStop(0, 'rgba(255,230,160,1)'); v.addColorStop(0.35, 'rgba(255,170,60,0.45)'); v.addColorStop(1, 'rgba(255,140,40,0)');
