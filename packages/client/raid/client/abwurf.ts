@@ -33,6 +33,13 @@ export class Abwurf {
   readonly gruppe = new THREE.Group();
   private faelle: Fall[] = [];
   private rauche: Rauch[] = [];
+  /** Plätze, für die schon ein Fall oder Rauch lief – rauchSicher startet nur für unbekannte */
+  private bekannt: { x: number; y: number }[] = [];
+  /** 20.12. Nacht: gelandeter, noch geschlossener Abwurf ohne eigenen Fall (wer später dazukam) bekommt sein Rauchzeichen */
+  rauchSicher(x: number, y: number, z: number) {
+    if (this.bekannt.some((b) => Math.abs(b.x - x) < 2 && Math.abs(b.y - y) < 2)) return;
+    this.bekannt.push({ x, y }); this.rauche.push({ x, y, z, t: 0, uhr: 0 });
+  }
   private puffs: Puff[] = [];
   private fluege: Flug[] = [];
   private flugzeug?: THREE.Object3D;
@@ -111,6 +118,7 @@ export class Abwurf {
     gruppe.add(schirm, leinen, kiste);
     gruppe.position.set(x, z + HOCH, -y);
     this.gruppe.add(gruppe);
+    this.bekannt.push({ x, y });
     this.faelle.push({ x, y, z, dauer: Math.max(1, dauer), t: Math.max(0, vergangen), dreh, gruppe, schirm, leinen, kiste, gelandet: false, weg: 0 });
     // Flugzeug: kommt aus Richtung dreh, ist nach 0,8 s über dem Platz (dann geht der Schirm auf), fliegt 14 s weiter
     if (this.flugzeug && vergangen < 0.5) {

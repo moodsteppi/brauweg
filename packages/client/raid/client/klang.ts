@@ -153,7 +153,7 @@ export const klang = {
     flattern.connect(tiefe).connect(am.gain);
     for (const [f, art] of [[78, 'sawtooth'], [81.5, 'sawtooth'], [156, 'triangle']] as [number, OscillatorType][]) {
       const o = c.createOscillator(); o.type = art;
-      o.frequency.setValueAtTime(f * 1.04, t0); o.frequency.setValueAtTime(f * 1.04, t1 - 0.8); o.frequency.linearRampToValueAtTime(f * 0.95, t1 + 1.2);
+      o.frequency.setValueAtTime(f * 1.04, t0); o.frequency.setValueAtTime(f * 1.04, Math.max(t0, t1 - 0.8)); o.frequency.linearRampToValueAtTime(f * 0.95, t1 + 1.2); // max: frisch gestarteter Kontext, Flugzeug nah → sonst negative Zeit (RangeError, 20.12.)
       o.connect(am); o.start(t0); o.stop(t2 + 0.1);
     }
     am.connect(tp).connect(g).connect(a); flattern.start(t0); flattern.stop(t2 + 0.1);
