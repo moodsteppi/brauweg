@@ -316,19 +316,26 @@ export class Rundebild {
       }
     }
     // fahrbare Autos (12.12.): rote Kästchen in Fahrtrichtung, besetzte dunkler
+    // 19.12. Nacht: nur Autos im Umkreis von 220 m (vorher ~40 rote Kästchen über die ganze Karte, Truhen gingen darin unter), besetzte immer
     for (const a of this.autos) {
-      const s = this.gross ? 1.6 : 1;
+      if (!a.besetzt && Math.hypot(a.x - ix, a.y - iy) > 220) continue;
+      const s = this.gross ? 1.3 : 0.85;
       c.save(); c.translate(X(a.x), Y(a.y)); c.rotate(a.kurs);
       c.fillStyle = a.besetzt ? '#7a2420' : '#ff4a3a'; c.strokeStyle = '#000'; c.lineWidth = 1;
       c.fillRect(-2.5 * s, -4 * s, 5 * s, 8 * s); c.strokeRect(-2.5 * s, -4 * s, 5 * s, 8 * s);
       c.restore();
     }
     // 19.12. Abend: bewachte Truhen (Koloss davor) – goldene Truhe mit rotem Rand, damit man weiß, wo sich der Kampf lohnt
+    // 19.12. Nacht: als Truhe mit gewölbtem Deckel und Schloss (das Rechteck sah aus wie ein Auto), Minikarte nur bis 400 m
     for (const w of this.bewacht) {
-      const s = this.gross ? 1.5 : 1, x = X(w.x), y = Y(w.y);
-      c.fillStyle = '#ffd84a'; c.strokeStyle = '#000'; c.lineWidth = 1.5;
-      c.fillRect(x - 4 * s, y - 2.5 * s, 8 * s, 5.5 * s); c.strokeRect(x - 4 * s, y - 2.5 * s, 8 * s, 5.5 * s);
-      c.beginPath(); c.moveTo(x - 4 * s, y - 0.5 * s); c.lineTo(x + 4 * s, y - 0.5 * s); c.stroke();
+      if (!this.gross && Math.hypot(w.x - ix, w.y - iy) > 400) continue;
+      const s = this.gross ? 1.4 : 1, x = X(w.x), y = Y(w.y);
+      c.fillStyle = 'rgba(255,200,60,0.22)'; c.beginPath(); c.arc(x, y, 8 * s, 0, 7); c.fill();
+      c.fillStyle = '#ffcf3a'; c.strokeStyle = '#2a1a00'; c.lineWidth = 1.3;
+      c.beginPath(); c.moveTo(x - 4.5 * s, y + 3 * s); c.lineTo(x - 4.5 * s, y - 1 * s);
+      c.quadraticCurveTo(x, y - 5.5 * s, x + 4.5 * s, y - 1 * s); c.lineTo(x + 4.5 * s, y + 3 * s); c.closePath(); c.fill(); c.stroke();
+      c.beginPath(); c.moveTo(x - 4.5 * s, y - 0.6 * s); c.lineTo(x + 4.5 * s, y - 0.6 * s); c.stroke();
+      c.fillStyle = '#2a1a00'; c.fillRect(x - 0.9 * s, y - 1.2 * s, 1.8 * s, 2.2 * s);
     }
     // 19.12. Abend: Riese (Boss) – roter Totenkopf auf seinem Platz, bis er fällt
     if (this.info.riese && this.rieseLebt) {
