@@ -276,6 +276,8 @@ export class Rundebild {
   }
   private ausziehen = 0;
 
+  /** 19.12. Abend: geschlossene bewachte Truhen (haupt setzt sie aus kisten.bewacht()) */
+  bewacht: { x: number; y: number }[] = [];
   /** 19.12. Abend: false, sobald der Riese gefallen ist (haupt: Ereignis riesefaellt) */
   rieseLebt = true;
   private karteMalen(ix: number, iy: number, gier: number, team: { x: number; y: number }[]) {
@@ -320,6 +322,13 @@ export class Rundebild {
       c.fillStyle = a.besetzt ? '#7a2420' : '#ff4a3a'; c.strokeStyle = '#000'; c.lineWidth = 1;
       c.fillRect(-2.5 * s, -4 * s, 5 * s, 8 * s); c.strokeRect(-2.5 * s, -4 * s, 5 * s, 8 * s);
       c.restore();
+    }
+    // 19.12. Abend: bewachte Truhen (Koloss davor) – goldene Truhe mit rotem Rand, damit man weiß, wo sich der Kampf lohnt
+    for (const w of this.bewacht) {
+      const s = this.gross ? 1.5 : 1, x = X(w.x), y = Y(w.y);
+      c.fillStyle = '#ffd84a'; c.strokeStyle = '#000'; c.lineWidth = 1.5;
+      c.fillRect(x - 4 * s, y - 2.5 * s, 8 * s, 5.5 * s); c.strokeRect(x - 4 * s, y - 2.5 * s, 8 * s, 5.5 * s);
+      c.beginPath(); c.moveTo(x - 4 * s, y - 0.5 * s); c.lineTo(x + 4 * s, y - 0.5 * s); c.stroke();
     }
     // 19.12. Abend: Riese (Boss) – roter Totenkopf auf seinem Platz, bis er fällt
     if (this.info.riese && this.rieseLebt) {

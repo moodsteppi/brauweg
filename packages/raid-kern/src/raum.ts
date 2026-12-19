@@ -10,7 +10,7 @@ import {
   DINGE, waffenWert, GRANATE_R, ZUENDUNG, MOLOTOW_R, BRAND_DAUER, wurfStart, wurfSchritt, aktiveWaffe, waffeInHand, fernWaffe, stufeGeben, artNr, aufheben, beuteInHaeusern, beuteVerteilen, inKisten, kisteDrehung, kisteHoehe, kisteKlein, kisteSorte, dingZeile, fallenLassen, heilenFertig, heilenStarten, nahTreffer, neuesInventar, strahlTreffer,
   type Art, type Ding, type DingZeile, type HausQuelle, type Inventar, type Ort, type Ziel,
 } from './kampf.js';
-import { Z, artVon, BLAEHER, PLATZ_R, PLATZ_Z, PLATZ_S, ZOMBIE_ARTEN, RIESE } from './zombies.js';
+import { Z, artVon, BLAEHER, PLATZ_R, PLATZ_Z, PLATZ_S, ZOMBIE_ARTEN, RIESE, STAMPF_R, WURF_R } from './zombies.js';
 /** Koloss = Zombie-Art 3 */
 const KOLOSS = 3;
 export { GRANATE_R } from './kampf.js';
@@ -138,7 +138,7 @@ export class Raum {
       const x = kiste.x + fx * 2.6, y = kiste.y + fy * 2.6;
       if (welt.strahl(kiste.x, kiste.y, x, y, kiste.z + 1) < 1) continue;
       const z = frei.pop()!;
-      Object.assign(z, { x, y, z: hoehe(x, y), vx: 0, vy: 0, art: KOLOSS, leben: ZOMBIE_ARTEN[KOLOSS].leben, zielX: x, zielY: y, blick: Math.atan2(fx, fy) });
+      Object.assign(z, { x, y, z: hoehe(x, y), vx: 0, vy: 0, art: KOLOSS, leben: ZOMBIE_ARTEN[KOLOSS].leben, zielX: x, zielY: y, heimX: x, heimY: y, blick: Math.atan2(fx, fy) });
       this.waechter++; this.bewacht.add(kiste.id); kiste.n |= 128; // Bit 7: bewacht (Client glimmt sie stärker)
       inhalt.push({ id: 0, art: lohn[Math.floor(wz() * lohn.length)], n: 1, x: kiste.x, y: kiste.y, z: kiste.z }); // Lohn: eine Waffe dazu
     }
@@ -974,7 +974,13 @@ export class Raum {
     const zx = this.wege.x[t.ziel], zy = this.wege.y[t.ziel];
     const d = Math.hypot(zx - t.k.x, zy - t.k.y);
     if (d < 1.5) {
-      const naechstes = this.wege.weiter(t.ziel, t.vorher ?? -1, this.zufall);
+      let naechstes = this.wege.weiter(t.ziel, t.vorher ?? -1, this.zufall);
+      // 19.12. Abend: schwach ausgerüstete Bots (keine Fernwaffe ab Selten) laufen nicht in den Bahnhofsplatz, solange der Riese lebt
+      if (this.riese && !this.botStark(t) && this.rieseLebt()) {
+        const nah = (i: number) => i >= 0 && Math.hypot(this.wege.x[i] - this.riese!.x, this.wege.y[i] - this.riese!.y) < 42;
+        for (let v = 0; v < 4 && nah(naechstes); v++) naechstes = this.wege.weiter(t.ziel, t.vorher ?? -1, this.zufall);
+        if (nah(naechstes) && t.vorher !== undefined && t.vorher >= 0) naechstes = t.vorher;
+      }
       t.vorher = t.ziel; t.ziel = naechstes;
       if (this.zufall() < 0.04) t.pause = 1 + this.zufall() * 3;
       else if (this.zufall() < 0.3) this.hausBesuchPlanen(t);
@@ -1009,13 +1015,18 @@ export class Raum {
     }
     if (t.inv.heilen > 0) { t.absicht = { ...RUHE, blick: t.k.blick }; return true; }
     if (t.leben < 55 && heilenStarten(t.inv, t.leben)) { t.absicht = { ...RUHE, blick: t.k.blick }; return true; }
-    let ziel: { x: number; y: number; z: number; d: number; blaeher: boolean; weste?: boolean } | null = null;
+    // 19.12. Abend (Bots kannten den Riesen nicht): erst ausweichen – aus dem Zielkreis eines fliegenden Brockens und aus dem
+    // Stampf-Ring, sobald er ihn ankündigt; rennend vom Mittelpunkt weg, Blick bleibt auf dem Riesen (Seitwärts-/Rückwärtslauf)
+    const flucht = Raum.ohneAusweichen ? null : this.botAusweichen(t);
+    if (flucht) { t.absicht = flucht; return true; }
+    let ziel: { x: number; y: number; z: number; d: number; blaeher: boolean; weste?: boolean; gross?: boolean } | null = null;
     for (const z of this.horde.zombies) {
       if (z.zustand === Z.TOT || Math.abs(z.x - t.k.x) > 16 || Math.abs(z.y - t.k.y) > 16) continue;
       const d = Math.hypot(z.x - t.k.x, z.y - t.k.y);
-      const gefaehrlich = z.zustand === Z.JAGEN || z.zustand === Z.ANGRIFF || d < 2.2;
+      // Riese: gut ausgerüstete Bots schießen weiter, auch wenn er zu seinem Platz zurückgeht (sonst erholt er sich dort)
+      const gefaehrlich = z.zustand === Z.JAGEN || z.zustand === Z.ANGRIFF || d < 2.2 || (z.art === RIESE && d < 15 && this.botStark(t));
       // 19.12. Abend: nur mit freier Sicht (oder ganz nah) – vorher schossen Bots Kugeln in Wände, hinter denen ein Zombie jagte
-      if (gefaehrlich && (!ziel || d < ziel.d) && (d < 2.2 || (this.welt.strahl(t.k.x, t.k.y, z.x, z.y, t.k.z + 1.3) >= 1 && !this.autoImWeg(t.k.x, t.k.y, z.x, z.y)))) ziel = { x: z.x, y: z.y, z: z.z, d, blaeher: z.art === BLAEHER, weste: !!artVon(z).panzer };
+      if (gefaehrlich && (!ziel || d < ziel.d) && (d < 2.2 || (this.welt.strahl(t.k.x, t.k.y, z.x, z.y, t.k.z + 1.3) >= 1 && !this.autoImWeg(t.k.x, t.k.y, z.x, z.y)))) ziel = { x: z.x, y: z.y, z: z.z, d, blaeher: z.art === BLAEHER, weste: !!artVon(z).panzer, gross: z.art === RIESE };
     }
     if (!ziel) return false;
     // Bläher (13.12.): nicht in seinem Platz-Umkreis erledigen – rückwärts weg (Blick bleibt auf ihm), erst ab PLATZ_R + 1 m schießen
@@ -1049,6 +1060,8 @@ export class Raum {
     // zu und schlug unter 1,9 m mit der Faust, obwohl die Waffe geladen war (Koloss mit 5 Schuss und Fäusten erledigt, Messung mess_bot_arten)
     if (fern && ziel.d < 15) {
       if (ziel.d < 4) { e.vor = -1; e.rennen = ziel.d < 2.5; }
+      // Riese: Abstand 9 m halten (Stampfring 6 m, Hieb 2,4 m), seitlich pendeln gegen den Brockenvorhalt
+      if (ziel.gross) { e.vor = ziel.d < 9 ? -1 : 0; e.rennen = ziel.d < 7; e.seit = Math.floor(this.tick / (2 * TAKT)) % 2 ? 0.7 : -0.7; }
       if (t.inv.hand !== 1) e.wechseln = !t.alt.wechseln;
       e.schuss = true;
       // Zielstrahl wie ein Spieler: waagrecht, in einem Viertel der Schüsse auf den Kopf (1,68 m), sonst auf die Brust, etwas Streuung
@@ -1061,6 +1074,34 @@ export class Raum {
     else return false;
     t.absicht = e;
     return true;
+  }
+
+  /** nur für Messungen (mess_bot_riese): Ausweichen abschalten */
+  static ohneAusweichen = false;
+  /** Fernwaffe ab Selten mit Munition – genug, um sich an den Riesen zu wagen */
+  private botStark(t: Teilnehmer) {
+    return !!t.inv.fern && t.inv.fernStufe >= 2 && (t.inv.magazin > 0 || t.inv.muni[DINGE[t.inv.fern].waffe!.muni as 'muni_p'] > 10);
+  }
+  private rieseLebt() { return this.horde.zombies.some((z) => z.art === RIESE && z.zustand !== Z.TOT); }
+
+  /** 19.12. Abend: Fluchtabsicht, wenn der Bot in einem Brocken-Zielkreis (+0,8 m) oder im angekündigten Stampf-Ring (+1 m) steht */
+  private botAusweichen(t: Teilnehmer): Eingabe | null {
+    let gx = 0, gy = 0, blick: number | null = null;
+    for (const k of this.horde.brocken) {
+      const d = Math.hypot(t.k.x - k.x1, t.k.y - k.y1);
+      if (d < WURF_R + 0.8) { gx += (t.k.x - k.x1) / (d || 1); gy += (t.k.y - k.y1) / (d || 1); blick = Math.atan2(k.x0 - t.k.x, k.y0 - t.k.y); }
+    }
+    for (const z of this.horde.zombies) {
+      if (z.art !== RIESE || z.zustand === Z.TOT || !z.stampf) continue;
+      const d = Math.hypot(t.k.x - z.x, t.k.y - z.y);
+      if (d < STAMPF_R + 1) { gx += (t.k.x - z.x) / (d || 1); gy += (t.k.y - z.y) / (d || 1); blick = Math.atan2(z.x - t.k.x, z.y - t.k.y); }
+    }
+    if (blick === null) return null;
+    // Fluchtrichtung in Blick-Koordinaten zerlegen: vor = Anteil entlang des Blicks, seit = quer (rechts positiv wie bei Spielern)
+    const fw = Math.atan2(gx, gy), dw = fw - blick;
+    // mit geladener Fernwaffe in der Hand wird beim Ausweichen weitergeschossen (Brust, etwas Streuung) – dann ohne Rennen (Zielen bremst ohnehin)
+    const feuer = !!t.inv.fern && t.inv.hand === 1 && t.inv.magazin > 0;
+    return { seq: 0, vor: Math.cos(dw), seit: Math.sin(dw), rennen: !feuer, springen: false, blick: blick + (this.zufall() - 0.5) * 0.08, zielen: feuer, schuss: feuer, ...(feuer ? { zielS: 0, zielA: 1.5 } : {}) } as Eingabe;
   }
 
   /** 19.12. Abend: steht ein Auto (Ersatzkreis 1,2 m) zwischen zwei Punkten? Autos fangen Kugeln ab, die Wand-Sichtlinie kennt sie nicht */
