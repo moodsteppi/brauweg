@@ -30,5 +30,15 @@ export function kartenUrl(name: string): string | null {
   return DATEIEN[`./bilder/karte/${name}.webp`] ?? null;
 }
 
+/**
+ * Die Bilder für Effekte, Wesen und Vasallen (19.12.2026, mit Higgsfield erzeugt): Bögen mit Leuchtteilchen,
+ * Brocken, Runensiegeln und kleinen Wesen, dazu Wappen, Stahl und Rinde. Sie liegen unter `bilder/effekte/`;
+ * `werkzeug/brolegends-effektbilder.py` baut sie aus den Originalen. Welches Feld eines Bogens was zeigt, steht
+ * in `buehne/effektbilder.ts`.
+ */
+export function effektUrl(name: string): string | null {
+  return DATEIEN[`./bilder/effekte/${name}.webp`] ?? null;
+}
+
 /** Wie viele Bilder schon da sind — für die Bildbestellung und den Test. */
 export const bilderDa = (): number => Object.keys(DATEIEN).length;
