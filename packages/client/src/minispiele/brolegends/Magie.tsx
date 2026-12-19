@@ -111,7 +111,7 @@ const MEISTERSTUECKE = geordnet(true);
 
 export function Haendler({ held, offen, onKaufe, onVerkaufe, onPosten, onZu, breit }: HaendlerProps): React.JSX.Element {
   const blatt = useRef<HTMLDivElement>(null);
-  const haupt = hauptelement(held.kit);
+  const haupt = hauptelementVon({ kit: held.kit, tasche: [], auto: held.auto });
   const tipps = haupt ? BAU[haupt].map(gegenstandNr) : [];
   // Vorgewählt: das Nächste aus der Empfehlung, das noch nicht in der Tasche liegt — sonst das erste Meisterstück.
   const [wahl, setWahl] = useState<Wahl>(() => ({ nr: tipps.find((nr) => !held.tasche.includes(nr)) ?? MEISTERSTUECKE[0]!.liste[0]!.nr, platz: -1 }));

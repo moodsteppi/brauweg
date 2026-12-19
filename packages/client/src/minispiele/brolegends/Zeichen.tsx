@@ -635,6 +635,50 @@ const BILDER: Record<string, React.ReactNode> = {
       <path {...F} d="M7.5 9h9L20 21.5H4z" />
     </>
   ),
+
+  // ---- Auto-Angriffe (19.12.2026), je Element einer; die gemalten Bilder liegen als auto-<element>.webp bei den Fähigkeiten ----
+  // Eissplitter: ein langer Splitter, schräg im Flug, mit zwei Funkeln.
+  'auto-eis': (
+    <>
+      <polygon {...F} points="20.5,3 15.5,5.5 4,20 9.5,18.5 18.500,8.500" />
+      <path d="M5 4.5v4.5M2.750 6.750h4.500M19 15v4.500M16.750 17.250h4.500" strokeWidth="1.7" />
+    </>
+  ),
+  // Glutwurf: ein glühender Brocken, hinter dem Flammen herziehen.
+  'auto-feuer': (
+    <>
+      <circle {...F} cx="15" cy="15" r="5.500" />
+      <path d="M10 9.500 4.500 4M14 7.500 11.500 2.500M7.500 13 2.500 11" strokeWidth="2.2" />
+    </>
+  ),
+  // Funkenschlag: ein kleiner Blitz zwischen Funken, die nach beiden Seiten springen.
+  'auto-blitz': (
+    <>
+      <polygon {...F} points="13.500,3 7.500,12.500 11.500,12.500 10,21 16.500,10.500 12.500,10.500" />
+      <path d="M2.500 7 5.500 8.500M2 13.500h3.500M18.500 15.500l3 1.500M18.500 10.500H22" strokeWidth="1.8" />
+    </>
+  ),
+  // Flossenklatscher: die Flosse im Schwung, davor der Bogen des Schlags.
+  'auto-tier': (
+    <>
+      <path {...F} d="M3.500 20.500C3 13 6.500 6.500 13.500 4c2.500 3.500 2.500 7.500 0 11-2.500 3.500-6 5.500-10 5.500z" />
+      <path d="M17 5.500c2.500 3.500 2.500 8.500-.500 12.500M20.500 8c1.500 2.500 1.500 6-.500 8.500" strokeWidth="1.8" />
+    </>
+  ),
+  // Kieselwurf: ein kantiger Stein im Flug.
+  'auto-erde': (
+    <>
+      <polygon {...F} points="10,7.500 17,6 21.500,11 20,17.500 12.500,19.500 8,14.500" />
+      <path d="M2.500 8h4M2 12.500h3.500M3 17h3.500" strokeWidth="2" />
+    </>
+  ),
+  // Schattenbiss: zwei Kiefer mit Zähnen, die zuschnappen.
+  'auto-dunkel': (
+    <>
+      <path {...F} d="M2.500 7.500c4-3.500 15-3.500 19 0l-2.500 1-1.500 4.500-2.500-4-2.500 4.500-2.500-4.500-2.500 4-1.500-4.500z" />
+      <path {...F} d="M4.500 20c3 1.500 12 1.500 15 0l-1.500-4-2 2.500-2.500-3-1.500 3-1.500-3-2.500 3-2-2.500z" />
+    </>
+  ),
 };
 
 export type ZeichenName = string;

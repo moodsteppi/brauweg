@@ -19,18 +19,20 @@
  * Ort (`spiegelSchritt`), statt zu springen.
  */
 
+import { autoNr, autoPer } from './kern/autoangriff';
 import { rechneSicht } from './kern/blick';
+import type { Element } from './kern/elemente';
 import { FAEHIGKEITEN, PLAETZE, faehigkeit, faehigkeitNr } from './kern/faehigkeiten';
 import { TASCHE } from './kern/laden';
-import { AKTIV_REIHE, E, type Ereignis, type Feld, type FeldArt, type Geschoss, type GeschossArt, type Held, type Mauer, type Posten, type Vasall, type VasallTyp, type Welt, type Zielangabe, RUTSCH_DAUER, RUTSCH_TEMPO, VASALL, einheit, heldReichweite, heldTempo, kaufe, kaufePosten, leereZustaende, lerne, loese, nutze, sprungOrt, stellePosten, strudelZug, rutschLenken, tempoVon, verkaufe, waehle, weite, wirke, wurfBereit } from './kern/welt';
+import { AKTIV_REIHE, E, type Ereignis, type Feld, type FeldArt, type Geschoss, type GeschossArt, type Held, type Mauer, type Posten, type Vasall, type VasallTyp, type Welt, type Zielangabe, RUTSCH_DAUER, RUTSCH_TEMPO, VASALL, einheit, heldReichweite, heldTempo, kaufe, kaufePosten, leereZustaende, lerne, loese, nutze, sprungOrt, stellePosten, strudelZug, rutschLenken, tempoVon, verkaufe, waehle, waehleAuto, weite, wirke, wurfBereit } from './kern/welt';
 
 /** So oft funkt ein Gerät (je Sekunde). */
 const FUNK_HZ = 15;
 /** Obergrenze der Zahlen in einem Funk (server/src/realtime/gateway.ts, BROLEGENDS_WERTE). */
 export const WERTE_MAX = 800;
-const KOPF = 8;
+const KOPF = 9;
 /** Je Pinguin: 9 Grundwerte, Kit, 4 Ränge, 4 Abklingzeiten, 22 Zustände und Uhren, 6 Taschenplätze, 7 weitere, 3 für die Wirkzeit (siehe `packeHeld`). */
-const HELD_WERTE = 70;
+const HELD_WERTE = 71;
 const POSTEN_WERTE = 6;
 const POSTEN_MAX = 8;
 const MAUER_WERTE = 9;
@@ -46,7 +48,7 @@ const EREIGNISSE_JE_FUNK = 8;
 
 const TYPEN: readonly VasallTyp[] = ['nah', 'fern', 'belagerer'];
 // Neue Arten immer hinten anhängen: Die Stelle in der Liste ist die Zahl im Funk.
-const GESCHOSSARTEN: readonly GeschossArt[] = ['ball', 'pfeil', 'kugel', 'zapfen', 'fisch', 'lawine', 'schnee', 'harpune', 'haken', 'feuer', 'frost'];
+const GESCHOSSARTEN: readonly GeschossArt[] = ['ball', 'pfeil', 'kugel', 'zapfen', 'fisch', 'lawine', 'schnee', 'harpune', 'haken', 'feuer', 'frost', 'splitter', 'glut', 'funke', 'kiesel', 'schatten', 'kette'];
 const FELDARTEN: readonly FeldArt[] = ['feuer', 'brocken', 'anker', 'wirbel', 'strudel', 'sturm'];
 
 const r1 = (v: number): number => Math.round(v * 10) / 10;
@@ -138,6 +140,8 @@ function packeHeld(h: Held, aus: number[]): void {
     h.wirkPlatz >= 0 ? (h.wirkPlatz + 1) * 10 + Math.min(9.99, Math.max(0.01, r2(h.wirkUhr))) : 0,
     h.wirkPlatz < 0 ? 0 : h.wirkZiel >= 0 ? h.wirkZiel : r2(h.wirkX),
     h.wirkPlatz < 0 || h.wirkZiel >= 0 ? 0 : r2(h.wirkZ),
+    // Der Auto-Angriff (19.12.2026): die Nummer seines Elements, −1 = noch keiner gewählt.
+    autoNr(h.auto),
   );
 }
 
@@ -148,7 +152,8 @@ export function packeWelt(w: Welt): number[] {
   const felder = w.felder.slice(0, FELDER_MAX);
   const mauern = w.mauern.slice(0, MAUERN_MAX);
   const posten = w.posten.slice(0, POSTEN_MAX);
-  const d: number[] = [r2(w.zeit), r1(w.naechsteWelle), w.ausgang ? w.ausgang.sieger * 2 + (w.ausgang.grund === 'kills' ? 1 : 0) : -1, vasallen.length, geschosse.length, felder.length, mauern.length, posten.length];
+  // Die letzte Zahl im Kopf: wie lange die Startwahl noch läuft (0 = das Spiel läuft).
+  const d: number[] = [r2(w.zeit), r1(w.naechsteWelle), w.ausgang ? w.ausgang.sieger * 2 + (w.ausgang.grund === 'kills' ? 1 : 0) : -1, vasallen.length, geschosse.length, felder.length, mauern.length, posten.length, r1(Math.max(0, w.startUhr))];
   for (const h of w.helden) packeHeld(h, d);
   for (const t of w.tuerme) d.push(t.tot ? -1 : Math.round(t.hp), t.ziel);
   for (const n of w.nexus) d.push(n.tot ? -1 : Math.round(n.hp));
@@ -258,6 +263,7 @@ function entpackeHeld(h: Held, d: readonly number[], i: number, eigener: boolean
   h.lager = d[i + 64]!;
   h.drachen = d[i + 65]!;
   h.verdient = d[i + 66]!;
+  h.auto = autoPer(d[i + 70]!);
   // Wirkzeit: Der Gastgeber entscheidet. Nur beim eigenen Pinguin gilt kurz die eigene Vorhersage (`eigenWurf`).
   const wirk = d[i + 67]!;
   if (wirk > 0) {
@@ -292,6 +298,7 @@ export function entpackeWelt(w: Welt, s: Spiegel, d: readonly number[], ich: num
   w.zeit = d[0]!;
   w.naechsteWelle = d[1]!;
   w.ausgang = d[2]! < 0 ? null : { sieger: Math.floor(d[2]! / 2), grund: d[2]! % 2 === 1 ? 'kills' : 'nexus' };
+  w.startUhr = d[8]!;
   let i = KOPF;
   for (const h of w.helden) {
     entpackeHeld(h, d, i, h.sitz === ich, s);
@@ -461,7 +468,8 @@ export function spiegelSchritt(w: Welt, s: Spiegel, ich: number, dt: number): vo
   // Der eigene Pinguin: dieselben Regeln wie im Kern (heldSchritt), nur ohne Schaden und Angriff.
   const h = w.helden[ich]!;
   h.bewegt = false;
-  if (h.tot) return;
+  // Startwahl: Die Welt steht, auch der eigene Pinguin.
+  if (h.tot || w.startUhr > 0) return;
   // Treibsand und Wirbelsturm des Gegners ziehen zur Mitte — auch Betäubte. Beim Gastgeber tut das der Kern (felderSchritt).
   for (const f of w.felder) if ((f.art === 'strudel' || f.art === 'sturm') && f.team !== h.team) strudelZug(w, f, h, dt, true);
   // Betäubt oder vom Engel aufgefangen: Er steht (liegt) still.
@@ -519,7 +527,7 @@ export interface Anschluss {
 }
 
 /** Befehle des Gasts im Ereignisfeld. */
-const BEFEHL = { wirke: 1, lerne: 2, kaufe: 3, kaufePosten: 4, stellePosten: 5, verkaufe: 6, waehle: 7, nutze: 8 } as const;
+const BEFEHL = { wirke: 1, lerne: 2, kaufe: 3, kaufePosten: 4, stellePosten: 5, verkaufe: 6, waehle: 7, nutze: 8, waehleAuto: 9 } as const;
 
 /** Was der Gastgeber je Gast verwahrt. */
 interface Gastzustand {
@@ -572,6 +580,11 @@ export class Gastgeber {
         }
       } else if (b[0] === BEFEHL.lerne) lerne(w, h, b[1]!);
       else if (b[0] === BEFEHL.waehle) waehle(w, h, b[1]!, FAEHIGKEITEN[b[2]!]?.id ?? '');
+      else if (b[0] === BEFEHL.waehleAuto) {
+        // Startwahl: Der Kern prüft, ob die Wahl noch läuft. Wer nichts schickt, bekommt nach der Frist einen zugelost.
+        const element = autoPer(b[1]!);
+        if (element) waehleAuto(w, h, element);
+      }
       else if (b[0] === BEFEHL.nutze) {
         // Wie beim Wurf: vom Ort aus, den der Gast hatte. Versetzt der Sternensprung ihn, gilt ab jetzt dieser Ort.
         if (g.soll && !h.tot && h.engelUhr <= 0) {
@@ -631,7 +644,7 @@ export class Gastgeber {
     if (w.ausgang && (this.nachEnde += 1) > 10) return;
     // Ereignisse seit dem letzten Funk. Staut es sich (große Schlacht), fallen zuerst die Treffer weg: Die sind nur Funken.
     let neu = w.ereignisse.filter((x) => x.nr > this.gesendet);
-    if (neu.length > EREIGNISSE_JE_FUNK) neu = neu.filter((x) => x.art !== E.treffer && x.art !== E.schuss);
+    if (neu.length > EREIGNISSE_JE_FUNK) neu = neu.filter((x) => x.art !== E.treffer && x.art !== E.schuss && x.art !== E.auto);
     const jetzt = neu.slice(0, EREIGNISSE_JE_FUNK);
     this.gesendet = jetzt.length > 0 ? jetzt[jetzt.length - 1]!.nr : w.ereignisNr;
     if (neu.length <= EREIGNISSE_JE_FUNK) this.gesendet = w.ereignisNr;
@@ -750,6 +763,11 @@ export class Gast {
   /** Draft: Diese Fähigkeit auf den leeren Platz. Der Gastgeber prüft, ob sie im Angebot war. */
   waehle(platz: number, id: string): void {
     this.befehle.push([BEFEHL.waehle, platz, faehigkeitNr(id)]);
+  }
+
+  /** Startwahl: dieser Auto-Angriff. Der Gastgeber setzt ihn; bis sein Funk ihn bestätigt, steht er hier noch nicht. */
+  waehleAuto(element: Element): void {
+    this.befehle.push([BEFEHL.waehleAuto, autoNr(element)]);
   }
 
   kaufe(gegenstand: number): void {

@@ -57,6 +57,32 @@ function rauschen(dauer: number, stark: number, filter: number): void {
 
 export const klang = {
   schuss: (): void => ton(520, 0.08, { art: 'triangle', bis: 300, stark: 0.08 }),
+  /**
+   * Der Auto-Angriff, je Element ein eigener Ton (Nummer in `ELEMENT_REIHE`): Eis klirrt hell, Feuer faucht, Blitz
+   * knistert kurz, Tier klatscht, Erde poltert, Dunkel haucht tief. Fremde Angriffe klingen leiser.
+   */
+  auto: (element: number, eigen = true): void => {
+    const s = eigen ? 1 : 0.45;
+    if (element === 0) {
+      ton(1500, 0.07, { art: 'triangle', bis: 900, stark: 0.07 * s });
+      ton(2300, 0.05, { art: 'sine', bis: 1700, stark: 0.04 * s, ab: 0.02 });
+    } else if (element === 1) {
+      rauschen(0.12, 0.1 * s, 1400);
+      ton(260, 0.12, { art: 'sawtooth', bis: 140, stark: 0.06 * s });
+    } else if (element === 2) {
+      ton(1900, 0.045, { art: 'square', bis: 600, stark: 0.05 * s });
+      rauschen(0.04, 0.09 * s, 5200);
+    } else if (element === 3) {
+      rauschen(0.09, 0.2 * s, 900);
+      ton(190, 0.09, { art: 'sine', bis: 90, stark: 0.14 * s });
+    } else if (element === 4) {
+      ton(120, 0.14, { art: 'sine', bis: 60, stark: 0.2 * s });
+      rauschen(0.1, 0.12 * s, 500);
+    } else {
+      ton(240, 0.16, { art: 'sawtooth', bis: 110, stark: 0.055 * s });
+      ton(480, 0.12, { art: 'sine', bis: 180, stark: 0.04 * s, ab: 0.02 });
+    }
+  },
   treffer: (): void => rauschen(0.07, 0.12, 1800),
   wurf: (platz: number): void => {
     if (platz === 2) {

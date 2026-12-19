@@ -11,6 +11,7 @@
  * Stufe gibt (`STUFEN`), kommt aus `kern/elemente.ts`; den Text je Stufe schreibt `bonusText`.
  */
 
+import { AUTOANGRIFFE } from './kern/autoangriff';
 import { ELEMENT_REIHE, type Element, HOECHSTENS, STUFEN, bonusText, elementVon, vorschau, zaehle } from './kern/elemente';
 import { faehigkeitPer } from './kern/faehigkeiten';
 import { GEGENSTAENDE } from './kern/laden';
@@ -52,19 +53,19 @@ export const naechsteStufe = (anzahl: number): number | null => STUFEN_REIHE.fin
 export const stufenText = (e: Element, stufe: number): string => bonusText(e, stufe);
 
 export interface Elementquelle {
-  /** Woher der Stein kommt. `angriff` ist für den Grundangriff vorgesehen, den es mit Element noch nicht gibt. */
+  /** Woher der Stein kommt: eine Fähigkeit, ein Meisterstück oder der Auto-Angriff. */
   art: 'faehigkeit' | 'gegenstand' | 'angriff';
   id: string;
   name: string;
 }
 
 /**
- * Der Grundangriff eines Pinguins mit seinem Element.
- * >>> PLATZ FÜR DEN AUTO-ANGRIFF <<< Heute hat er kein Element und keinen eigenen Namen: `null`. Sobald es ihn
- * gibt, hier Name, Zeichen und Element liefern — Übersicht (Heldenblatt und Elementtafel) zeigen ihn dann von selbst.
+ * Der Auto-Angriff eines Pinguins mit seinem Element (kern/autoangriff.ts): Name, Kennung für Bild und Zeichen
+ * (`auto-<element>`) und Element. `null`, solange keiner gewählt ist (nur in der Startwahl und in Proben).
  */
-export function grundangriff(_h: Elementtraeger): { name: string; zeichen: string; element: Element } | null {
-  return null;
+export function grundangriff(h: Elementtraeger): { name: string; zeichen: string; element: Element } | null {
+  const a = h.auto ? AUTOANGRIFFE[h.auto] : null;
+  return a ? { name: a.name, zeichen: a.id, element: a.element } : null;
 }
 
 /** Woher die Steine eines Elements kommen: Fähigkeiten im Kit, das Meisterstück in der Tasche (nur eines je Element zählt). */
