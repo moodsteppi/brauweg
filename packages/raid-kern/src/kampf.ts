@@ -18,7 +18,9 @@ export const ARTEN = [
 export type Art = (typeof ARTEN)[number];
 export type Typ = 'nah' | 'fern' | 'muni' | 'heil' | 'wert' | 'bau' | 'kiste' | 'wurf';
 
-export interface Waffe { schaden: number; weite: number; pause: number; streuung: number; magazin: number; muni?: Art; laerm: number; kugeln: number; nachladen: number; winkel?: number }
+export interface Waffe { schaden: number; weite: number; pause: number; streuung: number; magazin: number; muni?: Art; laerm: number; kugeln: number; nachladen: number; winkel?: number;
+  /** Trommel: Stufe ändert das Magazin nicht (Revolver bleibt bei 6 Schuss) */
+  festesMagazin?: boolean }
 export interface DingInfo { name: string; typ: Typ; wert: number; waffe?: Waffe; stapel?: number }
 
 export const DINGE: Record<Art, DingInfo> = {
@@ -31,7 +33,7 @@ export const DINGE: Record<Art, DingInfo> = {
   // 19.12.: Dauerfeuer (Taste halten) – MP nah und schnell mit Pistolenmunition, Sturmgewehr mittlere Weite mit Gewehrmunition
   mp: { name: 'Maschinenpistole', typ: 'fern', wert: 0, waffe: { schaden: 13, weite: 35, pause: 0.095, streuung: 0.075, magazin: 30, muni: 'muni_p', laerm: 85, kugeln: 1, nachladen: 1.9 } },
   // 19.12.: Revolver – sechs Schuss, schwerer Treffer (Kopf 116 = Läufer tot), langsam, laut
-  revolver: { name: 'Revolver', typ: 'fern', wert: 0, waffe: { schaden: 58, weite: 55, pause: 0.55, streuung: 0.03, magazin: 6, muni: 'muni_p', laerm: 95, kugeln: 1, nachladen: 2.4 } },
+  revolver: { name: 'Revolver', typ: 'fern', wert: 0, waffe: { schaden: 58, weite: 55, pause: 0.55, streuung: 0.03, magazin: 6, muni: 'muni_p', laerm: 95, kugeln: 1, nachladen: 2.4, festesMagazin: true } },
   sturm: { name: 'Sturmgewehr', typ: 'fern', wert: 0, waffe: { schaden: 22, weite: 85, pause: 0.14, streuung: 0.032, magazin: 30, muni: 'muni_g', laerm: 120, kugeln: 1, nachladen: 2.3 } },
   muni_p: { name: 'Pistolenmunition', typ: 'muni', wert: 0, stapel: 12 },
   muni_s: { name: 'Schrotpatronen', typ: 'muni', wert: 0, stapel: 6 },

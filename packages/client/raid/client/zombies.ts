@@ -2,11 +2,12 @@
 // Zombies zeichnen: Tripo-Modell mit Animationen (Stehen, Schlurfen, Rennen, Schlagen, Fallen),
 // zwischen zwei Ständen geglättet. Bis das Modell geladen ist, stehen graue Platzhalter da.
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as skelettKlon } from 'three/addons/utils/SkeletonUtils.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import type { ZombieZeile } from '../../../raid-kern/src/protokoll.ts';
-import { ZOMBIE_ARTEN, SCHREIER, BLAEHER } from '../../../raid-kern/src/zombies.ts';
+import { ZOMBIE_ARTEN, SCHREIER, BLAEHER, POLIZIST } from '../../../raid-kern/src/zombies.ts';
 import { hauptachsen } from './dinge.ts';
 import type { Stand } from './netz.ts';
 
@@ -24,6 +25,8 @@ const ART_BILD: { breite: number; toene: [number, number, number][]; clip: numbe
   { breite: 0.84, toene: [[1.5, 0.92, 0.88]], clip: 1.05 },
   // Bläher (13.12.): aufgedunsen breit, gelbgrün-fahl, schwerfällig
   { breite: 1.42, toene: [[1.08, 1.22, 0.62]], clip: 0.8 },
+  // Polizist (19.12. Abend): kühl-bläulich, dazu Weste mit Schriftzug und Mütze (westeAnziehen)
+  { breite: 1.04, toene: [[0.74, 0.82, 1.1]], clip: 0.98 },
 ];
 
 const VERZUG = 110;
@@ -160,6 +163,49 @@ export class Zombies {
   }
 
   /** Axt an den rechten Handknochen; die Knochen erben die Modellskalierung, daher hier gegenrechnen */
+  /** 19.12. Abend: Schutzweste (Kasten am oberen Rücken-Knochen, vorn/hinten „POLIZEI“) und Dienstmütze am Kopf – einmal gebaute Teile, geteilt */
+  private westeTeile?: { weste: THREE.BufferGeometry; mats: THREE.Material[]; muetze: THREE.Object3D };
+  private westeAnziehen(u: Untoter, innen: THREE.Object3D) {
+    if (!this.westeTeile) {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 128;
+      const x = c.getContext('2d')!; x.fillStyle = '#1b2433'; x.fillRect(0, 0, 256, 128);
+      x.fillStyle = '#e8ecf2'; x.font = 'bold 44px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('POLIZEI', 128, 52);
+      x.fillStyle = '#c9d63a'; x.fillRect(0, 92, 256, 10); // Reflexstreifen
+      const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+      const stoff = new THREE.MeshStandardMaterial({ color: 0x1b2433, roughness: 0.85 }), schrift = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 });
+      const m = new THREE.Group();
+      const kappe = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.1, 0.075, 14), stoff); kappe.position.y = 0.04;
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.102, 0.102, 0.022, 14), new THREE.MeshStandardMaterial({ color: 0xc9d63a, roughness: 0.6 })); band.position.y = 0.012;
+      const schirm = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.01, 0.07), new THREE.MeshStandardMaterial({ color: 0x0c0f14, roughness: 0.4 })); schirm.position.set(0, 0.002, 0.1);
+      m.add(kappe, band, schirm);
+      // Kastenflächen: +x, -x, +y, -y, +z (vorn), -z (hinten)
+      this.westeTeile = { weste: new RoundedBoxGeometry(1, 1, 1, 2, 0.08), mats: [stoff, stoff, stoff, stoff, schrift, schrift], muetze: m };
+    }
+    innen.updateMatrixWorld(true);
+    let wa: THREE.Object3D | undefined, ne: THREE.Object3D | undefined, kopf: THREE.Object3D | undefined; const sp: THREE.Object3D[] = [];
+    innen.traverse((b) => { if (!(b as THREE.Bone).isBone) return; if (b.name === 'Waist') wa = b; if (b.name === 'NeckTwist01') ne = b; if (/head$/i.test(b.name) && !kopf) kopf = b; if (/spine/i.test(b.name)) sp.push(b); });
+    // zweiteilig (Probe polizist.cjs): oben mit Schrift an Spine02, unten an Spine01 – eine starre Weste bis zur Hüfte stand beim Rennen
+    // (Rumpf vorgebeugt) wie ein Rucksack vom Rücken ab
+    const oben = sp.find((b) => b.name === 'Spine02') ?? sp[sp.length - 1], unten = sp.find((b) => b.name === 'Spine01') ?? oben;
+    if (!wa || !ne || !oben) return;
+    const pw = wa.getWorldPosition(new THREE.Vector3()), pn = ne.getWorldPosition(new THREE.Vector3()), po = oben.getWorldPosition(new THREE.Vector3());
+    const g = (ZOMBIE_ARTEN[POLIZIST]?.groesse ?? 1) * (ART_BILD[POLIZIST]?.breite ?? 1);
+    // gemessen: Rumpf z −0,24…0,05 in Ruhelage
+    const teil = (y0: number, y1: number, mats: THREE.Material | THREE.Material[], knochen: THREE.Object3D) => {
+      const w = new THREE.Mesh(this.westeTeile!.weste, mats);
+      w.scale.set(0.42 * g, Math.max(0.08, y1 - y0), 0.32 * g); w.position.set((pw.x + pn.x) / 2, (y0 + y1) / 2, (pw.z + pn.z) / 2 + 0.015); w.castShadow = true;
+      innen.parent!.add(w); w.updateMatrixWorld(true); knochen.attach(w);
+    };
+    const mitte = po.y - 0.06;
+    teil(mitte, pn.y - 0.04, this.westeTeile.mats, oben);
+    teil(pw.y - 0.06, mitte + 0.01, this.westeTeile.mats[0], unten);
+    if (kopf) {
+      const k = this.westeTeile.muetze.clone(); k.scale.setScalar(g);
+      k.position.set(pn.x, pn.y + 0.2 * g, pn.z + 0.01);
+      innen.parent!.add(k); k.updateMatrixWorld(true); kopf.attach(k);
+    }
+  }
+
   private axtAnhaengen(u: Untoter) {
     if (!this.axt || u.obj.userData.axt) return;
     let hand: THREE.Object3D | null = null, notfall: THREE.Object3D | null = null;
@@ -261,6 +307,7 @@ export class Zombies {
       else if (sp.length) u.bauch = sp.length > 1 ? [sp[0], sp[sp.length - 1]] : [sp[0]];
     }
     if (art === 2) this.axtAnhaengen(u);
+    if (art === POLIZIST) this.westeAnziehen(u, innen);
     return u;
   }
 

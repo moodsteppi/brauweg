@@ -96,3 +96,11 @@ Die Tripo-Clips „gehen“ und „rennen“ tragen Root Motion (die Hüfte wand
 bis zu mehreren Metern vor ihrer Trefferzone gezeichnet: Schüsse auf den sichtbaren Körper gingen daneben.
 Behoben in `client/zombies.ts` mit `ohneWurzel()` (Trend der Hüftspur abgezogen, beim Rennen auch der feste Versatz).
 Jetzt in allen Zuständen höchstens 0,3 m Abweichung. Wer dieselben Clips anderswo nutzt, braucht denselben Schritt.
+
+## 11. Polizist mit Schutzweste (neuer starker Zombie)
+
+- Art `polizist` (Index 6, `POLIZIST`), Feld `panzer: 0.3` an der Zombie-Art: Kugeln in den Körper machen 30 %, der Kopf zählt voll (×2).
+  Granate, Molotow und Nahkampf wirken voll. Tot: Pistolenmunition, ein Drittel der Fälle Pistole/Revolver/Schrot.
+- Treffer-Ereignis Feld [10] = 1, wenn die Weste die Kugel abfing: Client zeigt Funken + Blechklang statt Blut, Schadenszahl blaugrau.
+- Bots zielen bei Westenträgern meist auf den Kopf.
+- **BR-Schritt:** für BR der passende „Elite-Gegner“: zwingt zum Zielen, statt Dauerfeuer auf den Körper.

@@ -20,7 +20,7 @@ export function mitStufe(w: Waffe, stufe = 0): Waffe {
   const s = STUFEN[Math.max(0, Math.min(MAX_STUFE, stufe | 0))];
   if (s === STUFEN[0]) return w;
   return { ...w, schaden: w.schaden * s.schaden, streuung: w.streuung * s.streuung,
-    magazin: w.magazin > 0 ? Math.round(w.magazin * s.magazin) : 0, nachladen: w.nachladen * s.nachladen };
+    magazin: w.magazin > 0 && !w.festesMagazin ? Math.round(w.magazin * s.magazin) : w.magazin, nachladen: w.nachladen * s.nachladen };
 }
 
 /** Stufe würfeln; bonus verschiebt nach oben (0 = normal, 1 = gute Kiste, 2 = Boss-/Goldkiste – keine grauen mehr) */

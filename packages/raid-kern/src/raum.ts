@@ -999,12 +999,12 @@ export class Raum {
     }
     if (t.inv.heilen > 0) { t.absicht = { ...RUHE, blick: t.k.blick }; return true; }
     if (t.leben < 55 && heilenStarten(t.inv, t.leben)) { t.absicht = { ...RUHE, blick: t.k.blick }; return true; }
-    let ziel: { x: number; y: number; z: number; d: number; blaeher: boolean } | null = null;
+    let ziel: { x: number; y: number; z: number; d: number; blaeher: boolean; weste?: boolean } | null = null;
     for (const z of this.horde.zombies) {
       if (z.zustand === Z.TOT || Math.abs(z.x - t.k.x) > 16 || Math.abs(z.y - t.k.y) > 16) continue;
       const d = Math.hypot(z.x - t.k.x, z.y - t.k.y);
       const gefaehrlich = z.zustand === Z.JAGEN || z.zustand === Z.ANGRIFF || d < 2.2;
-      if (gefaehrlich && (!ziel || d < ziel.d)) ziel = { x: z.x, y: z.y, z: z.z, d, blaeher: z.art === BLAEHER };
+      if (gefaehrlich && (!ziel || d < ziel.d)) ziel = { x: z.x, y: z.y, z: z.z, d, blaeher: z.art === BLAEHER, weste: !!artVon(z).panzer };
     }
     if (!ziel) return false;
     // Bläher (13.12.): nicht in seinem Platz-Umkreis erledigen – rückwärts weg (Blick bleibt auf ihm), erst ab PLATZ_R + 1 m schießen
@@ -1038,7 +1038,8 @@ export class Raum {
       if (t.inv.hand !== 1) e.wechseln = !t.alt.wechseln;
       e.schuss = true;
       // Zielstrahl wie ein Spieler: waagrecht, in einem Viertel der Schüsse auf den Kopf (1,68 m), sonst auf die Brust, etwas Streuung
-      e.zielS = 0; e.zielA = (this.zufall() < 0.25 ? 1.68 : 1.2) + (this.zufall() - 0.5) * 0.16 + ziel.z - t.k.z;
+      // Weste (Polizist): wie ein guter Spieler meist auf den Kopf (75 %)
+      e.zielS = 0; e.zielA = (this.zufall() < (ziel.weste ? 0.75 : 0.25) ? 1.68 : 1.2) + (this.zufall() - 0.5) * 0.16 + ziel.z - t.k.z;
     } else if (ziel.d < 1.9) {
       if (t.inv.hand !== 0) e.wechseln = !t.alt.wechseln;
       e.schuss = true;
@@ -1110,7 +1111,7 @@ export class Raum {
   }
 
   /** stoss: Zombie so viele Meter vom Angreifer wegschieben und kurz aus dem Angriff bringen (Nahkampf, Schrot aus der Nähe) */
-  private schaden(t: Teilnehmer, q: Ziel, schaden: number, stoss = 0, kopf = false) {
+  private schaden(t: Teilnehmer, q: Ziel, schaden: number, stoss = 0, kopf = false, weste = false) {
     // Bots zielen nur auf Zombies – ein Auto in ihrer Schusslinie fängt die Kugel ab, nimmt aber keinen Schaden (sonst sprengten sie
     // Wagen neben sich und dem Team aus Versehen)
     if (q.art === 'a') { const f = this.fuhrpark[q.id]; if (f) { if (!t.bot) this.autoSchaden(f, schaden, t.id); this.ereignisse.push(['blech', q.id, Math.round(q.x * 10) / 10, Math.round(q.y * 10) / 10]); } return; }
@@ -1124,7 +1125,7 @@ export class Raum {
         this.welt.schieben(z, (ax / a) * stoss, (ay / a) * stoss, 0.3, z.z);
         z.vx = 0; z.vy = 0; z.angriff = Math.max(z.angriff, 0.7);
       }
-      this.ereignisse.push(['treffer', 'z', q.id, t.id, Math.round(q.x * 10) / 10, Math.round(q.y * 10) / 10, Math.round((q.z + (kopf ? 1.7 : 1.2) * (q.h ?? 1)) * 10) / 10, tot ? 1 : 0, kopf ? 1 : 0, Math.round(schaden)]); // [9] = Schaden für die Schadenszahl (19.12.)
+      this.ereignisse.push(['treffer', 'z', q.id, t.id, Math.round(q.x * 10) / 10, Math.round(q.y * 10) / 10, Math.round((q.z + (kopf ? 1.7 : 1.2) * (q.h ?? 1)) * 10) / 10, tot ? 1 : 0, kopf ? 1 : 0, Math.round(schaden), weste ? 1 : 0]); // [10] = Weste abgefangen; [9] = Schaden für die Schadenszahl (19.12.)
       if (tot) t.erledigt++;
     } else {
       const o = this.teilnehmer.get(q.id);
@@ -1213,7 +1214,7 @@ export class Raum {
       const streu = w.streuung * salve * (e.zielen ? 0.45 : 1) * (tempo > 0.5 ? 1.7 : 1) * (t.k.amBoden ? 1 : 2.5);
       const ziele = this.ziele(t, w.weite);
       let ende = 0;
-      const getroffen = new Map<Ziel, number>(), kopf = new Set<Ziel>();
+      const getroffen = new Map<Ziel, number>(), kopf = new Set<Ziel>(), weste = new Set<Ziel>();
       // Kopftreffer: Fadenkreuz-Strahl liegt beim Ziel auf Kopfhöhe (Zombie 1,8 m: 1,48–1,92 m; Spieler 1,25–1,7 m) – doppelter Schaden
       const zielA = Number.isFinite(e.zielA) ? Math.max(-1, Math.min(4, e.zielA!)) : NaN, zielS = Number.isFinite(e.zielS) ? Math.max(-2, Math.min(2, e.zielS!)) : NaN;
       for (let k = 0; k < w.kugeln; k++) {
@@ -1227,10 +1228,12 @@ export class Raum {
             const hf = r.ziel.h ?? 1, h = zielA + zielS * r.ende + z - r.ziel.z, [k0, k1] = r.ziel.art === 'z' ? [1.48 * hf, 1.92 * hf] : [1.25, 1.7];
             if (h >= k0 && h <= k1) { mal = 2; kopf.add(r.ziel); }
           }
+          // Schutzweste (Polizist): Körpertreffer abgeschwächt, Kopf voll
+          if (mal === 1 && r.ziel.art === 'z') { const zz = this.horde.zombies.find((q) => q.id === r.ziel!.id), pz = zz ? artVon(zz).panzer : undefined; if (pz) { mal = pz; weste.add(r.ziel); } }
           getroffen.set(r.ziel, (getroffen.get(r.ziel) ?? 0) + w.schaden * abfall * mal);
         }
       }
-      for (const [q, s] of getroffen) this.schaden(t, q, Math.round(s), art === 'schrot' && Math.hypot(q.x - x, q.y - y) < 6 ? 0.8 : 0, kopf.has(q));
+      for (const [q, s] of getroffen) this.schaden(t, q, Math.round(s), art === 'schrot' && Math.hypot(q.x - x, q.y - y) < 6 ? 0.8 : 0, kopf.has(q), weste.has(q) && !kopf.has(q));
       this.horde.laerm(x, y, w.laerm);
       const ex = x + Math.sin(e.blick) * ende, ey = y + Math.cos(e.blick) * ende;
       const ez = Number.isNaN(zielA) ? z + 1.3 : z + Math.max(0.2, Math.min(3.5, zielA + zielS * ende)); // Spur endet, wo das Fadenkreuz hinzeigt
@@ -1399,6 +1402,19 @@ export class Raum {
     // im Kreis um den Leichnam, damit es nicht in ihm verschwindet
     for (let n = 0; n < 6 && this.horde.gefallen.length; n++) {
       const g = this.horde.gefallen.shift()!;
+      if (g.art === 'polizist') {
+        // Polizist: Pistolenmunition, ein Drittel der Fälle eine Dienstwaffe (Pistole/Revolver/Schrot, normale Stufe)
+        const teile: Ding[] = [{ id: 0, art: 'muni_p', n: 10 + Math.floor(this.zufall() * 9), x: 0, y: 0, z: 0 }];
+        if (this.zufall() < 0.35) { const wa = (['pistole', 'revolver', 'schrot'] as Art[])[Math.floor(this.zufall() * 3)]; const d: Ding = { id: 0, art: wa, n: 1, x: 0, y: 0, z: 0 }; stufeGeben(d, this.zufall, 0); teile.unshift(d); }
+        teile.forEach((d, i) => {
+          const w = (i / teile.length) * Math.PI * 2 + this.zufall(), r = 0.8;
+          let x = g.x + Math.sin(w) * r, y = g.y + Math.cos(w) * r;
+          if (this.welt.strahl(g.x, g.y, x, y, g.z + 0.5) < 1) { x = g.x; y = g.y; }
+          Object.assign(d, { x, y, z: Math.max(this.hoehe(x, y), g.z) });
+          this.dingDazu(d);
+        });
+        continue;
+      }
       const waffen: Art[] = ['sturm', 'mp', 'schrot', 'gewehr', 'revolver'];
       const art = waffen[Math.floor(this.zufall() * waffen.length)];
       const teile: Ding[] = [{ id: 0, art, n: 1, x: 0, y: 0, z: 0 }, { id: 0, art: DINGE[art].waffe!.muni as Art, n: 12, x: 0, y: 0, z: 0 }];

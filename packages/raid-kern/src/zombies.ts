@@ -21,10 +21,12 @@ const ABSTAND = 0.62;
 /** 12.12. (Robin: „verschiedene Zombies, vielleicht einen sehr viel stärkeren, selteneren, größeren oder einen mit Axt“):
  *  Arten mit eigenen Werten; tempo/groesse sind Faktoren, stossFest 0…1 schluckt Rückstoß, anteil = Wahrscheinlichkeit beim Erscheinen */
 /** 19.12.: wie stark der Anteil je Art mit der Härte wächst (Schlurfer, Läufer, Axt, Koloss, Schreier, Bläher) */
-export const HAERTE_PLUS = [-0.45, 1.0, 1.2, 2.2, 0.3, 0.8];
+export const HAERTE_PLUS = [-0.45, 1.0, 1.2, 2.2, 0.3, 0.8, 1.6];
 /** 19.12. Abend: Koloss-Ansturm */
 export const STURM_LAUERN = 0.75, STURM_TEMPO = 7.5, STURM_SCHADEN = 35;
-export interface ZombieArt { name: string; anteil: number; leben: number; tempo: number; schaden: number; weite: number; pause: number; ausholen: number; groesse: number; radius: number; stossFest: number; stoss: number }
+export interface ZombieArt { name: string; anteil: number; leben: number; tempo: number; schaden: number; weite: number; pause: number; ausholen: number; groesse: number; radius: number; stossFest: number; stoss: number;
+  /** Schutzweste: Faktor für Kugeln in den Körper (Kopf, Explosion, Feuer, Nahkampf voll) */
+  panzer?: number }
 export const ZOMBIE_ARTEN: readonly ZombieArt[] = [
   { name: 'schlurfer', anteil: 0.68, leben: 60, tempo: 1, schaden: SCHADEN, weite: ANGRIFF_WEITE, pause: ANGRIFF_PAUSE, ausholen: AUSHOLEN, groesse: 1, radius: RADIUS, stossFest: 0, stoss: 0 },
   // Läufer: rennt los, sobald er etwas sieht, hält aber wenig aus
@@ -37,9 +39,13 @@ export const ZOMBIE_ARTEN: readonly ZombieArt[] = [
   { name: 'schreier', anteil: 0.04, leben: 45, tempo: 0.95, schaden: 8, weite: ANGRIFF_WEITE, pause: ANGRIFF_PAUSE, ausholen: AUSHOLEN, groesse: 0.98, radius: RADIUS, stossFest: 0, stoss: 0 },
   // Bläher (13.12.): aufgedunsen und langsam, platzt beim Tod – Schaden im Umkreis PLATZ_R für Zombies und Spieler (auch Kette)
   { name: 'blaeher', anteil: 0.03, leben: 110, tempo: 0.8, schaden: 12, weite: ANGRIFF_WEITE, pause: 1.5, ausholen: 0.7, groesse: 1.06, radius: 0.5, stossFest: 0.45, stoss: 0 },
+  // Polizist (19.12. Abend, Robin: stärkere Zombies, mit allen Waffen eingerechnet): Schutzweste – Körpertreffer nur 30 %, der Kopf
+  // zählt voll (×2). Belohnt Zielen und Jagdgewehr/Revolver, Granate und Molotow wirken voll. Lässt Munition fallen, manchmal eine Dienstwaffe.
+  { name: 'polizist', anteil: 0.03, leben: 110, tempo: 0.95, schaden: 14, weite: ANGRIFF_WEITE, pause: ANGRIFF_PAUSE, ausholen: AUSHOLEN, groesse: 1.03, radius: 0.4, stossFest: 0.4, stoss: 0.2, panzer: 0.3 },
 ];
 export const SCHREIER = 4, SCHREI_WEITE = 28;
 export const BLAEHER = 5, PLATZ_R = 5, PLATZ_Z = 170, PLATZ_S = 55;
+export const POLIZIST = 6;
 export const artVon = (z: { art?: number }) => ZOMBIE_ARTEN[z.art ?? 0] ?? ZOMBIE_ARTEN[0];
 
 export interface Zombie {
@@ -160,7 +166,7 @@ export class Horde {
   /** gestorbene Bläher, die der Raum noch platzen lassen muss (Schaden im Umkreis, Ereignis 'platzt') */
   platzer: { x: number; y: number; z: number; von: number }[] = [];
   /** 19.12. Abend: gefallene Kolosse (Raum lässt dort Beute fallen) */
-  gefallen: { x: number; y: number; z: number; von: number }[] = [];
+  gefallen: { x: number; y: number; z: number; von: number; art: string }[] = [];
 
   verletzen(z: Zombie, schaden: number, vonX: number, vonY: number, von = -1): boolean {
     if (z.zustand === Z.TOT) return false;
@@ -170,7 +176,7 @@ export class Horde {
     // Rückstoß
     const d = Math.hypot(z.x - vonX, z.y - vonY) || 1, fest = 1 - artVon(z).stossFest;
     z.vx += ((z.x - vonX) / d) * 3 * fest; z.vy += ((z.y - vonY) / d) * 3 * fest;
-    if (z.leben <= 0) { z.zustand = Z.TOT; z.totZeit = this.zeit; if (z.art === BLAEHER) this.platzer.push({ x: z.x, y: z.y, z: z.z, von }); if (ZOMBIE_ARTEN[z.art ?? 0].name === 'koloss') this.gefallen.push({ x: z.x, y: z.y, z: z.z, von }); return true; }
+    if (z.leben <= 0) { z.zustand = Z.TOT; z.totZeit = this.zeit; if (z.art === BLAEHER) this.platzer.push({ x: z.x, y: z.y, z: z.z, von }); const an = ZOMBIE_ARTEN[z.art ?? 0].name; if (an === 'koloss' || an === 'polizist') this.gefallen.push({ x: z.x, y: z.y, z: z.z, von, art: an }); return true; }
     return false;
   }
 
