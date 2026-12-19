@@ -71,8 +71,9 @@ export const brolegends: GameModule<BroLegendsPartie, BroLegendsAktion, BroLegen
    * 6: Zähler für die Übersicht auf Tab (Vasallen, Lager, Drachen, verdiente Münzen) je Pinguin im Funk (14.12.2026).
    * 7: Neue Karte mit schrägen Lanes und Eistürmen (14.12.2026).
    * 8: Wirkzeit — Fähigkeiten holen erst aus; der Funk trägt je Pinguin den laufenden Wurf (18.12.2026).
+   * 9: Bis zu sechs eines Elements, Stufen 5 und 6 je Element — andere Regeln (19.12.2026).
    */
-  protocolVersion: 8,
+  protocolVersion: 9,
 
   defaultConfig: () => DEFAULT_REGELN,
 
