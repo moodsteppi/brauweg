@@ -243,9 +243,9 @@ export class Figur {
     const art = ARTEN[nr] ?? 'faust';
     if (art === this.waffeArt) return;
     this.waffeArt = art;
-    this.hand.clear(); this.muendungL = null;
+    this.hand.clear(); this.muendungL = null; this.trommel = null; this.trommelZiel = 0;
     if (art !== 'faust') {
-      this.hand.add(waffeGebacken(art, 1.6)); this.muendungMessen();
+      const gb = waffeGebacken(art, 1.6); this.hand.add(gb); this.muendungMessen(); this.trommel = gb.userData.trommel ?? null;
       // Tripo-Modell (falls vorhanden) ersetzt die gebaute Waffe, sobald es geladen ist – nur wenn die Figur sie noch hält
       void waffeTripo(art, 1.6).then((w) => { if (w && this.waffeArt === art) { this.hand.clear(); this.hand.add(w); this.muendungMessen(); } });
     }
@@ -273,7 +273,10 @@ export class Figur {
   }
   schlagen() { this.schlag = 0.28; }
   /** Rückstoß beim Schuss */
-  schiessen() { this.schlag = -0.12; }
+  schiessen() { this.schlag = -0.12; if (this.trommel) this.trommelZiel -= Math.PI / 3; }
+  /** Revolvertrommel der gehaltenen Waffe: dreht je Schuss um eine Kammer (60°) weiter, schnell eingeschwungen */
+  private trommel: THREE.Object3D | null = null;
+  private trommelZiel = 0;
   zielen(an: boolean) { this.zielt = an ? 1 : 0; }
 
   /** x Ost, y Nord, z Höhe; blick 0 = Norden; tempo in m/s */
@@ -348,6 +351,7 @@ export class Figur {
       this.hand.rotation.x = -0.25; this.hand.position.z -= 0.05;
       this.schlag = Math.min(0, this.schlag + dt);
     }
+    if (this.trommel) { const r = this.trommel.rotation; r.z += (this.trommelZiel - r.z) * Math.min(1, dt * 22); }
     this.spurAktualisieren(dt);
     if (this.zuck > 0) {
       const k = Math.sin(this.zuck * Math.PI) * (this.zuck > 0.5 ? 1 : this.zuck * 2);
