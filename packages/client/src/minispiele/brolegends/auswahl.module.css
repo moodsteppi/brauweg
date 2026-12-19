@@ -432,14 +432,14 @@
   }
 }
 
-/* ---- Startblatt: die fünf Elemente ---- */
+/* ---- Startblatt: die sechs Elemente in zwei Reihen zu drei: Das Blatt ist überall schmal (bis zum 19.12.2026 fünf Spalten, das sechste stand allein). ---- */
 .vorschau {
   margin: 6px 0 10px;
   padding: 0;
   list-style: none;
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 6px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px 6px;
 }
 .vorschau li {
   --farbe: #fff;

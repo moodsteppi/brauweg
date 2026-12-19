@@ -10,7 +10,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
-import { Regeln } from './Allein';
+import { Regeln } from './Regeln';
 import { Siegel } from './Siegel';
 import { Tippschicht, Wertmarke, Wirkmarke, Wirkmarken } from './Tipp';
 import { Zeichen } from './Zeichen';

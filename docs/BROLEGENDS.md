@@ -23,7 +23,7 @@ Fähigkeit die Zeichnung fehlt.
 
 Tom: „so ein Hilfe-Tab-Regelwerk … alle Fähigkeiten, Elemente, Auto-Attacks, Item-Shops … wo man so eine Übersicht hat, bevor man queued."
 
-- **Wo:** der Knopf „Regelwerk" auf dem Startbild unter den Spielarten, und klein auf dem Blatt vor einem Online-Duell (`RegelwerkKnopf` in `minispiele/brolegends/Regelwerk.tsx`). Er ersetzt das alte Aufklappfeld „Fünf Elemente · so wird gespielt".
+- **Wo:** der Knopf „Regelwerk" auf dem Startbild unter den Spielarten, und klein auf dem Blatt vor jedem Spiel — vor dem Online-Duell und vor dem Spiel gegen den Bot, also auch unter `/probe/brolegends` (`RegelwerkKnopf` in `minispiele/brolegends/Regelwerk.tsx`). Er ersetzt das alte Aufklappfeld „Fünf Elemente · so wird gespielt".
 - **Was:** eine Seite mit sieben Reitern — So geht's, Elemente (Bonus je Stufe 2 bis 6), Fähigkeiten (je Element und Platz, Rang 1 bis 3 umschaltbar), Auto-Angriffe, Händler (Regeln, Wachposten, Grundteile, Meisterstücke je Element), Karte (Lanes, Dschungel mit Robbe, Yeti, Eisdrache), Wirkungen (alle Marken erklärt).
 - **Woher die Zahlen kommen:** alles aus dem Kern (`kern/elemente.ts`, `kern/faehigkeiten.ts`, `kern/autoangriff.ts`, `kern/laden.ts`, `kern/welt.ts`, `kern/wirkarten.ts`). Eine neue Fähigkeit oder ein neues Meisterstück steht von selbst drin. Von Hand geschrieben sind nur die drei Sätze zu den Dschungelmonstern (`MONSTER_TEXT`) und die Sätze zu Lanes und Gras: Wer Robbe (15 % Heilung), Yeti (45 s, 20 %) oder Drachenfeuer (10 % je Drache, höchstens 3) im Kern ändert, ändert sie dort mit.
 - **Was fehlt, zu Recht:** Gezeigt wird, was im Draft kommen kann (`VORRAT`), 39 Fähigkeiten. Spiegeleis und Riesenpanda stehen im Kern, liegen aber in keinem Vorrat.

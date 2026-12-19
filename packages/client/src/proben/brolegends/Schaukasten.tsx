@@ -42,6 +42,7 @@ import { Haendler } from '../../minispiele/brolegends/Magie';
 import { Uebersicht } from '../../minispiele/brolegends/Uebersicht';
 import { Endbild, Ladebild } from '../../minispiele/brolegends/Bildschirme';
 import { BroLegends } from '../../screens/BroLegends';
+import { Allein } from '../../minispiele/brolegends/Allein';
 import { type Reiter, Regelwerk } from '../../minispiele/brolegends/Regelwerk';
 import { Spielbild, type Steuerung } from '../../minispiele/brolegends/Spielbild';
 import stil from '../../minispiele/brolegends/brolegends.module.css';
@@ -384,8 +385,9 @@ createRoot(document.getElementById('root')!).render(
     {fall === 'spiel' || fall === 'lauf' || fall === 'blick' || fall === 'wirkt' || fall === 'startwahl' || fall === 'auto' || fall === 'null' || fall === 'begleiter' ? <Spiel /> : null}
     {fall === 'karte' || fall === 'aussen' || fall === 'turm' ? <Kartenblick /> : null}
     {fall === 'start' ? <BroLegends onBack={nichts} /> : null}
+    {fall === 'allein' ? <Allein onZurueck={nichts} /> : null}
     {fall === 'regelwerk' ? <Regelwerk onZu={nichts} start={(suche.get('reiter') ?? 'start') as Reiter} element={(suche.get('was') ?? 'eis') as Element} /> : null}
-    <div hidden={fall === 'spiel' || fall === 'lauf' || fall === 'blick' || fall === 'wirkt' || fall === 'startwahl' || fall === 'auto' || fall === 'null' || fall === 'begleiter' || fall === 'karte' || fall === 'aussen' || fall === 'turm' || fall === 'start' || fall === 'regelwerk'} className={stil.spiel} data-rechner={breit ? '' : undefined} style={{ background: 'radial-gradient(circle at 50% 35%, #3b7fae, #16324f 70%, #0b1a2b)' }}>
+    <div hidden={fall === 'spiel' || fall === 'lauf' || fall === 'blick' || fall === 'wirkt' || fall === 'startwahl' || fall === 'auto' || fall === 'null' || fall === 'begleiter' || fall === 'karte' || fall === 'aussen' || fall === 'turm' || fall === 'start' || fall === 'allein' || fall === 'regelwerk'} className={stil.spiel} data-rechner={breit ? '' : undefined} style={{ background: 'radial-gradient(circle at 50% 35%, #3b7fae, #16324f 70%, #0b1a2b)' }}>
       {(fall === 'draft' || fall === 'ult') && <Auswahl held={h} saat={w.saat} platz={fall === 'ult' ? 3 : 2} breit={breit} onWaehle={nichts} onSpaeter={nichts} />}
       {(fall === 'haendler' || fall === 'ring') && <Haendler held={h} offen breit={breit} onKaufe={nichts} onVerkaufe={nichts} onPosten={nichts} onZu={nichts} />}
       {fall === 'laden' && <Ladebild geladen={false} zeile="Gegen Bot" />}
