@@ -73,8 +73,9 @@ export const brolegends: GameModule<BroLegendsPartie, BroLegendsAktion, BroLegen
    * 8: Wirkzeit — Fähigkeiten holen erst aus; der Funk trägt je Pinguin den laufenden Wurf (18.12.2026).
    * 9: Bis zu sechs eines Elements, Stufen 5 und 6 je Element — andere Regeln (19.12.2026).
    * 10: Auto-Angriff je Element, Start auf Stufe 0 mit Startwahl — der Funk trägt den Auto-Angriff, neue Geschosse und Befehle (19.12.2026).
+   * 11: Begleiter: beschworene Wesen als Vasallen-Typen (Krabbe, Möwe, Schneemann, Irrlicht, Fledermaus), fünf neue Fähigkeiten, Krabbennest, Geschoss Schneewurf (19.12.2026).
    */
-  protocolVersion: 10,
+  protocolVersion: 11,
 
   defaultConfig: () => DEFAULT_REGELN,
 
