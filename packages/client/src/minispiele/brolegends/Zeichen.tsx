@@ -701,6 +701,15 @@ const BILDER: Record<string, React.ReactNode> = {
       <path d="M12 7.500l3.500 1M6.800 14.500 3.500 12M17.200 14.500l3.300-2.500" strokeWidth="1.8" />
     </>
   ),
+  // Irrlichter: drei kleine Flammen auf einer Kreisbahn.
+  irrlichter: (
+    <>
+      <circle cx="12" cy="12.500" r="7" strokeWidth="1.2" strokeDasharray="2 3" />
+      <path {...F} d="M12 2.500c1.800 1.600 2.300 3 1.300 4.700-.600 1-2 1-2.600 0-1-1.700-.500-3.100 1.300-4.700z" />
+      <path {...F} d="M5 14c1.800 1.600 2.300 3 1.300 4.700-.600 1-2 1-2.600 0-1-1.700-.500-3.100 1.300-4.700z" />
+      <path {...F} d="M19 14c1.800 1.600 2.300 3 1.300 4.700-.600 1-2 1-2.600 0-1-1.700-.500-3.100 1.300-4.700z" />
+    </>
+  ),
   // Krabbennest: ein Nest aus Zweigen, aus dem eine Krabbe schaut.
   krabbennest: (
     <>

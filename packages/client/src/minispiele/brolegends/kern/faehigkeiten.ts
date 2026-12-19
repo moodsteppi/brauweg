@@ -131,6 +131,7 @@ export const FAEHIGKEITEN: readonly Faehigkeit[] = [
   { id: 'wurzelbrut', name: 'Wurzelbrut', zielart: 'punkt', reichweite: 8, radius: 3, wirkzeit: 0.6, abkling: [18, 17, 16], schaden: [45, 70, 95], wert: [1, 1.2, 1.4], text: 'Wurzeln brechen im Kreis aus dem Boden: {s} Schaden, {w} s festgehalten. Dann krabbeln drei Holzkrabben heraus und kämpfen 9 s lang für dich.', farbe: '#8fbf5a', setzt: ['wurzel'] },
   { id: 'moewen', name: 'Möwenschwarm', zielart: 'sofort', reichweite: 0, radius: 6, wirkzeit: 0.3, imLauf: true, abkling: [18, 17, 16], schaden: [22, 31, 40], wert: [10, 10, 10], text: 'Drei Möwen kreisen {w} s lang um dich und stürzen sich auf Gegner, die dir nahe kommen: {s} Schaden je Sturzflug.', farbe: '#c9a27a', setzt: [] },
   { id: 'schneemann', name: 'Schneemann', zielart: 'punkt', reichweite: 6, radius: 0, wirkzeit: 0.5, abkling: [20, 19, 18], schaden: [24, 34, 44], wert: [14, 14, 14], text: 'Du baust einen Schneemann. Er bleibt {w} s lang stehen und wirft Schneebälle: {s} Schaden je Wurf, und wer getroffen wird, läuft langsamer.', farbe: '#6fd0ff', setzt: ['langsam'] },
+  { id: 'irrlichter', name: 'Irrlichter', zielart: 'sofort', reichweite: 0, radius: 4.5, wirkzeit: 0.3, imLauf: true, abkling: [16, 15, 14], schaden: [55, 80, 105], wert: [8, 8, 8], text: 'Drei Irrlichter kreisen {w} s lang um dich. Kommt ein Gegner nahe, fliegt eins hin und platzt: {s} Schaden im kleinen Umkreis, und es brennt 3 s nach.', farbe: '#ff8a3d', setzt: ['brennt'] },
 ];
 
 const NACH_ID = new Map(FAEHIGKEITEN.map((f, i) => [f.id, i] as const));

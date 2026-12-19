@@ -2188,6 +2188,10 @@ function loeseAus(w: Welt, h: Held, platz: number, f: Faehigkeit, wurf: Wurf): b
       melde(w, E.ring, h.x, h.z, BEGLEITER.moewe.reichweite, 6);
       for (let n = 0; n < ANZAHL.moewen; n += 1) rufeBegleiter(w, h, 'moewe', h.x, h.z, i + 1, n).kraft = schaden;
       break;
+    case 'irrlichter':
+      melde(w, E.ring, h.x, h.z, BEGLEITER.irrlicht.reichweite, 3);
+      for (let n = 0; n < ANZAHL.irrlichter; n += 1) rufeBegleiter(w, h, 'irrlicht', h.x, h.z, i + 1, n).kraft = schaden;
+      break;
     case 'schneemann':
       melde(w, E.ring, px, pz, 1.6, 1);
       rufeBegleiter(w, h, 'schneemann', px, pz, i + 1).kraft = schaden;
@@ -2604,7 +2608,7 @@ export function rufeBegleiter(w: Welt, h: Held, art: BegleiterArt, x: number, z:
   const k = BEGLEITER[art];
   const faktor = RANG_FAKTOR[Math.min(RANG_FAKTOR.length, Math.max(1, rang)) - 1]!;
   const e = grund(w.naechsteId++, h.team, x, z, k.radius, Math.round(k.hp * faktor));
-  const v: Vasall = { ...e, typ: art, lane: 0, weg: 0, denkUhr: 0, herr: h.id, rest: k.dauer, kraft: k.schaden * faktor, phase: art === 'moewe' ? (nr * Math.PI * 2) / 3 : art === 'krabbe' ? SCHLUEPFEN : 0 };
+  const v: Vasall = { ...e, typ: art, lane: 0, weg: 0, denkUhr: 0, herr: h.id, rest: k.dauer, kraft: k.schaden * faktor, phase: k.verhalten === 'kreist' ? (nr * Math.PI * 2) / 3 : art === 'krabbe' ? SCHLUEPFEN : 0 };
   v.rich = h.rich;
   v.angriffUhr = 0.3 + nr * 0.35;
   loese(w, v, false);
@@ -2617,6 +2621,7 @@ const BEGLEITER_HILFEN: Hilfen = {
   feinde: (w, team) => gegner(w, team, true),
   sieht: (w, team, e) => sieht(w, team, e),
   schade: (w, ziel, betrag, quelle) => schade(w, ziel, betrag, quelle),
+  brenne: (_w, ziel, dps, dauer, quelle) => zuende(ziel, dps, dauer, quelle),
   wirf: (w, von, ziel, schaden) => void schiesse(w, von, 'schneewurf', { ziel: ziel.id, tempo: 13, schaden }),
   loese: (w, e) => loese(w, e, false),
   tempo: (e, grundTempo) => tempoVon(e, grundTempo),

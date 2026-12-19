@@ -19,7 +19,7 @@
 
 import type { Einheit, Held, Vasall, Welt } from './welt';
 
-export type BegleiterArt = 'krabbe' | 'moewe' | 'schneemann';
+export type BegleiterArt = 'krabbe' | 'moewe' | 'schneemann' | 'irrlicht';
 export type Verhalten = 'folgt' | 'kreist' | 'steht';
 
 interface Werte {
@@ -48,21 +48,29 @@ interface Werte {
   readonly langsam: number;
   /** Höhe der Lebensleiste über dem Boden. */
   readonly balken: number;
+  /** `kreist`: Trifft er, platzt er — Schaden an allen Gegnern in diesem Umkreis, und er ist weg (0 = platzt nicht). */
+  readonly platzt: number;
+  /** Sekunden, die ein Treffer nachbrennt (0 = gar nicht); der Brand macht in dieser Zeit `BRAND_ANTEIL` des Treffers. */
+  readonly brand: number;
 }
 
 export const BEGLEITER = {
   /** Holzkrabbe (Wurzelbrut, Krabbennest): klein, flink, schwach — drei davon nerven. */
-  krabbe: { hp: 150, schaden: 11, reichweite: 1.5, takt: 0.85, tempo: 6.6, radius: 0.4, xp: 4, lohn: 2, dauer: 9, verhalten: 'folgt', leine: 10, sicht: 7, fliegt: false, langsam: 0, balken: 1.1 },
+  krabbe: { hp: 150, schaden: 11, reichweite: 1.5, takt: 0.85, tempo: 6.6, radius: 0.4, xp: 4, lohn: 2, dauer: 9, verhalten: 'folgt', leine: 10, sicht: 7, fliegt: false, langsam: 0, balken: 1.1, platzt: 0, brand: 0 },
   /** Möwe: kreist und stürzt sich auf alles, was dem Pinguin nahe kommt. */
-  moewe: { hp: 80, schaden: 22, reichweite: 6, takt: 2.4, tempo: 11, radius: 0.4, xp: 3, lohn: 1, dauer: 10, verhalten: 'kreist', leine: 2.3, sicht: 6, fliegt: true, langsam: 0, balken: 2.6 },
+  moewe: { hp: 80, schaden: 22, reichweite: 6, takt: 2.4, tempo: 11, radius: 0.4, xp: 3, lohn: 1, dauer: 10, verhalten: 'kreist', leine: 2.3, sicht: 6, fliegt: true, langsam: 0, balken: 2.6, platzt: 0, brand: 0 },
   /** Schneemann: ein Turm aus Schnee, der Schneebälle wirft. */
-  schneemann: { hp: 300, schaden: 24, reichweite: 8, takt: 1.2, tempo: 0, radius: 0.75, xp: 8, lohn: 4, dauer: 14, verhalten: 'steht', leine: 0, sicht: 8, fliegt: false, langsam: 1.2, balken: 2.5 },
+  schneemann: { hp: 300, schaden: 24, reichweite: 8, takt: 1.2, tempo: 0, radius: 0.75, xp: 8, lohn: 4, dauer: 14, verhalten: 'steht', leine: 0, sicht: 8, fliegt: false, langsam: 1.2, balken: 2.5, platzt: 0, brand: 0 },
+  /** Irrlicht: kreist wie die Möwe, fliegt aber nur einmal — es platzt am ersten Gegner. */
+  irrlicht: { hp: 60, schaden: 55, reichweite: 4.5, takt: 0.5, tempo: 10, radius: 0.35, xp: 2, lohn: 1, dauer: 8, verhalten: 'kreist', leine: 1.9, sicht: 5, fliegt: true, langsam: 0, balken: 2.1, platzt: 2.2, brand: 3 },
 } as const satisfies Record<BegleiterArt, Werte>;
 
 /** Leben und Schaden je Rang der Fähigkeit (1 bis 3). */
 export const RANG_FAKTOR = [1, 1.3, 1.6] as const;
 /** So viele ruft eine Fähigkeit auf einmal. */
-export const ANZAHL = { wurzelbrut: 3, moewen: 3, krabbennest: 2 } as const;
+export const ANZAHL = { wurzelbrut: 3, moewen: 3, krabbennest: 2, irrlichter: 3 } as const;
+/** So viel des Treffers brennt ein Irrlicht über seine Brandzeit nach. */
+export const BRAND_ANTEIL = 0.4;
 /** So lange brauchen Krabben, bis sie aus dem Boden sind (vorher tun sie nichts). */
 export const SCHLUEPFEN = 0.5;
 
@@ -83,6 +91,8 @@ export interface Hilfen {
   feinde(w: Welt, team: 0 | 1 | 2): Iterable<Einheit>;
   sieht(w: Welt, team: 0 | 1, e: Einheit): boolean;
   schade(w: Welt, ziel: Einheit, betrag: number, quelle: number): void;
+  /** Ein Brand auf dem Ziel: `dps` Schaden je Sekunde, `dauer` s lang. */
+  brenne(w: Welt, ziel: Einheit, dps: number, dauer: number, quelle: number): void;
   /** Der Wurf des Schneemanns. */
   wirf(w: Welt, von: Vasall, ziel: Einheit, schaden: number): void;
   /** Aus Türmen, Nexus und Wänden herausschieben. */
@@ -151,6 +161,16 @@ export function begleiterSchritt(w: Welt, v: Vasall, dt: number, hilf: Hilfen): 
           v.schlag = 0.25;
           v.angriffUhr = k.takt;
           v.ziel = -1;
+          if (k.platzt > 0) {
+            // Das Irrlicht platzt: alle Gegner im kleinen Umkreis, dann ist es weg.
+            for (const e of [...hilf.feinde(w, v.team)]) {
+              if (e.tot || weit(v.x, v.z, e.x, e.z) - e.r > k.platzt) continue;
+              hilf.schade(w, e, kraft, v.id);
+              if (!e.tot && k.brand > 0) hilf.brenne(w, e, (kraft * BRAND_ANTEIL) / k.brand, k.brand, v.herr ?? v.id);
+            }
+            hilf.ende(w, v);
+            return;
+          }
           hilf.schade(w, z, kraft, v.id);
         }
         return;

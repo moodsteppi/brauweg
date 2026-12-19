@@ -12,7 +12,7 @@
 
 import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
-import { DoubleSide, type Group, SRGBColorSpace, type Sprite, type Texture, TextureLoader } from 'three';
+import { AdditiveBlending, DoubleSide, type Group, SRGBColorSpace, type Sprite, type Texture, TextureLoader } from 'three';
 
 import { effektUrl } from '../bilder';
 import { type BegleiterArt, istBegleiterTyp } from '../kern/begleiter';
@@ -124,8 +124,9 @@ interface Merk {
 
 export function Begleiter({ welt }: { welt: React.RefObject<Welt> }): React.JSX.Element {
   const plaetze = useRef<(Group | null)[]>([]);
-  const teile = useRef<Record<BegleiterArt, (Group | null)[]>>({ krabbe: [], moewe: [], schneemann: [] });
+  const teile = useRef<Record<BegleiterArt, (Group | null)[]>>({ krabbe: [], moewe: [], schneemann: [], irrlicht: [] });
   const bilder = useRef<(Sprite | null)[]>([]);
+  const lichter = useRef<(Sprite | null)[]>([]);
   const merk = useRef<Merk[]>(Array.from({ length: MAX }, () => ({ id: -1, alter: 0 })));
 
   const moewe = useMemo(() => {
@@ -133,7 +134,7 @@ export function Begleiter({ welt }: { welt: React.RefObject<Welt> }): React.JSX.
     if (!url || typeof document === 'undefined') return null;
     const basis = new TextureLoader().load(url);
     basis.colorSpace = SRGBColorSpace;
-    return { auf: ausschnitt(basis, 'moewe-auf'), ab: ausschnitt(basis, 'moewe-ab'), sturz: ausschnitt(basis, 'moewe-sturz') };
+    return { auf: ausschnitt(basis, 'moewe-auf'), ab: ausschnitt(basis, 'moewe-ab'), sturz: ausschnitt(basis, 'moewe-sturz'), licht: ausschnitt(basis, 'irrlicht'), offen: ausschnitt(basis, 'irrlicht-offen') };
   }, []);
 
   useFrame((s, dt) => {
@@ -152,7 +153,7 @@ export function Begleiter({ welt }: { welt: React.RefObject<Welt> }): React.JSX.
       }
       m.alter += dt;
       g.visible = true;
-      for (const art of ['krabbe', 'moewe', 'schneemann'] as const) {
+      for (const art of ['krabbe', 'moewe', 'schneemann', 'irrlicht'] as const) {
         const t = teile.current[art][n];
         if (t) t.visible = art === v.typ;
       }
@@ -173,6 +174,20 @@ export function Begleiter({ welt }: { welt: React.RefObject<Welt> }): React.JSX.
             b.material.map = bild;
             b.material.needsUpdate = true;
           }
+        }
+      } else if (v.typ === 'irrlicht') {
+        // Das Irrlicht flackert auf seiner Bahn und reißt im Anflug auf.
+        g.position.set(v.x, 1.1 + Math.sin(zeit * 5 + v.id) * 0.15, v.z);
+        g.rotation.set(0, 0, 0);
+        const b = lichter.current[n];
+        if (b && moewe) {
+          const bild = v.ziel >= 0 || Math.floor(zeit * 6 + v.id) % 2 === 0 ? moewe.offen : moewe.licht;
+          if (bild && b.material.map !== bild) {
+            b.material.map = bild;
+            b.material.needsUpdate = true;
+          }
+          const gross = 1.3 + Math.sin(zeit * 9 + v.id) * 0.12;
+          b.scale.set(gross, gross, 1);
         }
       } else {
         // Der Schneemann ruckt beim Wurf nach vorn.
@@ -207,6 +222,18 @@ export function Begleiter({ welt }: { welt: React.RefObject<Welt> }): React.JSX.
               <mesh rotation={[Math.PI / 2, 0, 0]}>
                 <coneGeometry args={[0.35, 0.8, 3]} />
                 <meshStandardMaterial color="#f4f6fa" side={DoubleSide} flatShading />
+              </mesh>
+            )}
+          </group>
+          <group ref={(g) => void (teile.current.irrlicht[i] = g)}>
+            {moewe?.licht ? (
+              <sprite ref={(b) => void (lichter.current[i] = b)} scale={[1.3, 1.3, 1]}>
+                <spriteMaterial map={moewe.licht} transparent depthWrite={false} blending={AdditiveBlending} />
+              </sprite>
+            ) : (
+              <mesh>
+                <sphereGeometry args={[0.28, 8, 8]} />
+                <meshBasicMaterial color="#ff9a3c" />
               </mesh>
             )}
           </group>

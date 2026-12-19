@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { ANZAHL, BEGLEITER, RANG_FAKTOR, SCHLUEPFEN, istBegleiter, istBegleiterTyp } from './begleiter';
+import { ANZAHL, BEGLEITER, BRAND_ANTEIL, RANG_FAKTOR, SCHLUEPFEN, istBegleiter, istBegleiterTyp } from './begleiter';
 import { rechneSicht } from './blick';
 import { botSchritt, neuerBot } from './bot';
 import { elementVon, platzVon, zaehleHeld } from './elemente';
@@ -50,7 +50,8 @@ describe('BroLegends: Begleiter (Tom, 19.12.2026)', () => {
     expect([elementVon('moewen'), platzVon('moewen')]).toEqual(['tier', 1]);
     expect([elementVon('schneemann'), platzVon('schneemann')]).toEqual(['eis', 2]);
     // Hinten angehängt: Die Nummern der alten Fähigkeiten (so reist das Kit durch den Funk) bleiben.
-    expect(FAEHIGKEITEN.slice(-3).map((f) => f.id)).toEqual(['wurzelbrut', 'moewen', 'schneemann']);
+    expect(FAEHIGKEITEN.slice(-4).map((f) => f.id)).toEqual(['wurzelbrut', 'moewen', 'schneemann', 'irrlichter']);
+    expect([elementVon('irrlichter'), platzVon('irrlichter')]).toEqual(['feuer', 1]);
   });
 
   it('ein Begleiter ist eine echte Einheit: Er hat Leben, lässt sich erschlagen und gibt nur wenig', () => {
@@ -174,6 +175,34 @@ describe('BroLegends: Begleiter (Tom, 19.12.2026)', () => {
     expect(nah.w.ereignisse.some((e) => e.art === E.treffer)).toBe(true);
   });
 
+  it('Irrlichter: Drei kreisen; kommt ein Gegner nahe, fliegt eins hin, platzt und brennt nach — jedes nur einmal', () => {
+    const fern = feld(14);
+    gib(fern.a, 1, 'irrlichter');
+    expect(wirke(fern.w, fern.a, 1, { x: fern.a.x, z: fern.a.z, id: -1 })).toBe(true);
+    laufe(fern.w, 3);
+    expect(begleiter(fern.w).map((v) => v.typ)).toEqual(['irrlicht', 'irrlicht', 'irrlicht']);
+    expect(fern.b.hp).toBe(fern.b.maxHp);
+    // Nach ihrer Zeit sind sie weg, auch ohne Gegner.
+    laufe(fern.w, BEGLEITER.irrlicht.dauer);
+    expect(begleiter(fern.w)).toHaveLength(0);
+
+    const nah = feld(3.5);
+    gib(nah.a, 1, 'irrlichter');
+    wirke(nah.w, nah.a, 1, { x: nah.a.x, z: nah.a.z, id: -1 });
+    laufe(nah.w, 1.2);
+    // Das erste ist geplatzt: Schaden, Brand, und es ist nicht mehr da.
+    expect(nah.b.hp).toBeLessThan(nah.b.maxHp);
+    expect(nah.b.brandUhr).toBeGreaterThan(0);
+    expect(begleiter(nah.w).length).toBeLessThan(ANZAHL.irrlichter);
+    laufe(nah.w, 4);
+    expect(begleiter(nah.w)).toHaveLength(0);
+    const f = FAEHIGKEITEN.find((x) => x.id === 'irrlichter')!;
+    // Drei Treffer, jeder von der Rüstung gedämpft, dazu das Nachbrennen: mehr als zwei volle Treffer, nie mehr als drei mit vollem Brand.
+    const weg = nah.b.maxHp - nah.b.hp;
+    expect(weg).toBeGreaterThan(f.schaden[0] * 2);
+    expect(weg).toBeLessThan(f.schaden[0] * 3 * (1 + BRAND_ANTEIL) + 1);
+  });
+
   it('Schneemann: Er steht, wirft Schneebälle und macht langsam', () => {
     const { w, a, b } = feld(9);
     gib(a, 2, 'schneemann');
@@ -219,7 +248,7 @@ describe('BroLegends: Begleiter (Tom, 19.12.2026)', () => {
   });
 
   it('Bots wirken die Begleiter-Fähigkeiten im Kampf', () => {
-    for (const [id, platz] of [['wurzelbrut', 1], ['moewen', 1], ['schneemann', 2]] as const) {
+    for (const [id, platz] of [['wurzelbrut', 1], ['moewen', 1], ['schneemann', 2], ['irrlichter', 1]] as const) {
       const { w, a, b } = feld(5);
       a.bot = true;
       a.angriffUhr = 0;
