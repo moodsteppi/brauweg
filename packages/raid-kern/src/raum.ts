@@ -158,7 +158,7 @@ export class Raum {
     const summe = TRUHEN_WAFFEN.reduce((s, [, g]) => s + g, 0);
     for (const { kiste, inhalt } of kisten) {
       const s = kisteSorte(kiste.n);
-      if ((s !== 2 && s !== 3) || inhalt.some((d) => DINGE[d.art].typ === 'fern') || tz() > (s === 2 ? 0.75 : 0.3)) continue;
+      if (Raum.ohneTruhenWaffen || (s !== 2 && s !== 3) || inhalt.some((d) => DINGE[d.art].typ === 'fern') || tz() > (s === 2 ? 0.75 : 0.3)) continue;
       let r = tz() * summe, art: Art = 'pistole';
       for (const [a, g] of TRUHEN_WAFFEN) { r -= g; if (r < 0) { art = a; break; } }
       const muni = DINGE[art].waffe!.muni!;
@@ -378,10 +378,18 @@ export class Raum {
     const seuche = r.seuche(), anteil = r.zeit < r.start[2] ? 0 : Math.min(1, (r.zeit - r.start[2]) / Math.max(1, r.gesamt - r.start[2]));
     // nahe dem Kern (380 m um die Mitte der Zelle, die zuletzt sauber bleibt) – dort spielt die Runde; Messung abwurfbots.ts:
     // vorher irgendwo im Gebiet, nächster Bot 465–1.047 m weg, keiner von 6 Abwürfen wurde geöffnet. Nach 250 Fehlversuchen überall.
+    // 19.12. Nacht (Messung: Kern lag oft 600–700 m von allen weg, 2 von 9 Abwürfen geöffnet): zuerst 120–280 m neben einem
+    // zufälligen Lebenden (Menschen zu 70 % bevorzugt), dann um den Kern, zuletzt überall. Proben über den nächsten Wegknoten.
     const km = zellenMitte(r.kern);
+    const lebend = [...this.teilnehmer.values()].filter((t) => t.leben > 0 && !t.draussen), menschen = lebend.filter((t) => !t.bot);
+    const kreis = menschen.length && this.zufall() < 0.7 ? menschen : lebend, um = kreis[Math.floor(this.zufall() * kreis.length)];
     for (let v = 0; v < 400; v++) {
-      const k = Math.floor(this.zufall() * n), x = this.wege.x[k] + (this.zufall() - 0.5) * 4, y = this.wege.y[k] + (this.zufall() - 0.5) * 4;
-      if (v < 250 && Math.hypot(x - km.x, y - km.y) > 380) continue;
+      let k: number;
+      if (v < 200 && um) { const w = this.zufall() * Math.PI * 2, d = 120 + this.zufall() * 160; k = this.wege.naechster(um.k.x + Math.sin(w) * d, um.k.y + Math.cos(w) * d); }
+      else if (v < 300) { const w = this.zufall() * Math.PI * 2, d = this.zufall() * 380; k = this.wege.naechster(km.x + Math.sin(w) * d, km.y + Math.cos(w) * d); }
+      else k = Math.floor(this.zufall() * n);
+      if (k < 0) continue;
+      const x = this.wege.x[k] + (this.zufall() - 0.5) * 4, y = this.wege.y[k] + (this.zufall() - 0.5) * 4;
       const zl = zelleVon(x, y); if (zl < 0 || seuche[zl] !== 0) continue;
       if (r.fallAnteil(x, y) < Math.min(0.95, anteil + 0.3)) continue; // fällt nicht gleich danach
       if (this.haeuser && this.haeuser.bei(x, y) >= 0) continue;
@@ -427,7 +435,9 @@ export class Raum {
     const phase = r.phase;
     if (phase !== this.phaseAlt) { this.phaseAlt = phase; if (phase < PHASEN.length) this.ereignisse.push(['phase', phase]); }
     this.horde.wut = r.dunkel;
-    this.horde.haerte = [0, 0.35, 0.5, 0.8, 1][Math.min(phase, 4)]; // 19.12.: Nachrücker werden mit der Runde härter
+    // 19.12.: Nachrücker werden mit der Runde härter. 19.12. Nacht (Truhen mit Waffe, Messung rundenausgang.ts: Tode durch Zombies
+    // 2/4 statt 9/12 je Runde): Kurve angehoben – mehr Koloss, Polizist, Axt und Läufer unter den Nachrückern
+    this.horde.haerte = Raum.haerteKurve[Math.min(phase, 4)];
     // nachts kommen Horden zu den Lebenden
     if (PHASEN[Math.min(phase, 4)].nacht && this.tick % (TAKT * 40) === 0) {
       for (const t of this.teilnehmer.values()) if (!t.bot && t.leben > 0 && !t.draussen) this.horde.herholen(t.k.x, t.k.y, 7, 35, 60);
@@ -968,15 +978,18 @@ export class Raum {
     const waffeSuchen = !t.inv.fern && !Raum.ohneWaffensuche;
     if (!bereit && !waffeSuchen) { t.wache = undefined; return false; }
     if (t.wache && !this.abwurfKisten.has(t.wache.id) && waffeSuchen !== !this.bewacht.has(t.wache.id)) t.wache = undefined;
-    if (!t.wache && this.tick % TAKT === t.id % TAKT) {
+    // ein neuer Abwurf lenkt auch Bots um, die schon zu einer anderen Kiste unterwegs sind (Messung: sonst blieb er oft liegen)
+    const umlenken = !!t.wache && this.abwurfKisten.size > 0 && !this.abwurfKisten.has(t.wache.id);
+    if ((!t.wache || umlenken) && this.tick % TAKT === t.id % TAKT) {
       let best: Ding | undefined, bd = waffeSuchen ? 80 : 160;
       // Versorgungsabwurf geht vor (19.12. Nacht, Messung: vorher öffnete kein Bot einen von 6 Abwürfen)
       for (const id of this.abwurfKisten) {
         const k = this.dinge.get(id); if (!k || k.art !== 'kiste') { this.abwurfKisten.delete(id); continue; }
         if (t.wacheAus?.has(id)) continue;
-        const d = Math.hypot(k.x - t.k.x, k.y - t.k.y); if (d < (waffeSuchen ? 250 : 450) && d < (best ? bd : Infinity)) { bd = d; best = k; }
+        const d = Math.hypot(k.x - t.k.x, k.y - t.k.y); if (d < (waffeSuchen ? 300 : 600) && d < (best ? bd : Infinity)) { bd = d; best = k; }
       }
-      if (best) { /* Abwurf gewählt */ } else if (waffeSuchen) {
+      if (umlenken && !best) { /* kein Abwurf in Reichweite: beim bisherigen Ziel bleiben */ }
+      else if (best) { /* Abwurf gewählt */ } else if (waffeSuchen) {
         // Liste der freien Waffenkisten draußen, alle 5 s neu (vorher je Bot und Sekunde über alle ~7.000 Dinge: +0,09 ms je Takt)
         if (!this.waffenKisten || this.tick >= this.waffenKistenAb) {
           this.waffenKistenAb = this.tick + TAKT * 5;
@@ -1219,6 +1232,10 @@ export class Raum {
 
   /** nur für Messungen: Zähler der Bot-Truhenwege */
   static ohneWaffensuche = false;
+  /** Messung (A/B): ohne die Truhen-Waffen vom 19.12. Nacht */
+  static ohneTruhenWaffen = false;
+  /** Härte der Nachrücker je Phase (vorher 0 / 0,35 / 0,5 / 0,8 / 1) */
+  static haerteKurve = [0.3, 0.7, 1.0, 1.4, 1.8];
   private waffenKisten: Ding[] | null = null; private waffenKistenAb = 0;
   static zaehler = { wegeStart: 0, wegeHaenger: 0, wegeZeit: 0, nichtBereit: 0 };
   /** nur für Messungen (mess_bot_riese): Ausweichen abschalten */
