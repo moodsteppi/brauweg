@@ -154,6 +154,23 @@ export const klang = {
     ton(a, 0.85, 120, 62, 'sawtooth', 0.32); ton(a, 0.8, 127, 66, 'sawtooth', 0.26); ton(a, 0.6, 240, 150, 'square', 0.06);
     knall(a, 0.75, 900, 2, 0.55);
   },
+  /** 19.12. Abend: Riese stampft – tiefer Erdstoß (fallender Sinus 70→30 Hz), dumpfer Knall und Geröll-Rauschen, bis 70 m */
+  stampf(abstand = 0, pan = 0) {
+    const a = ausgang(nachAbstand(abstand, 70) * 0.95, pan); if (!a) return;
+    ton(a, 1.1, 72, 28, 'sine', 0.9); ton(a, 0.5, 140, 60, 'triangle', 0.25);
+    knall(a, 0.45, 700, 1.4); knall(a, 0.9, 2400, 2.5, 0.35);
+  },
+  /** Riese wirft einen Brocken: Ächzen + Luftzug */
+  wurf(abstand = 0, pan = 0) {
+    const a = ausgang(nachAbstand(abstand, 50) * 0.7, pan); if (!a) return;
+    ton(a, 0.45, 150, 90, 'sawtooth', 0.22); knall(a, 0.5, 1200, 0.8, 0.2);
+  },
+  /** Riese fällt: langes, fallendes Brüllen und ein schwerer Aufschlag */
+  rieseFaellt(abstand = 0, pan = 0) {
+    const a = ausgang(nachAbstand(abstand, 80) * 0.9, pan); if (!a) return;
+    ton(a, 1.8, 110, 40, 'sawtooth', 0.3); ton(a, 1.7, 116, 43, 'sawtooth', 0.24);
+    setTimeout(() => { const b = ausgang(nachAbstand(abstand, 80), pan); if (b) { ton(b, 1.2, 60, 25, 'sine', 1); knall(b, 0.6, 600, 1.2); } }, 900);
+  },
   aufheben() { const a = ausgang(0.35); if (a) { ton(a, 0.08, 900, 1300, 'triangle', 0.5); } },
   /** 19.12. Abend: Glitzern einer geschlossenen Waffenkiste in der Nähe (wie das Summen der Truhen im Battle Royale) – drei leise,
    *  helle Glöckchen aus einer Pentatonik, bis 14 m hörbar; bewachte Kisten etwas tiefer und voller */

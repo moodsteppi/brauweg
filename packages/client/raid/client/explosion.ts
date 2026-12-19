@@ -359,6 +359,20 @@ export class Explosionen {
     this.blitz = 0; this.licht.intensity = 0;
   }
 
+  /** 19.12. Abend: Staubstoß beim Stampfen des Riesen – kein Feuer, kein Blitz: flacher Staubring, der nach außen läuft,
+   *  dazu ein paar Pflastersplitter */
+  staubstoss(pos: THREE.Vector3, teile: THREE.Color[] = truemmerfarben): void {
+    for (let i = 0, n = Math.round(40 * this.dichte); i < n; i++) {
+      const winkel = i * 2.4 + zufall(0, .3);
+      this.b.set(Math.cos(winkel), 0, Math.sin(winkel));
+      this.a.copy(pos).addScaledVector(this.b, zufall(.4, 1.4));
+      this.a.y = (this.hoehe?.(this.a.x, this.a.z) ?? pos.y) + zufall(.15, .45);
+      this.rauch.setzen(this.a, 1, zufall(1.4, 2.6), zufall(2.2, 3.6), staubgrau, zufall(0, .12))
+        .v.copy(this.b).multiplyScalar(zufall(4.5, 7.5)).setY(zufall(.1, .5));
+    }
+    for (let i = 0, n = Math.round(22 * this.dichte); i < n; i++) if (!this.brockenSetzen(pos, zufall(.05, .14), teile[i % teile.length], 0, false)) break;
+  }
+
   explosion(pos: THREE.Vector3, staerke = 1, getroffen?: THREE.Object3D[], teile: THREE.Color[] = truemmerfarben, gift = false): void {
     const blech = teile !== truemmerfarben;
     if (!Number.isFinite(staerke) || staerke <= 0) return;

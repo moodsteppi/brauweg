@@ -276,6 +276,8 @@ export class Rundebild {
   }
   private ausziehen = 0;
 
+  /** 19.12. Abend: false, sobald der Riese gefallen ist (haupt: Ereignis riesefaellt) */
+  rieseLebt = true;
   private karteMalen(ix: number, iy: number, gier: number, team: { x: number; y: number }[]) {
     const g = this.gross ? 600 : 200;
     if (this.karte.width !== g) { this.karte.width = g; this.karte.height = g; }
@@ -318,6 +320,15 @@ export class Rundebild {
       c.fillStyle = a.besetzt ? '#7a2420' : '#ff4a3a'; c.strokeStyle = '#000'; c.lineWidth = 1;
       c.fillRect(-2.5 * s, -4 * s, 5 * s, 8 * s); c.strokeRect(-2.5 * s, -4 * s, 5 * s, 8 * s);
       c.restore();
+    }
+    // 19.12. Abend: Riese (Boss) – roter Totenkopf auf seinem Platz, bis er fällt
+    if (this.info.riese && this.rieseLebt) {
+      const [rx, ry] = this.info.riese, s = this.gross ? 1.6 : 1, x = X(rx), y = Y(ry);
+      c.fillStyle = '#ff3a2a'; c.strokeStyle = '#000'; c.lineWidth = 1.5;
+      c.beginPath(); c.arc(x, y - 1 * s, 5 * s, 0, 7); c.fill(); c.stroke();
+      c.fillRect(x - 3 * s, y + 2 * s, 6 * s, 3.5 * s); c.strokeRect(x - 3 * s, y + 2 * s, 6 * s, 3.5 * s);
+      c.fillStyle = '#000'; c.beginPath(); c.arc(x - 2 * s, y - 1.5 * s, 1.4 * s, 0, 7); c.arc(x + 2 * s, y - 1.5 * s, 1.4 * s, 0, 7); c.fill();
+      if (this.gross) { c.fillStyle = '#ff8a7a'; c.fillText('Bahnhofsriese', x, y - 9 * s); }
     }
     if (this.koffer.da) { c.fillStyle = '#ffd040'; c.fillRect(X(this.koffer.x) - 3, Y(this.koffer.y) - 3, 6, 6); }
     c.fillStyle = '#6cb8ff';

@@ -111,3 +111,40 @@ Jetzt in allen Zuständen höchstens 0,3 m Abweichung. Wer dieselben Clips ander
 - Treffer-Ereignis Feld [10] = 1, wenn die Weste die Kugel abfing: Client zeigt Funken + Blechklang statt Blut, Schadenszahl blaugrau.
 - Bots zielen bei Westenträgern meist auf den Kopf.
 - **BR-Schritt:** für BR der passende „Elite-Gegner“: zwingt zum Zielen, statt Dauerfeuer auf den Körper.
+- 19.12. Abend: Die Weste ist eine aufgeblasene Kopie der Rumpfhaut am selben Skelett (`hautWeste` in `client/zombies.ts`). Sie biegt
+  sich mit, und „POLIZEI“ sitzt per Planprojektion auf Brust und Rücken. Das Verfahren passt für jede Ausrüstung am Körper (Westen,
+  Gurte, Rucksäcke als Haut).
+
+## 12. Waffengefühl: Modelle, Trommel, Nachladen (19.12. Abend)
+
+- **Tripo-Waffen:** Alle Fernwaffen außer dem Revolver sind jetzt Tripo-Modelle (`WAFFEN_TRIPO` in `client/dinge.ts`, Dateien
+  `public/raid/modelle/waffe_*.glb`, je ~0,7–0,95 MB, 6–8 Tsd. Dreiecke). Neu: `waffe_mp`, `waffe_sturm`.
+  - **BR-Schritt:** Dateien übernehmen und dieselbe Tabelle nutzen (Länge, Griffpunkt, Drehung).
+- **Bewegliche Teile in gebackenen Waffen:** Eine Gruppe mit `userData.trommel` backt `waffeGebacken` getrennt, sie bleibt drehbar.
+  Die Figur dreht die Revolvertrommel je Schuss um 60°.
+- **Nachladen sichtbar:** `figur.laedt` kippt die Waffe vor die Brust (Langwaffe) bzw. neben den Kopf (kurz), die linke Hand greift
+  ans Magazin, am Ende ein kurzer Ruck.
+  - Andere Spieler bekommen den Zustand aus `BIT.LAEDT`, das der Raid-Server schon immer sendet.
+  - **BR-Schritt:** Hat der BR-Server ein Lade-Bit, reicht eine Zeile im Client (`f.figur.laedt = …`).
+
+## 13. Boss-Zombie „Bahnhofsriese“ (19.12. Abend)
+
+- Art `riese` (Index 7, `RIESE`, `anteil: 0` → erscheint nie zufällig). Der Raum setzt genau einen auf den Bahnhofsplatz, gesetzt aus
+  einem dösenden Zombie (`raum.riese`, auch in `RundeInfo.riese` für die Karte).
+- Werte: 2.200 Leben, Größe 1,85, Schlag 40, kaum Rückstoß. Angriffe (alle in `gemeinsam/zombies.ts`):
+  - **Ansturm** wie der Koloss, läuft aber 7 m übers Ziel hinaus. Ausweichen geht nur zur Seite.
+  - **Stampfen**: 1,1 s Ankündigung (Bit 16 in der Zombiezeile), dann Schockwelle 6 m.
+  - **Brockenwurf** in 6–30 m: 0,9 s ausholen (Bit 4096), danach Parabel mit Vorhalt, Einschlag 2,6 m.
+  - Unter halbem Leben wütend: schneller, kürzere Pausen.
+- Leine 38 m: geht heim und wirft dabei. Am Platz erholt er sich, wenn keiner trifft und keiner in der Nähe ist.
+- Leben für den Lebensbalken: Bits 5–11 der Zombiezeile (Prozent + 1).
+- Ereignisse:
+  - `stampf` [x, y, z]
+  - `brocken` [x0, y0, z0, x1, y1, z1, Flugzeit]
+  - `einschlag` [x, y, z]
+  - `riesefaellt` [x, y, wer]
+  - dazu `kolossBeute` mit Stufe 4 für Säule und Funken
+- Beute: legendäre Waffe, zweite epische/legendäre, Munition, 2 Granaten, Molotow, Erste-Hilfe-Kasten.
+- Messung allein mit Sturmgewehr (Selten): Körper 14,5 s, Kopf 7,2 s. Siehe ABHAKLISTE.
+- **BR-Schritt:** genau das, was Fortnite mit Bossen macht. Riese an einen festen Ort mit Tresor-Beute setzen, Totenkopf auf die
+  Karte. Im BR lohnt ein zweiter Boss pro Runde (anderer Ort). Die Zombie-Logik ist dieselbe Horde-Klasse, es braucht nur den Platz.

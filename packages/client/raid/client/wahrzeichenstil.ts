@@ -384,6 +384,9 @@ export const WAHRZEICHEN_STIL = /* glsl */ `
       // Foto: Fenster paarweise (zwei Felder), dazwischen zwei geschlossene Felder; ruhige Fußstreben statt Zickzack
       float m4 = mod(fi, 4.0);
       bool fenster = (abs(m4 - 1.0) < 0.5 || abs(m4 - 2.0) < 0.5) && !(st < 0.5 && hz < 0.25);
+      // 19.12. Abend (runde26/junk_eg_foto.jpg gegen junk_eg_spiel.jpg): im schlichten Teil des Erdgeschosses sitzen die Gaststuben-
+      // fenster in drei von vier Feldern dicht nebeneinander, ohne zufällige Lücken – vorher wirkte die Front als breite rote Bretterwand
+      if (st < 0.5 && !deko) fenster = m4 > 0.5;
       // 12.12. (runde16/jk_fig_foto.jpg): am Eckbau sind die zwei geschlossenen Felder eine große weiße Tafel ohne Ständer dazwischen,
       // die Figuren stehen auf den Pilastern daneben (werkzeug: gaenseliesel.ts junkernfigur), nicht in den Feldern
       bool ecke1 = deko && st > 0.5 && st < 1.5;
@@ -478,6 +481,9 @@ export const WAHRZEICHEN_STIL = /* glsl */ `
           if (ranke < 0.018 && abs(tx) < fw * 0.36) farbe = vec3(0.42, 0.42, 0.44);
         }
       }
+      // 19.12. Abend (Foto): unter jedem Erdgeschossfenster ein weißes Brüstungsfeld mit rotem Rahmen
+      if (st < 0.5 && fenster && !deko && sv > f0 - 0.62 && sv < f0 - 0.14 && fu > pf + 0.08 && fu < fw - pf - 0.08)
+        farbe = (sv < f0 - 0.57 || sv > f0 - 0.19 || fu < pf + 0.13 || fu > fw - pf - 0.13) ? holz * 0.8 : gefach;
       // Fenster im Erdgeschoss: Bleiverglasung (Rautenmuster) statt Sprossen
       if (st < 0.5 && fenster) {
         float qx = fu - pf - 0.06, qw = fw - 2.0 * (pf + 0.06), qy = sv - f0, qh = f1 - f0;
@@ -1035,7 +1041,8 @@ export const WAHRZEICHEN_STIL = /* glsl */ `
     }
     // Lanzettfenster mit Maßwerk (Schiff, Chor, Westgiebel)
     if (fLanz && L > 2.4) {
-      float b = min(L * 0.38, 2.5), hgt = oben - sohle;
+      // 19.12. Abend: Johannis-Schiff (Sandsteinquader, Joch < 8 m) schmal wie im Foto, gut ein Viertel des Jochs; Westgiebel/Jacobi wie vorher
+      float b = min(L * (art == 17.0 && L < 8.0 ? 0.26 : 0.38), 2.5), hgt = oben - sohle;
       b = hgt < 3.0 ? min(b, 0.95) : b; // 13.12.: kleine Fenster (Jacobi-Halbgiebel, Foto) schmal und einbahnig
       vec2 p = vec2(u - L * 0.5, v - sohle);
       // Kaffgesims unter den Fenstern

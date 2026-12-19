@@ -10,7 +10,7 @@ import {
   DINGE, waffenWert, GRANATE_R, ZUENDUNG, MOLOTOW_R, BRAND_DAUER, wurfStart, wurfSchritt, aktiveWaffe, waffeInHand, fernWaffe, stufeGeben, artNr, aufheben, beuteInHaeusern, beuteVerteilen, inKisten, kisteDrehung, kisteHoehe, kisteKlein, kisteSorte, dingZeile, fallenLassen, heilenFertig, heilenStarten, nahTreffer, neuesInventar, strahlTreffer,
   type Art, type Ding, type DingZeile, type HausQuelle, type Inventar, type Ort, type Ziel,
 } from './kampf.js';
-import { Z, artVon, BLAEHER, PLATZ_R, PLATZ_Z, PLATZ_S, ZOMBIE_ARTEN } from './zombies.js';
+import { Z, artVon, BLAEHER, PLATZ_R, PLATZ_Z, PLATZ_S, ZOMBIE_ARTEN, RIESE } from './zombies.js';
 /** Koloss = Zombie-Art 3 */
 const KOLOSS = 3;
 export { GRANATE_R } from './kampf.js';
@@ -19,6 +19,7 @@ import { Horde, type Beute } from './zombies.js';
 import { SPIELGEBIET } from './welt.js';
 import { AUSGAENGE, AUSZIEHEN, PHASEN, Runde, SEUCHE_SCHADEN, ZELLEN_X, type Ausgang, zelleVon, zellenMitte } from './runde.js';
 import { RUCKSACK, rucksackWert } from './kampf.js';
+import { MAX_STUFE } from './seltenheit.js';
 
 export interface Teilnehmer extends Steckbrief {
   k: Koerper;
@@ -140,6 +141,15 @@ export class Raum {
       Object.assign(z, { x, y, z: hoehe(x, y), vx: 0, vy: 0, art: KOLOSS, leben: ZOMBIE_ARTEN[KOLOSS].leben, zielX: x, zielY: y, blick: Math.atan2(fx, fy) });
       this.waechter++; this.bewacht.add(kiste.id); kiste.n |= 128; // Bit 7: bewacht (Client glimmt sie stärker)
       inhalt.push({ id: 0, art: lohn[Math.floor(wz() * lohn.length)], n: 1, x: kiste.x, y: kiste.y, z: kiste.z }); // Lohn: eine Waffe dazu
+    }
+    // 19.12. Abend (Robin: BR-Gefühl, starke Zombies): ein Riese als Boss auf dem Bahnhofsplatz – erster freie Platz der Liste
+    // (nicht im Haus, Wand frei), gesetzt aus einem dösenden Zombie. Ohne Häuser (Tests mit Testwelt) nur, wenn der Platz frei ist.
+    for (const [x, y] of [[-700, 893], [-706, 884], [-692, 900], [-712, 896]] as const) {
+      if (!frei.length || (haeuser && haeuser.bei(x, y) >= 0) || welt.strahl(x - 1.5, y, x + 1.5, y, hoehe(x, y) + 1) < 1 || welt.strahl(x, y - 1.5, x, y + 1.5, hoehe(x, y) + 1) < 1) continue;
+      const z = frei.pop()!;
+      Object.assign(z, { x, y, z: hoehe(x, y), vx: 0, vy: 0, art: RIESE, leben: ZOMBIE_ARTEN[RIESE].leben, zielX: x, zielY: y, heimX: x, heimY: y, blick: Math.PI, zustand: Z.DOESEN, opfer: -1 });
+      this.riese = { x, y };
+      break;
     }
     // Autos mit eigenem Zufall: der Raumzufall bleibt für alles andere unverändert (Proben und Tests rechnen mit seiner Folge)
     let saat = 4711;
@@ -324,7 +334,7 @@ export class Raum {
   }
   rundeInfo() {
     const r = this.runde;
-    return r ? { tempo: r.tempo, kern: r.kern, ausgaenge: r.ausgaenge, folge: r.folge } : null;
+    return r ? { tempo: r.tempo, kern: r.kern, ausgaenge: r.ausgaenge, folge: r.folge, ...(this.riese ? { riese: [this.riese.x, this.riese.y] as [number, number] } : {}) } : null;
   }
 
   private rundeSchritt(dt: number) {
@@ -1332,6 +1342,8 @@ export class Raum {
   /** Granaten/Molotows im Flug (19.12.): Wurf mit Taste F, Bogen mit Schwerkraft, prallt an Boden und Wänden ab, zündet nach 2 s */
   /** 19.12.: Anzahl Koloss-Wächter an Truhen (für Proben) */
   waechter = 0;
+  /** 19.12. Abend: Platz des Riesen (Boss), null = keiner gesetzt */
+  riese: { x: number; y: number } | null = null;
   /** Kisten mit Wächter: Inhalt hat eine Extra-Waffe, Waffen mindestens „Selten“ */
   private bewacht = new Set<number>();
   private wuerfe: { id: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; von: number; boden: number; molotow: boolean }[] = [];
@@ -1418,6 +1430,26 @@ export class Raum {
     // im Kreis um den Leichnam, damit es nicht in ihm verschwindet
     for (let n = 0; n < 6 && this.horde.gefallen.length; n++) {
       const g = this.horde.gefallen.shift()!;
+      if (g.art === 'riese') {
+        // Riese: legendäre Waffe (Sturm/Gewehr/Schrot/MP), eine zweite mindestens epische, Munition für beide, zwei Granaten,
+        // ein Molotow, ein Verbandskasten – im weiten Kreis um den Leichnam, dazu Ereignis wie beim Koloss (Säule + Funken)
+        const wa = (['sturm', 'gewehr', 'schrot', 'mp'] as Art[]), a1 = wa[Math.floor(this.zufall() * 4)];
+        const a2 = wa.filter((a) => a !== a1)[Math.floor(this.zufall() * 3)];
+        const w1: Ding = { id: 0, art: a1, n: 1, x: 0, y: 0, z: 0, stufe: MAX_STUFE }, w2: Ding = { id: 0, art: a2, n: 1, x: 0, y: 0, z: 0, stufe: MAX_STUFE - (this.zufall() < 0.35 ? 0 : 1) };
+        const teile: Ding[] = [w1, w2, { id: 0, art: DINGE[a1].waffe!.muni as Art, n: 30, x: 0, y: 0, z: 0 }, { id: 0, art: DINGE[a2].waffe!.muni as Art, n: 20, x: 0, y: 0, z: 0 },
+          { id: 0, art: 'granate', n: 2, x: 0, y: 0, z: 0 }, { id: 0, art: 'molotow', n: 1, x: 0, y: 0, z: 0 }];
+        teile.push({ id: 0, art: 'medkit', n: 1, x: 0, y: 0, z: 0 });
+        teile.forEach((d, i) => {
+          const w = (i / teile.length) * Math.PI * 2 + this.zufall(), r = 1.6;
+          let x = g.x + Math.sin(w) * r, y = g.y + Math.cos(w) * r;
+          if (this.welt.strahl(g.x, g.y, x, y, g.z + 0.5) < 1) { x = g.x; y = g.y; }
+          Object.assign(d, { x, y, z: Math.max(this.hoehe(x, y), g.z) });
+          this.dingDazu(d);
+        });
+        this.ereignisse.push(['kolossBeute', Math.round(g.x * 10) / 10, Math.round(g.y * 10) / 10, Math.round(g.z * 10) / 10, MAX_STUFE]);
+        this.ereignisse.push(['riesefaellt', Math.round(g.x * 10) / 10, Math.round(g.y * 10) / 10, g.von]);
+        continue;
+      }
       if (g.art === 'polizist') {
         // Polizist: Pistolenmunition, ein Drittel der Fälle eine Dienstwaffe (Pistole/Revolver/Schrot, normale Stufe)
         const teile: Ding[] = [{ id: 0, art: 'muni_p', n: 10 + Math.floor(this.zufall() * 9), x: 0, y: 0, z: 0 }];
@@ -1445,6 +1477,11 @@ export class Raum {
       });
       this.ereignisse.push(['kolossBeute', Math.round(g.x * 10) / 10, Math.round(g.y * 10) / 10, Math.round(g.z * 10) / 10, teile[0].stufe ?? 0]);
     }
+    // 19.12. Abend: Stampfer des Riesen (Schaden rechnet die Horde, hier nur das Bild/den Klang für alle)
+    for (const s of this.horde.stampfer.splice(0)) this.ereignisse.push(['stampf', Math.round(s.x * 10) / 10, Math.round(s.y * 10) / 10, Math.round(s.z * 10) / 10]);
+    const r1 = (v: number) => Math.round(v * 10) / 10;
+    for (const k of this.horde.geworfen.splice(0)) this.ereignisse.push(['brocken', r1(k.x0), r1(k.y0), r1(k.z0), r1(k.x1), r1(k.y1), r1(k.z1), Math.round(k.T * 100) / 100]);
+    for (const e of this.horde.einschlaege.splice(0)) this.ereignisse.push(['einschlag', r1(e.x), r1(e.y), r1(e.z)]);
     for (let n = 0; n < 20 && this.horde.platzer.length; n++) {
       const p = this.horde.platzer.shift()!;
       this.ereignisse.push(['platzt', Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10, Math.round(p.z * 10) / 10]);
