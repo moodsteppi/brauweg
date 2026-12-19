@@ -55,7 +55,7 @@ export function menueBauen(a: MenueArgs) {
     <label>Maus-Empfindlichkeit <input type="range" min="30" max="300" step="10" data-m="maus"></label>
     <label>Umgebungsverdeckung (schöner, braucht mehr Grafik) <input type="checkbox" data-m="ao"></label>
     <button data-m="tasten">Steuerung anzeigen</button>
-    <div class="tasten">WASD laufen · Shift rennen · Leertaste springen<br>Rechtsklick zielen · Linksklick schießen/schlagen<br>E aufheben · Q/Mausrad Waffe wechseln · R nachladen · H heilen<br>Tab/I Rucksack · G einlagern (im Versteck) · M Karte · Esc Menü</div>
+    <div class="tasten">WASD laufen · Shift rennen · Leertaste springen<br>Rechtsklick zielen · Linksklick schießen/schlagen<br>E aufheben · Q/Mausrad Waffe wechseln · R nachladen · H heilen · F Granate<br>Tab/I Rucksack · G einlagern (im Versteck) · M Karte · Esc Menü</div>
     <button class="weg" data-m="raus">${a.online ? 'Runde verlassen' : 'Neu starten'}</button>
   </div>`;
   document.body.appendChild(m);

@@ -134,6 +134,11 @@
   #ende tr.ich td { color: #ffd76a; }
   #ende small { margin-top: 14px; opacity: .7; }
   #ende button { margin-top: 18px; font: 700 18px system-ui; padding: 10px 26px; border-radius: 10px; border: 0; background: #50ff90; cursor: pointer; }
+  /* Schadenszahlen (19.12.) */
+  .schadenszahl { position: fixed; left: 0; top: 0; pointer-events: none; z-index: 20; font: 800 22px/1 system-ui, sans-serif; color: #fff;
+    text-shadow: 0 0 3px #000, 0 2px 2px #000; will-change: transform, opacity; }
+  .schadenszahl.kopf { color: #ffd040; }
+  .schadenszahl.tot { color: #ff4a3a; font-size: 26px; }
 </style>
 </head>
 <body>
@@ -160,13 +165,14 @@
 <div id="ende"></div>
 <div id="waffe"><div id="waffe-name">Fäuste</div><div id="waffe-muni"></div><div id="taschen"></div></div>
 <div id="hotbar"></div>
-<div id="hilfe">Klick = Maus fangen · WASD laufen · Shift rennen · Leertaste springen · Rechtsklick zielen · Linksklick schießen/schlagen · E aufheben/Kiste öffnen · 1–5 Hotbar · Q Waffe · R nachladen · H heilen · Tab Rucksack · M Karte · Esc Menü · Controller geht auch</div>
+<div id="hilfe">Klick = Maus fangen · WASD laufen · Shift rennen · Leertaste springen · Rechtsklick zielen · Linksklick schießen/schlagen · E aufheben/Kiste öffnen · 1–5 Hotbar · Q Waffe · R nachladen · H heilen · F Granate · Tab Rucksack · M Karte · Esc Menü · Controller geht auch</div>
 <div class="knopf" data-knopf="springen" style="right: 20px; bottom: 24px">Hops</div>
 <div class="knopf gross" data-knopf="schiessen" style="right: 96px; bottom: 60px">Feuer</div>
 <div class="knopf" data-knopf="nutzen" style="right: 20px; bottom: 100px; width: 56px; height: 56px">Nutzen</div>
 <div class="knopf klein" data-knopf="wechseln" style="right: 184px; bottom: 18px">Waffe</div>
 <div class="knopf klein" data-knopf="nachladen" style="right: 112px; bottom: 148px">Laden</div>
 <div class="knopf klein" data-knopf="heilen" style="right: 180px; bottom: 96px">Heilen</div>
+<div class="knopf klein" data-knopf="werfen" style="right: 186px; bottom: 170px; display: none; flex-direction: column; font-size: 12px; line-height: 1.15; text-align: center">Granate</div>
 <div class="knopf klein nur-versteck" data-knopf="lager" style="right: 24px; bottom: 166px">Lager</div>
 <div id="quelle">Geobasisdaten: © LGLN (2025), dl-de/by-2-0 · © OpenStreetMap-Mitwirkende (ODbL)</div>
 <script type="module" src="./client/haupt.ts"></script>

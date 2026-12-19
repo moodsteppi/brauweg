@@ -281,6 +281,9 @@ export class Stimmung {
     return id;
   }
 
+  /** 19.12.: Feuer verschieben (brennender Zombie) */
+  feuerSetzen(id: number, pos: THREE.Vector3): void { this.feuerstellen.get(id)?.pos.copy(pos); }
+
   feuerWeg(id: number): void {
     const stelle = this.feuerstellen.get(id);
     if (!stelle) return;
