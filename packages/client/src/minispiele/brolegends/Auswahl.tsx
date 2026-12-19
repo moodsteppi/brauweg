@@ -9,7 +9,7 @@
  */
 
 import { PLATZ_NAMEN, PLATZ_TASTE, PLATZ_ULT, beschreibe, faehigkeitPer, reichweiteWort, wirkzeitWort } from './kern/faehigkeiten';
-import { ELEMENTE, ELEMENT_REIHE, type Element, STUFEN, angebot, bonusText, elementVon, elementZeichen, taschenElemente, vorschau, zaehle } from './kern/elemente';
+import { ELEMENTE, ELEMENT_REIHE, type Element, HOECHSTENS, STUFEN, angebot, bonusText, elementVon, elementZeichen, taschenElemente, vorschau, zaehle } from './kern/elemente';
 import type { Held } from './kern/welt';
 import { Siegel } from './Siegel';
 import { Zustandsmarke } from './Zustandsmarke';
@@ -37,10 +37,10 @@ function Kitleiste({ kit, platz }: { kit: readonly string[]; platz: number }): R
 
 /**
  * Die Elemente, die das Kit schon hat, mit Anzahl. Zählt ein Meisterstück aus der Tasche mit, steht ein kleiner
- * Stein neben der Zahl.
+ * Stein neben der Zahl. `auto` ist das Element des Auto-Angriffs: Es zählt mit wie eine Fähigkeit.
  */
-export function Elementzaehler({ kit, tasche = [], klein }: { kit: readonly string[]; tasche?: readonly number[]; klein?: boolean }): React.JSX.Element | null {
-  const z = zaehle(kit, tasche);
+export function Elementzaehler({ kit, tasche = [], auto = null, klein }: { kit: readonly string[]; tasche?: readonly number[]; auto?: Element | null; klein?: boolean }): React.JSX.Element | null {
+  const z = zaehle(kit, tasche, auto);
   const steine = taschenElemente(tasche);
   const da = ELEMENT_REIHE.filter((e) => z[e] > 0);
   if (da.length === 0) return null;
@@ -52,7 +52,7 @@ export function Elementzaehler({ kit, tasche = [], klein }: { kit: readonly stri
           className={stil.zaehlchip}
           data-aktiv={z[e] >= 2 ? '' : undefined}
           style={{ '--farbe': ELEMENTE[e].farbe } as React.CSSProperties}
-          title={`${ELEMENTE[e].name}: ${z[e]}${steine.includes(e) ? ', eins davon ein Meisterstück' : ''}${z[e] >= 2 ? ` — ${bonusText(e, z[e])}` : ''}`}
+          title={`${ELEMENTE[e].name}: ${z[e]}${auto === e ? ', der Auto-Angriff zählt mit' : ''}${steine.includes(e) ? ', eins davon ein Meisterstück' : ''}${z[e] >= 2 ? ` — ${bonusText(e, z[e])}` : ''}`}
         >
           <Siegel gruppe="elemente" name={e} zeichen={elementZeichen(e)} farbe={ELEMENTE[e].farbe} groesse={klein ? 18 : 22} />
           <b>{z[e]}</b>
@@ -63,11 +63,11 @@ export function Elementzaehler({ kit, tasche = [], klein }: { kit: readonly stri
   );
 }
 
-/** Vier Pips: wie viele des Elements es nach der Wahl sind; die Stufen 2, 3, 4 sind markiert. */
+/** Ein Pip je möglichem Stück (`HOECHSTENS`): wie viele des Elements es nach der Wahl sind; die Stufen aus `STUFEN` sind markiert. */
 function Stufenleiste({ e, vorher, nachher }: { e: Element; vorher: number; nachher: number }): React.JSX.Element {
   return (
     <span className={stil.stufen} style={{ '--farbe': ELEMENTE[e].farbe } as React.CSSProperties}>
-      {[1, 2, 3, 4].map((n) => (
+      {Array.from({ length: HOECHSTENS }, (_, i) => i + 1).map((n) => (
         <i key={n} data-an={n <= vorher ? '' : undefined} data-neu={n > vorher && n <= nachher ? '' : undefined} data-stufe={(STUFEN as readonly number[]).includes(n) ? '' : undefined} />
       ))}
     </span>
@@ -96,7 +96,7 @@ export function Draftkarten({ held, saat, platz, breit, onWaehle }: Omit<Auswahl
     <div className={stil.karten}>
       {liste.map((id, i) => {
         const f = faehigkeitPer(id);
-        const v = vorschau(held.kit, platz, id, held.tasche);
+        const v = vorschau(held.kit, platz, id, held.tasche, held.auto);
         if (!f || !v) return null;
         const el = ELEMENTE[v.element];
         const text = v.nachher >= 2 ? bonusText(v.element, v.nachher) : `Ab 2 ${el.name}: ${bonusText(v.element, 2)}`;
@@ -160,13 +160,13 @@ export function Auswahl({ held, saat, platz, breit, onWaehle, onSpaeter }: Auswa
         <header className={stil.kopf}>
           <div>
             <h2>{ult ? 'Wähle deine Ult' : `Neue Magie auf ${PLATZ_TASTE[platz]}`}</h2>
-            <p>Gleiche Elemente verstärken sich: ab 2 ein Bonus, mit 3 und 4 die starken. Meisterstücke mit Element zählen mit.</p>
+            <p>Gleiche Elemente verstärken sich: ab {STUFEN[0]} ein Bonus, mit jedem weiteren mehr — bis {HOECHSTENS}. Auto-Angriff und Meisterstücke mit Element zählen mit.</p>
           </div>
           <Kitleiste kit={held.kit} platz={platz} />
         </header>
         <Draftkarten held={held} saat={saat} platz={platz} breit={breit} onWaehle={onWaehle} />
         <footer className={stil.fuss}>
-          <Elementzaehler kit={held.kit} tasche={held.tasche} />
+          <Elementzaehler kit={held.kit} tasche={held.tasche} auto={held.auto} />
           <span className={stil.hinweis}>{breit ? '1 · 2 · 3 wählen · Esc später' : 'Das Spiel läuft weiter.'}</span>
           <button type="button" className={stil.spaeter} onClick={onSpaeter}>
             Später wählen
