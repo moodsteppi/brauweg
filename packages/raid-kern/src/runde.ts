@@ -143,4 +143,6 @@ export class Runde {
 
   /** Wann der Koffer auftaucht */
   get kofferZeit() { return this.start[1]; }
+  /** 19.12. Nacht: Versorgungsabwürfe (Rundenzeit der Ankündigung) – Tag 1 nach 2:30, Tag 2 nach 1:40, Nacht 2 nach 1:00 */
+  get abwurfZeiten() { return [this.start[0] + 150 * this.tempo, this.start[2] + 100 * this.tempo, this.start[3] + 60 * this.tempo]; }
 }

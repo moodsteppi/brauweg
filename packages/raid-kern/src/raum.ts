@@ -7,7 +7,7 @@ import { FZ, ausstiegsPunkt, fahren, fahrzeugZeile, fuhrparkVerteilen, sitzPunkt
 import { AUSBAU, AUSBAU_BIT, WERKBANK_PLAETZE, type AusbauId } from './versteck.js';
 import { BIT, PLAETZE, SKINS, TAKT, TEAMGROESSE, type Eingabe, type Modus, type SpielerZeile, type Steckbrief, type VersteckZeile, type ZombieZeile } from './protokoll.js';
 import {
-  DINGE, waffenWert, GRANATE_R, ZUENDUNG, MOLOTOW_R, BRAND_DAUER, wurfStart, wurfSchritt, aktiveWaffe, waffeInHand, fernWaffe, stufeGeben, artNr, aufheben, beuteInHaeusern, beuteVerteilen, inKisten, kisteDrehung, kisteHoehe, kisteKlein, kisteSorte, dingZeile, fallenLassen, heilenFertig, heilenStarten, nahTreffer, neuesInventar, strahlTreffer,
+  DINGE, KISTE_ABWURF, ABWURF_FALL, waffenWert, GRANATE_R, ZUENDUNG, MOLOTOW_R, BRAND_DAUER, wurfStart, wurfSchritt, aktiveWaffe, waffeInHand, fernWaffe, stufeGeben, artNr, aufheben, beuteInHaeusern, beuteVerteilen, inKisten, kisteDrehung, kisteHoehe, kisteKlein, kisteSorte, dingZeile, fallenLassen, heilenFertig, heilenStarten, nahTreffer, neuesInventar, strahlTreffer,
   type Art, type Ding, type DingZeile, type HausQuelle, type Inventar, type Ort, type Ziel,
 } from './kampf.js';
 import { Z, artVon, BLAEHER, PLATZ_R, PLATZ_Z, PLATZ_S, ZOMBIE_ARTEN, RIESE, STAMPF_R, WURF_R } from './zombies.js';
@@ -95,6 +95,9 @@ export class Raum {
   ende: Wertung[] | null = null;
   private phaseAlt = -1;
   private kofferDa = false;
+  /** 19.12. Nacht: Versorgungsabwurf – wie viele angekündigt, welche schweben noch (Landung in Rundenzeit) */
+  private abwurfNr = 0;
+  private abwuerfe: { x: number; y: number; z: number; landet: number; dreh: number }[] = [];
   private menschenWaren = false;
   /** Verstecke je Team */
   readonly verstecke = new Map<number, Versteck>();
@@ -316,6 +319,61 @@ export class Raum {
     }
   }
 
+  /** 19.12. Nacht (Robin: Truhen und Waffen wie im Battle Royale): Versorgungsabwurf. Zu festen Zeiten wird ein freier Platz draußen
+   *  (sauber, fällt spät, 3 m rundum frei, nicht an Ausgängen) angekündigt; ABWURF_FALL s später landet dort eine Truhe (Bit KISTE_ABWURF)
+   *  mit epischer/legendärer Waffe, Munition dafür, Granate und Medkit. Die Landung macht Lärm und holt Zombies her. */
+  private abwurfSchritt(r: Runde) {
+    const zeiten = r.abwurfZeiten;
+    if (this.abwurfNr < zeiten.length && r.zeit >= zeiten[this.abwurfNr]) {
+      this.abwurfNr++;
+      const p = this.abwurfPlatz(r);
+      if (p) {
+        const landet = r.zeit + ABWURF_FALL * Math.max(r.tempo, 0.25);
+        this.abwuerfe.push({ ...p, landet });
+        this.ereignisse.push(['abwurf', Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10, Math.round(p.z * 100) / 100, Math.round((landet - r.zeit) * 10) / 10, p.dreh]);
+      }
+    }
+    for (let i = this.abwuerfe.length - 1; i >= 0; i--) {
+      const a = this.abwuerfe[i];
+      if (r.zeit < a.landet) continue;
+      this.abwuerfe.splice(i, 1);
+      const kiste: Ding = { id: 0, art: 'kiste', n: (2 << 1) | (a.dreh << 3) | KISTE_ABWURF, x: a.x, y: a.y, z: a.z };
+      this.dingDazu(kiste);
+      const waffen: Art[] = ['sturm', 'gewehr', 'schrot', 'mp', 'revolver'];
+      const w = waffen[Math.floor(this.zufall() * waffen.length)];
+      const muni = DINGE[w].waffe!.muni as Art;
+      const inhalt: Ding[] = [
+        { id: 0, art: w, n: 1, x: a.x, y: a.y, z: a.z, stufe: this.zufall() < 0.4 ? 4 : 3 },
+        { id: 0, art: muni, n: muni === 'muni_s' ? 12 : muni === 'muni_g' ? 30 : 36, x: a.x, y: a.y, z: a.z },
+        { id: 0, art: 'granate', n: 2, x: a.x, y: a.y, z: a.z },
+        { id: 0, art: 'medkit', n: 1, x: a.x, y: a.y, z: a.z },
+      ];
+      this.kistenInhalt.set(kiste.id, inhalt);
+      this.bewacht.add(kiste.id); // bewaffnete Bots laufen ihn an wie eine bewachte Truhe (Wettlauf um den Abwurf)
+      this.ereignisse.push(['abwurf_da', kiste.id, Math.round(a.x), Math.round(a.y)]);
+      this.horde.laerm(a.x, a.y, 70);
+      this.horde.herholen(a.x, a.y, 5, 14, 40);
+    }
+  }
+
+  private abwurfPlatz(r: Runde): { x: number; y: number; z: number; dreh: number } | null {
+    const n = this.wege.x.length; if (!n) return null;
+    const seuche = r.seuche(), anteil = r.zeit < r.start[2] ? 0 : Math.min(1, (r.zeit - r.start[2]) / Math.max(1, r.gesamt - r.start[2]));
+    for (let v = 0; v < 300; v++) {
+      const k = Math.floor(this.zufall() * n), x = this.wege.x[k] + (this.zufall() - 0.5) * 4, y = this.wege.y[k] + (this.zufall() - 0.5) * 4;
+      const zl = zelleVon(x, y); if (zl < 0 || seuche[zl] !== 0) continue;
+      if (r.fallAnteil(x, y) < Math.min(0.95, anteil + 0.3)) continue; // fällt nicht gleich danach
+      if (this.haeuser && this.haeuser.bei(x, y) >= 0) continue;
+      if (r.ausgaenge.some((a) => Math.hypot(a.x - x, a.y - y) < 40)) continue;
+      const z = this.hoehe(x, y);
+      let frei = true;
+      for (let j = 0; j < 8 && frei; j++) { const w = (j / 8) * Math.PI * 2; if (this.welt.strahl(x, y, x + Math.sin(w) * 3, y + Math.cos(w) * 3, z + 1) < 1 || Math.abs(this.hoehe(x + Math.sin(w) * 2, y + Math.cos(w) * 2) - z) > 0.5) frei = false; }
+      if (!frei) continue;
+      return { x, y, z, dreh: Math.floor(this.zufall() * 16) };
+    }
+    return null;
+  }
+
   /** Runde starten: Ausgänge auf den Weg setzen, Kern in der Stadtmitte auswürfeln. tempo < 1 = kürzere Runde */
   rundeStarten(tempo = 1) {
     const aus: Ausgang[] = AUSGAENGE.map((a) => {
@@ -394,6 +452,7 @@ export class Raum {
       // Wachen um den Koffer
       this.horde.herholen(p.x, p.y, 10, 4, 18);
     }
+    this.abwurfSchritt(r);
     for (const t of this.teilnehmer.values()) {
       if (t.leben <= 0 || t.draussen) continue;
       if (!t.bot) this.menschenWaren = true;

@@ -132,6 +132,18 @@ export const klang = {
     ton(a, 0.22, 880, 660, 'square', 0.12);
     setTimeout(() => { const b = ausgang(0.45); if (b) ton(b, 0.3, 660, 440, 'square', 0.12); }, 200);
   },
+  /** 19.12. Nacht: Versorgungsabwurf angekündigt – zweimal Zweiklang wie eine Durchsage, darunter ein tiefes Brummen (Flugzeug) */
+  abwurfAn() {
+    const a = ausgang(0.5); if (!a) return;
+    ton(a, 2.4, 72, 64, 'sawtooth', 0.08); ton(a, 2.4, 110, 104, 'sine', 0.18);
+    [0, 380, 900, 1280].forEach((t, i) => setTimeout(() => { const b = ausgang(0.45); if (b) ton(b, 0.34, i % 2 ? 523 : 659, i % 2 ? 520 : 655, 'triangle', 0.5); }, t));
+  },
+  /** Landung des Abwurfs: dumpfer Aufprall, Holz knarzt */
+  abwurfLandet(abstand = 0) {
+    const a = ausgang(nachAbstand(abstand, 120) * 0.8); if (!a) return;
+    knall(a, 0.45, 260, 1.5); ton(a, 0.3, 90, 50, 'sine', 0.7);
+    setTimeout(() => { const b = ausgang(nachAbstand(abstand, 120) * 0.4); if (b) knall(b, 0.12, 1200, 5); }, 90);
+  },
   kofferFaellt() { const a = ausgang(0.5); if (a) { knall(a, 0.25, 400, 3); ton(a, 0.2, 120, 70, 'sine', 0.5); } },
   /** Kiste aufklappen: kurzes Knarzen (Scharnier), dann dumpfer Holzschlag des Deckels */
   kiste(abstand = 0) {

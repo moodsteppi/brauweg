@@ -172,3 +172,16 @@ Jetzt in allen Zuständen höchstens 0,3 m Abweichung. Wer dieselben Clips ander
 - Das Material ist beidseitig, die Modelle sind nur Außenhüllen. So sieht man offen Innenwände und Boden.
 - **Kistenhöhe je Sorte:** Die Munitionskiste ist jetzt 0,28 m hoch statt 0,52 m (`kisteHoehe` in `gemeinsam/kampf.ts`, im Client `HS`).
 - **BR-Schritt:** Die BR-Kistenlogik (Mülleimer in `royale-kern`) kann dieselben drei Modelle nehmen. Für das Fortnite-Gefühl ist die Truhe mit Säule der wichtigste Teil.
+
+## 15. Versorgungsabwurf (19.12. Nacht)
+
+- **Server** (`gemeinsam/raum.ts` `abwurfSchritt`/`abwurfPlatz`, Zeiten `Runde.abwurfZeiten`):
+  - Ankündigung `['abwurf', x, y, z, fallzeit, dreh]`.
+  - Nach `ABWURF_FALL` (16 s) folgt eine Truhe mit Bit `KISTE_ABWURF` (256) und `['abwurf_da', id, x, y]`.
+  - Inhalt: Waffe Stufe 3/4, Munition, 2 Granaten, Medkit.
+  - Lärm plus 5 Zombies. Die Truhe steht in `bewacht`, damit bewaffnete Bots sie anlaufen.
+- **Client** (`client/abwurf.ts`):
+  - Fallschirm (Kugelkappe mit rot-weißen Bahnen) mit 8 Leinen und der Truhe aus `kisten.truheTeile()`.
+  - Rauchzeichen aus Sprites, bis die Truhe offen ist.
+  - Karte: `rundebild.abwuerfe`. Banner und Klang: `klang.abwurfAn`/`abwurfLandet`.
+- **BR-Schritt:** In `royale-kern` passt der Abwurf zum Sturmkreis. Den Platz innerhalb des nächsten Kreises wählen und die Ankündigung an die Kreisphasen hängen. Das Client-Modul kann unverändert mit.
