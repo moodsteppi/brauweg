@@ -72,9 +72,13 @@ export function motorKlang(an: boolean, tempo: number, gas: number) {
 
 export const klang = {
   schuss(art: string, abstand: number, pan: number) {
-    const a = ausgang(nachAbstand(abstand, art === 'gewehr' ? 400 : 250), pan); if (!a) return;
+    const a = ausgang(nachAbstand(abstand, art === 'gewehr' || art === 'sturm' ? 400 : 250), pan); if (!a) return;
     if (art === 'schrot') { knall(a, 0.45, 2600, 0.7, 1.4); ton(a, 0.25, 90, 40, 'sine', 0.9); }
     else if (art === 'gewehr') { knall(a, 0.6, 4200, 0.6, 1.3); ton(a, 0.3, 120, 35, 'sine', 0.8); }
+    // 19.12.: Dauerfeuer – kurz und trocken, damit sich die Schüsse nicht verschmieren; Sturmgewehr tiefer und lauter
+    else if (art === 'revolver') { knall(a, 0.42, 3000, 0.75, 1.1); ton(a, 0.2, 110, 45, 'sine', 0.7); }
+    else if (art === 'mp') { knall(a, 0.18, 3800, 1.1, 0.55); ton(a, 0.08, 180, 70, 'sine', 0.35); }
+    else if (art === 'sturm') { knall(a, 0.32, 3600, 0.9, 0.75); ton(a, 0.14, 130, 50, 'sine', 0.5); }
     else { knall(a, 0.22, 3400, 0.9, 1); ton(a, 0.12, 160, 60, 'sine', 0.6); }
   },
   schlag(abstand: number, pan: number) { const a = ausgang(nachAbstand(abstand, 25) * 0.7, pan); if (a) knall(a, 0.09, 900, 2); },
@@ -134,6 +138,15 @@ export const klang = {
     const a = ausgang(nachAbstand(abstand, 20) * 0.55); if (!a) return;
     ton(a, 0.16, 260, 380, 'sawtooth', 0.12);
     setTimeout(() => { const b = ausgang(nachAbstand(abstand, 20) * 0.55); if (b) { knall(b, 0.14, 500, 2.5); ton(b, 0.12, 140, 90, 'sine', 0.5); } }, 230);
+  },
+  /** 19.12.: Fund-Klang beim Öffnen nach Seltenheit – aufsteigender Dreiklang, je Stufe ein Ton mehr und heller; Legendär mit Glitzern */
+  fund(stufe: number, abstand = 0, pan = 0) {
+    const NOTEN = [392, 494, 587, 784, 988]; // G4 H4 D5 G5 H5
+    for (let k = 0; k <= Math.min(4, stufe); k++) setTimeout(() => {
+      const a = ausgang(nachAbstand(abstand, 30) * 0.32, pan); if (!a) return;
+      ton(a, 0.5 + k * 0.08, NOTEN[k], NOTEN[k] * 1.003, 'triangle', 0.55); ton(a, 0.35, NOTEN[k] * 2, NOTEN[k] * 2.01, 'sine', 0.18);
+    }, 260 + k * 95);
+    if (stufe >= 4) setTimeout(() => { const a = ausgang(nachAbstand(abstand, 30) * 0.2, pan); if (a) for (let j = 0; j < 6; j++) ton(a, 0.25 + j * 0.05, 1800 + j * 260, 2400 + j * 300, 'sine', 0.12); }, 760);
   },
   aufheben() { const a = ausgang(0.35); if (a) { ton(a, 0.08, 900, 1300, 'triangle', 0.5); } },
   klick() { const a = ausgang(0.4); if (a) knall(a, 0.03, 5000, 8); },

@@ -173,6 +173,9 @@ export class Kisten {
   private achse = new THREE.Vector3(0, 1, 0); private quer = new THREE.Vector3(1, 0, 0);
   /** Lichtschein beim Öffnen (Waffe/Wertvolles): additive Leuchtbilder statt Punktlichter (die kosten in jedem Pixel) */
   private schein: THREE.Sprite[] = [];
+  /** 19.12.: geschlossene Waffen-/Wertkisten glimmen (Licht dringt aus der Deckelfuge, pulsiert) – die nächsten 8 in 35 m */
+  private glimm: THREE.Sprite[] = [];
+  private glimmZiele: Kiste[] = []; private glimmUhr = 0;
   /** Öffnungen der letzten Sekunde (für Staub, Inhalt-Auftauchen in dinge.ts) */
   readonly neuOffen: { x: number; y: number; z: number; t: number }[] = [];
 
@@ -192,6 +195,7 @@ export class Kisten {
     g.fillStyle = v; g.fillRect(0, 0, 64, 64);
     const sm = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
     for (let i = 0; i < 3; i++) { const sp = new THREE.Sprite(sm.clone()); sp.visible = false; this.schein.push(sp); this.gruppe.add(sp); }
+    for (let i = 0; i < 8; i++) { const sp = new THREE.Sprite(sm.clone()); sp.visible = false; sp.renderOrder = 2; this.glimm.push(sp); this.gruppe.add(sp); }
     void handy;
   }
 
@@ -236,6 +240,25 @@ export class Kisten {
 
   zeichnen(dt: number, x: number, y: number) {
     this.zeit += dt;
+    // Glimmen: Liste alle 0,5 s neu (aus den sichtbaren), Puls jedes Bild
+    this.glimmUhr -= dt;
+    if (this.glimmUhr <= 0) {
+      this.glimmUhr = 0.5;
+      // bewachte Kisten (Bit 7) zuerst und bis 70 m
+      const ab = (k: Kiste) => Math.hypot(k.x - x, k.y - y) - (k.n & 128 ? 1000 : 0);
+      this.glimmZiele = this.sichtbar.filter((k) => !k.offen && (kisteSorte(k.n) === 1 || kisteSorte(k.n) === 2) && Math.hypot(k.x - x, k.y - y) < (k.n & 128 ? 70 : 35))
+        .sort((a, b) => ab(a) - ab(b)).slice(0, this.glimm.length);
+    }
+    this.glimm.forEach((sp, i) => {
+      const k = this.glimmZiele[i];
+      if (!k || k.offen) { sp.visible = false; return; }
+      const g = kisteKlein(k.n) ? 0.6 : 1, puls = 0.5 + 0.5 * Math.sin(this.zeit * 2.6 + k.x * 1.7);
+      // über dem Deckel (Truhe gewölbt), damit der Deckel das Leuchtbild nicht halb verdeckt; am Tag kräftig genug
+      const wache = (k.n & 128) !== 0; // bewacht: groß, kräftig, rotgold – sichtbarer Lohn für den Koloss
+      sp.visible = true; sp.position.set(k.x, k.z + (H + (kisteSorte(k.n) === 2 ? 0.26 : 0.14)) * g + (wache ? 0.25 : 0), -k.y); sp.scale.setScalar((wache ? 2.4 : 1.0) * (1 + 0.35 * puls) * g);
+      const m = sp.material as THREE.SpriteMaterial; m.color.setHex(wache ? 0xffb070 : 0xffffff);
+      m.opacity = (wache ? 1 : kisteSorte(k.n) === 2 ? 0.95 : 0.7) * (0.5 + 0.5 * puls);
+    });
     while (this.neuOffen.length && this.zeit - this.neuOffen[0].t > 1.5) this.neuOffen.shift();
     const bewegt = Math.max(Math.abs(x - this.letzt.x), Math.abs(y - this.letzt.y)) > 4;
     if (!this.neu && !bewegt && !this.laeuft && this.warm === 0) return;
@@ -274,7 +297,11 @@ export class Kisten {
     for (const k of sichtbar) {
       const s = kisteSorte(k.n), g = kisteKlein(k.n) ? 0.6 : 1;
       this.q.setFromAxisAngle(this.achse, kisteDrehung(k.n));
-      this.m.compose(this.p.set(k.x, k.z, -k.y), this.q, this.s.set(g, g, g));
+      // 19.12.: Hüpfer beim Aufschnappen (0,14–0,5 s): Kiste staucht, springt 6 cm hoch, federt nach (nicht beim Spind)
+      const tk = k.ab < 0 ? 9 : this.zeit - k.ab, u = tk - 0.14;
+      const hops = k.offen && s !== 3 && u > 0 && u < 0.36 ? Math.sin((u / 0.36) * Math.PI) : 0;
+      const quetsch = k.offen && s !== 3 && u > -0.1 && u < 0.36 ? (u < 0 ? -0.06 * (1 + u / 0.1) : 0.07 * Math.sin((u / 0.36) * Math.PI * 2) * (1 - u / 0.36)) : 0;
+      this.m.compose(this.p.set(k.x, k.z + hops * 0.06 * g, -k.y), this.q, this.s.set(g * (1 - quetsch * 0.5), g * (1 + quetsch), g * (1 - quetsch * 0.5)));
       if (s === 3) { const f = LACK[(k.n * 7 + Math.floor(k.x * 3)) & 3]; this.kaesten[3].setColorAt(this.kaesten[3].count, f); this.deckel[3].setColorAt(this.deckel[3].count, f); }
       this.kaesten[s].setMatrixAt(this.kaesten[s].count++, this.m);
       const t = k.ab < 0 ? 9 : this.zeit - k.ab;

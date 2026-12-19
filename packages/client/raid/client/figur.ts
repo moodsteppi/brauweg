@@ -324,7 +324,7 @@ export class Figur {
     // 12.12. Nacht (Robin: Waffen fliegen vor den Figuren): in Ruhe sitzt der Griff an der Spitze der hängenden Flosse
     // (Messung flossen.cjs ~(−0,55 | 0,42)), Lauf/Klinge schräg nach vorn unten; vorher 0,3 m darüber frei neben dem Bauch.
     // Zielen: Langwaffe mit dem Kolben an der Schulter, etwas tiefer und näher am Körper; die linke Flosse fasst nach (arm2)
-    const lang = this.waffeArt === 'schrot' || this.waffeArt === 'gewehr';
+    const lang = this.waffeArt === 'schrot' || this.waffeArt === 'gewehr' || this.waffeArt === 'sturm' || this.waffeArt === 'mp';
     const ruhe = { x: -0.56, y: 0.44, z: 0.1, rx: lang ? -0.38 : fern ? 1.05 : 0.95 }; // Langwaffe in Ruhe schräg nach vorn oben (sonst steckt der Lauf im Pflaster)
     const ziel = fern ? { x: lang ? -0.5 : -0.56, y: lang ? 1.0 : 1.02, z: lang ? 0.45 : 0.62 } : { x: -0.36, y: 0.9, z: 0.42 }; // x so weit rechts, dass die Waffe aus der Schulterkamera neben dem Kopf bleibt
     this.hand.position.set(ruhe.x + (ziel.x - ruhe.x) * zt, ruhe.y + (ziel.y - ruhe.y) * zt, ruhe.z + (ziel.z - ruhe.z) * zt);

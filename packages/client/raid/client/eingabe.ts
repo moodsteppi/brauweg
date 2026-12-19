@@ -6,6 +6,8 @@ export interface Steuerung {
   dreh: number; neig: number;
   zielen: boolean; schiessen: boolean; nutzen: boolean;
   wechseln: boolean; nachladen: boolean; heilen: boolean; lager: boolean;
+  /** 19.12.: Granate werfen (F, Pad RB) */
+  werfen?: boolean;
   /** Hotbar-Platz 1–5 (0 = keiner) */
   platz?: number;
   geraet: 'tastatur' | 'pad' | 'touch';
@@ -86,7 +88,7 @@ export class Eingabe {
     let wechseln = t.has('KeyQ') || this.rad, nachladen = t.has('KeyR'), heilen = t.has('KeyH');
     let platz = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].findIndex((c) => t.has(c)) + 1;
     if (this.platzTipp) { platz = this.platzTipp; this.platzTipp = 0; }
-    let lager = t.has('KeyG');
+    let lager = t.has('KeyG'), werfen = t.has('KeyF');
     this.rad = false;
     const pad = [...(navigator.getGamepads?.() ?? [])].find((p) => p && p.connected && p.mapping === 'standard');
     if (pad) {
@@ -100,7 +102,7 @@ export class Eingabe {
         springen = pad.buttons[0]?.pressed ?? false;
         zielen = (pad.buttons[6]?.value ?? 0) > 0.3; schiessen = (pad.buttons[7]?.value ?? 0) > 0.3;
         nutzen = pad.buttons[2]?.pressed ?? false;
-        wechseln = pad.buttons[3]?.pressed ?? false; nachladen = pad.buttons[1]?.pressed ?? false; heilen = pad.buttons[13]?.pressed ?? false; lager = pad.buttons[12]?.pressed ?? false;
+        wechseln = pad.buttons[3]?.pressed ?? false; nachladen = pad.buttons[1]?.pressed ?? false; heilen = pad.buttons[13]?.pressed ?? false; lager = pad.buttons[12]?.pressed ?? false; werfen = werfen || (pad.buttons[5]?.pressed ?? false);
       }
     }
     if (this.touchLinks) {
@@ -111,11 +113,12 @@ export class Eingabe {
     }
     if (this.geraet === 'touch') {
       springen = this.touchKnoepfe.has('springen');
+      werfen = werfen || this.touchKnoepfe.has('werfen');
       schiessen = this.touchKnoepfe.has('schiessen'); zielen = this.touchKnoepfe.has('zielen') || schiessen;
       nutzen = this.touchKnoepfe.has('nutzen');
       wechseln = this.touchKnoepfe.has('wechseln'); nachladen = this.touchKnoepfe.has('nachladen'); heilen = this.touchKnoepfe.has('heilen'); lager = this.touchKnoepfe.has('lager');
     }
-    const s: Steuerung = { vor, seit, rennen, springen, dreh: this.dreh, neig: this.neig, zielen, schiessen, nutzen, wechseln, nachladen, heilen, lager, platz, geraet: this.geraet };
+    const s: Steuerung = { vor, seit, rennen, springen, dreh: this.dreh, neig: this.neig, zielen, schiessen, nutzen, wechseln, nachladen, heilen, lager, werfen, platz, geraet: this.geraet };
     this.dreh = 0; this.neig = 0;
     return s;
   }

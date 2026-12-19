@@ -36,6 +36,8 @@ type Clip = (typeof CLIPS)[number];
 
 interface Vorlage { szene: THREE.Object3D; clips: Map<Clip, THREE.AnimationClip> }
 interface Untoter {
+  /** 19.12.: Feuer-Nummer in stimmung, solange er brennt */
+  feuer?: number;
   obj: THREE.Object3D; mixer?: THREE.AnimationMixer; aktionen: Map<Clip, THREE.AnimationAction>; jetzt?: Clip;
   gesehen: number; phase: number; trefferBis?: number; liegen: number; kipp: number;
   /** Sekunden seit dem letzten Schlag (negativ: holt noch aus), undefined außerhalb des Angriffs */
@@ -61,6 +63,10 @@ export class Zombies {
   private vorlage: Vorlage | null = null;
   private platzhalter: THREE.Mesh;
   private liste = new Map<number, Untoter>();
+  /** 19.12.: Feuer an brennenden Zombies (haupt hängt stimmung.feuer/feuerWeg/feuerSetzen an) */
+  feuerAn?: (pos: THREE.Vector3) => number; feuerWeg?: (id: number) => void; feuerSetzen?: (id: number, pos: THREE.Vector3) => void;
+  private brennende = 0; private feuerPos = new THREE.Vector3();
+  private loeschen(u: Untoter) { if (u.feuer !== undefined) { this.feuerWeg?.(u.feuer); u.feuer = undefined; this.brennende--; } }
   /** Materialklone je Art und Ton (Original → Klon), damit nicht jeder Zombie eigene Materialien hat */
   private toene = new Map<string, Map<THREE.Material, THREE.Material>>();
   private axt: THREE.Object3D | null = null;
@@ -113,7 +119,7 @@ export class Zombies {
         clips.set('stapfen', c);
       }).catch(() => { /* ohne: Koloss geht wie die anderen */ });
       // vorhandene Platzhalter ersetzen
-      for (const [id, u] of this.liste) { this.gruppe.remove(u.obj); this.liste.delete(id); }
+      for (const [id, u] of this.liste) { this.loeschen(u); this.gruppe.remove(u.obj); this.liste.delete(id); }
       this.modellDa = true;
     }).catch((e) => { console.error('Zombie-Modell', e); this.modellDa = true; });
     // Axt für den Axtmann (Tripo, 12.12.): längste Achse nach z, Stielende = Griff, 0,95 m lang
@@ -269,12 +275,12 @@ export class Zombies {
       let u = this.liste.get(zb[0]);
       const art = zb[7] ?? 0;
       // nach dem Tod kommt dieselbe Nummer woanders als andere Art wieder
-      if (u && u.art !== art) { this.gruppe.remove(u.obj); this.liste.delete(zb[0]); u = undefined; }
+      if (u && u.art !== art) { this.loeschen(u); this.gruppe.remove(u.obj); this.liste.delete(zb[0]); u = undefined; }
       if (!u) { u = this.neu(art, zb[0]); u.obj.rotation.order = 'YXZ'; this.liste.set(zb[0], u); this.gruppe.add(u.obj); }
       const A = ZOMBIE_ARTEN[art] ?? ZOMBIE_ARTEN[0], cf = ART_BILD[art]?.clip ?? 1, pause = A.pause;
       u.gesehen = jetzt;
       const za = ia.get(zb[0]) ?? zb;
-      const l = (i: number) => za[i] + (zb[i] - za[i]) * t;
+      const l = (i: number) => za[i]! + (zb[i]! - za[i]!) * t;
       let w = zb[4] - za[4]; w = Math.atan2(Math.sin(w), Math.cos(w));
       const blick = za[4] + w * t;
       u.obj.position.set(l(1), l(3), -l(2));
@@ -285,6 +291,13 @@ export class Zombies {
       u.obj.rotation.x = -k * 1.5;
       u.obj.rotation.z = k * 0.25 * u.kipp;
       u.obj.position.y += k * 0.12;
+      // 19.12.: brennt (Molotow) – Flamme folgt dem Zombie, ein Feuer je Brennendem, höchstens 10
+      const brennt = zb[8] === 1;
+      if (brennt && u.feuer === undefined && this.feuerAn && this.brennende < 10) { u.feuer = this.feuerAn(u.obj.position); this.brennende++; }
+      if (u.feuer !== undefined) {
+        if (!brennt) { this.feuerWeg?.(u.feuer); u.feuer = undefined; this.brennende--; }
+        else this.feuerSetzen?.(u.feuer, this.feuerPos.copy(u.obj.position).setY(u.obj.position.y + 0.9));
+      }
       const tempo = zb[5], zustand = zb[6];
       // weit weg: Animation seltener rechnen
       const fern = Math.hypot(u.obj.position.x - kx, u.obj.position.z - kz) > 60;
@@ -336,7 +349,7 @@ export class Zombies {
         u.obj.rotation.x = zustand === 4 ? -1.5 : 0.15;
       }
     }
-    for (const [id, u] of this.liste) if (jetzt - u.gesehen > 1500) { this.gruppe.remove(u.obj); this.liste.delete(id); }
+    for (const [id, u] of this.liste) if (jetzt - u.gesehen > 1500) { this.loeschen(u); this.gruppe.remove(u.obj); this.liste.delete(id); }
   }
 
   getroffen(id: number) { const u = this.liste.get(id); if (u) u.trefferBis = performance.now() + 350; }

@@ -7,9 +7,13 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { ARTEN, DINGE, type Art, type DingZeile } from '../../../raid-kern/src/kampf.ts';
+import { STUFEN } from '../../../raid-kern/src/seltenheit.ts';
 import { istKiste } from './kisten.ts';
 
 const RING_FARBE: Record<string, number> = { nah: 0xc8c8c8, fern: 0xff9a3c, muni: 0xf2d24b, heil: 0x6fe07a, wert: 0xffd36b, bau: 0xb08050 };
+// 19.12.: Waffen leuchten in der Farbe ihrer Seltenheit (Schlüssel s0 … s4), alles andere wie bisher nach Sorte
+STUFEN.forEach((s, k) => { RING_FARBE['s' + k] = s.farbe; });
+const ringSchluessel = (q: DingZeile) => { const a = ARTEN[q[1]], typ = DINGE[a].typ; return (typ === 'nah' || typ === 'fern') && a !== 'faust' ? 's' + (q[6] ?? 0) : typ; };
 
 const mat = (farbe: number, rau = 0.6, metall = 0) => new THREE.MeshStandardMaterial({ color: farbe, roughness: rau, metalness: metall });
 const M = {
@@ -183,6 +187,82 @@ export function modellFuer(art: Art): THREE.Object3D {
       g.add(knauf);
       break;
     }
+    // 19.12.: Revolver – Trommel mit Kammern, langer runder Lauf mit Laufschiene, gebogener Holzgriff, Hahn
+    case 'revolver': {
+      const trommel = zyl(0.026, 0.045, M.stahl, 0, 0.04, 0.03, false); trommel.rotation.x = Math.PI / 2;
+      g.add(
+        box(0.024, 0.05, 0.09, M.stahl, 0, 0.04, 0.03),              // Rahmen
+        trommel,
+        rohr(0.01, 0.01, 0.15, M.stahl, 0, 0.055, 0.15),             // Lauf
+        box(0.008, 0.012, 0.15, M.stahl, 0, 0.068, 0.15),            // Laufschiene
+        box(0.004, 0.012, 0.006, M.stahl, 0, 0.078, 0.22),           // Korn
+        box(0.006, 0.02, 0.012, M.stahl, 0, 0.07, -0.02),            // Hahn
+        buegel(0.018, 0.012, 0.035, M.stahl),                         // Abzugsbügel
+        box(0.005, 0.018, 0.006, M.stahl, 0, 0.012, 0.022),           // Abzug
+      );
+      for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2, c = zyl(0.006, 0.047, M.dunkel, Math.sin(a) * 0.016, 0.04 + Math.cos(a) * 0.016, 0.03); c.rotation.x = Math.PI / 2; g.add(c); }
+      const griff = gedreht([[0.016, 0.02], [0.018, -0.02], [0.02, -0.06], [0.015, -0.085], [-0.02, -0.085], [-0.022, -0.06], [-0.018, -0.02], [-0.02, 0.02]], -0.012, 0.02, 0.35, 0.03, M.holz);
+      g.add(griff);
+      break;
+    }
+    // 19.12.: Molotow – grüne Glasflasche (Bauch + Hals), Lappen im Hals, oben ein Stück glühender Stoff
+    case 'molotow': {
+      const glas = new THREE.MeshStandardMaterial({ color: 0x3f7a3a, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.8 });
+      const bauch = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.034, 0.12, 14), glas); bauch.position.y = 0.06;
+      const schulter = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.032, 0.035, 14), glas); schulter.position.y = 0.1375;
+      const hals = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.012, 0.05, 10), glas); hals.position.y = 0.18;
+      const inhalt = new THREE.Mesh(new THREE.CylinderGeometry(0.029, 0.031, 0.08, 12), mat(0xc98a2a, 0.3)); inhalt.position.y = 0.042;
+      const lappen = box(0.018, 0.05, 0.014, mat(0xd8c8a8, 0.95), 0.004, 0.215, 0); lappen.rotation.z = 0.35;
+      const glut = box(0.016, 0.014, 0.012, new THREE.MeshBasicMaterial({ color: 0xff7a1a }), 0.012, 0.24, 0);
+      g.add(bauch, schulter, hals, inhalt, lappen, glut);
+      break;
+    }
+    // 19.12.: Granate – olivgrüner geriffelter Körper (Ei), Zünderkopf, Bügel an der Seite, Ring am Splint
+    case 'granate': {
+      const koerper = new THREE.Mesh(new THREE.SphereGeometry(0.034, 14, 10), mat(0x4b5a2c, 0.75)); koerper.scale.set(1, 1.25, 1); koerper.castShadow = true;
+      g.add(koerper,
+        zyl(0.014, 0.03, M.stahl, 0, 0.05, 0),                        // Zünderkopf
+        box(0.008, 0.07, 0.012, M.stahl, 0.022, 0.03, 0),             // Bügel
+      );
+      for (const y of [-0.02, 0, 0.02]) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.035 * Math.cos(y / 0.042), 0.0028, 4, 18), M.dunkel); r.rotation.x = Math.PI / 2; r.position.y = y; g.add(r); }
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.014, 0.0025, 5, 14), M.silber); ring.position.set(-0.022, 0.058, 0); ring.rotation.y = Math.PI / 2; g.add(ring);
+      break;
+    }
+    // 19.12.: Maschinenpistole – kurzes Gehäuse, langes Stangenmagazin unten vor dem Griff, Klappschaft aus Draht, kurzer Lauf
+    case 'mp': {
+      g.add(
+        box(0.04, 0.06, 0.26, M.dunkel, 0, 0.035, 0.07),             // Gehäuse
+        rohr(0.011, 0.011, 0.1, M.stahl, 0, 0.045, 0.25),            // Lauf
+        rohr(0.016, 0.016, 0.03, M.dunkel, 0, 0.045, 0.3),           // Mündung
+        box(0.022, 0.15, 0.034, M.dunkel, 0, -0.06, 0.13),           // Stangenmagazin
+        box(0.032, 0.1, 0.04, M.griff, 0, -0.045, -0.02),            // Griff
+        box(0.006, 0.006, 0.06, M.stahl, 0, -0.008, 0.02), box(0.005, 0.02, 0.006, M.stahl, 0, 0.0, 0.03), // Bügel, Abzug
+        box(0.044, 0.016, 0.05, M.stahl, 0, 0.072, 0.05),            // Visierbrücke
+        box(0.004, 0.012, 0.004, M.stahl, 0, 0.072, 0.19),           // Korn
+        box(0.006, 0.006, 0.2, M.stahl, 0.016, 0.03, -0.15), box(0.006, 0.006, 0.2, M.stahl, -0.016, 0.03, -0.15), // Drahtschaft
+        box(0.04, 0.05, 0.008, M.stahl, 0, 0.015, -0.25),            // Schaftkappe
+      );
+      break;
+    }
+    // 19.12.: Sturmgewehr – Gehäuse mit Tragegriff-Schiene, gebogenes Magazin, Handschutz mit Rillen, fester Schaft, Mündungsfeuerdämpfer
+    case 'sturm': {
+      const mag = box(0.026, 0.16, 0.05, M.dunkel, 0, -0.065, 0.1); mag.rotation.x = -0.32; // Boden nach vorn gebogen
+      g.add(
+        box(0.044, 0.07, 0.3, M.dunkel, 0, 0.04, 0.05),              // Gehäuse
+        box(0.05, 0.055, 0.24, M.griff, 0, 0.045, 0.32),             // Handschutz
+        rohr(0.011, 0.011, 0.2, M.stahl, 0, 0.05, 0.52),             // Lauf
+        rohr(0.015, 0.013, 0.05, M.dunkel, 0, 0.05, 0.64),           // Feuerdämpfer
+        mag,
+        box(0.032, 0.1, 0.04, M.griff, 0, -0.05, -0.05),             // Pistolengriff
+        box(0.006, 0.006, 0.06, M.stahl, 0, -0.008, 0.0), box(0.005, 0.02, 0.006, M.stahl, 0, 0.0, 0.01),
+        box(0.016, 0.012, 0.3, M.stahl, 0, 0.082, 0.1),              // Schiene oben
+        box(0.02, 0.03, 0.02, M.stahl, 0, 0.098, -0.04), box(0.006, 0.03, 0.006, M.stahl, 0, 0.09, 0.44), // Kimme, Korn
+        profil([-0.1, -0.38, -0.39, -0.39, -0.1], [0.06, 0.055, 0.045, -0.06, 0.0], 0.04, M.griff), // Schaft
+        box(0.044, 0.12, 0.016, M.dunkel, 0, -0.0, -0.395),          // Schaftkappe
+      );
+      for (let z = 0.23; z < 0.42; z += 0.03) g.add(box(0.052, 0.006, 0.012, M.dunkel, 0, 0.073, z)); // Rillen am Handschutz
+      break;
+    }
     case 'brecheisen': {
       const s = zyl(0.012, 0.7, M.rot, 0, 0, 0.3); s.rotation.x = Math.PI / 2;
       const h = box(0.02, 0.02, 0.09, M.rot, 0, 0.035, 0.66); h.rotation.x = -0.9;
@@ -253,7 +333,8 @@ export function modellFuer(art: Art): THREE.Object3D {
 const ringGeo = new THREE.RingGeometry(0.28, 0.42, 28).rotateX(-Math.PI / 2);
 const ringMat = new Map<string, THREE.MeshBasicMaterial>();
 
-interface Platz { zeile: DingZeile; sicht: boolean; phase: number; /** steigt ab dieser Zeit aus einer Kiste */ auf?: number; /** lag in einer Kiste/einem Spind: kleiner Ring, der nicht aus dem Kasten ragt */ inKiste?: boolean }
+interface Platz { zeile: DingZeile; sicht: boolean; phase: number; /** steigt ab dieser Zeit aus einer Kiste */ auf?: number;
+  /** 19.12.: aus der Kiste geworfen – fliegt ab auf im Bogen von hier (Daten x, y, z) zur Ablage */ von?: [number, number, number]; /** lag in einer Kiste/einem Spind: kleiner Ring, der nicht aus dem Kasten ragt */ inKiste?: boolean }
 /** Gebündelte Instanzen: je Sorte ein Mesh pro Material (statt 3–5 Draw Calls je Gegenstand) */
 interface Buendel { meshes: THREE.InstancedMesh[]; n: number }
 
@@ -386,6 +467,32 @@ export class Dinge {
 
   /** Kisten-Öffnungen der letzten Sekunde (kisten.ts): Dinge, die dort auftauchen, steigen aus dem Kasten */
   kistenOffen: { x: number; y: number; z: number; t: number }[] = [];
+  /** Lichtsäulen (19.12.): offener Zylinder, additiv, steigt 0,15 s hoch und verblasst in 2,2 s */
+  private saeulen: { m: THREE.Mesh; t: number; stufe: number; x: number; y: number }[] = [];
+  private saeuleGeo = new THREE.CylinderGeometry(0.32, 0.42, 1, 20, 1, true).translate(0, 0.5, 0);
+  /** 19.12.: Episch/Legendär am Boden – schmaler Lichtstrahl 2,6 m in Stufenfarbe (von Weitem zu sehen), höchstens 48 */
+  private strahlen = (() => {
+    const geo = new THREE.CylinderGeometry(0.05, 0.13, 2.6, 10, 1, true).translate(0, 1.3, 0);
+    const m = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.38, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }), 48);
+    m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(48 * 3), 3); m.count = 0; m.frustumCulled = false; return m;
+  })();
+  private strahlFarbe = new THREE.Color();
+  /** 19.12.: Rückruf für den Fund-Klang (stufe -1 = keine Waffe in der Kiste) */
+  fund?: (stufe: number, x: number, y: number) => void;
+  private fundOffen: { x: number; y: number; stufe: number; t: number } | null = null;
+  private fundSammeln(x: number, y: number, stufe: number) {
+    const f = this.fundOffen;
+    if (f && Math.hypot(f.x - x, f.y - y) < 0.5) { f.stufe = Math.max(f.stufe, stufe); return; }
+    if (f) this.fund?.(f.stufe, f.x, f.y);
+    this.fundOffen = { x, y, stufe, t: this.zeit };
+  }
+  private saeule(x: number, y: number, z: number, stufe: number) {
+    const da = this.saeulen.find((s) => Math.hypot(s.x - x, s.y - y) < 0.5 && this.zeit - s.t < 2.2);
+    if (da) { if (stufe > da.stufe) { da.stufe = stufe; (da.m.material as THREE.MeshBasicMaterial).color.setHex(STUFEN[stufe].farbe); } return; }
+    const m = new THREE.Mesh(this.saeuleGeo, new THREE.MeshBasicMaterial({ color: STUFEN[stufe].farbe, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+    m.position.set(x, z, -y); m.frustumCulled = false; this.gruppe.add(m);
+    this.saeulen.push({ m, t: this.zeit + 0.28, stufe, x, y }); // erst wenn der Deckel aufschnappt
+  }
 
   // Kisten zeichnet kisten.ts – hier nur lose Dinge
   setzen(zeilen: DingZeile[]) { for (const z of zeilen) if (!istKiste(z[1])) this.liste.set(z[0], { zeile: z, sicht: false, phase: Math.random() * 6 }); }
@@ -394,8 +501,15 @@ export class Dinge {
     if (e[0] === 'ding+') {
       const z = e.slice(1) as DingZeile; if (istKiste(z[1])) return;
       // aus einer gerade geöffneten Kiste: erst nach dem Deckel (0,3 s) aus dem Kasten steigen
-      const aus = this.kistenOffen.some((k) => Math.hypot(k.x - z[3], k.y - z[4]) < 1.2 && Math.abs(k.z - z[5]) < 1);
-      this.liste.set(z[0], { zeile: z, sicht: false, phase: 0, auf: aus ? this.zeit + 0.3 : undefined, inKiste: !!aus });
+      const k = this.kistenOffen.find((k) => Math.hypot(k.x - z[3], k.y - z[4]) < 1.8 && Math.abs(k.z - z[5]) < 1);
+      // weiter als 0,6 m weg: aus der Kiste geworfen (große Kisten draußen, 19.12.), sonst liegt es im Kasten
+      const geworfen = !!k && Math.hypot(k.x - z[3], k.y - z[4]) > 0.6;
+      this.liste.set(z[0], { zeile: z, sicht: false, phase: 0, auf: k ? this.zeit + 0.3 + (geworfen ? (z[0] % 4) * 0.08 : 0) : undefined, inKiste: !!k && !geworfen,
+        von: geworfen ? [k.x, k.y, k.z + 0.4] : undefined });
+      // Lichtsäule über der Kiste in der Farbe der besten Waffe (ab Selten), einmal je Kiste
+      if (k && (z[6] ?? 0) >= 2) this.saeule(k.x, k.y, k.z, z[6]!);
+      // Fund-Klang: einmal je Kiste mit der besten Stufe (kurz gesammelt, die Teile kommen im selben Takt)
+      if (k && this.fund) { const st = DINGE[ARTEN[z[1]]]?.typ === 'fern' || DINGE[ARTEN[z[1]]]?.typ === 'nah' ? z[6] ?? 0 : -1; this.fundSammeln(k.x, k.y, st); }
     }
     else if (e[0] === 'ding-') this.liste.delete(e[1] as number);
   }
@@ -490,6 +604,7 @@ export class Dinge {
    *  ersten Anblick (13.12.: „muster0“ = Holzmaterial der Waffen hing 270–470 ms beim Landen) */
   alleAnlegen() {
     for (const art of ARTEN) { if (DINGE[art].typ === 'kiste') continue; this.sorte(art); this.ring(DINGE[art].typ); }
+    STUFEN.forEach((_, k) => this.ring('s' + k));
     this.zeichnen(0, 1e9, 1e9);
     for (const [, s] of this.sorten) this.platz(s, s.teile, 1, true);
     for (const [typ, r] of this.ringe) { const rm = ringMat.get(typ); if (rm) this.platz(r, [{ geo: ringGeo, mat: rm }], 1, false); }
@@ -497,6 +612,16 @@ export class Dinge {
 
   zeichnen(dt: number, x: number, y: number) {
     this.zeit += dt;
+    if (this.fundOffen && this.zeit - this.fundOffen.t > 0.05) { const f = this.fundOffen; this.fundOffen = null; if (f.stufe >= 0) this.fund?.(f.stufe, f.x, f.y); }
+    for (let i = this.saeulen.length - 1; i >= 0; i--) {
+      const s = this.saeulen[i], a = this.zeit - s.t;
+      if (a > 2.2) { this.gruppe.remove(s.m); (s.m.material as THREE.Material).dispose(); this.saeulen.splice(i, 1); continue; }
+      if (a < 0) { s.m.visible = false; continue; }
+      s.m.visible = true;
+      const hoch = 7 * Math.min(1, a / 0.15);
+      s.m.scale.set(1, hoch, 1);
+      (s.m.material as THREE.MeshBasicMaterial).opacity = 0.55 * Math.min(1, a / 0.1) * (1 - Math.max(0, a - 0.8) / 1.4);
+    }
     for (const b of this.sorten.values()) b.n = 0;
     for (const b of this.ringe.values()) b.n = 0;
     // erst zählen, dann Platz schaffen, dann füllen
@@ -506,34 +631,54 @@ export class Dinge {
       if (!p.sicht && d < this.nah) p.sicht = true; else if (p.sicht && d > this.fern) p.sicht = false;
       if (!p.sicht) continue;
       sichtbar.push(p);
-      const art = ARTEN[q[1]], typ = DINGE[art].typ;
+      const art = ARTEN[q[1]];
       this.sorte(art).n++;
-      this.ring(typ).n++;
+      this.ring(ringSchluessel(q)).n++;
     }
     for (const [art, s] of this.sorten) { this.platz(s, s.teile, s.n, true); for (const m of s.meshes) m.count = 0; void art; }
     for (const [typ, r] of this.ringe) {
       let rm = ringMat.get(typ);
-      if (!rm) { rm = new THREE.MeshBasicMaterial({ color: RING_FARBE[typ], transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }); ringMat.set(typ, rm); }
+      if (!rm) { rm = new THREE.MeshBasicMaterial({ color: RING_FARBE[typ], transparent: true, opacity: typ === 's3' || typ === 's4' ? 0.8 : 0.55, depthWrite: false, blending: THREE.AdditiveBlending }); ringMat.set(typ, rm); }
       this.platz(r, [{ geo: ringGeo, mat: rm }], r.n, false);
       for (const m of r.meshes) m.count = 0;
     }
+    this.strahlen.count = 0;
+    if (!this.strahlen.parent) this.gruppe.add(this.strahlen);
     for (const p of sichtbar) {
-      const q = p.zeile, art = ARTEN[q[1]], typ = DINGE[art].typ;
-      const s = this.sorten.get(art)!, r = this.ringe.get(typ)!;
+      const q = p.zeile, art = ARTEN[q[1]];
+      const s = this.sorten.get(art)!, r = this.ringe.get(ringSchluessel(q))!;
       this.q.setFromAxisAngle(this.achse, (q[0] * 2.399) % (Math.PI * 2));
       // aus der Kiste steigen: vorher unsichtbar klein, dann 0,45 s hoch mit leichtem Überschießen
       let hoch = 0, gr = 1;
-      if (p.auf !== undefined) {
+      let px = q[3], py = q[4], pz = q[5];
+      if (p.von && p.auf !== undefined) {
+        // im Bogen aus der Kiste: 0,55 s, Scheitel 0,9 m, dreht sich dabei; vorher in der Kiste versteckt
+        const u = (this.zeit - p.auf) / 0.55;
+        if (u >= 1.8) { p.auf = undefined; p.von = undefined; }
+        else if (u < 0) { gr = 0.01; px = p.von[0]; py = p.von[1]; pz = p.von[2] - 0.3; }
+        else if (u < 1) {
+          px = p.von[0] + (q[3] - p.von[0]) * u; py = p.von[1] + (q[4] - p.von[1]) * u;
+          pz = p.von[2] + (q[5] - p.von[2]) * u + 0.9 * 4 * u * (1 - u); gr = 0.6 + 0.4 * u;
+          this.q.setFromAxisAngle(this.achse, (q[0] * 2.399 + u * 5) % (Math.PI * 2));
+        } else hoch = 0.1 * Math.sin(Math.min(1, (u - 1) / 0.8) * Math.PI) * (1.8 - u); // kleiner Hüpfer beim Landen
+      } else if (p.auf !== undefined) {
         const u = (this.zeit - p.auf) / 0.45;
         if (u >= 1.6) p.auf = undefined;
         else if (u < 0) { hoch = -0.3; gr = 0.01; }
         else { const k = Math.min(1, u); hoch = -0.3 * (1 - k) + 0.12 * Math.sin(Math.min(1, u / 1.6) * Math.PI); gr = 0.3 + 0.7 * k; }
       }
-      this.m4.compose(this.pos.set(q[3], q[5] + 0.06 + hoch + Math.sin(this.zeit * 2 + p.phase) * 0.025, -q[4]), this.q, this.gross.setScalar(gr));
+      this.m4.compose(this.pos.set(px, pz + 0.06 + hoch + Math.sin(this.zeit * 2 + p.phase) * 0.025, -py), this.q, this.gross.setScalar(gr));
       for (const m of s.meshes) m.setMatrixAt(m.count++, this.m4);
-      this.m4.compose(this.pos.set(q[3], q[5] + 0.03, -q[4]), this.q, p.inKiste ? this.klein : this.eins);
+      const fliegt = !!p.von && p.auf !== undefined && this.zeit - p.auf < 0.55; // Ring erst nach der Landung
+      this.m4.compose(this.pos.set(q[3], q[5] + 0.03, -q[4]), this.q, fliegt ? this.gross.setScalar(0.001) : p.inKiste ? this.klein : this.eins);
       for (const m of r.meshes) m.setMatrixAt(m.count++, this.m4);
+      if ((q[6] ?? 0) >= 3 && !p.inKiste && !fliegt && this.strahlen.count < 48) {
+        const n = this.strahlen.count++;
+        this.m4.makeTranslation(q[3], q[5], -q[4]); this.strahlen.setMatrixAt(n, this.m4);
+        this.strahlen.setColorAt(n, this.strahlFarbe.setHex(STUFEN[q[6]!].farbe).multiplyScalar(0.75 + 0.25 * Math.sin(this.zeit * 3 + p.phase)));
+      }
     }
+    this.strahlen.instanceMatrix.needsUpdate = true; if (this.strahlen.instanceColor) this.strahlen.instanceColor.needsUpdate = true;
     for (const b of [...this.sorten.values(), ...this.ringe.values()]) for (const m of b.meshes) m.instanceMatrix.needsUpdate = true;
   }
 

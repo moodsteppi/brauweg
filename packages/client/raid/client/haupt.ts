@@ -1,5 +1,8 @@
 // Übernommen aus der Werkstatt (entwuerfe/pc-spiel/spiel/src/client/haupt.ts) per werkzeug/nach_broweg.py – dort ändern, nicht hier.
 // Göttingen Raid – Lauf-Prototyp: Stadt streamen, Bro laufen lassen, Schulterkamera.
+import { STUFEN, stufeCss } from '../../../raid-kern/src/seltenheit.ts';
+import { Schadenszahlen } from './schadenszahlen.ts';
+import { Granaten } from './granaten.ts';
 import { gaenseliesel } from './gaenseliesel.ts';
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
@@ -20,7 +23,7 @@ import { Zombies } from './zombies.ts';
 import { Dinge } from './dinge.ts';
 import { Effekte } from './effekte.ts';
 import { klang, motorKlang } from './klang.ts';
-import { ARTEN, DINGE, aufheben, type Art, type InventarSicht, type Ort } from '../../../raid-kern/src/kampf.ts';
+import { ARTEN, DINGE, MOLOTOW_R, BRAND_DAUER, aufheben, dingZeile, type Art, type InventarSicht, type Ort } from '../../../raid-kern/src/kampf.ts';
 import { AUSBAU } from '../../../raid-kern/src/versteck.ts';
 import { Stadt, FASSADEN_ZEIT, BODEN_NASS } from './stadt.ts';
 import { Baeume } from './baeume.ts';
@@ -60,6 +63,8 @@ document.body.prepend(renderer.domElement);
 
 const szene = new THREE.Scene();
 const kamera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 4000);
+const schadenszahlen = new Schadenszahlen(document.body);
+const granaten = new Granaten((x, y) => weltHoehe(x, y)); szene.add(granaten.gruppe);
 /** Umgebungsverdeckung nur am PC (zweiter Szenendurchlauf), abschaltbar mit ?ohneao */
 // 12.12.: bei Robin (League parallel) blieb die Stadt mit AO ungeladen, ein Testbrowser stürzte mit AO ab – deshalb
 // merkt sich das Spiel „ohne AO“, sobald das Laden einmal hängt, und startet dann ohne
@@ -217,10 +222,12 @@ andere.sitzLage = (id) => autos.sitzLage(id);
 andere.fernAb = HANDY ? 20 : 45;
 andere.mitMir = (id) => { const mein = ich.fz ?? -1; return mein >= 0 && autos.sitzt.get(id)?.[0] === mein; };
 const zombies = new Zombies();
+zombies.feuerAn = (p) => stimmung.feuer(p, 0.55); zombies.feuerWeg = (i) => stimmung.feuerWeg(i); zombies.feuerSetzen = (i, p) => stimmung.feuerSetzen(i, p);
 szene.add(zombies.gruppe);
 const moebel = new Moebelbild(haeuser, 38, stadt.nacht);
 szene.add(moebel.gruppe);
 const dinge = new Dinge(HANDY ? 26 : 55, HANDY ? 34 : 70);
+dinge.fund = (st, x, y) => klang.fund(st, Math.hypot(x - ich.x, y - ich.y), pan(x, y)); // 19.12.: Fund-Klang nach Seltenheit
 dinge.uebersetzen = (o) => renderer.compileAsync(o, kamera, szene);
 dinge.setzen(sitzung.dinge);
 szene.add(dinge.gruppe);
@@ -333,11 +340,17 @@ function hotbarZeigen(i: InventarSicht) {
     p.zahl.innerHTML = zahl;
     p.d.classList.toggle('aktiv', aktiv);
     p.d.classList.toggle('nichts', anzahl <= 0 && k !== 0);
+    // 19.12.: Waffenplätze unten mit einem Balken in der Farbe ihrer Seltenheit (gewöhnlich: keiner)
+    const st = k === 0 && art !== 'faust' ? i.nahStufe ?? 0 : k === 1 && art ? i.fernStufe ?? 0 : 0;
+    p.d.style.boxShadow = st > 0 ? `inset 0 -4px 0 ${stufeCss(st)}, 0 0 ${4 + st * 3}px ${stufeCss(st)}88` : '';
   });
   const waffe = i.hand === 1 && i.fern ? i.fern : i.nah;
-  hotbarName.textContent = i.heilen > 0 && i.heilArt ? (i.heilArt === 'verband' ? 'Verband anlegen …' : 'Erste Hilfe …') : DINGE[waffe].name;
+  const wst = i.hand === 1 && i.fern ? i.fernStufe ?? 0 : waffe !== 'faust' ? i.nahStufe ?? 0 : 0;
+  hotbarName.textContent = i.heilen > 0 && i.heilArt ? (i.heilArt === 'verband' ? 'Verband anlegen …' : 'Erste Hilfe …') : (wst > 0 ? STUFEN[wst].name + ' ' : '') + DINGE[waffe].name;
+  hotbarName.style.color = wst > 0 && !(i.heilen > 0) ? stufeCss(wst) : '';
 }
 const feuerKnopf = document.querySelector<HTMLElement>('[data-knopf="schiessen"]');
+const granatKnopf = document.querySelector<HTMLElement>('[data-knopf="werfen"]');
 function invZeigen(i: InventarSicht) {
   const alt = inv;
   inv = i;
@@ -346,9 +359,10 @@ function invZeigen(i: InventarSicht) {
   anz.name.textContent = DINGE[art].name;
   // 13.12.: Handy-Feuerknopf sagt, was er tut – mit Machete/Fäusten „Schlagen“
   if (feuerKnopf) feuerKnopf.textContent = DINGE[art].typ === 'fern' ? 'Feuer' : 'Schlagen';
+  if (granatKnopf) { const z = wurfWahl === 1 && i.molotows ? `Molotow<br><b>${i.molotows}</b>` : i.granaten ? `Granate<br><b>${i.granaten}</b>` : i.molotows ? `Molotow<br><b>${i.molotows}</b>` : ''; if (granatKnopf.innerHTML !== z) { granatKnopf.innerHTML = z; granatKnopf.style.display = z ? '' : 'none'; } }
   anz.muni.innerHTML = DINGE[art].typ === 'fern' ? `${i.magazin}<small> / ${i.reserve}</small>` : '';
   hotbarZeigen(i);
-  anz.taschen.innerHTML = `🎒 <b>${i.rucksack.length}/${i.platz}</b> · ${i.wert} Punkte${i.marken ? ` · Marken ${i.marken}` : ''}${i.lager ? ` · Lager ${i.lager.length}` : ''}`;
+  anz.taschen.innerHTML = `🎒 <b>${i.rucksack.length}/${i.platz}</b> · ${i.wert} Punkte${i.marken ? ` · Marken ${i.marken}` : ''}${i.lager ? ` · Lager ${i.lager.length}` : ''}${i.granaten ? ` · ${wurfWahl === 0 && i.molotows ? '▸' : ''}Granaten <b>${i.granaten}</b>` : ''}${i.molotows ? ` · ${wurfWahl === 1 && i.granaten ? '▸' : ''}Molotows <b>${i.molotows}</b>` : ''}${(i.granaten || i.molotows) && !HANDY ? (i.granaten && i.molotows ? ' (F · Q)' : ' (F)') : ''}`;
   figur.waffe(ARTEN.indexOf(art));
   const t = i.laden > 0 ? i.laden : i.heilen > 0 ? i.heilen : 0;
   if (t > 0 && !(alt && (alt.laden > 0 || alt.heilen > 0))) { fortschritt = { dauer: t, rest: t }; if (i.laden > 0) klang.nachladen(); }
@@ -453,6 +467,36 @@ function ereignis(e: (string | number)[]) {
       if (d < 40) stoss(Math.min(1, 1.4 * (1 - d / 40)), d < 12 ? 0.05 : 0.02);
       break;
     }
+    case 'wurf': { // 19.12.: Granate geworfen
+      const [, gid, wer, x, y, z, vx, vy, vz, molo] = e as unknown as number[];
+      granaten.wurf(gid, x, y, z, vx, vy, vz, molo === 1);
+      if (wer === ichId) figur.schiessen();
+      break;
+    }
+    case 'granate': { // 19.12.: Granate zündet – Feuerball mit Trümmern, lauter Knall, Druckwelle
+      const [, gid, x, y, z] = e as unknown as number[];
+      granaten.weg(gid);
+      explosionen.explosion(new THREE.Vector3(x, z + 0.4, -y), 0.85);
+      const d = Math.hypot(x - ich.x, y - ich.y);
+      klang.bumm(d, pan(x, y));
+      if (d < 30) stoss(Math.min(0.9, 1.1 * (1 - d / 30)), d < 8 ? 0.06 : 0.03);
+      break;
+    }
+    case 'brand': { // 19.12.: Molotow zerspringt – Stichflamme, dann Flammen im Brandkreis für BRAND_DAUER s
+      const [, gid, x, y, z] = e as unknown as number[];
+      granaten.weg(gid);
+      explosionen.explosion(new THREE.Vector3(x, z + 0.3, -y), 0.35, undefined, BLAEH_TEILE);
+      const ids: number[] = [];
+      for (let k = 0; k < (HANDY ? 4 : 7); k++) {
+        const a = k * 2.399, r = k === 0 ? 0 : MOLOTOW_R * (0.35 + 0.55 * ((k * 0.618) % 1));
+        const fx = x + Math.sin(a) * r, fy = y + Math.cos(a) * r;
+        ids.push(stimmung.feuer(new THREE.Vector3(fx, Math.max(z, weltHoehe(fx, fy)) + 0.1, -fy), k === 0 ? 1.1 : 0.7));
+      }
+      brandFeuer.push({ ende: zeitJetzt + BRAND_DAUER, ids }); // nach Spielzeit, nicht Wanduhr (Proben laufen langsamer)
+      const d = Math.hypot(x - ich.x, y - ich.y);
+      klang.bumm(d * 2.2, pan(x, y));
+      break;
+    }
     case 'platzt': {
       // Bläher platzt (13.12.): kleine faulige Gaswolke (gelbgrün, kein Funkenflug) mit Fetzen, Knall gedämpfter als beim Auto
       const [, x, y, z] = e as [string, number, number, number];
@@ -471,7 +515,15 @@ function ereignis(e: (string | number)[]) {
       const wz = autos.wagenZ(ex, ey, 2.2), ez = wz !== null && ez0 > wz + 1.25 ? wz + 1.25 : ez0;
       const art = ARTEN[nr];
       let px = ich.x, py = ich.y, pz = ich.z, fs = figur;
-      if (id === ichId) { figur.schiessen(); stoss(art === 'schrot' ? 0.55 : art === 'gewehr' ? 0.45 : 0.2, art === 'schrot' ? 0.05 : art === 'gewehr' ? 0.045 : 0.016); }
+      if (id === ichId && (art === 'mp' || art === 'sturm')) {
+        // 19.12.: Salve wie auf dem Server mitzählen – Blick klettert (neig < 0 = hoch), seitlich leicht zufällig; Fadenkreuz geht auf
+        const takt = DINGE[art].waffe!.pause;
+        salveC = zeitJetzt - salveZeit < takt * 2.2 ? salveC + 1 : 0; salveZeit = zeitJetzt;
+        const k = Math.min(12, salveC);
+        blick.neig = Math.max(-0.9, blick.neig - (art === 'sturm' ? 0.004 : 0.003) * (1 + k * 0.08)); // volles Magazin ≈ 9°
+        blick.gier += (Math.random() - 0.5) * (art === 'sturm' ? 0.006 : 0.009) * (1 + k * 0.1);
+      }
+      if (id === ichId) { figur.schiessen(); stoss(art === 'schrot' ? 0.55 : art === 'gewehr' ? 0.45 : art === 'revolver' ? 0.4 : art === 'sturm' ? 0.16 : art === 'mp' ? 0.1 : 0.2, art === 'schrot' ? 0.05 : art === 'gewehr' ? 0.045 : 0.016); }
       else { const f = andere.figur(id); if (!f) break; px = f.wurzel.position.x; py = -f.wurzel.position.z; pz = f.wurzel.position.y; f.schiessen(); fs = f; }
       const w = Math.atan2(ex - px, ey - py);
       // 12.12.: Spur/Feuer an der echten Mündung der gehaltenen Waffe (vorher fester Punkt 0,7 m voraus, 0,25 m rechts, 1,0 m hoch);
@@ -479,7 +531,7 @@ function ereignis(e: (string | number)[]) {
       const mu = fs.muendung();
       const von: [number, number, number] = mu && Math.hypot(mu[0] - px, mu[1] - py) < 1.6 && Math.abs(mu[2] - pz - 1.1) < 0.9 ? mu
         : [px + Math.sin(w) * 0.7 + Math.cos(w) * 0.25, py + Math.cos(w) * 0.7 - Math.sin(w) * 0.25, pz + 1.0];
-      effekte.schuss(von, [ex, ey, ez], art === 'schrot' ? 1.5 : art === 'gewehr' ? 1.3 : 1, pz);
+      effekte.schuss(von, [ex, ey, ez], art === 'schrot' ? 1.5 : art === 'gewehr' ? 1.3 : art === 'sturm' ? 1.1 : art === 'mp' ? 0.85 : 1, pz);
       // Einschlag an Wand/Boden: Kugel endete vor der Weite und dort steht kein Zombie (der bekommt Blut über 'treffer')
       { const weit = DINGE[art].waffe?.weite ?? 0, d = Math.hypot(ex - px, ey - py);
         if (d < weit - 0.6 && !zombies.istNah(ex, ey, 0.9)) {
@@ -509,7 +561,8 @@ function ereignis(e: (string | number)[]) {
       break;
     }
     case 'treffer': {
-      const [, was, zid, von, x, y, z, tot, kopf] = e as [string, string, number, number, number, number, number, number, number?];
+      const [, was, zid, von, x, y, z, tot, kopf, wert] = e as [string, string, number, number, number, number, number, number, number?, number?];
+      if (von === ichId && wert) schadenszahlen.zeigen(was + zid, x, y, z, wert, kopf === 1, tot === 1);
       effekte.treffer(x, y, z, was === 'z' ? 0x3d1a0c : 0x8a1010, 24);
       // Fleck etwas hinter dem Getroffenen (vom Schützen weg), bei tödlichen Treffern größer
       { const sx = von === ichId ? ich.x : x, sy = von === ichId ? ich.y : y, d = Math.hypot(x - sx, y - sy) || 1, fx = x + (x - sx) / d * 0.6, fy = y + (y - sy) / d * 0.6; effekte.fleck(fx, fy, weltHoehe(fx, fy), tot ? 1.5 : 0.9); }
@@ -619,6 +672,14 @@ if (skin !== 'kuh') Object.assign(SCHULTER, { zielHinten: 3.0, zielRechts: 1.85 
 let kamAbstand = SCHULTER.hinten, zielAnteil = 0, autoAnteil = 0, luftAnteil = 0;
 // Kamera-Wackeln (0..1, wirkt quadratisch) und Rückstoß (Nicken nach oben, klingt schnell ab)
 let wackeln = 0, rueck = 0;
+/** 19.12.: F wird gehalten (Wurfvorschau), Loslassen wirft */
+let wurfHalten = false;
+/** 19.12.: gewählte Wurfsorte (0 Granate, 1 Molotow) – beim Halten von F mit Q umschalten */
+let wurfWahl = 0, wahlTaste = false;
+/** 19.12.: Salve (eigene Schüsse in Folge) für Kletterblick und Fadenkreuz */
+let salveC = 0, salveZeit = -9, zeitJetzt = 0;
+/** 19.12.: Flammen der Molotow-Brandfelder, Ende in Spielzeit */
+const brandFeuer: { ende: number; ids: number[] }[] = [];
 function stoss(w: number, r: number) { wackeln = Math.min(1, wackeln + w); rueck = Math.min(0.09, rueck + r); }
 function kameraSetzen(dt: number, zielen: boolean, ix: number, iy: number, iz: number) {
   zielAnteil += ((zielen ? 1 : 0) - zielAnteil) * Math.min(1, dt * 10);
@@ -703,10 +764,25 @@ Object.assign(window, {
     /** offline: Rundenuhr stellen (Sekunden seit Start) */
     zeit: (t: number) => { if (sitzung instanceof OfflineSitzung && sitzung.raum.runde) sitzung.raum.runde.zeit = t; },
     /** offline: Gegenstand direkt ins Inventar */
-    gib: (art: Art, n = 1) => {
+    /** offline (19.12.): Inhalt der nächsten geschlossenen Kiste ersetzen (Probe Truhenöffnung) – gibt ihre Lage zurück */
+    kisteFuellen: (inhalt: [Art, number, number?][]) => {
+      if (!(sitzung instanceof OfflineSitzung)) return null;
+      const r = sitzung.raum; let best: { id: number; x: number; y: number; z: number; n: number } | null = null, bd = 1e9;
+      for (const d of r.dinge.values()) if (d.art === 'kiste') { const e = Math.hypot(d.x - ich.x, d.y - ich.y); if (e < bd) { bd = e; best = d; } }
+      if (!best) return null;
+      r.kistenInhalt.set(best.id, inhalt.map(([art, n, stufe]) => ({ id: 0, art, n, x: best!.x, y: best!.y, z: best!.z, stufe })));
+      return { x: best.x, y: best.y, z: best.z, n: best.n };
+    },
+    /** offline (19.12.): Ding mit Seltenheit an (x, y) legen */
+    legen: (art: Art, x: number, y: number, stufe?: number) => {
+      if (!(sitzung instanceof OfflineSitzung)) return;
+      const d = { id: 0, art, n: 1, x, y, z: weltHoehe(x, y), stufe };
+      sitzung.raum.dingDazu(d, false); dinge.ereignis(['ding+', ...dingZeile(d)]); // Ereignisse zwischen zwei Takten gingen verloren
+    },
+    gib: (art: Art, n = 1, stufe?: number) => {
       if (!(sitzung instanceof OfflineSitzung)) return;
       const t = sitzung.raum.teilnehmer.get(sitzung.ichId)!;
-      aufheben(t.inv, { id: -1, art, n, x: t.k.x, y: t.k.y, z: t.k.z });
+      aufheben(t.inv, { id: -1, art, n, x: t.k.x, y: t.k.y, z: t.k.z, stufe });
     },
     bereit: () => stadt.ladend === 0 && stadt.geladen > 0 && figur.geladen && zombies.geladen,
     schritt: (dt: number) => { FASSADEN_ZEIT.value += dt; bild(dt); },
@@ -761,9 +837,15 @@ function festerTakt(s: Steuerung) {
   const bauJetzt = bauZeit > 0 ? bauWahl : 0;
   const imVersteck = !!versteck?.drin;
   const e: Eingabe_ = { seq: ++seq, vor: s.vor, seit: s.seit, rennen: s.rennen && !s.zielen, springen: s.springen, blick: blick.gier,
-    zielen: s.zielen, schuss: s.schiessen, nutzen: kisteNutzen(s.nutzen), wechseln: s.wechseln && !imVersteck, nachladen: s.nachladen, heilen: s.heilen && !(imVersteck && bauJetzt), lager: s.lager, platz: !imVersteck && s.platz ? s.platz : undefined, bauen: bauJetzt || undefined, ...(fern.absicht ?? {}) };
+    zielen: s.zielen, schuss: s.schiessen, nutzen: kisteNutzen(s.nutzen), wechseln: s.wechseln && !imVersteck && !wurfHalten, nachladen: s.nachladen, heilen: s.heilen && !(imVersteck && bauJetzt), lager: s.lager, werfen: !s.werfen && wurfHalten && !imVersteck, wurfArt: wurfWahl, platz: !imVersteck && s.platz ? s.platz : undefined, bauen: bauJetzt || undefined, ...(fern.absicht ?? {}) };
   if (fern.absicht?.blick !== undefined) blick.gier = fern.absicht.blick;
-  if (e.zielen || e.schuss) { const strahl = zielStrahl(); if (strahl) Object.assign(e, strahl); }
+  if (e.zielen || e.schuss || e.werfen) { const strahl = zielStrahl(); if (strahl) Object.assign(e, strahl); }
+  wurfHalten = !!s.werfen && !imVersteck && !!(inv?.granaten || inv?.molotows);
+  // Wahl gültig halten: nur, was man hat; beim Halten Q = umschalten (wenn beides da)
+  if (!inv?.granaten && inv?.molotows) wurfWahl = 1; else if (!inv?.molotows) wurfWahl = 0;
+  if (wurfHalten && s.wechseln && !wahlTaste && inv?.granaten && inv?.molotows) { wurfWahl = 1 - wurfWahl; invZeigen(inv); }
+  wahlTaste = s.wechseln;
+  if (wurfHalten) granaten.vorschau(true, ich.x, ich.y, ich.z, blick.gier, zielStrahl()?.zielS, ich.vx ?? 0, ich.vy ?? 0, wurfWahl === 1); else granaten.vorschau(false);
   offen.push(e);
   zieltGerade = !!e.zielen;
   if (offen.length > 90) offen.shift();
@@ -866,6 +948,13 @@ function leereAusblenden(dt: number) {
 }
 
 function bild(dt: number) {
+  schadenszahlen.aktualisieren(dt, kamera, innerWidth, innerHeight);
+  granaten.aktualisieren(dt);
+  zeitJetzt += dt;
+  if (salveC > 0 && zeitJetzt - salveZeit > 0.32) salveC = 0;
+  for (let n = brandFeuer.length - 1; n >= 0; n--) if (zeitJetzt >= brandFeuer[n].ende) { for (const i of brandFeuer[n].ids) stimmung.feuerWeg(i); brandFeuer.splice(n, 1); }
+  { const s = salveC > 0 ? 1 + Math.min(12, salveC) * 0.09 : 1, alt = fadenkreuz.style.transform; // Fadenkreuz = Streuung der Salve
+    const neu = s > 1 ? `scale(${s.toFixed(2)})` : ''; if (alt !== neu) fadenkreuz.style.transform = neu; }
   const animDt = trefferStopp > 0 ? 0 : dt;
   trefferStopp = Math.max(0, trefferStopp - dt);
   const s = eingabe.abholen(dt);

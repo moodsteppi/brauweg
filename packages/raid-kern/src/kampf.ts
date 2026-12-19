@@ -3,6 +3,7 @@
 // Alles läuft auf dem Server (und offline im Client); der Client zeigt nur an.
 import type { Grundrisse } from './kollision.js';
 import type { Wegenetz } from './wegnetz.js';
+import { mitStufe, stufeWuerfeln, STUFEN } from './seltenheit.js';
 
 export const ARTEN = [
   'faust', 'brecheisen', 'machete', 'pistole', 'schrot', 'gewehr',
@@ -10,9 +11,12 @@ export const ARTEN = [
   'konserve', 'medizin', 'elektronik', 'schmuck', 'bargeld', 'marke', 'koffer', 'bretter',
   // 13.12. (Robin: Kisten statt loser Beute) – hinten angehängt, damit die Nummern der übrigen gleich bleiben
   'kiste', 'kiste_offen',
+  // 19.12. (Robin: Battle Royale mit allen Waffen) – automatische Waffen, hinten angehängt
+  'mp', 'sturm',
+  'granate', 'revolver', 'molotow',
 ] as const;
 export type Art = (typeof ARTEN)[number];
-export type Typ = 'nah' | 'fern' | 'muni' | 'heil' | 'wert' | 'bau' | 'kiste';
+export type Typ = 'nah' | 'fern' | 'muni' | 'heil' | 'wert' | 'bau' | 'kiste' | 'wurf';
 
 export interface Waffe { schaden: number; weite: number; pause: number; streuung: number; magazin: number; muni?: Art; laerm: number; kugeln: number; nachladen: number; winkel?: number }
 export interface DingInfo { name: string; typ: Typ; wert: number; waffe?: Waffe; stapel?: number }
@@ -24,11 +28,18 @@ export const DINGE: Record<Art, DingInfo> = {
   pistole: { name: 'Pistole', typ: 'fern', wert: 0, waffe: { schaden: 31, weite: 45, pause: 0.32, streuung: 0.05, magazin: 12, muni: 'muni_p', laerm: 75, kugeln: 1, nachladen: 1.5 } },
   schrot: { name: 'Schrotflinte', typ: 'fern', wert: 0, waffe: { schaden: 13, weite: 24, pause: 0.95, streuung: 0.16, magazin: 6, muni: 'muni_s', laerm: 110, kugeln: 8, nachladen: 2.6 } },
   gewehr: { name: 'Jagdgewehr', typ: 'fern', wert: 0, waffe: { schaden: 75, weite: 130, pause: 1.1, streuung: 0.012, magazin: 5, muni: 'muni_g', laerm: 160, kugeln: 1, nachladen: 2.3 } },
+  // 19.12.: Dauerfeuer (Taste halten) – MP nah und schnell mit Pistolenmunition, Sturmgewehr mittlere Weite mit Gewehrmunition
+  mp: { name: 'Maschinenpistole', typ: 'fern', wert: 0, waffe: { schaden: 13, weite: 35, pause: 0.095, streuung: 0.075, magazin: 30, muni: 'muni_p', laerm: 85, kugeln: 1, nachladen: 1.9 } },
+  // 19.12.: Revolver – sechs Schuss, schwerer Treffer (Kopf 116 = Läufer tot), langsam, laut
+  revolver: { name: 'Revolver', typ: 'fern', wert: 0, waffe: { schaden: 58, weite: 55, pause: 0.55, streuung: 0.03, magazin: 6, muni: 'muni_p', laerm: 95, kugeln: 1, nachladen: 2.4 } },
+  sturm: { name: 'Sturmgewehr', typ: 'fern', wert: 0, waffe: { schaden: 22, weite: 85, pause: 0.14, streuung: 0.032, magazin: 30, muni: 'muni_g', laerm: 120, kugeln: 1, nachladen: 2.3 } },
   muni_p: { name: 'Pistolenmunition', typ: 'muni', wert: 0, stapel: 12 },
   muni_s: { name: 'Schrotpatronen', typ: 'muni', wert: 0, stapel: 6 },
   muni_g: { name: 'Gewehrpatronen', typ: 'muni', wert: 0, stapel: 5 },
   verband: { name: 'Verband', typ: 'heil', wert: 0, stapel: 1 },
   medkit: { name: 'Erste-Hilfe-Kasten', typ: 'heil', wert: 0, stapel: 1 },
+  granate: { name: 'Granate', typ: 'wurf', wert: 0, stapel: 3 },
+  molotow: { name: 'Molotow', typ: 'wurf', wert: 0, stapel: 3 },
   konserve: { name: 'Konserven', typ: 'wert', wert: 40 },
   medizin: { name: 'Medikamente', typ: 'wert', wert: 120 },
   elektronik: { name: 'Elektronik', typ: 'wert', wert: 180 },
@@ -45,12 +56,44 @@ export const artNr = (a: Art) => ARTEN.indexOf(a);
 
 export const RUCKSACK = 10;
 export const MAX_HEIL = { verband: 5, medkit: 2 } as const;
+/** 19.12.: grober Waffenwert für Bots (Schaden je Sekunde × Weite bis 60 m, Stufe eingerechnet) – nie schlechter tauschen */
+export function waffenWert(art: Art, stufe = 0): number {
+  const w = DINGE[art].waffe; if (!w) return 0;
+  const m = mitStufe(w, stufe);
+  return (m.schaden * m.kugeln / Math.max(0.08, m.pause)) * (DINGE[art].typ === 'fern' ? Math.min(60, m.weite) / 30 : 0.6);
+}
+/** 19.12.: Granaten in der Tasche (Taste F) */
+export const MAX_GRANATEN = 3;
+/** Granate (19.12.): Umkreis in m; Zündung nach ZUENDUNG s */
+export const GRANATE_R = 6, ZUENDUNG = 2;
+/** Molotow (19.12.): zerspringt beim ersten Aufprall, Brandfeld MOLOTOW_R m für BRAND_DAUER s */
+export const MOLOTOW_R = 3.2, BRAND_DAUER = 5;
+/** Wurfstart aus Lage, Blick w und Fadenkreuz-Steigung s (Höhe je Meter) – Server und Vorschau rechnen gleich */
+export function wurfStart(x: number, y: number, z: number, w: number, s: number | undefined, vx: number, vy: number) {
+  const st = s !== undefined && Number.isFinite(s) ? Math.max(-0.6, Math.min(1.2, s)) : 0.25;
+  const v = 11, a = Math.atan(st), h = Math.cos(a) * v; // flach ≈ 11 m, Standard ≈ 15 m, steil ≈ 22 m
+  return { x: x + Math.sin(w) * 0.4, y: y + Math.cos(w) * 0.4, z: z + 1.6, vx: Math.sin(w) * h + vx * 0.5, vy: Math.cos(w) * h + vy * 0.5, vz: Math.sin(a) * v + 2.5 };
+}
+/** ein Flugschritt (Schwerkraft, Boden-Abprall); wand(x0,y0,x1,y1,z) true = blockiert */
+export function wurfSchritt(g: { x: number; y: number; z: number; vx: number; vy: number; vz: number }, d: number, boden: (x: number, y: number) => number, wand?: (x0: number, y0: number, x1: number, y1: number, z: number) => boolean) {
+  const nx = g.x + g.vx * d, ny = g.y + g.vy * d;
+  g.vz -= 9.81 * d;
+  if (wand && wand(g.x, g.y, nx, ny, g.z)) { g.vx *= -0.35; g.vy *= -0.35; } else { g.x = nx; g.y = ny; }
+  g.z += g.vz * d;
+  const b = boden(g.x, g.y) + 0.08;
+  if (g.z < b) { g.z = b; if (g.vz < 0) g.vz = -g.vz * 0.3; g.vx *= 0.55; g.vy *= 0.55; if (Math.abs(g.vz) < 0.6) g.vz = 0; return true; }
+  return false;
+}
 const HEILEN = { verband: { dauer: 2.2, plus: 35 }, medkit: { dauer: 4, plus: 80 } };
 
 export interface Inventar {
   nah: Art; fern: Art | null; hand: 0 | 1; magazin: number;
+  /** Seltenheit der Waffen (19.12., 0 = gewöhnlich … 4 = legendär) */
+  nahStufe: number; fernStufe: number;
   muni: Record<'muni_p' | 'muni_s' | 'muni_g', number>;
   verband: number; medkit: number; bretter: number;
+  /** Granaten und Molotows (19.12., Taste F) */
+  granaten?: number; molotows?: number;
   /** Plätze im Rucksack (Unterschlupf kann ausbauen) */
   platz: number;
   rucksack: Art[];
@@ -62,37 +105,44 @@ export interface Inventar {
 }
 
 export function neuesInventar(): Inventar {
-  return { nah: 'faust', fern: null, hand: 0, magazin: 0, muni: { muni_p: 0, muni_s: 0, muni_g: 0 }, verband: 1, medkit: 0, bretter: 0, platz: RUCKSACK, rucksack: [], marken: [], pause: 0, laden: 0, heilen: 0, heilArt: null, version: 1 };
+  return { nah: 'faust', fern: null, hand: 0, magazin: 0, nahStufe: 0, fernStufe: 0, muni: { muni_p: 0, muni_s: 0, muni_g: 0 }, verband: 1, medkit: 0, bretter: 0, platz: RUCKSACK, rucksack: [], marken: [], pause: 0, laden: 0, heilen: 0, heilArt: null, version: 1 };
 }
 
 /** Was der Besitzer von seinem Inventar sieht */
-export interface InventarSicht { nah: Art; fern: Art | null; hand: number; magazin: number; reserve: number; verband: number; medkit: number; bretter: number; platz: number; rucksack: Art[]; wert: number; laden: number; heilen: number; heilArt?: 'verband' | 'medkit' | null; marken: number; lager?: Art[] }
+export interface InventarSicht { granaten?: number; molotows?: number; nah: Art; fern: Art | null; nahStufe?: number; fernStufe?: number; hand: number; magazin: number; reserve: number; verband: number; medkit: number; bretter: number; platz: number; rucksack: Art[]; wert: number; laden: number; heilen: number; heilArt?: 'verband' | 'medkit' | null; marken: number; lager?: Art[] }
 export function sicht(i: Inventar): InventarSicht {
   const w = i.fern ? DINGE[i.fern].waffe! : null;
-  return { nah: i.nah, fern: i.fern, hand: i.hand, magazin: i.magazin, reserve: w?.muni ? i.muni[w.muni as 'muni_p'] : 0, verband: i.verband, medkit: i.medkit, bretter: i.bretter, platz: i.platz,
+  return { granaten: i.granaten ?? 0, molotows: i.molotows ?? 0, nah: i.nah, fern: i.fern, nahStufe: i.nahStufe, fernStufe: i.fernStufe, hand: i.hand, magazin: i.magazin, reserve: w?.muni ? i.muni[w.muni as 'muni_p'] : 0, verband: i.verband, medkit: i.medkit, bretter: i.bretter, platz: i.platz,
     rucksack: [...i.rucksack], wert: rucksackWert(i), laden: Math.round(i.laden * 10) / 10, heilen: Math.round(i.heilen * 10) / 10, heilArt: i.heilArt, marken: i.marken.length };
 }
+/** Neu gefundene Waffe: Stufe würfeln, falls noch keine (bonus: siehe stufeWuerfeln) */
+export function stufeGeben(d: Ding, zufall: () => number, bonus = 0) { if (d.stufe === undefined && (DINGE[d.art].typ === 'nah' || DINGE[d.art].typ === 'fern') && d.art !== 'faust') d.stufe = stufeWuerfeln(zufall, bonus); }
 export const rucksackWert = (i: Inventar) => i.rucksack.reduce((s, a) => s + DINGE[a].wert, 0);
 
 export function aktiveWaffe(i: Inventar): Art { return i.hand === 1 && i.fern ? i.fern : i.nah; }
+/** Werte der Waffe in der Hand bzw. der Fernwaffe, mit ihrer Seltenheit */
+export function waffeInHand(i: Inventar): Waffe { const a = aktiveWaffe(i); return mitStufe(DINGE[a].waffe!, a === i.fern && i.hand === 1 ? i.fernStufe : a === i.nah ? i.nahStufe : 0); }
+export function fernWaffe(i: Inventar): Waffe | null { return i.fern ? mitStufe(DINGE[i.fern].waffe!, i.fernStufe) : null; }
 
 /** Gegenstand in der Welt */
 export interface Ding { id: number; art: Art; n: number; x: number; y: number; z: number; /** Marke: wessen */ von?: string;
+  /** Seltenheit (nur Waffen, 19.12.) */ stufe?: number;
   /** nur beim Erzeugen: Kistenplatz (Häuser, 13.12.), w = Drehung; null = kein Platz für eine Kiste (bleibt lose) */ kisteBei?: { x: number; y: number; z: number; w: number; spind?: boolean } | null }
-/** id, art-nr, anzahl, x, y, z */
-export type DingZeile = [number, number, number, number, number, number];
-export const dingZeile = (d: Ding): DingZeile => [d.id, artNr(d.art), d.n, Math.round(d.x * 100) / 100, Math.round(d.y * 100) / 100, Math.round(d.z * 100) / 100];
+/** id, art-nr, anzahl, x, y, z, stufe (19.12., fehlt bei alten Servern) */
+export type DingZeile = [number, number, number, number, number, number, number];
+export const dingZeile = (d: Ding): DingZeile => [d.id, artNr(d.art), d.n, Math.round(d.x * 100) / 100, Math.round(d.y * 100) / 100, Math.round(d.z * 100) / 100, d.stufe ?? 0];
 
 /** Aufheben: gibt zurück, was übrig bleibt (null = alles genommen) */
 export function aufheben(i: Inventar, d: Ding): { rest: Ding | null; abgelegt: Ding[]; gesagt: string } {
   const info = DINGE[d.art];
   const abgelegt: Ding[] = [];
-  const neben = (art: Art, n: number) => abgelegt.push({ id: 0, art, n, x: d.x + 0.4, y: d.y + 0.3, z: d.z });
+  const neben = (art: Art, n: number, stufe?: number) => abgelegt.push({ id: 0, art, n, x: d.x + 0.4, y: d.y + 0.3, z: d.z, stufe });
   let rest: Ding | null = null;
-  if (info.typ === 'nah') { if (i.nah !== 'faust') neben(i.nah, 1); i.nah = d.art; i.hand = 0; }
+  if (info.typ === 'nah') { if (i.nah !== 'faust') neben(i.nah, 1, i.nahStufe); i.nah = d.art; i.nahStufe = d.stufe ?? 0; i.hand = 0; }
   else if (info.typ === 'fern') {
-    if (i.fern) { neben(i.fern, 1); const m = DINGE[i.fern].waffe!.muni as 'muni_p'; if (i.magazin) neben(m, i.magazin); }
-    i.fern = d.art; i.hand = 1; i.magazin = d.n > 1 ? Math.min(d.n, info.waffe!.magazin) : Math.ceil(info.waffe!.magazin / 2); i.laden = 0;
+    if (i.fern) { neben(i.fern, 1, i.fernStufe); const m = DINGE[i.fern].waffe!.muni as 'muni_p'; if (i.magazin) neben(m, i.magazin); }
+    const mag = mitStufe(info.waffe!, d.stufe ?? 0).magazin;
+    i.fern = d.art; i.fernStufe = d.stufe ?? 0; i.hand = 1; i.magazin = d.n > 1 ? Math.min(d.n, mag) : Math.ceil(mag / 2); i.laden = 0;
   } else if (info.typ === 'muni') i.muni[d.art as 'muni_p'] += d.n;
   else if (info.typ === 'heil') {
     const k = d.art as 'verband' | 'medkit';
@@ -100,6 +150,13 @@ export function aufheben(i: Inventar, d: Ding): { rest: Ding | null; abgelegt: D
     if (platz <= 0) return { rest: d, abgelegt, gesagt: `${info.name}: Tasche voll` };
     const nimm = Math.min(platz, d.n);
     i[k] += nimm;
+    if (d.n > nimm) rest = { ...d, n: d.n - nimm };
+  } else if (info.typ === 'wurf') {
+    const f = d.art === 'molotow' ? 'molotows' : 'granaten';
+    const platz = MAX_GRANATEN - (i[f] ?? 0);
+    if (platz <= 0) return { rest: d, abgelegt, gesagt: `${info.name}: Tasche voll` };
+    const nimm = Math.min(platz, d.n);
+    i[f] = (i[f] ?? 0) + nimm;
     if (d.n > nimm) rest = { ...d, n: d.n - nimm };
   } else if (info.typ === 'bau') {
     const platz = MAX_BRETTER - i.bretter;
@@ -113,22 +170,25 @@ export function aufheben(i: Inventar, d: Ding): { rest: Ding | null; abgelegt: D
     if (d.art === 'marke' && d.von) i.marken.push(d.von);
   }
   i.version++;
-  return { rest, abgelegt, gesagt: info.name };
+  const st = info.typ === 'nah' || info.typ === 'fern' ? d.stufe ?? 0 : 0;
+  return { rest, abgelegt, gesagt: (st > 0 ? STUFEN[st].name + ' ' : '') + info.name };
 }
 
 /** Alles, was ein Erledigter fallen lässt (Waffen, Munition, Rucksack, Marke) */
 export function fallenLassen(i: Inventar, x: number, y: number, z: number, name: string, zufall: () => number): Ding[] {
   const aus: Ding[] = [];
-  const leg = (art: Art, n: number, von?: string) => {
+  const leg = (art: Art, n: number, von?: string, stufe?: number) => {
     const w = zufall() * Math.PI * 2, r = 0.4 + zufall() * 1.1;
-    aus.push({ id: 0, art, n, x: x + Math.sin(w) * r, y: y + Math.cos(w) * r, z, von });
+    aus.push({ id: 0, art, n, x: x + Math.sin(w) * r, y: y + Math.cos(w) * r, z, von, stufe });
   };
-  if (i.nah !== 'faust') leg(i.nah, 1);
-  if (i.fern) leg(i.fern, i.magazin + 1);
+  if (i.nah !== 'faust') leg(i.nah, 1, undefined, i.nahStufe);
+  if (i.fern) leg(i.fern, i.magazin + 1, undefined, i.fernStufe);
   for (const m of ['muni_p', 'muni_s', 'muni_g'] as const) if (i.muni[m]) leg(m, i.muni[m]);
   if (i.verband) leg('verband', i.verband);
   if (i.medkit) leg('medkit', i.medkit);
   if (i.bretter) leg('bretter', i.bretter);
+  if (i.granaten) leg('granate', i.granaten);
+  if (i.molotows) leg('molotow', i.molotows);
   for (const a of i.rucksack) leg(a, 1);
   leg('marke', 1, name);
   return aus;
@@ -148,13 +208,13 @@ const NACH_ORT: Record<string, Tabelle> = {
   'laden:bakery': [['konserve', 1]], 'amenity:restaurant': [['konserve', 2], ['machete', 0.3]], 'amenity:fast_food': [['konserve', 2]],
   'laden:jewelry': [['schmuck', 4]], 'laden:mobile_phone': [['elektronik', 3]], 'laden:computer': [['elektronik', 4]], 'laden:photo': [['elektronik', 2]],
   'amenity:bank': [['bargeld', 4], ['pistole', 0.4]], 'amenity:atm': [['bargeld', 1]], 'amenity:post_office': [['bargeld', 1], ['elektronik', 1]],
-  'laden:bicycle': [['brecheisen', 1]], 'laden:craft': [['brecheisen', 1]], 'amenity:police': [['pistole', 2], ['schrot', 1], ['muni_p', 3], ['muni_s', 2]],
+  'laden:bicycle': [['brecheisen', 1]], 'laden:craft': [['brecheisen', 1]], 'amenity:police': [['pistole', 2], ['revolver', 0.6], ['schrot', 1], ['mp', 0.8], ['sturm', 0.5], ['granate', 0.7], ['muni_p', 3], ['muni_s', 2], ['muni_g', 1]],
   'amenity:pub': [['bargeld', 1], ['schrot', 0.15]], 'amenity:bar': [['bargeld', 1]], 'amenity:nightclub': [['bargeld', 2]],
   'laden:hairdresser': [['bargeld', 0.6]], 'laden:clothes': [['bargeld', 0.5]], 'laden:optician': [['elektronik', 0.6]], 'laden:hearing_aids': [['elektronik', 1]],
 };
 const UEBERALL: Tabelle = [
   ['konserve', 20], ['verband', 8], ['bargeld', 10], ['brecheisen', 5], ['machete', 2], ['muni_p', 6], ['muni_s', 3], ['muni_g', 2],
-  ['pistole', 1.6], ['schrot', 0.8], ['gewehr', 0.5], ['elektronik', 3], ['medkit', 0.8], ['bretter', 9],
+  ['pistole', 1.6], ['schrot', 0.8], ['gewehr', 0.5], ['mp', 0.5], ['sturm', 0.3], ['granate', 0.5], ['revolver', 0.4], ['molotow', 0.5], ['elektronik', 3], ['medkit', 0.8], ['bretter', 9],
 ];
 
 function waehle(t: Tabelle, zufall: () => number): Art {

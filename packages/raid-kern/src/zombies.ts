@@ -43,6 +43,8 @@ export interface Zombie {
   zustand: number; leben: number;
   /** Index in ZOMBIE_ARTEN (fehlt = Schlurfer) */
   art?: number;
+  /** 19.12.: brennt bis zu dieser Zeit (Horde-Uhr, Molotow) */
+  brenntBis?: number;
   opfer: number; zielX: number; zielY: number; zuletztGesehen: number;
   denken: number; angriff: number; wachZeit: number; totZeit: number;
 }
@@ -67,7 +69,8 @@ export class Horde {
   private letzterBiss = new Map<number, number>();
   /** Nacht: 0 … 1, Zombies sehen weiter und rennen schneller */
   wut = 0;
-  private zeit = 0;
+  /** Horde-Uhr (s); öffentlich lesbar für Brandzeiten (19.12.) */
+  zeit = 0;
 
   constructor(private welt: Grundrisse, private hoehe: (x: number, y: number) => number, private wege: Wegenetz,
     private zufall: () => number, anzahl: number, private gebiet: readonly [number, number, number, number], private innen: { x: number; y: number }[] = []) {
@@ -495,7 +498,7 @@ export class Horde {
       if (Math.abs(z.x - x) > r || Math.abs(z.y - y) > r) continue;
       if (z.zustand === Z.TOT && this.zeit - z.totZeit > 15) continue;
       aus.push([z.id, Math.round(z.x * 100) / 100, Math.round(z.y * 100) / 100, Math.round(z.z * 100) / 100, Math.round(z.blick * 100) / 100,
-        Math.round(Math.hypot(z.vx, z.vy) * 10) / 10, z.zustand, z.art ?? 0]);
+        Math.round(Math.hypot(z.vx, z.vy) * 10) / 10, z.zustand, z.art ?? 0, ...((z.brenntBis ?? 0) > this.zeit && z.zustand !== Z.TOT ? [1] : [])] as ZombieZeile);
     }
     return aus;
   }
