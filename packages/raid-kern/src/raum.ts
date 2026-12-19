@@ -350,6 +350,7 @@ export class Raum {
       ];
       this.kistenInhalt.set(kiste.id, inhalt);
       this.bewacht.add(kiste.id); // bewaffnete Bots laufen ihn an wie eine bewachte Truhe (Wettlauf um den Abwurf)
+      this.abwurfKisten.add(kiste.id); // … und aus größerer Entfernung, auch unbewaffnete (botWache)
       this.ereignisse.push(['abwurf_da', kiste.id, Math.round(a.x), Math.round(a.y)]);
       this.horde.laerm(a.x, a.y, 70);
       this.horde.herholen(a.x, a.y, 5, 14, 40);
@@ -359,8 +360,12 @@ export class Raum {
   private abwurfPlatz(r: Runde): { x: number; y: number; z: number; dreh: number } | null {
     const n = this.wege.x.length; if (!n) return null;
     const seuche = r.seuche(), anteil = r.zeit < r.start[2] ? 0 : Math.min(1, (r.zeit - r.start[2]) / Math.max(1, r.gesamt - r.start[2]));
-    for (let v = 0; v < 300; v++) {
+    // nahe dem Kern (380 m um die Mitte der Zelle, die zuletzt sauber bleibt) – dort spielt die Runde; Messung abwurfbots.ts:
+    // vorher irgendwo im Gebiet, nächster Bot 465–1.047 m weg, keiner von 6 Abwürfen wurde geöffnet. Nach 250 Fehlversuchen überall.
+    const km = zellenMitte(r.kern);
+    for (let v = 0; v < 400; v++) {
       const k = Math.floor(this.zufall() * n), x = this.wege.x[k] + (this.zufall() - 0.5) * 4, y = this.wege.y[k] + (this.zufall() - 0.5) * 4;
+      if (v < 250 && Math.hypot(x - km.x, y - km.y) > 380) continue;
       const zl = zelleVon(x, y); if (zl < 0 || seuche[zl] !== 0) continue;
       if (r.fallAnteil(x, y) < Math.min(0.95, anteil + 0.3)) continue; // fällt nicht gleich danach
       if (this.haeuser && this.haeuser.bei(x, y) >= 0) continue;
@@ -946,10 +951,16 @@ export class Raum {
     // in bis zu 80 m anlaufen; mit Fernwaffe wie bisher die bewachten Truhen. Ein laufender Weg zu einer Waffenkiste endet, sobald er eine hat.
     const waffeSuchen = !t.inv.fern && !Raum.ohneWaffensuche;
     if (!bereit && !waffeSuchen) { t.wache = undefined; return false; }
-    if (t.wache && waffeSuchen !== !this.bewacht.has(t.wache.id)) t.wache = undefined;
+    if (t.wache && !this.abwurfKisten.has(t.wache.id) && waffeSuchen !== !this.bewacht.has(t.wache.id)) t.wache = undefined;
     if (!t.wache && this.tick % TAKT === t.id % TAKT) {
       let best: Ding | undefined, bd = waffeSuchen ? 80 : 160;
-      if (waffeSuchen) {
+      // Versorgungsabwurf geht vor (19.12. Nacht, Messung: vorher öffnete kein Bot einen von 6 Abwürfen)
+      for (const id of this.abwurfKisten) {
+        const k = this.dinge.get(id); if (!k || k.art !== 'kiste') { this.abwurfKisten.delete(id); continue; }
+        if (t.wacheAus?.has(id)) continue;
+        const d = Math.hypot(k.x - t.k.x, k.y - t.k.y); if (d < (waffeSuchen ? 250 : 450) && d < (best ? bd : Infinity)) { bd = d; best = k; }
+      }
+      if (best) { /* Abwurf gewählt */ } else if (waffeSuchen) {
         // Liste der freien Waffenkisten draußen, alle 5 s neu (vorher je Bot und Sekunde über alle ~7.000 Dinge: +0,09 ms je Takt)
         if (!this.waffenKisten || this.tick >= this.waffenKistenAb) {
           this.waffenKistenAb = this.tick + TAKT * 5;
@@ -977,7 +988,7 @@ export class Raum {
       if (Math.hypot(t.k.x - w.mx, t.k.y - w.my) < 1.2) w.haenger++; else w.haenger = 0;
       w.mx = t.k.x; w.my = t.k.y;
     }
-    if (w.haenger >= 4 || w.seit > 120) { Raum.zaehler[w.haenger >= 4 ? 'wegeHaenger' : 'wegeZeit']++; (t.wacheAus ??= new Set()).add(w.id); t.wache = undefined; t.ziel = this.wege.naechster(t.k.x, t.k.y); t.vorher = -1; return false; }
+    if (w.haenger >= 4 || w.seit > (this.abwurfKisten.has(w.id) ? 200 : 120)) { Raum.zaehler[w.haenger >= 4 ? 'wegeHaenger' : 'wegeZeit']++; (t.wacheAus ??= new Set()).add(w.id); t.wache = undefined; t.ziel = this.wege.naechster(t.k.x, t.k.y); t.vorher = -1; return false; }
     if (w.i < w.knoten.length) {
       const n = w.knoten[w.i];
       if (this.lenken(t, this.wege.x[n], this.wege.y[n], 1, 2)) w.i++;
@@ -1506,6 +1517,8 @@ export class Raum {
   riese: { x: number; y: number } | null = null;
   /** Kisten mit Wächter: Inhalt hat eine Extra-Waffe, Waffen mindestens „Selten“ */
   private bewacht = new Set<number>();
+  /** gelandete Versorgungsabwürfe (Kisten-Ids): Bots kommen aus 450 m (bewaffnet) bzw. 250 m (ohne Fernwaffe) – Messung abwurfbots.ts */
+  private abwurfKisten = new Set<number>();
   private wuerfe: { id: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; von: number; boden: number; molotow: boolean }[] = [];
   /** Brandfelder der Molotows (19.12.): alle 0,5 s Schaden im Umkreis */
   private braende: { x: number; y: number; z: number; t: number; puls: number; von: number }[] = [];
