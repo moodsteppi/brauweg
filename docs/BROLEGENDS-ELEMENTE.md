@@ -392,7 +392,8 @@ Gegenstände tragen ein Element und zählen für die Synergie mit. Gebaut so:
   (Tier) und Felsenpanzer (Erde) zählen je wie eine Fähigkeit ihres
   Elements.
 - Je Element zählt höchstens eins, zwei Frostzepter sind also nicht zwei
-  Eis. Mehr als 4 gibt es nicht.
+  Eis. Seit dem 19.12.2026 geht es bis 6 (Abschnitt 14); davor war bei 4
+  Schluss.
 - Verkauft man es, ist der Bonus wieder weg (Leben werden neu gerechnet).
 - Zu sehen: im Draft (Vorschau „Eis 2 auf 3" zählt das Stück mit), im
   Zähler unten (ein kleiner Stein neben der Zahl), auf der Elementtafel
@@ -645,3 +646,74 @@ Fähigkeit), beim Rest Felshaken (rund 30 %) und Halsschwung.
 Der Bot hält seit der Wirkzeit vor, weicht vier von zehn Ansagen aus und
 wirft lange Ausholer nicht auf der Flucht (`kern/bot.ts`). Gegen Menschen
 ist nichts gemessen.
+
+## 14. Auto-Angriffe, Stufe 0 und bis zu sechs eines Elements (19.12.2026)
+
+Tom: „Es sollen unterschiedliche Auto-Angriffe sein. Man startet auf Level 0
+und kann keine Fähigkeit wählen, nur einen Auto-Angriff. Und der hat schon
+ein Element." Und: „Ich hatte ein Bild, auf dem ich 5 Erde hatte. Sorg
+dafür, dass das geht."
+
+### Die Startwahl
+
+Vor dem Kampf wählt jeder einen von sechs Auto-Angriffen, aus allen sechs
+Elementen. Solange gewählt wird, steht die Welt: keine Vasallen, keine Uhr.
+Es geht los, sobald alle gewählt haben. Online läuft dabei eine Frist von
+20 Sekunden; wer sie verstreichen lässt, bekommt einen Auto-Angriff
+zugelost, damit niemand das Spiel aufhält. Allein gegen Bots gibt es keine
+Frist. Bots wählen sofort, in drei von vier Fällen den Auto-Angriff ihres
+Elements. Online ist die Wahl ein Befehl an den Gastgeber wie jede andere
+Eingabe.
+
+Der Pinguin beginnt auf Stufe 0, ohne Fähigkeit und ohne Punkt, mit den
+Grundwerten von Stufe 1. Stufe 1 kostet 50 Erfahrung, etwa eine halbe
+Welle; dort gibt es den ersten Punkt und den ersten Draft wie bisher.
+Stufe 2 kommt nach insgesamt 110 Erfahrung, also genau dann, wann sie
+immer kam, und alle späteren Stufen ebenso. Es bleiben neun Punkte für die
+Stufen 1 bis 9. Gemessen kommt Stufe 1 auf der Lane 5 bis 14 Sekunden nach
+dem ersten Kontakt der Vasallen. Später geht es nicht, ohne Stufe 2 zu
+verschieben.
+
+### Die sechs Auto-Angriffe
+
+| Element | Name | Schaden (je Stufe) | Takt | Reichweite | Besonderheit |
+| --- | --- | --- | --- | --- | --- |
+| Eis | Eissplitter | 62 (+8) | 0,72 s | 7 m | Jeder dritte Treffer verlangsamt 1,5 s um 25 % |
+| Feuer | Glutwurf | 52 (+7) | 0,74 s | 7 m | Brennt 3 s nach, 30 % des Schadens; stapelt nicht |
+| Blitz | Funkenschlag | 48 (+6) | 0,6 s | 6 m | Jeder vierte Treffer springt mit 60 % auf einen zweiten Gegner im Umkreis von 4,5 m |
+| Tier | Flossenklatscher | 82 (+10) | 0,76 s | 2,6 m, Nahkampf | Trifft sofort, 8 % Lebensraub |
+| Erde | Kieselwurf | 88 (+10) | 0,92 s | 5,5 m | 30 % mehr Schaden an Türmen und Nexus |
+| Dunkel | Schattenbiss | 60 (+8) | 0,72 s | 6,5 m | Heilt um 12 % des Schadens |
+
+Der Auto-Angriff zählt für sein Element wie eine Fähigkeit: Eissplitter und
+eine Eis-Fähigkeit sind schon Eis 2. Frosthand, Entladung, die Kombo auf
+Brennende und die Gegenstände wirken auf jeden Auto-Angriff wie bisher.
+Glutwurf macht weniger Grundschaden, weil Brennende ohnehin 25 % mehr von
+Auto-Angriffen nehmen; er verlängert keinen stärkeren Brand. Die Bilder
+kommen aus `bilder/faehigkeiten/auto-<element>.webp`, sobald sie da sind,
+sonst aus den Zeichnungen in `Zeichen.tsx`.
+
+### Stufen 5 und 6
+
+Gezählt wird jetzt an einer Stelle (`zaehleHeld` in `kern/elemente.ts`):
+vier Fähigkeiten, der Auto-Angriff und höchstens ein Meisterstück je
+Element, zusammen also bis zu 6. Die Stufen stehen in `STUFEN`, alle Texte
+kommen aus `bonusText`.
+
+| Element | 5 gleiche | 6 gleiche |
+| --- | --- | --- |
+| Eis | Verlangsamen 55 %, Frosthand friert 1,75 s | 60 %. Dazu **Eiszeit:** Wen die Frosthand einfriert, der ist 4 s verwundbar |
+| Feuer | +42 % Fähigkeitsschaden, +20 Magieresistenz | +50 %, +25. Dazu **Feuersbrunst:** Das Nachbrennen macht 70 % des Treffers statt 40 % |
+| Blitz | +18 % Tempo, +20 % Angriffstempo | +20 %, +25 %. Dazu **Kettenblitz:** Die Entladung springt auf bis zu 2 weitere Gegner über |
+| Tier | +25 % Leben, +18 % Lebensraub | +30 %, +22 %. Dazu **Rudelinstinkt:** Urinstinkt alle 20 s statt 40 s und heilt 10 % der Leben |
+| Erde | +26 Rüstung, +20 Magieresistenz, Felshaut 9 % | +32, +25, Felshaut 11 %. Dazu **Urgestein:** Solange ein Schild hält, 15 % weniger Schaden |
+| Dunkel | Heilung 45 % des Fähigkeitsschadens, Seelenhunger +35 % | 50 %, +40 %. Dazu **Unersättlich:** Der Seelenhunger gilt schon unter 50 % Leben |
+
+### Gemessen und offen
+
+Bot gegen Bot, 600 Runden: siehe den Bericht zu diesem Stand. Die
+Auto-Angriffe liegen noch nicht gleichauf (Feuer und Eis vorn, Blitz, Tier
+und Erde hinten); die Zahlen sind eine erste Fassung und noch nicht
+nachgestellt. Eigene Flugbilder und Einschläge je Auto-Angriff sowie der
+sichtbare Schwung des Flossenklatschers fehlen noch; die Geschosse haben
+bisher nur eigene Form und Farbe.

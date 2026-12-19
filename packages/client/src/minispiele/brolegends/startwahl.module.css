@@ -1,0 +1,403 @@
+/*
+ * BroLegends: die Startwahl — sechs Karten für die Auto-Angriffe, im selben Gewand wie der Draft
+ * (auswahl.module.css): Nachtblau und Violett, Gold an den Kanten, jede Karte in der Farbe ihres Elements.
+ * Hochkant zwei Spalten, quer und am Rechner alle sechs nebeneinander.
+ *
+ * Unten: das Bild des Auto-Angriffs im Angriffsknopf (Handy) und die Marke neben der Fähigkeitenleiste (Rechner).
+ */
+
+.grund {
+  --gold: #f2c55c;
+  position: absolute;
+  inset: 0;
+  z-index: 32;
+  display: grid;
+  place-items: center;
+  padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  background: radial-gradient(circle at 50% 40%, rgba(40, 20, 90, 0.6), rgba(4, 6, 18, 0.88));
+  backdrop-filter: blur(2px);
+  animation: einblenden 0.2s ease-out;
+}
+@keyframes einblenden {
+  from {
+    opacity: 0;
+  }
+}
+
+.tafel {
+  position: relative;
+  width: min(1180px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 12px 10px 10px;
+  border-radius: 22px;
+  color: #f6efe0;
+  border: 2px solid var(--gold);
+  background:
+    radial-gradient(circle at 12% 18%, rgba(255, 255, 255, 0.5) 0 1px, transparent 1.6px),
+    radial-gradient(circle at 78% 9%, rgba(255, 240, 200, 0.6) 0 1.2px, transparent 1.8px),
+    radial-gradient(circle at 90% 74%, rgba(255, 255, 255, 0.4) 0 1.1px, transparent 1.7px),
+    radial-gradient(120% 80% at 50% 0%, rgba(140, 80, 220, 0.42), transparent 62%),
+    linear-gradient(#1c1440, #0e0a26 70%);
+  box-shadow:
+    0 18px 50px rgba(0, 0, 0, 0.65),
+    inset 0 2px 0 rgba(255, 244, 207, 0.35),
+    inset 0 0 0 1px rgba(242, 197, 92, 0.25);
+  touch-action: pan-y;
+}
+
+.kopf {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.kopf > div {
+  flex: 1;
+  min-width: 0;
+}
+.kopf h2 {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  background: linear-gradient(#fff4cf, var(--gold) 55%, #c98a1e);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.45));
+}
+.kopf p {
+  margin: 2px 0 0;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: #cbbfe6;
+}
+.frist {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 20px;
+  font-weight: 900;
+  color: #fff4cf;
+  border: 2px solid var(--gold);
+  background: radial-gradient(circle at 35% 28%, #4a3a92, #140e33 72%);
+  box-shadow: 0 0 12px rgba(242, 197, 92, 0.5);
+}
+.frist[data-knapp] {
+  border-color: #ff8a7a;
+  color: #ffd2cb;
+  box-shadow: 0 0 14px rgba(255, 110, 90, 0.8);
+}
+
+.karten {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.karte {
+  --farbe: #ffe9a8;
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    'band band'
+    'titel titel'
+    'bild text'
+    'zahlen zahlen';
+  align-items: center;
+  gap: 2px 9px;
+  padding: 0 9px 9px;
+  overflow: hidden;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  border-radius: 16px;
+  border: 2px solid color-mix(in srgb, var(--farbe) 70%, var(--gold));
+  background:
+    radial-gradient(90% 70% at 20% 0%, color-mix(in srgb, var(--farbe) 26%, transparent), transparent 70%),
+    linear-gradient(#251a52, #120c2e);
+  box-shadow:
+    0 6px 18px rgba(0, 0, 0, 0.5),
+    0 0 16px color-mix(in srgb, var(--farbe) 22%, transparent);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    transform 0.12s,
+    box-shadow 0.12s,
+    opacity 0.2s;
+}
+.karte:not(:disabled):hover,
+.karte:not(:disabled):focus-visible {
+  transform: translateY(-2px);
+  box-shadow:
+    0 10px 24px rgba(0, 0, 0, 0.55),
+    0 0 28px color-mix(in srgb, var(--farbe) 50%, transparent);
+  outline: none;
+}
+.karte:not(:disabled):active {
+  transform: scale(0.98);
+}
+.karte:disabled {
+  cursor: default;
+}
+.karte[data-gewaehlt] {
+  border-color: #fff4cf;
+  box-shadow:
+    0 0 0 2px var(--farbe),
+    0 0 30px color-mix(in srgb, var(--farbe) 70%, transparent);
+}
+.karte[data-matt] {
+  opacity: 0.42;
+  filter: grayscale(0.5);
+}
+.band {
+  grid-area: band;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 -9px 5px;
+  padding: 4px 9px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--farbe) 38%, transparent), transparent 85%);
+  border-bottom: 1px solid color-mix(in srgb, var(--farbe) 40%, transparent);
+}
+.band b {
+  flex: 1;
+  font-size: 11.5px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--farbe) 80%, #fff);
+}
+.band kbd {
+  min-width: 22px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  border: 1px solid rgba(242, 197, 92, 0.6);
+  background: rgba(0, 0, 0, 0.35);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 900;
+  text-align: center;
+  color: #fff4cf;
+}
+.bild {
+  grid-area: bild;
+}
+.titel {
+  grid-area: titel;
+  font-size: 15px;
+  font-weight: 900;
+  line-height: 1.15;
+  color: #fff4cf;
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+.text {
+  grid-area: text;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: #e6dcf6;
+}
+.zahlen {
+  grid-area: zahlen;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 6px;
+}
+.zahlen > span {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  padding: 4px 2px;
+  border-radius: 9px;
+  border: 1px solid color-mix(in srgb, var(--farbe) 35%, transparent);
+  background: rgba(0, 0, 0, 0.3);
+}
+.zahlen small {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0;
+  color: #b9a9e0;
+}
+.zahlen b {
+  font-size: 13.5px;
+  font-weight: 900;
+  color: #fff4cf;
+  white-space: nowrap;
+}
+
+.fuss {
+  margin-top: 9px;
+  text-align: center;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #cbbfe6;
+}
+.fuss b {
+  color: #fff4cf;
+}
+
+/* Quer am Handy: alle sechs nebeneinander, das Bild über dem Namen, alles knapper. */
+@media (orientation: landscape) {
+  .karten {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .karte {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'band'
+      'bild'
+      'titel'
+      'text'
+      'zahlen';
+    justify-items: center;
+    text-align: center;
+    gap: 3px;
+    padding: 0 6px 7px;
+  }
+  .band {
+    justify-self: stretch;
+    margin: 0 -6px 4px;
+    padding: 3px 6px;
+  }
+  .zahlen {
+    justify-self: stretch;
+  }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  .tafel {
+    padding: 8px 8px 7px;
+  }
+  .kopf {
+    margin-bottom: 6px;
+  }
+  .kopf h2 {
+    font-size: 17px;
+  }
+  .kopf p {
+    font-size: 11px;
+  }
+  .frist {
+    width: 38px;
+    height: 38px;
+    font-size: 17px;
+  }
+  .titel {
+    font-size: 12.5px;
+  }
+  .text {
+    font-size: 10.5px;
+    line-height: 1.25;
+  }
+  .zahlen {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+    margin-top: 3px;
+  }
+  .zahlen > span {
+    grid-template-columns: auto auto;
+    justify-content: space-between;
+    align-items: baseline;
+    justify-items: stretch;
+    padding: 2px 6px;
+  }
+  .zahlen b {
+    font-size: 12px;
+  }
+  .fuss {
+    margin-top: 6px;
+    font-size: 11.5px;
+  }
+}
+
+/* Am Rechner: große Karten, sechs in einer Reihe. */
+.grund[data-breit] .tafel {
+  padding: 20px 18px 16px;
+}
+.grund[data-breit] .kopf h2 {
+  font-size: 28px;
+}
+.grund[data-breit] .kopf p {
+  font-size: 14px;
+}
+.grund[data-breit] .karten {
+  gap: 12px;
+}
+.grund[data-breit] .karte {
+  padding: 0 12px 12px;
+  gap: 6px;
+}
+.grund[data-breit] .band {
+  margin: 0 -12px 8px;
+  padding: 6px 12px;
+}
+.grund[data-breit] .band b {
+  font-size: 13px;
+}
+.grund[data-breit] .titel {
+  font-size: 16px;
+}
+.grund[data-breit] .text {
+  font-size: 13px;
+  min-height: 2.6em;
+}
+.grund[data-breit] .zahlen b {
+  font-size: 13.5px;
+}
+.grund[data-breit] .fuss {
+  margin-top: 14px;
+  font-size: 14px;
+}
+
+/* ---- Im Spiel: der gewählte Auto-Angriff ---- */
+
+/* Handy: das Bild im Angriffsknopf, über dem Wort „halten". */
+.imknopf {
+  display: block;
+  margin: -8px auto 0;
+  width: max-content;
+  pointer-events: none;
+}
+
+/* Rechner: eine kleine Marke links neben der Fähigkeitenleiste; der Hinweis beim Überfahren nennt die Wirkung. */
+.marke {
+  --farbe: #ffe9a8;
+  position: absolute;
+  left: 50%;
+  bottom: 150px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px 4px 4px;
+  border-radius: 999px;
+  border: 1.5px solid color-mix(in srgb, var(--farbe) 65%, #f2c55c);
+  background: linear-gradient(rgba(28, 20, 64, 0.88), rgba(10, 8, 28, 0.92));
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+  color: #fff4cf;
+  font-size: 12.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: help;
+}
+.marke small {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: color-mix(in srgb, var(--farbe) 75%, #fff);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .grund,
+  .karte {
+    animation: none;
+    transition: none;
+  }
+}

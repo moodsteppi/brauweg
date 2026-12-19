@@ -62,6 +62,9 @@
 }
 .summe {
   margin: 6px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
 }
 
 /* ---- Markt: Seitenleiste, Karten, Einzelansicht ---- */
@@ -115,11 +118,8 @@
   font-weight: 900;
   color: #fff4cf;
 }
-.grundtext small {
-  display: block;
-  font-size: 11px;
-  font-weight: 700;
-  color: #b9ffcf;
+.grundtext .marken {
+  margin-top: 3px;
 }
 .preis {
   font-size: 11px;
@@ -159,9 +159,11 @@
   grid-template-columns: auto minmax(0, 1fr);
   grid-template-areas:
     'bild text'
+    'bild marken'
     'bild preis';
-  gap: 2px 8px;
+  gap: 5px 10px;
   align-items: center;
+  align-content: center;
   padding: 8px;
   border-radius: 14px;
   border: 1px solid color-mix(in srgb, var(--farbe) 45%, rgba(242, 197, 92, 0.4));
@@ -186,7 +188,7 @@
   transform: translateY(-1px);
 }
 /* Tipp für das Hauptelement: eine goldene Ecke. */
-.karte[data-tipp]::before {
+.karte[data-empfohlen]::before {
   content: '';
   position: absolute;
   top: 0;
@@ -201,9 +203,22 @@
   min-width: 0;
   display: grid;
   gap: 1px;
+  /* Platz für das Element in der Ecke. */
+  padding-right: 34px;
+}
+/* Werte und Wirkarten als Marken (Tom, 19.12.2026: weniger Text, mehr Zeichen). */
+.kartenmarken,
+.marken {
+  grid-area: marken;
+  min-width: 0;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
 }
 .kartentext b {
-  font-size: 13.5px;
+  font-size: 15px;
   font-weight: 900;
   line-height: 1.15;
   color: #fff4cf;
@@ -227,7 +242,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 900;
   color: #ffe9a8;
 }
@@ -243,6 +258,7 @@
   position: absolute;
   top: 5px;
   right: 5px;
+  line-height: 0;
 }
 
 /* Hochkant am Handy ist die Seitenleiste schmal und jede Meisterstück-Karte nur halb so breit wie das Blatt:
@@ -256,14 +272,18 @@
   .karte {
     grid-template-areas:
       'bild preis'
-      'text text';
+      'text text'
+      'marken marken';
     align-items: center;
     gap: 6px 8px;
   }
   .kartenpreis {
     flex-wrap: wrap;
-    align-self: start;
-    padding: 4px 18px 0 0;
+    align-self: end;
+    padding: 0;
+  }
+  .kartentext {
+    padding-right: 0;
   }
   .kartentext b {
     font-size: 13px;
@@ -384,6 +404,8 @@
   color: var(--gold);
 }
 .rezept button {
+  min-width: 44px;
+  min-height: 44px;
   padding: 0;
   border: 0;
   border-radius: 9px;
@@ -752,6 +774,8 @@
   color: #8ff0b0;
 }
 .bauteilbild {
+  min-width: 44px;
+  min-height: 44px;
   padding: 0;
   border: 0;
   border-radius: 9px;
@@ -781,4 +805,25 @@
   color: #9f90c8;
   box-shadow: none;
   cursor: default;
+}
+
+/* ---- Seit dem 19.12.2026: Marken statt Sätze auf den Karten ---- */
+/* Hochkant ist eine Karte nur halb so breit wie das Blatt: Die Marken rücken zusammen, damit zwei in eine Zeile passen. */
+@media (orientation: portrait) {
+  .kartenmarken {
+    gap: 3px;
+  }
+  .kartenmarken > span {
+    padding: 0 5px 0 4px;
+    gap: 3px;
+  }
+  .kartenmarken b {
+    font-size: 12px;
+  }
+}
+/* Am Handy: Jeder Knopf ist mindestens 44 Pixel hoch. */
+@media (pointer: coarse) {
+  .teilkauf {
+    min-height: 44px;
+  }
 }

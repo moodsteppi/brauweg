@@ -680,3 +680,11 @@
     font-size: 13px;
   }
 }
+
+/* Am Handy ist das Kreuz mindestens 44 Pixel groß (19.12.2026). */
+@media (pointer: coarse) {
+  .zu {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

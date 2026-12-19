@@ -28,7 +28,7 @@ import bs from '../minispiele/brolegends/bildschirme.module.css';
 import { Elementvorschau } from '../minispiele/brolegends/Auswahl';
 import { Gast, Gastgeber } from '../minispiele/brolegends/funk';
 import { type Botkopf, botSchritt, neuerBot } from '../minispiele/brolegends/kern/bot';
-import { type Welt, erzeugeWelt, kaufe, kaufePosten, lerne, nutze, stellePosten, schritt, teamKills, verkaufe, waehle, wirke } from '../minispiele/brolegends/kern/welt';
+import { type Welt, erzeugeWelt, kaufe, kaufePosten, lerne, nutze, stellePosten, schritt, teamKills, verkaufe, waehle, waehleAuto, wirke } from '../minispiele/brolegends/kern/welt';
 import { klang, klangWecken } from '../minispiele/brolegends/klang';
 import type { BroLegendsSicht } from '../minispiele/brolegends/sicht';
 import { Spielbild, type Steuerung } from '../minispiele/brolegends/Spielbild';
@@ -295,6 +295,13 @@ function NetzDuell({ tableId, onBack, kontoId }: { tableId: string; onBack: () =
         if (!r || ich === null) return;
         if (r.gast) r.gast.waehle(platz, id);
         else waehle(r.welt, r.welt.helden[ich]!, platz, id);
+      },
+      // Startwahl: der Auto-Angriff — beim Gast als Befehl an den Gastgeber, wie jede andere Eingabe.
+      waehleAuto: (element) => {
+        const r = rolle.current;
+        if (!r || ich === null) return;
+        if (r.gast) r.gast.waehleAuto(element);
+        else waehleAuto(r.welt, r.welt.helden[ich]!, element);
       },
       kaufe: (nr) => {
         const r = rolle.current;

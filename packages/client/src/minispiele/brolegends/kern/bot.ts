@@ -25,7 +25,7 @@ import { ELEMENT_REIHE, type Element, angebot, elementVon, zaehle } from './elem
 import { AKTIV, GEGENSTAENDE, PASSIV, POSTEN, gegenstandNr, kaufPlan, meisterPlaetze } from './laden';
 import { naechsterSchritt } from './pfad';
 import { BRUNNEN, LAGER, type Team, abstand, laneX, mitteBei, naechsteLane, wegVon } from './karte';
-import { type Einheit, type Held, type Welt, angreifbar, heldReichweite, heldTempo, istHeld, kaufe, kaufePosten, ladenOffen, lerne, nutze, stellePosten, waehle, weite, wirkStand, wirke, wurfBereit, zufall } from './welt';
+import { type Einheit, type Held, type Welt, angreifbar, heldReichweite, heldTempo, istHeld, kaufe, kaufePosten, ladenOffen, lerne, nutze, stellePosten, waehle, weite, wirkStand, waehleAuto, wirke, wurfBereit, zufall } from './welt';
 
 export interface Botkopf {
   /** Sekunden bis zur nächsten Entscheidung. */
@@ -60,6 +60,12 @@ export interface Botkopf {
  * einen Menschen, der gerade woanders hinschaut — sonst wäre gegen zwei Bots kein Feld mehr zu treffen.
  */
 export const BOT_AUSWEICHEN = 0.4;
+
+/**
+ * Startwahl: So oft nimmt der Bot den Auto-Angriff seines Lieblingselements (0–1) — der zählt dann für das Element
+ * mit, das er im Draft sammelt. Sonst nimmt er irgendeinen der sechs.
+ */
+export const BOT_AUTO_TREU = 0.75;
 
 /**
  * Ein neuer Bot. Ohne `element` sucht er sich eins aus und weicht in jeder fünften Wahl davon ab; mit `element`
@@ -500,6 +506,11 @@ function springeZurueck(w: Welt, h: Held): boolean {
 
 export function botSchritt(w: Welt, h: Held, k: Botkopf, dt: number): void {
   if (w.ausgang) return;
+  // Startwahl: Der Bot wählt sofort und wartet dann wie alle, bis es losgeht.
+  if (w.startUhr > 0) {
+    if (h.auto === null) waehleAuto(w, h, zufall(w) < BOT_AUTO_TREU ? k.element : ELEMENT_REIHE[Math.floor(zufall(w) * ELEMENT_REIHE.length)]!);
+    return;
+  }
   k.laneUhr -= dt;
   k.denkUhr -= dt;
   // Ansagen der Gegner: Wer gerade aus einem Kreis läuft, plant so lange nichts anderes.
