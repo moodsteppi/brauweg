@@ -65,6 +65,13 @@ Sterne im Grund — dieselbe Welt wie die goldenen Rahmen im Spind.
 
 ## Was es ist
 
+- **Start auf Stufe 0** (seit dem 19.12.2026): Vor dem Kampf wählt jeder
+  einen von sechs Auto-Angriffen, je Element einen, mit eigenen Zahlen und
+  eigener Wirkung. Die erste Fähigkeit gibt es auf Stufe 1. Der
+  Auto-Angriff zählt für sein Element mit, und ein Element geht jetzt bis 6
+  statt bis 4. Alles dazu steht in `docs/BROLEGENDS-ELEMENTE.md`,
+  Abschnitt 14.
+
 - **1 gegen 1** oder **2 gegen 2** (seit dem 08.12.2026, Tom: „und 2v2 bitte
   mit rein“), gegen Bots oder Freunde. Sieg: **7 Kills** — im 2 gegen 2
   zählt das Team zusammen — oder der **Nexus** des Gegners fällt.
