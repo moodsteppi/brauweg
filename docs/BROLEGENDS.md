@@ -660,6 +660,14 @@ In der Entwicklung lässt sich jeder Zauber von Hand auslösen:
 `broLegendsWirke(sitz, platz, x, z, id)` in der Browser-Konsole
 (`/probe/brolegends`).
 
+## Effektbilder (Tom, 19.12.2026: „Nutzt die Credits … Effekte oder Minions aufwerten“)
+
+Tom hat die restlichen Higgsfield-Credits freigegeben, um Effekte, Vasallen und die neuen Fähigkeiten aufzuwerten. 3D-Modelle erzeugt Higgsfield im Probeabo nicht, darum sind es Bilder (Seedream 5.5, sieben Bögen von 2048 × 2048, zusammen 10,5 Credits). Die Originale liegen in `~/Desktop/brolegends-bilder/higgsfield-runde13/`, `werkzeug/brolegends-effektbilder.py` baut daraus alles neu.
+
+- **Fähigkeiten:** zwei Bögen mit je neun Bildern im Stil der gemalten Icons (der Stilbogen der alten Icons war die Vorlage). Daraus kommen die sechs Auto-Angriffe (`auto-eis` bis `auto-dunkel`) und die Bilder der neuen Fähigkeiten (`wurzelbrut`, `golem`, `schneemann`, `moewen`, `orca`, `irrlichter`, `vulkan`, `kugelblitz`, `gewitterwolke`, `zwilling`, `fledermaeuse`) nach `bilder/faehigkeiten/`, das `krabbennest` nach `bilder/gegenstaende/`. Ein Bild darf vor seiner Fähigkeit da sein; das Spiel nimmt es, sobald es die Kennung gibt.
+- **Effekte** (`bilder/effekte/`, zusammen rund 0,9 MB): vier Bögen, die als Atlas zusammenbleiben, und vier Einzelbilder. `funken` (16 Leuchtteilchen auf Schwarz, additiv), `stuecke` (16 gemalte Brocken, freigestellt), `siegel` (neun Runensiegel auf Schwarz: je Element eins, Beschwörung, Warnring, Stern), `wesen` (Möwen, Fledermäuse, Wolke, Irrlichter, Kugelblitz mit durchsichtigem Grund), dazu `wappen-blau`, `wappen-rot`, `stahl` und `rinde`.
+- **Im Code:** `effektUrl(name)` in `bilder.ts` gibt die Adresse, `buehne/effektbilder.ts` sagt, welches Feld eines Bogens was zeigt (`feld('siegel', 'erde')`).
+
 ## Offen
 
 - **Wirkzeit** (18.12.2026): Bilder je Sekunde am echten Handy, Online mit
