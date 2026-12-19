@@ -237,6 +237,7 @@ dinge.alleAnlegen(); // Programme aller Beute-Arten hinter dem Ladebildschirm ü
 const kisten = new Kisten(HANDY, HANDY ? 26 : 55, HANDY ? 34 : 70, (x, y, z) => effekte.treffer(x, y, z + 0.1, 0x9a8a6c, 22),
   (x, y) => klang.kiste(Math.hypot(x - ich.x, y - ich.y)));
 dinge.kistenOffen = kisten.neuOffen;
+dinge.decke = (x, y, z) => { const h = haeuser.bei(x, y); return h >= 0 && z < haeuser.boden[h] + haeuser.hoehe[h] ? haeuser.boden[h] + haeuser.hoehe[h] : Infinity; };
 szene.add(kisten.gruppe);
 kisten.setzen(sitzung.dinge);
 const effekte = new Effekte();
@@ -784,10 +785,16 @@ function kameraSetzen(dt: number, zielen: boolean, ix: number, iy: number, iz: n
   // im Fall/Gleiten weiter weg und höher (Pinguin verdeckte sonst die halbe Stadt unten im Bild)
   luftAnteil += (((ich.luft ?? 0) > 0 && (ich.luft ?? 0) < 3 ? 1 : 0) - luftAnteil) * Math.min(1, dt * 2);
   const kb = zeitJetzt < kisteBlickBis && !zielen ? 1 : 0;
+  // Seite einmal zu Beginn wählen: rechts, außer dort ist es enger als links (drinnen an der Wand)
+  if (kb && kisteAnteil < 0.02) {
+    const rx0 = Math.cos(blick.gier), ry0 = -Math.sin(blick.gier), hz = iz + SCHULTER.hoch;
+    const r = welt.strahl(ix, iy, ix + rx0 * 2.2, iy + ry0 * 2.2, hz), l = welt.strahl(ix, iy, ix - rx0 * 1.5, iy - ry0 * 1.5, hz);
+    kisteSeite = r >= 0.9 || r * 2.2 >= l * 1.5 ? 1 : -0.75;
+  }
   kisteAnteil += (kb - kisteAnteil) * Math.min(1, dt * (kb ? 4 : 2.5));
   const kw = kisteAnteil * kisteAnteil * (3 - 2 * kisteAnteil);
   const hinten = THREE.MathUtils.lerp(SCHULTER.hinten, SCHULTER.zielHinten, zielAnteil) + 3.6 * autoAnteil + 2.4 * luftAnteil - 0.6 * kw;
-  const rechts = THREE.MathUtils.lerp(SCHULTER.rechts, SCHULTER.zielRechts, zielAnteil) * (1 - autoAnteil) + 1.3 * kw;
+  const rechts = THREE.MathUtils.lerp(SCHULTER.rechts, SCHULTER.zielRechts, zielAnteil) * (1 - autoAnteil) + 1.3 * kw * kisteSeite;
   const g = blick.gier, n = blick.neig;
   // Blickrichtung in Datenkoordinaten (x Ost, y Nord); neig > 0 schaut nach unten
   const fx = Math.sin(g) * Math.cos(n), fy = Math.cos(g) * Math.cos(n), fz = -Math.sin(n);
@@ -932,7 +939,7 @@ function kisteNutzen(gedrueckt: boolean): boolean {
 }
 /** 19.12. Nacht: Kistenblick – beim Halten und 1,6 s nach dem Aufspringen rückt die Kamera nach rechts oben und etwas näher,
  *  sonst steht die Figur genau zwischen Kamera und Kiste (Probe truhe.cjs SCHULTER=1: Truhe ganz verdeckt) */
-let kisteBlickBis = -9, kisteAnteil = 0;
+let kisteBlickBis = -9, kisteAnteil = 0, kisteSeite = 1;
 kisten.aufgegangen = (x, y, z) => { if (Math.hypot(x - ich.x, y - ich.y) < 2.2 && Math.abs(z - ich.z) < 1.5) kisteBlickBis = Math.max(kisteBlickBis, zeitJetzt + 1.6); };
 function festerTakt(s: Steuerung) {
   vorher.x = ich.x; vorher.y = ich.y; vorher.z = ich.z; vorher.kurs = ich.kurs ?? 0;
