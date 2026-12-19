@@ -1127,6 +1127,7 @@ function bild(dt: number) {
   zombies.zeichnen(animDt, kamera);
   kisten.zeichnen(dt, ich.x, ich.y);
   if (rundebild) { rundebild.bewacht = kisten.bewacht(); rundebild.abwuerfe = [...abwurf.punkte(), ...kisten.abwuerfe().map((p) => ({ ...p, faellt: false }))]; }
+  for (const p of kisten.abwuerfe()) abwurf.rauchSicher(p.x, p.y, p.z); // Spätkommer: Rauch für schon gelandete Abwürfe
   abwurf.zeichnen(dt, kamera.position);
   // 19.12. Abend: geschlossene Waffenkiste in der Nähe glitzert hörbar (alle 1,3 s, bis 14 m)
   glitzerUhr -= dt;

@@ -237,11 +237,11 @@ export class Kisten {
   /** 19.12. Nacht: Teile der Truhe (Sorte 2) für den Versorgungsabwurf am Fallschirm */
   truheTeile() { return { kasten: this.kaesten[2].geometry, deckel: this.deckel[2].geometry, mat: this.kaesten[2].material, hoehe: HS[2], tiefe: T }; }
   /** geschlossene Abwurf-Truhen (für die Karte) */
-  abwuerfe(): { x: number; y: number }[] {
-    if (this.abwurfAlt !== this.stand) { this.abwurfAlt = this.stand; this.abwurfListe = [...this.liste.values()].filter((k) => kisteAbwurf(k.n) && !k.offen).map((k) => ({ x: k.x, y: k.y })); }
+  abwuerfe(): { x: number; y: number; z: number }[] {
+    if (this.abwurfAlt !== this.stand) { this.abwurfAlt = this.stand; this.abwurfListe = [...this.liste.values()].filter((k) => kisteAbwurf(k.n) && !k.offen).map((k) => ({ x: k.x, y: k.y, z: k.z })); }
     return this.abwurfListe;
   }
-  private abwurfAlt = -1; private abwurfListe: { x: number; y: number }[] = [];
+  private abwurfAlt = -1; private abwurfListe: { x: number; y: number; z: number }[] = [];
   /** ist bei (x, y) eine Kiste offen? (Rauchzeichen aus) */
   offenBei(x: number, y: number) { for (const k of this.liste.values()) if (k.offen && Math.abs(k.x - x) < 0.5 && Math.abs(k.y - y) < 0.5) return true; return false; }
   bewacht(): { x: number; y: number }[] {
