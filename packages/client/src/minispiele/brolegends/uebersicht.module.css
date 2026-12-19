@@ -537,3 +537,13 @@
     zoom: 0.8;
   }
 }
+
+/* In der Übersicht aus Glas (ansicht.module.css) trägt der Vergleich das Glas der anderen Felder. */
+.mitte[data-glas] {
+  padding: 10px 12px 12px;
+  border-color: rgba(170, 210, 255, 0.2);
+  background: linear-gradient(rgba(24, 42, 70, 0.66), rgba(12, 22, 42, 0.72));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 8px 22px rgba(0, 0, 0, 0.22);
+}

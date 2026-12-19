@@ -570,3 +570,40 @@
     font-size: 18px;
   }
 }
+
+/* ---- Seit dem 19.12.2026: Marken statt Sätze. Der Satz klappt über „Was macht das?" auf, am Rechner zeigt ihn der Hinweis. ---- */
+.fusszeile {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: stretch;
+  gap: 6px;
+  margin-top: 2px;
+}
+.fusszeile .waehlen {
+  margin-top: 0;
+}
+.mehr {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 241, 184, 0.5);
+  background: rgba(0, 0, 0, 0.3);
+  color: #fff4cf;
+  font-size: 12.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+@media (hover: hover) and (pointer: fine) {
+  .mehr {
+    min-height: 0;
+  }
+}
+@media (pointer: coarse) {
+  .spaeter {
+    min-height: 44px;
+  }
+}

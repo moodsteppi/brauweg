@@ -11,14 +11,18 @@
  * Keine Emojis (docs/BROLEGENDS.md): Bilder kommen aus `Siegel` (gemalt oder aus `Zeichen.tsx`).
  */
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
-import { ELEMENTE, ELEMENT_REIHE, type Element, HOECHSTENS, bonusText, elementZeichen, zaehle } from './kern/elemente';
-import { GEGENSTAENDE, type Gegenstand, MEISTER_MAX, POSTEN, POSTEN_WOZU, VERKAUF_ANTEIL, WERT_INFO, WERT_REIHE, gegenstandNr, gegenstandWerte, kaufPlan, taschenWerte, wertText, wirdZu } from './kern/laden';
+import { ELEMENTE, type Element, bonusText, elementZeichen } from './kern/elemente';
+import { GEGENSTAENDE, type Gegenstand, MEISTER_MAX, POSTEN, POSTEN_WOZU, VERKAUF_ANTEIL, WERT_INFO, WERT_REIHE, gegenstandNr, kaufPlan, taschenWerte, wirdZu } from './kern/laden';
 import { BAU } from './kern/bot';
 import type { Held } from './kern/welt';
+import { gegenstandWirkarten } from './kern/wirkarten';
+import { STEINE_HOECHSTENS, STUFEN_REIHE, elementStand, hauptelement as hauptelementVon } from './elementstand';
+import { gegenstandMarken, gegenstandTipp } from './karteninfo';
 import { klang } from './klang';
 import { Siegel } from './Siegel';
+import { Tippschicht, Wertmarke, Wirkmarken, tipp } from './Tipp';
 import { Zeichen } from './Zeichen';
 import stil from './magie.module.css';
 import ls from './laden.module.css';
@@ -44,10 +48,8 @@ function Kopf({ titel, unter, rechts, onZu }: { titel: string; unter: React.Reac
 
 /** Das Element mit den meisten Fähigkeiten im Kit (bei Gleichstand das erste in der Reihe), oder keins. */
 export function hauptelement(kit: readonly string[]): Element | null {
-  const z = zaehle(kit);
-  let best: Element | null = null;
-  for (const e of ELEMENT_REIHE) if (z[e] > 0 && (!best || z[e] > z[best])) best = e;
-  return best;
+  // Nur das Kit: Die Kaufempfehlung richtet sich nach den Fähigkeiten, nicht nach dem, was schon gekauft ist.
+  return hauptelementVon({ kit, tasche: [] });
 }
 
 /** Die Farbe eines Gegenstands: die seines Elements, sonst Gold. */
@@ -108,6 +110,7 @@ const GRUNDTEILE = geordnet(false);
 const MEISTERSTUECKE = geordnet(true);
 
 export function Haendler({ held, offen, onKaufe, onVerkaufe, onPosten, onZu, breit }: HaendlerProps): React.JSX.Element {
+  const blatt = useRef<HTMLDivElement>(null);
   const haupt = hauptelement(held.kit);
   const tipps = haupt ? BAU[haupt].map(gegenstandNr) : [];
   // Vorgewählt: das Nächste aus der Empfehlung, das noch nicht in der Tasche liegt — sonst das erste Meisterstück.
@@ -150,16 +153,17 @@ export function Haendler({ held, offen, onKaufe, onVerkaufe, onPosten, onZu, bre
     const e = g?.element;
     if (!e) return null;
     const el = ELEMENTE[e];
-    const vorher = zaehle(held.kit, held.tasche)[e];
-    const nachher = ausTasche ? vorher : zaehle(held.kit, [...held.tasche, wahl.nr])[e];
+    const vorher = elementStand(held)[e];
+    const nachher = ausTasche ? vorher : elementStand({ kit: held.kit, tasche: [...held.tasche, wahl.nr], auto: held.auto })[e];
+    const erste = STUFEN_REIHE[0] ?? 0;
     let text: string;
-    if (ausTasche) text = `Zählt für ${el.name} mit: du hast ${el.name} ${vorher}.${vorher >= 2 ? ` ${bonusText(e, vorher)}.` : ''}`;
-    else if (nachher > vorher) text = `${el.name} ${vorher} auf ${nachher}.${nachher >= 2 ? ` ${bonusText(e, nachher)}.` : ' Ab 2 gibt es den ersten Bonus.'}`;
-    else if (vorher >= HOECHSTENS) text = `Dein ${el.name} ist schon voll (4).`;
+    if (ausTasche) text = `Zählt für ${el.name} mit: du hast ${el.name} ${vorher}.${vorher >= erste ? ` ${bonusText(e, vorher)}.` : ''}`;
+    else if (nachher > vorher) text = `${el.name} ${vorher} auf ${nachher}.${nachher >= erste ? ` ${bonusText(e, nachher)}.` : ` Ab ${erste} gibt es den ersten Bonus.`}`;
+    else if (vorher >= STEINE_HOECHSTENS) text = `Dein ${el.name} ist schon voll (${STEINE_HOECHSTENS}).`;
     else text = `Du hast schon ein ${el.name}-Meisterstück, je Element zählt eins.`;
     return (
       <p className={ls.elementzeile}>
-        <Siegel gruppe="elemente" name={e} zeichen={elementZeichen(e)} farbe={el.farbe} groesse={22} form="rund" lebendig={nachher > vorher} />
+        <Siegel gruppe="elemente" name={e} zeichen={elementZeichen(e)} farbe={el.farbe} groesse={36} form="rund" lebendig={nachher > vorher} />
         <span>
           <b>Zählt als eine {el.name}-Fähigkeit.</b> {text}
         </span>
@@ -168,7 +172,7 @@ export function Haendler({ held, offen, onKaufe, onVerkaufe, onPosten, onZu, bre
   })();
 
   return (
-    <div className={`${stil.blatt} ${ls.blatt} ${breit ? stil.breit : ''}`} role="dialog" aria-label="Händler">
+    <div ref={blatt} className={`${stil.blatt} ${ls.blatt} ${breit ? stil.breit : ''}`} role="dialog" aria-label="Händler">
       <Kopf
         titel="Händler"
         unter={offen ? (breit ? 'Der Stand ist offen. Münzen gibt es für Vasallen, Monster, Türme und Kills.' : 'Der Stand ist offen.') : <b className={stil.geschlossen}>{breit ? 'Kaufen geht nur am eigenen Stützpunkt — oder solange du liegst.' : 'Nur am Stützpunkt — oder solange du liegst.'}</b>}
@@ -198,23 +202,21 @@ export function Haendler({ held, offen, onKaufe, onVerkaufe, onPosten, onZu, bre
               aria-label={ding ? `Tasche, Platz ${platz + 1}: ${ding.name}` : `Tasche, Platz ${platz + 1}: leer`}
               onClick={() => zeige(nr, platz)}
             >
-              {ding && <Siegel gruppe="gegenstaende" name={ding.id} farbe={farbeVon(ding)} groesse={breit ? 44 : 38} />}
+              {ding && <Siegel gruppe="gegenstaende" name={ding.id} farbe={farbeVon(ding)} groesse={breit ? 52 : 40} />}
             </button>
           );
         })}
         <button type="button" className={ls.posten} data-an={wahl.nr === WACHPOSTEN ? '' : undefined} onClick={() => zeige(WACHPOSTEN)} aria-label={`Wachposten, ${POSTEN.preis} Münzen, ${held.posten} in der Tasche`}>
-          <Siegel gruppe="gegenstaende" name="wachposten" zeichen="auge" groesse={breit ? 34 : 30} form="rund" />
+          <Siegel gruppe="gegenstaende" name="wachposten" zeichen="auge" groesse={breit ? 40 : 34} form="rund" />
           <small>
             {held.posten}/{POSTEN.tasche}
           </small>
         </button>
       </div>
       {WERT_REIHE.some((k) => summe[k] > 0) && (
-        <p className={`${stil.werte} ${ls.summe}`}>
+        <p className={ls.summe}>
           {WERT_REIHE.filter((k) => summe[k] > 0).map((k) => (
-            <span key={k} title={WERT_INFO[k].text}>
-              {wertText(k, summe[k])}
-            </span>
+            <Wertmarke key={k} zeichen={WERT_INFO[k].zeichen} wert={`+${String(summe[k]).replace('.', ',')}${WERT_INFO[k].prozent ? ' %' : ''}`} name={`${WERT_INFO[k].name} aus der Tasche`} text={WERT_INFO[k].text} />
           ))}
         </p>
       )}
@@ -234,6 +236,8 @@ export function Haendler({ held, offen, onKaufe, onVerkaufe, onPosten, onZu, bre
                 key={ding.id}
                 type="button"
                 className={ls.grundteil}
+                data-tipp-maus=""
+                {...tipp(ding.name, `${gegenstandTipp(ding)}\n\n${ding.wozu}`)}
                 data-an={!ausTasche && wahl.nr === nr ? '' : undefined}
                 data-kaufbar={leistbar(nr) ? '' : undefined}
                 aria-label={`${ding.name}, ${p ? p.preis : ding.preis} Münzen`}
@@ -242,10 +246,14 @@ export function Haendler({ held, offen, onKaufe, onVerkaufe, onPosten, onZu, bre
                   if (leistbar(nr)) onKaufe(nr);
                 }}
               >
-                <Siegel gruppe="gegenstaende" name={ding.id} farbe={GOLD} groesse={breit ? 40 : 34} matt={!leistbar(nr)} />
+                <Siegel gruppe="gegenstaende" name={ding.id} farbe={GOLD} groesse={breit ? 52 : 46} matt={!leistbar(nr)} />
                 <span className={ls.grundtext}>
                   <b>{ding.name}</b>
-                  <small>{gegenstandWerte(ding)[0]}</small>
+                  <span className={ls.marken}>
+                    {gegenstandMarken(ding).map((m) => (
+                      <Wertmarke key={m.name} {...m} />
+                    ))}
+                  </span>
                 </span>
                 <span className={ls.preis}>{p ? p.preis : ding.preis}</span>
                 {habe(nr) > 0 && <i className={ls.hab}>{habe(nr)}</i>}
@@ -277,7 +285,9 @@ export function Haendler({ held, offen, onKaufe, onVerkaufe, onPosten, onZu, bre
                   className={ls.karte}
                   data-an={an ? '' : undefined}
                   data-kaufbar={leistbar(nr) ? '' : undefined}
-                  data-tipp={tipps.includes(nr) ? '' : undefined}
+                  data-empfohlen={tipps.includes(nr) ? '' : undefined}
+                  data-tipp-maus=""
+                  {...tipp(ding.name, `${gegenstandTipp(ding)}\n\n${ding.wozu}`, { farbe: f, arten: gegenstandWirkarten(ding) })}
                   style={{ '--farbe': f } as React.CSSProperties}
                   aria-label={`${ding.name}, ${preis} Münzen${habe(nr) > 0 ? ', in der Tasche' : ''}`}
                   onClick={() => zeige(nr)}
@@ -285,19 +295,24 @@ export function Haendler({ held, offen, onKaufe, onVerkaufe, onPosten, onZu, bre
                     if (leistbar(nr)) onKaufe(nr);
                   }}
                 >
-                  <Siegel gruppe="gegenstaende" name={ding.id} farbe={f} groesse={breit ? 64 : 54} lebendig={an} />
+                  <Siegel gruppe="gegenstaende" name={ding.id} farbe={f} groesse={breit ? 88 : 68} lebendig={an} />
                   <span className={ls.kartentext}>
-                    <b>{ding.name}</b>
-                    {ding.passiv && <em>{ding.aktiv ? `${ding.passiv.name} · ${ding.aktiv.name}` : ding.passiv.name}</em>}
-                    <small>{gegenstandWerte(ding).slice(0, 2).join(' · ')}</small>
+                    <b lang="de">{ding.name}</b>
+                  </span>
+                  {/* Auf einen Blick: Werte als Zeichen und Zahl, Wirkarten als Zeichen. Der Satz steht in der Einzelansicht. */}
+                  <span className={ls.kartenmarken}>
+                    {gegenstandMarken(ding).map((m) => (
+                      <Wertmarke key={m.name} {...m} />
+                    ))}
+                    <Wirkmarken arten={gegenstandWirkarten(ding)} />
                   </span>
                   <span className={ls.kartenpreis}>
                     <Zeichen name="muenze" /> {preis}
                     {preis < ding.preis && <s>{ding.preis}</s>}
                   </span>
                   {ding.element && (
-                    <span className={ls.elementecke} title={`Zählt als eine ${ELEMENTE[ding.element].name}-Fähigkeit`}>
-                      <Siegel gruppe="elemente" name={ding.element} zeichen={elementZeichen(ding.element)} farbe={f} groesse={18} form="rund" />
+                    <span className={ls.elementecke} {...tipp(ELEMENTE[ding.element].name, `Zählt als ein Stein ${ELEMENTE[ding.element].name} — wie eine Fähigkeit. Je Element zählt nur ein Meisterstück.`, { farbe: f })}>
+                      <Siegel gruppe="elemente" name={ding.element} zeichen={elementZeichen(ding.element)} farbe={f} groesse={breit ? 34 : 30} form="rund" />
                     </span>
                   )}
                   {habe(nr) > 0 && <i className={ls.hab}>{habe(nr)}</i>}
@@ -313,7 +328,7 @@ export function Haendler({ held, offen, onKaufe, onVerkaufe, onPosten, onZu, bre
           {/* Am Handy scrollt nur dieser Teil; der Knopf darunter bleibt stehen. */}
           <div className={ls.detailinhalt}>
             <div className={ls.detailkopf}>
-              <Siegel gruppe="gegenstaende" name={g ? g.id : 'wachposten'} zeichen={g ? g.id : 'auge'} farbe={farbe} groesse={breit ? 76 : 60} lebendig />
+              <Siegel gruppe="gegenstaende" name={g ? g.id : 'wachposten'} zeichen={g ? g.id : 'auge'} farbe={farbe} groesse={breit ? 96 : 72} lebendig />
               <div>
                 <h3>{g ? g.name : 'Wachposten'}</h3>
                 <small>
@@ -322,14 +337,13 @@ export function Haendler({ held, offen, onKaufe, onVerkaufe, onPosten, onZu, bre
                     : `${held.posten} von ${POSTEN.tasche} in der Tasche`}
                 </small>
                 {g && (
-                  <p className={stil.werte}>
-                    {gegenstandWerte(g).map((t) => (
-                      <span key={t} data-neu="">
-                        {t}
-                      </span>
+                  <p className={ls.marken}>
+                    {gegenstandMarken(g).map((m) => (
+                      <Wertmarke key={m.name} {...m} />
                     ))}
                   </p>
                 )}
+                {g && <Wirkmarken arten={gegenstandWirkarten(g)} wort />}
               </div>
             </div>
             {g?.passiv && (
@@ -358,11 +372,15 @@ export function Haendler({ held, offen, onKaufe, onVerkaufe, onPosten, onZu, bre
                   return (
                     <div key={`${nr}-${i}`} className={ls.bauteil} data-da={teilDa[i] ? '' : undefined}>
                       <button type="button" className={ls.bauteilbild} onClick={() => zeige(nr)} aria-label={`${ding.name} ansehen`}>
-                        <Siegel gruppe="gegenstaende" name={ding.id} farbe={GOLD} groesse={30} matt={!teilDa[i]} />
+                        <Siegel gruppe="gegenstaende" name={ding.id} farbe={GOLD} groesse={40} matt={!teilDa[i]} />
                       </button>
                       <span>
                         <b>{ding.name}</b>
-                        <small>{gegenstandWerte(ding)[0]}</small>
+                        <span className={ls.marken}>
+                          {gegenstandMarken(ding).map((m) => (
+                            <Wertmarke key={m.name} {...m} />
+                          ))}
+                        </span>
                       </span>
                       {teilDa[i] ? (
                         <em>in der Tasche</em>
@@ -391,7 +409,7 @@ export function Haendler({ held, offen, onKaufe, onVerkaufe, onPosten, onZu, bre
                 <b>Wird zu</b>
                 {ausbau.map((ziel) => (
                   <button key={ziel.id} type="button" onClick={() => zeige(gegenstandNr(ziel.id))} aria-label={ziel.name}>
-                    <Siegel gruppe="gegenstaende" name={ziel.id} farbe={farbeVon(ziel)} groesse={30} />
+                    <Siegel gruppe="gegenstaende" name={ziel.id} farbe={farbeVon(ziel)} groesse={40} />
                   </button>
                 ))}
               </div>
@@ -441,6 +459,7 @@ export function Haendler({ held, offen, onKaufe, onVerkaufe, onPosten, onZu, bre
           )}
         </section>
       </div>
+      <Tippschicht wurzel={blatt} />
     </div>
   );
 }

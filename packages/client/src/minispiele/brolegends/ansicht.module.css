@@ -1,0 +1,1003 @@
+/*
+ * BroLegends: die Übersicht im Vollbild, aus Glas (Tom, 19.12.2026: „mit ein bisschen Spiel im Hintergrund, dezent
+ * im Glas-Look, aber wirklich viel Info"). Das Spiel läuft dahinter weiter und scheint gedämpft durch.
+ *
+ * Weichgezeichnet wird nur EINE Schicht — der Grund. Die Felder darauf sind bloß durchscheinend: Ein Weichzeichner
+ * je Feld kostet auf dem Handy Bilder pro Sekunde. Wo der Weichzeichner fehlt oder der Nutzer weniger Durchsicht
+ * will, wird der Grund dunkler statt weich; lesbar bleibt der Text in beiden Fällen.
+ * Glas gilt nur hier — Draft und Händler bleiben magisch (Nachtblau, Violett, Gold).
+ */
+
+.grund {
+  --gold: #f2c55c;
+  --linie: rgba(170, 210, 255, 0.2);
+  position: absolute;
+  inset: 0;
+  z-index: 28;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  color: #eef4ff;
+  font-size: 13px;
+  background: rgba(6, 12, 24, 0.7);
+  -webkit-backdrop-filter: blur(5px);
+  backdrop-filter: blur(5px);
+  animation: ein 0.12s ease-out;
+}
+/* Am Rechner trägt die Grafikkarte mehr: weicher und etwas heller. */
+.grund[data-breit] {
+  background: rgba(6, 12, 24, 0.58);
+  -webkit-backdrop-filter: blur(10px) saturate(1.15);
+  backdrop-filter: blur(10px) saturate(1.15);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .grund,
+  .grund[data-breit] {
+    background: rgba(6, 12, 24, 0.88);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .grund,
+  .grund[data-breit] {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: rgba(6, 12, 24, 0.94);
+  }
+}
+@keyframes ein {
+  from {
+    opacity: 0;
+  }
+}
+
+.grund h2,
+.grund h3,
+.grund h4,
+.grund p,
+.grund ol,
+.grund ul {
+  margin: 0;
+  padding: 0;
+}
+
+/* ---- Kopf: Titel, Stand der Partie, Hilfe, Kreuz ---- */
+.kopf {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  min-height: 44px;
+}
+.kopf h2 {
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  color: #ffffff;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6);
+}
+.stand {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.stand > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 10px;
+  font-size: 15px;
+  background: rgba(20, 36, 62, 0.66);
+  border: 1px solid var(--linie);
+  cursor: help;
+}
+.stand b {
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+.stand u {
+  text-decoration: none;
+  filter: brightness(1.35);
+}
+.stand small {
+  font-size: 11px;
+  color: #a9c4e6;
+}
+.hilfe {
+  flex: 1 1 200px;
+  min-width: 0;
+  font-size: 12px;
+  color: #b9cde6;
+  text-align: right;
+}
+.zu {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  border: 1px solid var(--linie);
+  background: rgba(20, 36, 62, 0.8);
+  color: #ffffff;
+  font-size: 18px;
+  cursor: pointer;
+}
+
+/* ---- Der Draft, hervorgehoben — gleich unter dem Kopf ---- */
+.draft {
+  flex: none;
+  padding: 8px 10px 10px;
+  border-radius: 16px;
+  border: 2px solid var(--gold);
+  background: linear-gradient(rgba(60, 40, 110, 0.82), rgba(20, 14, 48, 0.88));
+  box-shadow: 0 0 22px rgba(242, 197, 92, 0.4);
+}
+.draft h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin-bottom: 8px;
+  font-size: 16px;
+  font-weight: 900;
+  color: #fff4cf;
+}
+.draft h3 span {
+  font-size: 12px;
+  font-weight: 700;
+  color: #d9c7ff;
+}
+
+/* ---- Das Raster: ein Feld je Thema ---- */
+.raster {
+  flex: none;
+  display: grid;
+  gap: 8px;
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    'ich'
+    'elemente'
+    'teams'
+    'lage'
+    'karte';
+}
+@media (min-width: 700px) {
+  .raster {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      'ich elemente'
+      'teams lage'
+      'teams karte';
+  }
+}
+@media (min-width: 1180px) {
+  .raster {
+    flex: 1 0 auto;
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.2fr) minmax(0, 1fr) 204px;
+    grid-template-rows: auto 1fr;
+    grid-template-areas:
+      'ich elemente teams karte'
+      'ich elemente lage karte';
+  }
+}
+
+.feld {
+  min-width: 0;
+  box-sizing: border-box;
+  display: grid;
+  align-content: start;
+  gap: 7px;
+  padding: 9px 12px 11px;
+  border-radius: 16px;
+  background: linear-gradient(rgba(24, 42, 70, 0.66), rgba(12, 22, 42, 0.72));
+  border: 1px solid var(--linie);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 8px 22px rgba(0, 0, 0, 0.22);
+}
+.feld > h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 10px;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: #a9c4e6;
+}
+.feld > h3 small {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #8fa9cc;
+}
+.ich {
+  grid-area: ich;
+}
+.elemente {
+  grid-area: elemente;
+}
+.teams {
+  grid-area: teams;
+}
+.lage {
+  grid-area: lage;
+  min-width: 0;
+}
+.karte {
+  grid-area: karte;
+}
+
+/* ---- Gemeinsames: Stufe, Leben, Taste, Rangpunkte, Marken ---- */
+.stufe {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  font-size: 20px;
+  font-weight: 900;
+  color: #ffffff;
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--team, #6fb8ff) 85%, #ffffff), color-mix(in srgb, var(--team, #6fb8ff) 70%, #000000));
+  border: 2px solid rgba(255, 255, 255, 0.75);
+  cursor: help;
+}
+.stufe[data-klein] {
+  width: 30px;
+  height: 30px;
+  font-size: 15px;
+  border-width: 1.5px;
+}
+.lp {
+  position: relative;
+  height: 20px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: rgba(0, 0, 0, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+.lp i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: linear-gradient(#63e08a, #2fae5f);
+}
+.lp span {
+  position: relative;
+  display: block;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 18px;
+  text-align: center;
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+  font-variant-numeric: tabular-nums;
+}
+.lp[data-schmal] {
+  height: 14px;
+}
+.lp[data-schmal] span {
+  font-size: 10.5px;
+  line-height: 12px;
+}
+.taste {
+  position: absolute;
+  left: -4px;
+  top: -4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 3px;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 900;
+  color: #1a1206;
+  background: linear-gradient(#fff4cf, var(--gold));
+  border: 1px solid rgba(0, 0, 0, 0.5);
+}
+.pips {
+  display: inline-flex;
+  gap: 3px;
+}
+.pips i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+}
+.pips i[data-an] {
+  background: var(--gold);
+  border-color: #fff4cf;
+  box-shadow: 0 0 5px rgba(242, 197, 92, 0.9);
+}
+.marken {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+}
+
+/* ---- Heldenblatt ---- */
+.heldkopf {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.heldname {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+.heldname > b {
+  font-size: 18px;
+  font-weight: 900;
+}
+.heldname small {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 12px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #d5e3f7;
+}
+.heldname small span {
+  cursor: help;
+  white-space: nowrap;
+}
+.wertgitter {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+.wertzelle {
+  min-width: 0;
+  min-height: 40px;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    'bild zahl'
+    'bild name';
+  align-items: center;
+  column-gap: 8px;
+  padding: 4px 8px;
+  border-radius: 10px;
+  font-size: 22px;
+  color: #ffe9a8;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  cursor: help;
+}
+.wertzelle svg {
+  grid-area: bild;
+}
+.wertzelle b {
+  grid-area: zahl;
+  font-size: 15px;
+  font-weight: 900;
+  line-height: 1.1;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+.wertzelle small {
+  grid-area: name;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: #a9c4e6;
+  overflow-wrap: anywhere;
+}
+.wertzelle[data-leer] {
+  opacity: 0.5;
+}
+.angriff {
+  display: flex;
+  align-items: center;
+  gap: 6px 8px;
+  min-height: 44px;
+  padding: 4px 8px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  cursor: help;
+}
+.angriff > b {
+  font-size: 13px;
+  font-weight: 900;
+}
+.angriff .marken {
+  flex: 1 1 auto;
+}
+.angriffbild {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  font-size: 22px;
+  color: #ffe9a8;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+/* Der Platz für das Element des Grundangriffs — leer, bis es eins gibt. */
+.ohneElement {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px dashed rgba(255, 255, 255, 0.3);
+}
+.faehigkeiten {
+  display: grid;
+  gap: 6px;
+}
+.zauber {
+  --farbe: #ffe9a8;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  padding: 5px 8px;
+  border-radius: 12px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--farbe) 14%, transparent), rgba(255, 255, 255, 0.04) 60%);
+  border: 1px solid color-mix(in srgb, var(--farbe) 38%, rgba(255, 255, 255, 0.1));
+}
+.zauber[data-zu] .zauberbild {
+  filter: grayscale(0.7) brightness(0.75);
+}
+.zauber[data-punkt] {
+  border-color: var(--gold);
+  box-shadow: 0 0 12px rgba(242, 197, 92, 0.45);
+}
+.zauber[data-leer] {
+  grid-template-columns: auto minmax(0, 1fr);
+  min-height: 52px;
+  color: #a9c4e6;
+  border-style: dashed;
+  background: rgba(255, 255, 255, 0.03);
+}
+.zauber[data-leer] p {
+  font-size: 13px;
+  font-weight: 700;
+}
+.zauberbild,
+.leerbild {
+  position: relative;
+  flex: none;
+  display: block;
+  line-height: 0;
+  cursor: help;
+}
+.leerbild {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  border: 2px dashed rgba(255, 255, 255, 0.25);
+}
+.zaubertext {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+.zaubertext h4 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: 15px;
+  font-weight: 900;
+  color: #ffffff;
+}
+.zaubertext h4 > span:first-child {
+  cursor: help;
+}
+.zauberelement {
+  margin-left: auto;
+  line-height: 0;
+  cursor: help;
+}
+.punkt {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 64px;
+  min-height: 28px;
+  padding: 2px 10px;
+  border-radius: 10px;
+  border: 1px solid #fff4cf;
+  background: linear-gradient(#ffe08a, #e0a020);
+  color: #2a1a00;
+  font-size: 13px;
+  font-weight: 900;
+  cursor: pointer;
+}
+.punkt kbd {
+  font: inherit;
+  font-size: 10.5px;
+  opacity: 0.8;
+}
+.tasche {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.fach {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  line-height: 0;
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  cursor: help;
+}
+.fach[data-leer] {
+  border-style: dashed;
+  background: rgba(255, 255, 255, 0.03);
+}
+.fach[data-posten] {
+  font-size: 24px;
+  color: #ffe27a;
+}
+.fach[data-posten][data-leer] {
+  color: #7f93b3;
+}
+.fach[data-posten] .taste {
+  left: auto;
+  right: -4px;
+}
+.fachelement {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  line-height: 0;
+}
+.zustaende {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  min-height: 26px;
+}
+.zustaende small {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #a9c4e6;
+}
+.keine {
+  font-size: 12px;
+  color: #8fa9cc;
+}
+.zustand {
+  --farbe: #ffe9a8;
+  padding: 3px 9px;
+  border-radius: 9px;
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 800;
+  color: #10131c;
+  background: var(--farbe);
+  cursor: help;
+}
+
+/* ---- Elementtafel ---- */
+.angriffzeile {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  padding: 3px 8px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #d5e3f7;
+  border: 1px dashed rgba(255, 255, 255, 0.22);
+  cursor: help;
+}
+.angriffzeile[data-leer] {
+  color: #8fa9cc;
+}
+.angriffzeile svg {
+  font-size: 16px;
+}
+.element {
+  --farbe: #8fd8ff;
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+  padding: 7px 8px 8px;
+  border-radius: 14px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--farbe) 18%, transparent), rgba(255, 255, 255, 0.03) 70%);
+  border: 1px solid color-mix(in srgb, var(--farbe) 45%, rgba(255, 255, 255, 0.08));
+}
+/* Was man nicht hat: gedämpft, aber lesbar. */
+.element[data-fehlt] {
+  background: rgba(255, 255, 255, 0.03);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+.element[data-fehlt] .elementkopf,
+.element[data-fehlt] .elementstand,
+.element[data-fehlt] .stufen {
+  opacity: 0.62;
+}
+.elementkopf {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.elementname {
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+}
+.elementname b {
+  font-size: 16px;
+  font-weight: 900;
+  color: color-mix(in srgb, var(--farbe) 70%, #ffffff);
+}
+.elementname small {
+  font-size: 11.5px;
+  line-height: 1.25;
+  color: #c3d4ec;
+}
+.steine {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+  max-width: 96px;
+}
+.steine i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1.5px solid rgba(255, 255, 255, 0.3);
+}
+/* Ein Stein, bei dem es eine Stufe gibt: eckig. */
+.steine i[data-stufe] {
+  border-radius: 3px;
+  transform: rotate(45deg) scale(0.92);
+}
+.steine i[data-an] {
+  background: var(--farbe);
+  border-color: #ffffff;
+  box-shadow: 0 0 6px var(--farbe);
+}
+.anzahl {
+  cursor: help;
+  min-width: 44px;
+  font-size: 24px;
+  font-weight: 900;
+  text-align: right;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+.anzahl small {
+  font-size: 12px;
+  font-weight: 700;
+  color: #a9c4e6;
+}
+.elementstand[hidden] {
+  display: none;
+}
+.elementstand {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 5px;
+}
+.elementstand > span[data-art] {
+  display: grid;
+  gap: 1px;
+  padding: 3px 9px;
+  border-radius: 9px;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  cursor: help;
+}
+.elementstand small {
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: #a9c4e6;
+}
+.elementstand b {
+  font-size: 12.5px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+.elementstand > span[data-art='jetzt'] b {
+  color: color-mix(in srgb, var(--farbe) 60%, #ffffff);
+}
+.quellen {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+.quellen i {
+  line-height: 0;
+  font-size: 22px;
+  cursor: help;
+}
+.stufen {
+  list-style: none;
+  display: grid;
+  gap: 3px;
+}
+.stufen li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+  padding: 4px 8px 4px 5px;
+  border-radius: 9px;
+  font-size: 12px;
+  line-height: 1.35;
+  color: #b4c5dd;
+  background: rgba(0, 0, 0, 0.2);
+  border: 1px solid transparent;
+  cursor: help;
+}
+.stufen li b {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  font-size: 12.5px;
+  font-weight: 900;
+  color: #c3d4ec;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+.stufen li[data-an] {
+  color: #ffffff;
+  background: color-mix(in srgb, var(--farbe) 20%, rgba(0, 0, 0, 0.25));
+  border-color: color-mix(in srgb, var(--farbe) 60%, transparent);
+}
+.stufen li[data-an] b {
+  color: #0b1420;
+  background: var(--farbe);
+  border-color: #ffffff;
+}
+.stufen li[data-naechste] {
+  border: 1px dashed color-mix(in srgb, var(--farbe) 70%, #ffffff);
+  color: #dfe9f7;
+}
+
+/* ---- Teams ---- */
+.zeile {
+  --team: #6fb8ff;
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 12px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--team) 22%, transparent), rgba(255, 255, 255, 0.04) 55%);
+  border: 1px solid color-mix(in srgb, var(--team) 45%, rgba(255, 255, 255, 0.1));
+  border-left: 4px solid var(--team);
+}
+.zeile[data-du] {
+  box-shadow: inset 0 0 0 1px rgba(255, 233, 168, 0.55);
+}
+.zeile[data-tot] .kacheln {
+  opacity: 0.6;
+}
+.zeile > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: 13px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.zeile > header > span:not(.stufe) {
+  cursor: help;
+  white-space: nowrap;
+}
+.name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 900;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.name i {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-style: normal;
+  font-size: 10.5px;
+  font-weight: 900;
+  color: #1a1206;
+  background: #ffe9a8;
+  vertical-align: 2px;
+}
+.kacheln {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.kachel {
+  --kante: 42px;
+  --farbe: #ffe9a8;
+  position: relative;
+  flex: none;
+  display: block;
+  width: var(--kante);
+  height: var(--kante);
+  border-radius: 10px;
+  line-height: 0;
+  cursor: help;
+}
+.kachel[data-leer] {
+  box-sizing: border-box;
+  border: 2px dashed rgba(255, 255, 255, 0.2);
+}
+.kachel[data-zu] {
+  filter: grayscale(0.7) brightness(0.7);
+}
+.kachel .pips {
+  position: absolute;
+  left: 50%;
+  bottom: -3px;
+  transform: translateX(-50%);
+  padding: 2px 3px;
+  border-radius: 6px;
+  background: rgba(6, 12, 24, 0.85);
+}
+.kachel .pips i {
+  width: 6px;
+  height: 6px;
+}
+.zeilenelemente {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-left: auto;
+}
+.elchip {
+  --farbe: #8fd8ff;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 36px;
+  padding: 0 8px 0 3px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--farbe) 20%, rgba(0, 0, 0, 0.35));
+  border: 1px solid color-mix(in srgb, var(--farbe) 60%, transparent);
+  cursor: help;
+}
+.elchip b {
+  font-size: 15px;
+  font-weight: 900;
+  color: #ffffff;
+}
+
+/* ---- Karte ---- */
+.kartenrahmen {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+.kartenrahmen canvas {
+  display: block;
+  width: min(100%, 206px);
+  height: auto;
+  aspect-ratio: 1 / 2;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+}
+.legende {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: start;
+  gap: 4px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #d5e3f7;
+}
+.legende li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  cursor: help;
+}
+.legende i {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1.5px solid #ffffff;
+}
+.legende i[data-form='eck'] {
+  border-radius: 2px;
+  border-color: #0b1a2a;
+}
+
+/* ---- Schmal: Handy hoch ---- */
+@media (max-width: 699px) {
+  .hilfe {
+    flex-basis: 100%;
+    order: 5;
+    text-align: left;
+  }
+  .kopf h2 {
+    flex: 1 1 auto;
+  }
+  .stand {
+    order: 4;
+    flex-basis: 100%;
+  }
+  .kartenrahmen canvas {
+    width: 180px;
+  }
+  .legende {
+    flex-direction: column;
+    flex-wrap: nowrap;
+  }
+}
+/* ---- Handy quer: wenig Höhe, der Kopf bleibt eine Zeile ---- */
+@media (orientation: landscape) and (max-height: 560px) {
+  .grund {
+    gap: 6px;
+  }
+  .hilfe {
+    display: none;
+  }
+  .kopf h2 {
+    font-size: 17px;
+  }
+  .stand {
+    flex: 1 1 auto;
+  }
+}
+/* Am Handy sind die Ziele zum Antippen größer. */
+@media (pointer: coarse) {
+  .punkt {
+    min-height: 44px;
+  }
+  .legende li {
+    min-height: 32px;
+  }
+}

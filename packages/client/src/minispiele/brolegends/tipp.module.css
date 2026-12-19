@@ -1,0 +1,124 @@
+/* BroLegends: Hinweise beim Draufzeigen und die Marken der Wirkarten (Tipp.tsx). */
+
+/* ---- Marken der Wirkarten: Zeichen in fester Farbe, mit Wort oder ohne ---- */
+.marken {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+  min-width: 0;
+}
+
+.marke {
+  --farbe: #ffe9a8;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  box-sizing: border-box;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 5px;
+  border-radius: 8px;
+  font-style: normal;
+  font-size: 16px;
+  line-height: 1;
+  color: var(--farbe);
+  background: color-mix(in srgb, var(--farbe) 16%, rgba(8, 14, 28, 0.82));
+  border: 1px solid color-mix(in srgb, var(--farbe) 55%, transparent);
+  cursor: help;
+}
+
+.marke[data-wort] {
+  padding: 0 8px 0 6px;
+}
+
+.marke span {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  color: #f4f8ff;
+}
+
+/* ---- Ein Wert als Marke: Zeichen und Zahl ---- */
+.wert {
+  --farbe: #ffe9a8;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  box-sizing: border-box;
+  height: 26px;
+  padding: 0 8px 0 6px;
+  border-radius: 8px;
+  font-size: 15px;
+  line-height: 1;
+  color: var(--farbe);
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  white-space: nowrap;
+  cursor: help;
+}
+
+.wert b {
+  font-size: 13px;
+  font-weight: 800;
+  color: #f4f8ff;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Der Hinweis: liegt fest über allem, fängt keine Zeiger, wird von Tipp.tsx ins Fenster geschoben ---- */
+.tipp {
+  --farbe: #ffe9a8;
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 400;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(330px, calc(100vw - 16px));
+  padding: 10px 12px;
+  display: grid;
+  gap: 6px;
+  border-radius: 12px;
+  background: rgba(9, 16, 30, 0.97);
+  border: 1px solid color-mix(in srgb, var(--farbe) 60%, rgba(255, 255, 255, 0.2));
+  box-shadow:
+    0 10px 28px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(0, 0, 0, 0.4);
+  color: #e8f0fb;
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: left;
+  pointer-events: none;
+}
+
+.tipp > b {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--farbe);
+}
+
+.tipp p {
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.tipp .marke {
+  cursor: default;
+}
+
+/* Am Handy: Die Marke bleibt klein, die Fläche zum Antippen wird größer. */
+.marke,
+.wert {
+  position: relative;
+}
+@media (pointer: coarse) {
+  .marke::after,
+  .wert::after {
+    content: '';
+    position: absolute;
+    inset: -9px -3px;
+  }
+}
