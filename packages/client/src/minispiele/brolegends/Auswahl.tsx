@@ -8,15 +8,18 @@
  * Keine Emojis (docs/BROLEGENDS.md).
  */
 
-import { PLATZ_NAMEN, PLATZ_TASTE, PLATZ_ULT, beschreibe, faehigkeitPer, reichweiteWort, wirkzeitWort } from './kern/faehigkeiten';
-import { ELEMENTE, ELEMENT_REIHE, type Element, STUFEN, angebot, bonusText, elementVon, elementZeichen, taschenElemente, vorschau, zaehle } from './kern/elemente';
+import { useRef, useState } from 'react';
+
+import { PLATZ_NAMEN, PLATZ_TASTE, PLATZ_ULT, beschreibe, faehigkeitPer } from './kern/faehigkeiten';
+import { ELEMENTE, ELEMENT_REIHE, type Element, angebot, bonusText, elementVon, elementZeichen, taschenElemente } from './kern/elemente';
 import type { Held } from './kern/welt';
+import { faehigkeitWirkarten } from './kern/wirkarten';
+import { HOECHSTSTUFE, STEINE_HOECHSTENS, STUFEN_REIHE, elementStand, elementVorschau } from './elementstand';
+import { faehigkeitTipp, faehigkeitWerte } from './karteninfo';
 import { Siegel } from './Siegel';
-import { Zustandsmarke } from './Zustandsmarke';
+import { Tippschicht, Wertmarke, Wirkmarken, tipp } from './Tipp';
 import stil from './auswahl.module.css';
 
-// „ohne Zielen" statt „sofort": Das Wort „sofort" gehört seit der Wirkzeit (18.12.2026) der Zeit bis zur Wirkung.
-const ZIELWORT = { richtung: 'Richtung', einheit: 'Gegner wählen', punkt: 'Ort wählen', sofort: 'ohne Zielen' } as const;
 
 /** Die vier Plätze als kleine Leiste: was schon gewählt ist, und welcher gerade dran ist. */
 function Kitleiste({ kit, platz }: { kit: readonly string[]; platz: number }): React.JSX.Element {
@@ -40,8 +43,9 @@ function Kitleiste({ kit, platz }: { kit: readonly string[]; platz: number }): R
  * Stein neben der Zahl.
  */
 export function Elementzaehler({ kit, tasche = [], klein }: { kit: readonly string[]; tasche?: readonly number[]; klein?: boolean }): React.JSX.Element | null {
-  const z = zaehle(kit, tasche);
+  const z = elementStand({ kit, tasche });
   const steine = taschenElemente(tasche);
+  const erste = STUFEN_REIHE[0] ?? 0;
   const da = ELEMENT_REIHE.filter((e) => z[e] > 0);
   if (da.length === 0) return null;
   return (
@@ -50,11 +54,11 @@ export function Elementzaehler({ kit, tasche = [], klein }: { kit: readonly stri
         <span
           key={e}
           className={stil.zaehlchip}
-          data-aktiv={z[e] >= 2 ? '' : undefined}
+          data-aktiv={z[e] >= erste ? '' : undefined}
           style={{ '--farbe': ELEMENTE[e].farbe } as React.CSSProperties}
-          title={`${ELEMENTE[e].name}: ${z[e]}${steine.includes(e) ? ', eins davon ein Meisterstück' : ''}${z[e] >= 2 ? ` — ${bonusText(e, z[e])}` : ''}`}
+          title={`${ELEMENTE[e].name}: ${z[e]}${steine.includes(e) ? ', eins davon ein Meisterstück' : ''}${z[e] >= erste ? ` — ${bonusText(e, z[e])}` : ''}`}
         >
-          <Siegel gruppe="elemente" name={e} zeichen={elementZeichen(e)} farbe={ELEMENTE[e].farbe} groesse={klein ? 18 : 22} />
+          <Siegel gruppe="elemente" name={e} zeichen={elementZeichen(e)} farbe={ELEMENTE[e].farbe} groesse={klein ? 26 : 32} />
           <b>{z[e]}</b>
           {steine.includes(e) && <i className={stil.stein} aria-label="mit Meisterstück" />}
         </span>
@@ -63,12 +67,12 @@ export function Elementzaehler({ kit, tasche = [], klein }: { kit: readonly stri
   );
 }
 
-/** Vier Pips: wie viele des Elements es nach der Wahl sind; die Stufen 2, 3, 4 sind markiert. */
+/** Ein Pip je möglichem Stein: wie viele des Elements es nach der Wahl sind; die Stufen (`STUFEN`) sind markiert. */
 function Stufenleiste({ e, vorher, nachher }: { e: Element; vorher: number; nachher: number }): React.JSX.Element {
   return (
     <span className={stil.stufen} style={{ '--farbe': ELEMENTE[e].farbe } as React.CSSProperties}>
-      {[1, 2, 3, 4].map((n) => (
-        <i key={n} data-an={n <= vorher ? '' : undefined} data-neu={n > vorher && n <= nachher ? '' : undefined} data-stufe={(STUFEN as readonly number[]).includes(n) ? '' : undefined} />
+      {Array.from({ length: STEINE_HOECHSTENS }, (_, i) => i + 1).map((n) => (
+        <i key={n} data-an={n <= vorher ? '' : undefined} data-neu={n > vorher && n <= nachher ? '' : undefined} data-stufe={STUFEN_REIHE.includes(n) ? '' : undefined} />
       ))}
     </span>
   );
@@ -92,37 +96,44 @@ export function Elementvorschau(): React.JSX.Element {
 /** Die drei Karten des Drafts für einen Platz — im eigenen Blatt (Auswahl) und unten in der Übersicht auf Tab. */
 export function Draftkarten({ held, saat, platz, breit, onWaehle }: Omit<AuswahlProps, 'onSpaeter'>): React.JSX.Element {
   const liste = angebot(saat, held.sitz, platz, held.kit);
+  // Der ganze Satz steht nicht mehr auf der Karte (Tom, 19.12.2026): am Rechner beim Draufzeigen, sonst über „Was macht das?".
+  const [offen, setOffen] = useState<string | null>(null);
+  const erste = STUFEN_REIHE[0] ?? 0;
   return (
     <div className={stil.karten}>
       {liste.map((id, i) => {
         const f = faehigkeitPer(id);
-        const v = vorschau(held.kit, platz, id, held.tasche);
+        const v = elementVorschau(held, platz, id);
         if (!f || !v) return null;
         const el = ELEMENTE[v.element];
-        const text = v.nachher >= 2 ? bonusText(v.element, v.nachher) : `Ab 2 ${el.name}: ${bonusText(v.element, 2)}`;
+        const text = v.nachher >= erste ? bonusText(v.element, v.nachher) : `Ab ${erste} ${el.name}: ${bonusText(v.element, erste)}`;
+        const arten = faehigkeitWirkarten(f);
+        const auf = offen === id;
         return (
-          <button key={id} type="button" className={stil.karte} style={{ '--farbe': el.farbe } as React.CSSProperties} onClick={() => onWaehle(id)} aria-label={`${f.name} wählen, Element ${el.name}`}>
+          <button key={id} type="button" className={stil.karte} style={{ '--farbe': el.farbe } as React.CSSProperties} onClick={() => onWaehle(id)} aria-label={`${f.name} wählen, Element ${el.name}`} data-tipp-maus="" {...tipp(f.name, `${faehigkeitTipp(f, 1)}\n\n${el.name} ${v.vorher} auf ${v.nachher}: ${text}`, { farbe: el.farbe, arten })}>
             <span className={stil.band}>
-              <Siegel gruppe="elemente" name={v.element} zeichen={elementZeichen(v.element)} farbe={el.farbe} groesse={26} form="rund" />
+              <Siegel gruppe="elemente" name={v.element} zeichen={elementZeichen(v.element)} farbe={el.farbe} groesse={breit ? 40 : 36} form="rund" />
               <b>{el.name}</b>
               {breit && <kbd>{i + 1}</kbd>}
             </span>
             <span className={stil.bild}>
-              <Siegel gruppe="faehigkeiten" name={f.id} farbe={el.farbe} groesse={breit ? 96 : 72} lebendig />
+              <Siegel gruppe="faehigkeiten" name={f.id} farbe={el.farbe} groesse={breit ? 120 : 88} lebendig />
             </span>
             <span className={stil.inhalt}>
               <span className={stil.titel}>
                 {f.name}
-                <small>
-                  {PLATZ_NAMEN[platz]} · {ZIELWORT[f.zielart]} · {reichweiteWort(f)} · {wirkzeitWort(f)} · {String(f.abkling[0]).replace('.', ',')} s Abklingzeit
-                </small>
+                <small>{PLATZ_NAMEN[platz]}</small>
               </span>
-              <span className={stil.text}>{beschreibe(f, 1)}</span>
-              {f.setzt.length > 0 && (
-                <span className={stil.marken}>
-                  {f.setzt.map((z) => (
-                    <Zustandsmarke key={z} z={z} />
-                  ))}
+              {/* Auf einen Blick: Zahlen als Marken, Wirkarten als Zeichen mit Wort. */}
+              <span className={stil.marken}>
+                {faehigkeitWerte(f, 1).map((m) => (
+                  <Wertmarke key={m.name} {...m} />
+                ))}
+              </span>
+              <Wirkmarken arten={arten} wort className={stil.marken} />
+              {auf && (
+                <span className={stil.text}>
+                  {beschreibe(f, 1)} {text}.
                 </span>
               )}
               <span className={stil.bonus} data-neu={v.nachher >= 2 && v.nachher > v.vorher ? '' : undefined}>
@@ -132,9 +143,29 @@ export function Draftkarten({ held, saat, platz, breit, onWaehle }: Omit<Auswahl
                   </span>
                   <Stufenleiste e={v.element} vorher={v.vorher} nachher={v.nachher} />
                 </span>
-                <small>{text}</small>
               </span>
-              <span className={stil.waehlen}>Wählen</span>
+              <span className={stil.fusszeile}>
+                {/* Kein Knopf im Knopf: ein Feld mit Knopf-Rolle, das den Satz auf- und zuklappt, ohne zu wählen. */}
+                <span
+                  className={stil.mehr}
+                  role="button"
+                  tabIndex={0}
+                  aria-expanded={auf}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setOffen(auf ? null : id);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key !== 'Enter' && e.key !== ' ') return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setOffen(auf ? null : id);
+                  }}
+                >
+                  {auf ? 'Weniger' : 'Was macht das?'}
+                </span>
+                <span className={stil.waehlen}>Wählen</span>
+              </span>
             </span>
           </button>
         );
@@ -154,13 +185,16 @@ export interface AuswahlProps {
 
 export function Auswahl({ held, saat, platz, breit, onWaehle, onSpaeter }: AuswahlProps): React.JSX.Element {
   const ult = platz === PLATZ_ULT;
+  const blatt = useRef<HTMLDivElement>(null);
   return (
-    <div className={stil.grund} role="dialog" aria-label={`Neue Fähigkeit für ${PLATZ_TASTE[platz]}`}>
+    <div ref={blatt} className={stil.grund} role="dialog" aria-label={`Neue Fähigkeit für ${PLATZ_TASTE[platz]}`}>
       <div className={stil.tafel}>
         <header className={stil.kopf}>
           <div>
             <h2>{ult ? 'Wähle deine Ult' : `Neue Magie auf ${PLATZ_TASTE[platz]}`}</h2>
-            <p>Gleiche Elemente verstärken sich: ab 2 ein Bonus, mit 3 und 4 die starken. Meisterstücke mit Element zählen mit.</p>
+            <p>
+              Gleiche Elemente verstärken sich: ab {STUFEN_REIHE[0]} ein Bonus, bis {HOECHSTSTUFE} immer stärker. Meisterstücke mit Element zählen mit.
+            </p>
           </div>
           <Kitleiste kit={held.kit} platz={platz} />
         </header>
@@ -173,6 +207,7 @@ export function Auswahl({ held, saat, platz, breit, onWaehle, onSpaeter }: Auswa
           </button>
         </footer>
       </div>
+      <Tippschicht wurzel={blatt} />
     </div>
   );
 }

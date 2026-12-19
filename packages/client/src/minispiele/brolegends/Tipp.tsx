@@ -108,8 +108,11 @@ export function Tippschicht({ wurzel }: { wurzel: React.RefObject<HTMLElement | 
       setStand((alt) => (alt && !lies(el, e.relatedTarget, false) ? null : alt));
     };
     // Antippen (und Klick): zeigt den Hinweis fest; dasselbe noch einmal oder daneben schließt ihn.
+    // Ausnahme `data-tipp-maus`: Eine Karte, die beim Antippen schon etwas tut (im Händler: die Einzelansicht
+    // füllen), zeigt ihren Hinweis nur beim Draufzeigen.
     const klick = (e: MouseEvent): void => {
-      const neu = lies(el, e.target, true);
+      const gelesen = lies(el, e.target, true);
+      const neu = gelesen && !gelesen.quelle.closest('[data-tipp-maus]') ? gelesen : null;
       setStand((alt) => (neu ? (alt?.fest && alt.quelle === neu.quelle ? null : neu) : null));
     };
     const zu = (): void => setStand(null);
