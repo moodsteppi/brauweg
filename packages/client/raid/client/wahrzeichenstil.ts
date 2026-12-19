@@ -404,7 +404,9 @@ export const WAHRZEICHEN_STIL = /* glsl */ `
         if (sv > 0.28 && sv < f0 - 0.1 && abs(fu - dx) < 0.075 * (1.0 + fw / max(f0, 0.5))) farbe = holz;
         if (riegel) farbe = holz;
         // schlichte Felder: eine Schräge vom Fuß zum Kopf (Foto: lange Streben zwischen den Fenstergruppen)
-        if (!deko && st > 0.5 && sv > f0 && sv < f1) {
+        // 19.12. Abend (runde26/junkern_v24_paar.jpg): nur im 2. OG – im 1. OG sind die geschlossenen Felder im Foto glatte weiße Tafeln,
+        // die zwei gegenläufigen Schrägen bildeten dort große X-Kreuze
+        if (!deko && st > 1.5 && sv > f0 && sv < f1) {
           float t = (sv - f0) / (f1 - f0), dx = pf + (m4 < 0.5 ? t : 1.0 - t) * (fw - 2.0 * pf);
           if (abs(fu - dx) < 0.08 * (1.0 + fw / max(f1 - f0, 0.5))) farbe = holz;
         }

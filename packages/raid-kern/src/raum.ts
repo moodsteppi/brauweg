@@ -18,7 +18,9 @@ import type { Wegenetz } from './wegnetz.js';
 import { Horde, type Beute } from './zombies.js';
 import { SPIELGEBIET } from './welt.js';
 import { AUSGAENGE, AUSZIEHEN, PHASEN, Runde, SEUCHE_SCHADEN, ZELLEN_X, type Ausgang, zelleVon, zellenMitte } from './runde.js';
-import { RUCKSACK, rucksackWert } from './kampf.js';
+import { RUCKSACK, rucksackWert, rechteckEintritt } from './kampf.js';
+/** Trefferrechteck der Autos (halbe Maße): Achskreise ±1,3 m mit Radius 0,9 → 4,4 × 1,8 m */
+const AUTO_LANG = FZ.ACHSE + FZ.RADIUS, AUTO_BREIT = FZ.RADIUS;
 import { MAX_STUFE } from './seltenheit.js';
 
 export interface Teilnehmer extends Steckbrief {
@@ -30,6 +32,8 @@ export interface Teilnehmer extends Steckbrief {
   /** Bot: aktueller und vorheriger Wegknoten */
   ziel?: number; vorher?: number; pause?: number; merk?: { x: number; y: number; haenger: number };
   /** Bot durchsucht ein Haus: Punkte der Reihe nach, zuletzt wieder hinaus */
+  /** 19.12. Abend: Bot holt sich eine bewachte Truhe – Ziel-Kiste, Hängerprüfung, ausgelassene Kisten */
+  wache?: { id: number; mx: number; my: number; haenger: number; seit: number; knoten: number[]; i: number }; wacheAus?: Set<number>;
   besuch?: { punkte: { x: number; y: number; nehmen: boolean }[]; i: number; zeit: number; mx: number; my: number; haenger: number; haus: number; raus?: boolean };
   /** Bot unterwegs zum eigenen Versteck */
   heim?: { zweck: 'lagern' | 'nacht' | 'holen'; knoten: number[]; i: number; innen: number; zeit: number };
@@ -874,6 +878,56 @@ export class Raum {
     return true;
   }
 
+  /** 19.12. Abend (Messung mess_runde_riese: Bots nahmen in 8 min 1 von 29 Wächter-Truhen): bewaffnete Bots (Fernwaffe + Munition,
+   *  mindestens 60 Leben) laufen eine geschlossene bewachte Truhe in bis zu 90 m Luftlinie direkt an – den Koloss davor übernimmt
+   *  botKaempfen, die Kiste öffnet das Beutegreifen im Vorbeigehen. Hängt der Bot 3 s fest oder dauert es über 60 s, lässt er die Kiste aus. */
+  private botWache(t: Teilnehmer): boolean {
+    const bereit = !!t.inv.fern && t.leben >= 60 && (t.inv.magazin > 0 || t.inv.muni[DINGE[t.inv.fern].waffe!.muni as 'muni_p'] > 15);
+    // ohne Fernwaffe (19.12. Abend, Messung: nach 6 min nur 3 von 24 Bots mit Fernwaffe): freie Waffenkiste (Sorte 1, draußen, unbewacht)
+    // in bis zu 80 m anlaufen; mit Fernwaffe wie bisher die bewachten Truhen. Ein laufender Weg zu einer Waffenkiste endet, sobald er eine hat.
+    const waffeSuchen = !t.inv.fern && !Raum.ohneWaffensuche;
+    if (!bereit && !waffeSuchen) { t.wache = undefined; return false; }
+    if (t.wache && waffeSuchen !== !this.bewacht.has(t.wache.id)) t.wache = undefined;
+    if (!t.wache && this.tick % TAKT === t.id % TAKT) {
+      let best: Ding | undefined, bd = waffeSuchen ? 80 : 160;
+      if (waffeSuchen) {
+        // Liste der freien Waffenkisten draußen, alle 5 s neu (vorher je Bot und Sekunde über alle ~7.000 Dinge: +0,09 ms je Takt)
+        if (!this.waffenKisten || this.tick >= this.waffenKistenAb) {
+          this.waffenKistenAb = this.tick + TAKT * 5;
+          this.waffenKisten = [...this.dinge.values()].filter((k) => k.art === 'kiste' && kisteSorte(k.n) === 1 && !kisteKlein(k.n) && !this.bewacht.has(k.id));
+        }
+        for (const k of this.waffenKisten) {
+          if (k.art !== 'kiste' || !this.dinge.has(k.id) || t.wacheAus?.has(k.id)) continue;
+          if (Math.abs(k.x - t.k.x) > bd || Math.abs(k.y - t.k.y) > bd) continue;
+          const d = Math.hypot(k.x - t.k.x, k.y - t.k.y); if (d < bd) { bd = d; best = k; }
+        }
+      } else for (const id of this.bewacht) {
+        const k = this.dinge.get(id); if (!k || k.art !== 'kiste' || t.wacheAus?.has(id)) continue;
+        const d = Math.hypot(k.x - t.k.x, k.y - t.k.y); if (d < bd) { bd = d; best = k; }
+      }
+      // über das Wegenetz bis zum Knoten nächst der Truhe, das letzte Stück geradeaus (Truhen stehen draußen, Platz davor frei)
+      const knoten = best ? this.wege.route(this.wege.naechster(t.k.x, t.k.y), this.wege.naechster(best.x, best.y)) : null;
+      if (best && knoten) { t.wache = { id: best.id, mx: t.k.x, my: t.k.y, haenger: 0, seit: 0, knoten, i: 0 }; Raum.zaehler.wegeStart++; }
+      else if (best) (t.wacheAus ??= new Set()).add(best.id);
+    }
+    const w = t.wache; if (!w) return false;
+    const k = this.dinge.get(w.id);
+    if (!k || k.art !== 'kiste') { t.wache = undefined; return false; } // geöffnet (von wem auch immer)
+    w.seit += 1 / TAKT;
+    if (this.tick % TAKT === t.id % TAKT) {
+      if (Math.hypot(t.k.x - w.mx, t.k.y - w.my) < 1.2) w.haenger++; else w.haenger = 0;
+      w.mx = t.k.x; w.my = t.k.y;
+    }
+    if (w.haenger >= 4 || w.seit > 120) { Raum.zaehler[w.haenger >= 4 ? 'wegeHaenger' : 'wegeZeit']++; (t.wacheAus ??= new Set()).add(w.id); t.wache = undefined; t.ziel = this.wege.naechster(t.k.x, t.k.y); t.vorher = -1; return false; }
+    if (w.i < w.knoten.length) {
+      const n = w.knoten[w.i];
+      if (this.lenken(t, this.wege.x[n], this.wege.y[n], 1, 2)) w.i++;
+      return true;
+    }
+    if (this.lenken(t, k.x, k.y, 0.9, 1.6)) { const ding = this.naechstesDingBei(k.x, k.y, k.z, 1.0); if (ding) this.nehmen(t, ding); }
+    return true;
+  }
+
   /** Bot fährt einen Punkt an; true = angekommen */
   private lenken(t: Teilnehmer, zx: number, zy: number, tempo: number, nah: number): boolean {
     if (Math.hypot(zx - t.k.x, zy - t.k.y) < nah) return true;
@@ -968,6 +1022,7 @@ export class Raum {
     if (this.botHeim(t)) return;
     if (this.botRunde(t)) return;
     if (this.botBesuch(t)) return;
+    if (this.botWache(t)) return;
     if (t.pause && t.pause > 0) { t.pause -= 1 / TAKT; t.absicht = { ...RUHE, blick: t.k.blick }; return; }
     if (t.ziel === undefined || t.ziel < 0) { t.ziel = this.wege.naechster(t.k.x, t.k.y); t.vorher = -1; }
     if (t.ziel < 0) return;
@@ -1076,6 +1131,10 @@ export class Raum {
     return true;
   }
 
+  /** nur für Messungen: Zähler der Bot-Truhenwege */
+  static ohneWaffensuche = false;
+  private waffenKisten: Ding[] | null = null; private waffenKistenAb = 0;
+  static zaehler = { wegeStart: 0, wegeHaenger: 0, wegeZeit: 0, nichtBereit: 0 };
   /** nur für Messungen (mess_bot_riese): Ausweichen abschalten */
   static ohneAusweichen = false;
   /** Fernwaffe ab Selten mit Munition – genug, um sich an den Riesen zu wagen */
@@ -1104,14 +1163,14 @@ export class Raum {
     return { seq: 0, vor: Math.cos(dw), seit: Math.sin(dw), rennen: !feuer, springen: false, blick: blick + (this.zufall() - 0.5) * 0.08, zielen: feuer, schuss: feuer, ...(feuer ? { zielS: 0, zielA: 1.5 } : {}) } as Eingabe;
   }
 
-  /** 19.12. Abend: steht ein Auto (Ersatzkreis 1,2 m) zwischen zwei Punkten? Autos fangen Kugeln ab, die Wand-Sichtlinie kennt sie nicht */
+  /** 19.12. Abend: steht ein Auto zwischen zwei Punkten? Autos fangen Kugeln ab, die Wand-Sichtlinie kennt sie nicht.
+   *  Rechteck wie beim Treffer (vorher Ersatzkreis 1,2 m) */
   private autoImWeg(x0: number, y0: number, x1: number, y1: number) {
-    const dx = x1 - x0, dy = y1 - y0, l2 = dx * dx + dy * dy || 1;
+    const dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy) || 1;
     for (const f of this.fuhrpark) {
-      if (Math.abs(f.x - x0) > 20 || Math.abs(f.y - y0) > 20) continue;
-      const u = Math.max(0, Math.min(1, ((f.x - x0) * dx + (f.y - y0) * dy) / l2));
-      if (u <= 0.02 || u >= 0.98) continue;
-      if (Math.hypot(x0 + dx * u - f.x, y0 + dy * u - f.y) < 1.2) return true;
+      if (f.wrack || Math.abs(f.x - x0) > 20 || Math.abs(f.y - y0) > 20) continue;
+      const e = rechteckEintritt({ art: 'a', id: f.id, x: f.x, y: f.y, z: f.z, kurs: f.kurs, lang: AUTO_LANG, breit: AUTO_BREIT }, x0, y0, dx / l, dy / l);
+      if (e > 0.2 && e < l - 0.2) return true;
     }
     return false;
   }
@@ -1169,10 +1228,11 @@ export class Raum {
       if (Math.abs(o.k.x - t.k.x) > weite || Math.abs(o.k.y - t.k.y) > weite) continue;
       aus.push({ art: 's', id: o.id, x: o.k.x, y: o.k.y, z: o.k.z, team: o.team });
     }
-    // Autos (nicht das, in dem der Schütze sitzt; Wracks nicht): Zylinder 1,2 m um die Wagenmitte
+    // Autos (nicht das, in dem der Schütze sitzt; Wracks nicht): Rechteck 4,4 × 1,8 m längs der Fahrtrichtung (19.12. Abend; vorher
+    // Zylinder 1,2 m – Schüsse auf Bug/Heck gingen durch, seitlich neben der Mitte blieben sie hängen)
     for (const f of this.fuhrpark) {
       if (f.wrack || f.id === t.k.fz || Math.abs(f.x - t.k.x) > weite || Math.abs(f.y - t.k.y) > weite) continue;
-      aus.push({ art: 'a', id: f.id, x: f.x, y: f.y, z: f.z, r: 1.2, h: 0.8 });
+      aus.push({ art: 'a', id: f.id, x: f.x, y: f.y, z: f.z, r: 1.2, h: 0.8, kurs: f.kurs, lang: AUTO_LANG, breit: AUTO_BREIT });
     }
     return aus;
   }
