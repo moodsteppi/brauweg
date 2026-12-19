@@ -110,7 +110,9 @@ function botNutze(w: Welt, h: Held, feindD: number, anteil: number): void {
               ? feindD < AKTIV.frost.radius - 1
               : a.art === 'fels'
                 ? anteil < 0.6 && feindD < 7
-                : false;
+                : a.art === 'brut'
+                  ? feindD < 8
+                  : false;
     if (passt) nutze(w, h, nr);
   });
 }
@@ -462,6 +464,15 @@ function werfe(w: Welt, h: Held, ziel: Einheit, nurKlein: boolean, flucht = fals
       case 'schattenschritt':
         // Hinein in den Kampf, um aus dem Schatten zuzuschlagen — oder hinaus, wenn das Leben knapp wird.
         if (((istHeld(ziel) && d < 9) || h.hp < h.maxHp * 0.35) && wirke(w, h, platz, { x: h.x, z: h.z, id: -1 })) return true;
+        continue;
+      case 'irrlichter':
+      case 'moewen':
+        // Möwen und Irrlichter lohnen sich, wenn ein Pinguin gleich in ihre Reichweite kommt.
+        if (istHeld(ziel) && d < 8 && wirke(w, h, platz, { x: h.x, z: h.z, id: -1 })) return true;
+        continue;
+      case 'schneemann':
+        // Zwischen sich und den Gegner, etwas näher bei sich: Wer herankommt, läuft durch die Schneebälle.
+        if (istHeld(ziel) && d < 11 && wirke(w, h, platz, { x: h.x + (ziel.x - h.x) * 0.35, z: h.z + (ziel.z - h.z) * 0.35, id: -1 })) return true;
         continue;
       case 'steinhaut':
         // Vor dem Schlagabtausch aufsetzen, wenn der Gegner etwas zu werfen hat.

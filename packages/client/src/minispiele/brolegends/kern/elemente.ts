@@ -54,12 +54,12 @@ export const elementZeichen = (e: Element): string => `el-${e}`;
  * Wirbelsturm (Toms Strudel, der alles auf einen Fleck zieht).
  */
 export const VORRAT: Record<Element, readonly [readonly string[], readonly string[], readonly string[], readonly string[]]> = {
-  eis: [['schneeball'], ['frostschock', 'maulsperre'], ['eisloch', 'eiswand'], ['lawine', 'wirbel']],
-  feuer: [['feuerball'], ['feuerfeld', 'entzuenden'], ['flammensprung'], ['meteor']],
+  eis: [['schneeball'], ['frostschock', 'maulsperre'], ['eisloch', 'eiswand', 'schneemann'], ['lawine', 'wirbel']],
+  feuer: [['feuerball'], ['feuerfeld', 'entzuenden', 'irrlichter'], ['flammensprung'], ['meteor']],
   blitz: [['zap'], ['blitz'], ['blitzsprung'], ['donnerspeer', 'wirbelsturm']],
-  tier: [['kopfnuss', 'halsschwung'], ['flossenhieb'], ['rutscher', 'galopp'], ['stampfer', 'kaiser']],
-  erde: [['felsspalt', 'haken'], ['wurzelgriff'], ['steinhaut', 'bambussnack'], ['treibsand']],
-  dunkel: [['seelenstrahl'], ['fluch'], ['schattenschritt'], ['seelenernte']],
+  tier: [['kopfnuss', 'halsschwung'], ['flossenhieb', 'moewen'], ['rutscher', 'galopp'], ['stampfer', 'kaiser']],
+  erde: [['felsspalt', 'haken'], ['wurzelgriff', 'wurzelbrut'], ['steinhaut', 'bambussnack'], ['treibsand']],
+  dunkel: [['seelenstrahl', 'fledermaeuse'], ['fluch'], ['schattenschritt'], ['seelenernte']],
 };
 
 /** Alle Fähigkeiten eines Elements, Platz für Platz hintereinander. */

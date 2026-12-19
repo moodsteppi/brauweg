@@ -45,6 +45,7 @@ import stil from '../../minispiele/brolegends/brolegends.module.css';
 import { gegenstandNr } from '../../minispiele/brolegends/kern/laden';
 import { rechneSicht } from '../../minispiele/brolegends/kern/blick';
 import { AUTOANGRIFFE, autoNr, autoPer } from '../../minispiele/brolegends/kern/autoangriff';
+import { istBegleiterTyp } from '../../minispiele/brolegends/kern/begleiter';
 import { type Element, VORRAT } from '../../minispiele/brolegends/kern/elemente';
 import { PLATZ_ULT, faehigkeitPer } from '../../minispiele/brolegends/kern/faehigkeiten';
 import { laneX } from '../../minispiele/brolegends/kern/karte';
@@ -96,6 +97,23 @@ if (fall === 'draft' || fall === 'ult') {
   b.angriffUhr = 9999;
   h.eingabe.zielId = fall === 'auto' ? b.id : 0;
   h.muenzen = 0;
+} else if (fall === 'begleiter') {
+  // Begleiter im Kampf: `was=wurzelbrut` (Vorgabe), `moewen` oder `schneemann` — der Gegner steht in der Nähe.
+  const b = w.helden[1]!;
+  for (const t of w.tuerme) t.tot = true;
+  const was = suche.get('was') ?? 'wurzelbrut';
+  h.x = 0;
+  h.z = -6;
+  b.x = 2.4;
+  b.z = -2.2;
+  b.hp = b.maxHp = 9000;
+  b.angriffUhr = 9999;
+  h.angriffUhr = 9999;
+  h.muenzen = 0;
+  const kit = [...h.kit];
+  kit[was === 'schneemann' ? 2 : 1] = was;
+  h.kit = kit;
+  h.rang[was === 'schneemann' ? 2 : 1] = 1;
 } else if (fall === 'haendler') {
   h.kit = ['schneeball', 'frostschock', 'eisloch', 'meteor'];
   h.rang = [3, 2, 1, 1];
@@ -271,6 +289,17 @@ function Spiel(): React.JSX.Element {
               bots.forEach((b, i) => botSchritt(w, w.helden[i]!, b, dt));
               schritt(w, dt);
             }
+          : fall === 'begleiter'
+            ? (dt: number) => {
+                // Sind keine Begleiter mehr da, wird neu gewirkt — so ist immer etwas zu sehen.
+                const platz = h.kit[2] === 'schneemann' ? 2 : 1;
+                const b = w.helden[1]!;
+                if (!w.vasallen.some((v) => istBegleiterTyp(v.typ)) && h.wirkPlatz < 0) {
+                  h.abkling[platz] = 0;
+                  wirke(w, h, platz, h.kit[platz] === 'schneemann' ? { x: h.x - 1.5, z: h.z + 1.5, id: -1 } : { x: b.x, z: b.z, id: -1 });
+                }
+                schritt(w, dt);
+              }
           : fall === 'auto' || fall === 'null'
             ? (dt: number) => {
                 // `auto`: Der Pinguin greift ohne Pause an, damit immer ein Geschoss in der Luft ist.
@@ -337,10 +366,10 @@ function Kartenblick(): React.JSX.Element {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    {fall === 'spiel' || fall === 'lauf' || fall === 'blick' || fall === 'wirkt' || fall === 'startwahl' || fall === 'auto' || fall === 'null' ? <Spiel /> : null}
+    {fall === 'spiel' || fall === 'lauf' || fall === 'blick' || fall === 'wirkt' || fall === 'startwahl' || fall === 'auto' || fall === 'null' || fall === 'begleiter' ? <Spiel /> : null}
     {fall === 'karte' || fall === 'turm' ? <Kartenblick /> : null}
     {fall === 'start' ? <BroLegends onBack={nichts} /> : null}
-    <div hidden={fall === 'spiel' || fall === 'lauf' || fall === 'blick' || fall === 'wirkt' || fall === 'startwahl' || fall === 'auto' || fall === 'null' || fall === 'karte' || fall === 'turm' || fall === 'start'} className={stil.spiel} data-rechner={breit ? '' : undefined} style={{ background: 'radial-gradient(circle at 50% 35%, #3b7fae, #16324f 70%, #0b1a2b)' }}>
+    <div hidden={fall === 'spiel' || fall === 'lauf' || fall === 'blick' || fall === 'wirkt' || fall === 'startwahl' || fall === 'auto' || fall === 'null' || fall === 'begleiter' || fall === 'karte' || fall === 'turm' || fall === 'start'} className={stil.spiel} data-rechner={breit ? '' : undefined} style={{ background: 'radial-gradient(circle at 50% 35%, #3b7fae, #16324f 70%, #0b1a2b)' }}>
       {(fall === 'draft' || fall === 'ult') && <Auswahl held={h} saat={w.saat} platz={fall === 'ult' ? 3 : 2} breit={breit} onWaehle={nichts} onSpaeter={nichts} />}
       {(fall === 'haendler' || fall === 'ring') && <Haendler held={h} offen breit={breit} onKaufe={nichts} onVerkaufe={nichts} onPosten={nichts} onZu={nichts} />}
       {fall === 'laden' && <Ladebild geladen={false} zeile="Gegen Bot" />}

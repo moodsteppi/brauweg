@@ -6,7 +6,7 @@ import { FAEHIGKEITEN, PLATZ_ULT, RANG_MAX, ULT_AB, wirkzeitWort } from './faehi
 import { AKTIV, GEGENSTAENDE, LOHN, MEISTER_MAX, PASSIV, TASCHE, VERKAUF_ANTEIL, durchlass, gegenstandNr, kaufPlan, meisterPlaetze } from './laden';
 import { BUESCHE, HINDERNISSE, LAGER, TUERME, WEG, laneX, wegVon } from './karte';
 import { rechneSicht } from './blick';
-import { type Held, type Welt, BOT_ERTRAG, E, startOrt, EILE_FAKTOR, RUTSCH_DAUER, SCHWACH_FAKTOR, heldId, teamKills, WUND_FAKTOR, PINGUIN, abklingFaktor, abklingFuer, angreifbar, einheit, erzeugeWelt as erzeugeWeltEcht, heldMagieresistenz, heldMaxHp, heldReichweite, heldRuestung, heldSchaden, heldTakt, heldTempo, heldWerte, kaufe, ladenOffen, lerne, nutze, schade, schritt, spuleWirkzeit, verkaufe, waehle, wirkStand, wirke as wirkeEcht, wurfBereit, zustaende, WIRK } from './welt';
+import { type Held, type Wellentyp, type Welt, BOT_ERTRAG, E, startOrt, EILE_FAKTOR, RUTSCH_DAUER, SCHWACH_FAKTOR, heldId, teamKills, WUND_FAKTOR, PINGUIN, abklingFaktor, abklingFuer, angreifbar, einheit, erzeugeWelt as erzeugeWeltEcht, heldMagieresistenz, heldMaxHp, heldReichweite, heldRuestung, heldSchaden, heldTakt, heldTempo, heldWerte, kaufe, ladenOffen, lerne, nutze, schade, schritt, spuleWirkzeit, verkaufe, waehle, wirkStand, wirke as wirkeEcht, wurfBereit, zustaende, WIRK } from './welt';
 
 /**
  * Der Stand, mit dem diese Proben geschrieben sind: ohne Startwahl, auf Stufe 1 mit einem Punkt und noch ohne
@@ -680,12 +680,12 @@ describe('BroLegends: Laden', () => {
     const vorher = a.muenzen;
     schade(w, v, 99999, a.id);
     // Die Münzen von selbst kommen in Bruchteilen: Der Kontostand ist keine glatte Zahl.
-    expect(a.muenzen - vorher).toBeCloseTo(LOHN[v.typ], 5);
+    expect(a.muenzen - vorher).toBeCloseTo(LOHN[v.typ as Wellentyp], 5);
     const robbe = w.monster.find((m) => m.typ === 'robbe')!;
     schade(w, robbe, 99999, a.id);
-    expect(a.muenzen - vorher).toBeCloseTo(LOHN[v.typ] + LOHN.robbe, 5);
+    expect(a.muenzen - vorher).toBeCloseTo(LOHN[v.typ as Wellentyp] + LOHN.robbe, 5);
     schade(w, b, 99999, a.id);
-    expect(a.muenzen - vorher).toBeCloseTo(LOHN[v.typ] + LOHN.robbe + LOHN.kill, 5);
+    expect(a.muenzen - vorher).toBeCloseTo(LOHN[v.typ as Wellentyp] + LOHN.robbe + LOHN.kill, 5);
   });
 
   it('zählt für die Übersicht: Vasallen, leer geräumte Lager, Drachen und verdiente Münzen ohne den Sold', () => {
@@ -699,7 +699,7 @@ describe('BroLegends: Laden', () => {
     a.z = v.z - 2;
     schade(w, v, 99999, a.id);
     expect(a.vasallen).toBe(1);
-    expect(a.verdient).toBeCloseTo(LOHN[v.typ], 5);
+    expect(a.verdient).toBeCloseTo(LOHN[v.typ as Wellentyp], 5);
     // Ein Lager zählt erst, wenn alle seine Monster liegen.
     const robbe = w.monster.find((m) => m.typ === 'robbe')!;
     const lager = w.monster.filter((m) => m.lager === robbe.lager);
@@ -1559,8 +1559,10 @@ describe('BroLegends: neunte Runde — Meisterstücke zum Auslösen, Ring der Ma
     expect(ring.element).toBe('dunkel');
     expect(ring.aktiv?.art).toBe('unsichtbar');
     expect(ring.passiv?.art).toBe('last');
-    // Hinten angehängt: Die Nummern der anderen bleiben, damit der Funk sie gleich versteht.
-    expect(gegenstandNr('ring')).toBe(GEGENSTAENDE.length - 1);
+    // Hinten angehängt: Die Nummern der anderen bleiben, damit der Funk sie gleich versteht. Seit dem 19.12.2026
+    // steht dahinter nur noch das Krabbennest, ebenfalls angehängt.
+    expect(gegenstandNr('ring')).toBe(GEGENSTAENDE.length - 2);
+    expect(gegenstandNr('krabbennest')).toBe(GEGENSTAENDE.length - 1);
   });
 
   it('Wildherz heilt 30 % der fehlenden Leben und macht schneller; danach wartet es', () => {

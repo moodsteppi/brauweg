@@ -15,6 +15,7 @@
  */
 
 import { type Faehigkeit, PLAETZE, PLATZ_ULT, RANG_MAX, type Zustand, ZUSTAND_REIHE, faehigkeit, faehigkeitNr, faehigkeitPer, rangAb } from './faehigkeiten';
+import { ANZAHL, BEGLEITER, type BegleiterArt, type Hilfen, RANG_FAKTOR, SCHLUEPFEN, begleiterSchritt, istBegleiterTyp, urheber } from './begleiter';
 import { rechneSicht, sieht } from './blick';
 import { AUTO, AUTO_GESCHOSSE, type AutoGeschoss, autoNr, autoVon } from './autoangriff';
 import { BONUS, ELEMENT_REIHE, type Element, type Elementtraeger, angebot, elementWerte, hungerSchwelle, zaehleHeld } from './elemente';
@@ -55,8 +56,12 @@ export const VASALL = {
   nah: { hp: 300, schaden: 14, reichweite: 1.8, takt: 1.0, tempo: 3.6, radius: 0.55, xp: 22 },
   fern: { hp: 190, schaden: 22, reichweite: 6, takt: 1.3, tempo: 3.6, radius: 0.5, xp: 18 },
   belagerer: { hp: 520, schaden: 40, reichweite: 7.5, takt: 1.8, tempo: 3.2, radius: 0.8, xp: 45 },
+  // Begleiter stehen in derselben Liste wie die Vasallen der Wellen (kern/begleiter.ts).
+  ...BEGLEITER,
 } as const;
 export type VasallTyp = keyof typeof VASALL;
+/** Die Vasallen der Wellen — ohne die Begleiter. */
+export type Wellentyp = Exclude<VasallTyp, BegleiterArt>;
 const TURM = { hp: [1600, 1800], schaden: 85, reichweite: 8.5, takt: 1.0, radius: 1.6 } as const;
 const NEXUS_HP = 2000;
 const NEXUS_RADIUS = 2.8;
@@ -306,6 +311,17 @@ export interface Vasall extends Einheit {
   /** Nächster Wegpunkt. */
   weg: number;
   denkUhr: number;
+  /** Nur Begleiter (kern/begleiter.ts): der Pinguin, dem er gehört. */
+  herr?: number;
+  /** Nur Begleiter: so lange lebt er noch. */
+  rest?: number;
+  /** Nur Begleiter: Schaden je Treffer (nach dem Rang der Fähigkeit). */
+  kraft?: number;
+  /** Nur Begleiter: Winkel auf der Kreisbahn (Möwe), Zeit, bis er aus dem Boden ist (Krabbe), oder Weg hinaus (Schwarm). */
+  phase?: number;
+  /** Nur der Fledermausschwarm: wen er auf diesem Weg schon gebissen hat, und wie viel Schaden er heimbringt. */
+  gebissen?: number[];
+  beute?: number;
 }
 
 export interface Turm extends Einheit {
@@ -327,7 +343,7 @@ export interface Monster extends Einheit {
 /** `harpune` ist der Donnerspeer (der Name blieb, weil der Funk die Arten nach ihrer Stelle zählt), `feuer` der Feuerball. */
 /** `frost`: der Frostbolzen der Eistürme (seit 14.12.2026; vorher schossen sie die Kugel der Belagerer). */
 /** Seit dem 19.12.2026 dazu: die Geschosse der Auto-Angriffe (kern/autoangriff.ts) und `kette`, der überspringende Funke des Funkenschlags. */
-export type GeschossArt = 'ball' | 'pfeil' | 'kugel' | 'zapfen' | 'fisch' | 'lawine' | 'schnee' | 'harpune' | 'haken' | 'feuer' | 'frost' | AutoGeschoss | 'kette';
+export type GeschossArt = 'ball' | 'pfeil' | 'kugel' | 'zapfen' | 'fisch' | 'lawine' | 'schnee' | 'harpune' | 'haken' | 'feuer' | 'frost' | AutoGeschoss | 'kette' | 'schneewurf';
 
 export interface Geschoss {
   id: number;
@@ -454,7 +470,7 @@ export const E = {
 } as const;
 
 /** Die auslösbaren Wirkungen der Meisterstücke in fester Reihenfolge — so reisen sie in `E.nutze` durch den Funk. */
-export const AKTIV_REIHE: readonly Aktiv[] = ['engel', 'heilung', 'unsichtbar', 'beben', 'frost', 'fels', 'sprung'];
+export const AKTIV_REIHE: readonly Aktiv[] = ['engel', 'heilung', 'unsichtbar', 'beben', 'frost', 'fels', 'sprung', 'brut'];
 
 export interface Ereignis {
   nr: number;
@@ -914,6 +930,13 @@ export function nutze(w: Welt, h: Held, nr: number): boolean {
     case 'fels':
       h.steinform = AKTIV.fels.dauer;
       break;
+    case 'brut':
+      // Krabbennest: zwei Holzkrabben links und rechts vor dem Pinguin, so stark wie die der Wurzelbrut auf Rang 3.
+      for (let n = 0; n < ANZAHL.krabbennest; n += 1) {
+        const wi = h.rich + (n === 0 ? -0.9 : 0.9);
+        rufeBegleiter(w, h, 'krabbe', h.x + Math.sin(wi) * 1.5, h.z + Math.cos(wi) * 1.5, 3, n);
+      }
+      break;
     case 'sprung': {
       if (h.wurzel > 0) return false;
       const ort = sprungOrt(w, h, AKTIV.sprung.weite, { x: h.x + Math.sin(h.rich) * AKTIV.sprung.weite, z: h.z + Math.cos(h.rich) * AKTIV.sprung.weite });
@@ -1029,7 +1052,9 @@ function teamVon(w: Welt, quelle: number): 0 | 1 | 2 {
   return einheit(w, quelle)?.team ?? 2;
 }
 
-function stirb(w: Welt, e: Einheit, quelle: number): void {
+function stirb(w: Welt, e: Einheit, quelle0: number): void {
+  // Was ein Begleiter erschlägt, hat sein Pinguin erschlagen.
+  const quelle = urheber(w, quelle0);
   e.tot = true;
   e.hp = 0;
   e.brand = 0;
@@ -1050,6 +1075,15 @@ function stirb(w: Welt, e: Einheit, quelle: number): void {
   }
   if (istVasall(e)) {
     melde(w, E.vasallTod, e.x, e.z, e.team, quelle);
+    if (istBegleiterTyp(e.typ)) {
+      // Ein Begleiter gibt nur dem etwas, der ihn erschlägt — und wenig.
+      const q = einheit(w, quelle);
+      if (q && istHeld(q) && q.team !== e.team) {
+        gibXp(w, q, BEGLEITER[e.typ].xp);
+        lohne(q, BEGLEITER[e.typ].lohn);
+      }
+      return;
+    }
     const nahe = w.helden.filter((h) => h.team !== e.team && !h.tot && abstand(h.x, h.z, e.x, e.z) <= XP_UMKREIS);
     // Stehen zwei dabei, teilen sie: jeder 65 % — zusammen mehr als allein, aber nicht das Doppelte.
     const teil = nahe.length > 1 ? 0.65 : 1;
@@ -1057,7 +1091,7 @@ function stirb(w: Welt, e: Einheit, quelle: number): void {
       // Der letzte Schlag lohnt sich, wie beim Vorbild: 40 % obendrauf.
       gibXp(w, gegner, VASALL[e.typ].xp * teil * (quelle === gegner.id ? 1.4 : 1));
       // Münzen ebenso: Dabeistehen bringt gut die Hälfte, der letzte Schlag alles.
-      lohne(gegner, LOHN[e.typ] * teil * (quelle === gegner.id ? 1 : 0.6));
+      lohne(gegner, LOHN[e.typ as Wellentyp] * teil * (quelle === gegner.id ? 1 : 0.6));
       if (quelle === gegner.id) gegner.vasallen += 1;
     }
     return;
@@ -1598,6 +1632,8 @@ function geschossSchritt(w: Welt, dt: number): void {
         // kommen von Vasallen und Türmen, die Kette ist der übergesprungene Funke.
         if (AUTO_GESCHOSSE.includes(g.art)) grundTreffer(w, g.quelle, z, g.schaden);
         else schade(w, z, g.schaden, g.quelle);
+        // Der Schneeball des Schneemanns macht langsam.
+        if (g.art === 'schneewurf' && !z.tot) z.langsam = Math.max(z.langsam, BEGLEITER.schneemann.langsam);
         if (g.art === 'fisch') {
           const q = einheit(w, g.quelle);
           if (q && !q.tot) q.hp = Math.min(q.maxHp, q.hp + g.wert);
@@ -2137,6 +2173,40 @@ function loeseAus(w: Welt, h: Held, platz: number, f: Faehigkeit, wurf: Wurf): b
       h.bannHeil = f.schaden[i]!;
       melde(w, E.ring, h.x, h.z, 2.4, 9);
       break;
+    // ---- Begleiter (19.12.2026) ----
+    case 'wurzelbrut':
+      // Wurzeln brechen im Kreis aus dem Boden und halten fest; aus den Löchern krabbeln die Holzkrabben.
+      melde(w, E.ring, px, pz, f.radius, 8);
+      for (const e of [...gegner(w, h.team, true)]) {
+        if (abstand(px, pz, e.x, e.z) > f.radius + e.r || !trifft(w, e)) continue;
+        schade(w, e, schaden, h.id, 'zauber');
+        if (!e.tot) e.wurzel = Math.max(e.wurzel, wert);
+      }
+      for (let n = 0; n < ANZAHL.wurzelbrut; n += 1) {
+        const wi = h.rich + (n * Math.PI * 2) / ANZAHL.wurzelbrut;
+        rufeBegleiter(w, h, 'krabbe', px + Math.sin(wi) * 1.5, pz + Math.cos(wi) * 1.5, i + 1, n);
+      }
+      break;
+    case 'moewen':
+      melde(w, E.ring, h.x, h.z, BEGLEITER.moewe.reichweite, 6);
+      for (let n = 0; n < ANZAHL.moewen; n += 1) rufeBegleiter(w, h, 'moewe', h.x, h.z, i + 1, n).kraft = schaden;
+      break;
+    case 'fledermaeuse': {
+      // Der Schwarm fliegt in Wurfrichtung los, so weit die Fähigkeit reicht, und kommt zurück.
+      const v = rufeBegleiter(w, h, 'fledermaus', h.x + nx * 0.8, h.z + nz * 0.8, i + 1);
+      v.kraft = schaden;
+      v.rich = Math.atan2(nx, nz);
+      v.phase = f.reichweite;
+      break;
+    }
+    case 'irrlichter':
+      melde(w, E.ring, h.x, h.z, BEGLEITER.irrlicht.reichweite, 3);
+      for (let n = 0; n < ANZAHL.irrlichter; n += 1) rufeBegleiter(w, h, 'irrlicht', h.x, h.z, i + 1, n).kraft = schaden;
+      break;
+    case 'schneemann':
+      melde(w, E.ring, px, pz, 1.6, 1);
+      rufeBegleiter(w, h, 'schneemann', px, pz, i + 1).kraft = schaden;
+      break;
     case 'treibsand':
       w.felder.push({ id: w.naechsteId++, art: 'strudel', team: h.team as Team, quelle: h.id, x: px, z: pz, r: f.radius, rich: 0, uhr: wert, dauer: wert, schaden, wert: 0 });
       break;
@@ -2544,7 +2614,43 @@ function vasallZiel(w: Welt, v: Vasall): number {
   return best;
 }
 
+/** Ein Begleiter erscheint: `nr` zählt die Geschwister durch (Kreisbahn, erster Angriff versetzt). */
+export function rufeBegleiter(w: Welt, h: Held, art: BegleiterArt, x: number, z: number, rang: number, nr = 0): Vasall {
+  const k = BEGLEITER[art];
+  const faktor = RANG_FAKTOR[Math.min(RANG_FAKTOR.length, Math.max(1, rang)) - 1]!;
+  const e = grund(w.naechsteId++, h.team, x, z, k.radius, Math.round(k.hp * faktor));
+  const v: Vasall = { ...e, typ: art, lane: 0, weg: 0, denkUhr: 0, herr: h.id, rest: k.dauer, kraft: k.schaden * faktor, phase: k.verhalten === 'kreist' ? (nr * Math.PI * 2) / 3 : art === 'krabbe' ? SCHLUEPFEN : 0 };
+  v.rich = h.rich;
+  v.angriffUhr = 0.3 + nr * 0.35;
+  loese(w, v, false);
+  w.vasallen.push(v);
+  return v;
+}
+
+const BEGLEITER_HILFEN: Hilfen = {
+  einheit,
+  feinde: (w, team) => gegner(w, team, true),
+  sieht: (w, team, e) => sieht(w, team, e),
+  schade: (w, ziel, betrag, quelle) => schade(w, ziel, betrag, quelle),
+  brenne: (_w, ziel, dps, dauer, quelle) => zuende(ziel, dps, dauer, quelle),
+  heile: (_w, h, betrag) => {
+    if (!h.tot) h.hp = Math.min(h.maxHp, h.hp + betrag);
+  },
+  wirf: (w, von, ziel, schaden) => void schiesse(w, von, 'schneewurf', { ziel: ziel.id, tempo: 13, schaden }),
+  loese: (w, e) => loese(w, e, false),
+  tempo: (e, grundTempo) => tempoVon(e, grundTempo),
+  ende: (w, v) => {
+    v.tot = true;
+    v.hp = 0;
+    melde(w, E.vasallTod, v.x, v.z, v.team, -1);
+  },
+};
+
 function vasallSchritt(w: Welt, v: Vasall, dt: number): void {
+  if (istBegleiterTyp(v.typ)) {
+    begleiterSchritt(w, v, dt, BEGLEITER_HILFEN);
+    return;
+  }
   if (v.betaeubt > 0) return;
   const k = VASALL[v.typ];
   v.denkUhr -= dt;
@@ -2600,6 +2706,8 @@ function entzerre(w: Welt): void {
       const d = Math.hypot(dx, dz);
       const soll = a.r + b.r;
       if (d >= soll || d < 1e-6) continue;
+      // Möwen fliegen, der Schneemann steht: Die schiebt niemand, und sie schieben niemanden.
+      if ((istBegleiterTyp(a.typ) && BEGLEITER[a.typ].verhalten !== 'folgt') || (istBegleiterTyp(b.typ) && BEGLEITER[b.typ].verhalten !== 'folgt')) continue;
       const s = (soll - d) / 2 / d;
       a.x -= dx * s;
       a.z -= dz * s;

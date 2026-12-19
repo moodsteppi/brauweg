@@ -679,6 +679,53 @@ const BILDER: Record<string, React.ReactNode> = {
       <path {...F} d="M4.500 20c3 1.500 12 1.500 15 0l-1.500-4-2 2.500-2.500-3-1.500 3-1.500-3-2.500 3-2-2.500z" />
     </>
   ),
+
+  // ---- Begleiter (19.12.2026); die gemalten Bilder liegen unter derselben Kennung bei den Fähigkeiten ----
+  // Wurzelbrut: eine kleine Krabbe über Wurzeln, die aus dem Boden brechen.
+  wurzelbrut: (
+    <>
+      <ellipse {...F} cx="12" cy="9" rx="5" ry="3.400" />
+      <path d="M7 8 4 5.500M17 8l3-2.500M7.500 11 5 13M16.500 11l2.500 2M10 6V4M14 6V4" strokeWidth="1.8" />
+      <path d="M3 21c2-1 2.500-3.500 4.500-3.500S10 20 12 20s2.500-2.500 4.500-2.500S19 20 21 21" strokeWidth="2" />
+    </>
+  ),
+  // Möwenschwarm: drei Möwen im Flug.
+  moewen: (
+    <path d="M2.500 9c2-2.500 4-2.500 5.500 0 1.500-2.500 3.500-2.500 5.500 0M11 16c2-2.500 4-2.500 5.500 0 1.500-2.500 3.500-2.500 5.500 0M14.500 6.500c1.200-1.500 2.400-1.500 3.300 0 .900-1.500 2.100-1.500 3.300 0" strokeWidth="2" />
+  ),
+  // Schneemann: zwei Kugeln, Mohrrübe, Zweigarme.
+  schneemann: (
+    <>
+      <circle {...F} cx="12" cy="7" r="3.600" />
+      <circle {...F} cx="12" cy="16" r="5.400" />
+      <path d="M12 7.500l3.500 1M6.800 14.500 3.500 12M17.200 14.500l3.300-2.500" strokeWidth="1.8" />
+    </>
+  ),
+  // Irrlichter: drei kleine Flammen auf einer Kreisbahn.
+  irrlichter: (
+    <>
+      <circle cx="12" cy="12.500" r="7" strokeWidth="1.2" strokeDasharray="2 3" />
+      <path {...F} d="M12 2.500c1.800 1.600 2.300 3 1.300 4.700-.600 1-2 1-2.600 0-1-1.700-.500-3.100 1.300-4.700z" />
+      <path {...F} d="M5 14c1.800 1.600 2.300 3 1.300 4.700-.600 1-2 1-2.600 0-1-1.700-.500-3.100 1.300-4.700z" />
+      <path {...F} d="M19 14c1.800 1.600 2.300 3 1.300 4.700-.600 1-2 1-2.600 0-1-1.700-.500-3.100 1.300-4.700z" />
+    </>
+  ),
+  // Fledermausschwarm: eine Fledermaus mit gezackten Flügeln, dahinter zwei kleine.
+  fledermaeuse: (
+    <>
+      <path {...F} d="M12 9.500c.800-1.800 1.600-1.800 2 0 2.500-2.500 5.500-2.500 8 0-1.500.500-2 1.500-2 3-1.500-1-2.500-.800-3 1-1-1-2-1-2.500.500-.500 1.500-.800 2.500-2.500 3.500-1.700-1-2-2-2.500-3.500-.500-1.500-1.500-1.500-2.500-.500-.500-1.800-1.500-2-3-1 0-1.500-.500-2.500-2-3 2.500-2.500 5.500-2.500 8 0 .400-1.800 1.200-1.800 2 0z" />
+      <path d="M4 5c1-1.200 2-1.200 2.800 0 .800-1.200 1.800-1.200 2.800 0M15 4.500c1-1.200 2-1.200 2.800 0 .800-1.200 1.800-1.200 2.800 0" strokeWidth="1.6" />
+    </>
+  ),
+  // Krabbennest: ein Nest aus Zweigen, aus dem eine Krabbe schaut.
+  krabbennest: (
+    <>
+      <path {...F} d="M3 13h18c0 4.500-4 7.500-9 7.500S3 17.500 3 13z" />
+      <path d="M5 16.500l14-1M6.500 19l11-2.500" strokeWidth="1.4" />
+      <ellipse {...F} cx="12" cy="9.500" rx="3.600" ry="2.600" />
+      <path d="M9 8 6.500 5M15 8l2.500-3M10.800 7V5M13.200 7V5" strokeWidth="1.8" />
+    </>
+  ),
 };
 
 export type ZeichenName = string;

@@ -138,6 +138,12 @@ export const ZUSATZ: Readonly<Record<string, readonly Wirkart[]>> = {
   seelenstrahl: ['heilung'],
   schattenschritt: ['tempo'],
   seelenernte: ['heilung'],
+  // Begleiter (kern/begleiter.ts).
+  wurzelbrut: ['flaeche', 'ruf'],
+  moewen: ['ruf'],
+  schneemann: ['ruf'],
+  irrlichter: ['ruf'],
+  fledermaeuse: ['flaeche', 'heilung', 'ruf'],
 };
 
 /** Die Wirkarten der passiven Wirkungen, nach `Passiv` aus `laden.ts`. */
@@ -163,6 +169,7 @@ export const AKTIV_ARTEN: Readonly<Record<string, readonly Wirkart[]>> = {
   frost: ['betaeubt', 'kombo'],
   fels: ['schild', 'standfest'],
   sprung: ['sprung'],
+  brut: ['ruf'],
 };
 
 /** Ohne Doppelte, in der Reihenfolge der Anzeige. */

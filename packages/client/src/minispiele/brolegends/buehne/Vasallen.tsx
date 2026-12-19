@@ -20,7 +20,8 @@ import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Color, Euler, type InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three';
 
-import type { VasallTyp, Welt } from '../kern/welt';
+import { istBegleiterTyp } from '../kern/begleiter';
+import type { Wellentyp, Welt } from '../kern/welt';
 import { TEAMFARBE } from '../zielhilfe';
 import { flughoehe } from './huepfer';
 import { zeige } from './sichtbar';
@@ -33,7 +34,7 @@ const KOERPER = [
   { nah: '#2f6fe0', fern: '#19a7b8', belagerer: '#5a3fd0' },
   { nah: '#f04a2e', fern: '#f08a1c', belagerer: '#c0283c' },
 ] as const;
-const GROSS: Record<VasallTyp, number> = { nah: 0.95, fern: 0.86, belagerer: 1.32 };
+const GROSS: Record<Wellentyp, number> = { nah: 0.95, fern: 0.86, belagerer: 1.32 };
 const STURZ_DAUER = 0.75;
 
 const WEISS = new Color('#ffffff');
@@ -48,7 +49,7 @@ interface Gang {
   z: number;
   rich: number;
   team: 0 | 1;
-  typ: VasallTyp;
+  typ: Wellentyp;
   schritt: number;
   lauf: number;
   alter: number;
@@ -241,6 +242,8 @@ export function Vasallen({ welt }: { welt: WeltRef }): React.JSX.Element {
     da.clear();
     let gezeigt = 0;
     for (const v of w.vasallen) {
+      // Begleiter zeichnet buehne/Begleiter.tsx.
+      if (istBegleiterTyp(v.typ)) continue;
       da.add(v.id);
       if (gezeigt >= MAX || !zeige(w, v)) continue;
       let g = merk.get(v.id);

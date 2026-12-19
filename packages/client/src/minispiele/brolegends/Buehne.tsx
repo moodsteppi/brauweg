@@ -12,6 +12,7 @@ import { NeutralToneMapping, Vector3 } from 'three';
 
 import type { Welt } from './kern/welt';
 import { Balken, Bauten, Monsterschar, Pinguine } from './buehne/Einheiten';
+import { Begleiter } from './buehne/Begleiter';
 import { Vasallen } from './buehne/Vasallen';
 import { Grund } from './buehne/Grund';
 import { Himmel, Licht } from './buehne/Himmel';
@@ -151,6 +152,7 @@ export function Buehne({
       <Kulisse />
       <Bauten welt={welt} />
       <Vasallen welt={welt} />
+      <Begleiter welt={welt} />
       <Monsterschar welt={welt} />
       <Pinguine welt={welt} ich={ich} />
       <Felder welt={welt} />
