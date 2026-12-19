@@ -523,7 +523,7 @@ ${wz > 0 ? wahrzeichenStil(wz) : 'farbe = vec3(0.6, 0.5, 0.45);'}
     else if (u > 0.1 && u < 0.19 && v > 0.3) { farbe = vec3(0.47, 0.48, 0.49) * (u < 0.13 ? 0.8 : u > 0.17 ? 0.75 : 1.05) * (fract(v / 2.0) < 0.03 ? 0.7 : 1.0); rau = 0.45; }
   }
   // 20.12. Nacht (Abwurf-Clip, runde26/kasten/strahl.png: 2,5-m-Würfel in rosa Putz wirkte wie ein Platzhalter): niedrige Nebengebäude
-  // (Traufe unter 3,1 m – Trafohäuschen, Kioske, Fertiggaragen) als Beton: Putzfarbe zu Grau gezogen, Plattenfugen, Schmutz unten;
+  // (Traufe unter 3,1 m – ganzzahlig gespeichert, also unter 4 m: Trafohäuschen, Kioske, Fertiggaragen, Hofanbauten) als Beton: Putzfarbe zu Grau gezogen, Plattenfugen, Schmutz unten;
   // schmale Wände (unter 4,5 m) bekommen oben mittig ein Lüftungsgitter
   if (neben && traufH > 0.5 && traufH < 3.1) {
     vec3 beton = mix(vec3(dot(putz, vec3(0.33))), putz, 0.25) * vec3(1.0, 0.99, 0.96);

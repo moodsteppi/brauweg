@@ -247,6 +247,8 @@ abwurf.truhe = () => kisten.truheTeile();
 abwurf.offenBei = (x, y) => kisten.offenBei(x, y);
 abwurf.flugKlang = (bis, nah, pan) => klang.flugzeug(bis, nah, pan);
 abwurf.hoerer = () => ({ x: ich.x, y: ich.y, z: ich.z, gier: blick.gier });
+// wer später dazukommt, sieht gerade fallende Abwürfe (Willkommen bringt sie mit)
+for (const [x, y, z, dauer, vergangen, dreh] of sitzung.runde?.abwuerfe ?? []) abwurf.start(x, y, z, dauer, dreh, vergangen);
 abwurf.landeKlang = (x, y) => klang.abwurfLandet(Math.hypot(x - ich.x, y - ich.y));
 abwurf.staub = (x, y, z) => { for (let i = 0; i < 3; i++) effekte.treffer(x + (i - 1) * 0.5, y, z, 0x9a8a6c, 30); };
 szene.add(abwurf.gruppe);

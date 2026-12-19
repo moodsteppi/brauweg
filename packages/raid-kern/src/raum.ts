@@ -425,7 +425,9 @@ export class Raum {
   }
   rundeInfo() {
     const r = this.runde;
-    return r ? { tempo: r.tempo, kern: r.kern, ausgaenge: r.ausgaenge, folge: r.folge, ...(this.riese ? { riese: [this.riese.x, this.riese.y] as [number, number] } : {}) } : null;
+    const fall = ABWURF_FALL * Math.max(r?.tempo ?? 1, 0.25);
+    const abwuerfe = r ? this.abwuerfe.filter((a) => a.landet > r.zeit).map((a) => [a.x, a.y, a.z, fall, Math.max(0, fall - (a.landet - r.zeit)), a.dreh] as [number, number, number, number, number, number]) : [];
+    return r ? { tempo: r.tempo, kern: r.kern, ausgaenge: r.ausgaenge, folge: r.folge, ...(this.riese ? { riese: [this.riese.x, this.riese.y] as [number, number] } : {}), ...(abwuerfe.length ? { abwuerfe } : {}) } : null;
   }
 
   private rundeSchritt(dt: number) {
