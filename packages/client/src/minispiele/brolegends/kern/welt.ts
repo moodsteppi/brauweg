@@ -16,7 +16,7 @@
 
 import { type Faehigkeit, PLAETZE, PLATZ_ULT, RANG_MAX, type Zustand, ZUSTAND_REIHE, faehigkeit, faehigkeitNr, faehigkeitPer, rangAb } from './faehigkeiten';
 import { rechneSicht, sieht } from './blick';
-import { BONUS, angebot, elementWerte, zaehle } from './elemente';
+import { BONUS, type Element, type Elementtraeger, angebot, elementWerte, hungerSchwelle, zaehleHeld } from './elemente';
 import { AKTIV, type Aktiv, GEGENSTAENDE, LADEN_RADIUS, LOHN, PASSIV, POSTEN, TASCHE, VERKAUF_ANTEIL, type Werte, durchlass, hatPassiv, kaufPlan, meisterPlaetze, taschenWerte } from './laden';
 import { BRUNNEN, BRUNNEN_RADIUS, HALB_X, HALB_Z, HINDERNISSE, LAGER, type MonsterTyp, NEXUS, type Team, TUERME, abstand, wegVon } from './karte';
 
@@ -192,6 +192,11 @@ export interface Held extends Einheit {
    * beim ersten Punkt auf einen Platz (`waehle`, Angebote aus kern/elemente.ts).
    */
   kit: readonly string[];
+  /**
+   * Der Auto-Angriff: sein Element (kern/autoangriff.ts), `null` = noch keiner gewählt. Er zählt für die Boni der
+   * Elemente mit wie eine Fähigkeit (`zaehleHeld`) — mit vier Fähigkeiten und einem Meisterstück sind es bis zu sechs.
+   */
+  auto: Element | null;
   /** Rang (0 = nicht gelernt, bis 3) und Abklingzeit je Platz. */
   rang: number[];
   abkling: number[];
@@ -528,6 +533,7 @@ function neuerHeld(sitz: number, s: Spielerangabe): Held {
     xp: 0,
     punkte: 1,
     kit: Array.from({ length: PLAETZE }, () => ''),
+    auto: null,
     rang: Array.from({ length: PLAETZE }, () => 0),
     abkling: Array.from({ length: PLAETZE }, () => 0),
     wirkPlatz: -1,
@@ -675,10 +681,13 @@ export function angreifbar(w: Welt, e: Einheit): boolean {
 }
 
 /** Was Tasche (kern/laden.ts) und Element-Boni (kern/elemente.ts) zusammen bringen. */
-export const heldWerte = (h: Pick<Held, 'tasche' | 'kit'>): Werte => taschenWerte(h.tasche, elementWerte(h.kit, h.tasche));
+export const heldWerte = (h: Elementtraeger): Werte => taschenWerte(h.tasche, elementWerte(h.kit, h.tasche, h.auto));
 
-/** Wie viele eines Elements der Pinguin hat (0–4): Fähigkeiten und je ein Meisterstück — daran hängen die Element-Boni. */
-export const anzahl = (h: Pick<Held, 'kit' | 'tasche'>, e: keyof typeof BONUS): number => zaehle(h.kit, h.tasche)[e];
+/**
+ * Wie viele eines Elements der Pinguin hat (0–6): Fähigkeiten, je ein Meisterstück und der Auto-Angriff — daran
+ * hängen die Element-Boni. Gezählt wird an einer Stelle: `zaehleHeld` (kern/elemente.ts).
+ */
+export const anzahl = (h: Elementtraeger, e: Element): number => zaehleHeld(h)[e];
 
 export function heldSchaden(h: Held): number {
   let s = PINGUIN.schaden + PINGUIN.schadenJeStufe * (h.stufe - 1) + heldWerte(h).angriff;
@@ -1084,7 +1093,13 @@ export function schade(w: Welt, e: Einheit, roh: number, quelle: number, art: Sc
   if (e.wund > 0) betrag *= WUND_FAKTOR;
   if (istHeld(e) && e.steinform > 0) betrag *= AKTIV.fels.durchlass;
   // Seelenhunger (Dunkel ab 3): Fähigkeiten treffen Angeschlagene härter.
-  if (art === 'zauber' && von && istHeld(von) && e.hp < e.maxHp * BONUS.dunkel.schwelle) betrag *= 1 + BONUS.dunkel.hunger[anzahl(von, 'dunkel')]! / 100;
+  // Bei 6 Dunkel gilt er schon unter der halben Lebensleiste (Unersättlich).
+  if (art === 'zauber' && von && istHeld(von)) {
+    const dunkel = anzahl(von, 'dunkel');
+    if (e.hp < e.maxHp * hungerSchwelle(dunkel)) betrag *= 1 + BONUS.dunkel.hunger[dunkel]! / 100;
+  }
+  // Urgestein (Erde bei 6): Solange ein Schild hält, kommt weniger durch.
+  if (istHeld(e) && e.schild > 0 && anzahl(e, 'erde') >= BONUS.erde.urgesteinAb) betrag *= BONUS.erde.urgestein;
   // Glutfoliant: Fähigkeiten treffen Brennende härter.
   if (art === 'zauber' && e.brennt > 0 && von && istHeld(von) && hatPassiv(von.tasche, 'glut')) betrag *= PASSIV.glut.faktor;
   // Rüstung dämpft Grundangriffe, Magieresistenz Fähigkeiten und Magie (kern/laden.ts, `durchlass`).
@@ -1139,16 +1154,24 @@ function faehigkeitsFolgen(h: Held, e: Einheit, betrag: number): void {
     e.kalt = e.kaltUhr > 0 ? Math.max(e.kalt, kalt) : kalt;
     e.kaltUhr = Math.max(e.kaltUhr, BONUS.eis.kaltDauer, PASSIV.eiseshauch.dauer);
   }
-  if (anzahl(h, 'feuer') >= BONUS.feuer.nachbrennenAb) zuende(e, (betrag * BONUS.feuer.brandAnteil) / BONUS.feuer.brandDauer, BONUS.feuer.brandDauer, h.id);
+  const feuer = anzahl(h, 'feuer');
+  // Bei 6 Feuer brennt es stärker nach (Feuersbrunst).
+  if (feuer >= BONUS.feuer.nachbrennenAb) zuende(e, (betrag * (feuer >= BONUS.feuer.brunstAb ? BONUS.feuer.brunstAnteil : BONUS.feuer.brandAnteil)) / BONUS.feuer.brandDauer, BONUS.feuer.brandDauer, h.id);
   // Seelenraub (Dunkel ab 2): Fähigkeiten heilen um einen Teil ihres Schadens.
   const raub = BONUS.dunkel.seelenraub[anzahl(h, 'dunkel')]!;
   if (raub > 0 && !h.tot) h.hp = Math.min(h.maxHp, h.hp + (betrag * raub) / 100);
 }
 
-/** Urinstinkt (Tier bei 4): Fällt das Leben unter die Schwelle, gibt es einen Schild — dann eine Weile nicht mehr. */
+/**
+ * Urinstinkt (Tier ab 4): Fällt das Leben unter die Schwelle, gibt es einen Schild — dann eine Weile nicht mehr.
+ * Bei 6 Tier (Rudelinstinkt) ist er doppelt so oft bereit und heilt dazu.
+ */
 function urinstinkt(w: Welt, h: Held): void {
-  if (h.tot || h.urinstinktUhr > 0 || anzahl(h, 'tier') < BONUS.tier.urinstinktAb || h.hp >= h.maxHp * BONUS.tier.schwelle) return;
-  h.urinstinktUhr = BONUS.tier.abkling;
+  const tier = anzahl(h, 'tier');
+  if (h.tot || h.urinstinktUhr > 0 || tier < BONUS.tier.urinstinktAb || h.hp >= h.maxHp * BONUS.tier.schwelle) return;
+  const rudel = tier >= BONUS.tier.rudelAb;
+  h.urinstinktUhr = rudel ? BONUS.tier.rudelAbkling : BONUS.tier.abkling;
+  if (rudel) h.hp = Math.min(h.maxHp, h.hp + h.maxHp * BONUS.tier.rudelHeil);
   h.schild = Math.max(h.schild, h.maxHp * BONUS.tier.schild);
   h.schildUhr = Math.max(h.schildUhr, BONUS.tier.dauer);
   melde(w, E.ring, h.x, h.z, 2.4, 5);
@@ -1368,12 +1391,28 @@ function grundTreffer(w: Welt, quelle: number, ziel: Einheit, schaden: number): 
     if (dauer > 0) {
       betaeube(w, ziel, dauer);
       ziel.gefroren = Math.max(ziel.gefroren, dauer + 2);
+      // Eiszeit (Eis bei 6): Wer so einfriert, ist danach verwundbar.
+      if (anzahl(q, 'eis') >= BONUS.eis.eiszeitAb) ziel.wund = Math.max(ziel.wund, BONUS.eis.eiszeitWund);
       melde(w, E.ring, ziel.x, ziel.z, 1.8, 10);
     }
   }
-  // Entladung (Blitz bei 4): Jede Auto-Attacke zappt.
-  if (anzahl(q, 'blitz') >= BONUS.blitz.entladungAb) {
-    schade(w, ziel, BONUS.blitz.entladungSchaden + BONUS.blitz.entladungJeStufe * q.stufe, quelle, 'magie');
+  // Entladung (Blitz ab 4): Jede Auto-Attacke zappt.
+  const blitz = anzahl(q, 'blitz');
+  if (blitz >= BONUS.blitz.entladungAb) {
+    const zap = BONUS.blitz.entladungSchaden + BONUS.blitz.entladungJeStufe * q.stufe;
+    // Kettenblitz (Blitz bei 6): Die Entladung springt auf die nächsten Gegner um das Ziel über — schwächer, ohne zu betäuben.
+    if (blitz >= BONUS.blitz.ketteAb) {
+      const nahe = [...gegner(w, q.team, true)]
+        .filter((e) => e !== ziel && !e.tot && !istBau(e) && !istMauer(e) && !istPosten(e) && abstand(ziel.x, ziel.z, e.x, e.z) <= BONUS.blitz.ketteWeit + e.r)
+        .sort((a, b) => abstand(ziel.x, ziel.z, a.x, a.z) - abstand(ziel.x, ziel.z, b.x, b.z))
+        .slice(0, BONUS.blitz.ketteZiele);
+      for (const e of nahe) {
+        schade(w, e, zap * BONUS.blitz.ketteAnteil, quelle, 'magie');
+        if (!e.tot) e.geladen = Math.max(e.geladen, BONUS.blitz.geladen);
+        melde(w, E.zap, e.x, e.z, 1.2);
+      }
+    }
+    schade(w, ziel, zap, quelle, 'magie');
     if (!ziel.tot) {
       betaeube(w, ziel, BONUS.blitz.entladungBetaeubt);
       ziel.geladen = Math.max(ziel.geladen, BONUS.blitz.geladen);

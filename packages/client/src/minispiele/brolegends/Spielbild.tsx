@@ -809,7 +809,7 @@ export function Spielbild({
                   {gegner.name} {gegner.stufe}
                 </small>
               )}
-              <Elementzaehler kit={gegner.kit} tasche={gegner.tasche} klein />
+              <Elementzaehler kit={gegner.kit} tasche={gegner.tasche} auto={gegner.auto} klein />
               {ALLE_PLAETZE.map((platz) => {
                 const f = faehigkeit(gegner, platz);
                 const rang = gegner.rang[platz]!;
@@ -1104,7 +1104,7 @@ export function Spielbild({
                   <Zeichen name="engel" farbe="#fff1b8" /> {h.engelUhr > 0 ? Math.ceil(h.engelUhr) : h.engelAbkling > 0 ? Math.ceil(h.engelAbkling) : 'bereit'}
                 </em>
               )}
-              <Elementzaehler kit={h.kit} tasche={h.tasche} klein />
+              <Elementzaehler kit={h.kit} tasche={h.tasche} auto={h.auto} klein />
               {versteckt && (
                 <em className={stil.versteckt}>
                   <Zeichen name="blatt" /> Versteckt

@@ -111,7 +111,7 @@ function botNutze(w: Welt, h: Held, feindD: number, anteil: number): void {
 
 /** Das Element, wovon er am meisten hat — bei Gleichstand sein Lieblingselement. */
 export function hauptElement(h: Held, k: Botkopf): Element {
-  const z = zaehle(h.kit);
+  const z = zaehle(h.kit, [], h.auto);
   return ELEMENT_REIHE.reduce((best, e) => (z[e] > z[best] || (z[e] === z[best] && e === k.element) ? e : best), k.element);
 }
 
