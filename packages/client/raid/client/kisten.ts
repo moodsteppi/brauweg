@@ -240,6 +240,8 @@ export class Kisten {
   }
   /** Öffnungen der letzten Sekunde (für Staub, Inhalt-Auftauchen in dinge.ts) */
   readonly neuOffen: { x: number; y: number; z: number; t: number }[] = [];
+  /** 19.12. Nacht: Rückruf, wenn eine Kiste aufgeht (Kistenblick der Kamera) */
+  aufgegangen?: (x: number, y: number, z: number) => void;
 
   constructor(handy: boolean, private nah = 55, private fern = 70, private staub?: (x: number, y: number, z: number) => void, private klang?: (x: number, y: number) => void) {
     const mat = [aufhellen(new THREE.MeshStandardMaterial({ vertexColors: true, map: maserung(), roughness: 0.85, metalness: 0 })),
@@ -289,6 +291,7 @@ export class Kisten {
       this.eintragen(e[1] as number, { x, y, z, n: e[3] as number, offen, ab: offen ? this.zeit : -1, sicht: false });
       if (offen) {
         this.neuOffen.push({ x, y, z, t: this.zeit });
+        this.aufgegangen?.(x, y, z);
         if (this.staub) setTimeout(() => this.staub!(x, y, z + kisteHoehe(e[3] as number)), 160);
         this.klang?.(x, y);
       }

@@ -164,3 +164,11 @@ Jetzt in allen Zuständen höchstens 0,3 m Abweichung. Wer dieselben Clips ander
   - Mit Fernwaffe, Munition und mindestens 60 Leben holen sie bewachte Truhen in bis zu 160 m.
   - Nach 6 min haben 8 statt 3 Bots eine Fernwaffe.
   - Für den BR genau richtig: Bots werden mit der Zeit gefährlicher.
+
+## 14. Eigene Kistenmodelle (19.12. Abend)
+
+- Lattenkiste, Munitionskiste und Truhe sind jetzt Tripo-Modelle: `modelle/lattenkiste.glb`, `munitionskiste.glb`, `truhe.glb`, je ~100 KB und ~2.000–2.700 Dreiecke.
+- `KISTEN_MODELLE` in `client/kisten.ts` lädt sie. `truheTeilen()` schneidet jedes Modell an der Deckelfuge in Kasten und Deckel, die Instanzen, das Öffnen, das Glimmen und die Lichtsäule bleiben unverändert. Ohne Datei bleiben die Grundformen.
+- Das Material ist beidseitig, die Modelle sind nur Außenhüllen. So sieht man offen Innenwände und Boden.
+- **Kistenhöhe je Sorte:** Die Munitionskiste ist jetzt 0,28 m hoch statt 0,52 m (`kisteHoehe` in `gemeinsam/kampf.ts`, im Client `HS`).
+- **BR-Schritt:** Die BR-Kistenlogik (Mülleimer in `royale-kern`) kann dieselben drei Modelle nehmen. Für das Fortnite-Gefühl ist die Truhe mit Säule der wichtigste Teil.
