@@ -12,13 +12,23 @@
  * punktgespiegelt (um 180° gedreht gleich, wie der Dschungel schon vorher):
  * Jedes Team sieht von seiner Kamera aus genau dieselbe Karte, jede Lane ist
  * für beide gleich lang.
+ *
+ * Seit dem 19.12.2026 (Tom: „der Dschungel links und rechts der Lanes soll
+ * tiefer gehen, die Map soll größer werden") ist das Feld 84 m breit statt 50:
+ * Außerhalb jeder Lane liegt ein Außendschungel (siehe `OST_AUSSEN`). Lanes,
+ * Türme, Basen und der innere Dschungel stehen, wo sie standen.
  */
 
 export type Team = 0 | 1;
 
 /** Halbe Ausdehnung des begehbaren Felds. */
-export const HALB_X = 25;
+export const HALB_X = 42;
 export const HALB_Z = 58;
+/**
+ * So breit (halb) war das Feld bis zum 18.12.2026 — und so breit sind die Stützpunkte geblieben: Daneben füllt
+ * ein Felsmassiv die Ecke der Scholle. Jenseits davon liegt der Außendschungel.
+ */
+export const BASIS_X = 25;
 
 /** Halber Abstand der Lanes im geraden Grundriss — die Lanes schwingen um diese Linie (`biege`). */
 export const LANE_X = 17;
@@ -154,13 +164,29 @@ export interface Lager extends Punkt {
   readonly typ: MonsterTyp;
 }
 
-/** Dschungel: je Seite eine Robbe und ein Yeti, in der Mitte die Drachengrube (im Grundriss gesetzt, dann gebogen). */
+/**
+ * Die Lager im Außendschungel, auf der Seite von Lane 1 (x > 0): unten, im tiefen Teil, ein Yeti in seiner
+ * Kammer, oben im schmalen Teil eine Robbe. Die andere Seite ist das Spiegelbild — jedes Team hat damit in der
+ * eigenen Hälfte außen einen Yeti (neben der Lane, deren innerer Nachbar die Robbe ist) und eine Robbe.
+ */
+const OST_LAGER: readonly Lager[] = [
+  { typ: 'yeti', x: 31.75, z: -19.5 },
+  { typ: 'robbe', x: 35.5, z: 20.5 },
+];
+
+/**
+ * Dschungel: je Seite eine Robbe und ein Yeti, in der Mitte die Drachengrube (im Grundriss gesetzt, dann gebogen).
+ * Dahinter die vier Lager des Außendschungels. Die Reihenfolge ist die Kennung im Funk (20 + Index): Neue Lager
+ * kommen hinten an, höchstens zehn (`istMonster` in `kern/welt.ts`).
+ */
 export const LAGER: readonly Lager[] = [
   { typ: 'yeti', ...biege(-6, -15) },
   { typ: 'robbe', ...biege(6, -27) },
   { typ: 'yeti', ...biege(6, 15) },
   { typ: 'robbe', ...biege(-6, 27) },
   { typ: 'drache', x: 0, z: 0 },
+  ...OST_LAGER,
+  ...OST_LAGER.map((l) => ({ typ: l.typ, x: -l.x, z: -l.z })),
 ];
 
 export interface Hindernis extends Punkt {
@@ -210,10 +236,10 @@ const HALBER_DSCHUNGEL: readonly Hindernis[] = [
 ].map((h) => ({ ...biege(h.x, h.z), r: h.r }));
 
 /**
- * Die Bucht außen an der Lane, die in der eigenen Hälfte eng am Dschungel läuft: Dort ist zwischen Lane und Meer
- * bis zu 9 m Platz. Ein Busch liegt gleich neben der Lane, zwei Felsen rahmen ihn ein — wer darin lauert, kommt
- * von der Seite. Hinter Busch und Felsen bleibt am Ufer ein freier Streifen (x um 22), ein Schleichweg am Rand
- * entlang. Schon in Kartenmetern, nicht im Grundriss.
+ * Die Bucht außen an der Lane, die in der eigenen Hälfte eng am Dschungel läuft: Ein Busch liegt gleich neben der
+ * Lane, zwei Felsen rahmen ihn ein — wer darin lauert, kommt von der Seite. Hinter Busch und Felsen bleibt ein
+ * freier Streifen (x um 22), das Vorfeld; bis zum 18.12.2026 lag dahinter das Ufer, seitdem die Wand des
+ * Außendschungels. Schon in Kartenmetern, nicht im Grundriss.
  */
 const HALBE_BUCHT: readonly Hindernis[] = [
   { x: 19.4, z: -26.6, r: 1.4 },
@@ -222,7 +248,86 @@ const HALBE_BUCHT: readonly Hindernis[] = [
 
 const HALBE_KARTE: readonly Hindernis[] = [...HALBER_DSCHUNGEL, ...HALBE_BUCHT];
 
-export const HINDERNISSE: readonly Hindernis[] = [...HALBE_KARTE, ...HALBE_KARTE.map((h) => ({ x: -h.x, z: -h.z, r: h.r }))];
+// ---------------------------------------------------------------------------
+// Der Außendschungel (Tom, 19.12.2026)
+// ---------------------------------------------------------------------------
+
+/** Die Felswand zwischen dem Vorfeld der Lane und dem tiefen Außendschungel, und die Felsreihe vor dem Schleichweg am Rand. */
+const AUSSEN_WAND_X = 26.5;
+const AUSSEN_SAUM_X = 37;
+/** Im schmalen Teil steht die Wand gleich neben der Lane: so weit von ihrer Mitte (das Pflaster endet bei 3,4 m). */
+const LANEWAND = 6;
+
+const reihe = (x: number, zs: readonly number[]): Hindernis[] => zs.map((z) => ({ x, z, r: FELS }));
+const quer = (z: number, xs: readonly number[]): Hindernis[] => xs.map((x) => ({ x, z, r: FELS }));
+const anLane = (zs: readonly number[]): Hindernis[] => zs.map((z) => ({ x: rund(biege(LANE_X, z).x + LANEWAND), z, r: FELS }));
+
+/**
+ * Das Felsmassiv neben einem Stützpunkt: Es füllt die Ecke der Scholle jenseits von `BASIS_X`, damit der
+ * Außendschungel keinen Weg um die Türme in die Basis öffnet. Große Brocken, dicht an dicht — dazwischen bleibt
+ * kein Fleck frei (`kern/pfad.test.ts`). Beschrieben ist die Ecke bei x > 0, z < 0.
+ */
+const MASSIV: readonly Hindernis[] = [
+  { x: 30.3, z: -44.6, r: 5 },
+  { x: 38.8, z: -44.2, r: 5.2 },
+  { x: 31, z: -52.3, r: 5.3 },
+  { x: 39.2, z: -52, r: 5 },
+  { x: 30.5, z: -59.5, r: 4.5 },
+  { x: 38.5, z: -59.8, r: 4.6 },
+];
+
+/**
+ * Der Außendschungel auf der Seite von Lane 1 (x > 0), von Basis zu Basis und in Kartenmetern; die andere Seite
+ * entsteht durch Punktspiegelung. Gebaut wie der innere: Felsreihen aus Kreisen im Abstand von 2,5 m, ein
+ * fehlender Kreis ist eine enge Gasse (2 m), zwei sind ein breiter Eingang (4,5 m). Lane 1 läuft unten (z < 0)
+ * eng am inneren Dschungel und oben weit außen — der Außendschungel ist darum unten tief und oben schmal:
+ *
+ * - **Unten, tief (bis 26 m):** Neben der Lane bleibt das Vorfeld mit der alten Bucht, wie es war. Dahinter steht
+ *   bei x = 26,5 die Wand: ein breiter Eingang gegenüber dem Busch der Bucht (z ≈ −21), eine enge Gasse bei
+ *   z = −29,5. Hinter der Wand liegen drei Kammern hintereinander — die hintere mit Busch, die mittlere mit dem
+ *   Yeti, die vordere offen zum Fluss —, durch enge Gassen verbunden. Ganz außen führt zwischen einer Felsreihe
+ *   (x = 37) und dem Rand der Schleichweg an der Yetikammer vorbei, von der hinteren Kammer zur vorderen.
+ * - **Oben, schmal (17 m):** Die Wand steht gleich neben der Lane. Dahinter die Kammer der Robbe — breiter
+ *   Eingang von der Lane zwischen den Türmen (z ≈ 21), am Fluss eine Felsnase, die am Rand einen breiten
+ *   Durchgang lässt — und eine hintere Kammer mit Busch, zur Lane hin nur eine enge Gasse (z = 29,5). Der
+ *   Schleichweg ist hier die Gasse, die die Querwand am Rand frei lässt.
+ * - **Zu den Basen hin ist er zu:** Die Wände schließen an die Massive an. Die letzte Öffnung zur Lane liegt bei
+ *   |z| = 29,5: vor dem inneren Turm (|z| = 32), nicht dahinter.
+ *
+ * Der Fluss bleibt frei. Er ist der breite Weg von der Lane hinaus an den Rand, wo sich die Schleichwege treffen.
+ */
+const OST_AUSSEN: readonly Hindernis[] = [
+  // Unten. Die Wand hinter dem Vorfeld, von der Ecke am Massiv bis ans Flussufer.
+  ...reihe(AUSSEN_WAND_X, [-39.5, -37, -34.5, -32, -27, -24.5, -17, -14.5, -12, -9.5, -7, -4.5, -2]),
+  // Die Felsreihe vor dem Schleichweg, so lang wie die Yetikammer.
+  ...reihe(AUSSEN_SAUM_X, [-27, -24.5, -22, -19.5, -17, -14.5, -12]),
+  // Querwand zwischen hinterer Kammer und Yeti: enge Gasse in der Mitte.
+  ...quer(-27, [29, 34]),
+  // Querwand zwischen Yeti und der Kammer am Fluss: enge Gasse an der Felsreihe.
+  ...quer(-12, [29, 31.5]),
+  // Oben. Die Wand an der Lane, vom Flussufer bis hinter den inneren Turm; dann schräg hinüber zum Massiv.
+  ...anLane([9.5, 12, 14.5, 17, 24.5, 27, 32, 34.5]),
+  { x: 23.9, z: 36.7, r: FELS },
+  { x: 25.3, z: 38.9, r: FELS },
+  { x: 26.5, z: 41, r: FELS },
+  // Die Felsnase am Nordufer des Flusses: Sie schirmt die Robbe zur Lane hin ab, am Rand bleibt es offen.
+  { x: 30, z: 12.4, r: FELS },
+  { x: 32.5, z: 13, r: FELS },
+  { x: 35, z: 13.6, r: FELS },
+  // Querwand zwischen Robbe und hinterer Kammer: Am Rand bleibt die Gasse des Schleichwegs.
+  ...quer(27, [28, 30.5, 33, 35.5, 38]),
+  // Die Massive neben beiden Stützpunkten.
+  ...MASSIV,
+  ...MASSIV.map((h) => ({ x: h.x, z: -h.z, r: h.r })),
+];
+
+/** Alle Felsen: erst der innere Dschungel und die Bucht (wie bisher, in derselben Reihenfolge), dann der Außendschungel. */
+export const HINDERNISSE: readonly Hindernis[] = [
+  ...HALBE_KARTE,
+  ...HALBE_KARTE.map((h) => ({ x: -h.x, z: -h.z, r: h.r })),
+  ...OST_AUSSEN,
+  ...OST_AUSSEN.map((h) => ({ x: -h.x, z: -h.z, r: h.r })),
+];
 
 /**
  * Büsche (Tom, 08.12.2026: „Büsche, in denen man sich verstecken kann"): Wer darin steht, ist für Gegner
@@ -238,7 +343,24 @@ const HALBE_BUESCHE: readonly Hindernis[] = [
   { x: 18.6, z: -21.5, r: 2 },
   { x: 22.4, z: -6.5, r: 2.1 },
 ];
-export const BUESCHE: readonly Hindernis[] = [...HALBE_BUESCHE, ...HALBE_BUESCHE.map((b) => ({ x: -b.x, z: -b.z, r: b.r }))];
+/**
+ * Die Büsche des Außendschungels auf der Seite von Lane 1: in der hinteren Kammer, in der Kammer am Fluss und
+ * mitten im Schleichweg (unten); neben dem Durchgang vom Fluss zur Robbe und in der hinteren Kammer (oben).
+ */
+const OST_BUESCHE: readonly Hindernis[] = [
+  { x: 34, z: -34.5, r: 2.4 },
+  { x: 33, z: -5.5, r: 2.4 },
+  { x: 40.3, z: -19.5, r: 1.5 },
+  { x: 39.8, z: 17, r: 2 },
+  { x: 33, z: 34, r: 2.5 },
+];
+/** Erst die bisherigen (die Stelle in der Liste ist die Kennung des Buschs), dann die des Außendschungels. */
+export const BUESCHE: readonly Hindernis[] = [
+  ...HALBE_BUESCHE,
+  ...HALBE_BUESCHE.map((b) => ({ x: -b.x, z: -b.z, r: b.r })),
+  ...OST_BUESCHE,
+  ...OST_BUESCHE.map((b) => ({ x: -b.x, z: -b.z, r: b.r })),
+];
 
 /** In welchem Busch ein Punkt liegt, −1 = in keinem. */
 export function buschBei(x: number, z: number): number {

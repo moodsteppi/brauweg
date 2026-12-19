@@ -920,9 +920,9 @@
 }
 .kartenrahmen canvas {
   display: block;
-  width: min(100%, 206px);
+  width: min(100%, 252px);
   height: auto;
-  aspect-ratio: 1 / 2;
+  aspect-ratio: 3 / 4;
   border-radius: 12px;
   border: 1px solid rgba(255, 255, 255, 0.3);
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
@@ -970,7 +970,7 @@
     flex-basis: 100%;
   }
   .kartenrahmen canvas {
-    width: 180px;
+    width: 204px;
   }
   .legende {
     flex-direction: column;

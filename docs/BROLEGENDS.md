@@ -354,6 +354,47 @@ legt alles als WebP nach `…/brolegends/bilder/karte/`. Zusammen 1,17 MB:
   dazu Siegel, zwei Platten und der Himmel (je einer). Im Rechner-Browser
   rund 70 Zeichenaufrufe je Bild am äußeren Turm, 60 Bilder je Sekunde.
 
+## Außendschungel (Tom, 19.12.2026)
+
+Tom: „Der Dschungel links und rechts der Lanes soll tiefer gehen, die Map
+soll größer werden.“ Das Feld ist seitdem **84 m breit statt 50**
+(`HALB_X = 42`), die Länge ist geblieben (116 m). Lanes, Türme, Basen und
+der innere Dschungel stehen, wo sie standen — neu ist je Seite ein Streifen
+von 17 m außerhalb der Lane (`OST_AUSSEN` in `kern/karte.ts`, die andere
+Seite ist das Spiegelbild).
+
+- **Aufbau:** Wo die Lane eng am inneren Dschungel läuft, ist der
+  Außendschungel tief (bis 26 m): hinter dem alten Vorfeld mit der Bucht
+  steht eine Felswand mit einem breiten Eingang und einer engen Gasse,
+  dahinter drei Kammern hintereinander (Busch, Yeti, offen zum Fluss) und
+  ganz außen ein Schleichweg am Rand. Wo die Lane weit außen läuft, ist er
+  schmal: die Kammer der Robbe mit breitem Eingang zwischen den Türmen und
+  eine hintere Kammer mit Busch.
+- **Lager:** vier neue, je Seite ein Yeti und eine Robbe, zusammen neun
+  statt fünf. Jedes Team hat in der eigenen Hälfte außen einen Yeti und
+  eine Robbe. Die neuen stehen hinten in `LAGER`, die Kennungen der alten
+  (20 bis 24) bleiben. Dazu zehn neue Büsche.
+- **Zu den Basen hin ist er zu:** Neben jedem Stützpunkt füllt ein
+  Felsmassiv die Ecke der Scholle. Die letzte Öffnung zur Lane liegt vor
+  dem inneren Turm. `kern/pfad.test.ts` prüft, dass kein Weg um die Türme
+  in eine Basis führt, dass kein Fleck eingeschlossen ist und dass ein
+  Klick in ein Massiv auf freiem Boden landet.
+- **Bild:** Das Kartenbild ist 102 × 136 m, also 3:4 statt 1:2
+  (`BILD_X = HALB_X + 9`). Minikarte (114 und 186 px breit) und die Karte
+  der Übersicht haben dieses Verhältnis. Der Fluss läuft durch den
+  Außendschungel bis über den Rand der Scholle. Die Kamera folgt dem
+  Pinguin seitlich bis 6 m vor den Rand.
+- **Ansehen:** `fall=aussen` im Schaukasten zeigt einen Streifen von oben
+  (`rand=-1` den anderen), `fall=blick&x=31&z=-22` die Yetikammer von
+  innen. Die Felsen sind Modelle und brauchen ein paar Sekunden zum Laden.
+- **Protokoll 12:** Die gepackte Welt hat andere Längen.
+- **Balance:** 600 Bot-Runden (Saat 7000) auf der breiten Karte: 309 Siege unten,
+  289 oben, zwei ohne Sieger, Median 11,7 Minuten (80 % zwischen 8,3 und
+  16,9). Die Bots räumen die äußeren Lager ihrer Hälfte mit.
+- **Nicht geprüft:** zwei echte Geräte online; ob Menschen die Gassen am
+  Handy gut treffen. Am Handy quer liegt die Minikarte weiterhin hinter den
+  Fähigkeitsknöpfen (war schon vorher so, jetzt etwas breiter).
+
 ## Begleiter (Tom, 19.12.2026)
 
 Tom: „Mach andere Fähigkeiten, verrücktere Sachen. Du könntest zum Beispiel

@@ -74,8 +74,9 @@ export const brolegends: GameModule<BroLegendsPartie, BroLegendsAktion, BroLegen
    * 9: Bis zu sechs eines Elements, Stufen 5 und 6 je Element — andere Regeln (19.12.2026).
    * 10: Auto-Angriff je Element, Start auf Stufe 0 mit Startwahl — der Funk trägt den Auto-Angriff, neue Geschosse und Befehle (19.12.2026).
    * 11: Begleiter: beschworene Wesen als Vasallen-Typen (Krabbe, Möwe, Schneemann, Irrlicht, Fledermaus), fünf neue Fähigkeiten, Krabbennest, Geschoss Schneewurf (19.12.2026).
+   * 12: Außendschungel (19.12.2026): Das Feld ist 84 m breit statt 50, neun Lager statt fünf und über hundert neue Felsen — die gepackte Welt hat andere Längen, alte Clients dürfen nicht mitspielen.
    */
-  protocolVersion: 11,
+  protocolVersion: 12,
 
   defaultConfig: () => DEFAULT_REGELN,
 

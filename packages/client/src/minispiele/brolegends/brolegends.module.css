@@ -18,7 +18,7 @@
   position: absolute;
   top: max(8px, env(safe-area-inset-top));
   left: calc(max(10px, env(safe-area-inset-left)) + 44px);
-  right: calc(max(8px, env(safe-area-inset-right)) + 100px);
+  right: calc(max(8px, env(safe-area-inset-right)) + 122px);
   margin: 0 auto;
   max-width: 300px;
   display: grid;
@@ -134,7 +134,7 @@
   position: absolute;
   top: calc(max(8px, env(safe-area-inset-top)) + 128px);
   left: 92px;
-  right: calc(max(8px, env(safe-area-inset-right)) + 100px);
+  right: calc(max(8px, env(safe-area-inset-right)) + 122px);
   display: grid;
   justify-items: center;
   gap: 4px;
@@ -516,7 +516,7 @@
   position: absolute;
   top: calc(max(8px, env(safe-area-inset-top)) + 62px);
   left: max(10px, env(safe-area-inset-left));
-  right: calc(max(8px, env(safe-area-inset-right)) + 100px);
+  right: calc(max(8px, env(safe-area-inset-right)) + 122px);
   margin: 0 auto;
   max-width: 344px;
   display: grid;

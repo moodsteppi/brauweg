@@ -24,8 +24,12 @@
 import { LADEN_RADIUS } from './laden';
 import { BRUNNEN, BRUNNEN_RADIUS, BUESCHE, HALB_X, HALB_Z, HINDERNISSE, LAGER, NEXUS, TUERME, WEG, biege, grundX, laneX } from './karte';
 
-/** Ausschnitt der Welt, den das Bild zeigt (Meter). */
-export const BILD_X = 34;
+/**
+ * Ausschnitt der Welt, den das Bild zeigt (Meter): das Feld und rundum 9 bis 10 m Rand und Meer. Seit dem
+ * Außendschungel (19.12.2026) ist es 102 × 136 m, also 3:4 — wer das Bild malt, nimmt Breite und Höhe in diesem
+ * Verhältnis, sonst werden die Kreise zu Eiern.
+ */
+export const BILD_X = HALB_X + 9;
 export const BILD_Z = 68;
 
 /** Weltpunkt → Bildpunkt (0–1). Oben im Bild ist z = −BILD_Z, also die Seite von Team 0. */
@@ -48,30 +52,50 @@ function rausch(a: number, b: number): number {
  * Der zugefrorene Fluss: eine flache S-Kurve durch die Drachengrube, punktgespiegelt wie die Karte. In der Mitte
  * liegt er quer, zu den Rändern steigt er an — die Lanes kreuzen ihn darum deutlich schräg.
  */
+const FLUSS_INNEN = 29;
 const FLUSS = [
-  { x: -HALB_X - 4, z: -5 },
+  { x: -FLUSS_INNEN, z: -5 },
   { x: -12, z: 3 },
   { x: 12, z: -3 },
-  { x: HALB_X + 4, z: 5 },
+  { x: FLUSS_INNEN, z: 5 },
+] as const;
+/**
+ * Die Verlängerung durch den Außendschungel bis über den Rand der Scholle, bei x > 0 (die andere ist das
+ * Spiegelbild). Die S-Kurve oben endet, wo sie endete, als das Feld 50 m breit war — die Stege der Lanes liegen
+ * darum, wo sie lagen. Die Verlängerung setzt in derselben Richtung an und läuft zum Rand hin flacher aus.
+ */
+const FLUSS_AUSSEN = [
+  { x: FLUSS_INNEN, z: 5 },
+  { x: 35, z: 7.8 },
+  { x: 42, z: 10.2 },
+  { x: HALB_X + 6, z: 10.6 },
 ] as const;
 
-function flussPunkt(t: number): { x: number; z: number } {
+type Kurve = readonly [{ x: number; z: number }, { x: number; z: number }, { x: number; z: number }, { x: number; z: number }];
+
+function kurvenPunkt([a, b, c, d]: Kurve, t: number): { x: number; z: number } {
   const u = 1 - t;
-  const [a, b, c, d] = FLUSS;
   const k = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t] as const;
   return { x: k[0] * a.x + k[1] * b.x + k[2] * c.x + k[3] * d.x, z: k[0] * a.z + k[1] * b.z + k[2] * c.z + k[3] * d.z };
 }
 
-/** Wo der Fluss bei x liegt (die Kurve läuft in x nur vorwärts, also genügt eine Halbierungssuche). */
-function flussZ(x: number): number {
+/** Wo eine Kurve bei x liegt (sie läuft in x nur vorwärts, also genügt eine Halbierungssuche). */
+function kurvenZ(kurve: Kurve, x: number): number {
   let lo = 0;
   let hi = 1;
   for (let i = 0; i < 30; i += 1) {
     const m = (lo + hi) / 2;
-    if (flussPunkt(m).x < x) lo = m;
+    if (kurvenPunkt(kurve, m).x < x) lo = m;
     else hi = m;
   }
-  return flussPunkt((lo + hi) / 2).z;
+  return kurvenPunkt(kurve, (lo + hi) / 2).z;
+}
+
+/** Wo der Fluss bei x liegt: innen auf der S-Kurve, außen auf ihrer Verlängerung. */
+export function flussZ(x: number): number {
+  if (x > FLUSS_INNEN) return kurvenZ(FLUSS_AUSSEN, x);
+  if (x < -FLUSS_INNEN) return -kurvenZ(FLUSS_AUSSEN, -x);
+  return kurvenZ(FLUSS, x);
 }
 
 /** Wo eine Lane den Fluss kreuzt und in welche Richtung sie dort läuft — für die Stege. */
@@ -111,8 +135,12 @@ function lanePfad(g: CanvasRenderingContext2D, X: (x: number) => number, Z: (z: 
 /** Der Fluss als Pfad. */
 function flussPfad(g: CanvasRenderingContext2D, X: (x: number) => number, Z: (z: number) => number): void {
   g.beginPath();
-  g.moveTo(X(FLUSS[0].x), Z(FLUSS[0].z));
-  g.bezierCurveTo(X(FLUSS[1].x), Z(FLUSS[1].z), X(FLUSS[2].x), Z(FLUSS[2].z), X(FLUSS[3].x), Z(FLUSS[3].z));
+  const [, b, c, d] = FLUSS;
+  const [, e, f, h] = FLUSS_AUSSEN;
+  g.moveTo(X(-h.x), Z(-h.z));
+  g.bezierCurveTo(X(-f.x), Z(-f.z), X(-e.x), Z(-e.z), X(FLUSS[0].x), Z(FLUSS[0].z));
+  g.bezierCurveTo(X(b.x), Z(b.z), X(c.x), Z(c.z), X(d.x), Z(d.z));
+  g.bezierCurveTo(X(e.x), Z(e.z), X(f.x), Z(f.z), X(h.x), Z(h.z));
   g.stroke();
 }
 

@@ -1180,9 +1180,15 @@ export function Spielbild({
 // Minikarte
 // ---------------------------------------------------------------------------
 
-/** Die Karte ist doppelt so hoch wie breit. Am Handy klein oben rechts, am Rechner groß unten rechts (Tom, 14.12.2026). */
-const MINI_B = 92;
-const MINI_B_GROSS = 150;
+/**
+ * Die Karte hat das Seitenverhältnis des Kartenbilds (3:4, seit das Feld mit dem Außendschungel 84 m breit ist;
+ * vorher 1:2 bei 92 und 150 px Breite). Am Handy klein oben rechts, am Rechner groß unten rechts (Tom,
+ * 14.12.2026). Die Breiten sind so gewählt, dass sie so viel Bildschirm bedeckt wie vorher — breiter, dafür
+ * niedriger. Wer `MINI_B` ändert, ändert auch den Platz, den Kopf, Ansagen und Gegnerkarte ihr im CSS lassen
+ * (`MINI_B` + 8).
+ */
+const MINI_B = 114;
+const MINI_B_GROSS = 186;
 
 function Minikarte({
   welt,
@@ -1201,7 +1207,7 @@ function Minikarte({
 }): React.JSX.Element {
   const leinwand = useRef<HTMLCanvasElement>(null);
   const breit = gross ? MINI_B_GROSS : MINI_B;
-  const hoch = breit * 2;
+  const hoch = Math.round((breit * BILD_Z) / BILD_X);
   const grund = useMemo(() => {
     const c = document.createElement('canvas');
     maleKarte(c, breit * 2, hoch * 2);

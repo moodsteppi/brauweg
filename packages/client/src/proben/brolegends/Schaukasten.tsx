@@ -8,7 +8,7 @@
  * Aufruf in der Entwicklung: `npm run dev:client`, dann
  * http://localhost:5173/brolegends-schaukasten.html?fall=haendler&breit=1
  *
- *   fall    draft (Vorgabe) · ult · haendler · ring · tab · spiel · lauf · blick · karte · turm
+ *   fall    draft (Vorgabe) · ult · haendler · ring · tab · spiel · lauf · blick · karte · aussen · turm
  *           tab: die Übersicht auf Tab, mit freiem Ult-Platz (Draft unten) und Zahlen für den Vergleich
  *           start: das Startbild (Menü) · laden: das Ladebild · ende / niederlage: das Endbild mit allen Zahlen
  *           ring: Händler mit vier Meisterstücken in der Tasche, der Ring der Macht gewählt (neunte Runde)
@@ -16,6 +16,8 @@
  *           lauf: zwei Dunkel-Bots kämpfen in der Mitte, mit vollen Meisterstücken — zum Ansehen der Effekte
  *           blick: das Spielbild an der Stelle x, z (Vorgabe: am äußeren Turm der engen Lane), die Welt läuft
  *           karte: die ganze Karte von oben, ohne Nebel (neue Karte, 14.12.2026)
+ *           aussen: ein Außendschungel von oben, der Streifen zwischen Lane und Rand (19.12.2026); `rand=-1` zeigt
+ *             den bei x < 0, sonst den bei x > 0. Von innen: `fall=blick&x=31&z=-22`
  *           turm: ein Eisturm aus der Nähe; `kaputt=1` zeigt ihn gefallen
  *           wirkt: die Wirkzeit (18.12.2026) — Tom holt zu `was=<Fähigkeit>` aus, angehalten bei `stand=<0–1>`
  *             (Vorgabe 0,6); `stand=lauf` lässt den Wurf in Echtzeit ablaufen und setzt ihn immer wieder neu an.
@@ -160,7 +162,7 @@ if (fall === 'draft' || fall === 'ult') {
   h.angriffUhr = 999;
   b.angriffUhr = 999;
   rechneSicht(w);
-} else if (fall === 'turm' || fall === 'karte') {
+} else if (fall === 'turm' || fall === 'karte' || fall === 'aussen') {
   const nr = Number(suche.get('turm') ?? 2);
   if (suche.get('kaputt') === '1') w.tuerme[nr]!.tot = true;
 } else if (fall === 'ring' || fall === 'spiel') {
@@ -317,7 +319,11 @@ function Spiel(): React.JSX.Element {
   return <Spielbild welt={welt} ich={fall === 'wirkt' ? seite : 0} laeuft steuer={steuer} />;
 }
 
-/** Die Kamera für `karte` und `turm`: fest, ohne Pinguin. */
+/** `fall=aussen`: so viele Meter der Karte (längs der Lanes) zeigt das Bild, und um dieses x liegt seine Mitte. */
+const AUSSEN_LANG = 88;
+const AUSSEN_MITTE = 29;
+
+/** Die Kamera für `karte`, `aussen` und `turm`: fest, ohne Pinguin. */
 function FesteKamera(): null {
   const kamera = useThree((s) => s.camera);
   const groesse = useThree((s) => s.size);
@@ -328,6 +334,14 @@ function FesteKamera(): null {
       kamera.position.set(0, hochkant ? 330 : 300, 0);
       kamera.up.set(hochkant ? 0 : -1, 0, hochkant ? 1 : 0);
       kamera.lookAt(0, 0, 0);
+    } else if (fall === 'aussen') {
+      // Wie `karte`, aber nur eine Seite: so hoch, dass der Streifen von Basis zu Basis längs ins Bild passt.
+      const hochkant = groesse.height >= groesse.width;
+      const x = (suche.get('rand') === '-1' ? -1 : 1) * AUSSEN_MITTE;
+      const hoehe = AUSSEN_LANG / Math.max(1, groesse.width / groesse.height) / (2 * Math.tan((12 * Math.PI) / 180));
+      kamera.position.set(x, hoehe, 0);
+      kamera.up.set(hochkant ? 0 : -1, 0, hochkant ? 1 : 0);
+      kamera.lookAt(x, 0, 0);
     } else {
       const t = w.tuerme[Number(suche.get('turm') ?? 2)]!;
       // Alle anderthalb Sekunden ein Schuss: Kern und Krone pulsieren wie im Spiel.
@@ -348,7 +362,7 @@ function Kartenblick(): React.JSX.Element {
   return (
     <Canvas
       dpr={[1, 2]}
-      camera={{ fov: fall === 'karte' ? 24 : 50, near: 0.5, far: 900, position: [0, 30, -60] }}
+      camera={{ fov: fall === 'turm' ? 50 : 24, near: 0.5, far: 900, position: [0, 30, -60] }}
       gl={{ antialias: true, toneMapping: NeutralToneMapping }}
       style={{ position: 'fixed', inset: 0 }}
     >
@@ -367,9 +381,9 @@ function Kartenblick(): React.JSX.Element {
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     {fall === 'spiel' || fall === 'lauf' || fall === 'blick' || fall === 'wirkt' || fall === 'startwahl' || fall === 'auto' || fall === 'null' || fall === 'begleiter' ? <Spiel /> : null}
-    {fall === 'karte' || fall === 'turm' ? <Kartenblick /> : null}
+    {fall === 'karte' || fall === 'aussen' || fall === 'turm' ? <Kartenblick /> : null}
     {fall === 'start' ? <BroLegends onBack={nichts} /> : null}
-    <div hidden={fall === 'spiel' || fall === 'lauf' || fall === 'blick' || fall === 'wirkt' || fall === 'startwahl' || fall === 'auto' || fall === 'null' || fall === 'begleiter' || fall === 'karte' || fall === 'turm' || fall === 'start'} className={stil.spiel} data-rechner={breit ? '' : undefined} style={{ background: 'radial-gradient(circle at 50% 35%, #3b7fae, #16324f 70%, #0b1a2b)' }}>
+    <div hidden={fall === 'spiel' || fall === 'lauf' || fall === 'blick' || fall === 'wirkt' || fall === 'startwahl' || fall === 'auto' || fall === 'null' || fall === 'begleiter' || fall === 'karte' || fall === 'aussen' || fall === 'turm' || fall === 'start'} className={stil.spiel} data-rechner={breit ? '' : undefined} style={{ background: 'radial-gradient(circle at 50% 35%, #3b7fae, #16324f 70%, #0b1a2b)' }}>
       {(fall === 'draft' || fall === 'ult') && <Auswahl held={h} saat={w.saat} platz={fall === 'ult' ? 3 : 2} breit={breit} onWaehle={nichts} onSpaeter={nichts} />}
       {(fall === 'haendler' || fall === 'ring') && <Haendler held={h} offen breit={breit} onKaufe={nichts} onVerkaufe={nichts} onPosten={nichts} onZu={nichts} />}
       {fall === 'laden' && <Ladebild geladen={false} zeile="Gegen Bot" />}

@@ -28,13 +28,16 @@ function sperren(): Uint8Array {
   if (gesperrt) return gesperrt;
   const g = new Uint8Array(B * H);
   const kreise = [...HINDERNISSE, ...TUERME.map((t) => ({ x: t.x, z: t.z, r: 1.6 })), ...NEXUS.map((n) => ({ x: n.x, z: n.z, r: 2.8 }))];
-  for (let cz = -HZ; cz <= HZ; cz += 1) {
-    for (let cx = -HX; cx <= HX; cx += 1) {
-      for (const k of kreise) {
-        if (Math.hypot(cx / F - k.x, cz / F - k.z) < k.r + LUFT) {
-          g[feld(cx, cz)] = 1;
-          break;
-        }
+  // Je Kreis nur die Felder in seinem Kasten: Mit dem Außendschungel sind es rund 200 Kreise auf 39 000 Feldern.
+  for (const k of kreise) {
+    const r = k.r + LUFT;
+    const z0 = Math.max(-HZ, Math.ceil((k.z - r) * F));
+    const z1 = Math.min(HZ, Math.floor((k.z + r) * F));
+    const x0 = Math.max(-HX, Math.ceil((k.x - r) * F));
+    const x1 = Math.min(HX, Math.floor((k.x + r) * F));
+    for (let cz = z0; cz <= z1; cz += 1) {
+      for (let cx = x0; cx <= x1; cx += 1) {
+        if (Math.hypot(cx / F - k.x, cz / F - k.z) < r) g[feld(cx, cz)] = 1;
       }
     }
   }
@@ -52,7 +55,7 @@ function flute(ziel: number): Int16Array {
   const g = sperren();
   const d = new Int16Array(B * H).fill(FERN);
   d[ziel] = 0;
-  // Dijkstra mit Eimern wäre genauer; für 5800 Felder reicht eine Schlange, die Felder bei Bedarf neu besucht.
+  // Dijkstra mit Eimern wäre genauer; für 39 000 Felder reicht eine Schlange, die Felder bei Bedarf neu besucht.
   const schlange = [ziel];
   for (let i = 0; i < schlange.length; i += 1) {
     const f = schlange[i]!;
@@ -81,12 +84,15 @@ function flute(ziel: number): Int16Array {
   return d;
 }
 
+/** So weit sucht `freiBei` (Felder): Aus der hintersten Ecke eines Massivs neben den Basen sind es 18 m bis zum freien Boden. */
+const SUCHE = 40;
+
 /** Das nächste freie Feld zu einem Punkt (der Punkt selbst kann in einem Felsen oder Turm liegen). */
 function freiBei(x: number, z: number): number {
   const g = sperren();
   const cx = Math.max(-HX, Math.min(HX, Math.round(x * F)));
   const cz = Math.max(-HZ, Math.min(HZ, Math.round(z * F)));
-  for (let r = 0; r <= 10; r += 1) {
+  for (let r = 0; r <= SUCHE; r += 1) {
     let best = -1;
     let bestD = Infinity;
     for (let dz = -r; dz <= r; dz += 1) {
@@ -159,6 +165,12 @@ export function naechsterSchritt(x: number, z: number, zx: number, zz: number, m
 export function wegLaenge(x: number, z: number, zx: number, zz: number): number {
   const d = flute(freiBei(zx, zz))[freiBei(x, z)]!;
   return d >= FERN ? Infinity : d / 10 / F;
+}
+
+/** Kann ein Pinguin hier stehen? Gefragt wird das Feld des Rasters (0,5 m), in dem der Punkt liegt. */
+export function begehbar(x: number, z: number): boolean {
+  if (Math.abs(x) > HALB_X || Math.abs(z) > HALB_Z) return false;
+  return !sperren()[feld(Math.round(x * F), Math.round(z * F))];
 }
 
 /** Der Punkt selbst, wenn man dort stehen kann — sonst die nächste freie Stelle (Klick in einen Felsen oder Turm). */
