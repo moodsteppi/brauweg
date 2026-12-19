@@ -522,6 +522,18 @@ ${wz > 0 ? wahrzeichenStil(wz) : 'farbe = vec3(0.6, 0.5, 0.45);'}
     if (u < 0.05) { farbe = putz * 0.5; rau = 0.95; }
     else if (u > 0.1 && u < 0.19 && v > 0.3) { farbe = vec3(0.47, 0.48, 0.49) * (u < 0.13 ? 0.8 : u > 0.17 ? 0.75 : 1.05) * (fract(v / 2.0) < 0.03 ? 0.7 : 1.0); rau = 0.45; }
   }
+  // 20.12. Nacht (Abwurf-Clip, runde26/kasten/strahl.png: 2,5-m-Würfel in rosa Putz wirkte wie ein Platzhalter): niedrige Nebengebäude
+  // (Traufe unter 3,1 m – Trafohäuschen, Kioske, Fertiggaragen) als Beton: Putzfarbe zu Grau gezogen, Plattenfugen, Schmutz unten;
+  // schmale Wände (unter 4,5 m) bekommen oben mittig ein Lüftungsgitter
+  if (neben && traufH > 0.5 && traufH < 3.1) {
+    vec3 beton = mix(vec3(dot(putz, vec3(0.33))), putz, 0.25) * vec3(1.0, 0.99, 0.96);
+    float platte = (fract(u / 1.25) < 0.012 || abs(v - traufH * 0.5) < 0.012) ? 0.78 : 1.0;
+    farbe = beton * platte * mix(0.72, 1.0, smoothstep(0.0, 0.7, v)) * (0.93 + 0.1 * rauschen(vec2(u, v) * 2.2)); rau = 0.95;
+    if (L < 4.5 && abs(u - L * 0.5) < 0.42 && v > traufH - 0.95 && v < traufH - 0.35) {
+      float lam = fract((v - traufH + 0.95) / 0.075);
+      farbe = vec3(0.32, 0.33, 0.33) * (lam < 0.45 ? 0.55 : 1.0) * ((abs(u - L * 0.5) > 0.38 || v < traufH - 0.91 || v > traufH - 0.39) ? 0.7 : 1.0); rau = 0.6;
+    }
+  }
   }
   diffuseColor.rgb = farbe;
   roughnessFactor = rau;
