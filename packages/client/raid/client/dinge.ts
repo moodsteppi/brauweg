@@ -17,7 +17,7 @@ const ringSchluessel = (q: DingZeile) => { const a = ARTEN[q[1]], typ = DINGE[a]
 
 const mat = (farbe: number, rau = 0.6, metall = 0) => new THREE.MeshStandardMaterial({ color: farbe, roughness: rau, metalness: metall });
 const M = {
-  stahl: mat(0x2a2c30, 0.35, 0.8), dunkel: mat(0x18191b, 0.5, 0.4), holz: mat(0x6b4426, 0.7), rot: mat(0xb3221b, 0.45, 0.3),
+  stahl: mat(0x2a2c30, 0.42, 0.8), dunkel: mat(0x18191b, 0.5, 0.4), holz: mat(0x6b4426, 0.7), rot: mat(0xb3221b, 0.45, 0.3),
   messing: mat(0xc9a046, 0.35, 0.8), weiss: mat(0xeeeeea, 0.7), gruen: mat(0x2f7a3a, 0.6), silber: mat(0xc0c4c8, 0.3, 0.9), klinge: mat(0x868b90, 0.42, 0.7), // 12.12. Nacht: Machetenklinge in silber spiegelte den Himmel fast reinweiß
  
   gold: mat(0xe0b040, 0.25, 1), papier: mat(0x5d8a4c, 0.9), griff: mat(0x222222, 0.8), orange: mat(0xe07a20, 0.6), blau: mat(0x2b5b9a, 0.5),
@@ -41,11 +41,12 @@ const MUSTER_FARBE = [
    float hp = mn(vec3(vMP.x * 300.0, vMP.y * 300.0, vMP.z * 10.0));
    diffuseColor.rgb *= (1.0 - 0.38 * hl) * (0.86 + 0.24 * hp) * (0.92 + 0.16 * mn(vMP * vec3(9.0, 9.0, 1.5))) * (1.0 - 0.2 * smoothstep(0.64, 0.82, mn(vMP * 20.0)));`,
   // Stahl: Brünierung fleckig, blanke Abriebstellen (heller), Schleifspuren längs, einzelne helle Kratzer
-  `float ss = mn(vec3(vMP.x * 260.0, vMP.y * 260.0, vMP.z * 5.0)), sf = mn(vMP * 28.0), ab = smoothstep(0.6, 0.78, mn(vMP * 13.0 + 3.7));
+  // 19.12. Abend: Abriebflecken waren groß, hell UND glatt → spiegelten den Himmel als milchige Kleckse; jetzt selten, klein, nur leicht heller
+  `float ss = mn(vec3(vMP.x * 260.0, vMP.y * 260.0, vMP.z * 5.0)), sf = mn(vMP * 28.0), ab = smoothstep(0.74, 0.88, mn(vMP * 22.0 + 3.7));
    float kr = smoothstep(0.975, 0.995, mn(vec3(vMP.x * 150.0, vMP.y * 150.0, vMP.z * 7.0))) * step(0.55, mn(vMP * 9.0 + 1.3)); // selten, lang gezogen, nur in Abriebzonen
    diffuseColor.rgb *= (0.8 + 0.3 * ss) * (0.85 + 0.3 * sf);
-   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.43, 0.45), ab * 0.55);
-   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.51, 0.53), kr * 0.6);`,
+   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.3, 0.31, 0.33), ab * 0.4);
+   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.45, 0.46, 0.48), kr * 0.4);`,
   // Griff: Fischhaut (Rauten) und matte Kanten
   `vec2 fq = fract(vec2(vMP.z + vMP.y, vMP.z - vMP.y) * 200.0);
    float fh = smoothstep(0.08, 0.24, min(min(fq.x, 1.0 - fq.x), min(fq.y, 1.0 - fq.y)));
@@ -53,7 +54,7 @@ const MUSTER_FARBE = [
 ];
 const MUSTER_RAU = [
   `roughnessFactor = clamp(roughnessFactor * (0.85 + 0.3 * hp) + 0.08 * hl, 0.05, 1.0);`,
-  `roughnessFactor = clamp(roughnessFactor * (0.55 + 0.9 * sf) - 0.12 * ab - 0.2 * kr, 0.05, 1.0);`,
+  `roughnessFactor = clamp(roughnessFactor * (0.8 + 0.5 * sf) - 0.05 * ab - 0.12 * kr, 0.05, 1.0);`,
   `roughnessFactor = clamp(roughnessFactor + 0.15 * (1.0 - fh), 0.05, 1.0);`,
 ];
 function muster(m: THREE.MeshStandardMaterial, art: 0 | 1 | 2) {
@@ -138,7 +139,7 @@ export function modellFuer(art: Art): THREE.Object3D {
         box(0.005, 0.02, 0.006, M.stahl, 0, 0.012, 0.032),            // Abzug
         box(0.022, 0.01, 0.008, M.stahl, 0, 0.068, -0.03), box(0.005, 0.01, 0.008, M.stahl, 0, 0.068, 0.14), // Kimme, Korn
         box(0.002, 0.012, 0.03, M.griff, 0.0155, 0.054, 0.085),       // Auswurffenster rechts
-        box(0.026, 0.006, 0.07, M.stahl, 0, 0.012, 0.105),            // Staubschutz vor dem Bügel
+        box(0.026, 0.006, 0.05, M.stahl, 0, 0.012, 0.098),            // Staubschutz vor dem Bügel (19.12. Abend: ragte 1,5 cm unter der Mündung vor)
       );
       for (let k = 0; k < 6; k++) g.add(box(0.0312, 0.024, 0.0018, M.griff, 0, 0.049, -0.03 + k * 0.006)); // Griffrillen am Schlitten
       break;
@@ -195,20 +196,36 @@ export function modellFuer(art: Art): THREE.Object3D {
     }
     // 19.12.: Revolver – Trommel mit Kammern, langer runder Lauf mit Laufschiene, gebogener Holzgriff, Hahn
     case 'revolver': {
-      const trommel = zyl(0.026, 0.045, M.stahl, 0, 0.04, 0.03, false); trommel.rotation.x = Math.PI / 2;
+      // 19.12. Abend: vorher Kasten + langes Rohr (Trommel ging im Rahmen unter, Hahn kaum zu sehen, Griff ein Brett).
+      // Jetzt: Rahmen als Umriss mit Oberbrücke und Stoßboden, Trommel breiter als der Rahmen mit sechs Rillen,
+      // 11-cm-Lauf mit Unterlauf-Schiene, Hahn mit Sporn nach hinten, geschwungener Holzgriff („Vogelkopf“)
+      const ty = 0.042, tz = 0.028;                                  // Trommelmitte
+      const trommel = zyl(0.026, 0.044, M.stahl, 0, ty, tz); trommel.rotation.x = Math.PI / 2;
       g.add(
-        box(0.024, 0.05, 0.09, M.stahl, 0, 0.04, 0.03),              // Rahmen
+        // Rahmen: hinten Stoßboden bis unter den Hahn, oben Brücke über der Trommel, unten bis vor den Bügel
+        profil([-0.012, 0.004, 0.004, 0.056, 0.062, 0.062, 0.05, 0.004, -0.004, -0.026, -0.03, -0.022],
+               [0.004, 0.004, 0.012, 0.012, 0.02, 0.07, 0.074, 0.074, 0.07, 0.07, 0.05, 0.016], 0.02, M.stahl),
         trommel,
-        rohr(0.01, 0.01, 0.15, M.stahl, 0, 0.055, 0.15),             // Lauf
-        box(0.008, 0.012, 0.15, M.stahl, 0, 0.068, 0.15),            // Laufschiene
-        box(0.004, 0.012, 0.006, M.stahl, 0, 0.078, 0.22),           // Korn
-        box(0.006, 0.02, 0.012, M.stahl, 0, 0.07, -0.02),            // Hahn
-        buegel(0.018, 0.012, 0.035, M.stahl),                         // Abzugsbügel
-        box(0.005, 0.018, 0.006, M.stahl, 0, 0.012, 0.022),           // Abzug
+        rohr(0.0095, 0.0095, 0.11, M.stahl, 0, 0.056, 0.115),       // Lauf
+        box(0.014, 0.018, 0.105, M.stahl, 0, 0.042, 0.115),         // Unterlauf-Schiene (Ausstoßerstange darin)
+        box(0.008, 0.008, 0.11, M.stahl, 0, 0.068, 0.115),          // Laufschiene oben
+        box(0.004, 0.01, 0.01, M.stahl, 0, 0.076, 0.163),           // Korn
+        box(0.012, 0.006, 0.008, M.stahl, 0, 0.077, -0.016),        // Kimme in der Brücke
+        kipp(0.008, 0.02, 0.01, M.stahl, 0, 0.073, -0.022, -0.35),  // Hahn
+        kipp(0.011, 0.005, 0.016, M.stahl, 0, 0.081, -0.031, 0.25), // Hahnsporn, flach nach hinten
+        buegel(0.017, 0.006, 0.026, M.stahl),                        // Abzugsbügel
+        box(0.005, 0.02, 0.006, M.stahl, 0, 0.008, 0.02),            // Abzug
+        rohr(0.004, 0.004, 0.012, M.stahl, 0, ty, tz + 0.028),       // Ausstoßerkopf vor der Trommel
       );
-      for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2, c = zyl(0.006, 0.047, M.dunkel, Math.sin(a) * 0.016, 0.04 + Math.cos(a) * 0.016, 0.03); c.rotation.x = Math.PI / 2; g.add(c); }
-      const griff = gedreht([[0.016, 0.02], [0.018, -0.02], [0.02, -0.06], [0.015, -0.085], [-0.02, -0.085], [-0.022, -0.06], [-0.018, -0.02], [-0.02, 0.02]], -0.012, 0.02, 0.35, 0.03, M.holz);
-      g.add(griff);
+      for (let k = 0; k < 6; k++) {
+        const a = (k / 6) * Math.PI * 2, b = a + Math.PI / 6;
+        const c = zyl(0.0055, 0.045, M.dunkel, Math.sin(a) * 0.016, ty + Math.cos(a) * 0.016, tz); c.rotation.x = Math.PI / 2; g.add(c); // Kammern
+        const r = box(0.006, 0.006, 0.03, M.dunkel, Math.sin(b) * 0.024, ty + Math.cos(b) * 0.024, tz); r.rotation.z = -b; g.add(r);   // Rillen außen
+      }
+      // Griff: Umriss in der Ebene, nach hinten geschwungen, unten gerundet (Vogelkopf), Holz mit Fase
+      g.add(profil([-0.004, -0.03, -0.038, -0.046, -0.05, -0.044, -0.03, -0.012, -0.006, -0.006, 0.002],
+                   [0.012, 0.05, 0.03, 0.0, -0.035, -0.06, -0.068, -0.058, -0.03, -0.004, 0.004], 0.03, M.holz));
+      g.add(box(0.032, 0.006, 0.008, M.stahl, 0, 0.004, -0.004)); // Griffrahmen-Kante
       break;
     }
     // 19.12.: Molotow – grüne Glasflasche (Bauch + Hals), Lappen im Hals, oben ein Stück glühender Stoff
