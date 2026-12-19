@@ -25,6 +25,7 @@ import { TanksOnlineGateway } from './realtime/tanks-online.js';
 import { IceGateway } from './realtime/ice.js';
 import { BroRemoteGateway } from './realtime/broremote.js';
 import { RaidGateway } from './realtime/raid.js';
+import { RoyaleGateway } from './realtime/royale.js';
 import { PartyRuntime } from './runtime/party.js';
 import { Vermittlung } from './suche/vermittlung.js';
 import { zufallsFensterDauer } from './suche/schlange.js';
@@ -253,8 +254,14 @@ async function main(): Promise<void> {
     new RaidGateway(app.server, config.env === 'development' ? [] : [config.publicUrl, ...APP_ORIGINS],
       [resolve(CLIENT_DIR, 'raid'), resolve(here, '../../../client/public/raid')]);
   }
+  // Göttingen Battle Royale (19.12.2026, erst nur staging): dieselbe Stadt und dieselben Weltdaten wie der Raid,
+  // eigene Kennung, damit die Produktion es mit der Release-Liste getrennt freischalten kann.
+  if (imUmfang(umfang, 'royale')) {
+    new RoyaleGateway(app.server, config.env === 'development' ? [] : [config.publicUrl, ...APP_ORIGINS],
+      [resolve(CLIENT_DIR, 'raid'), resolve(here, '../../../client/public/raid')]);
+  }
   app.server.on('upgrade', (anfrage, socket) => {
-    if (!['/ws', '/ws/broremote', '/ws/ice', '/ws/tanks-online', '/ws/raid'].includes(anfrage.url?.split('?')[0] ?? '')) {
+    if (!['/ws', '/ws/broremote', '/ws/ice', '/ws/tanks-online', '/ws/raid', '/ws/royale'].includes(anfrage.url?.split('?')[0] ?? '')) {
       socket.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n');
     }
   });

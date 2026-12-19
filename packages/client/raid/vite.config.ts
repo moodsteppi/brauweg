@@ -12,16 +12,30 @@ import { defineConfig } from 'vite';
  *
  * Der Hauptbau kopiert `public/` (also auch `public/raid/`) nach `dist/`; dieser Bau legt danach nur
  * `index.html` und `assets/` nach `dist/raid/` — deshalb `emptyOutDir: false`, sonst wären die Weltdaten weg.
+ *
+ * Seit dem 19.12.2026 baut er zwei Seiten: `index.html` (Raid) und `br.html` (Göttingen Battle Royale, eigener Client in `br/`,
+ * Regeln in `packages/royale-kern`). Battle Royale liegt bewusst unter /raid/, weil es dieselben Weltdaten über dieselben relativen
+ * Pfade lädt. royale-kern spricht raid-kern als Paket an (`@brauweg/raid-kern/kampf`) — der Alias lenkt das hier auf die Quellen,
+ * damit Raid und Battle Royale im Browser dieselben Module teilen und nichts aus einem `dist/` gebündelt wird.
  */
 export default defineConfig(({ command }) => ({
   root: fileURLToPath(new URL('.', import.meta.url)),
   base: '/raid/',
   // In der Entwicklung liefert Vite die Weltdaten selbst; im Bau hat sie der Hauptbau schon kopiert.
   publicDir: command === 'serve' ? fileURLToPath(new URL('../public/raid', import.meta.url)) : false,
+  resolve: {
+    alias: [{ find: /^@brauweg\/raid-kern\/(.*)$/, replacement: fileURLToPath(new URL('../../raid-kern/src/', import.meta.url)) + '$1.ts' }],
+  },
   build: {
     outDir: fileURLToPath(new URL('../dist/raid', import.meta.url)),
     emptyOutDir: false,
     target: 'esnext',
+    rollupOptions: {
+      input: {
+        index: fileURLToPath(new URL('./index.html', import.meta.url)),
+        br: fileURLToPath(new URL('./br.html', import.meta.url)),
+      },
+    },
   },
   server: {
     port: 5175,

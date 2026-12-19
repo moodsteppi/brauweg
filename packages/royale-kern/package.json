@@ -1,0 +1,23 @@
+{
+  "name": "@brauweg/royale-kern",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./*": {
+      "types": "./dist/src/*.d.ts",
+      "import": "./dist/src/*.js"
+    }
+  },
+  "scripts": {
+    "build": "node ../../werkzeug/dist-raeumen.mjs && tsc",
+    "test": "npm run build && node --test dist/test/"
+  },
+  "dependencies": {
+    "@brauweg/raid-kern": "*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.5.0"
+  }
+}

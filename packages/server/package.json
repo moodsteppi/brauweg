@@ -15,6 +15,7 @@
   "dependencies": {
     "@brauweg/broremote-kern": "*",
     "@brauweg/raid-kern": "*",
+    "@brauweg/royale-kern": "*",
     "@brauweg/flyingbro-kern": "*",
     "@brauweg/game-api": "*",
     "@brauweg/game-brochess": "*",
