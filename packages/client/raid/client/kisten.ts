@@ -176,6 +176,8 @@ export class Kisten {
   /** 19.12.: geschlossene Waffen-/Wertkisten glimmen (Licht dringt aus der Deckelfuge, pulsiert) – die nächsten 8 in 35 m */
   private glimm: THREE.Sprite[] = [];
   private glimmZiele: Kiste[] = []; private glimmUhr = 0;
+  /** 19.12. Abend: nächste glimmende (geschlossene Waffen-/Wert-)Kiste – für das Glitzern im Ohr */
+  naechsteGlimmend(): { x: number; y: number; wache: boolean } | null { const k = this.glimmZiele.find((k) => !k.offen); return k ? { x: k.x, y: k.y, wache: (k.n & 128) !== 0 } : null; }
   /** Öffnungen der letzten Sekunde (für Staub, Inhalt-Auftauchen in dinge.ts) */
   readonly neuOffen: { x: number; y: number; z: number; t: number }[] = [];
 

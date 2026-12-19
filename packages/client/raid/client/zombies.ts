@@ -31,6 +31,17 @@ const VERZUG = 110;
 const KOLOSS_BEUGE = -0.3;
 const HOEHE = 1.8;
 /** Reihenfolge der Clips im Export */
+/** Root Motion entfernen: linearen Trend der Hüftspur (erster → letzter Schlüssel) abziehen, das Wippen bleibt (13.12. Stapfen, 19.12. Gehen/Rennen) */
+function ohneWurzel(c: THREE.AnimationClip, mitte = false) {
+  for (const tr of c.tracks) {
+    if (!/hip\.position$/i.test(tr.name)) continue;
+    const v = tr.values, n = tr.times.length, T = tr.times[n - 1] || 1;
+    const d = [v[(n - 1) * 3] - v[0], v[(n - 1) * 3 + 1] - v[1], v[(n - 1) * 3 + 2] - v[2]];
+    for (let i = 0; i < n; i++) { const f = tr.times[i] / T; for (let k = 0; k < 3; k++) v[i * 3 + k] -= d[k] * f; }
+    // mitte: auch den festen Versatz der Hüfte (Mittel über den Clip) abziehen – Rennen stand sonst ~1,5 m vor der Lage
+    if (mitte) for (let k = 0; k < 3; k++) { let s = 0; for (let i = 0; i < n; i++) s += v[i * 3 + k]; s /= n; for (let i = 0; i < n; i++) v[i * 3 + k] -= s; }
+  }
+}
 const CLIPS = ['stehen', 'gehen', 'rennen', 'schlagen', 'fallen', 'treffer', 'hacken', 'stapfen'] as const;
 type Clip = (typeof CLIPS)[number];
 
@@ -38,6 +49,8 @@ interface Vorlage { szene: THREE.Object3D; clips: Map<Clip, THREE.AnimationClip>
 interface Untoter {
   /** 19.12.: Feuer-Nummer in stimmung, solange er brennt */
   feuer?: number;
+  /** 19.12. Abend: Merkmale der letzten Zeile (Bits, siehe ZombieZeile) */
+  merk?: number;
   obj: THREE.Object3D; mixer?: THREE.AnimationMixer; aktionen: Map<Clip, THREE.AnimationAction>; jetzt?: Clip;
   gesehen: number; phase: number; trefferBis?: number; liegen: number; kipp: number;
   /** Sekunden seit dem letzten Schlag (negativ: holt noch aus), undefined außerhalb des Angriffs */
@@ -66,6 +79,15 @@ export class Zombies {
   /** 19.12.: Feuer an brennenden Zombies (haupt hängt stimmung.feuer/feuerWeg/feuerSetzen an) */
   feuerAn?: (pos: THREE.Vector3) => number; feuerWeg?: (id: number) => void; feuerSetzen?: (id: number, pos: THREE.Vector3) => void;
   private brennende = 0; private feuerPos = new THREE.Vector3();
+  /** 19.12. Abend: Warnstreifen am Boden in Ansturm-Richtung (während des Lauerns), höchstens 4 gleichzeitig */
+  private warnung = (() => {
+    const geo = new THREE.PlaneGeometry(1.3, 1).rotateX(-Math.PI / 2).translate(0, 0, 0.5); // Länge entlang +z (= Blick vorwärts wie das Modell)
+    const mat = new THREE.MeshBasicMaterial({ color: 0xff2a1a, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+    return Array.from({ length: 4 }, () => { const m = new THREE.Mesh(geo, mat.clone()); m.visible = false; m.renderOrder = 3; return m; });
+  })();
+  private warnN = 0;
+  /** 19.12. Abend: Koloss setzt zum Ansturm an (haupt: Brüllen) */
+  ansturm?: (x: number, y: number) => void;
   private loeschen(u: Untoter) { if (u.feuer !== undefined) { this.feuerWeg?.(u.feuer); u.feuer = undefined; this.brennende--; } }
   /** Materialklone je Art und Ton (Original → Klon), damit nicht jeder Zombie eigene Materialien hat */
   private toene = new Map<string, Map<THREE.Material, THREE.Material>>();
@@ -100,6 +122,9 @@ export class Zombies {
           : /fall|death|die/.test(n) ? 'fallen' : /hit|hurt/.test(n) ? 'treffer' : CLIPS[i];
         if (name) clips.set(name, c);
       });
+      // 19.12. Abend: auch Gehen und Rennen tragen Root Motion (Hüfte wandert je Schleife, gemessen 1,4/0,4/0,8 bzw. 2,7/0,6/1,6 Einheiten) –
+      // das Modell lief seiner Lage voraus und sprang je Schleife zurück (beim Koloss-Ansturm bis 10 m sichtbar). Trend abziehen wie beim Stapfen.
+      for (const n of ['gehen', 'rennen'] as const) { const c = clips.get(n); if (c) ohneWurzel(c, n === 'rennen'); }
       this.vorlage = { szene: wurzel, clips };
       // eigener Hackschlag für den Axtmann (Tripo-Vorlage „chop“ auf dasselbe Skelett, 12.12. abends) – kommt getrennt, nur Knochenspuren
       new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('modelle/zombie_hacken.glb').then((h) => {
@@ -110,12 +135,7 @@ export class Zombies {
       new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('modelle/zombie_stapfen.glb').then((h) => {
         const c = h.animations[0];
         if (!c) return;
-        for (const tr of c.tracks) {
-          if (!/hip\.position$/i.test(tr.name)) continue;
-          const v = tr.values, n = tr.times.length, T = tr.times[n - 1] || 1;
-          const d = [v[(n - 1) * 3] - v[0], v[(n - 1) * 3 + 1] - v[1], v[(n - 1) * 3 + 2] - v[2]];
-          for (let i = 0; i < n; i++) { const f = tr.times[i] / T; for (let k = 0; k < 3; k++) v[i * 3 + k] -= d[k] * f; }
-        }
+        ohneWurzel(c);
         clips.set('stapfen', c);
       }).catch(() => { /* ohne: Koloss geht wie die anderen */ });
       // vorhandene Platzhalter ersetzen
@@ -271,6 +291,7 @@ export class Zombies {
     const ia = new Map<number, ZombieZeile>(a.z.map((z) => [z[0], z]));
     const jetzt = performance.now();
     const kx = kamera.position.x, kz = kamera.position.z;
+    for (const w of this.warnung) w.visible = false; this.warnN = 0;
     for (const zb of b.z) {
       let u = this.liste.get(zb[0]);
       const art = zb[7] ?? 0;
@@ -292,7 +313,10 @@ export class Zombies {
       u.obj.rotation.z = k * 0.25 * u.kipp;
       u.obj.position.y += k * 0.12;
       // 19.12.: brennt (Molotow) – Flamme folgt dem Zombie, ein Feuer je Brennendem, höchstens 10
-      const brennt = zb[8] === 1;
+      const merk = zb[8] ?? 0, brennt = (merk & 1) !== 0;
+      // Ansturm beginnt: Brüllen (einmal je Lauern)
+      if ((merk & 2) && !((u.merk ?? 0) & 2)) this.ansturm?.(l(1), l(2));
+      u.merk = merk;
       if (brennt && u.feuer === undefined && this.feuerAn && this.brennende < 10) { u.feuer = this.feuerAn(u.obj.position); this.brennende++; }
       if (u.feuer !== undefined) {
         if (!brennt) { this.feuerWeg?.(u.feuer); u.feuer = undefined; this.brennende--; }
@@ -305,6 +329,18 @@ export class Zombies {
       if (u.mixer) {
         if (zustand === 4) this.spielen(u, 'treffer', u.liegen < 1 ? 1 : 0.001);
         else if ((u.trefferBis ?? 0) > jetzt) this.spielen(u, 'treffer', 1.6);
+        // 19.12. Abend: Koloss-Ansturm – lauert (geduckt, stampft auf der Stelle), rennt (schneller Rennclip, vorgebeugt), benommen (wankt)
+        else if (merk & 2) {
+          this.spielen(u, this.vorlage?.clips.has('stapfen') ? 'stapfen' : 'stehen', 1.5 * cf); u.obj.rotation.x = 0.25; u.obj.position.y -= 0.1;
+          // Warnstreifen: 11 m in Blickrichtung, wächst und pulsiert
+          if (this.warnN < this.warnung.length) {
+            const w = this.warnung[this.warnN++]; if (!w.parent) this.gruppe.add(w);
+            w.visible = true; w.position.set(l(1), l(3) + 0.06, -l(2)); w.rotation.y = Math.PI - blick;
+            w.scale.set(1, 1, 11); (w.material as THREE.MeshBasicMaterial).opacity = 0.28 + 0.22 * Math.sin(jetzt / 70);
+          }
+        }
+        else if (merk & 4) { this.spielen(u, 'rennen', 1.25 * cf); u.obj.rotation.x = 0.22; }
+        else if (merk & 8) { this.spielen(u, 'treffer', 0.5); u.obj.rotation.z = Math.sin(jetzt / 140) * 0.12; }
         else if (zustand === 3) {
           // Schlag aus dem Clip-Abschnitt Ausholen → Treffer → Nachschwung, zeitlich am Server-Biss ausgerichtet
           if (u.seit === undefined) { u.seit = -A.ausholen; u.bissZeit = jetzt; }

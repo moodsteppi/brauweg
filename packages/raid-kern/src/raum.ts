@@ -334,6 +334,7 @@ export class Raum {
     const phase = r.phase;
     if (phase !== this.phaseAlt) { this.phaseAlt = phase; if (phase < PHASEN.length) this.ereignisse.push(['phase', phase]); }
     this.horde.wut = r.dunkel;
+    this.horde.haerte = [0, 0.35, 0.5, 0.8, 1][Math.min(phase, 4)]; // 19.12.: Nachrücker werden mit der Runde härter
     // nachts kommen Horden zu den Lebenden
     if (PHASEN[Math.min(phase, 4)].nacht && this.tick % (TAKT * 40) === 0) {
       for (const t of this.teilnehmer.values()) if (!t.bot && t.leben > 0 && !t.draussen) this.horde.herholen(t.k.x, t.k.y, 7, 35, 60);
@@ -1317,6 +1318,7 @@ export class Raum {
   private wuerfe: { id: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; von: number; boden: number; molotow: boolean }[] = [];
   /** Brandfelder der Molotows (19.12.): alle 0,5 s Schaden im Umkreis */
   private braende: { x: number; y: number; z: number; t: number; puls: number; von: number }[] = [];
+  private nachbrennPuls = 0;
   private wurfNr = 0;
   private werfen(t: Teilnehmer, e: Eingabe) {
     const i = t.inv;
@@ -1351,10 +1353,26 @@ export class Raum {
         this.wucht(g, GRANATE_R, 190, 70, 80, 140);
       }
     }
+    // 19.12.: Nachbrennen – wer brennt und gerade nicht im Feuer getroffen wurde, verliert alle 0,5 s 8 Leben (seit die Zombies fliehen,
+    // tötete der Molotow sonst kaum noch)
+    this.nachbrennPuls -= dt;
+    if (this.nachbrennPuls <= 0) {
+      this.nachbrennPuls = 0.5;
+      for (const z of this.horde.zombies) {
+        if (z.zustand === Z.TOT || (z.brenntBis ?? 0) <= this.horde.zeit || this.horde.zeit - (z.brandZeit ?? -9) < 0.45) continue;
+        const taeter = this.teilnehmer.get(z.brennVon ?? -1) ?? null;
+        if (this.horde.verletzen(z, 8, z.x, z.y, taeter?.id ?? -1) && taeter) taeter.erledigt++;
+      }
+    }
     for (let n = this.braende.length - 1; n >= 0; n--) {
       const b = this.braende[n];
       b.t -= dt; b.puls -= dt;
       if (b.t <= 0) { this.braende.splice(n, 1); continue; }
+      // 19.12.: wer im Feuer (oder knapp davor) steht, flieht nach außen – jeden Takt, nicht nur beim Puls
+      for (const z of this.horde.zombies) {
+        if (z.zustand === Z.TOT || Math.abs(z.x - b.x) > MOLOTOW_R + 0.6 || Math.abs(z.y - b.y) > MOLOTOW_R + 0.6 || Math.abs(z.z - b.z) > 2) continue;
+        if (Math.hypot(z.x - b.x, z.y - b.y) < MOLOTOW_R + 0.6) { z.fliehX = b.x; z.fliehY = b.y; z.fliehBis = this.horde.zeit + 0.5; }
+      }
       if (b.puls > 0) continue;
       b.puls = 0.5;
       // je Puls: Zombies 16 (32/s – Schlurfer nach ~2 s tot, Koloss hält es lange aus), Spieler 7; kein Stoß
@@ -1362,7 +1380,7 @@ export class Raum {
       for (const z of this.horde.zombies) {
         if (z.zustand === Z.TOT || Math.abs(z.x - b.x) > MOLOTOW_R || Math.abs(z.y - b.y) > MOLOTOW_R || Math.abs(z.z - b.z) > 2) continue;
         if (Math.hypot(z.x - b.x, z.y - b.y) >= MOLOTOW_R) continue;
-        z.brenntBis = this.horde.zeit + 1.6; // brennt nach dem Verlassen des Feuers noch kurz
+        z.brenntBis = this.horde.zeit + 2; z.brennVon = b.von; z.brandZeit = this.horde.zeit; // brennt nach dem Verlassen des Feuers noch 2 s (Nachbrennen unten)
         if (this.horde.verletzen(z, 16, z.x, z.y, taeter?.id ?? -1) && taeter) taeter.erledigt++;
       }
       for (const o of this.teilnehmer.values()) {
@@ -1377,6 +1395,24 @@ export class Raum {
   /** Bläher platzen (13.12.): Schaden im Umkreis PLATZ_R für Zombies (PLATZ_Z), Spieler (PLATZ_S) und Autos, linear zur Mitte;
    *  ein Bläher im Umkreis platzt mit (Kette, höchstens 20 je Takt) */
   private platzen() {
+    // 19.12. Abend: Koloss-Beute – eine Waffe (mindestens Ungewöhnlich, eher besser), Munition dafür, halb so oft eine Granate;
+    // im Kreis um den Leichnam, damit es nicht in ihm verschwindet
+    for (let n = 0; n < 6 && this.horde.gefallen.length; n++) {
+      const g = this.horde.gefallen.shift()!;
+      const waffen: Art[] = ['sturm', 'mp', 'schrot', 'gewehr', 'revolver'];
+      const art = waffen[Math.floor(this.zufall() * waffen.length)];
+      const teile: Ding[] = [{ id: 0, art, n: 1, x: 0, y: 0, z: 0 }, { id: 0, art: DINGE[art].waffe!.muni as Art, n: 12, x: 0, y: 0, z: 0 }];
+      if (this.zufall() < 0.5) teile.push({ id: 0, art: 'granate', n: 1, x: 0, y: 0, z: 0 });
+      stufeGeben(teile[0], this.zufall, 1);
+      teile.forEach((d, i) => {
+        const w = (i / teile.length) * Math.PI * 2 + this.zufall(), r = 1.1;
+        let x = g.x + Math.sin(w) * r, y = g.y + Math.cos(w) * r;
+        if (this.welt.strahl(g.x, g.y, x, y, g.z + 0.5) < 1) { x = g.x; y = g.y; } // Wand dazwischen: auf den Leichnam
+        Object.assign(d, { x, y, z: Math.max(this.hoehe(x, y), g.z) });
+        this.dingDazu(d);
+      });
+      this.ereignisse.push(['kolossBeute', Math.round(g.x * 10) / 10, Math.round(g.y * 10) / 10, Math.round(g.z * 10) / 10, teile[0].stufe ?? 0]);
+    }
     for (let n = 0; n < 20 && this.horde.platzer.length; n++) {
       const p = this.horde.platzer.shift()!;
       this.ereignisse.push(['platzt', Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10, Math.round(p.z * 10) / 10]);
