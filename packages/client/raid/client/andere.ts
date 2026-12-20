@@ -1,12 +1,15 @@
 // Übernommen aus der Werkstatt (entwuerfe/pc-spiel/spiel/src/client/andere.ts) per werkzeug/nach_broweg.py – dort ändern, nicht hier.
 // Andere Spieler und Bots: Figuren mit Namensschild, 100 ms hinterher geglättet zwischen zwei Ständen.
 import * as THREE from 'three';
-import type { SpielerZeile, Steckbrief } from '../../../raid-kern/src/protokoll.ts';
+import { TAKT, type SpielerZeile, type Steckbrief } from '../../../raid-kern/src/protokoll.ts';
 import { Figur } from './figur.ts';
 import type { Stand } from './netz.ts';
 
 /** 20.12.: Versatz passt sich dem Abstand der Stände an – 15/s (alter Server, offline) 110 ms, 30/s (mit Zwischenständen) ~75 ms */
 const VERZUG_MAX = 110, VERZUG_MIN = 65;
+/** 20.12. (Robin: „keine Verzögerung“, Proben mit Ping-Verzögerer): bei schwankender Ankunft darf der Versatz bis hierhin wachsen */
+const VERZUG_SCHWANK_MAX = 220;
+const TAKT_ZEITACHSE = typeof location === 'undefined' || !location.search.includes('ohnetaktachse');
 
 function schild(text: string, farbe: string): THREE.Sprite {
   const c = document.createElement('canvas');
@@ -58,11 +61,30 @@ export class Andere {
   /** gleitender Abstand der Stände (ms) und daraus der Versatz */
   private abstand = 66;
   verzug = VERZUG_MAX;
+  /** 20.12.: Ankunft minus Takt-Zeit der letzten Stände und daraus die Streuung (p95 − min) */
+  private versatz: number[] = [];
+  private basis = Infinity;
+  schwank = 0;
   stand(s: Stand) {
     const vor = this.verlauf[this.verlauf.length - 1];
     if (vor && s.tick <= vor.tick && vor.tick - s.tick < 60) return; // verspätet/doppelt
     if (vor && s.tick < vor.tick) this.verlauf.length = 0; // neue Runde: Takt fängt von vorn an
-    if (vor) { this.abstand += (Math.min(200, s.zeit - vor.zeit) - this.abstand) * 0.05; this.verzug = Math.max(VERZUG_MIN, Math.min(VERZUG_MAX, this.abstand * 2.2)); }
+    if (vor && s.tick < vor.tick) { this.versatz.length = 0; this.basis = Infinity; }
+    if (vor) this.abstand += (Math.min(200, s.zeit - vor.zeit) - this.abstand) * 0.05;
+    if (TAKT_ZEITACHSE) {
+      // Zeitachse aus dem Server-Takt statt der Ankunftszeit: Ankunft − Takt·33 ms streut mit der Netz-Schwankung. Untere Hülle der
+      // letzten ~2 s = schnellste Ankunft; jeder Stand bekommt Takt-Zeit + diese Hülle, die Streuung darüber geht in den Versatz.
+      const ankunft = s.zeit, tz = s.tick * (1000 / TAKT);
+      this.versatz.push(ankunft - tz); if (this.versatz.length > 60) this.versatz.shift();
+      let min = Infinity; for (const v of this.versatz) min = Math.min(min, v);
+      const sort = [...this.versatz].sort((x, y) => x - y), p95 = sort[Math.floor(sort.length * 0.95)] ?? min;
+      this.schwank += ((p95 - min) - this.schwank) * (p95 - min > this.schwank ? 0.3 : 0.02); // schnell rauf, langsam runter
+      // Basis stetig: sinkt sofort auf eine schnellere Ankunft, steigt nur sehr langsam (kein Springen, wenn der schnellste Wert aus dem Fenster fällt)
+      this.basis = !isFinite(this.basis) ? min : ankunft - tz < this.basis ? ankunft - tz : this.basis + (min - this.basis) * 0.002;
+      const zeit = tz + this.basis;
+      s = { ...s, zeit: vor && zeit < vor.zeit ? vor.zeit : zeit };
+      if (vor) this.verzug = Math.max(VERZUG_MIN, Math.min(VERZUG_SCHWANK_MAX, Math.max(this.abstand * 2.2, this.abstand * 1.2 + this.schwank + 10)));
+    } else if (vor) this.verzug = Math.max(VERZUG_MIN, Math.min(VERZUG_MAX, this.abstand * 2.2));
     this.verlauf.push(s);
     if (this.verlauf.length > 30) this.verlauf.shift();
   }
