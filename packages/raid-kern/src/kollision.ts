@@ -232,11 +232,13 @@ export class Grundrisse {
    * Strahl in der Ebene von (x0,y0) nach (x1,y1): Anteil t (0..1) bis zur ersten Wand, deren Gebäude
    * über die Höhe z reicht. 1 = frei.
    */
-  strahl(x0: number, y0: number, x1: number, y1: number, z = -1e9, team = -1): number {
+  strahl(x0: number, y0: number, x1: number, y1: number, z = -1e9, team = -1, ohneMoebel = false): number {
     let best = 1;
     const rx = x1 - x0, ry = y1 - y0;
     for (const e of this.kantenIm(Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1), this.tmp)) {
       if (this.oben[this.kanteGeb[e]] < z || this.boden[this.kanteGeb[e]] > z || this.offen(e, team)) continue;
+      // 20.12.: ohneMoebel – Kästen (Möbel, Autos, Kübel: dach 1e6, keine Barrikade) zählen nicht, nur Wände/Barrikaden
+      if (ohneMoebel && this.dach[this.kanteGeb[e]] >= 1e6 && this.tuerHaus[e] < 0) continue;
       const k = this.kanten;
       const ax = k[e * 4], ay = k[e * 4 + 1], sx = k[e * 4 + 2] - ax, sy = k[e * 4 + 3] - ay;
       const nenner = rx * sy - ry * sx;
