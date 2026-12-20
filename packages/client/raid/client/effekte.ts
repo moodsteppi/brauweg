@@ -285,8 +285,8 @@ export class Effekte {
   }
 
   /** stoff (13.12.): Stein (Wand/Boden), Metall (Auto, Tresor, Automat), Holz (Möbel), Glas (Vitrine, Kühlregal, Spiegel, Bildschirm) */
-  einschlag(x: number, y: number, z: number, von: [number, number, number], stark = 1, stoff: 'stein' | 'metall' | 'holz' | 'glas' = 'stein') {
-    const metall = stoff === 'metall', glas = stoff === 'glas', holz = stoff === 'holz';
+  einschlag(x: number, y: number, z: number, von: [number, number, number], stark = 1, stoff: 'stein' | 'metall' | 'holz' | 'glas' | 'schild' = 'stein') {
+    const metall = stoff === 'metall', glas = stoff === 'glas', holz = stoff === 'holz', schild = stoff === 'schild'; // schild: 20.12., blaue Funken
     const dx = von[0] - x, dy = von[2] - z, dz = -(von[1] - y), dl = Math.hypot(dx, dy, dz) || 1;
     // Metall: kurzer Funkenblitz (Stern wie das Mündungsfeuer, gleiches Programm), am Tag sah man sonst nur kleine Punkte
     if (metall) {
@@ -296,7 +296,7 @@ export class Effekte {
       this.gruppe.add(s); this.blitze.push({ s, rest: 0.045 });
     }
     // Metall und Glas: kein Staub; Holz: brauner Staub
-    for (let i = 0; i < (metall || glas ? 0 : 2) && this.rauch.length < 60; i++) {
+    for (let i = 0; i < (metall || glas || schild ? 0 : 2) && this.rauch.length < 60; i++) {
       const m = this.rauchMat.clone(); if (holz) m.color.setRGB(0.6, 0.46, 0.32); else m.color.setRGB(0.72, 0.68, 0.6);
       const r = new THREE.Sprite(m);
       r.position.set(x + (dx / dl) * 0.08, z + (dy / dl) * 0.08, -y + (dz / dl) * 0.08);
@@ -307,13 +307,14 @@ export class Effekte {
     }
     if (this.spritzer.length < 40) {
       // Funken (additiv, schnell, kurz)
-      const n = metall ? 12 : holz || glas ? 2 : 6, pos = new Float32Array(n * 3), v = new Float32Array(n * 3), sf = metall ? 1.6 : 1;
+      const n = metall ? 12 : schild ? 14 : holz || glas ? 2 : 6, pos = new Float32Array(n * 3), v = new Float32Array(n * 3), sf = metall || schild ? 1.6 : 1;
       for (let i = 0; i < n; i++) { pos.set([x, z, -y], i * 3); v.set([((dx / dl) * 4 + (Math.random() - 0.5) * 6) * sf, ((dy / dl) * 4 + Math.random() * 3) * sf, ((dz / dl) * 4 + (Math.random() - 0.5) * 6) * sf], i * 3); }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-      const p = new THREE.Points(g, funkenMat.clone()); this.gruppe.add(p);
+      const fm = funkenMat.clone(); if (schild) fm.color.setRGB(0.35, 0.7, 1);
+      const p = new THREE.Points(g, fm); this.gruppe.add(p);
       this.spritzer.push({ punkte: p, v, rest: 0.18 });
     }
-    this.treffer(x, y, z, metall ? 0x2a2624 : holz ? 0x9a7448 : glas ? 0xd0e6ee : 0x6e6a62, metall ? 5 : glas ? 16 : holz ? 12 : 10); // Splitter: Lack, Holzspäne, Scherben, Stein
+    this.treffer(x, y, z, metall ? 0x2a2624 : schild ? 0x5fb6ff : holz ? 0x9a7448 : glas ? 0xd0e6ee : 0x6e6a62, metall ? 5 : schild ? 14 : glas ? 16 : holz ? 12 : 10); // Splitter: Lack, Holzspäne, Scherben, Stein
   }
 
   /** Blutfleck am Boden (Datenkoordinaten, boden = Geländehöhe); die ältesten werden wiederverwendet */

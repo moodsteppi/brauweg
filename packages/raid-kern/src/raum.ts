@@ -1422,9 +1422,11 @@ export class Raum {
     } else {
       const o = this.teilnehmer.get(q.id);
       if (!o || o.leben <= 0) return;
+      const schildVorher = o.inv.schild ?? 0;
       o.leben = Math.max(0, o.leben - schildAbfangen(o.inv, schaden));
       o.inv.heilen = 0; o.inv.heilArt = null;
-      this.ereignisse.push(['treffer', 's', q.id, t.id, Math.round(q.x * 10) / 10, Math.round(q.y * 10) / 10, Math.round((q.z + (kopf ? 1.5 : 1.1)) * 10) / 10, o.leben <= 0 ? 1 : 0, kopf ? 1 : 0, Math.round(schaden)]);
+      // [10] = 2: Schild (Schutzweste des Spielers) hat abgefangen – Client zeigt blaue Zahl und blaue Funken (20.12.)
+      this.ereignisse.push(['treffer', 's', q.id, t.id, Math.round(q.x * 10) / 10, Math.round(q.y * 10) / 10, Math.round((q.z + (kopf ? 1.5 : 1.1)) * 10) / 10, o.leben <= 0 ? 1 : 0, kopf ? 1 : 0, Math.round(schaden), schildVorher > 0 ? 2 : 0]);
       if (o.leben <= 0) this.sterben(o, t);
     }
   }
