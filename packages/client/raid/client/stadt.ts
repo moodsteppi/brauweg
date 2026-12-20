@@ -231,7 +231,8 @@ ${wz > 0 ? wahrzeichenStil(wz) : 'farbe = vec3(0.6, 0.5, 0.45);'}
     // Nachkriegs-Bürohaus am Markt (Foto 13.12.): beigegraue Steinplatten, je Achse ein vertieftes Feld mit dunkler Brüstungsplatte
     // unten und Fenster mit weißem Rahmen und Kippflügel oben darüber, breite Pfeiler dazwischen
     float ru = fract(u / 1.4) * 1.4, rv = mod(v, geschoss);
-    vec3 stein = vec3(0.48, 0.46, 0.43) * (0.9 + 0.12 * rauschen(vec2(u, v) * 2.0));
+    // 20.12.: Stein kühler und dunkler (Foto: grauer Naturstein, vorher beige und deutlich heller, Vergleich runde27/grau_vergleich.jpg)
+    vec3 stein = vec3(0.37, 0.365, 0.355) * (0.9 + 0.12 * rauschen(vec2(u, v) * 2.0));
     // Plattenfugen
     if (fract(v / 0.8) < 0.025 || fract(u / 0.7) < 0.02) stein *= 0.86;
     farbe = stein; rau = 0.85;
@@ -243,15 +244,16 @@ ${wz > 0 ? wahrzeichenStil(wz) : 'farbe = vec3(0.6, 0.5, 0.45);'}
         farbe = vec3(0.12, 0.13, 0.14) * (0.9 + 0.15 * rauschen(vec2(u, v) * 5.0)); rau = 0.5;  // dunkle Brüstungsplatte
       } else {
         float gy = (rv - 1.06) / (oben - 1.06);
-        farbe = mix(vec3(0.1, 0.13, 0.16), vec3(0.34, 0.4, 0.46), gy) + 0.04 * h21(vec2(floor(u / 1.4), floor(v / geschoss)));
-        rau = 0.15;
+        // 20.12.: Glas dunkler und matter – im Foto tiefe dunkle Fensterbänder, vorher spiegelte es den Himmel hellgrau
+        farbe = mix(vec3(0.05, 0.065, 0.08), vec3(0.17, 0.2, 0.24), gy) + 0.03 * h21(vec2(floor(u / 1.4), floor(v / geschoss)));
+        rau = 0.32;
         leuchten = vec3(1.0, 0.85, 0.6) * uNacht * 0.3 * step(0.75, h21(vec2(floor(u / 1.4), floor(v / geschoss) + s)));
         // weißer Rahmen und Kippflügel oben (Foto: kein Mittelpfosten)
         float r = 0.055;
-        if (fu < r || fu > fb - r || rv < 1.06 + r || rv > oben - r || abs(rv - (oben - 0.42)) < 0.03) { farbe = vec3(0.8, 0.8, 0.78); rau = 0.6; leuchten = vec3(0.0); }
+        if (fu < r || fu > fb - r || rv < 1.06 + r || rv > oben - r || abs(rv - (oben - 0.42)) < 0.03) { farbe = vec3(0.62, 0.62, 0.6); rau = 0.6; leuchten = vec3(0.0); }
       }
       // Laibung: Schatten links und oben im vertieften Feld
-      if (fu < 0.035 || rv > oben - 0.035) farbe *= 0.55;
+      if (fu < 0.09 || rv > oben - 0.08) farbe *= 0.5; // 20.12.: breiter (vorher 0,035) – das Feld wirkt tiefer
     } else if (!pfeiler && rv <= 0.24) farbe = stein * (rv < 0.04 ? 0.72 : 0.97);  // Gesimsband zwischen den Geschossen
     if (pfeiler) farbe = stein * (ru > 0.39 && ru < 0.42 ? 0.8 : 1.0);
   }

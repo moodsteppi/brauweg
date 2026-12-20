@@ -210,3 +210,22 @@ Jetzt in allen Zuständen höchstens 0,3 m Abweichung. Wer dieselben Clips ander
   - Ergebnis: 3–6 je Runde.
   - Für Tom: Im BR genauso mitziehen, wenn die Truhen Waffen garantieren.
 - **Abwurf am Geschehen:** Er landet 120–280 m neben einem zufälligen Lebenden (Menschen zu 70 %). Ein neuer Abwurf lenkt Bots um. 7 von 9 werden geöffnet.
+
+### Nachtrag 20.12. Nacht: Wer tötet?
+
+`werkzeug/proben/rundenausgang.ts` (Raid-Werkstatt) zählt jetzt Tode je Zombieart.
+
+- **Bisse:** Über eine ganze Runde mit 24 bewaffneten Bots gibt es nur 12–23 Bisse, fast alle von Kolossen.
+- **Tote:** Die Zombie-Tode (2–5) gehen auf Koloss und Riese.
+- **Folgerung für ein BR mit vollen Waffen:** Die Masse (Schlurfer, Läufer) ist gegen gute Schützen Kulisse. Gefahr entsteht durch Zähe und Bosse. Für Menschen nicht gemessen.
+- **Hebel, falls es sich zu leicht anfühlt:**
+  - Pulk statt Einzelgänger auf Lärm
+  - Läufer-Sprint
+  - mehr Kolosse ab Tag 2
+
+### Nachtrag 20.12. Nacht: Bots am Bahnhof
+
+- **Kreislauf:** Bots liefen gegen den Palmenkübel vor dem Bahnhofscafé (1,1 m, auf der Wegkante) und kamen in einen Kreislauf aus Neuplanen und Rücklauf. In einer von drei Runden saßen 18 Bots bis Rundenende fest.
+- **Jetzt:** Ein Umweg in Kniehöhe (`botRunde`) und, wenn er doch hängt, das Umsetzen nach dem zweiten Hänger am selben Ziel.
+- **Letzter Abwurf:** Zwei von drei Bots holen den letzten Abwurf (Nacht 2), bevor sie zum Ausgang gehen.
+
