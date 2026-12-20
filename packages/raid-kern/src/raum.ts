@@ -305,7 +305,7 @@ export class Raum {
       if (!tot && w > 0.05) { this.welt.schieben(z, ((z.x - f.x) / a) * w, ((z.y - f.y) / a) * w, 0.3, z.z); z.vx = 0; z.vy = 0; z.angriff = Math.max(z.angriff, 1.5); }
     }
     for (const o of this.teilnehmer.values()) {
-      if (o.leben <= 0 || o.draussen || Math.abs(o.k.z - f.z) > 4) continue;
+      if (o.leben <= 0 || o.draussen || Math.abs(o.k.z - f.z) > 4 || this.warte > 0) continue;
       const d = Math.hypot(o.k.x - f.x, o.k.y - f.y); if (d >= R) continue;
       o.leben = Math.max(0, o.leben - schildAbfangen(o.inv, FZ.BUMM_S * (1 - d / R)));
       o.inv.heilen = 0; o.inv.heilArt = null;
@@ -426,7 +426,7 @@ export class Raum {
     let kx = 0, ky = 0, traeger = -1;
     for (const d of this.dinge.values()) if (d.art === 'koffer') { kx = d.x; ky = d.y; }
     for (const t of this.teilnehmer.values()) if (t.leben > 0 && !t.draussen && t.inv.rucksack.includes('koffer')) { kx = t.k.x; ky = t.k.y; traeger = t.id; }
-    return [Math.round(r.zeit * 10) / 10, Array.from(r.seuche()).join(''), Math.round(kx), Math.round(ky), traeger, r.offenBits(), this.kofferDa ? 1 : 0];
+    return [Math.round(r.zeit * 10) / 10, Array.from(r.seuche()).join(''), Math.round(kx), Math.round(ky), traeger, r.offenBits(), this.kofferDa ? 1 : 0, Math.ceil(this.warte)]; // [7] = Warte-Lobby (s)
   }
   rundeInfo() {
     const r = this.runde;
@@ -867,10 +867,73 @@ export class Raum {
     return -1;
   }
 
+  /** 20.12. Warte-Lobby (Robin: „wie Fortnite – Waffen liegen, Zombies zum Warmschießen, kein Schaden an Spielern; alle laden vor,
+   *  dann mit vollen FPS rein“): solange warte > 0 steht die Rundenzeit, alle sind am Markt am Boden, Spieler verletzen sich nicht,
+   *  Tote sind nach 2 s wieder da. Danach: Lobby-Dinge weg, Inventar leer, alle springen vom Startpunkt ab. */
+  warte = 0;
+  private warteDinge = new Set<number>();
+  private warteNachfuellen = 0;
+  warteStarten(sek: number) {
+    this.warte = sek;
+    const arten: [Art, number][] = [['pistole', 36], ['revolver', 36], ['mp', 60], ['schrot', 24], ['sturm', 60], ['gewehr', 20], ['werfer', 4]];
+    let n = 0;
+    const legen = (art: Art, anz: number, stufe?: number) => {
+      const a = n * 2.399, r = 5 + (n % 5) * 3.2; n++;
+      const k = this.wege.naechster(this.start.x + Math.sin(a) * r, this.start.y + Math.cos(a) * r); if (k < 0) return;
+      const x = this.wege.x[k] + Math.sin(a * 3) * 1.2, y = this.wege.y[k] + Math.cos(a * 3) * 1.2;
+      const d: Ding = { id: 0, art, n: anz, x, y, z: this.hoehe(x, y), ...(stufe ? { stufe } : {}) };
+      this.dingDazu(d); this.warteDinge.add(d.id);
+    };
+    for (let runde = 0; runde < 3; runde++) for (const [w, m] of arten) {
+      legen(w, 1, w === 'werfer' ? undefined : runde + 1);
+      legen(DINGE[w].waffe!.muni as Art, m);
+    }
+    for (let i = 0; i < 6; i++) { legen('granate', 3); legen('weste', 1); }
+    for (const t of this.teilnehmer.values()) { const p = this.startpunkt(t.team); Object.assign(t.k, neuerKoerper(p.x, p.y, this.hoehe(p.x, p.y))); }
+    this.warteZombies();
+  }
+  /** zwei Ecken mit Zombies zum Einschießen (je ~30 m vom Markt), alle 4 s auffüllen: nächste lebende von weiter weg herholen */
+  private warteZombies() {
+    const ecken = [[this.start.x + 28, this.start.y + 18], [this.start.x - 26, this.start.y - 22]];
+    for (const [ex, ey] of ecken) {
+      const k = this.wege.naechster(ex, ey); if (k < 0) continue;
+      const cx = this.wege.x[k], cy = this.wege.y[k];
+      let da = 0; for (const z of this.horde.zombies) if (z.zustand !== Z.TOT && Math.abs(z.x - cx) < 14 && Math.abs(z.y - cy) < 14) da++;
+      const kandidaten = this.horde.zombies.filter((z) => z.zustand !== Z.TOT && Math.hypot(z.x - this.start.x, z.y - this.start.y) > 90 && (z.art ?? 0) !== RIESE)
+        .sort((a, b) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy));
+      for (let i = 0; da < 6 && i < kandidaten.length; i++, da++) {
+        const z = kandidaten[i], w = i * 1.7;
+        z.x = cx + Math.sin(w) * 2.5; z.y = cy + Math.cos(w) * 2.5; z.z = this.hoehe(z.x, z.y); z.vx = 0; z.vy = 0;
+      }
+    }
+  }
+  private warteSchritt(dt: number) {
+    this.warte -= dt;
+    this.warteNachfuellen -= dt;
+    if (this.warteNachfuellen <= 0) { this.warteNachfuellen = 4; this.warteZombies(); }
+    if (this.warte > 0) return;
+    this.warte = 0;
+    for (const id of this.warteDinge) { const d = this.dinge.get(id); if (d) this.dingWeg(d); }
+    this.warteDinge.clear();
+    for (const t of this.teilnehmer.values()) {
+      const v = t.inv.version; t.inv = neuesInventar(); t.inv.version = v + 1; // Version weiterzählen, sonst schickt der Stand das leere Inventar nicht
+      t.leben = 100; t.totBis = 0; t.spur.length = 0; t.erledigt = 0;
+      const p = this.startpunkt(t.team); t.k = this.startKoerper(p.x, p.y);
+      this.ereignisse.push(['zurueck', t.id]);
+    }
+    this.ereignisse.push(['warte_ende']);
+  }
+
   private startpunkt(team: number): { x: number; y: number } {
-    // Teams starten verteilt um den Startort, Mitglieder dicht beieinander
+    if (this.warte > 0) {
+      // Lobby: jeder einzeln, zufällig 6–30 m um den Markt, am nächsten Wegpunkt ±1,5 m (sonst standen alle 24 auf einem Haufen)
+      const a = this.zufall() * Math.PI * 2, r = 6 + this.zufall() * 24;
+      const k = this.wege.naechster(this.start.x + Math.sin(a) * r, this.start.y + Math.cos(a) * r);
+      if (k >= 0) return { x: this.wege.x[k] + (this.zufall() - 0.5) * 3, y: this.wege.y[k] + (this.zufall() - 0.5) * 3 };
+    }
+    // Teams starten verteilt um den Startort, Mitglieder dicht beieinander; in der Warte-Lobby alle eng um den Markt (≤ 14 m)
     const w = (team / (PLAETZE / this.teamgroesse)) * Math.PI * 2;
-    const r = team === 0 ? 0 : this.start.streuung * (0.5 + 0.5 * this.zufall());
+    const r = team === 0 ? 0 : (this.warte > 0 ? 14 : this.start.streuung) * (0.5 + 0.5 * this.zufall());
     const k = this.wege.naechster(this.start.x + Math.sin(w) * r, this.start.y + Math.cos(w) * r);
     // Mitglieder im Kreis von 1,3 m um den Wegpunkt (Gassen ab ~3,4 m breit) (vorher ±1 m Zufall: Figuren und Namensschilder lagen übereinander – Test mit Tom 12.12.)
     const n = [...this.teilnehmer.values()].filter((t) => t.team === team).length, a = n * (Math.PI / 2) + this.zufall() * 0.4, rr = n === 0 ? 0.3 : 1.3;
@@ -929,7 +992,7 @@ export class Raum {
   absprung = true;
   private startKoerper(x: number, y: number) {
     const k = neuerKoerper(x, y, this.hoehe(x, y));
-    if (this.absprung && this.runde && this.runde.zeit < 60) { k.z += ABSPRUNG_HOEHE; k.luft = 1; k.amBoden = false; }
+    if (this.absprung && this.runde && this.runde.zeit < 60 && this.warte <= 0) { k.z += ABSPRUNG_HOEHE; k.luft = 1; k.amBoden = false; }
     return k;
   }
 
@@ -1425,6 +1488,7 @@ export class Raum {
     } else {
       const o = this.teilnehmer.get(q.id);
       if (!o || o.leben <= 0) return;
+      if (this.warte > 0) return; // Lobby: kein Schaden an Spielern
       const schildVorher = o.inv.schild ?? 0;
       o.leben = Math.max(0, o.leben - schildAbfangen(o.inv, schaden));
       o.inv.heilen = 0; o.inv.heilArt = null;
@@ -1435,6 +1499,7 @@ export class Raum {
   }
 
   private sterben(t: Teilnehmer, von: Teilnehmer | null) {
+    if (this.warte > 0) { t.totBis = this.tick + TAKT * 2; const v = t.inv.version; t.inv = neuesInventar(); t.inv.version = v + 1; this.ereignisse.push(['tot', t.id, -1, -1]); return; } // Lobby: nichts fallen lassen, gleich wieder da
     t.totBis = this.runde ? Infinity : this.tick + TAKT * 6;
     t.rausZeit = 0; t.route = undefined;
     // 20.12.: Waffe des Schützen fürs Abschuss-Feld (4. Feld, alte Clients lesen es nicht)
@@ -1565,7 +1630,8 @@ export class Raum {
     const dt = 1 / TAKT;
     this.tick++;
     this.ereignisse = [];
-    if (this.runde) this.rundeSchritt(dt);
+    if (this.warte > 0) this.warteSchritt(dt);
+    else if (this.runde) this.rundeSchritt(dt);
     this.barrikadenSchritt(dt);
     if (this.tick % 3 === 0) this.bettSchritt(dt * 3);
     for (const t of this.teilnehmer.values()) {
@@ -1584,7 +1650,7 @@ export class Raum {
       if (t.bot && t.k.luft) {
         // Bots in der Luft: fallen lassen (Gleiter öffnet von selbst), dann langsam kreisen – landen so nah am Startpunkt
         // über einem Dach geradeaus, sonst kreisen sie dort ewig (der Gleiter trägt über Dächern)
-        const ueberDach = t.k.luft === 2 && (this.welt.dachBei(t.k.x, t.k.y)?.h ?? -1e9) >= t.k.z - DACH_LUFT - 0.1;
+        const ueberDach = t.k.luft === 2 && (this.welt.dachBei(t.k.x, t.k.y, t.k.z)?.h ?? -1e9) >= t.k.z - DACH_LUFT - 0.1;
         t.absicht = { ...RUHE, vor: ueberDach ? 0 : -1, blick: t.k.blick + (t.k.luft === 2 && !ueberDach ? dt * 1.2 : 0) } as Eingabe;
         bewegen(t.k, t.absicht, dt, this.welt, this.hoehe, t.team);
       } else if (t.bot) {
@@ -1736,7 +1802,7 @@ export class Raum {
         if (this.horde.verletzen(z, 16, z.x, z.y, taeter?.id ?? -1) && taeter) taeter.erledigt++;
       }
       for (const o of this.teilnehmer.values()) {
-        if (o.leben <= 0 || o.draussen || Math.abs(o.k.z - b.z) > 2 || Math.hypot(o.k.x - b.x, o.k.y - b.y) >= MOLOTOW_R) continue;
+        if (o.leben <= 0 || o.draussen || this.warte > 0 || Math.abs(o.k.z - b.z) > 2 || Math.hypot(o.k.x - b.x, o.k.y - b.y) >= MOLOTOW_R) continue;
         o.leben = Math.max(0, o.leben - schildAbfangen(o.inv, 7));
         this.ereignisse.push(['treffer', 's', o.id, taeter?.id ?? -1, Math.round(o.k.x * 10) / 10, Math.round(o.k.y * 10) / 10, Math.round((o.k.z + 1.1) * 10) / 10, o.leben <= 0 ? 1 : 0, 0, 7]);
         if (o.leben <= 0) this.sterben(o, taeter && taeter !== o ? taeter : null);
@@ -1824,7 +1890,7 @@ export class Raum {
         if (!tot && w > 0.05) { this.welt.schieben(z, ((z.x - p.x) / a) * w, ((z.y - p.y) / a) * w, 0.3, z.z); z.vx = 0; z.vy = 0; z.angriff = Math.max(z.angriff, 1.0); }
       }
       for (const o of this.teilnehmer.values()) {
-        if (o.leben <= 0 || o.draussen || Math.abs(o.k.z - p.z) > 3) continue;
+        if (o.leben <= 0 || o.draussen || Math.abs(o.k.z - p.z) > 3 || this.warte > 0) continue;
         const d = Math.hypot(o.k.x - p.x, o.k.y - p.y); if (d >= R) continue;
         o.leben = Math.max(0, o.leben - schildAbfangen(o.inv, ss * (1 - d / R)));
         o.inv.heilen = 0; o.inv.heilArt = null;

@@ -279,3 +279,8 @@ Der BR-Client (`raid/br/haupt.ts`) nutzt `../client/klang.ts`, `figur.ts`, `effe
 - Ereignisse: `rakete` (id, Schütze, Lage, Geschwindigkeit). Beim Aufschlag kommt `granate` mit [5] = 1.
 - Client: `granaten.ts` enthält `rakete()` (Flug + Rauchspur), der Klang heißt `klang.rakete`.
 - Für Royale: Den Werfer nur in Abwürfen oder seltenen Truhen ausgeben. Bots nehmen ihn nicht, sie würden sich auf kurze Entfernung selbst treffen.
+
+## Warte-Lobby (20.12., Robins Idee wie Fortnite)
+- `Raum.warteStarten(sek)`: Bis zum Absprung stehen alle am Markt, Waffen liegen, Zombies stehen in zwei Ecken, Spieler nehmen keinen Schaden und sind nach dem Tod in 2 s wieder da. Danach wird alles zurückgesetzt und alle springen ab.
+- Sinn: Shader, Modelle, Effekte und Kacheln laden, während man sich einschießt. Online im Schnitt 45 FPS nach dem Absprung statt 36, kein Einbruch auf 14 in den ersten Sekunden.
+- Für Royale: Die Lobby gehört vor den Bus. Dieselben Schalter (kein Spielerschaden, schnelle Wiederkehr, Inventar am Ende leeren) passen in `royale-kern`.

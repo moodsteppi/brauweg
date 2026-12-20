@@ -45,7 +45,7 @@ function fliegen(k: Koerper, a: Absicht, dt: number, welt: Grundrisse, hoehe: (x
   welt.schieben(k, k.vx * dt, k.vy * dt, RADIUS, k.z, team);
   k.z += k.vz * dt;
   k.amBoden = false;
-  const dach = welt.dachBei(k.x, k.y);
+  const dach = welt.dachBei(k.x, k.y, k.z);
   if (dach && k.z <= dach.h + DACH_LUFT && dach.h > hoehe(k.x, k.y) + 0.5) {
     // über einem Dach trägt der Gleiter knapp darüber weiter, bis man es verlassen hat (Dächer sind nicht begehbar; erster Versuch
     // „zur nächsten Kante rutschen“ pendelte in Häuserblöcken ewig zwischen aneinandergebauten Häusern – Probe absprung.cjs 12.12.)
@@ -66,7 +66,7 @@ function absteigen(k: Koerper, dt: number, welt: Grundrisse, hoehe: (x: number, 
   const v = Math.min(9, l * 2);
   k.vx = l > 1e-3 ? (dx / l) * v : 0; k.vy = l > 1e-3 ? (dy / l) * v : 0;
   k.x += k.vx * dt; k.y += k.vy * dt;
-  const dach = welt.dachBei(k.x, k.y);
+  const dach = welt.dachBei(k.x, k.y, k.z);
   // am Straßenpunkt angekommen, aber trotzdem „Dach“ (Laube, Durchgang): dann eben durch – sonst schwebt man dort ewig
   if (l > 1 && dach && dach.h > hoehe(k.x, k.y) + 0.5 && k.z <= dach.h + DACH_LUFT) { k.z = dach.h + DACH_LUFT; k.vz = 0; return; }
   k.vz = -8; k.z += k.vz * dt;
