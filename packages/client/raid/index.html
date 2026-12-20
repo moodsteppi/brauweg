@@ -134,6 +134,14 @@
   #uhr span { display: block; font-size: 11px; opacity: .75; }
   #karte { position: fixed; right: 12px; top: 28px; width: 200px; height: 200px; border-radius: 8px; border: 2px solid #fff4; display: none; cursor: pointer; }
   /* 20.12.: Abschuss-Feld (wer wen erledigt hat, wer entkommen ist) unter der Karte */
+  #streu { --r: 12px; position: fixed; left: 50%; top: 50%; width: 0; height: 0; display: none; pointer-events: none; }
+  #streu i { position: absolute; background: rgba(255,255,255,.85); box-shadow: 0 0 2px rgba(0,0,0,.8); transition: transform .08s linear; }
+  #streu i:nth-child(1), #streu i:nth-child(2) { width: 2px; height: 9px; left: -1px; }
+  #streu i:nth-child(3), #streu i:nth-child(4) { width: 9px; height: 2px; top: -1px; }
+  #streu i:nth-child(1) { top: calc(-1 * var(--r) - 9px); } #streu i:nth-child(2) { top: var(--r); }
+  #streu i:nth-child(3) { left: calc(-1 * var(--r) - 9px); } #streu i:nth-child(4) { left: var(--r); }
+  #streu.kreis i { display: none; }
+  #streu.kreis::before { content: ''; position: absolute; left: calc(-1 * var(--r)); top: calc(-1 * var(--r)); width: calc(2 * var(--r)); height: calc(2 * var(--r)); border-radius: 50%; border: 2px solid rgba(255,255,255,.7); box-sizing: border-box; box-shadow: 0 0 2px rgba(0,0,0,.6), inset 0 0 2px rgba(0,0,0,.6); }
   #erledigt { position: fixed; left: 50%; top: 58%; transform: translateX(-50%); pointer-events: none; opacity: 0; text-align: center; color: #fff; font: 800 26px/1.05 system-ui, sans-serif; text-shadow: 0 2px 6px rgba(0,0,0,.85); white-space: nowrap; }
   #erledigt small { display: block; font-size: 13px; letter-spacing: .3em; text-transform: uppercase; color: #ff5a4a; font-weight: 800; }
   #erledigt.an { animation: erledigtAn 2.2s ease-out forwards; }
