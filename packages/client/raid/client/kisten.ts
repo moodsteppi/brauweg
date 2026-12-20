@@ -22,15 +22,16 @@ const HS = [0, 1, 2, 3].map((s) => kisteHoehe(s << 1));
 const MUNI_DREH = Math.PI, MUNI_FUGE = 0.82, MUNI_HOCH = 1.0 / 0.82;
 const TRUHE_DREH = Math.PI, TRUHE_FUGE = 0.62, TRUHE_HOCH = 1.42;
 /** eigene Modelle je Sorte: Datei, Drehung, Fugenanteil, Gesamthöhe / H (19.12. Abend; Munitionskiste mit flachem Deckel) */
-const KISTEN_MODELLE: { sorte: number; datei: string; dreh: number; fuge: number; hoch: number }[] = [
+const KISTEN_MODELLE: { sorte: number; datei: string; dreh: number; fuge: number; hoch: number; innen?: [number, number, number] }[] = [
   { sorte: 2, datei: 'modelle/truhe.glb', dreh: TRUHE_DREH, fuge: TRUHE_FUGE, hoch: TRUHE_HOCH },
-  { sorte: 1, datei: 'modelle/munitionskiste.glb', dreh: MUNI_DREH, fuge: MUNI_FUGE, hoch: MUNI_HOCH },
+  // innen: feste Farbe (linear) der Innenseiten – die Schablonenschrift stand sonst gespiegelt im Deckel (20.12.)
+  { sorte: 1, datei: 'modelle/munitionskiste.glb', dreh: MUNI_DREH, fuge: MUNI_FUGE, hoch: MUNI_HOCH, innen: [0.055, 0.06, 0.028] },
   { sorte: 0, datei: 'modelle/lattenkiste.glb', dreh: 0, fuge: 0.8, hoch: 1.25 }, // Modell 1,0 × 0,64 × 0,69 – kaum gestreckt
 ];
 
 /** Tripo-Truhe in Kasten und Deckel teilen: Dreiecke über der Fuge → Deckel (Ursprung am hinteren Scharnier wie deckel()),
  *  Rest → Kasten (Mitte unten). Breite/Tiefe auf L × T, Höhe so, dass die Fuge auf H liegt; Gesamthöhe H × TRUHE_HOCH. */
-function truheTeilen(szene: THREE.Object3D, dreh = TRUHE_DREH, fugeAnteil = TRUHE_FUGE, hoch = TRUHE_HOCH, H = HS[2]): { kasten: THREE.BufferGeometry; deckel: THREE.BufferGeometry; mat: THREE.Material } | null {
+function truheTeilen(szene: THREE.Object3D, dreh = TRUHE_DREH, fugeAnteil = TRUHE_FUGE, hoch = TRUHE_HOCH, H = HS[2], innen?: [number, number, number]): { kasten: THREE.BufferGeometry; deckel: THREE.BufferGeometry; mat: THREE.Material } | null {
   let mesh: THREE.Mesh | undefined;
   szene.updateMatrixWorld(true);
   szene.traverse((o) => { if (!mesh && (o as THREE.Mesh).isMesh) mesh = o as THREE.Mesh; });
@@ -62,8 +63,20 @@ function truheTeilen(szene: THREE.Object3D, dreh = TRUHE_DREH, fugeAnteil = TRUH
   const mat = aufhellen(new THREE.MeshStandardMaterial({ map: alt.map ?? null, roughness: 0.8, metalness: 0.1, side: THREE.DoubleSide }));
   // Tripo-Textur trägt Alpha < 1 – auf der durchsichtigen Leinwand schien dann der Seitenhintergrund durch (Truhe unten milchig)
   const vorher = mat.onBeforeCompile;
-  mat.onBeforeCompile = (sh, r) => { vorher.call(mat, sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.a = 1.0;'); };
-  mat.customProgramCacheKey = () => 'kistenhell-truhe';
+  // 20.12.: Innenseiten (Rückflächen) – helle Aufdrucke standen dort spiegelverkehrt (Schablonenschrift im Munitionsdeckel):
+  // mit innen eine feste Farbe, die nur die Helligkeit der Textur (gedeckelt) mitnimmt, sonst Helligkeit gedeckelt; dazu innen dunkler (Kasten schattet)
+  const innenGlsl = innen
+    ? `diffuseColor.rgb = diffuse * vec3(${innen.map((v) => v.toFixed(4)).join(', ')}) * (0.7 + 3.0 * min(il, 0.1));`
+    : 'diffuseColor.rgb = diffuse * iz * min(1.0, 0.09 / max(il, 0.001));';
+  mat.onBeforeCompile = (sh, r) => {
+    vorher.call(mat, sh, r);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <map_fragment>', `#include <map_fragment>
+  diffuseColor.a = 1.0;
+  if (!gl_FrontFacing) { vec3 iz = texture2D(map, vMapUv, 1.5).rgb; float il = dot(iz, vec3(0.3, 0.59, 0.11)); ${innenGlsl} }`)
+      .replace('#include <opaque_fragment>', 'if (!gl_FrontFacing) outgoingLight *= 0.6;\n#include <opaque_fragment>');
+  };
+  mat.customProgramCacheKey = () => 'kistenhell-truhe' + (innen ? innen.join() : '');
   return { kasten, deckel, mat };
 }
 
@@ -264,7 +277,7 @@ export class Kisten {
       }
     }
     for (const km of KISTEN_MODELLE) new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(km.datei).then((m) => {
-      const t = truheTeilen(m.scene, km.dreh, km.fuge, km.hoch, HS[km.sorte]); if (!t) return;
+      const t = truheTeilen(m.scene, km.dreh, km.fuge, km.hoch, HS[km.sorte], km.innen); if (!t) return;
       this.kaesten[km.sorte].geometry = t.kasten; this.deckel[km.sorte].geometry = t.deckel;
       this.kaesten[km.sorte].material = t.mat; this.deckel[km.sorte].material = t.mat;
     }).catch(() => { /* ohne Modell: Kiste aus Grundformen */ });
