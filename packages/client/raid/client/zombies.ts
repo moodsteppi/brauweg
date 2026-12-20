@@ -64,6 +64,8 @@ interface Untoter {
   merk?: number;
   obj: THREE.Object3D; mixer?: THREE.AnimationMixer; aktionen: Map<Clip, THREE.AnimationAction>; jetzt?: Clip;
   gesehen: number; phase: number; trefferBis?: number; liegen: number; kipp: number;
+  /** 20.12.: Tod vom Server gemeldet (performance.now) – fällt sofort, nicht erst, wenn die um 110 ms verzögerte Zeile „tot“ zeigt */
+  totSeit?: number;
   /** 20.12.: Schreier – rechter Arm (Oberarm, Unterarm, Hand) plus Kopf und Hals für das Megafon am Mund; Schreibeginn (s) */
   armKette?: THREE.Object3D[]; schreiT?: number;
   /** Riese: hat glühende Augen bekommen */
@@ -826,7 +828,9 @@ export class Zombies {
       u.obj.position.set(l(1), l(3), -l(2));
       u.obj.rotation.y = Math.PI - blick;
       // tot: nach hinten umkippen und liegen bleiben (Tripo-„fall“ ist ein Sturz in der Luft)
-      u.liegen = zb[6] === 4 ? Math.min(1, u.liegen + dt * 2.6) : 0;
+      if (zb[6] === 4) u.totSeit = undefined;
+      const totBild = zb[6] === 4 || (u.totSeit !== undefined && jetzt - u.totSeit < 700);
+      u.liegen = totBild ? Math.min(1, u.liegen + dt * 2.6) : 0;
       // Mütze fliegt beim Umkippen vom Kopf (einmal), nach hinten-oben mit Drall
       if (u.muetze && !u.muetze.boden && u.liegen > 0.2) {
         const m = u.muetze; this.gruppe.attach(m.o);
@@ -865,7 +869,7 @@ export class Zombies {
         if (!brennt) { this.feuerWeg?.(u.feuer); u.feuer = undefined; this.brennende--; }
         else this.feuerSetzen?.(u.feuer, this.feuerPos.copy(u.obj.position).setY(u.obj.position.y + 0.9));
       }
-      const tempo = zb[5], zustand = zb[6];
+      const tempo = zb[5], zustand = u.totSeit !== undefined && jetzt - u.totSeit < 700 ? 4 : zb[6];
       // weit weg: Animation seltener rechnen
       const fern = Math.hypot(u.obj.position.x - kx, u.obj.position.z - kz) > 60;
       if (zustand !== 3) u.seit = undefined;
@@ -956,7 +960,7 @@ export class Zombies {
     for (const [id, u] of this.liste) if (jetzt - u.gesehen > 1500) { this.loeschen(u); this.gruppe.remove(u.obj); this.liste.delete(id); }
   }
 
-  getroffen(id: number) { const u = this.liste.get(id); if (u) u.trefferBis = performance.now() + 350; }
+  getroffen(id: number, tot = false) { const u = this.liste.get(id); if (u) { u.trefferBis = performance.now() + 350; if (tot) u.totSeit = performance.now(); } }
   /** für Geräusche: Zombies in der Nähe, die gerade jagen */
   /** 20.12.: alle nicht toten Zombies der letzten Zeile (für das Ziel unter dem Fadenkreuz) */
   *lebende() {

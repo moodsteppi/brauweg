@@ -714,10 +714,14 @@ function ereignis(e: (string | number)[]) {
       else effekte.treffer(x, y, z, was === 'z' ? 0x3d1a0c : 0x8a1010, 24);
       // Fleck etwas hinter dem Getroffenen (vom Schützen weg), bei tödlichen Treffern größer
       { const sx = von === ichId ? ich.x : x, sy = von === ichId ? ich.y : y, d = Math.hypot(x - sx, y - sy) || 1, fx = x + (x - sx) / d * 0.6, fy = y + (y - sy) / d * 0.6; effekte.fleck(fx, fy, weltHoehe(fx, fy), tot ? 1.5 : 0.9); }
-      if (was === 'z') zombies.getroffen(zid);
-      klang.treffer(was === 'z', Math.hypot(x - ich.x, y - ich.y), pan(x, y));
+      if (was === 'z') zombies.getroffen(zid, tot === 1);
+      while (trefferVor.length && zeitJetzt - trefferVor[0] > 0.6) trefferVor.shift();
+      const vorhergesagt = von === ichId && trefferVor.length > 0 && !!trefferVor.shift();
+      if (vorhergesagt) trefferVorBestaetigt++;
+      if (von === ichId) trefferEigen++;
+      if (!vorhergesagt) klang.treffer(was === 'z', Math.hypot(x - ich.x, y - ich.y), pan(x, y));
       if (von === ichId && kopf) klang.kopf(pan(x, y));
-      if (von === ichId) { trefferZeigen(tot === 1, kopf === 1); if (Math.hypot(x - ich.x, y - ich.y) < 2.6) { stoss(0.28, 0); trefferStopp = tot === 1 ? 0.11 : 0.07; } } // Nahkampftreffer: kurzer Ruck und Trefferstopp
+      if (von === ichId) { if (!vorhergesagt || tot === 1 || kopf === 1) trefferZeigen(tot === 1, kopf === 1); if (Math.hypot(x - ich.x, y - ich.y) < 2.6) { stoss(0.28, 0); trefferStopp = tot === 1 ? 0.11 : 0.07; } } // Nahkampftreffer: kurzer Ruck und Trefferstopp
       if (von === ichId && tot && was === 's') melden(`${sitzung.steckbriefe.get(zid)?.name ?? 'Jemand'} erledigt – Marke liegt am Boden`);
       break;
     }
@@ -947,7 +951,7 @@ function kameraFreiAnwenden() {
 const fern: { absicht: Partial<Eingabe_> | null } = { absicht: null };
 Object.assign(window, {
   spiel: {
-    schussZahl, ich, blick, stadt, kamera, szene, abwurf, THREE, welt, figur, sitzung, andere, zombies, haeuser, moebel, autos, lochAnWand, explosionen, stimmung, feuertonnen, klang,
+    schussZahl, kreuzAufGegner, trefferVorhersage: () => ({ zahl: trefferVorZahl, bestaetigt: trefferVorBestaetigt, eigen: trefferEigen }), ich, blick, stadt, kamera, szene, abwurf, THREE, welt, figur, sitzung, andere, zombies, haeuser, moebel, autos, lochAnWand, explosionen, stimmung, feuertonnen, klang,
     horde: (n: number, rMin?: number, rMax?: number) => sitzung instanceof OfflineSitzung ? sitzung.raum.horde.herholen(ich.x, ich.y, n, rMin, rMax) : 0,
     setzen: (x: number, y: number, gier?: number, neig?: number) => {
       ich.x = x; ich.y = y; ich.z = weltHoehe(x, y); ich.vx = ich.vy = 0;
@@ -1098,16 +1102,18 @@ function schussBild(id: number, nr: number, ex: number, ey: number, ez0: number,
 /** 20.12. (Robin: „Spieler treffen gefühlt nicht möglich“): Fadenkreuz wird rot, wenn die Kugel – wie der Server sie rechnet:
  *  von der Figur Richtung zielGier, Höhe aus dem Zielstrahl – einen Zombie oder Gegner träfe (0,45 m seitlich, vor der ersten Wand) */
 let zielRot = false;
-function kreuzAufGegner(): boolean {
+function kreuzAufGegner(grund?: string[], quer = 0.45): boolean {
   const fa = inv && inv.hand === 1 && inv.fern ? inv.fern : null;
-  if (!fa || fernrohrAnteil > 0.5 || (ich.fz ?? -1) >= 0) return false;
+  if (!fa || fernrohrAnteil > 0.5 || (ich.fz ?? -1) >= 0) { grund?.push('waffe/fernrohr/fall'); return false; }
   const weite = DINGE[fa].waffe!.weite, g = zielGier(), fx = Math.sin(g), fy = Math.cos(g), rx = Math.cos(g), ry = -Math.sin(g);
   const strahl = zielStrahl();
   const D = Math.max(2, welt.strahl(ich.x, ich.y, ich.x + fx * weite, ich.y + fy * weite, ich.z + 1.3) * weite);
   const trifft = (x: number, y: number, z: number) => {
     const dx = x - ich.x, dy = y - ich.y, vor = dx * fx + dy * fy;
-    if (vor < 1.2 || vor > D || Math.abs(dx * rx + dy * ry) > 0.45) return false;
-    if (strahl) { const h = strahl.zielA + strahl.zielS * vor + ich.z - z; if (h < -0.1 || h > 2) return false; }
+    if (vor < 0.6 || vor > D || Math.abs(dx * rx + dy * ry) > quer) { if (grund && vor > 0.6 && vor < 40) grund.push(`vor ${vor.toFixed(1)} D ${D.toFixed(1)} quer ${(dx * rx + dy * ry).toFixed(2)}`); return false; }
+    // 20.12.: Höhe nur grob – der Server trifft in der Fläche (Höhe zählt dort nur für den Kopf); vorher h −0,1…2 → die Hälfte
+    // echter Treffer blieb weiß (Probe treffervorher.cjs: h −0,85…−0,19 bei Treffern)
+    if (strahl) { const h = strahl.zielA + strahl.zielS * vor + ich.z - z; if (h < -1.2 || h > 3.2) { grund?.push(`h ${h.toFixed(2)}`); return false; } }
     return true;
   };
   for (const z of zombies.gezeigte()) if (trifft(z.x, z.y, z.z)) return true;
@@ -1177,6 +1183,9 @@ function festerTakt(s: Steuerung) {
     const ex = ich.x + Math.sin(g) * L, ey = ich.y + Math.cos(g) * L, ez = e.zielA !== undefined && e.zielS !== undefined ? ich.z + Math.max(0.2, Math.min(3.5, e.zielA + e.zielS * L)) : ich.z + 1.3;
     schussVorher.push(zeitJetzt);
     schussBild(sitzung.ichId, ARTEN.indexOf(inv.fern), ex, ey, ez, 'vorher');
+    // 20.12. (Robin: „keine Verzögerung“): Fadenkreuz rot auf einem Gegner → Trefferkreuz und -klang sofort, nicht erst mit der
+    // Server-Antwort (~100 ms). Die Antwort bringt Zahl, Blut und Rot für tödlich; ihr weißes Kreuz entfällt dann (trefferVor)
+    if (!params.has('ohnetreffervorher') && kreuzAufGegner(undefined, VORHER_QUER)) { trefferVor.push(zeitJetzt); trefferVorZahl++; trefferZeigen(false); klang.treffer(true, Math.min(20, L), 0); }
   }
   wurfHalten = !!s.werfen && !imVersteck && !!(inv?.granaten || inv?.molotows);
   // Wahl gültig halten: nur, was man hat; beim Halten Q = umschalten (wenn beides da)
@@ -1255,6 +1264,11 @@ function hudZeichnen(dt: number) {
 }
 
 let platzOffen = 0, rudelKlang = -9;
+/** 20.12.: vorhergesagte Treffer (Zeitpunkte), Zähler für Proben */
+const trefferVor: number[] = [];
+/** Vorhersage nur im Kern der Figur (Server-Radius 0,42 m + Streuung) – sonst Trefferkreuz ohne Treffer */
+const VORHER_QUER = Number(params.get('vorherquer') ?? 0.3);
+let trefferVorZahl = 0, trefferVorBestaetigt = 0, trefferEigen = 0;
 let fpsZeit = 0, fpsZahl = 0, fps = 0, kachelZeit = 0, letzteSteuerung: Steuerung | null = null;
 /** Trefferstopp (Sekunden): Animationen von Figur und Zombies stehen kurz still – Gewicht beim Nahkampftreffer; Spiellogik läuft weiter */
 let trefferStopp = 0;
