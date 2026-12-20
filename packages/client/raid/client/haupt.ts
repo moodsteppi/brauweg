@@ -320,6 +320,7 @@ let meldungZeit = 0;
 /** 20.12. (BR wie Fortnite): Abschuss-Feld oben rechts unter der Karte – höchstens 5 Zeilen, jede 6 s sichtbar, dann ausblenden */
 const feldEl = document.createElement('div'); feldEl.id = 'feld'; document.body.appendChild(feldEl);
 const lebendEl = document.createElement('div'); lebendEl.id = 'lebend'; document.body.appendChild(lebendEl);
+const erledigtEl = document.createElement('div'); erledigtEl.id = 'erledigt'; document.body.appendChild(erledigtEl);
 // Namen kommen von den Spielern selbst: vor innerHTML maskieren
 const feldName = (id: number) => id === sitzung.ichId ? 'Du' : (sitzung.steckbriefe.get(id)?.name ?? '?').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 function feldEintrag(html: string, klasse = '') {
@@ -711,6 +712,12 @@ function ereignis(e: (string | number)[]) {
     case 'biss': zombies.biss(e[2] as number); (e[1] === ichId ? figur : andere.figur(e[1] as number))?.zucken(); if (e[1] === ichId) { klang.biss(); stoss(0.6, 0); rot.style.transition = 'none'; rot.style.opacity = '0.55'; requestAnimationFrame(() => { rot.style.transition = 'opacity .6s'; rot.style.opacity = '0'; }); } break;
     case 'tot':
       feldMelden(e[1] as number, e[2] as number, e[3] as number | undefined);
+      // 20.12.: eigener Abschuss eines Spielers – groß unter dem Fadenkreuz + eigener Klang (wie die Bestätigung im Battle Royale)
+      if (e[2] === ichId && e[1] !== ichId) {
+        erledigtEl.innerHTML = `<small>Erledigt</small>${feldName(e[1] as number)}`;
+        erledigtEl.classList.remove('an'); void erledigtEl.offsetWidth; erledigtEl.classList.add('an');
+        klang.erledigt();
+      }
       if (e[1] === ichId) {
         totSchild.firstChild!.textContent = e[2] !== -1 ? `Erledigt von ${sitzung.steckbriefe.get(e[2] as number)?.name ?? '?'}` : 'Erwischt!';
         if (rundebild) { (totSchild.lastChild as HTMLElement).textContent = 'Deine Beute bleibt liegen. Du schaust deinem Team zu.'; setTimeout(() => { totSchild.style.display = 'none'; }, 4000); }

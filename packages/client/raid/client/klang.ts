@@ -175,6 +175,12 @@ export const klang = {
     setTimeout(() => { const b = ausgang(nachAbstand(abstand, 20) * 0.55); if (b) { knall(b, 0.14, 500, 2.5); ton(b, 0.12, 140, 90, 'sine', 0.5); } }, 230);
   },
   /** 19.12.: Fund-Klang beim Öffnen nach Seltenheit – aufsteigender Dreiklang, je Stufe ein Ton mehr und heller; Legendär mit Glitzern */
+  /** 20.12.: eigener Abschuss eines Spielers – trockener Schlag + zwei helle Töne aufwärts (Quinte), kurz und deutlich über dem Kampflärm */
+  erledigt() {
+    const a = ausgang(0.55); if (!a) return;
+    knall(a, 0.06, 2200, 3); ton(a, 0.14, 880, 880, 'square', 0.18);
+    setTimeout(() => { const b = ausgang(0.5); if (b) { ton(b, 0.32, 1319, 1325, 'triangle', 0.55); ton(b, 0.22, 2638, 2640, 'sine', 0.15); } }, 85);
+  },
   fund(stufe: number, abstand = 0, pan = 0) {
     const NOTEN = [392, 494, 587, 784, 988]; // G4 H4 D5 G5 H5
     for (let k = 0; k <= Math.min(4, stufe); k++) setTimeout(() => {
