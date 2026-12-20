@@ -345,8 +345,6 @@ export function modellFuer(art: Art): THREE.Object3D {
         rohr(0.062, 0.062, 0.05, M.dunkel, 0, 0.1, -0.36, 16),          // Band hinten
         rohr(0.062, 0.062, 0.05, M.dunkel, 0, 0.1, 0.5, 16),            // Band vorn
         rohr(0.058, 0.085, 0.16, M.dunkel, 0, 0.1, -0.46, 16),          // Trichter hinten (Ausströmer)
-        rohr(0.05, 0.034, 0.12, oliv, 0, 0.1, 0.68, 14),                // Sprengkopf (Rakete schaut vorn heraus)
-        rohr(0.034, 0.004, 0.08, M.rot, 0, 0.1, 0.78, 12),              // Spitze
         box(0.05, 0.05, 0.1, M.dunkel, -0.06, 0.17, 0.2),               // Visierkasten
         rohr(0.018, 0.018, 0.04, M.glas, -0.06, 0.18, 0.27, 10),        // Optik
         box(0.07, 0.04, 0.2, polster, 0, 0.04, -0.12),                  // Schulterpolster unten
@@ -355,6 +353,10 @@ export function modellFuer(art: Art): THREE.Object3D {
         buegel(0.018, 0.035, 0.03, M.stahl),
         box(0.005, 0.02, 0.006, M.stahl, 0, 0.035, 0.03),               // Abzug
       );
+      // Sprengkopf (Rakete schaut vorn heraus) als eigenes Teil: nach dem Schuss leer, bis nachgeladen ist (waffeGebacken: userData.kopf)
+      const kopf = new THREE.Group(); kopf.userData.kopf = true; kopf.position.set(0, 0.1, 0.68);
+      kopf.add(rohr(0.05, 0.034, 0.12, oliv, 0, 0, 0, 14), rohr(0.034, 0.004, 0.08, M.rot, 0, 0, 0.1, 12));
+      g.add(kopf);
       break;
     }
     // 20.12.: Raketen (Munition) – zwei Raketen nebeneinander: olivgrüner Körper, Sprengkopf mit roter Spitze, Leitflossen hinten
@@ -475,8 +477,8 @@ export function waffeGebacken(art: Art, mass: number): THREE.Object3D {
     for (const [mat, gs] of jeMat) { const me = new THREE.Mesh(gs.length === 1 ? gs[0] : mergeGeometries(gs)!, mat); me.castShadow = true; ziel.add(me); }
   };
   // 19.12. Abend: mehrere bewegliche Teile (Trommel, Hahn) – je Teil eine Untergruppe, im Ganzen ausgespart
-  const teile: [THREE.Object3D, 'trommel' | 'hahn'][] = [];
-  m.traverse((o) => { if (o.userData.trommel) teile.push([o, 'trommel']); else if (o.userData.hahn) teile.push([o, 'hahn']); });
+  const teile: [THREE.Object3D, 'trommel' | 'hahn' | 'kopf'][] = [];
+  m.traverse((o) => { if (o.userData.trommel) teile.push([o, 'trommel']); else if (o.userData.hahn) teile.push([o, 'hahn']); else if (o.userData.kopf) teile.push([o, 'kopf']); });
   const grp = new THREE.Group();
   backen(m, new THREE.Matrix4(), grp, teile.map(([o]) => o));
   for (const [teil, name] of teile) {

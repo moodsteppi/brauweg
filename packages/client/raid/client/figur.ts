@@ -302,6 +302,9 @@ export class Figur {
     });
   }
 
+  /** 20.12.: Raketenwerfer – Sprengkopf vorn im Rohr nur, solange eine Rakete im Magazin ist */
+  private kopf: THREE.Object3D | null = null; private kopfDa = true;
+  geladen1(an: boolean) { this.kopfDa = an; if (this.kopf) this.kopf.visible = an; }
   waffe(nr: number, stufe = 0) {
     const art = ARTEN[nr] ?? 'faust';
     if (art === this.waffeArt && stufe === this.waffeStufe) return;
@@ -310,9 +313,9 @@ export class Figur {
     if (this.waffeGesetzt) this.zieh = 1; // 20.12.: Waffe ziehen (nicht beim ersten Setzen)
     this.waffeGesetzt = true;
     this.waffeArt = art;
-    this.hand.clear(); this.muendungL = null; this.trommel = null; this.trommelZiel = 0; this.hahn = null;
+    this.hand.clear(); this.muendungL = null; this.trommel = null; this.trommelZiel = 0; this.hahn = null; this.kopf = null;
     if (art !== 'faust') {
-      const gb = waffeGebacken(art, 1.6); this.stufeFaerben(gb, stufe); this.hand.add(gb); this.muendungMessen(); this.trommel = gb.userData.trommel ?? null; this.hahn = gb.userData.hahn ?? null;
+      const gb = waffeGebacken(art, 1.6); this.stufeFaerben(gb, stufe); this.hand.add(gb); this.muendungMessen(); this.trommel = gb.userData.trommel ?? null; this.hahn = gb.userData.hahn ?? null; this.kopf = gb.userData.kopf ?? null; if (this.kopf) this.kopf.visible = this.kopfDa;
       // Tripo-Modell (falls vorhanden) ersetzt die gebaute Waffe, sobald es geladen ist – nur wenn die Figur sie noch hält
       void waffeTripo(art, 1.6).then((w) => { if (w && this.waffeArt === art && this.waffeStufe === stufe) { this.stufeFaerben(w, stufe); this.hand.clear(); this.hand.add(w); this.muendungMessen(); } });
     }
