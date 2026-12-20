@@ -72,6 +72,15 @@ const BOTNAMEN = ['Bot 1', 'Bot 2', 'Bot 3', 'Bot 4', 'Bot 5', 'Bot 6', 'Bot 7',
   'Bot 13', 'Bot 14', 'Bot 15', 'Bot 16', 'Bot 17', 'Bot 18', 'Bot 19', 'Bot 20', 'Bot 21', 'Bot 22', 'Bot 23', 'Bot 24'];
 const RUHE: Absicht = { vor: 0, seit: 0, rennen: false, springen: false, blick: 0 };
 
+/** Absprung-/Lobby-Mitte (Markt) */
+export const START_STANDARD = { x: -127, y: 498, streuung: 120 };
+/** 20.12.: Zombie-Ecken der Warte-Lobby (nächster Wegpunkt zu zwei festen Versätzen vom Start) – Server und Client (Markierung) */
+export function warteEcken(wege: { naechster(x: number, y: number): number; x: ArrayLike<number>; y: ArrayLike<number> }, sx: number, sy: number): [number, number][] {
+  const aus: [number, number][] = [];
+  for (const [dx, dy] of [[28, 18], [-26, -22]]) { const k = wege.naechster(sx + dx, sy + dy); if (k >= 0) aus.push([wege.x[k], wege.y[k]]); }
+  return aus;
+}
+
 export class Raum {
   readonly teilnehmer = new Map<number, Teilnehmer>();
   tick = 0;
@@ -111,7 +120,7 @@ export class Raum {
     private welt: Grundrisse,
     private hoehe: (x: number, y: number) => number,
     private wege: Wegenetz,
-    readonly start = { x: -127, y: 498, streuung: 120 },
+    readonly start = { ...START_STANDARD },
     zombieAnzahl = 600,
     orte: Ort[] = [],
     private haeuser?: HausQuelle,
@@ -911,10 +920,7 @@ export class Raum {
   }
   /** zwei Ecken mit Zombies zum Einschießen (je ~30 m vom Markt), alle 4 s auffüllen: nächste lebende von weiter weg herholen */
   private warteZombies() {
-    const ecken = [[this.start.x + 28, this.start.y + 18], [this.start.x - 26, this.start.y - 22]];
-    for (const [ex, ey] of ecken) {
-      const k = this.wege.naechster(ex, ey); if (k < 0) continue;
-      const cx = this.wege.x[k], cy = this.wege.y[k];
+    for (const [cx, cy] of warteEcken(this.wege, this.start.x, this.start.y)) {
       let da = 0; for (const z of this.horde.zombies) if (z.zustand !== Z.TOT && Math.abs(z.x - cx) < 14 && Math.abs(z.y - cy) < 14) da++;
       const kandidaten = this.horde.zombies.filter((z) => z.zustand !== Z.TOT && Math.hypot(z.x - this.start.x, z.y - this.start.y) > 90 && (z.art ?? 0) !== RIESE)
         .sort((a, b) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy));

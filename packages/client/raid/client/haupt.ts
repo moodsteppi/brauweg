@@ -10,7 +10,7 @@ import { weltAus } from '../../../raid-kern/src/weltLaden.ts';
 import type { Stufe } from '../../../raid-kern/src/stufen.ts';
 import { bewegen, neuerKoerper, type Absicht } from '../../../raid-kern/src/bewegung.ts';
 import { SPIELGEBIET, type Gelaende } from '../../../raid-kern/src/welt.ts';
-import { Raum } from '../../../raid-kern/src/raum.ts';
+import { Raum, warteEcken, START_STANDARD } from '../../../raid-kern/src/raum.ts';
 import { SCHREI_WEITE } from '../../../raid-kern/src/zombies.ts';
 import { Wegenetz, type Strasse } from '../../../raid-kern/src/wegnetz.ts';
 import { TAKT, TEAMGROESSE, type Eingabe as Eingabe_, type Modus } from '../../../raid-kern/src/protokoll.ts';
@@ -337,6 +337,7 @@ function feldEintrag(html: string, klasse = '') {
   setTimeout(() => { d.style.opacity = '0'; setTimeout(() => d.remove(), 700); }, 6000);
 }
 function feldMelden(opfer: number, von: number, waffe?: number) {
+  if (warteRest > 0) return; // 20.12.: in der Warte-Lobby zählt kein Tod (man ist in 2 s zurück) – Feed bleibt leer
   const ich = sitzung.ichId, o = feldName(opfer);
   if (von === -1) { feldEintrag(`${o} ${opfer === ich ? 'wurdest' : 'wurde'} von Zombies erwischt`, opfer === ich ? 'ich' : ''); return; }
   const w = waffe !== undefined && waffe >= 0 && ARTEN[waffe] ? ` <b>${DINGE[ARTEN[waffe]].name}</b>` : '';
@@ -965,8 +966,32 @@ let figurBlick = ich.blick;
 // 20.12. Warte-Lobby: Countdown oben, Hinweis; allein mit J oder Knopf sofort abspringen
 let warteRest = 0;
 const warteEl = document.createElement('div'); warteEl.id = 'warte'; document.body.appendChild(warteEl);
+// 20.12.: Zombie-Ecken der Lobby sichtbar – rote Lichtsäule (40 m, von weitem zu sehen), Bodenring 6 m, Schild „Zombies“
+let warteMarken: THREE.Group | null = null;
+function warteMarkenZeigen(an: boolean) {
+  if (!an) { if (warteMarken) warteMarken.visible = false; return; }
+  if (!warteMarken) {
+    warteMarken = new THREE.Group();
+    const saeuleMat = new THREE.MeshBasicMaterial({ color: 0xff3020, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0xff3a24, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide });
+    const c = document.createElement('canvas'); c.width = 256; c.height = 72; const g = c.getContext('2d')!;
+    g.fillStyle = '#000a'; g.beginPath(); g.roundRect(4, 4, 248, 64, 16); g.fill();
+    g.fillStyle = '#ff5a40'; g.font = '700 38px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('ZOMBIES', 128, 38);
+    const schildMat = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, transparent: true });
+    for (const [x, y] of warteEcken(wege, START_STANDARD.x, START_STANDARD.y)) {
+      const h = weltHoehe(x, y);
+      const saeule = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.5, 40, 10, 1, true), saeuleMat); saeule.position.set(x, h + 20, -y);
+      const ring = new THREE.Mesh(new THREE.RingGeometry(5.4, 6, 48), ringMat); ring.rotation.x = -Math.PI / 2; ring.position.set(x, h + 0.06, -y);
+      const schild = new THREE.Sprite(schildMat); schild.scale.set(4.2, 1.18, 1); schild.position.set(x, h + 4.2, -y);
+      for (const o of [saeule, ring, schild]) { o.renderOrder = 5; warteMarken.add(o); }
+    }
+    szene.add(warteMarken);
+  }
+  warteMarken.visible = true;
+}
 function warteZeigen(s: number) {
   const vorher = warteRest; warteRest = s;
+  warteMarkenZeigen(s > 0);
   if (s <= 0) { if (vorher > 0) warteEl.classList.remove('an'); return; }
   const allein = sitzung instanceof OfflineSitzung;
   const text = `<b>Warte-Lobby</b> · Absprung in ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}<small>Waffen liegen am Markt, Zombies in zwei Ecken · kein Schaden an Spielern</small>` +
