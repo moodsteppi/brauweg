@@ -49,7 +49,24 @@ import { rucksackBauen } from './rucksack.ts';
 const params = new URLSearchParams(location.search);
 const HANDY = params.has('handy') || (matchMedia('(pointer: coarse)').matches && !params.has('pc'));
 const SCHATTEN_VOLL = new URLSearchParams(location.search).has('schattenvoll');
-const stufe = HANDY ? { radius: 450, fein: 180, schatten: 1024, pixel: Math.min(devicePixelRatio, 1.5) } : { radius: 900, fein: 320, schatten: 4096, pixel: Math.min(devicePixelRatio, 2) };
+/** 20.12. (Robin: „in der App noch schlimmer“): PC mit Onboard-Grafik (Intel UHD/Iris, AMD Radeon(TM) Graphics – Laptops; der
+ *  Windows-Client läuft dort oft auf der Onboard-Karte) startet gleich mit mittleren Werten statt erst über die dynamische Auflösung
+ *  herunterzuregeln. ?onboard erzwingt, ?starkegpu verhindert es. */
+const GPU_NAME = (() => {
+  try {
+    const gl = document.createElement('canvas').getContext('webgl2'); if (!gl) return '';
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    const s = String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return s;
+  } catch { return ''; }
+})();
+const ONBOARD = !HANDY && !params.has('starkegpu') && (params.has('onboard')
+  || (/Intel|Radeon\(TM\) Graphics|Radeon Graphics|Vega \d+ Graphics|Microsoft Basic|SwiftShader|llvmpipe/i.test(GPU_NAME) && !/NVIDIA|GeForce|Intel.*Arc|Radeon RX|Radeon Pro/i.test(GPU_NAME)));
+const stufe = HANDY ? { radius: 450, fein: 180, schatten: 1024, pixel: Math.min(devicePixelRatio, 1.5) }
+  : ONBOARD ? { radius: 650, fein: 260, schatten: 2048, pixel: Math.min(devicePixelRatio, 1.25) }
+  : { radius: 900, fein: 320, schatten: 4096, pixel: Math.min(devicePixelRatio, 2) };
+console.log(`[grafik] ${GPU_NAME || '?'} → ${HANDY ? 'handy' : ONBOARD ? 'onboard' : 'pc'}`);
 
 const hud = document.getElementById('hud')!;
 const ortAnzeige = document.getElementById('ort')!;
