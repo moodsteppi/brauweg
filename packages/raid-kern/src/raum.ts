@@ -1627,7 +1627,10 @@ export class Raum {
       // Salve: wer nicht absetzt (Lücke unter 2,2 × Takt), streut je Schuss 9 % mehr, höchstens das 2,1-Fache (ab dem 13. Schuss)
       t.salve = this.tick - (t.salveTick ?? -999) <= Math.ceil(w.pause * TAKT * 2.2) ? (t.salve ?? 0) + 1 : 0; t.salveTick = this.tick;
       const salve = 1 + Math.min(12, t.salve) * 0.09;
-      const streu = w.streuung * salve * (e.zielen ? 0.45 : 1) * (tempo > 0.5 ? 1.7 : 1) * (t.k.amBoden ? 1 : 2.5);
+      // 20.12. (Robin: „stehend muss man 16/16 treffen können“): erster Schuss im Stehen mit Zielen am Boden geht genau ins Fadenkreuz
+      // (wie im BR) – nur Waffen mit einer Kugel, Salven streuen weiter
+      const genau = !!e.zielen && tempo <= 0.5 && t.k.amBoden && t.salve === 0 && w.kugeln === 1;
+      const streu = genau ? 0 : w.streuung * salve * (e.zielen ? 0.45 : 1) * (tempo > 0.5 ? 1.7 : 1) * (t.k.amBoden ? 1 : 2.5);
       const ziele = this.ziele(t, w.weite, e.sicht);
       let ende = 0;
       const getroffen = new Map<Ziel, number>(), kopf = new Set<Ziel>(), weste = new Set<Ziel>();
