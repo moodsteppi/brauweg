@@ -28,7 +28,11 @@ export class Eingabe {
   empfindlichkeit = 0.0024;
   /** Esc-Menü offen: alles ruhig (keine Bewegung, kein Schuss) */
   ruhig = false;
-  ruhigStellen(an: boolean) { this.ruhig = an; this.tasten.clear(); this.maus.links = this.maus.rechts = false; this.dreh = this.neig = 0; this.touchKnoepfe.clear(); }
+  /** 20.12.: Klick/Tipp festhalten, bis abholen() ihn gelesen hat – sonst geht ein kurzer Klick zwischen zwei Bildern verloren
+   *  (bei 10 FPS liegen 100 ms zwischen den Bildern, ein schneller Klick dauert 60–90 ms) */
+  private klickL = false; private tippS = false;
+  private readonly halten = !location.search.includes('ohneklickhalten');
+  ruhigStellen(an: boolean) { this.ruhig = an; this.klickL = this.tippS = false; this.tasten.clear(); this.maus.links = this.maus.rechts = false; this.dreh = this.neig = 0; this.touchKnoepfe.clear(); }
 
   constructor(private flaeche: HTMLElement) {
     addEventListener('keydown', (e) => { this.tasten.add(e.code); this.geraet = 'tastatur'; if (e.code === 'Space') e.preventDefault(); });
@@ -38,7 +42,7 @@ export class Eingabe {
     addEventListener('mousemove', (e) => {
       if (document.pointerLockElement === flaeche) { this.dreh += e.movementX * this.empfindlichkeit; this.neig += e.movementY * this.empfindlichkeit; }
     });
-    addEventListener('mousedown', (e) => { if (e.button === 0) this.maus.links = true; if (e.button === 2) this.maus.rechts = true; });
+    addEventListener('mousedown', (e) => { if (e.button === 0) { this.maus.links = true; this.klickL = this.halten; } if (e.button === 2) this.maus.rechts = true; });
     addEventListener('mouseup', (e) => { if (e.button === 0) this.maus.links = false; if (e.button === 2) this.maus.rechts = false; });
     addEventListener('contextmenu', (e) => e.preventDefault());
     addEventListener('wheel', (e) => { if (Math.abs(e.deltaY) > 4) this.rad = true; }, { passive: true });
@@ -49,7 +53,7 @@ export class Eingabe {
   }
 
   /** Touch-Knöpfe (Springen, Rennen …) melden sich hier an */
-  knopf(name: string, gedrueckt: boolean) { if (gedrueckt) this.touchKnoepfe.add(name); else this.touchKnoepfe.delete(name); }
+  knopf(name: string, gedrueckt: boolean) { if (gedrueckt && name === 'schiessen') this.tippS = this.halten; if (gedrueckt) this.touchKnoepfe.add(name); else this.touchKnoepfe.delete(name); }
 
   get stick() { return this.touchLinks; }
 
@@ -83,7 +87,8 @@ export class Eingabe {
     let seit = (t.has('KeyD') || t.has('ArrowRight') ? 1 : 0) - (t.has('KeyA') || t.has('ArrowLeft') ? 1 : 0);
     let rennen = t.has('ShiftLeft') || t.has('ShiftRight');
     let springen = t.has('Space');
-    let zielen = this.maus.rechts, schiessen = this.maus.links, nutzen = t.has('KeyE');
+    let zielen = this.maus.rechts, schiessen = this.maus.links || this.klickL, nutzen = t.has('KeyE');
+    this.klickL = false;
     // Ziffern 1–6 = Hotbar-Plätze (13.12.; seit 20.12. 2 und 3 Fernwaffen), Q/Mausrad schalten weiter Nah → 2 → 3
     let wechseln = t.has('KeyQ') || this.rad, nachladen = t.has('KeyR'), heilen = t.has('KeyH');
     let platz = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'].findIndex((c) => t.has(c)) + 1;
@@ -114,12 +119,12 @@ export class Eingabe {
     if (this.geraet === 'touch') {
       springen = this.touchKnoepfe.has('springen');
       werfen = werfen || this.touchKnoepfe.has('werfen');
-      schiessen = this.touchKnoepfe.has('schiessen'); zielen = this.touchKnoepfe.has('zielen') || schiessen;
+      schiessen = this.touchKnoepfe.has('schiessen') || this.tippS; zielen = this.touchKnoepfe.has('zielen') || schiessen;
       nutzen = this.touchKnoepfe.has('nutzen');
       wechseln = this.touchKnoepfe.has('wechseln'); nachladen = this.touchKnoepfe.has('nachladen'); heilen = this.touchKnoepfe.has('heilen'); lager = this.touchKnoepfe.has('lager');
     }
     const s: Steuerung = { vor, seit, rennen, springen, dreh: this.dreh, neig: this.neig, zielen, schiessen, nutzen, wechseln, nachladen, heilen, lager, werfen, platz, geraet: this.geraet };
-    this.dreh = 0; this.neig = 0;
+    this.dreh = 0; this.neig = 0; this.tippS = false;
     return s;
   }
 }
