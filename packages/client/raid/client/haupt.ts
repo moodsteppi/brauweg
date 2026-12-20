@@ -27,6 +27,7 @@ import { klang, motorKlang } from './klang.ts';
 import { ARTEN, DINGE, MOLOTOW_R, BRAND_DAUER, aufheben, dingZeile, waffenWert, type Art, type InventarSicht, type Ort } from '../../../raid-kern/src/kampf.ts';
 import { AUSBAU } from '../../../raid-kern/src/versteck.ts';
 import { Stadt, FASSADEN_ZEIT, BODEN_NASS, SCHATTEN_EBENE } from './stadt.ts';
+import { Geraeusche } from './geraeusche.ts';
 import { Baeume } from './baeume.ts';
 import { Rasen } from './rasen.ts';
 import { Stimmung } from './stimmung.ts';
@@ -508,6 +509,7 @@ function invZeigen(i: InventarSicht) {
   if (t === 0) { if (fortschritt && alt && alt.laden > 0 && fortschritt.rest > 0.15) klang.nachladenAus(); fortschritt = null; }
 }
 /** Richtung zur Quelle relativ zum Blick: -1 links … 1 rechts */
+const geraeusche = params.has('ohnegeraeusche') ? null : new Geraeusche(HANDY);
 function pan(x: number, y: number) { const w = Math.atan2(x - ich.x, y - ich.y) - blick.gier; return Math.sin(w); }
 function trefferZeigen(todlich: boolean, kopf = false) {
   anz.kreuz.style.color = todlich ? '#ff4040' : kopf ? '#ffd040' : '#fff';
@@ -1099,6 +1101,7 @@ function schussBild(id: number, nr: number, ex: number, ey: number, ez0: number,
         }
       }
       if (teil !== 'nachher') klang.schuss(art, Math.hypot(px - ich.x, py - ich.y), pan(px, py));
+      if (teil !== 'nachher' && id !== ichId) geraeusche?.schuss(px, py);
 }
 /** 20.12. (Robin: „Spieler treffen gefühlt nicht möglich“): Fadenkreuz wird rot, wenn die Kugel – wie der Server sie rechnet:
  *  von der Figur Richtung zielGier, Höhe aus dem Zielstrahl – einen Zombie oder Gegner träfe (0,45 m seitlich, vor der ersten Wand) */
@@ -1256,6 +1259,7 @@ function hudZeichnen(dt: number) {
   if (meldungZeit > 0) { meldungZeit -= dt; if (meldungZeit <= 0) anz.meldung.style.opacity = '0'; }
   for (const s of zombies.neueLaeufer(ich.x, ich.y, 45)) if (zeitJetzt - rudelKlang > 1.2) { rudelKlang = zeitJetzt; klang.schrei(s.d, pan(s.x, s.y), 1.45); } // 20.12.: Läufer-Rudel kreischt
   for (const s of zombies.neueSchreie(ich.x, ich.y, 60)) { klang.schrei(s.d, pan(s.x, s.y)); effekte.schreiWelle(s.x, s.y, weltHoehe(s.x, s.y), SCHREI_WEITE); } // Schreier entdeckt jemanden (13.12.), Welle sichtbar (20.12.)
+  geraeusche?.zeichnen(ich.x, ich.y, blick.gier, zombies.naheUnruhige(ich.x, ich.y, 22));
   stoehnZeit -= dt;
   if (stoehnZeit <= 0) {
     stoehnZeit = 0.8 + Math.random() * 1.6;
