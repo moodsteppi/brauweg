@@ -62,7 +62,7 @@ const cup: Woerterbuch = {
   'cup.regeln.1': 'Jede beendete Runde in einem Spiel gibt Pokale, mindestens 1. Es gibt nur Plus, nie Minus.',
   'cup.regeln.2': 'Ein besserer Platz gibt mehr: 2 Pokale fürs Mitspielen, bis zu 8 dazu für Platz 1.',
   'cup.regeln.3': 'Mehr Gegner geben mehr. Ein Bot zählt halb so viel wie ein Mensch.',
-  'cup.regeln.4': 'Lange Spiele wie Doppelkopf, Skat und Zauberer zählen ×1,5, kurze wie Farbduell ×0,5.',
+  'cup.regeln.4': 'Lange Spiele wie Doppelkopf, Skat und Zauberer zählen ×1,5, kurze wie Filler ×0,5.',
   'cup.regeln.5': 'Geboostete Spiele geben ×1,5 oder ×2.',
   'cup.regeln.6': 'Je Spiel und Tag zählen die ersten 10 Runden voll, die nächsten 10 halb, danach ein Viertel.',
   'cup.regeln.7': 'Gewertet wird vom 24.12., 0 Uhr, bis zum 31.12., 23:59 Uhr.',
