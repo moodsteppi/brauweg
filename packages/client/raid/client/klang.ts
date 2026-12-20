@@ -94,9 +94,9 @@ export const klang = {
   treffer(zombie: boolean, abstand: number, pan: number) { const a = ausgang(nachAbstand(abstand, 30) * 0.6, pan); if (a) { knall(a, 0.08, zombie ? 500 : 800, 4); ton(a, 0.06, 220, 90, 'triangle', 0.3); } },
   biss() { const a = ausgang(0.8); if (a) { knall(a, 0.18, 700, 6); ton(a, 0.35, 140, 70, 'sawtooth', 0.15); } },
   /** Schreier entdeckt jemanden (13.12.): hoher, rauer Schrei, der abfällt – weit zu hören */
-  schrei(abstand: number, pan: number) {
-    const a = ausgang(nachAbstand(abstand, 60) * 0.7, pan); if (!a) return;
-    const c = ctx!, t = c.currentTime, f = 520 + Math.random() * 120;
+  schrei(abstand: number, pan: number, hoch = 1) {
+    const a = ausgang(nachAbstand(abstand, 60) * 0.7 / hoch, pan); if (!a) return;
+    const c = ctx!, t = c.currentTime, f = (520 + Math.random() * 120) * hoch; // 20.12.: hoch > 1 = Läufer-Kreischer (Rudel)
     for (const [typ, m, v] of [['sawtooth', 1, 0.5], ['square', 1.51, 0.18]] as const) {
       const o = c.createOscillator(); o.type = typ; o.frequency.setValueAtTime(f * m * 0.8, t); o.frequency.linearRampToValueAtTime(f * m, t + 0.15); o.frequency.exponentialRampToValueAtTime(f * m * 0.55, t + 1.3);
       const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1400; bp.Q.value = 1.2;

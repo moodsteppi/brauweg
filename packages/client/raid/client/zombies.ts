@@ -977,6 +977,19 @@ export class Zombies {
   /** Schreier, die seit dem letzten Aufruf zu jagen begonnen haben (13.12., für den Schrei-Klang; der Server schickt kein Ereignis,
    *  der Wechsel in Jagen/Angriff reicht) */
   private schrieen = new Set<number>();
+  /** 20.12.: Läufer, die gerade losjagen (Rudel) – je Läufer einmal je Jagd */
+  private jagtL = new Set<number>();
+  *neueLaeufer(x: number, y: number, r: number) {
+    const s = this.verlauf[this.verlauf.length - 1];
+    if (!s) return;
+    for (const z of s.z) {
+      if ((z[7] ?? 0) !== 1) continue;
+      if (!(z[6] === 2 || z[6] === 3)) { this.jagtL.delete(z[0]); continue; }
+      if (this.jagtL.has(z[0])) continue;
+      this.jagtL.add(z[0]);
+      const d = Math.hypot(z[1] - x, z[2] - y); if (d < r) yield { x: z[1], y: z[2], d };
+    }
+  }
   *neueSchreie(x: number, y: number, r: number) {
     const s = this.verlauf[this.verlauf.length - 1];
     if (!s) return;
