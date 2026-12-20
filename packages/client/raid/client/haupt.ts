@@ -1193,7 +1193,23 @@ function leereAusblenden(dt: number) {
   }
 }
 
+/** 20.12. (Robin: „anfangs 10 FPS, online in der App schlimmer“): dynamische Auflösung – alle 1,5 s FPS messen; unter 24 den
+ *  Pixelfaktor in 0,15-Schritten senken (Handy bis 0,7, PC bis 0,75), über 42 in 0,1-Schritten zurück bis stufe.pixel.
+ *  Am Handy zählt meist die Grafikkarte (Füllrate); ?aufnahme und ?pixelfest bleiben fest (Bilder vergleichbar). */
+const pixelDyn = { an: !params.has('aufnahme') && !params.has('pixelfest'), wert: stufe.pixel, zeit: 0, bilder: 0, min: HANDY ? 0.7 : 0.75 };
+function pixelRegeln(dt: number) {
+  if (!pixelDyn.an) return;
+  pixelDyn.zeit += dt; pixelDyn.bilder++;
+  if (pixelDyn.zeit < 1.5) return;
+  const fps = pixelDyn.bilder / pixelDyn.zeit; pixelDyn.zeit = 0; pixelDyn.bilder = 0;
+  let neu = pixelDyn.wert;
+  if (fps < 24) neu = Math.max(pixelDyn.min, pixelDyn.wert - 0.15);
+  else if (fps > 42) neu = Math.min(stufe.pixel, pixelDyn.wert + 0.1);
+  if (Math.abs(neu - pixelDyn.wert) < 0.01) return;
+  pixelDyn.wert = neu; renderer.setPixelRatio(neu); renderer.setSize(innerWidth, innerHeight); verdeckung?.groesse(innerWidth, innerHeight);
+}
 function bild(dt: number) {
+  pixelRegeln(dt);
   schadenszahlen.aktualisieren(dt, kamera, innerWidth, innerHeight);
   granaten.aktualisieren(dt);
   zeitJetzt += dt;
