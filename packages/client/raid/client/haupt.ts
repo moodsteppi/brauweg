@@ -359,7 +359,7 @@ function hotbarZeigen(i: InventarSicht) {
   // 20.12.: Schild-Balken (Schutzweste)
   { const s = i.schild ?? 0; schildEl.style.display = s > 0 ? 'block' : 'none'; schildWert.style.width = `${s}%`;
     if (s > altSchild + 20) klang.schildAn(); else if (s <= 0 && altSchild > 0) klang.schildBricht();
-    altSchild = s; }
+    altSchild = s; figur.weste(s > 0); }
   // Wert je Platz zum Vergleich (Waffe gewechselt durch Aufheben, mehr Munition, mehr Verbände …)
   const werte = [ARTEN.indexOf(i.nah), (i.fern ? ARTEN.indexOf(i.fern) * 1000 : 0) + i.reserve + i.magazin, i.verband, i.medkit, i.bretter];
   if (hotbarAlt) werte.forEach((w, k) => {
