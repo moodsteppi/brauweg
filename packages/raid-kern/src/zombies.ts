@@ -70,6 +70,8 @@ export const LAEUFER = 1, RUDEL_WEITE = 40;
 export const LAUER_NAH = 5, AUSBRUCH = 1.6, AUSBRUCH_TEMPO = 1.8;
 /** Ausbruch: Möbelkästen bis HECHT_HOCH über den Füßen überspringt er (Theke ~1,1 m); Regale/Schränke halten ihn auf */
 export const HECHT_HOCH = 1.25;
+/** 20.12.: Einkreisen – Winkelversatz je Spur (±1, ±2) */
+export const EINKREIS_WINKEL = 0.35;
 /** 20.12.: Umweg auch um hohe Möbel (Schalter für A/B: OHNE_UMWEG_REGAL) */
 export const UMWEG_REGAL = typeof process === 'undefined' || !process.env?.OHNE_UMWEG_REGAL;
 export const BLAEHER = 5, PLATZ_R = 5, PLATZ_Z = 170, PLATZ_S = 55;
@@ -118,6 +120,8 @@ export class Horde {
   /** 20.12. (Robin: starke Zombies; bewaffnete Bots erschossen jeden Läufer einzeln): entdeckt ein Läufer jemanden, jagen alle
    *  Läufer im Umkreis RUDEL_WEITE dasselbe Opfer mit – sie kommen von dort, wo sie gerade sind, also aus mehreren Richtungen */
   private rudel: { x: number; y: number; opfer: number; ox: number; oy: number; bis: number }[] = [];
+  /** 20.12.: jagende Zombies kreisen ein (Spuren seitlich versetzt) */
+  static einkreisenAn = typeof process === 'undefined' || !process.env?.OHNE_EINKREISEN;
   static rudelAn = true;
   /** 20.12.: Haus-Zombies lauern (Hinterhalt) */
   static hinterhaltAn = true;
@@ -669,6 +673,17 @@ export class Horde {
           if (Math.hypot(p.x - z.x, p.y - z.y) > 0.6 && this.welt.strahl(z.x, z.y, p.x, p.y, z.z + 1.2) >= 1) { z.zielX = p.x; z.zielY = p.y; spur = true; break; }
         }
         if (!spur) this.tuerWeg(z, bester);
+      }
+      // 20.12. (Probe flanke.ts: ein Pulk aus einer Richtung kam in einer Reihe an, Ankunftswinkel 35° gestreut, 0 % von der Seite):
+      // einkreisen – je nach Spur (aus der id) zielt er auf einen Punkt seitlich versetzt; weil der Punkt mit dem Abstand schrumpft,
+      // läuft er eine Spirale und kommt von der Seite/schräg hinten an. Nur bei freiem Weg, nicht der Riese/Wächter (heimX)
+      if (Horde.einkreisenAn && z.zielX === bester.x && z.zielY === bester.y && bd > 3 && bd < 30 && z.art !== RIESE && z.heimX === undefined) {
+        const spur = ((z.id * 7) % 5) - 2;
+        if (spur) {
+          const w = Math.atan2(z.x - bester.x, z.y - bester.y) + spur * EINKREIS_WINKEL, r = bd * 0.6, knie = z.z + 0.45;
+          const fx = bester.x + Math.sin(w) * r, fy = bester.y + Math.cos(w) * r;
+          if (this.welt.strahl(z.x, z.y, fx, fy, knie) >= 1 && this.welt.strahl(fx, fy, bester.x, bester.y, knie) >= 1) { z.zielX = fx; z.zielY = fy; }
+        }
       }
       if (z.zustand !== Z.ANGRIFF) z.zustand = Z.JAGEN;
       return;
