@@ -973,13 +973,13 @@ function zielStrahl(): { zielA: number; zielS: number } | null {
  *  parallel zum Blick. Der Server schießt von der Figur geradeaus, die Kugel lag also auf jeder Entfernung 1,55 m links vom Fadenkreuz
  *  (Probe `fernrohrtreffer.cjs`: Zombie unter dem roten Punkt in 60 m nicht getroffen, 1,5 m links davon schon). Jetzt wird der
  *  gesendete Blick um atan(rechts / D) nach rechts gedreht. D ist die Entfernung zum Ziel unter dem Fadenkreuz: nächster Zombie
- *  in 0,7 m um den Kamerastrahl, sonst die Wand, höchstens 130 m. */
+ *  oder Spieler in 0,7 m um den Kamerastrahl, sonst die Wand, höchstens 130 m. */
 function zielGier(): number {
   const g = blick.gier, rechts = THREE.MathUtils.lerp(SCHULTER.rechts, SCHULTER.zielRechts, zielAnteil);
   const fx = Math.sin(g), fy = Math.cos(g), rx = Math.cos(g), ry = -Math.sin(g);
   const ox = ich.x + rx * rechts, oy = ich.y + ry * rechts, L = 130;
   let D = Math.max(3, welt.strahl(ox, oy, ox + fx * L, oy + fy * L, ich.z + 1.4) * L);
-  for (const z of zombies.lebende()) {
+  for (const z of [...zombies.lebende(), ...andere.orte()]) { // 20.12.: andere Spieler zählen auch
     const dx = z.x - ox, dy = z.y - oy, vor = dx * fx + dy * fy;
     if (vor > 2 && vor < D && Math.abs(dx * rx + dy * ry) < 0.7) D = vor;
   }

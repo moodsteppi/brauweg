@@ -123,6 +123,8 @@ export class Andere {
 
   /** Figur eines anderen (für Effekte) */
   figur(id: number) { return this.figuren.get(id)?.figur; }
+  /** 20.12.: Orte aller anderen Figuren (Daten-Koordinaten) – für das Ziel unter dem Fadenkreuz */
+  *orte() { for (const a of this.figuren.values()) if (a.figur.wurzel.visible) { const p = a.figur.wurzel.position; yield { x: p.x, y: -p.z }; } }
 
   get anzahl() { return this.figuren.size; }
 }

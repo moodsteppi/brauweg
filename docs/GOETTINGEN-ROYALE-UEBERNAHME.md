@@ -256,4 +256,8 @@ Der BR-Client (`raid/br/haupt.ts`) nutzt `../client/klang.ts`, `figur.ts`, `effe
 - **Schuss geht zum Fadenkreuz (`zielG`, 20.12., wichtig auch für den BR):**
   - Die Schulterkamera sitzt beim Zielen 1,55 m rechts. Der Server schoss bisher parallel daneben, jede Kugel lag 1,55 m links vom Fadenkreuz.
   - Neu im Kern: Das Eingabefeld `zielG` (Schussrichtung in rad) gilt, wenn es höchstens 0,6 rad vom Blick abweicht.
-  - Der Raid-Client rechnet es in `zielGier()` (`client/haupt.ts`) aus. Falls der royale-kern denselben Schuss rechnet und der BR-Client dieselbe Schulterkamera hat: beides übernehmen.
+  - Der Raid-Client rechnet es in `zielGier()` (`client/haupt.ts`) aus.
+  - **Im BR nachgesehen (nur gelesen):** Der BR hat denselben Fehler.
+    - `royale-kern/src/raum.ts` Zeile ~405 schießt mit `e.blick`.
+    - `br/haupt.ts` hat dieselbe Schulterkamera (`zielRechts` 1,55, bei anderen Skins als der Kuh 1,85 m).
+    - Übernahme: im royale-kern `zielG` wie im Raid-Kern (`sg`, gleiche 0,6-rad-Grenze, auch für die Spur), im BR-Client `zielGier()` mit dem dort gültigen `zielRechts` und `e.zielG` beim Zielen und Schießen setzen.
