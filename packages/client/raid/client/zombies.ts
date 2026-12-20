@@ -467,6 +467,45 @@ export class Zombies {
     haut.parent!.add(w); w.bind(haut.skeleton, haut.bindMatrix);
   }
 
+  /** 20.12.: Läufer (schnell) war nur am blassen Ton zu erkennen – jetzt zerrissenes Neon-Laufshirt mit Startnummer vom Stadtlauf,
+   *  über dem Hemd (aufgedickte Rumpfhaut wie die Polizeiweste), Ränder ausgefranst (Alpha) */
+  private laufMat?: THREE.MeshStandardMaterial;
+  private laufGeo = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry | null>();
+  private laufshirtAnziehen(innen: THREE.Object3D) {
+    if (!this.laufMat) {
+      const c = document.createElement('canvas'); c.width = 512; c.height = 256;
+      const x = c.getContext('2d')!; let s = 41; const z = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+      x.clearRect(0, 0, 512, 256);
+      for (const h0 of [0, 256]) {
+        // Shirt: Neongelb mit dunklen Schmutzflecken, unten ausgefranst (Zacken), Seitenstreifen
+        x.fillStyle = '#c8e62a'; x.beginPath(); x.moveTo(h0, 256); for (let k = 0; k <= 16; k++) x.lineTo(h0 + k * 16, 34 + z() * 26); x.lineTo(h0 + 256, 256); x.closePath(); x.fill();
+        x.globalCompositeOperation = 'source-atop';
+        for (let f = 0; f < 14; f++) { x.fillStyle = `rgba(${60 + z() * 50},${40 + z() * 30},20,${0.25 + z() * 0.35})`; x.beginPath(); x.ellipse(h0 + z() * 256, 60 + z() * 196, 6 + z() * 22, 4 + z() * 14, z() * 3, 0, 6.3); x.fill(); }
+        x.fillStyle = 'rgba(110,20,15,0.55)'; for (let f = 0; f < 5; f++) { x.beginPath(); x.ellipse(h0 + z() * 256, 120 + z() * 130, 4 + z() * 10, 3 + z() * 16, 0, 0, 6.3); x.fill(); }
+        x.fillStyle = '#1d2a6a'; x.fillRect(h0, 60, 14, 196); x.fillRect(h0 + 242, 60, 14, 196);
+        // Startnummer: weißes Feld, schief, eine Ecke abgerissen
+        x.save(); x.translate(h0 + 128, 150); x.rotate((z() - 0.5) * 0.15);
+        x.fillStyle = '#f1efe8'; x.beginPath(); x.moveTo(-62, -40); x.lineTo(62, -40); x.lineTo(62, 22); x.lineTo(44, 40); x.lineTo(-62, 40); x.closePath(); x.fill();
+        x.fillStyle = '#c0281e'; x.fillRect(-62, -40, 124, 14);
+        x.fillStyle = '#f1efe8'; x.font = 'bold 10px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('STADTLAUF GÖTTINGEN', 0, -33);
+        x.fillStyle = '#16181c'; x.font = 'bold 44px system-ui, sans-serif'; x.fillText(h0 ? '742' : '742', 0, 8);
+        x.restore();
+        x.globalCompositeOperation = 'source-over';
+      }
+      const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+      this.laufMat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: 0.4, roughness: 0.75 });
+    }
+    innen.updateMatrixWorld(true);
+    let wa: THREE.Object3D | undefined, ne: THREE.Object3D | undefined, haut: THREE.SkinnedMesh | undefined;
+    innen.traverse((o) => { if (o.name === 'Waist') wa = o; if (o.name === 'NeckTwist01') ne = o; const sk = o as THREE.SkinnedMesh; if (sk.isSkinnedMesh && (!haut || sk.geometry.attributes.position.count > haut.geometry.attributes.position.count)) haut = sk; });
+    if (!wa || !ne || !haut) return;
+    const pw = wa.getWorldPosition(new THREE.Vector3()), pn = ne.getWorldPosition(new THREE.Vector3());
+    const hg = this.hautWeste(haut, pw.y - 0.1, pn.y - 0.03, this.laufGeo, 0.014);
+    if (!hg) return;
+    const w = new THREE.SkinnedMesh(hg, this.laufMat); w.castShadow = true; w.frustumCulled = false;
+    haut.parent!.add(w); w.bind(haut.skeleton, haut.bindMatrix);
+  }
+
   private axtAnhaengen(u: Untoter) {
     if (!this.axt || u.obj.userData.axt) return;
     let hand: THREE.Object3D | null = null, notfall: THREE.Object3D | null = null;
@@ -632,6 +671,7 @@ export class Zombies {
       else if (sp.length) u.bauch = sp.length > 1 ? [sp[0], sp[sp.length - 1]] : [sp[0]];
     }
     if (art === BLAEHER) this.beulenSetzen(innen);
+    if (art === 1) this.laufshirtAnziehen(innen);
     if (art === 2) this.axtAnhaengen(u);
     if (art === POLIZIST) this.westeAnziehen(u, innen);
     if (art === 3) this.kolossRuesten(innen);
