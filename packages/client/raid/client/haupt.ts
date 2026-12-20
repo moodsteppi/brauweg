@@ -1076,6 +1076,7 @@ function festerTakt(s: Steuerung) {
     zielen: s.zielen, schuss: s.schiessen, nutzen: kisteNutzen(s.nutzen), wechseln: s.wechseln && !imVersteck && !wurfHalten, nachladen: s.nachladen, heilen: s.heilen && !(imVersteck && bauJetzt), lager: s.lager, werfen: !s.werfen && wurfHalten && !imVersteck, wurfArt: wurfWahl, platz: !imVersteck && s.platz ? s.platz : undefined, bauen: bauJetzt || undefined, ...(fern.absicht ?? {}) };
   if (fern.absicht?.blick !== undefined) blick.gier = fern.absicht.blick;
   if (e.zielen || e.schuss || e.werfen) { const strahl = zielStrahl(); if (strahl) Object.assign(e, strahl); }
+  if (e.schuss && andere.sichtTick > 0 && !params.has('ohneausgleich')) e.sicht = Math.round(andere.sichtTick * 100) / 100; // 20.12.: Verzögerungsausgleich
   if ((e.zielen || e.schuss) && !e.werfen) e.zielG = Math.round(zielGier() * 1e4) / 1e4; // 20.12.: Kugel läuft aufs Fadenkreuz zu (Laufrichtung bleibt am Blick)
   wurfHalten = !!s.werfen && !imVersteck && !!(inv?.granaten || inv?.molotows);
   // Wahl gültig halten: nur, was man hat; beim Halten Q = umschalten (wenn beides da)
