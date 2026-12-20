@@ -873,6 +873,8 @@ export class Raum {
   }
 
   beitreten(name: string, skin: string, bot = false, gruppe?: string): Teilnehmer | null {
+    // 20.12.: Namen landen im Client teils in innerHTML (Endtabelle, Abschuss-Feld) – spitze Klammern, & und Anführungszeichen raus
+    name = String(name).replace(/[<>&"'`]/g, '').trim().slice(0, 20) || 'Bro';
     let team = -1;
     // Gruppe aus der Lobby: ins Team der Gruppe, sonst in ein Team ohne Menschen (Bots darin weichen)
     if (!bot && gruppe) {
@@ -1428,9 +1430,11 @@ export class Raum {
   private sterben(t: Teilnehmer, von: Teilnehmer | null) {
     t.totBis = this.runde ? Infinity : this.tick + TAKT * 6;
     t.rausZeit = 0; t.route = undefined;
+    // 20.12.: Waffe des Schützen fürs Abschuss-Feld (4. Feld, alte Clients lesen es nicht)
+    const mit = von ? artNr(aktiveWaffe(von.inv)) : -1;
     for (const d of fallenLassen(t.inv, t.k.x, t.k.y, t.k.z, t.name, this.zufall)) this.dingDazu(d);
     t.inv = neuesInventar();
-    this.ereignisse.push(['tot', t.id, von ? von.id : -1]);
+    this.ereignisse.push(['tot', t.id, von ? von.id : -1, mit]);
   }
 
   /** Waffen, Aufheben, Heilen für einen Teilnehmer in diesem Takt */
