@@ -99,6 +99,10 @@
   #hotbar .platz .lauf { position: absolute; left: 0; bottom: 0; height: 3px; background: #7dff9a; border-radius: 0 0 8px 8px; }
   #hotbar .name { position: absolute; left: 50%; bottom: 70px; transform: translateX(-50%); white-space: nowrap; font-size: 12px; font-weight: 700; color: #fff; text-shadow: 0 1px 3px #000; }
   body.touch #hotbar { bottom: 10px; gap: 4px; transform: translateX(-50%) scale(.78); transform-origin: bottom center; }
+  /* 20.12.: am PC Hotbar unten rechts (wie im BR üblich) – mittig verdeckte sie Beine und Waffe der Figur (MP in Ruhe halb dahinter); Waffe/Munition darüber */
+  body:not(.touch) #hotbar { left: auto; right: 18px; bottom: 50px; transform: none; }
+  body:not(.touch) #hotbar .name { left: auto; right: 0; transform: none; }
+  body:not(.touch) #waffe { bottom: 152px; }
   body.im-versteck #hotbar { opacity: .35; pointer-events: none; }
   #hilfe { position: fixed; left: 16px; bottom: 12px; font-size: 12px; color: #fffb; text-shadow: 0 0 3px #000; }
   body.touch #hilfe { display: none; }

@@ -337,7 +337,9 @@ export class Figur {
     const ruhe = { x: -0.56, y: 0.44, z: 0.1, rx: lang ? -0.38 : fern ? 1.05 : 0.95 }; // Langwaffe in Ruhe schräg nach vorn oben (sonst steckt der Lauf im Pflaster)
     const ziel = fern ? { x: lang ? -0.5 : -0.56, y: lang ? 1.0 : 1.02, z: lang ? 0.45 : 0.62 } : { x: -0.36, y: 0.9, z: 0.42 }; // x so weit rechts, dass die Waffe aus der Schulterkamera neben dem Kopf bleibt
     this.hand.position.set(ruhe.x + (ziel.x - ruhe.x) * zt, ruhe.y + (ziel.y - ruhe.y) * zt, ruhe.z + (ziel.z - ruhe.z) * zt);
-    this.hand.rotation.set(ruhe.rx * (1 - zt), zt ? 0.04 : 0, 0);
+    // 20.12.: Langwaffe in Ruhe etwas nach außen gedreht – aus der Schulterkamera (von hinten) sah man sonst nur einen senkrechten Strich
+    const aussen = lang ? -0.55 : 0; // Vergleich +0,55 / −0,55: `runde27/aussen_vergleich.jpg` (+ verschwindet hinter dem Körper)
+    this.hand.rotation.set(ruhe.rx * (1 - zt), (zt ? 0.04 : 0) + aussen * (1 - zt), 0);
     this.koerper.rotation.y = 0;
     if (this.schlag > 0) {
       // Schwung in drei Abschnitten: ausholen (Waffe quer vor die linke Schulter, Oberkörper dreht ein), schnell flach nach
