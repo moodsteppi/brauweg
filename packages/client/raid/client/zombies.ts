@@ -64,6 +64,8 @@ interface Untoter {
   merk?: number;
   obj: THREE.Object3D; mixer?: THREE.AnimationMixer; aktionen: Map<Clip, THREE.AnimationAction>; jetzt?: Clip;
   gesehen: number; phase: number; trefferBis?: number; liegen: number; kipp: number;
+  /** 20.12.: Schreier – rechter Arm (Oberarm, Unterarm, Hand) plus Kopf und Hals für das Megafon am Mund; Schreibeginn (s) */
+  armKette?: THREE.Object3D[]; schreiT?: number;
   /** Riese: hat glühende Augen bekommen */
   augen?: boolean;
   /** Material der glühenden Augen (verlöscht beim Tod) */
@@ -508,6 +510,45 @@ export class Zombies {
 
   /** 20.12.: Schreier war still nur am Rotton zu erkennen – jetzt ein zerschrammtes Megafon (weiß-rot) in der rechten Hand.
    *  Lage in der Bindepose in Weltrichtungen gebaut (Trichter nach vorn, Griff in der Faust), dann an den Handknochen gehängt. */
+  /** 20.12.: beim Schrei (1,6 s) den rechten Arm per zweigliedriger CCD-IK zum Mund führen – Knochenachsen der Tripo-Skelette sind
+   *  beliebig, deshalb alles in Weltrichtungen; Ergebnis mit dem Clip überblendet (rein 0,25 s, raus 0,4 s) */
+  private ikA = new THREE.Vector3(); private ikB = new THREE.Vector3(); private ikC = new THREE.Vector3(); private ikZiel = new THREE.Vector3();
+  private ikQ = new THREE.Quaternion(); private ikQ2 = new THREE.Quaternion(); private ikAlt = [new THREE.Quaternion(), new THREE.Quaternion()];
+  private megafonAnMund(u: Untoter, blick: number) {
+    const a = this.uhr - u.schreiT!;
+    if (a > 1.6) { u.schreiT = undefined; return; }
+    const w = Math.min(1, a / 0.25, (1.6 - a) / 0.4);
+    const [ober, unter, hand, kopf, hals] = u.armKette!;
+    u.obj.updateMatrixWorld(true);
+    const pk = kopf.getWorldPosition(this.ikA), ph = hals.getWorldPosition(this.ikB), e = pk.distanceTo(ph) || 0.12;
+    this.ikZiel.set(Math.sin(blick), 0, -Math.cos(blick)).multiplyScalar(e * 1.5).add(pk); this.ikZiel.y -= e * 0.45;
+    this.ikAlt[0].copy(ober.quaternion); this.ikAlt[1].copy(unter.quaternion);
+    for (let it = 0; it < 3; it++) for (const b of [unter, ober]) {
+      hand.updateWorldMatrix(true, false);
+      const pj = b.getWorldPosition(this.ikA), pe = hand.getWorldPosition(this.ikB);
+      const v1 = pe.sub(pj).normalize(), v2 = this.ikC.copy(this.ikZiel).sub(pj).normalize();
+      this.ikQ.setFromUnitVectors(v1, v2);
+      b.getWorldQuaternion(this.ikQ2); this.ikQ.multiply(this.ikQ2);           // neue Weltdrehung
+      b.parent!.getWorldQuaternion(this.ikQ2).invert(); b.quaternion.copy(this.ikQ2.multiply(this.ikQ));
+    }
+    // Hand drehen, bis der Trichter (+z des Megafons) nach vorn und leicht nach oben zeigt
+    const m = u.obj.userData.megafon as THREE.Object3D | undefined;
+    const handAlt = this.ikQ2.copy(hand.quaternion).clone();
+    if (m) {
+      m.updateWorldMatrix(true, false);
+      const achse = m.getWorldDirection(this.ikA), vorn = this.ikC.set(Math.sin(blick), 0.25, -Math.cos(blick)).normalize();
+      this.ikQ.setFromUnitVectors(achse, vorn);
+      const hw = hand.getWorldQuaternion(new THREE.Quaternion());
+      this.ikQ.multiply(hw);
+      hand.quaternion.copy(hand.parent!.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(this.ikQ));
+    }
+    ober.quaternion.slerpQuaternions(this.ikAlt[0], ober.quaternion.clone(), w);
+    unter.quaternion.slerpQuaternions(this.ikAlt[1], unter.quaternion.clone(), w);
+    hand.quaternion.slerpQuaternions(handAlt, hand.quaternion.clone(), w);
+  }
+
+  /** 20.12.: Spielzeit für die Schrei-Pose (nicht performance.now: Proben laufen schneller als echt) */
+  private uhr = 0;
   private megafon?: THREE.Group;
   private megafonAnhaengen(u: Untoter, innen: THREE.Object3D) {
     if (!this.megafon) {
@@ -523,6 +564,9 @@ export class Zombies {
     let hand: THREE.Object3D | undefined;
     innen.traverse((b) => { if ((b as THREE.Bone).isBone && b.name === 'R_Hand') hand = b; });
     if (!hand) return;
+    const kette: THREE.Object3D[] = [];
+    for (const n of ['R_Upperarm', 'R_Forearm', 'R_Hand', 'Head', 'NeckTwist01']) { let b: THREE.Object3D | undefined; innen.traverse((o) => { if (o.name === n && !b) b = o; }); if (b) kette.push(b); }
+    if (kette.length === 5) u.armKette = kette;
     innen.updateMatrixWorld(true);
     const ph = hand.getWorldPosition(new THREE.Vector3());
     const gr = (ZOMBIE_ARTEN[SCHREIER]?.groesse ?? 1);
@@ -727,6 +771,7 @@ export class Zombies {
   /** fallende Mützen: Wurf, Schwerkraft, Drall, bleiben am Boden liegen */
   private muetzen: NonNullable<Untoter['muetze']>[] = [];
   zeichnen(dt: number, kamera: THREE.Camera) {
+    this.uhr += dt;
     if (this.beulenMat) { this.beulenZeit += dt; this.beulenMat.emissiveIntensity = 0.55 + 0.45 * Math.max(0, Math.sin(this.beulenZeit * 3.2)); } // Beulen pulsieren
     for (const m of this.muetzen) {
       if (!m.v) continue;
@@ -894,6 +939,7 @@ export class Zombies {
           u.mixer.update(fern ? u.phase : dt); u.phase = 0;
           // nur direkt nach dem Mixer (der setzt die Knochen neu), sonst summiert sich die Drehung
           if (u.beuge && u.jetzt === 'stapfen') { u.beuge[0].rotateZ(KOLOSS_BEUGE); u.beuge[1]?.rotateZ(-KOLOSS_BEUGE * 0.6); }
+          if (u.armKette && u.schreiT !== undefined) this.megafonAnMund(u, blick);
         }
         // Bläher-Bauch: Spine01 lokal x = vorn (13.12. per Seitenbild bestimmt: z 1,7 → schmal von der Seite, x 1,7 → tief), Spine02 hebt es wieder auf
         if (u.bauch) { const sx = 1.6, sz = 1.15; u.bauch[0].scale.set(sx, 1, sz); if (u.bauch[1]) u.bauch[1].scale.set(1 / sx, 1, 1 / sz); }
@@ -927,6 +973,7 @@ export class Zombies {
       if (!jagt) { this.schrieen.delete(z[0]); continue; }
       if (this.schrieen.has(z[0])) continue;
       this.schrieen.add(z[0]);
+      const su = this.liste.get(z[0]); if (su) su.schreiT = this.uhr;
       const d = Math.hypot(z[1] - x, z[2] - y); if (d < r) yield { x: z[1], y: z[2], d };
     }
   }
