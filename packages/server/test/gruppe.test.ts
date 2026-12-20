@@ -122,15 +122,19 @@ test('Göttingen Raid als Gruppenwahl: alle sehen das Ziel, der Start schickt al
   await a.rufe(a.bert, 'POST', `/api/gruppe/beitreten/${code}`);
   // Nur wer führt, wählt und startet.
   assert.equal((await a.rufe(a.bert, 'PUT', '/api/gruppe/ziel', { ziel: 'raid' })).statusCode, 403);
-  const gewaehlt = (await a.rufe(a.anna, 'PUT', '/api/gruppe/ziel', { ziel: 'raid' })).json() as GruppenSicht;
+  const gewaehlt = (await a.rufe(a.anna, 'PUT', '/api/gruppe/ziel', { ziel: 'raid', teamgroesse: 'duo' })).json() as GruppenSicht;
   assert.equal(gewaehlt.ziel, 'raid');
+  assert.equal(gewaehlt.teamgroesse, 'duo', 'die Teamgröße steht in der Gruppenwahl');
   assert.equal(gewaehlt.ausflug, undefined, 'Wählen allein schickt niemanden los');
   const beiBert = (await a.rufe(a.bert, 'GET', '/api/gruppe')).json() as Abruf;
   assert.equal(beiBert.gruppe?.ziel, 'raid', 'Bert sieht den Raid als Gruppenwahl');
   const los = (await a.rufe(a.anna, 'PUT', '/api/gruppe/ziel', { ziel: 'raid', los: true })).json() as GruppenSicht;
   assert.equal(los.ausflug?.ziel, 'raid');
+  assert.equal(los.ausflug?.teamgroesse, 'duo', 'ohne neue Angabe gilt die gewählte Größe');
+  assert.equal((await a.rufe(a.anna, 'PUT', '/api/gruppe/ziel', { ziel: 'raid', teamgroesse: 'quartett' })).statusCode, 400);
   const bertLos = (await a.rufe(a.bert, 'GET', '/api/gruppe')).json() as Abruf;
   assert.equal(bertLos.gruppe?.ausflug?.nr, los.ausflug?.nr, 'Bert bekommt denselben Start');
+  assert.equal(bertLos.gruppe?.ausflug?.teamgroesse, 'duo', 'Bert geht mit derselben Teamgröße');
   // Ein anderes Spiel hebt die Raid-Wahl auf.
   const skat = (await a.rufe(a.anna, 'PUT', '/api/gruppe/modus', { spiel: 'skat' })).json() as GruppenSicht;
   assert.equal(skat.ziel, undefined);

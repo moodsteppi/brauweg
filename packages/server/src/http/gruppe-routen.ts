@@ -164,8 +164,9 @@ export function gruppenRouten(app: FastifyInstance, deps: GruppenRoutenDeps): Gr
   // Spiel mit eigener Seite (Göttingen Raid) für die Gruppe wählen bzw. mit `los` alle hinschicken (12.12.2026).
   app.put('/api/gruppe/ziel', schreiben, async (request, reply) => {
     const k = await konto(request);
-    const { ziel, los } = z.object({ ziel: z.enum(['raid']).nullable(), los: z.boolean().optional() }).parse(request.body);
-    return reply.send(dienst.zielWaehlen(k.id, k.name, ziel, los === true));
+    const { ziel, los, teamgroesse } = z.object({ ziel: z.enum(['raid']).nullable(), los: z.boolean().optional(),
+      teamgroesse: z.enum(['solo', 'duo', 'trio', 'squad']).optional() }).parse(request.body);
+    return reply.send(dienst.zielWaehlen(k.id, k.name, ziel, los === true, teamgroesse));
   });
 
   app.put('/api/gruppe/modus', schreiben, async (request, reply) => {

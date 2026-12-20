@@ -3,7 +3,7 @@ import { inAppSichtbar } from '../app-sichtbar';
 import { inApp } from '../laufzeit';
 import { imKalender, imUmfang } from '../umfang';
 import { t } from '../i18n';
-import { MODI, type Modus } from './lobby';
+import { MODI, RAID_TEAMS, type Modus } from './lobby';
 
 import { zeichnung } from '../illustrationen';
 
@@ -35,7 +35,9 @@ export function heimspiele(spiele: GameSummary[] | null, mitBock: boolean): Modu
   if (mitBock && imUmfang('mehrkampf')) extra('mehrkampf','BroweG-Bock','/hub/banner-mehrkampf.webp','solo','party');
   // Göttingen Raid: eigene Seite /raid/ mit 24 Plätzen (Server rechnet, Bots füllen auf). Nur Browser und PC-Client —
   // die App-Bündel lassen die ~78 MB Weltdaten weg; ohne UMFANG (staging) da, in der Produktion erst mit `raid`.
-  if (imUmfang('raid') && !inApp) extras.push({spiel:'raid', name:'Göttingen Raid', bild:'/raid/titel.webp', ziel:'/raid/', kategorie:'echtzeit', min:1, max:24});
+  if (imUmfang('raid') && !inApp) extras.push({spiel:'raid', name:'Göttingen Raid', bild:'/raid/titel.webp', ziel:'/raid/', kategorie:'echtzeit', min:1, max:24,
+    // Teamgröße wie eine Spielart (Robin, 20.12.2026): gewählt im Modus-Blatt, die Lobby zeigt „Göttingen Raid · Duo“.
+    arten: RAID_TEAMS});
   if (imKalender('ice-clash')) {
     extra('ice-clash','Bro Ice Clash','/ice-clash/titel.webp','/ice-clash?schnell=1','arena');
     extra('tanks-online','BroTanks Online','/broremote/ausbau/tanks.webp','/tanks-online?schnell=1','arena');

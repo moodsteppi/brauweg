@@ -29,7 +29,7 @@ import { LobbyFigur } from './LobbyFigur';
 import type { Teil } from './lobby';
 import { imUmfang } from '../umfang';
 import { LERN_SPIELE, type LernSpiel, hatLernpfad } from '../lernen/spiele';
-import { BEISPIEL_FREUNDE, EMOTES, GRUPPE_MAX, MODI, passtZu, plaetzeFuer, podestPlaetze, podestPlus, portraitVon, type Emote, type Figur, type Freund, type Modus } from './lobby';
+import { BEISPIEL_FREUNDE, EMOTES, GRUPPE_MAX, MODI, RAID_TEAMS, raidTeam, passtZu, plaetzeFuer, podestPlaetze, podestPlus, portraitVon, type Emote, type Figur, type Freund, type Modus } from './lobby';
 
 import './startgruppe.css';
 import './kistenregal.css';
@@ -518,12 +518,14 @@ export function StartGruppe({
   // In der echten Gruppe gilt der bestätigte Gruppenmodus — für alle, auch für den, der gerade die Führung übernommen hat.
   const reise = allein && ichFuehre && modus.spiel === 'golf' && modus.reise === true;
   const eigenerEinstieg = reise || allein && ichFuehre && katalog.some(m => m.spiel === modus.spiel && m.ziel && m.kategorie !== 'arena');
-  // Göttingen Raid als Gruppenwahl (g.ziel) gilt für alle in der Gruppe (12.12.2026).
-  const gewuenscht = istEcht && g && g.ziel ? { spiel: g.ziel } : istEcht && g && !eigenerEinstieg ? { spiel: g.arena ?? g.modus.spiel, art: g.arena ? undefined : g.modus.art ?? undefined, config: g.arena ? undefined : g.modus.config, sitze: g.arena ? undefined : g.modus.sitze, runden: g.arena ? undefined : g.modus.runden } : modus;
+  // Göttingen Raid als Gruppenwahl (g.ziel) gilt für alle in der Gruppe (12.12.2026), samt Teamgröße (20.12.2026).
+  const gewuenscht = istEcht && g && g.ziel ? { spiel: g.ziel, art: g.teamgroesse ?? (modus.spiel === 'raid' ? modus.art : undefined) } : istEcht && g && !eigenerEinstieg ? { spiel: g.arena ?? g.modus.spiel, art: g.arena ? undefined : g.modus.art ?? undefined, config: g.arena ? undefined : g.modus.config, sitze: g.arena ? undefined : g.modus.sitze, runden: g.arena ? undefined : g.modus.runden } : modus;
   // Dezember-Kalender (App): Ein Modus, dessen Türchen noch zu ist, gibt es nicht —
   // dann der erste, den es gibt (am 1.12. Doppelkopf). Der Server sperrt den Start sonst.
   const gewaehlt = katalog.find(m => m.spiel === gewuenscht.spiel) ?? katalog[0] ?? MODI[0]!;
-  const sichtModus = gewaehlt.spiel === gewuenscht.spiel ? gewuenscht : {spiel: gewaehlt.spiel, art: gewaehlt.arten?.[0]?.id};
+  const sichtModusRoh = gewaehlt.spiel === gewuenscht.spiel ? gewuenscht : {spiel: gewaehlt.spiel, art: gewaehlt.arten?.[0]?.id};
+  // Raid ohne gültige Teamgröße heißt Squad, nicht die erste Art (Solo).
+  const sichtModus = sichtModusRoh.spiel === 'raid' ? { ...sichtModusRoh, art: raidTeam(sichtModusRoh.art) } : sichtModusRoh;
   /*
    * Wie viele Spielarten das Spiel beim Server hat. Der Katalog kennt sie nur
    * fuer wenige Spiele; die Art im Knopf kommt sonst aus dem Gedaechtnis —
@@ -571,6 +573,8 @@ export function StartGruppe({
    * in der Lobby soll es nicht gleich wieder losgehen).
    */
   const ausflugNr = istEcht && g?.ausflug?.ziel === 'raid' ? g.ausflug.nr : null;
+  // Die Größe gilt, mit der gestartet wurde — nicht, was danach im Blatt steht.
+  const ausflugTeam = raidTeam(g?.ausflug?.teamgroesse ?? g?.teamgroesse);
   const meinName = mitglieder.find((m) => m.ich)?.name;
   const meineFigur = mitglieder.find((m) => m.ich)?.figur;
   useEffect(() => {
@@ -580,8 +584,8 @@ export function StartGruppe({
       if (sessionStorage.getItem(schluessel)) return;
       sessionStorage.setItem(schluessel, '1');
     } catch { /* ohne Speicher trotzdem los */ }
-    window.location.assign(raidAdresse(gruppenId, meinName, meineFigur, mitglieder.length));
-    // Die Gruppengröße zählt nur beim Aufbruch, deshalb nicht in den Abhängigkeiten
+    window.location.assign(raidAdresse(gruppenId, meinName, meineFigur, ausflugTeam));
+    // Die Teamgröße zählt nur beim Aufbruch, deshalb nicht in den Abhängigkeiten
   }, [ausflugNr, gruppenId, meinName, meineFigur]);
   // Einladen geht immer bis zur vollen Gruppe, auch wenn das gewählte Spiel
   // weniger Plätze hat (Robin, 05.12.2026: „müsste trotzdem einladen können,
@@ -697,7 +701,7 @@ export function StartGruppe({
     // Göttingen Raid mit der Gruppe: der Server schickt alle Mitglieder hin (Sicht `ausflug`), siehe Effekt unten.
     if (istEcht && g && gewaehlt.spiel === 'raid' && !allein) {
       setBeschaeftigt(true);
-      void gruppeApi.ziel('raid', true)
+      void gruppeApi.ziel('raid', true, raidTeam(sichtModus.art))
         .then((stand) => { if (echt.abruf) echt.setze({ ...echt.abruf, gruppe: stand }); })
         .catch((e) => melde(e instanceof ApiError ? t(e.problems?.[0]?.messageKey ?? e.messageKey) : 'Der Raid konnte nicht starten. Bitte prüfe die Verbindung.'))
         .finally(() => setBeschaeftigt(false));
@@ -774,7 +778,8 @@ export function StartGruppe({
         .catch(() => melde('Der Golfkurs konnte nicht geöffnet werden.'))
         .finally(() => setBeschaeftigt(false));
     } else if (!gewaehlt.ziel) melde('Für diesen Tisch wird eine Verbindung zum lokalen Spielserver benötigt.');
-    else if (gewaehlt.spiel === 'raid' && g) window.location.assign(raidAdresse(g.id, mitglieder.find((m) => m.ich)?.name, mitglieder.find((m) => m.ich)?.figur));
+    else if (gewaehlt.spiel === 'raid' && g) window.location.assign(raidAdresse(g.id, mitglieder.find((m) => m.ich)?.name, mitglieder.find((m) => m.ich)?.figur, raidTeam(sichtModus.art)));
+    else if (gewaehlt.spiel === 'raid') window.location.assign(`${gewaehlt.ziel}?modus=${raidTeam(sichtModus.art)}`);
     else if (gewaehlt.ziel !== 'solo') window.location.assign(gewaehlt.ziel);
     else if (gewaehlt.spiel === 'mehrkampf') {
       setBeschaeftigt(true);
@@ -1126,7 +1131,7 @@ export function StartGruppe({
               const option = katalog.find(k => k.spiel === m.spiel);
               // Raid als Gruppenwahl beim Server merken (sieht dann jeder in der Gruppe); eine andere Wahl hebt sie auf.
               if (istEcht && m.spiel === 'raid') {
-                const stand = await gruppeApi.ziel('raid');
+                const stand = await gruppeApi.ziel('raid', false, raidTeam(m.art));
                 if (echt.abruf) echt.setze({...echt.abruf, gruppe: stand});
               } else if (istEcht && g?.ziel && option?.ziel && option.kategorie !== 'arena') {
                 const stand = await gruppeApi.ziel(null);
@@ -1529,7 +1534,7 @@ export function ModusBlatt({
   const reise = gruppe === 1 && wahl.spiel === 'golf' && wahl.reise === true;
   const varianten = kandidat?.spiel === 'partykiste' ? [...arten ?? [], ...EINZELSPIELE.map(id => ({id:einzelKennung(id),name:einzelName(id)}))] : reise ? arten?.filter(a => kurse.some(k => k.id === a.id)) : arten;
   const gewaehlt = kandidat && {...kandidat, arten: varianten};
-  const art = varianten?.find(a => a.id === wahl.art)?.id ?? varianten?.[0]?.id;
+  const art = wahl.spiel === 'raid' ? raidTeam(wahl.art) : varianten?.find(a => a.id === wahl.art)?.id ?? varianten?.[0]?.id;
   const basis = details?.spiel === wahl.spiel ? details.arten.find(a => a.id === art)?.config ?? details.vorgabe : null;
   const config = wahl.config ?? (basis && typeof basis === 'object' ? basis as Record<string, unknown> : undefined);
   // Nichts eingestellt, keine Spielart: Dann ist `config` nur die Modulvorgabe zum Anzeigen.
@@ -1616,8 +1621,10 @@ export function ModusBlatt({
   // Eine einzige Spielart ist keine Wahl (Eiland seit dem 06.12.2026, nur noch die
   // offene Karte): Dann zeigt der Knopf ein Blatt mit einem schon gedrückten Chip.
   // Er bleibt, wenn es Runden zu wählen gibt.
-  const mitRegeln = ((varianten?.length ?? 0) > 1 || (varianten?.length === 1 && rundenListe.length > 0) || wahl.spiel === 'schwimmen' || !!config && (regeln.length > 0 || wahl.spiel === 'mememory'));
-  const mitFuellen = freiePlaetze && !reise && (!gewaehlt?.ziel || gewaehlt.kategorie === 'arena');
+  const istRaid = wahl.spiel === 'raid';
+  const mitRegeln = !istRaid && ((varianten?.length ?? 0) > 1 || (varianten?.length === 1 && rundenListe.length > 0) || wahl.spiel === 'schwimmen' || !!config && (regeln.length > 0 || wahl.spiel === 'mememory'));
+  const mitFuellen = !istRaid && freiePlaetze && !reise && (!gewaehlt?.ziel || gewaehlt.kategorie === 'arena');
+  const raidArt = raidTeam(wahl.art);
   // Tutorial nur, wo es einen Lernpfad gibt (lernen/spiele.ts) — sonst fehlt der Knopf.
   const lernSpiel = gewaehlt && hatLernpfad(gewaehlt.spiel) ? gewaehlt.spiel : undefined;
   return (
@@ -1656,6 +1663,17 @@ export function ModusBlatt({
                 {nurWirMoeglich && <button type="button" role="radio" aria-checked={fuellen === 'keine'} data-an={fuellen === 'keine' || undefined} onClick={() => setFuellen('keine')} aria-label="Nur wir, ohne Bots">
                   Nur wir
                 </button>}
+              </div>
+            )}
+            {/* Raid: Teamgröße an der Stelle von Bots/Online (Robin, 20.12.2026) — Bots füllen dort immer auf. */}
+            {istRaid && (
+              <div className="sg-chips sg-chips-team" data-allein role="radiogroup" aria-label="Teamgröße">
+                {RAID_TEAMS.map((tg) => (
+                  <button key={tg.id} type="button" role="radio" aria-checked={raidArt === tg.id} data-an={raidArt === tg.id || undefined}
+                    onClick={() => setWahl({ spiel: 'raid', art: tg.id })} aria-label={`${tg.name} spielen`}>
+                    {tg.name}
+                  </button>
+                ))}
               </div>
             )}
             {lernSpiel && onLernen && (
@@ -1887,10 +1905,10 @@ function FreundZeile({ f, rechts, marke }: { f: Freund; rechts: React.ReactNode;
 const RAID_FIGUREN: readonly string[] = ['kuh', 'basis', 'astronaut', 'lebkuchen', 'rennfahrer', 'weihnacht'];
 
 /** Adresse des Raids für eine Gruppe: gleiche Kennung = gleiches Team, Name und Figur aus der Lobby. */
-function raidAdresse(gruppe: string, name?: string, figur?: string, anzahl?: number): string {
+function raidAdresse(gruppe: string, name?: string, figur?: string, teamgroesse?: string): string {
   const q = new URLSearchParams({ gruppe });
-  // Gruppengröße fürs Startmenü des Raids (Robin, 20.12.2026: Solo/Duo/Trio/Squad mit Freunden)
-  if (anzahl) q.set('n', String(anzahl));
+  // Teamgröße aus dem Modus-Blatt (Robin, 20.12.2026: „so wie sonst einstellen“) — der Raid fragt dann nicht mehr.
+  q.set('modus', raidTeam(teamgroesse));
   if (name) q.set('name', name.slice(0, 20));
   if (figur && RAID_FIGUREN.includes(figur)) q.set('skin', figur);
   return `/raid/?${q.toString()}`;

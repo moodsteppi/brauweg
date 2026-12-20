@@ -16,6 +16,7 @@
  */
 
 import { pinguinNeu } from './pinguin-schalter';
+import type { RaidTeamgroesse } from '../api';
 
 export type Emote = 'stand' | 'winken' | 'tanzen' | 'jubeln' | 'lachen' | 'verbeugen' | 'daumen' | 'schneeball';
 
@@ -237,6 +238,23 @@ export interface Modus {
   readonly max: number;
   /** Unterwahl (Golf: Kurs). */
   readonly arten?: readonly { id: string; name: string }[];
+}
+
+/**
+ * Teamgrößen des Göttingen Raids (Robin, 20.12.2026: „Solo Duo Trio Squads … so wie sonst
+ * einstellen“). Sie stehen als Spielarten am Raid-Eintrag, werden im Modus-Blatt aber als
+ * Chips an der Stelle von Bots/Online gewählt — der Raid füllt ohnehin mit Bots und sucht online.
+ */
+export const RAID_TEAMS: readonly { id: RaidTeamgroesse; name: string }[] = [
+  { id: 'solo', name: 'Solo' },
+  { id: 'duo', name: 'Duo' },
+  { id: 'trio', name: 'Trio' },
+  { id: 'squad', name: 'Squad' },
+];
+
+/** Gültige Teamgröße oder die Vorgabe Squad (vier je Team, wie vor dem 20.12.2026). */
+export function raidTeam(art: string | null | undefined): RaidTeamgroesse {
+  return RAID_TEAMS.find((t) => t.id === art)?.id ?? 'squad';
 }
 
 export const MODI: readonly Modus[] = [
