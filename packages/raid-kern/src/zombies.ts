@@ -68,6 +68,8 @@ export const SCHREIER = 4, SCHREI_WEITE = 28;
 export const LAEUFER = 1, RUDEL_WEITE = 40;
 /** 20.12.: Hinterhalt im Haus – erst ab 5 m, dann 1,6 s Ausbruch mit 1,8 × Jagdtempo */
 export const LAUER_NAH = 5, AUSBRUCH = 1.6, AUSBRUCH_TEMPO = 1.8;
+/** Ausbruch: Möbelkästen bis HECHT_HOCH über den Füßen überspringt er (Theke ~1,1 m); Regale/Schränke halten ihn auf */
+export const HECHT_HOCH = 1.25;
 export const BLAEHER = 5, PLATZ_R = 5, PLATZ_Z = 170, PLATZ_S = 55;
 export const POLIZIST = 6;
 export const artVon = (z: { art?: number }) => ZOMBIE_ARTEN[z.art ?? 0] ?? ZOMBIE_ARTEN[0];
@@ -414,7 +416,10 @@ export class Horde {
         if (a > 0 && a < ab) { z.vx += (ax / a) * (ab - a) * 8 * zdt * 10; z.vy += (ay / a) * (ab - a) * 8 * zdt * 10; }
       }
       const vorX = z.x, vorY = z.y;
-      this.welt.schieben(z, z.vx * zdt, z.vy * zdt, A.radius, z.z);
+      // 20.12.: Hinterhalt-Ausbruch – springt über Möbel bis 1,25 m (Theke, Tisch); vorher saß er hinter der Theke fest
+      // (`notizen/lauerbild.cjs`: Ausbruch auf 3,2 m, in 4 s keinen Zentimeter näher). Wände halten weiter.
+      const hecht = z.ausbruchBis !== undefined && this.zeit < z.ausbruchBis + 1.5 ? HECHT_HOCH : 0;
+      this.welt.schieben(z, z.vx * zdt, z.vy * zdt, A.radius, z.z, -1, hecht);
       if (z.sturm === 2) {
         // Wand: kaum vorangekommen, obwohl schon schnell → benommen
         const soll2 = Math.hypot(z.vx, z.vy) * zdt;

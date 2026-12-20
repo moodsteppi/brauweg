@@ -887,6 +887,10 @@ export class Zombies {
             w.scale.set(1, 1, 11); (w.material as THREE.MeshBasicMaterial).opacity = 0.28 + 0.22 * Math.sin(jetzt / 70);
           }
         }
+        else if (merk & 8192) {
+          // 20.12.: Hinterhalt im Haus – kauert vornübergebeugt und sackt etwas ein, atmet langsam (Stand-Clip 0,35-fach)
+          this.spielen(u, 'stehen', 0.35); u.obj.rotation.x = 0.42; u.obj.position.y -= 0.22;
+        }
         else if (merk & 16) {
           // Riese holt zum Stampfen aus: richtet sich auf, lehnt zurück, hebt sich (Bein hoch) – im letzten Fünftel kracht er herunter
           const k = Math.min(1, (jetzt - (u.stampfSeit || jetzt)) / (STAMPF_LAUERN * 1000));

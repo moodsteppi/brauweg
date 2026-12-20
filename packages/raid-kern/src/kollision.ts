@@ -127,7 +127,8 @@ export class Grundrisse {
    * Kreis (Radius r) von (x, y) aus verschieben und aus Wänden herausdrücken. Höhe z: Kanten von Gebäuden,
    * deren Dach unter den Füßen liegt, zählen nicht (Garagen-Dächer).
    */
-  schieben(pos: { x: number; y: number }, dx: number, dy: number, r: number, fuss = -1e9, team = -1) {
+  /** klettern > 0 (20.12., Hinterhalt-Ausbruch): Möbelkästen mit Oberkante unter fuss + klettern sind passierbar (Barrikaden nicht) */
+  schieben(pos: { x: number; y: number }, dx: number, dy: number, r: number, fuss = -1e9, team = -1, klettern = 0) {
     const schritte = Math.max(1, Math.ceil(Math.hypot(dx, dy) / (r * 0.8)));
     for (let s = 0; s < schritte; s++) {
       pos.x += dx / schritte; pos.y += dy / schritte;
@@ -136,6 +137,7 @@ export class Grundrisse {
         for (const e of this.kantenIm(pos.x - r, pos.y - r, pos.x + r, pos.y + r, this.tmp)) {
           // Dach unter den Füßen (Garage) oder Unterkante über dem Kopf (offene Überdachung): kein Hindernis
           if (this.dach[this.kanteGeb[e]] < fuss + 0.4 || this.boden[this.kanteGeb[e]] > fuss + 2.0 || this.offen(e, team)) continue;
+          if (klettern > 0 && this.dach[this.kanteGeb[e]] >= 1e6 && this.tuerHaus[e] < 0 && this.oben[this.kanteGeb[e]] < fuss + klettern) continue;
           const k = this.kanten;
           const x1 = k[e * 4], y1 = k[e * 4 + 1], x2 = k[e * 4 + 2], y2 = k[e * 4 + 3];
           const ex = x2 - x1, ey = y2 - y1, l2 = ex * ex + ey * ey;
