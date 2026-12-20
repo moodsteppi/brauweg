@@ -64,6 +64,8 @@ export const wurfFlug = (d: number) => 0.6 + d / 28;
 /** Leine der Koloss-Wächter um den Platz vor ihrer Truhe */
 export const WAECHTER_LEINE = 26;
 export const SCHREIER = 4, SCHREI_WEITE = 28;
+/** 20.12.: Läufer (Index 1) rufen ihr Rudel im Umkreis */
+export const LAEUFER = 1, RUDEL_WEITE = 40;
 export const BLAEHER = 5, PLATZ_R = 5, PLATZ_Z = 170, PLATZ_S = 55;
 export const POLIZIST = 6;
 export const artVon = (z: { art?: number }) => ZOMBIE_ARTEN[z.art ?? 0] ?? ZOMBIE_ARTEN[0];
@@ -103,6 +105,10 @@ export class Horde {
   private laermQuellen: { x: number; y: number; r: number }[] = [];
   /** Schreie (13.12.): bleiben 1,5 s stehen, weil Zombies nur alle paar Zehntelsekunden denken (Lärmquellen gelten nur einen Takt) */
   private schreie: { x: number; y: number; bis: number }[] = [];
+  /** 20.12. (Robin: starke Zombies; bewaffnete Bots erschossen jeden Läufer einzeln): entdeckt ein Läufer jemanden, jagen alle
+   *  Läufer im Umkreis RUDEL_WEITE dasselbe Opfer mit – sie kommen von dort, wo sie gerade sind, also aus mehreren Richtungen */
+  private rudel: { x: number; y: number; opfer: number; ox: number; oy: number; bis: number }[] = [];
+  static rudelAn = true;
   /** wer schon geschrien hat (je Zombie einmal, bis er das Opfer verliert) */
   private geschrien = new Set<number>();
   /** 13.12.: Umweg über das Straßennetz zur Haustür, wenn weder Tür noch Zwischenpunkt zu sehen sind (mehrere Hausecken) */
@@ -445,6 +451,7 @@ export class Horde {
     }
     this.laermQuellen.length = 0;
     if (this.schreie.length && this.schreie[0].bis <= this.zeit) this.schreie = this.schreie.filter((s) => s.bis > this.zeit);
+    if (this.rudel.length && this.rudel[0].bis <= this.zeit) this.rudel = this.rudel.filter((s) => s.bis > this.zeit);
     return treffer;
   }
 
@@ -629,6 +636,7 @@ export class Horde {
     }
     if (bester) {
       if (z.art === SCHREIER && !this.geschrien.has(z.id)) { this.geschrien.add(z.id); this.schreie.push({ x: z.x, y: z.y, bis: this.zeit + 1.5 }); }
+      if (z.art === LAEUFER && z.opfer !== bester.id && Horde.rudelAn) this.rudel.push({ x: z.x, y: z.y, opfer: bester.id, ox: bester.x, oy: bester.y, bis: this.zeit + 1 });
       z.opfer = bester.id; z.zuletztGesehen = this.zeit; z.zielX = bester.x; z.zielY = bester.y; this.suchWege.delete(z.id);
       // 13.12.: nur gehört, Wand dazwischen (Trennwand, Hauswand) – nicht stur gegen die Wand laufen, sondern zum jüngsten Spurpunkt,
       // den er sehen kann (meist die Türlücke, durch die das Opfer gegangen ist); vorher klebten Zombies an Trennwänden
@@ -659,6 +667,10 @@ export class Horde {
         return;
       }
       z.opfer = -1; this.geschrien.delete(z.id); this.pfade.delete(z.id);
+    }
+    // 2a. 20.12.: Rudelruf eines Läufers – andere Läufer jagen mit (kennen die Lage des Opfers, folgen dann seiner Spur)
+    if (z.art === LAEUFER) for (const r of this.rudel) {
+      if (r.bis > this.zeit && Math.hypot(r.x - z.x, r.y - z.y) < RUDEL_WEITE) { z.opfer = r.opfer; z.zuletztGesehen = this.zeit; z.zielX = r.ox; z.zielY = r.oy; z.zustand = Z.JAGEN; z.wachZeit = this.zeit; return; }
     }
     // 2b. Schrei eines Schreiers in der Nähe: hinlaufen, wo er stand (etwas gestreut)
     for (const s of this.schreie) {
