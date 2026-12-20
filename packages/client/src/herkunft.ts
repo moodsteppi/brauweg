@@ -3,11 +3,13 @@
  * packages/server/src/herkunft.ts).
  *
  * Beim ersten Aufruf gelesen, als Besuch gemeldet und NUR im Arbeitsspeicher
- * gehalten, bis jemand ein Gastkonto anlegt — `api.gastLogin` schickt sie
- * dann mit. Kein Cookie, kein localStorage, kein sessionStorage: Genau
- * deshalb braucht es kein Einwilligungsbanner. Wer vor dem Gastkonto neu
- * laedt, ist ab da nicht mehr zuzuordnen; das ist der Preis, und er ist
- * gewollt.
+ * gehalten, bis jemand ein Konto anlegt — `api.gastLogin`, `api.register` und
+ * `api.anbieterAbschliessen` (Apple, Google) schicken sie dann mit. Kein
+ * Cookie, kein localStorage, kein sessionStorage: Genau deshalb braucht es
+ * kein Einwilligungsbanner. Wer vor dem Konto neu laedt, ist ab da nicht mehr
+ * zuzuordnen; das ist der Preis, und er ist gewollt. Dasselbe gilt fuer den
+ * Bestaetigungslink aus der Registrierungsmail — darum zaehlt der Server
+ * schon beim Anlegen.
  *
  * Danach fliegt `q` aus der Adresszeile. Sonst zaehlte jedes Neuladen als
  * neuer Besuch, und wer die Adresse weitergibt, gaebe die Anzeige mit.
