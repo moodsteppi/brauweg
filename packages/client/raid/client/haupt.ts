@@ -1250,13 +1250,18 @@ function leereAusblenden(dt: number) {
 /** 20.12. (Robin: „anfangs 10 FPS, online in der App schlimmer“): dynamische Auflösung – alle 1,5 s FPS messen; unter 24 den
  *  Pixelfaktor in 0,15-Schritten senken (Handy bis 0,7, PC bis 0,75), über 42 in 0,1-Schritten zurück bis stufe.pixel.
  *  Am Handy zählt meist die Grafikkarte (Füllrate); ?aufnahme und ?pixelfest bleiben fest (Bilder vergleichbar). */
-const pixelDyn = { an: !params.has('aufnahme') && !params.has('pixelfest'), wert: stufe.pixel, zeit: 0, bilder: 0, min: HANDY ? 0.7 : 0.75 };
+const pixelDyn = { an: !params.has('aufnahme') && !params.has('pixelfest'), wert: stufe.pixel, zeit: 0, bilder: 0, zaeh: 0, min: HANDY ? 0.7 : 0.75 };
 function pixelRegeln(dt: number) {
   if (!pixelDyn.an) return;
   pixelDyn.zeit += dt; pixelDyn.bilder++;
   if (pixelDyn.zeit < 1.5) return;
   const fps = pixelDyn.bilder / pixelDyn.zeit; pixelDyn.zeit = 0; pixelDyn.bilder = 0;
   let neu = pixelDyn.wert;
+  // 20.12.: PC (Laptop im PC-Client) schon auf kleinster Auflösung und weiter unter 24 FPS – zweimal hintereinander gemessen:
+  // Schattenkarte 4096 → 2048 (einmalig; kostet 4× weniger Füllrate im Schattenpass, Ränder etwas weicher)
+  if (!HANDY && fps < 24 && pixelDyn.wert <= pixelDyn.min + 0.01) {
+    if (++pixelDyn.zaeh >= 2 && sonne.shadow.mapSize.x > 2048) { sonne.shadow.mapSize.set(2048, 2048); sonne.shadow.map?.dispose(); sonne.shadow.map = null; pixelDyn.zaeh = 0; }
+  } else pixelDyn.zaeh = 0;
   if (fps < 24) neu = Math.max(pixelDyn.min, pixelDyn.wert - 0.15);
   else if (fps > 42) neu = Math.min(stufe.pixel, pixelDyn.wert + 0.1);
   if (Math.abs(neu - pixelDyn.wert) < 0.01) return;
