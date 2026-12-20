@@ -59,7 +59,7 @@ const cup: Woerterbuch = {
   'cup.regeln.1': 'Every finished round of a game earns trophies, at least 1. Only plus, never minus.',
   'cup.regeln.2': 'A better place earns more: 2 for playing, up to 8 more for first place.',
   'cup.regeln.3': 'More opponents earn more. A bot counts half as much as a human.',
-  'cup.regeln.4': 'Long games like Doppelkopf, Skat and Wizard count ×1.5, short ones like Color Duel ×0.5.',
+  'cup.regeln.4': 'Long games like Doppelkopf, Skat and Wizard count ×1.5, short ones like Filler ×0.5.',
   'cup.regeln.5': 'Boosted games give ×1.5 or ×2.',
   'cup.regeln.6': 'Per game and day the first 10 rounds count fully, the next 10 half, then a quarter.',
   'cup.regeln.7': 'Scoring runs from Dec 24, 0:00, to Dec 31, 23:59 (Berlin time).',
