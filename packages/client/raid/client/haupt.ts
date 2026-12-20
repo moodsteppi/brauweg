@@ -954,7 +954,7 @@ function kameraFreiAnwenden() {
 const fern: { absicht: Partial<Eingabe_> | null } = { absicht: null };
 Object.assign(window, {
   spiel: {
-    schussZahl, kreuzAufGegner, trefferVorhersage: () => ({ zahl: trefferVorZahl, bestaetigt: trefferVorBestaetigt, eigen: trefferEigen }), ich, blick, stadt, kamera, szene, abwurf, THREE, welt, figur, sitzung, andere, zombies, haeuser, moebel, autos, lochAnWand, explosionen, stimmung, feuertonnen, klang,
+    geraeusche: () => geraeusche, schussZahl, kreuzAufGegner, trefferVorhersage: () => ({ zahl: trefferVorZahl, bestaetigt: trefferVorBestaetigt, eigen: trefferEigen }), ich, blick, stadt, kamera, szene, abwurf, THREE, welt, figur, sitzung, andere, zombies, haeuser, moebel, autos, lochAnWand, explosionen, stimmung, feuertonnen, klang,
     horde: (n: number, rMin?: number, rMax?: number) => sitzung instanceof OfflineSitzung ? sitzung.raum.horde.herholen(ich.x, ich.y, n, rMin, rMax) : 0,
     setzen: (x: number, y: number, gier?: number, neig?: number) => {
       ich.x = x; ich.y = y; ich.z = weltHoehe(x, y); ich.vx = ich.vy = 0;
@@ -1259,7 +1259,7 @@ function hudZeichnen(dt: number) {
   if (meldungZeit > 0) { meldungZeit -= dt; if (meldungZeit <= 0) anz.meldung.style.opacity = '0'; }
   for (const s of zombies.neueLaeufer(ich.x, ich.y, 45)) if (zeitJetzt - rudelKlang > 1.2) { rudelKlang = zeitJetzt; klang.schrei(s.d, pan(s.x, s.y), 1.45); } // 20.12.: Läufer-Rudel kreischt
   for (const s of zombies.neueSchreie(ich.x, ich.y, 60)) { klang.schrei(s.d, pan(s.x, s.y)); effekte.schreiWelle(s.x, s.y, weltHoehe(s.x, s.y), SCHREI_WEITE); } // Schreier entdeckt jemanden (13.12.), Welle sichtbar (20.12.)
-  geraeusche?.zeichnen(ich.x, ich.y, blick.gier, zombies.naheUnruhige(ich.x, ich.y, 22));
+  if (geraeusche) { const an = (ich.luft ?? 0) === 0 && meinLeben > 0 && !binRaus; geraeusche.sichtbar(an); if (an) geraeusche.zeichnen(ich.x, ich.y, blick.gier, zombies.naheUnruhige(ich.x, ich.y, 22)); } // nicht im Flug/tot/raus
   stoehnZeit -= dt;
   if (stoehnZeit <= 0) {
     stoehnZeit = 0.8 + Math.random() * 1.6;
