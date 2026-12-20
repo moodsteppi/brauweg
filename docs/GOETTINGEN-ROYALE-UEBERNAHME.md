@@ -261,3 +261,4 @@ Der BR-Client (`raid/br/haupt.ts`) nutzt `../client/klang.ts`, `figur.ts`, `effe
     - `royale-kern/src/raum.ts` Zeile ~405 schießt mit `e.blick`.
     - `br/haupt.ts` hat dieselbe Schulterkamera (`zielRechts` 1,55, bei anderen Skins als der Kuh 1,85 m).
     - Übernahme: im royale-kern `zielG` wie im Raid-Kern (`sg`, gleiche 0,6-rad-Grenze, auch für die Spur), im BR-Client `zielGier()` mit dem dort gültigen `zielRechts` und `e.zielG` beim Zielen und Schießen setzen.
+- **Munition sammelt sich von selbst** (20.12., `gemeinsam/raum.ts` `muniEinsammeln`, Schalter `Raum.muniSelbst`): Menschen bekommen Munition in 1 m alle 0,2 s ohne Taste. Für den BR im royale-kern nachbauen, falls gewünscht (Fortnite macht es so).

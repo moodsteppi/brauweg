@@ -1347,6 +1347,24 @@ export class Raum {
     if (t.bot) for (const d of neu) if (this.dinge.has(d.id)) this.nehmen(t, d);
   }
 
+  static muniSelbst = true;
+  /** Munition im Umkreis von 1 m einsammeln; volle Taschen sagen nichts (sonst stünde alle 0,2 s „voll“ im Bild) */
+  private muniEinsammeln(t: Teilnehmer) {
+    const cx = Math.floor(t.k.x / 8), cy = Math.floor(t.k.y / 8);
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+      for (const id of [...(this.dingRaster.get((cx + i + 4096) * 8192 + cy + j + 4096) ?? [])]) {
+        const d = this.dinge.get(id);
+        if (!d || DINGE[d.art].typ !== 'muni' || Math.hypot(d.x - t.k.x, d.y - t.k.y) > 1 || Math.abs(d.z - t.k.z) > 1.2) continue;
+        const { rest, abgelegt, gesagt } = aufheben(t.inv, d);
+        if (rest === d) continue;
+        this.dingWeg(d);
+        if (rest) this.dingDazu(rest);
+        for (const a of abgelegt) this.dingDazu(a);
+        this.ereignisse.push(['sagt', t.id, gesagt, 1]);
+      }
+    }
+  }
+
   private nehmen(t: Teilnehmer, d: Ding) {
     if (d.art === 'kiste') { this.kisteOeffnen(t, d); return; }
     if (d.art === 'kiste_offen') return;
@@ -1451,6 +1469,8 @@ export class Raum {
       if (d) this.nehmen(t, d);
       else this.versteckNutzen(t);
     }
+    // 20.12. (BR-Gefühl wie Fortnite): Munition, über die man läuft, landet von selbst in der Tasche (nur Menschen, alle 0,2 s, 1 m)
+    if (!t.bot && Raum.muniSelbst && this.tick % 6 === t.id % 6 && !(t.k.fz !== undefined && t.k.fz >= 0)) this.muniEinsammeln(t);
     if (lager) this.lagerHolen(t);
     const bauen = e.bauen && e.bauen !== t.altBauen ? e.bauen : 0;
     t.altBauen = e.bauen ?? 0;
