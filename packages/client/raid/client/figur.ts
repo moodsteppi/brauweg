@@ -6,6 +6,7 @@ import { clone as skelettKlon } from 'three/addons/utils/SkeletonUtils.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { ARTEN, DINGE, type Art } from '../../../raid-kern/src/kampf.ts';
 import { waffeGebacken, waffeTripo } from './dinge.ts';
+import { STUFEN } from '../../../raid-kern/src/seltenheit.ts';
 
 const lader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const cache = new Map<string, Promise<THREE.Object3D>>();
@@ -239,17 +240,39 @@ export class Figur {
   }
 
   /** Waffe nach Art-Nummer (aus den Zustandsbits) */
-  waffe(nr: number) {
+  /** 20.12. (BR: Seltenheit sichtbar wie bei Fortnite): Waffe in der Hand bekommt einen Schimmer in der Stufenfarbe – Materialien
+   *  werden je (Material, Stufe) einmal geklont, Grundfarbe 22–40 % zur Stufenfarbe gezogen, dazu schwaches Eigenleuchten */
+  private static stufenMat = new Map<string, THREE.Material>();
+  private waffeStufe = 0;
+  private stufeFaerben(o: THREE.Object3D, stufe: number) {
+    if (stufe <= 0) return;
+    const farbe = new THREE.Color(STUFEN[Math.min(stufe, STUFEN.length - 1)].farbe), anteil = [0, 0.22, 0.28, 0.34, 0.4][Math.min(stufe, 4)];
+    o.traverse((m) => {
+      if (!(m instanceof THREE.Mesh)) return;
+      const tausch = (mat: THREE.Material) => {
+        if (!(mat instanceof THREE.MeshStandardMaterial)) return mat;
+        const k = mat.uuid + ':' + stufe;
+        let n = Figur.stufenMat.get(k) as THREE.MeshStandardMaterial | undefined;
+        if (!n) { n = mat.clone(); n.color.lerp(farbe, anteil); n.emissive = farbe.clone(); n.emissiveIntensity = 0.06 + 0.05 * stufe; if (stufe >= 4) { n.metalness = Math.max(n.metalness, 0.75); n.roughness = Math.min(n.roughness, 0.35); } Figur.stufenMat.set(k, n); }
+        return n;
+      };
+      m.material = Array.isArray(m.material) ? m.material.map(tausch) : tausch(m.material);
+    });
+  }
+
+  waffe(nr: number, stufe = 0) {
     const art = ARTEN[nr] ?? 'faust';
-    if (art === this.waffeArt) return;
+    if (art === this.waffeArt && stufe === this.waffeStufe) return;
+    if (art === this.waffeArt) { this.waffeStufe = stufe; this.waffeArt = 'faust'; this.waffeGesetzt = false; } // nur die Stufe hat gewechselt: neu bauen, ohne Zieh-Bewegung
+    this.waffeStufe = stufe;
     if (this.waffeGesetzt) this.zieh = 1; // 20.12.: Waffe ziehen (nicht beim ersten Setzen)
     this.waffeGesetzt = true;
     this.waffeArt = art;
     this.hand.clear(); this.muendungL = null; this.trommel = null; this.trommelZiel = 0; this.hahn = null;
     if (art !== 'faust') {
-      const gb = waffeGebacken(art, 1.6); this.hand.add(gb); this.muendungMessen(); this.trommel = gb.userData.trommel ?? null; this.hahn = gb.userData.hahn ?? null;
+      const gb = waffeGebacken(art, 1.6); this.stufeFaerben(gb, stufe); this.hand.add(gb); this.muendungMessen(); this.trommel = gb.userData.trommel ?? null; this.hahn = gb.userData.hahn ?? null;
       // Tripo-Modell (falls vorhanden) ersetzt die gebaute Waffe, sobald es geladen ist – nur wenn die Figur sie noch hält
-      void waffeTripo(art, 1.6).then((w) => { if (w && this.waffeArt === art) { this.hand.clear(); this.hand.add(w); this.muendungMessen(); } });
+      void waffeTripo(art, 1.6).then((w) => { if (w && this.waffeArt === art && this.waffeStufe === stufe) { this.stufeFaerben(w, stufe); this.hand.clear(); this.hand.add(w); this.muendungMessen(); } });
     }
   }
   /** 12.12.: Mündung im Raum der Hand = Vorderkante (größtes z) der Waffen-Box, etwas über der Mitte (Lauf liegt oben) */
