@@ -581,12 +581,21 @@ function ereignis(e: (string | number)[]) {
       break;
     }
     case 'granate': { // 19.12.: Granate zündet – Feuerball mit Trümmern, lauter Knall, Druckwelle
-      const [, gid, x, y, z] = e as unknown as number[];
+      const [, gid, x, y, z, rak] = e as unknown as number[];
       granaten.weg(gid);
-      explosionen.explosion(new THREE.Vector3(x, z + 0.4, -y), 0.85);
+      // 20.12.: [5] = 1 – Rakete: etwas größerer Feuerball, gleicher Knall
+      explosionen.explosion(new THREE.Vector3(x, z + 0.4, -y), rak === 1 ? 1.05 : 0.85);
       const d = Math.hypot(x - ich.x, y - ich.y);
       klang.bumm(d, pan(x, y));
       if (d < 30) stoss(Math.min(0.9, 1.1 * (1 - d / 30)), d < 8 ? 0.06 : 0.03);
+      break;
+    }
+    case 'rakete': { // 20.12.: Raketenwerfer – Rakete fliegt gerade, Client rechnet die Strecke nach; Knall + Rückstoß beim Schützen
+      const [, rid, wer, x, y, z, vx, vy, vz] = e as unknown as number[];
+      granaten.rakete(rid, x, y, z, vx, vy, vz);
+      const d = Math.hypot(x - ich.x, y - ich.y);
+      klang.rakete(d, pan(x, y));
+      if (wer === ichId) { figur.schiessen(); stoss(0.6, 0.07); }
       break;
     }
     case 'brand': { // 19.12.: Molotow zerspringt – Stichflamme, dann Flammen im Brandkreis für BRAND_DAUER s
