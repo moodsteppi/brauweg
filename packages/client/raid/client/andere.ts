@@ -52,6 +52,8 @@ export class Andere {
   /** sitzt diese Figur mit mir im selben Wagen? Dann kein Namensschild (12.12.: drei Bot-Schilder stapelten sich über dem Auto) */
   mitMir: ((id: number) => boolean) | null = null;
 
+  /** 20.12.: Server-Takt, den die anderen Figuren gerade zeigen */
+  sichtTick = 0;
   stand(s: Stand) {
     this.verlauf.push(s);
     if (this.verlauf.length > 30) this.verlauf.shift();
@@ -67,6 +69,7 @@ export class Andere {
       if (this.verlauf[i].zeit <= ziel && this.verlauf[i + 1].zeit >= ziel) { a = this.verlauf[i]; b = this.verlauf[i + 1]; break; }
     }
     const t = b.zeit > a.zeit ? Math.min(1, Math.max(0, (ziel - a.zeit) / (b.zeit - a.zeit))) : 1;
+    this.sichtTick = a.tick + (b.tick - a.tick) * t; // 20.12.: gezeigter Server-Takt (Verzögerungsausgleich beim Schuss)
     const ia = new Map<number, SpielerZeile>(a.s.map((z) => [z[0], z]));
     for (const zb of b.s) {
       const f = this.figuren.get(zb[0]);

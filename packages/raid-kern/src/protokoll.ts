@@ -17,6 +17,9 @@ export interface Eingabe extends Absicht {
   zielA?: number; zielS?: number;
   /** 20.12.: Schussrichtung (rad) zum Ziel unter dem Fadenkreuz – die Schulterkamera sitzt seitlich, der Blick allein schoss 1,55 m daneben */
   zielG?: number;
+  /** 20.12. (Robin: „Spieler treffen gefühlt nicht möglich durch die Verzögerung“): Server-Takt, den der Client für andere Spieler gerade
+   *  zeigt (Interpolation) – der Server wertet Schüsse auf Spieler gegen deren Lage zu diesem Takt (höchstens 400 ms zurück) */
+  sicht?: number;
   nutzen?: boolean; wechseln?: boolean; nachladen?: boolean; heilen?: boolean; werfen?: boolean; /** 19.12.: 1 = Molotow statt Granate werfen */ wurfArt?: number;
   /** Hotbar-Platz (13.12.), solange gedrückt: 1 Nahkampf, 2 Fernwaffe, 3 Verband, 4 Erste Hilfe, 5 Bretter */
   platz?: number;
@@ -31,7 +34,7 @@ export type AnServer =
   | { t: 'hallo'; name: string; skin: string; modus: Modus; gruppe?: string }
   | { t: 'ein'; e: Eingabe[] }
   /** nur lokale Proben (Server mit GR_PROBE=1): Figur an einen Punkt setzen */
-  | { t: 'probe'; x: number; y: number };
+  | { t: 'probe'; x: number; y: number; /** 20.12.: Ding geben (nur Proben) */ gib?: string; n?: number };
 
 /** Spieler im Schnappschuss: id, x, y, z, blick, vx, vy, vz, zustand-bits, leben.
  *  Bits: 1 am Boden, 2 zielt, 4 heilt, 8 lädt nach, 16 tot; Waffe in der Hand = (bits >> 8) & 255 (Art-Nr.); 1<<16 trägt Schutzweste (20.12.) */
