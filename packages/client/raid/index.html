@@ -38,6 +38,13 @@
   #fadenkreuz.visier.gewehr::after { content: ''; position: absolute; left: 50%; top: 50%; width: 1.5px; height: 44px; margin: -22px -.75px; background: linear-gradient(180deg, rgba(255,255,255,.7) 0 38%, transparent 38% 62%, rgba(255,255,255,.7) 62%); }
   .knopf { display: none; position: fixed; width: 64px; height: 64px; border-radius: 50%; background: #fff3; border: 2px solid #fff8; color: #fff; font-size: 13px; align-items: center; justify-content: center; }
   body.touch .knopf { display: flex; }
+  /* 20.12.: Handy hochkant – Knöpfe, Hotbar und Teamliste überlappen; wie andere Handy-Shooter nur quer spielen */
+  #drehen { display: none; position: fixed; inset: 0; z-index: 9000; background: rgba(12,16,24,.94); color: #fff; font: 600 20px/1.35 system-ui, sans-serif;
+    flex-direction: column; align-items: center; justify-content: center; gap: 18px; text-align: center; padding: 30px; }
+  #drehen .handy { width: 46px; height: 80px; border: 4px solid #fff; border-radius: 10px; animation: drehen 2.2s ease-in-out infinite; }
+  #drehen small { font-weight: 400; font-size: 14px; opacity: .75; }
+  @keyframes drehen { 0%, 25% { transform: rotate(0deg); } 55%, 100% { transform: rotate(-90deg); } }
+  @media (orientation: portrait) { body.touch #drehen { display: flex; } }
   .knopf.gross { width: 74px; height: 74px; font-size: 14px; font-weight: 700; }
   .knopf.klein { width: 48px; height: 48px; font-size: 11px; }
   body.touch .knopf.nur-versteck { display: none; }
@@ -188,6 +195,7 @@
 </style>
 </head>
 <body>
+  <div id="drehen"><div class="handy"></div><div>Handy quer halten</div><small>Göttingen Raid spielt sich nur im Querformat</small></div>
 <div id="laden"><h1>GÖTTINGEN <span>RAID</span></h1><div class="unter">Überleben · Plündern · Raus</div>
 <div class="leiste"><div id="laden-wert"></div></div><div class="was" id="laden-was">Stadt wird geladen …</div>
 <div class="tipp" id="laden-tipp"></div></div>
