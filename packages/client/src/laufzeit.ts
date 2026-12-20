@@ -46,6 +46,12 @@ declare global {
        * Fehlt es, gilt `navigator.languages` (geraeteSprachen unten).
        */
       sprachen?: string[];
+      /**
+       * Was die Hülle nativ kann (Namen aus bruecke/vertrag.json). Android
+       * sagt es seit 1.3, iOS ab dem Brückenvertrag; fehlt es, prüft
+       * bruecke/index.ts den Weg selbst.
+       */
+      faehigkeiten?: string[];
     };
   }
 }

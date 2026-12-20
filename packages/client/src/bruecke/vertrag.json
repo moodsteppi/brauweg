@@ -1,0 +1,59 @@
+{
+  "zweck": "Was Client und Hülle einander zusagen. Eine Datei für drei Stellen: bruecke/index.ts (Client), BrueckeVertragTests.swift (iOS), BrueckeVertragTest.kt (Android). Wer einen Befehl ändert, ändert ihn hier und an allen drei Stellen zugleich.",
+  "stand": "2026-12-05",
+  "befehle": [
+    {
+      "name": "teilen",
+      "weg": "BrauwegNativ.teilen",
+      "daten": "JSON-Text { title?, text?, url? }",
+      "antwort": null,
+      "pflicht": true
+    },
+    {
+      "name": "wachHalten",
+      "weg": "BrauwegNativ.wachHalten",
+      "daten": "boolean: an oder aus",
+      "antwort": null,
+      "pflicht": true
+    },
+    {
+      "name": "summen",
+      "weg": "navigator.vibrate",
+      "daten": "Zahl oder Liste in Millisekunden (wie navigator.vibrate)",
+      "antwort": null,
+      "pflicht": true
+    },
+    {
+      "name": "pushErlauben",
+      "weg": "BrauwegNativ.pushErlauben",
+      "daten": null,
+      "antwort": "brauweg:push-token",
+      "pflicht": false,
+      "bedingung": "nur mit BRAUWEG_APP.push = true"
+    },
+    {
+      "name": "appleAnmelden",
+      "weg": "BrauwegNativ.appleAnmelden",
+      "daten": "Nonce (Text)",
+      "antwort": "brauweg:apple-anmeldung",
+      "pflicht": false,
+      "plattformen": ["ios"]
+    },
+    {
+      "name": "broremote",
+      "weg": "BroRemoteNativ",
+      "daten": "Objekt, als JSON höchstens 16 kB",
+      "antwort": "brauweg:broremote",
+      "pflicht": false,
+      "bedingung": "Android: nur wenn das lokale Netz geht (BroRemoteNetz.VERFUEGBAR)"
+    },
+    {
+      "name": "pflichtUpdate",
+      "weg": null,
+      "daten": null,
+      "antwort": null,
+      "pflicht": true,
+      "bedingung": "kein Aufruf: Die Hülle prüft selbst beim Start (iOS docs/APP-PFLICHTUPDATE.md, Android Play In-App Updates)"
+    }
+  ]
+}
