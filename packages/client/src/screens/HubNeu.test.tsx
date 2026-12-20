@@ -1,4 +1,5 @@
 import { probeTagesmarkt } from './probe-tagesmarkt';
+import { cupReiterSichtbar } from '../cup/sicht';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -192,7 +193,10 @@ describe('Neues Hub', () => {
     const namen = within(reiter())
       .getAllByRole('button')
       .map((b) => b.textContent);
-    expect(namen).toEqual(['Shop', 'Spiele', 'Start', 'Sammlung', 'Clan']);
+    // Bis zum 04.01.2027 steht der Cup rechts neben Start (screens/Cup.tsx).
+    expect(namen).toEqual(
+      cupReiterSichtbar() ? ['Shop', 'Spiele', 'Start', 'Cup', 'Sammlung', 'Clan'] : ['Shop', 'Spiele', 'Start', 'Sammlung', 'Clan'],
+    );
     expect(within(reiter()).getByRole('button', { name: /^Start/ })).toHaveAttribute('aria-current', 'page');
   });
 
@@ -204,15 +208,17 @@ describe('Neues Hub', () => {
     Object.defineProperty(inhalt, 'clientWidth', { value: 390, configurable: true });
     fireEvent.touchStart(inhalt, { touches: [{ clientX: 300, clientY: 400 }] });
     fireEvent.touchMove(inhalt, { touches: [{ clientX: 60, clientY: 405 }] });
-    // Beim Ziehen liegt die Sammlung schon neben dem Start, nur noch nicht offen.
+    // Beim Ziehen liegt der rechte Nachbar schon neben dem Start, nur noch nicht offen —
+    // bis zum 04.01.2027 der Cup, danach wieder die Sammlung.
     await act(async () => {});
     const plaetze = [...document.querySelectorAll('.hb-reiterplatz')];
     const sammlung = plaetze[3]!;
+    const nachbar = cupReiterSichtbar() ? 'Cup' : 'Sammlung';
     expect(sammlung.hasAttribute('inert')).toBe(true);
     expect(sammlung.querySelector('.hb-seite')!.childElementCount).toBeGreaterThan(0);
     fireEvent.touchEnd(inhalt);
     await act(async () => {});
-    expect(within(reiter()).getByRole('button', { name: 'Sammlung' })).toHaveAttribute('aria-current', 'page');
+    expect(within(reiter()).getByRole('button', { name: nachbar })).toHaveAttribute('aria-current', 'page');
     expect(sammlung.hasAttribute('inert')).toBe(false);
   });
 
