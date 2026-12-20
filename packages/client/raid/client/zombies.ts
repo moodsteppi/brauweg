@@ -994,6 +994,13 @@ export class Zombies {
   /** 20.12.: lebende Zombies dort, wo sie gerade gezeigt werden (Fadenkreuz rot – passt zum Verzögerungsausgleich) */
   *gezeigte() { for (const u of this.liste.values()) if (u.obj.visible && u.liegen === 0) { const p = u.obj.position; yield { x: p.x, y: -p.z, z: p.y }; } }
 
+  /** 20.12.: für die Geräusch-Anzeige – jagende/angreifende (stark 1) und suchende (stark 0,55) Zombies im Umkreis */
+  *naheUnruhige(x: number, y: number, r: number) {
+    const s = this.verlauf[this.verlauf.length - 1];
+    if (!s) return;
+    for (const z of s.z) if (z[6] === 1 || z[6] === 2 || z[6] === 3) { const d = Math.hypot(z[1] - x, z[2] - y); if (d < r) yield { x: z[1], y: z[2], d, stark: z[6] === 1 ? 0.55 : 1 }; }
+  }
+
   *naheJaeger(x: number, y: number, r: number) {
     const s = this.verlauf[this.verlauf.length - 1];
     if (!s) return;
