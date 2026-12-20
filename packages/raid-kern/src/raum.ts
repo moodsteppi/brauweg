@@ -70,6 +70,8 @@ export interface Wertung { team: number; punkte: number; gerettet: number; namen
 
 const BOTNAMEN = ['Bot 1', 'Bot 2', 'Bot 3', 'Bot 4', 'Bot 5', 'Bot 6', 'Bot 7', 'Bot 8', 'Bot 9', 'Bot 10', 'Bot 11', 'Bot 12',
   'Bot 13', 'Bot 14', 'Bot 15', 'Bot 16', 'Bot 17', 'Bot 18', 'Bot 19', 'Bot 20', 'Bot 21', 'Bot 22', 'Bot 23', 'Bot 24'];
+/** 20.12.: Verzögerungsausgleich beim Schuss – so viele Takte darf der gezeigte Takt des Schützen zurückliegen */
+export const AUSGLEICH_TAKTE = 20;
 const RUHE: Absicht = { vor: 0, seit: 0, rennen: false, springen: false, blick: 0 };
 
 /** Absprung-/Lobby-Mitte (Markt) */
@@ -1490,7 +1492,7 @@ export class Raum {
   private lagenMerken() {
     const p = new Map<number, [number, number, number]>();
     for (const o of this.teilnehmer.values()) if (o.leben > 0 && !o.draussen) p.set(o.id, [o.k.x, o.k.y, o.k.z]);
-    this.lagen.push({ tick: this.tick, p }); if (this.lagen.length > 16) this.lagen.shift();
+    this.lagen.push({ tick: this.tick, p }); if (this.lagen.length > AUSGLEICH_TAKTE + 4) this.lagen.shift();
   }
   /** Lage von Spieler id zum (gebrochenen) Takt sicht – null, wenn nicht gemerkt */
   private lageBei(id: number, sicht: number): [number, number, number] | null {
@@ -1505,11 +1507,11 @@ export class Raum {
     return null;
   }
   /** sicht: gezeigter Server-Takt des Schützen (Menschen) – andere Spieler werden auf ihre Lage zu diesem Takt zurückgesetzt,
-   *  höchstens 12 Takte (400 ms) zurück, sonst ohne Ausgleich */
+   *  höchstens AUSGLEICH_TAKTE zurück (20 = 667 ms; 20.12. abends von 12 angehoben: Mobilfunk-Ping 150 ms + Puffer bei Schwankung bis 220 ms), sonst ohne Ausgleich */
   private ziele(t: Teilnehmer, weite: number, sicht?: number, zsicht?: number): Ziel[] {
-    const zurueck = !t.bot && sicht !== undefined && Number.isFinite(sicht) && sicht <= this.tick && this.tick - sicht <= 12 ? sicht : undefined;
+    const zurueck = !t.bot && sicht !== undefined && Number.isFinite(sicht) && sicht <= this.tick && this.tick - sicht <= AUSGLEICH_TAKTE ? sicht : undefined;
     // 20.12.: Zombies über ihre Geschwindigkeit dorthin zurückrechnen, wo der Schütze sie sah (Läufer sprinten 7 m/s = 0,7 m in 100 ms)
-    const zback = !t.bot && zsicht !== undefined && Number.isFinite(zsicht) && zsicht <= this.tick && this.tick - zsicht <= 12 ? (this.tick - zsicht) / TAKT : 0;
+    const zback = !t.bot && zsicht !== undefined && Number.isFinite(zsicht) && zsicht <= this.tick && this.tick - zsicht <= AUSGLEICH_TAKTE ? (this.tick - zsicht) / TAKT : 0;
     const aus: Ziel[] = [];
     for (const z of this.horde.zombies) {
       if (z.zustand === Z.TOT || Math.abs(z.x - t.k.x) > weite || Math.abs(z.y - t.k.y) > weite) continue;
