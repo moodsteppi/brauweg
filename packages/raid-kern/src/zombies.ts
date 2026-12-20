@@ -65,6 +65,8 @@ export const artVon = (z: { art?: number }) => ZOMBIE_ARTEN[z.art ?? 0] ?? ZOMBI
 
 export interface Zombie {
   id: number; x: number; y: number; z: number; vx: number; vy: number; blick: number;
+  /** 20.12.: seitlicher Zwischenpunkt um ein niedriges Hindernis (Bank, Kübel, Auto) zwischen ihm und dem Ziel */
+  umweg?: { x: number; y: number; bis: number };
   zustand: number; leben: number;
   /** Index in ZOMBIE_ARTEN (fehlt = Schlurfer) */
   art?: number;
@@ -271,6 +273,7 @@ export class Horde {
         z.denken = 0.25 + this.zufall() * 0.15;
         this.denken(z, lebende);
         if (z.heimX !== undefined) this.leine(z, lebende);
+        if (z.zustand === Z.JAGEN || z.zustand === Z.SUCHEN) this.umwegPruefen(z); else z.umweg = undefined;
       }
       const A = artVon(z);
       // Ziel ansteuern
@@ -279,7 +282,9 @@ export class Horde {
       else if (z.zustand === Z.SUCHEN) soll = TEMPO.suchen;
       else if (z.zustand === Z.DOESEN) soll = Math.hypot(z.zielX - z.x, z.zielY - z.y) > 1 ? TEMPO.schlurfen : 0;
       soll *= A.tempo;
-      const dx = z.zielX - z.x, dy = z.zielY - z.y, d = Math.hypot(dx, dy);
+      if (z.umweg && (Math.hypot(z.umweg.x - z.x, z.umweg.y - z.y) < 0.6 || this.zeit > z.umweg.bis)) z.umweg = undefined;
+      const d = Math.hypot(z.zielX - z.x, z.zielY - z.y);
+      const dx = (z.umweg?.x ?? z.zielX) - z.x, dy = (z.umweg?.y ?? z.zielY) - z.y;
       // nicht in das Opfer hineinlaufen
       if (z.zustand === Z.ANGRIFF || (z.zustand === Z.JAGEN && d < 1.05 + A.radius - RADIUS)) soll = 0;
       if (d > 0.3 && soll > 0) {
@@ -653,6 +658,30 @@ export class Horde {
     if (z.zustand === Z.DOESEN && this.zufall() < 0.08) {
       z.zielX = z.x + (this.zufall() - 0.5) * 8; z.zielY = z.y + (this.zufall() - 0.5) * 8;
     }
+  }
+
+  /** 20.12. (Probe zombiekuebel.ts: hinter Bank/Kübel/Auto kamen nur 33 % der Zombies in 12 s ans Opfer – sie schoben ~2 m davor
+   *  geradeaus dagegen): ist der Weg zum Ziel in Kniehöhe verstellt, in Brusthöhe aber frei, ein Zwischenpunkt seitlich daneben */
+  private umwegPruefen(z: Zombie) {
+    if (z.umweg) return;
+    const dx = z.zielX - z.x, dy = z.zielY - z.y, d = Math.hypot(dx, dy);
+    if (d < 1 || d > 25) return;
+    const knie = z.z + 0.45, f = this.welt.strahl(z.x, z.y, z.zielX, z.zielY, knie);
+    if (f >= 1 || f * d > 8 || this.welt.strahl(z.x, z.y, z.zielX, z.zielY, z.z + 1.3) < 1) return;
+    // Punkte erst hinter der Vorderkante, dann davor (seitlich entlang – bei tiefen Hindernissen wie Autos lagen die hinteren im Blech)
+    const ux = dx / d, uy = dy / d, seite = this.zufall() < 0.5 ? 1 : -1;
+    // Ganz freie Punkte sofort; sonst der Punkt, von dem aus der Kniestrahl am weitesten zum Ziel kommt (Reihen von Tischen/Autos:
+    // Schritt für Schritt, beim nächsten Denken neu), wenn er mindestens 0,5 m näher an das Ziel heranreicht als jetzt
+    let best: [number, number] | null = null, rest = d * (1 - f) - 0.5;
+    for (const h of [Math.min(d, f * d + 1.2), Math.max(0, f * d - 0.7)]) for (const q of [1.2, -1.2, 2.4, -2.4, 3.6, -3.6, 5, -5, 7, -7]) {
+      const s = q * seite, px = z.x + ux * h + uy * s, py = z.y + uy * h - ux * s;
+      if (this.welt.strahl(z.x, z.y, px, py, knie) < 1) continue;
+      const f2 = this.welt.strahl(px, py, z.zielX, z.zielY, knie);
+      if (f2 >= 1) { z.umweg = { x: px, y: py, bis: this.zeit + 4 }; return; }
+      const r2 = Math.hypot(z.zielX - px, z.zielY - py) * (1 - f2);
+      if (r2 < rest) { rest = r2; best = [px, py]; }
+    }
+    if (best) z.umweg = { x: best[0], y: best[1], bis: this.zeit + 3 };
   }
 
   private *nachbarn(z: Zombie) {
