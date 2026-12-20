@@ -100,7 +100,7 @@ export class Effekte {
   /** Mündungsrauch: steigt, wächst, verblasst */
   private rauch: { s: THREE.Sprite; rest: number; v: THREE.Vector3; deck: number }[] = [];
   /** Hülsen: fliegen rechts weg und fallen */
-  private huelsen: { m: THREE.Mesh; rest: number; v: THREE.Vector3; dreh: THREE.Vector3; boden: number; liegt: boolean; mag?: boolean }[] = [];
+  private huelsen: { m: THREE.Mesh; rest: number; v: THREE.Vector3; dreh: THREE.Vector3; boden: number; liegt: boolean; mag?: boolean; warte?: number }[] = [];
   /** Geländehöhe (Daten x, y) – damit Hülsen am Aufschlagpunkt liegen statt auf der Fußhöhe des Schützen */
   hoehe: ((x: number, y: number) => number) | null = null;
   /** Hülse schlägt auf (Daten x, y; staerke = Aufprallgeschwindigkeit m/s) – für das Klingeln */
@@ -112,6 +112,10 @@ export class Effekte {
   private rauchMat = new THREE.SpriteMaterial({ color: 0xc4c2be, transparent: true, opacity: 0.35, depthWrite: false });
   private huelsenGeo = new THREE.CylinderGeometry(0.006, 0.006, 0.03, 6);
   private huelsenMat = new THREE.MeshStandardMaterial({ color: 0xc8a040, metalness: 0.9, roughness: 0.35 });
+  /** 20.12.: Hülsen je Waffe – Flinte rote Patrone (Kunststoff, Messingboden angedeutet durch Farbe), Gewehr lange Messinghülse */
+  private schrotGeo = new THREE.CylinderGeometry(0.0105, 0.0105, 0.062, 8);
+  private schrotMat = new THREE.MeshStandardMaterial({ color: 0xb3261e, metalness: 0.1, roughness: 0.5 });
+  private gewehrGeo = new THREE.CylinderGeometry(0.0065, 0.0065, 0.058, 6);
   private licht = new THREE.PointLight(0xffc070, 0, 14, 1.6);
   private lichtRest = 0;
   private flecken: THREE.Mesh[] = [];
@@ -135,7 +139,7 @@ export class Effekte {
 
   /** Datenkoordinaten (x Ost, y Nord, z Höhe) */
   /** boden = Fußhöhe des Schützen (Daten-z), dort bleiben die Hülsen liegen */
-  schuss(von: [number, number, number], bis: [number, number, number], stark = 1, boden = von[2] - 1.0) {
+  schuss(von: [number, number, number], bis: [number, number, number], stark = 1, boden = von[2] - 1.0, art = 'pistole') {
     this.streifen(von, bis, 0.09, 0.9);
     const s = new THREE.Sprite(blitzMats[blitzNr++ % 3]);
     s.position.set(von[0], von[2], -von[1]);
@@ -159,16 +163,19 @@ export class Effekte {
       const vor = i === 0 ? 2.4 : 0.5;
       this.rauch.push({ s: r, rest: 1.2 + Math.random() * 0.5, deck: Math.min(0.65, 0.5 * stark), v: new THREE.Vector3((dx / dl) * vor + (Math.random() - 0.5) * 0.2, 0.3 + Math.random() * 0.2 + (dy / dl) * vor, (dz / dl) * vor + (Math.random() - 0.5) * 0.2) });
     }
-    // Hülse nach rechts (vom Schuss aus gesehen) mit etwas Schwung nach oben
-    if (this.huelsen.length < 30) {
+    // Hülse nach rechts (vom Schuss aus gesehen) mit etwas Schwung nach oben; 20.12.: je Waffe – Revolver behält die Hülsen in der Trommel,
+    // Flinte wirft die rote Patrone erst beim Repetieren (0,4 s), Jagdgewehr die lange Hülse nach dem Kammerverschluss (0,55 s)
+    if (this.huelsen.length < 30 && art !== 'revolver') {
       const dx = bis[0] - von[0], dy = bis[1] - von[1], l = Math.hypot(dx, dy) || 1;
       const rx = dy / l, ry = -dx / l; // rechts in Daten
-      const h = new THREE.Mesh(this.huelsenGeo, this.huelsenMat);
+      const h = new THREE.Mesh(art === 'schrot' ? this.schrotGeo : art === 'gewehr' ? this.gewehrGeo : this.huelsenGeo, art === 'schrot' ? this.schrotMat : this.huelsenMat);
       h.position.set(p.x + rx * 0.05, p.y, p.z - ry * 0.05);
+      const warte = art === 'schrot' ? 0.4 : art === 'gewehr' ? 0.55 : 0;
+      if (warte) h.visible = false;
       h.castShadow = false;
       this.gruppe.add(h);
       this.huelsen.push({ m: h, rest: 0.9, v: new THREE.Vector3(rx * (1.6 + Math.random()), 1.4 + Math.random() * 0.6, -ry * (1.6 + Math.random())),
-        dreh: new THREE.Vector3(Math.random() * 20, Math.random() * 20, Math.random() * 20), boden: boden + 0.01, liegt: false });
+        dreh: new THREE.Vector3(Math.random() * 20, Math.random() * 20, Math.random() * 20), boden: boden + 0.01, liegt: false, warte });
     }
   }
 
@@ -360,7 +367,9 @@ export class Effekte {
       (r.s.material as THREE.SpriteMaterial).opacity = Math.min(r.deck, r.rest * 0.35);
     }
     for (let i = this.huelsen.length - 1; i >= 0; i--) {
-      const h = this.huelsen[i]; h.rest -= dt * 0.4; // liegen ~2 s
+      const h = this.huelsen[i];
+      if (h.warte && h.warte > 0) { h.warte -= dt; if (h.warte <= 0) h.m.visible = true; continue; }
+      h.rest -= dt * 0.4; // liegen ~2 s
       if (h.rest <= 0) { this.gruppe.remove(h.m); this.huelsen.splice(i, 1); continue; }
       if (!h.liegt) h.v.y -= 9.8 * dt;
       h.m.position.addScaledVector(h.v, dt);
