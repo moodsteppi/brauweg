@@ -1,7 +1,7 @@
 // Übernommen aus der Werkstatt (entwuerfe/pc-spiel/spiel/src/client/geraeusche.ts) per werkzeug/nach_broweg.py – dort ändern, nicht hier.
 // 20.12. (Battle-Royale-Gefühl wie Fortnite, Zombies kreisen jetzt ein): Geräusch-Anzeige – Bögen um das Fadenkreuz in der Richtung,
 // aus der etwas kommt. Rot: jagende Zombies bis 22 m, die man nicht im Blick hat (Stereo kann vorn/hinten nicht unterscheiden).
-// Hell: fremde Schüsse bis 70 m, 1,2 s lang. Abschaltbar mit ?ohnegeraeusche.
+// Hell: fremde Schüsse bis 70 m, 1,5 s lang. Abschaltbar mit ?ohnegeraeusche.
 export class Geraeusche {
   private c = document.createElement('canvas');
   private g: CanvasRenderingContext2D;
@@ -21,7 +21,8 @@ export class Geraeusche {
     this.g.setTransform(d, 0, 0, d, 0, 0);
   }
   schuss(x: number, y: number) { this.schuesse.push({ x, y, t: performance.now() }); if (this.schuesse.length > 12) this.schuesse.shift(); }
-  sichtbar(an: boolean) { this.c.style.display = an ? '' : 'none'; }
+  private an = true;
+  sichtbar(an: boolean) { if (an !== this.an) { this.an = an; this.c.style.display = an ? '' : 'none'; } }
   /** gier = Blickrichtung (wie pan in haupt.ts: Winkel atan2(dx, dy) − gier, 0 = vorn, + = rechts) */
   zeichnen(ichX: number, ichY: number, gier: number, jaeger: Iterable<{ x: number; y: number; d: number; stark?: number }>) {
     const g = this.g, r = this.gross, m = r / 2;
@@ -44,11 +45,12 @@ export class Geraeusche {
     }
     for (let i = 0; i < 12; i++) if (sek[i] > 0) bogen(i * (Math.PI / 6), 0.42, '#ff3b2f', 0.45 + sek[i] * 0.55, m - 8, 5 + sek[i] * 4);
     const jetzt = performance.now();
-    this.schuesse = this.schuesse.filter((s) => jetzt - s.t < 1200);
+    this.schuesse = this.schuesse.filter((s) => jetzt - s.t < 1500);
     for (const s of this.schuesse) {
       const d = Math.hypot(s.x - ichX, s.y - ichY); if (d > 70 || d < 2) continue;
-      const w = Math.atan2(s.x - ichX, s.y - ichY) - gier;
-      bogen(w, 0.3, '#fff3c4', (1 - (jetzt - s.t) / 1200) * (1 - d / 90), m - 22, 3);
+      const w = Math.atan2(s.x - ichX, s.y - ichY) - gier, alter = jetzt - s.t;
+      // 0,5 s voll, dann 1 s ausblenden; Entfernung dämpft nur bis auf 45 %
+      bogen(w, 0.3, '#fff3c4', (alter < 500 ? 1 : 1 - (alter - 500) / 1000) * (1 - (d / 70) * 0.55), m - 22, 4);
     }
     g.globalAlpha = 1;
   }
