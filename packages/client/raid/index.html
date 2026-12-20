@@ -134,6 +134,11 @@
   #uhr span { display: block; font-size: 11px; opacity: .75; }
   #karte { position: fixed; right: 12px; top: 28px; width: 200px; height: 200px; border-radius: 8px; border: 2px solid #fff4; display: none; cursor: pointer; }
   /* 20.12.: Abschuss-Feld (wer wen erledigt hat, wer entkommen ist) unter der Karte */
+  #erledigt { position: fixed; left: 50%; top: 58%; transform: translateX(-50%); pointer-events: none; opacity: 0; text-align: center; color: #fff; font: 800 26px/1.05 system-ui, sans-serif; text-shadow: 0 2px 6px rgba(0,0,0,.85); white-space: nowrap; }
+  #erledigt small { display: block; font-size: 13px; letter-spacing: .3em; text-transform: uppercase; color: #ff5a4a; font-weight: 800; }
+  #erledigt.an { animation: erledigtAn 2.2s ease-out forwards; }
+  @keyframes erledigtAn { 0% { opacity: 0; transform: translateX(-50%) scale(1.5); } 8% { opacity: 1; transform: translateX(-50%) scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translateX(-50%) translateY(-8px); } }
+  body.touch #erledigt { top: 60%; font-size: 18px; }
   #lebend { position: fixed; right: 12px; top: 236px; display: none; pointer-events: none; color: #fff; font: 600 13px/1 system-ui, sans-serif; background: rgba(0,0,0,.5); padding: 4px 9px; border-radius: 6px; text-shadow: 0 1px 2px #000; }
   #lebend b { font-size: 16px; margin-right: 3px; }
   body.touch #lebend { top: 100px; right: 12px; font-size: 11px; padding: 3px 6px; } /* 20.12.: in der unteren Kartenecke, sonst stieß das Feld an den Laden-Knopf */
