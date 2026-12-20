@@ -10,6 +10,7 @@ import type { ZombieZeile } from '../../../raid-kern/src/protokoll.ts';
 import { ZOMBIE_ARTEN, SCHREIER, BLAEHER, POLIZIST, RIESE, STAMPF_R, STAMPF_LAUERN, WURF_R, WURF_AUSHOLEN } from '../../../raid-kern/src/zombies.ts';
 import { hauptachsen } from './dinge.ts';
 import type { Stand } from './netz.ts';
+import { TaktAchse } from './taktachse.ts';
 
 /** 12.12. Zombiearten im Bild: Größe (Koloss zusätzlich breiter), Farbton des Tripo-Modells je Art und Variante, Tempo der Clips.
  *  Schlurfer in vier Tönen (wie bisher, grünlich, warm, fahl), Läufer heller und schmaler, Axtmann dunkler mit Axt, Koloss
@@ -699,7 +700,7 @@ export class Zombies {
   /** Server meldet einen Biss dieses Zombies: Clip auf den Trefferzeitpunkt ziehen (Bild läuft 110 ms hinterher) */
   biss(id: number) {
     const u = this.liste.get(id);
-    if (u) { u.seit = -VERZUG / 1000; u.bissZeit = performance.now(); }
+    if (u) { u.seit = -this.achse.verzug / 1000; u.bissZeit = performance.now(); }
   }
 
   /** 20.12.: Server-Takt, in dem die Zombies gerade gezeigt werden */
@@ -722,8 +723,16 @@ export class Zombies {
   }
   vorwaermenEnde() { for (const u of this.warm) this.gruppe.remove(u.obj); }
 
+  /** 20.12. abends: Zeitachse aus dem Server-Takt; ohne Schwankung wie bisher 110 ms, bei Schwankung bis 260 ms (taktachse.ts) */
+  private achse = new TaktAchse(VERZUG, 260, 1.65, VERZUG, 66);
+  private letzteAnkunft?: number;
+  get verzug() { return this.achse.verzug; }
   stand(s: Stand) {
-    this.verlauf.push(s);
+    let vor: Stand | undefined = this.verlauf[this.verlauf.length - 1];
+    if (vor && s.tick < vor.tick) { this.achse.neu(); vor = undefined; this.letzteAnkunft = undefined; } // neue Runde
+    const ankunft = s.zeit;
+    this.verlauf.push({ ...s, zeit: this.achse.einordnen(s.tick, ankunft, vor?.zeit, this.letzteAnkunft) });
+    this.letzteAnkunft = ankunft;
     if (this.verlauf.length > 30) this.verlauf.shift();
   }
 
@@ -802,7 +811,7 @@ export class Zombies {
       if (m.o.position.y <= m.boden!) { const um = m.w! < 0; m.o.position.y = m.boden! + (um ? 0.078 * m.o.scale.y : 0); m.o.rotation.set(um ? Math.PI - 0.08 : 0.08, m.o.rotation.y, 0); m.v = undefined; }
     }
     if (!this.verlauf.length) return;
-    const ziel = performance.now() - VERZUG;
+    const ziel = performance.now() - this.achse.verzug;
     let a = this.verlauf[0], b = this.verlauf[this.verlauf.length - 1];
     for (let i = 0; i + 1 < this.verlauf.length; i++) {
       if (this.verlauf[i].zeit <= ziel && this.verlauf[i + 1].zeit >= ziel) { a = this.verlauf[i]; b = this.verlauf[i + 1]; break; }
