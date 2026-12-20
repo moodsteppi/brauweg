@@ -1384,6 +1384,8 @@ export class Raum {
       if (t.inv.hand !== 0) e.wechseln = !t.alt.wechseln;
       e.schuss = true;
     } else if (ziel.d < 7) e.vor = 1; // entgegen, um zuzuschlagen
+    // 20.12. abends: ohne Schusswaffe vor einem Spieler weglaufen (rennend, Haken alle 0,8 s) statt ihn zu ignorieren
+    else if (ziel.spieler) { e.blick = w + Math.PI + (Math.floor((this.tick + t.id * 5) / (0.8 * TAKT)) % 2 ? 0.5 : -0.5); e.vor = 1; e.rennen = true; e.zielen = false; }
     else return false;
     t.absicht = e;
     return true;
