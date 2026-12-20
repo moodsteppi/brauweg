@@ -317,5 +317,18 @@ export const klang = {
     }
   },
   /** Nachladen abgebrochen (Waffe gewechselt, gestorben): restliche Geräusche weg */
+  /** 20.12.: Waffe ziehen – je Art eigenes kurzes Geräusch (Stoff/Holster, dann Mechanik): Pistole Schlitten, Revolver Trommelklick,
+   *  Schrot Pumpe ratsch-ratsch, Gewehr Kammerverschluss, MP/Sturm Spannhebel; Nahkampf ein Luftzug */
+  ziehen(art: string) {
+    const a = ausgang(0.32); if (!a) return;
+    knall(a, 0.06, 1600, 3, 0.4); // Stoff/Holster
+    const nach = (ms: number, f: (b: AudioNode) => void) => setTimeout(() => { const b = ausgang(0.36); if (b) f(b); }, ms);
+    if (art === 'pistole') { nach(90, (b) => { knall(b, 0.03, 5200, 9); ton(b, 0.04, 900, 700, 'square', 0.08); }); nach(170, (b) => knall(b, 0.025, 6000, 10)); }
+    else if (art === 'revolver') { nach(110, (b) => { knall(b, 0.02, 6400, 12); ton(b, 0.05, 2400, 2300, 'triangle', 0.12); }); }
+    else if (art === 'schrot') { nach(80, (b) => { knall(b, 0.07, 2200, 4); ton(b, 0.06, 300, 180, 'sawtooth', 0.12); }); nach(220, (b) => { knall(b, 0.06, 2600, 5); ton(b, 0.05, 420, 260, 'sawtooth', 0.12); }); }
+    else if (art === 'gewehr') { nach(100, (b) => { knall(b, 0.05, 3400, 6); ton(b, 0.07, 700, 500, 'square', 0.06); }); nach(240, (b) => knall(b, 0.04, 4800, 8)); }
+    else if (art === 'mp' || art === 'sturm') { nach(100, (b) => { knall(b, 0.05, art === 'sturm' ? 3000 : 3800, 6); ton(b, 0.06, 600, 400, 'square', 0.07); }); nach(200, (b) => { knall(b, 0.04, 4400, 8); ton(b, 0.03, 1200, 1100, 'triangle', 0.08); }); }
+    else if (art !== 'faust') { const b = a; knall(b, 0.22, 900, 1.2, 0.5); }
+  },
   nachladenAus() { for (const z of ladeUhren) clearTimeout(z); ladeUhren.length = 0; },
 };

@@ -242,6 +242,8 @@ export class Figur {
   waffe(nr: number) {
     const art = ARTEN[nr] ?? 'faust';
     if (art === this.waffeArt) return;
+    if (this.waffeGesetzt) this.zieh = 1; // 20.12.: Waffe ziehen (nicht beim ersten Setzen)
+    this.waffeGesetzt = true;
     this.waffeArt = art;
     this.hand.clear(); this.muendungL = null; this.trommel = null; this.trommelZiel = 0; this.hahn = null;
     if (art !== 'faust') {
@@ -284,6 +286,8 @@ export class Figur {
   laedt = false;
   private ladeK = 0; private ladeZeit = 0; private ladeVorher = false;
   /** 20.12.: Rucke beim Nachladen im Takt der Geräusche (klang.nachladen): [Anteil der Ladedauer, hoch (m), zurück (m)] */
+  /** 20.12.: Ziehen nach dem Waffenwechsel – 1 → 0 über 0,32 s, Waffe kommt von unten hoch und schnappt in die Lage */
+  private zieh = 0; private waffeGesetzt = false;
   private ladeRucke: [number, number, number][] = []; private ladeDauer = 1.5;
   /** 20.12.: Weltlage der Waffenhand (fürs fallende Magazin) */
   handLage(ziel: THREE.Vector3) { return this.hand.getWorldPosition(ziel); }
@@ -400,6 +404,14 @@ export class Figur {
         if (lang) rr.set(rr.x * (1 - k) + (0.35 + w) * k, -0.45 * k, 0.85 * k);
         else rr.set(rr.x * (1 - k) + (-0.4 + w) * k, -0.2 * k, 0.6 * k);
       }
+    }
+    if (this.zieh > 0 && !this.liegt) {
+      // von unten rechts hoch (Lauf zeigt erst nach unten), am Ende kurzer Schnapp über den Rückstoß-Weg
+      const k = this.zieh * this.zieh;
+      this.hand.position.y -= 0.34 * k; this.hand.position.x -= 0.08 * k; this.hand.position.z -= 0.12 * k;
+      this.hand.rotation.x += 1.1 * k; this.hand.rotation.z += 0.35 * k;
+      this.zieh = Math.max(0, this.zieh - dt / 0.32);
+      if (this.zieh === 0) this.schlag = -0.06;
     }
     this.spurAktualisieren(dt);
     if (this.zuck > 0) {
