@@ -320,6 +320,7 @@ let meldungZeit = 0;
 /** 20.12. (BR wie Fortnite): Abschuss-Feld oben rechts unter der Karte – höchstens 5 Zeilen, jede 6 s sichtbar, dann ausblenden */
 const feldEl = document.createElement('div'); feldEl.id = 'feld'; document.body.appendChild(feldEl);
 const lebendEl = document.createElement('div'); lebendEl.id = 'lebend'; document.body.appendChild(lebendEl);
+let meineAbschuesse = 0; // 20.12.: eigene Spieler-Abschüsse dieser Runde (Seite lädt je Runde neu)
 const erledigtEl = document.createElement('div'); erledigtEl.id = 'erledigt'; document.body.appendChild(erledigtEl);
 // Namen kommen von den Spielern selbst: vor innerHTML maskieren
 const feldName = (id: number) => id === sitzung.ichId ? 'Du' : (sitzung.steckbriefe.get(id)?.name ?? '?').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -714,6 +715,7 @@ function ereignis(e: (string | number)[]) {
       feldMelden(e[1] as number, e[2] as number, e[3] as number | undefined);
       // 20.12.: eigener Abschuss eines Spielers – groß unter dem Fadenkreuz + eigener Klang (wie die Bestätigung im Battle Royale)
       if (e[2] === ichId && e[1] !== ichId) {
+        meineAbschuesse++;
         erledigtEl.innerHTML = `<small>Erledigt</small>${feldName(e[1] as number)}`;
         erledigtEl.classList.remove('an'); void erledigtEl.offsetWidth; erledigtEl.classList.add('an');
         klang.erledigt();
@@ -798,7 +800,7 @@ sitzung.aufStand = (st) => {
   lebende.clear();
   for (const z of st.s) if (!(z[8] & (16 | 32))) lebende.set(z[0], [z[1], z[2]]);
   // 20.12.: „noch N“ unter der Karte (nur in der Runde, wenn die Karte steht)
-  if (rundebild) { const n = String(lebende.size); if (lebendEl.dataset.n !== n) { lebendEl.dataset.n = n; lebendEl.innerHTML = `<b>${n}</b> übrig`; } lebendEl.style.display = 'block'; }
+  if (rundebild) { const n = `${lebende.size}/${meineAbschuesse}`; if (lebendEl.dataset.n !== n) { lebendEl.dataset.n = n; lebendEl.innerHTML = `<b>${lebende.size}</b> übrig${meineAbschuesse ? ` · <b>${meineAbschuesse}</b> erledigt` : ''}`; } lebendEl.style.display = 'block'; }
   teamZeigen(st.s);
   if (st.inv) invZeigen(st.inv);
   const z = st.s.find((r) => r[0] === sitzung.ichId);
