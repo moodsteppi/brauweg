@@ -319,6 +319,7 @@ let fortschritt: { dauer: number; rest: number } | null = null;
 let meldungZeit = 0;
 /** 20.12. (BR wie Fortnite): Abschuss-Feld oben rechts unter der Karte – höchstens 5 Zeilen, jede 6 s sichtbar, dann ausblenden */
 const feldEl = document.createElement('div'); feldEl.id = 'feld'; document.body.appendChild(feldEl);
+const lebendEl = document.createElement('div'); lebendEl.id = 'lebend'; document.body.appendChild(lebendEl);
 // Namen kommen von den Spielern selbst: vor innerHTML maskieren
 const feldName = (id: number) => id === sitzung.ichId ? 'Du' : (sitzung.steckbriefe.get(id)?.name ?? '?').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 function feldEintrag(html: string, klasse = '') {
@@ -789,6 +790,8 @@ sitzung.aufStand = (st) => {
   if (versteck && st.v) { versteck.verstecke(st.v); if (rundebild) rundebild.marken = versteck.marken; }
   lebende.clear();
   for (const z of st.s) if (!(z[8] & (16 | 32))) lebende.set(z[0], [z[1], z[2]]);
+  // 20.12.: „noch N“ unter der Karte (nur in der Runde, wenn die Karte steht)
+  if (rundebild) { const n = String(lebende.size); if (lebendEl.dataset.n !== n) { lebendEl.dataset.n = n; lebendEl.innerHTML = `<b>${n}</b> übrig`; } lebendEl.style.display = 'block'; }
   teamZeigen(st.s);
   if (st.inv) invZeigen(st.inv);
   const z = st.s.find((r) => r[0] === sitzung.ichId);
