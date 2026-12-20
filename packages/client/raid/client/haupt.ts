@@ -1244,6 +1244,7 @@ function hudZeichnen(dt: number) {
     if (fortschritt.rest <= 0) fortschritt = null;
   } else anz.balken.style.display = 'none';
   if (meldungZeit > 0) { meldungZeit -= dt; if (meldungZeit <= 0) anz.meldung.style.opacity = '0'; }
+  for (const s of zombies.neueLaeufer(ich.x, ich.y, 45)) if (zeitJetzt - rudelKlang > 1.2) { rudelKlang = zeitJetzt; klang.schrei(s.d, pan(s.x, s.y), 1.45); } // 20.12.: Läufer-Rudel kreischt
   for (const s of zombies.neueSchreie(ich.x, ich.y, 60)) { klang.schrei(s.d, pan(s.x, s.y)); effekte.schreiWelle(s.x, s.y, weltHoehe(s.x, s.y), SCHREI_WEITE); } // Schreier entdeckt jemanden (13.12.), Welle sichtbar (20.12.)
   stoehnZeit -= dt;
   if (stoehnZeit <= 0) {
@@ -1253,7 +1254,7 @@ function hudZeichnen(dt: number) {
   }
 }
 
-let platzOffen = 0;
+let platzOffen = 0, rudelKlang = -9;
 let fpsZeit = 0, fpsZahl = 0, fps = 0, kachelZeit = 0, letzteSteuerung: Steuerung | null = null;
 /** Trefferstopp (Sekunden): Animationen von Figur und Zombies stehen kurz still – Gewicht beim Nahkampftreffer; Spiellogik läuft weiter */
 let trefferStopp = 0;
