@@ -263,3 +263,9 @@ Der BR-Client (`raid/br/haupt.ts`) nutzt `../client/klang.ts`, `figur.ts`, `effe
     - Übernahme: im royale-kern `zielG` wie im Raid-Kern (`sg`, gleiche 0,6-rad-Grenze, auch für die Spur), im BR-Client `zielGier()` mit dem dort gültigen `zielRechts` und `e.zielG` beim Zielen und Schießen setzen.
 - **Munition sammelt sich von selbst** (20.12., `gemeinsam/raum.ts` `muniEinsammeln`, Schalter `Raum.muniSelbst`): Menschen bekommen Munition in 1 m alle 0,2 s ohne Taste. Für den BR im royale-kern nachbauen, falls gewünscht (Fortnite macht es so).
 - **Waffe in der Hand in Stufenfarbe** (20.12., `client/figur.ts` `waffe(nr, stufe)` + `stufeFaerben`): Der Raid-Client übergibt die Stufe der gehaltenen Waffe aus dem Inventar. Im BR genügt derselbe Aufruf mit der Stufe aus dem royale-Inventar.
+- **Abschuss-Feld, „N übrig · M erledigt“, Abschuss-Bestätigung** (20.12., `client/haupt.ts` `feldMelden`/`feldEintrag`, `#feld`, `#lebend`, `#erledigt`, `klang.erledigt()`): Das passt zum BR noch besser als zum Raid.
+  - Voraussetzung im Kern: Das Ereignis `tot` trägt als 4. Feld die Waffe des Schützen (`artNr(aktiveWaffe(von.inv))`).
+  - Am Handy zeigt das Feld nur zwei Zeilen.
+- **Spielernamen säubern** (20.12., Raid-Kern `beitreten`): Bisher wurde nur auf 20 Zeichen gekürzt, im Raid landeten Namen in der Endtabelle per `innerHTML`. Ein Name `<svg onload=alert()>` (20 Zeichen) hätte bei allen Skript ausgeführt.
+  - Im BR-Client fand ich keine Namen in `innerHTML`.
+  - Der royale-kern `beitreten` säubert aber auch nicht. Wer dort das Abschuss-Feld übernimmt, sollte dieselbe Zeile übernehmen: `name = String(name).replace(/[<>&"'\`]/g, '').trim().slice(0, 20) || 'Bro'`.
