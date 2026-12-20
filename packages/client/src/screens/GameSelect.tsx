@@ -104,7 +104,7 @@ import './spiele-regal.css';
 import { useStartAblauf } from './StartAblauf';
 import { NeuerRahmen } from './HubRahmen';
 import { Cup } from './Cup';
-import { cupReiterSichtbar } from '../cup/sicht';
+import { cupReiterSichtbar, reiterFolge } from '../cup/sicht';
 import { SpieleNeu } from './SpieleNeu';
 import { TrophaeenwegNeu } from './TrophaeenwegNeu';
 import { HeuteNeu } from './HeuteNeu';
@@ -326,15 +326,8 @@ export function GameSelect({
 
   // Der Münz-Shop ist auf allen Plattformen ein eigener Reiter. Profil öffnet über den Startkopf.
   const kaufbar = true;
-  /*
-   * Der Cup-Reiter (Tom, 19.12.2026: „Neuer Tab Cup in der unteren Leiste",
-   * sichtbar bis 04.01.2027). Bewusst ein sechster Platz gegen die Regel
-   * „fünf Plätze" in DESIGN.md — befristet und von Tom so bestellt. Er steht
-   * rechts neben Start, damit Start der dritte Platz bleibt.
-   */
-  const tabFolge: Tab[] = cupReiterSichtbar()
-    ? ['shop', 'spiele', 'spielen', 'cup', 'blatt', 'clan']
-    : ['shop', 'spiele', 'spielen', 'blatt', 'clan'];
+  // Während des Cups steht er auf dem Platz von BroRemote (cup/sicht.ts, reiterFolge).
+  const tabFolge: Tab[] = reiterFolge(cupReiterSichtbar(), neueStartseite);
 
   const renderTab = (tt: Tab): React.JSX.Element | null => {
     switch (tt) {

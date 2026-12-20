@@ -57,5 +57,21 @@ export function cupReiterSichtbar(jetzt: number = Date.now()): boolean {
   return jetzt < CUP_REITER_BIS;
 }
 
+export type LeistenReiter = 'shop' | 'spiele' | 'spielen' | 'cup' | 'blatt' | 'clan';
+
+/**
+ * Reihenfolge der unteren Leiste. Während des Cups nimmt er den Platz von
+ * BroRemote ein (Tom, 20.12.2026: „Cup ersetzt BroRemote, nur 5 Tabs"), damit
+ * es bei den fünf Plätzen aus DESIGN.md bleibt. Nur mit der neuen Startseite
+ * ist der zweite Platz BroRemote; ohne sie ist er die Spieleliste, die nicht
+ * wegfallen darf — dort steht der Cup als sechster Reiter rechts neben Start.
+ */
+export function reiterFolge(cupSichtbar: boolean, neueStartseite: boolean): LeistenReiter[] {
+  if (!cupSichtbar) return ['shop', 'spiele', 'spielen', 'blatt', 'clan'];
+  return neueStartseite
+    ? ['shop', 'cup', 'spielen', 'blatt', 'clan']
+    : ['shop', 'spiele', 'spielen', 'cup', 'blatt', 'clan'];
+}
+
 /** Start des Cups: 24.12.2026, 0 Uhr Berlin. */
 export const CUP_START_MS = Date.parse('2026-12-24T00:00:00+01:00');

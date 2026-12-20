@@ -272,7 +272,8 @@ für iOS. Die weiteren kommen mit dem nächsten Update.)
 
 Weihnachtsturnier vom 24. bis 31.12.2026 (Tom, 19.12.2026; `packages/server/src/cup.ts`,
 Reiter `packages/client/src/screens/Cup.tsx`). Der Reiter steht bis zum 04.01.2027
-in App und Webseite; gewertet wird nach Berliner Datum.
+in App und Webseite auf dem Platz von BroRemote (Tom, 20.12.2026: „Cup ersetzt
+BroRemote, nur 5 Tabs“); danach kommt BroRemote zurück. Gewertet wird nach Berliner Datum.
 
 - **`CUP_HEUTE=2026-12-24`** stellt den Cup-Tag fest — nach dem Muster von
   `UMFANG_KALENDER_HEUTE`. **Nur auf staging gesetzt** (seit 20.12.2026), damit
