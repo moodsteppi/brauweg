@@ -1263,7 +1263,7 @@ function hudZeichnen(dt: number) {
   }
 }
 
-let platzOffen = 0, rudelKlang = -9;
+let platzOffen = 0, rudelKlang = -9, schussOffen = false;
 /** 20.12.: vorhergesagte Treffer (Zeitpunkte), Zähler für Proben */
 const trefferVor: number[] = [];
 /** Vorhersage nur im Kern der Figur (Server-Radius 0,42 m + Streuung) – sonst Trefferkreuz ohne Treffer */
@@ -1388,7 +1388,9 @@ function bild(dt: number) {
   let n = 0;
   // 20.12.: angetippter Hotbar-Platz gilt nur ein Bild – lief in diesem Bild kein Takt (über 30 FPS), ging der Tipp verloren
   if (s.platz) platzOffen = s.platz; else if (platzOffen) s.platz = platzOffen;
-  while (rest >= 1 / TAKT - 1e-6 && n < 4) { festerTakt(s); rest -= 1 / TAKT; n++; s.springen = false; platzOffen = 0; }
+  // 20.12.: Schuss genauso – ein Klick in einem Bild ohne Spieltakt (über 30 FPS) gilt für den nächsten Takt
+  if (s.schiessen) schussOffen = true; else if (schussOffen) s.schiessen = true;
+  while (rest >= 1 / TAKT - 1e-6 && n < 4) { festerTakt(s); rest -= 1 / TAKT; n++; s.springen = false; platzOffen = 0; schussOffen = false; }
   if (n === 4) rest = 0;
   // eigene Figur zwischen den Takten glätten
   const a = Math.min(1, rest * TAKT);
