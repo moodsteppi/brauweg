@@ -31,13 +31,15 @@ export class Eingabe {
   /** 20.12.: Klick/Tipp festhalten, bis abholen() ihn gelesen hat – sonst geht ein kurzer Klick zwischen zwei Bildern verloren
    *  (bei 10 FPS liegen 100 ms zwischen den Bildern, ein schneller Klick dauert 60–90 ms) */
   private klickL = false; private tippS = false;
+  /** 20.12.: seit dem letzten abholen() gedrückte Tasten – ein Antippen (Leertaste, E, R, 1–6) zwischen zwei Bildern zählt so trotzdem */
+  private frisch = new Set<string>();
   private readonly halten = !location.search.includes('ohneklickhalten');
-  ruhigStellen(an: boolean) { this.ruhig = an; this.klickL = this.tippS = false; this.tasten.clear(); this.maus.links = this.maus.rechts = false; this.dreh = this.neig = 0; this.touchKnoepfe.clear(); }
+  ruhigStellen(an: boolean) { this.ruhig = an; this.klickL = this.tippS = false; this.tasten.clear(); this.frisch.clear(); this.maus.links = this.maus.rechts = false; this.dreh = this.neig = 0; this.touchKnoepfe.clear(); }
 
   constructor(private flaeche: HTMLElement) {
-    addEventListener('keydown', (e) => { this.tasten.add(e.code); this.geraet = 'tastatur'; if (e.code === 'Space') e.preventDefault(); });
+    addEventListener('keydown', (e) => { this.tasten.add(e.code); if (this.halten) this.frisch.add(e.code); this.geraet = 'tastatur'; if (e.code === 'Space') e.preventDefault(); });
     addEventListener('keyup', (e) => this.tasten.delete(e.code));
-    addEventListener('blur', () => this.tasten.clear());
+    addEventListener('blur', () => { this.tasten.clear(); this.frisch.clear(); });
     flaeche.addEventListener('click', () => { if (this.geraet !== 'touch' && document.pointerLockElement !== flaeche) flaeche.requestPointerLock?.(); });
     addEventListener('mousemove', (e) => {
       if (document.pointerLockElement === flaeche) { this.dreh += e.movementX * this.empfindlichkeit; this.neig += e.movementY * this.empfindlichkeit; }
@@ -82,7 +84,8 @@ export class Eingabe {
 
   abholen(dt: number): Steuerung {
     if (this.ruhig) { this.dreh = this.neig = 0; return { vor: 0, seit: 0, rennen: false, springen: false, dreh: 0, neig: 0, zielen: false, schiessen: false, nutzen: false, wechseln: false, nachladen: false, heilen: false, lager: false, geraet: this.geraet }; }
-    const t = this.tasten;
+    const t = this.frisch.size ? new Set([...this.tasten, ...this.frisch]) : this.tasten;
+    this.frisch.clear();
     let vor = (t.has('KeyW') || t.has('ArrowUp') ? 1 : 0) - (t.has('KeyS') || t.has('ArrowDown') ? 1 : 0);
     let seit = (t.has('KeyD') || t.has('ArrowRight') ? 1 : 0) - (t.has('KeyA') || t.has('ArrowLeft') ? 1 : 0);
     let rennen = t.has('ShiftLeft') || t.has('ShiftRight');

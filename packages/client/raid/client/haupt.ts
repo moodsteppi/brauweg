@@ -1264,6 +1264,7 @@ function hudZeichnen(dt: number) {
 }
 
 let platzOffen = 0, rudelKlang = -9, schussOffen = false;
+const TIPP_TASTEN = ['springen', 'nutzen', 'nachladen', 'heilen', 'wechseln'] as const, tippOffen = new Set<(typeof TIPP_TASTEN)[number]>();
 /** 20.12.: vorhergesagte Treffer (Zeitpunkte), Zähler für Proben */
 const trefferVor: number[] = [];
 /** Vorhersage nur im Kern der Figur (Server-Radius 0,42 m + Streuung) – sonst Trefferkreuz ohne Treffer */
@@ -1390,7 +1391,9 @@ function bild(dt: number) {
   if (s.platz) platzOffen = s.platz; else if (platzOffen) s.platz = platzOffen;
   // 20.12.: Schuss genauso – ein Klick in einem Bild ohne Spieltakt (über 30 FPS) gilt für den nächsten Takt
   if (s.schiessen) schussOffen = true; else if (schussOffen) s.schiessen = true;
-  while (rest >= 1 / TAKT - 1e-6 && n < 4) { festerTakt(s); rest -= 1 / TAKT; n++; s.springen = false; platzOffen = 0; schussOffen = false; }
+  // Antippen (Springen, Nutzen, Nachladen, Heilen, Wechseln) genauso: ein Bild ohne Takt darf es nicht verschlucken
+  for (const k of TIPP_TASTEN) { if (s[k]) tippOffen.add(k); else if (tippOffen.has(k)) s[k] = true; }
+  while (rest >= 1 / TAKT - 1e-6 && n < 4) { festerTakt(s); rest -= 1 / TAKT; n++; s.springen = false; platzOffen = 0; schussOffen = false; tippOffen.clear(); }
   if (n === 4) rest = 0;
   // eigene Figur zwischen den Takten glätten
   const a = Math.min(1, rest * TAKT);
