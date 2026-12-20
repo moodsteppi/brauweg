@@ -317,6 +317,22 @@ let inv: InventarSicht | null = null;
 const rucksack = rucksackBauen(el('taschen'));
 let fortschritt: { dauer: number; rest: number } | null = null;
 let meldungZeit = 0;
+/** 20.12. (BR wie Fortnite): Abschuss-Feld oben rechts unter der Karte – höchstens 5 Zeilen, jede 6 s sichtbar, dann ausblenden */
+const feldEl = document.createElement('div'); feldEl.id = 'feld'; document.body.appendChild(feldEl);
+// Namen kommen von den Spielern selbst: vor innerHTML maskieren
+const feldName = (id: number) => id === sitzung.ichId ? 'Du' : (sitzung.steckbriefe.get(id)?.name ?? '?').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+function feldEintrag(html: string, klasse = '') {
+  const d = document.createElement('div'); d.innerHTML = html; if (klasse) d.className = klasse;
+  feldEl.appendChild(d);
+  while (feldEl.children.length > 5) feldEl.firstChild!.remove();
+  setTimeout(() => { d.style.opacity = '0'; setTimeout(() => d.remove(), 700); }, 6000);
+}
+function feldMelden(opfer: number, von: number, waffe?: number) {
+  const ich = sitzung.ichId, o = feldName(opfer);
+  if (von === -1) { feldEintrag(`${o} ${opfer === ich ? 'wurdest' : 'wurde'} von Zombies erwischt`, opfer === ich ? 'ich' : ''); return; }
+  const w = waffe !== undefined && waffe >= 0 && ARTEN[waffe] ? ` <b>${DINGE[ARTEN[waffe]].name}</b>` : '';
+  feldEintrag(`${feldName(von)} ${von === ich ? 'hast' : 'hat'} ${opfer === ich ? 'dich' : o} erledigt${w ? ' ·' + w : ''}`, opfer === ich ? 'ich' : von === ich ? 'gut' : '');
+}
 function melden(text: string, warnung = false) { anz.meldung.textContent = text; anz.meldung.classList.toggle('warnung', warnung); anz.meldung.style.opacity = '1'; meldungZeit = warnung ? 3.5 : 1.8; }
 // Direkt geöffnet: einmal sagen, dass der Link Freunde ins eigene Team holt (länger stehen lassen)
 if (eigeneGruppe) setTimeout(() => { melden('Link aus der Adresszeile teilen – wer ihn öffnet, kommt in dein Team'); meldungZeit = 6; }, 4000);
@@ -693,6 +709,7 @@ function ereignis(e: (string | number)[]) {
     case 'klick': if (e[1] === ichId) { klang.klick(); melden('Keine Munition'); } break;
     case 'biss': zombies.biss(e[2] as number); (e[1] === ichId ? figur : andere.figur(e[1] as number))?.zucken(); if (e[1] === ichId) { klang.biss(); stoss(0.6, 0); rot.style.transition = 'none'; rot.style.opacity = '0.55'; requestAnimationFrame(() => { rot.style.transition = 'opacity .6s'; rot.style.opacity = '0'; }); } break;
     case 'tot':
+      feldMelden(e[1] as number, e[2] as number, e[3] as number | undefined);
       if (e[1] === ichId) {
         totSchild.firstChild!.textContent = e[2] !== -1 ? `Erledigt von ${sitzung.steckbriefe.get(e[2] as number)?.name ?? '?'}` : 'Erwischt!';
         if (rundebild) { (totSchild.lastChild as HTMLElement).textContent = 'Deine Beute bleibt liegen. Du schaust deinem Team zu.'; setTimeout(() => { totSchild.style.display = 'none'; }, 4000); }
@@ -703,6 +720,7 @@ function ereignis(e: (string | number)[]) {
     case 'raus':
       if (e[1] === ichId) { binRaus = true; totSchild.firstChild!.textContent = `Gerettet! ${e[2]} Punkte`; (totSchild.lastChild as HTMLElement).textContent = 'Du schaust deinem Team zu, bis die Runde endet.'; totSchild.style.background = '#063a'; totSchild.style.display = 'flex'; setTimeout(() => { totSchild.style.display = 'none'; }, 4000); }
       else { const t = rundebild?.ereignis(e, ichId, (id) => sitzung.steckbriefe.get(id)?.name ?? '?'); if (t) melden(t); }
+      feldEintrag(`${feldName(e[1] as number)} ist entkommen`, e[1] === ichId ? 'gut' : '');
       break;
     case 'barrikade': {
       versteck?.barrikade(e[1] as number, e[2] as number, e[3] as number);

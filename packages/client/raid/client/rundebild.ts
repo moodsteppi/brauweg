@@ -169,7 +169,7 @@ export class Rundebild {
 
   private ende(w: { team: number; punkte: number; gerettet: number; namen: string[] }[], _ichId: number) {
     const e = this.el('ende');
-    e.innerHTML = `<h1>Runde vorbei</h1><table>${w.map((t, i) => `<tr class="${t.namen.some((n) => n.startsWith(this.meinName)) ? 'ich' : ''}"><td>${i + 1}.</td><td>${t.namen.join(', ')}</td><td>${t.gerettet} raus</td><td><b>${t.punkte}</b></td></tr>`).join('')}</table><small>Gezählt wird nur, was lebend rausgebracht wurde.</small><button id="nochmal">Neue Runde</button>`;
+    e.innerHTML = `<h1>Runde vorbei</h1><table>${w.map((t, i) => `<tr class="${t.namen.some((n) => n.startsWith(this.meinName)) ? 'ich' : ''}"><td>${i + 1}.</td><td>${t.namen.map((n) => n.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)).join(', ')}</td><td>${t.gerettet} raus</td><td><b>${t.punkte}</b></td></tr>`).join('')}</table><small>Gezählt wird nur, was lebend rausgebracht wurde.</small><button id="nochmal">Neue Runde</button>`;
     e.style.display = 'flex';
     this.el('nochmal').onclick = () => location.reload();
   }
