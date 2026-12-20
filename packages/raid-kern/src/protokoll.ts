@@ -35,7 +35,8 @@ export type AnServer =
 
 /** Spieler im Schnappschuss: id, x, y, z, blick, vx, vy, vz, zustand-bits, leben.
  *  Bits: 1 am Boden, 2 zielt, 4 heilt, 8 lädt nach, 16 tot; Waffe in der Hand = bits >> 8 (Art-Nr.) */
-export type SpielerZeile = [number, number, number, number, number, number, number, number, number, number];
+/*  20.12.: optionales 11. Feld = Seltenheit der Waffe in der Hand (fehlt bei 0 und bei alten Servern) */
+export type SpielerZeile = [number, number, number, number, number, number, number, number, number, number, ...number[]];
 /** Zombie im Schnappschuss: id, x, y, z, blick, tempo, zustand */
 /** id, x, y, z, blick, tempo, zustand, art (Index in ZOMBIE_ARTEN, 12.12.) */
 /** id, x, y, z, blick, tempo, zustand, art, merkmale (19.12., Bits: 1 brennt, 2 lauert, 4 rennt (Koloss-Ansturm), 8 benommen; fehlt = 0) */
