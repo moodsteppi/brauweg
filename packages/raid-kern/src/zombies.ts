@@ -70,6 +70,8 @@ export const LAEUFER = 1, RUDEL_WEITE = 40;
 export const LAUER_NAH = 5, AUSBRUCH = 1.6, AUSBRUCH_TEMPO = 1.8;
 /** Ausbruch: Möbelkästen bis HECHT_HOCH über den Füßen überspringt er (Theke ~1,1 m); Regale/Schränke halten ihn auf */
 export const HECHT_HOCH = 1.25;
+/** 20.12.: Umweg auch um hohe Möbel (Schalter für A/B: OHNE_UMWEG_REGAL) */
+export const UMWEG_REGAL = typeof process === 'undefined' || !process.env?.OHNE_UMWEG_REGAL;
 export const BLAEHER = 5, PLATZ_R = 5, PLATZ_Z = 170, PLATZ_S = 55;
 export const POLIZIST = 6;
 export const artVon = (z: { art?: number }) => ZOMBIE_ARTEN[z.art ?? 0] ?? ZOMBIE_ARTEN[0];
@@ -659,7 +661,8 @@ export class Horde {
       z.opfer = bester.id; z.zuletztGesehen = this.zeit; z.zielX = bester.x; z.zielY = bester.y; this.suchWege.delete(z.id);
       // 13.12.: nur gehört, Wand dazwischen (Trennwand, Hauswand) – nicht stur gegen die Wand laufen, sondern zum jüngsten Spurpunkt,
       // den er sehen kann (meist die Türlücke, durch die das Opfer gegangen ist); vorher klebten Zombies an Trennwänden
-      if (bd > 1.2 && this.welt.strahl(z.x, z.y, bester.x, bester.y, z.z + 1.2) < 1) {
+      // 20.12.: steht nur ein Möbel dazwischen (Regal, Schrank), direkt aufs Opfer zu – der Umweg (umwegPruefen) führt drumherum
+      if (bd > 1.2 && this.welt.strahl(z.x, z.y, bester.x, bester.y, z.z + 1.2) < 1 && !this.nurMoebel(z, bester.x, bester.y)) {
         let spur = false;
         for (let i = bester.spur.length - 1, n = 0; i >= 0 && n < 16; i--, n++) {
           const p = bester.spur[i];
@@ -681,7 +684,8 @@ export class Horde {
           if (this.welt.strahl(z.x, z.y, p.x, p.y, z.z + 1.2) >= 1) { z.zielX = p.x; z.zielY = p.y; spur = true; break; }
         }
         // 13.12.: keine Spur zu sehen (Opfer steht im Haus) – weiter Richtung Tür, statt am Umweg-Punkt stehen zu bleiben
-        if (!spur && this.welt.strahl(z.x, z.y, b.x, b.y, z.z + 1.2) < 1) this.tuerWeg(z, b);
+        // 20.12.: nur Möbel dazwischen (Opfer hinter dem Regal): dorthin, nicht zur Tür
+        if (!spur && this.welt.strahl(z.x, z.y, b.x, b.y, z.z + 1.2) < 1) { if (this.nurMoebel(z, b.x, b.y)) { z.zielX = b.x; z.zielY = b.y; } else this.tuerWeg(z, b); }
         z.zustand = Z.SUCHEN;
         return;
       }
@@ -721,12 +725,20 @@ export class Horde {
 
   /** 20.12. (Probe zombiekuebel.ts: hinter Bank/Kübel/Auto kamen nur 33 % der Zombies in 12 s ans Opfer – sie schoben ~2 m davor
    *  geradeaus dagegen): ist der Weg zum Ziel in Kniehöhe verstellt, in Brusthöhe aber frei, ein Zwischenpunkt seitlich daneben */
+  /** 20.12.: zwischen Zombie und Punkt (bis 12 m) stehen in Kniehöhe nur Möbel/Kästen, keine Wand oder Barrikade */
+  private nurMoebel(z: Zombie, x: number, y: number) {
+    return UMWEG_REGAL && Math.hypot(x - z.x, y - z.y) < 12 && this.welt.strahl(z.x, z.y, x, y, z.z + 0.45, -1, true) >= 1;
+  }
+
   private umwegPruefen(z: Zombie) {
     if (z.umweg) return;
     const dx = z.zielX - z.x, dy = z.zielY - z.y, d = Math.hypot(dx, dy);
     if (d < 1 || d > 25) return;
     const knie = z.z + 0.45, f = this.welt.strahl(z.x, z.y, z.zielX, z.zielY, knie);
-    if (f >= 1 || f * d > 8 || this.welt.strahl(z.x, z.y, z.zielX, z.zielY, z.z + 1.3) < 1) return;
+    // 20.12. (Probe regal.ts: hinter Regalen/Schränken 1,3–2,6 m kamen nur 30 % in 12 s an): auch wenn die Brust verstellt ist,
+    // solange nur Möbel dazwischen stehen (keine Wand/Barrikade)
+    if (f >= 1 || f * d > 8) return;
+    if (this.welt.strahl(z.x, z.y, z.zielX, z.zielY, z.z + 1.3) < 1 && (!UMWEG_REGAL || this.welt.strahl(z.x, z.y, z.zielX, z.zielY, knie, -1, true) < 1)) return;
     // Punkte erst hinter der Vorderkante, dann davor (seitlich entlang – bei tiefen Hindernissen wie Autos lagen die hinteren im Blech)
     const ux = dx / d, uy = dy / d, seite = this.zufall() < 0.5 ? 1 : -1;
     // Ganz freie Punkte sofort; sonst der Punkt, von dem aus der Kniestrahl am weitesten zum Ziel kommt (Reihen von Tischen/Autos:
