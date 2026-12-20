@@ -80,6 +80,8 @@ export interface Zombie {
   umweg?: { x: number; y: number; bis: number };
   /** 20.12.: wartet im Haus auf Beute (Hinterhalt) – sieht/hört erst ab LAUER_NAH; dann Ausbruch bis ausbruchBis */
   lauer?: boolean; ausbruchBis?: number;
+  /** sichtbarer Sprung über Möbel (m über dem Boden), nur in der Zeile */
+  hub?: number;
   zustand: number; leben: number;
   /** Index in ZOMBIE_ARTEN (fehlt = Schlurfer) */
   art?: number;
@@ -445,6 +447,8 @@ export class Horde {
         if (a > 0.01 && a < kp && Math.abs(b.z - z.z) < 1.5) this.welt.schieben(z, (ax / a) * (kp - a), (ay / a) * (kp - a), A.radius, z.z);
       }
       z.z = this.hoehe(z.x, z.y);
+      // 20.12.: beim Ausbruch über Möbel sichtbar hochspringen (nur fürs Bild: Zeile meldet z + hub)
+      if (hecht || z.hub) { const ziel = hecht ? Math.max(0, this.welt.moebelOben(z.x, z.y, A.radius + 0.15, z.z, HECHT_HOCH) - z.z) : 0; z.hub = (z.hub ?? 0) + (ziel - (z.hub ?? 0)) * Math.min(1, zdt * 14); if (z.hub < 0.02 && !ziel) z.hub = 0; }
 
       // Angriff
       if (z.opfer >= 0) {
@@ -770,7 +774,7 @@ export class Horde {
     for (const z of this.zombies) {
       if (Math.abs(z.x - x) > r || Math.abs(z.y - y) > r) continue;
       if (z.zustand === Z.TOT && this.zeit - z.totZeit > 15) continue;
-      aus.push([z.id, Math.round(z.x * 100) / 100, Math.round(z.y * 100) / 100, Math.round(z.z * 100) / 100, Math.round(z.blick * 100) / 100,
+      aus.push([z.id, Math.round(z.x * 100) / 100, Math.round(z.y * 100) / 100, Math.round((z.z + (z.hub ?? 0)) * 100) / 100, Math.round(z.blick * 100) / 100,
         Math.round(Math.hypot(z.vx, z.vy) * 10) / 10, z.zustand, z.art ?? 0, ...(this.merkmale(z) ? [this.merkmale(z)] : [])] as ZombieZeile);
     }
     return aus;
