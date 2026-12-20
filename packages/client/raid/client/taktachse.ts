@@ -28,7 +28,8 @@ export class TaktAchse {
     const tz = tick * (1000 / TAKT), off = ankunft - tz;
     this.versatz.push(off); if (this.versatz.length > 60) this.versatz.shift();
     let m = Infinity; for (const v of this.versatz) m = Math.min(m, v);
-    const sort = [...this.versatz].sort((x, y) => x - y), p95 = sort[Math.floor(sort.length * 0.95)] ?? m;
+    // Ausreißer über 250 ms (Lade-Hänger, Tab im Hintergrund) zählen nicht zur Streuung – sonst bleibt der Versatz nach dem Laden sekundenlang hoch
+    const sort = this.versatz.filter((v) => v - m <= 250).sort((x, y) => x - y), p95 = sort[Math.floor(sort.length * 0.95)] ?? m;
     this.schwank += ((p95 - m) - this.schwank) * (p95 - m > this.schwank ? 0.3 : 0.02); // schnell rauf, langsam runter
     this.basis = !isFinite(this.basis) ? m : off < this.basis ? off : this.basis + (m - this.basis) * 0.002;
     const zeit = tz + this.basis;
