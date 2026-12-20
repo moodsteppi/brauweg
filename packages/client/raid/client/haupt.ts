@@ -969,6 +969,7 @@ const warteEl = document.createElement('div'); warteEl.id = 'warte'; document.bo
 // 20.12.: Zombie-Ecken der Lobby sichtbar – rote Lichtsäule (40 m, von weitem zu sehen), Bodenring 6 m, Schild „Zombies“
 let warteMarken: THREE.Group | null = null;
 function warteMarkenZeigen(an: boolean) {
+  if (rundebild && (rundebild.zonen.length > 0) !== an) rundebild.zonen = an ? warteEcken(wege, START_STANDARD.x, START_STANDARD.y).map(([x, y]) => ({ x, y })) : [];
   if (!an) { if (warteMarken) warteMarken.visible = false; return; }
   if (!warteMarken) {
     warteMarken = new THREE.Group();
@@ -994,7 +995,7 @@ function warteZeigen(s: number) {
   warteMarkenZeigen(s > 0);
   if (s <= 0) { if (vorher > 0) warteEl.classList.remove('an'); return; }
   const allein = sitzung instanceof OfflineSitzung;
-  const text = `<b>Warte-Lobby</b> · Absprung in ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}<small>Waffen liegen am Markt, Zombies in zwei Ecken · kein Schaden an Spielern</small>` +
+  const text = `<b>Warte-Lobby</b> · Absprung in ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}<small>Waffen liegen hier rundum, Zombies an den roten Säulen · kein Schaden an Spielern</small>` +
     (allein ? `<button>${HANDY ? 'Jetzt abspringen' : 'J – jetzt abspringen'}</button>` : '');
   if (warteEl.dataset.t !== text) { warteEl.innerHTML = text; warteEl.dataset.t = text; const k = warteEl.querySelector('button'); if (k) k.onclick = () => abspringenJetzt(); }
   warteEl.classList.add('an');
