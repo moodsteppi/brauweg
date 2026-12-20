@@ -175,6 +175,17 @@ export const klang = {
     setTimeout(() => { const b = ausgang(nachAbstand(abstand, 20) * 0.55); if (b) { knall(b, 0.14, 500, 2.5); ton(b, 0.12, 140, 90, 'sine', 0.5); } }, 230);
   },
   /** 19.12.: Fund-Klang beim Öffnen nach Seltenheit – aufsteigender Dreiklang, je Stufe ein Ton mehr und heller; Legendär mit Glitzern */
+  /** 20.12.: Schutzweste angelegt – Klettverschluss (Rauschen kurz) + aufsteigender heller Ton (Schild lädt) */
+  schildAn() {
+    const a = ausgang(0.45); if (!a) return;
+    knall(a, 0.09, 3200, 1.5); setTimeout(() => { const b = ausgang(0.4); if (b) { ton(b, 0.35, 520, 1040, 'sine', 0.5); ton(b, 0.3, 780, 1560, 'triangle', 0.18); } }, 70);
+  },
+  /** 20.12.: Schild bricht (fällt auf 0) – Glas-Splittern: hohe kurze Töne abwärts + Rauschen */
+  schildBricht() {
+    const a = ausgang(0.5); if (!a) return;
+    knall(a, 0.16, 5200, 2.5);
+    for (let k = 0; k < 4; k++) ton(a, 0.12 + k * 0.03, 2600 - k * 380, 1500 - k * 260, 'triangle', 0.22);
+  },
   /** 20.12.: eigener Abschuss eines Spielers – trockener Schlag + zwei helle Töne aufwärts (Quinte), kurz und deutlich über dem Kampflärm */
   erledigt() {
     const a = ausgang(0.55); if (!a) return;
