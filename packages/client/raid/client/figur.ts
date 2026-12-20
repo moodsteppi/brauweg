@@ -195,6 +195,19 @@ export class Figur {
   /** 20.12.: Schutzweste am Körper – Hülle, die sich an den Rumpf des geladenen Skins anschmiegt (Querschnitte aus den Modellpunkten) */
   private westeG: THREE.Group | null = null;
   private westeAn = false;
+  /** 20.12.: zweite Fernwaffe schräg auf dem Rücken (Lauf nach oben, über die rechte Schulter) – Tiefe aus westeBauen */
+  private rueckenG = new THREE.Group(); private rueckenArt = 0; private rueckenStufe = 0; private rueckenTiefe = 0.3;
+  ruecken(nr: number, stufe = 0) {
+    if (nr === this.rueckenArt && stufe === this.rueckenStufe) return;
+    this.rueckenArt = nr; this.rueckenStufe = stufe;
+    const innen = this.rueckenG.children[0] as THREE.Group; innen.clear();
+    const art = ARTEN[nr];
+    if (!nr || !art || art === 'faust') return;
+    // Mitte der Waffe (Box) auf den Haltepunkt – sonst hing der lange Werfer vom Boden bis über den Kopf (runde27/ruecken)
+    const mitte = (w: THREE.Object3D) => { w.position.set(0, 0, 0); w.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(w); if (!b.isEmpty()) w.position.copy(b.getCenter(new THREE.Vector3()).negate()); };
+    const gb = waffeGebacken(art, 1.6); this.stufeFaerben(gb, stufe); mitte(gb); innen.add(gb);
+    void waffeTripo(art, 1.6).then((w) => { if (w && this.rueckenArt === nr && this.rueckenStufe === stufe) { this.stufeFaerben(w, stufe); mitte(w); innen.clear(); innen.add(w); } });
+  }
   weste(an: boolean) { if (an === this.westeAn) return; this.westeAn = an; if (this.westeG) this.westeG.visible = an; }
   private westeBauen(k: THREE.Object3D) {
     this.koerper.updateMatrixWorld(true);
@@ -210,6 +223,7 @@ export class Figur {
         if (Math.abs(v.z) < 0.1) seite[s] = Math.max(seite[s], Math.abs(v.x));
       }
     });
+    { const h = Math.max(...hinten.slice(2, 6)); if (h > 0.05) { this.rueckenTiefe = h + 0.05; this.rueckenG.position.z = -this.rueckenTiefe; } } // Rückenholster anliegen
     if (vorn.some((r) => r < 0.05)) return; // Skin ohne Rumpf in dieser Höhe – keine Weste
     const M = 32, pos: number[] = [], idx: number[] = [];
     const ring = (s: number, dazu: number) => { for (let j = 0; j <= M; j++) { const a = (j / M) * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a);
@@ -237,6 +251,8 @@ export class Figur {
   constructor(private skin = 'kuh') {
     this.wurzel.add(this.koerper);
     this.koerper.add(this.hand);
+    { const innen = new THREE.Group(); innen.rotation.x = -Math.PI / 2; innen.scale.setScalar(0.6);
+      this.rueckenG.add(innen); this.rueckenG.rotation.z = -0.62; this.rueckenG.position.set(0, 0.6, -this.rueckenTiefe); this.koerper.add(this.rueckenG); }
     const SN = 16;
     this.spurGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(SN * 2 * 3), 3));
     this.spurGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(SN * 2 * 4), 4));

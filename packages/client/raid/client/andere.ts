@@ -92,6 +92,7 @@ export class Andere {
       f.waffeNr = wnr;
       f.figur.waffe(wnr, zb[10] ?? 0); // 20.12.: Stufe aus dem 11. Feld
       f.figur.weste(!!(bits & (1 << 16)));
+      f.figur.ruecken((bits >> 17) & 255);
       f.figur.zielen((bits & 2) !== 0);
       f.figur.laedt = (bits & 8) !== 0; // BIT.LAEDT
       f.figur.liegt = (bits & 16) !== 0;
