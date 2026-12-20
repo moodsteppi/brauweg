@@ -76,9 +76,11 @@ export class Andere {
       const vx = l(5), vy = l(6), tempo = Math.hypot(vx, vy);
       const blick = tempo > 0.4 ? Math.atan2(vx, vy) : zb[4];
       const bits = zb[8];
-      if (f.waffeNr !== undefined && f.waffeNr !== bits >> 8) this.gezogen?.(bits >> 8, zb[1], zb[2]); // 20.12.: Zieh-Klang
-      f.waffeNr = bits >> 8;
-      f.figur.waffe(bits >> 8, zb[10] ?? 0); // 20.12.: Stufe aus dem 11. Feld
+      const wnr = (bits >> 8) & 255; // 20.12.: darüber liegt das Westen-Bit
+      if (f.waffeNr !== undefined && f.waffeNr !== wnr) this.gezogen?.(wnr, zb[1], zb[2]); // 20.12.: Zieh-Klang
+      f.waffeNr = wnr;
+      f.figur.waffe(wnr, zb[10] ?? 0); // 20.12.: Stufe aus dem 11. Feld
+      f.figur.weste(!!(bits & (1 << 16)));
       f.figur.zielen((bits & 2) !== 0);
       f.figur.laedt = (bits & 8) !== 0; // BIT.LAEDT
       f.figur.liegt = (bits & 16) !== 0;

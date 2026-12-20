@@ -192,6 +192,48 @@ export class Figur {
     if (this.fernK) this.fernK.visible = fern;
   }
 
+  /** 20.12.: Schutzweste am Körper – Hülle, die sich an den Rumpf des geladenen Skins anschmiegt (Querschnitte aus den Modellpunkten) */
+  private westeG: THREE.Group | null = null;
+  private westeAn = false;
+  weste(an: boolean) { if (an === this.westeAn) return; this.westeAn = an; if (this.westeG) this.westeG.visible = an; }
+  private westeBauen(k: THREE.Object3D) {
+    this.koerper.updateMatrixWorld(true);
+    const inv = this.koerper.matrixWorld.clone().invert(), v = new THREE.Vector3(), mw = new THREE.Matrix4();
+    const N = 8, y0 = 0.34, y1 = 0.76, vorn = new Array(N).fill(0), hinten = new Array(N).fill(0), seite = new Array(N).fill(0);
+    k.traverse((o) => {
+      const me = o as THREE.Mesh; if (!me.isMesh) return;
+      const p = me.geometry.attributes.position as THREE.BufferAttribute; mw.multiplyMatrices(inv, me.matrixWorld);
+      for (let i = 0; i < p.count; i += 2) {
+        v.fromBufferAttribute(p, i).applyMatrix4(mw);
+        const s = Math.round(((v.y - y0) / (y1 - y0)) * (N - 1)); if (s < 0 || s >= N) continue;
+        if (Math.abs(v.x) < 0.1) { if (v.z > 0) vorn[s] = Math.max(vorn[s], v.z); else hinten[s] = Math.max(hinten[s], -v.z); }
+        if (Math.abs(v.z) < 0.1) seite[s] = Math.max(seite[s], Math.abs(v.x));
+      }
+    });
+    if (vorn.some((r) => r < 0.05)) return; // Skin ohne Rumpf in dieser Höhe – keine Weste
+    const M = 32, pos: number[] = [], idx: number[] = [];
+    const ring = (s: number, dazu: number) => { for (let j = 0; j <= M; j++) { const a = (j / M) * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a);
+      const rx = Math.min(seite[s], Math.max(vorn[s], hinten[s]) * 1.05) + dazu, rz = (c > 0 ? vorn[s] : hinten[s]) + dazu;
+      // oberster Ring: vorn V-Ausschnitt (bis 0,1 m tiefer in der Mitte), sonst wirkte die Hülle wie ein Ringelpulli
+      const v = s === N - 1 ? 0.1 * Math.max(0, c) ** 6 : s === N - 2 ? 0.04 * Math.max(0, c) ** 6 : 0;
+      pos.push(sn * rx, y0 + (s / (N - 1)) * (y1 - y0) - v, c * rz); } };
+    for (let s = 0; s < N; s++) ring(s, 0.022);
+    for (let s = 0; s < N - 1; s++) for (let j = 0; j < M; j++) { const a = s * (M + 1) + j, b = a + M + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+    const g = new THREE.Group();
+    const huelle = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0x2b3f66, roughness: 0.8, side: THREE.DoubleSide })); huelle.castShadow = true;
+    // Reflexstreifen: zwei schmale Bänder etwas außerhalb der Hülle
+    const band = (s: number) => { const bp: number[] = [], bi: number[] = []; const h = 0.018;
+      for (let j = 0; j <= M; j++) { const a = (j / M) * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a);
+        const rx = Math.min(seite[s], Math.max(vorn[s], hinten[s]) * 1.05) + 0.028, rz = (c > 0 ? vorn[s] : hinten[s]) + 0.028, y = y0 + (s / (N - 1)) * (y1 - y0);
+        bp.push(sn * rx, y - h, c * rz, sn * rx, y + h, c * rz); }
+      for (let j = 0; j < M; j++) bi.push(j * 2, j * 2 + 2, j * 2 + 1, j * 2 + 1, j * 2 + 2, j * 2 + 3);
+      const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute(bp, 3)); bg.setIndex(bi); bg.computeVertexNormals();
+      return new THREE.Mesh(bg, new THREE.MeshStandardMaterial({ color: 0xdfe4ea, roughness: 0.3, metalness: 0.2, side: THREE.DoubleSide })); };
+    g.add(huelle, band(1), band(4));
+    g.visible = this.westeAn; this.westeG = g; this.koerper.add(g);
+  }
+
   constructor(private skin = 'kuh') {
     this.wurzel.add(this.koerper);
     this.koerper.add(this.hand);
@@ -234,7 +276,7 @@ export class Figur {
         tiefe.onBeforeCompile = heben;
         me.customDepthMaterial = tiefe;
       });
-      this.koerper.add(k); this.armMat.color.copy(m.userData.armFarbe); this.geladen = true;
+      this.koerper.add(k); this.armMat.color.copy(m.userData.armFarbe); this.geladen = true; this.westeBauen(k);
       this.nahK = k; if (this.fernMat) { this.fernMat(); this.fernMat = null; } this.sichtbarkeit();
     });
   }

@@ -34,7 +34,7 @@ export type AnServer =
   | { t: 'probe'; x: number; y: number };
 
 /** Spieler im Schnappschuss: id, x, y, z, blick, vx, vy, vz, zustand-bits, leben.
- *  Bits: 1 am Boden, 2 zielt, 4 heilt, 8 lädt nach, 16 tot; Waffe in der Hand = bits >> 8 (Art-Nr.) */
+ *  Bits: 1 am Boden, 2 zielt, 4 heilt, 8 lädt nach, 16 tot; Waffe in der Hand = (bits >> 8) & 255 (Art-Nr.); 1<<16 trägt Schutzweste (20.12.) */
 /*  20.12.: optionales 11. Feld = Seltenheit der Waffe in der Hand (fehlt bei 0 und bei alten Servern) */
 export type SpielerZeile = [number, number, number, number, number, number, number, number, number, number, ...number[]];
 /** Zombie im Schnappschuss: id, x, y, z, blick, tempo, zustand */
@@ -58,4 +58,4 @@ export interface RundeInfo { tempo: number; kern: number; ausgaenge: Ausgang[]; 
   /** 20.12. Nacht: Abwürfe, die gerade fallen (für Spieler, die später dazukommen): x, y, z, Falldauer, schon vergangen, Drehung */
   abwuerfe?: [number, number, number, number, number, number][] }
 
-export const BIT = { BODEN: 1, ZIELT: 2, HEILT: 4, LAEDT: 8, TOT: 16, RAUS: 32, FALL: 64, GLEIT: 128 } as const;
+export const BIT = { BODEN: 1, ZIELT: 2, HEILT: 4, LAEDT: 8, TOT: 16, RAUS: 32, FALL: 64, GLEIT: 128, WESTE: 1 << 16 } as const;
