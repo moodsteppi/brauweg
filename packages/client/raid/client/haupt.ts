@@ -48,6 +48,7 @@ import { rucksackBauen } from './rucksack.ts';
 
 const params = new URLSearchParams(location.search);
 const HANDY = params.has('handy') || (matchMedia('(pointer: coarse)').matches && !params.has('pc'));
+const SCHATTEN_VOLL = new URLSearchParams(location.search).has('schattenvoll');
 const stufe = HANDY ? { radius: 450, fein: 180, schatten: 1024, pixel: Math.min(devicePixelRatio, 1.5) } : { radius: 900, fein: 320, schatten: 4096, pixel: Math.min(devicePixelRatio, 2) };
 
 const hud = document.getElementById('hud')!;
@@ -1319,7 +1320,10 @@ function bild(dt: number) {
   KISTEN_HELL.value = 0.06 + 0.39 * (1 - stadt.nacht.value);
   // 13.12.: Handy nachts Schattenkarte nur jedes zweite Bild – Mondschatten (Licht 0,22) sieht man kaum, der Schattenpass kostete
   // am Markt nachts 0,64 Mio. Dreiecke je Bild. Karte und Schattenmatrix entstehen gemeinsam, bleiben also zueinander passend.
-  if (HANDY && stadt.nacht.value > 0.75) { renderer.shadowMap.autoUpdate = false; if ((schattenTakt = (schattenTakt + 1) % 2) === 0) renderer.shadowMap.needsUpdate = true; }
+  // 20.12. (Robin: „FPS anfangs 10“; Lobby: 328 Draw Calls mit Schatten, 161 ohne): Handy auch tagsüber nur jedes zweite Bild, nachts
+  // jedes dritte; PC jedes zweite, solange die dynamische Auflösung schon heruntergeregelt hat. Schatten hinken so höchstens ein Bild.
+  const schattenAlle = SCHATTEN_VOLL ? 1 : HANDY ? (stadt.nacht.value > 0.75 ? 3 : 2) : pixelDyn.wert < stufe.pixel - 0.01 ? 2 : 1;
+  if (schattenAlle > 1) { renderer.shadowMap.autoUpdate = false; if ((schattenTakt = (schattenTakt + 1) % schattenAlle) === 0) renderer.shadowMap.needsUpdate = true; }
   else renderer.shadowMap.autoUpdate = true;
   stimmung.nacht = stadt.nacht.value; stimmung.nebel = 0.65; stimmung.aktualisieren(dt, kamera);
   explosionen.helligkeit = 1 - 0.78 * stadt.nacht.value;
