@@ -100,6 +100,9 @@ const HEILEN = { verband: { dauer: 2.2, plus: 35 }, medkit: { dauer: 4, plus: 80
 
 export interface Inventar {
   nah: Art; fern: Art | null; hand: 0 | 1; magazin: number;
+  /** 20.12. (BR-Gefühl, Werfer ersetzte das Sturmgewehr): zweite Fernwaffe im Rucksack – `fern` bleibt immer die aktive,
+   *  `tauschen` wechselt beide; fernPlatz = Hotbar-Platz der aktiven (2 oder 3), damit die Waffen in der Leiste stehen bleiben */
+  zweit?: { art: Art; stufe: number; magazin: number } | null; fernPlatz?: 2 | 3;
   /** Seltenheit der Waffen (19.12., 0 = gewöhnlich … 4 = legendär) */
   nahStufe: number; fernStufe: number;
   muni: Record<'muni_p' | 'muni_s' | 'muni_g' | 'muni_r', number>;
@@ -132,16 +135,27 @@ export function neuesInventar(): Inventar {
 }
 
 /** Was der Besitzer von seinem Inventar sieht */
-export interface InventarSicht { schild?: number; granaten?: number; molotows?: number; nah: Art; fern: Art | null; nahStufe?: number; fernStufe?: number; hand: number; magazin: number; reserve: number; verband: number; medkit: number; bretter: number; platz: number; rucksack: Art[]; wert: number; laden: number; heilen: number; heilArt?: 'verband' | 'medkit' | null; marken: number; lager?: Art[] }
+export interface InventarSicht { zweit?: Art | null; zweitStufe?: number; zweitMagazin?: number; zweitReserve?: number; fernPlatz?: number; schild?: number; granaten?: number; molotows?: number; nah: Art; fern: Art | null; nahStufe?: number; fernStufe?: number; hand: number; magazin: number; reserve: number; verband: number; medkit: number; bretter: number; platz: number; rucksack: Art[]; wert: number; laden: number; heilen: number; heilArt?: 'verband' | 'medkit' | null; marken: number; lager?: Art[] }
 export function sicht(i: Inventar): InventarSicht {
   const w = i.fern ? DINGE[i.fern].waffe! : null;
-  return { schild: Math.ceil(i.schild ?? 0), granaten: i.granaten ?? 0, molotows: i.molotows ?? 0, nah: i.nah, fern: i.fern, nahStufe: i.nahStufe, fernStufe: i.fernStufe, hand: i.hand, magazin: i.magazin, reserve: w?.muni ? i.muni[w.muni as 'muni_p'] : 0, verband: i.verband, medkit: i.medkit, bretter: i.bretter, platz: i.platz,
+  const z = i.zweit, zw = z ? DINGE[z.art].waffe! : null;
+  return { zweit: z?.art ?? null, zweitStufe: z?.stufe ?? 0, zweitMagazin: z?.magazin ?? 0, zweitReserve: zw?.muni ? i.muni[zw.muni as 'muni_p'] : 0, fernPlatz: i.fernPlatz ?? 2,
+    schild: Math.ceil(i.schild ?? 0), granaten: i.granaten ?? 0, molotows: i.molotows ?? 0, nah: i.nah, fern: i.fern, nahStufe: i.nahStufe, fernStufe: i.fernStufe, hand: i.hand, magazin: i.magazin, reserve: w?.muni ? i.muni[w.muni as 'muni_p'] : 0, verband: i.verband, medkit: i.medkit, bretter: i.bretter, platz: i.platz,
     rucksack: [...i.rucksack], wert: rucksackWert(i), laden: Math.round(i.laden * 10) / 10, heilen: Math.round(i.heilen * 10) / 10, heilArt: i.heilArt, marken: i.marken.length };
 }
 /** Neu gefundene Waffe: Stufe würfeln, falls noch keine (bonus: siehe stufeWuerfeln) */
 export function stufeGeben(d: Ding, zufall: () => number, bonus = 0) { if (d.stufe === undefined && (DINGE[d.art].typ === 'nah' || DINGE[d.art].typ === 'fern') && d.art !== 'faust') d.stufe = stufeWuerfeln(zufall, bonus); }
 export const rucksackWert = (i: Inventar) => i.rucksack.reduce((s, a) => s + DINGE[a].wert, 0);
 
+/** 20.12.: aktive und zweite Fernwaffe tauschen (mit Magazin und Stufe); danach ist die Fernwaffe in der Hand */
+export function tauschen(i: Inventar): boolean {
+  if (!i.fern || !i.zweit) return false;
+  const z = i.zweit;
+  i.zweit = { art: i.fern, stufe: i.fernStufe, magazin: i.magazin };
+  i.fern = z.art; i.fernStufe = z.stufe; i.magazin = z.magazin; i.fernPlatz = (i.fernPlatz ?? 2) === 2 ? 3 : 2;
+  i.hand = 1; i.laden = 0; i.version++;
+  return true;
+}
 export function aktiveWaffe(i: Inventar): Art { return i.hand === 1 && i.fern ? i.fern : i.nah; }
 /** Werte der Waffe in der Hand bzw. der Fernwaffe, mit ihrer Seltenheit */
 export function waffeInHand(i: Inventar): Waffe { const a = aktiveWaffe(i); return mitStufe(DINGE[a].waffe!, a === i.fern && i.hand === 1 ? i.fernStufe : a === i.nah ? i.nahStufe : 0); }
@@ -163,7 +177,9 @@ export function aufheben(i: Inventar, d: Ding): { rest: Ding | null; abgelegt: D
   let rest: Ding | null = null;
   if (info.typ === 'nah') { if (i.nah !== 'faust') neben(i.nah, 1, i.nahStufe); i.nah = d.art; i.nahStufe = d.stufe ?? 0; i.hand = 0; }
   else if (info.typ === 'fern') {
-    if (i.fern) { neben(i.fern, 1, i.fernStufe); const m = DINGE[i.fern].waffe!.muni as 'muni_p'; if (i.magazin) neben(m, i.magazin); }
+    // 20.12.: zweiter Platz frei → die bisherige wandert dorthin (bleibt in ihrem Hotbar-Platz), die neue kommt in den anderen
+    if (i.fern && !i.zweit) { i.zweit = { art: i.fern, stufe: i.fernStufe, magazin: i.magazin }; i.fernPlatz = (i.fernPlatz ?? 2) === 2 ? 3 : 2; }
+    else if (i.fern) { neben(i.fern, 1, i.fernStufe); const m = DINGE[i.fern].waffe!.muni as 'muni_p'; if (i.magazin) neben(m, i.magazin); }
     const mag = mitStufe(info.waffe!, d.stufe ?? 0).magazin;
     i.fern = d.art; i.fernStufe = d.stufe ?? 0; i.hand = 1; i.magazin = d.n > 1 ? Math.min(d.n, mag) : Math.ceil(mag / 2); i.laden = 0;
   } else if (info.typ === 'muni') i.muni[d.art as 'muni_p'] += d.n;
@@ -212,6 +228,7 @@ export function fallenLassen(i: Inventar, x: number, y: number, z: number, name:
   };
   if (i.nah !== 'faust') leg(i.nah, 1, undefined, i.nahStufe);
   if (i.fern) leg(i.fern, i.magazin + 1, undefined, i.fernStufe);
+  if (i.zweit) leg(i.zweit.art, i.zweit.magazin + 1, undefined, i.zweit.stufe);
   for (const m of ['muni_p', 'muni_s', 'muni_g', 'muni_r'] as const) if (i.muni[m]) leg(m, i.muni[m]);
   if (i.verband) leg('verband', i.verband);
   if (i.medkit) leg('medkit', i.medkit);
