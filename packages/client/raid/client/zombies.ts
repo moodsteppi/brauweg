@@ -704,6 +704,24 @@ export class Zombies {
 
   /** 20.12.: Server-Takt, in dem die Zombies gerade gezeigt werden */
   sichtTick = 0;
+  /** 20.12. (`notizen/zombieuebersetzen.cjs`: eine Art, die zum ersten Mal nah auftauchte, übersetzte 0–3 Programme, alle Arten zusammen 11 –
+   *  mitten im Spiel, meist im Kampf): beim Einlaufen hinter dem Ladebildschirm je Art einen Zombie vor die Kamera stellen. Danach aus der
+   *  Gruppe, aber nicht entsorgen (sonst gibt three die Programme wieder frei). false, solange das Modell noch nicht geladen ist. */
+  private warm: Untoter[] = [];
+  vorwaermen(kamera: THREE.Camera): boolean {
+    if (!this.vorlage) return false;
+    if (this.warm.length) return true;
+    const n = ZOMBIE_ARTEN.length;
+    for (let art = 0; art < n; art++) {
+      const u = this.neu(art, 900000 + art);
+      u.obj.position.copy(new THREE.Vector3((art - n / 2) * 1.2, -1.6, -7).applyQuaternion(kamera.quaternion).add(kamera.position));
+      this.spielen(u, 'gehen'); u.mixer?.update(0.016);
+      this.gruppe.add(u.obj); this.warm.push(u);
+    }
+    return true;
+  }
+  vorwaermenEnde() { for (const u of this.warm) this.gruppe.remove(u.obj); }
+
   stand(s: Stand) {
     this.verlauf.push(s);
     if (this.verlauf.length > 30) this.verlauf.shift();

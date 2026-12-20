@@ -1302,7 +1302,7 @@ function skinsVorwaermen() {
 }
 let skinsWarmGruppe: THREE.Group | null = null, skinsWarmBilder = 0;
 /** alle Vorwärm-Figuren geladen und mindestens 3 Bilder gezeichnet (höchstens bis 8 s Einlauf, dann geht es trotzdem los) */
-function skinsWarmFertig() { if (!skinsWarmGruppe) return true; if (skinsWarmFiguren.every((f) => f.geladen)) skinsWarmBilder++; return skinsWarmBilder >= 3; }
+function skinsWarmFertig() { if (!skinsWarmGruppe) return true; if (skinsWarmFiguren.every((f) => f.geladen) && zombies.vorwaermen(kamera)) skinsWarmBilder++; return skinsWarmBilder >= 3; }
 function ladenPruefen(dt: number) {
   ladeZeit += dt;
   // erster Durchlauf: Szene steht (alle Lichter da) → Fassaden-Programme parallel übersetzen
@@ -1327,7 +1327,7 @@ function ladenPruefen(dt: number) {
   }
   if (bereit) {
     ladeFertig = true;
-    if (skinsWarmGruppe) { szene.remove(skinsWarmGruppe); skinsWarmGruppe = null; }
+    if (skinsWarmGruppe) { szene.remove(skinsWarmGruppe); skinsWarmGruppe = null; zombies.vorwaermenEnde(); }
     // 20.12.: offline lief der Lobby-Countdown schon hinter dem Ladebildschirm (28 s Laden → nur noch 16 s Lobby) – ab hier neu
     if (sitzung instanceof OfflineSitzung && sitzung.raum.warte > 0) sitzung.raum.warte = OFFLINE_LOBBY;
     if (sitzung instanceof OnlineSitzung) sitzung.geladen(); ladeSchritt(1, 'Los!'); stadt.wahrzeichenFreigeben();
