@@ -217,6 +217,7 @@ if (sitzung instanceof OfflineSitzung) Object.assign(ich, sitzung.raum.teilnehme
 const figur = new Figur(skin);
 szene.add(figur.wurzel);
 const andere = new Andere(() => sitzung.ichId, () => sitzung.team);
+andere.gezogen = (nr, x, y) => { const d = Math.hypot(x - ich.x, y - ich.y); if (d < 15) klang.ziehen(ARTEN[nr] ?? 'faust', d, pan(x, y)); }; // 20.12.
 szene.add(andere.gruppe);
 const autos = new Autos(HANDY, stadt.nacht);
 szene.add(autos.gruppe);

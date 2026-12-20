@@ -516,7 +516,7 @@ export class Zombies {
   private ikQ = new THREE.Quaternion(); private ikQ2 = new THREE.Quaternion(); private ikAlt = [new THREE.Quaternion(), new THREE.Quaternion()];
   private megafonAnMund(u: Untoter, blick: number) {
     const a = this.uhr - u.schreiT!;
-    if (a > 1.6) { u.schreiT = undefined; return; }
+    if (a > 1.6 || u.jetzt === 'schlagen') { u.schreiT = undefined; return; } // beim Schlag sofort aus, sonst hält er das Megafon statt zuzuschlagen
     const w = Math.min(1, a / 0.25, (1.6 - a) / 0.4);
     const [ober, unter, hand, kopf, hals] = u.armKette!;
     u.obj.updateMatrixWorld(true);
