@@ -36,7 +36,9 @@ export const ZOMBIE_ARTEN: readonly ZombieArt[] = [
   // Axtmann: langsamer, holt weit aus, trifft hart und von weiter weg
   { name: 'axt', anteil: 0.13, leben: 95, tempo: 0.9, schaden: 22, weite: 1.65, pause: 1.7, ausholen: 0.85, groesse: 1.04, radius: 0.38, stossFest: 0.3, stoss: 0.4 },
   // Koloss: selten, ~2,5 m, steckt sehr viel ein, kaum Rückstoß, sein Schlag wirft die Figur zurück
-  { name: 'koloss', anteil: 0.045, leben: 450, tempo: 0.78, schaden: 30, weite: 1.85, pause: 2.0, ausholen: 1.0, groesse: 1.4, radius: 0.55, stossFest: 0.85, stoss: 1.6 },
+  // 20.12.: Stahlplatten auch im Spiel – Körpertreffer 60 % (Funken/Blechklang wie beim Polizisten), Kopf voll; dafür Leben 450 → 420.
+  // Pistole Körper 23 statt 15 Treffer, Kopf 7; Bots zielen auf Gepanzerte zu 75 % auf den Kopf (8 statt 12 Treffer)
+  { name: 'koloss', anteil: 0.045, leben: 420, tempo: 0.78, schaden: 30, weite: 1.85, pause: 2.0, ausholen: 1.0, groesse: 1.4, radius: 0.55, stossFest: 0.85, stoss: 1.6, panzer: 0.6 },
   // Schreier (13.12.): schwach, schreit einmal, wenn er jemanden entdeckt – Zombies im Umkreis von SCHREI_WEITE kommen nachsehen
   { name: 'schreier', anteil: 0.04, leben: 45, tempo: 0.95, schaden: 8, weite: ANGRIFF_WEITE, pause: ANGRIFF_PAUSE, ausholen: AUSHOLEN, groesse: 0.98, radius: RADIUS, stossFest: 0, stoss: 0 },
   // Bläher (13.12.): aufgedunsen und langsam, platzt beim Tod – Schaden im Umkreis PLATZ_R für Zombies und Spieler (auch Kette)

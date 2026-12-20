@@ -229,3 +229,22 @@ Jetzt in allen Zuständen höchstens 0,3 m Abweichung. Wer dieselben Clips ander
 - **Jetzt:** Ein Umweg in Kniehöhe (`botRunde`) und, wenn er doch hängt, das Umsetzen nach dem zweiten Hänger am selben Ziel.
 - **Letzter Abwurf:** Zwei von drei Bots holen den letzten Abwurf (Nacht 2), bevor sie zum Ausgang gehen.
 
+## Nachtrag 20.12. (03:25): Klang und Nachladen im gemeinsamen Raid-Client
+
+Der BR-Client (`raid/br/haupt.ts`) nutzt `../client/klang.ts`, `figur.ts`, `effekte.ts` und `stimmung.ts` mit. Seit #898/#899 gilt:
+
+- **Nachladen:** `klang.nachladen(art, dauer, fehlend)` spielt je Waffe ein eigenes Geräusch über die Ladedauer. Ohne Angaben (so ruft BR es heute auf, Zeile ~330) kommt immer das Pistolen-Geräusch über 1,5 s, vorher waren es zwei Klicks. Für BR reicht eine Zeile statt `klang.nachladen()`:
+  ```ts
+  const fehlt = (DINGE[art].waffe?.magazin ?? 6) - i.magazin; klang.nachladen(art, t, fehlt); figur.ladeStart(art, t, fehlt);
+  ```
+  Dazu für das fallende Magazin (Pistole/MP/Sturm) nach ~0,2 s `effekte.magazinFaellt(figur.handLage(new THREE.Vector3()).setY(…-0,12), ich.z, art)`, Beispiel in `raid/client/haupt.ts`.
+- **Abbruch:** `klang.nachladenAus()` beim Waffenwechsel mitten im Laden.
+- **Molotow:** `klang.molotow(abstand, pan)` (Glas plus Wusch) statt `bumm`.
+- **Feuer:** `stimmung.naechstesFeuer(x, z)` plus `klang.knistern(d, pan, groesse)` – im Raid alle 0,12–0,40 s für das nächste Feuer bis 14 m.
+- **Schrei:** `effekte.schreiWelle(x, y, boden, weite)` zeigt die Ringwelle (BR hat keine Zombies, nur zur Info).
+- **Zombie-Looks** (Koloss-Panzer, Bläher-Beulen, Läufer-Shirt, Schreier-Megafon) stecken in `raid/client/zombies.ts`. Diese Datei nutzt BR nicht.
+- **Waffe ziehen** (#906): `figur.ts` bewegt die Waffe beim Wechsel von unten hoch, das passiert im BR automatisch mit. Den Klang ruft der Raid in `haupt.ts` beim Wechsel der gehaltenen Art auf: `klang.ziehen(art)`. Der BR-Client braucht die gleiche Zeile.
+- **Koloss gepanzert** (`gemeinsam/zombies.ts`, 20.12.):
+  - Werte: `panzer: 0.6`, Leben 420. Körpertreffer machen 60 % Schaden mit Metallfunken und Blechklang wie beim Polizisten, Kopftreffer vollen.
+  - Bots zielen beim Koloss nicht bevorzugt auf den Kopf (`raum.ts`, Zielwahl).
+  - Falls der royale-kern eigene Zombiewerte hat: dort mitziehen.
