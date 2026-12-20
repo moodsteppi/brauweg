@@ -9,7 +9,8 @@ export interface MenueArgs {
   ruhig: (an: boolean) => void;
   empfindlichkeit: (faktor: number) => void;
   ao: (an: boolean) => void;
-  aoAn: boolean;
+  /** 20.12.: Getter – die Verdeckung kann sich selbst abschalten (unter 40 FPS) */
+  aoAn: () => boolean;
   online: boolean;
   verlassen: () => void;
   /** Ladebildschirm noch da? Dann kein Menü */
@@ -67,7 +68,7 @@ export function menueBauen(a: MenueArgs) {
   const laut = q<HTMLInputElement>('laut'), maus = q<HTMLInputElement>('maus'), ao = q<HTMLInputElement>('ao');
   laut.value = String(Math.round(zahl('raid-laut', 1) * 100));
   maus.value = String(Math.round(zahl('raid-maus', 1) * 100));
-  ao.checked = a.aoAn;
+  ao.checked = a.aoAn();
   klangLautstaerke(zahl('raid-laut', 1));
   a.empfindlichkeit(zahl('raid-maus', 1));
   laut.oninput = () => { const v = +laut.value / 100; localStorage.setItem('raid-laut', String(v)); klangLautstaerke(v); };
@@ -77,7 +78,7 @@ export function menueBauen(a: MenueArgs) {
   let offen = false, eigenesSchliessen = false;
   function oeffnen() {
     if (offen || a.laedt()) return;
-    offen = true; m.classList.add('offen'); a.ruhig(true);
+    offen = true; m.classList.add('offen'); a.ruhig(true); ao.checked = a.aoAn();
     if (document.pointerLockElement) document.exitPointerLock();
   }
   function schliessen() {

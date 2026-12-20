@@ -89,7 +89,8 @@ const granaten = new Granaten((x, y) => weltHoehe(x, y), (x0, y0, x1, y1, z) => 
 // 12.12.: bei Robin (League parallel) blieb die Stadt mit AO ungeladen, ein Testbrowser stürzte mit AO ab – deshalb
 // merkt sich das Spiel „ohne AO“, sobald das Laden einmal hängt, und startet dann ohne
 const AO_AUS = params.has('ohneao') || localStorage.getItem('raid-ohneao') === '1';
-let verdeckung = !HANDY && !AO_AUS ? new Verdeckung(renderer, szene, kamera) : null;
+// 20.12.: Onboard-Grafik ohne (zweiter Szenendurchlauf + volles 4×-MSAA-Zwischenbild); im Menü wieder einschaltbar
+let verdeckung = !HANDY && !AO_AUS && !ONBOARD ? new Verdeckung(renderer, szene, kamera) : null;
 // 12.12. spät (Robin + Tom: „freezed immer mal wieder“, im Flug 7–9 s Standbild): compileAsync übersetzte für die Bildausgabe (sRGB,
 // Tonabbildung), gezeichnet wird mit Verdeckung aber ins lineare Zwischenbild – andere Programmschlüssel, also beim ersten echten Bild
 // alles noch einmal synchron (30 Programme). Daher jedes Vorab-Übersetzen mit dem Zwischenbild als Ziel.
@@ -783,8 +784,9 @@ menueBauen({
   flaeche: renderer.domElement,
   ruhig: (an) => eingabe.ruhigStellen(an),
   empfindlichkeit: (f) => { eingabe.empfindlichkeit = 0.0024 * f; },
-  aoAn: !!verdeckung,
+  aoAn: () => !!verdeckung,
   ao: (an) => {
+    aoVonHand = true; // 20.12.: von Hand gewählt – nicht mehr selbst abschalten
     if (!an) verdeckung = null;
     else if (!verdeckung && !HANDY) { verdeckung = new Verdeckung(renderer, szene, kamera); verdeckung.groesse(innerWidth, innerHeight); }
   },
@@ -1258,6 +1260,7 @@ let trefferStopp = 0;
 // mindestens 1,5 s Schleife (Kacheln am echten Startort angestoßen); spätestens nach 45 s trotzdem weg. ?aufnahme: sofort.
 let ladeFertig = false, ladeZeit = 0, ladeRuhig = 0;
 let shaderFertig = false, shaderGestartet = false;
+let aoVonHand = false;
 const einlauf = { zeit: 0, folge: 0 };
 function ladenPruefen(dt: number) {
   ladeZeit += dt;
@@ -1311,20 +1314,25 @@ function leereAusblenden(dt: number) {
 /** 20.12. (Robin: „anfangs 10 FPS, online in der App schlimmer“): dynamische Auflösung – alle 1,5 s FPS messen; unter 24 den
  *  Pixelfaktor in 0,15-Schritten senken (Handy bis 0,7, PC bis 0,75), über 42 in 0,1-Schritten zurück bis stufe.pixel.
  *  Am Handy zählt meist die Grafikkarte (Füllrate); ?aufnahme und ?pixelfest bleiben fest (Bilder vergleichbar). */
-const pixelDyn = { an: !params.has('aufnahme') && !params.has('pixelfest'), wert: stufe.pixel, zeit: 0, bilder: 0, zaeh: 0, min: HANDY ? 0.7 : 0.75 };
+const pixelDyn = { an: !params.has('aufnahme') && !params.has('pixelfest'), wert: stufe.pixel, zeit: 0, bilder: 0, zaeh: 0, nach: 0, min: HANDY ? 0.7 : 0.75 };
 function pixelRegeln(dt: number) {
   if (!pixelDyn.an) return;
   pixelDyn.zeit += dt; pixelDyn.bilder++;
   if (pixelDyn.zeit < 1.5) return;
-  const fps = pixelDyn.bilder / pixelDyn.zeit; pixelDyn.zeit = 0; pixelDyn.bilder = 0;
+  const fps = pixelDyn.bilder / pixelDyn.zeit; pixelDyn.nach += ladeFertig ? pixelDyn.zeit : 0; pixelDyn.zeit = 0; pixelDyn.bilder = 0;
   let neu = pixelDyn.wert;
+  // 20.12.: PC unter 40 FPS: als Erstes die Umgebungsverdeckung weg (teuerster Effekt: ganze Szene ein zweites Mal) – erst 3 s nach
+  // dem Laden (beim Laden ist es immer langsam), bleibt aus; im Menü wieder einschaltbar
+  if (!HANDY && fps < 40 && verdeckung && !aoVonHand && pixelDyn.nach > 3) { verdeckung = null; console.log(`[grafik] Umgebungsverdeckung aus (${fps.toFixed(0)} FPS)`); return; }
   // 20.12.: PC (Laptop im PC-Client) schon auf kleinster Auflösung und weiter unter 24 FPS – zweimal hintereinander gemessen:
   // Schattenkarte 4096 → 2048 (einmalig; kostet 4× weniger Füllrate im Schattenpass, Ränder etwas weicher)
-  if (!HANDY && fps < 24 && pixelDyn.wert <= pixelDyn.min + 0.01) {
+  // PC zielt höher als das Handy (Shooter: Robin hatte 25–30 FPS): unter 36 runter, über 58 wieder hoch; Handy 24/42
+  const unten = HANDY ? 24 : 36, oben = HANDY ? 42 : 58;
+  if (!HANDY && fps < unten && pixelDyn.wert <= pixelDyn.min + 0.01) {
     if (++pixelDyn.zaeh >= 2 && sonne.shadow.mapSize.x > 2048) { sonne.shadow.mapSize.set(2048, 2048); sonne.shadow.map?.dispose(); sonne.shadow.map = null; pixelDyn.zaeh = 0; }
   } else pixelDyn.zaeh = 0;
-  if (fps < 24) neu = Math.max(pixelDyn.min, pixelDyn.wert - 0.15);
-  else if (fps > 42) neu = Math.min(stufe.pixel, pixelDyn.wert + 0.1);
+  if (fps < unten) neu = Math.max(pixelDyn.min, pixelDyn.wert - 0.15);
+  else if (fps > oben) neu = Math.min(stufe.pixel, pixelDyn.wert + 0.1);
   if (Math.abs(neu - pixelDyn.wert) < 0.01) return;
   pixelDyn.wert = neu; renderer.setPixelRatio(neu); renderer.setSize(innerWidth, innerHeight); verdeckung?.groesse(innerWidth, innerHeight);
 }
