@@ -269,3 +269,6 @@ Der BR-Client (`raid/br/haupt.ts`) nutzt `../client/klang.ts`, `figur.ts`, `effe
 - **Spielernamen säubern** (20.12., Raid-Kern `beitreten`): Bisher wurde nur auf 20 Zeichen gekürzt, im Raid landeten Namen in der Endtabelle per `innerHTML`. Ein Name `<svg onload=alert()>` (20 Zeichen) hätte bei allen Skript ausgeführt.
   - Im BR-Client fand ich keine Namen in `innerHTML`.
   - Der royale-kern `beitreten` säubert aber auch nicht. Wer dort das Abschuss-Feld übernimmt, sollte dieselbe Zeile übernehmen: `name = String(name).replace(/[<>&"'\`]/g, '').trim().slice(0, 20) || 'Bro'`.
+- **Schutzweste = Schild** (20.12., `gemeinsam/kampf.ts` `weste`, `SCHILD_MAX`/`WESTE_SCHILD`, `schildAbfangen`, Typ `schild`; `raum.ts` an allen Schadensstellen außer Seuche/Sturz; Client `#schild` + `dinge.ts` Modell `weste`): Das ist der Schild aus dem Battle Royale.
+  - Für den BR im royale-kern dieselben drei Teile übernehmen: Art hinten anhängen, `aufheben`-Zweig, `schildAbfangen` vor jedem `leben -=`.
+  - Im BR passt zusätzlich ein Schild-Trank (klein 25 bis 50, groß 50 bis 100) statt der Weste.

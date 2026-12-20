@@ -10,7 +10,7 @@ import { ARTEN, DINGE, type Art, type DingZeile } from '../../../raid-kern/src/k
 import { STUFEN } from '../../../raid-kern/src/seltenheit.ts';
 import { istKiste } from './kisten.ts';
 
-const RING_FARBE: Record<string, number> = { nah: 0xc8c8c8, fern: 0xff9a3c, muni: 0xf2d24b, heil: 0x6fe07a, wert: 0xffd36b, bau: 0xb08050 };
+const RING_FARBE: Record<string, number> = { nah: 0xc8c8c8, fern: 0xff9a3c, muni: 0xf2d24b, heil: 0x6fe07a, wert: 0xffd36b, bau: 0xb08050, schild: 0x4aa8ff };
 // 19.12.: Waffen leuchten in der Farbe ihrer Seltenheit (Schlüssel s0 … s4), alles andere wie bisher nach Sorte
 STUFEN.forEach((s, k) => { RING_FARBE['s' + k] = s.farbe; });
 const ringSchluessel = (q: DingZeile) => { const a = ARTEN[q[1]], typ = DINGE[a].typ; return (typ === 'nah' || typ === 'fern') && a !== 'faust' ? 's' + (q[6] ?? 0) : typ; };
@@ -334,6 +334,27 @@ export function modellFuer(art: Art): THREE.Object3D {
     case 'muni_p': case 'muni_s': case 'muni_g': {
       const f = art === 'muni_p' ? M.messing : art === 'muni_s' ? M.rot : M.gruen;
       g.add(box(0.14, 0.07, 0.09, M.dunkel, 0, 0.035, 0), box(0.142, 0.03, 0.092, f, 0, 0.05, 0));
+      break;
+    }
+    // 20.12.: Schutzweste – flach liegend. v2 (Bild `runde27/weste/nah.png`: v1 war ein Quaderklotz): Umriss mit V-Ausschnitt, Armlöchern
+    // und Schulterstücken als flache Extrusion mit Fase, darauf Reflexstreifen, Taschen, Reißverschluss, Klettfeld; liegt ~0,5 m lang (× 1,6)
+    case 'weste': {
+      const k = 0.68, P: [number, number][] = [[-0.22, 0], [0.22, 0], [0.225, 0.29], [0.18, 0.33], [0.155, 0.39], [0.15, 0.46], [0.075, 0.46], [0, 0.31],
+        [-0.075, 0.46], [-0.15, 0.46], [-0.155, 0.39], [-0.18, 0.33], [-0.225, 0.29]];
+      const form = new THREE.Shape(); P.forEach(([x, v], i) => (i ? form.lineTo(x * k, (v - 0.23) * k) : form.moveTo(x * k, (v - 0.23) * k)));
+      const geo = new THREE.ExtrudeGeometry(form, { depth: 0.014, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.006, bevelSegments: 2 });
+      geo.rotateX(-Math.PI / 2); geo.translate(0, 0.006, 0);
+      const stoff = mat(0x1f2f4e, 0.85), streifen = mat(0xdfe4ea, 0.3, 0.2), dunkel = mat(0x0f1218, 0.8);
+      const koerper = new THREE.Mesh(geo, stoff); koerper.castShadow = true; g.add(koerper);
+      const y = 0.027, v = (w: number) => -(w - 0.23) * k; // Lage längs (oben = Hals = −z)
+      for (const s of [-1, 1]) {
+        g.add(box(0.13 * k, 0.004, 0.028 * k, streifen, s * 0.115 * k, y, v(0.2)));        // Reflexstreifen Brust
+        g.add(box(0.13 * k, 0.004, 0.022 * k, streifen, s * 0.115 * k, y, v(0.06)));       // Reflexstreifen unten
+        g.add(box(0.075 * k, 0.012, 0.06 * k, dunkel, s * 0.12 * k, y + 0.002, v(0.12)));  // Tasche
+        g.add(box(0.06 * k, 0.008, 0.07 * k, dunkel, s * 0.112 * k, y, v(0.42)));          // Schulterriemen
+      }
+      g.add(box(0.012 * k, 0.005, 0.3 * k, dunkel, 0, y, v(0.155)));                       // Reißverschluss
+      g.add(box(0.1 * k, 0.005, 0.035 * k, mat(0x3a4a68, 0.95), -0.11 * k, y + 0.001, v(0.27))); // Klettfeld fürs Namensschild
       break;
     }
     case 'verband': g.add(zyl(0.04, 0.09, M.weiss, 0, 0.04, 0, true), zyl(0.04, 0.09, M.weiss, 0.06, 0.04, 0.05, true)); break;

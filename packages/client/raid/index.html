@@ -63,6 +63,10 @@
   body.touch #quelle { font-size: 8px; }
   #leben { position: fixed; left: 16px; top: 46px; width: 180px; height: 10px; background: #0007; border-radius: 5px; overflow: hidden; }
   #leben-wert { height: 100%; width: 100%; background: #6fd36f; transition: width .2s; }
+  /* 20.12.: Schild aus Schutzwesten – blauer Balken direkt unter dem Leben, nur sichtbar mit Schild */
+  #schild { position: fixed; left: 16px; top: 59px; width: 180px; height: 7px; background: #0007; border-radius: 4px; overflow: hidden; display: none; }
+  #schild-wert { height: 100%; width: 0; background: linear-gradient(90deg, #3a8dff, #6fc3ff); box-shadow: 0 0 6px #4aa8ff; transition: width .2s; }
+  body.touch #schild { top: 43px; left: 12px; width: 140px; height: 6px; }
   /* Teamleiste (12.12.): Mitspieler mit Name und Leben unter dem eigenen Balken */
   #team { position: fixed; left: 16px; top: 64px; display: flex; flex-direction: column; gap: 4px; color: #fff; font-size: 12px; text-shadow: 0 1px 3px #000c; pointer-events: none; }
   #team .tm { display: flex; align-items: center; gap: 6px; }
@@ -188,6 +192,7 @@
 <div id="ort"></div>
 <div id="hud"></div>
 <div id="leben"><div id="leben-wert"></div></div>
+<div id="schild"><div id="schild-wert"></div></div>
 <div id="team"></div>
 <div id="rot"></div>
 <div id="tot">Erwischt!<small>Gleich geht es am Teamstart weiter …</small></div>
