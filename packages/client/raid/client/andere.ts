@@ -139,5 +139,8 @@ export class Andere {
   /** 20.12.: Orte aller anderen Figuren (Daten-Koordinaten) – für das Ziel unter dem Fadenkreuz */
   *orte() { for (const a of this.figuren.values()) if (a.figur.wurzel.visible) { const p = a.figur.wurzel.position; yield { x: p.x, y: -p.z }; } }
 
+  /** 20.12.: lebende Gegner (nicht im eigenen Team) mit Fußhöhe – für das rote Fadenkreuz */
+  *gegnerOrte() { for (const a of this.figuren.values()) if (a.figur.wurzel.visible && !a.figur.liegt && a.steck.team !== this.meinTeam()) { const p = a.figur.wurzel.position; yield { x: p.x, y: -p.z, z: p.y }; } }
+
   get anzahl() { return this.figuren.size; }
 }

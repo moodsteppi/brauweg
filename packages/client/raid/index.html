@@ -163,6 +163,10 @@
   #streu i:nth-child(1) { top: calc(-1 * var(--r) - 9px); } #streu i:nth-child(2) { top: var(--r); }
   #streu i:nth-child(3) { left: calc(-1 * var(--r) - 9px); } #streu i:nth-child(4) { left: var(--r); }
   #streu.kreis i { display: none; }
+  /* 20.12.: Gegner unter dem Kreuz – Punkt und Striche rot */
+  body.zielt-auf #fadenkreuz { background: #ff3a2a; box-shadow: 0 0 5px 1px rgba(255,40,20,.9); opacity: 1; }
+  body.zielt-auf #streu i { background: #ff3a2a; }
+  body.zielt-auf #streu.kreis::before { border-color: #ff3a2a; }
   #streu.kreis::before { content: ''; position: absolute; left: calc(-1 * var(--r)); top: calc(-1 * var(--r)); width: calc(2 * var(--r)); height: calc(2 * var(--r)); border-radius: 50%; border: 2px solid rgba(255,255,255,.7); box-sizing: border-box; box-shadow: 0 0 2px rgba(0,0,0,.6), inset 0 0 2px rgba(0,0,0,.6); }
   #erledigt { position: fixed; left: 50%; top: 58%; transform: translateX(-50%); pointer-events: none; opacity: 0; text-align: center; color: #fff; font: 800 26px/1.05 system-ui, sans-serif; text-shadow: 0 2px 6px rgba(0,0,0,.85); white-space: nowrap; }
   #erledigt small { display: block; font-size: 13px; letter-spacing: .3em; text-transform: uppercase; color: #ff5a4a; font-weight: 800; }

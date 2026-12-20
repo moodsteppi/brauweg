@@ -1068,6 +1068,25 @@ function schussBild(id: number, nr: number, ex: number, ey: number, ez0: number,
       }
       if (teil !== 'nachher') klang.schuss(art, Math.hypot(px - ich.x, py - ich.y), pan(px, py));
 }
+/** 20.12. (Robin: „Spieler treffen gefühlt nicht möglich“): Fadenkreuz wird rot, wenn die Kugel – wie der Server sie rechnet:
+ *  von der Figur Richtung zielGier, Höhe aus dem Zielstrahl – einen Zombie oder Gegner träfe (0,45 m seitlich, vor der ersten Wand) */
+let zielRot = false;
+function kreuzAufGegner(): boolean {
+  const fa = inv && inv.hand === 1 && inv.fern ? inv.fern : null;
+  if (!fa || fernrohrAnteil > 0.5 || (ich.fz ?? -1) >= 0) return false;
+  const weite = DINGE[fa].waffe!.weite, g = zielGier(), fx = Math.sin(g), fy = Math.cos(g), rx = Math.cos(g), ry = -Math.sin(g);
+  const strahl = zielStrahl();
+  const D = Math.max(2, welt.strahl(ich.x, ich.y, ich.x + fx * weite, ich.y + fy * weite, ich.z + 1.3) * weite);
+  const trifft = (x: number, y: number, z: number) => {
+    const dx = x - ich.x, dy = y - ich.y, vor = dx * fx + dy * fy;
+    if (vor < 1.2 || vor > D || Math.abs(dx * rx + dy * ry) > 0.45) return false;
+    if (strahl) { const h = strahl.zielA + strahl.zielS * vor + ich.z - z; if (h < -0.1 || h > 2) return false; }
+    return true;
+  };
+  for (const z of zombies.lebende()) if (trifft(z.x, z.y, weltHoehe(z.x, z.y))) return true;
+  for (const o of andere.gegnerOrte()) if (trifft(o.x, o.y, o.z)) return true;
+  return false;
+}
 function zielStrahl(): { zielA: number; zielS: number } | null {
   const g = blick.gier, n = blick.neig;
   const fx = Math.sin(g) * Math.cos(n), fy = Math.cos(g) * Math.cos(n), fz = -Math.sin(n), rx = Math.cos(g), ry = -Math.sin(g);
@@ -1274,6 +1293,7 @@ function bild(dt: number) {
   zeitJetzt += dt;
   if (salveC > 0 && zeitJetzt - salveZeit > 0.32) salveC = 0;
   for (let n = brandFeuer.length - 1; n >= 0; n--) if (zeitJetzt >= brandFeuer[n].ende) { for (const i of brandFeuer[n].ids) stimmung.feuerWeg(i); brandFeuer.splice(n, 1); }
+  { const rot = kreuzAufGegner(); if (rot !== zielRot) { zielRot = rot; document.body.classList.toggle('zielt-auf', rot); } }
   { const s = salveC > 0 ? 1 + Math.min(12, salveC) * 0.09 : 1, alt = fadenkreuz.style.transform; // Fadenkreuz = Streuung der Salve
     const neu = s > 1 ? `scale(${s.toFixed(2)})` : ''; if (alt !== neu) fadenkreuz.style.transform = neu; }
   // 20.12.: Hüft-Streuung sichtbar – vier Striche (Schrot: Kreis) im Abstand der echten Streuung, gleiche Formel wie der Server
