@@ -129,7 +129,9 @@ export class Raum {
     wege.pruefen((ax, ay, bx, by) => welt.strahl(ax, ay, bx, by, hoehe(ax, ay) + 1) >= 0.999 && welt.strahl(bx, by, ax, ay, hoehe(bx, by) + 1) >= 0.999);
     // ein Teil der Zombies wartet in Häusern
     const innen: { x: number; y: number }[] = [];
-    if (haeuser) for (let h = 0; h < haeuser.anzahl; h += 3) { const p = haeuser.einrichtung(h).plaetze[0]; if (p) innen.push(p); }
+    // 20.12.: nur Plätze, die wirklich im Haus liegen (vorher lag gut ein Viertel draußen – „Hinterhalt“ auf der Straße)
+    if (haeuser) for (let h = 0; h < haeuser.anzahl; h += 3) { const drin = (x: number, y: number) => haeuser.bei(x, y) === h;
+      const p = haeuser.einrichtung(h).plaetze.find((q) => drin(q.x, q.y) && drin(q.x + 1, q.y) && drin(q.x - 1, q.y) && drin(q.x, q.y + 1) && drin(q.x, q.y - 1)); if (p) innen.push(p); }
     this.horde = new Horde(welt, hoehe, wege, () => this.zufall(), zombieAnzahl, SPIELGEBIET, innen);
     const beute: Ding[] = [];
     if (haeuser) {
@@ -171,7 +173,7 @@ export class Raum {
       const x = kiste.x + fx * 2.6, y = kiste.y + fy * 2.6;
       if (welt.strahl(kiste.x, kiste.y, x, y, kiste.z + 1) < 1) continue;
       const z = frei.pop()!;
-      Object.assign(z, { x, y, z: hoehe(x, y), vx: 0, vy: 0, art: KOLOSS, leben: ZOMBIE_ARTEN[KOLOSS].leben, zielX: x, zielY: y, heimX: x, heimY: y, blick: Math.atan2(fx, fy) });
+      Object.assign(z, { x, y, z: hoehe(x, y), vx: 0, vy: 0, art: KOLOSS, leben: ZOMBIE_ARTEN[KOLOSS].leben, zielX: x, lauer: false, zielY: y, heimX: x, heimY: y, blick: Math.atan2(fx, fy) });
       this.waechter++; this.bewacht.add(kiste.id); kiste.n |= 128; // Bit 7: bewacht (Client glimmt sie stärker)
       inhalt.push({ id: 0, art: lohn[Math.floor(wz() * lohn.length)], n: 1, x: kiste.x, y: kiste.y, z: kiste.z }); // Lohn: eine Waffe dazu
     }
@@ -198,7 +200,7 @@ export class Raum {
     for (const [x, y] of [[-700, 893], [-706, 884], [-692, 900], [-712, 896]] as const) {
       if (!frei.length || (haeuser && haeuser.bei(x, y) >= 0) || welt.strahl(x - 1.5, y, x + 1.5, y, hoehe(x, y) + 1) < 1 || welt.strahl(x, y - 1.5, x, y + 1.5, hoehe(x, y) + 1) < 1) continue;
       const z = frei.pop()!;
-      Object.assign(z, { x, y, z: hoehe(x, y), vx: 0, vy: 0, art: RIESE, leben: ZOMBIE_ARTEN[RIESE].leben, zielX: x, zielY: y, heimX: x, heimY: y, blick: Math.PI, zustand: Z.DOESEN, opfer: -1 });
+      Object.assign(z, { x, y, z: hoehe(x, y), vx: 0, vy: 0, art: RIESE, leben: ZOMBIE_ARTEN[RIESE].leben, zielX: x, lauer: false, zielY: y, heimX: x, heimY: y, blick: Math.PI, zustand: Z.DOESEN, opfer: -1 });
       this.riese = { x, y };
       break;
     }
@@ -934,7 +936,7 @@ export class Raum {
         .sort((a, b) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy));
       for (let i = 0; da < 6 && i < kandidaten.length; i++, da++) {
         const z = kandidaten[i], w = i * 1.7;
-        z.x = cx + Math.sin(w) * 2.5; z.y = cy + Math.cos(w) * 2.5; z.z = this.hoehe(z.x, z.y); z.vx = 0; z.vy = 0;
+        z.x = cx + Math.sin(w) * 2.5; z.y = cy + Math.cos(w) * 2.5; z.z = this.hoehe(z.x, z.y); z.vx = 0; z.vy = 0; z.lauer = false; // Lobby-Ecke: draußen, kein Hinterhalt
       }
     }
   }

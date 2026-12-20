@@ -66,6 +66,8 @@ export const WAECHTER_LEINE = 26;
 export const SCHREIER = 4, SCHREI_WEITE = 28;
 /** 20.12.: Läufer (Index 1) rufen ihr Rudel im Umkreis */
 export const LAEUFER = 1, RUDEL_WEITE = 40;
+/** 20.12.: Hinterhalt im Haus – erst ab 5 m, dann 1,6 s Ausbruch mit 1,8 × Jagdtempo */
+export const LAUER_NAH = 5, AUSBRUCH = 1.6, AUSBRUCH_TEMPO = 1.8;
 export const BLAEHER = 5, PLATZ_R = 5, PLATZ_Z = 170, PLATZ_S = 55;
 export const POLIZIST = 6;
 export const artVon = (z: { art?: number }) => ZOMBIE_ARTEN[z.art ?? 0] ?? ZOMBIE_ARTEN[0];
@@ -74,6 +76,8 @@ export interface Zombie {
   id: number; x: number; y: number; z: number; vx: number; vy: number; blick: number;
   /** 20.12.: seitlicher Zwischenpunkt um ein niedriges Hindernis (Bank, Kübel, Auto) zwischen ihm und dem Ziel */
   umweg?: { x: number; y: number; bis: number };
+  /** 20.12.: wartet im Haus auf Beute (Hinterhalt) – sieht/hört erst ab LAUER_NAH; dann Ausbruch bis ausbruchBis */
+  lauer?: boolean; ausbruchBis?: number;
   zustand: number; leben: number;
   /** Index in ZOMBIE_ARTEN (fehlt = Schlurfer) */
   art?: number;
@@ -109,6 +113,8 @@ export class Horde {
    *  Läufer im Umkreis RUDEL_WEITE dasselbe Opfer mit – sie kommen von dort, wo sie gerade sind, also aus mehreren Richtungen */
   private rudel: { x: number; y: number; opfer: number; ox: number; oy: number; bis: number }[] = [];
   static rudelAn = true;
+  /** 20.12.: Haus-Zombies lauern (Hinterhalt) */
+  static hinterhaltAn = true;
   /** wer schon geschrien hat (je Zombie einmal, bis er das Opfer verliert) */
   private geschrien = new Set<number>();
   /** 13.12.: Umweg über das Straßennetz zur Haustür, wenn weder Tür noch Zwischenpunkt zu sehen sind (mehrere Hausecken) */
@@ -145,7 +151,7 @@ export class Horde {
     z.art = art; z.leben = ZOMBIE_ARTEN[art].leben;
     // 19.12. Abend: der Raum setzt den Nachrücker per Object.assign auf den alten – Platz/Leine/Boss-Zustände ausdrücklich leeren,
     // sonst hinge ein nachgerückter Schlurfer an der Leine des gefallenen Wächters/Riesen
-    Object.assign(z, { heimX: undefined, heimY: undefined, heim: undefined, stampf: 0, stampfAb: 0, wurf: 0, wurfAb: 0, wurfZiel: undefined, sturm: 0, sturmAb: 0, getroffen: undefined });
+    Object.assign(z, { heimX: undefined, heimY: undefined, heim: undefined, stampf: 0, stampfAb: 0, wurf: 0, wurfAb: 0, wurfZiel: undefined, sturm: 0, sturmAb: 0, getroffen: undefined, lauer: z.lauer ?? false, ausbruchBis: undefined });
     return z;
   }
 
@@ -158,7 +164,7 @@ export class Horde {
         const p = this.innen[Math.floor(this.zufall() * this.innen.length)];
         if (!fern || fern.every((q) => Math.hypot(q.x - p.x, q.y - p.y) > 50)) { x = p.x; y = p.y; break; }
       }
-      if (x || y) return { id, x, y, z: this.hoehe(x, y), vx: 0, vy: 0, blick: this.zufall() * 6.28, zustand: Z.DOESEN, leben: 60,
+      if (x || y) return { id, x, y, z: this.hoehe(x, y), vx: 0, vy: 0, blick: this.zufall() * 6.28, zustand: Z.DOESEN, leben: 60, lauer: Horde.hinterhaltAn,
         opfer: -1, zielX: x, zielY: y, zuletztGesehen: -99, denken: this.zufall() * 0.5, angriff: 0, wachZeit: 0, totZeit: 0 };
     }
     for (let v = 0; v < 30; v++) {
@@ -197,7 +203,7 @@ export class Horde {
           const d = Math.hypot(px - x, py - y);
           if (d < rMin * 0.6 || d > rMax * 1.6) continue;
         } else if (this.welt.strahl(x, y, px, py, this.hoehe(x, y) + 1) < 1) continue;
-        Object.assign(z, { x: px, y: py, z: this.hoehe(px, py), vx: 0, vy: 0, zustand: ziel ? Z.SUCHEN : Z.DOESEN, leben: artVon(z).leben, opfer: -1, zielX: ziel?.x ?? px, zielY: ziel?.y ?? py, blick: this.zufall() * 6.28, wachZeit: this.zeit });
+        Object.assign(z, { x: px, y: py, z: this.hoehe(px, py), vx: 0, vy: 0, lauer: false, ausbruchBis: undefined, zustand: ziel ? Z.SUCHEN : Z.DOESEN, leben: artVon(z).leben, opfer: -1, zielX: ziel?.x ?? px, zielY: ziel?.y ?? py, blick: this.zufall() * 6.28, wachZeit: this.zeit });
         if (ziel) { const kz = this.wege.naechster(ziel.x, ziel.y), ks = this.wege.naechster(px, py), r = kz >= 0 && ks >= 0 ? this.wege.route(ks, kz) : null; if (r && r.length) this.suchWege.set(z.id, { knoten: r, x: ziel.x, y: ziel.y }); else this.suchWege.delete(z.id); }
         else this.suchWege.delete(z.id);
         k++; break;
@@ -226,6 +232,7 @@ export class Horde {
     if (z.zustand === Z.TOT) return false;
     z.leben -= schaden; z.getroffen = this.zeit;
     // wer schlägt oder schießt, wird gejagt
+    if (von >= 0 && z.lauer) { z.lauer = false; z.ausbruchBis = this.zeit + AUSBRUCH; }
     if (von >= 0) { z.opfer = von; z.zuletztGesehen = this.zeit; z.zielX = vonX; z.zielY = vonY; if (z.zustand !== Z.ANGRIFF) z.zustand = Z.JAGEN; z.denken = 0.15; }
     // Rückstoß
     const d = Math.hypot(z.x - vonX, z.y - vonY) || 1, fest = 1 - artVon(z).stossFest;
@@ -302,6 +309,7 @@ export class Horde {
       else if (z.zustand === Z.SUCHEN) soll = TEMPO.suchen;
       else if (z.zustand === Z.DOESEN) soll = Math.hypot(z.zielX - z.x, z.zielY - z.y) > 1 ? TEMPO.schlurfen : 0;
       soll *= A.tempo;
+      if (z.ausbruchBis !== undefined && this.zeit < z.ausbruchBis && z.zustand === Z.JAGEN) soll = Math.max(soll, TEMPO.jagen * AUSBRUCH_TEMPO);
       if (A.sprint && z.zustand === Z.JAGEN) { const dz = Math.hypot(z.zielX - z.x, z.zielY - z.y); if (dz < 15 && dz > 2.5) soll *= A.sprint; }
       if (z.umweg && (Math.hypot(z.umweg.x - z.x, z.umweg.y - z.y) < 0.6 || this.zeit > z.umweg.bis)) z.umweg = undefined;
       const d = Math.hypot(z.zielX - z.x, z.zielY - z.y);
@@ -397,7 +405,7 @@ export class Horde {
       }
       const geht = d > 0.3 || flieht || z.sturm === 2;
       const tvx = geht ? Math.sin(z.blick) * soll : 0, tvy = geht ? Math.cos(z.blick) * soll : 0;
-      const zug = z.sturm === 2 ? 14 : 6; // Ansturm zieht schneller an
+      const zug = z.sturm === 2 || (z.ausbruchBis !== undefined && this.zeit < z.ausbruchBis) ? 14 : 6; // Ansturm und Hinterhalt-Ausbruch ziehen schneller an
       z.vx += (tvx - z.vx) * Math.min(1, zdt * zug); z.vy += (tvy - z.vy) * Math.min(1, zdt * zug);
       // Abstand zu Nachbarn
       for (const n of this.nachbarn(z)) {
@@ -632,9 +640,11 @@ export class Horde {
       const d = Math.hypot(b.x - z.x, b.y - z.y);
       // Rennen und Springen hört man
       const hoert = d < (b.tempo > 5 ? 16 : b.tempo > 0.5 ? 6 : 2.5);
+      if (z.lauer && d > LAUER_NAH) continue; // Hinterhalt: wartet, bis die Beute nah genug ist
       if (d < bd && (hoert || this.sieht(z, b))) { bd = d; bester = b; }
     }
     if (bester) {
+      if (z.lauer) { z.lauer = false; z.ausbruchBis = this.zeit + AUSBRUCH; }
       if (z.art === SCHREIER && !this.geschrien.has(z.id)) { this.geschrien.add(z.id); this.schreie.push({ x: z.x, y: z.y, bis: this.zeit + 1.5 }); }
       if (z.art === LAEUFER && z.opfer !== bester.id && Horde.rudelAn) this.rudel.push({ x: z.x, y: z.y, opfer: bester.id, ox: bester.x, oy: bester.y, bis: this.zeit + 1 });
       z.opfer = bester.id; z.zuletztGesehen = this.zeit; z.zielX = bester.x; z.zielY = bester.y; this.suchWege.delete(z.id);
@@ -670,15 +680,15 @@ export class Horde {
     }
     // 2a. 20.12.: Rudelruf eines Läufers – andere Läufer jagen mit (kennen die Lage des Opfers, folgen dann seiner Spur)
     if (z.art === LAEUFER) for (const r of this.rudel) {
-      if (r.bis > this.zeit && Math.hypot(r.x - z.x, r.y - z.y) < RUDEL_WEITE) { z.opfer = r.opfer; z.zuletztGesehen = this.zeit; z.zielX = r.ox; z.zielY = r.oy; z.zustand = Z.JAGEN; z.wachZeit = this.zeit; return; }
+      if (r.bis > this.zeit && Math.hypot(r.x - z.x, r.y - z.y) < RUDEL_WEITE) { z.opfer = r.opfer; z.zuletztGesehen = this.zeit; z.zielX = r.ox; z.zielY = r.oy; z.zustand = Z.JAGEN; z.wachZeit = this.zeit; z.lauer = false; return; }
     }
     // 2b. Schrei eines Schreiers in der Nähe: hinlaufen, wo er stand (etwas gestreut)
     for (const s of this.schreie) {
-      if (s.bis > this.zeit && Math.hypot(s.x - z.x, s.y - z.y) < SCHREI_WEITE) { z.zielX = s.x + (this.zufall() - 0.5) * 5; z.zielY = s.y + (this.zufall() - 0.5) * 5; z.zustand = Z.SUCHEN; z.wachZeit = this.zeit; return; }
+      if (s.bis > this.zeit && Math.hypot(s.x - z.x, s.y - z.y) < SCHREI_WEITE) { z.zielX = s.x + (this.zufall() - 0.5) * 5; z.zielY = s.y + (this.zufall() - 0.5) * 5; z.zustand = Z.SUCHEN; z.wachZeit = this.zeit; z.lauer = false; return; }
     }
     // 3. Lärm
     for (const l of this.laermQuellen) {
-      if (Math.hypot(l.x - z.x, l.y - z.y) < l.r) { z.zielX = l.x + (this.zufall() - 0.5) * 6; z.zielY = l.y + (this.zufall() - 0.5) * 6; z.zustand = Z.SUCHEN; z.wachZeit = this.zeit; return; }
+      if (Math.hypot(l.x - z.x, l.y - z.y) < l.r) { z.zielX = l.x + (this.zufall() - 0.5) * 6; z.zielY = l.y + (this.zufall() - 0.5) * 6; z.zustand = Z.SUCHEN; z.wachZeit = this.zeit; z.lauer = false; return; }
     }
     // 3b. 20.12.: Straßenroute zum Herholziel (Nachthorde): den am weitesten vorn sichtbaren Knoten (höchstens 12 voraus), am Ende das Ziel
     const sw = z.zustand === Z.SUCHEN ? this.suchWege.get(z.id) : undefined;
@@ -695,7 +705,7 @@ export class Horde {
     }
     if (z.zustand === Z.SUCHEN && (this.zeit - z.wachZeit > 15 && Math.hypot(z.zielX - z.x, z.zielY - z.y) < 2)) z.zustand = Z.DOESEN;
     // 4. Dösen: ab und zu ein paar Schritte
-    if (z.zustand === Z.DOESEN && this.zufall() < 0.08) {
+    if (z.zustand === Z.DOESEN && !z.lauer && this.zufall() < 0.08) { // 20.12.: Lauerer halten still (sonst liefen sie aus dem Haus)
       z.zielX = z.x + (this.zufall() - 0.5) * 8; z.zielY = z.y + (this.zufall() - 0.5) * 8;
     }
   }
@@ -730,12 +740,12 @@ export class Horde {
   }
 
   /** Zombies im Umkreis für einen Spieler (Sichtbereich) */
-  /** 9. Feld der Zeile: Bits 1 brennt, 2 lauert (Ansturm), 4 rennt (Ansturm), 8 benommen, 16 stampft gleich; 0 = Feld fehlt */
+  /** 9. Feld der Zeile: Bits 1 brennt, 2 lauert (Ansturm), 4 rennt (Ansturm), 8 benommen, 16 stampft gleich, 8192 Hinterhalt im Haus; 0 = Feld fehlt */
   private merkmale(z: Zombie) {
     if (z.zustand === Z.TOT) return 0;
     // 19.12. Abend: 16 = Riese stampft gleich, 4096 = holt zum Wurf aus; Bits 5–11 beim Riesen: Leben in Prozent + 1 (Lebensbalken im Client)
     const riese = z.art === RIESE ? (Math.max(0, Math.min(100, Math.round((z.leben / ZOMBIE_ARTEN[RIESE].leben) * 100))) + 1) << 5 : 0;
-    return ((z.brenntBis ?? 0) > this.zeit ? 1 : 0) | (z.sturm === 1 ? 2 : 0) | (z.sturm === 2 ? 4 : 0) | (z.sturm === 3 ? 8 : 0) | ((z.stampf ?? 0) > 0 ? 16 : 0) | ((z.wurf ?? 0) > 0 ? 4096 : 0) | riese;
+    return ((z.brenntBis ?? 0) > this.zeit ? 1 : 0) | (z.sturm === 1 ? 2 : 0) | (z.sturm === 2 ? 4 : 0) | (z.sturm === 3 ? 8 : 0) | ((z.stampf ?? 0) > 0 ? 16 : 0) | ((z.wurf ?? 0) > 0 ? 4096 : 0) | (z.lauer ? 8192 : 0) | riese;
   }
 
   /** Riese an der Leine (19.12. Abend): weiter als RIESE_LEINE vom Platz → lässt das Opfer los und geht heim, bis er wieder
