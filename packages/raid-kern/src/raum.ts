@@ -129,7 +129,24 @@ export class Raum {
     } else beute.push(...beuteVerteilen(orte, welt, wege, hoehe, this.zufall, SPIELGEBIET, orte.length ? 650 : 0));
     // 13.12. (Robin): Beute liegt in Kisten, die man öffnet – eigener Zufall, damit die Raumfolge für Proben/Tests gleich bleibt
     let ks = 1213;
-    const { lose, kisten } = inKisten(beute, () => ((ks = (ks * 16807) % 2147483647) / 2147483647), (d) => !!haeuser && haeuser.bei(d.x, d.y) >= 0);
+    const { lose, kisten: alleKisten } = inKisten(beute, () => ((ks = (ks * 16807) % 2147483647) / 2147483647), (d) => !!haeuser && haeuser.bei(d.x, d.y) >= 0);
+    // 20.12. (Robin: „sehr viele Kisten und sehr wenig Waffen im Verhältnis“; waffenbestand.ts: 6.764 Kisten, davon 4.573 Lattenkisten
+    // ohne jede Waffe, nur 15 % mit Waffe): 55 % der Lattenkisten fallen weg – ihr Inhalt liegt lose (Bodenbeute wie im BR) –, und
+    // 35 % der übrigen bekommen eine Waffe samt Munition (werden Munitionskiste). Eigener Zufall, die Raumfolge bleibt gleich.
+    let lsaat = 2020;
+    const lz = () => ((lsaat = (lsaat * 16807) % 2147483647) / 2147483647);
+    const LATTEN_WAFFEN: Art[] = ['pistole', 'pistole', 'mp', 'schrot', 'revolver', 'mp', 'sturm'];
+    const kisten: typeof alleKisten = [];
+    for (const e of alleKisten) {
+      if (Raum.ohneTruhenWaffen || kisteSorte(e.kiste.n) !== 0) { kisten.push(e); continue; }
+      if (lz() < 0.55) { for (const d of e.inhalt) { d.x = e.kiste.x; d.y = e.kiste.y; d.z = e.kiste.z; lose.push(d); } continue; }
+      if (lz() < 0.35) {
+        const art = LATTEN_WAFFEN[Math.floor(lz() * LATTEN_WAFFEN.length)], muni = DINGE[art].waffe!.muni!;
+        e.inhalt.push({ id: 0, art, n: 1, x: e.kiste.x, y: e.kiste.y, z: e.kiste.z }, { id: 0, art: muni, n: muni === 'muni_s' ? 12 : muni === 'muni_g' ? 20 : 24, x: e.kiste.x, y: e.kiste.y, z: e.kiste.z });
+        e.kiste.n = (e.kiste.n & ~6) | (1 << 1); // Sorte 1: Munitionskiste
+      }
+      kisten.push(e);
+    }
     for (const d of lose) this.dingDazu(d, false);
     for (const { kiste, inhalt } of kisten) { this.dingDazu(kiste, false); this.kistenInhalt.set(kiste.id, inhalt); }
     // 19.12. (Robin: „stärkere Zombies einkalkuliert“): an gut 40 % der beschlagenen Truhen draußen döst ein Koloss als Wächter
@@ -1447,7 +1464,29 @@ export class Raum {
     this.ereignisse.push(['sagt', t.id, gesagt, rest === d ? 0 : 1]);
   }
 
-  private ziele(t: Teilnehmer, weite: number): Ziel[] {
+  /** 20.12. Verzögerungsausgleich: Spielerlagen der letzten 16 Takte (≈ 530 ms) */
+  private lagen: { tick: number; p: Map<number, [number, number, number]> }[] = [];
+  private lagenMerken() {
+    const p = new Map<number, [number, number, number]>();
+    for (const o of this.teilnehmer.values()) if (o.leben > 0 && !o.draussen) p.set(o.id, [o.k.x, o.k.y, o.k.z]);
+    this.lagen.push({ tick: this.tick, p }); if (this.lagen.length > 16) this.lagen.shift();
+  }
+  /** Lage von Spieler id zum (gebrochenen) Takt sicht – null, wenn nicht gemerkt */
+  private lageBei(id: number, sicht: number): [number, number, number] | null {
+    const L = this.lagen; if (!L.length) return null;
+    for (let i = L.length - 1; i >= 0; i--) {
+      if (L[i].tick > sicht) continue;
+      const a = L[i], b = L[i + 1], pa = a.p.get(id); if (!pa) return null;
+      const pb = b?.p.get(id); if (!b || !pb) return pa;
+      const f = Math.max(0, Math.min(1, (sicht - a.tick) / Math.max(1, b.tick - a.tick)));
+      return [pa[0] + (pb[0] - pa[0]) * f, pa[1] + (pb[1] - pa[1]) * f, pa[2] + (pb[2] - pa[2]) * f];
+    }
+    return null;
+  }
+  /** sicht: gezeigter Server-Takt des Schützen (Menschen) – andere Spieler werden auf ihre Lage zu diesem Takt zurückgesetzt,
+   *  höchstens 12 Takte (400 ms) zurück, sonst ohne Ausgleich */
+  private ziele(t: Teilnehmer, weite: number, sicht?: number): Ziel[] {
+    const zurueck = !t.bot && sicht !== undefined && Number.isFinite(sicht) && sicht <= this.tick && this.tick - sicht <= 12 ? sicht : undefined;
     const aus: Ziel[] = [];
     for (const z of this.horde.zombies) {
       if (z.zustand === Z.TOT || Math.abs(z.x - t.k.x) > weite || Math.abs(z.y - t.k.y) > weite) continue;
@@ -1457,7 +1496,8 @@ export class Raum {
     for (const o of this.teilnehmer.values()) {
       if (o === t || o.leben <= 0 || o.team === t.team) continue;
       if (Math.abs(o.k.x - t.k.x) > weite || Math.abs(o.k.y - t.k.y) > weite) continue;
-      aus.push({ art: 's', id: o.id, x: o.k.x, y: o.k.y, z: o.k.z, team: o.team });
+      const l = zurueck !== undefined ? this.lageBei(o.id, zurueck) : null;
+      aus.push({ art: 's', id: o.id, x: l ? l[0] : o.k.x, y: l ? l[1] : o.k.y, z: l ? l[2] : o.k.z, team: o.team });
     }
     // Autos (nicht das, in dem der Schütze sitzt; Wracks nicht): Rechteck 4,4 × 1,8 m längs der Fahrtrichtung (19.12. Abend; vorher
     // Zylinder 1,2 m – Schüsse auf Bug/Heck gingen durch, seitlich neben der Mitte blieben sie hängen)
@@ -1587,8 +1627,11 @@ export class Raum {
       // Salve: wer nicht absetzt (Lücke unter 2,2 × Takt), streut je Schuss 9 % mehr, höchstens das 2,1-Fache (ab dem 13. Schuss)
       t.salve = this.tick - (t.salveTick ?? -999) <= Math.ceil(w.pause * TAKT * 2.2) ? (t.salve ?? 0) + 1 : 0; t.salveTick = this.tick;
       const salve = 1 + Math.min(12, t.salve) * 0.09;
-      const streu = w.streuung * salve * (e.zielen ? 0.45 : 1) * (tempo > 0.5 ? 1.7 : 1) * (t.k.amBoden ? 1 : 2.5);
-      const ziele = this.ziele(t, w.weite);
+      // 20.12. (Robin: „stehend muss man 16/16 treffen können“): erster Schuss im Stehen mit Zielen am Boden geht genau ins Fadenkreuz
+      // (wie im BR) – nur Waffen mit einer Kugel, Salven streuen weiter
+      const genau = !!e.zielen && tempo <= 0.5 && t.k.amBoden && t.salve === 0 && w.kugeln === 1;
+      const streu = genau ? 0 : w.streuung * salve * (e.zielen ? 0.45 : 1) * (tempo > 0.5 ? 1.7 : 1) * (t.k.amBoden ? 1 : 2.5);
+      const ziele = this.ziele(t, w.weite, e.sicht);
       let ende = 0;
       const getroffen = new Map<Ziel, number>(), kopf = new Set<Ziel>(), weste = new Set<Ziel>();
       // Kopftreffer: Fadenkreuz-Strahl liegt beim Ziel auf Kopfhöhe (Zombie 1,8 m: 1,48–1,92 m; Spieler 1,25–1,7 m) – doppelter Schaden
@@ -1690,6 +1733,7 @@ export class Raum {
     }
     this.wuerfeBewegen(1 / TAKT);
     this.raketenBewegen(1 / TAKT);
+    this.lagenMerken();
     this.platzen();
   }
 
