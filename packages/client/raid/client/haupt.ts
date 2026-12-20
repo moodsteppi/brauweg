@@ -438,6 +438,8 @@ function invZeigen(i: InventarSicht) {
   anz.muni.innerHTML = DINGE[art].typ === 'fern' ? `${i.magazin}<small> / ${i.reserve}</small>` : '';
   hotbarZeigen(i);
   anz.taschen.innerHTML = `🎒 <b>${i.rucksack.length}/${i.platz}</b> · ${i.wert} Punkte${i.marken ? ` · Marken ${i.marken}` : ''}${i.lager ? ` · Lager ${i.lager.length}` : ''}${i.granaten ? ` · ${wurfWahl === 0 && i.molotows ? '▸' : ''}Granaten <b>${i.granaten}</b>` : ''}${i.molotows ? ` · ${wurfWahl === 1 && i.granaten ? '▸' : ''}Molotows <b>${i.molotows}</b>` : ''}${(i.granaten || i.molotows) && !HANDY ? (i.granaten && i.molotows ? ' (F · Q)' : ' (F)') : ''}`;
+  if (handArt && art !== handArt) klang.ziehen(art); // 20.12.: Waffe ziehen
+  handArt = art;
   figur.waffe(ARTEN.indexOf(art)); figur.laedt = i.laden > 0;
   const t = i.laden > 0 ? i.laden : i.heilen > 0 ? i.heilen : 0;
   if (t > 0 && !(alt && (alt.laden > 0 || alt.heilen > 0))) { fortschritt = { dauer: t, rest: t }; if (i.laden > 0) { const fehlt = (DINGE[art].waffe?.magazin ?? 6) - i.magazin; klang.nachladen(art, t, fehlt); figur.ladeStart(art, t, fehlt);
@@ -794,6 +796,7 @@ let wackeln = 0, rueck = 0;
 let wurfHalten = false;
 let glitzerUhr = 0;
 /** 19.12.: gewählte Wurfsorte (0 Granate, 1 Molotow) – beim Halten von F mit Q umschalten */
+let handArt = ''; // 20.12.: zuletzt gehaltene Waffe (Zieh-Klang beim Wechsel)
 let wurfWahl = 0, wahlTaste = false;
 /** 19.12.: Salve (eigene Schüsse in Folge) für Kletterblick und Fadenkreuz */
 let salveC = 0, salveZeit = -9, zeitJetzt = 0;
