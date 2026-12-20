@@ -26,7 +26,7 @@
   background:
     radial-gradient(120% 90% at 50% 0%, rgba(245, 192, 46, 0.22), transparent 60%),
     radial-gradient(80% 60% at 15% 100%, rgba(217, 75, 85, 0.18), transparent 70%),
-    linear-gradient(180deg, #13245a 0%, var(--hb-grund) 100%);
+    linear-gradient(180deg, #0c1716f2 0%, #172925e6 100%);
   border-bottom: 1px solid rgba(245, 192, 46, 0.35);
   box-shadow: inset 0 -12px 24px -18px rgba(0, 0, 0, 0.6);
 }
@@ -99,7 +99,7 @@
   margin-top: 14px;
   padding: 10px 14px;
   border-radius: 14px;
-  background: rgba(7, 19, 47, 0.85);
+  background: #0c1716d9;
   border: 1px solid rgba(245, 192, 46, 0.4);
 }
 .cup-oberzeile {
@@ -162,7 +162,7 @@
   padding: 40px 0;
   text-align: center;
 }
-.cup-knopf {
+.cup .cup-knopf {
   min-height: 52px;
   width: 100%;
   margin-top: 12px;
@@ -172,7 +172,7 @@
   font: 400 18px var(--hb-anz);
   box-shadow: 0 4px 0 #8a5a00;
 }
-.cup-knopf:active {
+.cup .cup-knopf:active {
   transform: translateY(3px);
   box-shadow: 0 1px 0 #8a5a00;
 }
@@ -192,7 +192,7 @@
   flex: none;
   border-radius: 50%;
   object-fit: cover;
-  background: radial-gradient(circle at 50% 35%, #2a4488, #12204a);
+  background: radial-gradient(circle at 50% 35%, #3d5f55, #16302a);
   border: 2px solid var(--hb-kontur);
 }
 
@@ -200,7 +200,7 @@
 .cup-gast {
   margin-top: 16px;
   border-color: rgba(245, 192, 46, 0.55);
-  background: linear-gradient(180deg, #1c3168, var(--hb-karte));
+  background: linear-gradient(180deg, var(--hb-karte-hoch), var(--hb-karte));
 }
 .cup-gast h2 {
   margin: 0 0 6px;
@@ -226,7 +226,7 @@
   grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
   gap: 10px;
 }
-.cup-boost {
+.cup .cup-boost {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -237,17 +237,17 @@
   overflow: hidden;
   background: var(--hb-karte);
   border: 2px solid rgba(245, 192, 46, 0.55);
-  box-shadow: 0 4px 0 #0a1433;
+  box-shadow: 0 4px 0 #07120f;
   color: var(--hb-tinte);
   text-align: center;
 }
-.cup-boost:active {
+.cup .cup-boost:active {
   transform: translateY(3px);
-  box-shadow: 0 1px 0 #0a1433;
+  box-shadow: 0 1px 0 #07120f;
 }
-.cup-boost.is-doppelt {
+.cup .cup-boost.is-doppelt {
   border-color: var(--hb-gold);
-  box-shadow: 0 4px 0 #0a1433, 0 0 18px rgba(245, 192, 46, 0.35);
+  box-shadow: 0 4px 0 #07120f, 0 0 18px rgba(245, 192, 46, 0.35);
 }
 .cup-boost img {
   width: 100%;
@@ -396,7 +396,7 @@
   padding: 6px 12px;
 }
 .cup-zeile + .cup-zeile {
-  border-top: 1px solid rgba(53, 81, 140, 0.6);
+  border-top: 1px solid rgba(83, 108, 92, 0.6);
 }
 .cup-zeile.is-du {
   background: linear-gradient(90deg, rgba(245, 192, 46, 0.2), rgba(245, 192, 46, 0.05));
@@ -426,9 +426,9 @@
   z-index: 3;
   margin-top: 20px;
   border-radius: 16px;
-  background: linear-gradient(180deg, #23408a, #182b5c);
+  background: linear-gradient(180deg, var(--hb-karte-hoch), var(--hb-karte));
   border: 2px solid var(--hb-gold);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55), 0 0 0 4px rgba(7, 19, 47, 0.6);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55), 0 0 0 4px #07120f99;
 }
 .cup-ich .cup-rang {
   color: var(--hb-gold);
@@ -551,7 +551,7 @@
   min-height: 30px;
   padding: 3px 10px;
   border-radius: 999px;
-  background: rgba(7, 19, 47, 0.7);
+  background: #0c1716b3;
   border: 1px solid rgba(46, 139, 87, 0.8);
   font-size: 13px;
   font-weight: 700;
