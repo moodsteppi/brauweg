@@ -281,6 +281,16 @@ export class Stimmung {
     return id;
   }
 
+  /** 20.12.: nächste Feuerstelle zur Weltlage (Three-Koordinaten x, z) – fürs Knistern */
+  naechstesFeuer(x: number, z: number): { x: number; z: number; groesse: number; d: number } | null {
+    let best: { x: number; z: number; groesse: number; d: number } | null = null;
+    for (const s of this.feuerstellen.values()) {
+      const d = Math.hypot(s.pos.x - x, s.pos.z - z);
+      if (!best || d < best.d) best = { x: s.pos.x, z: s.pos.z, groesse: s.groesse, d };
+    }
+    return best;
+  }
+
   /** 19.12.: Feuer verschieben (brennender Zombie) */
   feuerSetzen(id: number, pos: THREE.Vector3): void { this.feuerstellen.get(id)?.pos.copy(pos); }
 

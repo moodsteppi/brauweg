@@ -437,8 +437,8 @@ function invZeigen(i: InventarSicht) {
   anz.taschen.innerHTML = `🎒 <b>${i.rucksack.length}/${i.platz}</b> · ${i.wert} Punkte${i.marken ? ` · Marken ${i.marken}` : ''}${i.lager ? ` · Lager ${i.lager.length}` : ''}${i.granaten ? ` · ${wurfWahl === 0 && i.molotows ? '▸' : ''}Granaten <b>${i.granaten}</b>` : ''}${i.molotows ? ` · ${wurfWahl === 1 && i.granaten ? '▸' : ''}Molotows <b>${i.molotows}</b>` : ''}${(i.granaten || i.molotows) && !HANDY ? (i.granaten && i.molotows ? ' (F · Q)' : ' (F)') : ''}`;
   figur.waffe(ARTEN.indexOf(art)); figur.laedt = i.laden > 0;
   const t = i.laden > 0 ? i.laden : i.heilen > 0 ? i.heilen : 0;
-  if (t > 0 && !(alt && (alt.laden > 0 || alt.heilen > 0))) { fortschritt = { dauer: t, rest: t }; if (i.laden > 0) klang.nachladen(); }
-  if (t === 0) fortschritt = null;
+  if (t > 0 && !(alt && (alt.laden > 0 || alt.heilen > 0))) { fortschritt = { dauer: t, rest: t }; if (i.laden > 0) klang.nachladen(art, t, (DINGE[art].waffe?.magazin ?? 6) - i.magazin); }
+  if (t === 0) { if (fortschritt && alt && alt.laden > 0 && fortschritt.rest > 0.15) klang.nachladenAus(); fortschritt = null; }
 }
 /** Richtung zur Quelle relativ zum Blick: -1 links … 1 rechts */
 function pan(x: number, y: number) { const w = Math.atan2(x - ich.x, y - ich.y) - blick.gier; return Math.sin(w); }
@@ -566,7 +566,7 @@ function ereignis(e: (string | number)[]) {
       }
       brandFeuer.push({ ende: zeitJetzt + BRAND_DAUER, ids }); // nach Spielzeit, nicht Wanduhr (Proben laufen langsamer)
       const d = Math.hypot(x - ich.x, y - ich.y);
-      klang.bumm(d * 2.2, pan(x, y));
+      klang.molotow(d, pan(x, y));
       break;
     }
     case 'kolossBeute': { dinge.beuteZeigen(e[1] as number, e[2] as number, e[3] as number, e[4] as number); klang.fund(e[4] as number, Math.hypot((e[1] as number) - ich.x, (e[2] as number) - ich.y), pan(e[1] as number, e[2] as number)); break; }
@@ -794,6 +794,7 @@ let wurfWahl = 0, wahlTaste = false;
 let salveC = 0, salveZeit = -9, zeitJetzt = 0;
 /** 19.12.: Flammen der Molotow-Brandfelder, Ende in Spielzeit */
 const brandFeuer: { ende: number; ids: number[] }[] = [];
+let knisterUhr = 0;
 function stoss(w: number, r: number) { wackeln = Math.min(1, wackeln + w); rueck = Math.min(0.09, rueck + r); }
 function kameraSetzen(dt: number, zielen: boolean, ix: number, iy: number, iz: number) {
   zielAnteil += ((zielen ? 1 : 0) - zielAnteil) * Math.min(1, dt * 10);
@@ -1135,6 +1136,13 @@ function bild(dt: number) {
     glitzerUhr = 1.3;
     const g = meinLeben > 0 ? kisten.naechsteGlimmend() : null, d = g ? Math.hypot(g.x - ich.x, g.y - ich.y) : 99;
     if (g && d < 14) klang.glitzern(d, pan(g.x, g.y), g.wache);
+  }
+  // 20.12.: das nächste Feuer (Tonne, Molotow-Brand, Wrack, brennender Zombie) knistert hörbar bis 14 m, unregelmäßiger Takt
+  knisterUhr -= dt;
+  if (knisterUhr <= 0) {
+    knisterUhr = 0.12 + Math.random() * 0.28;
+    const f = stimmung.naechstesFeuer(ich.x, -ich.y);
+    if (f && f.d < 14) klang.knistern(f.d, pan(f.x, -f.z), f.groesse);
   }
   dinge.zeichnen(dt, ich.x, ich.y);
   moebel.aktualisieren(ich.x, ich.y);
