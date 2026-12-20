@@ -1260,6 +1260,8 @@ function hudZeichnen(dt: number) {
     stoehnZeit = 0.8 + Math.random() * 1.6;
     const nahe = [...zombies.naheJaeger(ich.x, ich.y, 28)];
     if (nahe.length) { const z = nahe[Math.floor(Math.random() * nahe.length)]; klang.stoehnen(z.d, pan(z.x, z.y)); }
+    // 20.12.: Hinterhalt – ein lauernder Zombie im Haus knurrt leise, wenn man auf 8 m herankommt (tief, gedämpft)
+    else { const l = [...zombies.lauernde(ich.x, ich.y, 8)]; if (l.length) { const z = l[0]; klang.knurren(z.d, pan(z.x, z.y)); stoehnZeit += 1.5; } }
   }
 }
 

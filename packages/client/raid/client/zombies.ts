@@ -994,6 +994,12 @@ export class Zombies {
       const d = Math.hypot(z[1] - x, z[2] - y); if (d < r) yield { x: z[1], y: z[2], d };
     }
   }
+  /** 20.12.: lauernde Haus-Zombies im Umkreis (Bit 8192) – leises Knurren als faire Vorwarnung */
+  *lauernde(x: number, y: number, r: number) {
+    const s = this.verlauf[this.verlauf.length - 1];
+    if (!s) return;
+    for (const z of s.z) if (((z[8] ?? 0) & 8192) !== 0) { const d = Math.hypot(z[1] - x, z[2] - y); if (d < r) yield { x: z[1], y: z[2], d }; }
+  }
   *neueSchreie(x: number, y: number, r: number) {
     const s = this.verlauf[this.verlauf.length - 1];
     if (!s) return;

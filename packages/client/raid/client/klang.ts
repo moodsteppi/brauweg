@@ -107,6 +107,16 @@ export const klang = {
   },
   /** 20.12.: Pulk im Anmarsch – fernes Stöhnen vieler (6 Stimmen über 1,6 s, alle aus derselben Richtung; stoehnen hört nur bis 28 m, daher 14–22 m) */
   pulk(pan: number) { for (let k = 0; k < 6; k++) setTimeout(() => this.stoehnen(14 + Math.random() * 8, pan * (0.8 + Math.random() * 0.2)), k * 260 + Math.random() * 120); },
+  /** 20.12.: Knurren eines lauernden Zombies im Haus – tiefer, kürzer, gedämpft (Vorwarnung, nicht Alarm) */
+  knurren(abstand: number, pan: number) {
+    const a = ausgang(nachAbstand(abstand, 10) * 0.35, pan); if (!a) return;
+    const c = ctx!, t = c.currentTime, f = 48 + Math.random() * 14;
+    const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f, t); o.frequency.linearRampToValueAtTime(f * 1.15, t + 0.35); o.frequency.linearRampToValueAtTime(f * 0.85, t + 0.8);
+    const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = 22; lg.gain.value = 0.35; lfo.connect(lg);
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 260;
+    const g = c.createGain(); g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(0.5, t + 0.15); g.gain.exponentialRampToValueAtTime(0.001, t + 0.9);
+    lg.connect(g.gain); o.connect(lp).connect(g).connect(a); o.start(t); lfo.start(t); o.stop(t + 1); lfo.stop(t + 1);
+  },
   stoehnen(abstand: number, pan: number) {
     const a = ausgang(nachAbstand(abstand, 28) * 0.45, pan); if (!a) return;
     const f = 70 + Math.random() * 50;
