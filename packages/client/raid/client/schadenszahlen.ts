@@ -4,7 +4,7 @@
 // zusammengezählt. DOM-Elemente (höchstens 24), jedes Bild aus der Weltlage projiziert.
 import * as THREE from 'three';
 
-interface Zahl { d: HTMLDivElement; ziel: string; x: number; y: number; z: number; wert: number; kopf: boolean; tot: boolean; alter: number; sx: number; weste?: boolean }
+interface Zahl { d: HTMLDivElement; ziel: string; x: number; y: number; z: number; wert: number; kopf: boolean; tot: boolean; alter: number; sx: number; weste?: boolean; schild?: boolean }
 
 export class Schadenszahlen {
   private zahlen: Zahl[] = [];
@@ -13,15 +13,16 @@ export class Schadenszahlen {
 
   /** Weltlage in Daten-Koordinaten (x, y, Höhe z); ziel = Kennung zum Zusammenzählen (z. B. 'z12') */
   /** weste: Kugel von der Schutzweste abgefangen (19.12. Abend) – Zahl blaugrau */
-  zeigen(ziel: string, x: number, y: number, z: number, wert: number, kopf: boolean, tot: boolean, weste = false) {
+  /** schild: Treffer auf den Schild eines Spielers (20.12.) – Zahl blau wie im Battle Royale */
+  zeigen(ziel: string, x: number, y: number, z: number, wert: number, kopf: boolean, tot: boolean, weste = false, schild = false) {
     if (!(wert > 0)) return;
     const alt = this.zahlen.find((q) => q.ziel === ziel && q.alter < 0.12);
-    if (alt) { alt.wert += wert; alt.kopf ||= kopf; alt.tot ||= tot; alt.weste &&= weste; this.stil(alt); return; }
+    if (alt) { alt.wert += wert; alt.kopf ||= kopf; alt.tot ||= tot; alt.weste &&= weste; alt.schild ||= schild; this.stil(alt); return; }
     if (this.zahlen.length >= 24) { const q = this.zahlen.shift()!; q.d.remove(); }
     const d = document.createElement('div');
     d.className = 'schadenszahl';
     d.style.opacity = '0'; // bis aktualisieren() sie ausrichtet – sonst blitzte sie ein Bild lang oben links auf (19.12. Abend)
-    const q: Zahl = { d, ziel, x, y, z, wert, kopf, tot, alter: 0, sx: (Math.random() - 0.5) * 0.5, weste };
+    const q: Zahl = { d, ziel, x, y, z, wert, kopf, tot, alter: 0, sx: (Math.random() - 0.5) * 0.5, weste, schild };
     this.stil(q);
     this.ebene.appendChild(d);
     this.zahlen.push(q);
@@ -31,7 +32,7 @@ export class Schadenszahlen {
     q.d.textContent = String(Math.round(q.wert));
     q.d.classList.toggle('kopf', q.kopf);
     q.d.classList.toggle('tot', q.tot);
-    q.d.style.color = q.weste && !q.kopf && !q.tot ? '#9fb4cc' : '';
+    q.d.style.color = q.tot ? '' : q.schild ? '#5fb6ff' : q.weste && !q.kopf ? '#9fb4cc' : '';
   }
 
   aktualisieren(dt: number, kamera: THREE.Camera, breite: number, hoehe: number) {

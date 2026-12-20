@@ -703,9 +703,10 @@ function ereignis(e: (string | number)[]) {
     }
     case 'treffer': {
       const [, was, zid, von, x, y, z, tot, kopf, wert, weste] = e as [string, string, number, number, number, number, number, number, number?, number?, number?];
-      if (von === ichId && wert) schadenszahlen.zeigen(was + zid, x, y, z, wert, kopf === 1, tot === 1, weste === 1);
+      if (von === ichId && wert) schadenszahlen.zeigen(was + zid, x, y, z, wert, kopf === 1, tot === 1, weste === 1, weste === 2);
       // Weste fängt die Kugel: Funken und Blechklang statt Blut (19.12. Abend)
-      if (weste === 1) { effekte.einschlag(x, y, z, von === ichId ? [ich.x, ich.y, ich.z + 1.4] : [x, y - 1, z], 1.2, 'metall'); klang.blech(Math.hypot(x - ich.x, y - ich.y), pan(x, y)); }
+      if (weste === 2) effekte.einschlag(x, y, z, von === ichId ? [ich.x, ich.y, ich.z + 1.4] : [x, y - 1, z], 1, 'schild'); // 20.12.: Schild – blaue Funken statt Blut
+      else if (weste === 1) { effekte.einschlag(x, y, z, von === ichId ? [ich.x, ich.y, ich.z + 1.4] : [x, y - 1, z], 1.2, 'metall'); klang.blech(Math.hypot(x - ich.x, y - ich.y), pan(x, y)); }
       else effekte.treffer(x, y, z, was === 'z' ? 0x3d1a0c : 0x8a1010, 24);
       // Fleck etwas hinter dem Getroffenen (vom Schützen weg), bei tödlichen Treffern größer
       { const sx = von === ichId ? ich.x : x, sy = von === ichId ? ich.y : y, d = Math.hypot(x - sx, y - sy) || 1, fx = x + (x - sx) / d * 0.6, fy = y + (y - sy) / d * 0.6; effekte.fleck(fx, fy, weltHoehe(fx, fy), tot ? 1.5 : 0.9); }
