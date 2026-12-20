@@ -70,6 +70,12 @@ export const LAEUFER = 1, RUDEL_WEITE = 40;
 export const LAUER_NAH = 5, AUSBRUCH = 1.6, AUSBRUCH_TEMPO = 1.8;
 /** Ausbruch: Möbelkästen bis HECHT_HOCH über den Füßen überspringt er (Theke ~1,1 m); Regale/Schränke halten ihn auf */
 export const HECHT_HOCH = 1.25;
+/** 20.12.: Rastersuche, wenn der seitliche Umweg nichts findet (A/B: OHNE_RASTER_WEG) */
+/** 20.12.: halbe Gassenbreite der Rastersuche (Zombieradius 0,36 minus etwas Spiel) */
+const MOEBEL_SPALT = 0.28;
+export const RASTER_WEG = typeof process === 'undefined' || !process.env?.OHNE_RASTER_WEG;
+/** 20.12.: Biss-Strahl in Armhöhe – über Theke, Bank, Kübel, Motorhaube greift er hinweg (vorher 1,0 m: hinter einer Theke war man sicher) */
+export const BISS_HOEHE = typeof process !== 'undefined' && process.env?.BISS_ALT ? 1.0 : 1.35;
 /** 20.12.: Einkreisen – Winkelversatz je Spur (±1, ±2) */
 export const EINKREIS_WINKEL = 0.35;
 /** 20.12.: Umweg auch um hohe Möbel (Schalter für A/B: OHNE_UMWEG_REGAL) */
@@ -86,6 +92,8 @@ export interface Zombie {
   lauer?: boolean; ausbruchBis?: number;
   /** sichtbarer Sprung über Möbel (m über dem Boden), nur in der Zeile */
   hub?: number;
+  /** 20.12.: frühestens dann wieder Rastersuche */
+  rasterBis?: number;
   zustand: number; leben: number;
   /** Index in ZOMBIE_ARTEN (fehlt = Schlurfer) */
   art?: number;
@@ -122,6 +130,10 @@ export class Horde {
   private rudel: { x: number; y: number; opfer: number; ox: number; oy: number; bis: number }[] = [];
   /** 20.12.: jagende Zombies kreisen ein (Spuren seitlich versetzt) */
   static einkreisenAn = typeof process === 'undefined' || !process.env?.OHNE_EINKREISEN;
+  /** 20.12.: Zähler Rastersuchen (für Proben) */
+  rasterZahl = 0;
+  /** 20.12.: Rastersuchen je Takt (je ~0,8 ms, höchstens 2,4 ms) */
+  private rasterFrei = 2;
   static rudelAn = true;
   /** 20.12.: Haus-Zombies lauern (Hinterhalt) */
   static hinterhaltAn = true;
@@ -264,6 +276,7 @@ export class Horde {
   }
 
   schritt(dt: number, beute: Beute[]): Treffer[] {
+    this.rasterFrei = 2;
     this.zeit += dt;
     this.routenFrei = 3;
     const treffer: Treffer[] = [];
@@ -460,7 +473,7 @@ export class Horde {
       if (z.opfer >= 0) {
         const b = lebende.find((x) => x.id === z.opfer);
         // 13.12.: nicht durch Wände beißen (Probe umweg.ts: Zombie draußen neben der Tür traf das Opfer 1,5 m drinnen durch die Hauswand)
-        if (b && !z.stampf && Math.hypot(b.x - z.x, b.y - z.y) < A.weite && Math.abs(b.z - z.z) < 1.5 && this.welt.strahl(z.x, z.y, b.x, b.y, z.z + 1.0) >= 1) {
+        if (b && !z.stampf && Math.hypot(b.x - z.x, b.y - z.y) < A.weite && Math.abs(b.z - z.z) < 1.5 && this.welt.strahl(z.x, z.y, b.x, b.y, z.z + BISS_HOEHE) >= 1) {
           if (z.zustand !== Z.ANGRIFF) z.angriff = Math.max(z.angriff, A.ausholen);
           z.zustand = Z.ANGRIFF;
           z.blick = Math.atan2(b.x - z.x, b.y - z.y);
@@ -767,7 +780,59 @@ export class Horde {
       const r2 = Math.hypot(z.zielX - px, z.zielY - py) * (1 - f2);
       if (r2 < rest) { rest = r2; best = [px, py]; }
     }
+    // 20.12.: seitlich kein ganz freier Punkt (Nischen, Regalreihen, Raum hinter Ecken) – erst kleine Rastersuche um Zombie und Ziel,
+    // dann der Teil-Umweg von oben
+    if (RASTER_WEG && d < 11 && this.rasterFrei > 0 && this.zeit > (z.rasterBis ?? 0)) {
+      z.rasterBis = this.zeit + 1.2; this.rasterZahl++; this.rasterFrei--;
+      const p = this.moebelWeg(z.x, z.y, z.zielX, z.zielY, knie);
+      if (p) { z.umweg = { x: p[0], y: p[1], bis: this.zeit + 2.5 }; return; }
+    }
     if (best) z.umweg = { x: best[0], y: best[1], bis: this.zeit + 3 };
+  }
+
+  /** 20.12.: A* auf einem 0,5-m-Raster (Kasten um Start und Ziel, höchstens 32 × 32 Zellen). Kanten werden erst beim Ausdehnen geprüft
+   *  (drei Kniestrahlen: Mitte und ±0,28 m seitlich, damit er nicht an Ecken hängt). Rückgabe: der am weitesten entfernte Wegpunkt,
+   *  den er von hier aus in Kniehöhe frei sieht – oder null. Pro Aufruf höchstens 900 ausgedehnte Zellen. */
+  private moebelWeg(x0: number, y0: number, x1: number, y1: number, h: number): [number, number] | null {
+    const Z_ = 0.5, rand = 3;
+    const ax = Math.min(x0, x1) - rand, ay = Math.min(y0, y1) - rand;
+    const nx = Math.min(32, Math.ceil((Math.max(x0, x1) + rand - ax) / Z_)), ny = Math.min(32, Math.ceil((Math.max(y0, y1) + rand - ay) / Z_));
+    const zelle = (x: number, y: number) => { const i = Math.floor((x - ax) / Z_), j = Math.floor((y - ay) / Z_); return i < 0 || j < 0 || i >= nx || j >= ny ? -1 : j * nx + i; };
+    const s = zelle(x0, y0), e = zelle(x1, y1);
+    if (s < 0 || e < 0) return null;
+    const mx = (c: number) => ax + ((c % nx) + 0.5) * Z_, my = (c: number) => ay + (Math.floor(c / nx) + 0.5) * Z_;
+    const frei = (xa: number, ya: number, xb: number, yb: number) => {
+      const dx = xb - xa, dy = yb - ya, l = Math.hypot(dx, dy) || 1, ox = (-dy / l) * MOEBEL_SPALT, oy = (dx / l) * MOEBEL_SPALT;
+      return this.welt.strahl(xa, ya, xb, yb, h) >= 1 && this.welt.strahl(xa + ox, ya + oy, xb + ox, yb + oy, h) >= 1 && this.welt.strahl(xa - ox, ya - oy, xb - ox, yb - oy, h) >= 1;
+    };
+    const g = new Float32Array(nx * ny).fill(Infinity), von = new Int32Array(nx * ny).fill(-1), zu = new Uint8Array(nx * ny);
+    const offen: number[] = [s]; g[s] = 0;
+    const hz = (c: number) => Math.hypot(mx(c) - x1, my(c) - y1);
+    let n = 0, fund = -1;
+    while (offen.length && n++ < 900) {
+      let bi = 0, bf = Infinity;
+      for (let i = 0; i < offen.length; i++) { const f = g[offen[i]] + hz(offen[i]); if (f < bf) { bf = f; bi = i; } }
+      const c = offen[bi]; offen[bi] = offen[offen.length - 1]; offen.pop();
+      if (zu[c]) continue; zu[c] = 1;
+      if (c === e) { fund = c; break; }
+      const ci = c % nx, cj = Math.floor(c / nx), cx = c === s ? x0 : mx(c), cy = c === s ? y0 : my(c);
+      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+        if (!di && !dj) continue;
+        const i = ci + di, j = cj + dj; if (i < 0 || j < 0 || i >= nx || j >= ny) continue;
+        const q = j * nx + i; if (zu[q]) continue;
+        const ng = g[c] + (di && dj ? 1.414 : 1) * Z_;
+        if (ng >= g[q]) continue;
+        const qx = q === e ? x1 : mx(q), qy = q === e ? y1 : my(q);
+        if (!frei(cx, cy, qx, qy)) continue;
+        g[q] = ng; von[q] = c; offen.push(q);
+      }
+    }
+    if (fund < 0) return null;
+    const weg: number[] = []; for (let c = fund; c >= 0 && c !== s; c = von[c]) weg.push(c);
+    weg.reverse();
+    // am weitesten entfernter frei sichtbarer Wegpunkt (Glättung)
+    for (let k = weg.length - 1; k >= 0; k--) { const px = weg[k] === e ? x1 : mx(weg[k]), py = weg[k] === e ? y1 : my(weg[k]); if (frei(x0, y0, px, py)) return [px, py]; }
+    return weg.length ? [mx(weg[0]), my(weg[0])] : null;
   }
 
   private *nachbarn(z: Zombie) {
