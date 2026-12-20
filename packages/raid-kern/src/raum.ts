@@ -131,6 +131,8 @@ export class Raum {
     const innen: { x: number; y: number }[] = [];
     // 20.12.: nur Plätze, die wirklich im Haus liegen (vorher lag gut ein Viertel draußen – „Hinterhalt“ auf der Straße)
     if (haeuser) for (let h = 0; h < haeuser.anzahl; h += 3) { const drin = (x: number, y: number) => haeuser.bei(x, y) === h;
+      // (eingeklemmt hinter einer Theke: Platzfilter über freie Kniehöhen-Strahlen ließ nur 7–10 Plätze übrig – stattdessen springt der
+      // Lauerer beim Ausbruch über Möbel bis ~1 m, siehe HECHT_HUB in zombies.ts)
       const p = haeuser.einrichtung(h).plaetze.find((q) => drin(q.x, q.y) && drin(q.x + 1, q.y) && drin(q.x - 1, q.y) && drin(q.x, q.y + 1) && drin(q.x, q.y - 1)); if (p) innen.push(p); }
     this.horde = new Horde(welt, hoehe, wege, () => this.zufall(), zombieAnzahl, SPIELGEBIET, innen);
     const beute: Ding[] = [];
