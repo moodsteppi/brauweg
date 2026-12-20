@@ -78,7 +78,7 @@ export class Andere {
       const bits = zb[8];
       if (f.waffeNr !== undefined && f.waffeNr !== bits >> 8) this.gezogen?.(bits >> 8, zb[1], zb[2]); // 20.12.: Zieh-Klang
       f.waffeNr = bits >> 8;
-      f.figur.waffe(bits >> 8);
+      f.figur.waffe(bits >> 8, zb[10] ?? 0); // 20.12.: Stufe aus dem 11. Feld
       f.figur.zielen((bits & 2) !== 0);
       f.figur.laedt = (bits & 8) !== 0; // BIT.LAEDT
       f.figur.liegt = (bits & 16) !== 0;

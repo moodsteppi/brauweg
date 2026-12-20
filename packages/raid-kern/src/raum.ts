@@ -1802,7 +1802,10 @@ export class Raum {
       const a = t.absicht as Eingabe;
       const bits = (t.k.amBoden ? BIT.BODEN : 0) | (a.zielen ? BIT.ZIELT : 0) | (t.inv.heilen > 0 ? BIT.HEILT : 0) | (t.inv.laden > 0 ? BIT.LAEDT : 0)
         | (t.leben <= 0 ? BIT.TOT : 0) | (t.draussen ? BIT.RAUS : 0) | (t.k.luft === 1 ? BIT.FALL : t.k.luft === 2 ? BIT.GLEIT : t.k.luft === 3 ? BIT.FALL | BIT.GLEIT : 0) | (artNr(aktiveWaffe(t.inv)) << 8);
-      return [t.id, t.k.x, t.k.y, t.k.z, t.k.blick, t.k.vx, t.k.vy, t.k.vz, bits, Math.ceil(t.leben)];
+      const aw = aktiveWaffe(t.inv), st = aw === t.inv.fern && t.inv.hand === 1 ? t.inv.fernStufe : aw === t.inv.nah ? t.inv.nahStufe : 0;
+      const z: SpielerZeile = [t.id, t.k.x, t.k.y, t.k.z, t.k.blick, t.k.vx, t.k.vy, t.k.vz, bits, Math.ceil(t.leben)];
+      if (st) z.push(st); // 20.12.: Stufe der Waffe in der Hand (andere sehen sie eingefärbt)
+      return z;
     });
   }
 }
