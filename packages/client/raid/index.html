@@ -25,6 +25,13 @@
   #fadenkreuz { position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: #fff; box-shadow: 0 0 3px #000; opacity: .8; }
   /* Reflexvisier beim Zielen (13.12.): roter Leuchtpunkt im dünnen Ring; Schrot weiter Ring, Gewehr mit feinen Strichen */
   #fadenkreuz.visier { width: 4px; height: 4px; margin: -2px; background: #ff3a2a; box-shadow: 0 0 4px 1px rgba(255,60,40,.9); opacity: 1; }
+  /* 20.12.: Zielfernrohr des Jagdgewehrs – schwarzer Rand um einen runden Ausschnitt, feine Striche mit dickeren Enden, roter Mittelpunkt */
+  #fernrohr { position: fixed; inset: 0; pointer-events: none; opacity: 0; } /* direkt hinter dem Canvas eingehängt: HUD bleibt darüber */
+  #fernrohr .glas { position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, rgba(0,0,0,0) 0, rgba(0,0,0,0) 37vmin, rgba(0,0,0,.55) 39vmin, #000 39.6vmin, #000 100%); }
+  #fernrohr .strich { position: absolute; left: 50%; top: 50%; }
+  #fernrohr .strich.h { width: 78vmin; height: 3px; margin: -1.5px 0 0 -39vmin; background: linear-gradient(90deg, #000 0 34%, transparent 34% 66%, #000 66%), linear-gradient(#0000 1px, #000 1px 2px, #0000 2px); }
+  #fernrohr .strich.v { height: 78vmin; width: 3px; margin: -39vmin 0 0 -1.5px; background: linear-gradient(180deg, #000 0 34%, transparent 34% 66%, #000 66%), linear-gradient(90deg, #0000 1px, #000 1px 2px, #0000 2px); }
+  #fernrohr .punkt { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: #ff2a1a; box-shadow: 0 0 3px 1px rgba(255,40,20,.8); }
   #fadenkreuz.visier::before { content: ''; position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,.55); box-shadow: 0 0 2px rgba(0,0,0,.6); }
   #fadenkreuz.visier.schrot::before { width: 54px; height: 54px; margin: -27px; border-style: dashed; }
   #fadenkreuz.visier.gewehr::before { width: 44px; height: 1.5px; margin: -.75px -22px; border: 0; border-radius: 0; background: linear-gradient(90deg, rgba(255,255,255,.7) 0 38%, transparent 38% 62%, rgba(255,255,255,.7) 62%); }

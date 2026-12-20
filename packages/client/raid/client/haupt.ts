@@ -807,6 +807,12 @@ let wurfHalten = false;
 let glitzerUhr = 0;
 /** 19.12.: gewählte Wurfsorte (0 Granate, 1 Molotow) – beim Halten von F mit Q umschalten */
 let handArt = ''; // 20.12.: zuletzt gehaltene Waffe (Zieh-Klang beim Wechsel)
+/** 20.12. (BR: Waffen mit eigenem Gefühl): Jagdgewehr voll gezielt = Blick durchs Zielfernrohr (0..1) */
+let fernrohrAnteil = 0;
+const fernrohrEl = document.createElement('div');
+fernrohrEl.id = 'fernrohr';
+fernrohrEl.innerHTML = '<div class="glas"></div><div class="strich h"></div><div class="strich v"></div><div class="punkt"></div>';
+renderer.domElement.after(fernrohrEl); // gleich hinter dem Bild, vor allen HUD-Teilen (Hotbar/Munition bleiben sichtbar)
 let wurfWahl = 0, wahlTaste = false;
 /** 19.12.: Salve (eigene Schüsse in Folge) für Kletterblick und Fadenkreuz */
 let salveC = 0, salveZeit = -9, zeitJetzt = 0;
@@ -859,7 +865,7 @@ function kameraSetzen(dt: number, zielen: boolean, ix: number, iy: number, iz: n
     wackeln = Math.max(0, wackeln - dt * 2.5); rueck *= Math.exp(-dt * 11);
     if (rueck < 1e-4) rueck = 0;
   }
-  kamera.fov = THREE.MathUtils.lerp(62, 46, zielAnteil);
+  kamera.fov = THREE.MathUtils.lerp(THREE.MathUtils.lerp(62, 46, zielAnteil), 13, fernrohrAnteil); // Fernrohr ≈ 4,5-fach
   kamera.updateProjectionMatrix();
 }
 
@@ -1115,8 +1121,9 @@ function bild(dt: number) {
   trefferStopp = Math.max(0, trefferStopp - dt);
   const s = eingabe.abholen(dt);
   letzteSteuerung = s;
-  blick.gier += s.dreh * (s.zielen ? 0.55 : 1);
-  blick.neig = THREE.MathUtils.clamp(blick.neig + s.neig * (s.zielen ? 0.55 : 1), -0.9, 1.1);
+  const feinDreh = (s.zielen ? 0.55 : 1) * (1 - 0.72 * fernrohrAnteil); // im Fernrohr feiner drehen (sonst springt das Bild)
+  blick.gier += s.dreh * feinDreh;
+  blick.neig = THREE.MathUtils.clamp(blick.neig + s.neig * feinDreh, -0.9, 1.1);
   rest += dt;
   let n = 0;
   while (rest >= 1 / TAKT - 1e-6 && n < 4) { festerTakt(s); rest -= 1 / TAKT; n++; s.springen = false; }
@@ -1178,7 +1185,13 @@ function bild(dt: number) {
   figur.zielen(zieltGerade);
   // Reflexvisier (13.12.): beim Zielen mit einer Schusswaffe roter Punkt im Ring (Schrot weiter Ring = Streuung, Gewehr mit Strichen)
   { const fa = inv && inv.hand === 1 && inv.fern ? inv.fern : null, v = zieltGerade && fa ? (fa === 'schrot' ? 'visier schrot' : fa === 'gewehr' ? 'visier gewehr' : 'visier') : '';
-    if (fadenkreuz.className !== v) fadenkreuz.className = v; }
+    if (fadenkreuz.className !== v) fadenkreuz.className = v;
+    // Zielfernrohr: erst wenn die Schulterkamera fast angelegt ist, schnell aufblenden; beim Loslassen sofort weg
+    const rohr = fa === 'gewehr' && zieltGerade && zielAnteil > 0.8 && !binRaus;
+    fernrohrAnteil = rohr ? Math.min(1, fernrohrAnteil + dt * 7) : Math.max(0, fernrohrAnteil - dt * 12);
+    const o = fernrohrAnteil > 0.02 ? fernrohrAnteil.toFixed(2) : '0';
+    if (fernrohrEl.style.opacity !== o) fernrohrEl.style.opacity = o;
+    fadenkreuz.style.visibility = fernrohrAnteil > 0.5 ? 'hidden' : ''; }
   hudZeichnen(dt);
   // tot oder gerettet: einem lebenden Teammitglied zuschauen (sonst irgendwem)
   const weg = rundebild && (binRaus || meinLeben <= 0);
@@ -1190,7 +1203,7 @@ function bild(dt: number) {
     const f = ziel >= 0 ? andere.figur(ziel) : null;
     if (f) { kx = f.wurzel.position.x; ky = -f.wurzel.position.z; kz = f.wurzel.position.y; }
   }
-  figur.wurzel.visible = !binRaus;
+  figur.wurzel.visible = !binRaus && fernrohrAnteil < 0.6; // im Zielfernrohr verdeckt die eigene Figur sonst das Bild
   kameraSetzen(dt, zieltGerade && !weg, kx, ky, kz);
   kameraFreiAnwenden();
   if (rundebild) {
