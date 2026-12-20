@@ -1,0 +1,271 @@
+/**
+ * BroweGGames-Cup — das Weihnachtsturnier vom 24. bis 31.12.2026 (Tom, 19.12.2026).
+ *
+ * Reine Regeln ohne Datenbank: Zeitfenster, Boost-Plan, Pokal-Formel. Gebucht
+ * wird in `cup-dienst.ts`, gezeigt über `GET /api/cup` (http/cup-routen.ts),
+ * der Reiter im Client heißt „Cup" (screens/Cup.tsx).
+ *
+ * Die Cup-Pokale sind eine EIGENE Währung neben den Trophäen. Trophäen sind
+ * nullsummig und können sinken; der Cup soll zum Spielen einladen, deshalb
+ * gibt es dort nur Plus (Tom: „nie Minus"). Würde der Cup Trophäen
+ * mitbuchen, verschöbe ein Boost-Tag die Dauerrangliste für immer.
+ *
+ * Quelle für Platz und Teilnehmer ist dieselbe wie bei den Trophäen:
+ * `standings` des Moduls am Partie-Ende (runtime/party.ts). Damit gelten die
+ * Sonderfälle aus CLAUDE.md von selbst: BroCooked setzt alle auf Platz 1 —
+ * die Gleichstand-Regel unten macht daraus den Mittelwert, ein Miteinander
+ * bringt also allen dasselbe und keinem den Siegerwert. Golf und Feldherr
+ * melden über die Geräte, enden aber am selben Partie-Ende.
+ */
+
+/** Erster gewerteter Tag (Berliner Zeit, ab 0 Uhr). */
+export const CUP_START = '2026-12-24';
+/** Letzter gewerteter Tag (Berliner Zeit, bis 23:59). */
+export const CUP_ENDE = '2026-12-31';
+/** Bis einschließlich dieses Tages steht der Reiter mit dem Endstand da. */
+export const CUP_SICHTBAR_BIS = '2027-01-04';
+
+export type CupPhase = 'vorher' | 'laeuft' | 'vorbei' | 'aus';
+
+/** Das Berliner Datum als JJJJ-MM-TT — der Tag wechselt um Mitternacht dort, nicht in UTC. */
+export function berlinerTag(jetzt: Date): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Berlin',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(jetzt);
+}
+
+const DATUM = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Der Cup-Tag „heute".
+ *
+ * `CUP_HEUTE=2026-12-24` stellt den Tag fest — nach dem Muster von
+ * `UMFANG_KALENDER_HEUTE` (kalender.ts). Gesetzt NUR auf staging, damit der
+ * Cup dort schon vor dem 24.12. Pokale bucht und man Boosts und Rangliste
+ * ausprobieren kann. **Vor jedem Prod-Release muss die Variable weg** — auf
+ * einer echten Ausgabe verschöbe sie das Turnier. Ein unbrauchbarer Wert
+ * zählt nicht (lieber der echte Tag als ein Fantasietag).
+ */
+export function cupHeute(jetzt: Date = new Date(), env: NodeJS.ProcessEnv = process.env): string {
+  const fest = env.CUP_HEUTE?.trim();
+  if (fest && DATUM.test(fest)) return fest;
+  return berlinerTag(jetzt);
+}
+
+/** Ob der Testschalter wirkt — für die Startzeile im Log und die Anzeige „Probebetrieb". */
+export function cupProbe(env: NodeJS.ProcessEnv = process.env): string | null {
+  const fest = env.CUP_HEUTE?.trim();
+  return fest && DATUM.test(fest) ? fest : null;
+}
+
+/** JJJJ-MM-TT lässt sich als Text vergleichen. */
+export function cupPhase(tag: string): CupPhase {
+  if (tag < CUP_START) return 'vorher';
+  if (tag <= CUP_ENDE) return 'laeuft';
+  if (tag <= CUP_SICHTBAR_BIS) return 'vorbei';
+  return 'aus';
+}
+
+/** Die acht Cup-Tage in Reihenfolge. */
+export function cupTage(): string[] {
+  const tage: string[] = [];
+  for (let d = 24; d <= 31; d++) tage.push(`2026-12-${d}`);
+  return tage;
+}
+
+// ---------------------------------------------------------------------------
+// Boost-Plan
+// ---------------------------------------------------------------------------
+
+export type BoostFaktor = 1.5 | 2;
+
+export interface Boost {
+  readonly spiel: string;
+  readonly faktor: BoostFaktor;
+}
+
+/**
+ * Je Tag zwei bis drei geboostete Spiele, abwechselnd ×2 und ×1,5.
+ *
+ * Fest im Code und für alle Tage im Voraus sichtbar („morgen geboostet"),
+ * damit Reels und Hinweise darauf bauen können. Nur Spiele, die in der
+ * Produktion während des Cups in App UND Webseite spielbar sind: Türchen 1–23
+ * des Dezember-Kalenders (docs/release/2026-12-07-update.md), auf der
+ * Produktion gilt der Kalender mit `UMFANG_KALENDER_WEB=an` auch im Web.
+ * Draußen bleiben Würfelglanz (nur App), Partykiste (Tür 24 nur auf
+ * staging), Kartrennen und BroLegends (in der App „Bald") sowie alles ohne
+ * Tisch (Solo-Spiele), weil der Cup am Partie-Ende des Tisches bucht.
+ *
+ * Wer den Plan ändert: `cup.test.ts` prüft Länge, Faktoren und Spiele.
+ */
+export const BOOST_PLAN: Readonly<Record<string, readonly Boost[]>> = {
+  '2026-12-24': [
+    { spiel: 'doppelkopf', faktor: 2 },
+    { spiel: 'wizard', faktor: 1.5 },
+    { spiel: 'golf', faktor: 2 },
+  ],
+  '2026-12-25': [
+    { spiel: 'skat', faktor: 1.5 },
+    { spiel: 'filler', faktor: 2 },
+  ],
+  '2026-12-26': [
+    { spiel: 'tafelrunde', faktor: 2 },
+    { spiel: 'maumau', faktor: 1.5 },
+    { spiel: 'brochess', faktor: 2 },
+  ],
+  '2026-12-27': [
+    { spiel: 'cambio', faktor: 1.5 },
+    { spiel: 'schwimmen', faktor: 2 },
+  ],
+  '2026-12-28': [
+    { spiel: 'dreckbro', faktor: 2 },
+    { spiel: 'bauernskat', faktor: 1.5 },
+    { spiel: 'mememory', faktor: 2 },
+  ],
+  '2026-12-29': [
+    { spiel: 'easypoker', faktor: 1.5 },
+    { spiel: 'kegeln', faktor: 2 },
+  ],
+  '2026-12-30': [
+    { spiel: 'brobluff', faktor: 2 },
+    { spiel: 'eiland', faktor: 1.5 },
+    { spiel: 'doppelkopf', faktor: 2 },
+  ],
+  '2026-12-31': [
+    { spiel: 'golf', faktor: 1.5 },
+    { spiel: 'wizard', faktor: 2 },
+    { spiel: 'skat', faktor: 1.5 },
+  ],
+};
+
+/** Der Boost eines Spiels an einem Tag; 1 ohne Boost. */
+export function boostFaktor(tag: string, spiel: string): number {
+  return BOOST_PLAN[tag]?.find((b) => b.spiel === spiel)?.faktor ?? 1;
+}
+
+/**
+ * Der Plan aus Sicht eines Tages. Vor dem Cup gilt der erste Tag als „heute"
+ * der Vorschau, damit der Countdown die Boosts des Starts zeigen kann.
+ */
+export function boostSicht(heute: string): { tag: string; boosts: readonly Boost[]; heute: boolean }[] {
+  return cupTage().map((tag) => ({ tag, boosts: BOOST_PLAN[tag] ?? [], heute: tag === heute }));
+}
+
+// ---------------------------------------------------------------------------
+// Pokal-Formel
+// ---------------------------------------------------------------------------
+
+/**
+ * Ausgleich für lange und kurze Spiele: Pokale je Runde mal diesem Faktor.
+ *
+ * Fest je Spiel und nicht gemessen: Eine gemessene Dauer belohnte Trödeln
+ * und Pausen, ein fester Wert ist erklärbar („lange Spiele geben mehr") und
+ * prüfbar. Eingestuft nach der üblichen Dauer einer Partie am Tisch:
+ * lang 1,5 (Doppelkopf, Skat, Zauberer, Tafelrunde, BroLegends), etwas
+ * länger 1,25 (Golf, Easy Poker), normal 1, kurz 0,75, sehr kurz 0,5.
+ * Unbekannte Spiele zählen normal.
+ */
+export const LAENGE: Readonly<Record<string, number>> = {
+  doppelkopf: 1.5,
+  skat: 1.5,
+  wizard: 1.5,
+  tafelrunde: 1.5,
+  brolegends: 1.5,
+  golf: 1.25,
+  easypoker: 1.25,
+  cambio: 1,
+  bauernskat: 1,
+  eiland: 1,
+  brochess: 1,
+  dreckbro: 1,
+  partykiste: 1,
+  brocooked: 1,
+  maumau: 0.75,
+  schwimmen: 0.75,
+  brobluff: 0.75,
+  mememory: 0.75,
+  kegeln: 0.75,
+  feldherr: 0.75,
+  filler: 0.5,
+  kart: 0.5,
+};
+
+export function laengeFaktor(spiel: string): number {
+  return LAENGE[spiel] ?? 1;
+}
+
+/** Ein Bot als Gegner zählt halb so viel wie ein Mensch (Tom: „Bots zählen weniger"). */
+export const BOT_GEWICHT = 0.5;
+
+/**
+ * Mehr Gegner geben mehr, aber gedeckelt: ein Mensch als Gegner = 1,0,
+ * jeder weitere Gegnerwert +0,5, höchstens 3,0. Ohne Deckel brächte eine
+ * Partykiste zu zwölft das Elffache einer Schachpartie.
+ */
+export function gegnerFaktor(gegnerMenschen: number, gegnerBots: number): number {
+  const wert = gegnerMenschen + BOT_GEWICHT * gegnerBots;
+  return Math.min(3, Math.max(0.5, 0.5 + 0.5 * wert));
+}
+
+/**
+ * Schutz gegen Farmen: abnehmender Ertrag je Spiel und Cup-Tag.
+ * Runde 1–10 voll, 11–20 halb, danach ein Viertel. Das Minimum von einem
+ * Pokal bleibt immer (nur Plus).
+ */
+export function abnahmeFaktor(rundeHeute: number): number {
+  if (rundeHeute <= 10) return 1;
+  if (rundeHeute <= 20) return 0.5;
+  return 0.25;
+}
+
+/**
+ * Anteil der Platzierung zwischen 0 (letzter) und 1 (erster).
+ *
+ * Bei Gleichstand der Mittelwert der Plätze, die die Gruppe belegt — wie bei
+ * den Trophäen (`awardForParty`). BroCooked mit allen auf Platz 1 ergibt so
+ * für jeden 0,5.
+ */
+export function platzAnteil(platz: number, plaetze: readonly number[]): number {
+  const n = plaetze.length;
+  if (n <= 1) return 1;
+  const gleich = plaetze.filter((p) => p === platz).length;
+  const mittel = platz + (gleich - 1) / 2;
+  return Math.min(1, Math.max(0, (n - mittel) / (n - 1)));
+}
+
+export interface CupRunde {
+  readonly spiel: string;
+  /** Platz dieses Sitzes (1 = bester). */
+  readonly platz: number;
+  /** Alle Plätze der Partie, auch der Bots. */
+  readonly plaetze: readonly number[];
+  readonly gegnerMenschen: number;
+  readonly gegnerBots: number;
+  /** Die wievielte Runde dieses Spiels heute für dieses Konto (1 = erste). */
+  readonly rundeHeute: number;
+  /** Boost des Tages (1, 1,5 oder 2). */
+  readonly boost: number;
+}
+
+/** Teilnahme 2, dazu bis zu 8 für die Platzierung. */
+export const GRUND_TEILNAHME = 2;
+export const GRUND_PLATZ = 8;
+
+/**
+ * Pokale für eine beendete Runde:
+ *
+ *   (2 + 8 · Platzanteil) · Gegnerfaktor · Länge · Boost · Abnahme,
+ *   gerundet, mindestens 1.
+ */
+export function pokaleFuer(r: CupRunde): number {
+  const roh =
+    (GRUND_TEILNAHME + GRUND_PLATZ * platzAnteil(r.platz, r.plaetze)) *
+    gegnerFaktor(r.gegnerMenschen, r.gegnerBots) *
+    laengeFaktor(r.spiel) *
+    r.boost *
+    abnahmeFaktor(r.rundeHeute);
+  return Math.max(1, Math.round(roh));
+}

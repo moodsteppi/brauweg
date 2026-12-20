@@ -32,6 +32,7 @@ import {
   pgEnum,
   pgTable,
   primaryKey,
+  real,
   smallint,
   text,
   timestamp,
@@ -2196,3 +2197,38 @@ export const adminTarnname = pgTable('admin_tarnname', {
   /** Der Tarnname, der gerade am Konto steht — nur ihn setzt das Ausschalten zurück. */
   aktiverName: text(),
 });
+
+// ---------------------------------------------------------------------------
+// BroweGGames-Cup (Weihnachten 2026) — src/cup.ts, src/cup-dienst.ts, Migration 0061
+// ---------------------------------------------------------------------------
+
+/**
+ * Cup-Pokale, eine Zeile je Konto und Partie. Getrennt von `trophy_ledger`
+ * und `account_game_stat`: Die Trophäen bleiben, wie sie sind, der Cup
+ * zählt nur Plus. Der Schlüssel aus Konto und Partie macht eine zweite
+ * Abrechnung derselben Partie wirkungslos (`onConflictDoNothing`).
+ *
+ * `tag` ist der Cup-Tag (Berliner Datum oder `CUP_HEUTE`), nicht der
+ * Zeitstempel: Rangliste, Tagesgrenze und Boost hängen am Tag, an dem
+ * gebucht wurde, und sollen mit dem Testschalter mitgehen.
+ */
+export const cupPokal = pgTable(
+  'cup_pokal',
+  {
+    accountId: uuid()
+      .notNull()
+      .references(() => account.id, { onDelete: 'cascade' }),
+    partyId: uuid().notNull(),
+    gameId: text().$type<GameId>().notNull(),
+    tag: date({ mode: 'string' }).notNull(),
+    pokale: integer().notNull(),
+    platz: smallint().notNull(),
+    sitze: smallint().notNull(),
+    boost: real().notNull().default(1),
+    erstellt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.accountId, t.partyId] }),
+    index('cup_pokal_tag_spiel').on(t.tag, t.gameId, t.accountId),
+  ],
+);

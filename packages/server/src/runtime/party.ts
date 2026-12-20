@@ -49,6 +49,7 @@ import { spielZaehlen } from '../herkunft.js';
 import { type Ausgang, partieBeginnZaehlen, tischart, zaehleAmTisch } from '../statistik.js';
 import { xpMitBoost } from '../boosts.js';
 import { siegesKisteVergeben } from '../kisten-dienst.js';
+import { cupBuchen } from '../cup-dienst.js';
 
 /**
  * So lange darf eine Sieges-Kiste das Partie-Ende aufhalten. Die Transaktion
@@ -1568,6 +1569,7 @@ export class PartyRuntime {
       await this.countQuests(party, standings);
       await this.vergibKisten(party, standings, ausgang);
       await this.recordBestleistungen(party, standings);
+      await this.cupBuchen(party, standings, ausgang);
       await this.herkunftZaehlen(party, 'partien', 1);
     } finally {
       party.abrechnungLaeuft = false;
@@ -1770,6 +1772,46 @@ export class PartyRuntime {
       }
     }
     party.kisten = ergebnis;
+  }
+
+  /**
+   * BroweGGames-Cup (src/cup.ts): Pokale fuer jede zu Ende gespielte Runde,
+   * auch gegen Bots — anders als die Trophaeen (`awardTrophies`), denn der Cup
+   * soll zum Spielen einladen; Bots zaehlen dort nur halb als Gegner.
+   * Keine Pokale fuer Abbrueche, Uebungsrunden und Training (dort gibt es
+   * nichts zu gewinnen) und fuer wer den Tisch verlassen hat.
+   *
+   * Fehler werden protokolliert und verschluckt, wie bei Kisten und Aufgaben:
+   * Ein fehlender Pokal ist ein Aergernis, ein haengendes Partie-Ende ein Ausfall.
+   */
+  private async cupBuchen(
+    party: LiveParty,
+    standings: readonly PartyStanding[],
+    ausgang: Ausgang,
+  ): Promise<void> {
+    if (ausgang !== 'abgeschlossen' || party.uebung || party.training) return;
+    try {
+      await mitFrist(
+        cupBuchen(this.db, {
+          partyId: party.partyId,
+          gameId: party.gameId,
+          sitze: party.seats.map((platz) => ({
+            seat: platz.index,
+            accountId: platz.accountId,
+            bot: platz.permanentBot,
+          })),
+          standings: standings.map((st) => ({
+            seat: st.seat,
+            place: st.place,
+            left: st.left || party.leftSeats.has(st.seat),
+          })),
+        }),
+        KISTEN_FRIST_MS,
+      );
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error(`Cup-Pokale an Tisch ${party.tableId}:`, err);
+    }
   }
 
   private async awardTrophies(

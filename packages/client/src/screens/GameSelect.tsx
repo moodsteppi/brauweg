@@ -103,6 +103,8 @@ import type { Reiter } from '../spind/spind-merker';
 import './spiele-regal.css';
 import { useStartAblauf } from './StartAblauf';
 import { NeuerRahmen } from './HubRahmen';
+import { Cup } from './Cup';
+import { cupReiterSichtbar } from '../cup/sicht';
 import { SpieleNeu } from './SpieleNeu';
 import { TrophaeenwegNeu } from './TrophaeenwegNeu';
 import { HeuteNeu } from './HeuteNeu';
@@ -131,7 +133,7 @@ import './hub-neu.css';
  */
 
 /** `spiele` gibt es nur im neuen Hub (dort ist die Spielauswahl ein Reiter). */
-export type Tab = 'shop' | 'clan' | 'spielen' | 'blatt' | 'profil' | 'spiele';
+export type Tab = 'shop' | 'clan' | 'spielen' | 'blatt' | 'profil' | 'spiele' | 'cup';
 
 /**
  * Im App-Store-Paket bleibt alles Kaufbare draussen.
@@ -238,6 +240,8 @@ export function GameSelect({
   const [heuteBereich, setHeuteBereich] = useState<'aufgaben' | 'truhen'>('aufgaben');
   const [aufgabenOffen, setAufgabenOffen] = useState(anfangsHeute ?? false);
   const [schrankOffen, setSchrankOffen] = useState(false);
+  /** Gast im Cup-Reiter: Konto anlegen (screens/Cup.tsx). */
+  const [cupSichern, setCupSichern] = useState(false);
   /** Offener Spind und sein Reiter (neues Profil), sonst null. */
   const [spindOffen, setSpindOffen] = useState<Reiter | null>(null);
   /** Profil mit Spind gilt, wo die neue Startseite gilt — dieselbe Probe. */
@@ -322,7 +326,15 @@ export function GameSelect({
 
   // Der Münz-Shop ist auf allen Plattformen ein eigener Reiter. Profil öffnet über den Startkopf.
   const kaufbar = true;
-  const tabFolge: Tab[] = ['shop', 'spiele', 'spielen', 'blatt', 'clan'];
+  /*
+   * Der Cup-Reiter (Tom, 19.12.2026: „Neuer Tab Cup in der unteren Leiste",
+   * sichtbar bis 04.01.2027). Bewusst ein sechster Platz gegen die Regel
+   * „fünf Plätze" in DESIGN.md — befristet und von Tom so bestellt. Er steht
+   * rechts neben Start, damit Start der dritte Platz bleibt.
+   */
+  const tabFolge: Tab[] = cupReiterSichtbar()
+    ? ['shop', 'spiele', 'spielen', 'cup', 'blatt', 'clan']
+    : ['shop', 'spiele', 'spielen', 'blatt', 'clan'];
 
   const renderTab = (tt: Tab): React.JSX.Element | null => {
     switch (tt) {
@@ -402,6 +414,8 @@ export function GameSelect({
             onBrowort={oeffneBrowort}
           />
         );
+      case 'cup':
+        return <Cup me={me} aktiv={tab === 'cup'} onPick={onPick} onSichern={() => setCupSichern(true)} />;
       case 'blatt':
         return (
           <SammlungNeu
@@ -459,6 +473,16 @@ export function GameSelect({
   const overlays = (
     <>
       {ablauf.ebenen}
+      {cupSichern && (
+        <KontoSichern
+          neu
+          onClose={() => setCupSichern(false)}
+          onGesichert={() => {
+            setCupSichern(false);
+            onAvatarChange();
+          }}
+        />
+      )}
       {wegOffen && (
         <TrophaeenwegNeu getragen={me.avatar} trophies={trophies} onClose={() => setWegOffen(false)} onGuthaben={onAvatarChange} />
       )}

@@ -132,6 +132,7 @@ export default {
   'rahmen.reiter.spielen': 'Home',
   'rahmen.reiter.blatt': 'Collection',
   'rahmen.reiter.clan': 'Clan',
+  'rahmen.reiter.cup': 'Cup',
   'rahmen.reiter.profil': 'Profile',
   'rahmen.reiter.bereit': '{reiter}, {n} ready',
   'rahmen.reiter.geschenk': '{reiter}, gift waiting',

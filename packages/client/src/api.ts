@@ -23,6 +23,7 @@ import { apiBase, inApp, sessionToken, setSessionToken } from './laufzeit';
 import { probeKopf } from './startseite/kalender-probe';
 import { herkunft } from './herkunft';
 import type { Quelle } from './herkunft-topf';
+import type { CupStand } from './cup/sicht';
 
 /** Die Trichterschritte (Server: TRICHTER_SCHRITTE in http/statistik-routen.ts). */
 export type TrichterSchritt =
@@ -1627,6 +1628,8 @@ export const api = {
 
   ranking: (gameId: string) => request<RankingEntry[]>(`/rankings/${gameId}`),
   overallRanking: () => request<RankingEntry[]>('/rankings'),
+  /** BroweGGames-Cup: Rangliste, Boost-Plan, eigener Stand (server: src/cup-dienst.ts). */
+  cup: () => request<CupStand>('/cup'),
   /** Top 20 fuer einen Inhalt (bei Golf: eine Bahn) plus der eigene Platz. */
   bestenliste: (gameId: string, inhaltId: string) =>
     request<Bestenliste>(

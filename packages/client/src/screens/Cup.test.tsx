@@ -1,0 +1,87 @@
+import { render, screen, waitFor, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Me } from '../api';
+import type { CupStand } from '../cup/sicht';
+import { cupReiterSichtbar } from '../cup/sicht';
+
+const { stand } = vi.hoisted(() => ({ stand: { wert: null as unknown } }));
+vi.mock('../api', async () => {
+  const echt = await vi.importActual<typeof import('../api')>('../api');
+  return { ...echt, api: { ...echt.api, cup: () => Promise.resolve(stand.wert) } };
+});
+
+import { Cup } from './Cup';
+
+const ICH = { id: 'ich', displayName: 'Robin', avatar: {} } as unknown as Me;
+
+function basis(teil: Partial<CupStand> = {}): CupStand {
+  return {
+    phase: 'laeuft',
+    heute: '2026-12-26',
+    start: '2026-12-24',
+    ende: '2026-12-31',
+    sichtbarBis: '2027-01-04',
+    probeTag: null,
+    plan: ['24', '25', '26', '27', '28', '29', '30', '31'].map((d) => ({
+      tag: `2026-12-${d}`,
+      heute: d === '26',
+      boosts: d === '26' ? [{ spiel: 'tafelrunde', faktor: 2 }, { spiel: 'maumau', faktor: 1.5 }] : [{ spiel: 'skat', faktor: 1.5 }, { spiel: 'golf', faktor: 2 }],
+    })),
+    teilnehmer: 5,
+    rangliste: [
+      { platz: 1, accountId: 'a', name: 'Kiebitz', skin: null, pokale: 300, runden: 9 },
+      { platz: 2, accountId: 'b', name: 'Ben', skin: 'skin-weihnacht', pokale: 210, runden: 7 },
+      { platz: 3, accountId: 'c', name: 'Anne', skin: null, pokale: 150, runden: 5 },
+      { platz: 4, accountId: 'ich', name: 'Robin', skin: null, pokale: 90, runden: 4 },
+      { platz: 5, accountId: 'e', name: 'Emile', skin: null, pokale: 12, runden: 2 },
+    ],
+    ich: { gast: false, platz: 4, pokale: 90, runden: 4, heute: 30, spiele: [{ spiel: 'skat', platz: 2, von: 9, pokale: 60 }] },
+    ...teil,
+  };
+}
+
+describe('Cup-Reiter', () => {
+  beforeEach(() => {
+    stand.wert = basis();
+  });
+
+  it('zeigt Podest, Liste, eigene Zeile, Boosts und Platz je Spiel', async () => {
+    render(<Cup me={ICH} aktiv onPick={() => {}} onSichern={() => {}} />);
+    const podest = await screen.findByRole('list', { name: 'Rangliste' });
+    expect(within(podest).getAllByRole('listitem').map((li) => li.getAttribute('aria-label'))).toEqual([
+      'Platz 2: Ben, 210 Pokale',
+      'Platz 1: Kiebitz, 300 Pokale',
+      'Platz 3: Anne, 150 Pokale',
+    ]);
+    expect(screen.getByText('Tag 3 von 8')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Platz 4');
+    expect(screen.getByRole('status')).toHaveTextContent('+30 heute');
+    expect(screen.getByRole('button', { name: /Tafelrunde/ })).toHaveTextContent('×2');
+    expect(screen.getByText('Platz 2 von 9')).toBeInTheDocument();
+    expect(screen.getByText('Heute')).toBeInTheDocument();
+    expect(screen.getByText('Morgen')).toBeInTheDocument();
+  });
+
+  it('Gäste sehen den Hinweis zum Konto statt einer eigenen Zeile', async () => {
+    stand.wert = basis({ ich: { gast: true, platz: null, pokale: 14, runden: 2, heute: 14, spiele: [] } });
+    const onSichern = vi.fn();
+    render(<Cup me={ICH} aktiv onPick={() => {}} onSichern={onSichern} />);
+    const knopf = await screen.findByRole('button', { name: 'Konto anlegen' });
+    knopf.click();
+    expect(onSichern).toHaveBeenCalled();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('vor dem Start: Countdown und die Boosts des ersten Tages', async () => {
+    stand.wert = basis({ phase: 'vorher', heute: '2026-12-20', rangliste: [], teilnehmer: 0, ich: { gast: false, platz: null, pokale: 0, runden: 0, heute: 0, spiele: [] } });
+    render(<Cup me={ICH} aktiv onPick={() => {}} onSichern={() => {}} />);
+    expect(await screen.findByText('Startet in')).toBeInTheDocument();
+    expect(screen.getByText('Zum Start geboostet')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText('Die Rangliste füllt sich ab dem 24.12.')).toBeInTheDocument());
+  });
+
+  it('der Reiter verschwindet nach dem 04.01.2027', () => {
+    expect(cupReiterSichtbar(Date.parse('2027-01-04T22:59:00Z'))).toBe(true);
+    expect(cupReiterSichtbar(Date.parse('2027-01-04T23:00:00Z'))).toBe(false);
+  });
+});

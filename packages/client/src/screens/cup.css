@@ -1,0 +1,591 @@
+/*
+ * BroweGGames-Cup (screens/Cup.tsx). Nachtblau & Gold aus DESIGN.md, dazu
+ * Weihnachtsrot und Tannengrün nur als Schmuck — Gold bleibt der Wert.
+ * Schrift: Lilita One für Titel und Zahlen, Nunito für Text.
+ */
+
+.cup {
+  --cup-rot: #d94b55;
+  --cup-tanne: #2e8b57;
+  --cup-tanne-tief: #14532d;
+  --cup-silber: #d7e1f5;
+  --cup-bronze: #d88a4b;
+  position: relative;
+  min-height: 100%;
+  padding: 0 16px 16px;
+  color: var(--hb-tinte);
+  font-family: var(--hb-txt);
+}
+
+/* ---------- Kopf ---------- */
+.cup-kopf {
+  position: relative;
+  margin: 0 -16px;
+  padding: 18px 16px 16px;
+  overflow: hidden;
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgba(245, 192, 46, 0.22), transparent 60%),
+    radial-gradient(80% 60% at 15% 100%, rgba(217, 75, 85, 0.18), transparent 70%),
+    linear-gradient(180deg, #0c1716f2 0%, #172925e6 100%);
+  border-bottom: 1px solid rgba(245, 192, 46, 0.35);
+  box-shadow: inset 0 -12px 24px -18px rgba(0, 0, 0, 0.6);
+}
+.cup-girlande {
+  position: absolute;
+  inset: 0 0 auto 0;
+  width: 100%;
+  height: 22px;
+  pointer-events: none;
+}
+.cup-schnee {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.cup-schnee span {
+  position: absolute;
+  top: -8px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #fff;
+  opacity: 0.55;
+  animation: cup-schnee 8s linear infinite;
+}
+.cup-schnee span:nth-child(3n) {
+  width: 3px;
+  height: 3px;
+  opacity: 0.35;
+}
+@keyframes cup-schnee {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(-14px, 220px, 0); }
+}
+.cup-held {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+}
+.cup-held-pokal {
+  flex: none;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.45)) drop-shadow(0 0 14px rgba(245, 192, 46, 0.35));
+  animation: cup-glanz 3.2s ease-in-out infinite;
+}
+@keyframes cup-glanz {
+  0%, 100% { transform: translateY(0) rotate(-2deg); }
+  50% { transform: translateY(-3px) rotate(2deg); }
+}
+.cup-titel {
+  margin: 0;
+  font: 400 30px/1.05 var(--hb-anz);
+  letter-spacing: 0.01em;
+  color: var(--hb-gold-hell);
+  text-shadow: 0 2px 0 #8a5a00, 0 4px 10px rgba(0, 0, 0, 0.45);
+}
+.cup-unterzeile {
+  margin: 4px 0 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--hb-leise);
+}
+.cup-status {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: #0c1716d9;
+  border: 1px solid rgba(245, 192, 46, 0.4);
+}
+.cup-oberzeile {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--hb-leise);
+}
+.cup-uhr {
+  font: 400 20px var(--hb-anz);
+  color: var(--hb-gold);
+  font-variant-numeric: tabular-nums;
+}
+.cup-probe {
+  position: relative;
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--hb-leise);
+}
+
+/* ---------- Bausteine ---------- */
+.cup-abschnitt {
+  margin-top: 20px;
+}
+.cup-h2-zeile {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.cup-h2 {
+  margin: 0 0 10px;
+  font: 400 20px var(--hb-anz);
+  color: var(--hb-tinte);
+}
+.cup-leise {
+  font-size: 13px;
+  color: var(--hb-leise);
+}
+.cup-rand {
+  margin: 0;
+}
+.cup-karte {
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--hb-karte);
+  border: 1px solid var(--hb-kontur);
+}
+.cup-mitte {
+  margin-top: 24px;
+  text-align: center;
+}
+.cup-laedt,
+.cup-leer {
+  color: var(--hb-leise);
+  font-size: 15px;
+}
+.cup-laedt {
+  padding: 40px 0;
+  text-align: center;
+}
+.cup .cup-knopf {
+  min-height: 52px;
+  width: 100%;
+  margin-top: 12px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, var(--hb-gold-hell), var(--hb-gold-tief));
+  color: #3a2500;
+  font: 400 18px var(--hb-anz);
+  box-shadow: 0 4px 0 #8a5a00;
+}
+.cup .cup-knopf:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #8a5a00;
+}
+.cup-zahl {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font: 400 16px var(--hb-anz);
+  color: var(--hb-gold);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.cup-zahl.is-gross {
+  font-size: 22px;
+}
+.cup-portrait {
+  flex: none;
+  border-radius: 50%;
+  object-fit: cover;
+  background: radial-gradient(circle at 50% 35%, #3d5f55, #16302a);
+  border: 2px solid var(--hb-kontur);
+}
+
+/* ---------- Gast ---------- */
+.cup-gast {
+  margin-top: 16px;
+  border-color: rgba(245, 192, 46, 0.55);
+  background: linear-gradient(180deg, var(--hb-karte-hoch), var(--hb-karte));
+}
+.cup-gast h2 {
+  margin: 0 0 6px;
+  font: 400 18px var(--hb-anz);
+  color: var(--hb-gold-hell);
+}
+.cup-gast p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.4;
+}
+.cup-gast .cup-gast-zahl {
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--hb-leise);
+}
+
+/* ---------- Boosts ---------- */
+.cup-boosts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+  gap: 10px;
+}
+.cup .cup-boost {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-height: 44px;
+  padding: 0 0 10px;
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--hb-karte);
+  border: 2px solid rgba(245, 192, 46, 0.55);
+  box-shadow: 0 4px 0 #07120f;
+  color: var(--hb-tinte);
+  text-align: center;
+}
+.cup .cup-boost:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #07120f;
+}
+.cup .cup-boost.is-doppelt {
+  border-color: var(--hb-gold);
+  box-shadow: 0 4px 0 #07120f, 0 0 18px rgba(245, 192, 46, 0.35);
+}
+.cup-boost img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+}
+.cup-boost-faktor {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  min-width: 44px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--cup-rot);
+  border: 2px solid #fff3c4;
+  color: #fff;
+  font: 400 18px var(--hb-anz);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+.cup-boost.is-doppelt .cup-boost-faktor {
+  background: linear-gradient(180deg, var(--hb-gold-hell), var(--hb-gold-tief));
+  color: #3a2500;
+}
+.cup-boost-name {
+  margin-top: 8px;
+  padding: 0 6px;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.cup-boost-los {
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--hb-gruen);
+}
+
+/* ---------- Podest ---------- */
+.cup-podest {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr 1fr;
+  align-items: end;
+  gap: 8px;
+  margin: 0;
+  padding: 18px 0 0;
+  list-style: none;
+}
+.cup-stufe {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.cup-stufe-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 800;
+}
+.cup-krone {
+  position: absolute;
+  top: -22px;
+  z-index: 1;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.5));
+}
+.cup-stufe.is-eins .cup-portrait {
+  border: 3px solid var(--hb-gold);
+  box-shadow: 0 0 0 3px rgba(245, 192, 46, 0.25), 0 0 22px rgba(245, 192, 46, 0.45);
+}
+.cup-stufe.is-zwei .cup-portrait {
+  border-color: var(--cup-silber);
+}
+.cup-stufe.is-drei .cup-portrait {
+  border-color: var(--cup-bronze);
+}
+.cup-stufe.is-du .cup-stufe-name {
+  color: var(--hb-gold-hell);
+}
+.cup-sockel {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  width: 100%;
+  margin-top: 4px;
+  padding-top: 8px;
+  border-radius: 12px 12px 4px 4px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-bottom: 0;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.25);
+}
+.cup-stufe.is-eins .cup-sockel {
+  height: 86px;
+  background: linear-gradient(180deg, #ffd75a, #b9780f);
+}
+.cup-stufe.is-zwei .cup-sockel {
+  height: 64px;
+  background: linear-gradient(180deg, #eef3ff, #8e9cbd);
+}
+.cup-stufe.is-drei .cup-sockel {
+  height: 48px;
+  background: linear-gradient(180deg, #f2b27a, #9a5528);
+}
+.cup-stufe.is-leer .cup-sockel {
+  opacity: 0.25;
+}
+.cup-sockel::before {
+  /* Schneehaube auf jedem Sockel */
+  content: '';
+  position: absolute;
+  inset: -5px 4px auto;
+  height: 10px;
+  border-radius: 10px 10px 6px 6px;
+  background: linear-gradient(180deg, #fff, #dbe6ff);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.15);
+}
+.cup-sockel-zahl {
+  font: 400 30px var(--hb-anz);
+  color: rgba(40, 24, 0, 0.75);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+.cup-stufe.is-zwei .cup-sockel-zahl {
+  color: rgba(20, 30, 60, 0.7);
+}
+
+/* ---------- Liste ---------- */
+.cup-liste {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid var(--hb-kontur);
+  background: var(--hb-karte);
+}
+.cup-zeile,
+.cup-ich {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 6px 12px;
+}
+.cup-zeile + .cup-zeile {
+  border-top: 1px solid rgba(83, 108, 92, 0.6);
+}
+.cup-zeile.is-du {
+  background: linear-gradient(90deg, rgba(245, 192, 46, 0.2), rgba(245, 192, 46, 0.05));
+}
+.cup-rang {
+  flex: none;
+  width: 30px;
+  text-align: center;
+  font: 400 17px var(--hb-anz);
+  color: var(--hb-leise);
+  font-variant-numeric: tabular-nums;
+}
+.cup-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+/* ---------- Eigene Zeile, klebt unten ---------- */
+.cup-ich {
+  position: sticky;
+  bottom: 8px;
+  z-index: 3;
+  margin-top: 20px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, var(--hb-karte-hoch), var(--hb-karte));
+  border: 2px solid var(--hb-gold);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55), 0 0 0 4px #07120f99;
+}
+.cup-ich .cup-rang {
+  color: var(--hb-gold);
+  font-size: 20px;
+}
+.cup-ich-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.cup-ich-text strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+}
+.cup-ich-text span {
+  font-size: 12px;
+  color: var(--hb-leise);
+}
+.cup-ich-zahlen {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+.cup-ich-zahlen small {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--hb-gruen);
+}
+
+/* ---------- Deine Spiele ---------- */
+.cup-spiele {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cup-spiel {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px 8px 8px;
+  border-radius: 14px;
+  background: var(--hb-karte);
+  border: 1px solid var(--hb-kontur);
+}
+.cup-spiel.is-vorn {
+  border-color: rgba(245, 192, 46, 0.6);
+}
+.cup-spiel img {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  object-fit: cover;
+}
+.cup-spiel-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.cup-spiel-text strong {
+  font-size: 15px;
+}
+.cup-spiel-text span {
+  font-size: 13px;
+  color: var(--hb-leise);
+}
+
+/* ---------- Boost-Plan ---------- */
+.cup-plan {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+.cup-plantag {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--hb-karte);
+  border: 1px solid var(--hb-kontur);
+}
+.cup-plantag.is-heute {
+  border: 2px solid var(--hb-gold);
+  background: linear-gradient(90deg, rgba(245, 192, 46, 0.18), var(--hb-karte) 70%);
+}
+.cup-plantag.is-vorbei {
+  opacity: 0.55;
+}
+.cup-plantag-datum {
+  flex: none;
+  width: 64px;
+  display: flex;
+  flex-direction: column;
+  font: 400 15px var(--hb-anz);
+}
+.cup-plantag-datum em {
+  font: 800 11px var(--hb-txt);
+  font-style: normal;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--hb-gold);
+}
+.cup-plantag-spiele {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cup-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #0c1716b3;
+  border: 1px solid rgba(46, 139, 87, 0.8);
+  font-size: 13px;
+  font-weight: 700;
+}
+.cup-chip b {
+  font: 400 14px var(--hb-anz);
+  color: #ffb4ba;
+}
+.cup-chip.is-doppelt {
+  border-color: var(--hb-gold);
+}
+.cup-chip.is-doppelt b {
+  color: var(--hb-gold);
+}
+
+/* ---------- Regeln ---------- */
+.cup-regeln {
+  padding-left: 34px;
+  display: grid;
+  gap: 8px;
+  font-size: 15px;
+  line-height: 1.4;
+}
+.cup-regeln li::marker {
+  color: var(--hb-gold);
+  font-family: var(--hb-anz);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cup-schnee span,
+  .cup-held-pokal {
+    animation: none;
+  }
+  .cup-schnee {
+    display: none;
+  }
+}

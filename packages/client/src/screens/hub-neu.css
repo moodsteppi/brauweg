@@ -3848,3 +3848,19 @@
 .hb.hb .hb-sp-kopf .hb-sp-herz.is-an {
   color: #ff6b78;
 }
+
+/* Cup-Reiter (screens/Cup.tsx, bis 04.01.2027): sechs Plätze statt fünf. */
+.hb .hb-tabs.is-sechs {
+  grid-template-columns: repeat(6, 1fr);
+  padding-left: 2px;
+  padding-right: 2px;
+}
+.hb .hb-tab.is-cup {
+  color: var(--hb-gold-hell);
+}
+.hb .hb-tab.is-cup .hb-nav-bild {
+  filter: drop-shadow(0 0 6px rgba(245, 192, 46, 0.55)) drop-shadow(0 2px 2px #0006);
+}
+.hb .hb-tab.is-cup.is-an {
+  background: radial-gradient(circle at 50% 35%, rgba(245, 192, 46, 0.28), rgba(217, 75, 85, 0.12) 70%);
+}
