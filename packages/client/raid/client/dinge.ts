@@ -616,6 +616,37 @@ export class Dinge {
     m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(48 * 3), 3); m.count = 0; m.frustumCulled = false; return m;
   })();
   private strahlFarbe = new THREE.Color();
+  /** 20.12. abends (Robin: „Items schweben leicht mit Glow-Effekt in der Farbe“): weicher Leuchtschein um jeden schwebenden Fund,
+   *  Billboard im Vertex-Shader (immer zur Kamera), additiv, Farbe = Seltenheit (Waffen) bzw. Ringfarbe der Sorte. Aus mit ?ohneschein */
+  private schein = (() => {
+    const N = 160, geo = new THREE.PlaneGeometry(2, 2);
+    const mat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      uniforms: { zeit: { value: 0 } },
+      vertexShader: `varying vec2 vP; varying vec3 vF;
+        void main() {
+          vP = position.xy;
+          #ifdef USE_INSTANCING_COLOR
+          vF = instanceColor;
+          #else
+          vF = vec3(1.0);
+          #endif
+          vec4 mv = modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+          float s = length(instanceMatrix[0].xyz);
+          mv.xy += position.xy * s;
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: `varying vec2 vP; varying vec3 vF;
+        void main() {
+          float r = length(vP); if (r > 1.0) discard;
+          float a = pow(1.0 - r, 2.2);
+          gl_FragColor = vec4(vF * a, 1.0);
+        }`,
+    });
+    const m = new THREE.InstancedMesh(geo, mat, N);
+    m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(N * 3), 3); m.count = 0; m.frustumCulled = false; m.renderOrder = 4; return m;
+  })();
+  private scheinAn = typeof location === 'undefined' || !location.search.includes('ohneschein');
   /** 19.12.: Rückruf für den Fund-Klang (stufe -1 = keine Waffe in der Kiste) */
   fund?: (stufe: number, x: number, y: number) => void;
   private fundOffen: { x: number; y: number; stufe: number; t: number } | null = null;
@@ -806,6 +837,8 @@ export class Dinge {
     }
     this.strahlen.count = 0;
     if (!this.strahlen.parent) this.gruppe.add(this.strahlen);
+    this.schein.count = 0;
+    if (this.scheinAn && !this.schein.parent) this.gruppe.add(this.schein);
     for (const p of sichtbar) {
       const q = p.zeile, art = ARTEN[q[1]];
       const s = this.sorten.get(art)!, r = this.ringe.get(ringSchluessel(q))!;
@@ -833,9 +866,11 @@ export class Dinge {
       // und flach auf dem Pflaster, `runde27/truhe/blatt.jpg`); Einschweben 0,6 s, damit der Landehüpfer erhalten bleibt
       let schweben = 0;
       const typ = DINGE[art]?.typ;
-      if ((q[6] ?? 0) >= 1 && (typ === 'fern' || typ === 'nah') && !p.inKiste && p.auf === undefined) {
+      // 20.12. abends (Robin: „Items könnten statt liegen leicht schweben mit Glow“): alle losen Funde schweben, Waffen etwas höher
+      const waffe = (typ === 'fern' || typ === 'nah') && art !== 'faust';
+      if (typ !== 'kiste' && !p.inKiste && p.auf === undefined) {
         p.schwebt = Math.min(1, (p.schwebt ?? 0) + dt / 0.6);
-        schweben = 0.2 * p.schwebt * p.schwebt * (3 - 2 * p.schwebt);
+        schweben = (waffe ? 0.42 : 0.34) * p.schwebt * p.schwebt * (3 - 2 * p.schwebt);
         this.q.setFromAxisAngle(this.achse, ((q[0] * 2.399) + this.zeit * 0.9 * p.schwebt) % (Math.PI * 2));
       }
       this.m4.compose(this.pos.set(px, pz + 0.06 + hoch + schweben + Math.sin(this.zeit * 2 + p.phase) * (0.025 + schweben * 0.15), -py), this.q, this.gross.setScalar(gr));
@@ -843,6 +878,12 @@ export class Dinge {
       const fliegt = !!p.von && p.auf !== undefined && this.zeit - p.auf < 0.55; // Ring erst nach der Landung
       this.m4.compose(this.pos.set(q[3], q[5] + 0.03, -q[4]), this.q, fliegt ? this.gross.setScalar(0.001) : p.inKiste ? this.klein : this.eins);
       for (const m of r.meshes) m.setMatrixAt(m.count++, this.m4);
+      if (this.scheinAn && schweben > 0.02 && this.schein.count < 160) {
+        const n = this.schein.count++, st = q[6] ?? 0;
+        this.m4.compose(this.pos.set(px, pz + 0.12 + schweben + Math.sin(this.zeit * 2 + p.phase) * (0.025 + schweben * 0.15), -py), this.q.identity(), this.gross.setScalar((waffe ? 0.7 + st * 0.08 : 0.55) * (p.schwebt ?? 1)));
+        this.schein.setMatrixAt(n, this.m4);
+        this.schein.setColorAt(n, this.strahlFarbe.setHex(RING_FARBE[ringSchluessel(q)] ?? 0xff7a4a).multiplyScalar((waffe ? 0.95 + st * 0.12 : 0.85) * (0.85 + 0.15 * Math.sin(this.zeit * 3 + p.phase))));
+      }
       if ((q[6] ?? 0) >= 3 && !p.inKiste && !fliegt && this.strahlen.count < 48) {
         const n = this.strahlen.count++;
         this.m4.makeTranslation(q[3], q[5], -q[4]); this.strahlen.setMatrixAt(n, this.m4);
@@ -850,6 +891,7 @@ export class Dinge {
       }
     }
     this.strahlen.instanceMatrix.needsUpdate = true; if (this.strahlen.instanceColor) this.strahlen.instanceColor.needsUpdate = true;
+    this.schein.instanceMatrix.needsUpdate = true; if (this.schein.instanceColor) this.schein.instanceColor.needsUpdate = true;
     for (const b of [...this.sorten.values(), ...this.ringe.values()]) for (const m of b.meshes) m.instanceMatrix.needsUpdate = true;
   }
 
