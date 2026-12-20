@@ -169,7 +169,9 @@ export class Effekte {
       const dx = bis[0] - von[0], dy = bis[1] - von[1], l = Math.hypot(dx, dy) || 1;
       const rx = dy / l, ry = -dx / l; // rechts in Daten
       const h = new THREE.Mesh(art === 'schrot' ? this.schrotGeo : art === 'gewehr' ? this.gewehrGeo : this.huelsenGeo, art === 'schrot' ? this.schrotMat : this.huelsenMat);
-      h.position.set(p.x + rx * 0.05, p.y, p.z - ry * 0.05);
+      // 20.12.: aus dem Auswurf statt aus der Mündung – je Waffe so weit zurück, wie der Lauf vor dem Verschluss liegt
+      const zurueck = ({ pistole: 0.1, revolver: 0.1, mp: 0.22, sturm: 0.38, schrot: 0.45, gewehr: 0.55 } as Record<string, number>)[art] ?? 0.15;
+      h.position.set(p.x + rx * 0.05 - (dx / l) * zurueck, p.y - 0.03, p.z - ry * 0.05 + (dy / l) * zurueck);
       const warte = art === 'schrot' ? 0.4 : art === 'gewehr' ? 0.55 : 0;
       if (warte) h.visible = false;
       h.castShadow = false;

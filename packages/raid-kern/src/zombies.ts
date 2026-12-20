@@ -26,13 +26,16 @@ export const HAERTE_PLUS = [-0.45, 1.0, 1.2, 2.2, 0.3, 0.8, 1.6, 0];
 export const STURM_LAUERN = 0.75, STURM_TEMPO = 7.5, STURM_SCHADEN = 35;
 export interface ZombieArt { name: string; anteil: number; leben: number; tempo: number; schaden: number; weite: number; pause: number; ausholen: number; groesse: number; radius: number; stossFest: number; stoss: number;
   /** Schutzweste: Faktor für Kugeln in den Körper (Kopf, Explosion, Feuer, Nahkampf voll) */
-  panzer?: number }
+  panzer?: number;
+  /** 20.12.: Sprint – beim Jagen auf den letzten 15 m (über 2,5 m) Tempo × sprint */
+  sprint?: number }
 // 19.12. Nacht (Truhen mit Waffe, fast alle bewaffnet – Messung rundenausgang.ts): Anteile zu den starken Arten verschoben –
 // Schlurfer 0,68 → 0,6, Axt 0,1 → 0,13, Koloss 0,03 → 0,045, Polizist 0,03 → 0,06
 export const ZOMBIE_ARTEN: readonly ZombieArt[] = [
   { name: 'schlurfer', anteil: 0.6, leben: 60, tempo: 1, schaden: SCHADEN, weite: ANGRIFF_WEITE, pause: ANGRIFF_PAUSE, ausholen: AUSHOLEN, groesse: 1, radius: RADIUS, stossFest: 0, stoss: 0 },
   // Läufer: rennt los, sobald er etwas sieht, hält aber wenig aus
-  { name: 'laeufer', anteil: 0.12, leben: 40, tempo: 1.32, schaden: 8, weite: 1.3, pause: 1.0, ausholen: 0.5, groesse: 0.96, radius: 0.34, stossFest: 0, stoss: 0 },
+  // 20.12.: Sprint auf den letzten 15 m (4,9 → 7,1 m/s) – bewaffnete Bots erschossen jeden Läufer, bevor er ankam (rundenausgang)
+  { name: 'laeufer', anteil: 0.12, leben: 40, tempo: 1.32, schaden: 8, weite: 1.3, pause: 1.0, ausholen: 0.5, groesse: 0.96, radius: 0.34, stossFest: 0, stoss: 0, sprint: 1.45 },
   // Axtmann: langsamer, holt weit aus, trifft hart und von weiter weg
   { name: 'axt', anteil: 0.13, leben: 95, tempo: 0.9, schaden: 22, weite: 1.65, pause: 1.7, ausholen: 0.85, groesse: 1.04, radius: 0.38, stossFest: 0.3, stoss: 0.4 },
   // Koloss: selten, ~2,5 m, steckt sehr viel ein, kaum Rückstoß, sein Schlag wirft die Figur zurück
@@ -284,6 +287,7 @@ export class Horde {
       else if (z.zustand === Z.SUCHEN) soll = TEMPO.suchen;
       else if (z.zustand === Z.DOESEN) soll = Math.hypot(z.zielX - z.x, z.zielY - z.y) > 1 ? TEMPO.schlurfen : 0;
       soll *= A.tempo;
+      if (A.sprint && z.zustand === Z.JAGEN) { const dz = Math.hypot(z.zielX - z.x, z.zielY - z.y); if (dz < 15 && dz > 2.5) soll *= A.sprint; }
       if (z.umweg && (Math.hypot(z.umweg.x - z.x, z.umweg.y - z.y) < 0.6 || this.zeit > z.umweg.bis)) z.umweg = undefined;
       const d = Math.hypot(z.zielX - z.x, z.zielY - z.y);
       const dx = (z.umweg?.x ?? z.zielX) - z.x, dy = (z.umweg?.y ?? z.zielY) - z.y;
