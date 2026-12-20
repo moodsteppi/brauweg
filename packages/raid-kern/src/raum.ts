@@ -18,7 +18,7 @@ import type { Wegenetz } from './wegnetz.js';
 import { Horde, type Beute } from './zombies.js';
 import { SPIELGEBIET } from './welt.js';
 import { AUSGAENGE, AUSZIEHEN, PHASEN, Runde, SEUCHE_SCHADEN, ZELLEN_X, type Ausgang, zelleVon, zellenMitte } from './runde.js';
-import { RUCKSACK, rucksackWert, rechteckEintritt } from './kampf.js';
+import { RUCKSACK, rucksackWert, rechteckEintritt, schildAbfangen } from './kampf.js';
 /** Trefferrechteck der Autos (halbe Maße): Achskreise ±1,3 m mit Radius 0,9 → 4,4 × 1,8 m */
 const AUTO_LANG = FZ.ACHSE + FZ.RADIUS, AUTO_BREIT = FZ.RADIUS;
 import { MAX_STUFE } from './seltenheit.js';
@@ -165,6 +165,8 @@ export class Raum {
       inhalt.push({ id: 0, art, n: 1, x: kiste.x, y: kiste.y, z: kiste.z }, { id: 0, art: muni, n: muni === 'muni_s' ? 12 : muni === 'muni_g' ? 20 : 24, x: kiste.x, y: kiste.y, z: kiste.z });
       this.truhenWaffen++;
     }
+    // 20.12. (BR-Gefühl: Schild): in einem Drittel der Truhen eine Schutzweste – eigener Durchgang, damit die Waffenwahl oben gleich bleibt
+    for (const { kiste, inhalt } of kisten) if (kisteSorte(kiste.n) === 2 && tz() < 0.35) inhalt.push({ id: 0, art: 'weste', n: 1, x: kiste.x, y: kiste.y, z: kiste.z });
     // 19.12. Abend (Robin: BR-Gefühl, starke Zombies): ein Riese als Boss auf dem Bahnhofsplatz – erster freie Platz der Liste
     // (nicht im Haus, Wand frei), gesetzt aus einem dösenden Zombie. Ohne Häuser (Tests mit Testwelt) nur, wenn der Platz frei ist.
     for (const [x, y] of [[-700, 893], [-706, 884], [-692, 900], [-712, 896]] as const) {
@@ -305,7 +307,7 @@ export class Raum {
     for (const o of this.teilnehmer.values()) {
       if (o.leben <= 0 || o.draussen || Math.abs(o.k.z - f.z) > 4) continue;
       const d = Math.hypot(o.k.x - f.x, o.k.y - f.y); if (d >= R) continue;
-      o.leben = Math.max(0, o.leben - FZ.BUMM_S * (1 - d / R));
+      o.leben = Math.max(0, o.leben - schildAbfangen(o.inv, FZ.BUMM_S * (1 - d / R)));
       o.inv.heilen = 0; o.inv.heilArt = null;
       this.ereignisse.push(['treffer', 's', o.id, taeter?.id ?? -1, Math.round(o.k.x * 10) / 10, Math.round(o.k.y * 10) / 10, Math.round((o.k.z + 1.1) * 10) / 10, o.leben <= 0 ? 1 : 0, 0]);
       if (o.leben <= 0) this.sterben(o, taeter && taeter !== o ? taeter : null);
@@ -1420,7 +1422,7 @@ export class Raum {
     } else {
       const o = this.teilnehmer.get(q.id);
       if (!o || o.leben <= 0) return;
-      o.leben = Math.max(0, o.leben - schaden);
+      o.leben = Math.max(0, o.leben - schildAbfangen(o.inv, schaden));
       o.inv.heilen = 0; o.inv.heilArt = null;
       this.ereignisse.push(['treffer', 's', q.id, t.id, Math.round(q.x * 10) / 10, Math.round(q.y * 10) / 10, Math.round((q.z + (kopf ? 1.5 : 1.1)) * 10) / 10, o.leben <= 0 ? 1 : 0, kopf ? 1 : 0, Math.round(schaden)]);
       if (o.leben <= 0) this.sterben(o, t);
@@ -1595,7 +1597,7 @@ export class Raum {
     for (const tr of this.horde.schritt(dt, beute)) {
       const t = this.teilnehmer.get(tr.opfer);
       if (!t || t.leben <= 0) continue;
-      t.leben = Math.max(0, t.leben - tr.schaden);
+      t.leben = Math.max(0, t.leben - schildAbfangen(t.inv, tr.schaden));
       // Axtmann/Koloss: der Schlag wirft die Figur zurück (12.12.)
       if (tr.stoss && tr.vonX !== undefined && tr.vonY !== undefined) {
         const ax = t.k.x - tr.vonX, ay = t.k.y - tr.vonY!, a = Math.hypot(ax, ay) || 1;
@@ -1690,7 +1692,7 @@ export class Raum {
       }
       for (const o of this.teilnehmer.values()) {
         if (o.leben <= 0 || o.draussen || Math.abs(o.k.z - b.z) > 2 || Math.hypot(o.k.x - b.x, o.k.y - b.y) >= MOLOTOW_R) continue;
-        o.leben = Math.max(0, o.leben - 7);
+        o.leben = Math.max(0, o.leben - schildAbfangen(o.inv, 7));
         this.ereignisse.push(['treffer', 's', o.id, taeter?.id ?? -1, Math.round(o.k.x * 10) / 10, Math.round(o.k.y * 10) / 10, Math.round((o.k.z + 1.1) * 10) / 10, o.leben <= 0 ? 1 : 0, 0, 7]);
         if (o.leben <= 0) this.sterben(o, taeter && taeter !== o ? taeter : null);
       }
@@ -1727,6 +1729,7 @@ export class Raum {
       if (g.art === 'polizist') {
         // Polizist: Pistolenmunition, ein Drittel der Fälle eine Dienstwaffe (Pistole/Revolver/Schrot, normale Stufe)
         const teile: Ding[] = [{ id: 0, art: 'muni_p', n: 10 + Math.floor(this.zufall() * 9), x: 0, y: 0, z: 0 }];
+        teile.push({ id: 0, art: 'weste', n: 1, x: 0, y: 0, z: 0 }); // 20.12.: seine Schutzweste (ohne Zufall, die Raumfolge bleibt)
         if (this.zufall() < 0.35) { const wa = (['pistole', 'revolver', 'schrot'] as Art[])[Math.floor(this.zufall() * 3)]; const d: Ding = { id: 0, art: wa, n: 1, x: 0, y: 0, z: 0 }; stufeGeben(d, this.zufall, 0); teile.unshift(d); }
         teile.forEach((d, i) => {
           const w = (i / teile.length) * Math.PI * 2 + this.zufall(), r = 0.8;
@@ -1778,7 +1781,7 @@ export class Raum {
       for (const o of this.teilnehmer.values()) {
         if (o.leben <= 0 || o.draussen || Math.abs(o.k.z - p.z) > 3) continue;
         const d = Math.hypot(o.k.x - p.x, o.k.y - p.y); if (d >= R) continue;
-        o.leben = Math.max(0, o.leben - ss * (1 - d / R));
+        o.leben = Math.max(0, o.leben - schildAbfangen(o.inv, ss * (1 - d / R)));
         o.inv.heilen = 0; o.inv.heilArt = null;
         this.ereignisse.push(['treffer', 's', o.id, taeter?.id ?? -1, Math.round(o.k.x * 10) / 10, Math.round(o.k.y * 10) / 10, Math.round((o.k.z + 1.1) * 10) / 10, o.leben <= 0 ? 1 : 0, 0]);
         if (o.leben <= 0) this.sterben(o, taeter && taeter !== o ? taeter : null);

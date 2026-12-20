@@ -14,9 +14,11 @@ export const ARTEN = [
   // 19.12. (Robin: Battle Royale mit allen Waffen) – automatische Waffen, hinten angehängt
   'mp', 'sturm',
   'granate', 'revolver', 'molotow',
+  // 20.12. (BR-Gefühl: Schild wie im Battle Royale) – hinten angehängt
+  'weste',
 ] as const;
 export type Art = (typeof ARTEN)[number];
-export type Typ = 'nah' | 'fern' | 'muni' | 'heil' | 'wert' | 'bau' | 'kiste' | 'wurf';
+export type Typ = 'nah' | 'fern' | 'muni' | 'heil' | 'wert' | 'bau' | 'kiste' | 'wurf' | 'schild';
 
 export interface Waffe { schaden: number; weite: number; pause: number; streuung: number; magazin: number; muni?: Art; laerm: number; kugeln: number; nachladen: number; winkel?: number;
   /** Trommel: Stufe ändert das Magazin nicht (Revolver bleibt bei 6 Schuss) */
@@ -52,6 +54,7 @@ export const DINGE: Record<Art, DingInfo> = {
   bretter: { name: 'Bretter', typ: 'bau', wert: 0, stapel: 2 },
   kiste: { name: 'Kiste', typ: 'kiste', wert: 0 },
   kiste_offen: { name: 'Offene Kiste', typ: 'kiste', wert: 0 },
+  weste: { name: 'Schutzweste', typ: 'schild', wert: 0 },
 };
 export const MAX_BRETTER = 6;
 export const artNr = (a: Art) => ARTEN.indexOf(a);
@@ -96,6 +99,8 @@ export interface Inventar {
   verband: number; medkit: number; bretter: number;
   /** Granaten und Molotows (19.12., Taste F) */
   granaten?: number; molotows?: number;
+  /** 20.12.: Schild aus Schutzwesten (0–SCHILD_MAX), fängt Treffer vor dem Leben ab */
+  schild?: number;
   /** Plätze im Rucksack (Unterschlupf kann ausbauen) */
   platz: number;
   rucksack: Art[];
@@ -106,15 +111,24 @@ export interface Inventar {
   version: number;
 }
 
+/** 20.12.: Schild aus Schutzwesten – höchstens 100, eine Weste gibt 50 */
+export const SCHILD_MAX = 100, WESTE_SCHILD = 50;
+/** Schaden zuerst auf den Schild; gibt zurück, was aufs Leben geht */
+export function schildAbfangen(i: Inventar, n: number): number {
+  const s = i.schild ?? 0; if (s <= 0 || n <= 0) return n;
+  const weg = Math.min(s, n); i.schild = s - weg; i.version++;
+  return n - weg;
+}
+
 export function neuesInventar(): Inventar {
   return { nah: 'faust', fern: null, hand: 0, magazin: 0, nahStufe: 0, fernStufe: 0, muni: { muni_p: 0, muni_s: 0, muni_g: 0 }, verband: 1, medkit: 0, bretter: 0, platz: RUCKSACK, rucksack: [], marken: [], pause: 0, laden: 0, heilen: 0, heilArt: null, version: 1 };
 }
 
 /** Was der Besitzer von seinem Inventar sieht */
-export interface InventarSicht { granaten?: number; molotows?: number; nah: Art; fern: Art | null; nahStufe?: number; fernStufe?: number; hand: number; magazin: number; reserve: number; verband: number; medkit: number; bretter: number; platz: number; rucksack: Art[]; wert: number; laden: number; heilen: number; heilArt?: 'verband' | 'medkit' | null; marken: number; lager?: Art[] }
+export interface InventarSicht { schild?: number; granaten?: number; molotows?: number; nah: Art; fern: Art | null; nahStufe?: number; fernStufe?: number; hand: number; magazin: number; reserve: number; verband: number; medkit: number; bretter: number; platz: number; rucksack: Art[]; wert: number; laden: number; heilen: number; heilArt?: 'verband' | 'medkit' | null; marken: number; lager?: Art[] }
 export function sicht(i: Inventar): InventarSicht {
   const w = i.fern ? DINGE[i.fern].waffe! : null;
-  return { granaten: i.granaten ?? 0, molotows: i.molotows ?? 0, nah: i.nah, fern: i.fern, nahStufe: i.nahStufe, fernStufe: i.fernStufe, hand: i.hand, magazin: i.magazin, reserve: w?.muni ? i.muni[w.muni as 'muni_p'] : 0, verband: i.verband, medkit: i.medkit, bretter: i.bretter, platz: i.platz,
+  return { schild: Math.ceil(i.schild ?? 0), granaten: i.granaten ?? 0, molotows: i.molotows ?? 0, nah: i.nah, fern: i.fern, nahStufe: i.nahStufe, fernStufe: i.fernStufe, hand: i.hand, magazin: i.magazin, reserve: w?.muni ? i.muni[w.muni as 'muni_p'] : 0, verband: i.verband, medkit: i.medkit, bretter: i.bretter, platz: i.platz,
     rucksack: [...i.rucksack], wert: rucksackWert(i), laden: Math.round(i.laden * 10) / 10, heilen: Math.round(i.heilen * 10) / 10, heilArt: i.heilArt, marken: i.marken.length };
 }
 /** Neu gefundene Waffe: Stufe würfeln, falls noch keine (bonus: siehe stufeWuerfeln) */
@@ -160,6 +174,12 @@ export function aufheben(i: Inventar, d: Ding): { rest: Ding | null; abgelegt: D
     const nimm = Math.min(platz, d.n);
     i[f] = (i[f] ?? 0) + nimm;
     if (d.n > nimm) rest = { ...d, n: d.n - nimm };
+  } else if (info.typ === 'schild') {
+    // 20.12.: Weste wird sofort angelegt (+50, höchstens 100); bei vollem Schild bleibt sie liegen
+    const s = i.schild ?? 0;
+    if (s >= SCHILD_MAX) return { rest: d, abgelegt, gesagt: 'Schild schon voll' };
+    i.schild = Math.min(SCHILD_MAX, s + WESTE_SCHILD);
+    if (d.n > 1) rest = { ...d, n: d.n - 1 };
   } else if (info.typ === 'bau') {
     const platz = MAX_BRETTER - i.bretter;
     if (platz <= 0) return { rest: d, abgelegt, gesagt: 'Bretter: Hände voll' };
