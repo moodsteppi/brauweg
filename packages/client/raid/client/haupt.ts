@@ -11,6 +11,7 @@ import type { Stufe } from '../../../raid-kern/src/stufen.ts';
 import { bewegen, neuerKoerper, type Absicht } from '../../../raid-kern/src/bewegung.ts';
 import { SPIELGEBIET, type Gelaende } from '../../../raid-kern/src/welt.ts';
 import { Raum } from '../../../raid-kern/src/raum.ts';
+import { SCHREI_WEITE } from '../../../raid-kern/src/zombies.ts';
 import { Wegenetz, type Strasse } from '../../../raid-kern/src/wegnetz.ts';
 import { TAKT, TEAMGROESSE, type Eingabe as Eingabe_, type Modus } from '../../../raid-kern/src/protokoll.ts';
 import { OfflineSitzung, OnlineSitzung, type Sitzung } from './netz.ts';
@@ -254,6 +255,7 @@ abwurf.staub = (x, y, z) => { for (let i = 0; i < 3; i++) effekte.treffer(x + (i
 szene.add(abwurf.gruppe);
 const effekte = new Effekte();
 effekte.hoehe = (x, y) => weltHoehe(x, y);
+effekte.kamera = kamera;
 effekte.aufschlag = (x, y, staerke) => klang.huelse(Math.hypot(x - ich.x, y - ich.y), pan(x, y), staerke);
 effekte.magAufschlag = (x, y, staerke) => klang.magazin(Math.hypot(x - ich.x, y - ich.y), pan(x, y), staerke);
 szene.add(effekte.gruppe);
@@ -1036,7 +1038,7 @@ function hudZeichnen(dt: number) {
     if (fortschritt.rest <= 0) fortschritt = null;
   } else anz.balken.style.display = 'none';
   if (meldungZeit > 0) { meldungZeit -= dt; if (meldungZeit <= 0) anz.meldung.style.opacity = '0'; }
-  for (const s of zombies.neueSchreie(ich.x, ich.y, 60)) klang.schrei(s.d, pan(s.x, s.y)); // Schreier entdeckt jemanden (13.12.)
+  for (const s of zombies.neueSchreie(ich.x, ich.y, 60)) { klang.schrei(s.d, pan(s.x, s.y)); effekte.schreiWelle(s.x, s.y, weltHoehe(s.x, s.y), SCHREI_WEITE); } // Schreier entdeckt jemanden (13.12.), Welle sichtbar (20.12.)
   stoehnZeit -= dt;
   if (stoehnZeit <= 0) {
     stoehnZeit = 0.8 + Math.random() * 1.6;

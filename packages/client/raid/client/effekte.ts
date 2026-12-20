@@ -105,6 +105,8 @@ export class Effekte {
   hoehe: ((x: number, y: number) => number) | null = null;
   /** Hülse schlägt auf (Daten x, y; staerke = Aufprallgeschwindigkeit m/s) – für das Klingeln */
   aufschlag: ((x: number, y: number, staerke: number) => void) | null = null;
+  /** 20.12.: Kamera, damit der Schrei-Puls zu ihr schaut */
+  kamera: THREE.Camera | null = null;
   /** 20.12.: Magazin schlägt auf (Daten x, y, Aufprall m/s) */
   magAufschlag: ((x: number, y: number, staerke: number) => void) | null = null;
   private rauchMat = new THREE.SpriteMaterial({ color: 0xc4c2be, transparent: true, opacity: 0.35, depthWrite: false });
@@ -181,6 +183,23 @@ export class Effekte {
     this.gruppe.add(h);
     this.huelsen.push({ m: h, rest: 2.0, v: new THREE.Vector3((Math.random() - 0.5) * 0.4, -0.4, (Math.random() - 0.5) * 0.4),
       dreh: new THREE.Vector3((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 6), boden: boden + m[0] / 2, liegt: false, mag: true });
+  }
+
+  /** 20.12.: Schrei sichtbar – drei rote Ringe am Boden laufen vom Schreier bis zur Alarmweite (SCHREI_WEITE) und verblassen;
+   *  dazu ein kurzer Puls um den Kopf. Vorher gab es den Schrei nur als Klang. */
+  private wellen: { m: THREE.Mesh; t: number; bis: number; weit: number; start: number; kopf: boolean }[] = [];
+  private wellenGeo = new THREE.RingGeometry(0.965, 1, 64, 1).rotateX(-Math.PI / 2);
+  private pulsGeo = new THREE.RingGeometry(0.75, 1, 32, 1);
+  schreiWelle(x: number, y: number, boden: number, weit: number) {
+    if (this.wellen.length > 12) return;
+    for (let i = 0; i < 3; i++) {
+      const m = new THREE.Mesh(this.wellenGeo, new THREE.MeshBasicMaterial({ color: 0xff3020, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
+      m.position.set(x, boden + 0.08, -y); m.scale.setScalar(0.5); m.renderOrder = 3; this.gruppe.add(m);
+      this.wellen.push({ m, t: -i * 0.22, bis: 1.3, weit, start: 0.5, kopf: false });
+    }
+    const p = new THREE.Mesh(this.pulsGeo, new THREE.MeshBasicMaterial({ color: 0xff5030, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
+    p.position.set(x, boden + 1.65, -y); p.renderOrder = 3; this.gruppe.add(p);
+    this.wellen.push({ m: p, t: 0, bis: 0.55, weit: 1.6, start: 0.2, kopf: true });
   }
 
   /** nur Leuchtspur (Schrotgarbe: weitere Kugeln neben der Hauptspur) */
@@ -309,6 +328,15 @@ export class Effekte {
   }
 
   zeichnen(dt: number) {
+    for (let i = this.wellen.length - 1; i >= 0; i--) {
+      const w = this.wellen[i]; w.t += dt;
+      if (w.t >= w.bis) { this.gruppe.remove(w.m); (w.m.material as THREE.Material).dispose(); this.wellen.splice(i, 1); continue; }
+      if (w.t < 0) continue;
+      const f = w.t / w.bis, mat = w.m.material as THREE.MeshBasicMaterial;
+      w.m.scale.setScalar(w.start + (w.weit - w.start) * (1 - (1 - f) ** 2));        // schnell raus, am Rand langsamer
+      mat.opacity = (w.kopf ? 0.7 : 0.55) * Math.min(1, f * 8) * (1 - f) ** 1.3;
+      if (w.kopf && this.kamera) w.m.quaternion.copy(this.kamera.quaternion);       // Puls schaut zur Kamera
+    }
     for (let i = 0; i < this.flecken.length; i++) {
       const m = this.flecken[i];
       if (!m.visible) continue;
