@@ -57,6 +57,8 @@ export class Rundebild {
   zeigeKarte = true;
   /** zusätzliche Häuschen auf der Karte (Verstecke) */
   marken: { x: number; y: number; farbe: string; text: string }[] = [];
+  /** 20.12.: Zombie-Ecken der Warte-Lobby (rote Kreise) */
+  zonen: { x: number; y: number }[] = [];
   /** fahrbare Autos für die Karte (haupt.ts setzt sie je Stand) */
   autos: { x: number; y: number; kurs: number; besetzt: boolean }[] = [];
 
@@ -305,6 +307,11 @@ export class Rundebild {
       c.beginPath(); c.arc(X(a.x), Y(a.y), this.gross ? 7 : 4, 0, 7); c.fill();
       if (this.gross || auf) { c.fillStyle = '#fff'; c.fillText(a.kurz, X(a.x), Y(a.y) - (this.gross ? 10 : 6)); }
     });
+    for (const [i, z] of this.zonen.entries()) {
+      c.fillStyle = 'rgba(255,58,36,0.35)'; c.strokeStyle = '#ff3a24'; c.lineWidth = 1.5;
+      c.beginPath(); c.arc(X(z.x), Y(z.y), this.gross ? 9 : 5.5, 0, 7); c.fill(); c.stroke();
+      if (this.gross) { c.fillStyle = '#ff8a70'; c.fillText('Zombies', X(z.x), Y(z.y) + (i % 2 ? 22 : -12)); } // zweite Beschriftung unten – liegen auf der großen Karte dicht
+    }
     for (const m of this.marken) {
       const s = this.gross ? 7 : 4.5;
       c.fillStyle = m.farbe; c.strokeStyle = '#000'; c.lineWidth = 1;
