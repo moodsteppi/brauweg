@@ -21,6 +21,7 @@ for (const e of ['pointerdown', 'keydown', 'touchstart']) addEventListener(e, kl
 try { klangStarten(); } catch { ctx = null; }
 
 /** lauter in der Nähe; pan -1 links … 1 rechts */
+const ladeUhren: ReturnType<typeof setTimeout>[] = [];
 function ausgang(laut: number, pan = 0): AudioNode | null {
   if (!ctx || !haupt || laut < 0.01) return null;
   const g = ctx.createGain(); g.gain.value = laut;
@@ -237,9 +238,82 @@ export const klang = {
     s.connect(f).connect(g).connect(a); s.start(t); s.stop(t + 2.9);
     for (let i = 0; i < 7; i++) setTimeout(() => { const b = ausgang(nachAbstand(abstand, 120) * 0.25, pan); if (b) knall(b, 0.06, 2500 + Math.random() * 3000, 5); }, 500 + Math.random() * 1400);
   },
+  /** 20.12.: Molotow zerspringt – Flasche klirrt (helle Splitter, gestreut), dann Benzin fängt mit Wusch Feuer, kurzes Prasseln.
+   *  Vorher nur ein gedämpftes bumm() wie eine kleine Explosion. */
+  molotow(abstand = 0, pan = 0) {
+    const l = nachAbstand(abstand, 60);
+    const a = ausgang(l * 0.7, pan); if (!a) return;
+    knall(a, 0.05, 7000, 4);                                               // Aufprall
+    for (let i = 0; i < 9; i++) {                                         // Glassplitter: kurze hohe Töne, leicht verstreut
+      const hz = 2600 + Math.random() * 3400, v = Math.random() * 0.16;
+      setTimeout(() => { const b = ausgang(l * (0.18 + Math.random() * 0.14), pan); if (b) { ton(b, 0.05 + Math.random() * 0.05, hz, hz * 0.97, 'triangle', 0.5); knall(b, 0.02, 9000, 10, 0.4); } }, v * 1000);
+    }
+    setTimeout(() => {                                                    // Wusch: Rauschen schwillt an, tief gefiltert
+      const b = ausgang(l * 0.8, pan); if (!b) return;
+      const c = ctx!, t = c.currentTime;
+      const s = c.createBufferSource(); s.buffer = rauschen; s.loop = true;
+      const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(300, t); f.frequency.exponentialRampToValueAtTime(2200, t + 0.18); f.frequency.exponentialRampToValueAtTime(700, t + 1.1); f.Q.value = 0.6;
+      const g = c.createGain(); g.gain.setValueAtTime(0.001, t); g.gain.exponentialRampToValueAtTime(0.9, t + 0.15); g.gain.exponentialRampToValueAtTime(0.001, t + 1.2);
+      s.connect(f).connect(g).connect(b); s.start(t); s.stop(t + 1.25);
+      ton(b, 0.4, 110, 60, 'sine', 0.35);
+      for (let i = 0; i < 5; i++) setTimeout(() => { const p = ausgang(l * 0.15, pan); if (p) knall(p, 0.03, 3500 + Math.random() * 2000, 5); }, 250 + Math.random() * 900);
+    }, 90);
+  },
+  /** 20.12.: Feuer knistert (Tonne, Brandfeld, Wrack) – ein bis drei kurze Knackser, selten ein dumpfer Plopp; Takt kommt vom Aufrufer */
+  knistern(abstand = 0, pan = 0, groesse = 1) {
+    const l = nachAbstand(abstand, 14) * Math.min(1.2, 0.5 + groesse * 0.5);
+    const n = 1 + Math.floor(Math.random() * 3);
+    for (let i = 0; i < n; i++) setTimeout(() => { const a = ausgang(l * (0.08 + Math.random() * 0.1), pan); if (a) knall(a, 0.012 + Math.random() * 0.02, 2500 + Math.random() * 4500, 4 + Math.random() * 6); }, Math.random() * 140);
+    if (Math.random() < 0.15) { const a = ausgang(l * 0.12, pan); if (a) { knall(a, 0.08, 500, 2); ton(a, 0.06, 140, 90, 'sine', 0.3); } }
+  },
   /** Auto fängt Feuer: Fauchen */
   brennt(abstand = 0, pan = 0) { const a = ausgang(nachAbstand(abstand, 70) * 0.5, pan); if (a) { knall(a, 0.7, 1400, 0.6, 0.6); ton(a, 0.5, 90, 60, 'sine', 0.3); } },
   /** Kugel trifft Blech */
   blech(abstand = 0, pan = 0) { const a = ausgang(nachAbstand(abstand, 50) * 0.45, pan); if (a) { knall(a, 0.05, 4500, 6); ton(a, 0.18, 1900 + Math.random() * 600, 1500, 'triangle', 0.25); } },
-  nachladen() { const a = ausgang(0.35); if (a) { knall(a, 0.05, 3000, 6); setTimeout(() => { const b = ausgang(0.35); if (b) knall(b, 0.06, 2000, 6); }, 260); } },
+  /** 20.12.: Nachladen je Waffe eigen, über die Ladedauer verteilt (vorher für alle zwei gleiche Klicks).
+   *  Bausteine: klick (Metall, hell), tock (Magazin/Patrone sitzt, dumpf), ratsch (Schlitten/Verschluss/Pumpe gleitet). */
+  nachladen(art = 'pistole', dauer = 1.5, fehlend = 6) {
+    const n = Math.max(1, Math.min(8, Math.round(fehlend)));
+    for (const z of ladeUhren) clearTimeout(z); ladeUhren.length = 0;
+    const bei = (anteil: number, f: () => void) => ladeUhren.push(setTimeout(f, Math.max(0, anteil * dauer * 1000)));
+    const klick = (l = 0.35, hz = 3200) => { const a = ausgang(l); if (a) { knall(a, 0.035, hz, 7); ton(a, 0.03, hz * 0.7, hz * 0.6, 'triangle', 0.15); } };
+    const tock = (l = 0.4, hz = 900) => { const a = ausgang(l); if (a) { knall(a, 0.07, hz, 3); ton(a, 0.06, 180, 120, 'sine', 0.35); } };
+    const ratsch = (l = 0.35, lang = 0.12, hz = 2400) => { const a = ausgang(l); if (a) { knall(a, lang, hz, 1.5, 0.6); ton(a, 0.03, 2600, 2200, 'triangle', 0.12); } };
+    switch (art) {
+      case 'revolver': // Trommel ausschwenken, Hülsen klimpern raus, sechs Patronen einzeln, Trommel zuschnappen
+        bei(0, () => klick(0.35, 2600));
+        for (let i = 0; i < 4; i++) bei(0.08 + i * 0.025, () => klick(0.18, 4200 + Math.random() * 1500));
+        for (let i = 0; i < n; i++) bei(0.25 + i * (0.6 / Math.max(n, 3)), () => klick(0.22, 2800 + i * 60));
+        bei(0.92, () => { klick(0.45, 2200); tock(0.25, 1200); });
+        break;
+      case 'schrot': // Patronen einzeln in die Röhre, zum Schluss durchrepetieren
+        for (let i = 0; i < n; i++) bei(0.06 + i * (0.72 / Math.max(n, 3)), () => { tock(0.3, 700); klick(0.15, 2400); });
+        bei(0.82, () => ratsch(0.4, 0.09, 1800));
+        bei(0.9, () => { ratsch(0.45, 0.07, 2200); tock(0.3, 1100); });
+        break;
+      case 'gewehr': // Kammer auf und zurück, Patronen drücken, vor und zu
+        bei(0, () => { klick(0.35, 2600); ratsch(0.3, 0.1, 2000); });
+        for (let i = 0; i < Math.min(n, 5); i++) bei(0.3 + i * (0.4 / Math.max(Math.min(n, 5), 3)), () => klick(0.2, 3000));
+        bei(0.82, () => ratsch(0.35, 0.09, 2200));
+        bei(0.92, () => { klick(0.4, 2400); tock(0.2, 1000); });
+        break;
+      case 'mp': // Magazin raus, rein, Spannhebel nach hinten schlagen
+        bei(0, () => klick(0.32, 2800));
+        bei(0.5, () => tock(0.4, 800));
+        bei(0.78, () => { ratsch(0.35, 0.06, 2600); klick(0.35, 3400); });
+        break;
+      case 'sturm': // schwerer: Magazin raus, rein mit Klaps, Verschlussfang
+        bei(0, () => klick(0.32, 2400));
+        bei(0.48, () => { tock(0.45, 650); });
+        bei(0.56, () => tock(0.25, 500));
+        bei(0.8, () => { ratsch(0.4, 0.1, 2000); klick(0.4, 2600); });
+        break;
+      default: // Pistole: Magazin raus, rein, Schlitten vor
+        bei(0, () => klick(0.32, 3000));
+        bei(0.55, () => tock(0.38, 1000));
+        bei(0.8, () => { ratsch(0.3, 0.05, 3000); klick(0.38, 3600); });
+    }
+  },
+  /** Nachladen abgebrochen (Waffe gewechselt, gestorben): restliche Geräusche weg */
+  nachladenAus() { for (const z of ladeUhren) clearTimeout(z); ladeUhren.length = 0; },
 };
