@@ -39,8 +39,10 @@ const REITER_BILD: Record<Exclude<Reiter, 'cup'>, HubMotiv> = {
 };
 
 function ReiterBild({ reiter }: { reiter: Reiter }): React.JSX.Element {
-  // Der Cup hat kein Motiv im Atlas: ein gezeichneter Pokal (public/hub/navigation/cup.svg).
-  if (reiter === 'cup') return <img className="hb-nav-bild" src="/hub/navigation/cup.svg" alt="" />;
+  // Der Cup hat kein Motiv im Atlas, aber ein gemaltes Bild in derselben grün-goldenen Art
+  // (Tom, 20.12.2026: „im gleichen Stil wie die anderen“). Ein Einzelbild statt Atlas-Platz,
+  // weil der Reiter am 04.01.2027 wieder verschwindet.
+  if (reiter === 'cup') return <img className="hb-nav-bild" src="/hub/navigation/cup.webp" alt="" />;
   return <HubBildIcon motiv={REITER_BILD[reiter]} className="hb-nav-bild" />;
 }
 
