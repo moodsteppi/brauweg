@@ -248,3 +248,8 @@ Der BR-Client (`raid/br/haupt.ts`) nutzt `../client/klang.ts`, `figur.ts`, `effe
   - Werte: `panzer: 0.6`, Leben 420. Körpertreffer machen 60 % Schaden mit Metallfunken und Blechklang wie beim Polizisten, Kopftreffer vollen.
   - Bots zielen beim Koloss nicht bevorzugt auf den Kopf (`raum.ts`, Zielwahl).
   - Falls der royale-kern eigene Zombiewerte hat: dort mitziehen.
+- **Nachthorde als Pulk** (#911–#913, `gemeinsam/raum.ts` + `zombies.ts`): nur im Raid-Raum, nachts alle 40 s je Mensch 7 Zombies. Sie laufen über das Straßennetz auf den Spieler zu. Neues Ereignis `['pulk', spielerId, richtung, anzahl]`, der Client spielt dazu `klang.pulk(pan)` und zeigt eine rote Meldung mit Himmelsrichtung (`melden(text, true)`). Der BR hat keine Nacht, das gilt dort nur, falls ihr eine Nachtphase einbaut.
+- **Zielfernrohr Jagdgewehr** (20.12., `client/haupt.ts` + `index.html` `#fernrohr`):
+  - Gewehr voll gezielt ergibt Bildwinkel 13°, runden Ausschnitt, ausgeblendete Figur und Drehen ×0,28.
+  - Das Element hängt direkt hinter dem Canvas, damit die HUD darüber bleibt.
+  - Für den BR: im eigenen `haupt.ts` den Block mit `fernrohrAnteil` übernehmen (Kamera-Bildwinkel, Drehen, Figur ausblenden).
