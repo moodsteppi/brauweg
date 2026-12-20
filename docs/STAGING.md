@@ -50,6 +50,7 @@ Gesetzt sind (Stand 4. August 2026): `NODE_ENV`, `MIGRATE_ON_BOOT`,
 | `STAGE` | `staging` | Das kleine graue Schild in der Kopfzeile |
 | `STAFF_EMAILS` | `robin.hellmut+staging@gmail.com` | Testkonten, siehe Abschnitt 3 |
 | `STAGING_ZUGANG` | `name:passwort` (im Passwortmanager) | Webseite nur fürs Team, siehe unten (seit 27.10.2026) |
+| `CUP_HEUTE` | `2026-12-24` | BroweGGames-Cup schon vor dem 24.12. testen (seit 20.12.2026). **Nie in der Produktion; vor jedem Prod-Release entfernen** (`docs/APP-RELEASE.md`, „BroweGGames-Cup“) |
 
 **Warum eine Plus-Adresse und nicht die normale?** Nötig wäre es nicht —
 staging hat eine eigene Datenbank, dieselbe Adresse dort wäre ohnehin ein
