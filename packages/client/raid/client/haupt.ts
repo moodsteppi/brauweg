@@ -1255,7 +1255,8 @@ function ladenPruefen(dt: number) {
   if (bereit) {
     ladeFertig = true;
     // 20.12.: offline lief der Lobby-Countdown schon hinter dem Ladebildschirm (28 s Laden → nur noch 16 s Lobby) – ab hier neu
-    if (sitzung instanceof OfflineSitzung && sitzung.raum.warte > 0) sitzung.raum.warte = OFFLINE_LOBBY; ladeSchritt(1, 'Los!'); stadt.wahrzeichenFreigeben();
+    if (sitzung instanceof OfflineSitzung && sitzung.raum.warte > 0) sitzung.raum.warte = OFFLINE_LOBBY;
+    if (sitzung instanceof OnlineSitzung) sitzung.geladen(); ladeSchritt(1, 'Los!'); stadt.wahrzeichenFreigeben();
     // 13.12.: sofort entfernen – die 0,6-s-Überblendung des bildschirmfüllenden Verlaufs kostete ~120 ms Standbild (GPU/Compositing,
     // Hauptthread dabei untätig); mit hartem Schnitt 0 Hänger in fluglag
     const l = document.getElementById('laden'); if (l) { l.classList.add('weg'); l.remove(); }
