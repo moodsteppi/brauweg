@@ -30,7 +30,7 @@ export interface Teilnehmer extends Steckbrief {
   ack: number;
   leben: number;
   /** Bot: aktueller und vorheriger Wegknoten */
-  ziel?: number; vorher?: number; pause?: number; merk?: { x: number; y: number; haenger: number; zk?: string; budget?: number; neuFuer?: string };
+  ziel?: number; vorher?: number; pause?: number; merk?: { x: number; y: number; haenger: number; zk?: string; budget?: number; neuFuer?: string }; umweg?: { x: number; y: number; bis: number };
   /** Bot durchsucht ein Haus: Punkte der Reihe nach, zuletzt wieder hinaus */
   /** 19.12. Abend: Bot holt sich eine bewachte Truhe – Ziel-Kiste, Hängerprüfung, ausgelassene Kisten */
   wache?: { id: number; mx: number; my: number; haenger: number; seit: number; knoten: number[]; i: number }; wacheAus?: Set<number>;
@@ -770,7 +770,23 @@ export class Raum {
       const k = ro.knoten[ro.i]; zx = this.wege.x[k]; zy = this.wege.y[k];
       if (Math.hypot(zx - t.k.x, zy - t.k.y) < 2) { ro.i++; return true; }
     }
-    const soll = Math.atan2(zx - t.k.x, zy - t.k.y);
+    // 20.12.: niedrige Hindernisse (Palmenkübel am Bahnhofsplatz, 1,1 m) auf der Wegkante seitlich umgehen – Strahlen in Hüfthöhe
+    // sahen sie nicht, die Bots liefen dagegen. Alle halbe Sekunde in Kniehöhe prüfen, dann Zwischenpunkt 1,5/3/4,5 m quer
+    let lx = zx, ly = zy;
+    if (t.umweg && (Math.hypot(t.umweg.x - t.k.x, t.umweg.y - t.k.y) < 0.8 || this.tick > t.umweg.bis)) t.umweg = undefined;
+    if (!t.umweg && this.tick % 15 === t.id % 15) {
+      const dz = Math.hypot(zx - t.k.x, zy - t.k.y), knie = t.k.z + 0.45;
+      const f = this.welt.strahl(t.k.x, t.k.y, zx, zy, knie);
+      if (f < 1 && f * dz < 6) {
+        const ux = (zx - t.k.x) / dz, uy = (zy - t.k.y) / dz, h = Math.min(dz, f * dz + 1.5);
+        for (const q of [1.5, -1.5, 3, -3, 4.5, -4.5]) {
+          const px = t.k.x + ux * h + uy * q, py = t.k.y + uy * h - ux * q;
+          if (this.welt.strahl(t.k.x, t.k.y, px, py, knie) >= 1 && this.welt.strahl(px, py, zx, zy, knie) >= 1) { t.umweg = { x: px, y: py, bis: this.tick + 4 * TAKT }; break; }
+        }
+      }
+    }
+    if (t.umweg) { lx = t.umweg.x; ly = t.umweg.y; }
+    const soll = Math.atan2(lx - t.k.x, ly - t.k.y);
     let dw = soll - t.k.blick; dw = Math.atan2(Math.sin(dw), Math.cos(dw));
     t.absicht = { vor: 1, seit: 0, rennen: Math.abs(dw) < 0.4, springen: false, blick: t.k.blick + Math.max(-0.3, Math.min(0.3, dw)) };
     // festgefahren: neu planen
