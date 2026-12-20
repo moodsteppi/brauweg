@@ -7,6 +7,9 @@ import { KACHEL, RASTER, kachelName, hoeheVon, type Gelaende } from '../../../ra
 import { WAHRZEICHEN_GLSL, WAHRZEICHEN_GRUPPEN, wahrzeichenGruppe, wahrzeichenStil } from './wahrzeichenstil.ts';
 import { schilderLaden, schilderMesh } from './schilder.ts';
 import { INNEN_STREU, INNEN_HIMMEL } from './moebelbild.ts';
+/** 20.12.: Ebene nur für Schatten-Stellvertreter (Hauptkamera sieht sie nicht, die Schattenkamera schon) */
+export const SCHATTEN_EBENE = 1;
+const SCHATTEN_STELLVERTRETER = typeof location === 'undefined' || !location.search.includes('ohneschattenstellvertreter');
 
 export interface StadtOptionen { radius: number; fein: number; schatten: boolean }
 
@@ -1297,6 +1300,17 @@ export class Stadt {
         const waende = new THREE.Mesh(wg, this.wandMats);
         waende.castShadow = waende.receiveShadow = this.opt.schatten;
         k.gruppe.add(waende);
+        // 20.12. (Draw Calls = Haupt-CPU-Kosten, `notizen/callsjegruppe.cjs`: Schattenpass 149 von 445 am PC-Markt): die Wände haben je
+        // Kachel mehrere Materialgruppen, der Schattenpass zeichnete jede einzeln – obwohl er mit eigenem Tiefenmaterial rendert.
+        // Stellvertreter ohne Gruppen, teilt Lage- und Indexpuffer (kein Speicher extra), liegt nur auf der Schatten-Ebene.
+        if (this.opt.schatten && SCHATTEN_STELLVERTRETER) {
+          waende.castShadow = false;
+          const sg = new THREE.BufferGeometry();
+          sg.setAttribute('position', wg.getAttribute('position')); sg.setIndex(wg.index); sg.boundingSphere = wg.boundingSphere;
+          const sm = new THREE.Mesh(sg, this.wandMats[0]);
+          sm.castShadow = true; sm.layers.set(SCHATTEN_EBENE); sm.name = 'schattenwand';
+          k.gruppe.add(sm);
+        }
         // Innenräume (Erdgeschosse der begehbaren Häuser)
         if (f.ipos && f.ipos.length) {
           const ig = new THREE.BufferGeometry();

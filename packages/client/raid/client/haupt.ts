@@ -26,7 +26,7 @@ import { Effekte } from './effekte.ts';
 import { klang, motorKlang } from './klang.ts';
 import { ARTEN, DINGE, MOLOTOW_R, BRAND_DAUER, aufheben, dingZeile, waffenWert, type Art, type InventarSicht, type Ort } from '../../../raid-kern/src/kampf.ts';
 import { AUSBAU } from '../../../raid-kern/src/versteck.ts';
-import { Stadt, FASSADEN_ZEIT, BODEN_NASS } from './stadt.ts';
+import { Stadt, FASSADEN_ZEIT, BODEN_NASS, SCHATTEN_EBENE } from './stadt.ts';
 import { Baeume } from './baeume.ts';
 import { Rasen } from './rasen.ts';
 import { Stimmung } from './stimmung.ts';
@@ -134,6 +134,7 @@ sonne.castShadow = true;
 sonne.shadow.mapSize.set(stufe.schatten, stufe.schatten);
 sonne.shadow.bias = -0.0006; sonne.shadow.normalBias = 0.6;
 const sc = sonne.shadow.camera; sc.left = sc.bottom = -90; sc.right = sc.top = 90; sc.near = 10; sc.far = 900;
+sc.layers.enable(SCHATTEN_EBENE); // 20.12.: Schatten-Stellvertreter der Hauswände (stadt.ts)
 szene.add(sonne, sonne.target);
 const hemi = new THREE.HemisphereLight(0xeee2cc, 0x7a6650, 1.5); // 19.12. Abend: 1,5 statt 0,8 (Schattenseiten halb so hell wie in den bedeckten Fotos, Johannis 62 gegen ~140). 11.12.: 0,44 liess Schattenseiten fast schwarz (Johannis-Nordwand 30 statt ~130)
 szene.add(hemi);

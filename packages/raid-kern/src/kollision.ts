@@ -127,6 +127,19 @@ export class Grundrisse {
    * Kreis (Radius r) von (x, y) aus verschieben und aus Wänden herausdrücken. Höhe z: Kanten von Gebäuden,
    * deren Dach unter den Füßen liegt, zählen nicht (Garagen-Dächer).
    */
+  /** 20.12.: höchste Möbel-Oberkante (Kasten, nicht Barrikade) im Umkreis r, die zwischen fuss + 0,2 und fuss + bis liegt; sonst fuss.
+   *  Für den sichtbaren Sprung über eine Theke beim Hinterhalt-Ausbruch. */
+  moebelOben(x: number, y: number, r: number, fuss: number, bis: number): number {
+    let h = fuss;
+    for (const e of this.kantenIm(x - r, y - r, x + r, y + r, this.tmp)) {
+      const g = this.kanteGeb[e];
+      if (this.dach[g] < 1e6 || this.tuerHaus[e] >= 0 || this.oben[g] > fuss + bis || this.oben[g] < fuss + 0.2) continue;
+      const k = this.kanten, x1 = k[e * 4], y1 = k[e * 4 + 1], ex = k[e * 4 + 2] - x1, ey = k[e * 4 + 3] - y1, l2 = ex * ex + ey * ey || 1;
+      const t = Math.max(0, Math.min(1, ((x - x1) * ex + (y - y1) * ey) / l2));
+      if (Math.hypot(x - x1 - ex * t, y - y1 - ey * t) < r) h = Math.max(h, this.oben[g]);
+    }
+    return h;
+  }
   /** klettern > 0 (20.12., Hinterhalt-Ausbruch): Möbelkästen mit Oberkante unter fuss + klettern sind passierbar (Barrikaden nicht) */
   schieben(pos: { x: number; y: number }, dx: number, dy: number, r: number, fuss = -1e9, team = -1, klettern = 0) {
     const schritte = Math.max(1, Math.ceil(Math.hypot(dx, dy) / (r * 0.8)));
