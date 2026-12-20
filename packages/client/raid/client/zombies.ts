@@ -700,6 +700,8 @@ export class Zombies {
     if (u) { u.seit = -VERZUG / 1000; u.bissZeit = performance.now(); }
   }
 
+  /** 20.12.: Server-Takt, in dem die Zombies gerade gezeigt werden */
+  sichtTick = 0;
   stand(s: Stand) {
     this.verlauf.push(s);
     if (this.verlauf.length > 30) this.verlauf.shift();
@@ -786,6 +788,7 @@ export class Zombies {
       if (this.verlauf[i].zeit <= ziel && this.verlauf[i + 1].zeit >= ziel) { a = this.verlauf[i]; b = this.verlauf[i + 1]; break; }
     }
     const t = b.zeit > a.zeit ? Math.min(1, Math.max(0, (ziel - a.zeit) / (b.zeit - a.zeit))) : 1;
+    this.sichtTick = a.tick + (b.tick - a.tick) * t; // 20.12.: gezeigter Server-Takt der Zombies (Verzögerungsausgleich)
     const ia = new Map<number, ZombieZeile>(a.z.map((z) => [z[0], z]));
     const jetzt = performance.now();
     const kx = kamera.position.x, kz = kamera.position.z;
@@ -961,6 +964,9 @@ export class Zombies {
     if (!s) return;
     for (const z of s.z) if (z[6] !== 4) yield { x: z[1], y: z[2] };
   }
+
+  /** 20.12.: lebende Zombies dort, wo sie gerade gezeigt werden (Fadenkreuz rot – passt zum Verzögerungsausgleich) */
+  *gezeigte() { for (const u of this.liste.values()) if (u.obj.visible && u.liegen === 0) { const p = u.obj.position; yield { x: p.x, y: -p.z, z: p.y }; } }
 
   *naheJaeger(x: number, y: number, r: number) {
     const s = this.verlauf[this.verlauf.length - 1];

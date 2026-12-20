@@ -1502,13 +1502,15 @@ export class Raum {
   }
   /** sicht: gezeigter Server-Takt des Schützen (Menschen) – andere Spieler werden auf ihre Lage zu diesem Takt zurückgesetzt,
    *  höchstens 12 Takte (400 ms) zurück, sonst ohne Ausgleich */
-  private ziele(t: Teilnehmer, weite: number, sicht?: number): Ziel[] {
+  private ziele(t: Teilnehmer, weite: number, sicht?: number, zsicht?: number): Ziel[] {
     const zurueck = !t.bot && sicht !== undefined && Number.isFinite(sicht) && sicht <= this.tick && this.tick - sicht <= 12 ? sicht : undefined;
+    // 20.12.: Zombies über ihre Geschwindigkeit dorthin zurückrechnen, wo der Schütze sie sah (Läufer sprinten 7 m/s = 0,7 m in 100 ms)
+    const zback = !t.bot && zsicht !== undefined && Number.isFinite(zsicht) && zsicht <= this.tick && this.tick - zsicht <= 12 ? (this.tick - zsicht) / TAKT : 0;
     const aus: Ziel[] = [];
     for (const z of this.horde.zombies) {
       if (z.zustand === Z.TOT || Math.abs(z.x - t.k.x) > weite || Math.abs(z.y - t.k.y) > weite) continue;
       const A = artVon(z);
-      aus.push({ art: 'z', id: z.id, x: z.x, y: z.y, z: z.z, r: 0.42 * A.groesse, h: A.groesse });
+      aus.push({ art: 'z', id: z.id, x: z.x - z.vx * zback, y: z.y - z.vy * zback, z: z.z, r: 0.42 * A.groesse, h: A.groesse });
     }
     for (const o of this.teilnehmer.values()) {
       if (o === t || o.leben <= 0 || o.team === t.team) continue;
@@ -1656,7 +1658,7 @@ export class Raum {
       // (wie im BR) – nur Waffen mit einer Kugel, Salven streuen weiter
       const genau = !!e.zielen && tempo <= 0.5 && t.k.amBoden && t.salve === 0 && w.kugeln === 1;
       const streu = genau ? 0 : w.streuung * salve * (e.zielen ? 0.45 : 1) * (tempo > 0.5 ? 1.7 : 1) * (t.k.amBoden ? 1 : 2.5);
-      const ziele = this.ziele(t, w.weite, e.sicht);
+      const ziele = this.ziele(t, w.weite, e.sicht, e.zsicht);
       let ende = 0;
       const getroffen = new Map<Ziel, number>(), kopf = new Set<Ziel>(), weste = new Set<Ziel>();
       // Kopftreffer: Fadenkreuz-Strahl liegt beim Ziel auf Kopfhöhe (Zombie 1,8 m: 1,48–1,92 m; Spieler 1,25–1,7 m) – doppelter Schaden
