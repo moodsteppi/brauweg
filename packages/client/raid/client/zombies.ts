@@ -275,7 +275,7 @@ export class Zombies {
   private westeGeo = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry | null>();
   /** Rumpf-Dreiecke der Haut (Hauptknochen Wirbelsäule/Hüfte/Schlüsselbein, Höhe y0…y1 in Welt, ohne Arme) entlang der Normalen
    *  um ~2,5 cm aufgeblasen, mit eigener Planprojektion als UV (vorn linke, hinten rechte Texturhälfte). Je Hautgeometrie einmal. */
-  private hautWeste(haut: THREE.SkinnedMesh, y0: number, y1: number, speicher = this.westeGeo, dicke = 0.025): THREE.BufferGeometry | null {
+  private hautWeste(haut: THREE.SkinnedMesh, y0: number, y1: number, speicher = this.westeGeo, dicke = 0.025, arme = false): THREE.BufferGeometry | null {
     const alt = speicher.get(haut.geometry); if (alt !== undefined) return alt;
     const g = haut.geometry, pos = g.attributes.position, nor = g.attributes.normal, si = g.attributes.skinIndex, sw = g.attributes.skinWeight;
     if (!pos || !nor || !si || !sw) { speicher.set(g, null); return null; }
@@ -286,7 +286,9 @@ export class Zombies {
       haut.getVertexPosition(i, v); v.applyMatrix4(haut.matrixWorld); welt.push(v.clone());
       let best = 0, bi = 0, armAnteil = 0;
       for (let k = 0; k < 4; k++) { const wk = sw.getComponent(i, k), nm = namen[si.getComponent(i, k)] ?? ''; if (wk > best) { best = wk; bi = k; } if (arm.test(nm)) armAnteil += wk; }
-      ok[i] = v.y >= y0 && v.y <= y1 && rumpf.test(namen[si.getComponent(i, bi)] ?? '') && armAnteil < 0.25 ? 1 : 0;
+      // arme (20.12., Koloss-Schulterplatten): Haut, die vor allem an Oberarm/Schlüsselbein hängt, statt Rumpf
+      const haupt = namen[si.getComponent(i, bi)] ?? '';
+      ok[i] = v.y >= y0 && v.y <= y1 && (arme ? /upperarm|clavicle/i.test(haupt) : rumpf.test(haupt) && armAnteil < 0.25) ? 1 : 0;
     }
     const idx = g.index, tri: number[] = [];
     const anz = idx ? idx.count : n;
@@ -377,6 +379,7 @@ export class Zombies {
    *  Rostblechen über dem Rumpf (aufgeblasene Rumpfhaut wie die Polizeiweste, biegt sich mit) und glühende Augen. */
   private kolossTeile?: { haut: THREE.Material; auge: THREE.Mesh };
   private kolossGeo = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry | null>();
+  private kolossSchulter = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry | null>();
   private kolossRuesten(innen: THREE.Object3D) {
     if (!this.kolossTeile) {
       const c = document.createElement('canvas'); c.width = 512; c.height = 256;
@@ -398,7 +401,7 @@ export class Zombies {
       x.strokeStyle = '#3b2616'; x.lineWidth = 18; x.beginPath(); x.moveTo(10, 30); x.lineTo(246, 220); x.stroke();
       x.strokeStyle = '#6b5a48'; x.lineWidth = 3; x.beginPath(); x.moveTo(10, 30); x.lineTo(246, 220); x.stroke();
       const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-      const auge = new THREE.Mesh(new THREE.SphereGeometry(0.013, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 0.12, 0.04).multiplyScalar(3), toneMapped: false }));
+      const auge = new THREE.Mesh(new THREE.SphereGeometry(0.0115, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 0.12, 0.04).multiplyScalar(3), toneMapped: false }));
       this.kolossTeile = { haut: new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55, metalness: 0.6 }), auge };
     }
     innen.updateMatrixWorld(true);
@@ -413,13 +416,20 @@ export class Zombies {
       const w = new THREE.SkinnedMesh(hg, this.kolossTeile.haut); w.castShadow = true; w.frustumCulled = false;
       haut.parent!.add(w); w.bind(haut.skeleton, haut.bindMatrix);
     }
-    if (kopf) {
-      const g = ZOMBIE_ARTEN[3]?.groesse ?? 1, pk = kopf.getWorldPosition(new THREE.Vector3());
-      for (const sx of [-1, 1]) {
-        const a = this.kolossTeile.auge.clone(); a.scale.setScalar(g);
-        a.position.set(pk.x + sx * 0.03 * g, pk.y + Number((globalThis as any).__augeY ?? 0.05) * g, pk.z + Number((globalThis as any).__augeZ ?? 0.14) * g);
-        innen.parent!.add(a); a.updateMatrixWorld(true); kopf.attach(a);
-      }
+    // Augen an den Augenknochen (L_Eye/R_Eye), etwas vor die Augenhöhle; Rückfall: geschätzt vom Kopfknochen aus (Probe koloss/b_kopf_mark.png)
+    const g = ZOMBIE_ARTEN[3]?.groesse ?? 1;
+    const augen: THREE.Object3D[] = []; innen.traverse((b) => { if ((b as THREE.Bone).isBone && /^[LR]_Eye$/.test(b.name)) augen.push(b); });
+    const pk = kopf?.getWorldPosition(new THREE.Vector3());
+    const lagen = augen.length === 2 ? augen.map((b) => b.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0, Number((globalThis as any).__augeZ ?? 0.018) * g)))
+      : pk ? [-1, 1].map((sx) => new THREE.Vector3(pk.x + sx * 0.03 * g, pk.y + 0.05 * g, pk.z + 0.14 * g)) : [];
+    lagen.forEach((p, i) => {
+      const a = this.kolossTeile!.auge.clone(); a.scale.setScalar(g); a.position.copy(p);
+      innen.parent!.add(a); a.updateMatrixWorld(true); (augen[i] ?? kopf)!.attach(a);
+    });
+    // Schulterplatten: Haut an Oberarm/Schlüsselbein oberhalb der Achsel, 5 cm aufgedickt
+    if (haut) {
+      const sg = this.hautWeste(haut, pn.y - 0.2 * g, pn.y + 0.06 * g, this.kolossSchulter, 0.05, true);
+      if (sg) { const w = new THREE.SkinnedMesh(sg, this.kolossTeile.haut); w.castShadow = true; w.frustumCulled = false; haut.parent!.add(w); w.bind(haut.skeleton, haut.bindMatrix); }
     }
   }
 
