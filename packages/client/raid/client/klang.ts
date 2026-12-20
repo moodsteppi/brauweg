@@ -105,6 +105,8 @@ export const klang = {
     }
     knall(a, 0.5, 2200, 0.8, 0.4);
   },
+  /** 20.12.: Pulk im Anmarsch – fernes Stöhnen vieler (6 Stimmen über 1,6 s, alle aus derselben Richtung; stoehnen hört nur bis 28 m, daher 14–22 m) */
+  pulk(pan: number) { for (let k = 0; k < 6; k++) setTimeout(() => this.stoehnen(14 + Math.random() * 8, pan * (0.8 + Math.random() * 0.2)), k * 260 + Math.random() * 120); },
   stoehnen(abstand: number, pan: number) {
     const a = ausgang(nachAbstand(abstand, 28) * 0.45, pan); if (!a) return;
     const f = 70 + Math.random() * 50;

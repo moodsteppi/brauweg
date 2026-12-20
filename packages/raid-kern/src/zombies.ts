@@ -166,10 +166,13 @@ export class Horde {
 
   /** Test/Aufnahme: n Zombies im Ring um einen Punkt aufstellen */
   /** n ruhende Zombies (weit weg) in den Ring rMin…rMax um (x, y) holen; mit ziel laufen sie suchend dorthin */
+  /** Richtung (rad, 0 = Nord, im Uhrzeigersinn) des letzten herholen – für die Pulk-Warnung */
+  letzteRichtung = 0;
   herholen(x: number, y: number, n: number, rMin = 8, rMax = 30, ziel?: { x: number; y: number }, pulk = false) {
     let k = 0, versuche = 0;
     // 20.12.: Pulk – alle aus einer Richtung (±0,35 rad) statt rundum verteilt
     const richtung = this.zufall() * Math.PI * 2;
+    this.letzteRichtung = richtung;
     const anz = this.zombies.length, start = Math.floor(this.zufall() * anz);
     for (let q = 0; q < anz && versuche < 120; q++) {
       if (k >= n) break;
