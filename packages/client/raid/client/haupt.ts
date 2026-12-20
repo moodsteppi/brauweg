@@ -184,7 +184,9 @@ if (eigeneGruppe) {
 let regelBild: ((a: Art) => string | null) | undefined;
 const regelArgs = { bild: (a: Art) => regelBild?.(a) ?? null };
 const vorModus = params.get('modus') ?? localStorage.getItem('raid-modus') ?? 'squad';
-const modusWahlZeigen = !params.has('ohnemenue') && (params.has('menue') || (!!serverAdresse && IM_BROWEG && !params.has('modus')));
+// Die Teamgröße wählt man in der Broweg-Lobby im Modus-Blatt (Robin, 20.12.2026: „das extra Menü war dafür
+// nicht gedacht“) — sie kommt als ?modus. Das eigene Startmenü bleibt nur zum Ausprobieren über ?menue.
+const modusWahlZeigen = params.has('menue') && !params.has('ohnemenue');
 const modusMenue: Promise<Modus> | null = modusWahlZeigen ? startmenue({
   ...regelArgs, vorwahl: vorModus in TEAMGROESSE ? (vorModus as Modus) : 'squad',
   link: serverAdresse ? (() => { const u = new URL(location.href); for (const k of ['name', 'skin', 'modus']) u.searchParams.delete(k); return u.toString(); })() : null,

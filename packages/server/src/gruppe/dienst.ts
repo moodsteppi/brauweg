@@ -45,6 +45,8 @@ import { CODE_ZEICHEN, createTable, joinTable } from '../tables/service.js';
 
 /** Wer freie Plätze füllt: Bots, die Mitspielersuche — oder niemand („Nur wir“, nur Freunde am Tisch). */
 export type Auffuellen = 'bots' | 'online' | 'keine';
+/** Teamgröße im Göttingen Raid — dieselben Kennungen wie `modus` in packages/raid-kern (protokoll.ts). */
+export type Teamgroesse = 'solo' | 'duo' | 'trio' | 'squad';
 export const GRUPPE_MAX = 12;
 /** Gilt als online, wer so lange zuletzt nachgefragt hat. */
 export const ONLINE_MS = 15_000;
@@ -110,7 +112,9 @@ interface Gruppe {
    * dann mit der Gruppenkennung dorthin und landen im selben Team (12.12.2026).
    */
   ziel?: 'raid';
-  ausflug?: { ziel: 'raid'; nr: number; am: number };
+  /** Teamgröße des Raids (Robin, 20.12.2026: Solo/Duo/Trio/Squad im Modus-Blatt, nicht im Raid selbst). */
+  teamgroesse?: Teamgroesse;
+  ausflug?: { ziel: 'raid'; nr: number; am: number; teamgroesse?: Teamgroesse };
   arena?: HeimArena;
   arenaSucheSeit?: number;
   arenaStart?: { spiel: HeimArena; am: number; sitze: Map<string, ArenaSitz> };
@@ -159,7 +163,8 @@ export interface GruppenSicht {
   readonly tisch: { id: string; gameId: GameId; nr: number; teilnehmer: readonly string[] } | null;
   /** Gewähltes Spiel mit eigener Seite (statt `modus`), und der Start dorthin (`nr` neu = alle gehen hin). */
   readonly ziel?: 'raid';
-  readonly ausflug?: { ziel: 'raid'; nr: number };
+  readonly teamgroesse?: Teamgroesse;
+  readonly ausflug?: { ziel: 'raid'; nr: number; teamgroesse?: Teamgroesse };
   /** Läuft eine gemeinsame Suche: wie lange noch, wie viele (mit Fremden) im Fenster. */
   /** `config`: der Regelsatz des Suchfensters (Suchstand in schlange.ts) — das Kartrennen lädt daraus die Strecke vor. */
   readonly suche: { gameId: GameId | HeimArena; restMs: number; suchende: number; config?: unknown } | null;
@@ -475,19 +480,21 @@ export class GruppenDienst {
    * Spiel mit eigener Seite wählen (`los` = gleich starten): Wer führt, wählt;
    * mit `los` gehen alle Mitglieder hin (Sicht `ausflug`, 60 s gültig).
    */
-  zielWaehlen(kontoId: string, name: string, ziel: 'raid' | null, los: boolean): GruppenSicht {
+  zielWaehlen(kontoId: string, name: string, ziel: 'raid' | null, los: boolean, teamgroesse?: Teamgroesse): GruppenSicht {
     this.lebt(kontoId);
     const gruppe = this.eigeneOderNeue(kontoId, name);
     if (gruppe.fuehrt !== kontoId) throw forbidden('nichtFuehrend');
     if (gruppe.countdown || gruppe.startet || gruppe.suche || gruppe.arenaSucheSeit !== undefined) throw conflict('startLaeuft');
     if (ziel) {
       gruppe.ziel = ziel;
+      // Ohne Angabe bleibt die zuletzt gewählte Größe (ein älterer Client schickt keine mit).
+      if (teamgroesse) gruppe.teamgroesse = teamgroesse;
       delete gruppe.arena;
       delete gruppe.arenaStart;
     } else delete gruppe.ziel;
     if (ziel && los) {
       gruppe.zaehler += 1;
-      gruppe.ausflug = { ziel, nr: gruppe.zaehler, am: this.jetzt() };
+      gruppe.ausflug = { ziel, nr: gruppe.zaehler, am: this.jetzt(), ...(gruppe.teamgroesse ? { teamgroesse: gruppe.teamgroesse } : {}) };
     }
     return this.sicht(gruppe, kontoId);
   }
@@ -939,8 +946,9 @@ export class GruppenDienst {
       countdownRest: gruppe.countdown ? Math.max(0, gruppe.countdown.bis - this.jetzt()) : null,
       startFehler: gruppe.startFehler,
       tisch: gruppe.tisch ? { id: gruppe.tisch.id, gameId: gruppe.tisch.gameId, nr: gruppe.tisch.nr, teilnehmer: gruppe.tisch.teilnehmer } : null,
-      ...(gruppe.ziel ? { ziel: gruppe.ziel } : {}),
-      ...(gruppe.ausflug && this.jetzt() - gruppe.ausflug.am < 60_000 ? { ausflug: { ziel: gruppe.ausflug.ziel, nr: gruppe.ausflug.nr } } : {}),
+      ...(gruppe.ziel ? { ziel: gruppe.ziel, ...(gruppe.teamgroesse ? { teamgroesse: gruppe.teamgroesse } : {}) } : {}),
+      ...(gruppe.ausflug && this.jetzt() - gruppe.ausflug.am < 60_000
+        ? { ausflug: { ziel: gruppe.ausflug.ziel, nr: gruppe.ausflug.nr, ...(gruppe.ausflug.teamgroesse ? { teamgroesse: gruppe.ausflug.teamgroesse } : {}) } } : {}),
       suche: fenster && gruppe.arena ? {
         gameId: gruppe.arena, restMs: Math.max(0, fenster[0]!.arenaSucheSeit! + 30_000 - this.jetzt()),
         suchende: fenster.reduce((n, g) => n + g.mitglieder.length, 0),
