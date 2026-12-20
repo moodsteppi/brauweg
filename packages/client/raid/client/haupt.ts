@@ -317,7 +317,7 @@ let inv: InventarSicht | null = null;
 const rucksack = rucksackBauen(el('taschen'));
 let fortschritt: { dauer: number; rest: number } | null = null;
 let meldungZeit = 0;
-function melden(text: string) { anz.meldung.textContent = text; anz.meldung.style.opacity = '1'; meldungZeit = 1.8; }
+function melden(text: string, warnung = false) { anz.meldung.textContent = text; anz.meldung.classList.toggle('warnung', warnung); anz.meldung.style.opacity = '1'; meldungZeit = warnung ? 3.5 : 1.8; }
 // Direkt geöffnet: einmal sagen, dass der Link Freunde ins eigene Team holt (länger stehen lassen)
 if (eigeneGruppe) setTimeout(() => { melden('Link aus der Adresszeile teilen – wer ihn öffnet, kommt in dein Team'); meldungZeit = 6; }, 4000);
 // Hotbar (Robin 13.12.: „eine Hotbar mit Items und Waffen, die man dabei hat“): 1 Nahkampf, 2 Fernwaffe, 3 Verband, 4 Erste Hilfe, 5 Bretter.
@@ -719,7 +719,7 @@ function ereignis(e: (string | number)[]) {
       const w = Number(e[2]), px = ich.x + Math.sin(w) * 40, py = ich.y + Math.cos(w) * 40;
       klang.pulk(pan(px, py));
       const himmel = ['Norden', 'Nordosten', 'Osten', 'Südosten', 'Süden', 'Südwesten', 'Westen', 'Nordwesten'][Math.round(((w % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) / (Math.PI / 4)) % 8];
-      melden(`Eine Horde kommt aus dem ${himmel}!`);
+      melden(`Eine Horde kommt aus dem ${himmel}!`, true);
       break;
     }
     case 'faehrte': { const t = rundebild?.ereignis(e, ichId, (id) => sitzung.steckbriefe.get(id)?.name ?? '?'); if (t) melden(t); break; }
