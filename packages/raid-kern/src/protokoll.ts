@@ -33,6 +33,8 @@ export type AnServer =
   /** gruppe: Kennung der Broweg-Gruppe (Lobby) – alle mit derselben Kennung kommen ins selbe Team (12.12.) */
   | { t: 'hallo'; name: string; skin: string; modus: Modus; gruppe?: string }
   | { t: 'ein'; e: Eingabe[] }
+  /** 20.12.: Welt geladen, Ladebildschirm weg – verlängert die Warte-Lobby (Raum.geladenMelden) */
+  | { t: 'geladen' }
   /** nur lokale Proben (Server mit GR_PROBE=1): Figur an einen Punkt setzen */
   | { t: 'probe'; x: number; y: number; /** 20.12.: Ding geben (nur Proben) */ gib?: string; n?: number };
 

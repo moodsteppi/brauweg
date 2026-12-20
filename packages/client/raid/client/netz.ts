@@ -96,6 +96,8 @@ export class OnlineSitzung implements Sitzung {
   }
   private schicke(n: AnServer) { if (this.ws.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(n)); }
   senden(e: Eingabe) { this.puffer.push(e); }
+  /** 20.12.: Ladebildschirm weg (verlängert die Warte-Lobby) */
+  geladen() { this.schicke({ t: 'geladen' }); }
   takt() {
     if (this.puffer.length) { this.schicke({ t: 'ein', e: this.puffer }); this.puffer = []; }
   }

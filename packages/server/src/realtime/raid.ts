@@ -84,6 +84,12 @@ class Runde {
     return true;
   }
 
+  /** 20.12.: Spieler hat fertig geladen – Warte-Lobby läuft für ihn noch mindestens 20 s (höchstens 120 s gesamt, Raum.geladenMelden) */
+  geladen(ws: WebSocket): void {
+    const id = this.verbindungen.get(ws);
+    if (id !== undefined) this.raum.geladenMelden(id);
+  }
+
   eingabe(ws: WebSocket, e: Parameters<Raum['eingabe']>[1]): void {
     const id = this.verbindungen.get(ws);
     if (id !== undefined) this.raum.eingabe(id, e.slice(0, 10));
@@ -248,6 +254,8 @@ export class RaidGateway {
         const gruppe = typeof n.gruppe === 'string' && n.gruppe ? n.gruppe.slice(0, 40) : undefined;
         if (!r.beitreten(ws, String(n.name ?? '').slice(0, 20) || 'Bro', String(n.skin ?? 'kuh'), gruppe)) { ws.close(4000, 'voll'); return; }
         this.runde.set(ws, r);
+      } else if (n.t === 'geladen') {
+        this.runde.get(ws)?.geladen(ws);
       } else if (n.t === 'ein') {
         if (Array.isArray(n.e)) this.runde.get(ws)?.eingabe(ws, n.e);
       }

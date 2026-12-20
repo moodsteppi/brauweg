@@ -899,8 +899,16 @@ export class Raum {
   warte = 0;
   private warteDinge = new Set<number>();
   private warteNachfuellen = 0;
+  /** 20.12. (Robin: „alle richtig vernünftig vorladen“): wer fertig geladen hat, bekommt noch mindestens 20 s Lobby – die ganze
+   *  Lobby dauert aber höchstens WARTE_MAX s (sonst hielte ein langsamer Nachzügler alle fest) */
+  static WARTE_MAX = 120;
+  private warteGesamt = 0;
+  geladenMelden(id: number) {
+    if (this.warte <= 0 || !this.teilnehmer.has(id)) return;
+    this.warte = Math.max(this.warte, Math.min(20, Raum.WARTE_MAX - this.warteGesamt));
+  }
   warteStarten(sek: number) {
-    this.warte = sek;
+    this.warte = sek; this.warteGesamt = 0;
     const arten: [Art, number][] = [['pistole', 36], ['revolver', 36], ['mp', 60], ['schrot', 24], ['sturm', 60], ['gewehr', 20], ['werfer', 4]];
     let n = 0;
     const legen = (art: Art, anz: number, stufe?: number) => {
@@ -931,7 +939,7 @@ export class Raum {
     }
   }
   private warteSchritt(dt: number) {
-    this.warte -= dt;
+    this.warte -= dt; this.warteGesamt += dt;
     this.warteNachfuellen -= dt;
     if (this.warteNachfuellen <= 0) { this.warteNachfuellen = 4; this.warteZombies(); }
     if (this.warte > 0) return;
