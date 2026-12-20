@@ -955,6 +955,13 @@ export class Zombies {
 
   getroffen(id: number) { const u = this.liste.get(id); if (u) u.trefferBis = performance.now() + 350; }
   /** für Geräusche: Zombies in der Nähe, die gerade jagen */
+  /** 20.12.: alle nicht toten Zombies der letzten Zeile (für das Ziel unter dem Fadenkreuz) */
+  *lebende() {
+    const s = this.verlauf[this.verlauf.length - 1];
+    if (!s) return;
+    for (const z of s.z) if (z[6] !== 4) yield { x: z[1], y: z[2] };
+  }
+
   *naheJaeger(x: number, y: number, r: number) {
     const s = this.verlauf[this.verlauf.length - 1];
     if (!s) return;

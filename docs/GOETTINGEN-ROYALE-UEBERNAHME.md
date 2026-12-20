@@ -253,3 +253,7 @@ Der BR-Client (`raid/br/haupt.ts`) nutzt `../client/klang.ts`, `figur.ts`, `effe
   - Gewehr voll gezielt ergibt Bildwinkel 13°, runden Ausschnitt, ausgeblendete Figur und Drehen ×0,28.
   - Das Element hängt direkt hinter dem Canvas, damit die HUD darüber bleibt.
   - Für den BR: im eigenen `haupt.ts` den Block mit `fernrohrAnteil` übernehmen (Kamera-Bildwinkel, Drehen, Figur ausblenden).
+- **Schuss geht zum Fadenkreuz (`zielG`, 20.12., wichtig auch für den BR):**
+  - Die Schulterkamera sitzt beim Zielen 1,55 m rechts. Der Server schoss bisher parallel daneben, jede Kugel lag 1,55 m links vom Fadenkreuz.
+  - Neu im Kern: Das Eingabefeld `zielG` (Schussrichtung in rad) gilt, wenn es höchstens 0,6 rad vom Blick abweicht.
+  - Der Raid-Client rechnet es in `zielGier()` (`client/haupt.ts`) aus. Falls der royale-kern denselben Schuss rechnet und der BR-Client dieselbe Schulterkamera hat: beides übernehmen.
