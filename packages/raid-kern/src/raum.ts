@@ -1212,7 +1212,7 @@ export class Raum {
       // Riese: gut ausgerüstete Bots schießen weiter, auch wenn er zu seinem Platz zurückgeht (sonst erholt er sich dort)
       const gefaehrlich = z.zustand === Z.JAGEN || z.zustand === Z.ANGRIFF || d < 2.2 || (z.art === RIESE && d < 15 && this.botStark(t));
       // 19.12. Abend: nur mit freier Sicht (oder ganz nah) – vorher schossen Bots Kugeln in Wände, hinter denen ein Zombie jagte
-      if (gefaehrlich && (!ziel || d < ziel.d) && (d < 2.2 || (this.welt.strahl(t.k.x, t.k.y, z.x, z.y, t.k.z + 1.3) >= 1 && !this.autoImWeg(t.k.x, t.k.y, z.x, z.y)))) ziel = { x: z.x, y: z.y, z: z.z, d, blaeher: z.art === BLAEHER, weste: !!artVon(z).panzer, gross: z.art === RIESE };
+      if (gefaehrlich && (!ziel || d < ziel.d) && (d < 2.2 || (this.welt.strahl(t.k.x, t.k.y, z.x, z.y, t.k.z + 1.3) >= 1 && !this.autoImWeg(t.k.x, t.k.y, z.x, z.y)))) ziel = { x: z.x, y: z.y, z: z.z, d, blaeher: z.art === BLAEHER, weste: !!artVon(z).panzer && z.art !== KOLOSS, gross: z.art === RIESE }; // 20.12.: Koloss-Kopf (2,5 m) zielen Bots nicht bevorzugt an – er soll der zähe Brocken bleiben
     }
     if (!ziel) return false;
     // Bläher (13.12.): nicht in seinem Platz-Umkreis erledigen – rückwärts weg (Blick bleibt auf ihm), erst ab PLATZ_R + 1 m schießen
