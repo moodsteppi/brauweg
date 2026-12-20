@@ -712,6 +712,15 @@ function ereignis(e: (string | number)[]) {
     case 'versteck': if (e[1] === sitzung.team && e[3] !== ichId) melden('Euer Team hat ein Versteck – siehe Karte'); break;
     case 'ausbau': if (e[1] === sitzung.team && e[3] !== ichId) { const a = AUSBAU.find((x) => x.id === e[2]); if (a) melden(`${a.name} gebaut`); } break;
     case 'ueberfall': if (e[1] === sitzung.team) melden(`${sitzung.steckbriefe.get(e[2] as number)?.name ?? 'Jemand'} plündert euer Lager!`); break;
+    case 'pulk': {
+      // 20.12.: Nachthorde im Anmarsch – Stöhnen aus der Richtung und Meldung mit Himmelsrichtung
+      if (e[1] !== ichId) break;
+      const w = Number(e[2]), px = ich.x + Math.sin(w) * 40, py = ich.y + Math.cos(w) * 40;
+      klang.pulk(pan(px, py));
+      const himmel = ['Norden', 'Nordosten', 'Osten', 'Südosten', 'Süden', 'Südwesten', 'Westen', 'Nordwesten'][Math.round(((w % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) / (Math.PI / 4)) % 8];
+      melden(`Eine Horde kommt aus dem ${himmel}!`);
+      break;
+    }
     case 'faehrte': { const t = rundebild?.ereignis(e, ichId, (id) => sitzung.steckbriefe.get(id)?.name ?? '?'); if (t) melden(t); break; }
     // Rundenende: Tot-/Gerettet-Schild weg, sonst liegen „Erwischt!“ und „Runde vorbei“ übereinander (allein gegen Bots)
     case 'ende': totSchild.style.display = 'none'; rundebild?.ereignis(e, ichId, (id) => sitzung.steckbriefe.get(id)?.name ?? '?'); break;

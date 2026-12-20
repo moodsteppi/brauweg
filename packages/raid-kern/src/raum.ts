@@ -444,7 +444,11 @@ export class Raum {
     if (PHASEN[Math.min(phase, 4)].nacht && this.tick % (TAKT * 40) === 0) {
       // 20.12.: als Pulk aus einer Richtung und suchend auf den Spieler zu (vorher rundum verteilt und dösend – sie kamen einzeln oder gar
       // nicht; Messung rundenausgang: bewaffnete Spieler erschießen einzelne Zombies der Reihe nach)
-      for (const t of this.teilnehmer.values()) if (!t.bot && t.leben > 0 && !t.draussen) this.horde.herholen(t.k.x, t.k.y, 7, 35, 60, Raum.nachtPulk ? { x: t.k.x, y: t.k.y } : undefined, Raum.nachtPulk);
+      for (const t of this.teilnehmer.values()) if (!t.bot && t.leben > 0 && !t.draussen) {
+        const k = this.horde.herholen(t.k.x, t.k.y, 7, 35, 60, Raum.nachtPulk ? { x: t.k.x, y: t.k.y } : undefined, Raum.nachtPulk);
+        // Vorwarnung an diesen Spieler: aus welcher Richtung (Stöhnen + Meldung im Client)
+        if (k > 0 && Raum.nachtPulk) this.ereignisse.push(['pulk', t.id, Math.round(this.horde.letzteRichtung * 100) / 100, k]);
+      }
       // Verstecke mit Leuten drin bekommen Besuch an der Tür (wie die Horden: nur, wo Menschen mitspielen)
       if (this.haeuser) for (const v of this.verstecke.values()) {
         const team = [...this.teilnehmer.values()].filter((t) => t.team === v.team);
