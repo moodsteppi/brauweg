@@ -275,10 +275,10 @@ export class Zombies {
   private westeGeo = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry | null>();
   /** Rumpf-Dreiecke der Haut (Hauptknochen Wirbelsäule/Hüfte/Schlüsselbein, Höhe y0…y1 in Welt, ohne Arme) entlang der Normalen
    *  um ~2,5 cm aufgeblasen, mit eigener Planprojektion als UV (vorn linke, hinten rechte Texturhälfte). Je Hautgeometrie einmal. */
-  private hautWeste(haut: THREE.SkinnedMesh, y0: number, y1: number): THREE.BufferGeometry | null {
-    const alt = this.westeGeo.get(haut.geometry); if (alt !== undefined) return alt;
+  private hautWeste(haut: THREE.SkinnedMesh, y0: number, y1: number, speicher = this.westeGeo, dicke = 0.025): THREE.BufferGeometry | null {
+    const alt = speicher.get(haut.geometry); if (alt !== undefined) return alt;
     const g = haut.geometry, pos = g.attributes.position, nor = g.attributes.normal, si = g.attributes.skinIndex, sw = g.attributes.skinWeight;
-    if (!pos || !nor || !si || !sw) { this.westeGeo.set(g, null); return null; }
+    if (!pos || !nor || !si || !sw) { speicher.set(g, null); return null; }
     haut.updateMatrixWorld(true);
     const namen = haut.skeleton.bones.map((b) => b.name), rumpf = /spine|waist|pelvis|hip|clavicle|neck/i, arm = /arm|hand|elbow|shoulder|finger|thumb/i;
     const n = pos.count, welt: THREE.Vector3[] = [], ok = new Uint8Array(n), v = new THREE.Vector3();
@@ -291,13 +291,13 @@ export class Zombies {
     const idx = g.index, tri: number[] = [];
     const anz = idx ? idx.count : n;
     for (let t = 0; t < anz; t += 3) { const a = idx ? idx.getX(t) : t, b = idx ? idx.getX(t + 1) : t + 1, c = idx ? idx.getX(t + 2) : t + 2; if (ok[a] && ok[b] && ok[c]) tri.push(a, b, c); }
-    if (tri.length < 300) { this.westeGeo.set(g, null); return null; }
+    if (tri.length < 300) { speicher.set(g, null); return null; }
     // Planprojektion im Raum des Zombies (Weltbox der Auswahl): u nach x (hinten gespiegelt, damit lesbar), v nach Höhe
     let xmin = 9, xmax = -9, mx = 0, mz = 0, k = 0;
     for (let i = 0; i < n; i++) if (ok[i]) { const w = welt[i]; xmin = Math.min(xmin, w.x); xmax = Math.max(xmax, w.x); mx += w.x; mz += w.z; k++; }
     mz /= k; mx = (xmin + xmax) / 2; const halb = Math.max(0.05, (xmax - xmin) / 2); // Mitte der Breite (Mittelwert lag links: Arme/Schultern ungleich verteilt)
     const neu = new THREE.BufferGeometry(), p2 = new Float32Array(n * 3), uv = new Float32Array(n * 2);
-    const s = haut.matrixWorld.getMaxScaleOnAxis() || 1, auf = 0.025 / s; // 2,5 cm in Weltmaß
+    const s = haut.matrixWorld.getMaxScaleOnAxis() || 1, auf = dicke / s; // 2,5 cm (Koloss-Panzer 4 cm) in Weltmaß
     const nl = new THREE.Vector3(), nw = new THREE.Vector3(), nm = new THREE.Matrix3().getNormalMatrix(haut.matrixWorld);
     for (let i = 0; i < n; i++) {
       nl.fromBufferAttribute(nor, i);
@@ -312,7 +312,7 @@ export class Zombies {
     neu.setAttribute('normal', nor.clone()); neu.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     neu.setAttribute('skinIndex', si.clone()); neu.setAttribute('skinWeight', sw.clone());
     neu.setIndex(tri);
-    this.westeGeo.set(g, neu);
+    speicher.set(g, neu);
     return neu;
   }
   private westeAnziehen(u: Untoter, innen: THREE.Object3D) {
@@ -370,6 +370,56 @@ export class Zombies {
       k.position.set(pn.x, pn.y + 0.2 * g, pn.z + 0.01);
       innen.parent!.add(k); k.updateMatrixWorld(true); kopf.attach(k);
       u.muetze = { o: k };
+    }
+  }
+
+  /** 20.12.: Koloss sah im Bild aus wie ein aufgeblasener Schlurfer (`runde27/zombiehoehe.png`). Jetzt: Panzer aus vernieteten
+   *  Rostblechen über dem Rumpf (aufgeblasene Rumpfhaut wie die Polizeiweste, biegt sich mit) und glühende Augen. */
+  private kolossTeile?: { haut: THREE.Material; auge: THREE.Mesh };
+  private kolossGeo = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry | null>();
+  private kolossRuesten(innen: THREE.Object3D) {
+    if (!this.kolossTeile) {
+      const c = document.createElement('canvas'); c.width = 512; c.height = 256;
+      const x = c.getContext('2d')!;
+      let s = 11; const z = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+      x.fillStyle = '#26211c'; x.fillRect(0, 0, 512, 256);
+      // Bleche: je Hälfte (vorn/hinten) ein Raster schiefer Platten, Rost fleckig, Kanten dunkel, Nieten hell
+      for (const h0 of [0, 256]) for (let r = 0; r < 3; r++) for (let k = 0; k < 3; k++) {
+        const bx = h0 + 6 + k * 82 + (z() - 0.5) * 10, by = 8 + r * 80 + (z() - 0.5) * 10, bw = 78 + z() * 12, bh = 72 + z() * 10;
+        // v2 (Bild blatt_v1: las sich als orange Schwimmweste): Grundton graues Stahlblech, Rost nur fleckig, Schrammen hell
+        const ton = 62 + z() * 26;
+        x.fillStyle = `rgb(${ton + 6},${ton + 2},${ton - 4})`; x.fillRect(bx, by, bw, bh);
+        for (let f = 0; f < 7; f++) { x.fillStyle = `rgba(${95 + z() * 40},${48 + z() * 22},${22 + z() * 10},${0.35 + z() * 0.35})`; x.beginPath(); x.ellipse(bx + z() * bw, by + z() * bh, 4 + z() * 16, 3 + z() * 10, z() * 3, 0, 6.3); x.fill(); }
+        x.strokeStyle = 'rgba(170,165,155,0.5)'; x.lineWidth = 1.2; for (let f = 0; f < 4; f++) { const sx = bx + z() * bw, sy = by + z() * bh; x.beginPath(); x.moveTo(sx, sy); x.lineTo(sx + (z() - 0.5) * 30, sy + (z() - 0.5) * 14); x.stroke(); }
+        x.strokeStyle = '#1c130e'; x.lineWidth = 4; x.strokeRect(bx, by, bw, bh);
+        x.fillStyle = '#8f8a80'; for (const [nx, ny] of [[6, 6], [bw - 6, 6], [6, bh - 6], [bw - 6, bh - 6]]) { x.beginPath(); x.arc(bx + nx, by + ny, 3.2, 0, 6.3); x.fill(); }
+      }
+      // Gurt quer über die Brust (vorn) und Schweißnaht
+      x.strokeStyle = '#3b2616'; x.lineWidth = 18; x.beginPath(); x.moveTo(10, 30); x.lineTo(246, 220); x.stroke();
+      x.strokeStyle = '#6b5a48'; x.lineWidth = 3; x.beginPath(); x.moveTo(10, 30); x.lineTo(246, 220); x.stroke();
+      const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+      const auge = new THREE.Mesh(new THREE.SphereGeometry(0.013, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 0.12, 0.04).multiplyScalar(3), toneMapped: false }));
+      this.kolossTeile = { haut: new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55, metalness: 0.6 }), auge };
+    }
+    innen.updateMatrixWorld(true);
+    let wa: THREE.Object3D | undefined, ne: THREE.Object3D | undefined, kopf: THREE.Object3D | undefined;
+    innen.traverse((b) => { if (!(b as THREE.Bone).isBone) return; if (b.name === 'Waist') wa = b; if (b.name === 'NeckTwist01') ne = b; if (/head$/i.test(b.name) && !kopf) kopf = b; });
+    if (!wa || !ne) return;
+    const pw = wa.getWorldPosition(new THREE.Vector3()), pn = ne.getWorldPosition(new THREE.Vector3());
+    let haut: THREE.SkinnedMesh | undefined;
+    innen.traverse((o) => { const s = o as THREE.SkinnedMesh; if (s.isSkinnedMesh && (!haut || s.geometry.attributes.position.count > haut.geometry.attributes.position.count)) haut = s; });
+    const hg = haut && this.hautWeste(haut, pw.y - 0.02, pn.y - 0.02, this.kolossGeo, 0.04);
+    if (haut && hg) {
+      const w = new THREE.SkinnedMesh(hg, this.kolossTeile.haut); w.castShadow = true; w.frustumCulled = false;
+      haut.parent!.add(w); w.bind(haut.skeleton, haut.bindMatrix);
+    }
+    if (kopf) {
+      const g = ZOMBIE_ARTEN[3]?.groesse ?? 1, pk = kopf.getWorldPosition(new THREE.Vector3());
+      for (const sx of [-1, 1]) {
+        const a = this.kolossTeile.auge.clone(); a.scale.setScalar(g);
+        a.position.set(pk.x + sx * 0.03 * g, pk.y + Number((globalThis as any).__augeY ?? 0.05) * g, pk.z + Number((globalThis as any).__augeZ ?? 0.14) * g);
+        innen.parent!.add(a); a.updateMatrixWorld(true); kopf.attach(a);
+      }
     }
   }
 
@@ -539,6 +589,7 @@ export class Zombies {
     }
     if (art === 2) this.axtAnhaengen(u);
     if (art === POLIZIST) this.westeAnziehen(u, innen);
+    if (art === 3) this.kolossRuesten(innen);
     return u;
   }
 
