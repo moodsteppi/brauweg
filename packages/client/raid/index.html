@@ -87,6 +87,8 @@
   #meldung { position: fixed; left: 50%; top: 25%; /* 20.12.: unter dem Phasen-Banner (12 %), vorher lagen beide übereinander */ transform: translateX(-50%); color: #fff; font-size: 18px; font-weight: 700; text-shadow: 0 2px 6px #000; opacity: 0; transition: opacity .4s; pointer-events: none; text-align: center; }
   /* 20.12.: Warnung (Horde im Anmarsch) – rot, größer, mit dunklem Band, nachts lesbar */
   #meldung.warnung { color: #ff5a46; font-size: 24px; background: rgba(0,0,0,.55); padding: 6px 16px; border-radius: 8px; letter-spacing: .02em; }
+  body.touch #meldung { top: 30%; } /* Handy: Banner steht bei 13 % und ist relativ größer */
+  body.touch #meldung.warnung { font-size: 15px; padding: 4px 10px; white-space: nowrap; }
   #balken { position: fixed; left: 50%; top: 54%; width: 120px; height: 6px; margin-left: -60px; background: #0008; border-radius: 3px; overflow: hidden; display: none; }
   #balken div { height: 100%; width: 0; background: #fff; }
   #trefferkreuz { position: fixed; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px; opacity: 0; pointer-events: none; }
@@ -134,13 +136,14 @@
   /* 20.12.: Abschuss-Feld (wer wen erledigt hat, wer entkommen ist) unter der Karte */
   #lebend { position: fixed; right: 12px; top: 236px; display: none; pointer-events: none; color: #fff; font: 600 13px/1 system-ui, sans-serif; background: rgba(0,0,0,.5); padding: 4px 9px; border-radius: 6px; text-shadow: 0 1px 2px #000; }
   #lebend b { font-size: 16px; margin-right: 3px; }
-  body.touch #lebend { top: 130px; right: 8px; font-size: 11px; }
+  body.touch #lebend { top: 100px; right: 12px; font-size: 11px; padding: 3px 6px; } /* 20.12.: in der unteren Kartenecke, sonst stieß das Feld an den Laden-Knopf */
   #feld { position: fixed; right: 12px; top: 266px; width: 260px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; pointer-events: none; font: 600 13px/1.25 system-ui, sans-serif; }
   #feld div { background: rgba(0,0,0,.5); color: #fff; padding: 3px 8px; border-radius: 6px; text-shadow: 0 1px 2px #000; transition: opacity .6s; max-width: 260px; text-align: right; }
   #feld div.ich { background: rgba(160,30,20,.7); }
   #feld div.gut { background: rgba(20,110,50,.65); }
   #feld b { color: #ffd45a; font-weight: 700; }
-  body.touch #feld { top: 156px; right: 8px; width: 200px; font-size: 11px; }
+  body.touch #feld div:nth-last-child(n+3) { display: none; } /* Handy: nur die letzten zwei Zeilen */
+  body.touch #feld { top: 132px; right: 8px; width: 200px; font-size: 11px; }
   #karte.gross { width: min(80vh, 600px); height: min(80vh, 600px); right: 50%; top: 50%; transform: translate(50%, -50%); z-index: 5; }
   body.touch #karte { width: 118px; height: 118px; top: 8px; right: 8px; }
   #banner { position: fixed; left: 50%; top: 12%; transform: translateX(-50%); text-align: center; color: #fff; text-shadow: 0 2px 10px #000; opacity: 0; transition: opacity .6s; pointer-events: none; }
