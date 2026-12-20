@@ -65,6 +65,7 @@ import { flyingbroRouten } from './flyingbro-routen.js';
 import { manufakturRouten } from './manufaktur-routen.js';
 import { brosiedlerRouten } from './brosiedler-routen.js';
 import { kartPokalRouten } from './kart-pokal-routen.js';
+import { cupRouten } from './cup-routen.js';
 import { tarnnameRouten } from './tarnname-routen.js';
 import { browortKurz, browortProfil } from '../browort/dienst.js';
 import { herkunftRouten } from './herkunft-routen.js';
@@ -1202,6 +1203,9 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     limitSchreiben: LIMIT_SCHREIBEN,
     limitAllgemein: LIMIT_ALLGEMEIN,
   });
+
+  // BroweGGames-Cup: Rangliste, Boost-Plan und eigener Stand (src/cup.ts).
+  cupRouten(app, { db: deps.db, requireAccount, limitAllgemein: LIMIT_ALLGEMEIN });
 
   // Tarnname am Tisch, nur für Admins (src/tarnname.ts).
   tarnnameRouten(app, {

@@ -34,6 +34,10 @@
     grid-template-columns: repeat(5, 7.5rem);
     justify-content: center;
   }
+  /* Cup-Reiter bis 04.01.2027: sechs Spalten (screens/Cup.tsx). */
+  html.hub-breit:not(.tablet) .hb .hb-tabs.is-sechs {
+    grid-template-columns: repeat(6, 7.5rem);
+  }
   /* Die anderen Reiter: eine breitere Spalte in der Mitte. Der Rollbalken
      bleibt am Fensterrand, weil die ganze Seite rollt. */
   html.hub-breit:not(.tablet) .hb .hb-reiterplatz:not(.is-start) .hb-seite {

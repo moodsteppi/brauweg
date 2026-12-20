@@ -31,14 +31,16 @@ import { useBreit } from '../pc-breit';
  * alte Hub kann, kann das neue auch, es sieht nur anders aus.
  */
 
-type Reiter = 'shop' | 'clan' | 'spielen' | 'blatt' | 'profil' | 'spiele';
+type Reiter = 'shop' | 'clan' | 'spielen' | 'blatt' | 'profil' | 'spiele' | 'cup';
 
 /** Alle Reiter verwenden dieselbe grün-goldene Bildfamilie. */
-const REITER_BILD: Record<Reiter, HubMotiv> = {
+const REITER_BILD: Record<Exclude<Reiter, 'cup'>, HubMotiv> = {
   shop: 'shop', spiele: 'games', spielen: 'home', blatt: 'collection', clan: 'clan', profil: 'menu',
 };
 
 function ReiterBild({ reiter }: { reiter: Reiter }): React.JSX.Element {
+  // Der Cup hat kein Motiv im Atlas: ein gezeichneter Pokal (public/hub/navigation/cup.svg).
+  if (reiter === 'cup') return <img className="hb-nav-bild" src="/hub/navigation/cup.svg" alt="" />;
   return <HubBildIcon motiv={REITER_BILD[reiter]} className="hb-nav-bild" />;
 }
 
@@ -161,7 +163,7 @@ export function NeuerRahmen<T extends Reiter>({
     </>
   );
   const nav = (
-    <nav className="hb-tabs" aria-label={t('rahmen.bereiche')}>
+    <nav className={`hb-tabs${tabFolge.length === 6 ? ' is-sechs' : ''}`} aria-label={t('rahmen.bereiche')}>
       {tabFolge.map((r) => {
         const remote = r === 'spiele' && neuerKopf;
         const label = remote ? 'BroRemote' : t(`rahmen.reiter.${r}`);
@@ -175,7 +177,7 @@ export function NeuerRahmen<T extends Reiter>({
           <button
             type="button"
             key={r}
-            className={`hb-tab${haupt ? ' is-haupt' : ''}${tab === r ? ' is-an' : ''}`}
+            className={`hb-tab${haupt ? ' is-haupt' : ''}${r === 'cup' ? ' is-cup' : ''}${tab === r ? ' is-an' : ''}`}
             aria-current={tab === r ? 'page' : undefined}
             aria-label={
               punkt
