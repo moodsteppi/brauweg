@@ -266,6 +266,8 @@ export const klang = {
     for (let i = 0; i < n; i++) setTimeout(() => { const a = ausgang(l * (0.08 + Math.random() * 0.1), pan); if (a) knall(a, 0.012 + Math.random() * 0.02, 2500 + Math.random() * 4500, 4 + Math.random() * 6); }, Math.random() * 140);
     if (Math.random() < 0.15) { const a = ausgang(l * 0.12, pan); if (a) { knall(a, 0.08, 500, 2); ton(a, 0.06, 140, 90, 'sine', 0.3); } }
   },
+  /** 20.12.: leeres Magazin fällt auf Pflaster – dumpfes Klappern, zweimal */
+  magazin(abstand = 0, pan = 0, staerke = 2) { const a = ausgang(nachAbstand(abstand, 18) * Math.min(0.4, 0.1 + staerke * 0.08), pan); if (a) { knall(a, 0.05, 1800, 4); ton(a, 0.05, 620, 540, 'triangle', 0.25); } },
   /** Auto fängt Feuer: Fauchen */
   brennt(abstand = 0, pan = 0) { const a = ausgang(nachAbstand(abstand, 70) * 0.5, pan); if (a) { knall(a, 0.7, 1400, 0.6, 0.6); ton(a, 0.5, 90, 60, 'sine', 0.3); } },
   /** Kugel trifft Blech */
