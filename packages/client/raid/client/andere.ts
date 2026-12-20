@@ -22,11 +22,13 @@ function schild(text: string, farbe: string): THREE.Sprite {
   return s;
 }
 
-interface Anderer { figur: Figur; schild?: THREE.Sprite; steck: Steckbrief }
+interface Anderer { figur: Figur; schild?: THREE.Sprite; steck: Steckbrief; /** 20.12.: zuletzt gehaltene Waffe (Nummer) */ waffeNr?: number }
 
 export class Andere {
   readonly gruppe = new THREE.Group();
   private figuren = new Map<number, Anderer>();
+  /** 20.12.: ein anderer hat die Waffe gewechselt (Nummer in ARTEN, Ort) – für den Zieh-Klang */
+  gezogen?: (nr: number, x: number, y: number) => void;
   private verlauf: Stand[] = [];
 
   constructor(private ichId: () => number, private meinTeam: () => number) {}
@@ -74,6 +76,8 @@ export class Andere {
       const vx = l(5), vy = l(6), tempo = Math.hypot(vx, vy);
       const blick = tempo > 0.4 ? Math.atan2(vx, vy) : zb[4];
       const bits = zb[8];
+      if (f.waffeNr !== undefined && f.waffeNr !== bits >> 8) this.gezogen?.(bits >> 8, zb[1], zb[2]); // 20.12.: Zieh-Klang
+      f.waffeNr = bits >> 8;
       f.figur.waffe(bits >> 8);
       f.figur.zielen((bits & 2) !== 0);
       f.figur.laedt = (bits & 8) !== 0; // BIT.LAEDT
