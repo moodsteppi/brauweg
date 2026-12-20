@@ -510,7 +510,8 @@ export const WAFFEN_TRIPO: Partial<Record<Art, WaffeTripo>> = {
   // neben den Tripo-Waffen. Je ~45 Credits wie am 12.12. (HD v3.1, Textur standard, PBR). Länge/Griffpunkt von den gebauten gemessen
   // (MP 0,64 m, Griff bei 44 % der Länge; Sturm 1,15 m, Griff bei 36,5 %)
   mp: { datei: 'waffe_mp', laenge: 0.64, drehung: [0, 0, 0], griff: [0.5, 0.62, 0.44] },
-  sturm: { datei: 'waffe_sturm', laenge: 1.15, drehung: [0, 0, 0], griff: [0.5, 0.6, 0.365] },
+  // 20.12.: Modell liegt mit dem Lauf nach −z (wie das Jagdgewehr) – wurde seit 19.12. verkehrt herum gehalten (runde27/ruecken/hand_seite_alle.jpg)
+  sturm: { datei: 'waffe_sturm', laenge: 1.15, drehung: [0, Math.PI, 0], griff: [0.5, 0.6, 0.365] },
 };
 const wLader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 /** Drehung, die die Hauptachsen der Modellpunkte auf z (längste) und y (zweite) legt; das dickere Ende der Längsachse zeigt nach −z */
