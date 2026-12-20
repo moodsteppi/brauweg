@@ -336,6 +336,38 @@ export function modellFuer(art: Art): THREE.Object3D {
       g.add(box(0.14, 0.07, 0.09, M.dunkel, 0, 0.035, 0), box(0.142, 0.03, 0.092, f, 0, 0.05, 0));
       break;
     }
+    // 20.12.: Raketenwerfer – olivgrünes Rohr (1,1 m) über dem Griff, Trichter hinten, Rakete mit Sprengkopf vorn sichtbar,
+    // Visierkasten oben, Schulterpolster, zweiter Griff vorn; Ursprung = Pistolengriff wie bei den anderen Waffen
+    case 'werfer': {
+      const oliv = mat(0x4a5530, 0.75), polster = mat(0x2a2a26, 0.9);
+      g.add(
+        rohr(0.058, 0.058, 1.0, oliv, 0, 0.1, 0.12, 16),                 // Rohr
+        rohr(0.062, 0.062, 0.05, M.dunkel, 0, 0.1, -0.36, 16),          // Band hinten
+        rohr(0.062, 0.062, 0.05, M.dunkel, 0, 0.1, 0.5, 16),            // Band vorn
+        rohr(0.058, 0.085, 0.16, M.dunkel, 0, 0.1, -0.46, 16),          // Trichter hinten (Ausströmer)
+        rohr(0.05, 0.034, 0.12, oliv, 0, 0.1, 0.68, 14),                // Sprengkopf (Rakete schaut vorn heraus)
+        rohr(0.034, 0.004, 0.08, M.rot, 0, 0.1, 0.78, 12),              // Spitze
+        box(0.05, 0.05, 0.1, M.dunkel, -0.06, 0.17, 0.2),               // Visierkasten
+        rohr(0.018, 0.018, 0.04, M.glas, -0.06, 0.18, 0.27, 10),        // Optik
+        box(0.07, 0.04, 0.2, polster, 0, 0.04, -0.12),                  // Schulterpolster unten
+        box(0.026, 0.09, 0.034, M.griff, 0, -0.01, 0),                  // Pistolengriff
+        box(0.026, 0.08, 0.03, M.griff, 0, 0.0, 0.3),                   // Vordergriff
+        buegel(0.018, 0.035, 0.03, M.stahl),
+        box(0.005, 0.02, 0.006, M.stahl, 0, 0.035, 0.03),               // Abzug
+      );
+      break;
+    }
+    // 20.12.: Raketen (Munition) – zwei Raketen nebeneinander: olivgrüner Körper, Sprengkopf mit roter Spitze, Leitflossen hinten
+    case 'muni_r': {
+      const oliv = mat(0x4a5530, 0.75);
+      for (const s of [-1, 1]) {
+        const r = new THREE.Group();
+        r.add(rohr(0.03, 0.03, 0.32, oliv, 0, 0, 0, 12), rohr(0.04, 0.022, 0.12, oliv, 0, 0, 0.22, 12), rohr(0.022, 0.003, 0.06, M.rot, 0, 0, 0.31, 10));
+        for (const a of [0, Math.PI / 2]) { const f = box(0.12, 0.004, 0.06, M.dunkel, 0, 0, -0.14); f.rotation.z = a; r.add(f); }
+        r.position.set(s * 0.05, 0.04, 0); g.add(r);
+      }
+      break;
+    }
     // 20.12.: Schutzweste – flach liegend. v2 (Bild `runde27/weste/nah.png`: v1 war ein Quaderklotz): Umriss mit V-Ausschnitt, Armlöchern
     // und Schulterstücken als flache Extrusion mit Fase, darauf Reflexstreifen, Taschen, Reißverschluss, Klettfeld; liegt ~0,5 m lang (× 1,6)
     case 'weste': {

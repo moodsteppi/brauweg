@@ -18,7 +18,7 @@ import type { Wegenetz } from './wegnetz.js';
 import { Horde, type Beute } from './zombies.js';
 import { SPIELGEBIET } from './welt.js';
 import { AUSGAENGE, AUSZIEHEN, PHASEN, Runde, SEUCHE_SCHADEN, ZELLEN_X, type Ausgang, zelleVon, zellenMitte } from './runde.js';
-import { RUCKSACK, rucksackWert, rechteckEintritt, schildAbfangen } from './kampf.js';
+import { RUCKSACK, rucksackWert, rechteckEintritt, schildAbfangen, RAKETE_V, RAKETE_R } from './kampf.js';
 /** Trefferrechteck der Autos (halbe Maße): Achskreise ±1,3 m mit Radius 0,9 → 4,4 × 1,8 m */
 const AUTO_LANG = FZ.ACHSE + FZ.RADIUS, AUTO_BREIT = FZ.RADIUS;
 import { MAX_STUFE } from './seltenheit.js';
@@ -366,6 +366,9 @@ export class Raum {
         { id: 0, art: 'granate', n: 2, x: a.x, y: a.y, z: a.z },
         { id: 0, art: 'medkit', n: 1, x: a.x, y: a.y, z: a.z },
       ];
+      // 20.12.: jeder erste, dritte … Abwurf bringt zusätzlich einen Raketenwerfer mit 3 Raketen (ohne Zufall, die Raumfolge bleibt)
+      if ((this.abwurfZahl = (this.abwurfZahl ?? 0) + 1) % 2 === 1) inhalt.push({ id: 0, art: 'werfer', n: 1, x: a.x, y: a.y, z: a.z }, // ohne Stufe: Sonderwaffe (Gold-Schimmer überdeckte das Oliv)
+         { id: 0, art: 'muni_r', n: 3, x: a.x, y: a.y, z: a.z });
       this.kistenInhalt.set(kiste.id, inhalt);
       this.bewacht.add(kiste.id); // bewaffnete Bots laufen ihn an wie eine bewachte Truhe (Wettlauf um den Abwurf)
       this.abwurfKisten.add(kiste.id); // … und aus größerer Entfernung, auch unbewaffnete (botWache)
@@ -1207,7 +1210,7 @@ export class Raum {
       // keine schlechtere Waffe gegen die eigene tauschen (19.12., mit Seltenheit sonst legendär gegen grau)
       const typ = d ? DINGE[d.art].typ : null, jetzt = typ === 'fern' ? t.inv.fern : typ === 'nah' && t.inv.nah !== 'faust' ? t.inv.nah : null;
       const schlechter = !!d && !!jetzt && waffenWert(d.art, d.stufe ?? 0) <= waffenWert(jetzt, typ === 'fern' ? t.inv.fernStufe : t.inv.nahStufe);
-      if (d && !schlechter && (d.art === 'kiste' || Math.hypot(d.x - t.k.x, d.y - t.k.y) < 1.8)) this.nehmen(t, d);
+      if (d && !schlechter && !(d.art === 'werfer' || d.art === 'muni_r') && (d.art === 'kiste' || Math.hypot(d.x - t.k.x, d.y - t.k.y) < 1.8)) this.nehmen(t, d);
     }
     if (t.inv.heilen > 0) { t.absicht = { ...RUHE, blick: t.k.blick }; return true; }
     if (t.leben < 55 && heilenStarten(t.inv, t.leben)) { t.absicht = { ...RUHE, blick: t.k.blick }; return true; }
@@ -1505,6 +1508,16 @@ export class Raum {
         return;
       }
       i.magazin--; i.pause = w.pause; i.version++;
+      // 20.12.: Raketenwerfer – Rakete fliegt gerade (42 m/s) Richtung Fadenkreuz, Steigung aus dem Zielstrahl; Explosion beim Aufschlag
+      if (art === 'werfer') {
+        const sg = Number.isFinite(e.zielG) && Math.abs(Math.atan2(Math.sin(e.zielG! - e.blick), Math.cos(e.zielG! - e.blick))) < 0.6 ? e.zielG! : e.blick;
+        const st = Number.isFinite(e.zielS) ? Math.max(-1.2, Math.min(1.2, e.zielS!)) : 0, c = RAKETE_V / Math.hypot(1, st);
+        const r = { id: ++this.wurfNr, x: x + Math.sin(sg) * 0.9, y: y + Math.cos(sg) * 0.9, z: z + 1.45, vx: Math.sin(sg) * c, vy: Math.cos(sg) * c, vz: st * c, t: 0, von: t.id };
+        this.raketen.push(r);
+        this.ereignisse.push(['rakete', r.id, t.id, ...[r.x, r.y, r.z, r.vx, r.vy, r.vz].map((q) => Math.round(q * 100) / 100)]);
+        this.horde.laerm(x, y, w.laerm);
+        return;
+      }
       const tempo = Math.hypot(t.k.vx, t.k.vy);
       // Salve: wer nicht absetzt (Lücke unter 2,2 × Takt), streut je Schuss 9 % mehr, höchstens das 2,1-Fache (ab dem 13. Schuss)
       t.salve = this.tick - (t.salveTick ?? -999) <= Math.ceil(w.pause * TAKT * 2.2) ? (t.salve ?? 0) + 1 : 0; t.salveTick = this.tick;
@@ -1610,6 +1623,7 @@ export class Raum {
       if (t.leben <= 0) this.sterben(t, null);
     }
     this.wuerfeBewegen(1 / TAKT);
+    this.raketenBewegen(1 / TAKT);
     this.platzen();
   }
 
@@ -1624,11 +1638,40 @@ export class Raum {
   truhenWaffen = 0;
   /** gelandete Versorgungsabwürfe (Kisten-Ids): Bots kommen aus 450 m (bewaffnet) bzw. 250 m (ohne Fernwaffe) – Messung abwurfbots.ts */
   private abwurfKisten = new Set<number>();
+  private abwurfZahl?: number;
   private wuerfe: { id: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; von: number; boden: number; molotow: boolean }[] = [];
   /** Brandfelder der Molotows (19.12.): alle 0,5 s Schaden im Umkreis */
   private braende: { x: number; y: number; z: number; t: number; puls: number; von: number }[] = [];
   private nachbrennPuls = 0;
   private wurfNr = 0;
+  /** 20.12.: Raketen im Flug (Raketenwerfer) */
+  private raketen: { id: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; von: number }[] = [];
+  private raketenBewegen(dt: number) {
+    for (let n = this.raketen.length - 1; n >= 0; n--) {
+      const r = this.raketen[n];
+      let knall = false;
+      for (let k = 0; k < 4 && !knall; k++) {
+        const d = dt / 4, nx = r.x + r.vx * d, ny = r.y + r.vy * d, nz = r.z + r.vz * d;
+        const f = this.welt.strahl(r.x, r.y, nx, ny, nz);
+        if (f < 1) { r.x += (nx - r.x) * f; r.y += (ny - r.y) * f; r.z += (nz - r.z) * f; knall = true; break; }
+        r.x = nx; r.y = ny; r.z = nz; r.t += d;
+        if (r.z <= this.hoehe(r.x, r.y) + 0.05) { r.z = this.hoehe(r.x, r.y) + 0.1; knall = true; break; }
+        for (const z of this.horde.zombies) {
+          if (z.zustand === Z.TOT || Math.abs(z.x - r.x) > 1 || Math.abs(z.y - r.y) > 1) continue;
+          const g = ZOMBIE_ARTEN[z.art ?? 0].groesse ?? 1;
+          if (Math.hypot(z.x - r.x, z.y - r.y) < 0.45 + 0.25 * g && r.z > z.z && r.z < z.z + 1.9 * g) { knall = true; break; }
+        }
+        if (!knall) for (const o of this.teilnehmer.values()) {
+          if (o.leben <= 0 || o.draussen || (o.id === r.von && r.t < 0.3)) continue;
+          if (Math.hypot(o.k.x - r.x, o.k.y - r.y) < 0.55 && r.z > o.k.z && r.z < o.k.z + 1.8) { knall = true; break; }
+        }
+      }
+      if (!knall && r.t < 4) continue;
+      this.raketen.splice(n, 1);
+      this.ereignisse.push(['granate', r.id, Math.round(r.x * 10) / 10, Math.round(r.y * 10) / 10, Math.round(r.z * 10) / 10, 1]); // [5] = 1: Rakete
+      this.wucht(r, RAKETE_R, 320, 90, 220, 170);
+    }
+  }
   private werfen(t: Teilnehmer, e: Eingabe) {
     const i = t.inv;
     // Granate zuerst, sonst Molotow (19.12.)

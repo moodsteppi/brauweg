@@ -246,6 +246,16 @@ export const klang = {
     ton(a, 0.38, 415, 412, 'square', 0.16); ton(a, 0.38, 520, 517, 'square', 0.12); ton(a, 0.38, 208, 207, 'sawtooth', 0.1);
   },
   /** Autoexplosion (12.12. spät): dumpfer Schlag, langes tiefes Grollen (Rauschen in Schleife, Tiefpass fällt), Trümmerprasseln */
+  /** 20.12.: Raketenwerfer – dumpfer Abschuss, dann zischender Ausstoß */
+  rakete(abstand = 0, pan = 0) {
+    const a = ausgang(nachAbstand(abstand, 300), pan); if (!a) return;
+    knall(a, 0.5, 1500, 0.5, 1.1); ton(a, 0.35, 85, 40, 'sine', 0.9);
+    const c = ctx!, t = c.currentTime;
+    const s = c.createBufferSource(); s.buffer = rauschen; s.loop = true;
+    const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.setValueAtTime(2600, t); f.frequency.exponentialRampToValueAtTime(900, t + 0.9); f.Q.value = 0.9;
+    const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.45, t + 0.04); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.0);
+    s.connect(f).connect(g).connect(a); s.start(t); s.stop(t + 1.05);
+  },
   bumm(abstand = 0, pan = 0) {
     const a = ausgang(nachAbstand(abstand, 260) * 0.9, pan); if (!a) return;
     const c = ctx!, t = c.currentTime;

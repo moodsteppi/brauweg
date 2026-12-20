@@ -16,6 +16,8 @@ export const ARTEN = [
   'granate', 'revolver', 'molotow',
   // 20.12. (BR-Gefühl: Schild wie im Battle Royale) – hinten angehängt
   'weste',
+  // 20.12. (BR: verschiedene Waffen, starke Zombies): Raketenwerfer + Raketen
+  'werfer', 'muni_r',
 ] as const;
 export type Art = (typeof ARTEN)[number];
 export type Typ = 'nah' | 'fern' | 'muni' | 'heil' | 'wert' | 'bau' | 'kiste' | 'wurf' | 'schild';
@@ -55,6 +57,9 @@ export const DINGE: Record<Art, DingInfo> = {
   kiste: { name: 'Kiste', typ: 'kiste', wert: 0 },
   kiste_offen: { name: 'Offene Kiste', typ: 'kiste', wert: 0 },
   weste: { name: 'Schutzweste', typ: 'schild', wert: 0 },
+  // 20.12.: Raketenwerfer – kein Treffer per Strahl, sondern eine Rakete (raum.ts raketen), Schaden über die Explosion; Wert für Bots niedrig (schaden 0)
+  werfer: { name: 'Raketenwerfer', typ: 'fern', wert: 0, waffe: { schaden: 0, weite: 160, pause: 1.0, streuung: 0.006, magazin: 1, muni: 'muni_r', laerm: 170, kugeln: 1, nachladen: 2.6 } },
+  muni_r: { name: 'Raketen', typ: 'muni', wert: 0, stapel: 2 },
 };
 export const MAX_BRETTER = 6;
 export const artNr = (a: Art) => ARTEN.indexOf(a);
@@ -71,6 +76,8 @@ export function waffenWert(art: Art, stufe = 0): number {
 export const MAX_GRANATEN = 3;
 /** Granate (19.12.): Umkreis in m; Zündung nach ZUENDUNG s */
 export const GRANATE_R = 6, ZUENDUNG = 2;
+/** 20.12.: Rakete – Fluggeschwindigkeit (m/s) und Explosionsradius */
+export const RAKETE_V = 42, RAKETE_R = 5;
 /** Molotow (19.12.): zerspringt beim ersten Aufprall, Brandfeld MOLOTOW_R m für BRAND_DAUER s */
 export const MOLOTOW_R = 3.2, BRAND_DAUER = 5;
 /** Wurfstart aus Lage, Blick w und Fadenkreuz-Steigung s (Höhe je Meter) – Server und Vorschau rechnen gleich */
@@ -95,7 +102,7 @@ export interface Inventar {
   nah: Art; fern: Art | null; hand: 0 | 1; magazin: number;
   /** Seltenheit der Waffen (19.12., 0 = gewöhnlich … 4 = legendär) */
   nahStufe: number; fernStufe: number;
-  muni: Record<'muni_p' | 'muni_s' | 'muni_g', number>;
+  muni: Record<'muni_p' | 'muni_s' | 'muni_g' | 'muni_r', number>;
   verband: number; medkit: number; bretter: number;
   /** Granaten und Molotows (19.12., Taste F) */
   granaten?: number; molotows?: number;
@@ -121,7 +128,7 @@ export function schildAbfangen(i: Inventar, n: number): number {
 }
 
 export function neuesInventar(): Inventar {
-  return { nah: 'faust', fern: null, hand: 0, magazin: 0, nahStufe: 0, fernStufe: 0, muni: { muni_p: 0, muni_s: 0, muni_g: 0 }, verband: 1, medkit: 0, bretter: 0, platz: RUCKSACK, rucksack: [], marken: [], pause: 0, laden: 0, heilen: 0, heilArt: null, version: 1 };
+  return { nah: 'faust', fern: null, hand: 0, magazin: 0, nahStufe: 0, fernStufe: 0, muni: { muni_p: 0, muni_s: 0, muni_g: 0, muni_r: 0 }, verband: 1, medkit: 0, bretter: 0, platz: RUCKSACK, rucksack: [], marken: [], pause: 0, laden: 0, heilen: 0, heilArt: null, version: 1 };
 }
 
 /** Was der Besitzer von seinem Inventar sieht */
@@ -205,7 +212,7 @@ export function fallenLassen(i: Inventar, x: number, y: number, z: number, name:
   };
   if (i.nah !== 'faust') leg(i.nah, 1, undefined, i.nahStufe);
   if (i.fern) leg(i.fern, i.magazin + 1, undefined, i.fernStufe);
-  for (const m of ['muni_p', 'muni_s', 'muni_g'] as const) if (i.muni[m]) leg(m, i.muni[m]);
+  for (const m of ['muni_p', 'muni_s', 'muni_g', 'muni_r'] as const) if (i.muni[m]) leg(m, i.muni[m]);
   if (i.verband) leg('verband', i.verband);
   if (i.medkit) leg('medkit', i.medkit);
   if (i.bretter) leg('bretter', i.bretter);

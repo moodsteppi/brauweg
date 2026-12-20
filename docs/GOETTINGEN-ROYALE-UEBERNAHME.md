@@ -272,3 +272,10 @@ Der BR-Client (`raid/br/haupt.ts`) nutzt `../client/klang.ts`, `figur.ts`, `effe
 - **Schutzweste = Schild** (20.12., `gemeinsam/kampf.ts` `weste`, `SCHILD_MAX`/`WESTE_SCHILD`, `schildAbfangen`, Typ `schild`; `raum.ts` an allen Schadensstellen außer Seuche/Sturz; Client `#schild` + `dinge.ts` Modell `weste`): Das ist der Schild aus dem Battle Royale.
   - Für den BR im royale-kern dieselben drei Teile übernehmen: Art hinten anhängen, `aufheben`-Zweig, `schildAbfangen` vor jedem `leben -=`.
   - Im BR passt zusätzlich ein Schild-Trank (klein 25 bis 50, groß 50 bis 100) statt der Weste.
+
+## Raketenwerfer (20.12.)
+- Die Arten `werfer` und `muni_r` hängen in `kampf.ts` hinten an ARTEN, die Nummern der übrigen bleiben. Konstanten: `RAKETE_V = 42`, `RAKETE_R = 5`.
+- In `raum.ts` wird der Schuss mit `art === 'werfer'` in `handeln` abgezweigt: Es entsteht kein Strahl, sondern ein Eintrag in `raketen`. `raketenBewegen` prüft in 4 Unterschritten Wand, Boden, Zombie und Spieler und ruft dann `wucht()` auf.
+- Ereignisse: `rakete` (id, Schütze, Lage, Geschwindigkeit). Beim Aufschlag kommt `granate` mit [5] = 1.
+- Client: `granaten.ts` enthält `rakete()` (Flug + Rauchspur), der Klang heißt `klang.rakete`.
+- Für Royale: Den Werfer nur in Abwürfen oder seltenen Truhen ausgeben. Bots nehmen ihn nicht, sie würden sich auf kurze Entfernung selbst treffen.
