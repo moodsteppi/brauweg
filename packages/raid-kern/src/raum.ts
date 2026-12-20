@@ -442,7 +442,9 @@ export class Raum {
     this.horde.haerte = Raum.haerteKurve[Math.min(phase, 4)];
     // nachts kommen Horden zu den Lebenden
     if (PHASEN[Math.min(phase, 4)].nacht && this.tick % (TAKT * 40) === 0) {
-      for (const t of this.teilnehmer.values()) if (!t.bot && t.leben > 0 && !t.draussen) this.horde.herholen(t.k.x, t.k.y, 7, 35, 60);
+      // 20.12.: als Pulk aus einer Richtung und suchend auf den Spieler zu (vorher rundum verteilt und dösend – sie kamen einzeln oder gar
+      // nicht; Messung rundenausgang: bewaffnete Spieler erschießen einzelne Zombies der Reihe nach)
+      for (const t of this.teilnehmer.values()) if (!t.bot && t.leben > 0 && !t.draussen) this.horde.herholen(t.k.x, t.k.y, 7, 35, 60, Raum.nachtPulk ? { x: t.k.x, y: t.k.y } : undefined, Raum.nachtPulk);
       // Verstecke mit Leuten drin bekommen Besuch an der Tür (wie die Horden: nur, wo Menschen mitspielen)
       if (this.haeuser) for (const v of this.verstecke.values()) {
         const team = [...this.teilnehmer.values()].filter((t) => t.team === v.team);
@@ -1266,6 +1268,8 @@ export class Raum {
   static ohneWaffensuche = false;
   /** Messung (A/B): ohne die Truhen-Waffen vom 19.12. Nacht */
   static ohneTruhenWaffen = false;
+  /** 20.12.: Nachthorden als Pulk auf den Spieler zu (false = alt: rundum verteilt, dösend; für A/B in nachthorde.ts) */
+  static nachtPulk = true;
   /** Härte der Nachrücker je Phase (vorher 0 / 0,35 / 0,5 / 0,8 / 1) */
   static haerteKurve = [0.3, 0.7, 1.0, 1.4, 1.8];
   private waffenKisten: Ding[] | null = null; private waffenKistenAb = 0;

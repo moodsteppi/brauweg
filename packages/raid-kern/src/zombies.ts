@@ -166,15 +166,17 @@ export class Horde {
 
   /** Test/Aufnahme: n Zombies im Ring um einen Punkt aufstellen */
   /** n ruhende Zombies (weit weg) in den Ring rMin…rMax um (x, y) holen; mit ziel laufen sie suchend dorthin */
-  herholen(x: number, y: number, n: number, rMin = 8, rMax = 30, ziel?: { x: number; y: number }) {
+  herholen(x: number, y: number, n: number, rMin = 8, rMax = 30, ziel?: { x: number; y: number }, pulk = false) {
     let k = 0, versuche = 0;
+    // 20.12.: Pulk – alle aus einer Richtung (±0,35 rad) statt rundum verteilt
+    const richtung = this.zufall() * Math.PI * 2;
     const anz = this.zombies.length, start = Math.floor(this.zufall() * anz);
     for (let q = 0; q < anz && versuche < 120; q++) {
       if (k >= n) break;
       const z = this.zombies[(start + q) % anz];
       if (z.zustand !== Z.DOESEN && z.zustand !== Z.TOT) continue;
       for (let v = 0; v < 6 && versuche < 120; v++, versuche++) {
-        const w = this.zufall() * Math.PI * 2, r = rMin + this.zufall() * (rMax - rMin);
+        const w = pulk ? richtung + (this.zufall() - 0.5) * 0.7 : this.zufall() * Math.PI * 2, r = rMin + this.zufall() * (rMax - rMin);
         let px = x + Math.sin(w) * r, py = y + Math.cos(w) * r;
         if (ziel) {
           // mit Ziel: auf die nächste Straße setzen, von dort laufen sie suchend hin
