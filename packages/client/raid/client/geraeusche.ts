@@ -35,15 +35,16 @@ export class Geraeusche {
       g.strokeStyle = farbe; g.lineWidth = dick; g.stroke();
     };
     // Zombies außerhalb des Blickfelds (±40°): je Richtung zusammenfassen (12 Sektoren), stärkster zählt
-    const sek = new Float32Array(12);
+    // 20.12. abends: Bogen zeigt auf die echte Richtung (gewichteter Mittelwert je Sektor statt Sektormitte)
+    const sek = new Float32Array(12), sx = new Float32Array(12), sy = new Float32Array(12);
     for (const z of jaeger) {
       let w = Math.atan2(z.x - ichX, z.y - ichY) - gier;
       w = Math.atan2(Math.sin(w), Math.cos(w));
       if (Math.abs(w) < 0.7 || z.d > 22) continue;
-      const i = ((Math.round(w / (Math.PI / 6)) % 12) + 12) % 12;
-      sek[i] = Math.max(sek[i], (1 - z.d / 22) * (z.stark ?? 1));
+      const i = ((Math.round(w / (Math.PI / 6)) % 12) + 12) % 12, st = (1 - z.d / 22) * (z.stark ?? 1);
+      sek[i] = Math.max(sek[i], st); sx[i] += Math.sin(w) * st; sy[i] += Math.cos(w) * st;
     }
-    for (let i = 0; i < 12; i++) if (sek[i] > 0) bogen(i * (Math.PI / 6), 0.42, '#ff3b2f', 0.45 + sek[i] * 0.55, m - 8, 5 + sek[i] * 4);
+    for (let i = 0; i < 12; i++) if (sek[i] > 0) bogen(Math.atan2(sx[i], sy[i]), 0.42, '#ff3b2f', 0.45 + sek[i] * 0.55, m - 8, 5 + sek[i] * 4);
     const jetzt = performance.now();
     this.schuesse = this.schuesse.filter((s) => jetzt - s.t < 1500);
     for (const s of this.schuesse) {
