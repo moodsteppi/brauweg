@@ -201,6 +201,7 @@ if (eigeneGruppe) {
   gruppe = 'l-' + Math.random().toString(36).slice(2, 10);
   const u = new URL(location.href); u.searchParams.set('gruppe', gruppe); history.replaceState(null, '', u.toString());
 }
+const OFFLINE_LOBBY = Number(params.get('lobby') ?? (params.has('aufnahme') || params.has('ohneabsprung') || params.has('frei') ? 0 : 30));
 const sitzung: Sitzung = serverAdresse
   ? new OnlineSitzung(serverAdresse, name, skin, modus, gruppe || undefined)
   : new OfflineSitzung((() => {
@@ -208,8 +209,7 @@ const sitzung: Sitzung = serverAdresse
     if (!params.has('frei')) r.rundeStarten(Number(params.get('tempo') ?? 1));
     if (params.has('ohneabsprung')) r.absprung = false;
     // 20.12. Warte-Lobby auch allein (Vorladen; J = sofort abspringen); Proben (?aufnahme, ?ohneabsprung) ohne, ?lobby=N stellt die Sekunden
-    const lobby = Number(params.get('lobby') ?? (params.has('aufnahme') || params.has('ohneabsprung') || params.has('frei') ? 0 : 30));
-    if (lobby > 0 && r.runde) r.warteStarten(lobby);
+    if (OFFLINE_LOBBY > 0 && r.runde) r.warteStarten(OFFLINE_LOBBY + 600); // läuft bis zum Ende des Ladens, dann auf OFFLINE_LOBBY (ladenPruefen)
     return r;
   })(), name, skin, !params.has('ohnebots'));
 if (sitzung instanceof OnlineSitzung) sitzung.aufNeu = () => location.reload();
@@ -1230,6 +1230,7 @@ let trefferStopp = 0;
 // mindestens 1,5 s Schleife (Kacheln am echten Startort angestoßen); spätestens nach 45 s trotzdem weg. ?aufnahme: sofort.
 let ladeFertig = false, ladeZeit = 0, ladeRuhig = 0;
 let shaderFertig = false, shaderGestartet = false;
+const einlauf = { zeit: 0, folge: 0 };
 function ladenPruefen(dt: number) {
   ladeZeit += dt;
   // erster Durchlauf: Szene steht (alle Lichter da) → Fassaden-Programme parallel übersetzen
@@ -1241,8 +1242,20 @@ function ladenPruefen(dt: number) {
   ladeSchritt(0.45 + 0.5 * (n / Math.max(1, n + offen)) * Math.min(1, ladeZeit / 1.5), offen ? `Häuser in der Nähe werden geladen … ${n}/${n + offen}` : shaderFertig ? 'Gleich geht’s los …' : 'Grafik wird vorbereitet …');
   // hängt es nach 12 s noch ohne eine einzige Kachel: AO aus (auch für die nächsten Starts)
   if (ladeZeit > 12 && n === 0 && verdeckung) { verdeckung = null; localStorage.setItem('raid-ohneao', '1'); }
-  if (params.has('aufnahme') || (ladeZeit > 1.5 && ladeRuhig > 0.6) || ladeZeit > (shaderFertig ? 45 : 180)) {
-    ladeFertig = true; ladeSchritt(1, 'Los!'); stadt.wahrzeichenFreigeben();
+  // 20.12. (Robin: „anfangs 10 FPS … alle richtig vorladen und mit vollen FPS einsteigen“): nach dem Laden noch hinter dem
+  // Ladebildschirm einlaufen lassen – gezeichnet wird schon (shaderFertig), die ersten Bilder übersetzen Restprogramme, laden
+  // Texturen hoch und die dynamische Auflösung regelt nach. Weg erst nach 20 flüssigen Bildern in Folge (< 70 ms), höchstens 8 s.
+  const bereit = params.has('aufnahme') || (ladeZeit > 1.5 && ladeRuhig > 0.6) || ladeZeit > (shaderFertig ? 45 : 180);
+  if (bereit && !params.has('aufnahme') && shaderFertig) {
+    einlauf.zeit += dt; einlauf.folge = dt < 0.07 ? einlauf.folge + 1 : 0;
+    if (einlauf.zeit < 0.05) ladeSchritt(0.97, 'Gleich geht’s los …');
+    if (einlauf.folge < 20 && einlauf.zeit < 8) return;
+    console.log(`[laden] eingelaufen nach ${einlauf.zeit.toFixed(1)} s`);
+  }
+  if (bereit) {
+    ladeFertig = true;
+    // 20.12.: offline lief der Lobby-Countdown schon hinter dem Ladebildschirm (28 s Laden → nur noch 16 s Lobby) – ab hier neu
+    if (sitzung instanceof OfflineSitzung && sitzung.raum.warte > 0) sitzung.raum.warte = OFFLINE_LOBBY; ladeSchritt(1, 'Los!'); stadt.wahrzeichenFreigeben();
     // 13.12.: sofort entfernen – die 0,6-s-Überblendung des bildschirmfüllenden Verlaufs kostete ~120 ms Standbild (GPU/Compositing,
     // Hauptthread dabei untätig); mit hartem Schnitt 0 Hänger in fluglag
     const l = document.getElementById('laden'); if (l) { l.classList.add('weg'); l.remove(); }
