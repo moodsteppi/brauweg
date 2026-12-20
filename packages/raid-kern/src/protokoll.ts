@@ -15,6 +15,8 @@ export interface Eingabe extends Absicht {
   seq: number; zielen?: boolean; schuss?: boolean;
   /** Fadenkreuz-Strahl (nur Menschen, beim Zielen/Schießen): Höhe über den Füßen an der Figur in m und Steigung je m waagerecht – für Kopftreffer */
   zielA?: number; zielS?: number;
+  /** 20.12.: Schussrichtung (rad) zum Ziel unter dem Fadenkreuz – die Schulterkamera sitzt seitlich, der Blick allein schoss 1,55 m daneben */
+  zielG?: number;
   nutzen?: boolean; wechseln?: boolean; nachladen?: boolean; heilen?: boolean; werfen?: boolean; /** 19.12.: 1 = Molotow statt Granate werfen */ wurfArt?: number;
   /** Hotbar-Platz (13.12.), solange gedrückt: 1 Nahkampf, 2 Fernwaffe, 3 Verband, 4 Erste Hilfe, 5 Bretter */
   platz?: number;

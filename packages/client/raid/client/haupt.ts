@@ -969,6 +969,22 @@ function zielStrahl(): { zielA: number; zielS: number } | null {
   const s0 = ((ich.x - cx) * dx + (ich.y - cy) * dy) / hl, zielS = dz / hl;
   return { zielA: Math.round((cz + zielS * s0 - ich.z) * 1000) / 1000, zielS: Math.round(zielS * 1000) / 1000 };
 }
+/** 20.12.: Schuss und Fadenkreuz laufen zusammen. Die Schulterkamera sitzt beim Zielen 1,55 m rechts der Figur, ihr Strahl läuft
+ *  parallel zum Blick. Der Server schießt von der Figur geradeaus, die Kugel lag also auf jeder Entfernung 1,55 m links vom Fadenkreuz
+ *  (Probe `fernrohrtreffer.cjs`: Zombie unter dem roten Punkt in 60 m nicht getroffen, 1,5 m links davon schon). Jetzt wird der
+ *  gesendete Blick um atan(rechts / D) nach rechts gedreht. D ist die Entfernung zum Ziel unter dem Fadenkreuz: nächster Zombie
+ *  in 0,7 m um den Kamerastrahl, sonst die Wand, höchstens 130 m. */
+function zielGier(): number {
+  const g = blick.gier, rechts = THREE.MathUtils.lerp(SCHULTER.rechts, SCHULTER.zielRechts, zielAnteil);
+  const fx = Math.sin(g), fy = Math.cos(g), rx = Math.cos(g), ry = -Math.sin(g);
+  const ox = ich.x + rx * rechts, oy = ich.y + ry * rechts, L = 130;
+  let D = Math.max(3, welt.strahl(ox, oy, ox + fx * L, oy + fy * L, ich.z + 1.4) * L);
+  for (const z of zombies.lebende()) {
+    const dx = z.x - ox, dy = z.y - oy, vor = dx * fx + dy * fy;
+    if (vor > 2 && vor < D && Math.abs(dx * rx + dy * ry) < 0.7) D = vor;
+  }
+  return g + Math.atan2(rechts, D);
+}
 // Kiste öffnen per Halten (13.12.): solange der Hinweis „Kiste öffnen“ zeigt, geht „nutzen“ erst nach 0,6 s gedrückt raus
 const KISTE_HALTEN = 0.6;
 let zielKiste = false, kisteHalten = 0;
@@ -993,6 +1009,7 @@ function festerTakt(s: Steuerung) {
     zielen: s.zielen, schuss: s.schiessen, nutzen: kisteNutzen(s.nutzen), wechseln: s.wechseln && !imVersteck && !wurfHalten, nachladen: s.nachladen, heilen: s.heilen && !(imVersteck && bauJetzt), lager: s.lager, werfen: !s.werfen && wurfHalten && !imVersteck, wurfArt: wurfWahl, platz: !imVersteck && s.platz ? s.platz : undefined, bauen: bauJetzt || undefined, ...(fern.absicht ?? {}) };
   if (fern.absicht?.blick !== undefined) blick.gier = fern.absicht.blick;
   if (e.zielen || e.schuss || e.werfen) { const strahl = zielStrahl(); if (strahl) Object.assign(e, strahl); }
+  if ((e.zielen || e.schuss) && !e.werfen) e.zielG = Math.round(zielGier() * 1e4) / 1e4; // 20.12.: Kugel läuft aufs Fadenkreuz zu (Laufrichtung bleibt am Blick)
   wurfHalten = !!s.werfen && !imVersteck && !!(inv?.granaten || inv?.molotows);
   // Wahl gültig halten: nur, was man hat; beim Halten Q = umschalten (wenn beides da)
   if (!inv?.granaten && inv?.molotows) wurfWahl = 1; else if (!inv?.molotows) wurfWahl = 0;

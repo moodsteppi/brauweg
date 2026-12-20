@@ -1487,8 +1487,10 @@ export class Raum {
       const getroffen = new Map<Ziel, number>(), kopf = new Set<Ziel>(), weste = new Set<Ziel>();
       // Kopftreffer: Fadenkreuz-Strahl liegt beim Ziel auf Kopfhöhe (Zombie 1,8 m: 1,48–1,92 m; Spieler 1,25–1,7 m) – doppelter Schaden
       const zielA = Number.isFinite(e.zielA) ? Math.max(-1, Math.min(4, e.zielA!)) : NaN, zielS = Number.isFinite(e.zielS) ? Math.max(-2, Math.min(2, e.zielS!)) : NaN;
+      // 20.12.: Schussrichtung zum Fadenkreuz (Schulterkamera sitzt seitlich, siehe Client zielGier); nur wenige Grad neben dem Blick erlaubt
+      const sg = Number.isFinite(e.zielG) && Math.abs(Math.atan2(Math.sin(e.zielG! - e.blick), Math.cos(e.zielG! - e.blick))) < 0.6 ? e.zielG! : e.blick;
       for (let k = 0; k < w.kugeln; k++) {
-        const r = strahlTreffer(this.welt, x, y, z, e.blick + (this.zufall() - 0.5) * 2 * streu, w.weite, ziele, 0.42, t.team);
+        const r = strahlTreffer(this.welt, x, y, z, sg + (this.zufall() - 0.5) * 2 * streu, w.weite, ziele, 0.42, t.team);
         ende = Math.max(ende, r.ende);
         if (r.ziel) {
           // ab halber Weite verliert die Kugel an Wucht
@@ -1505,7 +1507,7 @@ export class Raum {
       }
       for (const [q, s] of getroffen) this.schaden(t, q, Math.round(s), art === 'schrot' && Math.hypot(q.x - x, q.y - y) < 6 ? 0.8 : 0, kopf.has(q), weste.has(q) && !kopf.has(q));
       this.horde.laerm(x, y, w.laerm);
-      const ex = x + Math.sin(e.blick) * ende, ey = y + Math.cos(e.blick) * ende;
+      const ex = x + Math.sin(sg) * ende, ey = y + Math.cos(sg) * ende;
       const ez = Number.isNaN(zielA) ? z + 1.3 : z + Math.max(0.2, Math.min(3.5, zielA + zielS * ende)); // Spur endet, wo das Fadenkreuz hinzeigt
       this.ereignisse.push(['schuss', t.id, artNr(art), Math.round(ex * 10) / 10, Math.round(ey * 10) / 10, Math.round(ez * 10) / 10]);
     } else {
