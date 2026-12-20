@@ -106,6 +106,8 @@ export class Horde {
   /** wer schon geschrien hat (je Zombie einmal, bis er das Opfer verliert) */
   private geschrien = new Set<number>();
   /** 13.12.: Umweg über das Straßennetz zur Haustür, wenn weder Tür noch Zwischenpunkt zu sehen sind (mehrere Hausecken) */
+  /** 20.12.: herbeigeholte Zombies mit Ziel (Nachthorde) laufen über das Straßennetz – geradeaus blieben 4 von 7 an Häusern hängen */
+  private suchWege = new Map<number, { knoten: number[]; x: number; y: number }>();
   private pfade = new Map<number, { opfer: number; knoten: number[]; vx: number; vy: number; zeit: number; punkte?: [number, number][] }>();
   /** Routensuchen je Schritt begrenzen (A* über das Straßennetz) */
   private routenFrei = 0;
@@ -190,6 +192,8 @@ export class Horde {
           if (d < rMin * 0.6 || d > rMax * 1.6) continue;
         } else if (this.welt.strahl(x, y, px, py, this.hoehe(x, y) + 1) < 1) continue;
         Object.assign(z, { x: px, y: py, z: this.hoehe(px, py), vx: 0, vy: 0, zustand: ziel ? Z.SUCHEN : Z.DOESEN, leben: artVon(z).leben, opfer: -1, zielX: ziel?.x ?? px, zielY: ziel?.y ?? py, blick: this.zufall() * 6.28, wachZeit: this.zeit });
+        if (ziel) { const kz = this.wege.naechster(ziel.x, ziel.y), ks = this.wege.naechster(px, py), r = kz >= 0 && ks >= 0 ? this.wege.route(ks, kz) : null; if (r && r.length) this.suchWege.set(z.id, { knoten: r, x: ziel.x, y: ziel.y }); else this.suchWege.delete(z.id); }
+        else this.suchWege.delete(z.id);
         k++; break;
       }
     }
@@ -625,7 +629,7 @@ export class Horde {
     }
     if (bester) {
       if (z.art === SCHREIER && !this.geschrien.has(z.id)) { this.geschrien.add(z.id); this.schreie.push({ x: z.x, y: z.y, bis: this.zeit + 1.5 }); }
-      z.opfer = bester.id; z.zuletztGesehen = this.zeit; z.zielX = bester.x; z.zielY = bester.y;
+      z.opfer = bester.id; z.zuletztGesehen = this.zeit; z.zielX = bester.x; z.zielY = bester.y; this.suchWege.delete(z.id);
       // 13.12.: nur gehört, Wand dazwischen (Trennwand, Hauswand) – nicht stur gegen die Wand laufen, sondern zum jüngsten Spurpunkt,
       // den er sehen kann (meist die Türlücke, durch die das Opfer gegangen ist); vorher klebten Zombies an Trennwänden
       if (bd > 1.2 && this.welt.strahl(z.x, z.y, bester.x, bester.y, z.z + 1.2) < 1) {
@@ -663,6 +667,19 @@ export class Horde {
     // 3. Lärm
     for (const l of this.laermQuellen) {
       if (Math.hypot(l.x - z.x, l.y - z.y) < l.r) { z.zielX = l.x + (this.zufall() - 0.5) * 6; z.zielY = l.y + (this.zufall() - 0.5) * 6; z.zustand = Z.SUCHEN; z.wachZeit = this.zeit; return; }
+    }
+    // 3b. 20.12.: Straßenroute zum Herholziel (Nachthorde): den am weitesten vorn sichtbaren Knoten (höchstens 12 voraus), am Ende das Ziel
+    const sw = z.zustand === Z.SUCHEN ? this.suchWege.get(z.id) : undefined;
+    if (sw) {
+      const W = this.wege, h = z.z + 1.2;
+      if (this.welt.strahl(z.x, z.y, sw.x, sw.y, h) >= 1 || !sw.knoten.length) { z.zielX = sw.x; z.zielY = sw.y; this.suchWege.delete(z.id); z.wachZeit = this.zeit; return; }
+      let i = Math.min(sw.knoten.length - 1, 12);
+      for (; i > 0; i--) { const k = sw.knoten[i]; if (this.welt.strahl(z.x, z.y, W.x[k], W.y[k], h) >= 1) break; }
+      if (i > 0) sw.knoten.splice(0, i);
+      if (Math.hypot(W.x[sw.knoten[0]] - z.x, W.y[sw.knoten[0]] - z.y) < 1.2) sw.knoten.shift();
+      const k = sw.knoten[0] ?? -1;
+      if (k >= 0) { z.zielX = W.x[k]; z.zielY = W.y[k]; } else { z.zielX = sw.x; z.zielY = sw.y; }
+      z.wachZeit = this.zeit; return;
     }
     if (z.zustand === Z.SUCHEN && (this.zeit - z.wachZeit > 15 && Math.hypot(z.zielX - z.x, z.zielY - z.y) < 2)) z.zustand = Z.DOESEN;
     // 4. Dösen: ab und zu ein paar Schritte
