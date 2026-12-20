@@ -20,6 +20,8 @@ export interface Eingabe extends Absicht {
   /** 20.12. (Robin: „Spieler treffen gefühlt nicht möglich durch die Verzögerung“): Server-Takt, den der Client für andere Spieler gerade
    *  zeigt (Interpolation) – der Server wertet Schüsse auf Spieler gegen deren Lage zu diesem Takt (höchstens 400 ms zurück) */
   sicht?: number;
+  /** 20.12.: dasselbe für die Zombies (die zeigt der Client mit eigenem Verzug von 110 ms) */
+  zsicht?: number;
   nutzen?: boolean; wechseln?: boolean; nachladen?: boolean; heilen?: boolean; werfen?: boolean; /** 19.12.: 1 = Molotow statt Granate werfen */ wurfArt?: number;
   /** Hotbar-Platz (13.12.), solange gedrückt: 1 Nahkampf, 2 Fernwaffe, 3 Verband, 4 Erste Hilfe, 5 Bretter */
   platz?: number;

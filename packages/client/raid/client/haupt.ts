@@ -1110,7 +1110,7 @@ function kreuzAufGegner(): boolean {
     if (strahl) { const h = strahl.zielA + strahl.zielS * vor + ich.z - z; if (h < -0.1 || h > 2) return false; }
     return true;
   };
-  for (const z of zombies.lebende()) if (trifft(z.x, z.y, weltHoehe(z.x, z.y))) return true;
+  for (const z of zombies.gezeigte()) if (trifft(z.x, z.y, z.z)) return true;
   for (const o of andere.gegnerOrte()) if (trifft(o.x, o.y, o.z)) return true;
   return false;
 }
@@ -1166,6 +1166,7 @@ function festerTakt(s: Steuerung) {
   if (fern.absicht?.blick !== undefined) blick.gier = fern.absicht.blick;
   if (e.zielen || e.schuss || e.werfen) { const strahl = zielStrahl(); if (strahl) Object.assign(e, strahl); }
   if (e.schuss && andere.sichtTick > 0 && !params.has('ohneausgleich')) e.sicht = Math.round(andere.sichtTick * 100) / 100; // 20.12.: Verzögerungsausgleich
+  if (e.schuss && zombies.sichtTick > 0 && !params.has('ohneausgleich')) e.zsicht = Math.round(zombies.sichtTick * 100) / 100;
   if ((e.zielen || e.schuss) && !e.werfen) e.zielG = Math.round(zielGier() * 1e4) / 1e4; // 20.12.: Kugel läuft aufs Fadenkreuz zu (Laufrichtung bleibt am Blick)
   vorPause = Math.max(0, vorPause - 1 / TAKT);
   if (schussVorhersage && e.schuss && !e.werfen && e.zielG !== undefined && inv && inv.hand === 1 && inv.fern && inv.fern !== 'werfer' && inv.laden <= 0
