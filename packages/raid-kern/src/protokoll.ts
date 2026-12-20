@@ -39,7 +39,8 @@ export type AnServer =
   | { t: 'probe'; x: number; y: number; /** 20.12.: Ding geben (nur Proben) */ gib?: string; n?: number };
 
 /** Spieler im Schnappschuss: id, x, y, z, blick, vx, vy, vz, zustand-bits, leben.
- *  Bits: 1 am Boden, 2 zielt, 4 heilt, 8 lädt nach, 16 tot; Waffe in der Hand = (bits >> 8) & 255 (Art-Nr.); 1<<16 trägt Schutzweste (20.12.) */
+ *  Bits: 1 am Boden, 2 zielt, 4 heilt, 8 lädt nach, 16 tot; Waffe in der Hand = (bits >> 8) & 255 (Art-Nr.); 1<<16 trägt Schutzweste (20.12.);
+ *  (bits >> 17) & 255 = Fernwaffe auf dem Rücken (20.12., Art-Nr., 0 = keine) */
 /*  20.12.: optionales 11. Feld = Seltenheit der Waffe in der Hand (fehlt bei 0 und bei alten Servern) */
 export type SpielerZeile = [number, number, number, number, number, number, number, number, number, number, ...number[]];
 /** Zombie im Schnappschuss: id, x, y, z, blick, tempo, zustand */
