@@ -506,6 +506,35 @@ export class Zombies {
     haut.parent!.add(w); w.bind(haut.skeleton, haut.bindMatrix);
   }
 
+  /** 20.12.: Schreier war still nur am Rotton zu erkennen – jetzt ein zerschrammtes Megafon (weiß-rot) in der rechten Hand.
+   *  Lage in der Bindepose in Weltrichtungen gebaut (Trichter nach vorn, Griff in der Faust), dann an den Handknochen gehängt. */
+  private megafon?: THREE.Group;
+  private megafonAnhaengen(u: Untoter, innen: THREE.Object3D) {
+    if (!this.megafon) {
+      const g = new THREE.Group();
+      const weiss = new THREE.MeshStandardMaterial({ color: 0xd8d4c8, roughness: 0.55 }), rot = new THREE.MeshStandardMaterial({ color: 0xb8261c, roughness: 0.5 }), dunkel = new THREE.MeshStandardMaterial({ color: 0x1c1c1e, roughness: 0.7 });
+      const trichter = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.035, 0.2, 16, 1, true), weiss); trichter.material.side = THREE.DoubleSide; trichter.rotation.x = Math.PI / 2; trichter.position.z = 0.1;
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.008, 6, 16), rot); ring.position.z = 0.2;
+      const koerper = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.12, 12), rot); koerper.rotation.x = Math.PI / 2; koerper.position.z = -0.05;
+      const griff = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.1, 0.035), dunkel); griff.position.set(0, -0.06, -0.04); griff.rotation.x = 0.25;
+      g.add(trichter, ring, koerper, griff);
+      this.megafon = g;
+    }
+    let hand: THREE.Object3D | undefined;
+    innen.traverse((b) => { if ((b as THREE.Bone).isBone && b.name === 'R_Hand') hand = b; });
+    if (!hand) return;
+    innen.updateMatrixWorld(true);
+    const ph = hand.getWorldPosition(new THREE.Vector3());
+    const gr = (ZOMBIE_ARTEN[SCHREIER]?.groesse ?? 1);
+    const m = this.megafon.clone(); m.scale.setScalar(gr);
+    // Griff in der Faust: Gruppe so verschieben, dass der Griff auf dem Handknochen sitzt; Trichter zeigt nach vorn (+z des Modells)
+    const dreh = Number((globalThis as any).__megaDreh ?? 0);
+    m.rotation.set(dreh, 0, 0);
+    m.position.set(ph.x, ph.y + 0.06 * gr, ph.z + 0.04 * gr);
+    innen.parent!.add(m); m.updateMatrixWorld(true); hand.attach(m);
+    u.obj.userData.megafon = m;
+  }
+
   private axtAnhaengen(u: Untoter) {
     if (!this.axt || u.obj.userData.axt) return;
     let hand: THREE.Object3D | null = null, notfall: THREE.Object3D | null = null;
@@ -672,6 +701,7 @@ export class Zombies {
     }
     if (art === BLAEHER) this.beulenSetzen(innen);
     if (art === 1) this.laufshirtAnziehen(innen);
+    if (art === SCHREIER) this.megafonAnhaengen(u, innen);
     if (art === 2) this.axtAnhaengen(u);
     if (art === POLIZIST) this.westeAnziehen(u, innen);
     if (art === 3) this.kolossRuesten(innen);
