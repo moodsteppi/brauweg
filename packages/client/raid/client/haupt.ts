@@ -441,7 +441,7 @@ function invZeigen(i: InventarSicht) {
   anz.taschen.innerHTML = `🎒 <b>${i.rucksack.length}/${i.platz}</b> · ${i.wert} Punkte${i.marken ? ` · Marken ${i.marken}` : ''}${i.lager ? ` · Lager ${i.lager.length}` : ''}${i.granaten ? ` · ${wurfWahl === 0 && i.molotows ? '▸' : ''}Granaten <b>${i.granaten}</b>` : ''}${i.molotows ? ` · ${wurfWahl === 1 && i.granaten ? '▸' : ''}Molotows <b>${i.molotows}</b>` : ''}${(i.granaten || i.molotows) && !HANDY ? (i.granaten && i.molotows ? ' (F · Q)' : ' (F)') : ''}`;
   if (handArt && art !== handArt) klang.ziehen(art); // 20.12.: Waffe ziehen
   handArt = art;
-  figur.waffe(ARTEN.indexOf(art)); figur.laedt = i.laden > 0;
+  figur.waffe(ARTEN.indexOf(art), i.hand === 1 ? i.fernStufe ?? 0 : i.hand === 0 ? i.nahStufe ?? 0 : 0); figur.laedt = i.laden > 0; // 20.12.: Stufe färbt die Waffe
   const t = i.laden > 0 ? i.laden : i.heilen > 0 ? i.heilen : 0;
   if (t > 0 && !(alt && (alt.laden > 0 || alt.heilen > 0))) { fortschritt = { dauer: t, rest: t }; if (i.laden > 0) { const fehlt = (DINGE[art].waffe?.magazin ?? 6) - i.magazin; klang.nachladen(art, t, fehlt); figur.ladeStart(art, t, fehlt);
     // 20.12.: leeres Magazin fällt aus der Waffe, sobald sie in der Ladehaltung ist
