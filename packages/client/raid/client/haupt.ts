@@ -292,7 +292,8 @@ function teamZeigen(zeilen: readonly (readonly number[])[]) {
     const tot = !!(z[8] & 16), raus = !!(z[8] & 32), l = Math.max(0, Math.min(100, Math.round(z[9])));
     const name = s.name.replace(/[<>&"]/g, '') + (s.bot && !/^bot\b/i.test(s.name) ? ' (Bot)' : '');
     const farbe = l > 50 ? '#6fd36f' : l > 25 ? '#e6c84a' : '#e05050';
-    teil.push(`<div class="tm${tot || raus ? ' weg' : ''}"><b>${name}</b>${tot ? '†' : raus ? 'raus' : `<i><s style="width:${l}%;background:${farbe}"></s></i>`}</div>`);
+    const sch = Math.max(0, Math.min(100, Math.round(z[11] ?? 0))); // 20.12.: Schild (12. Feld)
+    teil.push(`<div class="tm${tot || raus ? ' weg' : ''}"><b>${name}</b>${tot ? '†' : raus ? 'raus' : `<i><s style="width:${l}%;background:${farbe}"></s>${sch ? `<u style="width:${sch}%"></u>` : ''}</i>`}</div>`);
   }
   const neu = teil.join('');
   if (neu !== teamText) { teamText = neu; el('team').innerHTML = neu; }

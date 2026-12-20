@@ -66,13 +66,15 @@
   /* 20.12.: Schild aus Schutzwesten – blauer Balken direkt unter dem Leben, nur sichtbar mit Schild */
   #schild { position: fixed; left: 16px; top: 59px; width: 180px; height: 7px; background: #0007; border-radius: 4px; overflow: hidden; display: none; }
   #schild-wert { height: 100%; width: 0; background: linear-gradient(90deg, #3a8dff, #6fc3ff); box-shadow: 0 0 6px #4aa8ff; transition: width .2s; }
-  body.touch #schild { top: 43px; left: 12px; width: 140px; height: 6px; }
+  body.touch #schild { top: 41px; left: 12px; width: 140px; height: 4px; } /* zwischen Leben (bis 40 px) und Waffenname (ab 46 px) */
   /* Teamleiste (12.12.): Mitspieler mit Name und Leben unter dem eigenen Balken */
-  #team { position: fixed; left: 16px; top: 64px; display: flex; flex-direction: column; gap: 4px; color: #fff; font-size: 12px; text-shadow: 0 1px 3px #000c; pointer-events: none; }
+  #team { position: fixed; left: 16px; top: 72px; display: flex; flex-direction: column; gap: 4px; color: #fff; font-size: 12px; text-shadow: 0 1px 3px #000c; pointer-events: none; }
   #team .tm { display: flex; align-items: center; gap: 6px; }
   #team .tm b { font-weight: 600; min-width: 74px; max-width: 110px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   #team .tm i { display: block; width: 70px; height: 5px; border-radius: 3px; background: #0007; overflow: hidden; }
   #team .tm i s { display: block; height: 100%; background: #6fd36f; }
+  #team .tm i:has(u) { height: 8px; } #team .tm i:has(u) s { height: 5px; }
+  #team .tm i u { display: block; height: 3px; background: #4aa8ff; } /* 20.12.: Schild unter dem Leben */
   #team .tm.weg { opacity: .55; }
   body.touch #team { top: 88px; left: 12px; font-size: 11px; } /* 19.12.: unter Waffenname + Rucksackzeile (lag bei 66 px über „0/10 · Punkte“) */
   #rot { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, transparent 45%, #b00000 100%); }
