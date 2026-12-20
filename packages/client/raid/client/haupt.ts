@@ -663,46 +663,10 @@ function ereignis(e: (string | number)[]) {
     case 'blech': { const x = Number(e[2]), y = Number(e[3]); klang.blech(Math.hypot(x - ich.x, y - ich.y), pan(x, y)); break; }
     case 'schuss': {
       const [, id, nr, ex, ey, ez0] = e as [string, number, number, number, number, number];
-      // Auto getroffen: der Server schießt waagerecht auf 1,3 m, die Endhöhe kommt aber aus der Fadenkreuz-Linie – zielte die über das
-      // Dach, hingen Spur und Funken in der Luft über dem Wagen (13.12.); dann auf Blechhöhe begrenzen
-      const wz = autos.wagenZ(ex, ey, 2.2), ez = wz !== null && ez0 > wz + 1.25 ? wz + 1.25 : ez0;
-      const art = ARTEN[nr];
-      let px = ich.x, py = ich.y, pz = ich.z, fs = figur;
-      if (id === ichId && (art === 'mp' || art === 'sturm')) {
-        // 19.12.: Salve wie auf dem Server mitzählen – Blick klettert (neig < 0 = hoch), seitlich leicht zufällig; Fadenkreuz geht auf
-        const takt = DINGE[art].waffe!.pause;
-        salveC = zeitJetzt - salveZeit < takt * 2.2 ? salveC + 1 : 0; salveZeit = zeitJetzt;
-        const k = Math.min(12, salveC);
-        blick.neig = Math.max(-0.9, blick.neig - (art === 'sturm' ? 0.004 : 0.003) * (1 + k * 0.08)); // volles Magazin ≈ 9°
-        blick.gier += (Math.random() - 0.5) * (art === 'sturm' ? 0.006 : 0.009) * (1 + k * 0.1);
-      }
-      if (id === ichId) { figur.schiessen(); stoss(art === 'schrot' ? 0.55 : art === 'gewehr' ? 0.45 : art === 'revolver' ? 0.4 : art === 'sturm' ? 0.16 : art === 'mp' ? 0.1 : 0.2, art === 'schrot' ? 0.05 : art === 'gewehr' ? 0.045 : 0.016); }
-      else { const f = andere.figur(id); if (!f) break; px = f.wurzel.position.x; py = -f.wurzel.position.z; pz = f.wurzel.position.y; f.schiessen(); fs = f; }
-      const w = Math.atan2(ex - px, ey - py);
-      // 12.12.: Spur/Feuer an der echten Mündung der gehaltenen Waffe (vorher fester Punkt 0,7 m voraus, 0,25 m rechts, 1,0 m hoch);
-      // nur wenn die gemessene Mündung plausibel nah an der Figur liegt, sonst der alte Punkt
-      const mu = fs.muendung();
-      const von: [number, number, number] = mu && Math.hypot(mu[0] - px, mu[1] - py) < 1.6 && Math.abs(mu[2] - pz - 1.1) < 0.9 ? mu
-        : [px + Math.sin(w) * 0.7 + Math.cos(w) * 0.25, py + Math.cos(w) * 0.7 - Math.sin(w) * 0.25, pz + 1.0];
-      effekte.schuss(von, [ex, ey, ez], art === 'schrot' ? 1.5 : art === 'gewehr' ? 1.3 : art === 'sturm' ? 1.1 : art === 'mp' ? 0.85 : 1, pz, art);
-      // Einschlag an Wand/Boden: Kugel endete vor der Weite und dort steht kein Zombie (der bekommt Blut über 'treffer')
-      { const weit = DINGE[art].waffe?.weite ?? 0, d = Math.hypot(ex - px, ey - py);
-        if (d < weit - 0.6 && !zombies.istNah(ex, ey, 0.9)) {
-          const amAuto = autos.naheWagen(ex, ey, ez, 2.2), stoff = amAuto ? 'metall' : stoffBei(ex, ey, ez);
-          effekte.einschlag(ex, ey, ez, von, art === 'gewehr' ? 1.4 : 1, stoff);
-          if (stoff === 'stein') lochAnWand(px, py, ex, ey, ez, art === 'gewehr' ? 1.3 : art === 'schrot' ? 0.7 : 1);
-          else if (moebelLoch) effekte.loch(...moebelLoch, (art === 'gewehr' ? 1.3 : art === 'schrot' ? 0.7 : 1) * 0.7);
-          if (amAuto) autos.einschuss(von, [ex, ey, ez], effekte.lochMaterial(), art === 'gewehr' ? 1.3 : art === 'schrot' ? 0.7 : 1);
-        } }
-      if (art === 'schrot') {
-        // Garbe sichtbar machen: weitere Spuren im Streukegel (rein optisch, der Server rechnet die Kugeln selbst)
-        const L = Math.hypot(ex - von[0], ey - von[1]);
-        for (let k = 0; k < 7; k++) {
-          const ww = w + (Math.random() - 0.5) * 0.16, l = L * (0.55 + Math.random() * 0.45);
-          effekte.spur(von, [von[0] + Math.sin(ww) * l, von[1] + Math.cos(ww) * l, ez + (Math.random() - 0.5) * 0.06 * l]);
-        }
-      }
-      klang.schuss(art, Math.hypot(px - ich.x, py - ich.y), pan(px, py));
+      // 20.12.: eigener Schuss schon beim Drücken gezeigt (Vorhersage) – vom Server kommt dann nur noch der Einschlag
+      let teil: 'alles' | 'nachher' = 'alles';
+      if (id === ichId) { while (schussVorher.length && zeitJetzt - schussVorher[0] > 0.8) schussVorher.shift(); if (schussVorher.length) { schussZahl.ms.push(Math.round((zeitJetzt - schussVorher.shift()!) * 1000)); teil = 'nachher'; } }
+      schussBild(id, nr, ex, ey, ez0, teil);
       break;
     }
     case 'schlag': {
@@ -869,6 +833,11 @@ renderer.domElement.after(fernrohrEl); // gleich hinter dem Bild, vor allen HUD-
 let wurfWahl = 0, wahlTaste = false;
 /** 19.12.: Salve (eigene Schüsse in Folge) für Kletterblick und Fadenkreuz */
 let salveC = 0, salveZeit = -9, zeitJetzt = 0;
+// 20.12. (Robin: „im BR darf es keine Verzögerung geben“): online eigene Schüsse sofort zeigen; Zeiten der noch unbestätigten Schüsse
+const schussVorhersage = !!serverAdresse && !params.has('ohnevorhersage');
+const schussVorher: number[] = [];
+const schussZahl = { vorher: 0, nachher: 0, alles: 0, ms: [] as number[] }; // Proben: eigene Schüsse je Teil, ms = Drücken → Server-Bestätigung
+let vorPause = 0;
 /** 19.12.: Flammen der Molotow-Brandfelder, Ende in Spielzeit */
 const brandFeuer: { ende: number; ids: number[] }[] = [];
 let knisterUhr = 0;
@@ -948,7 +917,7 @@ function kameraFreiAnwenden() {
 const fern: { absicht: Partial<Eingabe_> | null } = { absicht: null };
 Object.assign(window, {
   spiel: {
-    ich, blick, stadt, kamera, szene, abwurf, THREE, welt, figur, sitzung, andere, zombies, haeuser, moebel, autos, lochAnWand, explosionen, stimmung, feuertonnen, klang,
+    schussZahl, ich, blick, stadt, kamera, szene, abwurf, THREE, welt, figur, sitzung, andere, zombies, haeuser, moebel, autos, lochAnWand, explosionen, stimmung, feuertonnen, klang,
     horde: (n: number, rMin?: number, rMax?: number) => sitzung instanceof OfflineSitzung ? sitzung.raum.horde.herholen(ich.x, ich.y, n, rMin, rMax) : 0,
     setzen: (x: number, y: number, gier?: number, neig?: number) => {
       ich.x = x; ich.y = y; ich.z = weltHoehe(x, y); ich.vx = ich.vy = 0;
@@ -1025,6 +994,52 @@ const vorher = { x: ich.x, y: ich.y, z: ich.z, kurs: 0 };
 /** Fadenkreuz-Strahl für den Server (Höhe an der Figur + Steigung). Nicht aus der Kamera des letzten Bildes, sondern mit
  *  derselben Rechnung wie kameraSetzen aus dem aktuellen Blick und der aktuellen Position (kein Takt Versatz beim schnellen
  *  Umsehen); Wackeln und Rückstoß bleiben draußen, sie sollen den Treffer nicht verziehen. */
+/** Schuss zeigen: Mündung, Spur, Rückstoß, Klang ('vorher' = Vorhersage beim Drücken), Einschlag ('nachher' = Server-Ereignis zum
+ *  vorhergesagten Schuss), 'alles' = beides (fremde Schüsse, offline) */
+function schussBild(id: number, nr: number, ex: number, ey: number, ez0: number, teil: 'alles' | 'vorher' | 'nachher') {
+  const ichId = sitzung.ichId;
+  if (id === ichId) schussZahl[teil]++;
+      // Auto getroffen: der Server schießt waagerecht auf 1,3 m, die Endhöhe kommt aber aus der Fadenkreuz-Linie – zielte die über das
+      // Dach, hingen Spur und Funken in der Luft über dem Wagen (13.12.); dann auf Blechhöhe begrenzen
+      const wz = autos.wagenZ(ex, ey, 2.2), ez = wz !== null && ez0 > wz + 1.25 ? wz + 1.25 : ez0;
+      const art = ARTEN[nr];
+      let px = ich.x, py = ich.y, pz = ich.z, fs = figur;
+      if (teil !== 'nachher' && id === ichId && (art === 'mp' || art === 'sturm')) {
+        // 19.12.: Salve wie auf dem Server mitzählen – Blick klettert (neig < 0 = hoch), seitlich leicht zufällig; Fadenkreuz geht auf
+        const takt = DINGE[art].waffe!.pause;
+        salveC = zeitJetzt - salveZeit < takt * 2.2 ? salveC + 1 : 0; salveZeit = zeitJetzt;
+        const k = Math.min(12, salveC);
+        blick.neig = Math.max(-0.9, blick.neig - (art === 'sturm' ? 0.004 : 0.003) * (1 + k * 0.08)); // volles Magazin ≈ 9°
+        blick.gier += (Math.random() - 0.5) * (art === 'sturm' ? 0.006 : 0.009) * (1 + k * 0.1);
+      }
+      if (id === ichId) { if (teil !== 'nachher') figur.schiessen(), stoss(art === 'schrot' ? 0.55 : art === 'gewehr' ? 0.45 : art === 'revolver' ? 0.4 : art === 'sturm' ? 0.16 : art === 'mp' ? 0.1 : 0.2, art === 'schrot' ? 0.05 : art === 'gewehr' ? 0.045 : 0.016); }
+      else { const f = andere.figur(id); if (!f) return; px = f.wurzel.position.x; py = -f.wurzel.position.z; pz = f.wurzel.position.y; f.schiessen(); fs = f; }
+      const w = Math.atan2(ex - px, ey - py);
+      // 12.12.: Spur/Feuer an der echten Mündung der gehaltenen Waffe (vorher fester Punkt 0,7 m voraus, 0,25 m rechts, 1,0 m hoch);
+      // nur wenn die gemessene Mündung plausibel nah an der Figur liegt, sonst der alte Punkt
+      const mu = fs.muendung();
+      const von: [number, number, number] = mu && Math.hypot(mu[0] - px, mu[1] - py) < 1.6 && Math.abs(mu[2] - pz - 1.1) < 0.9 ? mu
+        : [px + Math.sin(w) * 0.7 + Math.cos(w) * 0.25, py + Math.cos(w) * 0.7 - Math.sin(w) * 0.25, pz + 1.0];
+      if (teil !== 'nachher') effekte.schuss(von, [ex, ey, ez], art === 'schrot' ? 1.5 : art === 'gewehr' ? 1.3 : art === 'sturm' ? 1.1 : art === 'mp' ? 0.85 : 1, pz, art);
+      // Einschlag an Wand/Boden: Kugel endete vor der Weite und dort steht kein Zombie (der bekommt Blut über 'treffer')
+      { const weit = DINGE[art].waffe?.weite ?? 0, d = Math.hypot(ex - px, ey - py);
+        if (teil !== 'vorher' && d < weit - 0.6 && !zombies.istNah(ex, ey, 0.9)) {
+          const amAuto = autos.naheWagen(ex, ey, ez, 2.2), stoff = amAuto ? 'metall' : stoffBei(ex, ey, ez);
+          effekte.einschlag(ex, ey, ez, von, art === 'gewehr' ? 1.4 : 1, stoff);
+          if (stoff === 'stein') lochAnWand(px, py, ex, ey, ez, art === 'gewehr' ? 1.3 : art === 'schrot' ? 0.7 : 1);
+          else if (moebelLoch) effekte.loch(...moebelLoch, (art === 'gewehr' ? 1.3 : art === 'schrot' ? 0.7 : 1) * 0.7);
+          if (amAuto) autos.einschuss(von, [ex, ey, ez], effekte.lochMaterial(), art === 'gewehr' ? 1.3 : art === 'schrot' ? 0.7 : 1);
+        } }
+      if (art === 'schrot' && teil !== 'nachher') {
+        // Garbe sichtbar machen: weitere Spuren im Streukegel (rein optisch, der Server rechnet die Kugeln selbst)
+        const L = Math.hypot(ex - von[0], ey - von[1]);
+        for (let k = 0; k < 7; k++) {
+          const ww = w + (Math.random() - 0.5) * 0.16, l = L * (0.55 + Math.random() * 0.45);
+          effekte.spur(von, [von[0] + Math.sin(ww) * l, von[1] + Math.cos(ww) * l, ez + (Math.random() - 0.5) * 0.06 * l]);
+        }
+      }
+      if (teil !== 'nachher') klang.schuss(art, Math.hypot(px - ich.x, py - ich.y), pan(px, py));
+}
 function zielStrahl(): { zielA: number; zielS: number } | null {
   const g = blick.gier, n = blick.neig;
   const fx = Math.sin(g) * Math.cos(n), fy = Math.cos(g) * Math.cos(n), fz = -Math.sin(n), rx = Math.cos(g), ry = -Math.sin(g);
@@ -1078,6 +1093,16 @@ function festerTakt(s: Steuerung) {
   if (e.zielen || e.schuss || e.werfen) { const strahl = zielStrahl(); if (strahl) Object.assign(e, strahl); }
   if (e.schuss && andere.sichtTick > 0 && !params.has('ohneausgleich')) e.sicht = Math.round(andere.sichtTick * 100) / 100; // 20.12.: Verzögerungsausgleich
   if ((e.zielen || e.schuss) && !e.werfen) e.zielG = Math.round(zielGier() * 1e4) / 1e4; // 20.12.: Kugel läuft aufs Fadenkreuz zu (Laufrichtung bleibt am Blick)
+  vorPause = Math.max(0, vorPause - 1 / TAKT);
+  if (schussVorhersage && e.schuss && !e.werfen && e.zielG !== undefined && inv && inv.hand === 1 && inv.fern && inv.fern !== 'werfer' && inv.laden <= 0
+    && (ich.fz ?? -1) < 0 && vorPause <= 0 && inv.magazin - schussVorher.length > 0) {
+    const w = mitStufe(DINGE[inv.fern].waffe!, inv.fernStufe ?? 0);
+    vorPause = w.pause;
+    const g = e.zielG, L = Math.max(1, welt.strahl(ich.x, ich.y, ich.x + Math.sin(g) * w.weite, ich.y + Math.cos(g) * w.weite, ich.z + 1.3) * w.weite);
+    const ex = ich.x + Math.sin(g) * L, ey = ich.y + Math.cos(g) * L, ez = e.zielA !== undefined && e.zielS !== undefined ? ich.z + Math.max(0.2, Math.min(3.5, e.zielA + e.zielS * L)) : ich.z + 1.3;
+    schussVorher.push(zeitJetzt);
+    schussBild(sitzung.ichId, ARTEN.indexOf(inv.fern), ex, ey, ez, 'vorher');
+  }
   wurfHalten = !!s.werfen && !imVersteck && !!(inv?.granaten || inv?.molotows);
   // Wahl gültig halten: nur, was man hat; beim Halten Q = umschalten (wenn beides da)
   if (!inv?.granaten && inv?.molotows) wurfWahl = 1; else if (!inv?.molotows) wurfWahl = 0;
