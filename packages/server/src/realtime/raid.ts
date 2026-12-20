@@ -58,6 +58,8 @@ class Runde {
     const w = this.welt;
     const r = new Raum(this.modus, w.welt, w.hoehe, w.wege, undefined, 600, w.orte, w.haeuser);
     r.rundeStarten(1);
+    // 20.12. Warte-Lobby (Robin: wie Fortnite – Waffen, Zombies zum Einschießen, kein Spielerschaden; alle laden vor, dann Absprung)
+    r.warteStarten(60);
     r.auffuellen();
     return r;
   }

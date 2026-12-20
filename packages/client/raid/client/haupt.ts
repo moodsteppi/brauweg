@@ -206,6 +206,9 @@ const sitzung: Sitzung = serverAdresse
     const r = new Raum(modus, welt, weltHoehe, wege, undefined, Number(params.get('zombies') ?? 600), orte, haeuser);
     if (!params.has('frei')) r.rundeStarten(Number(params.get('tempo') ?? 1));
     if (params.has('ohneabsprung')) r.absprung = false;
+    // 20.12. Warte-Lobby auch allein (Vorladen; J = sofort abspringen); Proben (?aufnahme, ?ohneabsprung) ohne, ?lobby=N stellt die Sekunden
+    const lobby = Number(params.get('lobby') ?? (params.has('aufnahme') || params.has('ohneabsprung') || params.has('frei') ? 0 : 30));
+    if (lobby > 0 && r.runde) r.warteStarten(lobby);
     return r;
   })(), name, skin, !params.has('ohnebots'));
 if (sitzung instanceof OnlineSitzung) sitzung.aufNeu = () => location.reload();
@@ -740,7 +743,8 @@ function ereignis(e: (string | number)[]) {
       }
       if (e[1] === ichId) {
         totSchild.firstChild!.textContent = e[2] !== -1 ? `Erledigt von ${sitzung.steckbriefe.get(e[2] as number)?.name ?? '?'}` : 'Erwischt!';
-        if (rundebild) { (totSchild.lastChild as HTMLElement).textContent = 'Deine Beute bleibt liegen. Du schaust deinem Team zu.'; setTimeout(() => { totSchild.style.display = 'none'; }, 4000); }
+        if (warteRest > 0) (totSchild.lastChild as HTMLElement).textContent = 'Warte-Lobby – gleich wieder da.';
+        else if (rundebild) { (totSchild.lastChild as HTMLElement).textContent = 'Deine Beute bleibt liegen. Du schaust deinem Team zu.'; setTimeout(() => { totSchild.style.display = 'none'; }, 4000); }
         totSchild.style.display = 'flex';
       }
       break;
@@ -813,6 +817,7 @@ sitzung.aufStand = (st) => {
   zombies.stand(st);
   for (const e of st.e ?? []) ereignis(e);
   if (st.r && rundebild) { rundebild.ichId = sitzung.ichId; rundebild.stand(st.r); }
+  if (st.r) warteZeigen(Number(st.r[7] ?? 0));
   if (versteck && st.b) versteck.barrikaden(st.b);
   if (versteck && st.v) { versteck.verstecke(st.v); if (rundebild) rundebild.marken = versteck.marken; }
   lebende.clear();
@@ -986,6 +991,20 @@ Object.assign(window, {
 });
 
 let figurBlick = ich.blick;
+// 20.12. Warte-Lobby: Countdown oben, Hinweis; allein mit J oder Knopf sofort abspringen
+let warteRest = 0;
+const warteEl = document.createElement('div'); warteEl.id = 'warte'; document.body.appendChild(warteEl);
+function warteZeigen(s: number) {
+  const vorher = warteRest; warteRest = s;
+  if (s <= 0) { if (vorher > 0) warteEl.classList.remove('an'); return; }
+  const allein = sitzung instanceof OfflineSitzung;
+  const text = `<b>Warte-Lobby</b> · Absprung in ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}<small>Waffen liegen am Markt, Zombies in zwei Ecken · kein Schaden an Spielern</small>` +
+    (allein ? `<button>${HANDY ? 'Jetzt abspringen' : 'J – jetzt abspringen'}</button>` : '');
+  if (warteEl.dataset.t !== text) { warteEl.innerHTML = text; warteEl.dataset.t = text; const k = warteEl.querySelector('button'); if (k) k.onclick = () => abspringenJetzt(); }
+  warteEl.classList.add('an');
+}
+function abspringenJetzt() { if (sitzung instanceof OfflineSitzung && sitzung.raum.warte > 0) sitzung.raum.warte = 0.001; }
+addEventListener('keydown', (ev) => { if (ev.code === 'KeyJ' && warteRest > 0) abspringenJetzt(); });
 // Absprung: Hinweis und Höhe unten in der Mitte, solange man in der Luft ist
 const luftEl = document.createElement('div');
 luftEl.id = 'luft';

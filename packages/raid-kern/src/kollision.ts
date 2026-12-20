@@ -19,6 +19,8 @@ export class Grundrisse {
   readonly oben: Float32Array;
   readonly boden: Float32Array;
   private raster = new Map<number, number[]>();
+  /** 20.12. (FPS beim Absprung): höchstes Dach je Rasterzelle (über die Grundriss-Box jedes Gebäudes) – wer klar darüber ist, braucht kein dachBei */
+  private dachZelle = new Map<number, number>();
   readonly rpos: Float32Array;
   readonly rstart: Uint32Array;
   readonly rgeb: Uint32Array;
@@ -94,6 +96,21 @@ export class Grundrisse {
         const s = schluessel(cx, cy);
         (this.raster.get(s) ?? (this.raster.set(s, []), this.raster.get(s)!)).push(e);
       }
+    }
+    const box = new Float64Array(this.gebaeude * 4).fill(NaN);
+    for (let e = 0; e < kg.length; e++) {
+      const g = kg[e]; if (g >= this.gebaeude) continue;
+      for (const [x, y] of [[k[e * 4], k[e * 4 + 1]], [k[e * 4 + 2], k[e * 4 + 3]]]) {
+        if (Number.isNaN(box[g * 4])) { box[g * 4] = box[g * 4 + 2] = x; box[g * 4 + 1] = box[g * 4 + 3] = y; }
+        else { box[g * 4] = Math.min(box[g * 4], x); box[g * 4 + 1] = Math.min(box[g * 4 + 1], y); box[g * 4 + 2] = Math.max(box[g * 4 + 2], x); box[g * 4 + 3] = Math.max(box[g * 4 + 3], y); }
+      }
+    }
+    for (let g = 0; g < this.gebaeude; g++) {
+      if (Number.isNaN(box[g * 4])) continue;
+      for (let cx = Math.floor(box[g * 4] / ZELLE); cx <= Math.floor(box[g * 4 + 2] / ZELLE); cx++)
+        for (let cy = Math.floor(box[g * 4 + 1] / ZELLE); cy <= Math.floor(box[g * 4 + 3] / ZELLE); cy++) {
+          const s = schluessel(cx, cy); if ((this.dachZelle.get(s) ?? -1e9) < this.dach[g]) this.dachZelle.set(s, this.dach[g]);
+        }
     }
   }
 
@@ -174,8 +191,11 @@ export class Grundrisse {
     return aus;
   }
 
-  dachBei(x: number, y: number): { h: number; rx: number; ry: number } | null {
-    const k = this.kanten, n = new Map<number, number>();
+  /** z (optional): Höhe des Fragenden – liegt sie mehr als 2,5 m über dem höchsten Dach der Zelle, gibt es sofort null
+   *  (alle Aufrufer vergleichen nur mit h + DACH_LUFT = h + 1,5) */
+  dachBei(x: number, y: number, z?: number): { h: number; rx: number; ry: number } | null {
+    if (z !== undefined && z > (this.dachZelle.get(schluessel(Math.floor(x / ZELLE), Math.floor(y / ZELLE))) ?? -1e9) + 2.5) return null;
+    const k = this.kanten, n = this.dachZaehler; n.clear();
     for (const e of this.kantenIm(x, y - 0.01, x + 160, y + 0.01, this.tmpDach)) {
       const g = this.kanteGeb[e];
       if (g >= this.gebaeude) continue;
@@ -187,18 +207,11 @@ export class Grundrisse {
     let best = -1, h = -1e9;
     for (const [g, c] of n) if (c % 2 === 1 && this.dach[g] > h) { h = this.dach[g]; best = g; }
     if (best < 0) return null;
-    // nächste Kante dieses Gebäudes → Richtung nach außen
-    let d = 1e9, rx = 1, ry = 0;
-    for (const e of this.kantenIm(x - 40, y - 40, x + 40, y + 40, this.tmpDach)) {
-      if (this.kanteGeb[e] !== best) continue;
-      const x1 = k[e * 4], y1 = k[e * 4 + 1], ex = k[e * 4 + 2] - x1, ey = k[e * 4 + 3] - y1, l2 = ex * ex + ey * ey;
-      if (l2 < 1e-9) continue;
-      const t = Math.max(0, Math.min(1, ((x - x1) * ex + (y - y1) * ey) / l2));
-      const qx = x1 + ex * t - x, qy = y1 + ey * t - y, q = Math.hypot(qx, qy);
-      if (q < d && q > 1e-6) { d = q; rx = qx / q; ry = qy / q; }
-    }
-    return { h, rx, ry };
+    // 20.12.: Richtung zur nächsten Kante (rx, ry) entfernt – kein Aufrufer nutzte sie, die Suche im 80×80-m-Feld kostete beim
+    // Absprung ~6 % der Bildzeit (absteigen ruft dachBei jeden Takt); Feld bleibt für die Form erhalten
+    return { h, rx: 1, ry: 0 };
   }
+  private dachZaehler = new Map<number, number>();
 
   /**
    * Strahl in der Ebene von (x0,y0) nach (x1,y1): Anteil t (0..1) bis zur ersten Wand, deren Gebäude
