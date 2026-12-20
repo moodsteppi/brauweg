@@ -99,7 +99,10 @@ export class Versteckbild {
     return null;
   }
 
-  /** Fenster rechts: nur im eigenen Versteck */
+  /** Zeile des eigenen Verstecks (Lagermenü) */
+  get eigeneZeile(): VersteckZeile | null { return this.zeilen.find((r) => r[1] === this.eigenHaus) ?? null; }
+
+  /** Fenster rechts: nur im eigenen Versteck – seit 20.12. abends knapp, alles Weitere im Lagermenü (Tab) */
   panelZeigen(inv: InventarSicht | null) {
     const z = this.zeilen.find((r) => r[1] === this.eigenHaus);
     if (!this.drin || !z) { this.panel.style.display = 'none'; return; }
@@ -112,12 +115,12 @@ export class Versteckbild {
       const fertig = bits & (1 << i);
       return `<div class="ab${fertig ? ' fertig' : ''}"${fertig ? '' : ` data-bau="${i + 1}"`}><kbd>${i + 1}</kbd><b>${a.name}</b>${fertig ? ' ✓' : ` <span>${kostenText(a)}</span>`}<small>${a.text}</small></div>`;
     }).join('');
+    void liste; void zeilen;
     const html = `<h3>Versteck</h3>
       <div class="hp"><i style="width:${Math.round((hp / hpMax) * 100)}%"></i></div><small>Barrikade ${hp}/${hpMax}</small>
-      <p>Lager: <b>${n}</b> Sachen · ${wert} Punkte<br><small>${liste}</small></p>
-      <p class="tipp"><kbd>E</kbd>einlagern · <kbd>G</kbd>alles holen · zählt nur, was ihr rausbringt</p>
-      <p class="tipp-touch">Nutzen = einlagern · Lager = alles holen · Ausbau antippen</p>
-      ${zeilen}`;
+      <p>Lager: <b>${n}</b> Sachen · ${wert} Punkte</p>
+      <p class="tipp"><kbd>Tab</kbd>Lagermenü · <kbd>E</kbd>einlagern · <kbd>G</kbd>holen</p>
+      <div class="ab" data-lagermenue style="cursor:pointer;text-align:center"><b>Lagermenü öffnen</b></div>`;
     if (this.panel.innerHTML !== html) this.panel.innerHTML = html;
     this.panel.style.display = 'block';
   }

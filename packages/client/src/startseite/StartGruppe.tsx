@@ -580,7 +580,8 @@ export function StartGruppe({
       if (sessionStorage.getItem(schluessel)) return;
       sessionStorage.setItem(schluessel, '1');
     } catch { /* ohne Speicher trotzdem los */ }
-    window.location.assign(raidAdresse(gruppenId, meinName, meineFigur));
+    window.location.assign(raidAdresse(gruppenId, meinName, meineFigur, mitglieder.length));
+    // Die Gruppengröße zählt nur beim Aufbruch, deshalb nicht in den Abhängigkeiten
   }, [ausflugNr, gruppenId, meinName, meineFigur]);
   // Einladen geht immer bis zur vollen Gruppe, auch wenn das gewählte Spiel
   // weniger Plätze hat (Robin, 05.12.2026: „müsste trotzdem einladen können,
@@ -1886,8 +1887,10 @@ function FreundZeile({ f, rechts, marke }: { f: Freund; rechts: React.ReactNode;
 const RAID_FIGUREN: readonly string[] = ['kuh', 'basis', 'astronaut', 'lebkuchen', 'rennfahrer', 'weihnacht'];
 
 /** Adresse des Raids für eine Gruppe: gleiche Kennung = gleiches Team, Name und Figur aus der Lobby. */
-function raidAdresse(gruppe: string, name?: string, figur?: string): string {
+function raidAdresse(gruppe: string, name?: string, figur?: string, anzahl?: number): string {
   const q = new URLSearchParams({ gruppe });
+  // Gruppengröße fürs Startmenü des Raids (Robin, 20.12.2026: Solo/Duo/Trio/Squad mit Freunden)
+  if (anzahl) q.set('n', String(anzahl));
   if (name) q.set('name', name.slice(0, 20));
   if (figur && RAID_FIGUREN.includes(figur)) q.set('skin', figur);
   return `/raid/?${q.toString()}`;
