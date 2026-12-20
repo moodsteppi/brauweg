@@ -433,6 +433,40 @@ export class Zombies {
     }
   }
 
+  /** 20.12.: Bläher war in der Reihe nur „breiter, gelbgrüner Schlurfer“ (`runde27/arten_reihe.png`) – jetzt Beulen und Adern über
+   *  Bauch und Brust, die giftig gelbgrün leuchten und pulsieren (er platzt beim Tod). Dünne Hautschicht (1,2 cm), sonst durchsichtig. */
+  private beulenMat?: THREE.MeshStandardMaterial;
+  private beulenGeo = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry | null>();
+  private beulenZeit = 0;
+  private beulenSetzen(innen: THREE.Object3D) {
+    if (!this.beulenMat) {
+      const c = document.createElement('canvas'); c.width = 512; c.height = 256;
+      const x = c.getContext('2d')!; let s = 23; const z = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+      x.clearRect(0, 0, 512, 256);
+      // Adern: dunkelgrüne verzweigte Linien
+      x.strokeStyle = 'rgba(40,70,20,0.75)'; x.lineCap = 'round';
+      for (let k = 0; k < 26; k++) { let px = z() * 512, py = z() * 256; x.lineWidth = 1.5 + z() * 2.5; x.beginPath(); x.moveTo(px, py); for (let j = 0; j < 5; j++) { px += (z() - 0.5) * 50; py += (z() - 0.5) * 40; x.lineTo(px, py); } x.stroke(); }
+      // Beulen: runde Blasen, innen hell gelbgrün, Rand dunkler; vorn (linke Hälfte) mehr, um den Bauch (unten) dichter
+      for (let k = 0; k < 46; k++) {
+        const vorn = k < 30, bx = (vorn ? 0 : 256) + 20 + z() * 216, by = 30 + Math.pow(z(), 0.6) * 210, r = 5 + z() * 13;
+        const gr = x.createRadialGradient(bx - r * 0.3, by - r * 0.3, 1, bx, by, r);
+        gr.addColorStop(0, 'rgba(235,255,140,1)'); gr.addColorStop(0.55, 'rgba(170,215,60,0.95)'); gr.addColorStop(1, 'rgba(70,95,25,0.0)');
+        x.fillStyle = gr; x.beginPath(); x.arc(bx, by, r, 0, 6.3); x.fill();
+      }
+      const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+      this.beulenMat = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: new THREE.Color(0.75, 1.0, 0.2), emissiveIntensity: 0.8, transparent: true, alphaTest: 0.05, depthWrite: false, roughness: 0.35 });
+    }
+    innen.updateMatrixWorld(true);
+    let wa: THREE.Object3D | undefined, ne: THREE.Object3D | undefined, haut: THREE.SkinnedMesh | undefined;
+    innen.traverse((o) => { if (o.name === 'Waist') wa = o; if (o.name === 'NeckTwist01') ne = o; const sk = o as THREE.SkinnedMesh; if (sk.isSkinnedMesh && (!haut || sk.geometry.attributes.position.count > haut.geometry.attributes.position.count)) haut = sk; });
+    if (!wa || !ne || !haut) return;
+    const pw = wa.getWorldPosition(new THREE.Vector3()), pn = ne.getWorldPosition(new THREE.Vector3());
+    const hg = this.hautWeste(haut, pw.y - 0.12, pn.y - 0.06, this.beulenGeo, 0.012);
+    if (!hg) return;
+    const w = new THREE.SkinnedMesh(hg, this.beulenMat); w.frustumCulled = false; w.renderOrder = 2;
+    haut.parent!.add(w); w.bind(haut.skeleton, haut.bindMatrix);
+  }
+
   private axtAnhaengen(u: Untoter) {
     if (!this.axt || u.obj.userData.axt) return;
     let hand: THREE.Object3D | null = null, notfall: THREE.Object3D | null = null;
@@ -597,6 +631,7 @@ export class Zombies {
       if (wa && sp.length) u.bauch = [wa, sp[0]];
       else if (sp.length) u.bauch = sp.length > 1 ? [sp[0], sp[sp.length - 1]] : [sp[0]];
     }
+    if (art === BLAEHER) this.beulenSetzen(innen);
     if (art === 2) this.axtAnhaengen(u);
     if (art === POLIZIST) this.westeAnziehen(u, innen);
     if (art === 3) this.kolossRuesten(innen);
@@ -622,6 +657,7 @@ export class Zombies {
   /** fallende Mützen: Wurf, Schwerkraft, Drall, bleiben am Boden liegen */
   private muetzen: NonNullable<Untoter['muetze']>[] = [];
   zeichnen(dt: number, kamera: THREE.Camera) {
+    if (this.beulenMat) { this.beulenZeit += dt; this.beulenMat.emissiveIntensity = 0.55 + 0.45 * Math.max(0, Math.sin(this.beulenZeit * 3.2)); } // Beulen pulsieren
     for (const m of this.muetzen) {
       if (!m.v) continue;
       m.v.y -= 9.8 * dt; m.o.position.addScaledVector(m.v, dt); m.o.rotation.x += m.w! * dt; m.o.rotation.z += m.w! * 0.6 * dt;
