@@ -141,6 +141,7 @@ class Runde {
       n++;
       this.sammel.push(...raum.ereignisse);
       if (raum.tick % 2 === 0) this.verteilen(raum);
+      else this.zwischen(raum);
       // nach dem Ende 25 s Wertung zeigen, dann neue Runde mit allen, die noch da sind
       if (raum.ende && !this.endeSeit) this.endeSeit = jetzt;
       if (this.endeSeit && jetzt - this.endeSeit > 25_000) { this.endeSeit = 0; this.neueRunde(); break; }
@@ -149,6 +150,13 @@ class Runde {
     this.laeuft = setTimeout(this.takt, Math.max(0, this.naechster - performance.now()));
     this.laeuft.unref();
   };
+
+  /** 20.12.: zwischen zwei Ständen nur die Spielerzeilen – andere Spieler kommen so mit 30/s statt 15/s an (Versatz 110 → ~75 ms) */
+  private zwischen(raum: Raum): void {
+    if (this.verbindungen.size === 0) return;
+    const zw = JSON.stringify({ t: 'zw', tick: raum.tick, s: raum.zeilen() });
+    for (const [ws] of this.verbindungen) if (ws.readyState === ws.OPEN) ws.send(zw);
+  }
 
   private verteilen(raum: Raum): void {
     const s = raum.zeilen();
@@ -167,7 +175,8 @@ class Runde {
 }
 
 export class RaidGateway {
-  private readonly wss = new WebSocketServer({ noServer: true, maxPayload: 8192, perMessageDeflate: false });
+  // 20.12.: Stände (~5 KB JSON) gepackt – Faktor 2,3, ~0,1 ms je Nachricht; Einstellungen wie im Haupt-Gateway (ohne Übertrag, Grenze 10)
+  private readonly wss = new WebSocketServer({ noServer: true, maxPayload: 8192, perMessageDeflate: { threshold: 1024, zlibDeflateOptions: { level: 1 }, serverNoContextTakeover: true, clientNoContextTakeover: true, concurrencyLimit: 10 } });
   private welt: Welt | null = null;
   private readonly runden = new Map<Modus, Runde>();
   /** Verbindung → ihre Runde (eine Verbindung spielt genau eine Teamgröße; Wechsel = neu verbinden) */
