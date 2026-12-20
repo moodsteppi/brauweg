@@ -13,7 +13,7 @@ import { SPIELGEBIET, type Gelaende } from '../../../raid-kern/src/welt.ts';
 import { Raum, warteEcken, START_STANDARD } from '../../../raid-kern/src/raum.ts';
 import { SCHREI_WEITE } from '../../../raid-kern/src/zombies.ts';
 import { Wegenetz, type Strasse } from '../../../raid-kern/src/wegnetz.ts';
-import { TAKT, TEAMGROESSE, type Eingabe as Eingabe_, type Modus } from '../../../raid-kern/src/protokoll.ts';
+import { TAKT, TEAMGROESSE, SKINS, type Eingabe as Eingabe_, type Modus } from '../../../raid-kern/src/protokoll.ts';
 import { OfflineSitzung, OnlineSitzung, type Sitzung } from './netz.ts';
 import { grkPuffer } from '../../../raid-kern/src/kachelformat.ts';
 import { Andere } from './andere.ts';
@@ -1282,6 +1282,27 @@ let ladeFertig = false, ladeZeit = 0, ladeRuhig = 0;
 let shaderFertig = false, shaderGestartet = false;
 let aoVonHand = false;
 const einlauf = { zeit: 0, folge: 0 };
+// 20.12. (`notizen/skinuebersetzen.cjs`: eine neu auftauchende Figur übersetzte je Skin 0–4 Programme – Astronaut 4 –, mitten im Spiel,
+// sobald der erste andere Spieler mit dem Skin in Sicht kam; Robin: „anfangs 10 FPS, mit der Zeit 25–30“): beim Einlaufen hinter dem
+// Ladebildschirm je Skin eine Figur nah und eine in Fernfassung vor die Kamera stellen – so werden Haupt-, Schatten- und Normalen-
+// Programme jetzt übersetzt. Danach aus der Szene, aber nicht entsorgen (sonst gibt three die Programme wieder frei).
+let skinsWarm = params.has('ohneskinwarm');
+const skinsWarmFiguren: Figur[] = [];
+function skinsVorwaermen() {
+  skinsWarm = true;
+  const g = new THREE.Group();
+  SKINS.forEach((s, i) => {
+    for (const fern of [false, true]) {
+      const f = new Figur(s); f.fern(fern); skinsWarmFiguren.push(f);
+      const v = new THREE.Vector3((i - SKINS.length / 2) * 0.9, -1.2, fern ? -9 : -5).applyQuaternion(kamera.quaternion).add(kamera.position);
+      f.wurzel.position.copy(v); g.add(f.wurzel);
+    }
+  });
+  szene.add(g); skinsWarmGruppe = g;
+}
+let skinsWarmGruppe: THREE.Group | null = null, skinsWarmBilder = 0;
+/** alle Vorwärm-Figuren geladen und mindestens 3 Bilder gezeichnet (höchstens bis 8 s Einlauf, dann geht es trotzdem los) */
+function skinsWarmFertig() { if (!skinsWarmGruppe) return true; if (skinsWarmFiguren.every((f) => f.geladen)) skinsWarmBilder++; return skinsWarmBilder >= 3; }
 function ladenPruefen(dt: number) {
   ladeZeit += dt;
   // erster Durchlauf: Szene steht (alle Lichter da) → Fassaden-Programme parallel übersetzen
@@ -1299,12 +1320,14 @@ function ladenPruefen(dt: number) {
   const bereit = params.has('aufnahme') || (ladeZeit > 1.5 && ladeRuhig > 0.6) || ladeZeit > (shaderFertig ? 45 : 180);
   if (bereit && !params.has('aufnahme') && shaderFertig) {
     einlauf.zeit += dt; einlauf.folge = dt < 0.07 ? einlauf.folge + 1 : 0;
+    if (!skinsWarm) skinsVorwaermen();
     if (einlauf.zeit < 0.05) ladeSchritt(0.97, 'Gleich geht’s los …');
-    if (einlauf.folge < 20 && einlauf.zeit < 8) return;
+    if ((einlauf.folge < 20 || !skinsWarmFertig()) && einlauf.zeit < 8) return;
     console.log(`[laden] eingelaufen nach ${einlauf.zeit.toFixed(1)} s`);
   }
   if (bereit) {
     ladeFertig = true;
+    if (skinsWarmGruppe) { szene.remove(skinsWarmGruppe); skinsWarmGruppe = null; }
     // 20.12.: offline lief der Lobby-Countdown schon hinter dem Ladebildschirm (28 s Laden → nur noch 16 s Lobby) – ab hier neu
     if (sitzung instanceof OfflineSitzung && sitzung.raum.warte > 0) sitzung.raum.warte = OFFLINE_LOBBY;
     if (sitzung instanceof OnlineSitzung) sitzung.geladen(); ladeSchritt(1, 'Los!'); stadt.wahrzeichenFreigeben();

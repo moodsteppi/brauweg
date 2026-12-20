@@ -12,7 +12,7 @@ export class Verdeckung {
   /** Zwischenbild der Szene (linear) – Vorab-Übersetzen muss hierhin zielen, sonst andere Programme */
   readonly ziel: THREE.WebGLRenderTarget;
   readonly ao: GTAOPass;
-  constructor(renderer: THREE.WebGLRenderer, szene: THREE.Scene, kamera: THREE.PerspectiveCamera) {
+  constructor(renderer: THREE.WebGLRenderer, private szene: THREE.Scene, kamera: THREE.PerspectiveCamera) {
     const g = renderer.getDrawingBufferSize(new THREE.Vector2());
     const ziel = new THREE.WebGLRenderTarget(g.x, g.y, { type: THREE.HalfFloatType, samples: 4 });
     this.ziel = ziel;
@@ -40,5 +40,11 @@ export class Verdeckung {
   }
   groesse(b: number, h: number) { this.composer.setSize(b, h); }
   // Zählung (renderer.info) je Bild statt je Durchgang, damit die Lastprobe alle Durchgänge sieht
-  zeichnen() { const i = this.composer.renderer.info; i.autoReset = false; i.reset(); this.composer.render(); }
+  // 20.12. (`notizen/renderzahl.cjs`: zwei Szenendurchläufe je Bild = zweimal scene.updateMatrixWorld über ~2.500 Knoten, je 0,9 ms):
+  // Lagen einmal vorher rechnen, in den beiden Durchläufen nicht noch einmal
+  zeichnen() {
+    const i = this.composer.renderer.info; i.autoReset = false; i.reset();
+    const sz = this.szene; sz.updateMatrixWorld(); sz.matrixWorldAutoUpdate = false;
+    try { this.composer.render(); } finally { sz.matrixWorldAutoUpdate = true; }
+  }
 }
