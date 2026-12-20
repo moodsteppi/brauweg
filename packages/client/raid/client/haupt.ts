@@ -257,6 +257,9 @@ szene.add(moebel.gruppe);
 const dinge = new Dinge(HANDY ? 26 : 55, HANDY ? 34 : 70);
 dinge.fund = (st, x, y) => klang.fund(st, Math.hypot(x - ich.x, y - ich.y), pan(x, y)); // 19.12.: Fund-Klang nach Seltenheit
 dinge.uebersetzen = (o) => renderer.compileAsync(o, kamera, szene);
+// 20.12. abends: Regal-/Theken-Funde schweben kaum. Erdgeschoss: 0,1–2,3 m über dem Gelände = auf einem Möbel; sonst Möbelkante ≤ 0,3 m mit
+// Oberkante auf Fundhöhe (Radius 0,6 traf 1248 Bodenfunde neben Regalen, 0,3 nur 2 – `notizen/regalzahl.cjs`)
+dinge.aufMoebel = (x, y, z) => { const h = z - weltHoehe(x, y); return (h > 0.1 && h < 2.3) || welt.moebelOben(x, y, 0.3, z - 0.3, 3) > z - 0.1; };
 dinge.setzen(sitzung.dinge);
 szene.add(dinge.gruppe);
 dinge.alleAnlegen(); // Programme aller Beute-Arten hinter dem Ladebildschirm übersetzen
