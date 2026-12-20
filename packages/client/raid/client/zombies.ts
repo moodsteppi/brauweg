@@ -930,7 +930,7 @@ export class Zombies {
           }
         }
         // Riese rennt nur beim Ansturm (Bit 4); beim Jagen stapft er schneller – im Renn-Clip lief er in Zeitlupe tief gebeugt (19.12. Abend)
-        else if (tempo > 2.6 * A.tempo && u.art !== RIESE) this.spielen(u, 'rennen', 0.72 * cf);
+        else if (tempo > 2.6 * A.tempo && u.art !== RIESE) this.spielen(u, 'rennen', 0.72 * cf * Math.min(1.5, Math.max(1, tempo / (3.7 * A.tempo)))); // 20.12.: Läufer-Sprint – Schritte mit schneller, sonst rutschen die Füße
         else if (tempo > 0.25 && (u.art === 3 || u.art === RIESE) && this.vorlage?.clips.has('stapfen')) this.spielen(u, 'stapfen', (0.55 + tempo * 0.22) * cf);
         else if (tempo > 0.25) this.spielen(u, 'gehen', (0.45 + tempo * 0.18) * cf);
         else this.spielen(u, 'stehen', 0.7 * cf);
