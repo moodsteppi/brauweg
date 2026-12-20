@@ -90,7 +90,9 @@ export class Raum {
   tick = 0;
   private naechsteId = 1;
   /** Broweg-Gruppe → Team: Freunde aus der Lobby spielen zusammen (12.12.) */
-  private gruppenTeams = new Map<string, number>();
+  /** Gruppe aus der Lobby → ihre Teams (20.12. abends, Robin „Solo/Duo/Trio/Squads … mit Freunden testen“: ist die Gruppe größer als ein Team,
+   *  füllen die Übrigen zusammen das nächste Team, statt einzeln in fremde Teams zu fallen) */
+  private gruppenTeams = new Map<string, number[]>();
   private saat = 12345;
   readonly horde: Horde;
   readonly dinge = new Map<number, Ding>();
@@ -986,9 +988,8 @@ export class Raum {
     // Gruppe aus der Lobby: ins Team der Gruppe, sonst in ein Team ohne Menschen (Bots darin weichen)
     if (!bot && gruppe) {
       const g = this.teamgroesse, alle = [...this.teilnehmer.values()], leute = (k: number) => alle.filter((t) => t.team === k);
-      const bekannt = this.gruppenTeams.get(gruppe), kandidaten: number[] = [];
-      if (bekannt !== undefined) kandidaten.push(bekannt);
-      for (let i = 0; i < PLAETZE / g; i++) if (i !== bekannt && !leute(i).some((t) => !t.bot)) { kandidaten.push(i); break; }
+      const bekannt = this.gruppenTeams.get(gruppe) ?? [], kandidaten: number[] = [...bekannt];
+      for (let i = 0; i < PLAETZE / g; i++) if (!bekannt.includes(i) && !leute(i).some((t) => !t.bot)) { kandidaten.push(i); break; }
       for (const k of kandidaten) {
         const drin = leute(k);
         if (drin.filter((t) => !t.bot).length >= g) continue;
@@ -1011,7 +1012,7 @@ export class Raum {
       team = this.freiesTeam();
     }
     if (team < 0) return null;
-    if (gruppe && !bot && !this.gruppenTeams.has(gruppe)) this.gruppenTeams.set(gruppe, team);
+    if (gruppe && !bot) { const l = this.gruppenTeams.get(gruppe) ?? []; if (!l.includes(team)) l.push(team); this.gruppenTeams.set(gruppe, l); }
     // Neue Menschen gehen ins Team, in dem schon jemand ist (Auffüllen), sonst neues Team
     const p = this.startpunkt(team);
     const t: Teilnehmer = {

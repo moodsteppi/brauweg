@@ -45,7 +45,8 @@ import { Versteckbild } from './versteckbild.ts';
 import { Strassennamen } from './strassennamen.ts';
 import { Verdeckung } from './verdeckung.ts';
 import { menueBauen } from './menue.ts';
-import { rucksackBauen } from './rucksack.ts';
+import { lagermenueBauen } from './lagermenue.ts';
+import { startmenue, regelwerkOeffnen } from './startmenue.ts';
 
 const params = new URLSearchParams(location.search);
 const HANDY = params.has('handy') || (matchMedia('(pointer: coarse)').matches && !params.has('pc'));
@@ -165,6 +166,32 @@ function ladeSchritt(anteil: number, text: string) {
     'Tipp: Im Versteck sind deine Sachen sicher – Barrikaden halten Zombies auf.', 'Tipp: Den Link aus der Adresszeile teilen holt Freunde in dein Team.'];
   const t = document.getElementById('laden-tipp'); if (t) t.textContent = tipps[Math.floor(Math.random() * tipps.length)];
 }
+// Startmenü (Robin 20.12. abends: Solo/Duo/Trio/Squad wählen, BroLegends-Stil): in Broweg online ohne ?modus, sonst nur mit ?menue.
+// Es liegt über dem Ladebildschirm – die Stadt lädt dahinter, verbunden wird erst nach der Wahl (unten bei `modus`).
+const IM_BROWEG = location.pathname.startsWith('/raid');
+const hier = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`;
+// ?online = Spielserver am selben Ort (Test-Dienst), ?server=ws://… = beliebiger Server; in Broweg ist online die Regel (?offline spielt allein)
+const serverAdresse = IM_BROWEG && !params.has('offline') ? `${hier}/ws/raid` : params.has('online') ? `${hier}/netz` : params.get('server');
+// Gruppe: aus der Lobby (?gruppe=…) oder – direkt geöffnet – eine neue Kennung in die Adresse schreiben;
+// wer genau diesen Link öffnet, kommt ins selbe Team (12.12.)
+const gruppeAusLink = params.get('gruppe')?.slice(0, 40) || '';
+let gruppe = gruppeAusLink;
+const eigeneGruppe = !!serverAdresse && !gruppe;
+if (eigeneGruppe) {
+  gruppe = 'l-' + Math.random().toString(36).slice(2, 10);
+  const u = new URL(location.href); u.searchParams.set('gruppe', gruppe); history.replaceState(null, '', u.toString());
+}
+let regelBild: ((a: Art) => string | null) | undefined;
+const regelArgs = { bild: (a: Art) => regelBild?.(a) ?? null };
+const vorModus = params.get('modus') ?? localStorage.getItem('raid-modus') ?? 'squad';
+const modusWahlZeigen = !params.has('ohnemenue') && (params.has('menue') || (!!serverAdresse && IM_BROWEG && !params.has('modus')));
+const modusMenue: Promise<Modus> | null = modusWahlZeigen ? startmenue({
+  ...regelArgs, vorwahl: vorModus in TEAMGROESSE ? (vorModus as Modus) : 'squad',
+  link: serverAdresse ? (() => { const u = new URL(location.href); for (const k of ['name', 'skin', 'modus']) u.searchParams.delete(k); return u.toString(); })() : null,
+  // aus der Lobby: ?gruppe ohne eigene Kennung (l-…), ?n = Gruppengröße
+  gruppeLobby: gruppeAusLink && !gruppeAusLink.startsWith('l-') ? Number(params.get('n') ?? 0) : null,
+}) : null;
+
 ladeSchritt(0.08, 'Stadtplan wird geladen …');
 const [gel, grundPuffer, baeume, strassen, orte, stufen] = await Promise.all([
   fetch('welt/gelaende.json').then((r) => r.json() as Promise<Gelaende>),
@@ -204,23 +231,10 @@ const namen = new Strassennamen(strassen);
 const wege = new Wegenetz(strassen, SPIELGEBIET);
 welt.strasseBei = (x, y) => { const k = wege.naechster(x, y); return k >= 0 ? { x: wege.x[k], y: wege.y[k] } : null; };
 // Teamgröße (Robin 12.12.: „kommen noch andere Teamgrößen als Squad?“): ?modus=… oder die zuletzt im Menü gewählte; der Server hat je Größe eine Runde
-const modusWahl = params.get('modus') ?? localStorage.getItem('raid-modus') ?? 'squad';
-const modus: Modus = modusWahl in TEAMGROESSE ? (modusWahl as Modus) : 'squad';
+const modus: Modus = modusMenue ? await modusMenue : vorModus in TEAMGROESSE ? (vorModus as Modus) : 'squad';
+if (modusMenue) { const u = new URL(location.href); u.searchParams.set('modus', modus); history.replaceState(null, '', u.toString()); } // Neu laden bleibt in der Größe
 const skin = params.get('skin') ?? 'kuh';
-// In Broweg Games (Seite /raid/) ist online die Regel: Spielserver unter /ws/raid, ?offline spielt allein mit Bots
-const IM_BROWEG = location.pathname.startsWith('/raid');
 const name = params.get('name') ?? (IM_BROWEG ? 'Bro' : 'Robin');
-// ?online = Spielserver am selben Ort (Test-Dienst), ?server=ws://… = beliebiger Server
-const hier = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`;
-const serverAdresse = IM_BROWEG && !params.has('offline') ? `${hier}/ws/raid` : params.has('online') ? `${hier}/netz` : params.get('server');
-// Gruppe: aus der Lobby (?gruppe=…) oder – direkt geöffnet – eine neue Kennung in die Adresse schreiben;
-// wer genau diesen Link öffnet, kommt ins selbe Team (12.12.)
-let gruppe = params.get('gruppe')?.slice(0, 40) || '';
-const eigeneGruppe = !!serverAdresse && !gruppe;
-if (eigeneGruppe) {
-  gruppe = 'l-' + Math.random().toString(36).slice(2, 10);
-  const u = new URL(location.href); u.searchParams.set('gruppe', gruppe); history.replaceState(null, '', u.toString());
-}
 const OFFLINE_LOBBY = Number(params.get('lobby') ?? (params.has('aufnahme') || params.has('ohneabsprung') || params.has('frei') ? 0 : 30));
 const sitzung: Sitzung = serverAdresse
   ? new OnlineSitzung(serverAdresse, name, skin, modus, gruppe || undefined)
@@ -257,6 +271,7 @@ szene.add(moebel.gruppe);
 const dinge = new Dinge(HANDY ? 26 : 55, HANDY ? 34 : 70);
 dinge.fund = (st, x, y) => klang.fund(st, Math.hypot(x - ich.x, y - ich.y), pan(x, y)); // 19.12.: Fund-Klang nach Seltenheit
 dinge.uebersetzen = (o) => renderer.compileAsync(o, kamera, szene);
+regelBild = (a) => dinge.bildVon(a, renderer); // Regelwerk: gerenderte Modelle statt Zeichnungen
 // 20.12. abends: Regal-/Theken-Funde schweben kaum. Erdgeschoss: 0,1–2,3 m über dem Gelände = auf einem Möbel; sonst Möbelkante ≤ 0,3 m mit
 // Oberkante auf Fundhöhe (Radius 0,6 traf 1248 Bodenfunde neben Regalen, 0,3 nur 2 – `notizen/regalzahl.cjs`)
 dinge.aufMoebel = (x, y, z) => { const h = z - weltHoehe(x, y); return (h > 0.1 && h < 2.3) || welt.moebelOben(x, y, 0.3, z - 0.3, 3) > z - 0.1; };
@@ -337,12 +352,21 @@ addEventListener('keydown', (e) => {
 const bauTippen = (e: Event) => {
   const z = (e.target as HTMLElement).closest<HTMLElement>('[data-bau]');
   if (z && versteck?.drin) { e.preventDefault(); bauWahl = +z.dataset.bau!; bauZeit = 0.25; }
+  if ((e.target as HTMLElement).closest('[data-lagermenue]')) { e.preventDefault(); e.stopPropagation(); rucksack.umschalten(true); }
 };
 el('versteck').addEventListener('touchstart', bauTippen, { passive: false });
 el('versteck').addEventListener('mousedown', bauTippen);
 const anz = { name: el('waffe-name'), muni: el('waffe-muni'), taschen: el('taschen'), hinweis: el('hinweis'), meldung: el('meldung'), balken: el('balken'), balkenWert: el('balken').firstElementChild as HTMLElement, kreuz: el('trefferkreuz') };
 let inv: InventarSicht | null = null;
-const rucksack = rucksackBauen(el('taschen'));
+// 20.12. abends: Lagermenü statt Rucksack-Liste (Robin: „das Lagermenü … wie BroLegends“)
+let nutzenKlick = 0, lagerKlick = 0;
+const rucksack = lagermenueBauen({
+  taschen: el('taschen'), flaeche: renderer.domElement, bild: (a) => dinge.bildVon(a, renderer),
+  versteck: () => ({ drin: !!versteck?.drin, zeile: versteck?.eigeneZeile ?? null }),
+  bauen: (nr) => { bauWahl = nr; bauZeit = 0.25; },
+  einlagern: () => { nutzenKlick = 0.2; },
+  holen: () => { lagerKlick = 0.2; },
+});
 let fortschritt: { dauer: number; rest: number } | null = null;
 let meldungZeit = 0;
 /** 20.12. (BR wie Fortnite): Abschuss-Feld oben rechts unter der Karte – höchstens 5 Zeilen, jede 6 s sichtbar, dann ausblenden */
@@ -804,6 +828,7 @@ menueBauen({
   verlassen: () => { if (IM_BROWEG) location.href = '/'; else location.reload(); },
   laedt: () => !ladeFertig,
   modus,
+  regeln: () => regelwerkOeffnen(regelArgs),
   modusWechseln: (m) => { localStorage.setItem('raid-modus', m); const u = new URL(location.href); u.searchParams.set('modus', m); location.href = u.toString(); },
 });
 const blick = { gier: ich.blick, neig: 0.08 };
@@ -1175,7 +1200,7 @@ function festerTakt(s: Steuerung) {
   const bauJetzt = bauZeit > 0 ? bauWahl : 0;
   const imVersteck = !!versteck?.drin;
   const e: Eingabe_ = { seq: ++seq, vor: s.vor, seit: s.seit, rennen: s.rennen && !s.zielen, springen: s.springen, blick: blick.gier,
-    zielen: s.zielen, schuss: s.schiessen, nutzen: kisteNutzen(s.nutzen), wechseln: s.wechseln && !imVersteck && !wurfHalten, nachladen: s.nachladen, heilen: s.heilen && !(imVersteck && bauJetzt), lager: s.lager, werfen: !s.werfen && wurfHalten && !imVersteck, wurfArt: wurfWahl, platz: !imVersteck && s.platz ? s.platz : undefined, bauen: bauJetzt || undefined, ...(fern.absicht ?? {}) };
+    zielen: s.zielen, schuss: s.schiessen, nutzen: kisteNutzen(s.nutzen || nutzenKlick > 0), wechseln: s.wechseln && !imVersteck && !wurfHalten, nachladen: s.nachladen, heilen: s.heilen && !(imVersteck && bauJetzt), lager: s.lager || lagerKlick > 0, werfen: !s.werfen && wurfHalten && !imVersteck, wurfArt: wurfWahl, platz: !imVersteck && s.platz ? s.platz : undefined, bauen: bauJetzt || undefined, ...(fern.absicht ?? {}) };
   if (fern.absicht?.blick !== undefined) blick.gier = fern.absicht.blick;
   if (e.zielen || e.schuss || e.werfen) { const strahl = zielStrahl(); if (strahl) Object.assign(e, strahl); }
   if (e.schuss && andere.sichtTick > 0 && !params.has('ohneausgleich')) e.sicht = Math.round(andere.sichtTick * 100) / 100; // 20.12.: Verzögerungsausgleich
@@ -1251,8 +1276,11 @@ function hudZeichnen(dt: number) {
     if (h) { anz.hinweis.innerHTML = h; anz.hinweis.style.display = 'block'; } else anz.hinweis.style.display = 'none';
   }
   versteck?.panelZeigen(inv);
+  if (rucksack.offen) rucksack.zeichnen();
   document.body.classList.toggle('im-versteck', !!versteck?.drin);
   if (bauZeit > 0) bauZeit -= dt;
+  if (nutzenKlick > 0) nutzenKlick -= dt;
+  if (lagerKlick > 0) lagerKlick -= dt;
   if (fortschritt) {
     fortschritt.rest -= dt;
     anz.balken.style.display = 'block';

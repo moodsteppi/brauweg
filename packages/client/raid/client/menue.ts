@@ -18,6 +18,8 @@ export interface MenueArgs {
   /** Teamgröße dieser Runde; wechseln = neue Runde dieser Größe (Seite neu laden) */
   modus: string;
   modusWechseln: (m: string) => void;
+  /** 20.12. abends: Regelwerk (startmenue.ts) */
+  regeln?: () => void;
 }
 
 const zahl = (k: string, d: number) => { const v = Number(localStorage.getItem(k)); return Number.isFinite(v) && localStorage.getItem(k) !== null ? v : d; };
@@ -55,6 +57,7 @@ export function menueBauen(a: MenueArgs) {
     <label>Lautstärke <input type="range" min="0" max="100" step="5" data-m="laut"></label>
     <label>Maus-Empfindlichkeit <input type="range" min="30" max="300" step="10" data-m="maus"></label>
     <label>Umgebungsverdeckung (schöner, braucht mehr Grafik) <input type="checkbox" data-m="ao"></label>
+    <button data-m="regeln">Regelwerk</button>
     <button data-m="tasten">Steuerung anzeigen</button>
     <div class="tasten">WASD laufen · Shift rennen · Leertaste springen<br>Rechtsklick zielen · Linksklick schießen/schlagen<br>E aufheben · Q/Mausrad Waffe wechseln · R nachladen · H heilen · F Granate<br>Tab/I Rucksack · G einlagern (im Versteck) · M Karte · Esc Menü</div>
     <button class="weg" data-m="raus">${a.online ? 'Runde verlassen' : 'Neu starten'}</button>
@@ -87,6 +90,7 @@ export function menueBauen(a: MenueArgs) {
     if (!document.body.classList.contains('touch')) { eigenesSchliessen = true; a.flaeche.requestPointerLock?.(); setTimeout(() => { eigenesSchliessen = false; }, 300); }
   }
   q('weiter').onclick = schliessen;
+  q('regeln').onclick = () => a.regeln?.();
   q('tasten').onclick = () => m.querySelector('.tasten')!.classList.toggle('offen');
   q('raus').onclick = () => a.verlassen();
   for (const b of m.querySelectorAll<HTMLButtonElement>('[data-modus]')) b.onclick = () => { if (b.dataset.modus !== a.modus) a.modusWechseln(b.dataset.modus!); };
@@ -97,11 +101,12 @@ export function menueBauen(a: MenueArgs) {
   let warGefangen = false;
   document.addEventListener('pointerlockchange', () => {
     const jetzt = document.pointerLockElement === a.flaeche;
-    if (warGefangen && !jetzt && !eigenesSchliessen) oeffnen();
+    // 20.12. abends: das Lagermenü gibt die Maus selbst frei – dann kein Esc-Menü
+    if (warGefangen && !jetzt && !eigenesSchliessen && !document.body.classList.contains('lagermenue-offen')) oeffnen();
     warGefangen = jetzt;
   });
   addEventListener('keydown', (e) => {
-    if (e.code !== 'Escape') return;
+    if (e.code !== 'Escape' || document.querySelector('.rw-grund')) return;
     if (offen) schliessen(); else oeffnen();
   });
   return { get offen() { return offen; }, oeffnen, schliessen };
