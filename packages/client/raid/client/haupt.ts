@@ -321,6 +321,7 @@ let meldungZeit = 0;
 const feldEl = document.createElement('div'); feldEl.id = 'feld'; document.body.appendChild(feldEl);
 const lebendEl = document.createElement('div'); lebendEl.id = 'lebend'; document.body.appendChild(lebendEl);
 let meineAbschuesse = 0; // 20.12.: eigene Spieler-Abschüsse dieser Runde (Seite lädt je Runde neu)
+const streuEl = document.createElement('div'); streuEl.id = 'streu'; streuEl.innerHTML = '<i></i><i></i><i></i><i></i>'; document.body.appendChild(streuEl);
 const erledigtEl = document.createElement('div'); erledigtEl.id = 'erledigt'; document.body.appendChild(erledigtEl);
 // Namen kommen von den Spielern selbst: vor innerHTML maskieren
 const feldName = (id: number) => id === sitzung.ichId ? 'Du' : (sitzung.steckbriefe.get(id)?.name ?? '?').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -1164,6 +1165,21 @@ function bild(dt: number) {
   for (let n = brandFeuer.length - 1; n >= 0; n--) if (zeitJetzt >= brandFeuer[n].ende) { for (const i of brandFeuer[n].ids) stimmung.feuerWeg(i); brandFeuer.splice(n, 1); }
   { const s = salveC > 0 ? 1 + Math.min(12, salveC) * 0.09 : 1, alt = fadenkreuz.style.transform; // Fadenkreuz = Streuung der Salve
     const neu = s > 1 ? `scale(${s.toFixed(2)})` : ''; if (alt !== neu) fadenkreuz.style.transform = neu; }
+  // 20.12.: Hüft-Streuung sichtbar – vier Striche (Schrot: Kreis) im Abstand der echten Streuung, gleiche Formel wie der Server
+  // (Grundstreuung × Stufe × Salve × Zielen 0,45 × Laufen 1,7 × Luft 2,5). Beim Zielen übernehmen die Visiere, beim Fernrohr nichts.
+  { const fa = inv && inv.hand === 1 && inv.fern ? inv.fern : null;
+    let r = 0;
+    if (fa && !zieltGerade && !binRaus && !fernrohrAnteil) {
+      const w = mitStufe(DINGE[fa].waffe!, inv!.fernStufe ?? 0), salve = salveC > 0 ? 1 + Math.min(12, salveC) * 0.09 : 1;
+      const streu = w.streuung * salve * (Math.hypot(ich.vx, ich.vy) > 0.5 ? 1.7 : 1) * (ich.amBoden ? 1 : 2.5);
+      r = Math.max(6, Math.min(innerHeight * 0.22, Math.tan(streu) / Math.tan(THREE.MathUtils.degToRad(kamera.fov / 2)) * innerHeight / 2));
+    }
+    const k = r ? `${Math.round(r)}${fa === 'schrot' ? 'k' : ''}` : '';
+    if (streuEl.dataset.k !== k) {
+      streuEl.dataset.k = k; streuEl.style.display = r ? 'block' : 'none';
+      if (r) { streuEl.className = fa === 'schrot' ? 'kreis' : ''; streuEl.style.setProperty('--r', `${Math.round(r)}px`); }
+    }
+  }
   const animDt = trefferStopp > 0 ? 0 : dt;
   trefferStopp = Math.max(0, trefferStopp - dt);
   const s = eingabe.abholen(dt);
