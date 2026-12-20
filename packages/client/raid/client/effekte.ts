@@ -100,11 +100,13 @@ export class Effekte {
   /** Mündungsrauch: steigt, wächst, verblasst */
   private rauch: { s: THREE.Sprite; rest: number; v: THREE.Vector3; deck: number }[] = [];
   /** Hülsen: fliegen rechts weg und fallen */
-  private huelsen: { m: THREE.Mesh; rest: number; v: THREE.Vector3; dreh: THREE.Vector3; boden: number; liegt: boolean }[] = [];
+  private huelsen: { m: THREE.Mesh; rest: number; v: THREE.Vector3; dreh: THREE.Vector3; boden: number; liegt: boolean; mag?: boolean }[] = [];
   /** Geländehöhe (Daten x, y) – damit Hülsen am Aufschlagpunkt liegen statt auf der Fußhöhe des Schützen */
   hoehe: ((x: number, y: number) => number) | null = null;
   /** Hülse schlägt auf (Daten x, y; staerke = Aufprallgeschwindigkeit m/s) – für das Klingeln */
   aufschlag: ((x: number, y: number, staerke: number) => void) | null = null;
+  /** 20.12.: Magazin schlägt auf (Daten x, y, Aufprall m/s) */
+  magAufschlag: ((x: number, y: number, staerke: number) => void) | null = null;
   private rauchMat = new THREE.SpriteMaterial({ color: 0xc4c2be, transparent: true, opacity: 0.35, depthWrite: false });
   private huelsenGeo = new THREE.CylinderGeometry(0.006, 0.006, 0.03, 6);
   private huelsenMat = new THREE.MeshStandardMaterial({ color: 0xc8a040, metalness: 0.9, roughness: 0.35 });
@@ -166,6 +168,19 @@ export class Effekte {
       this.huelsen.push({ m: h, rest: 0.9, v: new THREE.Vector3(rx * (1.6 + Math.random()), 1.4 + Math.random() * 0.6, -ry * (1.6 + Math.random())),
         dreh: new THREE.Vector3(Math.random() * 20, Math.random() * 20, Math.random() * 20), boden: boden + 0.01, liegt: false });
     }
+  }
+
+  /** 20.12.: leeres Magazin fällt beim Nachladen aus der Waffe (Pistole/MP/Sturm) – gleiche Fallphysik wie die Hülsen, liegt ~5 s */
+  private magMat = new THREE.MeshStandardMaterial({ color: 0x24272a, metalness: 0.6, roughness: 0.5 });
+  private magGeo: Record<string, THREE.BufferGeometry> = {};
+  magazinFaellt(pos: THREE.Vector3, boden: number, art: string) {
+    const masse: Record<string, [number, number, number]> = { pistole: [0.022, 0.1, 0.03], mp: [0.024, 0.19, 0.034], sturm: [0.026, 0.2, 0.06] };
+    const m = masse[art]; if (!m) return;
+    const geo = this.magGeo[art] ??= new THREE.BoxGeometry(...m);
+    const h = new THREE.Mesh(geo, this.magMat); h.position.copy(pos); h.castShadow = false;
+    this.gruppe.add(h);
+    this.huelsen.push({ m: h, rest: 2.0, v: new THREE.Vector3((Math.random() - 0.5) * 0.4, -0.4, (Math.random() - 0.5) * 0.4),
+      dreh: new THREE.Vector3((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 6), boden: boden + m[0] / 2, liegt: false, mag: true });
   }
 
   /** nur Leuchtspur (Schrotgarbe: weitere Kugeln neben der Hauptspur) */
@@ -325,9 +340,10 @@ export class Effekte {
       const b = this.hoehe ? Math.min(h.boden + 0.5, Math.max(h.boden - 3, this.hoehe(h.m.position.x, -h.m.position.z) + 0.01)) : h.boden;
       if (!h.liegt && h.m.position.y < b) {
         h.m.position.y = b;
-        this.aufschlag?.(h.m.position.x, -h.m.position.z, Math.abs(h.v.y));
+        if (h.mag) this.magAufschlag?.(h.m.position.x, -h.m.position.z, Math.abs(h.v.y)); else this.aufschlag?.(h.m.position.x, -h.m.position.z, Math.abs(h.v.y));
         if (Math.abs(h.v.y) > 1.2) { h.v.y = -h.v.y * 0.3; h.v.x *= 0.55; h.v.z *= 0.55; h.dreh.multiplyScalar(0.6); } // einmal aufspringen
         else { h.liegt = true; h.v.y = 0; h.m.rotation.set(Math.PI / 2, 0, Math.atan2(h.v.x, -h.v.z)); h.dreh.set(0, 0, 0); } // flach hinlegen, ausrollen
+        if (h.liegt && h.mag) { h.v.set(0, 0, 0); h.m.rotation.set(Math.PI / 2, 0, h.m.rotation.y); } // Magazin rollt nicht, liegt flach
       }
       if (h.liegt) {
         h.m.position.y = b;

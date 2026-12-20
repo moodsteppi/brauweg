@@ -255,6 +255,7 @@ szene.add(abwurf.gruppe);
 const effekte = new Effekte();
 effekte.hoehe = (x, y) => weltHoehe(x, y);
 effekte.aufschlag = (x, y, staerke) => klang.huelse(Math.hypot(x - ich.x, y - ich.y), pan(x, y), staerke);
+effekte.magAufschlag = (x, y, staerke) => klang.magazin(Math.hypot(x - ich.x, y - ich.y), pan(x, y), staerke);
 szene.add(effekte.gruppe);
 // 12.12. spät: Explosionen (Modul von Codex, explosion.ts) – Feuerball, Rauch, Trümmer, Lichtblitz; Auslöser: Autos (Server 'bumm')
 const BLAEH_TEILE = [0x7d8a3a, 0x5c6b2a, 0x9aa55a, 0x4a3a2a, 0x6e2a22].map((c) => new THREE.Color(c));
@@ -437,7 +438,9 @@ function invZeigen(i: InventarSicht) {
   anz.taschen.innerHTML = `🎒 <b>${i.rucksack.length}/${i.platz}</b> · ${i.wert} Punkte${i.marken ? ` · Marken ${i.marken}` : ''}${i.lager ? ` · Lager ${i.lager.length}` : ''}${i.granaten ? ` · ${wurfWahl === 0 && i.molotows ? '▸' : ''}Granaten <b>${i.granaten}</b>` : ''}${i.molotows ? ` · ${wurfWahl === 1 && i.granaten ? '▸' : ''}Molotows <b>${i.molotows}</b>` : ''}${(i.granaten || i.molotows) && !HANDY ? (i.granaten && i.molotows ? ' (F · Q)' : ' (F)') : ''}`;
   figur.waffe(ARTEN.indexOf(art)); figur.laedt = i.laden > 0;
   const t = i.laden > 0 ? i.laden : i.heilen > 0 ? i.heilen : 0;
-  if (t > 0 && !(alt && (alt.laden > 0 || alt.heilen > 0))) { fortschritt = { dauer: t, rest: t }; if (i.laden > 0) klang.nachladen(art, t, (DINGE[art].waffe?.magazin ?? 6) - i.magazin); }
+  if (t > 0 && !(alt && (alt.laden > 0 || alt.heilen > 0))) { fortschritt = { dauer: t, rest: t }; if (i.laden > 0) { const fehlt = (DINGE[art].waffe?.magazin ?? 6) - i.magazin; klang.nachladen(art, t, fehlt); figur.ladeStart(art, t, fehlt);
+    // 20.12.: leeres Magazin fällt aus der Waffe, sobald sie in der Ladehaltung ist
+    if (art === 'pistole' || art === 'mp' || art === 'sturm') setTimeout(() => { if (!figur.laedt) return; const p = figur.handLage(new THREE.Vector3()); p.y -= 0.12; effekte.magazinFaellt(p, ich.z, art); }, Math.min(260, t * 160)); } }
   if (t === 0) { if (fortschritt && alt && alt.laden > 0 && fortschritt.rest > 0.15) klang.nachladenAus(); fortschritt = null; }
 }
 /** Richtung zur Quelle relativ zum Blick: -1 links … 1 rechts */

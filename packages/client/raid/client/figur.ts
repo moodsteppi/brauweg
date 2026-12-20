@@ -283,6 +283,23 @@ export class Figur {
   /** 19.12. Abend (Robin: BR-Gefühl): Nachladen sichtbar – Waffe vor die Brust, auf die Seite gekippt, linke Flosse am Magazin, am Ende zurückschnappen */
   laedt = false;
   private ladeK = 0; private ladeZeit = 0; private ladeVorher = false;
+  /** 20.12.: Rucke beim Nachladen im Takt der Geräusche (klang.nachladen): [Anteil der Ladedauer, hoch (m), zurück (m)] */
+  private ladeRucke: [number, number, number][] = []; private ladeDauer = 1.5;
+  /** 20.12.: Weltlage der Waffenhand (fürs fallende Magazin) */
+  handLage(ziel: THREE.Vector3) { return this.hand.getWorldPosition(ziel); }
+  ladeStart(art: string, dauer: number, fehlend = 6) {
+    const n = Math.max(1, Math.min(8, Math.round(fehlend)));
+    this.ladeDauer = Math.max(0.3, dauer);
+    const R: Record<string, [number, number, number][]> = {
+      pistole: [[0.55, 0.05, 0], [0.8, 0, 0.06]],
+      mp: [[0.5, 0.06, 0], [0.78, 0, 0.07]],
+      sturm: [[0.48, 0.07, 0], [0.56, 0.03, 0], [0.8, 0, 0.08]],
+      revolver: [[0.02, -0.03, 0], ...Array.from({ length: n }, (_, i): [number, number, number] => [0.25 + i * (0.6 / Math.max(n, 3)), 0.015, 0]), [0.92, 0.05, 0]],
+      schrot: [...Array.from({ length: n }, (_, i): [number, number, number] => [0.06 + i * (0.72 / Math.max(n, 3)), 0.025, 0]), [0.82, 0, 0.08], [0.9, 0, -0.07]],
+      gewehr: [[0.02, 0, 0.05], ...Array.from({ length: Math.min(n, 5) }, (_, i): [number, number, number] => [0.3 + i * (0.4 / Math.max(Math.min(n, 5), 3)), 0.015, 0]), [0.82, 0, 0.06], [0.92, 0, -0.05]],
+    };
+    this.ladeRucke = R[art] ?? R.pistole;
+  }
   zielen(an: boolean) { this.zielt = an ? 1 : 0; }
 
   /** x Ost, y Nord, z Höhe; blick 0 = Norden; tempo in m/s */
@@ -372,7 +389,13 @@ export class Figur {
         // Langwaffe vor der Brust, Lauf etwas nach unten und innen, auf die Seite gekippt; kurze Waffe (Probe ladeschau.cjs SPIEL=1: vor der
         // Brust aus der Schulterkamera hinter dem Kopf versteckt) weiter rechts neben dem Kopf, Mündung leicht hoch – wie Magazin unten raus
         const h = this.hand.position, vor = lang ? { x: -0.4, y: 0.8, z: 0.36 } : { x: -0.54, y: 0.96, z: 0.44 };
-        h.set(h.x + (vor.x - h.x) * k, h.y + (vor.y - h.y) * k + w * 0.3 * k, h.z + (vor.z - h.z) * k);
+        // Rucke: je Ereignis 0,14 s, schnell hin, weich zurück
+        let ruH = 0, ruZ = 0;
+        for (const [an, hoch, zur] of this.ladeRucke) {
+          const alter = this.ladeZeit - an * this.ladeDauer;
+          if (alter >= 0 && alter < 0.14) { const f = alter < 0.03 ? alter / 0.03 : 1 - (alter - 0.03) / 0.11; ruH += hoch * f; ruZ -= zur * f; }
+        }
+        h.set(h.x + (vor.x - h.x) * k, h.y + (vor.y - h.y) * k + w * 0.3 * k + ruH * k, h.z + (vor.z - h.z) * k + ruZ * k);
         const rr = this.hand.rotation;
         if (lang) rr.set(rr.x * (1 - k) + (0.35 + w) * k, -0.45 * k, 0.85 * k);
         else rr.set(rr.x * (1 - k) + (-0.4 + w) * k, -0.2 * k, 0.6 * k);
