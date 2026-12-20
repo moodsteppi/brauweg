@@ -774,6 +774,7 @@ const blick = { gier: ich.blick, neig: 0.08 };
 let seq = 0;
 const offen: Eingabe_[] = [];
 let korrektur = 0;
+sitzung.aufZwischen = (st) => andere.stand(st); // 20.12.: Spielerlagen 30/s
 sitzung.aufStand = (st) => {
   autos.stand(st.f, st.zeit);
   if (rundebild && st.f) rundebild.autos = st.f.map((r) => ({ x: r[1], y: r[2], kurs: r[4], besetzt: r[8] >= 0 || r[9] >= 0 || r[10] >= 0 || r[11] >= 0 }));

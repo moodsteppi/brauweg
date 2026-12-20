@@ -20,6 +20,8 @@ export interface Sitzung {
   /** offline: Raum einen Takt weiterrechnen */
   takt(): void;
   aufStand: (s: Stand) => void;
+  /** 20.12.: nur Spielerzeilen zwischen zwei Ständen (online) */
+  aufZwischen?: (s: Stand) => void;
   online: boolean;
   bereit: Promise<void>;
 }
@@ -32,6 +34,7 @@ export class OfflineSitzung implements Sitzung {
   private invVersion = -1;
   private vVersion = -1;
   aufStand: (s: Stand) => void = () => {};
+  aufZwischen: (s: Stand) => void = () => {};
   bereit: Promise<void>;
   constructor(readonly raum: Raum, name: string, skin: string, bots = true) {
     const ich = raum.beitreten(name, skin)!;
@@ -60,6 +63,7 @@ export class OnlineSitzung implements Sitzung {
   dinge: DingZeile[] = [];
   runde: RundeInfo | null = null;
   aufStand: (s: Stand) => void = () => {};
+  aufZwischen: (s: Stand) => void = () => {};
   aufAenderung: () => void = () => {};
   /** Server hat eine neue Runde begonnen */
   aufNeu: () => void = () => {};
@@ -85,6 +89,7 @@ export class OnlineSitzung implements Sitzung {
           ok();
         } else if (n.t === 'dazu') { this.steckbriefe.set(n.s.id, n.s); this.aufAenderung(); }
         else if (n.t === 'weg') { this.steckbriefe.delete(n.id); this.aufAenderung(); }
+        else if (n.t === 'zw') this.aufZwischen({ tick: n.tick, ack: 0, s: n.s, z: [], zeit: performance.now() });
         else if (n.t === 'stand') this.aufStand({ tick: n.tick, ack: n.ack, s: n.s, z: n.z, e: n.ereignisse as (string | number)[][] | undefined, inv: n.inv, zeit: performance.now(), r: n.r, v: n.v, b: n.b, f: n.f });
       };
     });

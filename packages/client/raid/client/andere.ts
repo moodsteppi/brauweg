@@ -5,7 +5,8 @@ import type { SpielerZeile, Steckbrief } from '../../../raid-kern/src/protokoll.
 import { Figur } from './figur.ts';
 import type { Stand } from './netz.ts';
 
-const VERZUG = 110; // ms
+/** 20.12.: Versatz passt sich dem Abstand der Stände an – 15/s (alter Server, offline) 110 ms, 30/s (mit Zwischenständen) ~75 ms */
+const VERZUG_MAX = 110, VERZUG_MIN = 65;
 
 function schild(text: string, farbe: string): THREE.Sprite {
   const c = document.createElement('canvas');
@@ -54,7 +55,14 @@ export class Andere {
 
   /** 20.12.: Server-Takt, den die anderen Figuren gerade zeigen */
   sichtTick = 0;
+  /** gleitender Abstand der Stände (ms) und daraus der Versatz */
+  private abstand = 66;
+  verzug = VERZUG_MAX;
   stand(s: Stand) {
+    const vor = this.verlauf[this.verlauf.length - 1];
+    if (vor && s.tick <= vor.tick && vor.tick - s.tick < 60) return; // verspätet/doppelt
+    if (vor && s.tick < vor.tick) this.verlauf.length = 0; // neue Runde: Takt fängt von vorn an
+    if (vor) { this.abstand += (Math.min(200, s.zeit - vor.zeit) - this.abstand) * 0.05; this.verzug = Math.max(VERZUG_MIN, Math.min(VERZUG_MAX, this.abstand * 2.2)); }
     this.verlauf.push(s);
     if (this.verlauf.length > 30) this.verlauf.shift();
   }
@@ -63,7 +71,7 @@ export class Andere {
   fernAb = 45;
   zeichnen(dt: number, um?: { x: number; y: number }) {
     if (this.verlauf.length === 0) return;
-    const ziel = performance.now() - VERZUG;
+    const ziel = performance.now() - this.verzug;
     let a = this.verlauf[0], b = this.verlauf[this.verlauf.length - 1];
     for (let i = 0; i + 1 < this.verlauf.length; i++) {
       if (this.verlauf[i].zeit <= ziel && this.verlauf[i + 1].zeit >= ziel) { a = this.verlauf[i]; b = this.verlauf[i + 1]; break; }
