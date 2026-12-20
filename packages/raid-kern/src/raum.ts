@@ -30,7 +30,7 @@ export interface Teilnehmer extends Steckbrief {
   ack: number;
   leben: number;
   /** Bot: aktueller und vorheriger Wegknoten */
-  ziel?: number; vorher?: number; pause?: number; merk?: { x: number; y: number; haenger: number };
+  ziel?: number; vorher?: number; pause?: number; merk?: { x: number; y: number; haenger: number; zk?: string; budget?: number; neuFuer?: string };
   /** Bot durchsucht ein Haus: Punkte der Reihe nach, zuletzt wieder hinaus */
   /** 19.12. Abend: Bot holt sich eine bewachte Truhe – Ziel-Kiste, Hängerprüfung, ausgelassene Kisten */
   wache?: { id: number; mx: number; my: number; haenger: number; seit: number; knoten: number[]; i: number }; wacheAus?: Set<number>;
@@ -722,8 +722,13 @@ export class Raum {
     const offen = r.ausgaenge.map((_, i) => r.offenBald(i, vorlauf));
     const wert = rucksackWert(t.inv);
     // nur jeder vierte Bot nimmt mit voller Tasche den Frühzug, der Rest bleibt bis zur Evakuierung
-    const will = offen.some((o, i) => o && (r.phase >= 3 || (r.ausgaenge[i].kurz === 'Bahnhof' && wert >= 900 && t.id % 4 === 0)));
+    let will = offen.some((o, i) => o && (r.phase >= 3 || (r.ausgaenge[i].kurz === 'Bahnhof' && wert >= 900 && t.id % 4 === 0)));
     const inSeuche = r.verseucht(t.k.x, t.k.y);
+    // 20.12.: der Abwurf in Nacht 2 landet, wenn alle schon zum Ausgang laufen – er blieb in 2 von 3 Runden liegen.
+    // Zwei von drei Bots holen ihn vorher, wenn er nah genug liegt und bis zum Rundenende noch Zeit ist (Kampf um den letzten Abwurf).
+    if (will && !inSeuche && t.id % 3 !== 0 && r.gesamt - r.zeit > 170 * r.tempo && this.abwurfKisten.size) {
+      for (const id of this.abwurfKisten) { const k = this.dinge.get(id); if (k && Math.hypot(k.x - t.k.x, k.y - t.k.y) < 450) { will = false; break; } }
+    }
     if (!will && !inSeuche) { t.route = undefined; return false; }
     // erst aus dem Haus: Besuch auf den Rückweg kürzen und zu Ende laufen lassen
     if (t.besuch) {
@@ -771,10 +776,19 @@ export class Raum {
     // festgefahren: neu planen
     if (this.tick % 30 === t.id % 30) {
       const m = t.merk ?? { x: t.k.x, y: t.k.y, haenger: 0 };
+      // 20.12.: Zeitbudget je Routenziel (Länge / 3 m/s + 4 s, gilt über Neuplanungen hinweg) – im Pulk vor einem 1,1 m hohen
+      // Kübel am Bahnhofsplatz schoben sich 18 Bots gegenseitig je Sekunde um > 1 m, der Zähler fiel immer wieder auf 0, das
+      // Neuplanen nach 3 s legte dieselbe Route, und keiner kam je raus (Messung abwurfbots Lauf 1: 17 Bots bis Rundenende drin)
+      const zk = `${Math.round(zx)},${Math.round(zy)}`;
+      if (m.zk !== zk) { m.zk = zk; m.budget = Math.hypot(zx - t.k.x, zy - t.k.y) / 3 + 4; }
+      m.budget = (m.budget ?? 10) - 1;
+      if (m.budget < 0 && Math.hypot(zx - t.k.x, zy - t.k.y) > 2) { t.k.x = zx; t.k.y = zy; t.k.z = this.hoehe(zx, zy); m.zk = undefined; Raum.zaehler.routeGesetzt++; }
       if (Math.hypot(t.k.x - m.x, t.k.y - m.y) < 1) {
         m.haenger++;
-        // nach 3 s neu planen, nach 6 s auf den nächsten Routenknoten setzen
-        if (m.haenger === 3) t.route = undefined;
+        // nach 3 s neu planen, nach 6 s auf den nächsten Routenknoten setzen; 20.12.: hängt er nach dem Neuplanen wieder am selben
+        // Ziel (neue Route beginnt mit dem Knoten hinter ihm, er läuft zurück und wieder vor – Kreislauf), gleich aufs Ziel setzen
+        if (m.haenger === 3 && m.neuFuer === zk) { t.k.x = zx; t.k.y = zy; t.k.z = this.hoehe(zx, zy); m.haenger = 0; m.neuFuer = undefined; Raum.zaehler.routeGesetzt++; }
+        else if (m.haenger === 3) { t.route = undefined; m.neuFuer = zk; }
         if (m.haenger >= 6 && ro.i < ro.knoten.length) { const k = ro.knoten[ro.i]; t.k.x = this.wege.x[k]; t.k.y = this.wege.y[k]; t.k.z = this.hoehe(t.k.x, t.k.y); m.haenger = 0; }
       } else m.haenger = 0;
       m.x = t.k.x; m.y = t.k.y; t.merk = m;
@@ -1239,7 +1253,7 @@ export class Raum {
   /** Härte der Nachrücker je Phase (vorher 0 / 0,35 / 0,5 / 0,8 / 1) */
   static haerteKurve = [0.3, 0.7, 1.0, 1.4, 1.8];
   private waffenKisten: Ding[] | null = null; private waffenKistenAb = 0;
-  static zaehler = { wegeStart: 0, wegeHaenger: 0, wegeZeit: 0, nichtBereit: 0 };
+  static zaehler = { wegeStart: 0, wegeHaenger: 0, wegeZeit: 0, nichtBereit: 0, routeGesetzt: 0 };
   /** nur für Messungen (mess_bot_riese): Ausweichen abschalten */
   static ohneAusweichen = false;
   /** Fernwaffe ab Selten mit Munition – genug, um sich an den Riesen zu wagen */
