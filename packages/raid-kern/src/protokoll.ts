@@ -50,6 +50,8 @@ export interface Steckbrief { id: number; name: string; skin: string; team: numb
 export type AnClient =
   | { t: 'willkommen'; id: number; team: number; modus: Modus; spieler: Steckbrief[]; dinge: DingZeile[]; runde?: RundeInfo | null }
   | { t: 'dazu'; s: Steckbrief }
+  /** 20.12.: zwischen zwei Ständen nur die Spielerzeilen (Server schickt so Spielerlagen mit 30/s statt 15/s) */
+  | { t: 'zw'; tick: number; s: SpielerZeile[] }
   | { t: 'weg'; id: number }
   | { t: 'stand'; tick: number; ack: number; s: SpielerZeile[]; z: ZombieZeile[]; ereignisse?: unknown[]; inv?: InventarSicht; r?: (number | string)[]; v?: VersteckZeile[]; b?: [number, number, number][]; /** fahrbare Autos (12.12.) */ f?: FahrzeugZeile[] };
 
