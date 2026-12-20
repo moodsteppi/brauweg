@@ -644,7 +644,7 @@ function ereignis(e: (string | number)[]) {
       const mu = fs.muendung();
       const von: [number, number, number] = mu && Math.hypot(mu[0] - px, mu[1] - py) < 1.6 && Math.abs(mu[2] - pz - 1.1) < 0.9 ? mu
         : [px + Math.sin(w) * 0.7 + Math.cos(w) * 0.25, py + Math.cos(w) * 0.7 - Math.sin(w) * 0.25, pz + 1.0];
-      effekte.schuss(von, [ex, ey, ez], art === 'schrot' ? 1.5 : art === 'gewehr' ? 1.3 : art === 'sturm' ? 1.1 : art === 'mp' ? 0.85 : 1, pz);
+      effekte.schuss(von, [ex, ey, ez], art === 'schrot' ? 1.5 : art === 'gewehr' ? 1.3 : art === 'sturm' ? 1.1 : art === 'mp' ? 0.85 : 1, pz, art);
       // Einschlag an Wand/Boden: Kugel endete vor der Weite und dort steht kein Zombie (der bekommt Blut über 'treffer')
       { const weit = DINGE[art].waffe?.weite ?? 0, d = Math.hypot(ex - px, ey - py);
         if (d < weit - 0.6 && !zombies.istNah(ex, ey, 0.9)) {
