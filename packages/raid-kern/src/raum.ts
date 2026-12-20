@@ -56,6 +56,8 @@ export interface Teilnehmer extends Steckbrief {
   wurfAb?: number;
   /** Bot: wann zuletzt nach Beute geschaut */
   sucheBeute?: number;
+  /** 20.12. abends (Robin: „Bots greifen nicht zurück an“): wer zuletzt getroffen hat und bis wann der Bot sich wehrt; gesehener Gegner seit Tick */
+  angreifer?: number; angriffBis?: number; gegnerSicht?: { id: number; seit: number };
   erledigt: number;
   /** Runde: ausgezogen (gerettet), Sekunden im Ausgang, Bot-Route zum Ausgang */
   draussen?: boolean; rausZeit?: number; route?: { knoten: number[]; i: number; ausgang: number };
@@ -1318,7 +1320,7 @@ export class Raum {
     // Stampf-Ring, sobald er ihn ankündigt; rennend vom Mittelpunkt weg, Blick bleibt auf dem Riesen (Seitwärts-/Rückwärtslauf)
     const flucht = Raum.ohneAusweichen ? null : this.botAusweichen(t);
     if (flucht) { t.absicht = flucht; return true; }
-    let ziel: { x: number; y: number; z: number; d: number; blaeher: boolean; weste?: boolean; gross?: boolean } | null = null;
+    let ziel: { x: number; y: number; z: number; d: number; blaeher: boolean; weste?: boolean; gross?: boolean; spieler?: boolean } | null = null;
     for (const z of this.horde.zombies) {
       if (z.zustand === Z.TOT || Math.abs(z.x - t.k.x) > 16 || Math.abs(z.y - t.k.y) > 16) continue;
       const d = Math.hypot(z.x - t.k.x, z.y - t.k.y);
@@ -1327,6 +1329,13 @@ export class Raum {
       // 19.12. Abend: nur mit freier Sicht (oder ganz nah) – vorher schossen Bots Kugeln in Wände, hinter denen ein Zombie jagte
       if (gefaehrlich && (!ziel || d < ziel.d) && (d < 2.2 || (this.welt.strahl(t.k.x, t.k.y, z.x, z.y, t.k.z + 1.3) >= 1 && !this.autoImWeg(t.k.x, t.k.y, z.x, z.y)))) ziel = { x: z.x, y: z.y, z: z.z, d, blaeher: z.art === BLAEHER, weste: !!artVon(z).panzer && z.art !== KOLOSS, gross: z.art === RIESE }; // 20.12.: Koloss-Kopf (2,5 m) zielen Bots nicht bevorzugt an – er soll der zähe Brocken bleiben
     }
+    // 20.12. abends: Gegner-Spieler – vor Zombies, außer ein Zombie ist näher als 4 m (der beißt sofort)
+    { const g = this.botGegner(t);
+      if (g && (!ziel || ziel.d > 4)) {
+        const d = Math.hypot(g.k.x - t.k.x, g.k.y - t.k.y);
+        if (this.welt.strahl(t.k.x, t.k.y, g.k.x, g.k.y, t.k.z + 1.3) >= 1) ziel = { x: g.k.x, y: g.k.y, z: g.k.z, d, blaeher: false, spieler: true, weste: !!g.inv.schild };
+        else { t.absicht = { ...RUHE, blick: Math.atan2(g.k.x - t.k.x, g.k.y - t.k.y) }; return true; } // Angreifer verdeckt: hinsehen, in Deckung bleiben
+      } }
     if (!ziel) return false;
     // Bläher (13.12.): nicht in seinem Platz-Umkreis erledigen – rückwärts weg (Blick bleibt auf ihm), erst ab PLATZ_R + 1 m schießen
     if (ziel.blaeher && ziel.d < PLATZ_R + 1) {
@@ -1336,7 +1345,7 @@ export class Raum {
     }
     // 19.12.: Wurf auf einen Pulk – mindestens 3 lebende Zombies im Granatenkreis um das Ziel, Ziel 8–16 m weit, keiner näher als 6 m;
     // Steigung so, dass die Granate (flach ≈ 11 m, je +0,1 Steigung ≈ +1,6 m) am Ziel liegt; höchstens alle 4 s
-    if ((t.inv.granaten || t.inv.molotows) && ziel.d > 8 && ziel.d < 16 && this.tick >= (t.wurfAb ?? 0)) {
+    if (!ziel.spieler && (t.inv.granaten || t.inv.molotows) && ziel.d > 8 && ziel.d < 16 && this.tick >= (t.wurfAb ?? 0)) {
       let pulk = 0, nah = false;
       for (const z of this.horde.zombies) {
         if (z.zustand === Z.TOT) continue;
@@ -1360,15 +1369,17 @@ export class Raum {
     const e: Eingabe = { seq: 0, vor: 0, seit: 0, rennen: false, springen: false, blick: w, zielen: true, schuss: false };
     // 19.12. Abend: auch aus nächster Nähe schießen und dabei zurückweichen – vorher lief der Bot zwischen 1,9 und 2,5 m auf den Zombie
     // zu und schlug unter 1,9 m mit der Faust, obwohl die Waffe geladen war (Koloss mit 5 Schuss und Fäusten erledigt, Messung mess_bot_arten)
-    if (fern && ziel.d < 15) {
+    if (fern && ziel.d < (ziel.spieler ? 32 : 15)) {
       if (ziel.d < 4) { e.vor = -1; e.rennen = ziel.d < 2.5; }
+      // gegen Spieler seitlich pendeln wie im Battle Royale (alle 0,8 s Richtung wechseln), nicht stillstehen
+      if (ziel.spieler) e.seit = Math.floor((this.tick + t.id * 7) / (0.8 * TAKT)) % 2 ? 0.8 : -0.8;
       // Riese: Abstand 9 m halten (Stampfring 6 m, Hieb 2,4 m), seitlich pendeln gegen den Brockenvorhalt
       if (ziel.gross) { e.vor = ziel.d < 9 ? -1 : 0; e.rennen = ziel.d < 7; e.seit = Math.floor(this.tick / (2 * TAKT)) % 2 ? 0.7 : -0.7; }
       if (t.inv.hand !== 1) e.wechseln = !t.alt.wechseln;
       e.schuss = true;
       // Zielstrahl wie ein Spieler: waagrecht, in einem Viertel der Schüsse auf den Kopf (1,68 m), sonst auf die Brust, etwas Streuung
       // Weste (Polizist): wie ein guter Spieler meist auf den Kopf (75 %)
-      e.zielS = 0; e.zielA = (this.zufall() < (ziel.weste ? 0.75 : 0.25) ? 1.68 : 1.2) + (this.zufall() - 0.5) * 0.16 + ziel.z - t.k.z;
+      e.zielS = 0; e.zielA = (ziel.spieler ? (this.zufall() < 0.25 ? 1.5 : 1.1) : this.zufall() < (ziel.weste ? 0.75 : 0.25) ? 1.68 : 1.2) + (this.zufall() - 0.5) * 0.16 + ziel.z - t.k.z;
     } else if (ziel.d < 1.9) {
       if (t.inv.hand !== 0) e.wechseln = !t.alt.wechseln;
       e.schuss = true;
@@ -1390,6 +1401,35 @@ export class Raum {
   static zaehler = { wegeStart: 0, wegeHaenger: 0, wegeZeit: 0, nichtBereit: 0, routeGesetzt: 0 };
   /** nur für Messungen (mess_bot_riese): Ausweichen abschalten */
   static ohneAusweichen = false;
+  /** 20.12. abends: Bots wehren sich gegen Spieler (A/B-Schalter für Proben) */
+  static botGegenwehr = true;
+  /** Treffer durch einen anderen Teilnehmer merken: der Getroffene (Bot) wehrt sich 10 s lang gegen ihn */
+  private angegriffen(o: Teilnehmer, von: Teilnehmer | null | undefined) {
+    if (!von || von === o || (von.team === o.team && this.modus !== 'solo')) return;
+    o.angreifer = von.id; o.angriffBis = this.tick + 10 * TAKT;
+  }
+  /** 20.12. abends: Gegner, gegen den sich der Bot gerade wehrt (auch Bots), oder ein Mensch, den er seit 0,6 s sieht (≤ 18 m, ±70° vor ihm, freie Sicht) */
+  private botGegner(t: Teilnehmer): Teilnehmer | null {
+    if (!Raum.botGegenwehr || this.warte > 0) return null;
+    const feind = (o: Teilnehmer | undefined): o is Teilnehmer => !!o && o !== t && o.leben > 0 && !o.draussen && (this.modus === 'solo' || o.team !== t.team) && (o.k.luft ?? 0) === 0;
+    const frei = (o: Teilnehmer) => this.welt.strahl(t.k.x, t.k.y, o.k.x, o.k.y, t.k.z + 1.3) >= 1;
+    const a = t.angreifer !== undefined && (t.angriffBis ?? 0) > this.tick ? this.teilnehmer.get(t.angreifer) : undefined;
+    if (feind(a) && Math.hypot(a.k.x - t.k.x, a.k.y - t.k.y) < 40) return a;
+    const g = t.gegnerSicht, gs = g ? this.teilnehmer.get(g.id) : undefined;
+    if (g && feind(gs) && Math.hypot(gs.k.x - t.k.x, gs.k.y - t.k.y) < 22 && (this.tick % 6 !== t.id % 6 || frei(gs))) return this.tick - g.seit >= 0.6 * TAKT ? gs : null;
+    t.gegnerSicht = undefined;
+    if (this.tick % 6 !== t.id % 6) return null;
+    let best: Teilnehmer | null = null, bd = 18;
+    for (const o of this.teilnehmer.values()) {
+      if (!feind(o) || o.bot) continue; // auf Sicht nur Menschen (Bots untereinander nur nach Treffer, sonst Gemetzel unter Bots)
+      const d = Math.hypot(o.k.x - t.k.x, o.k.y - t.k.y); if (d >= bd) continue;
+      let dw = Math.atan2(o.k.x - t.k.x, o.k.y - t.k.y) - t.k.blick; dw = Math.atan2(Math.sin(dw), Math.cos(dw));
+      if (Math.abs(dw) > 1.22 || !frei(o)) continue;
+      best = o; bd = d;
+    }
+    if (best) t.gegnerSicht = { id: best.id, seit: this.tick };
+    return null;
+  }
   /** Fernwaffe ab Selten mit Munition – genug, um sich an den Riesen zu wagen */
   private botStark(t: Teilnehmer) {
     return !!t.inv.fern && t.inv.fernStufe >= 2 && (t.inv.magazin > 0 || t.inv.muni[DINGE[t.inv.fern].waffe!.muni as 'muni_p'] > 10);
@@ -1438,16 +1478,23 @@ export class Raum {
     const neu: Ding[] = [];
     // 19.12. (Robin: Truhen wie im Battle Royale): bewachte Kiste würfelt Waffen zwei Stufen besser (mindestens Selten); große Kisten draußen werfen
     // den Inhalt im Fächer vor die Kiste (Client lässt ihn im Bogen fliegen), drinnen/klein/Spind bleibt er im Kasten
-    const sorte = kisteSorte(k.n), werfen = !kisteKlein(k.n) && sorte !== 3;
+    // 20.12. abends (Robin: „Items fliegen zu wenig aus der Kiste und liegen eigentlich immer drin“): alle Kisten werfen, auch kleine und Spinde,
+    // weiter (groß 1,7–2,5 m, klein/Spind 1,2–1,8 m); ist der Wurf verstellt, kürzer (70 %, 45 %) statt gleich im Kasten zu bleiben
+    const sorte = kisteSorte(k.n), werfen = Raum.kisteWerfenAlle || (!kisteKlein(k.n) && sorte !== 3);
     inhalt.forEach((d, i) => {
       const eng = sorte === 3 ? 0.5 : 1; // Spind ist schmal
       const u = (i - (inhalt.length - 1) / 2) * 0.2 * gross * eng, v = ((i % 2) - 0.5) * 0.1 * gross * eng;
       let x = k.x + Math.cos(w) * u - Math.sin(w) * v, y = k.y + Math.sin(w) * u + Math.cos(w) * v, z = k.z + h * 0.45;
       if (werfen) {
         // Fächer vor der Vorderseite (−v-Richtung der Kiste = vom Scharnier weg), 1,0–1,5 m, freie Sicht und ebener Boden nötig
-        const fw = w - Math.PI / 2 + (i - (inhalt.length - 1) / 2) * 0.55, r = 1.0 + (i % 2) * 0.45;
-        const fx = k.x + Math.cos(fw) * r, fy = k.y + Math.sin(fw) * r, fz = this.hoehe(fx, fy);
-        if (this.welt.strahl(k.x, k.y, fx, fy, k.z + 0.4) >= 1 && Math.abs(fz - k.z) < 0.5) { x = fx; y = fy; z = fz; }
+        const fw = w - Math.PI / 2 + (i - (inhalt.length - 1) / 2) * 0.55;
+        const r0 = !Raum.kisteWerfenAlle ? 1.0 + (i % 2) * 0.45 : kisteKlein(k.n) || sorte === 3 ? 1.2 + (i % 2) * 0.6 : 1.7 + (i % 2) * 0.8;
+        // Kiste im Obergeschoss: Boden ist die Etage, nicht das Gelände (sonst blieb dort alles im Kasten)
+        const etage = Raum.kisteWerfenAlle && k.z - this.hoehe(k.x, k.y) > 0.5;
+        for (const f of Raum.kisteWerfenAlle ? [1, 0.7, 0.45] : [1]) {
+          const r = r0 * f, fx = k.x + Math.cos(fw) * r, fy = k.y + Math.sin(fw) * r, fz = etage ? k.z : this.hoehe(fx, fy);
+          if (this.welt.strahl(k.x, k.y, fx, fy, k.z + 0.4) >= 1 && Math.abs(fz - k.z) < 0.5) { x = fx; y = fy; z = fz; break; }
+        }
       }
       const neuD: Ding = { ...d, id: 0, x, y, z };
       stufeGeben(neuD, this.zufall, this.bewacht.has(k.id) ? 2 : 0);
@@ -1458,13 +1505,18 @@ export class Raum {
   }
 
   static muniSelbst = true;
-  /** Munition im Umkreis von 1 m einsammeln; volle Taschen sagen nichts (sonst stünde alle 0,2 s „voll“ im Bild) */
+  /** 20.12. abends: Schalter für den weiteren Kistenwurf (A/B) */
+  static kisteWerfenAlle = true;
+  /** 20.12. abends (Robin: „Items, die keinen Inventarslot unten verbrauchen, durch Durchlaufen aufsammeln“): außer Munition auch
+   *  Wertsachen (Rucksack) und Schutzweste; volle Tasche/voller Schild → bleibt liegen, kein Pendeln */
+  static selbstTypen = new Set(['muni', 'wert', 'schild']);
+  /** Munition, Wertsachen und Weste im Umkreis von 1,1 m einsammeln; volle Taschen sagen nichts (sonst stünde alle 0,2 s „voll“ im Bild) */
   private muniEinsammeln(t: Teilnehmer) {
     const cx = Math.floor(t.k.x / 8), cy = Math.floor(t.k.y / 8);
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
       for (const id of [...(this.dingRaster.get((cx + i + 4096) * 8192 + cy + j + 4096) ?? [])]) {
         const d = this.dinge.get(id);
-        if (!d || DINGE[d.art].typ !== 'muni' || Math.hypot(d.x - t.k.x, d.y - t.k.y) > 1 || Math.abs(d.z - t.k.z) > 1.2) continue;
+        if (!d || !Raum.selbstTypen.has(DINGE[d.art].typ) || Math.hypot(d.x - t.k.x, d.y - t.k.y) > 1.1 || Math.abs(d.z - t.k.z) > 1.2) continue;
         const { rest, abgelegt, gesagt } = aufheben(t.inv, d);
         if (rest === d) continue;
         this.dingWeg(d);
@@ -1556,7 +1608,7 @@ export class Raum {
       if (this.warte > 0) return; // Lobby: kein Schaden an Spielern
       const schildVorher = o.inv.schild ?? 0;
       o.leben = Math.max(0, o.leben - schildAbfangen(o.inv, schaden));
-      o.inv.heilen = 0; o.inv.heilArt = null;
+      o.inv.heilen = 0; o.inv.heilArt = null; this.angegriffen(o, t);
       // [10] = 2: Schild (Schutzweste des Spielers) hat abgefangen – Client zeigt blaue Zahl und blaue Funken (20.12.)
       this.ereignisse.push(['treffer', 's', q.id, t.id, Math.round(q.x * 10) / 10, Math.round(q.y * 10) / 10, Math.round((q.z + (kopf ? 1.5 : 1.1)) * 10) / 10, o.leben <= 0 ? 1 : 0, kopf ? 1 : 0, Math.round(schaden), schildVorher > 0 ? 2 : 0]);
       if (o.leben <= 0) this.sterben(o, t);
@@ -1880,7 +1932,7 @@ export class Raum {
       }
       for (const o of this.teilnehmer.values()) {
         if (o.leben <= 0 || o.draussen || this.warte > 0 || Math.abs(o.k.z - b.z) > 2 || Math.hypot(o.k.x - b.x, o.k.y - b.y) >= MOLOTOW_R) continue;
-        o.leben = Math.max(0, o.leben - schildAbfangen(o.inv, 7));
+        o.leben = Math.max(0, o.leben - schildAbfangen(o.inv, 7)); this.angegriffen(o, taeter);
         this.ereignisse.push(['treffer', 's', o.id, taeter?.id ?? -1, Math.round(o.k.x * 10) / 10, Math.round(o.k.y * 10) / 10, Math.round((o.k.z + 1.1) * 10) / 10, o.leben <= 0 ? 1 : 0, 0, 7]);
         if (o.leben <= 0) this.sterben(o, taeter && taeter !== o ? taeter : null);
       }
@@ -1970,7 +2022,7 @@ export class Raum {
         if (o.leben <= 0 || o.draussen || Math.abs(o.k.z - p.z) > 3 || this.warte > 0) continue;
         const d = Math.hypot(o.k.x - p.x, o.k.y - p.y); if (d >= R) continue;
         o.leben = Math.max(0, o.leben - schildAbfangen(o.inv, ss * (1 - d / R)));
-        o.inv.heilen = 0; o.inv.heilArt = null;
+        o.inv.heilen = 0; o.inv.heilArt = null; this.angegriffen(o, taeter);
         this.ereignisse.push(['treffer', 's', o.id, taeter?.id ?? -1, Math.round(o.k.x * 10) / 10, Math.round(o.k.y * 10) / 10, Math.round((o.k.z + 1.1) * 10) / 10, o.leben <= 0 ? 1 : 0, 0]);
         if (o.leben <= 0) this.sterben(o, taeter && taeter !== o ? taeter : null);
       }
