@@ -7,7 +7,7 @@ import { FZ, ausstiegsPunkt, fahren, fahrzeugZeile, fuhrparkVerteilen, sitzPunkt
 import { AUSBAU, AUSBAU_BIT, WERKBANK_PLAETZE, type AusbauId } from './versteck.js';
 import { BIT, PLAETZE, SKINS, TAKT, TEAMGROESSE, type Eingabe, type Modus, type SpielerZeile, type Steckbrief, type VersteckZeile, type ZombieZeile } from './protokoll.js';
 import {
-  DINGE, KISTE_ABWURF, ABWURF_FALL, waffenWert, GRANATE_R, ZUENDUNG, MOLOTOW_R, BRAND_DAUER, wurfStart, wurfSchritt, aktiveWaffe, waffeInHand, fernWaffe, stufeGeben, artNr, aufheben, beuteInHaeusern, beuteVerteilen, inKisten, kisteDrehung, kisteHoehe, kisteKlein, kisteSorte, dingZeile, fallenLassen, heilenFertig, heilenStarten, nahTreffer, neuesInventar, strahlTreffer,
+  DINGE, KISTE_ABWURF, ABWURF_FALL, waffenWert, GRANATE_R, ZUENDUNG, MOLOTOW_R, BRAND_DAUER, wurfStart, wurfSchritt, aktiveWaffe, waffeInHand, fernWaffe, tauschen, stufeGeben, artNr, aufheben, beuteInHaeusern, beuteVerteilen, inKisten, kisteDrehung, kisteHoehe, kisteKlein, kisteSorte, dingZeile, fallenLassen, heilenFertig, heilenStarten, nahTreffer, neuesInventar, strahlTreffer,
   type Art, type Ding, type DingZeile, type HausQuelle, type Inventar, type Ort, type Ziel,
 } from './kampf.js';
 import { Z, artVon, BLAEHER, PLATZ_R, PLATZ_Z, PLATZ_S, ZOMBIE_ARTEN, RIESE, STAMPF_R, WURF_R } from './zombies.js';
@@ -1347,6 +1347,9 @@ export class Raum {
       }
     }
     const w = Math.atan2(ziel.x - t.k.x, ziel.y - t.k.y) + (this.zufall() - 0.5) * 0.08;
+    // 20.12.: aktive Fernwaffe leer, die zweite nicht → tauschen (Bots haben keine Hotbar)
+    { const i = t.inv, z = i.zweit;
+      if (i.fern && z && i.magazin <= 0 && i.muni[DINGE[i.fern].waffe!.muni as 'muni_p'] <= 0 && (z.magazin > 0 || i.muni[DINGE[z.art].waffe!.muni as 'muni_p'] > 0) && i.pause <= 0) { tauschen(i); i.pause = 0.3; } }
     const fern = t.inv.fern && (t.inv.magazin > 0 || t.inv.muni[DINGE[t.inv.fern].waffe!.muni as 'muni_p'] > 0);
     const e: Eingabe = { seq: 0, vor: 0, seit: 0, rennen: false, springen: false, blick: w, zielen: true, schuss: false };
     // 19.12. Abend: auch aus nächster Nähe schießen und dabei zurückweichen – vorher lief der Bot zwischen 1,9 und 2,5 m auf den Zombie
@@ -1582,14 +1585,22 @@ export class Raum {
       i.heilen -= dt;
       if (i.heilen <= 0) { i.heilen = 0; t.leben = Math.min(100, t.leben + heilenFertig(i)); this.ereignisse.push(['geheilt', t.id, t.leben]); }
     }
-    if (wechseln && i.fern) { i.hand = i.hand === 1 ? 0 : 1; i.laden = 0; i.pause = Math.max(i.pause, 0.3); i.version++; }
+    // Q/Mausrad/Knopf: Nah → Platz 2 → Platz 3 → Nah (20.12., mit zweiter Fernwaffe)
+    if (wechseln && i.fern) {
+      if (i.hand === 0) { if (!(i.zweit && i.fernPlatz === 3 && tauschen(i))) i.hand = 1; }
+      else if (!(i.zweit && (i.fernPlatz ?? 2) === 2 && tauschen(i))) i.hand = 0;
+      i.laden = 0; i.pause = Math.max(i.pause, 0.3); i.version++;
+    }
     // Hotbar (13.12.): Platz gezielt wählen statt umschalten
     const platz = e.platz && e.platz !== t.altPlatz ? e.platz : 0;
     t.altPlatz = e.platz ?? 0;
-    if (platz === 1 || platz === 2) {
-      const hand = platz === 2 && i.fern ? 1 : 0;
-      if (hand !== i.hand) { i.hand = hand; i.laden = 0; i.pause = Math.max(i.pause, 0.3); i.version++; }
-    } else if ((platz === 3 || platz === 4) && heilenStarten(i, t.leben, platz === 3 ? 'verband' : 'medkit')) this.ereignisse.push(['heilt', t.id]);
+    // 20.12.: Plätze 1 Nah, 2/3 Fernwaffen, 4 Verband, 5 Medkit
+    if (platz === 2 || platz === 3) {
+      if (i.fern && platz === (i.fernPlatz ?? 2)) { if (i.hand !== 1) { i.hand = 1; i.laden = 0; i.pause = Math.max(i.pause, 0.3); i.version++; } }
+      else if (tauschen(i)) i.pause = Math.max(i.pause, 0.3);
+    } else if (platz === 1) {
+      if (i.hand !== 0) { i.hand = 0; i.laden = 0; i.pause = Math.max(i.pause, 0.3); i.version++; }
+    } else if ((platz === 4 || platz === 5) && heilenStarten(i, t.leben, platz === 4 ? 'verband' : 'medkit')) this.ereignisse.push(['heilt', t.id]);
     if (heilen && heilenStarten(i, t.leben)) this.ereignisse.push(['heilt', t.id]);
     // Bots steigen nie ein (sie kämen nicht wieder heraus)
     if (nutzen && !t.bot && this.autoNutzen(t)) { /* ein- oder ausgestiegen */ }

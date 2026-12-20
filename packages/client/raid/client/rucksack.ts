@@ -30,7 +30,7 @@ export function rucksackBauen(taschen: HTMLElement) {
     for (const a of i.rucksack) zahl.set(a, (zahl.get(a) ?? 0) + 1);
     const zeilen = [...zahl].sort((x, y) => DINGE[y[0]].wert * y[1] - DINGE[x[0]].wert * x[1])
       .map(([a, n]) => `<div class="zeile"><span>${n > 1 ? n + '× ' : ''}${DINGE[a].name}</span><span>${DINGE[a].wert * n} P</span></div>`).join('');
-    const waffen = [DINGE[i.nah].name, i.fern ? DINGE[i.fern].name : null].filter(Boolean).join(' · ');
+    const waffen = [DINGE[i.nah].name, i.fern ? DINGE[i.fern].name : null, i.zweit ? DINGE[i.zweit].name : null].filter(Boolean).join(' · ');
     r.innerHTML = `<h3>🎒 Rucksack <small>${i.rucksack.length}/${i.platz} · ${i.wert} Punkte</small></h3>
       ${zeilen || '<div class="leer">Noch leer – Beute mit E aufheben.</div>'}
       <div class="zeile"><span>Waffen</span><span>${waffen}</span></div>

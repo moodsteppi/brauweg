@@ -8,7 +8,7 @@ export interface Steuerung {
   wechseln: boolean; nachladen: boolean; heilen: boolean; lager: boolean;
   /** 19.12.: Granate werfen (F, Pad RB) */
   werfen?: boolean;
-  /** Hotbar-Platz 1–5 (0 = keiner) */
+  /** Hotbar-Platz 1–6 (0 = keiner; 2/3 Fernwaffen seit 20.12.) */
   platz?: number;
   geraet: 'tastatur' | 'pad' | 'touch';
 }
@@ -84,9 +84,9 @@ export class Eingabe {
     let rennen = t.has('ShiftLeft') || t.has('ShiftRight');
     let springen = t.has('Space');
     let zielen = this.maus.rechts, schiessen = this.maus.links, nutzen = t.has('KeyE');
-    // Ziffern 1–5 = Hotbar-Plätze (13.12.), Q/Mausrad schalten weiter zwischen Nah- und Fernwaffe
+    // Ziffern 1–6 = Hotbar-Plätze (13.12.; seit 20.12. 2 und 3 Fernwaffen), Q/Mausrad schalten weiter Nah → 2 → 3
     let wechseln = t.has('KeyQ') || this.rad, nachladen = t.has('KeyR'), heilen = t.has('KeyH');
-    let platz = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].findIndex((c) => t.has(c)) + 1;
+    let platz = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'].findIndex((c) => t.has(c)) + 1;
     if (this.platzTipp) { platz = this.platzTipp; this.platzTipp = 0; }
     let lager = t.has('KeyG'), werfen = t.has('KeyF');
     this.rad = false;

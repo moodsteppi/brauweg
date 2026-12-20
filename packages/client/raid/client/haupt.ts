@@ -141,7 +141,7 @@ function ladeSchritt(anteil: number, text: string) {
 {
   const tipps = ['Tipp: Die Ausgänge öffnen erst in der letzten Nacht – grüner Kreis auf der Karte.', 'Tipp: Kopfschüsse machen doppelten Schaden.',
     'Tipp: Der Koloss ist langsam, aber hält ein ganzes Magazin aus – lieber ausweichen.', 'Tipp: Mit H heilen, mit R nachladen, mit Q die Waffe wechseln.', 'Tipp: Beute steckt in Kisten – E gedrückt halten, bis der Deckel aufspringt.',
-    'Tipp: Mit 1–5 wählst du direkt einen Platz der Leiste unten: Nahkampf, Waffe, Verband, Erste Hilfe, Bretter.', 'Tipp: Grüne Munitionskisten haben eine Waffe drin, beschlagene Truhen etwas Wertvolles.',
+    'Tipp: Du trägst zwei Fernwaffen. Mit 1–6 wählst du direkt einen Platz der Leiste unten: Nahkampf, Waffe, zweite Waffe, Verband, Erste Hilfe, Bretter.', 'Tipp: Grüne Munitionskisten haben eine Waffe drin, beschlagene Truhen etwas Wertvolles.',
     'Tipp: Im Versteck sind deine Sachen sicher – Barrikaden halten Zombies auf.', 'Tipp: Den Link aus der Adresszeile teilen holt Freunde in dein Team.'];
   const t = document.getElementById('laden-tipp'); if (t) t.textContent = tipps[Math.floor(Math.random() * tipps.length)];
 }
@@ -349,7 +349,7 @@ if (eigeneGruppe) setTimeout(() => { melden('Link aus der Adresszeile teilen –
 // Hotbar (Robin 13.12.: „eine Hotbar mit Items und Waffen, die man dabei hat“): 1 Nahkampf, 2 Fernwaffe, 3 Verband, 4 Erste Hilfe, 5 Bretter.
 // Bildchen = das echte Beute-Modell (dinge.bildVon), angeklickt/angetippt wählt den Platz wie die Zifferntaste.
 const hotbarEl = el('hotbar');
-const hotbarPlaetze = [1, 2, 3, 4, 5].map((nr) => {
+const hotbarPlaetze = [1, 2, 3, 4, 5, 6].map((nr) => {
   const d = document.createElement('div'); d.className = 'platz'; d.dataset.platz = String(nr);
   d.innerHTML = `<span class="nr">${nr}</span><img alt=""><span class="leer">–</span><span class="zahl"></span><span class="lauf"></span>`;
   hotbarEl.appendChild(d);
@@ -367,22 +367,28 @@ function hotbarZeigen(i: InventarSicht) {
     if (s > altSchild + 20) klang.schildAn(); else if (s <= 0 && altSchild > 0) klang.schildBricht();
     altSchild = s; figur.weste(s > 0); }
   // Wert je Platz zum Vergleich (Waffe gewechselt durch Aufheben, mehr Munition, mehr Verbände …)
-  const werte = [ARTEN.indexOf(i.nah), (i.fern ? ARTEN.indexOf(i.fern) * 1000 : 0) + i.reserve + i.magazin, i.verband, i.medkit, i.bretter];
+  // 20.12.: zwei Fernwaffen-Plätze (2 und 3); die aktive steht in fernPlatz, die andere ist i.zweit
+  const vorn = (i.fernPlatz ?? 2) === 2;
+  const fw = [vorn ? 'a' : 'z', vorn ? 'z' : 'a'].map((s) => s === 'a'
+    ? { art: i.fern, zahl: i.fern ? `${i.magazin}<small>/${i.reserve}</small>` : '', aktiv: i.hand === 1 && !!i.fern, st: i.fernStufe ?? 0, wert: (i.fern ? ARTEN.indexOf(i.fern) * 1000 : 0) + i.reserve + i.magazin }
+    : { art: i.zweit ?? null, zahl: i.zweit ? `${i.zweitMagazin ?? 0}<small>/${i.zweitReserve ?? 0}</small>` : '', aktiv: false, st: i.zweitStufe ?? 0, wert: (i.zweit ? ARTEN.indexOf(i.zweit) * 1000 : 0) });
+  const werte = [ARTEN.indexOf(i.nah), fw[0].wert, fw[1].wert, i.verband, i.medkit, i.bretter];
   if (hotbarAlt) werte.forEach((w, k) => {
-    const mehr = k === 0 || k === 1 ? w !== hotbarAlt![k] && (k === 0 ? i.nah !== 'faust' : w > hotbarAlt![k]) : w > hotbarAlt![k];
+    const mehr = k <= 2 ? w !== hotbarAlt![k] && (k === 0 ? i.nah !== 'faust' : Math.floor(w / 1000) !== Math.floor(hotbarAlt![k] / 1000) ? w > 0 : w > hotbarAlt![k]) : w > hotbarAlt![k];
     if (mehr) { const d = hotbarPlaetze[k].d; d.classList.remove('neu'); void d.offsetWidth; d.classList.add('neu'); }
   });
   hotbarAlt = werte;
   const inhalt: [Art | null, string, boolean][] = [
     [i.nah, '', i.hand !== 1 || !i.fern],
-    [i.fern, i.fern ? `${i.magazin}<small>/${i.reserve}</small>` : '', i.hand === 1 && !!i.fern],
+    [fw[0].art, fw[0].zahl, fw[0].aktiv],
+    [fw[1].art, fw[1].zahl, fw[1].aktiv],
     ['verband', i.verband ? String(i.verband) : '', i.heilen > 0 && i.heilArt === 'verband'],
     ['medkit', i.medkit ? String(i.medkit) : '', i.heilen > 0 && i.heilArt === 'medkit'],
     ['bretter', i.bretter ? String(i.bretter) : '', false],
   ];
   inhalt.forEach(([art, zahl, aktiv], k) => {
     const p = hotbarPlaetze[k];
-    const anzahl = k === 2 ? i.verband : k === 3 ? i.medkit : k === 4 ? i.bretter : art ? 1 : 0;
+    const anzahl = k === 3 ? i.verband : k === 4 ? i.medkit : k === 5 ? i.bretter : art ? 1 : 0;
     if (art && (p.art !== art || p.stand !== dinge.bilderStand)) {
       p.art = art; p.stand = dinge.bilderStand;
       if (art === 'faust') { p.img.removeAttribute('src'); p.leer.textContent = '✊'; p.leer.style.color = '#fffc'; }
@@ -393,7 +399,7 @@ function hotbarZeigen(i: InventarSicht) {
     p.d.classList.toggle('aktiv', aktiv);
     p.d.classList.toggle('nichts', anzahl <= 0 && k !== 0);
     // 19.12.: Waffenplätze unten mit einem Balken in der Farbe ihrer Seltenheit (gewöhnlich: keiner)
-    const st = k === 0 && art !== 'faust' ? i.nahStufe ?? 0 : k === 1 && art ? i.fernStufe ?? 0 : 0;
+    const st = k === 0 && art !== 'faust' ? i.nahStufe ?? 0 : (k === 1 || k === 2) && art ? fw[k - 1].st : 0;
     p.d.style.boxShadow = st > 0 ? `inset 0 -4px 0 ${stufeCss(st)}, 0 0 ${4 + st * 3}px ${stufeCss(st)}88` : '';
   });
   const waffe = i.hand === 1 && i.fern ? i.fern : i.nah;
@@ -459,7 +465,8 @@ function invZeigen(i: InventarSicht) {
   inv = i;
   // neue Waffe aufgenommen (nicht beim ersten Inventar): Fernwaffe oder Nahwaffe ab Selten
   if (alt) {
-    if (i.fern && (i.fern !== alt.fern || (i.fernStufe ?? 0) !== (alt.fernStufe ?? 0)) && (i.fernStufe ?? 0) >= 2) fundZeigen(i.fern, i.fernStufe ?? 0);
+    const getauscht = i.fern === alt.zweit && (i.fernStufe ?? 0) === (alt.zweitStufe ?? 0); // 20.12.: Tauschen ist kein Fund
+    if (i.fern && !getauscht && (i.fern !== alt.fern || (i.fernStufe ?? 0) !== (alt.fernStufe ?? 0)) && (i.fernStufe ?? 0) >= 2) fundZeigen(i.fern, i.fernStufe ?? 0);
     else if (i.nah !== 'faust' && (i.nah !== alt.nah || (i.nahStufe ?? 0) !== (alt.nahStufe ?? 0)) && (i.nahStufe ?? 0) >= 2) fundZeigen(i.nah, i.nahStufe ?? 0);
   }
   rucksack.neu(i);
@@ -1194,7 +1201,9 @@ function hudZeichnen(dt: number) {
     if ((info.typ === 'fern' || info.typ === 'nah') && inv) {
       const st = d.stufe;
       if (st > 0) name = `<b style="color:${stufeCss(st)}">${STUFEN[st].name} ${info.name}</b>`;
-      const jetzt = info.typ === 'fern' ? inv.fern : inv.nah, jetztSt = info.typ === 'fern' ? inv.fernStufe ?? 0 : inv.nahStufe ?? 0;
+      // 20.12.: zweiter Fernwaffen-Platz frei → kommt dazu (▲), sonst ersetzt sie die aktive
+      const frei = info.typ === 'fern' && !!inv.fern && !inv.zweit;
+      const jetzt = frei ? null : info.typ === 'fern' ? inv.fern : inv.nah, jetztSt = info.typ === 'fern' ? inv.fernStufe ?? 0 : inv.nahStufe ?? 0;
       const neu = waffenWert(d.art, st), alt = jetzt ? waffenWert(jetzt, jetztSt) : 0;
       if (!jetzt || neu > alt * 1.02) pfeil = ' <b style="color:#5ee05e">▲</b>'; else if (neu < alt * 0.98) pfeil = ' <b style="color:#ff6a5a">▼</b>';
     }
@@ -1223,6 +1232,7 @@ function hudZeichnen(dt: number) {
   }
 }
 
+let platzOffen = 0;
 let fpsZeit = 0, fpsZahl = 0, fps = 0, kachelZeit = 0, letzteSteuerung: Steuerung | null = null;
 /** Trefferstopp (Sekunden): Animationen von Figur und Zombies stehen kurz still – Gewicht beim Nahkampftreffer; Spiellogik läuft weiter */
 let trefferStopp = 0;
@@ -1334,7 +1344,9 @@ function bild(dt: number) {
   blick.neig = THREE.MathUtils.clamp(blick.neig + s.neig * feinDreh, -0.9, 1.1);
   rest += dt;
   let n = 0;
-  while (rest >= 1 / TAKT - 1e-6 && n < 4) { festerTakt(s); rest -= 1 / TAKT; n++; s.springen = false; }
+  // 20.12.: angetippter Hotbar-Platz gilt nur ein Bild – lief in diesem Bild kein Takt (über 30 FPS), ging der Tipp verloren
+  if (s.platz) platzOffen = s.platz; else if (platzOffen) s.platz = platzOffen;
+  while (rest >= 1 / TAKT - 1e-6 && n < 4) { festerTakt(s); rest -= 1 / TAKT; n++; s.springen = false; platzOffen = 0; }
   if (n === 4) rest = 0;
   // eigene Figur zwischen den Takten glätten
   const a = Math.min(1, rest * TAKT);
