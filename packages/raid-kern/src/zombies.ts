@@ -70,16 +70,12 @@ export const LAEUFER = 1, RUDEL_WEITE = 40;
 export const LAUER_NAH = 5, AUSBRUCH = 1.6, AUSBRUCH_TEMPO = 1.8;
 /** Ausbruch: Möbelkästen bis HECHT_HOCH über den Füßen überspringt er (Theke ~1,1 m); Regale/Schränke halten ihn auf */
 export const HECHT_HOCH = 1.25;
-/** 20.12.: Rastersuche, wenn der seitliche Umweg nichts findet (A/B: OHNE_RASTER_WEG) */
 /** 20.12.: halbe Gassenbreite der Rastersuche (Zombieradius 0,36 minus etwas Spiel) */
 const MOEBEL_SPALT = 0.28;
-export const RASTER_WEG = typeof process === 'undefined' || !process.env?.OHNE_RASTER_WEG;
 /** 20.12.: Biss-Strahl in Armhöhe – über Theke, Bank, Kübel, Motorhaube greift er hinweg (vorher 1,0 m: hinter einer Theke war man sicher) */
-export const BISS_HOEHE = typeof process !== 'undefined' && process.env?.BISS_ALT ? 1.0 : 1.35;
+export const BISS_HOEHE = 1.35;
 /** 20.12.: Einkreisen – Winkelversatz je Spur (±1, ±2) */
 export const EINKREIS_WINKEL = 0.35;
-/** 20.12.: Umweg auch um hohe Möbel (Schalter für A/B: OHNE_UMWEG_REGAL) */
-export const UMWEG_REGAL = typeof process === 'undefined' || !process.env?.OHNE_UMWEG_REGAL;
 export const BLAEHER = 5, PLATZ_R = 5, PLATZ_Z = 170, PLATZ_S = 55;
 export const POLIZIST = 6;
 export const artVon = (z: { art?: number }) => ZOMBIE_ARTEN[z.art ?? 0] ?? ZOMBIE_ARTEN[0];
@@ -128,10 +124,6 @@ export class Horde {
   /** 20.12. (Robin: starke Zombies; bewaffnete Bots erschossen jeden Läufer einzeln): entdeckt ein Läufer jemanden, jagen alle
    *  Läufer im Umkreis RUDEL_WEITE dasselbe Opfer mit – sie kommen von dort, wo sie gerade sind, also aus mehreren Richtungen */
   private rudel: { x: number; y: number; opfer: number; ox: number; oy: number; bis: number }[] = [];
-  /** 20.12.: jagende Zombies kreisen ein (Spuren seitlich versetzt) */
-  static einkreisenAn = typeof process === 'undefined' || !process.env?.OHNE_EINKREISEN;
-  /** 20.12.: Zähler Rastersuchen (für Proben) */
-  rasterZahl = 0;
   /** 20.12.: Rastersuchen je Takt (je ~0,8 ms, höchstens 2,4 ms) */
   private rasterFrei = 2;
   static rudelAn = true;
@@ -213,7 +205,7 @@ export class Horde {
     for (let q = 0; q < anz && versuche < 120; q++) {
       if (k >= n) break;
       const z = this.zombies[(start + q) % anz];
-      if (z.zustand !== Z.DOESEN && z.zustand !== Z.TOT) continue;
+      if ((z.zustand !== Z.DOESEN && z.zustand !== Z.TOT) || z.heimX !== undefined) continue; // 21.12.: Truhenwächter und Riese bleiben, wo sie sind (der tote Riese stand wieder auf)
       for (let v = 0; v < 6 && versuche < 120; v++, versuche++) {
         const w = pulk ? richtung + (this.zufall() - 0.5) * 0.7 : this.zufall() * Math.PI * 2, r = rMin + this.zufall() * (rMax - rMin);
         let px = x + Math.sin(w) * r, py = y + Math.cos(w) * r;
@@ -441,6 +433,7 @@ export class Horde {
       // (`notizen/lauerbild.cjs`: Ausbruch auf 3,2 m, in 4 s keinen Zentimeter näher). Wände halten weiter.
       const hecht = z.ausbruchBis !== undefined && this.zeit < z.ausbruchBis + 1.5 ? HECHT_HOCH : 0;
       this.welt.schieben(z, z.vx * zdt, z.vy * zdt, A.radius, z.z, -1, hecht);
+      if (hecht === 0) this.welt.kistenSchieben(z, A.radius, z.z, 0.05);
       if (z.sturm === 2) {
         // Wand: kaum vorangekommen, obwohl schon schnell → benommen
         const soll2 = Math.hypot(z.vx, z.vy) * zdt;
@@ -690,7 +683,7 @@ export class Horde {
       // 20.12. (Probe flanke.ts: ein Pulk aus einer Richtung kam in einer Reihe an, Ankunftswinkel 35° gestreut, 0 % von der Seite):
       // einkreisen – je nach Spur (aus der id) zielt er auf einen Punkt seitlich versetzt; weil der Punkt mit dem Abstand schrumpft,
       // läuft er eine Spirale und kommt von der Seite/schräg hinten an. Nur bei freiem Weg, nicht der Riese/Wächter (heimX)
-      if (Horde.einkreisenAn && z.zielX === bester.x && z.zielY === bester.y && bd > 3 && bd < 30 && z.art !== RIESE && z.heimX === undefined) {
+      if (z.zielX === bester.x && z.zielY === bester.y && bd > 3 && bd < 30 && z.art !== RIESE && z.heimX === undefined) {
         const spur = ((z.id * 7) % 5) - 2;
         if (spur) {
           const w = Math.atan2(z.x - bester.x, z.y - bester.y) + spur * EINKREIS_WINKEL, r = bd * 0.6, knie = z.z + 0.45;
@@ -718,6 +711,7 @@ export class Horde {
         return;
       }
       z.opfer = -1; this.geschrien.delete(z.id); this.pfade.delete(z.id);
+      if (z.zustand === Z.JAGEN) { z.zustand = Z.SUCHEN; z.wachZeit = this.zeit; } // 21.12.: sonst standen sie nach dem Tod des Opfers ewig bei der Leiche
     }
     // 2a. 20.12.: Rudelruf eines Läufers – andere Läufer jagen mit (kennen die Lage des Opfers, folgen dann seiner Spur)
     if (z.art === LAEUFER) for (const r of this.rudel) {
@@ -755,7 +749,7 @@ export class Horde {
    *  geradeaus dagegen): ist der Weg zum Ziel in Kniehöhe verstellt, in Brusthöhe aber frei, ein Zwischenpunkt seitlich daneben */
   /** 20.12.: zwischen Zombie und Punkt (bis 12 m) stehen in Kniehöhe nur Möbel/Kästen, keine Wand oder Barrikade */
   private nurMoebel(z: Zombie, x: number, y: number) {
-    return UMWEG_REGAL && Math.hypot(x - z.x, y - z.y) < 12 && this.welt.strahl(z.x, z.y, x, y, z.z + 0.45, -1, true) >= 1;
+    return Math.hypot(x - z.x, y - z.y) < 12 && this.welt.strahl(z.x, z.y, x, y, z.z + 0.45, -1, true) >= 1;
   }
 
   private umwegPruefen(z: Zombie) {
@@ -766,7 +760,7 @@ export class Horde {
     // 20.12. (Probe regal.ts: hinter Regalen/Schränken 1,3–2,6 m kamen nur 30 % in 12 s an): auch wenn die Brust verstellt ist,
     // solange nur Möbel dazwischen stehen (keine Wand/Barrikade)
     if (f >= 1 || f * d > 8) return;
-    if (this.welt.strahl(z.x, z.y, z.zielX, z.zielY, z.z + 1.3) < 1 && (!UMWEG_REGAL || this.welt.strahl(z.x, z.y, z.zielX, z.zielY, knie, -1, true) < 1)) return;
+    if (this.welt.strahl(z.x, z.y, z.zielX, z.zielY, z.z + 1.3) < 1 && (this.welt.strahl(z.x, z.y, z.zielX, z.zielY, knie, -1, true) < 1)) return;
     // Punkte erst hinter der Vorderkante, dann davor (seitlich entlang – bei tiefen Hindernissen wie Autos lagen die hinteren im Blech)
     const ux = dx / d, uy = dy / d, seite = this.zufall() < 0.5 ? 1 : -1;
     // Ganz freie Punkte sofort; sonst der Punkt, von dem aus der Kniestrahl am weitesten zum Ziel kommt (Reihen von Tischen/Autos:
@@ -782,8 +776,8 @@ export class Horde {
     }
     // 20.12.: seitlich kein ganz freier Punkt (Nischen, Regalreihen, Raum hinter Ecken) – erst kleine Rastersuche um Zombie und Ziel,
     // dann der Teil-Umweg von oben
-    if (RASTER_WEG && d < 11 && this.rasterFrei > 0 && this.zeit > (z.rasterBis ?? 0)) {
-      z.rasterBis = this.zeit + 1.2; this.rasterZahl++; this.rasterFrei--;
+    if (d < 11 && this.rasterFrei > 0 && this.zeit > (z.rasterBis ?? 0)) {
+      z.rasterBis = this.zeit + 1.2; this.rasterFrei--;
       const p = this.moebelWeg(z.x, z.y, z.zielX, z.zielY, knie);
       if (p) { z.umweg = { x: p[0], y: p[1], bis: this.zeit + 2.5 }; return; }
     }

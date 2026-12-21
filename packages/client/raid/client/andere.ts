@@ -1,7 +1,7 @@
 // Übernommen aus der Werkstatt (entwuerfe/pc-spiel/spiel/src/client/andere.ts) per werkzeug/nach_broweg.py – dort ändern, nicht hier.
 // Andere Spieler und Bots: Figuren mit Namensschild, 100 ms hinterher geglättet zwischen zwei Ständen.
 import * as THREE from 'three';
-import type { SpielerZeile, Steckbrief } from '../../../raid-kern/src/protokoll.ts';
+import { luftAus, type SpielerZeile, type Steckbrief } from '../../../raid-kern/src/protokoll.ts';
 import { TaktAchse } from './taktachse.ts';
 import { Figur } from './figur.ts';
 import type { Stand } from './netz.ts';
@@ -103,7 +103,8 @@ export class Andere {
       f.figur.zielen((bits & 2) !== 0);
       f.figur.laedt = (bits & 8) !== 0; // BIT.LAEDT
       f.figur.liegt = (bits & 16) !== 0;
-      f.figur.luft = (bits & 192) === 192 ? 3 : bits & 64 ? 1 : bits & 128 ? 2 : 0;
+      f.figur.luft = luftAus(bits);
+      f.figur.wurzel.visible = f.figur.luft !== 4; // sitzt noch im Flieger
       f.figur.fern(!!um && Math.hypot(zb[1] - um.x, zb[2] - um.y) > this.fernAb);
       const sl = this.sitzLage?.(zb[0]);
       f.figur.sitzt = !!sl;
