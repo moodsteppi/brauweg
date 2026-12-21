@@ -481,16 +481,54 @@ function Bumper({
   nr: number;
 }): React.JSX.Element {
   const leib = useRef<Group>(null);
+  const flamme = useRef<Group>(null);
   const hoch = bodenAn(karte, zone.x, zone.y);
   const r = zone.r;
-  useFrame((_, delta) => {
+  useFrame(({ clock }, delta) => {
     // Federn: Der Stoß klingt ab und schwingt dabei zweimal nach.
     stoss.current[nr] = Math.max(0, stoss.current[nr] - delta * 3.2);
     const s = stoss.current[nr];
+    if (flamme.current) {
+      const t = clock.elapsedTime + nr * 1.3;
+      flamme.current.scale.set(1, 1 + 0.16 * Math.sin(t * 11) + 0.08 * Math.sin(t * 19), 1);
+    }
     if (!leib.current) return;
     const feder = s > 0 ? Math.sin((1 - s) * Math.PI * 4) * s * 0.16 + s * 0.14 : 0;
     leib.current.scale.set(1 + feder, 1 - feder * 0.6, 1 + feder);
   });
+  if (karte.kurs === 'weihnachtsmarkt') {
+    // Auf dem Weihnachtsmarkt ist der Bumper eine Adventskerze (15.12.2026):
+    // derselbe Halbmesser, an dem der Ball abprallt, nur rot und mit Flamme.
+    return (
+      <group position={[zone.x, hoch, zone.y]}>
+        <group ref={leib}>
+          <mesh position={[0, 0.45, 0]} castShadow>
+            <cylinderGeometry args={[r, r, 0.9, 28]} />
+            <meshStandardMaterial color="#c8282e" roughness={0.45} emissive="#4a0806" emissiveIntensity={0.4} />
+          </mesh>
+          {/* Goldenes Band auf Ballhöhe. */}
+          <mesh position={[0, 0.2, 0]}>
+            <cylinderGeometry args={[r * 1.015, r * 1.015, 0.1, 28]} />
+            <Messing />
+          </mesh>
+          <mesh position={[0, 0.91, 0]}>
+            <cylinderGeometry args={[r * 0.9, r, 0.04, 28]} />
+            <meshStandardMaterial color="#e8b0a8" roughness={0.6} />
+          </mesh>
+          <group ref={flamme} position={[0, 0.95, 0]}>
+            <mesh position={[0, 0.16, 0]}>
+              <coneGeometry args={[r * 0.18, r * 0.55, 10]} />
+              <meshBasicMaterial color="#ffd27a" toneMapped={false} />
+            </mesh>
+            <mesh position={[0, 0.16, 0]}>
+              <sphereGeometry args={[r * 0.5, 12, 8]} />
+              <meshBasicMaterial color="#ffa040" transparent opacity={0.3} blending={AdditiveBlending} depthWrite={false} toneMapped={false} />
+            </mesh>
+          </group>
+        </group>
+      </group>
+    );
+  }
   return (
     <group position={[zone.x, hoch, zone.y]}>
       {/* Der Fuß bleibt stehen, der Leib federt. Der Leib hat genau den Halbmesser, an dem der Ball abprallt. */}
@@ -517,6 +555,52 @@ function Bumper({
           <Messing />
         </mesh>
       </group>
+    </group>
+  );
+}
+
+/**
+ * Stehen auf dem Weihnachtsmarkt drei oder mehr Bumper (Kerzen) im Kreis,
+ * legt die Bühne einen Tannenring darunter: Dann ist es ein Adventskranz
+ * (Bahn 2, „Der Adventsplatz", 15.12.2026). Reine Rechnung, damit sie
+ * geprüft werden kann; die Physik kennt den Ring nicht, er liegt flach.
+ */
+export function adventskranz(karte: Pick<Karte, 'kurs' | 'zonen'>): { x: number; y: number; r: number } | null {
+  if (karte.kurs !== 'weihnachtsmarkt') return null;
+  const kerzen = karte.zonen.filter((z): z is ZoneBumper => z.art === 'bumper');
+  if (kerzen.length < 3) return null;
+  const x = kerzen.reduce((a, z) => a + z.x, 0) / kerzen.length;
+  const y = kerzen.reduce((a, z) => a + z.y, 0) / kerzen.length;
+  const abstaende = kerzen.map((z) => Math.hypot(z.x - x, z.y - y));
+  const r = abstaende.reduce((a, b) => a + b, 0) / abstaende.length;
+  if (r < 1 || abstaende.some((d) => Math.abs(d - r) > 0.15)) return null;
+  return { x, y, r };
+}
+
+function Tannenring({ karte, kranz }: { karte: Karte; kranz: { x: number; y: number; r: number } }): React.JSX.Element {
+  const hoch = bodenAn(karte, kranz.x, kranz.y);
+  const beeren = Array.from({ length: 16 }, (_, i) => {
+    const w = (i / 16) * Math.PI * 2 + 0.2;
+    const d = kranz.r + (i % 2 === 0 ? 0.18 : -0.18);
+    return [Math.cos(w) * d, Math.sin(w) * d] as const;
+  });
+  return (
+    <group position={[kranz.x, hoch, kranz.y]}>
+      {/* Flach gedrückt: Der Ball rollt darüber, ohne dass es nach Wand aussieht. */}
+      <mesh position={[0, 0.04, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={[1, 1, 0.3]} receiveShadow>
+        <torusGeometry args={[kranz.r, 0.38, 10, 48]} />
+        <meshStandardMaterial color="#2a6234" roughness={0.95} />
+      </mesh>
+      <mesh position={[0, 0.07, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={[1, 1, 0.3]}>
+        <torusGeometry args={[kranz.r, 0.22, 8, 48]} />
+        <meshStandardMaterial color="#3f8a46" roughness={0.9} />
+      </mesh>
+      {beeren.map(([bx, bz], i) => (
+        <mesh key={i} position={[bx, 0.13, bz]}>
+          <sphereGeometry args={[0.08, 8, 6]} />
+          <meshStandardMaterial color={i % 4 === 3 ? '#f2c230' : '#c8282e'} roughness={0.35} />
+        </mesh>
+      ))}
     </group>
   );
 }
@@ -702,8 +786,10 @@ export function Zonen({ karte, kacheln, quelle }: { karte: Karte; kacheln: Kache
     }
   });
 
+  const kranz = useMemo(() => adventskranz(karte), [karte]);
   return (
     <group>
+      {kranz && <Tannenring karte={karte} kranz={kranz} />}
       {karte.zonen.map((zone, i) => {
         switch (zone.art) {
           case 'sand':

@@ -49,6 +49,20 @@ export interface Punkt {
  * - `ruine`: Steinplatten zwischen umgestürzten Säulen, Rand ist Trümmer.
  * - `burg`: Thronhalle — breit, Steinboden, Wände mit Abstand.
  * - `kanone`: keine Fahrbahn; die Kanone davor schießt jeden auf fester Bahn hinüber.
+ *
+ * Für die Piratenbucht (Robin, 07.12.2026, erster voller Pokal):
+ * - `strand`: Sandpiste am Wasser — Rand wie beim Feld (weicher Sand bremst), dahinter Felsen und Palmen.
+ *
+ * Für den Weihnachtsmarkt (Robin, 09.12.2026: „zugefrorener Marktplatz als Rutschfläche“):
+ * - `eis`: Eisfläche — Rand wie beim Platz, aber kaum Griff (`griffVon`): Die Fahrt folgt der Nase nur träge.
+ *
+ * Für den Eisberg-Gletscher (Cup 3, 09.12.2026: die Heimat der Pinguine):
+ * - `schnee`: festgefahrene Schneepiste — Rand wie beim Feld (Schneewall statt Stroh), Griff normal. Den Belag zeichnet
+ *   die Gletscherwelt selbst (Kachel `bahn` der Golf-Eiswelt), Strassenbau lässt ihn aus.
+ *
+ * Wasserstrecken (Robin, 09.12.2026: „Gleiter-Abschnitte an großen Schanzen und Wasserstrecken mit Propeller“):
+ * - `unterwasser`: Sandpiste auf dem Meeresgrund, unter der Wasserlinie. Rand wie beim Strand; das Kart taucht
+ *   (`Kart.tauchen`): Propeller statt Auspuffflamme, Sprünge schweben, und die Rettungsmöwe bleibt oben.
  */
 export type Abschnittsart =
   | 'feld'
@@ -68,9 +82,13 @@ export type Abschnittsart =
   | 'regenbogen'
   | 'ruine'
   | 'burg'
-  | 'kanone';
+  | 'kanone'
+  | 'strand'
+  | 'eis'
+  | 'unterwasser'
+  | 'schnee';
 
-export type Belag = 'pflaster' | 'stein' | 'holz' | 'erde' | 'luft' | 'kies' | 'regenbogen';
+export type Belag = 'pflaster' | 'stein' | 'holz' | 'erde' | 'luft' | 'kies' | 'regenbogen' | 'sand' | 'eis' | 'schnee';
 
 export interface Stuetze extends Punkt {
   /** Höhe der Fahrbahnmitte. Fehlt sie, gilt die des vorigen Punkts (am Anfang 0). */
@@ -105,7 +123,9 @@ export interface Nebenwegplan {
   tempo?: number;
 }
 
-export type Hindernisart = 'fallgitter' | 'fass' | 'heuwagen' | 'kuh';
+export type Hindernisart = 'fallgitter' | 'fass' | 'heuwagen' | 'kuh' | 'parkt';
+/** Was bei `parkt` am Rand steht (Modell aus `/golf/neu/modelle` bzw. `/kart/modelle`). */
+export type Parkmodell = 'heuwagen' | 'kisten' | 'karren' | 'faesser';
 
 /**
  * Ein Hindernis mit festem Takt: Es hängt nur an der Rennuhr, nie am Zufall —
@@ -114,8 +134,21 @@ export type Hindernisart = 'fallgitter' | 'fass' | 'heuwagen' | 'kuh';
 export interface Hindernisplan {
   art: Hindernisart;
   bei: number;
-  /** Bei Fallgittern die Seite (−1 links, 1 rechts), bei Kühen der Halteplatz (Anteil der halben Breite), sonst die Spur. */
+  /**
+   * Bei Fallgittern die Seite (−1 links, 1 rechts), bei Kühen der Halteplatz und bei `parkt` die
+   * Mitte des Hindernisses (beide als Anteil der halben Breite), sonst die Spur.
+   */
   quer: number;
+  /** Nur `parkt`: was dort steht (Vorgabe Heuwagen). */
+  modell?: Parkmodell;
+  /**
+   * Nur `parkt`: Sperre statt Einzelstück — halbe Ausdehnung quer als Anteil der halben Breite.
+   * `quer: -0.5, sperre: 0.5` sperrt die linke Hälfte; zwei Sperren mit `quer: ±0.67, sperre: 0.33`
+   * lassen nur das mittlere Drittel frei. Robin (07.12.): Wie der Leuchtturm, der weit auf die Strecke
+   * ragt, sollen Fässer und Karren die Strecke an einer Stelle wirklich verengen — rumdriften statt
+   * vorbeirollen. Das Modell wird dafür nebeneinander wiederholt.
+   */
+  sperre?: number;
   /** Periode in Sekunden. */
   takt: number;
   /** Verschiebung im Takt in Sekunden. */
@@ -135,13 +168,18 @@ export interface Kanonenplan {
   dauer: number;
 }
 
-/** Welche Bühne die Strecke bekommt: Burghof (Gelände, Wasser) oder Wolkeninsel (Wolkenmeer, schwebende Inseln). */
-export type Welt = 'burghof' | 'wolke';
+/**
+ * Welche Bühne die Strecke bekommt: Burghof (Gelände, Wasser), Wolkeninsel
+ * (Wolkenmeer, schwebende Inseln) oder Piratenbucht (Insel im Meer bei Sonnenuntergang).
+ */
+export type Welt = 'burghof' | 'wolke' | 'bucht' | 'berg' | 'hof' | 'markt' | 'gletscher' | 'goettingen';
 
 export interface Streckenplan {
   kennung: string;
   name: string;
   welt?: Welt;
+  /** Nachts (Burghof bei Nacht): Abendlicht, Laternen, leuchtende Fenster, Scheinwerfer (Abendlicht.tsx). */
+  nacht?: boolean;
   /** Stützpunkte in Fahrtrichtung; der erste ist die Startlinie. */
   punkte: readonly Stuetze[];
   /** Fahrbahnbreite, wo kein Punkt etwas anderes sagt. */
@@ -283,7 +321,10 @@ function taste(punkte: readonly Stuetze[], breite: number, geschlossen: boolean,
       roh.push({
         x: catmull(p0.x, p1.x, p2.x, p3.x, t),
         z: catmull(p0.z, p1.z, p2.z, p3.z, t),
-        y: catmull(p0.y, p1.y, p2.y, p3.y, t),
+        // In Gebäuden ist der Boden eben: Zwischen zwei gleich hohen Stützen schwang die Kurve sonst nach einem
+        // Sturz davor (Heuluke, 6 tief) bis 0,44 unter den Stallboden. Der Nebenweg kommt dort auf Bodenhöhe herein,
+        // und wer unten durch die Remise fuhr, „landete“ beim Wechsel auf die Hauptbahn (Robin, 08.12.2026).
+        y: p1.art === 'scheune' && p1.y === p2.y ? p1.y : catmull(p0.y, p1.y, p2.y, p3.y, t),
         // Breite und Neigung weich, aber ohne Überschwingen: linear reicht, die Abtastung ist fein.
         b: p1.b + (p2.b - p1.b) * t,
         nei: p1.n + (p2.n - p1.n) * t,
@@ -563,6 +604,13 @@ export function belagVon(art: Abschnittsart): Belag {
     case 'scheune':
     case 'weide':
       return 'erde';
+    case 'strand':
+    case 'unterwasser':
+      return 'sand';
+    case 'eis':
+      return 'eis';
+    case 'schnee':
+      return 'schnee';
     case 'gleiter':
     case 'luecke':
     case 'kanone':
@@ -584,6 +632,15 @@ export function imWasser(strecke: Strecke, x: number, z: number): boolean {
     if (drin) return true;
   }
   return false;
+}
+
+/**
+ * Wie stark die Fahrt der Blickrichtung folgt (1 = normaler Griff). Auf dem Eis des Weihnachtsmarkts rutscht man:
+ * Die Nase dreht wie immer, die Fahrt zieht nur langsam nach — ein Viertel reicht, dass man die Kurve um den
+ * Christbaum weit anfahren muss, ohne dass Bots oder Anfänger am Rand kleben bleiben.
+ */
+export function griffVon(art: Abschnittsart): number {
+  return art === 'eis' ? 0.28 : 1;
 }
 
 /** Liegt hier überhaupt Fahrbahn (sonst Luft: Gleitflug, Lücke)? */

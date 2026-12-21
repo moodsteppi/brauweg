@@ -25,6 +25,7 @@ import type { GameId } from '@brauweg/game-api';
 
 import type { Db } from './db/types.js';
 import * as s from './db/schema.js';
+import { boostWirkt } from './boosts.js';
 import { conflict, notFound } from './errors.js';
 import { heute } from './truhen.js';
 import { gutschreiben, type Waehrung } from './waehrung.js';
@@ -317,6 +318,29 @@ export async function aufgabenFuer(
 }
 
 /**
+ * Wie viele Aufgaben heute erfüllt sind, ob abgeholt oder nicht.
+ *
+ * Für die Tageskiste (src/kisten-dienst.ts): Sie geht ab 5 von 8 auf (Robin,
+ * 07.12.2026). Erfüllt zählt, nicht abgeholt. Wer die Münzen einer Aufgabe
+ * noch nicht eingesammelt hat, hat sie trotzdem gespielt.
+ */
+export async function erfuellteAufgaben(db: Db, accountId: string, now = new Date()): Promise<number> {
+  const tag = heute(now);
+  const bedingung = sql.join(
+    AUFGABEN.map(
+      (aufgabe) =>
+        sql`(${s.questProgress.questId} = ${aufgabe.id} and ${s.questProgress.progress} >= ${aufgabe.ziel})`,
+    ),
+    sql` or `,
+  );
+  const [zeile] = await db
+    .select({ anzahl: sql<number>`count(*)::int` })
+    .from(s.questProgress)
+    .where(and(eq(s.questProgress.accountId, accountId), eq(s.questProgress.day, tag), sql`(${bedingung})`));
+  return zeile?.anzahl ?? 0;
+}
+
+/**
  * Wie viele Belohnungen bereitliegen — nur die Zahl.
  *
  * Wie `offeneTruhen`: eigene schlanke Abfrage, weil das an `/api/me` haengt.
@@ -370,7 +394,8 @@ export async function aufgabeAbholen(
   accountId: string,
   questId: string,
   now = new Date(),
-): Promise<{ readonly betrag: number; readonly waehrung: Waehrung; readonly stand: number }> {
+  boostsAn = true,
+): Promise<{ readonly betrag: number; readonly waehrung: Waehrung; readonly stand: number; readonly boost?: 'muenzen' }> {
   const aufgabe = NACH_ID.get(questId);
   if (!aufgabe) throw notFound('questUnknown');
 
@@ -407,6 +432,11 @@ export async function aufgabeAbholen(
     throw conflict('questNotDone');
   }
 
-  const stand = await gutschreiben(db, accountId, aufgabe.belohnung.waehrung, aufgabe.belohnung.betrag);
-  return { betrag: aufgabe.belohnung.betrag, waehrung: aufgabe.belohnung.waehrung, stand };
+  // Münz-Boost: Münzen aus Aufgaben zählen doppelt. Gemessen wird beim
+  // Abholen, nicht beim Erfüllen — der Zeitpunkt des Erfüllens steht nirgends.
+  // Edelsteine und alles andere bleiben, wie sie sind.
+  const verdoppelt = boostsAn && aufgabe.belohnung.waehrung === 'coins' && (await boostWirkt(db, accountId, 'muenzen', now));
+  const betrag = verdoppelt ? aufgabe.belohnung.betrag * 2 : aufgabe.belohnung.betrag;
+  const stand = await gutschreiben(db, accountId, aufgabe.belohnung.waehrung, betrag);
+  return { betrag, waehrung: aufgabe.belohnung.waehrung, stand, ...(verdoppelt ? { boost: 'muenzen' as const } : {}) };
 }

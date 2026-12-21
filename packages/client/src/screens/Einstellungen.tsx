@@ -1,3 +1,4 @@
+import { PROBE_TAGE, probeErlaubt, probeTag, setzeProbeTag } from '../startseite/kalender-probe';
 import { Suspense, lazy, useState, useSyncExternalStore } from 'react';
 
 import { api } from '../api';
@@ -11,8 +12,10 @@ import {
   type Einstellungen,
 } from '../klang';
 import { inApp } from '../laufzeit';
+import { PC_DOWNLOAD, pcDownloadAnbieten } from '../pc-client';
 import { HbBlatt } from './HbBlatt';
 import { TastenbelegungAbschnitt } from '../eingabe/Tastenbelegung';
+import { TarnnameAbschnitt } from './TarnnameAbschnitt';
 
 /**
  * Anmeldearten (Apple, Google) — nachgeladen: Dieses Blatt haengt am
@@ -140,8 +143,31 @@ export function EinstellungenBlatt({
             </div>
           </section>
 
+          {/* Tom, 10.12.2026: nur gegen Staging — welches Türchen „heute" ist. */}
+          {probeErlaubt() && <KalenderProbe />}
+
           {/* Robin, 07.12.2026: Tasten und Controller je Spiel umbelegen (eingabe/). */}
           <TastenbelegungAbschnitt />
+
+          {/* Robin, 10.12.2026: nur Admins — am Tisch wie ein Bot heißen (Server: tarnname.ts). */}
+          <TarnnameAbschnitt />
+
+          {/* Robin, 09.12.2026: Am PC soll der Installer auffindbar sein,
+              auch ohne Querformat (dort steht er zusätzlich oben in der
+              Leiste). Nur im Browser unter Windows, siehe pc-client.ts. */}
+          {pcDownloadAnbieten && (
+            <section className="hb-blk">
+              <h2 className="hb-ab">{t('pc-client.einst.titel')}</h2>
+              <div className="hb-karte hb-einst-karte">
+                <p className="hb-klein hb-ohne-rand">{t('pc-client.einst.text')}</p>
+                <div className="hb-knopfreihe">
+                  <a className="hb-kn is-gold is-haupt" href={PC_DOWNLOAD}>
+                    {t('pc-client.einst.knopf')}
+                  </a>
+                </div>
+              </div>
+            </section>
+          )}
 
           {inApp && (
             <Suspense fallback={null}>
@@ -241,6 +267,45 @@ export function EinstellungenBlatt({
  * — still verwerfen hieße, dass das zweite Gerät wieder Deutsch zeigt, ohne
  * dass jemand weiß, warum.
  */
+/**
+ * Probetag des Adventskalenders (startseite/kalender-probe.ts). Nach der Wahl
+ * lädt die App neu: Kalender, Spielliste und Freigaben hängen alle am Tag, und
+ * jede davon einzeln nachzuladen hieße, eine zu vergessen.
+ */
+function KalenderProbe(): React.JSX.Element {
+  const tag = probeTag();
+  const setze = (neu: number | null): void => {
+    setzeProbeTag(neu);
+    window.location.reload();
+  };
+  return (
+    <section className="hb-blk">
+      <h2 className="hb-ab">Entwicklung: Adventskalender</h2>
+      <div className="hb-karte hb-einst-karte">
+        <p className="hb-klein hb-ohne-rand">
+          {tag === null ? 'Heute gilt das echte Datum.' : `Heute ist Türchen ${tag}.`} Nur auf diesem Gerät und nur auf Staging. Das Türchen des Tages geht danach neu auf.
+        </p>
+        <label className="hb-klein hb-ohne-rand" htmlFor="kalender-probe">Welches Türchen ist heute?</label>
+        <select
+          id="kalender-probe"
+          style={{ width: '100%', minHeight: 44, fontSize: '1rem' }}
+          value={tag ?? ''}
+          onChange={(e) => setze(e.target.value === '' ? null : Number(e.target.value))}
+        >
+          <option value="">Echtes Datum</option>
+          {Array.from({ length: PROBE_TAGE }, (_, i) => i + 1).map((n) => (
+            <option key={n} value={n}>Türchen {n}</option>
+          ))}
+        </select>
+        <div className="hb-knopfreihe">
+          <button type="button" className="hb-kn" disabled={tag === null || tag <= 1} onClick={() => setze((tag ?? 2) - 1)}>← Tag zurück</button>
+          <button type="button" className="hb-kn is-gold" disabled={tag !== null && tag >= PROBE_TAGE} onClick={() => setze((tag ?? 0) + 1)}>Tag weiter →</button>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function SprachWahl({ neu = false }: { neu?: boolean }): React.JSX.Element {
   const wahl = useSprachwahl();
   const [fehlgeschlagen, setFehlgeschlagen] = useState(false);

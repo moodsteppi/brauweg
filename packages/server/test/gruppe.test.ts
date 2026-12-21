@@ -21,6 +21,7 @@ import { tableBotLevel, tableWithSeats, tableRules } from '../src/tables/service
 import { Vermittlung } from '../src/suche/vermittlung.js';
 import { createTestContext, createVerifiedAccount, seedInvite } from './helpers.js';
 import * as schema from '../src/db/schema.js';
+import { tarnungSetzen } from '../src/tarnname.js';
 
 async function setup(arenaReservieren?: ArenaReservieren) {
   const ctx = await createTestContext();
@@ -114,6 +115,31 @@ test('per Code beitreten geht auch ohne Freundschaft; wer führt, geht weiter an
   assert.equal(cara.gruppe, null);
 });
 
+test('Göttingen Raid als Gruppenwahl: alle sehen das Ziel, der Start schickt alle hin', async (t) => {
+  const a = await setup();
+  t.after(() => a.close());
+  const { code } = (await a.rufe(a.anna, 'POST', '/api/gruppe/code')).json() as { code: string };
+  await a.rufe(a.bert, 'POST', `/api/gruppe/beitreten/${code}`);
+  // Nur wer führt, wählt und startet.
+  assert.equal((await a.rufe(a.bert, 'PUT', '/api/gruppe/ziel', { ziel: 'raid' })).statusCode, 403);
+  const gewaehlt = (await a.rufe(a.anna, 'PUT', '/api/gruppe/ziel', { ziel: 'raid', teamgroesse: 'duo' })).json() as GruppenSicht;
+  assert.equal(gewaehlt.ziel, 'raid');
+  assert.equal(gewaehlt.teamgroesse, 'duo', 'die Teamgröße steht in der Gruppenwahl');
+  assert.equal(gewaehlt.ausflug, undefined, 'Wählen allein schickt niemanden los');
+  const beiBert = (await a.rufe(a.bert, 'GET', '/api/gruppe')).json() as Abruf;
+  assert.equal(beiBert.gruppe?.ziel, 'raid', 'Bert sieht den Raid als Gruppenwahl');
+  const los = (await a.rufe(a.anna, 'PUT', '/api/gruppe/ziel', { ziel: 'raid', los: true })).json() as GruppenSicht;
+  assert.equal(los.ausflug?.ziel, 'raid');
+  assert.equal(los.ausflug?.teamgroesse, 'duo', 'ohne neue Angabe gilt die gewählte Größe');
+  assert.equal((await a.rufe(a.anna, 'PUT', '/api/gruppe/ziel', { ziel: 'raid', teamgroesse: 'quartett' })).statusCode, 400);
+  const bertLos = (await a.rufe(a.bert, 'GET', '/api/gruppe')).json() as Abruf;
+  assert.equal(bertLos.gruppe?.ausflug?.nr, los.ausflug?.nr, 'Bert bekommt denselben Start');
+  assert.equal(bertLos.gruppe?.ausflug?.teamgroesse, 'duo', 'Bert geht mit derselben Teamgröße');
+  // Ein anderes Spiel hebt die Raid-Wahl auf.
+  const skat = (await a.rufe(a.anna, 'PUT', '/api/gruppe/modus', { spiel: 'skat' })).json() as GruppenSicht;
+  assert.equal(skat.ziel, undefined);
+});
+
 test('wer lange nicht nachfragt, fällt aus der Gruppe', async (t) => {
   const a = await setup();
   t.after(() => a.close());
@@ -145,6 +171,7 @@ test('Während die Gruppe online sucht, kommt niemand mehr herein — sonst blie
   t.after(() => a.close());
   const { code } = (await a.rufe(a.anna, 'POST', '/api/gruppe/code')).json() as { code: string };
   await a.rufe(a.bert, 'POST', `/api/gruppe/beitreten/${code}`);
+  await a.rufe(a.bert, 'POST', '/api/gruppe/bereit', { bereit: true });
   assert.equal((await a.rufe(a.anna, 'POST', '/api/gruppe/start', { spiel: 'skat', auffuellen: 'online' })).statusCode, 200);
   const beitritt = await a.rufe(a.cara, 'POST', `/api/gruppe/beitreten/${code}`);
   assert.equal(beitritt.statusCode, 409);
@@ -156,6 +183,7 @@ test('Start: ein Tisch für die ganze Gruppe, freie Plätze spielen Bots, alle s
   t.after(() => a.close());
   const { code } = (await a.rufe(a.anna, 'POST', '/api/gruppe/code')).json() as { code: string };
   await a.rufe(a.bert, 'POST', `/api/gruppe/beitreten/${code}`);
+  await a.rufe(a.bert, 'POST', '/api/gruppe/bereit', { bereit: true });
 
   const modus = await a.rufe(a.anna, 'PUT', '/api/gruppe/modus', { spiel: 'skat' });
   assert.equal(modus.statusCode, 200, modus.body);
@@ -191,6 +219,7 @@ test('Nur wir: Poker zu zweit ohne Bots, genau zwei Plätze; passt die Größe n
   t.after(() => a.close());
   const { code } = (await a.rufe(a.anna, 'POST', '/api/gruppe/code')).json() as { code: string };
   await a.rufe(a.bert, 'POST', `/api/gruppe/beitreten/${code}`);
+  await a.rufe(a.bert, 'POST', '/api/gruppe/bereit', { bereit: true });
 
   // Skat gibt es nur zu dritt: zu zweit „nur wir“ wird abgelehnt statt mit einem Bot aufgefüllt.
   const skat = await a.rufe(a.anna, 'POST', '/api/gruppe/start', { spiel: 'skat', art: null, auffuellen: 'keine' });
@@ -275,6 +304,7 @@ test('Golf in der Gruppe spielt alle Bahnen des Kurses, nicht zwei Löcher', asy
   t.after(() => a.close());
   const { code } = (await a.rufe(a.anna, 'POST', '/api/gruppe/code')).json() as { code: string };
   await a.rufe(a.bert, 'POST', `/api/gruppe/beitreten/${code}`);
+  await a.rufe(a.bert, 'POST', '/api/gruppe/bereit', { bereit: true });
   const arten = (await a.rufe(a.anna, 'GET', '/api/games/golf/spielarten')).json() as {
     spielarten: { id: string; config: unknown; runden?: number }[];
   };
@@ -305,6 +335,7 @@ test('Start mit Modus im selben Aufruf; Einladung verfällt, wenn der Absender g
   // Neue Gruppe: Bert macht auf, Cara kommt per Code, Bert startet Skat in EINEM Aufruf.
   const neu = (await a.rufe(a.bert, 'POST', '/api/gruppe/code')).json() as { code: string };
   await a.rufe(a.cara, 'POST', `/api/gruppe/beitreten/${neu.code}`);
+  await a.rufe(a.cara, 'POST', '/api/gruppe/bereit', { bereit: true });
   const start = await a.rufe(a.bert, 'POST', '/api/gruppe/start', { spiel: 'skat' });
   assert.equal(start.statusCode, 200, start.body);
   assert.equal((start.json() as GruppenSicht).tisch?.gameId, 'skat');
@@ -315,6 +346,7 @@ test('freie Plätze online: die Gruppe sucht gemeinsam, ein Fremder kommt dazu, 
   t.after(() => a.close());
   const { code } = (await a.rufe(a.anna, 'POST', '/api/gruppe/code')).json() as { code: string };
   await a.rufe(a.bert, 'POST', `/api/gruppe/beitreten/${code}`);
+  await a.rufe(a.bert, 'POST', '/api/gruppe/bereit', { bereit: true });
 
   const start = await a.rufe(a.anna, 'POST', '/api/gruppe/start', { spiel: 'skat', auffuellen: 'online' });
   assert.equal(start.statusCode, 200, start.body);
@@ -341,6 +373,7 @@ test('Sofort mit Bots beendet die laufende Suche im selben Aufruf; ein zweiter O
   t.after(() => a.close());
   const { code } = (await a.rufe(a.anna, 'POST', '/api/gruppe/code')).json() as { code: string };
   await a.rufe(a.bert, 'POST', `/api/gruppe/beitreten/${code}`);
+  await a.rufe(a.bert, 'POST', '/api/gruppe/bereit', { bereit: true });
   assert.equal((await a.rufe(a.anna, 'POST', '/api/gruppe/start', { spiel: 'skat', auffuellen: 'online' })).statusCode, 200);
   assert.equal((await a.rufe(a.anna, 'POST', '/api/gruppe/start', { spiel: 'skat', auffuellen: 'online' })).statusCode, 409);
 
@@ -445,6 +478,8 @@ test('Drei Konten bestätigen dieselbe Spielwahl und starten nach abbrechbarem C
     const einladung = (await a.rufe(gast, 'GET', '/api/gruppe')).json().einladungen[0];
     assert.equal((await a.rufe(gast, 'POST', '/api/gruppe/einladung/' + einladung.id + '/annehmen')).statusCode, 200);
   }
+  await a.rufe(a.bert, 'POST', '/api/gruppe/bereit', { bereit: true });
+  await a.rufe(a.cara, 'POST', '/api/gruppe/bereit', { bereit: true });
   await a.rufe(a.anna, 'PUT', '/api/gruppe/modus', { spiel: 'skat' });
   const start = () => a.rufe(a.anna, 'POST', '/api/gruppe/start', { countdown: true });
   assert.equal((await start()).json().countdownRest, 5000);
@@ -526,6 +561,7 @@ test('Doppelkopf übernimmt die vom Host gespeicherten Hausregeln bis an den Tis
   const wahl = await a.rufe(a.anna, 'PUT', '/api/gruppe/modus', { spiel: 'doppelkopf', art: standard.id, config, auffuellen: 'bots' });
   assert.equal(wahl.statusCode, 200, wahl.body);
   const beiBert = (await a.rufe(a.bert, 'POST', '/api/gruppe/beitreten/' + wahl.json().code)).json();
+  await a.rufe(a.bert, 'POST', '/api/gruppe/bereit', { bereit: true });
   assert.equal(beiBert.gruppe.modus.config.countPoints, config.countPoints);
   await a.rufe(a.anna, 'POST', '/api/gruppe/start', { countdown: true });
   a.spule(5000);
@@ -558,4 +594,44 @@ test('Home startet die eingestellten Varianten nach fünf Sekunden an einem lauf
       assert.deepEqual(await tableRules(a.ctx.db, gruppe.tisch.id), config);
     });
   }
+});
+
+test('Gruppenchef startet erst, wenn alle bereit sind — auch die Suche nicht (Robin, 10.12.2026)', async (t) => {
+  const a = await setup();
+  t.after(() => a.close());
+  const { code } = (await a.rufe(a.anna, 'POST', '/api/gruppe/code')).json() as { code: string };
+  await a.rufe(a.bert, 'POST', `/api/gruppe/beitreten/${code}`);
+  for (const auffuellen of ['online', 'bots'] as const) {
+    const nein = await a.rufe(a.anna, 'POST', '/api/gruppe/start', { spiel: 'skat', auffuellen });
+    assert.equal(nein.statusCode, 409, nein.body);
+    assert.equal(nein.json().code, 'nichtAlleBereit');
+  }
+  await a.rufe(a.bert, 'POST', '/api/gruppe/bereit', { bereit: true });
+  const ja = await a.rufe(a.anna, 'POST', '/api/gruppe/start', { spiel: 'skat', auffuellen: 'online' });
+  assert.equal(ja.statusCode, 200, ja.body);
+  // Nach dem Suchstart sind die Häkchen zurückgesetzt — „Sofort mit Bots“ geht trotzdem.
+  const bots = await a.rufe(a.anna, 'POST', '/api/gruppe/start', { spiel: 'skat', auffuellen: 'bots' });
+  assert.equal(bots.statusCode, 200, bots.body);
+});
+
+test('Tarnname gilt in der Lobby der Freunde sofort: Freundesliste, Einladung und Gruppe', async (t) => {
+  const a = await setup();
+  t.after(() => a.close());
+  await befreunden(a, a.anna, a.bert);
+  await a.rufe(a.anna, 'POST', `/api/gruppe/einladen/${a.bert.id}`);
+
+  // Anna tarnt sich und fragt danach nicht mehr ab (Einstellungen offen, Tisch, Handy weg).
+  await tarnungSetzen(a.ctx.db, a.anna.id, true, ['Lotte']);
+  const beiBert = (await a.rufe(a.bert, 'GET', '/api/gruppe')).json() as Abruf;
+  assert.deepEqual(beiBert.freunde.map((f) => f.name), ['Lotte']);
+  assert.equal(beiBert.einladungen[0]!.von.name, 'Lotte', 'die Einladung trägt den Namen von jetzt, nicht den beim Einladen');
+
+  const drin = (await a.rufe(a.bert, 'POST', `/api/gruppe/einladung/${beiBert.einladungen[0]!.id}/annehmen`)).json() as Abruf;
+  assert.deepEqual(drin.gruppe?.mitglieder.map((m) => m.name), ['Lotte', 'Bert']);
+
+  // Häkchen wieder aus: Bert sieht beim nächsten Abruf den echten Namen, ohne dass Anna abfragt.
+  await tarnungSetzen(a.ctx.db, a.anna.id, false, ['Lotte']);
+  const wieder = (await a.rufe(a.bert, 'GET', '/api/gruppe')).json() as Abruf;
+  assert.deepEqual(wieder.gruppe?.mitglieder.map((m) => m.name), ['Anna', 'Bert']);
+  assert.deepEqual(wieder.freunde.map((f) => f.name), ['Anna']);
 });

@@ -6,6 +6,7 @@ export default {
   'lobby.fuss.privat': 'Privater Tisch: Im Wartebereich steht der Einladungscode. Wer damit kommt, lässt du selbst herein.',
   'lobby.fuss.clan': 'Clantisch: bis 100 Runden, pausierbar, nur für Clanmitglieder.',
   'lobby.fuss.skat': 'Skat wird zu dritt gespielt. Freie Plätze füllst du am Tisch mit Bots - der Tisch zählt trotzdem für die Rangliste.',
+  'lobby.fuss.skatKisten': 'Skat wird zu dritt gespielt. Freie Plätze füllst du am Tisch mit Bots - gegen Bots gibt es keine Trophäen.',
   'lobby.fuss.dreier': 'Am Dreiertisch spielt immer ein Bot als Vierter mit. Der Tisch zählt trotzdem für die Rangliste.',
   'lobby.fuss.standard': 'Freie Plätze füllst du am Tisch mit Bots. Der Tisch zählt trotzdem für die Rangliste.',
   'lobby.stufe.anfaenger': 'Anfänger',

@@ -197,6 +197,15 @@ Wer sie zurückholen will, braucht drei Dinge: ein Feld `vibration` in
 `Einstellungen`, ein `vibriere()` neben `spiele()`, und Aufrufe in
 `tisch/klangtisch.ts` bei „am Zug" und „abgelehnt" — mehr wäre Zappeln.
 
+### Kartrennen — selbst gerechnet
+
+Das Kartrennen lädt keine einzige Datei: Motoren, Einzelklänge, Hintergrund
+und die zehn Musikstücke (zwei je Welt) entstehen per WebAudio-Synthese in
+`minispiele/kart/klang*.ts`, selbst komponiert. Es gibt also keine
+Lizenzfrage und kein Gewicht im iOS-Bundle. Das gilt auch für Countdown,
+Rundenansagen, Zielfanfaren und Hupen (seit dem 09.12.2026). Einzelheiten
+stehen in `docs/KART-PLAN.md`, Abschnitt 12.
+
 ## Wo etwas dazukommt
 
 **Ein neuer Klang:** Datei nach `public/klang/`, Zeile in `DATEIEN` in

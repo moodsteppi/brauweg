@@ -14,7 +14,18 @@ import type { ConfigProblem, CreatePartyOptions, GameMeta, GameModule, PartyStan
 import { snapshotCodec } from '@brauweg/game-api';
 
 import {
+  abschnitt,
   BEREIT_MS,
+  imNachlauf,
+  NACHLAUF_MS,
+  CUPS,
+  ZUFALLSCUP,
+  ZUFALLSCUP_RENNEN,
+  cupStrecken,
+  cupArt,
+  istCup,
+  rennSaat,
+  ZWISCHEN_MS,
   DEFAULT_REGELN,
   type KartAktion,
   type KartPartie,
@@ -23,6 +34,7 @@ import {
   STRECKEN,
   streckeAusSaat,
   ZUFALL,
+  type Teilwahl,
   type Zielmeldung,
   ausstieg,
   erzeugePartie,
@@ -42,10 +54,18 @@ export interface KartView {
   readonly strecke: string;
   readonly runden: number;
   readonly bereit: readonly number[];
+  /** Teilewahl je Sitz aus dem Kart-Baukasten; wer fehlt, fährt Standardteile. */
+  readonly teile: Readonly<Record<number, Teilwahl>>;
   readonly gestartet: boolean;
   readonly ziele: Readonly<Record<number, Zielmeldung>>;
   readonly ausstiege: readonly number[];
   readonly ausgang: { readonly folge: readonly number[] } | null;
+  /** Nur im Cup: Name, Strecken, laufendes Rennen (ab 0), Punkte je Sitz, Einlauf jedes gewerteten Rennens. */
+  readonly cup: { readonly name: string; readonly strecken: readonly string[]; readonly nr: number; readonly punkte: readonly number[]; readonly rennen: readonly (readonly number[])[]; readonly zuletzt: readonly number[] } | null;
+  /** Im Cup zwischen zwei Rennen: Zwischenwertung. */
+  readonly zwischen: boolean;
+  /** Wer in der Zwischenwertung schon „weiter“ getippt hat. */
+  readonly weiter: readonly number[];
 }
 
 const SITZE = [1, 2, 3, 4, 5, 6, 7, 8] as const;
@@ -62,7 +82,14 @@ const meta: GameMeta = {
   // xpBasis ist hier „ein Rennen", keine Kartenzahl.
   xpBasisZaehltKarten: false,
   // Die Strecken als Spielarten (wie die Kurse bei Golf): Zufall zuerst, er ist die Vorgabe des Einstiegs.
-  spielarten: [ZUFALL, ...STRECKEN].map((id) => ({ id, config: { strecke: id, runden: DEFAULT_REGELN.runden, variante: id } })),
+  // Die Cups dahinter, als `cup-<name>`; ihr `strecke` ist die erste Strecke des Cups. `strecken` liest nur die
+  // Lobby für die Bildreihe unter der Cup-Kachel — gefahren wird, was CUPS sagt.
+  spielarten: [
+    ...[ZUFALL, ...STRECKEN].map((id) => ({ id, config: { strecke: id, runden: DEFAULT_REGELN.runden, variante: id } })),
+    // Der Zufallscup zuerst, wie „Zufall“ vor den Strecken (Robin, 12.12.2026). Er zieht erst am Tisch; die Lobby zeigt vier Würfel statt Strecken.
+    { id: cupArt(ZUFALLSCUP), config: { strecke: ZUFALL, cup: ZUFALLSCUP, strecken: Array.from({ length: ZUFALLSCUP_RENNEN }, () => ZUFALL), runden: DEFAULT_REGELN.runden, variante: cupArt(ZUFALLSCUP) } },
+    ...(Object.keys(CUPS) as (keyof typeof CUPS)[]).map((c) => ({ id: cupArt(c), config: { strecke: CUPS[c][0], cup: c, strecken: [...CUPS[c]], runden: DEFAULT_REGELN.runden, variante: cupArt(c) } })),
+  ],
 };
 
 function istRegelsatz(x: unknown): x is KartRegeln {
@@ -89,6 +116,7 @@ export const kart: GameModule<KartPartie, KartAktion, KartView, KartRegeln> = {
     }
     const c = config as unknown as Record<string, unknown>;
     if (c.strecke !== undefined && c.strecke !== ZUFALL && !(STRECKEN as readonly unknown[]).includes(c.strecke)) probleme.push({ path: 'strecke', messageKey: 'ruleset.invalid', severity: 'error' });
+    if (c.cup !== undefined && !istCup(c.cup)) probleme.push({ path: 'cup', messageKey: 'ruleset.invalid', severity: 'error' });
     if (c.runden !== undefined && (typeof c.runden !== 'number' || !Number.isInteger(c.runden) || c.runden < 1 || c.runden > 5)) {
       probleme.push({ path: 'runden', messageKey: 'ruleset.invalid', severity: 'error' });
     }
@@ -101,7 +129,9 @@ export const kart: GameModule<KartPartie, KartAktion, KartView, KartRegeln> = {
     const c = istRegelsatz(o.config) ? o.config : DEFAULT_REGELN;
     return erzeugePartie({
       // „Zufall" wird hier zur echten Strecke: Partie und Sicht kennen nur Strecken, die die Geräte bauen können.
-      regeln: { strecke: (c.strecke as string) === ZUFALL ? streckeAusSaat(o.seed) : (c.strecke ?? DEFAULT_REGELN.strecke), runden: c.runden ?? DEFAULT_REGELN.runden },
+      regeln: istCup(c.cup)
+        ? { strecke: cupStrecken(c.cup, o.seed)[0]!, runden: c.runden ?? DEFAULT_REGELN.runden, cup: c.cup }
+        : { strecke: (c.strecke as string) === ZUFALL ? streckeAusSaat(o.seed) : (c.strecke ?? DEFAULT_REGELN.strecke), runden: c.runden ?? DEFAULT_REGELN.runden },
       saat: o.seed,
       sitze: o.seats,
       ...(o.botSeats ? { botSitze: o.botSeats } : {}),
@@ -119,7 +149,10 @@ export const kart: GameModule<KartPartie, KartAktion, KartView, KartRegeln> = {
 
   isFinished: (p) => p.ausgang !== null,
 
-  interludeMs: (p) => (p.ausgang !== null ? null : p.startFrist ? BEREIT_MS : stillstandMs(p.regeln.runden)),
+  interludeMs: (p) => (p.ausgang !== null ? null : p.zwischen ? ZWISCHEN_MS : p.startFrist ? BEREIT_MS : imNachlauf(p) ? NACHLAUF_MS : stillstandMs(p.regeln.runden)),
+
+  /** Jeder Abschnitt (Wahl, Rennen, Nachlauf, Zwischenwertung) mit eigener voller Frist — siehe `abschnitt`. */
+  interludeKey: (p) => (p.ausgang !== null ? null : abschnitt(p)),
 
   advanceInterlude: (p) => schliesseAb(p),
 
@@ -130,17 +163,22 @@ export const kart: GameModule<KartPartie, KartAktion, KartView, KartRegeln> = {
   markLeft: (p, sitz) => ausstieg(p, sitz),
 
   viewFor: (p): KartView => ({
-    saat: p.saat,
+    // Im Cup je Rennen eine eigene Saat; die Geräte bauen ihr Rennen daraus.
+    saat: rennSaat(p),
     sitze: p.sitze,
     botSitze: p.botSitze,
     botStufe: p.botStufe,
     strecke: p.regeln.strecke,
     runden: p.regeln.runden,
     bereit: p.bereit,
+    teile: p.teile ?? {},
     gestartet: p.gestartet,
     ziele: p.ziele,
     ausstiege: p.ausstiege,
     ausgang: p.ausgang,
+    cup: p.cup ?? null,
+    zwischen: !!p.zwischen,
+    weiter: p.weiter ?? [],
   }),
 
   spectatorView: (p): KartView => kart.viewFor(p, 0),
@@ -157,11 +195,12 @@ export const kart: GameModule<KartPartie, KartAktion, KartView, KartRegeln> = {
   serialize: codec.serialize,
   deserialize: codec.deserialize,
 
-  /** 30 Punkte je gefahrenem Rennen, für alle gleich, die es zu Ende gefahren sind. */
+  /** 30 Punkte je gefahrenem Rennen (im Cup je gewertetem), für alle gleich, die bis zum Ende dabei waren. */
   xpBasis(p): Readonly<Record<number, number>> {
     if (!p.ausgang) return {};
     const r: Record<number, number> = {};
-    for (let s = 0; s < p.sitze; s += 1) r[s] = p.ausstiege.includes(s) ? 0 : 30;
+    const rennen = p.cup ? p.cup.rennen.length : 1;
+    for (let s = 0; s < p.sitze; s += 1) r[s] = p.ausstiege.includes(s) ? 0 : 30 * rennen;
     return r;
   },
 };

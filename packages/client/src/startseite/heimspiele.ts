@@ -1,18 +1,19 @@
 import type { GameSummary } from '../api';
 import { inAppSichtbar } from '../app-sichtbar';
+import { inApp } from '../laufzeit';
 import { imKalender, imUmfang } from '../umfang';
 import { t } from '../i18n';
-import { MODI, type Modus } from './lobby';
+import { MODI, RAID_TEAMS, type Modus } from './lobby';
 
 import { zeichnung } from '../illustrationen';
 
 const HEIMTISCHE = new Set([
   'doppelkopf', 'wizard', 'cambio', 'feldherr', 'skat', 'mememory', 'easypoker',
-  'filler', 'eiland', 'tafelrunde', 'golf', 'partykiste', 'brochess', 'brobluff', 'kegeln', 'kart', 'dreckbro', 'wuerfelglanz', 'bauernskat', 'maumau', 'schwimmen',
+  'filler', 'eiland', 'tafelrunde', 'golf', 'partykiste', 'brochess', 'brobluff', 'kegeln', 'kart', 'brolegends', 'dreckbro', 'wuerfelglanz', 'bauernskat', 'maumau', 'schwimmen',
 ]);
 
 export function heimspiele(spiele: GameSummary[] | null, mitBock: boolean): Modus[] {
-  const tische: Modus[] = spiele === null ? MODI.filter(m => HEIMTISCHE.has(m.spiel) && inAppSichtbar(m.spiel) && imKalender(m.spiel) && (m.spiel !== 'kegeln' || imUmfang('kegeln')) && (m.spiel !== 'kart' || imUmfang('kart'))) :
+  const tische: Modus[] = spiele === null ? MODI.filter(m => HEIMTISCHE.has(m.spiel) && inAppSichtbar(m.spiel) && imKalender(m.spiel) && (m.spiel !== 'kegeln' || imUmfang('kegeln')) && (m.spiel !== 'kart' || imUmfang('kart')) && (m.spiel !== 'brolegends' || imUmfang('brolegends'))) :
     spiele.filter(g => HEIMTISCHE.has(g.id) && g.availability === 'playable' && g.seatCounts.length && inAppSichtbar(g.id) && imKalender(g.id)).map(g => {
       const bekannt = MODI.find(m => m.spiel === g.id);
       const kategorie = ['easypoker','brobluff'].includes(g.id) ? 'karten' : g.id === 'feldherr' ? 'echtzeit' : 'denken';
@@ -32,6 +33,11 @@ export function heimspiele(spiele: GameSummary[] | null, mitBock: boolean): Modu
   if (imUmfang('kartenmanufaktur')) extra('kartenmanufaktur','Kartenmanufaktur','/manufaktur/werkstatt-hero.webp','solo');
   if (imUmfang('brosiedler')) extra('brosiedler','Brosiedler','/brosiedler/titel.webp','solo');
   if (mitBock && imUmfang('mehrkampf')) extra('mehrkampf','BroweG-Bock','/hub/banner-mehrkampf.webp','solo','party');
+  // Göttingen Raid: eigene Seite /raid/ mit 24 Plätzen (Server rechnet, Bots füllen auf). Nur Browser und PC-Client —
+  // die App-Bündel lassen die ~78 MB Weltdaten weg; ohne UMFANG (staging) da, in der Produktion erst mit `raid`.
+  if (imUmfang('raid') && !inApp) extras.push({spiel:'raid', name:'Göttingen Raid', bild:'/raid/titel.webp', ziel:'/raid/', kategorie:'echtzeit', min:1, max:24,
+    // Teamgröße wie eine Spielart (Robin, 20.12.2026): gewählt im Modus-Blatt, die Lobby zeigt „Göttingen Raid · Duo“.
+    arten: RAID_TEAMS});
   if (imKalender('ice-clash')) {
     extra('ice-clash','Bro Ice Clash','/ice-clash/titel.webp','/ice-clash?schnell=1','arena');
     extra('tanks-online','BroTanks Online','/broremote/ausbau/tanks.webp','/tanks-online?schnell=1','arena');

@@ -20,7 +20,52 @@ import type { ManufakturAktion, ManufakturAntwort } from './manufaktur/sicht';
 import type { Kopfzeile as BrosiedlerKopf } from './minispiele/brosiedler/oberflaeche/speicher';
 import type { FlyingbroAnsicht, FlyingbroErgebnisAntwort, FlyingbroMeldung, FlyingbroStartAntwort } from './flyingbro/sicht';
 import { apiBase, inApp, sessionToken, setSessionToken } from './laufzeit';
+import { probeKopf } from './startseite/kalender-probe';
 import { herkunft } from './herkunft';
+import type { Quelle } from './herkunft-topf';
+import type { CupStand } from './cup/sicht';
+
+/** Die Trichterschritte (Server: TRICHTER_SCHRITTE in http/statistik-routen.ts). */
+export type TrichterSchritt =
+  | 'anmeldung_gezeigt'
+  | 'gast_gewaehlt'
+  | 'registrieren_gewaehlt'
+  | 'anbieter_gewaehlt'
+  | 'anbieter_nachfrage'
+  | 'registriert'
+  | 'hub_erreicht'
+  | 'spiel_geoeffnet'
+  | 'am_tisch';
+
+export interface AnalyseSitzungKurz {
+  sitzung: string;
+  geraet: string;
+  beginn: string;
+  ende: string;
+  ereignisse: number;
+  klicks: number;
+  plattform: string;
+  quelle: string | null;
+  angemeldet: boolean;
+  klicksBisSpiel: number | null;
+  sekundenBisSpiel: number | null;
+  schritte: string[];
+}
+
+export interface AnalyseUebersichtAntwort {
+  stufe1: { von: string; werte: Record<string, Record<string, number>> };
+  stufe2: {
+    tage: number;
+    sitzungen: number;
+    geraete: number;
+    mitSpiel: number;
+    klicksBisSpielMedian: number | null;
+    sekundenBisSpielMedian: number | null;
+    knoepfe: { name: string; anzahl: number }[];
+    ansichten: { name: string; anzahl: number }[];
+    letzte: AnalyseSitzungKurz[];
+  };
+}
 import { setzeKalenderFrei, setzeUmfang } from './umfang';
 
 export class ApiError extends Error {
@@ -48,6 +93,8 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
       // beitreten, verlassen, abmelden, abstimmen.
       ...(init.body ? { 'content-type': 'application/json' } : {}),
       ...(token ? { authorization: `Bearer ${token}` } : {}),
+      // Probetag des Kalenders, nur gegen Staging (startseite/kalender-probe.ts).
+      ...probeKopf(),
       ...init.headers,
     },
   });
@@ -147,6 +194,13 @@ export interface Suchstand {
    * der Zeit davor schickt es nicht, und `suchende` zaehlt dann weiter allein.
    */
   wartende: { id: string; name: string; bildUrl: string | null }[];
+  /**
+   * Der Regelsatz des Fensters, in dem man steht (seit dem 08.12.2026) — bei
+   * einem fremden Fenster dessen, nicht der eigene. Beim Kartrennen steht darin
+   * schon die echte Strecke, auch bei „Zufall“ (server/src/suche/vorentscheid.ts),
+   * und die Geräte laden sie vor. Fehlt bei älterem Server und im Tischbau.
+   */
+  config?: unknown;
 }
 
 export interface ActiveTable {
@@ -157,6 +211,8 @@ export interface ActiveTable {
   visibility: string;
   maxRounds: number;
   seats: number;
+  /** Zaehlt fuer die Rangliste; nur dann droht beim Verlassen −10. Fehlt bei aelteren Servern. */
+  gewertet?: boolean;
 }
 
 /**
@@ -242,6 +298,8 @@ export interface Me {
      * noch nicht kennt — dann gilt 0.
      */
     weg?: number;
+    /** Bereitliegende Kisten (fertige im Regal, Tageskiste, Stufenkisten); nur mit Umfang `kisten`. */
+    kisten?: number;
   };
   /**
    * Die Lernserie „Doppelkopf lernen" (Server, lernpfad.ts) — fuer die Flamme
@@ -404,6 +462,102 @@ export interface Fund {
   stand: number;
 }
 
+// --- Kisten (Kisten-Rework, Umfang `kisten`) ---------------------------------
+// Spiegel von server/src/kisten.ts und kisten-dienst.ts. Der Client würfelt und
+// rechnet nichts davon nach: Chancen, Preise, Restzeiten und Teile-Stände kommen
+// fertig vom Server, hier wird nur gezeichnet.
+
+export type KistenArt = 'holz' | 'silber' | 'gold' | 'tag' | 'diamant';
+export type TeilStufe = 'selten' | 'episch' | 'legendaer';
+export type BoostArt =
+  | 'xp'
+  | 'muenzen'
+  | 'manufaktur-schub'
+  | 'manufaktur-ertrag'
+  | 'siedler-eile'
+  | 'startschild'
+  | 'zweites-leben';
+
+export interface RegalKiste {
+  id: string;
+  art: KistenArt;
+  platz: number;
+  zustand: 'wartet' | 'schliesst' | 'fertig';
+  fertigAb: string | null;
+  /** Restzeit bis offen in ms, gemessen beim Abruf (bei `wartet` die volle Zeit). */
+  restMs: number;
+  /** Was Abkürzen jetzt kostet; 0, wenn schon fertig. */
+  abkuerzenPreis: number;
+}
+
+export interface KistenInhalt {
+  muenzen: number;
+  edelsteine: number;
+  teile: { ziel: string; art: 'skin' | 'emote'; anzahl: number }[];
+  joker: { stufe: TeilStufe; anzahl: number }[];
+  boosts: BoostArt[];
+  tischware: string | null;
+  skin: string | null;
+  uebrigeTeile: number;
+}
+
+export interface KistenFund {
+  kisteId: string;
+  art: KistenArt;
+  quelle: string;
+  inhalt: KistenInhalt;
+  /** Feste Edelsteine obendrauf (Stufenkisten). */
+  extraEdelsteine: number;
+  /** Stücke, die durch diese Kiste vollständig wurden. */
+  fertig: string[];
+  stand: { coins: number; gems: number; broJetons: number };
+}
+
+export interface SammelStueck {
+  id: string;
+  art: 'skin' | 'emote';
+  stufe: TeilStufe;
+  hat: number;
+  benoetigt: number;
+  besitzt: boolean;
+  auffuellenPreis: number;
+}
+
+export interface KistenChancen {
+  art: KistenArt;
+  muenzen: [number, number];
+  teile: { anzahl: number; chance: number; mindestEpisch: number };
+  stufen: Record<TeilStufe, number>;
+  joker: number;
+  boost: number;
+  emote: number;
+  tischware: number;
+  edelsteine: { chance: number; von: number; bis: number } | null;
+  skin: number;
+  aufschliessenMs: number;
+  preisEdelsteine: number | null;
+}
+
+export interface AktiverBoost {
+  art: BoostArt;
+  /** Ende in ISO-Zeit; null bei Boosts, die bis zum Verbrauch gelten (Startschild, Zweites Leben). */
+  bis: string | null;
+}
+
+export interface KistenUebersicht {
+  regal: (RegalKiste | null)[];
+  tag: { geholt: boolean; erfuellt: number; noetig: number };
+  stufen: { stufe: number; art: KistenArt; edelsteine: number; offen: boolean; geholt: boolean; fehltStufen: number }[];
+  sammlung: SammelStueck[];
+  joker: Record<TeilStufe, number>;
+  /** Boost-Fach: Vorrat je Art. */
+  boosts: Partial<Record<BoostArt, number>>;
+  /** Aktive Boosts; fehlt bei einem Server ohne Boost-Teil. */
+  aktiv?: AktiverBoost[];
+  kauf: { art: KistenArt; preis: number }[];
+  chancen: KistenChancen[];
+}
+
 export interface Aufgabe {
   id: string;
   nameKey: string;
@@ -463,6 +617,11 @@ export interface WegFund {
   gegenstandNeu: boolean;
   /** Münzstand danach. */
   stand: number;
+  /**
+   * Mit Umfang `kisten`: die geöffnete Kiste dieser Stufe (Weg-Truhen bekommen
+   * den neuen Inhalt). Dann gilt sie statt `coins`; fehlt ohne Umfang.
+   */
+  kiste?: Omit<KistenFund, 'stand'> | null;
 }
 
 export type Seltenheit = 'gewoehnlich' | 'selten' | 'episch' | 'legendaer';
@@ -517,7 +676,7 @@ export interface Kauftruhe {
  * `wert` ist die Kennung ohne Praefix — so heisst sie in den Themen-
  * Einstellungen. `id` traegt das Praefix und ist die Kennung fuer den Kauf.
  */
-export type WareArt = 'szene' | 'blatt' | 'ruecken' | 'emote' | 'lobbyemote' | 'wappen' | 'klang' | 'musik' | 'inhaltspaket';
+export type WareArt = 'szene' | 'blatt' | 'ruecken' | 'emote' | 'lobbyemote' | 'wappen' | 'klang' | 'musik' | 'inhaltspaket' | 'kartteil';
 
 export interface RegalWare {
   id: string;
@@ -883,10 +1042,36 @@ export const api = {
   /** Besuch, geoeffnetes Spiel, Kalendertuer — ohne Kennung (statistik-ereignis.ts). */
   statistikEreignis: (
     ereignis:
-      | { art: 'besuch'; plattform: 'web' | 'ios' | 'android' }
+      | { art: 'besuch'; plattform: 'web' | 'ios' | 'android'; quelle?: Quelle }
       | { art: 'spiel'; spiel: string }
-      | { art: 'kalender'; tag: number },
+      | { art: 'kalender'; tag: number }
+      | { art: 'schritt'; schritt: TrichterSchritt }
+      | { art: 'weg'; spiel: string; klicks: number; sekunden: number }
+      | { art: 'installation'; plattform: 'ios' | 'android' },
   ) => post<{ ok: true }>('/statistik/ereignis', ereignis),
+  /** Stufe 2, nur nach „Zulassen“ (analyse.ts). `keepalive` beim Schliessen der Seite. */
+  analyseSenden: (
+    sendung: {
+      geraet: string;
+      sitzung: string;
+      plattform: 'web' | 'ios' | 'android';
+      quelle?: Quelle;
+      ereignisse: { t: number; art: string; name: string; wert?: string }[];
+    },
+    keepalive = false,
+  ) =>
+    request<{ ok: true }>('/analyse/ereignisse', {
+      method: 'POST',
+      body: JSON.stringify(sendung),
+      keepalive,
+    }),
+  analyseWiderruf: (geraet: string) => post<{ ok: true }>('/analyse/widerruf', { geraet }),
+  /** Nur fuer die Aufsicht (Staff): Trichter und Wege (screens/AnalyseUebersicht.tsx). */
+  analyseUebersicht: (tage: number) => request<AnalyseUebersichtAntwort>(`/analyse/uebersicht?tage=${tage}`),
+  analyseSitzung: (sitzung: string) =>
+    request<{ ereignisse: { zeit: string; art: string; name: string; wert: string | null }[] }>(
+      `/analyse/sitzung/${encodeURIComponent(sitzung)}`,
+    ),
   /** Muenz-Code einloesen — nur auf der Webseite (server/src/muenzcodes.ts). */
   codeEinloesen: (code: string) =>
     post<{ ok: true; muenzen: number; stand: number; items?: string[]; admin?: boolean }>('/me/code', { code }),
@@ -910,7 +1095,8 @@ export const api = {
     }),
 
   /** Ob "Mit Google anmelden" auf dieser Ausgabe eingerichtet ist. */
-  googleConfig: () => request<{ clientId: string | null }>('/auth/google/config'),
+  googleConfig: () =>
+    request<{ clientId: string | null; iosClientId?: string | null }>('/auth/google/config'),
   /** Ob "Mit Apple anmelden" eingerichtet ist — samt der bei Apple eingetragenen Return-URL. */
   appleConfig: () =>
     request<{ clientId: string | null; redirectUri: string | null }>('/auth/apple/config'),
@@ -920,6 +1106,10 @@ export const api = {
    * oeffnet so kein zweites Mal etwas.
    */
   anbieterNonce: () => post<{ nonce: string }>('/auth/nonce'),
+  /** PC-Client: im Browser die Anmeldung freigeben (server/src/http/pc-anmeldung-routen.ts). */
+  pcFreigeben: (c: string) => post<{ code: string }>('/auth/pc/freigeben', { c }),
+  /** PC-Client: Code aus dem Link plus Geheimnis der Hülle gegen das Sitzungscookie. */
+  pcEinloesen: (code: string, v: string) => post<{ ok: true }>('/auth/pc/einloesen', { code, v }),
   /**
    * Anmeldung mit dem ID-Token aus dem Google-Knopf. Cookie wie beim Login.
    * Entstuende ein NEUES Konto, kommt statt der Sitzung ein Schein zurueck:
@@ -1084,6 +1274,37 @@ export const api = {
    */
   openChest: (chestId: string) => post<Fund>(`/chests/${chestId}/open`),
 
+  // --- Kisten (Umfang `kisten`) ---------------------------------------------
+
+  /** Regal, Tages- und Stufenkisten, Sammlung, Joker, Boosts, Kauf-Kisten und Chancen in einem Aufruf. */
+  kisten: () => request<KistenUebersicht>('/kisten'),
+  kisteAufschliessen: (kisteId: string) =>
+    post<{ regal: (RegalKiste | null)[] }>(`/kisten/${kisteId}/aufschliessen`),
+  kisteOeffnen: (kisteId: string) => post<KistenFund>(`/kisten/${kisteId}/oeffnen`),
+  kisteAbkuerzen: (kisteId: string) => post<KistenFund>(`/kisten/${kisteId}/abkuerzen`),
+  tagesKisteOeffnen: () => post<KistenFund>('/kisten/tag/oeffnen'),
+  stufenKisteOeffnen: (stufe: number) => post<KistenFund>(`/kisten/stufe/${stufe}/oeffnen`),
+  /**
+   * Kauf-Kiste gegen Edelsteine. `anfrage` je Kauf EINMAL würfeln und bei einer
+   * Wiederholung mitschicken: Der Server bucht sie dann nicht ein zweites Mal ab.
+   */
+  kisteKaufen: (art: KistenArt, anfrage: string) => post<KistenFund>(`/kisten/kauf/${art}`, { anfrage }),
+  jokerEinsetzen: (ziel: string, anzahl: number) =>
+    post<{ fertig: boolean; hat: number; benoetigt: number }>('/kisten/joker', { ziel, anzahl }),
+  teileAuffuellen: (ziel: string) =>
+    post<{ bezahlt: number; stand: { coins: number; gems: number; broJetons: number } }>('/kisten/auffuellen', { ziel }),
+  /**
+   * Boost-Karte einsetzen. `vorrat` ist der Rest dieser Karte; `ertrag` kommt
+   * nur beim Manufaktur-Ertrag, der sofort wirkt und nie in `aktiv` steht.
+   */
+  boostEinsetzen: (art: BoostArt) =>
+    post<{
+      art: BoostArt;
+      vorrat: number;
+      aktiv: AktiverBoost[];
+      ertrag?: { taler: number; produziert: number; muenzen: number };
+    }>(`/kisten/boost/${art}/einsetzen`),
+
   // --- Tagesaufgaben --------------------------------------------------------
 
   quests: () => request<Aufgaben>('/quests'),
@@ -1117,13 +1338,15 @@ export const api = {
    * Lauf beendet — der eine Aufruf am Lebensende des Laufs: Münzen (mit
    * Kappen), Tagesaufgaben, Tagesbestwert und Platz in der Tagesliste.
    */
-  runnerLauf: (lauf: { muenzen: number; punkte: number; meter: number }) =>
+  runnerLauf: (lauf: { muenzen: number; punkte: number; meter: number; boost?: 'startschild' }) =>
     post<{
       gutgeschrieben: number;
       stand: number;
       restHeute: number;
       limitTag: number;
       rangHeute: number;
+      /** Der Boost, den der Server diesem Lauf gutgeschrieben hat (Zeichen in der Liste). */
+      boost?: string | null;
     }>('/runner/lauf', lauf),
   /** Die heutige Tagesliste: beste zehn plus eigener Platz. */
   runnerRangliste: () =>
@@ -1135,6 +1358,8 @@ export const api = {
         meter: number;
         muenzen: number;
         du: boolean;
+        /** Mit einem Boost erspielt (Kisten-Rework: Zeichen in der Bestenliste). */
+        boost?: string | null;
       }[];
       rang: number;
       punkte: number;
@@ -1210,6 +1435,8 @@ export const api = {
   kalender: () => request<KalenderSicht>('/kalender'),
   /** Die Belohnung eines Tuerchens abholen — nach dem ersten Sieg im Spiel. */
   kalenderBelohnung: (spiel: string) => post<KalenderSicht>(`/kalender/belohnung/${encodeURIComponent(spiel)}`),
+  /** Sieg in Bro Ice Clash vorlegen (Raumcode und Sitzschluessel der Arena) — der Server fragt die Arena selbst. */
+  kalenderArenaSieg: (code: string, token: string) => post<{ gemerkt: boolean }>('/kalender/arena-sieg', { code, token }),
   vote: (gameId: string) => post<{ ok: true }>(`/games/${gameId}/vote`),
   defaults: (gameId: string) => request<GameDefaults>(`/games/${gameId}/defaults`),
   /**
@@ -1339,8 +1566,8 @@ export const api = {
   /** Flying Bro: Fortschritt, Vorrat, Tagesgrenzen (flyingbro/sicht.ts). */
   flyingbro: () => request<FlyingbroAnsicht>('/flyingbro'),
   /** Level beginnen — der Server merkt sich die Zeit; zu schnelle Meldungen lehnt er ab. */
-  flyingbroStart: (levelId: string, hilfsmittel: string[]) =>
-    post<FlyingbroStartAntwort>('/flyingbro/start', { levelId, hilfsmittel }),
+  flyingbroStart: (levelId: string, hilfsmittel: string[], boost?: 'zweites-leben') =>
+    post<FlyingbroStartAntwort>('/flyingbro/start', { levelId, hilfsmittel, ...(boost ? { boost } : {}) }),
   /** Versuch melden: Sterne, Meilen und Münzen rechnet der Server. */
   flyingbroErgebnis: (m: FlyingbroMeldung) => post<FlyingbroErgebnisAntwort>('/flyingbro/ergebnis', m),
   /** Shop im Spiel: nur mit Flugmeilen, nie mit Hub-Münzen (Spezifikation, „Shop im Spiel"). */
@@ -1355,6 +1582,14 @@ export const api = {
     request<{ ok: boolean }>(`/brosiedler/platz/${platz}`, { method: 'POST', body: JSON.stringify({ kopf, daten }), keepalive }),
   brosiedlerLoeschen: (platz: number, gespeichert: number) =>
     post<{ ok: boolean }>(`/brosiedler/platz/${platz}/loeschen`, { gespeichert }),
+  /** Kartrennen allein: Sterne und Krone je Pokal am Konto (minispiele/kart/pokal.ts). */
+  kartPokale: () => request<{ pokale: Record<string, { sterne: number; krone: boolean }> }>('/kart/pokale'),
+  /** Meldet den Stand des Geräts; der Server führt nur nach oben zusammen und schickt das Ergebnis zurück. */
+  kartPokaleMelden: (pokale: Record<string, { sterne: number; krone: boolean }>) =>
+    post<{ pokale: Record<string, { sterne: number; krone: boolean }> }>('/kart/pokale', { pokale }),
+  /** Tarnname fürs ganze Konto, nur für Admins (Server: tarnname.ts). Alle anderen bekommen 403. `name` trägt das Konto gerade. */
+  tarnname: () => request<{ an: boolean; eigene: string[]; name: string }>('/me/tarnname'),
+  tarnnameSetzen: (stand: { an: boolean; eigene: string[] }) => put<{ an: boolean; eigene: string[]; name: string }>('/me/tarnname', stand),
   /** Kartenmanufaktur: bis jetzt nachrechnen und zeigen (manufaktur/sicht.ts). */
   manufaktur: () => request<ManufakturAntwort>('/manufaktur'),
   /** Ausbauen, Meister, Schicht, Presse freischalten, Umziehen. */
@@ -1394,6 +1629,8 @@ export const api = {
 
   ranking: (gameId: string) => request<RankingEntry[]>(`/rankings/${gameId}`),
   overallRanking: () => request<RankingEntry[]>('/rankings'),
+  /** BroweGGames-Cup: Rangliste, Boost-Plan, eigener Stand (server: src/cup-dienst.ts). */
+  cup: () => request<CupStand>('/cup'),
   /** Top 20 fuer einen Inhalt (bei Golf: eine Bahn) plus der eigene Platz. */
   bestenliste: (gameId: string, inhaltId: string) =>
     request<Bestenliste>(
@@ -1737,8 +1974,17 @@ export interface GruppenSicht {
   /** `teilnehmer`: wer dort wirklich sitzt — nur die gehen hin. */
   readonly tisch: { id: string; gameId: string; nr: number; teilnehmer: readonly string[] } | null;
   /** Läuft eine gemeinsame Mitspielersuche: Restzeit und wie viele (mit Fremden) im Fenster. */
-  readonly suche: { gameId: string; restMs: number; suchende: number } | null;
+  /** `config`: Regelsatz des Suchfensters (seit dem 08.12.2026) — das Kartrennen liest daraus die Strecke zum Vorladen. */
+  readonly suche: { gameId: string; restMs: number; suchende: number; config?: unknown } | null;
+  /** Spiel mit eigener Seite als Gruppenwahl (Göttingen Raid) und der Start dorthin — neue `nr` = alle gehen hin (12.12.2026). */
+  readonly ziel?: 'raid';
+  /** Teamgröße des Raids, im Modus-Blatt gewählt (20.12.2026); fehlt bei einem älteren Server. */
+  readonly teamgroesse?: RaidTeamgroesse;
+  readonly ausflug?: { ziel: 'raid'; nr: number; teamgroesse?: RaidTeamgroesse };
 }
+
+/** Solo, Duo, Trio, Squad — dieselben Kennungen wie `?modus=` des Raids. */
+export type RaidTeamgroesse = 'solo' | 'duo' | 'trio' | 'squad';
 
 export interface GruppenAbruf {
   readonly gruppe: GruppenSicht | null;
@@ -1778,6 +2024,9 @@ export const gruppeApi = {
   emote: (emote: GruppenEmote) => post<GruppenSicht>('/gruppe/emote', { emote }),
   modus: (spiel: string, art: string | null, config?: unknown, auffuellen?: 'bots' | 'online' | 'keine', sitze?: number, runden?: number) =>
     put<GruppenSicht>('/gruppe/modus', { spiel, art, auffuellen, ...(config !== undefined ? { config } : {}), ...(sitze ? { sitze } : {}), ...(runden ? { runden } : {}) }),
+  /** Göttingen Raid als Gruppenwahl; `los` schickt alle Mitglieder mit der Gruppenkennung auf /raid/. */
+  ziel: (ziel: 'raid' | null, los = false, teamgroesse?: RaidTeamgroesse) =>
+    put<GruppenSicht>('/gruppe/ziel', { ziel, los, ...(teamgroesse ? { teamgroesse } : {}) }),
   /** Mit Modus: Wahl und Start in EINEM Aufruf, kein Wettlauf mit einem früheren Modus-Update. */
   start: (spiel?: string, art?: string | null, config?: unknown, auffuellen: 'bots' | 'online' | 'keine' = 'bots', countdown = false, sitze?: number, runden?: number) =>
     post<GruppenSicht>('/gruppe/start', { ...(spiel ? { spiel, art: art ?? null } : {}), ...(config !== undefined ? { config } : {}), auffuellen, countdown, ...(sitze && spiel ? { sitze } : {}), ...(runden && spiel ? { runden } : {}) }),

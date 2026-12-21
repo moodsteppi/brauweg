@@ -175,7 +175,10 @@ function ende(tableId: string, seats: { index: number; accountId: string | null 
   };
 }
 
-test('ein Tisch mit Gast traegt fuer niemanden ein — ohne Gast fuer jedes Konto', async (t) => {
+// Die alte Regel (ohne Umfang `kisten`). Seit dem Kisten-Rework zaehlen Gaeste
+// wieder (Robin, 07.12.2026); die alte Regel bleibt fuer die Ausgabe ohne
+// `kisten` und als Rueckweg, falls Gaeste ausgenutzt werden.
+test('alte Regel: ein Tisch mit Gast traegt fuer niemanden ein — ohne Gast fuer jedes Konto', async (t) => {
   const c = await ctx();
   t.after(() => c.close());
   const { accountId: wirt } = await createVerifiedAccount(c, 'Wirt');
@@ -185,7 +188,32 @@ test('ein Tisch mit Gast traegt fuer niemanden ein — ohne Gast fuer jedes Kont
   const mitGast = await createTable(c.db, { accountId: wirt, gameId: 'partykiste', seats: 4, rounds: 3 });
   await joinTable(c.db, mitGast.id, stamm);
   await joinTable(c.db, mitGast.id, gast.accountId);
-  const n1 = await verbucheBestleistungen(
+  const n1 = await verbucheBestleistungen(c.db, {
+    ...ende(mitGast.id, [
+      { index: 0, accountId: wirt },
+      { index: 1, accountId: stamm },
+      { index: 2, accountId: gast.accountId },
+    ]),
+    kistenRegel: false,
+  });
+  assert.equal(n1, 0, 'ein Gast am Tisch: nichts, auch nicht fuer die echten Konten');
+  assert.equal((await c.db.select().from(s.bestleistung)).length, 0);
+
+  const ohneGast = await createTable(c.db, { accountId: wirt, gameId: 'partykiste', seats: 4, rounds: 3 });
+  await joinTable(c.db, ohneGast.id, stamm);
+  const n2 = await verbucheBestleistungen(c.db, {
+    ...ende(ohneGast.id, [
+      { index: 0, accountId: wirt },
+      { index: 1, accountId: stamm },
+      { index: 2, accountId: null },
+    ]),
+    kistenRegel: false,
+  });
+  assert.equal(n2, 2, 'zwei Konten, der Botsitz bekommt nichts');
+
+  // Neue Regel: derselbe Tisch mit Gast traegt ein, auch fuer den Gast.
+  // Wirt und Stammgast stehen schon mit demselben Wert drin; neu ist nur er.
+  const n3 = await verbucheBestleistungen(
     c.db,
     ende(mitGast.id, [
       { index: 0, accountId: wirt },
@@ -193,20 +221,9 @@ test('ein Tisch mit Gast traegt fuer niemanden ein — ohne Gast fuer jedes Kont
       { index: 2, accountId: gast.accountId },
     ]),
   );
-  assert.equal(n1, 0, 'ein Gast am Tisch: nichts, auch nicht fuer die echten Konten');
-  assert.equal((await c.db.select().from(s.bestleistung)).length, 0);
-
-  const ohneGast = await createTable(c.db, { accountId: wirt, gameId: 'partykiste', seats: 4, rounds: 3 });
-  await joinTable(c.db, ohneGast.id, stamm);
-  const n2 = await verbucheBestleistungen(
-    c.db,
-    ende(ohneGast.id, [
-      { index: 0, accountId: wirt },
-      { index: 1, accountId: stamm },
-      { index: 2, accountId: null },
-    ]),
-  );
-  assert.equal(n2, 2, 'zwei Konten, der Botsitz bekommt nichts');
+  assert.equal(n3, 1, 'neue Regel: Gaeste zaehlen');
+  const zeilen = await c.db.select().from(s.bestleistung);
+  assert.ok(zeilen.some((z) => z.accountId === gast.accountId), 'der Gast steht in der Liste');
 });
 
 test('ein Trainingstisch traegt nichts ein', async (t) => {

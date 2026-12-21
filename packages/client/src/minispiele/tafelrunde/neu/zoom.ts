@@ -16,6 +16,7 @@
  */
 
 import { useCallback, useRef, useState } from 'react';
+import { pcZoom } from '../../../pc-gross';
 
 export const ZOOM_MIN = 1;
 export const ZOOM_MAX = 2.2;
@@ -120,13 +121,14 @@ export function useZoom(): Zoom {
         const z = zange.current;
         setze({
           skala: z.stand.skala * (am.abstand / z.abstand),
-          x: z.stand.x + (am.mitte.x - z.mitte.x),
-          y: z.stand.y + (am.mitte.y - z.mitte.y),
+          // Zeiger in Bildschirmpixeln, Verschiebung im (am PC gezoomten) Baum.
+          x: z.stand.x + (am.mitte.x - z.mitte.x) / pcZoom(),
+          y: z.stand.y + (am.mitte.y - z.mitte.y) / pcZoom(),
         });
         return;
       }
       if (finger.current.size === 1 && stand.skala > 1) {
-        setze({ ...stand, x: stand.x + (jetzt.x - vorher.x), y: stand.y + (jetzt.y - vorher.y) });
+        setze({ ...stand, x: stand.x + (jetzt.x - vorher.x) / pcZoom(), y: stand.y + (jetzt.y - vorher.y) / pcZoom() });
       }
     },
     onPointerUp: (e) => {

@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { KistenOeffnung } from '../kisten/KistenOeffnung';
 import { ApiError, api, type Getragen, type Weg, type WegFund, type WegStufe } from '../api';
 import { t, zahl } from '../i18n';
 import { tf } from '../i18n/einsetzen';
@@ -51,7 +52,7 @@ export function TrophaeenwegNeu({ trophies, getragen, onClose, onGuthaben }: {
     setLaeuft(stufe.schwelle);
     setFehler(null);
     void api.wegHolen(stufe.schwelle).then(ergebnis => {
-      if (ergebnis.grad) setFund(ergebnis);
+      if (ergebnis.grad || ergebnis.kiste) setFund(ergebnis);
       laden();
       onGuthaben();
     }).catch((err: unknown) => setFehler(err instanceof ApiError ? t(err.messageKey) : t('trophaeenweg.fehler.holen')))
@@ -165,6 +166,11 @@ export function TrophaeenwegNeu({ trophies, getragen, onClose, onGuthaben }: {
       </div>
     </div>
     <div className="reise-navigation"><span>{t('trophaeenweg.scrollen')}<small>{tf('trophaeenweg.sicher', { n: zahl(sicherAb(stand)) })}</small></span><button onClick={() => zuMir()}>{t('trophaeenweg.zuMir')}</button></div>
-    {fund?.grad && <FundBlatt fund={{ grad: fund.grad, coins: fund.coins }} onClose={() => setFund(null)} />}
+    {fund?.kiste ? (
+      // Kisten-Rework: Die Weg-Truhe ist eine Kiste mit Teilen, Jokern und Boosts.
+      <KistenOeffnung fund={{ ...fund.kiste, stand: { coins: fund.stand, gems: 0, broJetons: 0 } }} onFertig={() => setFund(null)} />
+    ) : (
+      fund?.grad && <FundBlatt fund={{ grad: fund.grad, coins: fund.coins }} onClose={() => setFund(null)} />
+    )}
   </div>;
 }

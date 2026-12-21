@@ -70,14 +70,34 @@ export function starte(stand: ManufakturStand, ziel: { art: 'presse'; index: num
   v.verkauft = false;
 }
 
+/**
+ * Zusatzwirkungen beim Vorspulen, die nur der Server kennt (Boost-Karten,
+ * Kisten-Rework). Der Client ruft `vorspulen` ohne sie auf und rechnet damit
+ * wie bisher; massgeblich ist ohnehin die Antwort des Servers.
+ */
+export interface VorspulenOptionen {
+  /** Produktion schneller: Zeitfenster [von, bis) in Stand-Zeit (ms) und Faktor (Schub: 1.5). */
+  schub?: { von: number; bis: number; faktor: number };
+  /**
+   * Eine volle Stunde Produktion auf einmal (Boost „Manufaktur-Ertrag"):
+   * ohne die Offline-Kappe und ohne Baustellen fertigzustellen — die sollen
+   * nicht durch einen Produktionsstoss ueberspringen.
+   */
+  voll?: boolean;
+}
+
 /** Ein Takt. Veraendert `stand` an Ort und Stelle. */
-function takt(stand: ManufakturStand): void {
+function takt(stand: ManufakturStand, opt?: VorspulenOptionen): void {
   const t = stand.zeit;
+  // Der Schub gilt fuer die ganze Kette (Pressen, Paternoster, Versand): Wer
+  // nur die Pressen beschleunigte, staute die Ware am Paternoster.
+  const schub = opt?.schub && t >= opt.schub.von && t < opt.schub.bis ? opt.schub.faktor : 1;
+  const TAKT = TAKT_MS * schub;
 
   stand.pressen.forEach((p, index) => {
     if (!p.laeuft && p.meister) starte(stand, { art: 'presse', index });
     if (!p.laeuft) return;
-    p.fortschritt += (TAKT_MS * tempoFaktor('presse', p, t)) / presseZyklus(p.stufe);
+    p.fortschritt += (TAKT * tempoFaktor('presse', p, t)) / presseZyklus(p.stufe);
     if (p.fortschritt >= 1) {
       p.kiste += presseErtrag(index, p.stufe, stand.manufaktur, presseBonus(stand));
       p.laeuft = false;
@@ -88,7 +108,7 @@ function takt(stand: ManufakturStand): void {
   const f = stand.paternoster;
   if (!f.laeuft && f.meister && kistenVoll(stand)) starte(stand, { art: 'paternoster' });
   if (f.laeuft) {
-    f.fortschritt += (TAKT_MS * tempoFaktor('paternoster', f, t)) / paternosterFahrt(f.etagen, f.stufe);
+    f.fortschritt += (TAKT * tempoFaktor('paternoster', f, t)) / paternosterFahrt(f.etagen, f.stufe);
     const kapazitaet = paternosterKapazitaet(f.stufe, stand.manufaktur, ortFaktor(stand)) * ladungFaktor('paternoster', f, t);
     while (f.geholt < f.etagen && f.fortschritt >= paternosterHalt(f.geholt + 1, f.etagen).ab) {
       const presse = stand.pressen[f.geholt];
@@ -110,7 +130,7 @@ function takt(stand: ManufakturStand): void {
   const v = stand.versand;
   if (!v.laeuft && v.meister && stand.packtisch > 0) starte(stand, { art: 'versand' });
   if (v.laeuft) {
-    v.fortschritt += (TAKT_MS * tempoFaktor('versand', v, t)) / versandZyklus(v.stufe);
+    v.fortschritt += (TAKT * tempoFaktor('versand', v, t)) / versandZyklus(v.stufe);
     if (!v.verkauft && v.fortschritt >= VERSAND_VERKAUF) {
       stand.taler += v.ladung;
       stand.verdient += v.ladung;
@@ -145,21 +165,21 @@ function ruhig(stand: ManufakturStand): boolean {
  * Ohne Meister schlafen die Pinguine nach ihrem Zyklus ein — deshalb zaehlt
  * offline ganz von selbst nur, was die Meister schaffen.
  */
-export function vorspulen(alt: ManufakturStand, bis: number): ManufakturStand {
+export function vorspulen(alt: ManufakturStand, bis: number, opt?: VorspulenOptionen): ManufakturStand {
   const takte = Math.floor((bis - alt.zeit) / TAKT_MS);
   if (takte <= 0) return alt;
   const stand = kopiere(alt);
   const ende = alt.zeit + takte * TAKT_MS;
   const luecke = takte * TAKT_MS;
   const rechnen =
-    luecke > ABWESEND_AB_MS ? Math.floor((Math.min(luecke, offlineMs(alt)) * OFFLINE_TEMPO) / TAKT_MS) : takte;
+    luecke > ABWESEND_AB_MS && !opt?.voll ? Math.floor((Math.min(luecke, offlineMs(alt)) * OFFLINE_TEMPO) / TAKT_MS) : takte;
   for (let i = 0; i < rechnen; i += 1) {
     if (ruhig(stand)) break;
-    takt(stand);
+    takt(stand, opt);
   }
   stand.zeit = ende;
   // Baustellen haengen nur an der Uhr: Sie werden auch offline fertig.
-  raeumeAuf(stand);
+  if (!opt?.voll) raeumeAuf(stand);
   return stand;
 }
 

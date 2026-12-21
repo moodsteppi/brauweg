@@ -105,7 +105,7 @@ export default {
   'tisch.ende.platz': 'Platz {platz}',
   'tisch.ende.trophaeen': 'Trophäen',
   'tisch.ende.gewertet': 'Trophäen sind gutgeschrieben. Dein Stand steht im Profil.',
-  'tisch.ende.ungewertet': 'Keine Trophäen: An Tischen mit Bots wird nicht gewertet.',
+  'tisch.ende.ungewertet': 'Keine Trophäen: Diese Partie zählt nicht für die Rangliste.',
   'tisch.ende.zurLobby': 'Zurück zur Lobby',
 
   'tisch.zuruf': 'Zuruf',

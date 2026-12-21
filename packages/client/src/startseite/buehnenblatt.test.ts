@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 /**
- * Bühnenblatt und neue Fassungen hängen an der Probe-Weiche `?pinguin=neu`,
- * die beim Laden einmal gelesen wird — darum je Fall ein frisches Modul.
+ * Bühnenblatt (scharfe Figur auf der Bühne). Die drei Tripo-Bros (07.12.2026)
+ * haben es immer; die alten Figuren, die nur noch als Bots in anderen Spielen
+ * stehen, hängen weiter an der Probe-Weiche `?pinguin=neu`, die beim Laden
+ * einmal gelesen wird — darum je Fall ein frisches Modul.
  */
 async function ladeLobby(neu: boolean) {
   vi.resetModules();
@@ -15,25 +17,32 @@ afterEach(() => {
 });
 
 describe('Bühnenblatt (scharfe Figur auf der Bühne)', () => {
-  it('gibt es ohne Weiche nicht — dann bleibt alles beim alten Blatt', async () => {
-    const lobby = await ladeLobby(false);
-    expect(lobby.buehnenBlattVon('basis', 'stand')).toBeNull();
-    expect(lobby.buehnenBlattVon('eisvogel', 'winken')).toBeNull();
-    expect(lobby.blattVon('eisvogel')).toBe('/start/gruppe/figuren/eisvogel.webp');
+  it('die Bros haben es mit und ohne Weiche', async () => {
+    for (const neu of [false, true]) {
+      const lobby = await ladeLobby(neu);
+      expect(lobby.buehnenBlattVon('basis', 'stand')).toBe('/start/gruppe/buehne/bro/stand.webp');
+      expect(lobby.buehnenBlattVon('astronaut', 'tanzen')).toBe('/start/gruppe/buehne/astronaut/tanzen.webp');
+      expect(lobby.blattVon('basis')).toBe('/start/gruppe/figuren/bro.webp');
+      expect(lobby.portraitVon('lebkuchen')).toBe('/start/gruppe/portraits/lebkuchen.webp');
+    }
   });
 
-  it('gibt es mit Weiche für die neuen Fassungen', async () => {
+  it('alte Figuren bleiben an der Weiche', async () => {
+    expect((await ladeLobby(false)).buehnenBlattVon('eisvogel', 'winken')).toBeNull();
     const lobby = await ladeLobby(true);
-    expect(lobby.buehnenBlattVon('basis', 'stand')).toBe('/start/gruppe/buehne/basis-neu/stand.webp');
     expect(lobby.buehnenBlattVon('eisvogel', 'tanzen')).toBe('/start/gruppe/buehne/eisvogel-neu/tanzen.webp');
-    expect(lobby.blattVon('eisvogel')).toBe('/start/gruppe/figuren/eisvogel-neu.webp');
     expect(lobby.portraitVon('eisvogel')).toBe('/start/gruppe/portraits/eisvogel-neu.webp');
+  });
+
+  it('die Bros stehen in 3D, nicht als gemalte 2D-Pose', async () => {
+    const lobby = await ladeLobby(false);
+    for (const figur of lobby.FIGUREN) expect(lobby.pose2D(figur, 'tanzen')).toBeNull();
   });
 
   it('zeigt nie auf eine Datei, die es nicht gibt', async () => {
     const { existsSync } = await import('node:fs');
     const { join } = await import('node:path');
-    const lobby = await ladeLobby(true);
+    const lobby = await ladeLobby(false);
     const oeffentlich = join(__dirname, '..', '..', 'public');
     for (const figur of lobby.FIGUREN) {
       for (const pfad of [lobby.blattVon(figur), lobby.portraitVon(figur)]) expect(existsSync(join(oeffentlich, pfad)), pfad).toBe(true);
@@ -41,22 +50,11 @@ describe('Bühnenblatt (scharfe Figur auf der Bühne)', () => {
         const pfad = lobby.buehnenBlattVon(figur, name)!;
         expect(existsSync(join(oeffentlich, pfad)), pfad).toBe(true);
       }
-    }    for (const teil of lobby.TEILE) {
-      for (const pfad of [lobby.teilBlattVon(teil), lobby.teilBildVon(teil), ...lobby.RASTER.map((r) => lobby.teilBuehnenBlattVon(teil, r.name))]) {
-        expect(existsSync(join(oeffentlich, pfad)), pfad).toBe(true);
-      }
     }
   });
 
-  it('Teile (Kappe, Brille, Münze) gibt es nur beim neuen Grundpinguin', async () => {
-    expect((await ladeLobby(false)).hatTeile('basis')).toBe(false);
+  it('Teile (Kappe, Brille, Münze) passen auf keinen Bro mehr', async () => {
     const lobby = await ladeLobby(true);
-    expect(lobby.hatTeile('basis')).toBe(true);
-    expect(lobby.hatTeile('eisvogel')).toBe(false);
-    // Seit dem 05.12.2026 trägt Bro immer alle drei — Hüte und Brillen gibt es im Spind nicht mehr.
-    const { teileVon, teileAus } = await import('../spind/skin');
-    expect(teileVon({ hut: 'hut-zylinder', brille: 'brille-keine' })).toEqual(['kappe', 'brille', 'muenze']);
-    expect(teileVon({})).toEqual(['kappe', 'brille', 'muenze']);
-    expect(teileAus(undefined)).toEqual(['kappe', 'brille', 'muenze']);
+    for (const figur of lobby.FIGUREN) expect(lobby.hatTeile(figur)).toBe(false);
   });
 });

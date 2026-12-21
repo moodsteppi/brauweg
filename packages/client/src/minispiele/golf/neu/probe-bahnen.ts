@@ -20,6 +20,7 @@ import { NEUE_KARTEN } from '../karten/neu';
 import type { Karte } from '../karte';
 import { TESTBAHN_HOEHE } from '../testbahnen';
 import { BURGTOR } from './probe-bahn';
+import { WEIHNACHTSMARKT_1, WEIHNACHTSMARKT_2 } from './probe-weihnachtsmarkt';
 
 /** Die Testbahn der Physik mit dem, was die Bühne auf der Höhe zeigen muss. */
 export const PROBE_HOEHE: Karte = {
@@ -94,6 +95,10 @@ export const PROBEBAHNEN: Readonly<Record<string, Probebahn>> = {
   burgtor: { karte: BURGTOR, blick: [6, 11.5] },
   hoehe: { karte: PROBE_HOEHE },
   zonen: { karte: PROBE_ZONEN },
+  // Rohbau des Weihnachtsmarkts (15.12.2026): erst hier, bis der Kurs sechs Bahnen hat.
+  weihnachtsmarkt: { karte: WEIHNACHTSMARKT_1 },
+  // Bahn 2, Wunsch aus Tag 1 der Serie (15.12.2026): Lichterketten und Adventskränze.
+  weihnachtsmarkt2: { karte: WEIHNACHTSMARKT_2 },
 };
 
 /**

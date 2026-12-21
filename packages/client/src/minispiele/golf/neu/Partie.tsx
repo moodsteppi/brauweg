@@ -50,6 +50,7 @@ import { Scorekarte } from './Scorekarte';
 import { Tischquelle } from './tischquelle';
 import { Zielflaeche, useUebersichtHalten } from './Zielflaeche';
 import { naechsterZuschauSitz, zuschaubare, zuschauSitz } from './zustandslese';
+import { imUmfang } from '../../../umfang';
 
 /*
  * `memo`, weil diese Datei oft zeichnet: beim Zielen mit jedem Prozent Kraft
@@ -360,7 +361,7 @@ export function Partie({
           {/* Ein Tisch aus der Suche hat keinen Wartesaal: Dass mit einem Gast
               nichts für die Rangliste zählt, steht deshalb auch hier — am
               ersten Loch, bis man zum ersten Mal zielt. */}
-          {gastAmTisch && anzeige.loch === 0 && !beruehrt && !anzeige.pause && (
+          {gastAmTisch && !imUmfang('kisten') && anzeige.loch === 0 && !beruehrt && !anzeige.pause && (
             <p className={stil.netzhinweis} data-gast-hinweis="">
               {t('tisch.gast')}
             </p>

@@ -146,6 +146,11 @@ const APP_NAMEN: Record<string, string> = {
   'game.filler': 'Farbduell',
 };
 
+/** Ob es zu dem Schluessel in irgendeiner Sprache einen Text gibt. */
+export function hatText(key: string): boolean {
+  return nachschlagen(key) !== undefined;
+}
+
 /** Text zu einem Schluessel. Fehlt er in jeder Sprache, steht der Schluessel selbst da. */
 export function t(key: string): string {
   return (inApp ? APP_NAMEN[key] : undefined) ?? nachschlagen(key) ?? key;

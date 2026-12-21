@@ -32,7 +32,7 @@ import { BEDUERFNISSE, bilanz, wegfaktor, wirtschaftTakt } from './wirtschaft';
 import { zieleTakt } from './ziele';
 import { waldfaktor } from './wald';
 
-function einTakt(stand: Spielstand): void {
+function einTakt(stand: Spielstand, eileFuer?: number): void {
   stand.takt += 1;
   for (const s of stand.spieler) {
     if (!s.bot || stand.takt < s.bot.naechsteHandlung) continue;
@@ -40,15 +40,22 @@ function einTakt(stand: Spielstand): void {
     s.bot.naechsteHandlung = stand.takt + BOTWERTE[s.bot.staerke].takt;
   }
   wirtschaftTakt(stand, schiffsUnterhalt(stand));
-  schiffeTakt(stand);
+  schiffeTakt(stand, eileFuer);
   haendlerNachfuellen(stand);
   if (stand.takt % 10 === 0) zieleTakt(stand);
 }
 
-/** `n` Spielsekunden weiter. Ändert den Stand an Ort und Stelle und gibt ihn zurück. */
-export function takt(stand: Spielstand, n = 1): Spielstand {
+/**
+ * `n` Spielsekunden weiter. Ändert den Stand an Ort und Stelle und gibt ihn zurück.
+ *
+ * `eileFuer`: Spieler, dessen Werften doppelt so schnell bauen (Boost-Karte
+ * „Siedler-Eile" aus den Kisten). Ein Argument statt eines Felds im Stand,
+ * weil der Boost an der Wanduhr des Kontos hängt und nicht am Spiel — im
+ * Spielstand gespeichert, wirkte er nach dem Laden einfach weiter.
+ */
+export function takt(stand: Spielstand, n = 1, eileFuer?: number): Spielstand {
   const zahl = Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0;
-  for (let i = 0; i < zahl; i++) einTakt(stand);
+  for (let i = 0; i < zahl; i++) einTakt(stand, eileFuer);
   return stand;
 }
 

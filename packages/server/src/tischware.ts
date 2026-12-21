@@ -52,7 +52,13 @@ export type WareArt =
   | 'musik'
   // Spielinhalt statt Aussehen: ein Golf-Kurs, ein Partykiste-Themenpaket
   // (seit 22.09.2026, siehe inhaltspakete.ts).
-  | 'inhaltspaket';
+  | 'inhaltspaket'
+  // Kart-Baukasten (seit 09.12.2026): Karosserie, Reifen und Gleiter fürs
+  // Pinguin-Kartrennen. Nur im Shop, nie in Truhe oder Tagesmarkt — beide
+  // führen eine eigene Liste der Arten, die sie kennen (kisten-dienst.ts,
+  // tagesmarkt.ts), und neue Arten bleiben dort draußen, bis jemand sie
+  // ausdrücklich aufnimmt.
+  | 'kartteil';
 
 export interface Ware {
   /** Kennung MIT Praefix, so wie sie in `account_cosmetic` steht. */
@@ -135,6 +141,14 @@ const wappen = ware('wappen', 'wappen');
  * waere der Kauf keiner.
  */
 const klang = ware('klang', 'klang');
+/**
+ * Kart-Teile. Sie sind ausgewogen (`packages/client/src/minispiele/kart/baukasten.ts`:
+ * jede Werte-Summe 0) — gekauft wird ein Aussehen mit anderem Fahrgefühl,
+ * kein Vorsprung. Deshalb prüft der Server beim Rennen auch nicht, ob man ein
+ * gewähltes Teil besitzt: Wer schummelt, fährt ein anderes Kart, aber kein
+ * schnelleres. Die Kennung ohne Präfix ist die Teile-Kennung im Client.
+ */
+const kartteil = ware('kartteil', 'kartteil');
 const musik = ware('musik', 'musik');
 
 /**
@@ -247,6 +261,15 @@ export const WAREN: readonly Ware[] = [
   emote('nochmal', 100),
   emote('prusten', 150, 'selten'),
   emote('verlegen', 150, 'selten'),
+  // Kisten-Rework: Die Teile-Zahlen (5/10/20 je Seltenheit) stehen in
+  // kisten.ts; der Preis hier ist der Direktkauf und bestimmt, was das
+  // Auffuellen fehlender Teile kostet. 250/400 setzen die Treppe 80/100/150
+  // fort; von Robin abgenommen am 07.12.2026.
+  emote('jubel', 250, 'episch'),
+  emote('staunen', 250, 'episch'),
+  emote('cool', 250, 'episch'),
+  emote('krone', 400, 'legendaer'),
+  emote('feuer', 400, 'legendaer'),
 
   // --- Wappen -------------------------------------------------------------
   // Die acht der ersten Stunde bleiben frei, damit jeder Clan ein Zeichen
@@ -290,6 +313,15 @@ export const WAREN: readonly Ware[] = [
   musik('wiese', 300),
   musik('traeume', 350, 'selten'),
   musik('dorf', 400, 'selten'),
+
+  // --- Kart-Baukasten ---------------------------------------------------------
+  // Die drei Standardteile je Gruppe gehören allen und stehen nicht im Katalog
+  // (sie sind kein Besitz, sondern die Grundausstattung). Karosserien kosten
+  // mehr als Reifen und Gleiter: Sie sind das, was man im Rennen am meisten sieht.
+  kartteil('goldfisch', 900, 'selten'),
+  kartteil('schlitten', 900, 'selten'),
+  kartteil('goldfelge', 450),
+  kartteil('regenbogen', 450),
 
   // --- Zusatzpakete (Golf-Kurse, Partykiste-Themen) -------------------------
   // Nur die kostenpflichtigen: Was frei ist, steht gar nicht im Katalog und

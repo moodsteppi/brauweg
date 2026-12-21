@@ -225,10 +225,11 @@ function ankommen(stand: Spielstand, s: Schiff): void {
 // Werft
 // ---------------------------------------------------------------------------
 
-function werftTakt(stand: Spielstand): void {
+function werftTakt(stand: Spielstand, eileFuer?: number): void {
   for (const g of stand.gebaeude) {
     if (!g.bau || g.stillgelegt) continue;
-    g.bau.rest -= 1;
+    // Siedler-Eile: Bauzeit halbiert, nur für den Spieler mit der Karte.
+    g.bau.rest -= g.besitzer === eileFuer ? 2 : 1;
     if (g.bau.rest > 0) continue;
     const art = g.bau.art;
     g.bau = null;
@@ -623,8 +624,8 @@ function verbucheEroberungen(stand: Spielstand, treffer: Treffer): void {
   }
 }
 
-export function schiffeTakt(stand: Spielstand): void {
-  werftTakt(stand);
+export function schiffeTakt(stand: Spielstand, eileFuer?: number): void {
+  werftTakt(stand, eileFuer);
   const getroffen: Treffer = new Map();
   for (const s of stand.schiffe) {
     if (s.art === 'piratenschiff') continue;

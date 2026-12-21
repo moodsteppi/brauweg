@@ -1,6 +1,6 @@
 import type { Spielart, Suchstand } from '../api';
 import { AuswahlRaster } from '../hub';
-import { t } from '../i18n';
+import { hatText, t } from '../i18n';
 import { tf } from '../i18n/einsetzen';
 import { SpielRahmen } from '../screens/SpielEinstieg';
 import { bannerFuer } from '../screens/StartNeu';
@@ -17,6 +17,20 @@ export function spielartName(gameId: string, id: string): string {
 }
 export function spielartText(gameId: string, id: string): string {
   return t(`spielart.${gameId}.${id}.text`);
+}
+
+/**
+ * Nur die Spielarten, die dieser Client beschriften kann. Die Liste kommt vom
+ * Server, Namen und Bilder stecken im Client — und die App bündelt einen
+ * älteren Client, als der Server ausliefert. Am 07.12.2026 kamen Piratenbucht
+ * und Bergwerk so als roher Schlüssel mit Würfel statt Bild an. Eine neue
+ * Spielart zeigt sich deshalb erst, wenn auch der Client sie kennt. Kennt er
+ * gar keine (Wörterbuch kaputt), bleibt die Liste, wie sie ist: lieber
+ * Schlüssel als ein Spiel ohne Wahl.
+ */
+export function bekannteSpielarten<T extends { readonly id: string }>(gameId: string, liste: readonly T[]): readonly T[] {
+  const bekannt = liste.filter((a) => hatText(`spielart.${gameId}.${a.id}.name`));
+  return bekannt.length ? bekannt : liste;
 }
 
 /**

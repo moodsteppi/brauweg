@@ -27,6 +27,8 @@ import { type Scharteil, useModelle } from '../../golf/neu/stoffe';
 import { WAND } from '../physik';
 import { abtastungBei, imWasser, ortAufWeg, randVon, type Strecke } from '../strecke';
 import { gelaendeVon } from './Gelaende';
+import type { Rennen } from '../rennen';
+import { Laternenlicht } from './Abendlicht';
 import { Kachelschar } from './Kachelschar';
 import { HD_BURGHOF, hdWuensche, ohneHd } from './hd';
 import { QUALITAET } from './qualitaet';
@@ -148,10 +150,13 @@ interface Vorratsteil {
   anteil: number;
 }
 
+// Die Häuser im Dorf vor der Burg waren 4,6–6,4 hoch, die der Gasse 7,5–11: Im Rundgang (07.12.)
+// wirkten sie neben dem Kart wie Spielzeug (Robin: „kleiner als das Auto"). Jetzt ein, zwei
+// Geschosse unter der Gasse, mit entsprechend größerem Platzbedarf.
 const MITTE: readonly Vorratsteil[] = [
-  { modell: 'haus_klein', hoehe: [4.6, 5.8], ring: [12, 24], rad: 3.4, anteil: 4 },
-  { modell: 'baeckerei', hoehe: [5.4, 6.2], ring: [13, 26], rad: 3.4, anteil: 1 },
-  { modell: 'taverne', hoehe: [5.6, 6.4], ring: [13, 26], rad: 3.4, anteil: 1 },
+  { modell: 'haus_klein', hoehe: [7, 8.4], ring: [13, 26], rad: 4.8, anteil: 4 },
+  { modell: 'baeckerei', hoehe: [7.2, 8.2], ring: [14, 28], rad: 4.8, anteil: 1 },
+  { modell: 'taverne', hoehe: [7.4, 8.4], ring: [14, 28], rad: 4.8, anteil: 1 },
   { modell: 'eiche', hoehe: [6, 8.5], ring: [10, 28], rad: 3, rund: true, anteil: 4 },
   { modell: 'tanne', hoehe: [7, 10], ring: [10, 30], rad: 2.4, rund: true, anteil: 3 },
   { modell: 'karren', hoehe: [1.7, 2.1], ring: [6, 12], rad: 1.8, anteil: 2 },
@@ -202,7 +207,7 @@ function waldDichte(x: number, z: number): number {
   return Math.max(0, Math.min(0.85, (w + 0.15) * 1.1));
 }
 
-function dekoplan(strecke: Strecke, fuss: Partial<Record<KartModell, Fuss>>): Dekoplan {
+function dekoplan(strecke: Strecke, fuss: Partial<Record<KartModell, Fuss>>, abend = false): Dekoplan {
   const r = zufall(2026);
   const kart: Dekoplan['kart'] = {};
   const golf: Dekoplan['golf'] = {};
@@ -322,7 +327,8 @@ function dekoplan(strecke: Strecke, fuss: Partial<Record<KartModell, Fuss>>): De
     const o = ortAufWeg(strecke, s, seite * (wand + 1.3));
     if (!freiVonStrecke(strecke, o.x, o.z, wand + 0.8) || !frei(o.x, o.z, 0.6)) continue;
     merke(o.x, o.z, 0.6);
-    const t = { x: o.x, y: o.z, boden: q.y > 0.3 ? -0.2 : 0, mass: 3.1 + Math.max(0, q.y), dreh: gradAus(o.tx, o.tz) - seite * 90 };
+    // + seite·90: Der Arm liegt im Modell auf +x. Mit − zeigte er von der Fahrbahn weg (nachgemessen 07.12.).
+    const t = { x: o.x, y: o.z, boden: q.y > 0.3 ? -0.2 : 0, mass: 3.1 + Math.max(0, q.y), dreh: gradAus(o.tx, o.tz) + seite * 90 };
     if (da('laterne')) k('laterne', t);
     else g('laterne', t);
   }
@@ -560,6 +566,21 @@ function dekoplan(strecke: Strecke, fuss: Partial<Record<KartModell, Fuss>>): De
     if (da('bergfried')) k('bergfried', { x: wendel.x, y: wendel.z, boden: 0, mass: wendel.oben + 14, dreh: 15 });
     else g('turm', { x: wendel.x, y: wendel.z, boden: 0, mass: wendel.oben + 12, dreh: 15 });
   }
+  // Abend (Versuch `?abend`): Mit Laternen nur alle 22 auf Grasstücken blieben lange Stücke dunkel, und im Dorf
+  // stand keine einzige. Ganz zum Schluss gesetzt, damit der Tag-Plan davor unverändert bleibt.
+  if (abend && da('laterne')) {
+    for (let s = 12; s < L; s += 15) {
+      const q = abtastungBei(strecke, s);
+      // Auch nicht neben erhöhter Fahrbahn: Dort hinge das Glas unter dem Belag.
+      if (q.art === 'tunnel' || q.art === 'scheune' || q.y > 0.3) continue;
+      const seite = Math.floor(s / 15) % 2 === 0 ? 1 : -1;
+      const wand = q.halb + WAND + 0.6;
+      const o = ortAufWeg(strecke, s, seite * (wand + 1.1));
+      if (!freiVonStrecke(strecke, o.x, o.z, wand + 0.6) || !frei(o.x, o.z, 0.6)) continue;
+      merke(o.x, o.z, 0.6);
+      k('laterne', { x: o.x, y: o.z, boden: q.y > 0.3 ? -0.2 : 0, mass: 3.1 + Math.max(0, q.y), dreh: gradAus(o.tx, o.tz) + seite * 90 });
+    }
+  }
   return { kart, golf };
 }
 
@@ -607,7 +628,7 @@ function miss(m: Object3D): Fuss {
   return { breite: GROESSE.x / GROESSE.y, tiefe: GROESSE.z / GROESSE.y };
 }
 
-export function Deko({ strecke }: { strecke: Strecke }): React.JSX.Element | null {
+export function Deko({ strecke, rennen, abend = false }: { strecke: Strecke; rennen?: React.RefObject<Rennen>; abend?: boolean }): React.JSX.Element | null {
   // `ersatz: ''` hält useModelle davon ab, für eine fehlende Kart-Datei ein Golfmodell gleichen Namens zu nehmen.
   const kartGeladen = useModelle(KART_WUENSCHE, KART_ORDNER);
   const kart = useMemo(() => ({ fertig: kartGeladen.fertig, modelle: ohneHd(kartGeladen.modelle) }), [kartGeladen.fertig, kartGeladen.modelle]);
@@ -618,7 +639,7 @@ export function Deko({ strecke }: { strecke: Strecke }): React.JSX.Element | nul
     for (const [name, m] of Object.entries(kart.modelle)) out[name as KartModell] = miss(m);
     return out;
   }, [kart.fertig, kart.modelle]);
-  const plan = useMemo(() => (fuss ? dekoplan(strecke, fuss) : null), [strecke, fuss]);
+  const plan = useMemo(() => (fuss ? dekoplan(strecke, fuss, abend) : null), [strecke, fuss, abend]);
   if (!plan) return null;
   return (
     <group>
@@ -630,6 +651,7 @@ export function Deko({ strecke }: { strecke: Strecke }): React.JSX.Element | nul
         const m = golf.modelle[name];
         return m && teile.length > 0 ? <Kachelschar key={`g-${name}`} name={name} modell={m} teile={teile} sicht={sichtFuer(name)} /> : null;
       })}
+      {abend && rennen && <Laternenlicht teile={plan.kart.laterne ?? plan.golf.laterne ?? []} strecke={strecke} rennen={rennen} />}
     </group>
   );
 }

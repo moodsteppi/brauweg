@@ -40,6 +40,7 @@ import {
   InstancedMesh,
   Line,
   LineBasicMaterial,
+  MeshBasicMaterial,
   type Material,
   Matrix4,
   Mesh,
@@ -508,11 +509,29 @@ function Wimpelkette({
   nach,
   farben,
   durchhang = 0.7,
+  birnen,
 }: {
   von: [number, number, number];
   nach: [number, number, number];
   farben: readonly string[];
   durchhang?: number;
+  /** Im Advent: Lichterkette mit diesen Birnenfarben statt der Wimpel. */
+  birnen?: readonly string[];
+}): React.JSX.Element {
+  if (birnen) return <Lichterkette von={von} nach={nach} birnen={birnen} durchhang={durchhang} />;
+  return <Wimpel von={von} nach={nach} farben={farben} durchhang={durchhang} />;
+}
+
+function Wimpel({
+  von,
+  nach,
+  farben,
+  durchhang,
+}: {
+  von: [number, number, number];
+  nach: [number, number, number];
+  farben: readonly string[];
+  durchhang: number;
 }): React.JSX.Element {
   const teile = useMemo(() => {
     const lang = Math.hypot(nach[0] - von[0], nach[1] - von[1], nach[2] - von[2]);
@@ -559,6 +578,161 @@ function Wimpelkette({
         <meshLambertMaterial vertexColors side={DoubleSide} />
       </mesh>
       <primitive object={teile.seil} />
+    </group>
+  );
+}
+
+/** Ein Punkt auf einer durchhängenden Kette, `t` von 0 bis 1. */
+function kettenpunkt(von: [number, number, number], nach: [number, number, number], durchhang: number, t: number): [number, number, number] {
+  return [
+    von[0] + (nach[0] - von[0]) * t,
+    von[1] + (nach[1] - von[1]) * t - Math.sin(t * Math.PI) * durchhang,
+    von[2] + (nach[2] - von[2]) * t,
+  ];
+}
+
+const BIRNE = new SphereGeometry(0.075, 8, 6);
+const HOF = new SphereGeometry(0.19, 8, 6);
+
+/**
+ * Eine Lichterkette (Weihnachtsmarkt, 15.12.2026): dunkles Kabel, alle 0,4
+ * Einheiten eine Birne, darum ein schwacher Hof, der additiv leuchtet. Zwei
+ * Scharen je Kette statt eines Punktlichts je Birne — Punktlichter rechnen in
+ * jedem Bildpunkt mit, und es sind Hunderte Birnen. Die Birnen funkeln
+ * gegeneinander versetzt über die Farbe, nicht über die Größe.
+ */
+function Lichterkette({
+  von,
+  nach,
+  birnen,
+  durchhang,
+}: {
+  von: [number, number, number];
+  nach: [number, number, number];
+  birnen: readonly string[];
+  durchhang: number;
+}): React.JSX.Element {
+  const teile = useMemo(() => {
+    const lang = Math.hypot(nach[0] - von[0], nach[1] - von[1], nach[2] - von[2]);
+    const anzahl = Math.max(6, Math.round(lang / 0.4));
+    const kern = new InstancedMesh(BIRNE, new MeshBasicMaterial({ toneMapped: false }), anzahl);
+    const hof = new InstancedMesh(
+      HOF,
+      new MeshBasicMaterial({ transparent: true, opacity: 0.28, blending: AdditiveBlending, depthWrite: false, toneMapped: false }),
+      anzahl,
+    );
+    const m = new Matrix4();
+    const grund: Color[] = [];
+    for (let i = 0; i < anzahl; i += 1) {
+      const p = kettenpunkt(von, nach, durchhang, (i + 0.5) / anzahl);
+      m.makeTranslation(p[0], p[1] - 0.09, p[2]);
+      kern.setMatrixAt(i, m);
+      hof.setMatrixAt(i, m);
+      const farbe = new Color(birnen[i % birnen.length]);
+      grund.push(farbe);
+      kern.setColorAt(i, farbe);
+      hof.setColorAt(i, farbe);
+    }
+    kern.frustumCulled = false;
+    hof.frustumCulled = false;
+    const schnur: number[] = [];
+    for (let i = 0; i <= 24; i += 1) schnur.push(...kettenpunkt(von, nach, durchhang, i / 24));
+    const seilGeo = new BufferGeometry();
+    seilGeo.setAttribute('position', new BufferAttribute(new Float32Array(schnur), 3));
+    const seilStoff = new LineBasicMaterial({ color: '#1f2a1c' });
+    return { kern, hof, grund, seilGeo, seilStoff, seil: new Line(seilGeo, seilStoff), phase: Math.random() * 10 };
+  }, [von, nach, durchhang, birnen]);
+  useEffect(
+    () => () => {
+      (teile.kern.material as Material).dispose();
+      (teile.hof.material as Material).dispose();
+      teile.kern.dispose();
+      teile.hof.dispose();
+      teile.seilGeo.dispose();
+      teile.seilStoff.dispose();
+    },
+    [teile],
+  );
+  const farbe = useMemo(() => new Color(), []);
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime + teile.phase;
+    for (let i = 0; i < teile.grund.length; i += 1) {
+      const hell = 0.75 + 0.35 * Math.max(0, Math.sin(t * 2.1 + i * 1.7));
+      farbe.copy(teile.grund[i]).multiplyScalar(hell);
+      teile.kern.setColorAt(i, farbe);
+    }
+    if (teile.kern.instanceColor) teile.kern.instanceColor.needsUpdate = true;
+  });
+  return (
+    <group>
+      <primitive object={teile.kern} />
+      <primitive object={teile.hof} />
+      <primitive object={teile.seil} />
+    </group>
+  );
+}
+
+/**
+ * Ein Adventskranz auf dem Mast (Weihnachtsmarkt, 15.12.2026): Tannenring mit
+ * roten Beeren, vier rote Kerzen, deren Flammen flackern. Aus Grundkörpern,
+ * weil das Kranzmodell der Kartstrecke ein aufrechter Türkranz ist.
+ */
+function Adventskranz({ hoehe = 3.4 }: { hoehe?: number }): React.JSX.Element {
+  const flammen = useRef<(Mesh | null)[]>([]);
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime;
+    flammen.current.forEach((f, i) => {
+      if (!f) return;
+      const z = 1 + 0.18 * Math.sin(t * 11 + i * 2.3) + 0.1 * Math.sin(t * 17 + i);
+      f.scale.set(1, z, 1);
+    });
+  });
+  const kerzen = [0, 1, 2, 3].map((i) => {
+    const w = Math.PI / 4 + (i * Math.PI) / 2;
+    return [Math.cos(w) * 0.55, Math.sin(w) * 0.55] as const;
+  });
+  const beeren = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => {
+    const w = (i * Math.PI) / 4;
+    return [Math.cos(w) * 0.62, Math.sin(w) * 0.62] as const;
+  });
+  const y = hoehe - 0.55;
+  return (
+    <group>
+      <mesh position={[0, hoehe / 2, 0]} castShadow>
+        <cylinderGeometry args={[0.05, 0.06, hoehe, 8]} />
+        <meshStandardMaterial color="#6a4a2e" roughness={0.8} />
+      </mesh>
+      <mesh position={[0, y, 0]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+        <torusGeometry args={[0.55, 0.17, 10, 28]} />
+        <meshStandardMaterial color="#2f6a38" roughness={0.9} />
+      </mesh>
+      {beeren.map(([bx, bz], i) => (
+        <mesh key={i} position={[bx, y + 0.13, bz]}>
+          <sphereGeometry args={[0.06, 8, 6]} />
+          <meshStandardMaterial color="#c8282e" roughness={0.4} />
+        </mesh>
+      ))}
+      {kerzen.map(([kx, kz], i) => (
+        <group key={i} position={[kx, y + 0.12, kz]}>
+          <mesh position={[0, 0.18, 0]} castShadow>
+            <cylinderGeometry args={[0.07, 0.07, 0.36, 10]} />
+            <meshStandardMaterial color="#d8322b" roughness={0.5} />
+          </mesh>
+          <mesh
+            ref={(f) => {
+              flammen.current[i] = f;
+            }}
+            position={[0, 0.44, 0]}
+          >
+            <coneGeometry args={[0.045, 0.16, 8]} />
+            <meshBasicMaterial color="#ffd27a" toneMapped={false} />
+          </mesh>
+          <mesh position={[0, 0.44, 0]}>
+            <sphereGeometry args={[0.14, 8, 6]} />
+            <meshBasicMaterial color="#ffb347" transparent opacity={0.3} blending={AdditiveBlending} depthWrite={false} toneMapped={false} />
+          </mesh>
+        </group>
+      ))}
     </group>
   );
 }
@@ -793,11 +967,11 @@ export function Umgebung({
       {zuschauer && <Zuschauerschar modell={zuschauer} zuschauer={kulisse.zuschauer} nummern={plan.zuschauer} faktoren={faktoren} jubel={jubel} />}
       {kulisse.fahnen.map((f, i) => (
         <group key={i} position={[f.x, 0, f.y]}>
-          <Fahne farbe={f.farbe} hoehe={f.hoehe} />
+          {kurs.advent ? <Adventskranz hoehe={f.hoehe} /> : <Fahne farbe={f.farbe} hoehe={f.hoehe} />}
         </group>
       ))}
       {ketten.map((k, i) => (
-        <Wimpelkette key={i} von={k.von} nach={k.nach} farben={kurs.wimpel} />
+        <Wimpelkette key={i} von={k.von} nach={k.nach} farben={kurs.wimpel} birnen={kurs.advent?.birnen} />
       ))}
       {kurs.licht.laternenAn && <Laternenschein lichter={kulisse.lichter} farbe={kurs.licht.laternenfarbe} />}
     </group>

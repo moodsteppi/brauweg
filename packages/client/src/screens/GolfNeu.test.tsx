@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { setzeUmfang } from '../umfang';
 
 /*
  * GolfNeu am Bildschirm: Einstieg, Suche, Bot-Tisch, Wartesaal.
@@ -316,11 +317,16 @@ describe('GolfNeu: Wartesaal', () => {
     expect(document.querySelector('[data-golf-farbe="0"]')).toBeNull();
   });
 
-  it('sagt vor dem Start, wenn ein Gast am Tisch sitzt', async () => {
-    tischStand = stand([ICH, { ...TOM, gast: true }, FREI]);
-    render(<GolfNeu startTisch="tisch-1" onBack={() => {}} />);
-    await durchatmen();
-    expect(document.querySelector('[data-gast-hinweis]')).toHaveTextContent(/zählt nicht für die Rangliste/);
+  it('sagt vor dem Start, wenn ein Gast am Tisch sitzt (alte Regel, ohne Umfang `kisten`)', async () => {
+    setzeUmfang(['golf']);
+    try {
+      tischStand = stand([ICH, { ...TOM, gast: true }, FREI]);
+      render(<GolfNeu startTisch="tisch-1" onBack={() => {}} />);
+      await durchatmen();
+      expect(document.querySelector('[data-gast-hinweis]')).toHaveTextContent(/zählt nicht für die Rangliste/);
+    } finally {
+      setzeUmfang(null);
+    }
   });
 
   it('„Gruppe verlassen" führt vom zugeteilten Tisch zurück nach Hause', async () => {

@@ -39,6 +39,7 @@ import { ApiError } from '../api';
 import { t } from '../i18n';
 import { tf } from '../i18n/einsetzen';
 import { useEscape } from '../screens/HbBlatt';
+import { boostName } from '../kisten/kisten';
 import { type Bilder, ladeBilder } from './bilder';
 import { type Kamera, kameraFuer, naeher } from './kamera';
 import { type Leitung, echteLeitung } from './leitung';
@@ -425,6 +426,9 @@ function Spiel({
   const startLokal = useRef<number | null>(null);
   const startFehler = useRef<string | null>(null);
   const endeSeit = useRef<number | null>(null);
+  /** Der Server hat diesem Flug das Zweite Leben gegeben (Boost-Karte). */
+  const zweitesLeben = useRef(false);
+  const [mitZweitemLeben, setMitZweitemLeben] = useState(false);
   const [bereit, setBereit] = useState(false);
   const [ladeFehler, setLadeFehler] = useState(false);
   const [ladeVersuch, setLadeVersuch] = useState(0);
@@ -460,12 +464,21 @@ function Spiel({
   useEffect(() => {
     startLokal.current = null;
     startFehler.current = null;
+    zweitesLeben.current = false;
+    setMitZweitemLeben(false);
     let aus = false;
     leitung.start(level.id, hilfsmittel).then(
       (antwort) => {
         if (aus) return;
         startLokal.current = performance.now();
         vorratNeu.current(antwort.vorrat);
+        if (antwort.boost === 'zweites-leben') {
+          // Die Antwort kommt meist nach dem Bau der Partie, manchmal davor:
+          // der Ref trägt es in den Bau, der Aufruf in die fertige Partie.
+          zweitesLeben.current = true;
+          partie.current?.zweitesLebenGeben();
+          setMitZweitemLeben(true);
+        }
       },
       (e: unknown) => {
         if (!aus) startFehler.current = fehlerText(e);
@@ -644,6 +657,7 @@ function Spiel({
       partie.current?.freigeben();
       // Ersatz-Pelle: ein zusätzlicher Pelle am Ende der Reihe (die Partie zählt ihn mit).
       const p = new Partie(R, level, { ersatzPelle: hilfsmittel.includes('ersatz-pelle') });
+      if (zweitesLeben.current) p.zweitesLebenGeben();
       partie.current = p;
       groesse();
       // Proben: feste Zustände statt eines Fingers.
@@ -767,6 +781,11 @@ function Spiel({
         {hilfsmittel.length > 0 && (
           <span className="fb-hud-hilfe" title={hilfsmittel.map((h) => t(`flyingbro.hilfsmittel.${h}`)).join(', ')}>
             {hilfsmittel.map((h) => ZEICHEN[h]).join(' ')}
+          </span>
+        )}
+        {mitZweitemLeben && (
+          <span className="fb-hud-hilfe" title={boostName('zweites-leben')} aria-label={boostName('zweites-leben')}>
+            ❤
           </span>
         )}
         <span className="fb-hud-punkte">

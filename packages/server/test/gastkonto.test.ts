@@ -55,7 +55,9 @@ test('ein zu kurzer Name wird abgewiesen', async () => {
   await assert.rejects(() => gastKonto(c.auth, ' x '), /displayNameTooShort/);
 });
 
-test('ein Tisch mit Gast zaehlt fuer niemanden — ohne Gast zaehlt er', async () => {
+// Die alte Regel (ohne Umfang `kisten`, `countsForRanking(..., false)`).
+// Seit dem Kisten-Rework zaehlen Gaeste wieder (Robin, 07.12.2026).
+test('alte Regel: ein Tisch mit Gast zaehlt fuer niemanden — ohne Gast zaehlt er; neue Regel: er zaehlt', async () => {
   const c = await ctx();
   const { accountId: wirt } = await createVerifiedAccount(c, 'Wirt');
   const { accountId: stamm } = await createVerifiedAccount(c, 'Stammgast');
@@ -68,10 +70,11 @@ test('ein Tisch mit Gast zaehlt fuer niemanden — ohne Gast zaehlt er', async (
     rounds: 3,
   });
   await joinTable(c.db, tisch.id, stamm);
-  assert.equal(await countsForRanking(c.db, tisch.id), true, 'zwei echte Konten: zaehlt');
+  assert.equal(await countsForRanking(c.db, tisch.id, false), true, 'zwei echte Konten: zaehlt');
 
   await joinTable(c.db, tisch.id, gast.accountId);
-  assert.equal(await countsForRanking(c.db, tisch.id), false, 'ein Gast dabei: zaehlt nicht');
+  assert.equal(await countsForRanking(c.db, tisch.id, false), false, 'ein Gast dabei: zaehlt nicht');
+  assert.equal(await countsForRanking(c.db, tisch.id), true, 'neue Regel: der Gast zaehlt mit');
 });
 
 test('Sichern macht ein richtiges Konto daraus — dieselbe Zeile, und der Tisch zaehlt wieder', async () => {
@@ -80,7 +83,7 @@ test('Sichern macht ein richtiges Konto daraus — dieselbe Zeile, und der Tisch
   const gast = await gastKonto(c.auth, 'Laufkunde');
   const tisch = await createTable(c.db, { accountId: wirt, gameId: 'partykiste', seats: 4, rounds: 3 });
   await joinTable(c.db, tisch.id, gast.accountId);
-  assert.equal(await countsForRanking(c.db, tisch.id), false);
+  assert.equal(await countsForRanking(c.db, tisch.id, false), false);
 
   await gastSichern(c.auth, gast.accountId, {
     email: 'laufkunde@example.org',
@@ -93,7 +96,7 @@ test('Sichern macht ein richtiges Konto daraus — dieselbe Zeile, und der Tisch
   assert.equal(zeile?.email, 'laufkunde@example.org');
   assert.equal(zeile?.displayName, 'Laufkunde', 'der Name bleibt');
   assert.equal(zeile?.gastSeit, null);
-  assert.equal(await countsForRanking(c.db, tisch.id), true, 'gesichert: der Tisch zaehlt wieder');
+  assert.equal(await countsForRanking(c.db, tisch.id, false), true, 'gesichert: der Tisch zaehlt wieder');
 
   /* Die Bestaetigungsmail geht raus wie bei jeder Registrierung. */
   assert.ok(c.mailer.tokenFrom('laufkunde@example.org'), 'keine Bestaetigungsmail verschickt');

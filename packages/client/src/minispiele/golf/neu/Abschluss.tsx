@@ -35,6 +35,7 @@ import { ZuPar } from '../ParAnzeige';
 import { zuParSumme } from '../par';
 import type { GolfAusgang } from '../sicht';
 import stil from './neu.module.css';
+import { imUmfang } from '../../../umfang';
 
 /** Das Minuszeichen (U+2212) — neben einem „+" ist der Bindestrich sichtbar kürzer. */
 const MINUS = String.fromCharCode(0x2212);
@@ -122,7 +123,8 @@ export function Abschluss({
             {trophaeenText(trophaeen)}
           </p>
         )}
-        {gastAmTisch && (
+        {/* Mit Umfang `kisten` zählen Gäste wieder; der Hinweis wäre dann falsch. */}
+        {gastAmTisch && !imUmfang('kisten') && (
           <p className={stil.abschlussHinweis} data-gast-hinweis="">
             {t('tisch.gast')}
           </p>

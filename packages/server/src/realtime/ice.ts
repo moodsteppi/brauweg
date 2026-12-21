@@ -137,6 +137,22 @@ export class IceGateway {
     return sitze;
   }
 
+  /**
+   * Hat der Sitz hinter diesem Schlüssel die Partie gewonnen? Für die
+   * Kalender-Belohnung (src/kalender-belohnung.ts): Die Arena kennt keine
+   * Konten, der Schlüssel aus `zugang` ist der einzige Beleg, wer wo saß.
+   * Gefragt wird die Partie selbst — eine Meldung des Clients allein wäre
+   * ein Sieg auf Zuruf. Ein Raum lebt nach dem Ende noch, solange jemand
+   * verbunden ist, und zwei Minuten darüber hinaus.
+   */
+  hatGewonnen(code: string, token: string): boolean {
+    const r = this.raeume.get(code);
+    const sitz = r?.schluessel.get(token);
+    if (!r || !sitz || r.spiel.phase !== "ende") return false;
+    const p = r.spiel.spieler.find((p) => p.id === sitz);
+    return !!p && !p.bot && p.siege >= 3;
+  }
+
   private verbinden(ws: WebSocket) {
     this.anschluesse.add(ws);
     let raum: Raum | undefined,

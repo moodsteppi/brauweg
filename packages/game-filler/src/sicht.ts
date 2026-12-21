@@ -21,7 +21,7 @@
  */
 
 import type { AutoEndeFeld, FillerPartie } from './partie.js';
-import { gesperrteFarben, mauerSperre, moeglicheBarrieren, nachbarn, sieger } from './partie.js';
+import { gesperrteFarben, mauerSperre, moeglicheBarrieren, nachbarn, sieger, sitzeVon } from './partie.js';
 import {
   type FillerVariante,
   liegtOffen,
@@ -71,6 +71,11 @@ export interface FillerSicht {
    * ohne den Zuschlag aus dem Regelsatz nachzurechnen.
    */
   readonly punkteZuschlagSitz1: number;
+  /**
+   * Wer den Zuschlag bekommt: der Nachziehende. Bis zum 07.12.2026 immer
+   * Sitz 1 (daher der Name oben); seitdem lost die Saat, wer anfaengt.
+   */
+  readonly nachziehender: number;
   readonly dran: number;
   readonly zug: number;
   readonly fertig: boolean;
@@ -227,6 +232,7 @@ function grundsicht(
     farbe: partie.farbe,
     punkte: partie.punkte,
     punkteZuschlagSitz1: punkteZuschlagSitz1(partie.regeln),
+    nachziehender: partie.nachziehender ?? sitzeVon(partie)[1] ?? 1,
     dran: partie.dran,
     zug: partie.zug,
     fertig: partie.fertig,

@@ -34,6 +34,7 @@ import { GastHinweis } from '../tisch/GastHinweis';
 import { SpielAbschnitt, SpielRahmen } from './SpielEinstieg';
 import './spiel-einstieg-mini.css';
 import { AKZENT } from '../minispiele/mememory/akzent';
+import { rechteckImLayout } from '../pc-gross';
 
 /**
  * Mememory — Memory-Duell zu zweit.
@@ -1147,7 +1148,7 @@ export function Mememory({
 
   /** Mitte des Bretts in Bildschirmkoordinaten. */
   const brettMitte = (brett: HTMLElement): { x: number; y: number } => {
-    const kasten = brett.getBoundingClientRect();
+    const kasten = rechteckImLayout(brett);
     return { x: kasten.left + kasten.width / 2, y: kasten.top + kasten.height / 2 };
   };
 
@@ -1171,7 +1172,7 @@ export function Mememory({
 
     const ziel = brettMitte(brett);
     for (const karte of karten) {
-      const kasten = karte.getBoundingClientRect();
+      const kasten = rechteckImLayout(karte);
       const dx = ziel.x - (kasten.left + kasten.width / 2);
       const dy = ziel.y - (kasten.top + kasten.height / 2);
       karte.animate(
@@ -1218,7 +1219,7 @@ export function Mememory({
     if (ruhig()) return;
     const ziel = brettMitte(brett);
     karten.forEach((karte, i) => {
-      const kasten = karte.getBoundingClientRect();
+      const kasten = rechteckImLayout(karte);
       const dx = ziel.x - (kasten.left + kasten.width / 2);
       const dy = ziel.y - (kasten.top + kasten.height / 2);
       karte.animate(

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>BroLegends — Schaukasten</title>
+    <!--
+      Eigene Seite neben der App, nur fuer die Entwicklung (wie
+      zauberer-schaukasten.html): die ECHTEN Tafeln von BroLegends — Draft,
+      Haendler, Faehigkeitenkarte — mit einem erfundenen Pinguin, ohne Spiel,
+      ohne Server und ohne Anmeldung.
+      Aufruf: `npm run dev:client`, dann
+      http://localhost:5173/brolegends-schaukasten.html?fall=haendler&breit=1
+
+      Wird beim `vite build` NICHT mitgebaut (die Rollup-Eingabe ist
+      index.html), geht also nicht mit ins Betriebspaket.
+    -->
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/proben/brolegends/Schaukasten.tsx"></script>
+  </body>
+</html>

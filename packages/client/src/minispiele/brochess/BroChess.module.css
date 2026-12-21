@@ -592,6 +592,77 @@
   border-color: rgba(64, 110, 214, 0.55);
 }
 
+/* --- Pfeile und Feldmarkierungen (zeichnung.ts) -------------------------- */
+
+/* Eigene Markierung mit der rechten Maustaste. Sie steht NACH den anderen
+   Feldfarben (gewaehlt, zuletzt, vorab, Schach) und gewinnt deshalb gegen sie:
+   Wer ein Feld anmalt, will seine Farbe sehen, nicht den letzten Zug darunter.
+   Die Toene sind die von chess.com — wer von dort kommt, liest sie sofort. */
+.brett .markiert_rot {
+  background-image: linear-gradient(rgba(235, 97, 80, 0.8), rgba(235, 97, 80, 0.8));
+}
+
+.brett .markiert_gruen {
+  background-image: linear-gradient(rgba(172, 206, 89, 0.8), rgba(172, 206, 89, 0.8));
+}
+
+.brett .markiert_orange {
+  background-image: linear-gradient(rgba(255, 170, 0, 0.8), rgba(255, 170, 0, 0.8));
+}
+
+.brett .markiert_blau {
+  background-image: linear-gradient(rgba(82, 176, 220, 0.8), rgba(82, 176, 220, 0.8));
+}
+
+/* Die Pfeile liegen ueber den Figuren (auch ueber einer gleitenden, z-index 4),
+   aber unter der Figur am Finger (10) und der Umwandlung (12). Die Ebene nimmt
+   keinen Zeiger an — geklickt wird am Brett darunter. */
+.zeichenebene {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* Deckkraft an der Gruppe, nicht an Schaft und Spitze einzeln: Sonst zeichnete
+   sich die Naht zwischen beiden als dunkler Strich ab. */
+.pfeil {
+  opacity: 0.82;
+}
+
+.pfeil path {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: butt;
+  stroke-linejoin: miter;
+}
+
+.pfeil polygon {
+  fill: currentColor;
+}
+
+.pfeilEntwurf {
+  opacity: 0.5;
+}
+
+.pfeil_rot {
+  color: #f8553f;
+}
+
+.pfeil_gruen {
+  color: #9fcf3f;
+}
+
+.pfeil_orange {
+  color: #ffaa00;
+}
+
+.pfeil_blau {
+  color: #48c1f9;
+}
+
 /* Die Figur sitzt in einem Halter von Feldgroesse: So heisst „100 %" beim
    Gleiten genau ein Feld. */
 .figurHalter {
@@ -921,4 +992,100 @@
 
 .modusVarianten :global(.hb-klein) {
   margin: 0;
+}
+
+/* --- PC und breites Fenster (Tom, 08.12.2026) -----------------------------
+   Im Querformat ab 1100 px steht das Brett gross links, mit den beiden
+   Spielerleisten darueber und darunter. Rechts daneben eine Spalte: die
+   Zugliste als Tafel zum Rollen, darunter Status und Knoepfe. Tablets
+   behalten ihre Spalte (html.tablet), sie skalieren ueber den Viewport. */
+@media (orientation: landscape) and (min-width: 1100px) {
+  :global(html:not(.tablet)) .tisch {
+    --bc-seite: clamp(17rem, 24vw, 23rem);
+    /* Hoehe: Kopf, zwei Leisten und Abstaende gehen ab. Breite: die Spalte. */
+    --bc-brett: min(calc(100dvh - 236px), calc(100vw - var(--bc-seite) - 96px));
+    max-width: none;
+    display: grid;
+    grid-template-columns: var(--bc-brett) var(--bc-seite);
+    grid-template-rows: auto auto var(--bc-brett) auto;
+    grid-template-areas:
+      'kopf kopf'
+      'oben zuege'
+      'brett zuege'
+      'unten fuss';
+    justify-content: center;
+    align-content: center;
+    gap: 10px 28px;
+    padding: 0 24px 16px;
+  }
+  :global(html:not(.tablet)) .tisch .kopf {
+    grid-area: kopf;
+    padding-inline: 0;
+  }
+  /* Die Mitte loest sich auf: Ihre Kinder stehen selbst im Raster. */
+  :global(html:not(.tablet)) .tisch .mitte {
+    display: contents;
+  }
+  :global(html:not(.tablet)) .tisch .leiste[data-platz='oben'] {
+    grid-area: oben;
+  }
+  :global(html:not(.tablet)) .tisch .leiste[data-platz='unten'] {
+    grid-area: unten;
+    align-self: start;
+  }
+  :global(html:not(.tablet)) .tisch .brett {
+    grid-area: brett;
+  }
+  /* Die Meldung schwebt weiter ueber der oberen Leiste, jetzt ueber der
+     Brettspalte statt ueber der Bildschirmmitte. */
+  :global(html:not(.tablet)) .tisch .meldung {
+    position: relative;
+    grid-area: oben;
+    left: auto;
+    top: auto;
+    transform: none;
+    align-self: center;
+    animation: none;
+  }
+  :global(html:not(.tablet)) .tisch .zugliste {
+    grid-area: zuege;
+    flex-direction: column;
+    gap: 2px;
+    width: auto;
+    min-height: 0;
+    padding: 12px 14px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--hb-karte) 88%, transparent);
+    border: 1px solid var(--hb-kontur);
+    font-size: 15px;
+  }
+  :global(html:not(.tablet)) .tisch .zugliste::before {
+    content: attr(aria-label);
+    flex: none;
+    margin-bottom: 6px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--hb-kontur);
+    font: 400 18px/1.1 var(--hb-anz);
+    color: var(--hb-tinte);
+  }
+  :global(html:not(.tablet)) .tisch .zugliste li {
+    display: grid;
+    grid-template-columns: 2.4em 1fr 1fr;
+    gap: 8px;
+    padding: 3px 0;
+  }
+  :global(html:not(.tablet)) .tisch .zugliste li.zuglisteLeer {
+    display: block;
+  }
+  :global(html:not(.tablet)) .tisch .zugliste li span {
+    justify-self: start;
+  }
+  :global(html:not(.tablet)) .tisch .fuss {
+    grid-area: fuss;
+    align-items: stretch;
+    padding: 0;
+  }
 }

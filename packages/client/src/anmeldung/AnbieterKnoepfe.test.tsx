@@ -45,6 +45,9 @@ vi.mock('./anbieter', async () => {
   return { ...echt, ladeApple: () => ladeApple(), ladeGoogle: () => ladeGoogle() };
 });
 
+const meldeSchritt = vi.fn();
+vi.mock('../statistik-ereignis', () => ({ meldeSchritt: (s: string) => meldeSchritt(s) }));
+
 import { ApiError } from '../api';
 import { vergissAnbieterConfig } from './anbieter';
 import { AnbieterKnoepfe } from './AnbieterKnoepfe';
@@ -212,8 +215,14 @@ describe('AnbieterKnoepfe', () => {
     await leerlaufen();
 
     expect(onErfolg).not.toHaveBeenCalled();
+    // Ein eigenes Blatt ueber allem (14.12.2026: der Kasten lag am Handy
+    // unter dem Rand), und der Trichter zaehlt den Schritt.
+    expect(screen.getByRole('dialog', { name: 'Spielername und Geburtsdatum' })).toBeInTheDocument();
+    expect(meldeSchritt).toHaveBeenCalledWith('anbieter_nachfrage');
     const name = screen.getByRole('textbox', { name: /^Spielername/ }) as HTMLInputElement;
     expect(name.value).toBe('Anna');
+    // Der Name steht schon da — der Blick geht aufs Datum.
+    expect(document.activeElement).toBe(screen.getByLabelText(/^Geburtstag/));
     fireEvent.change(name, { target: { value: ' Herzdame ' } });
     const feld = screen.getByLabelText(/^Geburtstag/);
     expect(screen.getByText(/Mindestens 18 Jahre/)).toBeInTheDocument();
@@ -223,7 +232,7 @@ describe('AnbieterKnoepfe', () => {
 
     expect(anbieterAbschliessen).toHaveBeenCalledWith('schein-1', '1990-06-15', 'Herzdame');
     expect(onErfolg).toHaveBeenCalledWith({ anbieter: 'apple', neu: true });
-    expect(screen.queryByRole('group', { name: 'Spielername und Geburtsdatum' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Spielername und Geburtsdatum' })).toBeNull();
   });
 
   it('unter 18: Absage, und zurueck zu den Knoepfen', async () => {
@@ -251,7 +260,7 @@ describe('AnbieterKnoepfe', () => {
 
     expect(onErfolg).not.toHaveBeenCalled();
     expect((onFehler.mock.calls[0]![0] as ApiError).code).toBe('birthdayTooYoung');
-    expect(screen.queryByRole('group', { name: 'Spielername und Geburtsdatum' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Spielername und Geburtsdatum' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Mit Apple anmelden' })).toBeVisible();
   });
 });

@@ -13,6 +13,7 @@
 import { useEffect, useRef, useState } from 'react';
 import html2canvas from 'html2canvas';
 import { api } from './api';
+import { pcZoom, vh } from './pc-gross';
 
 const POSITION_SCHLUESSEL = 'front-feedback-pos';
 const STANDARD_POSITION = { top: 72, right: 12 };
@@ -99,7 +100,9 @@ export function FeedbackWidget(): React.JSX.Element | null {
     const dy = e.clientY - start.y;
     if (Math.abs(dx) > ZIEH_SCHWELLE_PX || Math.abs(dy) > ZIEH_SCHWELLE_PX) hatGezogen.current = true;
     if (!hatGezogen.current) return;
-    setPosition({ top: start.top + dy, right: start.right - dx });
+    // Zeiger in Bildschirmpixeln, Lage im (am PC gezoomten) Baum.
+    const z = pcZoom();
+    setPosition({ top: start.top + dy / z, right: start.right - dx / z });
   };
 
   const onPointerUp = async (): Promise<void> => {
@@ -186,8 +189,8 @@ export function FeedbackWidget(): React.JSX.Element | null {
               color: '#fff',
               borderRadius: 12,
               padding: 20,
-              width: 'min(480px, 90vw)',
-              maxHeight: '85vh',
+              width: `min(480px, ${vh(90, 'vw')})`,
+              maxHeight: vh(85, 'vh'),
               overflowY: 'auto',
             }}
             onClick={(e) => e.stopPropagation()}

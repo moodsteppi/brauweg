@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { ProbeGolfNeuUi } from './ProbeGolfNeuUi';
+import { setzeUmfang } from '../../umfang';
 
 /*
  * Die Probe der Oberfläche zeigt jeden Fall ohne Server und ohne 3D-Bühne —
@@ -50,11 +51,16 @@ describe('Probe /probe/golf-neu-ui', () => {
     expect(screen.getByRole('button', { name: 'Starten' })).toBeInTheDocument();
   });
 
-  it('Wartesaal als Mitspieler und mit Gast: kein Startknopf, dafür der Hinweis', () => {
-    oeffne('?fall=wartesaal&host=0&gast=1');
-    const { container } = render(<ProbeGolfNeuUi />);
-    expect(screen.queryByRole('button', { name: 'Starten' })).toBeNull();
-    expect(container.querySelector('[data-gast-hinweis]')).not.toBeNull();
+  it('Wartesaal als Mitspieler und mit Gast: kein Startknopf, dafür der Hinweis (ohne Umfang `kisten`)', () => {
+    setzeUmfang(['golf']);
+    try {
+      oeffne('?fall=wartesaal&host=0&gast=1');
+      const { container } = render(<ProbeGolfNeuUi />);
+      expect(screen.queryByRole('button', { name: 'Starten' })).toBeNull();
+      expect(container.querySelector('[data-gast-hinweis]')).not.toBeNull();
+    } finally {
+      setzeUmfang(null);
+    }
   });
 
   it('Kopfband mit acht Spielern: acht Schilder in vier Spalten, dazu Ansage, Kraft und Fähigkeit', () => {

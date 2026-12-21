@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { COUNTDOWN, START_FENSTER, fertig, figurenVerteilen, neuesRennen, plaetze, rennenSchritt } from './rennen';
+import { COUNTDOWN, START_FENSTER, fertig, figurenVerteilen, neuesRennen, onlineRennen, plaetze, rennenSchritt } from './rennen';
+import { fassStapel } from './hindernisse';
+import { fahrLage } from './physik';
 import { PROBE_RING as BURGHOF, baueStrecke } from './strecke';
+import { BERGWERK } from './strecken';
 
 const strecke = baueStrecke(BURGHOF);
 const DT = 1 / 60;
@@ -86,22 +89,94 @@ describe('Rennen', () => {
     }
     expect(schub).toBe(true);
   });
+
+  /** Zwei Karts auf der Startgeraden, der Spieler `hinten` m dahinter und `seitlich` m daneben, beide gleich schnell. */
+  function sogProbe(hinten: number, seitlich: number, vornDreh = 0, vornHoch = 0): { r: ReturnType<typeof neuesRennen>; geladen: number; schub: boolean } {
+    const r = neuesRennen(strecke);
+    r.zeit = 5;
+    const ich = r.fahrer[r.ich]!;
+    const vorn = r.fahrer[0]!;
+    for (const f of r.fahrer) f.kart.tempo = 22;
+    for (const f of r.fahrer.slice(1, 3)) f.kart.x += 400;
+    const c = Math.cos(vorn.kart.rich);
+    const s = Math.sin(vorn.kart.rich);
+    let geladen = 0;
+    let schub = false;
+    for (let t = 0; t < 1.5 && !schub; t += DT) {
+      // Jeden Takt neu hinstellen: geprüft wird die Regel, nicht die Lenkkunst.
+      ich.kart.x = vorn.kart.x - c * hinten - s * seitlich;
+      ich.kart.z = vorn.kart.z - s * hinten + c * seitlich;
+      ich.kart.y = vorn.kart.y - vornHoch;
+      ich.kart.rich = ich.kart.fahrt = vorn.kart.rich;
+      vorn.kart.fahrt = vorn.kart.rich + vornDreh;
+      ich.kart.tempo = vorn.kart.tempo = 22;
+      rennenSchritt(r, STILL, false, DT);
+      geladen = Math.max(geladen, ich.windschatten);
+      if (ich.ansage === 'Windschatten!') schub = true;
+    }
+    return { r, geladen, schub };
+  }
+
+  it('Windschatten: dicht dahinter und leicht versetzt lädt es trotzdem (früher ±0,7 m auf 3 m)', () => {
+    expect(sogProbe(3, 1.4).schub).toBe(true);
+    expect(sogProbe(12, -1.2).schub).toBe(true);
+  });
+
+  it('Windschatten: nicht neben, nicht quer und nicht unter einem anderen', () => {
+    expect(sogProbe(4, 3).geladen).toBe(0);
+    expect(sogProbe(6, 0, Math.PI / 2).geladen).toBe(0);
+    expect(sogProbe(6, 0, 0, 6).geladen).toBe(0);
+    expect(sogProbe(16, 0).geladen).toBe(0);
+  });
 });
 
 describe('Skins', () => {
-  it('der Spieler fährt seinen Skin, kein Bot trägt denselben, und keiner doppelt', () => {
-    for (const figur of ['basis', 'robin', 'tom', 'jonas']) {
+  it('der Spieler fährt seinen Skin, Bots reihum die Kauf-Skins, nie den Standard-Bro', () => {
+    const kauf = ['lebkuchen', 'astronaut', 'rennfahrer', 'kuh', 'weihnacht'];
+    for (const figur of ['basis', ...kauf]) {
       const r = neuesRennen(strecke, 'Du', '#3d9a4a', false, figur);
-      const figuren = r.fahrer.map((f) => f.figur);
       expect(r.fahrer[r.ich]!.figur).toBe(figur);
-      expect(new Set(figuren).size).toBe(figuren.length);
+      const bots = r.fahrer.filter((_, i) => i !== r.ich).map((f) => f.figur);
+      expect(bots.every((b) => kauf.includes(b))).toBe(true);
+      expect(new Set(bots).size).toBe(Math.min(bots.length, kauf.length));
     }
   });
 
   it('kommt der Skin später (übers Netz), lässt er sich vor dem Start nachtragen', () => {
     const r = neuesRennen(strecke);
-    figurenVerteilen(r, 'robin');
-    expect(r.fahrer[r.ich]!.figur).toBe('robin');
-    expect(r.fahrer.filter((f) => f.figur === 'robin')).toHaveLength(1);
+    figurenVerteilen(r, 'astronaut');
+    expect(r.fahrer[r.ich]!.figur).toBe('astronaut');
+    expect(r.fahrer.filter((f) => f.figur === 'basis')).toHaveLength(0);
+  });
+
+  it('online tragen Bots die Bot-Figuren, Menschen ihren Skin', () => {
+    const r = onlineRennen(
+      strecke,
+      [
+        { name: 'A', farbe: '#000', figur: 'basis', bot: false },
+        { name: 'Bot 2', farbe: '#000', figur: 'basis', bot: true },
+        { name: 'Bot 3', farbe: '#000', figur: 'basis', bot: true },
+      ],
+      0,
+    );
+    expect(r.fahrer.map((f) => f.figur)).toEqual(['basis', 'lebkuchen', 'astronaut']);
+  });
+
+  it('wer in den Fässerstapel fährt, wird herausgeschoben und hängt nicht im Dreher fest', () => {
+    // Robin, 07.12.: Dreher, Pause vorbei, noch im Stapel, nächster Dreher — immer wieder.
+    const berg = baueStrecke(BERGWERK);
+    const h = berg.hindernisse.find((x) => x.plan.art === 'fass')!;
+    expect(h).toBeDefined();
+    const r = neuesRennen(berg);
+    r.zeit = COUNTDOWN + 5;
+    const ich = r.fahrer[r.ich]!;
+    const p = fassStapel(h, berg);
+    Object.assign(ich.kart, { x: p.x, z: p.z, y: p.y, boden: p.y, vy: 0, luft: false, tempo: 10 });
+    rennenSchritt(r, STILL, false, DT);
+    expect(ich.trefferPause).toBeGreaterThan(0);
+    const fl = fahrLage(berg, ich.kart, ich.kart.x, ich.kart.z);
+    // Draußen: Nach der Trefferpause trifft der Stapel nicht gleich wieder.
+    const d = Math.hypot(fl.s - p.s, fl.lage.quer - p.q);
+    expect(d).toBeGreaterThan(p.r + 0.6);
   });
 });

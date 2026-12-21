@@ -36,6 +36,7 @@ export default {
   'spielwahl.zusatz.brobluff': 'Bluff & Pinguine',
   'spielwahl.zusatz.kegeln': 'Strike mit Pinguinen',
   'spielwahl.zusatz.kart': 'Driften, Items, bis zu acht',
+  'spielwahl.zusatz.brolegends': 'Pinguin-Duell auf zwei Lanes',
   'spielwahl.zusatz.dreckbro': 'Pinguine einsauen',
   'spielwahl.zusatz.bauernskat': 'Skat zu zweit',
   'spielwahl.zusatz.maumau': 'Der Klassiker für 2–5',

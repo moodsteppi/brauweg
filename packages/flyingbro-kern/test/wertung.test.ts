@@ -229,3 +229,11 @@ test('werte(): wiederholen ohne neuen Stern bringt keine Münzen', () => {
   assert.equal(r.muenzen.gutschrift, 0);
   assert.equal(r.meilen.summe, 5);
 });
+
+test('Meldung: Zweites Leben erlaubt einen Bro mehr, aber keine höheren Punkte', () => {
+  const h = hoechstpunkte(w1);
+  assert.equal(pruefeMeldung({ ...gut, verschossen: 4, dauerMs: 60_000, zweitesLeben: true }, new Set()).ok, true);
+  assert.equal(pruefeMeldung({ ...gut, verschossen: 4, dauerMs: 60_000 }, new Set()).ok, false);
+  // Der Nachschub kommt erst bei leerer Reihe und bringt nie Bonus für übrige Bros.
+  assert.equal(pruefeMeldung({ ...gut, punkte: h + 1, verschossen: 4, dauerMs: 60_000, zweitesLeben: true }, new Set()).ok, false);
+});

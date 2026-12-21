@@ -95,6 +95,14 @@ export const FUNKTIONEN = [
    * Kennung zeigt er die bisherige.
    */
   'startseite-gruppe',
+  /**
+   * Das Kisten-Rework (Weihnachtsupdate 2026, src/kisten.ts): Sieges-Kisten
+   * im Regal, Tages-, Stufen- und Weg-Kisten mit neuem Inhalt, Kauf-Kisten,
+   * Teile und Joker. Dazu die neue Trophäen-Regel: Bot-Tische zählen nicht,
+   * Gäste wieder. Ohne diese Kennung bleibt alles bei den alten Truhen und der
+   * alten Regel. Der Client zeigt dann die bisherigen Bildschirme.
+   */
+  'kisten',
 ] as const;
 
 export type Funktion = (typeof FUNKTIONEN)[number];

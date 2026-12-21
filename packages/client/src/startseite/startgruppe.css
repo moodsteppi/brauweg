@@ -133,6 +133,12 @@
      Hintergrund sein“): kein Kasten, randlos über die ganze Breite, unter die
      Knöpfe oben gezogen, und an allen Kanten weich ausgeblendet. */
   margin: -56px -14px -18px;
+  /* Seitlich abschneiden, nach oben nicht: Die Kachel des Pinguins ist mit
+     ihrem durchsichtigen Rand breiter als die Spalte (allein bis 1,45 × Breite,
+     lobby.ts). Ohne das bekam die rollende Seite eine Ueberbreite, und sobald
+     ein Knopf den Fokus bekam, rollte der ganze Start seitlich weg (07.12.).
+     `clip` statt `hidden`, weil hidden senkrecht mit abschnitte. */
+  overflow-x: clip;
 }
 :is(.sg, .gg) .sg-buehne::before {
   content: '';
@@ -1695,6 +1701,11 @@
   color: #9ff09a;
   text-shadow: 0 2px 0 rgba(0, 0, 0, 0.5);
 }
+/* Gruppenchef wartet, bis alle bereit sind (10.12.2026): Knopf gedämpft, bleibt aber
+   antippbar, damit die Meldung sagt, auf wen es ankommt. */
+:is(.sg, .gg) .sg-spielen[data-wartet] {
+  filter: grayscale(0.7) brightness(0.85);
+}
 /* Kurse als Wisch-Karussell — nur waagerecht. `overflow-x: auto` allein macht
    auch die Senkrechte rollbar (die vergrößerte Mittelkarte ragt über), und das
    Karussell ließ sich hoch und runter schieben samt Gummiband (Robin,
@@ -1775,63 +1786,10 @@
   letter-spacing: 0.12em;
 }
 
-/* Gemeinsame Mitspielersuche der Gruppe (online auffüllen). */
-:is(.sg, .gg) .sg-suchbalken {
-  position: relative;
-  z-index: 4;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 16px;
-  background: url('/start/gruppe/holzleiste.webp') center / 100% 100% no-repeat;
-}
-:is(.sg, .gg) .sg-suchbalken-rad {
-  flex: none;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  border: 3px solid rgba(255, 215, 120, 0.3);
-  border-top-color: var(--sg-gold-hell);
-  animation: sg-dreh 0.9s linear infinite;
-}
 @keyframes sg-dreh {
   to {
     transform: rotate(360deg);
   }
-}
-:is(.sg, .gg) .sg-suchbalken-text {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-:is(.sg, .gg) .sg-suchbalken-text strong {
-  font: 400 16px var(--sg-anz);
-  color: var(--sg-gold-hell);
-}
-:is(.sg, .gg) .sg-suchbalken-text small {
-  font: 700 12px var(--sg-txt);
-  color: var(--sg-text);
-}
-:is(.sg, .gg) .sg-suchbalken-knoepfe {
-  display: flex;
-  gap: 6px;
-}
-:is(.sg, .gg) .sg-suchbalken-knoepfe .sg-holz {
-  min-width: 36px;
-}
-/* Suchbalken: Text oben in einer Zeile, Knöpfe darunter — nebeneinander war es am Handy zu eng. */
-:is(.sg, .gg) .sg-suchbalken {
-  flex-wrap: wrap;
-  row-gap: 6px;
-  padding: 10px 18px 12px;
-}
-:is(.sg, .gg) .sg-suchbalken-text small {
-  font-size: 11px;
-}
-:is(.sg, .gg) .sg-suchbalken-knoepfe {
-  flex: 1 0 100%;
-  justify-content: flex-end;
 }
 
 /* ---------- Weihnachtsausgabe (saison.ts) ---------- */
@@ -2320,6 +2278,20 @@
 .sg .sg-artvorschau p { margin: .15rem 0; line-height: 1.35; }
 .sg .sg-artvorschau small { color: #e8c88e; }
 .sg .sg-golfminiatur canvas { display: block; width: 100%; height: auto; }
+/* Kartrennen: die vier Strecken eines Cups unter seinem Wappen, wie bei Mario Kart (Robin, 07.12.2026). */
+.sg .sg-cupstrecken {
+  display: grid;
+  grid-template-columns: repeat(var(--anzahl, 4), minmax(0, 6rem));
+  justify-content: center;
+  gap: .4rem;
+  margin-top: .55rem;
+  padding: .45rem;
+  border-radius: .6rem;
+  background: rgba(0, 0, 0, .22);
+}
+.sg .sg-cupstrecken figure { margin: 0; display: grid; justify-items: center; gap: .2rem; text-align: center; }
+.sg .sg-cupstrecken img, .sg .sg-cupstrecken span { width: 100%; max-width: 4.2rem; aspect-ratio: 1; object-fit: contain; font-size: 2rem; display: grid; place-items: center; }
+.sg .sg-cupstrecken figcaption { font-size: .68rem; line-height: 1.15; color: #f3e2bd; }
 
 /* Der Spielname erhält den Platz neben der Moduswahl. */
 .sg[data-startseite] .sg-knoepfe {
@@ -2345,14 +2317,6 @@
   max-width: 100%;
   white-space: normal;
   overflow-wrap: anywhere;
-}
-.sg[data-startseite] .sg-buehne > .sg-suchbalken {
-  position: absolute;
-  inset-inline: 14px;
-  top: 62px;
-  max-width: 32rem;
-  margin-inline: auto;
-  z-index: 4;
 }
 
 .sg .sg-wahlleiste {
@@ -2484,3 +2448,41 @@
 }
 .sg [data-an] > .sg-einst-haken { display: grid; }
 .sg .sg-einst-mehr summary { cursor: pointer; color: var(--sg-gold-hell); font: 400 15px var(--sg-anz); padding: .3rem 0; }
+
+/* Mitspielersuche im Spielen-Knopf (Robin, 07.12.2026) statt als Balken auf der Bühne:
+   Der Goldring dreht sich, die Uhr zählt hoch, daneben der Ausweg „Mit Bots“. */
+:is(.sg, .gg) .sg-spielen[data-suche] .sg-medaillon img {
+  animation: sg-dreh 2.4s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.sg, .gg) .sg-spielen[data-suche] .sg-medaillon img {
+    animation: none;
+  }
+}
+:is(.sg, .gg) .sg-spielen[data-suche]:disabled {
+  /* Wer nicht führt, kann die Suche nicht abbrechen — der Knopf soll trotzdem nicht tot aussehen. */
+  filter: none;
+}
+/* Eigene Spezifität: `.sg-spielen span` macht sonst jede Spanne zur Spalte, und „Suche“ und Uhr brachen um. */
+:is(.sg, .gg) .sg-spielen .sg-suchuhr {
+  display: inline;
+  font-variant-numeric: tabular-nums;
+}
+:is(.sg, .gg) .sg-gold.sg-botknopf {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 64px;
+  height: 60px;
+  padding: 0 8px;
+  line-height: 1;
+}
+:is(.sg, .gg) .sg-botknopf small {
+  font: 800 11px var(--sg-txt);
+}
+:is(.sg, .gg) .sg-botknopf strong {
+  font: 400 20px var(--sg-anz);
+}
+

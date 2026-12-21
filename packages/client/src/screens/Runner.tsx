@@ -24,6 +24,8 @@ import {
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 
 import { api } from '../api';
+import { tf } from '../i18n/einsetzen';
+import { boostName, wirkendeBoosts } from '../kisten/kisten';
 import { spiele } from '../klang';
 import { useZuletztMelden } from '../zuletzt';
 
@@ -2269,6 +2271,15 @@ export function Runner({
   const [restHeute, setRestHeute] = useState<number | null>(null);
   const [gutschriftLaeuft, setGutschriftLaeuft] = useState(false);
   const abgerechnet = useRef(false);
+  /**
+   * Boost-Karte „Startschild": im Boost-Fach eingesetzt, wartet sie auf den
+   * nächsten Lauf. Der Lauf trägt sie ab dem Start als Schild und meldet sie
+   * am Ende; erst dann verbraucht der Server die Karte und setzt das Zeichen
+   * an den Bestwert. Ein abgebrochener Lauf verbraucht sie also nicht.
+   */
+  const startschild = useRef(false);
+  const [startschildBereit, setStartschildBereit] = useState(false);
+  const laufBoost = useRef<'startschild' | null>(null);
   const muenzenRef = useRef(0);
   const beruehrX = useRef<number | null>(null);
   const beruehrY = useRef<number | null>(null);
@@ -2297,6 +2308,16 @@ export function Runner({
   useEffect(() => {
     spielstand.current.phase = phase;
   }, [phase]);
+
+  const boostsLaden = useCallback(() => {
+    if (!hubMode) return;
+    void wirkendeBoosts().then((liste) => {
+      const da = liste.some((b) => b.art === 'startschild');
+      startschild.current = da;
+      setStartschildBereit(da);
+    });
+  }, [hubMode]);
+  useEffect(boostsLaden, [boostsLaden]);
 
   useEffect(() => {
     if (!hubMode) return;
@@ -2343,6 +2364,13 @@ export function Runner({
     pfadSpur = 0;
     setNeustartMarke((n) => n + 1);
     spielstand.current = frischerStand('flee');
+    laufBoost.current = null;
+    if (startschild.current) {
+      startschild.current = false;
+      setStartschildBereit(false);
+      spielstand.current.schild = true;
+      laufBoost.current = 'startschild';
+    }
     setPhase('flee');
   }, []);
 
@@ -2518,15 +2546,19 @@ export function Runner({
     const punkte = meter + muenzen * PUNKTE_JE_MUENZE;
     setGutschriftLaeuft(true);
     void api
-      .runnerLauf({ muenzen, punkte, meter })
+      .runnerLauf({ muenzen, punkte, meter, ...(laufBoost.current ? { boost: laufBoost.current } : {}) })
       .then((r) => {
         setHubMuenzen(r.gutgeschrieben);
         setRestHeute(r.restHeute);
         setRangHeuteLauf(r.rangHeute);
       })
       .catch(() => setHubMuenzen(0))
-      .finally(() => setGutschriftLaeuft(false));
-  }, [phase, hubMode]);
+      .finally(() => {
+        setGutschriftLaeuft(false);
+        // Ist der Lauf ohne Antwort geblieben, liegt die Karte noch da.
+        boostsLaden();
+      });
+  }, [phase, hubMode, boostsLaden]);
 
   const oeffneRangliste = useCallback(() => {
     spiele('blatt-auf');
@@ -2739,7 +2771,14 @@ export function Runner({
                   {rangliste.eintraege.map((e) => (
                     <li key={e.rang} className={e.du ? 'is-du' : undefined}>
                       <span className="runner-rang-nr">{e.rang}</span>
-                      <span className="runner-rang-name">{e.displayName}</span>
+                      <span className="runner-rang-name">
+                        {e.displayName}
+                        {e.boost && (
+                          <span className="runner-rang-boost" title={tf('kisten.boost.zeichen', { boost: boostName('startschild') })}>
+                            {' '}🛡
+                          </span>
+                        )}
+                      </span>
                       <span className="runner-rang-punkte">{e.punkte}</span>
                     </li>
                   ))}
@@ -2796,6 +2835,11 @@ export function Runner({
                 </span>
               </div>
               <p className="runner-text runner-text--klein">Am Handy: wischen.</p>
+              {startschildBereit && (
+                <p className="runner-text runner-text--klein">
+                  🛡 {tf('kisten.boosts.startBereit', { boost: boostName('startschild') })}
+                </p>
+              )}
               <button type="button" className="hub-knopf hub-knopf--a-gold runner-knopf" onClick={start}>
                 Los geht's!
               </button>

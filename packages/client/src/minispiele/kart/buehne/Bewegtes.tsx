@@ -9,10 +9,12 @@ import { useFrame } from '@react-three/fiber';
 import { AdditiveBlending, type BufferAttribute, type BufferGeometry, BoxGeometry, Color, ConeGeometry, DoubleSide, type Group, type Mesh, MeshStandardMaterial, type Points } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
-import { useGemalt, useModelle } from '../../golf/neu/stoffe';
-import { hindernisStand } from '../hindernisse';
+import { Stoff, useGemalt, useKacheln, useModelle } from '../../golf/neu/stoffe';
+import { PARKMASS, fassStapel, hindernisStand } from '../hindernisse';
 import type { Rennen } from '../rennen';
 import type { Hindernis } from '../strecke';
+import { KURS } from './gemeinsam';
+import { istWolke } from './wolke';
 import { Kuh } from './Weide';
 
 /** Eine Eisblume mit Seitenästen, zentriert auf (0, 0), Armlänge `r`. */
@@ -222,6 +224,8 @@ const FUNKEN = 4;
 /** Höhe, um die das Fallgitter hochgezogen ist (knapp unter der Tunneldecke). */
 const GITTER_HUB = 4.3;
 const GITTER_HOCH = 4.4;
+/** Deckenhöhe der Steintunnel (Strassenbau, TUNNEL_HOCH): Dort beginnt der Torbau über dem Gitter. */
+const TUNNEL_DECKE = 5.2;
 
 /** Ein Eisengitter quer zur Fahrbahn, das zittert, fällt, unten bleibt und wieder hochgeht. */
 function Fallgitter({ h, rennen }: { h: Hindernis; rennen: React.RefObject<Rennen> }): React.JSX.Element {
@@ -253,33 +257,65 @@ function Fallgitter({ h, rennen }: { h: Hindernis; rennen: React.RefObject<Renne
     g.position.set(st.x, st.y + (1 - st.wert) * GITTER_HUB + zittern, st.z);
     g.rotation.y = -st.rich;
   });
+  // Torbau: Hochgezogen ragte das Gitter 3,5 über das Tunneldach hinaus und stand dort als dünne eigene Wand
+  // mit Lücke — „ins Schloss integrieren“ (Robin, 07.12.2026). Ein gemauerter Block über der Einfahrt nimmt es auf.
+  const ruhe = useMemo(() => hindernisStand(h, r, 0), [h, r]);
+  const kacheln = useKacheln(KURS, ['mauer']);
+  const wolke = istWolke(r);
+  const unten = TUNNEL_DECKE - 0.15;
+  const oben = GITTER_HUB + GITTER_HOCH + 0.5;
   return (
-    <group ref={ref}>
-      {geo && (
-        <mesh geometry={geo}>
-          <meshStandardMaterial color="#3a3a40" metalness={0.6} roughness={0.5} />
+    <>
+      <group ref={ref}>
+        {geo && (
+          <mesh geometry={geo}>
+            <meshStandardMaterial color="#3a3a40" metalness={0.6} roughness={0.5} />
+          </mesh>
+        )}
+      </group>
+      <group position={[ruhe.x, ruhe.y, ruhe.z]} rotation-y={-ruhe.rich}>
+        <mesh position={[0, (unten + oben) / 2, 0]} castShadow receiveShadow>
+          <boxGeometry args={[2.2, oben - unten, breit + 1.1]} />
+          <Stoff kachel={kacheln.mauer} rau={0.95} ton={wolke ? '#f6d3bd' : '#f2bd8c'} />
         </mesh>
-      )}
-    </group>
+        {/* Zinnen auf dem Torbau */}
+        {[-0.3, 0.3].map((z) => (
+          <mesh key={z} position={[0, oben + 0.45, z * (breit + 0.4)]} castShadow>
+            <boxGeometry args={[2.4, 0.9, 0.8]} />
+            <Stoff kachel={kacheln.mauer} rau={0.95} ton={wolke ? '#f6d3bd' : '#f2bd8c'} />
+          </mesh>
+        ))}
+      </group>
+    </>
   );
 }
 
-/** Ein Holzfass, das quer liegend den Hang hinabrollt. Wartet es oben, sieht man es nicht. */
+/**
+ * Ein Holzfass, das quer liegend den Hang hinabrollt. Es kommt aus einem Stapel
+ * am Bahnrand und zerbricht unten am Rand — früher tauchte es mitten auf
+ * der Bahn aus dem Nichts auf und traf, wer gerade dort fuhr (Robin, 07.12.2026).
+ */
 function Fass({ h, rennen }: { h: Hindernis; rennen: React.RefObject<Rennen> }): React.JSX.Element {
   const ref = useRef<Group>(null);
   const rolle = useRef<Group>(null);
   const r = rennen.current.strecke;
+  const stapel = useMemo(() => fassStapel(h, r), [h, r]);
+  const wuensche = useMemo(() => [{ modell: 'faesser' }], []);
+  const { modelle } = useModelle(wuensche, '/kart');
+  const stapelmodell = useMemo(() => modelle.faesser?.clone() ?? null, [modelle.faesser]);
   useFrame(() => {
     const g = ref.current;
     if (!g) return;
     const st = hindernisStand(h, r, Math.max(0, rennen.current.zeit));
-    g.visible = st.scharf;
+    const gross = st.gross ?? 1;
+    g.visible = gross > 0.02;
+    g.scale.setScalar(Math.max(0.02, gross));
     g.position.set(st.x, st.y, st.z);
     g.rotation.y = -st.rich;
     // Es rollt gegen die Fahrtrichtung: um die Querachse rückwärts.
     if (rolle.current) rolle.current.rotation.z = st.wert;
   });
-  return (
+  const fass = (
     <group ref={ref}>
       <group ref={rolle}>
         <mesh rotation-x={Math.PI / 2}>
@@ -299,6 +335,21 @@ function Fass({ h, rennen }: { h: Hindernis; rennen: React.RefObject<Rennen> }):
         </mesh>
       </group>
     </group>
+  );
+  return (
+    <>
+      {fass}
+      <group position={[stapel.x, stapel.y, stapel.z]} rotation-y={-stapel.rich}>
+        {stapelmodell ? (
+          <primitive object={stapelmodell} scale={2.4} />
+        ) : (
+          <mesh position={[0, 0.8, 0]}>
+            <cylinderGeometry args={[1.2, 1.4, 1.6, 12]} />
+            <meshStandardMaterial color="#9a6232" roughness={0.8} />
+          </mesh>
+        )}
+      </group>
+    </>
   );
 }
 
@@ -329,6 +380,44 @@ function Heuwagen({ h, rennen }: { h: Hindernis; rennen: React.RefObject<Rennen>
   );
 }
 
+/**
+ * Ein stehendes Hindernis am Rand (parkender Heuwagen, Kistenstapel, Karren). Steht still, darum
+ * genügt eine feste Lage — kein useFrame. Heuwagen aus dem Golfordner, Kisten und Karren aus `/kart`.
+ */
+function Parkt({ h, rennen }: { h: Hindernis; rennen: React.RefObject<Rennen> }): React.JSX.Element {
+  const r = rennen.current.strecke;
+  const modell = h.plan.modell ?? 'heuwagen';
+  const st = useMemo(() => hindernisStand(h, r, 0), [h, r]);
+  const wuensche = useMemo(() => [{ modell }], [modell]);
+  const { modelle } = useModelle(wuensche, modell === 'heuwagen' ? '' : '/kart');
+  const m = PARKMASS[modell];
+  // Eine Sperre: das Modell nebeneinander quer zur Fahrt, gleichmäßig über ihre Breite verteilt (lokal z = quer).
+  const stuecke = useMemo(() => {
+    // Dicht an dicht (leicht überlappend): Mit Lücken sah die Sperre durchlässig aus, obwohl sie es nicht ist.
+    const n = Math.max(1, Math.ceil(st.quer / (m.quer * 0.8)));
+    return Array.from({ length: n }, (_, i) => (n === 1 ? 0 : -st.quer + m.quer + (i * (2 * st.quer - 2 * m.quer)) / (n - 1)));
+  }, [st.quer, m.quer]);
+  const kopien = useMemo(() => stuecke.map(() => modelle[modell]?.clone() ?? null), [stuecke, modelle, modell]);
+  return (
+    <group position={[st.x, st.y, st.z]} rotation-y={-st.rich}>
+      {stuecke.map((z, i) => {
+        const eigen = kopien[i];
+        // Leicht versetzt und verdreht, damit eine Fassreihe nicht wie aus dem Lineal aussieht.
+        const ruck = ((i * 37) % 5) / 10 - 0.2;
+        return eigen ? (
+          // Ohne Drehung stünde der Heuwagen quer (der fahrende kreuzt so, siehe oben): um 90° gedreht steht er längs.
+          <primitive key={i} object={eigen} scale={m.mass} position={[ruck, 0, z]} rotation-y={Math.PI / 2 + ruck} />
+        ) : (
+          <mesh key={i} position={[0, 0.9, z]}>
+            <boxGeometry args={[m.laengs * 2, 1.8, m.quer * 2]} />
+            <meshStandardMaterial color="#b98a4a" roughness={1} />
+          </mesh>
+        );
+      })}
+    </group>
+  );
+}
+
 export function Hindernisse({ rennen }: { rennen: React.RefObject<Rennen> }): React.JSX.Element {
   const liste = rennen.current.strecke.hindernisse;
   return (
@@ -340,6 +429,8 @@ export function Hindernisse({ rennen }: { rennen: React.RefObject<Rennen> }): Re
           <Fass key={i} h={h} rennen={rennen} />
         ) : h.plan.art === 'kuh' ? (
           <Kuh key={i} h={h} rennen={rennen} />
+        ) : h.plan.art === 'parkt' ? (
+          <Parkt key={i} h={h} rennen={rennen} />
         ) : (
           <Heuwagen key={i} h={h} rennen={rennen} />
         ),

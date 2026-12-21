@@ -10,7 +10,8 @@ function partie() {
     seats: 2,
     rounds: 1,
     seed: 42,
-    seedHex: 'deadbeefcafebabe0123456789abcdef',
+    // Gerade letzte Ziffer: Sitz 0 faengt an (siehe den Losentest unten).
+    seedHex: 'deadbeefcafebabe0123456789abcdee',
   });
 }
 
@@ -81,6 +82,25 @@ describe('Adapter', () => {
     assert.equal(filler.legalActions(p, 0).length, FARBEN_JE_SPIELART.nebel - 2);
     assert.equal(filler.legalActions(p, 1).length, 0);
     assert.equal(filler.isFinished(p), false);
+  });
+
+  it('lost zu zweit, wer anfaengt — der andere bekommt den Ausgleich (07.12.2026)', () => {
+    const mit = (hex: string) =>
+      filler.createParty({ config: { ...DEFAULT_REGELN, variante: 'build' }, seats: 2, rounds: 1, seed: 1, seedHex: hex });
+    const null_ = mit('deadbeefcafebabe0123456789abcdee');
+    const eins = mit('deadbeefcafebabe0123456789abcdef');
+    assert.equal(filler.currentActor(null_), 0);
+    assert.equal(filler.currentActor(eins), 1);
+    // Ausgleich (Build: eine Mauer mehr ueber den Startstern) beim Nachziehenden.
+    assert.ok(null_.barrierenUebrig[1]! > null_.barrierenUebrig[0]!);
+    assert.ok(eins.barrierenUebrig[0]! > eins.barrierenUebrig[1]!);
+    assert.equal(eins.nachziehender, 0);
+    assert.equal('nachziehender' in null_, false);
+    // Ueber viele Saaten faengt jeder Sitz mal an.
+    const anfaenger = new Set(
+      Array.from({ length: 16 }, (_, i) => filler.currentActor(mit(`deadbeefcafebabe0123456789abcde${i.toString(16)}`))),
+    );
+    assert.deepEqual([...anfaenger].sort(), [0, 1]);
   });
 
   it('ueberlebt Speichern und Laden', () => {

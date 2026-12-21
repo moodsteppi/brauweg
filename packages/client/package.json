@@ -6,7 +6,8 @@
   "description": "Web-Client als PWA. Kennt nur das Protokoll, keine Spielregeln.",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build && node ../../werkzeug/schrift-ohne-data.mjs dist",
+    "build": "tsc --noEmit && vite build && vite build --config raid/vite.config.ts && node ../../werkzeug/schrift-ohne-data.mjs dist",
+    "dev:raid": "vite --config raid/vite.config.ts",
     "preview": "vite preview",
     "test": "vitest run"
   },

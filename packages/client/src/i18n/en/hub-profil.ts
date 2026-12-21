@@ -41,6 +41,7 @@ export default {
   'profil.trophaeen.leer': 'No matches played yet.',
   'profil.trophaeen.zeile': '{partien} matches · {siege} wins',
   'profil.trophaeen.hinweis': 'You earn trophies against bots too - just not with a guest at the table or training on.',
+  'profil.trophaeen.hinweisKisten': 'You earn trophies in every game with others - just not when you choose to play against bots or training is on.',
   'profil.konto.titel': 'Account',
   'profil.konto.sichern': 'Secure account',
   'profil.konto.gast': 'You\'re playing as a guest',

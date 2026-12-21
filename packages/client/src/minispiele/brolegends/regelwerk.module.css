@@ -1,0 +1,458 @@
+/* Das Regelwerk von BroLegends: eine Seite aus dunklem Glas mit goldenem Rand, wie Händler und Übersicht. */
+.schleier {
+  position: fixed;
+  inset: 0;
+  z-index: 4000;
+  display: grid;
+  place-items: center;
+  padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+  background: rgba(3, 4, 16, 0.72);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  color: #f6efe0;
+  font-family: inherit;
+}
+.blatt {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  width: min(100%, 1040px);
+  height: min(100%, 860px);
+  border-radius: 22px;
+  border: 1.5px solid rgba(242, 197, 92, 0.6);
+  background:
+    radial-gradient(70% 40% at 10% 0%, rgba(140, 80, 220, 0.32), transparent 70%),
+    radial-gradient(60% 40% at 100% 100%, rgba(60, 130, 255, 0.18), transparent 70%),
+    linear-gradient(rgba(24, 17, 58, 0.97), rgba(9, 7, 28, 0.98));
+  box-shadow:
+    0 24px 80px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+.kopf {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px 8px;
+}
+.kopf h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 24px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  color: #ffe27a;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.45);
+}
+.kopf h2 svg {
+  width: 28px;
+  height: 28px;
+}
+.zu {
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(242, 197, 92, 0.6);
+  background: rgba(255, 226, 122, 0.12);
+  color: #ffe9a8;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.reiter {
+  display: flex;
+  gap: 6px;
+  padding: 4px 14px 10px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-bottom: 1px solid rgba(242, 197, 92, 0.25);
+}
+.reiter::-webkit-scrollbar {
+  display: none;
+}
+.reiter button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 13px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: #d9d3ee;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.reiter button svg {
+  width: 18px;
+  height: 18px;
+}
+.reiter button[aria-pressed='true'] {
+  border-color: #ffe27a;
+  background: linear-gradient(#ffd971, #e59a1c);
+  color: #2a1a05;
+}
+.inhalt {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 14px 18px 22px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.abschnitt {
+  margin: 0 0 18px;
+}
+.abschnitt > h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0 0 8px;
+  font-size: 17px;
+  font-weight: 900;
+  color: #ffe9a8;
+}
+.abschnitt > h3 small {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #b9b1d6;
+}
+/* Die Regelliste vom Startblatt steht hier ohne ihren oberen Abstand. */
+.abschnitt > ul:first-of-type {
+  margin-top: 0;
+}
+.vorwort {
+  margin: 0 0 12px;
+  color: #d6d0ea;
+}
+.fakten {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+  color: #dcd6ee;
+}
+.fakten li {
+  position: relative;
+  padding-left: 16px;
+}
+.fakten li::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 0.55em;
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  background: #f2c55c;
+  transform: rotate(45deg);
+}
+/* ---- Elemente ---- */
+.elemente {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 10px;
+}
+.element {
+  --farbe: #ffe9a8;
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 16px;
+  border: 1.5px solid color-mix(in srgb, var(--farbe) 55%, transparent);
+  background: linear-gradient(color-mix(in srgb, var(--farbe) 14%, transparent), rgba(10, 8, 30, 0.5));
+}
+.element header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.element h4 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 900;
+  color: var(--farbe);
+}
+.element header p {
+  margin: 0;
+  font-size: 13px;
+  color: #d6d0ea;
+}
+.stufen {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 5px;
+}
+.stufen li {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+  font-size: 12.5px;
+  color: #dcd6ee;
+}
+.stufen li > b {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  background: var(--farbe);
+  color: #12102a;
+  font-size: 13px;
+  font-weight: 900;
+}
+.stufen li > span {
+  display: grid;
+  gap: 1px;
+}
+.weiter {
+  justify-self: start;
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1.5px solid color-mix(in srgb, var(--farbe) 60%, transparent);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--farbe);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+/* ---- Filter der Fähigkeiten ---- */
+.filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 14px;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chip {
+  --farbe: #ffe9a8;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 12px 0 6px;
+  border-radius: 999px;
+  border: 1.5px solid color-mix(in srgb, var(--farbe) 45%, transparent);
+  background: rgba(255, 255, 255, 0.05);
+  color: #e6e0f6;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.chip[aria-pressed='true'] {
+  border-color: var(--farbe);
+  background: color-mix(in srgb, var(--farbe) 28%, rgba(10, 8, 30, 0.6));
+  color: #fff;
+  box-shadow: 0 0 16px color-mix(in srgb, var(--farbe) 45%, transparent);
+}
+.raenge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 800;
+  color: #b9b1d6;
+}
+.raenge button {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.05);
+  color: #e6e0f6;
+  font: inherit;
+  font-weight: 900;
+  cursor: pointer;
+}
+.raenge button[aria-pressed='true'] {
+  border-color: #ffe27a;
+  background: rgba(255, 226, 122, 0.2);
+  color: #ffe27a;
+}
+/* ---- Karten: Fähigkeit, Auto-Angriff, Gegenstand, Monster ---- */
+.karten {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 8px;
+}
+.karte {
+  --farbe: #ffe9a8;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1.5px solid color-mix(in srgb, var(--farbe) 38%, transparent);
+  background: linear-gradient(color-mix(in srgb, var(--farbe) 9%, transparent), rgba(10, 8, 30, 0.45));
+}
+.karte h4 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin: 0 0 3px;
+  font-size: 15.5px;
+  font-weight: 900;
+  color: #fff;
+}
+.karte h4 small {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--farbe);
+}
+.karte p {
+  margin: 0 0 6px;
+  font-size: 13px;
+  color: #d6d0ea;
+}
+.preis {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #ffe27a !important;
+}
+.preis svg {
+  width: 14px;
+  height: 14px;
+}
+.wirkung b {
+  color: var(--farbe);
+}
+.teile {
+  font-size: 12px !important;
+  color: #a9a1c8 !important;
+}
+.marken {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+}
+.rund {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(242, 197, 92, 0.6);
+  background: radial-gradient(circle at 35% 30%, rgba(255, 226, 122, 0.3), rgba(20, 14, 50, 0.9));
+}
+.rund svg {
+  width: 30px;
+  height: 30px;
+}
+/* ---- Wirkungen ---- */
+.wirkarten {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 8px 16px;
+}
+.wirkarten li {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  font-size: 13px;
+  color: #d6d0ea;
+}
+/* ---- Der Knopf auf dem Startbild ---- */
+.knopf {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 58px;
+  padding: 8px 16px;
+  border-radius: 16px;
+  border: 1.5px solid rgba(242, 197, 92, 0.7);
+  background:
+    radial-gradient(90% 120% at 0% 0%, rgba(140, 80, 220, 0.4), transparent 70%),
+    linear-gradient(rgba(34, 24, 78, 0.94), rgba(14, 10, 38, 0.95));
+  color: #f6efe0;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 0 18px rgba(242, 197, 92, 0.18);
+}
+.knopf svg {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  color: #ffe27a;
+}
+.knopf span {
+  display: grid;
+  gap: 1px;
+}
+.knopf b {
+  font-size: 17px;
+  font-weight: 900;
+  color: #ffe27a;
+}
+.knopf small {
+  font-size: 12px;
+  font-weight: 700;
+  color: #cfc8e6;
+}
+.knopf[data-klein] {
+  width: auto;
+  min-height: 44px;
+  margin: 8px auto 0;
+  padding: 6px 14px;
+}
+.knopf:active {
+  transform: translateY(2px);
+}
+@media (max-width: 640px) {
+  .schleier {
+    padding: 0;
+  }
+  .blatt {
+    width: 100%;
+    height: 100%;
+    border-radius: 0;
+    border-width: 0;
+  }
+  .kopf {
+    padding: max(12px, env(safe-area-inset-top)) 14px 6px;
+  }
+  .kopf h2 {
+    font-size: 21px;
+  }
+  .inhalt {
+    padding: 12px 14px max(20px, env(safe-area-inset-bottom));
+  }
+  .karten,
+  .elemente,
+  .wirkarten {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .wirkarten li {
+    grid-template-columns: 118px minmax(0, 1fr);
+  }
+}

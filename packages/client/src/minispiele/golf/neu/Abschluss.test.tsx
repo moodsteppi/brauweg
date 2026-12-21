@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { Abschluss, mitServerPlaetzen } from './Abschluss';
 import { sitzNamen } from './helfer';
 import { beispielAbschluss, beispielFarben, beispielSitze } from './testdaten';
+import { setzeUmfang } from '../../../umfang';
 
 /*
  * Der Abschluss: Podest, Trophäen, Lochwerte, „Noch einmal".
@@ -111,8 +112,10 @@ describe('Abschluss', () => {
     expect(minus.container.querySelector('[data-golf-trophaeen]')).not.toHaveAttribute('data-plus');
   });
 
-  it('sagt mit einem Gast am Tisch, dass die Runde nicht zählt', () => {
+  it('sagt mit einem Gast am Tisch, dass die Runde nicht zählt (alte Regel, ohne Umfang `kisten`)', () => {
+    setzeUmfang(['golf']);
     const { container } = abschluss({ gastAmTisch: true });
+    setzeUmfang(null);
     expect(container.querySelector('[data-gast-hinweis]')).toHaveTextContent(
       'Ein Gast spielt mit - diese Runde zählt nicht für die Rangliste.',
     );

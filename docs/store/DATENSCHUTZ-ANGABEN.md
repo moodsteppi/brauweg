@@ -64,6 +64,23 @@ Absturzberichte.
 
 ---
 
+## ⚠ Neu ab dem nächsten Release: Nutzungsanalyse mit Einwilligung (11.12.2026)
+
+Seit dem Tracking-Zweig vom 11.12.2026 (`docs/TRACKING.md`) schreibt die App
+**nach „Zulassen“ im Einwilligungsbanner** Bildschirme, Knopfdrücke, Trichterschritte
+und geöffnete Spiele mit einer zufälligen Gerätekennung in die eigene Datenbank
+(`analyse_ereignis`, 90 Tage). Kein Dritter, keine Werbung. Für den Release, der
+das enthält, die Angaben **vor dem Einreichen** anpassen:
+
+- **Apple:** bei *Produktinteraktion* und *Geräte-ID* zusätzlich den Zweck
+  **Analyse** ankreuzen (verknüpft: ja, Tracking: **nein** — es geht an niemanden
+  außerhalb, also kein „Tracking“ im Sinne von Apple, und kein ATT-Dialog).
+- **Google:** *App-Aktivität → App-Interaktionen* und *Geräte- oder andere IDs*:
+  Zweck **Analysen** ergänzen, „optional“ (Nutzer kann ablehnen), nicht geteilt.
+- Die Tabellen unten sind noch der alte Stand — wer einreicht (Tom), zieht sie mit.
+
+---
+
 ## Apple „App Privacy"
 
 App Store Connect → App → *App-Datenschutz*. Frage „Erheben Sie Daten?":

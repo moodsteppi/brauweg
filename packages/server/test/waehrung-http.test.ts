@@ -101,8 +101,9 @@ test('/api/me bringt beide Waehrungen, das Getragene und die Bereitschaft mit', 
     assert.equal(me.gems, 0);
     // Nichts an: ein leeres Objekt, nicht null - der Client greift darauf zu.
     assert.deepEqual(me.avatar, {});
-    // Die Tagestruhe steht bereit, Aufgaben noch nicht.
-    assert.deepEqual(me.bereit, { truhen: 1, aufgaben: 0, weg: 0 });
+    // Die Tagestruhe steht bereit, Aufgaben noch nicht. Die Tageskiste
+    // (Umfang `kisten`) braucht erst 5 erfuellte Aufgaben.
+    assert.deepEqual(me.bereit, { truhen: 1, aufgaben: 0, weg: 0, kisten: 0 });
   } finally {
     await abbauen(a);
   }
@@ -125,7 +126,8 @@ test('/api/me zaehlt, was bereitliegt', async () => {
     });
 
     const me = (await a.app.inject({ method: 'GET', url: '/api/me', cookies: a.cookie })).json();
-    assert.deepEqual(me.bereit, { truhen: 4, aufgaben: 3, weg: 0 });
+    // Kisten: die drei Stufenkisten; die Tageskiste fehlt noch (3 von 5 Aufgaben).
+    assert.deepEqual(me.bereit, { truhen: 4, aufgaben: 3, weg: 0, kisten: 3 });
 
     // Nach dem Abholen einer Belohnung sinkt der Zaehler.
     await a.app.inject({
@@ -134,7 +136,7 @@ test('/api/me zaehlt, was bereitliegt', async () => {
       cookies: a.cookie,
     });
     const danach = (await a.app.inject({ method: 'GET', url: '/api/me', cookies: a.cookie })).json();
-    assert.deepEqual(danach.bereit, { truhen: 4, aufgaben: 2, weg: 0 });
+    assert.deepEqual(danach.bereit, { truhen: 4, aufgaben: 2, weg: 0, kisten: 3 });
     assert.equal(danach.coins, 5);
   } finally {
     await abbauen(a);
@@ -233,7 +235,7 @@ test('Kaufen und Anziehen laufen ueber die Leitung durch', async () => {
     // keines — der Test war rot, ohne dass am Shop etwas falsch war). Dann der
     // zweite Weg derselben Route: ein Skin zum Katalogpreis in Münzen.
     const imMarkt = markt.angebote.find((o: { aufgedeckt: boolean; artikel: { art: string } | null }) => o.aufgedeckt && o.artikel?.art === 'pinguin');
-    const skin = requireStueck('skin-mia');
+    const skin = requireStueck('skin-lebkuchen');
     const angebot = imMarkt ?? { artikel: { id: skin.id, slot: skin.slot }, preis: skin.preis.coins };
     assert.ok(angebot.preis <= 5000, 'das Guthaben reicht');
     const itemId = angebot.artikel.id, slot = angebot.artikel.slot;

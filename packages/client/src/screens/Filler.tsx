@@ -24,6 +24,7 @@ import { serverAdresse } from '../laufzeit';
 import { HelleKopfzeile } from '../kopfzeile';
 import { TurnClock } from '../tisch';
 import { GastHinweis } from '../tisch/GastHinweis';
+import { pcZoom, rechteckImLayout } from '../pc-gross';
 import { mitFett } from './ClanTeile';
 import { HbBlatt, useRueckfrage } from './HbBlatt';
 import { SpielAbschnitt, SpielRahmen, SpielWahl } from './SpielEinstieg';
@@ -1258,11 +1259,20 @@ export function Brett({
    * Text am Brett (Niklas, 06.12.2026) — der Knopf leuchtet kurz rot, dazu
    * ein Doppel-Tick.
    */
-  const [abgelehnt, setAbgelehnt] = useState(0);
+  /*
+   * Der Zaehler gehoert zu EINEM Zug (`zug` aus der Sicht). Der Knopf am Zug
+   * wird beim Gegnerzug abgebaut und danach neu aufgebaut — mit einem
+   * Zaehler aus dem Zug davor stand das Kreuz dann sofort wieder da, und zu
+   * Beginn des eigenen Zuges blinkte "gesperrt", ohne dass man etwas getippt
+   * hatte (Niklas, 07.12.2026). Ein Zuruecksetzen per Effekt kaeme einen
+   * Frame zu spaet; deshalb zaehlt nur, was in diesem Zug getippt wurde.
+   */
+  const [abgelehntStand, setAbgelehntStand] = useState<{ zug: number; n: number }>({ zug: -1, n: 0 });
+  const abgelehnt = abgelehntStand.zug === gesendet.zug ? abgelehntStand.n : 0;
   const lehneAb = useCallback((): void => {
-    setAbgelehnt((n) => n + 1);
+    setAbgelehntStand((alt) => ({ zug: gesendet.zug, n: (alt.zug === gesendet.zug ? alt.n : 0) + 1 }));
     fuehlen('gesperrt');
-  }, []);
+  }, [gesendet.zug]);
   const brettRef = useRef<HTMLDivElement>(null);
   const kopfRef = useRef<HTMLDivElement>(null);
   const knopfRef = useRef<HTMLButtonElement>(null);
@@ -1302,7 +1312,10 @@ export function Brett({
   // Zeichnen liest das Element sie aus dem Ref, danach wird direkt gesetzt.
   const schwebeLage = useRef('');
   const schwebeAn = (x: number, y: number): void => {
-    schwebeLage.current = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
+    // x/y kommen in Bildschirmpixeln (Zeiger, Rechteck); gesetzt wird im
+    // am PC gezoomten Baum (pc-gross.ts).
+    const z = pcZoom();
+    schwebeLage.current = `translate(${x / z}px, ${y / z}px) translate(-50%, -50%)`;
     const el = schwebeRef.current;
     if (el) el.style.transform = schwebeLage.current;
   };
@@ -1406,8 +1419,9 @@ export function Brett({
         ? knopfRef.current
         : kopfRef.current?.querySelector(`.fl-spieler[data-sitz="${sitz}"] .fl-name`);
     if (!start || !ziel || typeof (ziel as HTMLElement).animate !== 'function') return;
-    const a = start.getBoundingClientRect();
-    const b = ziel.getBoundingClientRect();
+    // Layout-Pixel: Der Flieger haengt im (am PC gezoomten) Body.
+    const a = rechteckImLayout(start);
+    const b = rechteckImLayout(ziel);
     const flieger = document.createElement('span');
     flieger.className = 'fl-flugmauer';
     flieger.setAttribute('aria-hidden', 'true');

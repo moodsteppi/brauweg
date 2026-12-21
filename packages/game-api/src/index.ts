@@ -135,6 +135,13 @@ export type GameId =
    * Gateway; das Modul verwahrt Start und Zielzeiten (docs/KART-PLAN.md).
    */
   | 'kart'
+  /**
+   * BroLegends (seit dem 08.12.2026): Pinguin-Duell auf zwei Lanes, Echtzeit
+   * wie das Kartrennen — `currentActor` immer null, `legalActions` leer.
+   * Der Gastgeber rechnet die Welt und funkt sie als `kartfunk` am Modul
+   * vorbei; das Modul verwahrt Start und Ausgang (docs/BROLEGENDS.md).
+   */
+  | 'brolegends'
   | 'dreckbro'
   /**
    * Cabo/Cambio: Ablegespiel mit vier verdeckten Karten, Werte minimieren.
@@ -613,6 +620,21 @@ export interface GameModule<TParty, TAction, TView, TConfig> {
 
   /** Beendet die laufende Schaupause nach Ablauf der Zeit. */
   advanceInterlude?(party: TParty): TParty;
+
+  /**
+   * Merkmal der laufenden Schaupause, wie `phaseKey` für Phasen: Wechselt es,
+   * stellt die Plattform eine neue Frist, statt die alte weiterlaufen zu lassen.
+   *
+   * Nötig, wenn zwei Pausen OHNE Zug dazwischen aufeinanderfolgen. Beim
+   * Doppelkopf endet die Rundenpause mit dem letzten „Weiter“, und gleich danach
+   * kommt die gleichzeitige Vorbehaltsabfrage — auch sie ohne Sitz am Zug. Ohne
+   * Merkmal erbte die Abfrage die Restzeit der Rundenpause, und man wurde nur
+   * ganz kurz gefragt, ob man gesund ist (Robin, 10.12.2026).
+   *
+   * Optional: Ein Modul, dessen Pausen ohnehin durch einen Zug getrennt sind,
+   * lässt es weg.
+   */
+  interludeKey?(party: TParty): string | number | null;
 
   /**
    * Frist der laufenden PHASE — anders als die Schaupause auch dann, wenn

@@ -1,7 +1,7 @@
 /**
  * Pinguin-Skins (Robin, 29.11.2026): Jeder Spieler hat EINEN 3D-Pinguin, und
- * der Skin bestimmt, welcher es ist. `basis` (grüne Kappe, runde Brille,
- * BG-Abzeichen) gehört allen, die übrigen sechs kosten Edelsteine.
+ * der Skin bestimmt, welcher es ist. `basis` (der Standard-Bro) gehört allen,
+ * Lebkuchen und Astronaut kosten Edelsteine (seit dem 07.12.2026, vorher sechs andere).
  *
  * Am Server ist der Skin ein Platz `skin` im Kosmetik-Katalog
  * (`packages/server/src/kosmetik.ts`): Preis und Seltenheit stehen dort, der
@@ -16,7 +16,6 @@
 
 import type { Getragen } from '../api';
 import { FIGUREN, TEILE, type Figur, type Teil } from '../startseite/lobby';
-import { pinguinNeu } from '../startseite/pinguin-schalter';
 
 /** Kennung im Katalog: `skin-<figur>`. */
 export function skinKennung(figur: Figur): string {
@@ -63,8 +62,18 @@ export interface Augen {
   readonly abstand: number;
 }
 
+const BRO_AUGEN: Augen = { x: 188, y: 191, abstand: 62 };
+
 export const AUGEN: Readonly<Record<Figur, Augen>> = {
-  basis: { x: 204.5, y: 171, abstand: 51 },
+  // Tripo-Bros (07.12.2026, Kamera gerade von vorn): gemessen am Standard-Bro
+  // im ersten Bild von `stand` (Zelle 384). Alle teilen dasselbe Netz, nur das
+  // Design wechselt; die gemalten Flecken der Kuh täuschten die Messung.
+  basis: BRO_AUGEN,
+  lebkuchen: BRO_AUGEN,
+  astronaut: BRO_AUGEN,
+  rennfahrer: BRO_AUGEN,
+  kuh: BRO_AUGEN,
+  weihnacht: BRO_AUGEN,
   eisvogel: { x: 206, y: 172, abstand: 52 },
   robin: { x: 202, y: 170, abstand: 54 },
   mia: { x: 206, y: 148, abstand: 57.5 },
@@ -73,12 +82,10 @@ export const AUGEN: Readonly<Record<Figur, Augen>> = {
   jonas: { x: 206, y: 161, abstand: 53.5 },
 };
 
-/** Der neue Grundpinguin (`?pinguin=neu`), gemessen wie oben am 30.11.2026. */
-const AUGEN_BASIS_NEU: Augen = { x: 207, y: 168, abstand: 71 };
 
 /** Augen der Figur, die gerade wirklich gezeigt wird (Probe-Weiche beachtet). */
 export function augenVon(figur: Figur): Augen {
-  return figur === 'basis' && pinguinNeu ? AUGEN_BASIS_NEU : AUGEN[figur];
+  return AUGEN[figur];
 }
 
 /**

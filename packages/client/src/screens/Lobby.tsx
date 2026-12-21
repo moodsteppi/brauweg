@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { STUFEN_SPIELE, vorgabeStufe } from '../bot-stufen';
 import { ApiError, api, type GameDefaults } from '../api';
 import { t } from '../i18n';
+import { imUmfang } from '../umfang';
 import { tf, tn } from '../i18n/einsetzen';
 import type { BotLevel } from '../protocol';
 import { regelBild } from '../regelbilder';
@@ -149,7 +150,7 @@ type Sichtbarkeit = 'on_request' | 'club_only';
  */
 function fussnote(gameId: string, visibility: Sichtbarkeit): string {
   if (visibility === 'club_only') return t('lobby.fuss.clan');
-  if (gameId === 'skat') return t('lobby.fuss.skat');
+  if (gameId === 'skat') return t(imUmfang('kisten') ? 'lobby.fuss.skatKisten' : 'lobby.fuss.skat');
   return t('einstieg.freunde.fuss');
 }
 

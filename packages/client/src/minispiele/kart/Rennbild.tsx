@@ -4,7 +4,8 @@
  * (`ProbeKart.tsx`) und Online-Rennen (`screens/Kartrennen.tsx`) teilen es;
  * was davor und danach kommt (Startblatt, Ergebnis), legen sie selbst darüber.
  *
- * Gelenkt wird wahlweise durch Neigen (Gyro) oder mit zwei Tasten; am
+ * Gelenkt wird am Handy standardmäßig mit einem Joystick (Robin, 08.12.2026),
+ * wahlweise durch Neigen (Gyro) oder mit zwei Pfeiltasten; am
  * Rechner mit den Pfeiltasten, Leertaste = Drift, E = Item. Neigen braucht auf
  * iOS eine Erlaubnis, und die darf nur aus einem Tippen heraus gefragt werden
  * — darum fragt erst der Knopf „Neigen" (`Lenkwahl`).
@@ -15,20 +16,23 @@
  */
 
 import { aktionZuTaste, controllerFrei } from '../../eingabe/belegung';
-import { kartVomPad, usePadSchleife, type KartPad } from '../../eingabe/pads';
+import { useTouchGeraet } from '../../eingabe/geraet';
+import { kartVomPad, usePadFamilie, usePadSchleife, type KartPad } from '../../eingabe/pads';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { figurVonSkin } from '../../spind/skin';
 import { portraitVon } from '../../startseite/lobby';
-import { type Anzeigestand, KartBuehne, type Steuerung } from './Buehne';
+import { abrufstand, type Anzeigestand, KartBuehne, type Steuerung } from './Buehne';
+import { START_FLUG } from './buehne/Kamera';
 import { ItemBild } from './ItemBild';
 import { ITEM_NAME, ITEMS } from './items';
 import { MiniKarte } from './MiniKarte';
+import { PcSteuerung } from './PcSteuerung';
 import { rundeVon } from './physik';
-import { fertig, plaetze, type Rennen } from './rennen';
+import { fertig, plaetze, WIND_VOLL, type Rennen } from './rennen';
 import stil from './kart.module.css';
 
-export type Lenkart = 'neigen' | 'tasten';
+export type Lenkart = 'joystick' | 'tasten' | 'neigen';
 
 /**
  * Bremspedal als gezeichnetes Symbol statt ⏪: Das Emoji ist je Gerät ein blaues Kästchen,
@@ -45,25 +49,33 @@ function Bremspedal({ gross }: { gross: number }): React.JSX.Element {
   );
 }
 
-const SCHLUESSEL = 'brauweg.kart.lenken';
+/**
+ * Neuer Schlüssel seit dem Joystick (08.12.2026): Unter dem alten stand bei fast allen „tasten“ — der frühere
+ * Standard, den man mit einem Tippen im Startblatt bestätigt hatte. Wer damals Neigen gewählt hat, behält es; alle
+ * anderen fahren ab jetzt mit dem Joystick und können die Pfeile im Startblatt zurückholen.
+ */
+const SCHLUESSEL = 'brauweg.kart.lenkart';
+const ALT = 'brauweg.kart.lenken';
 
 export function lenkartLaden(): Lenkart {
-  return localStorage.getItem(SCHLUESSEL) === 'neigen' ? 'neigen' : 'tasten';
+  const wahl = localStorage.getItem(SCHLUESSEL);
+  if (wahl === 'joystick' || wahl === 'tasten' || wahl === 'neigen') return wahl;
+  return localStorage.getItem(ALT) === 'neigen' ? 'neigen' : 'joystick';
 }
 
 interface Orientierungsfrage {
   requestPermission?: () => Promise<'granted' | 'denied'>;
 }
 
-/** Fragt (auf iOS) die Erlaubnis fürs Neigen; ohne sie bleibt es bei den Tasten. Aus einem Tippen heraus aufrufen. */
+/** Fragt (auf iOS) die Erlaubnis fürs Neigen; ohne sie bleibt es beim Joystick. Aus einem Tippen heraus aufrufen. */
 export async function lenkartWaehlen(art: Lenkart): Promise<Lenkart> {
   if (art === 'neigen') {
     const frage = (window.DeviceOrientationEvent as unknown as Orientierungsfrage | undefined)?.requestPermission;
     if (frage) {
       try {
-        if ((await frage()) !== 'granted') art = 'tasten';
+        if ((await frage()) !== 'granted') art = 'joystick';
       } catch {
-        art = 'tasten';
+        art = 'joystick';
       }
     }
   }
@@ -98,18 +110,77 @@ export function querFesthalten(): void {
   o?.lock?.('landscape').catch(() => undefined);
 }
 
-/** Die Wahl zwischen Neigen und Tasten fürs Startblatt. */
+/**
+ * Joystick zum Lenken: nur die Querachse zählt, ein voller Ausschlag ist der halbe Durchmesser. Der Knauf folgt dem
+ * Finger auch außerhalb des Rings (Zeiger eingefangen), damit ein weiter Daumen nicht plötzlich geradeaus fährt.
+ */
+export function Lenkknauf({ onWert, gross = 132 }: { onWert: (x: number) => void; gross?: number }): React.JSX.Element {
+  const mitte = useRef<number | null>(null);
+  const [x, setX] = useState(0);
+  const weit = gross / 2 - 14;
+  const setze = (dx: number): void => {
+    const k = Math.max(-weit, Math.min(weit, dx));
+    setX(k);
+    // Kleine tote Zone: Ein ruhender Daumen zittert, das Kart soll dann geradeaus fahren.
+    const w = k / weit;
+    onWert(Math.abs(w) < 0.08 ? 0 : Math.sign(w) * Math.min(1, (Math.abs(w) - 0.08) / 0.84));
+  };
+  const los = (): void => {
+    mitte.current = null;
+    setze(0);
+  };
+  return (
+    <div
+      className={stil.knaufRing}
+      style={{ width: gross, height: gross }}
+      role="slider"
+      aria-label="Lenken"
+      aria-valuemin={-1}
+      aria-valuemax={1}
+      aria-valuenow={Math.round((x / weit) * 100) / 100}
+      onPointerDown={(e) => {
+        e.preventDefault();
+        const r = e.currentTarget.getBoundingClientRect();
+        mitte.current = r.left + r.width / 2;
+        e.currentTarget.setPointerCapture?.(e.pointerId);
+        setze(e.clientX - mitte.current);
+      }}
+      onPointerMove={(e) => {
+        if (mitte.current !== null) setze(e.clientX - mitte.current);
+      }}
+      onPointerUp={los}
+      onPointerCancel={los}
+    >
+      <span className={stil.knaufSpur} />
+      <span className={stil.knauf} style={{ transform: `translate(calc(-50% + ${x}px), -50%)` }} />
+    </div>
+  );
+}
+
+const LENKARTEN: readonly { art: Lenkart; text: string }[] = [
+  { art: 'joystick', text: '🕹️ Joystick' },
+  { art: 'tasten', text: '◀ ▶ Pfeile' },
+  { art: 'neigen', text: '📱 Neigen' },
+];
+
+/**
+ * Die Steuerung im Startblatt. Am Handy die Wahl zwischen Joystick, Pfeilen und Neigen; am Rechner und überall, wo
+ * ein Controller steckt (auch der Fernseher bei BroRemote), stattdessen Tastatur / Controller mit den Tasten des
+ * Geräts (Robin, 08.12.2026: „am PC ergibt die Handy-Lenkwahl keinen Sinn“).
+ */
 export function Lenkwahl({ lenkart, onWahl }: { lenkart: Lenkart; onWahl: (a: Lenkart) => void }): React.JSX.Element {
+  const touch = useTouchGeraet();
+  const familie = usePadFamilie();
+  if (familie || !touch) return <PcSteuerung familie={familie} />;
   return (
     <>
       <p className={stil.frage}>Wie willst du lenken?</p>
-      <div className={stil.wahl}>
-        <button type="button" data-an={lenkart === 'neigen' ? '' : undefined} onClick={() => void lenkartWaehlen('neigen').then(onWahl)}>
-          📱 Neigen
-        </button>
-        <button type="button" data-an={lenkart === 'tasten' ? '' : undefined} onClick={() => void lenkartWaehlen('tasten').then(onWahl)}>
-          ◀ ▶ Tasten
-        </button>
+      <div className={stil.wahl} style={{ gridTemplateColumns: '1fr 1fr 1fr' }}>
+        {LENKARTEN.map((l) => (
+          <button key={l.art} type="button" data-an={lenkart === l.art ? '' : undefined} onClick={() => void lenkartWaehlen(l.art).then(onWahl)}>
+            {l.text}
+          </button>
+        ))}
       </div>
     </>
   );
@@ -148,14 +219,31 @@ export interface Ergebniszeile {
 }
 
 /** Die Ergebnisliste mit Porträts. */
+/** Ansagen nach einem Treffer oder Fehler: rotes Band statt goldenem. */
+const ANSAGE_SCHLECHT = new Set([
+  'Schneeball!',
+  'Ausgerutscht!',
+  'Qualle!',
+  'Regen!',
+  'Weggewirbelt!',
+  'Umgerutscht!',
+  'Geklaut!',
+  'Zu früh!',
+  'Fallgitter!',
+  'Rums!',
+  'Muh!',
+  'Fass!',
+  'Heuwagen!',
+]);
+
 export function Ergebnisliste({ zeilen }: { zeilen: readonly Ergebniszeile[] }): React.JSX.Element {
   return (
     <ol className={stil.ergebnis}>
       {[...zeilen]
         .sort((a, b) => a.platz - b.platz)
-        .map((z) => (
-          <li key={`${z.platz}-${z.name}`} data-ich={z.ich ? '' : undefined}>
-            <span>{z.platz}.</span>
+        .map((z, n) => (
+          <li key={`${z.platz}-${z.name}`} data-ich={z.ich ? '' : undefined} data-platz={Math.min(z.platz, 4)} style={{ '--i': n } as React.CSSProperties}>
+            <span>{z.platz}</span>
             {/* Das Porträt des Skins, der Rand in Kartfarbe — so erkennt man sich wieder. */}
             <img className={stil.gesicht} src={portraitVon(figurVonSkin(`skin-${z.figur}`))} style={{ borderColor: z.farbe }} alt="" draggable={false} />
             <b>{z.name}</b>
@@ -172,6 +260,52 @@ export function zeilenAusRennen(r: Rennen): Ergebniszeile[] {
   return r.fahrer.map((f, i) => ({ name: f.name, figur: f.figur, farbe: f.farbe, platz: p[i]!, zeit: f.kart.ziel, ich: i === r.ich }));
 }
 
+/**
+ * Gemalte Ladebilder je Strecke (codex, entwuerfe/kartrennen/roh/laden-*.png, 09.12.2026). Eine Liste statt einer
+ * Vermutung: Ohne Bild (Probering, neue Strecken) zeigt der Ladebildschirm nur den Farbverlauf.
+ */
+const LADEBILDER = new Set(['burghof', 'burgnacht', 'wolkeninsel', 'piratenbucht', 'bergwerk', 'sofie', 'weihnachtsmarkt', 'eisberg', 'goettingen']);
+
+/**
+ * Ladebildschirm vor dem Start-Kameraflug: Robin fand den braunen Schleier „blöd“ (09.12.2026). Das gemalte
+ * Streckenbild zoomt langsam, darauf liegen Streckenname und ein Balken, der die wirklich geladenen Modelle und Bilder
+ * zählt. Ist die Bühne fertig, blendet er aus, und der Flug zeigt die volle Strecke.
+ */
+function Ladebild({ kennung, name, ober, fertig }: { kennung: string; name: string; ober?: string; fertig: boolean }): React.JSX.Element {
+  const balken = useRef<HTMLDivElement>(null);
+  const istFertig = useRef(fertig);
+  istFertig.current = fertig;
+  useEffect(() => {
+    // Gezählt wird ab jetzt; davor Begonnenes (Lobby, letzte Bühne) zählt nicht mit.
+    const null0 = abrufstand();
+    let anzeige = 0;
+    let rahmen = 0;
+    const schritt = (): void => {
+      const { begonnen, beendet } = abrufstand();
+      const offen = begonnen - null0.begonnen;
+      // Der Balken eilt nie voraus und erreicht das Ende erst, wenn die Bühne fertig meldet.
+      const ziel = istFertig.current ? 1 : offen > 0 ? Math.min(0.95, (beendet - null0.beendet) / offen) : 0.05;
+      anzeige += (Math.max(anzeige, ziel) - anzeige) * 0.12;
+      if (balken.current) balken.current.style.transform = `scaleX(${anzeige.toFixed(3)})`;
+      rahmen = requestAnimationFrame(schritt);
+    };
+    rahmen = requestAnimationFrame(schritt);
+    return () => cancelAnimationFrame(rahmen);
+  }, []);
+  return (
+    <div className={`${stil.ladebild} ${fertig ? stil.ladebildWeg : ''}`} aria-hidden="true">
+      {LADEBILDER.has(kennung) && <img src={`/kart/laden/${kennung}.webp`} alt="" />}
+      <div className={stil.ladetitel}>
+        {ober && <small>{ober}</small>}
+        <strong>{name}</strong>
+        <div className={stil.ladebalken}>
+          <div ref={balken} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function Rennbild({
   rennen,
   lauf,
@@ -182,6 +316,8 @@ export function Rennbild({
   online = false,
   onZiel,
   onGeladen,
+  vorspann,
+  onVorspannEnde,
   children,
 }: {
   rennen: React.RefObject<Rennen>;
@@ -203,24 +339,61 @@ export function Rennbild({
   onZiel?: () => void;
   /** Die Bühne zeichnet (Online: erst dann darf man „Bereit!“ melden). */
   onGeladen?: () => void;
+  /**
+   * Start-Kameraflug vor dem Rennen (wie bei Mario Kart): Die Kamera fliegt über die Strecke, unten links stehen
+   * Cup und Streckenname. `ober` ist die kleine Zeile darüber (Cup, „Rennen 2 von 4“), `bild` das Cup-Wappen.
+   * Nicht überspringbar; das Startblatt kommt danach (`onVorspannEnde`). Ohne Angabe gibt es keinen Flug.
+   */
+  vorspann?: { ober?: string; bild?: string | null };
+  onVorspannEnde?: () => void;
   children?: React.ReactNode;
 }): React.JSX.Element {
   const [stand, setStand] = useState<Anzeigestand>({ zeit: -3, tempo: 0, boost: false, driftStufe: -1, ansage: '' });
+  // Der Flug gilt je Bühne (`lauf`): Läuft das Rennen schon (Nochmal, Wiederverbinden), gibt es keinen.
+  const [flugLauf, setFlugLauf] = useState<number | null>(vorspann && !laeuft ? lauf : null);
+  const flugAn = flugLauf === lauf && !laeuft;
+  const vorspannEnde = useRef(onVorspannEnde);
+  vorspannEnde.current = onVorspannEnde;
+  useEffect(() => {
+    setFlugLauf(vorspann && !laeuft ? lauf : null);
+    if (!vorspann || laeuft) vorspannEnde.current?.();
+    // Nur beim Bühnenwechsel neu entscheiden — ein späterer Wechsel von `laeuft` beendet den Flug über `flugAn`.
+  }, [lauf]);
+  // Bis die Bühne fertig geladen hat, liegt beim Flug ein Schleier darüber: Sonst sah man im Überblick die kahle Karte,
+  // in die erst nach und nach Bäume und Tiere wuchsen (09.12.2026).
+  const [bildDa, setBildDa] = useState<number | null>(null);
+  const geladen = useCallback(() => {
+    setBildDa(lauf);
+    onGeladen?.();
+    // Ab dem ersten Bild läuft der Flug; das Startblatt kommt, wenn er gelandet ist.
+    setTimeout(() => {
+      setFlugLauf(null);
+      vorspannEnde.current?.();
+    }, START_FLUG * 1000);
+  }, [onGeladen, lauf]);
   const hochkant = useHochkant();
-  const steuerung = useRef<Steuerung>({ lenken: 0, drift: false, bremse: false, zuenden: false });
+  // Am Rechner (Maus/Tastatur) und mit Controller fährt niemand mit dem Finger: Joystick, Pfeile, Pedal, Drift- und
+  // Item-Knopf verdeckten dort nur die Strecke (Robin, 08.12.2026). Das Item steht weiter oben rechts im Fach.
+  const touch = useTouchGeraet();
+  const padFamilie = usePadFamilie();
+  const fingerKnoepfe = touch && !padFamilie;
+  const steuerung = useRef<Steuerung>({ lenken: 0, drift: false, bremse: false, zurueck: false, zuenden: false });
   const tasten = useRef({ links: false, rechts: false });
   const neigung = useRef(0);
+  const knauf = useRef(0);
   useEffect(() => {
-    steuerung.current = { lenken: 0, drift: false, bremse: false, zuenden: false };
+    steuerung.current = { lenken: 0, drift: false, bremse: false, zurueck: false, zuenden: false };
   }, [lauf]);
 
   /** Was der Controller zuletzt meldete — nur Wechsel werden übernommen, sonst überschriebe er Tastatur und Finger. */
-  const pad = useRef<KartPad>({ lenken: 0, drift: false, bremse: false, item: false });
+  /** Startpunkt (clientY) einer Berührung auf dem Item-Knopf; null = kein Finger drauf. */
+  const wisch = useRef<number | null>(null);
+  const pad = useRef<KartPad>({ lenken: 0, drift: false, bremse: false, item: false, zurueck: false });
 
   const lenkenAus = useCallback(() => {
     const t = tasten.current;
     const taste = (t.rechts ? 1 : 0) - (t.links ? 1 : 0);
-    steuerung.current.lenken = taste !== 0 ? taste : pad.current.lenken !== 0 ? pad.current.lenken : lenkart === 'neigen' ? neigung.current : 0;
+    steuerung.current.lenken = taste !== 0 ? taste : pad.current.lenken !== 0 ? pad.current.lenken : lenkart === 'neigen' ? neigung.current : lenkart === 'joystick' ? knauf.current : 0;
   }, [lenkart]);
 
   // Neigen: gamma ist das Kippen nach links/rechts im Hochformat; ±28° ist voller Einschlag.
@@ -248,7 +421,11 @@ export function Rennbild({
       else if (aktion === 'drift') steuerung.current.drift = an;
       else if (aktion === 'bremse') steuerung.current.bremse = an;
       else if (aktion === 'item' && an) steuerung.current.zuenden = true;
-      else return;
+      else if (aktion === 'zurueck') steuerung.current.zurueck = an;
+      else if (aktion === 'hupe') {
+        // Gehalten wiederholt der Browser keydown: nur der erste Druck hupt.
+        if (an && !e.repeat) steuerung.current.hupen = true;
+      } else return;
       e.preventDefault();
       lenkenAus();
     };
@@ -264,19 +441,23 @@ export function Rennbild({
 
   // Controller (Xbox, PlayStation …): alle verbundenen lenken dasselbe Kart, der stärkste Ausschlag zählt.
   usePadSchleife(controllerFrei(), (pads) => {
-    const neu: KartPad = { lenken: 0, drift: false, bremse: false, item: false };
+    const neu: KartPad = { lenken: 0, drift: false, bremse: false, item: false, zurueck: false };
     for (const p of pads) {
       const k = kartVomPad(p);
       if (Math.abs(k.lenken) > Math.abs(neu.lenken)) neu.lenken = k.lenken;
       neu.drift ||= k.drift;
       neu.bremse ||= k.bremse;
       neu.item ||= k.item;
+      neu.zurueck ||= k.zurueck;
+      neu.hupe ||= !!k.hupe;
     }
     const alt = pad.current;
     if (neu.drift !== alt.drift) steuerung.current.drift = neu.drift;
     if (neu.bremse !== alt.bremse) steuerung.current.bremse = neu.bremse;
+    if (neu.zurueck !== alt.zurueck) steuerung.current.zurueck = neu.zurueck;
     // Das Item zündet an der Flanke: Gehalten bliebe es sonst jedes Bild aufs Neue scharf.
     if (neu.item && !alt.item) steuerung.current.zuenden = true;
+    if (neu.hupe && !alt.hupe) steuerung.current.hupen = true;
     pad.current = neu;
     if (neu.lenken !== alt.lenken) lenkenAus();
   });
@@ -307,25 +488,54 @@ export function Rennbild({
   };
 
   const ampel = stand.zeit < 0 && laeuft ? Math.ceil(-stand.zeit) : null;
+  // Rundenwechsel: Ein Band fährt quer durchs Bild („Runde 2“, „Letzte Runde!“). Gemerkt wird die Rennuhr beim
+  // Wechsel; ein neues Rennen beginnt wieder bei Runde 1 und setzt das zurück.
+  const runde = rundeVon(ich.kart, strecke);
+  const rundenWechsel = useRef({ runde: 1, zeit: -99 });
+  if (runde !== rundenWechsel.current.runde) rundenWechsel.current = { runde, zeit: stand.zeit };
+  const rundenBand = runde > 1 && ich.kart.ziel === null && stand.zeit - rundenWechsel.current.zeit < 2 ? runde : null;
+  // Zeitfahren: Abstand zum Geist an der Linie (negativ = schneller).
+  const geistLinie = rundenBand !== null ? r.geist?.runden[rundenBand - 2] : undefined;
+  // Die eigene Linienzeit genau aus der Aufnahme; die Anzeige selbst kommt nur alle 120 ms.
+  const meineLinie = rundenBand !== null ? (r.aufnahme?.runden[rundenBand - 2] ?? rundenWechsel.current.zeit) : 0;
+  const zwischenzeit = geistLinie !== undefined ? meineLinie - geistLinie : null;
   const geradeLos = laeuft && stand.zeit >= 0 && stand.zeit < 0.8;
   const steuern = zeigen && laeuft && !imZiel;
 
   return (
-    <div className={stil.seite}>
+    // Solange gefahren wird, gehört der Controller dem Kart (A = Item), nicht der Knopf-Navigation.
+    <div className={stil.seite} data-pad-spiel={(laeuft && !imZiel) || undefined}>
       <div className={stil.buehne}>
-        <KartBuehne key={lauf} rennen={rennen} steuerung={steuerung} onStand={setStand} laeuft={laeuft && (!hochkant || auto || online)} onGeladen={onGeladen} />
+        <KartBuehne key={lauf} rennen={rennen} steuerung={steuerung} onStand={setStand} laeuft={laeuft && (!hochkant || auto || online)} vorspann={flugAn} onGeladen={geladen} />
       </div>
+
+      {flugAn && <Ladebild kennung={r.strecke.plan.kennung} name={r.strecke.plan.name} ober={vorspann?.ober} fertig={bildDa === lauf} />}
+      {flugAn && vorspann && bildDa === lauf && (
+        <div className={stil.vorspann} aria-live="polite">
+          {vorspann.bild && <img src={vorspann.bild} alt="" />}
+          <div>
+            {vorspann.ober && <small>{vorspann.ober}</small>}
+            <strong>{r.strecke.plan.name}</strong>
+          </div>
+        </div>
+      )}
 
       {zeigen && (
         <>
+          {/* Schneegestöber (09.12.2026): Der Bildrand vereist, die Mitte bleibt frei — man sieht noch, wohin es geht. */}
+          <div className={stil.frost} style={{ opacity: Math.min(1, ich.frost / 0.8) }} aria-hidden="true" />
+          {/* Wasserstrecke (09.12.2026): beim Tauchen ein blaugrüner Schimmer mit wanderndem Lichtnetz von oben. */}
+          {ich.kart.tauchen && <div className={stil.unterwasser} aria-hidden="true" />}
           <div className={stil.kopf}>
-            <div className={stil.platz}>
-              <strong>{platz}</strong>
+            {/* Platz als Plakette: Gold, Silber, Bronze, sonst Eisblau; bei jedem Wechsel springt die Zahl auf. */}
+            <div className={stil.platz} data-platz={Math.min(platz, 4)} style={r.fahrer.length < 2 ? { visibility: 'hidden' } : undefined}>
+              <strong key={platz}>{platz}</strong>
               <span>/{r.fahrer.length}</span>
             </div>
             <div className={stil.mitte}>
               <span className={stil.runde}>
-                Runde {rundeVon(ich.kart, strecke)}/{strecke.plan.runden}
+                <small>Runde</small>
+                <b>{runde}</b>/{strecke.plan.runden}
               </span>
               <span className={stil.zeit}>{zeitText(stand.zeit)}</span>
             </div>
@@ -351,19 +561,56 @@ export function Rennbild({
           </div>
           <MiniKarte strecke={strecke} rennen={r} />
           {stand.driftStufe >= 0 && (
+            // Drei Lämpchen statt Farbwörtern: blau, orange, lila — wie die Funken am Kart.
             <div className={stil.drift} data-stufe={stand.driftStufe}>
-              {['Drift', 'Blau', 'Orange', 'Lila!'][stand.driftStufe]}
+              <span>Drift</span>
+              <i />
+              <i />
+              <i />
             </div>
           )}
-          {stand.ansage && <div className={stil.ansage}>{stand.ansage}</div>}
-          {ampel !== null && <div className={stil.ampel}>{ampel}</div>}
-          {geradeLos && (
-            <div className={stil.ampel} data-los="">
-              LOS!
+          {rundenBand !== null && (
+            <div key={rundenBand} className={stil.rundenband} data-letzte={rundenBand === strecke.plan.runden ? '' : undefined}>
+              <b>{rundenBand === strecke.plan.runden ? 'Letzte Runde!' : `Runde ${rundenBand}`}</b>
+              {zwischenzeit !== null && <small data-besser={zwischenzeit < 0 ? '' : undefined}>{`${zwischenzeit < 0 ? '−' : '+'}${Math.abs(zwischenzeit).toFixed(2)}`}</small>}
+            </div>
+          )}
+          {stand.ansage && (
+            <div key={stand.ansage} className={stil.ansage} data-art={ANSAGE_SCHLECHT.has(stand.ansage) ? 'schlecht' : undefined}>
+              <span>{stand.ansage}</span>
+            </div>
+          )}
+          {steuern && ich.falschUhr > 1 && (
+            <div className={stil.falsch} role="status">
+              {/* Wendepfeil: zurück in Fahrtrichtung. */}
+              <svg viewBox="0 0 32 32" aria-hidden="true">
+                <circle cx="16" cy="16" r="15" fill="#d8261c" stroke="#7a2b00" strokeWidth="2" />
+                <path d="M11 24 V13 a5 5 0 0 1 10 0 V17" fill="none" stroke="#fff" strokeWidth="3.4" strokeLinecap="round" />
+                <path d="M16.5 15.5 L21 21 L25.5 15.5 Z" fill="#fff" />
+              </svg>
+              Falsche Richtung!
+            </div>
+          )}
+          {steuern && ich.windschatten > 0.1 && ich.kart.boost <= 0 && (
+            // Windschatten lädt: Der Balken füllt sich, solange man hinten dranbleibt (Robin, 08.12.2026).
+            <div className={stil.wind} role="status" style={{ '--wind': Math.min(1, ich.windschatten / WIND_VOLL) } as React.CSSProperties}>
+              <span>Windschatten</span>
+              <i />
+            </div>
+          )}
+          {/* Startampel: fünf Lampen, je Sekunde eine mehr rot, bei Los alle grün. */}
+          {(ampel !== null || geradeLos) && (
+            <div className={stil.ampel} data-los={geradeLos ? '' : undefined}>
+              <div className={stil.lampen}>
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <i key={n} data-an={ampel !== null && n <= 6 - ampel ? '' : undefined} />
+                ))}
+              </div>
+              <b key={ampel ?? 'los'}>{ampel ?? 'LOS!'}</b>
             </div>
           )}
 
-          {steuern && (
+          {steuern && fingerKnoepfe && (
             <div className={stil.steuerung}>
               <div className={stil.links}>
                 <button type="button" className={stil.bremsKnopf} aria-label="Bremsen" onPointerDown={bremse(true)} onPointerUp={bremse(false)} onPointerLeave={bremse(false)} onPointerCancel={bremse(false)}>
@@ -378,6 +625,13 @@ export function Rennbild({
                       ▶
                     </button>
                   </div>
+                ) : lenkart === 'joystick' ? (
+                  <Lenkknauf
+                    onWert={(w) => {
+                      knauf.current = w;
+                      lenkenAus();
+                    }}
+                  />
                 ) : (
                   <div className={stil.neigenHinweis}>📱 Handy kippen zum Lenken</div>
                 )}
@@ -387,9 +641,28 @@ export function Rennbild({
                   type="button"
                   className={stil.itemKnopf}
                   disabled={(!ich.item || ich.itemDreh > 0) && ich.kreisel <= 0}
+                  // Tippen zündet nach vorn. Am Handy gibt es keinen freien Daumen für einen eigenen
+                  // Rückblick-Knopf, darum: auf dem Knopf nach unten wischen = zurückblicken, und beim
+                  // Loslassen fliegt das Item nach hinten (Robin, 07.12.).
                   onPointerDown={(e) => {
                     e.preventDefault();
+                    wisch.current = e.clientY;
+                    e.currentTarget.setPointerCapture?.(e.pointerId);
+                  }}
+                  onPointerMove={(e) => {
+                    if (wisch.current === null) return;
+                    steuerung.current.zurueck = e.clientY - wisch.current > 24;
+                  }}
+                  onPointerUp={() => {
+                    if (wisch.current === null) return;
+                    wisch.current = null;
                     steuerung.current.zuenden = true;
+                    // Die Blickrichtung bleibt einen Takt stehen, damit `zuenden` sie noch sieht.
+                    if (steuerung.current.zurueck) window.setTimeout(() => (steuerung.current.zurueck = false), 120);
+                  }}
+                  onPointerCancel={() => {
+                    wisch.current = null;
+                    steuerung.current.zurueck = false;
                   }}
                 >
                   {ich.item && ich.itemDreh <= 0 ? <ItemBild item={ich.item} gross={36} /> : ich.kreisel > 0 ? <ItemBild item="schneeball" gross={36} /> : '·'}

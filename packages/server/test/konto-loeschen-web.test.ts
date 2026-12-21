@@ -101,6 +101,9 @@ test('/konto-loeschen ist die Loesch-Anleitung, nicht die App', async (t) => {
     // Was Google Play auf der Seite sehen will: App-Name, der Weg, was geloescht wird.
     assert.match(antwort.body, /<h1>Konto löschen<\/h1>/, pfad);
     assert.match(antwort.body, /Brauweg/, pfad);
+    // Google Play verlangt, dass die Loeschseite App oder Anbieter nennt — und
+    // im Store heisst die App BroweGGames, nicht Brauweg (07.12.2026).
+    assert.match(antwort.body, /BroweGGames/, pfad);
     assert.match(antwort.body, /Was gelöscht wird/, pfad);
     assert.match(antwort.body, /Was ohne Personenbezug bleibt/, pfad);
   }

@@ -73,7 +73,7 @@ netze = [o for o in bpy.context.scene.objects if o.type == "MESH"]
 def fester_knochen(name):
     n = name.lower()
     if n.startswith(("augweiss", "iris", "pupille", "glanz", "schnabel", "brillenring", "buegel", "steg",
-                     "kappe", "schirm", "knopf", "wange")):
+                     "kappe", "schirm", "knopf", "wange", "helm")):
         return "head"
     if n.startswith("flosse"):
         return "flipper.R" if "_r" in n else "flipper.L"
@@ -328,7 +328,61 @@ bpy.ops.object.select_all(action="DESELECT")
 figur.select_set(True)
 skelett.select_set(True)
 bpy.context.view_layer.objects.active = skelett
-bpy.ops.object.parent_set(type="ARMATURE_AUTO")
+if "stellvertreter" in opt:
+    # Tripo-Netze (07.12.2026, Bro V2 und Skins): 400k Flaechen, offene UV-Naehte,
+    # Zubehoer als lose Koerper — Bone Heat gab dort 0 von 200k Ecken ein Gewicht.
+    # Deshalb die Gewichte auf einem geschlossenen Voxel-Abguss rechnen und per
+    # Data Transfer aufs echte Netz legen; die Textur bleibt unberuehrt.
+    #   --stellvertreter 0.02   Voxelgroesse in m
+    bpy.ops.object.select_all(action="DESELECT")
+    abguss = figur.copy()
+    abguss.data = figur.data.copy()
+    abguss.name = "abguss"
+    bpy.context.scene.collection.objects.link(abguss)
+    # Feste Teile (Helmring, Helmglas) nicht mit abgiessen: Die Kuppel umschliesst
+    # den Kopf, und der Abguss waere sonst eine volle Kugel, deren Gewichte der
+    # Kopf uebernaehme. Sie bekommen ihren Knochen ohnehin fest (starr:).
+    starr_idx = {g.index for g in abguss.vertex_groups if g.name.startswith("starr:")}
+    if starr_idx:
+        bm2 = bmesh.new()
+        bm2.from_mesh(abguss.data)
+        dl = bm2.verts.layers.deform.verify()
+        weg = [v for v in bm2.verts if any(i in starr_idx and w > 0.5 for i, w in v[dl].items())]
+        bmesh.ops.delete(bm2, geom=weg, context="VERTS")
+        bm2.to_mesh(abguss.data)
+        bm2.free()
+    for g in list(abguss.vertex_groups):
+        abguss.vertex_groups.remove(g)
+    bpy.context.view_layer.objects.active = abguss
+    abguss.select_set(True)
+    rm = abguss.modifiers.new("voxel", "REMESH")
+    rm.mode = "VOXEL"
+    rm.voxel_size = float(opt["stellvertreter"])
+    bpy.ops.object.modifier_apply(modifier=rm.name)
+    print(f"[riggen] Abguss: {len(abguss.data.polygons)} Flaechen")
+    skelett.select_set(True)
+    bpy.context.view_layer.objects.active = skelett
+    bpy.ops.object.parent_set(type="ARMATURE_AUTO")
+    bpy.ops.object.select_all(action="DESELECT")
+    figur.select_set(True)
+    skelett.select_set(True)
+    bpy.context.view_layer.objects.active = skelett
+    bpy.ops.object.parent_set(type="ARMATURE_NAME")
+    dt = figur.modifiers.new("gewichte", "DATA_TRANSFER")
+    dt.object = abguss
+    dt.use_vert_data = True
+    dt.data_types_verts = {"VGROUP_WEIGHTS"}
+    dt.vert_mapping = "POLYINTERP_NEAREST"
+    dt.layers_vgroup_select_src = "ALL"
+    dt.layers_vgroup_select_dst = "NAME"
+    bpy.context.view_layer.objects.active = figur
+    # Data Transfer muss vor dem Armature-Modifier stehen
+    while figur.modifiers.find("gewichte") > 0:
+        bpy.ops.object.modifier_move_up(modifier="gewichte")
+    bpy.ops.object.modifier_apply(modifier="gewichte")
+    bpy.data.objects.remove(abguss)
+else:
+    bpy.ops.object.parent_set(type="ARMATURE_AUTO")
 
 # Bone Heat scheitert lautlos: Ecken ohne Gewicht bleiben beim Bewegen im Raum
 # stehen und reissen das Netz auf. Deshalb zaehlen und notfalls dem naechsten

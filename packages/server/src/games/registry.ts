@@ -28,6 +28,7 @@ import { maumau } from '@brauweg/game-maumau';
 import { schwimmen } from '@brauweg/game-schwimmen';
 import { kegeln } from '@brauweg/game-kegeln';
 import { kart } from '@brauweg/game-kart';
+import { brolegends } from '@brauweg/game-brolegends';
 import { dreckbro } from '@brauweg/game-dreckbro';
 import { easypoker } from '@brauweg/game-easypoker';
 import { eiland } from '@brauweg/game-eiland';
@@ -61,6 +62,7 @@ const MODULES: readonly AnyGameModule[] = [
   brobluff as unknown as AnyGameModule,
   kegeln as unknown as AnyGameModule,
   kart as unknown as AnyGameModule,
+  brolegends as unknown as AnyGameModule,
   dreckbro as unknown as AnyGameModule,
   wuerfelglanz as unknown as AnyGameModule,
   bauernskat as unknown as AnyGameModule,
@@ -295,6 +297,11 @@ export const FREIGABE: Readonly<Partial<Record<GameId, SpielFreigabe>>> = {
      Buehne ist eine grosse WebGL-Strecke, und ob sie am echten iPhone mit
      60 Bildern laeuft, ist noch nicht gemessen (Schnitt 9). */
   kart: { web: 'spielbar', app: 'bald' },
+  /* BroLegends, erster Wurf vom 08.12.2026 (docs/BROLEGENDS.md): auf der
+     Webseite spielbar, fuer die Produktion bleibt UMFANG die Obergrenze (dort
+     steht es nicht). In der App „Bald“, bis die Buehne am echten iPhone
+     gemessen ist — dieselbe Vorsicht wie beim Kartrennen. */
+  brolegends: { web: 'spielbar', app: 'bald' },
   /* Vorschau-Spiel mit Moderationsbedarf (freier Text zwischen Sitzen, siehe
      PREVIEW) — in der App gar nicht erst ankuendigen. */
   werwolf: { web: 'bald', app: 'aus' },

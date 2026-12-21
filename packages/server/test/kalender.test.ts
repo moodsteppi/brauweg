@@ -30,7 +30,8 @@ import { eq } from 'drizzle-orm';
 
 import * as schema from '../src/db/schema.js';
 import { createSession } from '../src/auth/service.js';
-import { siegMerker } from '../src/kalender-belohnung.js';
+import { KALENDER_BELOHNUNG, siegMerker } from '../src/kalender-belohnung.js';
+import { KATALOG } from '../src/kosmetik.js';
 import { createTestContext, createVerifiedAccount, seedInvite } from './helpers.js';
 
 const LISTE = 'golf,cambio,mememory';
@@ -263,4 +264,131 @@ test('Kalender: mit UMFANG_KALENDER_WEB=an gilt er auch auf der Webseite (Robin,
   assert.deepEqual(abstimmModiFuer('web', { ...ALLES, kalender }), []);
   assert.deepEqual([...(kalenderFrei(kalender, kalenderGilt(kalender, 'web')) ?? [])].sort(), ['cambio', 'golf']);
   assert.equal(kalenderSicht(kalender, kalenderGilt(kalender, 'web'), () => true).aktiv, true);
+});
+
+test('Kalender-Probetag: auf Staging je Anfrage waehlbar, in der Produktion wirkungslos', async () => {
+  // Tom, 10.12.2026: jedes Tuerchen an einem Tag aufnehmen, je Geraet statt fuer alle.
+  const ctx = await createTestContext();
+  const runtime = new PartyRuntime(ctx.db, { botDelayMs: 0 });
+  await seedInvite(ctx.db);
+  const kalender = kalenderAm('doppelkopf,browort,skat', '2026-12-01');
+  runtime.beiSieg = siegMerker(ctx.db, kalender);
+  const basis = { db: ctx.db, runtime, auth: ctx.auth, cookieSecure: false, sessionTtlDays: 30, umfang: { ...ALLES, kalender } };
+  const staging = await buildApp({ ...basis, stage: 'staging' });
+  const produktion = await buildApp(basis);
+  try {
+    const anna = await createVerifiedAccount(ctx, 'Anna');
+    const token = await createSession(ctx.auth, anna.accountId);
+    const kopf = { origin: APP_ORIGIN, authorization: `Bearer ${token}` };
+    const probe = { ...kopf, 'x-kalender-probe': '3' };
+    const zustaende = async (app: typeof staging, headers: Record<string, string>) =>
+      (await app.inject({ method: 'GET', url: '/api/kalender', headers })).json().tueren.slice(0, 3).map((t: { zustand: string }) => t.zustand);
+
+    assert.deepEqual(await zustaende(staging, kopf), ['heute', 'morgen', 'zu']);
+    assert.deepEqual(await zustaende(staging, probe), ['offen', 'offen', 'heute']);
+    assert.deepEqual(await zustaende(produktion, probe), ['heute', 'morgen', 'zu'], 'Produktion wertet die Kopfzeile nicht aus');
+    // Unsinn in der Kopfzeile zaehlt nicht.
+    assert.deepEqual(await zustaende(staging, { ...kopf, 'x-kalender-probe': '99' }), ['heute', 'morgen', 'zu']);
+
+    // Die Freigabe folgt dem Probetag — auch die Spielliste.
+    const spiele = async (headers: Record<string, string>) =>
+      (await staging.inject({ method: 'GET', url: '/api/games', headers })).json().map((g: { id: string }) => g.id);
+    assert.ok(!(await spiele(kopf)).includes('skat'));
+    assert.ok((await spiele(probe)).includes('skat'));
+
+    // Der Sieg kommt aus der Laufzeit, ohne Anfrage: Er zaehlt, weil der Abruf oben den Tag am Konto gemerkt hat.
+    await zustaende(staging, probe);
+    await runtime.beiSieg!(anna.accountId, 'skat');
+    const abgeholt = await staging.inject({ method: 'POST', url: '/api/kalender/belohnung/skat', headers: probe });
+    assert.equal(abgeholt.statusCode, 200, abgeholt.body);
+    assert.equal(abgeholt.json().tueren[2].belohnung.zustand, 'abgeholt');
+
+    // Zurueck aufs echte Datum: Der Abruf ohne Kopfzeile vergisst den Tag wieder.
+    await zustaende(staging, kopf);
+    const ben = await createVerifiedAccount(ctx, 'Ben');
+    await runtime.beiSieg!(ben.accountId, 'skat');
+    const benKopf = { origin: APP_ORIGIN, authorization: `Bearer ${await createSession(ctx.auth, ben.accountId)}`, 'x-kalender-probe': '3' };
+    // Ben hatte beim Sieg keinen Probetag: Tuerchen 3 war fuer ihn zu, also nichts gewonnen.
+    const benTuer = (await staging.inject({ method: 'GET', url: '/api/kalender', headers: benKopf })).json().tueren[2];
+    assert.equal(benTuer.belohnung.zustand, 'offen');
+  } finally {
+    await staging.close();
+    await produktion.close();
+    await ctx.close();
+  }
+});
+
+test('Kalender-Belohnung: jedes der 24 Tuerchen hat ein eigenes Stueck aus dem Katalog (Tom, 10.12.2026)', () => {
+  // Die Reihenfolge auf staging vom 10.12.2026. Ein Tuerchen ohne Eintrag zeigte
+  // keine Belohnung an — genau das war ab Tuerchen 8 der Fall.
+  const spiele = [
+    'doppelkopf', 'browort', 'skat', 'brochess', 'kartenmanufaktur', 'cambio', 'dreckbro', 'wizard',
+    'easypoker', 'ice-clash', 'mememory', 'golf', 'tafelrunde', 'wuerfelglanz', 'schwimmen', 'eiland',
+    'brosiedler', 'filler', 'kegeln', 'building', 'brobluff', 'maumau', 'bauernskat', 'partykiste',
+  ];
+  const stuecke = spiele.map((spiel) => KALENDER_BELOHNUNG[spiel]);
+  assert.deepEqual(spiele.filter((_, i) => !stuecke[i]), [], 'Tuerchen ohne Belohnung');
+  assert.equal(new Set(stuecke).size, spiele.length, 'ein Stueck doppelt vergeben');
+  for (const stueck of stuecke) {
+    const eintrag = KATALOG.find((k) => k.id === stueck);
+    assert.ok(eintrag, `${stueck} steht nicht im Katalog`);
+    // Ein Stueck zum Preis 0 gehoert schon allen — das waere keine Belohnung.
+    assert.ok(eintrag.herkunft === 'geschenk' || eintrag.preis.coins > 0, `${stueck} gehoert allen`);
+  }
+});
+
+test('Kalender-Belohnung: Ice Clash zaehlt nur, wenn die Arena den Sieg bestaetigt; Building und Brosiedler aus ihren Tabellen', async () => {
+  const ctx = await createTestContext();
+  const runtime = new PartyRuntime(ctx.db, { botDelayMs: 0 });
+  await seedInvite(ctx.db);
+  const kalender = kalenderAm('ice-clash,building,brosiedler', '2026-12-03');
+  const app = await buildApp({
+    db: ctx.db, runtime, auth: ctx.auth, cookieSecure: false, sessionTtlDays: 30,
+    umfang: { ...ALLES, kalender },
+    arenaSieg: (code, token) => code === 'RAUM1234' && token === 'siegersitz',
+  });
+  try {
+    const anna = await createVerifiedAccount(ctx, 'Anna');
+    const kopf = { origin: APP_ORIGIN, authorization: `Bearer ${await createSession(ctx.auth, anna.accountId)}` };
+    const zustand = async () =>
+      (await app.inject({ method: 'GET', url: '/api/kalender', headers: kopf })).json().tueren
+        .slice(0, 3).map((t: { belohnung?: { zustand: string } }) => t.belohnung?.zustand);
+    assert.deepEqual(await zustand(), ['offen', 'offen', 'offen']);
+
+    // Ein fremder Schluessel ist kein Sieg — die Antwort bleibt 200, gemerkt wird nichts.
+    const falsch = await app.inject({ method: 'POST', url: '/api/kalender/arena-sieg', headers: kopf, payload: { code: 'RAUM1234', token: 'verlierer' } });
+    assert.deepEqual([falsch.statusCode, falsch.json().gemerkt], [200, false]);
+    assert.deepEqual(await zustand(), ['offen', 'offen', 'offen']);
+    const richtig = await app.inject({ method: 'POST', url: '/api/kalender/arena-sieg', headers: kopf, payload: { code: 'RAUM1234', token: 'siegersitz' } });
+    assert.equal(richtig.json().gemerkt, true);
+    assert.deepEqual(await zustand(), ['gewonnen', 'offen', 'offen']);
+
+    // Building: eine verlorene Runde zaehlt nicht, eine gewonnene vor dem Tuerchen auch nicht.
+    const ergebnis = { modus: 'rennen' as const, hoehe: 16, gebaut: 20, verloren: 0, leben: 3, platz: 1, gewonnen: true, aufgegeben: false, dauer: 60, spielerzahl: 1 };
+    const runde = (partie: string, ende: string, gewonnen: boolean) => ({
+      accountId: anna.accountId, partie, modus: 'rennen', start: new Date(ende), ende: new Date(ende), tag: ende.slice(0, 10),
+      ergebnis: { ...ergebnis, gewonnen },
+    });
+    await ctx.db.insert(schema.buildingRunde).values([
+      runde('verloren', '2026-12-02T12:00:00+01:00', false),
+      runde('zu-frueh', '2026-12-01T12:00:00+01:00', true),
+    ]);
+    assert.deepEqual(await zustand(), ['gewonnen', 'offen', 'offen']);
+    await ctx.db.insert(schema.buildingRunde).values(runde('sieg', '2026-12-02T12:00:00+01:00', true));
+    assert.deepEqual(await zustand(), ['gewonnen', 'gewonnen', 'offen']);
+
+    // Brosiedler: ein geloeschter Platz (kopf null) ist keine Siedlung.
+    await ctx.db.insert(schema.siedlungStand).values({ accountId: anna.accountId, platz: 1, kopf: null, daten: null, gespeichert: 1, aktualisiert: new Date('2026-12-03T10:00:00+01:00') });
+    assert.deepEqual(await zustand(), ['gewonnen', 'gewonnen', 'offen']);
+    await ctx.db.insert(schema.siedlungStand).values({ accountId: anna.accountId, platz: 2, kopf: { name: 'Hafen' }, daten: 'x', gespeichert: 2, aktualisiert: new Date('2026-12-03T10:00:00+01:00') });
+    assert.deepEqual(await zustand(), ['gewonnen', 'gewonnen', 'gewonnen']);
+
+    const abgeholt = await app.inject({ method: 'POST', url: '/api/kalender/belohnung/ice-clash', headers: kopf });
+    assert.equal(abgeholt.statusCode, 200, abgeholt.body);
+    const besitz = await ctx.db.select().from(schema.accountCosmetic).where(eq(schema.accountCosmetic.accountId, anna.accountId));
+    assert.ok(besitz.some((z) => z.itemId === 'schuhe-schlittschuhe'));
+  } finally {
+    await app.close();
+    await ctx.close();
+  }
 });

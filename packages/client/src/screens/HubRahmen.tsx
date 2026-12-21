@@ -1,7 +1,8 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useHubWischen } from './hub-wischen';
 import type { Me } from '../api';
 import { mitEdelsteinen, serverAdresse } from '../laufzeit';
+import { PC_DOWNLOAD, pcDownloadAnbieten } from '../pc-client';
 import { kompakteZahl, t, zahl } from '../i18n';
 import { tf, tn } from '../i18n/einsetzen';
 
@@ -12,8 +13,12 @@ import { eigeneFigur } from '../spind/skin';
 import { portraitVon } from '../startseite/lobby';
 import { startseiteNeu } from '../startseite/schalter';
 import { imUmfang } from '../umfang';
+import { bereiteTruhen } from '../kisten/kisten';
 import { spiele } from '../klang';
 import { HubBildIcon, type HubMotiv } from './HubBildIcon';
+import { useZuflug } from './Zuflug';
+import { PcFreundesleiste } from './PcFreundesleiste';
+import { useBreit } from '../pc-breit';
 
 /**
  * Der Rahmen des neuen Hubs: Kopf, Inhalt, Reiterleiste.
@@ -26,14 +31,18 @@ import { HubBildIcon, type HubMotiv } from './HubBildIcon';
  * alte Hub kann, kann das neue auch, es sieht nur anders aus.
  */
 
-type Reiter = 'shop' | 'clan' | 'spielen' | 'blatt' | 'profil' | 'spiele';
+type Reiter = 'shop' | 'clan' | 'spielen' | 'blatt' | 'profil' | 'spiele' | 'cup';
 
 /** Alle Reiter verwenden dieselbe grün-goldene Bildfamilie. */
-const REITER_BILD: Record<Reiter, HubMotiv> = {
+const REITER_BILD: Record<Exclude<Reiter, 'cup'>, HubMotiv> = {
   shop: 'shop', spiele: 'games', spielen: 'home', blatt: 'collection', clan: 'clan', profil: 'menu',
 };
 
 function ReiterBild({ reiter }: { reiter: Reiter }): React.JSX.Element {
+  // Der Cup hat kein Motiv im Atlas, aber ein gemaltes Bild in derselben grün-goldenen Art
+  // (Tom, 20.12.2026: „im gleichen Stil wie die anderen“). Ein Einzelbild statt Atlas-Platz,
+  // weil der Reiter am 04.01.2027 wieder verschwindet.
+  if (reiter === 'cup') return <img className="hb-nav-bild" src="/hub/navigation/cup.webp" alt="" />;
   return <HubBildIcon motiv={REITER_BILD[reiter]} className="hb-nav-bild" />;
 }
 
@@ -87,6 +96,25 @@ export function NeuerRahmen<T extends Reiter>({
   // Starts und zieht mit ihm zur Seite — stünde er über dem Track, spränge
   // der Inhalt beim Wechsel um seine Höhe.
   const neuerKopf = startseiteNeu && imUmfang('startseite-gruppe');
+  // Querformat am PC (pc-breit.ts): Kopf und Reiter stehen oben in einer
+  // Leiste über allen Reitern, rechts die Freundesleiste. Der Kopf zieht dann
+  // nicht mehr mit dem Start zur Seite — er gehört zu jedem Reiter.
+  const breit = useBreit();
+  // Im Browser unter Windows: der Weg zum PC-Client (docs/PC-CLIENT.md).
+  const mitDownload = pcDownloadAnbieten;
+  // Im Querformat bekommt das Hub seinen eigenen Zoom (index.html); Spiele
+  // und Tische behalten den der Handyspalte. Darum meldet es sich an und ab.
+  useEffect(() => {
+    const html = document.documentElement;
+    html.classList.add('hub-offen');
+    window.dispatchEvent(new Event('brauweg:zoom'));
+    return () => {
+      html.classList.remove('hub-offen');
+      window.dispatchEvent(new Event('brauweg:zoom'));
+    };
+  }, []);
+  // Neu Gewonnenes fliegt in den Kopf, sobald der Start zu sehen ist (Zuflug.tsx).
+  const { anzeige, ebene: zuflug } = useZuflug({ trophaeen: trophies, muenzen: me.coins, edelsteine: me.gems }, tab === 'spielen', me.id);
   const kopf = (
     <>
       <header className="hb-kopf">
@@ -111,24 +139,24 @@ export function NeuerRahmen<T extends Reiter>({
           </span>
         </button>
         <div className="hb-geld">
-          <button type="button" className="hb-pill is-pk hb-pokal-zugang" onClick={onWeg} title={t('trophaeenweg.titel')} aria-label={(me.bereit.weg ?? 0) > 0 ? tn('rahmen.wegBereit', me.bereit.weg ?? 0, {trophaeen:trophies}) : tf('rahmen.wegOeffnen',{n:trophies})}>
+          <button type="button" className="hb-pill is-pk hb-pokal-zugang" data-zuflug="trophaeen" onClick={onWeg} title={t('trophaeenweg.titel')} aria-label={(me.bereit.weg ?? 0) > 0 ? tn('rahmen.wegBereit', me.bereit.weg ?? 0, {trophaeen:trophies}) : tf('rahmen.wegOeffnen',{n:trophies})}>
             <img src="/hub/symbol-pokal.webp" alt="" />
-            {kopfZahl(trophies)}
+            {kopfZahl(anzeige.trophaeen)}
             {(me.bereit.weg ?? 0) > 0 && <span className="hb-pokal-bereit" aria-hidden="true">{me.bereit.weg}</span>}
           </button>
           {[
-            { wert: me.coins, bild: '/hub/symbol-muenze.webp', name: 'muenzen' },
-            ...(mitEdelsteinen() ? [{ wert: me.gems, bild: '/hub/symbol-edelstein.webp', name: 'edelsteine' }] : []),
-          ].map(({ wert, bild, name }) =>
+            { wert: me.coins, zeigt: anzeige.muenzen, bild: '/hub/symbol-muenze.webp', name: 'muenzen' },
+            ...(mitEdelsteinen() ? [{ wert: me.gems, zeigt: anzeige.edelsteine, bild: '/hub/symbol-edelstein.webp', name: 'edelsteine' }] : []),
+          ].map(({ wert, zeigt, bild, name }) =>
             zumShop ? (
-              <button type="button" key={name} className="hb-pill" onClick={() => zumShop(name as 'muenzen' | 'edelsteine')} aria-label={tf(`rahmen.${name}.zumShop`, { n: wert })}>
+              <button type="button" key={name} className="hb-pill" data-zuflug={name} onClick={() => zumShop(name as 'muenzen' | 'edelsteine')} aria-label={tf(`rahmen.${name}.zumShop`, { n: wert })}>
                 <img src={bild} alt="" />
-                {kopfZahl(wert)}
+                {kopfZahl(zeigt)}
               </button>
             ) : (
-              <span key={name} className="hb-pill" aria-label={tf(`rahmen.${name}`, { n: wert })}>
+              <span key={name} className="hb-pill" data-zuflug={name} aria-label={tf(`rahmen.${name}`, { n: wert })}>
                 <img src={bild} alt="" />
-                {kopfZahl(wert)}
+                {kopfZahl(zeigt)}
               </span>
             ),
           )}
@@ -136,8 +164,54 @@ export function NeuerRahmen<T extends Reiter>({
       </header>
     </>
   );
+  const nav = (
+    <nav className={`hb-tabs${tabFolge.length === 6 ? ' is-sechs' : ''}`} aria-label={t('rahmen.bereiche')}>
+      {tabFolge.map((r) => {
+        const remote = r === 'spiele' && neuerKopf;
+        const label = remote ? 'BroRemote' : t(`rahmen.reiter.${r}`);
+        const haupt = r === 'spielen';
+        // Punkt am Profil: Geburtstagsgeschenk. Punkt am Start: unter „Heute"
+        // oder auf dem Trophäenweg liegt etwas bereit — beides erreicht man
+        // nur über den Start.
+        const bereit = bereiteTruhen(me.bereit) + me.bereit.aufgaben + (me.bereit.weg ?? 0);
+        const punkt = (r === 'profil' && me.birthdayRewardClaimable) || (haupt && bereit > 0);
+        return (
+          <button
+            type="button"
+            key={r}
+            className={`hb-tab${haupt ? ' is-haupt' : ''}${r === 'cup' ? ' is-cup' : ''}${tab === r ? ' is-an' : ''}`}
+            aria-current={tab === r ? 'page' : undefined}
+            aria-label={
+              punkt
+                ? haupt
+                  ? tf('rahmen.reiter.bereit', { reiter: label, n: bereit })
+                  : tf('rahmen.reiter.geschenk', { reiter: label })
+                : label
+            }
+            onClick={() => {
+              spiele('tipp');
+              onTab(r);
+            }}
+          >
+            {haupt ? (
+              <span className="hb-tab-rund">
+                <ReiterBild reiter={r} />
+              </span>
+            ) : remote ? (
+              <img className="hb-nav-bild" src="/hub/navigation/broremote.svg" alt="" />
+            ) : (
+              <ReiterBild reiter={r} />
+            )}
+            <span>{label}</span>
+            {punkt && <span className="hb-tab-punkt" aria-hidden="true" />}
+          </button>
+        );
+      })}
+    </nav>
+  );
   return (
     <div className="hb">
+      {zuflug}
       {/* Wischen zieht die Hauptseiten mit (hub-wischen.ts); horizontale
           Spielreihen behalten ihre Geste. */}
       <div className="hb-inhalt" ref={inhalt}>
@@ -151,56 +225,27 @@ export function NeuerRahmen<T extends Reiter>({
               inert={tt !== tab}
               aria-hidden={tt !== tab || undefined}
             >
-              {tt === 'spielen' && kopf}
+              {tt === 'spielen' && !breit && kopf}
               <div className="hb-seite">{zeigt.has(tt) && renderTab(tt)}</div>
             </div>
           ))}
         </div>
       </div>
 
-      <nav className="hb-tabs" aria-label={t('rahmen.bereiche')}>
-        {tabFolge.map((r) => {
-          const remote = r === 'spiele' && neuerKopf;
-          const label = remote ? 'BroRemote' : t(`rahmen.reiter.${r}`);
-          const haupt = r === 'spielen';
-          // Punkt am Profil: Geburtstagsgeschenk. Punkt am Start: unter „Heute"
-          // oder auf dem Trophäenweg liegt etwas bereit — beides erreicht man
-          // nur über den Start.
-          const bereit = me.bereit.truhen + me.bereit.aufgaben + (me.bereit.weg ?? 0);
-          const punkt = (r === 'profil' && me.birthdayRewardClaimable) || (haupt && bereit > 0);
-          return (
-            <button
-              type="button"
-              key={r}
-              className={`hb-tab${haupt ? ' is-haupt' : ''}${tab === r ? ' is-an' : ''}`}
-              aria-current={tab === r ? 'page' : undefined}
-              aria-label={
-                punkt
-                  ? haupt
-                    ? tf('rahmen.reiter.bereit', { reiter: label, n: bereit })
-                    : tf('rahmen.reiter.geschenk', { reiter: label })
-                  : label
-              }
-              onClick={() => {
-                spiele('tipp');
-                onTab(r);
-              }}
-            >
-              {haupt ? (
-                <span className="hb-tab-rund">
-                  <ReiterBild reiter={r} />
-                </span>
-              ) : remote ? (
-                <img className="hb-nav-bild" src="/hub/navigation/broremote.svg" alt="" />
-              ) : (
-                <ReiterBild reiter={r} />
-              )}
-              <span>{label}</span>
-              {punkt && <span className="hb-tab-punkt" aria-hidden="true" />}
-            </button>
-          );
-        })}
-      </nav>
+      {breit ? (
+        <div className="hb-pc-leiste">
+          {nav}
+          {mitDownload && (
+            <a className="hb-pc-download" href={PC_DOWNLOAD} title={t('pc-client.downloadHinweis')}>
+              {t('pc-client.download')}
+            </a>
+          )}
+          {kopf}
+        </div>
+      ) : (
+        nav
+      )}
+      {breit && <PcFreundesleiste me={me} />}
 
       {children}
     </div>

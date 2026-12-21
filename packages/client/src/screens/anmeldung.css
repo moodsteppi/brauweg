@@ -181,6 +181,16 @@
   opacity: 0.6;
   cursor: default;
 }
+/* In der App ist die Google-Kachel ein eigener Knopf (kein GIS darueber). */
+button.anbieter-kachel-google {
+  cursor: pointer;
+  padding: 0;
+  font: inherit;
+}
+button.anbieter-kachel-google:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
 .anbieter-kachel-google[aria-disabled='true'] {
   opacity: 0.6;
   pointer-events: none;
@@ -324,10 +334,12 @@
 
 /* Die Geburtstags-Nachfrage nach der ersten Anbieter-Anmeldung. */
 .anmeldung .anbieter-nachfrage {
-  padding: 0.9rem;
+  padding: 1.1rem;
   border-radius: 1rem;
-  background: var(--anm-flaeche);
+  /* Undurchsichtig: Das Blatt liegt ueber dem Startbild (styles.css). */
+  background: var(--anm-grund);
   border: 1.5px solid var(--anm-linie);
+  color: var(--anm-tinte);
 }
 .anmeldung .anbieter-nachfrage input {
   width: 100%;
@@ -362,4 +374,34 @@
 .anmeldung input[type='date']::-webkit-date-and-time-value {
   min-height: 1.5em;
   text-align: left;
+}
+
+/*
+ * PC-Client (09.12.2026): Google und Apple gehen dort nur über den richtigen
+ * Browser (AnbieterKnoepfe.tsx, PcBrowserKnopf). Ein Knopf so breit und hoch
+ * wie „Mit E-Mail weiter", aber dunkel — der Weg über den Browser ist der
+ * zweite, nicht der erste.
+ */
+.anbieter-pc {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.anbieter-pc button {
+  height: 3.4rem;
+  border-radius: 0.75rem;
+  border: 1.5px solid rgba(245, 192, 46, 0.55);
+  background: rgba(10, 22, 16, 0.75);
+  color: #f3ead7;
+  font: 700 1.06rem/1 var(--anm-schrift);
+  cursor: pointer;
+}
+.anbieter-pc button:hover {
+  border-color: #f5c02e;
+}
+.anbieter-pc p {
+  margin: 0;
+  text-align: center;
+  font-size: 0.82rem;
+  color: rgba(243, 234, 215, 0.7);
 }

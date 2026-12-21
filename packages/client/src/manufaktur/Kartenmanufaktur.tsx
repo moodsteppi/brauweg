@@ -42,6 +42,7 @@ import { useManufaktur } from './useManufaktur';
 import { kurz } from './zahlen';
 import { useZuletztMelden } from '../zuletzt';
 import './manufaktur.css';
+import { pcZoom } from '../pc-gross';
 
 export { KARTENARTEN, MANUFAKTUREN } from './namen';
 
@@ -124,10 +125,13 @@ export function Kartenmanufaktur({
     const f = feld.current?.getBoundingClientRect();
     const k = kasse.current?.getBoundingClientRect();
     if (!r || !f || !k) return;
-    const x = f.left - r.left + e.x;
-    const y = f.top - r.top + e.y;
+    // Gemessen in Bildschirmpixeln (die Leinwand nimmt den PC-Zoom zurueck,
+    // ihr e.x ist es also auch), gesetzt im gezoomten Baum: durch z teilen.
+    const z = pcZoom();
+    const x = (f.left - r.left + e.x) / z;
+    const y = (f.top - r.top + e.y) / z;
     const id = (zaehler.current += 1);
-    const neu: Verkauf = { id, betrag: e.betrag, x, y, dx: k.left - r.left + 12 - x, dy: k.top - r.top + 12 - y };
+    const neu: Verkauf = { id, betrag: e.betrag, x, y, dx: (k.left - r.left) / z + 12 - x, dy: (k.top - r.top) / z + 12 - y };
     setVerkaeufe((alt) => [...alt.slice(-4), neu]);
     window.setTimeout(() => setVerkaeufe((alt) => alt.filter((v) => v.id !== id)), 1100);
   }, []);

@@ -187,6 +187,16 @@ export default function IceClash() {
     if (stand?.phase === "ende") spiele("sieg");
     if (stand?.phase === "planung") spiele("dran", 0.6);
   }, [stand?.phase]);
+  // Kalender-Belohnung: Die Arena kennt kein Konto, also legt der Sieger dem
+  // Server Raumcode und Sitzschlüssel vor — geprüft wird dort gegen die Partie.
+  // Am Phasenwechsel und nicht am Stand: Der kommt 12-mal je Sekunde.
+  useEffect(() => {
+    const z = zugang.current;
+    if (stand?.phase !== "ende" || !z) return;
+    if ((stand.spieler.find((p) => p.id === stand.ich)?.siege ?? 0) < 3) return;
+    void api.kalenderArenaSieg(z.code, z.token).catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stand?.phase]);
   const ich = stand?.spieler.find((p) => p.id === stand.ich),
     sieger = stand?.spieler.find((p) => p.id === stand.gewinner),
     spiel = !!stand && !["lobby", "ende"].includes(stand.phase);

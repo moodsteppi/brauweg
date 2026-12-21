@@ -152,6 +152,8 @@ export type ClientMessage =
       readonly zeit: number;
       readonly d: readonly number[];
       readonly e?: readonly (readonly number[])[];
+      readonly echo?: number;
+      readonly l?: number;
     }
   | {
       readonly v: number;
@@ -319,6 +321,16 @@ export interface PartyMessage {
    * Tischen, die nicht fuer die Rangliste zaehlen. Additive Erweiterung.
    */
   readonly trophies: readonly { seat: number; delta: number; reason: string }[];
+  /**
+   * Zaehlt die Partie fuer die Rangliste? Nur dann warnt der Bildschirm beim
+   * Verlassen vor −10 Trophaeen (Bot-Tisch und Training: keine Strafe).
+   */
+  readonly gewertet: boolean;
+  /**
+   * Sieges-Kisten nach Partie-Ende, je Sitz: die Art, oder `voll`, wenn im
+   * Regal kein Platz mehr war. Leer, solange die Partie laeuft.
+   */
+  readonly kisten: readonly { seat: number; art?: string; voll?: boolean }[];
 }
 
 export interface ErrorMessage {
@@ -424,6 +436,20 @@ export interface KartfunkMessage {
   readonly zeit: number;
   readonly d: readonly number[];
   readonly e?: readonly (readonly number[])[];
+  /** Laufzeit des Absenders zum Server in ms (halber Ping), wenn er sie mitfunkt (seit dem 08.12.2026). */
+  readonly l?: number;
+}
+
+/**
+ * Antwort auf einen Kartfunk mit `echo`: nur an den Absender, mit seiner eigenen Zahl. Daran misst er
+ * seinen Ping zum Server (Netz-Ausgleich im Kartrennen, seit dem 08.12.2026).
+ */
+export interface KartechoMessage {
+  readonly v: number;
+  readonly game: GameId;
+  readonly type: 'kartecho';
+  readonly tableId: string;
+  readonly echo: number;
 }
 
 export type ServerMessage =
@@ -433,6 +459,7 @@ export type ServerMessage =
   | EmoteMessage
   | TaktMessage
   | KartfunkMessage
+  | KartechoMessage
   | ReaktionMessage
   | ErrorMessage;
 

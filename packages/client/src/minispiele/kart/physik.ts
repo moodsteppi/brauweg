@@ -37,9 +37,12 @@
  * derselben Physik wie Menschen — sie bekommen nur eine andere Eingabe.
  */
 
+import { type Fahrwerte, NEUTRAL } from './baukasten';
+import type { Rennen } from './rennen';
 import {
   type Lage,
   type Strecke,
+  griffVon,
   hatFahrbahn,
   imWasser,
   lageAuf,
@@ -58,6 +61,8 @@ export interface Eingabe {
   drift: boolean;
   /** Bremsen; im Stand fährt das Kart damit rückwärts (raus aus jeder Ecke). */
   bremse?: boolean;
+  /** Zurückblicken: Die Kamera schaut nach hinten, und ein Item fliegt nach hinten. Fürs Fahren selbst ohne Wirkung. */
+  zurueck?: boolean;
 }
 
 export interface Punkt3 {
@@ -76,6 +81,8 @@ export interface Kart {
   luft: boolean;
   /** Ist der Gleitschirm offen? */
   gleiter: boolean;
+  /** Unter Wasser auf einer Wasserstrecke (`unterwasser`): Propeller, schwebende Sprünge, etwas langsamer. */
+  tauchen: boolean;
   /** Höhe des Bodens unter dem Kart (für den Schatten). */
   boden: number;
   /** Blickrichtung des Karts in Bogenmaß; vorwärts ist (cos, sin) in (x, z). */
@@ -109,6 +116,13 @@ export interface Kart {
   dreher: number;
   /** Höchstfahrt-Faktor des Fahrers: 1 für Menschen, Bots streuen darunter. */
   motor: number;
+  /**
+   * Was der Baukasten (baukasten.ts) aus Karosserie, Reifen und Gleiter macht:
+   * Faktoren um 1 für Höchsttempo, Anzug, Lenkung und Gewicht. Die EINZIGE
+   * Stelle, an der die Teilewahl auf die Fahrt wirkt — wer hier etwas
+   * dazubaut, liest es aus `werte`, statt Teile-Kennungen zu prüfen.
+   */
+  werte: Fahrwerte;
   /** Nur für die Bühne: Wie weit der Körper beim Driften zusätzlich quer steht. */
   quer: number;
   /** Letzter Index auf der Hauptstrecke (Suchhinweis). */
@@ -144,7 +158,20 @@ export interface Kart {
   turboFeld: number;
   /** Wurde gerade ein Schub ausgelöst (Drift, Feld, Trick)? Nur für Klang und Funken, die Bühne setzt zurück. */
   schub: number;
+  /** Wandkontakt im letzten Schritt: 0 frei, 1 schleift entlang, 2 gekracht. Nur für den Klang (klang.ts). */
+  wand?: 0 | 1 | 2;
+  /**
+   * Seitlicher Stoß vom Rempeln (m/s in x und z), klingt in ~0,2 s ab (`rempeln` in rennen.ts). Getrennt von
+   * `tempo`/`fahrt`: Gerempelt wird quer zur Fahrt, ohne Dreher und ohne dass das Kart Tempo verliert.
+   */
+  stossX: number;
+  stossZ: number;
+  /** Seit wann zuletzt gerempelt (Sekunden, nur für Klang und Funken); 0 = gerade eben. */
+  rempelUhr: number;
 }
+
+/** So schnell klingt ein Rempel-Stoß ab (Zeitkonstante in Sekunden). */
+const STOSS_ABKLINGEN = 0.2;
 
 export const MAX = 24;
 export const BOOST_MAX = 33;
@@ -174,9 +201,38 @@ const BREMSE = 38;
 const RUECKWAERTS_MAX = 8;
 const TURBO_FELD = 1.2;
 const SCHANZE_VY = 9.5;
+
+/**
+ * Maße der Schanzenrampe (gezeichnet in Strassenbau.tsx): Länge entlang der Fahrbahn, Breite quer,
+ * Höhe der Oberkante am Absprung. Die große Gleitrampe (Kraft über 1,2) ist länger und höher.
+ */
+export function schanzenMass(kraft: number): { lang: number; breit: number; hoch: number } {
+  return kraft > 1.2 ? { lang: 6, breit: 9, hoch: 1.6 } : { lang: 3.6, breit: 7, hoch: 1.0 };
+}
+
+/**
+ * Wie hoch die Rampe unter dem Kart ist. Vorher fuhr man flach über die gezeichnete Rampe und
+ * hob erst an ihrem Ende ab — „man fährt die Schanze nicht hoch“ (Robin, 07.12.2026). Jetzt
+ * steigt der Boden auf der Rampe linear bis zur Oberkante; abgesprungen wird wie bisher am Ende.
+ */
+function rampeUnter(strecke: Strecke, s: number, quer: number): number {
+  let h = 0;
+  for (const sc of strecke.schanzen) {
+    const m = schanzenMass(sc.kraft);
+    const d = wegAbstand(strecke, sc.s, s);
+    // Hinter der Kante hält die Oberkante noch so lange wie das Absprungfenster (1,2): Sonst fiele das
+    // Kart schon vorher von der Rampe und der Absprung fände kein Kart am Boden.
+    if (d >= -m.lang && d < 1.2 && Math.abs(quer - sc.quer) < m.breit / 2) h = Math.max(h, (m.hoch * Math.min(1, (d + m.lang) / m.lang)));
+  }
+  return h;
+}
 const SCHWERE = 26;
 /** Am Schirm: kaum Schwerkraft, Sinken begrenzt, Aufwind hebt. */
 const SCHWERE_GLEITEN = 6;
+/** Unter Wasser fällt man langsamer: Sprünge schweben, wie mit dem Propeller (Anteil an SCHWERE). */
+const TAUCH_SCHWERE = 0.38;
+/** Unter Wasser bremst das Wasser ein wenig (Anteil am Höchsttempo); Schub bleibt Schub. */
+const TAUCH_TEMPO = 0.92;
 const SINKEN_MAX = 3.2;
 const AUFWIND = 15;
 const GLEIT_TEMPO = 23;
@@ -196,7 +252,15 @@ export const RETTUNG = 1.9;
 /** Außerhalb dieses Abstands zur Fahrbahnkante steht die Strohballenwand (Standard-Abschnitt). */
 export const WAND = 4.5;
 /** Halbe Kartbreite: Die Wand stößt an der Flanke an, nicht an der Kartmitte. */
-export const KART_HALB = 0.8;
+/**
+ * Maßstab der Karts zur Welt (Robin, 07.12.2026, nach Vergleich mit Mario Kart: „unsere Größenproportionen sind
+ * unser größtes Problem … in den anderen Spielen sind die Karts immer sehr klein im Verhältnis zur Landschaft“).
+ * Kart, Fahrer und Kamerabstand schrumpfen um diesen Faktor; das Kart bleibt im Bild gleich groß, Straße, Häuser
+ * und Tore wirken dafür um die Hälfte größer. Alles, was die Größe des Karts meint (Wandabstand, Zusammenstoß,
+ * Item-Treffer), hängt hier dran — sonst stießen kleine Karts mit Luft dazwischen zusammen.
+ */
+export const KART_MASS = 0.65;
+export const KART_HALB = 0.8 * KART_MASS;
 /** Bis zu diesem Einfallswinkel (rad, ~29°) schleift das Kart an der Wand entlang, darüber kracht es. */
 export const SCHLEIF_WINKEL = 0.5;
 /** Tempoverlust je Sekunde, solange das Kart an der Wand entlangschleift. */
@@ -213,7 +277,7 @@ export function stufe(ladung: number): number {
  * Ein Kart auf der Startaufstellung: Reihe `reihe`, links oder rechts,
  * hinter der Startlinie.
  */
-export function startKart(strecke: Strecke, platz: number, motor = 1): Kart {
+export function startKart(strecke: Strecke, platz: number, motor = 1, werte: Fahrwerte = NEUTRAL): Kart {
   const reihe = Math.floor(platz / 2);
   const seite = platz % 2 === 0 ? -1 : 1;
   const zurueck = 6 + reihe * 5.5;
@@ -227,6 +291,7 @@ export function startKart(strecke: Strecke, platz: number, motor = 1): Kart {
     vy: 0,
     luft: false,
     gleiter: false,
+    tauchen: false,
     boden: ort.y,
     rich,
     fahrt: rich,
@@ -244,6 +309,7 @@ export function startKart(strecke: Strecke, platz: number, motor = 1): Kart {
     boost: 0,
     dreher: 0,
     motor,
+    werte,
     quer: 0,
     index: lage.index,
     neben: -1,
@@ -262,6 +328,11 @@ export function startKart(strecke: Strecke, platz: number, motor = 1): Kart {
     ziel: null,
     turboFeld: -1,
     schub: 0,
+    // Gleich mit anlegen: Kommt das Feld erst im ersten Schritt dazu, wechselt jedes Kart mitten im Rennen seine Form (V8).
+    wand: 0,
+    stossX: 0,
+    stossZ: 0,
+    rempelUhr: 99,
   };
 }
 
@@ -315,8 +386,23 @@ export function fahrLage(strecke: Strecke, k: Pick<Kart, 'index' | 'neben' | 'ne
     const l = lageAufNebenweg(nw, x, z, k.neben === n ? k.nebenIndex : -1, k.y);
     const innenN = l.s > 0.5 && l.s < nw.laenge - 0.5 && Math.abs(l.quer) <= erlaubt(l);
     if (!innenN) return;
-    const naeher = Math.abs(l.quer) / l.halb < Math.abs(haupt.quer) / haupt.halb;
-    if (!innenH || naeher) {
+    // Liegen beide Wege übereinander (Sofies Hof: Heuboden über der Remise), entscheidet die Höhe: Wer unten durch die
+    // Remise fährt, steht seitlich genau unter dem Heuboden und wäre sonst bald dem oberen Weg zugeordnet — ohne Boden
+    // unter sich (der liegt 6 tiefer) holte ihn die Möwe.
+    // Eine Fahrbahn, die mehr als 1,2 über dem Kart liegt, ist Decke, nicht Boden (dieselbe Grenze wie `grund`): Unten
+    // vor dem Stall liegt die Lukenkante noch ~2 über der Remise. Mit der alten Spanne ±3 wechselte das Kart dort auf
+    // die Hauptbahn, fand keinen Boden, fiel, wurde auf die Kante gehoben und flog herunter — wer dabei Drift hielt,
+    // drehte einen Trick (Robin, 09.12.2026: „bei einer gewissen Geschwindigkeit drehe ich mich da unten kurz“).
+    // Eine Kante (Absprung, Sofies Luke) ist Flugstrecke, kein Boden: Liegt sie auch nur knapp über dem Kart, trägt sie
+    // nicht. Mit 1,2 Spielraum hob sie ein Kart aus der Remise 0,9 an, und selbst ihr Auslauf 0,17 über dem Stallboden
+    // wurde beim Wechsel zu 10 m/s Steiggeschwindigkeit und 2 m Flug (Simulation 09.12.).
+    const passt = (y: number, art: string) => y - k.y < (art === 'kante' ? 0.05 : 1.2) && k.y - y < 3;
+    const passtH = passt(haupt.y, haupt.art);
+    const passtN = passt(l.y, l.art);
+    // Passt nur einer der beiden Wege zur Höhe, entscheidet allein die Höhe — auch wenn das Kart den Hauptweg
+    // seitlich verlassen hat: Sonst fiele ein Kart, das oben über den Rand gerät, in die 6 tiefere Remise (codex, 08.12.).
+    const wechsel = passtN !== passtH ? passtN : !innenH || Math.abs(l.quer) / l.halb < Math.abs(haupt.quer) / haupt.halb;
+    if (wechsel) {
       wahl = { lage: l, neben: n, s: nebenwegAufHaupt(strecke, nw, l.s), tempo: nw.plan.tempo ?? 1, haupt, auchAnders: innenH };
     } else {
       wahl.auchAnders = true;
@@ -342,12 +428,15 @@ export function rettungStarten(k: Kart, strecke: Strecke): void {
   driftEnde(k, false);
   const ziel = ortAufWeg(strecke, k.sicherS - 2, 0);
   k.rettung = RETTUNG;
+  k.stossX = 0;
+  k.stossZ = 0;
   k.rettungVon = { x: k.x, y: k.y, z: k.z };
   k.rettungNach = { x: ziel.x, y: ziel.y, z: ziel.z, rich: Math.atan2(ziel.tz, ziel.tx) };
   k.tempo = 0;
   k.boost = 0;
   k.vy = 0;
   k.gleiter = false;
+  k.tauchen = false;
   k.trickBonus = false;
   k.huepfer = false;
   k.driftWunsch = 0;
@@ -377,6 +466,7 @@ function kanonenFlug(k: Kart, strecke: Strecke, dt: number, zeit: number): void 
   k.quer = 0;
   k.luft = true;
   k.gleiter = false;
+  k.tauchen = false;
   const l = lageAuf(strecke, k.x, k.z, k.index, k.y);
   k.index = l.index;
   k.abstand = l.quer;
@@ -397,6 +487,7 @@ function kanonenFlug(k: Kart, strecke: Strecke, dt: number, zeit: number): void 
 
 /** Ein Schritt. `zeit` ist die Rennzeit (für die Zielankunft); ändert `k` an Ort und Stelle. */
 export function schritt(k: Kart, ein: Eingabe, strecke: Strecke, dt: number, zeit = 0): void {
+  k.wand = 0;
   // --- Rettungsmöwe: solange sie trägt, steuert niemand ---
   if (k.rettung > 0) {
     k.rettung = Math.max(0, k.rettung - dt);
@@ -479,17 +570,19 @@ export function schritt(k: Kart, ein: Eingabe, strecke: Strecke, dt: number, zei
     k.anlauf = Math.min(1, k.anlauf + dt / DRIFT_ANLAUF);
     // Weicher Einsatz: Zu Beginn lenkt das Kart noch normal, dann übernimmt der Drift.
     const mit = lenken * k.drift;
-    const driftDreh = k.drift * (DRIFT_GRUND + DRIFT_LENK * mit);
-    const normal = lenken * LENKEN;
+    const driftDreh = k.drift * (DRIFT_GRUND * k.werte.lenkung + DRIFT_LENK * mit);
+    const normal = lenken * LENKEN * k.werte.lenkung;
     dreh = (normal + (driftDreh - normal) * k.anlauf) * griff;
     // Mitlenken lädt schneller als Gegenlenken — wer die Kurve eng nimmt, wird belohnt.
     k.ladung += dt * k.anlauf * (0.75 + 0.45 * Math.max(0, mit));
   } else {
-    dreh = lenken * LENKEN * griff * (amBoden ? 1 : k.huepfer ? HUEPF_LENKEN : 0.4);
+    dreh = lenken * LENKEN * k.werte.lenkung * griff * (amBoden ? 1 : k.huepfer ? HUEPF_LENKEN : 0.4);
   }
   k.rich += dreh * dt;
   // Die Fahrt folgt der Blickrichtung: mit Grip sofort, im Drift träge, am Schirm direkt.
-  const grip = k.gleiter ? 6 : k.drift !== 0 ? GRIP_DRIFT + (GRIP - GRIP_DRIFT) * (1 - k.anlauf) : amBoden ? GRIP : 2;
+  // Auf dem Eis (Weihnachtsmarkt) folgt die Fahrt der Nase nur träge: Man rutscht (griffVon in strecke.ts).
+  const eis = amBoden && !k.gleiter ? griffVon(fahrLage(strecke, k, k.x, k.z).lage.art) : 1;
+  const grip = (k.gleiter ? 6 : k.drift !== 0 ? GRIP_DRIFT + (GRIP - GRIP_DRIFT) * (1 - k.anlauf) : amBoden ? GRIP : 2) * eis;
   k.fahrt += winkelDiff(k.rich, k.fahrt) * Math.min(1, dt * grip);
   // Der Körper steht im Drift zusätzlich etwas schräg; beruhigt sich danach weich.
   const querZiel = k.drift * 0.22 * k.anlauf;
@@ -511,11 +604,12 @@ export function schritt(k: Kart, ein: Eingabe, strecke: Strecke, dt: number, zei
     if (k.tempo > 0.5) k.tempo = Math.max(0, k.tempo - BREMSE * dt);
     else k.tempo = Math.max(-RUECKWAERTS_MAX, k.tempo - BESCHLEUNIGUNG * 0.8 * dt);
   } else {
-    const hoechst = (neben ? GRAS_MAX : MAX * vorher.tempo) * k.motor;
+    // Der Baukasten hebt nur das normale Höchsttempo: Im Gras bremst jedes Kart gleich, Schub bleibt Schub.
+    const hoechst = (neben ? GRAS_MAX : MAX * vorher.tempo * k.werte.tempo) * k.motor * (k.tauchen ? TAUCH_TEMPO : 1);
     const ziel = k.dreher > 0 ? 0 : k.boost > 0 ? BOOST_MAX : hoechst;
     if (k.tempo < ziel) {
       // Schub reißt sofort an, normales Gas zieht gleichmäßig hoch; aus dem Rückwärts erst kräftig abbremsen.
-      const zug = k.tempo < 0 ? BREMSE : k.boost > 0 ? BESCHLEUNIGUNG * 3 : BESCHLEUNIGUNG;
+      const zug = k.tempo < 0 ? BREMSE : k.boost > 0 ? BESCHLEUNIGUNG * 3 : BESCHLEUNIGUNG * k.werte.beschleunigung;
       // In der Luft gibt es kein Gas.
       if (!k.luft) k.tempo = Math.min(ziel, k.tempo + zug * dt);
     } else if (!k.luft) {
@@ -525,8 +619,13 @@ export function schritt(k: Kart, ein: Eingabe, strecke: Strecke, dt: number, zei
   if (k.drift !== 0) k.tempo *= 1 - 0.03 * dt;
 
   // --- Bewegen ---
-  k.x += Math.cos(k.fahrt) * k.tempo * dt;
-  k.z += Math.sin(k.fahrt) * k.tempo * dt;
+  // Der Rempel-Stoß schiebt quer dazu und klingt ab; die Wand unten hält ihn wie jede andere Bewegung auf.
+  k.x += Math.cos(k.fahrt) * k.tempo * dt + k.stossX * dt;
+  k.z += Math.sin(k.fahrt) * k.tempo * dt + k.stossZ * dt;
+  const abklingen = Math.exp(-dt / STOSS_ABKLINGEN);
+  k.stossX *= abklingen;
+  k.stossZ *= abklingen;
+  k.rempelUhr += dt;
 
   let fl = fahrLage(strecke, k, k.x, k.z);
   let l = fl.lage;
@@ -539,6 +638,12 @@ export function schritt(k: Kart, ein: Eingabe, strecke: Strecke, dt: number, zei
     const seite = Math.sign(l.quer);
     k.x -= -l.tz * seite * zuviel;
     k.z -= l.tx * seite * zuviel;
+    // Ein Rempler drückt nicht weiter in die Wand: Sonst klebte das Kart nach dem Stoß noch 0,2 s an ihr.
+    const hinein = (k.stossX * -l.tz + k.stossZ * l.tx) * seite;
+    if (hinein > 0) {
+      k.stossX -= -l.tz * seite * hinein;
+      k.stossZ -= l.tx * seite * hinein;
+    }
     const bahn = Math.atan2(l.tz, l.tx);
     // Die Wandrichtung, die der Fahrt am nächsten liegt — man kann auch rückwärts an der Wand entlang.
     const entlang = Math.abs(winkelDiff(k.fahrt, bahn)) <= Math.PI / 2 ? bahn : bahn + Math.PI;
@@ -554,6 +659,7 @@ export function schritt(k: Kart, ein: Eingabe, strecke: Strecke, dt: number, zei
       k.tempo *= 1 - Math.sin(einfall) * 0.8;
       k.tempo = Math.sign(k.tempo) * Math.max(0, Math.abs(k.tempo) - SCHLEIF_REIBUNG * dt);
       if (einfall > 0.25) driftEnde(k, false);
+      k.wand = 1;
     } else {
       // Krachen: fast stehen, ein Stück zurückfedern und die Nase halb zur Wand drehen, damit man
       // ohne Rückwärtsgang wieder wegkommt (im Stand lenkt das Kart kaum, siehe `griff`).
@@ -564,6 +670,7 @@ export function schritt(k: Kart, ein: Eingabe, strecke: Strecke, dt: number, zei
       if (k.tempo >= 0) k.rich = entlang + winkelDiff(k.rich, entlang) * 0.5;
       k.fahrt = entlang;
       driftEnde(k, false);
+      k.wand = 2;
     }
     fl = fahrLage(strecke, k, k.x, k.z);
     l = fl.lage;
@@ -572,8 +679,11 @@ export function schritt(k: Kart, ein: Eingabe, strecke: Strecke, dt: number, zei
   // --- Höhe: Boden folgen, abheben, gleiten, landen ---
   // Unter einer Brücke oder der Wendel ist die Fahrbahn darüber kein Boden.
   const grund = aufGrund(l) && k.y > l.y - 1.2;
+  // Taucht das Kart? Erst knapp unter der Wasserlinie, damit der Eintauchsprung noch mit voller Schwere fällt.
+  k.tauchen = l.art === 'unterwasser' && k.y < strecke.wasser - 0.3;
   const unten = imWasser(strecke, k.x, k.z) ? strecke.wasser : strecke.abgrund;
-  const boden = grund ? l.y : unten;
+  const rampe = grund && fl.neben < 0 ? rampeUnter(strecke, fl.s, l.quer) : 0;
+  const boden = grund ? l.y + rampe : unten;
   k.boden = boden;
   const imGleitstueck = l.art === 'gleiter';
   if (k.luft) {
@@ -585,7 +695,7 @@ export function schritt(k: Kart, ein: Eingabe, strecke: Strecke, dt: number, zei
         if ((a.x - k.x) ** 2 + (a.z - k.z) ** 2 < a.radius * a.radius) k.vy = Math.min(5, k.vy + AUFWIND * dt);
       }
     } else {
-      k.vy -= SCHWERE * dt;
+      k.vy -= SCHWERE * (k.tauchen ? TAUCH_SCHWERE : 1) * dt;
     }
     k.y += k.vy * dt;
     if (k.y <= boden) {
@@ -607,7 +717,9 @@ export function schritt(k: Kart, ein: Eingabe, strecke: Strecke, dt: number, zei
         k.boost = Math.max(k.boost, LANDE_SCHUB);
       }
       k.trickBonus = false;
-      k.huepfer = false;
+      // Wer auf der Rampe hüpft, landet auf ihr, bevor die Kante kommt: Der Hüpfer zählt bis zum
+      // Absprung weiter (sonst gäbe es den Trick-Schub nur noch mit perfektem Timing in der Luft).
+      k.huepfer = k.huepfer && rampe > 0;
       k.vy = 0;
     }
   } else if (!grund || boden < k.y - 0.05) {
@@ -625,8 +737,11 @@ export function schritt(k: Kart, ein: Eingabe, strecke: Strecke, dt: number, zei
     k.vy = Math.min(12, (boden - k.y) / dt);
     k.y = boden;
   }
+  // Ein auf der Rampe weitergetragener Hüpfer endet, sobald die Rampe ohne Absprung vorbei ist.
+  if (!k.luft && rampe === 0) k.huepfer = false;
   // Notbremse: tief unter der letzten Fahrbahn (aus der Welt gefallen) — ebenfalls die Möwe.
-  if (k.y < Math.min(strecke.wasser, strecke.abgrund) - 3) {
+  // Auf einer Wasserstrecke liegt die Fahrbahn selbst unter dem Wasser: Maßgeblich ist dann sie.
+  if (k.y < Math.min(strecke.wasser, strecke.abgrund, grund ? l.y : Infinity) - 3) {
     rettungStarten(k, strecke);
     return;
   }
@@ -664,9 +779,16 @@ export function schritt(k: Kart, ein: Eingabe, strecke: Strecke, dt: number, zei
         }
       });
     }
+  }
+  // Schanzen eigens: Hinter der Absprungkante liegt die Fahrbahn um die Rampenhöhe tiefer, ein Hüpfer
+  // von der Rampe ist dort also höher als `knappDrueber` erlaubt — und zählt trotzdem.
+  if (fl.neben < 0) {
     for (const s of strecke.schanzen) {
       const d = wegAbstand(strecke, s.s, fl.s);
-      if (d >= 0 && d < 1.2 && Math.abs(l.quer - s.quer) < 3.5 && k.tempo > 8 && k.vy < SCHANZE_VY * s.kraft * 0.5) {
+      const knapp = !k.luft || (k.huepfer && k.y - k.boden < 0.9 + schanzenMass(s.kraft).hoch);
+      // Am Boden zählt vy nicht: Auf der Rampe steigt das Kart ja schon (`rampeUnter`). Die Grenze gilt nur
+      // in der Luft (Hüpfer), damit ein schon gestarteter Sprung nicht zweimal auslöst.
+      if (knapp && d >= 0 && d < 1.2 && Math.abs(l.quer - s.quer) < 3.5 && k.tempo > 8 && (!k.luft || k.vy < SCHANZE_VY * s.kraft * 0.5)) {
         // Mit Hüpfer auf der Schanze: höher hinaus und bei der Landung der Trick-Schub (wie eine Kante).
         const gehuepft = k.huepfer;
         k.vy = SCHANZE_VY * s.kraft * Math.min(1, k.tempo / MAX) + (gehuepft ? HUEPF_VY * 0.5 : 0);
@@ -691,7 +813,18 @@ export function rundeVon(k: Kart, strecke: Strecke): number {
 }
 
 /** Platzierungen: Wer im Ziel ist, nach Zeit; sonst nach zurückgelegtem Weg. Gibt die Indizes in Reihenfolge. */
-export function reihenfolge(karts: readonly Kart[]): number[] {
+/**
+ * Rangfolge eines Rennens. Online kommt der Fortschritt ferner Karts aus ihrem eigenen Funk, auf den
+ * gemeinsamen Zeitpunkt hochgerechnet (`Netzanschluss.rangStand`, seit dem 08.12.2026). Vorher kam er aus der
+ * gezeigten, verspäteten Lage, und zwei Geräte sahen verschiedene Plätze.
+ */
+export function rangfolge(r: Rennen): number[] {
+  const netz = r.netz;
+  if (!netz?.rangStand) return reihenfolge(r.fahrer.map((f) => f.kart));
+  return reihenfolge(r.fahrer.map((_, i) => netz.rangStand!(r, i)));
+}
+
+export function reihenfolge(karts: readonly Pick<Kart, 'ziel' | 'weg'>[]): number[] {
   return karts
     .map((k, i) => i)
     .sort((a, b) => {
@@ -727,6 +860,34 @@ function zielVoraus(strecke: Strecke, k: Kart, s: number, voraus: number, linie:
 }
 
 /**
+ * Wie ein Bot fährt (09.12.2026, Robin: Bots driften nicht und verlieren gegen gute Spieler; Stärke wählbar, Schwer
+ * schafft Sofie in 4:24). Gemessen mit Items auf Sofie, drei Runden, alle Bots gleich: Leicht ~5:00, Mittel ~4:32,
+ * Schwer ~4:24.
+ * - `driftKnick`: Ab so viel Richtungsänderung der Strecke in den nächsten `driftBlick` Sekunden driftet er an
+ *   (0 = nie). Bei 0,45 driftete er in jede leichte Biegung, kam selten über Stufe 1 und war langsamer als bei 0,75.
+ * - `halten`: Fehlt bis zur nächsten Stufe weniger Ladung als das, hält er den Drift auch auf der Geraden.
+ * - `motor`: Höchstfahrt-Faktor (Startaufstellung, `startKart`).
+ */
+export type BotStufe = 'leicht' | 'mittel' | 'schwer';
+export interface BotStil {
+  readonly driftKnick: number;
+  readonly driftBlick: number;
+  readonly halten: number;
+  readonly motor: number;
+}
+export const BOT_STIL: Record<BotStufe, BotStil> = {
+  leicht: { driftKnick: 0, driftBlick: 1.3, halten: 0, motor: 0.87 },
+  mittel: { driftKnick: 1, driftBlick: 1.3, halten: 0, motor: 0.95 },
+  schwer: { driftKnick: 0.75, driftBlick: 1.3, halten: 0.4, motor: 1 },
+};
+
+/** Ladung bis zur nächsten Drift-Stufe (über der letzten: unerreichbar). */
+function naechsteStufe(ladung: number): number {
+  for (const g of STUFEN) if (ladung < g) return g;
+  return Infinity;
+}
+
+/**
  * Ein Bot fährt mit derselben Physik; er schaut ein Stück voraus auf seine
  * eigene Linie (`linie` neben der Mitte) und lenkt dorthin. In engen Kurven
  * driftet er und lässt los, sobald die Kurve aufgeht — so holt er sich die
@@ -734,7 +895,7 @@ function zielVoraus(strecke: Strecke, k: Kart, s: number, voraus: number, linie:
  * Blickrichtung: Im Drift zeigt die Nase in die Kurve, und wer danach lenkt,
  * fährt außen in die Wand.
  */
-export function botEingabe(k: Kart, strecke: Strecke, linie: number, abkuerzung = false): Eingabe {
+export function botEingabe(k: Kart, strecke: Strecke, linie: number, abkuerzung = false, stil: BotStil = BOT_STIL.mittel): Eingabe {
   if (k.rettung > 0 || k.kanone >= 0) return { lenken: 0, drift: false };
   const fl = fahrLage(strecke, k, k.x, k.z);
   const lage = fl.haupt;
@@ -760,9 +921,30 @@ export function botEingabe(k: Kart, strecke: Strecke, linie: number, abkuerzung 
     return d > 0 && d < Math.max(1.5, k.tempo * 0.1) && Math.abs(fl.lage.quer - sc.quer) < 3;
   });
   if (schanzeVorn && k.drift === 0) return { lenken: Math.max(-1, Math.min(1, diff * 2.6)), drift: !k.driftVorher };
+  // Wie stark dreht die Strecke in den nächsten `driftBlick` Sekunden? Gemessen an der Fahrzeit, nicht an einer
+  // festen Strecke: Bis zum 09.12. galt „0,6 auf 2,2 × Vorausblick“ — auf weiten Kurven wie bei Sofie nie erreicht,
+  // die Bots drifteten dort kein einziges Mal.
+  const blick = Math.max(8, k.tempo * stil.driftBlick);
+  const kommt = ortAufWeg(strecke, s + blick, 0);
+  const bogen = winkelDiff(Math.atan2(kommt.tz, kommt.tx), Math.atan2(lage.tz, lage.tx));
+  // `driftVorher` am Boden heißt: gerade vom Anhüpfer gelandet, Knopf noch gehalten. Genau dann beginnt der Drift.
+  // Bis zum 09.12. ließ der Bot hier los, weil `bodenZeit` noch 0 war — und driftete deshalb nie.
+  // Vor der Einfahrt in eine Abkürzung kein Drift: Er trüge den Bot an ihr vorbei (strecke2.test, Scheune).
+  const abzweig =
+    abkuerzung &&
+    fl.neben < 0 &&
+    strecke.nebenwege.some((nw) => {
+      const d = wegAbstand(strecke, s, nw.sVon);
+      return d > -3 && d < blick + 12;
+    });
   const drift =
-    k.drift !== 0
-      ? knick * k.drift > 0.18 && diff * k.drift > -0.12 && Math.abs(fl.lage.quer) < halb - 1
-      : Math.abs(knick) > 0.6 && k.tempo > 16 && Math.abs(fl.lage.quer) < halb - 2 && halb > 5 && fl.neben < 0 && k.bodenZeit > 0.6;
+    stil.driftKnick <= 0 || abzweig
+      ? false
+      : k.drift !== 0
+        ? Math.abs(fl.lage.quer) < halb - 1 &&
+          (((bogen * k.drift > 0.12 || knick * k.drift > 0.18) && diff * k.drift > -0.12) ||
+            // Kurz vor der nächsten Stufe noch halten (mit Gegenlenken): Ein Drift, der knapp davor endet, kostet nur.
+            (naechsteStufe(k.ladung) - k.ladung < stil.halten && Math.abs(fl.lage.quer) < halb - 2.5))
+        : Math.abs(bogen) > stil.driftKnick && k.tempo > 16 && Math.abs(fl.lage.quer) < halb - 2 && halb > 4.5 && fl.neben < 0 && (k.bodenZeit > 0.4 || k.driftVorher);
   return { lenken: Math.max(-1, Math.min(1, diff * 2.6)), drift };
 }

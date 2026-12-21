@@ -33,6 +33,13 @@ export const EMOTES = [
   'schmunzeln',
   'prusten',
   'verlegen',
+  // Der Ritterpinguin aus dem Kisten-Rework (07.12.2026): episch und legendaer,
+  // zu finden vor allem als Teile in Kisten. Auch Gesichter, nur mit Ruestung.
+  'jubel',
+  'staunen',
+  'cool',
+  'krone',
+  'feuer',
   // Sprueche — fertige Baender, kein Freitext.
   'guter-stich',
   'gut-gespielt',

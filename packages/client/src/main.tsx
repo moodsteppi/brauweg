@@ -7,13 +7,17 @@ import { merkeHerkunft } from './herkunft';
 import { meldeBesuch } from './statistik-ereignis';
 import { installiereDruckabbruch } from './druckabbruch';
 import { FeedbackWidget } from './FeedbackWidget';
+import { EinwilligungsBanner } from './EinwilligungsBanner';
 import { Schirmschutz, horcheAufNachladefehler } from './schirmschutz';
 import { musikAn, starteKlang } from './klang';
+import { pcClientEinrichten } from './pc-client';
 import './styles.css';
 import './app-hintergrund.css';
 import './screens/hub-holzrahmen.css';
 import './screens/hub-zierwerk.css';
 import './screens/hub-details.css';
+import './screens/hub-breit.css';
+import './screens/pc-rahmen.css';
 
 // Vor dem ersten Bild: Die Tonsitzung muss als "ambient" angemeldet sein,
 // bevor irgendetwas klingt, sonst haelt iOS beim ersten Ton die Musik in
@@ -38,6 +42,9 @@ merkeHerkunft((kennung) => {
 
 // Ein Besuch fuer die Tagesstatistik, ohne Kennung (statistik-ereignis.ts).
 meldeBesuch();
+
+// Nur im PC-Client (apps/windows): Kartstrecken vorladen, Update-Hinweis.
+pcClientEinrichten();
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Kein Wurzelelement gefunden');
@@ -126,7 +133,15 @@ const probeGolfNeu = istProbe('golf-neu');
 const probeGolfNeuUi = istProbe('golf-neu-ui');
 // Pinguin-Kartrennen, erster Schnitt ohne Netz (Robin, 06.12.2026) — auch auf staging, damit es am Handy fahrbar ist.
 const probeKart = istProbe('kart');
+// Prüfseite des Kart-Baukastens: jede Karosserie mit jedem Reifensatz und Skin (09.12.2026).
+const probeKartBaukasten = istProbe('kart-baukasten');
+// Zeitfahren mit Geist (09.12.2026), nur in der Entwicklung: `?strecke=` springt direkt auf die Strecke.
+const probeZeitfahren = import.meta.env.DEV && istProbe('zeitfahren');
+// „Allein gegen Bots“ mit Pokalen und Sternen (09.12.2026), nur in der Entwicklung.
+const probeAllein = import.meta.env.DEV && istProbe('kart-allein');
 const probeBrosiedler = istProbe('brosiedler');
+// BroLegends allein gegen den Bot, ohne Server (Tom, 08.12.2026) — auch auf staging, damit es am Handy spielbar ist.
+const probeBroLegends = istProbe('brolegends');
 /** Pinguin-Kegeln ohne Server: `/probe/kegeln?fall=menue|spiel|bots|kurz` (nur im Dev-Server). */
 const probeKegeln = import.meta.env.DEV && istProbe('kegeln');
 
@@ -219,6 +234,10 @@ const ProbeTafelrundeNeu = lazy(() =>
 /* `lazy` aus doppeltem Grund: wie die anderen Proben, und weil die 3D-Bühne
    `three` nachzieht (rund 900 kB), das nur lädt, wer sie wirklich ansieht. */
 const ProbeKart = lazy(() => import('./minispiele/kart/ProbeKart').then((m) => ({ default: m.ProbeKart })));
+const ProbeKartBaukasten = lazy(() => import('./minispiele/kart/ProbeBaukasten').then((m) => ({ default: m.ProbeBaukasten })));
+const ProbeZeitfahren = lazy(() => import('./minispiele/kart/Zeitfahren').then((m) => ({ default: m.Zeitfahren })));
+const ProbeAllein = lazy(() => import('./minispiele/kart/Allein').then((m) => ({ default: m.Allein })));
+const ProbeBroLegends = lazy(() => import('./minispiele/brolegends/Allein').then((m) => ({ default: () => <m.Allein onZurueck={() => location.assign('/')} /> })));
 const ProbeGolfNeu = lazy(() => import('./proben/golf-neu/ProbeGolfNeu').then((m) => ({ default: m.ProbeGolfNeu })));
 const ProbeGolfNeuUi = lazy(() =>
   import('./proben/golf-neu-ui/ProbeGolfNeuUi').then((m) => ({ default: m.ProbeGolfNeuUi })),
@@ -240,6 +259,14 @@ const werkzeug = import.meta.env.DEV && istProbe('schwimmen') ? <SchwimmenProbe 
   <ProbeTafelrundeNeu />
 ) : probeKart ? (
   <ProbeKart />
+) : probeKartBaukasten ? (
+  <ProbeKartBaukasten />
+) : probeAllein ? (
+  <ProbeAllein onZurueck={() => location.assign('/')} />
+) : probeZeitfahren ? (
+  <ProbeZeitfahren onZurueck={() => location.assign('/')} start={new URLSearchParams(location.search).get('strecke')} />
+) : probeBroLegends ? (
+  <ProbeBroLegends />
 ) : probeGolfNeu ? (
   <ProbeGolfNeu />
 ) : probeGolfNeuUi ? (
@@ -287,6 +314,7 @@ createRoot(root).render(
       <>
         <App />
         <FeedbackWidget />
+        <EinwilligungsBanner />
       </>
     )}
     </Schirmschutz>

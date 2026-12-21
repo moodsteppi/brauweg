@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { spielartenApi, type Spielart } from '../api';
+import { bekannteSpielarten } from './SpielartKarten';
 
 /**
  * Die Spielarten eines Spiels vom Server und die gewaehlte davon.
@@ -49,7 +50,7 @@ export function useSpielarten(gameId: string): Spielartwahl {
     spielartenApi
       .liste(gameId)
       .then((antwort) => {
-        if (lebt) setSpielarten(antwort.spielarten);
+        if (lebt) setSpielarten(bekannteSpielarten(gameId, antwort.spielarten));
       })
       .catch(() => {
         if (!lebt) return;

@@ -34,6 +34,7 @@ import {
 import { inApp, serverAdresse } from '../laufzeit';
 import { inAppSichtbar } from '../app-sichtbar';
 import { imUmfang } from '../umfang';
+import { bereiteTruhen } from '../kisten/kisten';
 import { schonGefeiert } from '../lernen/gefeiert';
 import type { LernSpiel } from '../lernen/spiele';
 import {
@@ -102,6 +103,8 @@ import type { Reiter } from '../spind/spind-merker';
 import './spiele-regal.css';
 import { useStartAblauf } from './StartAblauf';
 import { NeuerRahmen } from './HubRahmen';
+import { Cup } from './Cup';
+import { cupReiterSichtbar, reiterFolge } from '../cup/sicht';
 import { SpieleNeu } from './SpieleNeu';
 import { TrophaeenwegNeu } from './TrophaeenwegNeu';
 import { HeuteNeu } from './HeuteNeu';
@@ -130,7 +133,7 @@ import './hub-neu.css';
  */
 
 /** `spiele` gibt es nur im neuen Hub (dort ist die Spielauswahl ein Reiter). */
-export type Tab = 'shop' | 'clan' | 'spielen' | 'blatt' | 'profil' | 'spiele';
+export type Tab = 'shop' | 'clan' | 'spielen' | 'blatt' | 'profil' | 'spiele' | 'cup';
 
 /**
  * Im App-Store-Paket bleibt alles Kaufbare draussen.
@@ -237,6 +240,8 @@ export function GameSelect({
   const [heuteBereich, setHeuteBereich] = useState<'aufgaben' | 'truhen'>('aufgaben');
   const [aufgabenOffen, setAufgabenOffen] = useState(anfangsHeute ?? false);
   const [schrankOffen, setSchrankOffen] = useState(false);
+  /** Gast im Cup-Reiter: Konto anlegen (screens/Cup.tsx). */
+  const [cupSichern, setCupSichern] = useState(false);
   /** Offener Spind und sein Reiter (neues Profil), sonst null. */
   const [spindOffen, setSpindOffen] = useState<Reiter | null>(null);
   /** Profil mit Spind gilt, wo die neue Startseite gilt — dieselbe Probe. */
@@ -321,7 +326,8 @@ export function GameSelect({
 
   // Der Münz-Shop ist auf allen Plattformen ein eigener Reiter. Profil öffnet über den Startkopf.
   const kaufbar = true;
-  const tabFolge: Tab[] = ['shop', 'spiele', 'spielen', 'blatt', 'clan'];
+  // Während des Cups steht er auf dem Platz von BroRemote (cup/sicht.ts, reiterFolge).
+  const tabFolge: Tab[] = reiterFolge(cupReiterSichtbar(), neueStartseite);
 
   const renderTab = (tt: Tab): React.JSX.Element | null => {
     switch (tt) {
@@ -379,6 +385,7 @@ export function GameSelect({
                 onResume={onResume}
                 onSolo={soloStarten}
                 onLernen={oeffneTutorial}
+                onGuthaben={onAvatarChange}
               />
             </Suspense>
           );
@@ -400,6 +407,8 @@ export function GameSelect({
             onBrowort={oeffneBrowort}
           />
         );
+      case 'cup':
+        return <Cup me={me} aktiv={tab === 'cup'} onPick={onPick} onSichern={() => setCupSichern(true)} />;
       case 'blatt':
         return (
           <SammlungNeu
@@ -457,6 +466,16 @@ export function GameSelect({
   const overlays = (
     <>
       {ablauf.ebenen}
+      {cupSichern && (
+        <KontoSichern
+          neu
+          onClose={() => setCupSichern(false)}
+          onGesichert={() => {
+            setCupSichern(false);
+            onAvatarChange();
+          }}
+        />
+      )}
       {wegOffen && (
         <TrophaeenwegNeu getragen={me.avatar} trophies={trophies} onClose={() => setWegOffen(false)} onGuthaben={onAvatarChange} />
       )}
@@ -741,7 +760,7 @@ function ProfilTab({
       .finally(() => setClaimBusy(false));
   };
 
-  const bereit = me.bereit.truhen + me.bereit.aufgaben;
+  const bereit = bereiteTruhen(me.bereit) + me.bereit.aufgaben;
   const geburtstag = (
     <section className="hb-blk">
       <h2 className="hb-ab">
@@ -886,7 +905,7 @@ function ProfilTab({
               (`countsForRanking` in tables/service.ts); ausgenommen sind nur
               Gäste am Tisch und Training. */}
           <p className="hb-klein hb-ohne-rand">
-            {t('profil.trophaeen.hinweis')}
+            {t(imUmfang('kisten') ? 'profil.trophaeen.hinweisKisten' : 'profil.trophaeen.hinweis')}
           </p>
         </section>
 

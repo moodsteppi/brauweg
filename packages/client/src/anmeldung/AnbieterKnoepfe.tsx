@@ -2,9 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 
 import { ApiError, api } from '../api';
 import { aktiveSprache, t } from '../i18n';
-import { inApp } from '../laufzeit';
+import { inApp, pcClient } from '../laufzeit';
 import { ladeAnbieterConfig, ladeApple, ladeGoogle, type Anbieter, type AnbieterConfig } from './anbieter';
 import { appleNativAnmelden, kannAppleNativ } from './apple-nativ';
+import { googleNativAnmelden, kannGoogleNativ } from './google-nativ';
+import { meldeSchritt } from '../statistik-ereignis';
 
 /**
  * Die Knoepfe "Mit Apple anmelden" und "Mit Google anmelden".
@@ -17,12 +19,14 @@ import { appleNativAnmelden, kannAppleNativ } from './apple-nativ';
  * nennt. Scheitert das Nachladen (kein Netz zum Anbieter, Werbeblocker), bleibt
  * er weg bzw. gesperrt — die Passwort-Anmeldung daneben steht unveraendert.
  *
- * **In der iOS-Huelle gibt es nur Apple, und das nativ.** Google lehnt
+ * **In der iOS-Huelle oeffnet die Huelle beide Dialoge selbst.** Google lehnt
  * eingebettete WebViews ab ("disallowed_useragent"), und Apples Web-Popup
- * kommt dort nicht zuverlaessig zum oeffnenden Fenster zurueck. Den
- * Apple-Dialog oeffnet deshalb die Huelle (apple-nativ.ts); der Knopf und
- * alles danach (Geburtstag, Fehler) bleiben hier. Kommt Google einmal nativ
- * dazu, ist Apple schon da — App-Store-Regel 4.8.
+ * kommt dort nicht zuverlaessig zum oeffnenden Fenster zurueck. Apple kommt
+ * deshalb aus dem Systemdialog (apple-nativ.ts), Google seit dem 21.12.2026
+ * aus einem Systemfenster (google-nativ.ts) — der Knopf und alles danach
+ * (Geburtstag, Fehler) bleiben hier. Google gibt es in der App nur, wenn die
+ * Huelle das Fenster meldet UND der Server eine iOS-Client-ID nennt; Apple
+ * steht dann immer daneben — App-Store-Regel 4.8.
  *
  * **Markenrichtlinien:** Googles Knopf zeichnet Googles Bibliothek selbst —
  * ein nachgebauter muesste Logo, Abstaende und Schrift genau treffen und den
@@ -45,7 +49,37 @@ export interface AnbieterErgebnis {
   gesichert?: boolean;
 }
 
-export function AnbieterKnoepfe({
+type KnoepfeProps = Parameters<typeof AnbieterKnoepfeWeb>[0];
+
+/**
+ * Im PC-Client gibt es Google und Apple nur über den richtigen Browser:
+ * Google lehnt eingebettete Fenster ab, und Electron ist eines
+ * (server/src/http/pc-anmeldung-routen.ts). Verknüpfen in den Einstellungen
+ * geht dort vorerst nicht — das macht man auf der Webseite.
+ */
+export function AnbieterKnoepfe(props: KnoepfeProps): React.JSX.Element | null {
+  if (pcClient) return props.zweck === 'anmelden' ? <PcBrowserKnopf /> : null;
+  return <AnbieterKnoepfeWeb {...props} />;
+}
+
+function PcBrowserKnopf(): React.JSX.Element | null {
+  const [offen, setOffen] = useState(false);
+  if (!pcClient?.imBrowserAnmelden) return null;
+  const starten = (): void => {
+    setOffen(true);
+    void pcClient?.imBrowserAnmelden?.();
+  };
+  return (
+    <div className="anbieter-pc">
+      <button type="button" onClick={starten}>
+        {t('pc-client.imBrowserAnmelden')}
+      </button>
+      <p className="muted">{offen ? t('pc-client.imBrowserOffen') : t('pc-client.imBrowserHinweis')}</p>
+    </div>
+  );
+}
+
+function AnbieterKnoepfeWeb({
   zweck,
   nur,
   form = 'breit',
@@ -94,7 +128,10 @@ export function AnbieterKnoepfe({
 
   /** In der App: der Systemdialog statt des Web-SDK (nur Huellen, die ihn melden). */
   const appleNativ = inApp && kannAppleNativ();
-  const zeigeGoogle = Boolean(config?.google) && (!nur || nur.includes('google'));
+  /** In der App: Google im Systemfenster der Huelle, mit der iOS-Client-ID des Servers. */
+  const [googleIosId, setGoogleIosId] = useState<string | null>(null);
+  const googleNativ = inApp && kannGoogleNativ() && googleIosId !== null;
+  const zeigeGoogle = (inApp ? googleNativ : Boolean(config?.google)) && (!nur || nur.includes('google'));
   const zeigeApple = (appleNativ || Boolean(config?.apple)) && (!nur || nur.includes('apple'));
 
   useEffect(() => {
@@ -108,7 +145,62 @@ export function AnbieterKnoepfe({
     };
   }, []);
 
+  // App: nur die iOS-Client-ID fuer Google. Die Web-Konfiguration bleibt
+  // ungefragt — GIS und Apples Web-SDK gehen im WKWebView ohnehin nicht.
+  // Faellt die Frage aus, bleibt der Google-Knopf weg; Apple steht trotzdem.
+  useEffect(() => {
+    if (!inApp || !kannGoogleNativ()) return;
+    let lebt = true;
+    void api
+      .googleConfig()
+      .then((g) => {
+        if (lebt) setGoogleIosId(g.iosClientId || null);
+      })
+      .catch(() => {});
+    return () => {
+      lebt = false;
+    };
+  }, []);
+
   // --- Google ---------------------------------------------------------------
+  /**
+   * Das gepruefte Token weiterreichen — im Web (GIS) wie in der App
+   * (Systemfenster) derselbe Weg. Als Ref, weil der GIS-Rueckruf beim
+   * Einrichten festgehalten wird und sonst einen alten Stand saehe.
+   */
+  const mitGoogleToken = useRef<(credential: string) => Promise<void>>(async () => {});
+  mitGoogleToken.current = async (credential: string): Promise<void> => {
+    if (zweck === 'anmelden') {
+      const antwort = await api.googleLogin(credential);
+      if ('schein' in antwort) {
+        setNachfrage({ anbieter: 'google', schein: antwort.schein, namensvorschlag: antwort.namensvorschlag ?? '' });
+        return;
+      }
+      rueckruf.current.onErfolg({ anbieter: 'google', neu: antwort.neu });
+    } else {
+      const antwort = await api.verknuepfeGoogle(credential, rueckruf.current.geburtstag);
+      rueckruf.current.onErfolg({ anbieter: 'google', gesichert: antwort.gesichert });
+    }
+  };
+
+  /** App: Nonce holen, Systemfenster, Token weiter — wie mitAppleNativ. */
+  const mitGoogleNativ = (): void => {
+    if (laeuft || !googleIosId) return;
+    setLaeuft(true);
+    void (async () => {
+      try {
+        const { nonce } = await api.anbieterNonce();
+        const idToken = await googleNativAnmelden(googleIosId, nonce);
+        if (!idToken) return;
+        await mitGoogleToken.current(idToken);
+      } catch (fehler) {
+        rueckruf.current.onFehler(fehler);
+      } finally {
+        setLaeuft(false);
+      }
+    })();
+  };
+
   useEffect(() => {
     const clientId = config?.google?.clientId;
     if (!clientId || !zeigeGoogle) return;
@@ -133,20 +225,7 @@ export function AnbieterKnoepfe({
             void (async () => {
               setLaeuft(true);
               try {
-                if (zweck === 'anmelden') {
-                  const antwort = await api.googleLogin(credential);
-                  if ('schein' in antwort) {
-                    setNachfrage({ anbieter: 'google', schein: antwort.schein, namensvorschlag: antwort.namensvorschlag ?? '' });
-                    return;
-                  }
-                  rueckruf.current.onErfolg({ anbieter: 'google', neu: antwort.neu });
-                } else {
-                  const antwort = await api.verknuepfeGoogle(
-                    credential,
-                    rueckruf.current.geburtstag,
-                  );
-                  rueckruf.current.onErfolg({ anbieter: 'google', gesichert: antwort.gesichert });
-                }
+                await mitGoogleToken.current(credential);
               } catch (fehler) {
                 rueckruf.current.onFehler(fehler);
               } finally {
@@ -305,7 +384,23 @@ export function AnbieterKnoepfe({
           ist in dieses div gezeichnet und kaeme sonst nicht wieder. */}
       {form === 'kacheln' ? (
         <div className="anbieter-kacheln" hidden={nachfrage !== null}>
-          {zeigeGoogle && (
+          {zeigeGoogle && googleNativ && (
+            <button
+              type="button"
+              className="anbieter-kachel anbieter-kachel-google"
+              onClick={mitGoogleNativ}
+              disabled={laeuft || gesperrt}
+              data-anbieter="google"
+              aria-label={t(zweck === 'anmelden' ? 'anmeldung.anbieter.google' : 'anmeldung.anbieter.googleWeiter')}
+            >
+              <svg className="anbieter-kachel-zeichen" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                {GOOGLE_G.map(([d, farbe]) => (
+                  <path key={farbe} d={d} fill={farbe} />
+                ))}
+              </svg>
+            </button>
+          )}
+          {zeigeGoogle && !googleNativ && (
             <div className="anbieter-kachel anbieter-kachel-google" aria-disabled={laeuft || gesperrt}>
               <svg className="anbieter-kachel-zeichen" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                 {GOOGLE_G.map(([d, farbe]) => (
@@ -350,7 +445,24 @@ export function AnbieterKnoepfe({
           <span>{t(zweck === 'anmelden' ? 'anmeldung.anbieter.apple' : 'anmeldung.anbieter.appleWeiter')}</span>
         </button>
       )}
-      {zeigeGoogle && (
+      {zeigeGoogle && googleNativ && (
+        <button
+          type="button"
+          className="anbieter-google-nativ"
+          style={{ width: BREITE }}
+          onClick={mitGoogleNativ}
+          disabled={laeuft || gesperrt}
+          data-anbieter="google"
+        >
+          <svg className="anbieter-google-nativ-logo" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            {GOOGLE_G.map(([d, farbe]) => (
+              <path key={farbe} d={d} fill={farbe} />
+            ))}
+          </svg>
+          <span>{t(zweck === 'anmelden' ? 'anmeldung.anbieter.google' : 'anmeldung.anbieter.googleWeiter')}</span>
+        </button>
+      )}
+      {zeigeGoogle && !googleNativ && (
         <div
           className="anbieter-google"
           ref={googleZiel}
@@ -378,6 +490,14 @@ export function AnbieterKnoepfe({
  * Anmeldung; dann geht es zurueck zu den Knoepfen, und die Absage steht, wo
  * jede andere Anmeldemeldung steht.
  *
+ * Seit dem 15.12.2026 ein eigenes Blatt ueber allem statt eines Kastens an
+ * der Stelle der Knoepfe: Am 14.12. hat sich jemand in der iOS-App mit Apple
+ * angemeldet und ist genau hier verschwunden. Der Kasten stand ganz unten im
+ * Startbildschirm, Geburtstag und „Konto anlegen“ lagen unter dem Rand (bei
+ * 812 px Hoehe auf 918 und 1021 px) — fuer ihn sah es aus, als waere der
+ * Apple-Knopf nur verschwunden. Der Trichter zaehlt den Schritt seitdem als
+ * `anbieter_nachfrage`.
+ *
  * Kein eigenes `<form>`: Die Knoepfe stehen auf dem Auth-Bildschirm INNERHALB
  * des Anmeldeformulars, ein Formular darin waere ungueltig. Deshalb faengt die
  * Eingabe ihr Enter selbst ab — sonst schickte es das Passwortformular
@@ -403,6 +523,15 @@ function GeburtstagNachfrage({
   const [name, setName] = useState(namensvorschlag === 'Spieler' ? '' : namensvorschlag);
   const [busy, setBusy] = useState(false);
   const nameOk = name.trim().length >= 2 && name.trim().length <= 30;
+  const nameFeld = useRef<HTMLInputElement | null>(null);
+  const datumFeld = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    meldeSchritt('anbieter_nachfrage');
+    // Den Blick gleich aufs erste leere Feld — am Handy oeffnet das die Tastatur
+    // bzw. das Datumsrad nicht von selbst, markiert aber, wo es weitergeht.
+    (nameFeld.current?.value ? datumFeld.current : nameFeld.current)?.focus({ preventScroll: true });
+  }, []);
 
   const absenden = async (): Promise<void> => {
     if (!datum || !nameOk || busy) return;
@@ -421,51 +550,57 @@ function GeburtstagNachfrage({
   };
 
   return (
-    <div className="anbieter-nachfrage" role="group" aria-label={t('anmeldung.nachfrage.titel')}>
-      <p>{t('anmeldung.nachfrage.text')}</p>
-      <label>
-        {t('anmeldung.nachfrage.spielername')}
-        <input
-          type="text"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              e.preventDefault();
-              void absenden();
-            }
-          }}
-          minLength={2}
-          maxLength={30}
-          autoComplete="nickname"
-          required
-        />
-        <span className="muted">{t('anmeldung.nachfrage.spielernameHinweis')}</span>
-      </label>
-      <label>
-        {t('anmeldung.geburtstag')}
-        <input
-          type="date"
-          value={datum}
-          onChange={(e) => setDatum(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              e.preventDefault();
-              void absenden();
-            }
-          }}
-          max={new Date().toISOString().slice(0, 10)}
-          required
-        />
-        <span className="muted">{t('anmeldung.mindestalter')}</span>
-      </label>
-      <div className="row">
-        <button type="button" className="primary" onClick={() => void absenden()} disabled={!datum || !nameOk || busy}>
-          {t('anmeldung.kontoAnlegen')}
-        </button>
-        <button type="button" onClick={onVerworfen} disabled={busy}>
-          {t('anmeldung.nachfrage.abbrechen')}
-        </button>
+    <div className="anbieter-nachfrage-schirm">
+      <div className="anbieter-nachfrage" role="dialog" aria-modal="true" aria-label={t('anmeldung.nachfrage.titel')}>
+        <h2 className="anbieter-nachfrage-titel">{t('anmeldung.nachfrage.ueberschrift')}</h2>
+        <p>{t('anmeldung.nachfrage.text')}</p>
+        <label>
+          {t('anmeldung.nachfrage.spielername')}
+          <input
+            ref={nameFeld}
+            type="text"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                void absenden();
+              }
+            }}
+            minLength={2}
+            maxLength={30}
+            autoComplete="nickname"
+            required
+          />
+          <span className="muted">{t('anmeldung.nachfrage.spielernameHinweis')}</span>
+        </label>
+        <label>
+          {t('anmeldung.geburtstag')}
+          <input
+            ref={datumFeld}
+            type="date"
+            value={datum}
+            data-leer={datum === '' ? '' : undefined}
+            onChange={(e) => setDatum(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                void absenden();
+              }
+            }}
+            max={new Date().toISOString().slice(0, 10)}
+            required
+          />
+          <span className="muted">{t('anmeldung.mindestalter')}</span>
+        </label>
+        <div className="row">
+          <button type="button" className="primary" onClick={() => void absenden()} disabled={!datum || !nameOk || busy}>
+            {t('anmeldung.kontoAnlegen')}
+          </button>
+          <button type="button" onClick={onVerworfen} disabled={busy}>
+            {t('anmeldung.nachfrage.abbrechen')}
+          </button>
+        </div>
       </div>
     </div>
   );

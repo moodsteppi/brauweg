@@ -6,7 +6,7 @@
  * 2–8 mit Tischcode.
  *
  * Online fährt jedes Gerät sein eigenes Kart und funkt seinen Stand
- * fünfzehnmal je Sekunde über das Gateway (`minispiele/kart/funk.ts`); die
+ * dreißigmal je Sekunde über das Gateway (`minispiele/kart/funk.ts`); die
  * Bots fährt das Gerät mit dem kleinsten menschlichen Sitz. Das Modul
  * `game-kart` verwahrt nur Start, Zielzeiten und den Endstand. Gestartet wird,
  * sobald alle „Bereit" getippt haben — das Tippen ist zugleich die Geste, die
@@ -20,18 +20,27 @@ import { figurVonSkin } from '../spind/skin';
 import { SuchWarten } from '../spielarten/SpielartKarten';
 import { useSchnellsuche } from '../spielarten/useSchnellsuche';
 import { TischVerbindet } from '../tisch/TischVerbindet';
-import type { KartfunkMessage } from '../protocol';
-import { useTable } from '../useTable';
+import type { KartechoMessage, KartfunkMessage } from '../protocol';
+import { useCountdown, useTable } from '../useTable';
 import { Funk } from '../minispiele/kart/funk';
+import { Netzanzeige, netzAnzeigeAn } from '../minispiele/kart/Netzanzeige';
 import { klangWecken } from '../minispiele/kart/klang';
-import { onlineRennen, plaetze, type Rennen } from '../minispiele/kart/rennen';
-import { Ergebnisliste, type Ergebniszeile, type Lenkart, lenkartLaden, Lenkwahl, querFesthalten, Rennbild, Tipps, zeilenAusRennen } from '../minispiele/kart/Rennbild';
+import { onlineRennen, plaetze, type Rennen, teileSetzen } from '../minispiele/kart/rennen';
+import { type Teilwahl, wahlPruefen } from '../minispiele/kart/baukasten';
+import { Cupwertung } from '../minispiele/kart/Cupwertung';
+import { spielartBild } from '../spielarten/bilder';
+import { spielartName } from '../spielarten/SpielartKarten';
+import { Ergebnisliste, type Ergebniszeile, type Lenkart, lenkartLaden, querFesthalten, Rennbild, zeilenAusRennen } from '../minispiele/kart/Rennbild';
+import { Wahlphase } from '../minispiele/kart/Wahlphase';
 import { KART_FARBEN, type KartSicht } from '../minispiele/kart/sicht';
 import { baueStrecke } from '../minispiele/kart/strecke';
 import { BURGHOF_RING, STRECKEN } from '../minispiele/kart/strecken';
+import { streckeAus } from '../minispiele/kart/streckewunsch';
+import { kartVorladen } from '../minispiele/kart/vorladen';
 import stil from '../minispiele/kart/kart.module.css';
 
-const ProbeKart = lazy(() => import('../minispiele/kart/ProbeKart').then((m) => ({ default: m.ProbeKart })));
+const Allein = lazy(() => import('../minispiele/kart/Allein').then((m) => ({ default: m.Allein })));
+const Zeitfahren = lazy(() => import('../minispiele/kart/Zeitfahren').then((m) => ({ default: m.Zeitfahren })));
 
 const BANNER = '/hub/banner-kart.webp';
 
@@ -58,6 +67,7 @@ function Laden(): React.JSX.Element {
 export function Kartrennen({ startTisch = null, onBack, kontoId }: { startTisch?: string | null; onBack: () => void; kontoId?: string }): React.JSX.Element {
   const [tischId, setTischId] = useState(startTisch);
   const [allein, setAllein] = useState(false);
+  const [zeitfahren, setZeitfahren] = useState(false);
   useEffect(() => {
     if (startTisch) setTischId(startTisch);
   }, [startTisch]);
@@ -65,13 +75,19 @@ export function Kartrennen({ startTisch = null, onBack, kontoId }: { startTisch?
   if (allein)
     return (
       <Suspense fallback={<Laden />}>
-        <ProbeKart onZurueck={() => setAllein(false)} />
+        <Allein onZurueck={() => setAllein(false)} />
       </Suspense>
     );
-  return <Menue onBack={onBack} onTisch={setTischId} onAllein={() => setAllein(true)} />;
+  if (zeitfahren)
+    return (
+      <Suspense fallback={<Laden />}>
+        <Zeitfahren onZurueck={() => setZeitfahren(false)} />
+      </Suspense>
+    );
+  return <Menue onBack={onBack} onTisch={setTischId} onAllein={() => setAllein(true)} onZeitfahren={() => setZeitfahren(true)} />;
 }
 
-function Menue({ onBack, onTisch, onAllein }: { onBack: () => void; onTisch: (id: string) => void; onAllein: () => void }): React.JSX.Element {
+function Menue({ onBack, onTisch, onAllein, onZeitfahren }: { onBack: () => void; onTisch: (id: string) => void; onAllein: () => void; onZeitfahren: () => void }): React.JSX.Element {
   const [busy, setBusy] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
   const [sitze, setSitze] = useState(4);
@@ -86,6 +102,12 @@ function Menue({ onBack, onTisch, onAllein }: { onBack: () => void; onTisch: (id
   }, []);
   const suche = useSchnellsuche('kart', onTisch);
   const gesperrt = busy || suche.startet;
+  // Solange gesucht wird, die Strecke des Suchfensters vorladen (vorladen.ts) — am Wert, nicht am Stand, der jede Sekunde neu kommt.
+  const sucht = suche.suchstand !== null;
+  const suchStrecke = streckeAus(suche.suchstand?.config);
+  useEffect(() => {
+    if (sucht) kartVorladen(suchStrecke);
+  }, [sucht, suchStrecke]);
   const aktion = async (f: () => Promise<string>): Promise<void> => {
     if (sperre.current) return;
     sperre.current = true;
@@ -130,7 +152,11 @@ function Menue({ onBack, onTisch, onAllein }: { onBack: () => void; onTisch: (id
         <div className={stil.menue}>
           <button type="button" data-einstieg="allein" disabled={gesperrt} onClick={onAllein}>
             Allein gegen Bots
-            <small>Kalle, Fiete und Ida warten schon</small>
+            <small>Pokale mit Sternen oder ein Rennen auf jeder Strecke</small>
+          </button>
+          <button type="button" data-einstieg="zeitfahren" disabled={gesperrt} onClick={onZeitfahren}>
+            Zeitfahren
+            <small>Allein gegen die Uhr — deine Bestzeit fährt als Geist mit</small>
           </button>
           <button type="button" disabled={gesperrt} onClick={() => tisch(sitze)}>
             Tisch für {sitze} öffnen
@@ -188,22 +214,27 @@ function namenAus(seats: readonly { seat: number; displayName: string | null; is
 function NetzRennen({ tableId, onBack, kontoId }: { tableId: string; onBack: () => void; kontoId?: string }): React.JSX.Element {
   const rennen = useRef<Rennen | null>(null);
   const funk = useRef<Funk | null>(null);
-  // Funk kommt fünfzehnmal je Sekunde und Gerät: an der Bühne vorbei direkt in den Netzanschluss, nie über setState.
+  // Funk kommt dreißigmal je Sekunde und Gerät: an der Bühne vorbei direkt in den Netzanschluss, nie über setState.
   const beiFunk = useCallback((n: KartfunkMessage) => {
     const r = rennen.current;
-    if (r) funk.current?.empfange(r, n.seat, n.zeit, n.d, n.e);
+    if (r) funk.current?.empfange(r, n.seat, n.zeit, n.d, n.e, n.l);
   }, []);
-  const netz = useTable<KartSicht>(tableId, 'kart', undefined, undefined, undefined, undefined, beiFunk);
+  const beiEcho = useCallback((n: KartechoMessage) => funk.current?.echo(n.echo), []);
+  const netz = useTable<KartSicht>(tableId, 'kart', undefined, undefined, undefined, undefined, beiFunk, beiEcho);
   const netzRef = useRef(netz);
   netzRef.current = netz;
   const [code, setCode] = useState<string | null>(null);
   const [lenkart, setLenkart] = useState<Lenkart>(lenkartLaden);
-  const [bereit, setBereit] = useState(false);
+  // Im Cup fährt derselbe Tisch mehrere Rennen. Was nur für ein Rennen gilt (bereit, Bühne steht, im Ziel),
+  // merkt sich darum die Rennnummer, für die es gesetzt wurde — mit dem nächsten Rennen ist es von selbst aus.
+  const [bereitNr, setBereitNr] = useState(-1);
   /** Steht die Bühne? Vorher bleibt „Bereit!“ gesperrt. */
-  const [geladen, setGeladen] = useState(false);
-  const [imZiel, setImZiel] = useState(false);
+  const [geladenNr, setGeladenNr] = useState(-1);
+  const [zielNr, setZielNr] = useState(-1);
   const [gehen, setGehen] = useState(false);
   const [, setStand] = useState(0);
+  const gebautFuer = useRef(-1);
+  const blattSeit = useRef(Date.now());
 
   useEffect(() => {
     void api
@@ -218,7 +249,20 @@ function NetzRennen({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
 
   const sicht = netz.view?.view ?? null;
   const ich = netz.view?.seat ?? null;
+  // Frist des laufenden Abschnitts (Fahrzeugwahl, Zwischenwertung): sichtbar runterzählen, statt still zu warten.
+  const frist = useCountdown(netz.view?.interludeDeadline ?? null);
   const seats = netz.table?.seats ?? [];
+  const nr = sicht?.cup?.nr ?? 0;
+  const bereit = bereitNr === nr;
+  const geladen = geladenNr === nr;
+  const imZiel = zielNr === nr;
+
+  // Cup: Das nächste Rennen steht in der Sicht — das alte Rennen samt Funk weg, unten baut sich das neue.
+  if (rennen.current && sicht && gebautFuer.current !== nr) {
+    rennen.current = null;
+    funk.current = null;
+    blattSeit.current = Date.now();
+  }
 
   // Das Rennen einmal aufbauen, sobald Sicht, eigener Sitz und Sitzliste da sind.
   if (!rennen.current && sicht && ich !== null && seats.length > 0) {
@@ -236,12 +280,13 @@ function NetzRennen({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
       ich,
     );
     const f = new Funk(ich, {
-      funke: (zeit, d, e) => netzRef.current.sendeFunk(zeit, d, e),
+      funke: (zeit, d, e, extra) => netzRef.current.sendeFunk(zeit, d, e, extra),
       melde: (a) => netzRef.current.send(a),
     });
     r.netz = f;
     rennen.current = r;
     funk.current = f;
+    gebautFuer.current = nr;
   }
   // Was der Server weiß, bekommt der Funk bei jeder Sicht neu: wer Mensch ist, wer ging, wessen Ziel schon zählt.
   if (funk.current && sicht) {
@@ -251,8 +296,27 @@ function NetzRennen({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
     f.weg = new Set(sicht.ausstiege);
     f.bekannt = new Set(Object.keys(sicht.ziele).map(Number));
   }
+  // Die Teilewahl der anderen kommt mit ihrem „bereit“ in der Sicht; bis Los wird sie ins wartende Rennen eingesetzt.
+  if (rennen.current && sicht?.teile && !sicht.gestartet) {
+    for (const [sitz, wahl] of Object.entries(sicht.teile)) teileSetzen(rennen.current, Number(sitz), wahlPruefen(wahl));
+  }
   // Nach dem Wiederverbinden zählt, was der Server hat: War ich schon bereit, frage ich nicht noch einmal.
   const binBereit = bereit || (ich !== null && !!sicht?.bereit.includes(ich));
+
+  // Startblatt: Auffüller sehen aus wie echte Fahrer (Robin, 07.12.: dort darf nicht „Bot“ stehen). Jeder
+  // meldet sich darum nach seiner eigenen, festen Zeit „bereit“ — gestaffelt wie Menschen, nicht alle sofort.
+  // Die Zeit hängt an Tisch und Sitz, damit sie bei jedem neuen Bild (und nach dem Wiederverbinden) gleich bleibt.
+  const vorStart = !!sicht && !sicht.gestartet;
+  useEffect(() => {
+    if (!vorStart) return;
+    const t = setInterval(() => setStand((x) => x + 1), 400);
+    return () => clearInterval(t);
+  }, [vorStart]);
+  const botBereitNach = (sitz: number): number => {
+    let h = 2166136261;
+    for (const c of `${tableId}:${sitz}`) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+    return 1200 + ((h >>> 0) % 7000);
+  };
 
   // Die Anzeige (Platz, Ergebnisliste) braucht ab und zu ein frisches Bild, auch ohne neue Sicht.
   useEffect(() => {
@@ -260,6 +324,16 @@ function NetzRennen({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
     const t = setInterval(() => setStand((x) => x + 1), 500);
     return () => clearInterval(t);
   }, [imZiel, sicht?.ausgang]);
+
+  // Vorladen (vorladen.ts): Im Warteraum steht die Strecke noch nicht in der Sicht — dann wenigstens Kart, Fahrer
+  // und Items. Im Cup die nächste Strecke, sobald man im Ziel ist oder die Zwischenwertung steht: Bis alle „Weiter“
+  // getippt haben, ist sie da, und das nächste „Bereit!“ wartet nicht aufs Netz.
+  const naechste = sicht?.cup && (imZiel || sicht.zwischen) ? (sicht.cup.strecken[sicht.cup.nr + 1] ?? null) : null;
+  const warteraum = !sicht && netz.table?.status === 'waiting';
+  useEffect(() => {
+    if (warteraum) kartVorladen(null);
+    else if (naechste) kartVorladen(naechste);
+  }, [warteraum, naechste]);
 
   const verlassen = (): void => {
     void api.leaveTable(tableId).catch(() => undefined);
@@ -316,16 +390,22 @@ function NetzRennen({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
   const r = rennen.current;
   if (!r || ich === null) return <TischVerbindet fehler={netz.error ?? (ich === null ? 'Du sitzt an diesem Tisch nicht mit.' : null)} erneut={netz.reconnect} zurueck={verlassen} />;
 
-  const meldeBereit = (): void => {
+  const meldeBereit = (teile: Teilwahl): void => {
     // Die Geste für Ton und Querformat (iOS lässt beides nur aus einem Tippen heraus zu).
     querFesthalten();
     klangWecken();
-    setBereit(true);
-    netz.send({ art: 'bereit' });
+    setBereitNr(nr);
+    // Das eigene Kart sofort, nicht erst mit der nächsten Sicht.
+    teileSetzen(r, ich, teile);
+    netz.send({ art: 'bereit', teile });
   };
 
   const namen = r.fahrer.map((f) => f.name);
-  const endstand: Ergebniszeile[] | null = sicht.ausgang
+  const cup = sicht.cup;
+  const cupName = cup ? spielartName('kart', `cup-${cup.name}`) : '';
+  const cupBild = cup ? spielartBild('kart', `cup-${cup.name}`) : null;
+  const streckenName = (id: string): string => (STRECKEN[id] ?? BURGHOF_RING).name;
+  const endstand: Ergebniszeile[] | null = sicht.ausgang && !cup
     ? sicht.ausgang.folge.map((sitz, i) => {
         const f = r.fahrer[sitz]!;
         return { name: namen[sitz] ?? '', figur: f.figur, farbe: f.farbe, platz: i + 1, zeit: sicht.ziele[sitz]?.zeit ?? null, ich: sitz === ich };
@@ -335,9 +415,11 @@ function NetzRennen({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
   const menschen = Array.from({ length: sicht.sitze }, (_, i) => i).filter((i) => !sicht.botSitze.includes(i) && !sicht.ausstiege.includes(i));
 
   return (
-    <Rennbild rennen={rennen as React.RefObject<Rennen>} lauf={0} laeuft={sicht.gestartet} zeigen={sicht.gestartet} lenkart={lenkart} online onZiel={() => setImZiel(true)} onGeladen={() => setGeladen(true)}>
+    <Rennbild rennen={rennen as React.RefObject<Rennen>} lauf={nr} laeuft={sicht.gestartet} zeigen={sicht.gestartet} lenkart={lenkart} online onZiel={() => setZielNr(nr)} onGeladen={() => setGeladenNr(nr)}>
+      {/* Netz-Anzeige (Ping, Funkalter, Zittern): nur auf staging, nie in der Produktion. */}
+      {sicht.gestartet && netzAnzeigeAn() && <Netzanzeige funk={funk.current} namen={namen} />}
       {/* Verlassen mitten im Rennen: zweimal tippen, damit ein Daumen am Rand nicht das Rennen beendet. */}
-      {sicht.gestartet && !endstand && (
+      {sicht.gestartet && !endstand && !sicht.zwischen && !(cup && sicht.ausgang) && (
         <button
           type="button"
           className={stil.zurueck}
@@ -348,43 +430,68 @@ function NetzRennen({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
         </button>
       )}
 
+      {/* Wahlphase statt Startblatt (Robin, 09.12.2026): Baukasten, Steuerung, „Bereit!“ — die Strecke lädt dahinter.
+          Sind alle bereit, startet der Server das Rennen, die Wahl verschwindet, und die Ampel zählt 5-4-3-2-1. */}
       {!sicht.gestartet && (
-        <div className={stil.blatt} data-unten="">
-          <p className={stil.oben}>Online · {(STRECKEN[sicht.strecke] ?? BURGHOF_RING).name} · {sicht.runden} Runden</p>
-          <h1>{binBereit ? 'Gleich geht’s los' : 'Bereit?'}</h1>
-          <ul className={stil.warte}>
-            {r.fahrer.map((f, i) => {
-              const istBot = sicht.botSitze.includes(i);
-              const da = istBot || sicht.bereit.includes(i);
-              return (
-                <li key={i} data-ich={i === ich ? '' : undefined} data-bereit={da ? '' : undefined}>
-                  <span style={{ width: 14, height: 14, borderRadius: '50%', background: f.farbe, justifySelf: 'center' }} />
-                  <b>{f.name}</b>
-                  <em>{istBot ? 'Bot' : da ? 'bereit' : 'wartet …'}</em>
-                </li>
-              );
-            })}
-          </ul>
-          {!binBereit && <Lenkwahl lenkart={lenkart} onWahl={setLenkart} />}
-          {!binBereit && <Tipps />}
-          {binBereit ? (
-            <p className={stil.klein}>
-              Warte auf {menschen.filter((i) => !sicht.bereit.includes(i)).length || 'die Ampel'}
-              {menschen.filter((i) => !sicht.bereit.includes(i)).length ? ' Fahrer …' : ' …'}
-            </p>
-          ) : (
-            // Erst wenn die Bühne zeichnet: Wer vorher „bereit“ ist, startet das Rennen, das er noch nicht sieht.
-            <button type="button" className={stil.los} disabled={!netz.connected || !geladen} onClick={meldeBereit}>
-              {geladen ? 'Bereit!' : 'Lädt …'}
-            </button>
-          )}
-          <button type="button" className={stil.zurueck} onClick={verlassen}>
-            Tisch verlassen
-          </button>
-        </div>
+        <Wahlphase
+          strecke={streckenName(sicht.strecke)}
+          ober={cup ? `${cupName} · Rennen ${cup.nr + 1} von ${cup.strecken.length}` : `Online · ${sicht.runden} Runden`}
+          kennung={r.strecke.plan.kennung}
+          skin={r.fahrer[ich]!.figur}
+          farbe={r.fahrer[ich]!.farbe}
+          geladen={geladen && netz.connected}
+          bereit={binBereit}
+          fahrer={r.fahrer.map((f, i) => ({
+            name: f.name,
+            farbe: f.farbe,
+            // Auffüller sehen aus wie echte Fahrer (Robin, 07.12.: dort darf nicht „Bot“ stehen) und melden sich gestaffelt.
+            bereit: sicht.botSitze.includes(i) ? Date.now() - blattSeit.current > botBereitNach(i) : sicht.bereit.includes(i),
+            ich: i === ich,
+          }))}
+          wartetext={(() => {
+            const offen = menschen.filter((i) => !sicht.bereit.includes(i)).length;
+            return offen ? `Warte auf ${offen} Fahrer …` : 'Gleich geht’s los …';
+          })()}
+          lenkart={lenkart}
+          onLenkart={setLenkart}
+          frist={frist}
+          onBereit={meldeBereit}
+          onZurueck={verlassen}
+          zurueckText="Verlassen"
+        />
       )}
 
-      {(imZiel || endstand) && (
+      {cup && (sicht.zwischen || sicht.ausgang) ? (
+        <div className={`${stil.blatt} ${stil.cupblatt}`}>
+          <div className={stil.cupkopf}>
+            {cupBild && <img src={cupBild} alt="" />}
+            <p className={stil.oben}>
+              {cupName} · {sicht.ausgang ? 'Endwertung' : `Nach Rennen ${cup.nr + 1} von ${cup.strecken.length}`}
+            </p>
+          </div>
+          {sicht.ausgang ? (
+            <h1>{sicht.ausgang.folge[0] === ich ? `${cupName} gewonnen!` : `Platz ${sicht.ausgang.folge.indexOf(ich) + 1}`}</h1>
+          ) : (
+            <h1>Zwischenwertung</h1>
+          )}
+          <Cupwertung cup={cup} fahrer={r.fahrer} ich={ich} weg={sicht.ausstiege} {...(sicht.ausgang ? { folge: sicht.ausgang.folge } : {})} />
+          {sicht.ausgang ? (
+            <button type="button" className={stil.los} onClick={verlassen}>
+              Zurück
+            </button>
+          ) : (
+            <>
+              <p className={stil.klein}>Nächstes Rennen: {streckenName(cup.strecken[cup.nr + 1] ?? '')}</p>
+              <button type="button" className={stil.los} disabled={sicht.weiter.includes(ich) || !netz.connected} onClick={() => netz.send({ art: 'weiter' })}>
+                {sicht.weiter.includes(ich) ? 'Gleich geht’s weiter …' : frist !== null ? `Weiter · ${frist}` : 'Weiter'}
+              </button>
+              <button type="button" className={stil.zurueck} onClick={verlassen}>
+                Cup verlassen
+              </button>
+            </>
+          )}
+        </div>
+      ) : (imZiel || endstand) && (
         <div className={stil.blatt}>
           <p className={stil.oben}>{endstand ? 'Endstand' : 'Ziel! Die anderen fahren noch …'}</p>
           <h1>{meinPlatz === 1 ? 'Gewonnen!' : `Platz ${meinPlatz}`}</h1>

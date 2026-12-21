@@ -25,6 +25,7 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 
 import type { Einheit } from '../sicht';
 import { type Aufstellung, type Ort, ortSchluessel } from '../zuege';
+import { rechteckImLayout } from '../../../pc-gross';
 import { Figur } from './grafik';
 import stil from './neu.module.css';
 
@@ -125,7 +126,8 @@ export function useKaufflug(eigenes: Aufstellung | null): {
     if (!einheitId || bewegungAus()) return;
     const karte = document.querySelector(`[data-ladenplatz="${ladenplatz}"]`);
     if (!karte) return;
-    const r = karte.getBoundingClientRect();
+    // Layout-Pixel: Der Flieger steht im (am PC gezoomten) Baum.
+    const r = rechteckImLayout(karte);
     if (r.width === 0 || r.height === 0) return;
     setOffen({ id: einheitId, quelle: { x: r.left, y: r.top, breite: r.width, hoehe: r.height }, seit: Date.now() });
   }, []);
@@ -155,7 +157,7 @@ export function Kaufflug({
 
   useLayoutEffect(() => {
     const platz = document.querySelector(`[data-ziel="${ortSchluessel(flug.ziel)}"]`);
-    const r = platz?.getBoundingClientRect();
+    const r = platz ? rechteckImLayout(platz) : undefined;
     if (!r || r.width === 0) {
       onGelandet();
       return;

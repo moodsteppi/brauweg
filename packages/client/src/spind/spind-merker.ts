@@ -3,8 +3,12 @@
  * teilen, ohne sich gegenseitig zu importieren.
  */
 
-/** Seit dem 05.12.2026 nur noch Skins und Emotes (Robin) — Hüte und Brillen sind raus. */
-export type Reiter = 'skins' | 'emotes';
+/**
+ * Seit dem 05.12.2026 nur noch Skins und Emotes (Robin) — Hüte und Brillen sind raus.
+ * `zurufe` (die Gesichter am Tisch) gibt es nur mit den neuen Kisten: Sie sind
+ * seitdem Sammelstücke mit Teilen und brauchen einen Ort, an dem man den Stand sieht.
+ */
+export type Reiter = 'skins' | 'emotes' | 'zurufe';
 
 const GESEHEN = 'brauweg.spind.gesehen';
 

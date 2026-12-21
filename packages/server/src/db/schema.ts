@@ -32,6 +32,7 @@ import {
   pgEnum,
   pgTable,
   primaryKey,
+  real,
   smallint,
   text,
   timestamp,
@@ -542,6 +543,96 @@ export const wegAbholung = pgTable(
 );
 
 /**
+ * Kisten (src/kisten.ts, src/kisten-dienst.ts).
+ *
+ * Jede Kiste ist eine Zeile, von der Sieges-Kiste im Regal bis zur gekauften,
+ * die sofort aufgeht. Die geöffneten bleiben als Verlauf stehen, mit ihrem
+ * Inhalt: Gewürfelt wird genau einmal beim Öffnen, danach liest jede Anzeige
+ * nur noch `inhalt`.
+ *
+ * `platz` (0 bis 3) tragen nur Sieges-Kisten, solange sie zu sind. Der
+ * Teilindex unten verbietet zwei geschlossene Kisten auf demselben Platz. Das
+ * ist die Sperre gegen eine fünfte Kiste, wenn zwei Siege zugleich enden.
+ *
+ * Die Sperre gegen ein zweites Öffnen von Tages- und Stufenkisten bleibt
+ * `chest_claim`, beim Trophäenweg `weg_abholung`. Wer dort schon eine alte
+ * Truhe geholt hat, bekommt dieselbe Stufe nicht noch einmal als Kiste.
+ */
+export const kiste = pgTable(
+  'kiste',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    accountId: uuid()
+      .notNull()
+      .references(() => account.id, { onDelete: 'cascade' }),
+    /** holz | silber | gold | tag | diamant (`KISTEN_ARTEN`). */
+    art: text().notNull(),
+    /** sieg | sieg-bots | tag | stufe | weg | kauf. */
+    quelle: text().notNull(),
+    platz: smallint(),
+    aufschliessenAb: timestamp({ withTimezone: true }),
+    fertigAb: timestamp({ withTimezone: true }),
+    inhalt: jsonb(),
+    /**
+     * Was die Kiste ausgelöst hat, eindeutig je Konto: `sieg:<partie>:<sitz>`,
+     * `kauf:<anfrage>`. Leer bei Kisten, die schon anders gesperrt sind
+     * (Tag, Stufe, Weg über `chest_claim` und `weg_abholung`).
+     */
+    herkunft: text(),
+    geoeffnetAm: timestamp({ withTimezone: true }),
+    erstelltAm: createdAt(),
+  },
+  (t) => [
+    index('kiste_konto_idx').on(t.accountId, t.geoeffnetAm),
+    uniqueIndex('kiste_herkunft_key').on(t.accountId, t.herkunft).where(sql`${t.herkunft} is not null`),
+    uniqueIndex('kiste_regal_platz_key')
+      .on(t.accountId, t.platz)
+      .where(sql`${t.geoeffnetAm} is null and ${t.platz} is not null`),
+  ],
+);
+
+/**
+ * Was ein Konto aus Kisten gesammelt hat und noch nicht verbraucht ist:
+ * Skin- und Emote-Teile (`art` teil, `kennung` die Stück-Kennung), Joker
+ * (`joker`, Stufe) und Boost-Karten (`boost`, Boost-Art).
+ *
+ * Eine Tabelle für alle drei, weil sie dasselbe sind: ein Zähler je Konto und
+ * Kennung, der hoch- und heruntergeht. Ist ein Skin voll, wandert er nach
+ * `account_cosmetic`, und seine Zeile hier wird gelöscht.
+ */
+export const kontoVorrat = pgTable(
+  'konto_vorrat',
+  {
+    accountId: uuid()
+      .notNull()
+      .references(() => account.id, { onDelete: 'cascade' }),
+    art: text().notNull(),
+    kennung: text().notNull(),
+    anzahl: integer().notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.accountId, t.art, t.kennung] })],
+);
+
+/**
+ * Welcher Boost eines Kontos gerade wirkt (src/boosts.ts). Je Konto und Art
+ * eine Zeile; `bis` null = wartet auf seinen Verbrauch (Startschild, Zweites
+ * Leben). Abgelaufen heisst `bis` <= jetzt — gelesen wird immer mit dieser
+ * Bedingung, die Zeile selbst wird nicht aufgeraeumt.
+ */
+export const boostAktiv = pgTable(
+  'boost_aktiv',
+  {
+    accountId: uuid()
+      .notNull()
+      .references(() => account.id, { onDelete: 'cascade' }),
+    art: text().notNull(),
+    eingesetztAm: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    bis: timestamp({ withTimezone: true }),
+  },
+  (t) => [primaryKey({ columns: [t.accountId, t.art] })],
+);
+
+/**
  * Fortschritt der Tagesaufgaben.
  *
  * Je Konto, Aufgabe und Kalendertag. Der Tag steht als Spalte und nicht als
@@ -614,6 +705,8 @@ export const runnerBest = pgTable(
     punkte: integer().notNull().default(0),
     meter: integer().notNull().default(0),
     muenzen: integer().notNull().default(0),
+    /** Boost-Zeichen des besten Laufs (src/boosts.ts), NULL = ohne Boost. */
+    boost: text(),
   },
   (t) => [
     primaryKey({ columns: [t.accountId, t.day] }),
@@ -1597,6 +1690,41 @@ export const statsTag = pgTable(
 );
 
 // ---------------------------------------------------------------------------
+// Nutzungsanalyse mit Einwilligung (Tracking Stufe 2, 11.12.2026) —
+// src/analyse.ts, Migration 0059, docs/TRACKING.md
+//
+// Anders als `stats_tag` ein Protokoll: einzelne Ereignisse je Geraet und
+// Sitzung. Deshalb nur nach „Zulassen“ im Einwilligungsbanner, 90 Tage
+// Aufbewahrung, und mit dem Konto geloescht (cascade). Wer ablehnt, steht nur
+// in den Summen von `stats_tag`.
+// ---------------------------------------------------------------------------
+
+export const analyseEreignis = pgTable(
+  'analyse_ereignis',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    /** Zufallskennung aus dem Geraetespeicher — entsteht erst mit der Einwilligung. */
+    geraet: uuid().notNull(),
+    /** Neu je Seitenaufruf bzw. App-Start. */
+    sitzung: uuid().notNull(),
+    /** Wer angemeldet war; null fuer den Weg vor der Anmeldung. */
+    accountId: uuid().references(() => account.id, { onDelete: 'cascade' }),
+    zeit: timestamp({ withTimezone: true }).notNull(),
+    /** ansicht | klick | schritt | spiel | fehler (ANALYSE_ARTEN). */
+    art: text().notNull(),
+    name: text().notNull(),
+    wert: text(),
+    plattform: text().notNull(),
+    quelle: text(),
+  },
+  (t) => [
+    index('analyse_ereignis_zeit_idx').on(t.zeit),
+    index('analyse_ereignis_sitzung_idx').on(t.sitzung),
+    index('analyse_ereignis_geraet_idx').on(t.geraet),
+  ],
+);
+
+// ---------------------------------------------------------------------------
 // Muenz-Codes (27.10.2026) — src/muenzcodes.ts, Migration 0039
 // ---------------------------------------------------------------------------
 
@@ -1790,6 +1918,8 @@ export interface FlyingbroStart {
   /** Server-Zeit (ms) des Starts — die Plausibilitaet misst die Dauer daran. */
   am: number;
   hilfsmittel: string[];
+  /** Beim Start verbrauchter Boost (Zweites Leben); bleibt beim „Nochmal" desselben Levels stehen. */
+  boost?: string;
 }
 
 /**
@@ -1820,6 +1950,8 @@ export const flyingbroLevel = pgTable(
     levelId: text().notNull(),
     sterne: smallint().notNull(),
     bestpunkte: integer().notNull(),
+    /** Boost-Zeichen des Versuchs, der `bestpunkte` hielt (src/boosts.ts), NULL = ohne Boost. */
+    bestBoost: text(),
     erstmalsAm: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ name: 'flyingbro_level_pk', columns: [t.accountId, t.levelId] })],
@@ -2020,4 +2152,83 @@ export const siedlungStand = pgTable(
     aktualisiert: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.accountId, t.platz] })],
+);
+
+// ---------------------------------------------------------------------------
+// Kartrennen allein (09.12.2026) — src/http/kart-pokal-routen.ts, Migration 0056
+// ---------------------------------------------------------------------------
+
+/**
+ * Sterne (0–3) und Krone je Pokal und Konto. Gefahren wird gegen Bots auf dem
+ * Gerät, eine Belohnung gibt es nicht — der Server verwahrt nur, damit die
+ * Freischaltung der Pokale auf jedem Gerät gilt. Er nimmt nur Verbesserungen
+ * an: Ein Gerät mit altem Stand kann nichts zurücksetzen.
+ */
+export const kartPokal = pgTable(
+  'kart_pokal',
+  {
+    accountId: uuid()
+      .notNull()
+      .references(() => account.id, { onDelete: 'cascade' }),
+    pokal: text().notNull(),
+    sterne: smallint().notNull().default(0),
+    krone: boolean().notNull().default(false),
+    aktualisiert: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.accountId, t.pokal] })],
+);
+
+/**
+ * Tarnname am Tisch (Robin, 10.12.2026, src/tarnname.ts): Nur für Admins.
+ * `an` schaltet ihn ein; `eigene` ist die eigene Namensliste, leer heißt:
+ * Namen aus der Bot-Liste (src/botnamen.ts).
+ */
+export const adminTarnname = pgTable('admin_tarnname', {
+  accountId: uuid()
+    .primaryKey()
+    .references(() => account.id, { onDelete: 'cascade' }),
+  an: boolean().notNull().default(false),
+  eigene: text().array().notNull().default(sql`'{}'::text[]`),
+  aktualisiert: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  /** Solange getarnt: der echte Anzeigename, der beim Ausschalten zurückkommt (0058). */
+  echterName: text(),
+  /** Solange getarnt: das echte Profilbild (data-URL), am Konto steht dann keins. */
+  echtesBild: text(),
+  /** Der Tarnname, der gerade am Konto steht — nur ihn setzt das Ausschalten zurück. */
+  aktiverName: text(),
+});
+
+// ---------------------------------------------------------------------------
+// BroweGGames-Cup (Weihnachten 2026) — src/cup.ts, src/cup-dienst.ts, Migration 0061
+// ---------------------------------------------------------------------------
+
+/**
+ * Cup-Pokale, eine Zeile je Konto und Partie. Getrennt von `trophy_ledger`
+ * und `account_game_stat`: Die Trophäen bleiben, wie sie sind, der Cup
+ * zählt nur Plus. Der Schlüssel aus Konto und Partie macht eine zweite
+ * Abrechnung derselben Partie wirkungslos (`onConflictDoNothing`).
+ *
+ * `tag` ist der Cup-Tag (Berliner Datum oder `CUP_HEUTE`), nicht der
+ * Zeitstempel: Rangliste, Tagesgrenze und Boost hängen am Tag, an dem
+ * gebucht wurde, und sollen mit dem Testschalter mitgehen.
+ */
+export const cupPokal = pgTable(
+  'cup_pokal',
+  {
+    accountId: uuid()
+      .notNull()
+      .references(() => account.id, { onDelete: 'cascade' }),
+    partyId: uuid().notNull(),
+    gameId: text().$type<GameId>().notNull(),
+    tag: date({ mode: 'string' }).notNull(),
+    pokale: integer().notNull(),
+    platz: smallint().notNull(),
+    sitze: smallint().notNull(),
+    boost: real().notNull().default(1),
+    erstellt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.accountId, t.partyId] }),
+    index('cup_pokal_tag_spiel').on(t.tag, t.gameId, t.accountId),
+  ],
 );

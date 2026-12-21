@@ -16,6 +16,7 @@
  */
 
 import { pinguinNeu } from './pinguin-schalter';
+import type { RaidTeamgroesse } from '../api';
 
 export type Emote = 'stand' | 'winken' | 'tanzen' | 'jubeln' | 'lachen' | 'verbeugen' | 'daumen' | 'schneeball';
 
@@ -51,18 +52,41 @@ export const BLATT_ZEILEN = ROH.length;
 
 /** Wo die Füße im Bild stehen (Anteil der Zellhöhe, vom Renderer gemessen: „Fusspunkt“). */
 export const FUSS = 0.928;
+/**
+ * Dasselbe für die Tripo-Bros (07.12.2026): Helmkuppel und Zipfelmütze weiten
+ * den Ausschnitt, und die Kamera steht seit dem Abend fast auf Augenhöhe
+ * (`--grad 4`), daher tiefer als bei den alten Figuren.
+ */
+export const FUSS_BRO = 0.951;
+
+export function fussVon(figur: Figur): number {
+  return BRO_3D.has(figur) ? FUSS_BRO : FUSS;
+}
 
 export function rasterVon(emote: Emote): Bewegungsraster {
   return RASTER.find((b) => b.name === emote) ?? RASTER[0]!;
 }
 
 /**
- * Die Figuren: `basis` ist der Start-Pinguin, den jeder hat (grüne Kappe,
- * runde Brille, BG-Abzeichen — Robin, 29.11.2026); die übrigen sechs werden
- * kaufbare Skins (Edelsteine). In der Probe tragen die Beispiel-Freunde sie.
+ * Die Figuren. Seit dem 07.12.2026 (Robin: „base Skin und dann die beiden als
+ * 3 Skins, die bisherigen können raus“) gibt es genau drei Skins, alle in
+ * derselben Form (Tripo-Bro „V2“, wie bei Fall Guys variiert nur das Design):
+ * `basis` (der Standard-Bro, den jeder hat), `lebkuchen` und `astronaut`.
+ * Am selben Abend kamen `rennfahrer` (Rennbrille), `kuh` (Hörner + Ohren)
+ * und `weihnacht` (Zipfelmütze) dazu — je mit einem 3D-Teil aus Tripo.
+ * Sie stehen in echtem 3D auf der Bühne (Rig + 8 Emotes aus
+ * `riggen-lobby.py`), nicht mehr als gemalte 2D-Posen.
+ *
+ * Die alten Figuren (eisvogel … jonas) bleiben im Typ, weil Kartentisch,
+ * Kart, Schwimmen und die Proben sie noch als Bot-Figuren mit eigenen Bildern
+ * zeigen. Kaufen oder tragen kann man sie nicht mehr: Ein alter Skin am Konto
+ * wird über `figurVonSkin` zum Standard-Bro.
  */
-export type Figur = 'basis' | 'eisvogel' | 'robin' | 'mia' | 'tom' | 'lea' | 'jonas';
-export const FIGUREN: readonly Figur[] = ['basis', 'eisvogel', 'robin', 'mia', 'tom', 'lea', 'jonas'];
+export type Figur = 'basis' | 'lebkuchen' | 'astronaut' | 'rennfahrer' | 'kuh' | 'weihnacht' | 'eisvogel' | 'robin' | 'mia' | 'tom' | 'lea' | 'jonas';
+export const FIGUREN: readonly Figur[] = ['basis', 'lebkuchen', 'astronaut', 'rennfahrer', 'kuh', 'weihnacht'];
+
+/** Die Tripo-Bros: Blätter unter `bro` (Standard), sonst unter ihrer Kennung. */
+const BRO_3D: ReadonlySet<Figur> = new Set<Figur>(FIGUREN);
 
 /**
  * Datei einer Figur. `basis` hat unter `?pinguin=neu` die neue Fassung
@@ -70,6 +94,7 @@ export const FIGUREN: readonly Figur[] = ['basis', 'eisvogel', 'robin', 'mia', '
  * links und Figur auf der Buehne zusammenpassen.
  */
 function datei(figur: Figur): string {
+  if (BRO_3D.has(figur)) return figur === 'basis' ? 'bro' : figur;
   return pinguinNeu && NEU_FASSUNG.has(figur) ? `${figur}-neu` : figur;
 }
 
@@ -80,7 +105,7 @@ function datei(figur: Figur): string {
  * (Robin: „schärfer, auch alle Skins“). `basis` ist dort außerdem nackt —
  * Kappe, Brille und Münze werden Teile zum An- und Ablegen.
  */
-const NEU_FASSUNG: ReadonlySet<Figur> = new Set<Figur>(FIGUREN);
+const NEU_FASSUNG: ReadonlySet<Figur> = new Set<Figur>(['eisvogel', 'robin', 'mia', 'tom', 'lea', 'jonas']);
 
 /** Kantenlänge einer Zelle im normalen Blatt und im Bühnenblatt (Pixel). */
 export const BLATT_KANTE = 384;
@@ -98,12 +123,25 @@ export const BUEHNE_KANTE = 768;
  * Nur für die neuen Fassungen — kein Bild auf eine Datei, die es nicht gibt.
  */
 export function buehnenBlattVon(figur: Figur, emote: Emote): string | null {
+  if (BRO_3D.has(figur)) return `/start/gruppe/buehne/${datei(figur)}/${emote}.webp`;
   if (!pinguinNeu || !NEU_FASSUNG.has(figur)) return null;
   return `/start/gruppe/buehne/${datei(figur)}/${emote}.webp`;
 }
 
 export function blattVon(figur: Figur): string {
   return `/start/gruppe/figuren/${datei(figur)}.webp`;
+}
+
+/**
+ * Ganzkörper-Vorschau von vorn für die Skin-Kachel im Spind. Robin
+ * (07.12.2026): „skin voll zeigen von vorne“ — das Porträt schnitt am Hals ab,
+ * und gerade Lebkuchenknöpfe und Raumanzug sitzen am Bauch. Geschnitten aus
+ * dem ersten `stand`-Bild der Bühne (seit dem Abend des 07.12. ohnehin gerade
+ * von vorn), mit einem gemeinsamen Rahmen für alle Bros. Die alten Figuren
+ * haben keine; dort bleibt das Porträt.
+ */
+export function vorschauVon(figur: Figur): string {
+  return BRO_3D.has(figur) ? `/start/spind/vorschau/${datei(figur)}.webp` : portraitVon(figur);
 }
 
 export function portraitVon(figur: Figur): string {
@@ -129,8 +167,9 @@ export const TEIL_STUECK: Readonly<Record<Teil, string>> = {
 };
 
 /** Hat die Figur Teile zum Ablegen? Nur der neue Grundpinguin. */
-export function hatTeile(figur: Figur): boolean {
-  return figur === 'basis' && pinguinNeu;
+export function hatTeile(_figur: Figur): boolean {
+  // Der Tripo-Bro hat einen anderen Kopf; Kappe, Brille und Münze passen nicht mehr (07.12.2026).
+  return false;
 }
 
 export function teilBlattVon(teil: Teil): string {
@@ -177,13 +216,13 @@ export interface Freund {
 
 /** Beispiel-Freunde der Probe — keine echten Konten. */
 export const BEISPIEL_FREUNDE: readonly Freund[] = [
-  { id: 'robin', name: 'Fiete', figur: 'robin', stufe: 12, status: 'hub', zeile: 'Online · im Hub' },
-  { id: 'anne', name: 'Anne', figur: 'mia', stufe: 9, status: 'hub', zeile: 'Online · im Hub' },
-  { id: 'tom', name: 'Kalle', figur: 'tom', stufe: 15, status: 'gruppe', zeile: 'In einer Gruppe 2/4' },
-  { id: 'luisa', name: 'Luisa', figur: 'lea', stufe: 8, status: 'spielt', zeile: 'Spielt Golf · Loch 4' },
-  { id: 'jonas', name: 'Jonas', figur: 'jonas', stufe: 21, status: 'hub', zeile: 'Online · im Hub' },
-  { id: 'ben', name: 'Ben', figur: 'robin', stufe: 5, status: 'offline', zeile: 'Offline · vor 2 Std.' },
-  { id: 'nele', name: 'Nele', figur: 'lea', stufe: 17, status: 'offline', zeile: 'Offline · gestern' },
+  { id: 'robin', name: 'Fiete', figur: 'lebkuchen', stufe: 12, status: 'hub', zeile: 'Online · im Hub' },
+  { id: 'anne', name: 'Anne', figur: 'astronaut', stufe: 9, status: 'hub', zeile: 'Online · im Hub' },
+  { id: 'tom', name: 'Kalle', figur: 'basis', stufe: 15, status: 'gruppe', zeile: 'In einer Gruppe 2/4' },
+  { id: 'luisa', name: 'Luisa', figur: 'lebkuchen', stufe: 8, status: 'spielt', zeile: 'Spielt Golf · Loch 4' },
+  { id: 'jonas', name: 'Jonas', figur: 'astronaut', stufe: 21, status: 'hub', zeile: 'Online · im Hub' },
+  { id: 'ben', name: 'Ben', figur: 'basis', stufe: 5, status: 'offline', zeile: 'Offline · vor 2 Std.' },
+  { id: 'nele', name: 'Nele', figur: 'astronaut', stufe: 17, status: 'offline', zeile: 'Offline · gestern' },
 ];
 
 /** Größte Gruppe der Probe: so viele, wie an einem Golftisch Platz haben. */
@@ -199,6 +238,23 @@ export interface Modus {
   readonly max: number;
   /** Unterwahl (Golf: Kurs). */
   readonly arten?: readonly { id: string; name: string }[];
+}
+
+/**
+ * Teamgrößen des Göttingen Raids (Robin, 20.12.2026: „Solo Duo Trio Squads … so wie sonst
+ * einstellen“). Sie stehen als Spielarten am Raid-Eintrag, werden im Modus-Blatt aber als
+ * Chips an der Stelle von Bots/Online gewählt — der Raid füllt ohnehin mit Bots und sucht online.
+ */
+export const RAID_TEAMS: readonly { id: RaidTeamgroesse; name: string }[] = [
+  { id: 'solo', name: 'Solo' },
+  { id: 'duo', name: 'Duo' },
+  { id: 'trio', name: 'Trio' },
+  { id: 'squad', name: 'Squad' },
+];
+
+/** Gültige Teamgröße oder die Vorgabe Squad (vier je Team, wie vor dem 20.12.2026). */
+export function raidTeam(art: string | null | undefined): RaidTeamgroesse {
+  return RAID_TEAMS.find((t) => t.id === art)?.id ?? 'squad';
 }
 
 export const MODI: readonly Modus[] = [
@@ -232,6 +288,8 @@ export const MODI: readonly Modus[] = [
   { spiel: 'maumau', name: 'Mau-Mau', kategorie: 'karten', min: 2, max: 5 },
   // Seit 06.12.2026 (Schnitt 6): online gegeneinander, Bots fährt das Gerät mit dem kleinsten Sitz.
   { spiel: 'kart', name: 'Pinguin-Kartrennen', kategorie: 'echtzeit', min: 1, max: 8 },
+  // Seit 08.12.2026: Pinguin-Duell auf zwei Lanes, 1 gegen 1 oder 2 gegen 2 (docs/BROLEGENDS.md). Freie Plätze füllen Bots, die das Gerät des Gastgebers spielt.
+  { spiel: 'brolegends', name: 'BroLegends', bild: '/hub/banner-brolegends.webp', kategorie: 'echtzeit', min: 2, max: 4 },
   {
     spiel: 'kegeln',
     name: 'Pinguin-Kegeln',
@@ -249,7 +307,9 @@ export const MODI: readonly Modus[] = [
 export function passtZu(modus: Modus, gruppe: number): { art: 'passt' | 'bots' | 'zuviel'; text: string } {
   if (gruppe > modus.max) return { art: 'zuviel', text: `max. ${modus.max} Spieler` };
   if (modus.ziel) {
-    const text = modus.kategorie === 'remote' ? 'Mit Handy-Controllern' : modus.kategorie === 'arena' ? 'Online-Schnellspiel' : 'Auf diesem Gerät';
+    // Echtzeit mit eigenem Ziel ist Göttingen Raid (/raid/): online in einer Runde des Servers — „Auf diesem Gerät“
+    // hätte nach Solo geklungen. Keine Bot-Zahl auf der Kachel (Robin, 06.12.2026; StartGruppe.test.tsx).
+    const text = modus.kategorie === 'remote' ? 'Mit Handy-Controllern' : modus.kategorie === 'arena' ? 'Online-Schnellspiel' : modus.kategorie === 'echtzeit' ? `Online · bis ${modus.max} Spieler` : 'Auf diesem Gerät';
     return {art: 'passt', text};
   }
   if (gruppe < modus.min) {
@@ -314,6 +374,91 @@ function plaetzeRoh(anzahl: number): Platz[] {
   return [...reihe(hinten, 0.69, 0.28 * klein, 0.7, true), ...reihe(vorn, 0.93, 0.34 * klein, 0.84, false)];
 }
 
+// ---------------------------------------------------------------------------
+// Podest über dem Kistenregal (Robin, 07.12.2026)
+// ---------------------------------------------------------------------------
+
+/**
+ * „Der Pinguin ist viel zu groß … das Podest könnte ein Stück runter, bis zum
+ * Kistendeckel … nach oben ist massig Platz, der Kopf kann bis Höhe unteres
+ * Ende Aufgabenschild“ (Robin, 07.12.2026). Das Podest ist ins Bild gemalt;
+ * kistenregal.css schiebt den oberen Bildteil um `--podest-senkung` nach unten.
+ * Weil das Bild in voller Breite unten bündig steht, hängt die Lage des
+ * Podests an der BREITE, die freie Höhe darüber aber an der Bühnenhöhe —
+ * feste Anteile der Bühnenhöhe (`plaetzeFuer`) stünden darum je nach Handy
+ * neben dem Podest. Hier wird in Pixeln gerechnet und als Anteil zurückgegeben.
+ */
+export const PODEST = {
+  /** Fußlinie vorn-Mitte auf der Podestfläche: so weit über der Bühnen-Unterkante, als Anteil der Breite. */
+  fuss: 0.075,
+  /** Der Kopf der größten Figur endet so weit (px) unter der Bühnen-Oberkante — am unteren Ende des Aufgaben-Schilds. */
+  kopf: 56,
+  /**
+   * Allein steht der Pinguin so groß (Anteil der größten Figur): Bis ans
+   * Aufgaben-Schild war Robin „doch etwas groß“; mit 80 % passt es auf dem
+   * Handy (07.12.2026).
+   */
+  allein: 0.8,
+  /**
+   * Höchstens so groß (Anteil der Bühnenbreite): Im hohen PC-Fenster bleibt
+   * die Bühne 30rem schmal wie ein Handy, die freie Höhe darüber wächst aber
+   * weiter — ohne Deckel stand dort ein Pinguin breiter als die Bühne (Robin
+   * am PC: „zu riesig“, am Handy „gute Größe“). 1,45 ist ungefähr das, was ein
+   * Handy hochkant von sich aus ergibt, dort ändert der Deckel also nichts.
+   */
+  hoechstens: 1.45,
+} as const;
+
+// Maße im Figurenblatt (eine quadratische Kachel je Bild), gemessen am
+// Grundpinguin: Der Kopf beginnt bei 28,6 % der Kachel, die Kachel ragt 4,9 %
+// unter ihren Rahmen (negativer Rand in LobbyFigur), und die Füße stehen 3,5 %
+// über der Oberkante des Namensschilds. Sichtbar ist damit 63 % der Kachel.
+const KOPF_ANTEIL = 0.286;
+const FUSS_ANTEIL = 0.035;
+const SICHTBAR = 1 - 0.049 - KOPF_ANTEIL - FUSS_ANTEIL;
+const NAMENSCHILD_PX = 17;
+
+/** Die Plätze auf dem Podest; `breite` und `hoehe` sind die der Bühne in px. */
+export function podestPlaetze(anzahl: number, breite: number, hoehe: number): Platz[] {
+  const n = Math.max(1, Math.min(GRUPPE_MAX, anzahl));
+  const fuss = hoehe - PODEST.fuss * breite;
+  const gross = Math.max(40, Math.min((fuss - PODEST.kopf) / SICHTBAR, PODEST.hoechstens * breite));
+  // `fuss` des Platzes ist die Unterkante des Knopfs, also unter dem Namensschild.
+  const platz = (x: number, fussPx: number, figur: number, hinten: boolean): Platz => ({
+    x,
+    fuss: (fussPx + FUSS_ANTEIL * figur + NAMENSCHILD_PX) / hoehe,
+    hoehe: figur / hoehe,
+    hinten,
+  });
+  if (n === 1) return [platz(0.5, fuss, gross * PODEST.allein, false)];
+  // In der Gruppe kleiner, aber enger beieinander als früher — sie dürfen sich fast berühren.
+  if (n <= 4) {
+    const mass = [0, 0, 0.62, 0.52, 0.43][n]!;
+    const spanne = [0, 0, 0.36, 0.52, 0.66][n]!;
+    return Array.from({ length: n }, (_, i) =>
+      // Der Rand steht einen Hauch weiter hinten: ein Bogen statt einer Linie.
+      platz(0.5 - spanne / 2 + (spanne * i) / (n - 1), fuss - Math.abs(i - (n - 1) / 2) * 0.012 * breite, gross * mass, false),
+    );
+  }
+  const vorn = Math.ceil(n / 2);
+  const hinten = n - vorn;
+  const klein = n <= 6 ? 1 : 0.88;
+  const reihe = (anzahlReihe: number, fussPx: number, figur: number, spanne: number, istHinten: boolean): Platz[] =>
+    Array.from({ length: anzahlReihe }, (_, i) =>
+      platz(anzahlReihe === 1 ? 0.5 : 0.5 - spanne / 2 + (spanne * i) / (anzahlReihe - 1), fussPx, figur, istHinten),
+    );
+  return [
+    // Die hintere Reihe deutlich höher, sonst verschwinden ihre Namensschilder hinter der vorderen.
+    ...reihe(hinten, fuss - 0.17 * breite, gross * 0.33 * klein, 0.58, true),
+    ...reihe(vorn, fuss + 0.015 * breite, gross * 0.39 * klein, 0.74, false),
+  ];
+}
+
+/** Allein: die zwei „Einladen“-Plätze an den Enden des Podests, neben dem großen Pinguin. */
+export function podestPlus(breite: number, hoehe: number): Platz[] {
+  const fuss = (hoehe - PODEST.fuss * breite + 0.02 * breite) / hoehe;
+  return [0.1, 0.9].map((x) => ({ x, fuss, hoehe: 0.3, hinten: false }));
+}
 
 // ---------------------------------------------------------------------------
 // 2D statt 3D (Tom, 01.12.2026, docs/ASSETS-LOBBY-PINGUIN-2D.md)
@@ -329,7 +474,7 @@ function plaetzeRoh(anzahl: number): Platz[] {
  * unter `public/start/gruppe/2d/<figur>/<pose>.webp` liegt (kein Bild auf
  * eine Datei, die es nicht gibt — CLAUDE.md).
  */
-export const PINGUIN_2D: Readonly<Partial<Record<Figur, readonly Emote[]>>> = {'basis':['stand','winken','tanzen','jubeln','lachen','verbeugen','daumen','schneeball'],'eisvogel':['stand','winken','tanzen','jubeln','lachen','verbeugen','daumen','schneeball'],'robin':['stand','winken','tanzen','jubeln','lachen','verbeugen','daumen','schneeball'],'mia':['stand','winken','tanzen','jubeln','lachen','verbeugen','daumen','schneeball'],'tom':['stand','winken','tanzen','jubeln','lachen','verbeugen','daumen','schneeball'],'lea':['stand','winken','tanzen','jubeln','lachen','verbeugen','daumen','schneeball'],'jonas':['stand','winken','tanzen','jubeln','lachen','verbeugen','daumen','schneeball']};
+export const PINGUIN_2D: Readonly<Partial<Record<Figur, readonly Emote[]>>> = {'eisvogel':['stand','winken','tanzen','jubeln','lachen','verbeugen','daumen','schneeball'],'robin':['stand','winken','tanzen','jubeln','lachen','verbeugen','daumen','schneeball'],'mia':['stand','winken','tanzen','jubeln','lachen','verbeugen','daumen','schneeball'],'tom':['stand','winken','tanzen','jubeln','lachen','verbeugen','daumen','schneeball'],'lea':['stand','winken','tanzen','jubeln','lachen','verbeugen','daumen','schneeball'],'jonas':['stand','winken','tanzen','jubeln','lachen','verbeugen','daumen','schneeball']};
 
 /** Teile-Ebenen in 2D (`public/start/gruppe/2d/teile/<teil>.webp`), sobald geliefert. */
 export const TEILE_2D: readonly Teil[] = ['kappe','brille','muenze'];

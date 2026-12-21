@@ -362,12 +362,12 @@ function neueLinie(x: { w: number; r: number; z: number; laenge: number; tempo: 
 // Treffer-Sterne
 // ---------------------------------------------------------------------------
 
-/** Drei Sterne, die nach einem Treffer um den Kopf des Fahrers kreisen. */
+/** Fünf Sterne, die nach einem Treffer um den Kopf des Fahrers kreisen (vorher drei kleine, kaum zu sehen). */
 export function Trefferkranz({ karte, kranz }: { karte: Texture; kranz: (g: Group | null) => void }): React.JSX.Element {
   return (
     <group ref={kranz} position={[-0.3, 2.35, 0]} visible={false} userData={{ ohneGlanz: true }}>
-      {[0, 1, 2].map((i) => (
-        <sprite key={i} position={[Math.cos((i * Math.PI * 2) / 3) * 0.55, 0, Math.sin((i * Math.PI * 2) / 3) * 0.55]} scale={0.32}>
+      {[0, 1, 2, 3, 4].map((i) => (
+        <sprite key={i} position={[Math.cos((i * Math.PI * 2) / 5) * 0.7, Math.sin(i * 2.1) * 0.08, Math.sin((i * Math.PI * 2) / 5) * 0.7]} scale={0.46}>
           <spriteMaterial map={karte} color="#ffd84a" transparent depthWrite={false} blending={AdditiveBlending} />
         </sprite>
       ))}

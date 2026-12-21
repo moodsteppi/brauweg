@@ -7,7 +7,7 @@
  * 600 ms ohne Wiederholung zurück (EINGABE_PAUSE_MS), damit ein weggelegtes
  * Handy nicht ewig Vollgas lenkt.
  *
- * Lenken per Tasten (Pfeile links/rechts) oder per Neigen wie im Online-Rennen
+ * Lenken per Joystick (Standard seit 08.12.2026), Pfeiltasten oder Neigen wie im Online-Rennen
  * (Lenkrad quer halten); die Wahl merkt sich das Gerät (lenkartLaden).
  */
 
@@ -16,7 +16,7 @@ import type { Aktion, KartPrivat, Taste } from '@brauweg/broremote-kern';
 
 import { ItemBild } from '../../minispiele/kart/ItemBild';
 import { ITEMS, type Item } from '../../minispiele/kart/items';
-import { type Lenkart, lenkartLaden, lenkartWaehlen } from '../../minispiele/kart/Rennbild';
+import { type Lenkart, Lenkknauf, lenkartLaden, lenkartWaehlen } from '../../minispiele/kart/Rennbild';
 
 const WIEDERHOLEN_MS = 150;
 
@@ -27,13 +27,14 @@ export function KartController({ kart, senden }: { kart: KartPrivat; senden: (a:
   const [lenkart, setLenkart] = useState<Lenkart>(lenkartLaden);
   const halten = useRef<Halten>({ ...NICHTS });
   const neigung = useRef(0);
+  const knauf = useRef(0);
   const [gedrueckt, setGedrueckt] = useState<Halten>({ ...NICHTS });
   const zuletzt = useRef('');
 
   const stand = useCallback((): Aktion => {
     const h = halten.current;
     const taste = (h.rechts ? 1 : 0) - (h.links ? 1 : 0);
-    const x = taste !== 0 ? taste : lenkart === 'neigen' ? Math.round(neigung.current * 100) / 100 : 0;
+    const x = taste !== 0 ? taste : lenkart === 'neigen' ? Math.round(neigung.current * 100) / 100 : lenkart === 'joystick' ? Math.round(knauf.current * 100) / 100 : 0;
     const tasten: Taste[] = [];
     if (h.drift) tasten.push('drift');
     if (h.bremse) tasten.push('bremse');
@@ -133,9 +134,9 @@ export function KartController({ kart, senden }: { kart: KartPrivat; senden: (a:
         </span>
       </div>
       <div className="br-modus" role="group" aria-label="Lenken">
-        {(['tasten', 'neigen'] as const).map((a) => (
+        {(['joystick', 'tasten', 'neigen'] as const).map((a) => (
           <button key={a} type="button" aria-pressed={lenkart === a} onClick={() => void lenkartWaehlen(a).then(setLenkart)}>
-            {a === 'tasten' ? '◀ ▶ Tasten' : '📱 Neigen'}
+            {a === 'joystick' ? '🕹️ Joystick' : a === 'tasten' ? '◀ ▶ Pfeile' : '📱 Neigen'}
           </button>
         ))}
       </div>
@@ -148,6 +149,18 @@ export function KartController({ kart, senden }: { kart: KartPrivat; senden: (a:
             <button type="button" aria-label="Rechts" style={{ ...an(gedrueckt.rechts, '#2f6fd0'), minHeight: 150, fontSize: 44 }} {...griff('rechts')}>
               ▶
             </button>
+          </div>
+        ) : lenkart === 'joystick' ? (
+          <div style={{ display: 'grid', placeItems: 'center', minHeight: 150, background: '#1e243c', borderRadius: 16 }}>
+            <Lenkknauf
+              gross={140}
+              onWert={(w) => {
+                // Sofort senden nur bei spürbarer Änderung (Zwanzigstel): Jede Fingerbewegung einzeln wären 60 Nachrichten je Sekunde.
+                const vorher = Math.round(knauf.current * 20);
+                knauf.current = w;
+                if (Math.round(w * 20) !== vorher) schicken();
+              }}
+            />
           </div>
         ) : (
           <p className="br-leise" style={{ alignSelf: 'center', margin: 0 }}>

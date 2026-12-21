@@ -27,6 +27,8 @@ export interface FlyingbroRoutenDeps {
   readonly requireAccount: (request: FastifyRequest) => Promise<string>;
   readonly limitSchreiben: Grenze;
   readonly limitAllgemein: Grenze;
+  /** Umfang `kisten`: Boost-Karten (Zweites Leben, Münz-Boost) wirken nur damit. */
+  readonly boostsAn?: boolean;
 }
 
 // Grob begrenzt, damit kein Riesenkoerper bis zum Kern kommt; die genaue
@@ -34,7 +36,8 @@ export interface FlyingbroRoutenDeps {
 const levelId = z.string().min(1).max(16);
 const hilfsmittel = z.array(z.string().max(32)).max(8);
 
-const startKoerper = z.object({ levelId, hilfsmittel: hilfsmittel.default([]) });
+// `boost`: nur 'zweites-leben' bedeutet etwas; der Dienst prueft es gegen den aktiven Boost.
+const startKoerper = z.object({ levelId, hilfsmittel: hilfsmittel.default([]), boost: z.string().max(32).optional() });
 
 const ergebnisKoerper = z.object({
   levelId,
@@ -57,13 +60,13 @@ export function flyingbroRouten(app: FastifyInstance, deps: FlyingbroRoutenDeps)
   app.post('/api/flyingbro/start', { config: { rateLimit: deps.limitSchreiben } }, async (request, reply) => {
     const accountId = await deps.requireAccount(request);
     const body = startKoerper.parse(request.body ?? {});
-    return reply.send(await flyingbroStart(deps.db, accountId, body));
+    return reply.send(await flyingbroStart(deps.db, accountId, body, new Date(), deps.boostsAn ?? true));
   });
 
   app.post('/api/flyingbro/ergebnis', { config: { rateLimit: deps.limitSchreiben } }, async (request, reply) => {
     const accountId = await deps.requireAccount(request);
     const body = ergebnisKoerper.parse(request.body ?? {});
-    const antwort = await flyingbroErgebnis(deps.db, accountId, body);
+    const antwort = await flyingbroErgebnis(deps.db, accountId, body, new Date(), deps.boostsAn ?? true);
     // Erst nach Pruefung und Verbuchung; ohne Level und Punkte (statistik.ts).
     zaehleFuer(accountId, 'flyingbro_versuch', { ergebnis: antwort.geschafft ? 'geschafft' : 'verloren' });
     return reply.send(antwort);

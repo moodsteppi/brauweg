@@ -16,7 +16,7 @@ import * as s from './db/schema.js';
 import { waehleMailer } from './mail/index.js';
 import { APP_ORIGIN, APP_ORIGINS, buildApp } from './http/app.js';
 import { appInhaltAusUmgebung, umfangKennungen } from './games/registry.js';
-import { umfangAusUmgebung, umfangZeile } from './umfang.js';
+import { imUmfang, umfangAusUmgebung, umfangZeile } from './umfang.js';
 import { kalenderAusUmgebung, kalenderZeile } from './kalender.js';
 import { siegMerker } from './kalender-belohnung.js';
 import { appVerknuepfungAusUmgebung } from './http/app-verknuepfung.js';
@@ -24,6 +24,8 @@ import { Gateway } from './realtime/gateway.js';
 import { TanksOnlineGateway } from './realtime/tanks-online.js';
 import { IceGateway } from './realtime/ice.js';
 import { BroRemoteGateway } from './realtime/broremote.js';
+import { RaidGateway } from './realtime/raid.js';
+import { RoyaleGateway } from './realtime/royale.js';
 import { PartyRuntime } from './runtime/party.js';
 import { Vermittlung } from './suche/vermittlung.js';
 import { zufallsFensterDauer } from './suche/schlange.js';
@@ -33,6 +35,7 @@ import { faelligeErinnerungen } from './lernpfad.js';
 import { faelligeBrowortErinnerungen } from './browort/dienst.js';
 import { faelligeKalenderErinnerungen } from './push/kalender-erinnerung.js';
 import { statistikSchreiben } from './statistik.js';
+import { analyseAufraeumen } from './analyse.js';
 import { teamKontenLaden } from './teamkonten.js';
 import { expireStaleTables } from './tables/service.js';
 import { TAKT_MS, hausrundenAn, hausspielerTarnung, pflegeHausrunden } from './hausrunden.js';
@@ -155,6 +158,8 @@ async function main(): Promise<void> {
   const umfang = kalenderWeb ? { ...umfangOhneKalender, kalender: kalenderWeb } : umfangOhneKalender;
   // Sieg hinter einem offenen Türchen → Belohnung zum Abholen (src/kalender-belohnung.ts).
   if (kalender) runtime.beiSieg = siegMerker(db, kalender);
+  // Kisten-Rework und neue Trophäen-Regel nur, wo der Umfang sie freigibt (src/umfang.ts).
+  runtime.kistenAn = imUmfang(umfang, 'kisten');
   const vermittlung = new Vermittlung(db, runtime, {
     // Suche endet nach zufaellig 10–20 s, der Client zeigt die Schaetzung „~30 s“ (Robin, 06.12.2026).
     fensterDauer: zufallsFensterDauer,
@@ -201,6 +206,7 @@ async function main(): Promise<void> {
       if (!gateway) throw new Error('Arena nicht verfügbar');
       return gateway.heimrunde(namen, online);
     },
+    arenaSieg: (code, token) => arenen.ice?.hatGewonnen(code, token) ?? false,
     arenaWartende: (arena) =>
       (arena === 'tanks-online' ? arenen.tanks : arenen.ice)?.wartendeOnline() ?? 0,
     push,
@@ -218,6 +224,7 @@ async function main(): Promise<void> {
     herkunftSchluessel: config.herkunftSchluessel,
     teamSchluessel: config.teamSchluessel,
     googleClientId: config.googleClientId,
+    googleIosClientId: config.googleIosClientId,
     appInhalt,
     umfang,
     appVerknuepfung: appVerknuepfungAusUmgebung(),
@@ -240,8 +247,22 @@ async function main(): Promise<void> {
   arenen.ice = ice;
   const broremote = new BroRemoteGateway(app.server,
     config.env === 'development' ? [] : [config.publicUrl, ...APP_ORIGINS]);
+  // Göttingen Raid (Prototyp): nur, wo der Umfang es zulässt — ohne UMFANG (staging) an, mit der
+  // Release-Liste der Produktion aus, bis `raid` dort steht. Keine FUNKTION in umfang.ts, weil es keine
+  // API-Route hat (der Test dort verlangt eine je Funktion); die Kennung prüft auch der Client (SpieleNeu.tsx).
+  // Weltdaten aus dem gebauten Client, in der Entwicklung aus public/.
+  if (imUmfang(umfang, 'raid')) {
+    new RaidGateway(app.server, config.env === 'development' ? [] : [config.publicUrl, ...APP_ORIGINS],
+      [resolve(CLIENT_DIR, 'raid'), resolve(here, '../../../client/public/raid')]);
+  }
+  // Göttingen Battle Royale (19.12.2026, erst nur staging): dieselbe Stadt und dieselben Weltdaten wie der Raid,
+  // eigene Kennung, damit die Produktion es mit der Release-Liste getrennt freischalten kann.
+  if (imUmfang(umfang, 'royale')) {
+    new RoyaleGateway(app.server, config.env === 'development' ? [] : [config.publicUrl, ...APP_ORIGINS],
+      [resolve(CLIENT_DIR, 'raid'), resolve(here, '../../../client/public/raid')]);
+  }
   app.server.on('upgrade', (anfrage, socket) => {
-    if (!['/ws', '/ws/broremote', '/ws/ice', '/ws/tanks-online'].includes(anfrage.url?.split('?')[0] ?? '')) {
+    if (!['/ws', '/ws/broremote', '/ws/ice', '/ws/tanks-online', '/ws/raid', '/ws/royale'].includes(anfrage.url?.split('?')[0] ?? '')) {
       socket.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n');
     }
   });
@@ -311,6 +332,11 @@ async function main(): Promise<void> {
     void teamKontenLaden(db);
   }, MINUTE);
 
+  // Stufe-2-Analyse (analyse.ts): nach 90 Tagen weg. Stuendlich reicht — die
+  // Grenze ist ein Tag, keine Minute.
+  void analyseAufraeumen(db);
+  const analyseTakt = setInterval(() => void analyseAufraeumen(db), 60 * MINUTE);
+
   // Hausrunden (src/hausrunden.ts): immer ein paar offene Doppelkopf-Tische.
   // Vorgabe staging an, Produktion aus (HAUSRUNDEN=an|aus stellt um).
   let hausrundenLaeuft = false;
@@ -332,6 +358,7 @@ async function main(): Promise<void> {
     clearInterval(sweeper);
     clearInterval(serienWecker);
     clearInterval(statistikTakt);
+    clearInterval(analyseTakt);
     if (hausrundenTakt) clearInterval(hausrundenTakt);
     runtime.shutdown();
     pushVersand.schliessen();

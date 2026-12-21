@@ -28,7 +28,9 @@ import type { Db } from './db/types.js';
 import * as s from './db/schema.js';
 import { conflict, notFound } from './errors.js';
 import { SPANNE, wuerfeln, type Grad, type Spanne } from './truhen.js';
-import { gutschreiben } from './waehrung.js';
+import { gutschreiben, standVon } from './waehrung.js';
+import { kontoSperren, wegKisteOeffnen, type KistenFund } from './kisten-dienst.js';
+import type { Zufall } from './kisten.js';
 import {
   wegSichtbarBis,
   wegStufe,
@@ -196,4 +198,64 @@ export async function wegHolen(db: Db, accountId: string, schwelle: number): Pro
 
   const stand = await gutschreiben(db, accountId, 'coins', coins);
   return { schwelle, grad, coins, gegenstand: stufe.gegenstand, gegenstandNeu, stand };
+}
+
+/** Wie `WegFund`, dazu die geöffnete Kiste der Station (null bei Checkpoints mit festen Münzen). */
+export interface WegKistenFund extends WegFund {
+  readonly kiste: Omit<KistenFund, 'stand'> | null;
+}
+
+/**
+ * Eine Stufe abholen, seit dem Kisten-Rework (Umfang `kisten`): Die Station
+ * bringt statt der Münztruhe eine Kiste mit dem neuen Inhalt. Fester Bonus
+ * und Gegenstand bleiben wie bisher.
+ *
+ * Anders als `wegHolen` in EINER Transaktion: Die Kiste legt Teile, Joker und
+ * Besitz an, und ein Abbruch dazwischen hinterließe eine halbe Kiste.
+ */
+export async function wegKisteHolen(db: Db, accountId: string, schwelle: number, zufall: Zufall = Math.random): Promise<WegKistenFund> {
+  const stufe = wegStufe(schwelle);
+  if (!stufe) throw notFound('wegStufeUnbekannt');
+
+  const summe = await trophaeenSumme(db, accountId);
+  if (summe < schwelle) throw conflict('wegNichtErreicht');
+
+  const grad: Grad | null = stufe.truhe;
+  const fest = stufe.muenzen ?? 0;
+
+  const ergebnis = await db.transaction(async (transaktion) => {
+    const tx = transaktion as unknown as Db;
+    // Das Konto ZUERST sperren, wie jede Kisten-Transaktion. Vorher stand hier
+    // erst `weg_abholung` und der Gegenstand und dann (in der Kiste) das Konto;
+    // lief zugleich eine Kiste, die erst das Konto und dann denselben
+    // Gegenstand anfasst, warteten beide aufeinander (codex-Prüfung zu #710).
+    await kontoSperren(tx, accountId);
+    const eingetragen = await tx
+      .insert(s.wegAbholung)
+      .values({ accountId, schwelle, grade: grad, coins: fest, itemId: stufe.gegenstand })
+      .onConflictDoNothing()
+      .returning({ schwelle: s.wegAbholung.schwelle });
+    if (eingetragen.length === 0) throw conflict('wegSchonGeholt');
+
+    let gegenstandNeu = false;
+    if (stufe.gegenstand) {
+      const neu = await tx
+        .insert(s.accountCosmetic)
+        .values({ accountId, itemId: stufe.gegenstand })
+        .onConflictDoNothing()
+        .returning({ itemId: s.accountCosmetic.itemId });
+      gegenstandNeu = neu.length > 0;
+    }
+    const kiste = grad ? await wegKisteOeffnen(tx, accountId, grad, zufall) : null;
+    if (fest > 0) await gutschreiben(tx, accountId, 'coins', fest);
+    const coins = fest + (kiste?.inhalt.muenzen ?? 0);
+    await tx
+      .update(s.wegAbholung)
+      .set({ coins })
+      .where(and(eq(s.wegAbholung.accountId, accountId), eq(s.wegAbholung.schwelle, schwelle)));
+    return { coins, gegenstandNeu, kiste, stand: (await standVon(tx, accountId)).coins };
+  });
+
+  const stand = ergebnis.stand;
+  return { schwelle, grad, coins: ergebnis.coins, gegenstand: stufe.gegenstand, gegenstandNeu: ergebnis.gegenstandNeu, stand, kiste: ergebnis.kiste };
 }

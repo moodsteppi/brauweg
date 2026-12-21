@@ -1,0 +1,405 @@
+/*
+ * Wahlphase vor dem Rennen (09.12.2026). Rennspiel-Bänder statt Kästen: schräge Plaketten in Nachtblau und Gold,
+ * die beim Öffnen einfliegen. Hochkant: Titel, Vorschau, Baukasten untereinander; quer: Vorschau links, Baukasten
+ * rechts. Beides ohne Scrollen — geprüft an 360 × 640 und 640 × 360.
+ */
+.wahlphase {
+  --w-gold: #ffd45e;
+  --w-gold-tief: #e9a01a;
+  --w-nacht: rgba(14, 22, 40, 0.88);
+  --w-anz: 'Lilita One', system-ui, sans-serif;
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  overflow: hidden;
+  color: #fff;
+  background: radial-gradient(ellipse at 50% 35%, #2c4a6b, #0b1424 75%);
+  font-family: 'Nunito Variable', 'Nunito', system-ui, sans-serif;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.grund {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  animation: grundZoom 20s ease-out both;
+}
+@keyframes grundZoom {
+  from { transform: scale(1.12); }
+  to { transform: scale(1); }
+}
+.schleier {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(8, 14, 28, 0.55), rgba(8, 14, 28, 0.15) 35%, rgba(8, 14, 28, 0.7) 70%, rgba(8, 14, 28, 0.92));
+}
+
+/* ---------- Titelband: schräg, fliegt von links ein ---------- */
+.band {
+  position: relative;
+  justify-self: start;
+  display: grid;
+  margin-top: 10px;
+  padding: 6px 46px 8px 18px;
+  background: linear-gradient(90deg, var(--w-nacht), rgba(14, 22, 40, 0.75));
+  clip-path: polygon(0 0, 100% 0, calc(100% - 24px) 100%, 0 100%);
+  border-bottom: 3px solid var(--w-gold);
+  animation: vonLinks 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+.band small {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--w-gold);
+}
+.band strong {
+  font-family: var(--w-anz);
+  font-weight: 400;
+  font-size: clamp(24px, 6.5vw, 38px);
+  line-height: 1;
+  text-shadow: 0 3px 0 rgba(0, 0, 0, 0.45);
+}
+@keyframes vonLinks {
+  from { transform: translateX(-110%); }
+  to { transform: none; }
+}
+@keyframes vonRechts {
+  from { transform: translateX(110%); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes vonUnten {
+  from { transform: translateY(40px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+/* ---------- Vorschau mit Werten ---------- */
+.buehne {
+  position: relative;
+  min-height: 0;
+}
+.leinwand {
+  position: absolute !important;
+  inset: 0;
+}
+.werte {
+  position: absolute;
+  right: 10px;
+  bottom: 6px;
+  margin: 0;
+  display: grid;
+  gap: 3px;
+  padding: 6px 10px 7px 14px;
+  background: var(--w-nacht);
+  clip-path: polygon(10px 0, 100% 0, 100% 100%, 0 100%);
+  border-right: 3px solid var(--w-gold);
+  animation: vonRechts 0.5s 0.15s cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
+}
+.werte div {
+  display: grid;
+  grid-template-columns: 54px auto;
+  align-items: center;
+  gap: 6px;
+}
+.werte dt {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #cfd8ea;
+}
+.werte dd {
+  margin: 0;
+  display: flex;
+  gap: 2px;
+}
+.werte i {
+  width: 9px;
+  height: 8px;
+  transform: skewX(-18deg);
+  background: rgba(255, 255, 255, 0.16);
+  transition: background 0.25s;
+}
+.werte i[data-an] {
+  background: linear-gradient(180deg, var(--w-gold), var(--w-gold-tief));
+}
+
+/* ---------- Baukasten, Fahrer, Steuerung, Knopf ---------- */
+.seite {
+  position: relative;
+  display: grid;
+  gap: 7px;
+  padding: 0 10px 10px;
+  align-content: end;
+}
+.baukasten {
+  display: grid;
+  gap: 5px;
+}
+.baukasten[data-aus] {
+  opacity: 0.55;
+  pointer-events: none;
+}
+.zeile {
+  display: grid;
+  grid-template-columns: 58px 34px minmax(0, 1fr) 34px;
+  align-items: center;
+  gap: 4px;
+  animation: vonRechts 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
+}
+.zeile:nth-child(2) { animation-delay: 0.07s; }
+.zeile:nth-child(3) { animation-delay: 0.14s; }
+.gruppe {
+  font-family: var(--w-anz);
+  font-size: 15px;
+  color: var(--w-gold);
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.5);
+  transform: skewX(-8deg);
+}
+.pfeil {
+  height: 40px;
+  border: 0;
+  font: 400 28px/1 var(--w-anz);
+  color: #1d1406;
+  background: linear-gradient(180deg, var(--w-gold), var(--w-gold-tief));
+  clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+  cursor: pointer;
+}
+.pfeil:active { transform: scale(0.92); }
+.teil {
+  position: relative;
+  height: 40px;
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px 0 6px;
+  background: var(--w-nacht);
+  clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+  animation: teilNeu 0.3s ease-out both;
+}
+@keyframes teilNeu {
+  from { transform: translateX(14px); opacity: 0.2; }
+  to { transform: none; opacity: 1; }
+}
+.teil img {
+  width: 40px;
+  height: 36px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.5));
+}
+.teil b {
+  display: block;
+  font-family: var(--w-anz);
+  font-weight: 400;
+  font-size: 15px;
+  line-height: 1.05;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.teil small {
+  display: block;
+  font-size: 10.5px;
+  color: #c9d3e6;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.schloss {
+  position: absolute;
+  right: 12px;
+  top: 4px;
+  font-style: normal;
+  font-size: 12px;
+}
+
+.fahrer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fahrer li {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px 2px 6px;
+  font-size: 12px;
+  font-weight: 800;
+  background: rgba(14, 22, 40, 0.75);
+  clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
+  opacity: 0.65;
+  transition: opacity 0.3s;
+}
+.fahrer li[data-bereit] { opacity: 1; }
+.fahrer li[data-bereit]::after { content: '✓'; color: #8be28b; }
+.fahrer li[data-ich] { box-shadow: inset 0 -2px 0 var(--w-gold); }
+.fahrer i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.steuer {
+  display: grid;
+  gap: 5px;
+  animation: vonUnten 0.45s 0.2s ease-out both;
+}
+.lenkwahl {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+.lenkwahl button {
+  height: 30px;
+  border: 0;
+  font: 400 14px var(--w-anz);
+  letter-spacing: 0.02em;
+  color: #dfe6f3;
+  background: rgba(14, 22, 40, 0.8);
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+  cursor: pointer;
+}
+.lenkwahl button[data-an] {
+  color: #1d1406;
+  background: linear-gradient(180deg, var(--w-gold), var(--w-gold-tief));
+}
+.botzeile {
+  display: grid;
+  grid-template-columns: 58px repeat(4, 1fr);
+  align-items: center;
+  gap: 4px;
+  animation: vonUnten 0.45s 0.18s ease-out both;
+}
+.botzeile button {
+  height: 28px;
+  padding: 0;
+  border: 0;
+  font: 400 13px var(--w-anz);
+  color: #dfe6f3;
+  background: rgba(14, 22, 40, 0.8);
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+  cursor: pointer;
+}
+.botzeile button[data-an] {
+  color: #1d1406;
+  background: linear-gradient(180deg, var(--w-gold), var(--w-gold-tief));
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.chips span {
+  padding: 2px 8px;
+  font-size: 11px;
+  background: rgba(14, 22, 40, 0.8);
+  clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
+}
+.chips b { color: var(--w-gold); }
+.tipp {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.3;
+  color: #dbe3f0;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+}
+.tipp b { color: var(--w-gold); }
+
+.knoepfe {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px;
+  animation: vonUnten 0.45s 0.25s ease-out both;
+}
+.knoepfe > :only-child { grid-column: 1 / -1; }
+.zurueck {
+  height: 52px;
+  padding: 0 14px;
+  border: 0;
+  font: 400 15px var(--w-anz);
+  color: #dfe6f3;
+  background: rgba(14, 22, 40, 0.85);
+  clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  cursor: pointer;
+}
+.bereit {
+  position: relative;
+  height: 52px;
+  border: 0;
+  overflow: hidden;
+  font: 400 24px/1 var(--w-anz);
+  letter-spacing: 0.03em;
+  color: #fff;
+  background: rgba(14, 22, 40, 0.9);
+  clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%);
+  cursor: pointer;
+}
+.bereit:disabled { cursor: default; }
+.fuellung {
+  position: absolute;
+  inset: 0;
+  transform-origin: left;
+  background: repeating-linear-gradient(-45deg, rgba(255, 212, 94, 0.55) 0 12px, rgba(233, 160, 26, 0.55) 12px 24px);
+  transition: transform 0.2s linear;
+}
+.bereit[data-fertig] {
+  color: #1d1406;
+  background: linear-gradient(180deg, #ffe58a, var(--w-gold) 45%, var(--w-gold-tief));
+  animation: pulsieren 1.6s ease-in-out infinite;
+}
+.bereit[data-fertig] .fuellung {
+  background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.55) 50%, transparent 70%);
+  background-size: 250% 100%;
+  animation: glanz 2.2s ease-in-out infinite;
+}
+.knopftext {
+  position: relative;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.25);
+}
+.bereit[data-fertig] .knopftext { text-shadow: 0 1px 0 rgba(255, 255, 255, 0.5); }
+@keyframes pulsieren {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.12); }
+}
+@keyframes glanz {
+  from { background-position: 120% 0; }
+  to { background-position: -120% 0; }
+}
+
+/* ---------- Quer: Vorschau links, Baukasten rechts ---------- */
+@media (orientation: landscape) {
+  .wahlphase {
+    grid-template-columns: minmax(0, 1.05fr) minmax(300px, 0.95fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .schleier {
+    background: linear-gradient(90deg, rgba(8, 14, 28, 0.35), rgba(8, 14, 28, 0.1) 30%, rgba(8, 14, 28, 0.78) 58%, rgba(8, 14, 28, 0.9));
+  }
+  .band { grid-column: 1; grid-row: 1; }
+  .buehne { grid-column: 1; grid-row: 2; }
+  .seite {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-content: center;
+    padding: 10px 12px 10px 4px;
+  }
+}
+/* Niedrige Querformate (Handy quer): alles etwas dichter. */
+@media (orientation: landscape) and (max-height: 430px) {
+  .seite { gap: 5px; }
+  .pfeil, .teil { height: 34px; }
+  .botzeile button, .lenkwahl button { height: 26px; }
+  .bereit, .zurueck { height: 46px; }
+  .band strong { font-size: 26px; }
+  .tipp { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .grund, .band, .werte, .zeile, .teil, .steuer, .knoepfe, .bereit[data-fertig], .bereit[data-fertig] .fuellung { animation: none; }
+}

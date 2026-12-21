@@ -25,11 +25,19 @@ import { HD_WOLKE, hdWuensche, ohneHd } from './hd';
 import { Kachelschar } from './Kachelschar';
 import { QUALITAET } from './qualitaet';
 import { umfeldVon } from './wolke';
+import { type Aufstellung, Aufsteller } from './Aufsteller';
+import { WOLKE_ATLAS } from './atlas';
 
 /** Wo das Wolkenmeer liegt: tief genug, dass die Inselkiele darüber enden, hoch genug für den Sturz (abgrund −30). */
 const MEER = -26;
 /** Burghof-Insel: Mitte und Halbmesser, damit Torhaus, Thronhalle und die ganze Turm-Wendel darauf stehen. */
 const BURGHOF = { x: 180, z: -386, r: 78 };
+/**
+ * Rasenhöhe des Burghofs. Bis zum 07.12.2026 lag sie bei 5,84 — knapp unter der Fahrbahn (6) in der Mitte. In
+ * der Thronhalle hängt die Fahrbahn aber zur Kurve hin auf 5,5 ab, und der Rasen schaute durch den Boden
+ * („gegenüber vom Thron eine grüne Grasfläche“, Robin). Etwas tiefer ergibt am Hof eine niedrige Bordkante.
+ */
+const HOF_OBEN = 5.4;
 /** Wolkenburg: hinter dem Turm, so groß, dass man sie vom Marktplatz aus über die Dächer sieht. */
 const WOLKENBURG = { x: 205, z: -505, boden: -38, hoch: 140 };
 
@@ -52,6 +60,7 @@ const MODELLE = [
   'ruinensaeule',
   'ruinenbogen',
   'ruinenwand',
+  'ruinentor',
   'ritter',
   'torhaus',
   'burgmauer',
@@ -190,6 +199,18 @@ function felsfarbe(kante: boolean, gras: boolean, tiefe: number, farbe: number[]
   farbe.push(FARBE.r, FARBE.g, FARBE.b);
 }
 const GRASINSEL = new Set(['garten', 'ruine']);
+
+/** Heckenbogen: lichte Weite zwischen den Kübeln als Anteil der Modellbreite (gemessen: |x| ≥ 0,2 von 0,55). */
+const BOGEN_OFFEN = 0.36;
+/**
+ * Ruinentor: lichte Weite zwischen den Pfeilern als Anteil der Modellbreite. Gemessen in Blender knapp über dem
+ * Boden, wo Efeu und Sockelsteine am weitesten hineinragen: 0,47 der Höhe bei 1,37 Breite.
+ */
+const TOR_OFFEN = 0.345;
+/** In die Breite gezogen, sonst wäre der Bogen für 10 m Fahrbahn 23 m hoch; mehr sähe gedrückt aus. */
+const TOR_BREIT = 1.4;
+/** Abstand der Ruinentore im Gang: dicht genug, dass es ein Gang ist, weit genug, dass man zwischen ihnen hinaussieht. */
+const TOR_ABSTAND = 9;
 
 function kielGeometrie(laeufe: readonly Inselprofil[][]): BufferGeometry {
   const ort: number[] = [];
@@ -351,7 +372,7 @@ function kegelPlan(strecke: Strecke): { x: number; z: number; r: number; oben: n
   bei(812, 6, 18, true);
   bei(898, -6, 20, true);
   // Rasen statt Stein: Die Fahrbahn bekommt ihren Steinrand ohnehin (Inseln, Oberseiten-Bänder), der Hof wirkt grün belebter.
-  out.push({ x: BURGHOF.x, z: BURGHOF.z, r: BURGHOF.r, oben: 5.84, saat: 9.1, gras: true });
+  out.push({ x: BURGHOF.x, z: BURGHOF.z, r: BURGHOF.r, oben: HOF_OBEN, saat: 9.1, gras: true });
   return out;
 }
 
@@ -505,31 +526,70 @@ function Wolkenmeer({ mitte }: { mitte: [number, number] }): React.JSX.Element {
 }
 
 /* --------------------------------------------------------------------------
- * Heckengang, Thronhalle
+ * Thronhalle
  * ------------------------------------------------------------------------ */
+
+// Der Heckengang hatte bis zum 07.12.2026 eigene Laubwände links und rechts. Die Heckenbögen mit ihren Kübeln
+// bilden den Gang aber schon allein, und die Wände dahinter sahen nur wie eine hohe grüne Mauer aus („wozu
+// überhaupt diese Heckenwand, da ist doch Buschbogen und Kübel“, Robin). Ohne sie sieht man zwischen den Bögen
+// auf Mühle und Burg.
+
+/**
+ * Anfang des Torgangs: der Tunnel unmittelbar vor der Thronhalle. Bis zum 07.12.2026 suchte die Aufstellung einen
+ * Tunnel mit Umfeld „burg“ — seit die Zugbrücke ihr eigenes Umfeld hat, zählt der Torgang zu „bruecke“, und das
+ * Torhaus fehlte ganz: Man fuhr in einen grauen Kasten mit Gitter, das oben als dünne Wand herausragte (Robin).
+ */
+export function torAnfang(strecke: Strecke): Abtastung | null {
+  const p = strecke.proben;
+  const i = p.findIndex((q) => q.art === 'burg');
+  if (i <= 0) return null;
+  let k = i - 1;
+  if (p[k]!.art !== 'tunnel') return null;
+  while (k > 0 && p[k - 1]!.art === 'tunnel') k -= 1;
+  return p[k]!;
+}
+
+/**
+ * Stirnwand am Ende der Thronhalle mit einem Tor, so breit wie die Fahrbahn. Bis zum 08.12.2026 hörten Wände, Decke
+ * und Dach dort einfach auf: Man sah aus der Halle auf Himmel und Stadt, und von der Wendel aus standen die
+ * Hallenwände als dünne Scheiben da („wände fehlen“, Robin). Drei Flächen: links und rechts vom Tor, darüber der Sturz.
+ */
+function stirnwand(strecke: Strecke): BufferGeometry[] {
+  let ende: Abtastung | null = null;
+  for (const q of strecke.proben) if (q.art === 'burg') ende = q;
+  if (!ende) return [];
+  const e = ende;
+  // Linie quer über die Fahrbahn, von links nach rechts; ihr „quer“ zeigt dann längs der Strecke.
+  const aussen = e.halb + 3.1;
+  const tor = e.halb + 0.7;
+  const punkt = (quer: number, s: number): Abtastung => ({ ...e, x: e.x - e.tz * quer, z: e.z + e.tx * quer, tx: -e.tz, tz: e.tx, s, neigung: 0 });
+  const stueck = (von: number, bis: number, unten: number) =>
+    wand(
+      { proben: [punkt(von, 0), punkt(bis, bis - von)], ring: false, laenge: bis - von },
+      { quer: () => 0, unten: () => e.y + unten, oben: () => e.y + 12.6, nimm: () => true, uvLaengs: 4, uvHoch: 4 },
+    );
+  return [stueck(-aussen, -tor, -0.5), stueck(tor, aussen, -0.5), stueck(-tor, tor, 8.6)];
+}
 
 function Bauten({ strecke }: { strecke: Strecke }): React.JSX.Element {
   const kacheln = useKacheln(KURS, ['umland', 'bande', 'mauer']);
   const haupt: Linie = useMemo(() => ({ proben: strecke.proben, ring: true, laenge: strecke.laenge }), [strecke]);
-  const umfeld = useMemo(() => umfeldVon(strecke), [strecke]);
   const geos = useMemo(() => {
-    const hecke = (q: Abtastung) => q.art === 'tunnel' && umfeld(q) === 'garten';
     const halle = (q: Abtastung) => q.art === 'burg';
+    const torgang = torAnfang(strecke);
     return {
-      // Heckenwände: innen und außen, damit man sie auch vom Regenbogen aus als Hecke sieht.
-      hecke: [-1, 1].flatMap((s) => [
-        wand(haupt, { quer: (q) => s * (q.halb + 0.5), unten: (q) => q.y - 0.1, oben: (q) => q.y + 3.4, nimm: hecke, uvLaengs: 3, uvHoch: 3, nachInnen: true }),
-        wand(haupt, { quer: (q) => s * (q.halb + 1.4), unten: (q) => q.y - 2, oben: (q) => q.y + 3.4, nimm: hecke, uvLaengs: 3, uvHoch: 3 }),
-      ]),
-      heckeOben: [-1, 1].map((s) => band(haupt, { von: (q) => s * (q.halb + 0.5), bis: (q) => s * (q.halb + 1.4), heben: 3.4, nimm: hecke, uvQuer: 2, uvLaengs: 3 })),
       // Thronhalle: hohe Wände, eine Holzdecke, ein roter Läufer.
       wand: [-1, 1].map((s) => wand(haupt, { quer: (q) => s * (q.halb + 2.4), unten: (q) => q.y - 0.1, oben: (q) => q.y + 12, nimm: halle, uvLaengs: 4, uvHoch: 4, nachInnen: true })),
       wandAussen: [-1, 1].map((s) => wand(haupt, { quer: (q) => s * (q.halb + 3), unten: (q) => q.y - 0.5, oben: (q) => q.y + 12.6, nimm: halle, uvLaengs: 4, uvHoch: 4 })),
       decke: [band(haupt, { von: (q) => q.halb + 3.1, bis: (q) => -(q.halb + 3.1), heben: 12, nimm: halle, uvQuer: 3, uvLaengs: 3 })],
       dach: [band(haupt, { von: (q) => -(q.halb + 3.1), bis: (q) => q.halb + 3.1, heben: 12.6, nimm: halle, uvQuer: 4, uvLaengs: 4 })],
-      laeufer: [band(haupt, { von: () => -2.2, bis: () => 2.2, heben: 0.06, nimm: (q) => halle(q) || (q.art === 'tunnel' && umfeld(q) === 'burg'), uvQuer: 4, uvLaengs: 4 })],
+      // Steinboden bis an die Wände, knapp über Fahrbahn und Grasstreifen (unter dem Läufer): Dort schaute Rasen durch —
+      // „gegenüber vom Thron eine grüne Grasfläche, gehört da nicht hin“ (Robin, 07.12.2026).
+      boden: [band(haupt, { von: (q) => -(q.halb + 2.5), bis: (q) => q.halb + 2.5, heben: 0.035, nimm: halle, uvQuer: 4, uvLaengs: 4 })],
+      laeufer: [band(haupt, { von: () => -2.2, bis: () => 2.2, heben: 0.06, nimm: (q) => halle(q) || (q.art === 'tunnel' && torgang !== null && q.s >= torgang.s), uvQuer: 4, uvLaengs: 4 })],
+      stirn: stirnwand(strecke),
     };
-  }, [haupt, umfeld]);
+  }, [haupt, strecke]);
   useEffect(
     () => () =>
       Object.values(geos)
@@ -539,9 +599,9 @@ function Bauten({ strecke }: { strecke: Strecke }): React.JSX.Element {
   );
   return (
     <group>
-      {[...geos.hecke, ...geos.heckeOben].map((g, i) => (
-        <mesh key={`h${i}`} geometry={g} receiveShadow castShadow>
-          <Stoff kachel={kacheln.umland} rau={1} ton="#4f8f3c" beidseitig />
+      {geos.stirn.map((g, i) => (
+        <mesh key={`st${i}`} geometry={g} receiveShadow castShadow>
+          <Stoff kachel={kacheln.mauer} rau={0.95} ton="#efe3cf" beidseitig />
         </mesh>
       ))}
       {[...geos.wand, ...geos.wandAussen].map((g, i) => (
@@ -560,6 +620,11 @@ function Bauten({ strecke }: { strecke: Strecke }): React.JSX.Element {
           <Stoff kachel={kacheln.bande} rau={0.85} ton="#9a6a40" beidseitig />
         </mesh>
       ))}
+      {geos.boden.map((g, i) => (
+        <mesh key={`bo${i}`} geometry={g} receiveShadow>
+          <Stoff kachel={kacheln.mauer} rau={0.9} ton="#e9d9c4" />
+        </mesh>
+      ))}
       {geos.laeufer.map((g, i) => (
         <mesh key={`l${i}`} geometry={g} receiveShadow>
           <meshStandardMaterial color="#a8232f" roughness={0.9} />
@@ -573,6 +638,13 @@ function Bauten({ strecke }: { strecke: Strecke }): React.JSX.Element {
  * Aufstellung der Modelle
  * ------------------------------------------------------------------------ */
 
+/**
+ * Lose Platten unter dem Sockel, als Anteil der Modellhöhe. Beim Eckhaus liegen Bretter flach am Boden und reichen
+ * 4 % tiefer als der Sockel. Der Fuß stand auf den Brettern, Haus und blauer Turm schwebten knapp eine Einheit
+ * darüber (Robin, W1/W6, 07.12.2026). Um diesen Anteil versenkt, verschwinden die Bretter im Pflaster.
+ */
+const SOCKEL: Partial<Record<Modell, number>> = { eckhaus: 0.04 };
+
 type Leicht = `${(typeof FERN)[number]}_fern`;
 /** Je Modell die Teile; `<name>_fern` steht für Teile, die gleich die leichte Fassung zeigen. */
 type Plan = Partial<Record<Modell | Leicht, Scharteil[]>>;
@@ -582,7 +654,7 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>): Pla
   const r = zufall(612);
   const da = (m: Modell) => fuss[m] !== undefined;
   const setze = (m: Modell, t: Scharteil) => {
-    if (da(m)) (plan[m] ??= []).push(t);
+    if (da(m)) (plan[m] ??= []).push(SOCKEL[m] ? { ...t, boden: (t.boden ?? 0) - SOCKEL[m] * t.mass } : t);
   };
   /** Gleich die leichte Fassung: für Kleines, das man nur von oben und im Vorbeifahren sieht (Beete im Burghof). */
   const setzeLeicht = (m: (typeof FERN)[number], t: Scharteil) => {
@@ -708,7 +780,25 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>): Pla
     if (q.art !== 'tunnel' || umfeld(q) !== 'garten' || !da('heckenbogen')) continue;
     const o = ortAufWeg(strecke, s, 0);
     const m = (2 * q.halb + 3.4) / fuss.heckenbogen!.breite;
-    setze('heckenbogen', { x: o.x, y: o.z, boden: q.y - 0.1, mass: m, dreh: laengs(o) });
+    // Die Kübel des Modells reichen innen bis 36 % der halben Breite: So skaliert standen sie fast 3 tief
+    // auf der Fahrbahn, und die Kamera fuhr im Rundgang (07.12.) sekundenlang durch Laub und Topf.
+    // Nur in die Breite ziehen, bis die Öffnung die Fahrbahn freigibt; Höhe und Tiefe bleiben.
+    const breit = (2 * (q.halb + 0.4)) / BOGEN_OFFEN / (m * fuss.heckenbogen!.breite);
+    // 0,5 tief: Der Belag fällt zum Rand hin ab, und die Kübel standen außen mit einem Lichtspalt darunter
+    // („schweben alle“, Robin, 08.12.2026).
+    setze('heckenbogen', { x: o.x, y: o.z, boden: q.y - 0.5, mass: m, dreh: laengs(o), breit: Math.max(1, breit), lang: 1 });
+  }
+  // Ruinengang (09.12.2026): Bis dahin stand im Tunnel der Ruine ein grauer Steinkasten aus Hochwänden und einer
+  // Decke quer darüber — genau die Kastentunnel, die Robin am 07.12. nicht mehr wollte („integrierte Portale“).
+  // Jetzt tragen efeubewachsene Torbögen (Tripo) den Gang, wie die Heckenbögen im Garten.
+  for (let s = 0; s < L; s += TOR_ABSTAND) {
+    const q = abtastungBei(strecke, s);
+    if (q.art !== 'tunnel' || umfeld(q) !== 'ruine' || !da('ruinentor')) continue;
+    const o = ortAufWeg(strecke, s, 0);
+    // So groß, dass die Öffnung die Fahrbahn samt Rand freigibt; die Pfeiler stehen außerhalb. Halb so tief wie
+    // geliefert: Volle Tiefe wären fast 10 m Pfeiler längs der Fahrbahn, und die Tore liefen ineinander.
+    const m = (2 * (q.halb + 0.3)) / (TOR_OFFEN * fuss.ruinentor!.breite * TOR_BREIT);
+    setze('ruinentor', { x: o.x, y: o.z, boden: q.y - 0.4, mass: m, dreh: laengs(o), breit: TOR_BREIT, lang: 0.55 });
   }
   const garten = (s: number, quer: number, modell: Modell, m: number) => {
     const o = ortAufWeg(strecke, s, quer);
@@ -726,7 +816,8 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>): Pla
   /* Ruine: Säulenstümpfe, Bögen und Mauerreste, ein Ritter-Pinguin hält Wache. */
   for (let s = 0, n = 0; s < L; s += 6.5, n += 1) {
     const q = abtastungBei(strecke, s);
-    if (q.art !== 'ruine') continue;
+    // Auch neben dem Ruinengang: Zwischen den Toren sieht man hinaus, und dort soll Ruine stehen, nicht Leere.
+    if (q.art !== 'ruine' && !(q.art === 'tunnel' && umfeld(q) === 'ruine')) continue;
     for (const seite of [-1, 1]) {
       const wahl: Modell = (n + (seite > 0 ? 1 : 0)) % 4 === 0 ? 'ruinenwand' : (n + (seite > 0 ? 1 : 0)) % 4 === 2 ? 'ruinenbogen' : 'ruinensaeule';
       const m = wahl === 'ruinensaeule' ? 6 + r() * 3 : wahl === 'ruinenbogen' ? 9 : 7.5;
@@ -749,11 +840,14 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>): Pla
   }
 
   /* Die Burg: Torhaus über der Einfahrt, Mauern links und rechts, Türme an den Ecken. */
-  const tor = strecke.proben.find((q, i, p) => q.art === 'tunnel' && umfeld(q) === 'burg' && p[i - 1]?.art !== 'tunnel');
+  const tor = torAnfang(strecke);
   if (tor && da('torhaus')) {
     const m = (2 * tor.halb + 4) / (0.62 * fuss.torhaus!.breite);
     const zurueck = zu(-tor.tx, -tor.tz);
-    setze('torhaus', { x: tor.x, y: tor.z, boden: tor.y - 0.15, mass: m, dreh: zurueck });
+    // 1,9 tiefer: Zugbrücke und Bohlenboden im Tor lagen sonst bis 1,8 über der Fahrbahn, und das Kart fuhr in
+    // ihnen statt auf ihnen („hat keine Hitbox“, Robin, 08.12.2026). Das Torhaus steht dafür tiefer im Boden, was
+    // man am Sockel nicht sieht.
+    setze('torhaus', { x: tor.x, y: tor.z, boden: tor.y - 2.05, mass: m, dreh: zurueck });
     const breit = fuss.torhaus!.breite * m;
     if (da('burgmauer')) {
       const mm = 11;
@@ -814,7 +908,7 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>): Pla
       // Handy das rechte Drittel, sobald die Kamera um ihn herumfuhr (Robin, 07.12.2026).
       for (const q of unten) innen = Math.min(innen, Math.hypot(q.x - x, q.z - z) - q.halb - 2.5);
       const m = Math.min(62, (2 * innen) / fuss.burgturm!.breite);
-      setze('burgturm', { x, y: z, boden: 5.84, mass: m, dreh: 20 });
+      setze('burgturm', { x, y: z, boden: HOF_OBEN, mass: m, dreh: 20 });
     }
   }
   // Ringmauer um die Burginsel: Erst sie macht aus dem Felsen einen Burghof. Wo die Straße
@@ -848,7 +942,7 @@ function aufstellung(strecke: Strecke, fuss: Partial<Record<Modell, Fuss>>): Pla
   /* Burghof innen: Vom Gleitflug aus sah man eine leere Steinfläche (Probe 06.12. abends). Jetzt
      Rasen mit Häusern an der Mauer, einem Brunnen, Ständen, Beeten und Wimpeln dazwischen. */
   {
-    const B = 5.84;
+    const B = HOF_OBEN;
     const zurMitte = (x: number, z: number) => zu(BURGHOF.x - x, BURGHOF.z - z);
     // Neben der Fahrbahn bleibt Luft: Thronhalle und Wehrgang stehen bis halb + 3, dazu der Sturzraum.
     const abseits = (x: number, z: number, rand: number) => {
@@ -1040,6 +1134,43 @@ function Luftschiffe({ modell, mitte }: { modell: Object3D | undefined; mitte: [
   );
 }
 
+/**
+ * Gemalte Aufsteller (Robin, 07.12.: drei Schichten wie in den anderen Welten). Zwei Sorten:
+ * Wolkenbänke stehen auf dem Wolkenmeer zwischen den Inseln — das flache Meer bekommt so
+ * Ballen, die beim Fahren gegeneinander wandern. Und die fernen Steinplatten (insel_platte)
+ * waren leere Tische in der Luft; jetzt steht auf jeder ein Blütenhain, eine Mühle, ein
+ * Zypressengarten, ein Tempel oder ein Wasserfall. Alles mindestens 40 neben der Fahrbahn,
+ * damit man an keinem nah genug vorbeifährt, um zu sehen, dass er flach ist.
+ */
+function wolkenAufsteller(strecke: Strecke, mitte: [number, number], plan: Plan, fuss: Partial<Record<Modell, Fuss>>): Aufstellung[] {
+  const r = zufall(9090);
+  const aus: Aufstellung[] = [];
+  const breite = fuss.insel_platte?.breite ?? 0;
+  for (const t of plan.insel_platte ?? []) {
+    if (!breite) break;
+    const teil = Math.floor(r() * 5);
+    // Höchstens 70 % der Plattenbreite, sonst ragt das Bild seitlich über die Kante in die Luft.
+    const hoehe = Math.min(10 + r() * 8, (t.mass * breite * 0.7) / WOLKE_ATLAS[teil]!.seiten);
+    // Die Steinfläche der Platte liegt bei 0,64 ihrer Höhe, darüber stehen nur die Blumenbüsche. Mit „Höhe − 0,4“
+    // stand das Bild auf den Büschen, und der Tempel schwebte über der Platte (Robin, 08.12.2026: „schwebt“).
+    aus.push({ x: t.x, z: t.y, y: (t.boden ?? 0) + t.mass * 0.62, teil, hoehe, spiegel: r() < 0.5 });
+  }
+  for (let i = 0, versuch = 0; i < 30 && versuch < 400; versuch += 1) {
+    const w = r() * Math.PI * 2;
+    const d = 60 + r() * 300;
+    const x = mitte[0] + Math.cos(w) * d;
+    const z = mitte[1] + Math.sin(w) * d;
+    const hoehe = 12 + r() * 12;
+    const spiegel = r() < 0.5;
+    if (!freiVonStrecke(strecke, x, z, 40) || (x - WOLKENBURG.x) ** 2 + (z - WOLKENBURG.z) ** 2 < 90 ** 2) continue;
+    if (aus.some((a) => (a.x - x) ** 2 + (a.z - z) ** 2 < 40 ** 2)) continue;
+    // Fuß knapp unter dem Meer: Die flache Unterkante der gemalten Wolke verschwindet darin.
+    aus.push({ x, z, y: MEER - 1.5, teil: 5, hoehe, spiegel });
+    i += 1;
+  }
+  return aus;
+}
+
 export function Wolkenwelt({ strecke, mitte, rennen }: { strecke: Strecke; mitte: [number, number]; rennen: React.RefObject<Rennen> }): React.JSX.Element {
   const geladen = useModelle(WUENSCHE, '/kart/wolke');
   const modelle = useMemo(() => ({ fertig: geladen.fertig, modelle: ohneHd(geladen.modelle) }), [geladen.fertig, geladen.modelle]);
@@ -1053,6 +1184,7 @@ export function Wolkenwelt({ strecke, mitte, rennen }: { strecke: Strecke; mitte
     return out;
   }, [modelle.fertig, modelle.modelle]);
   const plan = useMemo(() => (fuss ? aufstellung(strecke, fuss) : null), [strecke, fuss]);
+  const aufsteller = useMemo(() => (plan && fuss ? wolkenAufsteller(strecke, mitte, plan, fuss) : []), [strecke, mitte, plan, fuss]);
   return (
     <group>
       <Wolkenmeer mitte={mitte} />
@@ -1066,6 +1198,7 @@ export function Wolkenwelt({ strecke, mitte, rennen }: { strecke: Strecke; mitte
           const sicht = IMMER.has(grund) ? 2000 : QUALITAET.sicht;
           return <Kachelschar key={name} name={name} modell={modell} fern={modelle.modelle[`${name}_fern`]} teile={teile} sicht={sicht} schatten={QUALITAET.alleSchatten ? grund !== 'wolkenburg' : !OHNE_SCHATTEN.has(grund)} />;
         })}
+      <Aufsteller bild="/kart/wolke/kulisse/aufsteller.webp" atlas={WOLKE_ATLAS} orte={aufsteller} />
       <Luftschiffe modell={modelle.modelle.luftschiff} mitte={mitte} />
       <Kanonenrauch strecke={strecke} rennen={rennen} />
     </group>
