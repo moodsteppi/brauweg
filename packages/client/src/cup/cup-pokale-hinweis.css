@@ -22,7 +22,8 @@
 }
 .cph .cup-pokal { flex: none; }
 .cph-text { display: flex; flex-direction: column; }
-.cph-text strong { font-size: 18px; color: #ffe07a; }
+/* Ohne nowrap bricht „+45 Cup-Pokale“ schon bei 375 pt in zwei Zeilen. */
+.cph-text strong { font-size: 18px; color: #ffe07a; white-space: nowrap; }
 .cph-text small { font-weight: 700; font-size: 12px; color: #bdcec4; }
 @keyframes cph-rein {
   from { opacity: 0; transform: translate(-50%, -24px) scale(0.9); }
