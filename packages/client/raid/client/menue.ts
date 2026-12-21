@@ -23,7 +23,7 @@ export interface MenueArgs {
   /** 20.12. abends: Regelwerk (startmenue.ts) */
   regeln?: () => void;
   /** 21.12.: eigenes Team (Name, lebt, ich) – für die Teamkarte */
-  team?: () => { name: string; lebt: boolean; ich: boolean; bot: boolean }[];
+  team?: () => { name: string; lebt: boolean; raus?: boolean; ich: boolean; bot: boolean }[];
   /** 21.12.: kurze Lage der Runde (Phase, Zeit, Übrige) */
   lage?: () => string;
 }
@@ -59,6 +59,7 @@ const CSS = `
 #menue .em-team div { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 4px 8px; border-radius: 8px; background: #ffffff08; }
 #menue .em-team i { width: 10px; height: 10px; border-radius: 50%; flex: none; box-shadow: 0 0 6px currentColor; background: currentColor; }
 #menue .em-team .tot { opacity: .45; text-decoration: line-through; }
+#menue .em-team .raus em { color: #6fd36f; opacity: 1; }
 #menue .em-team em { margin-left: auto; font-style: normal; font-size: 10.5px; opacity: .6; text-transform: uppercase; letter-spacing: .06em; }
 #menue .em-knoepfe { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
 #menue .em-knopf { border: 0; border-radius: 11px; padding: 12px 16px; font: 800 15px system-ui; color: #fff; cursor: pointer; background: #ffffff18; letter-spacing: .02em; text-align: center; }
@@ -109,9 +110,11 @@ const TASTEN_PC: [string, string][] = [
   ['Aufheben / Öffnen', 'E'], ['Waffe wechseln', 'Q · Mausrad'], ['Nachladen', 'R'], ['Heilen', 'H'], ['Granate', 'F'],
   ['Lagermenü', 'Tab · I'], ['Einlagern (Versteck)', 'G'], ['Karte', 'M'], ['Menü', 'Esc'],
 ];
+// 21.12.: Namen wie die echten Knöpfe in index.html (Feuer zielt am Handy mit, eine Karte zum Antippen gibt es nicht)
 const TASTEN_HANDY: [string, string][] = [
-  ['Laufen', 'linker Daumen'], ['Umsehen', 'rechts wischen'], ['Schießen', 'Feuerknopf'], ['Zielen', 'Zielknopf'], ['Springen', 'Sprungknopf'],
-  ['Aufheben / Öffnen', 'Nutzen'], ['Waffe wechseln', 'Platz antippen'], ['Lagermenü', 'Taschenzeile'], ['Karte', 'Karte antippen'], ['Menü', '☰'],
+  ['Laufen', 'linker Daumen'], ['Umsehen', 'rechts wischen'], ['Zielen + Schießen', 'Feuer'], ['Springen', 'Hops'],
+  ['Aufheben / Öffnen', 'Nutzen'], ['Waffe wechseln', 'Waffe · Platz antippen'], ['Nachladen', 'Laden'], ['Heilen', 'Heilen'],
+  ['Granate', 'Granate'], ['Lagermenü', 'Taschenzeile'], ['Einlagern (Versteck)', 'Lager'], ['Menü', '☰'],
 ];
 
 export function menueBauen(a: MenueArgs) {
@@ -193,7 +196,7 @@ export function menueBauen(a: MenueArgs) {
     q('tastenliste').innerHTML = liste.map(([was, t]) => `<div><span>${was}</span><kbd>${maske(t)}</kbd></div>`).join('');
     const team = a.team?.() ?? [];
     q('team').innerHTML = team.length > 1 || a.online ? team.map((t, i) =>
-      `<div class="${t.lebt ? '' : 'tot'}" style="color:${TEAMFARBEN[i % 4]}"><i></i><span style="color:#f1ece2">${maske(t.name)}</span>${t.ich ? '<em>du</em>' : t.bot ? '<em>Bot</em>' : ''}</div>`).join('') : '';
+      `<div class="${t.raus ? 'raus' : t.lebt ? '' : 'tot'}" style="color:${TEAMFARBEN[i % 4]}"><i></i><span style="color:#f1ece2">${maske(t.name)}</span>${t.raus ? '<em>gerettet</em>' : t.ich ? '<em>du</em>' : t.bot ? '<em>Bot</em>' : ''}</div>`).join('') : '';
     q('lage').textContent = a.lage?.() ?? '';
   };
 

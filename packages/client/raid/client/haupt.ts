@@ -335,6 +335,8 @@ const el = (id: string) => document.getElementById(id)!;
 
 /** Teamleiste: Mitspieler (auch Bots im eigenen Team) mit Name und Leben; tot = „†“, gerettet = „raus“. Nur bei Änderung neu schreiben. */
 let teamText = '';
+/** 21.12.: Zustand der Kollegen für die Teamkarte im Esc-Menü (tot/gerettet) */
+const teamZustand = new Map<number, 'tot' | 'raus'>();
 function teamZeigen(zeilen: readonly (readonly number[])[]) {
   const teil: string[] = [];
   for (const z of zeilen) {
@@ -342,6 +344,7 @@ function teamZeigen(zeilen: readonly (readonly number[])[]) {
     const s = sitzung.steckbriefe.get(z[0]);
     if (!s || s.team !== sitzung.team) continue;
     const tot = !!(z[8] & 16), raus = !!(z[8] & 32), l = Math.max(0, Math.min(100, Math.round(z[9])));
+    if (raus) teamZustand.set(z[0], 'raus'); else if (tot) teamZustand.set(z[0], 'tot'); else teamZustand.delete(z[0]);
     const name = s.name.replace(/[<>&"]/g, '') + (s.bot && !/^bot\b/i.test(s.name) ? ' (Bot)' : '');
     const farbe = l > 50 ? '#6fd36f' : l > 25 ? '#e6c84a' : '#e05050';
     const sch = Math.max(0, Math.min(100, Math.round(z[11] ?? 0))); // 20.12.: Schild (12. Feld)
@@ -848,7 +851,7 @@ menueBauen({
   // 21.12.: Teamkarte im Esc-Menü (Robin: keine Teamgrößen-Wahl dort – man sieht die Größe an den Kollegen)
   team: () => {
     const t = [...sitzung.steckbriefe.values()].filter((s) => s.team === sitzung.team).sort((x, y) => (x.id === sitzung.ichId ? -1 : y.id === sitzung.ichId ? 1 : x.id - y.id));
-    return t.map((s) => ({ name: s.name, lebt: lebende.size === 0 || lebende.has(s.id), ich: s.id === sitzung.ichId, bot: s.bot }));
+    return t.map((s) => { const z = teamZustand.get(s.id); return { name: s.name, lebt: z ? false : s.id === sitzung.ichId ? !binRaus : lebende.size === 0 || lebende.has(s.id), raus: z === 'raus' || (s.id === sitzung.ichId && binRaus), ich: s.id === sitzung.ichId, bot: s.bot }; });
   },
   lage: () => (rundebild && lebende.size ? `${lebende.size} übrig${meineAbschuesse ? ` · ${meineAbschuesse} erledigt` : ''}` : ''),
 });
