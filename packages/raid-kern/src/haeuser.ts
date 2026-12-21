@@ -139,8 +139,6 @@ export class Haeuser {
   private ringe: Float32Array[] = [];
   private raster = new Map<number, number[]>();
   private cache = new Map<number, Einrichtung>();
-  /** Ring-Index → Haus */
-  readonly hausVonRing = new Map<number, number>();
 
   constructor(p: Paket) {
     const f = p.felder;
@@ -155,7 +153,6 @@ export class Haeuser {
       const r = this.ring[h], a = rstart[r], b = r + 1 < rstart.length ? rstart[r + 1] : rpos.length / 2;
       const ring = rpos.slice(a * 2, b * 2);
       this.ringe.push(ring);
-      this.hausVonRing.set(r, h);
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
       for (let i = 0; i < ring.length; i += 2) { x0 = Math.min(x0, ring[i]); x1 = Math.max(x1, ring[i]); y0 = Math.min(y0, ring[i + 1]); y1 = Math.max(y1, ring[i + 1]); }
       for (let cx = Math.floor(x0 / 16); cx <= Math.floor(x1 / 16); cx++) for (let cy = Math.floor(y0 / 16); cy <= Math.floor(y1 / 16); cy++) {

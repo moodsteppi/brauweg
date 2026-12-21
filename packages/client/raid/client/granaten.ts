@@ -36,16 +36,25 @@ export class Granaten {
     }
   }
   rakete(id: number, x: number, y: number, z: number, vx: number, vy: number, vz: number) {
+    const o = (this.rakVorlage ??= this.raketeBauen()).clone();
+    this.gruppe.add(o);
+    this.raketen.set(id, { o, x, y, z, vx, vy, vz, t: 0, puff: 0 });
+  }
+  /** 21.12. (Robin: „Raketenwerfer freezt“, `notizen/raketenruckler.cjs`): einmal bauen, dann klonen, und KEIN eigenes Licht je Rakete –
+   *  ändert sich die Zahl der Lichter in der Szene, übersetzt three alle beleuchteten Programme neu (gemessen: Einzelbilder bis 22 s).
+   *  Der Schein kommt vom festen Explosionslicht (raketenlicht → explosionen.schein). */
+  private rakVorlage?: THREE.Group;
+  /** vorderste fliegende Rakete (für den Lichtschein), null = keine */
+  raketenlicht(): THREE.Vector3 | null { for (const r of this.raketen.values()) return r.o.position; return null; }
+  private raketeBauen() {
     const o = new THREE.Group();
     const koerper = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.5, 10).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x4a5530, roughness: 0.7 }));
     const spitze = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.14, 10).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xb3221b, roughness: 0.5 }));
     spitze.position.z = 0.32;
     const flamme = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.5, 10).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffb040, transparent: true, opacity: 0.9, depthWrite: false }));
     flamme.position.z = -0.48;
-    const licht = new THREE.PointLight(0xff9a40, 6, 9);
-    o.add(koerper, spitze, flamme, licht);
-    this.gruppe.add(o);
-    this.raketen.set(id, { o, x, y, z, vx, vy, vz, t: 0, puff: 0 });
+    o.add(koerper, spitze, flamme);
+    return o;
   }
   private puff(x: number, y: number, z: number) {
     const r = this.rauch[this.rauchNr++ % this.rauch.length];

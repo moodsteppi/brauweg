@@ -218,13 +218,13 @@ export function regelwerkOeffnen(a: RegelArgs = {}, reiter = 'ablauf') {
       <div class="rw-gitter">${ding('verband', 'Heilt langsam, Taste H')}${ding('medkit', 'Heilt viel, dauert länger')}${ding('weste', 'Schild über dem Leben')}${ding('granate', 'Taste F, halten zum Zielen')}${ding('molotow', 'Brennt eine Fläche ab')}${ding('bretter', 'Für Barrikade und Ausbau')}</div>
       <p style="margin-top:10px">Munition, Wertsachen und Westen sammelst du beim Drüberlaufen ein, alles andere mit E.</p>`],
     ['lager', 'Versteck & Lager', () => `
-      <p>In einem leeren Haus richtet ihr mit E ein Versteck ein. Drinnen legt ihr Beute ins Lager (bis ${LAGER_MAX} Sachen) – dort ist sie sicher, solange keiner die Barrikade bricht und plündert.</p>
+      <p>In einem leeren Haus wählt ihr mit X euer Versteck – eins für die ganze Runde. Drinnen legt ihr Beute ins Lager (bis ${LAGER_MAX} Sachen) – dort ist sie sicher, solange keiner die Barrikade bricht und plündert.</p>
       <h3>Ausbau</h3>
       <div class="rw-gitter">${AUSBAU.map((x) => `<div class="rw-ding"><span class="b">${zeichen('bau')}</span><span><b>${x.name}</b><small>${x.text}<br>${[x.bretter ? x.bretter + ' Bretter' : '', ...Object.entries(x.teile).map(([k, n]) => `${n} × ${DINGE[k as Art].name}`)].filter(Boolean).join(' · ')}</small></span></div>`).join('')}</div>
       <p style="margin-top:10px">Bauteile müssen im Lager liegen, Bretter trägst du bei dir. Das Lagermenü (Tab) zeigt im Versteck alles auf einen Blick.</p>`],
     ['steuerung', 'Steuerung', () => `
       <table class="rw-tab">
-      ${[['WASD', 'laufen'], ['Shift', 'rennen'], ['Leertaste', 'springen'], ['Maus links', 'schießen / schlagen'], ['Maus rechts', 'zielen'], ['E', 'aufheben, Kiste öffnen, Versteck'], ['1–6 / Mausrad', 'Hotbar'], ['Q', 'Waffe wechseln'], ['R', 'nachladen'], ['H', 'heilen'], ['F', 'Granate'], ['Tab / I', 'Rucksack und Lager'], ['G', 'Lager holen (im Versteck)'], ['M', 'Karte'], ['Esc', 'Menü']]
+      ${[['WASD', 'laufen'], ['Shift', 'rennen'], ['Leertaste', 'springen'], ['Maus links', 'schießen / schlagen'], ['Maus rechts', 'zielen'], ['E', 'aufheben, Kiste öffnen'], ['X', 'Versteck wählen, Barrikade, einlagern'], ['1–6 / Mausrad', 'Hotbar'], ['Q', 'Waffe wechseln'], ['R', 'nachladen'], ['H', 'heilen'], ['F', 'Granate'], ['Tab / I', 'Rucksack und Lager'], ['G', 'Lager holen (im Versteck)'], ['M', 'Karte'], ['Esc', 'Menü']]
         .map(([k, t]) => `<tr><td style="width:150px"><b>${k}</b></td><td>${t}</td></tr>`).join('')}</table>
       <p style="margin-top:10px">Controller geht auch. Am Handy liegen die Knöpfe auf dem Bild.</p>`],
   ];

@@ -33,13 +33,14 @@ const saeulenMat = (farbe: number) => new THREE.ShaderMaterial({
   uniforms: { uFarbe: { value: new THREE.Color(farbe) }, uStaerke: { value: 1 } },
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: `uniform vec3 uFarbe; uniform float uStaerke; varying vec2 vUv;
-    void main(){ float rand = 1.0 - abs(vUv.x - 0.5) * 2.0; gl_FragColor = vec4(uFarbe * pow(rand, 1.5) * (1.0 - vUv.y) * uStaerke, 1.0); }`,
+    void main(){ float rand = max(0.0, 1.0 - abs(vUv.x - 0.5) * 2.0); /* an der Kante sonst knapp negativ: pow = NaN = schwarze Striche am Himmel */ gl_FragColor = vec4(uFarbe * pow(rand, 1.5) * (1.0 - vUv.y) * uStaerke, 1.0); }`,
 });
 
 export class Rundebild {
   readonly runde: Runde;
   readonly gruppe = new THREE.Group();
   private seuche = new Uint8Array(ZELLEN);
+  inDerLuft = false;
   private nebel: THREE.Mesh[] = [];
   private saeulen: { m: THREE.Mesh; mat: THREE.ShaderMaterial; ring: THREE.Mesh }[] = [];
   private koffer = { x: 0, y: 0, traeger: -1, da: false };
@@ -47,6 +48,7 @@ export class Rundebild {
   private offen = 0;
   private sterne: THREE.Points;
   private lampe: THREE.SpotLight;
+  get lampeOhneKarte() { return this.lampe.castShadow && !this.lampe.shadow.map; }
   /** im Auto (12.12.): die Taschenlampe wird zum Scheinwerfer des eigenen Wagens (Lage der Wagenmitte, Kurs) */
   scheinwerfer: { x: number; y: number; z: number; kurs: number } | null = null;
   private karte: HTMLCanvasElement; private kc: CanvasRenderingContext2D;
@@ -54,7 +56,6 @@ export class Rundebild {
   private gross = false;
   private el = (id: string) => document.getElementById(id)!;
   private bannerZeit = 0;
-  zeigeKarte = true;
   /** zusätzliche Häuschen auf der Karte (Verstecke) */
   marken: { x: number; y: number; farbe: string; text: string }[] = [];
   /** 20.12.: Zombie-Ecken der Warte-Lobby (rote Kreise) */
@@ -157,7 +158,7 @@ export class Rundebild {
       case 'abwurf': this.banner('Versorgungsabwurf', 'Eine Truhe schwebt herab – auf der Karte markiert. Die Landung lockt Zombies an.'); return null;
       case 'koffer': this.kofferKlang?.('da'); this.banner('Impfstoff-Koffer', 'Irgendwo nahe der Mitte. Wer ihn trägt, ist für alle sichtbar.'); return null;
       case 'raus': return e[1] === ichId ? null : `${namen(e[1] as number)} ist raus (${e[2]} Punkte)`;
-      case 'ende': this.ende(JSON.parse(e[1] as string), ichId); return null;
+      case 'ende': this.ende(JSON.parse(e[1] as string)); return null;
     }
     return null;
   }
@@ -169,7 +170,7 @@ export class Rundebild {
     this.bannerZeit = 3.5; // vorher 5 s mitten im Bild, stand im Kampf über den Zombies (Kampfschau 11.12.)
   }
 
-  private ende(w: { team: number; punkte: number; gerettet: number; namen: string[] }[], _ichId: number) {
+  private ende(w: { team: number; punkte: number; gerettet: number; namen: string[] }[]) {
     // 21.12.: Wertung neu im Stil der Menüs. Vorher eine lange Tabelle – im Solo (24 Teams) lief sie über den Schirm,
     // Überschrift, eigene Zeile und Knopf waren weg (runde29/ende_countdown.jpg). Jetzt: eigener Platz groß, Liste scrollt, Fuß bleibt stehen.
     const m = (x: string) => x.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -181,26 +182,30 @@ export class Rundebild {
     const gerettet = ich ? ich.gerettet > 0 : false;
     const name = (n: string) => n.endsWith(' †') ? `<span class="weg">${m(n.slice(0, -2))}</span>` : `<span class="raus">${m(n)}</span>`;
     const zeile = (t: (typeof w)[number], i: number) => `<div class="ew-zeile${i === meinIdx ? ' ich' : ''}${platz[i] <= 3 && t.punkte > 0 ? ` p${platz[i]}` : ''}">
-      <b class="platz">${platz[i]}</b><span class="namen">${t.namen.map(name).join(', ')}</span><span class="raus-n">${t.gerettet ? `${t.gerettet} raus` : ''}</span><b class="pkt">${t.punkte}</b></div>`;
+      <b class="platz">${t.punkte > 0 || t.gerettet ? platz[i] : '–'}</b><span class="namen">${t.namen.map(name).join(', ')}</span><span class="raus-n">${t.gerettet ? `${t.gerettet} raus` : ''}</span><b class="pkt">${t.punkte}</b></div>`;
+    // 21.12. (Robin hing am „Runde vorbei“-Bildschirm): Maus frei geben – vorher blieb sie gefangen, Knopf und Liste waren nicht zu bedienen
+    document.body.classList.add('runde-vorbei');
+    if (document.pointerLockElement) document.exitPointerLock();
     const e = this.el('ende');
     e.innerHTML = `<div class="ew-tafel">
       <div class="ew-kopf"><h1>RUNDE <span>VORBEI</span></h1><small>Gezählt wird nur, was lebend rausgebracht wurde.</small></div>
-      ${ich ? `<div class="ew-ich ${gerettet ? 'gut' : 'schlecht'}"><div class="gross">Platz ${platz[meinIdx]}<small>von ${w.length}</small></div>
+      ${ich ? `<div class="ew-ich ${gerettet ? 'gut' : 'schlecht'}">${/* ohne Punkte kein Platz: „Platz 1 von 24“ stand auch da, wenn niemand rauskam */ ich.punkte > 0 || gerettet ? `<div class="gross">Platz ${platz[meinIdx]}<small>von ${w.length}</small></div>` : '<div class="gross">Ohne Platz</div>'}
         <div><b>${gerettet ? 'Rausgekommen' : 'Nicht rausgekommen'}</b><span>${ich.punkte} Punkte gerettet</span></div></div>` : ''}
       <div class="ew-liste">${w.map(zeile).join('')}</div>
       <div class="ew-fuss">${this.online
         // 21.12.: online startet der Server die nächste Runde nach 25 s selbst (raid.ts) – Countdown statt Knopf, der nur in die alte Runde zurückführte
-        ? '<div id="ende-zeit">Nächste Runde in <b>25</b> s · gleiches Team, gleiche Größe</div>'
+        ? '<div id="ende-zeit">Nächste Runde in <b>25</b> s · gleiches Team, gleiche Größe</div><button id="ende-raus">Zur Lobby</button>'
         : '<button id="nochmal">Neue Runde</button>'}</div></div>`;
     e.style.display = 'flex';
     e.querySelector('.ew-zeile.ich')?.scrollIntoView({ block: 'center' });
     if (!this.online) { this.el('nochmal').onclick = () => this.neuLaden(); return; }
+    this.el('ende-raus').onclick = () => this.verlassen(); // 21.12.: vorher gab es online keinen Ausgang aus diesem Bild
     const bis = performance.now() + 25_000;
     const zaehlen = () => {
       const b = document.querySelector('#ende-zeit b'); if (!b) return;
       const rest = Math.ceil((bis - performance.now()) / 1000);
       b.textContent = String(Math.max(0, rest));
-      if (rest <= 0) { (b.parentElement as HTMLElement).innerHTML = 'Nächste Runde startet gleich …'; return; }
+      if (rest <= 0) { (b.parentElement as HTMLElement).innerHTML = 'Nächste Runde startet gleich …'; setTimeout(() => this.neuLaden(), 6000); return; } // Meldung des Servers verpasst → selbst neu laden
       setTimeout(zaehlen, 250);
     };
     zaehlen();
@@ -208,6 +213,7 @@ export class Rundebild {
   /** 21.12.: online? (Countdown statt Knopf) und wie neu geladen wird (mit Ansage, haupt.ts) */
   online = false;
   neuLaden: () => void = () => location.reload();
+  verlassen: () => void = () => location.reload();
   meinName = '';
   meinTeam = -1;
   ichId = -1;
@@ -253,7 +259,7 @@ export class Rundebild {
     L.himmel.turbidity.value = THREE.MathUtils.lerp(6, 1, d);
     // in der Seuche: grüner, dichter Dunst
     const zi = zelleVon(ix, iy);
-    const inSeuche = zi < 0 || this.seuche[zi] === 2;
+    const inSeuche = !this.inDerLuft && (zi < 0 || this.seuche[zi] === 2); // 21.12.: im Flieger/Fall kein grüner Schleier
     const ziel = new THREE.Color(inSeuche ? 0x6f8a46 : 0xcdd6de).lerp(new THREE.Color(0x0a0d14), d * (inSeuche ? 0.6 : 0.92));
     L.fog.color.lerp(ziel, Math.min(1, dt * 2));
     const dichte = (inSeuche ? 0.012 : 0.0009 + d * 0.004);
@@ -262,6 +268,9 @@ export class Rundebild {
     // Taschenlampe nachts (und drinnen bei Dämmerung)
     const an = Math.max(d, drinnen ? d * 1.5 : 0);
     this.lampe.intensity = an > 0.2 ? 60 * Math.min(1, an) : 0;
+    // 21.12.: aus = kein Schattenpass (lief tagsüber jedes Bild mit). Einmal muss die Karte entstehen: ohne sie bindet three 0.185 (Broweg)
+    // eine unpassende Ersatztextur und zeichnet Boden und Häuser gar nicht (#992 war auf staging weiß)
+    this.lampe.shadow.autoUpdate = this.lampe.intensity > 0 || this.lampeOhneKarte;
     const sw = this.scheinwerfer;
     if (sw && d > 0.2) {
       // Scheinwerfer: breiter, weiter, flach auf die Fahrbahn; Quelle an der Front (2 m vor der Mitte, 0,75 m hoch)
@@ -297,7 +306,8 @@ export class Rundebild {
     const p = Math.min(r.phase, PHASEN.length - 1);
     const hh = Math.floor(u), mm = Math.floor((u - hh) * 60);
     const rest = Math.max(0, r.restPhase), rm = Math.floor(rest / 60), rs = Math.floor(rest % 60);
-    this.el('uhr').innerHTML = `<b>${PHASEN[p].name}</b> · ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')} Uhr<span>${p === PHASEN.length - 1 ? 'Ende in' : 'noch'} ${rm}:${String(rs).padStart(2, '0')}</span>`;
+    const uhrText = `<b>${PHASEN[p].name}</b> · ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')} Uhr<span>${p === PHASEN.length - 1 ? 'Ende in' : 'noch'} ${rm}:${String(rs).padStart(2, '0')}</span>`;
+    if (uhrText !== this.uhrText) { this.uhrText = uhrText; this.el('uhr').innerHTML = uhrText; }
     if (this.bannerZeit > 0) { this.bannerZeit -= dt; if (this.bannerZeit <= 0) this.el('banner').style.opacity = '0'; }
     // Fortschritt im Ausgang
     let imAusgang = -1;
@@ -308,7 +318,9 @@ export class Rundebild {
       ab.style.display = 'block';
       ab.innerHTML = `${this.info.ausgaenge[imAusgang].name} – stehen bleiben<div><i style="width:${Math.min(100, (this.ausziehen / AUSZIEHEN) * 100)}%"></i></div>`;
     } else ab.style.display = 'none';
-    if (this.zeigeKarte) this.karteMalen(ix, iy, gier, meinTeam);
+    // 21.12.: Karte 12-mal je Sekunde statt jedes Bild (Leinwand, 40 Truhen, Autos …), im Flieger ebenso
+    this.karteUhr -= dt;
+    if (this.karteUhr <= 0) { this.karteUhr = 0.08; this.karteMalen(ix, iy, gier, meinTeam); }
   }
   private ausziehen = 0;
 
@@ -316,7 +328,11 @@ export class Rundebild {
   bewacht: { x: number; y: number }[] = [];
   /** 19.12. Nacht: Versorgungsabwürfe – fallend (Fallschirm) oder gelandet und noch zu */
   abwuerfe: { x: number; y: number; faellt: boolean }[] = [];
+  private karteUhr = 0;
+  private uhrText = '';
   private abwurfPuls = 0;
+  /** 21.12.: Fluglinie und Flieger (nur bis zum Ende des Überflugs, auch schon in der Lobby zum Planen) */
+  flug: { von: { x: number; y: number }; bis: { x: number; y: number }; jetzt: { x: number; y: number; gier: number } | null } | null = null;
   /** 19.12. Abend: false, sobald der Riese gefallen ist (haupt: Ereignis riesefaellt) */
   rieseLebt = true;
   private karteMalen(ix: number, iy: number, gier: number, team: { x: number; y: number }[]) {
@@ -382,7 +398,7 @@ export class Rundebild {
       c.fillStyle = '#2a1a00'; c.fillRect(x - 0.9 * s, y - 1.2 * s, 1.8 * s, 2.2 * s);
     }
     // 19.12. Nacht: Versorgungsabwurf – roter Ring pulst, darin Fallschirm (fallend) bzw. Truhe (gelandet); immer, auch fern
-    this.abwurfPuls += 0.05;
+    this.abwurfPuls += 0.24;
     for (const a of this.abwuerfe) {
       const s = this.gross ? 1.5 : 1, x = X(a.x), y = Y(a.y), p = 0.5 + 0.5 * Math.sin(this.abwurfPuls * 3);
       c.strokeStyle = `rgba(255,70,50,${0.45 + 0.5 * p})`; c.lineWidth = 2; c.beginPath(); c.arc(x, y, (7 + p * 3) * s, 0, 7); c.stroke();
@@ -407,6 +423,17 @@ export class Rundebild {
       if (this.gross) { c.fillStyle = '#ff8a7a'; c.fillText('Bahnhofsriese', x, y - 9 * s); }
     }
     if (this.koffer.da) { c.fillStyle = '#ffd040'; c.fillRect(X(this.koffer.x) - 3, Y(this.koffer.y) - 3, 6, 6); }
+    if (this.flug) {
+      const f = this.flug, s = this.gross ? 1.7 : 1;
+      c.save(); c.setLineDash([6 * s, 5 * s]); c.strokeStyle = '#fff'; c.lineWidth = 2 * s; c.shadowColor = '#000'; c.shadowBlur = 3;
+      c.beginPath(); c.moveTo(X(f.von.x), Y(f.von.y)); c.lineTo(X(f.bis.x), Y(f.bis.y)); c.stroke(); c.restore();
+      if (f.jetzt) {
+        c.save(); c.translate(X(f.jetzt.x), Y(f.jetzt.y)); c.rotate(f.jetzt.gier); c.scale(s, s);
+        c.fillStyle = '#ffd040'; c.strokeStyle = '#000'; c.lineWidth = 1;
+        c.beginPath(); c.moveTo(0, -8); c.lineTo(2, -2); c.lineTo(9, 1); c.lineTo(9, 3.5); c.lineTo(2, 2); c.lineTo(1.5, 6); c.lineTo(4, 8); c.lineTo(-4, 8); c.lineTo(-1.5, 6); c.lineTo(-2, 2); c.lineTo(-9, 3.5); c.lineTo(-9, 1); c.lineTo(-2, -2); c.closePath(); c.fill(); c.stroke();
+        c.restore();
+      }
+    }
     c.fillStyle = '#6cb8ff';
     for (const t of team) { c.beginPath(); c.arc(X(t.x), Y(t.y), 3, 0, 7); c.fill(); }
     // ich als Pfeil
