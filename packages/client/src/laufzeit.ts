@@ -31,6 +31,8 @@ declare global {
       push?: boolean;
       /** Kann diese Huelle „Mit Apple anmelden" nativ? (anmeldung/apple-nativ.ts) */
       apple?: boolean;
+      /** Kann diese Huelle „Mit Google anmelden" im Systemfenster? (anmeldung/google-nativ.ts) */
+      google?: boolean;
       /**
        * Das letzte Push-Token — fuer den, der erst nach dem Ereignis
        * `brauweg:push-token` hinsieht (apps/android, Huelle.pushTokenSkript).

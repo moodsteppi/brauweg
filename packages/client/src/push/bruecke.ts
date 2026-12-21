@@ -54,6 +54,8 @@ declare global {
       pushErlauben?: () => void;
       /** Nur iOS: Systemdialog „Mit Apple anmelden" (anmeldung/apple-nativ.ts). */
       appleAnmelden?: (nonce: string) => void;
+      /** Nur iOS: Systemfenster „Mit Google anmelden" (anmeldung/google-nativ.ts). */
+      googleAnmelden?: (clientId: string, nonce: string) => void;
     };
     webkit?: {
       messageHandlers?: Record<string, { postMessage(nachricht: unknown): void } | undefined>;

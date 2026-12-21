@@ -18674,6 +18674,33 @@ span.hub-angebot-art.poker-jeton-stapel {
 .anbieter-apple:disabled { opacity: 0.6; cursor: default; }
 .anbieter-apple:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .anbieter-apple-logo { width: 16px; height: 16px; flex: none; margin-top: -2px; }
+/* „Mit Google anmelden" in der iOS-App: Dort zeichnet nicht Googles
+   Bibliothek den Knopf (sie laeuft im WKWebView nicht), also nach Googles
+   Markenvorgaben selbst — helle Variante: weiss, Rand #747775, Schrift
+   #1F1F1F, buntes G links. Gleich hoch und breit wie der Apple-Knopf. */
+.anbieter-google-nativ {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  max-width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  margin: 0;
+  border: 1px solid #747775;
+  border-radius: 4px;
+  background: #fff;
+  color: #1f1f1f;
+  font: 500 14px/1 Roboto, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+  letter-spacing: 0.25px;
+  text-transform: none;
+  cursor: pointer;
+  border-image: none;
+  box-shadow: none;
+}
+.anbieter-google-nativ:disabled { opacity: 0.6; cursor: default; }
+.anbieter-google-nativ:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.anbieter-google-nativ-logo { width: 18px; height: 18px; flex: none; }
 
 /* Einstellungen: Abschnitt "Anmeldung" (anmeldung/Anmeldearten.tsx) */
 .anbieter-arten { margin-top: 1rem; }

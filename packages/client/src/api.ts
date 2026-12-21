@@ -1095,7 +1095,8 @@ export const api = {
     }),
 
   /** Ob "Mit Google anmelden" auf dieser Ausgabe eingerichtet ist. */
-  googleConfig: () => request<{ clientId: string | null }>('/auth/google/config'),
+  googleConfig: () =>
+    request<{ clientId: string | null; iosClientId?: string | null }>('/auth/google/config'),
   /** Ob "Mit Apple anmelden" eingerichtet ist — samt der bei Apple eingetragenen Return-URL. */
   appleConfig: () =>
     request<{ clientId: string | null; redirectUri: string | null }>('/auth/apple/config'),

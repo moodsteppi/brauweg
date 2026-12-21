@@ -181,6 +181,16 @@
   opacity: 0.6;
   cursor: default;
 }
+/* In der App ist die Google-Kachel ein eigener Knopf (kein GIS darueber). */
+button.anbieter-kachel-google {
+  cursor: pointer;
+  padding: 0;
+  font: inherit;
+}
+button.anbieter-kachel-google:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
 .anbieter-kachel-google[aria-disabled='true'] {
   opacity: 0.6;
   pointer-events: none;

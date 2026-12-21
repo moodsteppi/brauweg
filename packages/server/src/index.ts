@@ -224,6 +224,7 @@ async function main(): Promise<void> {
     herkunftSchluessel: config.herkunftSchluessel,
     teamSchluessel: config.teamSchluessel,
     googleClientId: config.googleClientId,
+    googleIosClientId: config.googleIosClientId,
     appInhalt,
     umfang,
     appVerknuepfung: appVerknuepfungAusUmgebung(),
