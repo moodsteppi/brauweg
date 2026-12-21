@@ -33,7 +33,7 @@ const saeulenMat = (farbe: number) => new THREE.ShaderMaterial({
   uniforms: { uFarbe: { value: new THREE.Color(farbe) }, uStaerke: { value: 1 } },
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: `uniform vec3 uFarbe; uniform float uStaerke; varying vec2 vUv;
-    void main(){ float rand = max(0.0, 1.0 - abs(vUv.x - 0.5) * 2.0); // an der Kante sonst knapp negativ: pow = NaN = schwarze Striche am Himmel gl_FragColor = vec4(uFarbe * pow(rand, 1.5) * (1.0 - vUv.y) * uStaerke, 1.0); }`,
+    void main(){ float rand = max(0.0, 1.0 - abs(vUv.x - 0.5) * 2.0); /* an der Kante sonst knapp negativ: pow = NaN = schwarze Striche am Himmel */ gl_FragColor = vec4(uFarbe * pow(rand, 1.5) * (1.0 - vUv.y) * uStaerke, 1.0); }`,
 });
 
 export class Rundebild {
@@ -48,6 +48,7 @@ export class Rundebild {
   private offen = 0;
   private sterne: THREE.Points;
   private lampe: THREE.SpotLight;
+  get lampeOhneKarte() { return this.lampe.castShadow && !this.lampe.shadow.map; }
   /** im Auto (12.12.): die Taschenlampe wird zum Scheinwerfer des eigenen Wagens (Lage der Wagenmitte, Kurs) */
   scheinwerfer: { x: number; y: number; z: number; kurs: number } | null = null;
   private karte: HTMLCanvasElement; private kc: CanvasRenderingContext2D;
@@ -267,7 +268,9 @@ export class Rundebild {
     // Taschenlampe nachts (und drinnen bei Dämmerung)
     const an = Math.max(d, drinnen ? d * 1.5 : 0);
     this.lampe.intensity = an > 0.2 ? 60 * Math.min(1, an) : 0;
-    this.lampe.shadow.autoUpdate = this.lampe.intensity > 0; // 21.12.: aus = kein Schattenpass (lief tagsüber jedes Bild mit)
+    // 21.12.: aus = kein Schattenpass (lief tagsüber jedes Bild mit). Einmal muss die Karte entstehen: ohne sie bindet three 0.185 (Broweg)
+    // eine unpassende Ersatztextur und zeichnet Boden und Häuser gar nicht (#992 war auf staging weiß)
+    this.lampe.shadow.autoUpdate = this.lampe.intensity > 0 || this.lampeOhneKarte;
     const sw = this.scheinwerfer;
     if (sw && d > 0.2) {
       // Scheinwerfer: breiter, weiter, flach auf die Fahrbahn; Quelle an der Front (2 m vor der Mitte, 0,75 m hoch)

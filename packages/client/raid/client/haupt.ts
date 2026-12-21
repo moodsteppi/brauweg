@@ -291,7 +291,23 @@ function hinweisNeuLaden(text: string) {
 if (sitzung instanceof OnlineSitzung) sitzung.aufNeu = () => neueRundeLaden('Neue Runde startet …');
 ladeSchritt(0.35, sitzung.online ? 'Verbinde mit dem Server …' : 'Runde wird vorbereitet …');
 try { await sitzung.bereit; } catch (e) { hinweisNeuLaden((e as Error).message); await new Promise(() => {}); }
-if (sitzung instanceof OnlineSitzung) sitzung.aufAbbruch = () => hinweisNeuLaden('Verbindung verloren');
+if (sitzung instanceof OnlineSitzung) sitzung.aufAbbruch = (ersetzt) => {
+  // in einem anderen Fenster weitergespielt (Tab verdoppelt): nicht zurückholen, sonst werfen sich beide abwechselnd raus
+  if (ersetzt) { hinweisNeuLaden('In einem anderen Fenster geöffnet'); return; }
+  hinweisNeuLaden('Verbindung verloren');
+  // 21.12.: von selbst zurück, sobald der Server wieder antwortet; höchstens 3× in 2 Minuten, danach nur noch per Knopf
+  let zuletzt: number[] = [];
+  try { zuletzt = (JSON.parse(sessionStorage.getItem('raid.neuverbunden') ?? '[]') as number[]).filter((t) => Date.now() - t < 120000); } catch { /* ohne Speicher: nur Knopf */ return; }
+  if (zuletzt.length >= 3) return;
+  const versuch = async () => {
+    try {
+      const da = await fetch(location.href, { method: 'HEAD', cache: 'no-store' });
+      if (da.ok) { sessionStorage.setItem('raid.neuverbunden', JSON.stringify([...zuletzt, Date.now()])); location.reload(); return; }
+    } catch { /* noch weg */ }
+    setTimeout(versuch, 3000);
+  };
+  setTimeout(versuch, 1500);
+};
 ladeSchritt(0.45, 'Häuser in der Nähe werden geladen …');
 const ich = neuerKoerper(-127, 498, weltHoehe(-127, 498));
 if (sitzung instanceof OfflineSitzung) Object.assign(ich, sitzung.raum.teilnehmer.get(sitzung.ichId)!.k);
@@ -1636,7 +1652,9 @@ function bild(dt: number) {
   // 20.12. (Robin: „FPS anfangs 10“; Lobby: 328 Draw Calls mit Schatten, 161 ohne): Handy auch tagsüber nur jedes zweite Bild, nachts
   // jedes dritte; PC jedes zweite, solange die dynamische Auflösung schon heruntergeregelt hat. Schatten hinken so höchstens ein Bild.
   const schattenAlle = SCHATTEN_VOLL ? 1 : HANDY ? (stadt.nacht.value > 0.75 ? 3 : 2) : pixelDyn.wert < stufe.pixel - 0.01 ? 2 : 1;
-  if (schattenAlle > 1) { renderer.shadowMap.autoUpdate = false; if ((schattenTakt = (schattenTakt + 1) % schattenAlle) === 0) renderer.shadowMap.needsUpdate = true; }
+  // 21.12.: nie ein Bild ohne Schattenkarte zeichnen (erstes Bild, nach dem Verkleinern oben): three 0.185 lässt dann Boden und Häuser weg
+  const karteFehlt = !sonne.shadow.map || !!rundebild?.lampeOhneKarte;
+  if (schattenAlle > 1) { renderer.shadowMap.autoUpdate = false; if ((schattenTakt = (schattenTakt + 1) % schattenAlle) === 0 || karteFehlt) renderer.shadowMap.needsUpdate = true; }
   else renderer.shadowMap.autoUpdate = true;
   stimmung.nacht = stadt.nacht.value; stimmung.nebel = 0.65; stimmung.aktualisieren(dt, kamera);
   explosionen.helligkeit = 1 - 0.78 * stadt.nacht.value;
