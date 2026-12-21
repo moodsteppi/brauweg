@@ -30,7 +30,8 @@ export function googleSchluessel(): Schluesselquelle {
 export async function pruefeGoogleToken(
   credential: string,
   optionen: {
-    clientId: string;
+    /** Web-ID und, falls eingerichtet, die iOS-ID der App — jede ist eine gueltige Zielgruppe. */
+    clientId: string | readonly string[];
     nonces: NonceSpeicher;
     quelle?: Schluesselquelle;
     jetzt?: () => number;

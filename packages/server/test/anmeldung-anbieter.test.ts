@@ -62,6 +62,8 @@ const APPLE_ID = 'de.brauweg-spielen.web';
 /** Bundle-ID der iOS-App: `aud` der nativen Apple-Anmeldung. */
 const APP_ID = 'de.brauweg-spielen';
 const GOOGLE_ID = '1234-test.apps.googleusercontent.com';
+/** iOS-Client-ID: `aud` der Google-Anmeldung aus dem Systemfenster der App. */
+const GOOGLE_IOS_ID = '1234-ios.apps.googleusercontent.com';
 
 // ---------------------------------------------------------------------------
 // Schluessel und Tokens zum Selbermachen
@@ -706,7 +708,9 @@ test('ein Gast sichert nur mit Geburtsdatum, und nicht unter 18', async (t) => {
 // 3. HTTP
 // ---------------------------------------------------------------------------
 
-async function app(an: { google?: boolean; apple?: boolean; appApple?: boolean; nachweis?: string } = {}) {
+async function app(
+  an: { google?: boolean; googleIos?: boolean; apple?: boolean; appApple?: boolean; nachweis?: string } = {},
+) {
   const ctx = await createTestContext();
   await seedInvite(ctx.db);
   const runtime = new PartyRuntime(ctx.db, { botDelayMs: 0 });
@@ -717,6 +721,7 @@ async function app(an: { google?: boolean; apple?: boolean; appApple?: boolean; 
     cookieSecure: false,
     sessionTtlDays: 30,
     googleClientId: an.google ? GOOGLE_ID : null,
+    googleIosClientId: an.googleIos ? GOOGLE_IOS_ID : null,
     appleClientId: an.apple ? APPLE_ID : null,
     appleAppId: an.appApple ? APP_ID : null,
     appleRedirectUri: an.apple ? 'https://www.brauweg-spielen.de/api/auth/apple/rueckweg' : null,
@@ -744,7 +749,7 @@ test('ohne Client-ID gibt es keinen Knopf und keine Anmeldung', async (t) => {
   t.after(() => a.close());
 
   const google = await a.server.inject({ url: '/api/auth/google/config' });
-  assert.deepEqual(google.json(), { clientId: null });
+  assert.deepEqual(google.json(), { clientId: null, iosClientId: null });
   const apple = await a.server.inject({ url: '/api/auth/apple/config' });
   assert.deepEqual(apple.json(), { clientId: null, redirectUri: null });
 
@@ -780,6 +785,63 @@ test('nur die Bundle-ID: Anmeldung aus der App geht, im Web gibt es keinen Knopf
     method: 'POST',
     url: '/api/auth/apple',
     payload: { idToken: jwt(appleRumpf(await a.nonce())) },
+  });
+  assert.equal(webToken.statusCode, 401);
+  assert.equal(webToken.json().code, 'credentialsInvalid');
+});
+
+test('Google aus der iOS-App: die iOS-ID ist eine eigene Zielgruppe, fremde bleiben draussen', async (t) => {
+  const a = await app({ google: true, googleIos: true });
+  t.after(() => a.close());
+
+  assert.deepEqual((await a.server.inject({ url: '/api/auth/google/config' })).json(), {
+    clientId: GOOGLE_ID,
+    iosClientId: GOOGLE_IOS_ID,
+  });
+  const ausDerApp = await a.server.inject({
+    method: 'POST',
+    url: '/api/auth/google',
+    payload: { credential: jwt(googleRumpf(await a.nonce(), { aud: GOOGLE_IOS_ID })) },
+  });
+  assert.equal(ausDerApp.statusCode, 200, ausDerApp.body);
+  assert.equal(ausDerApp.json().geburtstagNoetig, true);
+
+  // Der Web-Knopf geht weiter wie bisher.
+  const ausDemWeb = await a.server.inject({
+    method: 'POST',
+    url: '/api/auth/google',
+    payload: { credential: jwt(googleRumpf(await a.nonce(), { sub: 'web-2' })) },
+  });
+  assert.equal(ausDemWeb.statusCode, 200, ausDemWeb.body);
+
+  const fremd = await a.server.inject({
+    method: 'POST',
+    url: '/api/auth/google',
+    payload: { credential: jwt(googleRumpf(await a.nonce(), { aud: 'fremde-app.apps.googleusercontent.com' })) },
+  });
+  assert.equal(fremd.statusCode, 401);
+  assert.equal(fremd.json().code, 'credentialsInvalid');
+});
+
+test('nur die iOS-ID: Google aus der App geht, im Web gibt es keinen Knopf', async (t) => {
+  const a = await app({ googleIos: true });
+  t.after(() => a.close());
+
+  assert.deepEqual((await a.server.inject({ url: '/api/auth/google/config' })).json(), {
+    clientId: null,
+    iosClientId: GOOGLE_IOS_ID,
+  });
+  const ausDerApp = await a.server.inject({
+    method: 'POST',
+    url: '/api/auth/google',
+    payload: { credential: jwt(googleRumpf(await a.nonce(), { aud: GOOGLE_IOS_ID })) },
+  });
+  assert.equal(ausDerApp.statusCode, 200, ausDerApp.body);
+
+  const webToken = await a.server.inject({
+    method: 'POST',
+    url: '/api/auth/google',
+    payload: { credential: jwt(googleRumpf(await a.nonce())) },
   });
   assert.equal(webToken.statusCode, 401);
   assert.equal(webToken.json().code, 'credentialsInvalid');
@@ -849,7 +911,10 @@ test('mit Client-ID: Konfiguration, Anmeldung per Cookie, Wiederholung abgewiese
     clientId: APPLE_ID,
     redirectUri: 'https://www.brauweg-spielen.de/api/auth/apple/rueckweg',
   });
-  assert.deepEqual((await a.server.inject({ url: '/api/auth/google/config' })).json(), { clientId: GOOGLE_ID });
+  assert.deepEqual((await a.server.inject({ url: '/api/auth/google/config' })).json(), {
+    clientId: GOOGLE_ID,
+    iosClientId: null,
+  });
 
   const token = jwt(appleRumpf(await a.nonce()));
   const erste = await a.server.inject({

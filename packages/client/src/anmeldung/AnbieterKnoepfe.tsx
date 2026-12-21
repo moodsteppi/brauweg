@@ -5,6 +5,7 @@ import { aktiveSprache, t } from '../i18n';
 import { inApp, pcClient } from '../laufzeit';
 import { ladeAnbieterConfig, ladeApple, ladeGoogle, type Anbieter, type AnbieterConfig } from './anbieter';
 import { appleNativAnmelden, kannAppleNativ } from './apple-nativ';
+import { googleNativAnmelden, kannGoogleNativ } from './google-nativ';
 import { meldeSchritt } from '../statistik-ereignis';
 
 /**
@@ -18,12 +19,14 @@ import { meldeSchritt } from '../statistik-ereignis';
  * nennt. Scheitert das Nachladen (kein Netz zum Anbieter, Werbeblocker), bleibt
  * er weg bzw. gesperrt — die Passwort-Anmeldung daneben steht unveraendert.
  *
- * **In der iOS-Huelle gibt es nur Apple, und das nativ.** Google lehnt
+ * **In der iOS-Huelle oeffnet die Huelle beide Dialoge selbst.** Google lehnt
  * eingebettete WebViews ab ("disallowed_useragent"), und Apples Web-Popup
- * kommt dort nicht zuverlaessig zum oeffnenden Fenster zurueck. Den
- * Apple-Dialog oeffnet deshalb die Huelle (apple-nativ.ts); der Knopf und
- * alles danach (Geburtstag, Fehler) bleiben hier. Kommt Google einmal nativ
- * dazu, ist Apple schon da — App-Store-Regel 4.8.
+ * kommt dort nicht zuverlaessig zum oeffnenden Fenster zurueck. Apple kommt
+ * deshalb aus dem Systemdialog (apple-nativ.ts), Google seit dem 21.12.2026
+ * aus einem Systemfenster (google-nativ.ts) — der Knopf und alles danach
+ * (Geburtstag, Fehler) bleiben hier. Google gibt es in der App nur, wenn die
+ * Huelle das Fenster meldet UND der Server eine iOS-Client-ID nennt; Apple
+ * steht dann immer daneben — App-Store-Regel 4.8.
  *
  * **Markenrichtlinien:** Googles Knopf zeichnet Googles Bibliothek selbst —
  * ein nachgebauter muesste Logo, Abstaende und Schrift genau treffen und den
@@ -125,7 +128,10 @@ function AnbieterKnoepfeWeb({
 
   /** In der App: der Systemdialog statt des Web-SDK (nur Huellen, die ihn melden). */
   const appleNativ = inApp && kannAppleNativ();
-  const zeigeGoogle = Boolean(config?.google) && (!nur || nur.includes('google'));
+  /** In der App: Google im Systemfenster der Huelle, mit der iOS-Client-ID des Servers. */
+  const [googleIosId, setGoogleIosId] = useState<string | null>(null);
+  const googleNativ = inApp && kannGoogleNativ() && googleIosId !== null;
+  const zeigeGoogle = (inApp ? googleNativ : Boolean(config?.google)) && (!nur || nur.includes('google'));
   const zeigeApple = (appleNativ || Boolean(config?.apple)) && (!nur || nur.includes('apple'));
 
   useEffect(() => {
@@ -139,7 +145,62 @@ function AnbieterKnoepfeWeb({
     };
   }, []);
 
+  // App: nur die iOS-Client-ID fuer Google. Die Web-Konfiguration bleibt
+  // ungefragt — GIS und Apples Web-SDK gehen im WKWebView ohnehin nicht.
+  // Faellt die Frage aus, bleibt der Google-Knopf weg; Apple steht trotzdem.
+  useEffect(() => {
+    if (!inApp || !kannGoogleNativ()) return;
+    let lebt = true;
+    void api
+      .googleConfig()
+      .then((g) => {
+        if (lebt) setGoogleIosId(g.iosClientId || null);
+      })
+      .catch(() => {});
+    return () => {
+      lebt = false;
+    };
+  }, []);
+
   // --- Google ---------------------------------------------------------------
+  /**
+   * Das gepruefte Token weiterreichen — im Web (GIS) wie in der App
+   * (Systemfenster) derselbe Weg. Als Ref, weil der GIS-Rueckruf beim
+   * Einrichten festgehalten wird und sonst einen alten Stand saehe.
+   */
+  const mitGoogleToken = useRef<(credential: string) => Promise<void>>(async () => {});
+  mitGoogleToken.current = async (credential: string): Promise<void> => {
+    if (zweck === 'anmelden') {
+      const antwort = await api.googleLogin(credential);
+      if ('schein' in antwort) {
+        setNachfrage({ anbieter: 'google', schein: antwort.schein, namensvorschlag: antwort.namensvorschlag ?? '' });
+        return;
+      }
+      rueckruf.current.onErfolg({ anbieter: 'google', neu: antwort.neu });
+    } else {
+      const antwort = await api.verknuepfeGoogle(credential, rueckruf.current.geburtstag);
+      rueckruf.current.onErfolg({ anbieter: 'google', gesichert: antwort.gesichert });
+    }
+  };
+
+  /** App: Nonce holen, Systemfenster, Token weiter — wie mitAppleNativ. */
+  const mitGoogleNativ = (): void => {
+    if (laeuft || !googleIosId) return;
+    setLaeuft(true);
+    void (async () => {
+      try {
+        const { nonce } = await api.anbieterNonce();
+        const idToken = await googleNativAnmelden(googleIosId, nonce);
+        if (!idToken) return;
+        await mitGoogleToken.current(idToken);
+      } catch (fehler) {
+        rueckruf.current.onFehler(fehler);
+      } finally {
+        setLaeuft(false);
+      }
+    })();
+  };
+
   useEffect(() => {
     const clientId = config?.google?.clientId;
     if (!clientId || !zeigeGoogle) return;
@@ -164,20 +225,7 @@ function AnbieterKnoepfeWeb({
             void (async () => {
               setLaeuft(true);
               try {
-                if (zweck === 'anmelden') {
-                  const antwort = await api.googleLogin(credential);
-                  if ('schein' in antwort) {
-                    setNachfrage({ anbieter: 'google', schein: antwort.schein, namensvorschlag: antwort.namensvorschlag ?? '' });
-                    return;
-                  }
-                  rueckruf.current.onErfolg({ anbieter: 'google', neu: antwort.neu });
-                } else {
-                  const antwort = await api.verknuepfeGoogle(
-                    credential,
-                    rueckruf.current.geburtstag,
-                  );
-                  rueckruf.current.onErfolg({ anbieter: 'google', gesichert: antwort.gesichert });
-                }
+                await mitGoogleToken.current(credential);
               } catch (fehler) {
                 rueckruf.current.onFehler(fehler);
               } finally {
@@ -336,7 +384,23 @@ function AnbieterKnoepfeWeb({
           ist in dieses div gezeichnet und kaeme sonst nicht wieder. */}
       {form === 'kacheln' ? (
         <div className="anbieter-kacheln" hidden={nachfrage !== null}>
-          {zeigeGoogle && (
+          {zeigeGoogle && googleNativ && (
+            <button
+              type="button"
+              className="anbieter-kachel anbieter-kachel-google"
+              onClick={mitGoogleNativ}
+              disabled={laeuft || gesperrt}
+              data-anbieter="google"
+              aria-label={t(zweck === 'anmelden' ? 'anmeldung.anbieter.google' : 'anmeldung.anbieter.googleWeiter')}
+            >
+              <svg className="anbieter-kachel-zeichen" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                {GOOGLE_G.map(([d, farbe]) => (
+                  <path key={farbe} d={d} fill={farbe} />
+                ))}
+              </svg>
+            </button>
+          )}
+          {zeigeGoogle && !googleNativ && (
             <div className="anbieter-kachel anbieter-kachel-google" aria-disabled={laeuft || gesperrt}>
               <svg className="anbieter-kachel-zeichen" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                 {GOOGLE_G.map(([d, farbe]) => (
@@ -381,7 +445,24 @@ function AnbieterKnoepfeWeb({
           <span>{t(zweck === 'anmelden' ? 'anmeldung.anbieter.apple' : 'anmeldung.anbieter.appleWeiter')}</span>
         </button>
       )}
-      {zeigeGoogle && (
+      {zeigeGoogle && googleNativ && (
+        <button
+          type="button"
+          className="anbieter-google-nativ"
+          style={{ width: BREITE }}
+          onClick={mitGoogleNativ}
+          disabled={laeuft || gesperrt}
+          data-anbieter="google"
+        >
+          <svg className="anbieter-google-nativ-logo" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            {GOOGLE_G.map(([d, farbe]) => (
+              <path key={farbe} d={d} fill={farbe} />
+            ))}
+          </svg>
+          <span>{t(zweck === 'anmelden' ? 'anmeldung.anbieter.google' : 'anmeldung.anbieter.googleWeiter')}</span>
+        </button>
+      )}
+      {zeigeGoogle && !googleNativ && (
         <div
           className="anbieter-google"
           ref={googleZiel}

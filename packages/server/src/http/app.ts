@@ -431,6 +431,8 @@ export interface AppDeps {
    * sie, gibt es den Knopf nicht — der Rest der Anmeldung laeuft unveraendert.
    */
   readonly googleClientId?: string | null;
+  /** iOS-Client-ID (GOOGLE_IOS_CLIENT_ID) — `aud` der Google-Anmeldung aus der App. */
+  readonly googleIosClientId?: string | null;
   /**
    * "Mit Apple anmelden": Services ID (APPLE_CLIENT_ID) und die bei Apple
    * eingetragene Return-URL. Fehlt eins davon, gibt es den Knopf nicht.
@@ -1092,6 +1094,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     db: deps.db,
     auth: deps.auth,
     googleClientId: deps.googleClientId ?? null,
+    googleIosClientId: deps.googleIosClientId ?? null,
     appleClientId: deps.appleClientId ?? null,
     appleAppId: deps.appleAppId ?? null,
     appleRedirectUri: deps.appleRedirectUri ?? null,

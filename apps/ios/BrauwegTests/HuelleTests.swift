@@ -89,7 +89,9 @@ final class HuelleTests: XCTestCase {
         XCTAssertTrue(Huelle.vorspann(apiBasis: "https://x.de", push: true).contains("push: true"))
         // Dieselben Namen wie unter Android (Bruecke.kt).
         XCTAssertTrue(js.contains("apple: true"))
-        for name in ["teilen:", "wachHalten:", "pushErlauben:", "appleAnmelden:", "messageHandlers.\(Bruecke.name)"] {
+        XCTAssertTrue(js.contains("google: true"))
+        for name in ["teilen:", "wachHalten:", "pushErlauben:", "appleAnmelden:", "googleAnmelden:",
+                     "messageHandlers.\(Bruecke.name)"] {
             XCTAssertTrue(js.contains(name), name)
         }
     }
@@ -127,6 +129,16 @@ final class HuelleTests: XCTestCase {
         XCTAssertTrue(Huelle.appleSkript(.token(idToken: "t", vorname: nil)).contains("vorname: null"))
         XCTAssertTrue(Huelle.appleSkript(.abgebrochen).contains("{ fehler: 'abgebrochen' }"))
         XCTAssertTrue(Huelle.appleSkript(.fehlgeschlagen).contains("{ fehler: 'fehlgeschlagen' }"))
+    }
+
+    /// Antwort auf `googleAnmelden`: Token maskiert, Abbruch und Fehler als
+    /// feste Worte (packages/client/src/anmeldung/google-nativ.ts).
+    func testGoogleSkriptMeldetTokenOderFehler() {
+        let mitToken = Huelle.googleSkript(.token(idToken: "g.h\"i"))
+        XCTAssertTrue(mitToken.contains("new CustomEvent('brauweg:google-anmeldung'"), mitToken)
+        XCTAssertTrue(mitToken.contains("{ idToken: \"g.h\\\"i\" }"), mitToken)
+        XCTAssertTrue(Huelle.googleSkript(.abgebrochen).contains("{ fehler: 'abgebrochen' }"))
+        XCTAssertTrue(Huelle.googleSkript(.fehlgeschlagen).contains("{ fehler: 'fehlgeschlagen' }"))
     }
 
     func testJsTextSchuetztZeilenumbrueche() {
