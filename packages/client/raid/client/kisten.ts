@@ -8,14 +8,13 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import type { Grundrisse } from '../../../raid-kern/src/kollision.ts';
-import { ARTEN, kisteAbwurf, kisteDrehung, kisteFestSetzen, kisteHoehe, kisteMass, kisteSorte, type DingZeile } from '../../../raid-kern/src/kampf.ts';
+import { ARTEN, kisteAbwurf, kisteDrehung, kisteHoehe, kisteKlein, kisteSorte, type DingZeile } from '../../../raid-kern/src/kampf.ts';
 
 const NR_ZU = ARTEN.indexOf('kiste'), NR_OFFEN = ARTEN.indexOf('kiste_offen');
 export const istKiste = (artNr: number) => artNr === NR_ZU || artNr === NR_OFFEN;
 
-// Maße der großen Kiste (im Spiel mal kisteMass): Länge x, Tiefe z, Kastenhöhe y
-const L = 0.95, T = 0.6, DECKEL = 0.07;
+// Maße der großen Kiste (klein = × 0,6): Länge x, Tiefe z, Kastenhöhe y
+const L = 0.95, T = 0.6, H = kisteHoehe(0), DECKEL = 0.07;
 /** Kastenhöhe je Sorte (groß): Munitionskiste flacher (19.12. Abend) */
 const HS = [0, 1, 2, 3].map((s) => kisteHoehe(s << 1));
 /** 19.12. Abend: eigenes Truhenmodell (Tripo, `modelle/truhe.glb`). Drehung um y, damit das Schloss nach +z (vorn) zeigt,
@@ -102,8 +101,7 @@ function faerben(g: THREE.BufferGeometry, farbe: THREE.Color, metall: boolean, s
     f.set([farbe.r * streu, farbe.g * streu, farbe.b * streu], i * 3);
     const ax = Math.abs(nor.getX(i)), ay = Math.abs(nor.getY(i));
     const px = pos.getX(i), py = pos.getY(i), pz = pos.getZ(i);
-    if (ay > 0.5) uv.set([pz * S, px * S], i * 2); // Deckelfugen längs der Leisten (sonst Gittermuster)
-    else if (ax > 0.5) uv.set([pz * S, py * S + 0.37], i * 2); else uv.set([px * S, py * S], i * 2);
+    if (ay > 0.5) uv.set([pz * S, px * S], i * 2); // Deckelfugen längs der Leisten (sonst Gittermuster) else if (ax > 0.5) uv.set([pz * S, py * S + 0.37], i * 2); else uv.set([px * S, py * S], i * 2);
   }
   g.setAttribute('color', new THREE.BufferAttribute(f, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   g.userData.metall = metall;
@@ -290,20 +288,19 @@ export class Kisten {
     const sm = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
     for (let i = 0; i < 3; i++) { const sp = new THREE.Sprite(sm.clone()); sp.visible = false; this.schein.push(sp); this.gruppe.add(sp); }
     for (let i = 0; i < 8; i++) { const sp = new THREE.Sprite(sm.clone()); sp.visible = false; sp.renderOrder = 2; this.glimm.push(sp); this.gruppe.add(sp); }
+    void handy;
   }
 
   private zelle(x: number, y: number) { return Math.floor(x / 16) * 100003 + Math.floor(y / 16); }
-  /** Kollision der Vorhersage: der Raid setzt sie, damit große Kisten auch im Client fest sind (Battle Royale: ohne, wie sein Server) */
-  fest?: Grundrisse;
   private eintragen(id: number, k: Kiste) {
     this.austragen(id);
-    this.liste.set(id, k); this.stand++; if (this.fest) kisteFestSetzen(this.fest, id, k.n, k.x, k.y, k.z);
+    this.liste.set(id, k); this.stand++;
     const c = this.zelle(k.x, k.y); (this.raster.get(c) ?? this.raster.set(c, new Set()).get(c)!).add(id);
     this.neu = true;
   }
   private austragen(id: number) {
     const alt = this.liste.get(id); if (!alt) return;
-    this.raster.get(this.zelle(alt.x, alt.y))?.delete(id); this.liste.delete(id); this.stand++; this.fest?.kisteFrei(id);
+    this.raster.get(this.zelle(alt.x, alt.y))?.delete(id); this.liste.delete(id); this.stand++;
     this.neu = true;
   }
 
@@ -348,7 +345,7 @@ export class Kisten {
     this.glimm.forEach((sp, i) => {
       const k = this.glimmZiele[i];
       if (!k || k.offen) { sp.visible = false; return; }
-      const g = kisteMass(k.n), puls = 0.5 + 0.5 * Math.sin(this.zeit * 2.6 + k.x * 1.7);
+      const g = kisteKlein(k.n) ? 0.6 : 1, puls = 0.5 + 0.5 * Math.sin(this.zeit * 2.6 + k.x * 1.7);
       // über dem Deckel (Truhe gewölbt), damit der Deckel das Leuchtbild nicht halb verdeckt; am Tag kräftig genug
       const wache = (k.n & 128) !== 0; // bewacht: groß, kräftig, rotgold – sichtbarer Lohn für den Koloss
       sp.visible = true; sp.position.set(k.x, k.z + (HS[kisteSorte(k.n)] + (kisteSorte(k.n) === 2 ? 0.26 : 0.14)) * g + (wache ? 0.25 : 0), -k.y); sp.scale.setScalar((wache ? 2.4 : 1.0) * (1 + 0.35 * puls) * g);
@@ -391,7 +388,7 @@ export class Kisten {
     let licht = 0;
     for (const l of this.schein) l.visible = false;
     for (const k of sichtbar) {
-      const s = kisteSorte(k.n), g = kisteMass(k.n);
+      const s = kisteSorte(k.n), g = kisteKlein(k.n) ? 0.6 : 1;
       this.q.setFromAxisAngle(this.achse, kisteDrehung(k.n));
       // 19.12.: Hüpfer beim Aufschnappen (0,14–0,5 s): Kiste staucht, springt 6 cm hoch, federt nach (nicht beim Spind)
       const tk = k.ab < 0 ? 9 : this.zeit - k.ab, u = tk - 0.14;

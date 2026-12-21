@@ -6,7 +6,6 @@ import { auspacken, grkPuffer } from '../../../raid-kern/src/kachelformat.ts';
 import { KACHEL, RASTER, kachelName, hoeheVon, type Gelaende } from '../../../raid-kern/src/welt.ts';
 import { WAHRZEICHEN_GLSL, WAHRZEICHEN_GRUPPEN, wahrzeichenGruppe, wahrzeichenStil } from './wahrzeichenstil.ts';
 import { schilderLaden, schilderMesh } from './schilder.ts';
-import { fahnenLaden, fahnenMesh } from './fahnen.ts';
 import { INNEN_STREU, INNEN_HIMMEL } from './moebelbild.ts';
 /** 20.12.: Ebene nur für Schatten-Stellvertreter (Hauptkamera sieht sie nicht, die Schattenkamera schon) */
 export const SCHATTEN_EBENE = 1;
@@ -54,10 +53,10 @@ export function fassadenMaterial(nacht: { value: number }, wz = 0) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0 });
   m.customProgramCacheKey = () => `fass-${wz}`;
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uNacht = nacht; sh.uniforms.tRausch = { value: rauschTabelle() };
+    sh.uniforms.uNacht = nacht; sh.uniforms.uZeit = FASSADEN_ZEIT; sh.uniforms.tRausch = { value: rauschTabelle() };
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec3 fass; attribute vec4 stil; attribute float art;\nvarying vec3 vFass; varying vec4 vStil; varying float vArt; varying vec3 vHausW;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFass = fass; vStil = stil; vArt = art;')
+      .replace('#include <common>', '#include <common>\nuniform float uZeit; attribute vec3 fass; attribute vec4 stil; attribute float art;\nvarying vec3 vFass; varying vec4 vStil; varying float vArt; varying vec3 vHausW;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFass = fass; vStil = stil; vArt = art;\nif (art > 60.5 && art < 61.5) { float sg = sign(objectNormal.x + objectNormal.z * 0.7 + 0.001); float fr = stil.w > 0.5 ? fass.z - fass.x : fass.x; transformed += objectNormal * sg * sin(uZeit * 2.3 + fr * 2.6 + fass.y * 1.4 + fract(stil.w * 2.0) * 6.28) * 0.09 * fr; }')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvHausW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
@@ -1069,7 +1068,7 @@ float dh(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33)
 
 interface Kachel {
   i: number; j: number; gruppe: THREE.Group; stufe: 'klein' | 'gross'; luft?: THREE.Texture;
-  boden?: THREE.Mesh; daecher?: THREE.Mesh; schilder?: THREE.Mesh; fahnen?: THREE.Mesh; laedt: boolean;
+  boden?: THREE.Mesh; daecher?: THREE.Mesh; schilder?: THREE.Mesh; laedt: boolean;
   /** Bodenkarte (Klassen) für klasseBei – Bild der Textur, auf der CPU erst bei Bedarf ausgelesen */
   karte?: THREE.Texture; klassen?: Uint8Array;
 }
@@ -1092,7 +1091,6 @@ export class Stadt {
    *  Für Grasbüschel und Sträucher (rasen.ts); die Karte wird je Kachel einmal per Canvas ausgelesen (~2 ms). */
   klasseBei(x: number, y: number): number {
     const i = Math.floor((x - RASTER.x0) / KACHEL), j = Math.floor((y - RASTER.y0) / KACHEL);
-    if (i < 0 || j < 0 || i >= RASTER.nx || j >= RASTER.ny) return 0; // außerhalb der Karte kommt nie eine (rasen.ts setzte am Westrand endlos neu)
     const k = this.kacheln.get(kachelName(i, j));
     if (!k?.karte) return -1;
     if (!k.klassen) {
@@ -1133,7 +1131,6 @@ export class Stadt {
         k.gruppe.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
         k.luft?.dispose(); (k.boden?.material as THREE.Material | undefined)?.dispose(); (k.daecher?.material as THREE.Material | undefined)?.dispose();
         if (k.schilder) { const sm = k.schilder.material as THREE.MeshStandardMaterial; sm.map?.dispose(); sm.dispose(); }
-        if (k.fahnen) { const fm = k.fahnen.material as THREE.MeshStandardMaterial; fm.map?.dispose(); fm.dispose(); }
         this.kacheln.delete(name);
       }
     }
@@ -1218,6 +1215,9 @@ export class Stadt {
     return Promise.all([this.uebersetzen(0), rest]);
   }
 
+  /** Wartet eine Gruppe noch aufs Übersetzen? (für den Ladebildschirm: neue Kacheln in Sicht) */
+  get uebersetztNoch() { return this.gruppeInArbeit.size; }
+
   private async verfeinern(k: Kachel) {
     k.laedt = true; this.laufend++;
     try {
@@ -1231,16 +1231,7 @@ export class Stadt {
         const sm = schilderMesh(kachelName(k.i, k.j));
         if (sm) { sm.receiveShadow = this.opt.schatten; k.schilder = sm; k.gruppe.add(sm); }
       }
-      if (!k.fahnen) this.fahnenDazu(k);
     } finally { k.laedt = false; this.laufend--; }
-  }
-
-  /** 21.12.: Fassadenfahnen mit Ladennamen (fahnen.ts) – wie die Schilder nur in der großen Stufe */
-  private async fahnenDazu(k: { i: number; j: number; gruppe: THREE.Group; fahnen?: THREE.Mesh }) {
-    if (k.fahnen) return;
-    await Promise.race([fahnenLaden(), new Promise((ok) => setTimeout(ok, 5000))]);
-    const fm = fahnenMesh(kachelName(k.i, k.j));
-    if (fm) { fm.castShadow = fm.receiveShadow = this.opt.schatten; k.fahnen = fm; k.gruppe.add(fm); }
   }
 
   private async laden(i: number, j: number, stufe: 'klein' | 'gross') {
@@ -1254,14 +1245,10 @@ export class Stadt {
       const ab = performance.now(), versuch = this.versuche.get(name) ?? 0;
       const neu = versuch > 0 ? `?neu=${Date.now()}` : '';
       const [puffer, luft, karte] = await Promise.race([Promise.all([
-        fetch(`kacheln/${name}.grk${neu}`, versuch > 0 ? { cache: 'no-store' } : undefined).then((r) => { if (r.status >= 500) throw new Error(`Status ${r.status}`); return r; }).then((r) => (r.ok && !(r.headers.get('content-type') ?? '').includes('html') ? grkPuffer(r) : null)), // Dev-Server liefert für fehlende Randkacheln index.html mit 200
+        fetch(`kacheln/${name}.grk${neu}`, versuch > 0 ? { cache: 'no-store' } : undefined).then((r) => (r.ok && !(r.headers.get('content-type') ?? '').includes('html') ? grkPuffer(r) : null)), // Dev-Server liefert für fehlende Randkacheln index.html mit 200
         ladeTex(`kacheln/${name}${stufe === 'klein' ? '_klein' : ''}.jpg${neu}`).catch(() => null),
         ladeTex(`kacheln/${name}_boden.png${neu}`, false, true).catch(() => null),
-      ]), new Promise<never>((_, nein) => setTimeout(() => nein(new Error('Kachel hängt')), versuch > 0 ? 8000 : 6000))]).then((a) => {
-        // jede Kachel hat Luftbild und Bodenkarte: fehlt eins, war das Netz weg → neu versuchen statt für immer ein Loch zu lassen (21.12.)
-        if ((!a[1] || !a[2]) && versuch < 6) throw new Error('Bild fehlt');
-        return a;
-      }).catch((e) => {
+      ]), new Promise<never>((_, nein) => setTimeout(() => nein(new Error('Kachel hängt')), versuch > 0 ? 8000 : 6000))]).catch((e) => {
         console.warn('Kachel', name, 'Versuch', versuch + 1, String(e), Math.round(performance.now() - ab), 'ms');
         this.versuche.set(name, versuch + 1);
         if (this.kacheln.get(name) === k) this.kacheln.delete(name);
@@ -1366,7 +1353,6 @@ export class Stadt {
           await Promise.race([schilderLaden(), new Promise((ok) => setTimeout(ok, 5000))]);
           const sm = schilderMesh(name);
           if (sm) { sm.receiveShadow = this.opt.schatten; k.schilder = sm; k.gruppe.add(sm); }
-          await this.fahnenDazu(k);
         }
       }
       this.gruppe.add(k.gruppe);

@@ -108,13 +108,13 @@ body.touch #menueknopf { display: flex; }
 const TASTEN_PC: [string, string][] = [
   ['Laufen', 'W A S D'], ['Rennen', 'Shift'], ['Springen', 'Leertaste'], ['Zielen', 'Rechtsklick'], ['Schießen / Schlagen', 'Linksklick'],
   ['Aufheben / Öffnen', 'E'], ['Waffe wechseln', 'Q · Mausrad'], ['Nachladen', 'R'], ['Heilen', 'H'], ['Granate', 'F'],
-  ['Versteck / Einlagern', 'X'], ['Lager holen', 'G'], ['Lagermenü', 'Tab · I'], ['Karte', 'M'], ['Menü', 'Esc'],
+  ['Lagermenü', 'Tab · I'], ['Einlagern (Versteck)', 'G'], ['Karte', 'M'], ['Menü', 'Esc'],
 ];
 // 21.12.: Namen wie die echten Knöpfe in index.html (Feuer zielt am Handy mit, eine Karte zum Antippen gibt es nicht)
 const TASTEN_HANDY: [string, string][] = [
   ['Laufen', 'linker Daumen'], ['Umsehen', 'rechts wischen'], ['Zielen + Schießen', 'Feuer'], ['Springen', 'Hops'],
   ['Aufheben / Öffnen', 'Nutzen'], ['Waffe wechseln', 'Waffe · Platz antippen'], ['Nachladen', 'Laden'], ['Heilen', 'Heilen'],
-  ['Granate', 'Granate'], ['Lagermenü', 'Taschenzeile'], ['Versteck / Einlagern', 'Versteck'], ['Lager holen', 'Lager'], ['Menü', '☰'],
+  ['Granate', 'Granate'], ['Lagermenü', 'Taschenzeile'], ['Einlagern (Versteck)', 'Lager'], ['Menü', '☰'],
 ];
 
 export function menueBauen(a: MenueArgs) {
@@ -148,7 +148,7 @@ export function menueBauen(a: MenueArgs) {
       </div>
       <div class="em-rechts">
         <div class="em-reiter" role="tablist">
-          <button class="an" data-s="ton" role="tab">Ton &amp; Maus</button><button data-s="grafik" role="tab">Grafik</button><button data-s="tasten" role="tab">Steuerung</button>
+          <button class="an" data-s="ton" role="tab">Ton &amp; Maus</button><button data-s="grafik" role="tab">Grafik</button><button data-s="tasten" data-m="tasten" role="tab">Steuerung</button>
         </div>
         <div class="em-seite an" data-seite="ton">
           <label class="em-zeile"><b>Lautstärke</b><output data-o="laut"></output><input type="range" min="0" max="100" step="5" data-m="laut"><small>Schüsse, Zombies, Musik der Lobby</small></label>
@@ -198,12 +198,11 @@ export function menueBauen(a: MenueArgs) {
     q('team').innerHTML = team.length > 1 || a.online ? team.map((t, i) =>
       `<div class="${t.raus ? 'raus' : t.lebt ? '' : 'tot'}" style="color:${TEAMFARBEN[i % 4]}"><i></i><span style="color:#f1ece2">${maske(t.name)}</span>${t.raus ? '<em>gerettet</em>' : t.ich ? '<em>du</em>' : t.bot ? '<em>Bot</em>' : ''}</div>`).join('') : '';
     q('lage').textContent = a.lage?.() ?? '';
-    (m.querySelector('[data-s="grafik"]') as HTMLElement).style.display = touch() ? 'none' : ''; // Umgebungsverdeckung gibt es am Handy nicht
   };
 
   let offen = false, eigenesSchliessen = false;
   function oeffnen() {
-    if (offen || a.laedt() || document.body.classList.contains('runde-vorbei')) return;
+    if (offen || a.laedt()) return;
     offen = true; m.classList.add('offen'); a.ruhig(true); aoZeigen(a.aoAn()); fuellen();
     if (document.pointerLockElement) document.exitPointerLock();
   }
@@ -230,4 +229,5 @@ export function menueBauen(a: MenueArgs) {
     if (e.code !== 'Escape' || document.querySelector('.rw-grund')) return;
     if (offen) schliessen(); else oeffnen();
   });
+  return { get offen() { return offen; }, oeffnen, schliessen };
 }

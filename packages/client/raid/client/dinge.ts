@@ -443,9 +443,7 @@ interface Buendel { meshes: THREE.InstancedMesh[]; n: number }
 function backen(art: Art): { geo: THREE.BufferGeometry; mat: THREE.Material }[] {
   const typ = DINGE[art].typ, m = modellFuer(art);
   if (typ === 'nah' || typ === 'fern') m.rotation.z = Math.PI / 2;
-  // 21.12. (Robin: „Items immer noch schwer zu erkennen“): Waffen 1,15 → 1,7; alles andere auf rund 60 cm Kantenlänge
-  const gr = new THREE.Box3().setFromObject(m).getSize(new THREE.Vector3());
-  m.scale.setScalar(typ === 'fern' || typ === 'nah' ? 1.7 : THREE.MathUtils.clamp(0.6 / Math.max(gr.x, gr.y, gr.z), 1.6, 3));
+  m.scale.setScalar(typ === 'fern' || typ === 'nah' ? 1.15 : 1.6);
   m.updateMatrixWorld(true);
   const jeMat = new Map<THREE.Material, THREE.BufferGeometry[]>();
   m.traverse((o) => {
@@ -459,18 +457,8 @@ function backen(art: Art): { geo: THREE.BufferGeometry; mat: THREE.Material }[] 
   return [...jeMat].map(([mat, gs]) => ({ mat, geo: gs.length === 1 ? gs[0] : mergeGeometries(gs)! }));
 }
 
-/** Waffe für die Hand: je Material ein Mesh (Draw Calls je Figur ~4 statt ~15 Einzelteile), Ursprung am Griff.
- *  21.12.: je Art einmal gebaut, dann geklont (gleiche Geometrie) – vorher baute jeder Waffenwechsel jeder Figur alles neu und gab nichts frei */
-const gebacken = new Map<string, THREE.Group>();
-const BEWEGLICH = ['trommel', 'hahn', 'kopf'] as const;
+/** Waffe für die Hand: je Material ein Mesh (Draw Calls je Figur ~4 statt ~15 Einzelteile), Ursprung am Griff */
 export function waffeGebacken(art: Art, mass: number): THREE.Object3D {
-  const k = `${art}:${mass}`;
-  let v = gebacken.get(k); if (!v) { v = waffeBacken(art, mass); gebacken.set(k, v); }
-  const g = v.clone();
-  for (const c of g.children) for (const n of BEWEGLICH) if (c.userData[n]) g.userData[n] = c;
-  return g;
-}
-function waffeBacken(art: Art, mass: number): THREE.Group {
   const m = modellFuer(art); m.scale.setScalar(mass); m.updateMatrixWorld(true);
   // bewegliche Teile (userData.trommel) werden für sich gebacken und bleiben drehbar: Untergruppe am Drehpunkt, Maß wie das Ganze
   const backen = (wurzel: THREE.Object3D, bezug: THREE.Matrix4, ziel: THREE.Group, ohne: THREE.Object3D[] = []) => {
@@ -498,7 +486,7 @@ function waffeBacken(art: Art, mass: number): THREE.Group {
     const pos = new THREE.Vector3().setFromMatrixPosition(teil.matrixWorld); sub.position.copy(pos); sub.scale.setScalar(mass);
     // Geometrie im eigenen Raum des Teils (ohne Maß), das Maß trägt die Untergruppe
     backen(teil, teil.matrixWorld.clone().invert(), sub);
-    grp.add(sub);
+    grp.add(sub); grp.userData[name] = sub;
   }
   return grp;
 }
@@ -672,14 +660,10 @@ export class Dinge {
   }
   /** 19.12. Abend: Säule + Funken auch ohne Kiste (Koloss-Beute) */
   beuteZeigen(x: number, y: number, z: number, stufe: number) { this.saeule(x, y, z - 0.3, stufe); }
-  private saeulenFrei: THREE.Mesh[] = [];
-  private saeuleNeu() { return new THREE.Mesh(this.saeuleGeo, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexColors: true })); }
   private saeule(x: number, y: number, z: number, stufe: number) {
     const da = this.saeulen.find((s) => Math.hypot(s.x - x, s.y - y) < 0.5 && this.zeit - s.t < 2.2);
     if (da) { if (stufe > da.stufe) { da.stufe = stufe; (da.m.material as THREE.MeshBasicMaterial).color.setHex(STUFEN[stufe].farbe); } return; }
-    // (wiederverwendet statt entsorgt: sonst übersetzte die nächste Kiste das Programm neu)
-    const m = this.saeulenFrei.pop() ?? this.saeuleNeu();
-    (m.material as THREE.MeshBasicMaterial).color.setHex(STUFEN[stufe].farbe);
+    const m = new THREE.Mesh(this.saeuleGeo, new THREE.MeshBasicMaterial({ color: STUFEN[stufe].farbe, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexColors: true }));
     m.position.set(x, z, -y); m.frustumCulled = false; this.gruppe.add(m);
     this.saeulen.push({ m, t: this.zeit + 0.28, stufe, x, y, max: Math.max(0.8, Math.min(7, (this.decke?.(x, y, z) ?? Infinity) - z - 0.05)) }); // erst wenn der Deckel aufschnappt
     // Funken: 26 (Legendär 40) aus der Kistenöffnung, nach oben und außen, jeder etwas heller als die Stufenfarbe
@@ -766,12 +750,6 @@ export class Dinge {
   /** zählt hoch, wenn Bildchen ungültig wurden (Hotbar zeichnet dann neu) */
   bilderStand = 0;
   private bildZiel: THREE.WebGLRenderTarget | null = null;
-  /** hinter dem Ladebildschirm: ein fehlendes Bildchen je Aufruf; true = alle da (21.12.) */
-  bildVorrat(renderer: THREE.WebGLRenderer): boolean {
-    const art = ARTEN.find((a) => a !== 'faust' && DINGE[a].typ !== 'kiste' && !this.bilder.has(a));
-    if (art) this.bildVon(art, renderer);
-    return !art;
-  }
   bildVon(art: Art, renderer: THREE.WebGLRenderer): string {
     const fertig = this.bilder.get(art); if (fertig) return fertig;
     const N = 128;
@@ -806,7 +784,6 @@ export class Dinge {
   /** alle Arten schon anlegen (je ein leeres Mesh), damit ihre Programme hinter dem Ladebildschirm übersetzt werden und nicht beim
    *  ersten Anblick (13.12.: „muster0“ = Holzmaterial der Waffen hing 270–470 ms beim Landen) */
   alleAnlegen() {
-    { const m = this.saeuleNeu(); m.visible = false; this.gruppe.add(m); this.saeulenFrei.push(m); } // Lichtsäule: Programm mit vorbereiten
     for (const art of ARTEN) { if (DINGE[art].typ === 'kiste') continue; this.sorte(art); this.ring(DINGE[art].typ); }
     STUFEN.forEach((_, k) => this.ring('s' + k));
     this.zeichnen(0, 1e9, 1e9);
@@ -819,7 +796,7 @@ export class Dinge {
     if (this.fundOffen && this.zeit - this.fundOffen.t > 0.05) { const f = this.fundOffen; this.fundOffen = null; if (f.stufe >= 0) this.fund?.(f.stufe, f.x, f.y); }
     for (let i = this.saeulen.length - 1; i >= 0; i--) {
       const s = this.saeulen[i], a = this.zeit - s.t;
-      if (a > 2.2) { s.m.visible = false; this.saeulenFrei.push(s.m); this.saeulen.splice(i, 1); continue; }
+      if (a > 2.2) { this.gruppe.remove(s.m); (s.m.material as THREE.Material).dispose(); this.saeulen.splice(i, 1); continue; }
       if (a < 0) { s.m.visible = false; continue; }
       s.m.visible = true;
       const hoch = s.max * Math.min(1, a / 0.15);
@@ -853,7 +830,7 @@ export class Dinge {
       this.sorte(art).n++;
       this.ring(ringSchluessel(q)).n++;
     }
-    for (const s of this.sorten.values()) { this.platz(s, s.teile, s.n, true); for (const m of s.meshes) m.count = 0; }
+    for (const [art, s] of this.sorten) { this.platz(s, s.teile, s.n, true); for (const m of s.meshes) m.count = 0; void art; }
     for (const [typ, r] of this.ringe) {
       let rm = ringMat.get(typ);
       if (!rm) { rm = new THREE.MeshBasicMaterial({ color: RING_FARBE[typ], transparent: true, opacity: typ === 's3' || typ === 's4' ? 0.8 : 0.55, depthWrite: false, blending: THREE.AdditiveBlending }); ringMat.set(typ, rm); }

@@ -4,7 +4,6 @@ import type { Absicht } from './bewegung.js';
 import type { DingZeile, InventarSicht } from './kampf.js';
 import type { Ausgang } from './runde.js';
 import type { FahrzeugZeile } from './fahrzeuge.js';
-import type { Flug } from './flug.js';
 
 export type Modus = 'solo' | 'duo' | 'trio' | 'squad';
 export const TEAMGROESSE: Record<Modus, number> = { solo: 1, duo: 2, trio: 3, squad: 4 };
@@ -26,8 +25,6 @@ export interface Eingabe extends Absicht {
   nutzen?: boolean; wechseln?: boolean; nachladen?: boolean; heilen?: boolean; werfen?: boolean; /** 19.12.: 1 = Molotow statt Granate werfen */ wurfArt?: number;
   /** Hotbar-Platz (13.12.), solange gedrückt: 1 Nahkampf, 2 Fernwaffe, 3 Verband, 4 Erste Hilfe, 5 Bretter */
   platz?: number;
-  /** 21.12. (Robin: „bei E sammelt man auf, das Versteck braucht eine eigene Taste“): Versteck wählen, Barrikade bauen, einlagern (X) */
-  versteck?: boolean;
   /** Versteck: alles aus dem Lager holen */
   lager?: boolean;
   /** Versteck-Ausbau Nr. (1-basiert), solange die Taste gedrückt ist */
@@ -36,10 +33,7 @@ export interface Eingabe extends Absicht {
 
 export type AnServer =
   /** gruppe: Kennung der Broweg-Gruppe (Lobby) – alle mit derselben Kennung kommen ins selbe Team (12.12.) */
-  | { t: 'hallo'; name: string; skin: string; modus: Modus; gruppe?: string;
-      /** 21.12.: geheime Kennung dieses Browser-Tabs – wer nach einem Abbruch damit zurückkommt, bekommt seine Figur wieder (Raum.wiederkommen) */ platz?: string }
-  /** 21.12.: bewusst gegangen (Zur Lobby) – Figur nicht aufheben */
-  | { t: 'tschuess' }
+  | { t: 'hallo'; name: string; skin: string; modus: Modus; gruppe?: string }
   | { t: 'ein'; e: Eingabe[] }
   /** 20.12.: Welt geladen, Ladebildschirm weg – verlängert die Warte-Lobby (Raum.geladenMelden) */
   | { t: 'geladen' }
@@ -72,12 +66,6 @@ export type VersteckZeile = [number, number, number, number, number, number, num
 /** riese (19.12. Abend): Platz des Bosses für die Karte, fehlt = keiner */
 export interface RundeInfo { tempo: number; kern: number; ausgaenge: Ausgang[]; folge: number[]; riese?: [number, number];
   /** 20.12. Nacht: Abwürfe, die gerade fallen (für Spieler, die später dazukommen): x, y, z, Falldauer, schon vergangen, Drehung */
-  abwuerfe?: [number, number, number, number, number, number][];
-  /** 21.12.: Linie des Fliegers (für Bild und Karte), fehlt ohne Absprung */
-  flug?: Flug;
-  /** 21.12.: Runde schon vorbei (Beitritt in der Wartezeit bis zur nächsten) – die Wertung, damit der Client sie gleich zeigt */
-  ende?: { team: number; punkte: number; gerettet: number; namen: string[] }[] }
+  abwuerfe?: [number, number, number, number, number, number][] }
 
-export const BIT = { BODEN: 1, ZIELT: 2, HEILT: 4, LAEDT: 8, TOT: 16, RAUS: 32, FALL: 64, GLEIT: 128, WESTE: 1 << 16, FLUG: 1 << 25 } as const;
-/** Koerper.luft aus den Zustandsbits */
-export const luftAus = (bits: number) => bits & BIT.FLUG ? 4 : (bits & (BIT.FALL | BIT.GLEIT)) === (BIT.FALL | BIT.GLEIT) ? 3 : bits & BIT.FALL ? 1 : bits & BIT.GLEIT ? 2 : 0;
+export const BIT = { BODEN: 1, ZIELT: 2, HEILT: 4, LAEDT: 8, TOT: 16, RAUS: 32, FALL: 64, GLEIT: 128, WESTE: 1 << 16 } as const;

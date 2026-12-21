@@ -67,19 +67,16 @@ export class OnlineSitzung implements Sitzung {
   aufAenderung: () => void = () => {};
   /** Server hat eine neue Runde begonnen */
   aufNeu: () => void = () => {};
-  /** 21.12.: Verbindung weg (Server neu gestartet, Netz weg) – vorher fror das Spiel still ein */
-  aufAbbruch: () => void = () => {};
   private begruesst = false;
   bereit: Promise<void>;
   private ws: WebSocket;
   private puffer: Eingabe[] = [];
 
-  constructor(url: string, name: string, skin: string, modus: Modus, gruppe?: string, platz?: string) {
+  constructor(url: string, name: string, skin: string, modus: Modus, gruppe?: string) {
     this.ws = new WebSocket(url);
     this.bereit = new Promise((ok, fehl) => {
-      this.ws.onopen = () => this.schicke({ t: 'hallo', name, skin, modus, ...(gruppe ? { gruppe } : {}), ...(platz ? { platz } : {}) });
+      this.ws.onopen = () => this.schicke({ t: 'hallo', name, skin, modus, ...(gruppe ? { gruppe } : {}) });
       this.ws.onerror = () => fehl(new Error('Server nicht erreichbar'));
-      this.ws.onclose = (e) => { if (this.begruesst) this.aufAbbruch(); else fehl(new Error(e.code === 4000 ? 'Die Runde ist voll' : e.reason || 'Server nicht erreichbar')); };
       this.ws.onmessage = (m) => {
         const n = JSON.parse(m.data as string) as AnClient;
         if (n.t === 'willkommen') {
@@ -101,8 +98,6 @@ export class OnlineSitzung implements Sitzung {
   senden(e: Eingabe) { this.puffer.push(e); }
   /** 20.12.: Ladebildschirm weg (verlängert die Warte-Lobby) */
   geladen() { this.schicke({ t: 'geladen' }); }
-  /** bewusst gehen: Figur nicht für die Rückkehr aufheben */
-  tschuess() { this.schicke({ t: 'tschuess' }); }
   takt() {
     if (this.puffer.length) { this.schicke({ t: 'ein', e: this.puffer }); this.puffer = []; }
   }

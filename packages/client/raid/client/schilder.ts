@@ -45,7 +45,7 @@ export function schilderMesh(name: string): THREE.Mesh | null {
   const pos: number[] = [], uv: number[] = [], nor: number[] = [], idx: number[] = [];
   liste.forEach((s, n) => {
     const sx = (n % JE_ZEILE) * SW, sy = Math.floor(n / JE_ZEILE) * SH;
-    const [bg, fg] = FARBEN[s.f ?? hash(s.t) % 8];
+    const [bg, fg] = FARBEN[s.f ?? hash(s.t) % FARBEN.length];
     if (bg !== 'transparent') { g.fillStyle = bg; g.fillRect(sx, sy, SW, SH); }
     if (s.f === undefined) { g.strokeStyle = fg; g.globalAlpha = 0.5; g.lineWidth = 2; g.strokeRect(sx + 4, sy + 4, SW - 8, SH - 8); g.globalAlpha = 1; }
     // Schrift passend zur Schildbreite: Seitenverhältnis b : 0,55 m auf 256 x 48 strecken wir über die UV-Breite

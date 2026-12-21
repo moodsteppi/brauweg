@@ -75,7 +75,6 @@ export class Raeder {
     const zahl = [0, 1, 2].map((k) => sorte.filter((s) => s === k).length);
     this.meshes = [fahrrad(schatten ? 16 : 8), fahrrad(schatten ? 16 : 8, true), fahrrad(schatten ? 16 : 8, false, true)].map((g, i) => {
       const me = new THREE.InstancedMesh(g, mat, Math.max(1, zahl[i]));
-      me.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, zahl[i]) * 3).fill(1), 3); // von Anfang an, sonst zweites Programm
       me.castShadow = schatten; me.count = 0; this.gruppe.add(me); return me;
     });
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ');

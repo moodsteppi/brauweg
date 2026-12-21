@@ -107,7 +107,7 @@ export class Autos {
       m.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = !this.handy; o.receiveShadow = !this.handy; } });
       const h = new THREE.Group(); h.add(m);
       if (MODELL_VORN < 0) { m.rotation.y = Math.PI; m.position.x *= -1; m.position.z *= -1; }
-      this.vorlage = h; this.wrackAnlegen(m);
+      this.vorlage = h;
       for (const w of this.wagen.values()) this.modellRein(w);
       // 12.12. abends: Fernfassung (meshoptimizer, 1.308 statt 7.310 Dreiecke, ohne eigene Textur – nimmt das Material des
       // Hauptmodells). Handy-Last am Markt: ~19 Wagen kosteten 140.000 Dreiecke
@@ -286,20 +286,6 @@ export class Autos {
     this.qualm.push({ s, v: new THREE.Vector3((Math.random() - 0.5) * 0.4 + 0.25, (1.4 + Math.random() * 0.8) * steigen, (Math.random() - 0.5) * 0.4), alter: 0, dauer, gross });
   }
 
-  /** verkohlter Lack – gleich nach dem Laden angelegt und mit übersetzt (21.12.: entstand erst bei der ersten Explosion = Standbild) */
-  private wrackAnlegen(vorlage: THREE.Object3D) {
-    let me: THREE.Mesh | null = null;
-    vorlage.traverse((o) => { if (!me && (o as THREE.Mesh).isMesh) me = o as THREE.Mesh; });
-    if (!me) return;
-    const m = ((me as THREE.Mesh).material as THREE.MeshStandardMaterial).clone();
-    m.color.setRGB(0.3, 0.28, 0.27); m.roughness = 1; m.metalness = 0.1;
-    // Lack verkohlt: Textur entsättigt (sonst blieb der Wagen dunkelrot), stellenweise fast schwarz
-    m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n  { float gr = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = vec3(gr) * vec3(0.55, 0.5, 0.46); }'); };
-    m.customProgramCacheKey = () => 'wrack';
-    this.wrackMat = m;
-    const v = new THREE.Mesh((me as THREE.Mesh).geometry, m); v.visible = false; v.castShadow = v.receiveShadow = !this.handy; this.gruppe.add(v);
-  }
-
   /** Rauch/Flammen/Wrack je Zustand (1 angeschlagen, 2 brennt, 3 Wrack) */
   private schadenZeigen(id: number, w: THREE.Object3D, zustand: number, dt: number) {
     // Motorraum vorn: Wagenmitte + 1,3 m in Fahrtrichtung (Daten), 0,9 m hoch
@@ -324,8 +310,18 @@ export class Autos {
       if (r > takt) { this.qualmTakt.set(id, 0); this.qualmDazu(mx, -mz, my + (zustand === 2 ? 1.0 : 0.4), zustand === 1 ? 0.5 : zustand === 2 ? 0.06 : 0.1, zustand === 2 ? 2.4 : 1.0, zustand === 2 ? 6 : 3, zustand === 2 ? 1.7 : 1); }
       else this.qualmTakt.set(id, r);
     }
-    if (zustand === 3 && !w.userData.verkohlt && w.userData.nah && this.wrackMat) {
-      w.traverse((o) => { if ((o as THREE.Mesh).isMesh && !(o as THREE.InstancedMesh).isInstancedMesh && !(o as THREE.Mesh).material.hasOwnProperty('uniforms') && (o as THREE.Mesh).material !== vornMat && (o as THREE.Mesh).material !== hintenMat) (o as THREE.Mesh).material = this.wrackMat!; });
+    if (zustand === 3 && !w.userData.verkohlt && w.userData.nah) {
+      if (!this.wrackMat) {
+        let m0: THREE.MeshStandardMaterial | null = null;
+        w.userData.nah.traverse((o: THREE.Object3D) => { if (!m0 && (o as THREE.Mesh).isMesh) m0 = (o as THREE.Mesh).material as THREE.MeshStandardMaterial; });
+        const m = m0 ? (m0 as THREE.MeshStandardMaterial).clone() : new THREE.MeshStandardMaterial();
+        m.color.setRGB(0.3, 0.28, 0.27); m.roughness = 1; m.metalness = 0.1;
+        // Lack verkohlt: Textur entsättigt (sonst blieb der Wagen dunkelrot), stellenweise fast schwarz
+        m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n  { float gr = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = vec3(gr) * vec3(0.55, 0.5, 0.46); }'); };
+        m.customProgramCacheKey = () => 'wrack';
+        this.wrackMat = m;
+      }
+      w.traverse((o) => { if ((o as THREE.Mesh).isMesh && !(o as THREE.Mesh).material.hasOwnProperty('uniforms') && (o as THREE.Mesh).material !== vornMat && (o as THREE.Mesh).material !== hintenMat) (o as THREE.Mesh).material = this.wrackMat!; });
       w.userData.verkohlt = true;
     }
   }

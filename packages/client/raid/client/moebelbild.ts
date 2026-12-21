@@ -837,10 +837,9 @@ export class Moebelbild {
 
   aktualisieren(x: number, y: number) {
     const nahe = new Set(this.haeuser.nahe(x, y, this.radius));
-    // 21.12.: ein Haus je Bild, das nächste zuerst (vorher bis zu sieben auf einmal = bis 117 ms Standbild in engen Gassen)
-    let h = -1, bd = Infinity;
-    for (const k of nahe) { if (this.gebaut.has(k)) continue; const t = this.haeuser.tuerVon(k), d = Math.hypot(t.x - x, t.y - y); if (d < bd) { bd = d; h = k; } }
-    if (h >= 0) {
+    let neu = 0;
+    for (const h of nahe) {
+      if (this.gebaut.has(h) || neu > 6) continue;
       const e = this.haeuser.einrichtung(h);
       const b = new Bauer(), zufall = zufallAus(h + 1);
       const kat = this.haeuser.art[h];
@@ -855,6 +854,7 @@ export class Moebelbild {
       m.receiveShadow = true;
       this.gruppe.add(m);
       this.gebaut.set(h, m);
+      neu++;
     }
     for (const [h, m] of this.gebaut) {
       if (nahe.has(h)) continue;

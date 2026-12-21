@@ -38,17 +38,13 @@ export class Verdeckung {
     this.composer.addPass(this.ao);
     this.composer.addPass(new OutputPass());
   }
-  /** 21.12.: der Composer merkt sich das Pixelverhältnis vom Anfang – die dynamische Auflösung wirkte mit Verdeckung deshalb gar nicht */
-  groesse(b: number, h: number) { (this.composer as unknown as { _pixelRatio: number })._pixelRatio = this.composer.renderer.getPixelRatio(); this.composer.setSize(b, h); }
+  groesse(b: number, h: number) { this.composer.setSize(b, h); }
   // Zählung (renderer.info) je Bild statt je Durchgang, damit die Lastprobe alle Durchgänge sieht
   // 20.12. (`notizen/renderzahl.cjs`: zwei Szenendurchläufe je Bild = zweimal scene.updateMatrixWorld über ~2.500 Knoten, je 0,9 ms):
   // Lagen einmal vorher rechnen, in den beiden Durchläufen nicht noch einmal
   zeichnen() {
     const i = this.composer.renderer.info; i.autoReset = false; i.reset();
     const sz = this.szene; sz.updateMatrixWorld(); sz.matrixWorldAutoUpdate = false;
-    // 21.12.: Schattenkarte nur im ersten Durchlauf – der Normalendurchlauf zeichnete sie jedes Bild ein zweites Mal
-    const sm = this.composer.renderer.shadowMap, auto = sm.autoUpdate;
-    if (auto) { sm.autoUpdate = false; sm.needsUpdate = true; }
-    try { this.composer.render(); } finally { sz.matrixWorldAutoUpdate = true; sm.autoUpdate = auto; }
+    try { this.composer.render(); } finally { sz.matrixWorldAutoUpdate = true; }
   }
 }

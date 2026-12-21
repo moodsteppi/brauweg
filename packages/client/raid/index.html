@@ -10,6 +10,7 @@
   /* Ladebildschirm (12.12., Robin: „aktuell chillt man in der Ansicht“): deckt alles ab, bis die Stadt um einen steht */
   #laden { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
     background: radial-gradient(ellipse at 50% 40%, #2a3340 0%, #10141a 70%); color: #fff; }
+  #laden.weg { opacity: 0; pointer-events: none; }
   #laden h1 { margin: 0; font-size: 44px; letter-spacing: .06em; font-weight: 800; text-shadow: 0 3px 12px #000; }
   #laden h1 span { color: #e05050; }
   #laden .unter { font-size: 14px; opacity: .7; letter-spacing: .04em; }
@@ -55,10 +56,8 @@
   @media (orientation: portrait) { body.touch #drehen { display: flex; } }
   .knopf.gross { width: 74px; height: 74px; font-size: 14px; font-weight: 700; }
   .knopf.klein { width: 48px; height: 48px; font-size: 11px; }
-  .knopf > * { pointer-events: none; }
-  body.touch .knopf.nur-versteck, body.touch .knopf.nur-moeglich { display: none; }
-  body.touch.versteck-moeglich .knopf.nur-moeglich { display: flex; font-size: 10px; background: #c8915a66; }
-  body.touch.lager-moeglich .knopf.nur-versteck { display: flex; background: #c8915a66; }
+  body.touch .knopf.nur-versteck { display: none; }
+  body.touch.im-versteck .knopf.nur-versteck { display: flex; background: #c8915a66; }
   body.touch #hud { display: none; }
   body.touch #ort { font-size: 16px; top: 8px; left: 12px; }
   body.touch #leben { top: 32px; left: 12px; width: 140px; height: 8px; }
@@ -73,7 +72,10 @@
   body.touch #hinweis { top: 62%; font-size: 13px; }
   body.touch #versteck { left: 12px; right: auto; top: 118px; width: 230px; max-height: calc(100vh - 130px); overflow-y: auto; font-size: 11px; padding: 8px 10px; }
   body.touch #versteck h3 { font-size: 13px; margin-bottom: 4px; }
+  body.touch #versteck .ab small, body.touch #versteck .tipp { display: none; }
   body.touch #versteck .ab { padding: 6px 0; }
+  #versteck .ab[data-bau] { cursor: pointer; }
+  #versteck .ab[data-bau]:active { background: #fff2; }
   body.touch #quelle { font-size: 8px; }
   #leben { position: fixed; left: 16px; top: 46px; width: 180px; height: 10px; background: #0007; border-radius: 5px; overflow: hidden; }
   #leben-wert { height: 100%; width: 100%; background: #6fd36f; transition: width .2s; }
@@ -123,11 +125,11 @@
   #hotbar .platz .zahl small { font-size: 10px; opacity: .7; }
   #hotbar .platz .leer { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 22px; color: #fff3; }
   #hotbar .platz.aktiv { border-color: #ffd36a; transform: translateY(-4px) scale(1.06); box-shadow: 0 0 14px #ffc04055, 0 2px 8px #0008; }
-  .anzeige-warm #hotbar, .anzeige-warm #fundkarte { z-index: 60 !important; opacity: .02 !important; }
   #hotbar .platz.nichts { opacity: .45; }
   /* frisch aufgenommen: kurz grün aufleuchten (13.12.) */
   #hotbar .platz.neu { animation: hbNeu .7s ease-out; }
   @keyframes hbNeu { 0% { box-shadow: 0 0 0 3px #7dff9a, 0 0 22px #7dff9a; transform: translateY(-6px) scale(1.12); } 100% { box-shadow: 0 2px 8px #0008; } }
+  #hotbar .platz .lauf { position: absolute; left: 0; bottom: 0; height: 3px; background: #7dff9a; border-radius: 0 0 8px 8px; }
   #hotbar .name { position: absolute; left: 50%; bottom: 70px; transform: translateX(-50%); white-space: nowrap; font-size: 12px; font-weight: 700; color: #fff; text-shadow: 0 1px 3px #000; }
   body.touch #hotbar { bottom: 10px; gap: 4px; transform: translateX(-50%) scale(.78); transform-origin: bottom center; }
   /* 20.12.: am PC Hotbar unten rechts (wie im BR üblich) – mittig verdeckte sie Beine und Waffe der Figur (MP in Ruhe halb dahinter); Waffe/Munition darüber */
@@ -143,7 +145,12 @@
   #versteck .hp { height: 6px; border-radius: 3px; background: #333; overflow: hidden; }
   #versteck .hp i { display: block; height: 100%; background: #c8915a; }
   #versteck .ab { padding: 5px 0; border-top: 1px solid #fff2; }
+  #versteck .ab span { color: #f0c870; font-size: 12px; }
+  #versteck .ab small { display: block; color: #9aa6b2; margin-left: 26px; }
+  #versteck .ab.fertig b { color: #7fe08a; }
   #versteck .tipp { color: #9aa6b2; font-size: 12px; }
+  #versteck .tipp-touch { display: none; color: #9aa6b2; }
+  body.touch #versteck .tipp-touch { display: block; }
   #versteck kbd { display: inline-block; min-width: 14px; padding: 0 4px; margin-right: 6px; border-radius: 3px; background: #fff; color: #111; font: 700 11px system-ui; text-align: center; }
   #uhr { position: fixed; left: 50%; top: 10px; transform: translateX(-50%); padding: 5px 14px; border-radius: 16px; background: #000a; color: #fff; font-size: 15px; display: none; white-space: nowrap; text-align: center; }
   #uhr span { display: block; font-size: 11px; opacity: .75; }
@@ -186,10 +193,6 @@
   #ausziehen { position: fixed; left: 50%; top: 64%; transform: translateX(-50%); color: #bfffd0; font-size: 16px; font-weight: 700; text-shadow: 0 1px 4px #000; display: none; text-align: center; }
   #ausziehen div { width: 220px; height: 8px; margin: 6px auto 0; background: #0008; border-radius: 4px; overflow: hidden; }
   #ausziehen i { display: block; height: 100%; background: #50ff90; }
-  #getrennt { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; background: #0a0c10d0; font-family: system-ui, sans-serif; color: #f1ece2; }
-  #getrennt div { display: flex; flex-direction: column; gap: 12px; align-items: center; padding: 26px 34px; border-radius: 16px; background: #1b1f26; border: 1px solid #ffffff22; }
-  #getrennt b { font-size: 24px; } #getrennt span { opacity: .7; font-size: 14px; }
-  #getrennt button { font: 800 16px system-ui; padding: 11px 26px; border-radius: 11px; border: 0; color: #fff; cursor: pointer; background: linear-gradient(180deg, #e05a3a, #b0301e); }
   #ende { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; z-index: 32; color: #f1ece2; font-family: system-ui, sans-serif;
     background: radial-gradient(120% 90% at 50% 0%, #2a1f3add 0%, #120e1ae6 60%, #07060bf0 100%); backdrop-filter: blur(3px); }
   #ende .ew-tafel { position: relative; width: min(640px, 100%); max-height: 100%; display: flex; flex-direction: column; border-radius: 18px; padding: 18px 20px 14px; box-sizing: border-box;
@@ -211,7 +214,7 @@
   #ende .ew-zeile.ich { background: #ffd27a1f; box-shadow: inset 3px 0 0 #ffd27a; } #ende .ew-zeile.ich .weg { opacity: .75; }
   #ende .ew-fuss { margin-top: 12px; text-align: center; }
   #ende button { font: 800 17px system-ui; padding: 12px 28px; border-radius: 11px; border: 0; color: #fff; cursor: pointer; background: linear-gradient(180deg, #e05a3a, #b0301e); box-shadow: 0 4px 18px #e0503a55, inset 0 1px 0 #ffffff44; }
-  #ende-zeit { font-size: 15px; color: #ffe3a9; margin-bottom: 8px; } #ende-zeit b { font-size: 22px; }
+  #ende-zeit { font-size: 15px; color: #ffe3a9; } #ende-zeit b { font-size: 22px; }
   @media (max-height: 520px) { #ende { padding: 6px; } #ende .ew-tafel { padding: 10px 14px 8px; } #ende h1 { font-size: 22px; } #ende .ew-kopf small { display: none; }
     #ende .ew-ich { margin: 6px 0; padding: 6px 12px; } #ende .ew-ich .gross { font-size: 22px; } #ende .ew-zeile { padding: 3px 10px; font-size: 13px; } #ende .ew-fuss { margin-top: 6px; } }
   /* Schadenszahlen (19.12.) */
@@ -247,7 +250,7 @@
 <div id="ende"></div>
 <div id="waffe"><div id="waffe-name">Fäuste</div><div id="waffe-muni"></div><div id="taschen"></div></div>
 <div id="hotbar"></div>
-<div id="hilfe">Klick = Maus fangen · WASD laufen · Shift rennen · Leertaste springen · Rechtsklick zielen · Linksklick schießen/schlagen · E aufheben/Kiste öffnen · X Versteck · 1–6 Hotbar · Q Waffe · R nachladen · H heilen · F Granate · Tab Lager/Rucksack · M Karte · Esc Menü · Controller geht auch</div>
+<div id="hilfe">Klick = Maus fangen · WASD laufen · Shift rennen · Leertaste springen · Rechtsklick zielen · Linksklick schießen/schlagen · E aufheben/Kiste öffnen · 1–6 Hotbar · Q Waffe · R nachladen · H heilen · F Granate · Tab Rucksack · M Karte · Esc Menü · Controller geht auch</div>
 <div class="knopf" data-knopf="springen" style="right: 20px; bottom: 24px">Hops</div>
 <div class="knopf gross" data-knopf="schiessen" style="right: 96px; bottom: 60px">Feuer</div>
 <div class="knopf" data-knopf="nutzen" style="right: 20px; bottom: 100px; width: 56px; height: 56px">Nutzen</div>
@@ -255,7 +258,6 @@
 <div class="knopf klein" data-knopf="nachladen" style="right: 112px; bottom: 148px">Laden</div>
 <div class="knopf klein" data-knopf="heilen" style="right: 180px; bottom: 96px">Heilen</div>
 <div class="knopf klein" data-knopf="werfen" style="right: 186px; bottom: 170px; display: none; flex-direction: column; font-size: 12px; line-height: 1.15; text-align: center">Granate</div>
-<div class="knopf klein nur-moeglich" data-knopf="versteck" style="right: 60px; bottom: 214px">Versteck</div>
 <div class="knopf klein nur-versteck" data-knopf="lager" style="right: 24px; bottom: 166px">Lager</div>
 <div id="quelle">Geobasisdaten: © LGLN (2025), dl-de/by-2-0 · © OpenStreetMap-Mitwirkende (ODbL)</div>
 <script type="module" src="./client/haupt.ts"></script>

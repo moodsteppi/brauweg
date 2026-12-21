@@ -2,6 +2,7 @@
 // Gemeinsame Weltgrößen. Datenkoordinaten: x = Ost, y = Nord, z = Höhe über 140 m NHN,
 // Ursprung E 565000 / N 5709000 (UTM 32). In three.js: (x, z, -y).
 
+export const URSPRUNG = { e: 565000, n: 5709000, z: 140 };
 export const KACHEL = 250;
 export const RASTER = { x0: -1000, y0: -1000, nx: 12, ny: 12 };
 /** Spielgebiet der Runde: x0, y0, x1, y1 */
@@ -52,3 +53,6 @@ function grobeHoehe(gel: Gelaende, x: number, y: number): number {
 }
 
 export const kachelName = (i: number, j: number) => `${i}_${j}`;
+export const kachelVon = (x: number, y: number) => ({
+  i: Math.floor((x - RASTER.x0) / KACHEL), j: Math.floor((y - RASTER.y0) / KACHEL),
+});
