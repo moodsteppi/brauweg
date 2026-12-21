@@ -30,6 +30,7 @@ import {
   PROFILE,
   berlinerMitternacht,
   cupHausspielerAn,
+  cupHausspielerSetzen,
   denkeRundeAus,
   pflegeCupHausspieler,
   tagesAnteil,
@@ -38,7 +39,8 @@ import {
 import { buildApp } from '../src/http/app.js';
 import { PartyRuntime } from '../src/runtime/party.js';
 import { createSession } from '../src/auth/service.js';
-import { FREIGABE } from '../src/games/registry.js';
+import { FREIGABE, requireModule } from '../src/games/registry.js';
+import { createTable } from '../src/tables/service.js';
 import { createTestContext, createVerifiedAccount, schema as s, seedInvite } from './helpers.js';
 import { startHarness, tableWithTwoHumans } from './harness.js';
 import { TestClient } from './client.js';
@@ -407,4 +409,48 @@ test('Cup-Hausspieler: Takt bucht nach Profil, Rangliste zeigt sie nur mit Schal
   assert.equal(await pflegeCupHausspieler(a.ctx.db, abends, zufall), 0);
   const gesamt = (await a.ctx.db.select().from(s.cupPokal)).length;
   assert.ok(gesamt <= PROFILE.reduce((x, y) => x + Math.floor(y * 1.3), 0), `${gesamt} Runden bis 20 Uhr`);
+});
+
+test('Cup-Hausspieler am Suchtisch: freie Plätze werden Hausspieler, als Bot und nie doppelt', async (t) => {
+  const a = await aufbau();
+  t.after(() => a.close());
+  const tisch = async (gameId: 'skat' | 'golf', accountId: string, sitze: number) => {
+    const modul = requireModule(gameId);
+    return createTable(a.ctx.db, {
+      accountId,
+      gameId,
+      config: modul.defaultConfig(),
+      seats: sitze,
+      rounds: modul.meta.suggestedRounds(sitze)[0]!,
+      visibility: 'on_request',
+      fillWithBots: true,
+      botNamen: true,
+    });
+  };
+  const sitzeVon = (tischId: string) =>
+    a.ctx.db.select().from(s.tableSeat).where(eq(s.tableSeat.tableId, tischId));
+
+  // Vor dem Cup bleibt alles den Bots.
+  const vorher = await tisch('skat', a.anna, 3);
+  assert.equal(await cupHausspielerSetzen(a.ctx.db, vorher.id, 'skat', new Date('2026-12-20T12:00:00Z')), 0);
+
+  // Im Cup: Skat zu dritt, Anna sitzt, zwei Plätze gehen an Hausspieler.
+  const skat = await tisch('skat', a.ben, 3);
+  assert.equal(await cupHausspielerSetzen(a.ctx.db, skat.id, 'skat', AM_24), 2);
+  const sitze = await sitzeVon(skat.id);
+  const haus = sitze.filter((x) => x.isBot && x.accountId);
+  assert.equal(haus.length, 2, 'zwei Hausspieler als Bot mit Konto');
+  const konten = await a.ctx.db.select().from(s.account).where(eq(s.account.hausspieler, true));
+  assert.ok(haus.every((x) => konten.some((k) => k.id === x.accountId)));
+  assert.equal(await cupHausspielerSetzen(a.ctx.db, skat.id, 'skat', AM_24), 0, 'voll ist voll');
+
+  // Wer schon an einem Tisch sitzt, kommt nicht an einen zweiten.
+  const zweiter = await tisch('skat', a.anna, 3);
+  await cupHausspielerSetzen(a.ctx.db, zweiter.id, 'skat', AM_24);
+  const ids = (await sitzeVon(zweiter.id)).filter((x) => x.isBot && x.accountId).map((x) => x.accountId);
+  assert.ok(ids.every((id) => !haus.some((x) => x.accountId === id)), 'keiner sitzt doppelt');
+
+  // Golf bleibt bei den Bots der Suche.
+  const golf = await tisch('golf', a.gast, 2);
+  assert.equal(await cupHausspielerSetzen(a.ctx.db, golf.id, 'golf', AM_24), 0);
 });

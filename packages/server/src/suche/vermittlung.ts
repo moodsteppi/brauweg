@@ -58,6 +58,12 @@ export interface VermittlungOptionen extends SchlangeOptionen {
    * entscheiden (siehe `vorentscheid.ts`). Ohne Angabe die Standardtabelle.
    */
   readonly vorentscheid?: Partial<Record<GameId, Vorentscheid>>;
+  /**
+   * Wird nach dem Tischbau gerufen, bevor die Bots auffuellen — dort setzt
+   * der Cup seine Hausspieler auf die freien Plaetze (cup-hausspieler.ts).
+   * Ein Fehler darin kippt den Tisch nicht: Dann fuellen eben Bots auf.
+   */
+  readonly nachBau?: (tischId: string, gameId: GameId) => Promise<void>;
 }
 
 /**
@@ -166,6 +172,7 @@ export class Vermittlung {
   private readonly beiFehler: (gameId: GameId, fehler: unknown) => void;
   private readonly anreicherung: Partial<Record<GameId, Anreicherung>>;
   private readonly vorentscheid: Partial<Record<GameId, Vorentscheid>>;
+  private readonly nachBau: ((tischId: string, gameId: GameId) => Promise<void>) | undefined;
 
   constructor(
     private readonly db: Db,
@@ -176,6 +183,7 @@ export class Vermittlung {
     this.beiFehler = optionen.beiFehler ?? (() => {});
     this.anreicherung = optionen.anreicherung ?? STANDARD_ANREICHERUNG;
     this.vorentscheid = optionen.vorentscheid ?? STANDARD_VORENTSCHEID;
+    this.nachBau = optionen.nachBau;
   }
 
   /** Der Regelsatz, mit dem eingereiht wird: ohne Angabe die Vorgabe des Moduls, dann der Vorentscheid des Spiels. */
@@ -439,6 +447,14 @@ export class Vermittlung {
         // Einer, der nicht hineinkommt (voll, blockiert, kein Guthaben), darf
         // die Runde der anderen nicht kippen. Er bekommt kein Ergebnis und
         // sucht von vorn.
+        this.beiFehler(gameId, fehler);
+      }
+    }
+
+    if (this.nachBau) {
+      try {
+        await this.nachBau(table.id, gameId);
+      } catch (fehler) {
         this.beiFehler(gameId, fehler);
       }
     }

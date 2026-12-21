@@ -39,7 +39,12 @@ import { analyseAufraeumen } from './analyse.js';
 import { teamKontenLaden } from './teamkonten.js';
 import { expireStaleTables } from './tables/service.js';
 import { TAKT_MS, hausrundenAn, hausspielerTarnung, pflegeHausrunden } from './hausrunden.js';
-import { TAKT_MS as CUP_HAUS_TAKT_MS, cupHausspielerAn, pflegeCupHausspieler } from './cup-hausspieler.js';
+import {
+  TAKT_MS as CUP_HAUS_TAKT_MS,
+  cupHausspielerAn,
+  cupHausspielerSetzen,
+  pflegeCupHausspieler,
+} from './cup-hausspieler.js';
 import { AdminListe, adminVertretungAn } from './admin.js';
 import { PushAnlaesse } from './push/anlaesse.js';
 import { leseAbgeschaltet } from './push/kennungen.js';
@@ -167,6 +172,13 @@ async function main(): Promise<void> {
     beiFehler: (gameId, fehler) =>
       // eslint-disable-next-line no-console
       console.error(`Mitspielersuche ${gameId}: kein Tisch zustande gekommen`, fehler),
+    // Während des Cups sitzen auf den Bot-Plätzen die Cup-Hausspieler
+    // (src/cup-hausspieler.ts) — dieselbe Schaltung wie ihre Pokale.
+    nachBau: cupHausspielerAn(config.stage)
+      ? async (tischId, gameId) => {
+          await cupHausspielerSetzen(db, tischId, gameId);
+        }
+      : undefined,
   });
 
   /*

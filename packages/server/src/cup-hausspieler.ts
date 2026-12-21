@@ -4,8 +4,13 @@
  * Dieselben Konten wie in den Hausrunden (`account.hausspieler`, Namen und
  * Profilbilder aus hausrunden.ts) sammeln über den Tag verteilt Cup-Pokale —
  * nach derselben Formel wie echte Spieler (`pokaleFuer`), mit Platz, Gegnern,
- * Boost und Abnahme. Gespielt wird dabei nichts: Es entsteht nur die Zeile in
+ * Boost und Abnahme. Gespielt wird dafür nichts: Es entsteht nur die Zeile in
  * `cup_pokal`, die eine echte Partie auch hinterließe.
+ *
+ * Zusätzlich setzen sie sich an echte Tische: Findet die Online-Suche
+ * während des Cups keine Mitspieler, nehmen Cup-Hausspieler die Bot-Plätze
+ * ein (`cupHausspielerSetzen`, unten) — man spielt also gegen dieselben
+ * Namen, die in der Rangliste stehen.
  *
  * Wie viel einer spielt, ist je Konto fest (`PROFILE`), damit die Liste
  * glaubwürdig bleibt: wenige Vielspieler, viele, die abends ein paar Runden
@@ -25,7 +30,7 @@
 
 import { randomInt, randomUUID } from 'node:crypto';
 
-import { and, count, eq, gte } from 'drizzle-orm';
+import { and, count, eq, gte, inArray, isNotNull, isNull } from 'drizzle-orm';
 import type { GameId } from '@brauweg/game-api';
 
 import * as s from './db/schema.js';
@@ -220,4 +225,86 @@ async function skinFuer(db: Db, kontoId: string, index: number): Promise<void> {
     .insert(s.accountAvatar)
     .values({ accountId: kontoId, slot: 'skin', itemId: SKINS[index % SKINS.length]! })
     .onConflictDoNothing();
+}
+
+// ---------------------------------------------------------------------------
+// Am Tisch: Hausspieler als Mitspieler aus der Suche
+// ---------------------------------------------------------------------------
+
+/**
+ * Spiele, in denen Hausspieler nicht an den Tisch gesetzt werden. Golf
+ * rechnet seine Bots auf den Geräten (docs/GOLF-PLAN.md); ein Bot-Sitz mit
+ * Konto ist dort nie geprüft worden. Dann bleibt es bei den namentlichen
+ * Bots der Suche.
+ */
+const NICHT_AM_TISCH: ReadonlySet<string> = new Set(['golf']);
+
+/**
+ * Setzt freie Cup-Hausspieler auf die leeren Plätze eines frisch gebauten
+ * Suchtisches (suche/vermittlung.ts, `nachBau`), bevor die Bots auffüllen.
+ *
+ * Wer während des Cups online sucht und niemanden findet, spielt so gegen
+ * Conny und Tina — dieselben Namen, die er im Cup-Reiter in der Rangliste
+ * sieht —, statt gegen namentliche Bots, die dort nie auftauchen. Am Tisch
+ * sitzen sie wie in den Hausrunden als Bot (`is_bot`): Die Laufzeit spielt
+ * sie, sie bekommen nichts gebucht, und für die Pokale des Menschen zählen
+ * sie als Bots. Ob sie als Bot GEKENNZEICHNET sind, entscheidet wie bisher
+ * die Tarnung (`HAUSSPIELER_TARNEN`, iOS getrennt).
+ *
+ * Frei ist ein Hausspieler, der an keinem wartenden oder laufenden Tisch
+ * sitzt. Reichen sie nicht, füllen für den Rest die gewohnten Bots auf.
+ */
+export async function cupHausspielerSetzen(
+  db: Db,
+  tischId: string,
+  gameId: string,
+  jetzt: Date = new Date(),
+  zufall: (n: number) => number = randomInt,
+): Promise<number> {
+  if (cupPhase(cupHeute(jetzt)) !== 'laeuft' || NICHT_AM_TISCH.has(gameId)) return 0;
+
+  const sitze = await db.select().from(s.tableSeat).where(eq(s.tableSeat.tableId, tischId));
+  const leer = sitze.filter((sitz) => !sitz.accountId && !sitz.isBot).sort((a, b) => a.seatIndex - b.seatIndex);
+  if (leer.length === 0) return 0;
+
+  const konten = (await hausspielerKonten(db)).sort((a, b) => a.id.localeCompare(b.id)).slice(0, PROFILE.length);
+  const besetzt = new Set(
+    (
+      await db
+        .select({ id: s.tableSeat.accountId })
+        .from(s.tableSeat)
+        .innerJoin(s.gameTable, eq(s.gameTable.id, s.tableSeat.tableId))
+        .where(
+          and(
+            isNotNull(s.tableSeat.accountId),
+            inArray(s.gameTable.status, ['waiting', 'running']),
+            inArray(
+              s.tableSeat.accountId,
+              konten.map((k) => k.id),
+            ),
+          ),
+        )
+    ).map((z) => z.id),
+  );
+  const frei = konten.filter((k) => !besetzt.has(k.id)).map((k) => k.id);
+  // Mischen, damit nicht immer dieselben drei am Tisch sitzen.
+  for (let i = frei.length - 1; i > 0; i--) {
+    const j = zufall(i + 1);
+    [frei[i], frei[j]] = [frei[j]!, frei[i]!];
+  }
+
+  let gesetzt = 0;
+  for (const [i, platz] of leer.entries()) {
+    const konto = frei[i];
+    if (!konto) break;
+    const zeilen = await db
+      .update(s.tableSeat)
+      .set({ accountId: konto, isBot: true })
+      .where(
+        and(eq(s.tableSeat.tableId, tischId), eq(s.tableSeat.seatIndex, platz.seatIndex), isNull(s.tableSeat.accountId)),
+      )
+      .returning({ seat: s.tableSeat.seatIndex });
+    gesetzt += zeilen.length;
+  }
+  return gesetzt;
 }
