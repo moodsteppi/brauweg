@@ -845,7 +845,12 @@ menueBauen({
   laedt: () => !ladeFertig,
   modus,
   regeln: () => regelwerkOeffnen(regelArgs),
-  modusWechseln: (m) => { localStorage.setItem('raid-modus', m); const u = new URL(location.href); u.searchParams.set('modus', m); location.href = u.toString(); },
+  // 21.12.: Teamkarte im Esc-Menü (Robin: keine Teamgrößen-Wahl dort – man sieht die Größe an den Kollegen)
+  team: () => {
+    const t = [...sitzung.steckbriefe.values()].filter((s) => s.team === sitzung.team).sort((x, y) => (x.id === sitzung.ichId ? -1 : y.id === sitzung.ichId ? 1 : x.id - y.id));
+    return t.map((s) => ({ name: s.name, lebt: lebende.size === 0 || lebende.has(s.id), ich: s.id === sitzung.ichId, bot: s.bot }));
+  },
+  lage: () => (rundebild && lebende.size ? `${lebende.size} übrig${meineAbschuesse ? ` · ${meineAbschuesse} erledigt` : ''}` : ''),
 });
 const blick = { gier: ich.blick, neig: 0.08 };
 
