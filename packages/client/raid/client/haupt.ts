@@ -47,6 +47,7 @@ import { Verdeckung } from './verdeckung.ts';
 import { menueBauen } from './menue.ts';
 import { lagermenueBauen } from './lagermenue.ts';
 import { startmenue, regelwerkOeffnen } from './startmenue.ts';
+import { Einblenden } from './einblenden.ts';
 
 const params = new URLSearchParams(location.search);
 const HANDY = params.has('handy') || (matchMedia('(pointer: coarse)').matches && !params.has('pc'));
@@ -80,6 +81,10 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
+// 21.12. (`notizen/neueprogramme.cjs`): three liest beim ersten Gebrauch jedes Programms das Übersetzer-Protokoll
+// (getProgramInfoLog) – das wartet, bis ANGLE/FXC fertig ist, auch wenn das Programm im Hintergrund schon bereit gemeldet hat
+// (Wahrzeichen-Fassade: 1,2 s Standbild beim Umschalten). Die Prüfung ist nur zum Entwickeln nötig: ?shaderpruefen schaltet sie ein.
+renderer.debug.checkShaderErrors = params.has('shaderpruefen');
 renderer.toneMappingExposure = 0.56;
 document.body.prepend(renderer.domElement);
 
@@ -124,6 +129,9 @@ let verdeckung = !HANDY && !AO_AUS && !ONBOARD ? new Verdeckung(renderer, szene,
     });
   }) as typeof renderer.compileAsync;
 }
+
+// 21.12.: Neues erst zeigen, wenn sein Programm übersetzt ist (statt beim ersten Zeichnen darauf zu warten) – siehe einblenden.ts
+const einblenden = params.has('ohneeinblenden') ? null : new Einblenden(renderer, szene, kamera, () => (verdeckung ? verdeckung.ziel : null));
 
 // Himmel, Sonne, Dunst
 const sky = new Sky(); sky.scale.setScalar(3500); szene.add(sky);
@@ -820,11 +828,17 @@ menueBauen({
   flaeche: renderer.domElement,
   ruhig: (an) => eingabe.ruhigStellen(an),
   empfindlichkeit: (f) => { eingabe.empfindlichkeit = 0.0024 * f; },
-  aoAn: () => !!verdeckung,
+  aoAn: () => !!verdeckung?.ao.enabled,
   ao: (an) => {
     aoVonHand = true; // 20.12.: von Hand gewählt – nicht mehr selbst abschalten
-    if (!an) verdeckung = null;
-    else if (!verdeckung && !HANDY) { verdeckung = new Verdeckung(renderer, szene, kamera); verdeckung.groesse(innerWidth, innerHeight); }
+    // 21.12.: nur den AO-Durchgang schalten – ein Wechsel des Zeichenwegs übersetzt alle Programme neu (Sekunden Standbild)
+    if (verdeckung) verdeckung.ao.enabled = an;
+    else if (an && !HANDY) {
+      // ohne Zwischenbild gestartet (Onboard, ?ohneao): erst im Hintergrund für das Zwischenbild übersetzen, dann umschalten
+      const v = new Verdeckung(renderer, szene, kamera); v.groesse(innerWidth, innerHeight);
+      const alt = verdeckung; verdeckung = v; const fertig = renderer.compileAsync(szene, kamera, szene); verdeckung = alt;
+      void fertig.then(() => { verdeckung = v; });
+    }
   },
   online: sitzung.online,
   verlassen: () => { if (IM_BROWEG) location.href = '/'; else location.reload(); },
@@ -997,7 +1011,7 @@ Object.assign(window, {
       kamFrei = { x, y, z: weltHoehe(x, y) + h, zx, zy, zz: weltHoehe(zx, zy) + zh, fov };
     },
     kamera_aus: () => { kamFrei = null; },
-    dinge, kisten, effekte, rundebild, versteck, renderer, weltHoehe,
+    dinge, kisten, effekte, rundebild, versteck, renderer, weltHoehe, einblenden, verdeckung: () => verdeckung,
     /** offline: Rundenuhr stellen (Sekunden seit Start) */
     zeit: (t: number) => { if (sitzung instanceof OfflineSitzung && sitzung.raum.runde) sitzung.raum.runde.zeit = t; },
     /** offline: Gegenstand direkt ins Inventar */
@@ -1403,7 +1417,10 @@ function pixelRegeln(dt: number) {
   let neu = pixelDyn.wert;
   // 20.12.: PC unter 40 FPS: als Erstes die Umgebungsverdeckung weg (teuerster Effekt: ganze Szene ein zweites Mal) – erst 3 s nach
   // dem Laden (beim Laden ist es immer langsam), bleibt aus; im Menü wieder einschaltbar
-  if (!HANDY && fps < 40 && verdeckung && !aoVonHand && pixelDyn.nach > 3) { verdeckung = null; console.log(`[grafik] Umgebungsverdeckung aus (${fps.toFixed(0)} FPS)`); return; }
+  // 21.12. (Robin: „freezt oft trotz FPS“, `notizen/neueprogramme.cjs`): früher `verdeckung = null` – dann zeichnete das Spiel direkt
+  // aufs Bild statt ins lineare Zwischenbild, andere Programmschlüssel, und ALLE Programme der Szene wurden beim nächsten Bild synchron
+  // neu übersetzt (staging: 8–21 s Standbild). Jetzt bleibt der Weg gleich, nur der AO-Durchgang fällt weg (= die teure zweite Szene).
+  if (!HANDY && fps < 40 && verdeckung?.ao.enabled && !aoVonHand && pixelDyn.nach > 3) { verdeckung.ao.enabled = false; console.log(`[grafik] Umgebungsverdeckung aus (${fps.toFixed(0)} FPS)`); return; }
   // 20.12.: PC (Laptop im PC-Client) schon auf kleinster Auflösung und weiter unter 24 FPS – zweimal hintereinander gemessen:
   // Schattenkarte 4096 → 2048 (einmalig; kostet 4× weniger Füllrate im Schattenpass, Ränder etwas weicher)
   // PC zielt höher als das Handy (Shooter: Robin hatte 25–30 FPS): unter 36 runter, über 58 wieder hoch; Handy 24/42
@@ -1564,7 +1581,10 @@ function bild(dt: number) {
   // solange die Fassaden-Programme im Hintergrund übersetzt werden, nicht zeichnen – der erste Zeichenaufruf würde sonst darauf warten
   leereAusblenden(dt);
   if (!shaderFertig && !params.has('aufnahme') && !ladeFertig) { /* Ladebildschirm deckt ab */ }
-  else if (verdeckung) verdeckung.zeichnen(); else renderer.render(szene, kamera);
+  else {
+    einblenden?.vorDemZeichnen();
+    if (verdeckung) verdeckung.zeichnen(); else renderer.render(szene, kamera);
+  }
   if (!ladeFertig) ladenPruefen(dt);
   fpsZeit += dt; fpsZahl++;
   if (fpsZeit > 0.5) {
