@@ -210,6 +210,14 @@ export function Cup({
 
   return (
     <div className="cup">
+      {/* Nur auf staging und nicht im Dev-Bereich selbst: der Weg in den
+          Probe-Cup (/dev/cup), um das Turnier vor dem 24.12. zu spielen.
+          Kein i18n-Text, weil er nie vor Spielern steht. */}
+      {me.stage === 'staging' && !ladenVon && (
+        <a className="cup-dev-knopf" href="/dev/cup">
+          {stand.probeTag ? `Dev-Modus · Probe-Cup ${stand.probeTag.slice(8, 10)}.12. an` : 'Dev-Modus'}
+        </a>
+      )}
       <Kopf stand={stand} />
 
       {ich.gast && (

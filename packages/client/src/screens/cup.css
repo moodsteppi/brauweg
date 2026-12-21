@@ -593,3 +593,17 @@
     display: none;
   }
 }
+
+/* Nur staging: der Weg in den Probe-Cup (/dev/cup). Gestrichelt, damit er nie
+   nach einem Spieler-Knopf aussieht. */
+.cup .cup-dev-knopf {
+  display: block;
+  margin: 8px 12px 0;
+  padding: 10px 14px;
+  border: 2px dashed var(--hb-gold, #f5c02e);
+  border-radius: 12px;
+  color: var(--hb-gold-hell, #ffd966);
+  font-weight: 800;
+  text-align: center;
+  text-decoration: none;
+}

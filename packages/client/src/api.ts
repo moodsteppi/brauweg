@@ -1648,6 +1648,13 @@ export const api = {
       body: JSON.stringify({ tag }),
       headers: { 'x-dev-passwort': kennwort },
     }),
+  /** Probe-Cup: für das eigene Konto ist überall dieser Tag „heute“ (null = aus). */
+  cupDevProbe: (kennwort: string, tag: string | null) =>
+    request<{ tag: string | null }>('/cup/dev/probe', {
+      method: 'POST',
+      body: JSON.stringify({ tag }),
+      headers: { 'x-dev-passwort': kennwort },
+    }),
   /** Top 20 fuer einen Inhalt (bei Golf: eine Bahn) plus der eigene Platz. */
   bestenliste: (gameId: string, inhaltId: string) =>
     request<Bestenliste>(

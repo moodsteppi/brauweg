@@ -81,6 +81,19 @@ export function CupDev(): React.JSX.Element {
     if (me && me !== 'fehlt' && kennwort && !offen) void pruefen(kennwort);
   }, [me, kennwort, offen, pruefen]);
 
+  const [probe, setProbe] = useState<string | null>(null);
+  const [probeAn, setProbeAn] = useState(true);
+
+  // Der gewählte Tag IST der Probe-Tag: Wer hier den 24.12. sieht, spielt in
+  // der App auch am 24.12. (Server: cup-probe.ts). „Probe beenden" schaltet ab.
+  useEffect(() => {
+    if (!offen) return;
+    void api
+      .cupDevProbe(kennwort, probeAn ? tag : null)
+      .then((r) => setProbe(r.tag))
+      .catch(() => setProbe(null));
+  }, [offen, kennwort, tag, probeAn]);
+
   const laden = useCallback(async () => {
     const neu = await api.cupDev(kennwort, tag);
     setStand(neu);
@@ -189,6 +202,29 @@ export function CupDev(): React.JSX.Element {
         <div className="cupdev-zeile">
           <strong>Cup · Dev</strong>
           <a href="/">Zur App</a>
+        </div>
+        <div className={probe ? 'cupdev-probe is-an' : 'cupdev-probe'}>
+          {probe ? (
+            <>
+              <p>
+                <strong>Probe-Cup an: Für dich ist jetzt der {probe.slice(8, 10)}.{probe.slice(5, 7)}.</strong> In der App
+                zählt alles wie im echten Cup — Online-Suche mit Hausspielern, Pokale am Partie-Ende, Rangliste.
+              </p>
+              <div className="cupdev-zwei">
+                <a className="cupdev-knopf" href="/">In der App spielen</a>
+                <button type="button" className="cupdev-knopf is-leise" onClick={() => setProbeAn(false)}>
+                  Probe beenden
+                </button>
+              </div>
+            </>
+          ) : (
+            <div className="cupdev-zwei">
+              <p>Probe-Cup aus — die App zeigt das echte Datum.</p>
+              <button type="button" className="cupdev-knopf" onClick={() => setProbeAn(true)}>
+                Probe starten
+              </button>
+            </div>
+          )}
         </div>
         <div className="cupdev-tage" role="tablist" aria-label="Tag">
           {TAGE.map((t) => (
