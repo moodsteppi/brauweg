@@ -1184,7 +1184,16 @@ export class Stadt {
     m.castShadow = m.receiveShadow = this.opt.schatten;
     const wurzel = new THREE.Group(); wurzel.add(m);
     const t0 = performance.now();
-    return renderer.compileAsync(wurzel, kamera, szene).then(() => {
+    // 21.12. (`notizen/glzeiten.cjs`, staging): compileAsync gibt nach 15 s auf – das große Wahrzeichen-Programm braucht unter
+    // D3D11/FXC länger; umgeschaltet wurde trotzdem, und das erste Zeichnen wartete den Rest ab (13 s Standbild 15 s nach dem Laden).
+    // Jetzt erst umschalten, wenn das Programm wirklich fertig ist – so lange bleibt der schlichte Haus-Stil.
+    const fertig = () => new Promise<void>((ok) => {
+      const p = (renderer.properties.get(this.wandMats[g]) as { currentProgram?: { isReady(): boolean } }).currentProgram;
+      if (!p || p.isReady()) { ok(); return; }
+      const warte = () => { if (p.isReady()) ok(); else setTimeout(warte, 100); };
+      setTimeout(warte, 100);
+    });
+    return renderer.compileAsync(wurzel, kamera, szene).then(fertig).then(() => {
       geo.dispose();
       this.gruppeInArbeit.delete(g); this.gruppeFertig.add(g);
       console.info('Fassaden-Programm', g, 'bereit nach', Math.round(performance.now() - t0), 'ms');

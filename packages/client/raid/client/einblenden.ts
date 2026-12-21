@@ -63,7 +63,7 @@ export class Einblenden {
     const offen = liste.filter((o) => {
       if (!this.inSzene(o)) return false;
       let unbekannt = false;
-      o.traverse((x) => { if (!unbekannt) for (const m of this.mats(x)) if (!this.bekannt.has(this.schluessel(m, x))) { unbekannt = true; break; } });
+      o.traverse((x) => { if (!unbekannt && !Array.isArray((x as THREE.Mesh).material)) for (const m of this.mats(x)) if (!this.bekannt.has(this.schluessel(m, x))) { unbekannt = true; break; } });
       return unbekannt;
     });
     if (!offen.length) return;
@@ -72,8 +72,11 @@ export class Einblenden {
     // waren es bis 67 ms in einem Bild). Ziel = Zwischenbild wie compileAsync; Verstecktes kurz mit, sonst übersetzt es erst beim Aufdecken.
     const versteckt: THREE.Object3D[] = [];
     for (const o of offen) o.traverse((x) => { if (!x.visible) { versteckt.push(x); x.visible = true; } });
+    // Mehrfach-Materialien (Hauswände der Kacheln: Haus-Stil + Wahrzeichen-Gruppen) nicht: compile() nähme JEDES Material der Liste,
+    // also alle großen Wahrzeichen-Programme auf einmal – die übersetzt stadt.ts selbst nacheinander (glzeiten.cjs: 13 s Standbild)
+    const ohneListen = (f: (x: THREE.Object3D) => void) => (x: THREE.Object3D) => { if (!Array.isArray((x as THREE.Mesh).material)) f(x); };
     const sammel = {
-      traverse: (f: (x: THREE.Object3D) => void) => { for (const o of offen) o.traverse(f); },
+      traverse: (f: (x: THREE.Object3D) => void) => { for (const o of offen) o.traverse(ohneListen(f)); },
       traverseVisible: (f: (x: THREE.Object3D) => void) => { for (const o of offen) o.traverseVisible(f); },
     } as unknown as THREE.Object3D;
     const altZiel = this.renderer.getRenderTarget();
@@ -84,6 +87,7 @@ export class Einblenden {
     for (const o of offen) {
       const programme: { isReady(): boolean }[] = [];
       o.traverse((x) => {
+        if (Array.isArray((x as THREE.Mesh).material)) return;
         for (const m of this.mats(x)) {
           this.bekannt.add(this.schluessel(m, x));
           const p = (this.renderer.properties.get(m) as { currentProgram?: { isReady(): boolean } }).currentProgram;
