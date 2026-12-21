@@ -170,11 +170,44 @@ export class Rundebild {
   }
 
   private ende(w: { team: number; punkte: number; gerettet: number; namen: string[] }[], _ichId: number) {
+    // 21.12.: Wertung neu im Stil der Menüs. Vorher eine lange Tabelle – im Solo (24 Teams) lief sie über den Schirm,
+    // Überschrift, eigene Zeile und Knopf waren weg (runde29/ende_countdown.jpg). Jetzt: eigener Platz groß, Liste scrollt, Fuß bleibt stehen.
+    const m = (x: string) => x.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+    const meinIdx = w.findIndex((t) => t.team === this.meinTeam || t.namen.some((n) => n.replace(/ †$/, '') === this.meinName));
+    const ich = w[meinIdx];
+    // gleiche Punkte und gleich viele gerettet = gleicher Platz (vorher stand man bei allen 0 Punkten zufällig auf Platz 24)
+    const platz: number[] = [];
+    w.forEach((t, i) => { platz[i] = i > 0 && t.punkte === w[i - 1].punkte && t.gerettet === w[i - 1].gerettet ? platz[i - 1] : i + 1; });
+    const gerettet = ich ? ich.gerettet > 0 : false;
+    const name = (n: string) => n.endsWith(' †') ? `<span class="weg">${m(n.slice(0, -2))}</span>` : `<span class="raus">${m(n)}</span>`;
+    const zeile = (t: (typeof w)[number], i: number) => `<div class="ew-zeile${i === meinIdx ? ' ich' : ''}${platz[i] <= 3 && t.punkte > 0 ? ` p${platz[i]}` : ''}">
+      <b class="platz">${platz[i]}</b><span class="namen">${t.namen.map(name).join(', ')}</span><span class="raus-n">${t.gerettet ? `${t.gerettet} raus` : ''}</span><b class="pkt">${t.punkte}</b></div>`;
     const e = this.el('ende');
-    e.innerHTML = `<h1>Runde vorbei</h1><table>${w.map((t, i) => `<tr class="${t.namen.some((n) => n.startsWith(this.meinName)) ? 'ich' : ''}"><td>${i + 1}.</td><td>${t.namen.map((n) => n.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)).join(', ')}</td><td>${t.gerettet} raus</td><td><b>${t.punkte}</b></td></tr>`).join('')}</table><small>Gezählt wird nur, was lebend rausgebracht wurde.</small><button id="nochmal">Neue Runde</button>`;
+    e.innerHTML = `<div class="ew-tafel">
+      <div class="ew-kopf"><h1>RUNDE <span>VORBEI</span></h1><small>Gezählt wird nur, was lebend rausgebracht wurde.</small></div>
+      ${ich ? `<div class="ew-ich ${gerettet ? 'gut' : 'schlecht'}"><div class="gross">Platz ${platz[meinIdx]}<small>von ${w.length}</small></div>
+        <div><b>${gerettet ? 'Rausgekommen' : 'Nicht rausgekommen'}</b><span>${ich.punkte} Punkte gerettet</span></div></div>` : ''}
+      <div class="ew-liste">${w.map(zeile).join('')}</div>
+      <div class="ew-fuss">${this.online
+        // 21.12.: online startet der Server die nächste Runde nach 25 s selbst (raid.ts) – Countdown statt Knopf, der nur in die alte Runde zurückführte
+        ? '<div id="ende-zeit">Nächste Runde in <b>25</b> s · gleiches Team, gleiche Größe</div>'
+        : '<button id="nochmal">Neue Runde</button>'}</div></div>`;
     e.style.display = 'flex';
-    this.el('nochmal').onclick = () => location.reload();
+    e.querySelector('.ew-zeile.ich')?.scrollIntoView({ block: 'center' });
+    if (!this.online) { this.el('nochmal').onclick = () => this.neuLaden(); return; }
+    const bis = performance.now() + 25_000;
+    const zaehlen = () => {
+      const b = document.querySelector('#ende-zeit b'); if (!b) return;
+      const rest = Math.ceil((bis - performance.now()) / 1000);
+      b.textContent = String(Math.max(0, rest));
+      if (rest <= 0) { (b.parentElement as HTMLElement).innerHTML = 'Nächste Runde startet gleich …'; return; }
+      setTimeout(zaehlen, 250);
+    };
+    zaehlen();
   }
+  /** 21.12.: online? (Countdown statt Knopf) und wie neu geladen wird (mit Ansage, haupt.ts) */
+  online = false;
+  neuLaden: () => void = () => location.reload();
   meinName = '';
   meinTeam = -1;
   ichId = -1;

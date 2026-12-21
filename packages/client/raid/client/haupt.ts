@@ -160,6 +160,7 @@ szene.fog = nebel;
 
 melde('lädt Göttingen …');
 // Ladebildschirm: Fortschritt in Schritten, am Ende wartet er auf die Kacheln um die eigene Figur
+const LADEN_HTML = document.getElementById('laden')?.outerHTML ?? '';
 const ladeWert = document.getElementById('laden-wert'), ladeWas = document.getElementById('laden-was');
 let ladeAnteil = 0.03;
 function ladeSchritt(anteil: number, text: string) {
@@ -256,7 +257,17 @@ const sitzung: Sitzung = serverAdresse
     if (OFFLINE_LOBBY > 0 && r.runde) r.warteStarten(OFFLINE_LOBBY + 600); // läuft bis zum Ende des Ladens, dann auf OFFLINE_LOBBY (ladenPruefen)
     return r;
   })(), name, skin, !params.has('ohnebots'));
-if (sitzung instanceof OnlineSitzung) sitzung.aufNeu = () => location.reload();
+// 21.12.: Rundenwechsel sichtbar machen – vorher sprang die Seite ohne Ansage neu, das wirkte wie ein Hänger (Ruckler-Mangel 21.12.).
+// Der Ladebildschirm ist nach dem Laden aus dem DOM, deshalb eine Kopie vom Start; zwei Bilder zeichnen lassen, dann neu laden.
+function neueRundeLaden(text: string) {
+  if (!document.getElementById('laden')) document.body.insertAdjacentHTML('beforeend', LADEN_HTML);
+  const was = document.getElementById('laden-was'), wert = document.getElementById('laden-wert'), tipp = document.getElementById('laden-tipp');
+  if (was) was.textContent = text;
+  if (wert) wert.style.width = '4%';
+  if (tipp) tipp.textContent = 'Gleiche Teamgröße, gleiche Gruppe – die Stadt wird frisch aufgebaut.';
+  requestAnimationFrame(() => requestAnimationFrame(() => location.reload()));
+}
+if (sitzung instanceof OnlineSitzung) sitzung.aufNeu = () => neueRundeLaden('Neue Runde startet …');
 ladeSchritt(0.35, sitzung.online ? 'Verbinde mit dem Server …' : 'Runde wird vorbereitet …');
 await sitzung.bereit;
 ladeSchritt(0.45, 'Häuser in der Nähe werden geladen …');
@@ -325,7 +336,7 @@ szene.add(explosionen.gruppe);
 if (HANDY) { const l: THREE.Object3D[] = []; explosionen.gruppe.traverse((o) => { if ((o as THREE.PointLight).isPointLight) l.push(o); }); for (const o of l) o.removeFromParent(); }
 let explosionWarm = false;
 const rundebild = sitzung.runde ? new Rundebild(sitzung.runde, { renderer, szene, sonne, hemi, himmel: su, himmelMesh: sky, sonneRichtung, nacht: stadt.nacht, fog: nebel }, wege, weltHoehe, HANDY) : null;
-if (rundebild) { szene.add(rundebild.gruppe); rundebild.meinName = name; rundebild.meinTeam = sitzung.team;
+if (rundebild) { szene.add(rundebild.gruppe); rundebild.meinName = name; rundebild.meinTeam = sitzung.team; rundebild.online = sitzung.online; rundebild.neuLaden = () => neueRundeLaden('Neue Runde wird vorbereitet …');
   rundebild.kofferKlang = (art) => { if (art === 'da') klang.kofferDa(); else if (art === 'meins') klang.kofferMeins(); else if (art === 'fremd') klang.kofferFremd(); else klang.kofferFaellt(); };
 }
 /** wer lebt (für Zuschauen und Karte): id → [x, y, team] */
