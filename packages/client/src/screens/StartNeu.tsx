@@ -24,6 +24,9 @@ export function bannerFuer(gameId: string): string {
   if (gameId === 'bauernskat') return '/hub/bald-bauernskat.webp';
   // Mau-Mau (05.12.2026): ebenso das Bild der Vorschau.
   if (gameId === 'maumau') return '/hub/bald-maumau.webp';
+  // Schwimmen hat ebenso kein Banner — am 27.12. ist es im Cup geboostet,
+  // und ohne diese Zeile stünde dort ein leerer Kasten.
+  if (gameId === 'schwimmen') return '/hub/bald-schwimmen.webp';
   const name: Record<string, string> = {
     wizard: 'zauberer',
     easypoker: 'poker',

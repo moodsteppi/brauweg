@@ -201,6 +201,23 @@ export function laengeFaktor(spiel: string): number {
 export const BOT_GEWICHT = 0.5;
 
 /**
+ * Ein Gast als Gegner zählt wie ein Bot (21.12.2026). Ein Gastkonto kostet
+ * einen Klick: Mit einem zweiten Gerät ließen sich sonst „menschliche"
+ * Gegner herstellen, die absichtlich verlieren — Faktor 2 statt 1,25 für
+ * jede geschobene Runde. Gebucht wird dem Gast selbst trotzdem voll.
+ */
+export const GAST_GEWICHT = BOT_GEWICHT;
+
+/**
+ * Ein Tisch ohne einen einzigen menschlichen Gegner gibt die Hälfte
+ * (21.12.2026). Trophäen zählen Bot-Tische gar nicht (`countsForRanking`);
+ * der Cup soll auch allein spielbar bleiben, aber ohne diesen Faktor brachte
+ * ein Doppelkopf-Sieg gegen drei Bots am 24.12. 38 Pokale — wer abends
+ * Bots abspielt, hätte die Rangliste angeführt.
+ */
+export const OHNE_MENSCHEN = 0.5;
+
+/**
  * Mehr Gegner geben mehr, aber gedeckelt: ein Mensch als Gegner = 1,0,
  * jeder weitere Gegnerwert +0,5, höchstens 3,0. Ohne Deckel brächte eine
  * Partykiste zu zwölft das Elffache einer Schachpartie.
@@ -242,7 +259,9 @@ export interface CupRunde {
   readonly platz: number;
   /** Alle Plätze der Partie, auch der Bots. */
   readonly plaetze: readonly number[];
+  /** Menschliche Gegner mit eigenem Konto (Gäste zählen bei den Bots, siehe GAST_GEWICHT). */
   readonly gegnerMenschen: number;
+  /** Bots, Hausspieler und Gäste unter den Gegnern. */
   readonly gegnerBots: number;
   /** Die wievielte Runde dieses Spiels heute für dieses Konto (1 = erste). */
   readonly rundeHeute: number;
@@ -257,8 +276,8 @@ export const GRUND_PLATZ = 8;
 /**
  * Pokale für eine beendete Runde:
  *
- *   (2 + 8 · Platzanteil) · Gegnerfaktor · Länge · Boost · Abnahme,
- *   gerundet, mindestens 1.
+ *   (2 + 8 · Platzanteil) · Gegnerfaktor · Länge · Boost · Abnahme
+ *   · (½ ohne menschlichen Gegner), gerundet, mindestens 1.
  */
 export function pokaleFuer(r: CupRunde): number {
   const roh =
@@ -266,6 +285,7 @@ export function pokaleFuer(r: CupRunde): number {
     gegnerFaktor(r.gegnerMenschen, r.gegnerBots) *
     laengeFaktor(r.spiel) *
     r.boost *
-    abnahmeFaktor(r.rundeHeute);
+    abnahmeFaktor(r.rundeHeute) *
+    (r.gegnerMenschen > 0 ? 1 : OHNE_MENSCHEN);
   return Math.max(1, Math.round(roh));
 }

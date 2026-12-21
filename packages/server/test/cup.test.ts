@@ -24,10 +24,23 @@ import {
   pokaleFuer,
 } from '../src/cup.js';
 import { cupBuchen, cupStand } from '../src/cup-dienst.js';
+import {
+  CUP_SPIELE,
+  JE_TAKT,
+  PROFILE,
+  berlinerMitternacht,
+  cupHausspielerAn,
+  cupHausspielerSetzen,
+  denkeRundeAus,
+  pflegeCupHausspieler,
+  tagesAnteil,
+  tagesLaune,
+} from '../src/cup-hausspieler.js';
 import { buildApp } from '../src/http/app.js';
 import { PartyRuntime } from '../src/runtime/party.js';
 import { createSession } from '../src/auth/service.js';
-import { FREIGABE } from '../src/games/registry.js';
+import { FREIGABE, requireModule } from '../src/games/registry.js';
+import { createTable } from '../src/tables/service.js';
 import { createTestContext, createVerifiedAccount, schema as s, seedInvite } from './helpers.js';
 import { startHarness, tableWithTwoHumans } from './harness.js';
 import { TestClient } from './client.js';
@@ -129,9 +142,11 @@ test('Formel: Beispielrunden zum Nachrechnen', () => {
   assert.equal(pokaleFuer({ ...runde, spiel: 'doppelkopf', platz: 4 }), 6);
   // Mit Boost ×2 doppelt.
   assert.equal(pokaleFuer({ ...runde, spiel: 'doppelkopf', platz: 1, boost: 2 }), 60);
-  // Gegen drei Bots weniger: 10 · 1,25 · 1,5 = 18,75 → 19.
-  assert.equal(pokaleFuer({ ...runde, spiel: 'doppelkopf', platz: 1, gegnerMenschen: 0, gegnerBots: 3 }), 19);
-  // Farbduell gegen einen Bot verloren: 2 · 0,75 · 0,5 = 0,75 → trotzdem 1.
+  // Gegen drei Bots weniger: 10 · 1,25 · 1,5 · ½ (kein menschlicher Gegner) = 9,375 → 9.
+  assert.equal(pokaleFuer({ ...runde, spiel: 'doppelkopf', platz: 1, gegnerMenschen: 0, gegnerBots: 3 }), 9);
+  // Ein Mensch und zwei Bots: kein Halbieren, 10 · 1,5 · 1,5 = 22,5 → 23 (gerundet wird halb auf).
+  assert.equal(pokaleFuer({ ...runde, spiel: 'doppelkopf', platz: 1, gegnerMenschen: 1, gegnerBots: 2 }), 23);
+  // Farbduell gegen einen Bot verloren: 2 · 0,75 · 0,5 · ½ = 0,375 → trotzdem 1.
   assert.equal(
     pokaleFuer({ spiel: 'filler', platz: 2, plaetze: [1, 2], gegnerMenschen: 0, gegnerBots: 1, rundeHeute: 1, boost: 1 }),
     1,
@@ -200,11 +215,12 @@ test('Cup-Buchung: nur Plus, Bots und Verlassene ohne Pokale, doppelt gebucht z�
     jetzt: AM_24,
   };
   const gebucht = await cupBuchen(a.ctx.db, runde);
-  // Doppelkopf ist am 24.12. ×2 geboostet; Gegner: 2 Menschen + 1 Bot = 2,5 → Faktor 1,75.
-  // Anna: (2 + 8) · 1,75 · 1,5 · 2 = 52,5 → 53. Ben: (2 + 8 · 2/3) · 1,75 · 1,5 · 2 = 38,5 → 39.
+  // Doppelkopf ist am 24.12. ×2 geboostet. Gegner für Anna: Ben voll, Gustav
+  // (Gast) und der Bot je halb = 2 → Faktor 1,5.
+  // Anna: (2 + 8) · 1,5 · 1,5 · 2 = 45. Ben: (2 + 8 · 2/3) · 1,5 · 1,5 · 2 = 33.
   assert.deepEqual(gebucht, [
-    { seat: 0, pokale: 53, boost: 2 },
-    { seat: 1, pokale: 39, boost: 2 },
+    { seat: 0, pokale: 45, boost: 2 },
+    { seat: 1, pokale: 33, boost: 2 },
   ]);
   assert.deepEqual(await cupBuchen(a.ctx.db, runde), [], 'dieselbe Partie bucht kein zweites Mal');
 
@@ -289,6 +305,190 @@ test('Cup am Tisch: eine echte Partie bucht Pokale für beide Menschen', async (
   }
   assert.equal(zeilen.length, 2, 'je eine Zeile für Anna und Bert');
   assert.ok(zeilen.every((z) => z.pokale >= 1 && z.tag === '2026-12-25' && z.gameId === 'doppelkopf'));
+  // Und die Geräte erfahren es mit der Schlussnachricht („+x Cup-Pokale").
+  let schluss: { cupPokale?: { seat: number; pokale: number }[] } | undefined;
+  for (let i = 0; i < 50 && !schluss; i++) {
+    schluss = a.verlauf.find((m) => m.type === 'party' && (m as unknown as { cupPokale?: unknown[] }).cupPokale?.length) as typeof schluss;
+    if (!schluss) await new Promise((r) => setTimeout(r, 50));
+  }
+  assert.ok(schluss, 'Partie-Nachricht mit cupPokale');
+  assert.deepEqual(
+    schluss.cupPokale!.map((c) => c.pokale).sort(),
+    zeilen.map((z) => z.pokale).sort(),
+    'dieselben Zahlen wie gebucht',
+  );
   a.close();
   b.close();
+});
+
+test('Cup-Buchung: ein Gast als Gegner zählt wie ein Bot, bucht selbst aber voll', async (t) => {
+  const a = await aufbau();
+  t.after(() => a.close());
+  const gebucht = await cupBuchen(a.ctx.db, {
+    partyId: '00000000-0000-4000-8000-000000000099',
+    gameId: 'brochess',
+    sitze: [
+      { seat: 0, accountId: a.anna, bot: false },
+      { seat: 1, accountId: a.gast, bot: false },
+    ],
+    standings: [
+      { seat: 0, place: 1, left: false },
+      { seat: 1, place: 2, left: false },
+    ],
+    jetzt: AM_24,
+  });
+  // Anna gegen einen Gast: Gegner halb (0,75) und kein menschlicher Gegner (½):
+  // 10 · 0,75 · 1 · ½ = 3,75 → 4. Gustav hatte Anna als echte Gegnerin: 2 · 1 · 1 = 2.
+  assert.deepEqual(gebucht, [
+    { seat: 0, pokale: 4, boost: 1 },
+    { seat: 1, pokale: 2, boost: 1 },
+  ]);
+});
+
+// ---------------------------------------------------------------------------
+// Cup-Hausspieler
+// ---------------------------------------------------------------------------
+
+test('Cup-Hausspieler: Schalter wie die Tarnung — staging an, Produktion aus', () => {
+  assert.equal(cupHausspielerAn('staging', {}), true);
+  assert.equal(cupHausspielerAn('production', {}), false);
+  assert.equal(cupHausspielerAn('production', { CUP_HAUSSPIELER: 'an' }), true);
+  assert.equal(cupHausspielerAn('staging', { CUP_HAUSSPIELER: 'aus' }), false);
+});
+
+test('Cup-Hausspieler: Tageskurve und Berliner Mitternacht', () => {
+  // 23:00 UTC am 23.12. ist Mitternacht in Berlin (Winterzeit, +1).
+  assert.equal(tagesAnteil(new Date('2026-12-23T23:00:00Z')), 0);
+  assert.ok(tagesAnteil(new Date('2026-12-24T11:00:00Z')) < tagesAnteil(new Date('2026-12-24T19:00:00Z')));
+  assert.ok(tagesAnteil(new Date('2026-12-24T22:59:00Z')) > 0.97);
+  assert.equal(berlinerMitternacht(new Date('2026-12-24T19:30:15Z')).toISOString(), '2026-12-23T23:00:00.000Z');
+  for (const id of ['a', 'b', 'c']) {
+    const laune = tagesLaune(id, '2026-12-24');
+    assert.ok(laune >= 0.6 && laune <= 1.3);
+  }
+});
+
+test('Cup-Hausspieler: ausgedachte Runden bleiben im Rahmen des Spiels', () => {
+  let n = 0;
+  const zufall = (grenze: number) => (n++ * 7919) % grenze;
+  for (let konto = 0; konto < 28; konto++) {
+    const r = denkeRundeAus(konto, '2026-12-24', zufall);
+    assert.ok(CUP_SPIELE.includes(r.spiel), r.spiel);
+    assert.ok(r.platz >= 1 && r.platz <= r.sitze);
+    assert.ok(r.gegnerMenschen >= 0 && r.gegnerMenschen <= r.sitze - 1);
+  }
+});
+
+test('Cup-Hausspieler: Takt bucht nach Profil, Rangliste zeigt sie nur mit Schalter', async (t) => {
+  const a = await aufbau();
+  t.after(() => a.close());
+  const abends = new Date('2026-12-24T19:00:00Z'); // 20 Uhr in Berlin
+  let n = 0;
+  const zufall = (grenze: number) => (n++ * 104729) % grenze;
+
+  assert.equal(await pflegeCupHausspieler(a.ctx.db, new Date('2026-12-20T19:00:00Z'), zufall), 0, 'vor dem Cup nichts');
+
+  const erster = await pflegeCupHausspieler(a.ctx.db, abends, zufall);
+  assert.ok(erster > 0, 'abends ist schon einiges nachzuholen');
+  assert.ok(erster <= PROFILE.length * JE_TAKT, 'je Takt höchstens JE_TAKT Runden je Konto');
+  const zeilen = await a.ctx.db.select().from(s.cupPokal);
+  assert.equal(zeilen.length, erster);
+  assert.ok(zeilen.every((z) => z.pokale >= 1 && z.tag === '2026-12-24'));
+
+  // Ohne Schalter bleiben sie draußen, mit Schalter stehen sie drin.
+  const ohne = await cupStand(a.ctx.db, a.anna, abends);
+  assert.equal(ohne.teilnehmer, 0);
+  const mit = await cupStand(a.ctx.db, a.anna, abends, { mitHausspielern: true });
+  assert.ok(mit.teilnehmer > 10, `${mit.teilnehmer} Hausspieler in der Rangliste`);
+  assert.ok(mit.rangliste.some((z) => z.skin), 'manche tragen einen Skin');
+
+  // Weitere Takte holen auf, bis das Tagesziel erreicht ist — dann bucht keiner mehr.
+  let takte = 0;
+  while ((await pflegeCupHausspieler(a.ctx.db, abends, zufall)) > 0 && takte < 30) takte++;
+  assert.ok(takte < 30, 'das Ziel ist endlich');
+  assert.equal(await pflegeCupHausspieler(a.ctx.db, abends, zufall), 0);
+  const gesamt = (await a.ctx.db.select().from(s.cupPokal)).length;
+  assert.ok(gesamt <= PROFILE.reduce((x, y) => x + Math.floor(y * 1.3), 0), `${gesamt} Runden bis 20 Uhr`);
+});
+
+test('Cup-Hausspieler am Suchtisch: freie Plätze werden Hausspieler, als Bot und nie doppelt', async (t) => {
+  const a = await aufbau();
+  t.after(() => a.close());
+  const tisch = async (gameId: 'skat' | 'golf', accountId: string, sitze: number) => {
+    const modul = requireModule(gameId);
+    return createTable(a.ctx.db, {
+      accountId,
+      gameId,
+      config: modul.defaultConfig(),
+      seats: sitze,
+      rounds: modul.meta.suggestedRounds(sitze)[0]!,
+      visibility: 'on_request',
+      fillWithBots: true,
+      botNamen: true,
+    });
+  };
+  const sitzeVon = (tischId: string) =>
+    a.ctx.db.select().from(s.tableSeat).where(eq(s.tableSeat.tableId, tischId));
+
+  // Vor dem Cup bleibt alles den Bots.
+  const vorher = await tisch('skat', a.anna, 3);
+  assert.equal(await cupHausspielerSetzen(a.ctx.db, vorher.id, 'skat', new Date('2026-12-20T12:00:00Z')), 0);
+
+  // Im Cup: Skat zu dritt, Anna sitzt, zwei Plätze gehen an Hausspieler.
+  const skat = await tisch('skat', a.ben, 3);
+  assert.equal(await cupHausspielerSetzen(a.ctx.db, skat.id, 'skat', AM_24), 2);
+  const sitze = await sitzeVon(skat.id);
+  const haus = sitze.filter((x) => x.isBot && x.accountId);
+  assert.equal(haus.length, 2, 'zwei Hausspieler als Bot mit Konto');
+  const konten = await a.ctx.db.select().from(s.account).where(eq(s.account.hausspieler, true));
+  assert.ok(haus.every((x) => konten.some((k) => k.id === x.accountId)));
+  assert.equal(await cupHausspielerSetzen(a.ctx.db, skat.id, 'skat', AM_24), 0, 'voll ist voll');
+
+  // Wer schon an einem Tisch sitzt, kommt nicht an einen zweiten.
+  const zweiter = await tisch('skat', a.anna, 3);
+  await cupHausspielerSetzen(a.ctx.db, zweiter.id, 'skat', AM_24);
+  const ids = (await sitzeVon(zweiter.id)).filter((x) => x.isBot && x.accountId).map((x) => x.accountId);
+  assert.ok(ids.every((id) => !haus.some((x) => x.accountId === id)), 'keiner sitzt doppelt');
+
+  // Golf bleibt bei den Bots der Suche.
+  const golf = await tisch('golf', a.gast, 2);
+  assert.equal(await cupHausspielerSetzen(a.ctx.db, golf.id, 'golf', AM_24), 0);
+});
+
+test('Cup-Dev-Bereich: nur außerhalb der Produktion, nur mit Kennwort, beliebiger Tag', async (t) => {
+  const a = await aufbau();
+  t.after(() => a.close());
+  // aufbau() baut ohne `stage`, also als Produktion: die Routen gibt es nicht.
+  const kopf = await a.kopf(a.anna);
+  assert.equal((await a.app.inject({ method: 'GET', url: '/api/cup/dev?tag=2026-12-27', headers: { ...kopf, 'x-dev-passwort': '420' } })).statusCode, 404);
+
+  const runtime = new PartyRuntime(a.ctx.db, { botDelayMs: 0 });
+  const staging = await buildApp({ db: a.ctx.db, runtime, auth: a.ctx.auth, cookieSecure: false, sessionTtlDays: 30, stage: 'staging' });
+  t.after(async () => {
+    runtime.shutdown();
+    await staging.close();
+  });
+  const ohne = await staging.inject({ method: 'GET', url: '/api/cup/dev?tag=2026-12-27', headers: kopf });
+  assert.equal(ohne.statusCode, 403, 'ohne Kennwort');
+  const falsch = await staging.inject({ method: 'GET', url: '/api/cup/dev', headers: { ...kopf, 'x-dev-passwort': '419' } });
+  assert.equal(falsch.statusCode, 403);
+
+  const mit = await staging.inject({ method: 'GET', url: '/api/cup/dev?tag=2026-12-27', headers: { ...kopf, 'x-dev-passwort': '420' } });
+  assert.equal(mit.statusCode, 200, mit.body);
+  const stand = mit.json() as { heute: string; phase: string; probeTag: string };
+  assert.equal(stand.heute, '2026-12-27');
+  assert.equal(stand.phase, 'laeuft');
+  assert.equal(stand.probeTag, '2026-12-27', 'der Bildschirm zeigt „Probebetrieb“');
+
+  // Testrunde: Doppelkopf am 24.12. gegen Hausspieler, Platz 1 → wie unter Menschen, ×2.
+  const runde = await staging.inject({
+    method: 'POST',
+    url: '/api/cup/dev/runde',
+    headers: { ...kopf, 'x-dev-passwort': '420' },
+    payload: { spiel: 'doppelkopf', platz: 1, gegner: 'menschen', tag: '2026-12-24' },
+  });
+  assert.equal(runde.statusCode, 200, runde.body);
+  assert.deepEqual(runde.json(), { tag: '2026-12-24', boost: 2, pokale: 60, sitze: 4, platz: 1 });
+  const zeilen = await a.ctx.db.select().from(s.cupPokal);
+  assert.equal(zeilen.length, 4, 'Anna und drei Hausspieler gebucht');
 });

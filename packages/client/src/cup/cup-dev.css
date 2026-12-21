@@ -1,0 +1,74 @@
+/* Dev-Bereich des Cups (/dev/cup): Leiste oben, darunter der echte Cup-Bildschirm. */
+.cupdev {
+  min-height: 100dvh;
+  max-width: 30rem;
+  margin: 0 auto;
+  background: linear-gradient(180deg, #0c1716, #172925);
+  color: var(--hb-tinte);
+  font-family: var(--hb-txt);
+}
+.cupdev-mitte { padding: 40px 20px; text-align: center; }
+.cupdev-tor {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 64px 24px;
+}
+.cupdev-tor h1 { margin: 0; font: 400 32px/1.1 var(--hb-anz); color: var(--hb-gold-hell); }
+.cupdev-tor p { margin: 0; color: var(--hb-leise); }
+.cupdev-tor input,
+.cupdev-runde select {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--hb-kontur);
+  border-radius: 12px;
+  background: var(--hb-karte);
+  color: var(--hb-tinte);
+  font: 16px var(--hb-txt);
+}
+.cupdev-fehler { color: #ff8a8a !important; }
+.cupdev .cupdev-knopf {
+  /* Doppelt, weil `:is(.hb, .spe) button` aus hub-neu.css sonst gewinnt. */
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 12px;
+  background: linear-gradient(180deg, var(--hb-gold-hell), var(--hb-gold-tief));
+  color: #3a2500;
+  font: 400 17px var(--hb-anz);
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+.cupdev .cupdev-knopf.is-leise { background: var(--hb-karte-hoch); color: var(--hb-tinte); }
+.cupdev-leiste {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  background: #0c1716f2;
+  border-bottom: 2px dashed var(--hb-gold);
+}
+.cupdev-zeile { display: flex; justify-content: space-between; align-items: center; }
+.cupdev-zeile strong { font: 400 20px var(--hb-anz); color: var(--hb-gold-hell); }
+.cupdev-zeile a { color: var(--hb-leise); }
+.cupdev-tage { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+.cupdev .cupdev-tage button {
+  flex: none;
+  min-height: 36px;
+  padding: 4px 12px;
+  border: 1px solid var(--hb-kontur);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--hb-tinte);
+  font-weight: 800;
+  cursor: pointer;
+}
+.cupdev .cupdev-tage button.is-an { background: var(--hb-gold); color: #3a2500; border-color: var(--hb-gold); }
+.cupdev-runde { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+.cupdev-runde .cupdev-knopf { grid-column: span 3; }
+.cupdev-meldung { margin: 0; font-size: 14px; color: var(--hb-leise); }
+.cupdev-bild { position: relative; }

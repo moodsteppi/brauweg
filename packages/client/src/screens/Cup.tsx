@@ -158,8 +158,11 @@ export function Cup({
   aktiv,
   onPick,
   onSichern,
+  laden: ladenVon,
 }: {
   me: Me;
+  /** Nur der Dev-Bereich (`/dev/cup`): lädt einen anderen Stand als `GET /api/cup`. */
+  laden?: () => Promise<CupStand>;
   /** Der Reiter ist offen: dann frisch laden (er bleibt im Hub gerendert). */
   aktiv: boolean;
   onPick: (gameId: string) => void;
@@ -171,11 +174,10 @@ export function Cup({
 
   const laden = useCallback(() => {
     setFehler(false);
-    void api
-      .cup()
+    void (ladenVon ?? api.cup)()
       .then(setStand)
       .catch(() => setFehler(true));
-  }, []);
+  }, [ladenVon]);
 
   useEffect(() => {
     if (aktiv) laden();

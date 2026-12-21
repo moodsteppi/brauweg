@@ -33,6 +33,10 @@ const cup: Woerterbuch = {
   'cup.dein.vorher': 'Ab dem 24.12. bringt jede beendete Runde Pokale.',
   'cup.du': 'Du',
 
+  'cup.ende.pokale': '+{n} Cup-Pokale',
+  'cup.ende.boost': 'Boost ×{f} heute',
+  'cup.ende.unterzeile': 'BroweGGames-Cup',
+
   'cup.gast.titel': 'Als Gast nicht in der Rangliste',
   'cup.gast.text': 'Deine Pokale zählen erst mit eigenem Konto. Leg es jetzt an, dann stehst du sofort mit allen gesammelten Pokalen drin.',
   'cup.gast.gesammelt': 'Schon gesammelt:',
@@ -61,7 +65,7 @@ const cup: Woerterbuch = {
   'cup.regeln.titel': 'So gibt es Pokale',
   'cup.regeln.1': 'Jede beendete Runde in einem Spiel gibt Pokale, mindestens 1. Es gibt nur Plus, nie Minus.',
   'cup.regeln.2': 'Ein besserer Platz gibt mehr: 2 Pokale fürs Mitspielen, bis zu 8 dazu für Platz 1.',
-  'cup.regeln.3': 'Mehr Gegner geben mehr. Ein Bot zählt halb so viel wie ein Mensch.',
+  'cup.regeln.3': 'Mehr Gegner geben mehr. Bots und Gäste zählen halb so viel wie ein Mensch, ein Tisch ganz ohne menschliche Gegner gibt die Hälfte.',
   'cup.regeln.4': 'Lange Spiele wie Doppelkopf, Skat und Zauberer zählen ×1,5, kurze wie Filler ×0,5.',
   'cup.regeln.5': 'Geboostete Spiele geben ×1,5 oder ×2.',
   'cup.regeln.6': 'Je Spiel und Tag zählen die ersten 10 Runden voll, die nächsten 10 halb, danach ein Viertel.',

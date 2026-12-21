@@ -331,6 +331,8 @@ export interface PartyMessage {
    * Regal kein Platz mehr war. Leer, solange die Partie laeuft.
    */
   readonly kisten: readonly { seat: number; art?: string; voll?: boolean }[];
+  /** Cup-Pokale nach Partie-Ende je Sitz (BroweGGames-Cup), leer außerhalb des Cups. */
+  readonly cupPokale: readonly { seat: number; pokale: number; boost: number }[];
 }
 
 export interface ErrorMessage {

@@ -1631,6 +1631,23 @@ export const api = {
   overallRanking: () => request<RankingEntry[]>('/rankings'),
   /** BroweGGames-Cup: Rangliste, Boost-Plan, eigener Stand (server: src/cup-dienst.ts). */
   cup: () => request<CupStand>('/cup'),
+  /** Dev-Bereich des Cups (`/dev/cup`, nur staging): Stand an einem beliebigen Tag. */
+  cupDev: (kennwort: string, tag: string) =>
+    request<CupStand>(`/cup/dev?tag=${encodeURIComponent(tag)}`, { headers: { 'x-dev-passwort': kennwort } }),
+  /** Dev-Bereich: eine Testrunde für sich selbst buchen. */
+  cupDevRunde: (kennwort: string, runde: { spiel: string; platz: number; gegner: 'bots' | 'menschen'; tag: string }) =>
+    request<{ tag: string; boost: number; pokale: number; sitze: number; platz: number }>('/cup/dev/runde', {
+      method: 'POST',
+      body: JSON.stringify(runde),
+      headers: { 'x-dev-passwort': kennwort },
+    }),
+  /** Dev-Bereich: die Cup-Hausspieler sofort einen Takt spielen lassen. */
+  cupDevTakt: (kennwort: string, tag: string) =>
+    request<{ gebucht: number; tag: string; imCup: boolean }>('/cup/dev/takt', {
+      method: 'POST',
+      body: JSON.stringify({ tag }),
+      headers: { 'x-dev-passwort': kennwort },
+    }),
   /** Top 20 fuer einen Inhalt (bei Golf: eine Bahn) plus der eigene Platz. */
   bestenliste: (gameId: string, inhaltId: string) =>
     request<Bestenliste>(
