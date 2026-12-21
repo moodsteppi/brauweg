@@ -1214,6 +1214,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     requireAccount,
     limitAllgemein: LIMIT_ALLGEMEIN,
     mitHausspielern: cupHausspielerAn(deps.stage ?? 'production'),
+    stage: deps.stage,
   });
 
   // Tarnname am Tisch, nur für Admins (src/tarnname.ts).

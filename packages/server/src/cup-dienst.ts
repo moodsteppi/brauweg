@@ -61,9 +61,11 @@ export async function cupBuchen(
     readonly sitze: readonly CupSitz[];
     readonly standings: readonly CupStanding[];
     readonly jetzt?: Date;
+    /** Nur der Dev-Bereich (http/cup-routen.ts): bucht auf diesen Cup-Tag statt auf heute. */
+    readonly tag?: string;
   },
 ): Promise<CupBuchung[]> {
-  const tag = cupHeute(runde.jetzt);
+  const tag = runde.tag ?? cupHeute(runde.jetzt);
   if (cupPhase(tag) !== 'laeuft') return [];
 
   const plaetze = runde.standings.map((st) => st.place);
@@ -213,10 +215,11 @@ export async function cupStand(
   db: Db,
   accountId: string,
   jetzt?: Date,
-  optionen: { readonly mitHausspielern?: boolean } = {},
+  optionen: { readonly mitHausspielern?: boolean; readonly heute?: string } = {},
 ): Promise<CupStand> {
   const mitHausspielern = optionen.mitHausspielern ?? false;
-  const heute = cupHeute(jetzt);
+  // `heute` setzt nur der Dev-Bereich, um jeden Cup-Tag anzusehen.
+  const heute = optionen.heute ?? cupHeute(jetzt);
   const summe = sql<number>`cast(sum(${s.cupPokal.pokale}) as integer)`;
   const runden = sql<number>`cast(count(*) as integer)`;
 
@@ -287,7 +290,8 @@ export async function cupStand(
     start: CUP_START,
     ende: CUP_ENDE,
     sichtbarBis: CUP_SICHTBAR_BIS,
-    probeTag: cupProbe(),
+    // Im Dev-Bereich steht dort der gewählte Tag — der Bildschirm zeigt dann „Probebetrieb“.
+    probeTag: optionen.heute ?? cupProbe(),
     plan: boostSicht(heute),
     teilnehmer: rangliste.length,
     rangliste: rangliste.slice(0, RANGLISTE_LAENGE),

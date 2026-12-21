@@ -157,6 +157,13 @@ const devRunner = isDevFlag('runner');
  * sonst nur ueber Anmeldung, Datenbank und eine tatsaechlich offene Truhe.
  */
 const devTruhe = isDevFlag('truhe');
+/**
+ * Dev-Bereich des BroweGGames-Cups: `/dev/cup` (Kennwort, nur gegen staging).
+ * Auch im fertigen Bau, weil auf staging getestet wird — geschützt ist er
+ * über den Server, der die Routen auf der Produktion gar nicht anbietet.
+ */
+const devCup = isDevFlag('cup');
+const CupDev = lazy(() => import('./cup/CupDev').then((m) => ({ default: m.CupDev })));
 /** Das neue Hub mit dem Beispielkonto aus dem Entwurf — nur im Dev-Server. */
 const devWuerfelglanz = import.meta.env.DEV && istProbe('wuerfelglanz');
 const ProbeWuerfelglanz = lazy(() => import('./proben/wuerfelglanz/ProbeWuerfelglanz').then(m => ({ default: m.ProbeWuerfelglanz })));
@@ -251,7 +258,9 @@ const IceClash = lazy(() => import('./ice-clash/IceClash'));
 const BroRemote = lazy(() => import('./broremote/BroRemote').then(m => ({ default: m.BroRemote })));
 
 const SchwimmenProbe = lazy(() => import('./minispiele/schwimmen/Schwimmen'));
-const werkzeug = import.meta.env.DEV && istProbe('schwimmen') ? <SchwimmenProbe name="Du" schliessen={() => location.assign('/?dev=hub&tab=spiele')} /> : devWuerfelglanz ? <ProbeWuerfelglanz /> : devBock ? <ProbeBock /> : devStart ? (
+const werkzeug = devCup ? (
+  <CupDev />
+) : import.meta.env.DEV && istProbe('schwimmen') ? <SchwimmenProbe name="Du" schliessen={() => location.assign('/?dev=hub&tab=spiele')} /> : devWuerfelglanz ? <ProbeWuerfelglanz /> : devBock ? <ProbeBock /> : devStart ? (
   <ProbeStart />
 ) : devHub ? (
   <ProbeHub />

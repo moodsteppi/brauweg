@@ -454,3 +454,41 @@ test('Cup-Hausspieler am Suchtisch: freie Plätze werden Hausspieler, als Bot un
   const golf = await tisch('golf', a.gast, 2);
   assert.equal(await cupHausspielerSetzen(a.ctx.db, golf.id, 'golf', AM_24), 0);
 });
+
+test('Cup-Dev-Bereich: nur außerhalb der Produktion, nur mit Kennwort, beliebiger Tag', async (t) => {
+  const a = await aufbau();
+  t.after(() => a.close());
+  // aufbau() baut ohne `stage`, also als Produktion: die Routen gibt es nicht.
+  const kopf = await a.kopf(a.anna);
+  assert.equal((await a.app.inject({ method: 'GET', url: '/api/cup/dev?tag=2026-12-27', headers: { ...kopf, 'x-dev-passwort': '420' } })).statusCode, 404);
+
+  const runtime = new PartyRuntime(a.ctx.db, { botDelayMs: 0 });
+  const staging = await buildApp({ db: a.ctx.db, runtime, auth: a.ctx.auth, cookieSecure: false, sessionTtlDays: 30, stage: 'staging' });
+  t.after(async () => {
+    runtime.shutdown();
+    await staging.close();
+  });
+  const ohne = await staging.inject({ method: 'GET', url: '/api/cup/dev?tag=2026-12-27', headers: kopf });
+  assert.equal(ohne.statusCode, 403, 'ohne Kennwort');
+  const falsch = await staging.inject({ method: 'GET', url: '/api/cup/dev', headers: { ...kopf, 'x-dev-passwort': '419' } });
+  assert.equal(falsch.statusCode, 403);
+
+  const mit = await staging.inject({ method: 'GET', url: '/api/cup/dev?tag=2026-12-27', headers: { ...kopf, 'x-dev-passwort': '420' } });
+  assert.equal(mit.statusCode, 200, mit.body);
+  const stand = mit.json() as { heute: string; phase: string; probeTag: string };
+  assert.equal(stand.heute, '2026-12-27');
+  assert.equal(stand.phase, 'laeuft');
+  assert.equal(stand.probeTag, '2026-12-27', 'der Bildschirm zeigt „Probebetrieb“');
+
+  // Testrunde: Doppelkopf am 24.12. gegen Hausspieler, Platz 1 → wie unter Menschen, ×2.
+  const runde = await staging.inject({
+    method: 'POST',
+    url: '/api/cup/dev/runde',
+    headers: { ...kopf, 'x-dev-passwort': '420' },
+    payload: { spiel: 'doppelkopf', platz: 1, gegner: 'menschen', tag: '2026-12-24' },
+  });
+  assert.equal(runde.statusCode, 200, runde.body);
+  assert.deepEqual(runde.json(), { tag: '2026-12-24', boost: 2, pokale: 60, sitze: 4, platz: 1 });
+  const zeilen = await a.ctx.db.select().from(s.cupPokal);
+  assert.equal(zeilen.length, 4, 'Anna und drei Hausspieler gebucht');
+});
