@@ -338,7 +338,8 @@ export class Zombies {
       const stoff = new THREE.MeshStandardMaterial({ color: 0x1b2433, roughness: 0.85 }), schrift = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 });
       const m = new THREE.Group();
       const kappe = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.1, 0.075, 14), stoff); kappe.position.y = 0.0375; // reicht bis zum Boden des Bands
-      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.102, 0.102, 0.022, 14, 1, true), new THREE.MeshStandardMaterial({ color: 0xc9d63a, roughness: 0.6, side: THREE.DoubleSide })); // offener Ring: umgedreht sieht man innen den dunklen Stoff band.position.y = 0.012;
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.102, 0.102, 0.022, 14, 1, true), new THREE.MeshStandardMaterial({ color: 0xc9d63a, roughness: 0.6, side: THREE.DoubleSide })); // offener Ring: umgedreht sieht man innen den dunklen Stoff
+      band.position.y = 0.012;
       const schirm = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.01, 0.07), new THREE.MeshStandardMaterial({ color: 0x0c0f14, roughness: 0.4 })); schirm.position.set(0, 0.002, 0.1);
       m.add(kappe, band, schirm);
       // Kastenflächen: +x, -x, +y, -y, +z (vorn), -z (hinten)

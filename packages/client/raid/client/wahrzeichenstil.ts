@@ -299,18 +299,6 @@ export const WAHRZEICHEN_STIL = /* glsl */ `
       float zr = fract(v * 14.0), sp2 = fract(u * 3.2);
       if (zr < 0.35 && sp2 > 0.08 && sp2 < 0.9 && h21(vec2(floor(u * 3.2), floor(v * 14.0))) > 0.15) farbe = vec3(0.25, 0.26, 0.28);
       if (fract(v * 0.999) > 0.0 && v > 1.82 && v < 2.3) farbe = vec3(0.95, 0.75, 0.1);
-    } else if (art == 60.0) {
-      // Schaukasten der Gemeinde (Foto johannis_weit.jpg): Plakate und Zettel nebeneinander auf hellem Grund, hinter Glas
-      fKlein = false; fPortal = false; fLanz = false; fSchall = false; fRecht = false; fLat = false; fKreuz = false; fArkade = false;
-      farbe = vec3(0.78, 0.76, 0.7); rau = 0.15;
-      float feld = floor(u / 0.42), fu = fract(u / 0.42);
-      float hz = h21(vec2(feld, 3.0 + s * 9.0)), oben2 = 1.05 + 0.25 * hz + 0.45, unten2 = 1.05 + 0.08 * h21(vec2(feld, 7.0));
-      if (fu > 0.08 && fu < 0.92 && v > unten2 && v < oben2) {
-        vec3 pl = hz < 0.3 ? vec3(0.92, 0.9, 0.86) : hz < 0.55 ? vec3(0.35, 0.45, 0.62) : hz < 0.8 ? vec3(0.85, 0.82, 0.55) : vec3(0.62, 0.32, 0.3);
-        farbe = pl;
-        if (fract(v * 18.0) < 0.3 && fu > 0.2 && fu < 0.8 && v < oben2 - 0.12) farbe = mix(pl, vec3(0.15), 0.7); // Zeilen
-        if (v > oben2 - 0.1) farbe = mix(pl, vec3(0.1), 0.5); // Titel
-      }
     } else if (art == 59.0) {
       // heller grau-beiger Sandstein (Johannis-Nordvorhalle, Foto johannis_v7: 159/152/139), Quaderlagen
       // 11.12. vormittag: Wimperg im Foto johannis_v8 (Sonne) 176/161/152 – leicht rötlich, weniger gelb
@@ -938,27 +926,6 @@ export const WAHRZEICHEN_STIL = /* glsl */ `
       // 12.12. früh: Opalglas streut – ein Teil des Lichts kommt von innen, das glättet die Facetten der 16-Eck-Kugel (vorher hart
       // hell/dunkel je Fläche); nachts leuchtet die Kugel (vorher blieb sie dunkel)
       leuchten = farbe * 0.16 + vec3(1.0, 0.78, 0.5) * uNacht * 0.9;
-    } else if (art == 61.0) {
-      // Fassadenfahne mit Aufdruck: rundes Zeichen oben, darunter Schriftzeilen in Blöcken, Saumband unten.
-      // v = Höhe über dem Erdgeschossboden (Fahne 3,9..6,6 m), u quer über 0,9 m
-      fKlein = false; fPortal = false; fLanz = false; fSchall = false; fRecht = false; fLat = false; fKreuz = false; fArkade = false;
-      float uf = vStil.a > 0.5 ? L - u : u; // Rückseite: u läuft zur Wand, für das Muster spiegeln
-      farbe = vStil.rgb; rau = 0.8;
-      vec3 kon = dot(vStil.rgb, vec3(0.3, 0.59, 0.11)) > 0.6 ? vec3(0.12, 0.12, 0.14) : vec3(0.95, 0.94, 0.9);
-      float sa = fract(vStil.a * 2.0), vari = floor(sa * 3.0);
-      vec2 em = vec2(uf - 0.45, v - 5.95);
-      if (vari < 0.5) { if (abs(length(em) - 0.21) < 0.05 || length(em) < 0.09) farbe = kon; }        // Ring mit Punkt
-      else if (vari < 1.5) { if (length(em) < 0.24) farbe = kon; if (length(em - vec2(0.06, 0.05)) < 0.1) farbe = vStil.rgb; } // Kreis mit Aussparung
-      else { if (abs(em.x) + abs(em.y) < 0.26) farbe = kon; }                                          // Raute
-      for (int z = 0; z < 3; z++) {
-        float vz = 5.25 - float(z) * 0.32, hz = z == 0 ? 0.11 : 0.07;
-        if (abs(v - vz) < hz && uf > 0.12 && uf < 0.78) {
-          float blk = floor(uf / (z == 0 ? 0.11 : 0.07));
-          if (h21(vec2(blk, float(z) + sa * 17.0)) > 0.18) farbe = kon;
-        }
-      }
-      if (v < 4.08 && v > 3.96) farbe = kon;
-      farbe *= 0.9 + 0.1 * rauschen(vec2(uf, v) * 4.0);
     } else if (art == 51.0) {
       // Ladenmarkise: Farbe aus dem Stil, je nach Laden einfarbig oder mit cremefarbenen Streifen, ausgeblichen
       fKlein = false; fPortal = false; fLanz = false; fSchall = false; fRecht = false; fLat = false; fKreuz = false; fArkade = false;

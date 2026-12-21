@@ -2,17 +2,24 @@
 // Laufen, Rennen, Springen: gleiche Rechnung auf Client (Vorhersage) und Server.
 import type { Grundrisse } from './kollision.js';
 import { fahren } from './fahrzeuge.js';
+import { ueberGebiet, vorbei } from './flug.js';
 
 export const LAUF = 4.2, RENNEN = 6.8, SPRUNG = 5.2, SCHWERE = 16, RADIUS = 0.38, BESCHL = 30;
 
-/** luft: 0 = am Boden/Springen, 1 = Fall nach dem Absprung, 2 = Gleiter offen, 3 = Abstieg nach Dachberührung (zur Straße, dann senkrecht)
+/** luft: 0 = am Boden/Springen, 1 = Fall nach dem Absprung, 2 = Gleiter offen, 3 = Abstieg nach Dachberührung (zur Straße, dann senkrecht),
+ *  4 = sitzt im Flieger (21.12., flug.ts: fährt mit vx/vy geradeaus, Sprungtaste = raus)
  *  (12.12., Robin: Absprung mit Gleiter wie im Kart) */
 export interface Koerper { x: number; y: number; z: number; vx: number; vy: number; vz: number; blick: number; amBoden: boolean; luft?: number;
+  /** 21.12.: weiter Absprung aus dem Flieger (Raid) – stärker steuerbarer Fall, Sturzflug, schnellerer Gleiter; ohne: Werte vom 12.12. (Battle Royale) */
+  weit?: boolean;
   /** im Auto (fahrzeuge.ts): Fahrzeug-Id (fehlt/−1 = zu Fuß), Platz (0 Fahrer), Kurs des Wagens, Aufprall des letzten Takts */
   fz?: number; platz?: number; kurs?: number; rumms?: number }
 
 // Absprung: Höhe, Fall (Endgeschwindigkeit, Steuern), Gleiter (Tempo vor/zurück, Sinken), automatisch offen unter GLEIT_AUTO
 export const DACH_LUFT = 1.5, ABSPRUNG_HOEHE = 200, FALL_MAX = 38, FALL_STEUER = 11, GLEIT_AUTO = 45, GLEIT_TEMPO = 13, GLEIT_SINK = 4.5;
+/** 21.12. (Robin: „kann kaum kontrollieren, wo man hinfliegen möchte“): im Fall kam man höchstens ~50 m zur Seite. Jetzt aus 240 m rund 450 m weit:
+ *  Fall 24 m/s in jede Richtung, Shift = Sturzflug (schnell runter), Gleiter ab 130 m von Hand, unter 60 m von selbst */
+const WEIT = { FALL: 27, STURZ: 46, STEUER: 24, BESCHL: 26, AB: 130, AUTO: 60, TEMPO: 18, SINK: 5 };
 export interface Absicht {
   /** gewünschte Richtung relativ zum Blick: vor (+1) / zurück, rechts (+1) / links */
   vor: number; seit: number; rennen: boolean; springen: boolean; blick: number;
@@ -24,25 +31,34 @@ export const neuerKoerper = (x: number, y: number, z: number): Koerper => ({ x, 
 function fliegen(k: Koerper, a: Absicht, dt: number, welt: Grundrisse, hoehe: (x: number, y: number) => number, team: number) {
   k.blick = a.blick;
   if (k.luft === 3) { absteigen(k, dt, welt, hoehe); return; }
+  if (k.luft === 4) {
+    k.x += k.vx * dt; k.y += k.vy * dt; k.vz = 0; k.amBoden = false;
+    if ((a.springen && ueberGebiet(k.x, k.y)) || vorbei(k.x, k.y, k.vx, k.vy)) { k.luft = 1; k.weit = true; k.vx *= 0.5; k.vy *= 0.5; k.vz = -4; }
+    return;
+  }
+  const w = k.weit;
   const sin = Math.sin(a.blick), cos = Math.cos(a.blick);
   const boden0 = hoehe(k.x, k.y), ueber = k.z - boden0;
   let tvx: number, tvy: number, tvz: number, beschl: number;
   if (k.luft === 1) {
-    if ((a.springen && ueber < ABSPRUNG_HOEHE - 15) || ueber < GLEIT_AUTO) k.luft = 2;
+    if ((a.springen && ueber < (w ? WEIT.AB : ABSPRUNG_HOEHE - 15)) || ueber < (w ? WEIT.AUTO : GLEIT_AUTO)) k.luft = 2;
     let wx = a.vor * sin + a.seit * cos, wy = a.vor * cos - a.seit * sin;
     const l = Math.hypot(wx, wy); if (l > 1) { wx /= l; wy /= l; }
-    tvx = wx * FALL_STEUER; tvy = wy * FALL_STEUER; tvz = -FALL_MAX; beschl = 9;
+    const sturz = w && a.rennen, steuer = w ? (sturz ? WEIT.STEUER * 0.5 : WEIT.STEUER) : FALL_STEUER;
+    tvx = wx * steuer; tvy = wy * steuer; tvz = w ? -(sturz ? WEIT.STURZ : WEIT.FALL) : -FALL_MAX; beschl = w ? WEIT.BESCHL : 9;
   } else {
     // Gleiter: fliegt in Blickrichtung; vor = schneller und steiler, zurück = langsamer und flacher; seitlich leicht versetzen
-    const v = GLEIT_TEMPO + 5 * a.vor;
+    const v = (w ? WEIT.TEMPO : GLEIT_TEMPO) + (w ? 7 : 5) * a.vor;
     tvx = sin * v + cos * a.seit * 3; tvy = cos * v - sin * a.seit * 3;
-    tvz = -(GLEIT_SINK + 2.5 * Math.max(0, a.vor) - 1.2 * Math.max(0, -a.vor)); beschl = 7;
+    tvz = -((w ? WEIT.SINK : GLEIT_SINK) + 2.5 * Math.max(0, a.vor) - 1.2 * Math.max(0, -a.vor)); beschl = w ? 14 : 7;
   }
   const dvx = tvx - k.vx, dvy = tvy - k.vy, dl = Math.hypot(dvx, dvy), b = beschl * dt;
   if (dl <= b) { k.vx = tvx; k.vy = tvy; } else { k.vx += (dvx / dl) * b; k.vy += (dvy / dl) * b; }
   // senkrecht: Gleiter bremst den Fall kräftig (Schirm geht auf), sonst Schwere bis zur Endgeschwindigkeit
   if (k.vz > tvz) k.vz = Math.max(tvz, k.vz - SCHWERE * dt); else k.vz = Math.min(tvz, k.vz + (k.luft === 2 ? 30 : 6) * dt);
-  welt.schieben(k, k.vx * dt, k.vy * dt, RADIUS, k.z, team);
+  // klettern 0,05 (21.12.): Zäune, Autos und Stände haben keine Dachhöhe und hielten Flieger in JEDER Höhe fest – im Fall klebte man
+  // an unsichtbaren Säulen (ein Drittel bis die Hälfte der Flugzeit) und kam kaum vom Fleck
+  welt.schieben(k, k.vx * dt, k.vy * dt, RADIUS, k.z, team, 0.05);
   k.z += k.vz * dt;
   k.amBoden = false;
   const dach = welt.dachBei(k.x, k.y, k.z);

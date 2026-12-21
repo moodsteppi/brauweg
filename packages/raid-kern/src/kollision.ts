@@ -29,6 +29,9 @@ export class Grundrisse {
   readonly tuerHaus: Int32Array;
   /** je Haus: -2 = Tür offen, sonst Team, dem die Barrikade gehört (Team geht durch) */
   readonly sperre: Int16Array;
+  /** 21.12.: dieselbe Welt mit eigenen Barrikaden – die Welt teilen sich alle Räume des Servers; vorher blieb eine verbarrikadierte Tür in
+   *  der nächsten Runde und in den anderen Teamgrößen unsichtbar zu */
+  fuerRaum(): Grundrisse { return Object.assign(Object.create(Grundrisse.prototype) as Grundrisse, this, { sperre: new Int16Array(this.sperre.length).fill(-2) }); }
   private offen(e: number, team: number) { const h = this.tuerHaus[e]; if (h < 0) return false; const s = this.sperre[h]; return s === -2 || s === team; }
 
   constructor(p: Paket, kaesten: Iterable<KollKasten> = []) {
@@ -208,7 +211,7 @@ export class Grundrisse {
 
   /** z (optional): Höhe des Fragenden – liegt sie mehr als 2,5 m über dem höchsten Dach der Zelle, gibt es sofort null
    *  (alle Aufrufer vergleichen nur mit h + DACH_LUFT = h + 1,5) */
-  dachBei(x: number, y: number, z?: number): { h: number; rx: number; ry: number } | null {
+  dachBei(x: number, y: number, z?: number): { h: number } | null {
     if (z !== undefined && z > (this.dachZelle.get(schluessel(Math.floor(x / ZELLE), Math.floor(y / ZELLE))) ?? -1e9) + 2.5) return null;
     const k = this.kanten, n = this.dachZaehler; n.clear();
     for (const e of this.kantenIm(x, y - 0.01, x + 160, y + 0.01, this.tmpDach)) {
@@ -222,9 +225,7 @@ export class Grundrisse {
     let best = -1, h = -1e9;
     for (const [g, c] of n) if (c % 2 === 1 && this.dach[g] > h) { h = this.dach[g]; best = g; }
     if (best < 0) return null;
-    // 20.12.: Richtung zur nächsten Kante (rx, ry) entfernt – kein Aufrufer nutzte sie, die Suche im 80×80-m-Feld kostete beim
-    // Absprung ~6 % der Bildzeit (absteigen ruft dachBei jeden Takt); Feld bleibt für die Form erhalten
-    return { h, rx: 1, ry: 0 };
+    return { h };
   }
   private dachZaehler = new Map<number, number>();
 

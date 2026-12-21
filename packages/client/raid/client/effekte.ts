@@ -125,6 +125,15 @@ export class Effekte {
   private fleckGroesse: number[] = [];
   private fleckMat: THREE.MeshStandardMaterial | null = null;
 
+  /** 21.12.: Rauch und Funken aus dem Vorrat – vorher je Schuss neue Materialien, nach dem Verlöschen war das Programm wieder weg und
+   *  der nächste Einschlag übersetzte es neu */
+  private rauchFrei: THREE.Sprite[] = [];
+  private funkenFrei: THREE.PointsMaterial[] = [];
+  private rauchHolen(r: number, g: number, b: number): THREE.Sprite {
+    const s = this.rauchFrei.pop() ?? new THREE.Sprite(this.rauchMat.clone());
+    s.material.color.setRGB(r, g, b); s.material.opacity = this.rauchMat.opacity;
+    return s;
+  }
   constructor() {
     blitzMat.map = blitzTextur();
     for (const m of blitzMats) { m.map = blitzTextur(); m.rotation = Math.random() * Math.PI * 2; }
@@ -134,6 +143,7 @@ export class Effekte {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, -1000, 0]), 3));
     const vorlage = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 0.13, map: rundPunkt, alphaTest: 0.02, transparent: true, opacity: 0, depthWrite: false }));
     vorlage.frustumCulled = false; this.gruppe.add(vorlage);
+    { const f = new THREE.Points(g, funkenMat), r = new THREE.Sprite(this.rauchMat); f.visible = r.visible = false; this.gruppe.add(f, r); } // ebenso Funken und Rauch
     this.lochMaterial();
   }
 
@@ -156,7 +166,7 @@ export class Effekte {
     // Rauch: drei weiche Wolken an der Mündung, die erste schießt in Schussrichtung vor und bremst ab (Pistole war kaum zu sehen)
     const p = s.position, dx = bis[0] - von[0], dy = bis[2] - von[2], dz = -(bis[1] - von[1]), dl = Math.hypot(dx, dy, dz) || 1;
     for (let i = 0; i < 3 && this.rauch.length < 45; i++) {
-      const r = new THREE.Sprite(this.rauchMat.clone());
+      const { r: cr, g: cg, b: cb } = this.rauchMat.color, r = this.rauchHolen(cr, cg, cb);
       r.position.set(p.x + (Math.random() - 0.5) * 0.08, p.y + (Math.random() - 0.5) * 0.05, p.z + (Math.random() - 0.5) * 0.08);
       r.scale.setScalar(0.24 * stark);
       this.gruppe.add(r);
@@ -297,8 +307,7 @@ export class Effekte {
     }
     // Metall und Glas: kein Staub; Holz: brauner Staub
     for (let i = 0; i < (metall || glas || schild ? 0 : 2) && this.rauch.length < 60; i++) {
-      const m = this.rauchMat.clone(); if (holz) m.color.setRGB(0.6, 0.46, 0.32); else m.color.setRGB(0.72, 0.68, 0.6);
-      const r = new THREE.Sprite(m);
+      const r = holz ? this.rauchHolen(0.6, 0.46, 0.32) : this.rauchHolen(0.72, 0.68, 0.6);
       r.position.set(x + (dx / dl) * 0.08, z + (dy / dl) * 0.08, -y + (dz / dl) * 0.08);
       r.scale.setScalar(0.18 * stark);
       this.gruppe.add(r);
@@ -310,7 +319,7 @@ export class Effekte {
       const n = metall ? 12 : schild ? 14 : holz || glas ? 2 : 6, pos = new Float32Array(n * 3), v = new Float32Array(n * 3), sf = metall || schild ? 1.6 : 1;
       for (let i = 0; i < n; i++) { pos.set([x, z, -y], i * 3); v.set([((dx / dl) * 4 + (Math.random() - 0.5) * 6) * sf, ((dy / dl) * 4 + Math.random() * 3) * sf, ((dz / dl) * 4 + (Math.random() - 0.5) * 6) * sf], i * 3); }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-      const fm = funkenMat.clone(); if (schild) fm.color.setRGB(0.35, 0.7, 1);
+      const fm = this.funkenFrei.pop() ?? funkenMat.clone(); if (schild) fm.color.setRGB(0.35, 0.7, 1); else fm.color.copy(funkenMat.color);
       const p = new THREE.Points(g, fm); this.gruppe.add(p);
       this.spritzer.push({ punkte: p, v, rest: 0.18 });
     }
@@ -363,7 +372,7 @@ export class Effekte {
     }
     for (let i = this.rauch.length - 1; i >= 0; i--) {
       const r = this.rauch[i]; r.rest -= dt;
-      if (r.rest <= 0) { this.gruppe.remove(r.s); (r.s.material as THREE.Material).dispose(); this.rauch.splice(i, 1); continue; }
+      if (r.rest <= 0) { this.gruppe.remove(r.s); this.rauchFrei.push(r.s); this.rauch.splice(i, 1); continue; }
       r.s.position.addScaledVector(r.v, dt);
       const brems = Math.max(0, 1 - dt * 3); r.v.x *= brems; r.v.z *= brems; r.v.y = r.v.y * brems + 0.35 * (1 - brems); // vorn abbremsen, dann aufsteigen
       r.s.scale.setScalar(r.s.scale.x + dt * 0.8);
@@ -406,7 +415,7 @@ export class Effekte {
       }
       a.needsUpdate = true;
       (s.punkte.material as THREE.PointsMaterial).opacity = Math.min(1, s.rest * 3);
-      if (s.rest <= 0) { this.gruppe.remove(s.punkte); s.punkte.geometry.dispose(); (s.punkte.material as THREE.Material).dispose(); this.spritzer.splice(i, 1); }
+      if (s.rest <= 0) { this.gruppe.remove(s.punkte); s.punkte.geometry.dispose(); this.funkenFrei.push(s.punkte.material as THREE.PointsMaterial); this.spritzer.splice(i, 1); }
     }
   }
 }

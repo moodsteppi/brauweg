@@ -67,6 +67,8 @@ export class OnlineSitzung implements Sitzung {
   aufAenderung: () => void = () => {};
   /** Server hat eine neue Runde begonnen */
   aufNeu: () => void = () => {};
+  /** 21.12.: Verbindung weg (Server neu gestartet, Netz weg) – vorher fror das Spiel still ein */
+  aufAbbruch: () => void = () => {};
   private begruesst = false;
   bereit: Promise<void>;
   private ws: WebSocket;
@@ -77,6 +79,7 @@ export class OnlineSitzung implements Sitzung {
     this.bereit = new Promise((ok, fehl) => {
       this.ws.onopen = () => this.schicke({ t: 'hallo', name, skin, modus, ...(gruppe ? { gruppe } : {}) });
       this.ws.onerror = () => fehl(new Error('Server nicht erreichbar'));
+      this.ws.onclose = (e) => { if (this.begruesst) this.aufAbbruch(); else fehl(new Error(e.code === 4000 ? 'Die Runde ist voll' : e.reason || 'Server nicht erreichbar')); };
       this.ws.onmessage = (m) => {
         const n = JSON.parse(m.data as string) as AnClient;
         if (n.t === 'willkommen') {

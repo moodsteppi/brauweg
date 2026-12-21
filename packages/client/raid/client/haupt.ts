@@ -8,12 +8,12 @@ import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { weltAus } from '../../../raid-kern/src/weltLaden.ts';
 import type { Stufe } from '../../../raid-kern/src/stufen.ts';
-import { bewegen, neuerKoerper, type Absicht } from '../../../raid-kern/src/bewegung.ts';
+import { bewegen, neuerKoerper } from '../../../raid-kern/src/bewegung.ts';
 import { SPIELGEBIET, type Gelaende } from '../../../raid-kern/src/welt.ts';
 import { Raum, warteEcken, START_STANDARD } from '../../../raid-kern/src/raum.ts';
 import { SCHREI_WEITE } from '../../../raid-kern/src/zombies.ts';
 import { Wegenetz, type Strasse } from '../../../raid-kern/src/wegnetz.ts';
-import { TAKT, TEAMGROESSE, SKINS, type Eingabe as Eingabe_, type Modus } from '../../../raid-kern/src/protokoll.ts';
+import { TAKT, luftAus, TEAMGROESSE, SKINS, type Eingabe as Eingabe_, type Modus } from '../../../raid-kern/src/protokoll.ts';
 import { OfflineSitzung, OnlineSitzung, type Sitzung } from './netz.ts';
 import { grkPuffer } from '../../../raid-kern/src/kachelformat.ts';
 import { Andere } from './andere.ts';
@@ -35,6 +35,8 @@ import { feuertonnenSetzen } from './feuerstellen.ts';
 import { treppenBauen, treppenNaehe } from './treppen.ts';
 import { Kisten, KISTEN_HELL } from './kisten.ts';
 import { Abwurf } from './abwurf.ts';
+import { Flieger } from './flieger.ts';
+import { flugLage, ueberGebiet } from '../../../raid-kern/src/flug.ts';
 import { Raeder } from './raeder.ts';
 import { KAT } from '../../../raid-kern/src/haeuser.ts';
 import { Eingabe as EingabeGeraet, type Steuerung } from './eingabe.ts';
@@ -64,7 +66,7 @@ const GPU_NAME = (() => {
     return s;
   } catch { return ''; }
 })();
-const ONBOARD = !HANDY && !params.has('starkegpu') && (params.has('onboard')
+const ONBOARD = !HANDY && (params.has('onboard')
   || (/Intel|Radeon\(TM\) Graphics|Radeon Graphics|Vega \d+ Graphics|Microsoft Basic|SwiftShader|llvmpipe/i.test(GPU_NAME) && !/NVIDIA|GeForce|Intel.*Arc|Radeon RX|Radeon Pro/i.test(GPU_NAME)));
 const stufe = HANDY ? { radius: 450, fein: 180, schatten: 1024, pixel: Math.min(devicePixelRatio, 1.5) }
   : ONBOARD ? { radius: 650, fein: 260, schatten: 2048, pixel: Math.min(devicePixelRatio, 1.25) }
@@ -98,6 +100,7 @@ const granaten = new Granaten((x, y) => weltHoehe(x, y), (x0, y0, x1, y1, z) => 
 const AO_AUS = params.has('ohneao') || localStorage.getItem('raid-ohneao') === '1';
 // 20.12.: Onboard-Grafik ohne (zweiter Szenendurchlauf + volles 4×-MSAA-Zwischenbild); im Menü wieder einschaltbar
 let verdeckung = !HANDY && !AO_AUS && !ONBOARD ? new Verdeckung(renderer, szene, kamera) : null;
+verdeckung?.groesse(innerWidth, innerHeight);
 // 12.12. spät (Robin + Tom: „freezed immer mal wieder“, im Flug 7–9 s Standbild): compileAsync übersetzte für die Bildausgabe (sRGB,
 // Tonabbildung), gezeichnet wird mit Verdeckung aber ins lineare Zwischenbild – andere Programmschlüssel, also beim ersten echten Bild
 // alles noch einmal synchron (30 Programme). Daher jedes Vorab-Übersetzen mit dem Zwischenbild als Ziel.
@@ -131,7 +134,7 @@ let verdeckung = !HANDY && !AO_AUS && !ONBOARD ? new Verdeckung(renderer, szene,
 }
 
 // 21.12.: Neues erst zeigen, wenn sein Programm übersetzt ist (statt beim ersten Zeichnen darauf zu warten) – siehe einblenden.ts
-const einblenden = params.has('ohneeinblenden') ? null : new Einblenden(renderer, szene, kamera, () => (verdeckung ? verdeckung.ziel : null));
+const einblenden = params.has('aufnahme') ? null : new Einblenden(renderer, szene, kamera, () => (verdeckung ? verdeckung.ziel : null));
 
 // Himmel, Sonne, Dunst
 const sky = new Sky(); sky.scale.setScalar(3500); szene.add(sky);
@@ -195,7 +198,7 @@ const regelArgs = { bild: (a: Art) => regelBild?.(a) ?? null };
 const vorModus = params.get('modus') ?? localStorage.getItem('raid-modus') ?? 'squad';
 // Die Teamgröße wählt man in der Broweg-Lobby im Modus-Blatt (Robin, 20.12.2026: „das extra Menü war dafür
 // nicht gedacht“) — sie kommt als ?modus. Das eigene Startmenü bleibt nur zum Ausprobieren über ?menue.
-const modusWahlZeigen = params.has('menue') && !params.has('ohnemenue');
+const modusWahlZeigen = params.has('menue');
 const modusMenue: Promise<Modus> | null = modusWahlZeigen ? startmenue({
   ...regelArgs, vorwahl: vorModus in TEAMGROESSE ? (vorModus as Modus) : 'squad',
   link: serverAdresse ? (() => { const u = new URL(location.href); for (const k of ['name', 'skin', 'modus']) u.searchParams.delete(k); return u.toString(); })() : null,
@@ -223,7 +226,7 @@ for (let h = 0; h < haeuser.anzahl; h++) if (haeuser.art[h] === KAT.LADEN && hae
 }
 const raeder = new Raeder(radListe, HANDY ? 60 : 110, !HANDY);
 szene.add(raeder.gruppe);
-const baumbild = new Baeume(baeume, weltHoehe, true, HANDY ? 55 : 110, stufe.radius, params.has('winter'));
+const baumbild = new Baeume(baeume, weltHoehe, true, HANDY ? 55 : 110, stufe.radius);
 szene.add(baumbild.gruppe);
 // Grasbüschel und Sträucher in den Grünflächen (Robin 12.12. „Parks sehr low“)
 const rasen = new Rasen((x, y) => stadt.klasseBei(x, y), weltHoehe, HANDY, treppenNaehe(gel, 1.4), baeume);
@@ -267,9 +270,20 @@ function neueRundeLaden(text: string) {
   if (tipp) tipp.textContent = 'Gleiche Teamgröße, gleiche Gruppe – die Stadt wird frisch aufgebaut.';
   requestAnimationFrame(() => requestAnimationFrame(() => location.reload()));
 }
+/** 21.12.: Server weg oder Runde voll – sagen, was los ist, statt endlos zu laden oder still einzufrieren */
+function hinweisNeuLaden(text: string) {
+  if (document.getElementById('getrennt')) return;
+  document.exitPointerLock?.();
+  const d = document.createElement('div'); d.id = 'getrennt';
+  d.innerHTML = `<div><b></b><span>Deine Gruppe und Teamgröße bleiben.</span><button>Neu verbinden</button></div>`;
+  d.querySelector('b')!.textContent = text;
+  d.querySelector('button')!.onclick = () => location.reload();
+  document.body.appendChild(d);
+}
 if (sitzung instanceof OnlineSitzung) sitzung.aufNeu = () => neueRundeLaden('Neue Runde startet …');
 ladeSchritt(0.35, sitzung.online ? 'Verbinde mit dem Server …' : 'Runde wird vorbereitet …');
-await sitzung.bereit;
+try { await sitzung.bereit; } catch (e) { hinweisNeuLaden((e as Error).message); await new Promise(() => {}); }
+if (sitzung instanceof OnlineSitzung) sitzung.aufAbbruch = () => hinweisNeuLaden('Verbindung verloren');
 ladeSchritt(0.45, 'Häuser in der Nähe werden geladen …');
 const ich = neuerKoerper(-127, 498, weltHoehe(-127, 498));
 if (sitzung instanceof OfflineSitzung) Object.assign(ich, sitzung.raum.teilnehmer.get(sitzung.ichId)!.k);
@@ -308,6 +322,9 @@ szene.add(kisten.gruppe);
 kisten.setzen(sitzung.dinge);
 // 19.12. Nacht: Versorgungsabwurf am Fallschirm
 const abwurf = new Abwurf();
+// 21.12.: Flieger zum Absprung, Modell wie beim Abwurf
+const flug = sitzung.runde?.flug ?? null, flieger = flug ? new Flieger(flug) : null;
+if (flieger) { szene.add(flieger.gruppe); abwurf.modellDa = (v) => flieger.modell(v.clone()); }
 abwurf.truhe = () => kisten.truheTeile();
 abwurf.offenBei = (x, y) => kisten.offenBei(x, y);
 abwurf.flugKlang = (bis, nah, pan) => klang.flugzeug(bis, nah, pan);
@@ -336,7 +353,11 @@ szene.add(explosionen.gruppe);
 if (HANDY) { const l: THREE.Object3D[] = []; explosionen.gruppe.traverse((o) => { if ((o as THREE.PointLight).isPointLight) l.push(o); }); for (const o of l) o.removeFromParent(); }
 let explosionWarm = false;
 const rundebild = sitzung.runde ? new Rundebild(sitzung.runde, { renderer, szene, sonne, hemi, himmel: su, himmelMesh: sky, sonneRichtung, nacht: stadt.nacht, fog: nebel }, wege, weltHoehe, HANDY) : null;
-if (rundebild) { szene.add(rundebild.gruppe); rundebild.meinName = name; rundebild.meinTeam = sitzung.team; rundebild.online = sitzung.online; rundebild.neuLaden = () => neueRundeLaden('Neue Runde wird vorbereitet …');
+/** Raid verlassen: in Broweg zurück in die Lobby, in der Werkstatt neu laden */
+function zurLobby() { if (IM_BROWEG) location.href = '/'; else location.reload(); }
+if (rundebild) { rundebild.verlassen = zurLobby; szene.add(rundebild.gruppe); rundebild.meinName = name; rundebild.meinTeam = sitzung.team; rundebild.online = sitzung.online; rundebild.neuLaden = () => neueRundeLaden('Neue Runde wird vorbereitet …');
+  // 21.12.: in eine schon beendete Runde geraten (Wartezeit bis zur nächsten) → gleich die Wertung mit Countdown zeigen
+  if (sitzung.runde?.ende) rundebild.ereignis(['ende', JSON.stringify(sitzung.runde.ende)], sitzung.ichId, () => '');
   rundebild.kofferKlang = (art) => { if (art === 'da') klang.kofferDa(); else if (art === 'meins') klang.kofferMeins(); else if (art === 'fremd') klang.kofferFremd(); else klang.kofferFaellt(); };
 }
 /** wer lebt (für Zuschauen und Karte): id → [x, y, team] */
@@ -374,8 +395,6 @@ addEventListener('keydown', (e) => {
 });
 // Ausbau antippen (Handy) oder anklicken
 const bauTippen = (e: Event) => {
-  const z = (e.target as HTMLElement).closest<HTMLElement>('[data-bau]');
-  if (z && versteck?.drin) { e.preventDefault(); bauWahl = +z.dataset.bau!; bauZeit = 0.25; }
   if ((e.target as HTMLElement).closest('[data-lagermenue]')) { e.preventDefault(); e.stopPropagation(); rucksack.umschalten(true); }
 };
 el('versteck').addEventListener('touchstart', bauTippen, { passive: false });
@@ -383,12 +402,12 @@ el('versteck').addEventListener('mousedown', bauTippen);
 const anz = { name: el('waffe-name'), muni: el('waffe-muni'), taschen: el('taschen'), hinweis: el('hinweis'), meldung: el('meldung'), balken: el('balken'), balkenWert: el('balken').firstElementChild as HTMLElement, kreuz: el('trefferkreuz') };
 let inv: InventarSicht | null = null;
 // 20.12. abends: Lagermenü statt Rucksack-Liste (Robin: „das Lagermenü … wie BroLegends“)
-let nutzenKlick = 0, lagerKlick = 0;
+let versteckKlick = 0, lagerKlick = 0;
 const rucksack = lagermenueBauen({
   taschen: el('taschen'), flaeche: renderer.domElement, bild: (a) => dinge.bildVon(a, renderer),
   versteck: () => ({ drin: !!versteck?.drin, zeile: versteck?.eigeneZeile ?? null }),
   bauen: (nr) => { bauWahl = nr; bauZeit = 0.25; },
-  einlagern: () => { nutzenKlick = 0.2; },
+  einlagern: () => { versteckKlick = 0.2; },
   holen: () => { lagerKlick = 0.2; },
 });
 let fortschritt: { dauer: number; rest: number } | null = null;
@@ -482,7 +501,7 @@ const feuerKnopf = document.querySelector<HTMLElement>('[data-knopf="schiessen"]
 const granatKnopf = document.querySelector<HTMLElement>('[data-knopf="werfen"]');
 /** 19.12. Abend: Fundkarte wie im Battle Royale – neue Waffe ab Selten: Stufe, Name und zwei Werte mittig unten, 1,8 s, springt auf */
 const fundKarte = (() => {
-  const d = document.createElement('div');
+  const d = document.createElement('div'); d.id = 'fundkarte';
   // Handy: oben unter der Uhr (unten liegt dort der Aufheben-Hinweis über der Leiste)
   d.style.cssText = 'position:fixed;left:50%;' + (HANDY ? 'top:96px;' : 'bottom:24%;') + 'transform:translate(-50%,0) scale(.6);opacity:0;pointer-events:none;z-index:30;' +
     'padding:8px 22px 9px;border-radius:10px;text-align:center;font:600 13px/1.25 system-ui,sans-serif;color:#fff;' +
@@ -552,7 +571,8 @@ function invZeigen(i: InventarSicht) {
   if (handArt && art !== handArt) klang.ziehen(art); // 20.12.: Waffe ziehen
   handArt = art;
   figur.waffe(ARTEN.indexOf(art), i.hand === 1 ? i.fernStufe ?? 0 : i.hand === 0 ? i.nahStufe ?? 0 : 0);
-  { const r = i.hand === 1 && i.fern ? i.zweit : i.fern; figur.ruecken(r ? ARTEN.indexOf(r) : 0, i.hand === 1 && i.fern ? i.zweitStufe ?? 0 : i.fernStufe ?? 0); } // 20.12.: Rückenholster figur.laedt = i.laden > 0; figur.geladen1(i.magazin > 0); // 20.12.: Stufe färbt die Waffe; Sprengkopf des Werfers
+  { const r = i.hand === 1 && i.fern ? i.zweit : i.fern; figur.ruecken(r ? ARTEN.indexOf(r) : 0, i.hand === 1 && i.fern ? i.zweitStufe ?? 0 : i.fernStufe ?? 0); } // 20.12.: Rückenholster
+  figur.laedt = i.laden > 0; figur.geladen1(i.magazin > 0); // 20.12.: Stufe färbt die Waffe; Sprengkopf des Werfers
   const t = i.laden > 0 ? i.laden : i.heilen > 0 ? i.heilen : 0;
   if (t > 0 && !(alt && (alt.laden > 0 || alt.heilen > 0))) { fortschritt = { dauer: t, rest: t }; if (i.laden > 0) { const fehlt = (DINGE[art].waffe?.magazin ?? 6) - i.magazin; klang.nachladen(art, t, fehlt); figur.ladeStart(art, t, fehlt);
     // 20.12.: leeres Magazin fällt aus der Waffe, sobald sie in der Ladehaltung ist
@@ -560,7 +580,7 @@ function invZeigen(i: InventarSicht) {
   if (t === 0) { if (fortschritt && alt && alt.laden > 0 && fortschritt.rest > 0.15) klang.nachladenAus(); fortschritt = null; }
 }
 /** Richtung zur Quelle relativ zum Blick: -1 links … 1 rechts */
-const geraeusche = params.has('ohnegeraeusche') ? null : new Geraeusche(HANDY);
+const geraeusche = new Geraeusche(HANDY);
 function pan(x: number, y: number) { const w = Math.atan2(x - ich.x, y - ich.y) - blick.gier; return Math.sin(w); }
 function trefferZeigen(todlich: boolean, kopf = false) {
   anz.kreuz.style.color = todlich ? '#ff4040' : kopf ? '#ffd040' : '#fff';
@@ -824,7 +844,7 @@ function ereignis(e: (string | number)[]) {
     }
     case 'faehrte': { const t = rundebild?.ereignis(e, ichId, (id) => sitzung.steckbriefe.get(id)?.name ?? '?'); if (t) melden(t); break; }
     // Rundenende: Tot-/Gerettet-Schild weg, sonst liegen „Erwischt!“ und „Runde vorbei“ übereinander (allein gegen Bots)
-    case 'ende': totSchild.style.display = 'none'; rundebild?.ereignis(e, ichId, (id) => sitzung.steckbriefe.get(id)?.name ?? '?'); break;
+    case 'ende': totSchild.style.display = 'none'; document.body.classList.add('runde-vorbei'); rucksack.umschalten(false); eingabe.ruhigStellen(true); rundebild?.ereignis(e, ichId, (id) => sitzung.steckbriefe.get(id)?.name ?? '?'); break;
     case 'phase': case 'koffer': rundebild?.ereignis(e, ichId, (id) => sitzung.steckbriefe.get(id)?.name ?? '?'); break;
     case 'abwurf':
       abwurf.start(e[1] as number, e[2] as number, e[3] as number, e[4] as number, e[5] as number);
@@ -855,7 +875,7 @@ menueBauen({
     }
   },
   online: sitzung.online,
-  verlassen: () => { if (IM_BROWEG) location.href = '/'; else location.reload(); },
+  verlassen: zurLobby,
   laedt: () => !ladeFertig,
   modus,
   regeln: () => regelwerkOeffnen(regelArgs),
@@ -894,7 +914,7 @@ sitzung.aufStand = (st) => {
   if (!z) return;
   if (z[9] !== meinLeben) { meinLeben = z[9]; lebenBalken.style.width = `${meinLeben}%`; lebenBalken.style.background = meinLeben > 50 ? '#6fd36f' : meinLeben > 25 ? '#e6c84a' : '#e05050'; }
   const vx = ich.x, vy = ich.y;
-  Object.assign(ich, { x: z[1], y: z[2], z: z[3], vx: z[5], vy: z[6], vz: z[7], amBoden: (z[8] & 1) === 1, luft: (z[8] & 192) === 192 ? 3 : z[8] & 64 ? 1 : z[8] & 128 ? 2 : 0 });
+  Object.assign(ich, { x: z[1], y: z[2], z: z[3], vx: z[5], vy: z[6], vz: z[7], amBoden: (z[8] & 1) === 1, luft: luftAus(z[8]), weit: true });
   // im Auto? (Fahrer: der Körper ist der Wagen, Kurs aus der Fahrzeugzeile desselben Takts)
   const meins = autos.sitzt.get(sitzung.ichId), fzr = meins ? autos.zeilen.get(meins[0]) : undefined;
   Object.assign(ich, { fz: meins ? meins[0] : -1, platz: meins ? meins[1] : undefined, kurs: fzr ? fzr[4] : undefined });
@@ -908,7 +928,7 @@ if (eingabe.geraet === 'touch' || HANDY) document.body.classList.add('touch');
 for (const k of document.querySelectorAll<HTMLElement>('[data-knopf]')) {
   const n = k.dataset.knopf!;
   k.addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); eingabe.knopf(n, true); }, { passive: false });
-  k.addEventListener('touchend', (e) => { e.preventDefault(); eingabe.knopf(n, false); });
+  for (const art of ['touchend', 'touchcancel'] as const) k.addEventListener(art, (e) => { e.preventDefault(); eingabe.knopf(n, false); });
 }
 
 // Schulterkamera
@@ -916,7 +936,7 @@ for (const k of document.querySelectorAll<HTMLElement>('[data-knopf]')) {
 const SCHULTER = { hinten: 3.6, rechts: 0.7, hoch: 1.45, ueber: 0.35, zielHinten: 2.7, zielRechts: 1.55, zielHoch: 0.18 };
 // Pinguin-Skins sind runder und breiter als die Kuh: beim Zielen weiter rechts und etwas weiter weg (sonst halbe Bildbreite Pinguin)
 if (skin !== 'kuh') Object.assign(SCHULTER, { zielHinten: 3.0, zielRechts: 1.85 });
-let kamAbstand = SCHULTER.hinten, zielAnteil = 0, autoAnteil = 0, luftAnteil = 0;
+let kamAbstand = SCHULTER.hinten, zielAnteil = 0, autoAnteil = 0, luftAnteil = 0, flugAnteil = 0;
 // Kamera-Wackeln (0..1, wirkt quadratisch) und Rückstoß (Nicken nach oben, klingt schnell ab)
 let wackeln = 0, rueck = 0;
 /** 19.12.: F wird gehalten (Wurfvorschau), Loslassen wirft */
@@ -934,7 +954,7 @@ let wurfWahl = 0, wahlTaste = false;
 /** 19.12.: Salve (eigene Schüsse in Folge) für Kletterblick und Fadenkreuz */
 let salveC = 0, salveZeit = -9, zeitJetzt = 0;
 // 20.12. (Robin: „im BR darf es keine Verzögerung geben“): online eigene Schüsse sofort zeigen; Zeiten der noch unbestätigten Schüsse
-const schussVorhersage = !!serverAdresse && !params.has('ohnevorhersage');
+const schussVorhersage = !!serverAdresse;
 const schussVorher: number[] = [];
 const schussZahl = { vorher: 0, nachher: 0, alles: 0, ms: [] as number[] }; // Proben: eigene Schüsse je Teil, ms = Drücken → Server-Bestätigung
 let vorPause = 0;
@@ -947,7 +967,10 @@ function kameraSetzen(dt: number, zielen: boolean, ix: number, iy: number, iz: n
   // im Auto: Kamera hinter den Wagen (weiter weg, mittig, höher), beim Zielen der Mitfahrer wieder über die Schulter
   autoAnteil += (((ich.fz ?? -1) >= 0 && !zielen ? 1 : 0) - autoAnteil) * Math.min(1, dt * 3);
   // im Fall/Gleiten weiter weg und höher (Pinguin verdeckte sonst die halbe Stadt unten im Bild)
-  luftAnteil += (((ich.luft ?? 0) > 0 && (ich.luft ?? 0) < 3 ? 1 : 0) - luftAnteil) * Math.min(1, dt * 2);
+  luftAnteil += (((ich.luft ?? 0) > 0 && ich.luft !== 3 ? 1 : 0) - luftAnteil) * Math.min(1, dt * 2);
+  if (ich.luft === 4 && flugAnteil < 1 && flug) { blick.gier = Math.atan2(flug.dx, flug.dy); blick.neig = 0.3; } // beim Einsteigen: in Flugrichtung auf die Stadt schauen
+  // im Flieger: Kamera kreist weit um die Maschine; nach dem Sprung zieht sie an die Figur heran
+  if (ich.luft === 4) flugAnteil = 1; else flugAnteil = flugAnteil < 0.01 ? 0 : flugAnteil * Math.exp(-dt * 2.6);
   const kb = zeitJetzt < kisteBlickBis && !zielen ? 1 : 0;
   // Seite einmal zu Beginn wählen: rechts, außer dort ist es enger als links (drinnen an der Wand)
   if (kb && kisteAnteil < 0.02) {
@@ -957,14 +980,14 @@ function kameraSetzen(dt: number, zielen: boolean, ix: number, iy: number, iz: n
   }
   kisteAnteil += (kb - kisteAnteil) * Math.min(1, dt * (kb ? 4 : 2.5));
   const kw = kisteAnteil * kisteAnteil * (3 - 2 * kisteAnteil);
-  const hinten = THREE.MathUtils.lerp(SCHULTER.hinten, SCHULTER.zielHinten, zielAnteil) + 3.6 * autoAnteil + 2.4 * luftAnteil - 0.6 * kw;
+  const hinten = THREE.MathUtils.lerp(SCHULTER.hinten, SCHULTER.zielHinten, zielAnteil) + 3.6 * autoAnteil + 2.4 * luftAnteil - 0.6 * kw + 34 * flugAnteil;
   const rechts = THREE.MathUtils.lerp(SCHULTER.rechts, SCHULTER.zielRechts, zielAnteil) * (1 - autoAnteil) + 1.3 * kw * kisteSeite;
   const g = blick.gier, n = blick.neig;
   // Blickrichtung in Datenkoordinaten (x Ost, y Nord); neig > 0 schaut nach unten
   const fx = Math.sin(g) * Math.cos(n), fy = Math.cos(g) * Math.cos(n), fz = -Math.sin(n);
   const rx = Math.cos(g), ry = -Math.sin(g);
   // Drehpunkt über der Schulter, Kamera dahinter und etwas höher
-  const px = ix + rx * rechts * (1 - luftAnteil), py = iy + ry * rechts * (1 - luftAnteil), pz = iz + SCHULTER.hoch + SCHULTER.zielHoch * zielAnteil + 0.8 * autoAnteil + 1.2 * luftAnteil + 0.45 * kw;
+  const px = ix + rx * rechts * (1 - luftAnteil), py = iy + ry * rechts * (1 - luftAnteil), pz = iz + SCHULTER.hoch + SCHULTER.zielHoch * zielAnteil + 0.8 * autoAnteil + 1.2 * luftAnteil + 0.45 * kw + 3 * flugAnteil;
   const wx = px - fx * hinten, wy = py - fy * hinten;
   const frei = welt.strahl(ix, iy, wx + (wx - ix) * 0.12, wy + (wy - iy) * 0.12, pz);
   const ziel = Math.max(0.6, hinten * frei - 0.25);
@@ -992,10 +1015,12 @@ function kameraSetzen(dt: number, zielen: boolean, ix: number, iy: number, iz: n
 }
 
 let schattenTakt = 0;
+/** wohin die Kamera schaut: ich, mein Wagen oder (tot/raus) der Mitspieler, dem ich zuschaue – Schatten, Dinge, Möbel und Rasen dort (21.12.) */
+const sichtOrt = { x: ich.x, y: ich.y, z: ich.z };
 function schattenFolgen() {
-  const z = ich.z;
-  sonne.target.position.set(ich.x, z, -ich.y);
-  sonne.position.set(ich.x + sonneRichtung.x * 400, z + sonneRichtung.y * 400, -ich.y + sonneRichtung.z * 400);
+  const { x, y, z } = sichtOrt;
+  sonne.target.position.set(x, z, -y);
+  sonne.position.set(x + sonneRichtung.x * 400, z + sonneRichtung.y * 400, -y + sonneRichtung.z * 400);
   // auf Texel einrasten, damit Schatten beim Laufen nicht flimmern
   const texel = (sc.right - sc.left) / stufe.schatten;
   sonne.target.updateMatrixWorld();
@@ -1054,7 +1079,7 @@ Object.assign(window, {
       const t = sitzung.raum.teilnehmer.get(sitzung.ichId)!;
       aufheben(t.inv, { id: -1, art, n, x: t.k.x, y: t.k.y, z: t.k.z, stufe });
     },
-    bereit: () => stadt.ladend === 0 && stadt.geladen > 0 && figur.geladen && zombies.geladen,
+    bereit: () => stadt.ladend === 0 && stadt.geladen > 0 && figur.geladen && zombies.geladen && !(einblenden?.offen),
     schritt: (dt: number) => { FASSADEN_ZEIT.value += dt; bild(dt); },
   },
 });
@@ -1092,9 +1117,11 @@ function warteZeigen(s: number) {
   warteMarkenZeigen(s > 0);
   if (s <= 0) { if (vorher > 0) warteEl.classList.remove('an'); return; }
   const allein = sitzung instanceof OfflineSitzung;
-  const text = `<b>Warte-Lobby</b> · Absprung in ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}<small>Waffen liegen hier rundum, Zombies an den roten Säulen · kein Schaden an Spielern</small>` +
+  const text = `<b>Warte-Lobby</b> · Absprung in <span></span><small>Waffen liegen hier rundum, Zombies an den roten Säulen · kein Schaden an Spielern</small>` +
     (allein ? `<button>${HANDY ? 'Jetzt abspringen' : 'J – jetzt abspringen'}</button>` : '');
   if (warteEl.dataset.t !== text) { warteEl.innerHTML = text; warteEl.dataset.t = text; const k = warteEl.querySelector('button'); if (k) k.onclick = () => abspringenJetzt(); }
+  // nur die Sekunden ändern – der Knopf entstand sonst jede Sekunde neu und schluckte Klicks
+  const zeitEl = warteEl.querySelector('span'); if (zeitEl) zeitEl.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   warteEl.classList.add('an');
 }
 function abspringenJetzt() { if (sitzung instanceof OfflineSitzung && sitzung.raum.warte > 0) sitzung.raum.warte = 0.001; }
@@ -1108,7 +1135,9 @@ let luftText = '';
 function luftHinweis() {
   const l = ich.luft ?? 0, m = Math.max(0, Math.round(ich.z - weltHoehe(ich.x, ich.y)));
   const touch = document.body.classList.contains('touch');
-  const text = l === 1 ? `${m} m · ${touch ? 'Sprung-Knopf' : 'Leertaste'}: Gleiter öffnen (unter 45 m von selbst)` : l === 2 ? `${m} m · ${touch ? 'Stick' : 'W/S'} schneller/langsamer · ${touch ? 'wischen' : 'Maus'} lenkt` : l === 3 ? `${m} m · Landung auf der Straße` : '';
+  const hops = touch ? 'Hops' : eingabe.geraet === 'pad' ? 'A' : 'Leertaste';
+  const text = l === 4 ? (ueberGebiet(ich.x, ich.y) ? `${hops}: ABSPRINGEN · noch ${Math.max(0, Math.ceil((flug?.zu ?? 0) - (flieger?.zeit ?? 0)))} s · ${touch ? 'Karte' : 'M: Karte'}` : 'Gleich über der Stadt – Tür geht auf')
+    : l === 1 ? `${m} m · ${touch ? 'Feuer: Sturzflug' : eingabe.geraet === 'pad' ? 'Stick steuert · LB: Sturzflug' : 'WASD steuern · Shift: Sturzflug'} · ${m <= 130 ? `${hops}: Gleiter öffnen` : 'Gleiter ab 130 m'}` : l === 2 ? `${m} m · ${touch ? 'Stick' : 'W/S'} schneller/langsamer · ${touch ? 'wischen' : 'Maus'} lenkt` : l === 3 ? `${m} m · Landung auf der Straße` : '';
   if (text !== luftText) { luftText = text; luftEl.textContent = text; luftEl.style.display = text ? 'block' : 'none'; }
 }
 let zieltGerade = false;
@@ -1164,7 +1193,7 @@ function schussBild(id: number, nr: number, ex: number, ey: number, ez0: number,
         }
       }
       if (teil !== 'nachher') klang.schuss(art, Math.hypot(px - ich.x, py - ich.y), pan(px, py));
-      if (teil !== 'nachher' && id !== ichId) geraeusche?.schuss(px, py);
+      if (teil !== 'nachher' && id !== ichId) geraeusche.schuss(px, py);
 }
 /** 20.12. (Robin: „Spieler treffen gefühlt nicht möglich“): Fadenkreuz wird rot, wenn die Kugel – wie der Server sie rechnet:
  *  von der Figur Richtung zielGier, Höhe aus dem Zielstrahl – einen Zombie oder Gegner träfe (0,45 m seitlich, vor der ersten Wand) */
@@ -1232,10 +1261,11 @@ function festerTakt(s: Steuerung) {
   vorher.x = ich.x; vorher.y = ich.y; vorher.z = ich.z; vorher.kurs = ich.kurs ?? 0;
   // Absprung: solange der Ladebildschirm steht, keine Eingaben – der Server hält Springer ohne erste Eingabe in der Luft
   if (!ladeFertig && !params.has('aufnahme')) { sitzung.takt(); return; }
+  if (eingabe.abgebrochen) { eingabe.abgebrochen = false; wurfHalten = false; }
   const bauJetzt = bauZeit > 0 ? bauWahl : 0;
   const imVersteck = !!versteck?.drin;
-  const e: Eingabe_ = { seq: ++seq, vor: s.vor, seit: s.seit, rennen: s.rennen && !s.zielen, springen: s.springen, blick: blick.gier,
-    zielen: s.zielen, schuss: s.schiessen, nutzen: kisteNutzen(s.nutzen || nutzenKlick > 0), wechseln: s.wechseln && !imVersteck && !wurfHalten, nachladen: s.nachladen, heilen: s.heilen && !(imVersteck && bauJetzt), lager: s.lager || lagerKlick > 0, werfen: !s.werfen && wurfHalten && !imVersteck, wurfArt: wurfWahl, platz: !imVersteck && s.platz ? s.platz : undefined, bauen: bauJetzt || undefined, ...(fern.absicht ?? {}) };
+  const e: Eingabe_ = { seq: ++seq, vor: s.vor, seit: s.seit, rennen: s.geraet === 'touch' && ich.luft === 1 ? s.schiessen : s.rennen && !s.zielen, springen: s.springen, blick: blick.gier,
+    zielen: s.zielen, schuss: s.schiessen, nutzen: kisteNutzen(s.nutzen), versteck: s.versteck || versteckKlick > 0, wechseln: s.wechseln && !imVersteck && !wurfHalten, nachladen: s.nachladen, heilen: s.heilen && !(imVersteck && bauJetzt), lager: s.lager || lagerKlick > 0, werfen: !s.werfen && wurfHalten && !imVersteck, wurfArt: wurfWahl, platz: !imVersteck && s.platz ? s.platz : undefined, bauen: bauJetzt || undefined, ...(fern.absicht ?? {}) };
   if (fern.absicht?.blick !== undefined) blick.gier = fern.absicht.blick;
   if (e.zielen || e.schuss || e.werfen) { const strahl = zielStrahl(); if (strahl) Object.assign(e, strahl); }
   if (e.schuss && andere.sichtTick > 0 && !params.has('ohneausgleich')) e.sicht = Math.round(andere.sichtTick * 100) / 100; // 20.12.: Verzögerungsausgleich
@@ -1252,7 +1282,7 @@ function festerTakt(s: Steuerung) {
     schussBild(sitzung.ichId, ARTEN.indexOf(inv.fern), ex, ey, ez, 'vorher');
     // 20.12. (Robin: „keine Verzögerung“): Fadenkreuz rot auf einem Gegner → Trefferkreuz und -klang sofort, nicht erst mit der
     // Server-Antwort (~100 ms). Die Antwort bringt Zahl, Blut und Rot für tödlich; ihr weißes Kreuz entfällt dann (trefferVor)
-    if (!params.has('ohnetreffervorher') && kreuzAufGegner(undefined, VORHER_QUER)) { trefferVor.push(zeitJetzt); trefferVorZahl++; trefferZeigen(false); klang.treffer(true, Math.min(20, L), 0); }
+    if (kreuzAufGegner(undefined, VORHER_QUER)) { trefferVor.push(zeitJetzt); trefferVorZahl++; trefferZeigen(false); klang.treffer(true, Math.min(20, L), 0); }
   }
   wurfHalten = !!s.werfen && !imVersteck && !!(inv?.granaten || inv?.molotows);
   // Wahl gültig halten: nur, was man hat; beim Halten Q = umschalten (wenn beides da)
@@ -1275,12 +1305,12 @@ function hudZeichnen(dt: number) {
   const d = meinLeben > 0 && !binRaus && !imAuto ? dinge.naechstes(ich.x, ich.y, ich.z) : null;
   const kisteD = meinLeben > 0 && !binRaus && !imAuto ? kisten.naechsteZu(ich.x, ich.y, ich.z) : -1;
   zielKiste = false;
-  const vh = meinLeben <= 0 || binRaus || imAuto || (ich.luft ?? 0) > 0 ? null : versteck?.hinweis(ich.x, ich.y, inv, eingabe.geraet === 'pad' ? 'X' : eingabe.geraet === 'touch' ? 'Nutzen' : 'E');
+  const vh = meinLeben <= 0 || binRaus || imAuto || (ich.luft ?? 0) > 0 ? null : versteck?.hinweis(ich.x, ich.y, inv, eingabe.geraet === 'pad' ? 'Steuerkreuz links' : eingabe.geraet === 'touch' ? 'Versteck' : 'X', eingabe.geraet === 'pad' ? 'Steuerkreuz hoch' : eingabe.geraet === 'touch' ? 'Lager' : 'G');
   const an = !imAuto && meinLeben > 0 && !binRaus ? autos.naechstes(ich.x, ich.y, ich.z) : null;
   const tasteE = eingabe.geraet === 'pad' ? 'X' : eingabe.geraet === 'touch' ? 'Nutzen' : 'E';
   if (imAuto) {
     const touch = eingabe.geraet === 'touch';
-    anz.hinweis.innerHTML = `<kbd>${tasteE}</kbd>aussteigen` + (ich.platz === 0 ? (touch ? ` · Stick: Gas und Lenken · ${feuerKnopf?.textContent ?? 'Feuer'}: hupen` : ' · W/S Gas/Bremse · A/D lenken · Shift schneller · Maus links hupt') : ' · als Mitfahrer zielen und schießen');
+    anz.hinweis.innerHTML = `<kbd>${tasteE}</kbd>aussteigen` + (ich.platz === 0 ? (touch ? ` · Stick: Gas und Lenken · ${feuerKnopf?.textContent ?? 'Feuer'}: hupen` : eingabe.geraet === 'pad' ? ' · Stick: Gas und Lenken · RT hupt' : ' · W/S Gas/Bremse · A/D lenken · Shift schneller · Maus links hupt') : ' · als Mitfahrer zielen und schießen');
     anz.hinweis.style.display = 'block';
   } else if (an && an.platz >= 0 && (!d || an.d < 2.8)) {
     anz.hinweis.innerHTML = `<kbd>${tasteE}</kbd>${an.platz === 0 ? 'Auto fahren' : 'einsteigen (Mitfahrer)'}`;
@@ -1288,7 +1318,7 @@ function hudZeichnen(dt: number) {
   } else if (kisteD >= 0 && (!d || kisteD + 0.5 < Math.hypot(d.x - ich.x, d.y - ich.y))) {
     zielKiste = true;
     const p = Math.min(100, (kisteHalten / KISTE_HALTEN) * 100);
-    anz.hinweis.innerHTML = `<kbd>${tasteE}</kbd>${kisten.naechsteSorte === 3 ? 'Spind' : 'Kiste'} öffnen${eingabe.geraet === 'touch' ? '' : ' (halten)'}<i class="halten"><b style="width:${p.toFixed(0)}%"></b></i>`;
+    anz.hinweis.innerHTML = `<kbd>${tasteE}</kbd>${kisten.naechsteSorte === 3 ? 'Spind' : 'Kiste'} öffnen (halten)<i class="halten"><b style="width:${p.toFixed(0)}%"></b></i>`;
     anz.hinweis.style.display = 'block';
   } else if (d) {
     const taste = eingabe.geraet === 'pad' ? 'X' : eingabe.geraet === 'touch' ? 'Nutzen' : 'E';
@@ -1310,11 +1340,14 @@ function hudZeichnen(dt: number) {
     const h = vh;
     if (h) { anz.hinweis.innerHTML = h; anz.hinweis.style.display = 'block'; } else anz.hinweis.style.display = 'none';
   }
-  versteck?.panelZeigen(inv);
+  if (versteck && (meinLeben <= 0 || binRaus)) versteck.drin = false;
+  versteck?.panelZeigen();
   if (rucksack.offen) rucksack.zeichnen();
   document.body.classList.toggle('im-versteck', !!versteck?.drin);
+  document.body.classList.toggle('versteck-moeglich', !!vh && !vh.startsWith('Fremdes'));
+  document.body.classList.toggle('lager-moeglich', !!versteck?.drin || !!vh?.startsWith('Fremdes'));
   if (bauZeit > 0) bauZeit -= dt;
-  if (nutzenKlick > 0) nutzenKlick -= dt;
+  if (versteckKlick > 0) versteckKlick -= dt;
   if (lagerKlick > 0) lagerKlick -= dt;
   if (fortschritt) {
     fortschritt.rest -= dt;
@@ -1325,7 +1358,7 @@ function hudZeichnen(dt: number) {
   if (meldungZeit > 0) { meldungZeit -= dt; if (meldungZeit <= 0) anz.meldung.style.opacity = '0'; }
   for (const s of zombies.neueLaeufer(ich.x, ich.y, 45)) if (zeitJetzt - rudelKlang > 1.2) { rudelKlang = zeitJetzt; klang.schrei(s.d, pan(s.x, s.y), 1.45); } // 20.12.: Läufer-Rudel kreischt
   for (const s of zombies.neueSchreie(ich.x, ich.y, 60)) { klang.schrei(s.d, pan(s.x, s.y)); effekte.schreiWelle(s.x, s.y, weltHoehe(s.x, s.y), SCHREI_WEITE); } // Schreier entdeckt jemanden (13.12.), Welle sichtbar (20.12.)
-  if (geraeusche) { const an = (ich.luft ?? 0) === 0 && meinLeben > 0 && !binRaus; geraeusche.sichtbar(an); if (an) geraeusche.zeichnen(ich.x, ich.y, blick.gier, zombies.naheUnruhige(ich.x, ich.y, 22)); } // nicht im Flug/tot/raus
+  { const an = (ich.luft ?? 0) === 0 && meinLeben > 0 && !binRaus; geraeusche.sichtbar(an); if (an) geraeusche.zeichnen(ich.x, ich.y, blick.gier, zombies.naheUnruhige(ich.x, ich.y, 22)); } // nicht im Flug/tot/raus
   stoehnZeit -= dt;
   if (stoehnZeit <= 0) {
     stoehnZeit = 0.8 + Math.random() * 1.6;
@@ -1337,13 +1370,13 @@ function hudZeichnen(dt: number) {
 }
 
 let platzOffen = 0, rudelKlang = -9, schussOffen = false;
-const TIPP_TASTEN = ['springen', 'nutzen', 'nachladen', 'heilen', 'wechseln'] as const, tippOffen = new Set<(typeof TIPP_TASTEN)[number]>();
+const TIPP_TASTEN = ['springen', 'nutzen', 'versteck', 'nachladen', 'heilen', 'wechseln'] as const, tippOffen = new Set<(typeof TIPP_TASTEN)[number]>();
 /** 20.12.: vorhergesagte Treffer (Zeitpunkte), Zähler für Proben */
 const trefferVor: number[] = [];
 /** Vorhersage nur im Kern der Figur (Server-Radius 0,42 m + Streuung) – sonst Trefferkreuz ohne Treffer */
-const VORHER_QUER = Number(params.get('vorherquer') ?? 0.3);
+const VORHER_QUER = 0.3;
 let trefferVorZahl = 0, trefferVorBestaetigt = 0, trefferEigen = 0;
-let fpsZeit = 0, fpsZahl = 0, fps = 0, kachelZeit = 0, letzteSteuerung: Steuerung | null = null;
+let fpsZeit = 0, fpsZahl = 0, fps = 0, kachelZeit = 0, kachelSchritt = 0;
 /** Trefferstopp (Sekunden): Animationen von Figur und Zombies stehen kurz still – Gewicht beim Nahkampftreffer; Spiellogik läuft weiter */
 let trefferStopp = 0;
 // Ladebildschirm weg, sobald um die Figur alles da ist: keine Kachel mehr unterwegs (0,6 s am Stück), Figur geladen,
@@ -1356,23 +1389,65 @@ const einlauf = { zeit: 0, folge: 0 };
 // sobald der erste andere Spieler mit dem Skin in Sicht kam; Robin: „anfangs 10 FPS, mit der Zeit 25–30“): beim Einlaufen hinter dem
 // Ladebildschirm je Skin eine Figur nah und eine in Fernfassung vor die Kamera stellen – so werden Haupt-, Schatten- und Normalen-
 // Programme jetzt übersetzt. Danach aus der Szene, aber nicht entsorgen (sonst gibt three die Programme wieder frei).
-let skinsWarm = params.has('ohneskinwarm');
+let skinsWarm = false;
 const skinsWarmFiguren: Figur[] = [];
 function skinsVorwaermen() {
   skinsWarm = true;
   const g = new THREE.Group();
+  const waffen = ARTEN.map((_, nr) => nr).filter((nr) => ['nah', 'fern'].includes(DINGE[ARTEN[nr]].typ) && ARTEN[nr] !== 'faust');
   SKINS.forEach((s, i) => {
     for (const fern of [false, true]) {
       const f = new Figur(s); f.fern(fern); skinsWarmFiguren.push(f);
+      f.waffe(waffen[(i * 2 + +fern) % waffen.length], 1 + (i % 4)); // 21.12.: auch die Waffen in der Hand (samt Seltenheitsfarbe) vorher übersetzen
       const v = new THREE.Vector3((i - SKINS.length / 2) * 0.9, -1.2, fern ? -9 : -5).applyQuaternion(kamera.quaternion).add(kamera.position);
       f.wurzel.position.copy(v); g.add(f.wurzel);
     }
   });
+  // Schatten einzelner Gegenstände (Waffe in der Hand): sonst 200 ms Standbild beim ersten Aufheben (`notizen/schattenprogramme.cjs`).
+  // Alle Schatten teilen sich in three EIN Material; ob es mit oder ohne Textur übersetzt wird, entscheidet der erste Gegenstand nach einem
+  // instanzierten. Darum die feste Reihenfolge: instanziert → ohne Textur → instanziert → mit Textur
+  const wuerfel = new THREE.BoxGeometry(0.1, 0.1, 0.1), ohne = new THREE.MeshStandardMaterial({ color: 0x777777 });
+  const mit = new THREE.MeshStandardMaterial({ map: new THREE.DataTexture(new Uint8Array([119, 119, 119, 255]), 1, 1) }); mit.map!.needsUpdate = true;
+  for (const o of [new THREE.InstancedMesh(wuerfel, ohne, 1), new THREE.Mesh(wuerfel, ohne), new THREE.InstancedMesh(wuerfel, ohne, 1), new THREE.Mesh(wuerfel, mit)]) {
+    if (o instanceof THREE.InstancedMesh) o.setMatrixAt(0, new THREE.Matrix4());
+    o.castShadow = true; o.position.set(0, 0, -5).applyQuaternion(kamera.quaternion).add(kamera.position); g.add(o);
+  }
   szene.add(g); skinsWarmGruppe = g;
+  kampfVorwaermen();
 }
+/** 21.12. (Robin: „Rakete trifft ein, freezt immer noch“, `notizen/raketenruckler.cjs`: 1. Schuss 300 + 170 ms, danach 17): das Vorab-
+ *  Übersetzen reicht unter Windows nicht – ANGLE baut den letzten Teil jedes Programms erst beim ersten echten Zeichnen. Daher hinter
+ *  dem Ladebildschirm, wenn schon gezeichnet wird, einmal alles abfeuern, was im Kampf aufblitzt. Ohne Klang, danach leer geräumt. */
+function kampfVorwaermen() {
+  const v = new THREE.Vector3(0, 0, -7).applyQuaternion(kamera.quaternion).add(kamera.position);
+  const x = v.x, y = -v.z, z = v.y, r = new THREE.Vector3(1, 0, 0).applyQuaternion(kamera.quaternion);
+  const von: [number, number, number] = [x - r.x, y + r.z, z], bis: [number, number, number] = [x + r.x, y - r.z, z];
+  explosionen.explosion(v, 0.5); explosionen.schein(v);
+  for (const art of ['pistole', 'schrot', 'gewehr']) effekte.schuss(von, bis, 1, z - 1, art);
+  for (const stoff of ['stein', 'metall', 'holz', 'glas', 'schild'] as const) effekte.einschlag(x, y, z, von, 1, stoff);
+  effekte.fleck(x, y, z - 1); effekte.schreiWelle(x, y, z - 1, 3);
+  granaten.rakete(-1, x - r.x, y + r.z, z, r.x * 0.5, -r.z * 0.5, 0); granaten.wurf(-2, x, y, z, 0, 0, 0); granaten.wurf(-3, x, y, z, 0, 0, 0, true);
+  granaten.vorschau(true, x, y, z - 1, 0, 0);
+  // Anzeige ebenso (`notizen/anzeigehaenger.cjs`: erster Waffenfund mit Anzeige 180 + 70 + 50 ms, ohne Anzeige 0): Fundkarte und
+  // aufleuchtende Leiste einmal fast durchsichtig ÜBER dem Ladebildschirm zeigen – was verdeckt ist, bereitet der Browser nicht vor
+  document.body.classList.add('anzeige-warm'); fundZeigen('pistole', 3);
+  for (const p of hotbarPlaetze) { p.d.style.boxShadow = `inset 0 -4px 0 ${stufeCss(3)}, 0 0 13px ${stufeCss(3)}88`; p.d.classList.add('neu', 'aktiv'); if (!p.img.src) { p.img.src = dinge.bildVon('pistole', renderer); p.img.style.display = ''; p.art = ''; } }
+}
+function kampfWarmEnde() {
+  document.body.classList.remove('anzeige-warm'); clearTimeout(fundKarteAus); fundKarte.style.opacity = '0';
+  for (const p of hotbarPlaetze) { p.d.classList.remove('neu', 'aktiv'); p.d.style.boxShadow = ''; p.art = '?'; }
+  hotbarAlt = null; if (inv) hotbarZeigen(inv);
+  explosionen.leeren(); granaten.weg(-1); granaten.weg(-2); granaten.weg(-3); granaten.vorschau(false); }
 let skinsWarmGruppe: THREE.Group | null = null, skinsWarmBilder = 0;
 /** alle Vorwärm-Figuren geladen und mindestens 3 Bilder gezeichnet (höchstens bis 8 s Einlauf, dann geht es trotzdem los) */
-function skinsWarmFertig() { if (!skinsWarmGruppe) return true; if (skinsWarmFiguren.every((f) => f.geladen) && zombies.vorwaermen(kamera)) skinsWarmBilder++; return skinsWarmBilder >= 3; }
+function skinsWarmFertig() {
+  if (!skinsWarmGruppe) return true;
+  // nie aussortieren: die Figuren stehen vor der Kamera, aber oft außerhalb des Sonnenschatten-Ausschnitts – dann fehlte das Schattenprogramm
+  // der Waffe in der Hand (gemessen: 200 ms Standbild beim ersten Aufheben)
+  skinsWarmGruppe.traverse((o) => { o.frustumCulled = false; });
+  if (skinsWarmFiguren.every((f) => f.geladen) && zombies.vorwaermen(kamera)) skinsWarmBilder++;
+  return skinsWarmBilder >= 3;
+}
 function ladenPruefen(dt: number) {
   ladeZeit += dt;
   // erster Durchlauf: Szene steht (alle Lichter da) → Fassaden-Programme parallel übersetzen
@@ -1392,18 +1467,19 @@ function ladenPruefen(dt: number) {
     einlauf.zeit += dt; einlauf.folge = dt < 0.07 ? einlauf.folge + 1 : 0;
     if (!skinsWarm) skinsVorwaermen();
     if (einlauf.zeit < 0.05) ladeSchritt(0.97, 'Gleich geht’s los …');
-    if ((einlauf.folge < 20 || !skinsWarmFertig()) && einlauf.zeit < 8) return;
+    const bilderDa = dinge.bildVorrat(renderer); // Hotbar-Bildchen (vorher 1. Fund = Standbild)
+    if ((einlauf.folge < 20 || !skinsWarmFertig() || !bilderDa) && einlauf.zeit < 8) return;
     console.log(`[laden] eingelaufen nach ${einlauf.zeit.toFixed(1)} s`);
   }
   if (bereit) {
     ladeFertig = true;
-    if (skinsWarmGruppe) { szene.remove(skinsWarmGruppe); skinsWarmGruppe = null; zombies.vorwaermenEnde(); }
+    if (skinsWarmGruppe) { szene.remove(skinsWarmGruppe); skinsWarmGruppe = null; kampfWarmEnde(); zombies.vorwaermenEnde(); }
     // 20.12.: offline lief der Lobby-Countdown schon hinter dem Ladebildschirm (28 s Laden → nur noch 16 s Lobby) – ab hier neu
     if (sitzung instanceof OfflineSitzung && sitzung.raum.warte > 0) sitzung.raum.warte = OFFLINE_LOBBY;
     if (sitzung instanceof OnlineSitzung) sitzung.geladen(); ladeSchritt(1, 'Los!'); stadt.wahrzeichenFreigeben();
     // 13.12.: sofort entfernen – die 0,6-s-Überblendung des bildschirmfüllenden Verlaufs kostete ~120 ms Standbild (GPU/Compositing,
     // Hauptthread dabei untätig); mit hartem Schnitt 0 Hänger in fluglag
-    const l = document.getElementById('laden'); if (l) { l.classList.add('weg'); l.remove(); }
+    const l = document.getElementById('laden'); l?.remove();
   }
 }
 // 13.12.: leere Instanznetze (count 0) zeichnete Three trotzdem, auch im Schattenpass – am Markt (Handy) ~55 von 215 Aufrufen.
@@ -1411,7 +1487,6 @@ function ladenPruefen(dt: number) {
 const instanzNetze: THREE.InstancedMesh[] = [];
 let leerVersteckt = new Set<THREE.InstancedMesh>(), instanzSuche = 0;
 function leereAusblenden(dt: number) {
-  if (params.has('alleinst')) return; // Vergleich in Proben
   instanzSuche -= dt;
   if (instanzSuche <= 0) {
     instanzSuche = 2; instanzNetze.length = 0;
@@ -1480,7 +1555,8 @@ function bild(dt: number) {
   const animDt = trefferStopp > 0 ? 0 : dt;
   trefferStopp = Math.max(0, trefferStopp - dt);
   const s = eingabe.abholen(dt);
-  letzteSteuerung = s;
+  // 21.12.: tot oder raus: nur noch umsehen (vorher feuerte die Vorhersage nach dem Ausziehen weiter)
+  if (rundebild && (binRaus || meinLeben <= 0)) Object.assign(s, { vor: 0, seit: 0, rennen: false, springen: false, zielen: false, schiessen: false, nutzen: false, versteck: false, wechseln: false, nachladen: false, heilen: false, lager: false, werfen: false, platz: 0 });
   const feinDreh = (s.zielen ? 0.55 : 1) * (1 - 0.72 * fernrohrAnteil); // im Fernrohr feiner drehen (sonst springt das Bild)
   blick.gier += s.dreh * feinDreh;
   blick.neig = THREE.MathUtils.clamp(blick.neig + s.neig * feinDreh, -0.9, 1.1);
@@ -1501,26 +1577,32 @@ function bild(dt: number) {
   // in der Luft immer in Blickrichtung (beim Landeanflug zur Straße zeigte die Geschwindigkeit seitlich/rückwärts → Figur drehte sich zur Kamera um, Robin 12.12.)
   figurBlick = zieltGerade || (ich.luft ?? 0) > 0 ? blick.gier : tempo < 0.4 ? figurBlick : Math.atan2(ich.vx, ich.vy);
   figur.luft = ich.luft ?? 0;
+  figur.liegt = meinLeben <= 0;
   // im Auto: Fahrer zeichnet den Wagen aus der Vorhersage, Mitfahrer sitzen im geglätteten Wagen
   const imAuto = (ich.fz ?? -1) >= 0, amSteuer = imAuto && ich.platz === 0;
   let kurs = 0;
   if (amSteuer) { let dk = (ich.kurs ?? 0) - vorher.kurs; dk = Math.atan2(Math.sin(dk), Math.cos(dk)); kurs = vorher.kurs + dk * a; }
   autos.zeichnen(dt, amSteuer ? { id: ich.fz!, x, y, z, kurs } : undefined, { x, y });
   if (rundebild) rundebild.scheinwerfer = imAuto ? (autos.lage(ich.fz!) ?? null) : null;
-  motorKlang(imAuto, amSteuer ? Math.hypot(ich.vx, ich.vy) : imAuto ? (autos.zeilen.get(ich.fz!)?.[5] ?? 0) : 0, amSteuer ? s.vor : 0);
+  motorKlang(imAuto || ich.luft === 4, ich.luft === 4 ? 16 : amSteuer ? Math.hypot(ich.vx, ich.vy) : imAuto ? (autos.zeilen.get(ich.fz!)?.[5] ?? 0) : 0, amSteuer ? s.vor : 0);
   const sitz = amSteuer ? { ...sitzPunkt({ x, y, kurs }, 0), z, kurs } : imAuto ? autos.sitzLage(sitzung.ichId) : undefined;
   figur.sitzt = !!sitz;
   if (sitz) { figurBlick = sitz.kurs; figur.setzen(sitz.x, sitz.y, sitz.z, sitz.kurs, 0, animDt, true); }
   else figur.setzen(x, y, z, figurBlick, tempo, animDt, ich.amBoden);
   // Kamera folgt am Steuer von selbst dem Wagen, solange die Maus ruht
   if (amSteuer && tempo > 2 && Math.abs(s.dreh) < 1e-4) { let dg = kurs - blick.gier; dg = Math.atan2(Math.sin(dg), Math.cos(dg)); blick.gier += dg * Math.min(1, dt * 2.2); }
-  luftHinweis();
+  luftHinweis(); if (rundebild) rundebild.inDerLuft = (ich.luft ?? 0) > 0;
   andere.zeichnen(dt, { x: kamera.position.x, y: -kamera.position.z });
   zombies.zeichnen(animDt, kamera);
-  kisten.zeichnen(dt, ich.x, ich.y);
+  kisten.zeichnen(dt, sichtOrt.x, sichtOrt.y);
   if (rundebild) { rundebild.bewacht = kisten.bewacht(); rundebild.abwuerfe = [...abwurf.punkte(), ...kisten.abwuerfe().map((p) => ({ ...p, faellt: false }))]; }
   for (const p of kisten.abwuerfe()) abwurf.rauchSicher(p.x, p.y, p.z); // Spätkommer: Rauch für schon gelandete Abwürfe
   abwurf.zeichnen(dt, kamera.position);
+  if (flug && flieger && rundebild) {
+    const rz = warteRest > 0 ? 0 : rundebild.runde.zeit;
+    flieger.zeichnen(dt, rz, ich.luft === 4 ? { x, y, z } : null);
+    rundebild.flug = rz < flug.zu ? { von: flugLage(flug, flug.auf), bis: flugLage(flug, flug.zu), jetzt: flieger.zeit >= 0 ? { ...flugLage(flug, flieger.zeit), gier: Math.atan2(flug.dx, flug.dy) } : null } : null;
+  }
   // 19.12. Abend: geschlossene Waffenkiste in der Nähe glitzert hörbar (alle 1,3 s, bis 14 m)
   glitzerUhr -= dt;
   if (glitzerUhr <= 0) {
@@ -1535,8 +1617,8 @@ function bild(dt: number) {
     const f = stimmung.naechstesFeuer(ich.x, -ich.y);
     if (f && f.d < 14) klang.knistern(f.d, pan(f.x, -f.z), f.groesse);
   }
-  dinge.zeichnen(dt, ich.x, ich.y);
-  moebel.aktualisieren(ich.x, ich.y);
+  dinge.zeichnen(dt, sichtOrt.x, sichtOrt.y);
+  moebel.aktualisieren(sichtOrt.x, sichtOrt.y);
   effekte.zeichnen(dt);
   rasen.zeit(performance.now() / 1000);
   BODEN_NASS.value = Math.min(1, stadt.nacht.value * 1.2);
@@ -1551,6 +1633,7 @@ function bild(dt: number) {
   stimmung.nacht = stadt.nacht.value; stimmung.nebel = 0.65; stimmung.aktualisieren(dt, kamera);
   explosionen.helligkeit = 1 - 0.78 * stadt.nacht.value;
   explosionen.aktualisieren(dt);
+  explosionen.schein(granaten.raketenlicht());
   figur.zielen(zieltGerade);
   // Reflexvisier (13.12.): beim Zielen mit einer Schusswaffe roter Punkt im Ring (Schrot weiter Ring = Streuung, Gewehr mit Strichen)
   { const fa = inv && inv.hand === 1 && inv.fern ? inv.fern : null, v = zieltGerade && fa ? (fa === 'schrot' ? 'visier schrot' : fa === 'gewehr' ? 'visier gewehr' : 'visier') : '';
@@ -1572,7 +1655,7 @@ function bild(dt: number) {
     const f = ziel >= 0 ? andere.figur(ziel) : null;
     if (f) { kx = f.wurzel.position.x; ky = -f.wurzel.position.z; kz = f.wurzel.position.y; }
   }
-  figur.wurzel.visible = !binRaus && fernrohrAnteil < 0.6; // im Zielfernrohr verdeckt die eigene Figur sonst das Bild
+  figur.wurzel.visible = !binRaus && fernrohrAnteil < 0.6 && ich.luft !== 4; // im Zielfernrohr verdeckt die eigene Figur sonst das Bild
   kameraSetzen(dt, zieltGerade && !weg, kx, ky, kz);
   kameraFreiAnwenden();
   if (rundebild) {
@@ -1580,6 +1663,7 @@ function bild(dt: number) {
     for (const [id, p] of lebende) if (id !== sitzung.ichId && sitzung.steckbriefe.get(id)?.team === sitzung.team) team.push({ x: p[0], y: p[1] });
     rundebild.zeichnen(dt, kx, ky, kz, blick.gier, blick.neig, team, haeuser.bei(kx, ky) >= 0);
   }
+  sichtOrt.x = kx; sichtOrt.y = ky; sichtOrt.z = kz;
   schattenFolgen();
   // Explosion vorwärmen (einmal, sobald die ersten Kacheln stehen): sonst übersetzt der erste Knall alle Programme – gemessen 210 ms Standbild
   // compileAsync allein half nicht (Texturen/Puffer kommen erst beim ersten Zeichnen) – daher eine kleine echte Explosion 8 m vor der
@@ -1594,7 +1678,17 @@ function bild(dt: number) {
     kisten.vorwaermen(v);
   }
   kachelZeit -= dt;
-  if (kachelZeit <= 0) { stadt.aktualisieren(kamera.position.x, -kamera.position.z); stadt.schilderLicht(); baumbild.aktualisieren(kamera.position.x, -kamera.position.z); rasen.aktualisieren(kamera.position.x, -kamera.position.z); raeder.aktualisieren(kamera.position.x, -kamera.position.z); kachelZeit = 0.25; ortAnzeige.textContent = namen.bei(ich.x, ich.y); }
+  if (kachelZeit <= 0) {
+    // 21.12.: reihum statt alles im selben Bild (beim Laufen alle paar Meter eine Spitze)
+    const kx = kamera.position.x, ky = -kamera.position.z;
+    kachelZeit = 0.06;
+    switch (kachelSchritt++ % 4) {
+      case 0: stadt.aktualisieren(kx, ky); stadt.schilderLicht(); break;
+      case 1: baumbild.aktualisieren(kx, ky); break;
+      case 2: rasen.aktualisieren(kx, ky); break;
+      case 3: raeder.aktualisieren(kx, ky); ortAnzeige.textContent = namen.bei(ich.x, ich.y);
+    }
+  }
   kamera.updateMatrixWorld(); andere.schilderOrdnen(kamera, innerHeight, dt);
   bossAktualisieren();
   // solange die Fassaden-Programme im Hintergrund übersetzt werden, nicht zeichnen – der erste Zeichenaufruf würde sonst darauf warten
@@ -1603,6 +1697,7 @@ function bild(dt: number) {
   else {
     einblenden?.vorDemZeichnen();
     if (verdeckung) verdeckung.zeichnen(); else renderer.render(szene, kamera);
+    einblenden?.nachDemZeichnen();
   }
   if (!ladeFertig) ladenPruefen(dt);
   fpsZeit += dt; fpsZahl++;
@@ -1611,7 +1706,6 @@ function bild(dt: number) {
     melde(`${fps} fps · ${stadt.geladen} Kacheln${stadt.ladend ? ' (lädt)' : ''} · ${sitzung.online ? 'online' : 'offline'} · ${sitzung.steckbriefe.size}/24 · ${zombies.anzahl} Zombies · ${eingabe.geraet}${HANDY ? ' · Handy' : ''}${korrektur > 0.05 ? ` · Korrektur ${korrektur.toFixed(2)} m` : ''}`);
   }
 }
-void letzteSteuerung;
 
 let zuletzt = performance.now();
 function schleife() {

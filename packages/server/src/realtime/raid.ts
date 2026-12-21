@@ -203,7 +203,9 @@ export class RaidGateway {
       socket.end('HTTP/1.1 403 Forbidden\r\n\r\n');
       return;
     }
-    const ip = req.socket.remoteAddress ?? '';
+    // Hinter Railways Proxy ist die echte Adresse die erste in x-forwarded-for (wie http/app.ts) – sonst zählten alle Spieler als eine Adresse
+    const kette = [req.headers['x-forwarded-for']].flat()[0];
+    const ip = kette?.split(',')[0]?.trim() || req.socket.remoteAddress || '';
     if (this.wss.clients.size >= 48 || (this.jeIp.get(ip) ?? 0) >= 8) {
       socket.end('HTTP/1.1 429 Too Many Requests\r\n\r\n');
       return;
@@ -243,6 +245,7 @@ export class RaidGateway {
     ws.on('message', (roh) => {
       let n: AnServer;
       try { n = JSON.parse(roh.toString()) as AnServer; } catch { return; }
+      if (!n || typeof n !== 'object') return; // `null` ist gültiges JSON – ohne die Prüfung riss eine einzige Nachricht den ganzen Server mit
       if (n.t === 'hallo' && !this.runde.has(ws)) {
         const welt = this.weltLaden();
         if (!welt) { ws.close(4001, 'keine Weltdaten'); return; }
