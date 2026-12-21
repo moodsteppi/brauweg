@@ -3,43 +3,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-function krone(seed: number, detail = 3): THREE.BufferGeometry {
-  const teile: THREE.BufferGeometry[] = [];
-  let s = seed;
-  const zufall = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-  for (let k = 0; k < 7; k++) {
-    const g = new THREE.IcosahedronGeometry(1.6 + zufall() * 1.1, detail);
-    const p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-      const f = 0.82 + 0.28 * Math.abs(Math.sin(x * 3.1 + seed) * Math.cos(z * 2.7 + y * 1.9));
-      p.setXYZ(i, x * f, y * f * 0.85, z * f);
-    }
-    const w = (k / 7) * Math.PI * 2;
-    const r = k === 0 ? 0 : 1.7 + zufall();
-    g.translate(Math.cos(w) * r, 6.2 + zufall() * 2.2 + (k === 0 ? 1.4 : 0), Math.sin(w) * r);
-    teile.push(g.index ? g.toNonIndexed() : g);
-  }
-  const g = mergeGeometries(teile)!;
-  const farben = new Float32Array(g.attributes.position.count * 3);
-  for (let i = 0; i < g.attributes.position.count; i++) {
-    const y = g.attributes.position.getY(i);
-    const v = 0.75 + zufall() * 0.3 + (y - 7) * 0.04;
-    const gelb = zufall() * 0.15;
-    farben.set([(0.16 + gelb) * v, (0.27 + gelb * 0.6) * v, 0.09 * v], i * 3);
-  }
-  g.setAttribute('color', new THREE.BufferAttribute(farben, 3));
-  // Normalen von der Kronenmitte weg: wirkt weich wie Laub statt kantig
-  const nor = new Float32Array(g.attributes.position.count * 3);
-  for (let i = 0; i < g.attributes.position.count; i++) {
-    const x = g.attributes.position.getX(i), y = g.attributes.position.getY(i) - 7.2, z = g.attributes.position.getZ(i);
-    const l = Math.hypot(x, y, z) || 1;
-    nor.set([x / l, y / l, z / l], i * 3);
-  }
-  g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-  return g;
-}
-
 /**
  * Zweigtextur: links ein deckender Streifen (dort holen sich die Äste ihre Farbe), rechts feines Reisig auf transparentem Grund.
  * Wird mit der Rindenfarbe (Vertexfarben) multipliziert, Alpha-Test statt Sortierung.
@@ -311,7 +274,7 @@ export class Baeume {
       const form = birke ? 4 : faktor && faktor > 1.2 ? 2 : dicht[n] >= 6 && feld > 0.66 ? 3 : feld < 0.5 ? 0 : feld < 0.75 ? 1 : 2;
       this.stammFarbe.push(birke ? stammBirke : stammBraun);
       const v = Math.abs(Math.sin(x * 3.17 + y * 9.71) * 9973) % 1;
-      this.sorte.push(form * 2 + (v < 0.5 ? 0 : 1)); void n;
+      this.sorte.push(form * 2 + (v < 0.5 ? 0 : 1));
       const t2 = Math.abs(Math.sin(x * 5.3 + y * 1.9) * 4271) % 1, hell = 0.82 + Math.abs(Math.sin(x * 0.7 - y * 2.3) * 811) % 1 * 0.32;
       // Ton: gelbgrün (Linde/Birke) … neutral … blaugrün-dunkel (Eiche/Buche); im Winter nur Helligkeit
       const ton = winter ? new THREE.Color(hell, hell, hell)
@@ -352,6 +315,12 @@ export class Baeume {
       k.setColorAt(k.count, this.toene[i]);
       k.setMatrixAt(k.count++, this.matrizen[i]);
     });
-    for (const st of this.stufen) for (const im of [st.stamm, ...st.kronen]) { im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.computeBoundingSphere(); }
+    for (const st of this.stufen) for (const im of [st.stamm, ...st.kronen]) {
+      if (!im.count) continue;
+      // 21.12.: nur die belegten Plätze hochladen (0,2 statt 8,7 MB je Umsortieren)
+      const c = im.instanceColor!;
+      im.instanceMatrix.clearUpdateRanges(); im.instanceMatrix.addUpdateRange(0, im.count * 16); im.instanceMatrix.needsUpdate = true;
+      c.clearUpdateRanges(); c.addUpdateRange(0, im.count * 3); c.needsUpdate = true; im.computeBoundingSphere();
+    }
   }
 }

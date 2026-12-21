@@ -30,8 +30,6 @@ export const ZELLEN = ZELLEN_X * ZELLEN_Y;
 export const AUSZIEHEN = 8;
 /** Schaden je Sekunde in der Seuche */
 export const SEUCHE_SCHADEN = 1.2;
-/** Impfstoff-Koffer */
-export const KOFFER_WERT = 1500;
 
 export const zelleVon = (x: number, y: number) => {
   const i = Math.floor((x - SPIELGEBIET[0]) / ZELLE), j = Math.floor((y - SPIELGEBIET[1]) / ZELLE);

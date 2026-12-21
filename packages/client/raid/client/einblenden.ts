@@ -12,6 +12,8 @@ export class Einblenden {
   /** in diesem Bild neu angehängte Objekte (Object3D.add) */
   private neu = new Set<THREE.Object3D>();
   private wartend: Wartend[] = [];
+  /** 21.12.: noch versteckte Objekte (Proben warten darauf, sonst fehlen Häuser im Bild – runde30b/kachelstand_*.jpg) */
+  get offen() { return this.wartend.length; }
   /** Material + Objektart, deren Programm schon einmal fertig war – dann ist nichts zu tun (spart die Übersetzungsprüfung) */
   private bekannt = new Set<string>();
   /** Zählung für Proben */
@@ -38,14 +40,18 @@ export class Einblenden {
     return x === this.szene;
   }
 
-  /** einmal je Bild vor dem Zeichnen */
+  /** 21.12.: nur für die Dauer des Zeichnens versteckt – Module setzen `visible` jedes Bild selbst und hoben das Verstecken vorher auf */
+  private jetztWeg: THREE.Object3D[] = [];
+  nachDemZeichnen() { for (const o of this.jetztWeg) o.visible = true; this.jetztWeg.length = 0; }
+  private verstecken(o: THREE.Object3D) { if (o.visible) { o.visible = false; this.jetztWeg.push(o); } }
+
+  /** einmal je Bild vor dem Zeichnen (danach nachDemZeichnen) */
   vorDemZeichnen() {
     const jetzt = performance.now();
     // Wartende: fertig (oder nach 4 s, damit nie etwas verschwunden bleibt) → wieder zeigen
     for (let i = this.wartend.length - 1; i >= 0; i--) {
       const w = this.wartend[i];
-      if (jetzt < w.bis && !w.programme.every((p) => p.isReady())) continue;
-      if (!w.o.visible) w.o.visible = true;
+      if (jetzt < w.bis && !w.programme.every((p) => p.isReady())) { this.verstecken(w.o); continue; }
       this.wartend.splice(i, 1);
     }
     if (!this.neu.size) return;
@@ -95,7 +101,7 @@ export class Einblenden {
         }
       });
       // nur verstecken, was gerade sichtbar wäre (Vorrat, der versteckt angehängt wird, ist bis zum Aufdecken meist fertig)
-      if (programme.length && o.visible) { o.visible = false; this.zahl.versteckt++; this.wartend.push({ o, programme, bis: jetzt + 4000 }); }
+      if (programme.length && o.visible) { this.verstecken(o); this.zahl.versteckt++; this.wartend.push({ o, programme, bis: jetzt + 4000 }); }
     }
   }
 }

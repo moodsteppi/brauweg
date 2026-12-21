@@ -121,12 +121,28 @@ function tuerLochSchneiden(m: THREE.Object3D, box: THREE.Box3, loch: { breit: nu
   });
 }
 
+/** jede Datei nur einmal laden (21.12.: Laternen, Schalen … lagen je Exemplar samt Texturen im Speicher, ~45 MB) */
+const geladen = new Map<string, Promise<THREE.Object3D>>();
+function modell(datei: string, handy: boolean): Promise<THREE.Object3D> {
+  let v = geladen.get(datei);
+  if (!v) {
+    const lader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), voll = () => lader.loadAsync(`modelle/${datei}.glb`);
+    v = (handy ? lader.loadAsync(`modelle/${datei}_handy.glb`).catch(voll) : voll()).then((g) => g.scene);
+    geladen.set(datei, v);
+  }
+  return v.then((s) => s.clone());
+}
+
 function setzen(szene: THREE.Scene, hoehe: (x: number, y: number) => number, f: Figur, handy = false): void {
   // Tripo-Export ist meshopt-gepackt (EXT_meshopt_compression); Handy nimmt die vereinfachte Fassung (werkzeug/figuren_handy.mjs,
   // ~30 % der Dreiecke, 13.12.), fehlt sie, das volle Modell
-  const lader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  (handy ? lader.loadAsync(`modelle/${f.datei}_handy.glb`).catch(() => lader.loadAsync(`modelle/${f.datei}.glb`)) : lader.loadAsync(`modelle/${f.datei}.glb`)).then((g) => {
-    const m = g.scene;
+  modell(f.datei, handy).then((m) => {
+    // was an Netz oder Farbe geändert wird, vorher trennen – die Datei teilen sich alle Exemplare
+    if (f.laterne || f.tuerLoch || f.ton) m.traverse((o) => {
+      const me = o as THREE.Mesh; if (!me.isMesh) return;
+      if (f.laterne || f.tuerLoch) me.geometry = me.geometry.clone();
+      if (f.ton) me.material = Array.isArray(me.material) ? me.material.map((x) => x.clone()) : me.material.clone();
+    });
     let box = new THREE.Box3().setFromObject(m);
     const sk = f.breit ? f.breit / Math.max(box.max.x - box.min.x, box.max.z - box.min.z) : (f.hoch ?? 1) / (box.max.y - box.min.y);
     // Breite und Höhe beide gegeben: Höhe getrennt einpassen (Giebelrelief)

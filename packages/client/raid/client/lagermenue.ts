@@ -1,6 +1,6 @@
 // Übernommen aus der Werkstatt (entwuerfe/pc-spiel/spiel/src/client/lagermenue.ts) per werkzeug/nach_broweg.py – dort ändern, nicht hier.
 // Lagermenü (Robin 20.12. abends: „das Lagermenü – guck dir die Auswahl-Menüs von BroLegends an … Bilder, Regeln … das ist aktuell noch schwach“).
-// Ersetzt die Rucksack-Liste (rucksack.ts) und den Textkasten im Versteck. Vorbild ist der BroLegends-Händler: links Ausrüstung und
+// Ersetzt die Rucksack-Liste und den Textkasten im Versteck. Vorbild ist der BroLegends-Händler: links Ausrüstung und
 // Rucksack als Bildkarten, rechts das Versteck – Barrikade, Lager als Raster, Ausbau als Karten mit Bauteilen (hab/brauch) und Knopf.
 // Bilder: die echten Modelle (dinge.bildVon), sonst Zeichnungen – keine Emojis. Tab/I öffnet, am Handy die Taschenzeile.
 // Die Runde läuft weiter: WASD bewegt weiter, die Maus ist frei (Klicks im Menü schießen nicht), Klick ins Bild oder Tab schließt.
@@ -38,7 +38,6 @@ const ZEICHEN: Record<string, string> = {
   bett: '<path d="M2 11h20v5H2zM2 16h2v3H2zM20 16h2v3h-2zM4 7h6v4H4z"/>',
 };
 const svg = (n: string) => `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${ZEICHEN[n] ?? ZEICHEN.wert}</svg>`;
-const maske = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 const CSS = `
 #lagermenue { position: fixed; z-index: 35; right: 16px; top: 50%; transform: translateY(-50%); width: min(880px, calc(100vw - 32px)); max-height: calc(100vh - 56px);
@@ -98,13 +97,14 @@ body.touch .lm-raster { grid-template-columns: repeat(auto-fill, minmax(46px, 1f
 @media (max-width: 700px) { #lagermenue { grid-template-columns: 1fr; } #lagermenue .rechts { border-left: 0; padding-left: 0; border-top: 1px solid #ffffff14; padding-top: 10px; } }
 #taschen { cursor: pointer; pointer-events: auto; }
 body.lagermenue-offen #versteck { display: none !important; }
-.lm-zu { position: sticky; top: 0; float: right; border: 0; border-radius: 8px; background: #ffffff18; color: #fff; font: 700 12px system-ui; padding: 5px 10px; cursor: pointer; }
+.lm-zu { position: absolute; top: 8px; right: 10px; z-index: 2; border: 0; border-radius: 8px; background: #ffffff18; color: #fff; font: 700 12px system-ui; padding: 5px 10px; cursor: pointer; }
 `;
 
 export function lagermenueBauen(a: LagerArgs) {
   const css = document.createElement('style'); css.textContent = CSS; document.head.appendChild(css);
   const m = document.createElement('div'); m.id = 'lagermenue'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', 'Rucksack und Lager');
   document.body.appendChild(m);
+  const touch = () => document.body.classList.contains('touch');
   let offen = false, letzte: InventarSicht | null = null, altHtml = '';
   // Fäuste haben kein Modell → Zeichnung
   const bild = (art: Art) => { const u = art === 'faust' ? null : a.bild(art); return u ? `<img src="${u}" alt="">` : svg(art === 'faust' ? 'faust' : DINGE[art].typ); };
@@ -137,7 +137,7 @@ export function lagermenueBauen(a: LagerArgs) {
       <div class="lm-waffen">
         ${waffe(i.nah, i.nahStufe, 'Nahkampf', i.hand === 0)}
         ${waffe(i.fern, i.fernStufe, 'Waffe 1', i.hand === 1, i.fern && DINGE[i.fern].waffe?.muni ? ` · ${i.magazin}/${i.reserve}` : '')}
-        ${waffe(i.zweit, i.zweitStufe, 'Waffe 2', i.hand === 2, i.zweit && DINGE[i.zweit].waffe?.muni ? ` · ${i.zweitMagazin ?? 0}/${i.zweitReserve ?? 0}` : '')}
+        ${waffe(i.zweit, i.zweitStufe, 'Waffe 2', false, i.zweit && DINGE[i.zweit].waffe?.muni ? ` · ${i.zweitMagazin ?? 0}/${i.zweitReserve ?? 0}` : '')}
       </div>
       <div class="lm-werte">
         <span class="lm-wert"><i>${bild('verband')}</i>Verband ${i.verband}</span>
@@ -153,7 +153,7 @@ export function lagermenueBauen(a: LagerArgs) {
     </div>`;
     let rechts: string;
     if (!zeile) {
-      rechts = `<h3>Versteck</h3><div class="lm-leer">Euer Team hat noch kein Versteck. Geh in ein leeres Haus und drück dort <kbd>E</kbd> – dann könnt ihr Beute sicher einlagern, eine Barrikade bauen und ausbauen.</div>`;
+      rechts = `<h3>Versteck</h3><div class="lm-leer">Euer Team hat noch kein Versteck. Geh in ein leeres Haus und drück dort ${touch() ? '<kbd>Versteck</kbd>' : '<kbd>X</kbd>'} – dann könnt ihr Beute sicher einlagern, eine Barrikade bauen und ausbauen.</div>`;
     } else {
       const [, , hp, hpMax, , , bits] = zeile;
       const ausbau = AUSBAU.map((x, k) => {
@@ -167,13 +167,13 @@ export function lagermenueBauen(a: LagerArgs) {
       }).join('');
       rechts = `<h3>Versteck <small>${drin ? 'du bist drin' : 'nicht hier'}</small></h3>
         <div class="lm-zeile"><span>Barrikade</span><span>${Math.round(hp)}/${hpMax}</span></div><div class="lm-hp"><i style="width:${Math.round((hp / Math.max(1, hpMax)) * 100)}%"></i></div>
-        <div class="lm-knoepfe"><button class="lm-knopf haupt" data-lm="ein"${drin && i.rucksack.some((x) => x !== 'koffer') ? '' : ' disabled'}>Alles einlagern <kbd>E</kbd></button><button class="lm-knopf" data-lm="holen"${drin && lager.length && i.rucksack.length < i.platz ? '' : ' disabled'}>Alles holen <kbd>G</kbd></button></div>
+        <div class="lm-knoepfe"><button class="lm-knopf haupt" data-lm="ein"${drin && i.rucksack.some((x) => x !== 'koffer') ? '' : ' disabled'}>Alles einlagern <kbd>X</kbd></button><button class="lm-knopf" data-lm="holen"${drin && lager.length && i.rucksack.length < i.platz ? '' : ' disabled'}>Alles holen <kbd>G</kbd></button></div>
         <h4>Lager</h4><h3 style="margin-top:-4px">${lager.length}/${LAGER_MAX} <small>${wertLager} Punkte · zählt erst draußen</small></h3>
         ${raster(lager, LAGER_MAX)}
         <h4>Ausbau</h4><div class="lm-ausbau">${ausbau}</div>
         ${drin ? '' : '<div class="lm-leer">Einlagern, holen und bauen geht nur im Versteck.</div>'}`;
     }
-    const html = `${links}<div class="spalte rechts">${rechts}</div><div class="lm-fuss"><span><kbd>Tab</kbd> oder Klick ins Bild schließt · laufen geht weiter</span><span>Lager ${lager.length} · ${wertLager} Punkte</span></div>`;
+    const html = `${touch() ? '<button class="lm-zu" data-lm="zu">Schließen</button>' : ''}${links}<div class="spalte rechts">${rechts}</div><div class="lm-fuss"><span><kbd>Tab</kbd> oder Klick ins Bild schließt · laufen geht weiter</span><span>Lager ${lager.length} · ${wertLager} Punkte</span></div>`;
     if (html !== altHtml) { altHtml = html; m.innerHTML = html; }
   }
 
@@ -181,14 +181,15 @@ export function lagermenueBauen(a: LagerArgs) {
     if (an === offen) return;
     offen = an; m.classList.toggle('offen', offen); document.body.classList.toggle('lagermenue-offen', offen);
     if (offen) { altHtml = ''; zeichnen(); if (document.pointerLockElement) document.exitPointerLock(); }
-    else if (!document.body.classList.contains('touch') && !document.getElementById('menue')?.classList.contains('offen')) a.flaeche.requestPointerLock?.();
+    else if (!document.body.classList.contains('touch') && !document.body.classList.contains('runde-vorbei') && !document.getElementById('menue')?.classList.contains('offen')) a.flaeche.requestPointerLock?.();
   }
   // Klicks im Menü erreichen die Eingabe nicht (sonst schösse jeder Klick)
-  for (const t of ['mousedown', 'mouseup', 'touchstart', 'touchend', 'wheel'] as const) m.addEventListener(t, (e) => e.stopPropagation(), { passive: t !== 'mousedown' && t !== 'touchstart' });
+  for (const t of ['mousedown', 'touchstart', 'touchend', 'wheel'] as const) m.addEventListener(t, (e) => e.stopPropagation(), { passive: t !== 'mousedown' && t !== 'touchstart' });
   m.addEventListener('click', (e) => {
     const z = (e.target as HTMLElement).closest<HTMLElement>('[data-lmbau],[data-lm]');
     if (!z || (z as HTMLButtonElement).disabled) return;
-    if (z.dataset.lmbau) a.bauen(+z.dataset.lmbau);
+    if (z.dataset.lm === 'zu') umschalten(false);
+    else if (z.dataset.lmbau) a.bauen(+z.dataset.lmbau);
     else if (z.dataset.lm === 'ein') a.einlagern();
     else if (z.dataset.lm === 'holen') a.holen();
   });

@@ -5,8 +5,7 @@ import * as THREE from 'three';
 import type { Haeuser } from '../../../raid-kern/src/haeuser.ts';
 import type { Grundrisse } from '../../../raid-kern/src/kollision.ts';
 import type { VersteckZeile } from '../../../raid-kern/src/protokoll.ts';
-import { DINGE, type InventarSicht } from '../../../raid-kern/src/kampf.ts';
-import { AUSBAU, kostenText } from '../../../raid-kern/src/versteck.ts';
+import type { InventarSicht } from '../../../raid-kern/src/kampf.ts';
 
 export interface Marke { x: number; y: number; farbe: string; text: string }
 
@@ -77,7 +76,7 @@ export class Versteckbild {
   }
 
   /** Hinweis für die Stelle, an der ich stehe (oder null) */
-  hinweis(x: number, y: number, inv: InventarSicht | null, taste: string): string | null {
+  hinweis(x: number, y: number, inv: InventarSicht | null, taste: string, lagerTaste = 'G'): string | null {
     const hs = this.haeuser;
     const hier = hs.bei(x, y);
     this.drin = hier >= 0 && hier === this.eigenHaus;
@@ -94,8 +93,8 @@ export class Versteckbild {
     if (h < 0) for (const k of hs.nahe(x, y, 4)) { const tu = hs.tuerVon(k); if (Math.hypot(tu.x - x, tu.y - y) < 2.5) { h = k; break; } }
     if (h < 0) return null;
     const fremd = this.zeilen.find((r) => r[1] === h && r[0] !== this.team());
-    if (fremd) return fremd[4] >= 0 ? `Fremdes Versteck · <kbd>G</kbd>Lager plündern` : null;
-    if (this.eigenHaus < 0) return `<kbd>${taste}</kbd>Hier Versteck einrichten`;
+    if (fremd) return fremd[4] >= 0 ? `Fremdes Versteck · <kbd>${lagerTaste}</kbd>Lager plündern` : null;
+    if (this.eigenHaus < 0) return `<kbd>${taste}</kbd>Versteck hier wählen`;
     return null;
   }
 
@@ -103,25 +102,17 @@ export class Versteckbild {
   get eigeneZeile(): VersteckZeile | null { return this.zeilen.find((r) => r[1] === this.eigenHaus) ?? null; }
 
   /** Fenster rechts: nur im eigenen Versteck – seit 20.12. abends knapp, alles Weitere im Lagermenü (Tab) */
-  panelZeigen(inv: InventarSicht | null) {
+  private html = '';
+  panelZeigen() {
     const z = this.zeilen.find((r) => r[1] === this.eigenHaus);
     if (!this.drin || !z) { this.panel.style.display = 'none'; return; }
-    const [, , hp, hpMax, n, wert, bits] = z;
-    const lager = inv?.lager ?? [];
-    const zaehl = new Map<string, number>();
-    for (const a of lager) zaehl.set(a, (zaehl.get(a) ?? 0) + 1);
-    const liste = [...zaehl].map(([a, k]) => `${k}× ${DINGE[a as keyof typeof DINGE].name}`).join(', ') || 'leer';
-    const zeilen = AUSBAU.map((a, i) => {
-      const fertig = bits & (1 << i);
-      return `<div class="ab${fertig ? ' fertig' : ''}"${fertig ? '' : ` data-bau="${i + 1}"`}><kbd>${i + 1}</kbd><b>${a.name}</b>${fertig ? ' ✓' : ` <span>${kostenText(a)}</span>`}<small>${a.text}</small></div>`;
-    }).join('');
-    void liste; void zeilen;
+    const [, , hp, hpMax, n, wert] = z, touch = document.body.classList.contains('touch');
     const html = `<h3>Versteck</h3>
       <div class="hp"><i style="width:${Math.round((hp / hpMax) * 100)}%"></i></div><small>Barrikade ${hp}/${hpMax}</small>
       <p>Lager: <b>${n}</b> Sachen · ${wert} Punkte</p>
-      <p class="tipp"><kbd>Tab</kbd>Lagermenü · <kbd>E</kbd>einlagern · <kbd>G</kbd>holen</p>
+      ${touch ? '' : '<p class="tipp"><kbd>Tab</kbd>Lagermenü · <kbd>X</kbd>einlagern · <kbd>G</kbd>holen</p>'}
       <div class="ab" data-lagermenue style="cursor:pointer;text-align:center"><b>Lagermenü öffnen</b></div>`;
-    if (this.panel.innerHTML !== html) this.panel.innerHTML = html;
+    if (this.html !== html) { this.html = html; this.panel.innerHTML = html; }
     this.panel.style.display = 'block';
   }
 }
