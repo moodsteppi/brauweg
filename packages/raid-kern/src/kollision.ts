@@ -31,7 +31,7 @@ export class Grundrisse {
   readonly sperre: Int16Array;
   /** 21.12.: dieselbe Welt mit eigenen Barrikaden – die Welt teilen sich alle Räume des Servers; vorher blieb eine verbarrikadierte Tür in
    *  der nächsten Runde und in den anderen Teamgrößen unsichtbar zu */
-  fuerRaum(): Grundrisse { return Object.assign(Object.create(Grundrisse.prototype) as Grundrisse, this, { sperre: new Int16Array(this.sperre.length).fill(-2) }); }
+  fuerRaum(): Grundrisse { return Object.assign(Object.create(Grundrisse.prototype) as Grundrisse, this, { sperre: new Int16Array(this.sperre.length).fill(-2), kisten: new Map(), kistenRaster: new Map() }); }
   private offen(e: number, team: number) { const h = this.tuerHaus[e]; if (h < 0) return false; const s = this.sperre[h]; return s === -2 || s === team; }
 
   constructor(p: Paket, kaesten: Iterable<KollKasten> = []) {
@@ -124,6 +124,39 @@ export class Grundrisse {
       for (let cy = Math.floor(y0 / ZELLE); cy <= Math.floor(y1 / ZELLE); cy++)
         for (const e of this.raster.get(schluessel(cx, cy)) ?? []) aus.add(e);
     return aus;
+  }
+
+  /** 21.12.: große Kisten im Freien sind fest (seit sie hüfthoch sind, lief man sichtbar mitten hindurch). Kommen und gehen mit der Runde,
+   *  daher nicht in den Kanten; Server (Raum) und Client (kisten.ts) führen dieselbe Liste, sonst zuckt die Vorhersage. */
+  private kisten = new Map<number, { x: number; y: number; z: number; ux: number; uy: number; l: number; t: number; h: number }>();
+  private kistenRaster = new Map<number, number[]>();
+  kisteFest(id: number, x: number, y: number, z: number, dreh: number, l: number, t: number, h: number) {
+    this.kisteFrei(id);
+    this.kisten.set(id, { x, y, z, ux: Math.cos(dreh), uy: Math.sin(dreh), l: l / 2, t: t / 2, h });
+    const s = schluessel(Math.floor(x / ZELLE), Math.floor(y / ZELLE)); (this.kistenRaster.get(s) ?? (this.kistenRaster.set(s, []), this.kistenRaster.get(s)!)).push(id);
+  }
+  kisteFrei(id: number) {
+    const k = this.kisten.get(id); if (!k) return;
+    this.kisten.delete(id);
+    const s = schluessel(Math.floor(k.x / ZELLE), Math.floor(k.y / ZELLE)), l = this.kistenRaster.get(s)!; l.splice(l.indexOf(id), 1);
+  }
+  /** Kreis aus den Kisten drücken; rutsch (Bots, Zombies): je Aufruf so viele m seitlich weiter, damit niemand frontal davor hängen bleibt */
+  kistenSchieben(pos: { x: number; y: number }, r: number, fuss: number, rutsch = 0) {
+    if (!this.kisten.size) return;
+    const cx = Math.floor(pos.x / ZELLE), cy = Math.floor(pos.y / ZELLE);
+    for (let i = cx - 1; i <= cx + 1; i++) for (let j = cy - 1; j <= cy + 1; j++) for (const id of this.kistenRaster.get(schluessel(i, j)) ?? []) {
+      const k = this.kisten.get(id)!;
+      if (fuss > k.z + k.h - 0.15 || fuss < k.z - 1.6) continue; // drüber gesprungen oder ein Stockwerk tiefer
+      const dx = pos.x - k.x, dy = pos.y - k.y, a = dx * k.ux + dy * k.uy, b = -dx * k.uy + dy * k.ux;
+      if (Math.abs(a) >= k.l + r || Math.abs(b) >= k.t + r) continue;
+      let na = Math.max(-k.l, Math.min(k.l, a)), nb = Math.max(-k.t, Math.min(k.t, b)); // nächster Punkt der Kiste
+      const d = Math.hypot(a - na, b - nb);
+      if (d >= r) continue;
+      if (d > 1e-6) { na += ((a - na) / d) * r; nb += ((b - nb) / d) * r; }
+      else if (k.l - Math.abs(a) < k.t - Math.abs(b)) { na = (a < 0 ? -1 : 1) * (k.l + r); nb = b; } else { na = a; nb = (b < 0 ? -1 : 1) * (k.t + r); } // mitten drin: kürzester Weg raus
+      if (rutsch) { if (Math.abs(nb) >= k.t + r * 0.7) na += na < 0 ? -rutsch : rutsch; else nb += nb < 0 ? -rutsch : rutsch; }
+      pos.x = k.x + na * k.ux - nb * k.uy; pos.y = k.y + na * k.uy + nb * k.ux;
+    }
   }
 
   /**

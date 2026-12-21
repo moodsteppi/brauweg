@@ -7,7 +7,7 @@ import { FZ, ausstiegsPunkt, fahren, fahrzeugZeile, fuhrparkVerteilen, sitzPunkt
 import { AUSBAU, AUSBAU_BIT, WERKBANK_PLAETZE, type AusbauId } from './versteck.js';
 import { BIT, PLAETZE, SKINS, TAKT, TEAMGROESSE, type Eingabe, type Modus, type SpielerZeile, type Steckbrief, type VersteckZeile, type ZombieZeile } from './protokoll.js';
 import {
-  DINGE, KISTE_ABWURF, ABWURF_FALL, waffenWert, GRANATE_R, ZUENDUNG, MOLOTOW_R, BRAND_DAUER, wurfStart, wurfSchritt, aktiveWaffe, waffeInHand, kisteMass, fernWaffe, tauschen, stufeGeben, artNr, aufheben, beuteInHaeusern, beuteVerteilen, inKisten, kisteDrehung, kisteHoehe, kisteKlein, kisteSorte, dingZeile, fallenLassen, heilenFertig, heilenStarten, nahTreffer, neuesInventar, strahlTreffer,
+  DINGE, KISTE_ABWURF, ABWURF_FALL, waffenWert, GRANATE_R, ZUENDUNG, MOLOTOW_R, BRAND_DAUER, wurfStart, wurfSchritt, aktiveWaffe, waffeInHand, kisteMass, kisteFestSetzen, fernWaffe, tauschen, stufeGeben, artNr, aufheben, beuteInHaeusern, beuteVerteilen, inKisten, kisteDrehung, kisteHoehe, kisteKlein, kisteSorte, dingZeile, fallenLassen, heilenFertig, heilenStarten, nahTreffer, neuesInventar, strahlTreffer,
   type Art, type Ding, type DingZeile, type HausQuelle, type Inventar, type Ort, type Ziel,
 } from './kampf.js';
 import { Z, artVon, BLAEHER, PLATZ_R, PLATZ_Z, PLATZ_S, ZOMBIE_ARTEN, RIESE, STAMPF_R, WURF_R } from './zombies.js';
@@ -31,6 +31,8 @@ export interface Teilnehmer extends Steckbrief {
   absicht: Absicht;
   warteschlange: Eingabe[];
   ack: number;
+  /** 21.12.: Kennung des Tabs (nie an andere senden) und Tick des Verbindungsabbruchs, solange die Figur auf ihn wartet */
+  platz?: string; weg?: number;
   /** angesparte Eingaben (schritt) */
   guthaben?: number;
   leben: number;
@@ -885,6 +887,7 @@ export class Raum {
     d.id = this.naechstesDing++;
     stufeGeben(d, this.zufall); // neue Funde würfeln ihre Seltenheit, abgelegte behalten sie
     this.dinge.set(d.id, d);
+    if (d.art === 'kiste' || d.art === 'kiste_offen') kisteFestSetzen(this.welt, d.id, d.n, d.x, d.y, d.z);
     const k = this.rasterKey(d.x, d.y);
     (this.dingRaster.get(k) ?? (this.dingRaster.set(k, new Set()), this.dingRaster.get(k)!)).add(d.id);
     if (this.warte > 0) this.warteDinge.add(d.id); // alles, was in der Lobby entsteht, verschwindet mit ihr
@@ -892,7 +895,7 @@ export class Raum {
   }
   private dingWeg(d: Ding) {
     if (this.warte > 0 && !this.warteDinge.has(d.id)) this.warteWeg.push({ d: { ...d }, bewacht: this.bewacht.has(d.id) });
-    this.dinge.delete(d.id);
+    this.dinge.delete(d.id); this.welt.kisteFrei(d.id);
     this.dingRaster.get(this.rasterKey(d.x, d.y))?.delete(d.id);
     this.ereignisse.push(['ding-', d.id]);
   }
@@ -916,7 +919,7 @@ export class Raum {
   zufall = () => ((this.saat = (this.saat * 16807) % 2147483647) / 2147483647);
 
   get teamgroesse() { return TEAMGROESSE[this.modus]; }
-  get menschen() { return [...this.teilnehmer.values()].filter((t) => !t.bot).length; }
+  get menschen() { return [...this.teilnehmer.values()].filter((t) => !t.bot && t.weg === undefined).length; }
 
   private freiesTeam(): number {
     const g = this.teamgroesse, teams = PLAETZE / g;
@@ -1064,6 +1067,29 @@ export class Raum {
     t.k.blick = this.zufall() * Math.PI * 2;
     this.teilnehmer.set(t.id, t);
     return t;
+  }
+
+  /** 21.12.: Verbindung weg, aber nicht verabschiedet: Figur bleibt WEG_SEKUNDEN stehen (Zombies und Bots lassen sie in Ruhe, Menschen nicht),
+   *  damit man nach dem Neuladen mit Beute, Team und Leben weiterspielt. false = nichts aufzuheben, ganz gegangen. */
+  static WEG_SEKUNDEN = 90;
+  /** Ids, deren Frist abgelaufen ist – der Server meldet sie ab und füllt auf */
+  readonly abgelaufen: number[] = [];
+  trennen(id: number): boolean {
+    const t = this.teilnehmer.get(id);
+    if (!t) return false;
+    if (!t.platz || !this.runde || this.ende) { this.verlassen(id); return false; }
+    if (t.k.fz !== undefined && t.k.fz >= 0) this.aussteigen(t);
+    this.heilenAbbrechen(t);
+    t.weg = this.tick; t.warteschlange.length = 0; t.absicht = { ...RUHE, blick: t.k.blick };
+    return true;
+  }
+  /** Mit der Kennung zurück: dieselbe Figur (auch wenn die alte Verbindung noch als offen gilt), sonst null */
+  wiederkommen(platz: string): Teilnehmer | null {
+    for (const t of this.teilnehmer.values()) if (t.platz === platz && !t.bot) {
+      t.weg = undefined; t.ack = 0; t.warteschlange.length = 0; t.guthaben = 0;
+      return t;
+    }
+    return null;
   }
 
   /** 21.12.: Gerettetes zählt weiter fürs Team; wer mitten in der Runde geht, lässt fallen, was er trug (sonst war der Koffer weg) */
@@ -1365,6 +1391,7 @@ export class Raum {
     if (h.zweck === 'holen') { this.holen(t, v); raus(); return false; }
     // Nacht: Tür im Blick, Barrikade hochziehen, warten bis zum Morgen
     if (t.inv.bretter >= BRETTER_JE && v.hp < v.hpMax && this.tick % 30 === t.id % 30) this.barrikadeBauen(t, v);
+    else if (t.inv.bretter >= AUSBAU[0].bretter && !this.hat(t.team, 'tuer') && this.tick % 30 === t.id % 30) this.ausbauen(t, 'tuer'); // 21.12.: Holz ist jetzt genug da
     t.absicht = { ...RUHE, blick: Math.atan2(-tu.nx, -tu.ny) };
     if (!this.nachtDrin(v)) {
       // auf dem Weg raus gleich das Lager mitnehmen
@@ -1523,7 +1550,7 @@ export class Raum {
   /** 20.12. abends: Gegner, gegen den sich der Bot gerade wehrt (auch Bots), oder ein Mensch, den er seit 0,6 s sieht (≤ 18 m, ±70° vor ihm, freie Sicht) */
   private botGegner(t: Teilnehmer): Teilnehmer | null {
     if (!Raum.botGegenwehr || this.warte > 0) return null;
-    const feind = (o: Teilnehmer | undefined): o is Teilnehmer => !!o && o !== t && o.leben > 0 && !o.draussen && (this.modus === 'solo' || o.team !== t.team) && (o.k.luft ?? 0) === 0;
+    const feind = (o: Teilnehmer | undefined): o is Teilnehmer => !!o && o !== t && o.leben > 0 && !o.draussen && o.weg === undefined && (this.modus === 'solo' || o.team !== t.team) && (o.k.luft ?? 0) === 0;
     const frei = (o: Teilnehmer) => this.welt.strahl(t.k.x, t.k.y, o.k.x, o.k.y, t.k.z + 1.3) >= 1;
     const a = t.angreifer !== undefined && (t.angriffBis ?? 0) > this.tick ? this.teilnehmer.get(t.angreifer) : undefined;
     if (feind(a) && Math.hypot(a.k.x - t.k.x, a.k.y - t.k.y) < 40) return a;
@@ -1873,6 +1900,7 @@ export class Raum {
     else if (this.runde) this.rundeSchritt(dt);
     this.barrikadenSchritt(dt);
     if (this.tick % 3 === 0) this.bettSchritt(dt * 3);
+    if (this.tick % 30 === 0) for (const t of this.teilnehmer.values()) if (t.weg !== undefined && (this.ende || this.tick - t.weg > Raum.WEG_SEKUNDEN * TAKT)) { this.verlassen(t.id); this.abgelaufen.push(t.id); }
     for (const t of this.teilnehmer.values()) {
       if (t.draussen) { t.warteschlange.forEach((e) => { t.ack = e.seq; }); t.warteschlange.length = 0; continue; }
       if (t.leben <= 0) {
@@ -1892,13 +1920,13 @@ export class Raum {
       } else if (t.bot) {
         if (this.botMitfahren(t)) { if (!this.botKaempfen(t)) t.absicht = { ...RUHE, blick: t.k.blick }; }
         else this.botDenken(t);
-        bewegen(t.k, t.absicht, dt, this.welt, this.hoehe, t.team); this.handeln(t, t.absicht as Eingabe);
+        bewegen(t.k, t.absicht, dt, this.welt, this.hoehe, t.team, 0.05); this.handeln(t, t.absicht as Eingabe);
       }
       else {
         // Menschen: genau eine Eingabe je Takt; fehlt eine, läuft die letzte weiter (ohne Sprung und Knöpfe)
         const e = t.warteschlange.shift();
         // Absprung: wer noch lädt (keine erste Eingabe), hängt in der Luft, statt unbemerkt zu landen
-        if (!e && t.ack === 0 && t.k.luft && t.k.luft !== 4) continue;
+        if (!e && t.ack === 0 && t.weg === undefined && t.k.luft && t.k.luft !== 4) continue;
         // Guthaben (21.12.): je Takt eine Eingabe, höchstens 10 angespart – vorher rechnete der Server jede Flut mit (zehnfaches Tempo und Feuer)
         t.guthaben = Math.min(10, (t.guthaben ?? 0) + 1);
         // (nutzen bleibt gehalten: loslassen und wieder drücken wegen eines verspäteten Pakets stieg ein und gleich wieder aus)
@@ -1913,7 +1941,7 @@ export class Raum {
       if (!letzte || Math.hypot(letzte.x - t.k.x, letzte.y - t.k.y) > 1.5) { t.spur.push({ x: t.k.x, y: t.k.y }); if (t.spur.length > 60) t.spur.shift(); }
     }
     this.fuhrparkSchritt(dt);
-    const beute: Beute[] = [...this.teilnehmer.values()].map((t) => ({ id: t.id, x: t.k.x, y: t.k.y, z: t.k.z, tempo: Math.hypot(t.k.vx, t.k.vy), lebt: t.leben > 0 && !t.draussen && !t.k.luft, spur: t.spur }));
+    const beute: Beute[] = [...this.teilnehmer.values()].map((t) => ({ id: t.id, x: t.k.x, y: t.k.y, z: t.k.z, tempo: Math.hypot(t.k.vx, t.k.vy), lebt: t.leben > 0 && !t.draussen && !t.k.luft && t.weg === undefined, spur: t.spur }));
     for (const tr of this.horde.schritt(dt, beute)) {
       const t = this.teilnehmer.get(tr.opfer);
       if (!t || t.leben <= 0) continue;

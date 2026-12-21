@@ -433,6 +433,7 @@ export class Horde {
       // (`notizen/lauerbild.cjs`: Ausbruch auf 3,2 m, in 4 s keinen Zentimeter näher). Wände halten weiter.
       const hecht = z.ausbruchBis !== undefined && this.zeit < z.ausbruchBis + 1.5 ? HECHT_HOCH : 0;
       this.welt.schieben(z, z.vx * zdt, z.vy * zdt, A.radius, z.z, -1, hecht);
+      if (hecht === 0) this.welt.kistenSchieben(z, A.radius, z.z, 0.05);
       if (z.sturm === 2) {
         // Wand: kaum vorangekommen, obwohl schon schnell → benommen
         const soll2 = Math.hypot(z.vx, z.vy) * zdt;

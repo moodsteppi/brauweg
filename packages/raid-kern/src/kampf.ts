@@ -395,6 +395,11 @@ export const ABWURF_FALL = 16;
 export const kisteDrehung = (n: number) => ((n >> 3) & 15) * (Math.PI / 8);
 /** 21.12. (Robin: „Kisten viel zu klein“): Größe der Kiste gegenüber dem Grundmaß 0,95 × 0,6 × 0,52 m; der Spind bleibt mannshoch */
 export const kisteMass = (n: number) => kisteSorte(n) === 3 ? 1 : kisteKlein(n) ? 0.85 : 1.45;
+/** 21.12.: große Kisten im Freien sind fest (Grundrisse.kistenSchieben); Zimmerkisten und Spinde nicht – sie könnten enge Räume versperren */
+export function kisteFestSetzen(welt: Grundrisse, id: number, n: number, x: number, y: number, z: number) {
+  if (kisteKlein(n) || kisteSorte(n) === 3) return;
+  const m = kisteMass(n); welt.kisteFest(id, x, y, z, kisteDrehung(n), 0.95 * m, 0.6 * m, kisteHoehe(n) * m);
+}
 /** Höhe des Kastens (ohne Deckel) im Grundmaß, mal kisteMass – Inhalt liegt nach dem Öffnen darin */
 // 19.12. Abend: Munitionskiste (Sorte 1) flach wie echte Munitionskisten (eigenes Modell 1,0 × 0,5 × 0,28) – 0,28 statt 0,52
 export const kisteHoehe = (n: number) => {

@@ -90,7 +90,7 @@ function absteigen(k: Koerper, dt: number, welt: Grundrisse, hoehe: (x: number, 
   if (k.z <= boden) { k.z = boden; k.vz = 0; k.amBoden = true; k.luft = 0; k.vx = k.vy = 0; }
 }
 
-export function bewegen(k: Koerper, a: Absicht, dt: number, welt: Grundrisse, hoehe: (x: number, y: number) => number, team = -1) {
+export function bewegen(k: Koerper, a: Absicht, dt: number, welt: Grundrisse, hoehe: (x: number, y: number) => number, team = -1, rutsch = 0) {
   if (k.fz !== undefined && k.fz >= 0) {
     // am Steuer: der Körper ist das Auto; Mitfahrer setzt der Raum auf ihren Platz
     if (k.platz === 0) k.rumms = fahren(k, a, dt, welt, hoehe, team); else k.blick = a.blick;
@@ -110,6 +110,7 @@ export function bewegen(k: Koerper, a: Absicht, dt: number, welt: Grundrisse, ho
   if (dl <= b) { k.vx = tvx; k.vy = tvy; } else { k.vx += (dvx / dl) * b; k.vy += (dvy / dl) * b; }
   const vorher = { x: k.x, y: k.y };
   welt.schieben(k, k.vx * dt, k.vy * dt, RADIUS, k.z, team);
+  welt.kistenSchieben(k, RADIUS, k.z, rutsch);
   // tatsächliche Geschwindigkeit nach dem Rutschen an Wänden
   if (dt > 0) { k.vx = (k.x - vorher.x) / dt; k.vy = (k.y - vorher.y) / dt; }
   if (a.springen && k.amBoden) { k.vz = SPRUNG; k.amBoden = false; }

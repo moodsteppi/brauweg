@@ -35,7 +35,7 @@ const MODI = Object.keys(TEAMGROESSE) as Modus[];
 class Runde {
   raum: Raum;
   readonly verbindungen = new Map<WebSocket, number>();
-  readonly wer = new Map<WebSocket, { name: string; skin: string; gruppe?: string }>();
+  readonly wer = new Map<WebSocket, { name: string; skin: string; gruppe?: string; platz?: string }>();
   private naechster = 0;
   private laeuft: ReturnType<typeof setTimeout> | null = null;
   private leerSeit = 0;
@@ -70,16 +70,23 @@ class Runde {
   }
 
   /** Gibt false zurück, wenn die Runde voll ist */
-  beitreten(ws: WebSocket, name: string, skin: string, gruppe?: string): boolean {
+  beitreten(ws: WebSocket, name: string, skin: string, gruppe?: string, platz?: string): boolean {
     const raum = this.raum;
     const vorher = new Set(raum.teilnehmer.keys());
-    const t = raum.beitreten(name, skin, false, gruppe);
+    // 21.12.: nach einem Verbindungsabbruch dieselbe Figur zurück (Raum.trennen/wiederkommen); hängt die alte Verbindung noch, wird sie ersetzt
+    const alt = platz ? raum.wiederkommen(platz) : null;
+    if (alt) {
+      for (const [w, id] of this.verbindungen) if (id === alt.id) { this.verbindungen.delete(w); this.wer.delete(w); w.close(4002, 'ersetzt'); }
+      this.invVersion.delete(alt.id); this.versteckGesendet.delete(alt.id);
+    }
+    const t = alt ?? raum.beitreten(name, skin, false, gruppe);
     if (!t) return false;
+    t.platz = platz;
     for (const id of vorher) if (!raum.teilnehmer.has(id)) this.anAlle({ t: 'weg', id });
     this.verbindungen.set(ws, t.id);
-    this.wer.set(ws, { name: t.name, skin: t.skin, gruppe });
+    this.wer.set(ws, { name: t.name, skin: t.skin, gruppe, platz });
     this.senden(ws, { t: 'willkommen', id: t.id, team: t.team, modus: raum.modus, spieler: raum.steckbriefe(), dinge: raum.dingZeilen(), runde: raum.rundeInfo() });
-    this.anAlle({ t: 'dazu', s: { id: t.id, name: t.name, skin: t.skin, team: t.team, bot: false } });
+    if (!alt) this.anAlle({ t: 'dazu', s: { id: t.id, name: t.name, skin: t.skin, team: t.team, bot: false } });
     this.starten();
     return true;
   }
@@ -95,13 +102,23 @@ class Runde {
     if (id !== undefined) this.raum.eingabe(id, e.slice(0, 10));
   }
 
+  /** bewusst gegangen („Zur Lobby“): Figur nicht aufheben */
+  tschuess(ws: WebSocket): void {
+    const id = this.verbindungen.get(ws), t = id === undefined ? undefined : this.raum.teilnehmer.get(id);
+    if (t) t.platz = undefined;
+  }
+
   verlassen(ws: WebSocket): void {
     const id = this.verbindungen.get(ws);
     this.verbindungen.delete(ws);
     this.wer.delete(ws);
-    if (id === undefined) return;
+    if (id === undefined || this.raum.trennen(id)) return;
+    this.abmelden(id);
+  }
+
+  /** Figur ist weg: allen melden, mit Bots auffüllen */
+  private abmelden(id: number): void {
     const raum = this.raum;
-    raum.verlassen(id);
     this.anAlle({ t: 'weg', id });
     const vorher = new Set(raum.teilnehmer.keys());
     raum.auffuellen();
@@ -113,7 +130,7 @@ class Runde {
     const raum = (this.raum = this.neuerRaum());
     for (const [ws, info] of this.wer) {
       const t = raum.beitreten(info.name, info.skin, false, info.gruppe);
-      if (t) this.verbindungen.set(ws, t.id);
+      if (t) { this.verbindungen.set(ws, t.id); t.platz = info.platz; }
     }
     raum.auffuellen();
     for (const [ws, id] of this.verbindungen) {
@@ -146,6 +163,7 @@ class Runde {
       this.naechster += 1000 / TAKT;
       n++;
       this.sammel.push(...raum.ereignisse);
+      for (const id of raum.abgelaufen.splice(0)) this.abmelden(id);
       if (raum.tick % 2 === 0) this.verteilen(raum);
       else this.zwischen(raum);
       // nach dem Ende 25 s Wertung zeigen, dann neue Runde mit allen, die noch da sind
@@ -255,8 +273,11 @@ export class RaidGateway {
         if (!r) { r = new Runde(modus, welt, this.senden, (alt) => { if (this.runden.get(alt.modus) === alt) this.runden.delete(alt.modus); }); this.runden.set(modus, r); }
         // Gruppe aus der Broweg-Lobby (/raid/?gruppe=…): alle mit derselben Kennung im selben Team
         const gruppe = typeof n.gruppe === 'string' && n.gruppe ? n.gruppe.slice(0, 40) : undefined;
-        if (!r.beitreten(ws, String(n.name ?? '').slice(0, 20) || 'Bro', String(n.skin ?? 'kuh'), gruppe)) { ws.close(4000, 'voll'); return; }
+        const platz = typeof n.platz === 'string' && /^[0-9a-f]{32}$/.test(n.platz) ? n.platz : undefined;
+        if (!r.beitreten(ws, String(n.name ?? '').slice(0, 20) || 'Bro', String(n.skin ?? 'kuh'), gruppe, platz)) { ws.close(4000, 'voll'); return; }
         this.runde.set(ws, r);
+      } else if (n.t === 'tschuess') {
+        this.runde.get(ws)?.tschuess(ws);
       } else if (n.t === 'geladen') {
         this.runde.get(ws)?.geladen(ws);
       } else if (n.t === 'ein') {

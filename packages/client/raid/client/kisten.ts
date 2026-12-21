@@ -8,7 +8,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { ARTEN, kisteAbwurf, kisteDrehung, kisteHoehe, kisteMass, kisteSorte, type DingZeile } from '../../../raid-kern/src/kampf.ts';
+import type { Grundrisse } from '../../../raid-kern/src/kollision.ts';
+import { ARTEN, kisteAbwurf, kisteDrehung, kisteFestSetzen, kisteHoehe, kisteMass, kisteSorte, type DingZeile } from '../../../raid-kern/src/kampf.ts';
 
 const NR_ZU = ARTEN.indexOf('kiste'), NR_OFFEN = ARTEN.indexOf('kiste_offen');
 export const istKiste = (artNr: number) => artNr === NR_ZU || artNr === NR_OFFEN;
@@ -289,19 +290,20 @@ export class Kisten {
     const sm = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
     for (let i = 0; i < 3; i++) { const sp = new THREE.Sprite(sm.clone()); sp.visible = false; this.schein.push(sp); this.gruppe.add(sp); }
     for (let i = 0; i < 8; i++) { const sp = new THREE.Sprite(sm.clone()); sp.visible = false; sp.renderOrder = 2; this.glimm.push(sp); this.gruppe.add(sp); }
-    void handy;
   }
 
   private zelle(x: number, y: number) { return Math.floor(x / 16) * 100003 + Math.floor(y / 16); }
+  /** Kollision der Vorhersage: der Raid setzt sie, damit große Kisten auch im Client fest sind (Battle Royale: ohne, wie sein Server) */
+  fest?: Grundrisse;
   private eintragen(id: number, k: Kiste) {
     this.austragen(id);
-    this.liste.set(id, k); this.stand++;
+    this.liste.set(id, k); this.stand++; if (this.fest) kisteFestSetzen(this.fest, id, k.n, k.x, k.y, k.z);
     const c = this.zelle(k.x, k.y); (this.raster.get(c) ?? this.raster.set(c, new Set()).get(c)!).add(id);
     this.neu = true;
   }
   private austragen(id: number) {
     const alt = this.liste.get(id); if (!alt) return;
-    this.raster.get(this.zelle(alt.x, alt.y))?.delete(id); this.liste.delete(id); this.stand++;
+    this.raster.get(this.zelle(alt.x, alt.y))?.delete(id); this.liste.delete(id); this.stand++; this.fest?.kisteFrei(id);
     this.neu = true;
   }
 

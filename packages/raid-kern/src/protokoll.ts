@@ -36,7 +36,10 @@ export interface Eingabe extends Absicht {
 
 export type AnServer =
   /** gruppe: Kennung der Broweg-Gruppe (Lobby) – alle mit derselben Kennung kommen ins selbe Team (12.12.) */
-  | { t: 'hallo'; name: string; skin: string; modus: Modus; gruppe?: string }
+  | { t: 'hallo'; name: string; skin: string; modus: Modus; gruppe?: string;
+      /** 21.12.: geheime Kennung dieses Browser-Tabs – wer nach einem Abbruch damit zurückkommt, bekommt seine Figur wieder (Raum.wiederkommen) */ platz?: string }
+  /** 21.12.: bewusst gegangen (Zur Lobby) – Figur nicht aufheben */
+  | { t: 'tschuess' }
   | { t: 'ein'; e: Eingabe[] }
   /** 20.12.: Welt geladen, Ladebildschirm weg – verlängert die Warte-Lobby (Raum.geladenMelden) */
   | { t: 'geladen' }

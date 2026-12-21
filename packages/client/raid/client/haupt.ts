@@ -250,8 +250,16 @@ if (modusMenue) { const u = new URL(location.href); u.searchParams.set('modus', 
 const skin = params.get('skin') ?? 'kuh';
 const name = params.get('name') ?? (IM_BROWEG ? 'Bro' : 'Robin');
 const OFFLINE_LOBBY = Number(params.get('lobby') ?? (params.has('aufnahme') || params.has('ohneabsprung') || params.has('frei') ? 0 : 30));
+/** 21.12.: Kennung dieses Tabs – überlebt das Neuladen, nicht das Schließen; damit gibt der Server nach einem Abbruch dieselbe Figur zurück */
+function platzKennung(): string | undefined {
+  try {
+    let p = sessionStorage.getItem('raid.platz');
+    if (!p) { p = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join(''); sessionStorage.setItem('raid.platz', p); }
+    return p;
+  } catch { return undefined; }
+}
 const sitzung: Sitzung = serverAdresse
-  ? new OnlineSitzung(serverAdresse, name, skin, modus, gruppe || undefined)
+  ? new OnlineSitzung(serverAdresse, name, skin, modus, gruppe || undefined, platzKennung())
   : new OfflineSitzung((() => {
     const r = new Raum(modus, welt, weltHoehe, wege, undefined, Number(params.get('zombies') ?? 600), orte, haeuser);
     if (!params.has('frei')) r.rundeStarten(Number(params.get('tempo') ?? 1));
@@ -275,7 +283,7 @@ function hinweisNeuLaden(text: string) {
   if (document.getElementById('getrennt')) return;
   document.exitPointerLock?.();
   const d = document.createElement('div'); d.id = 'getrennt';
-  d.innerHTML = `<div><b></b><span>Deine Gruppe und Teamgröße bleiben.</span><button>Neu verbinden</button></div>`;
+  d.innerHTML = `<div><b></b><span>90 Sekunden lang wartet deine Figur mit allem, was sie trägt.</span><button>Neu verbinden</button></div>`;
   d.querySelector('b')!.textContent = text;
   d.querySelector('button')!.onclick = () => location.reload();
   document.body.appendChild(d);
@@ -319,7 +327,7 @@ const kisten = new Kisten(HANDY, HANDY ? 26 : 55, HANDY ? 34 : 70, (x, y, z) => 
 dinge.kistenOffen = kisten.neuOffen;
 dinge.decke = (x, y, z) => { const h = haeuser.bei(x, y); return h >= 0 && z < haeuser.boden[h] + haeuser.hoehe[h] ? haeuser.boden[h] + haeuser.hoehe[h] : Infinity; };
 szene.add(kisten.gruppe);
-kisten.setzen(sitzung.dinge);
+kisten.fest = welt; kisten.setzen(sitzung.dinge);
 // 19.12. Nacht: Versorgungsabwurf am Fallschirm
 const abwurf = new Abwurf();
 // 21.12.: Flieger zum Absprung, Modell wie beim Abwurf
@@ -354,7 +362,7 @@ if (HANDY) { const l: THREE.Object3D[] = []; explosionen.gruppe.traverse((o) => 
 let explosionWarm = false;
 const rundebild = sitzung.runde ? new Rundebild(sitzung.runde, { renderer, szene, sonne, hemi, himmel: su, himmelMesh: sky, sonneRichtung, nacht: stadt.nacht, fog: nebel }, wege, weltHoehe, HANDY) : null;
 /** Raid verlassen: in Broweg zurück in die Lobby, in der Werkstatt neu laden */
-function zurLobby() { if (IM_BROWEG) location.href = '/'; else location.reload(); }
+function zurLobby() { if (sitzung instanceof OnlineSitzung) sitzung.tschuess(); if (IM_BROWEG) location.href = '/'; else location.reload(); }
 if (rundebild) { rundebild.verlassen = zurLobby; szene.add(rundebild.gruppe); rundebild.meinName = name; rundebild.meinTeam = sitzung.team; rundebild.online = sitzung.online; rundebild.neuLaden = () => neueRundeLaden('Neue Runde wird vorbereitet …');
   // 21.12.: in eine schon beendete Runde geraten (Wartezeit bis zur nächsten) → gleich die Wertung mit Countdown zeigen
   if (sitzung.runde?.ende) rundebild.ereignis(['ende', JSON.stringify(sitzung.runde.ende)], sitzung.ichId, () => '');
@@ -1129,7 +1137,7 @@ addEventListener('keydown', (ev) => { if (ev.code === 'KeyJ' && warteRest > 0) a
 // Absprung: Hinweis und Höhe unten in der Mitte, solange man in der Luft ist
 const luftEl = document.createElement('div');
 luftEl.id = 'luft';
-luftEl.style.cssText = 'position:fixed;left:50%;bottom:22%;transform:translateX(-50%);padding:8px 16px;border-radius:10px;background:#0009;color:#fff;font:600 16px system-ui,sans-serif;text-align:center;display:none;z-index:20;pointer-events:none;text-shadow:0 1px 2px #000';
+luftEl.style.cssText = 'position:fixed;left:50%;bottom:' + (HANDY ? '22%' : 'max(13%,100px)') + ';transform:translateX(-50%);padding:8px 16px;border-radius:10px;background:#0009;color:#fff;font:600 16px system-ui,sans-serif;text-align:center;display:none;z-index:20;pointer-events:none;text-shadow:0 1px 2px #000';
 document.body.appendChild(luftEl);
 let luftText = '';
 function luftHinweis() {
