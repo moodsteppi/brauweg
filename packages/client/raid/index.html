@@ -193,13 +193,30 @@
   #ausziehen { position: fixed; left: 50%; top: 64%; transform: translateX(-50%); color: #bfffd0; font-size: 16px; font-weight: 700; text-shadow: 0 1px 4px #000; display: none; text-align: center; }
   #ausziehen div { width: 220px; height: 8px; margin: 6px auto 0; background: #0008; border-radius: 4px; overflow: hidden; }
   #ausziehen i { display: block; height: 100%; background: #50ff90; }
-  #ende { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; background: #000c; color: #fff; z-index: 10; }
-  #ende h1 { font-size: 44px; margin: 0 0 18px; }
-  #ende table { border-collapse: collapse; font-size: 16px; min-width: 520px; }
-  #ende td { padding: 6px 12px; border-bottom: 1px solid #fff2; }
-  #ende tr.ich td { color: #ffd76a; }
-  #ende small { margin-top: 14px; opacity: .7; }
-  #ende button { margin-top: 18px; font: 700 18px system-ui; padding: 10px 26px; border-radius: 10px; border: 0; background: #50ff90; cursor: pointer; }
+  #ende { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; z-index: 32; color: #f1ece2; font-family: system-ui, sans-serif;
+    background: radial-gradient(120% 90% at 50% 0%, #2a1f3add 0%, #120e1ae6 60%, #07060bf0 100%); backdrop-filter: blur(3px); }
+  #ende .ew-tafel { position: relative; width: min(640px, 100%); max-height: 100%; display: flex; flex-direction: column; border-radius: 18px; padding: 18px 20px 14px; box-sizing: border-box;
+    background: linear-gradient(180deg, #1d1828f4, #120f19f4); border: 1px solid #d9a85a66; box-shadow: 0 0 0 1px #00000088, 0 18px 60px #000c, inset 0 1px 0 #ffe3a933; }
+  #ende .ew-kopf { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  #ende h1 { margin: 0; font-size: 32px; letter-spacing: .06em; font-weight: 900; text-shadow: 0 3px 14px #000;
+    background: linear-gradient(180deg, #fff3d0, #e0b060 60%, #b07a30); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  #ende h1 span { background: linear-gradient(180deg, #ff9a8a, #e04848 60%, #9a2020); -webkit-background-clip: text; background-clip: text; }
+  #ende .ew-kopf small { font-size: 12px; opacity: .6; }
+  #ende .ew-ich { display: flex; align-items: center; gap: 16px; margin: 12px 0 10px; padding: 10px 14px; border-radius: 13px; border: 1px solid #ffffff1c; background: #ffffff0a; }
+  #ende .ew-ich.gut { border-color: #6fd36f66; background: #6fd36f14; } #ende .ew-ich.schlecht { border-color: #e0484855; background: #e0484812; }
+  #ende .ew-ich .gross { font-size: 30px; font-weight: 900; color: #ffe3a9; white-space: nowrap; } #ende .ew-ich .gross small { font-size: 13px; font-weight: 600; opacity: .6; margin-left: 6px; color: #f1ece2; }
+  #ende .ew-ich b { display: block; font-size: 16px; } #ende .ew-ich span { font-size: 13px; opacity: .75; }
+  #ende .ew-liste { overflow-y: auto; min-height: 0; flex: 1 1 auto; border-radius: 11px; border: 1px solid #ffffff12; background: #0000002a; }
+  #ende .ew-zeile { display: grid; grid-template-columns: 34px 1fr auto 52px; align-items: center; gap: 8px; padding: 6px 12px; font-size: 14px; border-bottom: 1px solid #ffffff0c; }
+  #ende .ew-zeile .platz { opacity: .6; } #ende .ew-zeile .pkt { text-align: right; color: #ffe3a9; } #ende .ew-zeile .raus-n { font-size: 12px; color: #6fd36f; }
+  #ende .ew-zeile .weg { opacity: .45; } #ende .ew-zeile .weg::after { content: ' †'; }
+  #ende .ew-zeile.p1 .platz { color: #ffd27a; opacity: 1; } #ende .ew-zeile.p2 .platz { color: #d8dde6; opacity: 1; } #ende .ew-zeile.p3 .platz { color: #d79a62; opacity: 1; }
+  #ende .ew-zeile.ich { background: #ffd27a1f; box-shadow: inset 3px 0 0 #ffd27a; } #ende .ew-zeile.ich .weg { opacity: .75; }
+  #ende .ew-fuss { margin-top: 12px; text-align: center; }
+  #ende button { font: 800 17px system-ui; padding: 12px 28px; border-radius: 11px; border: 0; color: #fff; cursor: pointer; background: linear-gradient(180deg, #e05a3a, #b0301e); box-shadow: 0 4px 18px #e0503a55, inset 0 1px 0 #ffffff44; }
+  #ende-zeit { font-size: 15px; color: #ffe3a9; } #ende-zeit b { font-size: 22px; }
+  @media (max-height: 520px) { #ende { padding: 6px; } #ende .ew-tafel { padding: 10px 14px 8px; } #ende h1 { font-size: 22px; } #ende .ew-kopf small { display: none; }
+    #ende .ew-ich { margin: 6px 0; padding: 6px 12px; } #ende .ew-ich .gross { font-size: 22px; } #ende .ew-zeile { padding: 3px 10px; font-size: 13px; } #ende .ew-fuss { margin-top: 6px; } }
   /* Schadenszahlen (19.12.) */
   .schadenszahl { position: fixed; left: 0; top: 0; pointer-events: none; z-index: 20; font: 800 22px/1 system-ui, sans-serif; color: #fff;
     text-shadow: 0 0 3px #000, 0 2px 2px #000; will-change: transform, opacity; }
