@@ -9,7 +9,7 @@
  * umgebucht werden muss. Genau das ist der Anreiz im Hinweis des Reiters.
  */
 
-import { and, count, desc, eq, gte, isNull, lte, sql } from 'drizzle-orm';
+import { and, count, desc, eq, gte, inArray, isNotNull, isNull, lte, sql } from 'drizzle-orm';
 import type { GameId } from '@brauweg/game-api';
 
 import * as s from './db/schema.js';
@@ -67,8 +67,21 @@ export async function cupBuchen(
   if (cupPhase(tag) !== 'laeuft') return [];
 
   const plaetze = runde.standings.map((st) => st.place);
-  const menschen = runde.sitze.filter((sitz) => sitz.accountId && !sitz.bot).length;
-  const bots = Math.max(0, runde.standings.length - menschen);
+  const kontoIds = runde.sitze.filter((sitz) => sitz.accountId && !sitz.bot).map((sitz) => sitz.accountId!);
+  // Gäste zählen als Gegner wie Bots (cup.ts, GAST_GEWICHT): ein Gastkonto
+  // kostet einen Klick und taugte sonst als bestellter Verlierer.
+  const gaeste = new Set(
+    kontoIds.length === 0
+      ? []
+      : (
+          await db
+            .select({ id: s.account.id })
+            .from(s.account)
+            .where(and(inArray(s.account.id, kontoIds), isNotNull(s.account.gastSeit)))
+        ).map((k) => k.id),
+  );
+  const vollMenschen = kontoIds.filter((id) => !gaeste.has(id)).length;
+  const gegnerGesamt = Math.max(0, runde.standings.length - 1);
   const boost = boostFaktor(tag, runde.gameId);
   const gebucht: CupBuchung[] = [];
 
@@ -88,12 +101,14 @@ export async function cupBuchen(
         ),
       );
 
+    // Der eigene Sitz zählt nicht als Gegner; ein Gast steht ohnehin nicht unter den Vollen.
+    const gegnerMenschen = Math.max(0, vollMenschen - (gaeste.has(sitz.accountId) ? 0 : 1));
     const pokale = pokaleFuer({
       spiel: runde.gameId,
       platz: st.place,
       plaetze,
-      gegnerMenschen: Math.max(0, menschen - 1),
-      gegnerBots: bots,
+      gegnerMenschen,
+      gegnerBots: Math.max(0, gegnerGesamt - gegnerMenschen),
       rundeHeute: (bisher?.n ?? 0) + 1,
       boost,
     });
@@ -181,10 +196,26 @@ function mitRang<T extends { pokale: number }>(zeilen: readonly T[]): (T & { pla
 }
 
 const imCup = () => and(gte(s.cupPokal.tag, CUP_START), lte(s.cupPokal.tag, CUP_ENDE));
-/** Gäste und gelöschte Konten stehen nicht in der Rangliste. */
-const wertbar = () => and(isNull(s.account.gastSeit), isNull(s.account.anonymizedAt));
+/**
+ * Gäste und gelöschte Konten stehen nicht in der Rangliste. Hausspieler
+ * (cup-hausspieler.ts) nur, solange ihr Schalter an ist: Wird er
+ * ausgeschaltet, verschwinden sie sofort aus der Liste, ohne dass eine
+ * Zeile gelöscht werden muss.
+ */
+const wertbar = (mitHausspielern: boolean) =>
+  and(
+    isNull(s.account.gastSeit),
+    isNull(s.account.anonymizedAt),
+    mitHausspielern ? undefined : eq(s.account.hausspieler, false),
+  );
 
-export async function cupStand(db: Db, accountId: string, jetzt?: Date): Promise<CupStand> {
+export async function cupStand(
+  db: Db,
+  accountId: string,
+  jetzt?: Date,
+  optionen: { readonly mitHausspielern?: boolean } = {},
+): Promise<CupStand> {
+  const mitHausspielern = optionen.mitHausspielern ?? false;
   const heute = cupHeute(jetzt);
   const summe = sql<number>`cast(sum(${s.cupPokal.pokale}) as integer)`;
   const runden = sql<number>`cast(count(*) as integer)`;
@@ -203,7 +234,7 @@ export async function cupStand(db: Db, accountId: string, jetzt?: Date): Promise
       s.accountAvatar,
       and(eq(s.accountAvatar.accountId, s.cupPokal.accountId), eq(s.accountAvatar.slot, 'skin')),
     )
-    .where(and(imCup(), wertbar()))
+    .where(and(imCup(), wertbar(mitHausspielern)))
     .groupBy(s.cupPokal.accountId, s.account.displayName, s.accountAvatar.itemId)
     .orderBy(desc(summe), s.account.displayName);
 
@@ -230,7 +261,7 @@ export async function cupStand(db: Db, accountId: string, jetzt?: Date): Promise
         .select({ accountId: s.cupPokal.accountId, pokale: summe })
         .from(s.cupPokal)
         .innerJoin(s.account, eq(s.account.id, s.cupPokal.accountId))
-        .where(and(imCup(), wertbar(), eq(s.cupPokal.gameId, spiel)))
+        .where(and(imCup(), wertbar(mitHausspielern), eq(s.cupPokal.gameId, spiel)))
         .groupBy(s.cupPokal.accountId)
         .orderBy(desc(summe));
       const rang = mitRang(zeilen.map((z) => ({ ...z, pokale: Number(z.pokale) })));

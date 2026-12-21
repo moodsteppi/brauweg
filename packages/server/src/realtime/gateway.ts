@@ -1446,6 +1446,7 @@ export class Gateway {
             trophies: party.awards,
             gewertet: party.gewertet,
             kisten: party.kisten,
+            cupPokale: party.cupPokale,
           }
         : null;
       return {

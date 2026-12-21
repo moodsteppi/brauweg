@@ -258,6 +258,8 @@ export interface LiveParty {
    * Rundruf sie ans Partie-Ende haengen kann.
    */
   kisten: readonly { seat: number; art?: string; voll?: boolean }[];
+  /** Cup-Pokale je Sitz nach Partie-Ende (cup-dienst.ts), leer außerhalb des Cups. */
+  cupPokale: readonly { seat: number; pokale: number; boost: number }[];
 }
 
 /**
@@ -559,6 +561,7 @@ export class PartyRuntime {
       awards: [],
       ...(await this.wertung(tableId)),
       kisten: [],
+      cupPokale: [],
     };
 
     this.live.set(tableId, liveParty);
@@ -660,6 +663,7 @@ export class PartyRuntime {
       awards: [],
       ...(await this.wertung(tableId)),
       kisten: [],
+      cupPokale: [],
     };
 
     this.live.set(tableId, liveParty);
@@ -1791,7 +1795,9 @@ export class PartyRuntime {
   ): Promise<void> {
     if (ausgang !== 'abgeschlossen' || party.uebung || party.training) return;
     try {
-      await mitFrist(
+      // Das Ergebnis geht mit der Partie-Nachricht an die Geräte (gateway.ts),
+      // damit der Bildschirm „+38 Cup-Pokale" zeigen kann.
+      party.cupPokale = await mitFrist(
         cupBuchen(this.db, {
           partyId: party.partyId,
           gameId: party.gameId,

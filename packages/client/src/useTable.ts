@@ -369,6 +369,8 @@ export function useTable<V = GameView>(
         // Regal hängen nicht am Bildschirm des einzelnen Spiels, sondern hören
         // global zu — sonst müsste jedes der Spiele ihn einzeln einbauen.
         if (message.kisten?.length) window.dispatchEvent(new CustomEvent('brauweg:siegeskisten', { detail: message }));
+        // Ebenso die Cup-Pokale (cup/CupPokaleHinweis.tsx).
+        if (message.cupPokale?.length) window.dispatchEvent(new CustomEvent('brauweg:cup-pokale', { detail: message }));
         return;
       }
       if (message.type === 'table') {

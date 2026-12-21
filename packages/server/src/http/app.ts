@@ -66,6 +66,7 @@ import { manufakturRouten } from './manufaktur-routen.js';
 import { brosiedlerRouten } from './brosiedler-routen.js';
 import { kartPokalRouten } from './kart-pokal-routen.js';
 import { cupRouten } from './cup-routen.js';
+import { cupHausspielerAn } from '../cup-hausspieler.js';
 import { tarnnameRouten } from './tarnname-routen.js';
 import { browortKurz, browortProfil } from '../browort/dienst.js';
 import { herkunftRouten } from './herkunft-routen.js';
@@ -1208,7 +1209,12 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   });
 
   // BroweGGames-Cup: Rangliste, Boost-Plan und eigener Stand (src/cup.ts).
-  cupRouten(app, { db: deps.db, requireAccount, limitAllgemein: LIMIT_ALLGEMEIN });
+  cupRouten(app, {
+    db: deps.db,
+    requireAccount,
+    limitAllgemein: LIMIT_ALLGEMEIN,
+    mitHausspielern: cupHausspielerAn(deps.stage ?? 'production'),
+  });
 
   // Tarnname am Tisch, nur für Admins (src/tarnname.ts).
   tarnnameRouten(app, {

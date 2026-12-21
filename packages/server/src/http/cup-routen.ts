@@ -19,11 +19,13 @@ export interface CupRoutenDeps {
   readonly db: Db;
   readonly requireAccount: (request: FastifyRequest) => Promise<string>;
   readonly limitAllgemein: Grenze;
+  /** Cup-Hausspieler in der Rangliste zeigen (cup-hausspieler.ts, `CUP_HAUSSPIELER`). */
+  readonly mitHausspielern: boolean;
 }
 
 export function cupRouten(app: FastifyInstance, deps: CupRoutenDeps): void {
   app.get('/api/cup', { config: { rateLimit: deps.limitAllgemein } }, async (request, reply) => {
     const accountId = await deps.requireAccount(request);
-    return reply.send(await cupStand(deps.db, accountId));
+    return reply.send(await cupStand(deps.db, accountId, undefined, { mitHausspielern: deps.mitHausspielern }));
   });
 }

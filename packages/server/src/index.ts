@@ -39,6 +39,7 @@ import { analyseAufraeumen } from './analyse.js';
 import { teamKontenLaden } from './teamkonten.js';
 import { expireStaleTables } from './tables/service.js';
 import { TAKT_MS, hausrundenAn, hausspielerTarnung, pflegeHausrunden } from './hausrunden.js';
+import { TAKT_MS as CUP_HAUS_TAKT_MS, cupHausspielerAn, pflegeCupHausspieler } from './cup-hausspieler.js';
 import { AdminListe, adminVertretungAn } from './admin.js';
 import { PushAnlaesse } from './push/anlaesse.js';
 import { leseAbgeschaltet } from './push/kennungen.js';
@@ -354,8 +355,25 @@ async function main(): Promise<void> {
       }, TAKT_MS)
     : null;
 
+  // Cup-Hausspieler (src/cup-hausspieler.ts): Die Cup-Rangliste füllt sich
+  // über den Tag. Vorgabe staging an, Produktion aus (CUP_HAUSSPIELER=an|aus).
+  let cupHausLaeuft = false;
+  const pflegeCupTakt = (): void => {
+    if (cupHausLaeuft) return;
+    cupHausLaeuft = true;
+    void pflegeCupHausspieler(db)
+      // eslint-disable-next-line no-console
+      .catch((err) => console.error('Cup-Hausspieler:', err))
+      .finally(() => {
+        cupHausLaeuft = false;
+      });
+  };
+  const cupHausTakt = cupHausspielerAn(config.stage) ? setInterval(pflegeCupTakt, CUP_HAUS_TAKT_MS) : null;
+  if (cupHausTakt) pflegeCupTakt();
+
   const stop = async (): Promise<void> => {
     clearInterval(sweeper);
+    if (cupHausTakt) clearInterval(cupHausTakt);
     clearInterval(serienWecker);
     clearInterval(statistikTakt);
     clearInterval(analyseTakt);
