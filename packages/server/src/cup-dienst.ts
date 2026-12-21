@@ -9,6 +9,7 @@
  * umgebucht werden muss. Genau das ist der Anreiz im Hinweis des Reiters.
  */
 
+import { cupProbeFuerKonten } from './cup-probe.js';
 import { and, count, desc, eq, gte, inArray, isNotNull, isNull, lte, sql } from 'drizzle-orm';
 import type { GameId } from '@brauweg/game-api';
 
@@ -65,11 +66,12 @@ export async function cupBuchen(
     readonly tag?: string;
   },
 ): Promise<CupBuchung[]> {
-  const tag = runde.tag ?? cupHeute(runde.jetzt);
+  const kontoIds = runde.sitze.filter((sitz) => sitz.accountId && !sitz.bot).map((sitz) => sitz.accountId!);
+  // Probe-Cup (cup-probe.ts): sitzt ein Konto mit Probe am Tisch, gilt dessen Tag.
+  const tag = runde.tag ?? cupProbeFuerKonten(kontoIds) ?? cupHeute(runde.jetzt);
   if (cupPhase(tag) !== 'laeuft') return [];
 
   const plaetze = runde.standings.map((st) => st.place);
-  const kontoIds = runde.sitze.filter((sitz) => sitz.accountId && !sitz.bot).map((sitz) => sitz.accountId!);
   // Gäste zählen als Gegner wie Bots (cup.ts, GAST_GEWICHT): ein Gastkonto
   // kostet einen Klick und taugte sonst als bestellter Verlierer.
   const gaeste = new Set(

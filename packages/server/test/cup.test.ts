@@ -6,6 +6,7 @@
  * eine Konstante ändert, soll hier sehen, was das für eine echte Runde heißt.
  */
 
+import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { eq } from 'drizzle-orm';
@@ -24,6 +25,7 @@ import {
   pokaleFuer,
 } from '../src/cup.js';
 import { cupBuchen, cupStand } from '../src/cup-dienst.js';
+import { cupProbeLeeren } from '../src/cup-probe.js';
 import {
   CUP_SPIELE,
   JE_TAKT,
@@ -491,4 +493,60 @@ test('Cup-Dev-Bereich: nur außerhalb der Produktion, nur mit Kennwort, beliebig
   assert.deepEqual(runde.json(), { tag: '2026-12-24', boost: 2, pokale: 60, sitze: 4, platz: 1 });
   const zeilen = await a.ctx.db.select().from(s.cupPokal);
   assert.equal(zeilen.length, 4, 'Anna und drei Hausspieler gebucht');
+});
+
+test('Probe-Cup: für das eine Konto ist überall der gewählte Tag, für alle anderen nicht', async (t) => {
+  const a = await aufbau();
+  cupProbeLeeren();
+  t.after(async () => {
+    cupProbeLeeren();
+    await a.close();
+  });
+  const runtime = new PartyRuntime(a.ctx.db, { botDelayMs: 0 });
+  const staging = await buildApp({ db: a.ctx.db, runtime, auth: a.ctx.auth, cookieSecure: false, sessionTtlDays: 30, stage: 'staging' });
+  t.after(async () => {
+    runtime.shutdown();
+    await staging.close();
+  });
+  const kopf = await a.kopf(a.anna);
+  const an = await staging.inject({
+    method: 'POST',
+    url: '/api/cup/dev/probe',
+    headers: { ...kopf, 'x-dev-passwort': '420' },
+    payload: { tag: '2026-12-24' },
+  });
+  assert.equal(an.statusCode, 200, an.body);
+
+  // Der normale Reiter (nicht der Dev-Stand) zeigt Anna den 24.12.
+  const reiter = (await staging.inject({ method: 'GET', url: '/api/cup', headers: kopf })).json() as { heute: string; phase: string };
+  assert.equal(reiter.heute, '2026-12-24');
+  assert.equal(reiter.phase, 'laeuft');
+
+  // Eine echte Partie am 21.12. bucht für Annas Tisch auf den 24.12. …
+  const vorher = new Date('2026-12-21T12:00:00+01:00');
+  const partie1 = randomUUID();
+  const mit = await cupBuchen(a.ctx.db, {
+    partyId: partie1,
+    gameId: 'doppelkopf',
+    jetzt: vorher,
+    sitze: [{ seat: 0, accountId: a.anna, bot: false }, { seat: 1, accountId: null, bot: true }],
+    standings: [{ seat: 0, place: 1, left: false }, { seat: 1, place: 2, left: false }],
+  });
+  assert.equal(mit.length, 1);
+  const [zeile] = await a.ctx.db.select().from(s.cupPokal).where(eq(s.cupPokal.partyId, partie1));
+  assert.equal(zeile?.tag, '2026-12-24');
+  // … ein Tisch ohne sie nicht.
+  const ohne = await cupBuchen(a.ctx.db, {
+    partyId: randomUUID(),
+    gameId: 'doppelkopf',
+    jetzt: vorher,
+    sitze: [{ seat: 0, accountId: a.ben, bot: false }, { seat: 1, accountId: null, bot: true }],
+    standings: [{ seat: 0, place: 1, left: false }, { seat: 1, place: 2, left: false }],
+  });
+  assert.equal(ohne.length, 0);
+
+  // Aus: wieder das echte Datum.
+  await staging.inject({ method: 'POST', url: '/api/cup/dev/probe', headers: { ...kopf, 'x-dev-passwort': '420' }, payload: { tag: null } });
+  const danach = (await staging.inject({ method: 'GET', url: '/api/cup', headers: kopf })).json() as { probeTag: string | null };
+  assert.notEqual(danach.probeTag, '2026-12-24');
 });

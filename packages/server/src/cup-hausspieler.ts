@@ -35,6 +35,7 @@ import type { GameId } from '@brauweg/game-api';
 
 import * as s from './db/schema.js';
 import type { Db } from './db/types.js';
+import { cupProbeFuerKonten } from './cup-probe.js';
 import { BOOST_PLAN, boostFaktor, cupHeute, cupPhase, pokaleFuer } from './cup.js';
 import { hausspielerKonten } from './hausrunden.js';
 import { requireModule } from './games/registry.js';
@@ -263,9 +264,12 @@ export async function cupHausspielerSetzen(
   jetzt: Date = new Date(),
   zufall: (n: number) => number = randomInt,
 ): Promise<number> {
-  if (cupPhase(cupHeute(jetzt)) !== 'laeuft' || NICHT_AM_TISCH.has(gameId)) return 0;
-
+  if (NICHT_AM_TISCH.has(gameId)) return 0;
   const sitze = await db.select().from(s.tableSeat).where(eq(s.tableSeat.tableId, tischId));
+  // Probe-Cup (cup-probe.ts): wer ihn an hat, bekommt auch die Hausspieler an den Tisch.
+  const tag = cupProbeFuerKonten(sitze.map((sitz) => sitz.accountId)) ?? cupHeute(jetzt);
+  if (cupPhase(tag) !== 'laeuft') return 0;
+
   const leer = sitze.filter((sitz) => !sitz.accountId && !sitz.isBot).sort((a, b) => a.seatIndex - b.seatIndex);
   if (leer.length === 0) return 0;
 

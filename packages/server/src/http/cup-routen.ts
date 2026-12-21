@@ -13,6 +13,8 @@
  *   GET  /api/cup/dev?tag=JJJJ-MM-TT   der Stand, als wäre dieser Tag heute
  *   POST /api/cup/dev/runde            eine Testrunde für sich selbst buchen
  *   POST /api/cup/dev/takt             die Cup-Hausspieler jetzt spielen lassen
+ *   GET/POST /api/cup/dev/probe        Probe-Cup für das eigene Konto an/aus
+ *                                      (cup-probe.ts: dann ist überall dieser Tag)
  *
  * Nur außerhalb der Produktion und nur mit Kennwort in `x-dev-passwort`
  * (`CUP_DEV_PASSWORT`, Vorgabe „420"). Das Kennwort ist kein Schutz für
@@ -27,6 +29,7 @@ import { z } from 'zod';
 
 import type { Db } from '../db/types.js';
 import { cupBuchen, cupStand } from '../cup-dienst.js';
+import { cupProbeSetzen, cupProbeTag } from '../cup-probe.js';
 import { CUP_ENDE, CUP_START, boostFaktor, cupHeute } from '../cup.js';
 import { CUP_SPIELE, pflegeCupHausspieler } from '../cup-hausspieler.js';
 import { requireModule } from '../games/registry.js';
@@ -58,7 +61,9 @@ const RundeSchema = z.object({
 export function cupRouten(app: FastifyInstance, deps: CupRoutenDeps): void {
   app.get('/api/cup', { config: { rateLimit: deps.limitAllgemein } }, async (request, reply) => {
     const accountId = await deps.requireAccount(request);
-    return reply.send(await cupStand(deps.db, accountId, undefined, { mitHausspielern: deps.mitHausspielern }));
+    // Probe-Cup (cup-probe.ts): Auf der Produktion ist die Tabelle immer leer.
+    const heute = cupProbeTag(accountId);
+    return reply.send(await cupStand(deps.db, accountId, undefined, { mitHausspielern: deps.mitHausspielern, heute }));
   });
 
   if ((deps.stage ?? 'production') === 'production') return;
@@ -125,5 +130,20 @@ export function cupRouten(app: FastifyInstance, deps: CupRoutenDeps): void {
     const fest = typeof tag === 'string' && tag >= CUP_START && tag <= CUP_ENDE ? tag : undefined;
     const fuer = fest ?? cupHeute();
     return reply.send({ gebucht: await pflegeCupHausspieler(deps.db, new Date(), undefined, fest), tag: fuer, imCup: fuer >= CUP_START && fuer <= CUP_ENDE });
+  });
+
+  app.get('/api/cup/dev/probe', { config: { rateLimit: deps.limitAllgemein } }, async (request, reply) => {
+    const accountId = await zugang(request, reply);
+    if (!accountId) return reply;
+    return reply.send({ tag: cupProbeTag(accountId) ?? null });
+  });
+
+  app.post('/api/cup/dev/probe', { config: { rateLimit: deps.limitAllgemein } }, async (request, reply) => {
+    const accountId = await zugang(request, reply);
+    if (!accountId) return reply;
+    const tag = (request.body as { tag?: unknown } | null)?.tag;
+    // Auch „vorher" und der Endstand sind erlaubt: Man soll jede Phase ansehen können.
+    cupProbeSetzen(accountId, typeof tag === 'string' && DATUM.test(tag) ? tag : null);
+    return reply.send({ tag: cupProbeTag(accountId) ?? null });
   });
 }

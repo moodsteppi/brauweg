@@ -72,3 +72,16 @@
 .cupdev-runde .cupdev-knopf { grid-column: span 3; }
 .cupdev-meldung { margin: 0; font-size: 14px; color: var(--hb-leise); }
 .cupdev-bild { position: relative; }
+
+.cupdev-probe {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--hb-karte);
+  font-size: 14px;
+}
+.cupdev-probe.is-an { border: 2px solid var(--hb-gold); }
+.cupdev-probe p { margin: 0; }
+.cupdev-zwei { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; align-items: center; }
