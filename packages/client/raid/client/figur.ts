@@ -311,7 +311,7 @@ export class Figur {
         if (!(mat instanceof THREE.MeshStandardMaterial)) return mat;
         const k = mat.uuid + ':' + stufe;
         let n = Figur.stufenMat.get(k) as THREE.MeshStandardMaterial | undefined;
-        if (!n) { n = mat.clone(); n.onBeforeCompile = mat.onBeforeCompile; n.customProgramCacheKey = mat.customProgramCacheKey; n.color.lerp(farbe, anteil); n.emissive = farbe.clone(); n.emissiveIntensity = 0.06 + 0.05 * stufe; if (stufe >= 4) { n.metalness = Math.max(n.metalness, 0.75); n.roughness = Math.min(n.roughness, 0.35); } Figur.stufenMat.set(k, n); }
+        if (!n) { n = mat.clone(); n.color.lerp(farbe, anteil); n.emissive = farbe.clone(); n.emissiveIntensity = 0.06 + 0.05 * stufe; if (stufe >= 4) { n.metalness = Math.max(n.metalness, 0.75); n.roughness = Math.min(n.roughness, 0.35); } Figur.stufenMat.set(k, n); }
         return n;
       };
       m.material = Array.isArray(m.material) ? m.material.map(tausch) : tausch(m.material);
@@ -434,6 +434,7 @@ export class Figur {
     const fern = DINGE[this.waffeArt].typ === 'fern';
     const zt = this.zielt;
     // Zielen mit Fernwaffe: Arm gestreckt nach vorn auf Augenhöhe, damit die Waffe neben dem Kopf zu sehen ist
+    const zf = fern ? zt : 0;
     // 12.12. Nacht (Robin: Waffen fliegen vor den Figuren): in Ruhe sitzt der Griff an der Spitze der hängenden Flosse
     // (Messung flossen.cjs ~(−0,55 | 0,42)), Lauf/Klinge schräg nach vorn unten; vorher 0,3 m darüber frei neben dem Bauch.
     // Zielen: Langwaffe mit dem Kolben an der Schulter, etwas tiefer und näher am Körper; die linke Flosse fasst nach (arm2)

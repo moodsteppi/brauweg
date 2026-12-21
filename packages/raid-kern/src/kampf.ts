@@ -61,7 +61,7 @@ export const DINGE: Record<Art, DingInfo> = {
   werfer: { name: 'Raketenwerfer', typ: 'fern', wert: 0, waffe: { schaden: 0, weite: 160, pause: 1.0, streuung: 0.006, magazin: 1, muni: 'muni_r', laerm: 170, kugeln: 1, nachladen: 2.6 } },
   muni_r: { name: 'Raketen', typ: 'muni', wert: 0, stapel: 2 },
 };
-export const MAX_BRETTER = 16; // 21.12. (Robin: „Bretter gibt es zu wenig“): 6 reichten nicht einmal für Barrikade (4) + Werkbank (4)
+export const MAX_BRETTER = 6;
 export const artNr = (a: Art) => ARTEN.indexOf(a);
 
 export const RUCKSACK = 10;
@@ -164,7 +164,6 @@ export function fernWaffe(i: Inventar): Waffe | null { return i.fern ? mitStufe(
 /** Gegenstand in der Welt */
 export interface Ding { id: number; art: Art; n: number; x: number; y: number; z: number; /** Marke: wessen */ von?: string;
   /** Seltenheit (nur Waffen, 19.12.) */ stufe?: number;
-  /** 21.12.: Schuss im Magazin einer abgelegten Waffe; fehlt = frisch gefunden (vorher gab jeder Tausch ein halbes Magazin gratis) */ mag?: number;
   /** nur beim Erzeugen: Kistenplatz (Häuser, 13.12.), w = Drehung; null = kein Platz für eine Kiste (bleibt lose) */ kisteBei?: { x: number; y: number; z: number; w: number; spind?: boolean } | null }
 /** id, art-nr, anzahl, x, y, z, stufe (19.12., fehlt bei alten Servern) */
 export type DingZeile = [number, number, number, number, number, number, number];
@@ -174,15 +173,15 @@ export const dingZeile = (d: Ding): DingZeile => [d.id, artNr(d.art), d.n, Math.
 export function aufheben(i: Inventar, d: Ding): { rest: Ding | null; abgelegt: Ding[]; gesagt: string } {
   const info = DINGE[d.art];
   const abgelegt: Ding[] = [];
-  const neben = (art: Art, n: number, stufe?: number, mag?: number) => abgelegt.push({ id: 0, art, n, x: d.x + 0.4, y: d.y + 0.3, z: d.z, stufe, mag });
+  const neben = (art: Art, n: number, stufe?: number) => abgelegt.push({ id: 0, art, n, x: d.x + 0.4, y: d.y + 0.3, z: d.z, stufe });
   let rest: Ding | null = null;
   if (info.typ === 'nah') { if (i.nah !== 'faust') neben(i.nah, 1, i.nahStufe); i.nah = d.art; i.nahStufe = d.stufe ?? 0; i.hand = 0; }
   else if (info.typ === 'fern') {
     // 20.12.: zweiter Platz frei → die bisherige wandert dorthin (bleibt in ihrem Hotbar-Platz), die neue kommt in den anderen
     if (i.fern && !i.zweit) { i.zweit = { art: i.fern, stufe: i.fernStufe, magazin: i.magazin }; i.fernPlatz = (i.fernPlatz ?? 2) === 2 ? 3 : 2; }
-    else if (i.fern) neben(i.fern, 1, i.fernStufe, i.magazin);
+    else if (i.fern) { neben(i.fern, 1, i.fernStufe); const m = DINGE[i.fern].waffe!.muni as 'muni_p'; if (i.magazin) neben(m, i.magazin); }
     const mag = mitStufe(info.waffe!, d.stufe ?? 0).magazin;
-    i.fern = d.art; i.fernStufe = d.stufe ?? 0; i.hand = 1; i.magazin = d.mag !== undefined ? Math.min(d.mag, mag) : d.n > 1 ? Math.min(d.n, mag) : Math.ceil(mag / 2); i.laden = 0;
+    i.fern = d.art; i.fernStufe = d.stufe ?? 0; i.hand = 1; i.magazin = d.n > 1 ? Math.min(d.n, mag) : Math.ceil(mag / 2); i.laden = 0;
   } else if (info.typ === 'muni') i.muni[d.art as 'muni_p'] += d.n;
   else if (info.typ === 'heil') {
     const k = d.art as 'verband' | 'medkit';
@@ -223,13 +222,13 @@ export function aufheben(i: Inventar, d: Ding): { rest: Ding | null; abgelegt: D
 /** Alles, was ein Erledigter fallen lässt (Waffen, Munition, Rucksack, Marke) */
 export function fallenLassen(i: Inventar, x: number, y: number, z: number, name: string, zufall: () => number): Ding[] {
   const aus: Ding[] = [];
-  const leg = (art: Art, n: number, von?: string, stufe?: number, mag?: number) => {
+  const leg = (art: Art, n: number, von?: string, stufe?: number) => {
     const w = zufall() * Math.PI * 2, r = 0.4 + zufall() * 1.1;
-    aus.push({ id: 0, art, n, x: x + Math.sin(w) * r, y: y + Math.cos(w) * r, z, von, stufe, mag });
+    aus.push({ id: 0, art, n, x: x + Math.sin(w) * r, y: y + Math.cos(w) * r, z, von, stufe });
   };
   if (i.nah !== 'faust') leg(i.nah, 1, undefined, i.nahStufe);
-  if (i.fern) leg(i.fern, 1, undefined, i.fernStufe, i.magazin);
-  if (i.zweit) leg(i.zweit.art, 1, undefined, i.zweit.stufe, i.zweit.magazin);
+  if (i.fern) leg(i.fern, i.magazin + 1, undefined, i.fernStufe);
+  if (i.zweit) leg(i.zweit.art, i.zweit.magazin + 1, undefined, i.zweit.stufe);
   for (const m of ['muni_p', 'muni_s', 'muni_g', 'muni_r'] as const) if (i.muni[m]) leg(m, i.muni[m]);
   if (i.verband) leg('verband', i.verband);
   if (i.medkit) leg('medkit', i.medkit);
@@ -261,7 +260,7 @@ const NACH_ORT: Record<string, Tabelle> = {
 };
 const UEBERALL: Tabelle = [
   ['konserve', 20], ['verband', 8], ['bargeld', 10], ['brecheisen', 5], ['machete', 2], ['muni_p', 6], ['muni_s', 3], ['muni_g', 2],
-  ['pistole', 1.6], ['schrot', 0.8], ['gewehr', 0.5], ['mp', 0.5], ['sturm', 0.3], ['granate', 0.5], ['revolver', 0.4], ['molotow', 0.5], ['elektronik', 3], ['medkit', 0.8], ['bretter', 18],
+  ['pistole', 1.6], ['schrot', 0.8], ['gewehr', 0.5], ['mp', 0.5], ['sturm', 0.3], ['granate', 0.5], ['revolver', 0.4], ['molotow', 0.5], ['elektronik', 3], ['medkit', 0.8], ['bretter', 9],
 ];
 
 function waehle(t: Tabelle, zufall: () => number): Art {
@@ -272,14 +271,14 @@ function waehle(t: Tabelle, zufall: () => number): Art {
 }
 const anzahlFuer = (a: Art, zufall: () => number) => {
   const s = DINGE[a].stapel;
-  return DINGE[a].typ === 'muni' ? Math.max(2, Math.round(s! * (0.6 + zufall() * 0.8))) : DINGE[a].typ === 'bau' ? (zufall() < 0.5 ? 4 : 3) : 1;
+  return DINGE[a].typ === 'muni' ? Math.max(2, Math.round(s! * (0.6 + zufall() * 0.8))) : DINGE[a].typ === 'bau' ? 2 : 1;
 };
 
 export interface Ort { p: [number, number]; art: string; name?: string }
 
 /** Beute in Häusern je Kategorie (KAT aus haeuser.ts) */
 const NACH_KAT: Tabelle[] = [
-  /* Wohnung */ [['bretter', 3.2], ['konserve', 4], ['verband', 2], ['bargeld', 2], ['elektronik', 1.2], ['schmuck', 0.5], ['brecheisen', 0.8], ['machete', 0.3], ['muni_p', 0.35], ['muni_s', 0.2], ['muni_g', 0.12], ['pistole', 0.045], ['schrot', 0.035], ['gewehr', 0.03], ['medkit', 0.2], ['medizin', 0.6]],
+  /* Wohnung */ [['bretter', 1.6], ['konserve', 4], ['verband', 2], ['bargeld', 2], ['elektronik', 1.2], ['schmuck', 0.5], ['brecheisen', 0.8], ['machete', 0.3], ['muni_p', 0.35], ['muni_s', 0.2], ['muni_g', 0.12], ['pistole', 0.045], ['schrot', 0.035], ['gewehr', 0.03], ['medkit', 0.2], ['medizin', 0.6]],
   /* Supermarkt */ [['konserve', 10], ['verband', 1], ['bargeld', 0.8]],
   /* Apotheke */ [['medizin', 6], ['medkit', 1.5], ['verband', 4]],
   /* Arzt */ [['medizin', 3], ['verband', 3], ['medkit', 0.8]],
@@ -290,8 +289,8 @@ const NACH_KAT: Tabelle[] = [
   /* Juwelier */ [['schmuck', 6], ['bargeld', 1]],
   /* Bank */ [['bargeld', 6], ['pistole', 0.6], ['muni_p', 1]],
   /* Friseur */ [['bargeld', 1], ['medizin', 0.3]],
-  /* Laden */ [['bretter', 1.2], ['bargeld', 1], ['elektronik', 0.5], ['brecheisen', 0.4], ['konserve', 1]],
-  /* Büro */ [['bretter', 0.8], ['elektronik', 2], ['bargeld', 1], ['verband', 1]],
+  /* Laden */ [['bargeld', 1], ['elektronik', 0.5], ['brecheisen', 0.4], ['konserve', 1]],
+  /* Büro */ [['elektronik', 2], ['bargeld', 1], ['verband', 1]],
   /* Bäcker */ [['konserve', 3], ['bargeld', 1]],
 ];
 // Ratskeller (14) nutzt weiter die Wohnungstabelle; Broweg-Zentrale (15): gut ausgestattet
@@ -393,19 +392,13 @@ export const kisteAbwurf = (n: number) => (n & KISTE_ABWURF) !== 0;
 /** Fallzeit eines Abwurfs von der Ankündigung bis zur Landung (s) */
 export const ABWURF_FALL = 16;
 export const kisteDrehung = (n: number) => ((n >> 3) & 15) * (Math.PI / 8);
-/** 21.12. (Robin: „Kisten viel zu klein“): Größe der Kiste gegenüber dem Grundmaß 0,95 × 0,6 × 0,52 m; der Spind bleibt mannshoch */
-export const kisteMass = (n: number) => kisteSorte(n) === 3 ? 1 : kisteKlein(n) ? 0.85 : 1.45;
-/** 21.12.: große Kisten im Freien sind fest (Grundrisse.kistenSchieben); Zimmerkisten und Spinde nicht – sie könnten enge Räume versperren */
-export function kisteFestSetzen(welt: Grundrisse, id: number, n: number, x: number, y: number, z: number) {
-  if (kisteKlein(n) || kisteSorte(n) === 3) return;
-  const m = kisteMass(n); welt.kisteFest(id, x, y, z, kisteDrehung(n), 0.95 * m, 0.6 * m, kisteHoehe(n) * m);
-}
-/** Höhe des Kastens (ohne Deckel) im Grundmaß, mal kisteMass – Inhalt liegt nach dem Öffnen darin */
+/** Höhe des Kastens (ohne Deckel) – Inhalt liegt nach dem Öffnen darin */
 // 19.12. Abend: Munitionskiste (Sorte 1) flach wie echte Munitionskisten (eigenes Modell 1,0 × 0,5 × 0,28) – 0,28 statt 0,52
 export const kisteHoehe = (n: number) => {
   const s = kisteSorte(n);
   if (s === 3) return 2.0; // Spind: Inhalt ×0,45 = Mittelboden
-  return s === 1 ? 0.28 : 0.52;
+  const h = s === 1 ? 0.28 : 0.52;
+  return kisteKlein(n) ? (s === 1 ? h * 0.6 : 0.3) : h;
 };
 
 /** Lose Beute zu Kisten bündeln: je Kiste 1–4 Dinge, die nah beieinander liegen (gleiches Stockwerk); der Impfstoff-Koffer bleibt
@@ -415,7 +408,7 @@ export function inKisten(dinge: Ding[], zufall: () => number, drinnen: (d: Ding)
   const offen = new Set<Ding>();
   const raster = new Map<number, Ding[]>(); const key = (x: number, y: number) => (Math.floor(x / 4) + 4096) * 8192 + Math.floor(y / 4) + 4096;
   for (const d of dinge) {
-    if (d.art === 'koffer' || d.art === 'bretter' || d.kisteBei === null) { lose.push(d); continue; }
+    if (d.art === 'koffer' || d.kisteBei === null) { lose.push(d); continue; }
     offen.add(d); const k = key(d.x, d.y); (raster.get(k) ?? (raster.set(k, []), raster.get(k)!)).push(d);
   }
   for (const d of dinge) {

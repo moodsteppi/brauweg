@@ -15,3 +15,9 @@ export const AUSBAU: Ausbau[] = [
 export const AUSBAU_BIT = (id: AusbauId) => 1 << AUSBAU.findIndex((a) => a.id === id);
 export const WERKBANK_PLAETZE = 3;
 
+export function kostenText(a: Ausbau) {
+  const t: string[] = [];
+  if (a.bretter) t.push(`${a.bretter} Bretter`);
+  for (const [k, n] of Object.entries(a.teile)) t.push(`${n}× ${k === 'elektronik' ? 'Elektronik' : k === 'medizin' ? 'Medizin' : k}`);
+  return t.join(' + ') || 'gratis';
+}

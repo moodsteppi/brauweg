@@ -350,12 +350,6 @@ export class Explosionen {
     this.gruppe.add(...this.netze, this.rauch.netz, this.feuer.netz, this.glut.netz, this.boden.netz, this.wand.netz, this.licht);
   }
 
-  /** Lichtschein einer fliegenden Rakete: nutzt das eine feste Licht, solange kein Blitz läuft */
-  schein(ort: THREE.Vector3 | null): void {
-    if (this.blitz > 0 || !ort) return;
-    this.licht.position.copy(ort); this.licht.distance = 9; this.licht.intensity = 6;
-  }
-
   /** alles Laufende sofort weg (nach dem Vorwärmen hinter dem Ladebildschirm: kein Brandfleck/keine Trümmer am Startpunkt) */
   leeren(): void {
     for (const w of [this.rauch, this.feuer, this.glut]) for (const t of w.teile) t.alter = Infinity;

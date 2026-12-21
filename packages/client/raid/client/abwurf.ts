@@ -43,8 +43,6 @@ export class Abwurf {
   private puffs: Puff[] = [];
   private fluege: Flug[] = [];
   private flugzeug?: THREE.Object3D;
-  /** Modell ist da (haupt.ts: Flieger zum Absprung) */
-  modellDa?: (vorlage: THREE.Object3D) => void;
   /** Klang des Überflugs: (Sekunden bis zum nächsten Punkt, Abstand dort, Seite −1…1) – haupt.ts hängt klang.flugzeug an */
   flugKlang?: (bis: number, nah: number, pan: number) => void;
   /** Hörer (Kamera) für den Überflugklang: Lage und Blickrichtung (gier) in Datenkoordinaten */
@@ -87,7 +85,7 @@ export class Abwurf {
       for (const [px, pz] of [[-6.25, -6.25], [-3.75, -6.95], [3.75, -6.95], [6.25, -6.25]]) {
         const s = new THREE.Mesh(scheibe.geo, scheibe.mat); s.name = 'propeller'; s.position.set(px, -1.7, pz); s.rotation.z = px; huelle.add(s);
       }
-      this.flugzeug = huelle; this.modellDa?.(huelle);
+      this.flugzeug = huelle;
     }).catch(() => { /* ohne Flugzeug: Truhe fällt einfach vom Himmel */ });
     this.puffMat = new THREE.SpriteMaterial({ map: wolkenBild(), color: 0xe8503a, transparent: true, depthWrite: false, opacity: 0.6 });
   }
