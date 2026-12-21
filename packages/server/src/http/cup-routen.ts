@@ -121,6 +121,9 @@ export function cupRouten(app: FastifyInstance, deps: CupRoutenDeps): void {
   app.post('/api/cup/dev/takt', { config: { rateLimit: deps.limitAllgemein } }, async (request, reply) => {
     const accountId = await zugang(request, reply);
     if (!accountId) return reply;
-    return reply.send({ gebucht: await pflegeCupHausspieler(deps.db) });
+    const tag = (request.body as { tag?: unknown } | null)?.tag;
+    const fest = typeof tag === 'string' && tag >= CUP_START && tag <= CUP_ENDE ? tag : undefined;
+    const fuer = fest ?? cupHeute();
+    return reply.send({ gebucht: await pflegeCupHausspieler(deps.db, new Date(), undefined, fest), tag: fuer, imCup: fuer >= CUP_START && fuer <= CUP_ENDE });
   });
 }

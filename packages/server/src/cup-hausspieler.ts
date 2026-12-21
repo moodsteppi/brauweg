@@ -154,8 +154,10 @@ export async function pflegeCupHausspieler(
   db: Db,
   jetzt: Date = new Date(),
   zufall: (n: number) => number = randomInt,
+  /** Nur der Dev-Bereich: auf diesen Cup-Tag buchen statt auf heute. */
+  tagFest?: string,
 ): Promise<number> {
-  const tag = cupHeute(jetzt);
+  const tag = tagFest ?? cupHeute(jetzt);
   if (cupPhase(tag) !== 'laeuft') return 0;
 
   const konten = (await hausspielerKonten(db)).sort((a, b) => a.id.localeCompare(b.id)).slice(0, PROFILE.length);

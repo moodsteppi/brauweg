@@ -1642,8 +1642,12 @@ export const api = {
       headers: { 'x-dev-passwort': kennwort },
     }),
   /** Dev-Bereich: die Cup-Hausspieler sofort einen Takt spielen lassen. */
-  cupDevTakt: (kennwort: string) =>
-    request<{ gebucht: number }>('/cup/dev/takt', { method: 'POST', body: '{}', headers: { 'x-dev-passwort': kennwort } }),
+  cupDevTakt: (kennwort: string, tag: string) =>
+    request<{ gebucht: number; tag: string; imCup: boolean }>('/cup/dev/takt', {
+      method: 'POST',
+      body: JSON.stringify({ tag }),
+      headers: { 'x-dev-passwort': kennwort },
+    }),
   /** Top 20 fuer einen Inhalt (bei Golf: eine Bahn) plus der eigene Platz. */
   bestenliste: (gameId: string, inhaltId: string) =>
     request<Bestenliste>(

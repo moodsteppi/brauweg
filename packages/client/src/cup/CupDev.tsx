@@ -169,8 +169,14 @@ export function CupDev(): React.JSX.Element {
   const takt = async (): Promise<void> => {
     setMeldung('Hausspieler spielen …');
     try {
-      const r = await api.cupDevTakt(kennwort);
-      setMeldung(r.gebucht > 0 ? `${r.gebucht} Runden der Hausspieler gebucht.` : 'Die Hausspieler sind für jetzt durch (Tagesziel erreicht).');
+      const r = await api.cupDevTakt(kennwort, tag);
+      setMeldung(
+        !r.imCup
+          ? 'Vor dem 24.12. und nach dem 31.12. spielen die Hausspieler nicht — einen Cup-Tag wählen.'
+          : r.gebucht > 0
+            ? `${r.gebucht} Runden der Hausspieler am ${r.tag} gebucht.`
+            : `Die Hausspieler sind für jetzt durch (Tagesziel bis zu dieser Uhrzeit erreicht).`,
+      );
       setFassung((n) => n + 1);
     } catch (e) {
       setMeldung(`Fehler: ${e instanceof ApiError ? e.code : 'unbekannt'}`);

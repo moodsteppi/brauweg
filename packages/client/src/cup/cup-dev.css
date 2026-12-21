@@ -27,7 +27,8 @@
   font: 16px var(--hb-txt);
 }
 .cupdev-fehler { color: #ff8a8a !important; }
-.cupdev-knopf {
+.cupdev .cupdev-knopf {
+  /* Doppelt, weil `:is(.hb, .spe) button` aus hub-neu.css sonst gewinnt. */
   min-height: 44px;
   padding: 8px 16px;
   border: 0;
@@ -39,7 +40,7 @@
   text-decoration: none;
   cursor: pointer;
 }
-.cupdev-knopf.is-leise { background: var(--hb-karte-hoch); color: var(--hb-tinte); }
+.cupdev .cupdev-knopf.is-leise { background: var(--hb-karte-hoch); color: var(--hb-tinte); }
 .cupdev-leiste {
   position: sticky;
   top: 0;
@@ -55,7 +56,7 @@
 .cupdev-zeile strong { font: 400 20px var(--hb-anz); color: var(--hb-gold-hell); }
 .cupdev-zeile a { color: var(--hb-leise); }
 .cupdev-tage { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
-.cupdev-tage button {
+.cupdev .cupdev-tage button {
   flex: none;
   min-height: 36px;
   padding: 4px 12px;
@@ -66,7 +67,7 @@
   font-weight: 800;
   cursor: pointer;
 }
-.cupdev-tage button.is-an { background: var(--hb-gold); color: #3a2500; border-color: var(--hb-gold); }
+.cupdev .cupdev-tage button.is-an { background: var(--hb-gold); color: #3a2500; border-color: var(--hb-gold); }
 .cupdev-runde { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
 .cupdev-runde .cupdev-knopf { grid-column: span 3; }
 .cupdev-meldung { margin: 0; font-size: 14px; color: var(--hb-leise); }
