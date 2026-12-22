@@ -13,6 +13,7 @@
  *   GET  /api/cup/dev?tag=JJJJ-MM-TT   der Stand, als wäre dieser Tag heute
  *   POST /api/cup/dev/runde            eine Testrunde für sich selbst buchen
  *   POST /api/cup/dev/takt             die Cup-Hausspieler jetzt spielen lassen
+ *   GET  /api/cup/dev/takt             wann die Hausspieler zuletzt/als Nächstes spielen
  *   GET/POST /api/cup/dev/probe        Probe-Cup für das eigene Konto an/aus
  *                                      (cup-probe.ts: dann ist überall dieser Tag)
  *
@@ -31,7 +32,7 @@ import type { Db } from '../db/types.js';
 import { cupBuchen, cupStand } from '../cup-dienst.js';
 import { cupProbeSetzen, cupProbeTag } from '../cup-probe.js';
 import { CUP_ENDE, CUP_START, boostFaktor, cupHeute } from '../cup.js';
-import { CUP_SPIELE, pflegeCupHausspieler } from '../cup-hausspieler.js';
+import { CUP_SPIELE, TAKT_MS, cupTaktStand, pflegeCupHausspieler } from '../cup-hausspieler.js';
 import { requireModule } from '../games/registry.js';
 import { hausspielerKonten } from '../hausrunden.js';
 import type { GameId } from '@brauweg/game-api';
@@ -130,6 +131,14 @@ export function cupRouten(app: FastifyInstance, deps: CupRoutenDeps): void {
     const fest = typeof tag === 'string' && tag >= CUP_START && tag <= CUP_ENDE ? tag : undefined;
     const fuer = fest ?? cupHeute();
     return reply.send({ gebucht: await pflegeCupHausspieler(deps.db, new Date(), undefined, fest), tag: fuer, imCup: fuer >= CUP_START && fuer <= CUP_ENDE });
+  });
+
+  app.get('/api/cup/dev/takt', { config: { rateLimit: deps.limitAllgemein } }, async (request, reply) => {
+    const accountId = await zugang(request, reply);
+    if (!accountId) return reply;
+    // `tag`: Auf diesen Tag bucht der automatische Takt — das echte „heute“
+    // (auf staging oft CUP_HEUTE), NICHT der Probe-Tag des Kontos.
+    return reply.send({ ...cupTaktStand, taktMs: TAKT_MS, tag: cupHeute(), jetzt: new Date().toISOString() });
   });
 
   app.get('/api/cup/dev/probe', { config: { rateLimit: deps.limitAllgemein } }, async (request, reply) => {

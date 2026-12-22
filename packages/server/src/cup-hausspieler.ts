@@ -64,6 +64,19 @@ export const CUP_SPIELE: readonly string[] = [
   ...new Set(Object.values(BOOST_PLAN).flatMap((tag) => tag.map((b) => b.spiel))),
 ];
 
+/**
+ * Wann der Takt zuletzt lief und wann er wieder läuft — nur für den
+ * Countdown im Dev-Bereich (`GET /api/cup/dev/takt`), damit man dort sieht,
+ * wann die nächste Fake-Aktivität kommt. Geschrieben vom Intervall in
+ * index.ts; ohne Takt (Schalter aus) bleibt `an` falsch.
+ */
+export const cupTaktStand: {
+  an: boolean;
+  letzter: string | null;
+  letzteGebucht: number | null;
+  naechster: string | null;
+} = { an: false, letzter: null, letzteGebucht: null, naechster: null };
+
 export function cupHausspielerAn(stage: string, env: NodeJS.ProcessEnv = process.env): boolean {
   const wert = env.CUP_HAUSSPIELER?.trim().toLowerCase();
   if (wert === 'an') return true;
