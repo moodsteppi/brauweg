@@ -1,6 +1,6 @@
 // Übernommen aus der Werkstatt (entwuerfe/pc-spiel/spiel/src/client/versteckbild.ts) per werkzeug/nach_broweg.py – dort ändern, nicht hier.
 // Versteck im Client: Bretter vor der Tür (für alle sichtbar), eigenes Versteck auf der Karte,
-// Versteck-Fenster mit Lager und Ausbau (Tasten 1–4, G holen), Hinweise an Türen.
+// Versteck-Fenster mit Lager und Ausbau (im Lagermenü Tasten 1–4, G holen), Hinweise an Türen.
 import * as THREE from 'three';
 import type { Haeuser } from '../../../raid-kern/src/haeuser.ts';
 import type { Grundrisse } from '../../../raid-kern/src/kollision.ts';
@@ -20,7 +20,7 @@ export class Versteckbild {
   marken: Marke[] = [];
   /** eigenes Versteck: Haus */
   eigenHaus = -1;
-  /** Ich stehe in meinem Versteck (dann gehen Tasten 1–4 an den Ausbau) */
+  /** Ich stehe in meinem Versteck (bei offenem Lagermenü bauen die Tasten 1–4 aus) */
   drin = false;
 
   constructor(private haeuser: Haeuser, private welt: Grundrisse, private team: () => number, private panel: HTMLElement) {}

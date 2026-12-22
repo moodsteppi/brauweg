@@ -19,7 +19,7 @@ import { Horde, type Beute } from './zombies.js';
 import { SPIELGEBIET } from './welt.js';
 import { FLUG_TEMPO, flugLage, flugPlanen, ueberGebiet, type Flug } from './flug.js';
 import { AUSGAENGE, AUSZIEHEN, PHASEN, Runde, SEUCHE_SCHADEN, ZELLEN_X, type Ausgang, zelleVon, zellenMitte } from './runde.js';
-import { RUCKSACK, rucksackWert, rechteckEintritt, schildAbfangen, RAKETE_V, RAKETE_R } from './kampf.js';
+import { ARTEN, herausnehmen, kugelWeg, schussUrsprung, SCHUSS_H, RUCKSACK, rucksackWert, rechteckEintritt, schildAbfangen, RAKETE_V, RAKETE_R } from './kampf.js';
 /** Trefferrechteck der Autos (halbe Maße): Achskreise ±1,3 m mit Radius 0,9 → 4,4 × 1,8 m */
 const AUTO_LANG = FZ.ACHSE + FZ.RADIUS, AUTO_BREIT = FZ.RADIUS;
 import { MAX_STUFE } from './seltenheit.js';
@@ -55,6 +55,7 @@ export interface Teilnehmer extends Steckbrief {
   /** zuletzt gedrückter Hotbar-Platz (Flanke) */
   altPlatz?: number;
   altBauen?: number;
+  /** Nr. des letzten Ablegens aus dem Rucksack */ altAblegen?: number;
   /** Hupe (12.12.): Tick, ab dem wieder gehupt werden darf */
   hupeAb?: number;
   /** 19.12.: Salve – Schüsse in Folge ohne Absetzen (Streuung wächst bei Dauerfeuer), letzter Schuss-Tick */
@@ -323,7 +324,18 @@ export class Raum {
         const t = f.sitze[p] >= 0 ? this.teilnehmer.get(f.sitze[p]) : undefined;
         if (t) Object.assign(t.k, sitzPunkt(f, p), { z: f.z, vx: Math.sin(f.kurs) * f.tempo, vy: Math.cos(f.kurs) * f.tempo, vz: 0, kurs: f.kurs });
       }
-      if (Math.abs(f.tempo) > FZ.UMFAHREN) this.umfahren(f, fahrer);
+      if (Math.abs(f.tempo) > FZ.UMFAHREN) { this.umfahren(f, fahrer); if (fahrer && this.warte <= 0) this.kistenRammen(f, fahrer); }
+    }
+  }
+
+  /** 21.12.: große Kisten zerbrechen unterm Auto (vorher fuhr es mitten hindurch) – der Inhalt fliegt heraus, der Wagen verliert etwas Schwung */
+  private kistenRammen(f: Fahrzeug, fahrer: Teilnehmer) {
+    for (const id of this.welt.kistenUnter(f.x, f.y, Math.sin(f.kurs), Math.cos(f.kurs), 2.1, 0.95, f.z)) {
+      const d = this.dinge.get(id); if (!d) continue;
+      if (d.art === 'kiste') this.kisteOeffnen(fahrer, d, true); else this.dingWeg(d);
+      fahrer.k.vx *= 0.8; fahrer.k.vy *= 0.8;
+      this.ereignisse.push(['splitter', Math.round(d.x * 10) / 10, Math.round(d.y * 10) / 10, Math.round(d.z * 10) / 10], ['rumms', f.id, 6]);
+      this.horde.laerm(d.x, d.y, 40);
     }
   }
 
@@ -1608,12 +1620,12 @@ export class Raum {
   }
 
   /** Kiste öffnen: wird zur offenen Kiste (gleiche Lage/Merkmale), der Inhalt liegt darin als lose Dinge. Bots greifen gleich zu. */
-  private kisteOeffnen(t: Teilnehmer, k: Ding) {
+  private kisteOeffnen(t: Teilnehmer, k: Ding, zerbricht = false) {
     const inhalt = this.kistenInhalt.get(k.id) ?? [];
     this.kistenInhalt.delete(k.id);
     this.dingWeg(k);
     { const w = this.warteWeg[this.warteWeg.length - 1]; if (this.warte > 0 && w?.d.id === k.id) w.inhalt = inhalt; }
-    this.dingDazu({ id: 0, art: 'kiste_offen', n: k.n, x: k.x, y: k.y, z: k.z });
+    if (!zerbricht) this.dingDazu({ id: 0, art: 'kiste_offen', n: k.n, x: k.x, y: k.y, z: k.z });
     const w = kisteDrehung(k.n), gross = kisteMass(k.n), h = kisteHoehe(k.n) * gross;
     const neu: Ding[] = [];
     // 19.12. (Robin: Truhen wie im Battle Royale): bewachte Kiste würfelt Waffen zwei Stufen besser (mindestens Selten); große Kisten draußen werfen
@@ -1624,7 +1636,7 @@ export class Raum {
     inhalt.forEach((d, i) => {
       const eng = sorte === 3 ? 0.5 : 1; // Spind ist schmal
       const u = (i - (inhalt.length - 1) / 2) * 0.2 * gross * eng, v = ((i % 2) - 0.5) * 0.1 * gross * eng;
-      let x = k.x + Math.cos(w) * u - Math.sin(w) * v, y = k.y + Math.sin(w) * u + Math.cos(w) * v, z = k.z + h * 0.45;
+      let x = k.x + Math.cos(w) * u - Math.sin(w) * v, y = k.y + Math.sin(w) * u + Math.cos(w) * v, z = k.z + (zerbricht ? 0.03 : h * 0.45);
       if (werfen) {
         // Fächer vor der Vorderseite (−v-Richtung der Kiste = vom Scharnier weg), 1,0–1,5 m, freie Sicht und ebener Boden nötig
         const fw = w - Math.PI / 2 + (i - (inhalt.length - 1) / 2) * 0.55;
@@ -1649,12 +1661,26 @@ export class Raum {
   /** 20.12. abends (Robin: „Items, die keinen Inventarslot unten verbrauchen, durch Durchlaufen aufsammeln“): außer Munition auch
    *  Wertsachen (Rucksack) und Schutzweste; volle Tasche/voller Schild → bleibt liegen, kein Pendeln */
   static selbstTypen = new Set(['muni', 'wert', 'schild']);
+  /** Teil aus dem Rucksack vor die Füße legen (22.12., Robin: „munition … als einzel ding, damit man es droppen kann“) */
+  private ablegen(t: Teilnehmer, nr: number, n: number) {
+    const art = ARTEN[nr]; if (!art || !Number.isInteger(n) || n < 1 || t.k.luft) return;
+    const wert = DINGE[art].typ === 'wert';
+    for (let k = 0; k < (wert ? Math.min(n, t.inv.platz) : 1); k++) {
+      const teil = herausnehmen(t.inv, art, wert ? 1 : n); if (!teil) return;
+      // vor die Figur, aber nicht durch Wände; mehrere Wertsachen leicht versetzt
+      const w = t.k.blick + (k - (k % 2 ? 2 * k : 0)) * 0.22, frei = this.welt.strahl(t.k.x, t.k.y, t.k.x + Math.sin(w) * 1.4, t.k.y + Math.cos(w) * 1.4, t.k.z + 0.5) * 1.4, d = Math.max(0, Math.min(1, frei - 0.4));
+      this.dingDazu({ id: 0, ...teil, x: t.k.x + Math.sin(w) * d, y: t.k.y + Math.cos(w) * d, z: t.k.z, leger: t.id });
+    }
+    this.ereignisse.push(['sagt', t.id, `${DINGE[art].name} abgelegt`, 1]);
+  }
+
   /** Munition, Wertsachen und Weste im Umkreis von 1,1 m einsammeln; volle Taschen sagen nichts (sonst stünde alle 0,2 s „voll“ im Bild) */
   private muniEinsammeln(t: Teilnehmer) {
     const cx = Math.floor(t.k.x / 8), cy = Math.floor(t.k.y / 8);
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
       for (const id of [...(this.dingRaster.get((cx + i + 4096) * 8192 + cy + j + 4096) ?? [])]) {
         const d = this.dinge.get(id);
+        if (d?.leger === t.id) { if (Math.hypot(d.x - t.k.x, d.y - t.k.y) > 3) d.leger = undefined; continue; }
         if (!d || !Raum.selbstTypen.has(DINGE[d.art].typ) || Math.hypot(d.x - t.k.x, d.y - t.k.y) > 1.1 || Math.abs(d.z - t.k.z) > 1.2) continue;
         const { rest, abgelegt, gesagt } = aufheben(t.inv, d);
         if (rest === d) continue;
@@ -1814,6 +1840,7 @@ export class Raum {
     const bauen = e.bauen && e.bauen !== t.altBauen ? e.bauen : 0;
     t.altBauen = e.bauen ?? 0;
     if (bauen) this.ausbauen(t, AUSBAU[bauen - 1]?.id);
+    if (Array.isArray(e.ablegen) && e.ablegen[0] !== t.altAblegen) { t.altAblegen = e.ablegen[0]; this.ablegen(t, e.ablegen[1], e.ablegen[2]); }
     const art = aktiveWaffe(i), w = waffeInHand(i);
     if (nachladen && i.hand === 1 && i.fern && i.magazin < w.magazin && i.muni[w.muni as 'muni_p'] > 0 && i.laden <= 0) { i.laden = w.nachladen; i.version++; }
     if (!e.schuss || i.pause > 0 || i.laden > 0) return;
@@ -1829,6 +1856,9 @@ export class Raum {
     }
     this.heilenAbbrechen(t);
     const x = t.k.x, y = t.k.y, z = t.k.z;
+    // 22.12.: Kugel startet an der Waffe und fliegt schräg auf den Punkt unter dem Fadenkreuz (kampf.ts schussUrsprung)
+    const steig = Number.isFinite(e.zielK) && Number.isFinite(e.zielG) ? Math.max(-3, Math.min(3, e.zielK!)) : undefined;
+    const [x0, y0] = steig === undefined ? [x, y] : schussUrsprung(this.welt, x, y, z, e.blick, e.zielSeite === -1 ? -1 : 1, t.team);
     if (DINGE[art].typ === 'fern') {
       if (i.magazin <= 0) {
         if (i.muni[w.muni as 'muni_p'] > 0) { i.laden = w.nachladen; i.version++; }
@@ -1838,9 +1868,9 @@ export class Raum {
       i.magazin--; i.pause = w.pause; i.version++;
       // 20.12.: Raketenwerfer – Rakete fliegt gerade (42 m/s) Richtung Fadenkreuz, Steigung aus dem Zielstrahl; Explosion beim Aufschlag
       if (art === 'werfer') {
-        const sg = Number.isFinite(e.zielG) && Math.abs(Math.atan2(Math.sin(e.zielG! - e.blick), Math.cos(e.zielG! - e.blick))) < 0.6 ? e.zielG! : e.blick;
-        const st = Number.isFinite(e.zielS) ? Math.max(-1.2, Math.min(1.2, e.zielS!)) : 0, c = RAKETE_V / Math.hypot(1, st);
-        const r = { id: ++this.wurfNr, x: x + Math.sin(sg) * 0.9, y: y + Math.cos(sg) * 0.9, z: z + 1.45, vx: Math.sin(sg) * c, vy: Math.cos(sg) * c, vz: st * c, t: 0, von: t.id };
+        const sg = Number.isFinite(e.zielG) && Math.abs(Math.atan2(Math.sin(e.zielG! - e.blick), Math.cos(e.zielG! - e.blick))) < (steig === undefined ? 0.6 : 1) ? e.zielG! : e.blick;
+        const st = steig ?? (Number.isFinite(e.zielS) ? Math.max(-1.2, Math.min(1.2, e.zielS!)) : 0), c = RAKETE_V / Math.hypot(1, st);
+        const r = { id: ++this.wurfNr, x: x0 + Math.sin(sg) * 0.9, y: y0 + Math.cos(sg) * 0.9, z: steig === undefined ? z + 1.45 : z + SCHUSS_H + steig * 0.9, vx: Math.sin(sg) * c, vy: Math.cos(sg) * c, vz: st * c, t: 0, von: t.id };
         this.raketen.push(r);
         this.ereignisse.push(['rakete', r.id, t.id, ...[r.x, r.y, r.z, r.vx, r.vy, r.vz].map((q) => Math.round(q * 100) / 100)]);
         this.horde.laerm(x, y, w.laerm);
@@ -1860,9 +1890,11 @@ export class Raum {
       // Kopftreffer: Fadenkreuz-Strahl liegt beim Ziel auf Kopfhöhe (Zombie 1,8 m: 1,48–1,92 m; Spieler 1,25–1,7 m) – doppelter Schaden
       const zielA = Number.isFinite(e.zielA) ? Math.max(-1, Math.min(4, e.zielA!)) : NaN, zielS = Number.isFinite(e.zielS) ? Math.max(-2, Math.min(2, e.zielS!)) : NaN;
       // 20.12.: Schussrichtung zum Fadenkreuz (Schulterkamera sitzt seitlich, siehe Client zielGier); nur wenige Grad neben dem Blick erlaubt
-      const sg = Number.isFinite(e.zielG) && Math.abs(Math.atan2(Math.sin(e.zielG! - e.blick), Math.cos(e.zielG! - e.blick))) < 0.6 ? e.zielG! : e.blick;
+      const sg = Number.isFinite(e.zielG) && Math.abs(Math.atan2(Math.sin(e.zielG! - e.blick), Math.cos(e.zielG! - e.blick))) < (steig === undefined ? 0.6 : 1) ? e.zielG! : e.blick;
       for (let k = 0; k < w.kugeln; k++) {
-        const r = strahlTreffer(this.welt, x, y, z, sg + (this.zufall() - 0.5) * 2 * streu, w.weite, ziele, 0.42, t.team);
+        let r = strahlTreffer(this.welt, x0, y0, z, sg + (this.zufall() - 0.5) * 2 * streu, w.weite, ziele, 0.42, t.team, steig);
+        // was direkt vor der Brust steht, trifft man auch, wenn das Fadenkreuz an ihm vorbei zeigt
+        if (steig !== undefined) { const nah = strahlTreffer(this.welt, x, y, z, e.blick, Math.min(1.8, w.weite), ziele, 0.42, t.team); if (nah.ziel && nah.ende < r.ende) r = nah; }
         ende = Math.max(ende, r.ende);
         if (r.ziel) {
           // ab halber Weite verliert die Kugel an Wucht
@@ -1879,8 +1911,9 @@ export class Raum {
       }
       for (const [q, s] of getroffen) this.schaden(t, q, Math.round(s), art === 'schrot' && Math.hypot(q.x - x, q.y - y) < 6 ? 0.8 : 0, kopf.has(q), weste.has(q) && !kopf.has(q));
       this.horde.laerm(x, y, w.laerm);
-      const ex = x + Math.sin(sg) * ende, ey = y + Math.cos(sg) * ende;
-      const ez = Number.isNaN(zielA) ? z + 1.3 : z + Math.max(0.2, Math.min(3.5, zielA + zielS * ende)); // Spur endet, wo das Fadenkreuz hinzeigt
+      if (steig !== undefined && !getroffen.size) ende = Math.min(ende, kugelWeg(this.welt, this.hoehe, x0, y0, z, sg, w.weite, steig, t.team));
+      const ex = x0 + Math.sin(sg) * ende, ey = y0 + Math.cos(sg) * ende;
+      const ez = steig !== undefined ? z + SCHUSS_H + steig * ende : Number.isNaN(zielA) ? z + 1.3 : z + Math.max(0.2, Math.min(3.5, zielA + zielS * ende)); // Spur endet, wo das Fadenkreuz hinzeigt
       this.ereignisse.push(['schuss', t.id, artNr(art), Math.round(ex * 10) / 10, Math.round(ey * 10) / 10, Math.round(ez * 10) / 10]);
     } else {
       i.pause = w.pause;

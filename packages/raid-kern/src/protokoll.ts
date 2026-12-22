@@ -18,6 +18,8 @@ export interface Eingabe extends Absicht {
   zielA?: number; zielS?: number;
   /** 20.12.: Schussrichtung (rad) zum Ziel unter dem Fadenkreuz – die Schulterkamera sitzt seitlich, der Blick allein schoss 1,55 m daneben */
   zielG?: number;
+  /** 22.12.: Steigung der Kugel (m je m) von der Waffe zum Punkt unter dem Fadenkreuz; −1 bei zielSeite = Kamera über der linken Schulter */
+  zielK?: number; zielSeite?: number;
   /** 20.12. (Robin: „Spieler treffen gefühlt nicht möglich durch die Verzögerung“): Server-Takt, den der Client für andere Spieler gerade
    *  zeigt (Interpolation) – der Server wertet Schüsse auf Spieler gegen deren Lage zu diesem Takt (höchstens 400 ms zurück) */
   sicht?: number;
@@ -32,6 +34,8 @@ export interface Eingabe extends Absicht {
   lager?: boolean;
   /** Versteck-Ausbau Nr. (1-basiert), solange die Taste gedrückt ist */
   bauen?: number;
+  /** Aus dem Rucksack ablegen: laufende Nr. (jede neue Nr. = einmal ablegen), Art-Nr., Anzahl */
+  ablegen?: [number, number, number];
 }
 
 export type AnServer =

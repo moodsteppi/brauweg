@@ -131,6 +131,15 @@ function kahleKrone(seed: number, detail = 3, laub = false, form = 0): THREE.Buf
       ast(start, neu, laenge * (form === 1 ? 0.45 + zufall() * 0.15 : 0.5 + zufall() * 0.2), r * 0.55, ordnung + 1);
     }
   };
+  if (form === 5) { // Amberbaum (Foto strasse_langegeismar.jpg): durchgehender Mitteltrieb bis 12 m, Seitenäste nach oben kürzer, lockerer Kegel
+    ast(new THREE.Vector3(0, 4.9, 0), oben.clone(), 7, 0.15, 9);
+    const lagen = detail > 0 ? 17 : 8;
+    for (let k = 0; k < lagen; k++) {
+      const t = k / (lagen - 1), y = 3.4 + t * 7.6, w = k * 2.4 + zufall() * 0.5, lang = (2.5 * (1 - t) + 0.55) * (0.75 + zufall() * 0.4);
+      ast(new THREE.Vector3(0, y, 0), new THREE.Vector3(Math.cos(w), 0.45 + zufall() * 0.4, Math.sin(w)).normalize(), lang, 0.07 * (1 - t * 0.6), detail > 0 ? 2 : 9);
+    }
+    return laubKrone(teile, spitzen, zweige, detail, zufall, 0.62);
+  }
   // vier bis fünf Hauptäste ab 2,8–4 m
   const haupt = 4 + Math.floor(zufall() * 2);
   for (let k = 0; k < haupt; k++) {
@@ -177,7 +186,7 @@ function kahleKrone(seed: number, detail = 3, laub = false, form = 0): THREE.Buf
  * Sommerkrone auf dem Astgerüst: dunkle Füllkörper an den Zweigen geben Dichte, darüber Blattbüschel-Karten
  * (drei Lagen je Spitze). Normalen von der Kronenmitte weg: oben hell, unten im Schatten wie echtes Laub.
  */
-function laubKrone(teile: THREE.BufferGeometry[], spitzen: [THREE.Vector3, THREE.Vector3, number][], zweige: THREE.Vector3[], detail: number, zufall: () => number): THREE.BufferGeometry {
+function laubKrone(teile: THREE.BufferGeometry[], spitzen: [THREE.Vector3, THREE.Vector3, number][], zweige: THREE.Vector3[], detail: number, zufall: () => number, skala = 1): THREE.BufferGeometry {
   const astEcken = teile.reduce((n, t) => n + t.attributes.position.count, 0);
   const mitte = new THREE.Vector3();
   for (const [e] of spitzen) mitte.add(e);
@@ -185,13 +194,13 @@ function laubKrone(teile: THREE.BufferGeometry[], spitzen: [THREE.Vector3, THREE
   const fern = detail === 0;
   // Keine geschlossenen Füllkörper mehr (wirkten von unten wie flache Scheiben): Dichte nur aus Blattbüscheln,
   // an den Spitzen und als Wolke um die Zweige verteilt, jede Karte zufällig gedreht
-  const gross = fern ? 2.4 : 1.0; // fern: wenige, aber große Büschel, sonst wirken die Kronen am Horizont wie Palmen
+  const gross = (fern ? 2.4 : 1.0) * skala; // fern: wenige, aber große Büschel, sonst wirken die Kronen am Horizont wie Palmen
   const achsen = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1)];
   const buesche: THREE.Vector3[] = [];
   for (const [e, d] of spitzen) buesche.push(e.clone().addScaledVector(d, 0.35));
   const wolke = fern ? 1 : 4;
   for (const p of zweige) for (let k = 0; k < wolke; k++) {
-    const w = zufall() * Math.PI * 2, r = fern ? 1.2 + zufall() * 1.2 : 0.6 + zufall() * 1.3;
+    const w = zufall() * Math.PI * 2, r = (fern ? 1.2 + zufall() * 1.2 : 0.6 + zufall() * 1.3) * skala;
     buesche.push(p.clone().add(new THREE.Vector3(Math.cos(w) * r, (zufall() - 0.3) * 1.4, Math.sin(w) * r)));
   }
   for (const zentrum of buesche) {
@@ -243,7 +252,7 @@ export class Baeume {
   private stammFarbe: THREE.Color[] = [];
   private lx = 1e9; private ly = 1e9;
 
-  constructor(private punkte: ([number, number] | [number, number, number])[], hoehe: (x: number, y: number) => number, schatten: boolean, private nah = 90, private weit = 900, winter = false) {
+  constructor(private punkte: ([number, number] | [number, number, number] | [number, number, number, number])[], hoehe: (x: number, y: number) => number, schatten: boolean, private nah = 90, private weit = 900, winter = false) {
     // Stammfarbe je Baum über Instanzfarbe (Birken weiß), Grundfarbe deshalb weiß
     const stammM = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 });
     const stammBraun = new THREE.Color(winter ? 0x514a42 : 0x5c4c3e), stammBirke = new THREE.Color(0xcfcac0);
@@ -257,10 +266,10 @@ export class Baeume {
     const dicht = punkte.map(([x, y]) => { let c = 0; const i0 = Math.floor(x / 18), j0 = Math.floor(y / 18);
       for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const o of raster.get((i0 + a) + ',' + (j0 + b)) ?? []) { const [ox, oy] = punkte[o]; const d = Math.hypot(ox - x, oy - y); if (d > 0 && d < 18) c++; }
       return c; });
-    punkte.forEach(([x, y, faktor], n) => {
+    punkte.forEach(([x, y, faktor, fest], n) => { // fest: Baumform aus dem Foto (5 = Amberbaum), dann ist faktor die genaue Größe
       const h = (Math.sin(x * 12.9898 + y * 78.233) * 43758.5453) % 1;
       const z = Math.abs(h);
-      const groesse = (0.75 + z * 0.55) * (faktor ?? 1); // Faktor: alte Platzbäume aus Luftbild/Foto
+      const groesse = fest ? faktor ?? 1 : (0.75 + z * 0.55) * (faktor ?? 1); // Faktor: alte Platzbäume aus Luftbild/Foto
       e.set((z - 0.5) * 0.06, z * 6.28, 0);
       q.setFromEuler(e);
       m.compose(new THREE.Vector3(x, hoehe(x, y) - 0.1, -y), q, new THREE.Vector3(groesse, groesse * (0.9 + z * 0.2), groesse));
@@ -270,14 +279,15 @@ export class Baeume {
       // 13.12. (Robin: Parks „sehr low“): je Art zwei Kronen (Index form*2+Variante) und eigener Laubton je Baum –
       // vorher waren alle Bäume einer Art deckungsgleich und gleich grün
       // Nadelbäume nur in dichten Gruppen (Park/Wald, ≥ 6 Nachbarn in 18 m), nie in Alleen; dort jedes dritte 50-m-Feld
-      const birke = !(faktor && faktor > 1.2) && Math.abs(Math.sin(x * 0.917 + y * 0.311) * 5531) % 1 < 0.1; // jede zehnte, einzeln gestreut
-      const form = birke ? 4 : faktor && faktor > 1.2 ? 2 : dicht[n] >= 6 && feld > 0.66 ? 3 : feld < 0.5 ? 0 : feld < 0.75 ? 1 : 2;
+      const birke = !fest && !(faktor && faktor > 1.2) && Math.abs(Math.sin(x * 0.917 + y * 0.311) * 5531) % 1 < 0.1; // jede zehnte, einzeln gestreut
+      const form = fest ?? (birke ? 4 : faktor && faktor > 1.2 ? 2 : dicht[n] >= 6 && feld > 0.66 ? 3 : feld < 0.5 ? 0 : feld < 0.75 ? 1 : 2);
       this.stammFarbe.push(birke ? stammBirke : stammBraun);
       const v = Math.abs(Math.sin(x * 3.17 + y * 9.71) * 9973) % 1;
       this.sorte.push(form * 2 + (v < 0.5 ? 0 : 1));
       const t2 = Math.abs(Math.sin(x * 5.3 + y * 1.9) * 4271) % 1, hell = 0.82 + Math.abs(Math.sin(x * 0.7 - y * 2.3) * 811) % 1 * 0.32;
       // Ton: gelbgrün (Linde/Birke) … neutral … blaugrün-dunkel (Eiche/Buche); im Winter nur Helligkeit
       const ton = winter ? new THREE.Color(hell, hell, hell)
+        : form === 5 ? new THREE.Color().setRGB(1.15, 1.3, 0.55) // Amberbaum im Frühsommer: helles Gelbgrün
         : form === 4 ? new THREE.Color().setRGB(hell * 1.25, hell * 1.12, hell * 0.62) // Birke: helles Gelbgrün
         : new THREE.Color().setRGB(hell * (0.92 + t2 * 0.22), hell * (1.02 - t2 * 0.04), hell * (0.78 + (1 - t2) * 0.3));
       this.toene.push(ton);
@@ -288,7 +298,7 @@ export class Baeume {
       const stamm = new THREE.InstancedMesh(stammG, stammM, punkte.length);
       stamm.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(punkte.length * 3).fill(1), 3);
       stamm.castShadow = mitSchatten; stamm.count = 0;
-      const kronen = [11, 53, 23, 71, 37, 89, 41, 97, 61, 83].map((seed, i) => {
+      const kronen = [11, 53, 23, 71, 37, 89, 41, 97, 61, 83, 29, 67].map((seed, i) => {
         // Form 4 = Birke: schlankes Gerüst (wie 1), eigene Kronen
         const im = new THREE.InstancedMesh(kahleKrone(seed, detail, !winter, (i >> 1) === 4 ? 1 : i >> 1), kroneM, punkte.length);
         im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(punkte.length * 3).fill(1), 3);

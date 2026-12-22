@@ -135,13 +135,13 @@ export function neuesInventar(): Inventar {
 }
 
 /** Was der Besitzer von seinem Inventar sieht */
-export interface InventarSicht { zweit?: Art | null; zweitStufe?: number; zweitMagazin?: number; zweitReserve?: number; fernPlatz?: number; schild?: number; granaten?: number; molotows?: number; nah: Art; fern: Art | null; nahStufe?: number; fernStufe?: number; hand: number; magazin: number; reserve: number; verband: number; medkit: number; bretter: number; platz: number; rucksack: Art[]; wert: number; laden: number; heilen: number; heilArt?: 'verband' | 'medkit' | null; marken: number; lager?: Art[] }
+export interface InventarSicht { zweit?: Art | null; zweitStufe?: number; zweitMagazin?: number; zweitReserve?: number; fernPlatz?: number; schild?: number; granaten?: number; molotows?: number; nah: Art; fern: Art | null; nahStufe?: number; fernStufe?: number; hand: number; magazin: number; reserve: number; verband: number; medkit: number; bretter: number; platz: number; rucksack: Art[]; wert: number; laden: number; heilen: number; heilArt?: 'verband' | 'medkit' | null; marken: number; lager?: Art[]; /** Munition nach Sorte (Rucksack zeigt sie als eigene Teile) */ muni?: Inventar['muni'] }
 export function sicht(i: Inventar): InventarSicht {
   const w = i.fern ? DINGE[i.fern].waffe! : null;
   const z = i.zweit, zw = z ? DINGE[z.art].waffe! : null;
   return { zweit: z?.art ?? null, zweitStufe: z?.stufe ?? 0, zweitMagazin: z?.magazin ?? 0, zweitReserve: zw?.muni ? i.muni[zw.muni as 'muni_p'] : 0, fernPlatz: i.fernPlatz ?? 2,
     schild: Math.ceil(i.schild ?? 0), granaten: i.granaten ?? 0, molotows: i.molotows ?? 0, nah: i.nah, fern: i.fern, nahStufe: i.nahStufe, fernStufe: i.fernStufe, hand: i.hand, magazin: i.magazin, reserve: w?.muni ? i.muni[w.muni as 'muni_p'] : 0, verband: i.verband, medkit: i.medkit, bretter: i.bretter, platz: i.platz,
-    rucksack: [...i.rucksack], wert: rucksackWert(i), laden: Math.round(i.laden * 10) / 10, heilen: Math.round(i.heilen * 10) / 10, heilArt: i.heilArt, marken: i.marken.length };
+    rucksack: [...i.rucksack], wert: rucksackWert(i), laden: Math.round(i.laden * 10) / 10, heilen: Math.round(i.heilen * 10) / 10, heilArt: i.heilArt, marken: i.marken.length, muni: { ...i.muni } };
 }
 /** Neu gefundene Waffe: Stufe würfeln, falls noch keine (bonus: siehe stufeWuerfeln) */
 export function stufeGeben(d: Ding, zufall: () => number, bonus = 0) { if (d.stufe === undefined && (DINGE[d.art].typ === 'nah' || DINGE[d.art].typ === 'fern') && d.art !== 'faust') d.stufe = stufeWuerfeln(zufall, bonus); }
@@ -165,6 +165,7 @@ export function fernWaffe(i: Inventar): Waffe | null { return i.fern ? mitStufe(
 export interface Ding { id: number; art: Art; n: number; x: number; y: number; z: number; /** Marke: wessen */ von?: string;
   /** Seltenheit (nur Waffen, 19.12.) */ stufe?: number;
   /** 21.12.: Schuss im Magazin einer abgelegten Waffe; fehlt = frisch gefunden (vorher gab jeder Tausch ein halbes Magazin gratis) */ mag?: number;
+  /** vom Spieler abgelegt: der sammelt es nicht im Vorbeilaufen wieder ein, bis er einmal weg war (mit E schon) */ leger?: number;
   /** nur beim Erzeugen: Kistenplatz (Häuser, 13.12.), w = Drehung; null = kein Platz für eine Kiste (bleibt lose) */ kisteBei?: { x: number; y: number; z: number; w: number; spind?: boolean } | null }
 /** id, art-nr, anzahl, x, y, z, stufe (19.12., fehlt bei alten Servern) */
 export type DingZeile = [number, number, number, number, number, number, number];
@@ -211,13 +212,44 @@ export function aufheben(i: Inventar, d: Ding): { rest: Ding | null; abgelegt: D
     i.bretter += nimm;
     if (d.n > nimm) rest = { ...d, n: d.n - nimm };
   } else {
-    if (i.rucksack.length >= i.platz) return { rest: d, abgelegt, gesagt: 'Rucksack voll' };
+    if (i.rucksack.length >= i.platz) return { rest: d, abgelegt, gesagt: 'Rucksack voll – leg erst etwas ab' };
     i.rucksack.push(d.art);
     if (d.art === 'marke' && d.von) i.marken.push(d.von);
   }
   i.version++;
   const st = info.typ === 'nah' || info.typ === 'fern' ? d.stufe ?? 0 : 0;
   return { rest, abgelegt, gesagt: (st > 0 ? STUFEN[st].name + ' ' : '') + info.name };
+}
+
+/** Bis zu n Stück einer Sorte ablegen (Munition, Verbände, Bretter, Würfe, Wertsachen); bei Fernwaffen ist n der Platz (1 = in Gebrauch, 2 = zweite).
+ *  null = nichts davon da */
+export function herausnehmen(i: Inventar, art: Art, n: number): Pick<Ding, 'art' | 'n' | 'von' | 'stufe' | 'mag'> | null {
+  const typ = DINGE[art].typ, nimm = (hab: number) => Math.min(hab, n);
+  let raus = 0, von: string | undefined;
+  if (typ === 'nah') {
+    if (art === 'faust' || i.nah !== art) return null;
+    const stufe = i.nahStufe; i.nah = 'faust'; i.nahStufe = 0; i.version++;
+    return { art, n: 1, stufe };
+  }
+  if (typ === 'fern') {
+    if ((n === 2 ? i.zweit?.art : i.fern) !== art) return null;
+    const hand = i.hand;
+    if (n === 2) { const z = i.zweit!; i.zweit = null; i.version++; return { art, n: 1, stufe: z.stufe, mag: z.magazin }; }
+    const raus = { art, n: 1, stufe: i.fernStufe, mag: i.magazin };
+    if (tauschen(i)) { i.zweit = null; i.hand = hand; } // die zweite rückt nach und bleibt auf ihrem Platz der Leiste
+    else { i.fern = null; i.fernStufe = 0; i.magazin = 0; i.hand = 0; i.laden = 0; }
+    i.version++;
+    return raus;
+  }
+  if (typ === 'muni') { const m = art as 'muni_p'; raus = nimm(i.muni[m]); i.muni[m] -= raus; }
+  else if (typ === 'heil') { const k = art as 'verband' | 'medkit'; raus = nimm(i[k]); i[k] -= raus; }
+  else if (typ === 'bau') { raus = nimm(i.bretter); i.bretter -= raus; }
+  else if (typ === 'wurf') { const f = art === 'molotow' ? 'molotows' : 'granaten'; raus = nimm(i[f] ?? 0); i[f] = (i[f] ?? 0) - raus; }
+  else if (typ === 'wert') { const k = i.rucksack.lastIndexOf(art); if (k >= 0) { i.rucksack.splice(k, 1); raus = 1; if (art === 'marke') von = i.marken.pop(); } } // liegen einzeln in der Welt
+  if (raus < 1) return null;
+  if (typ === 'heil' && i.heilArt === art && i[art as 'verband'] < 1) { i.heilen = 0; i.heilArt = null; }
+  i.version++;
+  return { art, n: raus, von };
 }
 
 /** Alles, was ein Erledigter fallen lässt (Waffen, Munition, Rucksack, Marke) */
@@ -460,9 +492,28 @@ export function rechteckEintritt(q: Ziel, x: number, y: number, dx: number, dy: 
 }
 
 /** Erstes Ziel auf einem Strahl (2,5D: Zylinder mit Radius r, Höhe ~1,9) */
-export function strahlTreffer(welt: Grundrisse, x: number, y: number, z: number, w: number, weite: number, ziele: Iterable<Ziel>, r = 0.42, team = -1): { ziel: Ziel | null; ende: number } {
+/** 22.12. (Robin: „zeigt auch nicht richtig an, wohin du schießt … an Ecken und Gebäuden trifft er andere Sachen“): die Kugel startet an der
+ *  Waffe – 0,5 m neben der Körpermitte auf der Seite der Kamera, soweit dort Platz ist – und fliegt schräg genau auf den Punkt unter
+ *  dem Fadenkreuz. Vorher startete sie in der Körpermitte und flog immer waagerecht. Client und Server rechnen dasselbe. */
+export const SCHUSS_H = 1.3;
+export function schussUrsprung(welt: Grundrisse, x: number, y: number, z: number, blick: number, seite = 1, team = -1): [number, number] {
+  const rx = Math.cos(blick) * seite, ry = -Math.sin(blick) * seite, s = Math.max(0, Math.min(0.5, welt.strahl(x, y, x + rx * 0.7, y + ry * 0.7, z + SCHUSS_H, team) * 0.7 - 0.2));
+  return [x + rx * s, y + ry * s];
+}
+/** Strecke der Kugel bis zur ersten Wand oder in den Boden (steig = Höhe je Meter) */
+export function kugelWeg(welt: Grundrisse, hoehe: (x: number, y: number) => number, x: number, y: number, z: number, w: number, weite: number, steig: number, team = -1): number {
+  const dx = Math.sin(w), dy = Math.cos(w), h0 = z + SCHUSS_H, L = welt.strahl(x, y, x + dx * weite, y + dy * weite, h0, team, false, steig * weite) * weite;
+  for (let t = 1, vor = SCHUSS_H; t < L; t++) { // Bodenhöhe meterweise, die Stelle dazwischen gerade gerechnet
+    const u = h0 + steig * t - hoehe(x + dx * t, y + dy * t);
+    if (u < 0) return Math.max(0.3, t - 1 + vor / (vor - u));
+    vor = u;
+  }
+  return L;
+}
+
+export function strahlTreffer(welt: Grundrisse, x: number, y: number, z: number, w: number, weite: number, ziele: Iterable<Ziel>, r = 0.42, team = -1, steig?: number): { ziel: Ziel | null; ende: number } {
   const dx = Math.sin(w), dy = Math.cos(w);
-  const frei = welt.strahl(x, y, x + dx * weite, y + dy * weite, z + 1.3, team) * weite;
+  const frei = welt.strahl(x, y, x + dx * weite, y + dy * weite, z + SCHUSS_H, team, false, (steig ?? 0) * weite) * weite;
   let best: Ziel | null = null, bt = frei;
   for (const q of ziele) {
     if (q.lang !== undefined) {
@@ -475,7 +526,10 @@ export function strahlTreffer(welt: Grundrisse, x: number, y: number, z: number,
     const t = ox * dx + oy * dy;
     if (t <= 0.2 || t >= bt) continue;
     const quer = Math.abs(ox * dy - oy * dx);
-    if (quer > (q.r ?? r) || Math.abs(q.z - z) > 2.2) continue;
+    if (quer > (q.r ?? r)) continue;
+    // mit Steigung zählt die Höhe der Kugel am Ziel (großzügig: knapp drunter und drüber trifft noch), sonst nur grob gleiche Ebene
+    if (steig === undefined) { if (Math.abs(q.z - z) > 2.2) continue; }
+    else { const h = z + SCHUSS_H + steig * t - q.z; if (h < -1.2 || h > 1.8 * (q.h ?? 1) + 1.4) continue; }
     best = q; bt = t;
   }
   return { ziel: best, ende: bt };

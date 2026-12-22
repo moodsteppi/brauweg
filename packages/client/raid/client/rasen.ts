@@ -109,6 +109,9 @@ function streuTextur(): THREE.Texture {
   return t;
 }
 
+/** Plätze, deren Rasen auf den Fotos kahl ist: keine gewürfelten Hecken und Sträucher [x0, y0, x1, y1] */
+const KAHLER_RASEN: [number, number, number, number][] = [[-353, 842, -296, 925]]; // Waageplatz vor dem Obergericht
+const kahl = (x: number, y: number) => KAHLER_RASEN.some(([a, b, c, d]) => x > a && x < c && y > b && y < d);
 /** Heckenlaub: dichte kleine Blätter (Liguster/Hainbuche) in Grüntönen, ohne Zweige, zum Rand hin lückig (13.12.) */
 function heckenTextur(): THREE.Texture {
   const c = document.createElement('canvas'); c.width = c.height = 256;
@@ -305,7 +308,7 @@ ${sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissi
         if (!GRAS(this.klasse(px + ax * 1.2, py + ay * 1.2))) zuNah = true;
         else if (!GRAS(this.klasse(px + ax * 3, py + ay * 3))) rand = true;
       }
-      if (zuNah || this.frei(px, py)) continue;
+      if (zuNah || kahl(px, py) || this.frei(px, py)) continue;
       const nest = glatt(px, py, 14);
       const chance = rand ? 0.45 : nest > 0.68 ? 0.6 : 0.03;
       if (h2(i * 17, j * 31) > chance) continue;
@@ -329,7 +332,7 @@ ${sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissi
     { const R = this.handy ? 45 : 85, s = 2.4, max = this.hecken.instanceMatrix.count; let n = 0;
       for (let j = Math.floor((y - R) / s); j <= Math.ceil((y + R) / s) && n < max; j++) for (let i = Math.floor((x - R) / s); i <= Math.ceil((x + R) / s) && n < max; i++) {
         const px = i * s + 1.2, py = j * s + 1.2;
-        if (Math.hypot(px - x, py - y) > R || glatt(px + 300, py, 35) < 0.5) continue;
+        if (Math.hypot(px - x, py - y) > R || glatt(px + 300, py, 35) < 0.5 || kahl(px, py)) continue;
         const k = this.klasse(px, py); if (k < 0) { karteFehlt = true; continue; } if (!GRAS(k)) continue;
         let bx = 0, by = 0, hart = 0;
         for (let w = 0; w < 8; w++) { const ax = Math.cos(w * 0.785), ay = Math.sin(w * 0.785); const kk = this.klasse(px + ax * 1.6, py + ay * 1.6);

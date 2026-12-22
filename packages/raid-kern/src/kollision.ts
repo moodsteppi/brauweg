@@ -140,6 +140,16 @@ export class Grundrisse {
     this.kisten.delete(id);
     const s = schluessel(Math.floor(k.x / ZELLE), Math.floor(k.y / ZELLE)), l = this.kistenRaster.get(s)!; l.splice(l.indexOf(id), 1);
   }
+  /** feste Kisten, die ein Rechteck (Mitte, Fahrtrichtung nx/ny, halbe Länge/Breite) berühren – fürs Umfahren */
+  kistenUnter(x: number, y: number, nx: number, ny: number, hl: number, hb: number, z: number): number[] {
+    const aus: number[] = []; if (!this.kisten.size) return aus;
+    const cx = Math.floor(x / ZELLE), cy = Math.floor(y / ZELLE);
+    for (let i = cx - 1; i <= cx + 1; i++) for (let j = cy - 1; j <= cy + 1; j++) for (const id of this.kistenRaster.get(schluessel(i, j)) ?? []) {
+      const k = this.kisten.get(id)!, dx = k.x - x, dy = k.y - y, r = Math.min(k.l, k.t);
+      if (Math.abs(k.z - z) < 1.2 && Math.abs(dx * nx + dy * ny) < hl + r && Math.abs(-dx * ny + dy * nx) < hb + r) aus.push(id);
+    }
+    return aus;
+  }
   /** Kreis aus den Kisten drücken; rutsch (Bots, Zombies): je Aufruf so viele m seitlich weiter, damit niemand frontal davor hängen bleibt */
   kistenSchieben(pos: { x: number; y: number }, r: number, fuss: number, rutsch = 0) {
     if (!this.kisten.size) return;
@@ -264,13 +274,13 @@ export class Grundrisse {
 
   /**
    * Strahl in der Ebene von (x0,y0) nach (x1,y1): Anteil t (0..1) bis zur ersten Wand, deren Gebäude
-   * über die Höhe z reicht. 1 = frei.
+   * über die Höhe z reicht. 1 = frei. dz: Höhenunterschied über die ganze Strecke (schräger Strahl).
    */
-  strahl(x0: number, y0: number, x1: number, y1: number, z = -1e9, team = -1, ohneMoebel = false): number {
+  strahl(x0: number, y0: number, x1: number, y1: number, z = -1e9, team = -1, ohneMoebel = false, dz = 0): number {
     let best = 1;
     const rx = x1 - x0, ry = y1 - y0;
     for (const e of this.kantenIm(Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1), this.tmp)) {
-      if (this.oben[this.kanteGeb[e]] < z || this.boden[this.kanteGeb[e]] > z || this.offen(e, team)) continue;
+      if (!dz && (this.oben[this.kanteGeb[e]] < z || this.boden[this.kanteGeb[e]] > z) || this.offen(e, team)) continue;
       // 20.12.: ohneMoebel – Kästen (Möbel, Autos, Kübel: dach 1e6, keine Barrikade) zählen nicht, nur Wände/Barrikaden
       if (ohneMoebel && this.dach[this.kanteGeb[e]] >= 1e6 && this.tuerHaus[e] < 0) continue;
       const k = this.kanten;
@@ -279,7 +289,7 @@ export class Grundrisse {
       if (Math.abs(nenner) < 1e-9) continue;
       const t = ((ax - x0) * sy - (ay - y0) * sx) / nenner;
       const u = ((ax - x0) * ry - (ay - y0) * rx) / nenner;
-      if (t >= 0 && t < best && u >= 0 && u <= 1) best = t;
+      if (t >= 0 && t < best && u >= 0 && u <= 1 && (!dz || (this.oben[this.kanteGeb[e]] >= z + dz * t && this.boden[this.kanteGeb[e]] <= z + dz * t))) best = t;
     }
     return best;
   }
