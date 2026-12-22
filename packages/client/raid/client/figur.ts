@@ -359,7 +359,11 @@ export class Figur {
   }
   schlagen() { this.schlag = 0.28; }
   /** Rückstoß beim Schuss */
-  schiessen() { this.schlag = -0.12; if (this.trommel) this.trommelZiel -= Math.PI / 3; this.hahnT = 0; }
+  /** 22.12. (Robin: „schüsse kommen nicht aus der waffe“): beim Schuss ohne Zielen hing die Waffe weiter an der Seite. Jetzt steht die Figur
+   *  sofort in Schussrichtung (rad, 0 = Norden), hebt die Waffe in den Anschlag und hält sie dort noch kurz; ohne Richtung nur der Rückstoß (so ruft es das Battle Royale auf) */
+  private anschlag = 0; private anschlagW = 0;
+  get imAnschlag() { return this.anschlag > 0; }
+  schiessen(w?: number) { if (w !== undefined) { this.anschlag = 0.7; this.anschlagW = w; if (!this.sitzt) this.richtung = Math.PI - w; } this.schlag = -0.12; if (this.trommel) this.trommelZiel -= Math.PI / 3; this.hahnT = 0; }
   /** Revolverhahn (19.12. Abend): schnellt beim Schuss nach vorn (+0,55 rad) und wird in ~0,3 s wieder gespannt */
   private hahn: THREE.Object3D | null = null;
   private hahnT = 9;
@@ -421,7 +425,7 @@ export class Figur {
   setzen(x: number, y: number, z: number, blick: number, tempo: number, dt: number, amBoden: boolean) {
     this.wurzel.position.set(x, z, -y);
     // Figur dreht sich weich in die Blickrichtung (Modell schaut nach +z, Norden ist -z)
-    let d = (Math.PI - blick) - this.richtung;
+    let d = (Math.PI - (this.anschlag > 0.45 && !this.sitzt ? this.anschlagW : blick)) - this.richtung;
     d = Math.atan2(Math.sin(d), Math.cos(d));
     this.richtung += d * Math.min(1, dt * 12);
     this.wurzel.rotation.y = this.richtung;
@@ -432,7 +436,8 @@ export class Figur {
     this.koerper.position.y = Math.abs(Math.sin(this.phase)) * 0.09 * t + (amBoden ? 0 : 0.05);
     // Hand: Waffe seitlich tragen, beim Zielen vor die Brust, beim Schlag nach vorn schwingen
     const fern = DINGE[this.waffeArt].typ === 'fern';
-    const zt = this.zielt;
+    if (this.anschlag > 0) this.anschlag = Math.max(0, this.anschlag - dt);
+    const zt = Math.max(this.zielt, fern ? Math.min(1, this.anschlag / 0.2) : 0);
     // Zielen mit Fernwaffe: Arm gestreckt nach vorn auf Augenhöhe, damit die Waffe neben dem Kopf zu sehen ist
     // 12.12. Nacht (Robin: Waffen fliegen vor den Figuren): in Ruhe sitzt der Griff an der Spitze der hängenden Flosse
     // (Messung flossen.cjs ~(−0,55 | 0,42)), Lauf/Klinge schräg nach vorn unten; vorher 0,3 m darüber frei neben dem Bauch.

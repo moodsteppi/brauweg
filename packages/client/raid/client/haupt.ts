@@ -24,7 +24,7 @@ import { Zombies } from './zombies.ts';
 import { Dinge } from './dinge.ts';
 import { Effekte } from './effekte.ts';
 import { klang, motorKlang } from './klang.ts';
-import { ARTEN, DINGE, MOLOTOW_R, BRAND_DAUER, aufheben, dingZeile, waffenWert, type Art, type InventarSicht, type Ort } from '../../../raid-kern/src/kampf.ts';
+import { ARTEN, DINGE, MOLOTOW_R, BRAND_DAUER, SCHUSS_H, schussUrsprung, kugelWeg, aufheben, dingZeile, waffenWert, type Art, type InventarSicht, type Ort } from '../../../raid-kern/src/kampf.ts';
 import { AUSBAU } from '../../../raid-kern/src/versteck.ts';
 import { Stadt, FASSADEN_ZEIT, BODEN_NASS, SCHATTEN_EBENE } from './stadt.ts';
 import { Geraeusche } from './geraeusche.ts';
@@ -229,7 +229,8 @@ szene.add(raeder.gruppe);
 const baumbild = new Baeume(baeume, weltHoehe, true, HANDY ? 55 : 110, stufe.radius);
 szene.add(baumbild.gruppe);
 // Grasbüschel und Sträucher in den Grünflächen (Robin 12.12. „Parks sehr low“)
-const rasen = new Rasen((x, y) => stadt.klasseBei(x, y), weltHoehe, HANDY, treppenNaehe(gel, 1.4), baeume);
+const amWall = treppenNaehe(gel, 1.4);
+const rasen = new Rasen((x, y) => stadt.klasseBei(x, y), weltHoehe, HANDY, (x, y) => amWall(x, y) || Math.abs(weltHoehe(x, y) - gelaendeHoehe(x, y)) > 0.08 || haeuser.bei(x + 0.4, y) >= 0 || haeuser.bei(x - 0.4, y) >= 0 || haeuser.bei(x, y + 0.4) >= 0 || haeuser.bei(x, y - 0.4) >= 0, baeume); // auch auf Freitreppen und in Vorhallen kein Gras
 szene.add(rasen.gruppe);
 // Feuer, Rauchsäulen, Bodennebel (stimmung.ts von Codex, 12.12. Nacht): Feuertonnen in den Straßen, brennende Wracks nach Explosionen.
 // Vor dem Vorab-Übersetzen dabei, weil die Punktlichter (PC 4, Handy 2) in jeden Programmschlüssel eingehen
@@ -333,7 +334,12 @@ dinge.uebersetzen = (o) => renderer.compileAsync(o, kamera, szene);
 regelBild = (a) => dinge.bildVon(a, renderer); // Regelwerk: gerenderte Modelle statt Zeichnungen
 // 20.12. abends: Regal-/Theken-Funde schweben kaum. Erdgeschoss: 0,1–2,3 m über dem Gelände = auf einem Möbel; sonst Möbelkante ≤ 0,3 m mit
 // Oberkante auf Fundhöhe (Radius 0,6 traf 1248 Bodenfunde neben Regalen, 0,3 nur 2 – `notizen/regalzahl.cjs`)
-dinge.aufMoebel = (x, y, z) => { const h = z - weltHoehe(x, y); return (h > 0.1 && h < 2.3) || welt.moebelOben(x, y, 0.3, z - 0.3, 3) > z - 0.1; };
+dinge.aufMoebel = (x, y, z) => {
+  const h = z - weltHoehe(x, y); if (!((h > 0.1 && h < 2.3) || welt.moebelOben(x, y, 0.3, z - 0.3, 3) > z - 0.1)) return false;
+  let best = 0, weit = -1; // Richtung mit dem meisten Platz nach beiden Seiten = längs der Wand
+  for (let i = 0; i < 12; i++) { const w = (i / 12) * Math.PI, sx = Math.sin(w) * 0.8, sy = -Math.cos(w) * 0.8, f = Math.min(welt.strahl(x, y, x + sx, y + sy, z + 0.2, -1, true), welt.strahl(x, y, x - sx, y - sy, z + 0.2, -1, true)); if (f > weit + 0.01) { weit = f; best = w; } }
+  return best;
+};
 dinge.setzen(sitzung.dinge);
 szene.add(dinge.gruppe);
 dinge.alleAnlegen(); // Programme aller Beute-Arten hinter dem Ladebildschirm übersetzen
@@ -414,8 +420,9 @@ if (versteck) szene.add(versteck.gruppe);
 // Ausbau: Zifferntasten im eigenen Versteck
 let bauWahl = 0, bauZeit = 0;
 addEventListener('keydown', (e) => {
+  // nur bei offenem Lagermenü – sonst wechseln die Ziffern auch im Versteck die Plätze (22.12., Robin)
   const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code);
-  if (n >= 0 && versteck?.drin) { bauWahl = n + 1; bauZeit = 0.25; }
+  if (n >= 0 && versteck?.drin && rucksack.offen) { bauWahl = n + 1; bauZeit = 0.25; }
 });
 // Ausbau antippen (Handy) oder anklicken
 const bauTippen = (e: Event) => {
@@ -427,12 +434,14 @@ const anz = { name: el('waffe-name'), muni: el('waffe-muni'), taschen: el('tasch
 let inv: InventarSicht | null = null;
 // 20.12. abends: Lagermenü statt Rucksack-Liste (Robin: „das Lagermenü … wie BroLegends“)
 let versteckKlick = 0, lagerKlick = 0;
+let ablegen: [number, number, number] | undefined, ablegenNr = Date.now() % 1e9; // Startwert je Seite anders: nach dem Wiederkommen gilt sonst die alte Nr. noch
 const rucksack = lagermenueBauen({
   taschen: el('taschen'), flaeche: renderer.domElement, bild: (a) => dinge.bildVon(a, renderer),
   versteck: () => ({ drin: !!versteck?.drin, zeile: versteck?.eigeneZeile ?? null }),
   bauen: (nr) => { bauWahl = nr; bauZeit = 0.25; },
   einlagern: () => { versteckKlick = 0.2; },
   holen: () => { lagerKlick = 0.2; },
+  ablegen: (art, n) => { ablegen = [++ablegenNr, ARTEN.indexOf(art), n]; },
 });
 let fortschritt: { dauer: number; rest: number } | null = null;
 let meldungZeit = 0;
@@ -684,6 +693,7 @@ function ereignis(e: (string | number)[]) {
   const ichId = sitzung.ichId;
   switch (e[0]) {
     case 'ding+': case 'ding-': kisten.ereignis(e); dinge.ereignis(e); break;
+    case 'splitter': { const x = Number(e[1]), y = Number(e[2]), z = Number(e[3]); for (let i = 0; i < 6; i++) { const w = i * 1.05; effekte.einschlag(x + Math.sin(w) * 0.4, y + Math.cos(w) * 0.3, z + 0.25 + (i % 3) * 0.15, [x + Math.sin(w) * 3, y + Math.cos(w) * 3, z + 1.6], 1.3, 'holz'); } break; }
     case 'einsteigen': case 'aussteigen': case 'rumms': case 'hupe': {
       const l = autos.lage(Number(e[e[0] === 'einsteigen' || e[0] === 'aussteigen' ? 2 : 1]));
       const ab = l ? Math.hypot(l.x - ich.x, l.y - ich.y) : 0;
@@ -706,7 +716,7 @@ function ereignis(e: (string | number)[]) {
     case 'wurf': { // 19.12.: Granate geworfen
       const [, gid, wer, x, y, z, vx, vy, vz, molo] = e as unknown as number[];
       granaten.wurf(gid, x, y, z, vx, vy, vz, molo === 1);
-      if (wer === ichId) figur.schiessen();
+      if (wer === ichId) figur.schiessen(blick.gier);
       break;
     }
     case 'granate': { // 19.12.: Granate zündet – Feuerball mit Trümmern, lauter Knall, Druckwelle
@@ -724,7 +734,7 @@ function ereignis(e: (string | number)[]) {
       granaten.rakete(rid, x, y, z, vx, vy, vz);
       const d = Math.hypot(x - ich.x, y - ich.y);
       klang.rakete(d, pan(x, y));
-      if (wer === ichId) { figur.schiessen(); stoss(0.6, 0.07); }
+      if (wer === ichId) { figur.schiessen(blick.gier); stoss(0.6, 0.07); }
       break;
     }
     case 'brand': { // 19.12.: Molotow zerspringt – Stichflamme, dann Flammen im Brandkreis für BRAND_DAUER s
@@ -960,6 +970,8 @@ for (const k of document.querySelectorAll<HTMLElement>('[data-knopf]')) {
 const SCHULTER = { hinten: 3.6, rechts: 0.7, hoch: 1.45, ueber: 0.35, zielHinten: 2.7, zielRechts: 1.55, zielHoch: 0.18 };
 // Pinguin-Skins sind runder und breiter als die Kuh: beim Zielen weiter rechts und etwas weiter weg (sonst halbe Bildbreite Pinguin)
 if (skin !== 'kuh') Object.assign(SCHULTER, { zielHinten: 3.0, zielRechts: 1.85 });
+/** seitlicher Abstand der Kamera (geglättet): weicht vor Wänden aus, beim Zielen notfalls über die linke Schulter (dann negativ) */
+let schulterWeit = SCHULTER.rechts, schulterSeite = 1;
 let kamAbstand = SCHULTER.hinten, zielAnteil = 0, autoAnteil = 0, luftAnteil = 0, flugAnteil = 0;
 // Kamera-Wackeln (0..1, wirkt quadratisch) und Rückstoß (Nicken nach oben, klingt schnell ab)
 let wackeln = 0, rueck = 0;
@@ -1005,8 +1017,13 @@ function kameraSetzen(dt: number, zielen: boolean, ix: number, iy: number, iz: n
   kisteAnteil += (kb - kisteAnteil) * Math.min(1, dt * (kb ? 4 : 2.5));
   const kw = kisteAnteil * kisteAnteil * (3 - 2 * kisteAnteil);
   const hinten = THREE.MathUtils.lerp(SCHULTER.hinten, SCHULTER.zielHinten, zielAnteil) + 3.6 * autoAnteil + 2.4 * luftAnteil - 0.6 * kw + 34 * flugAnteil;
-  const rechts = THREE.MathUtils.lerp(SCHULTER.rechts, SCHULTER.zielRechts, zielAnteil) * (1 - autoAnteil) + 1.3 * kw * kisteSeite;
   const g = blick.gier, n = blick.neig;
+  { const soll = THREE.MathUtils.lerp(SCHULTER.rechts, SCHULTER.zielRechts, zielAnteil) * (1 - autoAnteil), qx = Math.cos(g), qy = -Math.sin(g), w = soll + 0.35;
+    const platz = (s: number) => welt.strahl(ix, iy, ix + qx * s * w, iy + qy * s * w, iz + SCHULTER.hoch, sitzung.team, true) * w - 0.35, r = platz(1);
+    if (zielAnteil < 0.5 || r > 1.3) schulterSeite = 1; else if (schulterSeite > 0 && r < 0.9 && platz(-1) > r + 0.3) schulterSeite = -1;
+    const ziel = schulterSeite * Math.max(Math.min(0.35, soll), Math.min(soll, schulterSeite > 0 ? r : platz(-1)));
+    schulterWeit += (ziel - schulterWeit) * Math.min(1, dt * 12); }
+  const rechts = schulterWeit + 1.3 * kw * kisteSeite;
   // Blickrichtung in Datenkoordinaten (x Ost, y Nord); neig > 0 schaut nach unten
   const fx = Math.sin(g) * Math.cos(n), fy = Math.cos(g) * Math.cos(n), fz = -Math.sin(n);
   const rx = Math.cos(g), ry = -Math.sin(g);
@@ -1066,7 +1083,7 @@ function kameraFreiAnwenden() {
 const fern: { absicht: Partial<Eingabe_> | null } = { absicht: null };
 Object.assign(window, {
   spiel: {
-    geraeusche: () => geraeusche, schussZahl, kreuzAufGegner, trefferVorhersage: () => ({ zahl: trefferVorZahl, bestaetigt: trefferVorBestaetigt, eigen: trefferEigen }), ich, blick, stadt, kamera, szene, abwurf, THREE, welt, figur, sitzung, andere, zombies, haeuser, moebel, autos, lochAnWand, explosionen, stimmung, feuertonnen, klang,
+    geraeusche: () => geraeusche, schussZahl, kreuzAufGegner: () => kreuzAufGegner(zielRechnung()), zielRechnung, kugelEnde, trefferVorhersage: () => ({ zahl: trefferVorZahl, bestaetigt: trefferVorBestaetigt, eigen: trefferEigen }), ich, blick, stadt, flieger, kamera, szene, abwurf, THREE, welt, figur, sitzung, andere, zombies, haeuser, moebel, autos, lochAnWand, explosionen, stimmung, feuertonnen, klang,
     horde: (n: number, rMin?: number, rMax?: number) => sitzung instanceof OfflineSitzung ? sitzung.raum.horde.herholen(ich.x, ich.y, n, rMin, rMax) : 0,
     setzen: (x: number, y: number, gier?: number, neig?: number) => {
       ich.x = x; ich.y = y; ich.z = weltHoehe(x, y); ich.vx = ich.vy = 0;
@@ -1181,7 +1198,8 @@ function schussBild(id: number, nr: number, ex: number, ey: number, ez0: number,
       // Dach, hingen Spur und Funken in der Luft über dem Wagen (13.12.); dann auf Blechhöhe begrenzen
       const wz = autos.wagenZ(ex, ey, 2.2), ez = wz !== null && ez0 > wz + 1.25 ? wz + 1.25 : ez0;
       const art = ARTEN[nr];
-      let px = ich.x, py = ich.y, pz = ich.z, fs = figur;
+      const von_ = id === ichId ? null : andere.figur(id); if (id !== ichId && !von_) return;
+      const fs = von_ ?? figur;
       if (teil !== 'nachher' && id === ichId && (art === 'mp' || art === 'sturm')) {
         // 19.12.: Salve wie auf dem Server mitzählen – Blick klettert (neig < 0 = hoch), seitlich leicht zufällig; Fadenkreuz geht auf
         const takt = DINGE[art].waffe!.pause;
@@ -1190,9 +1208,12 @@ function schussBild(id: number, nr: number, ex: number, ey: number, ez0: number,
         blick.neig = Math.max(-0.9, blick.neig - (art === 'sturm' ? 0.004 : 0.003) * (1 + k * 0.08)); // volles Magazin ≈ 9°
         blick.gier += (Math.random() - 0.5) * (art === 'sturm' ? 0.006 : 0.009) * (1 + k * 0.1);
       }
-      if (id === ichId) { if (teil !== 'nachher') figur.schiessen(), stoss(art === 'schrot' ? 0.55 : art === 'gewehr' ? 0.45 : art === 'revolver' ? 0.4 : art === 'sturm' ? 0.16 : art === 'mp' ? 0.1 : 0.2, art === 'schrot' ? 0.05 : art === 'gewehr' ? 0.045 : 0.016); }
-      else { const f = andere.figur(id); if (!f) return; px = f.wurzel.position.x; py = -f.wurzel.position.z; pz = f.wurzel.position.y; f.schiessen(); fs = f; }
-      const w = Math.atan2(ex - px, ey - py);
+      const w = von_ ? Math.atan2(ex - von_.wurzel.position.x, ey + von_.wurzel.position.z) : Math.atan2(ex - ich.x, ey - ich.y);
+      if (teil !== 'nachher') fs.schiessen(w);
+      if (id === ichId && teil !== 'nachher') stoss(art === 'schrot' ? 0.55 : art === 'gewehr' ? 0.45 : art === 'revolver' ? 0.4 : art === 'sturm' ? 0.16 : art === 'mp' ? 0.1 : 0.2, art === 'schrot' ? 0.05 : art === 'gewehr' ? 0.045 : 0.016);
+      // Spur und Feuer erst zeichnen, wenn die Figuren dieses Bildes stehen (sonst kämen sie von der Waffenlage des letzten Bildes)
+      schussSpuren.push(() => {
+      const { x: px, y: pz, z: pyM } = fs.wurzel.position, py = -pyM;
       // 12.12.: Spur/Feuer an der echten Mündung der gehaltenen Waffe (vorher fester Punkt 0,7 m voraus, 0,25 m rechts, 1,0 m hoch);
       // nur wenn die gemessene Mündung plausibel nah an der Figur liegt, sonst der alte Punkt
       const mu = fs.muendung();
@@ -1218,23 +1239,18 @@ function schussBild(id: number, nr: number, ex: number, ey: number, ez0: number,
       }
       if (teil !== 'nachher') klang.schuss(art, Math.hypot(px - ich.x, py - ich.y), pan(px, py));
       if (teil !== 'nachher' && id !== ichId) geraeusche.schuss(px, py);
+      });
 }
-/** 20.12. (Robin: „Spieler treffen gefühlt nicht möglich“): Fadenkreuz wird rot, wenn die Kugel – wie der Server sie rechnet:
- *  von der Figur Richtung zielGier, Höhe aus dem Zielstrahl – einen Zombie oder Gegner träfe (0,45 m seitlich, vor der ersten Wand) */
+const schussSpuren: (() => void)[] = [];
+/** 20.12. (Robin: „Spieler treffen gefühlt nicht möglich“): Fadenkreuz wird rot, wenn die Kugel – wie der Server sie rechnet –
+ *  einen Zombie oder Gegner träfe (0,45 m seitlich, vor der ersten Wand) */
 let zielRot = false;
-function kreuzAufGegner(grund?: string[], quer = 0.45): boolean {
-  const fa = inv && inv.hand === 1 && inv.fern ? inv.fern : null;
-  if (!fa || fernrohrAnteil > 0.5 || (ich.fz ?? -1) >= 0) { grund?.push('waffe/fernrohr/fall'); return false; }
-  const weite = DINGE[fa].waffe!.weite, g = zielGier(), fx = Math.sin(g), fy = Math.cos(g), rx = Math.cos(g), ry = -Math.sin(g);
-  const strahl = zielStrahl();
-  const D = Math.max(2, welt.strahl(ich.x, ich.y, ich.x + fx * weite, ich.y + fy * weite, ich.z + 1.3) * weite);
+function kreuzAufGegner(zr: ZielRechnung | null, quer = 0.45): boolean {
+  if (!zr || !inv?.fern || fernrohrAnteil > 0.5) return false;
+  const fx = Math.sin(zr.zielG), fy = Math.cos(zr.zielG), D = welt.strahl(zr.ox, zr.oy, zr.ox + fx * zr.weite, zr.oy + fy * zr.weite, ich.z + SCHUSS_H, sitzung.team, false, zr.zielK * zr.weite) * zr.weite;
   const trifft = (x: number, y: number, z: number) => {
-    const dx = x - ich.x, dy = y - ich.y, vor = dx * fx + dy * fy;
-    if (vor < 0.6 || vor > D || Math.abs(dx * rx + dy * ry) > quer) { if (grund && vor > 0.6 && vor < 40) grund.push(`vor ${vor.toFixed(1)} D ${D.toFixed(1)} quer ${(dx * rx + dy * ry).toFixed(2)}`); return false; }
-    // 20.12.: Höhe nur grob – der Server trifft in der Fläche (Höhe zählt dort nur für den Kopf); vorher h −0,1…2 → die Hälfte
-    // echter Treffer blieb weiß (Probe treffervorher.cjs: h −0,85…−0,19 bei Treffern)
-    if (strahl) { const h = strahl.zielA + strahl.zielS * vor + ich.z - z; if (h < -1.2 || h > 3.2) { grund?.push(`h ${h.toFixed(2)}`); return false; } }
-    return true;
+    const dx = x - zr.ox, dy = y - zr.oy, vor = dx * fx + dy * fy, h = ich.z + SCHUSS_H + zr.zielK * vor - z;
+    return vor > 0.2 && vor < D && Math.abs(dx * fy - dy * fx) <= quer && h >= -1.2 && h <= 3.2;
   };
   for (const z of zombies.gezeigte()) if (trifft(z.x, z.y, z.z)) return true;
   for (const o of andere.gegnerOrte()) if (trifft(o.x, o.y, o.z)) return true;
@@ -1243,7 +1259,7 @@ function kreuzAufGegner(grund?: string[], quer = 0.45): boolean {
 function zielStrahl(): { zielA: number; zielS: number } | null {
   const g = blick.gier, n = blick.neig;
   const fx = Math.sin(g) * Math.cos(n), fy = Math.cos(g) * Math.cos(n), fz = -Math.sin(n), rx = Math.cos(g), ry = -Math.sin(g);
-  const rechts = THREE.MathUtils.lerp(SCHULTER.rechts, SCHULTER.zielRechts, zielAnteil);
+  const rechts = schulterWeit;
   const px = ich.x + rx * rechts, py = ich.y + ry * rechts, pz = ich.z + SCHULTER.hoch + SCHULTER.zielHoch * zielAnteil;
   const cx = px - fx * kamAbstand, cy = py - fy * kamAbstand, cz = pz - fz * kamAbstand + SCHULTER.ueber * (1 - zielAnteil * 0.6);
   const dx = px + fx * 14 - cx, dy = py + fy * 14 - cy, dz = pz + fz * 14 - cz, hl = Math.hypot(dx, dy);
@@ -1251,21 +1267,37 @@ function zielStrahl(): { zielA: number; zielS: number } | null {
   const s0 = ((ich.x - cx) * dx + (ich.y - cy) * dy) / hl, zielS = dz / hl;
   return { zielA: Math.round((cz + zielS * s0 - ich.z) * 1000) / 1000, zielS: Math.round(zielS * 1000) / 1000 };
 }
-/** 20.12.: Schuss und Fadenkreuz laufen zusammen. Die Schulterkamera sitzt beim Zielen 1,55 m rechts der Figur, ihr Strahl läuft
- *  parallel zum Blick. Der Server schießt von der Figur geradeaus, die Kugel lag also auf jeder Entfernung 1,55 m links vom Fadenkreuz
- *  (Probe `fernrohrtreffer.cjs`: Zombie unter dem roten Punkt in 60 m nicht getroffen, 1,5 m links davon schon). Jetzt wird der
- *  gesendete Blick um atan(rechts / D) nach rechts gedreht. D ist die Entfernung zum Ziel unter dem Fadenkreuz: nächster Zombie
- *  oder Spieler in 0,7 m um den Kamerastrahl, sonst die Wand, höchstens 130 m. */
-function zielGier(): number {
-  const g = blick.gier, rechts = THREE.MathUtils.lerp(SCHULTER.rechts, SCHULTER.zielRechts, zielAnteil);
-  const fx = Math.sin(g), fy = Math.cos(g), rx = Math.cos(g), ry = -Math.sin(g);
-  const ox = ich.x + rx * rechts, oy = ich.y + ry * rechts, L = 130;
-  let D = Math.max(3, welt.strahl(ox, oy, ox + fx * L, oy + fy * L, ich.z + 1.4) * L);
-  for (const z of [...zombies.lebende(), ...andere.orte()]) { // 20.12.: andere Spieler zählen auch
-    const dx = z.x - ox, dy = z.y - oy, vor = dx * fx + dy * fy;
-    if (vor > 2 && vor < D && Math.abs(dx * rx + dy * ry) < 0.7) D = vor;
+/** 22.12.: Punkt unter dem Fadenkreuz (Wand in ihrer Höhe, Boden, Zombie oder Spieler) und die Kugelbahn von der Waffe dorthin. Die
+ *  Schulterkamera sitzt seitlich; mit fester Richtung läge die Kugel auf jeder Entfernung daneben (Probe `fernrohrtreffer.cjs`) */
+interface ZielRechnung { zielA: number; zielS: number; zielG: number; zielK: number; zielSeite: number; ox: number; oy: number; /** Waffe → Zielpunkt */ weit: number; weite: number }
+function zielRechnung(): ZielRechnung | null {
+  const s = zielStrahl(); if (!s) return null;
+  const g = blick.gier, fx = Math.sin(g), fy = Math.cos(g), rx = Math.cos(g), ry = -Math.sin(g), sx = ich.x + rx * schulterWeit, sy = ich.y + ry * schulterWeit, hz = ich.z + s.zielA, L = 130;
+  let D = welt.strahl(sx, sy, sx + fx * L, sy + fy * L, hz, sitzung.team, false, s.zielS * L) * L;
+  for (let t = 1, vor = Math.max(0.1, hz - weltHoehe(sx, sy)); t < D; t++) { const u = hz + s.zielS * t - weltHoehe(sx + fx * t, sy + fy * t); if (u < 0) { D = t - 1 + vor / (vor - u); break; } vor = u; }
+  for (const z of [...zombies.lebende(), ...andere.orte()]) {
+    const dx = z.x - sx, dy = z.y - sy, vor = dx * fx + dy * fy, h = hz + s.zielS * vor - ('z' in z ? z.z as number : ich.z);
+    if (vor > 1.5 && vor < D && Math.abs(dx * rx + dy * ry) < 0.7 && h > -0.6 && h < 2.6) D = vor;
   }
-  return g + Math.atan2(rechts, D);
+  D = Math.max(1.1, D);
+  const zielSeite = schulterWeit < 0 ? -1 : 1, [ox, oy] = schussUrsprung(welt, ich.x, ich.y, ich.z, g, zielSeite, sitzung.team), px = sx + fx * D, py = sy + fy * D, weit = Math.hypot(px - ox, py - oy);
+  return { ...s, zielG: Math.round(Math.atan2(px - ox, py - oy) * 1e4) / 1e4, zielK: Math.round(((s.zielA + s.zielS * D - SCHUSS_H) / weit) * 1e4) / 1e4, zielSeite, ox, oy, weit, weite: (inv?.fern && DINGE[inv.fern].waffe?.weite) || 30 };
+}
+/** Wo die Kugel wirklich endet (Wand oder Boden), Spielkoordinaten */
+function kugelEnde(zr: ZielRechnung): [number, number, number, number] {
+  const L = kugelWeg(welt, weltHoehe, zr.ox, zr.oy, ich.z, zr.zielG, zr.weite, zr.zielK, sitzung.team);
+  return [zr.ox + Math.sin(zr.zielG) * L, zr.oy + Math.cos(zr.zielG) * L, ich.z + SCHUSS_H + zr.zielK * L, L];
+}
+/** Ecke, Tür oder Mauer zwischen Waffe und Zielpunkt: ein kleines Kreuz zeigt, wo die Kugel stattdessen einschlägt */
+const sperrEl = document.createElement('div'); sperrEl.id = 'sperre'; document.body.appendChild(sperrEl);
+const _sperre = new THREE.Vector3();
+function sperreZeigen(zr: ZielRechnung | null) {
+  let an = false;
+  if (zr) {
+    const [x, y, z, L] = kugelEnde(zr);
+    if (L < Math.min(zr.weit, zr.weite) - 0.7) { _sperre.set(x, z, -y).project(kamera); an = _sperre.z < 1 && Math.abs(_sperre.x) < 1 && Math.abs(_sperre.y) < 1; if (an) sperrEl.style.transform = `translate(${((_sperre.x + 1) / 2 * innerWidth).toFixed(0)}px,${((1 - _sperre.y) / 2 * innerHeight).toFixed(0)}px)`; }
+  }
+  document.body.classList.toggle('schuss-gesperrt', an);
 }
 // Kiste öffnen per Halten (13.12.): solange der Hinweis „Kiste öffnen“ zeigt, geht „nutzen“ erst nach 0,6 s gedrückt raus
 const KISTE_HALTEN = 0.6;
@@ -1289,24 +1321,23 @@ function festerTakt(s: Steuerung) {
   const bauJetzt = bauZeit > 0 ? bauWahl : 0;
   const imVersteck = !!versteck?.drin;
   const e: Eingabe_ = { seq: ++seq, vor: s.vor, seit: s.seit, rennen: s.geraet === 'touch' && ich.luft === 1 ? s.schiessen : s.rennen && !s.zielen, springen: s.springen, blick: blick.gier,
-    zielen: s.zielen, schuss: s.schiessen, nutzen: kisteNutzen(s.nutzen), versteck: s.versteck || versteckKlick > 0, wechseln: s.wechseln && !imVersteck && !wurfHalten, nachladen: s.nachladen, heilen: s.heilen && !(imVersteck && bauJetzt), lager: s.lager || lagerKlick > 0, werfen: !s.werfen && wurfHalten && !imVersteck, wurfArt: wurfWahl, platz: !imVersteck && s.platz ? s.platz : undefined, bauen: bauJetzt || undefined, ...(fern.absicht ?? {}) };
+    zielen: s.zielen, schuss: s.schiessen, nutzen: kisteNutzen(s.nutzen), versteck: s.versteck || versteckKlick > 0, wechseln: s.wechseln && !wurfHalten, nachladen: s.nachladen, heilen: s.heilen && !(imVersteck && bauJetzt), lager: s.lager || lagerKlick > 0, werfen: !s.werfen && wurfHalten && !imVersteck, wurfArt: wurfWahl, platz: !(imVersteck && rucksack.offen) && s.platz ? s.platz : undefined, bauen: bauJetzt || undefined, ablegen, ...(fern.absicht ?? {}) };
   if (fern.absicht?.blick !== undefined) blick.gier = fern.absicht.blick;
-  if (e.zielen || e.schuss || e.werfen) { const strahl = zielStrahl(); if (strahl) Object.assign(e, strahl); }
+  const zr = e.zielen || e.schuss || e.werfen ? zielRechnung() : null;
+  if (zr) { e.zielA = zr.zielA; e.zielS = zr.zielS; if (!e.werfen) { e.zielG = zr.zielG; e.zielK = zr.zielK; e.zielSeite = zr.zielSeite; } } // Kugel läuft aufs Fadenkreuz zu (Laufrichtung bleibt am Blick)
   if (e.schuss && andere.sichtTick > 0 && !params.has('ohneausgleich')) e.sicht = Math.round(andere.sichtTick * 100) / 100; // 20.12.: Verzögerungsausgleich
   if (e.schuss && zombies.sichtTick > 0 && !params.has('ohneausgleich')) e.zsicht = Math.round(zombies.sichtTick * 100) / 100;
-  if ((e.zielen || e.schuss) && !e.werfen) e.zielG = Math.round(zielGier() * 1e4) / 1e4; // 20.12.: Kugel läuft aufs Fadenkreuz zu (Laufrichtung bleibt am Blick)
   vorPause = Math.max(0, vorPause - 1 / TAKT);
-  if (schussVorhersage && e.schuss && !e.werfen && e.zielG !== undefined && inv && inv.hand === 1 && inv.fern && inv.fern !== 'werfer' && inv.laden <= 0
+  if (schussVorhersage && e.schuss && !e.werfen && zr && inv && inv.hand === 1 && inv.fern && inv.fern !== 'werfer' && inv.laden <= 0
     && (ich.fz ?? -1) < 0 && vorPause <= 0 && inv.magazin - schussVorher.length > 0) {
     const w = mitStufe(DINGE[inv.fern].waffe!, inv.fernStufe ?? 0);
     vorPause = w.pause;
-    const g = e.zielG, L = Math.max(1, welt.strahl(ich.x, ich.y, ich.x + Math.sin(g) * w.weite, ich.y + Math.cos(g) * w.weite, ich.z + 1.3) * w.weite);
-    const ex = ich.x + Math.sin(g) * L, ey = ich.y + Math.cos(g) * L, ez = e.zielA !== undefined && e.zielS !== undefined ? ich.z + Math.max(0.2, Math.min(3.5, e.zielA + e.zielS * L)) : ich.z + 1.3;
+    const [ex, ey, ez, L] = kugelEnde(zr);
     schussVorher.push(zeitJetzt);
     schussBild(sitzung.ichId, ARTEN.indexOf(inv.fern), ex, ey, ez, 'vorher');
     // 20.12. (Robin: „keine Verzögerung“): Fadenkreuz rot auf einem Gegner → Trefferkreuz und -klang sofort, nicht erst mit der
     // Server-Antwort (~100 ms). Die Antwort bringt Zahl, Blut und Rot für tödlich; ihr weißes Kreuz entfällt dann (trefferVor)
-    if (kreuzAufGegner(undefined, VORHER_QUER)) { trefferVor.push(zeitJetzt); trefferVorZahl++; trefferZeigen(false); klang.treffer(true, Math.min(20, L), 0); }
+    if (kreuzAufGegner(zr, VORHER_QUER)) { trefferVor.push(zeitJetzt); trefferVorZahl++; trefferZeigen(false); klang.treffer(true, Math.min(20, L), 0); }
   }
   wurfHalten = !!s.werfen && !imVersteck && !!(inv?.granaten || inv?.molotows);
   // Wahl gültig halten: nur, was man hat; beim Halten Q = umschalten (wenn beides da)
@@ -1558,7 +1589,9 @@ function bild(dt: number) {
   zeitJetzt += dt;
   if (salveC > 0 && zeitJetzt - salveZeit > 0.32) salveC = 0;
   for (let n = brandFeuer.length - 1; n >= 0; n--) if (zeitJetzt >= brandFeuer[n].ende) { for (const i of brandFeuer[n].ids) stimmung.feuerWeg(i); brandFeuer.splice(n, 1); }
-  { const rot = kreuzAufGegner(); if (rot !== zielRot) { zielRot = rot; document.body.classList.toggle('zielt-auf', rot); } }
+  const zrBild = inv?.hand === 1 && inv.fern && (ich.fz ?? -1) < 0 && !(ich.luft ?? 0) && meinLeben > 0 && !binRaus ? zielRechnung() : null;
+  sperreZeigen(zrBild);
+  { const rot = kreuzAufGegner(zrBild); if (rot !== zielRot) { zielRot = rot; document.body.classList.toggle('zielt-auf', rot); } }
   { const s = salveC > 0 ? 1 + Math.min(12, salveC) * 0.09 : 1, alt = fadenkreuz.style.transform; // Fadenkreuz = Streuung der Salve
     const neu = s > 1 ? `scale(${s.toFixed(2)})` : ''; if (alt !== neu) fadenkreuz.style.transform = neu; }
   // 20.12.: Hüft-Streuung sichtbar – vier Striche (Schrot: Kreis) im Abstand der echten Streuung, gleiche Formel wie der Server
@@ -1599,7 +1632,7 @@ function bild(dt: number) {
   const x = vorher.x + (ich.x - vorher.x) * a, y = vorher.y + (ich.y - vorher.y) * a, z = vorher.z + (ich.z - vorher.z) * a;
   const tempo = Math.hypot(ich.vx, ich.vy);
   // in der Luft immer in Blickrichtung (beim Landeanflug zur Straße zeigte die Geschwindigkeit seitlich/rückwärts → Figur drehte sich zur Kamera um, Robin 12.12.)
-  figurBlick = zieltGerade || (ich.luft ?? 0) > 0 ? blick.gier : tempo < 0.4 ? figurBlick : Math.atan2(ich.vx, ich.vy);
+  figurBlick = zieltGerade || figur.imAnschlag || (ich.luft ?? 0) > 0 ? blick.gier : tempo < 0.4 ? figurBlick : Math.atan2(ich.vx, ich.vy);
   figur.luft = ich.luft ?? 0;
   figur.liegt = meinLeben <= 0;
   // im Auto: Fahrer zeichnet den Wagen aus der Vorhersage, Mitfahrer sitzen im geglätteten Wagen
@@ -1618,6 +1651,7 @@ function bild(dt: number) {
   luftHinweis(); if (rundebild) rundebild.inDerLuft = (ich.luft ?? 0) > 0;
   andere.zeichnen(dt, { x: kamera.position.x, y: -kamera.position.z });
   zombies.zeichnen(animDt, kamera);
+  for (const q of schussSpuren.splice(0)) q();
   kisten.zeichnen(dt, sichtOrt.x, sichtOrt.y);
   if (rundebild) { rundebild.bewacht = kisten.bewacht(); rundebild.abwuerfe = [...abwurf.punkte(), ...kisten.abwuerfe().map((p) => ({ ...p, faellt: false }))]; }
   for (const p of kisten.abwuerfe()) abwurf.rauchSicher(p.x, p.y, p.z); // Spätkommer: Rauch für schon gelandete Abwürfe

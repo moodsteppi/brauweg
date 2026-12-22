@@ -1,6 +1,6 @@
 // Übernommen aus der Werkstatt (entwuerfe/pc-spiel/spiel/src/gemeinsam/wegnetz.ts) per werkzeug/nach_broweg.py – dort ändern, nicht hier.
 // Wegenetz aus den OSM-Straßen: Knoten an gemeinsamen Punkten, für Bots und später Zombie-Horden.
-export interface Strasse { k: string; n: string; p: [number, number][]; /** Parken links/rechts (OSM): 1 ja, 0 nein, -1 unbekannt */ pk?: number[]; /** Fahrstreifen-Pfeile (OSM turn:lanes) vorwärts/rückwärts, links→rechts */ tl?: { f?: string[]; b?: string[] }; /** Einbahnstraße */ ow?: number }
+export interface Strasse { /** Asphaltgasse: Fußgängerzone mit Asphaltbahn und Granitrinnen */ ag?: 1; k: string; n: string; p: [number, number][]; /** Parken links/rechts (OSM): 1 ja, 0 nein, -1 unbekannt */ pk?: number[]; /** Fahrstreifen-Pfeile (OSM turn:lanes) vorwärts/rückwärts, links→rechts */ tl?: { f?: string[]; b?: string[] }; /** Einbahnstraße */ ow?: number }
 
 export const BEGEHBAR = new Set(['pedestrian', 'footway', 'residential', 'living_street', 'service', 'tertiary', 'secondary', 'primary',
   'unclassified', 'path', 'cycleway', 'steps', 'secondary_link', 'tertiary_link']);

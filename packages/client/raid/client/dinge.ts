@@ -435,7 +435,7 @@ const ringGeo = new THREE.RingGeometry(0.28, 0.42, 28).rotateX(-Math.PI / 2);
 const ringMat = new Map<string, THREE.MeshBasicMaterial>();
 
 interface Platz { zeile: DingZeile; sicht: boolean; phase: number; /** 20.12.: Einschweben 0…1 (seltene Waffen) */ schwebt?: number; /** steigt ab dieser Zeit aus einer Kiste */ auf?: number;
-  /** 20.12. abends: auf einem Möbelstück (einmal geprüft) */ moebel?: boolean; /** 19.12.: aus der Kiste geworfen – fliegt ab auf im Bogen von hier (Daten x, y, z) zur Ablage */ von?: [number, number, number]; /** lag in einer Kiste/einem Spind: kleiner Ring, der nicht aus dem Kasten ragt */ inKiste?: boolean }
+  /** 20.12. abends: auf einem Möbelstück (einmal geprüft) */ moebel?: number | false; /** 19.12.: aus der Kiste geworfen – fliegt ab auf im Bogen von hier (Daten x, y, z) zur Ablage */ von?: [number, number, number]; /** lag in einer Kiste/einem Spind: kleiner Ring, der nicht aus dem Kasten ragt */ inKiste?: boolean }
 /** Gebündelte Instanzen: je Sorte ein Mesh pro Material (statt 3–5 Draw Calls je Gegenstand) */
 interface Buendel { meshes: THREE.InstancedMesh[]; n: number }
 
@@ -662,7 +662,8 @@ export class Dinge {
   /** 19.12.: Rückruf für den Fund-Klang (stufe -1 = keine Waffe in der Kiste) */
   fund?: (stufe: number, x: number, y: number) => void;
   /** 20.12. abends: liegt der Fund auf/in einem Möbelstück (Regal, Theke)? Dann schwebt er nur 6 cm (sonst ragt er ins Brett darüber) */
-  aufMoebel?: (x: number, y: number, z: number) => boolean;
+  /** 22.12.: Drehwinkel längs des Möbels (Machete im Regal stach beim Kreisen durch die Außenwand), false = liegt frei */
+  aufMoebel?: (x: number, y: number, z: number) => number | false;
   private fundOffen: { x: number; y: number; stufe: number; t: number } | null = null;
   private fundSammeln(x: number, y: number, stufe: number) {
     const f = this.fundOffen;
@@ -896,8 +897,8 @@ export class Dinge {
       if (typ !== 'kiste' && !p.inKiste && p.auf === undefined) {
         p.schwebt = Math.min(1, (p.schwebt ?? 0) + dt / 0.6);
         if (p.moebel === undefined) p.moebel = this.aufMoebel?.(q[3], q[4], q[5]) ?? false;
-        schweben = (p.moebel ? 0.06 : waffe ? 0.42 : 0.34) * p.schwebt * p.schwebt * (3 - 2 * p.schwebt);
-        this.q.setFromAxisAngle(this.achse, ((q[0] * 2.399) + this.zeit * 0.9 * p.schwebt) % (Math.PI * 2));
+        schweben = (p.moebel !== false ? 0.06 : waffe ? 0.42 : 0.34) * p.schwebt * p.schwebt * (3 - 2 * p.schwebt);
+        this.q.setFromAxisAngle(this.achse, p.moebel !== false ? p.moebel : ((q[0] * 2.399) + this.zeit * 0.9 * p.schwebt) % (Math.PI * 2));
       }
       this.m4.compose(this.pos.set(px, pz + 0.06 + hoch + schweben + Math.sin(this.zeit * 2 + p.phase) * (0.025 + schweben * 0.15), -py), this.q, this.gross.setScalar(gr));
       for (const m of s.meshes) m.setMatrixAt(m.count++, this.m4);

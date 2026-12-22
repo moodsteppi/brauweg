@@ -224,7 +224,7 @@ export function regelwerkOeffnen(a: RegelArgs = {}, reiter = 'ablauf') {
       <p style="margin-top:10px">Bauteile müssen im Lager liegen, Bretter trägst du bei dir. Das Lagermenü (Tab) zeigt im Versteck alles auf einen Blick.</p>`],
     ['steuerung', 'Steuerung', () => `
       <table class="rw-tab">
-      ${[['WASD', 'laufen'], ['Shift', 'rennen'], ['Leertaste', 'springen'], ['Maus links', 'schießen / schlagen'], ['Maus rechts', 'zielen'], ['E', 'aufheben, Kiste öffnen'], ['X', 'Versteck wählen, Barrikade, einlagern'], ['1–6 / Mausrad', 'Hotbar'], ['Q', 'Waffe wechseln'], ['R', 'nachladen'], ['H', 'heilen'], ['F', 'Granate'], ['Tab / I', 'Rucksack und Lager'], ['G', 'Lager holen (im Versteck)'], ['M', 'Karte'], ['Esc', 'Menü']]
+      ${[['WASD', 'laufen'], ['Shift', 'rennen'], ['Leertaste', 'springen'], ['Maus links', 'schießen / schlagen'], ['Maus rechts', 'zielen'], ['E', 'aufheben, Kiste öffnen'], ['X', 'Versteck wählen, Barrikade, einlagern'], ['1–6 / Mausrad', 'Hotbar'], ['Q', 'Waffe wechseln'], ['R', 'nachladen'], ['H', 'heilen'], ['F', 'Granate'], ['Tab / I', 'Rucksack und Lager, Teile antippen und ablegen'], ['1–4', 'Ausbau bauen (nur bei offenem Lagermenü)'], ['G', 'Lager holen (im Versteck)'], ['M', 'Karte'], ['Esc', 'Menü']]
         .map(([k, t]) => `<tr><td style="width:150px"><b>${k}</b></td><td>${t}</td></tr>`).join('')}</table>
       <p style="margin-top:10px">Controller geht auch. Am Handy liegen die Knöpfe auf dem Bild.</p>`],
   ];

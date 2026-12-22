@@ -6,7 +6,7 @@ import { KACHEL, RASTER, kachelName } from '../../../raid-kern/src/welt.ts';
 
 /** f: festes Farbpaar (Index in FARBEN, ohne Rahmenlinie), Text mit 
  zweizeilig */
-export interface Schild { x: number; y: number; z: number; ux: number; uy: number; b: number; t: string; f?: number }
+export interface Schild { x: number; y: number; z: number; ux: number; uy: number; b: number; /** Höhe der Tafel (m), sonst 0,55 */ h?: number; t: string; f?: number }
 
 let jeKachel: Map<string, Schild[]> | null = null;
 let laden: Promise<void> | null = null;
@@ -28,7 +28,18 @@ const FARBEN: [string, string][] = [
   ['transparent', '#1b1712'],
   // 9: Signalrot mit weißer Schrift (DB-Schild am Bahnhof)
   ['#b8080f', '#ffffff'],
+  // 10: weiße Einzelbuchstaben auf der Wand, 11: weinrot (Studienkreis)
+  ['transparent', '#f4f2ec'], ['#7d0f2b', '#ffffff'],
+  // 12: hellblaues Antiquitätenschild, 13: Buchstaben auf dem Banner
+  ['#b9cfe4', '#17181c'], ['transparent', '#8d5f74'],
+  // 14: dunkle Buchstaben direkt auf der Wand
+  ['transparent', '#2a2726'],
+  // 15: goldene Leuchtbuchstaben (Handelshof)
+  ['transparent', '#9a7a35'],
+  // 16: dunkle serifenlose Einzelbuchstaben (Behörden)
+  ['transparent', '#23211f'],
 ];
+const OHNE_SERIFEN = new Set([9, 16]);
 /** Fraktur, wo vorhanden (Old English Text MT kommt mit Office), sonst Serifenschrift */
 const FRAKTUR = '"Old English Text MT", "UnifrakturMaguntia", "Blackadder ITC", Georgia, serif';
 function hash(t: string) { let h = 2166136261; for (const c of t) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; }
@@ -49,20 +60,20 @@ export function schilderMesh(name: string): THREE.Mesh | null {
     if (bg !== 'transparent') { g.fillStyle = bg; g.fillRect(sx, sy, SW, SH); }
     if (s.f === undefined) { g.strokeStyle = fg; g.globalAlpha = 0.5; g.lineWidth = 2; g.strokeRect(sx + 4, sy + 4, SW - 8, SH - 8); g.globalAlpha = 1; }
     // Schrift passend zur Schildbreite: Seitenverhältnis b : 0,55 m auf 256 x 48 strecken wir über die UV-Breite
-    const breitePx = Math.min(SW, Math.round((s.b / 0.55) * SH));
+    const breitePx = Math.min(SW, Math.round((s.b / (s.h ?? 0.55)) * SH));
     const gross = s.f === undefined && hash(s.t + 'g') % 3 === 0;
     const teile = s.t.split('\n');
     let fs = teile.length > 1 ? 21 : 30;
     if (s.f === 8) fs += 3;
     if (s.f === 9) fs = 40; // DB-Schild: große Blockschrift, Fläche 0,86 m hoch (Foto bahnhof_front.jpg)
-    g.font = s.f === 8 ? `${fs}px ${FRAKTUR}` : `bold ${fs}px ${s.f !== undefined && s.f !== 9 || hash(s.t + 'f') % 2 && s.f !== 9 ? 'Georgia, serif' : 'Arial, sans-serif'}`;
+    g.font = s.f === 8 ? `${fs}px ${FRAKTUR}` : `bold ${fs}px ${(s.f !== undefined || hash(s.t + 'f') % 2) && !OHNE_SERIFEN.has(s.f ?? -1) ? 'Georgia, serif' : 'Arial, sans-serif'}`;
     const texte = teile.map((z) => (gross ? z.toUpperCase() : z));
-    const rand = s.f === 8 ? 2 : 16; // Wirtshausschild: Schrift bis an den Rand der (größeren) Scheibe
+    const rand = s.f === 8 ? 2 : s.h ? 6 : 16; // Wirtshausschild: Schrift bis an den Rand der (größeren) Scheibe
     while (Math.max(...texte.map((z) => g.measureText(z).width)) > breitePx - rand && fs > 10) { fs -= 2; g.font = g.font.replace(/\d+px/, `${fs}px`); }
     g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle';
     texte.forEach((z, k) => g.fillText(z, sx + breitePx / 2, sy + SH / 2 + 1 + (k - (texte.length - 1) / 2) * fs * 0.95));
     // Quad: von außen gesehen links → rechts entlang (ux, uy)
-    const h = s.f === 9 ? 0.86 : 0.55, x0 = s.x - s.ux * s.b / 2, y0 = s.y - s.uy * s.b / 2, x1 = s.x + s.ux * s.b / 2, y1 = s.y + s.uy * s.b / 2;
+    const h = s.h ?? (s.f === 9 ? 0.86 : 0.55), x0 = s.x - s.ux * s.b / 2, y0 = s.y - s.uy * s.b / 2, x1 = s.x + s.ux * s.b / 2, y1 = s.y + s.uy * s.b / 2;
     const b = pos.length / 3;
     pos.push(x0, s.z, -y0, x1, s.z, -y1, x1, s.z + h, -y1, x0, s.z + h, -y0);
     const ein = s.f === 8 ? 2 : 0; // durchsichtiger Grund: Atlas-Nachbarn nicht einbluten lassen

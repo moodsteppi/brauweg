@@ -34,6 +34,9 @@ interface Figur {
 }
 
 const FIGUREN: Figur[] = [
+  // „Der Tanz“ (Bernd Altenstein, 1982) am Nabel, Kreuzung Weender-/Prinzen-/Theaterstraße: Paar nimmt sich die Masken ab, Kind drängt
+  // dazwischen. Ort und Höhe aus dem Foto weender.jpg zurückgerechnet; Kollision in wahrzeichen.ts (handelshof)
+  { datei: 'nabel', x: -135.4, y: 677.3, sockel: -0.03, hoch: 2.95, drehung: 1.85, ton: [1.9, 1.75, 1.5] },
   // Brunnenmitte wie BRUNNEN_GAENSELIESEL, Säulenkopf 3,3 m; Blick nach Südwesten, gespiegelt, damit die Gans (nicht der Korb)
   // zum Markt zeigt (Foto markt_gaenseliesel.jpg)
   { datei: 'gaenseliesel', x: -135.79, y: 480.69, sockel: 3.3, hoch: 1.45, drehung: Math.PI, gespiegelt: true, ton: [0.72, 0.86, 0.8] }, // Foto: dunkle, grünliche Patina
@@ -47,25 +50,26 @@ const FIGUREN: Figur[] = [
   { datei: 'liesellaube', x: -135.79, y: 480.69, sockel: 2.25, hoch: 6.48, breit: 2.8, drehung: 0, laterne: { ab: 0.56, neu: 0.4, weit: 0.15 } }, // 19:30: schlanker (Foto: Krone kaum breiter als die Schale)
   // Löwe auf dem Sockel vor der Treppenwange (Sockeloberkante 1,1 m), sitzend, Blick nach Süden zum Markt
   // (Foto rathaus_gaenseliesel.jpg); Modell blickt in +x, -90° dreht den Blick nach Süden (+z)
-  { datei: 'rathausloewe', x: -148.8, y: 475.85, sockel: 1.1, hoch: 0.95, drehung: -Math.PI / 2 },
+  { datei: 'rathausloewe', x: -150.45, y: 474.45, sockel: 10.76, absolut: true, hoch: 1.5, drehung: -Math.PI / 2 },
+  { datei: 'rathausloewe', x: -149.75, y: 511.25, sockel: 10.76, absolut: true, hoch: 1.5, drehung: -Math.PI / 2 },
   // Giebelrelief der Aula (Foto aula.jpg): Maße aus LoD2 DENILD5500003BZ4 (Giebelfuß A = 50,53/614,88, Front nach (0,40/-0,92),
-  // Breite 16,93 m, Traufe 16,09 m und First 19,29 m über Boden 11,47); Relief 15,4 m breit, 2,6 m hoch, knapp vor dem Giebelfeld;
+  // Breite 16,93 m, First 19,29 m über Boden 11,47, Giebelfuß 15,5 m laut Foto); die Fußleiste des Modells (0,7 m) ist abgeschnitten;
   // Tripo-Modell liegt längs z mit der Bildseite nach x, daher Drehung -1,157 (x → Giebelnormale) und Tiefe auf 0,7 m gequetscht
-  { datei: 'aularelief', x: 58.35, y: 618.04, sockel: 11.47 + 16.09 + 0.12, absolut: true, breit: 13.6, hoch: 2.65, quetschX: 0.2, drehung: -1.157, ton: [2.0, 1.95, 1.8] },
+  { datei: 'aularelief', x: 58.35, y: 618.04, sockel: 11.47 + 15.5 - 0.84, absolut: true, breit: 14.8, hoch: 4.2, quetschX: 0.2, drehung: -1.157, tuerLoch: { breit: 30, hoch: 0.86 }, ton: [2.0, 2.1, 2.4] },
   // Junkernschänke (Foto junkernschaenke.jpg): Steinportal auf der kurzen Südseite an der Barfüßerstraße (13.12. umgezogen: die
   // Portalseite im Foto trägt das Straßenschild „Barfüßerstr.“ und ist die kurze; vorher am fernen Ende der Langseite an der Jüdenstraße),
-  // im Bogen am fernen Ende von der Ecke (1,73 m vom Westende, LoD2 DENILD5500003Aca Südwand (-35,0/581,6)–(-25,3/585,3), Normale 0,36/-0,93),
+  // 22.12. in den Westflügel gerückt (LoD2 DENILD5500003Aca (-34,97/581,62)–(-38,29/580,34), 1,4 m neben der Fuge; im Foto steht es dort),
   // Mitte 0,24 m vor der Wand (Rückseite sonst 7 cm in der Gaststube), Türblatt ausgeschnitten (dahinter die begehbare Tür); Tripo-Modell längs z mit der Bildseite nach x → Drehung atan2(-0,93; 0,36) = -1,204, Tiefe gequetscht
-  { datei: 'junkernportal', x: -33.3, y: 581.99, sockel: -0.05, hoch: 3.4, quetschX: 0.4, drehung: -1.204, tuerLoch: { breit: 1.34, hoch: 2.17 } },
+  { datei: 'junkernportal', x: -36.19, y: 580.89, sockel: -0.05, hoch: 3.4, quetschX: 0.4, drehung: -1.204, tuerLoch: { breit: 1.34, hoch: 2.17 } },
   // geschnitzte, bunt gefasste Figuren in den Nischen des Eckerkers (1. OG), Lage aus dem Feldraster des Fachwerk-Shaders
   // (Felder mit fi mod 4 = 0/3 im Schmuckbereich, Erkerplatte 0,4 m vor der Wand); Füße über Nischensockel = Boden 10,4 + 4,79
   // 12.12.: Foto (runde16/jk_fig_foto.jpg) – Figuren stehen klein auf den bunten Pilastern neben den Tafeln, nicht mitten in den Feldern:
   // je ein halbes Feld (0,59 m) von der Feldmitte nach außen, 0,72 m statt ~1 m hoch, 0,3 m höher auf dem Pilaster
-  ...([[-25.17, 586.62, 1.847], [-25.83, 588.92, 1.847], [-26.47, 591.21, 1.847], [-27.27, 584.1, 0.367], [-25.13, 584.92, 0.367]] as const).map(
+  ...([[-25.21, 586.76, 1.847], [-25.97, 589.46, 1.847], [-26.73, 592.15, 1.847], [-27.19, 584.17, 0.367], [-25.13, 584.92, 0.367], [-28.73, 583.58, 0.367], [-29.89, 583.13, 0.367]] as const).map(
     // ein Tripo-Modell für alle: Größe, Farbfassung und Spiegelung je Nische verschieden, damit sie nicht wie Klone wirken;
     // im Foto kleiner als die Nische (vorher 1,3 m)
-    ([x, y, drehung], i): Figur => ({ datei: 'junkernfigur', x, y, sockel: 15.47, absolut: true, hoch: [0.76, 0.7, 0.74, 0.68, 0.72][i], drehung: drehung + [0, 0.25, -0.2, 0.15, -0.3][i],
-      ton: ([[1.7, 1.6, 1.5], [1.35, 1.75, 1.6], [1.9, 1.45, 1.3], [1.5, 1.5, 1.85], [1.85, 1.75, 1.2]] as const)[i] as [number, number, number], gespiegelt: i % 2 === 1, nurPc: true })),
+    ([x, y, drehung], i): Figur => ({ datei: 'junkernfigur', x, y, sockel: 15.47, absolut: true, hoch: [0.76, 0.7, 0.74, 0.68, 0.72, 0.75, 0.7][i], drehung: drehung + [0, 0.25, -0.2, 0.15, -0.3, 0.2, -0.1][i],
+      ton: ([[1.7, 1.6, 1.5], [1.35, 1.75, 1.6], [1.9, 1.45, 1.3], [1.5, 1.5, 1.85], [1.85, 1.75, 1.2], [1.4, 1.7, 1.35], [1.8, 1.45, 1.5]] as const)[i] as [number, number, number], gespiegelt: i % 2 === 1, nurPc: true })),
   // Foto junkernschaenke.jpg (Erdgeschoss-Ausschnitt `junk_eg_foto.png`): am Eckständer unter dem Erker eine geschnitzte, bunt gefasste
   // Figur über Kopfhöhe; Ecke aus den Nischenreihen beider Seiten geschnitten und um die Erkertiefe 0,4 m zurück, Blick über Eck
   { datei: 'junkernfigur', x: -25.13, y: 585.26, sockel: 1.95, hoch: 1.05, drehung: 1.107, ton: [1.8, 1.55, 1.35], nurPc: true },

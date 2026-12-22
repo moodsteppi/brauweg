@@ -188,6 +188,8 @@ export class Haeuser {
     return { x: mx, y: my, nx, ny, hb: l / 2, ux: (x2 - x1) / l, uy: (y2 - y1) / l };
   }
 
+  /** nur für Proben: andere Zufallsreihe für alle Einrichtungen */
+  salz = 0;
   einrichtung(h: number): Einrichtung {
     let e = this.cache.get(h);
     if (!e) { e = this.einrichten(h); this.cache.set(h, e); }
@@ -198,7 +200,8 @@ export class Haeuser {
     const ring = this.ringe[h], n = ring.length / 2;
     const kat = this.art[h];
     const satz = SAETZE[kat] ?? SAETZE[KAT.WOHNUNG];
-    const zufall = zufallAus(h * 7919 + 17);
+    // nach Standort statt Hausnummer (22.12.): ein neues Wahrzeichen verschiebt alle Nummern und würfelte sonst jede Wohnung um
+    const zufall = zufallAus(((Math.round(ring[0] * 10) * 7919 + Math.round(ring[1] * 10) * 104729 + 17 + this.salz) >>> 0) % 1048573 + 1);
     const tuer = this.tuerVon(h);
     const kaesten: Kasten[] = [], plaetze: Platz[] = [];
     const platzMoebel = new Map<Platz, Kasten>();
@@ -284,10 +287,18 @@ export class Haeuser {
           for (let b = b0 + 0.1; b < b1; b += 0.2) { const [x, y] = P(a, b); if (drinnen(x, y, ring)) innen.push(b); }
           if (innen.length < 10) continue;
           const lo = innen[0], hi = innen[innen.length - 1];
-          const tm = lo + 0.9 + zufall() * Math.max(0, hi - lo - 1.8);
+          let tm = lo + 0.9 + zufall() * Math.max(0, hi - lo - 1.8);
+          // einspringender Grundriss: die Schnittlinie verlässt das Haus und kommt wieder herein – je Stück eine Wand, die Lücke im längsten,
+          // wenn sie sonst draußen läge
+          const zuege: [number, number][] = [];
+          for (const q of innen) { const z = zuege[zuege.length - 1]; if (z && q - z[1] < 0.25) z[1] = q; else zuege.push([q, q]); }
+          if (!zuege.some(([p, q]) => tm - 0.55 >= p - 0.1 && tm + 0.55 <= q + 0.1)) { const z = zuege.reduce((p, q) => (q[1] - q[0] > p[1] - p[0] ? q : p)); tm = (z[0] + z[1]) / 2; }
           // Türlücke 1,1 m (Körper 0,76 m breit)
-          for (const [s0, s1] of [[lo - 0.1, tm - 0.55], [tm + 0.55, hi + 0.1]]) {
-            if (s1 - s0 < 0.3) continue;
+          // Enden bis auf 1 cm an die Außenwand, mit beiden Ecken im Grundriss (22.12.: ragten bis 10 cm durch die Fassade, Weender Straße 22)
+          const frei = (q: number) => [-0.06, 0.06].every((d) => { const [x, y] = P(a + d, q); return drinnen(x, y, ring); });
+          const ende = (b: number, r: number) => { let q = b; while (!frei(q) && Math.abs(q - b) < 4) q -= r * 0.02; while (frei(q + r * 0.02) && Math.abs(q - b) < 0.21) q += r * 0.01; return q; };
+          for (const [s0, s1] of zuege.flatMap(([p, q]) => { const a0 = ende(p, -1), a1 = ende(q, 1); return tm > a0 && tm < a1 ? [[a0, tm - 0.55], [tm + 0.55, a1]] : [[a0, a1]]; })) {
+            if (s1 - s0 < 0.3 || !frei(s0) || !frei(s1)) continue; // Schnitt läuft fast längs an der Fassade: Ende weiter zurück, notfalls keine Wand
             const [x, y] = P(a, (s0 + s1) / 2);
             kaesten.push({ x, y, ux: -ay0, uy: ax0, w: s1 - s0, t: 0.12, z0: 0, h: kat === KAT.WIRTSHAUS ? this.hoehe[h] - 0.01 : 2.6, art: 'wand', fest: true, v: 0 }); // Wirtshaus: bis zur Decke
           }
@@ -475,8 +486,10 @@ export class Haeuser {
         }
       }
       if (p.z >= k.h - 0.03 && k.t >= 0.45) { p.kiste = { x: p.x, y: p.y, z: p.z, w }; continue; }
-      const px = -k.uy, py = k.ux, ab = k.t / 2 + 0.36;
-      for (const s of [1, -1]) {
+      // 21.12.: 0,50 m Abstand, damit der offene Deckel (lehnt 0,25 m nach hinten) nicht ins Regal ragt; ist es davor zu eng, dicht heran
+      const px = -k.uy, py = k.ux;
+      for (const [s, luft] of [[1, 0.5], [-1, 0.5], [1, 0.36], [-1, 0.36]] as const) {
+        const ab = k.t / 2 + luft;
         const x = p.x + px * s * ab, y = p.y + py * s * ab;
         const stand = ecken({ x, y, ux: k.ux, uy: k.uy, w: 0.6, t: 0.4 });
         if (!stand.every(([cx, cy]) => drinnen(cx, cy, ring))) continue;

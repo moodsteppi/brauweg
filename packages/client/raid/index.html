@@ -157,6 +157,9 @@
   #streu i:nth-child(3) { left: calc(-1 * var(--r) - 9px); } #streu i:nth-child(4) { left: var(--r); }
   #streu.kreis i { display: none; }
   /* 20.12.: Gegner unter dem Kreuz – Punkt und Striche rot */
+  #sperre { position: fixed; left: 0; top: 0; width: 0; height: 0; display: none; pointer-events: none; }
+  #sperre::before, #sperre::after { content: ''; position: absolute; left: -9px; top: -1.5px; width: 18px; height: 3px; border-radius: 2px; background: #ff5a3c; box-shadow: 0 0 3px #000; } #sperre::before { transform: rotate(45deg); } #sperre::after { transform: rotate(-45deg); }
+  body.schuss-gesperrt #sperre { display: block; } body.schuss-gesperrt #fadenkreuz { opacity: .35; }
   body.zielt-auf #fadenkreuz { background: #ff3a2a; box-shadow: 0 0 5px 1px rgba(255,40,20,.9); opacity: 1; }
   body.zielt-auf #streu i { background: #ff3a2a; }
   body.zielt-auf #streu.kreis::before { border-color: #ff3a2a; }

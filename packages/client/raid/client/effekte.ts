@@ -240,7 +240,7 @@ export class Effekte {
   private streifenSetzen(s: Spur) {
     const t = 1 - s.rest / s.dauer;
     // Kopf läuft in der Lebenszeit einmal die ganze Strecke ab (plus Streifenlänge), Schwanz folgt
-    const kopf = Math.min(s.laenge, t * (s.laenge + STREIFEN) + 0.5), schwanz = Math.max(0, kopf - STREIFEN);
+    const kopf = Math.min(s.laenge, t * (s.laenge + STREIFEN) + 0.5), schwanz = Math.max(0, kopf - STREIFEN) * Math.min(1, Math.max(0, (t - 0.35) / 0.25)); // die ersten Bilder hängt die Spur noch an der Mündung
     _a.copy(s.richtung).multiplyScalar(schwanz).add(s.von);
     _b.copy(s.richtung).multiplyScalar(kopf).add(s.von);
     s.linie.position.copy(_a);
