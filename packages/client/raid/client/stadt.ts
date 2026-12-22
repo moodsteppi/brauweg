@@ -8,8 +8,9 @@ import { WAHRZEICHEN_GLSL, WAHRZEICHEN_GRUPPEN, wahrzeichenGruppe, wahrzeichenSt
 import { schilderLaden, schilderMesh } from './schilder.ts';
 import { fahnenLaden, fahnenMesh } from './fahnen.ts';
 import { INNEN_STREU, INNEN_HIMMEL } from './moebelbild.ts';
-/** 20.12.: Ebene nur für Schatten-Stellvertreter (Hauptkamera sieht sie nicht, die Schattenkamera schon) */
-export const SCHATTEN_EBENE = 1;
+import { SCHATTEN_EBENE, FERN_EBENE } from '../grafik/schatten.ts';
+import * as R from '../grafik/relief.ts';
+export { SCHATTEN_EBENE };
 const SCHATTEN_STELLVERTRETER = typeof location === 'undefined' || !location.search.includes('ohneschattenstellvertreter');
 
 export interface StadtOptionen { radius: number; fein: number; schatten: boolean }
@@ -62,7 +63,7 @@ export function fassadenMaterial(nacht: { value: number }, wz = 0) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0 });
   m.customProgramCacheKey = () => `fass-${wz}`;
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uNacht = nacht; sh.uniforms.tRausch = { value: rauschTabelle() }; lochUniforms(sh.uniforms);
+    sh.uniforms.uNacht = nacht; sh.uniforms.tRausch = { value: rauschTabelle() }; sh.uniforms.tRelief = { value: R.reliefTafel() }; lochUniforms(sh.uniforms);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec3 fass; attribute vec4 stil; attribute float art;\nvarying vec3 vFass; varying vec4 vStil; varying float vArt; varying vec3 vHausW;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFass = fass; vStil = stil; vArt = art;')
@@ -71,7 +72,7 @@ export function fassadenMaterial(nacht: { value: number }, wz = 0) {
       .replace('#include <clipping_planes_fragment>', lochGlsl('vHausW'))
       .replace('#include <common>', `#include <common>
 ${LOCH_KOPF}
-uniform float uNacht;
+uniform float uNacht; uniform sampler2D tRelief;
 varying vec3 vFass; varying vec4 vStil; varying float vArt; varying vec3 vHausW;
 uniform sampler2D tRausch;
 float h21(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
@@ -81,7 +82,7 @@ float rauschen(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
   return textureLod(tRausch, (i + f + 0.5) / 256.0, 0.0).r; }
 ${WAHRZEICHEN_GLSL}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-vec3 leuchten = vec3(0.0);
+vec3 leuchten = vec3(0.0); ${R.FASSADE_VORHER}
 {
   float u = vFass.x, v = vFass.y, L = mod(vFass.z, 5000.0), s = vStil.w; bool giebelW = mod(vFass.z, 10000.0) > 4999.0; // Giebelwand ohne waagerechte Traufe
   float traufH = floor(vFass.z / 10000.0); // 12.12.: Traufhöhe über Boden in m (0 = unbekannt, z. B. Wahrzeichen)
@@ -581,7 +582,10 @@ ${wz > 0 ? wahrzeichenStil(wz) : 'farbe = vec3(0.6, 0.5, 0.45);'}
   }
   diffuseColor.rgb = farbe;
   roughnessFactor = rau;
+${R.FASSADE_ENDE}
 }`)
+      .replace('#include <normal_fragment_maps>', R.FASSADE_NORMALE)
+      .replace('#include <lights_fragment_end>', R.glasSpiegelt('glasig'))
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += leuchten;');
   };
   return m;
@@ -822,19 +826,20 @@ export const BODEN_NASS = { value: 0 };
 function bodenMaterial(luft: THREE.Texture, karte: THREE.Texture) {
   const m = new THREE.MeshStandardMaterial({ map: luft, roughness: 0.95, metalness: 0 });
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uKarte = { value: karte }; sh.uniforms.uNass = BODEN_NASS;
+    sh.uniforms.uKarte = { value: karte }; sh.uniforms.uNass = BODEN_NASS; sh.uniforms.tRelief = { value: R.reliefTafel() };
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWelt;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWelt = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
+${R.RELIEF_KOPF}
 uniform sampler2D uKarte; uniform float uNass; varying vec3 vWelt;
 float h21(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 float rauschen(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
   return mix(mix(h21(i), h21(i+vec2(1,0)), f.x), mix(h21(i+vec2(0,1)), h21(i+vec2(1,1)), f.x), f.y); }
 float fbm(vec2 p){ return 0.5 * rauschen(p) + 0.3 * rauschen(p * 2.7) + 0.2 * rauschen(p * 7.1); }`)
       .replace('#include <map_fragment>', `#include <map_fragment>
-float bodenRau = 0.95, bodenAnteil = 0.0;
+float bodenRau = 0.95, bodenAnteil = 0.0; ${R.BODEN_VORHER}
 {
   vec2 w = vec2(vWelt.x, -vWelt.z);
   float dist = length(vWelt - cameraPosition);
@@ -877,21 +882,22 @@ float bodenRau = 0.95, bodenAnteil = 0.0;
   }
   vec3 luft = diffuseColor.rgb;
   vec3 d = luft; float anteil = 0.0; float rau = 0.95;
+  float nahN = 1.0 - smoothstep(6.0, 26.0, dist); // Fugenrelief der Platten
   if (klasse == 1.0 || klasse == 7.0) { // Asphalt
     d = vec3(0.16, 0.16, 0.17) * (0.8 + 0.4 * fbm(w * 3.0)) + 0.03 * h21(floor(w * 40.0));
     if (klasse == 7.0) d = mix(d, vec3(0.8), step(abs(fract(w.x / 2.6) - 0.5), 0.03) * step(fract(w.y / 5.0), 0.9));
-    anteil = 0.86; rau = 0.85;
+    anteil = 0.86; rau = 0.82; kornMass = 1.0;
     // nass (13.12., Nachtstimmung): dunkler, in Pfützen fast spiegelnd
     if (uNass > 0.0) {
       float pf = smoothstep(0.52, 0.68, fbm(w * 0.21 + 3.7));
       d *= 1.0 - uNass * (0.18 + 0.3 * pf);
-      rau = mix(rau, mix(0.42, 0.06, pf), uNass);
+      rau = mix(rau, mix(0.42, 0.06, pf), uNass); kornMass *= 1.0 - uNass * pf * 0.95; // Wasser liegt glatt über dem Korn
     }
   } else if (klasse == 2.0) { // Gehwegplatten 40 x 40
     vec2 p = w / 0.4; vec2 f = fract(p);
     float fuge = step(min(f.x, f.y), 0.05);
     d = vec3(0.56, 0.54, 0.5) * (0.85 + 0.25 * h21(floor(p))) * (1.0 - 0.45 * fuge);
-    anteil = 0.86;
+    anteil = 0.86; rau = 0.8; kornMass = 0.5; neig = steinNeigung(fract(p - 0.025) - 0.5, 0.05, floor(p), 0.035) * nahN;
   } else if (klasse == 14.0) { // Reihenpflaster der Fußgängerzonen
     // 11.12. abends, Foto weender.jpg (Ausschnitt runde11/weender_foto_pfl2.jpg): gerade Reihen ~11 cm, Steine 9-16 cm lang mit
     // versetzten Stoßfugen, gesprenkelter Granit; Fugenbild wie beim Bogenpflaster ab ~5 m ausgeblendet
@@ -909,7 +915,8 @@ float bodenRau = 0.95, bodenAnteil = 0.0;
     float korn = h21(floor(w * 65.0)), korn2 = h21(floor(w * 140.0) + 3.1);
     sf *= 0.8 + 0.24 * korn + 0.16 * step(0.88, korn2) - 0.12 * step(korn2, 0.14);
     d = mix(vec3(0.22, 0.22, 0.22), sf * (0.88 + 0.2 * sh), stein);
-    anteil = 0.88; rau = 0.8;
+    anteil = 0.88; rau = 0.66; kornMass = 0.7;
+    vec2 ng = steinNeigung(f, 0.2, floor(p), 0.2) * nahS; neig = ng.x * vec2(rt.y, -rt.x) + ng.y * rt;
   } else if (klasse == 3.0) { // Altstadtpflaster
     if (w.x > -152.0 && w.x < -119.0 && w.y > 460.0 && w.y < 524.0) {
       // 12.12. Nacht, Foto rathaus_gaenseliesel.jpg (runde12/markt_boden_foto.jpg): der Markt hat kein Bogenpflaster, sondern gerades
@@ -929,7 +936,7 @@ float bodenRau = 0.95, bodenAnteil = 0.0;
       // Abnahmekamera ein fast schwarzer Streifen – Ton angehoben
       if (band > 0.5) sf = vec3(0.34, 0.35, 0.375) * (0.85 + 0.2 * korn);
       d = mix(vec3(0.22, 0.22, 0.22), sf * (0.88 + 0.2 * sh), stein);
-      anteil = 0.88; rau = 0.8;
+      anteil = 0.88; rau = 0.66; kornMass = 0.7; neig = steinNeigung(f, 0.2, floor(p), 0.2) * nahS;
     } else {
     // 11.12. abends: Segmentbogenpflaster aus ~9-cm-Granitwürfeln (Foto weender.jpg: Bögen ~1,8 m breit), vorher 20×15-cm-Rechtecke
     // im Läuferverband. Fugenbild ab ~5 m ausgeblendet (bis 11 m) (sonst Moiré), dort bleibt nur der mittlere Ton mit Stein-Helligkeit
@@ -947,7 +954,7 @@ float bodenRau = 0.95, bodenAnteil = 0.0;
     float korn = h21(floor(w * 65.0)), korn2 = h21(floor(w * 140.0) + 3.1);
     sf *= 0.82 + 0.22 * korn + 0.12 * step(0.86, korn2) - 0.1 * step(korn2, 0.12);
     d = mix(vec3(0.24, 0.24, 0.24), sf * (0.86 + 0.24 * sh), stein);
-    anteil = 0.88; rau = 0.8;
+    anteil = 0.88; rau = 0.66; kornMass = 0.7; neig = steinNeigung(f, 0.22, floor(p), 0.22) * nahS;
     }
   } else if (klasse == 13.0) { // Bahnhofsplatz: große Betonplatten 0,8 m, warm hell (Foto bahnhof_front 195/173/153)
     vec2 p = w / 0.8; vec2 f = fract(p);
@@ -955,7 +962,7 @@ float bodenRau = 0.95, bodenAnteil = 0.0;
     float st = h21(floor(p));
     d = vec3(0.6, 0.49, 0.42) * (0.9 + 0.14 * st + 0.05 * rauschen(w * 0.4)) * (1.0 - 0.3 * fuge);
     d *= 1.0 - 0.06 * smoothstep(0.6, 0.9, h21(floor(w * 9.0))); // Abrieb, Flecken
-    anteil = 0.92; rau = 0.85;
+    anteil = 0.92; rau = 0.75; kornMass = 0.45; neig = steinNeigung(f - 0.5, 0.02, floor(p), 0.025) * nahN;
   } else if (klasse == 12.0) { // Klinker im Fischgrät (Johanniskirchhof, Foto: rötlich-violett 154/139/147)
     vec2 q = w / 0.1; float diag = floor((q.x + q.y) / 2.0), lauf = mod(diag, 2.0);
     vec2 p = lauf < 0.5 ? vec2(floor(q.x / 2.0), floor(q.y)) : vec2(floor(q.x), floor(q.y / 2.0));
@@ -964,7 +971,7 @@ float bodenRau = 0.95, bodenAnteil = 0.0;
     float st = h21(p + lauf * 7.1);
     vec3 sf = st < 0.55 ? vec3(0.64, 0.45, 0.46) : st < 0.85 ? vec3(0.58, 0.48, 0.53) : vec3(0.7, 0.52, 0.47); // Nordseite liegt im Kirchenschatten, deshalb heller als gemessen
     d = mix(sf * (0.85 + 0.25 * h21(p + 3.3)), vec3(0.46, 0.42, 0.41), fuge);
-    anteil = 0.9; rau = 0.82;
+    anteil = 0.9; rau = 0.72; kornMass = 0.6; neig = steinNeigung(f - 0.5, 0.12, p, 0.1) * (1.0 - smoothstep(4.0, 14.0, dist));
   } else if (klasse == 4.0 || klasse == 10.0) { // Gras
     // 12.12. spät (Robin: „Parkanlagen sehen noch sehr low aus“, runde23/park_v0): vorher eine glatte grüne Fläche halb im Luftbild.
     // Jetzt Rasen in Schichten: große Flecken (dicht/dünn, trocken-gelblich, satt-dunkel), Büschel, einzelne Halme als feine
@@ -1004,7 +1011,7 @@ float bodenRau = 0.95, bodenAnteil = 0.0;
   } else { // Höfe, Plätze, Einfahrten: Betonplatten
     vec2 p = w / vec2(1.0, 0.5); p.x += 0.5 * step(1.0, mod(floor(p.y), 2.0)); vec2 f = fract(p);
     float fuge = step(min(f.x, f.y), 0.03);
-    d = vec3(0.47, 0.45, 0.42) * (0.88 + 0.2 * h21(floor(p))) * (1.0 - 0.35 * fuge); anteil = 0.55;
+    d = vec3(0.47, 0.45, 0.42) * (0.88 + 0.2 * h21(floor(p))) * (1.0 - 0.35 * fuge); anteil = 0.55; kornMass = 0.8; neig = steinNeigung(fract(p - 0.015) - 0.5, 0.03, floor(p), 0.03) * nahN;
     // grün im Luftbild: Wiese, Hof mit Rasen (nicht unter Straßenbäumen, Klasse 11). 11.12. abends: weich statt hart
     // umgeschaltet – vorher scharfkantige, flache Grünflecken auf Plätzen (Theaterplatz, runde11/theater_gruen_zoom.jpg)
     if (klasse != 11.0) {
@@ -1019,7 +1026,7 @@ float bodenRau = 0.95, bodenAnteil = 0.0;
         float grF = clamp(gr * 1.7 - 0.55 + fuge * 0.9, 0.0, 1.0);
         float halm = h21(floor(w * 38.0));
         vec3 gras = mix(vec3(0.15, 0.24, 0.08), vec3(0.31, 0.37, 0.13), rauschen(w * 1.3)) * (0.78 + 0.4 * halm);
-        d = mix(d, gras, grF); anteil = mix(0.55, 0.62, grF);
+        d = mix(d, gras, grF); anteil = mix(0.55, 0.62, grF); neig *= 1.0 - grF;
       }
     }
     // 11.12. abends: auf OSM-Plattenflächen (Theaterplatz) schlug das Grün der Baumkronen im Luftbild als Moosflecken durch
@@ -1037,7 +1044,9 @@ float bodenRau = 0.95, bodenAnteil = 0.0;
   diffuseColor.rgb = mix(luft, d, anteil);
   bodenRau = rau; bodenAnteil = anteil;
 }`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, bodenRau, bodenAnteil);');
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, bodenRau, bodenAnteil);')
+      .replace('#include <normal_fragment_maps>', R.BODEN_NORMALE)
+      .replace('#include <lights_fragment_end>', R.glasSpiegelt('(1.0 - smoothstep(0.08, 0.3, bodenRau)) * bodenAnteil'));
   };
   return m;
 }
@@ -1056,6 +1065,7 @@ function dachMaterial(luft: THREE.Texture | null) {
 varying vec3 vDachW; varying vec3 vDachN;
 float dh(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }`)
       .replace('#include <map_fragment>', `#include <map_fragment>
+${R.DACH_VORHER}
 {
   vec3 n = normalize(vDachN); if (n.y < 0.0) n = -n;
   float steil = 1.0 - smoothstep(0.91, 0.965, n.y); // Ziegel bis ~24° Neigung, Kies/Bitumen erst unter ~15°
@@ -1093,6 +1103,7 @@ float dh(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33)
   if (dh(di + 17.3) < 0.14 && df.x > 0.36 && df.x < 0.64 && df.y > 0.3 && df.y < 0.6) {
     bool glas = df.x > 0.38 && df.x < 0.62 && df.y > 0.32 && df.y < 0.58;
     dachF = glas ? mix(vec3(0.1, 0.12, 0.15), vec3(0.42, 0.48, 0.56), smoothstep(0.32, 0.58, df.y)) : vec3(0.2, 0.2, 0.21);
+    dachGlas = glas ? 1.0 : 0.0;
   }
   // 12.12. (runde16/dach_sky.png: Flachdächer als verschmierter Luftbildfleck): flach = Kies oder Bitumenbahnen in der
   // Luftbild-Helligkeit, Bahnenfugen alle 1 m, vereinzelt Lichtkuppeln (hell, rund) im 4-m-Raster
@@ -1107,10 +1118,15 @@ float dh(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33)
     if (dh(ki + 9.7) < 0.07 && length(kf) < 0.14) flachF = mix(vec3(0.78, 0.8, 0.82), vec3(0.95), smoothstep(0.14, 0.0, length(kf)));
     flachF = mix(flachF, c, smoothstep(60.0, 160.0, length(vDachW - cameraPosition)) * 0.7);
   }
+  dachGlas *= steil;
   diffuseColor.rgb = mix(flachF, dachF, steil);
-}`);
+${R.DACH_ENDE}
+}`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.07, dachGlas);')
+      .replace('#include <normal_fragment_maps>', R.DACH_NORMALE)
+      .replace('#include <lights_fragment_end>', R.glasSpiegelt('dachGlas'));
   };
-  m.customProgramCacheKey = () => 'dach5';
+  m.customProgramCacheKey = () => 'dach6';
   return m;
 }
 
@@ -1396,7 +1412,7 @@ export class Stadt {
           const sg = new THREE.BufferGeometry();
           sg.setAttribute('position', wg.getAttribute('position')); sg.setIndex(wg.index); sg.boundingSphere = wg.boundingSphere;
           const sm = new THREE.Mesh(sg, this.wandMats[0]);
-          sm.castShadow = true; sm.layers.set(SCHATTEN_EBENE); sm.name = 'schattenwand';
+          sm.castShadow = true; sm.layers.set(SCHATTEN_EBENE); sm.layers.enable(FERN_EBENE); sm.name = 'schattenwand';
           k.gruppe.add(sm);
         }
         // Innenräume (Erdgeschosse der begehbaren Häuser)
@@ -1425,7 +1441,7 @@ export class Stadt {
         dg.setIndex(new THREE.BufferAttribute(f.didx, 1));
         dg.computeBoundingSphere();
         k.daecher = new THREE.Mesh(dg, dachMaterial(luft));
-        k.daecher.castShadow = k.daecher.receiveShadow = this.opt.schatten;
+        k.daecher.castShadow = k.daecher.receiveShadow = this.opt.schatten; k.daecher.layers.enable(FERN_EBENE);
         k.gruppe.add(k.daecher);
         // echte Ladenschilder nur in der Nähe (große Stufe)
         if (stufe === 'gross') {
