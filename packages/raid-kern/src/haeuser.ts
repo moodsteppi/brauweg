@@ -64,6 +64,23 @@ const LAGER_GONDEL = T('gondel', 2.4, 0.8, 1.9, [0.6, 1.2]);
 /** niedriges Lagerregal unter Fenstern (13.12. 07:55) */
 const LAGER_NIEDRIG = T('regal', 2.0, 0.45, 0.9, [0.45, 0.85]);
 const LAGER_GONDEL_KURZ = T('gondel', 1.2, 0.8, 1.9, [0.6, 1.2]);
+/** Räume statt Hallen (22.12., Robin: „muss zusammenpassen und detailreicher sein“). Hinterer Raum: Läden und Kneipe = Lager,
+ *  Lokale und Bäckerei = Küche; Büros bekommen Zimmer */
+const MIT_LAGER = new Set<number>([KAT.LADEN, KAT.KLEIDUNG, KAT.ELEKTRONIK, KAT.SUPERMARKT, KAT.FRISEUR, KAT.KNEIPE]), MIT_KUECHE = new Set<number>([KAT.GASTRO, KAT.BAECKER]);
+const KUECHE_WAND = [T('kueche', 2.4, 0.6, 0.9, [0.92]), T('kueche', 2.4, 0.6, 0.9, [0.92]), T('kuehl', 2.0, 0.8, 2.0, [1.0, 1.5]), T('regal', 1.4, 0.4, 1.8, [1.2])];
+const KUECHE_TISCH = T('kueche', 1.8, 0.8, 0.9, [0.92]), LAGER_WAND = T('regal', 2.0, 0.45, 2.0, [1.0, 1.5]);
+/** langer Tisch für sechs: jeder zweite Gastraum */
+const LANGER_TISCH = T('tisch', 1.7, 0.8, 0.75, [0.76]);
+function raumZahl(kat: number, lang: number, tief: number): number {
+  switch (kat) {
+    case KAT.WIRTSHAUS: return Math.max(1, Math.round(lang / 9));
+    case KAT.ARZT: return tief >= 3.5 ? Math.max(1, Math.min(5, Math.round(lang / 5.5))) : 1;
+    case KAT.BUERO: return tief >= 3.5 ? Math.max(1, Math.min(6, Math.round(lang / 6.5))) : 1;
+    case KAT.GASTRO: case KAT.KNEIPE: case KAT.BAECKER: return lang >= 11 && tief >= 4 ? Math.min(5, 1 + Math.round(lang / 11)) : 1;
+    case KAT.WOHNUNG: return lang >= 10.5 && tief >= 3.5 ? 3 : lang >= 7 && tief >= 3.5 ? 2 : 1;
+    default: return MIT_LAGER.has(kat) && lang >= 14 && tief >= 5 ? 2 : 1;
+  }
+}
 /** Zeitschriftentisch im Wartezimmer der Praxis (13.12.) */
 const WARTE_TISCH = T('tisch', 0.9, 0.55, 0.45, [0.46]);
 
@@ -270,7 +287,8 @@ export class Haeuser {
     // (seit 11.12. abends auch das Wirtshaus: die Junkernschänke war ein 30-m-Saal, echt mehrere Stuben – Wände alle ~9 m)
     // (13.12.: auch Arztpraxen – Empfang mit Theke, dahinter Behandlungsräume alle ~5,5 m statt eines großen Saals)
     // (13.12.: auch große sonstige Läden – hinten ein Lager mit Kartonregalen, damit der Verkaufsraum nicht ein endloser Saal ist)
-    if (kat === KAT.WOHNUNG || kat === KAT.WIRTSHAUS || kat === KAT.ARZT || kat === KAT.LADEN) {
+    let raeumeDa = 1; // Zahl der Räume, die wirklich abgeteilt sind
+    if (kat === KAT.WOHNUNG || kat === KAT.WIRTSHAUS || kat === KAT.ARZT || kat === KAT.BUERO || MIT_LAGER.has(kat) || MIT_KUECHE.has(kat)) {
       let bl0 = 0, ax0 = 1, ay0 = 0;
       for (let i = 0; i < n; i++) {
         const j = (i + 1) % n, ex = ring[j * 2] - ring[i * 2], ey = ring[j * 2 + 1] - ring[i * 2 + 1], l = Math.hypot(ex, ey);
@@ -282,14 +300,14 @@ export class Haeuser {
         a0 = Math.min(a0, a); a1 = Math.max(a1, a); b0 = Math.min(b0, b); b1 = Math.max(b1, b);
       }
       const lang = a1 - a0, tief = b1 - b0;
-      const raeume = kat === KAT.WIRTSHAUS ? Math.max(1, Math.round(lang / 9)) : kat === KAT.ARZT ? (tief >= 3.5 ? Math.max(1, Math.min(5, Math.round(lang / 5.5))) : 1) : kat === KAT.LADEN ? (lang >= 14 && tief >= 5 ? 2 : 1) : lang >= 10.5 && tief >= 3.5 ? 3 : lang >= 7 && tief >= 3.5 ? 2 : 1;
+      const raeume = raumZahl(kat, lang, tief), eckLager = MIT_LAGER.has(kat) && kat !== KAT.KNEIPE;
       if (raeume > 1) {
         // Tür liegt in Raum 0 (Wohnen); Schnitte gleichmäßig, leicht verschoben
         const ta = tuer.x * ax0 + tuer.y * ay0, vonTuer = ta - a0 < (a1 - a0) / 2 ? 1 : -1;
         const schnitte: number[] = [];
         for (let r = 1; r < raeume; r++) {
           let c = a0 + (lang * r) / raeume + (zufall() - 0.5) * 0.8;
-          if (kat === KAT.LADEN) c = vonTuer > 0 ? a1 - lang * 0.3 : a0 + lang * 0.3; // Lager = hinteres Drittel, von der Tür aus gesehen
+          if (eckLager) c = vonTuer > 0 ? a1 - lang * 0.3 : a0 + lang * 0.3; // Lager = hinteres Drittel, von der Tür aus gesehen
           // Haustür freihalten: Trennwand mindestens 2 m daneben, sonst wegschieben oder weglassen
           if (Math.abs(c - ta) < 2) c = ta + (c >= ta ? 2 : -2);
           // Theke (Wirtshaus) nicht zerschneiden: Wand hinter das Thekenende schieben
@@ -297,7 +315,7 @@ export class Haeuser {
           if (c > a0 + 2.5 && c < a1 - 2.5) schnitte.push(c);
         }
         const P = (a: number, b: number): [number, number] => [a * ax0 - b * ay0, a * ay0 + b * ax0];
-        if (kat === KAT.LADEN && schnitte.length) { const c = schnitte[0], [mx, my] = P((c + (vonTuer > 0 ? a1 : a0)) / 2, (b0 + b1) / 2); lagerMitte = { x: mx, y: my, ux: -ay0, uy: ax0 }; }
+        if (eckLager && schnitte.length) { const c = schnitte[0], [mx, my] = P((c + (vonTuer > 0 ? a1 : a0)) / 2, (b0 + b1) / 2); lagerMitte = { x: mx, y: my, ux: -ay0, uy: ax0 }; }
         for (const a of schnitte) {
           // innere Stücke der Schnittlinie sammeln (0,2 m Raster), Türlücke 1,0 m herausnehmen
           const innen: number[] = [];
@@ -317,14 +335,15 @@ export class Haeuser {
           for (const [s0, s1] of zuege.flatMap(([p, q]) => { const a0 = ende(p, -1), a1 = ende(q, 1); return tm > a0 && tm < a1 ? [[a0, tm - 0.55], [tm + 0.55, a1]] : [[a0, a1]]; })) {
             if (s1 - s0 < 0.3 || !frei(s0) || !frei(s1)) continue; // Schnitt läuft fast längs an der Fassade: Ende weiter zurück, notfalls keine Wand
             const [x, y] = P(a, (s0 + s1) / 2);
-            kaesten.push({ x, y, ux: -ay0, uy: ax0, w: s1 - s0, t: 0.12, z0: 0, h: kat === KAT.WIRTSHAUS ? this.hoehe[h] - 0.01 : 2.6, art: 'wand', fest: true, v: 0 }); // Wirtshaus: bis zur Decke
+            kaesten.push({ x, y, ux: -ay0, uy: ax0, w: s1 - s0, t: 0.12, z0: 0, h: kat === KAT.WOHNUNG || kat === KAT.ARZT || kat === KAT.LADEN ? 2.6 : this.hoehe[h] - 0.01, art: 'wand', fest: true, v: 0 }); // hohe Räume: bis zur Decke
           }
         }
         // gleiche Tapete für alle Trennwände der Wohnung
         const tv = h % 6;
         for (const k of kaesten) if (k.art === 'wand') k.v = tv;
         schnitte.sort((p, q) => (p - q) * vonTuer);
-        if (kat === KAT.WOHNUNG || kat === KAT.LADEN || kat === KAT.ARZT) raumVon = (x: number, y: number) => {
+        raeumeDa = schnitte.length + 1;
+        if (kat !== KAT.WIRTSHAUS && schnitte.length) raumVon = (x: number, y: number) => {
           const a = x * ax0 + y * ay0;
           let r = 0;
           for (const c of schnitte) if ((a - c) * vonTuer > 0) r++;
@@ -366,6 +385,10 @@ export class Haeuser {
           const art = r === 0 ? (zufall() < 0.85 ? 'stuhl' : 'schrank') : (['liege', 'schrank', 'liege', 'stuhl'] as const)[Math.floor(zufall() * 4)];
           teil = satz.wand.find((t2) => t2.art === art) ?? teil; warte = r === 0 && teil.art === 'stuhl';
         }
+        if (raumVon && raeumeDa > 1 && raumVon(ax + ux * (s + 0.5), ay + uy * (s + 0.5)) === raeumeDa - 1) {
+          if (MIT_KUECHE.has(kat)) teil = KUECHE_WAND[Math.floor(zufall() * KUECHE_WAND.length)];
+          else if (MIT_LAGER.has(kat) && kat !== KAT.LADEN) teil = LAGER_WAND;
+        }
         if (raumVon && kat === KAT.WOHNUNG) {
           // Wohnung mit Räumen: nur Möbel, die in diesen Raum gehören
           const r = Math.min(2, raumVon(ax + ux * (s + 0.5), ay + uy * (s + 0.5)));
@@ -385,7 +408,7 @@ export class Haeuser {
         if (passt(k, 0.02, 0.15)) {
           hinzu(teil, x, y, ux, uy);
           // Elektronik (13.12.): Wand ohne Fenster = draußen an drei Punkten ein anderes Haus (wie die Brandwand beim Backen)
-          if (kat === KAT.LADEN && raumVon && teil.art === 'regal' && raumVon(x, y) >= 1) kaesten[kaesten.length - 1].lager = true; // auch enge Lager ohne Gondel
+          if (MIT_LAGER.has(kat) && raumVon && teil.art === 'regal' && raumVon(x, y) === raeumeDa - 1) kaesten[kaesten.length - 1].lager = true; // auch enge Lager ohne Gondel
           if (kat === KAT.ELEKTRONIK) kaesten[kaesten.length - 1].blind = [0.1, 0.5, 0.9].every((f) => { const q = this.bei(ax + ux * (s + teil.w * f) - ix * 0.1, ay + uy * (s + teil.w * f) - iy * 0.1); return q >= 0 && q !== h; });
           s += warte ? teil.w + 0.06 : teil.w + 0.1 + zufall() * 0.4; } else s += 0.4;
       }
@@ -404,11 +427,12 @@ export class Haeuser {
     const g = satz.gitter;
     for (let a = x0 + g * 0.75; a < x1 - g * 0.5; a += g) for (let b = y0 + g * 0.75; b < y1 - g * 0.5; b += g) {
       if (zufall() > satz.dichte) continue;
-      const lager = kat === KAT.LADEN && raumVon !== null && raumVon(a * gux - b * guy, a * guy + b * gux) >= 1;
+      const raum = raumVon ? raumVon(a * gux - b * guy, a * guy + b * gux) : 0, hinten = raeumeDa > 1 && raum === raeumeDa - 1;
+      const lager = MIT_LAGER.has(kat) && hinten, kueche = MIT_KUECHE.has(kat) && hinten;
       // Wartezimmer ohne Schreibtisch – dafür ein niedriger Zeitschriftentisch (der erste Gitterplatz, der passt)
       const warteTisch = kat === KAT.ARZT && raumVon !== null && raumVon(a * gux - b * guy, a * guy + b * gux) === 0;
       if (warteTisch && kaesten.some((k) => k.art === 'tisch')) continue;
-      const teil = lager ? LAGER_GONDEL : warteTisch ? WARTE_TISCH : satz.mitte[0];
+      const teil = lager ? LAGER_GONDEL : kueche ? KUECHE_TISCH : warteTisch ? WARTE_TISCH : raum % 2 && (kat === KAT.GASTRO || kat === KAT.KNEIPE) ? LANGER_TISCH : satz.mitte[0];
       // Verkaufstische sonstiger Läden/Mode (13.12.): nicht im strengen Raster – bis ±0,35 m versetzt und bis ±10° verdreht (geplündert, verschoben)
       const schief = !lager && (kat === KAT.LADEN || kat === KAT.KLEIDUNG) && teil.art === 'tisch';
       const ja = schief ? (zufall() - 0.5) * 0.7 : 0, jb = schief ? (zufall() - 0.5) * 0.7 : 0, dw = schief ? (zufall() - 0.5) * 0.35 : 0;
@@ -421,9 +445,9 @@ export class Haeuser {
       // Stühle/Hocker um Tische
       const beiwerk = satz.mitte[1] ?? (teil.art === 'tisch' || teil.art === 'schreibtisch' ? T('stuhl', 0.45, 0.45, 0.9, [], false) : null);
       if (beiwerk && !warteTisch && (teil.art === 'tisch' || teil.art === 'schreibtisch')) {
-        for (const [sa, sb] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+        for (const [sa, sb] of teil === LANGER_TISCH ? [[-0.4, 1], [0.4, 1], [-0.4, -1], [0.4, -1], [1, 0], [-1, 0]] : [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
           if ((teil.art === 'schreibtisch' || kat === KAT.SCHULE) && sb !== 1) continue; // Schulbänke: alle schauen in eine Richtung
-          const da = sa * (teil.w / 2 + 0.35), db = sb * (teil.t / 2 + 0.35);
+          const da = sb ? sa * teil.w * 0.6 : sa * (teil.w / 2 + 0.35), db = sb * (teil.t / 2 + 0.35);
           const sx = x + kux * da - kuy * db, sy = y + kuy * da + kux * db;
           if (!drinnen(sx, sy, ring) || zufall() < 0.2) continue;
           kaesten.push({ x: sx, y: sy, ux: kux, uy: kuy, w: beiwerk.w, t: beiwerk.t, z0: 0, h: beiwerk.h, art: beiwerk.art, fest: false, v: Math.floor(zufall() * 8) });

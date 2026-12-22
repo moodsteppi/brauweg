@@ -777,9 +777,9 @@ vec3 leuchten = vec3(0.0);
       }
     }
   } else if (flaeche < 2.5) { // Decke
-    farbe = vec3(0.62, 0.61, 0.58) * (0.95 + 0.05 * rauschen(w)) * (1.0 - 0.35 * smoothstep(0.6, 0.85, rauschen(w * 0.6 + s * 5.0)));
-    if (kat == 16.0) {
-      // Wirtshaus: Balkendecke – dunkle Deckenbalken alle 0,9 m, dazwischen gekalkter Putz; Lampen als warme Kugeln zwischen den Balken
+    farbe = vec3(0.8, 0.79, 0.75) * (0.95 + 0.05 * rauschen(w)) * (1.0 - 0.16 * smoothstep(0.62, 0.9, rauschen(w * 0.45 + s * 5.0)));
+    if (kat == 16.0 || ((kat == 4.0 || kat == 5.0) && s < 0.6)) {
+      // Wirtshaus und ein Teil der Lokale: Balkendecke – dunkle Deckenbalken alle 0,9 m, dazwischen gekalkter Putz; Lampen als warme Kugeln zwischen den Balken
       float bf = fract(w.x / 0.9);
       farbe = vec3(0.8, 0.76, 0.68) * (0.9 + 0.1 * rauschen(w * 2.0));
       if (bf < 0.24) farbe = vec3(0.24, 0.15, 0.08) * (0.8 + 0.3 * rauschen(vec2(w.x * 3.0, w.y * 12.0))) * (bf < 0.03 || bf > 0.21 ? 0.7 : 1.0);
@@ -787,6 +787,11 @@ vec3 leuchten = vec3(0.0);
       if (length(pl) < 0.16) { farbe = vec3(1.0, 0.86, 0.62); leuchten = vec3(1.0, 0.72, 0.4) * (0.3 + 1.1 * uNacht) * (h21(floor(w / vec2(1.8, 2.6)) + s) > 0.25 ? 1.0 : 0.05); }
       rau = 0.8;
     } else {
+    if (laden) { // abgehängte Rasterdecke: Platten 60 cm, dünne Schienen, einzelne Platten verfärbt
+      vec2 r = abs(fract(w / 0.6) - 0.5);
+      farbe *= 0.93 + 0.1 * h21(floor(w / 0.6) + s);
+      if (max(r.x, r.y) > 0.478) farbe = vec3(0.74, 0.73, 0.7);
+    }
     vec2 p = w / (laden ? 2.4 : 3.2); vec2 f = fract(p) - 0.5;
     float lampe = laden ? step(abs(f.x), 0.22) * step(abs(f.y), 0.06) : step(length(f), 0.07);
     if (lampe > 0.5) { farbe = vec3(1.0); leuchten = vec3(1.0, 0.95, 0.85) * (0.35 + 1.4 * uNacht) * (h21(floor(p) + s) > 0.2 ? 1.0 : 0.05); }
@@ -797,7 +802,8 @@ vec3 leuchten = vec3(0.0);
   diffuseColor.rgb = farbe;
   roughnessFactor = rau;
   // Licht, das von Fenstern und Lampen im Raum herumstreut (statt echter Lichter)
-  leuchten += farbe * vec3(${INNEN_STREU}) * (1.0 - 0.75 * uNacht);
+  // Decke: bekommt kein Sonnenlicht ab, nur das vom Boden zurückgeworfene (22.12. heller, war dunkelgrau)
+  leuchten += farbe * vec3(${INNEN_STREU}) * (flaeche > 1.5 && flaeche < 2.5 ? 1.9 : 1.0) * (1.0 - 0.75 * uNacht);
 }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 totalEmissiveRadiance += leuchten;`)
