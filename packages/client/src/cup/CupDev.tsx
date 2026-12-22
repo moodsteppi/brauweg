@@ -9,16 +9,17 @@ import '../screens/hub-neu.css';
 import './cup-dev.css';
 
 /**
- * Dev-Bereich des Cups: `/dev/cup` (21.12.2026), nur gegen staging.
+ * Dev-Bereich des Cups: `/dev/cup`, nur gegen staging (21.12.2026, Übersicht
+ * und Countdown 22.12.2026).
  *
- * Damit man das Turnier vor dem 24.12. durchspielen kann: den echten
- * Cup-Bildschirm an jedem Tag ansehen, sich Testrunden buchen (mit dem
- * „+x Cup-Pokale"-Hinweis) und die Hausspieler sofort spielen lassen.
+ * Oben die Steuerung in Karten, darunter der echte Cup-Bildschirm. Bewusst
+ * NICHT mehr als klebende Leiste: Am Handy nahm sie die halbe Höhe ein und
+ * lag über dem Cup, und der „+x Cup-Pokale"-Hinweis lag über ihr.
  *
  * Das Kennwort prüft der SERVER (`x-dev-passwort`, http/cup-routen.ts); hier
- * wird es nur gemerkt, damit man es je Sitzung einmal eingibt. Auf der
- * Produktion gibt es die Routen nicht, die Seite zeigt dann den Fehler.
- * Angemeldet sein muss man auf derselben Seite — der Bereich nutzt das Konto.
+ * wird es nur gemerkt, damit man es je Sitzung einmal eingibt. Der gewählte
+ * Tag ist zugleich der Probe-Tag des Kontos (cup-probe.ts): Wer hier den
+ * 24.12. sieht, spielt in der App auch am 24.12.
  */
 
 const SCHLUESSEL = 'brauweg.cupdev';
@@ -30,6 +31,8 @@ const TAGE: readonly { tag: string; text: string }[] = [
   { tag: '2027-01-02', text: 'Endstand' },
 ];
 
+type TaktStand = Awaited<ReturnType<typeof api.cupDevTaktStand>>;
+
 function gemerkt(): string {
   try {
     return sessionStorage.getItem(SCHLUESSEL) ?? '';
@@ -38,16 +41,33 @@ function gemerkt(): string {
   }
 }
 
+const runden = (n: number): string => (n === 1 ? '1 Runde' : `${n} Runden`);
+
+const datum = (tag: string): string => `${tag.slice(8, 10)}.${tag.slice(5, 7)}.`;
+
+function mmss(ms: number): string {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
 export function CupDev(): React.JSX.Element {
   const [me, setMe] = useState<Me | null | 'fehlt'>(null);
   const [kennwort, setKennwort] = useState(gemerkt);
   const [eingabe, setEingabe] = useState('');
   const [offen, setOffen] = useState(false);
   const [falsch, setFalsch] = useState(false);
+  const [torMeldung, setTorMeldung] = useState<string | null>(null);
   const [tag, setTag] = useState('2026-12-24');
   const [stand, setStand] = useState<CupStand | null>(null);
   const [fassung, setFassung] = useState(0);
-  const [meldung, setMeldung] = useState<string | null>(null);
+  const [probe, setProbe] = useState<string | null>(null);
+  const [probeAn, setProbeAn] = useState(true);
+  const [takt, setTakt] = useState<TaktStand | null>(null);
+  /** Abstand Server- zu Geräteuhr, damit der Countdown nicht an einer falsch gehenden Handyuhr hängt. */
+  const [versatz, setVersatz] = useState(0);
+  const [jetzt, setJetzt] = useState(() => Date.now());
+  const [fakeMeldung, setFakeMeldung] = useState<string | null>(null);
+  const [rundeMeldung, setRundeMeldung] = useState<string | null>(null);
   const [spiel, setSpiel] = useState('doppelkopf');
   const [platz, setPlatz] = useState(1);
   const [gegner, setGegner] = useState<'bots' | 'menschen'>('menschen');
@@ -59,7 +79,6 @@ export function CupDev(): React.JSX.Element {
       .catch(() => setMe('fehlt'));
   }, []);
 
-  // Ein gemerktes Kennwort einmal gegen den Server prüfen.
   const pruefen = useCallback(async (wort: string) => {
     try {
       await api.cupDev(wort, '2026-12-24');
@@ -73,7 +92,7 @@ export function CupDev(): React.JSX.Element {
       setFalsch(false);
     } catch (e) {
       setFalsch(e instanceof ApiError ? e.code === 'devPasswort' : true);
-      setMeldung(e instanceof ApiError && e.code !== 'devPasswort' ? `Server: ${e.code}` : null);
+      setTorMeldung(e instanceof ApiError && e.code !== 'devPasswort' ? `Server: ${e.code}` : null);
     }
   }, []);
 
@@ -81,11 +100,7 @@ export function CupDev(): React.JSX.Element {
     if (me && me !== 'fehlt' && kennwort && !offen) void pruefen(kennwort);
   }, [me, kennwort, offen, pruefen]);
 
-  const [probe, setProbe] = useState<string | null>(null);
-  const [probeAn, setProbeAn] = useState(true);
-
-  // Der gewählte Tag IST der Probe-Tag: Wer hier den 24.12. sieht, spielt in
-  // der App auch am 24.12. (Server: cup-probe.ts). „Probe beenden" schaltet ab.
+  // Der gewählte Tag IST der Probe-Tag (Server: cup-probe.ts).
   useEffect(() => {
     if (!offen) return;
     void api
@@ -94,25 +109,74 @@ export function CupDev(): React.JSX.Element {
       .catch(() => setProbe(null));
   }, [offen, kennwort, tag, probeAn]);
 
+  const taktLaden = useCallback(async () => {
+    try {
+      const t = await api.cupDevTaktStand(kennwort);
+      setVersatz(Date.parse(t.jetzt) - Date.now());
+      setTakt(t);
+    } catch {
+      setTakt(null);
+    }
+  }, [kennwort]);
+
+  // Takt alle 15 s nachfragen, die Uhr jede Sekunde weiterdrehen.
+  useEffect(() => {
+    if (!offen) return;
+    void taktLaden();
+    const frage = setInterval(() => void taktLaden(), 15_000);
+    const uhr = setInterval(() => setJetzt(Date.now()), 1000);
+    return () => {
+      clearInterval(frage);
+      clearInterval(uhr);
+    };
+  }, [offen, taktLaden]);
+
+  // Ist der Countdown abgelaufen, kurz warten (der Takt bucht), dann Takt und
+  // Rangliste neu holen — so sieht man die Fake-Aktivität in der Rangliste ankommen.
+  const naechsterMs = takt?.naechster ? Date.parse(takt.naechster) : null;
+  useEffect(() => {
+    if (naechsterMs === null) return;
+    const bis = naechsterMs - (Date.now() + versatz) + 4000;
+    const wecker = setTimeout(
+      () => {
+        void taktLaden();
+        setFassung((n) => n + 1);
+      },
+      Math.max(1000, bis),
+    );
+    return () => clearTimeout(wecker);
+  }, [naechsterMs, versatz, taktLaden]);
+
+  // `fassung` in den Abhängigkeiten: Eine neue Fassung lädt den Cup neu,
+  // OHNE ihn neu aufzubauen (er behält Bild und Scrollstand, kein „Lädt …").
   const laden = useCallback(async () => {
     const neu = await api.cupDev(kennwort, tag);
     setStand(neu);
     return neu;
-  }, [kennwort, tag]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kennwort, tag, fassung]);
 
   const spieleDesTages = useMemo(() => {
     const plan = stand?.plan.find((p) => p.tag === tag)?.boosts.map((b) => b.spiel) ?? [];
     return [...new Set([...plan, 'doppelkopf', 'skat', 'wizard', 'filler', 'maumau', 'brochess', 'cambio'])];
   }, [stand, tag]);
 
-  if (me === null) return <div className="spe cupdev"><p className="cupdev-mitte">Lädt …</p></div>;
+  if (me === null) {
+    return (
+      <div className="spe cupdev">
+        <p className="cupdev-mitte">Lädt …</p>
+      </div>
+    );
+  }
   if (me === 'fehlt') {
     return (
       <div className="spe cupdev">
         <div className="cupdev-tor">
           <h1>Cup · Dev</h1>
           <p>Bitte zuerst auf dieser Seite anmelden, dann hierher zurück.</p>
-          <a className="cupdev-knopf" href="/">Zur Anmeldung</a>
+          <a className="cupdev-knopf" href="/">
+            Zur Anmeldung
+          </a>
         </div>
       </div>
     );
@@ -141,21 +205,23 @@ export function CupDev(): React.JSX.Element {
             aria-invalid={falsch || undefined}
           />
           {falsch && <p className="cupdev-fehler">Falsches Kennwort.</p>}
-          {meldung && <p className="cupdev-fehler">{meldung}</p>}
-          <button type="submit" className="cupdev-knopf">Öffnen</button>
+          {torMeldung && <p className="cupdev-fehler">{torMeldung}</p>}
+          <button type="submit" className="cupdev-knopf">
+            Öffnen
+          </button>
         </form>
       </div>
     );
   }
 
   const runde = async (): Promise<void> => {
-    setMeldung('Bucht …');
+    setRundeMeldung('Bucht …');
     try {
       const r = await api.cupDevRunde(kennwort, { spiel, platz, gegner, tag });
-      setMeldung(
+      setRundeMeldung(
         r.pokale > 0
-          ? `Gebucht am ${r.tag}: Platz ${r.platz} von ${r.sitze}, Boost ×${r.boost} → ${r.pokale} Pokale`
-          : 'Nichts gebucht (außerhalb 24.–31.12. bucht der Cup nichts).',
+          ? `Platz ${r.platz} von ${r.sitze} am ${datum(r.tag)} · Boost ×${r.boost} → +${r.pokale} Pokale`
+          : 'Nichts gebucht: Nur am 24.–31.12. gibt es Pokale.',
       );
       if (r.pokale > 0) {
         // Derselbe Weg wie nach einer echten Partie (useTable → CupPokaleHinweis).
@@ -175,57 +241,68 @@ export function CupDev(): React.JSX.Element {
       }
       setFassung((n) => n + 1);
     } catch (e) {
-      setMeldung(`Fehler: ${e instanceof ApiError ? e.code : 'unbekannt'}`);
+      setRundeMeldung(`Fehler: ${e instanceof ApiError ? e.code : 'unbekannt'}`);
     }
   };
 
-  const takt = async (): Promise<void> => {
-    setMeldung('Hausspieler spielen …');
+  const fakeJetzt = async (): Promise<void> => {
+    setFakeMeldung('Fake-Spieler spielen …');
     try {
       const r = await api.cupDevTakt(kennwort, tag);
-      setMeldung(
+      setFakeMeldung(
         !r.imCup
-          ? 'Vor dem 24.12. und nach dem 31.12. spielen die Hausspieler nicht — einen Cup-Tag wählen.'
+          ? 'Vor dem 24.12. und nach dem 31.12. spielen sie nicht — oben einen Cup-Tag wählen.'
           : r.gebucht > 0
-            ? `${r.gebucht} Runden der Hausspieler am ${r.tag} gebucht.`
-            : `Die Hausspieler sind für jetzt durch (Tagesziel bis zu dieser Uhrzeit erreicht).`,
+            ? `${runden(r.gebucht)} am ${datum(r.tag)} gebucht.`
+            : 'Schon auf Stand: Für diese Uhrzeit haben sie ihr Tagesziel erreicht.',
       );
       setFassung((n) => n + 1);
     } catch (e) {
-      setMeldung(`Fehler: ${e instanceof ApiError ? e.code : 'unbekannt'}`);
+      setFakeMeldung(`Fehler: ${e instanceof ApiError ? e.code : 'unbekannt'}`);
     }
   };
 
+  const serverJetzt = jetzt + versatz;
+  const rest = naechsterMs === null ? null : naechsterMs - serverJetzt;
+  const anteil = takt && rest !== null ? Math.min(1, Math.max(0, 1 - rest / takt.taktMs)) : 0;
+  const seitLetztem = takt?.letzter ? serverJetzt - Date.parse(takt.letzter) : null;
+
   return (
     <div className="spe cupdev">
-      <div className="cupdev-leiste">
-        <div className="cupdev-zeile">
-          <strong>Cup · Dev</strong>
-          <a href="/">Zur App</a>
-        </div>
-        <div className={probe ? 'cupdev-probe is-an' : 'cupdev-probe'}>
+      <header className="cupdev-kopf">
+        <strong>Cup · Dev</strong>
+        <a href="/">Zur App</a>
+      </header>
+
+      <section className={probe ? 'cupdev-karte is-gold' : 'cupdev-karte'} aria-label="Probe-Cup">
+        <h2>Probe-Cup</h2>
+        {probe ? (
+          <p>
+            <strong>An — für dich ist der {datum(probe)}</strong>
+            <br />
+            In der App zählt alles wie im echten Cup: Pokale am Partie-Ende, Fake-Spieler am Tisch, Rangliste.
+          </p>
+        ) : (
+          <p>Aus — die App zeigt dir das echte Datum.</p>
+        )}
+        <div className="cupdev-zwei">
+          <a className="cupdev-knopf" href="/">
+            In der App spielen
+          </a>
           {probe ? (
-            <>
-              <p>
-                <strong>Probe-Cup an: Für dich ist jetzt der {probe.slice(8, 10)}.{probe.slice(5, 7)}.</strong> In der App
-                zählt alles wie im echten Cup — Online-Suche mit Hausspielern, Pokale am Partie-Ende, Rangliste.
-              </p>
-              <div className="cupdev-zwei">
-                <a className="cupdev-knopf" href="/">In der App spielen</a>
-                <button type="button" className="cupdev-knopf is-leise" onClick={() => setProbeAn(false)}>
-                  Probe beenden
-                </button>
-              </div>
-            </>
+            <button type="button" className="cupdev-knopf is-leise" onClick={() => setProbeAn(false)}>
+              Probe beenden
+            </button>
           ) : (
-            <div className="cupdev-zwei">
-              <p>Probe-Cup aus — die App zeigt das echte Datum.</p>
-              <button type="button" className="cupdev-knopf" onClick={() => setProbeAn(true)}>
-                Probe starten
-              </button>
-            </div>
+            <button type="button" className="cupdev-knopf is-leise" onClick={() => setProbeAn(true)}>
+              Probe starten
+            </button>
           )}
         </div>
+      </section>
+
+      <section className="cupdev-karte" aria-label="Tag">
+        <h2>Tag</h2>
         <div className="cupdev-tage" role="tablist" aria-label="Tag">
           {TAGE.map((t) => (
             <button
@@ -240,28 +317,100 @@ export function CupDev(): React.JSX.Element {
             </button>
           ))}
         </div>
-        <div className="cupdev-runde">
-          <select id="cupdev-spiel" value={spiel} onChange={(e) => setSpiel(e.target.value)} aria-label="Spiel">
-            {spieleDesTages.map((id) => (
-              <option key={id} value={id}>{id}</option>
-            ))}
-          </select>
-          <select id="cupdev-platz" value={platz} onChange={(e) => setPlatz(Number(e.target.value))} aria-label="Platz">
-            {[1, 2, 3, 4].map((p) => (
-              <option key={p} value={p}>Platz {p}</option>
-            ))}
-          </select>
-          <select id="cupdev-gegner" value={gegner} onChange={(e) => setGegner(e.target.value as 'bots' | 'menschen')} aria-label="Gegner">
-            <option value="menschen">gegen Hausspieler</option>
-            <option value="bots">gegen Bots</option>
-          </select>
-          <button type="button" className="cupdev-knopf" onClick={() => void runde()}>Testrunde buchen</button>
-          <button type="button" className="cupdev-knopf is-leise" onClick={() => void takt()}>Hausspieler spielen lassen</button>
+      </section>
+
+      <section className="cupdev-karte" aria-label="Fake-Spieler">
+        <h2>Fake-Spieler</h2>
+        {!takt ? (
+          <p className="cupdev-leise">Lädt …</p>
+        ) : !takt.an || rest === null ? (
+          <p className="cupdev-leise">Automatik aus (Schalter CUP_HAUSSPIELER).</p>
+        ) : (
+          <>
+            <div className="cupdev-uhr" role="timer" aria-live="off">
+              <span>Nächste Aktivität in</span>
+              <strong>{rest > 0 ? mmss(rest) : 'jetzt …'}</strong>
+            </div>
+            <div className="cupdev-balken" aria-hidden="true">
+              <span style={{ width: `${Math.round(anteil * 100)}%` }} />
+            </div>
+            <p className="cupdev-leise">
+              {seitLetztem !== null && `Zuletzt vor ${mmss(seitLetztem)}: `}
+              {takt.letzteGebucht === null
+                ? 'läuft …'
+                : takt.letzteGebucht > 0
+                  ? `${runden(takt.letzteGebucht)} gebucht`
+                  : 'nichts gebucht (Tagesziel für diese Uhrzeit erreicht)'}
+              {` · bucht automatisch auf den ${datum(takt.tag)}, alle ${Math.round(takt.taktMs / 60000)} Min.`}
+            </p>
+          </>
+        )}
+        <button type="button" className="cupdev-knopf is-leise" onClick={() => void fakeJetzt()}>
+          Für den {datum(tag)} sofort spielen lassen
+        </button>
+        {fakeMeldung && (
+          <p className="cupdev-meldung" role="status">
+            {fakeMeldung}
+          </p>
+        )}
+      </section>
+
+      <details className="cupdev-karte cupdev-klapp">
+        <summary>
+          <h2>Testrunde buchen</h2>
+          <span>ohne zu spielen</span>
+        </summary>
+        <div className="cupdev-felder">
+          <label>
+            Spiel
+            <select value={spiel} onChange={(e) => setSpiel(e.target.value)}>
+              {spieleDesTages.map((id) => (
+                <option key={id} value={id}>
+                  {id}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Platz
+            <select value={platz} onChange={(e) => setPlatz(Number(e.target.value))}>
+              {[1, 2, 3, 4].map((p) => (
+                <option key={p} value={p}>
+                  {p}.
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="is-breit">
+            Gegner
+            <select value={gegner} onChange={(e) => setGegner(e.target.value as 'bots' | 'menschen')}>
+              <option value="menschen">Fake-Spieler (zählen wie Menschen)</option>
+              <option value="bots">Bots (halbe Pokale)</option>
+            </select>
+          </label>
         </div>
-        {meldung && <p className="cupdev-meldung" role="status">{meldung}</p>}
+        <button type="button" className="cupdev-knopf" onClick={() => void runde()}>
+          Testrunde am {datum(tag)} buchen
+        </button>
+        {rundeMeldung && (
+          <p className="cupdev-meldung" role="status">
+            {rundeMeldung}
+          </p>
+        )}
+      </details>
+
+      <div className="cupdev-trenner">
+        <span>So sieht der Cup am {datum(tag)} aus</span>
       </div>
       <div className="cupdev-bild">
-        <Cup key={`${tag}:${fassung}`} me={me} aktiv laden={laden} onPick={() => window.location.assign('/')} onSichern={() => window.location.assign('/')} />
+        <Cup
+          key={tag}
+          me={me}
+          aktiv
+          laden={laden}
+          onPick={() => window.location.assign('/')}
+          onSichern={() => window.location.assign('/')}
+        />
       </div>
       <CupPokaleHinweis accountId={me.id} />
     </div>

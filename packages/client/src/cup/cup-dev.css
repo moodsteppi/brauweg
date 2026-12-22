@@ -1,65 +1,94 @@
-/* Dev-Bereich des Cups (/dev/cup): Leiste oben, darunter der echte Cup-Bildschirm. */
+/*
+ * Dev-Bereich des Cups (/dev/cup): Karten untereinander, darunter der echte
+ * Cup-Bildschirm. Nichts klebt und nichts liegt übereinander — bis zum
+ * 22.12.2026 klebte die Leiste oben und deckte am Handy den halben Cup zu.
+ */
 .cupdev {
   min-height: 100dvh;
   max-width: 30rem;
   margin: 0 auto;
+  padding-bottom: 40px;
   background: linear-gradient(180deg, #0c1716, #172925);
   color: var(--hb-tinte);
   font-family: var(--hb-txt);
 }
 .cupdev-mitte { padding: 40px 20px; text-align: center; }
-.cupdev-tor {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 64px 24px;
-}
+
+.cupdev-tor { display: flex; flex-direction: column; gap: 12px; padding: 64px 24px; }
 .cupdev-tor h1 { margin: 0; font: 400 32px/1.1 var(--hb-anz); color: var(--hb-gold-hell); }
 .cupdev-tor p { margin: 0; color: var(--hb-leise); }
-.cupdev-tor input,
-.cupdev-runde select {
+
+.cupdev input,
+.cupdev select {
+  width: 100%;
   min-height: 44px;
   padding: 8px 12px;
   border: 1px solid var(--hb-kontur);
   border-radius: 12px;
-  background: var(--hb-karte);
+  background: var(--hb-karte-hoch, #24403a);
   color: var(--hb-tinte);
   font: 16px var(--hb-txt);
 }
 .cupdev-fehler { color: #ff8a8a !important; }
+
+/* Doppelte Klasse, weil `:is(.hb, .spe) button` aus hub-neu.css sonst gewinnt. */
 .cupdev .cupdev-knopf {
-  /* Doppelt, weil `:is(.hb, .spe) button` aus hub-neu.css sonst gewinnt. */
-  min-height: 44px;
-  padding: 8px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 46px;
+  padding: 8px 14px;
   border: 0;
   border-radius: 12px;
   background: linear-gradient(180deg, var(--hb-gold-hell), var(--hb-gold-tief));
   color: #3a2500;
-  font: 400 17px var(--hb-anz);
+  font: 400 17px/1.15 var(--hb-anz);
   text-align: center;
   text-decoration: none;
   cursor: pointer;
 }
-.cupdev .cupdev-knopf.is-leise { background: var(--hb-karte-hoch); color: var(--hb-tinte); }
-.cupdev-leiste {
-  position: sticky;
-  top: 0;
-  z-index: 5;
+.cupdev .cupdev-knopf.is-leise { background: var(--hb-karte-hoch, #24403a); color: var(--hb-tinte); }
+
+/* Rechts Luft für den Feedback-Käfer, der fest oben rechts schwebt. */
+.cupdev-kopf {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(env(safe-area-inset-top) + 14px) 64px 6px 16px;
+}
+.cupdev-kopf strong { font: 400 24px var(--hb-anz); color: var(--hb-gold-hell); }
+.cupdev-kopf a { color: var(--hb-leise); font-weight: 700; }
+
+.cupdev-karte {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 10px 12px;
-  background: #0c1716f2;
-  border-bottom: 2px dashed var(--hb-gold);
+  gap: 10px;
+  margin: 10px 12px 0;
+  padding: 14px;
+  border: 1px solid var(--hb-kontur);
+  border-radius: 16px;
+  background: var(--hb-karte, #1b302c);
 }
-.cupdev-zeile { display: flex; justify-content: space-between; align-items: center; }
-.cupdev-zeile strong { font: 400 20px var(--hb-anz); color: var(--hb-gold-hell); }
-.cupdev-zeile a { color: var(--hb-leise); }
-.cupdev-tage { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+.cupdev-karte.is-gold { border: 2px solid var(--hb-gold); }
+.cupdev-karte h2 {
+  margin: 0;
+  font: 400 13px var(--hb-txt);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--hb-leise);
+}
+.cupdev-karte p { margin: 0; font-size: 15px; line-height: 1.4; }
+.cupdev-karte p strong { color: var(--hb-gold-hell); }
+.cupdev-leise { color: var(--hb-leise); font-size: 14px !important; }
+.cupdev-zwei { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+.cupdev-tage { display: flex; gap: 6px; overflow-x: auto; margin: 0 -14px; padding: 0 14px 2px; scrollbar-width: none; }
 .cupdev .cupdev-tage button {
   flex: none;
-  min-height: 36px;
-  padding: 4px 12px;
+  min-height: 38px;
+  padding: 4px 14px;
   border: 1px solid var(--hb-kontur);
   border-radius: 999px;
   background: transparent;
@@ -68,20 +97,56 @@
   cursor: pointer;
 }
 .cupdev .cupdev-tage button.is-an { background: var(--hb-gold); color: #3a2500; border-color: var(--hb-gold); }
-.cupdev-runde { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
-.cupdev-runde .cupdev-knopf { grid-column: span 3; }
-.cupdev-meldung { margin: 0; font-size: 14px; color: var(--hb-leise); }
-.cupdev-bild { position: relative; }
 
-.cupdev-probe {
+.cupdev-uhr { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.cupdev-uhr span { color: var(--hb-leise); font-weight: 700; }
+.cupdev-uhr strong {
+  font: 400 38px/1 var(--hb-anz);
+  color: var(--hb-gold-hell);
+  font-variant-numeric: tabular-nums;
+}
+.cupdev-balken { height: 8px; border-radius: 999px; background: #0c1716; overflow: hidden; }
+.cupdev-balken span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--hb-gold-tief), var(--hb-gold-hell));
+  transition: width 1s linear;
+}
+
+.cupdev-klapp summary {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 10px 12px;
-  border-radius: 12px;
-  background: var(--hb-karte);
+  align-items: baseline;
+  justify-content: space-between;
+  list-style: none;
+  cursor: pointer;
+}
+.cupdev-klapp summary::-webkit-details-marker { display: none; }
+.cupdev-klapp summary::after { content: '▾'; color: var(--hb-leise); }
+.cupdev-klapp[open] summary::after { content: '▴'; }
+.cupdev-klapp summary span { margin-left: auto; margin-right: 8px; color: var(--hb-leise); font-size: 13px; }
+.cupdev-klapp[open] { gap: 12px; }
+.cupdev-felder { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cupdev-felder label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 700; color: var(--hb-leise); }
+.cupdev-felder .is-breit { grid-column: span 2; }
+
+.cupdev-meldung {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #0c1716;
+  color: var(--hb-tinte);
+  font-size: 14px !important;
+}
+
+.cupdev-trenner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 22px 12px 4px;
+  color: var(--hb-gold-hell);
+  font-weight: 800;
   font-size: 14px;
 }
-.cupdev-probe.is-an { border: 2px solid var(--hb-gold); }
-.cupdev-probe p { margin: 0; }
-.cupdev-zwei { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; align-items: center; }
+.cupdev-trenner::before,
+.cupdev-trenner::after { content: ''; flex: 1; border-top: 2px dashed var(--hb-gold); opacity: 0.6; }
+.cupdev-bild { position: relative; }

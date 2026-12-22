@@ -42,6 +42,7 @@ import { TAKT_MS, hausrundenAn, hausspielerTarnung, pflegeHausrunden } from './h
 import {
   TAKT_MS as CUP_HAUS_TAKT_MS,
   cupHausspielerAn,
+  cupTaktStand,
   cupHausspielerSetzen,
   pflegeCupHausspieler,
 } from './cup-hausspieler.js';
@@ -373,7 +374,14 @@ async function main(): Promise<void> {
   const pflegeCupTakt = (): void => {
     if (cupHausLaeuft) return;
     cupHausLaeuft = true;
+    const jetzt = Date.now();
+    cupTaktStand.an = true;
+    cupTaktStand.letzter = new Date(jetzt).toISOString();
+    cupTaktStand.naechster = new Date(jetzt + CUP_HAUS_TAKT_MS).toISOString();
     void pflegeCupHausspieler(db)
+      .then((n) => {
+        cupTaktStand.letzteGebucht = n;
+      })
       // eslint-disable-next-line no-console
       .catch((err) => console.error('Cup-Hausspieler:', err))
       .finally(() => {

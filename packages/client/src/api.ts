@@ -1648,6 +1648,17 @@ export const api = {
       body: JSON.stringify({ tag }),
       headers: { 'x-dev-passwort': kennwort },
     }),
+  /** Automatischer Takt der Cup-Hausspieler: zuletzt, als Nächstes (für den Countdown). */
+  cupDevTaktStand: (kennwort: string) =>
+    request<{
+      an: boolean;
+      letzter: string | null;
+      letzteGebucht: number | null;
+      naechster: string | null;
+      taktMs: number;
+      tag: string;
+      jetzt: string;
+    }>('/cup/dev/takt', { headers: { 'x-dev-passwort': kennwort } }),
   /** Probe-Cup: für das eigene Konto ist überall dieser Tag „heute“ (null = aus). */
   cupDevProbe: (kennwort: string, tag: string | null) =>
     request<{ tag: string | null }>('/cup/dev/probe', {

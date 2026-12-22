@@ -550,3 +550,21 @@ test('Probe-Cup: für das eine Konto ist überall der gewählte Tag, für alle a
   const danach = (await staging.inject({ method: 'GET', url: '/api/cup', headers: kopf })).json() as { probeTag: string | null };
   assert.notEqual(danach.probeTag, '2026-12-24');
 });
+
+test('Cup-Dev: der Takt-Stand für den Countdown, nur mit Kennwort', async (t) => {
+  const a = await aufbau();
+  t.after(() => a.close());
+  const runtime = new PartyRuntime(a.ctx.db, { botDelayMs: 0 });
+  const staging = await buildApp({ db: a.ctx.db, runtime, auth: a.ctx.auth, cookieSecure: false, sessionTtlDays: 30, stage: 'staging' });
+  t.after(async () => {
+    runtime.shutdown();
+    await staging.close();
+  });
+  const kopf = await a.kopf(a.anna);
+  assert.equal((await staging.inject({ method: 'GET', url: '/api/cup/dev/takt', headers: kopf })).statusCode, 403);
+  const r = await staging.inject({ method: 'GET', url: '/api/cup/dev/takt', headers: { ...kopf, 'x-dev-passwort': '420' } });
+  assert.equal(r.statusCode, 200, r.body);
+  const takt = r.json() as { taktMs: number; tag: string; an: boolean };
+  assert.equal(takt.taktMs, 180_000);
+  assert.match(takt.tag, /^\d{4}-\d{2}-\d{2}$/);
+});
