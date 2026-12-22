@@ -38,7 +38,9 @@ import { Eingabe as EingabeGeraet, type Steuerung } from '../client/eingabe.ts';
 import { Figur } from '../client/figur.ts';
 import { Moebelbild } from '../client/moebelbild.ts';
 import { Strassennamen } from '../client/strassennamen.ts';
-import { Verdeckung } from '../client/verdeckung.ts';
+import { Nachbild as Verdeckung } from '../grafik/nachbild.ts';
+import { Schatten } from '../grafik/schatten.ts';
+import { umgebungsbild } from '../grafik/relief.ts';
 import { menueBauen } from '../client/menue.ts';
 import { OfflineBrSitzung, OnlineBrSitzung, type BrSitzung, type BrStand } from './netz.ts';
 import { Zonenbild, Flugzeug } from './zone.ts';
@@ -99,19 +101,15 @@ sonne.shadow.mapSize.set(stufe.schatten, stufe.schatten);
 sonne.shadow.bias = -0.0006; sonne.shadow.normalBias = 0.6;
 const sc = sonne.shadow.camera; sc.left = sc.bottom = -90; sc.right = sc.top = 90; sc.near = 10; sc.far = 900;
 szene.add(sonne, sonne.target);
+const schatten = new Schatten(renderer, szene, !HANDY && !params.has('ohnefernschatten')); // Hauswände im Schattenpass, Fernschatten
 const hemi = new THREE.HemisphereLight(0xeee2cc, 0x7a6650, 0.8);
 szene.add(hemi);
 const NEBEL_FARBE = new THREE.Color(0xcdd6de), STURM_FARBE = new THREE.Color(0x5a2a90);
 const NEBEL_DICHTE = HANDY ? 0.0016 : 0.0009;
 const nebel = new THREE.FogExp2(NEBEL_FARBE.getHex(), NEBEL_DICHTE);
 szene.fog = nebel;
-{
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const h = new THREE.Scene(); const s2 = new Sky(); s2.scale.setScalar(100); h.add(s2);
-  s2.material.uniforms.sunPosition.value.copy(sonneRichtung);
-  szene.environment = pmrem.fromScene(h).texture;
-  szene.environmentIntensity = 0.06;
-}
+szene.environment = umgebungsbild(renderer, sonneRichtung);
+szene.environmentIntensity = 0.06;
 
 // Ladebildschirm
 const ladeWert = document.getElementById('laden-wert'), ladeWas = document.getElementById('laden-was');
@@ -546,10 +544,10 @@ menueBauen({
   flaeche: renderer.domElement,
   ruhig: (an) => eingabe.ruhigStellen(an),
   empfindlichkeit: (f) => { eingabe.empfindlichkeit = 0.0024 * f; },
-  aoAn: !!verdeckung,
+  aoAn: () => !!verdeckung?.ao.enabled,
   ao: (an) => {
-    if (!an) verdeckung = null;
-    else if (!verdeckung && !HANDY) { verdeckung = new Verdeckung(renderer, szene, kamera); verdeckung.groesse(innerWidth, innerHeight); }
+    if (verdeckung) verdeckung.ao.enabled = an; // nur den AO-Durchgang schalten, ein anderer Zeichenweg übersetzt alle Programme neu
+    else if (an && !HANDY) { verdeckung = new Verdeckung(renderer, szene, kamera); verdeckung.groesse(innerWidth, innerHeight); }
   },
   online: true,
   verlassen: () => { location.href = IM_BROWEG ? '/' : location.pathname; },
@@ -617,6 +615,7 @@ function kameraWarten(t: number) {
   kamera.fov = 55; kamera.updateProjectionMatrix();
 }
 function schattenFolgen(x: number, y: number, z: number) {
+  schatten.folgen(x, z, -y, sonneRichtung, stadt.geladen);
   sonne.target.position.set(x, z, -y);
   sonne.position.set(x + sonneRichtung.x * 400, z + sonneRichtung.y * 400, -y + sonneRichtung.z * 400);
   const texel = (sc.right - sc.left) / stufe.schatten;
