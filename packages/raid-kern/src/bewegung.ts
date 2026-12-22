@@ -4,7 +4,7 @@ import type { Grundrisse } from './kollision.js';
 import { fahren } from './fahrzeuge.js';
 import { ueberGebiet, vorbei } from './flug.js';
 
-export const LAUF = 4.2, RENNEN = 6.8, SPRUNG = 5.2, SCHWERE = 16, RADIUS = 0.38, BESCHL = 30;
+export const LAUF = 4.2, RENNEN = 6.8, SPRUNG = 5.2, KRIECHEN = 1.1, SCHWERE = 16, RADIUS = 0.38, BESCHL = 30;
 
 /** luft: 0 = am Boden/Springen, 1 = Fall nach dem Absprung, 2 = Gleiter offen, 3 = Abstieg nach Dachberührung (zur Straße, dann senkrecht),
  *  4 = sitzt im Flieger (21.12., flug.ts: fährt mit vx/vy geradeaus, Sprungtaste = raus)
@@ -12,6 +12,8 @@ export const LAUF = 4.2, RENNEN = 6.8, SPRUNG = 5.2, SCHWERE = 16, RADIUS = 0.38
 export interface Koerper { x: number; y: number; z: number; vx: number; vy: number; vz: number; blick: number; amBoden: boolean; luft?: number;
   /** 21.12.: weiter Absprung aus dem Flieger (Raid) – stärker steuerbarer Fall, Sturzflug, schnellerer Gleiter; ohne: Werte vom 12.12. (Battle Royale) */
   weit?: boolean;
+  /** 22.12.: umgehauen – kriecht nur noch */
+  kriecht?: boolean;
   /** im Auto (fahrzeuge.ts): Fahrzeug-Id (fehlt/−1 = zu Fuß), Platz (0 Fahrer), Kurs des Wagens, Aufprall des letzten Takts */
   fz?: number; platz?: number; kurs?: number; rumms?: number }
 
@@ -103,7 +105,7 @@ export function bewegen(k: Koerper, a: Absicht, dt: number, welt: Grundrisse, ho
   let wx = a.vor * sin + a.seit * cos, wy = a.vor * cos - a.seit * sin;
   const l = Math.hypot(wx, wy);
   if (l > 1) { wx /= l; wy /= l; }
-  const ziel = a.rennen && a.vor > 0.3 ? RENNEN : LAUF;
+  const ziel = k.kriecht ? KRIECHEN : a.rennen && a.vor > 0.3 ? RENNEN : LAUF;
   const tvx = wx * ziel, tvy = wy * ziel;
   const b = (k.amBoden ? BESCHL : BESCHL * 0.25) * dt;
   const dvx = tvx - k.vx, dvy = tvy - k.vy, dl = Math.hypot(dvx, dvy);
@@ -113,7 +115,7 @@ export function bewegen(k: Koerper, a: Absicht, dt: number, welt: Grundrisse, ho
   welt.kistenSchieben(k, RADIUS, k.z, rutsch);
   // tatsächliche Geschwindigkeit nach dem Rutschen an Wänden
   if (dt > 0) { k.vx = (k.x - vorher.x) / dt; k.vy = (k.y - vorher.y) / dt; }
-  if (a.springen && k.amBoden) { k.vz = SPRUNG; k.amBoden = false; }
+  if (a.springen && k.amBoden && !k.kriecht) { k.vz = SPRUNG; k.amBoden = false; }
   k.vz -= SCHWERE * dt;
   k.z += k.vz * dt;
   const boden = hoehe(k.x, k.y);

@@ -90,6 +90,18 @@
   #team .tm i:has(u) { height: 8px; } #team .tm i:has(u) s { height: 5px; }
   #team .tm i u { display: block; height: 3px; background: #4aa8ff; } /* 20.12.: Schild unter dem Leben */
   #team .tm.weg { opacity: .55; }
+  .tk { width: 1em; height: 1em; fill: currentColor; vertical-align: -.12em; margin-right: 3px; } #team .tm span { font-weight: 700; }
+  #team .tm.unten b { color: #ff8a78; } #team .tm em { font-style: normal; font-weight: 700; font-size: 10px; color: #ff5040; }
+  /* 22.12.: umgehauene Kollegen im Bild (Ring = Restkraft bzw. Fortschritt der Hilfe), eigene Lage am unteren Rand */
+  .hilfe { position: fixed; left: 0; top: 0; width: 46px; margin: -46px 0 0 -23px; text-align: center; color: #fff; font: 700 11px system-ui; text-shadow: 0 1px 3px #000; pointer-events: none; }
+  .hilfe i { display: block; width: 38px; height: 38px; margin: 0 auto 2px; border-radius: 50%; background: conic-gradient(var(--f) var(--p), #0008 0); box-shadow: 0 1px 6px #0009; position: relative; }
+  .hilfe i::before { content: ''; position: absolute; inset: 5px; border-radius: 50%; background: #2a0d0a; }
+  .hilfe i::after { content: ''; position: absolute; inset: 11px; background: linear-gradient(#fff,#fff) center/100% 34% no-repeat, linear-gradient(#fff,#fff) center/34% 100% no-repeat; }
+  #unten { position: fixed; left: 50%; bottom: 23%; transform: translateX(-50%); display: none; min-width: 250px; padding: 10px 16px; border-radius: 10px; background: #2a0d0ae0; color: #fff; text-align: center; font: 13px system-ui; pointer-events: none; }
+  #unten b { display: block; font-size: 19px; margin-bottom: 2px; } #unten i { display: block; height: 7px; margin-top: 8px; border-radius: 4px; background: #0008; overflow: hidden; } #unten s { display: block; height: 100%; background: #ff5040; }
+  #unten.hilft s { background: #6fd36f; }
+  body.umgehauen::after { content: ''; position: fixed; inset: 0; pointer-events: none; box-shadow: inset 0 0 130px 40px #7a0c00a0; }
+  body.umgehauen #hotbar { opacity: .3; }
   body.touch #team { top: 110px; left: 12px; font-size: 11px; } /* 19.12.: unter Waffenname + Rucksackzeile (lag bei 66 px über „0/10 · Punkte“); 20.12.: 88 → 110, Rucksackzeile reicht bis 104 px */
   #rot { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, transparent 45%, #b00000 100%); }
   #tot { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column; background: #300a; color: #fff; font-size: 40px; font-weight: 800; text-shadow: 0 2px 8px #000; }
@@ -114,7 +126,7 @@
   #trefferkreuz { position: fixed; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px; opacity: 0; pointer-events: none; }
   #trefferkreuz::before, #trefferkreuz::after { content: ''; position: absolute; left: 10px; top: -2px; width: 2px; height: 26px; background: currentColor; }
   #trefferkreuz::before { transform: rotate(45deg); } #trefferkreuz::after { transform: rotate(-45deg); }
-  /* Hotbar (13.12.): fünf Plätze unten mittig, aktiver Platz hell umrandet */
+  /* Hotbar: Nahkampf und fünf freie Plätze, der in der Hand hell umrandet */
   #hotbar { position: fixed; left: 50%; bottom: 32px; transform: translateX(-50%); display: flex; gap: 6px; pointer-events: auto; user-select: none; }
   #hotbar .platz { position: relative; width: 62px; height: 62px; border-radius: 10px; background: radial-gradient(circle at 50% 45%, #6b7378d0, #1a1d20dd 72%); border: 2px solid #ffffff22; box-shadow: 0 2px 8px #0008; transition: transform .12s, border-color .12s, opacity .2s; cursor: pointer; }
   #hotbar .platz img { position: absolute; inset: 4px; width: 50px; height: 50px; object-fit: contain; filter: drop-shadow(0 2px 2px #000a); }
@@ -134,18 +146,27 @@
   body:not(.touch) #hotbar { left: auto; right: 18px; bottom: 50px; transform: none; }
   body:not(.touch) #hotbar .name { left: auto; right: 0; transform: none; }
   body:not(.touch) #waffe { bottom: 152px; }
-  body.im-versteck #hotbar { opacity: .35; pointer-events: none; }
   #hilfe { position: fixed; left: 16px; bottom: 12px; font-size: 12px; color: #fffb; text-shadow: 0 0 3px #000; }
   body.touch #hilfe { display: none; }
   #versteck { position: fixed; right: 14px; top: 250px; width: 270px; padding: 10px 12px; border-radius: 10px; background: #0b0f14d8; color: #e8edf2; font: 13px system-ui; display: none; }
+  /* niedrige Fenster: Tafel nach links, rechts stünde sie über der Munition */
+  @media (max-height: 860px) { body:not(.touch) #versteck { right: auto; left: 14px; top: 150px; } }
+  #versteck { z-index: 2; }
   #versteck h3 { margin: 0 0 6px; font-size: 16px; }
   #versteck p { margin: 6px 0; }
   #versteck .hp { height: 6px; border-radius: 3px; background: #333; overflow: hidden; }
   #versteck .hp i { display: block; height: 100%; background: #c8915a; }
+  #versteck .ein { display: grid; grid-template-columns: 108px 1fr 34px; align-items: center; gap: 8px; margin: 4px 0; font-size: 12px; } #versteck .ein small { text-align: right; } #versteck .ein.offen { color: #ff7a66; font-weight: 700; }
+  /* 22.12.: Zeichen über den Eingängen des eigenen Verstecks */
+  .eingang { position: fixed; left: 0; top: 0; min-width: 84px; padding: 3px 7px 5px; border-radius: 6px; background: #0b0f14b0; color: #fff; font: 600 11px system-ui; text-align: center; pointer-events: none; white-space: nowrap; }
+  .eingang i { display: block; height: 4px; margin-top: 3px; border-radius: 2px; background: #0008; overflow: hidden; } .eingang s { display: block; height: 100%; background: #c8915a; }
+  .eingang.alarm { background: #8a1c10e0; animation: eingang .5s infinite alternate; } .eingang.offen { background: #b3200fe8; } @keyframes eingang { to { background: #d8402ae8; } }
   #versteck .ab { padding: 5px 0; border-top: 1px solid #fff2; }
   #versteck .tipp { color: #9aa6b2; font-size: 12px; }
   #versteck kbd { display: inline-block; min-width: 14px; padding: 0 4px; margin-right: 6px; border-radius: 3px; background: #fff; color: #111; font: 700 11px system-ui; text-align: center; }
   #uhr { position: fixed; left: 50%; top: 10px; transform: translateX(-50%); padding: 5px 14px; border-radius: 16px; background: #000a; color: #fff; font-size: 15px; display: none; white-space: nowrap; text-align: center; }
+  #zone { position: fixed; left: 50%; top: 58px; transform: translateX(-50%); padding: 3px 12px; border-radius: 12px; background: #000a; color: #fff; font: 600 12px system-ui; white-space: nowrap; } #zone:empty { display: none; }
+  #zone.weit { color: #ffe08a; } #zone.eilig { background: #6d2a10d0; color: #ffd9a0; } body.touch #zone { top: 48px; font-size: 11px; } body.runde-vorbei #zone { display: none; }
   #uhr span { display: block; font-size: 11px; opacity: .75; }
   #karte { position: fixed; right: 12px; top: 28px; width: 200px; height: 200px; border-radius: 8px; border: 2px solid #fff4; display: none; cursor: pointer; }
   /* 20.12.: Abschuss-Feld (wer wen erledigt hat, wer entkommen ist) unter der Karte */
@@ -171,17 +192,21 @@
   body.touch #erledigt { top: 60%; font-size: 18px; }
   #lebend { position: fixed; right: 12px; top: 236px; display: none; pointer-events: none; color: #fff; font: 600 13px/1 system-ui, sans-serif; background: rgba(0,0,0,.5); padding: 4px 9px; border-radius: 6px; text-shadow: 0 1px 2px #000; }
   #lebend b { font-size: 16px; margin-right: 3px; }
-  body.touch #lebend { top: 100px; right: 12px; font-size: 11px; padding: 3px 6px; } /* 20.12.: in der unteren Kartenecke, sonst stieß das Feld an den Laden-Knopf */
+  body.touch #lebend { top: 130px; right: 8px; font-size: 11px; padding: 3px 6px; } body.touch #lebend b { font-size: 13px; } /* direkt unter der Karte */
   #feld { position: fixed; right: 12px; top: 266px; width: 260px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; pointer-events: none; font: 600 13px/1.25 system-ui, sans-serif; }
   #feld div { background: rgba(0,0,0,.5); color: #fff; padding: 3px 8px; border-radius: 6px; text-shadow: 0 1px 2px #000; transition: opacity .6s; max-width: 260px; text-align: right; }
   #feld div.ich { background: rgba(160,30,20,.7); }
   #feld div.gut { background: rgba(20,110,50,.65); }
   #feld b { color: #ffd45a; font-weight: 700; }
   body.touch #feld div:nth-last-child(n+3) { display: none; } /* Handy: nur die letzten zwei Zeilen */
-  body.touch #feld { top: 132px; right: 8px; width: 330px; font-size: 11px; }
+  body.touch #feld { top: 156px; right: 8px; width: 330px; font-size: 11px; }
   body.touch #feld div { max-width: 330px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* 20.12.: einzeilig, lange Namen mit … */
-  #karte.gross { width: min(80vh, 600px); height: min(80vh, 600px); right: 50%; top: 50%; transform: translate(50%, -50%); z-index: 5; }
-  body.touch #karte { width: 118px; height: 118px; top: 8px; right: 8px; }
+  #karte.gross { width: min(80vh, 600px); height: min(80vh, 600px); right: calc(50% + 90px); top: 50%; transform: translate(50%, -50%); z-index: 5; }
+  /* Legende rechts neben der großen Karte, zusammen mittig */
+  #legende { position: fixed; display: none; left: calc(50% - 82px + min(40vh, 300px)); top: 50%; transform: translateY(-50%); width: 172px; max-height: 92vh; overflow: hidden; z-index: 5; padding: 10px 12px; border-radius: 8px; background: #14181ce6; color: #fff; font: 13px/1.250 system-ui, sans-serif; pointer-events: none; }
+  #legende.an { display: block; } #legende div { display: flex; align-items: center; gap: 8px; padding: 3px 0; } #legende svg { width: 18px; height: 18px; flex: none; }
+  @media (max-height: 520px) { #legende { font-size: 11px; padding: 6px 10px; } #legende div { padding: 1px 0; } #legende svg { width: 14px; height: 14px; } }
+  body.touch #karte:not(.gross) { width: 118px; height: 118px; top: 8px; right: 8px; }
   #banner { position: fixed; left: 50%; top: 12%; transform: translateX(-50%); text-align: center; color: #fff; text-shadow: 0 2px 10px #000; opacity: 0; transition: opacity .6s; pointer-events: none; }
   #banner b { display: block; font-size: 40px; letter-spacing: .04em; }
   #banner span { font-size: 17px; }
@@ -207,8 +232,8 @@
   #ende .ew-ich .gross { font-size: 30px; font-weight: 900; color: #ffe3a9; white-space: nowrap; } #ende .ew-ich .gross small { font-size: 13px; font-weight: 600; opacity: .6; margin-left: 6px; color: #f1ece2; }
   #ende .ew-ich b { display: block; font-size: 16px; } #ende .ew-ich span { font-size: 13px; opacity: .75; }
   #ende .ew-liste { overflow-y: auto; min-height: 0; flex: 1 1 auto; border-radius: 11px; border: 1px solid #ffffff12; background: #0000002a; }
-  #ende .ew-zeile { display: grid; grid-template-columns: 34px 1fr auto 52px; align-items: center; gap: 8px; padding: 6px 12px; font-size: 14px; border-bottom: 1px solid #ffffff0c; }
-  #ende .ew-zeile .platz { opacity: .6; } #ende .ew-zeile .pkt { text-align: right; color: #ffe3a9; } #ende .ew-zeile .raus-n { font-size: 12px; color: #6fd36f; }
+  #ende .ew-zeile { display: grid; grid-template-columns: 34px 1fr auto auto 52px; align-items: center; gap: 8px; padding: 6px 12px; font-size: 14px; border-bottom: 1px solid #ffffff0c; }
+  #ende .ew-zeile .platz { opacity: .6; } #ende .ew-zeile .pkt { text-align: right; color: #ffe3a9; } #ende .ew-zeile .raus-n { font-size: 12px; color: #6fd36f; } #ende .ew-zeile .kills-n { font-size: 12px; color: #ff9a86; }
   #ende .ew-zeile .weg { opacity: .45; } #ende .ew-zeile .weg::after { content: ' †'; }
   #ende .ew-zeile.p1 .platz { color: #ffd27a; opacity: 1; } #ende .ew-zeile.p2 .platz { color: #d8dde6; opacity: 1; } #ende .ew-zeile.p3 .platz { color: #d79a62; opacity: 1; }
   #ende .ew-zeile.ich { background: #ffd27a1f; box-shadow: inset 3px 0 0 #ffd27a; } #ende .ew-zeile.ich .weg { opacity: .75; }
@@ -235,6 +260,7 @@
 <div id="schild"><div id="schild-wert"></div></div>
 <div id="team"></div>
 <div id="rot"></div>
+<div id="unten"></div>
 <div id="tot">Erwischt!<small>Gleich geht es am Teamstart weiter …</small></div>
 <div id="fadenkreuz"></div>
 <div id="trefferkreuz"></div>
@@ -243,7 +269,9 @@
 <div id="versteck"></div>
 <div id="meldung"></div>
 <div id="uhr"></div>
+<div id="zone"></div>
 <canvas id="karte"></canvas>
+<div id="legende"></div>
 <div id="banner"></div>
 <div id="seuche"></div>
 <div id="ausziehen"></div>

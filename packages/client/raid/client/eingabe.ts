@@ -10,8 +10,10 @@ export interface Steuerung {
   versteck?: boolean;
   /** 19.12.: Granate werfen (F, Pad RB) */
   werfen?: boolean;
-  /** Hotbar-Platz 1–6 (0 = keiner; 2/3 Fernwaffen seit 20.12.) */
+  /** Hotbar-Platz 1–6 (0 = keiner) */
   platz?: number;
+  /** Mausrad: Richtung zum nächsten belegten Platz */
+  rad?: number;
   geraet: 'tastatur' | 'pad' | 'touch';
 }
 
@@ -21,8 +23,8 @@ export class Eingabe {
   platzTipp = 0;
   private dreh = 0; private neig = 0;
   private maus = { links: false, rechts: false };
-  /** Mausrad: einmal wechseln */
-  private rad = false;
+  /** Mausrad: ein Platz weiter (1) oder zurück (-1) */
+  private rad = 0;
   private touchLinks: { id: number; x0: number; y0: number; x: number; y: number } | null = null;
   private touchRechts: { id: number; x: number; y: number } | null = null;
   private touchKnoepfe = new Set<string>();
@@ -50,7 +52,7 @@ export class Eingabe {
     addEventListener('mousedown', (e) => { if (document.pointerLockElement !== flaeche) return; /* 21.12.: der Klick, der die Maus fängt, schießt nicht */ if (e.button === 0) { this.maus.links = true; this.klickL = true; } if (e.button === 2) this.maus.rechts = true; });
     addEventListener('mouseup', (e) => { if (e.button === 0) this.maus.links = false; if (e.button === 2) this.maus.rechts = false; });
     addEventListener('contextmenu', (e) => e.preventDefault());
-    addEventListener('wheel', (e) => { if (Math.abs(e.deltaY) > 4) this.rad = true; }, { passive: true });
+    addEventListener('wheel', (e) => { if (Math.abs(e.deltaY) > 4) this.rad = Math.sign(e.deltaY); }, { passive: true });
     flaeche.addEventListener('touchstart', (e) => this.touch(e), { passive: false });
     flaeche.addEventListener('touchmove', (e) => this.touch(e), { passive: false });
     flaeche.addEventListener('touchend', (e) => this.touchEnde(e));
@@ -94,12 +96,12 @@ export class Eingabe {
     let springen = t.has('Space');
     let zielen = this.maus.rechts, schiessen = this.maus.links || this.klickL, nutzen = t.has('KeyE');
     this.klickL = false;
-    // Ziffern 1–6 = Hotbar-Plätze (13.12.; seit 20.12. 2 und 3 Fernwaffen), Q/Mausrad schalten weiter Nah → 2 → 3
-    let wechseln = t.has('KeyQ') || this.rad, nachladen = t.has('KeyR'), heilen = t.has('KeyH');
+    // Ziffern 1–6 = Hotbar-Plätze (1 Nahkampf, 2–6 frei belegt), Q schaltet weiter, das Mausrad in beide Richtungen
+    let wechseln = t.has('KeyQ'), nachladen = t.has('KeyR'), heilen = t.has('KeyH');
     let platz = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'].findIndex((c) => t.has(c)) + 1;
     if (this.platzTipp) { platz = this.platzTipp; this.platzTipp = 0; }
     let lager = t.has('KeyG'), werfen = t.has('KeyF'), versteck = t.has('KeyX');
-    this.rad = false;
+    const rad = this.rad; this.rad = 0;
     const pad = [...(navigator.getGamepads?.() ?? [])].find((p) => p && p.connected && p.mapping === 'standard');
     if (pad) {
       const tot = (v: number) => (Math.abs(v) < 0.15 ? 0 : (v - Math.sign(v) * 0.15) / 0.85);
@@ -128,7 +130,7 @@ export class Eingabe {
       nutzen = this.touchKnoepfe.has('nutzen');
       wechseln = this.touchKnoepfe.has('wechseln'); nachladen = this.touchKnoepfe.has('nachladen'); heilen = this.touchKnoepfe.has('heilen'); lager = this.touchKnoepfe.has('lager'); versteck = this.touchKnoepfe.has('versteck');
     }
-    const s: Steuerung = { vor, seit, rennen, springen, dreh: this.dreh, neig: this.neig, zielen, schiessen, nutzen, wechseln, nachladen, heilen, lager, versteck, werfen, platz, geraet: this.geraet };
+    const s: Steuerung = { vor, seit, rennen, springen, dreh: this.dreh, neig: this.neig, zielen, schiessen, nutzen, wechseln, nachladen, heilen, lager, versteck, werfen, platz, rad, geraet: this.geraet };
     this.dreh = 0; this.neig = 0; this.tippS = false;
     return s;
   }

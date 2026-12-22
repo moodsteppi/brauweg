@@ -142,6 +142,9 @@ export class Figur {
   private zuck = 0;
   private zielt = 0;
   liegt = false;
+  /** 22.12.: umgehauen – kriecht auf dem Bauch */
+  kriecht = false; private kriechPhase = 0; private warKriechend = false;
+  private get amBoden() { return this.liegt || this.kriecht; }
   /** Absprung: 0 Boden, 1 Fall (Bauchlage), 2 Gleiter offen */
   luft = 0;
   /** im Auto: tiefer gesetzt, aufrecht, kein Watscheln */
@@ -402,7 +405,7 @@ export class Figur {
     const LEBEN = 0.14, SN = 16;
     for (const q of this.spurPunkte) q.alter += dt;
     this.spurPunkte = this.spurPunkte.filter((q) => q.alter < LEBEN);
-    if (this.waffeArt === 'machete' && this.schlag > 0 && !this.liegt) {
+    if (this.waffeArt === 'machete' && this.schlag > 0 && !this.amBoden) {
       this.wurzel.updateMatrixWorld(true);
       const zuW = (zz: number) => this.wurzel.worldToLocal(this.hand.localToWorld(new THREE.Vector3(0, 0, zz)));
       this.spurPunkte.unshift({ b: zuW(0.3), s: zuW(0.92), alter: 0 });
@@ -471,8 +474,8 @@ export class Figur {
     if (this.trommel) { const r = this.trommel.rotation; r.z += (this.trommelZiel - r.z) * Math.min(1, dt * 22); }
     if (this.hahn) { this.hahnT += dt; const t = this.hahnT; this.hahn.rotation.x = t < 0.03 ? 0.55 * (t / 0.03) : t < 0.1 ? 0.55 : 0.55 * Math.max(0, 1 - (t - 0.1) / 0.22); }
     {
-      const an = this.laedt && fern && !this.liegt;
-      if (this.ladeVorher && !this.laedt && fern && !this.liegt) this.schlag = -0.09; // fertig: Waffe schnappt hoch (wie Rückstoß, kurz)
+      const an = this.laedt && fern && !this.amBoden;
+      if (this.ladeVorher && !this.laedt && fern && !this.amBoden) this.schlag = -0.09; // fertig: Waffe schnappt hoch (wie Rückstoß, kurz)
       this.ladeVorher = this.laedt;
       this.ladeK += ((an ? 1 : 0) - this.ladeK) * Math.min(1, dt * (an ? 9 : 14));
       this.ladeZeit = an ? this.ladeZeit + dt : 0;
@@ -493,7 +496,7 @@ export class Figur {
         else rr.set(rr.x * (1 - k) + (-0.4 + w) * k, -0.2 * k, 0.6 * k);
       }
     }
-    if (this.zieh > 0 && !this.liegt) {
+    if (this.zieh > 0 && !this.amBoden) {
       // von unten rechts hoch (Lauf zeigt erst nach unten), am Ende kurzer Schnapp über den Rückstoß-Weg
       const k = this.zieh * this.zieh;
       this.hand.position.y -= 0.34 * k; this.hand.position.x -= 0.08 * k; this.hand.position.z -= 0.12 * k;
@@ -530,8 +533,13 @@ export class Figur {
     else if (this.warSitzend) { this.warSitzend = false; if (this.zuck === 0) this.koerper.scale.set(1, 1, 1); }
     // erledigt: umkippen
     this.koerper.rotation.x = this.liegt ? -1.45 : this.koerper.rotation.x;
+    if (this.kriecht && !this.liegt) { // Bauchlage, robbt beim Bewegen links/rechts
+      this.kriechPhase += dt * (1.2 + tempo * 5);
+      this.koerper.rotation.set(1.32, Math.sin(this.kriechPhase) * (tempo > 0.2 ? 0.16 : 0.03), Math.sin(this.kriechPhase) * (tempo > 0.2 ? 0.1 : 0.02));
+      this.koerper.position.y = 0.3 + Math.abs(Math.sin(this.kriechPhase)) * (tempo > 0.2 ? 0.05 : 0.01); this.warKriechend = true;
+    } else if (this.warKriechend) { this.warKriechend = false; this.koerper.rotation.y = this.koerper.rotation.z = 0; this.koerper.position.y = 0; }
     // Arm: Röhre von der Schulter (im Körper) bis zur Hand, Kugel um den Griff
-    const zeigen = !this.liegt && this.waffeArt !== 'faust' && (zt > 0.5 || this.schlag > 0 || this.ladeK > 0.3);
+    const zeigen = !this.amBoden && this.waffeArt !== 'faust' && (zt > 0.5 || this.schlag > 0 || this.ladeK > 0.3);
     this.arm.visible = zeigen;
     // Modellflosse mitdrehen: Ruherichtung Schulter → Flossenspitze (Messung flossen.cjs: Spitze bei ~(−0,55 | 0,42)) auf Schulter → Hand
     this.heb += ((zeigen ? 1 : 0) - this.heb) * Math.min(1, dt * 14);
@@ -545,7 +553,7 @@ export class Figur {
       this.flosse.uKoerper.value.copy(this.koerper.matrixWorld); this.flosse.uKoerperInv.value.copy(this.koerper.matrixWorld).invert();
     }
     // linke Flosse: beim Zielen mit Fernwaffe an den Vorderschaft (Langwaffe) bzw. als zweite Hand an den Pistolengriff
-    const zeigen2 = !this.liegt && fern && (zt > 0.5 || this.ladeK > 0.4) && this.schlag >= 0;
+    const zeigen2 = !this.amBoden && fern && (zt > 0.5 || this.ladeK > 0.4) && this.schlag >= 0;
     this.arm2.visible = zeigen2;
     this.heb2 += ((zeigen2 ? 1 : 0) - this.heb2) * Math.min(1, dt * 14);
     this.flosse.uHeb2.value = this.heb2;

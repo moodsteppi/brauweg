@@ -1,87 +1,64 @@
 // Übernommen aus der Werkstatt (entwuerfe/pc-spiel/spiel/src/gemeinsam/runde.ts) per werkzeug/nach_broweg.py – dort ändern, nicht hier.
 // Ablauf einer Runde: Tag 1 → Nacht 1 → Tag 2 → Nacht 2 → Evakuierung.
-// Die Seuche schluckt ab Tag 2 Viertel für Viertel (8 × 8 Zellen à 250 m), Ausgänge öffnen zu festen Zeiten.
-// Läuft gleich auf Server und Client (der Client bekommt nur die Zeit und rechnet den Rest selbst).
+// 22.12. (Robin: „Zone muss schneller und kleiner werden, man sieht praktisch andere Spieler nie; zufällige Zonen-Szenarien, nur ein Ausgang;
+// morgens muss man sich bewegen, nachts kann man die Base halten, die neue Zone wird auf der Karte angekündigt“): ein Kreis statt 64 Viertel.
+// Tagsüber zieht er sich zum nächsten Kreis zusammen, nachts steht er; der nächste Kreis steht ab Einbruch der Nacht auf der Karte.
 import { SPIELGEBIET } from './welt.js';
 
 export interface Phase { name: string; dauer: number; uhrVon: number; uhrBis: number; nacht: boolean }
 export const PHASEN: Phase[] = [
-  { name: 'Tag 1', dauer: 360, uhrVon: 8, uhrBis: 20, nacht: false },
-  { name: 'Nacht 1', dauer: 240, uhrVon: 20, uhrBis: 30, nacht: true },
-  { name: 'Tag 2', dauer: 360, uhrVon: 6, uhrBis: 20, nacht: false },
-  { name: 'Nacht 2', dauer: 240, uhrVon: 20, uhrBis: 29, nacht: true },
-  { name: 'Evakuierung', dauer: 240, uhrVon: 5, uhrBis: 9, nacht: false },
+  { name: 'Tag 1', dauer: 240, uhrVon: 8, uhrBis: 20, nacht: false },
+  { name: 'Nacht 1', dauer: 150, uhrVon: 20, uhrBis: 30, nacht: true },
+  { name: 'Tag 2', dauer: 180, uhrVon: 6, uhrBis: 20, nacht: false },
+  { name: 'Nacht 2', dauer: 120, uhrVon: 20, uhrBis: 29, nacht: true },
+  { name: 'Evakuierung', dauer: 150, uhrVon: 5, uhrBis: 9, nacht: false },
 ];
 
 export interface Ausgang { name: string; kurz: string; x: number; y: number; r: number }
-/** Echte Orte, Lage in Datenkoordinaten (werden im Raum auf den nächsten Wegknoten gesetzt) */
+/** Echte Orte in Datenkoordinaten (der Raum setzt sie auf den nächsten Wegknoten). Je Runde öffnet genau einer.
+ *  Nur Orte, zu denen man von allen Seiten kommt (werkzeug/proben/ausgangwege.ts) – B27 und Leinekanal Süd fielen dabei heraus. */
 export const AUSGAENGE: Ausgang[] = [
-  { name: 'Bahnhof – letzter Zug', kurz: 'Bahnhof', x: -748, y: 895, r: 8 },
-  { name: 'Heli am Nordcampus', kurz: 'Heli', x: 250, y: 1440, r: 9 },
-  { name: 'Straßensperre Ost (B27)', kurz: 'Sperre Ost', x: 960, y: 520, r: 8 },
-  { name: 'Boot am Leinekanal', kurz: 'Boot', x: -560, y: -470, r: 7 },
+  { name: 'Bahnhof – letzter Zug', kurz: 'Bahnhof', x: -665, y: 908, r: 9 },
+  { name: 'Heli am Nordcampus', kurz: 'Heli Nord', x: 250, y: 1400, r: 9 },
+  { name: 'Straßensperre am Albaniplatz', kurz: 'Sperre', x: 337, y: 626, r: 8 },
+  { name: 'Lkw am Nikolaikirchhof', kurz: 'Lkw', x: -221, y: 324, r: 8 },
+  { name: 'Heli am Wilhelmsplatz', kurz: 'Heli', x: 61, y: 596, r: 9 },
+  { name: 'Konvoi am Theaterplatz', kurz: 'Konvoi', x: 266, y: 833, r: 8 },
+  { name: 'Boot am Waageplatz', kurz: 'Boot', x: -364, y: 893, r: 7 },
+  { name: 'Heli am Markt', kurz: 'Heli', x: -153, y: 494, r: 9 },
 ];
-
-export const ZELLE = 250;
-export const ZELLEN_X = Math.round((SPIELGEBIET[2] - SPIELGEBIET[0]) / ZELLE);
-export const ZELLEN_Y = Math.round((SPIELGEBIET[3] - SPIELGEBIET[1]) / ZELLE);
-export const ZELLEN = ZELLEN_X * ZELLEN_Y;
 /** Zeit bis zum Ausziehen (s) */
 export const AUSZIEHEN = 8;
-/** Schaden je Sekunde in der Seuche */
-export const SEUCHE_SCHADEN = 1.2;
+/** Schaden je Sekunde in der Seuche, je Phase */
+export const SEUCHE_SCHADEN = [1.5, 2, 3, 4, 6];
+/** So viele Sekunden nach Beginn der Evakuierung öffnet der Ausgang */
+export const AUSGANG_AUF = 40;
 
-export const zelleVon = (x: number, y: number) => {
-  const i = Math.floor((x - SPIELGEBIET[0]) / ZELLE), j = Math.floor((y - SPIELGEBIET[1]) / ZELLE);
-  return i < 0 || j < 0 || i >= ZELLEN_X || j >= ZELLEN_Y ? -1 : j * ZELLEN_X + i;
+export interface Kreis { x: number; y: number; r: number }
+export const imKreis = (k: Kreis, x: number, y: number, rand = 0) => Math.hypot(x - k.x, y - k.y) < k.r - rand;
+
+export type SzenarioId = 'ring' | 'wander' | 'flut' | 'blitz';
+/** radien der drei Kreise */
+export const SZENARIEN: Record<SzenarioId, { name: string; text: string; radien: [number, number, number] }> = {
+  ring: { name: 'Der Ring zieht sich zu', text: 'Die Seuche kommt von allen Seiten.', radien: [430, 180, 45] },
+  wander: { name: 'Die Zone wandert', text: 'Kein Ort bleibt sicher. Rechnet mit weiten Wegen.', radien: [380, 170, 45] },
+  flut: { name: 'Die Flut', text: 'Die Seuche rollt aus einer Richtung über die Stadt.', radien: [520, 230, 45] },
+  blitz: { name: 'Blitzausbruch', text: 'Die Zone ist sofort klein. Sucht euch schnell eine Waffe.', radien: [260, 130, 40] },
 };
-export const zellenMitte = (z: number) => ({ x: SPIELGEBIET[0] + ((z % ZELLEN_X) + 0.5) * ZELLE, y: SPIELGEBIET[1] + (Math.floor(z / ZELLEN_X) + 0.5) * ZELLE });
+const IDS = Object.keys(SZENARIEN) as SzenarioId[];
+export const HIMMEL = ['Norden', 'Nordosten', 'Osten', 'Südosten', 'Süden', 'Südwesten', 'Westen', 'Nordwesten'];
 
-export class Runde {
+/** Nur die Uhr der Runde – mehr weiß der Client nicht (die künftigen Kreise bleiben beim Server) */
+export class Ablauf {
   /** Sekunden seit Rundenstart */
   zeit = 0;
   readonly start: number[] = [];
   readonly gesamt: number;
-  /** Reihenfolge, in der die Viertel fallen */
-  readonly folge: number[];
-  /** Zellen, die nie fallen (Ausgänge, letzter Kern) */
-  readonly sicher = new Set<number>();
-  /** Platz einer Zelle in der Folge (Infinity = fällt nie) */
-  private rang: Float64Array;
-  /** Anteil (0…1) der Fallreihenfolge, an dem die Zelle fällt; Infinity = fällt nie */
-  fallAnteil(x: number, y: number) { const z = zelleVon(x, y); return z < 0 ? 0 : this.rang[z] / Math.max(1, this.folge.length); }
-
-  constructor(readonly tempo: number, readonly kern: number, readonly ausgaenge: Ausgang[], saat: number) {
+  constructor(readonly tempo: number) {
     let s = 0;
     for (const p of PHASEN) { this.start.push(s); s += p.dauer * tempo; }
     this.gesamt = s;
-    for (const a of ausgaenge) this.sicher.add(zelleVon(a.x, a.y));
-    // Kern und seine Nachbarn bleiben bis zum Schluss sauber
-    const kx = kern % ZELLEN_X, ky = Math.floor(kern / ZELLEN_X);
-    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) if (Math.abs(i) + Math.abs(j) <= 1) {
-      const x = kx + i, y = ky + j;
-      if (x >= 0 && y >= 0 && x < ZELLEN_X && y < ZELLEN_Y) this.sicher.add(y * ZELLEN_X + x);
-    }
-    // Korridore vom Kern zu jedem Ausgang bleiben frei (Fluchtwege)
-    const km = zellenMitte(kern);
-    for (const a of ausgaenge) {
-      const l = Math.hypot(a.x - km.x, a.y - km.y), n = Math.ceil(l / 60);
-      for (let i = 0; i <= n; i++) { const z = zelleVon(km.x + (a.x - km.x) * (i / n), km.y + (a.y - km.y) * (i / n)); if (z >= 0) this.sicher.add(z); }
-    }
-    let r = saat || 1;
-    const zufall = () => ((r = (r * 16807) % 2147483647) / 2147483647);
-    const rest: { z: number; d: number }[] = [];
-    for (let z = 0; z < ZELLEN; z++) {
-      if (this.sicher.has(z)) continue;
-      const x = z % ZELLEN_X, y = Math.floor(z / ZELLEN_X);
-      rest.push({ z, d: Math.hypot(x - kx, y - ky) + zufall() * 1.6 });
-    }
-    rest.sort((a, b) => b.d - a.d);
-    this.folge = rest.map((r) => r.z);
-    this.rang = new Float64Array(ZELLEN).fill(Infinity);
-    this.folge.forEach((z, i) => { this.rang[z] = i; });
   }
-
   /** Phase-Index (0 … 4), 5 = vorbei */
   get phase() { let p = 0; while (p < PHASEN.length && this.zeit >= this.start[p] + PHASEN[p].dauer * this.tempo) p++; return p; }
   get vorbei() { return this.zeit >= this.gesamt; }
@@ -100,47 +77,82 @@ export class Runde {
     const abend = Math.min(1, Math.max(0, (u - 19) / 2)), morgen = Math.min(1, Math.max(0, (7 - u) / 2));
     return u >= 12 ? abend : morgen;
   }
+}
 
-  /** Wie viele Viertel sind gefallen (Kommazahl, fürs Ankündigen) */
-  private gefallen(zeit = this.zeit) {
-    const von = this.start[2], bis = this.gesamt - 60 * this.tempo;
-    if (zeit < von) return 0;
-    return Math.min(1, (zeit - von) / (bis - von)) * this.folge.length;
+export class Runde extends Ablauf {
+  readonly szenario: SzenarioId;
+  /** Himmelsrichtung, aus der die Flut kommt (0 = Norden, im Uhrzeigersinn, 8 Stufen) */
+  readonly aus: number;
+  /** Start (ganze Stadt), Nacht 1, Nacht 2, Ende (um den Ausgang) */
+  readonly kreise: Kreis[];
+  /** Nummer des einen Ausgangs */
+  readonly ausgangNr: number;
+  /** je Kreiswechsel: von, bis (Rundenzeit) */
+  readonly wechsel: [number, number][];
+
+  constructor(tempo: number, readonly ausgaenge: Ausgang[], saat: number, wahl?: SzenarioId) {
+    super(tempo);
+    let s = saat || 1;
+    const zufall = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    zufall();
+    const sz = this.szenario = wahl ?? IDS[Math.floor(zufall() * IDS.length)], S = SZENARIEN[sz], [r1, r2, r3] = S.radien;
+    this.ausgangNr = Math.floor(zufall() * ausgaenge.length);
+    const a = ausgaenge[this.ausgangNr], [gx0, gy0, gx1, gy1] = SPIELGEBIET, mx = (gx0 + gx1) / 2, my = (gy0 + gy1) / 2;
+    // rückwärts vom Ausgang: jeder frühere Kreis liegt so weit daneben, wie es das Szenario will. Bis zu 60 Versuche, damit er in der Stadt bleibt
+    const davor = (k: Kreis, r: number, von: number, bis: number, richtung?: number): Kreis => {
+      let best: Kreis = { x: k.x, y: k.y, r }, bw = -Infinity;
+      for (let v = 0; v < 60; v++) {
+        const w = richtung === undefined ? zufall() * Math.PI * 2 : richtung + (zufall() - 0.5) * 0.7, d = (von + (bis - von) * zufall()) * r;
+        const q = { x: k.x + Math.sin(w) * d, y: k.y + Math.cos(w) * d, r }, rand = r * 0.55;
+        // wie weit ragt er aus dem Gebiet, danach lieber nahe der Innenstadt (dort stehen die Häuser)
+        const raus = Math.max(0, gx0 + rand - q.x) + Math.max(0, q.x - gx1 + rand) + Math.max(0, gy0 + rand - q.y) + Math.max(0, q.y - gy1 + rand);
+        const wert = -raus * 10 - Math.hypot(q.x - mx, q.y - my) * 0.3 * zufall();
+        if (wert > bw) { bw = wert; best = q; }
+      }
+      return best;
+    };
+    // Flut: die Kreise wandern immer in dieselbe Richtung, also liegen die früheren alle auf der Seite, von der die Seuche kommt
+    const vonW = Math.atan2(mx - a.x, my - a.y) + (zufall() - 0.5), spanne: [number, number] = sz === 'ring' ? [0.2, 0.6] : sz === 'flut' ? [0.75, 0.95] : sz === 'wander' ? [1.0, 1.3] : [0.7, 1.0];
+    const k3: Kreis = { x: a.x, y: a.y, r: r3 };
+    const k2 = davor(k3, r2, ...spanne, sz === 'flut' ? vonW : undefined), k1 = davor(k2, r1, ...(spanne.map((q) => q * 0.6) as [number, number]), sz === 'flut' ? vonW : undefined);
+    const k0: Kreis = { x: k1.x, y: k1.y, r: Math.min(k1.r + 1150, Math.max(...[[gx0, gy0], [gx1, gy0], [gx0, gy1], [gx1, gy1]].map(([x, y]) => Math.hypot(x - k1.x, y - k1.y)))) }; // höchstens so weit, wie die Wand am ersten Tag schafft
+    this.kreise = [k0, k1, k2, k3];
+    this.aus = ((Math.round(Math.atan2(k1.x - k3.x, k1.y - k3.y) / (Math.PI / 4)) % 8) + 8) % 8;
+    const st = this.start, t = tempo;
+    // erster Kreis: die Wand kommt vom Stadtrand mit 5 m/s (Rennen 6,8) und steht pünktlich zur Nacht
+    this.wechsel = [[Math.max(st[0] + 10 * t, st[1] - ((k0.r - k1.r) / 5) * t), st[1]], [st[2] + 15 * t, st[3] - 15 * t], [st[4], st[4] + 85 * t]];
   }
-  /** Zustand je Zelle: 0 sauber, 1 angekündigt (nächste ~45 s), 2 verseucht */
-  seuche(): Uint8Array {
-    const a = new Uint8Array(ZELLEN);
-    const jetzt = Math.floor(this.gefallen()), bald = Math.floor(this.gefallen(this.zeit + 45 * this.tempo));
-    for (let i = 0; i < bald; i++) a[this.folge[i]] = i < jetzt ? 2 : 1;
-    return a;
+
+  get ausgang() { return this.ausgaenge[this.ausgangNr]; }
+  get lagebericht() { const S = SZENARIEN[this.szenario]; return { name: S.name, text: this.szenario === 'flut' ? `Die Seuche rollt aus ${HIMMEL[this.aus]} über die Stadt.` : S.text }; }
+  /** sicherer Kreis zur Zeit zeit */
+  kreis(zeit = this.zeit): Kreis {
+    let k = this.kreise[0];
+    this.wechsel.forEach(([von, bis], i) => {
+      if (zeit <= von) return;
+      const f = Math.min(1, (zeit - von) / (bis - von)), a = this.kreise[i], b = this.kreise[i + 1];
+      k = { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, r: a.r + (b.r - a.r) * f };
+    });
+    return k;
   }
+  /** angekündigter nächster Kreis: Tag 1 → Nacht 1, ab Nacht 1 → Nacht 2, ab Nacht 2 → Ausgang */
+  get ziel(): Kreis { return this.kreise[[1, 2, 2, 3, 3, 3][this.phase]]; }
+  /** zieht sich der Kreis gerade zu? */
+  get zieht() { return this.wechsel.some(([a, b]) => this.zeit > a && this.zeit < b); }
   verseucht(x: number, y: number) {
-    const z = zelleVon(x, y);
-    if (z < 0) return true; // außerhalb des Spielgebiets: Sperrzone
-    return this.rang[z] < Math.floor(this.gefallen());
+    if (x < SPIELGEBIET[0] || y < SPIELGEBIET[1] || x > SPIELGEBIET[2] || y > SPIELGEBIET[3]) return true; // Sperrzone um das Spielgebiet
+    return !imKreis(this.kreis(), x, y);
   }
+  /** bleibt der Ort auch nach dem nächsten Zusammenziehen sicher? */
+  bleibt(x: number, y: number) { return !this.verseucht(x, y) && imKreis(this.ziel, x, y); }
 
-  /** Ausgang offen? Bahnhof auch am Ende von Nacht 1 (Frühzug), Heli nur in den ersten 2 Minuten der Evakuierung */
-  offen(i: number): boolean {
-    const t = this.zeit, ev = this.start[4];
-    if (t >= this.gesamt) return false;
-    const a = this.ausgaenge[i];
-    if (a.kurz === 'Bahnhof' && t >= this.start[2] - 60 * this.tempo && t < this.start[2]) return true;
-    if (t < ev) return false;
-    if (a.kurz === 'Heli') return t < ev + 120 * this.tempo;
-    return true;
-  }
-  /** öffnet in den nächsten s Sekunden (Spielzeit) oder ist offen */
-  offenBald(i: number, s: number): boolean {
-    const alt = this.zeit;
-    for (let t = 0; t <= s; t += 10) { this.zeit = alt + t; if (this.offen(i)) { this.zeit = alt; return true; } }
-    this.zeit = alt;
-    return false;
-  }
-  offenBits() { let b = 0; for (let i = 0; i < this.ausgaenge.length; i++) if (this.offen(i)) b |= 1 << i; return b; }
+  /** Welcher Ausgang ist es? Erst ab Nacht 2 verraten, sonst -1 */
+  get bekannt() { return this.zeit >= this.start[3] ? this.ausgangNr : -1; }
+  get ausgangZeit() { return this.start[4] + AUSGANG_AUF * this.tempo; }
+  get offen() { return this.zeit >= this.ausgangZeit && this.zeit < this.gesamt; }
 
   /** Wann der Koffer auftaucht */
   get kofferZeit() { return this.start[1]; }
-  /** 19.12. Nacht: Versorgungsabwürfe (Rundenzeit der Ankündigung) – Tag 1 nach 2:30, Tag 2 nach 1:40, Nacht 2 nach 1:00 */
-  get abwurfZeiten() { return [this.start[0] + 150 * this.tempo, this.start[2] + 100 * this.tempo, this.start[3] + 60 * this.tempo]; }
+  /** Versorgungsabwürfe (Rundenzeit der Ankündigung) */
+  get abwurfZeiten() { return [this.start[0] + 115 * this.tempo, this.start[2] + 60 * this.tempo, this.start[3] + 30 * this.tempo]; }
 }

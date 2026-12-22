@@ -7,8 +7,9 @@ import type { Paket } from './kachelformat.js';
 export const KAT = {
   WOHNUNG: 0, SUPERMARKT: 1, APOTHEKE: 2, ARZT: 3, GASTRO: 4, KNEIPE: 5, KLEIDUNG: 6, ELEKTRONIK: 7,
   JUWELIER: 8, BANK: 9, FRISEUR: 10, LADEN: 11, BUERO: 12, BAECKER: 13, RATSKELLER: 14, ZENTRALE: 15, WIRTSHAUS: 16,
+  MUSEUM: 17, THEATER: 18, SCHULE: 19, BIBLIOTHEK: 20,
 } as const;
-export const KAT_NAME = ['Wohnung', 'Supermarkt', 'Apotheke', 'Arztpraxis', 'Restaurant', 'Kneipe', 'Modeladen', 'Elektronik', 'Juwelier', 'Bank', 'Friseur', 'Laden', 'Büro', 'Bäckerei', 'Ratskeller', 'Broweg-Zentrale', 'Wirtshaus'];
+export const KAT_NAME = ['Wohnung', 'Supermarkt', 'Apotheke', 'Arztpraxis', 'Restaurant', 'Kneipe', 'Modeladen', 'Elektronik', 'Juwelier', 'Bank', 'Friseur', 'Laden', 'Büro', 'Bäckerei', 'Ratskeller', 'Broweg-Zentrale', 'Wirtshaus', 'Museum', 'Theater', 'Schule', 'Bibliothek'];
 
 const REGELN: [RegExp, number][] = [
   [/jewelry/, KAT.JUWELIER], [/pharmacy|chemist/, KAT.APOTHEKE], [/doctors|dentist|clinic|hospital/, KAT.ARZT],
@@ -87,6 +88,11 @@ const SAETZE: Record<number, { wand: Teil[]; mitte: Teil[]; gitter: number; thek
   [KAT.LADEN]: { wand: [T('regal', 2.0, 0.45, 2.0, [1.0, 1.5])], mitte: [T('tisch', 1.4, 0.8, 0.85, [0.86])], gitter: 2.8, theke: T('kasse', 1.6, 0.6, 1.0, [1.01]), dichte: 0.85 },
   // Broweg-Zentrale (Brauweg 23): Arbeitsplätze mit Bildschirm, Aktenregale, Wandbildschirm (Sofas waren zu viele)
   [KAT.ZENTRALE]: { wand: [T('regal', 1.6, 0.4, 2.0, [1.0, 1.6]), T('fernseher', 1.4, 0.45, 0.55, [0.55]), T('schrank', 1.2, 0.5, 2.0, [1.2]), T('regal', 1.6, 0.4, 2.0, [1.0, 1.6])], mitte: [T('schreibtisch', 1.6, 0.8, 0.75, [0.76]), T('stuhl', 0.55, 0.55, 1.0, [], false)], gitter: 2.4, dichte: 0.9 },
+  // Öffentliche Gebäude (22.12.), vorher alle als Büro eingerichtet
+  [KAT.MUSEUM]: { wand: [T('vitrine', 1.6, 0.5, 1.6, [0.9, 0.9]), T('vitrine', 1.6, 0.5, 1.6, [0.9, 0.9]), T('sofa', 1.8, 0.55, 0.8)], mitte: [T('vitrine', 1.2, 0.6, 1.0, [0.57])], gitter: 3.4, theke: T('kasse', 1.8, 0.6, 1.0, [1.01]), dichte: 0.7 },
+  [KAT.THEATER]: { wand: [T('sofa', 1.8, 0.7, 0.8), T('sofa', 1.8, 0.7, 0.8), T('regal', 2.0, 0.4, 2.0, [1.2, 1.6])], mitte: [T('tisch', 0.7, 0.7, 1.05, [1.06]), T('hocker', 0.4, 0.4, 0.75, [], false)], gitter: 3.4, theke: T('theke', 3.6, 0.8, 1.1, [1.11]), dichte: 0.6 },
+  [KAT.SCHULE]: { wand: [T('schrank', 1.2, 0.5, 2.0, [1.2]), T('regal', 1.6, 0.4, 2.0, [1.0, 1.6]), T('kommode', 1.2, 0.5, 0.9, [0.9])], mitte: [T('tisch', 1.3, 0.55, 0.75, [0.76]), T('stuhl', 0.45, 0.45, 0.9, [], false)], gitter: 2.2, dichte: 0.85 },
+  [KAT.BIBLIOTHEK]: { wand: [T('regal', 2.0, 0.4, 2.0, [1.0, 1.6])], mitte: [T('gondel', 2.4, 0.8, 1.9, [0.6, 1.2])], gitter: 3.2, theke: T('theke', 2.6, 0.7, 1.0, [1.01]), dichte: 0.85 },
   [KAT.BUERO]: { wand: [T('schrank', 1.2, 0.5, 2.0, [1.2]), T('regal', 1.6, 0.4, 2.0, [1.0, 1.6])], mitte: [T('schreibtisch', 1.6, 0.8, 0.75, [0.76]), T('stuhl', 0.55, 0.55, 1.0, [], false)], gitter: 2.6, dichte: 0.8 },
 };
 
@@ -190,6 +196,17 @@ export class Haeuser {
 
   /** nur für Proben: andere Zufallsreihe für alle Einrichtungen */
   salz = 0;
+  /** Bodenplatz für sperrige Beute (Bretter, 1,8 m lang) nahe (x, y): 0,9 m Luft zur Außenwand, nicht in einem Möbel; null = bleibt, wo sie ist */
+  sperrplatz(h: number, x: number, y: number): { x: number; y: number } | null {
+    const r = this.ringe[h], n = r.length / 2;
+    const luft = (px: number, py: number) => { for (let i = 0, j = n - 1; i < n; j = i++) { const ax = r[j * 2], ay = r[j * 2 + 1], ux = r[i * 2] - ax, uy = r[i * 2 + 1] - ay, t = Math.max(0, Math.min(1, ((px - ax) * ux + (py - ay) * uy) / (ux * ux + uy * uy || 1))); if (Math.hypot(px - ax - ux * t, py - ay - uy * t) < 0.9) return false; } return drinnen(px, py, r); };
+    if (luft(x, y)) return null;
+    for (const d of [0.7, 1.0, 1.3, 1.7, 2.2]) for (let a = 0; a < 12; a++) {
+      const px = x + Math.cos(a * Math.PI / 6) * d, py = y + Math.sin(a * Math.PI / 6) * d;
+      if (luft(px, py) && !this.einrichtung(h).kaesten.some((k) => ueberlappt(ecken({ x: px, y: py, ux: 1, uy: 0, w: 0.5, t: 0.5 }), ecken(k)))) return { x: px, y: py };
+    }
+    return null;
+  }
   einrichtung(h: number): Einrichtung {
     let e = this.cache.get(h);
     if (!e) { e = this.einrichten(h); this.cache.set(h, e); }
@@ -405,7 +422,7 @@ export class Haeuser {
       const beiwerk = satz.mitte[1] ?? (teil.art === 'tisch' || teil.art === 'schreibtisch' ? T('stuhl', 0.45, 0.45, 0.9, [], false) : null);
       if (beiwerk && !warteTisch && (teil.art === 'tisch' || teil.art === 'schreibtisch')) {
         for (const [sa, sb] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
-          if (teil.art === 'schreibtisch' && sb !== 1) continue;
+          if ((teil.art === 'schreibtisch' || kat === KAT.SCHULE) && sb !== 1) continue; // Schulbänke: alle schauen in eine Richtung
           const da = sa * (teil.w / 2 + 0.35), db = sb * (teil.t / 2 + 0.35);
           const sx = x + kux * da - kuy * db, sy = y + kuy * da + kux * db;
           if (!drinnen(sx, sy, ring) || zufall() < 0.2) continue;
@@ -500,6 +517,17 @@ export class Haeuser {
       }
       // kein Platz davor: niedrige Möbel tragen sie oben, sonst bleibt sie weg (Beute fällt auf den nächsten Platz)
       if (!p.kiste && k.h <= 1.2 && k.t >= 0.4) p.kiste = { x: p.x, y: p.y, z: k.h, w };
+    }
+    // 22.12.: Kisten sind seit dem 21.12. 0,81 × 0,51 m groß und nur in 22,5°-Schritten gedreht – auf schmalen Wandmöbeln stießen sie durch die Fassade
+    for (const p of plaetze) {
+      const q = p.kiste; if (!q || q.spind) continue;
+      const w = Math.round(q.w / (Math.PI / 8)) * (Math.PI / 8), ux = Math.cos(w), uy = Math.sin(w);
+      const geht = (x: number, y: number) => ecken({ x, y, ux, uy, w: 0.83, t: 0.55 }).every(([a, b]) => drinnen(a, b, ring));
+      if (geht(q.x, q.y)) continue;
+      such: for (const d of [0.05, 0.1, 0.15, 0.2, 0.3, 0.4]) for (let a = 0; a < 8; a++) {
+        const x = q.x + Math.cos(w + a * Math.PI / 4) * d, y = q.y + Math.sin(w + a * Math.PI / 4) * d;
+        if (geht(x, y)) { q.x = x; q.y = y; break such; }
+      }
     }
     return { kaesten, plaetze };
   }

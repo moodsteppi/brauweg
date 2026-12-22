@@ -7,7 +7,7 @@ export interface Ausbau { id: AusbauId; name: string; text: string; bretter: num
 export type AusbauId = 'tuer' | 'werkbank' | 'funk' | 'bett';
 
 export const AUSBAU: Ausbau[] = [
-  { id: 'tuer', name: 'Verstärkte Tür', text: 'Barrikade hält doppelt so viel aus', bretter: 4, teile: {} },
+  { id: 'tuer', name: 'Verstärkte Eingänge', text: 'Tür und Fenster halten doppelt so viel aus', bretter: 4, teile: {} },
   { id: 'werkbank', name: 'Werkbank', text: '+3 Rucksackplätze fürs ganze Team', bretter: 4, teile: { elektronik: 1 } },
   { id: 'funk', name: 'Funkgerät', text: 'Zeigt fremde Verstecke und den Koffer auf der Karte', bretter: 0, teile: { elektronik: 2 } },
   { id: 'bett', name: 'Feldbett', text: 'Im Versteck heilt das Team langsam', bretter: 2, teile: { medizin: 1 } },

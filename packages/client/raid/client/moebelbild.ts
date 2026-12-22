@@ -115,9 +115,10 @@ function sortiment(kat: number): Sortiment {
     case KAT.BAECKER: return SORTIMENT.baecker;
     case KAT.APOTHEKE: return SORTIMENT.apotheke;
     case KAT.KLEIDUNG: return SORTIMENT.kleidung;
-    case KAT.GASTRO: case KAT.KNEIPE: case KAT.RATSKELLER: case KAT.WIRTSHAUS: return SORTIMENT.flaschen;
+    case KAT.GASTRO: case KAT.KNEIPE: case KAT.RATSKELLER: case KAT.WIRTSHAUS: case KAT.THEATER: return SORTIMENT.flaschen;
     case KAT.FRISEUR: return SORTIMENT.friseur;
     case KAT.BANK: case KAT.BUERO: case KAT.ARZT: case KAT.ZENTRALE: return SORTIMENT.ordner;
+    case KAT.SCHULE: case KAT.BIBLIOTHEK: return SORTIMENT.buecher;
     case KAT.WOHNUNG: return SORTIMENT.buecher;
     default: return SORTIMENT.supermarkt;
   }
@@ -150,7 +151,7 @@ function stueck(b: Bauer, k: Kasten, z: number, zufall: () => number, kat: numbe
     case 'regal': case 'gondel': {
       const gondel = k.art === 'gondel';
       // Gastro/Kneipe/Ratskeller: Wandregal als Rückbar (dunkles Holz, Spiegelrückwand, Flaschen mit Hals) – vorher Quader wie Bücher
-      const bar = !gondel && (kat === KAT.GASTRO || kat === KAT.KNEIPE || kat === KAT.RATSKELLER || kat === KAT.WIRTSHAUS);
+      const bar = !gondel && (kat === KAT.THEATER || kat === KAT.GASTRO || kat === KAT.KNEIPE || kat === KAT.RATSKELLER || kat === KAT.WIRTSHAUS);
       const rahmen = gondel ? GRAU : bar ? HOLZ[(k.v + 5) % HOLZ.length].map((c) => c * 0.55) as Farbe : k.v % 2 && kat !== KAT.APOTHEKE ? holz : WEISS; // Apotheke immer weiß
       // Rückwand: Gondel mittig, Wandregal als dünne Platte auf der Wandseite (bis 11.12. ein voller Quader über die ganze Tiefe,
       // der nur wegen der falsch gewickelten Seitenflächen offen aussah)
@@ -353,7 +354,7 @@ function stueck(b: Bauer, k: Kasten, z: number, zufall: () => number, kat: numbe
           Q(a, c0 + ks * 0.002, 0.065, 0.002, h + 0.09, h + 0.22, hex(0x1d3f7a), 1.3);
         }
       }
-      if (k.art === 'theke' && (kat === KAT.KNEIPE || kat === KAT.GASTRO || kat === KAT.RATSKELLER || kat === KAT.WIRTSHAUS) && w > 1.4) {
+      if (k.art === 'theke' && (kat === KAT.THEATER || kat === KAT.KNEIPE || kat === KAT.GASTRO || kat === KAT.RATSKELLER || kat === KAT.WIRTSHAUS) && w > 1.4) {
         // Zapfanlage (11.12.): Säule mit Querbalken, drei Hähne mit schwarzen Griffen, Tropfblech, Gläser auf der Personalseite
         const zx = -w * 0.18, zc = ps * t * 0.15;
         Q(zx, zc, 0.09, 0.09, h, h + 0.42, METALL, 1.2); Q(zx, zc, 0.5, 0.08, h + 0.36, h + 0.44, METALL, 1.2);
@@ -608,7 +609,7 @@ function stueck(b: Bauer, k: Kasten, z: number, zufall: () => number, kat: numbe
       // Scheibenreste unten im Rahmen, Splitter auf dem Auslageboden, wenige übrig gebliebene Stücke (Gold/Silber) auf Samt
       const zs = h * 0.55;
       Q(0, 0, w, t, 0, zs, DUNKEL);
-      Q(0, 0, w - 0.04, t - 0.04, zs, zs + 0.012, kat === KAT.JUWELIER ? hex(0x1c2a4a) : WEISS); // Samt bzw. Auslageboden
+      Q(0, 0, w - 0.04, t - 0.04, zs, zs + 0.012, kat === KAT.JUWELIER ? hex(0x1c2a4a) : kat === KAT.MUSEUM ? hex(0x4a1820) : WEISS); // Samt bzw. Auslageboden
       for (const a of [-1, 1]) for (const c of [-1, 1]) Q(a * (w / 2 - 0.012), c * (t / 2 - 0.012), 0.024, 0.024, zs, h, METALL);
       for (const c of [-1, 1]) Q(0, c * (t / 2 - 0.012), w, 0.024, h - 0.024, h, METALL);
       for (const a of [-1, 1]) Q(a * (w / 2 - 0.012), 0, 0.024, t, h - 0.024, h, METALL);
