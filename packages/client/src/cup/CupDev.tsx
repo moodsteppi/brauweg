@@ -41,6 +41,8 @@ function gemerkt(): string {
   }
 }
 
+const runden = (n: number): string => (n === 1 ? '1 Runde' : `${n} Runden`);
+
 const datum = (tag: string): string => `${tag.slice(8, 10)}.${tag.slice(5, 7)}.`;
 
 function mmss(ms: number): string {
@@ -251,7 +253,7 @@ export function CupDev(): React.JSX.Element {
         !r.imCup
           ? 'Vor dem 24.12. und nach dem 31.12. spielen sie nicht — oben einen Cup-Tag wählen.'
           : r.gebucht > 0
-            ? `${r.gebucht} Runden am ${datum(r.tag)} gebucht.`
+            ? `${runden(r.gebucht)} am ${datum(r.tag)} gebucht.`
             : 'Schon auf Stand: Für diese Uhrzeit haben sie ihr Tagesziel erreicht.',
       );
       setFassung((n) => n + 1);
@@ -337,7 +339,7 @@ export function CupDev(): React.JSX.Element {
               {takt.letzteGebucht === null
                 ? 'läuft …'
                 : takt.letzteGebucht > 0
-                  ? `${takt.letzteGebucht} Runden gebucht`
+                  ? `${runden(takt.letzteGebucht)} gebucht`
                   : 'nichts gebucht (Tagesziel für diese Uhrzeit erreicht)'}
               {` · bucht automatisch auf den ${datum(takt.tag)}, alle ${Math.round(takt.taktMs / 60000)} Min.`}
             </p>
