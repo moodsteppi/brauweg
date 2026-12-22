@@ -1,6 +1,7 @@
 // Übernommen aus der Werkstatt (entwuerfe/pc-spiel/spiel/src/client/baeume.ts) per werkzeug/nach_broweg.py – dort ändern, nicht hier.
 // Straßenbäume aus OpenStreetMap als Instanzen: Stamm + Krone aus Klumpen.
 import * as THREE from 'three';
+import { rindeEinlegen, stammForm } from './rinde.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 /**
@@ -227,7 +228,7 @@ function laubKrone(teile: THREE.BufferGeometry[], spitzen: [THREE.Vector3, THREE
   const blatt = [0.25 + ton * 0.1, 0.4 + ton * 0.05, 0.1 + ton * 0.02];
   for (let i = 0; i < pos.count; i++) {
     // Äste dunkel wie der Stamm (hellgraue Äste wirkten unter der Krone wie Kunststoff)
-    if (i < astEcken) { const t = 0.8 + zufall() * 0.3; farben.set([0.11 * t, 0.085 * t, 0.06 * t], i * 3); continue; }
+    if (i < astEcken) { const t = 0.8 + zufall() * 0.3; farben.set([0.105 * t, 0.094 * t, 0.08 * t], i * 3); continue; }
     // Normale halb von der Kronenmitte weg, halb nach oben: Unterseite bleibt grün statt fast schwarz (durchscheinendes Laub)
     const x = pos.getX(i) - mitte.x, y = pos.getY(i) - mitte.y, zz = pos.getZ(i) - mitte.z, l = Math.hypot(x, y, zz) || 1;
     const nx = (x / l) * 0.6, ny = (y / l) * 0.6 + 0.4, nz = (zz / l) * 0.6, nl = Math.hypot(nx, ny, nz) || 1;
@@ -255,7 +256,8 @@ export class Baeume {
   constructor(private punkte: ([number, number] | [number, number, number] | [number, number, number, number])[], hoehe: (x: number, y: number) => number, schatten: boolean, private nah = 90, private weit = 900, winter = false) {
     // Stammfarbe je Baum über Instanzfarbe (Birken weiß), Grundfarbe deshalb weiß
     const stammM = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 });
-    const stammBraun = new THREE.Color(winter ? 0x514a42 : 0x5c4c3e), stammBirke = new THREE.Color(0xcfcac0);
+    rindeEinlegen(stammM);
+    const stammBraun = new THREE.Color(winter ? 0x5a554e : 0x6b6258), stammBirke = new THREE.Color(0xcfcac0);
     const kroneM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide, map: winter ? zweigTextur() : laubTextur(), alphaTest: 0.4 });
     // Karten beidseitig: Rückseiten nicht umdrehen, sonst ist eine Seite schwarz
     kroneM.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', '')); };
@@ -293,8 +295,7 @@ export class Baeume {
       this.toene.push(ton);
     });
     for (const [detail, stammSeiten, mitSchatten] of [[3, 7, schatten], [0, 4, false]] as const) {
-      const stammG = new THREE.CylinderGeometry(0.17, 0.27, 5.2, stammSeiten);
-      stammG.translate(0, 2.6, 0);
+      const stammG = stammForm(stammSeiten, detail > 0);
       const stamm = new THREE.InstancedMesh(stammG, stammM, punkte.length);
       stamm.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(punkte.length * 3).fill(1), 3);
       stamm.castShadow = mitSchatten; stamm.count = 0;

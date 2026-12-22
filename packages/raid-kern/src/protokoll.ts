@@ -38,6 +38,8 @@ export interface Eingabe extends Absicht {
   ablegen?: [number, number, number, number?];
   /** Plätze tauschen: laufende Nr., von, nach (1–5) */
   umsetzen?: [number, number, number];
+  /** 22.12.: umlagern im Versteck: laufende Nr., 1 = holen / 0 = einlagern, Art-Nr., Anzahl, Feld im Fach (−1 = Beute), Platz der Leiste (1–5) */
+  lagern?: [number, number, number, number, number, number?];
 }
 
 export type AnServer =
@@ -65,7 +67,7 @@ export type ZombieZeile = [number, number, number, number, number, number, numbe
 export interface Steckbrief { id: number; name: string; skin: string; team: number; bot: boolean; /** erledigte Spieler dieser Runde */ kills?: number }
 
 export type AnClient =
-  | { t: 'willkommen'; id: number; team: number; modus: Modus; spieler: Steckbrief[]; dinge: DingZeile[]; runde?: RundeInfo | null }
+  | { t: 'willkommen'; id: number; team: number; modus: Modus; spieler: Steckbrief[]; dinge: DingZeile[]; runde?: RundeInfo | null; umgerissen?: number[] }
   | { t: 'dazu'; s: Steckbrief }
   /** 20.12.: zwischen zwei Ständen nur die Spielerzeilen (Server schickt so Spielerlagen mit 30/s statt 15/s) */
   | { t: 'zw'; tick: number; s: SpielerZeile[] }

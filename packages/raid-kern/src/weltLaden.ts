@@ -8,14 +8,19 @@ import { stufenHoehe, type Stufe } from './stufen.js';
 import { wallStufenBegehbar } from './wallstufen.js';
 import type { Strasse } from './wegnetz.js';
 import { feuertonnenOrte } from './feuertonnen.js';
+import { autosAufstellen, kulissenFinden } from './parkplaetze.js';
+import { FORMEN } from './fahrzeuge.js';
+import { autoMasse, GEGENSTAND, gegenstaendeFinden } from './rammen.js';
 
 /** strassen: wenn gegeben, stehen die Feuertonnen (feuertonnen.ts) als feste Kästen in der Kollision */
 export function weltAus(puffer: ArrayBuffer, gel: Gelaende, stufen: Stufe[] = [], strassen?: Strasse[]) {
   const paket = auspacken(puffer);
   const haeuser = new Haeuser(paket);
   const tonnen = strassen ? feuertonnenOrte(strassen, (x, y) => haeuser.bei(x, y) >= 0) : [];
+  const kulisse = kulissenFinden(paket); // eingebackene Autos raus, echte rein (parkplaetze.ts)
+  const moebel = gegenstaendeFinden(paket, kulisse.ringe); // Laternen, Bänke, Eimer: umfahrbare Kästen statt Wände (rammen.ts)
   const welt = new Grundrisse(paket, [...haeuser.festeKaesten(),
-    ...tonnen.map(([x, y]) => ({ x, y, ux: 1, uy: 0, w: 0.8, t: 0.8, boden: hoeheVon(gel, x, y), h: 0.95 }))]);
+    ...tonnen.map(([x, y]) => ({ x, y, ux: 1, uy: 0, w: 0.8, t: 0.8, boden: hoeheVon(gel, x, y), h: 0.95 }))], new Set([...kulisse.ringe, ...moebel.ringe]));
   const draussen = (x: number, y: number) => hoeheVon(gel, x, y);
   const stufe = stufenHoehe([...stufen, ...wallStufenBegehbar(gel, draussen)]); // Wall-Treppen begehbar (13.12.)
   const hoehe = (x: number, y: number) => {
@@ -24,5 +29,9 @@ export function weltAus(puffer: ArrayBuffer, gel: Gelaende, stufen: Stufe[] = []
     const d = draussen(x, y), s = stufe(x, y);
     return s > d ? s : d;
   };
-  return { welt, haeuser, hoehe, draussen, tonnen };
+  welt.gegenstaende = moebel.liste; moebel.liste.forEach((_, i) => welt.gegenstandFest(GEGENSTAND + i, i)); // vor den Autos: die weichen ihnen aus
+  const autos = autosAufstellen(kulisse.autos, welt, hoehe, strassen);
+  autos.forEach((a, id) => { const f = FORMEN[a.form]; welt.autoFest(id, a.x, a.y, a.z, a.kurs, f.lang, f.breit, f.hoch); welt.autoMassen.set(id, autoMasse(a.form)); if (a.kaputt) welt.autoFelge.add(id); });
+  welt.autoPlaetze = autos;
+  return { welt, haeuser, hoehe, draussen, tonnen, autos, kulissenAutos: kulisse.autos };
 }

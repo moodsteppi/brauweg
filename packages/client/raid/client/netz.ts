@@ -11,6 +11,8 @@ export interface Sitzung {
   ichId: number;
   team: number;
   steckbriefe: Map<number, Steckbrief>;
+  /** Straßenmöbel, das vor dem Beitritt schon umgefahren war */
+  umgerissen: number[];
   /** Gegenstände in der Welt beim Beitreten */
   dinge: DingZeile[];
   /** Ablauf der Runde (null = freies Spiel) */
@@ -28,7 +30,7 @@ export interface Sitzung {
 
 export class OfflineSitzung implements Sitzung {
   ichId = 0; team = 0; online = false;
-  steckbriefe = new Map<number, Steckbrief>();
+  steckbriefe = new Map<number, Steckbrief>(); umgerissen: number[] = [];
   dinge: DingZeile[] = [];
   runde: RundeInfo | null = null;
   private invVersion = -1;
@@ -49,7 +51,7 @@ export class OfflineSitzung implements Sitzung {
   takt() {
     this.raum.schritt();
     const ich = this.raum.teilnehmer.get(this.ichId);
-    const inv = ich && ich.inv.version !== this.invVersion ? ((this.invVersion = ich.inv.version), { ...sicht(ich.inv), lager: this.raum.lagerVon(ich.team) }) : undefined;
+    const inv = ich && ich.inv.version !== this.invVersion ? ((this.invVersion = ich.inv.version), { ...sicht(ich.inv), lager: this.raum.lagerVon(ich.team), fach: this.raum.fachVon(ich.team) }) : undefined;
     const vneu = this.vVersion !== this.raum.versteckVersion;
     this.vVersion = this.raum.versteckVersion;
     this.aufStand({ tick: this.raum.tick, ack: ich?.ack ?? 0, s: this.raum.zeilen(), z: this.raum.zombieZeilen(this.ichId), e: this.raum.ereignisse, inv, zeit: performance.now(), r: this.raum.rundeZeile(),
@@ -59,7 +61,7 @@ export class OfflineSitzung implements Sitzung {
 
 export class OnlineSitzung implements Sitzung {
   ichId = -1; team = 0; online = true;
-  steckbriefe = new Map<number, Steckbrief>();
+  steckbriefe = new Map<number, Steckbrief>(); umgerissen: number[] = [];
   dinge: DingZeile[] = [];
   runde: RundeInfo | null = null;
   aufStand: (s: Stand) => void = () => {};
@@ -88,7 +90,7 @@ export class OnlineSitzung implements Sitzung {
           this.runde = n.runde ?? null;
           this.ichId = n.id; this.team = n.team;
           for (const s of n.spieler) this.steckbriefe.set(s.id, s);
-          this.dinge = n.dinge;
+          this.dinge = n.dinge; this.umgerissen = n.umgerissen ?? [];
           ok();
         } else if (n.t === 'dazu') { this.steckbriefe.set(n.s.id, n.s); this.aufAenderung(); }
         else if (n.t === 'weg') { this.steckbriefe.delete(n.id); this.aufAenderung(); }

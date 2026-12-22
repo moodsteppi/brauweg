@@ -20,9 +20,11 @@ for (const e of ['pointerdown', 'keydown', 'touchstart']) addEventListener(e, kl
 // kostete sonst beim ersten Klick im Spiel ~55 ms (Ruckler direkt nach dem Ladebildschirm, wenn man die Maus fängt)
 try { klangStarten(); } catch { ctx = null; }
 
+/** Zugang für eigene Klangdateien (tiere/, autobild/): null, solange der Browser noch keinen Ton erlaubt */
+export const tonwerk = () => (ctx && haupt ? { ctx, haupt, rauschen: rauschen! } : null);
 /** lauter in der Nähe; pan -1 links … 1 rechts */
 const ladeUhren: ReturnType<typeof setTimeout>[] = [];
-function ausgang(laut: number, pan = 0): AudioNode | null {
+export function ausgang(laut: number, pan = 0): AudioNode | null {
   if (!ctx || !haupt || laut < 0.01) return null;
   const g = ctx.createGain(); g.gain.value = laut;
   const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan));
@@ -30,7 +32,7 @@ function ausgang(laut: number, pan = 0): AudioNode | null {
   return g;
 }
 
-function knall(ziel: AudioNode, dauer: number, freq: number, q = 0.8, start = 1) {
+export function knall(ziel: AudioNode, dauer: number, freq: number, q = 0.8, start = 1) {
   const c = ctx!, t = c.currentTime;
   const s = c.createBufferSource(); s.buffer = rauschen;
   const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(freq, t); f.frequency.exponentialRampToValueAtTime(freq * 0.15, t + dauer); f.Q.value = q;
@@ -38,14 +40,14 @@ function knall(ziel: AudioNode, dauer: number, freq: number, q = 0.8, start = 1)
   s.connect(f).connect(g).connect(ziel);
   s.start(t, Math.random() * 0.5); s.stop(t + dauer + 0.05);
 }
-function ton(ziel: AudioNode, dauer: number, von: number, bis: number, art: OscillatorType = 'sine', laut = 1) {
+export function ton(ziel: AudioNode, dauer: number, von: number, bis: number, art: OscillatorType = 'sine', laut = 1) {
   const c = ctx!, t = c.currentTime;
   const o = c.createOscillator(); o.type = art; o.frequency.setValueAtTime(von, t); o.frequency.exponentialRampToValueAtTime(bis, t + dauer);
   const g = c.createGain(); g.gain.setValueAtTime(laut, t); g.gain.exponentialRampToValueAtTime(0.001, t + dauer);
   o.connect(g).connect(ziel); o.start(t); o.stop(t + dauer + 0.05);
 }
 
-const nachAbstand = (d: number, weit = 60) => Math.max(0, 1 - d / weit) ** 1.6;
+export const nachAbstand = (d: number, weit = 60) => Math.max(0, 1 - d / weit) ** 1.6;
 
 /** Motor des eigenen Autos (12.12.): zwei Sägezähne (Grundton + Oktave leicht verstimmt) durch einen Tiefpass, Drehzahl aus dem Tempo,
  *  Gas öffnet den Filter. Läuft dauerhaft, solange man im Auto sitzt; sonst auf 0 geblendet. */
@@ -251,7 +253,29 @@ export const klang = {
   klick() { const a = ausgang(0.4); if (a) knall(a, 0.03, 5000, 8); },
   /** Autotür (einsteigen/aussteigen) */
   tuer(abstand = 0) { const a = ausgang(nachAbstand(abstand, 25) * 0.6); if (a) { knall(a, 0.12, 600, 4); ton(a, 0.06, 220, 160, 'square', 0.2); } },
+  /** Haustür: auf = Klinke und leises Knarren, zu = dumpfer Schlag mit Schlossfalle */
+  haustuer(abstand: number, auf: boolean) {
+    const laut = nachAbstand(abstand, 22) * 0.45; if (laut < 0.01) return;
+    const a = ausgang(laut); if (!a) return;
+    if (auf) { knall(a, 0.05, 2600, 6, 0.5); ton(a, 0.32, 190, 265, 'sawtooth', 0.05); }
+    else { knall(a, 0.16, 320, 2.5); knall(a, 0.04, 2200, 6, 0.4); }
+  },
   /** Aufprall des Autos, staerke in m/s */
+  /** 22.12.: Aufprall Blech auf Blech – Schlag im Bauch, Knautschen (mehrere Risse hintereinander), Glas ab mittlerer Wucht, Nachscheppern */
+  prall(wucht: number, abstand = 0, pan = 0) {
+    const a = ausgang(nachAbstand(abstand, 70) * Math.min(1.1, 0.25 + wucht / 14), pan), s = Math.min(1, wucht / 18); if (!a) return;
+    ton(a, 0.32 + 0.2 * s, 74, 30, 'sine', 0.9); knall(a, 0.24 + 0.2 * s, 420, 0.8, 0.95); knall(a, 0.1, 2600, 1.2, 0.7);
+    for (let i = 0; i < 3 + 5 * s; i++) setTimeout(() => { knall(a, 0.05 + Math.random() * 0.09, 900 + Math.random() * 2200, 4 + Math.random() * 5, 0.5 * (1 - i / 10)); ton(a, 0.12 + Math.random() * 0.1, 190 + Math.random() * 420, 120 + Math.random() * 160, 'triangle', 0.12); }, 12 + i * (22 + Math.random() * 26));
+    if (wucht > 6) for (let i = 0; i < 5 + 8 * s; i++) setTimeout(() => ton(a, 0.05 + Math.random() * 0.1, 3200 + Math.random() * 4200, 2600 + Math.random() * 2000, 'sine', 0.05 + 0.05 * s), 50 + Math.random() * 420);
+    if (wucht > 4) setTimeout(() => { knall(a, 0.25, 1500, 7, 0.22); ton(a, 0.4, 310, 240, 'triangle', 0.07); }, 300 + Math.random() * 150);
+  },
+  /** loses Straßenmöbel schlägt auf: Pfosten klingt, Holz knackt, Glas klirrt */
+  teil(stoff: 'metall' | 'holz' | 'glas', stark: number, abstand = 0, pan = 0) {
+    const l = Math.min(1, 0.1 + stark / 16), a = ausgang(nachAbstand(abstand, 45) * l, pan); if (!a) return;
+    if (stoff === 'metall') { const f = 260 + Math.random() * 300; knall(a, 0.07, 2200, 3, 0.8); for (const [m, d, v] of [[1, 0.5, 0.16], [2.76, 0.34, 0.1], [5.4, 0.18, 0.06]]) ton(a, d * (0.6 + l), f * m, f * m * 0.985, 'sine', v); }
+    else if (stoff === 'holz') { knall(a, 0.09, 700, 2.5, 0.9); ton(a, 0.09, 180, 95, 'triangle', 0.4); setTimeout(() => knall(a, 0.04, 1800, 5, 0.5), 25 + Math.random() * 40); }
+    else for (let i = 0; i < 8; i++) setTimeout(() => ton(a, 0.06 + Math.random() * 0.1, 3400 + Math.random() * 4000, 3000, 'sine', 0.08), Math.random() * 260);
+  },
   rumms(staerke: number, abstand = 0) { const a = ausgang(nachAbstand(abstand, 50) * Math.min(1, 0.3 + staerke / 20)); if (a) { knall(a, 0.35, 900, 1.5); knall(a, 0.18, 3500, 3, 0.5); ton(a, 0.3, 90, 45, 'sine', 0.6); } },
   /** Hupe: Zweiklang (Kleinwagen ~ 420/520 Hz), rechteckig durch einen Tiefpass gefärbt */
   hupe(abstand = 0) {

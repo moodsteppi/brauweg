@@ -1,6 +1,7 @@
 // Übernommen aus der Werkstatt (entwuerfe/pc-spiel/spiel/src/client/figur.ts) per werkzeug/nach_broweg.py – dort ändern, nicht hier.
 // Spielfigur: Bro-Skin aus dem Spind (GLB), gewatschelt statt animiert, bis die Tripo-Rigs da sind.
 import * as THREE from 'three';
+import { rutschPose } from './rutschbild.ts';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as skelettKlon } from 'three/addons/utils/SkeletonUtils.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -143,6 +144,8 @@ export class Figur {
   private zielt = 0;
   liegt = false;
   /** 22.12.: umgehauen – kriecht auf dem Bauch */
+  /** 22.12.: rutscht auf dem Bauch (rutschbild.ts); im Sprung daraus steigt/fällt er mit rutschVz */
+  rutscht = false; rutschVz = 0; private rutschK = 0; private rutschZeit = 0;
   kriecht = false; private kriechPhase = 0; private warKriechend = false;
   private get amBoden() { return this.liegt || this.kriecht; }
   /** Absprung: 0 Boden, 1 Fall (Bauchlage), 2 Gleiter offen */
@@ -538,6 +541,8 @@ export class Figur {
       this.koerper.rotation.set(1.32, Math.sin(this.kriechPhase) * (tempo > 0.2 ? 0.16 : 0.03), Math.sin(this.kriechPhase) * (tempo > 0.2 ? 0.1 : 0.02));
       this.koerper.position.y = 0.3 + Math.abs(Math.sin(this.kriechPhase)) * (tempo > 0.2 ? 0.05 : 0.01); this.warKriechend = true;
     } else if (this.warKriechend) { this.warKriechend = false; this.koerper.rotation.y = this.koerper.rotation.z = 0; this.koerper.position.y = 0; }
+    this.rutschK += ((this.rutscht && !this.liegt && !this.luft && !this.sitzt ? 1 : 0) - this.rutschK) * Math.min(1, dt * (this.rutscht ? 13 : 9));
+    if (this.rutschK > 0.01) { this.rutschZeit += dt; rutschPose(this.koerper, this.hand, this.rutschK, zt, !amBoden, this.rutschVz, this.rutschZeit); }
     // Arm: Röhre von der Schulter (im Körper) bis zur Hand, Kugel um den Griff
     const zeigen = !this.amBoden && this.waffeArt !== 'faust' && (zt > 0.5 || this.schlag > 0 || this.ladeK > 0.3);
     this.arm.visible = zeigen;

@@ -27,8 +27,19 @@ import { Dinge } from '../client/dinge.ts';
 import { Effekte } from '../client/effekte.ts';
 import { klang } from '../client/klang.ts';
 import { Stadt, FASSADEN_ZEIT, BODEN_NASS } from '../client/stadt.ts';
+import { Hausdetail, type Person } from '../client/hausdetail/index.ts';
 import { Baeume } from '../client/baeume.ts';
 import { Rasen } from '../client/rasen.ts';
+import { Umwelt } from '../client/umwelt/index.ts';
+import { bodenDetailEinrichten, bodenPlanen } from '../client/bodendetail.ts';
+import { Kulissenautos } from '../client/kulissenautos.ts';
+import { Autos } from '../client/autos.ts';
+import { fahrzeugZeile, fuhrparkAus } from '../../../raid-kern/src/fahrzeuge.ts';
+import { filmEinlegen, himmelStimmen } from '../client/farbfilm.ts';
+import { Wolken } from '../client/wolken.ts';
+import { kreuzHalten, kreuzVersatz, kugelZumKreuz, strahlAnFigur, strahlAus, type Strahl } from '../client/zielblick.ts';
+import { Rutschbild } from '../client/rutschbild.ts';
+import type { Stoerer } from '../client/umwelt/typen.ts';
 import { Stimmung } from '../client/stimmung.ts';
 import { feuertonnenSetzen } from '../client/feuerstellen.ts';
 import { treppenBauen, treppenNaehe } from '../client/treppen.ts';
@@ -57,7 +68,7 @@ renderer.setPixelRatio(stufe.pixel);
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
+filmEinlegen(renderer, params, !HANDY && !params.has('ohneao'));
 renderer.toneMappingExposure = 0.56;
 document.body.prepend(renderer.domElement);
 
@@ -94,7 +105,7 @@ const sky = new Sky(); sky.scale.setScalar(3500); szene.add(sky);
 const su = sky.material.uniforms;
 su.turbidity.value = 7; su.rayleigh.value = 1.8; su.mieCoefficient.value = 0.007; su.mieDirectionalG.value = 0.85;
 const sonneRichtung = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(58), THREE.MathUtils.degToRad(60));
-su.sunPosition.value.copy(sonneRichtung);
+su.sunPosition.value.copy(sonneRichtung); himmelStimmen(sky, params, !params.has('ohnewolken'));
 const sonne = new THREE.DirectionalLight(0xffe2c4, 4.1);
 sonne.castShadow = true;
 sonne.shadow.mapSize.set(stufe.schatten, stufe.schatten);
@@ -102,6 +113,7 @@ sonne.shadow.bias = -0.0006; sonne.shadow.normalBias = 0.6;
 const sc = sonne.shadow.camera; sc.left = sc.bottom = -90; sc.right = sc.top = 90; sc.near = 10; sc.far = 900;
 szene.add(sonne, sonne.target);
 const schatten = new Schatten(renderer, szene, !HANDY && !params.has('ohnefernschatten')); // Hauswände im Schattenpass, Fernschatten
+const wolken = params.has('ohnewolken') ? null : new Wolken(renderer, szene, sonneRichtung, { handy: HANDY, onboard: false, schatten: !params.has('ohnewolkenschatten') }); wolken?.stich.setRGB(1.0, 0.95, 1.05);
 const hemi = new THREE.HemisphereLight(0xeee2cc, 0x7a6650, 0.8);
 szene.add(hemi);
 const NEBEL_FARBE = new THREE.Color(0xcdd6de), STURM_FARBE = new THREE.Color(0x5a2a90);
@@ -135,19 +147,37 @@ const [gel, grundPuffer, baeume, strassen, stufen, eimer] = await Promise.all([
   fetch('welt/stufen.json').then((r) => (r.ok ? (r.json() as Promise<Stufe[]>) : []), () => []),
   fetch('welt/muelleimer.json').then((r) => (r.ok ? (r.json() as Promise<[number, number, number][]>) : []), () => []),
 ]);
-const { welt, haeuser, hoehe: weltHoehe, draussen: gelaendeHoehe, tonnen } = weltAus(grundPuffer, gel, stufen, strassen);
-const stadt = new Stadt(gel, { radius: stufe.radius, fein: stufe.fein, schatten: true });
-szene.add(stadt.gruppe);
+const { welt, haeuser, hoehe: weltHoehe, draussen: gelaendeHoehe, tonnen, autos: autoPlaetze, kulissenAutos } = weltAus(grundPuffer, gel, stufen, strassen);
+const detailNacht = { value: 0 };
+const hausdetail = new Hausdetail({
+  haeuser, hoehe: gelaendeHoehe, nacht: detailNacht, handy: HANDY, vernagelt: (h) => welt.sperre[h] !== -2,
+  tuerKlang: (tx, ty, auf) => klang.haustuer(Math.hypot(tx - kamera.position.x, ty + kamera.position.z), auf),
+}); // aufgewertete Häuser um den Brauweg (hausdetail/)
+bodenDetailEinrichten(HANDY, params.has('ohnebodendetail')); bodenPlanen(strassen);
+const stadt = new Stadt(gel, { radius: stufe.radius, fein: stufe.fein, schatten: true, hausdetail, kulisse: new Kulissenautos(kulissenAutos) });
+szene.add(stadt.gruppe, hausdetail.gruppe);
 const radListe = await fetch('welt/raeder.json').then((r) => (r.ok ? r.json() : [])).catch(() => []) as number[][];
 for (let h = 0; h < haeuser.anzahl; h++) if (haeuser.art[h] === KAT.LADEN && haeuser.sorte?.[h] === 4) {
   for (const k of haeuser.einrichtung(h).kaesten) if (k.art === 'regal') radListe.push([k.x, k.y, haeuser.boden[h], k.ux, k.uy, Math.round(k.x * 7 + k.y * 3) & 7, 0]);
 }
+// 22.12.: Autos wie im Raid – hier stehen sie nur (Deckung), gefahren wird im Battle Royale nicht
+const autos = new Autos(HANDY, stadt.nacht);
+szene.add(autos.gruppe);
+autos.stand(fuhrparkAus(autoPlaetze).map(fahrzeugZeile), performance.now());
 const raeder = new Raeder(radListe, HANDY ? 60 : 110, !HANDY);
 szene.add(raeder.gruppe);
 const baumbild = new Baeume(baeume, weltHoehe, true, HANDY ? 55 : 110, stufe.radius, params.has('winter'));
 szene.add(baumbild.gruppe);
-const rasen = new Rasen((x, y) => stadt.klasseBei(x, y), weltHoehe, HANDY, treppenNaehe(gel, 1.4), baeume);
+const ohneGras = treppenNaehe(gel, 1.4);
+const rasen = new Rasen((x, y) => stadt.klasseBei(x, y), weltHoehe, HANDY, ohneGras, baeume);
 szene.add(rasen.gruppe);
+// Gebüsch, Tiere und Spuren der Apokalypse (client/umwelt/)
+const umwelt = new Umwelt({
+  klasse: (x, y) => stadt.klasseBei(x, y), hoehe: weltHoehe, welt, handy: HANDY, nacht: stadt.nacht, baeume, muelleimer: eimer,
+  frei: (x, y) => ohneGras(x, y) || Math.abs(weltHoehe(x, y) - gelaendeHoehe(x, y)) > 0.08 || haeuser.bei(x, y) >= 0,
+}, params);
+if (umwelt.mitGebuesch) rasen.gehoelzWeg();
+szene.add(umwelt.gruppe);
 treppenBauen(szene, gel, gelaendeHoehe);
 const stimmung = new Stimmung(HANDY);
 stimmung.hoehe = (x, z) => weltHoehe(x, -z);
@@ -358,7 +388,7 @@ function ereignis(e: (string | number)[]) {
       { const weit = DINGE[art].waffe?.weite ?? 0, d = Math.hypot(ex - px, ey - py);
         let mensch = false;
         for (const [, p] of lebende) if (Math.hypot(p[0] - ex, p[1] - ey) < 0.9) { mensch = true; break; }
-        if (d < weit - 0.6 && !mensch) effekte.einschlag(ex, ey, ez, von, art === 'gewehr' ? 1.4 : 1, 'stein'); }
+        if (d < weit - 0.6 && !mensch) { const amAuto = autos.naheWagen(ex, ey, ez, 2.2); effekte.einschlag(ex, ey, ez, von, art === 'gewehr' ? 1.4 : 1, amAuto ? 'metall' : 'stein'); if (amAuto) autos.einschuss(von, [ex, ey, ez], effekte.lochMaterial(), art === 'gewehr' ? 1.3 : art === 'schrot' ? 0.7 : 1); } }
       if (art === 'schrot') {
         const L = Math.hypot(ex - von[0], ey - von[1]);
         for (let k = 0; k < 7; k++) {
@@ -366,7 +396,7 @@ function ereignis(e: (string | number)[]) {
           effekte.spur(von, [von[0] + Math.sin(ww) * l, von[1] + Math.cos(ww) * l, ez + (Math.random() - 0.5) * 0.06 * l]);
         }
       }
-      klang.schuss(art, Math.hypot(px - ich.x, py - ich.y), pan(px, py));
+      klang.schuss(art, Math.hypot(px - ich.x, py - ich.y), pan(px, py)); umwelt.knall(px, py);
       break;
     }
     case 'schlag': {
@@ -516,7 +546,7 @@ function standVerarbeiten(st: BrStand) {
     lebenBalken.style.background = meinLeben > 50 ? '#6fd36f' : meinLeben > 25 ? '#e6c84a' : '#e05050';
   }
   imFlug = flugIds.has(ichId);
-  Object.assign(ich, { x: z[1], y: z[2], z: z[3], vx: z[5], vy: z[6], vz: z[7], amBoden: (z[8] & 1) === 1, luft: (z[8] & 192) === 192 ? 3 : z[8] & 64 ? 1 : z[8] & 128 ? 2 : 0 });
+  Object.assign(ich, { x: z[1], y: z[2], z: z[3], vx: z[5], vy: z[6], vz: z[7], amBoden: (z[8] & 1) === 1, luft: (z[8] & 192) === 192 ? 3 : z[8] & 64 ? 1 : z[8] & 128 ? 2 : 0, rutsch: z[12] ?? 0 });
   while (offen.length && offen[0].seq <= st.ack) offen.shift();
   if (!imFlug && meinLeben > 0) for (const e of offen) bewegen(ich, e, 1 / TAKT, welt, weltHoehe, ichId);
 }
@@ -568,37 +598,56 @@ const SCHULTER = { hinten: 3.6, rechts: 0.7, hoch: 1.45, ueber: 0.35, zielHinten
 if (skin !== 'kuh') Object.assign(SCHULTER, { zielHinten: 3.0, zielRechts: 1.85 });
 let kamAbstand = SCHULTER.hinten, zielAnteil = 0, luftAnteil = 0;
 let wackeln = 0, rueck = 0;
+const rutschbild = new Rutschbild(autos.schwaden, HANDY);
+andere.rutscht = (id, l, dt) => { if (id !== sitzung?.ichId) rutschbild.zeigen(id, l, dt, Math.hypot(l.x - ich.x, l.y - ich.y), pan(l.x, l.y)); };
 function stoss(w: number, r: number) { wackeln = Math.min(1, wackeln + w); rueck = Math.min(0.09, rueck + r); }
+const schulterWeit = () => THREE.MathUtils.lerp(SCHULTER.rechts, SCHULTER.zielRechts, zielAnteil);
+/** Kamerastrahl aus den aktuellen Werten – Bild und Schuss nehmen denselben, sonst liegt das Kreuz neben der Kugel */
+function kameraStrahl(ix: number, iy: number, iz: number): Strahl {
+  const g = blick.gier, n = blick.neig, rechts = schulterWeit() * (1 - luftAnteil);
+  const fx = Math.sin(g) * Math.cos(n), fy = Math.cos(g) * Math.cos(n), fz = -Math.sin(n);
+  const px = ix + Math.cos(g) * rechts, py = iy - Math.sin(g) * rechts, pz = iz + SCHULTER.hoch + SCHULTER.zielHoch * zielAnteil + 1.2 * luftAnteil;
+  let cz = Math.max(pz - fz * kamAbstand + SCHULTER.ueber * (1 - zielAnteil * 0.6), weltHoehe(px - fx * kamAbstand, py - fy * kamAbstand) + 0.3);
+  const haus = haeuser.bei(ix, iy);
+  if (haus >= 0 && iz < haeuser.boden[haus] + haeuser.hoehe[haus]) cz = Math.min(cz, haeuser.boden[haus] + haeuser.hoehe[haus] - 0.22);
+  return strahlAus(px, py, pz, fx, fy, fz, kamAbstand, cz);
+}
+/** Entfernung des Punkts unter dem Kreuz, gemerkt beim Wechsel Zielen an/aus */
+let kreuzWeit = 30, zielteVorher = false, kreuzSchub = '';
 function kameraSetzen(dt: number, zielen: boolean, ix: number, iy: number, iz: number) {
+  const strahlAlt = kameraStrahl(ix, iy, iz), anteilAlt = zielAnteil;
+  if (zielen !== zielteVorher) {
+    zielteVorher = zielen;
+    const z = strahlAnFigur(strahlAlt, ix, iy, iz);
+    if (z) kreuzWeit = kamAbstand + kugelZumKreuz(welt, weltHoehe, { x: ix, y: iy, z: iz }, blick.gier, schulterWeit(), z, andere.gegnerOrte(), sitzung?.ichId ?? -1).abstand;
+  }
   zielAnteil += ((zielen ? 1 : 0) - zielAnteil) * Math.min(1, dt * 10);
   luftAnteil += (((ich.luft ?? 0) > 0 && (ich.luft ?? 0) < 3 ? 1 : 0) - luftAnteil) * Math.min(1, dt * 2);
   const hinten = THREE.MathUtils.lerp(SCHULTER.hinten, SCHULTER.zielHinten, zielAnteil) + 2.4 * luftAnteil;
-  const rechts = THREE.MathUtils.lerp(SCHULTER.rechts, SCHULTER.zielRechts, zielAnteil);
-  const g = blick.gier, n = blick.neig;
-  const fx = Math.sin(g) * Math.cos(n), fy = Math.cos(g) * Math.cos(n), fz = -Math.sin(n);
-  const rx = Math.cos(g), ry = -Math.sin(g);
-  const px = ix + rx * rechts * (1 - luftAnteil), py = iy + ry * rechts * (1 - luftAnteil), pz = iz + SCHULTER.hoch + SCHULTER.zielHoch * zielAnteil + 1.2 * luftAnteil;
-  const wx = px - fx * hinten, wy = py - fy * hinten;
-  const frei = welt.strahl(ix, iy, wx + (wx - ix) * 0.12, wy + (wy - iy) * 0.12, pz);
+  const rechts = schulterWeit() * (1 - luftAnteil), g = blick.gier, n = blick.neig;
+  const wx = ix + Math.cos(g) * rechts - Math.sin(g) * Math.cos(n) * hinten, wy = iy - Math.sin(g) * rechts - Math.cos(g) * Math.cos(n) * hinten;
+  const frei = welt.strahl(ix, iy, wx + (wx - ix) * 0.12, wy + (wy - iy) * 0.12, iz + SCHULTER.hoch + SCHULTER.zielHoch * zielAnteil + 1.2 * luftAnteil);
   const ziel = Math.max(0.6, hinten * frei - 0.25);
   kamAbstand = ziel < kamAbstand ? ziel : kamAbstand + (ziel - kamAbstand) * Math.min(1, dt * 4);
-  const cx = px - fx * kamAbstand, cy = py - fy * kamAbstand;
-  let cz = Math.max(pz - fz * kamAbstand + SCHULTER.ueber * (1 - zielAnteil * 0.6), weltHoehe(cx, cy) + 0.3);
-  const haus = haeuser.bei(ix, iy);
-  if (haus >= 0 && iz < haeuser.boden[haus] + haeuser.hoehe[haus]) cz = Math.min(cz, haeuser.boden[haus] + haeuser.hoehe[haus] - 0.22);
-  kamera.position.set(cx, cz, -cy);
-  const zx = px + fx * 14, zy = py + fy * 14, zz = pz + fz * 14;
-  kamera.lookAt(zx, zz, -zy);
+  // die Kamera rückt beim Zielen zur Seite; der Punkt unter dem Kreuz bleibt dabei stehen
+  if (Math.abs(zielAnteil - anteilAlt) > 1e-4 && luftAnteil < 0.02) kreuzHalten(strahlAlt, kreuzWeit, () => kameraStrahl(ix, iy, iz), blick);
+  const strahl = kameraStrahl(ix, iy, iz);
+  kamera.position.set(strahl.x, strahl.z, -strahl.y);
+  kamera.lookAt(strahl.x + strahl.dx * 20, strahl.z + strahl.dz * 20, -(strahl.y + strahl.dy * 20));
+  kamera.fov = THREE.MathUtils.lerp(62 + 13 * rutschbild.schwung, 46, zielAnteil);
+  kamera.updateProjectionMatrix();
+  let v = '';
   if (wackeln > 0 || rueck > 0) {
-    const t = performance.now() / 1000, q = wackeln * wackeln;
-    kamera.rotateX(rueck + q * 0.03 * Math.sin(t * 61.3));
+    const t = performance.now() / 1000, zoom = Math.tan(THREE.MathUtils.degToRad(kamera.fov / 2)) / 0.6, q = wackeln * wackeln * zoom;
+    kamera.rotateX(rueck * zoom + q * 0.03 * Math.sin(t * 61.3));
     kamera.rotateY(q * 0.03 * Math.sin(t * 47.1 + 1.3));
     kamera.rotateZ(q * 0.02 * Math.sin(t * 53.7 + 2.1));
     wackeln = Math.max(0, wackeln - dt * 2.5); rueck *= Math.exp(-dt * 11);
     if (rueck < 1e-4) rueck = 0;
+    // Rückstoß kippt nur das Bild: Kreuz auf den Punkt schieben, den die Kugel wirklich trifft
+    if (rueck > 0 || q > 0.01) v = kreuzVersatz(kamera, strahl).map((p) => `${p}px`).join(' ');
   }
-  kamera.fov = THREE.MathUtils.lerp(62, 46, zielAnteil);
-  kamera.updateProjectionMatrix();
+  if (v !== kreuzSchub) { kreuzSchub = v; fadenkreuz.style.translate = v; anz.kreuz.style.translate = v; }
 }
 /** Im Flugzeug: Kamera kreist frei um das Flugzeug (Maus/Wischen), damit man sich den Landeplatz aussuchen kann */
 function kameraFlug(x: number, y: number, z: number) {
@@ -639,16 +688,12 @@ let zieltGerade = false;
 const fadenkreuz = el('fadenkreuz');
 let rest = 0;
 const vorher = { x: ich.x, y: ich.y, z: ich.z };
-function zielStrahl(): { zielA: number; zielS: number } | null {
-  const g = blick.gier, n = blick.neig;
-  const fx = Math.sin(g) * Math.cos(n), fy = Math.cos(g) * Math.cos(n), fz = -Math.sin(n), rx = Math.cos(g), ry = -Math.sin(g);
-  const rechts = THREE.MathUtils.lerp(SCHULTER.rechts, SCHULTER.zielRechts, zielAnteil);
-  const px = ich.x + rx * rechts, py = ich.y + ry * rechts, pz = ich.z + SCHULTER.hoch + SCHULTER.zielHoch * zielAnteil;
-  const cx = px - fx * kamAbstand, cy = py - fy * kamAbstand, cz = pz - fz * kamAbstand + SCHULTER.ueber * (1 - zielAnteil * 0.6);
-  const dx = px + fx * 14 - cx, dy = py + fy * 14 - cy, dz = pz + fz * 14 - cz, hl = Math.hypot(dx, dy);
-  if (hl < 0.05) return null;
-  const s0 = ((ich.x - cx) * dx + (ich.y - cy) * dy) / hl, zielS = dz / hl;
-  return { zielA: Math.round((cz + zielS * s0 - ich.z) * 1000) / 1000, zielS: Math.round(zielS * 1000) / 1000 };
+/** Kreuz-Strahl und Kugelbahn von der Waffe zum Punkt unter dem Kreuz. Vorher flog die Kugel parallel zum Kamerablick, bis 1,85 m neben
+ *  dem Kreuz (die Schulterkamera sitzt seitlich) */
+function zielStrahl(): Pick<Eingabe_, 'zielA' | 'zielS' | 'zielG' | 'zielK' | 'zielSeite'> | null {
+  const z = strahlAnFigur(kameraStrahl(ich.x, ich.y, ich.z), ich.x, ich.y, ich.z); if (!z) return null;
+  const { zielG, zielK, zielSeite } = kugelZumKreuz(welt, weltHoehe, ich, blick.gier, schulterWeit(), z, andere.gegnerOrte(), sitzung?.ichId ?? -1);
+  return { ...z, zielG, zielK, zielSeite };
 }
 // Kiste und Mülleimer öffnen per Halten (wie im Raid): solange der Hinweis steht, geht „nutzen“ erst nach 0,6 s gedrückt raus
 const KISTE_HALTEN = 0.6;
@@ -677,7 +722,7 @@ function festerTakt(s: Steuerung) {
     sitzung.takt(); return;
   }
   const e: Eingabe_ = { seq: ++seq, vor: s.vor, seit: s.seit, rennen: s.rennen && !s.zielen, springen: s.springen, blick: blick.gier,
-    zielen: s.zielen, schuss: s.schiessen, nutzen: kisteNutzen(s.nutzen), wechseln: s.wechseln, nachladen: s.nachladen, heilen: s.heilen,
+    zielen: s.zielen, schuss: s.schiessen, nutzen: kisteNutzen(s.nutzen), wechseln: s.wechseln, nachladen: s.nachladen, heilen: s.heilen, rutschen: s.rutschen || undefined,
     platz: s.platz || undefined, ...(fern.absicht ?? {}) };
   if (fern.absicht?.blick !== undefined) blick.gier = fern.absicht.blick;
   if (e.zielen || e.schuss) { const strahl = zielStrahl(); if (strahl) Object.assign(e, strahl); }
@@ -812,7 +857,9 @@ function bild(dt: number) {
   } else flugzeug.gruppe.visible = false;
   const tempo = Math.hypot(ich.vx, ich.vy);
   figurBlick = zieltGerade || (ich.luft ?? 0) > 0 ? blick.gier : tempo < 0.4 ? figurBlick : Math.atan2(ich.vx, ich.vy);
-  figur.luft = ich.luft ?? 0;
+  figur.luft = ich.luft ?? 0; figur.rutscht = (ich.rutsch ?? 0) > 0; figur.rutschVz = ich.vz;
+  rutschbild.zeigen(-1, { x, y, z, vx: ich.vx, vy: ich.vy, rutsch: meinLeben > 0 ? ich.rutsch : 0, amBoden: ich.amBoden }, dt);
+  if (rutschbild.aufprall > 0) { wackeln = Math.max(wackeln, 0.35 + 0.4 * rutschbild.aufprall); rutschbild.aufprall = 0; }
   figur.sitzt = false;
   figur.setzen(x, y, z, figurBlick, tempo, dt, ich.amBoden);
   figur.wurzel.visible = rundeLaeuft && !imFlug && meinLeben > 0;
@@ -822,6 +869,7 @@ function bild(dt: number) {
   for (const id of sitzung?.steckbriefe.keys() ?? []) { const f = andere.figur(id); if (f) f.wurzel.visible = rundeLaeuft && !flugIds.has(id); }
   kisten.zeichnen(dt, x, y);
   dinge.zeichnen(dt, x, y);
+  autos.zeichnen(dt, undefined, { x, y });
   moebel.aktualisieren(x, y);
   effekte.zeichnen(dt);
   eimerAktualisieren(dt);
@@ -848,6 +896,15 @@ function bild(dt: number) {
   zoneZeichnen(dt);
   if (ablauf && zone && rundeLaeuft) karte.zeichnen(ablauf, zone, kx, ky, blick.gier, imFlug ? Math.min(1, rzeit() / ablauf.flug.dauer) : null, []);
   schattenFolgen(rundeLaeuft ? kx : kamera.position.x, rundeLaeuft ? ky : -kamera.position.z, rundeLaeuft ? kz : weltHoehe(MITTE.x, MITTE.y));
+  { // Haustüren gehen vor jedem auf, der in die Nähe kommt
+    const leute: Person[] = [ich];
+    for (const id of lebende.keys()) { const f = id === sitzung?.ichId ? null : andere.figur(id); if (f) leute.push({ x: f.wurzel.position.x, y: -f.wurzel.position.z, z: f.wurzel.position.y }); }
+    detailNacht.value = stadt.nacht.value;
+    hausdetail.aktualisieren(dt, kamera.position.x, -kamera.position.z, leute);
+    const stoerer = leute.map((p, i): Stoerer => ({ x: p.x, y: p.y, z: p.z ?? 0, art: i ? 'spieler' : 'ich' }));
+    for (const r of autos.zeilen.values()) if (Math.abs(r[1] - x) < 60 && Math.abs(r[2] - y) < 60) stoerer.push({ x: r[1], y: r[2], z: r[3], art: 'auto', tempo: 0 });
+    umwelt.aktualisieren({ dt, zeit: performance.now() / 1000, kamera, stoerer });
+  }
   kachelZeit -= dt;
   if (kachelZeit <= 0) {
     // im Flugzeug und beim Warten die Kacheln unter der Kamera laden (Ziel des Blicks), sonst um die Figur
@@ -857,7 +914,10 @@ function bild(dt: number) {
   }
   kamera.updateMatrixWorld(); andere.schilderOrdnen(kamera, innerHeight, dt);
   if (!shaderFertig && !params.has('aufnahme') && !ladeFertig) { /* Ladebildschirm deckt ab */ }
-  else if (verdeckung) verdeckung.zeichnen(); else renderer.render(szene, kamera);
+  else {
+    const malen = () => { if (verdeckung) verdeckung.zeichnen(); else renderer.render(szene, kamera); };
+    if (wolken) { wolken.schritt(dt, kamera.position, stadt.nacht.value, su.sunPosition.value.y); wolken.zeichnen(malen); } else malen();
+  }
   if (!ladeFertig) ladenPruefen(dt);
   fpsZeit += dt; fpsZahl++;
   if (fpsZeit > 0.5) {

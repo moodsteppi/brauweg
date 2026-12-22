@@ -2,11 +2,18 @@
 // 2,5-D-Kollision gegen Hausgrundrisse: Kanten in einem Raster, Kreis gegen Kanten.
 // Client (Vorhersage, Kamera) und Server (Wahrheit) nutzen denselben Code.
 import type { Paket } from './kachelformat.js';
+import type { Autoplatz } from './parkplaetze.js';
+import type { Gegenstand, Stoss } from './rammen.js';
 
 const ZELLE = 8;
 
 /** Möbel als Quader für die Kollision */
 export interface KollKasten { x: number; y: number; ux: number; uy: number; w: number; t: number; boden: number; h: number }
+
+/** Auto als festes Rechteck: Fahrtrichtung nx/ny, halbe Länge und Breite */
+export interface AutoKasten { id: number; x: number; y: number; z: number; nx: number; ny: number; hl: number; hb: number; h: number }
+/** Rasterweite der Autos: grob, denn es sind nur einige Hundert */
+const AUTOZELLE = 16;
 
 interface Fenster { haus: number; nr: number; team: number; offen: boolean; x: number; y: number; nx: number; ny: number }
 
@@ -33,7 +40,7 @@ export class Grundrisse {
   readonly sperre: Int16Array;
   /** 21.12.: dieselbe Welt mit eigenen Barrikaden – die Welt teilen sich alle Räume des Servers; vorher blieb eine verbarrikadierte Tür in
    *  der nächsten Runde und in den anderen Teamgrößen unsichtbar zu */
-  fuerRaum(): Grundrisse { return Object.assign(Object.create(Grundrisse.prototype) as Grundrisse, this, { sperre: new Int16Array(this.sperre.length).fill(-2), kisten: new Map(), kistenRaster: new Map(), loecher: new Map(), fenster: [] }); }
+  fuerRaum(): Grundrisse { return Object.assign(Object.create(Grundrisse.prototype) as Grundrisse, this, { sperre: new Int16Array(this.sperre.length).fill(-2), kisten: new Map(), kistenRaster: new Map(), autoKasten: new Map(this.autoKasten), autoRaster: new Map([...this.autoRaster].map(([k, l]) => [k, [...l]])), loecher: new Map(), fenster: [], autoStoss: new Map(), beruehrt: new Set(), autoFelge: new Set(this.autoFelge) }); }
   private offen(e: number, team: number) { const h = this.tuerHaus[e]; if (h < 0) return false; const s = this.sperre[h]; return s === -2 || s === team; }
 
   /** 22.12.: Fenster der Verstecke – je Wandkante der Abschnitt a..b (Anteil). Das eigene Team sieht und schießt hindurch, gehen kann
@@ -60,7 +67,90 @@ export class Grundrisse {
     for (const [e, l] of this.loecher) { const rest = l.filter((q) => q.f.haus !== haus); if (rest.length) this.loecher.set(e, rest); else this.loecher.delete(e); }
   }
 
-  constructor(p: Paket, kaesten: Iterable<KollKasten> = []) {
+  /** 22.12.: Autos stehen einzeln in der Welt (parkplaetze.ts) statt als Wände, weil sie wegfahren können. Server und Client führen dieselbe Liste. */
+  private autoKasten = new Map<number, AutoKasten>();
+  /** Anfangsstand aller Autos (weltLaden.ts); leer in Testwelten */
+  autoPlaetze: readonly Autoplatz[] = [];
+  private autoRaster = new Map<number, AutoKasten[]>();
+  autoFest(id: number, x: number, y: number, z: number, kurs: number, lang: number, breit: number, h: number) {
+    const alt = this.autoKasten.get(id); if (alt && alt.x === x && alt.y === y && alt.z === z && alt.nx === Math.sin(kurs)) return;
+    this.autoFrei(id);
+    const k: AutoKasten = { id, x, y, z, nx: Math.sin(kurs), ny: Math.cos(kurs), hl: lang / 2, hb: breit / 2, h };
+    this.autoKasten.set(id, k);
+    this.autoZellen(k, (s) => { (this.autoRaster.get(s) ?? (this.autoRaster.set(s, []), this.autoRaster.get(s)!)).push(k); });
+  }
+  autoFrei(id: number) {
+    const k = this.autoKasten.get(id); if (!k) return;
+    this.autoKasten.delete(id);
+    this.autoZellen(k, (s) => { const l = this.autoRaster.get(s); if (l) { const i = l.indexOf(k); if (i >= 0) l.splice(i, 1); } });
+  }
+  // ---- Rammen (rammen.ts): was von den Kästen gerade rutscht. Je Raum eigen, der Client führt seine Vorhersage darin
+  /** Gegenstände der Straße (Nummer im Kasten = GEGENSTAND + Index); für alle Räume dieselbe Liste */
+  gegenstaende: readonly Gegenstand[] = [];
+  autoStoss = new Map<number, Stoss>();
+  /** Masse je Wagen; Wagen auf Felgen rutschen schlechter */
+  autoMassen = new Map<number, number>(); autoFelge = new Set<number>();
+  /** seit dem letzten Leeren bewegte Wagen und abgerissene Gegenstände (Raum: melden, Client: vor dem Abspielen zurücksetzen) */
+  beruehrt = new Set<number>();
+  autoVon(id: number): AutoKasten | undefined { return this.autoKasten.get(id); }
+  /** Gegenstand (wieder) hinstellen */
+  gegenstandFest(id: number, i: number) { const g = this.gegenstaende[i]; if (g) this.autoFest(id, g.x, g.y, g.z, g.kurs, g.hl * 2, g.hb * 2, g.h); }
+  /** Gegenstand abgerissen: kein Hindernis mehr */
+  kastenWeg(id: number) { this.autoFrei(id); this.beruehrt.add(id); }
+  /** Kästen, deren Rasterzellen der Kreis berührt */
+  autosUm(x: number, y: number, r: number): AutoKasten[] {
+    const aus: AutoKasten[] = [];
+    for (let cx = Math.floor((x - r) / AUTOZELLE); cx <= Math.floor((x + r) / AUTOZELLE); cx++)
+      for (let cy = Math.floor((y - r) / AUTOZELLE); cy <= Math.floor((y + r) / AUTOZELLE); cy++) for (const k of this.autoRaster.get(schluessel(cx, cy)) ?? []) {
+        const d = r + k.hl + k.hb; if (Math.abs(k.x - x) < d && Math.abs(k.y - y) < d && !aus.includes(k)) aus.push(k);
+      }
+    return aus;
+  }
+  private autoZellen(k: AutoKasten, tun: (s: number) => void) {
+    const rx = Math.abs(k.nx) * k.hl + Math.abs(k.ny) * k.hb, ry = Math.abs(k.ny) * k.hl + Math.abs(k.nx) * k.hb;
+    for (let cx = Math.floor((k.x - rx) / AUTOZELLE); cx <= Math.floor((k.x + rx) / AUTOZELLE); cx++)
+      for (let cy = Math.floor((k.y - ry) / AUTOZELLE); cy <= Math.floor((k.y + ry) / AUTOZELLE); cy++) tun(schluessel(cx, cy));
+  }
+  /** Kreis aus den Autos drücken; true, wenn einer im Weg stand */
+  private autosSchieben(pos: { x: number; y: number }, r: number, fuss: number, ohne: number): boolean {
+    let bewegt = false;
+    for (let cx = Math.floor((pos.x - r) / AUTOZELLE); cx <= Math.floor((pos.x + r) / AUTOZELLE); cx++)
+      for (let cy = Math.floor((pos.y - r) / AUTOZELLE); cy <= Math.floor((pos.y + r) / AUTOZELLE); cy++) for (const k of this.autoRaster.get(schluessel(cx, cy)) ?? []) {
+        if (k.id === ohne || fuss > k.z + k.h - 0.4 || fuss < k.z - 2) continue;
+        const dx = pos.x - k.x, dy = pos.y - k.y, a = dx * k.nx + dy * k.ny, b = dx * k.ny - dy * k.nx;
+        if (Math.abs(a) >= k.hl + r || Math.abs(b) >= k.hb + r) continue;
+        let na = Math.max(-k.hl, Math.min(k.hl, a)), nb = Math.max(-k.hb, Math.min(k.hb, b));
+        const d = Math.hypot(a - na, b - nb); if (d >= r) continue;
+        if (d > 1e-6) { na += ((a - na) / d) * r; nb += ((b - nb) / d) * r; }
+        else if (k.hl - Math.abs(a) < k.hb - Math.abs(b)) { na = (a < 0 ? -1 : 1) * (k.hl + r); nb = b; } else { na = a; nb = (b < 0 ? -1 : 1) * (k.hb + r); }
+        pos.x = k.x + na * k.nx + nb * k.ny; pos.y = k.y + na * k.ny - nb * k.nx; bewegt = true;
+      }
+    return bewegt;
+  }
+  /** Strahl gegen die Autos; best = Anteil bis zur nächsten Wand. Startet er in einem Auto (Insassen), zählt dieses nicht */
+  private autosStrahl(x0: number, y0: number, rx: number, ry: number, z: number, dz: number, best: number): number {
+    if (!this.autoKasten.size) return best;
+    const x1 = x0 + rx, y1 = y0 + ry;
+    for (let cx = Math.floor(Math.min(x0, x1) / AUTOZELLE); cx <= Math.floor(Math.max(x0, x1) / AUTOZELLE); cx++)
+      for (let cy = Math.floor(Math.min(y0, y1) / AUTOZELLE); cy <= Math.floor(Math.max(y0, y1) / AUTOZELLE); cy++) for (const k of this.autoRaster.get(schluessel(cx, cy)) ?? []) {
+        const ox = x0 - k.x, oy = y0 - k.y, a = ox * k.nx + oy * k.ny, b = ox * k.ny - oy * k.nx, da = rx * k.nx + ry * k.ny, db = rx * k.ny - ry * k.nx;
+        if (Math.abs(a) < k.hl && Math.abs(b) < k.hb) continue;
+        let t0 = 0, t1 = 1, frei = false;
+        for (const [p, d, h] of [[a, da, k.hl], [b, db, k.hb]] as const) {
+          if (Math.abs(d) < 1e-9) { if (Math.abs(p) > h) { frei = true; break; } continue; }
+          const u = (-h - p) / d, v = (h - p) / d; t0 = Math.max(t0, Math.min(u, v)); t1 = Math.min(t1, Math.max(u, v));
+          if (t0 > t1) { frei = true; break; }
+        }
+        if (frei || t0 >= best) continue;
+        const oben = k.z + k.h, h0 = z + dz * t0;
+        if (h0 < k.z - 0.4) continue;
+        if (h0 <= oben) { best = t0; continue; }
+        if (dz < 0 && z + dz * t1 < oben) best = Math.min(best, (oben - z) / dz); // von oben aufs Dach
+      }
+    return best;
+  }
+
+  constructor(p: Paket, kaesten: Iterable<KollKasten> = [], ohneRinge?: ReadonlySet<number>) {
     this.rpos = p.felder.rpos as Float32Array;
     this.rstart = p.felder.rstart as Uint32Array;
     this.rgeb = p.felder.rgeb as Uint32Array;
@@ -77,6 +167,7 @@ export class Grundrisse {
     const k: number[] = [], kg: number[] = [];
     const n = this.rstart.length;
     for (let r = 0; r < n; r++) {
+      if (ohneRinge?.has(r)) continue;
       const a = this.rstart[r], b = r + 1 < n ? this.rstart[r + 1] : this.rpos.length / 2;
       const ts = tueren.get(this.rgeb[r]);
       for (let i = a; i < b; i++) {
@@ -213,7 +304,7 @@ export class Grundrisse {
     return h;
   }
   /** klettern > 0 (20.12., Hinterhalt-Ausbruch): Möbelkästen mit Oberkante unter fuss + klettern sind passierbar (Barrikaden nicht) */
-  schieben(pos: { x: number; y: number }, dx: number, dy: number, r: number, fuss = -1e9, team = -1, klettern = 0) {
+  schieben(pos: { x: number; y: number }, dx: number, dy: number, r: number, fuss = -1e9, team = -1, klettern = 0, ohneAuto = -1) {
     const schritte = Math.max(1, Math.ceil(Math.hypot(dx, dy) / (r * 0.8)));
     for (let s = 0; s < schritte; s++) {
       pos.x += dx / schritte; pos.y += dy / schritte;
@@ -235,6 +326,7 @@ export class Grundrisse {
             pos.x = qx + (vx / d) * r; pos.y = qy + (vy / d) * r; bewegt = true;
           }
         }
+        if (ohneAuto !== -2 && this.autoKasten.size && this.autosSchieben(pos, r, fuss, ohneAuto)) bewegt = true;
         if (!bewegt) break;
       }
     }
@@ -280,6 +372,13 @@ export class Grundrisse {
         if ((px - dx * tt) ** 2 + (py - dy * tt) ** 2 < r * r) aus[c] = 1;
       }
     }
+    for (const q of this.autoKasten.values()) {
+      const w2 = q.hl + r; if (q.x + w2 < x0 || q.x - w2 > x0 + w * g || q.y + w2 < y0 || q.y - w2 > y0 + h * g) continue;
+      for (let j = Math.max(0, Math.floor((q.y - w2 - y0) / g)); j <= Math.min(h - 1, Math.floor((q.y + w2 - y0) / g)); j++) for (let i = Math.max(0, Math.floor((q.x - w2 - x0) / g)); i <= Math.min(w - 1, Math.floor((q.x + w2 - x0) / g)); i++) {
+        const dx = x0 + (i + 0.5) * g - q.x, dy = y0 + (j + 0.5) * g - q.y;
+        if (Math.abs(dx * q.nx + dy * q.ny) < q.hl + r && Math.abs(dx * q.ny - dy * q.nx) < q.hb + r) aus[j * w + i] = 1;
+      }
+    }
     return aus;
   }
 
@@ -323,7 +422,7 @@ export class Grundrisse {
       if (t >= 0 && t < best && u >= 0 && u <= 1 && (!dz || (this.oben[this.kanteGeb[e]] >= z + dz * t && this.boden[this.kanteGeb[e]] <= z + dz * t))
         && !(this.loecher.size && this.loecher.get(e)?.some((q) => (q.f.offen || q.f.team === team) && u > q.a && u < q.b))) best = t;
     }
-    return best;
+    return ohneMoebel ? best : this.autosStrahl(x0, y0, rx, ry, z, dz, best);
   }
 }
 

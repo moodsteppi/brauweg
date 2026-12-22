@@ -10,7 +10,7 @@ import type { Grundrisse } from '@brauweg/raid-kern/kollision';
 import type { Wegenetz } from '@brauweg/raid-kern/wegnetz';
 import { BIT, SKINS, TAKT, type Eingabe, type SpielerZeile, type Steckbrief } from '@brauweg/raid-kern/protokoll';
 import {
-  DINGE, artNr, dingZeile, inKisten, kisteDrehung, kisteHoehe, kisteKlein, kisteSorte, nahTreffer, strahlTreffer,
+  DINGE, SCHUSS_H, artNr, dingZeile, inKisten, kisteDrehung, kisteHoehe, kisteKlein, kisteSorte, kugelWeg, nahTreffer, schussUrsprung, strahlTreffer,
   type Art, type Ding, type DingZeile, type HausQuelle, type Ziel,
 } from '@brauweg/raid-kern/kampf';
 import { luecken, wegDurchLuecken } from '@brauweg/raid-kern/innenweg';
@@ -401,8 +401,16 @@ export class BrRaum {
       let ende = 0;
       const getroffen = new Map<Ziel, number>(), kopf = new Set<Ziel>();
       const zielA = Number.isFinite(e.zielA) ? Math.max(-1, Math.min(4, e.zielA!)) : NaN, zielS = Number.isFinite(e.zielS) ? Math.max(-2, Math.min(2, e.zielS!)) : NaN;
+      // Kugel startet an der Waffe und fliegt schräg auf den Punkt unter dem Fadenkreuz (wie im Raid-Raum). Entlang des Blicks lag sie
+      // bis 1,85 m neben dem Kreuz, weil die Schulterkamera seitlich sitzt. Bots schicken nichts davon und schießen gerade.
+      const abweichung = Math.abs(Math.atan2(Math.sin((e.zielG ?? NaN) - e.blick), Math.cos((e.zielG ?? NaN) - e.blick)));
+      const steig = Number.isFinite(e.zielK) && abweichung < 1.45 ? Math.max(-3, Math.min(3, e.zielK!)) : undefined;
+      const richtung = steig === undefined ? e.blick : e.zielG!;
+      const [x0, y0] = steig === undefined ? [x, y] : schussUrsprung(this.welt, x, y, z, e.blick, e.zielSeite === -1 ? -1 : 1, t.team);
       for (let k = 0; k < w2.kugeln; k++) {
-        const r = strahlTreffer(this.welt, x, y, z, e.blick + (this.zufall() - 0.5) * 2 * streu, w2.weite, ziele, 0.42, t.team);
+        let r = strahlTreffer(this.welt, x0, y0, z, richtung + (this.zufall() - 0.5) * 2 * streu, w2.weite, ziele, 0.42, t.team, steig);
+        // was direkt vor der Brust steht, trifft man auch, wenn das Kreuz an ihm vorbei zeigt
+        if (steig !== undefined) { const nah = strahlTreffer(this.welt, x, y, z, e.blick, Math.min(1.8, w2.weite), ziele, 0.42, t.team); if (nah.ziel && nah.ende < r.ende) r = nah; }
         ende = Math.max(ende, r.ende);
         if (r.ziel) {
           const abfall = r.ende > w2.weite / 2 ? 1 - ((r.ende - w2.weite / 2) / (w2.weite / 2)) * 0.5 : 1;
@@ -412,8 +420,9 @@ export class BrRaum {
         }
       }
       for (const [q, s] of getroffen) this.schaden(t, q, Math.round(s), kopf.has(q));
-      const ex = x + Math.sin(e.blick) * ende, ey = y + Math.cos(e.blick) * ende;
-      const ez = Number.isNaN(zielA) ? z + 1.3 : z + Math.max(0.2, Math.min(3.5, zielA + zielS * ende));
+      if (steig !== undefined && !getroffen.size) ende = Math.min(ende, kugelWeg(this.welt, this.hoehe, x0, y0, z, richtung, w2.weite, steig, t.team));
+      const ex = x0 + Math.sin(richtung) * ende, ey = y0 + Math.cos(richtung) * ende;
+      const ez = steig !== undefined ? z + SCHUSS_H + steig * ende : Number.isNaN(zielA) ? z + 1.3 : z + Math.max(0.2, Math.min(3.5, zielA + zielS * ende));
       this.ereignisse.push(['schuss', t.id, artNr(a2), Math.round(ex * 10) / 10, Math.round(ey * 10) / 10, Math.round(ez * 10) / 10]);
     } else {
       i.pause = w2.pause;
@@ -753,7 +762,9 @@ export class BrRaum {
       const a = t.absicht;
       const bits = (t.k.amBoden ? BIT.BODEN : 0) | (a.zielen ? BIT.ZIELT : 0) | (t.inv.heilen > 0 ? BIT.HEILT : 0) | (t.inv.laden > 0 ? BIT.LAEDT : 0)
         | (t.platz ? BIT.TOT : 0) | (t.k.luft === 1 ? BIT.FALL : t.k.luft === 2 ? BIT.GLEIT : t.k.luft === 3 ? BIT.FALL | BIT.GLEIT : 0) | (artNr(aktiveWaffe(t.inv)) << 8);
-      return [t.id, t.k.x, t.k.y, t.k.z, t.k.blick, t.k.vx, t.k.vy, t.k.vz, bits, Math.ceil(t.leben)];
+      const z: SpielerZeile = [t.id, t.k.x, t.k.y, t.k.z, t.k.blick, t.k.vx, t.k.vy, t.k.vz, bits, Math.ceil(t.leben)];
+      if (t.k.rutsch) z.push(0, 0, t.k.rutsch); // 22.12.: Rutschen (rutschen.ts), 13. Feld wie im Raid
+      return z;
     });
   }
 }

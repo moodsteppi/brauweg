@@ -193,7 +193,7 @@ export function umsetzen(i: Inventar, a: number, b: number): boolean {
 export interface InventarSicht {
   nah: Art; nahStufe: number; plaetze: (Platz | null)[]; aktiv: number; fern: Art | null; fernStufe: number; magazin: number; reserve: number;
   schild: number; bretter: number; platz: number; rucksack: Art[]; wert: number; laden: number; heilen: number; heilArt: HeilArt | null; marken: number;
-  muni: Inventar['muni']; lager?: Art[];
+  muni: Inventar['muni']; lager?: Art[]; /** 22.12.: Ausrüstung im Lager des Teams */ fach?: { art: Art; n: number; stufe: number; magazin: number }[];
 }
 export function sicht(i: Inventar): InventarSicht {
   const f = fernHand(i);
@@ -556,7 +556,7 @@ export function strahlTreffer(welt: Grundrisse, x: number, y: number, z: number,
     if (q.lang !== undefined) {
       if (Math.abs(q.z - z) > 2.2) continue;
       const t = rechteckEintritt(q, x, y, dx, dy);
-      if (t > 0.2 && t < bt) { best = q; bt = t; }
+      if (t > 0.2 && t < bt + 0.05) { best = q; bt = Math.min(bt, t); } // etwas Spiel: die Autokollision endet genau hier
       continue;
     }
     const ox = q.x - x, oy = q.y - y;
