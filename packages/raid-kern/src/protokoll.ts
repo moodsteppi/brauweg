@@ -34,8 +34,10 @@ export interface Eingabe extends Absicht {
   lager?: boolean;
   /** Versteck-Ausbau Nr. (1-basiert), solange die Taste gedrückt ist */
   bauen?: number;
-  /** Aus dem Rucksack ablegen: laufende Nr. (jede neue Nr. = einmal ablegen), Art-Nr., Anzahl */
-  ablegen?: [number, number, number];
+  /** Ablegen: laufende Nr. (jede neue Nr. = einmal ablegen), Art-Nr., Anzahl, bei Sachen aus der Leiste der Platz (1–5) */
+  ablegen?: [number, number, number, number?];
+  /** Plätze tauschen: laufende Nr., von, nach (1–5) */
+  umsetzen?: [number, number, number];
 }
 
 export type AnServer =
@@ -60,7 +62,7 @@ export type SpielerZeile = [number, number, number, number, number, number, numb
 /** id, x, y, z, blick, tempo, zustand, art, merkmale (19.12., Bits: 1 brennt, 2 lauert, 4 rennt (Koloss-Ansturm), 8 benommen; fehlt = 0) */
 export type ZombieZeile = [number, number, number, number, number, number, number, number, number?];
 
-export interface Steckbrief { id: number; name: string; skin: string; team: number; bot: boolean }
+export interface Steckbrief { id: number; name: string; skin: string; team: number; bot: boolean; /** erledigte Spieler dieser Runde */ kills?: number }
 
 export type AnClient =
   | { t: 'willkommen'; id: number; team: number; modus: Modus; spieler: Steckbrief[]; dinge: DingZeile[]; runde?: RundeInfo | null }
@@ -68,13 +70,21 @@ export type AnClient =
   /** 20.12.: zwischen zwei Ständen nur die Spielerzeilen (Server schickt so Spielerlagen mit 30/s statt 15/s) */
   | { t: 'zw'; tick: number; s: SpielerZeile[] }
   | { t: 'weg'; id: number }
-  | { t: 'stand'; tick: number; ack: number; s: SpielerZeile[]; z: ZombieZeile[]; ereignisse?: unknown[]; inv?: InventarSicht; r?: (number | string)[]; v?: VersteckZeile[]; b?: [number, number, number][]; /** fahrbare Autos (12.12.) */ f?: FahrzeugZeile[] };
+  | { t: 'stand'; tick: number; ack: number; s: SpielerZeile[]; z: ZombieZeile[]; ereignisse?: unknown[]; inv?: InventarSicht; r?: (number | string)[]; v?: VersteckZeile[]; b?: BarrikadeZeile[]; /** fahrbare Autos (12.12.) */ f?: FahrzeugZeile[] };
 
+/** Barrikade: haus, hp, team; Fenster eines Verstecks (22.12.) zusätzlich: Nr. ab 1, x, y, nx, ny (nach innen), hp-max – auch mit hp 0 (aufgebrochen) */
+export type BarrikadeZeile = [number, number, number, ...number[]];
 /** Versteck: team, haus, barrikade-hp, hp-max, dinge im lager, wert im lager, ausbau-bits */
 export type VersteckZeile = [number, number, number, number, number, number, number];
 
 /** riese (19.12. Abend): Platz des Bosses für die Karte, fehlt = keiner */
-export interface RundeInfo { tempo: number; kern: number; ausgaenge: Ausgang[]; folge: number[]; riese?: [number, number];
+export interface RundeInfo { tempo: number;
+  /** alle möglichen Ausgänge; welcher es wird, steht ab Nacht 2 in der Rundenzeile */
+  ausgaenge: Ausgang[];
+  /** 22.12.: Szenario der Zone in Worten */
+  lage: { name: string; text: string };
+  /** wann sich der Kreis bewegt: von, bis (Rundenzeit) */
+  wechsel: [number, number][]; riese?: [number, number];
   /** 20.12. Nacht: Abwürfe, die gerade fallen (für Spieler, die später dazukommen): x, y, z, Falldauer, schon vergangen, Drehung */
   abwuerfe?: [number, number, number, number, number, number][];
   /** 21.12.: Linie des Fliegers (für Bild und Karte), fehlt ohne Absprung */
@@ -82,6 +92,6 @@ export interface RundeInfo { tempo: number; kern: number; ausgaenge: Ausgang[]; 
   /** 21.12.: Runde schon vorbei (Beitritt in der Wartezeit bis zur nächsten) – die Wertung, damit der Client sie gleich zeigt */
   ende?: { team: number; punkte: number; gerettet: number; namen: string[] }[] }
 
-export const BIT = { BODEN: 1, ZIELT: 2, HEILT: 4, LAEDT: 8, TOT: 16, RAUS: 32, FALL: 64, GLEIT: 128, WESTE: 1 << 16, FLUG: 1 << 25 } as const;
+export const BIT = { BODEN: 1, ZIELT: 2, HEILT: 4, LAEDT: 8, TOT: 16, RAUS: 32, FALL: 64, GLEIT: 128, WESTE: 1 << 16, FLUG: 1 << 25, /** 22.12.: umgehauen, kriecht – Team kann ihn hochholen; Leben = Restkraft, 12. Feld = Fortschritt der Hilfe in % */ UNTEN: 1 << 26 } as const;
 /** Koerper.luft aus den Zustandsbits */
 export const luftAus = (bits: number) => bits & BIT.FLUG ? 4 : (bits & (BIT.FALL | BIT.GLEIT)) === (BIT.FALL | BIT.GLEIT) ? 3 : bits & BIT.FALL ? 1 : bits & BIT.GLEIT ? 2 : 0;

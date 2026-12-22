@@ -19,7 +19,9 @@ export interface LagerArgs {
   bauen: (nr: number) => void;
   einlagern: () => void;
   holen: () => void;
-  ablegen: (art: Art, n: number) => void;
+  ablegen: (art: Art, n: number, platz?: number) => void;
+  /** zwei Plätze der Leiste tauschen (1–5) */
+  umsetzen: (von: number, nach: number) => void;
 }
 
 const ZEICHEN: Record<string, string> = {
@@ -58,7 +60,10 @@ const CSS = `
 .lm-waffe b { display: block; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lm-waffe small { display: block; font-size: 10.5px; opacity: .7; }
 .lm-waffe .leer { opacity: .35; font-size: 11px; padding-top: 22px; }
-button.lm-waffe { font: inherit; color: inherit; cursor: pointer; } .lm-waffe.wahl { box-shadow: 0 0 0 2px #ffd27a; }
+button.lm-waffe { font: inherit; color: inherit; cursor: pointer; touch-action: none; } .lm-waffe[data-hand] { background: #ffd27a1c; } .lm-waffe.wahl { box-shadow: 0 0 0 2px #ffd27a; }
+.lm-zug { position: fixed; z-index: 60; width: 64px; height: 64px; margin: -32px 0 0 -32px; border-radius: 12px; background: #1d1828e0; border: 1px solid #ffffff44; display: flex; align-items: center; justify-content: center; color: #ffe3a9; pointer-events: none; }
+.lm-zug img { width: 86%; height: 86%; object-fit: contain; } .lm-zug svg { width: 26px; height: 26px; } .lm-zug span { display: none; position: absolute; top: 100%; margin-top: 6px; white-space: nowrap; font: 700 12px system-ui; color: #fff; text-shadow: 0 1px 3px #000; }
+.lm-zug.raus { border-color: #ffd27a; box-shadow: 0 0 0 2px #ffd27a88; } .lm-zug.raus span { display: block; }
 button.lm-platz { padding: 0; font: inherit; cursor: pointer; } button.lm-platz:hover { border-color: #ffd27a88; } .lm-platz.wahl { border-color: #ffd27a; box-shadow: 0 0 0 2px #ffd27a88; }
 .lm-ablegen { margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: #ffffff0c; border: 1px solid #ffd27a55; font-size: 12.5px; } .lm-ablegen .lm-knoepfe { margin: 6px 0 0; } .lm-ablegen .lm-knopf { padding: 7px 6px; }
 .lm-raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 6px; }
@@ -105,20 +110,21 @@ export function lagermenueBauen(a: LagerArgs) {
   const m = document.createElement('div'); m.id = 'lagermenue'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', 'Rucksack und Lager');
   document.body.appendChild(m);
   const touch = () => document.body.classList.contains('touch');
-  let wahl: Art | null = null, wahlPlatz = 0; // angetipptes Teil; Platz bei Waffen: 1 Nahkampf/erste, 2 zweite Fernwaffe
+  let wahl: Art | null = null, wahlPlatz = -1; // angetipptes Teil; 0 = Nahkampf, 1–5 = Platz der Leiste, -1 = Rucksack
   let offen = false, letzte: InventarSicht | null = null, altHtml = '';
   // Fäuste haben kein Modell → Zeichnung
   const bild = (art: Art) => { const u = art === 'faust' ? null : a.bild(art); return u ? `<img src="${u}" alt="">` : svg(art === 'faust' ? 'faust' : DINGE[art].typ); };
 
-  function waffe(art: Art | null | undefined, stufe: number | undefined, titel: string, hand: boolean, zusatz = '', platz = 1) {
-    if (!art) return `<div class="lm-waffe"><small>${titel}</small><div class="leer">frei</div></div>`;
+  /** ein Feld der Leiste; leere Plätze sind Ziele zum Umsetzen */
+  function waffe(art: Art | null | undefined, stufe: number | undefined, titel: string, hand: boolean, zusatz: string, platz: number) {
+    if (!art) return `<div class="lm-waffe" data-platz="${platz}"><small>${titel}</small><div class="leer">frei</div></div>`;
     const st = stufe ?? 0, farbe = st > 0 ? stufeCss(st) : '#ffffff30';
     const kann = art !== 'faust', tag = kann ? 'button' : 'div';
     return `<${tag} class="lm-waffe${kann && wahl === art && wahlPlatz === platz ? ' wahl' : ''}"${kann ? ` data-lmart="${art}" data-platz="${platz}"` : ''}${hand ? ' data-hand' : ''} style="border-color:${farbe};${st > 0 ? `background:linear-gradient(180deg,${farbe}22,#ffffff06)` : ''}" title="${st > 0 ? STUFEN[st].name + ' ' : ''}${DINGE[art].name}">
-      <small>${titel}</small><div class="b">${bild(art)}</div><b style="${st > 0 ? `color:${farbe}` : ''}">${DINGE[art].name}</b><small>${st > 0 ? STUFEN[st].name : art === 'faust' ? 'Nahkampf' : 'Gewöhnlich'}${zusatz}</small></${tag}>`;
+      <small>${titel}</small><div class="b">${bild(art)}</div><b style="${st > 0 ? `color:${farbe}` : ''}">${DINGE[art].name}</b><small>${st > 0 ? STUFEN[st].name + (zusatz && ' · ') : ''}${zusatz || (st > 0 ? '' : '&nbsp;')}</small></${tag}>`;
   }
-  /** Was ohne Platz mitgetragen wird: Munition zuerst, dann Heilung, Bretter, Würfe */
-  const lose = (i: InventarSicht): [Art, number][] => ([['muni_p', i.muni?.muni_p], ['muni_s', i.muni?.muni_s], ['muni_g', i.muni?.muni_g], ['muni_r', i.muni?.muni_r], ['verband', i.verband], ['medkit', i.medkit], ['bretter', i.bretter], ['granate', i.granaten], ['molotow', i.molotows]] as [Art, number | undefined][]).filter((q): q is [Art, number] => !!q[1]);
+  /** Was ohne Platz mitgetragen wird: Munition und Bretter */
+  const lose = (i: InventarSicht): [Art, number][] => ([['muni_p', i.muni.muni_p], ['muni_s', i.muni.muni_s], ['muni_g', i.muni.muni_g], ['muni_r', i.muni.muni_r], ['bretter', i.bretter]] as [Art, number][]).filter((q) => !!q[1]);
   /** extra = lose Teile vor den Wertsachen; damit ist das Raster der Rucksack und die Felder sind wählbar */
   function raster(liste: Art[], plaetze: number, extra?: [Art, number][]) {
     const zahl = new Map<Art, number>();
@@ -134,10 +140,13 @@ export function lagermenueBauen(a: LagerArgs) {
 
   /** Leiste unter dem Rucksack: gewähltes Teil ablegen – ein Stapel, die Hälfte, alles */
   function ablegenLeiste(i: InventarSicht) {
-    const typ = wahl && DINGE[wahl].typ;
-    if (wahl && (typ === 'nah' ? i.nah : typ === 'fern' ? (wahlPlatz === 2 ? i.zweit : i.fern) : null) === wahl) return `<div class="lm-ablegen"><b>${DINGE[wahl].name}</b><div class="lm-knoepfe"><button class="lm-knopf" data-lmweg="${wahlPlatz}">Waffe ablegen</button></div></div>`;
+    if (wahl && wahlPlatz >= 0) {
+      const m = wahlPlatz ? i.plaetze[wahlPlatz - 1]?.art === wahl ? i.plaetze[wahlPlatz - 1]!.n : 0 : i.nah === wahl ? 1 : 0;
+      if (m) return `<div class="lm-ablegen"><b>${DINGE[wahl].name}</b><div class="lm-knoepfe">${[...new Set([1, m])].map((k) => `<button class="lm-knopf" data-lmweg="${k}">${m === 1 ? 'Ablegen' : k === m ? `Alle ${m}` : '1 ablegen'}</button>`).join('')}</div></div>`;
+      wahl = null;
+    }
     const n = wahl ? lose(i).find(([x]) => x === wahl)?.[1] ?? i.rucksack.filter((x) => x === wahl).length : 0;
-    if (!wahl || !n) { wahl = null; return '<div class="lm-leer">Teil antippen, um es abzulegen.</div>'; }
+    if (!wahl || !n) { wahl = null; return `<div class="lm-leer">${touch() ? 'Teil antippen, um es abzulegen. Plätze aufeinander ziehen tauscht sie.' : 'Teil anklicken oder aus dem Fenster ziehen. Plätze tauschst du, indem du sie aufeinander ziehst.'}</div>`; }
     const stapel = DINGE[wahl].stapel ?? 1, mengen = [...new Set([Math.min(stapel, n), Math.ceil(n / 2), n])].sort((p, q) => p - q);
     return `<div class="lm-ablegen"><b>${DINGE[wahl].name}</b> · ${n} Stück<div class="lm-knoepfe">${mengen.map((k) => `<button class="lm-knopf" data-lmweg="${k}">${k === n ? (n > 1 ? `Alle ${n}` : 'Ablegen') : `${k} ablegen`}</button>`).join('')}</div></div>`;
   }
@@ -151,9 +160,8 @@ export function lagermenueBauen(a: LagerArgs) {
     const links = `<div class="spalte">
       <h3>Ausrüstung <small>${i.schild ? `Schild ${Math.round(i.schild)}` : ''}</small></h3>
       <div class="lm-waffen">
-        ${waffe(i.nah, i.nahStufe, 'Nahkampf', i.hand === 0)}
-        ${waffe(i.fern, i.fernStufe, 'Waffe 1', i.hand === 1, i.fern && DINGE[i.fern].waffe?.muni ? ` · ${i.magazin}/${i.reserve}` : '')}
-        ${waffe(i.zweit, i.zweitStufe, 'Waffe 2', false, i.zweit && DINGE[i.zweit].waffe?.muni ? ` · ${i.zweitMagazin ?? 0}/${i.zweitReserve ?? 0}` : '', 2)}
+        ${waffe(i.nah, i.nahStufe, '1 · Nahkampf', i.aktiv === 0, '', 0)}
+        ${i.plaetze.map((p, k) => waffe(p?.art, p?.stufe, String(k + 2), i.aktiv === k + 1, !p ? '' : DINGE[p.art].waffe?.muni ? `${p.magazin}/${i.muni[DINGE[p.art].waffe!.muni as 'muni_p']}` : `${p.n}×`, k + 1)).join('\n        ')}
       </div>
       <h4>Rucksack</h4>
       <h3 style="margin-top:-4px">${i.rucksack.length}/${i.platz} Plätze für Beute <small>${i.wert} Punkte${i.marken ? ` · ${i.marken} Marken` : ''}</small></h3>
@@ -188,19 +196,44 @@ export function lagermenueBauen(a: LagerArgs) {
 
   function umschalten(an = !offen) {
     if (an === offen) return;
-    offen = an; wahl = null; m.classList.toggle('offen', offen); document.body.classList.toggle('lagermenue-offen', offen);
+    offen = an; wahl = null; wahlPlatz = -1; zugWeg(); m.classList.toggle('offen', offen); document.body.classList.toggle('lagermenue-offen', offen);
     if (offen) { altHtml = ''; zeichnen(); if (document.pointerLockElement) document.exitPointerLock(); }
     else if (!document.body.classList.contains('touch') && !document.body.classList.contains('runde-vorbei') && !document.getElementById('menue')?.classList.contains('offen')) a.flaeche.requestPointerLock?.();
   }
+  // 22.12.: Ziehen mit der Maus – Teil aus dem Fenster ziehen legt alles davon ab, bei Waffen den Platz; Rechtsklick einen Stapel
+  let zug: { art: Art; platz: number; x: number; y: number; bild: HTMLElement | null } | null = null, ebenGezogen = false;
+  function zugWeg() { zug?.bild?.remove(); zug = null; }
+  const anzahl = (art: Art, platz = -1) => (platz > 0 ? letzte?.plaetze[platz - 1]?.n ?? 0 : platz === 0 ? 1 : letzte ? lose(letzte).find(([x]) => x === art)?.[1] ?? letzte.rucksack.filter((x) => x === art).length : 0);
+  const teilUnter = (e: Event) => (e.target as HTMLElement).closest<HTMLElement>('[data-lmart]');
+  const draussen = (x: number, y: number) => { const r = m.getBoundingClientRect(); return x < r.left || x > r.right || y < r.top || y > r.bottom; };
+  m.addEventListener('dragstart', (e) => e.preventDefault());
+  m.addEventListener('contextmenu', (e) => { e.preventDefault(); const z = teilUnter(e); if (!z || touch()) return; const art = z.dataset.lmart as Art, p = +(z.dataset.platz ?? -1); a.ablegen(art, p >= 0 ? anzahl(art, p) : Math.max(1, Math.min(DINGE[art].stapel ?? 1, anzahl(art))), p > 0 ? p : undefined); });
+  m.addEventListener('pointerdown', (e) => { const z = teilUnter(e); if (z && e.button === 0 && (e.pointerType === 'mouse' || z.dataset.platz)) zug = { art: z.dataset.lmart as Art, platz: +(z.dataset.platz ?? -1), x: e.clientX, y: e.clientY, bild: null }; });
+  addEventListener('pointermove', (e) => {
+    if (!zug) return;
+    if (!zug.bild) {
+      if (Math.hypot(e.clientX - zug.x, e.clientY - zug.y) < 6) return;
+      zug.bild = document.createElement('div'); zug.bild.className = 'lm-zug'; zug.bild.innerHTML = `${bild(zug.art)}<span>Loslassen legt ab</span>`; document.body.appendChild(zug.bild);
+    }
+    zug.bild.style.left = `${e.clientX}px`; zug.bild.style.top = `${e.clientY}px`; zug.bild.classList.toggle('raus', draussen(e.clientX, e.clientY));
+  });
+  addEventListener('pointerup', (e) => {
+    if (!zug) return;
+    if (zug.bild) { ebenGezogen = true; setTimeout(() => { ebenGezogen = false; }); const n = anzahl(zug.art, zug.platz);
+      if (draussen(e.clientX, e.clientY)) { if (n > 0) a.ablegen(zug.art, n, zug.platz > 0 ? zug.platz : undefined); }
+      else { const nach = +((document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null)?.closest<HTMLElement>('.lm-waffe[data-platz]')?.dataset.platz ?? 0); if (zug.platz > 0 && nach > 0 && nach !== zug.platz) { a.umsetzen(zug.platz, nach); wahl = null; } } }
+    zugWeg();
+  });
+  addEventListener('pointercancel', zugWeg);
   // Klicks im Menü erreichen die Eingabe nicht (sonst schösse jeder Klick)
   for (const t of ['mousedown', 'touchstart', 'touchend', 'wheel'] as const) m.addEventListener(t, (e) => e.stopPropagation(), { passive: t !== 'mousedown' && t !== 'touchstart' });
   m.addEventListener('click', (e) => {
     const z = (e.target as HTMLElement).closest<HTMLElement>('[data-lmbau],[data-lm],[data-lmart],[data-lmweg]');
-    if (!z || (z as HTMLButtonElement).disabled) return;
+    if (!z || ebenGezogen || (z as HTMLButtonElement).disabled) return;
     if (z.dataset.lm === 'zu') umschalten(false);
     else if (z.dataset.lmbau) a.bauen(+z.dataset.lmbau);
-    else if (z.dataset.lmart) { const p = +(z.dataset.platz ?? 0), gleich = wahl === z.dataset.lmart && wahlPlatz === p; wahl = gleich ? null : z.dataset.lmart as Art; wahlPlatz = p; zeichnen(); }
-    else if (z.dataset.lmweg && wahl) a.ablegen(wahl, +z.dataset.lmweg);
+    else if (z.dataset.lmart) { const p = +(z.dataset.platz ?? -1), gleich = wahl === z.dataset.lmart && wahlPlatz === p; wahl = gleich ? null : z.dataset.lmart as Art; wahlPlatz = p; zeichnen(); }
+    else if (z.dataset.lmweg && wahl) a.ablegen(wahl, +z.dataset.lmweg, wahlPlatz > 0 ? wahlPlatz : undefined);
     else if (z.dataset.lm === 'ein') a.einlagern();
     else if (z.dataset.lm === 'holen') a.holen();
   });

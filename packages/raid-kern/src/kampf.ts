@@ -65,15 +65,17 @@ export const MAX_BRETTER = 16; // 21.12. (Robin: „Bretter gibt es zu wenig“)
 export const artNr = (a: Art) => ARTEN.indexOf(a);
 
 export const RUCKSACK = 10;
-export const MAX_HEIL = { verband: 5, medkit: 2 } as const;
+/** 22.12. (Robin: „am Slot- und Itemsystem von Fortnite orientieren“): neben dem Nahkampf fünf freie Plätze für Waffen, Heilung,
+ *  Westen und Würfe, gleiche Sachen stapeln sich bis STAPEL_MAX. Munition, Bretter und Wertsachen brauchen keinen Platz. */
+export const PLAETZE = 5;
+export const STAPEL_MAX: Partial<Record<Art, number>> = { verband: 5, medkit: 3, weste: 3, granate: 3, molotow: 3 };
+export interface Platz { art: Art; n: number; stufe: number; magazin: number }
 /** 19.12.: grober Waffenwert für Bots (Schaden je Sekunde × Weite bis 60 m, Stufe eingerechnet) – nie schlechter tauschen */
 export function waffenWert(art: Art, stufe = 0): number {
   const w = DINGE[art].waffe; if (!w) return 0;
   const m = mitStufe(w, stufe);
   return (m.schaden * m.kugeln / Math.max(0.08, m.pause)) * (DINGE[art].typ === 'fern' ? Math.min(60, m.weite) / 30 : 0.6);
 }
-/** 19.12.: Granaten in der Tasche (Taste F) */
-export const MAX_GRANATEN = 3;
 /** Granate (19.12.): Umkreis in m; Zündung nach ZUENDUNG s */
 export const GRANATE_R = 6, ZUENDUNG = 2;
 /** 20.12.: Rakete – Fluggeschwindigkeit (m/s) und Explosionsradius */
@@ -96,19 +98,17 @@ export function wurfSchritt(g: { x: number; y: number; z: number; vx: number; vy
   if (g.z < b) { g.z = b; if (g.vz < 0) g.vz = -g.vz * 0.3; g.vx *= 0.55; g.vy *= 0.55; if (Math.abs(g.vz) < 0.6) g.vz = 0; return true; }
   return false;
 }
-const HEILEN = { verband: { dauer: 2.2, plus: 35 }, medkit: { dauer: 4, plus: 80 } };
+/** 20.12.: Schild aus Schutzwesten – höchstens 100, eine Weste gibt 50 */
+export const SCHILD_MAX = 100;
+const HEILEN = { verband: { dauer: 2.2, plus: 35 }, medkit: { dauer: 4, plus: 80 }, weste: { dauer: 2.5, plus: 50 } };
+export type HeilArt = keyof typeof HEILEN;
 
 export interface Inventar {
-  nah: Art; fern: Art | null; hand: 0 | 1; magazin: number;
-  /** 20.12. (BR-Gefühl, Werfer ersetzte das Sturmgewehr): zweite Fernwaffe im Rucksack – `fern` bleibt immer die aktive,
-   *  `tauschen` wechselt beide; fernPlatz = Hotbar-Platz der aktiven (2 oder 3), damit die Waffen in der Leiste stehen bleiben */
-  zweit?: { art: Art; stufe: number; magazin: number } | null; fernPlatz?: 2 | 3;
-  /** Seltenheit der Waffen (19.12., 0 = gewöhnlich … 4 = legendär) */
-  nahStufe: number; fernStufe: number;
+  nah: Art; nahStufe: number;
+  /** freie Plätze (Länge PLAETZE); aktiv: 0 = Nahkampf in der Hand, sonst Platz 1–5 */
+  plaetze: (Platz | null)[]; aktiv: number;
   muni: Record<'muni_p' | 'muni_s' | 'muni_g' | 'muni_r', number>;
-  verband: number; medkit: number; bretter: number;
-  /** Granaten und Molotows (19.12., Taste F) */
-  granaten?: number; molotows?: number;
+  bretter: number;
   /** 20.12.: Schild aus Schutzwesten (0–SCHILD_MAX), fängt Treffer vor dem Leben ab */
   schild?: number;
   /** Plätze im Rucksack (Unterschlupf kann ausbauen) */
@@ -117,12 +117,10 @@ export interface Inventar {
   /** Erkennungsmarken: Namen der Erledigten */
   marken: string[];
   /** Restzeiten in Sekunden */
-  pause: number; laden: number; heilen: number; heilArt: 'verband' | 'medkit' | null;
+  pause: number; laden: number; heilen: number; heilArt: HeilArt | null;
   version: number;
 }
 
-/** 20.12.: Schild aus Schutzwesten – höchstens 100, eine Weste gibt 50 */
-export const SCHILD_MAX = 100, WESTE_SCHILD = 50;
 /** Schaden zuerst auf den Schild; gibt zurück, was aufs Leben geht */
 export function schildAbfangen(i: Inventar, n: number): number {
   const s = i.schild ?? 0; if (s <= 0 || n <= 0) return n;
@@ -131,35 +129,83 @@ export function schildAbfangen(i: Inventar, n: number): number {
 }
 
 export function neuesInventar(): Inventar {
-  return { nah: 'faust', fern: null, hand: 0, magazin: 0, nahStufe: 0, fernStufe: 0, muni: { muni_p: 0, muni_s: 0, muni_g: 0, muni_r: 0 }, verband: 1, medkit: 0, bretter: 0, platz: RUCKSACK, rucksack: [], marken: [], pause: 0, laden: 0, heilen: 0, heilArt: null, version: 1 };
+  return { nah: 'faust', nahStufe: 0, plaetze: [{ art: 'verband', n: 1, stufe: 0, magazin: 0 }, null, null, null, null], aktiv: 0, muni: { muni_p: 0, muni_s: 0, muni_g: 0, muni_r: 0 }, bretter: 0, platz: RUCKSACK, rucksack: [], marken: [], pause: 0, laden: 0, heilen: 0, heilArt: null, version: 0 };
+}
+const istFern = (p: Platz | null | undefined): p is Platz => !!p && DINGE[p.art].typ === 'fern';
+export const inHand = (i: Pick<Inventar, 'plaetze' | 'aktiv'>): Platz | null => (i.aktiv ? i.plaetze[i.aktiv - 1] : null);
+/** Fernwaffe in der Hand */
+export const fernHand = (i: Pick<Inventar, 'plaetze' | 'aktiv'>): Platz | null => { const p = inHand(i); return istFern(p) ? p : null; };
+export const artInHand = (i: Pick<Inventar, 'plaetze' | 'aktiv' | 'nah'>): Art => inHand(i)?.art ?? i.nah;
+/** womit jemand gerade kämpft (Todesmeldung): Verband in der Hand zählt nicht */
+export const kampfArt = (i: Pick<Inventar, 'plaetze' | 'aktiv' | 'nah'>): Art => fernHand(i)?.art ?? i.nah;
+/** Stück einer Sorte über alle Plätze */
+export const zahlVon = (i: Pick<Inventar, 'plaetze'>, art: Art) => i.plaetze.reduce((s, p) => s + (p?.art === art ? p.n : 0), 0);
+export const vorrat = (i: Pick<Inventar, 'muni'>, art: Art) => i.muni[DINGE[art].waffe!.muni as 'muni_p'];
+/** Fernwaffe, die nicht in der Hand ist (Rückenholster) */
+export const rueckenWaffe = (i: Pick<Inventar, 'plaetze' | 'aktiv'>): Platz | null => i.plaetze.find((p, k): p is Platz => k !== i.aktiv - 1 && istFern(p)) ?? null;
+/** beste Fernwaffe: erst die mit Munition, dann nach Wert; schuss = hat noch Munition */
+export function besteFern(i: Pick<Inventar, 'plaetze' | 'muni'>): { nr: number; p: Platz; schuss: boolean } | null {
+  let best: { nr: number; p: Platz; schuss: boolean; w: number } | null = null;
+  i.plaetze.forEach((p, k) => {
+    if (!istFern(p)) return;
+    const schuss = p.magazin > 0 || vorrat(i, p.art) > 0, w = waffenWert(p.art, p.stufe) + (schuss ? 1e6 : 0);
+    if (!best || w > best.w) best = { nr: k + 1, p, schuss, w };
+  });
+  return best;
+}
+/** Platz in die Hand nehmen (0 = Nahkampf); bricht Laden und Heilen ab. false = leer oder schon in der Hand */
+export function waehlen(i: Inventar, nr: number): boolean {
+  if (nr === i.aktiv || nr < 0 || nr > PLAETZE || (nr && !i.plaetze[nr - 1])) return false;
+  i.aktiv = nr; i.laden = 0; i.heilen = 0; i.heilArt = null; i.pause = Math.max(i.pause, 0.3); i.version++;
+  return true;
+}
+/** nächster belegter Platz in eine Richtung (Mausrad, Q) */
+export function naechsterPlatz(i: Pick<Inventar, 'plaetze' | 'aktiv'>, richtung: number): number {
+  for (let k = 1; k <= PLAETZE; k++) { const nr = (((i.aktiv + k * richtung) % (PLAETZE + 1)) + PLAETZE + 1) % (PLAETZE + 1); if (!nr || i.plaetze[nr - 1]) return nr; }
+  return i.aktiv;
+}
+/** Hand auf einem leer gewordenen Platz → erste Fernwaffe, sonst Nahkampf */
+function nachruecken(i: Inventar) {
+  if (!i.aktiv || i.plaetze[i.aktiv - 1]) return;
+  i.aktiv = i.plaetze.findIndex(istFern) + 1; i.laden = 0;
+}
+/** ein Stück verbrauchen, zuerst vom Platz in der Hand */
+export function verbrauchen(i: Inventar, art: Art): boolean {
+  const k = inHand(i)?.art === art ? i.aktiv - 1 : i.plaetze.findIndex((p) => p?.art === art), p = i.plaetze[k];
+  if (!p) return false;
+  if (--p.n <= 0) { i.plaetze[k] = null; nachruecken(i); }
+  i.version++;
+  return true;
+}
+/** zwei Plätze tauschen (Lagermenü); die Hand bleibt am Gegenstand. Gleiche Stapel werden zusammengelegt */
+export function umsetzen(i: Inventar, a: number, b: number): boolean {
+  if (![a, b].every((n) => Number.isInteger(n) && n >= 1 && n <= PLAETZE) || a === b || !i.plaetze[a - 1]) return false;
+  const p = i.plaetze[a - 1]!, q = i.plaetze[b - 1], max = STAPEL_MAX[p.art];
+  if (q && max && q.art === p.art && q.n < max) {
+    const m = Math.min(max - q.n, p.n); q.n += m; p.n -= m;
+    if (!p.n) { i.plaetze[a - 1] = null; if (i.aktiv === a) i.aktiv = b; }
+  } else { i.plaetze[a - 1] = q; i.plaetze[b - 1] = p; i.aktiv = i.aktiv === a ? b : i.aktiv === b ? a : i.aktiv; }
+  i.version++;
+  return true;
 }
 
-/** Was der Besitzer von seinem Inventar sieht */
-export interface InventarSicht { zweit?: Art | null; zweitStufe?: number; zweitMagazin?: number; zweitReserve?: number; fernPlatz?: number; schild?: number; granaten?: number; molotows?: number; nah: Art; fern: Art | null; nahStufe?: number; fernStufe?: number; hand: number; magazin: number; reserve: number; verband: number; medkit: number; bretter: number; platz: number; rucksack: Art[]; wert: number; laden: number; heilen: number; heilArt?: 'verband' | 'medkit' | null; marken: number; lager?: Art[]; /** Munition nach Sorte (Rucksack zeigt sie als eigene Teile) */ muni?: Inventar['muni'] }
+/** Was der Besitzer von seinem Inventar sieht; fern/fernStufe/magazin/reserve = Fernwaffe in der Hand */
+export interface InventarSicht {
+  nah: Art; nahStufe: number; plaetze: (Platz | null)[]; aktiv: number; fern: Art | null; fernStufe: number; magazin: number; reserve: number;
+  schild: number; bretter: number; platz: number; rucksack: Art[]; wert: number; laden: number; heilen: number; heilArt: HeilArt | null; marken: number;
+  muni: Inventar['muni']; lager?: Art[];
+}
 export function sicht(i: Inventar): InventarSicht {
-  const w = i.fern ? DINGE[i.fern].waffe! : null;
-  const z = i.zweit, zw = z ? DINGE[z.art].waffe! : null;
-  return { zweit: z?.art ?? null, zweitStufe: z?.stufe ?? 0, zweitMagazin: z?.magazin ?? 0, zweitReserve: zw?.muni ? i.muni[zw.muni as 'muni_p'] : 0, fernPlatz: i.fernPlatz ?? 2,
-    schild: Math.ceil(i.schild ?? 0), granaten: i.granaten ?? 0, molotows: i.molotows ?? 0, nah: i.nah, fern: i.fern, nahStufe: i.nahStufe, fernStufe: i.fernStufe, hand: i.hand, magazin: i.magazin, reserve: w?.muni ? i.muni[w.muni as 'muni_p'] : 0, verband: i.verband, medkit: i.medkit, bretter: i.bretter, platz: i.platz,
-    rucksack: [...i.rucksack], wert: rucksackWert(i), laden: Math.round(i.laden * 10) / 10, heilen: Math.round(i.heilen * 10) / 10, heilArt: i.heilArt, marken: i.marken.length, muni: { ...i.muni } };
+  const f = fernHand(i);
+  return { nah: i.nah, nahStufe: i.nahStufe, plaetze: i.plaetze.map((p) => (p ? { ...p } : null)), aktiv: i.aktiv, fern: f?.art ?? null, fernStufe: f?.stufe ?? 0, magazin: f?.magazin ?? 0, reserve: f ? vorrat(i, f.art) : 0,
+    schild: Math.ceil(i.schild ?? 0), bretter: i.bretter, platz: i.platz, rucksack: [...i.rucksack], wert: rucksackWert(i), laden: Math.round(i.laden * 10) / 10, heilen: Math.round(i.heilen * 10) / 10, heilArt: i.heilArt, marken: i.marken.length, muni: { ...i.muni } };
 }
 /** Neu gefundene Waffe: Stufe würfeln, falls noch keine (bonus: siehe stufeWuerfeln) */
 export function stufeGeben(d: Ding, zufall: () => number, bonus = 0) { if (d.stufe === undefined && (DINGE[d.art].typ === 'nah' || DINGE[d.art].typ === 'fern') && d.art !== 'faust') d.stufe = stufeWuerfeln(zufall, bonus); }
-export const rucksackWert = (i: Inventar) => i.rucksack.reduce((s, a) => s + DINGE[a].wert, 0);
 
-/** 20.12.: aktive und zweite Fernwaffe tauschen (mit Magazin und Stufe); danach ist die Fernwaffe in der Hand */
-export function tauschen(i: Inventar): boolean {
-  if (!i.fern || !i.zweit) return false;
-  const z = i.zweit;
-  i.zweit = { art: i.fern, stufe: i.fernStufe, magazin: i.magazin };
-  i.fern = z.art; i.fernStufe = z.stufe; i.magazin = z.magazin; i.fernPlatz = (i.fernPlatz ?? 2) === 2 ? 3 : 2;
-  i.hand = 1; i.laden = 0; i.version++;
-  return true;
-}
-export function aktiveWaffe(i: Inventar): Art { return i.hand === 1 && i.fern ? i.fern : i.nah; }
-/** Werte der Waffe in der Hand bzw. der Fernwaffe, mit ihrer Seltenheit */
-export function waffeInHand(i: Inventar): Waffe { const a = aktiveWaffe(i); return mitStufe(DINGE[a].waffe!, a === i.fern && i.hand === 1 ? i.fernStufe : a === i.nah ? i.nahStufe : 0); }
-export function fernWaffe(i: Inventar): Waffe | null { return i.fern ? mitStufe(DINGE[i.fern].waffe!, i.fernStufe) : null; }
+export const rucksackWert = (i: Inventar) => i.rucksack.reduce((s, a) => s + DINGE[a].wert, 0);
+/** Werte der Waffe in der Hand mit ihrer Seltenheit (Heilung, Wurf in der Hand: Fäuste) */
+export function waffeInHand(i: Inventar): Waffe { const p = inHand(i), w = p && DINGE[p.art].waffe; return w ? mitStufe(w, p.stufe) : i.aktiv ? DINGE.faust.waffe! : mitStufe(DINGE[i.nah].waffe!, i.nahStufe); }
 
 /** Gegenstand in der Welt */
 export interface Ding { id: number; art: Art; n: number; x: number; y: number; z: number; /** Marke: wessen */ von?: string;
@@ -171,40 +217,33 @@ export interface Ding { id: number; art: Art; n: number; x: number; y: number; z
 export type DingZeile = [number, number, number, number, number, number, number];
 export const dingZeile = (d: Ding): DingZeile => [d.id, artNr(d.art), d.n, Math.round(d.x * 100) / 100, Math.round(d.y * 100) / 100, Math.round(d.z * 100) / 100, d.stufe ?? 0];
 
-/** Aufheben: gibt zurück, was übrig bleibt (null = alles genommen) */
-export function aufheben(i: Inventar, d: Ding): { rest: Ding | null; abgelegt: Ding[]; gesagt: string } {
+/** passt noch etwas davon auf einen angefangenen Stapel? */
+export const stapelFrei = (i: Pick<Inventar, 'plaetze'>, art: Art) => i.plaetze.some((p) => p?.art === art && p.n < (STAPEL_MAX[art] ?? 0));
+/** Aufheben: gibt zurück, was übrig bleibt (null = alles genommen). tausch: sind alle Plätze voll, wird der Platz in der Hand getauscht (Taste E) */
+export function aufheben(i: Inventar, d: Ding, tausch = false): { rest: Ding | null; abgelegt: Ding[]; gesagt: string } {
   const info = DINGE[d.art];
   const abgelegt: Ding[] = [];
   const neben = (art: Art, n: number, stufe?: number, mag?: number) => abgelegt.push({ id: 0, art, n, x: d.x + 0.4, y: d.y + 0.3, z: d.z, stufe, mag });
   let rest: Ding | null = null;
-  if (info.typ === 'nah') { if (i.nah !== 'faust') neben(i.nah, 1, i.nahStufe); i.nah = d.art; i.nahStufe = d.stufe ?? 0; i.hand = 0; }
-  else if (info.typ === 'fern') {
-    // 20.12.: zweiter Platz frei → die bisherige wandert dorthin (bleibt in ihrem Hotbar-Platz), die neue kommt in den anderen
-    if (i.fern && !i.zweit) { i.zweit = { art: i.fern, stufe: i.fernStufe, magazin: i.magazin }; i.fernPlatz = (i.fernPlatz ?? 2) === 2 ? 3 : 2; }
-    else if (i.fern) neben(i.fern, 1, i.fernStufe, i.magazin);
-    const mag = mitStufe(info.waffe!, d.stufe ?? 0).magazin;
-    i.fern = d.art; i.fernStufe = d.stufe ?? 0; i.hand = 1; i.magazin = d.mag !== undefined ? Math.min(d.mag, mag) : d.n > 1 ? Math.min(d.n, mag) : Math.ceil(mag / 2); i.laden = 0;
-  } else if (info.typ === 'muni') i.muni[d.art as 'muni_p'] += d.n;
-  else if (info.typ === 'heil') {
-    const k = d.art as 'verband' | 'medkit';
-    const platz = MAX_HEIL[k] - i[k];
-    if (platz <= 0) return { rest: d, abgelegt, gesagt: `${info.name}: Tasche voll` };
-    const nimm = Math.min(platz, d.n);
-    i[k] += nimm;
-    if (d.n > nimm) rest = { ...d, n: d.n - nimm };
-  } else if (info.typ === 'wurf') {
-    const f = d.art === 'molotow' ? 'molotows' : 'granaten';
-    const platz = MAX_GRANATEN - (i[f] ?? 0);
-    if (platz <= 0) return { rest: d, abgelegt, gesagt: `${info.name}: Tasche voll` };
-    const nimm = Math.min(platz, d.n);
-    i[f] = (i[f] ?? 0) + nimm;
-    if (d.n > nimm) rest = { ...d, n: d.n - nimm };
-  } else if (info.typ === 'schild') {
-    // 20.12.: Weste wird sofort angelegt (+50, höchstens 100); bei vollem Schild bleibt sie liegen
-    const s = i.schild ?? 0;
-    if (s >= SCHILD_MAX) return { rest: d, abgelegt, gesagt: 'Schild schon voll' };
-    i.schild = Math.min(SCHILD_MAX, s + WESTE_SCHILD);
-    if (d.n > 1) rest = { ...d, n: d.n - 1 };
+  if (info.typ === 'nah') { if (i.nah !== 'faust') neben(i.nah, 1, i.nahStufe); i.nah = d.art; i.nahStufe = d.stufe ?? 0; if (!fernHand(i)) waehlen(i, 0); }
+  else if (info.typ === 'muni') i.muni[d.art as 'muni_p'] += d.n;
+  else if (info.typ === 'fern' || STAPEL_MAX[d.art]) {
+    const max = STAPEL_MAX[d.art] ?? 1; let n = info.typ === 'fern' ? 1 : d.n;
+    const vorher = n;
+    if (info.typ !== 'fern') for (const p of i.plaetze) if (p?.art === d.art && p.n < max) { const m = Math.min(max - p.n, n); p.n += m; n -= m; }
+    const mag = info.waffe ? mitStufe(info.waffe, d.stufe ?? 0).magazin : 0;
+    const hinein = (k: number) => {
+      const m = Math.min(max, n); n -= m;
+      i.plaetze[k] = { art: d.art, n: m, stufe: d.stufe ?? 0, magazin: !mag ? 0 : d.mag !== undefined ? Math.min(d.mag, mag) : d.n > 1 ? Math.min(d.n, mag) : Math.ceil(mag / 2) };
+    };
+    for (let k = 0; k < PLAETZE && n > 0; k++) if (!i.plaetze[k]) { hinein(k); if (info.typ === 'fern' && !fernHand(i)) waehlen(i, k + 1); }
+    if (n > 0 && n === vorher) {
+      const h = inHand(i);
+      if (!tausch || !h || h.art === d.art && info.typ !== 'fern') return { rest: d, abgelegt, gesagt: `Alle Plätze voll – nimm in die Hand, was du gegen ${info.name} tauschen willst` };
+      neben(h.art, h.n, h.stufe, DINGE[h.art].typ === 'fern' ? h.magazin : undefined);
+      hinein(i.aktiv - 1); i.laden = 0; i.heilen = 0; i.heilArt = null;
+    }
+    if (n > 0) rest = { ...d, n };
   } else if (info.typ === 'bau') {
     const platz = MAX_BRETTER - i.bretter;
     if (platz <= 0) return { rest: d, abgelegt, gesagt: 'Bretter: Hände voll' };
@@ -221,9 +260,9 @@ export function aufheben(i: Inventar, d: Ding): { rest: Ding | null; abgelegt: D
   return { rest, abgelegt, gesagt: (st > 0 ? STUFEN[st].name + ' ' : '') + info.name };
 }
 
-/** Bis zu n Stück einer Sorte ablegen (Munition, Verbände, Bretter, Würfe, Wertsachen); bei Fernwaffen ist n der Platz (1 = in Gebrauch, 2 = zweite).
+/** Bis zu n Stück einer Sorte ablegen (Munition, Bretter, Wertsachen, Stapel); platz = Platz 1–5, ohne Angabe der erste mit dieser Sorte.
  *  null = nichts davon da */
-export function herausnehmen(i: Inventar, art: Art, n: number): Pick<Ding, 'art' | 'n' | 'von' | 'stufe' | 'mag'> | null {
+export function herausnehmen(i: Inventar, art: Art, n: number, platz?: number): Pick<Ding, 'art' | 'n' | 'von' | 'stufe' | 'mag'> | null {
   const typ = DINGE[art].typ, nimm = (hab: number) => Math.min(hab, n);
   let raus = 0, von: string | undefined;
   if (typ === 'nah') {
@@ -231,23 +270,19 @@ export function herausnehmen(i: Inventar, art: Art, n: number): Pick<Ding, 'art'
     const stufe = i.nahStufe; i.nah = 'faust'; i.nahStufe = 0; i.version++;
     return { art, n: 1, stufe };
   }
-  if (typ === 'fern') {
-    if ((n === 2 ? i.zweit?.art : i.fern) !== art) return null;
-    const hand = i.hand;
-    if (n === 2) { const z = i.zweit!; i.zweit = null; i.version++; return { art, n: 1, stufe: z.stufe, mag: z.magazin }; }
-    const raus = { art, n: 1, stufe: i.fernStufe, mag: i.magazin };
-    if (tauschen(i)) { i.zweit = null; i.hand = hand; } // die zweite rückt nach und bleibt auf ihrem Platz der Leiste
-    else { i.fern = null; i.fernStufe = 0; i.magazin = 0; i.hand = 0; i.laden = 0; }
-    i.version++;
-    return raus;
+  if (typ === 'fern' || STAPEL_MAX[art]) {
+    const k = platz ? platz - 1 : i.plaetze.findIndex((p) => p?.art === art), p = i.plaetze[k];
+    if (!p || p.art !== art) return null;
+    raus = nimm(p.n); p.n -= raus;
+    if (!p.n) i.plaetze[k] = null;
+    if (i.heilArt === art && !zahlVon(i, art)) { i.heilen = 0; i.heilArt = null; }
+    nachruecken(i); i.version++;
+    return typ === 'fern' ? { art, n: 1, stufe: p.stufe, mag: p.magazin } : { art, n: raus };
   }
   if (typ === 'muni') { const m = art as 'muni_p'; raus = nimm(i.muni[m]); i.muni[m] -= raus; }
-  else if (typ === 'heil') { const k = art as 'verband' | 'medkit'; raus = nimm(i[k]); i[k] -= raus; }
   else if (typ === 'bau') { raus = nimm(i.bretter); i.bretter -= raus; }
-  else if (typ === 'wurf') { const f = art === 'molotow' ? 'molotows' : 'granaten'; raus = nimm(i[f] ?? 0); i[f] = (i[f] ?? 0) - raus; }
   else if (typ === 'wert') { const k = i.rucksack.lastIndexOf(art); if (k >= 0) { i.rucksack.splice(k, 1); raus = 1; if (art === 'marke') von = i.marken.pop(); } } // liegen einzeln in der Welt
   if (raus < 1) return null;
-  if (typ === 'heil' && i.heilArt === art && i[art as 'verband'] < 1) { i.heilen = 0; i.heilArt = null; }
   i.version++;
   return { art, n: raus, von };
 }
@@ -260,14 +295,9 @@ export function fallenLassen(i: Inventar, x: number, y: number, z: number, name:
     aus.push({ id: 0, art, n, x: x + Math.sin(w) * r, y: y + Math.cos(w) * r, z, von, stufe, mag });
   };
   if (i.nah !== 'faust') leg(i.nah, 1, undefined, i.nahStufe);
-  if (i.fern) leg(i.fern, 1, undefined, i.fernStufe, i.magazin);
-  if (i.zweit) leg(i.zweit.art, 1, undefined, i.zweit.stufe, i.zweit.magazin);
+  for (const p of i.plaetze) if (p) leg(p.art, p.n, undefined, p.stufe, istFern(p) ? p.magazin : undefined);
   for (const m of ['muni_p', 'muni_s', 'muni_g', 'muni_r'] as const) if (i.muni[m]) leg(m, i.muni[m]);
-  if (i.verband) leg('verband', i.verband);
-  if (i.medkit) leg('medkit', i.medkit);
   if (i.bretter) leg('bretter', i.bretter);
-  if (i.granaten) leg('granate', i.granaten);
-  if (i.molotows) leg('molotow', i.molotows);
   for (const a of i.rucksack) leg(a, 1);
   leg('marke', 1, name);
   return aus;
@@ -329,10 +359,16 @@ const NACH_KAT: Tabelle[] = [
 // Ratskeller (14) nutzt weiter die Wohnungstabelle; Broweg-Zentrale (15): gut ausgestattet
 NACH_KAT[16] = NACH_KAT[4]; // Wirtshaus wie Gastro
 NACH_KAT[15] = [['elektronik', 3], ['bargeld', 1], ['verband', 1.5], ['medkit', 0.5], ['muni_p', 0.6], ['pistole', 0.15]];
+// Öffentliche Gebäude (22.12.): Museum mit Schmuck und alten Klingen, Theater mit Bar, Schule/Bibliothek mit Verbandskästen und Brettern
+NACH_KAT[17] = [['schmuck', 3], ['machete', 1], ['bargeld', 1], ['bretter', 0.6]];
+NACH_KAT[18] = [['bargeld', 2], ['konserve', 1.5], ['schmuck', 0.6], ['bretter', 1.2], ['verband', 0.6]];
+NACH_KAT[19] = [['bretter', 2], ['verband', 1.5], ['elektronik', 1], ['konserve', 0.8]];
+NACH_KAT[20] = [['bretter', 2], ['elektronik', 1], ['bargeld', 0.6], ['verband', 0.6]];
 
 /** Häuser für die Beuteverteilung (Ausschnitt aus Haeuser) */
 export interface HausQuelle {
   anzahl: number; art: ArrayLike<number>; boden: ArrayLike<number>;
+  sperrplatz(h: number, x: number, y: number): { x: number; y: number } | null;
   einrichtung(h: number): { plaetze: { x: number; y: number; z: number; kiste?: { x: number; y: number; z: number; w: number; spind?: boolean } }[] };
   tuerVon(h: number): { x: number; y: number; nx: number; ny: number };
   nahe(x: number, y: number, r: number): Iterable<number>;
@@ -370,7 +406,8 @@ export function beuteInHaeusern(haeuser: HausQuelle, rundenZufall: () => number,
       const k = frei.splice(Math.floor(zufall() * frei.length), 1)[0];
       const p = plaetze[k], art = waehle(t, zufall);
       const kb = p.kiste ? { x: p.kiste.x, y: p.kiste.y, z: haeuser.boden[h] + p.kiste.z, w: p.kiste.w, spind: p.kiste.spind } : null;
-      aus.push({ id: id++, art, n: anzahlFuer(art, zufall), x: p.x, y: p.y, z: haeuser.boden[h] + p.z, kisteBei: kb });
+      const q = art === 'bretter' ? haeuser.sperrplatz(h, p.x, p.y) : null; // im Wandregal ragten sie durch die Fassade (22.12.)
+      aus.push({ id: id++, art, n: anzahlFuer(art, zufall), x: q?.x ?? p.x, y: q?.y ?? p.y, z: haeuser.boden[h] + (q ? 0 : p.z), kisteBei: kb });
     }
   }
   return aus;
@@ -548,15 +585,20 @@ export function nahTreffer(x: number, y: number, z: number, w: number, waffe: Wa
   return aus.sort((a, b) => a.d - b.d).slice(0, 2).map((a) => a.q);
 }
 
-export function heilenStarten(i: Inventar, leben: number, wunsch?: 'verband' | 'medkit'): boolean {
-  if (i.heilen > 0 || leben >= 100) return false;
-  const art = wunsch ? (i[wunsch] > 0 ? wunsch : null) : leben < 45 && i.medkit > 0 ? 'medkit' : i.verband > 0 ? 'verband' : i.medkit > 0 ? 'medkit' : null;
+export function heilenStarten(i: Inventar, leben: number, wunsch?: HeilArt): boolean {
+  if (i.heilen > 0) return false;
+  const geht = (a: HeilArt) => zahlVon(i, a) > 0 && (a === 'weste' ? (i.schild ?? 0) < SCHILD_MAX : leben < 100);
+  const reihe: HeilArt[] = wunsch ? [wunsch] : leben < 45 ? ['medkit', 'verband', 'weste'] : leben < 80 ? ['verband', 'medkit', 'weste'] : ['weste', 'verband', 'medkit'];
+  const art = reihe.find(geht);
   if (!art) return false;
   i.heilArt = art; i.heilen = HEILEN[art].dauer; i.laden = 0; i.version++;
   return true;
 }
+/** Anwendung zu Ende: ein Stück weg, Weste auf den Schild; gibt zurück, was aufs Leben kommt */
 export function heilenFertig(i: Inventar): number {
   const art = i.heilArt!;
-  i[art]--; i.heilArt = null; i.version++;
-  return HEILEN[art].plus;
+  verbrauchen(i, art); i.heilen = 0; i.heilArt = null; i.version++;
+  if (art !== 'weste') return HEILEN[art].plus;
+  i.schild = Math.min(SCHILD_MAX, (i.schild ?? 0) + HEILEN.weste.plus);
+  return 0;
 }

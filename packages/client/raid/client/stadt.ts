@@ -49,18 +49,28 @@ function rauschTabelle() {
   rauschTex.generateMipmaps = false; rauschTex.needsUpdate = true;
   return rauschTex;
 }
+/** 22.12.: offene Fenster der Verstecke in Fassade und Innenwand (versteckbild.ts setzt sie): A = Mitte x, y, z und halbe Breite,
+ *  B = Richtung nach innen (x, z), halbe Höhe */
+export const WANDLOCH = { zahl: { value: 0 }, a: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) }, b: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) } };
+const LOCH_KOPF = 'uniform int uLochN; uniform vec4 uLochA[6]; uniform vec4 uLochB[6];';
+const lochGlsl = (p: string) => `#include <clipping_planes_fragment>
+for (int li = 0; li < 6; li++) { if (li >= uLochN) break; vec3 ld = ${p} - uLochA[li].xyz;
+  if (abs(ld.y) < uLochB[li].z && abs(dot(ld.xz, uLochB[li].xy)) < 0.4 && abs(dot(ld.xz, vec2(-uLochB[li].y, uLochB[li].x))) < uLochA[li].w) discard; }`;
+const lochUniforms = (u: Record<string, { value: unknown }>) => { u.uLochN = WANDLOCH.zahl; u.uLochA = WANDLOCH.a; u.uLochB = WANDLOCH.b; };
 /** wz: 0 = normale Häuser (ohne Wahrzeichen-Code), 1–4 = Wahrzeichen-Gruppe (siehe wahrzeichenGruppe) */
 export function fassadenMaterial(nacht: { value: number }, wz = 0) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0 });
   m.customProgramCacheKey = () => `fass-${wz}`;
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uNacht = nacht; sh.uniforms.tRausch = { value: rauschTabelle() };
+    sh.uniforms.uNacht = nacht; sh.uniforms.tRausch = { value: rauschTabelle() }; lochUniforms(sh.uniforms);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec3 fass; attribute vec4 stil; attribute float art;\nvarying vec3 vFass; varying vec4 vStil; varying float vArt; varying vec3 vHausW;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFass = fass; vStil = stil; vArt = art;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvHausW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader
+      .replace('#include <clipping_planes_fragment>', lochGlsl('vHausW'))
       .replace('#include <common>', `#include <common>
+${LOCH_KOPF}
 uniform float uNacht;
 varying vec3 vFass; varying vec4 vStil; varying float vArt; varying vec3 vHausW;
 uniform sampler2D tRausch;
@@ -584,7 +594,7 @@ ${wz > 0 ? wahrzeichenStil(wz) : 'farbe = vec3(0.6, 0.5, 0.45);'}
 export function innenMaterial(nacht: { value: number }) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0 });
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uNacht = nacht;
+    sh.uniforms.uNacht = nacht; lochUniforms(sh.uniforms);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
 attribute vec3 fass; attribute vec4 stil; attribute float art;
@@ -593,7 +603,9 @@ varying vec3 vFass; varying vec4 vStil; varying float vArt; varying vec3 vInW; v
 vFass = fass; vStil = stil; vArt = art;
 vInW = (modelMatrix * vec4(transformed, 1.0)).xyz; vInN = normalize((modelMatrix * vec4(objectNormal, 0.0)).xyz);`);
     sh.fragmentShader = sh.fragmentShader
+      .replace('#include <clipping_planes_fragment>', lochGlsl('vInW'))
       .replace('#include <common>', `#include <common>
+${LOCH_KOPF}
 uniform float uNacht;
 varying vec3 vFass; varying vec4 vStil; varying float vArt; varying vec3 vInW; varying vec3 vInN;
 float h21(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }

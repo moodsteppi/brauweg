@@ -1,8 +1,8 @@
 // Übernommen aus der Werkstatt (entwuerfe/pc-spiel/spiel/src/client/rundebild.ts) per werkzeug/nach_broweg.py – dort ändern, nicht hier.
-// Runde im Bild: Uhr und Phase, Tag/Nacht-Licht, Seuchennebel je Viertel, Lichtsäulen an Ausgängen,
+// Runde im Bild: Uhr und Phase, Tag/Nacht-Licht, Seuchenwand um den sicheren Kreis, Lichtsäule am Ausgang,
 // Koffer-Leuchtfeuer, Karte (M = groß), Taschenlampe nachts, Wertung am Ende.
 import * as THREE from 'three';
-import { PHASEN, Runde, ZELLE, ZELLEN, ZELLEN_X, AUSZIEHEN, zelleVon } from '../../../raid-kern/src/runde.ts';
+import { Ablauf, AUSGANG_AUF, AUSZIEHEN, PHASEN, imKreis, type Kreis } from '../../../raid-kern/src/runde.ts';
 import type { RundeInfo } from '../../../raid-kern/src/protokoll.ts';
 import type { Wegenetz } from '../../../raid-kern/src/wegnetz.ts';
 import { SPIELGEBIET } from '../../../raid-kern/src/welt.ts';
@@ -12,22 +12,24 @@ export interface Licht {
   himmel: Record<string, THREE.IUniform>; himmelMesh: THREE.Object3D; sonneRichtung: THREE.Vector3; nacht: { value: number }; fog: THREE.FogExp2;
 }
 
+// Wand der Seuche: Zylinder um den sicheren Kreis, unten dicht, oben ausgefranst; Muster in Metern (Bogenlänge), damit es beim Schrumpfen nicht zieht
 const nebelMat = new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
-  uniforms: { uZeit: { value: 0 }, uNacht: { value: 0 } },
-  vertexShader: `varying vec3 vW; varying float vH; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vH = uv.y; gl_Position = projectionMatrix * viewMatrix * w; }`,
-  fragmentShader: `uniform float uZeit; uniform float uNacht; varying vec3 vW; varying float vH;
+  uniforms: { uZeit: { value: 0 }, uNacht: { value: 0 }, uUnten: { value: 0 } },
+  vertexShader: `varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+  fragmentShader: `uniform float uZeit; uniform float uNacht; uniform float uUnten; varying vec3 vW;
     float h(vec2 p){ p = fract(p * vec2(0.1031, 0.103)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
     float r(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
     void main(){
-      vec2 q = vec2(vW.x + vW.z, vW.y) * 0.04 + vec2(uZeit * 0.05, -uZeit * 0.02);
+      vec2 q = vec2(vW.x + vW.z, vW.y) * 0.05 + vec2(uZeit * 0.06, -uZeit * 0.1);
       float n = 0.55 * r(q) + 0.3 * r(q * 2.3) + 0.15 * r(q * 5.1);
-      float a = pow(1.0 - vH, 1.6) * (0.3 + 0.7 * n);
-      vec3 c = mix(vec3(0.42, 0.62, 0.22), vec3(0.18, 0.32, 0.08), n) * mix(1.0, 0.35, uNacht);
-      gl_FragColor = vec4(c, a * 0.9);
+      float hoch = clamp((vW.y - uUnten) / 95.0, 0.0, 1.0);
+      float a = pow(1.0 - hoch, 1.3) * (0.35 + 0.75 * n);
+      a *= smoothstep(1.5, 9.0, distance(vW, cameraPosition)) * 0.75 + 0.25;
+      vec3 c = mix(vec3(0.50, 0.72, 0.20), vec3(0.16, 0.30, 0.06), n) * mix(1.0, 0.45, uNacht);
+      gl_FragColor = vec4(c, min(a, 0.88));
     }`,
 });
-const ankuendigMat = new THREE.MeshBasicMaterial({ color: 0xe0c040, transparent: true, opacity: 0.25, depthWrite: false, side: THREE.DoubleSide });
 const saeulenMat = (farbe: number) => new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
   uniforms: { uFarbe: { value: new THREE.Color(farbe) }, uStaerke: { value: 1 } },
@@ -37,15 +39,18 @@ const saeulenMat = (farbe: number) => new THREE.ShaderMaterial({
 });
 
 export class Rundebild {
-  readonly runde: Runde;
+  readonly runde: Ablauf;
   readonly gruppe = new THREE.Group();
-  private seuche = new Uint8Array(ZELLEN);
+  /** sicherer Kreis jetzt und der angekündigte nächste */
+  kreis: Kreis = { x: 0, y: 500, r: 1500 };
+  ziel: Kreis = { x: 0, y: 500, r: 1500 };
+  private ausgangNr = -1;
   inDerLuft = false;
-  private nebel: THREE.Mesh[] = [];
-  private saeulen: { m: THREE.Mesh; mat: THREE.ShaderMaterial; ring: THREE.Mesh }[] = [];
+  private wand: THREE.Mesh;
+  private saeule: { m: THREE.Mesh; mat: THREE.ShaderMaterial; ring: THREE.Mesh };
   private koffer = { x: 0, y: 0, traeger: -1, da: false };
   private kofferSaeule: THREE.Mesh;
-  private offen = 0;
+  private offen = false;
   private sterne: THREE.Points;
   private lampe: THREE.SpotLight;
   get lampeOhneKarte() { return this.lampe.castShadow && !this.lampe.shadow.map; }
@@ -64,32 +69,15 @@ export class Rundebild {
   autos: { x: number; y: number; kurs: number; besetzt: boolean }[] = [];
 
   constructor(readonly info: RundeInfo, private licht: Licht, wege: Wegenetz, private hoehe: (x: number, y: number) => number, private handy: boolean) {
-    this.runde = new Runde(info.tempo, info.kern, info.ausgaenge, 1);
-    // Nebelkörper je Zelle (nur sichtbar, wenn verseucht)
-    const geo = new THREE.BoxGeometry(ZELLE, 40, ZELLE, 1, 1, 1);
-    // uv.y: 0 unten, 1 oben – Box-UVs sind je Seite, also selbst setzen
-    const pos = geo.attributes.position as THREE.BufferAttribute, uv = geo.attributes.uv as THREE.BufferAttribute;
-    for (let i = 0; i < pos.count; i++) uv.setY(i, pos.getY(i) > 0 ? 1 : 0);
-    for (let z = 0; z < ZELLEN; z++) {
-      const m = new THREE.Mesh(geo, nebelMat);
-      const cx = SPIELGEBIET[0] + ((z % ZELLEN_X) + 0.5) * ZELLE, cy = SPIELGEBIET[1] + (Math.floor(z / ZELLEN_X) + 0.5) * ZELLE;
-      m.position.set(cx, hoehe(cx, cy) + 17, -cy);
-      m.visible = false; m.renderOrder = 5;
-      this.nebel.push(m); this.gruppe.add(m);
-    }
-    // Lichtsäulen
+    this.runde = new Ablauf(info.tempo);
+    this.wand = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 96, 1, true).translate(0, 0.5, 0), nebelMat);
+    this.wand.renderOrder = 5; this.wand.frustumCulled = false; this.gruppe.add(this.wand);
+    // Lichtsäule am Ausgang (erscheint, sobald er bekannt ist)
     const saeule = new THREE.CylinderGeometry(2.2, 3.2, 160, 16, 1, true).translate(0, 80, 0);
-    const ringGeo = new THREE.RingGeometry(1, 1.25, 40).rotateX(-Math.PI / 2);
-    for (const a of info.ausgaenge) {
-      const mat = saeulenMat(0x50ff90);
-      const m = new THREE.Mesh(saeule, mat);
-      const z = hoehe(a.x, a.y);
-      m.position.set(a.x, z, -a.y);
-      const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0x60ff90, transparent: true, opacity: 0.8 }));
-      ring.scale.setScalar(a.r); ring.position.set(a.x, z + 0.08, -a.y);
-      this.gruppe.add(m, ring);
-      this.saeulen.push({ m, mat, ring });
-    }
+    const mat = saeulenMat(0x50ff90), ring = new THREE.Mesh(new THREE.RingGeometry(1, 1.25, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x60ff90, transparent: true, opacity: 0.8 }));
+    this.saeule = { m: new THREE.Mesh(saeule, mat), mat, ring };
+    this.saeule.m.visible = ring.visible = false;
+    this.gruppe.add(this.saeule.m, ring);
     this.kofferSaeule = new THREE.Mesh(saeule, saeulenMat(0xffd040));
     this.kofferSaeule.visible = false;
     this.gruppe.add(this.kofferSaeule);
@@ -123,30 +111,39 @@ export class Rundebild {
       s.lineTo((wege.x[b] - SPIELGEBIET[0]) * k, (SPIELGEBIET[3] - wege.y[b]) * k);
     }
     s.stroke();
-    addEventListener('keydown', (e) => { if (e.code === 'KeyM') { this.gross = !this.gross; this.karte.classList.toggle('gross', this.gross); } });
-    this.karte.addEventListener('click', () => { this.gross = !this.gross; this.karte.classList.toggle('gross', this.gross); });
+    const um = () => { this.gross = !this.gross; this.karte.classList.toggle('gross', this.gross); this.el('legende').classList.toggle('an', this.gross); this.karteUhr = 0; };
+    addEventListener('keydown', (e) => { if (e.code === 'KeyM' && !e.repeat) um(); });
+    this.karte.addEventListener('click', um);
     this.el('uhr').style.display = 'block';
     this.karte.style.display = 'block';
   }
 
   stand(r: (number | string)[]) {
     this.runde.zeit = r[0] as number;
-    const s = r[1] as string;
-    for (let i = 0; i < ZELLEN; i++) this.seuche[i] = s.charCodeAt(i) - 48;
+    const [jetzt, ziel] = (r[1] as string).split(';').map((q) => { const [x, y, rad] = q.split(',').map(Number); return { x, y, r: rad }; });
+    this.kreis = jetzt; this.ziel = ziel;
     const vorher = this.koffer.traeger, traeger = r[4] as number;
     this.koffer = { x: r[2] as number, y: r[3] as number, traeger, da: r[6] === 1 };
     if (this.kofferKlang && traeger !== vorher && this.kofferStand) this.kofferKlang(traeger === this.ichId ? 'meins' : traeger >= 0 ? 'fremd' : 'faellt');
     this.kofferStand = true;
-    this.offen = r[5] as number;
+    this.offen = r[8] === 1;
+    if (r[5] !== this.ausgangNr) {
+      this.ausgangNr = r[5] as number;
+      const a = this.ausgang, S = this.saeule; S.m.visible = S.ring.visible = !!a;
+      if (a) { const z = this.hoehe(a.x, a.y); S.m.position.set(a.x, z, -a.y); S.ring.position.set(a.x, z + 0.08, -a.y); S.ring.scale.setScalar(a.r); }
+    }
   }
+
+  get ausgang() { return this.info.ausgaenge[this.ausgangNr]; }
 
   /** Ereignisse der Runde; gibt Text für die Meldung zurück */
   ereignis(e: (string | number)[], ichId: number, namen: (id: number) => string): string | null {
     switch (e[0]) {
       case 'phase': {
         const p = PHASEN[e[1] as number];
-        const zusatz = ['Plündern, solange es hell ist.', 'Die Toten werden unruhig. Licht an.', 'Die Seuche breitet sich aus. Achte auf die Karte.',
-          'Letzte Nacht. Haltet euch bereit.', 'Ausgänge offen! Rein in den grünen Kreis.'][e[1] as number];
+        const zusatz = [this.info.lage.text, 'Die Zone steht: Verschanzt euch. Der nächste Kreis ist auf der Karte.', 'Raus aus der Base! Die Zone zieht in den weißen Kreis.',
+          'Letzte Nacht. Der Ausgang ist auf der Karte markiert.', `Los zum Ausgang! Er öffnet in ${Math.round(AUSGANG_AUF * this.info.tempo)} Sekunden.`][e[1] as number];
+        if (e[1] === 0) { this.banner(this.info.lage.name, zusatz); return null; }
         this.banner(p.name, zusatz);
         return null;
       }
@@ -170,7 +167,7 @@ export class Rundebild {
     this.bannerZeit = 3.5; // vorher 5 s mitten im Bild, stand im Kampf über den Zombies (Kampfschau 11.12.)
   }
 
-  private ende(w: { team: number; punkte: number; gerettet: number; namen: string[] }[]) {
+  private ende(w: { team: number; punkte: number; gerettet: number; namen: string[]; kills: number[] }[]) {
     // 21.12.: Wertung neu im Stil der Menüs. Vorher eine lange Tabelle – im Solo (24 Teams) lief sie über den Schirm,
     // Überschrift, eigene Zeile und Knopf waren weg (runde29/ende_countdown.jpg). Jetzt: eigener Platz groß, Liste scrollt, Fuß bleibt stehen.
     const m = (x: string) => x.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -180,9 +177,9 @@ export class Rundebild {
     const platz: number[] = [];
     w.forEach((t, i) => { platz[i] = i > 0 && t.punkte === w[i - 1].punkte && t.gerettet === w[i - 1].gerettet ? platz[i - 1] : i + 1; });
     const gerettet = ich ? ich.gerettet > 0 : false;
-    const name = (n: string) => n.endsWith(' †') ? `<span class="weg">${m(n.slice(0, -2))}</span>` : `<span class="raus">${m(n)}</span>`;
+    const name = (n: string, k: number) => `<span class="${n.endsWith(' †') ? 'weg' : 'raus'}">${m(n.replace(/ †$/, ''))}${k ? ` (${k})` : ''}</span>`, summe = (t: { kills: number[] }) => t.kills.reduce((a, b) => a + b, 0);
     const zeile = (t: (typeof w)[number], i: number) => `<div class="ew-zeile${i === meinIdx ? ' ich' : ''}${platz[i] <= 3 && t.punkte > 0 ? ` p${platz[i]}` : ''}">
-      <b class="platz">${t.punkte > 0 || t.gerettet ? platz[i] : '–'}</b><span class="namen">${t.namen.map(name).join(', ')}</span><span class="raus-n">${t.gerettet ? `${t.gerettet} raus` : ''}</span><b class="pkt">${t.punkte}</b></div>`;
+      <b class="platz">${t.punkte > 0 || t.gerettet ? platz[i] : '–'}</b><span class="namen">${t.namen.map((n, k) => name(n, t.kills[k])).join(', ')}</span><span class="kills-n">${summe(t) ? `${summe(t)} ${summe(t) === 1 ? 'Kill' : 'Kills'}` : ''}</span><span class="raus-n">${t.gerettet ? `${t.gerettet} raus` : ''}</span><b class="pkt">${t.punkte}</b></div>`;
     // 21.12. (Robin hing am „Runde vorbei“-Bildschirm): Maus frei geben – vorher blieb sie gefangen, Knopf und Liste waren nicht zu bedienen
     document.body.classList.add('runde-vorbei');
     if (document.pointerLockElement) document.exitPointerLock();
@@ -190,7 +187,7 @@ export class Rundebild {
     e.innerHTML = `<div class="ew-tafel">
       <div class="ew-kopf"><h1>RUNDE <span>VORBEI</span></h1><small>Gezählt wird nur, was lebend rausgebracht wurde.</small></div>
       ${ich ? `<div class="ew-ich ${gerettet ? 'gut' : 'schlecht'}">${/* ohne Punkte kein Platz: „Platz 1 von 24“ stand auch da, wenn niemand rauskam */ ich.punkte > 0 || gerettet ? `<div class="gross">Platz ${platz[meinIdx]}<small>von ${w.length}</small></div>` : '<div class="gross">Ohne Platz</div>'}
-        <div><b>${gerettet ? 'Rausgekommen' : 'Nicht rausgekommen'}</b><span>${ich.punkte} Punkte gerettet</span></div></div>` : ''}
+        <div><b>${gerettet ? 'Rausgekommen' : 'Nicht rausgekommen'}</b><span>${ich.punkte} Punkte gerettet · ${ich.kills[Math.max(0, ich.namen.findIndex((n) => n.replace(/ †$/, '') === this.meinName))] ?? 0} Kills${ich.namen.length > 1 ? ` · Team ${summe(ich)}` : ''}</span></div></div>` : ''}
       <div class="ew-liste">${w.map(zeile).join('')}</div>
       <div class="ew-fuss">${this.online
         // 21.12.: online startet der Server die nächste Runde nach 25 s selbst (raid.ts) – Countdown statt Knopf, der nur in die alte Runde zurückführte
@@ -223,7 +220,7 @@ export class Rundebild {
   private faehrteZeit = 0;
 
   /** Licht nach Tageszeit; jeden Frame */
-  zeichnen(dt: number, ix: number, iy: number, iz: number, gier: number, neig: number, meinTeam: { x: number; y: number }[], drinnen: boolean) {
+  zeichnen(dt: number, ix: number, iy: number, iz: number, gier: number, neig: number, meinTeam: { x: number; y: number; unten?: boolean }[], drinnen: boolean) {
     const r = this.runde, L = this.licht;
     nebelMat.uniforms.uZeit.value += dt;
     if (this.faehrteZeit > 0) this.faehrteZeit -= dt;
@@ -258,8 +255,7 @@ export class Rundebild {
     L.himmel.rayleigh.value = THREE.MathUtils.lerp(1.4, 0.15, d);
     L.himmel.turbidity.value = THREE.MathUtils.lerp(6, 1, d);
     // in der Seuche: grüner, dichter Dunst
-    const zi = zelleVon(ix, iy);
-    const inSeuche = !this.inDerLuft && (zi < 0 || this.seuche[zi] === 2); // 21.12.: im Flieger/Fall kein grüner Schleier
+    const inSeuche = !this.inDerLuft && (!imKreis(this.kreis, ix, iy) || ix < SPIELGEBIET[0] || iy < SPIELGEBIET[1] || ix > SPIELGEBIET[2] || iy > SPIELGEBIET[3]); // 21.12.: im Flieger/Fall kein grüner Schleier
     const ziel = new THREE.Color(inSeuche ? 0x6f8a46 : 0xcdd6de).lerp(new THREE.Color(0x0a0d14), d * (inSeuche ? 0.6 : 0.92));
     L.fog.color.lerp(ziel, Math.min(1, dt * 2));
     const dichte = (inSeuche ? 0.012 : 0.0009 + d * 0.004);
@@ -284,21 +280,14 @@ export class Rundebild {
       this.lampe.position.set(ix + Math.cos(gier) * 0.3, iz + 1.35, -(iy - Math.sin(gier) * 0.3));
       this.lampe.target.position.set(ix + fx * 10, iz + 1.35 + fz * 10, -(iy + fy * 10));
     }
-    // Nebel und Ankündigung
-    for (let z = 0; z < ZELLEN; z++) {
-      const m = this.nebel[z];
-      const s = this.seuche[z];
-      m.visible = s > 0;
-      m.material = s === 2 ? nebelMat : ankuendigMat;
-      if (s === 1) ankuendigMat.opacity = 0.12 + 0.1 * Math.sin(nebelMat.uniforms.uZeit.value * 4);
-    }
-    // Ausgänge
-    this.saeulen.forEach((s, i) => {
-      const auf = (this.offen >> i) & 1;
-      s.mat.uniforms.uFarbe.value.setHex(auf ? 0x50ff90 : 0x606870);
-      s.mat.uniforms.uStaerke.value = auf ? 1 : 0.25;
-      (s.ring.material as THREE.MeshBasicMaterial).color.setHex(auf ? 0x60ff90 : 0x707880);
-    });
+    // Seuchenwand
+    const unten = this.hoehe(ix, iy) - 25;
+    this.wand.position.set(this.kreis.x, unten, -this.kreis.y); this.wand.scale.set(this.kreis.r, 120, this.kreis.r);
+    nebelMat.uniforms.uUnten.value = unten + 25;
+    // Ausgang
+    this.saeule.mat.uniforms.uFarbe.value.setHex(this.offen ? 0x50ff90 : 0xffc850);
+    this.saeule.mat.uniforms.uStaerke.value = this.offen ? 1 : 0.5;
+    (this.saeule.ring.material as THREE.MeshBasicMaterial).color.setHex(this.offen ? 0x60ff90 : 0xffc850);
     // Koffer: Leuchtfeuer, sobald er da ist
     this.kofferSaeule.visible = this.koffer.da && (this.koffer.x !== 0 || this.koffer.y !== 0);
     if (this.kofferSaeule.visible) this.kofferSaeule.position.set(this.koffer.x, this.hoehe(this.koffer.x, this.koffer.y), -this.koffer.y);
@@ -307,20 +296,24 @@ export class Rundebild {
     const hh = Math.floor(u), mm = Math.floor((u - hh) * 60);
     const rest = Math.max(0, r.restPhase), rm = Math.floor(rest / 60), rs = Math.floor(rest % 60);
     const uhrText = `<b>${PHASEN[p].name}</b> · ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')} Uhr<span>${p === PHASEN.length - 1 ? 'Ende in' : 'noch'} ${rm}:${String(rs).padStart(2, '0')}</span>`;
+    // Zone: wann sie zieht, wie weit es bis in den nächsten Kreis ist
+    const w = this.info.wechsel.find(([, b]) => r.zeit < b), zd = Math.hypot(this.ziel.x - ix, this.ziel.y - iy) - this.ziel.r;
+    const uhrwerk = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+    const zone = !w ? '' : (r.zeit < w[0] ? `Zone zieht in ${uhrwerk(w[0] - r.zeit)}` : `Zone schließt in ${uhrwerk(w[1] - r.zeit)}`) + (zd > 0 ? ` · ${Math.round(zd / 5) * 5} m bis in den Kreis` : ' · du bist im nächsten Kreis');
+    if (zone !== this.zoneText) { this.zoneText = zone; const e = this.el('zone'); e.textContent = zone; e.className = zd > 0 && w ? (r.zeit > w[0] ? 'eilig' : 'weit') : ''; }
     if (uhrText !== this.uhrText) { this.uhrText = uhrText; this.el('uhr').innerHTML = uhrText; }
     if (this.bannerZeit > 0) { this.bannerZeit -= dt; if (this.bannerZeit <= 0) this.el('banner').style.opacity = '0'; }
     // Fortschritt im Ausgang
-    let imAusgang = -1;
-    this.info.ausgaenge.forEach((a, i) => { if (((this.offen >> i) & 1) && Math.hypot(a.x - ix, a.y - iy) < a.r) imAusgang = i; });
-    this.ausziehen = imAusgang >= 0 ? this.ausziehen + dt : 0;
+    const a = this.ausgang, imAusgang = this.offen && !!a && Math.hypot(a.x - ix, a.y - iy) < a.r;
+    this.ausziehen = imAusgang ? this.ausziehen + dt : 0;
     const ab = this.el('ausziehen');
-    if (imAusgang >= 0) {
+    if (imAusgang) {
       ab.style.display = 'block';
-      ab.innerHTML = `${this.info.ausgaenge[imAusgang].name} – stehen bleiben<div><i style="width:${Math.min(100, (this.ausziehen / AUSZIEHEN) * 100)}%"></i></div>`;
+      ab.innerHTML = `${a.name} – stehen bleiben<div><i style="width:${Math.min(100, (this.ausziehen / AUSZIEHEN) * 100)}%"></i></div>`;
     } else ab.style.display = 'none';
     // 21.12.: Karte 12-mal je Sekunde statt jedes Bild (Leinwand, 40 Truhen, Autos …), im Flieger ebenso
     this.karteUhr -= dt;
-    if (this.karteUhr <= 0) { this.karteUhr = 0.08; this.karteMalen(ix, iy, gier, meinTeam); }
+    if (this.karteUhr <= 0) { this.karteUhr = 0.08; this.karteMalen(ix, iy, gier, meinTeam); if (this.gross) this.legendeZeigen(meinTeam); }
   }
   private ausziehen = 0;
 
@@ -329,33 +322,60 @@ export class Rundebild {
   /** 19.12. Nacht: Versorgungsabwürfe – fallend (Fallschirm) oder gelandet und noch zu */
   abwuerfe: { x: number; y: number; faellt: boolean }[] = [];
   private karteUhr = 0;
-  private uhrText = '';
+  private uhrText = ''; private zoneText = '-';
   private abwurfPuls = 0;
   /** 21.12.: Fluglinie und Flieger (nur bis zum Ende des Überflugs, auch schon in der Lobby zum Planen) */
   flug: { von: { x: number; y: number }; bis: { x: number; y: number }; jetzt: { x: number; y: number; gier: number } | null } | null = null;
   /** 19.12. Abend: false, sobald der Riese gefallen ist (haupt: Ereignis riesefaellt) */
   rieseLebt = true;
-  private karteMalen(ix: number, iy: number, gier: number, team: { x: number; y: number }[]) {
+  private legendeText = '';
+  /** 22.12. (Robin): Legende neben der großen Karte – dieselben Zeichen und Farben wie in karteMalen, nur was gerade auf der Karte liegt */
+  private legendeZeigen(team: { unten?: boolean }[]) {
+    const kreis = (f: string, r = 5, rand = '#000') => `<circle cx="10" cy="10" r="${r}" fill="${f}" stroke="${rand}"/>`, ring = (f: string) => `<circle cx="10" cy="10" r="7.500" fill="none" stroke="${f}" stroke-width="2"/>`;
+    const haus = (f: string) => `<path d="M10 3l7 6v8H3V9z" fill="${f}" stroke="#000"/>`, eigen = this.marken.filter((m) => m.text), fremd = this.marken.find((m) => !m.text);
+    const z: [boolean, string, string][] = [
+      [true, '<path d="M10 2l6 15-6-4-6 4z" fill="#fff" stroke="#000"/>', 'Du'],
+      [team.some((t) => !t.unten), kreis('#6cb8ff', 4, 'none'), 'Dein Team'],
+      [team.some((t) => t.unten), kreis('#ff5040', 5, 'none'), 'Kollege am Boden'],
+      [true, '<rect width="20" height="20" fill="#4f7a2c"/>', 'Seuche, kostet Leben'],
+      [true, ring('#a6e04a'), 'Sichere Zone jetzt'],
+      [Math.abs(this.ziel.r - this.kreis.r) > 1, ring('#fff'), 'Nächste Zone'],
+      [!!this.ausgang, kreis(this.offen ? '#50ff90' : '#ffc850'), this.offen ? 'Ausgang, offen' : 'Ausgang, noch zu'],
+      [!!this.flug, '<path d="M1 10h18" stroke="#fff" stroke-width="2" stroke-dasharray="5 3"/>', 'Flugroute'],
+      ...eigen.map((m): [boolean, string, string] => [true, haus(m.farbe), 'Euer Versteck']),
+      [!!fremd, haus(fremd?.farbe ?? ''), 'Fremdes Versteck'],
+      [this.bewacht.length > 0, '<path d="M3 16V9q7-7 14 0v7z" fill="#ffcf3a" stroke="#2a1a00"/><path d="M3 10h14" stroke="#2a1a00"/><rect x="8.500" y="9" width="3" height="4" fill="#2a1a00"/>', 'Bewachte Truhe'],
+      [this.abwuerfe.length > 0, `${ring('#ff4632')}<rect x="5" y="7" width="10" height="6" fill="#ff4a32" stroke="#000"/><path d="M10 7v6" stroke="#fff" stroke-width="2"/>`, 'Versorgungsabwurf'],
+      [this.koffer.da, '<rect x="5" y="5" width="10" height="10" fill="#ffd040"/>', 'Koffer'],
+      [this.zonen.length > 0, kreis('#ff3a2459', 7, '#ff3a24'), 'Viele Zombies'],
+      [!!this.info.riese && this.rieseLebt, '<circle cx="10" cy="8" r="6" fill="#ff3a2a" stroke="#000"/><rect x="6" y="12" width="8" height="5" fill="#ff3a2a" stroke="#000"/><circle cx="7.600" cy="8" r="1.700"/><circle cx="12.400" cy="8" r="1.700"/>', 'Bahnhofsriese'],
+      [this.autos.length > 0, '<rect x="6.500" y="3" width="7" height="14" fill="#ff4a3a" stroke="#000"/>', 'Auto in der Nähe'],
+      [this.faehrteZeit > 0, `${ring('#ff463c')}${kreis('#ff463c', 3, 'none')}`, 'Spieler, per Funk geortet'],
+    ];
+    const neu = z.filter((q) => q[0]).map((q) => `<div><svg viewBox="0 0 20 20">${q[1]}</svg>${q[2]}</div>`).join('');
+    if (neu !== this.legendeText) { this.legendeText = neu; this.el('legende').innerHTML = neu; }
+  }
+  private karteMalen(ix: number, iy: number, gier: number, team: { x: number; y: number; unten?: boolean }[]) {
     const g = this.gross ? 600 : 200;
     if (this.karte.width !== g) { this.karte.width = g; this.karte.height = g; }
     const c = this.kc, k = g / (SPIELGEBIET[2] - SPIELGEBIET[0]);
     const X = (x: number) => (x - SPIELGEBIET[0]) * k, Y = (y: number) => (SPIELGEBIET[3] - y) * k;
     c.drawImage(this.strassen, 0, 0, g, g);
-    const zg = ZELLE * k;
-    for (let z = 0; z < ZELLEN; z++) {
-      const s = this.seuche[z];
-      if (!s) continue;
-      const x = (z % ZELLEN_X) * zg, y = g - (Math.floor(z / ZELLEN_X) + 1) * zg;
-      c.fillStyle = s === 2 ? 'rgba(120,200,60,0.38)' : 'rgba(230,200,60,0.22)';
-      c.fillRect(x, y, zg, zg);
+    // Seuche außerhalb des Kreises grün, nächster Kreis weiß, vom Spieler eine gestrichelte Linie dorthin, solange er draußen steht
+    const zk = this.ziel, q = this.kreis;
+    c.fillStyle = 'rgba(110,190,50,0.42)'; c.beginPath(); c.rect(0, 0, g, g); c.arc(X(q.x), Y(q.y), q.r * k, 0, Math.PI * 2, true); c.fill();
+    c.strokeStyle = '#a6e04a'; c.lineWidth = this.gross ? 3 : 2; c.beginPath(); c.arc(X(q.x), Y(q.y), q.r * k, 0, 7); c.stroke();
+    if (Math.abs(zk.r - q.r) > 1) {
+      c.strokeStyle = '#fff'; c.lineWidth = this.gross ? 2.5 : 1.6; c.beginPath(); c.arc(X(zk.x), Y(zk.y), zk.r * k, 0, 7); c.stroke();
+      if (!imKreis(zk, ix, iy)) { const d = Math.hypot(zk.x - ix, zk.y - iy), f = (d - zk.r) / d; c.save(); c.setLineDash([5, 4]); c.beginPath(); c.moveTo(X(ix), Y(iy)); c.lineTo(X(ix + (zk.x - ix) * f), Y(iy + (zk.y - iy) * f)); c.stroke(); c.restore(); }
     }
     c.font = `${this.gross ? 13 : 10}px system-ui`; c.textAlign = 'center';
-    this.info.ausgaenge.forEach((a, i) => {
-      const auf = (this.offen >> i) & 1;
-      c.fillStyle = auf ? '#50ff90' : '#8a9096';
-      c.beginPath(); c.arc(X(a.x), Y(a.y), this.gross ? 7 : 4, 0, 7); c.fill();
-      if (this.gross || auf) { c.fillStyle = '#fff'; c.fillText(a.kurz, X(a.x), Y(a.y) - (this.gross ? 10 : 6)); }
-    });
+    const a = this.ausgang;
+    if (a) {
+      c.fillStyle = this.offen ? '#50ff90' : '#ffc850'; c.strokeStyle = '#000'; c.lineWidth = 1;
+      c.beginPath(); c.arc(X(a.x), Y(a.y), this.gross ? 7 : 4, 0, 7); c.fill(); c.stroke();
+      c.fillStyle = '#fff'; c.fillText(a.kurz, X(a.x), Y(a.y) - (this.gross ? 10 : 6));
+    }
     for (const [i, z] of this.zonen.entries()) {
       c.fillStyle = 'rgba(255,58,36,0.35)'; c.strokeStyle = '#ff3a24'; c.lineWidth = 1.5;
       c.beginPath(); c.arc(X(z.x), Y(z.y), this.gross ? 9 : 5.5, 0, 7); c.fill(); c.stroke();
@@ -434,8 +454,7 @@ export class Rundebild {
         c.restore();
       }
     }
-    c.fillStyle = '#6cb8ff';
-    for (const t of team) { c.beginPath(); c.arc(X(t.x), Y(t.y), 3, 0, 7); c.fill(); }
+    for (const t of team) { c.fillStyle = t.unten ? '#ff5040' : '#6cb8ff'; c.beginPath(); c.arc(X(t.x), Y(t.y), t.unten ? 4.5 : 3, 0, 7); c.fill(); }
     // ich als Pfeil
     c.save(); c.translate(X(ix), Y(iy)); c.rotate(gier);
     c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = 1.5;

@@ -1,11 +1,11 @@
 // Übernommen aus der Werkstatt (entwuerfe/pc-spiel/spiel/src/client/netz.ts) per werkzeug/nach_broweg.py – dort ändern, nicht hier.
 // Verbindung zur Runde: online über WebSocket oder offline mit lokalem Raum (gleicher Code wie der Server).
 import { Raum } from '../../../raid-kern/src/raum.ts';
-import type { AnClient, AnServer, Eingabe, Modus, RundeInfo, SpielerZeile, Steckbrief, VersteckZeile, ZombieZeile } from '../../../raid-kern/src/protokoll.ts';
+import type { AnClient, AnServer, Eingabe, Modus, RundeInfo, SpielerZeile, Steckbrief, BarrikadeZeile, VersteckZeile, ZombieZeile } from '../../../raid-kern/src/protokoll.ts';
 import { sicht, type DingZeile, type InventarSicht } from '../../../raid-kern/src/kampf.ts';
 import type { FahrzeugZeile } from '../../../raid-kern/src/fahrzeuge.ts';
 
-export interface Stand { tick: number; ack: number; s: SpielerZeile[]; z: ZombieZeile[]; e?: (string | number)[][]; inv?: InventarSicht; zeit: number; r?: (number | string)[]; v?: VersteckZeile[]; b?: [number, number, number][]; f?: FahrzeugZeile[] }
+export interface Stand { tick: number; ack: number; s: SpielerZeile[]; z: ZombieZeile[]; e?: (string | number)[][]; inv?: InventarSicht; zeit: number; r?: (number | string)[]; v?: VersteckZeile[]; b?: BarrikadeZeile[]; f?: FahrzeugZeile[] }
 
 export interface Sitzung {
   ichId: number;

@@ -256,6 +256,8 @@ export const WAHRZEICHEN_STIL = /* glsl */ `
     bool russ = art == 63.0; if (russ) { art = 28.0; vec3 ts = turmstein(w, s); stein = ts; stein12 = mix(ts, vec3(0.2, 0.135, 0.13), 0.55); stein13 = stein14 = stein12; } // verrußter Rotsandstein (Jacobi-Turm, Foto jacobi.jpg: fast schwarzbraun, fleckig)
     bool nordrot = art == 77.0; if (nordrot) art = 18.0; // Johannis-Nordturm oben: frisch roter Sandstein (Foto johannis_tuerme.jpg)
     bool kirchkalk = art == 80.0; if (kirchkalk) art = 24.0; // Altstadtkirchen: grauerer Kalkbruchstein, breite Fenster
+    bool graub = art == 89.0; if (graub) art = 24.0; // Theaterstraße 15: dunkelgrauer Bruchstein
+    bool rosaq = art == 88.0; if (rosaq) art = 59.0; // Reinhäuser Landstraße 23: rosa Sandsteinquader
     bool dtstein = art == 81.0; if (dtstein) art = 24.0; // Deutsches Theater: rötlich-brauner Bruchstein, helle Eckquader
     bool efeubeton = art == 85.0; if (efeubeton) art = 84.0;
     bool frisch = art == 62.0; if (frisch) art = 53.0; // rosa Sandstein ohne Spritzwasserstreifen (Rathaustreppe)
@@ -348,6 +350,7 @@ export const WAHRZEICHEN_STIL = /* glsl */ `
       // 11.12. vormittag: Wimperg im Foto johannis_v8 (Sonne) 176/161/152 – leicht rötlich, weniger gelb
       farbe = vec3(0.6, 0.548, 0.518) * (0.9 + 0.12 * h21(vec2(floor(u / 0.7 + 0.5 * floor(v / 0.4)), floor(v / 0.4)) + s) + 0.06 * rauschen(w * 9.0)); rau = 0.9;
       { float lz = fract(v / 0.4); if (min(lz, 1.0 - lz) < 0.025) farbe *= 0.84; }
+      if (rosaq) farbe *= vec3(1.12, 0.86, 0.83);
       if (v < 0.6) farbe *= 0.8; // Spritzwasser am Sockel
     } else if (art == 56.0) {
       // Brunnenstein (Gänseliesel, Foto): hellgrauer, poröser Kalktuff mit feinen Lagerfugen
@@ -370,6 +373,7 @@ export const WAHRZEICHEN_STIL = /* glsl */ `
       if (L > 3.0 && (u < q || u > L - q)) farbe = (stein * (1.0)) * rt;
       if (kirchkalk) { farbe *= vec3(0.8, 0.89, 1.1); rt = vec3(1.55, 1.25, 1.12); }
       if (kirchkalk && L > 3.0 && (u < q || u > L - q)) farbe = stein * rt;
+      if (graub) { farbe = mix(farbe, vec3(dot(farbe, vec3(0.34))), 0.6) * vec3(0.44, 0.42, 0.42); rt = vec3(1.2, 1.25, 1.25); if (u < q || u > L - q) farbe = mix(stein * rt, vec3(0.3, 0.28, 0.265), 0.75); }
       if (dtstein) { farbe = mix(farbe, vec3(dot(farbe, vec3(0.34))), 0.35) * vec3(0.7, 0.71, 0.76); rt = vec3(1.45, 1.5, 1.5); if (u < q || u > L - q) farbe = mix(stein * rt, vec3(0.46, 0.415, 0.375), 0.75); }
       if (v < 1.1 && L > 3.0) farbe = (stein * (0.9)) * rt * (v > 1.0 ? 1.25 : 1.0);
       rau = 0.92;
@@ -971,6 +975,12 @@ export const WAHRZEICHEN_STIL = /* glsl */ `
       farbe = vStil.rgb * (0.93 + 0.07 * rauschen(vec2(u, v) * 1.3) + 0.03 * rauschen(vec2(u, v) * 11.0));
       farbe *= 1.0 - 0.07 * smoothstep(0.6, 0.0, v); // Spritzwasser unten
       rau = 0.88;
+    } else if (art == 90.0) {
+      // Bruchstein in eigener Farbe (Albanikirchhof 4–6, Theaterstraße 8): Steinbild wie Johannis, Ton aus dem Stil
+      fKlein = false; fPortal = false; fLanz = false; fSchall = false; fRecht = false; fLat = false; fKreuz = false; fArkade = false;
+      float hb = dot(bruchstein(vec2(u, v) * 0.9, s), vec3(0.34)) / 0.5; vec2 bq = floor(vec2(u / 0.52, v / 0.3));
+      farbe = vStil.rgb * clamp(pow(hb, 1.9), 0.45, 1.75) * mix(vec3(1.0), vec3(1.12, 0.95, 0.88), h21(bq + s) * 0.8);
+      farbe *= 1.0 - 0.12 * smoothstep(0.6, 0.0, v); rau = 0.95;
     } else if (art == 68.0) {
       // Backstein im Läuferverband (Garage, Mauer am Brauweg), Steinfarbe aus dem Stil, helle Fugen
       fKlein = false; fPortal = false; fLanz = false; fSchall = false; fRecht = false; fLat = false; fKreuz = false; fArkade = false;

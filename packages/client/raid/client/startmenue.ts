@@ -6,7 +6,7 @@
 // Das Menü liegt über dem Ladebildschirm: die Stadt lädt dahinter weiter, verbunden wird erst nach der Wahl.
 import { DINGE, RUCKSACK, type Art } from '../../../raid-kern/src/kampf.ts';
 import { PLAETZE, TEAMGROESSE, type Modus } from '../../../raid-kern/src/protokoll.ts';
-import { AUSGAENGE, PHASEN } from '../../../raid-kern/src/runde.ts';
+import { AUSGAENGE, PHASEN, SZENARIEN } from '../../../raid-kern/src/runde.ts';
 import { STUFEN, mitStufe, stufeCss } from '../../../raid-kern/src/seltenheit.ts';
 import { AUSBAU } from '../../../raid-kern/src/versteck.ts';
 import { LAGER_MAX } from '../../../raid-kern/src/raum.ts';
@@ -183,9 +183,9 @@ export function regelwerkOeffnen(a: RegelArgs = {}, reiter = 'ablauf') {
       <div class="rw-ablauf">${PHASEN.map((p) => `<div class="${p.nacht ? 'nacht' : ''}"><b>${p.name}</b>${Math.round(p.dauer / 60)} min</div>`).join('')}</div>
       <p>Vor dem Start wartet ihr in der Warte-Lobby am Markt: Waffen liegen herum, Schaden an Spielern gibt es dort noch nicht. Dann geht es mit dem Absprung los.</p>
       <h3>Die Seuche</h3>
-      <p>Ab Tag 2 fällt die Stadt Viertel für Viertel an die Seuche. Wer drinsteht, verliert Leben. Auf der Karte (M) siehst du die Seuche, im Bild liegt grüner Dunst darüber.</p>
-      <h3>Ausgänge</h3>
-      <p>${AUSGAENGE.map((x) => `<b>${x.name}</b>`).join(' · ')}. Sie öffnen zu festen Zeiten – im Ausgang ein paar Sekunden stehen bleiben, dann seid ihr raus.</p>
+      <p>Um die sichere Zone steht eine grüne Wand. Tagsüber zieht sie sich in den nächsten Kreis zusammen: Dann müsst ihr los. Nachts steht sie, dann könnt ihr euer Versteck halten. Der nächste Kreis ist ab Einbruch der Nacht weiß auf der Karte (M). Wie die Zone wandert, ist jede Runde anders: ${Object.values(SZENARIEN).map((x) => `<b>${x.name}</b>`).join(', ')}.</p>
+      <h3>Der Ausgang</h3>
+      <p>Es gibt nur einen. In der letzten Nacht steht er auf der Karte, in der Evakuierung öffnet er. Bleibt ein paar Sekunden im Kreis stehen, dann seid ihr raus. Möglich sind: ${AUSGAENGE.map((x) => x.name).join(' · ')}.</p>
       <h3>Zombies</h3>
       <p>Schüsse sind laut und locken Zombies an. Nachts sehen sie weiter und rennen schneller. Rote Bögen am Bildrand zeigen Zombies, die du nicht siehst.</p>`],
     ['teams', 'Teams', () => `
@@ -215,7 +215,7 @@ export function regelwerkOeffnen(a: RegelArgs = {}, reiter = 'ablauf') {
       <h3>Wertsachen</h3><p>Sie zählen erst, wenn du rauskommst oder sie im Versteck einlagerst. Der Rucksack hat ${RUCKSACK} Plätze.</p>
       <div class="rw-gitter">${(Object.keys(DINGE) as Art[]).filter((k) => DINGE[k].typ === 'wert').map((k) => ding(k, `${DINGE[k].wert} Punkte`)).join('')}</div>
       <h3>Ausrüstung</h3>
-      <div class="rw-gitter">${ding('verband', 'Heilt langsam, Taste H')}${ding('medkit', 'Heilt viel, dauert länger')}${ding('weste', 'Schild über dem Leben')}${ding('granate', 'Taste F, halten zum Zielen')}${ding('molotow', 'Brennt eine Fläche ab')}${ding('bretter', 'Für Barrikade und Ausbau')}</div>
+      <div class="rw-gitter">${ding('verband', 'Heilt langsam, Taste H')}${ding('medkit', 'Heilt viel, dauert länger')}${ding('weste', 'In die Hand nehmen und anlegen: +50 Schild')}${ding('granate', 'Feuertaste oder F halten zum Zielen')}${ding('molotow', 'Brennt eine Fläche ab')}${ding('bretter', 'Für Barrikade und Ausbau')}</div>
       <p style="margin-top:10px">Munition, Wertsachen und Westen sammelst du beim Drüberlaufen ein, alles andere mit E.</p>`],
     ['lager', 'Versteck & Lager', () => `
       <p>In einem leeren Haus wählt ihr mit X euer Versteck – eins für die ganze Runde. Drinnen legt ihr Beute ins Lager (bis ${LAGER_MAX} Sachen) – dort ist sie sicher, solange keiner die Barrikade bricht und plündert.</p>
@@ -224,7 +224,7 @@ export function regelwerkOeffnen(a: RegelArgs = {}, reiter = 'ablauf') {
       <p style="margin-top:10px">Bauteile müssen im Lager liegen, Bretter trägst du bei dir. Das Lagermenü (Tab) zeigt im Versteck alles auf einen Blick.</p>`],
     ['steuerung', 'Steuerung', () => `
       <table class="rw-tab">
-      ${[['WASD', 'laufen'], ['Shift', 'rennen'], ['Leertaste', 'springen'], ['Maus links', 'schießen / schlagen'], ['Maus rechts', 'zielen'], ['E', 'aufheben, Kiste öffnen'], ['X', 'Versteck wählen, Barrikade, einlagern'], ['1–6 / Mausrad', 'Hotbar'], ['Q', 'Waffe wechseln'], ['R', 'nachladen'], ['H', 'heilen'], ['F', 'Granate'], ['Tab / I', 'Rucksack und Lager, Teile antippen und ablegen'], ['1–4', 'Ausbau bauen (nur bei offenem Lagermenü)'], ['G', 'Lager holen (im Versteck)'], ['M', 'Karte'], ['Esc', 'Menü']]
+      ${[['WASD', 'laufen'], ['Shift', 'rennen'], ['Leertaste', 'springen'], ['Maus links', 'schießen / schlagen'], ['Maus rechts', 'zielen'], ['E', 'aufheben, Kiste öffnen'], ['X', 'Versteck wählen, Barrikade, einlagern'], ['1–6 / Mausrad', 'Platz in die Hand nehmen'], ['Q', 'nächster Platz'], ['R', 'nachladen'], ['H', 'schnell heilen oder Weste anlegen'], ['F', 'Granate'], ['T', 'ablegen, was in der Hand liegt'], ['Tab / I', 'Rucksack und Lager, Teile herausziehen legt sie ab'], ['1–4', 'Ausbau bauen (nur bei offenem Lagermenü)'], ['G', 'Lager holen (im Versteck)'], ['M', 'Karte'], ['Esc', 'Menü']]
         .map(([k, t]) => `<tr><td style="width:150px"><b>${k}</b></td><td>${t}</td></tr>`).join('')}</table>
       <p style="margin-top:10px">Controller geht auch. Am Handy liegen die Knöpfe auf dem Bild.</p>`],
   ];

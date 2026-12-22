@@ -8,10 +8,8 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { FZ, sitzPunkt, type FahrzeugZeile } from '../../../raid-kern/src/fahrzeuge.ts';
 
 const VERZUG = 110;
-/** Länge des Modells in m (Kleinwagen ~3,9 m) */
-const LAENGE = 3.9;
-/** Tripo-Modell: Länge entlang z; Front nach MODELL_VORN (+1 = +z) – per Bild geprüft (`runde19/auto_*.png`) */
-export const MODELL_VORN = -1;
+/** Länge des Modells in m (schwarzer Kompaktwagen, Front +z) */
+const LAENGE = 4.3;
 const lader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 
 /** Lichtkegel auf der Fahrbahn (nachts, Wagen mit Fahrer): additives Trapez 1,9–16 m vor der Mitte, kein echtes Licht (Handy) */
@@ -106,7 +104,6 @@ export class Autos {
       m.position.set(-mitte.x * s, -box.min.y * s, -mitte.z * s);
       m.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = !this.handy; o.receiveShadow = !this.handy; } });
       const h = new THREE.Group(); h.add(m);
-      if (MODELL_VORN < 0) { m.rotation.y = Math.PI; m.position.x *= -1; m.position.z *= -1; }
       this.vorlage = h; this.wrackAnlegen(m);
       for (const w of this.wagen.values()) this.modellRein(w);
       // 12.12. abends: Fernfassung (meshoptimizer, 1.308 statt 7.310 Dreiecke, ohne eigene Textur – nimmt das Material des
@@ -207,8 +204,8 @@ export class Autos {
   private lichtBauen(): THREE.Object3D {
     const g = new THREE.Group();
     for (const s of [-1, 1]) {
-      const v = new THREE.Mesh(leuchtGeo, vornMat); v.position.set(s * 0.58, 0.72, 1.97); g.add(v);
-      const h = new THREE.Mesh(leuchtGeo, hintenMat); h.scale.setScalar(0.5); h.position.set(s * 0.55, 0.88, -1.96); h.rotation.y = Math.PI; g.add(h);
+      const v = new THREE.Mesh(leuchtGeo, vornMat); v.position.set(s * 0.62, 0.72, 2.0); g.add(v);
+      const h = new THREE.Mesh(leuchtGeo, hintenMat); h.scale.setScalar(0.5); h.position.set(s * 0.6, 0.92, -2.03); h.rotation.y = Math.PI; g.add(h);
     }
     const k = new THREE.Mesh(kegelGeo, kegelMat); k.renderOrder = 2; g.add(k);
     return g;

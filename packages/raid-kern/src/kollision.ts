@@ -8,6 +8,8 @@ const ZELLE = 8;
 /** Möbel als Quader für die Kollision */
 export interface KollKasten { x: number; y: number; ux: number; uy: number; w: number; t: number; boden: number; h: number }
 
+interface Fenster { haus: number; nr: number; team: number; offen: boolean; x: number; y: number; nx: number; ny: number }
+
 export class Grundrisse {
   /** Kanten als x1,y1,x2,y2 */
   readonly kanten: Float32Array;
@@ -31,8 +33,32 @@ export class Grundrisse {
   readonly sperre: Int16Array;
   /** 21.12.: dieselbe Welt mit eigenen Barrikaden – die Welt teilen sich alle Räume des Servers; vorher blieb eine verbarrikadierte Tür in
    *  der nächsten Runde und in den anderen Teamgrößen unsichtbar zu */
-  fuerRaum(): Grundrisse { return Object.assign(Object.create(Grundrisse.prototype) as Grundrisse, this, { sperre: new Int16Array(this.sperre.length).fill(-2), kisten: new Map(), kistenRaster: new Map() }); }
+  fuerRaum(): Grundrisse { return Object.assign(Object.create(Grundrisse.prototype) as Grundrisse, this, { sperre: new Int16Array(this.sperre.length).fill(-2), kisten: new Map(), kistenRaster: new Map(), loecher: new Map(), fenster: [] }); }
   private offen(e: number, team: number) { const h = this.tuerHaus[e]; if (h < 0) return false; const s = this.sperre[h]; return s === -2 || s === team; }
+
+  /** 22.12.: Fenster der Verstecke – je Wandkante der Abschnitt a..b (Anteil). Das eigene Team sieht und schießt hindurch, gehen kann
+   *  man erst, wenn es aufgebrochen ist (offen) */
+  private loecher = new Map<number, { a: number; b: number; f: Fenster }[]>();
+  private fenster: Fenster[] = [];
+  /** Fenster nr eines Verstecks setzen oder ändern */
+  fensterSetzen(haus: number, nr: number, team: number, offen: boolean, o: { x: number; y: number; nx: number; ny: number; hb: number }) {
+    const alt = this.fenster.find((f) => f.haus === haus && f.nr === nr);
+    if (alt) { alt.offen = offen; alt.team = team; return; }
+    const f: Fenster = { haus, nr, team, offen, x: o.x, y: o.y, nx: o.nx, ny: o.ny }, ux = o.ny, uy = -o.nx, k = this.kanten;
+    this.fenster.push(f);
+    for (const e of [...this.kantenIm(o.x - 0.3, o.y - 0.3, o.x + 0.3, o.y + 0.3, this.tmpTuer)]) {
+      if (this.kanteGeb[e] >= this.gebaeude) continue;
+      const x1 = k[e * 4], y1 = k[e * 4 + 1], ex = k[e * 4 + 2] - x1, ey = k[e * 4 + 3] - y1, l2 = ex * ex + ey * ey;
+      const t = [-1, 1].map((s) => { const px = o.x + ux * o.hb * s, py = o.y + uy * o.hb * s, q = ((px - x1) * ex + (py - y1) * ey) / l2; return { q, d: Math.hypot(px - x1 - ex * q, py - y1 - ey * q) }; });
+      if (t.some((q) => q.d > 0.15) || Math.max(t[0].q, t[1].q) <= 0 || Math.min(t[0].q, t[1].q) >= 1) continue; // deckungsgleiche Ringe bekommen das Loch mit
+      (this.loecher.get(e) ?? (this.loecher.set(e, []), this.loecher.get(e)!)).push({ a: Math.min(t[0].q, t[1].q), b: Math.max(t[0].q, t[1].q), f });
+    }
+  }
+  /** alle Fenster eines Hauses wieder zur Wand machen */
+  fensterWeg(haus: number) {
+    this.fenster = this.fenster.filter((f) => f.haus !== haus);
+    for (const [e, l] of this.loecher) { const rest = l.filter((q) => q.f.haus !== haus); if (rest.length) this.loecher.set(e, rest); else this.loecher.delete(e); }
+  }
 
   constructor(p: Paket, kaesten: Iterable<KollKasten> = []) {
     this.rpos = p.felder.rpos as Float32Array;
@@ -200,7 +226,9 @@ export class Grundrisse {
           const k = this.kanten;
           const x1 = k[e * 4], y1 = k[e * 4 + 1], x2 = k[e * 4 + 2], y2 = k[e * 4 + 3];
           const ex = x2 - x1, ey = y2 - y1, l2 = ex * ex + ey * ey;
-          const t = Math.max(0, Math.min(1, ((pos.x - x1) * ex + (pos.y - y1) * ey) / l2));
+          let t = Math.max(0, Math.min(1, ((pos.x - x1) * ex + (pos.y - y1) * ey) / l2));
+          // offenes Fenster: nur die Wandstücke links und rechts davon zählen
+          if (this.loecher.size) for (const q of this.loecher.get(e) ?? []) if (q.f.offen && t > q.a && t < q.b) t = t - q.a < q.b - t ? q.a : q.b;
           const qx = x1 + ex * t, qy = y1 + ey * t;
           const vx = pos.x - qx, vy = pos.y - qy, d = Math.hypot(vx, vy);
           if (d < r && d > 1e-6) {
@@ -214,15 +242,18 @@ export class Grundrisse {
   private tmp = new Set<number>();
   private tmpTuer = new Set<number>();
   /** Türkanten (Mitte und Normale) im Rechteck – für Zombies, die ein Opfer im Haus hören (13.12.); eigene Menge, weil strahl() tmp nutzt */
-  tuerenIm(x0: number, y0: number, x1: number, y1: number): { x: number; y: number; nx: number; ny: number }[] {
-    const aus: { x: number; y: number; nx: number; ny: number }[] = [];
+  tuerenIm(x0: number, y0: number, x1: number, y1: number): { x: number; y: number; nx: number; ny: number; haus: number; nr: number; zu: boolean }[] {
+    const aus: { x: number; y: number; nx: number; ny: number; haus: number; nr: number; zu: boolean }[] = [];
+    for (const f of this.fenster) if (f.x > x0 && f.x < x1 && f.y > y0 && f.y < y1) aus.push({ ...f, zu: !f.offen }); // 22.12.: Fenster der Verstecke
     for (const e of this.kantenIm(x0, y0, x1, y1, this.tmpTuer)) {
       if (this.tuerHaus[e] < 0) continue;
       const k = this.kanten, ax = k[e * 4], ay = k[e * 4 + 1], bx = k[e * 4 + 2], by = k[e * 4 + 3], l = Math.hypot(bx - ax, by - ay) || 1;
-      aus.push({ x: (ax + bx) / 2, y: (ay + by) / 2, nx: -(by - ay) / l, ny: (bx - ax) / l });
+      aus.push({ x: (ax + bx) / 2, y: (ay + by) / 2, nx: -(by - ay) / l, ny: (bx - ax) / l, haus: this.tuerHaus[e], nr: 0, zu: this.sperre[this.tuerHaus[e]] !== -2 });
     }
     return aus;
   }
+  /** hat das Haus Fenster-Eingänge (= ist ein Versteck)? */
+  verteidigt(haus: number) { return this.fenster.some((f) => f.haus === haus); }
   private tmpDach = new Set<number>();
   /** Absprung: nächster Straßenpunkt (setzen Raum und Client aus dem Wegenetz) – dahin trägt der Gleiter, wer über einem Dach hängt */
   strasseBei: ((x: number, y: number) => { x: number; y: number } | null) | null = null;
@@ -289,7 +320,8 @@ export class Grundrisse {
       if (Math.abs(nenner) < 1e-9) continue;
       const t = ((ax - x0) * sy - (ay - y0) * sx) / nenner;
       const u = ((ax - x0) * ry - (ay - y0) * rx) / nenner;
-      if (t >= 0 && t < best && u >= 0 && u <= 1 && (!dz || (this.oben[this.kanteGeb[e]] >= z + dz * t && this.boden[this.kanteGeb[e]] <= z + dz * t))) best = t;
+      if (t >= 0 && t < best && u >= 0 && u <= 1 && (!dz || (this.oben[this.kanteGeb[e]] >= z + dz * t && this.boden[this.kanteGeb[e]] <= z + dz * t))
+        && !(this.loecher.size && this.loecher.get(e)?.some((q) => (q.f.offen || q.f.team === team) && u > q.a && u < q.b))) best = t;
     }
     return best;
   }

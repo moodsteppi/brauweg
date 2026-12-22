@@ -13,7 +13,7 @@ import { SPIELGEBIET, type Gelaende } from '../../../raid-kern/src/welt.ts';
 import { Raum, warteEcken, START_STANDARD } from '../../../raid-kern/src/raum.ts';
 import { SCHREI_WEITE } from '../../../raid-kern/src/zombies.ts';
 import { Wegenetz, type Strasse } from '../../../raid-kern/src/wegnetz.ts';
-import { TAKT, luftAus, TEAMGROESSE, SKINS, type Eingabe as Eingabe_, type Modus } from '../../../raid-kern/src/protokoll.ts';
+import { BIT, TAKT, luftAus, TEAMGROESSE, SKINS, type Eingabe as Eingabe_, type Modus } from '../../../raid-kern/src/protokoll.ts';
 import { OfflineSitzung, OnlineSitzung, type Sitzung } from './netz.ts';
 import { grkPuffer } from '../../../raid-kern/src/kachelformat.ts';
 import { Andere } from './andere.ts';
@@ -24,7 +24,7 @@ import { Zombies } from './zombies.ts';
 import { Dinge } from './dinge.ts';
 import { Effekte } from './effekte.ts';
 import { klang, motorKlang } from './klang.ts';
-import { ARTEN, DINGE, MOLOTOW_R, BRAND_DAUER, SCHUSS_H, schussUrsprung, kugelWeg, aufheben, dingZeile, waffenWert, type Art, type InventarSicht, type Ort } from '../../../raid-kern/src/kampf.ts';
+import { ARTEN, DINGE, MOLOTOW_R, BRAND_DAUER, SCHUSS_H, schussUrsprung, kugelWeg, aufheben, dingZeile, waffenWert, artInHand, inHand, zahlVon, vorrat, besteFern, rueckenWaffe, naechsterPlatz, stapelFrei, STAPEL_MAX, type Art, type InventarSicht, type Ort } from '../../../raid-kern/src/kampf.ts';
 import { AUSBAU } from '../../../raid-kern/src/versteck.ts';
 import { Stadt, FASSADEN_ZEIT, BODEN_NASS, SCHATTEN_EBENE } from './stadt.ts';
 import { Geraeusche } from './geraeusche.ts';
@@ -43,6 +43,7 @@ import { Eingabe as EingabeGeraet, type Steuerung } from './eingabe.ts';
 import { Figur } from './figur.ts';
 import { Moebelbild } from './moebelbild.ts';
 import { Rundebild } from './rundebild.ts';
+import { AmBoden } from './amboden.ts';
 import { Versteckbild } from './versteckbild.ts';
 import { Strassennamen } from './strassennamen.ts';
 import { Verdeckung } from './verdeckung.ts';
@@ -174,7 +175,7 @@ function ladeSchritt(anteil: number, text: string) {
 {
   const tipps = ['Tipp: Die Ausgänge öffnen erst in der letzten Nacht – grüner Kreis auf der Karte.', 'Tipp: Kopfschüsse machen doppelten Schaden.',
     'Tipp: Der Koloss ist langsam, aber hält ein ganzes Magazin aus – lieber ausweichen.', 'Tipp: Mit H heilen, mit R nachladen, mit Q die Waffe wechseln.', 'Tipp: Beute steckt in Kisten – E gedrückt halten, bis der Deckel aufspringt.',
-    'Tipp: Du trägst zwei Fernwaffen. Mit 1–6 wählst du direkt einen Platz der Leiste unten: Nahkampf, Waffe, zweite Waffe, Verband, Erste Hilfe, Bretter.', 'Tipp: Grüne Munitionskisten haben eine Waffe drin, beschlagene Truhen etwas Wertvolles.',
+    'Tipp: Neben dem Nahkampf hast du fünf freie Plätze für Waffen, Verbände, Westen und Granaten. Was in der Hand liegt, benutzt du mit der Feuertaste.', 'Tipp: Grüne Munitionskisten haben eine Waffe drin, beschlagene Truhen etwas Wertvolles.',
     'Tipp: Im Versteck sind deine Sachen sicher – Barrikaden halten Zombies auf.', 'Tipp: Den Link aus der Adresszeile teilen holt Freunde in dein Team.'];
   const t = document.getElementById('laden-tipp'); if (t) t.textContent = tipps[Math.floor(Math.random() * tipps.length)];
 }
@@ -405,16 +406,17 @@ function teamZeigen(zeilen: readonly (readonly number[])[]) {
     if (z[0] === sitzung.ichId) continue;
     const s = sitzung.steckbriefe.get(z[0]);
     if (!s || s.team !== sitzung.team) continue;
-    const tot = !!(z[8] & 16), raus = !!(z[8] & 32), l = Math.max(0, Math.min(100, Math.round(z[9])));
+    const tot = !!(z[8] & 16), unten = !!(z[8] & BIT.UNTEN), raus = !!(z[8] & 32), l = Math.max(0, Math.min(100, Math.round(z[9])));
     if (raus) teamZustand.set(z[0], 'raus'); else if (tot) teamZustand.set(z[0], 'tot'); else teamZustand.delete(z[0]);
     const name = s.name.replace(/[<>&"]/g, '') + (s.bot && !/^bot\b/i.test(s.name) ? ' (Bot)' : '');
     const farbe = l > 50 ? '#6fd36f' : l > 25 ? '#e6c84a' : '#e05050';
-    const sch = Math.max(0, Math.min(100, Math.round(z[11] ?? 0))); // 20.12.: Schild (12. Feld)
-    teil.push(`<div class="tm${tot || raus ? ' weg' : ''}"><b>${name}</b>${tot ? '†' : raus ? 'raus' : `<i><s style="width:${l}%;background:${farbe}"></s>${sch ? `<u style="width:${sch}%"></u>` : ''}</i>`}</div>`);
+    const sch = unten ? 0 : Math.max(0, Math.min(100, Math.round(z[11] ?? 0))); // 20.12.: Schild (12. Feld)
+    teil.push(`<div class="tm${tot || raus ? ' weg' : unten ? ' unten' : ''}"><b>${name}</b>${tot ? '†' : raus ? 'raus' : `${unten ? '<em>am Boden</em>' : ''}<i><s style="width:${l}%;background:${unten ? '#ff5040' : farbe}"></s>${sch ? `<u style="width:${sch}%"></u>` : ''}</i>`}${rundebild ? `<span>${TOTENKOPF}${s.kills ?? 0}</span>` : ''}</div>`);
   }
   const neu = teil.join('');
   if (neu !== teamText) { teamText = neu; el('team').innerHTML = neu; }
 }
+const amBoden = new AmBoden(sitzung, () => ({ x: ich.x, y: ich.y, z: ich.z }));
 const versteck = rundebild ? new Versteckbild(haeuser, welt, () => sitzung.team, el('versteck')) : null;
 if (versteck) szene.add(versteck.gruppe);
 // Ausbau: Zifferntasten im eigenen Versteck
@@ -434,21 +436,26 @@ const anz = { name: el('waffe-name'), muni: el('waffe-muni'), taschen: el('tasch
 let inv: InventarSicht | null = null;
 // 20.12. abends: Lagermenü statt Rucksack-Liste (Robin: „das Lagermenü … wie BroLegends“)
 let versteckKlick = 0, lagerKlick = 0;
-let ablegen: [number, number, number] | undefined, ablegenNr = Date.now() % 1e9; // Startwert je Seite anders: nach dem Wiederkommen gilt sonst die alte Nr. noch
+let ablegen: Eingabe_['ablegen'], umsetzen: Eingabe_['umsetzen'], ablegenNr = Date.now() % 1e9; // Startwert je Seite anders: nach dem Wiederkommen gilt sonst die alte Nr. noch
 const rucksack = lagermenueBauen({
   taschen: el('taschen'), flaeche: renderer.domElement, bild: (a) => dinge.bildVon(a, renderer),
   versteck: () => ({ drin: !!versteck?.drin, zeile: versteck?.eigeneZeile ?? null }),
   bauen: (nr) => { bauWahl = nr; bauZeit = 0.25; },
   einlagern: () => { versteckKlick = 0.2; },
   holen: () => { lagerKlick = 0.2; },
-  ablegen: (art, n) => { ablegen = [++ablegenNr, ARTEN.indexOf(art), n]; },
+  ablegen: (art, n, platz) => { ablegen = [++ablegenNr, ARTEN.indexOf(art), n, platz]; },
+  umsetzen: (von, nach) => { umsetzen = [++ablegenNr, von, nach]; },
 });
 let fortschritt: { dauer: number; rest: number } | null = null;
 let meldungZeit = 0;
 /** 20.12. (BR wie Fortnite): Abschuss-Feld oben rechts unter der Karte – höchstens 5 Zeilen, jede 6 s sichtbar, dann ausblenden */
 const feldEl = document.createElement('div'); feldEl.id = 'feld'; document.body.appendChild(feldEl);
 const lebendEl = document.createElement('div'); lebendEl.id = 'lebend'; document.body.appendChild(lebendEl);
-let meineAbschuesse = 0; // 20.12.: eigene Spieler-Abschüsse dieser Runde (Seite lädt je Runde neu)
+/** 22.12.: Kills dieser Runde, der Server zählt (stimmt auch nach dem Neuladen); Team = alle Kollegen zusammen */
+const killsVon = (id: number) => sitzung.steckbriefe.get(id)?.kills ?? 0;
+const imTeam = () => { for (const s of sitzung.steckbriefe.values()) if (s.team === sitzung.team && s.id !== sitzung.ichId) return true; return false; };
+const teamKills = () => { let n = 0; for (const s of sitzung.steckbriefe.values()) if (s.team === sitzung.team) n += s.kills ?? 0; return n; };
+const TOTENKOPF = '<svg class="tk" viewBox="0 0 16 16"><path d="M8 1a6 6 0 0 0-6 6c0 2 1 3.600 2.500 4.500V14a1 1 0 0 0 1 1h5a1 1 0 0 0 1-1v-2.500C13 10.600 14 9 14 7a6 6 0 0 0-6-6zM5.700 8.700a1.500 1.500 0 1 1 0-3 1.500 1.500 0 0 1 0 3zm4.600 0a1.500 1.500 0 1 1 0-3 1.500 1.500 0 0 1 0 3z"/></svg>';
 const streuEl = document.createElement('div'); streuEl.id = 'streu'; streuEl.innerHTML = '<i></i><i></i><i></i><i></i>'; document.body.appendChild(streuEl);
 const erledigtEl = document.createElement('div'); erledigtEl.id = 'erledigt'; document.body.appendChild(erledigtEl);
 // Namen kommen von den Spielern selbst: vor innerHTML maskieren
@@ -469,19 +476,30 @@ function feldMelden(opfer: number, von: number, waffe?: number) {
 function melden(text: string, warnung = false) { anz.meldung.textContent = text; anz.meldung.classList.toggle('warnung', warnung); anz.meldung.style.opacity = '1'; meldungZeit = warnung ? 3.5 : 1.8; }
 // Direkt geöffnet: einmal sagen, dass der Link Freunde ins eigene Team holt (länger stehen lassen)
 if (eigeneGruppe) setTimeout(() => { melden('Link aus der Adresszeile teilen – wer ihn öffnet, kommt in dein Team'); meldungZeit = 6; }, 4000);
-// Hotbar (Robin 13.12.: „eine Hotbar mit Items und Waffen, die man dabei hat“): 1 Nahkampf, 2 Fernwaffe, 3 Verband, 4 Erste Hilfe, 5 Bretter.
+// Hotbar (Robin 13.12.: „eine Hotbar mit Items und Waffen, die man dabei hat“): 1 Nahkampf, 2–6 frei belegt wie in Fortnite (22.12.).
 // Bildchen = das echte Beute-Modell (dinge.bildVon), angeklickt/angetippt wählt den Platz wie die Zifferntaste.
 const hotbarEl = el('hotbar');
 const hotbarPlaetze = [1, 2, 3, 4, 5, 6].map((nr) => {
   const d = document.createElement('div'); d.className = 'platz'; d.dataset.platz = String(nr);
   d.innerHTML = `<span class="nr">${nr}</span><img alt=""><span class="leer">–</span><span class="zahl"></span><span class="lauf"></span>`;
   hotbarEl.appendChild(d);
-  const tipp = (e: Event) => { e.preventDefault(); e.stopPropagation(); eingabe.platzTipp = nr; };
-  d.addEventListener('touchstart', tipp, { passive: false }); d.addEventListener('mousedown', tipp);
+  // Rechtsklick oder am Handy 0,6 s halten legt den Inhalt des Platzes ab (22.12.)
+  let halten = 0;
+  const tipp = (e: Event) => { e.preventDefault(); e.stopPropagation(); if ((e as MouseEvent).button === 2) platzAblegen(nr); else eingabe.platzTipp = nr; };
+  d.addEventListener('touchstart', (e) => { tipp(e); clearTimeout(halten); halten = window.setTimeout(() => platzAblegen(nr), 600); }, { passive: false }); d.addEventListener('mousedown', tipp); d.addEventListener('contextmenu', (e) => e.preventDefault());
+  for (const art of ['touchend', 'touchcancel'] as const) d.addEventListener(art, () => clearTimeout(halten));
   return { d, img: d.querySelector('img')!, leer: d.querySelector<HTMLElement>('.leer')!, zahl: d.querySelector<HTMLElement>('.zahl')!, lauf: d.querySelector<HTMLElement>('.lauf')!, art: '' as string, stand: -1 };
 });
+/** Inhalt eines Hotbar-Platzes vor die Füße legen (ganzer Stapel) */
+function platzAblegen(nr: number) {
+  if (!inv || document.getElementById('menue')?.classList.contains('offen')) return;
+  const p = nr > 1 ? inv.plaetze[nr - 2] : null;
+  if (p) ablegen = [++ablegenNr, ARTEN.indexOf(p.art), p.n, nr - 1]; else if (nr === 1 && inv.nah !== 'faust') ablegen = [++ablegenNr, ARTEN.indexOf(inv.nah), 1];
+}
+// T = was in der Hand liegt ablegen
+addEventListener('keydown', (e) => { if (e.code === 'KeyT' && !e.repeat && inv && !(e.target instanceof HTMLInputElement)) platzAblegen(inv.aktiv + 1); });
 const hotbarName = document.createElement('div'); hotbarName.className = 'name'; hotbarEl.appendChild(hotbarName);
-let hotbarAlt: number[] | null = null;
+let hotbarAlt: { art: Art | null; n: number }[] | null = null;
 let altSchild = 0;
 const schildEl = document.getElementById('schild')!, schildWert = document.getElementById('schild-wert')!;
 function hotbarZeigen(i: InventarSicht) {
@@ -489,29 +507,12 @@ function hotbarZeigen(i: InventarSicht) {
   { const s = i.schild ?? 0; schildEl.style.display = s > 0 ? 'block' : 'none'; schildWert.style.width = `${s}%`;
     if (s > altSchild + 20) klang.schildAn(); else if (s <= 0 && altSchild > 0) klang.schildBricht();
     altSchild = s; figur.weste(s > 0); }
-  // Wert je Platz zum Vergleich (Waffe gewechselt durch Aufheben, mehr Munition, mehr Verbände …)
-  // 20.12.: zwei Fernwaffen-Plätze (2 und 3); die aktive steht in fernPlatz, die andere ist i.zweit
-  const vorn = (i.fernPlatz ?? 2) === 2;
-  const fw = [vorn ? 'a' : 'z', vorn ? 'z' : 'a'].map((s) => s === 'a'
-    ? { art: i.fern, zahl: i.fern ? `${i.magazin}<small>/${i.reserve}</small>` : '', aktiv: i.hand === 1 && !!i.fern, st: i.fernStufe ?? 0, wert: (i.fern ? ARTEN.indexOf(i.fern) * 1000 : 0) + i.reserve + i.magazin }
-    : { art: i.zweit ?? null, zahl: i.zweit ? `${i.zweitMagazin ?? 0}<small>/${i.zweitReserve ?? 0}</small>` : '', aktiv: false, st: i.zweitStufe ?? 0, wert: (i.zweit ? ARTEN.indexOf(i.zweit) * 1000 : 0) });
-  const werte = [ARTEN.indexOf(i.nah), fw[0].wert, fw[1].wert, i.verband, i.medkit, i.bretter];
-  if (hotbarAlt) werte.forEach((w, k) => {
-    const mehr = k <= 2 ? w !== hotbarAlt![k] && (k === 0 ? i.nah !== 'faust' : Math.floor(w / 1000) !== Math.floor(hotbarAlt![k] / 1000) ? w > 0 : w > hotbarAlt![k]) : w > hotbarAlt![k];
-    if (mehr) { const d = hotbarPlaetze[k].d; d.classList.remove('neu'); void d.offsetWidth; d.classList.add('neu'); }
-  });
-  hotbarAlt = werte;
-  const inhalt: [Art | null, string, boolean][] = [
-    [i.nah, '', i.hand !== 1 || !i.fern],
-    [fw[0].art, fw[0].zahl, fw[0].aktiv],
-    [fw[1].art, fw[1].zahl, fw[1].aktiv],
-    ['verband', i.verband ? String(i.verband) : '', i.heilen > 0 && i.heilArt === 'verband'],
-    ['medkit', i.medkit ? String(i.medkit) : '', i.heilen > 0 && i.heilArt === 'medkit'],
-    ['bretter', i.bretter ? String(i.bretter) : '', false],
-  ];
-  inhalt.forEach(([art, zahl, aktiv], k) => {
-    const p = hotbarPlaetze[k];
-    const anzahl = k === 3 ? i.verband : k === 4 ? i.medkit : k === 5 ? i.bretter : art ? 1 : 0;
+  // je Platz: Art, Anzahl; ein neuer oder gewachsener Platz blinkt kurz
+  const inhalt: { art: Art | null; zahl: string; n: number; st: number }[] = [{ art: i.nah, zahl: '', n: 1, st: i.nah === 'faust' ? 0 : i.nahStufe }, ...i.plaetze.map((p) => !p ? { art: null, zahl: '', n: 0, st: 0 }
+    : DINGE[p.art].typ === 'fern' ? { art: p.art, zahl: `${p.magazin}<small>/${vorrat(i, p.art)}</small>`, n: 1, st: p.stufe } : { art: p.art, zahl: String(p.n), n: p.n, st: 0 })];
+  inhalt.forEach(({ art, zahl, n, st }, k) => {
+    const p = hotbarPlaetze[k], alt = hotbarAlt?.[k];
+    if (alt && art && art !== 'faust' && (alt.art !== art ? !hotbarAlt!.some((q) => q.art === art && q.n === n) : n > alt.n)) { p.d.classList.remove('neu'); void p.d.offsetWidth; p.d.classList.add('neu'); }
     if (art && (p.art !== art || p.stand !== dinge.bilderStand)) {
       p.art = art; p.stand = dinge.bilderStand;
       if (art === 'faust') { p.img.removeAttribute('src'); p.leer.textContent = '✊'; p.leer.style.color = '#fffc'; }
@@ -519,16 +520,15 @@ function hotbarZeigen(i: InventarSicht) {
     } else if (!art && p.art) { p.art = ''; p.img.removeAttribute('src'); p.leer.textContent = '–'; p.leer.style.color = ''; }
     p.img.style.display = p.img.getAttribute('src') ? '' : 'none';
     p.zahl.innerHTML = zahl;
-    p.d.classList.toggle('aktiv', aktiv);
-    p.d.classList.toggle('nichts', anzahl <= 0 && k !== 0);
+    p.d.classList.toggle('aktiv', i.aktiv === k);
+    p.d.classList.toggle('nichts', !art);
     // 19.12.: Waffenplätze unten mit einem Balken in der Farbe ihrer Seltenheit (gewöhnlich: keiner)
-    const st = k === 0 && art !== 'faust' ? i.nahStufe ?? 0 : (k === 1 || k === 2) && art ? fw[k - 1].st : 0;
     p.d.style.boxShadow = st > 0 ? `inset 0 -4px 0 ${stufeCss(st)}, 0 0 ${4 + st * 3}px ${stufeCss(st)}88` : '';
   });
-  const waffe = i.hand === 1 && i.fern ? i.fern : i.nah;
-  const wst = i.hand === 1 && i.fern ? i.fernStufe ?? 0 : waffe !== 'faust' ? i.nahStufe ?? 0 : 0;
-  hotbarName.textContent = i.heilen > 0 && i.heilArt ? (i.heilArt === 'verband' ? 'Verband anlegen …' : 'Erste Hilfe …') : (wst > 0 ? STUFEN[wst].name + ' ' : '') + DINGE[waffe].name;
-  hotbarName.style.color = wst > 0 && !(i.heilen > 0) ? stufeCss(wst) : '';
+  hotbarAlt = inhalt;
+  const art = artInHand(i), wst = i.heilen > 0 ? 0 : inhalt[i.aktiv].st;
+  hotbarName.textContent = i.heilen > 0 && i.heilArt ? { verband: 'Verband anlegen …', medkit: 'Erste Hilfe …', weste: 'Weste anlegen …' }[i.heilArt] : (wst > 0 ? STUFEN[wst].name + ' ' : '') + DINGE[art].name;
+  hotbarName.style.color = wst > 0 ? stufeCss(wst) : '';
 }
 const feuerKnopf = document.querySelector<HTMLElement>('[data-knopf="schiessen"]');
 const granatKnopf = document.querySelector<HTMLElement>('[data-knopf="werfen"]');
@@ -588,23 +588,25 @@ function invZeigen(i: InventarSicht) {
   inv = i;
   // neue Waffe aufgenommen (nicht beim ersten Inventar): Fernwaffe oder Nahwaffe ab Selten
   if (alt) {
-    const getauscht = i.fern === alt.zweit && (i.fernStufe ?? 0) === (alt.zweitStufe ?? 0); // 20.12.: Tauschen ist kein Fund
-    if (i.fern && !getauscht && (i.fern !== alt.fern || (i.fernStufe ?? 0) !== (alt.fernStufe ?? 0)) && (i.fernStufe ?? 0) >= 2) fundZeigen(i.fern, i.fernStufe ?? 0);
-    else if (i.nah !== 'faust' && (i.nah !== alt.nah || (i.nahStufe ?? 0) !== (alt.nahStufe ?? 0)) && (i.nahStufe ?? 0) >= 2) fundZeigen(i.nah, i.nahStufe ?? 0);
+    const hatte = (p: { art: Art; stufe: number }) => alt.plaetze.some((q) => q?.art === p.art && q.stufe === p.stufe);
+    const fund = i.plaetze.find((p) => p && DINGE[p.art].typ === 'fern' && p.stufe >= 2 && !hatte(p));
+    if (fund) fundZeigen(fund.art, fund.stufe);
+    else if (i.nah !== 'faust' && (i.nah !== alt.nah || i.nahStufe !== alt.nahStufe) && i.nahStufe >= 2) fundZeigen(i.nah, i.nahStufe);
   }
   rucksack.neu(i);
-  const art = i.hand === 1 && i.fern ? i.fern : i.nah;
+  const art = artInHand(i), typ = DINGE[art].typ;
   anz.name.textContent = DINGE[art].name;
   // 13.12.: Handy-Feuerknopf sagt, was er tut – mit Machete/Fäusten „Schlagen“
-  if (feuerKnopf) feuerKnopf.textContent = DINGE[art].typ === 'fern' ? 'Feuer' : 'Schlagen';
-  if (granatKnopf) { const z = wurfWahl === 1 && i.molotows ? `Molotow<br><b>${i.molotows}</b>` : i.granaten ? `Granate<br><b>${i.granaten}</b>` : i.molotows ? `Molotow<br><b>${i.molotows}</b>` : ''; if (granatKnopf.innerHTML !== z) { granatKnopf.innerHTML = z; granatKnopf.style.display = z ? '' : 'none'; } }
-  anz.muni.innerHTML = DINGE[art].typ === 'fern' ? `${i.magazin}<small> / ${i.reserve}</small>` : '';
+  if (feuerKnopf) feuerKnopf.textContent = typ === 'fern' ? 'Feuer' : typ === 'nah' ? 'Schlagen' : typ === 'wurf' ? 'Werfen' : 'Anlegen';
+  const granaten = zahlVon(i, 'granate'), molotows = zahlVon(i, 'molotow');
+  if (granatKnopf) { const z = molotows && (wurfWahl === 1 || !granaten) ? `Molotow<br><b>${molotows}</b>` : granaten ? `Granate<br><b>${granaten}</b>` : ''; if (granatKnopf.innerHTML !== z) { granatKnopf.innerHTML = z; granatKnopf.style.display = z ? '' : 'none'; } }
+  anz.muni.innerHTML = typ === 'fern' ? `${i.magazin}<small> / ${i.reserve}</small>` : '';
   hotbarZeigen(i);
-  anz.taschen.innerHTML = `🎒 <b>${i.rucksack.length}/${i.platz}</b> · ${i.wert} Punkte${i.marken ? ` · Marken ${i.marken}` : ''}${i.lager ? ` · Lager ${i.lager.length}` : ''}${i.granaten ? ` · ${wurfWahl === 0 && i.molotows ? '▸' : ''}Granaten <b>${i.granaten}</b>` : ''}${i.molotows ? ` · ${wurfWahl === 1 && i.granaten ? '▸' : ''}Molotows <b>${i.molotows}</b>` : ''}${(i.granaten || i.molotows) && !HANDY ? (i.granaten && i.molotows ? ' (F · Q)' : ' (F)') : ''}`;
+  anz.taschen.innerHTML = `🎒 <b>${i.rucksack.length}/${i.platz}</b> · ${i.wert} Punkte${i.marken ? ` · Marken ${i.marken}` : ''}${i.lager ? ` · Lager ${i.lager.length}` : ''} · Bretter <b>${i.bretter}</b>`;
   if (handArt && art !== handArt) klang.ziehen(art); // 20.12.: Waffe ziehen
   handArt = art;
-  figur.waffe(ARTEN.indexOf(art), i.hand === 1 ? i.fernStufe ?? 0 : i.hand === 0 ? i.nahStufe ?? 0 : 0);
-  { const r = i.hand === 1 && i.fern ? i.zweit : i.fern; figur.ruecken(r ? ARTEN.indexOf(r) : 0, i.hand === 1 && i.fern ? i.zweitStufe ?? 0 : i.fernStufe ?? 0); } // 20.12.: Rückenholster
+  figur.waffe(ARTEN.indexOf(art), i.aktiv ? i.plaetze[i.aktiv - 1]!.stufe : i.nahStufe);
+  { const r = rueckenWaffe(i); figur.ruecken(r ? ARTEN.indexOf(r.art) : 0, r?.stufe ?? 0); } // 20.12.: Rückenholster
   figur.laedt = i.laden > 0; figur.geladen1(i.magazin > 0); // 20.12.: Stufe färbt die Waffe; Sprengkopf des Werfers
   const t = i.laden > 0 ? i.laden : i.heilen > 0 ? i.heilen : 0;
   if (t > 0 && !(alt && (alt.laden > 0 || alt.heilen > 0))) { fortschritt = { dauer: t, rest: t }; if (i.laden > 0) { const fehlt = (DINGE[art].waffe?.magazin ?? 6) - i.magazin; klang.nachladen(art, t, fehlt); figur.ladeStart(art, t, fehlt);
@@ -830,7 +832,8 @@ function ereignis(e: (string | number)[]) {
       if (!vorhergesagt) klang.treffer(was === 'z', Math.hypot(x - ich.x, y - ich.y), pan(x, y));
       if (von === ichId && kopf) klang.kopf(pan(x, y));
       if (von === ichId) { if (!vorhergesagt || tot === 1 || kopf === 1) trefferZeigen(tot === 1, kopf === 1); if (Math.hypot(x - ich.x, y - ich.y) < 2.6) { stoss(0.28, 0); trefferStopp = tot === 1 ? 0.11 : 0.07; } } // Nahkampftreffer: kurzer Ruck und Trefferstopp
-      if (von === ichId && tot && was === 's') melden(`${sitzung.steckbriefe.get(zid)?.name ?? 'Jemand'} erledigt – Marke liegt am Boden`);
+      if (von === ichId && tot === 2) melden(`${sitzung.steckbriefe.get(zid)?.name ?? 'Jemand'} liegt am Boden`);
+      if (von === ichId && tot === 1 && was === 's') melden(`${sitzung.steckbriefe.get(zid)?.name ?? 'Jemand'} erledigt – Marke liegt am Boden`);
       break;
     }
     case 'sagt': if (e[1] === ichId) { if (e[3] === 1) { melden(`+ ${e[2]}`); klang.aufheben(); } else melden(String(e[2])); } break;
@@ -838,9 +841,9 @@ function ereignis(e: (string | number)[]) {
     case 'biss': zombies.biss(e[2] as number); (e[1] === ichId ? figur : andere.figur(e[1] as number))?.zucken(); if (e[1] === ichId) { klang.biss(); stoss(0.6, 0); rot.style.transition = 'none'; rot.style.opacity = '0.55'; requestAnimationFrame(() => { rot.style.transition = 'opacity .6s'; rot.style.opacity = '0'; }); } break;
     case 'tot':
       feldMelden(e[1] as number, e[2] as number, e[3] as number | undefined);
+      { const s = sitzung.steckbriefe.get(e[2] as number); if (s && typeof e[4] === 'number') s.kills = e[4]; }
       // 20.12.: eigener Abschuss eines Spielers – groß unter dem Fadenkreuz + eigener Klang (wie die Bestätigung im Battle Royale)
       if (e[2] === ichId && e[1] !== ichId) {
-        meineAbschuesse++;
         erledigtEl.innerHTML = `<small>Erledigt</small>${feldName(e[1] as number)}`;
         erledigtEl.classList.remove('an'); void erledigtEl.offsetWidth; erledigtEl.classList.add('an');
         klang.erledigt();
@@ -852,6 +855,20 @@ function ereignis(e: (string | number)[]) {
         totSchild.style.display = 'flex';
       }
       break;
+    case 'unten': {
+      const wer = e[1] as number, von = e[2] as number, ich_ = wer === ichId, wf = Number(e[3] ?? -1);
+      feldEintrag(von >= 0 ? `${feldName(von)} ${von === ichId ? 'hast' : 'hat'} ${ich_ ? 'dich' : feldName(wer)} umgehauen${wf >= 0 && ARTEN[wf] ? ` · <b>${DINGE[ARTEN[wf]].name}</b>` : ''}` : `${feldName(wer)} ${ich_ ? 'liegst' : 'liegt'} am Boden`, ich_ ? 'ich' : von === ichId ? 'gut' : '');
+      if (ich_) { klang.umgehauen(); stoss(0.8, 0); }
+      else if (sitzung.steckbriefe.get(wer)?.team === sitzung.team) { klang.umgehauen(); melden(`${sitzung.steckbriefe.get(wer)?.name ?? 'Kollege'} liegt am Boden – hol ihn hoch!`, true); }
+      break;
+    }
+    case 'hoch': {
+      const wer = e[1] as number, von = e[2] as number;
+      if (sitzung.steckbriefe.get(wer)?.team !== sitzung.team) break;
+      klang.hochgeholt();
+      melden(wer === ichId ? `${sitzung.steckbriefe.get(von)?.name ?? 'Dein Kollege'} hat dich hochgeholt` : von === ichId ? `${sitzung.steckbriefe.get(wer)?.name ?? 'Kollege'} steht wieder` : `${sitzung.steckbriefe.get(wer)?.name ?? 'Kollege'} ist wieder auf den Beinen`);
+      break;
+    }
     case 'zurueck': if (e[1] === ichId) totSchild.style.display = 'none'; break;
     case 'raus':
       if (e[1] === ichId) { binRaus = true; totSchild.firstChild!.textContent = `Gerettet! ${e[2]} Punkte`; (totSchild.lastChild as HTMLElement).textContent = 'Du schaust deinem Team zu, bis die Runde endet.'; totSchild.style.background = '#063a'; totSchild.style.display = 'flex'; setTimeout(() => { totSchild.style.display = 'none'; }, 4000); }
@@ -859,9 +876,17 @@ function ereignis(e: (string | number)[]) {
       feldEintrag(`${feldName(e[1] as number)} ist entkommen`, e[1] === ichId ? 'gut' : '');
       break;
     case 'barrikade': {
-      versteck?.barrikade(e[1] as number, e[2] as number, e[3] as number);
+      versteck?.treffer(e[1] as number, e[2] as number, e[3] as number, Number(e[4] ?? 0));
       const tu = haeuser.tuerVon(e[1] as number), d = Math.hypot(tu.x - ich.x, tu.y - ich.y);
       if (d < 40) klang.schlag(d, pan(tu.x, tu.y));
+      if (Number(e[2]) <= 0 && e[3] === sitzung.team) { const o = versteck?.eingaenge().find((q) => q.nr === Number(e[4] ?? 0)); if (o) melden(`${versteck!.name(o)} ist durchbrochen!`, true); }
+      break;
+    }
+    case 'alarm': {
+      if (e[1] !== sitzung.team) break;
+      versteck?.alarm(e[3] as number, e[2] as number);
+      const o = versteck?.eingaenge().find((q) => q.nr === e[2]);
+      if (o) melden(`Zombies an: ${versteck!.name(o)}`, true);
       break;
     }
     case 'versteck': if (e[1] === sitzung.team && e[3] !== ichId) melden('Euer Team hat ein Versteck – siehe Karte'); break;
@@ -918,7 +943,7 @@ menueBauen({
     const t = [...sitzung.steckbriefe.values()].filter((s) => s.team === sitzung.team).sort((x, y) => (x.id === sitzung.ichId ? -1 : y.id === sitzung.ichId ? 1 : x.id - y.id));
     return t.map((s) => { const z = teamZustand.get(s.id); return { name: s.name, lebt: z ? false : s.id === sitzung.ichId ? !binRaus : lebende.size === 0 || lebende.has(s.id), raus: z === 'raus' || (s.id === sitzung.ichId && binRaus), ich: s.id === sitzung.ichId, bot: s.bot }; });
   },
-  lage: () => (rundebild && lebende.size ? `${lebende.size} übrig${meineAbschuesse ? ` · ${meineAbschuesse} erledigt` : ''}` : ''),
+  lage: () => (rundebild && lebende.size ? `${lebende.size} übrig · ${killsVon(sitzung.ichId)} Kills${!imTeam() ? '' : ` · Team ${teamKills()}`}` : ''),
 });
 const blick = { gier: ich.blick, neig: 0.08 };
 
@@ -934,21 +959,26 @@ sitzung.aufStand = (st) => {
   andere.stand(st);
   zombies.stand(st);
   for (const e of st.e ?? []) ereignis(e);
-  if (st.r && rundebild) { rundebild.ichId = sitzung.ichId; rundebild.stand(st.r); }
+  if (st.r && rundebild) { rundebild.ichId = sitzung.ichId; rundebild.stand(st.r); if (versteck) versteck.zone = rundebild.ziel; }
   if (st.r) warteZeigen(Number(st.r[7] ?? 0));
   if (versteck && st.b) versteck.barrikaden(st.b);
   if (versteck && st.v) { versteck.verstecke(st.v); if (rundebild) rundebild.marken = versteck.marken; }
   lebende.clear();
   for (const z of st.s) if (!(z[8] & (16 | 32))) lebende.set(z[0], [z[1], z[2]]);
   // 20.12.: „noch N“ unter der Karte (nur in der Runde, wenn die Karte steht)
-  if (rundebild) { const n = `${lebende.size}/${meineAbschuesse}`; if (lebendEl.dataset.n !== n) { lebendEl.dataset.n = n; lebendEl.innerHTML = `<b>${lebende.size}</b> übrig${meineAbschuesse ? ` · <b>${meineAbschuesse}</b> erledigt` : ''}`; } lebendEl.style.display = 'block'; }
+  if (rundebild) {
+    const k = killsVon(sitzung.ichId), tk = teamKills(), n = `${lebende.size}/${k}/${tk}`;
+    if (lebendEl.dataset.n !== n) { lebendEl.dataset.n = n; lebendEl.innerHTML = `<b>${lebende.size}</b> übrig · ${TOTENKOPF}<b>${k}</b>${!imTeam() ? '' : ` Team <b>${tk}</b>`}`; }
+    lebendEl.style.display = 'block';
+  }
   teamZeigen(st.s);
+  amBoden.stand(st.s);
   if (st.inv) invZeigen(st.inv);
   const z = st.s.find((r) => r[0] === sitzung.ichId);
   if (!z) return;
   if (z[9] !== meinLeben) { meinLeben = z[9]; lebenBalken.style.width = `${meinLeben}%`; lebenBalken.style.background = meinLeben > 50 ? '#6fd36f' : meinLeben > 25 ? '#e6c84a' : '#e05050'; }
   const vx = ich.x, vy = ich.y;
-  Object.assign(ich, { x: z[1], y: z[2], z: z[3], vx: z[5], vy: z[6], vz: z[7], amBoden: (z[8] & 1) === 1, luft: luftAus(z[8]), weit: true });
+  Object.assign(ich, { x: z[1], y: z[2], z: z[3], vx: z[5], vy: z[6], vz: z[7], amBoden: (z[8] & 1) === 1, luft: luftAus(z[8]), weit: true, kriecht: (z[8] & BIT.UNTEN) !== 0 });
   // im Auto? (Fahrer: der Körper ist der Wagen, Kurs aus der Fahrzeugzeile desselben Takts)
   const meins = autos.sitzt.get(sitzung.ichId), fzr = meins ? autos.zeilen.get(meins[0]) : undefined;
   Object.assign(ich, { fz: meins ? meins[0] : -1, platz: meins ? meins[1] : undefined, kurs: fzr ? fzr[4] : undefined });
@@ -971,6 +1001,7 @@ const SCHULTER = { hinten: 3.6, rechts: 0.7, hoch: 1.45, ueber: 0.35, zielHinten
 // Pinguin-Skins sind runder und breiter als die Kuh: beim Zielen weiter rechts und etwas weiter weg (sonst halbe Bildbreite Pinguin)
 if (skin !== 'kuh') Object.assign(SCHULTER, { zielHinten: 3.0, zielRechts: 1.85 });
 /** seitlicher Abstand der Kamera (geglättet): weicht vor Wänden aus, beim Zielen notfalls über die linke Schulter (dann negativ) */
+let kriechAnteil = 0; // 22.12.: umgehauen – Kamera tiefer
 let schulterWeit = SCHULTER.rechts, schulterSeite = 1;
 let kamAbstand = SCHULTER.hinten, zielAnteil = 0, autoAnteil = 0, luftAnteil = 0, flugAnteil = 0;
 // Kamera-Wackeln (0..1, wirkt quadratisch) und Rückstoß (Nicken nach oben, klingt schnell ab)
@@ -1279,7 +1310,7 @@ function zielRechnung(): ZielRechnung | null {
     const dx = z.x - sx, dy = z.y - sy, vor = dx * fx + dy * fy, h = hz + s.zielS * vor - ('z' in z ? z.z as number : ich.z);
     if (vor > 1.5 && vor < D && Math.abs(dx * rx + dy * ry) < 0.7 && h > -0.6 && h < 2.6) D = vor;
   }
-  D = Math.max(1.1, D);
+  D = Math.max(0.3, D); // dicht vor der Wand liegt der Punkt fast seitlich neben der Figur
   const zielSeite = schulterWeit < 0 ? -1 : 1, [ox, oy] = schussUrsprung(welt, ich.x, ich.y, ich.z, g, zielSeite, sitzung.team), px = sx + fx * D, py = sy + fy * D, weit = Math.hypot(px - ox, py - oy);
   return { ...s, zielG: Math.round(Math.atan2(px - ox, py - oy) * 1e4) / 1e4, zielK: Math.round(((s.zielA + s.zielS * D - SCHUSS_H) / weit) * 1e4) / 1e4, zielSeite, ox, oy, weit, weite: (inv?.fern && DINGE[inv.fern].waffe?.weite) || 30 };
 }
@@ -1295,7 +1326,7 @@ function sperreZeigen(zr: ZielRechnung | null) {
   let an = false;
   if (zr) {
     const [x, y, z, L] = kugelEnde(zr);
-    if (L < Math.min(zr.weit, zr.weite) - 0.7) { _sperre.set(x, z, -y).project(kamera); an = _sperre.z < 1 && Math.abs(_sperre.x) < 1 && Math.abs(_sperre.y) < 1; if (an) sperrEl.style.transform = `translate(${((_sperre.x + 1) / 2 * innerWidth).toFixed(0)}px,${((1 - _sperre.y) / 2 * innerHeight).toFixed(0)}px)`; }
+    if (L < Math.min(zr.weit, zr.weite) - 0.15) { _sperre.set(x, z, -y).project(kamera); an = _sperre.z < 1 && Math.abs(_sperre.x) < 1 && Math.abs(_sperre.y) < 1; if (an) sperrEl.style.transform = `translate(${((_sperre.x + 1) / 2 * innerWidth).toFixed(0)}px,${((1 - _sperre.y) / 2 * innerHeight).toFixed(0)}px)`; }
   }
   document.body.classList.toggle('schuss-gesperrt', an);
 }
@@ -1320,15 +1351,18 @@ function festerTakt(s: Steuerung) {
   if (eingabe.abgebrochen) { eingabe.abgebrochen = false; wurfHalten = false; }
   const bauJetzt = bauZeit > 0 ? bauWahl : 0;
   const imVersteck = !!versteck?.drin;
+  // Granate oder Molotow in der Hand: Feuertaste halten zielt, loslassen wirft (wie Taste F)
+  const hart = inv ? artInHand(inv) : 'faust', wurfHand = DINGE[hart].typ === 'wurf', haelt = !!s.werfen || (wurfHand && s.schiessen);
+  const granaten_ = inv ? zahlVon(inv, 'granate') : 0, molotows_ = inv ? zahlVon(inv, 'molotow') : 0;
   const e: Eingabe_ = { seq: ++seq, vor: s.vor, seit: s.seit, rennen: s.geraet === 'touch' && ich.luft === 1 ? s.schiessen : s.rennen && !s.zielen, springen: s.springen, blick: blick.gier,
-    zielen: s.zielen, schuss: s.schiessen, nutzen: kisteNutzen(s.nutzen), versteck: s.versteck || versteckKlick > 0, wechseln: s.wechseln && !wurfHalten, nachladen: s.nachladen, heilen: s.heilen && !(imVersteck && bauJetzt), lager: s.lager || lagerKlick > 0, werfen: !s.werfen && wurfHalten && !imVersteck, wurfArt: wurfWahl, platz: !(imVersteck && rucksack.offen) && s.platz ? s.platz : undefined, bauen: bauJetzt || undefined, ablegen, ...(fern.absicht ?? {}) };
+    zielen: s.zielen, schuss: s.schiessen && !wurfHand, nutzen: amBoden.ziel ? s.nutzen : kisteNutzen(s.nutzen), versteck: s.versteck || versteckKlick > 0, wechseln: s.wechseln && !wurfHalten, nachladen: s.nachladen, umsetzen, heilen: s.heilen && !(imVersteck && bauJetzt), lager: s.lager || lagerKlick > 0, werfen: !haelt && wurfHalten && !imVersteck, wurfArt: wurfWahl, platz: imVersteck && rucksack.offen ? undefined : s.platz ? s.platz : s.rad && inv && !rucksack.offen ? naechsterPlatz(inv, s.rad) + 1 : undefined, bauen: bauJetzt || undefined, ablegen, ...(fern.absicht ?? {}) };
   if (fern.absicht?.blick !== undefined) blick.gier = fern.absicht.blick;
   const zr = e.zielen || e.schuss || e.werfen ? zielRechnung() : null;
   if (zr) { e.zielA = zr.zielA; e.zielS = zr.zielS; if (!e.werfen) { e.zielG = zr.zielG; e.zielK = zr.zielK; e.zielSeite = zr.zielSeite; } } // Kugel läuft aufs Fadenkreuz zu (Laufrichtung bleibt am Blick)
   if (e.schuss && andere.sichtTick > 0 && !params.has('ohneausgleich')) e.sicht = Math.round(andere.sichtTick * 100) / 100; // 20.12.: Verzögerungsausgleich
   if (e.schuss && zombies.sichtTick > 0 && !params.has('ohneausgleich')) e.zsicht = Math.round(zombies.sichtTick * 100) / 100;
   vorPause = Math.max(0, vorPause - 1 / TAKT);
-  if (schussVorhersage && e.schuss && !e.werfen && zr && inv && inv.hand === 1 && inv.fern && inv.fern !== 'werfer' && inv.laden <= 0
+  if (schussVorhersage && e.schuss && !e.werfen && zr && inv?.fern && inv.fern !== 'werfer' && inv.laden <= 0
     && (ich.fz ?? -1) < 0 && vorPause <= 0 && inv.magazin - schussVorher.length > 0) {
     const w = mitStufe(DINGE[inv.fern].waffe!, inv.fernStufe ?? 0);
     vorPause = w.pause;
@@ -1339,10 +1373,10 @@ function festerTakt(s: Steuerung) {
     // Server-Antwort (~100 ms). Die Antwort bringt Zahl, Blut und Rot für tödlich; ihr weißes Kreuz entfällt dann (trefferVor)
     if (kreuzAufGegner(zr, VORHER_QUER)) { trefferVor.push(zeitJetzt); trefferVorZahl++; trefferZeigen(false); klang.treffer(true, Math.min(20, L), 0); }
   }
-  wurfHalten = !!s.werfen && !imVersteck && !!(inv?.granaten || inv?.molotows);
+  wurfHalten = haelt && !imVersteck && !!(granaten_ || molotows_);
   // Wahl gültig halten: nur, was man hat; beim Halten Q = umschalten (wenn beides da)
-  if (!inv?.granaten && inv?.molotows) wurfWahl = 1; else if (!inv?.molotows) wurfWahl = 0;
-  if (wurfHalten && s.wechseln && !wahlTaste && inv?.granaten && inv?.molotows) { wurfWahl = 1 - wurfWahl; invZeigen(inv); }
+  if (wurfHand) wurfWahl = hart === 'molotow' ? 1 : 0; else if (!granaten_ && molotows_) wurfWahl = 1; else if (!molotows_) wurfWahl = 0;
+  if (wurfHalten && !wurfHand && inv && s.wechseln && !wahlTaste && granaten_ && molotows_) { wurfWahl = 1 - wurfWahl; invZeigen(inv); }
   wahlTaste = s.wechseln;
   if (wurfHalten) granaten.vorschau(true, ich.x, ich.y, ich.z, blick.gier, zielStrahl()?.zielS, ich.vx ?? 0, ich.vy ?? 0, wurfWahl === 1); else granaten.vorschau(false);
   offen.push(e);
@@ -1356,16 +1390,20 @@ function festerTakt(s: Steuerung) {
 let stoehnZeit = 2;
 function hudZeichnen(dt: number) {
   // tot, gerettet oder Rundenende: kein Aufheben-Hinweis (schien durch den halbdurchsichtigen Endbildschirm)
-  const imAuto = (ich.fz ?? -1) >= 0;
-  const d = meinLeben > 0 && !binRaus && !imAuto ? dinge.naechstes(ich.x, ich.y, ich.z) : null;
-  const kisteD = meinLeben > 0 && !binRaus && !imAuto ? kisten.naechsteZu(ich.x, ich.y, ich.z) : -1;
+  const imAuto = (ich.fz ?? -1) >= 0, kann = meinLeben > 0 && !binRaus && !imAuto && !ich.kriecht;
+  amBoden.zeichnen(kamera, kann && !(ich.luft ?? 0), !!ich.kriecht && meinLeben > 0 && !binRaus, meinLeben);
+  const d = kann ? dinge.naechstes(ich.x, ich.y, ich.z) : null;
+  const kisteD = kann ? kisten.naechsteZu(ich.x, ich.y, ich.z) : -1;
   zielKiste = false;
-  const vh = meinLeben <= 0 || binRaus || imAuto || (ich.luft ?? 0) > 0 ? null : versteck?.hinweis(ich.x, ich.y, inv, eingabe.geraet === 'pad' ? 'Steuerkreuz links' : eingabe.geraet === 'touch' ? 'Versteck' : 'X', eingabe.geraet === 'pad' ? 'Steuerkreuz hoch' : eingabe.geraet === 'touch' ? 'Lager' : 'G');
-  const an = !imAuto && meinLeben > 0 && !binRaus ? autos.naechstes(ich.x, ich.y, ich.z) : null;
+  const vh = !kann || (ich.luft ?? 0) > 0 ? null : versteck?.hinweis(ich.x, ich.y, inv, eingabe.geraet === 'pad' ? 'Steuerkreuz links' : eingabe.geraet === 'touch' ? 'Versteck' : 'X', eingabe.geraet === 'pad' ? 'Steuerkreuz hoch' : eingabe.geraet === 'touch' ? 'Lager' : 'G');
+  const an = kann ? autos.naechstes(ich.x, ich.y, ich.z) : null;
   const tasteE = eingabe.geraet === 'pad' ? 'X' : eingabe.geraet === 'touch' ? 'Nutzen' : 'E';
   if (imAuto) {
     const touch = eingabe.geraet === 'touch';
     anz.hinweis.innerHTML = `<kbd>${tasteE}</kbd>aussteigen` + (ich.platz === 0 ? (touch ? ` · Stick: Gas und Lenken · ${feuerKnopf?.textContent ?? 'Feuer'}: hupen` : eingabe.geraet === 'pad' ? ' · Stick: Gas und Lenken · RT hupt' : ' · W/S Gas/Bremse · A/D lenken · Shift schneller · Maus links hupt') : ' · als Mitfahrer zielen und schießen');
+    anz.hinweis.style.display = 'block';
+  } else if (amBoden.ziel) {
+    anz.hinweis.innerHTML = `<kbd>${tasteE}</kbd>${amBoden.ziel.name} hochholen (halten)<i class="halten"><b style="width:${amBoden.ziel.hilfe}%"></b></i>`;
     anz.hinweis.style.display = 'block';
   } else if (an && an.platz >= 0 && (!d || an.d < 2.8)) {
     anz.hinweis.innerHTML = `<kbd>${tasteE}</kbd>${an.platz === 0 ? 'Auto fahren' : 'einsteigen (Mitfahrer)'}`;
@@ -1383,11 +1421,13 @@ function hudZeichnen(dt: number) {
     if ((info.typ === 'fern' || info.typ === 'nah') && inv) {
       const st = d.stufe;
       if (st > 0) name = `<b style="color:${stufeCss(st)}">${STUFEN[st].name} ${info.name}</b>`;
-      // 20.12.: zweiter Fernwaffen-Platz frei → kommt dazu (▲), sonst ersetzt sie die aktive
-      const frei = info.typ === 'fern' && !!inv.fern && !inv.zweit;
-      const jetzt = frei ? null : info.typ === 'fern' ? inv.fern : inv.nah, jetztSt = info.typ === 'fern' ? inv.fernStufe ?? 0 : inv.nahStufe ?? 0;
-      const neu = waffenWert(d.art, st), alt = jetzt ? waffenWert(jetzt, jetztSt) : 0;
-      if (!jetzt || neu > alt * 1.02) pfeil = ' <b style="color:#5ee05e">▲</b>'; else if (neu < alt * 0.98) pfeil = ' <b style="color:#ff6a5a">▼</b>';
+      const eigene = info.typ === 'fern' ? besteFern(inv)?.p ?? null : inv.nah === 'faust' ? null : { art: inv.nah, stufe: inv.nahStufe };
+      const neu = waffenWert(d.art, st), alt = eigene ? waffenWert(eigene.art, eigene.stufe) : 0;
+      if (!eigene || neu > alt * 1.02) pfeil = ' <b style="color:#5ee05e">▲</b>'; else if (neu < alt * 0.98) pfeil = ' <b style="color:#ff6a5a">▼</b>';
+    }
+    // alle Plätze belegt: sagen, was dafür fällt
+    if (inv && (info.typ === 'fern' || STAPEL_MAX[d.art]) && inv.plaetze.every((p) => p) && !stapelFrei(inv, d.art)) {
+      const h = inHand(inv); pfeil += h ? ` <small>gegen ${DINGE[h.art].name}</small>` : ' <small>· Plätze voll, erst einen in die Hand nehmen</small>';
     }
     anz.hinweis.innerHTML = `<kbd>${taste}</kbd>${name}${d.n > 1 && info.typ !== 'fern' ? ` (${d.n})` : ''} ${info.typ === 'wert' ? `· ${info.wert} Punkte` : 'aufheben'}${pfeil}`;
     anz.hinweis.style.display = 'block';
@@ -1397,6 +1437,7 @@ function hudZeichnen(dt: number) {
   }
   if (versteck && (meinLeben <= 0 || binRaus)) versteck.drin = false;
   versteck?.panelZeigen();
+  versteck?.zeichnen(kamera, sichtOrt.x, sichtOrt.y, meinLeben > 0 && !binRaus && Math.hypot(ich.x - sichtOrt.x, ich.y - sichtOrt.y) < 60);
   if (rucksack.offen) rucksack.zeichnen();
   document.body.classList.toggle('im-versteck', !!versteck?.drin);
   document.body.classList.toggle('versteck-moeglich', !!vh && !vh.startsWith('Fremdes'));
@@ -1589,14 +1630,14 @@ function bild(dt: number) {
   zeitJetzt += dt;
   if (salveC > 0 && zeitJetzt - salveZeit > 0.32) salveC = 0;
   for (let n = brandFeuer.length - 1; n >= 0; n--) if (zeitJetzt >= brandFeuer[n].ende) { for (const i of brandFeuer[n].ids) stimmung.feuerWeg(i); brandFeuer.splice(n, 1); }
-  const zrBild = inv?.hand === 1 && inv.fern && (ich.fz ?? -1) < 0 && !(ich.luft ?? 0) && meinLeben > 0 && !binRaus ? zielRechnung() : null;
+  const zrBild = inv?.fern && (ich.fz ?? -1) < 0 && !(ich.luft ?? 0) && meinLeben > 0 && !binRaus ? zielRechnung() : null;
   sperreZeigen(zrBild);
   { const rot = kreuzAufGegner(zrBild); if (rot !== zielRot) { zielRot = rot; document.body.classList.toggle('zielt-auf', rot); } }
   { const s = salveC > 0 ? 1 + Math.min(12, salveC) * 0.09 : 1, alt = fadenkreuz.style.transform; // Fadenkreuz = Streuung der Salve
     const neu = s > 1 ? `scale(${s.toFixed(2)})` : ''; if (alt !== neu) fadenkreuz.style.transform = neu; }
   // 20.12.: Hüft-Streuung sichtbar – vier Striche (Schrot: Kreis) im Abstand der echten Streuung, gleiche Formel wie der Server
   // (Grundstreuung × Stufe × Salve × Zielen 0,45 × Laufen 1,7 × Luft 2,5). Beim Zielen übernehmen die Visiere, beim Fernrohr nichts.
-  { const fa = inv && inv.hand === 1 && inv.fern ? inv.fern : null;
+  { const fa = inv?.fern ?? null;
     let r = 0;
     if (fa && !zieltGerade && !binRaus && !fernrohrAnteil) {
       const w = mitStufe(DINGE[fa].waffe!, inv!.fernStufe ?? 0), salve = salveC > 0 ? 1 + Math.min(12, salveC) * 0.09 : 1;
@@ -1614,6 +1655,7 @@ function bild(dt: number) {
   const s = eingabe.abholen(dt);
   // 21.12.: tot oder raus: nur noch umsehen (vorher feuerte die Vorhersage nach dem Ausziehen weiter)
   if (rundebild && (binRaus || meinLeben <= 0)) Object.assign(s, { vor: 0, seit: 0, rennen: false, springen: false, zielen: false, schiessen: false, nutzen: false, versteck: false, wechseln: false, nachladen: false, heilen: false, lager: false, werfen: false, platz: 0 });
+  if (ich.kriecht) Object.assign(s, { rennen: false, springen: false, zielen: false, schiessen: false, nutzen: false, versteck: false, wechseln: false, nachladen: false, heilen: false, lager: false, werfen: false, platz: 0 }); // umgehauen: nur kriechen und umsehen
   const feinDreh = (s.zielen ? 0.55 : 1) * (1 - 0.72 * fernrohrAnteil); // im Fernrohr feiner drehen (sonst springt das Bild)
   blick.gier += s.dreh * feinDreh;
   blick.neig = THREE.MathUtils.clamp(blick.neig + s.neig * feinDreh, -0.9, 1.1);
@@ -1634,7 +1676,7 @@ function bild(dt: number) {
   // in der Luft immer in Blickrichtung (beim Landeanflug zur Straße zeigte die Geschwindigkeit seitlich/rückwärts → Figur drehte sich zur Kamera um, Robin 12.12.)
   figurBlick = zieltGerade || figur.imAnschlag || (ich.luft ?? 0) > 0 ? blick.gier : tempo < 0.4 ? figurBlick : Math.atan2(ich.vx, ich.vy);
   figur.luft = ich.luft ?? 0;
-  figur.liegt = meinLeben <= 0;
+  figur.liegt = meinLeben <= 0; figur.kriecht = !!ich.kriecht;
   // im Auto: Fahrer zeichnet den Wagen aus der Vorhersage, Mitfahrer sitzen im geglätteten Wagen
   const imAuto = (ich.fz ?? -1) >= 0, amSteuer = imAuto && ich.platz === 0;
   let kurs = 0;
@@ -1696,7 +1738,7 @@ function bild(dt: number) {
   explosionen.schein(granaten.raketenlicht());
   figur.zielen(zieltGerade);
   // Reflexvisier (13.12.): beim Zielen mit einer Schusswaffe roter Punkt im Ring (Schrot weiter Ring = Streuung, Gewehr mit Strichen)
-  { const fa = inv && inv.hand === 1 && inv.fern ? inv.fern : null, v = zieltGerade && fa ? (fa === 'schrot' ? 'visier schrot' : fa === 'gewehr' ? 'visier gewehr' : 'visier') : '';
+  { const fa = inv?.fern ?? null, v = zieltGerade && fa ? (fa === 'schrot' ? 'visier schrot' : fa === 'gewehr' ? 'visier gewehr' : 'visier') : '';
     if (fadenkreuz.className !== v) fadenkreuz.className = v;
     // Zielfernrohr: erst wenn die Schulterkamera fast angelegt ist, schnell aufblenden; beim Loslassen sofort weg
     const rohr = fa === 'gewehr' && zieltGerade && zielAnteil > 0.8 && !binRaus;
@@ -1716,11 +1758,12 @@ function bild(dt: number) {
     if (f) { kx = f.wurzel.position.x; ky = -f.wurzel.position.z; kz = f.wurzel.position.y; }
   }
   figur.wurzel.visible = !binRaus && fernrohrAnteil < 0.6 && ich.luft !== 4; // im Zielfernrohr verdeckt die eigene Figur sonst das Bild
-  kameraSetzen(dt, zieltGerade && !weg, kx, ky, kz);
+  kriechAnteil += ((ich.kriecht && !weg ? 1 : 0) - kriechAnteil) * Math.min(1, dt * 5);
+  kameraSetzen(dt, zieltGerade && !weg, kx, ky, kz - 0.55 * kriechAnteil);
   kameraFreiAnwenden();
   if (rundebild) {
-    const team: { x: number; y: number }[] = [];
-    for (const [id, p] of lebende) if (id !== sitzung.ichId && sitzung.steckbriefe.get(id)?.team === sitzung.team) team.push({ x: p[0], y: p[1] });
+    const team: { x: number; y: number; unten?: boolean }[] = [];
+    for (const [id, p] of lebende) if (id !== sitzung.ichId && sitzung.steckbriefe.get(id)?.team === sitzung.team) team.push({ x: p[0], y: p[1], unten: amBoden.liegt(id) });
     rundebild.zeichnen(dt, kx, ky, kz, blick.gier, blick.neig, team, haeuser.bei(kx, ky) >= 0);
   }
   sichtOrt.x = kx; sichtOrt.y = ky; sichtOrt.z = kz;

@@ -11,8 +11,8 @@ const TEMPO = { schlurfen: 0.7, suchen: 1.9, jagen: 3.7 };
 // Angriffsweite und Halteabstand passend zur breiten Spielfigur (Kampfschau 11.12.: bei 0,85 m steckten Zombies im Kopf)
 const KOERPER = 0.95;
 // BISS_LUECKE: Umzingelt von 12 war man nach 2,8 s tot (Probe werkzeug/proben/umzingelt.ts) – jetzt beißen sie abwechselnd
-const BISS_LUECKE = 0.55;
-const SICHT = 22, ANGRIFF_WEITE = 1.3, SCHADEN = 10, ANGRIFF_PAUSE = 1.25; // 14 war zu hart: drei Zombies töteten in ~4 s
+const BISS_LUECKE = 0.7;
+const SICHT = 22, ANGRIFF_WEITE = 1.3, SCHADEN = 15, ANGRIFF_PAUSE = 1.25; // 22.12. (Robin: „nur explodierende machen richtig Schaden“): 10 → 15, dafür BISS_LUECKE 0,55 → 0,7, damit ein Pulk nicht in 4 s tötet
 /** Ausholen vor dem ersten Schlag: passt zum Schlag-Clip (Arme hoch ab 1,2 s, Treffer bei 2,05 s, im Client 1,28-fach) */
 export const AUSHOLEN = 0.6;
 /** Mindestabstand lebender Zombies untereinander (zwei Schlurfer; größere halten mehr) */
@@ -35,20 +35,20 @@ export const ZOMBIE_ARTEN: readonly ZombieArt[] = [
   { name: 'schlurfer', anteil: 0.6, leben: 60, tempo: 1, schaden: SCHADEN, weite: ANGRIFF_WEITE, pause: ANGRIFF_PAUSE, ausholen: AUSHOLEN, groesse: 1, radius: RADIUS, stossFest: 0, stoss: 0 },
   // Läufer: rennt los, sobald er etwas sieht, hält aber wenig aus
   // 20.12.: Sprint auf den letzten 15 m (4,9 → 7,1 m/s) – bewaffnete Bots erschossen jeden Läufer, bevor er ankam (rundenausgang)
-  { name: 'laeufer', anteil: 0.12, leben: 40, tempo: 1.32, schaden: 8, weite: 1.3, pause: 1.0, ausholen: 0.5, groesse: 0.96, radius: 0.34, stossFest: 0, stoss: 0, sprint: 1.45 },
+  { name: 'laeufer', anteil: 0.12, leben: 40, tempo: 1.32, schaden: 12, weite: 1.3, pause: 1.0, ausholen: 0.5, groesse: 0.96, radius: 0.34, stossFest: 0, stoss: 0, sprint: 1.45 },
   // Axtmann: langsamer, holt weit aus, trifft hart und von weiter weg
-  { name: 'axt', anteil: 0.13, leben: 95, tempo: 0.9, schaden: 22, weite: 1.65, pause: 1.7, ausholen: 0.85, groesse: 1.04, radius: 0.38, stossFest: 0.3, stoss: 0.4 },
+  { name: 'axt', anteil: 0.13, leben: 95, tempo: 0.9, schaden: 30, weite: 1.65, pause: 1.7, ausholen: 0.85, groesse: 1.04, radius: 0.38, stossFest: 0.3, stoss: 0.4 },
   // Koloss: selten, ~2,5 m, steckt sehr viel ein, kaum Rückstoß, sein Schlag wirft die Figur zurück
   // 20.12.: Stahlplatten auch im Spiel – Körpertreffer 60 % (Funken/Blechklang wie beim Polizisten), Kopf voll; dafür Leben 450 → 420.
   // Pistole Körper 23 statt 15 Treffer, Kopf 7; Bots zielen auf Gepanzerte zu 75 % auf den Kopf (8 statt 12 Treffer)
-  { name: 'koloss', anteil: 0.045, leben: 420, tempo: 0.78, schaden: 30, weite: 1.85, pause: 2.0, ausholen: 1.0, groesse: 1.4, radius: 0.55, stossFest: 0.85, stoss: 1.6, panzer: 0.6 },
+  { name: 'koloss', anteil: 0.045, leben: 420, tempo: 0.78, schaden: 40, weite: 1.85, pause: 2.0, ausholen: 1.0, groesse: 1.4, radius: 0.55, stossFest: 0.85, stoss: 1.6, panzer: 0.6 },
   // Schreier (13.12.): schwach, schreit einmal, wenn er jemanden entdeckt – Zombies im Umkreis von SCHREI_WEITE kommen nachsehen
   { name: 'schreier', anteil: 0.04, leben: 45, tempo: 0.95, schaden: 8, weite: ANGRIFF_WEITE, pause: ANGRIFF_PAUSE, ausholen: AUSHOLEN, groesse: 0.98, radius: RADIUS, stossFest: 0, stoss: 0 },
   // Bläher (13.12.): aufgedunsen und langsam, platzt beim Tod – Schaden im Umkreis PLATZ_R für Zombies und Spieler (auch Kette)
   { name: 'blaeher', anteil: 0.03, leben: 110, tempo: 0.8, schaden: 12, weite: ANGRIFF_WEITE, pause: 1.5, ausholen: 0.7, groesse: 1.06, radius: 0.5, stossFest: 0.45, stoss: 0 },
   // Polizist (19.12. Abend, Robin: stärkere Zombies, mit allen Waffen eingerechnet): Schutzweste – Körpertreffer nur 30 %, der Kopf
   // zählt voll (×2). Belohnt Zielen und Jagdgewehr/Revolver, Granate und Molotow wirken voll. Lässt Munition fallen, manchmal eine Dienstwaffe.
-  { name: 'polizist', anteil: 0.06, leben: 110, tempo: 0.95, schaden: 14, weite: ANGRIFF_WEITE, pause: ANGRIFF_PAUSE, ausholen: AUSHOLEN, groesse: 1.03, radius: 0.4, stossFest: 0.4, stoss: 0.2, panzer: 0.3 },
+  { name: 'polizist', anteil: 0.06, leben: 110, tempo: 0.95, schaden: 20, weite: ANGRIFF_WEITE, pause: ANGRIFF_PAUSE, ausholen: AUSHOLEN, groesse: 1.03, radius: 0.4, stossFest: 0.4, stoss: 0.2, panzer: 0.3 },
   // Riese (19.12. Abend, Robin: BR-Gefühl, stärkere Zombies): Boss, genau einer je Runde am Bahnhofsplatz, erscheint nie zufällig.
   // ~3,3 m, Ansturm wie der Koloss, dazu Stampfen (Schockwelle im Umkreis STAMPF_R, angekündigt), unter halbem Leben wütend
   // (schneller, stampft öfter). Bleibt an der Leine um seinen Platz. Lässt legendäre Beute fallen.
@@ -526,10 +526,12 @@ export class Horde {
       for (const t of this.welt.tuerenIm(b.x - 20, b.y - 20, b.x + 20, b.y + 20)) {
         const s = (b.x - t.x) * t.nx + (b.y - t.y) * t.ny >= 0 ? 0.7 : -0.7; // Seite des Opfers
         const hx = t.x + t.nx * s, hy = t.y + t.ny * s, vx = t.x - t.nx * s * 1.5, vy = t.y - t.ny * s * 1.5;
-        if (this.welt.strahl(hx, hy, b.x, b.y, h) < 1) continue;
+        // 22.12.: Versteck mit mehreren Eingängen – jeder Zombie hat seinen Lieblingseingang (fest aus der Nummer), aufgebrochene ziehen
+        const wehr = this.welt.verteidigt(t.haus);
+        if (!wehr && this.welt.strahl(hx, hy, b.x, b.y, h) < 1) continue;
         // Türen, deren Vorplatz man vom nächsten Straßenknoten aus sieht, deutlich bevorzugen (sonst liegt die Tür oft in einem Hof)
         const nk = W.naechster(vx, vy), sichtbar = nk >= 0 && this.welt.strahl(W.x[nk], W.y[nk], vx, vy, h) >= 1;
-        const d = Math.hypot(b.x - hx, b.y - hy) + 0.3 * Math.hypot(vx - z.x, vy - z.y) + (sichtbar ? 0 : 25);
+        const d = Math.hypot(b.x - hx, b.y - hy) + 0.3 * Math.hypot(vx - z.x, vy - z.y) + (sichtbar || wehr ? 0 : 25) + (wehr ? 30 * (((z.id * 7 + t.nr * 13) % 17) / 17) - (t.zu ? 0 : 8) : 0);
         kandidaten.push({ d, v: [vx, vy] });
         if (d < td) { td = d; tuer = [vx, vy]; }
       }

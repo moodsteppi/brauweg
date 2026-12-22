@@ -233,6 +233,9 @@ export const klang = {
     ton(a, 1.8, 110, 40, 'sawtooth', 0.3); ton(a, 1.7, 116, 43, 'sawtooth', 0.24);
     setTimeout(() => { const b = ausgang(nachAbstand(abstand, 80), pan); if (b) { ton(b, 1.2, 60, 25, 'sine', 1); knall(b, 0.6, 600, 1.2); } }, 900);
   },
+  /** 22.12.: jemand aus dem Team (oder ich) ist umgehauen */
+  umgehauen() { const a = ausgang(0.5); if (a) { ton(a, 0.22, 420, 150, 'triangle', 0.7); ton(a, 0.4, 210, 70, 'sine', 0.6); } },
+  hochgeholt() { const a = ausgang(0.45); if (a) { ton(a, 0.12, 520, 660, 'triangle', 0.5); ton(a, 0.3, 780, 1040, 'triangle', 0.5); } },
   aufheben() { const a = ausgang(0.35); if (a) { ton(a, 0.08, 900, 1300, 'triangle', 0.5); } },
   /** 19.12. Abend: Glitzern einer geschlossenen Waffenkiste in der Nähe (wie das Summen der Truhen im Battle Royale) – drei leise,
    *  helle Glöckchen aus einer Pentatonik, bis 14 m hörbar; bewachte Kisten etwas tiefer und voller */
