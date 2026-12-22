@@ -1,6 +1,7 @@
 // Übernommen aus der Werkstatt (entwuerfe/pc-spiel/spiel/src/client/moebelbild.ts) per werkzeug/nach_broweg.py – dort ändern, nicht hier.
 // Möbel zeichnen: jedes Stück aus mehreren Quadern mit Farbe je Ecke, ein Netz je Haus.
 // Gebaut nur für Häuser in der Nähe, weiter weg wieder abgebaut.
+import { ausstattung } from './innendeko.ts';
 import * as THREE from 'three';
 import { KAT, type Haeuser, type Kasten } from '../../../raid-kern/src/haeuser.ts';
 
@@ -27,8 +28,10 @@ function tapetenWahl(s: number, kat: number) {
   return w < 0.2 ? 0 : w < 0.4 ? 1 : w < 0.55 ? 2 : w < 0.7 ? 3 : w < 0.85 ? 4 : 5;
 }
 
-class Bauer {
+export class Bauer {
   pos: number[] = []; nor: number[] = []; col: number[] = []; idx: number[] = [];
+  /** je Ecke Lage auf der Fläche in m (längs der Faser, quer) und halbe Flächenmaße – für Maserung und Kanten im Shader; 0 = keine */
+  fl: number[] = [];
   /** Quader in Daten-Koordinaten: Mitte (x,y), Richtung (ux,uy), Breite w, Tiefe t, z0..z1 */
   quader(x: number, y: number, ux: number, uy: number, w: number, t: number, z0: number, z1: number, c: Farbe, hell = 1) {
     const px = -uy, py = ux, hw = w / 2, ht = t / 2;
@@ -37,6 +40,8 @@ class Bauer {
     // herum gewickelt: man sah bei allen Möbelquadern die Innenseiten der hinteren Flächen (am Türsturz als helle Streifen sichtbar)
     const seite = (p: number[][], n: number[], k = 1, dreh = true) => {
       const b = this.pos.length / 3;
+      const l1 = Math.hypot(p[1][0] - p[0][0], p[1][1] - p[0][1], p[1][2] - p[0][2]) / 2, l2 = Math.hypot(p[3][0] - p[0][0], p[3][1] - p[0][1], p[3][2] - p[0][2]) / 2;
+      for (const [q, r] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) if (l1 >= l2) this.fl.push(q * l1, r * l2, l1, l2); else this.fl.push(r * l2, q * l1, l2, l1);
       for (const q of p) { this.pos.push(q[0], q[2], -q[1]); this.nor.push(n[0], n[2], -n[1]); this.col.push(c[0] * hell * k, c[1] * hell * k, c[2] * hell * k); }
       if (dreh) this.idx.push(b, b + 2, b + 1, b, b + 3, b + 2); else this.idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
     };
@@ -49,6 +54,7 @@ class Bauer {
   /** Halbes Ellipsoid (Brotlaib, Brötchen): Mitte (x,y), Richtung (ux,uy), Länge w, Breite t, Boden z0, Höhe h; 6×4 Segmente */
   wulst(x: number, y: number, ux: number, uy: number, w: number, t: number, z0: number, h: number, c: Farbe, hell = 1, kerben = false, mehl = 0) {
     const px = -uy, py = ux, hw = w / 2, ht = t / 2, NL = 6, NQ = 4, b = this.pos.length / 3;
+    for (let i = 0; i < (NL + 1) * (NQ + 1) * 4; i++) this.fl.push(0);
     for (let i = 0; i <= NL; i++) {
       const phi = -Math.PI / 2 + (Math.PI * i) / NL, sp = Math.sin(phi), cp = Math.cos(phi);
       for (let j = 0; j <= NQ; j++) {
@@ -74,6 +80,7 @@ class Bauer {
   /** Glassplitter: unregelmäßiges flaches Dreieck, Normale leicht verkippt (glitzert je nach Blickwinkel), Glasfarbe (Shader erkennt sie) */
   splitter(x: number, y: number, z: number, gr: number, w: number, kipp: [number, number]) {
     const b = this.pos.length / 3;
+    for (let i = 0; i < 12; i++) this.fl.push(0);
     for (let i = 0; i < 3; i++) {
       const a = w + (i * 2 * Math.PI) / 3 + (i === 1 ? 0.5 : -0.2) * (kipp[0] + 0.5), r = gr * (i === 0 ? 1.0 : 0.35 + 0.3 * Math.abs(kipp[1]));
       this.pos.push(x + Math.cos(a) * r, z, -(y + Math.sin(a) * r));
@@ -88,6 +95,8 @@ class Bauer {
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
+    while (this.fl.length < (this.pos.length / 3) * 4) this.fl.push(0);
+    g.setAttribute('flaeche', new THREE.Float32BufferAttribute(this.fl, 4));
     g.setIndex(this.idx);
     g.computeBoundingSphere();
     return g;
@@ -226,7 +235,7 @@ function stueck(b: Bauer, k: Kasten, z: number, zufall: () => number, kat: numbe
           while (a < w / 2 - 0.12) {
             const bw = so.b[0] + zufall() * (so.b[1] - so.b[0]), bh = so.h[0] + zufall() * (so.h[1] - so.h[0]);
             // leerer Abschnitt; im Lager (Gondel im sonstigen Laden, 13.12.) nur jede dritte Lücke – Lager wirkt sonst leergeräumt
-            if (zufall() < LUECKE && !((gondel || k.lager) && kat === KAT.LADEN && Math.floor(a * 7 + i) % 3 !== 0)) { a += bw * (2 + zufall() * 4); continue; }
+            if (zufall() < LUECKE && !((k.lager || gondel && kat !== KAT.SUPERMARKT && kat !== KAT.BIBLIOTHEK) && Math.floor(a * 7 + i) % 3 !== 0)) { a += bw * (2 + zufall() * 4); continue; }
             const f = so.farben[Math.floor(zufall() * so.farben.length)];
             if (weg) { if (kat !== KAT.BAECKER && so.stapel) zufall(); a += bw + (kat === KAT.BAECKER ? 0.02 : 0.005); continue; }
             if (kat === KAT.BAECKER) { laib(W, a + bw / 2, seite * t * 0.25, bw - 0.02, Math.min(t * so.tief, 0.14), zb + 0.03, Math.max(bh, 0.09), f); a += bw + 0.02; continue; } // Brotregal: Laibe
@@ -245,7 +254,7 @@ function stueck(b: Bauer, k: Kasten, z: number, zufall: () => number, kat: numbe
               Q(a + bw / 2, c0 + seite * 0.017, bw - 0.06, 0.004, z0 + 0.065, z0 + 0.035 + sh, f === SORTIMENT.elektronik.farben[4] ? hex(0x2a4a7a) : hex(0x1c2733), 1.4);
               a += bw + 0.005; continue;
             }
-            if ((gondel || k.lager) && kat === KAT.LADEN) { // Lager großer Läden (13.12.): Gondeln und Wandregale im Lagerraum – braune Kartons mit Klebeband und Etikett
+            if (k.lager || gondel && kat !== KAT.SUPERMARKT && kat !== KAT.BIBLIOTHEK) { // Lager großer Läden (13.12.): Gondeln und Wandregale im Lagerraum – braune Kartons mit Klebeband und Etikett
               const KARTON = [0x9a7448, 0xa8825a, 0x8a6a42, 0xb89468].map(hex), fi = Math.max(0, so.farben.indexOf(f)), kh = Math.max(0.22, bh), c0 = seite * t * 0.22;
               Q(a + bw / 2, c0, bw - 0.015, t * 0.42, zb + 0.03, zb + 0.03 + kh, KARTON[fi % KARTON.length], 1.0);
               Q(a + bw / 2, c0, 0.05, t * 0.43, zb + 0.03 + kh - 0.003, zb + 0.03 + kh + 0.002, hex(0xc8b490), 1.05);
@@ -827,9 +836,29 @@ export class Moebelbild {
     this.mat.emissive = new THREE.Color(0x000000);
     this.mat.onBeforeCompile = (sh) => {
       sh.uniforms.uNacht = nacht;
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNacht;')
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 flaeche; varying vec4 vFl;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFl = flaeche;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+uniform float uNacht; varying vec4 vFl;
+float mh(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+float mr(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+  return mix(mix(mh(i), mh(i+vec2(1,0)), f.x), mix(mh(i+vec2(0,1)), mh(i+vec2(1,1)), f.x), f.y); }`)
+        // 22.12.: Holz bekommt Maserung längs der Fläche, jede Kante eine schmale abgestoßene Linie, alles leichte Gebrauchsspuren
+        .replace('#include <color_fragment>', `#include <color_fragment>
+if (vFl.z > 0.0 && vColor.r < 1.5) {
+  vec2 q = vFl.xy; float saat = floor((vFl.z + vFl.w) * 61.0), px = length(fwidth(q));
+  float holz = smoothstep(1.35, 1.75, vColor.r / max(vColor.b, 0.01)) * step(vColor.b, vColor.g) * step(vColor.g, vColor.r) * smoothstep(1.75, 1.5, vColor.r / max(vColor.g, 0.01));
+  float faser = mr(vec2(q.x * 2.2 + saat, q.y * 34.0 + 2.5 * mr(vec2(q.x * 1.3, saat)))) * 0.65 + mr(vec2(q.x * 7.0, q.y * 120.0 + saat)) * 0.35;
+  diffuseColor.rgb *= mix(1.0, 0.72 + 0.5 * faser, holz * smoothstep(0.03, 0.008, px));
+  diffuseColor.rgb *= 0.9 + 0.16 * mr(q * 2.6 + saat);
+  float rand = min(vFl.z - abs(q.x), vFl.w - abs(q.y));
+  float dick = step(0.03, vFl.w) * smoothstep(0.02, 0.006, px);
+  diffuseColor.rgb *= 1.0 + dick * (0.28 * smoothstep(0.009, 0.004, rand) - 0.14 * smoothstep(0.03, 0.009, rand) * step(0.009, rand));
+}`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(${INNEN_STREU}) * (1.0 - 0.75 * uNacht);`)
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\nreflectedLight.indirectDiffuse *= vec3(${INNEN_HIMMEL}); reflectedLight.indirectSpecular *= 0.3;`)
+        // Lampen der Raumausstattung (Farbe über 1,5): leuchten tags schwach, nachts stark, ein Teil ist aus
+        .replace('#include <lights_fragment_begin>', 'if (vColor.r > 1.5) totalEmissiveRadiance += vec3(1.0, 0.78, 0.5) * (0.45 + 1.0 * uNacht);\n#include <lights_fragment_begin>')
         // Glassplitter: glatt, dunkler Grund, Glitzern wenn die (verkippte) Fläche zur Kamera zeigt
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif (vColor.r < 0.93 && vColor.g > 0.955 && vColor.b > 0.985) { roughnessFactor = 0.05; diffuseColor.rgb *= 0.72; }')
         .replace('#include <emissivemap_fragment>\ntotalEmissiveRadiance', '#include <emissivemap_fragment>\nif (vColor.r < 0.93 && vColor.g > 0.955 && vColor.b > 0.985) totalEmissiveRadiance += vec3(0.55, 0.6, 0.65) * pow(abs(dot(normalize(vNormal), normalize(vViewPosition))), 6.0);\ntotalEmissiveRadiance');
@@ -851,6 +880,7 @@ export class Moebelbild {
       for (let i = 0, j = ring.length / 2 - 1; i < ring.length / 2; j = i++) fl += ring[j * 2] * ring[i * 2 + 1] - ring[i * 2] * ring[j * 2 + 1];
       for (const k of e.kaesten) stueck(b, k, this.haeuser.boden[h], zufall, kat, tuer ? [tuer.x, tuer.y] : undefined, st === undefined ? undefined : tapetenWahl(st / 255, kat), fl > 0 ? 1 : -1, this.haeuser.sorte?.[h] ?? 0);
       tuerzargen(b, e.kaesten, this.haeuser.boden[h], st === undefined ? undefined : tapetenWahl(st / 255, kat), kat);
+      ausstattung(b, this.haeuser, h, e.kaesten, kat);
       pluenderspuren(b, this.haeuser, h, e.kaesten, kat, zufall);
       const m = new THREE.Mesh(b.geometrie(), this.mat);
       m.receiveShadow = true;
