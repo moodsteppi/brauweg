@@ -118,7 +118,9 @@ export function ausstattung(b: Bauer, hs: Haeuser, h: number, kaesten: Kasten[],
   for (let i = 0; i < n && mal < 60; i++) {
     const j = (i + 1) % n, ax = ring[i * 2], ay = ring[i * 2 + 1], l = Math.hypot(ring[j * 2] - ax, ring[j * 2 + 1] - ay);
     if (l < 1.2) continue;
-    const ux = (ring[j * 2] - ax) / l, uy = (ring[j * 2 + 1] - ay) / l, w: Wand = { x: ax, y: ay, ux, uy, nx: -uy * um, ny: ux * um };
+    const ux = (ring[j * 2] - ax) / l, uy = (ring[j * 2 + 1] - ay) / l, nx = -uy * um, ny = ux * um,
+      // 2 cm hinter der Wandebene: Die Außenwand hat keine Dicke, Rückseiten genau in ihrer Ebene flimmerten draußen als Bretter und Bilder durch den Putz
+      w: Wand = { x: ax + nx * 0.02, y: ay + ny * 0.02, ux, uy, nx, ny };
     // Brandwand = draußen steht an drei Punkten ein anderes Haus: dort zeichnet der Wand-Shader zwar das Fensterraster, wir bleiben im selben Raster
     const zahl = l > 2.2 ? Math.max(1, Math.floor((l - 1.4) / abstand)) : 0, off = (l - zahl * abstand) * 0.5;
     // Fassadenrichtung wie beim Backen: kann gegen die Ringrichtung laufen, das Raster ist aber symmetrisch zur Wandmitte

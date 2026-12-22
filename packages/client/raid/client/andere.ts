@@ -1,6 +1,7 @@
 // Übernommen aus der Werkstatt (entwuerfe/pc-spiel/spiel/src/client/andere.ts) per werkzeug/nach_broweg.py – dort ändern, nicht hier.
 // Andere Spieler und Bots: Figuren mit Namensschild, 100 ms hinterher geglättet zwischen zwei Ständen.
 import * as THREE from 'three';
+import type { RutschLage } from './rutschbild.ts';
 import { BIT, luftAus, type SpielerZeile, type Steckbrief } from '../../../raid-kern/src/protokoll.ts';
 import { TaktAchse } from './taktachse.ts';
 import { Figur } from './figur.ts';
@@ -74,6 +75,8 @@ export class Andere {
   }
   private letzteAnkunft?: number;
 
+  /** 22.12.: Staub und Klang für rutschende Spieler */
+  rutscht?: (id: number, l: RutschLage, dt: number) => void;
   /** ab hier zeigen andere Figuren die Fernfassung (haupt.ts: Handy 20 m, PC 45 m) */
   fernAb = 45;
   zeichnen(dt: number, um?: { x: number; y: number }) {
@@ -102,10 +105,11 @@ export class Andere {
       f.figur.ruecken((bits >> 17) & 255);
       f.figur.zielen((bits & 2) !== 0);
       f.figur.laedt = (bits & 8) !== 0; // BIT.LAEDT
-      f.figur.liegt = (bits & 16) !== 0; f.figur.kriecht = (bits & BIT.UNTEN) !== 0;
+      f.figur.liegt = (bits & 16) !== 0; f.figur.kriecht = (bits & BIT.UNTEN) !== 0; f.figur.rutscht = (zb[12] ?? 0) > 0; f.figur.rutschVz = l(7);
       f.figur.luft = luftAus(bits);
       f.figur.wurzel.visible = f.figur.luft !== 4; // sitzt noch im Flieger
       f.figur.fern(!!um && Math.hypot(zb[1] - um.x, zb[2] - um.y) > this.fernAb);
+      this.rutscht?.(zb[0], { x: l(1), y: l(2), z: l(3), vx, vy, rutsch: zb[12], amBoden: (bits & 1) === 1 }, dt);
       const sl = this.sitzLage?.(zb[0]);
       f.figur.sitzt = !!sl;
       if (sl) { f.figur.setzen(sl.x, sl.y, sl.z, sl.kurs, 0, dt, true); continue; }

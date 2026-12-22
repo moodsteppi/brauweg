@@ -1,8 +1,10 @@
 // Übernommen aus der Werkstatt (entwuerfe/pc-spiel/spiel/src/gemeinsam/bewegung.ts) per werkzeug/nach_broweg.py – dort ändern, nicht hier.
 // Laufen, Rennen, Springen: gleiche Rechnung auf Client (Vorhersage) und Server.
 import type { Grundrisse } from './kollision.js';
-import { fahren } from './fahrzeuge.js';
+import { fahren, type Schub } from './fahrzeuge.js';
+import type { Aufprall } from './rammen.js';
 import { ueberGebiet, vorbei } from './flug.js';
+import { RUTSCH, rutschLandung, rutschSprung, rutschStand, rutschTempo } from './rutschen.js';
 
 export const LAUF = 4.2, RENNEN = 6.8, SPRUNG = 5.2, KRIECHEN = 1.1, SCHWERE = 16, RADIUS = 0.38, BESCHL = 30;
 
@@ -14,8 +16,14 @@ export interface Koerper { x: number; y: number; z: number; vx: number; vy: numb
   weit?: boolean;
   /** 22.12.: umgehauen – kriecht nur noch */
   kriecht?: boolean;
+  /** 22.12.: Rutschen (rutschen.ts) – > 0 Sekunden seit dem Loslegen (auch im Sprung daraus), < 0 Pause bis zum nächsten Mal */
+  rutsch?: number;
   /** im Auto (fahrzeuge.ts): Fahrzeug-Id (fehlt/−1 = zu Fuß), Platz (0 Fahrer), Kurs des Wagens, Aufprall des letzten Takts */
-  fz?: number; platz?: number; kurs?: number; rumms?: number }
+  fz?: number; platz?: number; kurs?: number; rumms?: number;
+  /** Aufpralle seit dem letzten Leeren (rammen.ts), Motorkraft nach Schaden (1 = heil) */
+  stoesse?: Aufprall[]; motor?: number;
+  /** 22.12.: Karosserieform (Maße) und Boost des Wagens */
+  form?: number; schub?: Schub }
 
 // Absprung: Höhe, Fall (Endgeschwindigkeit, Steuern), Gleiter (Tempo vor/zurück, Sinken), automatisch offen unter GLEIT_AUTO
 export const DACH_LUFT = 1.5, ABSPRUNG_HOEHE = 200, FALL_MAX = 38, FALL_STEUER = 11, GLEIT_AUTO = 45, GLEIT_TEMPO = 13, GLEIT_SINK = 4.5;
@@ -25,6 +33,8 @@ const WEIT = { FALL: 27, STURZ: 46, STEUER: 24, BESCHL: 26, AB: 130, AUTO: 60, T
 export interface Absicht {
   /** gewünschte Richtung relativ zum Blick: vor (+1) / zurück, rechts (+1) / links */
   vor: number; seit: number; rennen: boolean; springen: boolean; blick: number;
+  /** 22.12.: Rutschen (Taste C) */
+  rutschen?: boolean;
 }
 
 export const neuerKoerper = (x: number, y: number, z: number): Koerper => ({ x, y, z, vx: 0, vy: 0, vz: 0, blick: 0, amBoden: true, luft: 0 });
@@ -95,31 +105,38 @@ function absteigen(k: Koerper, dt: number, welt: Grundrisse, hoehe: (x: number, 
 export function bewegen(k: Koerper, a: Absicht, dt: number, welt: Grundrisse, hoehe: (x: number, y: number) => number, team = -1, rutsch = 0) {
   if (k.fz !== undefined && k.fz >= 0) {
     // am Steuer: der Körper ist das Auto; Mitfahrer setzt der Raum auf ihren Platz
+    k.rutsch = 0;
     if (k.platz === 0) k.rumms = fahren(k, a, dt, welt, hoehe, team); else k.blick = a.blick;
     return;
   }
-  if (k.luft) { fliegen(k, a, dt, welt, hoehe, team); return; }
+  if (k.luft) { k.rutsch = 0; fliegen(k, a, dt, welt, hoehe, team); return; }
   k.blick = a.blick;
   // Blick 0 = Norden (+y), positiv im Uhrzeigersinn
   const sin = Math.sin(a.blick), cos = Math.cos(a.blick);
   let wx = a.vor * sin + a.seit * cos, wy = a.vor * cos - a.seit * sin;
   const l = Math.hypot(wx, wy);
   if (l > 1) { wx /= l; wy /= l; }
-  const ziel = k.kriecht ? KRIECHEN : a.rennen && a.vor > 0.3 ? RENNEN : LAUF;
-  const tvx = wx * ziel, tvy = wy * ziel;
-  const b = (k.amBoden ? BESCHL : BESCHL * 0.25) * dt;
-  const dvx = tvx - k.vx, dvy = tvy - k.vy, dl = Math.hypot(dvx, dvy);
-  if (dl <= b) { k.vx = tvx; k.vy = tvy; } else { k.vx += (dvx / dl) * b; k.vy += (dvy / dl) * b; }
+  const rutschig = rutschStand(k, a, dt), war = k.amBoden;
+  if (rutschig) rutschTempo(k, wx, wy, dt, hoehe);
+  else {
+    const ziel = k.kriecht ? KRIECHEN : a.rennen && a.vor > 0.3 ? RENNEN : LAUF;
+    const tvx = wx * ziel, tvy = wy * ziel;
+    const b = (k.amBoden ? BESCHL : BESCHL * 0.25) * dt;
+    const dvx = tvx - k.vx, dvy = tvy - k.vy, dl = Math.hypot(dvx, dvy);
+    if (dl <= b) { k.vx = tvx; k.vy = tvy; } else { k.vx += (dvx / dl) * b; k.vy += (dvy / dl) * b; }
+  }
   const vorher = { x: k.x, y: k.y };
-  welt.schieben(k, k.vx * dt, k.vy * dt, RADIUS, k.z, team);
-  welt.kistenSchieben(k, RADIUS, k.z, rutsch);
+  // im weiten Sprung zählt für Wände höchstens die Höhe eines normalen Sprungs – sonst flöge man durchs Dach niedriger Schuppen hinein
+  const fuss = rutschig && !k.amBoden ? Math.min(k.z, hoehe(k.x, k.y) + 0.8) : k.z;
+  welt.schieben(k, k.vx * dt, k.vy * dt, RADIUS, fuss, team);
+  welt.kistenSchieben(k, RADIUS, fuss, rutsch);
   // tatsächliche Geschwindigkeit nach dem Rutschen an Wänden
   if (dt > 0) { k.vx = (k.x - vorher.x) / dt; k.vy = (k.y - vorher.y) / dt; }
-  if (a.springen && k.amBoden && !k.kriecht) { k.vz = SPRUNG; k.amBoden = false; }
-  k.vz -= SCHWERE * dt;
+  if (a.springen && k.amBoden && !k.kriecht) { if (rutschig) rutschSprung(k); else { k.vz = SPRUNG; k.amBoden = false; } }
+  k.vz -= SCHWERE * (rutschig && !k.amBoden ? RUTSCH.SCHWERE : 1) * dt;
   k.z += k.vz * dt;
   const boden = hoehe(k.x, k.y);
-  if (k.z <= boden) { k.z = boden; k.vz = 0; k.amBoden = true; }
+  if (k.z <= boden) { k.z = boden; k.vz = 0; k.amBoden = true; if (rutschig && !war) rutschLandung(k, hoehe); }
   else if (k.z - boden > 0.05 && k.vz <= 0 && k.amBoden) {
     // Treppen/Bordsteine runter: am Boden kleben, wenn es nur wenig ist
     if (k.z - boden < 0.6) k.z = boden; else k.amBoden = false;

@@ -10,6 +10,8 @@ export interface Steuerung {
   versteck?: boolean;
   /** 19.12.: Granate werfen (F, Pad RB) */
   werfen?: boolean;
+  /** 22.12.: auf dem Bauch rutschen (C, Pad rechter Stick gedrückt) */
+  rutschen?: boolean;
   /** Hotbar-Platz 1–6 (0 = keiner) */
   platz?: number;
   /** Mausrad: Richtung zum nächsten belegten Platz */
@@ -100,7 +102,7 @@ export class Eingabe {
     let wechseln = t.has('KeyQ'), nachladen = t.has('KeyR'), heilen = t.has('KeyH');
     let platz = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'].findIndex((c) => t.has(c)) + 1;
     if (this.platzTipp) { platz = this.platzTipp; this.platzTipp = 0; }
-    let lager = t.has('KeyG'), werfen = t.has('KeyF'), versteck = t.has('KeyX');
+    let lager = t.has('KeyG'), werfen = t.has('KeyF'), versteck = t.has('KeyX'), rutschen = t.has('KeyC'); // nicht Strg: Strg+W schließt im Browser den Tab
     const rad = this.rad; this.rad = 0;
     const pad = [...(navigator.getGamepads?.() ?? [])].find((p) => p && p.connected && p.mapping === 'standard');
     if (pad) {
@@ -114,7 +116,7 @@ export class Eingabe {
         springen = pad.buttons[0]?.pressed ?? false;
         zielen = (pad.buttons[6]?.value ?? 0) > 0.3; schiessen = (pad.buttons[7]?.value ?? 0) > 0.3;
         nutzen = pad.buttons[2]?.pressed ?? false;
-        wechseln = pad.buttons[3]?.pressed ?? false; nachladen = pad.buttons[1]?.pressed ?? false; heilen = pad.buttons[13]?.pressed ?? false; lager = pad.buttons[12]?.pressed ?? false; versteck = pad.buttons[14]?.pressed ?? false; werfen = werfen || (pad.buttons[5]?.pressed ?? false);
+        wechseln = pad.buttons[3]?.pressed ?? false; nachladen = pad.buttons[1]?.pressed ?? false; heilen = pad.buttons[13]?.pressed ?? false; lager = pad.buttons[12]?.pressed ?? false; versteck = pad.buttons[14]?.pressed ?? false; werfen = werfen || (pad.buttons[5]?.pressed ?? false); rutschen = pad.buttons[11]?.pressed ?? false;
       }
     }
     if (this.touchLinks) {
@@ -124,13 +126,13 @@ export class Eingabe {
       rennen = l > 1.4;
     }
     if (this.geraet === 'touch') {
-      springen = this.touchKnoepfe.has('springen');
+      springen = this.touchKnoepfe.has('springen'); rutschen = this.touchKnoepfe.has('rutschen');
       werfen = werfen || this.touchKnoepfe.has('werfen');
       schiessen = this.touchKnoepfe.has('schiessen') || this.tippS; zielen = schiessen;
       nutzen = this.touchKnoepfe.has('nutzen');
       wechseln = this.touchKnoepfe.has('wechseln'); nachladen = this.touchKnoepfe.has('nachladen'); heilen = this.touchKnoepfe.has('heilen'); lager = this.touchKnoepfe.has('lager'); versteck = this.touchKnoepfe.has('versteck');
     }
-    const s: Steuerung = { vor, seit, rennen, springen, dreh: this.dreh, neig: this.neig, zielen, schiessen, nutzen, wechseln, nachladen, heilen, lager, versteck, werfen, platz, rad, geraet: this.geraet };
+    const s: Steuerung = { vor, seit, rennen, springen, dreh: this.dreh, neig: this.neig, zielen, schiessen, nutzen, wechseln, nachladen, heilen, lager, versteck, werfen, rutschen, platz, rad, geraet: this.geraet };
     this.dreh = 0; this.neig = 0; this.tippS = false;
     return s;
   }

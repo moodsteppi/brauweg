@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { laubTextur } from './baeume.ts';
 import { KISTEN_HELL } from './kisten.ts';
+import { blumenHalme, bueschelHalme, halmStoff } from './gebuesch/gras.ts';
 
 const GRAS = (k: number) => k === 4 || k === 10;
 const h2 = (x: number, y: number) => { let h = Math.imul(Math.floor(x) | 0, 374761393) ^ Math.imul(Math.floor(y) | 0, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -13,39 +14,6 @@ const glatt = (x: number, y: number, s: number) => { // weiches Wertrauschen 0..
   const fx = x / s, fy = y / s, i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v);
   return (h2(i, j) * (1 - a) + h2(i + 1, j) * a) * (1 - b) + (h2(i, j + 1) * (1 - a) + h2(i + 1, j + 1) * a) * b;
 };
-
-/** Halme auf transparentem Grund: unten dicht und dunkel, oben einzelne Spitzen */
-function halmTextur(): THREE.Texture {
-  const c = document.createElement('canvas'); c.width = 128; c.height = 128;
-  const g = c.getContext('2d')!;
-  let s = 7; const z = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-  for (let i = 0; i < 70; i++) {
-    const x = 8 + z() * 112, h = 50 + z() * 74, b = 2 + z() * 2.5, neig = (z() - 0.5) * 34, hell = 150 + z() * 105;
-    const grad = g.createLinearGradient(0, 128, 0, 128 - h);
-    grad.addColorStop(0, `rgb(${hell * 0.45},${hell * 0.5},${hell * 0.4})`); grad.addColorStop(1, `rgb(${hell},${hell},${hell * 0.85})`);
-    g.fillStyle = grad;
-    g.beginPath(); g.moveTo(x - b, 128); g.quadraticCurveTo(x + neig * 0.4, 128 - h * 0.6, x + neig, 128 - h); g.quadraticCurveTo(x + neig * 0.4 + b * 0.3, 128 - h * 0.6, x + b, 128); g.fill();
-  }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  return t;
-}
-
-/** Büschel: drei gekreuzte Karten, 0,7 m breit, 0,42 m hoch (Fuß bei y=0). Jede Karte in zwei Hälften, die zu entgegengesetzten
- *  Seiten um 38° kippen (13.12.: von oben sah man sonst nur dünne Striche – Büschel wirkten aus 4–7 m wie X-Sterne) */
-function bueschelForm(): THREE.BufferGeometry {
-  const teile: THREE.BufferGeometry[] = [];
-  for (let k = 0; k < 3; k++) for (const seite of [-1, 1]) {
-    const p = new THREE.PlaneGeometry(0.35, 0.42); p.translate(0.175 * seite, 0.21, 0);
-    // UV der Hälfte: linke Hälfte u 0…0,5, rechte 0,5…1
-    const uv = p.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * 0.5 + (seite > 0 ? 0.5 : 0));
-    p.rotateX(0.66 * seite); p.rotateY((k * Math.PI) / 3 + 0.4 * k);
-    teile.push(p);
-  }
-  const g = mergeGeometries(teile)!;
-  // Normalen nach oben (sonst je nach Blickrichtung schwarze Karten)
-  const n = g.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0);
-  return g;
-}
 
 /** Strauch: Laubkarten um eine flache Halbkugel, ~1,6 m breit, ~1,1 m hoch */
 function strauchForm(): THREE.BufferGeometry {
@@ -70,24 +38,6 @@ function strauchForm(): THREE.BufferGeometry {
     }
   }
   return mergeGeometries(teile)!;
-}
-
-/** Blüten auf transparentem Grund: Stängel-Grün unten, darüber 14 runde Blüten in einer Farbe je Karte-Viertel (Farbe pro Beet per Instanzfarbe) */
-function bluetenTextur(): THREE.Texture {
-  const c = document.createElement('canvas'); c.width = 128; c.height = 128;
-  const g = c.getContext('2d')!;
-  let s = 11; const z = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-  for (let i = 0; i < 40; i++) { // Laub/Stängel
-    const x = 6 + z() * 116, h = 40 + z() * 60; g.strokeStyle = `rgb(${50 + z() * 30},${90 + z() * 40},${40 + z() * 20})`; g.lineWidth = 2 + z() * 2;
-    g.beginPath(); g.moveTo(x, 128); g.quadraticCurveTo(x + (z() - 0.5) * 20, 128 - h * 0.5, x + (z() - 0.5) * 16, 128 - h); g.stroke();
-  }
-  for (let i = 0; i < 26; i++) { // Blüten weiß-hell, eingefärbt per Instanzfarbe
-    const x = 10 + z() * 108, y = 20 + z() * 55, r = 4 + z() * 5;
-    g.fillStyle = '#fff'; for (let b = 0; b < 5; b++) { const w = b * 1.2566; g.beginPath(); g.arc(x + Math.cos(w) * r * 0.6, y + Math.sin(w) * r * 0.6, r * 0.55, 0, 6.3); g.fill(); }
-    g.fillStyle = '#e8c040'; g.beginPath(); g.arc(x, y, r * 0.3, 0, 6.3); g.fill();
-  }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  return t;
 }
 
 /** Laubstreu unter Bäumen: verstreute kleine Blätter (braun/ocker/oliv), zur Mitte dichter, zum Rand ausfransend (13.12.) */
@@ -157,6 +107,7 @@ function heckenForm(): THREE.BufferGeometry {
 export class Rasen {
   readonly gruppe = new THREE.Group();
   private bueschel: THREE.InstancedMesh;
+  /** zusätzliche Halme bis 12 m (nur PC) */ private dicht: THREE.InstancedMesh | null = null;
   private straeucher: THREE.InstancedMesh;
   private hecken: THREE.InstancedMesh;
   private blumen: THREE.InstancedMesh;
@@ -165,6 +116,9 @@ export class Rasen {
   private baumRaster = new Map<number, number[]>();
   private letzt = { bx: 1e9, by: 1e9, sx: 1e9, sy: 1e9 };
   private wind = { value: 0 };
+  /** Sträucher und Hecken stellt gebuesch/ (dann hier keine) */
+  private ohneGehoelz = false;
+  gehoelzWeg() { this.ohneGehoelz = true; this.gruppe.remove(this.straeucher, this.hecken, this.heckenKern); }
 
   constructor(
     private klasse: (x: number, y: number) => number,
@@ -176,16 +130,10 @@ export class Rasen {
     baeume: ([number, number] | [number, number, number])[] = [],
   ) {
     for (const b of baeume) { const k = Math.floor(b[0] / 16) * 100003 + Math.floor(b[1] / 16); (this.baumRaster.get(k) ?? this.baumRaster.set(k, []).get(k)!).push(b[0], b[1]); }
-    const bm = new THREE.MeshStandardMaterial({ map: halmTextur(), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.95, color: 0xc2cf7c });
-    bm.onBeforeCompile = (sh) => {
-      sh.uniforms.uWind = this.wind;
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind;')
-        .replace('#include <begin_vertex>', `#include <begin_vertex>
-  { vec4 iw = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0); float k = position.y / 0.42;
-    transformed.x += k * k * 0.06 * sin(uWind * 1.7 + iw.x * 0.35 + iw.z * 0.2); transformed.z += k * k * 0.04 * sin(uWind * 1.3 + iw.z * 0.4); }`);
-    };
-    bm.customProgramCacheKey = () => 'rasenbueschel';
-    this.bueschel = new THREE.InstancedMesh(bueschelForm(), bm, handy ? 1800 : 7000);
+    // Halme und Blüten als Geometrie (gebuesch/gras.ts) statt der Bildkarten von vorher
+    const halme = halmStoff(this.wind);
+    this.bueschel = new THREE.InstancedMesh(bueschelHalme(handy), halme, handy ? 1800 : 7000);
+    if (!handy) { this.dicht = new THREE.InstancedMesh(bueschelHalme(false, true), halme, 2400); this.dicht.count = 0; this.dicht.receiveShadow = true; this.dicht.frustumCulled = false; this.dicht.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(2400 * 3).fill(1), 3); this.gruppe.add(this.dicht); }
     this.bueschel.count = 0; this.bueschel.receiveShadow = true; this.bueschel.frustumCulled = false;
     const sm = new THREE.MeshStandardMaterial({ map: laubTextur(), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.95, color: 0x6f8a3c });
     this.straeucher = new THREE.InstancedMesh(strauchForm(), sm, handy ? 260 : 900);
@@ -208,16 +156,7 @@ ${sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissi
     km.onBeforeCompile = hm.onBeforeCompile; km.customProgramCacheKey = () => 'heckenkern'; // gleiche Aufhellung, sonst dunkler Streifen unten
     this.heckenKern = new THREE.InstancedMesh(kern, km, handy ? 160 : 600);
     this.heckenKern.count = 0; this.heckenKern.receiveShadow = true; this.heckenKern.frustumCulled = false; this.heckenKern.instanceMatrix = this.hecken.instanceMatrix;
-    const blm = new THREE.MeshStandardMaterial({ map: bluetenTextur(), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.9 });
-    // Beetfarbe nur auf die hellen Blüten, Stängel bleiben grün (map_fragment läuft vor color_fragment)
-    blm.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>',
-      `#ifdef USE_COLOR
- float bl = smoothstep(0.45, 0.8, min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b)));
- diffuseColor.rgb *= mix(vec3(1.0), vec3(vColor.rgb), bl);
-#endif`); };
-    blm.customProgramCacheKey = () => 'rasenblumen';
-    const bf = bueschelForm(); bf.scale(0.9, 1.1, 0.9);
-    this.blumen = new THREE.InstancedMesh(bf, blm, handy ? 500 : 2000);
+    this.blumen = new THREE.InstancedMesh(blumenHalme(handy), halme, handy ? 500 : 2000);
     this.blumen.count = 0; this.blumen.receiveShadow = true; this.blumen.frustumCulled = false;
     // Instanzfarben gleich anlegen: sonst entsteht beim ersten setColorAt ein neues Programm (USE_INSTANCING_COLOR) –
     // das Vorab-Übersetzen am Ladebildschirm kannte es nicht, Ruckler beim Landen (13.12.)
@@ -236,7 +175,7 @@ ${sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissi
   aktualisieren(x: number, y: number) {
     const { letzt } = this;
     if (Math.hypot(x - letzt.bx, y - letzt.by) > 5) { if (this.bueschelSetzen(x, y)) { letzt.bx = x; letzt.by = y; } }
-    if (Math.hypot(x - letzt.sx, y - letzt.sy) > 15) { if (this.straeucherSetzen(x, y) && this.heckenBlumenSetzen(x, y) && this.streuSetzen(x, y)) { letzt.sx = x; letzt.sy = y; } }
+    if (Math.hypot(x - letzt.sx, y - letzt.sy) > 15) { if ((this.ohneGehoelz || this.straeucherSetzen(x, y)) && this.heckenBlumenSetzen(x, y) && this.streuSetzen(x, y)) { letzt.sx = x; letzt.sy = y; } }
   }
 
   /** Laubstreu: je Baum im Rasen 3–5 Flecken 1,4–2,6 m unter der Krone (bis 3,2 m vom Stamm) */
@@ -269,6 +208,7 @@ ${sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissi
   private bueschelSetzen(x: number, y: number): boolean {
     const R = this.handy ? 13 : 26, s = this.handy ? 0.85 : 0.55, max = this.bueschel.instanceMatrix.count;
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), sk = new THREE.Vector3(), farbe = new THREE.Color();
+    const { dicht: nah } = this; let nn = 0; // Name im Weg: dicht heißt unten das Rauschen
     let n = 0, karteFehlt = false;
     const x0 = Math.floor((x - R) / s), x1 = Math.ceil((x + R) / s), y0 = Math.floor((y - R) / s), y1 = Math.ceil((y + R) / s);
     for (let j = y0; j <= y1 && n < max; j++) for (let i = x0; i <= x1 && n < max; i++) {
@@ -285,8 +225,10 @@ ${sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissi
       this.bueschel.setMatrixAt(n, m.compose(p, q, sk));
       const t = 0.75 + h2(i * 13, j * 17) * 0.5, gelb = glatt(px + 50, py, 9) > 0.62 ? 0.25 : 0;
       this.bueschel.setColorAt(n, farbe.setRGB(t * (1 + gelb * 0.6), t, t * (1 - gelb)));
+      if (nah && d < 17 && nn < nah.instanceMatrix.count) { nah.setMatrixAt(nn, m); nah.setColorAt(nn++, farbe); } // 12 m und 5 m, die die Kamera bis zum nächsten Setzen läuft
       n++;
     }
+    if (nah) { nah.count = nn; nah.instanceMatrix.needsUpdate = true; nah.instanceColor!.needsUpdate = true; }
     this.bueschel.count = n;
     this.bueschel.instanceMatrix.needsUpdate = true; if (this.bueschel.instanceColor) this.bueschel.instanceColor.needsUpdate = true;
     return !karteFehlt || n > 0;
@@ -329,7 +271,7 @@ ${sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissi
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), sk = new THREE.Vector3(), farbe = new THREE.Color();
     let karteFehlt = false;
     // Hecken: Rasenpunkte 1,6 m vom Rand zu Straße/Gehweg/Parkplatz, nur in zusammenhängenden Abschnitten (Rauschen 35 m)
-    { const R = this.handy ? 45 : 85, s = 2.4, max = this.hecken.instanceMatrix.count; let n = 0;
+    if (!this.ohneGehoelz) { const R = this.handy ? 45 : 85, s = 2.4, max = this.hecken.instanceMatrix.count; let n = 0;
       for (let j = Math.floor((y - R) / s); j <= Math.ceil((y + R) / s) && n < max; j++) for (let i = Math.floor((x - R) / s); i <= Math.ceil((x + R) / s) && n < max; i++) {
         const px = i * s + 1.2, py = j * s + 1.2;
         if (Math.hypot(px - x, py - y) > R || glatt(px + 300, py, 35) < 0.5 || kahl(px, py)) continue;

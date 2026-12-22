@@ -1,6 +1,6 @@
 // Übernommen aus der Werkstatt (entwuerfe/pc-spiel/spiel/src/client/versteckbild.ts) per werkzeug/nach_broweg.py – dort ändern, nicht hier.
 // Versteck im Client: Bretter vor der Tür (für alle sichtbar), eigenes Versteck auf der Karte,
-// Versteck-Fenster mit Lager und Ausbau (im Lagermenü Tasten 1–4, G holen), Hinweise an Türen.
+// Versteck-Fenster mit Lager und Ausbau (Ausbau per Knopf im Lagermenü, G holt die Beute), Hinweise an Türen.
 import * as THREE from 'three';
 import type { Haeuser } from '../../../raid-kern/src/haeuser.ts';
 import type { Grundrisse } from '../../../raid-kern/src/kollision.ts';
@@ -8,6 +8,7 @@ import type { BarrikadeZeile, VersteckZeile } from '../../../raid-kern/src/proto
 import { FENSTER_HB, FENSTER_HP, FENSTER_OBEN, FENSTER_UNTEN, eingangName } from '../../../raid-kern/src/verteidigung.ts';
 import { imKreis, type Kreis } from '../../../raid-kern/src/runde.ts';
 import { WANDLOCH } from './stadt.ts';
+import { imDetail, teilAn } from './hausdetail/gebiet.ts';
 import type { InventarSicht } from '../../../raid-kern/src/kampf.ts';
 
 export interface Marke { x: number; y: number; farbe: string; text: string }
@@ -33,7 +34,7 @@ export class Versteckbild {
   marken: Marke[] = [];
   /** eigenes Versteck: Haus */
   eigenHaus = -1;
-  /** Ich stehe in meinem Versteck (bei offenem Lagermenü bauen die Tasten 1–4 aus) */
+  /** Ich stehe in meinem Versteck (nur dann geht Umlagern und Ausbau) */
   drin = false;
 
   constructor(private haeuser: Haeuser, private welt: Grundrisse, private team: () => number, private panel: HTMLElement) {}
@@ -163,9 +164,10 @@ export class Versteckbild {
       d.position.set(0, 1.0, -0.04); d.rotation.z = 0.5; g.add(d);
     }
     // Außenseite der Tür, Blick nach draußen
-    const ax = tu.x - tu.nx * 0.08, ay = tu.y - tu.ny * 0.08;
+    const vor = teilAn('tueren') && imDetail(tu.x, tu.y) ? 0.21 : 0.08; // vor dem Türgewände der aufgewerteten Häuser (hausdetail/tueren.ts)
+    const ax = tu.x - tu.nx * vor, ay = tu.y - tu.ny * vor;
     g.position.set(ax, z0, -ay);
-    g.rotation.y = Math.atan2(-tu.nx, -tu.ny) + Math.PI;
+    g.rotation.y = Math.atan2(-tu.nx, tu.ny); // nach draußen = (−nx, ny) in Weltachsen; vorher an schrägen Wänden um den doppelten Winkel verdreht
     this.gruppe.add(g);
     this.bretter.set(haus, { g, stufe });
   }

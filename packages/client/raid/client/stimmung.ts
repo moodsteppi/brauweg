@@ -399,7 +399,7 @@ export class Stimmung {
     uniforme.mitte.value.set(this.blick.x, this.blick.z);
     uniforme.zeit.value = zeit;
     uniforme.nacht.value = nacht;
-    uniforme.dichte.value = THREE.MathUtils.clamp(this.nebel, 0, 1) * (.17 + .51 * nacht) * (this.handy ? 1.5 : 1);
+    uniforme.dichte.value = THREE.MathUtils.clamp(this.nebel, 0, 1) * (.045 + .635 * nacht) * (this.handy ? 1.5 : 1);
     for (let i = 0; i < uniforme.feuer.value.length; i++) {
       const stelle = this.nachNahe[i];
       const wert = uniforme.feuer.value[i];

@@ -85,7 +85,7 @@ class Runde {
     for (const id of vorher) if (!raum.teilnehmer.has(id)) this.anAlle({ t: 'weg', id });
     this.verbindungen.set(ws, t.id);
     this.wer.set(ws, { name: t.name, skin: t.skin, gruppe, platz });
-    this.senden(ws, { t: 'willkommen', id: t.id, team: t.team, modus: raum.modus, spieler: raum.steckbriefe(), dinge: raum.dingZeilen(), runde: raum.rundeInfo() });
+    this.senden(ws, { t: 'willkommen', id: t.id, team: t.team, modus: raum.modus, spieler: raum.steckbriefe(), dinge: raum.dingZeilen(), runde: raum.rundeInfo(), umgerissen: [...raum.umgerissen] });
     if (!alt) this.anAlle({ t: 'dazu', s: { id: t.id, name: t.name, skin: t.skin, team: t.team, bot: false } });
     this.starten();
     return true;
@@ -135,7 +135,7 @@ class Runde {
     raum.auffuellen();
     for (const [ws, id] of this.verbindungen) {
       const t = raum.teilnehmer.get(id);
-      if (t) this.senden(ws, { t: 'willkommen', id, team: t.team, modus: raum.modus, spieler: raum.steckbriefe(), dinge: raum.dingZeilen(), runde: raum.rundeInfo() });
+      if (t) this.senden(ws, { t: 'willkommen', id, team: t.team, modus: raum.modus, spieler: raum.steckbriefe(), dinge: raum.dingZeilen(), runde: raum.rundeInfo(), umgerissen: [...raum.umgerissen] });
     }
     this.invVersion.clear();
     this.versteckGesendet.clear();
@@ -189,7 +189,7 @@ class Runde {
     for (const [ws, id] of this.verbindungen) {
       const t = raum.teilnehmer.get(id);
       const inv = t && this.invVersion.get(id) !== t.inv.version
-        ? (this.invVersion.set(id, t.inv.version), { ...sicht(t.inv), lager: raum.lagerVon(t.team) })
+        ? (this.invVersion.set(id, t.inv.version), { ...sicht(t.inv), lager: raum.lagerVon(t.team), fach: raum.fachVon(t.team) })
         : undefined;
       const vneu = this.versteckGesendet.get(id) !== raum.versteckVersion || raum.tick % 60 === 0;
       if (vneu) this.versteckGesendet.set(id, raum.versteckVersion);

@@ -89,7 +89,7 @@ export class Rundebild {
     }
     const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
     this.sterne = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xdfe6ff, size: 1.6, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false }));
-    this.gruppe.add(this.sterne);
+    this.sterne.renderOrder = -6; this.gruppe.add(this.sterne); // vor den Wolken (wolken.ts), damit die sie verdecken
     licht.szene.background = new THREE.Color(0x070a12);
     // Taschenlampe
     this.lampe = new THREE.SpotLight(0xfff2dd, 0, 38, 0.42, 0.45, 1.4);
@@ -230,12 +230,15 @@ export class Rundebild {
     // Sonne läuft mit der Uhr, nachts Mond
     const u = r.uhr;
     const tag = u > 6 && u < 20;
-    const hoeheGrad = tag ? Math.max(4, Math.sin(((u - 6) / 14) * Math.PI) * 52) : 38;
+    // 22.12.: steigt morgens schneller und mittags bis 58° (vorher reiner Sinus bis 52°, um 8 Uhr nur 23°): seit die Hauswände wieder
+    // Schatten werfen (grafik/schatten.ts), lagen sonst vormittags ganze Straßen im Dunkeln; Abendlicht bleibt flach
+    const sinus = Math.sin(((u - 6) / 14) * Math.PI), hoch = sinus > 0 ? 58 * sinus ** 0.55 : 52 * sinus;
+    const hoeheGrad = tag ? Math.max(4, hoch) : 38;
     // three: Winkel um y ab +z (= Süden in Datenkoordinaten) Richtung +x (Osten): 6 Uhr Osten (90), mittags Süden (0), 20 Uhr Westen (-90)
     const richtung = tag ? 90 - ((u - 6) / 14) * 180 : 200;
     L.sonneRichtung.setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - hoeheGrad), THREE.MathUtils.degToRad(richtung));
     // Himmel: echte Sonnenhöhe (nachts unter dem Horizont), das Licht kommt dann vom Mond
-    const sonnenGrad = Math.sin(((u - 6) / 14) * Math.PI) * 52 - (tag ? 0 : 14);
+    const sonnenGrad = hoch - (tag ? 0 : 14);
     L.himmel.sunPosition.value.setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - Math.max(-12, sonnenGrad)), THREE.MathUtils.degToRad(tag ? richtung : 270));
     L.szene.environmentIntensity = THREE.MathUtils.lerp(0.06, 0.015, d);
     L.himmelMesh.visible = d < 0.8;

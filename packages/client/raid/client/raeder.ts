@@ -91,13 +91,30 @@ export class Raeder {
     this.sorte = sorte;
   }
 
+  /** umgefahrene Räder (rammen/truemmer.ts): stehen nicht mehr am Bügel */
+  private weg = new Set<number>();
+  /** Räder im Rechteck als eigene Netze herausgeben */
+  herausnehmen(x: number, y: number, kurs: number, hl: number, hb: number): { netz: THREE.Mesh; ort: THREE.Vector3; dreh: THREE.Quaternion; nr: number }[] {
+    const aus: { netz: THREE.Mesh; ort: THREE.Vector3; dreh: THREE.Quaternion; nr: number }[] = [], s = Math.sin(kurs), c = Math.cos(kurs);
+    this.liste.forEach(([px, py], i) => {
+      const dx = px - x, dy = py - y; if (Math.abs(dx) > 3 || Math.abs(dy) > 3 || this.weg.has(i) || Math.abs(dx * s + dy * c) > hl || Math.abs(dx * c - dy * s) > hb) return;
+      this.weg.add(i); const g = this.meshes[this.sorte[i]].geometry.clone(), f = g.attributes.color as THREE.BufferAttribute, o = this.farben[i];
+      g.translate(0, -0.5, 0); for (let k = 0; k < f.count; k++) f.setXYZ(k, f.getX(k) * o.r, f.getY(k) * o.g, f.getZ(k) * o.b); // Instanzfarbe einrechnen
+      const netz = new THREE.Mesh(g, this.meshes[0].material), ort = new THREE.Vector3(), dreh = new THREE.Quaternion(); netz.castShadow = this.meshes[0].castShadow; this.matrizen[i].decompose(ort, dreh, new THREE.Vector3());
+      aus.push({ netz, ort: ort.add(new THREE.Vector3(0, 0.5, 0).applyQuaternion(dreh)), dreh, nr: i });
+    });
+    if (aus.length) { const [a, b] = [this.lx, this.ly]; this.lx = 1e9; this.aktualisieren(a, b); }
+    return aus;
+  }
+  zurueckstellen() { if (!this.weg.size) return; this.weg.clear(); const [a, b] = [this.lx, this.ly]; this.lx = 1e9; this.aktualisieren(a, b); }
+
   /** Spielerposition (x Ost, y Nord): nahe Räder neu einsammeln, wenn mehr als 10 m bewegt */
   aktualisieren(x: number, y: number) {
     if (Math.hypot(x - this.lx, y - this.ly) < 10) return;
     this.lx = x; this.ly = y;
     const n = [0, 0, 0];
     this.liste.forEach(([px, py], i) => {
-      if (Math.hypot(px - x, py - y) > this.weit) return;
+      if (Math.hypot(px - x, py - y) > this.weit || this.weg.has(i)) return;
       const k = this.sorte[i], me = this.meshes[k];
       me.setMatrixAt(n[k], this.matrizen[i]);
       me.setColorAt(n[k], this.farben[i]);
