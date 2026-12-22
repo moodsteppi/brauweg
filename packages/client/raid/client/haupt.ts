@@ -26,7 +26,7 @@ import { Effekte } from './effekte.ts';
 import { klang, motorKlang } from './klang.ts';
 import { ARTEN, DINGE, MOLOTOW_R, BRAND_DAUER, SCHUSS_H, schussUrsprung, kugelWeg, aufheben, dingZeile, waffenWert, artInHand, inHand, zahlVon, vorrat, besteFern, rueckenWaffe, naechsterPlatz, stapelFrei, STAPEL_MAX, type Art, type InventarSicht, type Ort } from '../../../raid-kern/src/kampf.ts';
 import { AUSBAU } from '../../../raid-kern/src/versteck.ts';
-import { Stadt, FASSADEN_ZEIT, BODEN_NASS, SCHATTEN_EBENE } from './stadt.ts';
+import { Stadt, FASSADEN_ZEIT, BODEN_NASS } from './stadt.ts';
 import { Geraeusche } from './geraeusche.ts';
 import { Baeume } from './baeume.ts';
 import { Rasen } from './rasen.ts';
@@ -46,7 +46,9 @@ import { Rundebild } from './rundebild.ts';
 import { AmBoden } from './amboden.ts';
 import { Versteckbild } from './versteckbild.ts';
 import { Strassennamen } from './strassennamen.ts';
-import { Verdeckung } from './verdeckung.ts';
+import { Nachbild as Verdeckung } from '../grafik/nachbild.ts';
+import { Schatten } from '../grafik/schatten.ts';
+import { umgebungsbild } from '../grafik/relief.ts';
 import { menueBauen } from './menue.ts';
 import { lagermenueBauen } from './lagermenue.ts';
 import { startmenue, regelwerkOeffnen } from './startmenue.ts';
@@ -95,7 +97,7 @@ const szene = new THREE.Scene();
 const kamera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 4000);
 const schadenszahlen = new Schadenszahlen(document.body);
 const granaten = new Granaten((x, y) => weltHoehe(x, y), (x0, y0, x1, y1, z) => welt.strahl(x0, y0, x1, y1, z)); szene.add(granaten.gruppe);
-/** Umgebungsverdeckung nur am PC (zweiter Szenendurchlauf), abschaltbar mit ?ohneao */
+/** Nachbearbeitung (Umgebungsverdeckung, Lichtschein, Farbkorrektur) nur am PC, abschaltbar mit ?ohneao */
 // 12.12.: bei Robin (League parallel) blieb die Stadt mit AO ungeladen, ein Testbrowser stürzte mit AO ab – deshalb
 // merkt sich das Spiel „ohne AO“, sobald das Laden einmal hängt, und startet dann ohne
 const AO_AUS = params.has('ohneao') || localStorage.getItem('raid-ohneao') === '1';
@@ -148,19 +150,14 @@ sonne.castShadow = true;
 sonne.shadow.mapSize.set(stufe.schatten, stufe.schatten);
 sonne.shadow.bias = -0.0006; sonne.shadow.normalBias = 0.6;
 const sc = sonne.shadow.camera; sc.left = sc.bottom = -90; sc.right = sc.top = 90; sc.near = 10; sc.far = 900;
-sc.layers.enable(SCHATTEN_EBENE); // 20.12.: Schatten-Stellvertreter der Hauswände (stadt.ts)
 szene.add(sonne, sonne.target);
+const schatten = new Schatten(renderer, szene, !HANDY && !ONBOARD && !params.has('ohnefernschatten')); // Hauswände im Schattenpass, Fernschatten ab ~80 m (nach `sonne`: Reihenfolge der Lichter zählt)
 const hemi = new THREE.HemisphereLight(0xeee2cc, 0x7a6650, 1.5); // 19.12. Abend: 1,5 statt 0,8 (Schattenseiten halb so hell wie in den bedeckten Fotos, Johannis 62 gegen ~140). 11.12.: 0,44 liess Schattenseiten fast schwarz (Johannis-Nordwand 30 statt ~130)
 szene.add(hemi);
 const nebel = new THREE.FogExp2(0xcdd6de, HANDY ? 0.0016 : 0.0009);
 szene.fog = nebel;
-{
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const h = new THREE.Scene(); const s2 = new Sky(); s2.scale.setScalar(100); h.add(s2);
-  s2.material.uniforms.sunPosition.value.copy(sonneRichtung);
-  szene.environment = pmrem.fromScene(h).texture;
-  szene.environmentIntensity = 0.06;
-}
+szene.environment = umgebungsbild(renderer, sonneRichtung);
+szene.environmentIntensity = 0.06;
 
 melde('lädt Göttingen …');
 // Ladebildschirm: Fortschritt in Schritten, am Ende wartet er auf die Kacheln um die eigene Figur
@@ -1093,6 +1090,7 @@ function schattenFolgen() {
   const { x, y, z } = sichtOrt;
   sonne.target.position.set(x, z, -y);
   sonne.position.set(x + sonneRichtung.x * 400, z + sonneRichtung.y * 400, -y + sonneRichtung.z * 400);
+  schatten.folgen(x, z, -y, sonneRichtung, stadt.geladen);
   // auf Texel einrasten, damit Schatten beim Laufen nicht flimmern
   const texel = (sc.right - sc.left) / stufe.schatten;
   sonne.target.updateMatrixWorld();
@@ -1605,7 +1603,7 @@ function pixelRegeln(dt: number) {
   if (pixelDyn.zeit < 1.5) return;
   const fps = pixelDyn.bilder / pixelDyn.zeit; pixelDyn.nach += ladeFertig ? pixelDyn.zeit : 0; pixelDyn.zeit = 0; pixelDyn.bilder = 0;
   let neu = pixelDyn.wert;
-  // 20.12.: PC unter 40 FPS: als Erstes die Umgebungsverdeckung weg (teuerster Effekt: ganze Szene ein zweites Mal) – erst 3 s nach
+  // 20.12.: PC unter 40 FPS: als Erstes die Umgebungsverdeckung weg (der entbehrlichste Effekt) – erst 3 s nach
   // dem Laden (beim Laden ist es immer langsam), bleibt aus; im Menü wieder einschaltbar
   // 21.12. (Robin: „freezt oft trotz FPS“, `notizen/neueprogramme.cjs`): früher `verdeckung = null` – dann zeichnete das Spiel direkt
   // aufs Bild statt ins lineare Zwischenbild, andere Programmschlüssel, und ALLE Programme der Szene wurden beim nächsten Bild synchron
