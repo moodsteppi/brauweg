@@ -28,7 +28,7 @@ import { eigeneFigur, figurVonSkin, teileAus, teileVon } from '../spind/skin';
 import { LobbyFigur } from './LobbyFigur';
 import type { Teil } from './lobby';
 import { imUmfang } from '../umfang';
-import { LERN_SPIELE, type LernSpiel, hatLernpfad } from '../lernen/spiele';
+import { lernTitel, type LernSpiel, hatLernpfad } from '../lernen/spiele';
 import { BEISPIEL_FREUNDE, EMOTES, GRUPPE_MAX, MODI, RAID_TEAMS, raidTeam, passtZu, plaetzeFuer, podestPlaetze, podestPlus, portraitVon, type Emote, type Figur, type Freund, type Modus } from './lobby';
 
 import './startgruppe.css';
@@ -1679,7 +1679,7 @@ export function ModusBlatt({
             )}
             {lernSpiel && onLernen && (
               <button type="button" className="sg-optionen-knopf sg-lern-knopf" onClick={() => onLernen(lernSpiel)}
-                aria-label={LERN_SPIELE[lernSpiel].titel}>
+                aria-label={lernTitel(lernSpiel)}>
                 <span aria-hidden="true">🎓</span>
                 Tutorial
               </button>

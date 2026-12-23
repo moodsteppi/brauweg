@@ -6,7 +6,7 @@ import { t } from '../i18n';
 import { spiele } from '../klang';
 import { LektionSpieler } from './LektionSpieler';
 import type { LernpfadAnsicht } from './sicht';
-import { LERN_SPIELE, type LernSpiel } from './spiele';
+import { lernTitel, type LernSpiel } from './spiele';
 import './lernen.css';
 
 /**
@@ -53,7 +53,7 @@ export function Tutorial({
         setNr(offen < 0 ? 0 : offen);
         setLektionen(pfad.lektionen);
       })
-      .catch((err: unknown) => lebt && setFehler(err instanceof ApiError ? t(err.messageKey) : 'Das Tutorial lädt gerade nicht.'));
+      .catch((err: unknown) => lebt && setFehler(err instanceof ApiError ? t(err.messageKey) : t('lernen.tutorial.fehler')));
     return () => {
       lebt = false;
     };
@@ -71,11 +71,11 @@ export function Tutorial({
         className="hb-voll ln-lektion ln-tut"
         role="dialog"
         aria-modal="true"
-        aria-label={LERN_SPIELE[spiel].titel}
+        aria-label={lernTitel(spiel)}
         style={{ '--ln-bild': `url('${bild}')` } as React.CSSProperties}
       >
         <header className="ln-lektion-kopf">
-          <button type="button" className="hb-rund" onClick={schliessen} aria-label="Tutorial schließen">
+          <button type="button" className="hb-rund" onClick={schliessen} aria-label={t('lernen.tutorial.schliessen')}>
             <svg viewBox="0 0 24 24" className="hb-ic" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
               <path d="M6 6l12 12M18 6L6 18" />
             </svg>
@@ -87,9 +87,9 @@ export function Tutorial({
               {fehler}
             </p>
           ) : lektionen ? (
-            <p className="hb-laden">Für dieses Spiel gibt es noch keine Lektion.</p>
+            <p className="hb-laden">{t('lernen.tutorial.leer')}</p>
           ) : (
-            <p className="hb-laden">Tutorial wird geladen…</p>
+            <p className="hb-laden">{t('lernen.tutorial.laedt')}</p>
           )}
         </div>
       </div>

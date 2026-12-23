@@ -24,7 +24,9 @@ import {
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 
 import { api } from '../api';
-import { tf } from '../i18n/einsetzen';
+import { t } from '../i18n';
+import { tf, tn } from '../i18n/einsetzen';
+import { zahl } from '../i18n/format';
 import { boostName, wirkendeBoosts } from '../kisten/kisten';
 import { spiele } from '../klang';
 import { useZuletztMelden } from '../zuletzt';
@@ -148,7 +150,9 @@ const PUNKTE_JE_MUENZE = 10;
  * Countdown, sondern eine Beschriftung.
  */
 const COUNTDOWN_SCHRITT_MS = 700;
-const COUNTDOWN_SCHRITTE = ['3', '2', '1', 'LOS!'] as const;
+// Der letzte Schritt ist nur eine Kennung: Das Wort dazu holt `t()` beim
+// Zeichnen — hier fest eingesetzt, bliebe es nach einem Sprachwechsel stehen.
+const COUNTDOWN_SCHRITTE = ['3', '2', '1', 'los'] as const;
 
 /** Schlüssel für den Geräterekord. */
 const REKORD_SCHLUESSEL = 'brauweg.prosubway.rekord';
@@ -2716,20 +2720,20 @@ export function Runner({
       {/* Anzeige oben: zwei Messingkapseln wie im Hub, rechts die Pause. */}
       {(phase === 'run' || phase === 'pause') && (
         <div className="runner-hud">
-          <span className="runner-kapsel">{meter} m</span>
+          <span className="runner-kapsel">{tf('runner.meter', { n: zahl(meter) })}</span>
           <span className="runner-kapsel runner-kapsel--muenzen">
             <img src="/hub/muenze.png" alt="" draggable={false} />
-            {muenzen}
+            {zahl(muenzen)}
             {muenzen > 0 && (
               <em key={muenzen} className="runner-plus" aria-hidden="true">
                 +{anzeige.plus}
               </em>
             )}
           </span>
-          {anzeige.magnetS > 0 && <span className="runner-chip">Magnet {anzeige.magnetS}s</span>}
-          {anzeige.doppelS > 0 && <span className="runner-chip">×2 {anzeige.doppelS}s</span>}
-          {anzeige.schild && <span className="runner-chip runner-chip--schild">Schild</span>}
-          <button type="button" className="runner-pause" onClick={pausiere} aria-label="Pause">
+          {anzeige.magnetS > 0 && <span className="runner-chip">{tf('runner.magnet', { n: anzeige.magnetS })}</span>}
+          {anzeige.doppelS > 0 && <span className="runner-chip">{tf('runner.doppel', { n: anzeige.doppelS })}</span>}
+          {anzeige.schild && <span className="runner-chip runner-chip--schild">{t('runner.schild')}</span>}
+          <button type="button" className="runner-pause" onClick={pausiere} aria-label={t('runner.pause')}>
             ❙❙
           </button>
         </div>
@@ -2746,7 +2750,7 @@ export function Runner({
             key={countdown}
             className={countdown === COUNTDOWN_SCHRITTE.length - 1 ? 'ist-los' : undefined}
           >
-            {COUNTDOWN_SCHRITTE[countdown]}
+            {COUNTDOWN_SCHRITTE[countdown] === 'los' ? t('runner.los') : COUNTDOWN_SCHRITTE[countdown]}
           </span>
         </div>
       )}
@@ -2758,13 +2762,13 @@ export function Runner({
         <div className="runner-schleier">
           <section className="hub-tafel runner-tafel">
             <header className="hub-tafel-kopf">
-              <h2>Tagesliste</h2>
-              <span className="hub-tafel-zusatz">Beste Läufe heute</span>
+              <h2>{t('runner.tagesliste')}</h2>
+              <span className="hub-tafel-zusatz">{t('runner.tagesliste.unter')}</span>
             </header>
             <div className="hub-tafel-inhalt runner-tafel-inhalt">
-              {rangliste === null && <p className="runner-text">Wird geladen…</p>}
+              {rangliste === null && <p className="runner-text">{t('runner.tagesliste.laedt')}</p>}
               {rangliste !== null && rangliste.eintraege.length === 0 && (
-                <p className="runner-text">Heute ist noch niemand gelaufen. Sei du es.</p>
+                <p className="runner-text">{t('runner.tagesliste.leer')}</p>
               )}
               {rangliste !== null && rangliste.eintraege.length > 0 && (
                 <ol className="runner-rang">
@@ -2779,14 +2783,17 @@ export function Runner({
                           </span>
                         )}
                       </span>
-                      <span className="runner-rang-punkte">{e.punkte}</span>
+                      <span className="runner-rang-punkte">{zahl(e.punkte)}</span>
                     </li>
                   ))}
                 </ol>
               )}
               {rangliste !== null && rangliste.rang > rangliste.eintraege.length && (
                 <p className="runner-text runner-text--klein">
-                  Du: Platz {rangliste.rang} · {rangliste.punkte} Punkte
+                  {tn('runner.tagesliste.du', rangliste.punkte, {
+                    rang: zahl(rangliste.rang),
+                    punkte: zahl(rangliste.punkte),
+                  })}
                 </p>
               )}
               <button
@@ -2797,7 +2804,7 @@ export function Runner({
                   setRanglisteOffen(false);
                 }}
               >
-                Zurück
+                {t('runner.zurueck')}
               </button>
             </div>
           </section>
@@ -2808,40 +2815,40 @@ export function Runner({
         <div className="runner-schleier">
           <section className="hub-tafel runner-tafel">
             <header className="hub-tafel-kopf">
-              <h2>Pro-Subway</h2>
-              {rekord && <span className="hub-tafel-zusatz">Rekord: {rekord.punkte}</span>}
+              <h2>{t('modus.prosubway')}</h2>
+              {rekord && <span className="hub-tafel-zusatz">{tf('runner.rekord', { punkte: zahl(rekord.punkte) })}</span>}
             </header>
             <div className="hub-tafel-inhalt runner-tafel-inhalt">
               <p className="runner-text">
                 {hubMode
-                  ? 'Renn, so weit du kommst. Gesammelte Münzen landen in deinem Hub-Konto.'
-                  : 'Renn, so weit du kommst. Hindernisse: drüber, drunter oder daneben.'}
+                  ? t('runner.satz.hub')
+                  : t('runner.satz.frei')}
               </p>
               {hubMode && restHeute !== null && (
                 <p className="runner-text runner-text--klein">
-                  Heute noch {restHeute} Hub-Münzen möglich (max. 40 am Tag).
+                  {tn('runner.rest', restHeute, { max: 40 })}
                 </p>
               )}
               <div className="runner-steuerung" aria-hidden="true">
                 <span>
                   <kbd>←</kbd>
-                  <kbd>→</kbd> Spur
+                  <kbd>→</kbd> {t('runner.taste.spur')}
                 </span>
                 <span>
-                  <kbd>↑</kbd> springen
+                  <kbd>↑</kbd> {t('runner.taste.springen')}
                 </span>
                 <span>
-                  <kbd>↓</kbd> rutschen
+                  <kbd>↓</kbd> {t('runner.taste.rutschen')}
                 </span>
               </div>
-              <p className="runner-text runner-text--klein">Am Handy: wischen.</p>
+              <p className="runner-text runner-text--klein">{t('runner.handy')}</p>
               {startschildBereit && (
                 <p className="runner-text runner-text--klein">
                   🛡 {tf('kisten.boosts.startBereit', { boost: boostName('startschild') })}
                 </p>
               )}
               <button type="button" className="hub-knopf hub-knopf--a-gold runner-knopf" onClick={start}>
-                Los geht's!
+                {t('runner.start')}
               </button>
               {hubMode && (
                 <button
@@ -2849,7 +2856,7 @@ export function Runner({
                   className="hub-knopf hub-knopf--a runner-knopf"
                   onClick={oeffneRangliste}
                 >
-                  Tagesliste
+                  {t('runner.tagesliste')}
                 </button>
               )}
               {zurueck && (
@@ -2861,7 +2868,7 @@ export function Runner({
                     zurueck();
                   }}
                 >
-                  Zurück zur Auswahl
+                  {t('runner.zurAuswahl')}
                 </button>
               )}
             </div>
@@ -2873,17 +2880,17 @@ export function Runner({
         <div className="runner-schleier">
           <section className="hub-tafel runner-tafel">
             <header className="hub-tafel-kopf">
-              <h2>Pause</h2>
+              <h2>{t('runner.pause')}</h2>
               <span className="hub-tafel-zusatz">
-                {meter} m · {muenzen} Münzen
+                {tn('runner.pause.stand', muenzen, { meter: zahl(meter), muenzen: zahl(muenzen) })}
               </span>
             </header>
             <div className="hub-tafel-inhalt runner-tafel-inhalt">
               <button type="button" className="hub-knopf hub-knopf--a-gold runner-knopf" onClick={weiter}>
-                Weiter
+                {t('runner.weiter')}
               </button>
               <button type="button" className="hub-knopf hub-knopf--a runner-knopf" onClick={start}>
-                Neu starten
+                {t('runner.neuStarten')}
               </button>
               {zurueck && (
                 <button
@@ -2894,7 +2901,7 @@ export function Runner({
                     zurueck();
                   }}
                 >
-                  Zurück zur Auswahl
+                  {t('runner.zurAuswahl')}
                 </button>
               )}
             </div>
@@ -2906,52 +2913,52 @@ export function Runner({
         <div className="runner-schleier">
           <section className="hub-tafel runner-tafel">
             <header className="hub-tafel-kopf">
-              <h2>Umgerannt!</h2>
+              <h2>{t('runner.ende.titel')}</h2>
               {rekord && !neuerRekord && (
-                <span className="hub-tafel-zusatz">Rekord: {rekord.punkte}</span>
+                <span className="hub-tafel-zusatz">{tf('runner.rekord', { punkte: zahl(rekord.punkte) })}</span>
               )}
             </header>
             <div className="hub-tafel-inhalt runner-tafel-inhalt">
-              {neuerRekord && <p className="runner-rekord">Neuer Rekord!</p>}
+              {neuerRekord && <p className="runner-rekord">{t('runner.ende.neuerRekord')}</p>}
               {/* Die Rechnung steht offen da — vorher gab es einen "Score",
                   der ×10 zählte und /10 angezeigt wurde, und niemand wusste
                   beim Debuggen, welche Zahl gerade gemeint ist. */}
               <dl className="runner-endstand">
                 <div>
-                  <dt>Strecke</dt>
-                  <dd>{meter} m</dd>
+                  <dt>{t('runner.ende.strecke')}</dt>
+                  <dd>{tf('runner.meter', { n: zahl(meter) })}</dd>
                 </div>
                 <div>
-                  <dt>Münzen</dt>
+                  <dt>{t('runner.ende.muenzen')}</dt>
                   <dd>
-                    {muenzen} × {PUNKTE_JE_MUENZE}
+                    {zahl(muenzen)} × {PUNKTE_JE_MUENZE}
                   </dd>
                 </div>
                 <div className="runner-endstand-summe">
-                  <dt>Punkte</dt>
-                  <dd>{punkte}</dd>
+                  <dt>{t('runner.ende.punkte')}</dt>
+                  <dd>{zahl(punkte)}</dd>
                 </div>
               </dl>
               {hubMode && (
                 <p className="runner-text runner-text--klein">
                   {gutschriftLaeuft
-                    ? 'Münzen werden gutgeschrieben…'
+                    ? t('runner.ende.bucht')
                     : hubMuenzen === null
                       ? ''
                       : hubMuenzen > 0
-                        ? `+${hubMuenzen} Münzen im Hub-Konto`
+                        ? tn('runner.ende.gutschrift', hubMuenzen, { n: zahl(hubMuenzen) })
                         : restHeute === 0
-                          ? 'Tageslimit erreicht, morgen wieder'
-                          : 'Keine Hub-Münzen diesmal'}
+                          ? t('runner.ende.tageslimit')
+                          : t('runner.ende.keine')}
                 </p>
               )}
               {hubMode && rangHeuteLauf > 0 && (
                 <p className="runner-text runner-text--klein">
-                  Platz {rangHeuteLauf} in der heutigen Tagesliste
+                  {tf('runner.ende.platz', { rang: zahl(rangHeuteLauf) })}
                 </p>
               )}
               <button type="button" className="hub-knopf hub-knopf--a-gold runner-knopf" onClick={start}>
-                Nochmal
+                {t('runner.nochmal')}
               </button>
               {zurueck && (
                 <button
@@ -2962,7 +2969,7 @@ export function Runner({
                     zurueck();
                   }}
                 >
-                  Zurück zur Auswahl
+                  {t('runner.zurAuswahl')}
                 </button>
               )}
             </div>
