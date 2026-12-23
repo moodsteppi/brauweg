@@ -32,6 +32,7 @@ import { NonceSpeicher } from '../auth/nonce.js';
 import type { AuthDeps } from '../auth/service.js';
 import type { Db } from '../db/types.js';
 import { badRequest, notFound } from '../errors.js';
+import { direktkontoZaehlen } from '../herkunft.js';
 
 type Grenze = { max: number; timeWindow: string };
 
@@ -241,6 +242,9 @@ export function anbieterRouten(app: FastifyInstance, deps: AnbieterRoutenDeps): 
           birthday: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
           // Wie bei der Registrierung (registerSchema in app.ts).
           displayName: z.string().min(2).max(30).optional(),
+          // Kennung aus `?q=` (src/herkunft.ts). Erst hier, nicht schon bei
+          // /api/auth/google bzw. /apple: Erst hier entsteht das Konto.
+          herkunft: z.string().max(100).optional(),
         })
         .parse(request.body);
       const ergebnis = await schliesseAnmeldungAb(
@@ -250,6 +254,11 @@ export function anbieterRouten(app: FastifyInstance, deps: AnbieterRoutenDeps): 
         body.birthday,
         body.displayName,
       );
+      // `neu` ist falsch, wenn ein zweiter Klick das Konto des ersten bekam
+      // (anbieter.ts) — das ist schon gezaehlt.
+      if (ergebnis.neu && body.herkunft !== undefined) {
+        await direktkontoZaehlen(deps.db, ergebnis.accountId, body.herkunft);
+      }
       return sitzung(request, reply, ergebnis);
     },
   );

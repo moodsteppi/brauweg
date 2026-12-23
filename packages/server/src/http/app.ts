@@ -73,7 +73,7 @@ import { herkunftRouten } from './herkunft-routen.js';
 import { statistikRouten } from './statistik-routen.js';
 import { analyseRouten } from './analyse-routen.js';
 import { teamRouten } from './team-routen.js';
-import { gastkontoZaehlen } from '../herkunft.js';
+import { direktkontoZaehlen, gastkontoZaehlen } from '../herkunft.js';
 import { zaehle, zaehleFuer } from '../statistik.js';
 import { lernserieKurz } from '../lernpfad.js';
 import { pushRouten } from './push-routen.js';
@@ -502,6 +502,11 @@ const registerSchema = z.object({
   inviteCode: z.string().min(1).optional(),
   /** Kalendertag YYYY-MM-DD — Mindestalter prueft der Auth-Service. */
   birthday: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  /**
+   * Kennung aus `?q=` (src/herkunft.ts), wie beim Gastkonto. Ungueltig
+   * heisst: ohne Herkunft anlegen, nicht abweisen.
+   */
+  herkunft: z.string().max(100).optional(),
 });
 
 /**
@@ -1038,8 +1043,11 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   // -------------------------------------------------------------------------
 
   app.post('/api/auth/register', { config: { rateLimit: LIMIT_AUTH } }, async (request, reply) => {
-    const body = registerSchema.parse(request.body);
+    const { herkunft, ...body } = registerSchema.parse(request.body);
     const { accountId, mailVersandt, bestaetigungNoetig } = await register(deps.auth, body);
+    // Beim Anlegen, nicht erst beim Bestaetigen: Der Link aus der Mail oeffnet
+    // eine neue Seite, und dort ist die Kennung laengst vergessen.
+    if (herkunft !== undefined) await direktkontoZaehlen(deps.db, accountId, herkunft);
     const mailVersand = deps.auth.mailer.art;
     if (bestaetigungNoetig) {
       // Ohne Sitzung: Erst bestaetigen, dann anmelden. `mailVersandt` sagt dem

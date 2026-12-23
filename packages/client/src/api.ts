@@ -118,6 +118,16 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 const post = <T>(path: string, body?: unknown) =>
   request<T>(path, { method: 'POST', body: body ? JSON.stringify(body) : undefined });
 
+/**
+ * Der Rumpf einer Anfrage, die ein Konto anlegt — samt Werbelink-Kennung,
+ * falls dieser Seitenaufruf ueber eine kam (herkunft.ts). Ohne Kennung bleibt
+ * das Feld ganz weg, wie vor dem Werbetest.
+ */
+function mitHerkunft<T extends object>(rumpf: T): T & { herkunft?: string } {
+  const kennung = herkunft();
+  return kennung ? { ...rumpf, herkunft: kennung } : rumpf;
+}
+
 const bauAnfrage = async <T>(path: string, body?: unknown): Promise<T> => {
   const abbruch = new AbortController(), timer = setTimeout(() => abbruch.abort(), 8000);
   try { return await request<T>(path, { signal: abbruch.signal, ...(body ? { method: 'POST', body: JSON.stringify(body) } : {}) }); }
@@ -1086,10 +1096,13 @@ export const api = {
      * Seit dem 23.09.2026 mit Auskunft ueber den Versand. `angemeldet` heisst:
      * Der Server verlangt keine Bestaetigung, weil kein Versanddienst haengt
      * — dann gibt es auch nichts abzuwarten.
+     *
+     * Kam der Aufruf ueber einen Werbelink, geht dessen Kennung mit wie beim
+     * Gastkonto (herkunft.ts).
      */
     post<
       { ok: true; angemeldet: boolean; token?: string } & Omit<Versandauskunft, 'bestaetigungNoetig'>
-    >('/auth/register', body).then((antwort) => {
+    >('/auth/register', mitHerkunft(body)).then((antwort) => {
       if (antwort.token) setSessionToken(antwort.token);
       return antwort;
     }),
@@ -1132,11 +1145,15 @@ export const api = {
     if ('token' in antwort && antwort.token) setSessionToken(antwort.token);
     return antwort;
   },
-  /** Zweiter Schritt einer Erstanmeldung: Geburtsdatum und Anzeigename zum Schein. */
+  /**
+   * Zweiter Schritt einer Erstanmeldung: Geburtsdatum und Anzeigename zum
+   * Schein. Erst hier entsteht das Konto — deshalb geht die Werbelink-Kennung
+   * hier mit und nicht schon bei `googleLogin`/`appleLogin`.
+   */
   anbieterAbschliessen: async (schein: string, birthday: string, displayName?: string) => {
     const antwort = await post<{ ok: true; neu: boolean; token?: string }>(
       '/auth/anbieter/abschliessen',
-      { schein, birthday, ...(displayName ? { displayName } : {}) },
+      mitHerkunft({ schein, birthday, ...(displayName ? { displayName } : {}) }),
     );
     if (antwort.token) setSessionToken(antwort.token);
     return antwort;
@@ -1187,16 +1204,16 @@ export const api = {
    * bekommt.
    *
    * Kam der Aufruf ueber einen Werbelink, geht dessen Kennung mit
-   * (herkunft.ts) — nur hier, weil nur das Gastkonto gezaehlt wird.
+   * (herkunft.ts) — wie bei `register` und `anbieterAbschliessen`, den
+   * beiden anderen Wegen, auf denen ein Konto entsteht.
    */
   gastLogin: async (name: string) => {
-    const kennung = herkunft();
     const antwort = await post<{
       ok: true;
       accountId: string;
       displayName: string;
       token?: string;
-    }>('/auth/gast', kennung ? { name, herkunft: kennung } : { name });
+    }>('/auth/gast', mitHerkunft({ name }));
     if (antwort.token) setSessionToken(antwort.token);
     return antwort;
   },
