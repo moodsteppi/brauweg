@@ -178,7 +178,7 @@ describe('Runde', () => {
     expect(screen.getByRole('timer')).toHaveTextContent('1:15');
     expect(screen.getByRole('heading', { name: /Wählt zwei Wünsche/ })).toBeInTheDocument();
     expect(screen.getByText(/WebGL fehlt/)).toBeInTheDocument();
-    expect(screen.getAllByRole('button').filter((b) => !b.closest('.sks-wahl')).map((b) => b.className)).toEqual(['sks-uhr', 'sks-klein', 'sks-tat']);
+    expect(screen.getAllByRole('button').filter((b) => !b.closest('.sks-wahl')).map((b) => b.className)).toEqual(['sks-uhr', 'sks-ton', 'sks-klein', 'sks-tat']);
     expect(screen.getByRole('button', { name: /^Zeichen/ })).toHaveTextContent('ZeichenQ');
     expect(document.querySelector('.sks-tat')).toHaveTextContent(/E$/);
   });
