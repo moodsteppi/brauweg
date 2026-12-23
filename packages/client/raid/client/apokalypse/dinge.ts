@@ -222,12 +222,12 @@ float blink = step(0.55, fract(uZeit * 0.9));
 // Leuchtende Teile: Laternenglas, Kerzenflamme, Warnleuchte. „Nachts leuchtet nichts, was keine Lampe ist“ – das hier sind Lampen
 if (vGlut > 0.5) { float fl = 0.8 + 0.2 * sin(uZeit * 13.0 + vOrt.x * 7.0) * sin(uZeit * 7.7 + vOrt.z * 5.0);
   totalEmissiveRadiance += vGlut < 1.5 ? vec3(1.0, 0.7, 0.36) * (0.2 + 5.0 * uNacht) : vGlut < 2.5 ? vec3(1.0, 0.62, 0.26) * (0.6 + 4.0 * uNacht) * fl : vec3(1.0, 0.5, 0.1) * blink * (0.5 + 4.0 * uNacht); }
-// ihr Schein auf den Dingen der Szene (der Boden bekommt seinen in luft.ts)
-for (int i = 0; i < ${LAMPEN}; i++) { vec4 L = uLampen[i]; if (L.w < 0.5) continue; vec3 d = L.xyz - vWelt; float r2 = dot(d, d); if (r2 > 36.0) continue;
+// ihr Schein auf den Dingen der Szene (der Boden bekommt seinen in luft.ts); tagsüber wäre er ohnehin null (· uNacht), die Schleife spart man sich
+if (uNacht > 0.01) for (int i = 0; i < ${LAMPEN}; i++) { vec4 L = uLampen[i]; if (L.w < 0.5) continue; vec3 d = L.xyz - vWelt; float r2 = dot(d, d); if (r2 > 36.0) continue;
   vec3 f = L.w < 1.5 ? vec3(1.0, 0.68, 0.34) * 1.6 : L.w < 2.5 ? vec3(1.0, 0.6, 0.25) * 0.3 : vec3(1.0, 0.48, 0.1) * blink;
   totalEmissiveRadiance += diffuseColor.rgb * f * uNacht * max(0.15, dot(normal, normalize((viewMatrix * vec4(d, 0.0)).xyz))) / (1.0 + r2 * 2.0); }`);
     };
-    m.customProgramCacheKey = () => 'apo-ding3';
+    m.customProgramCacheKey = () => 'apo-ding4';
     this.netz = new THREE.BatchedMesh(max, n, 0, m); this.netz.castShadow = schatten; this.netz.receiveShadow = true; this.netz.frustumCulled = false; this.netz.sortObjects = false;
     this.form = f.map((g) => this.netz.addGeometry(g)); const weg = new THREE.Matrix4().makeTranslation(0, -500, 0);
     for (let i = 0; i < max; i++) { const id = this.netz.addInstance(this.form[i % f.length]); this.netz.setMatrixAt(id, weg); this.netz.setVisibleAt(id, i === 0); this.ids.push(id); }
