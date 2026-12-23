@@ -376,6 +376,10 @@ export const botMensch: RegelteilFabrik<BotKontext> = () => {
     if (ich.zustand === 'benutzt' || ich.zustand === 'ruht') return;
     if (kopf.haelt && kopf.tat?.v.art === 'material') lass();
 
+    // Der Knopf zieht, statt zu graben: Hier ist für heute Nacht genug gegraben. Vor den Vorschlägen, denn darin fehlt ein
+    // Teppich, an dem jemand zieht.
+    if (kopf.tat?.v.art === 'graben' && ich.zieht !== null) return fertig(B.arbeitDauer * 3);
+
     const liste = vorschlaege(k, s, ich, kopf);
     const beste = liste.reduce<{ v: Vorhaben; wert: number } | null>((a, b) => (a && a.wert >= b.wert ? a : b), null);
     const tat = kopf.tat;
@@ -495,8 +499,6 @@ export const botMensch: RegelteilFabrik<BotKontext> = () => {
       if (!geh(v.ort, da)) return;
       if (kopf.grabpause) return lass();
       if (ich!.zustand === 'graebt') return;
-      // Der Knopf zieht statt zu graben: Hier ist für heute Nacht genug gegraben.
-      if (ich!.zieht !== null) return fertig(B.arbeitDauer * 3);
       // Zu zweit geht es schneller, ist aber deutlich lauter.
       if (s.menschen.some((f) => f.id !== ich!.id && f.zustand === 'graebt') && s.laerm.pegel > B.graben.zuZweitBis) return lass();
       if (kopf.haelt) return lass();

@@ -151,6 +151,12 @@ test('kein Mensch-Bot steht lange tatenlos herum, wenn er einen Ort zum Schlende
   }
 });
 
+test('wo es nichts mehr zu graben gibt, zieht der Mensch-Bot nicht immer wieder am Teppich', () => {
+  const b = spieleBots(84, 3);
+  assert.equal(b.fehler, null);
+  for (const v of b.verharrt) assert.ok(v.imGriff < 3, `Sitz ${v.sitz} zieht ab ${v.ab} s auf der Stelle`);
+});
+
 test('vor der Hand versteckt sich der Mensch-Bot oder läuft weg, und in der Hand zappelt er', () => {
   let versteckt = 0, gezappelt = 0, gehoben = 0;
   for (const startwert of [1, 2, 3, 4, 5, 6]) {
