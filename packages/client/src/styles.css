@@ -7604,6 +7604,9 @@ span.hub-angebot-art.poker-jeton-stapel {
   align-items: flex-start;
   gap: 0.15rem;
   max-width: 85%;
+  /* Sonst gibt der Inhalt die Breite vor, und `max-width` der Kinder rechnet
+     mit einer Zeile, die ein langer Name schon aufgezogen hat. */
+  min-width: 0;
 }
 .clan-chat-zeile.is-eigen {
   align-self: flex-end;
@@ -7612,9 +7615,14 @@ span.hub-angebot-art.poker-jeton-stapel {
 
 .clan-chat-wer {
   display: inline-flex;
-  align-items: center;
+  /* 44 px zum Tippen, sichtbar bleibt die kleine Zeile: Die Luft liegt oben,
+     wo sie ohnehin den Sprecherwechsel trennt. */
+  align-items: flex-end;
+  min-width: 44px;
+  max-width: 100%;
+  min-height: 44px;
   gap: 0.35rem;
-  padding: 0;
+  padding: 0 0 0.2rem;
   border: none;
   background: none;
   color: var(--muted);
@@ -7623,7 +7631,15 @@ span.hub-angebot-art.poker-jeton-stapel {
   font-weight: 700;
   cursor: pointer;
 }
+.clan-chat-wer span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.3rem;
+}
 .clan-chat-wer img {
+  flex: none;
   width: 1.3rem;
   height: 1.3rem;
   border-radius: 50%;
@@ -7632,6 +7648,11 @@ span.hub-angebot-art.poker-jeton-stapel {
 
 .clan-chat-blase {
   position: relative;
+  /* Text und Löschkreuz nebeneinander — im Textfluss rutschte das Kreuz oft
+     allein in eine eigene Zeile. */
+  display: flex;
+  align-items: center;
+  max-width: 100%;
   padding: 0.45rem 0.7rem;
   border-radius: 0.85rem;
   border-bottom-left-radius: 0.2rem;
@@ -7657,11 +7678,16 @@ span.hub-angebot-art.poker-jeton-stapel {
   border-style: dashed;
 }
 
-/* Der Loeschknopf sitzt an der Blase und bleibt klein — er ist die Ausnahme,
-   nicht die Regel. */
+/* Der Loeschknopf sitzt an der Blase und sieht klein aus — er ist die
+   Ausnahme, nicht die Regel. Tippen kann man trotzdem auf 44 px: Die
+   negativen Raender legen die Flaeche in den Innenabstand der Blase, statt
+   sie aufzublasen. */
 .clan-chat-weg {
-  margin-left: 0.45rem;
-  padding: 0 0.2rem;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin: -0.7rem -0.7rem -0.7rem 0;
+  padding: 0;
   border: none;
   background: none;
   color: var(--muted);
@@ -7675,7 +7701,7 @@ span.hub-angebot-art.poker-jeton-stapel {
 }
 
 .clan-chat-zeit {
-  font-size: 0.68rem;
+  font-size: 0.72rem;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
@@ -14221,13 +14247,11 @@ span.hub-angebot-art.poker-jeton-stapel {
   place-items: center;
   padding: 0;
 }
-/* Der Löschknopf im Clanchat steht MITTEN in einer Textzeile — `grid`
-   nähme ihn aus dem Fluss und schöbe die Uhrzeit in die nächste Zeile.
-   `inline-grid` zentriert und bleibt in der Zeile. */
+/* Der Löschknopf im Clanchat: Die Blase stellt ihn seit dem 23.12.2026 neben
+   den Text (flex), er muss sein Zeichen nur noch mittig halten. */
 .clan-chat-weg {
-  display: inline-grid;
+  display: grid;
   place-items: center;
-  vertical-align: middle;
 }
 
 /* --- Der Kartenstapel in der Ecke ----------------------------------------
@@ -19215,6 +19239,61 @@ html.tablet.tablet-quer {
   -webkit-line-clamp: 2;
   font-size: 22px;
   line-height: 1.2;
+}
+
+.clan-ph-zeilen {
+  width: 100%;
+}
+/* Laden und Fehler (ClanLaden.tsx). Pergamentton auf Grün wie die Schrift, nur
+   kaum deckend: Ein Platzhalter soll warten, nicht um Aufmerksamkeit bitten. */
+.clan-ph {
+  display: block;
+  max-width: 100%;
+  height: 12px;
+  border-radius: 4px;
+  background: #e6d5ac30;
+  animation: clan-ph-atmen 1.4s ease-in-out infinite alternate;
+}
+.clan-ph.is-titel { width: 180px; height: 24px; margin: 3px 0; }
+.clan-ph.is-spruch { width: 140px; margin: 3px 0; }
+.clan-ph.is-zahl { width: 56px; height: 16px; }
+.clan-ph.is-bild { flex: none; width: 36px; height: 36px; border-radius: 50%; }
+.clan-ph.is-name { width: 130px; height: 14px; }
+.clan-ph.is-balken { width: 100%; }
+.hb.hb .hb-clan .clan-ph-krieg { min-height: 116px; justify-content: space-evenly; }
+.clan-ph.is-klein { width: 74px; height: 10px; margin-top: 6px; }
+@keyframes clan-ph-atmen {
+  to { opacity: 0.45; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .clan-ph { animation: none; }
+}
+.hb.hb .hb-clan-knoepfe .hb-rund:disabled {
+  opacity: 0.5;
+}
+.hb.hb .clan-ladefehler {
+  align-items: center;
+  width: 100%;
+  max-width: 34rem;
+  margin-inline: auto;
+  border: 8px solid transparent;
+  border-image: var(--zier-rahmen) 13% / 8px;
+  border-radius: 4px;
+  background:
+    linear-gradient(#24392fef, #14251cf5),
+    var(--zier-holz) center/cover;
+  color: #f3ebd8;
+  text-align: center;
+}
+.hb.hb .clan-ladefehler strong {
+  font: 400 20px/1.2 var(--hb-anz);
+}
+.hb.hb .clan-ladefehler .hb-klein {
+  margin: 0;
+  color: #d6d9bc;
+}
+.hb.hb .clan-chat-spur .clan-ladefehler {
+  margin-block: auto;
 }
 
 /* ---- PC-Zoom (07.12.2026) ---------------------------------------------------

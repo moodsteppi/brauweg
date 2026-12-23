@@ -18,6 +18,7 @@ import { Ladekreis } from '../Ladekreis';
 import { type ChatMessage, api } from '../api';
 import { t, uhrzeit } from '../i18n';
 import { Kreuz } from '../zeichen';
+import { ClanLadefehler, useZuLange } from './ClanLaden';
 import { MAX_NACHRICHT, avatarBild } from './ClanTeile';
 
 /** Wie oft nach neuen Nachrichten gefragt wird, solange der Chat offen ist. */
@@ -41,6 +42,11 @@ export function ClanChat({
   const [zeilen, setZeilen] = useState<ChatMessage[]>([]);
   const [entwurf, setEntwurf] = useState('');
   const [laedt, setLaedt] = useState(true);
+  /** Die erste Seite kam nicht. Getrennt von `fehler`, der einer Handlung gilt
+   *  (Senden, Löschen): Nur hier hilft ein neuer Versuch. */
+  const [ladefehler, setLadefehler] = useState(false);
+  const [versuch, setVersuch] = useState(0);
+  const zuLange = useZuLange(laedt, versuch);
   const [fehler, setFehler] = useState<string | null>(null);
   const [sendet, setSendet] = useState(false);
 
@@ -63,6 +69,8 @@ export function ClanChat({
   // Erster Aufschlag: die letzte Seite.
   useEffect(() => {
     let lebt = true;
+    setLaedt(true);
+    setLadefehler(false);
     void api
       .clubMessages(clubId)
       .then((antwort) => {
@@ -71,12 +79,12 @@ export function ClanChat({
         const letzte = antwort.messages[antwort.messages.length - 1];
         if (letzte) juengste.current = letzte.createdAt;
       })
-      .catch(() => setFehler(t('clanchat.fehler.laden')))
+      .catch(() => lebt && setLadefehler(true))
       .finally(() => lebt && setLaedt(false));
     return () => {
       lebt = false;
     };
-  }, [clubId]);
+  }, [clubId, versuch]);
 
   // Danach im Takt nachfragen. Ein Fehler beim Abgleich bleibt stumm: Die
   // Leitung wackelt, der naechste Versuch kommt in drei Sekunden.
@@ -90,7 +98,14 @@ export function ClanChat({
       unterwegs = true;
       void api
         .clubMessages(clubId, juengste.current)
-        .then((antwort) => { if (lebt) dazu(antwort.messages); })
+        .then((antwort) => {
+          if (!lebt) return;
+          dazu(antwort.messages);
+          // Der Abgleich holt ohne `juengste` die ganze Seite: Klappt er,
+          // ist der Chat da — der Fehler darf dann nicht stehen bleiben.
+          setLadefehler(false);
+          setLaedt(false);
+        })
         .catch(() => undefined)
         .finally(() => { unterwegs = false; });
     }, TAKT_MS);
@@ -140,8 +155,11 @@ export function ClanChat({
       </header>
 
       <div className="clan-chat-spur" ref={spur}>
-        {laedt && <Ladekreis />}
-        {!laedt && !fehler && zeilen.length === 0 && (
+        {laedt && !zuLange && <Ladekreis text={t('clan.laden')} />}
+        {(ladefehler || zuLange) && zeilen.length === 0 && (
+          <ClanLadefehler titel={t('clanchat.fehler.laden')} onNochmal={() => setVersuch((n) => n + 1)} />
+        )}
+        {!laedt && !ladefehler && zeilen.length === 0 && (
           <p className="muted clan-chat-hinweis">
             {t('clanchat.leer')}
           </p>
@@ -221,7 +239,7 @@ function Blase({
         </button>
       )}
       <div className={`clan-chat-blase${zeile.deleted ? ' is-geloescht' : ''}`}>
-        {zeile.deleted ? <em>{t('clanchat.geloescht')}</em> : zeile.body}
+        {zeile.deleted ? <em>{t('clanchat.geloescht')}</em> : <span>{zeile.body}</span>}
         {!zeile.deleted && darfLoeschen && (
           <button
             className="clan-chat-weg"
