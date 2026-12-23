@@ -44,9 +44,9 @@ export interface AlienStaerke {
   patzer: number;
 }
 export const ALIENS: Record<Staerke, AlienStaerke> = {
-  leicht: { reaktion: [0.5, 0.9], vorhalt: [0.1, 0.8], streuung: 0.7, verschnaufen: [1.4, 2.6], minispiel: [9.2, 10.4], patzer: 0.5 },
+  leicht: { reaktion: [0.6, 1.1], vorhalt: [0, 0.8], streuung: 0.9, verschnaufen: [1.8, 3.2], minispiel: [9.2, 10.4], patzer: 0.5 },
   mittel: { reaktion: [0.35, 0.7], vorhalt: [0.3, 1.1], streuung: 0.5, verschnaufen: [1.1, 2.2], minispiel: [8.5, 10.5], patzer: 0.3 },
-  schwer: { reaktion: [0.2, 0.35], vorhalt: [0.7, 1.1], streuung: 0.25, verschnaufen: [0.3, 0.9], minispiel: [7.2, 8.6], patzer: 0.15 },
+  schwer: { reaktion: [0.25, 0.5], vorhalt: [0.5, 1.1], streuung: 0.38, verschnaufen: [0.8, 1.6], minispiel: [7.2, 8.6], patzer: 0.15 },
 };
 
 /** Das Wegenetz: Raster und was ein Weg kostet. */
