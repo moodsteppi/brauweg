@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { api } from '../api';
+import { t } from '../i18n';
 import { spiele } from '../klang';
 import { Pinguin } from '../pinguin';
 import { merkeGefeiert } from './gefeiert';
@@ -34,22 +35,22 @@ export function MeisterFeier({ outfit, onClose, onAngezogen }: { outfit: readonl
   };
 
   return (
-    <div className="hb-voll ln-lektion" role="dialog" aria-modal="true" aria-label="Lern-Meister">
+    <div className="hb-voll ln-lektion" role="dialog" aria-modal="true" aria-label={t('lernen.meister')}>
       <div className="ln-lektion-rolle">
         <div className="ln-ende ln-feier">
           <div className="ln-feier-pinguin">
-            <Pinguin getragen={{ hut: 'hut-doktorhut', oberteil: 'oberteil-meisterrobe' }} groesse={13} titel="Pinguin als Lern-Meister" />
+            <Pinguin getragen={{ hut: 'hut-doktorhut', oberteil: 'oberteil-meisterrobe' }} groesse={13} titel={t('lernen.meister.pinguin')} />
           </div>
-          <h2>Lern-Meister!</h2>
-          <p>Sieben Tage am Stück Doppelkopf gelernt. Dein Pinguin hat sich Doktorhut und Meisterrobe verdient - beides liegt jetzt in deinem Kleiderschrank.</p>
+          <h2>{t('lernen.meister.ausruf')}</h2>
+          <p>{t('lernen.feier.satz')}</p>
         </div>
       </div>
       <footer className="ln-fuss">
         <button type="button" className="hb-kn is-gold is-haupt is-breit" disabled={laeuft} onClick={anziehen}>
-          Gleich anziehen
+          {t('lernen.anziehen')}
         </button>
         <button type="button" className="hb-kn is-haupt is-breit ln-kn-leise" onClick={onClose}>
-          Später
+          {t('lernen.spaeter')}
         </button>
       </footer>
     </div>

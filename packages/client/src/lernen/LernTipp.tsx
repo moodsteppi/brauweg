@@ -1,3 +1,5 @@
+import { t } from '../i18n';
+import { mitFett } from '../screens/ClanTeile';
 import './lernen.css';
 
 /**
@@ -59,36 +61,16 @@ export function tippText({
   stichLeer: boolean;
   partei: string | null;
 }): React.ReactNode {
-  if (vorbehaltGefragt) {
-    return (
-      <>
-        Hast du eine normale Hand? Dann sag einfach <b>„gesund"</b>.
-      </>
-    );
-  }
+  if (vorbehaltGefragt) return mitFett(t('lernen.tipp.doko.gesund'), 'b');
   if (phase !== 'playing') return null;
-  const parteiSatz = partei === 're' ? ' Du hast eine Kreuz-Dame: Du spielst Re.' : partei === 'kontra' ? ' Keine Kreuz-Dame: Du spielst Kontra.' : '';
-  if (!amZug || erlaubt === 0) return <>Die anderen sind dran. Schau, wer welche Karte legt.{parteiSatz}</>;
-  if (stichLeer) {
-    return (
-      <>
-        <b>Du spielst aus.</b> Ein Fehl-Ass holt oft den Stich.{parteiSatz}
-      </>
-    );
-  }
-  if (erlaubt < handGroesse) {
-    return (
-      <>
-        <b>Bedienen!</b> Nur die hellen Karten sind erlaubt.
-      </>
-    );
-  }
+  // Ein eigener ganzer Satz hinter dem Tipp, kein Bruchstück — anhängen geht in jeder Sprache.
+  const parteiSatz =
+    partei === 're' ? ` ${t('lernen.tipp.doko.re')}` : partei === 'kontra' ? ` ${t('lernen.tipp.doko.kontra')}` : '';
+  if (!amZug || erlaubt === 0) return t('lernen.tipp.doko.warten') + parteiSatz;
+  if (stichLeer) return mitFett(t('lernen.tipp.doko.ausspielen') + parteiSatz, 'b');
+  if (erlaubt < handGroesse) return mitFett(t('lernen.tipp.doko.bedienen'), 'b');
   // Alles erlaubt heisst nicht sicher „kann nicht bedienen": Liegt nur noch die
   // ausgespielte Farbe auf der Hand, ist auch alles erlaubt. Der Satz stimmt
   // deshalb in beiden Faellen — eine Regel nachrechnen soll er nicht.
-  return (
-    <>
-      Alle Karten sind erlaubt. Fehlt dir die Farbe, darfst du <b>mit Trumpf stechen</b>.
-    </>
-  );
+  return mitFett(t('lernen.tipp.doko.alleErlaubt'), 'b');
 }
