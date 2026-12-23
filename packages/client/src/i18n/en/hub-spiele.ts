@@ -118,7 +118,7 @@ export default {
   'sammlung.ausgewaehlt': 'Selected ✓',
   'sammlung.auswaehlen': 'Select',
   'sammlung.erspielen': 'Earn it in the Kartenmanufaktur',
-  'sammlung.gesperrt': '🔒 {preis} coins · Shop',
+  'sammlung.gesperrt': '🔒 {preis} coins',
   'sammlung.nurErspielt': 'You earn this design in the Kartenmanufaktur. It’s not available in the shop.',
   'sammlung.verstanden': 'Got it',
   'sammlung.nichtBesessen': 'You don’t own this design yet. The shop has your personal daily deals. The selection changes every day at midnight German time.',
