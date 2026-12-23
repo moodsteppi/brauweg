@@ -59,7 +59,7 @@ function gehen(p: Pose, l: Lauf, arm: number, wippen = 1): void {
     const aussen = i === 0 ? 1 : -1, s: Seite = i === 0 ? 'L' : 'R';
     fuss(p, s, {
       x: mische(1, g.spur, w) + (aussen * f.x * w) / H,
-      y: (f.y / B) * w, z: (f.z / B) * w, kipp: f.kipp * w, dreh: 0.08,
+      y: (f.y / B) * w, z: (f.z / B) * w, kipp: f.kipp * w, dreh: 0.08 + aussen * f.dreh * w,
     });
   });
   // 1 = ein Bein steht gerade unter dem Körper. Beim Gehen ist man dort am höchsten, beim Rennen am tiefsten.
@@ -115,22 +115,30 @@ function ziehen(p: Pose, l: Lauf): void {
   // Geht die Figur in Wahrheit vorwärts, stemmt sie sich dagegen; das entscheidet die gemessene Richtung.
   const vor = klemme(l.gang.richtungZ * l.gang.anteil, -1, 1), zurueck = (1 - vor) / 2;
   p.beckenY = Math.min(p.beckenY, 0.84) + zittern;
-  p.beckenZ += mische(0.12, -0.42, zurueck);
-  p.beuge += mische(0.62, -0.42 - ruck * 0.07, zurueck);
-  p.kopfNick += mische(-0.22, 0.3, zurueck);
-  const griff = mische(0.72, 0.99, zurueck);
-  haende(p, { x: 0.02, y: mische(-0.2, -0.3, zurueck), z: griff, ell: mische(0.5, 0.05, zurueck) });
+  p.beckenZ += mische(-0.1, -0.24, zurueck);
+  p.beuge += mische(0.4, -0.34 - ruck * 0.07, zurueck);
+  p.kopfNick += mische(-0.1, 0.24, zurueck);
+  greifeMoebel(p, l, mische(0.3, 0.05, zurueck), 0);
   anstrengung(p, l, 0.6 + ruck * 0.25);
+}
+
+/** Hier fassen alle drei beim Ziehen und Schieben an, in Hausmetern vor und über dem Ursprung. */
+export const GRIFF = { vor: 0.33, hoch: 0.42 };
+
+/** Beide Hände an dieselbe Stelle im Raum statt relativ zur Schulter: So passt der Griff bei jeder Körpergröße. */
+function greifeMoebel(p: Pose, l: Lauf, ell: number, auf: number): void {
+  const B = l.bau.bein;
+  haende(p, { raum: 1, rx: 0.11 / B, ry: GRIFF.hoch / B, rz: GRIFF.vor / B, ell, auf });
 }
 
 function schieben(p: Pose, l: Lauf): void {
   gehen(p, l, 0, 0.5);
   const ruck = Math.cos(l.gang.phase * Math.PI * 4) * l.gang.anteil;
   p.beckenY = Math.min(p.beckenY, 0.8);
-  p.beckenZ -= 0.3;
-  p.beuge += 0.72 + ruck * 0.05;
-  p.kopfNick += 0.12 - ruck * 0.06;
-  haende(p, { x: 0.05, y: 0.02, z: 0.8 + ruck * 0.04, ell: 0.35, auf: 0.9 });
+  p.beckenZ -= 0.42;
+  p.beuge += 0.6 + ruck * 0.05;
+  p.kopfNick += 0.02 - ruck * 0.06;
+  greifeMoebel(p, l, 0.35, 0.9);
   anstrengung(p, l, 0.75 + ruck * 0.2);
 }
 
@@ -287,8 +295,8 @@ function gefangen(p: Pose, l: Lauf): void {
   p.beuge += 0.16;
   p.kopfNick -= mische(0.3, 0.05, klopft);
   p.kopfGier += (1 - klopft) * welle(u * 1.2) * 0.4;
-  hand(p, 'L', { x: 0.22, y: 0.18, z: 0.72, ell: 0.6, auf: 1 });
-  hand(p, 'R', { x: 0.22, y: 0.18 + klopft * 0.2, z: 0.72 - Math.max(0, k) * 0.22, ell: 0.6, auf: 1 - klopft });
+  hand(p, 'L', { x: 0.12, y: 0.2, z: 0.86, ell: 0.35, auf: 1 });
+  hand(p, 'R', { x: 0.12, y: 0.2 + klopft * 0.2, z: 0.86 - Math.max(0, k) * 0.22, ell: 0.6, auf: 1 - klopft });
   fuss(p, 'L', { x: 1.1, z: 0.12 });
   fuss(p, 'R', { x: 1.1, z: -0.25, kipp: 0.25, y: 0.03 });
   lege(p, { auge: 1.15, blickY: 0.7 * (1 - klopft), zorn: -1, braue: 0.6, mundBreit: 0.7, mundBogen: -0.75, mundAuf: klopft * (0.3 + 0.25 * Math.abs(k)) });

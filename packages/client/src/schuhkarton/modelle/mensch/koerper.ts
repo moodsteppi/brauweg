@@ -102,13 +102,13 @@ export class Koerper {
       });
       const h = bau.hand, handK = n.neuerKnochen(), daumen = n.neuerKnochen(), finger = n.neuerKnochen();
       n.kugel(handK, f.haut, [0, h * 0.5, 0], [h * 0.84, h, h * 0.7], fein ? [7, 10] : [5, 7]);
-      n.kugel(daumen, f.haut, [0, h * 0.42, 0], [h * 0.3, h * 0.55, h * 0.3], [4, 6]);
+      n.kugel(daumen, f.haut, [0, h * 0.42, 0], [h * 0.3, h * 0.55, h * 0.3], [4, 6], { umriss: 0.45 });
       n.kugel(finger, f.haut, [0, h * 0.62, 0], [h * 0.26, h * 0.8, h * 0.26], [5, 6]);
       return { schlauch, hand: handK, daumen, finger };
     };
     this.arme = { L: arm(), R: arm() };
 
-    const bein = (): Bein => {
+    const bein = (seite: Seite): Bein => {
       const [sb, sh, sl] = bau.schuh;
       const schlauch = n.schlauch({
         gelenke: GLIEDKNOCHEN, laenge: this.beinlaenge, ringe: fein ? 8 : 5, spalten: fein ? 10 : 7,
@@ -116,6 +116,7 @@ export class Koerper {
         farben: [{ farbe: f.hose, bis: 0.74 }, { farbe: f.akzent, bis: 1 }],
       });
       const schuh = n.neuerKnochen();
+      n.knochen[schuh]!.name = `schuh${seite}`;
       // Unten abgeflacht; der Ursprung liegt am Knöchel.
       n.kugel(schuh, f.schuh, [0, sh - this.knoechel, sl * 0.36], [sb, sh, sl], fein ? [8, 12] : [6, 8], {
         form: (p) => {
@@ -126,7 +127,7 @@ export class Koerper {
       });
       return { schlauch, schuh };
     };
-    this.beine = { L: bein(), R: bein() };
+    this.beine = { L: bein('L'), R: bein('R') };
 
     // Kopf
     this.kopf = n.neuerKnochen();
@@ -546,7 +547,7 @@ export class Koerper {
     v4.copy(VORN).applyQuaternion(qk).lerp(HOCH, s);
     v4.addScaledVector(v3, -v4.dot(v3)).normalize();
     qt.setFromRotationMatrix(mt.makeBasis(v5.crossVectors(v3, v4), v3, v4));
-    this.setze(this.loeffel, v1.copy(weg).lerp(this.haende.R, l), qt, l * mische(1, 0.62, s));
+    this.setze(this.loeffel, v1.copy(weg).lerp(this.haende.R, l), qt, l * mische(0.84, 0.62, s));
     v1.copy(this.haende.L);
     v1.y += bau.hand * 0.35;
     qt.slerpQuaternions(qw, qr, 0.2);

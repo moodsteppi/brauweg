@@ -42,7 +42,7 @@ export interface Menschfigur {
 /** So lange steht ein Zeichen nach dem letzten Aufruf. */
 const ZEICHENDAUER = 2.5;
 /** Breiter trägt niemand etwas vor sich her, ohne dass es die Figur verdeckt. */
-const TRAGBREITE = 0.66;
+const TRAGBREITE = 0.52;
 /** Mehr Weg in einem Bild ist ein Umsetzen und kein Schritt. */
 const SPRUNG = 0.7;
 /** So lange nach der letzten echten Bewegung gilt noch, was gemessen wurde. */
@@ -59,7 +59,9 @@ export function baueMensch({ farbe, guete }: Menschauftrag): Menschfigur {
   let t = 0, zeit = 0;
   let geste: Zeichenname | null = null, gesteT = 0, gesteRest = 0, gesteKraft = 0, blasengroesse = 0, blasentempo = 0;
   let last: Object3D | null = null, lastMass = 1, lastKraft = 0;
-  const lastTiefe = new Vector3();
+  /** Eigene Größe der Last; wer sie zurückbekommt, bekommt sie so zurück, wie er sie gab. */
+  const lastEigen = new Vector3(1, 1, 1);
+  const lastTiefe = new Vector3(), lastMitte = new Vector3();
 
   const ort = new Vector3(), gier = { ist: 0 };
   let kennt = false, bewegt = Infinity;
@@ -123,6 +125,13 @@ export function baueMensch({ farbe, guete }: Menschauftrag): Menschfigur {
     blase.groesse(Math.max(0, blasengroesse));
   }
 
+  function legeAb(): void {
+    if (!last) return;
+    last.removeFromParent();
+    last.scale.copy(lastEigen);
+    last = null;
+  }
+
   return {
     gruppe,
     zustand(name, neu = 0) {
@@ -136,17 +145,19 @@ export function baueMensch({ farbe, guete }: Menschauftrag): Menschfigur {
     },
     tragen(objekt) {
       if (objekt === last) return;
-      last?.removeFromParent();
+      legeAb();
+      if (!objekt) return;
       last = objekt;
-      if (!last) return;
+      lastEigen.copy(last.scale);
       last.position.set(0, 0, 0);
       last.rotation.set(0, 0, 0);
-      last.scale.setScalar(1);
       last.removeFromParent();
-      const g = new Box3().setFromObject(last).getSize(lastTiefe);
+      const kasten = new Box3().setFromObject(last), g = kasten.getSize(lastTiefe);
       const mass = Math.max(g.x, g.y * 0.9, g.z);
       lastMass = mass > 0 && Number.isFinite(mass) ? Math.min(1, TRAGBREITE / mass) : 1;
       g.multiplyScalar(lastMass);
+      // Manche Gegenstände haben ihren Ursprung unten, manche in der Mitte. Gehalten wird immer die Mitte.
+      if (kasten.isEmpty()) lastMitte.set(0, 0, 0); else kasten.getCenter(lastMitte).multiplyScalar(lastMass);
       gruppe.add(last);
     },
     zeichen(name) {
@@ -175,13 +186,12 @@ export function baueMensch({ farbe, guete }: Menschauftrag): Menschfigur {
       blase.netz.position.copy(koerper.scheitel);
       if (last) {
         const { L, R } = koerper.haende;
-        last.scale.setScalar(lastMass);
-        last.position.set((L.x + R.x) / 2, Math.max(0.02, (L.y + R.y) / 2 - lastTiefe.y * 0.35), Math.max((L.z + R.z) / 2, bau.profil[1]![1] * bau.tiefe + lastTiefe.z / 2 + 0.02));
+        last.scale.copy(lastEigen).multiplyScalar(lastMass);
+        last.position.set((L.x + R.x) / 2, Math.max(0.02 + lastTiefe.y / 2, (L.y + R.y) / 2 + lastTiefe.y * 0.15), Math.max((L.z + R.z) / 2, bau.profil[1]![1] * bau.tiefe + lastTiefe.z / 2 + 0.02)).sub(lastMitte);
       }
     },
     entsorgen() {
-      last?.removeFromParent();
-      last = null;
+      legeAb();
       koerper.entsorgen();
       blase.entsorgen();
       werkstoffe.entsorgen();

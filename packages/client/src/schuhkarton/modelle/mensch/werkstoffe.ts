@@ -30,8 +30,11 @@ export function baueWerkstoffe(): Werkstoffe {
       .replace('#include <common>', '#include <common>\nattribute float aUmriss;')
       .replace('#include <skinning_vertex>', `#include <skinning_vertex>
         {
+          float hoehe = transformed.y;
           float weite = -(modelViewMatrix * vec4(transformed, 1.0)).z;
           transformed += normalize(objectNormal) * aUmriss * clamp(weite * 0.0024, 0.006, 0.024);
+          // Unter den Sohlen läge die Linie im Boden und die Schuhe wären unten offen.
+          transformed.y = max(transformed.y, min(hoehe, 0.004));
         }`);
   };
   umriss.customProgramCacheKey = () => 'schuhkarton-mensch-umriss';

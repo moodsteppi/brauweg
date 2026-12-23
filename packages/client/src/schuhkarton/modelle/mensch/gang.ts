@@ -25,7 +25,7 @@ export const GANGARTEN = {
   rennen: { boden: [0.42, 0.3], weite: [0.6, 0.26, 1.4], hub: 0.55, spur: 0.7 },
 } as const satisfies Record<string, Gangart>;
 
-export interface Fuss { x: number; z: number; y: number; unten: boolean; abX: number; abZ: number; kipp: number }
+export interface Fuss { x: number; z: number; y: number; unten: boolean; abX: number; abZ: number; kipp: number; /** Drehung gegen den Körper: Ein stehender Fuß dreht in der Kurve nicht mit. */ dreh: number; abDreh: number }
 
 export class Gang {
   /** 0 bis 1, ein ganzer Doppelschritt. Bei 0 setzt der linke Fuß auf. */
@@ -47,7 +47,7 @@ export class Gang {
   readonly fuesse: [Fuss, Fuss];
 
   constructor(private readonly bau: Koerperbau) {
-    const f = (): Fuss => ({ x: 0, z: 0, y: 0, unten: true, abX: 0, abZ: 0, kipp: 0 });
+    const f = (): Fuss => ({ x: 0, z: 0, y: 0, unten: true, abX: 0, abZ: 0, kipp: 0, dreh: 0, abDreh: 0 });
     this.fuesse = [f(), f()];
   }
 
@@ -73,12 +73,19 @@ export class Gang {
     if (los) {
       // Losgehen aus dem Stand: links steht unter der Hüfte, rechts schwingt gerade vorbei.
       this.phase = this.boden / 2;
-      for (const f of this.fuesse) { f.x = f.z = f.y = f.abX = f.abZ = 0; f.unten = f === this.fuesse[0]; }
+      for (const f of this.fuesse) { f.x = f.z = f.y = f.abX = f.abZ = f.dreh = f.abDreh = 0; f.unten = f === this.fuesse[0]; }
     }
     const dauer = this.weite / Math.max(0.05, this.boden * this.tempo);
     if (v > 0.05) this.phase = bruch(this.phase + dt / dauer);
 
-    const s = Math.sin(-drehung), c = Math.cos(drehung);
+    // Schiebt einen stehenden Fuß um den Anteil `a` dieses Bildes weiter: Am Ort bleiben heißt, sich aus Sicht
+    // der Figur zurückzubewegen und zurückzudrehen. Erst drehen, dann schieben: Der Weg gilt in der neuen Blickrichtung.
+    const steht = (f: Fuss, seite: number, a: number): void => {
+      const s = Math.sin(-drehung * a), c = Math.cos(drehung * a), x = f.x + seite, z = f.z;
+      f.x = x * c + z * s - seite - dx * a;
+      f.z = z * c - x * s - dz * a;
+      f.dreh -= drehung * a;
+    };
     this.fuesse.forEach((f, i) => {
       const seite = (i === 0 ? 1 : -1) * this.bau.huefte * art.spur;
       const ph = bruch(this.phase + i * 0.5), zielX = this.richtungX * this.weite * 0.5, zielZ = this.richtungZ * this.weite * 0.5;
@@ -86,23 +93,30 @@ export class Gang {
         if (!f.unten) {
           f.unten = true;
           // Der Rest des Bildes nach dem Aufsetzen zählt schon als Stand.
-          const rest = Math.min(dt, ph * dauer) / dt;
-          f.x = zielX - dx * rest;
-          f.z = zielZ - dz * rest;
-        } else {
-          const x = f.x + seite - dx, z = f.z - dz;
-          f.x = x * c + z * s - seite;
-          f.z = z * c - x * s;
-        }
+          f.x = zielX;
+          f.z = zielZ;
+          f.dreh = 0;
+          steht(f, seite, Math.min(dt, ph * dauer) / dt);
+        } else steht(f, seite, 1);
         f.y = 0;
         const u = ph / this.boden;
         // Ferse hebt am Ende ab, beim Gehen setzt sie zuerst auf.
         f.kipp = stufe(0.72, 1, u) * 0.55 * this.richtungZ - (1 - stufe(0, 0.2, u)) * 0.3 * this.richtungZ * (1 - this.flug);
       } else {
-        if (f.unten) { f.unten = false; f.abX = f.x; f.abZ = f.z; }
-        const u = (ph - this.boden) / (1 - this.boden), w = stufe(0, 1, u);
-        f.x = mische(f.abX, zielX, w);
-        f.z = mische(f.abZ, zielZ, w);
+        if (f.unten) {
+          f.unten = false;
+          // Bis zum Abheben stand er noch, also zählt dieser Teil des Bildes als Weg am Boden.
+          steht(f, seite, klemme(1 - ((ph - this.boden) * dauer) / dt, 0, 1));
+          f.abX = f.x;
+          f.abZ = f.z;
+          f.abDreh = f.dreh;
+        }
+        // Er löst sich und landet mit dem Tempo des Bodens; sonst schleift er im ersten und letzten Bild mit.
+        const u = (ph - this.boden) / (1 - this.boden), w = stufe(0, 1, u), lang = (v * dauer * (1 - this.boden));
+        const mit = -Math.min(lang, this.weite * 1.3) * u * (1 - u) * (1 - u) + Math.min(lang, this.weite) * u * u * (1 - u);
+        f.x = mische(f.abX, zielX, w) + this.richtungX * mit;
+        f.z = mische(f.abZ, zielZ, w) + this.richtungZ * mit;
+        f.dreh = mische(f.abDreh, 0, w);
         f.y = Math.sin(Math.PI * u) * art.hub * B * klemme(0.45 + this.tempo * 0.4, 0.45, 1);
         f.kipp = (mische(0.75, -0.3, stufe(0, 0.85, u)) * (0.6 + 0.4 * this.flug)) * this.richtungZ;
       }

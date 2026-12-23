@@ -2,7 +2,7 @@
  * Probeseite der drei Menschen. Ohne Schalter zum Anfassen, mit `?bild=` als Standbild:
  *
  *   ?bild=alle              alle drei nebeneinander, von vorn, von der Seite, von hinten und von oben
- *   ?bild=<zustand>         vier Bilder des Ablaufs, oben schräg von vorn, unten von oben
+ *   ?bild=<zustand>         vier Bilder des Ablaufs: schräg von vorn, von oben, von hinten
  *   ?bild=zustaende         jeder Zustand ein Bild
  *   ?bild=zeichen           jedes Zeichen ein Bild, `?sicht=oben` von oben
  *   ?bild=ablauf            zehn Sekunden Spiel als Bildfolge, zwei Bilder je Sekunde
@@ -13,12 +13,12 @@
  */
 import {
   ACESFilmicToneMapping, BoxGeometry, Color, CylinderGeometry, DirectionalLight, DoubleSide, Group, HemisphereLight, Mesh, MeshToonMaterial,
-  PCFShadowMap, PerspectiveCamera, PlaneGeometry, Scene, Vector3, WebGLRenderer, type Object3D,
+  PCFShadowMap, PerspectiveCamera, PlaneGeometry, Scene, TorusGeometry, Vector3, WebGLRenderer, type Object3D,
 } from 'three';
 
 import { baueMensch, type Menschfigur, type MenschZeichenname, type MenschZustandsname } from '../modelle/mensch';
 import { ZEICHEN, type Zeichenname } from '../modelle/mensch/zeichen';
-import { SITZHOEHE, ZUSTAENDE, type Zustandsname } from '../modelle/mensch/zustaende';
+import { GRIFF, SITZHOEHE, ZUSTAENDE, type Zustandsname } from '../modelle/mensch/zustaende';
 
 const frage = new URLSearchParams(location.search);
 const guete = frage.get('guete') === 'niedrig' ? 'niedrig' : 'hoch';
@@ -30,8 +30,8 @@ const TEMPO: Partial<Record<Zustandsname, number>> = { laufen: 2.4, schleichen: 
 const TAKT: Partial<Record<Zustandsname, readonly [number, number]>> = {
   stehen: [1, 1.7], laufen: [1, 0.09], schleichen: [1, 0.2], ziehen: [1, 0.17], schieben: [1, 0.17], tragen: [1, 0.1], rennen: [1, 0.075],
   klettern: [1, 0.24], graben: [1.48, 0.185], verstecken: [1.2, 0.55], schlafen: [1.5, 1.2], essen: [1.9, 0.42], sofa: [1.5, 0.45],
-  gehoben: [1, 0.6], zappeln: [1, 0.08], gefangen: [1.2, 0.52], rutschen: [1, 0.15], jubeln: [0.9, 0.12], traurig: [1, 0.75],
-  stolpern: [0.12, 0.33], benutzen: [1, 0.27], beleidigt: [1, 0.2],
+  gehoben: [1, 0.6], zappeln: [1, 0.08], gefangen: [1.2, 0.42], rutschen: [1, 0.15], jubeln: [0.9, 0.12], traurig: [1, 0.75],
+  stolpern: [0.12, 0.41], benutzen: [1, 0.27], beleidigt: [1, 0.2],
 };
 
 const renderer = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: bild !== null });
@@ -67,13 +67,17 @@ function kiste(b: number, h: number, t: number, farbe: string): Mesh {
   m.castShadow = m.receiveShadow = true;
   return m;
 }
-function requisite(z: Zustandsname, nummer: number): Object3D | null {
-  const reich = [0.44, 0.46, 0.42][nummer]!;
+function requisite(z: Zustandsname): Object3D | null {
   const g = new Group();
   if (z === 'ziehen' || z === 'schieben') {
-    const m = kiste(0.8, 0.62, 0.5, '#c9a06a');
-    m.position.z = reich + (z === 'ziehen' ? 0.27 : 0.3);
+    const m = kiste(0.62, 0.58, 0.4, '#c9a06a'), vorn = GRIFF.vor + (z === 'ziehen' ? 0.06 : 0.035);
+    m.position.z = vorn + 0.2;
     g.add(m);
+    if (z === 'ziehen') {
+      const stange = kiste(0.4, 0.035, 0.035, '#7a3358');
+      stange.position.set(0, GRIFF.hoch - 0.02, GRIFF.vor + 0.005);
+      g.add(stange);
+    }
   } else if (z === 'klettern') {
     const m = kiste(0.9, 1.7, 0.4, '#b98f5e');
     m.position.z = 0.46;
@@ -85,8 +89,10 @@ function requisite(z: Zustandsname, nummer: number): Object3D | null {
     g.add(sitz, lehne);
   } else if (z === 'schlafen') g.add(kiste(0.95, 0.02, 1.5, '#5f97a8'));
   else if (z === 'gefangen') {
-    const glas = new Mesh(new CylinderGeometry(0.44, 0.56, 1.35, 28, 1, true).translate(0, 0.675, 0), new MeshToonMaterial({ color: '#cfe6ec', transparent: true, opacity: 0.28, side: DoubleSide, depthWrite: false }));
-    g.add(glas);
+    const glas = new Mesh(new CylinderGeometry(0.36, 0.43, 1.3, 32, 1, true).translate(0, 0.65, 0), new MeshToonMaterial({ color: '#cfe6ec', transparent: true, opacity: 0.17, side: DoubleSide, depthWrite: false }));
+    const rand = new Mesh(new TorusGeometry(0.36, 0.012, 6, 40).rotateX(Math.PI / 2).translate(0, 1.3, 0), stoff('#5f97a8'));
+    const fuss = new Mesh(new TorusGeometry(0.43, 0.014, 6, 40).rotateX(Math.PI / 2).translate(0, 0.014, 0), stoff('#5f97a8'));
+    g.add(glas, rand, fuss);
   } else return null;
   return g;
 }
@@ -100,22 +106,22 @@ const plaetze: Platz[] = ([0, 1, 2] as const).map((farbe) => {
 });
 
 /** Setzt die Figuren in eine Reihe. */
-function reihe(abstand: number, gier = 0): void {
-  plaetze.forEach((p, i) => { p.traeger.position.set((i - 1) * abstand, 0, 0); p.traeger.rotation.set(0, gier, 0); });
+function reihe(abstand: number, gier = 0, mitte = 0): void {
+  plaetze.forEach((p, i) => { p.traeger.position.set((i - 1) * abstand + mitte, 0, 0); p.traeger.rotation.set(0, gier, 0); });
 }
 
 function stelle(z: Zustandsname): void {
-  reihe(z === 'ziehen' || z === 'schieben' || z === 'schlafen' || z === 'sofa' ? 1.2 : 0.88, GIER[z] ?? 0);
-  plaetze.forEach((p, i) => {
+  reihe(ABSTAND[z] ?? 0.92, GIER[z] ?? 0, MITTE[z] ?? 0);
+  plaetze.forEach((p) => {
     p.beiwerk?.removeFromParent();
-    p.beiwerk = requisite(z, i);
+    p.beiwerk = requisite(z);
     if (p.beiwerk) p.traeger.add(p.beiwerk);
     p.figur.zustand(z, TEMPO[z] ?? 0);
-    p.figur.tragen(z === 'tragen' ? kiste(0.55, 0.42, 0.42, '#c9a06a') : null);
+    p.figur.tragen(z === 'tragen' ? kiste(0.44, 0.3, 0.34, '#c9a06a') : null);
     p.figur.gruppe.position.y = z === 'gehoben' || z === 'zappeln' ? 0.55 : z === 'klettern' ? 0.3 : z === 'schlafen' ? 0.02 : 0;
     p.traeger.rotation.x = z === 'rutschen' ? 0.22 : 0;
   });
-  boden.visible = z !== 'rutschen';
+  boden.rotation.x = -Math.PI / 2 + (z === 'rutschen' ? 0.22 : 0);
 }
 
 const rechne = (dauer: number): void => {
@@ -124,9 +130,13 @@ const rechne = (dauer: number): void => {
 
 interface Blick { von: readonly [number, number, number]; auf: readonly [number, number, number]; weit?: number }
 const VORN: Blick = { von: [1.5, 2, 5.2], auf: [0, 0.6, 0], weit: 21 };
-const OBEN: Blick = { von: [0, 5.2, 3.4], auf: [0, 0.4, 0], weit: 19 };
+const OBEN: Blick = { von: [0, 5.2, 3.4], auf: [0, 0.45, 0], weit: 20 };
+const HINTEN: Blick = { von: [-1.5, 2.2, -5.2], auf: [0, 0.6, 0], weit: 21 };
 /** Zustände, bei denen ein Gegenstand vor der Figur steht, zeigen sie von der Seite oder von hinten. */
-const GIER: Partial<Record<Zustandsname, number>> = { ziehen: 1.1, schieben: 1.1, klettern: 2.5, tragen: 0.6, schlafen: -1.2, graben: 0.7 };
+const GIER: Partial<Record<Zustandsname, number>> = { ziehen: 1.2, schieben: 1.2, klettern: 2.5, tragen: 0.6, schlafen: -1.2, graben: 0.7 };
+/** Was vor oder hinter der Figur steht, zählt für die Bildmitte mit. */
+const MITTE: Partial<Record<Zustandsname, number>> = { ziehen: -0.3, schieben: -0.3, tragen: -0.12, schlafen: -0.14 };
+const ABSTAND: Partial<Record<Zustandsname, number>> = { ziehen: 1.35, schieben: 1.35, schlafen: 1.35, sofa: 1.2, klettern: 1.05, rutschen: 1.1, zappeln: 1.1, stolpern: 1.1, graben: 1.05, gefangen: 1 };
 const kamera = new PerspectiveCamera(30, 1, 0.1, 80);
 
 /** Zeichnet in ein Feld eines Rasters; `x`, `y` zählen von oben links. */
@@ -197,7 +207,7 @@ function standbild(name: string): void {
   const oben = frage.get('sicht') === 'oben';
   if (name === 'alle') {
     reihe(0.95);
-    rechne(1.2);
+    rechne(0.8);
     const nah: Blick = { von: [0, 1.15, 5.2], auf: [0, 0.6, 0], weit: 16 };
     zelle(0, 0, 2, 2, nah, 'vorn');
     reihe(0.95, 0.7);
@@ -229,7 +239,7 @@ function standbild(name: string): void {
     let n = 0;
     for (let i = 0; i < 20; i++) {
       for (; n <= i * 30 + 15; n++) regie(n * BILD, BILD);
-      zelle(i % 5, Math.floor(i / 5), 5, 4, { von: [0, 3.6, 6.6], auf: [0, 0.45, 0.2], weit: 26 }, `${((n - 1) * BILD).toFixed(1).replace('.', ',')} s`);
+      zelle(i % 5, Math.floor(i / 5), 5, 4, { von: [0, 3.4, 6.6], auf: [0, 0.72, 0.2], weit: 26 }, `${((n - 1) * BILD).toFixed(1).replace('.', ',')} s`, 1.45);
     }
   } else if (name === 'wechsel') {
     const paare: [Zustandsname, Zustandsname][] = [['stehen', 'schlafen'], ['laufen', 'verstecken'], ['schlafen', 'rennen'], ['jubeln', 'sofa']];
@@ -248,9 +258,10 @@ function standbild(name: string): void {
     rechne(ab);
     for (let i = 0; i < 4; i++) {
       if (i) rechne(takt);
-      const eng = plaetze[2]!.traeger.position.x < 1 ? 1.32 : 1.6;
-      zelle(i, 0, 4, 2, VORN, `${z} · ${(ab + i * takt).toFixed(2).replace('.', ',')} s`, eng);
-      zelle(i, 1, 4, 2, OBEN, '', eng);
+      const eng = 1.32 * Math.max(1.06, (ABSTAND[z] ?? 0) / 0.92);
+      zelle(i, 0, 4, 3, VORN, `${z} · ${(ab + i * takt).toFixed(2).replace('.', ',')} s`, eng);
+      zelle(i, 1, 4, 3, OBEN, '', eng);
+      zelle(i, 2, 4, 3, HINTEN, '', eng);
     }
   }
 }
