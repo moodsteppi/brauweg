@@ -96,7 +96,7 @@ export default {
 
   // Einladung, die man selbst bekommt
   'sg.einladung': 'Invitation',
-  'sg.einladung.titel': '{name} invites you to their party',
+  'sg.einladung.titel': '{name} invited you',
   'sg.einladung.unter': '{n} in the party · {spiel}',
   'sg.einladung.probe': 'Party 2/8 · Mode: Golf · Piratenbucht',
   'sg.beitreten': 'Join',
@@ -144,8 +144,8 @@ export default {
   'sg.passt.zuViele.eins': 'max. {n} player',
   'sg.passt.zuViele.mehr': 'max. {n} players',
   'sg.passt.controller': 'Phones as controllers',
-  'sg.passt.schnell': 'Online quick play',
-  'sg.passt.onlineBis': 'Online · up to {n} players',
+  'sg.passt.schnell': 'Quick play',
+  'sg.passt.onlineBis': 'Online · up to {n}',
   'sg.passt.geraet': 'On this device',
   'sg.passt.botsFuellen.eins': '{n} bot fills in',
   'sg.passt.botsFuellen.mehr': '{n} bots fill in',
@@ -258,7 +258,7 @@ export default {
   'sg.neu.fehler': 'Request didn’t go through',
   'sg.neu.anfragen': 'Add',
   'sg.neu.nichtGefunden': 'Can’t find them?',
-  'sg.neu.schickLink': 'Send a link, whoever opens it is in',
+  'sg.neu.schickLink': 'Share a link and they’re in',
   'sg.freund.inGruppe.eins': 'In a party of {n}',
   'sg.freund.inGruppe.mehr': 'In a party of {n}',
   'sg.freund.online': 'Online · in the hub',
