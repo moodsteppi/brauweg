@@ -77,7 +77,11 @@ export const tischflucht: RegelteilFabrik = () => {
 
   function becherFuehren(k: Kontext, dt: number): void {
     const { welt } = k, b = welt.alien.becher;
-    if (!b) return;
+    if (!b) {
+      // Hat ein anderer Regelteil den Becher fortgenommen, soll niemand gefangen stehen bleiben.
+      for (const f of welt.menschen) if (f.zustand === 'gefangen') insHaus(welt, f);
+      return;
+    }
     if (stand === 'unten') {
       rest -= dt;
       if (rest > 1e-9) return;

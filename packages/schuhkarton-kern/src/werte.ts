@@ -185,10 +185,10 @@ export const PAKET_WEG = {
 } as const;
 
 export const TISCHFLUCHT = {
-  /** Meter je Sekunde, mit denen der schwebende Becher seinem Ziel folgt. */
-  becherTempo: 8,
+  /** Meter je Sekunde, mit denen der schwebende Becher seinem Ziel folgt; so schnell wie die Hand. */
+  becherTempo: 12,
   /** So lange ist der Schatten zu sehen, bevor der Becher aufschlägt. Sein Ort steht dann schon fest. */
-  anlauf: 0.6,
+  anlauf: 0.5,
   /** Berührt der Becher mit diesem Halbmesser hohe Deckung, prallt er ab. Größer als becherRadius + Figur. */
   becherRand: 0.9,
   /** So lange nach der letzten Bewegung stellt das Alien den Becher weg. */

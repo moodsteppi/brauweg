@@ -20,7 +20,7 @@
  *    geschüttelt wird.
  */
 import { alienWach } from './bewegung.js';
-import { grundflaeche, hausGrenzen } from './haus.js';
+import { grundflaeche, hausGrenzen, klemme } from './haus.js';
 import type { Aktion, Json, Kontext, Mensch, Moebel, RegelteilFabrik, Welt } from './typen.js';
 import { abstand, benommen, haendeFrei, hinaus } from './turm.js';
 import { entferneMoebel, freierPlatz, menschAnSitz, menschVon, moebelVon } from './welt.js';
@@ -41,12 +41,16 @@ function aussteigen(welt: Welt, f: Mensch): void {
   f.versteckIn = null;
   f.zustand = 'steht';
   f.zustandBis = 0;
-  Object.assign(f, freierPlatz(welt, 'haus', f));
+  // Hängt die Kiste gerade in der Hand über dem Tisch, geht es trotzdem im Haus weiter.
+  const g = hausGrenzen(welt.zimmer);
+  Object.assign(f, freierPlatz(welt, 'haus', { x: klemme(f.x, g.x0, g.x1), z: klemme(f.z, g.z0, g.z1) }));
 }
 
 export const paket: RegelteilFabrik = () => {
   /** Ende des Schüttelns, sonst null. */
   let schuetteltBis: number | null = null;
+  /** Das Geräusch gehört in den Takt, nicht in handeln(): Sonst übersähe es, wer nur den Takt auswertet. */
+  let klappert = false;
 
   /** Merkt sich die älteste Kiste im Haus und lässt eine verschwundene los. */
   function kisteFinden(k: Kontext): Moebel | undefined {
@@ -90,6 +94,10 @@ export const paket: RegelteilFabrik = () => {
     const { welt } = k;
     const f = welt.wege.paket.insasse === null ? undefined : menschVon(welt, welt.wege.paket.insasse);
     entferneMoebel(welt, kiste.id);
+    // Hält das Alien sie gerade fest, bleibt nichts in der Hand zurück. Warten hieße: Festhalten sperrt den Weg.
+    const a = welt.alien;
+    if (a.haelt?.art === 'moebel' && a.haelt.id === kiste.id) a.haelt = null;
+    if (a.prueft?.moebel === kiste.id) a.prueft = null;
     k.melde({ art: 'kisteAbgeholt', moebel: kiste.id });
     if (f) hinaus(k, f, { art: 'paket', tunnel: null }, PAKET_WEG.ablage);
     kisteFinden(k);
@@ -134,6 +142,7 @@ export const paket: RegelteilFabrik = () => {
     if (!inRuhe(welt, kiste) || welt.zeit > p.abholungUm - PAKET_WEG.schuettelSperre) return false;
     p.geschuettelt = true;
     schuetteltBis = welt.zeit + PAKET_WEG.schuettelDauer;
+    klappert = true;
     kiste.zustand = 'wackelt';
     return true;
   }
@@ -146,8 +155,8 @@ export const paket: RegelteilFabrik = () => {
       if (!kiste) return;
       insasseFuehren(k, kiste);
       if (schuetteltBis !== null) {
-        // Das Geräusch gehört in den Takt, nicht in handeln(): laerm.ts wertet nur aus, was in diesem Takt entstand.
-        if (kiste.zustand !== 'wackelt' || schuetteltBis - PAKET_WEG.schuettelDauer >= welt.zeit - 1e-9) k.geraeusch('rutschen', kiste.x, kiste.z, PAKET_WEG.laermSchuetteln);
+        if (klappert) k.geraeusch('rutschen', kiste.x, kiste.z, PAKET_WEG.laermSchuetteln);
+        klappert = false;
         kiste.zustand = 'wackelt';
         if (welt.zeit < schuetteltBis) return;
         schuettelnEnden(k, kiste);
