@@ -3,6 +3,7 @@
 // eine Geometrie (Laufräder dunkel, Rahmen weiß → Instanzfarbe färbt nur den Rahmen), nur im Umkreis gezeichnet.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { imLaternenlicht } from './laternen.ts';
 
 const FARBEN = [0x17171a, 0x8c8f94, 0x22386b, 0x861612, 0x1d5128, 0xd8d8d0, 0x9c7428, 0x17171a];
 
@@ -69,7 +70,7 @@ export class Raeder {
 
   /** liste: [x, y, boden, richtungX, richtungY, farbe, neigung] in Datenkoordinaten (x Ost, y Nord) */
   constructor(private liste: number[][], private weit = 110, schatten = true) {
-    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.2 });
+    const mat = imLaternenlicht(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.2 }));
     // Sorte je Rad: umgefallen aus den Daten, ausgeschlachtet (~11 % der stehenden) per Ortshash, ohne die gebackene Liste zu ändern
     const sorte = liste.map(([x, y, , , , , kipp]) => Math.abs(kipp) > 1 ? 1 : Math.abs(Math.sin(x * 12.9898 + y * 78.233) * 43758.5453) % 1 < 0.11 ? 2 : 0);
     const zahl = [0, 1, 2].map((k) => sorte.filter((s) => s === k).length);

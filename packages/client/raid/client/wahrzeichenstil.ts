@@ -81,40 +81,44 @@ vec3 turmstein(vec2 w, float s) {
   c *= 0.82 + 0.36 * rauschen(w * 5.0);
   return mix(c, vec3(0.27, 0.215, 0.21), fuge * 0.4);
 }
-// Bruchstein-Schichtmauerwerk (Westbau): liegende Lagen unterschiedlicher Höhe, kurze und lange Steine
+// 23.12. (Abhakliste: Albanikirchhof, Rathaus, Johannis): Bruchstein als wilde, rundliche Lesesteine statt gleichmäßiger Lagen mit
+// rechteckigen Steinen. Voronoi-Zellen (im Mittel 48 × 28 cm, verzogen), jeder Stein nach außen gerundet (Mörtel füllt die Zwickel),
+// oben Licht, unten Schattenkante (Mörtel liegt zurück), körnige Oberfläche. Wird ein Stein kleiner als rund drei Bildpunkte, gehen
+// Fugen, Kanten und Körnung in den Mittelwert über – sonst flimmert die Wand aus der Ferne. Farben wie vorher (Fotos Johannis/Rathaus)
 vec3 bruchstein(vec2 w, float s) {
-  // Lagenhöhe schwankt je Lage zwischen 18 und 36 cm
-  float y = w.y, lage = 0.0, y0 = 0.0, lh = 0.27;
-  float grob = floor(y / 2.16);           // 8 Lagen je Block → ungefähr gleiche Gesamthöhe
-  float yy = y - grob * 2.16; y0 = grob * 2.16;
-  for (int i = 0; i < 8; i++) {
-    float hh = 0.18 + 0.18 * h21(vec2(grob * 8.0 + float(i), s * 17.0));
-    if (yy < hh || i == 7) { lh = hh; lage = grob * 8.0 + float(i); break; }
-    yy -= hh;
+  vec2 p = w / vec2(0.48, 0.28) + vec2(s * 3.1, s * 1.7);
+  p += vec2(rauschen(p * 0.43 + s), rauschen(p * 0.43 + s + 7.3)) * 1.1 - 0.55; // verzogenes Netz: ungleich große, schiefe Steine
+  vec2 ip = floor(p), f = fract(p);
+  float d1 = 8.0, d2 = 8.0; vec2 r1 = vec2(0.0), c1 = vec2(0.0);
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    vec2 g = vec2(float(x), float(y)), o = vec2(h21(ip + g + 0.37), h21(ip + g + 19.7)) * 0.84 + 0.08, r = g + o - f;
+    float d = length(r);
+    if (d < d1) { d2 = d1; d1 = d; r1 = r; c1 = ip + g; } else if (d < d2) d2 = d;
   }
-  float fy = yy / lh;
-  // Foto Johannis: Steinlänge schwankt je Stein stark (15–90 cm); sechs Steine je Abschnitt, Abschnitte versetzt je Lage
-  float summe = 0.0;
-  for (int i = 0; i < 6; i++) summe += 0.15 + 0.75 * h21(vec2(lage * 6.0 + float(i), 4.0 + s));
-  float xs = w.x + h21(vec2(lage, 9.0)) * summe, gx = floor(xs / summe), xx = xs - gx * summe, lang = 0.4, fx = 0.5, si = 0.0;
-  for (int i = 0; i < 6; i++) {
-    float l = 0.15 + 0.75 * h21(vec2(lage * 6.0 + float(i), 4.0 + s));
-    if (xx < l || i == 5) { lang = l; fx = clamp(xx / l, 0.0, 1.0); si = float(i); break; }
-    xx -= l;
-  }
-  vec2 id = vec2(gx * 6.0 + si, lage);
-  // Steine leicht unregelmäßig: Fugenlinie wackelt
-  float wack = 0.06 * (rauschen(vec2(w.x * 3.0, lage)) - 0.5);
-  float fugeY = 1.0 - smoothstep(0.0, 0.03, min(fy + wack, 1.0 - fy - wack) * lh);
-  float fugeX = 1.0 - smoothstep(0.0, 0.035, min(fx, 1.0 - fx) * lang + 0.02 * (rauschen(vec2(lage * 3.1, w.y * 9.0)) - 0.5));
-  float fuge = max(fugeY, fugeX);
+  vec2 id = c1;
+  // Abstand zum Steinrand (Zelleneinheiten): Mitte zwischen zwei Steinen, an den Ecken ein Kreis je Stein → rundliche Umrisse
+  float rad = 0.6 + 0.22 * h21(id + 2.9), e = min(0.5 * (d2 - d1), rad - d1);
+  float fw = length(fwidth(p)), nah = 1.0 - smoothstep(0.22, 0.6, fw);
+  float fuge = 1.0 - smoothstep(0.035, 0.035 + max(0.05, fw * 1.2), e);
   // Foto Johannis-Westbau: hell grau-beiger Kalkbruchstein, einzelne bräunliche und graue Steine, helle Mörtelfugen
-  vec3 c = mix(vec3(0.52, 0.48, 0.39), vec3(0.7, 0.65, 0.53), h21(id + s)); // etwas gelblicher (Foto)
+  vec3 c = mix(vec3(0.52, 0.48, 0.39), vec3(0.7, 0.65, 0.53), h21(id + s));
   c = mix(c, vec3(0.42, 0.41, 0.39), step(0.72, h21(id + 3.7)) * 0.7);
   c = mix(c, vec3(0.6, 0.5, 0.4), step(0.87, h21(id + 8.1)) * 0.6);
-  c *= (0.84 + 0.24 * rauschen(w * 7.0)) * (1.0 - 0.1 * smoothstep(0.25, 0.5, abs(fy - 0.5)));
+  vec3 mittel = vec3(0.585, 0.545, 0.455);
+  c = mix(mittel, c, 0.1 + 0.9 * nah);
+  // gewölbte Steinköpfe: oben hell, unten zur Fuge hin dunkel; raue, körnige Oberfläche (aus der Nähe)
+  float rand = 1.0 - smoothstep(0.0, 0.2, e), unten = clamp(r1.y / max(d1, 0.02), -1.0, 1.0);
+  c *= 1.0 + nah * (0.13 * rand * max(-unten, 0.0) - 0.3 * rand * max(unten, 0.0) - 0.06 * (1.0 - smoothstep(0.0, 0.5, e)));
+  c *= (0.84 + 0.24 * rauschen(w * 7.0)) * (1.0 - nah * 0.16 * (rauschen(w * 31.0 + id) - 0.5));
   c *= 0.8 + 0.32 * rauschen(w * 0.35 + s * 3.0); // große Flecken (Verwitterung)
-  return mix(c, vec3(0.6, 0.58, 0.53), fuge * 0.55);
+  vec3 moertel = vec3(0.6, 0.58, 0.53) * (0.82 + 0.12 * rauschen(w * 13.0)) * (1.0 - 0.22 * nah * max(unten, 0.0) * fuge);
+  return mix(c, moertel, fuge * 0.75 * nah + 0.12 * (1.0 - nah));
+}
+// Anteil einer periodischen Fuge (Breite d am Anfang jeder Periode 1) über ein Fenster der Breite w um x gemittelt (Kastenfilter):
+// ersetzt step(fract(x), d) und flimmert nicht, wenn die Fuge schmaler als ein Bildpunkt wird; geht in der Ferne gegen d
+float fugenanteil(float x, float d, float w) {
+  vec2 a = vec2(x - 0.5 * w, x + 0.5 * w), i = floor(a) * d + min(fract(a), vec2(d));
+  return (i.y - i.x) / w;
 }
 vec3 ziegel(vec2 w, float s) {
   float zh = 0.165, zeile = floor(w.y / zh), fy = fract(w.y / zh);
@@ -164,6 +168,9 @@ vec3 bleiglas(vec2 p, float hgt, float s) {
   g += vec3(0.06, 0.04, 0.02) * step(0.86, h21(qi + 3.0));
   g += vec3(0.1, 0.1, 0.11) * step(0.93, h21(qi + 7.0));
   g += vec3(0.08, 0.08, 0.09) * smoothstep(0.0, hgt, p.y) * 0.5;
+  // 23.12.: nachgemessen (vorher/johannis.png gegen johannis_weit.jpg) – Glas 39/40/41 bei Wand ~73 (Verhältnis 0,53), Foto 70/66/68
+  // und 66/59/58 bei Wand ~117 (0,57–0,6) und leicht warm statt bläulich: Scheiben linear um ein Sechstel heller, etwas wärmer (Ergebnis 0,6)
+  g *= vec3(1.24, 1.15, 1.1);
   g = mix(g, vec3(0.04), blei * 0.85);
   if (abs(fract(p.y / 0.85) - 0.5) > 0.475) g = vec3(0.02);
   return g;
@@ -984,12 +991,16 @@ export const WAHRZEICHEN_STIL = /* glsl */ `
     } else if (art == 68.0) {
       // Backstein im Läuferverband (Garage, Mauer am Brauweg), Steinfarbe aus dem Stil, helle Fugen
       fKlein = false; fPortal = false; fLanz = false; fSchall = false; fRecht = false; fLat = false; fKreuz = false; fArkade = false;
-      float zl = floor(v / 0.075), fy = fract(v / 0.075);
-      float xs = u / 0.25 + 0.5 * mod(zl, 2.0), fx = fract(xs);
-      float fuge = max(step(fy, 0.15), step(fx, 0.05));
-      vec3 st = vStil.rgb * (0.82 + 0.3 * h21(vec2(floor(xs), zl))), fu = vStil.r > 0.7 ? vStil.rgb * 0.62 : vec3(0.72, 0.7, 0.66);
-      farbe = mix(mix(st, fu, fuge), mix(vStil.rgb * 0.97, fu, 0.19), smoothstep(8.0, 26.0, length(vViewPosition))) * // in der Ferne Mittelwert statt Moiré; // gelbe Klinker (Barfüßerstraße 11): dunkle schmale Fugen
-        (0.92 + 0.08 * rauschen(vec2(u, v) * 3.0));
+      // 23.12. (Abhakliste: Backsteinfugen flimmern von weitem): Fugen nicht mehr hart per step() und ab 8–26 m pauschal abgeblendet,
+      // sondern je Bildpunkt als Fugenanteil gemittelt (Kastenfilter über fwidth) – kein Treppen- und Moiréflimmern bei Bewegung, und
+      // das Fugenbild bleibt so weit sichtbar, wie es der Bildschirm auflöst. Steinweise Helligkeit verschwindet, bevor ein Stein unter
+      // zwei Bildpunkte fällt (sonst springt das Rauschen von Bild zu Bild)
+      float vy = v / 0.075, zl = floor(vy), xs = u / 0.25 + 0.5 * mod(zl, 2.0);
+      vec2 fw = vec2(fwidth(u / 0.25), fwidth(vy)) * 1.4 + 1e-4;
+      float fuge = 1.0 - (1.0 - fugenanteil(vy, 0.15, fw.y)) * (1.0 - fugenanteil(xs, 0.05, fw.x));
+      float nah = 1.0 - smoothstep(0.3, 0.75, max(fw.y, fw.x * 3.33));
+      vec3 st = vStil.rgb * (0.97 + nah * (0.3 * h21(vec2(floor(xs), zl)) - 0.15)), fu = vStil.r > 0.7 ? vStil.rgb * 0.62 : vec3(0.72, 0.7, 0.66); // gelbe Klinker (Barfüßerstraße 11): dunkle schmale Fugen
+      farbe = mix(st, fu, fuge) * (0.92 + 0.08 * rauschen(vec2(u, v) * 3.0));
       rau = 0.9;
     } else if (art == 69.0) {
       // Fensterglas: dunkel, oben etwas Himmel, leichte Spiegelung

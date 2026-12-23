@@ -1,3 +1,4 @@
+// Übernommen aus der Werkstatt (entwuerfe/pc-spiel/spiel/src/client/kulissenautos.ts) per werkzeug/nach_broweg.py – dort ändern, nicht hier.
 // Eingebackene Autos aus den Kacheln nehmen (22.12.): Ihre Plätze kennt raid-kern/parkplaetze.ts, die Dreiecke stecken in den Wänden der
 // Kachel. Beim Laden fallen alle Dreiecke weg, die ganz in einem solchen Platz liegen, samt ihren Punkten (spart Grafikspeicher).
 import type { Kulisse } from '../../../raid-kern/src/parkplaetze.ts';

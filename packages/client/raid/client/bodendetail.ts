@@ -1,3 +1,4 @@
+// Übernommen aus der Werkstatt (entwuerfe/pc-spiel/spiel/src/client/bodendetail.ts) per werkzeug/nach_broweg.py – dort ändern, nicht hier.
 // Fahrbahn und Gehweg mit Tiefe (22.12.2026, Wunsch Tom: „Texturen und Tiefe in den Boden, Risse, Asphalt besser“).
 // Der Bodenshader in stadt.ts malt nur Farben. Hier bekommen Asphalt und Platten Höhen: Splittkorn, Risse, Krokodilhaut, Schlaglöcher und
 // Kanaldeckel aus public/raid/bodendetail/boden.webp (werkzeug/bodendetail_texturen.py), Plattenfugen gerechnet. Nah am PC läuft der

@@ -114,11 +114,17 @@ export class Versteckbild {
     return gleich.length > 1 ? `${n} ${gleich.findIndex((q) => q.nr === o.nr) + 1}` : n;
   }
   /** je Bild: die nächsten Fenster als Löcher in die Wände, Zeichen an den eigenen Eingängen */
+  private rand = { links: 0, unten: 0, von: 0, bis: 0, mitte: 0 }; private randSeit = -1e9;
   zeichnen(kamera: THREE.PerspectiveCamera, x: number, y: number, zeigen: boolean) {
     const nah = [...this.fenster.values()].map((f) => ({ f, d: Math.hypot(f.x - x, f.y - y) })).filter((q) => q.d < 90).sort((a, b) => a.d - b.d).slice(0, 6);
     WANDLOCH.zahl.value = nah.length;
     nah.forEach(({ f }, i) => { WANDLOCH.a.value[i].set(f.x, this.haeuser.boden[f.haus] + (FENSTER_OBEN + FENSTER_UNTEN) / 2, -f.y, FENSTER_HB); WANDLOCH.b.value[i].set(f.nx, -f.ny, HOLZ_H / 2, 0); });
-    const jetzt = performance.now(), da = new Set<number>();
+    const jetzt = performance.now(), da = new Set<number>(), belegt: [number, number][] = [], handy = document.body.classList.contains('touch');
+    if (jetzt - this.randSeit > 250) { // Tafelkanten nur viermal je Sekunde messen, jedes Bild wäre ein erzwungenes Layout
+      const l = document.getElementById('links')?.getBoundingClientRect(), m = document.getElementById('mitte-oben')?.getBoundingClientRect();
+      this.randSeit = jetzt; this.rand = { links: l?.right ?? 0, unten: l?.bottom ?? 0, von: m?.left ?? 0, bis: m?.right ?? 0, mitte: Math.min(m?.bottom ?? 0, innerHeight * 0.45) };
+    }
+    const rand = this.rand;
     if (zeigen && this.eigenHaus >= 0) for (const o of this.eingaenge()) {
       const k = this.eigenHaus * 8 + o.nr, alarm = (this.alarmBis.get(k) ?? 0) > jetzt;
       if (!this.drin && !alarm) continue;
@@ -126,6 +132,13 @@ export class Versteckbild {
       let px = hinten ? -p.x : p.x, py = hinten ? -p.y : p.y;
       const m = Math.max(Math.abs(px) / 0.93, Math.abs(py) / 0.8);
       if (m > 1 || hinten) { if (!alarm && o.hp > o.max * 0.3) continue; px /= Math.max(m, 1e-3); py /= Math.max(m, 1e-3); } // außerhalb des Bildes nur, wenn es dort brennt
+      // nicht über Karte (oben rechts) und Tafeln (links); brennt es, rückt das Zeichen daneben statt darunter zu verschwinden
+      let sx = ((px + 1) / 2) * innerWidth, sy = ((1 - py) / 2) * innerHeight; const wichtig = alarm || o.hp <= 0;
+      const karteL = innerWidth - (handy ? 180 : 265), karteU = handy ? 185 : 285, tafelR = rand.links + 58, tafelU = rand.unten + 34;
+      if ((sx > karteL && sy < karteU) || (sx < tafelR && sy < tafelU)) { if (!wichtig) continue; sx = Math.min(Math.max(sx, tafelR), karteL - 58); }
+      if (sx > rand.von - 50 && sx < rand.bis + 50) sy = Math.max(sy, rand.mitte + 36); // unter Uhr und Zonenansage
+      for (let n = 0; n < 4 && belegt.some((q) => Math.abs(q[0] - sx) < 104 && Math.abs(q[1] - sy) < 32); n++) sy += 34; // zwei Fenster in einer Blickrichtung
+      belegt.push([sx, sy]);
       da.add(k);
       let e = this.zeichen.get(k);
       if (!e) { e = document.createElement('div'); e.innerHTML = '<b></b><i><s></s></i>'; document.body.appendChild(e); this.zeichen.set(k, e); }
@@ -133,7 +146,7 @@ export class Versteckbild {
       e.className = `eingang${alarm ? ' alarm' : ''}${o.hp <= 0 ? ' offen' : ''}`;
       if (e.firstChild!.textContent !== text) e.firstChild!.textContent = text;
       (e.lastChild!.firstChild as HTMLElement).style.width = `${Math.round(anteil * 100)}%`;
-      e.style.transform = `translate(${(((px + 1) / 2) * innerWidth).toFixed(0)}px,${(((1 - py) / 2) * innerHeight).toFixed(0)}px) translate(-50%,-100%)`;
+      e.style.transform = `translate(${sx.toFixed(0)}px,${sy.toFixed(0)}px) translate(-50%,-100%)`;
     }
     for (const [k, e] of this.zeichen) if (!da.has(k)) { e.remove(); this.zeichen.delete(k); }
   }
@@ -192,7 +205,7 @@ export class Versteckbild {
     if (this.eigenHaus >= 0) {
       let nah: ReturnType<Versteckbild['eingaenge']>[0] | null = null, bd = 1;
       for (const o of this.eingaenge()) { const d = Math.hypot(o.x - x, o.y - y) / (o.nr ? 2 : 2.4); if (d < bd) { bd = d; nah = o; } }
-      const kaputt = !!nah && nah.hp < nah.max, bauen = nah ? `<kbd>${taste}</kbd>${this.name(nah)} ${nah.hp > 0 ? 'verstärken' : 'zunageln'} · 2 Bretter${inv ? ` (du hast ${inv.bretter})` : ''}` : '';
+      const kaputt = !!nah && nah.hp < nah.max, bauen = nah ? `<kbd>${taste}</kbd>${this.name(nah)} ${inv && inv.bretter < 2 ? (nah.hp > 0 && nah.hp < nah.max / 2 ? 'notdürftig flicken' : 'braucht 2 Bretter') : `${nah.hp > 0 ? 'verstärken' : 'zunageln'} · 2 Bretter${inv ? ` (du hast ${inv.bretter})` : ''}`}` : '';
       if (kaputt && (inv?.bretter ?? 0) >= 2) return bauen;
       if (this.drin && inv && inv.rucksack.some((a) => a !== 'koffer')) return `<kbd>${taste}</kbd>Beute einlagern`;
       if (kaputt) return bauen;
@@ -220,11 +233,12 @@ export class Versteckbild {
     const z = this.zeilen.find((r) => r[1] === this.eigenHaus);
     if (!this.drin || !z) { this.panel.style.display = 'none'; return; }
     const [, , , , n, wert] = z, touch = document.body.classList.contains('touch');
-    const html = `<h3>Versteck</h3>
-      ${this.eingaenge().map((o) => `<div class="ein${o.hp <= 0 ? ' offen' : ''}"><span>${this.name(o)}</span><div class="hp"><i style="width:${Math.round(Math.min(1, o.hp / o.max) * 100)}%"></i></div><small>${o.hp > 0 ? Math.round(o.hp) : 'offen'}</small></div>`).join('')}
-      <p>Lager: <b>${n}</b> Sachen · ${wert} Punkte</p>
-      ${touch ? '' : '<p class="tipp"><kbd>Tab</kbd>Lagermenü · <kbd>X</kbd>einlagern · <kbd>G</kbd>holen</p>'}
-      <div class="ab" data-lagermenue style="cursor:pointer;text-align:center"><b>Lagermenü öffnen</b></div>`;
+    // Handy: nur 100–130 px Platz unter Lebens- und Teamtafel – Lagerstand in der Kopfzeile, schwächster Eingang zuerst, das Lagermenü hat dort einen Knopf
+    const oeffnungen = this.eingaenge(); if (touch) oeffnungen.sort((p, q) => p.hp / p.max - q.hp / q.max);
+    const html = `<h3${touch ? ' data-lagermenue' : ''}>Versteck${touch ? `<small>Lager <b>${n}</b></small>` : ''}</h3>
+      ${oeffnungen.map((o) => `<div class="ein${o.hp <= 0 ? ' offen' : ''}"><span>${this.name(o)}</span><div class="hp"><i style="width:${Math.round(Math.min(1, o.hp / o.max) * 100)}%"></i></div><small>${o.hp > 0 ? Math.round(o.hp) : 'offen'}</small></div>`).join('')}
+      ${touch ? '' : `<p>Lager: <b>${n}</b> Sachen · ${wert} Punkte</p><p class="tipp"><kbd>Tab</kbd>Lagermenü · <kbd>X</kbd>einlagern · <kbd>G</kbd>holen</p>
+      <div class="ab" data-lagermenue style="cursor:pointer;text-align:center"><b>Lagermenü öffnen</b></div>`}`;
     if (this.html !== html) { this.html = html; this.panel.innerHTML = html; }
     this.panel.style.display = 'block';
   }

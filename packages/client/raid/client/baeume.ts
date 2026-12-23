@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { rindeEinlegen, stammForm } from './rinde.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { imLaternenlicht } from './laternen.ts';
 
 /**
  * Zweigtextur: links ein deckender Streifen (dort holen sich die Äste ihre Farbe), rechts feines Reisig auf transparentem Grund.
@@ -59,6 +60,246 @@ export function laubTextur(): THREE.Texture {
   laubBild.anisotropy = 4;
   return laubBild;
 }
+
+/*
+ * 23.12. (Wunsch Niklas „schöner, mehr Zombie-Apokalypse“; ABHAKLISTE: gerade Kartenkanten im Laub, Arten nur im Wuchs verschieden):
+ * Blattatlas der Sommerkronen, 1024 × 512, im Code gezeichnet. Links der deckende Fleck bei (0,12 | 0,5) für Äste und Stamm wie bisher,
+ * rechts sechs Felder à 256 px mit eigenen Blattbildern. Jede Art bekommt ihr Feld; Karten greifen nur ins Innere ihres Feldes.
+ * Die geraden Kanten kamen aus der alten Textur: Karten reichten bis u = 1 und holten sich mit Wiederholung den deckenden Streifen
+ * vom linken Rand, in kleinen Mipmaps lief der Streifen zudem ins Büschel, und das Büschel war bei x = 76 gerade abgeschnitten.
+ * Jetzt Ränder an Kante geklemmt, jedes Feld mit durchsichtigem Rand, Mipmaps selbst gerechnet: Farbe nach Deckung gewichtet (keine
+ * dunklen Säume), Deckung je Feld wie im Original (lichte Büschel lösen sich in der Ferne sonst ganz auf).
+ */
+export const BLATT = { LINDE: 0, AHORN: 1, BIRKE: 2, ZWEIG: 3, NADEL: 4, AMBER: 5 } as const;
+const ATLAS_B = 1024, ATLAS_H = 512, FELD = 256, FELD_RAND = 8;
+const feldXY = (f: number) => [FELD * (1 + (f % 3)), FELD * Math.floor(f / 3)] as const;
+/** Kartenkoordinate (0…1) im Feld f → Atlas-uv (flipY: v = 1 oben) */
+function feldUV(f: number, lu: number, lv: number): [number, number] {
+  const [x, y] = feldXY(f), innen = FELD - 2 * FELD_RAND;
+  return [(x + FELD_RAND + lu * innen) / ATLAS_B, 1 - (y + FELD_RAND + (1 - lv) * innen) / ATLAS_H];
+}
+
+function blattBilder(g: CanvasRenderingContext2D) {
+  g.fillStyle = '#fff'; g.fillRect(40, 128, 160, 256); // deckender Fleck um uv (0,12 | 0,5): Äste, Nadelstamm
+  let s = 23;
+  const z = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  const grau = (h: number) => { const v = Math.max(0, Math.min(255, Math.round(h))); return `rgb(${v},${v},${v})`; };
+  const blatt = (art: number, x: number, y: number, gr: number, w: number, h: number) => {
+    g.save(); g.translate(x, y); g.rotate(w); g.fillStyle = grau(h); g.beginPath();
+    if (art === BLATT.LINDE) { // herzförmig mit Spitze
+      g.moveTo(0, gr); g.bezierCurveTo(gr * 1.25, gr * 0.15, gr * 0.75, -gr * 0.95, 0, -gr * 0.4); g.bezierCurveTo(-gr * 0.75, -gr * 0.95, -gr * 1.25, gr * 0.15, 0, gr);
+    } else if (art === BLATT.AHORN || art === BLATT.AMBER) { // fünf spitze Lappen
+      const n = 5, innen = art === BLATT.AHORN ? 0.42 : 0.36;
+      for (let k = 0; k <= 2 * n; k++) { const a = (k / (2 * n)) * Math.PI * 2 - Math.PI / 2, r = k % 2 ? gr * innen : gr * (k === 4 || k === 6 ? 0.75 : 1); g.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+    } else if (art === BLATT.BIRKE) { // kleine Raute
+      g.moveTo(0, -gr); g.lineTo(gr * 0.62, gr * 0.1); g.lineTo(0, gr * 0.75); g.lineTo(-gr * 0.62, gr * 0.1);
+    }
+    g.closePath(); g.fill(); g.restore();
+  };
+  const strich = (x1: number, y1: number, x2: number, y2: number, d: number, h: number) => { g.strokeStyle = grau(h); g.lineWidth = d; g.lineCap = 'round'; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); };
+  for (const art of [BLATT.LINDE, BLATT.AHORN, BLATT.BIRKE, BLATT.NADEL, BLATT.AMBER]) {
+    const [fx, fy] = feldXY(art), mx = fx + 128, my = fy + 128, R = 104;
+    // Büschel aus einzelnen Trieben mit Lücken dazwischen – ungleichmäßiger Umriss, Durchblick in der Krone
+    const triebe = art === BLATT.BIRKE ? 9 : art === BLATT.AMBER ? 7 : 6;
+    const blaetter = { [BLATT.LINDE]: 70, [BLATT.AHORN]: 34, [BLATT.BIRKE]: 0, [BLATT.NADEL]: 0, [BLATT.AMBER]: 40 }[art]!;
+    for (let t = 0; t < triebe; t++) {
+      const w = (t / triebe) * Math.PI * 2 + z() * 0.7, r = 22 + z() * 46, tx = mx + Math.cos(w) * r, ty = my + Math.sin(w) * r * 0.9;
+      const tr = art === BLATT.AHORN ? 30 + z() * 14 : 24 + z() * 16, licht = (my - ty) / R; // oben heller
+      strich(mx + (tx - mx) * 0.15, my + (ty - my) * 0.15, tx, ty, 2.2, 95);
+      if (art === BLATT.BIRKE) { // hängende Ruten mit kleinen Blättern
+        for (let k = 0; k < 4; k++) {
+          let x = tx + (z() - 0.5) * tr, y = ty - tr * 0.5; const dx = (z() - 0.5) * 0.5, lang = 40 + z() * 40;
+          for (let l = 0; l < lang; l += 5) {
+            const nx = x + dx * 5 + Math.sin(l * 0.08) * 1.2, ny = y + 5; if (Math.hypot(nx - mx, ny - my) > R) break;
+            strich(x, y, nx, ny, 1, 110); x = nx; y = ny;
+            if (z() < 0.8) blatt(art, x + (z() - 0.5) * 6, y, 3 + z() * 1.6, z() * 6.28, 165 + licht * 45 + z() * 50);
+          }
+        }
+        continue;
+      }
+      if (art === BLATT.NADEL) { // Nadelzweig: Mittelrippe mit dichten Nadeln
+        for (let k = 0; k < 5; k++) {
+          const a = w + (z() - 0.5) * 1.6, l = tr * (0.7 + z() * 0.5), x0 = tx - Math.cos(a) * l * 0.4, y0 = ty - Math.sin(a) * l * 0.4;
+          for (let q = 0; q < l; q += 2.2) {
+            const x = x0 + Math.cos(a) * q, y = y0 + Math.sin(a) * q; if (Math.hypot(x - mx, y - my) > R - 6) break;
+            const h = 150 + licht * 40 + z() * 60;
+            strich(x, y, x + Math.cos(a + 0.9) * 6, y + Math.sin(a + 0.9) * 6, 1.4, h); strich(x, y, x + Math.cos(a - 0.9) * 6, y + Math.sin(a - 0.9) * 6, 1.4, h);
+          }
+        }
+        continue;
+      }
+      const n = Math.round(blaetter * (0.7 + z() * 0.6));
+      for (let k = 0; k < n; k++) {
+        const a = z() * Math.PI * 2, rr = Math.sqrt(z()) * tr, x = tx + Math.cos(a) * rr, y = ty + Math.sin(a) * rr;
+        const gr = art === BLATT.LINDE ? 5 + z() * 2.6 : art === BLATT.AHORN ? 8 + z() * 4 : 5.5 + z() * 2.5;
+        if (Math.hypot(x - mx, y - my) > R - gr) continue;
+        const h = (art === BLATT.AHORN ? 135 : 160) + licht * 45 + (1 - rr / tr) * 40 + z() * 45;
+        blatt(art, x, y, gr, z() * 6.28, h);
+      }
+    }
+  }
+  // Reisig für dürre Kronen: Zweige strahlen aus der Mitte, verzweigen sich zweimal
+  const [zx, zy] = feldXY(BLATT.ZWEIG), zm = [zx + 128, zy + 128] as const;
+  const zweig = (x: number, y: number, w: number, l: number, d: number) => {
+    const x2 = x + Math.cos(w) * l, y2 = y + Math.sin(w) * l;
+    if (Math.hypot(x2 - zm[0], y2 - zm[1]) > 106) return;
+    strich(x, y, x2, y2, Math.max(0.9, d), 235);
+    if (d <= 0.7) return;
+    for (let i = 0; i < 2 + Math.floor(z() * 2); i++) zweig(x + (x2 - x) * (0.5 + z() * 0.5), y + (y2 - y) * (0.5 + z() * 0.5), w + (z() - 0.5) * 1.3, l * (0.5 + z() * 0.2), d * 0.6);
+  };
+  for (let k = 0; k < 6; k++) zweig(zm[0] + (z() - 0.5) * 10, zm[1] + (z() - 0.5) * 10, (k / 6) * Math.PI * 2 + z() * 0.6, 44, 3);
+}
+
+/** Mipmaps selbst: Farbe nach Deckung gewichtet, Deckung je Feld wie in Stufe 0 (Alpha-Test 0,4 lässt lichte Büschel sonst verschwinden) */
+function mipKette(b0: ImageData): ImageData[] {
+  const kette = [b0], SCHWELLE = 0.4 * 255;
+  const felder = [0, 1, 2, 3, 4, 5].map((f) => { const [x, y] = feldXY(f); return [x, y, FELD, FELD]; });
+  const deckung = (d: Uint8ClampedArray, w: number, [x, y, fw, fh]: number[], k: number, faktor = 1) => {
+    let n = 0, t = 0; for (let j = y >> k; j < (y + fh) >> k; j++) for (let i = x >> k; i < (x + fw) >> k; i++) { t++; if (d[(j * w + i) * 4 + 3] * faktor >= SCHWELLE) n++; }
+    return t ? n / t : 0;
+  };
+  const ziel = felder.map((f) => deckung(b0.data, b0.width, f, 0));
+  // durchsichtige Punkte bekommen ein mittleres Grau statt Schwarz, sonst färbt die lineare Filterung die Blattränder dunkel
+  for (let i = 0; i < b0.data.length; i += 4) if (b0.data[i + 3] === 0) b0.data[i] = b0.data[i + 1] = b0.data[i + 2] = 190;
+  let a = b0, k = 0;
+  while (a.width > 1 || a.height > 1) {
+    k++;
+    const w = Math.max(1, a.width >> 1), h = Math.max(1, a.height >> 1), d = new Uint8ClampedArray(w * h * 4), q = a.data;
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      let r = 0, gg = 0, bb = 0, al = 0, rr = 0, ug = 0, ub = 0, n = 0;
+      for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) {
+        const x = Math.min(a.width - 1, i * 2 + dx), y = Math.min(a.height - 1, j * 2 + dy), o = (y * a.width + x) * 4, al1 = q[o + 3];
+        r += q[o] * al1; gg += q[o + 1] * al1; bb += q[o + 2] * al1; al += al1; rr += q[o]; ug += q[o + 1]; ub += q[o + 2]; n++;
+      }
+      const o = (j * w + i) * 4;
+      if (al > 0) { d[o] = r / al; d[o + 1] = gg / al; d[o + 2] = bb / al; } else { d[o] = rr / n; d[o + 1] = ug / n; d[o + 2] = ub / n; }
+      d[o + 3] = al / n;
+    }
+    // Deckung je Feld nachstellen (nur solange ein Feld noch mindestens 4 Punkte breit ist)
+    if (FELD >> k >= 4) felder.forEach((f, fi) => {
+      if (ziel[fi] <= 0) return;
+      let lo = 1, hi = 6;
+      for (let it = 0; it < 12; it++) { const m = (lo + hi) / 2; if (deckung(d, w, f, k, m) < ziel[fi]) lo = m; else hi = m; }
+      const [x, y] = f; for (let jj = y >> k; jj < (y + FELD) >> k; jj++) for (let ii = x >> k; ii < (x + FELD) >> k; ii++) { const o = (jj * w + ii) * 4 + 3; d[o] = Math.min(255, d[o] * hi); }
+    });
+    a = new ImageData(d, w, h); kette.push(a);
+  }
+  return kette;
+}
+
+let atlasBild: THREE.Texture | null = null;
+export function blattAtlas(): THREE.Texture {
+  if (atlasBild) return atlasBild;
+  const c = document.createElement('canvas'); c.width = ATLAS_B; c.height = ATLAS_H;
+  const g = c.getContext('2d', { willReadFrequently: true })!;
+  blattBilder(g);
+  const kette = mipKette(g.getImageData(0, 0, ATLAS_B, ATLAS_H));
+  const t = new THREE.Texture(kette[0] as unknown as HTMLImageElement);
+  t.mipmaps = kette; t.generateMipmaps = false; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
+  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.needsUpdate = true;
+  atlasBild = t;
+  return t;
+}
+
+/**
+ * Karten einer Krone ins Feld ihrer Art legen und je Ecke aBlatt setzen: x = Zufall je Karte (lichter: Karten über der Dichte fallen weg),
+ * y = Lage um den Stamm (0…1, Sektor – „teilweise kahl“ trifft eine Seite, nicht gleichmäßig), z = Teil (0 immer, 1/2 nur bei passender Instanz).
+ * Karten erkennt man an u ≥ 0,25 (Äste und Stamm liegen auf dem deckenden Fleck bei 0,12), je sechs Ecken eine Karte.
+ */
+function inAtlas(g: THREE.BufferGeometry, feld: number, teil: number, seed: number): THREE.BufferGeometry {
+  let s = seed * 7 + 3; const z = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  const uv = g.attributes.uv as THREE.BufferAttribute, pos = g.attributes.position, n = uv.count, blatt = new Float32Array(n * 3);
+  let karte = -1, zufall = 0, sektor = 0;
+  for (let i = 0; i < n; i++) {
+    const u = uv.getX(i);
+    if (u < 0.25) { blatt.set([-1, 0, teil], i * 3); continue; }
+    if (karte < 0 || (i - karte) % 6 === 0) {
+      if (karte < 0) karte = i;
+      let mx = 0, mz = 0; for (let k = 0; k < 6 && i + k < n; k++) { mx += pos.getX(i + k); mz += pos.getZ(i + k); }
+      zufall = z(); sektor = ((Math.atan2(mz, mx) / (Math.PI * 2) + 1) % 1) * 0.8 + z() * 0.2;
+    }
+    const [au, av] = feldUV(feld, (u - 0.3) / 0.7, uv.getY(i)); uv.setXY(i, au, av);
+    blatt.set([zufall, sektor, teil], i * 3);
+  }
+  g.setAttribute('aBlatt', new THREE.BufferAttribute(blatt, 3));
+  return g;
+}
+
+/**
+ * Jungbaum am Pfahl (Rote Straße, Foto strasse_rote.jpg): dünne Leittriebe, wenige kleine Büschel, Dreibock aus drei Pfählen
+ * mit Querlatten. Gebaut in echten Metern und auf die Instanzgröße JUNG zurückgerechnet (Stamm ist der gemeinsame, gestauchte Stamm).
+ */
+const JUNG = { breit: 0.32, hoch: 0.55 } as const;
+function jungKrone(detail: number): THREE.BufferGeometry {
+  let s = 977; const z = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  const teile: THREE.BufferGeometry[] = [], farbe: number[][] = [];
+  const v = (x: number, y: number, zz: number) => new THREE.Vector3(x / JUNG.breit, y / JUNG.hoch, zz / JUNG.breit);
+  const seiten = detail > 0 ? 5 : 3, oben = new THREE.Vector3(0, 1, 0);
+  const holz = (a: THREE.Vector3, b: THREE.Vector3, r0: number, r1: number, f: number[]) => {
+    const d = b.clone().sub(a), l = d.length(), cg = new THREE.CylinderGeometry(r1, r0, l, seiten, 1, true);
+    cg.translate(0, l / 2, 0); cg.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(oben, d.normalize())); cg.translate(a.x, a.y, a.z);
+    const ng = cg.toNonIndexed(), uv = ng.attributes.uv as THREE.BufferAttribute; for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.12, 0.5);
+    teile.push(ng); farbe.push(f);
+  };
+  // Dreibock: drei Pfähle 2,0 m, 0,4 m vom Stamm, oben und unten verlattet (Radien in echten Metern, quer gestaucht)
+  const pfahl = [0.38, 0.27, 0.12], latte = [0.46, 0.36, 0.2];
+  const p = [0, 1, 2].map((k) => { const w = k * 2.094 + 0.4; return [Math.cos(w) * 0.42, Math.sin(w) * 0.42]; });
+  for (const [x, zz] of p) holz(v(x, 0, zz), v(x, 2.0, zz), 0.045 / JUNG.breit, 0.04 / JUNG.breit, pfahl);
+  if (detail > 0) for (const h of [1.75, 0.35]) for (let k = 0; k < 3; k++) { const [x1, z1] = p[k], [x2, z2] = p[(k + 1) % 3]; holz(v(x1, h, z1), v(x2, h, z2), 0.025 / JUNG.breit, 0.025 / JUNG.breit, latte); }
+  // Leittrieb und sechs dünne Äste ab 2,2 m, Spitzen tragen kleine Büschel
+  const astF = [0.12, 0.09, 0.065], spitzen: THREE.Vector3[] = [];
+  holz(v(0, 2.6, 0), v(0.05, 4.3, 0.03), 0.035 / JUNG.breit, 0.012 / JUNG.breit, astF); spitzen.push(v(0.05, 4.3, 0.03));
+  for (let k = 0; k < (detail > 0 ? 7 : 4); k++) {
+    const w = k * 2.4 + z() * 0.5, y0 = 2.2 + k * 0.22, l = 0.9 + z() * 0.6, neig = 0.7 + z() * 0.3;
+    const a = v(0, y0, 0), e = [Math.cos(w) * l * neig, y0 + l * 0.75, Math.sin(w) * l * neig] as const;
+    holz(a, v(...e), 0.022 / JUNG.breit, 0.008 / JUNG.breit, astF); spitzen.push(v(...e));
+  }
+  // Büschel: je Spitze zwei kleine gekreuzte Karten (0,7 m), dazu zwei auf halber Asthöhe
+  for (const sp of spitzen) for (let k = 0; k < 2; k++) {
+    const gr = 0.75, w = z() * Math.PI, a = new THREE.Vector3(Math.cos(w + k * 1.57), 0.3 * (z() - 0.5), Math.sin(w + k * 1.57)).normalize(), b = new THREE.Vector3(0, 1, 0);
+    const c = new THREE.Vector3(sp.x * JUNG.breit, sp.y * JUNG.hoch, sp.z * JUNG.breit);
+    const q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([uu, vv]) => { const r = c.clone().addScaledVector(a, (uu * gr) / 2).addScaledVector(b, (vv * gr) / 2); return v(r.x, r.y, r.z); });
+    const kg = new THREE.BufferGeometry();
+    kg.setAttribute('position', new THREE.BufferAttribute(new Float32Array([...q[0].toArray(), ...q[1].toArray(), ...q[2].toArray(), ...q[0].toArray(), ...q[2].toArray(), ...q[3].toArray()]), 3));
+    kg.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(18).fill(0).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+    kg.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0.3, 0, 1, 0, 1, 1, 0.3, 0, 1, 1, 0.3, 1]), 2));
+    teile.push(kg); farbe.push([0.42, 0.58, 0.16]);
+  }
+  const g = mergeGeometries(teile)!, f = new Float32Array(g.attributes.position.count * 3);
+  let o = 0; teile.forEach((t, i) => { for (let k = 0; k < t.attributes.position.count; k++) f.set(farbe[i], (o + k) * 3); o += t.attributes.position.count; });
+  g.setAttribute('color', new THREE.BufferAttribute(f, 3));
+  return g;
+}
+
+/*
+ * Ohne Pflege (Zombie-Apokalypse): rund jeder zwölfte Straßenbaum ist halb kahl oder ganz abgestorben. Fest am Standort (Ortshash),
+ * damit alle Mitspieler denselben Baum sehen. Nicht in Parks und Gruppen, nicht an Foto-Bäumen und nicht vor Wahrzeichen und an Foto-Orten.
+ */
+const SCHUTZ: [number, number, number][] = [
+  [-150, 490, 60], // Markt, Altes Rathaus, Gänseliesel (marktplatz.jpg, rathaus.jpg, markt_gaenseliesel.jpg)
+  [-135, 650, 50], // Weender Straße bis Nabel (weender.jpg)
+  [-232, 525, 50], // Johanniskirche und -kirchhof (johannis_weit.jpg, johannis_tuerme.jpg)
+  [-100, 735, 50], // St. Jacobi (jacobi.jpg)
+  [60, 605, 55], // Wilhelmsplatz, Aula (aula.jpg)
+  [-49.5, 367.1, 35], // Lange-Geismar-Straße, Amberbaum (strasse_langegeismar.jpg)
+  [90, 531, 35], // Rote Straße, Jungbäume (strasse_rote.jpg)
+  [-75, 560, 45], // Barfüßerstraße, Junkernschänke (strasse_barfuesser.jpg, junkernschaenke.jpg)
+  [-710, -176, 35], // Brauweg 23 (brauweg23_front.jpg, brauweg23_garage.jpg)
+  [-735, 880, 90], // Bahnhof (bahnhof.jpg, bahnhof_front.jpg)
+  [200, 880, 60], // Deutsches Theater, Theaterplatz
+  [290, 570, 50], // St. Albani
+];
+export function baumZustand(x: number, y: number): 'gesund' | 'halbkahl' | 'tot' {
+  if (SCHUTZ.some(([sx, sy, r]) => Math.hypot(x - sx, y - sy) < r)) return 'gesund';
+  const h = Math.abs(Math.sin(x * 1.731 + y * 0.643) * 24133.7) % 1;
+  return h < 1 / 24 ? 'tot' : h < 1 / 12 ? 'halbkahl' : 'gesund';
+}
+
+/** Einzelbäume nach Foto: Lage (auf 1 m), Form, Größe quer/hoch, Dichte des Laubs */
+const EINZELN: { x: number; y: number; form?: number; breit: number; hoch: number; dichte: number }[] = [
+  // Baum hinter dem Nabel (weender.jpg): hoch und licht, Krone über den Traufen der Weender Straße
+  { x: -136.3, y: 664.14, form: 1, breit: 1.15, hoch: 1.55, dichte: 0.55 },
+];
 
 /** Kahler Winterbaum: Äste in drei Ordnungen als dünne, sich verjüngende Zylinder (Rinde graubraun), an den Spitzen Reisig-Karten */
 // form: 0 rund (Linde), 1 schlank-säulig (Hainbuche/Säulenahorn), 2 breit ausladend (Platane/Kastanie)
@@ -199,7 +440,7 @@ function laubKrone(teile: THREE.BufferGeometry[], spitzen: [THREE.Vector3, THREE
   const achsen = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1)];
   const buesche: THREE.Vector3[] = [];
   for (const [e, d] of spitzen) buesche.push(e.clone().addScaledVector(d, 0.35));
-  const wolke = fern ? 1 : 4;
+  const wolke = fern ? 1 : 3; // 23.12.: lichter (vorher 4 Büschel je Zweig)
   for (const p of zweige) for (let k = 0; k < wolke; k++) {
     const w = zufall() * Math.PI * 2, r = (fern ? 1.2 + zufall() * 1.2 : 0.6 + zufall() * 1.3) * skala;
     buesche.push(p.clone().add(new THREE.Vector3(Math.cos(w) * r, (zufall() - 0.3) * 1.4, Math.sin(w) * r)));
@@ -241,6 +482,26 @@ function laubKrone(teile: THREE.BufferGeometry[], spitzen: [THREE.Vector3, THREE
 }
 
 /**
+ * Vertex-Teil der Sommerkronen (Farbe und Schatten): Karten über der Dichte des Baums fallen weg (lichter), auf der kahlen Seite
+ * zeigt gut die Hälfte der Karten dürres Reisig aus dem Zweigfeld, der Rest fällt weg; Teile 1/2 nur bei passender Instanz.
+ * Weggefallene Ecken liegen alle im Ursprung: Dreieck ohne Fläche, kein Pixel.
+ */
+function baumVertex(v: string): string {
+  return v.replace('#include <common>', '#include <common>\nattribute vec3 aBlatt;\nattribute vec3 aLaub;\nvarying float vDuerr;')
+    .replace('#include <uv_vertex>', `#include <uv_vertex>
+  float baumWeg = 0.0; vDuerr = 0.0;
+  if (aBlatt.z > 0.5 && abs(aBlatt.z - aLaub.z) > 0.5) baumWeg = 1.0;
+  else if (aBlatt.x >= 0.0) {
+    if (aBlatt.x >= aLaub.x) baumWeg = 1.0;
+    else if (aBlatt.y < aLaub.y) {
+      if (fract(aBlatt.x * 7.31) < 0.55) { vDuerr = 1.0; vMapUv = vec2(0.25 + fract(vMapUv.x * 4.0) * 0.25, fract(vMapUv.y * 2.0) * 0.5); }
+      else baumWeg = 1.0;
+    }
+  }`)
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nif (baumWeg > 0.5) transformed = vec3(0.0);');
+}
+
+/**
  * Bäume mit zwei Stufen: nah die volle Krone mit Schatten, fern eine grobe Krone ohne Schatten,
  * außerhalb der Sichtweite gar nicht. aktualisieren() sortiert neu, wenn man sich bewegt hat.
  */
@@ -251,6 +512,8 @@ export class Baeume {
   private sorte: number[] = [];
   private toene: THREE.Color[] = [];
   private stammFarbe: THREE.Color[] = [];
+  /** je Baum: Dichte des Laubs, Anteil kahler Seite (über 1 = abgestorben), Teil der Krone (0 alle, 1 Amberbaum, 2 Jungbaum) */
+  private laub: number[] = [];
   private lx = 1e9; private ly = 1e9;
 
   constructor(private punkte: ([number, number] | [number, number, number] | [number, number, number, number])[], hoehe: (x: number, y: number) => number, schatten: boolean, private nah = 90, private weit = 900, winter = false) {
@@ -258,9 +521,17 @@ export class Baeume {
     const stammM = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 });
     rindeEinlegen(stammM);
     const stammBraun = new THREE.Color(winter ? 0x5a554e : 0x6b6258), stammBirke = new THREE.Color(0xcfcac0);
-    const kroneM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide, map: winter ? zweigTextur() : laubTextur(), alphaTest: 0.4 });
+    const kroneM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide, map: winter ? zweigTextur() : blattAtlas(), alphaTest: 0.4 });
     // Karten beidseitig: Rückseiten nicht umdrehen, sonst ist eine Seite schwarz
-    kroneM.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', '')); };
+    kroneM.onBeforeCompile = (sh) => {
+      sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', ''));
+      if (!winter) { sh.vertexShader = baumVertex(sh.vertexShader); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vDuerr;')
+        .replace('#include <color_fragment>', '#include <color_fragment>\nif (vDuerr > 0.5) diffuseColor.rgb = vec3(0.2, 0.175, 0.15);'); }
+    };
+    if (!winter) kroneM.customProgramCacheKey = () => 'baumkrone';
+    // Schatten der Kronen mit denselben Regeln (kahle Karten werfen keinen Laubschatten)
+    const tiefeM = winter ? undefined : new THREE.MeshDepthMaterial({ map: blattAtlas(), alphaTest: 0.4, side: THREE.DoubleSide });
+    if (tiefeM) { tiefeM.onBeforeCompile = (sh) => { sh.vertexShader = baumVertex(sh.vertexShader); }; tiefeM.customProgramCacheKey = () => 'baumtiefe'; }
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
     // Nachbarn je Baum (Raster 18 m) – trennt Park-/Waldgruppen von Straßenreihen
     const raster = new Map<string, number[]>();
@@ -272,9 +543,12 @@ export class Baeume {
       const h = (Math.sin(x * 12.9898 + y * 78.233) * 43758.5453) % 1;
       const z = Math.abs(h);
       const groesse = fest ? faktor ?? 1 : (0.75 + z * 0.55) * (faktor ?? 1); // Faktor: alte Platzbäume aus Luftbild/Foto
+      const einzeln = EINZELN.find((b) => Math.abs(b.x - x) < 1 && Math.abs(b.y - y) < 1);
+      const jung = !fest && faktor !== undefined && faktor < 0.5; // frisch gepflanzt am Pfahl (Rote Straße)
       e.set((z - 0.5) * 0.06, z * 6.28, 0);
       q.setFromEuler(e);
-      m.compose(new THREE.Vector3(x, hoehe(x, y) - 0.1, -y), q, new THREE.Vector3(groesse, groesse * (0.9 + z * 0.2), groesse));
+      m.compose(new THREE.Vector3(x, hoehe(x, y) - 0.1, -y), q, jung ? new THREE.Vector3(JUNG.breit, JUNG.hoch, JUNG.breit)
+        : einzeln ? new THREE.Vector3(einzeln.breit, einzeln.hoch, einzeln.breit) : new THREE.Vector3(groesse, groesse * (0.9 + z * 0.2), groesse));
       this.matrizen.push(m.clone());
       // Art je 50-m-Feld (Alleen einheitlich), alte Platzbäume breit ausladend
       const feld = Math.abs(Math.sin(Math.floor(x / 50) * 7.13 + Math.floor(y / 50) * 3.71) * 1000) % 1;
@@ -282,28 +556,43 @@ export class Baeume {
       // vorher waren alle Bäume einer Art deckungsgleich und gleich grün
       // Nadelbäume nur in dichten Gruppen (Park/Wald, ≥ 6 Nachbarn in 18 m), nie in Alleen; dort jedes dritte 50-m-Feld
       const birke = !fest && !(faktor && faktor > 1.2) && Math.abs(Math.sin(x * 0.917 + y * 0.311) * 5531) % 1 < 0.1; // jede zehnte, einzeln gestreut
-      const form = fest ?? (birke ? 4 : faktor && faktor > 1.2 ? 2 : dicht[n] >= 6 && feld > 0.66 ? 3 : feld < 0.5 ? 0 : feld < 0.75 ? 1 : 2);
+      const form = fest ?? einzeln?.form ?? (birke ? 4 : faktor && faktor > 1.2 ? 2 : dicht[n] >= 6 && feld > 0.66 ? 3 : feld < 0.5 ? 0 : feld < 0.75 ? 1 : 2);
       this.stammFarbe.push(birke ? stammBirke : stammBraun);
       const v = Math.abs(Math.sin(x * 3.17 + y * 9.71) * 9973) % 1;
-      this.sorte.push(form * 2 + (v < 0.5 ? 0 : 1));
+      // Amberbaum und Jungbäume teilen sich Krone 10 (zwei Teile, je Instanz einer sichtbar) – kein zusätzlicher Zeichenaufruf
+      this.sorte.push(form === 5 || jung ? 10 : form * 2 + (v < 0.5 ? 0 : 1));
+      const zustand = fest || faktor !== undefined || einzeln || dicht[n] >= 6 ? 'gesund' : baumZustand(x, y);
+      const kahl = zustand === 'tot' ? 1.01 : zustand === 'halbkahl' ? 0.35 + Math.abs(Math.sin(x * 2.9 + y * 4.1) * 613) % 1 * 0.3 : 0;
+      this.laub.push(form === 5 ? 0.62 : einzeln ? einzeln.dichte : zustand === 'halbkahl' ? 0.9 : 1, kahl, form === 5 ? 1 : jung ? 2 : 0);
       const t2 = Math.abs(Math.sin(x * 5.3 + y * 1.9) * 4271) % 1, hell = 0.82 + Math.abs(Math.sin(x * 0.7 - y * 2.3) * 811) % 1 * 0.32;
       // Ton: gelbgrün (Linde/Birke) … neutral … blaugrün-dunkel (Eiche/Buche); im Winter nur Helligkeit
       const ton = winter ? new THREE.Color(hell, hell, hell)
-        : form === 5 ? new THREE.Color().setRGB(1.15, 1.3, 0.55) // Amberbaum im Frühsommer: helles Gelbgrün
+        : zustand === 'tot' ? new THREE.Color(0.85, 0.82, 0.78) // abgestorben: graues Holz
+        : jung ? new THREE.Color(1.05, 1.08, 0.95)
+        : form === 5 ? new THREE.Color().setRGB(1.35, 1.5, 0.6) // Amberbaum im Frühsommer: helles Gelbgrün (23.12.: heller, Foto)
         : form === 4 ? new THREE.Color().setRGB(hell * 1.25, hell * 1.12, hell * 0.62) // Birke: helles Gelbgrün
         : new THREE.Color().setRGB(hell * (0.92 + t2 * 0.22), hell * (1.02 - t2 * 0.04), hell * (0.78 + (1 - t2) * 0.3));
       this.toene.push(ton);
     });
     for (const [detail, stammSeiten, mitSchatten] of [[3, 7, schatten], [0, 4, false]] as const) {
       const stammG = stammForm(stammSeiten, detail > 0);
+      imLaternenlicht(stammM); imLaternenlicht(kroneM);
       const stamm = new THREE.InstancedMesh(stammG, stammM, punkte.length);
       stamm.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(punkte.length * 3).fill(1), 3);
       stamm.castShadow = mitSchatten; stamm.count = 0;
       const kronen = [11, 53, 23, 71, 37, 89, 41, 97, 61, 83, 29, 67].map((seed, i) => {
         // Form 4 = Birke: schlankes Gerüst (wie 1), eigene Kronen
-        const im = new THREE.InstancedMesh(kahleKrone(seed, detail, !winter, (i >> 1) === 4 ? 1 : i >> 1), kroneM, punkte.length);
+        const form = i >> 1;
+        let g = kahleKrone(seed, detail, !winter, form === 4 ? 1 : form);
+        if (!winter) {
+          g = inAtlas(g, [BLATT.LINDE, BLATT.AHORN, BLATT.AHORN, BLATT.NADEL, BLATT.BIRKE, BLATT.AMBER][form], form === 5 ? 1 : 0, seed);
+          if (i === 10) g = mergeGeometries([g, inAtlas(jungKrone(detail), BLATT.AMBER, 2, seed + 1)])!;
+          g.setAttribute('aLaub', new THREE.InstancedBufferAttribute(new Float32Array(punkte.length * 3), 3));
+        }
+        const im = new THREE.InstancedMesh(g, kroneM, punkte.length);
         im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(punkte.length * 3).fill(1), 3);
         im.castShadow = mitSchatten; im.receiveShadow = mitSchatten; im.count = 0;
+        if (tiefeM) im.customDepthMaterial = tiefeM;
         return im;
       });
       this.gruppe.add(stamm, ...kronen);
@@ -324,6 +613,8 @@ export class Baeume {
       st.stamm.setMatrixAt(st.stamm.count++, this.matrizen[i]);
       const k = st.kronen[this.sorte[i]];
       k.setColorAt(k.count, this.toene[i]);
+      const l = k.geometry.attributes.aLaub as THREE.InstancedBufferAttribute | undefined;
+      if (l) l.setXYZ(k.count, this.laub[i * 3], this.laub[i * 3 + 1], this.laub[i * 3 + 2]);
       k.setMatrixAt(k.count++, this.matrizen[i]);
     });
     for (const st of this.stufen) for (const im of [st.stamm, ...st.kronen]) {
@@ -332,6 +623,8 @@ export class Baeume {
       const c = im.instanceColor!;
       im.instanceMatrix.clearUpdateRanges(); im.instanceMatrix.addUpdateRange(0, im.count * 16); im.instanceMatrix.needsUpdate = true;
       c.clearUpdateRanges(); c.addUpdateRange(0, im.count * 3); c.needsUpdate = true; im.computeBoundingSphere();
+      const l = im.geometry.attributes.aLaub as THREE.InstancedBufferAttribute | undefined;
+      if (l) { l.clearUpdateRanges(); l.addUpdateRange(0, im.count * 3); l.needsUpdate = true; }
     }
   }
 }

@@ -26,9 +26,9 @@ export function ausstattung(b: Bauer, hs: Haeuser, h: number, kaesten: Kasten[],
     const u = Math.max(1.85, Math.min(hoch - 0.55, 2.05));
     if (hoch < 2.4) return;
     b.quader(x, y, ux, uy, 0.02, 0.02, z + u + 0.26, z + hoch, SCHWARZ);
-    b.quader(x, y, ux, uy, breit * 0.45, breit * 0.45, z + u + 0.14, z + u + 0.26, schirm, 0.9);
-    b.quader(x, y, ux, uy, breit, breit, z + u + 0.02, z + u + 0.14, schirm);
-    b.quader(x, y, ux, uy, breit * 0.8, breit * 0.8, z + u, z + u + 0.03, LICHT);
+    const r = breit / 2, form = stil < 0.35 ? [[r, 0.02], [r * 0.96, 0.06], [r * 0.55, 0.19], [r * 0.18, 0.26], [0.02, 0.3]] : stil < 0.7 ? [[r * 0.9, 0.02], [r, 0.03], [r * 0.7, 0.24], [r * 0.64, 0.25]] : [[r * 0.7, 0.02], [r * 0.98, 0.1], [r * 0.9, 0.2], [r * 0.5, 0.29], [0.02, 0.31]]; // Glocke, Kegel, Kugel
+    b.dreh(x, y, z + u, form as [number, number][], schirm, 1, 14);
+    b.quader(x, y, ux, uy, breit * 0.62, breit * 0.62, z + u + 0.01, z + u + 0.025, LICHT);
   };
   let lampen = 0;
   for (const k of kaesten) {
@@ -57,13 +57,21 @@ export function ausstattung(b: Bauer, hs: Haeuser, h: number, kaesten: Kasten[],
       }
     }
   }
+  // Gangschilder über den Supermarktregalen
+  if (kat === KAT.SUPERMARKT && hoch > 2.5) { let nr = 0; for (const k of kaesten) if (k.art === 'gondel' && !k.lager) {
+    const f = [F(0xc8342a), F(0x2f7d46), F(0x2a5fa8), F(0xd89a20)][nr++ % 4], o = Math.min(hoch - 0.35, 2.55);
+    for (const a of [-0.45, 0.45]) b.quader(k.x + k.ux * a, k.y + k.uy * a, k.ux, k.uy, 0.008, 0.008, z + o + 0.13, z + hoch, METALL);
+    b.koerper(k.x, k.y, k.ux, k.uy, 1.2, 0.03, z + o - 0.14, z + o + 0.14, f, 1, 0.008);
+    for (const s of [-1, 1]) { const d = s * 0.017; b.quader(k.x + k.ux * 0.12 - k.uy * d, k.y + k.uy * 0.12 + k.ux * d, k.ux, k.uy, 0.6, 0.003, z + o + 0.01, z + o + 0.06, WEISS, 1.1); b.quader(k.x + k.ux * 0.02 - k.uy * d, k.y + k.uy * 0.02 + k.ux * d, k.ux, k.uy, 0.4, 0.003, z + o - 0.07, z + o - 0.035, WEISS, 1.1); b.quader(k.x - k.ux * 0.42 - k.uy * d, k.y - k.uy * 0.42 + k.ux * d, k.ux, k.uy, 0.15, 0.003, z + o - 0.08, z + o + 0.08, WEISS, 1.1); }
+  } }
   // Fußmatte hinter der Tür
   b.quader(tuer.x + tuer.nx * 0.55, tuer.y + tuer.ny * 0.55, tuer.ux, tuer.uy, 0.95, 0.55, z + 0.002, z + 0.014, F(0x3a342c));
 
   // ---- Wände: P(a, tief) = Punkt an der Wand; frei() prüft Möbel davor, Tür und Trennwände
   type Wand = { x: number; y: number; ux: number; uy: number; nx: number; ny: number };
+  // grob (Haus weiter weg): aufgemalte Feinheiten unter 4 mm Dicke (Kreide, Zeiger, Plakattext, zweites Motiv) fehlen
   const tafel = (w: Wand, a: number, breit: number, z0: number, z1: number, tief: number, f: Farbe, hell = 1, vor = 0) =>
-    b.quader(w.x + w.ux * a + w.nx * (vor + tief / 2), w.y + w.uy * a + w.ny * (vor + tief / 2), w.ux, w.uy, breit, tief, z + z0, z + z1, f, hell);
+    b.grob && tief < 0.004 ? undefined : b.quader(w.x + w.ux * a + w.nx * (vor + tief / 2), w.y + w.uy * a + w.ny * (vor + tief / 2), w.ux, w.uy, breit, tief, z + z0, z + z1, f, hell);
   const frei = (w: Wand, a: number, breit: number, z0: number) => {
     const cx = w.x + w.ux * a + w.nx * 0.25, cy = w.y + w.uy * a + w.ny * 0.25;
     if (Math.hypot(cx - tuer.x, cy - tuer.y) < 0.9 + breit / 2) return false;
@@ -111,6 +119,16 @@ export function ausstattung(b: Bauer, hs: Haeuser, h: number, kaesten: Kasten[],
     else if (q < 0.8) plakat(w, a, aus([F(0xd84a3a), F(0xe8b030), F(0x3a7bd8), F(0x48a858)])); else uhr(w, a);
   };
 
+  // Topfpflanze (Blätter als schmale Wülste, halb vertrocknet) und Stehlampe, dicht an der Wand
+  const pflanze = (w: Wand, a: number) => {
+    const x = w.x + w.ux * a + w.nx * 0.27, y = w.y + w.uy * a + w.ny * 0.27, welk = zf() < 0.4, gr = welk ? [F(0x8a7a44), F(0x6f6a3a), F(0x9a8450)] : [F(0x3f6b34), F(0x2f5528), F(0x547c3c)], hg = 0.45 + zf() * 0.5;
+    b.dreh(x, y, z, [[0.11, 0], [0.15, 0.24], [0.16, 0.26], [0.145, 0.27]], aus([F(0xa85e3c), WEISS, F(0x4a5054)]), 1, 12); b.dreh(x, y, z, [[0.012, 0.25], [0.01, 0.25 + hg]], F(0x5a4a30), 1, 5);
+    for (let i = 0; i < 13; i++) { const v = i * 2.4, r = 0.08 + zf() * 0.12, q = 0.3 + (i / 13) * hg; b.wulst(x + Math.cos(v) * r, y + Math.sin(v) * r, Math.cos(v), Math.sin(v), 0.2 + zf() * 0.1, 0.075, z + q, 0.03 + zf() * 0.05, aus(gr), 1, false, 0, 4, 3); }
+  };
+  const stehlampe = (w: Wand, a: number) => {
+    const x = w.x + w.ux * a + w.nx * 0.24, y = w.y + w.uy * a + w.ny * 0.24, f = aus([SCHWARZ, F(0xb8944c), F(0x6b4a30)]);
+    b.dreh(x, y, z, [[0.14, 0], [0.13, 0.02], [0.012, 0.035], [0.01, 1.4]], f, 1, 12); b.dreh(x, y, z, [[0.19, 1.34], [0.12, 1.62], [0.11, 1.62]], schirm, 1.1, 14); b.quader(x, y, 1, 0, 0.2, 0.2, z + 1.35, z + 1.36, LICHT);
+  };
   let flaeche = 0;
   for (let i = 0, j = n - 1; i < n; j = i++) flaeche += ring[j * 2] * ring[i * 2 + 1] - ring[i * 2] * ring[j * 2 + 1];
   const um = flaeche > 0 ? 1 : -1, abstand = 2.5 + ((stil * 7.3) % 1) * 1.2, fb = 1.05 + ((stil * 3.1) % 1) * 0.35, fh = 1.45 + ((stil * 5.7) % 1) * 0.25, stoff = aus(VORHANG);
@@ -129,17 +147,21 @@ export function ausstattung(b: Bauer, hs: Haeuser, h: number, kaesten: Kasten[],
       if (!wohnt) continue;
       if (q === Math.floor(zahl * 0.5) && stil > 0.25 || zahl - 1 - q === Math.floor(zahl * 0.5) && stil > 0.25) continue; // Türspalte ohne Fenster
       if (frei(w, m, fb, 0.12)) { // Heizkörper: Rippen, Verkleidung oben, Ventil
-        for (let r = 0; r < 8; r++) tafel(w, m - 0.42 + r * 0.12, 0.085, 0.14, 0.74, 0.07, WEISS, 0.95, 0.04);
+        if (b.grob) tafel(w, m, 0.925, 0.14, 0.74, 0.07, WEISS, 0.95, 0.04); // grob: ein Block statt acht Rippen
+        else for (let r = 0; r < 8; r++) tafel(w, m - 0.42 + r * 0.12, 0.085, 0.14, 0.74, 0.07, WEISS, 0.95, 0.04);
         tafel(w, m, 0.98, 0.72, 0.76, 0.1, WEISS, 1, 0.03); tafel(w, m + 0.54, 0.06, 0.2, 0.27, 0.06, METALL, 1, 0.04); mal++;
       }
       if (frei(w, m, fb + 0.5, 1.0)) { // Vorhänge: Stange, je Seite drei Falten
         const o = Math.min(hoch - 0.08, 0.95 + fh + 0.18);
         tafel(w, m, fb + 0.75, o, o + 0.03, 0.03, F(0x6b4a30), 1, 0.07);
         const zu = zf() < 0.25 ? 0.42 : 0.2, tiefu = frei(w, m, fb + 0.5, 0.12) ? 0.06 : 0.85;
-        for (const s of [-1, 1]) for (let r = 0; r < 4; r++) tafel(w, m + s * (fb / 2 + 0.22 - r * zu * 0.42), zu * 0.44, tiefu, o, 0.035 + 0.03 * (r % 2), stoff, r % 2 ? 1.1 : 0.85, 0.05);
+        if (b.grob) for (const s of [-1, 1]) tafel(w, m + s * (fb / 2 + 0.22 - 1.5 * zu * 0.42), zu * 0.44 + 3 * zu * 0.42, tiefu, o, 0.065, stoff, 0.95, 0.05); // grob: eine Bahn je Seite
+        else for (const s of [-1, 1]) for (let r = 0; r < 4; r++) tafel(w, m + s * (fb / 2 + 0.22 - r * zu * 0.42), zu * 0.44, tiefu, o, 0.035 + 0.03 * (r % 2), stoff, r % 2 ? 1.1 : 0.85, 0.05);
         mal++;
       }
     }
+    // Ecken: freie Wandenden bekommen Pflanze oder Stehlampe
+    if (wohnt || kat === KAT.BUERO || kat === KAT.ZENTRALE || kat === KAT.ARZT || kat === KAT.BANK || kat === KAT.GASTRO || kat === KAT.FRISEUR) for (const m of [0.32, l - 0.32]) if (zf() < 0.45 && frei(w, m, 0.4, 0.05)) { if (wohnt && zf() < 0.45) stehlampe(w, m); else pflanze(w, m); mal++; }
     // Schmuck an den Pfeilern zwischen den Fenstern und an fensterlosen Stücken
     const breite = wohnt ? fb : abstand * 0.84, stellen: [number, number][] = [];
     if (!zahl) stellen.push([l / 2, l - 0.3]); else { if (off > 0.9) stellen.push([off * 0.5, off], [l - off * 0.5, off]); for (let q = 1; q < zahl; q++) stellen.push([off + q * abstand, abstand - breite - 0.2]); }
