@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 
 import { pushApi, type PushAnlass, type PushEinstellungen } from '../api';
 import { inApp } from '../laufzeit';
+import './mitteilungen.css';
 import { beiPushToken, kannPush } from './bruecke';
 import { erlauben } from './dienst';
 
@@ -174,7 +175,7 @@ export function Mitteilungen({
             id={`push-${anlass}`}
             type="checkbox"
             role="switch"
-            className="mm-schalter"
+            className="mm-schalter push-schalter"
             checked={stand.anlaesse[anlass]}
             onChange={(ereignis) => void schalte(anlass, ereignis.target.checked)}
           />
