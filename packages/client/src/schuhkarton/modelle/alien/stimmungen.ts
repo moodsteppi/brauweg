@@ -17,12 +17,17 @@ export const STIMMUNGEN = [
   'erschrocken',
   'stolz',
   'traurig',
+  // Fangjagd
+  'jagt',
+  'triumphiert',
+  'veraergert',
 ] as const;
 
 export type Stimmung = (typeof STIMMUNGEN)[number];
 
 /** Was die freie linke Hand tut. */
-export type Nebenhand = 'tisch' | 'wand' | 'winken' | 'wange' | 'mund' | 'schlaf' | 'lampe';
+export type Nebenhand =
+  | 'tisch' | 'wand' | 'winken' | 'wange' | 'mund' | 'schlaf' | 'lampe' | 'jubel' | 'trommeln' | 'augen';
 
 export interface Haltung {
   /** Lidkanten in Grad über bzw. unter der Augenmitte. */
@@ -271,7 +276,92 @@ export const BILDER: Record<Stimmung, Stimmungsbild> = {
     atemTakt: 1.1,
     atemTiefe: 0.12,
   }),
+  // Konzentriert wie eine Katze vor dem Wollknäuel: große Pupillen, Fühler nach vorn, ein kleines Lächeln.
+  jagt: bild(FARBE.terrakotta, 'tisch', {
+    lidOben: 36,
+    lidUnten: -34,
+    lidNeigung: 5,
+    pupille: 1.22,
+    mundBreite: 0.72,
+    mundBogen: 0.26,
+    mundSchief: 0.1,
+    fuehlerAussen: 0.35,
+    fuehlerVor: 0.95,
+    fuehlerKringel: 0.2,
+    fuehlerWippen: 0.14,
+    fuehlerTakt: 6,
+    naehe: 1.2,
+    hoehe: -0.5,
+    neigung: 0.05,
+    wangen: 0.45,
+    atemTakt: 2.2,
+  }),
+  // Offener Lachmund und zugekniffene Augen, eine Faust in der Luft: Es freut sich, es höhnt nicht.
+  triumphiert: bild('#f0c04c', 'jubel', {
+    lidOben: 22,
+    lidUnten: -6,
+    lidNeigung: -10,
+    pupille: 1.15,
+    mundBreite: 1.45,
+    mundBogen: 0.5,
+    mundOffen: 0.95,
+    fuehlerAussen: 0.75,
+    fuehlerVor: 0,
+    fuehlerKringel: 0.7,
+    fuehlerWippen: 0.34,
+    fuehlerTakt: 10,
+    hoehe: 0.9,
+    neigung: -0.1,
+    nicken: -0.16,
+    wangen: 1,
+    atemTakt: 3.2,
+    atemTiefe: 0.1,
+  }),
+  // Schmollen statt Wut: aufgeblasene Backen, Mundwinkel unten, trommelnde Finger. Die Lider stehen
+  // schräg, aber die Pupillen bleiben groß; eng und schräg zugleich sähe böse aus.
+  veraergert: bild('#d2783c', 'trommeln', {
+    lidOben: 13,
+    lidUnten: -36,
+    lidNeigung: 15,
+    pupille: 1.05,
+    mundBreite: 0.46,
+    mundBogen: -0.3,
+    mundSchief: 0.1,
+    fuehlerAussen: 0.95,
+    fuehlerVor: -0.5,
+    fuehlerKringel: 0.9,
+    fuehlerWippen: 0.08,
+    fuehlerTakt: 12,
+    hoehe: 0.15,
+    neigung: -0.09,
+    wangen: 1,
+    atemTakt: 3,
+    atemTiefe: 0.13,
+  }),
 };
+
+/** Von der Blinklampe erwischt. Keine Stimmung: Es legt sich über jede und geht von selbst vorbei. */
+export const GEBLENDET: Stimmungsbild = bild(FARBE.creme, 'augen', {
+  lidOben: -12,
+  lidUnten: -18,
+  lidNeigung: 6,
+  pupille: 0.6,
+  mundBreite: 0.6,
+  mundBogen: -0.2,
+  mundOffen: 0.45,
+  mundSchief: 0.12,
+  fuehlerAussen: 0.9,
+  fuehlerVor: -0.9,
+  fuehlerKringel: 0.6,
+  fuehlerWippen: 0.12,
+  fuehlerTakt: 14,
+  naehe: -1.4,
+  hoehe: 0.5,
+  neigung: 0.16,
+  nicken: -0.12,
+  wegdrehen: 0.28,
+  atemTakt: 4,
+});
 
 /** So heißen einige Stimmungen in den Spielregeln (AlienStimmung in schuhkarton-kern). */
 const ANDERER_NAME = new Map<string, Stimmung>([

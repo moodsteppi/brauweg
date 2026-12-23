@@ -79,7 +79,10 @@ export class Kopf {
   private readonly e = new Euler();
   private readonly inv = new Matrix4();
 
-  constructor(netz: Netzbauer, wurzel: Object3D, fein: boolean) {
+  /** 0 = sieht normal, 1 = Augen fest zu (geblendet). Schließt weiter als jede Stimmung. */
+  blende = 0;
+
+  constructor(netz: Netzbauer, wurzel: Object3D, fein: boolean, private readonly groesse = 1) {
     const kopf = netz.neuerKnochen(wurzel);
     this.knochen = kopf.knochen;
     this.knochen.name = 'kopf';
@@ -350,10 +353,13 @@ export class Kopf {
 
   // ---------------------------------------------------------------- Bewegung
 
-  /** Startlage, von der aus der Kopf zu seinem Platz fährt. */
-  beginnen(ort: Vector3): void {
+  /** Startlage, von der aus der Kopf zu seinem Platz fährt, und wohin er zuerst schaut. */
+  beginnen(ort: Vector3, blick?: Vector3): void {
     this.ort.copy(ort);
     this.letzterOrt.copy(ort);
+    if (!blick) return;
+    this.blickVor.copy(blick);
+    this.blickAuge.copy(blick);
   }
 
   /** Neues Blickziel; ein weiter Sprung löst einen Lidschlag aus. */
@@ -395,7 +401,7 @@ export class Kopf {
     // Im Schlaf liegt die Schnauze auf: die tiefste Hautstelle berührt den Tisch.
     if (h.liegen > 0.001) this.v.y += (this.auflage() - this.v.y) * h.liegen;
     this.v.y += atem * (0.5 + h.liegen * 0.4);
-    this.lage.compose(this.v, this.dreh, this.m.set(1 + atem * 0.05, 1 - atem * 0.05, 1 + atem * 0.03));
+    this.lage.compose(this.v, this.dreh, this.m.set(1 + atem * 0.05, 1 - atem * 0.05, 1 + atem * 0.03).multiplyScalar(this.groesse));
     this.knochen.matrix.copy(this.lage);
     this.knochen.matrixWorldNeedsUpdate = true;
 
@@ -423,7 +429,7 @@ export class Kopf {
       hautInRichtung(this.w.set(Math.sin(w) * r, Math.max(-1, y), Math.cos(w) * r).normalize(), this.w);
       tief = Math.min(tief, this.w.applyQuaternion(this.dreh).y);
     }
-    return -tief - 0.06;
+    return -tief * this.groesse - 0.06;
   }
 
   private bewegeAugen(dt: number, h: Haltung): void {
@@ -445,6 +451,7 @@ export class Kopf {
       }
       zu *= 1 - h.liegen;
     }
+    zu = Math.max(zu, this.blende);
 
     this.inv.copy(this.lage).invert();
     const winkel = this.augen.map((a) => {
@@ -500,7 +507,7 @@ export class Kopf {
       oben.applyMatrix4(this.lage);
       setzeKnochen(this.rachen[i]!, oben, this.dreh);
     }
-    this.lippeOben.legen(this.w.set(0, 1, 0).applyQuaternion(this.dreh));
+    this.lippeOben.legen(this.w.set(0, 1, 0).applyQuaternion(this.dreh), this.groesse);
   }
 
   private bewegeFuehler(dt: number, h: Haltung): void {
@@ -541,7 +548,7 @@ export class Kopf {
           .add(p[i - 1]!);
       }
       for (const q of p) q.applyMatrix4(this.lage);
-      f.schlauch.legen(this.w.set(0, 0, 1).applyQuaternion(this.dreh));
+      f.schlauch.legen(this.w.set(0, 0, 1).applyQuaternion(this.dreh), this.groesse);
     }
   }
 
