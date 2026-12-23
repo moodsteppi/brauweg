@@ -21,7 +21,7 @@ type Eigenschaften = {
 };
 const R = REGELN;
 const GRUND: Record<TanksSicht['grund'], string> = {
-  '': '', letzter: 'Als Letzter noch auf der Insel.', gleichstand: 'Alle gleichzeitig vom Eis geholt: Gleichstand.', grenze: 'Nach zwölf Runden entscheiden Lebenspunkte, dann Schaden.',
+  '': '', letzter: 'Als Letzter noch auf der Insel.', gleichstand: 'Alle gleichzeitig vom Eis geholt: Gleichstand.', grenze: `Nach ${R.rundenMax} Runden entscheiden Lebenspunkte, dann Schaden.`,
 };
 
 /** Ein laufender Flug, wie ihn die Bühne abspielt: eigene Geländekopie, auf die die Einschläge nach und nach wirken. */

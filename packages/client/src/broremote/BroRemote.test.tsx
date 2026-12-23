@@ -42,6 +42,22 @@ it('nimmt eine neue Einladung auch auf einer schon geöffneten BroRemote-Seite a
   expect(window.location.hash).toBe('');
 });
 
+it('zeigt eine Einladung neutral, auch wenn vorher der Bau-Scan offen war, und nennt nach dem Beitritt das Spiel des Raums', () => {
+  render(<BroRemote />);
+  fireEvent.click(screen.getByRole('button', { name: /Bro Building Battle/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Controller verbinden/ }));
+  act(() => { history.replaceState(null, '', `/broremote${new URL(link()).hash}`); window.dispatchEvent(new HashChangeEvent('hashchange')); });
+  expect(screen.getByRole('heading', { name: 'Lobby beitreten' })).toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: 'Bro Building Battle' })).toBeNull();
+  fireEvent.change(screen.getByLabelText('Dein Spielername'), { target: { value: 'Anna' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Verbinden' }));
+  act(() => {
+    draht.e!.status('verbunden');
+    draht.e!.nachricht({ art: 'raum', sicht: { raum: 'ABC12345', phase: 'lobby', abschnitt: 1, layout: 'bauen', spiel: 'brotanks', gesperrt: false, gastgeberDa: true, einladungBis: Date.now() + 600_000, spieler: [] } });
+  });
+  expect(screen.getByRole('heading', { name: 'BroTanks' })).toBeInTheDocument();
+});
+
 it('wechselt von Bereitstatus zum Controller und verwirft alte private Informationen', () => {
   render(<BroRemote />);
   fireEvent.click(screen.getByRole('button', { name: /BroTanks/ }));
