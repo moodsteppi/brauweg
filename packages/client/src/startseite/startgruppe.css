@@ -2642,6 +2642,18 @@
   padding: 0;
   font-size: 14px;
 }
+/* Am PC im Querformat sind die Kacheln breiter, dort reicht fast die volle Größe … */
+@media (min-width: 1100px) and (orientation: landscape) {
+  html.hub-breit :is(.sg, .gg) .sg-modus-kachel strong[data-langer-name] {
+    font-size: 16px;
+  }
+}
+/* … bei 360 px wurden auch 14 px noch abgeschnitten. */
+@media (max-width: 380px) {
+  :is(.sg, .gg) .sg-modus-kachel strong[data-langer-name] {
+    font-size: 12px;
+  }
+}
 /* Bots, Online, Nur wir teilten sich ihre Spalte zu gleichen Teilen — „Nur wir“ stieß dabei an
    beide Ränder, während „Bots“ Luft hatte. Schmal richtet sich die Breite deshalb nach dem Wort. */
 @media (max-width: 430px) {

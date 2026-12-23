@@ -1841,7 +1841,7 @@ export function ModusBlatt({
                 onClick={() => setWahl(m.spiel === modus.spiel ? modus : zuletzt(gedaechtnis, m.spiel, undefined, m.arten?.map((a) => a.id)) ?? { spiel: m.spiel, art: m.arten?.[0]?.id })}
               >
                 <span className="sg-modus-kachel-bild" style={{ backgroundImage: `url(${m.bild ?? modusBild(m.spiel)})` }} />
-                <strong data-langer-name={m.name.length > 13 || undefined}>{m.name}</strong>
+                <strong data-langer-name={hatLangesWort(m.name) || undefined}>{m.name}</strong>
                 {/* Ohne „N Bots füllen auf“ (Robin, 06.12.2026: kann weg) — aufgefüllt wird ohnehin, wie unten eingestellt. */}
                 {p.art !== 'bots' && <em data-art={p.art}>{p.text}</em>}
               </button>
@@ -1865,6 +1865,16 @@ function modusZeile(modus: Modus, art: string | undefined, auffuellen: Auffuelle
 
 // Neuer Schlüssel seit dem 04.12.2026: Mit dem Wechsel auf „online“ als Vorgabe startet jeder
 // einmal online, auch wer früher „Bots“ gewählt hatte; die eigene Wahl gilt danach wieder.
+/**
+ * Kleinere Schrift bekommt ein Kacheltitel nur, wenn ein einzelnes WORT nicht in die Kachel
+ * passt („Kartenmanufaktur“). Mehrere Wörter brechen um — nach der ganzen Länge gezählt
+ * schrumpften auch „Göttingen Raid“ und „BroTanks Online“ ohne Not. Am Bindestrich bricht
+ * der Browser ebenfalls um, darum zählt „Pinguin-Kartrennen“ als zwei Wörter.
+ */
+export function hatLangesWort(name: string): boolean {
+  return name.split(/[\s-]+/).some((wort) => wort.length > 13);
+}
+
 /** Wer freie Plätze füllt; `keine` = „Nur wir“, nur Freunde am Tisch. */
 type Auffuellen = 'bots' | 'online' | 'keine';
 const AUFFUELLEN_SCHLUESSEL = 'brauweg.start.auffuellen.v2';
