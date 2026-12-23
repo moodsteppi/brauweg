@@ -3,6 +3,7 @@
 // Tafel „am Boden“ mit Restzeit und Richtung zum Team. Alles schreibt nur ins DOM, wenn sich der gezeigte Wert ändert.
 import { BIT } from '../../../raid-kern/src/protokoll.ts';
 import { UNTEN_SEK, HILFE_SEK } from '../../../raid-kern/src/raum.ts';
+import { handy, Handytafeln } from './tafelreihe.ts';
 
 const $ = (id: string) => document.getElementById(id)!;
 
@@ -106,6 +107,7 @@ export class Anzeige {
   /** Handy (nach body.touch): Waffe und Taschen stehen links oben in der eigenen Tafel, am PC rechts unten über der Leiste */
   geraet(touch: boolean) {
     if (touch && this.waffeEl.parentElement !== $('ich')) $('ich').appendChild(this.waffeEl);
+    if (touch) handy.tafeln ??= new Handytafeln();
   }
 
   /** eigenes Leben (bzw. Restkraft am Boden): Balken, Zahl, Warnstufe */
@@ -151,6 +153,10 @@ export class Anzeige {
 
   /** Tafel am Boden: Restzeit, Richtung und Abstand zum nächsten Kollegen bzw. Fortschritt der Hilfe. Je Bild aufgerufen, schreibt nur bei Änderung. */
   amBoden(ichUnten: boolean, kraft: number, x: number, y: number, gier: number) {
+    this.bodenTafel(ichUnten, kraft, x, y, gier);
+    handy.tafeln?.takt(); // danach: die Reihe sieht den Stand dieses Bildes
+  }
+  private bodenTafel(ichUnten: boolean, kraft: number, x: number, y: number, gier: number) {
     if (!ichUnten) { if (this.bodenText) { this.bodenText = ''; this.bodenEl.style.display = 'none'; } return; }
     const hilft = this.meineHilfe > 0;
     const rest = hilft ? Math.max(0, Math.ceil(HILFE_SEK * (1 - this.meineHilfe / 100))) : Math.max(0, Math.ceil((kraft / 100) * UNTEN_SEK));

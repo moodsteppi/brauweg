@@ -46,7 +46,7 @@ export function waendeAus(f: Felder): { waende: Wand[]; dreieckWand: Int32Array 
     const a = ix[d * 3], b = ix[d * 3 + 1], c = ix[d * 3 + 2];
     if (A[a] > 15.5) continue; // Wahrzeichen haben ihren eigenen Stil
     const ax = P[a * 3], ay = -P[a * 3 + 2], az = P[a * 3 + 1];
-    if (!imDetail(ax, ay)) continue;
+    if (!imDetail(ax, ay, 200)) continue; // grob vorab, genau unten an der Wandmitte
     // Außennormale der Wand; u läuft in der Wandebene waagerecht, Vorzeichen aus zwei Ecken mit verschiedenem u
     let nx = N[a * 3], ny = -N[a * 3 + 2]; const nl = Math.hypot(nx, ny); if (nl < 0.5) continue; nx /= nl; ny /= nl;
     let ux = -ny, uy = nx;
@@ -54,6 +54,8 @@ export function waendeAus(f: Felder): { waende: Wand[]; dreieckWand: Int32Array 
     const du = F[v * 3] - F[a * 3]; if (Math.abs(du) < 1e-3) continue;
     if (((P[v * 3] - ax) * ux + (-P[v * 3 + 2] - ay) * uy) * du < 0) { ux = -ux; uy = -uy; }
     const x0 = ax - ux * F[a * 3], y0 = ay - uy * F[a * 3], z0 = az - F[a * 3 + 1], code = F[a * 3 + 2];
+    // Die Mitte entscheidet für die ganze Wand: je Dreieck wäre eine Wand auf dem Rand schräg in glatt und aufgewertet geteilt
+    const halb = (code % 5000) / 2; if (!imDetail(x0 + ux * halb, y0 + uy * halb)) continue;
     const k = `${Math.round(x0 * 20)},${Math.round(y0 * 20)},${Math.round(z0 * 10)},${Math.round(ux * 50)},${Math.round(uy * 50)},${Math.round(code * 100)},${S[a * 4 + 3]},${A[a]}`;
     let w = nach.get(k);
     if (w === undefined) {

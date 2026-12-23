@@ -19,6 +19,10 @@ const SICHT = 22, ANGRIFF_WEITE = 1.3, SCHADEN = 15, ANGRIFF_PAUSE = 1.25; // 22
 export const AUSHOLEN = 0.6;
 /** Mindestabstand lebender Zombies untereinander (zwei Schlurfer; größere halten mehr) */
 const ABSTAND = 0.62;
+/** Anteil der Überdeckung, den ein Zombie je Durchgang in `trennen` selbst abrückt */
+const TRENN = 0.5;
+/** m, die `trennen` durchsetzt: Körper stecken nicht mehr ineinander, Schultern dürfen sich berühren (mit 0,62 kamen in Gassen 59 statt 78 von 100 ans Opfer) */
+const TRENN_ABSTAND = 0.54;
 /** weiter weg wirkt kein Nachbar mehr: die Dichte zählt bis HORDE_R (2 m), abgestoßen wird höchstens bis 1,47 m (zwei Riesen) */
 const NAH_R = Math.max(HORDE_R, 1.5);
 /** 23.12.: Dämpfen im Gedränge – erlaubtes Auflaufen je m Abstand zum Vordermann über 0,55 m (m/s je m) */
@@ -140,6 +144,8 @@ export class HordenZustand {
   festX = 0; festY = 0; festT = NaN; festMal = 0;
   /** 23.12.: wirklich zurückgelegter Weg je Sekunde (geglättet, 0,2 s) – das meldet die Zeile, nicht das gewollte Tempo */
   tempo = 0;
+  /** 23.12.: dieselbe Bewegung als geglätteter Vektor (m/s, 0,3 s): Hin- und Herschieben im Gedränge hebt sich darin auf */
+  wegX = 0; wegY = 0;
 }
 
 /** Was die Horde von einem Spieler wissen muss */
@@ -230,25 +236,37 @@ export class Horde {
     return z;
   }
 
+  /** 23.12.: sieht ein Spieler (auch ein liegender) diese Stelle? Für die Zielorte beim Versetzen – vorher wurde nur geprüft, ob jemand den
+   *  Zombie an seinem alten Ort sieht, am neuen tauchte er vor den Augen auf */
+  private imBlick(x: number, y: number) {
+    const h = this.hoehe(x, y) + 1.2; // Kopf und Brust: über Zäune und Mauern hinweg zu sehen
+    return this.augen.some((b) => { const d = Math.hypot(b.x - x, b.y - y); return d < 3 || (d < VERSETZ_SICHT && this.welt.strahl(b.x, b.y, x, y, Math.max(h, b.z + 1.2)) >= 1); });
+  }
+
   private neuOrt(id: number, fern?: { x: number; y: number }[]): Zombie {
-    // auf einem zufälligen Wegknoten, nicht in der Nähe von Spielern
+    // auf einem zufälligen Wegknoten, nicht in der Nähe von Spielern und (23.12.) nicht in ihrem Blick; findet sich keiner, der am weitesten entfernte
     let x = 0, y = 0;
     // jeder sechste wartet in einem Haus
     if (this.innen.length && this.zufall() < 0.17) {
       for (let v = 0; v < 10; v++) {
         const p = this.innen[Math.floor(this.zufall() * this.innen.length)];
-        if (!fern || fern.every((q) => Math.hypot(q.x - p.x, q.y - p.y) > 50)) { x = p.x; y = p.y; break; }
+        if (!fern || (fern.every((q) => Math.hypot(q.x - p.x, q.y - p.y) > 50) && !this.imBlick(p.x, p.y))) { x = p.x; y = p.y; break; }
       }
       if (x || y) return { id, x, y, z: this.hoehe(x, y), vx: 0, vy: 0, blick: this.zufall() * 6.28, zustand: Z.DOESEN, leben: 60, lauer: Horde.hinterhaltAn,
         opfer: -1, zielX: x, zielY: y, zuletztGesehen: -99, denken: this.zufall() * 0.5, angriff: 0, wachZeit: 0, totZeit: 0 };
     }
+    let rx = 0, ry = 0, rd = -1;
     for (let v = 0; v < 30; v++) {
       const k = Math.floor(this.zufall() * this.wege.anzahl);
       x = this.wege.x[k] + (this.zufall() - 0.5) * 3; y = this.wege.y[k] + (this.zufall() - 0.5) * 3;
       const [x0, y0, x1, y1] = this.gebiet;
       if (x < x0 || x > x1 || y < y0 || y > y1 || !this.wege.nachbarn[k].length) continue;
-      if (!fern || fern.every((p) => Math.hypot(p.x - x, p.y - y) > 70)) break;
+      if (!fern) { rd = -1; break; }
+      let d = Infinity; for (const p of fern) d = Math.min(d, Math.hypot(p.x - x, p.y - y));
+      if (d > 70 && !this.imBlick(x, y)) { rd = -1; break; }
+      if (d > rd) { rd = d; rx = x; ry = y; }
     }
+    if (rd >= 0) { x = rx; y = ry; }
     return { id, x, y, z: this.hoehe(x, y), vx: 0, vy: 0, blick: this.zufall() * 6.28, zustand: Z.DOESEN, leben: 60,
       opfer: -1, zielX: x, zielY: y, zuletztGesehen: -99, denken: this.zufall() * 0.5, angriff: 0, wachZeit: 0, totZeit: 0 };
   }
@@ -277,8 +295,11 @@ export class Horde {
   herholen(x: number, y: number, n: number, rMin = 8, rMax = 30, ziel?: { x: number; y: number }, pulk = false) {
     let k = 0, versuche = 0;
     // 20.12.: Pulk – alle aus einer Richtung (±0,35 rad) statt rundum verteilt
-    const richtung = this.zufall() * Math.PI * 2;
+    let richtung = this.zufall() * Math.PI * 2;
+    // 23.12.: dorthin, wo sie niemand auftauchen sieht – der Pulk aus der Richtung mit den meisten verdeckten Straßenstellen
+    if (pulk && ziel) richtung = this.verdeckteRichtung(x, y, rMin, rMax, richtung);
     this.letzteRichtung = richtung;
+    let sichtVersuche = 0;
     for (const z of this.versetzbare(Math.floor(this.zufall() * this.zombies.length))) {
       if (k >= n || versuche >= 120) break;
       for (let v = 0; v < 6 && versuche < 120; v++, versuche++) {
@@ -292,6 +313,8 @@ export class Horde {
           const d = Math.hypot(px - x, py - y);
           if (d < rMin * 0.6 || d > rMax * 1.6) continue;
         } else if (this.welt.strahl(x, y, px, py, this.hoehe(x, y) + 1) < 1) continue;
+        // im Blick eines Spielers: anderswo versuchen (zusammen höchstens 40-mal; ist alles offen, dann doch hier – die Anzahl bleibt)
+        if (sichtVersuche < 40 && this.imBlick(px, py)) { sichtVersuche++; versuche--; if (v === 5) v = 4; continue; }
         Object.assign(z, { x: px, y: py, z: this.hoehe(px, py), vx: 0, vy: 0, lauer: false, ausbruchBis: undefined, zustand: ziel ? Z.SUCHEN : Z.DOESEN, leben: artVon(z).leben, opfer: -1, zielX: ziel?.x ?? px, zielY: ziel?.y ?? py, blick: this.zufall() * 6.28, wachZeit: this.zeit });
         if (ziel) { const kz = this.wege.naechster(ziel.x, ziel.y), ks = this.wege.naechster(px, py), r = kz >= 0 && ks >= 0 ? this.wege.route(ks, kz) : null; if (r && r.length) this.suchWege.set(z.id, { punkte: r.map((k) => ({ x: this.wege.x[k]!, y: this.wege.y[k]! })), x: ziel.x, y: ziel.y }); else this.suchWege.delete(z.id); }
         else this.suchWege.delete(z.id);
@@ -299,6 +322,22 @@ export class Horde {
       }
     }
     return k;
+  }
+
+  /** Richtung (rad) unter acht, ab `r0`, in der im Ring die meisten Straßenstellen außer Sicht liegen; ist keine verdeckt, bleibt `r0` */
+  private verdeckteRichtung(x: number, y: number, rMin: number, rMax: number, r0: number) {
+    let best = r0, bv = 0;
+    for (let q = 0; q < 8 && bv < 5; q++) {
+      const w = r0 + (q * Math.PI) / 4; let v = 0;
+      for (let i = 0; i < 6; i++) {
+        const a = w + ((i % 3) - 1) * 0.3, r = rMin + (rMax - rMin) * (i < 3 ? 0.35 : 0.85), kn = this.wege.naechster(x + Math.sin(a) * r, y + Math.cos(a) * r);
+        if (kn < 0) continue;
+        const px = this.wege.x[kn]!, py = this.wege.y[kn]!, d = Math.hypot(px - x, py - y);
+        if (d >= rMin * 0.6 && d <= rMax * 1.6 && !this.imBlick(px, py)) v++;
+      }
+      if (v > bv) { bv = v; best = w; }
+    }
+    return best % (Math.PI * 2);
   }
 
   /** 23.12.: Ansturm auf einen Eingang. Sucht vom Punkt davor den begehbaren Boden ab (0,5-m-Raster, 110 m) und setzt n Zombies als Pulk 26–48 m Laufweg
@@ -312,13 +351,19 @@ export class Horde {
     }
     // umbauter Hof ohne Zugang: am weitesten entfernte Stellen im Hof (sie steigen über die Mauer), mindestens 5 m weg
     if (!plaetze.length) { const fern = weit[reihe[reihe.length - 1]!]!; if (fern < 10) return 0; for (const c of reihe) if (weit[c]! >= fern * 0.75) plaetze.push(c); }
-    const px = (c: number) => x0 + ((c % N) + 0.5) * G, py = (c: number) => y0 + (Math.floor(c / N) + 0.5) * G, mitte = plaetze[Math.floor(this.zufall() * plaetze.length)]!;
+    const px = (c: number) => x0 + ((c % N) + 0.5) * G, py = (c: number) => y0 + (Math.floor(c / N) + 0.5) * G;
+    // 23.12.: die Mitte des Pulks dort, wo ihn niemand auftauchen sieht (bis 16 Versuche, sonst die letzte), ebenso jeder einzelne Platz
+    let mitte = plaetze[Math.floor(this.zufall() * plaetze.length)]!;
+    for (let v = 0; v < 16 && this.imBlick(px(mitte), py(mitte)); v++) mitte = plaetze[Math.floor(this.zufall() * plaetze.length)]!;
     const nah = plaetze.filter((c) => Math.hypot(px(c) - px(mitte), py(c) - py(mitte)) < 11);
+    let sichtVersuche = 0;
     this.letzteRichtung = Math.atan2(px(mitte) - x, py(mitte) - y);
     let k = 0;
     for (const z of this.versetzbare(Math.floor(this.zufall() * this.zombies.length))) {
       if (k >= n) break;
-      let c = nah[Math.floor(this.zufall() * nah.length)]!; const zx = px(c), zy = py(c), punkte: { x: number; y: number }[] = [];
+      let c = nah[Math.floor(this.zufall() * nah.length)]!;
+      while (sichtVersuche < 40 && this.imBlick(px(c), py(c))) { sichtVersuche++; c = nah[Math.floor(this.zufall() * nah.length)]!; }
+      const zx = px(c), zy = py(c), punkte: { x: number; y: number }[] = [];
       for (let i = 0; c >= 0; c = her[c]!, i++) if (i % 4 === 3) punkte.push({ x: px(c), y: py(c) });
       Object.assign(z, { x: zx, y: zy, z: this.hoehe(zx, zy), vx: 0, vy: 0, lauer: false, ausbruchBis: undefined, umweg: undefined, zustand: Z.SUCHEN, leben: artVon(z).leben, opfer: -1, zielX: zx, zielY: zy, blick: this.zufall() * 6, wachZeit: this.zeit, hetzBis: this.zeit + 40 });
       this.suchWege.set(z.id, { punkte, x, y }); k++;
@@ -575,7 +620,10 @@ export class Horde {
         if (ax >= NAH_R || ax <= -NAH_R || ay >= NAH_R || ay <= -NAH_R) continue;
         const a = Math.hypot(ax, ay);
         const ab = ABSTAND + A.radius + artVon(n).radius - 2 * RADIUS;
-        if (a > 0.01 && a < ab && Math.abs(n.z - z.z) < 1.5) this.welt.schieben(z, (ax / a) * (ab - a) * 0.5, (ay / a) * (ab - a) * 0.5, A.radius, z.z);
+        if (a >= ab || Math.abs(n.z - z.z) >= 1.5) continue;
+        // 23.12.: genau aufeinander (vorher `a > 0.01`: solche Paare trennte nichts mehr, min. 0,00 m in der Probe haus1/100) – Richtung aus der Nummer
+        if (a > 0.01) this.welt.schieben(z, (ax / a) * (ab - a) * 0.5, (ay / a) * (ab - a) * 0.5, A.radius, z.z);
+        else { const w = z.id * 2.4; this.welt.schieben(z, Math.sin(w) * ab * 0.5, Math.cos(w) * ab * 0.5, A.radius, z.z); }
       }
       // nicht in Spieler hineinstehen
       for (const b of lebende) {
@@ -583,7 +631,10 @@ export class Horde {
         const kp = KOERPER + A.radius - RADIUS;
         if (a > 0.01 && a < kp && Math.abs(b.z - z.z) < 1.5) this.welt.schieben(z, (ax / a) * (kp - a), (ay / a) * (kp - a), A.radius, z.z);
       }
-      if (wach) { const h = this.hordenZustand(z); h.tempo += (Math.hypot(z.x - vorX, z.y - vorY) / zdt - h.tempo) * Math.min(1, zdt * 5); }
+      if (wach) {
+        const h = this.hordenZustand(z), wx = (z.x - vorX) / zdt, wy = (z.y - vorY) / zdt, k = Math.min(1, zdt * 5), kv = Math.min(1, zdt * 3.3);
+        h.tempo += (Math.hypot(wx, wy) - h.tempo) * k; h.wegX += (wx - h.wegX) * kv; h.wegY += (wy - h.wegY) * kv;
+      }
       z.z = this.hoehe(z.x, z.y);
       // 20.12.: beim Ausbruch über Möbel sichtbar hochspringen (nur fürs Bild: Zeile meldet z + hub)
       if (hecht || z.hub) { const ziel = hecht ? Math.max(0, this.welt.moebelOben(z.x, z.y, A.radius + 0.15, z.z, HECHT_HOCH) - z.z) : 0; z.hub = (z.hub ?? 0) + (ziel - (z.hub ?? 0)) * Math.min(1, zdt * 14); if (z.hub < 0.02 && !ziel) z.hub = 0; }
@@ -604,6 +655,7 @@ export class Horde {
         } else if (z.zustand === Z.ANGRIFF) { z.zustand = Z.JAGEN; z.angriff = 0.35; }
       }
     }
+    if (Horde.hordeAn && !Horde.hordeOhne.has('trennen')) this.trennen(dt, lebende);
     this.laermQuellen.length = 0;
     if (this.schreie.length && this.schreie[0].bis <= this.zeit) this.schreie = this.schreie.filter((s) => s.bis > this.zeit);
     if (this.rudel.length && this.rudel[0].bis <= this.zeit) this.rudel = this.rudel.filter((s) => s.bis > this.zeit);
@@ -611,6 +663,35 @@ export class Horde {
     if (this.lagen.size > 16) this.lagen.clear();
     return treffer;
   }
+
+  /** 23.12. (Probe haus1/100: 11,5 Paare unter 0,45 m, engstes 0,00 m): im Gedränge schiebt das Nachdrängen stärker als das halbe Auseinanderschieben
+   *  je Zombie in `schritt`. Darum am Ende des Takts zwei Durchgänge nur für die Dichtstehenden (ab HORDE_AB Nachbarn): jedes Paar rückt je zur Hälfte
+   *  auseinander, wer an der Wand steht, bleibt dort und der andere gibt im zweiten Durchgang nach. Einzelne und kleine Gruppen bleiben unberührt. */
+  private trennen(dt: number, lebende: Beute[]) {
+    const eng = this.engListe; eng.length = 0;
+    for (const z of this.zombies) if (z.zustand !== Z.TOT && z.zustand !== Z.DOESEN && z.sturm !== 2 && (this.hz.get(z.id)?.dicht ?? 0) >= HORDE_AB) eng.push(z);
+    for (let q = 0; q < 2 && eng.length; q++) for (const z of eng) {
+      const r = artVon(z).radius; let sx = 0, sy = 0;
+      for (const n of this.nachbarn(z)) {
+        const ax = z.x - n.x, ay = z.y - n.y, ab = TRENN_ABSTAND + r + artVon(n).radius - 2 * RADIUS;
+        if (ax >= ab || ax <= -ab || ay >= ab || ay <= -ab || n.zustand === Z.TOT || Math.abs(n.z - z.z) >= 1.5) continue;
+        const a = Math.hypot(ax, ay);
+        if (a > ab - 0.02 || a <= 0.01) continue;
+        sx += (ax / a) * (ab - a) * TRENN; sy += (ay / a) * (ab - a) * TRENN;
+      }
+      const s = Math.hypot(sx, sy); if (s < 0.005) continue;
+      const k = Math.min(1, 0.12 / s), vx = z.x, vy = z.y;
+      this.welt.schieben(z, sx * k, sy * k, r, z.z);
+      const kp = KOERPER + r - RADIUS;
+      for (const b of lebende) {
+        const ax = z.x - b.x, ay = z.y - b.y, a = Math.hypot(ax, ay);
+        if (a > 0.01 && a < kp && Math.abs(b.z - z.z) < 1.5) this.welt.schieben(z, (ax / a) * (kp - a), (ay / a) * (kp - a), r, z.z);
+      }
+      const h = this.hz.get(z.id)!, g = Math.min(1, dt * 3.3) / dt; h.wegX += (z.x - vx) * g; h.wegY += (z.y - vy) * g;
+      z.z = this.hoehe(z.x, z.y);
+    }
+  }
+  private engListe: Zombie[] = [];
 
   /** Opfer im Haus, keine Spur zu sehen (13.12.): offene Tür in der Nähe des Opfers suchen, deren Außenseite der Zombie sieht
    *  und von deren Innenseite das Opfer zu sehen ist – erst vor die Tür, dann hindurch. Liegt die Tür um eine Ecke, erst zu einem
@@ -1167,13 +1248,20 @@ export class Horde {
       z.opfer = -1; z.zustand = Z.SUCHEN; z.zielX = z.heimX!; z.zielY = z.heimY!; z.sturm = 0; this.pfade.delete(z.id);
     } else if (z.opfer < 0 && (z.zustand === Z.DOESEN || z.zustand === Z.SUCHEN)) { z.zielX = z.heimX!; z.zielY = z.heimY!; if (h < 1.5) z.zustand = Z.DOESEN; }
   }
+  /** Tempo fürs Bild (m/s): nie mehr als gewollt und nie mehr als wirklich vorangekommen. 23.12.: in der Horde zählt der geglättete Weg-VEKTOR –
+   *  die Strecke je Takt enthält auch das Hin und Her zwischen Vorder- und Hintermann, damit liefen Eingekeilte im Bild auf der Stelle */
+  private zeigTempo(z: Zombie) {
+    const v = Math.hypot(z.vx, z.vy), h = this.hz.get(z.id);
+    if (!h) return v;
+    return Math.min(v, h.tempo, h.dicht >= 2 ? Math.hypot(h.wegX, h.wegY) : Infinity);
+  }
   /** Zombies im Umkreis als ganze Zahlen (Zeile mal ZOMBIE_STUFEN): Grundlage für zeilenUm und zeilenNeu */
   private *gerundetUm(x: number, y: number, r: number) {
     for (const z of this.zombies) {
       if (Math.abs(z.x - x) > r || Math.abs(z.y - y) > r) continue;
       if (z.zustand === Z.TOT && this.zeit - z.totZeit > 15) continue;
       yield [z.id, Math.round(z.x * 100), Math.round(z.y * 100), Math.round((z.z + (z.hub ?? 0)) * 100), Math.round(z.blick * 100),
-        Math.round(Math.min(Math.hypot(z.vx, z.vy), this.hz.get(z.id)?.tempo ?? Infinity) * 10), z.zustand, z.art ?? 0, this.merkmale(z)];
+        Math.round(this.zeigTempo(z) * 10), z.zustand, z.art ?? 0, this.merkmale(z)];
     }
   }
   zeilenUm(x: number, y: number, r = 140): ZombieZeile[] {

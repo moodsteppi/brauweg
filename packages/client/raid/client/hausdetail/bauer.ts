@@ -1,6 +1,7 @@
 // Sammelt Quader in Wandkoordinaten (u längs, v hoch, a = Abstand vor der Wand, negativ = in der Wand) zu einer Geometrie. Alle festen
 // Teile an den Häusern gehen durch diesen Bauer und dasselbe Material, damit je Feld nur ein Zeichenaufruf entsteht.
 import * as THREE from 'three';
+import { LATERNEN_GLSL, laternenUniforms } from '../laternen.ts';
 import type { Wand } from './raster.ts';
 import type { Farbe } from './stil.ts';
 
@@ -57,7 +58,7 @@ export const TEIL_NACHT = { wert: { value: 0 } };
 /** GLSL für alle Materialien aus Vertexfarbe + stoff: leichtes Korn nach Weltlage (sonst wirken Zargen und Bänke wie Plastik) und Glas.
  *  metall ≥ 2 = Glas: dunkel, glatt, spiegelt einen gerechneten Himmel (die Umgebungskarte ist dafür zu schwach) */
 export function teilShader(sh: { uniforms: Record<string, { value: unknown }>; vertexShader: string; fragmentShader: string }) {
-  sh.uniforms.uTeilNacht = TEIL_NACHT.wert;
+  sh.uniforms.uTeilNacht = TEIL_NACHT.wert; laternenUniforms(sh.uniforms);
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 stoff; varying vec2 vStoff; varying vec3 vTeilW, vTeilN;')
     .replace('#include <begin_vertex>', '#include <begin_vertex>\nvStoff = stoff;')
     .replace('#include <project_vertex>', `#include <project_vertex>
@@ -67,7 +68,7 @@ export function teilShader(sh: { uniforms: Record<string, { value: unknown }>; v
 #endif
   vTeilW = (modelMatrix * tw).xyz; vTeilN = mat3(modelMatrix) * tn; }`);
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-varying vec2 vStoff; varying vec3 vTeilW, vTeilN; uniform float uTeilNacht;
+varying vec2 vStoff; varying vec3 vTeilW, vTeilN; uniform float uTeilNacht;${LATERNEN_GLSL}
 float tkH(vec3 p){ p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
 float tkR(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(mix(tkH(i), tkH(i + vec3(1, 0, 0)), f.x), mix(tkH(i + vec3(0, 1, 0)), tkH(i + vec3(1, 1, 0)), f.x), f.y),
@@ -81,7 +82,7 @@ float tkR(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     teilGlanz = himmel * (fresnel + 0.05) * mix(1.0, 0.05, uTeilNacht); roughnessFactor = 0.06 + 0.1 * korn;
   } else { diffuseColor.rgb *= 0.92 + 0.16 * korn; roughnessFactor = clamp(roughnessFactor * (0.9 + 0.2 * korn), 0.05, 1.0); } }`)
     .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vStoff.y > 1.5 ? 0.0 : vStoff.y;')
-    .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += teilGlanz;');
+    .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n// Laternenlicht wie in der Fassade (stadt.ts), sonst stehen Türen, Eckquader und Rohre nachts schwarz vor der hellen Wand\ntotalEmissiveRadiance += teilGlanz + diffuseColor.rgb * laternenlicht(vTeilW);');
 }
 /** gemeinsames Material: Vertexfarbe, Rauheit und Metall je Ecke */
 export function teilMaterial() {
