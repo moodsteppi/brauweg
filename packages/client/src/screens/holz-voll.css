@@ -22,7 +22,9 @@
 .hb.hb .holz-voll::before {
   content: '';
   position: absolute;
-  inset: -12px;
+  /* Nicht überstehen lassen: Der Überstand machte die Seite 12 px rollbar, und
+     der Sprung zur eigenen Stufe schob dann den Kopf aus dem Bild. */
+  inset: 0;
   z-index: -1;
   pointer-events: none;
   background:
@@ -105,7 +107,15 @@
   margin: 0;
   padding: 0;
   gap: 6px;
-  overflow: visible;
+  /* Die Liste rollt in ihrem Rahmen: Stand und Hinweis bleiben stehen, wenn
+     die Seite beim Öffnen zur eigenen Stufe springt. */
+  flex: 1 0 260px;
+  height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.hb.hb .hb-stufenleiter.holz-voll .hb-stufe-zeile {
+  flex: none;
 }
 .hb.hb .hb-stufenleiter.holz-voll .hb-stufe-zeile {
   border: 1.5px solid #c9973e73;
@@ -134,6 +144,21 @@
 }
 .hb.hb .hb-stufenleiter.holz-voll .hb-stufe-hier {
   color: #3a2208;
+}
+/* Der Tafelrahmen kostet am Handy Breite: Neben „du bist hier“ brach die Zeile um. */
+@media (max-width: 420px) {
+  .hb.hb .hb-stufenleiter.holz-voll .hb-stufe-zeile.is-hier {
+    gap: 8px;
+    padding-inline: 10px 6px;
+  }
+  .hb.hb .hb-stufenleiter.holz-voll .is-hier .hb-mg-name small {
+    white-space: nowrap;
+    letter-spacing: -0.2px;
+  }
+  .hb.hb .hb-stufenleiter.holz-voll .hb-stufe-hier {
+    padding-inline: 7px;
+    font-size: 11px;
+  }
 }
 
 /* ---------- Klanghalle ---------- */
