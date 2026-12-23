@@ -6,21 +6,23 @@
  * Der Ort eines Bildpunkts kommt aus `gl_FragCoord`, nicht aus einem eigenen Varying: So passt derselbe Zusatz vor
  * jeden Stoff, auch vor die mit Gelenken, ohne dessen Eckenrechnung zu kennen.
  */
-import { Vector3, Vector4, type Material, type Object3D, type PerspectiveCamera } from 'three';
+import { Vector2, Vector3, Vector4, type Material, type Object3D, type PerspectiveCamera } from 'three';
 
 const KOPF = /* glsl */ `
 uniform vec4 uFreiFigur; // Figur aus Sicht der Kamera, w = an
 uniform vec4 uFreiBild;  // Bildgröße in Punkten, halbe Öffnung waagerecht und senkrecht
 uniform vec4 uFreiOben;  // Himmelsrichtung aus Sicht der Kamera, w = Höhe, unter der nichts verschwindet (ab Kamera)
+uniform vec2 uFreiNah;   // Tiefe, bis zu der nichts steht, und ab der alles steht
 void freierBlick() {
-  if (uFreiFigur.w < 0.5) return;
   float tief = 1.0 / gl_FragCoord.w;
+  float korn = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715))));
+  if (tief < mix(uFreiNah.x, uFreiNah.y, korn)) discard;
+  if (uFreiFigur.w < 0.5) return;
   vec3 p = vec3((gl_FragCoord.xy / uFreiBild.xy * 2.0 - 1.0) * uFreiBild.zw * tief, -tief);
   float t = dot(p, uFreiFigur.xyz) / dot(uFreiFigur.xyz, uFreiFigur.xyz);
   if (t > 0.9 || dot(p, uFreiOben.xyz) < uFreiOben.w) return;
   float weite = mix(0.35, 0.85, clamp(t, 0.0, 1.0));
   float rand = length(p - uFreiFigur.xyz * t) / weite + smoothstep(0.78, 0.9, t);
-  float korn = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715))));
   if (rand < 0.72 + 0.28 * korn) discard;
 }
 `;
@@ -29,7 +31,7 @@ void freierBlick() {
 export const mitFreiblick = (fragment: string): string => fragment.replace(/void\s+main\s*\(\s*(?:void)?\s*\)\s*\{/, (m) => `${KOPF}${m}\n  freierBlick();`);
 
 export class Freiblick {
-  private readonly u = { uFreiFigur: { value: new Vector4(0, 0, -1, 0) }, uFreiBild: { value: new Vector4(1, 1, 1, 1) }, uFreiOben: { value: new Vector4(0, 1, 0, 0) } };
+  private readonly u = { uFreiFigur: { value: new Vector4(0, 0, -1, 0) }, uFreiBild: { value: new Vector4(1, 1, 1, 1) }, uFreiOben: { value: new Vector4(0, 1, 0, 0) }, uFreiNah: { value: new Vector2(0, 0) } };
   private readonly schon = new WeakSet<Material>();
   private readonly v = new Vector3();
 
@@ -53,6 +55,17 @@ export class Freiblick {
     // Ohne eigenen Schlüssel nähme three das Programm desselben Stoffs aus einer Szene ohne Freiblick.
     m.customProgramCacheKey = () => `${schluessel.call(m)}|frei`;
     m.needsUpdate = true;
+  }
+
+  /**
+   * Löst auf, was der Kamera näher ist als das, worauf sie schaut: Der eigene Arm des Alien reicht von hinten über sie
+   * hinweg und läge sonst quer über der halben Arena. `ziel` ist die Stelle unter der Hand; Finger und
+   * Handrücken bleiben stehen, dahinter löst sich der Arm auf.
+   */
+  naehe(kamera: PerspectiveCamera, ziel: { x: number; y: number; z: number }): void {
+    kamera.updateMatrixWorld();
+    const tief = -this.v.set(ziel.x, ziel.y, ziel.z).applyMatrix4(kamera.matrixWorldInverse).z;
+    this.u.uFreiNah.value.set(tief - 9, tief - 8.4);
   }
 
   /** Je Bild, nachdem die Kamera steht. `fuss` ist der Ort der Füße, `null` schaltet ab. */

@@ -26,7 +26,7 @@ const SCHLAG = (KLOPFEN as { anlauf?: number }).anlauf ?? 0.4;
 /** Vom Loslassen über dem Glas bis die Figur darin steht. */
 const EINWURF = 1;
 
-const hoeheUnter = (p: Punkt): number => { const f = obersteFlaeche(p.x, p.z); return f ? hoeheAuf(f, p.x, p.z) : 0; };
+export const hoeheUnter = (p: Punkt): number => { const f = obersteFlaeche(p.x, p.z); return f ? hoeheAuf(f, p.x, p.z) : 0; };
 
 export class Alienfuehrung {
   private ist = 'frei';
@@ -99,7 +99,7 @@ export class Alienfuehrung {
         g.abreissen({ x: b.x, y: b.y + 1, z: b.z }, { boden: b.y });
         break;
       }
-      case 'mensch': { const f = buehne.figur(a.traegt!.art === 'mensch' ? a.traegt!.id : -1); if (f) g.tragen(f); break; }
+      case 'mensch': { const f = buehne.figur(a.traegt!.art === 'mensch' ? a.traegt!.id : -1); if (f) g.tragen(f); else this.ist = 'frei'; break; }
       case 'wagen': g.tragen(buehne.wagen(a.traegt!.art === 'wagen' ? a.traegt!.nr : 0), 0.4); break;
       case 'greifen': g.greifen({ ...a.anlauf! }, { dauer: a.anlauf!.dauer, seit: Math.max(0, zeit - a.anlauf!.seit) }); break;
       case 'fehlgriff': g.fehlgriff(p); break;

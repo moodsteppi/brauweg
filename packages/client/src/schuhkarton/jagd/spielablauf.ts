@@ -104,8 +104,9 @@ export class Spielablauf {
     else if (l && istFort(l) !== istFort(s)) {
       this.verlauf.leeren();
       this.frisch = true;
-      // Ein Finger, der beim Wegrufen noch lag, soll nach der Rückkehr nicht zugreifen.
-      this.hand.loslassen();
+      // Auch Ort und Ziel: Der Server hat die Hand auf den Tisch gelegt. Bliebe das alte Ziel stehen, gälte es als längst
+      // gesendet, und Bild und Server zeigten zwei verschiedene Hände.
+      this.hand.neu();
     }
     if (!this.verlauf.lege(s)) return;
     this.uhr.melde(s.zeit, jetzt);

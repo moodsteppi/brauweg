@@ -7,7 +7,7 @@
  */
 import {
   CircleGeometry, Color, DirectionalLight, DynamicDrawUsage, Group, HemisphereLight, InstancedMesh, Matrix4,
-  MeshBasicMaterial, Object3D, PCFShadowMap, PerspectiveCamera, Scene, Vector3, WebGLRenderer,
+  type Material, type Mesh, MeshBasicMaterial, Object3D, PCFShadowMap, PerspectiveCamera, Scene, Vector3, WebGLRenderer,
 } from 'three';
 
 import { INNEN, KLETTERSTELLEN } from '@brauweg/schuhkarton-kern/jagd/arena';
@@ -19,7 +19,7 @@ import type { Zeiger } from './eingabe/alien';
 import { FARBE } from '../farben';
 import { stosswert, type PflichtStufe } from '../modelle/alien/pflicht';
 import type { Guete } from '../modelle/schnittstellen';
-import { Alienfuehrung } from './alienfuehrung';
+import { Alienfuehrung, hoeheUnter } from './alienfuehrung';
 import { Bauplatz } from './bauplatz';
 import { Figuren, kletterArt } from './figuren';
 import { Freiblick } from './freiblick';
@@ -117,6 +117,13 @@ export class Szene {
     for (let i = 0; i < WAGEN; i++) { const w = new Object3D(); this.wagen.push(w); this.kiste.add(w); }
     this.szene.add(vorrat.tisch.gruppe, vorrat.alien.gruppe);
     vorrat.arena.ansicht(rolle);
+    // Der Handschatten schreibt Tiefe und käme sonst vor allem, was auf den Boden gemalt ist: Unter ihm fehlten dann die
+    // Schatten der Plattformen, und er sähe heller aus als seine Umgebung.
+    for (const g of [vorrat.arena, vorrat.tisch, vorrat.nachschub, vorrat.teile]) g.gruppe.traverse((o) => {
+      const m = (o as Mesh).material as Material | undefined;
+      if (m?.transparent && !m.depthWrite) o.renderOrder = -2;
+    });
+    if (!mensch) this.frei.anwenden(vorrat.alien.gruppe);
     if (mensch) for (const g of [vorrat.arena.gruppe, vorrat.nachschub.gruppe, ...vorrat.bauwerkmuster.map((b) => b.gruppe)]) this.frei.anwenden(g);
 
     this.gesten = JAGDMODELLE.gesten(vorrat.alien);
@@ -134,6 +141,7 @@ export class Szene {
     if (this.flecken) {
       this.flecken.instanceMatrix.setUsage(DynamicDrawUsage);
       this.flecken.frustumCulled = false;
+      this.flecken.renderOrder = -2;
       this.kiste.add(this.flecken);
     }
 
@@ -383,7 +391,10 @@ export class Szene {
       });
       this.eigeneZeigen = k.figurZeigen;
       l = k;
-    } else l = this.kameraAlien.bild(dt, b.hand ?? b.neu.alien.hand, kamera.aspect);
+    } else {
+      if (b.frisch) this.kameraAlien.halte();
+      l = this.kameraAlien.bild(dt, b.hand ?? b.neu.alien.hand, kamera.aspect);
+    }
 
     this.lage = l;
     const pf = this.alien.pflicht, beben = this.v.rolle === 'mensch' && pf ? stosswert(pf.stufe as PflichtStufe, pf.t) * 0.06 : 0;
@@ -401,9 +412,10 @@ export class Szene {
       const g = this.figuren.gruppeVon(b.neu.ich.mensch!), o = this.alien.haelt(b.neu.ich.mensch!) && g ? g.getWorldPosition(this.p) : e;
       this.frei.stelle(kamera, { x: o.x, y: b.neu.menschen.find((m) => m.id === b.neu.ich.mensch)?.imGlas == null ? o.y : GLASINNEN.boden, z: o.z },
         this.renderer.domElement.width, this.renderer.domElement.height);
-    }
+    } else this.frei.naehe(kamera, this.unterHand(b.hand ?? b.neu.alien.hand));
   }
   private seitenAlt = 0;
+  private unterHand(p: { x: number; z: number }): { x: number; y: number; z: number } { return { x: p.x, y: hoeheUnter(p), z: p.z }; }
 
   /** Richtung der Wand, an der eine Leiter lehnt. Auch gebaute Leitern zählen; die Liste gilt für eine Sicht. */
   private wandVon(s: Sicht, id: string | null): number | null {

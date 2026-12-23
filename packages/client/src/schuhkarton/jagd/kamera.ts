@@ -142,12 +142,15 @@ export function freierWeg(von: Punkt3, r: Punkt3, weit: number): number {
 // ---------------------------------------------------------------- Alien
 
 const ALIEN_NEIGUNG = 0.98;
-const ALIEN_OEFFNUNG = 36;
+/** Eng und dafür weit weg: Die Hand ist fünf Meter hoch und füllte aus der Nähe das halbe Bild. */
+const ALIEN_OEFFNUNG = 22;
 export const BILDBREITE = 15;
 /** Auf dieser Höhe ist das Bild `BILDBREITE` breit: knapp unter E1, dort wird am meisten gegriffen. */
 const ZIELHOEHE = 2.2;
 /** In diesem Teil des Bildes zieht die Hand die Kamera nicht mit. Ohne ihn liefe das Bild bei jedem Zucken los. */
 const RUHEFELD = 0.42;
+/** Senkrecht nach oben enger als nach unten: Die Hand schwebt über der Stelle, auf die sie zeigt, und soll mit ins Bild. */
+const RUHE_OBEN = 0.2, RUHE_UNTEN = 0.5;
 const HALB = Math.tan((ALIEN_OEFFNUNG * Math.PI) / 360);
 
 export class Alienkamera {
@@ -157,15 +160,24 @@ export class Alienkamera {
   private weite = 0;
   private gestellt = false;
 
-  neu(): void { this.gestellt = false; this.uebersicht = false; this.weite = 0; }
+  private haelt = false;
+
+  neu(): void { this.gestellt = this.haelt = false; this.uebersicht = false; this.weite = 0; }
+  /**
+   * Bleibt stehen, bis die Hand wieder in ihrem Bild ist. Nach der Rückkehr liegt sie auf dem Tisch, geschaut hat man aber
+   * zuletzt woandershin.
+   */
+  halte(): void { this.haelt = this.gestellt; }
 
   bild(dt: number, hand: Punkt, seiten: number): Kameralage {
     const hoch = BILDBREITE / seiten, s = Math.sin(ALIEN_NEIGUNG), c = Math.cos(ALIEN_NEIGUNG);
-    const halbB = (BILDBREITE / 2) * RUHEFELD, halbT = (hoch / 2 / s) * RUHEFELD;
-    let x = klemme(this.x, hand.x - halbB, hand.x + halbB), z = klemme(this.z, hand.z - halbT, hand.z + halbT);
+    const halbB = (BILDBREITE / 2) * RUHEFELD, halbT = hoch / 2 / s;
+    let x = klemme(this.x, hand.x - halbB, hand.x + halbB), z = klemme(this.z, hand.z - halbT * RUHE_UNTEN, hand.z + halbT * RUHE_OBEN);
+    if (this.haelt && x === this.x && z === this.z) this.haelt = false;
+    if (this.haelt) { x = this.x; z = this.z; }
     // Der Rand hält sie an: Ein Streifen Tisch bleibt sichtbar, mehr nicht. Oben ist es die Rückwand, unten der Fuß der Gläser.
     x = zwischen(x, INNEN.x0 - 0.8 + BILDBREITE / 2, INNEN.x1 + 0.8 - BILDBREITE / 2);
-    z = zwischen(z, INNEN.z0 + (hoch / 2 - (EBENE.rand + 0.4 - ZIELHOEHE) * c) / s, INNEN.z1 + 0.6 - (hoch / 2 - ZIELHOEHE * c) / s);
+    z = zwischen(z, INNEN.z0 + (hoch / 2 - (EBENE.rand + 2 - ZIELHOEHE) * c) / s, INNEN.z1 + 0.6 - (hoch / 2 - ZIELHOEHE * c) / s);
     const folge = this.gestellt ? 3.2 : Infinity;
     this.x = folge === Infinity ? x : naehere(this.x, x, folge, dt);
     this.z = folge === Infinity ? z : naehere(this.z, z, folge, dt);
