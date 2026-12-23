@@ -48,6 +48,11 @@ export interface Lobby {
   laeuft: boolean;
 }
 
+/** Warum etwas nicht geht. Den Text dazu hat das Gerät, in seiner Sprache. */
+export type Fehlergrund =
+  | 'version' | 'raumFehlt' | 'voll' | 'laeuftSchon' | 'platzWeg' | 'besetzt' | 'ungueltig'
+  | 'geschlossen' | 'nurGastgeber' | 'zuVieleLeute';
+
 export type AnClient =
   | { t: 'zugang'; code: string; schluessel: string; ich: string }
   | { t: 'lobby'; lobby: Lobby }
@@ -55,7 +60,10 @@ export type AnClient =
   | { t: 'sicht'; voll: boolean; s: Partial<Sicht> }
   | { t: 'pong'; z: number }
   /** fatal: Der Platz ist weg, das Gerät geht zurück zum Eingang und verbindet nicht neu. */
-  | { t: 'fehler'; text: string; fatal: boolean };
+  | { t: 'fehler'; grund: Fehlergrund; fatal: boolean };
+
+/** Schließgrund, wenn dieselbe Person auf einem anderen Gerät oder Reiter weiterspielt: nicht neu verbinden. */
+export const ERSETZT = 4002;
 
 const ZEICHEN: readonly Zeichen[] = ['hierher', 'achtung', 'leise', 'graben', 'ziehen', 'ja', 'nein', 'danke'];
 const WAENDE: readonly Wand[] = ['vorn', 'links', 'rechts'];

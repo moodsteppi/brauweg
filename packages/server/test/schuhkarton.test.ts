@@ -1,0 +1,232 @@
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { test, type TestContext } from 'node:test';
+import { WebSocket } from 'ws';
+import { PFAD, PROTOKOLL, sichtErgaenzen, type AnClient, type AnServer } from '@brauweg/schuhkarton-kern/protokoll';
+import type { Sicht } from '@brauweg/schuhkarton-kern/typen';
+import { SchuhkartonGateway } from '../src/realtime/schuhkarton.js';
+import { umfangAusUmgebung, imUmfang } from '../src/umfang.js';
+
+const v = PROTOKOLL;
+
+/** Ein echter Server mit echten Leitungen; jede Leitung setzt ihre Sicht zusammen wie das Gerät. */
+async function aufbau(t: TestContext, wiederkommen = 45_000) {
+  const server = createServer();
+  const gateway = new SchuhkartonGateway(server, ['http://probe.local'], { wiederkommen });
+  await new Promise<void>((r) => { server.listen(0, '127.0.0.1', r); });
+  const { port } = server.address() as AddressInfo;
+  t.after(async () => {
+    await gateway.close();
+    await new Promise<void>((r) => { server.close(() => r()); });
+  });
+  const adresse = `ws://127.0.0.1:${port}${PFAD}`;
+  const verbinden = async () => {
+    const ws = new WebSocket(adresse, { origin: 'http://probe.local' });
+    const post: AnClient[] = [];
+    const stand: { sicht: Sicht | null; zu: number | null } = { sicht: null, zu: null };
+    ws.on('message', (roh) => {
+      const n = JSON.parse(String(roh)) as AnClient;
+      if (n.t === 'sicht') stand.sicht = sichtErgaenzen(stand.sicht, n); else post.push(n);
+    });
+    ws.on('close', (code) => { stand.zu = code; });
+    await new Promise<void>((r, f) => { ws.once('open', () => r()); ws.once('error', f); });
+    const bis = async <T>(was: string, pruefe: () => T | null | undefined | false): Promise<T> => {
+      const ende = Date.now() + 5000;
+      while (Date.now() < ende) {
+        const e = pruefe();
+        if (e) return e;
+        await new Promise((r) => { setTimeout(r, 5); });
+      }
+      throw new Error(`Nicht gekommen: ${was}`);
+    };
+    const warte = <A extends AnClient['t']>(art: A, passt: (n: Extract<AnClient, { t: A }>) => boolean = () => true) =>
+      bis(art, () => {
+        const i = post.findIndex((n) => n.t === art && passt(n as Extract<AnClient, { t: A }>));
+        return i < 0 ? null : post.splice(i, 1)[0] as Extract<AnClient, { t: A }>;
+      });
+    return { ws, stand, bis, warte, senden: (n: AnServer | Record<string, unknown>) => ws.send(JSON.stringify(n)) };
+  };
+  return { adresse, verbinden };
+}
+type Leitung = Awaited<ReturnType<Awaited<ReturnType<typeof aufbau>>['verbinden']>>;
+
+/** Anna (Alien, Gastgeberin) und Ben (Mensch) in einer laufenden Runde. */
+async function zuZweit(verbinden: () => Promise<Leitung>, plaetze: 2 | 3 | 4 = 2) {
+  const anna = await verbinden();
+  anna.senden({ t: 'neu', v, name: 'Anna', plaetze });
+  const za = await anna.warte('zugang');
+  const ben = await verbinden();
+  ben.senden({ t: 'beitreten', v, name: 'Ben', code: za.code.toLowerCase() });
+  const zb = await ben.warte('zugang');
+  await anna.warte('lobby', (n) => n.lobby.leute.length === 2);
+  anna.senden({ t: 'alien', wer: za.ich });
+  anna.senden({ t: 'start' });
+  const sa = await anna.bis('Sicht Anna', () => anna.stand.sicht);
+  const sb = await ben.bis('Sicht Ben', () => ben.stand.sicht);
+  return { anna, ben, za, zb, sa, sb };
+}
+
+test('Zwei Geräte spielen im selben Raum Alien und Mensch, jedes mit seiner Sicht', async (t) => {
+  const { verbinden } = await aufbau(t);
+  const { anna, ben, sa, sb } = await zuZweit(verbinden);
+  assert.deepEqual([sa.ich.rolle, sb.ich.rolle], ['alien', 'mensch']);
+  assert.ok(sa.alien.eigen && !sb.alien.eigen);
+  assert.ok(sb.wuensche.geheim && !sa.wuensche.geheim);
+
+  const z = sb.menschen[0]!.z;
+  for (let folge = 1; folge <= 10; folge++) ben.senden({ t: 'tun', a: { art: 'laufen', x: 0, z: 1, folge } });
+  await ben.bis('Schritt bestätigt', () => ben.stand.sicht!.ich.ack === 10);
+  assert.ok(ben.stand.sicht!.menschen[0]!.z > z);
+  await anna.bis('Anna sieht Ben laufen', () => anna.stand.sicht!.menschen[0]!.z > z);
+
+  // Die Leitung bestimmt den Sitz: Ben kann die Hand des Alien nicht führen.
+  const hand = anna.stand.sicht!.alien.hand.x;
+  ben.senden({ t: 'tun', a: { art: 'hand', x: 20, y: 1, z: 1, greift: true } });
+  await new Promise((r) => { setTimeout(r, 150); });
+  assert.equal(anna.stand.sicht!.alien.hand.x, hand);
+  anna.senden({ t: 'tun', a: { art: 'hand', x: 10, y: 1, z: 1, greift: true } });
+  await ben.bis('Ben sieht die Hand', () => ben.stand.sicht!.alien.hand.x > hand && ben.stand.sicht!.alien.greift);
+});
+
+test('Die Uhr läuft in Echtzeit', async (t) => {
+  const { verbinden } = await aufbau(t);
+  const { ben } = await zuZweit(verbinden);
+  const von = ben.stand.sicht!.zeit, los = performance.now();
+  await new Promise((r) => { setTimeout(r, 1500); });
+  const gelaufen = ben.stand.sicht!.zeit - von, echt = (performance.now() - los) / 1000;
+  assert.ok(Math.abs(gelaufen - echt) < 0.3, `${gelaufen.toFixed(2)} s Spielzeit in ${echt.toFixed(2)} s`);
+});
+
+test('Wiederkommen: Die Figur steht, derselbe Sitz geht weiter, die Schritte zählen wieder ab 1', async (t) => {
+  const { verbinden } = await aufbau(t);
+  const { anna, ben, zb, sb } = await zuZweit(verbinden);
+  ben.senden({ t: 'tun', a: { art: 'laufen', x: 0, z: 1, folge: 7 } });
+  await ben.bis('Schritt', () => ben.stand.sicht!.ich.ack === 7);
+  ben.ws.terminate();
+  await anna.warte('lobby', (n) => n.lobby.leute.some((p) => p.name === 'Ben' && !p.da));
+  assert.equal(anna.stand.sicht!.sitze[1]!.bot, false, 'vor Ablauf der Frist spielt kein Bot');
+
+  const neu = await verbinden();
+  neu.senden({ t: 'weiter', v, code: zb.code, schluessel: zb.schluessel });
+  assert.equal((await neu.warte('zugang')).ich, zb.ich);
+  const s = await neu.bis('Sicht', () => neu.stand.sicht);
+  assert.equal(s.ich.sitz, sb.ich.sitz);
+  assert.equal(s.ich.ack, 0);
+  assert.ok(s.takt > sb.takt, 'dieselbe Runde, nicht eine neue');
+  neu.senden({ t: 'tun', a: { art: 'laufen', x: 0, z: 1, folge: 1 } });
+  await neu.bis('Schritt nach dem Wiederkommen', () => neu.stand.sicht!.ich.ack === 1);
+});
+
+test('Nach Ablauf der Frist übernimmt ein Bot und gibt den Platz bei der Rückkehr wieder her', async (t) => {
+  const { verbinden } = await aufbau(t, 200);
+  const { anna, ben, zb } = await zuZweit(verbinden);
+  ben.ws.terminate();
+  await anna.bis('Bot', () => anna.stand.sicht!.sitze[1]!.bot);
+  const neu = await verbinden();
+  neu.senden({ t: 'weiter', v, code: zb.code, schluessel: zb.schluessel });
+  await anna.bis('Ben wieder da', () => !anna.stand.sicht!.sitze[1]!.bot);
+});
+
+test('Zweites Gerät mit demselben Schlüssel ersetzt das erste, das dann nichts mehr steuert', async (t) => {
+  const { verbinden } = await aufbau(t);
+  const { ben, zb } = await zuZweit(verbinden);
+  const neu = await verbinden();
+  neu.senden({ t: 'weiter', v, code: zb.code, schluessel: zb.schluessel });
+  await neu.bis('Sicht', () => neu.stand.sicht);
+  await ben.bis('geschlossen', () => ben.stand.zu === 4002);
+  assert.equal(neu.stand.zu, null);
+});
+
+test('Falscher Schlüssel, falscher Code, volle Räume und fremde Version kommen nicht hinein', async (t) => {
+  const { verbinden } = await aufbau(t);
+  const { za, zb } = await zuZweit(verbinden);
+  const absage = async (n: Record<string, unknown>): Promise<string> => {
+    const l = await verbinden();
+    l.senden(n);
+    const f = await l.warte('fehler');
+    assert.equal(f.fatal, true);
+    await l.bis('geschlossen', () => l.stand.zu !== null);
+    return f.grund;
+  };
+  assert.equal(await absage({ t: 'weiter', v, code: za.code, schluessel: '0'.repeat(48) }), 'platzWeg');
+  assert.equal(await absage({ t: 'weiter', v, code: za.code, schluessel: zb.ich }), 'platzWeg', 'die offene Kennung ist kein Schlüssel');
+  assert.equal(await absage({ t: 'beitreten', v, name: 'X', code: 'ZZZZZZ' }), 'raumFehlt');
+  assert.equal(await absage({ t: 'beitreten', v, name: 'X', code: za.code }), 'laeuftSchon');
+  assert.equal(await absage({ t: 'neu', v: v + 1, name: 'X', plaetze: 2 }), 'version');
+  assert.equal(await absage({ t: 'start' }), 'version');
+});
+
+test('Lobby: nur der Gastgeber stellt ein, Bots füllen auf, voll ist voll', async (t) => {
+  const { verbinden } = await aufbau(t);
+  const anna = await verbinden();
+  anna.senden({ t: 'neu', v, name: '  <b>Anna\u202e</b>  ', plaetze: 2 });
+  const z = await anna.warte('zugang');
+  assert.match(z.code, /^[2-9A-HJKMNP-Z]{6}$/);
+  assert.equal((await anna.warte('lobby')).lobby.leute[0]!.name, 'bAnna/b');
+  const ben = await verbinden();
+  ben.senden({ t: 'beitreten', v, name: 'Ben', code: z.code });
+  await ben.warte('zugang');
+  for (const n of [{ t: 'start' }, { t: 'plaetze', plaetze: 4 }, { t: 'alien', wer: 'bot' }]) {
+    ben.senden(n);
+    assert.deepEqual(await ben.warte('fehler'), { t: 'fehler', grund: 'nurGastgeber', fatal: false });
+  }
+  const cem = await verbinden();
+  cem.senden({ t: 'beitreten', v, name: 'Cem', code: z.code });
+  assert.equal((await cem.warte('fehler')).grund, 'voll');
+  anna.senden({ t: 'alien', wer: 'bot' });
+  assert.equal((await anna.warte('fehler')).grund, 'voll', 'ein Bot braucht einen freien Platz');
+  anna.senden({ t: 'plaetze', plaetze: 4 });
+  anna.senden({ t: 'alien', wer: 'bot' });
+  anna.senden({ t: 'start' });
+  const s = await ben.bis('Sicht', () => ben.stand.sicht);
+  assert.deepEqual(s.sitze.map((x) => [x.rolle, x.bot]), [['mensch', false], ['mensch', false], ['alien', true], ['mensch', true]]);
+});
+
+test('Verlassen: Der Bot übernimmt sofort, der Gastgeber wechselt, der letzte schließt den Raum', async (t) => {
+  const { verbinden } = await aufbau(t);
+  const { anna, ben, za } = await zuZweit(verbinden);
+  anna.senden({ t: 'verlassen' });
+  await ben.bis('Bot', () => ben.stand.sicht!.sitze[0]!.bot);
+  const { lobby } = await ben.warte('lobby', (n) => n.lobby.leute.length === 1);
+  assert.equal(lobby.gastgeber, lobby.ich);
+  ben.senden({ t: 'verlassen' });
+  await ben.bis('zu', () => ben.stand.zu === 1000);
+  const neu = await verbinden();
+  neu.senden({ t: 'beitreten', v, name: 'X', code: za.code });
+  assert.equal((await neu.warte('fehler')).grund, 'raumFehlt');
+});
+
+test('Unsinn schadet nicht, zu viel davon trennt', async (t) => {
+  const { verbinden } = await aufbau(t);
+  const { anna, ben } = await zuZweit(verbinden);
+  ben.ws.send('kein json');
+  assert.equal((await ben.warte('fehler')).fatal, false);
+  ben.ws.send('{"t":"tun","a":{"art":"laufen","x":"viel","z":null}}');
+  ben.senden({ t: 'ping', z: 5 });
+  assert.equal((await ben.warte('pong')).z, 5);
+  for (let i = 0; i < 200; i++) ben.senden({ t: 'ping', z: i });
+  await ben.bis('getrennt', () => ben.stand.zu === 1008);
+  anna.ws.send('x'.repeat(5000));
+  await anna.bis('zu groß', () => anna.stand.zu === 1009);
+});
+
+test('Fremde Herkunft wird abgewiesen, und je Adresse gibt es höchstens 20 Leitungen', async (t) => {
+  const { adresse, verbinden } = await aufbau(t);
+  const status = (origin?: string): Promise<number> => new Promise((r) => {
+    const ws = new WebSocket(adresse, origin ? { origin } : {});
+    ws.on('unexpected-response', (_a, antwort) => { r(antwort.statusCode ?? 0); ws.terminate(); });
+    ws.on('error', () => {});
+    ws.on('open', () => r(101));
+  });
+  assert.equal(await status('http://boese.example'), 403);
+  assert.equal(await status(), 403);
+  for (let i = 0; i < 20; i++) await verbinden();
+  assert.equal(await status('http://probe.local'), 429);
+});
+
+test('Umfang: auf staging an, mit der Liste der Produktion aus, und die Kennung ist bekannt', () => {
+  assert.equal(imUmfang(umfangAusUmgebung(undefined, []).umfang, 'schuhkarton'), true);
+  assert.equal(imUmfang(umfangAusUmgebung('skat', ['skat']).umfang, 'schuhkarton'), false);
+  assert.deepEqual(umfangAusUmgebung('schuhkarton', []).unbekannt, []);
+});
