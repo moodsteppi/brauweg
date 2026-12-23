@@ -119,9 +119,11 @@ export const KLAENGE: Record<Ereignisname, Klang> = {
       return [
         // Erst das Knarren, das ankündigt, dann der Bruch.
         { quelle: 'sawtooth', ab: 0, dauer: 0.36, laut: 0.9, hoehe: [[0, h * 0.7], [0.36, h * 1.7]], huelle: ruckeln(r, 0.36, 6), filter: { art: 'bandpass', q: 3, bahn: [[0, 700], [0.36, 1500]] } },
-        zisch('bandpass', 1500, 700, 0.5, 0.3, 0.8, 0.36, 0.006),
-        perk('square', 340, 120, 0.4, 0.55, 0.36, { art: 'lowpass', q: 1, bahn: [[0, 2600], [0.4, 700]] }),
-        ...plumps(150, 0.34, 0.5, 0.48),
+        // Der Bruch splittert nach, statt nur zu knallen, und seine Teile setzen nacheinander ein. So ist er laut,
+        // ohne dass sich alle Spitzen auf denselben Augenblick stapeln.
+        { quelle: 'rauschen', ab: 0.36, dauer: 0.42, laut: 0.8, huelle: [[0, 0], [0.006, 1], [0.2, 0.8], [0.42, 0]], filter: { art: 'bandpass', q: 0.5, bahn: [[0, 2000], [0.42, 1000]] } },
+        perk('square', 340, 120, 0.4, 0.35, 0.37, { art: 'lowpass', q: 1, bahn: [[0, 2600], [0.4, 700]] }),
+        ...plumps(150, 0.34, 0.35, 0.5),
       ];
     },
   },
