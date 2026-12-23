@@ -204,3 +204,13 @@
   .sk svg [class^='sk-'], .sk svg.sk-atmet, .sk [data-ruft] { animation: none; }
   .sk-warteraum, .sk-aufbau, .sk-anleitung-bild { animation-duration: 0.01s; }
 }
+
+/* Knöpfe der Übungsrunde: ein großer für den Daumen, kleine für die Geschenke. */
+.sk-knoepfe { position: absolute; right: calc(var(--rechts) + 4px); bottom: var(--unten); display: flex; align-items: end; gap: 14px; }
+.sk-knoepfe button { position: relative; touch-action: none; font-size: 15px; }
+.sk .sk-knoepfe .sk-gross { width: 108px; height: 108px; padding: 4px; border-radius: 50%; background: var(--senf); font-size: 17px; }
+.sk .sk-knoepfe .sk-klein { min-width: 84px; height: 64px; padding: 4px 12px; border-radius: 20px; }
+.sk-knoepfe kbd { display: none; }
+@media (pointer: fine) { .sk-knoepfe kbd { display: block; font: inherit; font-size: 13px; opacity: 0.7; } }
+@media (max-height: 420px) { .sk .sk-knoepfe .sk-gross { width: 92px; height: 92px; } .sk .sk-knoepfe .sk-klein { height: 56px; } }
+.sk .sk-herz { fill: var(--terrakotta); stroke: var(--tinte); stroke-width: 2; }

@@ -173,19 +173,22 @@ describe('Runde', () => {
   // jsdom hat kein WebGL. Genau das muss die Oberfläche aushalten: Uhr und Knöpfe bleiben.
   beforeEach(() => { vi.spyOn(console, 'error').mockImplementation(() => undefined); });
 
-  it('Mensch: Uhr, Wünsche und zwei Knöpfe, auch ohne WebGL', async () => {
+  it('Mensch: Uhr, Wunschwahl und zwei Knöpfe, auch ohne WebGL', async () => {
     await hinein();
     zeige('mensch');
     expect(screen.getByRole('timer')).toHaveTextContent('1:15');
-    expect(screen.getByText('Wünsche')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Wählt zwei Wünsche/ })).toBeInTheDocument();
     expect(screen.getByText(/WebGL fehlt/)).toBeInTheDocument();
-    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['', 'ZeichenQ', 'BenutzenE']);
+    expect(screen.getAllByRole('button').filter((b) => !b.closest('.sks-wahl')).map((b) => b.className)).toEqual(['sks-uhr', 'sks-ton', 'sks-klein', 'sks-tat']);
+    expect(screen.getByRole('button', { name: /^Zeichen/ })).toHaveTextContent('ZeichenQ');
+    expect(document.querySelector('.sks-tat')).toHaveTextContent(/E$/);
   });
 
   it('Alien: Herzen statt Wünsche; der Knopf öffnet das Regal', async () => {
     await hinein();
     zeige('alien');
-    expect(screen.queryByText('Wünsche')).toBeNull();
+    expect(screen.queryByRole('heading', { name: /Wählt zwei Wünsche/ })).toBeNull();
+    expect(screen.queryByRole('list', { name: 'Eure Wünsche' })).toBeNull();
     fireEvent.pointerDown(screen.getByRole('button', { name: /Geschenk/ }));
     expect(Leitung.letzte!.gesendet.at(-1)).toEqual({ t: 'tun', a: { art: 'regal', auf: true } });
   });

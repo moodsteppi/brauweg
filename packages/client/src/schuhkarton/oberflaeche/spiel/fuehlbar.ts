@@ -11,6 +11,8 @@ const MUSTER = {
   gesperrt: [12, 50, 12],
   erfuellt: [30, 60, 30],
   wach: [40, 70, 40],
+  /** Die Hand holt aus oder das Haus kippt gleich. */
+  warnung: [25, 40, 25],
   gehoben: [90, 50, 60],
 } as const;
 export type Anlass = keyof typeof MUSTER;

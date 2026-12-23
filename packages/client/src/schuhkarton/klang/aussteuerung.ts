@@ -19,8 +19,6 @@ export const ZIEL_MUSIK: Record<Stueckname, number> = { tag: -27, nacht: -35, fl
 export const ZIEL_HERZ = -23;
 /**
  * Kein einzelner Klang geht mit seiner Spitze darüber (dBFS), damit der Begrenzer bei ihm ruht.
- * Einzige Abweichung vom Ziel: brett_loest bleibt 2 dB unter seinem Ziel, weil sein Bruch vorher an diese Spitze
- * stößt. Es ist trotzdem gut 3 dB lauter als alles, was nur „laut“ ist.
  */
 export const SPITZE_HOECHSTENS = -3.5;
 
@@ -31,7 +29,7 @@ export const EREIGNIS_DB: Partial<Record<Ereignisname, number>> = {
   ziehen_teppich: -11.1,
   stapeln: 1.4,
   graben: 1.2,
-  brett_loest: -3.8,
+  brett_loest: -3.9,
   decke: -9.3,
   tuer: -8.7,
   geschenk_landet: -3.2,
@@ -59,6 +57,8 @@ export const EREIGNIS_DB: Partial<Record<Ereignisname, number>> = {
   sieg_alien: -20.3,
   zeichen: -16.4,
   uhr_knapp: 0,
+  griff_anlauf: -10,
+  kipp_warnung: -8,
 };
 export const STIMME_DB: Record<'mensch' | 'alien', Partial<Record<Stimmung, number>>> = { mensch: {
   ruhig: -11.4,

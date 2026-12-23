@@ -1,7 +1,8 @@
 /**
  * Steuerung des Alien. Handy: Ein Finger führt die Hand; ruht er kurz, greift sie zu und lässt erst mit
  * dem Finger wieder los. Zwei Finger drehen das Haus. PC: Die Hand folgt der Maus, linke Taste greift,
- * rechte Taste dreht. 1 und 2 sind die Knöpfe „Geschenk“ und „Prüfen“.
+ * rechte Taste dreht. 1 und 2 sind die Knöpfe „Geschenk“ und „Prüfen“. Ziffern gehen zuerst an die Anzeige: Bei
+ * offenem Regal wählen sie das Geschenk, sonst sind 3, 4 und 5 Kippen, Schütteln und Wand.
  */
 import type { Punkt } from '@brauweg/schuhkarton-kern/typen';
 

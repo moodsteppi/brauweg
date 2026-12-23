@@ -7,6 +7,7 @@
 import { HAUS, zimmerMitte } from '@brauweg/schuhkarton-kern/haus';
 import type { EreignisSicht, GeraeuschArt, MenschSicht, MenschZustand, Rolle, Sicht } from '@brauweg/schuhkarton-kern/typen';
 
+import { anlaufAus, kippwarnung } from './warnung';
 import { SchuhkartonKlang, type Ereignisname, type Phase } from './klang';
 
 export interface Klangruf { name: Ereignisname; x?: number; laut?: number }
@@ -92,6 +93,10 @@ export class Lauscher {
     if (s.alien.lampe !== alt.alien.lampe) rufe.push({ name: 'lampe' });
     if (s.alien.prueft !== null && s.alien.prueft !== alt.alien.prueft) rufe.push({ name: 'pruefen', x: moebel(s, s.alien.prueft) });
     if (s.alien.becher?.unten && !alt.alien.becher?.unten) rufe.push({ name: 'becher', x: s.alien.becher.x });
+    // Das Alien führt die Hand selbst; warnen muss der Anlauf nur die Menschen. Das Kippen hören alle.
+    const griff = anlaufAus(s);
+    if (griff && s.ich.rolle === 'mensch' && !anlaufAus(alt)) rufe.push({ name: 'griff_anlauf', x: griff.x });
+    if (kippwarnung(s) !== null && kippwarnung(alt) === null) rufe.push({ name: 'kipp_warnung' });
     for (const m of s.menschen) {
       const v = alt.menschen.find((a) => a.id === m.id);
       if (!v || m.unscharf) continue;

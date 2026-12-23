@@ -64,6 +64,8 @@ export interface Alien {
   halten(objekt: Object3D | null): void;
   stimmung(name: Stimmung | (string & {})): void;
   lampe(an: boolean): void;
+  /** 0 = Nacht, 1 = Tag. Nachts leuchten Umriss und Augen schwach, das übrige Gesicht bleibt dunkel. */
+  tageslicht(anteil: number): void;
   aktualisieren(dt: number): void;
   entsorgen(): void;
 }
@@ -71,9 +73,17 @@ export interface Alien {
 /** Ruhelage der Kopfmitte: über der Wand, hinter z = 9. */
 const KOPFORT = new Vector3(0, 8.6, 11.95);
 const HALS_GELENKE = 6;
-/** So weit neben der Sichtlinie verdeckt die Hand kein Auge mehr. */
-const HAND_FREI = 3.6;
+/** Umrisslinie und Eigenlicht der Augen bei Nacht. Heller sähe es aus wie eine Lampe. */
+const NACHTLINIE = farbe('#9fb4d6');
+const NACHTLICHT = 2.1;
+/**
+ * So weit neben der Sichtlinie verdeckt die Hand kein Auge mehr: ihre halbe Breite und dazu die halbe Kopfbreite,
+ * die in der Tiefe der Hand entsprechend kleiner erscheint.
+ */
+const HAND_HALB = 1.4, KOPF_HALB = 3;
 const AUSWEICHEN_MAX = 7;
+/** Von wo der angeschaute Mensch zusieht: seine Kamera steht hinter ihm und etwas über Kopfhöhe (kamera.ts). */
+const ZUSCHAUER = { hinten: 3.1, hoehe: 1.75 } as const;
 
 export function baueAlien({ guete, lampenlicht = false }: Bauart): Alien {
   const fein = guete === 'hoch';
@@ -170,19 +180,20 @@ export function baueAlien({ guete, lampenlicht = false }: Bauart): Alien {
     let schieben = 0;
 
     const hand = greifarm.greifpunkt;
-    const auge = kopf.blickpunkt;
-    // Anteil des Wegs vom Angeschauten zum Kopf, auf dem die Hand schwebt.
-    const t = (hand.z - auge.z) / Math.max(1, kopfmitte.z - auge.z);
-    if (t > 0.15 && t < 1) {
+    const { x: augeX, z: blickZ } = kopf.blickpunkt, augeY = ZUSCHAUER.hoehe, augeZ = blickZ - ZUSCHAUER.hinten;
+    // Anteil des Wegs vom Zuschauer zum Kopf, auf dem die Hand schwebt.
+    const t = (hand.z - augeZ) / Math.max(1, kopfmitte.z - augeZ);
+    if (t > 0.05 && t < 1) {
       // Über dem Greifpunkt sitzen Finger und Teller, etwa drei Einheiten hoch.
-      const hoehe = auge.y + (kopfmitte.y - auge.y) * t - (hand.y + 1.5);
-      const quer = hand.x - (auge.x + (kopfmitte.x - auge.x) * t);
+      const frei = HAND_HALB + KOPF_HALB * t;
+      const hoehe = augeY + (kopfmitte.y - augeY) * t - (hand.y + 1.5);
+      const quer = hand.x - (augeX + (kopfmitte.x - augeX) * t);
       const verdeckt =
-        klemme((t - 0.15) / 0.2, 0, 1) *
+        klemme((t - 0.05) / 0.1, 0, 1) *
         klemme((4.5 - Math.abs(hoehe)) / 1.5, 0, 1) *
-        klemme((quer + HAND_FREI) / 1.2, 0, 1);
+        klemme((quer + frei) / 1.2, 0, 1);
       // Kommt die Hand von der anderen Seite, braucht er den weiteren Weg.
-      schieben = verdeckt * klemme((HAND_FREI - quer) / t, 0, 4.5 + klemme(-quer, 0, 2.5));
+      schieben = verdeckt * klemme((frei - quer) / t, 0, AUSWEICHEN_MAX);
     }
 
     // Der Arm im Raum des Kopfs: Wie breit ist der Kopf dort, samt Armdicke?
@@ -366,6 +377,11 @@ export function baueAlien({ guete, lampenlicht = false }: Bauart): Alien {
     },
     lampe(an) {
       lampe.an = an;
+    },
+    tageslicht(anteil) {
+      const nacht = 1 - klemme(anteil, 0, 1);
+      umrissstoff.color.copy(farbe(FARBE.tinte)).lerp(NACHTLINIE, nacht);
+      uniformen.uEigenlicht.value = 1 + (NACHTLICHT - 1) * nacht;
     },
     aktualisieren,
     entsorgen() {

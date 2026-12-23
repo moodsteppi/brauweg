@@ -8,8 +8,9 @@
  *
  * Alien: von vorn oben ins Haus. Der eigene Kopf liegt vor der Nahebene und stört nicht.
  */
-import { HAUS, klemme } from '@brauweg/schuhkarton-kern/haus';
-import type { Aufenthalt, Punkt, Punkt3, Zimmer } from '@brauweg/schuhkarton-kern/typen';
+import { grundflaeche, HAUS, klemme, streckeTrifft } from '@brauweg/schuhkarton-kern/haus';
+import type { Aufenthalt, Moebel, Punkt, Punkt3, Zimmer } from '@brauweg/schuhkarton-kern/typen';
+import { MOEBEL } from '@brauweg/schuhkarton-kern/werte';
 
 export interface Kameralage {
   ort: Punkt3;
@@ -23,6 +24,9 @@ export interface Kameralage {
   hebung: number;
   nah: number;
 }
+
+/** So weit ragen Fensterbrett und Fußleiste der Rückwand ins Zimmer. Schnitte die Nahebene knapper, schwebte ein Rest davon vor den Figuren. */
+export const RUECKWAND = 0.085;
 
 const HINTER = { haus: 3.1, tisch: 5.5 } as const;
 const UEBER = { haus: 1.55, tisch: 3 } as const;
@@ -40,7 +44,7 @@ export function menschKamera(f: Punkt3 & { ort: Aufenthalt }, zimmer: Zimmer, gi
   if (art === 'haus') {
     // Nicht in die Seitenwand hinein: Dort sähe man die Wand von innen statt das Zimmer.
     ortX = klemme(x, 0.7, zimmer * HAUS.zimmerBreite - 0.7);
-    if (z < 0) nah = Math.max(nah, -z + 0.06);
+    if (z < 0) nah = Math.max(nah, -z + RUECKWAND);
   }
   return {
     ort: { x: ortX, y: f.y + (art === 'haus' ? HAUS.boden : 0) + UEBER[art], z },
@@ -49,6 +53,18 @@ export function menschKamera(f: Punkt3 & { ort: Aufenthalt }, zimmer: Zimmer, gi
     hebung: (oben - unten) / 2 / (oben + unten),
     nah: Math.max(0.1, nah),
   };
+}
+
+/**
+ * Steht dieses Möbel zwischen der Kamera und der eigenen Figur und ist es hoch genug, um das Bild zu
+ * füllen? Wer dicht vor dem Schrank stand, sah sonst nur dessen Rückseite. Weiter hinten braucht es
+ * nichts: Was mehr als 0,8 hinter der Figur steht, schneidet die Nahebene ohnehin weg.
+ */
+export function verstelltBlick(figur: Punkt, m: Pick<Moebel, 'art' | 'x' | 'z' | 'y' | 'viertel'>): boolean {
+  if (m.y + MOEBEL[m.art].h < 1) return false;
+  if (figur.z <= m.z) return false;
+  const r = grundflaeche(m);
+  return streckeTrifft({ x: figur.x, z: figur.z - 0.9 }, figur, { ...r, b: r.b + 0.7 });
 }
 
 /** Wohin die Menschen-Kamera auf dem Tisch schauen will. */

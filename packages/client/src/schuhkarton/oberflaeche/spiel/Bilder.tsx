@@ -12,7 +12,7 @@ import type { Tat } from './knopf';
 const { tinte, blaugrau, blattgruen, terrakotta, senf, pflaume, creme, papier } = FARBE;
 
 function Bild({ children, art }: { children: ReactNode; art?: string }): ReactNode {
-  return <svg className={art ? `sk-bild ${art}` : 'sk-bild'} viewBox="0 0 48 48" aria-hidden="true">{children}</svg>;
+  return <svg className={art ? `sks-bild ${art}` : 'sks-bild'} viewBox="0 0 48 48" aria-hidden="true">{children}</svg>;
 }
 /** Eine kleine Figur; `x` und `y` sind die Mitte des Kopfes. */
 const Kerl = ({ x, y, f = blaugrau }: { x: number; y: number; f?: string }): ReactNode => (
@@ -96,9 +96,15 @@ export const DingBild = ({ ding }: { ding: GeschenkArt }): ReactNode => <Bild>{D
 
 export const Lupenbild = (): ReactNode => <Bild><circle cx="20" cy="20" r="14" fill={blaugrau} /><path d="M13 18a8 8 0 0 1 6-6" stroke={creme} /><path d="m31 31 12 12" strokeWidth="6" /></Bild>;
 export const Paketbild = (): ReactNode => <Bild><rect x="7" y="20" width="34" height="23" rx="3" fill={terrakotta} /><rect x="4" y="13" width="40" height="9" rx="3" fill={terrakotta} /><path d="M24 13v30" stroke={senf} strokeWidth="5" /><path d="M24 12C14 12 13 3 18 4c4 0 6 8 6 8s2-8 6-8c5-1 4 8-6 8Z" fill={senf} /></Bild>;
+/** Haus auf der Kante, Kiste mit Zitterstrichen, Wand mit Pfeil nach oben oder unten. */
+export const Kippbild = (): ReactNode => <Bild><path d="m6 25 26-13 9 18-26 13Z" fill={terrakotta} /><path d="m19 19 9 18" /><path d="M8 13C14 5 24 3 33 6" />{pfeil(28, 4, 9, 4)}</Bild>;
+export const Schuettelbild = (): ReactNode => <Bild><g transform="rotate(-10 24 26)"><Kasten x={12} y={16} b={24} h={21} /><path d="M12 23h24M24 16v7" /></g><path d="M5 14c-3 5-3 10 0 15m38-10c3 5 3 10 0 15" /></Bild>;
+export const Wandbild = ({ hoch }: { hoch: boolean }): ReactNode => <Bild><path d="M6 44V26m36 18V26M4 44h40" /><Kasten x={9} y={hoch ? 5 : 21} b={30} h={18} f={blaugrau} />{hoch ? pfeil(24, 42, 0, -13) : pfeil(24, 3, 0, 13)}</Bild>;
 export const Zurueckbild = (): ReactNode => <Bild><path d="M40 24H9m12-13L8 24l13 13" strokeWidth="5" /></Bild>;
 export const Herzbild = (): ReactNode => <Bild><path d="M24 41C11 32 5 25 5 17a10 10 0 0 1 19-4 10 10 0 0 1 19 4c0 8-6 15-19 24Z" fill={terrakotta} /></Bild>;
 export const Menuebild = (): ReactNode => <Bild art="sk-menuebild"><path d="M8 14h32M8 24h32M8 34h32" strokeWidth="5" /></Bild>;
+/** Lautsprecher in derselben Strichart wie das Menübild; stumm mit Kreuz statt Wellen. */
+export const Tonbild = ({ stumm }: { stumm: boolean }): ReactNode => <Bild art="sk-tonbild"><path d="M5 18h8l11-9v30l-11-9H5Z" strokeWidth="5" /><path d={stumm ? 'm33 18 11 12m0-12L33 30' : 'M32 17c4 4 4 10 0 14m6-20c8 7 8 19 0 26'} strokeWidth="5" /></Bild>;
 export const Haken = (): ReactNode => <Bild art="sk-haken"><circle cx="24" cy="24" r="20" fill={blattgruen} /><path d="m14 25 7 7 14-16" strokeWidth="5" /></Bild>;
 
 /** Die drei Augen unterscheiden sich in der Form: Blick zur Seite, zu, weit offen. */

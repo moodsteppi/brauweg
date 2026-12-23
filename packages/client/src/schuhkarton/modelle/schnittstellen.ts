@@ -1,6 +1,6 @@
 /**
  * Der Vertrag zwischen der Szene und den Modellen. Welche Datei ein Modell liefert, steht allein in
- * auswahl.ts; bis es die richtigen gibt, kommen dort einfache Körper aus platzhalter.ts.
+ * auswahl.ts.
  *
  * Für alle gilt: 1 Einheit = 1 Hausmeter, y nach oben, Maße aus @brauweg/schuhkarton-kern (haus.ts und
  * werte.ts). `aktualisieren` läuft in jedem Bild mit dt in Sekunden. `entsorgen` gibt Geometrien,
@@ -51,6 +51,8 @@ export interface Moebelmodell extends Modell {
   masse: { b: number; t: number; h: number };
   zustand: (name: MoebelZustand) => void;
 }
+/** Möbel des Kerns und die beiden Fluchtwege, die wie Möbel gebaut sind, im Kern aber keine sind. */
+export type Modellart = MoebelArt | 'bodenloch' | 'turmseil';
 
 /** Ursprung zwischen den Füßen, Blick nach +z. */
 export interface Menschmodell extends Modell {
@@ -73,10 +75,13 @@ export interface Alienmodell extends Modell {
   halten: (objekt: Object3D | null) => void;
   stimmung: (name: AlienStimmung) => void;
   lampe: (an: boolean) => void;
+  /** Freiwillig: 0 = Nacht, 1 = Tag. Nachts muss es zu erkennen sein, ohne dass die Szene heller wird. */
+  tageslicht?: (anteil: number) => void;
 }
 
 export type BaueHaus = (a: Bauart) => Hausmodell;
 export type BaueTisch = (a: Bauart) => Tischmodell;
-export type BaueMoebel = (art: MoebelArt, a: Bauart) => Moebelmodell;
+export type BaueMoebel = (art: Modellart, a: Bauart) => Moebelmodell;
 export type BaueMensch = (a: Bauart & { farbe: MenschId }) => Menschmodell;
 export type BaueAlien = (a: Bauart) => Alienmodell;
+export type BaueBecher = (a: Bauart) => Modell;

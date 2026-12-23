@@ -1,6 +1,6 @@
 /**
- * Alles, was während der Runde über dem Bild liegt: Uhr, Wünsche oder Herzen und höchstens zwei Knöpfe. Regal,
- * Wunschwahl, Zeichen und Menü kommen nur auf Verlangen dazu. Was ein Finger auslöst, steht hier sofort da und
+ * Alles, was während der Runde über dem Bild liegt: Uhr, Ton, Wünsche oder Herzen und höchstens zwei Tatknöpfe. Regal,
+ * Wunschwahl, Zeichen, Tonregler und Menü kommen nur auf Verlangen dazu. Was ein Finger auslöst, steht hier sofort da und
  * nicht erst nach der Antwort des Servers; widerspricht der, gilt nach einer Sekunde wieder sein Stand.
  */
 import { useCallback, useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
@@ -11,11 +11,11 @@ import { WUNSCH } from '@brauweg/schuhkarton-kern/werte';
 import { t } from '../../../i18n';
 import { tf } from '../../../i18n/einsetzen';
 import type { Kopf, Lage } from '../../netz';
-import { AlienKnoepfe, Blind, Geraeusche, Regal } from './AlienTeil';
+import { AlienKnoepfe, Blind, Eingriffsknoepfe, Geraeusche, Regal } from './AlienTeil';
 import { vorauswahl, type Anzeigelage } from './anzeigelage';
 import { Auge, GESTEN, type Geste } from './Bilder';
 import { fuehle, vibrationAn } from './fuehlbar';
-import { Menue, Uhr, Ziel } from './Kopfzeile';
+import { Menue, Tonknopf, Tonregler, Uhr, Ziel } from './Kopfzeile';
 import { Tatknopf, Wunschwahl, Zeichenwahl, type Druckstand } from './MenschTeil';
 import { dingName } from './texte';
 
@@ -52,11 +52,22 @@ function useVorgriff<T>(leer: T): [T, (v: T) => void] {
   return [wert, setze];
 }
 
+/** Eine Warnung zur Zeit. Was einen selbst packt, geht vor. Die Kamera des Menschen schaut nach +z: Großes x liegt links. */
+function warnzeile(l: Anzeigelage | null): 'schuhkarton.spiel.warnung.ich' | 'schuhkarton.spiel.warnung.versteck' | 'schuhkarton.spiel.warnung.wand' | 'schuhkarton.spiel.warnung.kipptLinks' | 'schuhkarton.spiel.warnung.kipptRechts' | null {
+  if (!l) return null;
+  if (l.griff === 'ich' || l.griff === 'versteck') return `schuhkarton.spiel.warnung.${l.griff}`;
+  if (l.kippt !== null && !l.frei) return l.kippt === 1 ? 'schuhkarton.spiel.warnung.kipptLinks' : 'schuhkarton.spiel.warnung.kipptRechts';
+  return l.griff && 'schuhkarton.spiel.warnung.wand';
+}
+
 export function Anzeige({ kopf, verbindung, lage, druck, tasten, tu, onRunter, onHoch, onVerlassen, geraeusche }: AnzeigeProps): ReactNode {
-  const [menue, setMenue] = useState(false), [zeichen, setZeichen] = useState(false), [vibration, setVibration] = useState(vibrationAn);
+  const [klappe, setKlappe] = useState<'menue' | 'ton' | null>(null), [zeichen, setZeichen] = useState(false), [vibration, setVibration] = useState(vibrationAn);
   const [fach, setFach] = useState(0), [hinweis, setHinweis] = useState(false);
   const [regalVor, setRegalVor] = useVorgriff<boolean | null>(null);
   const [stimmenVor, setStimmenVor] = useVorgriff<WunschArt[] | null>(null);
+
+  // Menü und Tonregler liegen am selben Platz; offen ist höchstens eines.
+  const klappeUm = (k: 'menue' | 'ton'): void => { setZeichen(false); setKlappe((x) => (x === k ? null : k)); };
 
   const mensch = kopf.rolle === 'mensch', ende = kopf.phase === 'ende';
   const regalOffen = !mensch && !kopf.blind && (regalVor ?? kopf.regalOffen);
@@ -64,6 +75,9 @@ export function Anzeige({ kopf, verbindung, lage, druck, tasten, tu, onRunter, o
   const wahl = lage?.wahl ?? null, meine = stimmenVor ?? wahl?.meine ?? [];
   // Tagsüber verschenkt und prüft das Alien. In der Nacht und auf dem Tisch gibt es dafür nichts zu tun.
   const alienKnoepfe = !mensch && kopf.phase === 'tag' && !kopf.blind && !lage?.geschenk;
+
+  // Das offene Regal belegt den unteren Rand; seine Ziffern gelten dann den Geschenken.
+  const eingriffe = !mensch && !ende && !kopf.blind && !regalOffen ? lage?.eingriffe ?? null : null;
 
   const stelleRegal = (auf: boolean): void => { fuehle('druck'); setRegalVor(auf); if (auf) setFach(0); tu({ art: 'regal', auf }); };
   const stimme = (w: WunschArt): void => {
@@ -86,6 +100,10 @@ export function Anzeige({ kopf, verbindung, lage, druck, tasten, tu, onRunter, o
     tu({ art: 'pruefen', moebel: lage.ziel.id });
   };
 
+  const kippe = (): void => { if (eingriffe?.kippen) { fuehle('halten'); tu({ art: 'kippen', richtung: eingriffe.kippen }); } };
+  const schuettle = (): void => { if (eingriffe && eingriffe.schuetteln !== null) { fuehle('halten'); tu({ art: 'schuetteln', moebel: eingriffe.schuetteln }); } };
+  const wand = (): void => { if (eingriffe?.wand) { fuehle('halten'); tu({ art: 'wand', ...eingriffe.wand }); } };
+
   // Nach jedem Zeichnen neu eingetragen: So sehen die Tasten immer den Stand, den auch das Auge sieht.
   useEffect(() => {
     tasten.zeichen = () => { if (!ende) setZeichen((z) => !z); };
@@ -97,7 +115,11 @@ export function Anzeige({ kopf, verbindung, lage, druck, tasten, tu, onRunter, o
         if (f && ding) schenke(f.wunsch, ding);
         return true;
       }
-      if (!mensch) return false;
+      if (!mensch) {
+        const eingriff = [kippe, schuettle, wand][n - 3];
+        eingriff?.();
+        return eingriff !== undefined;
+      }
       const geste = zeichen ? GESTEN[n - 1] : undefined;
       if (geste) { gib(geste); return true; }
       const wunsch = wahl?.angebot[n - 1];
@@ -111,7 +133,7 @@ export function Anzeige({ kopf, verbindung, lage, druck, tasten, tu, onRunter, o
       e.preventDefault();
       if (zeichen) setZeichen(false);
       else if (regalOffen) stelleRegal(false);
-      else setMenue((m) => !m);
+      else setKlappe((x) => (x ? null : 'menue'));
     };
     window.addEventListener('keydown', taste);
     return () => window.removeEventListener('keydown', taste);
@@ -121,14 +143,16 @@ export function Anzeige({ kopf, verbindung, lage, druck, tasten, tu, onRunter, o
   useEffect(() => { if (lage?.ziel) setHinweis(false); }, [lage?.ziel]);
 
   // Was einem selbst widerfährt, spürt man auch, wenn man gerade woanders hinsieht.
-  const erfuellt = kopf.erfuellt.filter(Boolean).length, vorher = useRef({ fest: kopf.fest, blick: lage?.blick, erfuellt });
+  const erfuellt = kopf.erfuellt.filter(Boolean).length, vorher = useRef({ fest: kopf.fest, blick: lage?.blick, erfuellt, warnung: false });
+  const warnung = mensch && !ende ? warnzeile(lage) : null;
   useEffect(() => {
     const v = vorher.current;
     if (kopf.fest && !v.fest) fuehle('gehoben');
     else if (lage?.blick === 'wach' && v.blick === 'schlaeft') fuehle('wach');
+    else if (warnung !== null && !v.warnung) fuehle('warnung');
     else if (erfuellt > v.erfuellt) fuehle('erfuellt');
-    vorher.current = { fest: kopf.fest, blick: lage?.blick, erfuellt };
-  }, [kopf.fest, lage?.blick, erfuellt]);
+    vorher.current = { fest: kopf.fest, blick: lage?.blick, erfuellt, warnung: warnung !== null };
+  }, [kopf.fest, lage?.blick, erfuellt, warnung]);
 
   const blick = mensch && !ende && lage && lage.blick !== 'schaut' ? lage.blick : null;
   return (
@@ -142,13 +166,17 @@ export function Anzeige({ kopf, verbindung, lage, druck, tasten, tu, onRunter, o
       {!mensch && !ende && kopf.blind && <Blind schlaeft={kopf.phase === 'nacht'} rest={lage?.wegRest ?? 0} />}
       {!mensch && <Geraeusche geraeusche={kopf.blind && lage ? lage.geraeusche : []} halter={geraeusche} />}
 
-      <Uhr kopf={kopf} offen={menue} onMenue={() => { setZeichen(false); setMenue((m) => !m); }} />
+      <div className="sks-oben">
+        <Uhr kopf={kopf} offen={klappe === 'menue'} onMenue={() => klappeUm('menue')} />
+        <Tonknopf offen={klappe === 'ton'} onTon={() => klappeUm('ton')} />
+      </div>
       <Ziel kopf={kopf} />
 
       {mensch && wahl && !ende && <Wunschwahl wahl={wahl} meine={meine} onWahl={stimme} />}
       {alienKnoepfe && regalOffen && <Regal faecher={faecher} fach={fach} onFach={(i) => { fuehle('druck'); setFach(i); }} onDing={schenke} />}
       {!mensch && lage?.geschenk && !kopf.blind && <p className="sks-zeile" role="status">{tf('schuhkarton.spiel.ablegen', { ding: dingName(lage.geschenk) })}</p>}
       {hinweis && !regalOffen && <p className="sks-zeile" role="status">{t('schuhkarton.spiel.pruefenWohin')}</p>}
+      {warnung && verbindung === 'offen' && <p className="sks-zeile sks-dringend sks-warnung" role="alert">{t(warnung)}</p>}
       {verbindung !== 'offen' && <p className="sks-zeile sks-dringend" role="status">{t('schuhkarton.spiel.verbindungWeg')}</p>}
 
       {!ende && (
@@ -157,7 +185,9 @@ export function Anzeige({ kopf, verbindung, lage, druck, tasten, tu, onRunter, o
           {alienKnoepfe && <AlienKnoepfe regalOffen={regalOffen} rest={kopf.pruefungenRest} ziel={lage?.ziel ?? null} onRegal={() => stelleRegal(!regalOffen)} onPruefen={pruefe} />}
         </div>
       )}
-      {menue && <Menue vibration={vibration} onVibration={setVibration} onZu={() => setMenue(false)} onVerlassen={onVerlassen} />}
+      {eingriffe && <Eingriffsknoepfe eingriffe={eingriffe} onKippen={kippe} onSchuetteln={schuettle} onWand={wand} />}
+      {klappe === 'ton' && <Tonregler />}
+      {klappe === 'menue' && <Menue vibration={vibration} onVibration={setVibration} onZu={() => setKlappe(null)} onVerlassen={onVerlassen} />}
     </div>
   );
 }

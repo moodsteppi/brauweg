@@ -2,7 +2,7 @@
 .sks-anzeige { position: absolute; inset: 0; pointer-events: none; --tat: 116px; --neben: 72px; }
 .sks-anzeige button { pointer-events: auto; }
 .sk .sks-anzeige p, .sk .sks-anzeige ul, .sk .sks-anzeige h2 { margin: 0; }
-.sk .sk-bild { display: block; width: 40px; height: 40px; flex: none; overflow: visible; fill: none; stroke: var(--tinte); stroke-width: 3; }
+.sk .sks-bild { display: block; width: 40px; height: 40px; flex: none; overflow: visible; fill: none; stroke: var(--tinte); stroke-width: 3; }
 .sks-vorleser { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .sks-anzeige kbd { display: none; }
 @media (hover: hover) and (pointer: fine) {
@@ -10,13 +10,16 @@
 }
 
 /* ------------------------------------------------ Oben */
-.sk .sks-uhr { position: absolute; top: var(--oben); left: var(--links); display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 4px 18px 4px 12px; border-radius: 999px; white-space: nowrap; touch-action: none; }
+.sks-oben { position: absolute; top: var(--oben); left: var(--links); display: flex; gap: 8px; }
+.sk .sks-uhr { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 4px 18px 4px 12px; border-radius: 999px; white-space: nowrap; touch-action: none; }
 .sk .sks-uhr .sk-menuebild { width: 22px; height: 22px; }
+.sk .sks-ton { display: grid; place-items: center; flex: none; width: 52px; min-height: 52px; padding: 0; border-radius: 50%; touch-action: none; }
+.sk .sks-ton .sk-tonbild { width: 26px; height: 26px; }
 .sks-uhr span { display: flex; align-items: baseline; gap: 8px; }
 .sk .sks-uhr small { font-size: 16px; font-weight: 800; opacity: 1; }
 .sks-uhr b { font-size: 26px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
-.sk .sks-anzeige[data-phase='nacht'] .sks-uhr, .sk .sks-anzeige[data-phase='nacht'] .sks-uhr:hover { background: #35314d; color: var(--creme); }
-.sks-anzeige[data-phase='nacht'] .sks-uhr .sk-menuebild { stroke: var(--creme); }
+.sk .sks-anzeige[data-phase='nacht'] .sks-oben button, .sk .sks-anzeige[data-phase='nacht'] .sks-oben button:hover { background: #35314d; color: var(--creme); }
+.sks-anzeige[data-phase='nacht'] .sks-oben .sks-bild { stroke: var(--creme); }
 .sk .sks-anzeige[data-phase='tischflucht'] .sks-uhr, .sk .sks-anzeige[data-phase='tischflucht'] .sks-uhr:hover { background: var(--senf); }
 /* Knapp: dicker Rand und größere Zahl, nicht nur eine andere Farbe. */
 .sk .sks-uhr[data-knapp] { border-width: 4px; padding: 2px 16px 2px 10px; }
@@ -24,7 +27,7 @@
 
 .sks-ziel { position: absolute; top: var(--oben); right: var(--rechts); display: flex; gap: 14px; align-items: center; min-height: 52px; padding: 4px 16px; border: 2px solid var(--tinte); border-radius: 999px; background: var(--creme); font-size: 16px; font-weight: 800; list-style: none; }
 .sks-ziel li { position: relative; display: flex; align-items: center; gap: 6px; }
-.sk .sks-ziel .sk-bild { width: 34px; height: 34px; }
+.sk .sks-ziel .sks-bild { width: 34px; height: 34px; }
 .sks-ziel li[data-erfuellt] span { text-decoration: line-through; opacity: 0.7; }
 .sk .sks-ziel .sk-haken { position: absolute; right: -8px; bottom: -4px; width: 22px; height: 22px; }
 .sks-herzen { gap: 6px; }
@@ -40,12 +43,12 @@
 .sks-tat .sks-name { max-width: 5.6em; line-height: 1; text-align: center; }
 .sk .sks-tat, .sk .sks-tat:hover:not(:disabled) { width: var(--tat); height: var(--tat); border-width: 3px; border-radius: 50%; background: var(--senf); }
 .sk .sks-tat[data-nichts], .sk .sks-tat[data-nichts]:hover { background: var(--creme); }
-.sk .sks-tat[data-nichts] .sk-bild { opacity: 0.45; }
+.sk .sks-tat[data-nichts] .sks-bild { opacity: 0.45; }
 .sk .sks-tat[data-druck='druck'], .sk .sks-tat[data-druck='haelt'] { background: #fff; transform: scale(0.93); }
 /* Die lange Zeile „Halten: …“ steht unter dem Kreis heraus, statt ihn zu sprengen. */
 .sks-tat small { position: absolute; bottom: 9px; left: 50%; transform: translate(-50%, 50%); padding: 3px 9px; border-radius: 999px; background: var(--tinte); color: var(--creme); white-space: nowrap; }
 .sk .sks-tat:has(small) { margin-bottom: 8px; padding-bottom: 20px; }
-.sk .sks-tat:has(small) .sk-bild { width: 32px; height: 32px; }
+.sk .sks-tat:has(small) .sks-bild { width: 32px; height: 32px; }
 .sk .sks-ring { position: absolute; inset: -9px; width: auto; height: auto; pointer-events: none; transform: rotate(-90deg); }
 .sks-ring circle { fill: none; stroke-width: 7; stroke-dasharray: 1 2; stroke-linecap: butt; }
 .sks-ring-halten { stroke: var(--blaugrau); stroke-dashoffset: 1; }
@@ -53,7 +56,7 @@
 [data-druck='haelt'] .sks-ring-halten { stroke-dashoffset: 0; }
 .sks-ring-stand { stroke: var(--pflaume); transition: stroke-dashoffset 120ms linear; }
 .sk .sks-klein { width: var(--neben); height: var(--neben); border-radius: 22px; margin-bottom: 8px; }
-.sk .sks-klein .sk-bild { width: 34px; height: 34px; }
+.sk .sks-klein .sks-bild { width: 34px; height: 34px; }
 .sks-klein .sks-name { font-size: 13px; }
 .sk .sks-klein[aria-expanded='true'] { background: var(--blaugrau); }
 
@@ -61,6 +64,10 @@
 .sk .sks-gross[data-bereit], .sk .sks-gross[data-bereit]:hover { background: var(--blaugrau); color: #14242a; }
 .sk .sks-geschenk, .sk .sks-geschenk:hover:not(:disabled) { background: var(--senf); }
 .sk .sks-geschenk[aria-pressed='true'] { background: var(--creme); }
+
+/* Kippen, Schütteln, Wand: links unten, weit weg von Geschenk und Prüfen. */
+.sks-eingriffe { right: auto; left: calc(var(--links) + 4px); }
+.sk .sks-knoepfe.sks-eingriffe .sks-gross { min-width: 104px; height: 88px; padding: 4px 10px; }
 
 .sks-gesten { position: absolute; right: 0; bottom: calc(var(--tat) + 22px); display: flex; gap: 8px; }
 .sk .sks-gesten button { width: 76px; height: 78px; border-radius: 20px; font-size: 13px; }
@@ -83,18 +90,25 @@
 .sks-regal .sks-karten { position: absolute; left: var(--links); right: calc(var(--rechts) + 140px); bottom: var(--unten); }
 .sks-faecher { position: absolute; top: var(--oben); left: 50%; transform: translateX(-50%); min-height: 52px; white-space: nowrap; display: flex; justify-content: center; align-items: center; gap: 10px; }
 .sks-faecher b { display: flex; align-items: center; gap: 6px; padding: 2px 14px; border-radius: 999px; background: var(--creme); font-size: 17px; }
-.sk .sks-faecher .sk-bild { width: 30px; height: 30px; }
+.sk .sks-faecher .sks-bild { width: 30px; height: 30px; }
 .sk .sks-faecher button { display: flex; align-items: center; gap: 6px; padding: 2px 14px; border-radius: 999px; touch-action: none; }
 .sk .sks-faecher button[aria-selected='true'], .sk .sks-faecher button[aria-selected='true']:hover { background: var(--senf); border-width: 4px; padding: 0 12px; }
 .sks-regal .sks-karte { flex: 1 1 0; max-width: 260px; font-size: 15px; font-weight: 700; }
 .sks-regal .sks-karte b { font-size: 20px; font-weight: 900; }
-.sk .sks-regal .sks-karte .sk-bild { width: 64px; height: 64px; }
+.sk .sks-regal .sks-karte .sks-bild { width: 64px; height: 64px; }
 
 /* ------------------------------------------------ Zeilen und Menü */
 .sk .sks-zeile { position: absolute; bottom: calc(var(--unten) + 8px); left: 50%; transform: translateX(-50%); max-width: 56%; padding: 8px 18px; border-radius: 999px; background: var(--tinte); color: var(--creme); font-size: 17px; font-weight: 800; text-align: center; }
 .sk .sks-dringend { bottom: auto; top: calc(var(--oben) + 62px); }
 .sks-menue { position: absolute; top: calc(var(--oben) + 60px); left: var(--links); display: grid; gap: 8px; width: min(300px, 80%); padding: 14px; border: 2px solid var(--tinte); border-radius: 20px; background: var(--creme); pointer-events: auto; }
 .sks-menue p { font-size: 15px; }
+.sks-tonregler { gap: 4px; }
+.sks-tonregler label { display: grid; font-size: 16px; font-weight: 800; }
+.sks-tonregler span { display: flex; justify-content: space-between; }
+.sk .sks-tonregler input { width: 100%; height: 48px; margin: 0; padding: 0; border: 0; background: none; accent-color: var(--pflaume); touch-action: none; }
+
+.sk .sks-warnung { padding: 10px 22px; border: 3px solid var(--creme); background: #a83a1c; color: #fff; font-size: 21px; animation: sks-warnen 0.35s ease-in-out infinite alternate; }
+@keyframes sks-warnen { to { transform: translateX(-50%) scale(1.06); } }
 
 /* ------------------------------------------------ Blick des Alien als Rand: gestrichelt, glatt, gezackt */
 .sks-rand { position: absolute; inset: 0; }
@@ -130,7 +144,7 @@
 /* Oben, damit die Geräuschringe über den Zimmern frei bleiben. */
 .sks-blind { position: absolute; top: calc(var(--oben) + 62px); left: 0; right: 0; display: flex; justify-content: center; align-items: center; gap: 10px; color: var(--creme); font-size: 20px; font-weight: 800; }
 .sks-blind > div { position: relative; padding: 16px; }
-.sk .sks-blind .sk-bild { width: 48px; height: 48px; stroke: var(--creme); }
+.sk .sks-blind .sks-bild { width: 48px; height: 48px; stroke: var(--creme); }
 .sk .sks-blind .sk-auge > [fill='#fbf7ec'] { fill: #4a4570; }
 .sk .sks-blind .sks-ring { inset: 0; }
 .sks-blind .sks-ring-stand { stroke: var(--senf); }
@@ -158,8 +172,12 @@ html .sks-lupe canvas { display: block; width: 100%; height: 100%; zoom: 1; }
 @media (max-height: 420px) {
   .sks-anzeige { --tat: 100px; --neben: 64px; }
   .sk .sks-uhr, .sks-ziel { min-height: 48px; }
+  .sk .sks-ton { width: 48px; min-height: 48px; }
   .sk .sks-knoepfe .sks-gross { min-width: 104px; height: 82px; padding: 4px 10px; }
-  .sk .sks-gross .sk-bild { width: 32px; height: 32px; }
+  .sk .sks-gross .sks-bild { width: 32px; height: 32px; }
+  .sk .sks-knoepfe.sks-eingriffe .sks-gross { min-width: 88px; height: 74px; padding: 4px 8px; }
+  .sks-eingriffe { gap: 8px; }
+  .sks-eingriffe .sks-name { font-size: 14px; }
   .sks-wahl { gap: 6px; }
   .sk .sks-wahl .sks-karte { width: 112px; padding: 5px 8px; font-size: 15px; }
   .sk .sks-wahl .sks-karte[aria-pressed='true'] { padding: 3px 6px; }
@@ -167,7 +185,7 @@ html .sks-lupe canvas { display: block; width: 100%; height: 100%; zoom: 1; }
   .sks-faecher { min-height: 48px; }
   .sks-tat .sks-name { font-size: 14px; }
   .sk .sks-regal .sks-karte { padding: 5px 8px; font-size: 14px; }
-  .sk .sks-regal .sks-karte .sk-bild { width: 48px; height: 48px; }
+  .sk .sks-regal .sks-karte .sks-bild { width: 48px; height: 48px; }
   .sks-regal .sks-karte b { font-size: 18px; }
   .sk .sks-zeile { font-size: 16px; }
   .sks-blind { top: calc(var(--oben) + 48px); }
@@ -201,9 +219,13 @@ html .sks-lupe canvas { display: block; width: 100%; height: 100%; zoom: 1; }
   .sks-uhr span { gap: 4px; }
   .sks-uhr b { font-size: 20px; }
   .sk .sks-uhr small { font-size: 13px; }
+  .sks-oben { gap: 4px; }
+  .sk .sks-ton { width: 48px; min-height: 48px; }
   .sks-gesten { gap: 4px; }
   .sk .sks-gesten button { width: 72px; }
   .sk .sks-knoepfe .sks-gross { min-width: 84px; }
+  /* Hochkant ist unten kein Platz für fünf: Die drei stehen über der ersten Reihe. */
+  .sks-eingriffe { bottom: calc(var(--unten) + 112px); }
   .sks-regal .sks-karten { right: calc(var(--rechts) + 96px); gap: 6px; }
   .sk .sks-regal .sks-karte { padding: 5px 4px; }
   .sks-regal .sks-karte b { font-size: 14px; }

@@ -8,7 +8,9 @@ import { api, ApiError } from '../api';
 import { t } from '../i18n';
 import { apiBase } from '../laufzeit';
 import { imUmfang } from '../umfang';
+import { ersteGuete } from './guete';
 import { verbindeKlang } from './klanganschluss';
+import { bereiteVor } from './modelle/vorrat';
 import { ladeZugang, Netz } from './netz';
 import { Anleitung, anleitungGesehen, merkeAnleitung } from './oberflaeche/rahmen/Anleitung';
 import { Eingang, saubererCode } from './oberflaeche/rahmen/Eingang';
@@ -17,7 +19,7 @@ import { AlienBild } from './oberflaeche/rahmen/Figuren';
 import { naechstesAlien, type Rollenwahl } from './oberflaeche/rahmen/rollen';
 import { Chronik } from './oberflaeche/rahmen/verlauf';
 import { Warteraum } from './oberflaeche/rahmen/Warteraum';
-import { Spielflaeche } from './oberflaeche/Spielflaeche';
+import { Spielflaeche } from './oberflaeche/spiel/Spielflaeche';
 import { grundText } from './text';
 import './schuhkarton.css';
 import './oberflaeche/rahmen/rahmen.css';
@@ -39,6 +41,8 @@ export default function Schuhkarton(): ReactNode {
   const [code, setCode] = useState(codeAusAdresse);
   /** Ein vergessener alter Platz ist keine Meldung wert, wenn niemand darum gebeten hat. */
   const vonSelbst = useRef(false);
+  /** Räumt den Vorrat an Modellen auf, solange ihn keine Szene genommen hat. */
+  const vorrat = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     let da = true;
@@ -55,6 +59,11 @@ export default function Schuhkarton(): ReactNode {
 
   const raum = stand.lobby?.code ?? null;
   useEffect(() => { if (raum) setzeAdresse(raum); }, [raum]);
+
+  // Modelle schon im Warteraum bauen: Beim Rundenstart und beim ersten Geschenk soll nichts mehr stocken.
+  const wartet = raum !== null && stand.kopf === null;
+  useEffect(() => (raum ? () => vorrat.current?.() : undefined), [raum]);
+  useEffect(() => { if (wartet) vorrat.current = bereiteVor(ersteGuete()); }, [wartet]);
 
   const rolle = stand.kopf?.rolle;
   useEffect(() => (rolle ? verbindeKlang(netz, rolle) : undefined), [netz, rolle]);

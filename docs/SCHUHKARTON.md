@@ -60,7 +60,10 @@ packages/client/src/schuhkarton
   netz.ts                         Leitung, Wiederkommen, verteilt Sichten und Ereignisse
   spielablauf.ts                  Zeitabgleich + Verlauf + Vorhersage = ein Bild
   szene.ts, kamera.ts             three.js im Bildtakt, ohne React
-  eingabe/  oberflaeche/  modelle/  klang/  proben/
+  warnung.ts                      liest Griff-Anlauf und Kippankündigung aus der Sicht, für Bild, Text und Klang
+  eingabe/  modelle/  klang/  proben/
+  oberflaeche/rahmen/             Eingang, Warteraum, Ergebnis
+  oberflaeche/spiel/              alles, was während der Runde über dem Bild liegt
 ```
 
 Der Server nimmt den Kern aus `dist`, der Client aus der **Quelle** (Alias in `vite.config.ts`, `vitest.config.ts` und
@@ -179,7 +182,20 @@ bewegt, `entsorgen()` gibt Geometrien und Materialien frei, `guete` ist `hoch` o
 `ansicht('alien'|'mensch')` dazukommen; damit blendet es die Vorderwand aus, wenn das Alien hineinschaut. Kippt das Haus,
 rechnen Haus und Bewohner mit derselben `kipplage()`.
 
+Figuren, Möbel, Geschenke und Becher kommen aus `modelle/vorrat.ts`. Der Vorrat baut sie im Warteraum Stück für Stück, in
+der Runde werden sie nur noch genommen. Neue Modelle gehören deshalb in `auswahl.ts` und in den Vorrat, nicht in den
+Bildtakt.
+
 Ziel am Handy: höchstens 60 Zeichenaufrufe und 120.000 Dreiecke im ganzen Bild.
+
+Gemessen am 23.12.2026 in einer ganzen Runde (vier Spieler, bis 18 Möbel, Chrome auf einem PC mit RTX 3060, 844x390 mit
+vierfacher CPU-Bremse): höchstens 33 Aufrufe und 85.000 Dreiecke. Am PC in `hoch` sind es 56 und 228.000, Schatten
+mitgezählt. Ein echtes Handy ist damit nicht gemessen.
+
+Damit nichts beim ersten Auftauchen stockt, zeichnet `waermeVor()` in `szene.ts` vor der Runde alles einmal, auch
+Verborgenes. Wer etwas in die Szene hängt, das erst später sichtbar wird, hängt es davor ein, mit `visible = false`. Im
+Bildtakt keine Maße aus dem DOM lesen (`clientWidth`, `getBoundingClientRect`): Das erzwingt jedes Mal einen Umbruch. Das
+Bildverhältnis steht in `szene.seiten`.
 
 ## Steuerung
 
@@ -192,6 +208,10 @@ Ziel am Handy: höchstens 60 Zeichenaufrufe und 120.000 Dreiecke im ganzen Bild.
 | Alien greift | Finger kurz ruhen lassen, loslassen öffnet | linke Maustaste halten |
 | Alien dreht das Haus | zwei Finger | rechte Maustaste ziehen |
 | Geschenk / Prüfen | zwei Knöpfe | 1 / 2 |
+| Kippen / Schütteln / Wand | je ein Knopf unten links, nur sichtbar, solange die Regel es erlaubt | 3 / 4 / 5 |
+
+Der Knopf mit dem Lautsprecher in der Kopfzeile öffnet zwei Regler, Musik und Geräusche. Sie stellen die gemeinsame
+Ton-Einstellung aus `packages/client/src/klang.ts`; sie gilt also in allen Spielen und bleibt nach dem Neuladen.
 
 Schafft ein Gerät keine 36 Bilder je Sekunde, schaltet die Szene von selbst auf `niedrig`; `?guete=hoch|niedrig` legt es
 fest.

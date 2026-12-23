@@ -17,6 +17,7 @@ export const EREIGNISSE = [
   'geschenk_landet', 'wunsch_erfuellt', 'herz_verloren', 'pruefen', 'fund', 'leer', 'hochheben', 'absetzen',
   'zappeln', 'kippen', 'rutschen', 'aufwachen', 'lampe', 'wecker', 'fernseher', 'ball', 'kiste_zu',
   'kiste_schuetteln', 'ausgebrochen', 'becher', 'gefangen', 'sieg_mensch', 'sieg_alien', 'zeichen', 'uhr_knapp',
+  'griff_anlauf', 'kipp_warnung',
 ] as const;
 export type Ereignisname = (typeof EREIGNISSE)[number];
 
@@ -118,9 +119,11 @@ export const KLAENGE: Record<Ereignisname, Klang> = {
       return [
         // Erst das Knarren, das ankündigt, dann der Bruch.
         { quelle: 'sawtooth', ab: 0, dauer: 0.36, laut: 0.9, hoehe: [[0, h * 0.7], [0.36, h * 1.7]], huelle: ruckeln(r, 0.36, 6), filter: { art: 'bandpass', q: 3, bahn: [[0, 700], [0.36, 1500]] } },
-        zisch('bandpass', 1500, 700, 0.5, 0.3, 0.8, 0.36, 0.006),
-        perk('square', 340, 120, 0.4, 0.55, 0.36, { art: 'lowpass', q: 1, bahn: [[0, 2600], [0.4, 700]] }),
-        ...plumps(150, 0.34, 0.5, 0.48),
+        // Der Bruch splittert nach, statt nur zu knallen, und seine Teile setzen nacheinander ein. So ist er laut,
+        // ohne dass sich alle Spitzen auf denselben Augenblick stapeln.
+        { quelle: 'rauschen', ab: 0.36, dauer: 0.42, laut: 0.8, huelle: [[0, 0], [0.006, 1], [0.2, 0.8], [0.42, 0]], filter: { art: 'bandpass', q: 0.5, bahn: [[0, 2000], [0.42, 1000]] } },
+        perk('square', 340, 120, 0.4, 0.35, 0.37, { art: 'lowpass', q: 1, bahn: [[0, 2600], [0.4, 700]] }),
+        ...plumps(150, 0.34, 0.35, 0.5),
       ];
     },
   },
@@ -333,6 +336,21 @@ export const KLAENGE: Record<Ereignisname, Klang> = {
   zeichen: {
     familie: 'signal', stufe: 'leise', wichtig: 3, pause: 0.15,
     baue: () => [kalimba(79, 0, 0.12), kalimba(86, 0.09, 0.22)],
+  },
+  // Beide Vorwarnungen steigen an und enden offen: Die Auflösung ist der Griff oder das Kippen selbst.
+  griff_anlauf: {
+    familie: 'signal', stufe: 'mittel', wichtig: 5, pause: 0.4,
+    baue: () => [
+      zisch('bandpass', 380, 1500, 1.4, 0.62, 0.7, 0, 0.45),
+      kalimba(76, 0, 0.2, 0.8), kalimba(79, 0.18, 0.2, 0.9), kalimba(83, 0.36, 0.3),
+    ],
+  },
+  kipp_warnung: {
+    familie: 'signal', stufe: 'laut', wichtig: 5, pause: 1,
+    baue: () => [0, 0.36, 0.72, 1.08].flatMap((ab, i) => [
+      kalimba(i % 2 ? 73 : 67, ab, 0.32),
+      perk('sawtooth', 150 + i * 22, 118 + i * 22, 0.26, 0.45, ab, { art: 'bandpass', q: 1.6, bahn: [[0, 620], [0.26, 420]] }),
+    ]),
   },
   uhr_knapp: {
     familie: 'signal', stufe: 'leise', wichtig: 4, pause: 0.3,
