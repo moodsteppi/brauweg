@@ -3,7 +3,11 @@
  *
  *   ?bild=alle              alle drei nebeneinander, von vorn, von der Seite, von hinten und von oben
  *   ?bild=<zustand>         vier Bilder des Ablaufs: schräg von vorn, von oben, von hinten
- *   ?bild=zustaende         jeder Zustand ein Bild
+ *   ?bild=zustaende         jeder Zustand der alten Runde ein Bild
+ *   ?bild=jagd              jeder Zustand der Fangjagd ein Bild, von schräg hinten; `?sicht=oben` von oben
+ *   ?bild=<jagdzustand>     vier Bilder des Ablaufs, schräg von hinten und von oben, mit echter Bewegung
+ *   ?bild=sprint            Laufen mit 4,2 m/s, sechs Bilder eines Doppelschritts
+ *   ?bild=fern              alle drei aus 15 m Höhe, senkrecht und schräg
  *   ?bild=zeichen           jedes Zeichen ein Bild, `?sicht=oben` von oben
  *   ?bild=ablauf            zehn Sekunden Spiel als Bildfolge, zwei Bilder je Sekunde
  *   ?bild=wechsel           Übergänge zwischen gegensätzlichen Zuständen, Bild für Bild
@@ -13,10 +17,12 @@
  */
 import {
   ACESFilmicToneMapping, BoxGeometry, Color, CylinderGeometry, DirectionalLight, DoubleSide, Group, HemisphereLight, Mesh, MeshToonMaterial,
-  PCFShadowMap, PerspectiveCamera, PlaneGeometry, Scene, TorusGeometry, Vector3, WebGLRenderer, type Object3D,
+  PCFShadowMap, PerspectiveCamera, PlaneGeometry, Scene, SphereGeometry, TorusGeometry, Vector3, WebGLRenderer, type Object3D,
 } from 'three';
 
 import { baueMensch, type Menschfigur, type MenschZeichenname, type MenschZustandsname } from '../modelle/mensch';
+import { AUSSTIEG, JAGDZUSTAENDE, KANTENABSTAND, SCHEIBENABSTAND, WERKSTUECK, ZIEHDAUER } from '../modelle/mensch/jagdzustaende';
+import { KLETTERABSTAND, SPROSSE } from '../modelle/mensch/klettern';
 import { ZEICHEN, type Zeichenname } from '../modelle/mensch/zeichen';
 import { GRIFF, SITZHOEHE, ZUSTAENDE, type Zustandsname } from '../modelle/mensch/zustaende';
 
@@ -25,7 +31,7 @@ const guete = frage.get('guete') === 'niedrig' ? 'niedrig' : 'hoch';
 const bild = frage.get('bild');
 const BILD = 1 / 60;
 
-const TEMPO: Partial<Record<Zustandsname, number>> = { laufen: 2.4, schleichen: 0.8, ziehen: 0.8, schieben: 0.8, tragen: 1.9, rennen: 3.2 };
+const TEMPO: Partial<Record<Zustandsname, number>> = { laufen: 2.4, schleichen: 0.8, ziehen: 0.8, schieben: 0.8, tragen: 1.9, rennen: 3.2, traegt_brett: 3.4, traegt_ballon: 3.4, unangreifbar: 4.2, klettert_leiter: 2.8, klettert_netz: 2.8, klettert_seil: 2.2, zieht_hoch: 2 };
 /** Wann die vier Bilder entstehen: Beginn und Abstand in Sekunden. */
 const TAKT: Partial<Record<Zustandsname, readonly [number, number]>> = {
   stehen: [1, 1.7], laufen: [1, 0.09], schleichen: [1, 0.2], ziehen: [1, 0.17], schieben: [1, 0.17], tragen: [1, 0.1], rennen: [1, 0.075],
@@ -33,6 +39,18 @@ const TAKT: Partial<Record<Zustandsname, readonly [number, number]>> = {
   gehoben: [1, 0.6], zappeln: [1, 0.08], gefangen: [1.016, 0.469], rutschen: [1, 0.15], jubeln: [0.9, 0.12], traurig: [1, 0.75],
   stolpern: [0.12, 0.41], benutzen: [1, 0.27], beleidigt: [1, 0.2],
 };
+
+type Jagdname = keyof typeof JAGDZUSTAENDE;
+const istJagd = (z: string): z is Jagdname => z in JAGDZUSTAENDE;
+/** Wann im Ablauf die vier Bilder entstehen, in Sekunden, und welches davon in die Übersicht kommt. */
+const PHASEN: Record<Jagdname, { zeiten: readonly [number, number, number, number]; zeigt: number }> = {
+  springt: { zeiten: [0.05, 0.12, 0.22, 0.34], zeigt: 2 }, faellt: { zeiten: [0.1, 0.32, 0.45, 0.62], zeigt: 1 }, fliegt: { zeiten: [0.05, 0.16, 0.35, 0.6], zeigt: 2 },
+  zieht_hoch: { zeiten: [0.05, 0.14, 0.23, 0.34], zeigt: 1 }, klettert_leiter: { zeiten: [0.5, 0.556, 0.612, 0.668], zeigt: 1 }, klettert_netz: { zeiten: [0.5, 0.556, 0.612, 0.668], zeigt: 1 },
+  klettert_seil: { zeiten: [0.5, 0.571, 0.642, 0.713], zeigt: 1 }, benommen: { zeiten: [0.2, 0.45, 0.7, 0.95], zeigt: 1 }, im_glas: { zeiten: [0.8, 1, 3.1, 4.1], zeigt: 0 },
+  baut: { zeiten: [2.62, 2.76, 3.98, 4.5], zeigt: 0 }, befreit: { zeiten: [0.9, 1.2, 1.5, 1.68], zeigt: 1 }, steigt_aus: { zeiten: [0.2, 0.42, 0.7, 0.98], zeigt: 1 },
+  traegt_brett: { zeiten: [1, 1.07, 1.14, 1.21], zeigt: 0 }, traegt_ballon: { zeiten: [1, 1.08, 1.16, 1.24], zeigt: 1 }, unangreifbar: { zeiten: [0.8, 0.9, 1, 1.1], zeigt: 2 },
+};
+const SCHWERE = 22, FALLHOEHE = 1.6, KANTE = 0.7;
 
 const renderer = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: bild !== null });
 renderer.setPixelRatio(Math.min(devicePixelRatio, guete === 'hoch' ? 2 : 1.5));
@@ -67,6 +85,85 @@ function kiste(b: number, h: number, t: number, farbe: string): Mesh {
   m.castShadow = m.receiveShadow = true;
   return m;
 }
+/** Platzhalter; die echten Bauteile entstehen in einer eigenen Aufgabe. */
+function jagdrequisite(z: Jagdname, g: Group): Object3D | null {
+  const stab = (laenge: number, dick: number, farbe: string, x: number, y: number, tiefe: number, quer = false): void => {
+    const m = new Mesh(new CylinderGeometry(dick, dick, laenge, 8), stoff(farbe));
+    if (quer) m.rotation.z = Math.PI / 2;
+    m.position.set(x, y, tiefe);
+    m.castShadow = true;
+    g.add(m);
+  };
+  const H = 11 * SPROSSE;
+  if (z === 'klettert_leiter') {
+    for (const x of [-0.24, 0.24]) stab(H, 0.022, '#c9a06a', x, H / 2, KLETTERABSTAND);
+    for (let y = SPROSSE; y < H; y += SPROSSE) stab(0.48, 0.017, '#8a5a3c', 0, y, KLETTERABSTAND, true);
+  } else if (z === 'klettert_netz') {
+    for (let x = -0.45; x < 0.46; x += 0.15) stab(H, 0.01, '#dba63c', x, H / 2, KLETTERABSTAND);
+    for (let y = SPROSSE / 2; y < H; y += SPROSSE / 2) stab(0.9, 0.01, '#dba63c', 0, y, KLETTERABSTAND, true);
+  } else if (z === 'klettert_seil') stab(H, 0.022, '#c2703a', 0, H / 2, KLETTERABSTAND);
+  else if (z === 'zieht_hoch') {
+    const m = kiste(0.86, KANTE, 0.7, '#c9a06a');
+    m.position.z = KANTENABSTAND + 0.35;
+    g.add(m);
+  } else if (z === 'fliegt') {
+    for (let i = 0; i < 4; i++) { const r = new Mesh(new TorusGeometry(0.16, 0.018, 6, 20).rotateX(Math.PI / 2), stoff('#7a3358')); r.position.y = 0.03 + i * 0.05; g.add(r); }
+  } else if (z === 'im_glas') {
+    // Nur das Stück des Glases vor der Figur; der ganze Zylinder hat 0,9 m Halbmesser.
+    const r = 0.9, bogen = { ab: -0.62, weit: 1.24 }, glas = new Mesh(new CylinderGeometry(r, r, 1.5, 24, 1, true, bogen.ab, bogen.weit).translate(0, 0.75, SCHEIBENABSTAND - r),
+      new MeshToonMaterial({ color: '#cfe6ec', transparent: true, opacity: 0.3, side: DoubleSide, depthWrite: false }));
+    const rand = new Mesh(new TorusGeometry(r, 0.016, 6, 24, bogen.weit).rotateZ(Math.PI / 2 - bogen.weit / 2).rotateX(Math.PI / 2), stoff('#5f97a8'));
+    rand.position.set(0, 1.5, SCHEIBENABSTAND - r);
+    g.add(glas, rand);
+  } else if (z === 'baut') {
+    const m = kiste(0.5, WERKSTUECK.hoch, 0.3, '#c9a06a');
+    m.position.z = WERKSTUECK.vor + 0.05;
+    g.add(m);
+  } else if (z === 'befreit') {
+    const m = new Mesh(new CylinderGeometry(0.34, 0.34, 0.12, 24), stoff('#c2604f'));
+    m.position.set(0, 0.98, 0.52);
+    g.add(m);
+  } else if (z === 'steigt_aus') {
+    const m = kiste(0.8, AUSSTIEG.rand, 0.04, '#5f97a8');
+    m.position.z = AUSSTIEG.weg / 2;
+    g.add(m);
+  } else return null;
+  return g;
+}
+/** Eine Welle Pappe und ein Luftballon, einmal je Figur. */
+function traglast(z: Zustandsname): Object3D | null {
+  if (z === 'tragen') return kiste(0.44, 0.3, 0.34, '#c9a06a');
+  if (z === 'traegt_brett') return kiste(1.6, 0.05, 0.3, '#c9a06a');
+  if (z !== 'traegt_ballon') return null;
+  const g = new Group(), haut = new Mesh(new SphereGeometry(0.27, 20, 14).scale(1, 1.15, 1).translate(0, 0.8, 0), stoff('#c2604f')), schnur = new Mesh(new CylinderGeometry(0.006, 0.006, 0.5, 5).translate(0, 0.25, 0), stoff('#2d2a32'));
+  haut.castShadow = true;
+  g.add(haut, schnur);
+  return g;
+}
+
+/** Bewegt die Figur so, wie es später das Spiel tut, und sagt, was sie dabei gerade ist. */
+function fahre(z: Jagdname, t: number, g: Object3D): Zustandsname {
+  g.position.set(0, 0, 0);
+  if (z === 'springt') g.position.y = Math.max(0, 6.96 * t - (SCHWERE / 2) * t * t);
+  else if (z === 'fliegt') g.position.y = Math.max(0, 12.2 * t - (SCHWERE / 2) * t * t);
+  else if (z === 'faellt') {
+    g.position.y = Math.max(0, FALLHOEHE - (SCHWERE / 2) * t * t);
+    if (g.position.y === 0) return 'stehen';
+  } else if (z === 'zieht_hoch') {
+    const u = Math.min(1, t / ZIEHDAUER), w = u * u * (3 - 2 * u);
+    g.position.set(0, KANTE * w, (KANTENABSTAND + 0.12) * Math.max(0, w * 1.6 - 0.6));
+  } else if (z.startsWith('klettert')) g.position.y = 0.2 + ((TEMPO[z]! * t) % 2);
+  else if (z === 'steigt_aus') g.position.z = AUSSTIEG.weg * Math.min(1, t / AUSSTIEG.dauer);
+  return z;
+}
+/** Spielt den Ablauf von `von` bis `bis` in festen Schritten. */
+function spiele(z: Jagdname, von: number, bis: number): void {
+  for (let n = Math.round(von / BILD) + 1; n <= Math.round(bis / BILD); n++) for (const p of plaetze) {
+    p.figur.zustand(fahre(z, n * BILD, p.figur.gruppe), TEMPO[z] ?? 0);
+    p.figur.aktualisieren(BILD);
+  }
+}
+
 function requisite(z: Zustandsname): Object3D | null {
   const g = new Group();
   if (z === 'ziehen' || z === 'schieben') {
@@ -93,7 +190,8 @@ function requisite(z: Zustandsname): Object3D | null {
     const rand = new Mesh(new TorusGeometry(0.36, 0.012, 6, 40).rotateX(Math.PI / 2).translate(0, 1.3, 0), stoff('#5f97a8'));
     const fuss = new Mesh(new TorusGeometry(0.43, 0.014, 6, 40).rotateX(Math.PI / 2).translate(0, 0.014, 0), stoff('#5f97a8'));
     g.add(glas, rand, fuss);
-  } else return null;
+  } else if (istJagd(z)) return jagdrequisite(z, g);
+  else return null;
   return g;
 }
 
@@ -116,8 +214,9 @@ function stelle(z: Zustandsname): void {
     p.beiwerk?.removeFromParent();
     p.beiwerk = requisite(z);
     if (p.beiwerk) p.traeger.add(p.beiwerk);
+    p.figur.gruppe.position.set(0, 0, 0);
     p.figur.zustand(z, TEMPO[z] ?? 0);
-    p.figur.tragen(z === 'tragen' ? kiste(0.44, 0.3, 0.34, '#c9a06a') : null);
+    p.figur.tragen(traglast(z));
     p.figur.gruppe.position.y = z === 'gehoben' || z === 'zappeln' ? 0.55 : z === 'klettern' ? 0.3 : z === 'schlafen' ? 0.02 : 0;
     p.traeger.rotation.x = z === 'rutschen' ? 0.22 : 0;
   });
@@ -136,7 +235,7 @@ const HINTEN: Blick = { von: [-1.5, 2.2, -5.2], auf: [0, 0.6, 0], weit: 21 };
 const GIER: Partial<Record<Zustandsname, number>> = { ziehen: 1.2, schieben: 1.2, klettern: 2.5, tragen: 0.6, schlafen: -1.2, graben: 0.7 };
 /** Was vor oder hinter der Figur steht, zählt für die Bildmitte mit. */
 const MITTE: Partial<Record<Zustandsname, number>> = { ziehen: -0.3, schieben: -0.3, tragen: -0.12, schlafen: -0.14 };
-const ABSTAND: Partial<Record<Zustandsname, number>> = { ziehen: 1.35, schieben: 1.35, schlafen: 1.35, sofa: 1.2, klettern: 1.05, rutschen: 1.1, zappeln: 1.1, stolpern: 1.1, graben: 1.05, gefangen: 1 };
+const ABSTAND: Partial<Record<Zustandsname, number>> = { ziehen: 1.35, schieben: 1.35, schlafen: 1.35, sofa: 1.2, klettern: 1.05, rutschen: 1.1, zappeln: 1.1, stolpern: 1.1, graben: 1.05, gefangen: 1, im_glas: 1.3, traegt_brett: 1.2 };
 const kamera = new PerspectiveCamera(30, 1, 0.1, 80);
 
 /** Zeichnet in ein Feld eines Rasters; `x`, `y` zählen von oben links. */
@@ -165,6 +264,7 @@ function zelle(x: number, y: number, spalten: number, zeilen: number, b: Blick, 
 }
 
 const zustandsnamen = Object.keys(ZUSTAENDE) as Zustandsname[];
+const jagdnamen = Object.keys(JAGDZUSTAENDE) as Jagdname[];
 const zeichennamen = Object.keys(ZEICHEN) as Zeichenname[];
 
 /** Zehn Sekunden Spiel: Wer ist wann wo und tut was. */
@@ -206,6 +306,25 @@ function regie(t: number, dt: number): void {
 /** Wer mit einem Möbel hantiert oder liegt, braucht mehr Platz am Rand. */
 const RAND: Partial<Record<Zustandsname, number>> = { ziehen: 1.18, schieben: 1.12, schlafen: 1.12 };
 
+const JAGD_HINTEN: Blick = { von: [-2.4, 2.3, -4.6], auf: [0, 0.6, 0.05], weit: 20 };
+const JAGD_OBEN: Blick = { von: [0, 5.6, -2.4], auf: [0, 0.4, 0.1], weit: 20 };
+/** Stehend, ohne Rest vom vorigen Zustand; der Ballon liegt dann schon in der Hand. */
+function ausgangslage(z: Jagdname): void {
+  stelle('stehen');
+  rechne(0.8);
+  reihe(ABSTAND[z] ?? 1.05);
+  for (const p of plaetze) {
+    p.beiwerk = requisite(z);
+    if (p.beiwerk) p.traeger.add(p.beiwerk);
+    p.figur.tragen(traglast(z));
+  }
+}
+/** Die Kamera geht mit nach oben, sonst springt die Figur aus dem Bild. */
+function zeigeJagd(z: Jagdname, x: number, y: number, spalten: number, zeilen: number, oben: boolean, titel: string): void {
+  const b = oben ? JAGD_OBEN : JAGD_HINTEN, h = plaetze[0]!.figur.gruppe.position.y, hoch = ([a, c, d]: readonly [number, number, number]): [number, number, number] => [a, c + h, d];
+  zelle(x, y, spalten, zeilen, { ...b, von: hoch(b.von), auf: hoch(b.auf) }, titel, 1.5 * ((ABSTAND[z] ?? 1.05) / 1.05));
+}
+
 function standbild(name: string): void {
   document.body.classList.add('bild');
   const oben = frage.get('sicht') === 'oben';
@@ -224,7 +343,7 @@ function standbild(name: string): void {
     rechne(0.6);
     zelle(1, 1, 2, 2, { von: [0, 4.6, 3.1], auf: [0, 0.4, 0], weit: 17 }, 'oben (Kamera des Aliens)');
   } else if (name === 'zustaende') {
-    zustandsnamen.forEach((z, i) => {
+    zustandsnamen.filter((z) => !istJagd(z)).forEach((z, i) => {
       stelle(z);
       rechne(TAKT[z]![0]);
       zelle(i % 6, Math.floor(i / 6), 6, 4, oben ? OBEN : VORN, z, 1.75 * (RAND[z] ?? 1));
@@ -255,6 +374,40 @@ function standbild(name: string): void {
         if (x) rechne(0.084);
         zelle(x, y, 6, 4, VORN, x ? `${b} ${Math.round(x * 83)} ms` : a);
       }
+    });
+  } else if (name === 'jagd') {
+    jagdnamen.forEach((z, i) => { ausgangslage(z); spiele(z, 0, PHASEN[z].zeiten[PHASEN[z].zeigt]!); zeigeJagd(z, i % 4, Math.floor(i / 4), 4, 4, oben, z); });
+  } else if (name === 'sprint') {
+    stelle('laufen');
+    reihe(1.05, Math.PI / 2);
+    for (const p of plaetze) p.figur.zustand('laufen', 4.2);
+    rechne(1);
+    for (let i = 0; i < 6; i++) {
+      if (i) rechne(0.05);
+      zelle(i % 3, Math.floor(i / 3) * 2, 3, 4, { von: [0, 1.1, 5.2], auf: [0, 0.55, 0], weit: 20 }, `4,2 m/s · ${i * 50} ms`, 1.45);
+      zelle(i % 3, Math.floor(i / 3) * 2 + 1, 3, 4, { von: [0, 5.2, 3.2], auf: [0, 0.4, 0], weit: 20 }, '', 1.45);
+    }
+  } else if (name === 'fern') {
+    // Jeder tut etwas anderes, wie im Spiel; so sieht man, ob Farbe und Umriss reichen.
+    const wer: readonly (readonly [Zustandsname, number, number, number])[] = [['laufen', -2.2, 0.4, 2.2], ['traegt_brett', 0.2, 1.2, -0.9], ['traegt_ballon', 2.3, -0.6, 0.6]];
+    plaetze.forEach((p, i) => {
+      const [z, x, tiefe, gier] = wer[i]!;
+      p.traeger.position.set(x, 0, tiefe);
+      p.traeger.rotation.y = gier;
+      p.figur.zustand(z, TEMPO[z] ?? 0);
+      p.figur.tragen(traglast(z));
+    });
+    rechne(1.1);
+    zelle(0, 0, 2, 1, { von: [0, 15, 0.01], auf: [0, 0, 0], weit: 24 }, '15 m, senkrecht', 0.9);
+    zelle(1, 0, 2, 1, { von: [0, 15, 9], auf: [0, 0, 0], weit: 21 }, '15 m, schräg', 0.9);
+  } else if (istJagd(name)) {
+    ausgangslage(name);
+    let vor = 0;
+    PHASEN[name].zeiten.forEach((t, i) => {
+      spiele(name, vor, t);
+      vor = t;
+      zeigeJagd(name, i, 0, 4, 2, false, `${name} · ${t.toFixed(2).replace('.', ',')} s`);
+      zeigeJagd(name, i, 1, 4, 2, true, '');
     });
   } else if (name in ZUSTAENDE) {
     const z = name as Zustandsname, [ab, takt] = TAKT[z]!;
@@ -288,7 +441,7 @@ function messe(): { aufrufe: number; dreiecke: number; msJeBild: number } {
 
 function zumAnfassen(): void {
   let jetzt: MenschZustandsname = 'stehen', sagt: MenschZeichenname | null = null, sagtBis = 0, abspiel = -1;
-  let dreh = 0.3, neigung = 0.32, weite = 6;
+  let dreh = 0.3, neigung = 0.32, weite = 6, ablauf = 0;
   const leiste = document.querySelector<HTMLElement>('#leiste')!, stand = document.querySelector<HTMLElement>('#stand')!;
   const knopf = (text: string, tun: () => void, klasse = ''): HTMLButtonElement => {
     const b = document.createElement('button');
@@ -304,6 +457,7 @@ function zumAnfassen(): void {
   for (const z of zustandsnamen) knopf(z, () => {
     abspiel = -1;
     jetzt = z;
+    ablauf = 0;
     for (const p of plaetze) { p.figur.gruppe.position.set(0, 0, 0); p.figur.gruppe.rotation.y = 0; }
     stelle(z);
     markiere();
@@ -330,7 +484,17 @@ function zumAnfassen(): void {
     const dt = Math.min(0.1, Math.max(0, (jetztMs - vorher) / 1000));
     vorher = jetztMs;
     if (abspiel >= 0) { regie(abspiel, dt); abspiel = abspiel + dt > 10 ? 0 : abspiel + dt; }
-    else for (const p of plaetze) { if (sagt && jetztMs < sagtBis) p.figur.zeichen(sagt); p.figur.aktualisieren(dt); }
+    else for (const p of plaetze) {
+      if (istJagd(jetzt)) {
+        // Jeder Ablauf beginnt nach kurzer Pause von vorn; was keinen Anfang hat, läuft einfach weiter.
+        const einmalig = ['springt', 'faellt', 'fliegt', 'zieht_hoch', 'steigt_aus'].includes(jetzt), t = einmalig ? ablauf % 1.8 : ablauf;
+        const da = fahre(jetzt, t, p.figur.gruppe), unten = einmalig && t > 0.4 && (jetzt === 'zieht_hoch' || jetzt === 'steigt_aus' ? t > 1.1 : p.figur.gruppe.position.y === 0);
+        p.figur.zustand(unten ? 'stehen' : da, TEMPO[jetzt] ?? 0);
+      }
+      if (sagt && jetztMs < sagtBis) p.figur.zeichen(sagt);
+      p.figur.aktualisieren(dt);
+    }
+    ablauf += dt;
     renderer.info.reset();
     kamera.aspect = innerWidth / innerHeight;
     kamera.fov = 30;
