@@ -8,7 +8,6 @@ import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import type { Aktion, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { DT } from '@brauweg/schuhkarton-kern/jagd/werte';
 
-import { klanglage } from './anschluss';
 import { ortVon, Spielablauf, type Ablaufbild } from './spielablauf';
 
 function spiele(sitz: 0 | 1) {
@@ -79,16 +78,14 @@ describe('Das Alien geht weg', () => {
     expect(s.gesendet.map((a) => (a.art === 'spiel' ? a.nr : 0))).toEqual([1, 2]);
   });
 
-  it('für den Menschen läuft alles weiter, und solange es weg ist, droht nichts', () => {
+  it('für den Menschen läuft alles weiter', () => {
     const s = spiele(1), stufe = () => s.r.welt.alien.pflicht?.stufe;
     s.bis(() => stufe() === 'ruf');
     s.bilder.length = 0;
     s.bis(() => stufe() === 'weg');
-    const b = s.takt();
     expect(s.bilder.some((x) => x.fort)).toBe(false);
     expect(s.bilder.some((x) => x.frisch)).toBe(false);
-    expect(b.eigen).not.toBeNull();
-    expect(klanglage({ ...b, eigen: { ...b.eigen!, x: b.neu.alien.hand.x, z: b.neu.alien.hand.z } }).naehe).toBe(0);
+    expect(s.takt().eigen).not.toBeNull();
   });
 });
 

@@ -40,8 +40,6 @@ export interface SzeneVorgabe {
   guete: Guete;
   rolle: Rolle;
   ablauf: Spielablauf;
-  /** Nach jedem gezeichneten Bild, für den Klang. */
-  beiBild?: (b: Ablaufbild) => void;
   /** Einmalig, wenn das Gerät die Güte dauerhaft nicht schafft. */
   zuLangsam?: () => void;
 }
@@ -249,7 +247,6 @@ export class Szene {
     if (!this.blende.bild(dt, b.fort, b.neu.alien.pflicht?.stufe ?? null)) return;
     this.stelle(b, dt);
     this.renderer.render(this.szene, this.kamera);
-    this.v.beiBild?.(b);
   };
 
   private miss(dt: number): void {

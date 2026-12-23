@@ -1,0 +1,60 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { EreignisSicht } from '@brauweg/schuhkarton-kern/jagd/typen';
+
+const szenen = vi.hoisted(() => [] as { ereignis: ReturnType<typeof vi.fn>; zeige: ReturnType<typeof vi.fn>; entsorgen: ReturnType<typeof vi.fn>; kameraMensch: { gier: number; drehe: ReturnType<typeof vi.fn> }; kameraAlien: { uebersicht: boolean }; ohr(): object }[]);
+const klang = vi.hoisted(() => ({ verbinde: vi.fn(), weg: vi.fn(), gehoert: [] as string[] }));
+// jsdom hat keine Grafikkarte und keinen Lautsprecher; hier geht es nur darum, was wohin läuft.
+vi.mock('./szene', () => ({ Szene: class { constructor() { Object.assign(this, { ereignis: vi.fn(), zeige: vi.fn(), entsorgen: vi.fn(), kameraMensch: { gier: 0, drehe: vi.fn() }, kameraAlien: { uebersicht: false }, ohr: () => ({ x: 1 }) }); szenen.push(this as never); } } }));
+vi.mock('./klang/anschluss', () => ({ verbindeJagdKlang: klang.verbinde }));
+
+import { starteJagd } from './anschluss';
+import { Spielablauf } from './spielablauf';
+
+const worte = { springen: 'a', tun: 'b', baurad: 'c', zeichen: 'd', klopfen: 'e', schuetteln: 'f' };
+let flaeche: HTMLElement, ablauf: Spielablauf;
+beforeEach(() => {
+  vi.useFakeTimers();
+  szenen.length = 0; klang.gehoert.length = 0; klang.weg.mockClear();
+  klang.verbinde.mockReset().mockImplementation((q: { beiEreignis(f: (e: EreignisSicht) => void): () => void }) => { const ab = q.beiEreignis((e) => klang.gehoert.push(e.art)); return () => { ab(); klang.weg(); }; });
+  flaeche = document.createElement('div');
+  document.body.append(flaeche);
+  ablauf = new Spielablauf(() => undefined);
+});
+afterEach(() => { vi.useRealTimers(); document.body.replaceChildren(); });
+
+describe('Anschluss', () => {
+  it('jeder Vorfall geht genau einmal an Bild, Klang und Oberfläche', () => {
+    const gesehen: string[] = [], j = starteJagd({ flaeche, rolle: 'mensch', guete: 'niedrig', ablauf, worte, beiEreignis: (e) => gesehen.push(e.art) });
+    ablauf.beiEreignis!({ art: 'sprung', um: 1, x: 0, y: 0, z: 0, mensch: 0 } as EreignisSicht);
+    expect([gesehen, klang.gehoert, szenen[0]!.ereignis.mock.calls.length]).toEqual([['sprung'], ['sprung'], 1]);
+    expect(klang.verbinde.mock.calls[0]![1]).toBe('mensch');
+    expect(klang.verbinde.mock.calls[0]![2].ohr()).toEqual({ x: 1 });
+    j.entsorgen();
+    expect(klang.weg).toHaveBeenCalledOnce();
+    expect(ablauf.beiEreignis).toBeNull();
+    expect(flaeche.children).toHaveLength(0);
+  });
+
+  it('läuft dorthin, wohin die Kamera schaut', () => {
+    const j = starteJagd({ flaeche, rolle: 'mensch', guete: 'niedrig', ablauf, worte, klang: false });
+    expect(klang.verbinde).not.toHaveBeenCalled();
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' }));
+    szenen[0]!.kameraMensch.gier = Math.PI / 2;
+    expect(ablauf.richtung().x).toBeCloseTo(1);
+    j.entsorgen();
+    expect(ablauf.richtung()).toEqual({ x: 0, z: 0 });
+  });
+
+  it('nimmt dem Alien die Hand, solange es fort ist, und gibt sie danach zurück', () => {
+    let frei = true;
+    Object.defineProperty(ablauf, 'handFrei', { get: () => frei });
+    const j = starteJagd({ flaeche, rolle: 'alien', guete: 'niedrig', ablauf, worte, knoepfeZeigen: true }), reihe = j.knoepfe.klopfen!.parentElement!;
+    for (const [an, anzeige] of [[true, ''], [false, 'none'], [true, '']] as const) {
+      frei = an;
+      vi.advanceTimersByTime(60);
+      expect(reihe.style.display).toBe(anzeige);
+    }
+    j.entsorgen();
+  });
+});

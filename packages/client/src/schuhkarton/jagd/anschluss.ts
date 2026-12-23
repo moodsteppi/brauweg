@@ -12,8 +12,8 @@ import type { Guete } from '../modelle/schnittstellen';
 import { alienEingabe, type AlienWorte } from './eingabe/alien';
 import { menschEingabe, type MenschWorte, type MenschZiele } from './eingabe/mensch';
 import { stickZuWelt } from './kamera';
-import type { JagdEreignis, JagdKlang } from './klang';
-import type { Ablaufbild, Spielablauf } from './spielablauf';
+import { verbindeJagdKlang } from './klang/anschluss';
+import type { Spielablauf } from './spielablauf';
 import { Szene } from './szene';
 
 export interface Jagdvorgabe {
@@ -23,7 +23,8 @@ export interface Jagdvorgabe {
   guete: Guete;
   ablauf: Spielablauf;
   worte: MenschWorte & AlienWorte;
-  klang?: JagdKlang;
+  /** `false` für stumme Proben. */
+  klang?: boolean;
   /** Baurad, Ziffern und Zeichenwahl gehören der Oberfläche. */
   mensch?: Partial<Pick<MenschZiele, 'baurad' | 'ziffer' | 'zeichen'>>;
   beiEreignis?: (e: EreignisSicht) => void;
@@ -35,23 +36,20 @@ export interface Jagd { szene: Szene; knoepfe: Record<string, HTMLButtonElement>
 const nichts = (): void => undefined;
 
 export function starteJagd(v: Jagdvorgabe): Jagd {
-  const { flaeche, ablauf, klang } = v, halter = document.createElement('div');
+  const { flaeche, ablauf } = v, halter = document.createElement('div');
   halter.className = 'sk-szene';
   flaeche.prepend(halter);
-  let gesperrt = false, sperre: (an: boolean) => void = nichts, klangUm = 0;
-  const beiBild = (b: Ablaufbild): void => {
-    if (!klang || performance.now() < klangUm) return;
-    klangUm = performance.now() + 100;
-    klang.lage({ ...klanglage(b), ohr: szene.ohr() });
-  };
-  const szene = new Szene({ halter, guete: v.guete, rolle: v.rolle, ablauf, beiBild, ...(v.zuLangsam ? { zuLangsam: v.zuLangsam } : {}) });
+  let gesperrt = false, sperre: (an: boolean) => void = nichts;
+  const szene = new Szene({ halter, guete: v.guete, rolle: v.rolle, ablauf, ...(v.zuLangsam ? { zuLangsam: v.zuLangsam } : {}) });
 
-  ablauf.beiEreignis = (e) => {
-    szene.ereignis(e);
-    // Der Klang kennt nicht jeden Vorfall des Kerns; was ihm fremd ist, überhört er.
-    klang?.ereignis(e as JagdEreignis, 'x' in e ? { x: e.x, y: e.y, z: e.z } : undefined);
-    v.beiEreignis?.(e);
-  };
+  const hoerer = new Set<(e: EreignisSicht) => void>([(e) => szene.ereignis(e)]);
+  if (v.beiEreignis) hoerer.add(v.beiEreignis);
+  ablauf.beiEreignis = (e) => { for (const h of hoerer) h(e); };
+  // Der Klang hört auf den Spielablauf und nicht auf das Netz: Nur dort steht der eigene Sprung schon, bevor der Server
+  // geantwortet hat, und nur einmal.
+  const still = v.klang === false ? nichts : verbindeJagdKlang(
+    { ablauf, beiEreignis: (f) => { hoerer.add(f); return () => hoerer.delete(f); } }, v.rolle, { ohr: () => szene.ohr() },
+  );
 
   let ende: () => void, knoepfe: Record<string, HTMLButtonElement>;
   if (v.rolle === 'mensch') {
@@ -87,22 +85,12 @@ export function starteJagd(v: Jagdvorgabe): Jagd {
     szene, knoepfe,
     entsorgen() {
       clearInterval(wache);
+      still();
       ende();
       ablauf.beiEreignis = null;
       ablauf.richtung = () => ({ x: 0, z: 0 });
       szene.entsorgen();
       halter.remove();
     },
-  };
-}
-
-/** Wie nah die Gefahr ist. Für Menschen zählt die eigene Figur, für das Alien die nächste, die es sieht. */
-export function klanglage(b: Ablaufbild): { naehe: number; imGlas: number; endspurt: boolean } {
-  const s = b.neu, hand = b.hand ?? s.alien.hand, stufe = s.alien.pflicht?.stufe ?? 'ruf';
-  const weit = Math.min(...(b.eigen ? [b.eigen] : s.menschen).map((m) => Math.hypot(m.x - hand.x, m.z - hand.z)));
-  return {
-    // Ist es aufgestanden, droht nichts, auch wenn seine Hand zuletzt genau hier war.
-    naehe: stufe === 'ruf' ? Math.min(1, Math.max(0, (8 - weit) / 6.5)) : 0,
-    imGlas: s.menschen.filter((m) => m.imGlas !== null).length, endspurt: s.uhr.phase === 'endspurt',
   };
 }
