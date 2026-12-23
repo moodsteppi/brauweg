@@ -134,18 +134,18 @@ export const vorhang: Bauplan = (w) => {
 export const sofa: Bauplan = (w) => {
   for (const [x, z] of ECKEN) w.lege(walze(0.035, 0.1, 8, 0.05), F.holzTief, [x * 0.86, 0, z * 0.33]);
   w.lege(quader(1.94, 0.24, 0.86, 0.05), F.blaugrauTief, [0, 0.08, 0]);
-  // Lehnen und Rücken enden gemeinsam und eben auf voller Höhe: Das ist die Stufe für den Turm.
+  // Lehnen und Rücken enden gemeinsam und eben auf voller Höhe, der Rücken fast bis zur Mitte: Das ist die Stufe für den Turm.
   for (const x of [-1, 1]) {
     w.lege(quader(0.27, 0.65, 0.9, 0.07), F.blaugrau, [x * 0.865, 0.2, 0]);
-    w.lege(quader(0.735, 0.63, 0.3, 0.07), F.blaugrau, [x * 0.367, 0.22, -0.295]);
-    w.lege(quader(0.72, 0.21, 0.62, 0.06), F.blaugrauHell, [x * 0.363, 0.28, 0.14]);
+    w.lege(quader(0.735, 0.63, 0.43, 0.07), F.blaugrau, [x * 0.367, 0.22, -0.23]);
+    w.lege(quader(0.72, 0.21, 0.5, 0.06), F.blaugrauHell, [x * 0.363, 0.28, 0.2]);
     w.lege(kugel(0.025, 0.025, 0.012, 8), F.creme, [x * 0.367, 0.56, -0.447], { linie: 0.5 });
   }
-  w.lege(polster(0.34, 0.13, 0.34, w.n(4), 4), F.senf, [-0.52, 0.51, -0.06], { dreh: [1.15, 0.25, 0] });
+  w.lege(polster(0.34, 0.13, 0.34, w.n(4), 4), F.senf, [-0.52, 0.51, 0.06], { dreh: [1.15, 0.25, 0] });
 };
 
 export const fernseher: Bauplan = (w) => {
-  for (const [x, z] of ECKEN) w.lege(walze(0.018, 0.24, 6, 0.032), F.holzTief, [x * 0.4, 0, 0.08 + z * 0.1], { dreh: [z * -0.12, 0, x * 0.18] });
+  for (const [x, z] of ECKEN) w.lege(walze(0.018, 0.24, 6, 0.032), F.holzTief, [x * 0.4, 0, z > 0 ? 0.18 : -0.16], { dreh: [z * -0.12, 0, x * 0.18] });
   w.lege(quader(1.1, 0.7, 0.3, 0.05), F.holz, [0, 0.2, 0.08]);
   w.lege(scheibe(rundeck(0.76, 0.56, 0.13, w.n(4)), 0.02), F.tinte, [-0.12, 0.55, 0.222], { dreh: STEHEND, linie: 0.6 });
   w.lege(scheibe(rundeck(0.68, 0.48, 0.11, w.n(4)), 0.03), F.schirm, [-0.12, 0.55, 0.222], { dreh: STEHEND, linie: 0, licht: 0.35 });

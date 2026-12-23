@@ -216,7 +216,28 @@ export function platte(umriss: readonly (readonly [x: number, z: number])[], h: 
   return { p, n: normalen, i, knapp: () => kantig(punkte.map((q) => new Vector3(q.x, 0, q.y)), punkte.map((q) => new Vector3(q.x, h, q.y)), kappe) };
 }
 
-/** Weiche Matte über einem Raster; unten offen, weil sie immer aufliegt. */
+/** Höhe, auf der Stoff am Boden endet. */
+const SAUM = 0.01;
+
+/**
+ * Schlägt den Saum eines Tuchs unten schmal nach innen um und richtet ihn für
+ * die Umrisslinie waagerecht aus. Bewusst kein durchgehender Boden: Der
+ * spannte sich beim hochgezogenen Teppich als schwarzes Segel quer darüber.
+ */
+export function mitBoden(p: Vector3[], i: number[], saum: readonly number[]): Form {
+  const mitte = saum.reduce((s, r) => s.add(p[r]!), new Vector3()).divideScalar(saum.length), n = saum.length;
+  const innen = saum.map((r) => { const q = p[r]!.clone(), zur = mitte.clone().sub(q).setY(0); return p.push(q.addScaledVector(zur, Math.min(0.5, 0.09 / zur.length()))) - 1; });
+  saum.forEach((r, k) => { const w = (k + 1) % n; i.push(r, saum[w]!, innen[k]!, saum[w]!, innen[w]!, innen[k]!); });
+  const f = mitNormalen(p, i);
+  for (const r of saum) f.n[r]!.set(p[r]!.x - mitte.x, 0, p[r]!.z - mitte.z).normalize();
+  return f;
+}
+
+/**
+ * Weiche Matte über einem Raster. Der Boden liegt knapp über null und die
+ * Normalen am Rand zeigen waagerecht: Sonst verschwände die Umrisslinie im
+ * Fußboden, und eine helle Decke hätte auf hellem Holz keinen Rand.
+ */
 export function matte(xs: readonly number[], zs: readonly number[], hoehe: (x: number, z: number) => number, wohin = (x: number, z: number): [number, number] => [x, z]): Form {
   const p: Vector3[] = [], i: number[] = [], nx = xs.length, nz = zs.length;
   for (const z of zs) for (const x of xs) { const [a, b] = wohin(x, z); p.push(new Vector3(a, hoehe(x, z), b)); }
@@ -229,12 +250,12 @@ export function matte(xs: readonly number[], zs: readonly number[], hoehe: (x: n
     ...xs.slice(1).map((_, j) => nz * nx - 2 - j), ...zs.slice(1, -1).map((_, k) => (nz - 2 - k) * nx),
   ];
   const fuss = p.length;
-  for (const r of rand) p.push(p[r]!.clone().setY(0));
+  for (const r of rand) p.push(p[r]!.clone().setY(SAUM));
   rand.forEach((r, k) => {
     const w = (k + 1) % rand.length;
     i.push(r, rand[w]!, fuss + k, rand[w]!, fuss + w, fuss + k);
   });
-  return mitNormalen(p, i);
+  return mitBoden(p, i, rand.map((_, k) => fuss + k));
 }
 
 /** Umriss eines Rechtecks mit runden Ecken, für `platte`. */

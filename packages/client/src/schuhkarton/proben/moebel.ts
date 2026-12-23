@@ -24,12 +24,14 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = guete === 'hoch';
 renderer.shadowMap.type = PCFShadowMap;
 renderer.toneMapping = ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
 document.body.prepend(renderer.domElement);
 
+// Licht und Tonwerte sind die der Spielszene bei Tag; sonst stimmten die Farben hier und dort nicht überein.
 const szene = new Scene();
 szene.background = new Color('#e6dcc6');
-const himmel = new HemisphereLight('#fdf6e6', '#b9a58c', 1.9);
-const sonne = new DirectionalLight('#fff3dc', 2.6);
+const himmel = new HemisphereLight('#ffffff', '#c9b48c', 1.5);
+const sonne = new DirectionalLight('#fff3da', 2.1);
 sonne.castShadow = true;
 sonne.shadow.mapSize.setScalar(2048);
 sonne.shadow.normalBias = 0.03;
@@ -95,19 +97,25 @@ const spule = (sekunden: number): void => { for (let k = 0; k < sekunden * 60; k
 const boden = (b: number, t: number, x: number, z: number, ton = '#e2c79c'): Mesh => block(b, 0.2, t, ton, x, -0.1, z);
 
 const perspektive = new PerspectiveCamera(36, innerWidth / innerHeight, 0.1, 200);
-/** Rückt so weit ab, dass alle acht Ecken des Kastens ins Bild passen — auf jedem Seitenverhältnis. */
-function rahme(min: Vector3, max: Vector3, richtung: Vector3, rand = 1.03): Camera {
-  const mitte = min.clone().add(max).multiplyScalar(0.5), p = new Vector3();
-  for (let weit = 2; weit < 120; weit *= 1.02) {
-    perspektive.position.copy(mitte).addScaledVector(richtung.clone().normalize(), weit);
-    perspektive.lookAt(mitte);
+/** Rückt so weit ab und schiebt so lange, bis der Kasten das Bild füllt — auf jedem Seitenverhältnis. */
+function rahme(min: Vector3, max: Vector3, richtung: Vector3, oeffnung = 36, rand = 1.03): Camera {
+  const ziel = min.clone().add(max).multiplyScalar(0.5), p = new Vector3(), rechts = new Vector3(), hoch = new Vector3(), n = richtung.clone().normalize();
+  perspektive.fov = oeffnung;
+  perspektive.updateProjectionMatrix();
+  const halb = Math.tan((oeffnung * Math.PI) / 360);
+  let weit = 30;
+  for (let k = 0; k < 60; k++) {
+    perspektive.position.copy(ziel).addScaledVector(n, weit);
+    perspektive.lookAt(ziel);
     perspektive.updateMatrixWorld();
-    let passt = true;
-    for (let e = 0; e < 8 && passt; e++) {
+    let [l, r, u, o] = [9, -9, 9, -9];
+    for (let e = 0; e < 8; e++) {
       p.set(e & 1 ? max.x : min.x, e & 2 ? max.y : min.y, e & 4 ? max.z : min.z).project(perspektive);
-      passt = Math.abs(p.x) * rand < 1 && Math.abs(p.y) * rand < 1 && p.z < 1;
+      [l, r, u, o] = [Math.min(l, p.x), Math.max(r, p.x), Math.min(u, p.y), Math.max(o, p.y)];
     }
-    if (passt) break;
+    perspektive.matrixWorld.extractBasis(rechts, hoch, p);
+    ziel.addScaledVector(rechts, ((l + r) / 2) * weit * halb * perspektive.aspect * 0.6).addScaledVector(hoch, ((u + o) / 2) * weit * halb * 0.6);
+    weit *= 1 + (Math.max(r - l, o - u) / 2 * rand - 1) * 0.6;
   }
   return perspektive;
 }
@@ -123,6 +131,7 @@ function schildAn(text: string, ort: Vector3): void {
   const p = ort.clone().project(perspektive);
   schild(text, ((p.x + 1) / 2) * innerWidth, ((1 - p.y) / 2) * innerHeight);
 }
+const messwerte = { stuecke: 0, moebelAufrufe: 0, moebelDreiecke: 0 };
 function messen(): { aufrufe: number; dreiecke: number } {
   const { calls, triangles } = renderer.info.render;
   return { aufrufe: calls, dreiecke: triangles };
@@ -130,7 +139,11 @@ function messen(): { aufrufe: number; dreiecke: number } {
 function zeichne(kamera: Camera, text = ''): void {
   renderer.render(szene, kamera);
   const { aufrufe, dreiecke } = messen();
-  stand.textContent = `${text} · Güte ${guete} · ${aufrufe} Aufrufe · ${dreiecke.toLocaleString('de-DE')} Dreiecke`;
+  // Die Möbel für sich: Schattenkarte, Ersatzhaus und Ersatzmenschen zählen im Gesamtwert mit.
+  let netze = 0, flaechen = 0;
+  for (const m of stuecke) m.gruppe.traverseVisible((o) => { if (o instanceof Mesh) { netze++; flaechen += o.geometry.getIndex()!.count / 3; } });
+  Object.assign(messwerte, { stuecke: stuecke.length, moebelAufrufe: netze, moebelDreiecke: flaechen });
+  stand.textContent = `${text} · Güte ${guete} · gesamt ${aufrufe} Aufrufe, ${dreiecke.toLocaleString('de-DE')} Dreiecke · nur Möbel ${netze} und ${flaechen.toLocaleString('de-DE')}`;
 }
 const stand = document.getElementById('stand')!;
 
@@ -138,7 +151,7 @@ const stand = document.getElementById('stand')!;
 
 const breitbild = innerWidth / innerHeight;
 function uebersicht(richtung: Vector3, titel: string): void {
-  const spalten = breitbild > 1.9 ? 7 : 6, zeilen = Math.ceil((MOEBELARTEN.length + 1) / spalten), dx = 3.1, dz = 2.9;
+  const spalten = breitbild > 1.9 ? 9 : 7, zeilen = Math.ceil(MOEBELARTEN.length / spalten), dx = 3, dz = richtung.z > 0.1 || richtung.z < 0 ? 4 : 2.75;
   boden(spalten * dx + 60, zeilen * dz + 60, 0, 0);
   const ort = (k: number): [number, number] => [((k % spalten) - (spalten - 1) / 2) * dx, (Math.floor(k / spalten) - (zeilen - 1) / 2) * dz];
   MOEBELARTEN.forEach((art, k) => {
@@ -149,12 +162,13 @@ function uebersicht(richtung: Vector3, titel: string): void {
   });
   const halb = new Vector3((spalten * dx) / 2, 0, (zeilen * dz) / 2);
   sonneAuf(new Vector3(), Math.max(halb.x, halb.z) + 1);
-  const kamera = rahme(halb.clone().negate(), halb.clone().setY(0.6), richtung);
+  // Lange Brennweite: Die Stücke am Rand stünden sonst schräg im Bild.
+  const kamera = rahme(halb.clone().negate(), halb.clone().setY(0.6), richtung, 14);
   MOEBELARTEN.forEach((art, k) => { const [x, z] = ort(k); schildAn(art, new Vector3(x, 0, z + 1.08)); });
   zeichne(kamera, titel);
 }
 
-/** Jede Art von oben, von vorn, von hinten und von der Seite, größtes sichtbares Maß genau 40 CSS-Pixel. */
+/** Jede Art von oben, von vorn, von hinten und von der Seite, das größte Maß genau 40 CSS-Pixel. */
 function klein(): void {
   const px = 40, zelle = 50, je = 4, gruppeB = zelle * je + 16, spalten = Math.max(1, Math.floor(innerWidth / gruppeB)), zeileH = zelle + 16;
   const blicke: [Vector3, Vector3][] = [
@@ -163,20 +177,20 @@ function klein(): void {
   ];
   const ortho = new OrthographicCamera(-1, 1, 1, -1, 0.1, 60);
   renderer.autoClear = false;
-  renderer.setScissorTest(true);
-  renderer.setScissor(0, 0, innerWidth, innerHeight);
+  renderer.setClearColor('#e6dcc6');
   renderer.clear();
+  renderer.setScissorTest(true);
   MOEBELARTEN.forEach((art, k) => {
     const m = stelle(art, 0, 0), { b, t, h } = m.masse;
     const x0 = (k % spalten) * gruppeB + 8, y0 = Math.floor(k / spalten) * zeileH + 30;
     sonneAuf(new Vector3(0, h / 2, 0), 2.5);
+    // Ein Maßstab für alle vier Ansichten: So groß ist das Stück im Spiel, keine Ansicht wird geschönt.
+    const halb = (Math.max(b, t, h) / 2) * (zelle / px);
     blicke.forEach(([richtung, hoch], j) => {
-      const masse = j === 0 ? Math.max(b, t) : j === 3 ? Math.max(t, h) : Math.max(b, h);
-      const halb = (masse / 2) * (zelle / px);
       Object.assign(ortho, { left: -halb, right: halb, top: halb, bottom: -halb });
       ortho.updateProjectionMatrix();
       ortho.up.copy(hoch);
-      ortho.position.set(0, h / 2, 0).addScaledVector(richtung.clone().normalize(), 20);
+      ortho.position.set(0, h / 2, 0).addScaledVector(richtung.clone().normalize(), 15);
       ortho.lookAt(0, h / 2, 0);
       const x = x0 + j * zelle, y = innerHeight - y0 - zelle;
       renderer.setViewport(x, y, zelle, zelle);
@@ -192,8 +206,8 @@ function klein(): void {
 }
 
 const ZUSTAENDE: MoebelZustand[] = ['normal', 'gezogen', 'verdeckt', 'offen', 'wackelt'];
-function zustaende(arten: MoebelArt[], richtung = new Vector3(0.12, 0.62, 1), titel = 'Zustände'): void {
-  const dx = 2.7, dz = 2.5, spalten = ZUSTAENDE.length;
+function zustaende(arten: MoebelArt[], richtung = new Vector3(0.05, 0.75, 1), titel = 'Zustände'): void {
+  const dx = 3.2, dz = 3.5, spalten = ZUSTAENDE.length;
   boden(80, 80, 0, 0);
   arten.forEach((art, r) => ZUSTAENDE.forEach((zustand, k) =>
     stelle(art, (k - (spalten - 1) / 2) * dx, (r - (arten.length - 1) / 2) * dz, { zustand })));
@@ -201,7 +215,7 @@ function zustaende(arten: MoebelArt[], richtung = new Vector3(0.12, 0.62, 1), ti
   spule(0.56);
   const halb = new Vector3((spalten * dx) / 2, 0, (arten.length * dz) / 2);
   sonneAuf(new Vector3(), Math.max(halb.x, halb.z) + 1);
-  const kamera = rahme(halb.clone().negate(), halb.clone().setY(1), richtung);
+  const kamera = rahme(halb.clone().negate(), halb.clone().setY(1.2), richtung, 20);
   ZUSTAENDE.forEach((z, k) => schildAn(z, new Vector3((k - (spalten - 1) / 2) * dx, 0, halb.z - 0.15)));
   zeichne(kamera, titel);
 }
@@ -217,7 +231,7 @@ function verlauf(): void {
     for (let s = 0; s < zeit * 60; s++) m.aktualisieren(1 / 60);
   }));
   sonneAuf(new Vector3(), 9);
-  const kamera = rahme(new Vector3(-7, 0, -4), new Vector3(7, 1.2, 4), new Vector3(0.12, 0.62, 1));
+  const kamera = rahme(new Vector3(-7, 0, -4), new Vector3(7, 1.2, 4), new Vector3(0.05, 0.75, 1), 20);
   zeiten.forEach((zeit, k) => schildAn(`${zeit.toLocaleString('de-DE')} s`, new Vector3((k - 2.5) * 2.3, 0, 3.7)));
   zeichne(kamera, 'Verlauf nach dem Umschalten');
 }
@@ -230,6 +244,7 @@ function pappfigur(): void {
   sonneAuf(new Vector3(), 4);
   renderer.autoClear = false;
   const blicke: [string, Vector3][] = [['genau von oben', new Vector3(0, 1, 0.001)], ['Alien-Sicht', new Vector3(0, 1.48, 1)], ['schräg vorn', new Vector3(0.5, 0.5, 1)], ['von der Seite', new Vector3(1, 0.22, 0.25)]];
+  boden(300, 300, 0, 0).position.y = -0.11;
   const b = innerWidth / blicke.length;
   perspektive.aspect = b / innerHeight;
   perspektive.updateProjectionMatrix();
@@ -238,7 +253,7 @@ function pappfigur(): void {
   blicke.forEach(([text, richtung], k) => {
     renderer.setViewport(k * b, 0, b, innerHeight);
     renderer.setScissor(k * b, 0, b, innerHeight);
-    renderer.render(szene, rahme(new Vector3(-1.1, 0, -0.4), new Vector3(1.1, 1.15, 0.4), richtung));
+    renderer.render(szene, rahme(new Vector3(-1.1, 0, -0.4), new Vector3(1.1, 1.15, 0.4), richtung, 24));
     schild(text, (k + 0.5) * b, innerHeight - 30);
   });
   stand.textContent = 'links Mensch, rechts Pappfigur';
@@ -338,7 +353,7 @@ const BILDER: Record<string, () => void> = {
   turm,
   innen,
   haushalt,
-  zustaende1: () => zustaende(['tisch', 'schrank', 'kommode', 'kiste']),
+  zustaende1: () => zustaende(['schrank', 'kiste', 'tisch', 'kommode']),
   zustaende2: () => zustaende(['lieferkiste', 'sofa', 'bett', 'pappfigur']),
   zustaende3: () => zustaende(['vorhang', 'fernseher', 'stuhl', 'lampe']),
   zustaende4: () => zustaende(['teppich', 'decke', 'ball', 'bodenloch']),
@@ -400,4 +415,4 @@ if (bildname) {
   (BILDER[bildname] ?? BILDER.schraeg!)();
 } else einzeln();
 document.body.dataset.fertig = 'ja';
-Object.assign(window, { __moebel: { ...messen(), geometrien: renderer.info.memory.geometries, programme: renderer.info.programs?.length } });
+Object.assign(window, { __moebel: { ...messen(), ...messwerte, geometrien: renderer.info.memory.geometries, programme: renderer.info.programs?.length } });

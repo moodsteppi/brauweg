@@ -6,10 +6,10 @@ import { dreh, kugel, matte, oval, platte, quader, ringe, schlauch, walze, type 
 import { polster, scheibe, STEHEND, type Bauplan } from './werkbank';
 
 export const teppich: Bauplan = (w) => {
-  // Beim Ziehen hebt sich das linke Ende; der Rest bleibt liegen.
-  const ende = w.gelenk({ ort: [-0.25, 0, 0], gezogen: { dreh: [0, 0, -0.62] } });
-  const biegung = (p: Vector3): readonly [number, number] => [ende, Math.min(1, Math.max(0, (-p.x - 0.25) / 0.78)) ** 1.4];
-  const xs = [-1.02, -0.92, -0.8, -0.6, -0.4, -0.2, 0.2, 0.6, 0.8, 0.92, 1.02], zs = [-0.8, -0.7, -0.58, 0, 0.58, 0.7, 0.8];
+  // Beim Ziehen hebt sich nur das linke Ende bis zur ersten Raute: Aufgesetzte Muster könnten die Biegung nicht mitmachen.
+  const ende = w.gelenk({ ort: [-0.66, 0, 0], gezogen: { dreh: [0, 0, -1.15] } });
+  const biegung = (p: Vector3): readonly [number, number] => [ende, Math.min(1, Math.max(0, (-p.x - 0.7) / 0.3)) ** 1.2];
+  const xs = [-1.02, -0.92, -0.8, -0.7, -0.45, 0, 0.45, 0.8, 0.92, 1.02], zs = [-0.8, -0.7, -0.58, 0, 0.58, 0.7, 0.8];
   w.lege(matte(xs, zs, () => 0.03), (m) => {
     const rand = Math.min(1.02 - Math.abs(m.x), 0.8 - Math.abs(m.z));
     return rand < 0.1 ? F.pflaume : rand < 0.22 ? F.creme : F.terrakotta;
@@ -104,9 +104,8 @@ export const pappfigur: Bauplan = (w) => {
   // Die Täuschung: Scheiben, von oben Schopf mit Gesichtsrand und Schultern mit Armen
   w.lege(platte(oval(0.25, 0.155, n), 0.022, 0.005), F.blaugrau, [0, 0.6, 0]);
   for (const s of [-1, 1]) w.lege(platte(oval(0.055, 0.07, 10), 0.02, 0.005), F.haut, [s * 0.2, 0.57, 0.1]);
-  w.lege(platte(oval(0.205, 0.205, n), 0.02, 0.005), F.haut, [0, 1.052, 0.012]);
-  w.lege(platte(oval(0.215, 0.19, n), 0.02, 0.005), F.tinte, [0, 1.07, -0.03]);
-  w.lege(platte(oval(0.07, 0.035, 10), 0.004, 0.001), '#4b4657', [-0.07, 1.0885, 0.05], { dreh: [0, 0.5, 0], linie: 0 });
+  w.lege(platte(oval(0.19, 0.19, n), 0.02, 0.005), F.haut, [0, 1.052, 0.015], { linie: 0.7 });
+  w.lege(platte(oval(0.2, 0.185, n), 0.02, 0.005), F.tinte, [0, 1.07, -0.025], { linie: 0.7 });
   // Füße und Stütze, unbemalt
   for (const s of [-1, 1]) w.lege(quader(0.03, 0.09, 0.2, 0.008), F.pappeHell, [s * 0.1, 0, -0.004]);
   w.lege(scheibe([[0, 0], [0.17, 0], [0, 0.62]], 0.02, 0.004), F.pappeTief, [-0.01, 0, -0.016], { dreh: [Math.PI / 2, 0, -Math.PI / 2] });
