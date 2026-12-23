@@ -10,7 +10,7 @@ import {
   type Material, type Mesh, MeshBasicMaterial, Object3D, PCFShadowMap, PerspectiveCamera, Scene, Vector3, WebGLRenderer,
 } from 'three';
 
-import { INNEN, KLETTERSTELLEN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { HANDSTART, INNEN, KLETTERSTELLEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { umfeldFuer } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import type { BauOrt, BauwerkArt, EreignisSicht, Kletterstelle, Rolle, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 
@@ -19,7 +19,7 @@ import type { Zeiger } from './eingabe/alien';
 import { FARBE } from '../farben';
 import { stosswert, type PflichtStufe } from '../modelle/alien/pflicht';
 import type { Guete } from '../modelle/schnittstellen';
-import { Alienfuehrung, hoeheUnter } from './alienfuehrung';
+import { Alienfuehrung } from './alienfuehrung';
 import { Bauplatz } from './bauplatz';
 import { Figuren, kletterArt } from './figuren';
 import { Freiblick } from './freiblick';
@@ -415,12 +415,11 @@ export class Szene {
       this.freiInHand.stelle(kamera, inHand ? fuss : null, width, height, true);
     } else {
       const t = b.neu.alien.traegt, g = t?.art === 'mensch' ? this.figuren.gruppeVon(t.id) : null;
-      this.frei.naehe(kamera, this.unterHand(b.hand ?? b.neu.alien.hand));
+      this.frei.naehe(kamera, this.alien.ort ?? { ...HANDSTART, y: 0 }, b.neu.alien.schuettelt !== null || b.neu.alien.klopft !== null);
       this.frei.stelle(kamera, g && t?.art === 'mensch' && this.alien.haelt(t.id) ? g.getWorldPosition(this.p) : null, width, height, true);
     }
   }
   private seitenAlt = 0;
-  private unterHand(p: { x: number; z: number }): { x: number; y: number; z: number } { return { x: p.x, y: hoeheUnter(p), z: p.z }; }
 
   /** Richtung der Wand, an der eine Leiter lehnt. Auch gebaute Leitern zählen; die Liste gilt für eine Sicht. */
   private wandVon(s: Sicht, id: string | null): number | null {

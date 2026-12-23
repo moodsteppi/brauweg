@@ -95,6 +95,16 @@ describe('Alien führen', () => {
     for (let i = 0; i < 25; i++) s.zeige(alien());
     expect(s.f.haelt(1)).toBe(false);
   });
+  it('nach einem Fehlgriff steht die Hand noch, wo sie zugriff, während der Finger schon weiter ist', () => {
+    const s = stelle(), da = { x: 8, y: 1.6, z: 7 }, dort = { x: 16, y: 1.6, z: 7 };
+    s.zeige(alien({ hand: da }));
+    for (let i = 0; i < 20; i++) s.zeige(alien({ hand: dort, geste: 'fehlgriff' }));
+    expect(s.f.ort!.x).toBe(8);
+    s.zeige(alien({ hand: dort }));
+    expect(s.f.ort!.x).toBeGreaterThan(8);
+    for (let i = 0; i < 20; i++) s.zeige(alien({ hand: dort }));
+    expect(s.f.ort!.x).toBeCloseTo(16);
+  });
   it('meldet dem Modell jede Stufe einmal und lässt die Hand los, wenn es geht', () => {
     const s = stelle();
     for (const stufe of ['ruf', 'ruf', 'geht', 'geht', 'weg', 'kommt'] as const) s.zeige(alien({ pflicht: { stufe, spiel: 'suppe' } as never }));

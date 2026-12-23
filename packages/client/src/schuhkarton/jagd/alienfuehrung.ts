@@ -5,8 +5,8 @@
 import type { Object3D } from 'three';
 
 import { hoeheAuf, obersteFlaeche } from '@brauweg/schuhkarton-kern/jagd/arena';
-import type { AlienSicht, Punkt } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { KLOPFEN, SCHUETTELN, WIRKUNG } from '@brauweg/schuhkarton-kern/jagd/werte';
+import type { AlienSicht, Punkt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { ALIEN, KLOPFEN, SCHUETTELN, WIRKUNG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import type { Alien, Jagdgesten } from './modelle/auswahl';
 import { GLASINNEN } from './modelle/glas';
@@ -25,6 +25,9 @@ export interface Buehne {
 const SCHLAG = (KLOPFEN as { anlauf?: number }).anlauf ?? 0.4;
 /** Vom Loslassen über dem Glas bis die Figur darin steht. */
 const EINWURF = 1;
+const FEST = /^(greifen|fehlgriff|klopfen)/;
+/** So schnell gleitet die gezeigte Hand ihrem Ort nach (m/s); etwas flinker als im Kern, damit sie nie hinterherhinkt. */
+const HANDWEG = ALIEN.handTempo * 1.2;
 
 export const hoeheUnter = (p: Punkt): number => { const f = obersteFlaeche(p.x, p.z); return f ? hoeheAuf(f, p.x, p.z) : 0; };
 
@@ -47,6 +50,7 @@ export class Alienfuehrung {
     this.gesten.abbrechen();
     this.faellt.clear();
     this.ist = 'frei';
+    this.ort = null;
   }
 
   stelle(a: AlienSicht, zeit: number, hand: Punkt, dt: number): void {
@@ -55,11 +59,19 @@ export class Alienfuehrung {
     this.stellePflicht(a);
     const soll = gesteAus(a), p = { x: hand.x, y: hoeheUnter(hand), z: hand.z };
     if (soll !== this.ist) this.wechsle(a, soll, zeit, p);
-    if (soll === 'fort') return;
+    if (soll === 'fort') { this.ort = null; return; }
     this.gesten.fuehren(p);
+    // Beim Zupacken und Danebengreifen bleibt die Hand, wo sie zugriff, auch wenn der Finger längst weiter ist.
+    if (!this.ort) this.ort = { ...p };
+    else if (!FEST.test(soll)) {
+      const o = this.ort, l = Math.hypot(p.x - o.x, p.y - o.y, p.z - o.z), f = l > 0 ? Math.min(1, (HANDWEG * dt) / l) : 1;
+      Object.assign(o, { x: o.x + (p.x - o.x) * f, y: o.y + (p.y - o.y) * f, z: o.z + (p.z - o.z) * f });
+    }
     if (a.reisst) this.gesten.fortschritt(this.reissAnteil);
     this.alien.blick({ x: p.x, y: p.y + 0.8, z: p.z });
   }
+  /** Die Stelle unter der Hand, wie man sie gerade sieht; `null`, solange sie fort ist. */
+  ort: Punkt3 | null = null;
   /** Wie weit der Abriss ist; steht am Bauwerk, nicht beim Alien. */
   reissAnteil = 0;
 

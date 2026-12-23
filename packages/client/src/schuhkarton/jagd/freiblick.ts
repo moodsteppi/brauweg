@@ -13,12 +13,15 @@ uniform vec4 uFreiFigur; // Figur aus Sicht der Kamera, w = so viel davor bleibt
 uniform vec4 uFreiBild;  // Bildgröße in Punkten, halbe Öffnung waagerecht und senkrecht
 uniform vec4 uFreiOben;  // Himmelsrichtung aus Sicht der Kamera, w = Höhe, unter der nichts verschwindet (ab Kamera)
 uniform vec2 uFreiNah;   // Tiefe, bis zu der nichts steht, und ab der alles steht
+uniform vec4 uFreiHand;  // Hand aus Sicht der Kamera, w = weiter weg von ihr steht nichts; 0 = aus
 void freierBlick() {
   float tief = 1.0 / gl_FragCoord.w;
   float korn = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715))));
   if (tief < mix(uFreiNah.x, uFreiNah.y, korn)) discard;
-  if (uFreiFigur.w <= 0.0) return;
+  if (uFreiFigur.w + uFreiHand.w <= 0.0) return;
   vec3 p = vec3((gl_FragCoord.xy / uFreiBild.xy * 2.0 - 1.0) * uFreiBild.zw * tief, -tief);
+  if (uFreiHand.w > 0.0 && length(p - uFreiHand.xyz) > uFreiHand.w * (1.0 + 0.15 * korn)) discard;
+  if (uFreiFigur.w <= 0.0) return;
   float weg = length(uFreiFigur.xyz), t = dot(p, uFreiFigur.xyz) / (weg * weg);
   // Knapp vor der Figur ist Schluss, sonst löste sich auf, woran sie lehnt. Von weit oben zählt der Abstand, nicht der Anteil.
   float bis = max(0.9, 1.0 - uFreiFigur.w / weg);
@@ -29,11 +32,14 @@ void freierBlick() {
 }
 `;
 
+/** So hoch über der Fläche liegt die Mitte der Hand, und so weit um sie herum sieht das Alien etwas von sich (m). */
+const HANDMITTE = 4.5, ARM = 6.5;
+
 /** Für den Test einzeln: Zusatz vor `main`, Aufruf als Erstes darin. */
 export const mitFreiblick = (fragment: string): string => fragment.replace(/void\s+main\s*\(\s*(?:void)?\s*\)\s*\{/, (m) => `${KOPF}${m}\n  freierBlick();`);
 
 export class Freiblick {
-  private readonly u = { uFreiFigur: { value: new Vector4(0, 0, -1, 0) }, uFreiBild: { value: new Vector4(1, 1, 1, 1) }, uFreiOben: { value: new Vector4(0, 1, 0, 0) }, uFreiNah: { value: new Vector2(0, 0) } };
+  private readonly u = { uFreiFigur: { value: new Vector4(0, 0, -1, 0) }, uFreiBild: { value: new Vector4(1, 1, 1, 1) }, uFreiOben: { value: new Vector4(0, 1, 0, 0) }, uFreiNah: { value: new Vector2(0, 0) }, uFreiHand: { value: new Vector4(0, 0, 0, 0) } };
   private readonly schon = new WeakSet<Material>();
   private readonly v = new Vector3();
 
@@ -62,24 +68,27 @@ export class Freiblick {
   /**
    * Löst auf, was der Kamera näher ist als das, worauf sie schaut: Der eigene Arm des Alien reicht von hinten über sie
    * hinweg und läge sonst quer über der halben Arena. `ziel` ist die Stelle unter der Hand; Finger und
-   * Handrücken bleiben stehen, dahinter löst sich der Arm auf.
+   * Handrücken bleiben stehen, dahinter löst sich der Arm auf. Liegt die Hand vorn und hoch, reicht die Tiefe allein
+   * nicht: Dann stünde der eigene Kopf mitten in der Übersicht. Deshalb verschwindet auch, was seitlich weit weg ist.
+   * `alles`: Es geschieht mehr als an dieser Hand, die Druckwelle beim Klopfen oder die zweite Hand am anderen Ende.
    */
-  naehe(kamera: PerspectiveCamera, ziel: { x: number; y: number; z: number }): void {
+  naehe(kamera: PerspectiveCamera, ziel: { x: number; y: number; z: number }, alles = false): void {
     kamera.updateMatrixWorld();
-    const tief = -this.v.set(ziel.x, ziel.y, ziel.z).applyMatrix4(kamera.matrixWorldInverse).z;
+    const p = this.v.set(ziel.x, ziel.y, ziel.z).applyMatrix4(kamera.matrixWorldInverse), tief = -p.z;
     this.u.uFreiNah.value.set(tief - 9, tief - 8.4);
+    p.set(ziel.x, ziel.y + HANDMITTE, ziel.z).applyMatrix4(kamera.matrixWorldInverse);
+    this.u.uFreiHand.value.set(p.x, p.y, p.z, alles ? 0 : ARM);
   }
 
   /** Je Bild, nachdem die Kamera steht. `fuss` ist der Ort der Füße, `null` schaltet ab. `schwebt`: Es gibt keinen Boden, der stehen bleiben müsste. */
   stelle(kamera: PerspectiveCamera, fuss: { x: number; y: number; z: number } | null, breite: number, hoehe: number, schwebt = false): void {
-    const f = this.u.uFreiFigur.value;
+    const f = this.u.uFreiFigur.value, h = Math.tan((kamera.fov * Math.PI) / 360);
+    this.u.uFreiBild.value.set(breite, hoehe, h * kamera.aspect, h);
     if (!fuss) { f.w = 0; return; }
     kamera.updateMatrixWorld();
     this.v.set(fuss.x, fuss.y + 0.6, fuss.z).applyMatrix4(kamera.matrixWorldInverse);
     // Die Finger liegen an der Figur an; von ihnen darf nichts davor stehen bleiben.
     f.set(this.v.x, this.v.y, this.v.z, schwebt ? 0.01 : 0.36);
-    const h = Math.tan((kamera.fov * Math.PI) / 360);
-    this.u.uFreiBild.value.set(breite, hoehe, h * kamera.aspect, h);
     this.v.set(0, 1, 0).transformDirection(kamera.matrixWorldInverse);
     // Der Boden unter den Füßen bleibt. Schaut die Kamera von unten herauf, zählt ihre eigene Höhe.
     this.u.uFreiOben.value.set(this.v.x, this.v.y, this.v.z, schwebt ? -1e4 : Math.min(fuss.y + 0.06 - kamera.position.y, -0.3));
