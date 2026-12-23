@@ -78,7 +78,7 @@ export default {
   'schuhkarton.jagd.bauwerk.blinklampe': 'Flash lamp',
   'schuhkarton.jagd.bauwerk.pappdach': 'Card roof',
   'schuhkarton.jagd.wirkung.leiter': 'One level up',
-  'schuhkarton.jagd.wirkung.hakenseil': 'Two levels, solo',
+  'schuhkarton.jagd.wirkung.hakenseil': 'Two levels up',
   'schuhkarton.jagd.wirkung.sprungfeder': 'Throws you up',
   'schuhkarton.jagd.wirkung.rampe': 'Run straight up',
   'schuhkarton.jagd.wirkung.ballonkorb': 'Two to the rim',

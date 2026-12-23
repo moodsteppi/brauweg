@@ -86,7 +86,7 @@ export default {
   'schuhkarton.jagd.bauwerk.blinklampe': 'Blinklampe',
   'schuhkarton.jagd.bauwerk.pappdach': 'Pappdach',
   'schuhkarton.jagd.wirkung.leiter': 'Eine Ebene hoch',
-  'schuhkarton.jagd.wirkung.hakenseil': 'Zwei Ebenen, einer',
+  'schuhkarton.jagd.wirkung.hakenseil': 'Zwei Ebenen hoch',
   'schuhkarton.jagd.wirkung.sprungfeder': 'Wirft dich hoch',
   'schuhkarton.jagd.wirkung.rampe': 'Lauf einfach hoch',
   'schuhkarton.jagd.wirkung.ballonkorb': 'Zu zweit zum Rand',

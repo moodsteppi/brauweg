@@ -212,7 +212,7 @@ export interface Spielquelle {
   sicht(): Sicht | null;
   /** Blickrichtung der Kamera in Bogenmaß, 0 schaut nach +z. */
   gier(): number;
-  /** Ort in der Arena → Punkt auf der Fläche in CSS-Pixeln; null, wenn er hinter der Kamera liegt. */
+  /** Ort in der Arena → Punkt auf der Fläche in echten Bildschirmpixeln (ohne PC-Zoom, wie clientWidth der Leinwand); null, wenn er hinter der Kamera liegt. */
   aufSchirm(ort: Punkt3): { x: number; y: number } | null;
 }
 
