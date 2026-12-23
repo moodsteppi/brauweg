@@ -4,7 +4,7 @@ import { AUTOMAT, GLAESER, KLAPPEN, KNOPF_PLAETZE, RAND, flaecheUnter, richtungV
 import { VORAUSSCHAU, ablegen, aufheben, chancen, naechstesTeil, wirfAb, ziehe } from '../src/jagd/nachschub/lager.js';
 import { NACHFUELLEN } from '../src/jagd/nachschub/tasche.js';
 import type { Runde } from '../src/jagd/runde.js';
-import type { Ereignis, EreignisInhalt, Kontext, Mensch, Punkt3, Regelteil, TeilArt } from '../src/jagd/typen.js';
+import type { Ereignis, EreignisInhalt, Kontext, Mensch, NachschubWeg, Punkt3, Regelteil, TeilArt } from '../src/jagd/typen.js';
 import { legeTeil, nachschubKam, teilVon, verliertAlles, versetze } from '../src/jagd/welt.js';
 import { DT, KLAPPE, LAGER, RUNDE, TASCHE, TEIL, istGross } from '../src/jagd/werte.js';
 import { zufallAus } from '../src/zufall.js';
@@ -36,6 +36,7 @@ const melde = (r: Runde, e: EreignisInhalt): void => kontext(r, 'lager').melde(e
 const sekunden = (r: Runde, s: number): void => takte(r, Math.round(s / DT));
 const ereignisse = <A extends Ereignis['art']>(r: Runde, art: A): Extract<Ereignis, { art: A }>[] =>
   kontext(r, 'lager').ereignisseSeit(0).filter((e): e is Extract<Ereignis, { art: A }> => e.art === art);
+const lieferungen = (r: Runde, weg: NachschubWeg): Extract<Ereignis, { art: 'nachschubDa' }>[] => ereignisse(r, 'nachschubDa').filter((e) => e.weg === weg);
 const arten = (r: Runde): TeilArt[] => r.welt.teile.map((t) => t.art).sort();
 const zaehle = (liste: readonly TeilArt[], art: TeilArt): number => liste.filter((a) => a === art).length;
 const FREI: Punkt3 = { x: 12, y: 0, z: 10 };
@@ -243,11 +244,11 @@ test('nicht durch die Decke, nicht zu weit weg, nicht benommen, nicht gefangen; 
 test('gefangen: alles fällt hin, bleibt liegen, und die anderen können es holen', () => {
   const r = still(2), { welt } = r, [a, b] = welt.menschen as [Mensch, Mensch];
   versetze(a, FREI); versetze(b, { x: 2, y: 0, z: 10.5 });
-  a.tasche = ['schnur', 'klammer', 'haken', 'schnur']; a.haende = 'brett'; a.knoepfe = 2;
+  a.tasche = ['schnur', 'klammer', 'haken', 'schnur']; a.haende = 'brett';
   a.zustand = 'zappelt';
   verliertAlles(kontext(r, 'lager'), a);
   takte(r, 5);
-  assert.deepEqual(arten(r), ['brett', 'haken', 'klammer', 'knopf', 'knopf', 'schnur', 'schnur']);
+  assert.deepEqual(arten(r), ['brett', 'haken', 'klammer', 'schnur', 'schnur']);
   versetze(b, FREI);
   takte(r, 1);
   assert.equal(b.tasche.length, 4);
@@ -260,7 +261,7 @@ test('Klappen: alle 16 s eine andere, 4 s Ankündigung, zwei Teile, gemeldet, we
   for (let startwert = 1; startwert <= 20; startwert++) {
     const r = nurKlappen(runde(1, startwert));
     sekunden(r, RUNDE.dauer - RUNDE.endspurt - 1);
-    const an = ereignisse(r, 'nachschubAngekuendigt'), da = ereignisse(r, 'nachschubDa');
+    const an = ereignisse(r, 'nachschubAngekuendigt').filter((e) => e.weg === 'klappe'), da = lieferungen(r, 'klappe');
     assert.deepEqual(an.map((e) => e.um), Array.from({ length: an.length }, (_, i) => 12 + i * KLAPPE.alle));
     assert.equal(an.length, 18);
     assert.deepEqual(da.map((e) => e.um), an.map((e) => e.um + KLAPPE.ankuendigung).filter((um) => um <= 299));
@@ -272,7 +273,7 @@ test('Klappen: alle 16 s eine andere, 4 s Ankündigung, zwei Teile, gemeldet, we
 test('Endspurt: doppelt so oft, auch mitten im Warten', () => {
   const r = nurKlappen(runde(1, 5));
   takte(r, RUNDE.dauer / DT - 1);
-  const um = ereignisse(r, 'nachschubAngekuendigt').map((e) => e.um).filter((u) => u >= 300);
+  const um = ereignisse(r, 'nachschubAngekuendigt').filter((e) => e.weg === 'klappe').map((e) => e.um).filter((u) => u >= 300);
   assert.ok(um[0]! <= 308.01);
   assert.ok(um.slice(1).every((u, i) => Math.abs(u - um[i]! - KLAPPE.alle / RUNDE.endspurtFaktor) < 1e-6), um.join(' '));
   assert.ok(um.length >= 7);
@@ -302,7 +303,7 @@ test('Öffnen: 0,8 s halten, loslassen und weggehen fangen von vorn an, der Inha
     assert.ok(drueckeTun(r, f));
     takte(r, 16);
     assert.deepEqual([klappe.zustand, klappe.teile, klappe.fortschritt, f.tutAn], ['zu', [], 0, null]);
-    assert.equal(ereignisse(r, 'nachschubDa').length, 0, 'gekommen ist es schon vorher');
+    assert.equal(lieferungen(r, 'klappe').length, 0, 'gekommen ist es schon vorher');
     takte(r, 10);
     assert.deepEqual(f.tasche, ['schnur'], `Klappe ${nr}`);
     const brett = welt.teile.find((t) => t.art === 'brett')!;
@@ -362,7 +363,7 @@ test('Tasche: drei Teile, je Fehlgriff und je Befreiung fällt genau eins, und z
   const frei = welt.teile[1]!;
   assert.equal(frei.art, zweites);
   assert.ok(frei.liegt && frei.y === 0 && Math.hypot(frei.x - GLAESER[1]!.x, frei.z - GLAESER[1]!.z) < 1.5);
-  assert.deepEqual(ereignisse(r, 'nachschubDa').map((e) => e.weg), ['tasche', 'tasche']);
+  assert.equal(lieferungen(r, 'tasche').length, 2);
 });
 
 test('Tasche: füllt sich alle 20 s um eins bis höchstens vier; wildes Greifen liefert nicht mehr als das', () => {
@@ -377,7 +378,7 @@ test('Tasche: füllt sich alle 20 s um eins bis höchstens vier; wildes Greifen 
   assert.ok(welt.alien.tasche.every((art, i, alle) => art !== alle[i - 1]));
   // Zwei Minuten lang jede Sekunde daneben: vier waren drin, sechs kommen nach.
   let gefallen = 0;
-  for (let i = 0; i < 120; i++) { melde(r, { art: 'fehlgriff', x: 12, y: 0, z: 10 }); sekunden(r, 1); gefallen = ereignisse(r, 'nachschubDa').length; }
+  for (let i = 0; i < 120; i++) { melde(r, { art: 'fehlgriff', x: 12, y: 0, z: 10 }); sekunden(r, 1); gefallen = lieferungen(r, 'tasche').length; }
   const nach = 120 / NACHFUELLEN.alle;
   assert.ok(gefallen >= 4 + nach - 1 && gefallen <= 4 + nach, `${gefallen}`);
 });

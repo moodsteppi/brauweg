@@ -135,8 +135,8 @@ const schluessel = (v: unknown, wege: Set<string> = new Set()): Set<string> => {
 
 test('das Alien sieht keine Taschen und keine Verdeckten', () => {
   const r = runde(3), [a, b, c] = r.welt.menschen as [never, never, never] as unknown as typeof r.welt.menschen;
-  // Was es selbst dabei hat, kennt es; hier geht es um die Taschen der anderen.
-  r.welt.alien.tasche = [];
+  // Was es selbst dabei hat und was schon auf den Wagen liegt, darf es kennen; hier geht es um die Taschen der anderen.
+  r.welt.alien.tasche = []; r.welt.teile = [];
   a!.tasche = ['klebeband']; a!.knoepfe = 3;
   versetze(b!, { x: 6, y: 0, z: 10.8 });
   b!.tasche = ['schnur'];
