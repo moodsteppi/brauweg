@@ -2642,9 +2642,22 @@
   padding: 0;
   font-size: 14px;
 }
-/* Bots, Online, Nur wir teilen sich ihre Spalte zu gleichen Teilen — der Innenabstand nahm „Nur wir“ nur den Platz. */
+/* Bots, Online, Nur wir teilten sich ihre Spalte zu gleichen Teilen — „Nur wir“ stieß dabei an
+   beide Ränder, während „Bots“ Luft hatte. Schmal richtet sich die Breite deshalb nach dem Wort. */
 @media (max-width: 430px) {
   .sg .sg-wahlleiste .sg-chips button {
+    flex: 1 1 auto;
     padding-inline: 2px;
+  }
+  .sg .sg-wahlleiste .sg-chips:not(.sg-chips-team) button {
+    min-width: 44px;
+  }
+}
+/* Bei 360 px stieß „Regeln auswählen“ rechts an den Plattenrand. */
+@media (max-width: 380px) {
+  .sg .sg-wahlleiste .sg-optionen-knopf {
+    gap: 4px;
+    padding: 0 4px;
+    font-size: 12px;
   }
 }
