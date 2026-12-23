@@ -105,7 +105,11 @@ function bastelplatz(k: Bastler, z: () => number): void {
     }), { farbe: toene[i % toene.length]!, muster: 'papier', linie: 0.8 }));
   }
   // Das ausgeschnittene Fenster liegt noch da, wo das Alien es fallen ließ.
-  k.bei(amBoden(10.4, 0.03, 10.3, 0.4), () => k.blatt(schnitt(-0.85, -0.6, 0.85, 0.6, z, 0.03), { farbe: FARBE.pappe, muster: 'pappe', linie: 1 }));
+  k.bei(amBoden(10.4, 0.05, 10.3, 0.4), () => {
+    k.blatt(schnitt(-0.85, -0.6, 0.85, 0.6, z, 0.03), { farbe: FARBE.pappeTief, muster: 'pappe', linie: 1.2 });
+    k.zug([[0, -0.56], [0, 0.56]], FARBE.creme, 2.4);
+    k.zug([[-0.8, 0], [0.8, 0]], FARBE.creme, 2.4);
+  });
 }
 
 // ---------------------------------------------------------------- Deckung

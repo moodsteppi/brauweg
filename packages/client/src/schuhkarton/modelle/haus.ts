@@ -430,7 +430,7 @@ export function baueHaus({ guete }: { guete: Guete }): Haus {
 
   const zimmer = [0, 1, 2].map((i) => {
     const teile = {
-      boden: k.gelenk(`boden${i + 1}`), hinten: k.gelenk(`hinten${i + 1}`), vorn: k.gelenk(`vorn${i + 1}`),
+      boden: k.gelenk(`boden${i + 1}`), hinten: k.gelenk(`hinten${i + 1}`), zierde: k.gelenk(`zierde${i + 1}`), vorn: k.gelenk(`vorn${i + 1}`),
       brett: k.gelenk(`brett${i + 1}`), teiler: i ? k.gelenk(`teiler${i + 1}`) : null, tapeteRechts: k.gelenk(`tapeteRechts${i + 1}`),
     };
     k.an(teile.boden, () => boden(k, i, z, fein));
@@ -439,11 +439,13 @@ export function baueHaus({ guete }: { guete: Guete }): Haus {
       aussenwand(k, 0, B, z, TAPETE[i]!, FENSTER.hinten[i]);
       fussleiste(k, i ? W / 2 : 0, B, z);
       wandsaum(k, B / 2, B / 2);
-      if (i === 0) wandWohnen(k, z); else if (i === 1) wandSchlafen(k, ecken); else wandKueche(k, z);
-      wandlampe(k, ...LAMPEN[i]!, ecken, i === 1 ? FARBE.creme : FARBE.lampe);
       k.streifen(0.02, 2.5, 0.7, 0.2, 0.05, 0.02);
       k.streifen(5.7, 3.05, 0.5, 0.16, 0.6, 0.02);
       k.bei(lage(B, 0, -W, Math.PI), () => { k.streifen(i < 2 ? 0 : 0.2, 1.7, 2.6, 0.3, Math.PI / 2 + 0.02); k.streifen(3, 0.5, 1.3, 0.24, 0.1); });
+    });
+    k.an(teile.zierde, () => {
+      if (i === 0) wandWohnen(k, z); else if (i === 1) wandSchlafen(k, ecken); else wandKueche(k, z);
+      wandlampe(k, ...LAMPEN[i]!, ecken, i === 1 ? FARBE.creme : FARBE.lampe);
     });
     k.an(teile.vorn, () => {
       aussenwand(k, 0, B, z, TAPETE[i]!, FENSTER.vorn[i]);
@@ -485,6 +487,11 @@ export function baueHaus({ guete }: { guete: Guete }): Haus {
   const loesen = [0, 0, 0];
   /** Zwischen Kamera und Läufer im Weg; die Zwischenwände heißen nach dem Zimmer rechts davon. */
   const weg = { vorn: 0, hinten: 0, links: 0, rechts: 0, teiler1: 0, teiler2: 0 };
+  /**
+   * Steht ein Mensch an der Rückwand, steckt seine Kamera dahinter, und ihre Nahebene schneidet die Wand
+   * weg, aber nicht, was davor hängt: Lampe und Bücher schwebten sonst groß im Bild.
+   */
+  let hinterWand = false;
   const auge = new Vector3(), augeAlt = new Vector3(), laeufer = new Vector3();
   let offen: Zimmer = 1, neigung = 0, tag = 1, lebt = false, gesehen = false, ersterBlick = true, neu = true;
 
@@ -521,6 +528,7 @@ export function baueHaus({ guete }: { guete: Guete }): Haus {
       const lasche = erstes ? 1 : sanft(phase(p, 0.14, 0.42));
       const steht = (von: number): number => (erstes ? 1 : federn(phase(p, von, von + 0.42)));
       stelleWand(t.hinten, platz.makeTranslation(links, 0, 0), LIEGT * (1 - steht(0.4) * (1 - klapp.hinten)), weg.hinten, lasche);
+      if (hinterWand) t.zierde.matrix.makeScale(0, 0, 0); else t.zierde.matrix.copy(t.hinten.matrix);
       const v = klapp.vorn * (1 - klemme(heben.vorn * 2.5));
       stelleWand(t.vorn, platz.makeRotationY(Math.PI).setPosition(links + B, 0, T), LIEGT * (1 - steht(0.48) * (1 - v)), Math.max(heben.vorn, weg.vorn), lasche);
       if (t.teiler) {
@@ -582,6 +590,9 @@ export function baueHaus({ guete }: { guete: Guete }): Haus {
       links: tischblick && imWeg('x', 0, 0, T), rechts: tischblick && imWeg('x', breite, 0, T),
       teiler1: tischblick && imWeg('x', B, 0, T), teiler2: tischblick && imWeg('x', 2 * B, 0, T),
     }, sprung, dt);
+    // Etwas vor der Wand: Dort liegt noch alles vor der Nahebene, niemand sieht den Wechsel.
+    const dahinter = auge.y < AUGE_TISCH && auge.z < 0.3;
+    if (dahinter !== hinterWand) { hinterWand = dahinter; neu = true; }
     augeAlt.copy(auge);
     ersterBlick = false;
   }
