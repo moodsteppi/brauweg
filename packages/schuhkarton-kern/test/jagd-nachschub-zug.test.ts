@@ -151,6 +151,23 @@ test('Zug: solange ein Wagen in der Hand hängt, fährt er nicht ohne ihn los', 
   assert.equal(z.zustand, 'faehrt');
 });
 
+test('Zug: wer unter dem abgesetzten Wagen steht, steht danach frei daneben, statt zwischen zwei Wagen zu klemmen', () => {
+  for (let halt = 110; halt < 790; halt += 17) for (const nr of [0, 1, 2]) for (const laengs of [-0.3, 0, 0.3]) for (const quer of [-0.2, 0.2]) {
+    const { r, wer: [f] } = buehne(1, () => null);
+    // Den Zug an diese Stelle setzen, statt hinzufahren: Es sind über 700 Fälle.
+    const z = r.welt.nachschub.zug;
+    Object.assign(z, { strecke: halt / 7.5, vorher: halt / 7.5, zustand: 'gestoppt', bis: 5 });
+    z.wagen[nr]!.gehoben = true;
+    r.schritt();
+    const g = gleisOrt(z.strecke - nr * WAGENMASS.abstand), vor = { x: Math.sin(g.winkel), z: Math.cos(g.winkel) };
+    versetze(f!, { x: g.x + vor.x * laengs + vor.z * quer, y: 0, z: g.z + vor.z * laengs - vor.x * quer });
+    z.wagen[nr]!.gehoben = false;
+    takte(r, 2);
+    assert.equal(fehlerhaft(f!, beweglicheFlaechen(r.welt)), null, `${halt} ${nr} ${laengs} ${quer}`);
+    assert.ok(Math.hypot(f!.x - g.x, f!.z - g.z) < 2, 'gleich daneben, nicht irgendwo');
+  }
+});
+
 // ---------------------------------------------------------------- Zug: Ladung
 
 test('Zug: steht beladen da, die Teile fahren oben auf ihrem Wagen mit', () => {

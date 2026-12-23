@@ -10,14 +10,15 @@
  *
  * Aktionen: keine eigenen. Zugreifen im Fahren macht lager.ts über Teil.wagen; Figuren zur Seite schieben und mitnehmen macht
  *   bewegung.ts über die Flächen der Wagen.
- * Schreibt: nachschub.zug, x/y/z der Teile mit `wagen`. Wagen.gehoben schreibt alien-hand.ts, hier wird es nur gelesen.
+ * Schreibt: nachschub.zug, x/y/z der Teile mit `wagen`, den Ort dessen, auf den ein Wagen abgesetzt wird. Wagen.gehoben schreibt alien-hand.ts, hier wird es nur gelesen.
  * Meldet: nachschubAngekuendigt am Bahnhof, kurz bevor er ankommt; nachschubDa je beladenem Wagen (weg 'zug').
  * Orte: GLEIS, BAHNHOF, gleisOrt(), WAGENMASS. Zahlen: ZUG.
  */
-import { BAHNHOF, EBENE, GLEIS_LAENGE, WAGENMASS, gleisOrt } from '../arena.js';
+import { BAHNHOF, EBENE, GLEIS_LAENGE, WAGENMASS, gleisOrt, istFrei, kreisGegen, stehtImWeg } from '../arena.js';
+import { wirdGefuehrt } from '../bewegung.js';
 import type { Aktion, Kontext, Punkt3, RegelteilFabrik, Teilsicht, Welt, Zug } from '../typen.js';
-import { entferneTeil, legeTeil, nachschubKam, teilVon } from '../welt.js';
-import { DT, KLAPPE, RUNDE, TEIL, ZUG } from '../werte.js';
+import { beweglicheFlaechen, entferneTeil, legeTeil, nachschubKam, teilVon, versetze } from '../welt.js';
+import { DT, KLAPPE, MENSCH, RUNDE, TEIL, ZUG } from '../werte.js';
 import { naechstesTeil } from './lager.js';
 
 /** Spiel für die Rundung beim Vergleichen von Strecken und Zeiten. */
@@ -92,15 +93,34 @@ function belade(k: Kontext, ziehe: typeof naechstesTeil): void {
   });
 }
 
+/**
+ * Setzt das Alien einen Wagen auf jemanden ab, steht der danach neben dem Gleis. Die Bewegung allein schöbe ihn zwischen diesem
+ * und dem Nachbarwagen hin und her, bis er springt.
+ */
+function raeumeUnter(welt: Welt, nr: number): void {
+  const flaechen = beweglicheFlaechen(welt), wagen = flaechen.find((f) => f.id === `wagen-${nr}`)!;
+  const { winkel } = gleisOrt(welt.nachschub.zug.strecke - nr * WAGENMASS.abstand), quer = { x: Math.cos(winkel), z: -Math.sin(winkel) };
+  for (const f of welt.menschen) {
+    if (f.ort !== 'arena' || wirdGefuehrt(f) || !stehtImWeg(wagen, f.x, f.z, f.y, 0) || !kreisGegen(f.x, f.z, MENSCH.radius, wagen)) continue;
+    const seite = (f.x - wagen.x) * quer.x + (f.z - wagen.z) * quer.z < 0 ? -1 : 1, weit = WAGENMASS.b / 2 + MENSCH.radius;
+    const laengs = { x: f.x * Math.abs(quer.z) + wagen.x * Math.abs(quer.x), z: f.z * Math.abs(quer.x) + wagen.z * Math.abs(quer.z) };
+    // Erst zu der Seite, auf der er schon halb steht. In der Ecke steht dort der Nachbarwagen, dann eben gegenüber.
+    const ort = [seite, -seite].map((s) => ({ x: laengs.x + quer.x * weit * s, y: f.y, z: laengs.z + quer.z * weit * s })).find((o) => istFrei(o.x, o.y, o.z, flaechen));
+    if (ort) versetze(f, ort);
+  }
+}
+
 /** `ziehe` ist austauschbar, damit die Tests nicht davon abhängen, was das Lager gerade liefert. */
 export const zugMit = (ziehe: typeof naechstesTeil): RegelteilFabrik => () => {
-  let gepfiffen = false;
+  let gepfiffen = false, inDerHand: boolean[] = [];
   return {
     name: 'zug',
     start(k: Kontext): void { belade(k, ziehe); },
     schritt(k: Kontext, dt: number): void {
       const { welt } = k, { zug } = welt.nachschub, fuhr = zug.zustand === 'faehrt', endspurt = welt.uhr.phase === 'endspurt';
       Object.assign(zug, zugSchritt(zug, welt.zeit, dt, endspurt));
+      zug.wagen.forEach((w, nr) => { if (inDerHand[nr] && !w.gehoben) raeumeUnter(welt, nr); });
+      inDerHand = zug.wagen.map((w) => w.gehoben);
       // Mit dem Endspurt rückt der nächste Halt womöglich eine Runde näher.
       if (zug.zustand === 'faehrt' && endspurt && welt.uhr.frisch) zug.bis = ankunft(zug, welt.zeit, dt, endspurt);
       if (zug.zustand === 'faehrt' && !gepfiffen && welt.zeit >= zug.bis - KLAPPE.ankuendigung - EPS) {
