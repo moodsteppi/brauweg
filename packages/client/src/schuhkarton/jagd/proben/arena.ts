@@ -128,12 +128,12 @@ function belege(): void {
   for (let i = 0; i < WAGEN; i++) nachschub.ladung(i, i !== 1);
   nachschub.klappe(0, 'klappert'); nachschub.klappe(1, 'auf'); nachschub.klappe(2, 'klappert'); nachschub.klappe(3, 'zu');
   nachschub.paeckchen(0, { x: 18, y: EBENE.e1, z: 1.7, dreh: 0.3 });
-  nachschub.paeckchen(1, { x: 8.4, y: 0, z: 4.6, dreh: -0.4 }, true);
+  nachschub.paeckchen(1, { x: 6.5, y: 0, z: 10.6, dreh: -0.4 }, true);
   nachschub.paeckchen(2, { x: 16.6, y: 0, z: 9.9, dreh: 0.8 });
   for (const [i, [x, y, z]] of ([[5.4, 0, 9.8], [12, 0, 10.2], [19.8, 0, 9.8], [2.2, EBENE.e1, 8], [10.4, EBENE.e1, 5.8], [3, EBENE.e2, 2.2]] as const).entries()) nachschub.knopf(i, { x, y, z });
 }
 
-const E0: Ort = [8.4, 0, 6.6], E1: Ort = [6, EBENE.e1, 1.6], E2: Ort = [3.6, EBENE.e2, 1.7], RAND: Ort = [3, EBENE.rand, 0.3];
+const E0: Ort = [6.3, 0, 6.3], E1: Ort = [6, EBENE.e1, 1.6], E2: Ort = [3.6, EBENE.e2, 1.7], RAND: Ort = [3, EBENE.rand, 0.3];
 const BILDER: Record<string, () => void> = {
   alien() { vonOben(); },
   alien15() { vonOben(15, 8, 5.6); },

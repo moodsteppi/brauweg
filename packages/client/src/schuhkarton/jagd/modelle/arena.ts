@@ -80,8 +80,8 @@ const MOEBELMASS: Record<Klettermoebelart, { b: number; t: number; h: number }> 
   wuerfel: { b: 1, t: 1, h: 1.4 },
 };
 const MOEBELPLAETZE: readonly [Klettermoebelart, number, number][] = [
-  ['wuerfel', 4.6, 4.9], ['buecher', 7, 5.3], ['garnrolle', 5.6, 7.6], ['streichholz', 8, 7.5], ['radiergummi', 8.6, 10.9],
-  ['wuerfel', 19.4, 4.9], ['buecher', 17, 5.3], ['garnrolle', 18.6, 7.6], ['streichholz', 16.2, 7.5], ['radiergummi', 15.4, 10.9],
+  ['wuerfel', 4.6, 4.9], ['buecher', 7.6, 5.05], ['garnrolle', 5.6, 7.65], ['radiergummi', 8, 7.75], ['streichholz', 8.6, 10.9],
+  ['wuerfel', 19.4, 4.9], ['buecher', 16.4, 5.05], ['garnrolle', 18.4, 7.65], ['radiergummi', 16, 7.75], ['streichholz', 15.4, 10.9],
 ];
 export const KLETTERMOEBEL: readonly Klettermoebel[] = MOEBELPLAETZE.map(([art, x, z]) => ({ art, x, z, ...MOEBELMASS[art] }));
 export const GLAESER = [{ x: 4, z: 10.8, r: 0.9 }, { x: 20, z: 10.8, r: 0.9 }] as const;
