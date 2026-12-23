@@ -86,5 +86,15 @@
 .sk .skj-ergebnis footer .sk-haupt { min-width: min(300px, 40%); }
 .sk .skj-ergebnis footer p { font-size: clamp(18px, 2.6vh, 24px); font-weight: 800; }
 @keyframes skj-kommt { from { opacity: 0; visibility: hidden; } }
-@media (max-width: 780px) { .skj-stick { bottom: calc(var(--unten) + 74px); } }
+@media (max-width: 780px) {
+  .skj-stick { bottom: calc(var(--unten) + 74px); }
+  .sk .skj-uebung .skj-hinweis { max-width: calc(100% - 392px); font-size: 18px; }
+  .skj-ergebnis { grid-template-columns: minmax(0, 2.5fr) minmax(0, 7fr); }
+  .sk .skj-ergebnis h2 { font-size: 27px; }
+  .skj-ende-leute { grid-template-columns: minmax(0, 1fr); column-gap: 3px; }
+  .skj-ende-leute li { font-size: 14px; }
+  .skj-ende-leute li[data-lage='frei'] > span:last-child { padding: 1px 5px; }
+}
 @media (prefers-reduced-motion: reduce) { .skj-schirm, .skj-schirm * { animation: none !important; } }
+/* In der Übung stehen Satz und „Überspringen“ oben: Das Baurad macht ihnen am Handy Platz, statt darunterzurutschen. */
+@media (max-height: 480px) { .skj-uebung .skj-baurad { grid-auto-rows: 67px; } }

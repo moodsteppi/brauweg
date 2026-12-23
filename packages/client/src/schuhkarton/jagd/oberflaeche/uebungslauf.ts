@@ -34,6 +34,11 @@ export const KISTE: Flaeche = { id: 'uebung-kiste', x: 9.2, z: 3, b: 1.3, t: 1.1
 export const VORPLATZ: Flaeche = { id: 'uebung-vorplatz', x: 10, z: 3.3, b: 14, t: 1.5, y: EBENE.e1, dicke: 0.2, deckt: false };
 export const BRETT: Punkt3 = { x: 11, y: EBENE.e2, z: 1.2 };
 export const MITTELLEITER = { x: 12, z: 2.4 } as const;
+/**
+ * Weiter nach hinten geht es unten nicht: So bleibt die Figur immer vor der Mittelleiter. Nicht näher: Der Kern greift erst nach dem
+ * Schritt (23 cm), und wer dichter davorsteht, läuft an den Sprossen vorbei darunter.
+ */
+const VORN = MITTELLEITER.z + 0.3;
 const FREUND_START = 13.3;
 /**
  * So nah an der Rückwand rastet die Leiter ein, und dort steht dann ihr Fuß. Näher als 0,8 darf er nicht: Der letzte
@@ -111,6 +116,8 @@ export class MenschUebung {
     const f = this.figur = menschSchritt(this.figur, { x: e.x, z: e.z, springen: e.springen }, this.umfeld(), dt).figur;
     // Unsichtbare Wände: In der Übung soll niemand daneben fallen und von vorn anfangen.
     if (f.y >= EBENE.e2 - 0.01 && f.klettertAn === null) { f.x = klemme(f.x, 10.3, 13.7); f.z = Math.min(f.z, 1.95); }
+    // Unter der Plattform stünde man hinter der Leiter: „nach hinten“ führt dort nur noch gegen die Wand, und das flache Bild zeigt es nicht.
+    else if (f.klettertAn === null && !f.hochzug) f.z = Math.max(f.z, VORN);
     f.x = klemme(f.x, 5.2, 13.7); f.z = klemme(f.z, 0.25, 3.7);
 
     const gedrueckt = e.tun && !this.tunUnten, tat = this.tat();

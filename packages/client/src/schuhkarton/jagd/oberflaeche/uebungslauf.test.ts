@@ -52,6 +52,25 @@ describe('Übung Mensch', () => {
     u.figur.haende = 'brett';
     expect(u.plaene().filter((p) => p.baubar).map((p) => p.art)).toEqual(['leiter']);
   });
+  it('niemand strandet hinter der Leiter: Wer herumirrt und dann nach hinten drückt, kommt immer hinauf', () => {
+    let zufall = 7;
+    const z = (): number => (zufall = (zufall * 16807) % 2147483647) / 2147483647;
+    const gestrandet: string[] = [];
+    for (let lauf = 0; lauf < 150; lauf++) {
+      const u = new MenschUebung();
+      let e = STILL, geirrt = 0;
+      while (!u.ausgang && u.n <= 2) {
+        const f = u.figur, irrt = u.aufgabe === 'klettern' && geirrt++ < 6 / DT;
+        if (irrt) { if (geirrt % 8 === 1) e = { ...STILL, x: z() * 2 - 1, z: z() * 2 - 1, springen: z() < 0.3 }; }
+        else if (f.klettertAn || Math.abs(MITTELLEITER.x - f.x) < 0.2) e = { ...STILL, z: -1 };
+        // Links von der Kiste muss man noch einmal springen; das hat die Übung gerade erst gezeigt.
+        else e = { ...STILL, x: Math.sign(MITTELLEITER.x - f.x), springen: f.x < 10 && Math.floor(u.zeit * 4) % 2 === 0 };
+        u.schritt(DT, e);
+      }
+      if (u.n <= 2) gestrandet.push(`${u.figur.x.toFixed(2)} ${u.figur.y.toFixed(2)} ${u.figur.z.toFixed(2)}`);
+    }
+    expect(gestrandet).toEqual([]);
+  });
   it('wer blind herumrennt und springt, fällt nirgends hinunter', () => {
     const u = new MenschUebung();
     let zufall = 7;
