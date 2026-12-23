@@ -83,7 +83,7 @@ export class Arm {
     this.arm = new Schlauch(netz, wurzel, {
       gelenke: ARM_GELENKE,
       ringe: fein ? 46 : 30,
-      spalten: fein ? 16 : 10,
+      spalten: fein ? 18 : 14,
       laenge: 17,
       // Dicker Strickärmel, gerollter Bund, dann der nackte weiche Arm.
       radius: (t) =>
@@ -100,7 +100,7 @@ export class Arm {
     });
     const teller = netz.neuerKnochen(wurzel);
     this.teller = teller.knochen;
-    netz.kugel(teller.nummer, new Vector3(0, 0.05, 0), new Vector3(1.04, 0.86, 0.84), fein ? [14, 20] : [8, 12], {
+    netz.kugel(teller.nummer, new Vector3(0, 0.05, 0), new Vector3(1.04, 0.86, 0.84), fein ? [16, 24] : [12, 18], {
       farbe: () => farbe(FARBE.pflaume),
       eigenlicht: 0.08,
     });
@@ -108,8 +108,8 @@ export class Arm {
       this.finger.push(
         new Schlauch(netz, wurzel, {
           gelenke: FINGER_GELENKE,
-          ringe: fein ? 12 : 8,
-          spalten: fein ? 14 : 9,
+          ringe: fein ? 12 : 10,
+          spalten: fein ? 18 : 14,
           laenge: 1.7,
           radius: (t) => 0.33 - 0.05 * Math.sin(t * Math.PI) + (KUPPE - 0.33) * t,
           farbe: (t) => farbe(t > 0.7 ? FARBE.tupfen : FARBE.pflaume),
@@ -298,7 +298,7 @@ type Vector3Tuple = [number, number, number];
 /** Rumpf im Strickpullover: großer weicher Hügel hinter der Tischkante. */
 export function baueRumpf(netz: Netzbauer, wurzel: Object3D, fein: boolean): Bone {
   const k = netz.neuerKnochen(wurzel);
-  netz.kugel(k.nummer, new Vector3(0, -2.4, 0), new Vector3(5.6, 6, 3.5), fein ? [22, 30] : [14, 20], {
+  netz.kugel(k.nummer, new Vector3(0, -2.4, 0), new Vector3(7.3, 6.5, 4.2), fein ? [22, 30] : [14, 20], {
     farbe: (p) => farbe(p.y > 0.7 && p.y < 1.7 ? FARBE.creme : FARBE.blaugrau),
   });
   return k.knochen;

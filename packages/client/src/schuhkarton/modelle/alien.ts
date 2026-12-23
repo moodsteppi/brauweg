@@ -62,7 +62,7 @@ export interface Alien {
 }
 
 /** Ruhelage der Kopfmitte: über der Wand, hinter z = 9. */
-const KOPFORT = new Vector3(0, 8.6, 12.6);
+const KOPFORT = new Vector3(0, 8.6, 11.95);
 const HALS_GELENKE = 6;
 
 export function baueAlien({ guete }: { guete: Guete }): Alien {
@@ -97,7 +97,9 @@ export function baueAlien({ guete }: { guete: Guete }): Alien {
   const koerper = new SkinnedMesh(geometrie, farbstoff);
   koerper.name = 'alien-koerper';
   koerper.castShadow = true;
-  koerper.receiveShadow = fein;
+  // Es wirft Schatten, fängt aber keine: Lidschatten und Fühlerstriche quer übers
+  // Gesicht machten den Blick unruhig, und der Blick muss sofort lesbar sein.
+  koerper.receiveShadow = false;
   const umriss = new SkinnedMesh(geometrie, umrissstoff);
   umriss.name = 'alien-umriss';
   for (const m of [koerper, umriss]) {
@@ -143,6 +145,9 @@ export function baueAlien({ guete }: { guete: Guete }): Alien {
   };
   const gueltig = (p: Punkt) => Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z);
 
+  /** Die Finger legen sich nur auf die Rückwand, wenn dort auch ein Haus steht. */
+  const blickInsHaus = () => mitteX > 1 && mitteX < 17 && blickziel.z < 7;
+
   function stelleGreifhand(): void {
     if (handAn && (haltung.liegen < 0.5 || greifarm.haelt)) {
       rechts.ort.copy(handort);
@@ -158,8 +163,11 @@ export function baueAlien({ guete }: { guete: Guete }): Alien {
     rechts.form = 'flach';
     rechts.griff = 0;
     if (haltung.liegen > 0.5) {
-      rechts.ort.set(kopf.ort.x + 3.7, 0.4, 9.7);
+      rechts.ort.set(kopf.ort.x + 3.7, 0.4, 8.6);
       rechts.richtung.set(-0.65, -0.32, -0.7).normalize();
+    } else if (bild.nebenhand === 'wand' && blickInsHaus()) {
+      rechts.ort.set(mitteX + 2.5, 3.28, 4.95);
+      rechts.richtung.set(-0.08, -0.5, -0.86).normalize();
     } else {
       rechts.ort.set(mitteX + 6.8, 0.4, 10.2);
       rechts.richtung.set(-0.15, -0.36, -0.92).normalize();
@@ -171,6 +179,7 @@ export function baueAlien({ guete }: { guete: Guete }): Alien {
     if (lampe.an) was = 'lampe';
     // Winken nur kurz: Dauerndes Winken nimmt der Geste jede Bedeutung.
     if (was === 'winken' && seitStimmung > 2.6) was = 'tisch';
+    if (was === 'wand' && !blickInsHaus()) was = 'tisch';
     links.form = 'flach';
     links.griff = 0;
     const { ort, richtung } = links;
@@ -189,13 +198,19 @@ export function baueAlien({ guete }: { guete: Guete }): Alien {
         kopf.punkt(ort, 1.5, -2.0, 2.9);
         richtung.set(0.5, 0.85, 0.1).normalize();
         break;
+      case 'wand':
+        ort.set(mitteX - 2.5, 3.28, 4.95);
+        richtung.set(0.08, -0.5, -0.86).normalize();
+        break;
       case 'schlaf':
-        ort.set(kopf.ort.x - 3.7, 0.4, 9.7);
+        ort.set(kopf.ort.x - 3.7, 0.4, 8.6);
         richtung.set(0.65, -0.32, -0.7).normalize();
         break;
       case 'lampe':
-        ort.set(mitteX - 5.6, 7.6, 9.6);
-        richtung.set(0.1, 0.95, -0.3).normalize();
+        // Hoch und dicht am Blickziel: Von weiter weg fingen die Zwischenwände
+        // das Licht ab, und es landete im Nebenzimmer.
+        ort.set((mitteX + kopf.blickpunkt.x) / 2 - 4.4, 9.2, 7.2);
+        richtung.set(0.5, 0.2, -0.85).normalize();
         links.form = 'greifen';
         links.griff = 0.56;
         break;
@@ -224,12 +239,15 @@ export function baueAlien({ guete }: { guete: Guete }): Alien {
 
     // Der ganze Körper rutscht hinter dem Haus mit, wenn es zur Seite schaut:
     // Kürzerer Arm, und wer im Zimmer steht, hat es immer über sich.
-    if (haltung.liegen < 0.5) mitteX = zieh(mitteX, 9 + klemme((blickziel.x - 9) * 0.75, -11, 11), 1.8, dt);
+    // Er folgt den Augen, nicht dem Ziel — sonst ruckt der Kopf beim Blickwechsel
+    // schon los, bevor sich die Pupillen rühren.
+    const blickX = kopf.blickpunkt.x;
+    if (haltung.liegen < 0.5) mitteX = zieh(mitteX, 9 + klemme((blickX - 9) * 0.75, -11, 11), 1.8, dt);
     setzeRumpf(rumpf, mitteX, hub, hilfe);
 
-    w.set(mitteX + klemme((blickziel.x - mitteX) * 0.25, -2, 2), KOPFORT.y + haltung.hoehe, KOPFORT.z - haltung.naehe);
+    w.set(mitteX + klemme((blickX - mitteX) * 0.25, -2, 2), KOPFORT.y + haltung.hoehe, KOPFORT.z - haltung.naehe);
     if (haltung.liegen > 0.001) {
-      v.set(mitteX, 2.6, 10.9);
+      v.set(mitteX, 2.6, 9.7);
       w.lerp(v, haltung.liegen);
     }
     kopf.aktualisieren(dt, blickziel, w, haltung, hub);

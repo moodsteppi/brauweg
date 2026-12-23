@@ -17,7 +17,7 @@ import {
   HemisphereLight,
   Mesh,
   MeshToonMaterial,
-  PCFSoftShadowMap,
+  PCFShadowMap,
   PerspectiveCamera,
   Plane,
   Raycaster,
@@ -40,7 +40,7 @@ const bildname = frage.get('bild');
 const renderer = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: bildname !== null });
 renderer.setPixelRatio(Math.min(devicePixelRatio, guete === 'hoch' ? 2 : 1.5));
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = PCFSoftShadowMap;
+renderer.shadowMap.type = PCFShadowMap;
 document.body.prepend(renderer.domElement);
 
 const szene = new Scene();
@@ -146,9 +146,10 @@ function stelle(ansicht: Ansicht, x = 9, z = 1): void {
     totale: [new Vector3(9, 9, -20), new Vector3(9, 4.6, 6), 44],
     gesicht: [new Vector3(x, 5.6, -5), new Vector3(x, 8.6, 10), 46],
     // Augenhöhe eines Menschen: Hausboden 0,2 plus knapp ein Meter.
-    innen: [new Vector3(x, 1.15, z), new Vector3(x, 5.4, 10), 62],
-    oben: [new Vector3(9, 19, 15.5), new Vector3(9, 0, 2.6), 42],
-    hand: [new Vector3(x - 6, 6.4, -7.5), new Vector3(x, 2.4, 3), 44],
+    innen: [new Vector3(x, 1.15, z), new Vector3(x, 6.3, 10), 62],
+    // Alien-Sicht: die Kamera sitzt vor der Stirn, sonst verdeckt der eigene Kopf das Haus.
+    oben: [new Vector3(9, 18, 8.8), new Vector3(9, 0, 2), 44],
+    hand: [new Vector3(x - 5, 11.5, -8), new Vector3(x + 0.4, 3.4, 4), 44],
   }[ansicht] as [Vector3, Vector3, number];
   kamera.position.copy(ort);
   kamera.lookAt(ziel);
@@ -202,9 +203,9 @@ const BILDER: Record<string, () => void> = {
           alien.stimmung(s);
           spule(s === 'schlafend' ? 7 : s === 'verliebt' ? 4 : 2.1);
           if (s === 'schlafend') {
-            kamera.position.set(6.4, 7.4, -4.5);
-            kamera.lookAt(9, 3.6, 9);
-            kamera.fov = 46;
+            kamera.position.set(6.4, 11, -4.5);
+            kamera.lookAt(8.8, 2.9, 8);
+            kamera.fov = 42;
           } else stelle('gesicht');
         },
       })),
@@ -230,7 +231,8 @@ const BILDER: Record<string, () => void> = {
     spule(3);
     const naeher = (x: number) => {
       stelle('hand', x);
-      kamera.fov = 26;
+      kamera.fov = 25;
+      kamera.lookAt(x, 2.5, 2.9);
       kamera.updateProjectionMatrix();
     };
     tafel(3, [
@@ -273,6 +275,13 @@ const BILDER: Record<string, () => void> = {
     stelle('innen', 9, 0.6);
     einzel();
   },
+  innennah() {
+    alien.stimmung('neugierig');
+    alien.blick({ x: 9, y: 0.9, z: 0.9 });
+    spule(4);
+    stelle('innen', 9, 0.6);
+    einzel();
+  },
   innenhand() {
     alien.blick({ x: 9.4, y: 0.9, z: 2.6 });
     alien.stimmung('neugierig');
@@ -288,7 +297,7 @@ const BILDER: Record<string, () => void> = {
       ['schaut ins rechte Zimmer', 3, 2.5],
     ];
     tafel(
-      3,
+      1,
       orte.map(([schild, x, z]) => ({
         schild,
         vor() {
@@ -298,6 +307,8 @@ const BILDER: Record<string, () => void> = {
           alien.blick({ x, y: 0.8, z });
           spule(0.9);
           stelle('innen', 9, 0.6);
+          kamera.fov = 27;
+          kamera.lookAt(9, 7.6, 10);
         },
       })),
     );
@@ -306,8 +317,8 @@ const BILDER: Record<string, () => void> = {
     nacht(true);
     alien.stimmung('schlafend');
     spule(9);
-    kamera.position.set(3.5, 6.2, -6.5);
-    kamera.lookAt(9.6, 2.9, 8);
+    kamera.position.set(4, 10.5, -7);
+    kamera.lookAt(9.4, 2.6, 7);
     kamera.fov = 46;
     kamera.updateProjectionMatrix();
     einzel();
@@ -325,8 +336,8 @@ const BILDER: Record<string, () => void> = {
     alien.lampe(true);
     alien.blick({ x: 7.6, y: 0.5, z: 1.8 });
     spule(4);
-    kamera.position.set(17.5, 9.5, -10);
-    kamera.lookAt(8, 3.8, 5.5);
+    kamera.position.set(16, 12, -10.5);
+    kamera.lookAt(8.2, 4.3, 5.5);
     kamera.fov = 48;
     kamera.updateProjectionMatrix();
     einzel();
@@ -360,14 +371,14 @@ const BILDER: Record<string, () => void> = {
   becher() {
     menschen[1]!.position.set(21.5, 0, -2);
     alien.blick({ x: 21, y: 1, z: 0 });
-    spule(3);
+    spule(3.4);
     gesten.stuelpen(becher, { x: 21.5, y: 0, z: -2 });
     const v = (t: number, schild: string) => ({
       schild,
       vor() {
         spule(t);
-        kamera.position.set(12, 8, -15);
-        kamera.lookAt(20, 3.4, 2);
+        kamera.position.set(13, 9, -16);
+        kamera.lookAt(21, 4, 2);
         kamera.fov = 44;
       },
     });
@@ -384,7 +395,7 @@ const BILDER: Record<string, () => void> = {
         stelle('totale');
       },
     });
-    tafel(2, [v(0.85, 'ansetzen'), v(1.45, 'gekippt')]);
+    tafel(2, [v(0.85, 'ansetzen'), v(1.7, 'gekippt')]);
   },
 };
 

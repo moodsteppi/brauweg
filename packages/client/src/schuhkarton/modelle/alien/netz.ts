@@ -239,7 +239,8 @@ export class Schlauch {
     const zeilen: { y: number; r: number; t: number }[] = [];
     const r0 = a.radius(0);
     const r1 = a.radius(1);
-    for (const w of [70, 35]) {
+    const rund = a.spalten >= 18;
+    for (const w of rund ? [75, 50, 25] : [70, 35]) {
       const b = (w * Math.PI) / 180;
       zeilen.push({ y: -Math.sin(b) * r0, r: Math.cos(b) * r0, t: 0 });
     }
@@ -247,7 +248,7 @@ export class Schlauch {
       const t = i / a.ringe;
       zeilen.push({ y: t * a.laenge, r: a.radius(t), t });
     }
-    for (const w of [25, 50, 74]) {
+    for (const w of rund ? [15, 30, 45, 60, 76] : [25, 50, 74]) {
       const b = (w * Math.PI) / 180;
       zeilen.push({ y: a.laenge + Math.sin(b) * r1, r: Math.cos(b) * r1, t: 1 });
     }

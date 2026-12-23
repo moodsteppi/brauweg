@@ -24,7 +24,12 @@ import { FARBE, farbe } from './farben';
 import { klemme, setzeKnochen, zieh, type Netzbauer } from './netz';
 
 const WINKEL = 0.21;
-const LICHT = 3.4;
+const LICHT = 5;
+/** Das Licht sitzt so weit hinter dem Glas, dass der Kegel dort schon Breite hat. */
+const GLAS = 1.45;
+const SPITZE = GLAS - 0.72 / Math.tan(WINKEL);
+/** Die Finger fassen hinten am Griff, damit keiner vor dem Glas steht. */
+const VORSTAND = 0.95;
 const vorn = new Vector3(0, 0, 1);
 
 export class Lampe {
@@ -36,6 +41,7 @@ export class Lampe {
   private hell = 0;
   private readonly v = new Vector3();
   private readonly m = new Vector3();
+  private readonly sitz = new Vector3();
   private readonly q = new Quaternion();
 
   constructor(netz: Netzbauer, wurzel: Object3D, fein: boolean) {
@@ -64,8 +70,14 @@ export class Lampe {
       { anfang: new Vector3(0, 0, -1.34) },
     );
     netz.teil(
-      [kreis(1.4, 0.76), kreis(1.44, 0.4)],
-      { farbe: () => farbe(FARBE.creme), gewicht, umriss: 0, eigenlicht: 1, aussen: vorn },
+      [kreis(1.4, 0.76), kreis(1.44, 0.52)],
+      {
+        farbe: (_p, i) => farbe(i === 0 ? FARBE.senf : FARBE.creme),
+        gewicht,
+        umriss: 0,
+        eigenlicht: 0.8,
+        aussen: vorn,
+      },
       { ende: new Vector3(0, 0, 1.46) },
     );
 
@@ -74,9 +86,10 @@ export class Lampe {
     if (fein) {
       this.licht.castShadow = true;
       this.licht.shadow.mapSize.set(512, 512);
-      this.licht.shadow.camera.near = 1;
+      // Erst ab dem Glas: Sonst stünde die Lampe sich selbst im Licht.
+      this.licht.shadow.camera.near = GLAS - SPITZE + 0.1;
       this.licht.shadow.camera.far = 45;
-      this.licht.shadow.bias = -0.002;
+      this.licht.shadow.bias = -0.0004;
       this.licht.shadow.normalBias = 0.05;
       this.licht.shadow.autoUpdate = false;
       // Einmal rechnen, damit die Schattenkarte nicht mit altem Inhalt startet.
@@ -94,7 +107,7 @@ export class Lampe {
         depthWrite: false,
         side: DoubleSide,
         blending: AdditiveBlending,
-        uniforms: { uFarbe: { value: new Color('#ffdf9a').convertLinearToSRGB() }, uHell: { value: 0 } },
+        uniforms: { uFarbe: { value: new Color('#ffdf9a').convertLinearToSRGB() }, uHell: { value: 0 }, uAb: { value: 0 } },
         vertexShader: `
           varying float vLauf; varying vec3 vN; varying vec3 vBlick;
           void main() {
@@ -105,12 +118,15 @@ export class Lampe {
           }`,
         // Zum Rand hin dünner (Blick streift die Kegelwand), zur Weite hin
         // schwächer: So liest sich die Fläche als Licht und nicht als Trichter.
+        // Im Zimmer ist er schon fast weg, sonst schnitte er sichtbare Kanten in
+        // die Wände; dort übernimmt der echte Lichtfleck.
         fragmentShader: `
-          uniform vec3 uFarbe; uniform float uHell;
+          uniform vec3 uFarbe; uniform float uHell; uniform float uAb;
           varying float vLauf; varying vec3 vN; varying vec3 vBlick;
           void main() {
+            if (vLauf < uAb) discard;
             float kante = abs(dot(normalize(vN), normalize(vBlick)));
-            float a = pow(kante, 1.4) * mix(0.42, 0.1, vLauf) * smoothstep(1.0, 0.8, vLauf);
+            float a = pow(kante, 1.4) * 0.42 * smoothstep(0.8, uAb, vLauf);
             gl_FragColor = vec4(uFarbe * a * uHell, 1.0);
           }`,
       }),
@@ -131,19 +147,20 @@ export class Lampe {
     const weite = Math.max(1, this.v.length());
     this.q.setFromUnitVectors(vorn, this.v.divideScalar(weite));
     const g = Math.max(0.0001, this.groesse);
-    setzeKnochen(this.gehaeuse, ort, this.q, this.m.set(g, g, g));
+    this.sitz.copy(ort).addScaledVector(this.v, VORSTAND * g);
+    setzeKnochen(this.gehaeuse, this.sitz, this.q, this.m.set(g, g, g));
 
     const leuchtet = this.hell > 0.01;
     this.licht.intensity = leuchtet ? LICHT * this.hell : 0;
     if (this.licht.castShadow) this.licht.shadow.autoUpdate = leuchtet;
     this.kegel.visible = leuchtet;
     // Spitze des Kegels liegt im Gehäuse, damit er am Glas schon Breite hat.
-    const spitze = 1.45 - 0.72 / Math.tan(WINKEL);
-    this.kegel.position.copy(ort).addScaledVector(this.v, spitze);
+    this.kegel.position.copy(this.sitz).addScaledVector(this.v, SPITZE);
     this.kegel.quaternion.copy(this.q);
-    const lang = klemme(weite - spitze, 2, 60);
+    const lang = klemme(weite - VORSTAND - SPITZE, 2, 60);
     const r = Math.tan(WINKEL) * lang;
     this.kegel.scale.set(r, r, lang);
+    this.kegel.material.uniforms.uAb!.value = (GLAS - SPITZE) / lang;
     this.kegel.material.uniforms.uHell!.value = this.hell;
     this.licht.position.copy(this.kegel.position);
     this.licht.target.position.copy(ziel);

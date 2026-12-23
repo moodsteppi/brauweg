@@ -21,7 +21,7 @@ export const STIMMUNGEN = [
 export type Stimmung = (typeof STIMMUNGEN)[number];
 
 /** Was die freie linke Hand tut. */
-export type Nebenhand = 'tisch' | 'winken' | 'wange' | 'mund' | 'schlaf' | 'lampe';
+export type Nebenhand = 'tisch' | 'wand' | 'winken' | 'wange' | 'mund' | 'schlaf' | 'lampe';
 
 export interface Haltung {
   /** Lidkanten in Grad über bzw. unter der Augenmitte. */
@@ -127,7 +127,8 @@ export const BILDER: Record<Stimmung, Stimmungsbild> = {
     neigung: 0.24,
     wangen: 1,
   }),
-  neugierig: bild(FARBE.blattgruen, 'tisch', {
+  // Beide Hände liegen mit den Fingern auf der Hauswand, der Kopf darüber.
+  neugierig: bild(FARBE.blattgruen, 'wand', {
     lidOben: 52,
     lidUnten: -56,
     lidNeigung: 0,
@@ -140,13 +141,13 @@ export const BILDER: Record<Stimmung, Stimmungsbild> = {
     fuehlerKringel: 0.15,
     fuehlerWippen: 0.1,
     fuehlerTakt: 4,
-    naehe: 3.4,
+    naehe: 2.5,
     hoehe: -0.4,
     neigung: -0.2,
   }),
   misstrauisch: bild('#d2783c', 'tisch', {
-    lidOben: 5,
-    lidUnten: -11,
+    lidOben: 9,
+    lidUnten: -15,
     lidNeigung: 13,
     pupille: 0.86,
     mundBreite: 0.85,
@@ -202,9 +203,11 @@ export const BILDER: Record<Stimmung, Stimmungsbild> = {
     lidNeigung: -8,
     mundBreite: 0.55,
     mundBogen: 0.1,
-    fuehlerAussen: 1.15,
-    fuehlerVor: 0.5,
-    fuehlerKringel: 1.5,
+    // Die Knospen stehen im Schlaf über der Hauswand: So sehen die Menschen
+    // von innen am Wippen, dass es schläft.
+    fuehlerAussen: 0.35,
+    fuehlerVor: 0.1,
+    fuehlerKringel: 0.55,
     fuehlerWippen: 0.05,
     fuehlerTakt: 0.9,
     neigung: 0.16,

@@ -28,7 +28,7 @@ const kiste = (b: number, h: number, t: number) =>
 describe('Alien', () => {
   it.each<[Guete, number]>([
     ['hoch', 45000],
-    ['niedrig', 20000],
+    ['niedrig', 25000],
   ])('bleibt bei Güte %s unter %i Dreiecken und zwei festen Zeichenaufrufen', (guete, grenze) => {
     const a = baueAlien({ guete });
     laufe(a, 1);

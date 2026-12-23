@@ -164,7 +164,7 @@ export class Kopf {
       return h.addScaledVector(hautNormale(h), hoch);
     };
     const ringe = [r, r * 0.5].map((rr) =>
-      Array.from({ length: 14 }, (_, j) => auf(rr, (j / 14) * Math.PI * 2, 0.025)),
+      Array.from({ length: 24 }, (_, j) => auf(rr, (j / 24) * Math.PI * 2, 0.025)),
     );
     netz.teil(
       ringe,
