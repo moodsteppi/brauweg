@@ -17,6 +17,8 @@ export default {
   'lobby.stufe.standard.unter': 'thinks 2 moves ahead',
   'lobby.stufe.experte.unter': 'thinks 3 moves ahead',
   'lobby.stufe.genie.unter': 'thinks 4 moves ahead',
+  'lobby.modus.keinTreffer': 'No game found',
+  'lobby.modus.sucheLeeren': 'Clear search',
   'lobby.zeit': 'Time',
   'lobby.zeit.unter': '{art} · tap to change',
   'lobby.bot.titel': 'Play vs. bot',
