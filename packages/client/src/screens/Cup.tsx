@@ -7,6 +7,7 @@ import { CUP_START_MS, type CupStand, type CupZeile } from '../cup/sicht';
 import { figurVonSkin } from '../spind/skin';
 import { portraitVon } from '../startseite/lobby';
 import { bannerFuer } from './StartNeu';
+import { Fehler, Laedt, Leer } from './Zustand';
 import './cup.css';
 
 /**
@@ -64,10 +65,11 @@ function useCountdown(ziel: number, an: boolean): string {
   return tf('cup.countdown', { t: tage, h: std, m: String(min).padStart(2, '0') });
 }
 
-function Kopf({ stand }: { stand: CupStand }): React.JSX.Element {
-  const tagNr = stand.plan.findIndex((p) => p.tag === stand.heute) + 1;
-  const rest = stand.plan.length - tagNr;
-  const countdown = useCountdown(CUP_START_MS, stand.phase === 'vorher' && !stand.probeTag);
+/** Ohne Stand (Laden, Fehler) bleibt der Titel stehen: Man soll sehen, wo man ist. */
+function Kopf({ stand }: { stand: CupStand | null }): React.JSX.Element {
+  const tagNr = stand ? stand.plan.findIndex((p) => p.tag === stand.heute) + 1 : 0;
+  const rest = stand ? stand.plan.length - tagNr : 0;
+  const countdown = useCountdown(CUP_START_MS, stand?.phase === 'vorher' && !stand.probeTag);
   return (
     <header className="cup-kopf">
       <div className="cup-schnee" aria-hidden="true">
@@ -89,7 +91,7 @@ function Kopf({ stand }: { stand: CupStand }): React.JSX.Element {
           <p className="cup-unterzeile">{t('cup.unterzeile')}</p>
         </div>
       </div>
-      <div className="cup-status">
+      {stand && <div className="cup-status">
         {stand.phase === 'vorher' && (
           <>
             <span className="cup-oberzeile">{t('cup.phase.vorher')}</span>
@@ -105,8 +107,8 @@ function Kopf({ stand }: { stand: CupStand }): React.JSX.Element {
         {(stand.phase === 'vorbei' || stand.phase === 'aus') && (
           <strong className="cup-uhr">{t('cup.phase.vorbei')}</strong>
         )}
-      </div>
-      {stand.probeTag && <p className="cup-probe">{tf('cup.probe', { tag: datum(stand.probeTag) })}</p>}
+      </div>}
+      {stand?.probeTag && <p className="cup-probe">{tf('cup.probe', { tag: datum(stand.probeTag) })}</p>}
     </header>
   );
 }
@@ -147,7 +149,9 @@ function Zeile({ z, du }: { z: CupZeile; du: boolean }): React.JSX.Element {
     <li className={`cup-zeile${du ? ' is-du' : ''}`} aria-label={tf('cup.rangliste.aria', { platz: z.platz, name: z.name, pokale: z.pokale })}>
       <span className="cup-rang">{z.platz}</span>
       <Portrait skin={z.skin} groesse={36} />
-      <span className="cup-name">{du ? `${z.name} · ${t('cup.du')}` : z.name}</span>
+      <span className="cup-name">{z.name}</span>
+      {/* Eigenes Feld: Hinter dem Namen fiel „Du" bei langen Namen mit dem Rest weg. */}
+      {du && <span className="cup-du">{t('cup.du')}</span>}
       <Pokale n={z.pokale} />
     </li>
   );
@@ -186,16 +190,8 @@ export function Cup({
   if (!stand) {
     return (
       <div className="cup">
-        {fehler ? (
-          <div className="cup-karte cup-mitte">
-            <p>{t('cup.fehler')}</p>
-            <button type="button" className="cup-knopf" onClick={laden}>
-              {t('cup.nochmal')}
-            </button>
-          </div>
-        ) : (
-          <p className="cup-laedt">{t('cup.laedt')}</p>
-        )}
+        <Kopf stand={null} />
+        {fehler ? <Fehler text={t('cup.fehler')} knopf={t('cup.nochmal')} onKnopf={laden} /> : <Laedt text={t('cup.laedt')} />}
       </div>
     );
   }
@@ -225,7 +221,7 @@ export function Cup({
           <h2>{t('cup.gast.titel')}</h2>
           <p>{t('cup.gast.text')}</p>
           {ich.pokale > 0 && <p className="cup-gast-zahl">{t('cup.gast.gesammelt')} <Pokale n={ich.pokale} /></p>}
-          <button type="button" className="cup-knopf" onClick={onSichern}>
+          <button type="button" className="hb-kn is-gold is-haupt is-breit" onClick={onSichern}>
             {t('cup.gast.knopf')}
           </button>
         </section>
@@ -253,7 +249,7 @@ export function Cup({
           {stand.teilnehmer > 0 && <span className="cup-leise">{tn('cup.rangliste.teilnehmer', stand.teilnehmer)}</span>}
         </div>
         {stand.rangliste.length === 0 ? (
-          <p className="cup-karte cup-leer">{stand.phase === 'vorher' ? t('cup.rangliste.leerVorher') : t('cup.rangliste.leer')}</p>
+          <Leer text={stand.phase === 'vorher' ? t('cup.rangliste.leerVorher') : t('cup.rangliste.leer')} />
         ) : (
           <>
             <Podest top={top} meId={me.id} />
@@ -272,7 +268,7 @@ export function Cup({
         <section className="cup-abschnitt">
           <h2 className="cup-h2">{t('cup.spiele.titel')}</h2>
           {ich.spiele.length === 0 ? (
-            <p className="cup-leise cup-rand">{t('cup.spiele.leer')}</p>
+            <Leer text={t('cup.spiele.leer')} />
           ) : (
             <ul className="cup-spiele">
               {ich.spiele.map((sp) => (
@@ -326,23 +322,25 @@ export function Cup({
 
       {/* Die eigene Zeile, immer sichtbar (Tom: „die eigene Zeile immer sichtbar"). */}
       {!ich.gast && (
-        <div className="cup-ich" role="status">
-          <span className="cup-rang">{ich.platz ?? '–'}</span>
-          <Portrait skin={me.avatar.skin ?? null} groesse={40} />
-          <span className="cup-ich-text">
-            <strong>{meine ? meine.name : me.displayName}</strong>
-            <span>
-              {ich.platz
-                ? `${tf('cup.dein.platz', { platz: ich.platz })} · ${tn('cup.runden', ich.runden)}`
-                : stand.phase === 'vorher'
-                  ? t('cup.dein.vorher')
-                  : t('cup.dein.losgehts')}
+        <div className="cup-ich-huelle">
+          <div className="cup-ich" role="status">
+            <span className="cup-rang">{ich.platz ?? '–'}</span>
+            <Portrait skin={me.avatar.skin ?? null} groesse={40} />
+            <span className="cup-ich-text">
+              <strong>{meine ? meine.name : me.displayName}</strong>
+              <span>
+                {ich.platz
+                  ? `${tf('cup.dein.platz', { platz: ich.platz })} · ${tn('cup.runden', ich.runden)}`
+                  : stand.phase === 'vorher'
+                    ? t('cup.dein.vorher')
+                    : t('cup.dein.losgehts')}
+              </span>
             </span>
-          </span>
-          <span className="cup-ich-zahlen">
-            <Pokale n={ich.pokale} gross />
-            {ich.heute > 0 && <small>{tf('cup.dein.heute', { n: zahl(ich.heute) })}</small>}
-          </span>
+            <span className="cup-ich-zahlen">
+              <Pokale n={ich.pokale} gross />
+              {ich.heute > 0 && <small>{tf('cup.dein.heute', { n: zahl(ich.heute) })}</small>}
+            </span>
+          </div>
         </div>
       )}
     </div>

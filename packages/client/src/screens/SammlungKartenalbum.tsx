@@ -9,6 +9,7 @@ import { motivBildPfad } from '../minispiele/mememory/bildpfad';
 import { SammlungSeite } from '../minispiele/mememory/SammlungSeite';
 import { Vorschlagskasten } from '../minispiele/mememory/Vorschlagskasten';
 import { FARBZEICHEN, rangName } from '../minispiele/partykiste/sicht';
+import { Fehler, Laedt } from './Zustand';
 
 function MememoryAlbum({ istAufsicht }: { istAufsicht: boolean }) {
   /*
@@ -26,8 +27,8 @@ function MememoryAlbum({ istAufsicht }: { istAufsicht: boolean }) {
     api.mememoryMotive().then(k => { if (aktiv) setKatalog(k); }).catch(() => { if (aktiv) setFehler(true); });
     return () => { aktiv = false; };
   }, [versuch]);
-  if (fehler) return <p role="alert">{t('sammlung.ladeFehler')} <button onClick={() => setVersuch(n => n + 1)}>{t('sammlung.erneut')}</button></p>;
-  if (!katalog) return <p role="status">{t('sammlung.laedt')}</p>;
+  if (fehler) return <Fehler text={t('sammlung.ladeFehler')} knopf={t('sammlung.erneut')} onKnopf={() => setVersuch(n => n + 1)} />;
+  if (!katalog) return <Laedt text={t('sammlung.laedt')} />;
   return <>
     <button type="button" className="hb-kn is-gold sam-hochladen" onClick={() => setKasten(true)}>{t('sammlung.memeHochladen')}</button>
     <SammlungSeite grund={katalog.grund} hochgeladen={katalog.hochgeladen} namen={katalog.namen} />
@@ -61,8 +62,11 @@ function bildMotive(spiel: string): { name: string; bild: string | null; text: s
 /**
  * Die drei Gurt-Memes des Spielers — die Mememory-Kachel im Reiter „Alle".
  *
- * Leere Faecher bleiben als dunkle Felder stehen: Drei Plaetze sind die Form
- * des Gurts, und ein frisches Konto soll sehen, dass da etwas hineingehoert.
+ * Leere Faecher zeigen den Kartenruecken: Drei Plaetze sind die Form des Gurts,
+ * und ein frisches Konto soll sehen, dass da Karten hineingehoeren. Bis zum
+ * 23.12.2026 standen dort dunkle Felder — das sah aus wie Bilder, die nicht laden.
+ * Solange die Antwort fehlt, bleiben sie dunkel, sonst blitzte bei jedem Besuch
+ * kurz der Ruecken auf, bevor die eigenen Memes kommen.
  */
 function GurtVorschau() {
   const [gurt, setGurt] = useState<string[] | null>(null);
@@ -73,7 +77,8 @@ function GurtVorschau() {
   }, []);
   return <span className="sam-albumvorschau ist-gurt">{[0, 1, 2].map(i => {
     const kennung = gurt?.[i];
-    return <span key={i} className="sam-vorschaufach">{kennung && <img loading="lazy" src={motivBildPfad(kennung)} alt="" />}</span>;
+    const bild = kennung ? motivBildPfad(kennung) : gurt && '/mememory/karte-ruecken.webp';
+    return <span key={i} className={`sam-vorschaufach${kennung ? '' : ' ist-leer'}`}>{bild && <img loading="lazy" src={bild} alt="" />}</span>;
   })}</span>;
 }
 

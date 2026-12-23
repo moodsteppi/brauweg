@@ -1,12 +1,14 @@
 // Belebt die Stadt: Gebüsch, Tiere, Spuren der Apokalypse. Ein Haken für client/haupt.ts und br/haupt.ts, damit in den Dateien aus der
-// Werkstatt nur wenige Zeilen stehen. Zum Vergleichen und Messen: ?ohneumwelt, ?ohnegebuesch, ?ohnetiere, ?ohneapokalypse.
+// Werkstatt nur wenige Zeilen stehen. Zum Vergleichen und Messen: ?ohneumwelt, ?ohnegebuesch, ?ohnetiere, ?ohneapokalypse,
+// ?ohneschaeden (beschädigte Häuser).
 import * as THREE from 'three';
 import type { UmweltBild, UmweltKontext, UmweltTeil } from './typen.ts';
 import { Gebuesch } from '../gebuesch/index.ts';
 import { Tiere } from '../tiere/index.ts';
 import { Apokalypse } from '../apokalypse/index.ts';
+import { Schaeden } from '../schaeden/index.ts';
 
-const TEILE: [string, new (k: UmweltKontext) => UmweltTeil][] = [['gebuesch', Gebuesch], ['tiere', Tiere], ['apokalypse', Apokalypse]];
+const TEILE: [string, new (k: UmweltKontext) => UmweltTeil][] = [['gebuesch', Gebuesch], ['tiere', Tiere], ['apokalypse', Apokalypse], ['schaeden', Schaeden]];
 
 export class Umwelt {
   readonly gruppe = new THREE.Group();

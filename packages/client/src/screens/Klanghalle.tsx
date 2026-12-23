@@ -29,8 +29,11 @@ import {
   setzeEinstellungen,
   spiele,
 } from '../klang';
+import { startseiteNeu } from '../startseite/schalter';
+import { imUmfang } from '../umfang';
 import { Schliessen, useEscape } from './HbBlatt';
 import './klanghalle.css';
+import './holz-voll.css';
 
 export function Klanghalle({
   onClose,
@@ -238,6 +241,8 @@ function KlanghalleNeu({
   onClose: () => void;
 }): React.JSX.Element {
   useEscape(onClose);
+  // Dieselbe Weiche wie Trophäenweg und Kopf: Mit `?startseite=alt` bleibt es Nachtblau.
+  const holz = startseiteNeu && imUmfang('startseite-gruppe');
 
   const gewaehltesStueck =
     werte.stueck === null ? 'Keine Musik' : (MUSIK_NAMEN[werte.stueck] ?? werte.stueck);
@@ -246,7 +251,7 @@ function KlanghalleNeu({
   const laeuft = probeLaeuft !== null ? (MUSIK_NAMEN[probeLaeuft] ?? probeLaeuft) : null;
 
   return (
-    <div className="hb-voll kh" role="dialog" aria-modal="true" aria-label="Klanghalle">
+    <div className={`hb-voll kh${holz ? ' holz-voll' : ''}`} role="dialog" aria-modal="true" aria-label="Klanghalle">
       <header className="hb-voll-kopf">
         <Schliessen onClick={onClose} />
         <div className="hb-voll-titel">
@@ -256,7 +261,7 @@ function KlanghalleNeu({
       </header>
 
       <div className="kh-rolle">
-        <div className={`kh-buehne${laeuft ? ' is-laeuft' : ''}`}>
+        <div className={`kh-buehne holz-tafel${laeuft ? ' is-laeuft' : ''}`}>
           <span className="kh-platte" aria-hidden="true">
             <span className="kh-etikett" />
           </span>
@@ -272,7 +277,7 @@ function KlanghalleNeu({
           <p className="hb-klein hb-liste-leer">Einen Moment…</p>
         ) : (
           <>
-            <section className="hb-blk">
+            <section className="hb-blk holz-tafel">
               <h2 className="hb-ab">
                 Musik
                 <span className="hb-ab-zusatz">{stuecke.length} im Besitz</span>
@@ -305,7 +310,7 @@ function KlanghalleNeu({
               </div>
             </section>
 
-            <section className="hb-blk">
+            <section className="hb-blk holz-tafel">
               <h2 className="hb-ab">
                 Klangpakete
                 <span className="hb-ab-zusatz">{pakete.length} im Besitz</span>

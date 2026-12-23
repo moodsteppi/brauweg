@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import type { Me } from '../api';
 import { inAppSichtbar } from '../app-sichtbar';
@@ -63,6 +63,28 @@ export function ProfilNeu({
     .filter((zeile) => inAppSichtbar(zeile.gameId) && (zeile.trophies > 0 || zeile.parties > 0))
     .sort((a, b) => b.trophies - a.trophies || b.parties - a.parties);
 
+  // Die Reihe rollt zur Seite, und ihr Rollbalken ist versteckt: Der Rand
+  // blendet nur dort aus, wo noch Pokale kommen. Ohne das sah der letzte wie
+  // abgeschnitten aus, und mit einem festen Verlauf wirkte er am Ende blass.
+  const reihe = useRef<HTMLDivElement>(null);
+  const anzahl = pokale.length;
+  useEffect(() => {
+    const el = reihe.current;
+    if (!el) return;
+    const messen = (): void => {
+      el.toggleAttribute('data-links', el.scrollLeft > 2);
+      el.toggleAttribute('data-rechts', el.scrollLeft + el.clientWidth < el.scrollWidth - 2);
+    };
+    messen();
+    el.addEventListener('scroll', messen, { passive: true });
+    const waechter = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(messen);
+    waechter?.observe(el);
+    return () => {
+      el.removeEventListener('scroll', messen);
+      waechter?.disconnect();
+    };
+  }, [anzahl]);
+
   const skinName = t(`kosmetik.${me.avatar.skin ?? 'skin-basis'}`);
 
   return (
@@ -122,7 +144,7 @@ export function ProfilNeu({
         {pokale.length === 0 ? (
           <p className="sp-leer">Noch keine Pokale — jede gewertete Partie bringt welche.</p>
         ) : (
-          <div className="sp-pokale">
+          <div className="sp-pokale" ref={reihe}>
             {pokale.map((zeile) => (
               <span className="sp-pokal" key={zeile.gameId}>
                 <img src="/hub/symbol-pokal.webp" alt="" />

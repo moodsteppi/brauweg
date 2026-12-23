@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { ApiError, api } from '../api';
 import { t } from '../i18n';
+import { ClanLadefehler, PlatzhalterZeilen, useZuLange } from '../screens/ClanLaden';
 import { Schliessen, useEscape, useRueckfrage } from '../screens/HbBlatt';
 import type { Belohnung, ClanwortAnsicht } from './sicht';
 import { Raster, Tastatur, useWortEingabe, type WortEingabe } from './Spielfeld';
@@ -32,13 +33,20 @@ export function Clanwort({
   const [stand, setStand] = useState<ClanwortAnsicht | null | undefined>(undefined);
   const [fehler, setFehler] = useState<string | null>(null);
   const [belohnung, setBelohnung] = useState<Belohnung | null>(null);
+  const [versuch, setVersuch] = useState(0);
+  const zuLange = useZuLange(stand === undefined && fehler === null, versuch);
   const [frage, rueckfrage] = useRueckfrage();
 
   const laden = useCallback(() => {
     setFehler(null);
+    setVersuch((n) => n + 1);
     api
       .clanwort()
-      .then((antwort) => setStand(antwort.clanwort))
+      .then((antwort) => {
+        // Kommt eine Antwort nach dem Fehler des Versuchs davor, gilt sie.
+        setFehler(null);
+        setStand(antwort.clanwort);
+      })
       .catch((err: unknown) => setFehler(err instanceof ApiError ? t(err.messageKey) : t('browort.ui.keineVerbindung')));
   }, []);
   useEffect(laden, [laden]);
@@ -89,13 +97,34 @@ export function Clanwort({
   return (
     <ClanwortBild
       stand={stand}
-      fehler={fehler}
+      fehler={fehler ?? (zuLange ? t('browort.ui.keineVerbindung') : null)}
       belohnung={belohnung}
       spiel={spiel}
       rueckfrage={rueckfrage}
       onClose={onClose}
       onNochmal={laden}
     />
+  );
+}
+
+/**
+ * Ein Satz mit einem Namen darin.
+ *
+ * Der Name steckt in einem eigenen Kasten, damit nur ER gekürzt wird: 30
+ * Zeichen ohne Leerzeichen liefen links und rechts aus dem Bild, und den
+ * ganzen Satz abzuschneiden, nähme die Aussage mit. Geteilt wird am
+ * Platzhalter, weil er je Sprache woanders steht.
+ */
+function SatzMitName({ satz, name }: { satz: string; name: string }): React.JSX.Element {
+  const [davor = '', danach = ''] = t(satz).split('{name}');
+  return (
+    <>
+      {davor}
+      <span className="bw-name" title={name}>
+        {name}
+      </span>
+      {danach}
+    </>
   );
 }
 
@@ -152,7 +181,7 @@ export function ClanwortBild({
   );
 
   return (
-    <div className="hb-voll bw" role="dialog" aria-modal="true" aria-label="Clanwort">
+    <div className="hb-voll bw bw-clanwort" role="dialog" aria-modal="true" aria-label="Clanwort">
       <header className="hb-voll-kopf">
         <Schliessen onClick={onClose} />
         <div className="hb-voll-titel">
@@ -161,7 +190,7 @@ export function ClanwortBild({
             {stand?.waehler
               ? stand.phase === 'waehlen'
                 ? t('browort.ui.clan.duWaehlst')
-                : tz('browort.ui.clan.gewaehltVon', { name: stand.waehler.name })
+                : <SatzMitName satz="browort.ui.clan.gewaehltVon" name={stand.waehler.name} />
               : stand?.zufall
                 ? t('browort.ui.clan.vomZufall')
                 : t('browort.ui.clan.fuerDenClan')}
@@ -179,14 +208,11 @@ export function ClanwortBild({
       {stand === undefined ? (
         <div className="bw-mitte">
           {fehler ? (
-            <div className="hb-fehler">
-              {fehler}{' '}
-              <button type="button" className="hb-link" onClick={onNochmal}>
-                {t('browort.ui.nochmal')}
-              </button>
-            </div>
+            <ClanLadefehler titel={t('browort.ui.clan.ladefehler')} text={fehler} onNochmal={onNochmal} />
           ) : (
-            <p className="hb-klein">{t('browort.ui.einenMoment')}</p>
+            <div className="hb-karte bw-warten">
+              <PlatzhalterZeilen anzahl={3} />
+            </div>
           )}
         </div>
       ) : stand === null ? (
@@ -196,7 +222,9 @@ export function ClanwortBild({
       ) : stand.phase === 'warten' ? (
         <div className="bw-mitte bw-rolle">
           <div className="hb-karte bw-warten">
-            <strong>{tz('browort.ui.clan.sucht', { name: stand.waehler?.name ?? t('browort.ui.clan.jemand') })}</strong>
+            <strong>
+              <SatzMitName satz="browort.ui.clan.sucht" name={stand.waehler?.name ?? t('browort.ui.clan.jemand')} />
+            </strong>
             <span className="hb-klein">
               {tz('browort.ui.clan.spaetestens', { uhr: stand.wahlBis })}
             </span>

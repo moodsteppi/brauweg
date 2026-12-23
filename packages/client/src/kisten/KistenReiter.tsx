@@ -118,7 +118,7 @@ export function KistenReiter({
 
       <section className="ag-regal" aria-label={t('kisten.stufen')}>
         <h2 className="ag-schild">{t('kisten.stufen')}</h2>
-        <div className="ag-truhen">
+        <div className="ag-truhen kr-stufen">
           {daten.stufen.map((s) => {
             const zu = !s.offen && !s.geholt;
             const titel = tf('kisten.stufe', { stufe: s.stufe });

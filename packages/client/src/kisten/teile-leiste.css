@@ -101,8 +101,8 @@
   right: 12%;
   bottom: 30%;
   z-index: 3;
-  height: 12px;
-  border-radius: 6px;
+  height: 14px;
+  border-radius: 7px;
   background: rgba(20, 12, 4, 0.85);
   box-shadow: 0 0 0 1px #b9863a;
   overflow: hidden;
@@ -116,7 +116,7 @@
 }
 .sp .tl-kachel b {
   position: relative;
-  font: 900 9px/1 var(--sp-txt, sans-serif);
+  font: 900 11px/1 var(--sp-txt, sans-serif);
   color: #fff;
   text-shadow: 0 1px 1px #000;
 }
