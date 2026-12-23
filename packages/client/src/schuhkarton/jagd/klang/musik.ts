@@ -1,9 +1,11 @@
 /**
- * Die Musik der Fangjagd: EIN Stück in drei Stufen.
+ * Die Musik der Fangjagd: EIN Stück in drei Stufen, dazu eine vierte und fünf Betten für die Zeit, in der das Alien weg ist.
  *
- * Alle drei Stufen laufen über dieselben acht Takte Harmonie (a-Moll), und der Takt zählt beim Wechsel weiter.
+ * Alle laufen über dieselben acht Takte Harmonie (a-Moll), und der Takt zählt beim Wechsel weiter.
  * So springt nie die Harmonie, es kommt nur mehr oder weniger dazu: Ruhig zupft und tickt es, in der Jagd läuft
  * der Bass los, im Endspurt zieht auch das Tempo an. Das Motiv „G E A G“ stammt aus dem alten Schuhkarton.
+ * `frei` hören die Menschen, während das Alien weg ist: ohne Pauke und Sägezahn, hoch und in laufenden Achteln. Das
+ * Alien hört so lange das Bett seines Minispiels.
  *
  * Notenschrift und Instrumente kommen aus klang/musik.ts. Dessen Spielwerk kennt nur seine eigenen vier Stücke
  * und beginnt bei jedem Wechsel von vorn; deshalb steht hier ein eigenes.
@@ -12,14 +14,18 @@ import { instrumentRezept, lies, midiAus, type Instrument, type Note } from '../
 import type { Lauf, Pult } from '../../klang/pult';
 import { dbFaktor } from '../../klang/schicht';
 import { MUSIK_DB } from './aussteuerung';
+import type { SpielArt } from './zuordnung';
 
-export const MUSIKSTUFEN = ['ruhig', 'jagd', 'endspurt'] as const;
-export type Musikstufe = (typeof MUSIKSTUFEN)[number];
+type Bett = `bett_${SpielArt}`;
+export type Musikstufe = 'ruhig' | 'jagd' | 'endspurt' | 'frei' | Bett;
 
 /** Länge des Stücks in Takten. */
 export const TAKTE = 8;
 /** Schläge je Minute. Ruhig und Jagd gleich schnell, damit der häufigste Wechsel nur eine Schicht dazulegt. */
-export const TEMPO: Record<Musikstufe, number> = { ruhig: 112, jagd: 112, endspurt: 144 };
+export const TEMPO: Record<Musikstufe, number> = {
+  ruhig: 112, jagd: 112, endspurt: 144, frei: 132, bett_kessel: 92, bett_fliege: 150, bett_suppe: 100, bett_kabel: 116, bett_socken: 126,
+};
+export const MUSIKSTUFEN = Object.keys(TEMPO) as readonly Musikstufe[];
 
 const GRUND = ['A2', 'F2', 'C3', 'G2', 'A2', 'F2', 'D3', 'E2'];
 const QUINTE = ['E3', 'C3', 'G2', 'D3', 'E3', 'C3', 'A2', 'B2'];
@@ -28,6 +34,13 @@ const AKKORD = ['C4', 'A3', 'E4', 'B3', 'C4', 'A3', 'F4', 'G#3'];
 const RUHIG = ['E4 . . . A4 . . .', '. . C5 . . . . .', 'G4 . E4 . . . . .', '. . . . D4 . . .', 'E4 . . . A4 . G4 .', '. . . . C5 . . .', 'A4 . F4 . . . . .', '. . B4 . G#4 . . .'];
 const JAGD = ['A4 . E4 A4 C5 . A4 .', 'A4 . F4 . C5 . . .', 'G4 . E4 G4 C5 . G4 .', 'B4 . G4 . D4 . . .', 'A4 . E4 A4 C5 . E5 .', 'F5 . E5 . C5 . . .', 'D5 . A4 D5 F5 . D5 .', 'E5 . B4 . G#4 . . .'];
 const ENDSPURT = ['E5 . C5 E5 A5 . E5 .', 'F5 . C5 F5 A5 . F5 .', 'G5 . E5 . C5 . E5 .', 'D5 . B4 D5 G5 . D5 .', 'E5 . C5 E5 A5 . E5 .', 'A5 . F5 . C5 . F5 .', 'F5 . D5 F5 A5 . F5 .', 'E5 . G#4 . B4 . E5 .'];
+/** Der Akkord je Takt, eng gelegt. Daraus bauen `frei` und die Betten ihre Figuren, so passt jede zur Harmonie. */
+const DREIKLANG = [[69, 72, 76], [65, 69, 72], [67, 72, 76], [67, 71, 74], [69, 72, 76], [65, 69, 72], [65, 69, 74], [64, 68, 71]] as const;
+/** Achtel aus dem Akkord: 0 bis 2 sind seine Töne, 3 bis 5 dieselben eine Oktave höher, `null` ist Pause. */
+const figur = (n: number, stufen: readonly (number | null)[], instrument: Instrument, laut: number, hoeher = 0, dauer = 0.4): Note[] =>
+  stufen.flatMap((s, i) => (s === null ? [] : [{ schlag: i / 2, dauer, midi: DREIKLANG[n]![s % 3]! + 12 * Math.floor(s / 3) + hoeher, laut, instrument }]));
+const zupfbass = (n: number, wann: readonly number[], laut: number): Note[] =>
+  wann.map((schlag, i) => ({ schlag, dauer: 0.45, midi: midiAus((i % 2 ? QUINTE : GRUND)[n]!), laut, instrument: 'bass' }));
 
 const schlagwerk = (instrument: Instrument, wann: readonly number[], laut: number, midi = 60): Note[] =>
   wann.map((schlag) => ({ schlag, dauer: 0.25, midi, laut, instrument }));
@@ -37,6 +50,34 @@ const NACHSCHLAG = [0.5, 1.5, 2.5, 3.5] as const;
 const motor = (nr: number, laut: number): Note[] => Array.from({ length: 8 }, (_, i) => ({
   schlag: i / 2, dauer: 0.42, midi: midiAus(GRUND[nr]!) + (i % 4 === 3 ? 12 : i % 4 === 2 ? 7 : 0), laut: (i % 2 ? 0.75 : 1) * laut, instrument: 'treiber' as const,
 }));
+
+const _ = null;
+const BETT: Record<Bett, (n: number) => Note[]> = {
+  // Tee tropft in den Becher, die Küchenuhr tickt.
+  bett_kessel: (n) => [
+    ...figur(n, n % 2 ? [3, _, _, 1, _, _, 2, _] : [2, _, _, 3, _, _, _, _], 'glas', 0.6), ...zupfbass(n, [0, 2], 0.6), ...schlagwerk('uhr', [1, 3], 0.4, 84),
+  ],
+  // Flirrend und nie still, mit Halbtönen dazwischen wie ein Zickzackflug.
+  bett_fliege: (n) => [
+    ...figur(n, [2, 2, 1, 2, 3, 2, 1, 0], 'zupf', 0.6, 0, 0.35).map((x, i) => (i % 4 === 1 ? { ...x, midi: x.midi + 1 } : x)),
+    ...zupfbass(n, [0, 2.5], 0.5), ...schlagwerk('holz', n % 2 ? [1, 3, 3.5] : [1, 3], 0.25, 84),
+  ],
+  // Rührt im Kreis: hinauf und wieder hinunter, der Löffel schabt nach.
+  bett_suppe: (n) => [
+    ...figur(n, [0, 1, 2, 3, 2, 1, 0, _], 'zupf', 0.5, -12, 0.45), ...zupfbass(n, [0, 2], 0.7), ...schlagwerk('besen', [0.5, 2.5], 0.35),
+    ...(n % 2 ? figur(n, [_, _, _, _, 3, _, 2, _], 'kalimba', 0.5) : []),
+  ],
+  // Dunkel: ein gehaltenes Brummen, darüber tickt und tastet es unregelmäßig.
+  bett_kabel: (n) => [
+    { schlag: 0, dauer: 3.7, midi: midiAus(GRUND[n]!) + 24, laut: 0.22, instrument: 'teppich' },
+    ...figur(n, n % 2 ? [_, 0, _, _, 2, _, _, 1] : [_, _, 1, _, _, 0, _, _], 'zupf', 0.6), ...schlagwerk('uhr', n % 2 ? [0, 0.5, 2, 3] : [0, 1.5, 2, 3.5], 0.4, 91),
+  ],
+  // Die Trommel dreht: rumpel und schlapp, darüber hüpft es paarweise wie die Socken.
+  bett_socken: (n) => [
+    ...schlagwerk('pauke', [0, 2], 0.4, 50), ...schlagwerk('besen', [0.5, 1.5, 2.5, 3.5], 0.3), ...zupfbass(n, [0, 1.5, 3], 0.5),
+    ...figur(n, [2, 2, _, 1, 1, _, 3, 3], 'kalimba', 0.5),
+  ],
+};
 
 /** Alle Noten eines Takts. `seitWechsel` zählt die Takte in dieser Stufe: Die Melodie setzt erst im zweiten ein. */
 export function takt(stufe: Musikstufe, nr: number, seitWechsel: number): Note[] {
@@ -58,6 +99,13 @@ export function takt(stufe: Musikstufe, nr: number, seitWechsel: number): Note[]
       ...(n % 4 === 3 ? schlagwerk('holz', [3, 3.5], 0.35, 79) : []),
     ];
   }
+  if (stufe === 'frei') {
+    return [
+      ...figur(n, singt ? [2, 1, 3, 2, 4, 3, 2, 1] : [2, _, 3, _, 4, _, 3, _], 'kalimba', 0.7), ...zupfbass(n, [0, 1.5, 2, 3.5], 0.7),
+      ...schlagwerk('rassel', NACHSCHLAG, 0.35), ...schlagwerk('holz', n % 4 === 3 ? [1, 3, 3.5] : [1, 3], 0.35, 84),
+    ];
+  }
+  if (stufe !== 'endspurt') return BETT[stufe](n);
   return [
     ...motor(n, 0.7), ...(singt ? lies(ENDSPURT[n]!, 'stich', 0.95) : []),
     ...schlagwerk('pauke', [0, 1, 2, 3], 0.5, 45), ...schlagwerk('rassel', NACHSCHLAG, 0.35), ...schlagwerk('besen', [1, 3], 0.5),
@@ -73,12 +121,12 @@ export const RUHE_UNTER = 0.35;
 /** So lange (s) muss die Gefahr vorbei sein, ehe die Musik es glaubt. */
 export const RUHE_NACH = 5;
 
-/** Merkt sich, wie lange es schon ruhig ist, und macht aus der Lage eine Stufe. */
+/** Merkt sich, wie lange es schon ruhig ist, und macht aus der Lage eine Stufe. Das Weggehen kommt in klang.ts obendrauf. */
 export class Stufenwahl {
-  private stufe: Musikstufe = 'ruhig';
+  private stufe: 'ruhig' | 'jagd' | 'endspurt' = 'ruhig';
   private gefahrUm = -Infinity;
 
-  waehle(naehe: number, imGlas: boolean, endspurt: boolean, um: number): Musikstufe {
+  waehle(naehe: number, imGlas: boolean, endspurt: boolean, um: number): 'ruhig' | 'jagd' | 'endspurt' {
     if (endspurt) this.stufe = 'endspurt';
     // Nach dem Endspurt kommt nur eine neue Runde, und die beginnt ruhig.
     else if (this.stufe === 'endspurt') { this.stufe = 'ruhig'; this.gefahrUm = -Infinity; }
@@ -96,6 +144,15 @@ export class Stufenwahl {
 const AUSKLANG = 0.5;
 /** Mit so viel ihrer Stärke beginnt eine neue Stufe; nach einem Takt ist sie ganz da. */
 const EINSTIEG = 0.45;
+
+const istBett = (s: Musikstufe | null): boolean => s !== null && s.startsWith('bett_');
+/**
+ * Auf welchem Schlag eine Stufe die andere ablösen darf. Meist wartet sie auf die Eins. Gefahr und freie Bahn dürfen schon
+ * auf der Taktmitte einsetzen. Kommt das Alien zurück, kippt es auf dem nächsten Schlag: Das ist eine Warnung. Ebenso die
+ * Betten, denn sie gehören zu einem Bild, das gerade umblendet.
+ */
+const darfWechseln = (von: Musikstufe | null, nach: Musikstufe, imTakt: number): boolean =>
+  imTakt === 0 || von === 'frei' || istBett(von) || istBett(nach) || (imTakt === 2 && (nach === 'jagd' || nach === 'frei'));
 
 export interface Wechsel { stufe: Musikstufe | null; um: number; schlagImTakt: number }
 
@@ -142,8 +199,7 @@ export class JagdMusik {
     while (this.schlagUm < jetzt - 0.03) this.weiter();
     while (this.schlagUm < bis) {
       const imTakt = this.schlagNr % 4;
-      // Die Gefahr darf schon auf der Taktmitte einsetzen, alles andere wartet auf die Eins.
-      if (this.wunsch !== this.stufe && (imTakt === 0 || (imTakt === 2 && this.wunsch === 'jagd'))) this.beginne(this.wunsch, imTakt);
+      if (this.wunsch !== this.stufe && darfWechseln(this.stufe, this.wunsch, imTakt)) this.beginne(this.wunsch, imTakt);
       if (klingt) this.spieleSchlag(imTakt);
       this.weiter();
     }
