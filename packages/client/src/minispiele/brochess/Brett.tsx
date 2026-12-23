@@ -252,8 +252,7 @@ export function Brett({
     const figur = sicht.brett[vonIndex] ?? '';
     // Chess960-Rochade („König auf den eigenen Turm"): Das Zielfeld ist nicht die
     // Landung, also nichts vorwegnehmen — die Antwort des Servers zeigt sie und gleitet.
-    const zielFigur = sicht.brett[feldIndexVon(zug.nach)] ?? '';
-    if (zielFigur !== '' && farbeDer(zielFigur) === farbeDer(figur)) {
+    if (istRochade960(sicht, zug.von, zug.nach)) {
       setGewaehlt(null);
       onZug(zug);
       return;
@@ -479,7 +478,7 @@ export function Brett({
           nebel.has(name) ? stil.nebel : '',
           ziele.has(name)
             ? figur
-              ? farbeDer(figur) === sicht.meineFarbe
+              ? gewaehlt && istRochade960(sicht, gewaehlt, name)
                 ? stil.zielRochade
                 : stil.zielSchlag
               : stil.ziel
@@ -601,6 +600,19 @@ export function Brett({
       )}
     </div>
   );
+}
+
+/**
+ * Meint dieses Ziel die Chess960-Rochade („König auf den eigenen Turm")? Nur
+ * dort ist ein Feld mit eigener Figur kein Schlag. In jedem Modus koennen
+ * Vorab-Ziele auf eigenen Figuren liegen (Zurueckschlagen vormerken) — die
+ * behalten den Schlag-Ring, auch im Chess960 (Läufer auf eigenen Bauern).
+ */
+function istRochade960(sicht: BroChessSicht, von: string, nach: string): boolean {
+  if (!sicht.chess960) return false;
+  const figur = sicht.brett[feldIndexVon(von)];
+  const ziel = sicht.brett[feldIndexVon(nach)];
+  return (figur === 'K' && ziel === 'R') || (figur === 'k' && ziel === 'r');
 }
 
 function feldIndexVon(name: string): number {

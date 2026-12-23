@@ -7,6 +7,7 @@
 // Mesh: kein zusätzlicher Zeichenaufruf, keine Sortierung, auch der Schatten hat die Löcher.
 import * as THREE from 'three';
 import { KACHEL, RASTER, kachelName } from '../../../raid-kern/src/welt.ts';
+import { imLaternenlicht } from './laternen.ts';
 import { FASSADEN_ZEIT } from './stadt.ts';
 
 /** Wandpunkt (x, y), Normale nach außen, Unter-/Oberkante, Tuchbreite bis zum freien Ende, Farbe 0..255, Name, Wehphase */
@@ -269,6 +270,8 @@ transformed.xz += weh.zw * (sin(uZeit * 2.3 + weh.x * 2.6 + position.y * 1.4 + w
   + fetz.x * boe * (sin(uZeit * 6.1 + fetz.y + position.y * 2.2 + weh.y) + 0.5 * sin(uZeit * 10.3 + fetz.y * 2.3 + weh.y)));`);
   };
   mat.customProgramCacheKey = () => 'fahnen2';
+  imLaternenlicht(mat, 0.6); // erst hier: hängt sich an die Zeilen darüber. Ohne das blieb das Tuch nachts auch neben der Laterne schwarz. 0,6: volle Kraft ließ
+  // das glatte Tuch heller stehen als die Wand daneben, als leuchte es selbst
   const m = new THREE.Mesh(geo, mat);
   m.name = 'fahnen';
   m.castShadow = true;

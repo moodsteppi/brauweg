@@ -129,6 +129,9 @@ export function ZielController({ arti, senden }: { arti: ArtiPrivat; senden(a: A
     const verborgen = (): void => { if (document.hidden) reset(); };
     const unten = (e: KeyboardEvent): void => {
       if (e.target instanceof HTMLElement && e.target.matches('input,textarea,select,button,a,summary,[contenteditable=true]')) return;
+      // Ohne eigenen Zug bleiben Pfeile, Bild auf/ab und Leertaste beim Browser: Sonst ließe sich die Seite beim
+      // Zuschauen nicht mit der Tastatur scrollen. Nur die Waffe darf man vorwählen, wie mit den Knöpfen.
+      if (!aktivRef.current) { if (!e.repeat && (e.key === 'q' || e.key === 'e')) k().waffeWechseln(e.key === 'q' ? -1 : 1); return; }
       const schluessel: Record<string, () => void> = {
         ArrowUp: () => k().verstellen('winkel', 1), ArrowDown: () => k().verstellen('winkel', -1),
         PageUp: () => k().verstellen('staerke', 1), PageDown: () => k().verstellen('staerke', -1),
@@ -136,7 +139,7 @@ export function ZielController({ arti, senden }: { arti: ArtiPrivat; senden(a: A
       if (schluessel[e.key]) { e.preventDefault(); schluessel[e.key](); return; }
       if (e.repeat) return;
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-        e.preventDefault(); if (!aktivRef.current) return;
+        e.preventDefault();
         fahrt.current.set(e.key, e.key === 'ArrowLeft' ? -1 : 1); k().fahrtSchicken();
       } else if (e.key === 'q' || e.key === 'e') k().waffeWechseln(e.key === 'q' ? -1 : 1);
       else if (e.key === ' ') { e.preventDefault(); k().feuern(); }

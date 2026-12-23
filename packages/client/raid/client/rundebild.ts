@@ -7,6 +7,7 @@ import type { RundeInfo } from '../../../raid-kern/src/protokoll.ts';
 import type { Wegenetz } from '../../../raid-kern/src/wegnetz.ts';
 import { SPIELGEBIET } from '../../../raid-kern/src/welt.ts';
 import { Karte } from './karte.ts';
+import { handy, RANG } from './tafelreihe.ts';
 import { BELICHTUNG_NACHT, BELICHTUNG_TAG } from './farbfilm.ts';
 
 export interface Licht {
@@ -157,8 +158,9 @@ export class Rundebild {
   }
 
   private banner(titel: string, text: string) {
-    const b = this.el('banner');
-    b.innerHTML = `<b>${titel}</b><span>${text}</span>`;
+    const b = this.el('banner'), html = `<b>${titel}</b><span>${text}</span>`;
+    if (handy.tafeln) { handy.tafeln.melden(b, `${titel} ${text}`, RANG.runde, 3.5, () => { b.innerHTML = html; }); return; } // Handy: eine Tafel nach der anderen
+    b.innerHTML = html;
     b.style.opacity = '1';
     this.bannerZeit = 3.5; // vorher 5 s mitten im Bild, stand im Kampf über den Zombies (Kampfschau 11.12.)
   }
@@ -307,7 +309,9 @@ export class Rundebild {
     // Zone: wann sie zieht, wie weit es bis in den nächsten Kreis ist
     const w = this.info.wechsel.find(([, b]) => r.zeit < b), zd = Math.hypot(this.ziel.x - ix, this.ziel.y - iy) - this.ziel.r;
     const uhrwerk = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-    const zone = !w ? '' : (r.zeit < w[0] ? `Zone zieht in ${uhrwerk(w[0] - r.zeit)}` : `Zone schließt in ${uhrwerk(w[1] - r.zeit)}`) + (zd > 0 ? ` · ${Math.round(zd / 5) * 5} m bis in den Kreis` : ' · du bist im nächsten Kreis');
+    const zone = !w ? '' : handy.tafeln
+      ? `Zone ${r.zeit < w[0] ? uhrwerk(w[0] - r.zeit) : `schließt ${uhrwerk(w[1] - r.zeit)}`} · ${zd > 0 ? `${Math.round(zd / 5) * 5} m` : 'im Kreis'}` // Handy: kurz und einzeilig (Zeit bis zum Wechsel, Weg in den nächsten Kreis)
+      : (r.zeit < w[0] ? `Zone zieht in ${uhrwerk(w[0] - r.zeit)}` : `Zone schließt in ${uhrwerk(w[1] - r.zeit)}`) + (zd > 0 ? ` · ${Math.round(zd / 5) * 5} m bis in den Kreis` : ' · du bist im nächsten Kreis');
     if (zone !== this.zoneText) { this.zoneText = zone; const e = this.el('zone'); e.textContent = zone; e.className = zd > 0 && w ? (r.zeit > w[0] ? 'eilig' : 'weit') : ''; }
     if (uhrText !== this.uhrText) { this.uhrText = uhrText; this.el('uhr').innerHTML = uhrText; }
     if (this.bannerZeit > 0) { this.bannerZeit -= dt; if (this.bannerZeit <= 0) this.el('banner').style.opacity = '0'; }

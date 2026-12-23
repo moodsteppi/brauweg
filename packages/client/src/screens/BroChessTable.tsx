@@ -262,12 +262,16 @@ export function BroChessTable({
             </span>
           )}
           {sicht.chess960 && (
-            <span className={stil.kopfModus} title={t('brochess.chess960.rochade')}>
-              {tf('brochess.kopfModus', {
-                modus: t('brochess.chess960'),
-                regel: tf('brochess.chess960.kopf', { nummer: sicht.chess960.nummer }),
-              })}
-            </span>
+            <>
+              <span className={stil.kopfModus}>
+                {tf('brochess.kopfModus', {
+                  modus: t('brochess.chess960'),
+                  regel: tf('brochess.chess960.kopf', { nummer: sicht.chess960.nummer }),
+                })}
+              </span>
+              {/* Ausgeschrieben statt als title: Am Handy gibt es kein Darueberfahren. */}
+              <span className={stil.kopfRegel}>{t('brochess.chess960.rochade')}</span>
+            </>
           )}
           {sd && (
             <span className={stil.kopfModus} title={regelText(sd.regel).satz}>

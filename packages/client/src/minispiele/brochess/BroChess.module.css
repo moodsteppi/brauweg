@@ -172,10 +172,15 @@
   fill: #ffffff2e;
   stroke: #ffffff40;
   transform: translateY(3px) rotate(-20deg);
-  animation: kroneFaellt 0.6s ease-in;
 }
 
-@keyframes kroneFaellt {
+/* Nur die eben verlorene Krone (Kronen.tsx) — an .kroneWeg liefe die
+   Animation bei jedem Neuladen auch fuer laengst verlorene. */
+.kroneFaellt {
+  animation: kroneFall 0.6s ease-in;
+}
+
+@keyframes kroneFall {
   0% {
     fill: var(--hb-rot, #d94b55);
     transform: none;
@@ -557,6 +562,12 @@
   color: var(--hb-gold) !important;
 }
 
+/* Eine Bedienregel, die man kennen muss (Chess960-Rochade): lesbar statt leise.
+   Zwei Klassen, weil `.kopfTitel span` sonst gewinnt. */
+.kopfTitel .kopfRegel {
+  color: var(--hb-tinte);
+}
+
 /* Leeres Zielfeld: Punkt. Zielfeld mit Figur (Schlagen): Ring. */
 .ziel::after {
   content: '';
@@ -862,8 +873,10 @@
     transform: none !important;
   }
   .kroneWeg {
-    animation: none;
     transform: none;
+  }
+  .kroneFaellt {
+    animation: none;
   }
 }
 
@@ -1021,6 +1034,20 @@
   :global(html:not(.tablet)) .tisch .kopf {
     grid-area: kopf;
     padding-inline: 0;
+  }
+  /* Die Regelzeile steht hier NEBEN dem Modus statt darunter: Das Raster ist
+     auf den Pixel ausgerechnet, eine vierte Zeile schoebe den Titel oben aus
+     dem Fenster. */
+  :global(html:not(.tablet)) .tisch .kopfTitel {
+    display: grid;
+    justify-content: start;
+    column-gap: 14px;
+  }
+  :global(html:not(.tablet)) .tisch .kopfTitel > * {
+    grid-column: 1;
+  }
+  :global(html:not(.tablet)) .tisch .kopfTitel > .kopfRegel {
+    grid-column: 2;
   }
   /* Die Mitte loest sich auf: Ihre Kinder stehen selbst im Raster. */
   :global(html:not(.tablet)) .tisch .mitte {

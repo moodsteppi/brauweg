@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sprachprobe — Lernclub und Pro-Subway</title>
+    <!--
+      Eigene Seite neben der App, nur fuer die Entwicklung (wie
+      sprachprobe-tische.html): die ECHTEN Bildschirme von Lernclub, Lernpfad,
+      Lektion und Pro-Subway, ohne Anmeldung und ohne Server.
+      Aufruf: `npx vite --port 5173` in packages/client, dann
+      http://localhost:5173/sprachprobe-lernen.html?seite=lernpfad&sprache=en
+      Wird beim `vite build` NICHT mitgebaut.
+    -->
+    <style>
+      /* body hätte sonst Höhe 0 (alles ist fixed), und die Aufnahme bei 1400 px wäre leer. */
+      html, body { min-height: 100dvh; }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/proben/sprache-lernen/Probe.tsx"></script>
+  </body>
+</html>

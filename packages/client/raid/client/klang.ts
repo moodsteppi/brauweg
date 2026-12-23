@@ -1,7 +1,8 @@
 // Übernommen aus der Werkstatt (entwuerfe/pc-spiel/spiel/src/client/klang.ts) per werkzeug/nach_broweg.py – dort ändern, nicht hier.
 // Geräusche ohne Dateien: Rauschen und Töne mit Hüllkurven (WebAudio). Startet erst nach der ersten Eingabe.
 // 23.12.: Waffen, Mechanik und Treffer aus Schichten (waffenklang.ts), Hall nach Ort (klang.raum), Quellenbudget und Begrenzer am Ausgang.
-import { Akzent, Stimmen, hallAntwort, kommando, metall, rauschZweige, schuss as schussBauen, stoss, weichKurve, type Ereignis, type Raum, type Werk } from './waffenklang.ts';
+// 23.12. abends: je Waffe ein eigener Kanal (EIGENARTEN: Sättigung, Färbung, Zusatzschichten), im Raum gefärbt, Waffensumme mit Kompressor.
+import { Akzent, Stimmen, ferne, hallAntwort, kommando, metall, rauschZweige, rezept, schuss as schussBauen, stoss, weichKurve, type Ereignis, type Raum, type Werk, type Zweig } from './waffenklang.ts';
 let ctx: AudioContext | null = null;
 let rauschen: AudioBuffer | null = null;
 let haupt: GainNode | null = null;
@@ -27,6 +28,113 @@ function hallKnoten(r: Raum): ConvolverNode {
   return (hallNetz[r] = k);
 }
 
+// ───────────────────────── Eigenart je Waffe ─────────────────────────
+// Die Rezepte (waffenklang.ts) lagen paarweise dicht beieinander: Pistole/Sturmgewehr und Revolver/Schrot nur ~2,5 dB Unterschied im Mittel
+// über Bänder und Zeit. Hier bekommt jede Waffe einen eigenen Kanal: Sättigung (nah dicht und laut, fern unverändert), Färbung und
+// Zusatzschichten. Der Hall läuft durch dieselbe Hauptfärbung, damit man die Waffe auch am Nachklang erkennt.
+
+/** Tonstoß: von → bis Hz, Dauer s, Pegel, Beginn s nach dem Schuss */
+interface Tonschicht { von: number; bis: number; dauer: number; laut: number; ab: number; form?: OscillatorType }
+export interface Eigenart {
+  /** Sättigung: 1 = kaum, 4 = stark verdichtet */
+  dichte: number;
+  /** Färbung des Kanals: [Art, Hz, Güte, dB]; die erste gilt auch für den Hall */
+  farbe: [BiquadFilterType, number, number, number][];
+  pegel: number;
+  /** Zusatzschichten aus Rauschen, nur bis 40 m */
+  rausch: Zweig[];
+  toene: Tonschicht[];
+  /** rollende Echos, auch aus der Ferne zu hören */
+  echos?: Zweig[];
+}
+const zw = (art: BiquadFilterType, hz: number, q: number, ab: number, dauer: number, laut: number, hzEnde?: number, anstieg?: number): Zweig => ({ art, hz, q, ab, dauer, laut, hzEnde, anstieg });
+export const EIGENARTEN: Record<string, Eigenart> = {
+  // trockenes „Pak“ in den Mitten, danach hell der Schlitten; kein Bauch
+  pistole: { dichte: 2.2, farbe: [['peaking', 1150, 0.9, 8], ['lowshelf', 170, 0.7, -7]], pegel: 2.1,
+    rausch: [zw('bandpass', 1250, 1.2, 0, 0.07, 1.1, 900), zw('bandpass', 4600, 4, 0.052, 0.022, 0.7)], toene: [{ von: 2350, bis: 2320, dauer: 0.07, laut: 0.1, ab: 0.054, form: 'triangle' }] },
+  // runder, schwerer Schlag im Bauch mit singender Trommel, Höhen weich
+  revolver: { dichte: 1.8, farbe: [['peaking', 330, 1.1, 8], ['highshelf', 2600, 0.7, -6]], pegel: 0.95,
+    rausch: [zw('bandpass', 420, 1.4, 0, 0.3, 1.2, 240)], toene: [{ von: 330, bis: 165, dauer: 0.3, laut: 0.55, ab: 0, form: 'triangle' }, { von: 1180, bis: 1172, dauer: 0.42, laut: 0.045, ab: 0.02 }] },
+  // Nähmaschine: hell, winzig, der Verschluss tackt hörbar mit
+  mp: { dichte: 2, farbe: [['peaking', 2300, 0.8, 7], ['lowshelf', 220, 0.7, -6]], pegel: 2.5,
+    rausch: [zw('bandpass', 2500, 1.5, 0, 0.035, 0.9), zw('bandpass', 5600, 5, 0.038, 0.014, 1)], toene: [{ von: 860, bis: 700, dauer: 0.035, laut: 0.3, ab: 0, form: 'square' }] },
+  // hartes, stählernes „Krack“, Schaftfeder singt, zwei Schläge von den Fassaden zurück
+  sturm: { dichte: 3.4, farbe: [['peaking', 3000, 0.8, 9], ['lowshelf', 120, 0.7, 2], ['peaking', 700, 1, -6]], pegel: 1.35,
+    rausch: [zw('highpass', 4200, 0.8, 0, 0.03, 0.9), zw('bandpass', 2700, 1, 0.1, 0.07, 0.42), zw('bandpass', 2100, 1, 0.19, 0.09, 0.24)],
+    toene: [{ von: 1720, bis: 1690, dauer: 0.16, laut: 0.12, ab: 0.012, form: 'triangle' }] },
+  // breite Wand aus Schrot: Doppelschlag, langes Zischen, tiefer Boden; die Pumpe bleibt im Rezept
+  schrot: { dichte: 2.6, farbe: [['highshelf', 2200, 0.7, 9], ['peaking', 330, 0.9, -5], ['lowshelf', 75, 0.7, 2]], pegel: 0.95,
+    rausch: [zw('highpass', 2400, 0.6, 0.022, 0.3, 0.75, 5200, 0.004), zw('bandpass', 1700, 0.5, 0.022, 0.12, 0.9)], toene: [{ von: 60, bis: 36, dauer: 0.34, laut: 0.5, ab: 0.022 }] },
+  // Peitschenknall zuerst, der Druck kommt hinterher, dann rollt es dreimal über die Dächer
+  gewehr: { dichte: 2, farbe: [['highshelf', 5200, 0.7, 6], ['peaking', 900, 0.8, 4]], pegel: 0.85,
+    rausch: [zw('highpass', 6200, 0.8, 0, 0.022, 1.6), zw('lowpass', 700, 0.9, 0.055, 0.3, 0.8, 160, 0.006)], toene: [{ von: 5200, bis: 1500, dauer: 0.03, laut: 0.3, ab: 0 }],
+    echos: [zw('bandpass', 760, 0.7, 0.36, 0.3, 0.34, 420, 0.03), zw('bandpass', 600, 0.7, 0.74, 0.36, 0.22, 330, 0.05), zw('bandpass', 460, 0.7, 1.2, 0.45, 0.14, 260, 0.07)] },
+  // hohles Rohr: tiefer Ton, dann Fauchen, das wegzieht
+  werfer: { dichte: 1.8, farbe: [['peaking', 210, 1.6, 7], ['highshelf', 3500, 0.7, 2]], pegel: 0.95,
+    rausch: [zw('bandpass', 1500, 1.4, 0.12, 1.1, 0.5, 5200, 0.25)], toene: [{ von: 190, bis: 105, dauer: 0.4, laut: 0.7, ab: 0, form: 'triangle' }] },
+};
+export const eigenart = (art: string): Eigenart => EIGENARTEN[art] ?? EIGENARTEN.pistole;
+/** Sättigungskurve für Eingang ±4 (vorher auf ±1 geteilt): leise 1 : 1, laut weich gegen 1/dichte */
+export function dichteKurve(k: number, n = 2049): Float32Array<ArrayBuffer> {
+  const d = new Float32Array(new ArrayBuffer(n * 4));
+  for (let i = 0; i < n; i++) d[i] = Math.tanh(((i / (n - 1)) * 2 - 1) * 4 * k) / k;
+  return d;
+}
+/** Raum: tiefe Mitten dröhnen, Höhen schlucken Möbel und Putz. Fremde Schüsse ab WAND_AB m kommen drinnen durch die Wand (dumpf, leiser). */
+const RAUM_DROEHN = 6, RAUM_HOEHEN = -5, WAND_AB = 14, WEIT_IM_RAUM = 0.08;
+/** Waffensumme: `weich` weicht kurz zurück, wenn ein Zombie warnt; danach Raumfärbung und Kompressor (nur Waffen, Warnklänge gehen daran vorbei) */
+interface Waffenweg { weich: GainNode; hall: GainNode; weit: GainNode; wand: BiquadFilterNode; droehn: BiquadFilterNode; hoehen: BiquadFilterNode; kanal: Record<string, { ein: AudioNode; hall: AudioNode; weit: AudioNode }> }
+let weg: Waffenweg | null = null;
+function wegBauen(c: AudioContext, ziel: AudioNode, hall: AudioNode, weit: AudioNode): Waffenweg {
+  const g = () => c.createGain(), f = (art: BiquadFilterType, hz: number, q: number, db = 0) => { const b = c.createBiquadFilter(); b.type = art; b.frequency.value = hz; b.Q.value = q; b.gain.value = db; return b; };
+  const weich = g(), droehn = f('peaking', 190, 0.9), hoehen = f('highshelf', 3200, 0.7), k = c.createDynamicsCompressor(), nach = g();
+  k.threshold.value = -20; k.knee.value = 8; k.ratio.value = 5; k.attack.value = 0.006; k.release.value = 0.14; nach.gain.value = 0.6;
+  weich.connect(droehn).connect(hoehen).connect(k).connect(nach).connect(ziel);
+  const wand = f('lowpass', 750, 0.6), leiser = g(); leiser.gain.value = 0.6; wand.connect(leiser).connect(weich);
+  const hw = g(), ww = g(); hw.connect(hall); ww.connect(weit);
+  return { weich, hall: hw, weit: ww, wand, droehn, hoehen, kanal: {} };
+}
+/** Kanal einer Waffe, beim ersten Schuss gebaut und behalten; `durchWand` = drinnen gehört, draußen geschossen */
+function kanalVon(art: string, durchWand: boolean) {
+  const c = ctx!, w = weg!, name = (EIGENARTEN[art] ? art : 'pistole') + (durchWand ? '|wand' : ''), da = w.kanal[name]; if (da) return da;
+  const e = eigenart(art), ein = c.createGain(), satt = c.createWaveShaper(), aus = c.createGain();
+  ein.gain.value = 0.25; satt.curve = dichteKurve(e.dichte); aus.gain.value = e.pegel;
+  let k: AudioNode = ein.connect(satt);
+  for (const [typ, hz, q, db] of e.farbe) { const b = c.createBiquadFilter(); b.type = typ; b.frequency.value = hz; b.Q.value = q; b.gain.value = db; k = k.connect(b); }
+  k.connect(aus).connect(durchWand ? w.wand : w.weich);
+  const hallFarbe = (ziel: AudioNode) => { const [typ, hz, q, db] = e.farbe[0]!, b = c.createBiquadFilter(); b.type = typ; b.frequency.value = hz; b.Q.value = q; b.gain.value = db * 0.7; b.connect(ziel); return b; };
+  return (w.kanal[name] = { ein, hall: hallFarbe(w.hall), weit: hallFarbe(w.weit) });
+}
+/** Zusatzschichten eines Schusses. Eigenes Ereignis mit halber Lautheit: wird es eng, fallen sie vor dem Schuss selbst weg. */
+function eigenartSpielen(art: string, abstand: number, pan: number, schuss: Ereignis, ziel: AudioNode) {
+  const c = ctx!, e = eigenart(art), f = ferne(abstand, rezept(art).reichweite), jetzt = c.currentTime, nah = abstand <= 40;
+  const zweige = [...(nah ? e.rausch : []), ...(e.echos && raumJetzt !== 'raum' ? e.echos : [])], toene = nah ? [...e.toene] : [];
+  // Augenzwinkern: jeder zwanzigste eigene Revolverschuss pfeift als Querschläger davon
+  if (art === 'revolver' && abstand < 1 && Math.random() < 0.05) toene.push({ von: 2600, bis: 820, dauer: 0.55, laut: 0.11, ab: 0.14 });
+  const n = (zweige.length ? 1 : 0) + toene.length, laut = schuss.laut * 0.5;
+  if (!n || !stimmen.platz(jetzt, n, laut)) return;
+  const t = jetzt + f.verzug, v = 0.97 + Math.random() * 0.06;
+  const tp = c.createBiquadFilter(); tp.type = 'lowpass'; tp.frequency.value = f.tiefpass; tp.Q.value = 0.5;
+  const g = c.createGain(); g.gain.value = schuss.laut; const p = c.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan));
+  tp.connect(g).connect(p).connect(ziel);
+  const quellen: AudioScheduledSourceNode[] = []; let ende = t;
+  if (zweige.length) { const r = rauschZweige(werk!, tp, t, zweige, v); quellen.push(r.q); ende = r.ende; }
+  for (const o of toene) { const r = stoss(werk!, tp, t + o.ab, o.von * v, o.bis * v, o.dauer, o.laut, o.form ?? 'sine', 0.0015); quellen.push(r.q); ende = Math.max(ende, r.ende); }
+  stimmen.anmelden({ ende, laut, n, waffe: false, quellen, g }); // waffe: false – der Schuss selbst zählt schon in die Dichte
+}
+/** Schuss über den Kanal der Waffe */
+function schussSpielen(art: string, abstand: number, pan: number) {
+  if (!ctx || !werk || !weg) return;
+  const k = kanalVon(art, raumJetzt === 'raum' && abstand > WAND_AB);
+  const e = schussBauen({ ...werk, ziel: k.ein, hall: k.hall, weit: k.weit }, art, abstand, pan, ctx.currentTime);
+  if (e) eigenartSpielen(art, abstand, pan, e, k.ein);
+}
+/** Warnklang (Zombie, Schrei) setzt ein, während geschossen wird: Waffen und ihr Hall weichen gut eine halbe Sekunde um 6 dB zurück */
+function waffenWeichen(jetzt: number) {
+  if (!weg || stimmen.waffenDichte(jetzt) > 0.97) return;
+  for (const g of [weg.weich.gain, weg.hall.gain]) { g.cancelScheduledValues(jetzt); g.setTargetAtTime(0.5, jetzt, 0.04); g.setTargetAtTime(1, jetzt + 0.6, 0.2); }
+}
+
 export function klangStarten() {
   if (ctx) { if (ctx.state === 'suspended') void ctx.resume(); return; }
   ctx = new AudioContext();
@@ -42,6 +150,7 @@ export function klangStarten() {
   hallEin = ctx.createGain(); hallEin.connect(hallKnoten(raumJetzt));
   const weitEin = ctx.createGain(); weitEin.connect(hallKnoten('platz'));
   werk = { c: ctx, rausch: rauschen, ziel: haupt, hall: hallEin, weit: weitEin, stimmen, z: Math.random };
+  weg = wegBauen(ctx, haupt, hallEin, weitEin);
 }
 for (const e of ['pointerdown', 'keydown', 'touchstart']) addEventListener(e, klangStarten, { once: false, passive: true });
 // 13.12.: Kontext und Rauschpuffer schon beim Laden anlegen (startet „suspended“, die erste Eingabe setzt nur fort) – das Anlegen
@@ -57,6 +166,7 @@ export function ausgang(laut: number, pan = 0, vorrang = 1): AudioNode | null {
   if (!ctx || !haupt || laut < 0.01) return null;
   const jetzt = ctx.currentTime;
   if (!stimmen.platz(jetzt, 2, laut * vorrang)) return null;
+  if (vorrang > 1) waffenWeichen(jetzt);
   const g = ctx.createGain(); g.gain.value = laut;
   const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan));
   g.connect(p).connect(haupt);
@@ -130,11 +240,13 @@ export function motorKlang(an: boolean, tempo: number, gas: number) {
   motor.g.gain.setTargetAtTime(an ? 0.1 + Math.max(0, gas) * 0.05 : 0, t, an ? 0.08 : 0.25);
 }
 
+/** Grundton (Hz) und Nachklang (s) der Hülsen je Waffe */
+const HUELSENTON: Record<string, [number, number]> = { pistole: [3500, 0.15], mp: [3900, 0.12], revolver: [3000, 0.18], sturm: [2700, 0.2], gewehr: [1950, 0.32], schrot: [620, 0.05] };
+
 export const klang = {
   /** 23.12.: Schuss aus Schichten (waffenklang.ts): Anschlag, Druck, Mechanik, Hall des Orts; fern dumpfer und um abstand/343 s später */
   schuss(art: string, abstand: number, pan: number) {
-    if (!ctx || !werk) return;
-    schussBauen(werk, art, abstand, pan, ctx.currentTime);
+    schussSpielen(art, abstand, pan);
   },
   /** Nahkampf-Schwung: Luftzug je Waffe (Machete hell und scharf, Brecheisen tief und schwer, Fäuste kurz), dann ein dumpfer Stoß.
    *  art ist neu und freiwillig (Haken in haupt.ts), ohne sie klingt es wie das Brecheisen, nur leichter. */
@@ -146,11 +258,16 @@ export const klang = {
     if (machete) druck(a, 3150, 3100, 0.18, 0.05, 'sine', 0.04); // Klinge singt kurz
     else { druck(a, 120, 70, 0.12, art ? 0.45 : 0.3, 'sine', 0.11); knall(a, 0.09, 900, 2, art ? 1 : 0.7); }
   },
-  /** Hülse klingelt auf dem Pflaster: Messing hat unharmonische Teiltöne (1 : 2,76 : 5,4), dazu ein harter Klick; leiser beim zweiten Aufschlag */
-  huelse(abstand: number, pan: number, staerke: number) {
+  /** Hülse fällt: Messing hat unharmonische Teiltöne (1 : 2,76 : 5,4), dazu ein harter Klick; leiser beim zweiten Aufschlag.
+   *  sorte = Waffe (freiwillig, fehlt sie: Pistole): kurze Hülsen klingen hell, die lange vom Jagdgewehr tief und lange, die Schrotpatrone
+   *  ist Kunststoff und tockt nur. Drinnen fällt alles auf Dielen: dumpfer, kürzer, mit etwas Raum. */
+  huelse(abstand: number, pan: number, staerke: number, sorte = 'pistole') {
     const a = ausgang(nachAbstand(abstand, 14) * Math.min(1, staerke / 4) * 0.3, pan); if (!a) return;
-    const f = 2900 + Math.random() * 700;
-    ton(a, 0.16, f, f * 0.995, 'sine', 0.6); ton(a, 0.08, f * 2.76, f * 2.75, 'sine', 0.3); knall(a, 0.015, 7000, 1.5, 0.8);
+    const [hz, lang] = HUELSENTON[sorte] ?? HUELSENTON.pistole!, drin = raumJetzt === 'raum', f = hz * (0.9 + Math.random() * 0.2) * (drin ? 0.86 : 1), l = lang * (drin ? 0.55 : 1), v = drin ? 0.6 : 1;
+    if (sorte === 'schrot') { knall(a, 0.05, 1300, 2.5, 1.6); ton(a, 0.045, f, f * 0.8, 'triangle', 0.8 * v); ton(a, 0.05, 3900, 3880, 'sine', 0.16 * v); }
+    else { ton(a, l, f, f * 0.995, 'sine', 0.6 * v); ton(a, l * 0.5, f * 2.76, f * 2.75, 'sine', 0.3 * v); knall(a, 0.015, 7000, 1.5, 0.8 * v); }
+    if (drin) knall(a, 0.05, 700, 2, 0.9); // Diele
+    if (hallEin && ctx) { const h = ctx.createGain(); h.gain.value = drin ? 0.5 : 0.25; a.connect(h).connect(hallEin); }
   },
   /** Kopftreffer: klares, helles „Ping“ mit hartem Klick vorne – eindeutig anders als ein Körpertreffer */
   kopf(pan: number) {
@@ -366,8 +483,7 @@ export const klang = {
   /** 20.12.: Raketenwerfer – dumpfer Abschuss, dann zischender Ausstoß. 23.12.: als Schuss-Rezept 'werfer' (Abschuss, Knall, Fauchen,
    *  Hall, fern dumpf und verzögert) */
   rakete(abstand = 0, pan = 0) {
-    if (!ctx || !werk) return;
-    schussBauen(werk, 'werfer', abstand, pan, ctx.currentTime);
+    schussSpielen('werfer', abstand, pan);
   },
   bumm(abstand = 0, pan = 0) {
     const a = ausgang(nachAbstand(abstand, 260) * 0.9, pan); if (!a) return;
@@ -494,5 +610,7 @@ export const klang = {
     if (!ctx || !hallEin || art === raumJetzt || !(art === 'strasse' || art === 'raum' || art === 'platz')) return;
     const neu = hallKnoten(art);
     hallEin.connect(neu); hallEin.disconnect(hallKnoten(raumJetzt)); raumJetzt = art;
+    // 23.12. abends: drinnen dröhnt der Schuss und verliert Höhen; der lange Nachhall über die Dächer bleibt fast ganz draußen
+    if (weg) { const drin = art === 'raum', t = ctx.currentTime; weg.droehn.gain.setTargetAtTime(drin ? RAUM_DROEHN : 0, t, 0.05); weg.hoehen.gain.setTargetAtTime(drin ? RAUM_HOEHEN : 0, t, 0.05); weg.weit.gain.setTargetAtTime(drin ? WEIT_IM_RAUM : 1, t, 0.05); }
   },
 };

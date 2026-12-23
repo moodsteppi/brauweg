@@ -1,8 +1,8 @@
-// Aufgewertete Häuser im Umkreis des Brauwegs 16: hält die Wände der geladenen Kacheln und verteilt sie an die Teile (Türen, Fenster,
+// Aufgewertete Häuser (Gebiete in gebiet.ts): hält die Wände der geladenen Kacheln und verteilt sie an die Teile (Türen, Fenster,
 // Anbauten). Der Shader-Teil hängt über shader.ts direkt im Fassaden-Material.
 import * as THREE from 'three';
 import type { Haeuser } from '../../../../raid-kern/src/haeuser.ts';
-import { DETAIL_AN, teilAn, imDetail } from './gebiet.ts';
+import { DETAIL_AN, teilAn, imDetail, nahRadius } from './gebiet.ts';
 import { waendeAus, oeffnungen, type Wand } from './raster.ts';
 import { TEIL_NACHT, type Bauer } from './bauer.ts';
 import { Nahfeld } from './nahfeld.ts';
@@ -48,7 +48,7 @@ export class Hausdetail {
     for (const t of [teilAn('tueren') && tuerenTeil(u), teilAn('fenster') && fensterTeil(u), teilAn('anbauten') && anbautenTeil(u)])
       if (t) { this.teile.push(t); if (t.gruppe) this.gruppe.add(t.gruppe); }
     const pruef = typeof location !== 'undefined' && new URLSearchParams(location.search).has('detailraster'); // Prüfbild: rote Rahmen um jede Öffnung
-    this.nahfeld = new Nahfeld(u.handy ? 45 : 95, (w, b) => {
+    this.nahfeld = new Nahfeld((x, y) => nahRadius(x, y, u.handy), (w, b) => {
       for (const t of this.teile) t.wand?.(w, b);
       if (pruef) for (const o of oeffnungen(w)) for (const [a, c, e, g] of [[-1, 1, 0, 0], [-1, 1, 1, 1], [-1, -1, 0, 1], [1, 1, 0, 1]]) b.quader(w, o.u + a * o.b / 2 - 0.02, o.u + c * o.b / 2 + 0.02, o.v + e * o.h - 0.02, o.v + g * o.h + 0.02, 0, 0.04, o.art === 'fenster' ? [1, 0, 0] : [0, 0, 1]);
     }, !u.handy);

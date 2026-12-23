@@ -1,7 +1,7 @@
 // Übernommen aus der Werkstatt (entwuerfe/pc-spiel/spiel/src/gemeinsam/raum.ts) per werkzeug/nach_broweg.py – dort ändern, nicht hier.
 // Eine Runde mit bis zu 24 Plätzen: Spieler, Bots, Teams. Läuft auf dem Server und offline im Client.
 import { luecken, wegDurchLuecken } from './innenweg.js';
-import { ABSPRUNG_HOEHE, DACH_LUFT, bewegen, neuerKoerper, type Absicht, type Koerper } from './bewegung.js';
+import { ABSPRUNG_HOEHE, BESCHL, DACH_LUFT, bewegen, neuerKoerper, type Absicht, type Koerper } from './bewegung.js';
 import type { Grundrisse } from './kollision.js';
 import { autosRollen, eindellen, GEGENSTAND, motorKraft, prallSchaden, zoneVon, type Aufprall } from './rammen.js';
 import { FORMEN, FZ, ausstiegsPunkt, fahren, fahrzeugZeile, fuhrparkAus, fuhrparkVerteilen, sitzPunkt, type Fahrzeug, type FahrzeugZeile } from './fahrzeuge.js';
@@ -64,8 +64,12 @@ export interface Teilnehmer extends Steckbrief {
   hupeAb?: number;
   /** 19.12.: Salve – Schüsse in Folge ohne Absetzen (Streuung wächst bei Dauerfeuer), letzter Schuss-Tick */
   salve?: number; salveTick?: number;
+  /** 23.12.: Bot hängt fest, ein Mensch sieht aber hin – seit welchem Takt, zuletzt versucht */
+  setzAb?: { seit: number; zuletzt: number };
   /** 19.12.: Bot wirft frühestens ab diesem Tick wieder */
   wurfAb?: number;
+  /** 23.12.: Bot beobachtet einen Gegner für den Wurf: wo er zu Beginn stand, zuletzt gesehen */
+  wurfZiel?: { id: number; x: number; y: number; ab: number; zuletzt: number };
   /** 20.12. abends (Robin: „Bots greifen nicht zurück an“): wer zuletzt getroffen hat und bis wann der Bot sich wehrt; gesehener Gegner seit Tick */
   angreifer?: number; angriffBis?: number; /** nächstes Flicken ohne Bretter frühestens */ flickAb?: number; /** Bot zielt auf Spieler id: seit wann, zuletzt */ zielt?: { id: number; seit: number; zuletzt: number }; /** Bot: Ort vor 5 s und wie oft er seitdem nicht wegkam */ anker?: { x: number; y: number; n: number }; /** Bot: Weg zum Ausgang war noch verseucht, frühestens dann neu prüfen */ ausgangAb?: number; /** Bot läuft in Deckung (bis Tick) */ deckung?: { x: number; y: number; bis: number }; gegnerSicht?: { id: number; seit: number };
   erledigt: number;
@@ -1046,14 +1050,14 @@ export class Raum {
       const zk = `${Math.round(zx)},${Math.round(zy)}`;
       if (m.zk !== zk) { m.zk = zk; m.budget = Math.hypot(zx - t.k.x, zy - t.k.y) / 3 + 4; }
       m.budget = (m.budget ?? 10) - 1;
-      if (m.budget < 0 && Math.hypot(zx - t.k.x, zy - t.k.y) > 2) { t.k.x = zx; t.k.y = zy; t.k.z = this.hoehe(zx, zy); m.zk = undefined; Raum.zaehler.routeGesetzt++; }
+      if (m.budget < 0 && Math.hypot(zx - t.k.x, zy - t.k.y) > 2) { if (this.botSetzen(t, zx, zy)) { m.zk = undefined; Raum.zaehler.routeGesetzt++; } }
       if (Math.hypot(t.k.x - m.x, t.k.y - m.y) < 1) {
         m.haenger++;
         // nach 3 s neu planen, nach 6 s auf den nächsten Routenknoten setzen; 20.12.: hängt er nach dem Neuplanen wieder am selben
         // Ziel (neue Route beginnt mit dem Knoten hinter ihm, er läuft zurück und wieder vor – Kreislauf), gleich aufs Ziel setzen
-        if (m.haenger === 3 && m.neuFuer === zk) { t.k.x = zx; t.k.y = zy; t.k.z = this.hoehe(zx, zy); m.haenger = 0; m.neuFuer = undefined; Raum.zaehler.routeGesetzt++; }
+        if (m.haenger === 3 && m.neuFuer === zk) { if (this.botSetzen(t, zx, zy)) { m.haenger = 0; m.neuFuer = undefined; Raum.zaehler.routeGesetzt++; } else m.haenger = 2; }
         else if (m.haenger === 3) { t.route = undefined; m.neuFuer = zk; }
-        if (m.haenger >= 6 && ro.i < ro.knoten.length) { const k = ro.knoten[ro.i]; t.k.x = this.wege.x[k]; t.k.y = this.wege.y[k]; t.k.z = this.hoehe(t.k.x, t.k.y); m.haenger = 0; }
+        if (m.haenger >= 6 && ro.i < ro.knoten.length) { const k = ro.knoten[ro.i]; if (this.botSetzen(t, this.wege.x[k], this.wege.y[k])) m.haenger = 0; }
       } else m.haenger = 0;
       m.x = t.k.x; m.y = t.k.y; t.merk = m;
     }
@@ -1250,7 +1254,7 @@ export class Raum {
     return t;
   }
 
-  /** 21.12.: Verbindung weg, aber nicht verabschiedet: Figur bleibt WEG_SEKUNDEN stehen (Zombies und Bots lassen sie in Ruhe, Menschen nicht),
+  /** 21.12.: Verbindung weg, aber nicht verabschiedet: Figur bleibt WEG_SEKUNDEN stehen (Zombies und Bots lassen sie in Ruhe, gegen Menschen wehrt sie sich, abwesendWehren),
    *  damit man nach dem Neuladen mit Beute, Team und Leben weiterspielt. false = nichts aufzuheben, ganz gegangen. */
   static WEG_SEKUNDEN = 90;
   /** Ids, deren Frist abgelaufen ist – der Server meldet sie ab und füllt auf */
@@ -1264,10 +1268,17 @@ export class Raum {
     t.weg = this.tick; t.warteschlange.length = 0; t.absicht = { ...RUHE, blick: t.k.blick };
     return true;
   }
+  /** 23.12. (ABHAKLISTE: „Figur steht solange schutzlos gegen Menschen“): greift ein Mensch die verlassene Figur an, wehrt sie sich wie ein Bot – Deckung,
+   *  Verbinden, Zurückschießen, solange der Angriff läuft (10 s nach dem letzten Treffer). Nicht unverwundbar, sonst zöge man im Gefecht den Stecker.
+   *  Wirft nichts, sammelt nichts ein, lässt Zombies in Ruhe. false = steht still */
+  private abwesendWehren(t: Teilnehmer): boolean {
+    const a = t.angreifer !== undefined && (t.angriffBis ?? 0) > this.tick ? this.teilnehmer.get(t.angreifer) : undefined;
+    return !!a && !a.bot && !t.unten && !t.k.luft && this.botKaempfen(t);
+  }
   /** Mit der Kennung zurück: dieselbe Figur (auch wenn die alte Verbindung noch als offen gilt), sonst null */
   wiederkommen(platz: string): Teilnehmer | null {
     for (const t of this.teilnehmer.values()) if (t.platz === platz && !t.bot) {
-      t.weg = undefined; t.ack = 0; t.warteschlange.length = 0; t.guthaben = 0;
+      t.weg = undefined; t.absicht = { ...RUHE, blick: t.k.blick }; t.ack = 0; t.warteschlange.length = 0; t.guthaben = 0;
       return t;
     }
     return null;
@@ -1555,7 +1566,7 @@ export class Raum {
       if (this.lenken(t, this.wege.x[k], this.wege.y[k], 1, 2)) h.i++;
       if (this.tick % 30 === t.id % 30) {
         const m = t.merk ?? { x: t.k.x, y: t.k.y, haenger: 0 };
-        if (Math.hypot(t.k.x - m.x, t.k.y - m.y) < 1) { if (++m.haenger >= 6) { t.k.x = this.wege.x[k]; t.k.y = this.wege.y[k]; t.k.z = this.hoehe(t.k.x, t.k.y); m.haenger = 0; } } else m.haenger = 0;
+        if (Math.hypot(t.k.x - m.x, t.k.y - m.y) < 1) { if (++m.haenger >= 6 && this.botSetzen(t, this.wege.x[k], this.wege.y[k])) m.haenger = 0; } else m.haenger = 0;
         m.x = t.k.x; m.y = t.k.y; t.merk = m;
       }
       return true;
@@ -1566,7 +1577,7 @@ export class Raum {
       // hängt an der Tür: hineinsetzen
       if (this.tick % 30 === t.id % 30) {
         const m = t.merk ?? { x: t.k.x, y: t.k.y, haenger: 0 };
-        if (Math.hypot(t.k.x - m.x, t.k.y - m.y) < 0.3) { if (++m.haenger >= 4) { const p = pfad[Math.min(2, h.innen)]; t.k.x = p.x; t.k.y = p.y; t.k.z = this.hoehe(p.x, p.y); m.haenger = 0; } } else m.haenger = 0;
+        if (Math.hypot(t.k.x - m.x, t.k.y - m.y) < 0.3) { if (++m.haenger >= 4) { const p = pfad[Math.min(2, h.innen)]; if (this.botSetzen(t, p.x, p.y)) m.haenger = 0; } } else m.haenger = 0;
         m.x = t.k.x; m.y = t.k.y; t.merk = m;
       }
       return true;
@@ -1615,12 +1626,27 @@ export class Raum {
     }
     return best;
   }
+  /** 23.12.: Granaten und Molotows, die ein Bot ohne Wurfware offen liegen sieht (≤ 16 m, gleiche Höhe), merkt er sich als Fundstelle wie einen
+   *  Gefallenen und holt sie. Vorher nur, was er auf 1,8 m streifte: in 9 von 10 Kampf-Takten hatte ein Bot nichts zu werfen */
+  static wurfwareWeite = 16;
+  private wurfwareMerken(t: Teilnehmer) {
+    if (Raum.wurfwareWeite <= 0 || zahlVon(t.inv, 'granate') || zahlVon(t.inv, 'molotow')) return;
+    const cx = Math.floor(t.k.x / 8), cy = Math.floor(t.k.y / 8); let best: Ding | null = null, bd = Raum.wurfwareWeite;
+    for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) for (const id of this.dingRaster.get((cx + i + 4096) * 8192 + cy + j + 4096) ?? []) {
+      const d = this.dinge.get(id); if (!d || (d.art !== 'granate' && d.art !== 'molotow') || Math.abs(d.z - t.k.z) > 1.2 || !this.botWill(t, d)) continue;
+      const dd = Math.hypot(d.x - t.k.x, d.y - t.k.y);
+      if (dd < bd && !this.leichen.some((l) => Math.hypot(l.x - d.x, l.y - d.y) < 1 && this.tick - l.tick <= 120 * TAKT) && this.welt.strahl(t.k.x, t.k.y, d.x, d.y, t.k.z + 1.3) >= 1) { best = d; bd = dd; }
+    }
+    if (best) { this.leichen.push({ nr: ++this.leichenNr, x: best.x, y: best.y, z: best.z, tick: this.tick }); if (this.leichen.length > 40) this.leichen.shift(); }
+  }
   private botPluendern(t: Teilnehmer): boolean {
     const r = this.runde;
     if (!r || Raum.pluenderWeite <= 0 || t.besuch || t.heim || (t.k.fz !== undefined && t.k.fz >= 0) || t.leben < 50 || (r.bekannt >= 0 && r.zeit > r.ausgangZeit - 100 * r.tempo)) { t.pluendern = undefined; return false; }
     const sicher = (x: number, y: number) => !r.verseucht(x, y) && imKreis(r.kreis(), x, y, 15);
     if (!t.pluendern) {
-      if (!this.leichen.length || this.tick % 15 !== t.id % 15) return false;
+      if (this.tick % 15 !== t.id % 15) return false;
+      this.wurfwareMerken(t);
+      if (!this.leichen.length) return false;
       let best: (typeof this.leichen)[number] | null = null, bd = Raum.pluenderWeite;
       for (const l of this.leichen) {
         if (this.tick - l.tick > 120 * TAKT || t.gepluendert?.has(l.nr)) continue;
@@ -1714,13 +1740,35 @@ export class Raum {
         // 22.12.: das Ziel stammt manchmal von vor einer langen Route – Bots sprangen bis zu 1 km weit zurück
         if (m.haenger >= 3 && Math.hypot(this.wege.x[t.ziel] - t.k.x, this.wege.y[t.ziel] - t.k.y) > 40) {
           // 22.12. Nacht: nur neu wählen ergab an der Ecke -96,473 wieder dasselbe Ziel (Bots standen dort 200 s) – auf den nächsten Wegpunkt setzen
-          const n = this.wege.naechster(t.k.x, t.k.y); if (n >= 0 && Math.hypot(this.wege.x[n] - t.k.x, this.wege.y[n] - t.k.y) < 40) { t.k.x = this.wege.x[n]; t.k.y = this.wege.y[n]; t.k.z = this.hoehe(t.k.x, t.k.y); }
-          t.ziel = undefined; t.vorher = -1; m.haenger = 0;
+          const n = this.wege.naechster(t.k.x, t.k.y); if (n >= 0 && Math.hypot(this.wege.x[n] - t.k.x, this.wege.y[n] - t.k.y) < 40 && !this.botSetzen(t, this.wege.x[n], this.wege.y[n])) m.haenger = 2; else m.haenger = 0;
+          t.ziel = undefined; t.vorher = -1;
         }
-        else if (m.haenger >= 3) { t.k.x = this.wege.x[t.ziel]; t.k.y = this.wege.y[t.ziel]; t.k.z = this.hoehe(t.k.x, t.k.y); m.haenger = 0; }
+        else if (m.haenger >= 3 && this.botSetzen(t, this.wege.x[t.ziel], this.wege.y[t.ziel])) m.haenger = 0;
       } else m.haenger = 0;
       m.x = t.k.x; m.y = t.k.y; t.merk = m;
     }
+  }
+
+  /** 23.12. (ABHAKLISTE: „Bot hängt setzt sie sichtbar um“): einen festhängenden Bot versetzen – nicht, solange ein Mensch ihn oder den neuen Platz sieht
+   *  (bis 60 m, vor ihm, freie Sicht). Der Aufrufer versucht es dann jede Sekunde wieder; nach
+   *  `warten` Sekunden unter Beobachtung geht es trotzdem (beim Retten nach 3 s: der Umgehauene sieht selbst zu und verblutet sonst). true = versetzt */
+  private botSetzen(t: Teilnehmer, x: number, y: number, z = this.hoehe(x, y), warten = 20): boolean {
+    if (this.menschSieht(t.k.x, t.k.y, t.k.z) || this.menschSieht(x, y, z)) {
+      if (!t.setzAb || this.tick - t.setzAb.zuletzt > 8 * TAKT) t.setzAb = { seit: this.tick, zuletzt: this.tick };
+      t.setzAb.zuletzt = this.tick;
+      if (this.tick < t.setzAb.seit + warten * TAKT) return false;
+    }
+    t.setzAb = undefined; t.k.x = x; t.k.y = y; t.k.z = z;
+    return true;
+  }
+  private menschSieht(x: number, y: number, z: number): boolean {
+    for (const o of this.teilnehmer.values()) {
+      if (o.bot || o.leben <= 0 || o.draussen || o.weg !== undefined) continue;
+      const dx = x - o.k.x, dy = y - o.k.y, d = Math.hypot(dx, dy);
+      if (d > 60 || (d > 6 && dx * Math.sin(o.k.blick) + dy * Math.cos(o.k.blick) < 0)) continue; // im Rücken
+      if (this.welt.strahl(o.k.x, o.k.y, x, y, Math.max(o.k.z, z) + 1.6) >= 1) return true;
+    }
+    return false;
   }
 
   /** 22.12. Nacht: will laufen, bleibt aber 15 s im Umkreis von 3 m (Hausecke schiebt ihn hin und her, Kübel vor beiden Wegen) – auf den nächsten
@@ -1732,7 +1780,7 @@ export class Raum {
     if (++a.n < 3) return;
     let n = this.wege.naechster(t.k.x, t.k.y); if (n < 0) return;
     if (a.n > 3 || Math.hypot(this.wege.x[n] - t.k.x, this.wege.y[n] - t.k.y) < 2) { const nb = this.wege.nachbarn[n]; if (nb.length) n = nb[Math.floor(this.zufall() * nb.length)]; }
-    t.k.x = this.wege.x[n]; t.k.y = this.wege.y[n]; t.k.z = this.hoehe(t.k.x, t.k.y);
+    if (!this.botSetzen(t, this.wege.x[n], this.wege.y[n])) return;
     t.route = t.besuch = t.heim = t.helfen = t.umweg = t.pluendern = undefined; t.ziel = undefined; t.vorher = -1;
   }
   /** Bot nimmt keine schlechtere Waffe als die eigene (19.12.) und keinen Raketenwerfer (sprengt sich und das Team, 21.12. auch aus Kisten nicht) */
@@ -1748,7 +1796,7 @@ export class Raum {
   /** Bot sieht sich nach Zombies um: schießen, wenn er kann, sonst zuschlagen. true = Bot ist beschäftigt */
   private botKaempfen(t: Teilnehmer): boolean {
     // Beute im Vorbeigehen mitnehmen
-    if (this.tick % 10 === t.id % 10) {
+    if (t.bot && this.tick % 10 === t.id % 10) {
       // Kisten öffnen sie auch etwas weiter weg (sonst sammeln Bots seit den Kisten kaum noch: weniger, gebündelte Fundstellen)
       const d = this.naechstesDingBei(t.k.x, t.k.y, t.k.z, 2.6);
       if (d && this.botWill(t, d) && (d.art === 'kiste' || Math.hypot(d.x - t.k.x, d.y - t.k.y) < 1.8)) this.nehmen(t, d);
@@ -1761,7 +1809,7 @@ export class Raum {
     const flucht = this.botAusweichen(t);
     if (flucht) { t.absicht = flucht; return true; }
     let ziel: { x: number; y: number; z: number; d: number; blaeher: boolean; weste?: boolean; gross?: boolean; spieler?: boolean; bot?: boolean; id?: number } | null = null;
-    for (const z of this.horde.zombies) {
+    if (t.bot) for (const z of this.horde.zombies) {
       if (z.zustand === Z.TOT || Math.abs(z.x - t.k.x) > 16 || Math.abs(z.y - t.k.y) > 16) continue;
       const d = Math.hypot(z.x - t.k.x, z.y - t.k.y);
       // Riese: gut ausgerüstete Bots schießen weiter, auch wenn er zu seinem Platz zurückgeht (sonst erholt er sich dort)
@@ -1790,20 +1838,20 @@ export class Raum {
     }
     // 19.12.: Wurf auf einen Pulk – mindestens 3 lebende Zombies im Granatenkreis um das Ziel, Ziel 8–16 m weit, keiner näher als 6 m;
     // Steigung so, dass die Granate (flach ≈ 11 m, je +0,1 Steigung ≈ +1,6 m) am Ziel liegt; höchstens alle 4 s
-    if (!ziel.spieler && (zahlVon(t.inv, 'granate') || zahlVon(t.inv, 'molotow')) && ziel.d > 8 && ziel.d < 16 && this.tick >= (t.wurfAb ?? 0)) {
+    const wurf = ziel.spieler || this.tick < (t.wurfAb ?? 0) ? null : this.wurfArt(t);
+    if (wurf && ziel.d > 8 && ziel.d < 16) {
       let pulk = 0, nah = false;
       for (const z of this.horde.zombies) {
         if (z.zustand === Z.TOT) continue;
         if (Math.hypot(z.x - t.k.x, z.y - t.k.y) < 6) { nah = true; break; }
-        if (Math.hypot(z.x - ziel.x, z.y - ziel.y) < (zahlVon(t.inv, 'granate') ? GRANATE_R * 0.7 : MOLOTOW_R)) pulk++;
+        if (Math.hypot(z.x - ziel.x, z.y - ziel.y) < (wurf === 'granate' ? GRANATE_R * 0.7 : MOLOTOW_R)) pulk++;
       }
       // nie, wenn ein anderer Spieler im Kreis (+2 m) steht – die Granate trifft auch Mitspieler
       const freund = [...this.teilnehmer.values()].some((o) => o !== t && o.leben > 0 && !o.draussen && Math.hypot(o.k.x - ziel!.x, o.k.y - ziel!.y) < GRANATE_R + 2);
       if (!nah && !freund && pulk >= 3) {
-        t.wurfAb = this.tick + 4 * TAKT;
-        const gw = Math.atan2(ziel.x - t.k.x, ziel.y - t.k.y);
-        t.absicht = { seq: 0, vor: 0, seit: 0, rennen: false, springen: false, blick: gw, zielen: false, schuss: false, werfen: !t.alt.werfen, zielS: Math.max(-0.4, Math.min(0.8, (ziel.d - (zahlVon(t.inv, 'granate') ? 11 : 7)) / 16)) } as Eingabe;
-        return true;
+        const e = this.botWurf(t, wurf, ziel.x, ziel.y, ziel.z);
+        t.wurfAb = this.tick + (e ? 4 : 1) * TAKT;
+        if (e) { t.absicht = e; return true; }
       }
     }
     const w = Math.atan2(ziel.x - t.k.x, ziel.y - t.k.y) + (this.zufall() - 0.5) * (ziel.spieler ? this.botZielen(t, ziel.id!, ziel.d, !!ziel.bot) : 0.08);
@@ -1837,29 +1885,73 @@ export class Raum {
     return true;
   }
 
-  /** 23.12. (ABHAKLISTE: „Bots nutzen Granaten nicht gegen Spieler“): Granate (8–18 m) oder Molotow (5–14 m) auf einen Gegner – sichtbar und
-   *  fast stehend oder mit einem zweiten Gegner im Kreis, oder verdeckt hinter niedriger Deckung (Auto, Mauer: in 3,2 m Höhe frei). Nie, wenn
-   *  ein Kollege im Kreis (+2 m) steht, nicht verschanzt im Versteck, höchstens alle 6 s und nur in 60 % der Gelegenheiten. false = aus (A/B) */
-  static botGranateSpieler = true;
-  static botWurfChance = 0.6;
-  private botWurfSpieler(t: Teilnehmer, g: Teilnehmer, sicht: boolean): Eingabe | null {
-    if (!Raum.botGranateSpieler || this.tick < (t.wurfAb ?? 0) || (t.heim?.zweck === 'nacht' && t.heim.innen >= 3)) return null;
-    const gr = zahlVon(t.inv, 'granate') > 0; if (!gr && !zahlVon(t.inv, 'molotow')) return null;
-    const d = Math.hypot(g.k.x - t.k.x, g.k.y - t.k.y), R = gr ? GRANATE_R : MOLOTOW_R;
-    if (d < R + 2 || d > (gr ? 18 : 14) || Math.abs(g.k.z - t.k.z) > 2) return null;
-    let feinde = 0;
-    for (const o of this.teilnehmer.values()) {
-      if (o.leben <= 0 || o.draussen || o === t) continue;
-      const od = Math.hypot(o.k.x - g.k.x, o.k.y - g.k.y);
-      if (o.team === t.team && this.modus !== 'solo' && od < R + 2) return null;
-      if (o !== g && o.team === g.team && od < R) feinde++;
+  /** Was beim Werfen wirklich fliegt: der Wurf in der Hand, sonst Granate vor Molotow (molotow = lieber den Molotow). Server und Bots fragen
+   *  dieselbe Stelle – vorher zielte ein Bot mit Molotow in der Hand mit Granatenwerten, sobald er auch Granaten hatte */
+  private wurfArt(t: Teilnehmer, molotow = false): 'granate' | 'molotow' | null {
+    const h = inHand(t.inv), gr = zahlVon(t.inv, 'granate') > 0, mo = zahlVon(t.inv, 'molotow') > 0;
+    if (h && DINGE[h.art].typ === 'wurf') return h.art === 'molotow' ? 'molotow' : 'granate';
+    return mo && (molotow || !gr) ? 'molotow' : gr ? 'granate' : null;
+  }
+  /** Flugbahn wie in wuerfeBewegen vorausrechnen: wo zündet die Granate (nach ZUENDUNG s), wo zerspringt der Molotow? wand = false: ohne Wände (billig); quer = Start so weit rechts */
+  private wurfBahn(t: Teilnehmer, art: 'granate' | 'molotow', blick: number, s: number, wand: boolean, quer = 0) {
+    // er bleibt zum Werfen stehen: in diesem Takt bremst er noch um BESCHL / TAKT ab, der Rest geht in den Wurf ein
+    const v = Math.hypot(t.k.vx, t.k.vy), br = v > 0 ? Math.max(0, v - BESCHL / TAKT) / v : 0, vx = t.k.vx * br, vy = t.k.vy * br;
+    const g = wurfStart(t.k.x + vx / TAKT + Math.cos(blick) * quer, t.k.y + vy / TAKT - Math.sin(blick) * quer, t.k.z, blick, s, vx, vy), fuss = t.k.z - this.hoehe(t.k.x, t.k.y) > 1 ? t.k.z : -1e9;
+    let prall = false;
+    const boden = (x: number, y: number) => Math.max(this.hoehe(x, y), fuss);
+    const zu = wand ? (x0: number, y0: number, x1: number, y1: number, z: number) => { const w = this.welt.strahl(x0, y0, x1, y1, z) < 1; if (w) prall = true; return w; } : undefined;
+    let zeit = 0;
+    for (; zeit < ZUENDUNG - 1e-6; zeit += 1 / TAKT) {
+      let auf = false;
+      for (let k = 0; k < 2 && !(art === 'molotow' && (auf || prall)); k++) if (wurfSchritt(g, 0.5 / TAKT, boden, zu)) auf = true;
+      if (art === 'molotow' && (auf || prall)) break;
     }
-    const still = Math.hypot(g.k.vx, g.k.vy) < 1.5;
-    if (!(sicht ? still || feinde > 0 : this.welt.strahl(t.k.x, t.k.y, g.k.x, g.k.y, t.k.z + 3.2) >= 1)) return null;
-    t.wurfAb = this.tick + 6 * TAKT;
-    if (this.zufall() >= Raum.botWurfChance) return null;
-    return { seq: 0, vor: 0, seit: 0, rennen: false, springen: false, blick: Math.atan2(g.k.x - t.k.x, g.k.y - t.k.y), zielen: false, schuss: false, werfen: !t.alt.werfen,
-      zielS: Math.max(-0.4, Math.min(0.8, (d - (gr ? 11 : 7)) / 16)) } as Eingabe;
+    return { x: g.x, y: g.y, z: g.z, zeit, prall };
+  }
+  /** 23.12.: Wurf eines Bots auf (x, y, z) – Steigung und Richtung so, dass er dort landet (auch aus dem Lauf). null, wenn keine Bahn frei ist, die Landestelle
+   *  das Ziel nicht sieht (Wand dazwischen) oder er selbst oder ein Kollege im Kreis (+2 m) stünde */
+  private botWurf(t: Teilnehmer, art: 'granate' | 'molotow', x: number, y: number, z: number): Eingabe | null {
+    const R = art === 'granate' ? GRANATE_R : MOLOTOW_R, dx = x - t.k.x, dy = y - t.k.y, d = Math.hypot(dx, dy);
+    if (d < R + 2 || Math.abs(z - t.k.z) > 2) return null;
+    let blick = Math.atan2(dx, dy), s = 0, weit = Infinity;
+    for (let q = -0.4; q <= 1.01; q += 0.1) { const l = this.wurfBahn(t, art, blick, q, false), f = Math.abs(Math.hypot(l.x - t.k.x, l.y - t.k.y) - d); if (f < weit) { weit = f; s = q; } }
+    { const l = this.wurfBahn(t, art, blick, s, false); let ab = blick - Math.atan2(l.x - t.k.x, l.y - t.k.y); ab = Math.atan2(Math.sin(ab), Math.cos(ab)); blick += ab; } // Eigenbewegung ausgleichen
+    const l = this.wurfBahn(t, art, blick, s, true);
+    // streift die Bahn eine Wand, entscheidet ein Zentimeter, wohin es zurückprallt (gemessen: bis 17 m daneben) – dann nicht werfen; 30 cm links und rechts mitprüfen
+    if (l.prall || this.wurfBahn(t, art, blick, s, true, -0.3).prall || this.wurfBahn(t, art, blick, s, true, 0.3).prall) return null;
+    if (Math.hypot(l.x - x, l.y - y) > R * 0.5 || Math.hypot(l.x - t.k.x, l.y - t.k.y) < R + 2 || this.welt.strahl(l.x, l.y, x, y, Math.max(l.z, z) + 0.8) < 1) return null;
+    if (this.modus !== 'solo') for (const o of this.teilnehmer.values()) {
+      if (o === t || o.team !== t.team || o.leben <= 0 || o.draussen) continue;
+      // auch dort, wo er beim Zünden ist, wenn er so weiterläuft
+      if (Math.hypot(o.k.x - l.x, o.k.y - l.y) < R + 2 || Math.hypot(o.k.x + o.k.vx * l.zeit - l.x, o.k.y + o.k.vy * l.zeit - l.y) < R + 2) return null;
+    }
+    return { seq: 0, vor: 0, seit: 0, rennen: false, springen: false, blick, zielen: false, schuss: false, werfen: !t.alt.werfen, zielS: s, wurfArt: art === 'molotow' ? 1 : undefined } as Eingabe;
+  }
+
+  /** 23.12. (ABHAKLISTE: „Bots nutzen Granaten nicht gegen Spieler“): Granate (8–22 m) oder Molotow (5–14 m) auf einen Gegner, sichtbar oder hinter
+   *  niedriger Deckung (Auto, Mauer: in 3,2 m Höhe frei). Vorher nur auf fast Stehende bis 18 m: im Gefecht pendeln aber alle seitlich (0,8 s je Richtung),
+   *  so kam es zu 1 bis 2 Würfen je Runde. Der Bot schaut dem Gegner 0,3 s zu und schätzt den Vorhalt, erst vorsichtig, nach 1,6 s ganz (dann hebt sich
+   *  das Pendeln genau auf). Nicht verschanzt im Versteck, höchstens alle 8 s, je Versuch 70 %. botGranateSpieler = false: aus (A/B) */
+  static botGranateSpieler = true;
+  static botWurfChance = 0.7;
+  private botWurfSpieler(t: Teilnehmer, g: Teilnehmer, sicht: boolean): Eingabe | null {
+    if (!Raum.botGranateSpieler || !t.bot || this.tick < (t.wurfAb ?? 0) || (t.heim?.zweck === 'nacht' && t.heim.innen >= 3)) return null;
+    const d = Math.hypot(g.k.x - t.k.x, g.k.y - t.k.y), art = this.wurfArt(t, d < GRANATE_R + 2);
+    if (!art) return null;
+    const m = t.wurfZiel, neu = { id: g.id, x: g.k.x, y: g.k.y, ab: this.tick, zuletzt: this.tick };
+    if (!m || m.id !== g.id || this.tick - m.zuletzt > TAKT) { t.wurfZiel = neu; return null; }
+    m.zuletzt = this.tick;
+    const alter = this.tick - m.ab, voll = Math.round(1.6 * TAKT);
+    if (alter >= voll) t.wurfZiel = neu; else if (alter !== 0.3 * TAKT && alter !== 0.7 * TAKT && alter !== 1.1 * TAKT) return null;
+    const vx = ((g.k.x - m.x) / alter) * TAKT, vy = ((g.k.y - m.y) / alter) * TAKT, sicher = Math.min(1, alter / voll);
+    if (d > (art === 'granate' ? 22 : 14) || Math.hypot(vx, vy) > 6) return null;
+    if (!sicht && this.welt.strahl(t.k.x, t.k.y, g.k.x, g.k.y, t.k.z + 3.2) < 1) return null;
+    if (this.zufall() >= Raum.botWurfChance) { t.wurfAb = this.tick + TAKT; return null; }
+    // Vorhalt bis zum Zünden bzw. Aufprall, nicht durch eine Wand hindurch
+    const v = (art === 'granate' ? ZUENDUNG : d / 11) * sicher, zx = g.k.x + vx * v, zy = g.k.y + vy * v, frei = this.welt.strahl(g.k.x, g.k.y, zx, zy, g.k.z + 1) >= 1;
+    const e = this.botWurf(t, art, frei ? zx : g.k.x, frei ? zy : g.k.y, g.k.z);
+    if (e) t.wurfAb = this.tick + 8 * TAKT;
+    return e;
   }
 
   /** Messung (A/B): ohne die Truhen-Waffen vom 19.12. Nacht */
@@ -2224,9 +2316,9 @@ export class Raum {
     }
     const w = t.helfen!;
     // hängt seit 8 s an einer Ecke oder Tür: neben den Kollegen setzen (wie an der Versteck-Tür)
-    if (w.haenger >= 2 && od < 25) { Object.assign(t.k, { x: o.k.x + 0.6, y: o.k.y, z: o.k.z }); this.welt.schieben(t.k, 0, 0, 0.38, t.k.z, t.team); w.haenger = 0; }
+    if (w.haenger >= 2 && od < 25) { if (this.botSetzen(t, o.k.x + 0.6, o.k.y, o.k.z, 3)) { this.welt.schieben(t.k, 0, 0, 0.38, t.k.z, t.team); w.haenger = 0; } }
     // weiter weg (Weg beginnt hinter einer Hauswand): auf den nächsten Knoten seines Weges
-    else if (w.haenger >= 2 && w.i < w.knoten.length) { const n = w.knoten[w.i]; if (Math.hypot(this.wege.x[n] - t.k.x, this.wege.y[n] - t.k.y) < 45) { t.k.x = this.wege.x[n]; t.k.y = this.wege.y[n]; t.k.z = this.hoehe(t.k.x, t.k.y); } w.haenger = 0; }
+    else if (w.haenger >= 2 && w.i < w.knoten.length) { const n = w.knoten[w.i]; if (Math.hypot(this.wege.x[n] - t.k.x, this.wege.y[n] - t.k.y) >= 45 || this.botSetzen(t, this.wege.x[n], this.wege.y[n], undefined, 3)) w.haenger = 0; }
     if (w.i < w.knoten.length && od > 6) { const n = w.knoten[w.i]; if (this.lenken(t, this.wege.x[n], this.wege.y[n], 1, 1.8)) w.i++; }
     else this.lenken(t, o.k.x, o.k.y, 1, HILFE_WEIT - 0.5);
     return true;
@@ -2243,7 +2335,7 @@ export class Raum {
     // 20.12.: Waffe des Schützen fürs Abschuss-Feld (4. Feld, alte Clients lesen es nicht)
     const mit = u && u.von >= 0 ? u.mit : von ? artNr(kampfArt(von.inv)) : -1;
     for (const d of fallenLassen(t.inv, t.k.x, t.k.y, t.k.z, t.name, this.zufall)) this.dingDazu(d);
-    if (this.runde) { this.leichen.push({ nr: ++this.leichenNr, x: t.k.x, y: t.k.y, z: t.k.z, tick: this.tick }); if (this.leichen.length > 24) this.leichen.shift(); }
+    if (this.runde) { this.leichen.push({ nr: ++this.leichenNr, x: t.k.x, y: t.k.y, z: t.k.z, tick: this.tick }); if (this.leichen.length > 40) this.leichen.shift(); }
     t.inv = neuesInventar(); t.pluendern = undefined;
     if (von && von.team !== t.team) von.kills = (von.kills ?? 0) + 1;
     this.ereignisse.push(['tot', t.id, von ? von.id : -1, mit, von?.kills ?? 0]); // 5. Feld: Kills des Schützen in dieser Runde
@@ -2433,6 +2525,7 @@ export class Raum {
         t.guthaben = Math.min(10, (t.guthaben ?? 0) + 1);
         // (nutzen bleibt gehalten: loslassen und wieder drücken wegen eines verspäteten Pakets stieg ein und gleich wieder aus)
         if (e) { t.absicht = e; t.ack = e.seq; t.guthaben--; }
+        else if (t.weg !== undefined) { if (!this.abwesendWehren(t)) t.absicht = { ...RUHE, blick: t.k.blick }; }
         else t.absicht = { ...t.absicht, springen: false, schuss: false } as Eingabe;
         bewegen(t.k, t.absicht, dt, this.welt, this.hoehe, t.team);
         if (!t.k.luft) this.handeln(t, t.absicht as Eingabe);
@@ -2512,7 +2605,7 @@ export class Raum {
   private werfen(t: Teilnehmer, e: Eingabe) {
     const i = t.inv;
     // was in der Hand liegt; sonst Granate zuerst, dann Molotow (19.12., Taste F)
-    const h = inHand(i), molotow = h && DINGE[h.art].typ === 'wurf' ? h.art === 'molotow' : !zahlVon(i, 'granate') || (e.wurfArt === 1 && zahlVon(i, 'molotow') > 0);
+    const molotow = this.wurfArt(t, e.wurfArt === 1) === 'molotow';
     if (i.heilen > 0 || t.k.fz !== undefined && t.k.fz >= 0 || !verbrauchen(i, molotow ? 'molotow' : 'granate')) return;
     const w = e.blick ?? t.k.blick, boden = t.k.z - this.hoehe(t.k.x, t.k.y) > 1 ? t.k.z : -1e9; // Obergeschoss: Fußboden = eigene Höhe
     const g = { id: ++this.wurfNr, ...wurfStart(t.k.x, t.k.y, t.k.z, w, e.zielS, t.k.vx, t.k.vy), t: ZUENDUNG, von: t.id, boden, molotow };

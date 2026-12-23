@@ -3,6 +3,7 @@
 // Heizkörper, Wandschmuck je Hausart. Nur Bild – keine Kollision, keine Beute; Zufall aus dem Standort, damit er überall gleich ist.
 import { KAT, type Haeuser, type Kasten } from '../../../raid-kern/src/haeuser.ts';
 import type { Bauer } from './moebelbild.ts';
+import { Stift, istStube, pixelschrift, wandstueck, WANDSTUECK, type Ladenart } from './moebelformen.ts';
 
 type Farbe = [number, number, number];
 /** wie in moebelbild.ts: Farbwerte unverändert, das Möbel-Material dämpft sie */
@@ -14,7 +15,7 @@ const TEPPICH: [Farbe, Farbe, Farbe][] = [[F(0x7a2e2a), F(0xc9a765), F(0x4a1f22)
 const VORHANG = [0x9c4f4f, 0x5e7f95, 0xb9a77e, 0x6f7d5a, 0xd0c8b8, 0x7a5f86].map(F);
 const RAHMEN = [0x2a2220, 0x8a6a44, 0xd8d2c4, 0xb8963c].map(F), MOTIV = [0x5a7a8a, 0x8a6a4a, 0x6a8a5a, 0xb0a080, 0x7a5a6a, 0x3a4a5a, 0xb5643c].map(F);
 
-export function ausstattung(b: Bauer, hs: Haeuser, h: number, kaesten: Kasten[], kat: number) {
+export function ausstattung(b: Bauer, hs: Haeuser, h: number, kaesten: Kasten[], kat: number, laden?: Ladenart) {
   const ring = hs.ringVon(h), n = ring.length / 2, z = hs.boden[h], hoch = hs.hoehe[h], stil = hs.stil ? hs.stil[h] / 255 : 0.5, tuer = hs.tuerVon(h);
   let saat = (Math.abs(Math.round(ring[0] * 13 + ring[1] * 31)) % 100000) + 7;
   const zf = () => ((saat = (saat * 48271) % 2147483647) / 2147483647), aus = <T,>(l: T[]) => l[Math.floor(zf() * l.length)];
@@ -107,7 +108,10 @@ export function ausstattung(b: Bauer, hs: Haeuser, h: number, kaesten: Kasten[],
     for (let i = 0; i < 9; i++) tafel(w, a + (zf() - 0.5) * 0.95, 0.15 + zf() * 0.3, 1.25 + zf() * 0.35, 1.65 + zf() * 0.3, 0.003, aus([F(0xa9b878), F(0xc7b47a), F(0x7d9a62)]), 1, 0.018 + i * 0.0004);
   };
   const spiegel = (w: Wand, a: number) => { tafel(w, a, 0.7, 0.3, 2.0, 0.03, F(0x8a6a44)); tafel(w, a, 0.62, 0.34, 1.96, 0.004, F(0xc2d0d6), 1.1, 0.03); };
+  /** Stellen mit Pflanze, Lampe oder Wandschmuck: dort kommt kein Ladenstück mehr hin */
+  const belegt: [number, number][] = [];
   const schmuck = (w: Wand, a: number, platz: number) => {
+    belegt.push([w.x + w.ux * a, w.y + w.uy * a]);
     const q = zf();
     if (wohnt) { if (q < 0.2) garderobe(w, a); else if (q < 0.3) uhr(w, a); else if (q < 0.55 && platz > 1.5) { for (let i = -1; i <= 1; i++) bild(w, a + i * 0.44, 0.34, 0.42, 1.55 + i * i * 0.05); } else bild(w, a, 0.5 + zf() * 0.35, 0.45 + zf() * 0.25, 1.55); }
     else if (lokal) { if (q < 0.3) schiefer(w, a); else if (q < 0.45) garderobe(w, a); else if (q < 0.55) uhr(w, a); else if (platz > 1.5) { bild(w, a - 0.4, 0.5, 0.65, 1.6); bild(w, a + 0.35, 0.4, 0.4, 1.7); } else bild(w, a, 0.5, 0.65, 1.6); }
@@ -161,7 +165,7 @@ export function ausstattung(b: Bauer, hs: Haeuser, h: number, kaesten: Kasten[],
       }
     }
     // Ecken: freie Wandenden bekommen Pflanze oder Stehlampe
-    if (wohnt || kat === KAT.BUERO || kat === KAT.ZENTRALE || kat === KAT.ARZT || kat === KAT.BANK || kat === KAT.GASTRO || kat === KAT.FRISEUR) for (const m of [0.32, l - 0.32]) if (zf() < 0.45 && frei(w, m, 0.4, 0.05)) { if (wohnt && zf() < 0.45) stehlampe(w, m); else pflanze(w, m); mal++; }
+    if (wohnt || kat === KAT.BUERO || kat === KAT.ZENTRALE || kat === KAT.ARZT || kat === KAT.BANK || kat === KAT.GASTRO || kat === KAT.FRISEUR) for (const m of [0.32, l - 0.32]) if (zf() < 0.45 && frei(w, m, 0.4, 0.05)) { if (wohnt && zf() < 0.45) stehlampe(w, m); else pflanze(w, m); belegt.push([w.x + w.ux * m, w.y + w.uy * m]); mal++; }
     // Schmuck an den Pfeilern zwischen den Fenstern und an fensterlosen Stücken
     const breite = wohnt ? fb : abstand * 0.84, stellen: [number, number][] = [];
     if (!zahl) stellen.push([l / 2, l - 0.3]); else { if (off > 0.9) stellen.push([off * 0.5, off], [l - off * 0.5, off]); for (let q = 1; q < zahl; q++) stellen.push([off + q * abstand, abstand - breite - 0.2]); }
@@ -176,4 +180,73 @@ export function ausstattung(b: Bauer, hs: Haeuser, h: number, kaesten: Kasten[],
       for (let q = 0; q < m; q++) { const a = (q - (m - 1) / 2) * (k.w / m); if (zf() < 0.65 && ohne(a)) { schmuck(w, a, Math.min(1.7, k.w / m)); mal++; } }
     }
   }
+  // ---- 23.12.: eigenes Stück je Ladenart frei an der Wand (Schaufensterpuppe, Einkaufswagen, Skelett …). Zuletzt: Zufallsfolge oben bleibt gleich
+  if (laden && WANDSTUECK[laden]) for (const p of ladenplaetze(hs, h, kaesten, laden, belegt)) wandstueck(new Stift(b, p.x, p.y, z, p.ux, p.uy), laden, p.nr, hoch);
+  // ---- Stammtisch: ein Tisch je Kneipe, Wirtshaus und Ratskeller trägt das Schild
+  if (istStube(kat)) { const k = stammtisch(kaesten); if (k) schild(b, k, z); }
 }
+
+/** Steht ein Stück der Breite breit vor einem Schaufenster der Außenwand? Raster wie im Wand-Shader; Ladenfenster sind 0,84 · Abstand breit
+ *  (fensterDahinter in moebelformen.ts rechnet mit der schmaleren Wohnungsbreite) */
+export function vorSchaufenster(hs: Haeuser, h: number, x: number, y: number, dx: number, dy: number, breit: number) {
+  const r = hs.ringVon(h), n = r.length / 2, stil = hs.stil ? hs.stil[h] / 255 : 0.5, abstand = 2.5 + ((stil * 7.3) % 1) * 1.2;
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n, ax = r[i * 2], ay = r[i * 2 + 1], l = Math.hypot(r[j * 2] - ax, r[j * 2 + 1] - ay) || 1, ux = (r[j * 2] - ax) / l, uy = (r[j * 2 + 1] - ay) / l;
+    const u = (x - ax) * ux + (y - ay) * uy, d = Math.abs(-(x - ax) * uy + (y - ay) * ux);
+    if (Math.abs(ux * dx + uy * dy) < 0.99 || d > 0.15 || u < 0 || u > l || l <= 2.2) continue;
+    const zahl = Math.max(1, Math.floor((l - 1.4) / abstand)), off = (l - zahl * abstand) / 2;
+    for (let q = 0; q < zahl; q++) if (Math.abs(off + (q + 0.5) * abstand - u) < (0.84 * abstand + breit) / 2) return true;
+  }
+  return false;
+}
+
+export interface Ladenplatz { x: number; y: number; ux: number; uy: number; nr: number }
+/** Freie Wandplätze für das Ladenstück, der Tür am nächsten zuerst. (ux, uy) zeigt so, dass die Tiefe (c) in den Raum geht.
+ *  Nichts davor oder daneben: Möbel, Trennwände, Tür und schon vergebene Stellen bleiben frei. Nur Bild, keine Kollision */
+export function ladenplaetze(hs: Haeuser, h: number, kaesten: Kasten[], laden: Ladenart, belegt: [number, number][] = []): Ladenplatz[] {
+  const mass = WANDSTUECK[laden]; if (!mass) return [];
+  const { breit, tief, von, zahl } = mass, haengt = von > 0 || laden === 'friseur', ring = hs.ringVon(h), n = ring.length / 2, tuer = hs.tuerVon(h), kand: (Ladenplatz & { d: number })[] = [];
+  let fl = 0; for (let i = 0, j = n - 1; i < n; j = i++) fl += ring[j * 2] * ring[i * 2 + 1] - ring[i * 2] * ring[j * 2 + 1];
+  const um = fl > 0 ? 1 : -1;
+  const pruefe = (x: number, y: number, ux: number, uy: number, nx: number, ny: number, selbst?: Kasten) => {
+    const d = Math.hypot(x + nx * 0.4 - tuer.x, y + ny * 0.4 - tuer.y); if (d < 1.45 + breit / 2 || d > 16) return; // Türflügel (bis 1,2 m) schlägt nach innen auf
+    for (const [a, c] of [[-breit / 2, tief], [breit / 2, tief], [0, tief + 0.3], [-breit / 2, 0.06], [breit / 2, 0.06]]) if (hs.bei(x + ux * a + nx * c, y + uy * a + ny * c) !== h) return;
+    if (belegt.some(([bx, by]) => Math.hypot(bx - x, by - y) < breit / 2 + 0.55)) return;
+    if (haengt && vorSchaufenster(hs, h, x, y, ux, uy, breit)) return;
+    const cx = x + nx * tief / 2, cy = y + ny * tief / 2;
+    for (const k of kaesten) {
+      if (k === selbst || k.h <= von) continue;
+      const wu = Math.abs(k.ux * ux + k.uy * uy), wn = Math.abs(k.ux * nx + k.uy * ny);
+      if (Math.abs((k.x - cx) * ux + (k.y - cy) * uy) < (wu * k.w + wn * k.t + breit) / 2 + 0.05 && Math.abs((k.x - cx) * nx + (k.y - cy) * ny) < (wn * k.w + wu * k.t + tief) / 2 + 0.05) return;
+    }
+    kand.push({ x, y, ux: ny, uy: -nx, nr: 0, d });
+  };
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n, ax = ring[i * 2], ay = ring[i * 2 + 1], l = Math.hypot(ring[j * 2] - ax, ring[j * 2 + 1] - ay); if (l < breit + 0.2) continue;
+    const ux = (ring[j * 2] - ax) / l, uy = (ring[j * 2 + 1] - ay) / l, nx = -uy * um, ny = ux * um;
+    for (let a = breit / 2 + 0.1; a <= l - breit / 2 - 0.05; a += 0.4) pruefe(ax + ux * a + nx * 0.02, ay + uy * a + ny * 0.02, ux, uy, nx, ny);
+  }
+  for (const k of kaesten) if (k.art === 'wand' && k.w > breit + 0.2) for (const s of [-1, 1]) for (let a = -k.w / 2 + breit / 2 + 0.1; a <= k.w / 2 - breit / 2 - 0.05; a += 0.4)
+    pruefe(k.x + k.ux * a - k.uy * s * k.t / 2, k.y + k.uy * a + k.ux * s * k.t / 2, k.ux, k.uy, -k.uy * s, k.ux * s, k);
+  kand.sort((a, b) => a.d - b.d);
+  const aus: Ladenplatz[] = [];
+  for (const { d: _, ...p } of kand) { if (aus.length >= zahl) break; if (aus.every((o) => Math.hypot(o.x - p.x, o.y - p.y) > breit + 1.2)) aus.push({ ...p, nr: aus.length }); }
+  return aus;
+}
+
+/** Der Stammtisch: der größte Tisch, bei gleicher Größe der, der am weitesten von den anderen Kanten der Liste liegt (fest je Haus) */
+export function stammtisch(kaesten: Kasten[]): Kasten | undefined {
+  let best: Kasten | undefined;
+  for (const k of kaesten) if (k.art === 'tisch' && (!best || k.w * k.t > best.w * best.t + 0.01)) best = k;
+  return best;
+}
+/** Holztafel im Eisenbügel mit „STAMMTISCH“ auf beiden Seiten, über einer Tischkante – der Beuteplatz in der Tischmitte bleibt frei */
+function schild(b: Bauer, k: Kasten, z: number) {
+  const s = new Stift(b, k.x, k.y, z + k.h, k.ux, k.uy), c = k.t * 0.27, EISEN = F(0x1e1d1c);
+  s.K(0, c, 0.34, 0.09, 0, 0.018, EISEN, 1, 0.006);
+  for (const a of [-1, 1]) { s.Q(a * 0.27, c, 0.014, 0.014, 0.1, 0.42, EISEN); s.R([[a * 0.12, c, 0.012], [a * 0.22, c, 0.04], [a * 0.27, c, 0.11]], 0.008, EISEN, 1, 5); }
+  s.R([[-0.27, c, 0.41], [-0.16, c, 0.46], [0, c, 0.485], [0.16, c, 0.46], [0.27, c, 0.41]], 0.008, EISEN, 1, 5);
+  s.K(0, c, 0.52, 0.022, 0.15, 0.36, F(0x6b4226), 1.1, 0.006);
+  for (const v of [-1, 1]) { s.Q(0, c + v * 0.0125, 0.47, 0.003, 0.175, 0.335, F(0x2c1a10)); pixelschrift(s, 'STAMMTISCH', 0, c + v * 0.0155, 0.255, 0.43, v, F(0xf0dca0), 1.3); }
+}
+
