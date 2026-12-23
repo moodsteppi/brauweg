@@ -366,10 +366,17 @@ jobs:
       # `-o pipefail`; sonst wäre der Exit-Code der von `tee`, also immer 0,
       # und ein roter Test käme als grüner Haken durch. Das ist die teuerste
       # Art, eine Prüfstrecke kaputtzumachen: Sie sieht weiter aus wie eine.
+      #
+      # `test:ci` statt `npm test` (23.12.2026): `npm test` baut jedes Paket
+      # vor seinen Tests ein zweites Mal (58 s) und geht die Pakete
+      # nacheinander ab — der Client wartete 20 Minuten auf den Server.
+      # `werkzeug/tests-parallel.mjs` führt denselben Testbefehl ohne das
+      # Bauen aus, in zwei Bahnen auf diesem 4-Kern-Rechner. Ein Job bleibt es:
+      # mehr Jobs hießen mehr Checkout, npm ci und Bau — also mehr Minuten.
       - name: Tests
         id: tests
         shell: bash
-        run: npm test 2>&1 | tee pruefstand.log
+        run: npm run test:ci 2>&1 | tee pruefstand.log
 
       # Die Zählung stand bis zum 19.09.2026 in `CLAUDE.md` und
       # `docs/STAND.md`, und jede Aufgabe schrieb sie fort. An dem Tag liefen
