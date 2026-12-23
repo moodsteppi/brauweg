@@ -1,0 +1,39 @@
+/** Flache Zeichentrickfarbe und dünne Umrisslinie. Beide lesen dieselbe Geometrie (netz.ts). */
+import { BackSide, DataTexture, LinearFilter, MeshBasicMaterial, MeshToonMaterial, RedFormat } from 'three';
+
+import { farbton } from './netz';
+
+/** Zwei Stufen mit schmalem weichem Übergang; eine harte Kante flimmert an runden Körpern in Bewegung. */
+function stufenverlauf(): DataTexture {
+  const n = 64, daten = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    const t = Math.min(1, Math.max(0, (i / (n - 1) - 0.5) / 0.07));
+    daten[i] = Math.round(255 * (0.45 + 0.55 * t * t * (3 - 2 * t)));
+  }
+  const bild = new DataTexture(daten, n, 1, RedFormat);
+  bild.magFilter = LinearFilter;
+  bild.minFilter = LinearFilter;
+  bild.needsUpdate = true;
+  return bild;
+}
+
+export interface Werkstoffe { farbe: MeshToonMaterial; umriss: MeshBasicMaterial; entsorgen: () => void }
+
+export function baueWerkstoffe(): Werkstoffe {
+  const verlauf = stufenverlauf();
+  const farbe = new MeshToonMaterial({ vertexColors: true, gradientMap: verlauf });
+  const umriss = new MeshBasicMaterial({ color: farbton('#2d2a32'), side: BackSide });
+  // Aufgeblasene Rückseite. Die Breite wächst mit dem Abstand, damit die Linie von oben (Alien) so dünn
+  // bleibt wie aus der Nähe; begrenzt, damit sie dünne Arme aus der Ferne nicht schwarz färbt.
+  umriss.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float aUmriss;')
+      .replace('#include <skinning_vertex>', `#include <skinning_vertex>
+        {
+          float weite = -(modelViewMatrix * vec4(transformed, 1.0)).z;
+          transformed += normalize(objectNormal) * aUmriss * clamp(weite * 0.0024, 0.006, 0.024);
+        }`);
+  };
+  umriss.customProgramCacheKey = () => 'schuhkarton-mensch-umriss';
+  return { farbe, umriss, entsorgen() { farbe.dispose(); umriss.dispose(); verlauf.dispose(); } };
+}

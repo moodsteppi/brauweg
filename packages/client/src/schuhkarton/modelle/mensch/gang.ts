@@ -1,0 +1,117 @@
+/**
+ * Der Gang. Ein aufgesetzter Fuß wird genau um den Weg zurückgeschoben, den die Figur in diesem Bild
+ * macht; deshalb rutscht er nicht, auch nicht beim Beschleunigen, in Kurven oder rückwärts beim Ziehen.
+ * Schrittlänge und Takt folgen dem Tempo.
+ */
+import type { Koerperbau } from './figuren';
+import { bruch, klemme, mische, stufe } from './rechnen';
+
+export interface Gangart {
+  /** Anteil des Schritts am Boden, langsam und schnell. */
+  boden: readonly [number, number];
+  /** Weg am Boden in Beinlängen: Grundwert, Zuwachs je m/s, Höchstwert. */
+  weite: readonly [number, number, number];
+  /** Wie hoch der Fuß gehoben wird, in Beinlängen. */
+  hub: number;
+  /** Abstand der Füße von der Mitte, 1 = Hüftbreite. */
+  spur: number;
+}
+
+export const GANGARTEN = {
+  laufen: { boden: [0.6, 0.36], weite: [0.4, 0.4, 1.3], hub: 0.3, spur: 0.8 },
+  schleichen: { boden: [0.66, 0.62], weite: [0.62, 0.35, 1.05], hub: 0.42, spur: 0.75 },
+  ziehen: { boden: [0.68, 0.6], weite: [0.42, 0.3, 0.9], hub: 0.16, spur: 1.35 },
+  tragen: { boden: [0.62, 0.42], weite: [0.36, 0.34, 1.0], hub: 0.24, spur: 1.1 },
+  rennen: { boden: [0.42, 0.3], weite: [0.6, 0.26, 1.4], hub: 0.55, spur: 0.7 },
+} as const satisfies Record<string, Gangart>;
+
+export interface Fuss { x: number; z: number; y: number; unten: boolean; abX: number; abZ: number; kipp: number }
+
+export class Gang {
+  /** 0 bis 1, ein ganzer Doppelschritt. Bei 0 setzt der linke Fuß auf. */
+  phase = 0;
+  /** Geglättetes Tempo in m/s. */
+  tempo = 0;
+  /** 0 = steht, 1 = läuft. */
+  anteil = 0;
+  /** 0 = geht, 1 = rennt mit Flugphase. */
+  flug = 0;
+  /** Weg am Boden in Metern. */
+  weite = 0;
+  boden = 0.6;
+  /** Abstand der Füße von der Mitte, 1 = Hüftbreite. */
+  spur = 0.8;
+  /** Laufrichtung aus Sicht der Figur. */
+  richtungX = 0;
+  richtungZ = 1;
+  readonly fuesse: [Fuss, Fuss];
+
+  constructor(private readonly bau: Koerperbau) {
+    const f = (): Fuss => ({ x: 0, z: 0, y: 0, unten: true, abX: 0, abZ: 0, kipp: 0 });
+    this.fuesse = [f(), f()];
+  }
+
+  /** `dx`, `dz`: Weg der Figur in diesem Bild aus ihrer eigenen Sicht; `drehung`: wie weit sie sich dabei drehte. */
+  schritt(art: Gangart, dx: number, dz: number, drehung: number, dt: number): void {
+    if (dt <= 0) return;
+    const v = Math.hypot(dx, dz) / dt, B = this.bau.bein;
+    const los = this.anteil < 0.02 && v > 0.05;
+    this.tempo = los ? v : mische(v, this.tempo, Math.exp(-12 * dt));
+    this.anteil = mische(stufe(0.03, 0.3, v), this.anteil, Math.exp(-16 * dt));
+    if (v > 0.05) {
+      const w = los ? 1 : 1 - Math.exp(-14 * dt);
+      this.richtungX = mische(this.richtungX, dx / dt / v, w);
+      this.richtungZ = mische(this.richtungZ, dz / dt / v, w);
+      const l = Math.hypot(this.richtungX, this.richtungZ) || 1;
+      this.richtungX /= l;
+      this.richtungZ /= l;
+    }
+    this.spur = art.spur;
+    this.flug = stufe(0.9, 2.1, this.tempo);
+    this.boden = mische(art.boden[0], art.boden[1], this.flug);
+    this.weite = B * Math.min(art.weite[2], art.weite[0] + art.weite[1] * this.tempo);
+    if (los) {
+      // Losgehen aus dem Stand: links steht unter der Hüfte, rechts schwingt gerade vorbei.
+      this.phase = this.boden / 2;
+      for (const f of this.fuesse) { f.x = f.z = f.y = f.abX = f.abZ = 0; f.unten = f === this.fuesse[0]; }
+    }
+    const dauer = this.weite / Math.max(0.05, this.boden * this.tempo);
+    if (v > 0.05) this.phase = bruch(this.phase + dt / dauer);
+
+    const s = Math.sin(-drehung), c = Math.cos(drehung);
+    this.fuesse.forEach((f, i) => {
+      const seite = (i === 0 ? 1 : -1) * this.bau.huefte * art.spur;
+      const ph = bruch(this.phase + i * 0.5), zielX = this.richtungX * this.weite * 0.5, zielZ = this.richtungZ * this.weite * 0.5;
+      if (ph < this.boden) {
+        if (!f.unten) {
+          f.unten = true;
+          // Der Rest des Bildes nach dem Aufsetzen zählt schon als Stand.
+          const rest = Math.min(dt, ph * dauer) / dt;
+          f.x = zielX - dx * rest;
+          f.z = zielZ - dz * rest;
+        } else {
+          const x = f.x + seite - dx, z = f.z - dz;
+          f.x = x * c + z * s - seite;
+          f.z = z * c - x * s;
+        }
+        f.y = 0;
+        const u = ph / this.boden;
+        // Ferse hebt am Ende ab, beim Gehen setzt sie zuerst auf.
+        f.kipp = stufe(0.72, 1, u) * 0.55 * this.richtungZ - (1 - stufe(0, 0.2, u)) * 0.3 * this.richtungZ * (1 - this.flug);
+      } else {
+        if (f.unten) { f.unten = false; f.abX = f.x; f.abZ = f.z; }
+        const u = (ph - this.boden) / (1 - this.boden), w = stufe(0, 1, u);
+        f.x = mische(f.abX, zielX, w);
+        f.z = mische(f.abZ, zielZ, w);
+        f.y = Math.sin(Math.PI * u) * art.hub * B * klemme(0.45 + this.tempo * 0.4, 0.45, 1);
+        f.kipp = (mische(0.75, -0.3, stufe(0, 0.85, u)) * (0.6 + 0.4 * this.flug)) * this.richtungZ;
+      }
+    });
+  }
+
+  /** In Zuständen ohne Gang: ausklingen, damit der nächste Schritt wieder sauber aus dem Stand kommt. */
+  ruhe(dt: number): void {
+    this.anteil *= Math.exp(-16 * dt);
+    this.tempo *= Math.exp(-12 * dt);
+  }
+}
