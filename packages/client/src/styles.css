@@ -19291,6 +19291,8 @@ html.tablet.tablet-quer {
 }
 .hb.hb .clan-ladefehler strong {
   font: 400 20px/1.2 var(--hb-anz);
+  /* Sonst steht bei 360 bis 390 px „laden.“ allein in der zweiten Zeile. */
+  text-wrap: balance;
 }
 .hb.hb .clan-ladefehler .hb-klein {
   margin: 0;
