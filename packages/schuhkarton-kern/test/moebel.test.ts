@@ -218,6 +218,16 @@ test('Notausgang: Wer in der Ecke eingebaut ist, kommt nach einer Sekunde heraus
   assert.deepEqual({ x: f.x, z: f.z }, da, 'wer frei steht, wird nicht mehr versetzt');
 });
 
+test('Entsteht die Wand zum nächsten Zimmer, wo jemand steht, kommt er frei, auch wenn er dabei zieht und loslässt', () => {
+  const r = leer(1, 7, 1), f = hin(r, 0, 5.75, 0.32);
+  stell(r, 'bett', 4.9, 1.0);
+  r.welt.zimmer = 2;
+  for (let i = 0; i < 6; i++) { halt(r, 0, i % 2 === 0); takte(r, 5); }
+  halt(r, 0, false);
+  takte(r, NOTAUSGANG.alleTakte);
+  for (const k of [...moebelHindernisse(r.welt.moebel), ...innenwaende(2)]) assert.ok(abstand(f, k) >= MENSCH.radius - 0.01, `${f.x}/${f.z}`);
+});
+
 test('Ein Stapel: nur Stufen, höchstens drei, nur vom Obersten wieder herunter, und er lässt sich nicht ziehen', () => {
   const r = leer(1), tisch = stell(r, 'tisch', 17.2, 2.5), stuehle = [0, 1, 2].map((i) => stell(r, 'stuhl', 13 + i * 0.8, 1));
   for (const stuhl of stuehle) {

@@ -287,6 +287,9 @@ function schiebeGespann(welt: Welt, m: Moebel, zieher: readonly { f: Mensch; gri
 
 // ---------------------------------------------------------------- Regelteil
 
+/** Eine Ziehende: wo sie angefasst hat und wohin sie in diesem Takt will. */
+interface Zug { f: Mensch; griff: Punkt; will: Punkt }
+
 export const moebel: RegelteilFabrik = () => {
   /** Wo jede Figur angefasst hat, von der Mitte des Möbels aus, und wo das Möbel zuletzt stand. */
   const griffe = new Map<MenschId, { moebel: number; griff: Punkt; ort: Punkt }>();
@@ -297,8 +300,11 @@ export const moebel: RegelteilFabrik = () => {
   const eingesperrtSeit = new Map<MenschId, number>();
   let getragen = new Set<number>();
 
-  function ziehen(k: Kontext, m: Moebel, dt: number): void {
-    const { welt } = k;
+  /**
+   * Liest aus dem Schritt jeder Ziehenden ab, wohin sie will, und stellt sie an ihren Griff zurück. Für alle Möbel,
+   * bevor sich eines bewegt: Sonst weicht das erste einer Figur aus, die dort am Ende gar nicht steht.
+   */
+  function griffeLesen(welt: Welt, m: Moebel): Zug[] {
     const zieher = m.gezogenVon.map((id) => menschVon(welt, id)).filter((f) => f !== undefined).map((f) => {
       let g = griffe.get(f.id);
       const neu = !g || g.moebel !== m.id || Math.hypot(g.ort.x - m.x, g.ort.z - m.z) > 1e-6
@@ -309,6 +315,12 @@ export const moebel: RegelteilFabrik = () => {
       }
       return { f, griff: g.griff, will: { x: f.x - m.x - g.griff.x, z: f.z - m.z - g.griff.z } };
     });
+    for (const { f, griff } of zieher) { f.x = m.x + griff.x; f.z = m.z + griff.z; }
+    return zieher;
+  }
+
+  function ziehen(k: Kontext, m: Moebel, zieher: readonly Zug[], dt: number): void {
+    const { welt } = k;
     const teppich = teppichUnter(welt, m);
     const noetig = MOEBEL[m.art].gewicht === 'schwer' && !teppich ? ZIEHEN.leuteSchwer : 1;
     let dx = 0, dz = 0;
@@ -410,11 +422,12 @@ export const moebel: RegelteilFabrik = () => {
     if (welt.takt % NOTAUSGANG.alleTakte !== 0) return;
     const u = umfeldFuer('haus', welt.zimmer, welt.moebel);
     for (const f of welt.menschen) {
-      const betroffen = imWeg(welt, f) && darfLaufen(f) && f.zieht === null && welt.alien.kippt === null;
+      const betroffen = imWeg(welt, f) && darfLaufen(f) && welt.alien.kippt === null;
       if (!betroffen || hatLuft(f, u)) { eingesperrtSeit.delete(f.id); continue; }
       const seit = eingesperrtSeit.get(f.id);
       if (seit === undefined) { eingesperrtSeit.set(f.id, welt.zeit); continue; }
-      if (welt.zeit - seit < NOTAUSGANG.dauer - 1e-9) continue;
+      // Wer sich gerade selbst freizieht, darf das; die Uhr läuft trotzdem weiter.
+      if (welt.zeit - seit < NOTAUSGANG.dauer - 1e-9 || f.zieht !== null) continue;
       Object.assign(f, freierFleck(welt, f) ?? {});
       eingesperrtSeit.delete(f.id);
     }
@@ -433,8 +446,9 @@ export const moebel: RegelteilFabrik = () => {
           griffe.delete(f.id);
         }
       }
+      const zuege = welt.moebel.filter((m) => m.gezogenVon.length).map((m) => ({ m, zieher: griffeLesen(welt, m) }));
+      for (const { m, zieher } of zuege) ziehen(k, m, zieher, dt);
       for (const m of welt.moebel) {
-        if (m.gezogenVon.length) ziehen(k, m, dt);
         if (m.art === 'ball' && amBoden(welt, m)) rollen(k, m, dt);
         if (m.art === 'wecker' || m.art === 'fernseher') toenen(k, m);
       }

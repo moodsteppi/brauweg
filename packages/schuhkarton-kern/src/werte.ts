@@ -207,7 +207,7 @@ export const LAUT = {
   /** Der laufende Fernseher ist alle so viele Sekunden einmal zu hören. */
   fernsehTakt: 2,
   /** Schritte bei vollem Lauftempo; halbes Tempo ist nur ein Viertel so laut. */
-  schritt: 0.13,
+  schritt: 0.1,
   schrittWeg: 0.9,
   /** Leiseres entsteht gar nicht erst: So schleicht man. */
   schrittAb: 0.04,
