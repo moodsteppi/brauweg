@@ -1,6 +1,7 @@
 import type { Lobby } from '@brauweg/schuhkarton-kern/protokoll';
 import type { EreignisInhalt, EreignisSicht, Ergebnis as Ausgang, GeschenkArt, Sitz, Tag } from '@brauweg/schuhkarton-kern/typen';
-import { MOEBEL, WUENSCHE } from '@brauweg/schuhkarton-kern/werte';
+import { Runde } from '@brauweg/schuhkarton-kern/runde';
+import { AUSZEICHNUNG, MOEBEL, WUENSCHE } from '@brauweg/schuhkarton-kern/werte';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -130,6 +131,20 @@ describe('Ergebnis', () => {
     expect(screen.getByRole('list', { name: 'Auszeichnungen' })).toHaveTextContent('Feine Nase Kim');
     expect(auszeichnungen({})).toEqual([]);
     expect(auszeichnungen({ wertung: { auszeichnungen: 'nein' } })).toEqual([]);
+  });
+
+  it('versteht die Auszeichnungen, die der echte Kern am Ende der Runde liefert', () => {
+    const r = new Runde({ startwert: 5, sitze: [{ rolle: 'alien', name: 'Kim', bot: false }, { rolle: 'mensch', name: 'Bo', bot: false }, { rolle: 'mensch', name: 'Ali', bot: false }] });
+    // Eine Figur liegt die ganze Runde im Bett. Das ergibt sicher eine Auszeichnung.
+    const bett = r.welt.moebel.find((m) => m.art === 'bett')!, figur = r.welt.menschen[0]!;
+    Object.assign(figur, { x: bett.x, z: bett.z, versteckIn: bett.id, zustand: 'versteckt' });
+    while (!r.vorbei) r.schritt();
+    for (const s of r.sitze) {
+      const roh = r.sichtFuer(s.nr).teile.wertung?.auszeichnungen as { sitz: number }[];
+      const gelesen = auszeichnungen(r.sichtFuer(s.nr).teile);
+      expect(gelesen).toHaveLength(Math.min(4, roh.length));
+      expect(gelesen).toContainEqual({ sitz: figur.sitz, titel: AUSZEICHNUNG.titel.bestesVersteck.de });
+    }
   });
 });
 

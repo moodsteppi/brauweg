@@ -99,6 +99,10 @@ function gezaehlt(menschen: 1 | 2 | 3, ablauf: (r: Runde, tick: (n: number, ...e
   return teil.sicht(k)!.alle!.auszeichnungen as unknown as Auszeichnung[];
 }
 const fuer = (liste: Auszeichnung[], art: Auszeichnung['art']): Auszeichnung | undefined => liste.find((a) => a.art === art);
+const sitzeFuer = (liste: Auszeichnung[], art: Auszeichnung['art']): number[] => liste.filter((a) => a.art === art).map((a) => a.sitz);
+/** Genau eine, für genau diesen Sitz, mit dem Titel, den die Ergebnisseite zeigt. */
+const allein = (liste: Auszeichnung[], art: Auszeichnung['art'], sitz: number, wert: number): void =>
+  assert.deepEqual(liste.filter((a) => a.art === art), [{ art, sitz, titel: AUSZEICHNUNG.titel[art], wert }]);
 
 test('Wo nichts geschah, gibt es keine Auszeichnung', () => {
   assert.deepEqual(gezaehlt(3, (_r, tick) => tick(100)), []);
@@ -116,7 +120,7 @@ test('Leisester Gräber: am wenigsten Lärm je Sekunde am Loch, nur wer wirklich
     tick(sek(AUSZEICHNUNG.grabenAb) - 2);
     c!.zustand = 'steht';
   });
-  assert.deepEqual(fuer(liste, 'leisesterGraeber'), { art: 'leisesterGraeber', sitze: [2], wert: 0.2 });
+  allein(liste, 'leisesterGraeber', 2, 0.2);
 });
 
 test('Bester Bluff: vergebliche Prüfungen, die beim Anheben daneben standen; Funde gehen ans Alien', () => {
@@ -137,8 +141,8 @@ test('Bester Bluff: vergebliche Prüfungen, die beim Anheben daneben standen; Fu
     pruefe(false);
     pruefe(true);
   });
-  assert.deepEqual(fuer(liste, 'besterBluff'), { art: 'besterBluff', sitze: [1], wert: 2 });
-  assert.deepEqual(fuer(liste, 'spuernase'), { art: 'spuernase', sitze: [0], wert: 1 });
+  allein(liste, 'besterBluff', 1, 2);
+  allein(liste, 'spuernase', 0, 1);
 });
 
 test('Versteck, Schleppen und Kante; bei Gleichstand bekommen es alle', () => {
@@ -150,15 +154,17 @@ test('Versteck, Schleppen und Kante; bei Gleichstand bekommen es alle', () => {
     tick(1, { art: 'entkommen', mensch: 2 });
     tick(20, { art: 'entkommen', mensch: 0 });
   });
-  assert.deepEqual(fuer(liste, 'bestesVersteck')!.sitze, [1, 2]);
-  assert.deepEqual(fuer(liste, 'fleissigsterSchlepper')!.sitze, [3]);
-  assert.deepEqual(fuer(liste, 'ersterUeberDerKante')!.sitze, [3]);
+  assert.deepEqual(sitzeFuer(liste, 'bestesVersteck'), [1, 2]);
+  assert.deepEqual(sitzeFuer(liste, 'fleissigsterSchlepper'), [3]);
+  assert.deepEqual(sitzeFuer(liste, 'ersterUeberDerKante'), [3]);
 });
 
 test('Großzügig ist das Alien erst ab genug erfüllten Wünschen', () => {
   const erfuellt = (n: number) => gezaehlt(1, (_r, tick) => { for (let i = 0; i < n; i++) tick(1, { art: 'wunschErfuellt', wunsch: 'warm', ding: 'suppe' }); });
   assert.deepEqual(erfuellt(AUSZEICHNUNG.grosszuegigAb - 1), []);
-  assert.deepEqual(erfuellt(AUSZEICHNUNG.grosszuegigAb), [{ art: 'grosszuegigesAlien', sitze: [0], wert: AUSZEICHNUNG.grosszuegigAb }]);
+  const liste = erfuellt(AUSZEICHNUNG.grosszuegigAb);
+  assert.equal(liste.length, 1);
+  allein(liste, 'grosszuegigesAlien', 0, AUSZEICHNUNG.grosszuegigAb);
 });
 
 test('In einer ganzen Runde stimmen Auszeichnung und gemeldete Ereignisse überein, für beide Seiten gleich', () => {
@@ -173,6 +179,8 @@ test('In einer ganzen Runde stimmen Auszeichnung und gemeldete Ereignisse übere
   assert.ok(erfuellt >= AUSZEICHNUNG.grosszuegigAb);
   assert.equal(fuer(ehrung(1), 'grosszuegigesAlien')!.wert, erfuellt);
   assert.deepEqual(ehrung(0), ehrung(1));
+  // So liest es die Ergebnisseite: ein Sitz, den es gibt, und ein Titel in jeder Sprache.
+  for (const { sitz, titel } of ehrung(1)) assert.ok(r.sitze.some((s) => s.nr === sitz) && titel.de && titel.en);
 });
 
 test('Ein Möbel, das nach der Prüfung verschwindet, bringt die Wertung nicht durcheinander', () => {

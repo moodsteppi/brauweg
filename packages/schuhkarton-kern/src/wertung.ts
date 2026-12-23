@@ -11,7 +11,7 @@
  *
  * Zusatz für die Anzeige (Sicht.teile.wertung): `stand` in jedem Takt für alle, `auszeichnungen` erst am Ende.
  * Auszeichnungen beruhen nur auf Gezähltem: Ereignisse über k.ereignisseSeit(), dazu Zustände und Geräusche der
- * Welt. Hat niemand etwas dafür getan, gibt es sie in dieser Runde nicht. Zahlen: AUSZEICHNUNG.
+ * Welt, als Liste aus { sitz, titel, art, wert }; `titel` je Sprache liest die Ergebnisseite. Hat niemand etwas dafür getan, gibt es sie in dieser Runde nicht. Zahlen: AUSZEICHNUNG.
  */
 import { grundflaeche, klemme } from './haus.js';
 import type { Aktion, Ereignis, Json, Kontext, MenschId, RegelteilFabrik, Teilsicht, Welt, Zahlen } from './typen.js';
@@ -46,14 +46,13 @@ export function zwischenstand(welt: Welt, zahlen: Zahlen): Zwischenstand {
 /** Was über einen Menschen gezählt wird. Nur Gezähltes führt zu einer Auszeichnung. */
 interface Zaehler { graben: number; grabLaerm: number; bluffs: number; versteckt: number; geschleppt: number; frei: number | null }
 
-export type AuszeichnungArt =
-  | 'leisesterGraeber' | 'besterBluff' | 'bestesVersteck' | 'fleissigsterSchlepper' | 'ersterUeberDerKante'
-  | 'grosszuegigesAlien' | 'spuernase';
+export type AuszeichnungArt = keyof typeof AUSZEICHNUNG.titel;
 
+/** Ein Eintrag je Sitz: Bei Gleichstand bekommen alle, die gleichauf liegen, dieselbe. */
 export interface Auszeichnung {
   art: AuszeichnungArt;
-  /** Wer sie bekommt. Bei Gleichstand alle, die gleichauf liegen. */
-  sitze: number[];
+  sitz: number;
+  titel: { de: string; en: string };
   /**
    * Die gezählte Zahl dahinter: Lärm je Sekunde Graben, getäuschte Prüfungen, Sekunden im Versteck,
    * geschleppte Meter, Sekunde der Flucht, erfüllte Wünsche, Funde.
@@ -65,12 +64,13 @@ const rund = (w: number): number => Math.round(w * 100) / 100;
 
 function vergib(welt: Welt, zaehler: ReadonlyMap<MenschId, Zaehler>, erfuellt: number, funde: number): Auszeichnung[] {
   const liste: Auszeichnung[] = [];
+  const ehre = (art: AuszeichnungArt, sitz: number, wert: number): void => { liste.push({ art, sitz, titel: { ...AUSZEICHNUNG.titel[art] }, wert }); };
   /** `wert` liefert null, wenn jemand dafür nicht in Frage kommt. Kommt niemand in Frage, gibt es sie nicht. */
   const beste = (art: AuszeichnungArt, wert: (z: Zaehler) => number | null, wenigerIstBesser = false): void => {
     const werte = welt.menschen.flatMap((f) => { const w = wert(zaehler.get(f.id)!); return w === null ? [] : [{ sitz: f.sitz, w: rund(w) }]; });
     if (werte.length === 0) return;
     const spitze = werte.map((e) => e.w).reduce((a, b) => (wenigerIstBesser ? Math.min(a, b) : Math.max(a, b)));
-    liste.push({ art, sitze: werte.filter((e) => e.w === spitze).map((e) => e.sitz), wert: spitze });
+    for (const e of werte) if (e.w === spitze) ehre(art, e.sitz, spitze);
   };
   const ab = (w: number, grenze: number): number | null => (w >= grenze ? w : null);
   beste('leisesterGraeber', (z) => (z.graben >= AUSZEICHNUNG.grabenAb ? z.grabLaerm / z.graben : null), true);
@@ -78,9 +78,8 @@ function vergib(welt: Welt, zaehler: ReadonlyMap<MenschId, Zaehler>, erfuellt: n
   beste('bestesVersteck', (z) => ab(z.versteckt, AUSZEICHNUNG.versteckAb));
   beste('fleissigsterSchlepper', (z) => ab(z.geschleppt, AUSZEICHNUNG.schleppenAb));
   beste('ersterUeberDerKante', (z) => z.frei, true);
-  const alien = [welt.alien.sitz];
-  if (erfuellt >= AUSZEICHNUNG.grosszuegigAb) liste.push({ art: 'grosszuegigesAlien', sitze: alien, wert: erfuellt });
-  if (funde > 0) liste.push({ art: 'spuernase', sitze: alien, wert: funde });
+  if (erfuellt >= AUSZEICHNUNG.grosszuegigAb) ehre('grosszuegigesAlien', welt.alien.sitz, erfuellt);
+  if (funde > 0) ehre('spuernase', welt.alien.sitz, funde);
   return liste;
 }
 
@@ -156,7 +155,7 @@ export const wertung: RegelteilFabrik = () => {
       const stand: Record<string, Json> = { ...zwischenstand(welt, zahlen) };
       // Erst am Ende: Vorher verriete schon das Dasein einer Auszeichnung, dass jemand gräbt.
       if (welt.uhr.phase !== 'ende') return { alle: { stand } };
-      return { alle: { stand, auszeichnungen: auszeichnungen.map((a) => ({ ...a, sitze: [...a.sitze] })) } };
+      return { alle: { stand, auszeichnungen: auszeichnungen.map((a) => ({ ...a, titel: { ...a.titel } })) } };
     },
   };
 };

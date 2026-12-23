@@ -125,7 +125,20 @@ export const AUSZEICHNUNG = {
   schleppenAb: 5,
   /** Ab so vielen erfüllten Wünschen gilt das Alien als großzügig. */
   grosszuegigAb: 4,
+  /** So heißen sie auf der Ergebnisseite. Ohne Anrede, damit sie auf alle passen. */
+  titel: {
+    leisesterGraeber: { de: 'Leisestes Graben', en: 'Quietest digging' },
+    besterBluff: { de: 'Bester Bluff', en: 'Best bluff' },
+    bestesVersteck: { de: 'Bestes Versteck', en: 'Best hiding place' },
+    fleissigsterSchlepper: { de: 'Fleißigstes Schleppen', en: 'Hardest hauling' },
+    ersterUeberDerKante: { de: 'Zuerst über der Kante', en: 'First over the edge' },
+    grosszuegigesAlien: { de: 'Großzügiges Alien', en: 'Generous alien' },
+    spuernase: { de: 'Spürnase', en: 'Best nose' },
+  },
 } as const;
+
+/** Wem die Pappfigur gleicht: So ist sie im Client gemalt, und unter dieser Kennung sieht das Alien sie. */
+export const PAPPFIGUR = { gleicht: 0 } as const;
 
 export interface MoebelWerte {
   /** Breite (x), Tiefe (z), Höhe ohne Drehung. Die Modelle in modelle/ halten dieselben Maße ein. */
