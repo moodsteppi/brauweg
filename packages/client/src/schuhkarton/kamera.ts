@@ -24,6 +24,9 @@ export interface Kameralage {
   nah: number;
 }
 
+/** So weit ragen Fensterbrett und Fußleiste der Rückwand ins Zimmer. Schnitte die Nahebene knapper, schwebte ein Rest davon vor den Figuren. */
+export const RUECKWAND = 0.085;
+
 const HINTER = { haus: 3.1, tisch: 5.5 } as const;
 const UEBER = { haus: 1.55, tisch: 3 } as const;
 /** Oberer und unterer Bildrand als Steigung: unten gerade noch die Füße, oben das Gesicht des Alien. */
@@ -40,7 +43,7 @@ export function menschKamera(f: Punkt3 & { ort: Aufenthalt }, zimmer: Zimmer, gi
   if (art === 'haus') {
     // Nicht in die Seitenwand hinein: Dort sähe man die Wand von innen statt das Zimmer.
     ortX = klemme(x, 0.7, zimmer * HAUS.zimmerBreite - 0.7);
-    if (z < 0) nah = Math.max(nah, -z + 0.06);
+    if (z < 0) nah = Math.max(nah, -z + RUECKWAND);
   }
   return {
     ort: { x: ortX, y: f.y + (art === 'haus' ? HAUS.boden : 0) + UEBER[art], z },

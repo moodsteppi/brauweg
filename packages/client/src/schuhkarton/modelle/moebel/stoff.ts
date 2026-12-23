@@ -3,7 +3,7 @@
  * Eigenlicht (Lampenschirm, Bildschirm) in einem Durchgang. Alle Möbel aller
  * Arten benutzen dasselbe Exemplar; freigegeben wird es mit dem letzten Möbel.
  */
-import { DataTexture, LinearFilter, MeshDepthMaterial, MeshToonMaterial, RedFormat } from 'three';
+import { BackSide, DataTexture, DoubleSide, LinearFilter, MeshDepthMaterial, MeshToonMaterial, RedFormat } from 'three';
 
 export interface Stoffe {
   farbe: MeshToonMaterial;
@@ -25,7 +25,9 @@ function stufenVerlauf(): DataTexture {
 }
 
 function baue(): Stoffe {
-  const f = new MeshToonMaterial({ vertexColors: true, gradientMap: stufenVerlauf() });
+  // Beidseitig, damit ein von der Nahebene angeschnittenes Möbel innen seine Farbe zeigt. Die Umrisshülle liegt mit
+  // gewendeten Flächen in derselben Geometrie und bleibt einseitig, sonst verdeckte sie das ganze Möbel.
+  const f = new MeshToonMaterial({ vertexColors: true, gradientMap: stufenVerlauf(), side: DoubleSide, shadowSide: BackSide });
   f.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec2 aLinie;\nvarying vec2 vLinie;')
@@ -38,6 +40,7 @@ function baue(): Stoffe {
         }`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec2 vLinie;')
+      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (vLinie.x > 0.0 && !gl_FrontFacing) discard;')
       .replace('#include <opaque_fragment>', `outgoingLight = vLinie.x > 0.0 ? diffuseColor.rgb * 0.8 : outgoingLight + diffuseColor.rgb * vLinie.y;
         #include <opaque_fragment>`);
   };

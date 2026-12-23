@@ -171,11 +171,30 @@ describe('Alien', () => {
         });
         expect(drin.length, `Blick ${x}, Hand ${hand.x}/${hand.z}`).toBe(0);
 
-        // Wo die Hand auf halbem Weg schwebt, liegt sie neben der Linie zum Gesicht.
-        if (hand.z !== 8 || x === 15) continue;
-        const t = (hand.z - 2.5) / (lage.elements[14]! - 2.5);
-        expect(hand.x - (x + (lage.elements[12]! - x) * t)).toBeGreaterThan(x === 12 ? 0.4 : 2);
+        // Wo die Hand auf halbem Weg schwebt, liegt sie neben der Linie von der Kamera des Angeschauten (3,1 hinter ihm) zum Gesicht.
+        if (hand.z !== 8) continue;
+        const kamera = 2.5 - 3.1, t = (hand.z - kamera) / (lage.elements[14]! - kamera);
+        const quer = hand.x - (x + (lage.elements[12]! - x) * t);
+        // Bei x = 15 schaut es weit an seiner Hand vorbei; im Spiel folgt der Blick der Hand, siehe nächster Test.
+        if (x !== 15) expect(quer).toBeGreaterThan(x === 12 ? 0.7 : 2);
       }
+    }
+  });
+
+  it('rückt das Gesicht neben die Hand, die über dem angeschauten Menschen schwebt', () => {
+    for (const x of [1, 3, 9, 12, 15, 17]) for (const z of [1, 2.5, 4]) for (const y of [1.2, 3, 5]) {
+      const a = baueAlien({ guete: 'niedrig' });
+      a.blick({ x, y: 0.8, z });
+      a.hand({ x, y, z }, 0);
+      laufe(a, 4);
+      const kopf = koerper(a).skeleton.bones.find((b) => b.name === 'kopf')!.matrix.elements;
+      const kamera = z - 3.1, t = (z - kamera) / (kopf[14]! - kamera);
+      const quer = Math.abs(x - (x + (kopf[12]! - x) * t)), hoch = Math.abs(1.75 + (kopf[13]! - 1.75) * t - (y + 1.5));
+      // Halbe Handbreite 1,4, die Augen sitzen 1,8 neben der Kopfmitte; t rechnet auf die Höhe der Hand um.
+      const frei = 1.4 + 1.8 * t;
+      // In der linken Zimmerhälfte bleibt das äußere Auge hinter den Fingern, das zweite ist frei.
+      const anteil = x < 9 ? 0.6 : 0.8;
+      expect(quer > frei * anteil || hoch > 2.5, `Hand bei ${x}/${y}/${z}: quer ${quer.toFixed(2)} von ${frei.toFixed(2)}`).toBe(true);
     }
   });
 

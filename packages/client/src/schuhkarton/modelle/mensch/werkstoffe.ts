@@ -1,5 +1,5 @@
 /** Flache Zeichentrickfarbe und dünne Umrisslinie. Beide lesen dieselbe Geometrie (netz.ts). */
-import { BackSide, DataTexture, LinearFilter, MeshBasicMaterial, MeshToonMaterial, RedFormat } from 'three';
+import { BackSide, DataTexture, DoubleSide, LinearFilter, MeshBasicMaterial, MeshToonMaterial, RedFormat } from 'three';
 
 import { farbton } from './netz';
 
@@ -21,7 +21,7 @@ export interface Werkstoffe { farbe: MeshToonMaterial; umriss: MeshBasicMaterial
 
 export function baueWerkstoffe(): Werkstoffe {
   const verlauf = stufenverlauf();
-  const farbe = new MeshToonMaterial({ vertexColors: true, gradientMap: verlauf });
+  const farbe = new MeshToonMaterial({ vertexColors: true, gradientMap: verlauf, side: DoubleSide, shadowSide: BackSide });
   const umriss = new MeshBasicMaterial({ color: farbton('#2d2a32'), side: BackSide });
   // Aufgeblasene Rückseite. Die Breite wächst mit dem Abstand, damit die Linie von oben (Alien) so dünn
   // bleibt wie aus der Nähe; begrenzt, damit sie dünne Arme aus der Ferne nicht schwarz färbt.

@@ -24,7 +24,8 @@ describe('Kameras', () => {
   it('die Nahebene schneidet die Rückwand weg, aber nie die eigene Figur', () => {
     for (const z of [0.3, 1, 2.5, 4.7]) {
       const k = menschKamera({ x: 3, y: 0, z, ort: 'haus' }, 1, 0);
-      expect(k.ort.z + k.nah).toBeGreaterThan(k.ort.z < 0 ? 0 : -1);
+      // Das Fensterbrett ragt 0,06 ins Zimmer und darf nicht als loser Streifen vor den Figuren stehen bleiben.
+      expect(k.ort.z + k.nah).toBeGreaterThan(k.ort.z < 0 ? 0.07 : -1);
       expect(k.ort.z + k.nah).toBeLessThan(z - 0.2);
     }
   });

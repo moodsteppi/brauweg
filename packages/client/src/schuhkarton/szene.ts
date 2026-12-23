@@ -16,7 +16,7 @@ import { MOEBEL } from '@brauweg/schuhkarton-kern/werte';
 
 import { mische, mischeWinkel } from './abgleich';
 import { FARBE } from './farben';
-import { alienKamera, gierAufTisch, menschKamera, type Kameralage } from './kamera';
+import { alienKamera, gierAufTisch, menschKamera, RUECKWAND, type Kameralage } from './kamera';
 import { MODELLE } from './modelle/auswahl';
 import { Hinweise } from './modelle/hinweise';
 import { kipplage } from './modelle/kipplage';
@@ -500,7 +500,7 @@ export class Szene {
       oeffnung: mische(alt.oeffnung, soll.oeffnung, weich), nah: soll.nah,
     };
     // Die Nahebene gehört zum Ort: Hinkt die Kamera nach, darf sie weder die Figur noch die Wand treffen.
-    if (s.ich.rolle === 'mensch' && l.gier === 0 && l.ort.z < 0) l.nah = Math.max(0.1, -l.ort.z + 0.06);
+    if (s.ich.rolle === 'mensch' && l.gier === 0 && l.ort.z < 0) l.nah = Math.max(0.1, -l.ort.z + RUECKWAND);
     this.lage = l;
     const k = this.kamera;
     k.position.set(l.ort.x, l.ort.y, l.ort.z);

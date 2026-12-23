@@ -6,6 +6,7 @@ import {
   BackSide,
   Color,
   DataTexture,
+  DoubleSide,
   LinearFilter,
   MeshBasicMaterial,
   MeshToonMaterial,
@@ -39,7 +40,8 @@ export function stufenVerlauf(): DataTexture {
 }
 
 export function baueFarbstoff(verlauf: DataTexture, uniformen: AlienUniformen): MeshToonMaterial {
-  const m = new MeshToonMaterial({ vertexColors: true, gradientMap: verlauf });
+  // Beidseitig: Schneidet die Nahebene den Arm an, sieht man innen seine Farbe und nicht die schwarze Umrisshülle.
+  const m = new MeshToonMaterial({ vertexColors: true, gradientMap: verlauf, side: DoubleSide, shadowSide: BackSide });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniformen);
     s.vertexShader = s.vertexShader
