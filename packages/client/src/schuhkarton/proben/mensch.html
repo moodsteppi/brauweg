@@ -20,6 +20,7 @@
       #leiste button.zeichen { background: #dce9ec; }
       #stand { position: fixed; top: max(8px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left)); padding: 4px 8px; border-radius: 8px; background: #fbf7ecd0; }
       .schild { position: fixed; padding: 2px 8px; border-radius: 8px; background: #fbf7ec; border: 1.5px solid #2d2a32; font-size: 13px; }
+      @media (max-height: 500px) { .schild { padding: 1px 5px; font-size: 10px; } }
       body.bild #leiste, body.bild #stand { display: none; }
     </style>
   </head>
