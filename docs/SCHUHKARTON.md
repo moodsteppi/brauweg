@@ -5,7 +5,8 @@ Ein riesiges, freundliches Alien hält einen bis drei kleine Menschen im Puppenh
 erfüllen, sie wollen hinaus.
 
 Stand: Alle Regeln sind gefüllt, und Bots spielen beide Rollen in einer Stufe. Eine Person allein kann sofort eine
-volle Runde spielen. Der Ausgleich zwischen Alien und Menschen ist noch nicht eingestellt.
+volle Runde spielen. Der Ausgleich ist mit Bots gemessen und zum Teil eingestellt (siehe „Ausgleich“): Die Menschen
+gewinnen noch zu oft.
 
 Sichtbar ist das Spiel auf Staging und in der Entwicklung, in der Produktion nicht
 (`packages/server/src/umfang.ts` und `packages/client/src/umfang.ts`, Kennung `schuhkarton`).
@@ -17,8 +18,8 @@ Sichtbar ist das Spiel auf Staging und in der Entwicklung, in der Produktion nic
 - **Zeit.** 4 Tage zu 75 s, 3 Nächte zu 40 s, danach höchstens 60 s Tischflucht. Offen sind am Tag 1 ein Zimmer,
   ab Tag 2 zwei, ab Tag 3 drei.
 - **Wünsche.** Morgens wählen die Menschen zwei von vier Wünschen, sonst entscheidet der Zufall. Zu jedem Wunsch
-  hat das Alien drei Dinge, von brav bis gefährlich. Der Griff ins Regal kostet 4 s Wegschauen.
-- **Nacht.** Das Alien schläft. Lärm weckt es, dann hat es 5 s Taschenlampe.
+  hat das Alien drei Dinge, von brav bis gefährlich, aber höchstens ein braves je Tag. Der Griff ins Regal kostet 4 s Wegschauen.
+- **Nacht.** Das Alien schläft. Lärm weckt es, dann hat es 8 s Taschenlampe.
 - **Sicht.** Das Alien sieht nur einen Bereich scharf, und seine eigene Hand verdeckt ihn. Decke, Vorhang und Schrank
   verstecken. Es kann Decken wegnehmen, eine Wand abheben und das Haus drehen.
 - **Prüfen und Heben.** 1, 2 oder 2 Prüfungen am Tag (bei 1, 2, 3 Menschen), eine falsche kostet ein Herz. Jeden
@@ -107,6 +108,27 @@ welche Ereignisse sie meldet. Daran hält sich jede Aufgabe, sonst schreiben zwe
   hängende und verharrende Bots), auf einem freien Rechner in etwa einer Minute. „Schleifen“ muss 0 sein: Sonst zieht ein
   Bot auf der Stelle am selben Möbel. `node dist/test/schuhkarton-rechenzeit.js` im Server
   misst einen Takt durch das echte Gateway mit vier Bots.
+
+### Ausgleich
+
+`node dist/test/ausgleich-simulation.js` im Kern spielt je 200 Runden mit 1, 2 und 3 Menschen, nur Bots, feste Startwerte.
+Die Schalter stehen im Kopf der Datei; `--setze=TURM.kletterZeit=4` probiert einen Wert, ohne ihn zu ändern, `--erster=100001`
+prüft mit anderen Startwerten gegen. 200 Runden heißt: auf 7 Prozentpunkte genau.
+
+Ziel: Das Alien gewinnt je zu 45 bis 55 %, kein Weg liegt unter 10 % oder über 50 % der Fluchten. Stand Dezember 2026:
+
+| Menschen | Alien gewinnt, vorher → jetzt | Turm / Tunnel / Paket vorher | jetzt |
+| --- | --- | --- | --- |
+| 1 | 0 → 28,5 % | 20,5 / 24,5 / 55 | 42,7 / 37,1 / 20,3 |
+| 2 | 0 → 24 % | 28,5 / 6 / 65,5 | 50,7 / 9,4 / 39,9 |
+| 3 | 4 → 35 % | 34,8 / 2,6 / 62,6 | 64,9 / 7,5 / 27,6 |
+
+- **Das Ziel ist noch nicht erreicht.** Die Menschen gewinnen zu oft, zu dritt führt der Turm zu weit.
+- Nachts nimmt der Alien-Bot den Becher nie, auch wach nicht (`bots/alien.ts`: erst `leuchten()`, dann `becher()`). Jede Flucht über Turm und Tunnel gelingt
+  gegen ihn deshalb von selbst. Mit einem Menschen als Alien werden diese Wege schwerer sein, als die Tabelle sagt.
+- `TURM.wandAbstand` wirkt über eine Eigenheit der Bots: Sie schieben genau bis 0,35 an die Wand. Menschen schieben einfach weiter.
+- Höchstens ein braves Ding je Tag: Ohne diese Regel gewann ein Alien, das nur Braves schenkt, 44 % statt 21 % beim Mischen; mit ihr
+  21 zu 19 %.
 
 ### Was verborgen bleibt
 

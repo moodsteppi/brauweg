@@ -11,7 +11,8 @@
  *   --setze=TURM.kletterZeit=4,LIEFERUNG.mitKiste.0=schwer    Werte aus werte.ts nur für diesen Lauf, zum Probieren;
  *                     nicht für JE_ZAHL (Prüfungen, Grabzeit, Herzen), das ist dort nicht veröffentlicht
  *   --kerne=10
- * Ein Fall ist eine Menschenzahl mal eine Wahl mal ein Regal. Drei Fälle zu 200 Runden dauern etwa eine Minute.
+ * Ein Fall ist eine Menschenzahl mal eine Wahl mal ein Regal. Drei Fälle zu 200 Runden dauern
+ * zwei bis vier Minuten, je nachdem, was der Rechner sonst tut; das Ergebnis ist dasselbe.
  * Ausgabe: eine Tabelle zum Einfügen. Letzte Zeile: dieselben Zahlen als JSON. Ausgang 1 bei Absturz oder Runde ohne Ende.
  *
  * Wahl und Regal ändern nichts an den Regeln und nichts an den Bots: Das Skript tauscht nur den Inhalt des offenen Regals
@@ -63,7 +64,7 @@ export function messe(startwert: number, { menschen, wahl, regal }: Fall): Messu
     entkommen: { turm: 0, tunnel: 0, paket: 0 }, nachspiel: 0, gefangen: 0, pruefungen: 0, falsch: 0, geschuettelt: 0, wuensche: 0, dinge: {}, leereFaecher: 0,
   };
   const schon = new Set<GeschenkArt>(), weg = new Map<number, Weg>();
-  // Direkt aus der Runde statt über eine Sicht: Die für jeden Takt mit einem Geräusch zu bauen, kostete ein Viertel der Rechenzeit.
+  // Direkt aus der Runde statt über eine Sicht: Die müsste für jeden Takt mit einem Geräusch neu gebaut werden.
   const gemerkt = (): readonly { ereignis: Ereignis }[] => (r as unknown as { gemerkt: { ereignis: Ereignis }[] }).gemerkt;
   let bravAmTag = 0, gelesen = 0;
 
