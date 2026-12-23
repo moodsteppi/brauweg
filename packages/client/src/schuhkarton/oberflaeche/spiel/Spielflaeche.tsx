@@ -68,7 +68,7 @@ export function Spielflaeche({ kopf, lage, ablauf, tu, onVerlassen, onSzene }: S
 
     /** Setzt die Welle an die Figur und die Geräusche an ihre Zimmer. */
     const stelle = (b: Bild, jetzt: number): void => {
-      const dt = Math.min(0.1, zuletzt === 0 ? 0 : jetzt - zuletzt), seiten = (halter.current?.clientWidth || 1) / (halter.current?.clientHeight || 1), s = b.bis;
+      const dt = Math.min(0.1, zuletzt === 0 ? 0 : jetzt - zuletzt), seiten = szene.seiten, s = b.bis;
       zuletzt = jetzt;
       const ich = eigeneFigur(s), w = welle.current;
       if (w && ich) {

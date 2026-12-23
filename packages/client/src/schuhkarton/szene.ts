@@ -145,6 +145,9 @@ export class Szene {
     return { aufrufe: calls, dreiecke: triangles, bilderJeSekunde: this.bilderJeSekunde };
   }
 
+  /** Breite durch Höhe. Von hier statt vom Halter: Den je Bild zu messen, zwingt den Browser jedes Mal zum Umbruch. */
+  get seiten(): number { return this.kamera.aspect; }
+
   /** Punkt auf Höhe `hoehe` unter einer Stelle des Bildschirms; null, wenn der Strahl darüber hinausgeht. */
   bodenpunkt(clientX: number, clientY: number, hoehe: number): Punkt | null {
     const r = this.renderer.domElement.getBoundingClientRect();
@@ -178,6 +181,7 @@ export class Szene {
   /**
    * Zeichnet jedes Modell einmal auf einen einzigen Bildpunkt. Danach liegen alle Formen und Programme schon auf
    * der Grafikkarte; sonst stockt das Bild genau dann, wenn das erste Geschenk oder die erste Decke erscheint.
+   * Auch was noch verborgen ist, kommt mit: Schlafblasen, Lichtkegel und Zeichen bauten ihr Programm sonst mitten im Spiel.
    */
   private waermeVor(): void {
     const { muster, becher, menschen } = this.vorrat, probe = new Group(), alle = [...muster.values()];
@@ -185,8 +189,8 @@ export class Szene {
     probe.add(...alle.map((m) => m.gruppe));
     if (becher) probe.add(becher.gruppe);
     this.szene.add(probe);
-    for (const m of menschen.values()) m.gruppe.visible = true;
-    this.hinweise.gruppe.visible = true;
+    const verborgen: Object3D[] = [];
+    this.szene.traverse((o) => { if (!o.visible) { o.visible = true; verborgen.push(o); } });
     // Was außerhalb des Bildes liegt, überspringt three.js; hier soll nichts übersprungen werden.
     const lose: Object3D[] = [];
     this.szene.traverse((o) => { if (o.frustumCulled) { o.frustumCulled = false; lose.push(o); } });
@@ -200,6 +204,7 @@ export class Szene {
     beide();
     for (const m of alle) m.zustand('normal');
     for (const o of lose) o.frustumCulled = true;
+    for (const o of verborgen) o.visible = false;
     this.szene.remove(probe);
     if (becher) { becher.gruppe.visible = false; this.szene.add(becher.gruppe); }
     for (const m of menschen.values()) m.gruppe.visible = false;
