@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { api } from '../api';
 import { CardBack, CardFront } from '../CardFace';
@@ -29,7 +29,7 @@ import { KtEigenesBild, KtFigur, KtPlatz, KtRaum, KtTisch, kartentischNeu } from
 import { haltungVon, useSitzHaltungen, type SitzSignal } from '../kartentisch/haltung';
 import { figurenAmTisch } from '../kartentisch/pinguine';
 import type { Figur } from '../startseite/lobby';
-import { prefersReducedMotion } from '../DealCeremony';
+import { useStichLiegen } from '../tisch/stich-liegen';
 import { SkatTipp } from '../lernen/SkatTipp';
 
 /** Grenzen der Tischgroesse — dieselben wie am Doppelkopf- und Zaubertisch. */
@@ -174,38 +174,12 @@ export function SkatTable({
    * in derselben Aktion ab, in der die dritte Karte faellt, und schickt `trick`
    * schon leer mit gefuelltem `lastTrick`. Genau wie am Doppelkopftisch wird
    * der letzte Stich deshalb hier noch anderthalb Sekunden weitergezeigt.
-   * `seenKey` verhindert das Aufblitzen beim Beitritt mitten in einer Gabe.
+   * Die letzten 0,44 s davon gleitet er zum Gewinner (neuer Kartentisch); bei
+   * reduzierter Bewegung liegt er stattdessen die vollen 1,5 s.
    */
   const lastTrick = view?.view.round?.lastTrick ?? null;
   const lastKey = lastTrick ? lastTrick.played.map((p) => p.card.id).join('.') : null;
-  const [frozenKey, setFrozenKey] = useState<string | null>(null);
-  /**
-   * Die letzten 0,44 s des Liegens gleitet der Stich zum Gewinner (neuer
-   * Kartentisch, dieselbe Bewegung wie am Doppelkopf). Vorher verschwand er
-   * nach 1,5 s einfach.
-   */
-  const [sweeping, setSweeping] = useState(false);
-  const seenKey = useRef<string | null | undefined>(undefined);
-  useEffect(() => {
-    if (seenKey.current === undefined) {
-      seenKey.current = lastKey;
-      return;
-    }
-    if (lastKey && lastKey !== seenKey.current) {
-      seenKey.current = lastKey;
-      setFrozenKey(lastKey);
-      setSweeping(false);
-      const gleiten = prefersReducedMotion() ? null : setTimeout(() => setSweeping(true), 1060);
-      const handle = setTimeout(() => {
-        setSweeping(false);
-        setFrozenKey((k) => (k === lastKey ? null : k));
-      }, 1500);
-      return () => {
-        clearTimeout(handle);
-        if (gleiten) clearTimeout(gleiten);
-      };
-    }
-  }, [lastKey]);
+  const { frozenKey, sweeping } = useStichLiegen(lastKey, 1060, 1500);
 
   /*
    * Vorklicken (Premove): Wer nicht am Zug ist, kann seine Karte schon
