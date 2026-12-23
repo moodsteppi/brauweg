@@ -104,12 +104,12 @@ const NACHT_TEPPICH: readonly (readonly [string, string])[] = [['A2', 'E4'], ['A
 const nacht: Stueck = {
   tempo: 60, takte: 8, wiegen: 0,
   takt(nr, durchgang) {
-    const noten = lies(NACHT_TROPFEN[(nr + (durchgang % 2) * 2) % 8]!, 'glas', 0.55);
+    const noten = lies(NACHT_TROPFEN[(nr + (durchgang % 2) * 2) % 8]!, 'glas', 0.8);
     if (nr % 2 === 0) {
       const [tief, hoch] = NACHT_TEPPICH[nr / 2]!;
       noten.push(
-        { schlag: 0, dauer: 7.8, midi: midiAus(tief), laut: 0.9, instrument: 'teppich' },
-        { schlag: 0, dauer: 7.8, midi: midiAus(hoch), laut: 0.35, instrument: 'teppich' },
+        { schlag: 0, dauer: 7.8, midi: midiAus(tief), laut: 0.55, instrument: 'teppich' },
+        { schlag: 0, dauer: 7.8, midi: midiAus(hoch), laut: 0.4, instrument: 'teppich' },
       );
     }
     // Die Uhr im dunklen Zimmer: tick, tack.
@@ -133,10 +133,10 @@ const flucht: Stueck = {
     const grund = midiAus(FLUCHT_GRUND[satz]!);
     const noten: Note[] = [];
     // Laufender Bass in Achteln: Grundton, dazwischen die Oktave. Das ist der Motor des Stücks.
-    for (let i = 0; i < 8; i += 1) noten.push({ schlag: i / 2, dauer: 0.42, midi: grund + (i % 4 === 3 ? 12 : i % 4 === 2 ? 7 : 0), laut: i % 2 ? 0.6 : 0.85, instrument: 'treiber' });
-    noten.push(...schlagwerk('pauke', [0, 2], 0.9, 45), ...schlagwerk('besen', [1, 3], 0.6), ...schlagwerk('rassel', [0.5, 1.5, 2.5, 3.5], 0.3));
+    for (let i = 0; i < 8; i += 1) noten.push({ schlag: i / 2, dauer: 0.42, midi: grund + (i % 4 === 3 ? 12 : i % 4 === 2 ? 7 : 0), laut: i % 2 ? 0.55 : 0.7, instrument: 'treiber' });
+    noten.push(...schlagwerk('pauke', [0, 2], 0.55, 45), ...schlagwerk('besen', [1, 3], 0.6), ...schlagwerk('rassel', [0.5, 1.5, 2.5, 3.5], 0.3));
     // Zwei Takte Anlauf ohne Melodie, damit der Wechsel erst treibt und dann singt.
-    if (durchgang > 0 || nr >= 2) noten.push(...lies(FLUCHT_MELODIE[satz]!, 'stich', nr >= 8 ? 0.8 : 0.65));
+    if (durchgang > 0 || nr >= 2) noten.push(...lies(FLUCHT_MELODIE[satz]!, 'stich', nr >= 8 ? 1 : 0.85));
     if (satz === 7) noten.push(...schlagwerk('holz', [2, 2.5, 3, 3.5], 0.45, 84));
     return noten;
   },
@@ -151,7 +151,7 @@ const ende: Stueck = {
   tempo: 76, takte: 8, wiegen: 0,
   takt: (nr) => [
     ...lies(ENDE_MELODIE[nr]!, 'kalimba', 0.8),
-    { schlag: 0, dauer: 3.8, midi: midiAus(ENDE_GRUND[nr]!), laut: 0.6, instrument: 'teppich' },
+    { schlag: 0, dauer: 3.8, midi: midiAus(ENDE_GRUND[nr]!), laut: 0.35, instrument: 'teppich' },
     { schlag: 2, dauer: 0.8, midi: midiAus(ENDE_GRUND[nr]!) + 12, laut: 0.5, instrument: 'bass' },
   ],
 };
@@ -169,8 +169,9 @@ export function instrumentRezept(n: Note, schlagS: number): Rezept {
     case 'floete': return [{ quelle: 'triangle', ab: 0, dauer: d * 0.95, laut: n.laut, hoehe: beben([[0, hz * 0.985], [0.05, hz], [d, hz]], 5.2, 0.007), huelle: bogen(d * 0.95, 0.04, d * 0.4) }];
     case 'bass': return [perk('triangle', hz * 1.02, hz, d, n.laut, 0, { art: 'lowpass', q: 0.8, bahn: [[0, 1200], [d, 300]] })];
     case 'zupf': return [perk('square', hz, hz, d, n.laut * 0.6, 0, { art: 'lowpass', q: 0.8, bahn: [[0, 1700], [d, 500]] })];
-    case 'treiber': return [perk('sawtooth', hz, hz, d * 0.95, n.laut * 0.8, 0, { art: 'lowpass', q: 2.5, bahn: [[0, 1500], [d * 0.95, 320]] })];
-    case 'stich': return [perk('square', hz, hz, Math.min(0.24, d), n.laut * 0.55, 0, { art: 'lowpass', q: 1.2, bahn: [[0, 3400], [0.24, 900]] })];
+    // Gehalten statt gezupft: Der Druck kommt aus der Dauer, nicht aus einer Spitze, die der Begrenzer kappt.
+    case 'treiber': return [{ quelle: 'sawtooth', ab: 0, dauer: d * 0.95, laut: n.laut * 0.7, hoehe: [[0, hz], [d, hz]], huelle: bogen(d * 0.95, 0.006, d * 0.45), filter: { art: 'lowpass', q: 1.5, bahn: [[0, 1500], [d * 0.95, 420]] } }];
+    case 'stich': return [perk('square', hz, hz, Math.min(0.3, d * 1.3), n.laut * 0.5, 0, { art: 'lowpass', q: 1.2, bahn: [[0, 3400], [0.24, 900]] })];
     case 'teppich': return [{ quelle: 'triangle', ab: 0, dauer: d, laut: n.laut, hoehe: beben([[0, hz], [d, hz]], 0.45, 0.004), huelle: bogen(d, d * 0.3, d * 0.35) }];
     case 'rassel': return [zisch('highpass', 5200, 6800, 0.6, 0.05, n.laut)];
     case 'besen': return [zisch('bandpass', 2300, 1300, 0.6, 0.14, n.laut)];

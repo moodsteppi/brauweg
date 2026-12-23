@@ -85,7 +85,7 @@ export function klanglaenge(kanaele: readonly Zahlen[]): number {
   return 0;
 }
 
-/** Größter Sprung zwischen zwei Werten in den letzten 5 ms vor dem Ende: Ein harter Abriss knackt. */
+/** Betrag des allerletzten Werts. Bei einem Einzelklang muss er 0 sein: Dann ist alles verklungen. */
 export function endwert(kanaele: readonly Zahlen[]): number {
   return Math.max(...kanaele.map((k) => Math.abs(k[k.length - 1]!)));
 }

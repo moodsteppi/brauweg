@@ -117,10 +117,10 @@ export const KLAENGE: Record<Ereignisname, Klang> = {
       const h = streue(r, 130, 0.06);
       return [
         // Erst das Knarren, das ankündigt, dann der Bruch.
-        { quelle: 'sawtooth', ab: 0, dauer: 0.36, laut: 0.5, hoehe: [[0, h * 0.7], [0.36, h * 1.7]], huelle: ruckeln(r, 0.36, 6), filter: { art: 'bandpass', q: 3, bahn: [[0, 700], [0.36, 1500]] } },
-        zisch('highpass', 900, 500, 0.7, 0.16, 1, 0.36),
-        perk('square', 340, 120, 0.3, 0.7, 0.36, { art: 'lowpass', q: 1, bahn: [[0, 2600], [0.3, 500]] }),
-        ...plumps(150, 0.34, 0.9, 0.44),
+        { quelle: 'sawtooth', ab: 0, dauer: 0.36, laut: 0.9, hoehe: [[0, h * 0.7], [0.36, h * 1.7]], huelle: ruckeln(r, 0.36, 6), filter: { art: 'bandpass', q: 3, bahn: [[0, 700], [0.36, 1500]] } },
+        zisch('bandpass', 1500, 700, 0.5, 0.3, 0.8, 0.36, 0.006),
+        perk('square', 340, 120, 0.4, 0.55, 0.36, { art: 'lowpass', q: 1, bahn: [[0, 2600], [0.4, 700]] }),
+        ...plumps(150, 0.34, 0.5, 0.48),
       ];
     },
   },
@@ -164,7 +164,7 @@ export const KLAENGE: Record<Ereignisname, Klang> = {
     baue: (r) => [
       // Ein Möbel hebt ab: Holz ächzt, die Luft zieht nach oben.
       { quelle: 'triangle', ab: 0, dauer: 0.75, laut: 0.7, hoehe: [[0, 150], [0.75, 430]], huelle: bogen(0.75, 0.2, 0.25) },
-      { quelle: 'sawtooth', ab: 0, dauer: 0.6, laut: 0.35, hoehe: [[0, 95], [0.6, 160]], huelle: ruckeln(r, 0.6, 6), filter: { art: 'bandpass', q: 3, bahn: [[0, 600], [0.6, 1100]] } },
+      { quelle: 'sawtooth', ab: 0, dauer: 0.6, laut: 0.8, hoehe: [[0, 95], [0.6, 160]], huelle: ruckeln(r, 0.6, 6), filter: { art: 'bandpass', q: 3, bahn: [[0, 600], [0.6, 1100]] } },
     ],
   },
   fund: {
@@ -175,7 +175,7 @@ export const KLAENGE: Record<Ereignisname, Klang> = {
     familie: 'signal', stufe: 'mittel', wichtig: 3, pause: 0.3,
     baue: () => [
       kalimba(62, 0, 0.25), kalimba(61, 0.18, 0.25),
-      { quelle: 'triangle', ab: 0.36, dauer: 0.6, laut: 1, hoehe: beben([[0, midiHz(60)], [0.6, midiHz(55)]], 7, 0.02), huelle: bogen(0.6, 0.02, 0.4) },
+      { quelle: 'sawtooth', ab: 0.36, dauer: 0.6, laut: 0.8, hoehe: beben([[0, midiHz(60)], [0.6, midiHz(55)]], 7, 0.02), huelle: bogen(0.6, 0.02, 0.4), filter: { art: 'lowpass', q: 1, bahn: [[0, 1300], [0.6, 500]] } },
     ],
   },
   hochheben: {
@@ -201,7 +201,7 @@ export const KLAENGE: Record<Ereignisname, Klang> = {
     baue: (r) => [
       { quelle: 'rauschen', ab: 0, dauer: 2.2, laut: 1, huelle: [[0, 0], [0.6, 0.6], [1.3, 1], [1.7, 0.8], [2.2, 0]], filter: { art: 'lowpass', q: 1, bahn: [[0, 260], [1.3, 900], [2.2, 300]] } },
       { quelle: 'sawtooth', ab: 0, dauer: 1.9, laut: 0.6, hoehe: [[0, 62], [1.4, 104], [1.9, 74]], huelle: ruckeln(r, 1.9, 13), filter: { art: 'bandpass', q: 2, bahn: [[0, 420], [1.4, 1100], [1.9, 600]] } },
-      ...plumps(95, 0.5, 0.9, 1.5),
+      ...plumps(95, 0.5, 0.5, 1.5),
     ],
   },
   rutschen: {
