@@ -63,17 +63,19 @@ function ellipse(rx: number, ry: number, rz: number, ton: string, x: number, y: 
   koerper(new SphereGeometry(1, 20, 14), ton, x, y, z, wohin).scale.set(rx, ry, rz);
 }
 
-/** Vergleichsmensch, 1,1 hoch, Radius 0,25 — nur Maßstab, nicht das Spielmodell. */
+/** Vergleichsmensch, 1,1 hoch, Radius 0,25, in den Farben von Mensch 0 — nur Maßstab, nicht das Spielmodell. */
 function mensch(ton: string, x: number, z: number, y = 0, wohin: Object3D = szene): Group {
   const g = new Group();
   for (const s of [-1, 1]) {
-    ellipse(0.075, 0.2, 0.08, '#2d2a32', s * 0.085, 0.2, 0, g);
+    ellipse(0.075, 0.2, 0.08, '#2d3a4a', s * 0.085, 0.2, 0, g);
+    ellipse(0.06, 0.04, 0.1, '#fbf7ec', s * 0.085, 0.04, 0.02, g);
     ellipse(0.055, 0.16, 0.06, ton, s * 0.2, 0.52, 0.02, g);
-    ellipse(0.05, 0.05, 0.05, '#f0c9a4', s * 0.21, 0.38, 0.05, g);
+    ellipse(0.05, 0.05, 0.05, '#f2cda6', s * 0.21, 0.38, 0.05, g);
   }
   ellipse(0.2, 0.22, 0.16, ton, 0, 0.5, 0, g);
-  ellipse(0.21, 0.215, 0.2, '#f0c9a4', 0, 0.86, 0.01, g);
-  ellipse(0.222, 0.17, 0.21, '#2d2a32', 0, 0.945, -0.04, g);
+  ellipse(0.21, 0.215, 0.2, '#f2cda6', 0, 0.86, 0.01, g);
+  ellipse(0.222, 0.17, 0.21, '#5b3a2c', 0, 0.945, -0.04, g);
+  ellipse(0.11, 0.045, 0.1, '#dba63c', 0, 0.665, 0.03, g);
   for (const s of [-1, 1]) ellipse(0.02, 0.028, 0.012, '#2d2a32', s * 0.07, 0.83, 0.2, g);
   g.position.set(x, y, z);
   wohin.add(g);
@@ -156,7 +158,8 @@ function uebersicht(richtung: Vector3, titel: string): void {
   const ort = (k: number): [number, number] => [((k % spalten) - (spalten - 1) / 2) * dx, (Math.floor(k / spalten) - (zeilen - 1) / 2) * dz];
   MOEBELARTEN.forEach((art, k) => {
     const [x, z] = ort(k);
-    stelle(art, x - 0.35, z);
+    // Das Turmseil hängt über drei Meter hoch; weiter vorn verdeckt es die Reihe dahinter nicht.
+    stelle(art, x - 0.35, z + (art === 'turmseil' && richtung.z > 0.1 ? 1.6 : 0));
     // Neben jedem Stück derselbe Mensch: So ist die Größe ohne Rechnen zu sehen.
     mensch('#5f97a8', x + 1.12, z + 0.2);
   });
@@ -170,7 +173,8 @@ function uebersicht(richtung: Vector3, titel: string): void {
 
 /** Jede Art von oben, von vorn, von hinten und von der Seite, das größte Maß genau 40 CSS-Pixel. */
 function klein(): void {
-  const px = 40, zelle = 50, je = 4, gruppeB = zelle * je + 16, spalten = Math.max(1, Math.floor(innerWidth / gruppeB)), zeileH = zelle + 16;
+  // Am Handy rücken die Zellen zusammen; die 40 Pixel bleiben, sonst sagte die Tafel nichts aus.
+  const px = 40, zelle = innerHeight < 500 ? 42 : 50, je = 4, gruppeB = zelle * je + (innerHeight < 500 ? 0 : 16), spalten = Math.max(1, Math.floor(innerWidth / gruppeB)), zeileH = zelle + 16;
   const blicke: [Vector3, Vector3][] = [
     [new Vector3(0, 1, 0), new Vector3(0, 0, -1)], [new Vector3(0, 0.25, 1), new Vector3(0, 1, 0)],
     [new Vector3(0, 0.25, -1), new Vector3(0, 1, 0)], [new Vector3(1, 0.25, 0), new Vector3(0, 1, 0)],
@@ -182,7 +186,7 @@ function klein(): void {
   renderer.setScissorTest(true);
   MOEBELARTEN.forEach((art, k) => {
     const m = stelle(art, 0, 0), { b, t, h } = m.masse;
-    const x0 = (k % spalten) * gruppeB + 8, y0 = Math.floor(k / spalten) * zeileH + 30;
+    const x0 = (k % spalten) * gruppeB + (innerWidth - spalten * gruppeB) / 2, y0 = Math.floor(k / spalten) * zeileH + (innerHeight < 500 ? 0 : 30);
     sonneAuf(new Vector3(0, h / 2, 0), 2.5);
     // Ein Maßstab für alle vier Ansichten: So groß ist das Stück im Spiel, keine Ansicht wird geschönt.
     const halb = (Math.max(b, t, h) / 2) * (zelle / px);
@@ -202,7 +206,7 @@ function klein(): void {
     schild(art, x0 + (zelle * je) / 2, y0 + zelle);
   });
   stuecke.length = 0;
-  stand.textContent = 'je Art: oben · vorn · hinten · Seite, 40 px';
+  stand.textContent = innerHeight < 500 ? '' : 'je Art: oben · vorn · hinten · Seite, 40 px';
 }
 
 const ZUSTAENDE: MoebelZustand[] = ['normal', 'gezogen', 'verdeckt', 'offen', 'wackelt'];
@@ -225,14 +229,14 @@ function verlauf(): void {
   const reihen: [MoebelArt, MoebelZustand][] = [['tisch', 'verdeckt'], ['kiste', 'offen'], ['schrank', 'offen']], zeiten = [0.05, 0.15, 0.25, 0.4, 0.7, 1.4];
   boden(80, 80, 0, 0);
   reihen.forEach(([art, zustand], r) => zeiten.forEach((zeit, k) => {
-    const m = stelle(art, (k - 2.5) * 2.3, (r - 1) * 2.6);
+    const m = stelle(art, (k - 2.5) * 2.3, (r - 1) * 3.6);
     m.aktualisieren(1 / 60);
     m.zustand(zustand);
     for (let s = 0; s < zeit * 60; s++) m.aktualisieren(1 / 60);
   }));
   sonneAuf(new Vector3(), 9);
-  const kamera = rahme(new Vector3(-7, 0, -4), new Vector3(7, 1.2, 4), new Vector3(0.05, 0.75, 1), 20);
-  zeiten.forEach((zeit, k) => schildAn(`${zeit.toLocaleString('de-DE')} s`, new Vector3((k - 2.5) * 2.3, 0, 3.7)));
+  const kamera = rahme(new Vector3(-7, 0, -4.4), new Vector3(7, 1.2, 5), new Vector3(0.05, 0.75, 1), 20);
+  zeiten.forEach((zeit, k) => schildAn(`${zeit.toLocaleString('de-DE')} s`, new Vector3((k - 2.5) * 2.3, 0, 4.7)));
   zeichne(kamera, 'Verlauf nach dem Umschalten');
 }
 
