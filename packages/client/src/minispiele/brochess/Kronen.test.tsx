@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -8,7 +11,9 @@ import type { Farbe } from './sicht';
 /*
  * Eine Krone faellt nur, wenn sie verloren geht, waehrend man zusieht. jsdom
  * spielt keine Animation ab — geprueft wird, welche Krone die Klasse traegt,
- * an der allein die Animation haengt (BroChess.module.css, .kroneFaellt).
+ * an der die Animation haengt. Dass sie NUR dort haengt, sagt die Klasse nicht:
+ * Der alte Fehler sass als `animation` an `.kroneWeg`, und dagegen waeren alle
+ * Klassenpruefungen gruen. Darum liest der letzte Test das Stylesheet selbst.
  */
 
 afterEach(cleanup);
@@ -61,5 +66,14 @@ describe('Kronen beim Drei-Schach', () => {
     rerender(kronen(2, 'b', 0));
     expect(mit(container, stil.kroneWeg)).toEqual([1, 2]);
     expect(mit(container, stil.kroneFaellt)).toEqual([]);
+  });
+
+  it('haengt die Animation im Stylesheet nur an die eben verlorene Krone', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/minispiele/brochess/BroChess.module.css'), 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, '');
+    const animiert = [...css.matchAll(/([^{}]*\.krone[^{}]*)\{([^{}]*)\}/g)]
+      .filter(([, , regeln]) => /animation(-name)?:(?!\s*none)/.test(regeln!))
+      .map(([, auswahl]) => auswahl!.trim());
+    expect(animiert).toEqual(['.kroneFaellt']);
   });
 });
