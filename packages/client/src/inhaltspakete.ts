@@ -83,13 +83,15 @@ export function useInhaltsSperren(spiel: string): (feld: string, wert: string) =
 /**
  * Die Meldung zu einem abgelehnten Tisch: Fehlt ein Paket, sagt es das
  * Woerterbuch (mit dem Weg in den Shop) — sonst bleibt der bisherige Satz
- * des Bildschirms stehen.
+ * des Bildschirms stehen. In der App steht nur, dass es gesperrt ist: aus
+ * demselben Grund wie bei `sperrgrund`.
  *
  * Nach Form gefragt statt mit `instanceof ApiError`: Die Bildschirmproben
  * ersetzen `../api` durch eine Attrappe ohne die Klasse, und ein Fehlerpfad,
  * der dort selbst wirft, verdeckte den eigentlichen Fehler.
  */
-export function tischFehler(fehler: unknown, sonst: string): string {
+export function tischFehler(fehler: unknown, sonst: string, app: boolean = inApp): string {
   const f = fehler as { code?: unknown; messageKey?: unknown } | null;
-  return f?.code === 'inhaltspaketFehlt' && typeof f.messageKey === 'string' ? t(f.messageKey) : sonst;
+  if (f?.code !== 'inhaltspaketFehlt' || typeof f.messageKey !== 'string') return sonst;
+  return app ? 'Dieses Spielpaket ist noch nicht freigeschaltet.' : t(f.messageKey);
 }

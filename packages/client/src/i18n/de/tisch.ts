@@ -110,6 +110,9 @@ export default {
 
   'tisch.zuruf': 'Zuruf',
   'tisch.zuruf.gesperrt': 'Gesperrte Zurufe gibt es im Shop.',
+  // Nur in der App (tisch/zuruf-weg.ts): dort verkauft der Shop keine Zurufe.
+  'tisch.zuruf.spind': 'Weitere Zurufe gibt es gegen Münzen in deinem Profil: im Spind unter „Zurufe“.',
+  'tisch.zuruf.zu': 'Weitere Zurufe sind noch nicht freigeschaltet.',
 
   'tisch.anfragen': 'Beitrittsanfragen',
   'tisch.anfragen.titel': 'Möchten mitspielen',

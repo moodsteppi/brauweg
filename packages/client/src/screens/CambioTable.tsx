@@ -5,7 +5,7 @@ import { CardBack, CardFront } from '../CardFace';
 import { Ladekreis } from '../Ladekreis';
 import type { Deck } from '../decks';
 import { szeneBild } from '../szenen';
-import { EmoteBlase, EmoteLeiste } from '../tisch/emote';
+import { EmoteBlase, EmoteLeiste, ZurufHinweis } from '../tisch/emote';
 import type {
   Action,
   CambioGameView,
@@ -446,15 +446,12 @@ export function CambioTable({
       {meinSitz !== null && emotes[meinSitz] && <EmoteBlase emote={emotes[meinSitz]!} />}
 
       {zeigeEmoteHinweis && (
-        <div className="doko-sheet" onClick={() => setZeigeEmoteHinweis(false)}>
-          <div className="doko-sheet-card" onClick={(e) => e.stopPropagation()}>
-            <h2>{t('cambio.zurufe.titel')}</h2>
-            <p className="muted">{t('cambio.zurufe.text')}</p>
-            <button className="primary" onClick={() => setZeigeEmoteHinweis(false)}>
-              {t('cambio.allesKlar')}
-            </button>
-          </div>
-        </div>
+        <ZurufHinweis
+          titel={t('cambio.zurufe.titel')}
+          text={t('cambio.zurufe.text')}
+          knopf={t('cambio.allesKlar')}
+          onClose={() => setZeigeEmoteHinweis(false)}
+        />
       )}
 
       {zeigeAbrechnung && round.result && (

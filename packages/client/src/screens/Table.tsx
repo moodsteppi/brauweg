@@ -12,7 +12,7 @@ import {
 import { sortByOrder } from '../cardsort';
 import type { Deck } from '../decks';
 import { szeneBild } from '../szenen';
-import { EmoteBlase, EmoteLeiste } from '../tisch/emote';
+import { EmoteBlase, EmoteLeiste, ZurufHinweis } from '../tisch/emote';
 import { gameTypeLabel, rankLabel, t } from '../i18n';
 import { tf } from '../i18n/einsetzen';
 import type { Action, Card, RoundResult } from '../protocol';
@@ -1083,15 +1083,12 @@ export function Table({
       {/* Kein Weg in den Shop mitten aus der Partie: Wer hier sitzt, spielt.
           Der Hinweis sagt, wo es sie gibt, und laesst den Tisch in Ruhe. */}
       {zeigeEmoteHinweis && (
-        <div className="doko-sheet" onClick={() => setZeigeEmoteHinweis(false)}>
-          <div className="doko-sheet-card" onClick={(e) => e.stopPropagation()}>
-            <h2>{t('doko.zuruf.titel')}</h2>
-            <p className="muted">{t('doko.zuruf.text')}</p>
-            <button className="primary" onClick={() => setZeigeEmoteHinweis(false)}>
-              {t('doko.weiterSpielen')}
-            </button>
-          </div>
-        </div>
+        <ZurufHinweis
+          titel={t('doko.zuruf.titel')}
+          text={t('doko.zuruf.text')}
+          knopf={t('doko.weiterSpielen')}
+          onClose={() => setZeigeEmoteHinweis(false)}
+        />
       )}
 
       {zeigeLetzten && round?.lastTrick && (

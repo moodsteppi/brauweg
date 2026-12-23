@@ -217,7 +217,7 @@ export default {
   'error.nurAdmin': 'Only admins can do that.',
   'error.tarnnameVergeben': 'Someone else already uses that name. Please pick another one.',
   'error.echterNameVergeben': 'Your real name has been taken in the meantime. Please contact us.',
-  'error.emoteNichtGekauft': 'This emote is available in the shop.',
+  'error.emoteNichtGekauft': 'You do not have this emote yet.',
   'error.itemNotOwned': "You don't own this yet.",
   'error.itemWrongSlot': 'This goes in a different slot.',
   'error.packUnknown': "This offer doesn't exist.",
