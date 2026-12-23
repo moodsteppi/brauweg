@@ -11,6 +11,7 @@ import { EinwilligungsBanner } from './EinwilligungsBanner';
 import { Schirmschutz, horcheAufNachladefehler } from './schirmschutz';
 import { musikAn, starteKlang } from './klang';
 import { pcClientEinrichten } from './pc-client';
+import { isDevFlag, istProbe } from './werkzeug-zugang';
 import './styles.css';
 import './app-hintergrund.css';
 import './screens/hub-holzrahmen.css';
@@ -56,19 +57,10 @@ if (!root) throw new Error('Kein Wurzelelement gefunden');
  * - /?dev=werkstatt — Avatar-Vorschau wie im Spiel
  * - /?dev=runner — Endless-Runner-Platzhalter
  * - /?dev=truhe — Truhenöffnung
- * Manche Browser/Embeds liefern fälschlich ?dev%3D… — das fangen wir ab.
+ *
+ * Wie die Proben darunter nur im Dev-Server, auf staging und lokal — nie in
+ * der Produktion. Der Schalter samt Grund steht in `werkzeug-zugang.ts`.
  */
-function isDevFlag(name: string): boolean {
-  const { search, hash, pathname } = window.location;
-  const params = new URLSearchParams(search);
-  if (params.get('dev') === name) return true;
-  if (params.has(`dev=${name}`)) return true;
-  const decoded = decodeURIComponent(search);
-  if (new RegExp(`(?:^|[?&])dev=${name}(?:&|$)`).test(decoded)) return true;
-  if (pathname === `/dev/${name}` || pathname.endsWith(`/dev/${name}`)) return true;
-  if (hash === `#${name}` || hash === `#/dev/${name}` || hash.includes(`dev=${name}`)) return true;
-  return false;
-}
 
 /**
  * Proben unter `/probe/…` — Entwuerfe, die nebeneinander verglichen werden
@@ -116,13 +108,6 @@ function isDevFlag(name: string): boolean {
  * vorgerenderte Bildfolgen (`src/figuren3d/`). Damit war die Probe erledigt und
  * ist samt ihrer Modelle geloescht.
  */
-function istProbe(name: string): boolean {
-  const { pathname, hash, search } = window.location;
-  if (pathname === `/probe/${name}`) return true;
-  if (hash === `#/probe/${name}`) return true;
-  return new URLSearchParams(search).get('probe') === name;
-}
-
 const probeBroChess = istProbe('brochess');
 const probeBroBluff = import.meta.env.DEV && istProbe('brobluff');
 const probeDreckBro = istProbe('dreckbro');
@@ -159,8 +144,9 @@ const devRunner = isDevFlag('runner');
 const devTruhe = isDevFlag('truhe');
 /**
  * Dev-Bereich des BroweGGames-Cups: `/dev/cup` (Kennwort, nur gegen staging).
- * Auch im fertigen Bau, weil auf staging getestet wird — geschützt ist er
- * über den Server, der die Routen auf der Produktion gar nicht anbietet.
+ * Auch im fertigen Bau, weil auf staging getestet wird. In der Produktion
+ * bietet der Server die Routen gar nicht an, und `isDevFlag` öffnet die Seite
+ * dort nicht.
  */
 const devCup = isDevFlag('cup');
 const CupDev = lazy(() => import('./cup/CupDev').then((m) => ({ default: m.CupDev })));
