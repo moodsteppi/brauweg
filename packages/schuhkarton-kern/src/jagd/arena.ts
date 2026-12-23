@@ -58,8 +58,8 @@ const MOEBELMASS: Record<MoebelArt, { b: number; t: number; h: number; rund?: bo
 };
 const MOEBELPLAETZE: readonly [MoebelArt, number, number][] = [
   // Die Würfel stehen so, dass man von ihnen aus die Kante der seitlichen Stege greifen kann.
-  ['wuerfel', 4.6, 4.9], ['buecher', 7, 5.3], ['garnrolle', 5.6, 7.7], ['streichholz', 8, 7.5], ['radiergummi', 8.6, 10.9],
-  ['wuerfel', 19.4, 4.9], ['buecher', 17, 5.3], ['garnrolle', 18.6, 7.7], ['streichholz', 16.2, 7.5], ['radiergummi', 15.4, 10.9],
+  ['wuerfel', 4.6, 4.9], ['buecher', 7, 5.3], ['garnrolle', 5.6, 7.6], ['streichholz', 8, 7.5], ['radiergummi', 8.6, 10.9],
+  ['wuerfel', 19.4, 4.9], ['buecher', 17, 5.3], ['garnrolle', 18.6, 7.6], ['streichholz', 16.2, 7.5], ['radiergummi', 15.4, 10.9],
 ];
 export const MOEBEL_FEST: readonly (Flaeche & { art: MoebelArt })[] = MOEBELPLAETZE.map(([art, x, z], i) => {
   const { h, ...m } = MOEBELMASS[art];
@@ -249,8 +249,9 @@ export function kanteBei(ort: Punkt, richtung: Punkt, ab: number, bis: number, z
 
 /** Grundriss (quer und längs zur Blickrichtung) und Höhe; `hoch` ist der größte Höhenunterschied, den es überbrückt. */
 export const BAUMASS: Record<BauwerkArt, { quer: number; laengs: number; h: number; hoch: number }> = {
-  leiter: { quer: 0.8, laengs: 0.8, h: 0, hoch: EBENE.e1 },
-  hakenseil: { quer: 0.5, laengs: 0.8, h: 0, hoch: EBENE.e2 },
+  // Einen halben Meter tief: So passt der Fuß noch zwischen den hinteren Steg und das Gleis.
+  leiter: { quer: 0.8, laengs: 0.5, h: 0, hoch: EBENE.e1 },
+  hakenseil: { quer: 0.5, laengs: 0.5, h: 0, hoch: EBENE.e2 },
   sprungfeder: { quer: 0.9, laengs: 0.9, h: 0.2, hoch: 0 },
   rampe: { quer: 1.1, laengs: 3.6, h: 0, hoch: EBENE.e1 },
   ballonkorb: { quer: 1.4, laengs: 1.4, h: 0.3, hoch: EBENE.rand },
@@ -287,7 +288,8 @@ export function passt(
   // Eben und getragen: Mitte und Ecken stehen auf derselben Höhe.
   for (const [i, j] of [[0, 0], [-1, -1], [-1, 1], [1, -1], [1, 1]] as const) {
     const x = r.x + i * (r.b / 2 - 0.05), z = r.z + j * (r.t / 2 - 0.05), f = flaecheUnter(x, z, ort.y + 0.02, zusatz);
-    if (!f || f.schraege || Math.abs(f.y - ort.y) > 0.02) return false;
+    // Auf dem Glas nicht: Dort setzt die Hand Gefangene ab.
+    if (!f || f.schraege || Math.abs(f.y - ort.y) > 0.02 || f.id.startsWith('glas-')) return false;
   }
   if (ort.y < 0.02 && aufGleis(r)) return false;
   const oben = ort.y + ort.hoehe;

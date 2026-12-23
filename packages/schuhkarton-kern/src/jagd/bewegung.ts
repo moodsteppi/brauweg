@@ -165,8 +165,9 @@ function klettern(f: Lauffigur, lenkung: Punkt, umfeld: Umfeld, dt: number): voi
   if (f.sprungWunsch > 0) {
     fallenLassen(f);
     f.sprungWunsch = 0;
-    f.vx = -zu.x * KLETTERN.abstoss;
-    f.vz = -zu.z * KLETTERN.abstoss;
+    // + 0 gegen -0, siehe gelesen().
+    f.vx = -zu.x * KLETTERN.abstoss + 0;
+    f.vz = -zu.z * KLETTERN.abstoss + 0;
     f.tempo = 0;
     return;
   }
@@ -226,6 +227,17 @@ function greifeSprossen(f: Lauffigur, lenkung: Punkt, umfeld: Umfeld): void {
 
 // ---------------------------------------------------------------- Laufen, springen, fallen
 
+/**
+ * Hinter dem Glas bleiben nur 30 cm bis zur Wand. Wer dort hineinfällt, würde zwischen beiden hin- und hergeschoben und käme
+ * nie frei; deshalb rutscht er an der Wand entlang bis neben das Glas.
+ */
+function anDerWandVorbei(p: Punkt, x: number, r: number, k: Flaeche): Punkt {
+  const z = klemme(p.z, INNEN.z0 + r, INNEN.z1 - r);
+  if (z === p.z) return p;
+  const weit = k.b / 2 + r, seitlich = Math.sqrt(Math.max(0, weit * weit - (z - k.z) ** 2));
+  return { x: k.x + (x < k.x ? -seitlich : seitlich), z };
+}
+
 /** Schiebt den Körper aus allem heraus, was seitlich im Weg steht. null = eingeklemmt. */
 function freigeschoben(x: number, y: number, z: number, stufe: number, zusatz: readonly Flaeche[]): Punkt | null {
   const r = MENSCH.radius;
@@ -235,8 +247,9 @@ function freigeschoben(x: number, y: number, z: number, stufe: number, zusatz: r
     z = klemme(z, INNEN.z0 + r, INNEN.z1 - r);
     for (const liste of [FEST, zusatz]) for (const k of liste) {
       if (!stehtImWeg(k, x, z, y, stufe)) continue;
-      const p = kreisGegen(x, z, r, k);
+      let p = kreisGegen(x, z, r, k);
       if (!p) continue;
+      if (k.rund) p = anDerWandVorbei(p, x, r, k);
       geschoben ||= Math.hypot(p.x - x, p.z - z) > EPS;
       x = p.x; z = p.z;
     }
