@@ -4,6 +4,7 @@
  * Ohne `?bild=` steht ein Bauwerk zum Drehen und Umschalten da. Mit `?bild=<name>` ein Standbild, die Zeit in
  * festen Schritten vorgespult, damit jede Aufnahme wiederholbar ist. Namen: siehe BILDER.
  * `?blick=alien` nimmt die Kamera des Aliens, 15 m breit: So klein ist alles im Spiel.
+ * Acht Lagen nebeneinander sind breiter als diese 15 m; `&schub=<m>` rückt die Kamera zur Seite (-3.9 und 3.9 zeigen alle).
  */
 import {
   ACESFilmicToneMapping, BoxGeometry, Color, DirectionalLight, HemisphereLight, Mesh, MeshToonMaterial, PCFShadowMap,
@@ -18,7 +19,7 @@ import { baueTeil, baueTeile, TEILARTEN, teilsymbol, type Teillage } from '../mo
 
 const frage = new URLSearchParams(location.search);
 const guete: Guete = frage.get('guete') === 'niedrig' ? 'niedrig' : 'hoch';
-const bildname = frage.get('bild'), alien = frage.get('blick') === 'alien';
+const bildname = frage.get('bild'), alien = frage.get('blick') === 'alien', schub = Number(frage.get('schub') ?? 0) || 0;
 const stand = document.getElementById('stand')!;
 
 const renderer = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: bildname !== null });
@@ -173,7 +174,7 @@ function raster(zeilen: readonly (readonly Zelle[])[], titel: string): void {
   for (const [m, c] of modelle) { m.zustand(c.lage, c.angaben); if (c.benutzt !== undefined) m.benutzen(); }
   for (const [m, c] of modelle) for (let s = 0; s < Math.round((c.nach ?? c.benutzt ?? 0) * 60); s++) m.aktualisieren(1 / 60);
   sonneAuf(new Vector3(0, 0, z / 2), Math.max((spalten * dx) / 2, z / 2) + 2);
-  if (alien) alienkamera(0, 0.4, z / 2); else rahme(new Vector3((-spalten * dx) / 2, 0, 0.2), new Vector3((spalten * dx) / 2, 2.9, z), SCHRAEG);
+  if (alien) alienkamera(schub, 0.4, z / 2); else rahme(new Vector3((-spalten * dx) / 2, 0, 0.2), new Vector3((spalten * dx) / 2, 2.9, z), SCHRAEG);
   for (const [t, x, zz] of orte) schildAn(t, x, 0, zz);
   zeichne(titel);
 }
