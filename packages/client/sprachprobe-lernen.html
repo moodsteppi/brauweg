@@ -12,6 +12,10 @@
       http://localhost:5173/sprachprobe-lernen.html?seite=lernpfad&sprache=en
       Wird beim `vite build` NICHT mitgebaut.
     -->
+    <style>
+      /* body hätte sonst Höhe 0 (alles ist fixed), und die Aufnahme bei 1400 px wäre leer. */
+      html, body { min-height: 100dvh; }
+    </style>
   </head>
   <body>
     <div id="root"></div>
