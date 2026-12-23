@@ -7,7 +7,7 @@
  * Eine Pappfigur ist für ihn ein Mensch, Lärm lockt ihn ins falsche Zimmer, eine Decke nimmt ihm die Sicht.
  *
  * So entscheidet er, bei jedem Blick (vier- bis fünfmal je Sekunde) von oben nach unten:
- *  1. Ist jemand auf dem Tisch, nimmt er den Becher, zielt etwas voraus und schlägt nach einem Zögern zu.
+ *  1. Sieht er jemanden auf dem Tisch, bei Tag oder nachts geweckt, nimmt er den Becher, zielt etwas voraus und schlägt nach einem Zögern zu.
  *  2. Nachts geweckt, leuchtet er zuerst in das Zimmer, aus dem es kam, und merkt sich, wen er wo sah.
  *  3. Was er angefangen hat (Regal, Heben, Prüfen, Loch zudrücken), führt er zu Ende.
  *  4. Er schenkt, was zu den gewählten Wünschen passt, meist brav oder mittel, selten gefährlich.
@@ -147,9 +147,10 @@ export const botAlien: RegelteilFabrik<BotKontext> = () => {
     merken();
 
     if (s.blind) { kopf.lampeWach = false; return; }
-    if (s.uhr.phase === 'nacht' || a.lampe) return leuchten();
+    // Auch nachts vor der Lampe: Wer schon draußen rennt, ist gleich weg. Schläft es, kommt es nie bis hierher.
     if (s.menschen.some((f) => f.ort === 'tisch')) return becher();
     kopf.becher.wer = null;
+    if (s.uhr.phase === 'nacht' || a.lampe) return leuchten();
     if (a.haelt?.art === 'becher') return;
 
     // Wurde ein Griff mittendrin übernommen (Spieler ging), wird er sauber beendet.

@@ -5,7 +5,7 @@ import type { Aktion, BotKontext, Rolle, Sicht } from '../src/typen.js';
 import { Runde } from '../src/runde.js';
 import { botAlien } from '../src/bots/alien.js';
 import { botMensch } from '../src/bots/mensch.js';
-import { TAKT } from '../src/werte.js';
+import { ALIEN, TAKT } from '../src/werte.js';
 import { auswerten, spieleBots } from './bot-runden.js';
 import { runde, sitze, takte } from './hilfe.js';
 
@@ -184,6 +184,34 @@ test('vor der Hand versteckt sich der Mensch-Bot oder läuft weg, und in der Han
   assert.ok(versteckt > 0, 'niemand versteckte sich');
   assert.equal(gezappelt, gehoben, 'wer in der Hand hängt, zappelt');
   assert.ok(gehoben > 0, 'niemand wurde erwischt');
+});
+
+/** Nur das Alien ist ein Bot, und es ist Nacht. Der Mensch steht vor dem Haus auf dem Tisch, neben der ruhenden Hand, die ihn sonst verdeckt; `licht`: Dorthin fällt der Lampenkegel. */
+function nachtsMitAlienBot(startwert: number, wach: boolean, licht: { x: number; z: number }) {
+  const r = new Runde({ startwert, sitze: sitze(1).map((s) => ({ ...s, bot: s.rolle === 'alien' })) }), { alien, menschen } = r.welt;
+  while (r.welt.uhr.phase !== 'nacht') r.schritt();
+  takte(r, 5 * TAKT);
+  Object.assign(menschen[0]!, { ort: 'tisch', x: 5, z: 7, y: 0 });
+  alien.blick = { ...licht };
+  alien.blickZiel = { ...licht };
+  if (wach) alien.wachBis = r.welt.zeit + ALIEN.wachDauer;
+  const liste = mithoeren(r), seit = r.letztesEreignis;
+  takte(r, ALIEN.wachDauer * TAKT);
+  return { arten: new Set(liste.map((a) => a.aktion.art)), gefangen: r.sichtFuer(1, seit).ereignisse.some((e) => e.art === 'gefangen') };
+}
+
+test('nachts geweckt nimmt der Alien-Bot den Becher, sobald er im Licht jemanden auf dem Tisch sieht, sonst leuchtet er', () => {
+  let gefangen = 0;
+  for (const startwert of [1, 2, 3, 4, 5]) {
+    const gesehen = nachtsMitAlienBot(startwert, true, { x: 5, z: 7 });
+    assert.ok(gesehen.arten.has('becher'), `Startwert ${startwert}: kein Becher`);
+    if (gesehen.gefangen) gefangen++;
+    // Im Dunkeln und im Schlaf sieht es niemanden. Käme hier ein Becher, wüsste der Bot mehr als ein Spieler.
+    const dunkel = nachtsMitAlienBot(startwert, true, { x: 3, z: 1 });
+    assert.ok(dunkel.arten.has('blick') && !dunkel.arten.has('becher'), `Startwert ${startwert}: ${[...dunkel.arten]}`);
+    assert.equal(nachtsMitAlienBot(startwert, false, { x: 5, z: 7 }).arten.size, 0, `Startwert ${startwert}: handelt im Schlaf`);
+  }
+  assert.ok(gefangen >= 3, `wer stehen bleibt, wird meist gefangen, hier nur ${gefangen} von 5`);
 });
 
 test('der Alien-Bot erfüllt Wünsche, die Mensch-Bots wählen sie und holen sich Material', () => {
