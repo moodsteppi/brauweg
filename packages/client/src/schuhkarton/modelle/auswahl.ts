@@ -3,8 +3,10 @@
  * `import { baueAlien } from './alien';`. Die Typen unten prüfen dabei, ob es zum Vertrag passt.
  */
 import { baueAlien } from './alien';
+import { baueHaus } from './haus';
+import { baueMensch } from './mensch';
 import { baueMoebel } from './moebel';
-import { baueHaus, baueMensch, baueTisch } from './platzhalter';
+import { baueTisch } from './tisch';
 import type { BaueAlien, BaueHaus, BaueMensch, BaueMoebel, BaueTisch } from './schnittstellen';
 
 export const MODELLE: { haus: BaueHaus; tisch: BaueTisch; moebel: BaueMoebel; mensch: BaueMensch; alien: BaueAlien } = {
