@@ -306,13 +306,28 @@
   overflow-x: auto;
   scrollbar-width: none;
   padding-bottom: 2px;
+  --aus-links: 0px;
+  --aus-rechts: 0px;
+}
+.sp .sp-pokale[data-links] {
+  --aus-links: 34px;
+}
+.sp .sp-pokale[data-rechts] {
+  --aus-rechts: 34px;
+}
+.sp .sp-pokale:is([data-links], [data-rechts]) {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--aus-links), #000 calc(100% - var(--aus-rechts)), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 var(--aus-links), #000 calc(100% - var(--aus-rechts)), transparent);
 }
 .sp .sp-pokale::-webkit-scrollbar {
   display: none;
 }
 .sp .sp-pokal {
-  flex: 0 0 calc((100% - 24px) / 5);
-  min-width: 58px;
+  /* So breit wie der Name: „Doppelkopf“ passte in ein Fünftel nicht hinein.
+     Übriger Platz (PC, wenige Spiele) verteilt sich gleichmäßig. */
+  flex: 1 0 auto;
+  min-width: 74px;
+  max-width: 140px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -329,7 +344,7 @@
   flex-direction: column;
   align-items: center;
   width: 100%;
-  padding: 4px 3px 5px;
+  padding: 4px 8px 5px;
   background: url('/start/gruppe/holzleiste.webp') center / 100% 100% no-repeat;
 }
 .sp .sp-pokal-schild small {
@@ -337,7 +352,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font: 800 9.5px/1.1 var(--sp-txt);
+  font: 800 11px/1.15 var(--sp-txt);
   color: var(--sp-text);
 }
 .sp .sp-pokal-schild b {
@@ -459,8 +474,24 @@
   font: 700 13px var(--sp-txt);
   color: var(--sp-leise);
 }
-.sp.sp .sp-mehr .rechtliches a {
+.sp.sp .sp-mehr .rechtliches {
+  flex-wrap: wrap;
+  gap: 0 6px;
+}
+/* Der dritte Eintrag bricht auf dem Handy um; der Punkt davor hinge sonst
+   allein am Ende der ersten Zeile. */
+.sp.sp .sp-mehr .rechtliches span:last-of-type {
+  display: none;
+}
+/* Echte Höhe statt einer unsichtbaren Fläche: Direkt darunter liegt „Konto
+   löschen“ und finge sonst die Tipps ab. */
+.sp.sp .sp-mehr .rechtliches :is(a, .rechtliches-knopf) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 8px;
   color: var(--sp-gold-hell);
+  text-underline-offset: 3px;
 }
 /* Die rote Platte ist nur auf 390 von 512 Pixeln gemalt (menue-knopf-rot);
    so weit vergrößert, dass das Motiv die ganze Breite füllt. */
@@ -682,7 +713,7 @@
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  font: 800 9px/1.1 var(--sp-txt);
+  font: 800 11px/1.1 var(--sp-txt);
   color: var(--sp-leise);
 }
 .sp .sp-marke.is-preis {

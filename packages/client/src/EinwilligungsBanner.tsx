@@ -32,7 +32,10 @@ export function EinwilligungsBanner(): React.JSX.Element | null {
   return (
     <section className="einwilligung" role="dialog" aria-label={t('analyse.banner.titel')} data-analyse-aus>
       <p className="einwilligung-text">
-        <strong>{t('analyse.banner.titel')}</strong> {t('analyse.banner.text')}{' '}
+        <strong>{t('analyse.banner.titel')}</strong> {t('analyse.banner.text')}
+      </p>
+      {/* Eigene Zeile statt mitten im Satz: Dort war der Link nur 16 px hoch. */}
+      <p className="einwilligung-mehr">
         <a href="/rechtliches/datenschutz.html#analyse" {...(inApp ? {} : { target: '_blank', rel: 'noreferrer' })}>
           {t('analyse.banner.mehr')}
         </a>

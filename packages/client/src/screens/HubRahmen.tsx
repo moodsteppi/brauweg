@@ -19,6 +19,7 @@ import { HubBildIcon, type HubMotiv } from './HubBildIcon';
 import { useZuflug } from './Zuflug';
 import { PcFreundesleiste } from './PcFreundesleiste';
 import { useBreit } from '../pc-breit';
+import { CUP_START_MS } from '../cup/sicht';
 
 /**
  * Der Rahmen des neuen Hubs: Kopf, Inhalt, Reiterleiste.
@@ -37,6 +38,13 @@ type Reiter = 'shop' | 'clan' | 'spielen' | 'blatt' | 'profil' | 'spiele' | 'cup
 const REITER_BILD: Record<Exclude<Reiter, 'cup'>, HubMotiv> = {
   shop: 'shop', spiele: 'games', spielen: 'home', blatt: 'collection', clan: 'clan', profil: 'menu',
 };
+
+/** Der Cup zählt vom 24. bis zum 31.12.2026 einschließlich (`CUP_ENDE` in server/src/cup.ts); der Reiter steht länger. */
+const CUP_VORBEI_MS = Date.parse('2027-01-01T00:00:00+01:00');
+
+export function cupLaeuft(jetzt: number = Date.now()): boolean {
+  return jetzt >= CUP_START_MS && jetzt < CUP_VORBEI_MS;
+}
 
 function ReiterBild({ reiter }: { reiter: Reiter }): React.JSX.Element {
   // Der Cup hat kein Motiv im Atlas, aber ein gemaltes Bild in derselben grün-goldenen Art
@@ -174,6 +182,7 @@ export function NeuerRahmen<T extends Reiter>({
         // oder auf dem Trophäenweg liegt etwas bereit — beides erreicht man
         // nur über den Start.
         const bereit = bereiteTruhen(me.bereit) + me.bereit.aufgaben + (me.bereit.weg ?? 0);
+        const cupLive = r === 'cup' && cupLaeuft();
         const punkt = (r === 'profil' && me.birthdayRewardClaimable) || (haupt && bereit > 0);
         return (
           <button
@@ -186,7 +195,9 @@ export function NeuerRahmen<T extends Reiter>({
                 ? haupt
                   ? tf('rahmen.reiter.bereit', { reiter: label, n: bereit })
                   : tf('rahmen.reiter.geschenk', { reiter: label })
-                : label
+                : cupLive
+                  ? tf('rahmen.reiter.cupLaeuftAria', { reiter: label })
+                  : label
             }
             onClick={() => {
               spiele('tipp');
@@ -203,6 +214,7 @@ export function NeuerRahmen<T extends Reiter>({
               <ReiterBild reiter={r} />
             )}
             <span>{label}</span>
+            {cupLive && <span className="hb-tab-live" aria-hidden="true">{t('rahmen.reiter.cupLaeuft')}</span>}
             {punkt && <span className="hb-tab-punkt" aria-hidden="true" />}
           </button>
         );

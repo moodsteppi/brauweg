@@ -128,6 +128,7 @@
 .anm-gast {
   border: 0;
   background: none;
+  min-height: 44px;
   padding: 0.4rem;
   color: var(--anm-gold);
   font: 700 0.94rem var(--anm-schrift);
@@ -214,14 +215,25 @@ button.anbieter-kachel-google:disabled {
 
 /* Rechtliches klein unter allem, wie die Zeile im Entwurf. */
 .anmeldung .rechtliches {
-  margin: 0.2rem 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 0.3rem;
+  margin: 0;
   text-align: center;
   font-size: 0.75rem;
   color: var(--anm-leise);
 }
-.anmeldung .rechtliches a {
+/* 44 px echte Höhe: Die Zeile war nur 16 px hoch und lag dicht unter „Ohne
+   Konto spielen“. */
+.anmeldung .rechtliches :is(a, .rechtliches-knopf) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   color: var(--anm-leise);
   text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 /* --- Die Formulare dahinter ---------------------------------------------- */
@@ -404,4 +416,13 @@ button.anbieter-kachel-google:disabled {
   text-align: center;
   font-size: 0.82rem;
   color: rgba(243, 234, 215, 0.7);
+}
+
+/* Am PC verkleinert der Zoom der Handyspalte alles um rund ein Siebtel; mit
+   44 px blieben davon nur 38 übrig. */
+@media (min-width: 700px) {
+  .anm-gast,
+  .anmeldung .rechtliches :is(a, .rechtliches-knopf) {
+    min-height: 52px;
+  }
 }
