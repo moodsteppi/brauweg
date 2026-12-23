@@ -9,7 +9,9 @@
  *   --regal=spiel     spiel (was in geschenke.ts eingebaut ist), a (immer alle drei), b (jedes Ding einmal je Runde),
  *                     c (höchstens ein braves Ding je Tag); mehrere mit Komma
  *   --setze=TURM.kletterZeit=4,LIEFERUNG.mitKiste.0=schwer    Werte aus werte.ts nur für diesen Lauf, zum Probieren;
- *                     nicht für JE_ZAHL (Prüfungen, Grabzeit, Herzen), das ist dort nicht veröffentlicht
+ *                     nicht für JE_ZAHL, dafür gibt es --konzept
+ *   --konzept=pruefungenJeTag+1,grabzeit+15,muessenEntkommen+1    dasselbe für die Zahlen je Menschenzahl, als Zuschlag.
+ *                     Mehr als alle Menschen müssen nie entkommen, allein ändert muessenEntkommen also nichts
  *   --kerne=10
  * Ein Fall ist eine Menschenzahl mal eine Wahl mal ein Regal. Drei Fälle zu 200 Runden dauern
  * zwei bis vier Minuten, je nachdem, was der Rechner sonst tut; das Ergebnis ist dasselbe.
@@ -24,7 +26,7 @@
 import { availableParallelism, constants, setPriority } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
-import type { Aktion, Ereignis, Ergebnis, Fluchtweg, GeschenkArt, Menschenzahl, Welt, WunschArt } from '../src/typen.js';
+import type { Aktion, Ereignis, Ergebnis, Fluchtweg, GeschenkArt, Menschenzahl, Welt, WunschArt, Zahlen } from '../src/typen.js';
 import * as WERTE from '../src/werte.js';
 import { zufallAus } from '../src/zufall.js';
 import { HOECHSTENS } from './ganze-runde.js';
@@ -59,12 +61,23 @@ export function fach(regal: Regal, wunsch: WunschArt, schon: ReadonlySet<Geschen
   return regal === 'c' && heuteBrav ? dinge.slice(1) : dinge;
 }
 
-export function messe(startwert: number, { menschen, wahl, regal }: Fall): Messung {
+/** Zuschläge auf die Zahlen je Menschenzahl. Ein unbekannter Name bricht ab. */
+export function konzept(zahlen: Zahlen, liste: string): void {
+  for (const eintrag of liste.split(',').filter(Boolean)) {
+    const [, name, um] = /^(pruefungenJeTag|grabzeit|muessenEntkommen|brauchtHerzen)([+-]\d+)$/.exec(eintrag) ?? [];
+    if (!name) throw new Error(`--konzept: ${eintrag} gibt es nicht, Beispiel: pruefungenJeTag+1`);
+    const feld = name as Exclude<keyof Zahlen, 'menschen'>, neu = zahlen[feld] + Number(um);
+    zahlen[feld] = feld === 'muessenEntkommen' ? Math.min(zahlen.menschen, neu) : neu;
+  }
+}
+
+export function messe(startwert: number, { menschen, wahl, regal }: Fall, zuschlag = ''): Messung {
   const r = runde(menschen, startwert, true), { welt } = r, wuerfel = zufallAus(startwert * 7919 + 3);
   const m: Messung = {
     startwert, menschen, wahl, regal, fehler: null, ergebnis: null, sekunden: 0, herzen: 0, hinaus: { turm: 0, tunnel: 0, paket: 0 },
     entkommen: { turm: 0, tunnel: 0, paket: 0 }, nachspiel: 0, geweckt: 0, nachtsHinaus: 0, nachtsGefangen: 0, gefangen: 0, pruefungen: 0, falsch: 0, geschuettelt: 0, wuensche: 0, dinge: {}, leereFaecher: 0,
   };
+  konzept(r.zahlen, zuschlag);
   const schon = new Set<GeschenkArt>(), weg = new Map<number, Weg>(), nachts = new Set<number>();
   // Direkt aus der Runde statt über eine Sicht: Die müsste für jeden Takt mit einem Geräusch neu gebaut werden.
   const gemerkt = (): readonly { ereignis: Ereignis }[] => (r as unknown as { gemerkt: { ereignis: Ereignis }[] }).gemerkt;
@@ -172,16 +185,16 @@ export function setze(liste: string): void {
 type Auftrag = { startwert: number; fall: number };
 if (!isMainThread && workerData?.ausgleich) {
   setze(workerData.setze as string);
-  parentPort!.on('message', (a: Auftrag) => parentPort!.postMessage({ fall: a.fall, messung: messe(a.startwert, (workerData.faelle as Fall[])[a.fall]!) }));
+  parentPort!.on('message', (a: Auftrag) => parentPort!.postMessage({ fall: a.fall, messung: messe(a.startwert, (workerData.faelle as Fall[])[a.fall]!, workerData.zuschlag as string) }));
 } else if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const von = performance.now(), schalter = new Map(process.argv.slice(2).map((a) => { const i = a.indexOf('='); return [a.slice(2, i), a.slice(i + 1)] as const; }));
-  const BEKANNT = ['runden', 'erster', 'menschen', 'wahl', 'regal', 'setze', 'kerne'];
+  const BEKANNT = ['runden', 'erster', 'menschen', 'wahl', 'regal', 'setze', 'konzept', 'kerne'];
   for (const s of schalter.keys()) if (!BEKANNT.includes(s)) throw new Error(`Unbekannter Schalter ${s}; es gibt ${BEKANNT.join(', ')}`);
   const liste = <T extends string>(name: string, vorgabe: string, erlaubt: readonly T[]): T[] => (schalter.get(name) ?? vorgabe).split(',').map((w) => {
     if (!erlaubt.includes(w as T)) throw new Error(`--${name}: ${w} gibt es nicht, nur ${erlaubt.join(', ')}`);
     return w as T;
   });
-  const runden = Number(schalter.get('runden') ?? 200), erster = Number(schalter.get('erster') ?? 1), probe = schalter.get('setze') ?? '';
+  const runden = Number(schalter.get('runden') ?? 200), erster = Number(schalter.get('erster') ?? 1), probe = schalter.get('setze') ?? '', zuschlag = schalter.get('konzept') ?? '';
   setze(probe);
   const zahlen = liste('menschen', '1,2,3', ['1', '2', '3']).map((z) => Number(z) as Menschenzahl);
   const faelle: Fall[] = liste('regal', 'spiel', REGALE).flatMap((regal) => liste('wahl', 'bot', WAHLEN).flatMap((wahl) => zahlen.map((menschen) => ({ menschen, wahl, regal }))));
@@ -193,7 +206,7 @@ if (!isMainThread && workerData?.ausgleich) {
   setPriority(constants.priority.PRIORITY_BELOW_NORMAL);
   const kerne = Math.max(1, Math.min(Number(schalter.get('kerne') ?? 10), availableParallelism() - 2)), gemessen: Messung[][] = faelle.map(() => []);
   await Promise.all(Array.from({ length: kerne }, () => new Promise<void>((fertig, fehler) => {
-    const w = new Worker(fileURLToPath(import.meta.url), { workerData: { ausgleich: true, setze: probe, faelle } });
+    const w = new Worker(fileURLToPath(import.meta.url), { workerData: { ausgleich: true, setze: probe, zuschlag, faelle } });
     const naechster = (): void => { const a = auftraege.pop(); if (a) w.postMessage(a); else void w.terminate(); };
     w.on('message', ({ fall, messung }: { fall: number; messung: Messung }) => { gemessen[fall]!.push(messung); naechster(); });
     w.on('error', fehler);
@@ -206,5 +219,5 @@ if (!isMainThread && workerData?.ausgleich) {
   if (ergebnis.some((e) => e.fehler || e.leereFaecher || e.runden < runden)) process.exitCode = 1;
   console.log(`| ${KOPF.join(' | ')} |\n|${KOPF.map(() => ' --- |').join('')}`);
   for (const e of ergebnis) console.log(`| ${zeile(e, e)} |`);
-  console.log(JSON.stringify({ erster, setze: probe, rechenzeit: Math.round((performance.now() - von) / 1000), faelle: ergebnis }));
+  console.log(JSON.stringify({ erster, setze: probe, konzept: zuschlag, rechenzeit: Math.round((performance.now() - von) / 1000), faelle: ergebnis }));
 }
