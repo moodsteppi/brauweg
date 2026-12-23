@@ -66,19 +66,17 @@ test('kein Ruf in den letzten 40 s, auch wenn ein Sch체tteln ihn bis dahin aufh�
 
 test('sch체ttelt das Alien, wartet der Ruf das Ende ab; im Ruf l채sst sich keins mehr ank체ndigen, greifen geht noch', () => {
   const r = runde();
-  // Das leere schuetteln.ts nimmt noch nichts an; hier steht eins, das sagt, ob es gefragt wurde.
-  let gefragt = 0;
-  const teil = (r as unknown as { handelnde: { teil: { name: string; handeln: () => boolean } }[] }).handelnde.find((h) => h.teil.name === 'schuetteln')!.teil;
-  teil.handeln = () => { gefragt++; return true; };
   assert.equal(r.handeln(0, { art: 'schuetteln' }), true);
-  r.welt.alien.schuettelt = { stufe: 'laeuft', seit: 0 };
+  // Ein Sch체tteln, das nicht von selbst endet: Der erste Ruf kommt erst, wenn ein echtes l채ngst vorbei ist.
+  r.welt.alien.schuettelt = { stufe: 'laeuft', seit: Infinity };
   takte(r, 70 / DT);
   assert.equal(stufe(r), null);
   r.welt.alien.schuettelt = null;
   r.schritt();
   assert.equal(stufe(r), 'ruf');
+  assert.equal(r.welt.alien.schuettelPause, 0, 'abgelehnt wird wegen des Rufs, nicht wegen der Pause');
   assert.equal(r.handeln(0, { art: 'schuetteln' }), false);
-  assert.equal(gefragt, 1);
+  assert.equal(r.welt.alien.schuettelt, null);
   assert.equal(r.handeln(0, { art: 'hand', x: 3, z: 4, greift: true }), true);
   assert.ok(r.welt.alien.greift);
 });
@@ -102,6 +100,8 @@ test('mit geht ist die Hand leer: getragener Mensch frei, Wagen steht, Abriss un
   assert.ok(f!.amBoden && f!.y === 0 && f!.x > x0, 'er f채llt und l채uft weiter');
 
   const q = bis(runde(), (x) => stufe(x) === 'ruf'), a = q.welt.alien, wagen = q.welt.nachschub.zug.wagen[1]!;
+  // Erst im letzten Takt: Bis dahin risse die Hand die Leiter sonst selbst ganz ab.
+  takte(q, WEG.dauer.ruf / DT - 1);
   wagen.gehoben = true;
   q.welt.bauwerke.push({ id: 77, art: 'leiter', ort: { x: 2, y: 0, z: 2, viertel: 2, hoehe: 2.5 }, seit: 0, wackelt: 0.6, pauseBis: 0, hub: 0 });
   a.traegt = { art: 'wagen', nr: 1, seit: 0 };
