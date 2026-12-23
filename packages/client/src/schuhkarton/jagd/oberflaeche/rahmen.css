@@ -89,9 +89,9 @@
 @media (max-width: 780px) {
   .skj-stick { bottom: calc(var(--unten) + 74px); }
   .sk .skj-uebung .skj-hinweis { max-width: calc(100% - 392px); font-size: 18px; }
-  .skj-ergebnis { grid-template-columns: minmax(0, 2.5fr) minmax(0, 7fr); }
-  .sk .skj-ergebnis h2 { font-size: 27px; }
-  .skj-ende-leute { grid-template-columns: minmax(0, 1fr); column-gap: 3px; }
+  .skj-ergebnis { grid-template-columns: minmax(0, 2.2fr) minmax(0, 7.3fr); }
+  .sk .skj-ergebnis h2 { font-size: 25px; }
+  .skj-ende-leute { grid-template-columns: minmax(0, 1fr); column-gap: 1px; }
   .skj-ende-leute li { font-size: 14px; }
   .skj-ende-leute li[data-lage='frei'] > span:last-child { padding: 1px 5px; }
 }

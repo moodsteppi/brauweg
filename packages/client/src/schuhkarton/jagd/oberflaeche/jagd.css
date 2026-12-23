@@ -8,6 +8,8 @@
 .skj-ebene kbd { display: none; }
 @media (hover: hover) and (pointer: fine) {
   .skj-ebene kbd { position: absolute; top: -7px; left: -7px; display: grid; place-items: center; min-width: 22px; height: 22px; padding: 0 5px; box-sizing: border-box; border-radius: 7px; background: var(--tinte); color: var(--creme); font: inherit; font-size: 13px; font-weight: 800; line-height: 1; }
+  /* Die Schildchen ragen 7 px über ihre Knöpfe; ohne die Luft sitzt die 2 auf der Überschrift. */
+  .skj-automat > div { margin-top: 8px; }
 }
 
 /* ------------------------------------------------ Oben */
@@ -156,6 +158,8 @@
   .skj-habe { gap: 4px; }
   .skj-tasche li { width: 36px; height: 40px; }
   .skj-baurad { grid-template-columns: repeat(2, 178px); }
+  .sk .skj-bauplan { grid-template-columns: 34px 1fr; }
+  .sk .skj-bauplan > .skj-bild { width: 34px; height: 34px; }
   /* Hier reicht das Menü bis unter den rechten Daumen. */
   [data-feld='menue'] .skj-knoepfe { display: none; }
 }
