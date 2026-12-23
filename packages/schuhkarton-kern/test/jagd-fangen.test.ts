@@ -162,6 +162,7 @@ test('losgelassen über Tisch, Wand oder Glasrand: Man landet frei im Karton und
     r.schritt();
     assert.equal(r.welt.alien.traegt, null);
     if (f.imGlas !== null) continue;
+    assert.ok(istFrei(f.x, f.y, f.z), `${x} ${z}: fällt schon in etwas los`);
     bis(r, () => f.amBoden, 100);
     assert.ok(istFrei(f.x, f.y, f.z, beweglicheFlaechen(r.welt)), `${x} ${z}: steckt bei ${f.x} ${f.y} ${f.z}`);
   }
