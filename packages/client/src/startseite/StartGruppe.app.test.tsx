@@ -37,4 +37,5 @@ it.each([
   fireEvent.click(screen.getByRole('button', { name: t('sg.figur.ich') }));
   expect(screen.getByRole('dialog', { name: t('sg.emote.waehlen') })).toBeInTheDocument();
   expect(screen.queryAllByRole('button', { name: t('sg.emote.imShop') })).toHaveLength(zahl);
+  expect(screen.queryAllByRole('button', { name: t('sg.emote.mehr') })).toHaveLength(zahl);
 });

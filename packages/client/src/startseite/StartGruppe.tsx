@@ -2147,10 +2147,13 @@ function EmoteRad({
               </button>
             );
           })}
-          <button type="button" className="sg-rad-feld sg-rad-mehr" style={{ ['--w' as string]: `${-90 + 22.5 + EMOTES.length * 45}deg` }} onClick={onShop}>
-            <img src="/hub/symbol-edelstein.webp" alt="" />
-            <span>{t('sg.emote.mehr')}</span>
-          </button>
+          {/* „Mehr“ führt in den Shop, darum wie der Knopf darunter nicht in der App. */}
+          {!inApp && (
+            <button type="button" className="sg-rad-feld sg-rad-mehr" style={{ ['--w' as string]: `${-90 + 22.5 + EMOTES.length * 45}deg` }} onClick={onShop}>
+              <img src="/hub/symbol-edelstein.webp" alt="" />
+              <span>{t('sg.emote.mehr')}</span>
+            </button>
+          )}
           <div className="sg-rad-mitte">{t('sg.emote.mitte')}</div>
         </div>
         <div className="sg-rad-fuss" onClick={(e) => e.stopPropagation()}>
