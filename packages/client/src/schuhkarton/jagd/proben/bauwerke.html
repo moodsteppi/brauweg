@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Schuhkarton — Probe Teile, Bauwerke, Glas</title>
+    <!--
+      Entwicklungsseite ohne Server und ohne Spiel:
+      `npx vite` in packages/client, dann
+      http://localhost:5173/src/schuhkarton/jagd/proben/bauwerke.html
+      Schalter: ?guete=niedrig, ?bild=<name> für ein Standbild, ?blick=alien für die Sicht des Aliens (Namen in bauwerke.ts).
+      Wird beim `vite build` nicht mitgebaut (Eingabe ist index.html).
+    -->
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #efe6d2; color: #2d2a32; font: 600 15px/1.2 system-ui, sans-serif; }
+      canvas { display: block; touch-action: none; }
+      .leiste { position: fixed; inset: auto 0 0 0; display: flex; gap: 6px; overflow-x: auto; padding: 6px max(8px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
+      #arten { bottom: calc(54px + max(6px, env(safe-area-inset-bottom))); }
+      .leiste button { flex: none; min-width: 48px; min-height: 48px; padding: 0 14px; border: 2px solid #2d2a32; border-radius: 14px; background: #fbf7ec; color: inherit; font: inherit; }
+      .leiste button[aria-pressed='true'] { background: #dba63c; }
+      #stand { position: fixed; top: max(8px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left)); padding: 4px 8px; border-radius: 8px; background: #fbf7ecd0; font-size: 13px; }
+      #stand:empty { display: none; }
+      .schild { position: fixed; padding: 1px 6px; border-radius: 6px; background: #fbf7ecd0; font-size: 12px; white-space: nowrap; transform: translate(-50%, 0); pointer-events: none; }
+      body.bild .leiste { display: none; }
+      #symbole { position: fixed; inset: 0; display: grid; align-content: center; justify-content: center; gap: 10px; background: #efe6d2; }
+      #symbole > div { display: flex; align-items: center; gap: 14px; padding: 6px 14px; border-radius: 12px; }
+    </style>
+  </head>
+  <body>
+    <div id="stand"></div>
+    <div id="arten" class="leiste"></div>
+    <div id="zustaende" class="leiste"></div>
+    <script type="module" src="./bauwerke.ts"></script>
+  </body>
+</html>
