@@ -6,7 +6,7 @@ import { Ladekreis } from '../Ladekreis';
 import { sortByOrder } from '../cardsort';
 import type { Deck } from '../decks';
 import { szeneBild } from '../szenen';
-import { EmoteBlase, EmoteLeiste } from '../tisch/emote';
+import { EmoteBlase, EmoteLeiste, ZurufHinweis } from '../tisch/emote';
 import { suitName, suitSymbol, t } from '../i18n';
 import type {
   Action,
@@ -780,15 +780,12 @@ export function ZaubererTisch({
       {zeigeRegeln && <RegelBlatt tableId={tableId} onClose={() => setZeigeRegeln(false)} />}
 
       {zeigeEmoteHinweis && (
-        <div className="doko-sheet" onClick={() => setZeigeEmoteHinweis(false)}>
-          <div className="doko-sheet-card" onClick={(e) => e.stopPropagation()}>
-            <h2>{t('zauberer.zuruf.titel')}</h2>
-            <p className="muted">{t('zauberer.zuruf.text')}</p>
-            <button className="primary" onClick={() => setZeigeEmoteHinweis(false)}>
-              {t('zauberer.weiterSpielen')}
-            </button>
-          </div>
-        </div>
+        <ZurufHinweis
+          titel={t('zauberer.zuruf.titel')}
+          text={t('zauberer.zuruf.text')}
+          knopf={t('zauberer.weiterSpielen')}
+          onClose={() => setZeigeEmoteHinweis(false)}
+        />
       )}
 
       {/* Zu Rundenbeginn der letzte Stich der Vorrunde - gerade der ist der,

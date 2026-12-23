@@ -17,6 +17,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 
 import { api, type RegalWare } from '../api';
+import { inApp } from '../laufzeit';
 import { Tafel } from '../hub';
 import {
   MUSIK_NAMEN,
@@ -34,6 +35,13 @@ import { imUmfang } from '../umfang';
 import { Schliessen, useEscape } from './HbBlatt';
 import './klanghalle.css';
 import './holz-voll.css';
+
+/**
+ * Nur auf der Webseite: Der Shop der App verkauft keine Klangpakete, und ein
+ * Verweis auf Ware, die es dort nicht gibt, ist ein Fall für Apples
+ * Guideline 2.1.
+ */
+const KAUFHINWEIS = inApp ? '' : 'Neue Stücke und Pakete gibt es im Shop - dort lassen sie sich vor dem Kauf anhören. ';
 
 export function Klanghalle({
   onClose,
@@ -151,8 +159,7 @@ export function Klanghalle({
             </Tafel>
 
             <p className="muted klanghalle-fuss">
-              Neue Stücke und Pakete gibt es im Shop - dort lassen sie sich vor
-              dem Kauf anhören. Wie laut es ist, steht in den Einstellungen.
+              {KAUFHINWEIS}Wie laut es ist, steht in den Einstellungen.
             </p>
           </>
         )}
@@ -338,8 +345,7 @@ function KlanghalleNeu({
             </section>
 
             <p className="hb-klein hb-ohne-rand">
-              Neue Stücke und Pakete gibt es im Shop - dort lassen sie sich vor dem Kauf anhören. Wie laut
-              es ist, steht in den Einstellungen.
+              {KAUFHINWEIS}Wie laut es ist, steht in den Einstellungen.
             </p>
           </>
         )}

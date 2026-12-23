@@ -28,6 +28,7 @@ import { kalenderGesehen } from './kalender-gesehen';
 import { eigeneFigur, figurVonSkin, teileAus, teileVon } from '../spind/skin';
 import { LobbyFigur } from './LobbyFigur';
 import type { Teil } from './lobby';
+import { inApp } from '../laufzeit';
 import { imUmfang } from '../umfang';
 import { type LernSpiel, hatLernpfad } from '../lernen/spiele';
 import { BEISPIEL_FREUNDE, EMOTES, GRUPPE_MAX, MODI, RAID_TEAMS, raidTeam, passtZu, plaetzeFuer, podestPlaetze, podestPlus, portraitVon, type Emote, type Figur, type Freund, type Modus } from './lobby';
@@ -2166,9 +2167,12 @@ function EmoteRad({
               )}
             </div>
           ) : (
-            <button type="button" className="sg-gold" onClick={onShop}>
-              {t('sg.emote.imShop')}
-            </button>
+            // Nicht in der App: Ihr Shop verkauft keine Emotes, der Knopf führte ins Leere (Apple Guideline 2.1).
+            !inApp && (
+              <button type="button" className="sg-gold" onClick={onShop}>
+                {t('sg.emote.imShop')}
+              </button>
+            )
           )}
         </div>
       </div>
