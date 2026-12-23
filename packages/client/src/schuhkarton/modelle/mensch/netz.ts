@@ -155,6 +155,8 @@ export class Netzbauer {
     umriss?: number; tiefe?: number;
     /** Wie rund die Enden sind, 1 = Halbkugel. */
     kappen?: readonly [anfang: number, ende: number];
+    /** Enden ohne Kappe, wenn sie ohnehin in Hand, Schuh oder Gesicht stecken. Spart Dreiecke. */
+    offen?: { anfang?: boolean; ende?: boolean };
   }): number[] {
     const nummern = Array.from({ length: s.gelenke }, (_, i) =>
       this.neuerKnochen(new Matrix4().makeTranslation(0, (-i / (s.gelenke - 1)) * s.laenge, 0)));
@@ -162,7 +164,7 @@ export class Netzbauer {
     const erste = farbton(s.farben[0]!.farbe), letzte = farbton(s.farben.at(-1)!.farbe), r0 = s.radius(0), r1 = s.radius(1);
     const [k0, k1] = s.kappen ?? [1, 1];
     const kappe = s.spalten >= 12 ? [25, 50, 74] : [45];
-    for (const w of [...kappe].reverse()) { const b = (w * Math.PI) / 180; zeilen.push({ y: -Math.sin(b) * r0 * k0, r: Math.cos(b) * r0, t: 0, f: erste }); }
+    if (!s.offen?.anfang) for (const w of [...kappe].reverse()) { const b = (w * Math.PI) / 180; zeilen.push({ y: -Math.sin(b) * r0 * k0, r: Math.cos(b) * r0, t: 0, f: erste }); }
     let stueck = 0;
     for (let i = 0; i <= s.ringe; i++) {
       const t = i / s.ringe;
@@ -174,7 +176,7 @@ export class Netzbauer {
       }
       zeilen.push({ y: t * s.laenge, r: s.radius(t), t, f: farbton(s.farben[stueck]!.farbe) });
     }
-    for (const w of kappe) { const b = (w * Math.PI) / 180; zeilen.push({ y: s.laenge + Math.sin(b) * r1 * k1, r: Math.cos(b) * r1, t: 1, f: letzte }); }
+    if (!s.offen?.ende) for (const w of kappe) { const b = (w * Math.PI) / 180; zeilen.push({ y: s.laenge + Math.sin(b) * r1 * k1, r: Math.cos(b) * r1, t: 1, f: letzte }); }
     const tiefe = s.tiefe ?? 1;
     this.ringe(
       zeilen.map(({ y, r }) => Array.from({ length: s.spalten }, (_, j) => {
@@ -189,7 +191,7 @@ export class Netzbauer {
         },
         umriss: s.umriss ?? 1,
       },
-      new Vector3(0, -r0 * k0, 0), new Vector3(0, s.laenge + r1 * k1, 0),
+      s.offen?.anfang ? undefined : new Vector3(0, -r0 * k0, 0), s.offen?.ende ? undefined : new Vector3(0, s.laenge + r1 * k1, 0),
     );
     return nummern;
   }
