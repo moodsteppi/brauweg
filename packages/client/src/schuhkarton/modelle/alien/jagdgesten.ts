@@ -11,7 +11,7 @@
 import { Vector3, type Object3D } from 'three';
 
 import type { Alien, HandAngaben, Punkt } from '../alien';
-import type { Handform } from './arm';
+import { RAND_TIEF, type Handform } from './arm';
 import { klemme, mische, stufe } from './netz';
 
 export type Jagdgeste = 'greifen' | 'tragen' | 'klopfen' | 'abreissen' | 'schuetteln' | 'geblendet' | 'fehlgriff';
@@ -59,7 +59,7 @@ const TRAGEN = 2.6;
 const HOECHSTENS = 10.2;
 /** Das Zustoßen am Ende des Anlaufs, gleich lang bei kurzem und langem Anlauf. */
 const STOSS = 0.15;
-const KISTE = { breite: 5.5, y: 7.75, z: 12.15 } as const;
+const KISTE = { breite: 5.5, y: 7.5 - RAND_TIEF, z: 12.175 } as const;
 
 interface Lauf {
   name: Jagdgeste;
@@ -289,7 +289,7 @@ export function baueJagdgesten(
             return t - los < 0.35;
           }
           // Mit dem Fortschritt weiter und schneller: Man sieht der Hand an, wie viel noch hält.
-          const weit = da * (0.05 + 0.3 * fort);
+          const weit = da * (0.12 + 0.36 * fort);
           const takt = t * (17 + 13 * fort);
           const [dx, dz] = [Math.sin(takt) * weit, Math.sin(takt * 0.63 + 1) * weit * 0.35];
           ort.x += dx;
@@ -319,16 +319,17 @@ export function baueJagdgesten(
       starte({
         name: 'schuetteln', t: 0,
         bild(t) {
-          const da = stufe(0, 0.55, t);
+          // Erst über den Rand, dann klatschen beide Hände zugleich darauf: Das ist das Erste, was man unten sieht.
+          const da = stufe(0, 0.42, t), drauf = klemme((t - 0.42) / 0.13, 0, 1) ** 2;
           // Ankündigung: erst hinlegen, dann mit wachsendem Zittern Kraft sammeln.
-          const zittern = 0.05 * stufe(0.55, dauer, t) * Math.sin(t * 46);
+          const zittern = 0.09 * stufe(0.55, dauer, t) * Math.sin(t * 46);
           const an = stufe(dauer, dauer + 0.15, t) * stufe(dauer + wackeln, dauer + wackeln - 0.3, t);
           const x = zittern + an * 0.55 * Math.sin((t - dauer) * 15);
-          ort.set(mische(von.x, mitte + breite, da) + x, mische(von.y, randY, da) + 1.2 * Math.sin(Math.PI * da), mische(von.z, randZ, da));
+          ort.set(mische(von.x, mitte + breite, da) + x, mische(von.y, randY + 2.4, da) - 2.4 * drauf, mische(von.z, randZ, da));
           links.set(mitte - breite + x, ort.y, randZ);
-          alien.hand(ort, 0, { form: 'flach', tempo: 26 });
-          alien.zweite(links, 0, { form: 'flach', tempo: da < 1 ? 9 : 26 });
-          beiVersatz?.(da < 1 ? 0 : x);
+          alien.hand(ort, 0, { form: 'rand', tempo: 26 });
+          alien.zweite(links, 0, { form: 'rand', tempo: 26 });
+          beiVersatz?.(drauf < 1 ? 0 : x);
           return t < dauer + wackeln;
         },
         ende() {

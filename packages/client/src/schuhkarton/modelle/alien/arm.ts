@@ -14,7 +14,10 @@ import { bezier, klemme, mische, Schlauch, setzeKnochen, stufe, zieh, ziehVektor
 import type { Feld, Kante } from './sitz';
 
 /** Form der Hand. `greifen` ist der Normalfall, `klopfen` die Faust: Der Greifpunkt liegt dann unter den Knöcheln. */
-export type Handform = 'greifen' | 'tippen' | 'flach' | 'klopfen';
+/** So weit reichen die Finger unter die Oberkante, wenn die Hand die Vorderwand packt. */
+export const RAND_TIEF = 0.95;
+
+export type Handform = 'greifen' | 'tippen' | 'flach' | 'klopfen' | 'rand';
 
 const KUPPE = 0.36;
 const ARM_GELENKE = 11;
@@ -109,6 +112,8 @@ export class Arm {
   private tippen = 0;
   private flach = 0;
   private faust = 0;
+  /** Nur Arena: Die Zange sitzt rittlings auf der Vorderwand. */
+  private rand = 0;
   private achse = 0;
   private hatOrt = false;
 
@@ -265,13 +270,14 @@ export class Arm {
       this.richtung.copy(ziel.richtung);
       this.hatOrt = true;
     }
-    ziehVektor(this.greifpunkt, this.bau.kante ? this.umDieWand(ziel.ort, this.bau.kante) : ziel.ort, ziel.tempo ?? 11, dt);
+    ziehVektor(this.greifpunkt, this.bau.kante && ziel.form !== 'rand' ? this.umDieWand(ziel.ort, this.bau.kante) : ziel.ort, ziel.tempo ?? 11, dt);
     ziehVektor(this.richtung, ziel.richtung, 9, dt);
     if (this.richtung.lengthSq() < 1e-4) this.richtung.set(0, -1, 0);
     this.griff = zieh(this.griff, klemme(ziel.griff, 0, 1), 15, dt);
     this.tippen = zieh(this.tippen, ziel.form === 'tippen' ? 1 : 0, 12, dt);
     this.flach = zieh(this.flach, ziel.form === 'flach' ? 1 : 0, 10, dt);
     this.faust = zieh(this.faust, ziel.form === 'klopfen' ? 1 : 0, 16, dt);
+    this.rand = zieh(this.rand, ziel.form === 'rand' ? 1 : 0, 16, dt);
 
     // --- Handgestell: Y zeigt zum Handgelenk, X ist die Zangenachse.
     this.Y.copy(this.richtung).normalize().negate();
@@ -281,7 +287,8 @@ export class Arm {
     if (this.last && this.lastAchse !== null) soll = this.lastAchse;
     // Zange und Gegenzange sind gleich — immer den kürzeren Weg drehen.
     // In der Arena nur zur Hälfte: Dort zeigt der dritte Finger immer von der Vorderwand weg, sonst steckte er in ihr.
-    if (this.bau.kante) {
+    if (ziel.form === 'rand') soll = Math.PI / 2; // quer zur Wand: je ein Finger auf jeder Seite
+    else if (this.bau.kante) {
       if (Math.cos(soll) > 0) soll += Math.PI;
       // Dicht an der Wand liegt die Zange längs zu ihr.
       soll -= 2 * Math.PI * Math.round((soll - Math.PI) / (2 * Math.PI));
@@ -323,7 +330,8 @@ export class Arm {
 
   private bewegeFinger(unruhe: number): void {
     const breite = this.last ? this.lastBreite : 0;
-    const luecke = (this.last ? breite : 1.9 * (1 - this.griff)) / 2 + KUPPE * 0.94;
+    const wand = this.bau.kante ? (this.bau.kante.aussen - this.bau.kante.innen) / 2 + 0.06 : 0;
+    const luecke = mische((this.last ? breite : 1.9 * (1 - this.griff)) / 2, wand, this.rand) + KUPPE * (0.94 + 0.06 * this.rand);
     const R = -REICHWEITE;
     // Je Finger: Knöchel am Teller und Kuppe für jede der drei Formen.
     // Finger 3 greift nicht mit, er steht abgespreizt daneben.
@@ -333,7 +341,8 @@ export class Arm {
       [[0.6, -0.4, -0.22], [luecke, R, 0], [0, R + KUPPE, 0], [0.2, -2.3, -0.35]],
       [
         [0.3, -0.38, 0.58],
-        [0.35 + luecke * 0.4 * breit, -1.78 - 0.3 * breit, 1.25 + 0.5 * breit],
+        // Auf dem Rand liegt der dritte Finger oben auf der Kante, zwischen den beiden anderen.
+        [mische(0.35 + luecke * 0.4 * breit, 0, this.rand), mische(-1.78 - 0.3 * breit, R + RAND_TIEF + KUPPE + 0.04, this.rand), mische(1.25 + 0.5 * breit, 1.5, this.rand)],
         [0.62, -1.15, 0.75],
         [1.2, -1.95, 0.5],
       ],
@@ -347,7 +356,7 @@ export class Arm {
       a.set(...knoechel);
       d.set(
         greifen[0] * wg + tippen[0] * wt + flach[0] * wf,
-        greifen[1] * wg + tippen[1] * wt + flach[1] * wf + (i === 2 ? unruhe * 0.25 : unruhe * 0.05),
+        greifen[1] * wg + tippen[1] * wt + flach[1] * wf + (i === 2 ? unruhe * 0.25 * (1 - this.rand) : unruhe * 0.05),
         greifen[2] * wg + tippen[2] * wt + flach[2] * wf,
       );
       // Finger wölben sich nach außen: rund und weich statt wie eine Kralle.

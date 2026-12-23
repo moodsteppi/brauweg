@@ -208,6 +208,7 @@ export function baueAlien({ guete, lampenlicht = false, sitz = SITZ_HAUS }: Baua
   /** Eine Hand liegt außen auf dem Rand oder dem Tisch, wenn sie flach ist; sonst entscheidet der Ort in der Arena. */
   const richteArena = (z: Handziel, ort: Vector3, form: Handform, seite: 1 | -1) => {
     if (form === 'flach') z.richtung.set(-0.08 * seite, -0.5, -0.86).normalize();
+    else if (form === 'rand') z.richtung.set(0, -1, 0);
     else fingerInArena(z.richtung, ort, feld!, kante!, form);
   };
 

@@ -122,7 +122,8 @@ function stelle(sicht: Sicht, wer: Punkt, seiten: number): void {
   kamera.fov = 36;
   kamera.position.set(ziel.x, ziel.y + 1 + Math.sin(neigung) * weit, ziel.z + Math.cos(neigung) * weit);
   kamera.lookAt(ziel.x, ziel.y + 1, ziel.z);
-  kamera.near = Math.max(0.1, 5);
+  // Der eigene Kopf ragt vor die Linse; geschnitten wird zwölf vor der Zielstelle, egal wie weit sie weg ist.
+  kamera.near = Math.max(0.1, weit - 12);
   kamera.updateProjectionMatrix();
 }
 

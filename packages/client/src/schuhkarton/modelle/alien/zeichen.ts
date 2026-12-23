@@ -31,6 +31,9 @@ export class Bodenzeichen {
   private readonly wellenort = new Vector3();
   private wellenradius = 2.5;
   private wellenzeit = -1;
+  /** Stand des letzten Bildes: Im Anlauf wird der Schatten nur kleiner, auch wenn die Hand noch ausholt. */
+  private nah = 0;
+  private anlauf = 0;
 
   constructor(netz: Netzbauer, wurzel: Object3D, fein: boolean) {
     // Fester Kern, kurzer weicher Rand: Man soll sehen, wo er aufhört.
@@ -87,7 +90,10 @@ export class Bodenzeichen {
       this.uniformen.uSchatten.value = 0;
       this.weg(this.schatten);
     } else {
-      const nah = Math.max(anlauf, 0.75 * stufe(HOCH, 0.6, hand.y - flaeche));
+      let nah = Math.max(anlauf, 0.75 * stufe(HOCH, 0.6, hand.y - flaeche));
+      if (anlauf > 0 && anlauf >= this.anlauf) nah = Math.max(nah, this.nah);
+      this.nah = nah;
+      this.anlauf = anlauf;
       this.uniformen.uSchatten.value = mische(SCHATTEN.blass, SCHATTEN.dunkel, nah);
       // Im Anlauf steht er schon am Ziel, auch wenn die Hand noch nachzieht: Er soll die Wahrheit sagen.
       const a = klemme(anlauf * 4, 0, 1);
