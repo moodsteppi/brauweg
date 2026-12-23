@@ -30,17 +30,17 @@ const fertig = new WeakSet<THREE.Material>();
 export function modellImLaternenlicht(o: THREE.Object3D) {
   o.traverse((q) => { const m = (q as THREE.Mesh).material; for (const e of Array.isArray(m) ? m : m ? [m] : []) if ((e as THREE.MeshStandardMaterial).isMeshStandardMaterial) imLaternenlicht(e); });
 }
-/** Fertiges Standardmaterial (Figuren, Zombies, Gegenstände) auch vom Laternenlicht treffen lassen */
-export function imLaternenlicht<T extends THREE.Material>(m: T): T {
+/** Fertiges Standardmaterial (Figuren, Zombies, Gegenstände) auch vom Laternenlicht treffen lassen; anteil < 1 nimmt weniger davon an */
+export function imLaternenlicht<T extends THREE.Material>(m: T, anteil = 1): T {
   if (fertig.has(m)) return m;
   fertig.add(m);
   const vorher = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m);
   m.onBeforeCompile = (sh, r) => {
     vorher.call(m, sh, r); laternenUniforms(sh.uniforms);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', () => '#include <common>' + LATERNEN_GLSL)
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * laternenlicht(cameraPosition - vViewPosition * mat3(viewMatrix)) * (0.65 + 0.35 * (normal * mat3(viewMatrix)).y);');
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * laternenlicht(cameraPosition - vViewPosition * mat3(viewMatrix)) * (0.65 + 0.35 * (normal * mat3(viewMatrix)).y)' + (anteil === 1 ? '' : ` * ${anteil.toFixed(3)}`) + ';');
   };
-  m.customProgramCacheKey = () => key() + '|laterne';
+  m.customProgramCacheKey = () => key() + '|laterne' + (anteil === 1 ? '' : anteil);
   return m;
 }
 
