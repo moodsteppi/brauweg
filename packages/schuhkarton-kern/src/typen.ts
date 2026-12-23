@@ -192,6 +192,21 @@ export type Griff =
   | { art: 'geschenk'; ding: GeschenkArt; wunsch: WunschArt }
   | { art: 'becher' };
 
+/**
+ * Der sichtbare Anlauf vor jedem Griff: Die Hand senkt sich, zugepackt ist noch nichts. Schreiben
+ * alien-hand.ts (Möbel, Mensch, Wand) und pruefen.ts. Zu sehen über den Zusatz sicht().teile['alien-hand'].
+ */
+export interface Anlauf {
+  art: 'moebel' | 'mensch' | 'wand' | 'pruefen';
+  /** Möbel oder Figur; bei einer Wand 0. */
+  id: number;
+  wand: Wand | null;
+  /** Hier bleibt die Hand, solange der Anlauf läuft. */
+  x: number;
+  z: number;
+  seit: number;
+}
+
 export interface Alien {
   sitz: number;
   /** Wo die Hand ist und wohin sie soll; bewegung.ts zieht sie mit begrenztem Tempo nach. */
@@ -200,6 +215,8 @@ export interface Alien {
   /** Spieler drückt zu. Schreibt runde.ts. */
   greift: boolean;
   haelt: Griff | null;
+  /** Läuft gerade ein Anlauf? Fehlt, solange noch nie gegriffen wurde. */
+  anlauf?: Anlauf | null;
   /** Mitte des scharfen Bereichs und wohin sie soll. */
   blick: Punkt;
   blickZiel: Punkt;
