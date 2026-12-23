@@ -111,8 +111,6 @@ export class Lernlauf {
     else if (a.art === 'schenken' && regal.offen && WUENSCHE[WUNSCH].dinge.includes(a.ding)) {
       regal.offen = false;
       s.alien.haelt = { art: 'geschenk', ding: a.ding, wunsch: a.wunsch };
-      // Die Hand holt es ins Bild, auch wenn noch niemand mit Maus oder Finger über dem Haus war.
-      if (!this.handZiel) this.handZiel = { x: HAUS.zimmerBreite / 2, y: 2.4, z: HAUS.tiefe - 1 };
     }
   }
 
@@ -170,6 +168,9 @@ export class Lernlauf {
     for (const m of s.menschen) delete m.geheim;
     delete s.wuensche.geheim;
     s.alien.stimmung = 'ruhig';
+    // Von Anfang an über dem Haus: Die Vorhersage übernimmt nur diesen Ort, danach führt sie die Hand selbst.
+    // Sonst sähe man das Geschenk erst, wenn Maus oder Finger über dem Haus sind.
+    s.alien.hand = { x: HAUS.zimmerBreite / 2, y: 2.4, z: HAUS.tiefe - 1 };
     s.alien.eigen = {
       regal: { offen: false, wegBis: 0, auswahl: [{ wunsch: WUNSCH, dinge: [...WUENSCHE[WUNSCH].dinge] }] },
       pruefungenRest: 0, gehobenHeute: [], kippenFrei: false,

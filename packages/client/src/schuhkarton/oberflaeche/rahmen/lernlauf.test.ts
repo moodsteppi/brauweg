@@ -41,6 +41,7 @@ describe('Lernlauf', () => {
     expect(l.stand.versteckt).toBe(true);
     warte(l, () => l.stand.uebung === 'schenken');
     expect(l.s.ich.rolle).toBe('alien');
+    expect(l.s.alien.hand).toMatchObject({ x: 3, z: 4 });
     l.handeln({ art: 'regal', auf: true });
     l.handeln({ art: 'schenken', wunsch: 'weich', ding: 'decke' });
     l.handeln({ art: 'hand', x: 3, y: 2.4, z: 3, greift: false });
