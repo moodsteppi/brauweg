@@ -9,7 +9,8 @@
       `npx vite` in packages/client, dann
       http://localhost:5173/src/schuhkarton/proben/alien.html
       Schalter: ?guete=niedrig, ?bild=<name> für ein Standbild (siehe alien.ts),
-      ?ort=arena für die Fangjagd (siehe alienarena.ts).
+      ?ort=arena für die Fangjagd (siehe alienarena.ts),
+      ?ort=pflicht für Rufen, Gehen und Wiederkommen (siehe alienpflicht.ts).
       Wird beim `vite build` nicht mitgebaut (Eingabe ist index.html).
     -->
     <style>
@@ -27,8 +28,10 @@
     <div id="stand"></div>
     <div id="leiste"></div>
     <script type="module">
-      // Zwei Plätze, zwei Szenen: das Puppenhaus des alten Spiels und die Arena der Fangjagd (?ort=arena).
-      if (new URLSearchParams(location.search).get('ort') === 'arena') import('./alienarena.ts');
+      // Zwei Plätze: das Puppenhaus des alten Spiels und die Arena der Fangjagd, dort einmal für die Jagd, einmal für die Pflicht.
+      const ort = new URLSearchParams(location.search).get('ort');
+      if (ort === 'arena') import('./alienarena.ts');
+      else if (ort === 'pflicht') import('./alienpflicht.ts');
       else import('./alien.ts');
     </script>
   </body>
