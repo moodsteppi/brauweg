@@ -169,6 +169,32 @@ describe('Entsorgen', () => {
   });
 });
 
+describe('Pult verleihen', () => {
+  it('kommt mit dem Pult, geht vor dem Schließen des Kontexts und kommt beim nächsten wieder', async () => {
+    const auf: string[] = [];
+    const ab = klang.beiPult((p) => { auf.push('auf'); return () => { auf.push(`ab ${p.ktx.state}`); }; });
+    expect(auf).toEqual([]);
+    await los();
+    expect(auf).toEqual(['auf']);
+    klang.entsorgen();
+    expect(auf).toEqual(['auf', 'ab running']);
+    await los();
+    ab(); ab();
+    expect(auf).toEqual(['auf', 'ab running', 'auf', 'ab running']);
+    klang.entsorgen();
+    expect(auf).toHaveLength(4);
+    // Wer erst später fragt, bekommt das laufende Pult sofort.
+    await los();
+    klang.beiPult(() => { auf.push('spät'); return () => undefined; });
+    expect(auf.at(-1)).toBe('spät');
+  });
+  it('die alte Musik schweigt, solange niemand eine Phase nennt', async () => {
+    klang.beiPult(() => () => undefined);
+    await los(); laufe(3);
+    expect(ktx().quellen).toHaveLength(0);
+  });
+});
+
 describe('Ereignisse und Stimmen', () => {
   it('jedes Ereignis und jede Stimmung macht Ton', async () => {
     await los();
