@@ -22,7 +22,7 @@
  */
 import { darfLaufen, verschieben } from './bewegung.js';
 import {
-  HAUS, grundflaeche, innenwaende, klemme, moebelHindernisse, streckeTrifft, ueberlappen, umfeldFuer,
+  HAUS, grundflaeche, innenwaende, klemme, streckeTrifft, ueberlappen, umfeldFuer,
   type Grenzen, type Umfeld,
 } from './haus.js';
 import type { Aktion, Kontext, Mensch, MenschId, Moebel, Punkt, Rechteck, RegelteilFabrik, Viertel, Welt } from './typen.js';
@@ -260,6 +260,11 @@ function schiebeGespann(welt: Welt, m: Moebel, zieher: readonly { f: Mensch; gri
       if (u.hindernisse.some((k) => drueckt(abstand(hier, k), abstand(dort, k)))) return null;
     }
     const mit = lose.filter((n) => stoesst(alt, neu, grundflaeche(n)));
+    // Loses schiebt Loses weiter; `mit` wächst dabei, während es durchlaufen wird.
+    for (const n of mit) {
+      const a = grundflaeche(n), b = verschoben(a, x, z);
+      mit.push(...lose.filter((q) => !mit.includes(q) && stoesst(a, b, grundflaeche(q))));
+    }
     const klemmt = mit.some((n) => {
       const a = grundflaeche(n), b = verschoben(a, x, z);
       return hinaus(a, b, g) || u.hindernisse.some((k) => stoesst(a, b, k));
@@ -356,9 +361,11 @@ export const moebel: RegelteilFabrik = () => {
     const v = m.rollt;
     if (!v) return;
     const tempo = Math.hypot(v.x, v.z);
-    const p = verschieben(grundflaeche(m), v.x * dt, v.z * dt, {
-      grenzen: stellGrenzen(welt), hindernisse: [...innenwaende(welt.zimmer), ...moebelHindernisse(welt.moebel, m.id)],
-    });
+    // Auch Loses hält ihn auf, sonst läge er in der Pappfigur. Worin er schon steckt, das zählt nicht: Sonst käme er nie heraus.
+    const hier = grundflaeche(m), hindernisse = [
+      ...innenwaende(welt.zimmer), ...welt.moebel.filter((n) => n !== m && !flach(n) && amBoden(welt, n)).map((n) => grundflaeche(n)),
+    ].filter((h) => !ueberlappen(hier, h)).map((h) => ({ h: 1, ...h }));
+    const p = verschieben(hier, v.x * dt, v.z * dt, { grenzen: stellGrenzen(welt), hindernisse });
     const prallX = Math.abs(p.x - m.x - v.x * dt) > SPIEL, prallZ = Math.abs(p.z - m.z - v.z * dt) > SPIEL;
     m.x = p.x;
     m.z = p.z;

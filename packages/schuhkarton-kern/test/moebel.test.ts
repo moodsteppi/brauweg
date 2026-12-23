@@ -304,6 +304,21 @@ test('Der Ball rollt, prallt hörbar ab, wird leiser und kommt zur Ruhe; Anlaufe
   assert.ok(ball.x > f.x + 0.4, `Ball ${ball.x}, Figur ${f.x}`);
 });
 
+test('Loses steckt nie ineinander: Der Ball prallt an der Pappfigur ab, der Tisch schiebt beide vor sich her', () => {
+  const eng = (a: Moebel, b: Moebel): boolean => ueberlappen(grundflaeche(a), grundflaeche(b));
+  const r = leer(1), ball = stell(r, 'ball', 9, 1), figur = stell(r, 'pappfigur', 10.2, 1);
+  Object.assign(ball, { rollt: { x: BALL.wurf, z: 0 } });
+  for (let t = 0; t < 100; t++) { r.schritt(); assert.ok(!eng(ball, figur), `Takt ${t}`); }
+  assert.ok(ball.x < 9.6, `zurück bis ${ball.x}`);
+
+  const q = leer(1), tisch = stell(q, 'tisch', 8.2, 1), b = stell(q, 'ball', 9.3, 1), p = stell(q, 'pappfigur', 9.9, 1);
+  hin(q, 0, 7.1, 1, tisch);
+  halt(q, 0);
+  lauf(q, 0, 1, 0);
+  for (let t = 0; t < 40; t++) { q.schritt(); assert.ok(!eng(tisch, b) && !eng(b, p) && !eng(tisch, p), `Takt ${t}`); }
+  assert.ok(p.x > 10.3, `mitgeschoben bis ${p.x}`);
+});
+
 test('Der Wecker klingelt erst nach dem Vorlauf und dann eine Weile, der Fernseher läuft, bis ihn jemand abstellt', () => {
   const r = leer(1), wecker = stell(r, 'wecker', 9, 2.5), tv = stell(r, 'fernseher', 3, 2.5);
   hin(r, 0, 9, 3.2, wecker);
