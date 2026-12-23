@@ -61,6 +61,20 @@ describe('Mensch', () => {
     expect(getan.at(-1)).toEqual({ art: 'halten', an: false });
   });
 
+  it('meldet den Druck sofort und das Loslassen, und Q öffnet die Zeichen statt eines zu geben', () => {
+    e.entsorgen();
+    const druck = vi.fn(), zeichen = vi.fn();
+    e = menschEingabe(flaeche, (a) => getan.push(a), () => fest, { druck, zeichen });
+    taste('keydown', 'KeyE');
+    expect(druck.mock.calls).toEqual([[true]]);
+    expect(getan).toEqual([]);
+    taste('keyup', 'KeyE');
+    expect(druck.mock.calls).toEqual([[true], [false]]);
+    taste('keydown', 'KeyQ');
+    expect(zeichen).toHaveBeenCalledTimes(1);
+    expect(getan).toEqual([{ art: 'benutzen' }]);
+  });
+
   it('der linke Daumen läuft, die rechte Hälfte nicht', () => {
     zeiger('pointerdown', 1, 700, 200); zeiger('pointermove', 1, 760, 200);
     expect(e.richtung()).toEqual({ rechts: 0, vor: 0 });
@@ -114,6 +128,31 @@ describe('Alien', () => {
     expect(z.drehen).toHaveBeenCalledTimes(1);
     taste('keydown', 'Digit1'); taste('keydown', 'Digit2');
     expect(z.geschenk).toHaveBeenCalledTimes(1);
+    expect(z.pruefen).toHaveBeenCalledTimes(1);
+  });
+
+  it('meldet, wo der Finger liegt, und dass er greift; danach ist er weg', () => {
+    e.entsorgen();
+    const finger = vi.fn();
+    e = alienEingabe(flaeche, { ...(z as unknown as AlienZiele), finger });
+    zeiger('pointerdown', 1, 300, 200);
+    expect(finger.mock.lastCall![0]).toMatchObject({ x: 300, y: 200, greift: false });
+    vi.advanceTimersByTime(GREIFEN_MS + 1);
+    expect(finger.mock.lastCall![0]).toMatchObject({ greift: true });
+    zeiger('pointerup', 1, 300, 200);
+    expect(finger.mock.lastCall).toEqual([null]);
+  });
+
+  it('eine offene Auswahl bekommt die Ziffern vor den Knöpfen', () => {
+    e.entsorgen();
+    let offen = true;
+    const ziffer = vi.fn(() => offen);
+    e = alienEingabe(flaeche, { ...(z as unknown as AlienZiele), ziffer });
+    taste('keydown', 'Digit2');
+    expect(ziffer).toHaveBeenCalledWith(2);
+    expect(z.pruefen).not.toHaveBeenCalled();
+    offen = false;
+    taste('keydown', 'Digit2');
     expect(z.pruefen).toHaveBeenCalledTimes(1);
   });
 });

@@ -22,7 +22,12 @@ export interface AlienZiele {
   drehen(um: number): void;
   geschenk(): void;
   pruefen(): void;
+  /** Wo der eine führende Finger liegt und worauf er zeigt; null, sobald keiner mehr führt. Nie bei der Maus. */
+  finger?(f: Fingerlage | null): void;
+  /** 1 bis 9. `true` heißt: verbraucht, die Taste ist dann kein Knopf mehr (offenes Regal). */
+  ziffer?(n: number): boolean;
 }
+export interface Fingerlage { x: number; y: number; zielX: number; zielY: number; greift: boolean }
 
 export function alienEingabe(flaeche: HTMLElement, z: AlienZiele): { entsorgen(): void } {
   const finger = new Map<number, { x: number; y: number }>();
@@ -32,11 +37,12 @@ export function alienEingabe(flaeche: HTMLElement, z: AlienZiele): { entsorgen()
   let gesperrt = false;
 
   const fuehre = (): void => { const p = z.boden(ort.x, ort.y); if (p) z.fuehre(p, greift); };
-  const lassLos = (): void => { clearTimeout(uhr); greift = false; z.loslassen(); };
+  const melde = (): void => z.finger?.({ x: ort.x, y: ort.y + UEBER_DEM_FINGER, zielX: ort.x, zielY: ort.y, greift });
+  const lassLos = (): void => { clearTimeout(uhr); greift = false; z.finger?.(null); z.loslassen(); };
   const warteAufRuhe = (): void => {
     clearTimeout(uhr);
     ruhe = { ...ort };
-    uhr = setTimeout(() => { greift = true; fuehre(); }, GREIFEN_MS);
+    uhr = setTimeout(() => { greift = true; melde(); fuehre(); }, GREIFEN_MS);
   };
 
   const runter = (e: PointerEvent): void => {
@@ -47,7 +53,7 @@ export function alienEingabe(flaeche: HTMLElement, z: AlienZiele): { entsorgen()
       return;
     }
     finger.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (finger.size === 1) { gesperrt = false; ort = { x: e.clientX, y: e.clientY - UEBER_DEM_FINGER }; fuehre(); warteAufRuhe(); }
+    if (finger.size === 1) { gesperrt = false; ort = { x: e.clientX, y: e.clientY - UEBER_DEM_FINGER }; melde(); fuehre(); warteAufRuhe(); }
     else { gesperrt = true; lassLos(); }
   };
   const bewegt = (e: PointerEvent): void => {
@@ -71,6 +77,7 @@ export function alienEingabe(flaeche: HTMLElement, z: AlienZiele): { entsorgen()
     alt.x = e.clientX; alt.y = e.clientY;
     if (gesperrt || finger.size !== 1) return;
     ort = { x: e.clientX, y: e.clientY - UEBER_DEM_FINGER };
+    melde();
     fuehre();
     if (!greift && Math.hypot(ort.x - ruhe.x, ort.y - ruhe.y) > RUHE_PX) warteAufRuhe();
   };
@@ -85,6 +92,8 @@ export function alienEingabe(flaeche: HTMLElement, z: AlienZiele): { entsorgen()
   const keinMenue = (e: Event): void => e.preventDefault();
   const taste = (e: KeyboardEvent): void => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || tipptText(e.target)) return;
+    const ziffer = /^(?:Digit|Numpad)([1-9])$/.exec(e.code);
+    if (ziffer && z.ziffer?.(Number(ziffer[1]))) return;
     if (e.code === 'Digit1' || e.code === 'Numpad1') z.geschenk();
     if (e.code === 'Digit2' || e.code === 'Numpad2') z.pruefen();
   };
