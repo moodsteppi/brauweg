@@ -1,0 +1,218 @@
+/*
+ * Holzkleid für Vollbilder des Hubs (`.hb-voll.holz-voll`): Klanghalle und
+ * Stufen standen als letzte Seiten in Nachtblau neben Bühne, Aufgaben und
+ * Trophäenweg. Dieselben Bilder und Farben wie `aufgaben.css` und
+ * `trophaeenreise.css`, hier nur an die Hub-Klassen gehängt.
+ *
+ * Die Klasse `.hb` steht doppelt, weil `hub-zierwerk.css` seine Knöpfe mit
+ * `.hb.hb` färbt und sonst gewinnt.
+ */
+.hb.hb .holz-voll {
+  --hb-karte: #2e1c0ce6;
+  --hb-karte-hoch: #4a2d14;
+  --hb-grund: #24150a;
+  --hb-grund-tief: #1a0f06;
+  --hb-kontur: #c9973e80;
+  --hb-tinte: #fff6e3;
+  --hb-leise: #e8d4b0;
+  background: #120b06;
+  color: #fff6e3;
+  isolation: isolate;
+}
+.hb.hb .holz-voll::before {
+  content: '';
+  position: absolute;
+  inset: -12px;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(120% 75% at 50% 42%, #0a060226, #0a0602bf 100%),
+    url('/start/gruppe/freunde-hintergrund.webp') center / cover no-repeat;
+  filter: blur(3px) brightness(0.5) saturate(0.85);
+}
+.hb.hb .holz-voll .hb-voll-kopf {
+  background: linear-gradient(180deg, #24150a 70%, #24150a00);
+}
+.hb.hb .holz-voll .hb-voll-titel {
+  align-items: flex-start;
+  min-width: 0;
+}
+.hb.hb .holz-voll .hb-voll-titel h1 {
+  padding: 5px 22px 7px;
+  background: url('/start/gruppe/holzleiste.webp') center / 100% 100% no-repeat;
+  color: #ffd75a;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.55);
+}
+.hb.hb .holz-voll .hb-voll-titel span {
+  margin: 3px 0 0 6px;
+}
+.hb.hb .holz-voll .hb-rund {
+  border: 8px solid transparent;
+  border-image: url('/hub/menue-knopf-holz.webp') 40 fill / 8px / 0 stretch;
+  background: none;
+  color: #ffd75a;
+  box-shadow: none;
+}
+.hb.hb .holz-voll .hb-kn.is-gold {
+  border: 10px solid transparent;
+  border-image: url('/start/gruppe/knopf-gold.webp') 48 fill / 10px / 0 stretch;
+  background: none;
+  box-shadow: none;
+  color: #3a2208;
+  text-shadow: 0 1px 0 rgba(255, 240, 195, 0.6);
+}
+
+/* Am PC liefen Karten und Zeilen über die ganze Fensterbreite: Name ganz
+   links, Haken ganz rechts. Der Inhalt bleibt so breit wie eine Tafel. */
+.hb.hb .holz-voll > :is(.hb-voll-rolle, .kh-rolle, .kh-fuss) {
+  padding-inline: max(16px, calc((100% - 560px) / 2));
+}
+/* In einer rollenden Flex-Spalte darf nichts schrumpfen: Die Stufenliste
+   schnitt ihre eigenen Zeilen ab, und zu Stufe 1 kam man nicht mehr. */
+.hb.hb .holz-voll > :is(.hb-voll-rolle, .kh-rolle) > * {
+  flex: none;
+}
+
+/* Tafel: Holzrahmen um grünen Filz, der Titel sitzt als Schild auf der Kante. */
+.hb.hb .holz-voll .holz-tafel {
+  border: 22px solid transparent;
+  border-image: url('/start/gruppe/tafel.webp') 70 fill / 22px / 0 stretch;
+  border-radius: 0;
+  background: none;
+}
+.hb.hb .holz-voll .hb-balken {
+  height: 12px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #1a0f06, #3a2412);
+  box-shadow:
+    inset 0 1px 3px rgba(0, 0, 0, 0.7),
+    0 0 0 1.5px #b9863a;
+}
+.hb.hb .holz-voll .hb-balken > span {
+  border-radius: 6px;
+  background: linear-gradient(180deg, #fff0a0, #f5c02e 50%, #c98a12);
+}
+
+/* ---------- Stufen ---------- */
+.hb.hb .hb-stufenleiter.holz-voll .hb-stufenbalken {
+  padding: 4px 6px;
+}
+.hb.hb .hb-stufenleiter.holz-voll .hb-stufenbalken-kopf strong {
+  color: #ffd75a;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.5);
+}
+.hb.hb .hb-stufenleiter.holz-voll .hb-liste {
+  margin: 0;
+  padding: 0;
+  gap: 6px;
+  overflow: visible;
+}
+.hb.hb .hb-stufenleiter.holz-voll .hb-stufe-zeile {
+  border: 1.5px solid #c9973e73;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.28);
+}
+.hb.hb .hb-stufenleiter.holz-voll .hb-stufe-zeile.is-hier {
+  border-color: #ffd75a;
+  background: linear-gradient(180deg, #7a5221e6, #4a2d14e6);
+}
+.hb.hb .hb-stufenleiter.holz-voll .hb-stufe-zeile .hb-stufe-marke {
+  border: 0;
+  background: radial-gradient(circle at 50% 35%, #6b4428, #2e1d10);
+  box-shadow: 0 0 0 2px #8a6a3a;
+  color: #e8d4b0;
+}
+.hb.hb .hb-stufenleiter.holz-voll .hb-stufe-zeile.is-an .hb-stufe-marke {
+  background: radial-gradient(circle at 50% 35%, #2f7a40, #1a4a24);
+  box-shadow: 0 0 0 2px #c9973e;
+  color: #eaffea;
+}
+.hb.hb .hb-stufenleiter.holz-voll .hb-stufe-zeile.is-hier .hb-stufe-marke {
+  background: radial-gradient(circle at 40% 30%, #fff1a8, #f2b820 55%, #c98a12);
+  box-shadow: 0 0 0 2.5px #7a4a0a;
+  color: #4a2a06;
+}
+.hb.hb .hb-stufenleiter.holz-voll .hb-stufe-hier {
+  color: #3a2208;
+}
+
+/* ---------- Klanghalle ---------- */
+.hb.hb .kh.holz-voll .kh-rolle {
+  gap: 16px;
+}
+.hb.hb .kh.holz-voll .kh-buehne {
+  padding: 4px 6px;
+}
+.hb.hb .kh.holz-voll .kh-arm {
+  left: 102px;
+  top: 2px;
+  background: linear-gradient(180deg, #e8d4b0, #a98a55);
+}
+.hb.hb .kh.holz-voll .kh-arm::before {
+  background: #e3b45f;
+}
+.hb.hb .kh.holz-voll .kh-jetzt strong {
+  color: #ffd75a;
+}
+.hb.hb .kh.holz-voll .hb-blk {
+  position: relative;
+  margin-top: 24px;
+  padding: 18px 0 2px;
+}
+.hb.hb .kh.holz-voll .hb-ab {
+  position: absolute;
+  left: 50%;
+  top: -42px;
+  transform: translateX(-50%);
+  align-items: baseline;
+  padding: 7px 26px 9px;
+  background: url('/start/gruppe/holzleiste.webp') center / 100% 100% no-repeat;
+  color: #ffd75a;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.55);
+  white-space: nowrap;
+}
+.hb.hb .kh.holz-voll .hb-ab-zusatz {
+  margin: 0;
+  font-size: 12px;
+}
+.hb.hb .kh.holz-voll .kh-zeile {
+  border: 1.5px solid #c9973e73;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.28);
+}
+.hb.hb .kh.holz-voll .kh-zeile.is-gewaehlt {
+  border-color: #ffd75a;
+  background: linear-gradient(180deg, #7a5221e6, #4a2d14e6);
+  box-shadow: none;
+}
+.hb.hb .kh.holz-voll .kh-hoeren:not(.is-leer) {
+  border: 8px solid transparent;
+  border-image: url('/hub/menue-knopf-holz.webp') 40 fill / 8px / 0 stretch;
+  border-radius: 0;
+  background: none;
+  color: #ffd75a;
+}
+.hb.hb .kh.holz-voll .kh-zeile.is-spielt .kh-hoeren {
+  border-image-source: url('/start/gruppe/knopf-gold.webp');
+  border-image-slice: 48 fill;
+  color: #3a2208;
+}
+/* 8 px Rahmen lassen im 44er-Knopf 28 px: Das Zeichen darf nicht schrumpfen. */
+.hb.hb .kh.holz-voll .kh-hoeren svg {
+  flex: none;
+}
+.hb.hb .kh.holz-voll .kh-zeile.is-gewaehlt .kh-haken {
+  background: radial-gradient(circle at 40% 30%, #fff1a8, #f2b820 55%, #c98a12);
+  color: #4a2a06;
+}
+.hb.hb .kh.holz-voll .kh-fuss {
+  border-top-color: #c99a4a55;
+  background: #24150a;
+}
+/* Ein langer Name ohne Leerzeichen lief sonst über den Haken oder brach die
+   Bühne auf vier Zeilen auf. */
+.kh :is(.kh-jetzt, .kh-text) > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

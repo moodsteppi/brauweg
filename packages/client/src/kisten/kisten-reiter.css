@@ -10,21 +10,38 @@
 .ag .kr-tag-balken {
   position: relative;
   display: block;
-  height: 10px;
-  margin: 4px 0 6px;
+  /* Die Textspalte richtet links aus: Ohne eigene Breite war der leere Balken
+     nur so breit wie seine zwei Ränder — ein einzelner Strich. */
+  align-self: stretch;
+  height: 12px;
+  margin: 5px 2px 6px;
   border-radius: 6px;
-  background: rgba(0, 0, 0, 0.35);
-  border: 1px solid rgba(201, 151, 62, 0.7);
+  background: linear-gradient(180deg, #1a0f06, #3a2412);
+  box-shadow: 0 0 0 1.5px #b9863a;
   overflow: hidden;
 }
 .ag .kr-tag-balken i {
   position: absolute;
   inset: 0 auto 0 0;
-  background: linear-gradient(180deg, #ffe27a, #e29a12);
+  background: linear-gradient(180deg, #fff0a0, #f5c02e 50%, #c98a12);
 }
 .ag .kr-tag-zeile {
   display: block;
   opacity: 0.85;
+}
+
+/* Der Stand unter der Stufenkiste („noch 13 Stufen“) stand in 10 px. Bricht
+   um statt abzuschneiden — die Kachel ist am kleinen Handy nur 95 px breit. */
+.ag .kr-stufen .ag-truhe-schild small {
+  overflow: visible;
+  white-space: normal;
+  font-size: 12px;
+  color: #f6e6c4;
+}
+/* „Einsetzen“ bleibt schmal im Aussehen, getroffen wird auf 44 px. */
+.ag .kr-boost .ag-gold.ag-klein {
+  position: relative;
+  height: 44px;
 }
 
 /* Boost-Fach: je Boost eine Zeile auf der Filztafel, Karte links. */

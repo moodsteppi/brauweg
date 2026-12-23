@@ -116,7 +116,6 @@ export default {
   'trophaeenweg.beginn': 'Hier beginnt deine Reise',
   'trophaeenweg.beginnText': 'Jedes Spiel bringt dich weiter',
   'trophaeenweg.checkpoint.muenzen': '{n} Münzen',
-  'trophaeenweg.checkpoint.holen': '{n} Trophäen · Holen',
   'trophaeenweg.checkpoint.aria': 'Checkpoint {schwelle}: {n} Münzen holen',
   'trophaeenweg.belohnungBei': 'Belohnung bei {n} Trophäen',
   'trophaeenweg.ich.aria': 'Du bist hier: {n} Trophäen',
@@ -160,7 +159,7 @@ export default {
   'stufen.laden': 'Wird geladen…',
   'stufen.fehler': 'Die Stufen ließen sich nicht laden.',
   'stufen.hinweis':
-    'Jede gelegte Karte gibt einen Punkt. Wer am Ende Trophäen gewinnt, bekommt das Doppelte. Die Stufen werden nach oben hin bewusst träger.',
+    'In Kartenspielen gibt jede gelegte Karte einen Punkt, in vielen anderen Spielen zählen Löcher, Rennen oder Runden. Wer am Ende Trophäen gewinnt, bekommt das Doppelte. Die Stufen werden nach oben hin bewusst träger.',
   'stufen.zeile': 'ab {ab} XP · kostet {kosten}',
   'stufen.hier': 'du bist hier',
   'stufen.zurueck': '← Zurück',

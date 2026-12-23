@@ -17,7 +17,10 @@ import { Ladekreis } from '../Ladekreis';
 import { api } from '../api';
 import { t, zahl } from '../i18n';
 import { tf } from '../i18n/einsetzen';
+import { startseiteNeu } from '../startseite/schalter';
+import { imUmfang } from '../umfang';
 import { Schliessen } from './HbBlatt';
+import './holz-voll.css';
 
 interface Stufe {
   stufe: number;
@@ -47,6 +50,7 @@ export function Stufenbalken({
   fuerLevel,
   onClick,
   neu = false,
+  ohneKarte = false,
 }: {
   stufe: number;
   imLevel: number;
@@ -54,6 +58,8 @@ export function Stufenbalken({
   onClick?: () => void;
   /** Neues Hub: dunkle Karte mit Goldbalken statt Holzleiste. */
   neu?: boolean;
+  /** Steht schon in einer Tafel — die eigene Karte wäre ein Kasten im Kasten. */
+  ohneKarte?: boolean;
 }): React.JSX.Element {
   const anteil = Math.min(100, Math.round((imLevel / Math.max(1, fuerLevel)) * 100));
   const fehlt = Math.max(0, fuerLevel - imLevel);
@@ -79,7 +85,7 @@ export function Stufenbalken({
         )}
       </>
     );
-    if (!onClick) return <div className="hb-karte hb-stufenbalken">{neuInhalt}</div>;
+    if (!onClick) return <div className={`${ohneKarte ? '' : 'hb-karte '}hb-stufenbalken`}>{neuInhalt}</div>;
     return (
       <button
         type="button"
@@ -130,6 +136,8 @@ export function Stufenleiter({
   const [daten, setDaten] = useState<Leiter | null>(null);
   const [fehler, setFehler] = useState(false);
   const rolle = useRef<HTMLDivElement>(null);
+  // Dieselbe Weiche wie Trophäenweg und Kopf: Mit `?startseite=alt` bleibt es Nachtblau.
+  const holz = startseiteNeu && imUmfang('startseite-gruppe');
 
   useEffect(() => {
     void api
@@ -156,7 +164,7 @@ export function Stufenleiter({
 
   if (neu) {
     return (
-      <div className="hb-voll hb-stufenleiter" role="dialog" aria-modal="true" aria-label={t('stufen.leiter')}>
+      <div className={`hb-voll hb-stufenleiter${holz ? ' holz-voll' : ''}`} role="dialog" aria-modal="true" aria-label={t('stufen.leiter')}>
         <header className="hb-voll-kopf">
           <Schliessen onClick={onClose} />
           <div className="hb-voll-titel">
@@ -168,9 +176,11 @@ export function Stufenleiter({
           {fehler && <p className="hb-fehler">{t('stufen.fehler')}</p>}
           {daten && (
             <>
-              <Stufenbalken neu stufe={daten.stufe} imLevel={daten.imLevel} fuerLevel={daten.fuerLevel} />
+              <div className="holz-tafel">
+                <Stufenbalken neu ohneKarte={holz} stufe={daten.stufe} imLevel={daten.imLevel} fuerLevel={daten.fuerLevel} />
+              </div>
               <p className="hb-klein hb-ohne-rand">{t('stufen.hinweis')}</p>
-              <ol className="hb-liste">
+              <ol className="hb-liste holz-tafel">
                 {daten.leiter.map((s) => (
                   <li
                     key={s.stufe}

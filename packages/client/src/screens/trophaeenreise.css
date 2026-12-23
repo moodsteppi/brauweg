@@ -18,7 +18,7 @@
 .trophaeenreise .reise-panorama-unten { bottom: 0; }
 .trophaeenreise .reise-panorama-oben { bottom: 1500px; mask-image: linear-gradient(transparent, #000 100px, #000 calc(100% - 240px), transparent); }
 .trophaeenreise .reise-ortschild { position: absolute; top: 25px; left: 22px; text-shadow: 0 2px 8px #000; }
-.trophaeenreise .reise-ortschild > small { letter-spacing: 2px; color: #ffe0a0; font-size: 10px; font-weight: 800; }
+.trophaeenreise .reise-ortschild > small { letter-spacing: 2px; color: #ffe0a0; font-size: 11px; font-weight: 800; }
 .trophaeenreise .reise-ortschild h2 { font-size: 28px; margin: 3px 0 4px; line-height: 1.1; }
 .trophaeenreise .reise-ortschild > span { font-size: 11px; background: #0a1734b3; border: 1px solid #ffffff2a; padding: 4px 10px; border-radius: 20px; }
 .trophaeenreise .reise-linie { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
@@ -33,27 +33,31 @@
 .trophaeenreise .reise-truhe { width: 82px; height: 72px; object-fit: contain; margin: -34px 0 0; filter: drop-shadow(0 6px 6px #0006); }
 .trophaeenreise .reise-lohntext { display: flex; flex-direction: column; gap: 4px; align-items: center; }
 .trophaeenreise .reise-lohn strong { font-size: 14px; }
-.trophaeenreise .reise-lohn small { font-size: 10px; line-height: 1.3; color: #cad7ed; }
+.trophaeenreise .reise-lohn small { font-size: 11px; line-height: 1.3; color: #cad7ed; }
 .trophaeenreise .reise-lohn em { font-size: 11px; font-weight: 800; font-style: normal; margin-top: 3px; color: #bdcde4; }
 .trophaeenreise .reise-lohn.ist-bereit { cursor: pointer; border-color: #ffd36f; background: linear-gradient(145deg,#694823f5,#28324bf5); box-shadow: 0 0 24px #f5bf4652,0 7px 16px #0005; }
 .trophaeenreise .reise-lohn.ist-bereit em { color: #152847; background: #ffd35e; border-radius: 9px; padding: 5px 12px; }
 .trophaeenreise .reise-lohn.ist-geholt em { color: #a9e6c3; }
 .trophaeenreise .reise-start { background: #10213ad9; border: 1px solid #e5c68175; border-radius: 14px; padding: 12px; text-align: center; font-size: 12px; }
-.trophaeenreise .reise-start small { display: block; font-size: 10px; color: #bccbe3; margin-top: 5px; }
-.trophaeenreise .reise-checkpunkt { position: absolute; width: clamp(106px,34vw,134px); transform: translate(calc(-100% - 30px),-50%); }
-.trophaeenreise .reise-checkpunkt > :is(button,span) { display: flex; align-items: center; gap: 7px; background: #102443ee; color: white; border: 1px solid #8fa5bf; border-radius: 14px; min-height: 48px; width: 100%; padding: 8px; font: inherit; box-shadow: 0 5px 12px #0004; white-space: nowrap; }
-.trophaeenreise .reise-checkpunkt img { width: 27px; height: 27px; object-fit: contain; }
+.trophaeenreise .reise-start small { display: block; font-size: 11px; color: #bccbe3; margin-top: 5px; }
+.trophaeenreise .reise-checkpunkt { position: absolute; width: clamp(108px,34vw,134px); transform: translate(calc(-100% - 30px),-50%); }
+.trophaeenreise .reise-checkpunkt > :is(button,span) { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; background: #102443ee; color: white; border: 1px solid #8fa5bf; border-radius: 14px; min-height: 48px; width: 100%; padding: 8px; font: inherit; box-shadow: 0 5px 12px #0004; }
+.trophaeenreise .reise-checkpunkt > * > span { flex: 1; min-width: 0; text-align: left; }
+.trophaeenreise .reise-checkpunkt img { width: 25px; height: 25px; flex: none; object-fit: contain; }
 .trophaeenreise .reise-checkpunkt strong { display: block; font-size: 12px; }
-.trophaeenreise .reise-checkpunkt small { display: block; font-size: 9px; color: #bbcee7; margin-top: 3px; }
+.trophaeenreise .reise-checkpunkt small { display: block; font-size: 11px; color: #bbcee7; margin-top: 2px; }
+/* Dieselbe Goldpille wie „Jetzt holen“ an den Truhen: „· Holen“ hing vorher in 9 px
+   an der Trophäenzahl und war rechts abgeschnitten. */
+.trophaeenreise .reise-checkpunkt em { flex: 1 0 100%; padding: 5px 4px; border-radius: 9px; background: #ffd35e; color: #3a2208; font-size: 12px; font-weight: 900; font-style: normal; text-align: center; }
 .trophaeenreise .reise-checkpunkt .ist-bereit { border-color: #ffdc88; background: #674b24f0; cursor: pointer; }
 .trophaeenreise .reise-checkpunkt .ist-geholt { background: #143c3aeb; }
 .trophaeenreise .reise-ich { position: absolute; transform: translate(-50%,-100%); z-index: 2; display: flex; flex-direction: column; align-items: center; pointer-events: none; filter: drop-shadow(0 4px 6px #0008); }
 .trophaeenreise .reise-ich > .pinguin { flex: none; }
-.trophaeenreise .reise-ich > span { position: absolute; right: calc(100% + 7px); bottom: -24px; width: 80px; background: #ffe194; color: #132b4b; padding: 5px 9px; border: 2px solid #fff0bd; border-radius: 10px; font-size: 10px; font-weight: 900; text-align: center; }
+.trophaeenreise .reise-ich > span { position: absolute; right: calc(100% + 7px); bottom: -24px; width: 80px; background: #ffe194; color: #132b4b; padding: 5px 9px; border: 2px solid #fff0bd; border-radius: 10px; font-size: 11px; font-weight: 900; text-align: center; }
 .trophaeenreise .reise-ich small { display: block; font-size: 12px; margin-top: 2px; }
 .trophaeenreise .reise-navigation { flex: none; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 16px calc(10px + var(--hb-unten,0px)); background: #0a1734; z-index: 3; border-top: 1px solid #354b6d; }
 .trophaeenreise .reise-navigation > span { font-size: 11px; color: #d2ddf1; }
-.trophaeenreise .reise-navigation small { display: block; font-size: 10px; color: #93a8c9; margin-top: 3px; }
+.trophaeenreise .reise-navigation small { display: block; font-size: 11px; color: #93a8c9; margin-top: 3px; }
 .trophaeenreise .reise-navigation button { border: 1px solid #ffe3a1; background: #f4c15b; color: #112747; border-radius: 13px; padding: 11px 17px; min-height: 44px; font: inherit; font-size: 13px; font-weight: 900; cursor: pointer; }
 .trophaeenreise .reise-anfang { position: absolute; bottom: 45px; width: 100%; text-align: center; color: #fff2c9; font-size: 13px; text-shadow: 0 2px 6px #000; }
 .trophaeenreise .reise-sterne { position: absolute; top: 0; width: 100%; background: radial-gradient(ellipse at 80% 30%,#34618155,transparent 65%),#142541; mask-image: linear-gradient(#000 calc(100% - 100px),transparent); pointer-events: none; }
@@ -68,7 +72,7 @@
 .trophaeenreise .reise-ortschild { left: auto; right: 18px; max-width: 48%; padding: 10px 14px; border: 1px solid #ffe0a035; border-radius: 16px; background: #0b1d37d9; box-shadow: 0 4px 16px #06152c40; }
 .trophaeenreise .reise-ortschild h2 { font-size: clamp(20px,5.5vw,28px); font-family: var(--hb-anz,'Lilita One',sans-serif); font-weight: 400; }
 .trophaeenreise .reise-ich::before { content: ''; position: absolute; bottom: -7px; width: 54px; height: 17px; background: #11263b80; border: 2px solid #ffe39c; border-radius: 50%; z-index: -1; }
-@media (max-width: 360px) { .trophaeenreise .reise-checkpunkt { width: 104px; transform: translate(calc(-100% - 24px),-50%); } .trophaeenreise .reise-station { gap: 6px; } .trophaeenreise .reise-lohn { padding: 8px 5px; } }
+@media (max-width: 360px) { .trophaeenreise .reise-checkpunkt { transform: translate(calc(-100% - 24px),-50%); } .trophaeenreise .reise-station { gap: 6px; } .trophaeenreise .reise-lohn { padding: 8px 5px; } }
 
 /*
  * Holzrahmen der neuen Startseite (`ist-holz`, Robin 06.12.2026: „noch so blau
@@ -111,7 +115,8 @@
 .trophaeenreise.ist-holz .reise-marke.ist-erreicht { color: #3a2208; background: linear-gradient(#ffe6a1, #eba731); border-color: #fff0b9; }
 .trophaeenreise.ist-holz .reise-checkpunkt > :is(button,span) { background: #33200eee; border-color: #c99a4a; }
 .trophaeenreise.ist-holz .reise-checkpunkt small { color: #dcc49c; }
-.trophaeenreise.ist-holz .reise-checkpunkt .ist-bereit { background: #7a5221f0; border-color: #ffdc88; }
+.trophaeenreise.ist-holz .reise-checkpunkt .ist-bereit { background: linear-gradient(145deg, #7a5221f5, #3b230ff5); border-color: #ffdc88; box-shadow: 0 0 18px #f5bf4666, 0 5px 12px #0004; }
+.trophaeenreise.ist-holz .reise-checkpunkt .ist-bereit small { color: #fff0cf; }
 .trophaeenreise.ist-holz .reise-checkpunkt .ist-geholt { background: #2c3a1cec; }
 .trophaeenreise.ist-holz .reise-ich::before { background: #2a180b80; }
 .trophaeenreise.ist-holz .reise-ich > span { color: #3a2208; }
