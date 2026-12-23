@@ -93,7 +93,7 @@ test('Letzter Gong: Auch eine laufende Prüfung zählt noch, aber der Aufschub i
   assert.equal(geprueft.vorbei, true);
 
   const haengt = kurzVorSchluss();
-  takte(haengt, sek(UEBERGANG.nachlauf) + 1 - 1);
+  takte(haengt, 1);
   assert.equal(haengt.vorbei, true, 'ohne Handlung kein Aufschub');
   const klebt = kurzVorSchluss();
   klebt.welt.menschen[0]!.zustand = 'klettert';
