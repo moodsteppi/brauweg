@@ -38,6 +38,8 @@ export function heimspiele(spiele: GameSummary[] | null, mitBock: boolean): Modu
   if (imUmfang('raid') && !inApp) extras.push({spiel:'raid', name:'Göttingen Raid', bild:'/raid/titel.webp', ziel:'/raid/', kategorie:'echtzeit', min:1, max:24,
     // Teamgröße wie eine Spielart (Robin, 20.12.2026): gewählt im Modus-Blatt, die Lobby zeigt „Göttingen Raid · Duo“.
     arten: RAID_TEAMS});
+  // Schuhkarton: ein Alien gegen bis zu drei Menschen, eigene Seite mit eigenem Warteraum; Bots füllen auf.
+  if (imUmfang('schuhkarton')) extras.push({spiel:'schuhkarton', name:t('schuhkarton.titel'), bild:'/schuhkarton/titel.svg', ziel:'/schuhkarton', kategorie:'echtzeit', min:1, max:4});
   if (imKalender('ice-clash')) {
     extra('ice-clash','Bro Ice Clash','/ice-clash/titel.webp','/ice-clash?schnell=1','arena');
     extra('tanks-online','BroTanks Online','/broremote/ausbau/tanks.webp','/tanks-online?schnell=1','arena');
