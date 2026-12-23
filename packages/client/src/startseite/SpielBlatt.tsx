@@ -1,6 +1,8 @@
 import { useState } from 'react';
 
 import { gruppeApi, type GruppenSicht } from '../api';
+import { t } from '../i18n';
+import { tf } from '../i18n/einsetzen';
 import { nurNeueSpielarten } from '../minispiele/golf/neu/filter';
 import { spielartName } from '../spielarten/SpielartKarten';
 import { useSpielarten } from '../spielarten/useSpielarten';
@@ -56,17 +58,17 @@ export function SpielBlatt({
       if (sicht.suche) onSuche?.();
     } catch (e) {
       const code = (e as { code?: string }).code;
-      setFehler(code === 'gruppeZuGross' ? `${name} hat nicht genug Plätze für ${n}` : 'Der Tisch ließ sich nicht öffnen');
+      setFehler(code === 'gruppeZuGross' ? tf('sg.blatt.zuWenigPlaetze', { spiel: name, n }) : t('sg.blatt.tischFehler'));
     } finally {
       setStartet(false);
     }
   };
 
   return (
-    <Unterblatt titel={name} unter={ichFuehre ? `Eure Gruppe: ${n} Spieler` : `${fuehrer} führt die Gruppe`} onZu={onZu}>
+    <Unterblatt titel={name} unter={ichFuehre ? tf('sg.wahl.gruppe', { n }) : tf('sg.blatt.fuehrt', { name: fuehrer })} onZu={onZu}>
       <span className="sg-spielblatt-bild" style={{ backgroundImage: `url(${modusBild(gameId)})` }} />
       {arten.spielarten && arten.spielarten.length > 1 && (
-        <div className="sg-chips sg-spielblatt-arten" role="radiogroup" aria-label="Spielart">
+        <div className="sg-chips sg-spielblatt-arten" role="radiogroup" aria-label={t('sg.spielart')}>
           {arten.spielarten.map((a) => (
             <button
               key={a.id}
@@ -87,15 +89,15 @@ export function SpielBlatt({
           <button type="button" className="sg-spielen" data-fuehrt="" onClick={() => void los()} disabled={startet}>
             <img src="/hub/start-einstiege/play.webp" alt="" />
             <span>
-              <strong>Mit Gruppe spielen</strong>
-              <small>{n} Spieler · freie Plätze erst online, dann Bots</small>
+              <strong>{t('sg.blatt.mitGruppe')}</strong>
+              <small>{tf('sg.blatt.mitGruppeText', { n })}</small>
             </span>
           </button>
         ) : (
-          <p className="sg-leise sg-hinweis">Starten kann nur {fuehrer}. Sag ihr oder ihm, was ihr spielen wollt.</p>
+          <p className="sg-leise sg-hinweis">{tf('sg.blatt.nurFuehrer', { name: fuehrer })}</p>
         )}
         <button type="button" className="sg-holz sg-breit" onClick={onEinstieg}>
-          Allein · alle Optionen
+          {t('sg.blatt.allein')}
         </button>
       </div>
     </Unterblatt>
