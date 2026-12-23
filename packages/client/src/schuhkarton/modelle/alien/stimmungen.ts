@@ -302,9 +302,10 @@ export const BILDER: Record<Stimmung, Stimmungsbild> = {
     lidUnten: -6,
     lidNeigung: -10,
     pupille: 1.15,
-    mundBreite: 1.45,
-    mundBogen: 0.5,
-    mundOffen: 0.95,
+    mundBreite: 1.2,
+    mundBogen: 0.42,
+    // Weiter auf geht nicht: Die Mundfläche ist flach und verschwindet dann in der Mitte unter der gewölbten Haut.
+    mundOffen: 0.5,
     fuehlerAussen: 0.75,
     fuehlerVor: 0,
     fuehlerKringel: 0.7,

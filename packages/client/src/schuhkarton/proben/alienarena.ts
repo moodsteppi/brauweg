@@ -284,7 +284,8 @@ function gesichter(): void {
     alien.hand(null, 0);
     spule(n === 'triumphiert' ? 0.9 : 2.2);
     kamera.aspect = b / h;
-    kamera.fov = 38;
+    // Schmale Spalten (Hochkant, 1400x900) schnitten sonst die Augen ab: Es zählt die Breite des Gesichts.
+    kamera.fov = Math.max(38, (360 / Math.PI) * Math.atan((0.24 * h) / b));
     kamera.near = 0.1;
     kamera.position.set(12, 13, -6);
     kamera.lookAt(12, 14, 21);
