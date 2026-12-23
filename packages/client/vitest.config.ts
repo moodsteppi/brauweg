@@ -83,6 +83,19 @@ export default defineConfig({
   test: {
     // Mehrere Physik- und DOM-Prüfungen benötigen sonst gleichzeitig mehrere GB.
     maxWorkers: 2,
+    /*
+     * 30 statt der voreingestellten 5 Sekunden (23.12.2026). Die 5 s prueften
+     * nichts am Code, sondern die Auslastung des Rechners: Ganze Rennen,
+     * Bot-Partien und Funk-Simulationen (kart/items, kart/strecke2,
+     * brolegends/funk, brolegends/kern/welt) brauchen in der CI 3–4 s und
+     * rissen auf einem belegten Rechner die Grenze — nachgestellt am
+     * 23.12.2026 unter Volllast: jeder Fall „Test timed out in 5000ms", keine
+     * einzige Pruefung darin schlug fehl. vitest meldet die Ueberschreitung
+     * bei einem synchronen Test erst NACH dessen Ende, die Grenze bricht also
+     * nichts ab, sie wertet nur die Uhr. Wo Tempo wirklich zugesagt ist, steht
+     * es als eigene Pruefung im Test (z. B. brosiedler/stadtbild).
+     */
+    testTimeout: 30_000,
     environment: 'jsdom',
     setupFiles: ['./vitest.setup.ts'],
     globals: true,

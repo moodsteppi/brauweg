@@ -190,14 +190,29 @@ describe('Stadtbild', () => {
     const s = sichtFuer(stand, 0);
     const karte = { breite: s.karte.breite, hoehe: s.karte.hoehe, boden: s.karte.boden, strasse: s.karte.strasse, baum: s.karte.baum, insel: s.karte.insel };
     stadtplan(karte, s.gebaeude);
-    const t0 = performance.now();
+    /*
+     * Gewertet wird der SCHNELLSTE von fuenf Laeufen, nicht der Schnitt
+     * (23.12.2026). Im Schnitt steckte jede Millisekunde, in der das
+     * Betriebssystem einem anderen Prozess den Kern gab: Auf einem
+     * ausgelasteten Mac kamen 108 ms heraus, in der CI sind es 30 ms. Wird der
+     * Stadtplan selbst langsamer, ist es jeder Lauf, auch der schnellste — die
+     * Grenze von 60 ms faengt das weiter. Die Prozess-Rechenzeit
+     * (process.cpuUsage) taugt dafuer nicht: Sie zaehlt die GC-Threads mit und
+     * lag unter Last bei 122 ms, waehrend die Wanduhr 42 ms zeigte.
+     */
     const runden = 5;
+    const zeiten: number[] = [];
     let p = stadtplan(karte, s.gebaeude);
-    for (let r = 1; r < runden; r++) p = stadtplan(karte, s.gebaeude);
-    const ms = (performance.now() - t0) / runden;
+    for (let r = 0; r < runden; r++) {
+      const t0 = performance.now();
+      p = stadtplan(karte, s.gebaeude);
+      zeiten.push(performance.now() - t0);
+    }
+    const ms = Math.min(...zeiten);
+    const schnitt = zeiten.reduce((a, b) => a + b, 0) / runden;
     const zahl = (b: number) => p.belag.reduce((a, v) => a + (v === b ? 1 : 0), 0);
     console.log(
-      `Stadtplan Beispielstand: ${ms.toFixed(1)} ms, ${p.staedte} Städte, Platz ${zahl(BELAG.platz)}, Hof ${zahl(BELAG.hof)}, Garten ${zahl(BELAG.garten)}, Acker ${zahl(BELAG.acker)}, ` +
+      `Stadtplan Beispielstand: ${ms.toFixed(1)} ms (Schnitt ${schnitt.toFixed(1)} ms), ${p.staedte} Städte, Platz ${zahl(BELAG.platz)}, Hof ${zahl(BELAG.hof)}, Garten ${zahl(BELAG.garten)}, Acker ${zahl(BELAG.acker)}, ` +
         `${p.deko.mauern.length} Mauerstücke, ${p.deko.tuerme.length} Türme, ${p.deko.tore.length} Tore, ${p.deko.stege.length} Stege, ${p.deko.dinge.length} Dinge, ${p.drehung.size} gedrehte Häuser`,
     );
     expect(p.staedte).toBeGreaterThan(0);
