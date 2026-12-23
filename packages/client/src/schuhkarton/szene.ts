@@ -7,7 +7,7 @@
 import {
   AmbientLight, CircleGeometry, Color, DirectionalLight, DynamicDrawUsage, Group, HemisphereLight,
   InstancedMesh, Matrix4, MeshBasicMaterial, PCFShadowMap, PerspectiveCamera, Plane, Raycaster, Scene, SpotLight,
-  Vector2, Vector3, WebGLRenderer,
+  Vector2, Vector3, WebGLRenderer, type Object3D,
 } from 'three';
 
 import { HAUS, klemme } from '@brauweg/schuhkarton-kern/haus';
@@ -18,9 +18,12 @@ import { mische, mischeWinkel } from './abgleich';
 import { FARBE } from './farben';
 import { alienKamera, gierAufTisch, menschKamera, type Kameralage } from './kamera';
 import { MODELLE } from './modelle/auswahl';
+import { Hinweise } from './modelle/hinweise';
 import { kipplage } from './modelle/kipplage';
 import type { Alienmodell, Guete, Hausmodell, Menschmodell, Moebelmodell, Tischmodell } from './modelle/schnittstellen';
+import { nimmVorrat, Vorrat } from './modelle/vorrat';
 import type { Bild } from './spielablauf';
+import { anlaufAus } from './warnung';
 
 export type { Guete } from './modelle/schnittstellen';
 
@@ -28,14 +31,21 @@ export interface Messung { aufrufe: number; dreiecke: number; bilderJeSekunde: n
 /** Heller Fleck des Alien in Bruchteilen des Bildes; null = alles dunkel. */
 export type Scharf = { x: number; y: number; rx: number; ry: number } | null;
 
+/** Ausschnitt um eine Stelle des Bildschirms: `weite` in CSS-Pixeln, `pixel` die Kantenlänge des fertigen Bilds. */
+export interface Lupenblick { x: number; y: number; weite: number; pixel: number }
+
 export interface SzeneVorgabe {
   halter: HTMLElement;
   guete: Guete;
+  /** Übungsrunde: baut nur, was sie zeigt, und lässt den Vorrat des Warteraums liegen. */
+  uebung?: boolean;
   bild: (jetzt: number) => Bild | null;
   /** Einmalig, wenn das Gerät die Güte dauerhaft nicht schafft. */
   zuLangsam?: () => void;
   /** In jedem Bild, nur beim Alien. */
   scharf?: (s: Scharf) => void;
+  /** Zusätzlicher kleiner Ausschnitt ohne das Alien. `bild` muss die Leinwand sofort kopieren. */
+  lupe?: { blick: () => Lupenblick | null; bild: (leinwand: HTMLCanvasElement, pixel: number) => void };
 }
 
 /** Weiter als das springt nichts in einem Takt; dann war es ein Ortswechsel und wird nicht gemischt. */
@@ -58,11 +68,15 @@ export class Szene {
   private readonly lampe = new SpotLight('#fff0c0', 0, 40, 0.16, 0.5, 0);
   private readonly bewohner = new Group();
   private readonly alienDreher = new Group();
+  private readonly vorrat: Vorrat;
+  private readonly hinweise: Hinweise;
   private readonly haus: Hausmodell;
   private readonly tisch: Tischmodell;
   private readonly alien: Alienmodell;
   private readonly moebel = new Map<number, Moebelstueck>();
   private readonly figuren = new Map<MenschId, Figur>();
+  private readonly loecher = new Map<number, Moebelmodell>();
+  private seil: Moebelmodell | null = null;
   private readonly flecken: InstancedMesh | null;
   private readonly waechter: ResizeObserver;
   private readonly strahl = new Raycaster();
@@ -70,6 +84,8 @@ export class Szene {
   private zimmer = 0;
   private rolle: Sicht['ich']['rolle'] | null = null;
   private tageslicht = 1;
+  /** Sekunden, seit das Kippen angekündigt ist. */
+  private warnt = 0;
   private lampeAn = false;
   private lage: Kameralage | null = null;
   private laeuft = 0;
@@ -96,11 +112,17 @@ export class Szene {
     this.sonne.shadow.normalBias = 0.03;
     this.szene.add(this.himmel, this.grund, this.sonne, this.sonne.target, this.lampe, this.lampe.target, this.bewohner, this.alienDreher);
 
-    this.haus = MODELLE.haus({ guete });
-    this.tisch = MODELLE.tisch({ guete });
-    this.alien = MODELLE.alien({ guete });
+    this.vorrat = v.uebung ? new Vorrat(guete).nurGrund() : nimmVorrat(guete);
+    ({ haus: this.haus, tisch: this.tisch, alien: this.alien } = this.vorrat);
+    this.hinweise = new Hinweise();
+    this.szene.add(this.hinweise.gruppe);
     this.szene.add(this.haus.gruppe, this.tisch.gruppe);
     this.alienDreher.add(this.alien.gruppe);
+    for (const [id, modell] of this.vorrat.menschen) {
+      modell.gruppe.visible = false;
+      this.bewohner.add(modell.gruppe);
+      this.figuren.set(id, { modell, x: 0, z: 0, da: false, haelt: null });
+    }
 
     this.flecken = fein ? null : new InstancedMesh(
       new CircleGeometry(0.5, 20).rotateX(-Math.PI / 2),
@@ -114,6 +136,7 @@ export class Szene {
     this.waechter = new ResizeObserver(() => this.groesse());
     this.waechter.observe(halter);
     this.groesse();
+    this.waermeVor();
     this.laeuft = requestAnimationFrame(this.zeichne);
   }
 
@@ -137,11 +160,12 @@ export class Szene {
     cancelAnimationFrame(this.laeuft);
     this.waechter.disconnect();
     for (const m of this.moebel.values()) m.modell.entsorgen();
-    for (const f of this.figuren.values()) f.modell.entsorgen();
+    for (const l of this.loecher.values()) l.entsorgen();
+    this.seil?.entsorgen();
     this.geschenk?.modell.entsorgen();
-    this.haus.entsorgen();
-    this.tisch.entsorgen();
-    this.alien.entsorgen();
+    this.hinweise.entsorgen();
+    // Haus, Tisch, Alien, Menschen, Becher und die Muster der Möbel.
+    this.vorrat.entsorgen();
     if (this.flecken) { this.flecken.geometry.dispose(); (this.flecken.material as MeshBasicMaterial).dispose(); this.flecken.dispose(); }
     this.sonne.dispose();
     this.lampe.dispose();
@@ -149,6 +173,37 @@ export class Szene {
     // Browser erlauben nur wenige Zeichenflächen zugleich; ohne das hier bliebe diese bis zum Aufräumen belegt.
     this.renderer.forceContextLoss();
     this.renderer.domElement.remove();
+  }
+
+  /**
+   * Zeichnet jedes Modell einmal auf einen einzigen Bildpunkt. Danach liegen alle Formen und Programme schon auf
+   * der Grafikkarte; sonst stockt das Bild genau dann, wenn das erste Geschenk oder die erste Decke erscheint.
+   */
+  private waermeVor(): void {
+    const { muster, becher, menschen } = this.vorrat, probe = new Group(), alle = [...muster.values()];
+    const beide = (): void => { for (const m of alle) m.aktualisieren(0.05); this.renderer.render(this.szene, this.kamera); };
+    probe.add(...alle.map((m) => m.gruppe));
+    if (becher) probe.add(becher.gruppe);
+    this.szene.add(probe);
+    for (const m of menschen.values()) m.gruppe.visible = true;
+    this.hinweise.gruppe.visible = true;
+    // Was außerhalb des Bildes liegt, überspringt three.js; hier soll nichts übersprungen werden.
+    const lose: Object3D[] = [];
+    this.szene.traverse((o) => { if (o.frustumCulled) { o.frustumCulled = false; lose.push(o); } });
+    this.kamera.position.set(3, 6, -8);
+    this.kamera.lookAt(3, 0, 3);
+    this.renderer.setViewport(0, 0, 1, 1);
+    beide();
+    // Die Decke über Verdecktem entsteht erst beim ersten Verdecken; das Muster hält sie danach für alle bereit.
+    for (const m of alle) { m.zustand('verdeckt'); }
+    probe.traverse((o) => { o.frustumCulled = false; });
+    beide();
+    for (const m of alle) m.zustand('normal');
+    for (const o of lose) o.frustumCulled = true;
+    this.szene.remove(probe);
+    if (becher) { becher.gruppe.visible = false; this.szene.add(becher.gruppe); }
+    for (const m of menschen.values()) m.gruppe.visible = false;
+    this.groesse();
   }
 
   // ------------------------------------------------------------ Bildtakt
@@ -163,8 +218,30 @@ export class Szene {
     const b = this.v.bild(jetzt);
     if (!b) return;
     this.stelle(b, Math.max(0, dt));
+    this.zeichneLupe();
     this.renderer.render(this.szene, this.kamera);
   };
+
+  private zeichneLupe(): void {
+    const l = this.v.lupe?.blick(), { domElement } = this.renderer, r = domElement.getBoundingClientRect();
+    if (!l || r.height < 1) return;
+    const k = this.kamera, h = 1000 * (this.lage?.hebung ?? 0), je = 1000 / r.height, w = l.weite * je;
+    const dichte = this.renderer.getPixelRatio(), pixel = Math.min(l.pixel, domElement.width, domElement.height), kante = pixel / dichte;
+    k.setViewOffset(1000 * k.aspect, 1000, (l.x - r.left) * je - w / 2, (l.y - r.top) * je - h - w / 2, w, w);
+    this.alienDreher.visible = false;
+    // Die Schatten vom letzten Bild genügen; sie samt dem Alien neu zu rechnen, wäre teurer als die Lupe selbst.
+    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.setViewport(0, 0, kante, kante);
+    this.renderer.setScissor(0, 0, kante, kante);
+    this.renderer.setScissorTest(true);
+    this.renderer.render(this.szene, k);
+    this.v.lupe!.bild(domElement, pixel);
+    this.renderer.setScissorTest(false);
+    this.renderer.setViewport(0, 0, r.width, r.height);
+    this.renderer.shadowMap.autoUpdate = true;
+    this.alienDreher.visible = true;
+    k.setViewOffset(1000 * k.aspect, 1000, 0, -h, 1000 * k.aspect, 1000);
+  }
 
   private miss(dt: number): void {
     // Ein Reiter im Hintergrund zeichnet nicht; die Pause danach sagt nichts über das Gerät.
@@ -193,6 +270,9 @@ export class Szene {
     if (this.zimmer !== s.zimmer) { this.zimmer = s.zimmer; this.haus.zimmerZeigen(s.zimmer); this.richteSonne(s); }
     for (const w of ['vorn', 'links', 'rechts'] as const) this.haus.wandHeben(w, mische(von.alien.waende[w], s.alien.waende[w], t));
     const neigung = mische(von.alien.neigung, s.alien.neigung, t), kipp = kipplage(neigung, s.zimmer);
+    // Vor dem Kippen zittert das Haus, damit die Warnung auch sieht, wer gerade nicht auf den Text schaut.
+    this.warnt = s.teile.kippen?.ankuendigung ? this.warnt + dt : 0;
+    if (this.warnt > 0) { const z = Math.sin(this.warnt * 47) * 0.0035; kipp.winkel += z; kipp.y += Math.abs(z) * 3; }
     this.haus.kippen(neigung);
     this.bewohner.position.set(kipp.x, kipp.y, 0);
     this.bewohner.rotation.z = kipp.winkel;
@@ -202,6 +282,9 @@ export class Szene {
       if (!von.blind || s === von) { this.stelleMenschen(b, dt); this.stelleMoebel(b); } else { this.stelleMenschen({ ...b, von: s, t: 1 }, dt); this.stelleMoebel({ ...b, von: s, t: 1 }); }
       this.stelleFlecken();
     }
+    this.stelleFluchtwege(s);
+    this.stelleBecher(b, dt);
+    this.hinweise.stelle(s, dt);
     this.stelleAlien(b, dt);
     this.stelleLicht(s, dt);
     this.stelleKamera(b, dt);
@@ -209,7 +292,9 @@ export class Szene {
     this.tisch.aktualisieren(dt);
     this.alien.aktualisieren(dt);
     for (const m of this.moebel.values()) m.modell.aktualisieren(dt);
-    for (const f of this.figuren.values()) f.modell.aktualisieren(dt);
+    for (const f of this.figuren.values()) if (f.da) f.modell.aktualisieren(dt);
+    for (const l of this.loecher.values()) l.aktualisieren(dt);
+    this.seil?.aktualisieren(dt);
   }
 
   private stelleMoebel({ von, bis, t }: Bild): void {
@@ -244,6 +329,48 @@ export class Szene {
       m.modell.entsorgen();
       this.moebel.delete(id);
     }
+  }
+
+  /** Bodenlöcher und das Seil am Turm: Im Kern sind sie keine Möbel, gebaut sind sie genau so. */
+  private stelleFluchtwege(s: Sicht): void {
+    if (s.blind) return;
+    const da = new Set<number>();
+    for (const t of s.wege.tunnel) {
+      if (t.gegraben <= 0) continue;
+      da.add(t.id);
+      let loch = this.loecher.get(t.id);
+      if (!loch) {
+        loch = MODELLE.moebel('bodenloch', { guete: this.v.guete });
+        this.loecher.set(t.id, loch);
+        this.bewohner.add(loch.gruppe);
+      }
+      loch.gruppe.position.set(t.x, HAUS.boden, t.z);
+      loch.zustand(t.zu ? 'normal' : 'offen');
+    }
+    for (const [id, l] of this.loecher) if (!da.has(id)) { l.gruppe.removeFromParent(); l.entsorgen(); this.loecher.delete(id); }
+
+    const turm = s.wege.turm, ort = turm?.seil ? turm.ort : null;
+    if (ort && !this.seil) { this.seil = MODELLE.moebel('turmseil', { guete: this.v.guete }); this.bewohner.add(this.seil.gruppe); }
+    if (!this.seil) return;
+    const g = this.seil.gruppe, wand = turm?.wand ?? 'rechts';
+    // Ist die Wand abgehoben, hinge das Seil in der Luft.
+    g.visible = ort !== null && s.alien.waende[wand] < 0.2;
+    if (!ort) return;
+    if (wand === 'vorn') g.position.set(ort.x, HAUS.boden, HAUS.tiefe);
+    else g.position.set(wand === 'links' ? 0 : s.zimmer * HAUS.zimmerBreite, HAUS.boden, ort.z);
+    g.rotation.y = wand === 'vorn' ? Math.PI : wand === 'links' ? Math.PI / 2 : -Math.PI / 2;
+  }
+
+  private stelleBecher({ von, bis: s, t }: Bild, dt: number): void {
+    const { becher } = this.vorrat, b = s.alien.becher;
+    if (!becher) return;
+    const g = becher.gruppe, alt = von.alien.becher ?? b, neu = !g.visible;
+    g.visible = b !== null;
+    if (!b || !alt) return;
+    const anlauf = s.teile.tischflucht?.anlauf, fall = typeof anlauf === 'number' ? anlauf : 0;
+    // Beim Anlauf hebt es den Becher noch etwas und schlägt dann zu: So bleibt ein Augenblick zum Wegrennen.
+    const hoehe = b.unten ? 0 : 2.6 + Math.sin(fall * Math.PI) * 0.7 - fall * fall * 1.6;
+    g.position.set(mische(alt.x, b.x, t), neu ? hoehe : daempfe(g.position.y, hoehe, dt, b.unten ? 40 : 14), mische(alt.z, b.z, t));
   }
 
   private stelleMenschen({ von, bis, t, eigen }: Bild, dt: number): void {
@@ -306,7 +433,9 @@ export class Szene {
     d.updateMatrixWorld();
     this.alien.stimmung(a.wach ? a.stimmung : 'schlaeft');
     this.alien.blick({ x: blick.x, y: HAUS.boden + 0.6, z: blick.z });
-    this.alien.hand(a.wach && !a.schautWeg ? hand : null, a.haelt ? 1 : a.greift ? 0.8 : 0);
+    // Die Finger schließen sich mit dem Anlauf des Servers: Wie weit sie zu sind, so weit ist der Griff.
+    const anlauf = anlaufAus(s);
+    this.alien.hand(a.wach && !a.schautWeg ? hand : null, a.haelt ? 1 : anlauf ? 0.1 + 0.65 * anlauf.anteil : a.greift ? 0.3 : 0);
     if (a.lampe !== this.lampeAn) { this.lampeAn = a.lampe; this.alien.lampe(a.lampe); }
     const ding = a.haelt?.art === 'geschenk' ? a.haelt.ding : null;
     if (ding !== (this.geschenk?.art ?? null)) {
@@ -339,6 +468,7 @@ export class Szene {
     const l = this.tageslicht;
     this.haus.tageslicht(l);
     this.tisch.tageslicht(l);
+    this.alien.tageslicht?.(l);
     this.himmel.intensity = mische(0.35, 1.9, l);
     this.grund.intensity = mische(1.0, 0, l);
     this.sonne.intensity = mische(0.35, 1.75, l);

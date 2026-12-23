@@ -7,21 +7,16 @@ import { t } from '../../../i18n';
 import { tf } from '../../../i18n/einsetzen';
 import { alienEingabe } from '../../eingabe/alien';
 import { menschEingabe, type MenschEingabe } from '../../eingabe/mensch';
+import { ersteGuete } from '../../guete';
 import { stickZuWelt } from '../../kamera';
 import { Spielablauf } from '../../spielablauf';
-import { Szene, type Guete } from '../../szene';
+import { Szene } from '../../szene';
 import { Lernlauf, LERNZEIT, UEBUNGEN, type Lernstand } from './lernlauf';
 import { dingName } from './texte';
 
 /** Höhe der Hand über dem Boden: leer und mit Geschenk. */
 const HANDHOEHE = { leer: 1.9, voll: 2.4 } as const;
 
-function guete(): Guete {
-  const gewuenscht = new URLSearchParams(location.search).get('guete');
-  if (gewuenscht === 'hoch' || gewuenscht === 'niedrig') return gewuenscht;
-  try { if (sessionStorage.getItem('schuhkarton-guete') === 'niedrig') return 'niedrig'; } catch { /* wird eben neu gemessen */ }
-  return globalThis.matchMedia?.('(pointer: coarse)').matches ? 'niedrig' : 'hoch';
-}
 
 /** Titel und Erklärung zum nächsten Handgriff. */
 export function anweisung(s: Lernstand, finger: boolean, versteckt: boolean): [string, string | null] {
@@ -53,7 +48,7 @@ export function Lernraum({ danachSpiel, onFertig }: { danachSpiel: boolean; onFe
 
   useEffect(() => {
     let neu: Szene;
-    try { neu = new Szene({ halter: halter.current!, guete: guete(), bild: (jetzt) => ablauf.bild(jetzt) }); }
+    try { neu = new Szene({ halter: halter.current!, guete: ersteGuete(), uebung: true, bild: (jetzt) => ablauf.bild(jetzt) }); }
     catch (fehler) {
       console.error('Schuhkarton: Lernraum', fehler);
       setOhneBild(true);

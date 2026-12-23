@@ -1,11 +1,12 @@
 /**
- * Lupe über dem Finger: Er verdeckt am Handy genau das, was die Hand greifen soll. Sie zeigt einen Ausschnitt der
- * schon gezeichneten Szene, kostet also keinen zweiten Zeichenlauf.
+ * Lupe über dem Finger: Er verdeckt am Handy genau das, was die Hand greifen soll, und im Bild verdeckt es die Hand
+ * des Alien. Die Szene zeichnet dafür einen kleinen Ausschnitt ohne das Alien, aber nur, solange die Lupe steht.
  */
 import type { MenschId } from '@brauweg/schuhkarton-kern/typen';
 
 import type { Fingerlage } from '../../eingabe/alien';
 import { MENSCHFARBE } from '../../farben';
+import type { Lupenblick } from '../../szene';
 
 /** Durchmesser in CSS-Pixeln und wie stark sie vergrößert. */
 const GROESSE = 116, FACH = 2;
@@ -57,14 +58,16 @@ export class Lupe {
     if (wer !== null) this.figur.style.color = MENSCHFARBE[wer];
   }
 
-  /** Gleich nach dem Zeichnen der Szene aufrufen, im selben Bild: Danach leert der Browser ihren Puffer. */
-  zeichne(leinwand: HTMLCanvasElement | null): void {
-    const { finger: f, stift } = this;
-    if (!f || !stift || !leinwand || leinwand.width === 0) return;
-    const r = leinwand.getBoundingClientRect(), jePx = leinwand.width / r.width, s = (GROESSE / FACH) * jePx, px = this.bild.width;
-    stift.fillStyle = '#2d2a32';
-    stift.fillRect(0, 0, px, px);
-    stift.drawImage(leinwand, (f.zielX - r.left) * jePx - s / 2, (f.zielY - r.top) * jePx - s / 2, s, s, 0, 0, px, px);
+  /** Welchen Ausschnitt die Szene zeichnen soll; null, solange kein Finger führt. */
+  blick(): Lupenblick | null {
+    const f = this.finger;
+    return f && this.stift ? { x: f.zielX, y: f.zielY, weite: GROESSE / FACH, pixel: this.bild.width } : null;
+  }
+
+  /** Übernimmt den Ausschnitt; er liegt unten links auf der Leinwand, bis die Szene darüberzeichnet. */
+  zeichne(leinwand: HTMLCanvasElement, pixel: number): void {
+    const px = this.bild.width;
+    this.stift?.drawImage(leinwand, 0, leinwand.height - pixel, pixel, pixel, 0, 0, px, px);
   }
 
   entsorgen(): void { this.dom.remove(); }

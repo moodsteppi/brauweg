@@ -66,42 +66,8 @@ html .sk-szene canvas { display: block; width: 100%; height: 100%; zoom: 1; }
 .sk-stick[hidden] { display: none; }
 .sk-knauf { position: absolute; inset: 26px; border: 2px solid var(--tinte); border-radius: 50%; background: var(--creme); }
 
-.sk-anzeige { position: absolute; inset: 0; pointer-events: none; }
-.sk-anzeige button { pointer-events: auto; }
-.sk-anzeige .sk-weg { position: absolute; top: var(--oben); left: var(--links); padding: 0; display: grid; place-items: center; width: 48px; }
-.sk-uhr { position: absolute; top: var(--oben); left: 50%; transform: translateX(-50%); display: flex; align-items: baseline; gap: 10px; padding: 6px 18px; border: 2px solid var(--tinte); border-radius: 999px; background: var(--creme); white-space: nowrap; }
-.sk-uhr b { font-size: 24px; font-weight: 900; line-height: 1.2; font-variant-numeric: tabular-nums; }
-[data-phase='nacht'] .sk-uhr { background: #35314d; color: var(--creme); }
-[data-phase='tischflucht'] .sk-uhr { background: var(--terrakotta); color: #fff; }
-.sk-ziel { position: absolute; top: var(--oben); right: var(--rechts); display: grid; justify-items: end; gap: 2px; max-width: 32%; padding: 6px 14px; border: 2px solid var(--tinte); border-radius: 14px; background: var(--creme); font-size: 15px; font-weight: 800; line-height: 1.2; text-align: right; }
-.sk-ziel .sk-erfuellt { text-decoration: line-through; opacity: 0.6; }
-.sk-ziel .sk-leer { opacity: 0.75; }
-.sk-herzen { display: flex; align-items: center; gap: 6px; font-size: 22px; font-weight: 900; }
-.sk .sk-herz { fill: var(--terrakotta); stroke: var(--tinte); stroke-width: 2; }
-.sk-knoepfe { position: absolute; right: calc(var(--rechts) + 4px); bottom: var(--unten); display: flex; align-items: end; gap: 14px; }
-.sk-knoepfe button { position: relative; touch-action: none; font-size: 15px; }
-.sk .sk-knoepfe .sk-gross { width: 108px; height: 108px; padding: 4px; border-radius: 50%; background: var(--senf); font-size: 17px; }
-.sk .sk-knoepfe .sk-klein { min-width: 84px; height: 64px; padding: 4px 12px; border-radius: 20px; }
-.sk .sk-knoepfe button[aria-pressed='true'] { background: var(--blaugrau); }
-.sk-knoepfe kbd { display: none; }
-@media (pointer: fine) {
-  .sk-knoepfe kbd { display: block; font: inherit; font-size: 13px; opacity: 0.7; }
-}
 .sk .sk-meldung { position: absolute; top: calc(var(--oben) + 60px); left: 50%; transform: translateX(-50%); max-width: 80%; padding: 8px 16px; border-radius: 12px; background: var(--tinte); color: var(--creme); text-align: center; }
-.sk-frage, .sk-ende { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(420px, 90%); padding: 18px; border: 2px solid var(--tinte); border-radius: 18px; background: var(--creme); pointer-events: auto; }
-.sk-frage { display: flex; flex-wrap: wrap; gap: 12px; }
-.sk .sk-frage p { flex-basis: 100%; }
-.sk-frage button { flex: 1; }
-.sk-ende { position: fixed; z-index: 2; display: grid; gap: 12px; }
-.sk .sk-ende h2 { margin: 0; font-size: 26px; font-weight: 900; }
-.sk-ende .sk-haupt { flex: 1; }
 .sk .sk-quer { display: none; }
 @media (orientation: portrait) and (max-width: 600px) {
   .sk .sk-quer { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; background: var(--papier); font-size: 20px; font-weight: 800; text-align: center; z-index: 3; }
-}
-@media (max-height: 420px) {
-  .sk .sk-knoepfe .sk-gross { width: 92px; height: 92px; }
-  .sk .sk-knoepfe .sk-klein { height: 56px; }
-  /* In der Mitte oben sitzen die Augen des Alien; auf flachen Bildschirmen weicht die Uhr zur Seite. */
-  .sk-uhr { left: calc(var(--links) + 60px); transform: none; min-height: 48px; align-items: center; }
 }

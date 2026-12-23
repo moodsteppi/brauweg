@@ -1,6 +1,5 @@
 /**
- * Klammer um eine laufende Runde: Szene, Eingabe und die neue Anzeige. Dieselben Angaben wie die erste Fassung
- * unter oberflaeche/Spielflaeche.tsx, damit der Wechsel eine Importzeile ist.
+ * Klammer um eine laufende Runde: Szene, Eingabe und Anzeige.
  *
  * Was sich in jedem Bild bewegt (Welle an der Figur, Lupe, Lichtfleck), läuft an React vorbei direkt ins DOM.
  */
@@ -13,6 +12,7 @@ import { t } from '../../../i18n';
 import { alienEingabe } from '../../eingabe/alien';
 import { HALTEN_MS, menschEingabe, type MenschEingabe } from '../../eingabe/mensch';
 import { alienKamera, menschKamera, stickZuWelt } from '../../kamera';
+import { ersteGuete, merkeNiedrig } from '../../guete';
 import type { Kopf, Lage } from '../../netz';
 import type { Bild, Spielablauf } from '../../spielablauf';
 import { Szene, type Guete } from '../../szene';
@@ -28,14 +28,6 @@ import './spiel.css';
 
 /** Höhe der Hand über dem Boden: offen darüber schwebend, zupackend, mit etwas darin. */
 const HANDHOEHE = { offen: 1.9, greift: 0.9, haelt: 2.4 } as const;
-const GUETE_ABLAGE = 'schuhkarton-guete';
-
-function ersteGuete(): Guete {
-  const gewuenscht = new URLSearchParams(location.search).get('guete');
-  if (gewuenscht === 'hoch' || gewuenscht === 'niedrig') return gewuenscht;
-  try { if (sessionStorage.getItem(GUETE_ABLAGE) === 'niedrig') return 'niedrig'; } catch { /* Ohne Ablage wird eben neu gemessen. */ }
-  return globalThis.matchMedia?.('(pointer: coarse)').matches ? 'niedrig' : 'hoch';
-}
 const prozent = (x: number): string => `${(x * 100).toFixed(2)}%`;
 const imHaus = (p: Punkt, zimmer: Zimmer): boolean => p.x > 0 && p.x < zimmer * HAUS.zimmerBreite && p.z > 0 && p.z < HAUS.tiefe;
 
@@ -72,7 +64,7 @@ export function Spielflaeche({ kopf, lage, ablauf, tu, onVerlassen, onSzene }: S
     let szene: Szene;
     const folge = new Kamerafolge(), feld = flaeche.current!;
     const lupe = rolle === 'alien' ? new Lupe(feld) : null;
-    let leinwand: HTMLCanvasElement | null = null, zuletzt = 0;
+    let zuletzt = 0;
 
     /** Setzt die Welle an die Figur und die Geräusche an ihre Zimmer. */
     const stelle = (b: Bild, jetzt: number): void => {
@@ -102,20 +94,19 @@ export function Spielflaeche({ kopf, lage, ablauf, tu, onVerlassen, onSzene }: S
           const b = ablauf.bild(jetzt);
           if (b) {
             stelle(b, jetzt);
-            // Läuft gleich nach diesem Rückruf, also nach dem Zeichnen und noch vor dem Leeren des Puffers.
             if (lupe) {
               const hand = ablauf.hand.hand;
               lupe.unter(hand && !b.bis.alien.haelt ? menschUnter(b.bis.menschen, hand) : null);
-              queueMicrotask(() => lupe.zeichne(leinwand));
             }
           }
           return b;
         },
         zuLangsam: () => {
           if (guete === 'niedrig') return;
-          try { sessionStorage.setItem(GUETE_ABLAGE, 'niedrig'); } catch { /* siehe ersteGuete */ }
+          merkeNiedrig();
           setGuete('niedrig');
         },
+        ...(lupe ? { lupe: { blick: () => lupe.blick(), bild: (leinwand, pixel) => lupe.zeichne(leinwand, pixel) } } : {}),
         ...(rolle === 'alien' ? {
           scharf: (s) => {
             const stil = schleier.current?.style;
@@ -128,7 +119,6 @@ export function Spielflaeche({ kopf, lage, ablauf, tu, onVerlassen, onSzene }: S
           },
         } : {}),
       });
-      leinwand = halter.current!.querySelector('canvas');
     } catch (fehler) {
       // Ohne WebGL gibt es kein Bild; ein leerer Bildschirm ohne Erklärung wäre schlimmer.
       console.error('Schuhkarton: Szene', fehler);
