@@ -28,7 +28,7 @@ import { stimmeRezept, stimmungAus } from './stimme';
 
 export { EREIGNISSE, type Ereignisname } from './ereignisse';
 export { STIMMUNGEN, type Stimmung } from './stimme';
-export type { Sicht } from './pult';
+export type { Pult, Sicht } from './pult';
 
 export type Phase = Stueckname;
 
@@ -82,6 +82,7 @@ export class SchuhkartonKlang {
   private herzUm = 0;
   private taktUm = 0;
   private zuletzt = new Map<string, number>();
+  private anPult: { baue: (pult: Pult) => () => void; ab: (() => void) | null }[] = [];
 
   constructor(optionen: KlangOptionen = {}) {
     this.sicht = optionen.sicht ?? 'mensch';
@@ -158,6 +159,22 @@ export class SchuhkartonKlang {
   /** Wie nah der Blick des Aliens ist: 0 weit weg, 1 trifft gleich. Das Herz schlägt lauter und schneller. */
   blickNah(anteil: number): void {
     this.nahZiel = klemme(anteil, 0, 1);
+  }
+
+  /**
+   * Leiht das Pult her, damit ein anderer Klangkörper (jagd/klang.ts) dieselben Regler, denselben Kontext und
+   * dasselbe Wecken benutzt. Das Pult selbst bleibt privat, denn es kommt und geht: Es entsteht erst mit der ersten
+   * Berührung, und schließt der Browser den Kontext, gibt es danach ein neues. `baue` läuft bei jedem Pult, seine
+   * Rückgabe räumt auf, solange der Kontext noch lebt. Der Rückgabewert meldet ab.
+   */
+  beiPult(baue: (pult: Pult) => () => void): () => void {
+    const a = { baue, ab: this.pult && baue(this.pult) };
+    this.anPult.push(a);
+    return () => {
+      this.anPult = this.anPult.filter((b) => b !== a);
+      a.ab?.();
+      a.ab = null;
+    };
   }
 
   /** Alles anhalten und freigeben. Danach darf `start()` neu beginnen. */
@@ -256,11 +273,13 @@ export class SchuhkartonKlang {
     const [toene, musik, haupt] = this.pegel();
     this.pult.regelnSofort(toene, musik, haupt);
     if (!this.fremd) this.uhr = setInterval(() => this.takt(), TAKT_MS);
+    for (const a of this.anPult) a.ab = a.baue(this.pult);
   }
 
   private baueAb(): void {
     if (this.uhr !== null) clearInterval(this.uhr);
     this.uhr = null;
+    for (const a of this.anPult) { a.ab?.(); a.ab = null; }
     const k = this.ktx;
     this.ktx = null;
     this.pult = null;
