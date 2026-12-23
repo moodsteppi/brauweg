@@ -1,0 +1,22 @@
+/* Knöpfe der Fangjagd. Der kleinste misst 56 px: Darunter trifft der Daumen im Laufen daneben. */
+.skj-knoepfe { position: absolute; inset: 0; pointer-events: none; }
+.skj-knopf {
+  position: absolute; display: grid; place-items: center; box-sizing: border-box; width: 60px; height: 60px; padding: 0;
+  border: 3px solid var(--tinte, #2d2a32); border-radius: 50%; background: var(--creme, #fbf3e0); color: var(--tinte, #2d2a32);
+  box-shadow: 0 3px 0 var(--tinte, #2d2a32); opacity: .92; pointer-events: auto; touch-action: none;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+}
+.skj-knopf svg { width: 56%; height: 56%; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.skj-knopf[data-an] { transform: translateY(3px); box-shadow: none; background: var(--senf, #e8b23a); }
+.skj-knopf[data-aus] { opacity: .4; }
+.skj-knopf[hidden] { display: none; }
+
+/* Rechts unten im Bogen um den Daumen. Abstände ab dem Rand, den Kerbe und Wischleiste frei lassen. */
+.skj-knopf[data-knopf] { right: calc(var(--skj-r) + env(safe-area-inset-right, 0px)); bottom: calc(var(--skj-u) + env(safe-area-inset-bottom, 0px)); }
+.skj-knopf[data-knopf='springen'] { --skj-r: 18px; --skj-u: 18px; width: 88px; height: 88px; background: var(--senf, #e8b23a); }
+.skj-knopf[data-knopf='springen'][data-an] { background: var(--creme, #fbf3e0); }
+.skj-knopf[data-knopf='tun'] { --skj-r: 122px; --skj-u: 20px; width: 72px; height: 72px; }
+.skj-knopf[data-knopf='baurad'] { --skj-r: 96px; --skj-u: 106px; }
+.skj-knopf[data-knopf='zeichen'] { --skj-r: 20px; --skj-u: 124px; width: 56px; height: 56px; }
+.skj-knopf[data-knopf='klopfen'] { --skj-r: 18px; --skj-u: 18px; width: 80px; height: 80px; }
+.skj-knopf[data-knopf='schuetteln'] { --skj-r: 112px; --skj-u: 18px; width: 68px; height: 68px; }
