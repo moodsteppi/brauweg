@@ -1818,7 +1818,16 @@ export function ModusBlatt({
           </button>
         ))}
       </div>
-      <div className="sg-modi">
+      {/* Ohne Treffer stand hier eine leere grüne Fläche — jetzt ein Satz und der Weg zurück. */}
+      {liste.length === 0 && (
+        <div className="sg-zettel sg-modi-leer" role="status">
+          <strong>{t('lobby.modus.keinTreffer')}</strong>
+          <button type="button" className="sg-gold sg-klein" onClick={() => { setSuche(''); setKat('alle'); }}>
+            {t('lobby.modus.sucheLeeren')}
+          </button>
+        </div>
+      )}
+      <div className="sg-modi" hidden={liste.length === 0}>
         {liste.map((m) => {
           const p = passtZu(m, gruppe);
           const an = wahl.spiel === m.spiel;
@@ -1874,9 +1883,20 @@ function merkeAuffuellen(wert: Auffuellen): void {
   }
 }
 
-function FreundZeile({ f, rechts, marke }: { f: Freund; rechts: React.ReactNode; marke?: 'freund' | 'clan' }): React.JSX.Element {
+function FreundZeile({
+  f,
+  rechts,
+  marke,
+  umbruch,
+}: {
+  f: Freund;
+  rechts: React.ReactNode;
+  marke?: 'freund' | 'clan';
+  /** Knöpfe in eine eigene Zeile unter Name und Satz — zwei Knöpfe daneben quetschten „möchte dein Freund sein“ auf vier Zeilen. */
+  umbruch?: boolean;
+}): React.JSX.Element {
   return (
-    <div className="sg-freund" data-status={f.status}>
+    <div className="sg-freund" data-status={f.status} data-umbruch={umbruch || undefined}>
       <span className="sg-freund-bild">
         <img src={portraitVon(f.figur)} alt="" />
         <i className="sg-punkt" data-status={f.status} />
@@ -1891,8 +1911,13 @@ function FreundZeile({ f, rechts, marke }: { f: Freund; rechts: React.ReactNode;
         )}
       </span>
       <span className="sg-freund-text">
+        {/* Der Name in einer eigenen Spanne: Als bloßer Text im Flex-`strong` ließ er sich nicht
+            kürzen, und ein Name ohne Leerzeichen lief über den Kartenrand und in den Knopf daneben. */}
         <strong>
-          {f.name} {f.stufe > 0 && <b className="sg-stufe">{f.stufe}</b>}
+          <span className="sg-freund-name" title={f.name}>
+            {f.name}
+          </span>
+          {f.stufe > 0 && <b className="sg-stufe">{f.stufe}</b>}
         </strong>
         <small>{f.zeile}</small>
       </span>
@@ -1949,12 +1974,11 @@ function EinladenBlatt({
     ...freunde.filter((f) => !an(f)).map((f) => ({ f, marke: 'freund' as const })),
     ...clanLeute.filter((f) => !an(f)).map((f) => ({ f, marke: 'clan' as const })),
   ];
+  // Offline: rechts nichts — „Offline“ steht schon in der Zeile unter dem Namen, ein zweites Mal war doppelt.
   const knopf = (f: Freund): React.ReactNode =>
     eingeladen.has(f.id) ? (
       <span className="sg-eingeladen">Eingeladen ✓</span>
-    ) : f.status === 'offline' ? (
-      <span className="sg-leise">offline</span>
-    ) : (
+    ) : f.status === 'offline' ? null : (
       <button type="button" className="sg-gold sg-klein" onClick={() => onLaden(f)} disabled={voll}>
         Einladen
       </button>
@@ -2294,6 +2318,7 @@ function FreundeSeite({
                 <FreundZeile
                   key={p.id}
                   f={alsFreund(p, 'möchte dein Freund sein')}
+                  umbruch
                   rechts={
                     <span className="sg-zwei-klein">
                       <button

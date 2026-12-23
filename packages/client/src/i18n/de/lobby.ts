@@ -17,6 +17,8 @@ export default {
   'lobby.stufe.standard.unter': 'denkt zwei Züge',
   'lobby.stufe.experte.unter': 'denkt drei Züge',
   'lobby.stufe.genie.unter': 'denkt vier Züge',
+  'lobby.modus.keinTreffer': 'Kein Spiel gefunden',
+  'lobby.modus.sucheLeeren': 'Suche leeren',
   'lobby.zeit': 'Zeit',
   'lobby.zeit.unter': '{art} · antippen zum Ändern',
   'lobby.bot.titel': 'Gegen Bot spielen',

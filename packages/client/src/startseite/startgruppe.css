@@ -2486,3 +2486,102 @@
   font: 400 20px var(--sg-anz);
 }
 
+
+/* ======================================================================
+ * Feinschliff Freunde, Einladen, Modus wählen (UI-Durchsicht 23.12.2026).
+ * Steht am Ende und so spezifisch wie die Schichten oben, damit es sie
+ * überschreibt, ohne dass deren Regeln doppelt gepflegt werden.
+ * ==================================================================== */
+
+/* Lange Namen: Ein Name ohne Leerzeichen lief über den rechten Kartenrand und in den Knopf
+   daneben. Gekürzt wird nur der Name, die Stufe bleibt stehen. */
+:is(.sg, .gg) .sg-freund-text strong {
+  min-width: 0;
+}
+:is(.sg, .gg) .sg-freund-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+:is(.sg, .gg) .sg-freund-text strong .sg-stufe {
+  flex: none;
+}
+:is(.sg, .gg) .sg-freund-text small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  /* Auf der gemalten Zeile war das blasse Leise (68 %) kaum lesbar. */
+  color: rgba(255, 246, 227, 0.86);
+}
+:is(.sg, .gg) .sg-freund > :not(.sg-freund-bild, .sg-freund-text) {
+  flex: none;
+}
+
+/* Anfragen: Name und Satz bekommen die volle Breite, die zwei Knöpfe stehen darunter. */
+:is(.sg, .gg) .sg-freund[data-umbruch] {
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+:is(.sg, .gg) .sg-freund[data-umbruch] .sg-freund-text {
+  flex: 1 1 calc(100% - 64px);
+}
+:is(.sg, .gg) .sg-freund[data-umbruch] .sg-freund-text small {
+  white-space: normal;
+}
+:is(.sg, .gg) .sg-freund[data-umbruch] > .sg-zwei-klein {
+  flex: 1 0 100%;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* Offline: Früher wurde die ganze Zeile abgedunkelt, und die Namen waren kaum zu lesen. Jetzt
+   tritt nur das Bild zurück (grau, dunkler, grauer Punkt) — der Name bleibt lesbar. */
+:is(.sg, .gg) .sg-freund[data-status='offline'] {
+  filter: none;
+}
+:is(.sg, .gg) .sg-freund[data-status='offline'] .sg-freund-bild > img:first-child {
+  filter: grayscale(0.8) brightness(0.75);
+}
+:is(.sg, .gg) .sg-freund[data-status='offline'] .sg-freund-name {
+  color: #ddd3c0;
+}
+
+/* Modus wählen: Kacheln einer Zeile gleich hoch, auch wenn nur eine „1–8 Spieler“ trägt —
+   die Zelle streckt sich mit der Zeile, der Knopf darin bisher nicht. */
+:is(.sg, .gg) .sg-modus-zelle {
+  display: flex;
+}
+:is(.sg, .gg) .sg-modus-kachel {
+  flex: 1;
+  justify-content: flex-start;
+}
+:is(.sg, .gg) .sg-modi[hidden] {
+  display: none;
+}
+:is(.sg, .gg) .sg-modi-leer {
+  flex: none;
+}
+
+/* Die Filterreihe rollt waagerecht; ein weicher Rand rechts zeigt, dass sie weitergeht.
+   Der Innenabstand sorgt dafür, dass der letzte Filter am Ende ganz aus dem Verlauf rollt. */
+:is(.sg, .gg) .sg-blatt-inhalt > .sg-chips {
+  padding-right: 32px;
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent);
+}
+
+/* Tippflächen mindestens 44 px: Reiter und Filter wachsen sichtbar, die kleinen Knöpfe
+   behalten ihre 36 px Platte und bekommen eine unsichtbare Trefferfläche darum. */
+:is(.sg, .gg) :is(.sg-reiter, .sg-blatt-inhalt > .sg-chips) button {
+  height: 44px;
+}
+:is(.sg, .gg) .sg-klein {
+  position: relative;
+}
+:is(.sg, .gg) .sg-klein::after {
+  content: '';
+  position: absolute;
+  /* Vom Innenrand gemessen: 7 px Plattenrand plus 4 px darüber und darunter = 44 px. */
+  inset: -11px -7px;
+}
