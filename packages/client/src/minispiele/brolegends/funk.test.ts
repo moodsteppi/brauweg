@@ -30,6 +30,7 @@ function neu(fern = false): Welt {
 }
 
 describe('BroLegends: Funk', () => {
+  // Eigenes Zeitlimit: zehn Minuten Schlacht am Stück, rund 3 s Rechenzeit, unter Last über 5 s. Bei 600 s Spielzeit ist Schluss.
   it('die gepackte Welt passt auch in einer großen Schlacht durchs Gateway', () => {
     const w = neu();
     const bots = w.helden.map(() => neuerBot(w));
@@ -41,7 +42,7 @@ describe('BroLegends: Funk', () => {
     }
     expect(laengste).toBeGreaterThan(200);
     expect(laengste).toBeLessThanOrEqual(WERTE_MAX);
-  });
+  }, 30_000);
 
   it('das Kit passt gepackt in eine Zahl und kommt unverändert zurück', () => {
     for (const kit of [['', '', '', ''], ['schneeball', '', '', ''], ['kopfnuss', 'frostschock', 'blitzsprung', 'meteor'], ['', '', 'treibsand', 'donnerspeer']]) {
@@ -99,6 +100,7 @@ describe('BroLegends: Funk', () => {
     expect(g.helden[1]).toMatchObject({ vasallen: 57, lager: 4, drachen: 2, verdient: 4321 });
   });
 
+  // Eigenes Zeitlimit wie oben: sieben Minuten zu viert, rund 3 s Rechenzeit. Bei 420 s Spielzeit ist Schluss.
   it('2 gegen 2: vier Pinguine passen durchs Gateway und kommen beim Gast an', () => {
     const spieler = ['Anna', 'Bert', 'Cleo', 'Dirk'].map((name) => ({ name, figur: 'basis', bot: false }));
     const w = erzeugeWelt(9, spieler);
@@ -115,7 +117,7 @@ describe('BroLegends: Funk', () => {
     expect(g.helden.map((h) => [h.stufe, h.kills, Math.round(h.hp)])).toEqual(w.helden.map((h) => [h.stufe, h.kills, Math.round(h.hp)]));
     // Ein Funk aus einem Duell passt nicht auf eine Welt zu viert.
     expect(entpackeWelt(g, neuerSpiegel(), packeWelt(neu()), 3)).toBe(false);
-  });
+  }, 30_000);
 
   it('2 gegen 2: der Gastgeber nimmt mehrere Gäste an, jeden nur für seinen Pinguin', () => {
     const w = erzeugeWelt(9, ['Anna', 'Bert', 'Cleo', 'Dirk'].map((name, i) => ({ name, figur: 'basis', bot: false, fern: i > 0 && i < 3 })));

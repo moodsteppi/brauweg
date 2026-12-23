@@ -125,6 +125,13 @@ describe('Hindernisse', () => {
     expect(wegAbstand(strecke, ich.kart.sAlt, st.s)).toBeGreaterThan(0);
   });
 
+  /*
+   * Eigenes Zeitlimit, wie in items.test.ts: Der Test fährt ein volles Rennen mit vier Karts, das sind 3 bis 4 s reine
+   * Rechenzeit. Auf einem vollen Rechner wurden daraus 6,6 s, und die 5 s, die vitest von sich aus setzt, machten ihn
+   * rot, ohne dass am Kart etwas falsch war. Es steht hier und nicht nur in vitest.config.ts, damit der Test nicht
+   * wieder kippt, wenn dort jemand die Grenze senkt. Hängenbleiben kann er nicht: Bei 260 s Rennzeit ist Schluss, und
+   * wer dann nicht im Ziel ist, fällt an den Erwartungen durch, nicht am Zeitlimit.
+   */
   it('ein ganzes Rennen: alle kommen ins Ziel, ohne dass jemand ewig festhängt', () => {
     const r = neuesRennen(strecke, 'Du', '#3d9a4a', true);
     for (let t = 0; t < 260 && r.fahrer.some((f) => f.kart.ziel === null); t += DT) rennenSchritt(r, { lenken: 0, drift: false }, false, DT);
@@ -132,7 +139,7 @@ describe('Hindernisse', () => {
       expect(f.kart.ziel).not.toBeNull();
       expect(f.kart.ziel!).toBeLessThan(220);
     }
-  });
+  }, 30_000);
 });
 
 describe('Kuhweide', () => {
