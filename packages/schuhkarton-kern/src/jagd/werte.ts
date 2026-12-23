@@ -158,8 +158,23 @@ export const WIRKUNG = {
 
 export const ALIEN = {
   handTempo: 12,
+  /** Meter je Sekunde im Quadrat. Aus dem Stand braucht die Hand damit 0,2 s bis zum Höchsttempo. */
+  handKraft: 60,
+  /**
+   * Erst wenn die Hand so nah am Finger ist, beginnt der Anlauf: Ein schneller Wisch greift nicht unterwegs. Wer einem
+   * Rennenden folgt, hinkt ihm mit handKraft rund 0,4 m nach; kleiner als das griffe die Hand dabei nie.
+   */
+  angekommen: 0.5,
+  /** Verzeihen beim Zielen: Das Nächste in diesem Abstand vom Finger (bis zum Rand gemessen) gilt als gemeint. */
+  umkreis: 0.8,
+  /** Steht ein Mensch neben einem Bauwerk oder Wagen, ist er bis zu diesem Vorsprung gemeint. */
+  vorzugMensch: 0.2,
   /** So hoch schwebt die Hand über der obersten Fläche. */
   schweben: 1.6,
+  /** Tiefer kommt sie keiner Fläche: Sonst zöge sie, wen sie trägt, durch die Pappe. */
+  luft: 0.7,
+  /** So viele Sekunden vor einer höheren Kante beginnt sie zu steigen. */
+  voraus: 0.5,
   anlauf: 0.45,
   /** Anlauf, wenn ein besetztes Glas näher als `lauerNaehe` ist. */
   anlaufLauern: 0.9,
@@ -176,7 +191,14 @@ export const TRAGEN = {
   schritt: 0.15,
 } as const;
 
-export const KLOPFEN = { umkreis: 2.5, benommen: 1.0, pause: 9 } as const;
+export const KLOPFEN = {
+  anlauf: 0.3,
+  umkreis: 2.5,
+  /** So hoch über der Ebene spürt man den Schlag noch: auf jedem Möbel, aber nicht im Ballonkorb. */
+  hoehe: 1.5,
+  benommen: 1.0,
+  pause: 9,
+} as const;
 export const SCHUETTELN = { pause: 60, ankuendigung: 1.5, dauer: 2 } as const;
 
 // ---------------------------------------------------------------- Glas
