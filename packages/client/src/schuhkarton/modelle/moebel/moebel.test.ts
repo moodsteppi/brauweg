@@ -128,6 +128,25 @@ describe('Zustände', () => {
     }
   });
 
+  it('zieht Teppich und Decke am Rand hoch, ohne dass sich Flächen quer spannen', () => {
+    for (const art of ['teppich', 'decke'] as const) {
+      const m = baue(art);
+      const laengste = (): number => {
+        const n = netze(m)[0] as SkinnedMesh, index = n.geometry.getIndex()!;
+        m.gruppe.updateMatrixWorld(true);
+        n.skeleton.update();
+        const p = Array.from({ length: n.geometry.getAttribute('position').count }, (_, e) => n.getVertexPosition(e, new Vector3()));
+        let l = 0;
+        for (let k = 0; k < index.count; k += 3) for (const [a, b] of [[0, 1], [1, 2], [2, 0]] as const) l = Math.max(l, p[index.getX(k + a)]!.distanceTo(p[index.getX(k + b)]!));
+        return l;
+      };
+      expect(laengste(), art).toBeLessThan(0.9);
+      m.zustand('gezogen');
+      expect(kasten(m).max.y, art).toBeGreaterThan(0.2);
+      expect(laengste(), art).toBeLessThan(0.9);
+    }
+  });
+
   it('bleibt ruhig, wenn die Szene denselben Zustand in jedem Bild meldet', () => {
     const [a, b] = [baue('tisch'), baue('tisch')];
     for (const m of [a, b]) { m.aktualisieren(1 / 60); m.zustand('wackelt'); }

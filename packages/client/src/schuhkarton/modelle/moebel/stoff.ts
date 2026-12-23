@@ -34,7 +34,7 @@ function baue(): Stoffe {
         if (aLinie.x > 0.0) {
           // Die Breite wächst mit dem Abstand: gleich dünn von oben wie von nahem, aber nie ein Balken.
           float weite = -(modelViewMatrix * vec4(transformed, 1.0)).z;
-          transformed += normalize(objectNormal) * aLinie.x * clamp(weite * 0.0026, 0.007, 0.045);
+          transformed += normalize(objectNormal) * aLinie.x * clamp(weite * 0.0019, 0.006, 0.032);
         }`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec2 vLinie;')

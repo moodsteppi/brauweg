@@ -33,8 +33,11 @@ export const FARBE = {
   metallTief: '#87979b',
   innen: '#3d3038',
   erde: '#6b4836',
-  haut: '#f0c9a4',
+  haut: '#f2cda6',
   schirm: '#cfe9ec',
+  /** Haar, Hose und Haut von Mensch 0, damit die Pappfigur ihm gleicht. */
+  haar: '#5b3a2c',
+  hose: '#2d3a4a',
 } as const;
 
 /** Der Stoff der Decke nach Abstand vom Saum; `haube.ts` hängt denselben über andere Möbel, damit man ihn wiedererkennt. */

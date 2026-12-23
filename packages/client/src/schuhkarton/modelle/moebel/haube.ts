@@ -8,11 +8,11 @@
  */
 import { Vector3, type BufferGeometry } from 'three';
 
-import { deckenton } from './farben';
-import { Netz, type Form } from './netz';
+import { deckenton, FARBE } from './farben';
+import { mitBoden, Netz } from './netz';
 
 /** So weit bleibt der Stoff vom Möbel weg, sonst stechen Kanten durch. */
-const LUFT = 0.035;
+const LUFT = 0.045;
 /** Länger ist die Decke nicht: Ein Tisch verschwindet ganz, ein Schrank nur oben. */
 const FALL = 0.72;
 /** Höhe, auf der der Saum am Boden aufliegt. */
@@ -66,7 +66,8 @@ export function baueHaube(g: BufferGeometry, masse: readonly [b: number, t: numb
   }
 
   const p: Vector3[] = [], i: number[] = [];
-  const ecke = Math.min(0.09, b * 0.12, t * 0.12);
+  // Nur angedeutet rund: Möbel haben eckige Ecken, und die stächen sonst durch.
+  const ecke = 0.02;
   for (let z = 0; z < nz; z++) for (let x = 0; x < nx; x++) {
     const u = (x / (nx - 1)) * 2 - 1, v = (z / (nz - 1)) * 2 - 1, rund = (u * v) ** 8 * ecke;
     p.push(new Vector3((u * b) / 2 - Math.sign(u) * rund, H[z * nx + x]!, (v * t) / 2 - Math.sign(v) * rund));
@@ -98,19 +99,19 @@ export function baueHaube(g: BufferGeometry, masse: readonly [b: number, t: numb
     vorher = ring;
   }
 
-  const normalen = p.map(() => new Vector3()), ab = new Vector3(), ac = new Vector3();
-  for (let k = 0; k < i.length; k += 3) {
-    const kreuz = ab.subVectors(p[i[k + 1]!]!, p[i[k]!]!).cross(ac.subVectors(p[i[k + 2]!]!, p[i[k]!]!));
-    for (const e of [i[k]!, i[k + 1]!, i[k + 2]!]) normalen[e]!.add(kreuz);
-  }
-  normalen.forEach((v) => (v.lengthSq() > 0 ? v.normalize() : v.set(0, 1, 0)));
-  const form: Form = { p, n: normalen, i };
+  const form = mitBoden(p, i, vorher);
   // Knochen 0 trägt die Oberseite, Knochen 1 den Saum, der beim Fallen nachweht.
   const hoch = Math.max(...H);
   const biegung = (q: Vector3): readonly [number, number] => {
     const innen = Math.max(Math.abs(q.x) / (b / 2), Math.abs(q.z) / (t / 2)) <= 1.001;
     return [1, innen ? 0 : Math.min(1, Math.max(0, (hoch - q.y) / Math.min(FALL, hoch)))];
   };
-  const band = (stufe: number): string => deckenton(stufe === 3 ? 0.15 : 0.5);
-  return new Netz().lege(form, (_, k) => (k < oben ? band(0) : band(Math.floor((k - oben) / (n * 2)))), { biegung }).geometrie(true);
+  const ton = (k: number): string => {
+    const nr = k - oben, stufe = Math.floor(nr / (n * 2)), spalte = Math.floor((nr % (n * 2)) / 2);
+    if (nr < 0 || stufe >= stufen.length) return deckenton(1);
+    if (stufe === 3) return deckenton(0.15);
+    // Jede vierte Bahn dunkler: Falten, die auch in 40 Pixeln noch Stoff sagen.
+    return spalte % 4 === 1 && stufe > 0 ? FARBE.gruenTief : deckenton(1);
+  };
+  return new Netz().lege(form, (_, k) => ton(k), { biegung }).geometrie(true);
 }

@@ -26,7 +26,7 @@ export const bodenloch: Bauplan = (w) => {
     const z = (k - 1) * 0.285, brett = w.gelenk({ ort: [0, 0.03, z], offen, ab: [0.2, 0, 0.35][k]! });
     // Fast bündig, aber nicht ganz gerade: Wer genau hinsieht, bemerkt die losen Bretter.
     const schief = [0.012, -0.02, 0.016][k]!;
-    w.lege(quader(1.08, 0.032, 0.268, 0.008), k === 1 ? F.papier : F.holzHell, [0, 0.016, z], { knochen: brett, dreh: [0, schief, 0], linie: 0.8 });
+    w.lege(quader(1.08, 0.032, 0.268, 0.008), k === 1 ? F.pappeHell : F.holzHell, [0, 0.016, z], { knochen: brett, dreh: [0, schief, 0], linie: 0.8 });
     for (const x of [-0.48, 0.48]) w.lege(walze(0.018, 0.01, 6), F.holzTief, [x, 0.044, z], { knochen: brett, linie: 0 });
     w.lege(quader(0.3, 0.003, 0.012, 0.001), F.holz, [-0.12 + k * 0.17, 0.0472, z + 0.04], { knochen: brett, linie: 0 });
   });

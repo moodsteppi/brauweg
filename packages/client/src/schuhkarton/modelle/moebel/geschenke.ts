@@ -6,10 +6,10 @@ import { dreh, kugel, matte, oval, platte, quader, ringe, schlauch, walze, type 
 import { polster, scheibe, STEHEND, type Bauplan } from './werkbank';
 
 export const teppich: Bauplan = (w) => {
-  // Beim Ziehen hebt sich das linke Ende; der Rest bleibt liegen.
-  const ende = w.gelenk({ ort: [-0.25, 0, 0], gezogen: { dreh: [0, 0, -0.62] } });
-  const biegung = (p: Vector3): readonly [number, number] => [ende, Math.min(1, Math.max(0, (-p.x - 0.25) / 0.78)) ** 1.4];
-  const xs = [-1.02, -0.92, -0.8, -0.6, -0.4, -0.2, 0.2, 0.6, 0.8, 0.92, 1.02], zs = [-0.8, -0.7, -0.58, 0, 0.58, 0.7, 0.8];
+  // Beim Ziehen hebt sich nur das linke Ende bis zur ersten Raute: Aufgesetzte Muster könnten die Biegung nicht mitmachen.
+  const ende = w.gelenk({ ort: [-0.66, 0, 0], gezogen: { dreh: [0, 0, -1.15] } });
+  const biegung = (p: Vector3): readonly [number, number] => [ende, Math.min(1, Math.max(0, (-p.x - 0.7) / 0.3)) ** 1.2];
+  const xs = [-1.02, -0.92, -0.8, -0.7, -0.45, 0, 0.45, 0.8, 0.92, 1.02], zs = [-0.8, -0.7, -0.58, 0, 0.58, 0.7, 0.8];
   w.lege(matte(xs, zs, () => 0.03), (m) => {
     const rand = Math.min(1.02 - Math.abs(m.x), 0.8 - Math.abs(m.z));
     return rand < 0.1 ? F.pflaume : rand < 0.22 ? F.creme : F.terrakotta;
@@ -79,36 +79,41 @@ export const wecker: Bauplan = (w) => {
 };
 
 /**
- * Pappfigur: von oben ein Mensch, von der Seite eindeutig Pappe.
- *
- * Eine bemalte Pappe allein wäre von oben nur ein Strich. Deshalb stecken in
- * ihr zwei waagerechte Scheiben — Haarschopf und Schultern im Hemd —, die von
- * oben genau das zeigen, was das Alien von einem Menschen sieht. Von der Seite
- * sind es drei dünne Kanten an einer Stütze.
+ * Doppelgänger von Mensch 0, weil der in jeder Runde dabei ist: Haartolle, gelber
+ * Schal, blauer Pulli, weiße Schuhe (Farben und Maße aus modelle/mensch/figuren.ts).
+ * Aus der Höhe des Aliens schließen sich waagerechte Scheiben und die bemalte
+ * Vorderseite zu einem Menschen. Von der Seite bleibt ein Brett mit Stütze, und
+ * weil nur die Oberseiten bemalt sind, sieht man dort auch rohe Pappe.
  */
 export const pappfigur: Bauplan = (w) => {
   const n = w.n(20);
   const spiegel = (rechts: [number, number][]): [number, number][] => [...rechts, ...rechts.map(([x, y]) => [-x, y] as [number, number]).reverse()];
   const bogen = (r: number, y: number, von: number, bis: number, je: number): [number, number][] =>
     Array.from({ length: je + 1 }, (_, k) => { const a = von + ((bis - von) * k) / je; return [Math.sin(a) * r, y - Math.cos(a) * r]; });
-  const leib = spiegel([[0.015, 0.02], [0.15, 0.02], [0.155, 0.3], [0.17, 0.36], [0.2, 0.34], [0.245, 0.38], [0.25, 0.55], [0.215, 0.66], [0.12, 0.7], ...bogen(0.215, 0.85, 0.6, Math.PI - 0.25, 7)]);
+  const leib = spiegel([[0.012, 0.02], [0.125, 0.02], [0.13, 0.4], [0.195, 0.29], [0.25, 0.31], [0.245, 0.4], [0.175, 0.6], [0.095, 0.685], ...bogen(0.18, 0.86, 0.6, Math.PI - 0.35, 7), [0.03, 1.07]]);
   w.lege(scheibe(leib, 0.024, 0.005), F.pappe, [0, 0, -0.016], { dreh: STEHEND });
   // Bemalung vorn, jede Farbe eine eigene dünne Lage
   const mal = { dreh: STEHEND, linie: 0 };
-  w.lege(scheibe(spiegel([[0.02, 0.05], [0.13, 0.05], [0.135, 0.36]]), 0.006, 0.001), F.tinte, [0, 0, 0.006], mal);
-  w.lege(scheibe(spiegel([[0.145, 0.36], [0.16, 0.42], [0.2, 0.37], [0.225, 0.4], [0.23, 0.54], [0.195, 0.64], [0.08, 0.68]]), 0.006, 0.001), F.blaugrau, [0, 0, 0.007], mal);
-  w.lege(scheibe(oval(0.185, 0.185, n), 0.006, 0.001), F.haut, [0, 0.85, 0.008], mal);
-  w.lege(scheibe([...bogen(0.195, 0.85, 1.75, 2 * Math.PI - 1.75, 10), [-0.1, 0.93], [0.02, 0.96], [0.12, 0.92]], 0.006, 0.001), F.tinte, [0, 0, 0.0095], mal);
-  for (const s of [-1, 1]) w.lege(scheibe(oval(0.02, 0.026, 8), 0.004, 0.001), F.tinte, [s * 0.07, 0.83, 0.013], mal);
-  w.lege(scheibe([[-0.05, 0.765], [0, 0.745], [0.05, 0.765], [0, 0.755]], 0.004, 0.0005), F.terrakottaTief, [0, 0, 0.013], mal);
-  // Die Täuschung: Scheiben, von oben Schopf mit Gesichtsrand und Schultern mit Armen
-  w.lege(platte(oval(0.25, 0.155, n), 0.022, 0.005), F.blaugrau, [0, 0.6, 0]);
-  for (const s of [-1, 1]) w.lege(platte(oval(0.055, 0.07, 10), 0.02, 0.005), F.haut, [s * 0.2, 0.57, 0.1]);
-  w.lege(platte(oval(0.205, 0.205, n), 0.02, 0.005), F.haut, [0, 1.052, 0.012]);
-  w.lege(platte(oval(0.215, 0.19, n), 0.02, 0.005), F.tinte, [0, 1.07, -0.03]);
-  w.lege(platte(oval(0.07, 0.035, 10), 0.004, 0.001), '#4b4657', [-0.07, 1.0885, 0.05], { dreh: [0, 0.5, 0], linie: 0 });
-  // Füße und Stütze, unbemalt
-  for (const s of [-1, 1]) w.lege(quader(0.03, 0.09, 0.2, 0.008), F.pappeHell, [s * 0.1, 0, -0.004]);
+  w.lege(scheibe(spiegel([[0.012, 0.05], [0.1, 0.05], [0.108, 0.42]]), 0.006, 0.001), F.hose, [0, 0, 0.006], mal);
+  // Ein Strich trennt die Beine; ohne ihn läse man einen Rock.
+  w.lege(scheibe(spiegel([[0.007, 0.05], [0.004, 0.33]]), 0.004, 0.0005), F.tinte, [0, 0, 0.0105], mal);
+  w.lege(scheibe(spiegel([[0.108, 0.41], [0.118, 0.47], [0.19, 0.35], [0.228, 0.365], [0.16, 0.59], [0.07, 0.67]]), 0.006, 0.001), F.blaugrau, [0, 0, 0.007], mal);
+  for (const s of [-1, 1]) w.lege(scheibe(oval(0.028, 0.03, 8), 0.006, 0.001), F.haut, [s * 0.213, 0.337, 0.007], mal);
+  w.lege(scheibe(oval(0.158, 0.172, n), 0.006, 0.001), F.haut, [0, 0.86, 0.008], mal);
+  w.lege(scheibe([...bogen(0.17, 0.865, 1.8, 2 * Math.PI - 1.8, 10), [-0.1, 0.935], [0.02, 0.965], [0.12, 0.925]], 0.006, 0.001), F.haar, [0, 0, 0.0095], mal);
+  for (const s of [-1, 1]) w.lege(scheibe(oval(0.02, 0.028, 8), 0.004, 0.001), F.tinte, [s * 0.062, 0.835, 0.013], mal);
+  w.lege(scheibe([[-0.045, 0.77], [0, 0.752], [0.045, 0.77], [0, 0.76]], 0.004, 0.0005), F.terrakottaTief, [0, 0, 0.013], mal);
+  w.lege(scheibe([[-0.08, 0.68], [0.08, 0.68], [0.075, 0.63], [0.07, 0.49], [0.025, 0.49], [0.02, 0.62], [-0.075, 0.63]], 0.006, 0.001), F.senf, [0, 0, 0.0095], mal);
+  // Die Täuschung: Scheiben, nur von oben bemalt. Der Schopf neigt sich nach vorn und liegt weit hinten, sonst verdeckte er das Gesicht.
+  const nurOben = (ton: string, dicke: number) => (m: Vector3): string => (m.y > dicke - 0.004 ? ton : F.pappeHell);
+  w.lege(platte(oval(0.165, 0.1, n), 0.02, 0.005), nurOben(F.blaugrau, 0.02), [0, 0.575, 0.01], { dreh: [0.2, 0, 0] });
+  w.lege(platte(oval(0.088, 0.075, n), 0.018, 0.004), nurOben(F.senf, 0.018), [0, 0.63, 0.025], { dreh: [0.2, 0, 0], linie: 0.7 });
+  w.lege(platte(oval(0.17, 0.145, n), 0.02, 0.005), nurOben(F.haar, 0.02), [0, 0.982, -0.092], { dreh: [0.3, 0, 0] });
+  const tolle: [number, number][] = [[0, -0.105], [0.055, -0.09], [0.083, -0.045], [0.076, 0.005], [0.05, 0.05], [0.032, 0.095], [0.012, 0.125], [-0.008, 0.118], [-0.014, 0.075], [-0.035, 0.035], [-0.066, 0], [-0.078, -0.045], [-0.053, -0.09]];
+  w.lege(platte(tolle, 0.018, 0.004), nurOben(F.haar, 0.018), [0, 1.075, -0.01], { linie: 0.7 });
+  for (const s of [-1, 1]) w.lege(platte(oval(0.036, 0.05, 9), 0.018, 0.004), nurOben(F.haut, 0.018), [s * 0.205, 0.35, 0.03], { linie: 0.7 });
+  // Schuhe als Fuß, dahinter die Stütze
+  for (const s of [-1, 1]) w.lege(quader(0.075, 0.05, 0.2, 0.008), nurOben(F.creme, 0.05), [s * 0.062, 0, 0]);
   w.lege(scheibe([[0, 0], [0.17, 0], [0, 0.62]], 0.02, 0.004), F.pappeTief, [-0.01, 0, -0.016], { dreh: [Math.PI / 2, 0, -Math.PI / 2] });
 };
 
