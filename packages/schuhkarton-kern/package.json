@@ -4,6 +4,10 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./jagd/*": {
+      "types": "./dist/src/jagd/*.d.ts",
+      "import": "./dist/src/jagd/*.js"
+    },
     "./*": {
       "types": "./dist/src/*.d.ts",
       "import": "./dist/src/*.js"

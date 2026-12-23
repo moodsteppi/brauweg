@@ -1,0 +1,192 @@
+/**
+ * Alle Spielzahlen der Fangjagd an EINER Stelle; die Maße der Arena stehen in arena.ts. Wer eine Zahl in eine Regeldatei
+ * schreibt, macht sie für das Ausbalancieren unsichtbar. Es sind Startwerte aus dem Regelwerk, noch nicht erspielt.
+ */
+import type { BauwerkArt, GrossTeil, KleinTeil, Menschenzahl, TeilArt, Teilzahl, Zahlen } from './typen.js';
+
+/** Takte je Sekunde. Server, Vorhersage im Client und Tests rechnen mit genau diesem Schritt. */
+export const TAKT = 20;
+export const DT = 1 / TAKT;
+/** So viele Ereignisse hält der Server für Leitungen vor, die gerade Bilder auslassen. */
+export const EREIGNISSE_MERKEN = 200;
+
+export const RUNDE = { dauer: 360, endspurt: 60, /** Nachschub im Endspurt so viel schneller. */ endspurtFaktor: 2 } as const;
+
+const JE_ZAHL: Record<Menschenzahl, Omit<Zahlen, 'menschen'>> = {
+  1: { muessenEntkommen: 1, glasDauer: 12 },
+  2: { muessenEntkommen: 1, glasDauer: 25 },
+  3: { muessenEntkommen: 2, glasDauer: 25 },
+};
+export const zahlenFuer = (menschen: Menschenzahl): Zahlen => ({ menschen, ...JE_ZAHL[menschen] });
+
+// ---------------------------------------------------------------- Menschen
+
+export const MENSCH = {
+  radius: 0.25,
+  hoehe: 1.1,
+  /** Meter je Sekunde. */
+  tempo: 4.2,
+  tempoGross: 3.4,
+  schwerkraft: 22,
+  sprung: 1.1,
+  sprungBallon: 1.8,
+  /** Mit Ballon fällt man höchstens so schnell. */
+  fallBallon: 3,
+  /** Anteil des Lauftempos, den man in der Luft noch lenkt; der Rest bleibt vom Anlauf. */
+  luftSteuerung: 0.8,
+  /** So früh vor der Landung bzw. so spät nach der Kante zählt der Sprungknopf noch. */
+  vorlauf: 0.12,
+  nachsicht: 0.1,
+  /** Darunter gilt der Stick als losgelassen. */
+  eingabeTot: 0.15,
+  /** So hohe Absätze läuft man einfach hinauf, in der Luft weniger. */
+  stufe: 0.3,
+  stufeLuft: 0.12,
+  /** Fällt man tiefer, ist man benommen. */
+  fallHart: 3,
+  fallBenommen: 0.8,
+  /** Nach dem Befreien unangreifbar. */
+  unangreifbar: 2,
+  zeichenDauer: 2.5,
+} as const;
+
+export const KANTE = {
+  /** Höchste Kante über der Absprungfläche. */
+  hoehe: 1.6,
+  hoeheBallon: 2.3,
+  /** So weit über den Füßen fassen die Hände. */
+  arme: 0.6,
+  /** So nah muss man vor der Kante sein, gemessen vom Rand der Figur. */
+  naehe: 0.12,
+  dauer: 0.35,
+  /** So weit hinter der Kante steht man danach. */
+  dahinter: 0.3,
+} as const;
+
+export const KLETTERN = {
+  tempo: { leiter: 2.8, netz: 2.8, seil: 2.2 },
+  /**
+   * Mit Brett oder Ballon im Arm; 0 = geht nicht. Das Regelwerk nennt keine Zahl. Ganz verbieten ginge nicht: Auf E2 kommt
+   * kein Nachschub an, ein Brett für die letzte Leiter käme sonst nur über eine Rampe aus drei Brettern hinauf.
+   */
+  tempoGross: { leiter: 1.4, netz: 1.4, seil: 0 },
+  /** So nah muss man an den Sprossen sein. */
+  naehe: 0.45,
+  /** Abstand der Figur von den Sprossen. */
+  abstand: 0.15,
+  /** Oben: So weit hinter den Sprossen steht man, und so lange dauert der letzte Schritt. */
+  dahinter: 0.55,
+  aussteigen: 0.15,
+  abstoss: 1.5,
+  pause: 0.3,
+} as const;
+
+/** Auf dem Sims Tun halten. */
+export const AUSSTEIGEN = { dauer: 1.0 } as const;
+
+// ---------------------------------------------------------------- Teile und Nachschub
+
+export const KLEIN: readonly KleinTeil[] = ['schnur', 'klammer', 'feder', 'haken', 'klebeband', 'batterie'];
+export const GROSS: readonly GrossTeil[] = ['brett', 'ballon'];
+export const TEILE: readonly TeilArt[] = [...KLEIN, ...GROSS, 'knopf'];
+export const istKlein = (art: TeilArt): art is KleinTeil => (KLEIN as readonly TeilArt[]).includes(art);
+export const istGross = (art: TeilArt): art is GrossTeil => (GROSS as readonly TeilArt[]).includes(art);
+
+export const TEIL = {
+  taschenplaetze: 4,
+  hoechstensKnoepfe: 9,
+  /** Waagerechter Abstand zum Aufheben und erlaubter Höhenunterschied. */
+  reichweite: 0.6,
+  reichweiteTun: 1.0,
+  reichweiteHoehe: 0.8,
+  hoechstensLose: 24,
+  verschwindetNach: 60,
+  /** So lange vorher blinkt es. */
+  blinken: 8,
+} as const;
+
+export const LAGER = {
+  /** Ab dieser Sekunde kommen diese Arten dazu. */
+  stufen: [
+    { ab: 0, teile: ['brett', 'schnur', 'klammer', 'klebeband'] },
+    { ab: 75, teile: ['haken', 'feder'] },
+    { ab: 180, teile: ['ballon', 'batterie'] },
+  ] as readonly { ab: number; teile: readonly TeilArt[] }[],
+  /** Auf diese Arten wartet niemand länger. */
+  dringend: ['brett', 'schnur'] as readonly TeilArt[],
+  hoechstensWarten: 45,
+} as const;
+
+export const KLAPPE = { alle: 16, ankuendigung: 4, teile: 2, oeffnen: 0.8, reichweite: 1.0 } as const;
+export const ZUG = { tempo: 3, wagen: 3, haltAlle: 40, haltDauer: 5, gestoppt: 8 } as const;
+export const AUTOMATWERTE = { knoepfe: 8, preis: 3, auswahl: 3, dauer: 2, reichweite: 1.2, /** Ein geholter Knopf wächst nach. */ knopfNach: 12 } as const;
+export const TASCHE = { fuellung: 3, jeFehlgriff: 1, jeBefreiung: 1 } as const;
+
+// ---------------------------------------------------------------- Bauen
+
+export const BAUEN = {
+  hoechstens: 6,
+  /** Jede weitere Person baut so viel dazu. */
+  helfer: 0.6,
+  reichweite: 1.6,
+  /** Anteil der Teile, der beim Abreißen zurückkommt, aufgerundet. */
+  zurueck: 0.5,
+} as const;
+
+/** Teile, Bauzeit und wie lange das Alien zum Abreißen braucht. */
+export const BAUWERK: Record<BauwerkArt, { teile: Teilzahl; bauzeit: number; abreissen: number }> = {
+  leiter: { teile: { brett: 2, schnur: 1 }, bauzeit: 4, abreissen: 1.5 },
+  hakenseil: { teile: { haken: 1, schnur: 2 }, bauzeit: 2, abreissen: 0.8 },
+  sprungfeder: { teile: { feder: 1, klebeband: 1 }, bauzeit: 2, abreissen: 0.8 },
+  rampe: { teile: { brett: 3, klammer: 2 }, bauzeit: 6, abreissen: 2.5 },
+  ballonkorb: { teile: { ballon: 2, schnur: 1 }, bauzeit: 5, abreissen: 0.6 },
+  blinklampe: { teile: { batterie: 1, klammer: 1 }, bauzeit: 2, abreissen: 0.8 },
+  pappdach: { teile: { brett: 1, klebeband: 1 }, bauzeit: 3, abreissen: 1.0 },
+};
+/** In der Reihenfolge des Baurads, Ziffern 1 bis 7. */
+export const BAUWERKE = Object.keys(BAUWERK) as readonly BauwerkArt[];
+
+export const WIRKUNG = {
+  leiter: { platz: 2 },
+  hakenseil: { platz: 1 },
+  sprungfeder: { hoehe: 3.4, pause: 1.5 },
+  ballonkorb: { tempo: 1.4, platz: 2 },
+  blinklampe: { naehe: 3, dauer: 2.5 },
+} as const;
+
+// ---------------------------------------------------------------- Alien
+
+export const ALIEN = {
+  handTempo: 12,
+  /** So hoch schwebt die Hand über der obersten Fläche. */
+  schweben: 1.6,
+  anlauf: 0.45,
+  /** Anlauf, wenn ein besetztes Glas näher als `lauerNaehe` ist. */
+  anlaufLauern: 0.9,
+  lauerNaehe: 3,
+  griffWeite: 0.55,
+  griffHoehe: 1.2,
+  fehlgriffPause: 1.2,
+} as const;
+
+export const TRAGEN = {
+  hoechstens: 4,
+  /** Fleißiges Tippen verkürzt bis hierher; jedes Tippen um `schritt` Sekunden. */
+  mindestens: 2,
+  schritt: 0.15,
+} as const;
+
+export const KLOPFEN = { umkreis: 2.5, benommen: 1.0, pause: 9 } as const;
+export const SCHUETTELN = { pause: 60, ankuendigung: 1.5, dauer: 2 } as const;
+
+// ---------------------------------------------------------------- Glas
+
+export const GLASWERTE = {
+  leben: 3,
+  befreien: 3,
+  helfer: 0.6,
+  /** Tippen von innen spart höchstens so viele Sekunden, je Tippen `schritt`. */
+  tippenHoechstens: 1,
+  schritt: 0.08,
+  reichweite: 0.8,
+} as const;
