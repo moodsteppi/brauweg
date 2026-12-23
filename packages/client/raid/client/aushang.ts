@@ -11,6 +11,9 @@
 // Nachweis über alle Zettel: werkzeug/proben/aushang.cjs (zeichnet die Wand unter jedem Zettel und prüft Rauheit/Tiefe).
 // Verteilung: fest, aus der Lage gehasht – gleiche Stadt, gleiche Zettel.
 //
+// Graffiti an Ladenfronten und gemalten Haustüren (23.12.): eigener Durchgang nach den Zetteln (graffitiPlaetze), darf über gemaltem
+// Schaufensterglas liegen; die Zettel bleiben davon unberührt.
+//
 // Zeichnen: wie fahnen.ts je Kachel ein Mesh mit eigenem Textatlas (ein Zeichenaufruf je Kachel mit Zetteln, kein Schatten).
 import * as THREE from 'three';
 import { KACHEL, RASTER, kachelName } from '../../../raid-kern/src/welt.ts';
@@ -34,7 +37,7 @@ export interface Umfeld {
   schilder: SchildDaten[];
   fahnen: FahneDaten[];
 }
-export type Sorte = 'vermisst' | 'stadt' | 'evakuierung' | 'uni' | 'tuer' | 'spray';
+export type Sorte = 'vermisst' | 'stadt' | 'evakuierung' | 'uni' | 'tuer' | 'spray' | 'graffiti';
 export interface Zettel {
   sorte: Sorte;
   /** Mitte auf der Wand (three-Koordinaten) */
@@ -61,6 +64,8 @@ export interface Zettel {
 
 /** Straßen, an deren Häusern Zettel hängen (Tom 23.12.), und Uni-Gebäude */
 export const ZIEL_STRASSEN = ['Weender Straße', 'Markt', 'Kurze Straße', 'Papendiek', 'Groner Straße'];
+/** weitere Ladenstraßen: dort nur Graffiti, keine Zettel */
+export const GRAFFITI_STRASSEN = ['Goethe-Allee', 'Barfüßerstraße', 'Theaterstraße', 'Prinzenstraße', 'Jüdenstraße', 'Rote Straße', 'Johannisstraße', 'Nikolaistraße', 'Burgstraße', 'Lange-Geismar-Straße', 'Kurze-Geismar-Straße'];
 /** Wahrzeichen-Stile der Uni-Bauten (werkzeug/wahrzeichen.ts STIL): Auditorium, Hörsaalgebäude (Efeubeton, Sichtbeton),
  *  Paulinerkirche (Kirchkalk – nur am Papendiek, sonst sind es Stadtkirchen) */
 const UNI_STIL: Record<number, string[] | null> = { 83: null, 85: null, 84: ['Platz der Göttinger Sieben'], 80: ['Papendiek'] };
@@ -354,6 +359,17 @@ export const SPRAY: { t: string; pfeil: '' | 'runter'; farbe: string }[] = [
   { t: 'WG LEBT NOCH', pfeil: '', farbe: '#e8e6df' },
 ];
 
+/** Graffiti: „zug“ hingeworfener Namenszug, „blase“ runde Buchstaben mit Umriss, „spruch“ gesprühte Blockschrift.
+ *  Nur harmlose Wörter: keine Beleidigungen, keine Kürzel oder Zahlen, die für etwas anderes stehen könnten */
+export type GraffitiStil = 'zug' | 'blase' | 'spruch';
+export const GRAFFITI: Record<GraffitiStil, string[]> = {
+  zug: ['Moin', 'Liesel', 'Kalle', 'Gänse', 'Leine', 'Merle war da', 'Hunger', 'Nix da'],
+  blase: ['MOIN', 'LIESEL', 'KALLE', 'HUNGER', 'LEINE', 'GANTER', 'WACH', 'RUHE'],
+  spruch: ['ALLES LEER', 'NIX MEHR DA', 'NUR NOCH SENF', 'BROT IST ALLE', 'KLOPFEN ZWECKLOS', 'HEUTE RUHETAG', 'ZUTRITT NUR LEBEND', 'BIN GLEICH ZURÜCK', 'WEGEN ZOMBIES GESCHLOSSEN'],
+};
+/** Lackfarben: hell und satt, damit sie auf dunklem Glas zu sehen sind (Füllung, Umriss) */
+const LACK: [string, string][] = [['#ecebe4', '#1b1b1f'], ['#e9c52b', '#1c1a12'], ['#35b7b0', '#10272b'], ['#e8742a', '#2a120a'], ['#d23a86', '#2a0c1f'], ['#8cc63f', '#14250f'], ['#5aa7e0', '#0f1c33']];
+
 // ---------------------------------------------------------------------------------------------------------------------------
 // Platzwahl
 // ---------------------------------------------------------------------------------------------------------------------------
@@ -369,7 +385,7 @@ function zufall(samen: number) {
   return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
 
-const GROESSE: Record<Sorte, [number, number]> = { vermisst: [0.297, 0.42], stadt: [0.42, 0.594], evakuierung: [0.42, 0.594], uni: [0.297, 0.42], tuer: [0.21, 0.148], spray: [1.3, 0.55] };
+const GROESSE: Record<Sorte, [number, number]> = { vermisst: [0.297, 0.42], stadt: [0.42, 0.594], evakuierung: [0.42, 0.594], uni: [0.297, 0.42], tuer: [0.21, 0.148], spray: [1.3, 0.55], graffiti: [1.8, 0.7] };
 
 /** Rechenzeit je Schritt (ms, aufsummiert) – für Probe und Messung */
 export const AUSHANG_ZEIT = { stuecke: 0, kand: 0, gitter: 0, wahl: 0 };
@@ -386,6 +402,19 @@ export function zettelPlaetze(wd: WandDaten, um: Umfeld, opt: PlatzOptionen = {}
 
 /** dieselbe Rechnung in Schritten (je Schritt wenige ms): der Browser rechnet eine Kachel über mehrere Bilder verteilt */
 export function* zettelSchritte(wd: WandDaten, um: Umfeld, opt: PlatzOptionen = {}): Generator<void, Zettel[], void> {
+  return (yield* wandschriftSchritte(wd, um, opt, false)).zettel;
+}
+
+/** Graffiti einer Kachel (Ladenfronten, gemalte Haustüren) – reine Rechnung */
+export function graffitiPlaetze(wd: WandDaten, um: Umfeld, opt: PlatzOptionen = {}): Zettel[] {
+  const g = wandschriftSchritte(wd, um, opt, true);
+  let r = g.next();
+  while (!r.done) r = g.next();
+  return r.value.graffiti;
+}
+
+/** Zettel und (wenn mitGraffiti) Graffiti in einem Durchgang. Die Zettel sind mit und ohne Graffiti dieselben. */
+export function* wandschriftSchritte(wd: WandDaten, um: Umfeld, opt: PlatzOptionen, mitGraffiti: boolean): Generator<void, { zettel: Zettel[]; graffiti: Zettel[] }, void> {
   const dichte = opt.dichte ?? 1;
   let t0 = performance.now();
   const waende = yield* wandStuecke(wd);
@@ -393,7 +422,7 @@ export function* zettelSchritte(wd: WandDaten, um: Umfeld, opt: PlatzOptionen = 
   yield;
   t0 = performance.now();
   // Kandidaten-Wände: draußen an einer Zielstraße
-  type Kand = { w: Wand; strasse: string; uni: boolean; raster: Raster };
+  type Kand = { w: Wand; strasse: string; uni: boolean; raster: Raster; /** Wand trägt nur Graffiti */ nurGraffiti: boolean };
   const kand: Kand[] = [];
   for (const w of waende) {
     if (performance.now() - t0 > SCHRITT_MS.budget) { AUSHANG_ZEIT.kand += performance.now() - t0; yield; t0 = performance.now(); }
@@ -401,20 +430,26 @@ export function* zettelSchritte(wd: WandDaten, um: Umfeld, opt: PlatzOptionen = 
     const ax = p[0] + w.nx * 1.5, ay = -(p[2] + w.nz * 1.5);
     if (um.imHaus(ax, ay)) continue;
     const strasse = um.strasse(ax, ay);
-    let uni = false;
+    let uni = false, nurGraffiti = false;
     if (w.art > 15) {
       const nur = UNI_STIL[w.art];
       if (nur && !nur.includes(strasse)) continue;
       // Wahrzeichen: stil.r = Fensterbits, g = Sohle (0,25 m). Keine Fenster oder Sohle hoch über dem Band
       if (w.stil[0] !== 0 && w.stil[1] * 0.25 < BAND_O + 0.4) continue;
       uni = true;
-    } else if (!ZIEL_STRASSEN.includes(strasse)) continue;
+    } else if (!ZIEL_STRASSEN.includes(strasse)) {
+      if (!mitGraffiti || (w.art & 4) || !GRAFFITI_STRASSEN.includes(strasse)) continue;
+      nurGraffiti = true;
+    }
     const raster: Raster = uni ? { abschnitte: [{ u0: w.umin, u1: w.umax, vu: BAND_U, vo: BAND_O, sperren: [], tueren: [] }], unsicher: false, fenster: false } : erdgeschoss(w.fz, w.stil, w.art);
-    if (raster.unsicher) continue;
-    kand.push({ w, strasse, uni, raster });
+    if (raster.unsicher) { // Fensterlage unklar: keine Zettel; auf Ladenfronten stört das Graffiti nicht
+      if (!mitGraffiti || !(w.art & 2) || uni) continue;
+      nurGraffiti = true;
+    }
+    kand.push({ w, strasse, uni, raster, nurGraffiti });
   }
   AUSHANG_ZEIT.kand += performance.now() - t0; t0 = performance.now();
-  if (!kand.length) return [];
+  if (!kand.length) return { zettel: [], graffiti: [] };
   // Gitter mit allen Dreiecken nahe den Kandidaten. Vorfilter: Bitmaske (4-m-Zellen) über der Hülle der Kandidaten-Wände
   const Z = 4;
   let mx0 = Infinity, mz0 = Infinity, mx1 = -Infinity, mz1 = -Infinity;
@@ -517,6 +552,7 @@ export function* zettelSchritte(wd: WandDaten, um: Umfeld, opt: PlatzOptionen = 
   // Wände in fester Reihenfolge
   kand.sort((a, b) => hashZ(a.w.p0[0], a.w.p0[2], a.w.fz) - hashZ(b.w.p0[0], b.w.p0[2], b.w.fz));
   for (const k of kand) {
+    if (k.nurGraffiti) continue;
     const w = k.w;
     if (performance.now() - t0 > SCHRITT_MS.budget) { AUSHANG_ZEIT.wahl += performance.now() - t0; yield; t0 = performance.now(); }
     for (const ab of k.raster.abschnitte) {
@@ -598,8 +634,53 @@ export function* zettelSchritte(wd: WandDaten, um: Umfeld, opt: PlatzOptionen = 
       }
     }
   }
+  // Graffiti: erst wenn alle Zettel hängen, damit deren Verteilung unverändert bleibt
+  const graffiti: Zettel[] = [];
+  const nahe = (l: Zettel[], q: [number, number, number], pb: number, ph: number, luftU: number, luftV: number) =>
+    l.some((z) => Math.hypot(z.x - q[0], z.z - q[2]) < (z.pb + pb) / 2 + luftU && Math.abs(z.y - q[1]) < (z.ph + ph) / 2 + luftV);
+  const spruehen = (k: Kand, u0: number, u1: number, tuer: boolean, samen: number, r: () => number) => {
+    const w = k.w, x = r(), stil: GraffitiStil = tuer ? 'zug' : x < 0.34 ? 'zug' : x < 0.68 ? 'blase' : 'spruch';
+    const texte = GRAFFITI[stil].filter((q) => !tuer || q.length <= 6);
+    const ti = Math.floor(r() * texte.length), t = texte[ti], [f1, f2] = LACK[(ti + (r() < 0.5 ? 0 : 3)) % LACK.length]; // zwei Farben je Wort: spart Atlas
+    const wb = u1 - u0;
+    // Größe nach Text: Buchstabenhöhe wählen, Breite folgt; zu breit → Höhe zurück
+    let hz = tuer ? 0.3 + r() * 0.14 : stil === 'spruch' ? 0.5 + r() * 0.25 : 0.55 + r() * 0.4;
+    const jeH = stil === 'spruch' ? Math.max(1.6, t.length * 0.21) : stil === 'zug' ? Math.max(1.5, t.length * 0.44) : t.length * 0.62;
+    let bz = hz * jeH; const maxB = Math.min(wb - 0.1, tuer ? 1 : 2.5);
+    if (bz > maxB) { hz *= maxB / bz; bz = maxB; }
+    if (hz < (tuer ? 0.16 : 0.3)) return;
+    const kipp = (r() - 0.35) * (stil === 'spruch' ? 0.08 : 0.16);
+    const pb = bz * Math.cos(kipp) + hz * Math.abs(Math.sin(kipp)), ph = hz * Math.cos(kipp) + bz * Math.abs(Math.sin(kipp));
+    if (pb > wb - 0.04) return;
+    const dv = r(), du = r();
+    // Gelände fällt entlang der Front: von der gewünschten Höhe aus ein paar Lagen versuchen
+    for (const [a, b] of [[0, 0], [0.25, 0.37], [0.4, 0.71], [0.12, 0.55]]) {
+      const v = (tuer ? 0.72 + dv * 0.3 : 0.56 + dv * 0.5) + a + ph / 2, u = u0 + 0.02 + pb / 2 + ((du + b) % 1) * (wb - pb - 0.04);
+      if (v + ph / 2 > (tuer ? 1.9 : 2.45)) continue;
+      const q = wlage(w, u, v);
+      if (nahe(aus, q, pb, ph, 0.05, 0.05) || nahe(graffiti, q, pb, ph, tuer ? 0.6 : 1.8, 9) || !ok(w, u, v, pb / 2 + 0.1, ph / 2)) continue; // 10 cm Luft: Türrahmen stehen über ihr Loch hinaus
+      graffiti.push(neu(k, 'graffiti', u, v, bz, hz, kipp, 0, samen, t, [stil, f1, f2]));
+      return;
+    }
+  };
+  if (mitGraffiti) for (const k of kand) {
+    if (k.uni || (k.w.art & 4)) continue;
+    const w = k.w, laden = (w.art & 2) > 0;
+    if (performance.now() - t0 > SCHRITT_MS.budget) { AUSHANG_ZEIT.wahl += performance.now() - t0; yield; t0 = performance.now(); }
+    if (laden) {
+      const a = w.umin + 0.3, b = w.umax - 0.3, n = Math.max(1, Math.floor((b - a) / 5));
+      // Weender Straße: fast nur Fotohäuser (dort kein Graffiti), die wenigen übrigen Ladenwände darum dichter
+      if (b - a > 1.1) for (let i = 0; i < n; i++) {
+        const u0 = a + ((b - a) * i) / n, u1 = a + ((b - a) * (i + 1)) / n, p = wlage(w, (u0 + u1) / 2, 1.5), samen = hashZ(p[0], p[2], 23), r = zufall(samen);
+        if (r() < (k.strasse === 'Weender Straße' ? 0.8 : 0.42) * dichte) spruehen(k, u0, u1, false, samen, r);
+      }
+    } else if (!k.raster.unsicher) for (const ab of k.raster.abschnitte) for (const t of ab.tueren) {
+      const p = wlage(w, t.u, 1.1), samen = hashZ(p[0], p[2], 29), r = zufall(samen);
+      if (r() < 0.25 * dichte) spruehen(k, t.u - t.tb + 0.06, t.u + t.tb - 0.06, true, samen, r);
+    }
+  }
   AUSHANG_ZEIT.wahl += performance.now() - t0;
-  return aus;
+  return { zettel: aus, graffiti };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------
@@ -680,7 +761,7 @@ const SPRUEH = (p: number) => `${p}px Impact, "Arial Black", ${SANS}`;
 /** Schriften beim Laden einmal anfassen: die erste Nutzung kostet am PC bis zu 55 ms und soll nicht ins Spiel fallen */
 function schriftenVorladen() {
   if (typeof document === 'undefined') return;
-  for (const f of [SPRUEH, ...['', 'bold ', '900 '].map((d) => (p: number) => `${d}${p}px ${SANS}`), ...['', 'bold '].map((d) => (p: number) => `${d}${p}px ${HAND}`), ...['', 'bold '].map((d) => (p: number) => `${d}${p}px Georgia, serif`)]) breiteJePx('Göttingen – 18 ♥', f);
+  for (const f of [SPRUEH, ZUG, BLASE, ...['', 'bold ', '900 '].map((d) => (p: number) => `${d}${p}px ${SANS}`), ...['', 'bold '].map((d) => (p: number) => `${d}${p}px ${HAND}`), ...['', 'bold '].map((d) => (p: number) => `${d}${p}px Georgia, serif`)]) breiteJePx('Göttingen – 18 ♥', f);
 }
 
 function textZeile(g: CanvasRenderingContext2D, t: string, x: number, y: number, maxB: number, px: number, font: (p: number) => string) {
@@ -736,6 +817,7 @@ function malen(g: CanvasRenderingContext2D, z: Zettel, sx: number, sy: number, p
   const r = zufall(z.samen ^ 0x9e3779b9);
   g.save(); g.translate(sx, sy);
   if (z.sorte === 'spray') { spray(g, z, pw, ph, r); g.restore(); return; }
+  if (z.sorte === 'graffiti') { graffitiMalen(g, z, pw, ph, r); g.restore(); return; }
   const mm = pw / (z.b * 1000); g.scale(mm, mm);
   const w = z.b * 1000, h = z.h * 1000;
   const abgerissen = z.sorte !== 'tuer' && z.schicht === 0 && r() < 0.15 ? h * (0.25 + r() * 0.3) : 0;
@@ -859,6 +941,46 @@ function spray(g: CanvasRenderingContext2D, z: Zettel, pw: number, ph: number, r
   g.globalCompositeOperation = 'source-over';
 }
 
+const ZUG = (p: number) => `bold ${p}px "Segoe Script", "Marker Felt", "Brush Script MT", "Dancing Script", cursive`;
+const BLASE = (p: number) => `900 ${p}px "Arial Rounded MT Bold", "Comic Sans MS", "Arial Black", Roboto, ${SANS}`;
+/** Läufer: Lack, der unter der Schrift herabrinnt (rund auslaufend) */
+function laeufer(g: CanvasRenderingContext2D, x: number, y: number, l: number, d: number) {
+  g.lineWidth = d; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + l); g.stroke();
+}
+/** Graffiti an Ladenfronten. Harte Kanten statt Nebel: der Alpha-Schnitt kennt keine halbe Deckung */
+function graffitiMalen(g: CanvasRenderingContext2D, z: Zettel, pw: number, ph: number, r: () => number) {
+  const [stil, f1, f2] = z.zeilen;
+  if (stil === 'spruch') { spray(g, { ...z, zeilen: [f1] }, pw, ph, r); return; }
+  g.save(); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+  if (stil === 'zug') {
+    // Namenszug: schräge Schreibschrift, Unterstrich in einem Schwung, ein paar Tropfen
+    const px = passendePx(z.titel, pw * 0.84, ph * 0.72, 6, ZUG), tb = breiteJePx(z.titel, ZUG) * px, x0 = (pw - tb) / 2, y = ph * 0.43;
+    g.fillStyle = g.strokeStyle = f1; g.font = ZUG(px);
+    g.lineWidth = Math.max(1, px * 0.045);
+    g.fillText(z.titel, pw / 2, y); g.strokeText(z.titel, pw / 2, y); // Strich etwas fetter: Sprühkopf statt Feder
+    g.lineCap = 'round'; g.lineWidth = Math.max(1.5, px * 0.075);
+    g.beginPath(); g.moveTo(x0 + tb * 0.98, ph * 0.74); g.quadraticCurveTo(pw / 2, ph * 0.72, x0, ph * 0.86); g.quadraticCurveTo(x0 + tb * 0.3, ph * 0.8, x0 + tb * 0.62, ph * 0.88); g.stroke();
+    for (let i = 0; i < 2; i++) laeufer(g, x0 + tb * (0.1 + 0.5 * r()), ph * 0.8, ph * (0.04 + r() * 0.1), Math.max(1, px * 0.04));
+  } else {
+    // runde Buchstaben, einzeln gekippt und ineinandergeschoben: Umriss, Füllung mit Farbband, Glanzstrich
+    const zeichen = [...z.titel], rand = ph * 0.075, eng = 0.9;
+    const bj = zeichen.map((c) => breiteJePx(c, BLASE)), summe = bj.reduce((a, b) => a + b, 0) * eng;
+    const px = Math.max(6, Math.floor(Math.min(ph * 0.78, (pw - rand * 3) / summe)));
+    g.font = BLASE(px);
+    let x = (pw - summe * px) / 2;
+    const lage = zeichen.map((c, i) => { const m = x + (bj[i] * eng * px) / 2; x += bj[i] * eng * px; return { c, x: m, y: ph * 0.5 + (r() - 0.5) * ph * 0.09, w: (r() - 0.5) * 0.22 }; });
+    const je = (f: (c: string) => void) => { for (const l of lage) { g.save(); g.translate(l.x, l.y); g.rotate(l.w); f(l.c); g.restore(); } };
+    g.strokeStyle = f2; g.fillStyle = f2; g.lineWidth = rand * 2;
+    for (let i = 0; i < 3; i++) if (r() < 0.7) laeufer(g, lage[Math.floor(r() * lage.length)].x, ph * 0.72, ph * (0.1 + r() * 0.12), Math.max(1, ph * 0.025));
+    g.lineWidth = rand * 2; je((c) => g.strokeText(c, 0, 0));
+    const gr = g.createLinearGradient(0, -px * 0.4, 0, px * 0.4); gr.addColorStop(0, '#f6f3ea'); gr.addColorStop(0.42, f1); gr.addColorStop(1, f1);
+    g.fillStyle = gr; je((c) => g.fillText(c, 0, 0));
+    g.strokeStyle = 'rgba(255,255,255,0.85)'; g.lineWidth = Math.max(1, px * 0.035); g.lineCap = 'round';
+    je(() => { g.beginPath(); g.moveTo(-px * 0.16, -px * 0.27); g.lineTo(-px * 0.05, -px * 0.31); g.stroke(); });
+  }
+  g.restore();
+}
+
 // ---------------------------------------------------------------------------------------------------------------------------
 // Mesh je Kachel
 // ---------------------------------------------------------------------------------------------------------------------------
@@ -879,6 +1001,32 @@ for (int li = 0; li < 6; li++) { if (li >= uLochN) break; vec3 ld = vAusW - uLoc
   return imLaternenlicht(m); // nachts wie Wände und Figuren vom Laternenlicht getroffen
 }
 
+const istGraffito = (z: Zettel) => z.sorte === 'graffiti';
+interface Zelle { z: Zettel; x: number; y: number; w: number; h: number }
+/**
+ * Platz im Atlas (Regal-Packen: Zeilen gleicher Höhe). Gleiche Graffiti (Art, Text, Farbe) teilen sich eine Zelle – ihr Seitenverhältnis
+ * hängt nur am Text. Passt nicht alles unter die Grenze, sinkt die Auflösung der ganzen Kachel in kleinen Schritten; weggelassen wird
+ * nichts (bis 23.12. brach das Packen bei 2048 px ab: am PC fehlten 47 von 92 Zetteln der Kachel 3_5).
+ */
+export function aushangAtlas(zettel: Zettel[], pxm: number, breite: number): { plaetze: Zelle[]; zellen: Zelle[]; hoehe: number; pxm: number } {
+  const grenze = breite >= 1024 ? 3072 : 2048;
+  const gruppen = new Map<string, Zettel>(), schluessel = (z: Zettel, i: number) => (istGraffito(z) ? `${z.zeilen[0]}|${z.titel}|${z.zeilen[1]}` : `${i}`);
+  zettel.forEach((z, i) => { const k = schluessel(z, i), g = gruppen.get(k); if (!g || z.h > g.h) gruppen.set(k, z); });
+  const sortiert = [...gruppen].sort((a, b) => b[1].h - a[1].h);
+  for (let dichte = pxm; ; dichte *= 0.93) {
+    const je = new Map<string, Zelle>();
+    let x = 0, y = 0, zeileH = 0;
+    for (const [k, z] of sortiert) {
+      const d = dichte * (z.sorte === 'spray' ? 0.8 : istGraffito(z) ? (pxm > 200 ? 0.42 : 0.5) : 1);
+      const w = Math.min(breite - 4, Math.max(8, Math.round(z.b * d))), h = Math.max(8, Math.round(z.h * d));
+      if (x + w + 2 > breite) { x = 0; y += zeileH + 2; zeileH = 0; }
+      je.set(k, { z, x, y, w, h }); x += w + 2; zeileH = Math.max(zeileH, h);
+    }
+    const hoehe = y + zeileH + 2;
+    if (hoehe <= grenze || dichte < 20) return { plaetze: zettel.map((z, i) => ({ ...je.get(schluessel(z, i))!, z })), zellen: [...je.values()], hoehe, pxm: dichte };
+  }
+}
+
 /** Atlas und Mesh für die Zettel einer Kachel. pxm: Pixel je Meter (Papier), Sprühschrift mit 80 % davon */
 export function aushangMesh(zettel: Zettel[], pxm: number, breite: number, schatten: boolean): THREE.Mesh | null {
   const g = aushangMeshSchritte(zettel, pxm, breite, schatten);
@@ -890,22 +1038,11 @@ export function aushangMesh(zettel: Zettel[], pxm: number, breite: number, schat
 /** wie aushangMesh, aber das Malen in Zeitscheiben */
 export function* aushangMeshSchritte(zettel: Zettel[], pxm: number, breite: number, schatten: boolean): Generator<void, THREE.Mesh | null, void> {
   if (!zettel.length || typeof document === 'undefined') return null;
-  // Regal-Packen: Zeilen gleicher Höhe nebeneinander
-  const pl: { z: Zettel; x: number; y: number; w: number; h: number }[] = [];
-  let x = 0, y = 0, zeileH = 0;
-  const sortiert = [...zettel].sort((a, b) => b.h - a.h);
-  for (const z of sortiert) {
-    const k = z.sorte === 'spray' ? 0.8 : 1;
-    const w = Math.min(breite - 4, Math.max(8, Math.round(z.b * pxm * k))), h = Math.max(8, Math.round(z.h * pxm * k));
-    if (x + w + 2 > breite) { x = 0; y += zeileH + 2; zeileH = 0; }
-    if (y + h > 2048) break;
-    pl.push({ z, x, y, w, h }); x += w + 2; zeileH = Math.max(zeileH, h);
-  }
-  const hoehe = y + zeileH + 2;
+  const { plaetze: pl, zellen, hoehe } = aushangAtlas(zettel, pxm, breite);
   const c = document.createElement('canvas'); c.width = breite; c.height = hoehe;
   const g = c.getContext('2d')!;
   let ts = performance.now();
-  for (const p of pl) {
+  for (const p of zellen) {
     malen(g, p.z, p.x, p.y, p.w, p.h);
     if (performance.now() - ts > SCHRITT_MS.budget) { yield; ts = performance.now(); }
   }
@@ -913,7 +1050,7 @@ export function* aushangMeshSchritte(zettel: Zettel[], pxm: number, breite: numb
   tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
   const pos: number[] = [], nor: number[] = [], uv: number[] = [], idx: number[] = [];
   for (const p of pl) {
-    const z = p.z, ab = z.sorte === 'spray' ? 0.006 : 0.012 + z.schicht * 0.004;
+    const z = p.z, ab = z.sorte === 'spray' || istGraffito(z) ? 0.006 : 0.012 + z.schicht * 0.004;
     const co = Math.cos(z.kipp), si = Math.sin(z.kipp);
     const ecken: [number, number, number, number][] = [[-1, -1, p.x, p.y + p.h], [1, -1, p.x + p.w, p.y + p.h], [1, 1, p.x + p.w, p.y], [-1, 1, p.x, p.y]];
     const n0 = pos.length / 3;
@@ -934,7 +1071,8 @@ export function* aushangMeshSchritte(zettel: Zettel[], pxm: number, breite: numb
   const m = new THREE.Mesh(geo, aushangMaterial(tex, schatten));
   m.castShadow = false; m.receiveShadow = schatten; m.name = 'aushang';
   m.raycast = () => {}; // Zielen, Treffer und Kamera-Kollision sehen die Zettel nicht
-  m.userData.zettel = pl.map((p) => p.z);
+  m.userData.zettel = zettel.filter((z) => !istGraffito(z));
+  m.userData.graffiti = zettel.filter(istGraffito);
   return m;
 }
 
@@ -1027,9 +1165,9 @@ export class Aushaenge {
       fass: geo.getAttribute('fass').array as ArrayLike<number>, stil: geo.getAttribute('stil').array as ArrayLike<number>,
       art: geo.getAttribute('art').array as ArrayLike<number>, idx: idx.array as ArrayLike<number>,
     };
-    const zettel = yield* zettelSchritte(wd, { ...this.um, ...this.daten! }, { dichte: this.dichte });
+    const { zettel, graffiti } = yield* wandschriftSchritte(wd, { ...this.um, ...this.daten! }, { dichte: this.dichte }, true);
     yield;
-    return yield* aushangMeshSchritte(zettel, this.pxm, this.breite, this.opt.schatten);
+    return yield* aushangMeshSchritte([...zettel, ...graffiti], this.pxm, this.breite, this.opt.schatten);
   }
 
   /** für werkzeug/proben/aushang.cjs: Ziel, Kamera und Materialien aus dem three der Seite (einmal angelegt) */
@@ -1048,6 +1186,13 @@ export class Aushaenge {
   alle(): Zettel[] {
     const aus: Zettel[] = [];
     for (const k of this.kacheln.values()) if (k.mesh) aus.push(...(k.mesh.userData.zettel as Zettel[]));
+    return aus;
+  }
+
+  /** alle gebauten Graffiti – getrennt, weil sie anders als Zettel auf Schaufensterglas liegen dürfen */
+  alleGraffiti(): Zettel[] {
+    const aus: Zettel[] = [];
+    for (const k of this.kacheln.values()) if (k.mesh) aus.push(...(k.mesh.userData.graffiti as Zettel[]));
     return aus;
   }
 }

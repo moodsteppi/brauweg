@@ -9,6 +9,7 @@ import { PING_ARTEN, PING_NAMEN, PING_ABSTAND, type PingArt, type PingZeile } fr
 import { TAKT, type AnServer, type Steckbrief } from '../../../raid-kern/src/protokoll.ts';
 import type { Raum } from '../../../raid-kern/src/raum.ts';
 import type { KartenPing } from './karte.ts';
+import { handy, RANG } from './tafelreihe.ts';
 
 /** wie im Esc-Menü (menue.ts): Farbe nach Platz im Team, Plätze nach Kennung */
 export const TEAMFARBEN = ['#6cb8ff', '#ffb02e', '#5ccf4a', '#ff6a8a'];
@@ -118,6 +119,7 @@ export class Pings {
     const e = document.createElement('div');
     e.style.color = teamFarbe(this.h.sitzung, z[1]);
     e.textContent = `${this.name(z[1])}: ${PING_NAMEN[art]}, ${m} m`;
+    if (handy.tafeln) { handy.tafeln.melden(this.zeile, e.textContent, art === 'gefahr' ? RANG.runde : RANG.info, 2, () => this.zeile.replaceChildren(e)); return; } // Handy: eine Tafel nach der anderen
     this.zeile.prepend(e);
     while (this.zeile.children.length > 3) this.zeile.lastElementChild!.remove();
     setTimeout(() => e.classList.add('weg'), 3600); setTimeout(() => e.remove(), 4200);

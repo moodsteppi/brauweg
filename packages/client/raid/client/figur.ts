@@ -10,6 +10,7 @@ import { waffeGebacken, waffeTripo } from './dinge.ts';
 import { STUFEN } from '../../../raid-kern/src/seltenheit.ts';
 import { imLaternenlicht } from './laternen.ts';
 import { ruhtUnsichtbar } from './sparen.ts';
+import { Haltungslauf, ladeBild, ruheLage, ziehLage, ZIEH_DAUER, FLOSSE_SPITZE, type Lage, type Zusatz } from './waffenhaltung.ts';
 import { rasterbar, type SichtWeg } from './sichtfrei.ts';
 
 const lader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -125,7 +126,7 @@ function flossenFarbe(m: THREE.Object3D) {
   return farben.length ? farben[Math.floor(farben.length * 0.75)].multiplyScalar(0.85) : new THREE.Color(0.2, 0.2, 0.25); // 0,85: Textur hat eingebackene Schattierung, der glatte Arm wirkte sonst heller als der Körper
 }
 
-const _lq = new THREE.Quaternion();
+const _lq = new THREE.Quaternion(), _aq = new THREE.Quaternion(), _ae = new THREE.Euler(), _ablage = new THREE.Vector3();
 export class Figur {
   readonly wurzel = ruhtUnsichtbar(new THREE.Group());
   private koerper = new THREE.Group();
@@ -300,8 +301,13 @@ export class Figur {
             float fy = smoothstep(0.3, 0.38, fk.y) * (1.0 - smoothstep(0.72, 0.84, fk.y)); // nicht die Füße
             float wf = uHeb * smoothstep(-0.32, -0.42, fk.x) * fy;
             float wf2 = uHeb2 * smoothstep(0.32, 0.42, fk.x) * fy; // linke Flosse (12.12.)
-            if (wf > 0.0) { fk = mix(fk, uArmDreh * fk, wf); transformed = (inverse(modelMatrix) * uKoerper * fk).xyz; }
-            else if (wf2 > 0.0) { fk = mix(fk, uArmDreh2 * fk, wf2); transformed = (inverse(modelMatrix) * uKoerper * fk).xyz; }
+            mat3 fn = mat3(1.0); float fw = 0.0;
+            if (wf > 0.0) { fn = mat3(uArmDreh); fw = wf; fk = mix(fk, uArmDreh * fk, wf); transformed = (inverse(modelMatrix) * uKoerper * fk).xyz; }
+            else if (wf2 > 0.0) { fn = mat3(uArmDreh2); fw = wf2; fk = mix(fk, uArmDreh2 * fk, wf2); transformed = (inverse(modelMatrix) * uKoerper * fk).xyz; }
+            #if defined(STANDARD) && !defined(FLAT_SHADED)
+              // 23.12.: Normalen mitdrehen, sonst war die gehobene Flosse beleuchtet, als hinge sie noch (Tiefenmaterial hat keine)
+              if (fw > 0.0) { mat3 fv = mat3(viewMatrix) * mat3(uKoerper); vNormal = normalize(mix(vNormal, fv * fn * (mat3(uKoerperInv) * (transpose(mat3(viewMatrix)) * vNormal)), fw)); }
+            #endif
           }`);
         };
         mat.onBeforeCompile = heben;
@@ -312,6 +318,7 @@ export class Figur {
         me.customDepthMaterial = tiefe;
       });
       this.koerper.add(k); this.armMat.color.copy(m.userData.armFarbe); this.geladen = true; this.westeBauen(k);
+      this.liegePunkte = koerperPunkte(this.koerper, k); if (this.lage === 1) this.lageHoch = liegeHoehe(this.liegePunkte, this.lageZiel);
       this.westeG?.traverse((o) => { const me = o as THREE.Mesh; if (me.isMesh) rasterbar(me.material as THREE.Material, this.sichtWeg); });
       this.nahK = k; if (this.fernMat) { this.fernMat(); this.fernMat = null; } this.sichtbarkeit();
     });
@@ -340,7 +347,39 @@ export class Figur {
 
   /** 20.12.: Raketenwerfer – Sprengkopf vorn im Rohr nur, solange eine Rakete im Magazin ist */
   private kopf: THREE.Object3D | null = null; private kopfDa = true;
-  geladen1(an: boolean) { this.kopfDa = an; if (this.kopf) this.kopf.visible = an; }
+  geladen1(an: boolean) { this.kopfDa = an; if (this.kopf && !this.laedt) this.kopf.visible = an; } // beim Laden entscheidet ladeTeile()
+  /** 23.12. (Mangel „Magazin bleibt bei Revolver, Gewehr und Werfer sichtbar“): bewegte Teile beim Laden. Revolver: Trommel klappt links aus,
+   *  sechs Hülsenböden zeigen, was schon geladen ist, dahinter das dunkle Rahmenfenster. Jagdgewehr: eigener Verschluss, steht beim Laden
+   *  zurück (der Hebel im Modell wird solange verworfen, MAG_KISTE). Werfer: Rakete erst ab dem Einsetzen im Rohr. */
+  private trommelOrt = new THREE.Vector3(); private patronen: THREE.Object3D[] = []; private fenster: THREE.Object3D | null = null;
+  private verschluss: THREE.Object3D | null = null; private kopfOrt = 0; private ladeFehlt = 6;
+  private ladeTeileBauen(art: Art) {
+    this.patronen = []; this.fenster = null; this.verschluss = null;
+    if (this.kopf) this.kopfOrt = this.kopf.position.z;
+    if (art === 'revolver' && this.trommel) {
+      const t = this.trommel; this.trommelOrt.copy(t.position);
+      for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2, m = new THREE.Mesh(HUELSE_GEO, HUELSE_MAT); m.position.set(Math.sin(a) * 0.016, Math.cos(a) * 0.016, -0.0235); m.visible = false; t.add(m); this.patronen.push(m); }
+      const f = new THREE.Mesh(MAGAZIN_GEO, FENSTER_MAT); f.scale.set(0.034, 0.066, 0.074); f.position.copy(t.position); f.visible = false; this.hand.add(f); this.fenster = f;
+    } else if (art === 'gewehr') {
+      const g = new THREE.Group(), stange = new THREE.Mesh(PATRONE_GEO, STAHL_MAT), hebel = new THREE.Mesh(PATRONE_GEO, STAHL_MAT), knauf = new THREE.Mesh(FAUST_GEO, STAHL_MAT);
+      stange.scale.set(0.034, 0.034, 0.17); stange.position.z = 0.02;
+      hebel.scale.set(0.016, 0.016, 0.1); hebel.position.set(-0.045, -0.03, -0.045); hebel.quaternion.setFromUnitVectors(_lv.set(0, 0, 1), new THREE.Vector3(-0.75, -0.66, 0).normalize());
+      knauf.scale.setScalar(0.28); knauf.position.set(-0.084, -0.064, -0.045);
+      for (const m of [stange, hebel, knauf]) { m.castShadow = true; g.add(m); }
+      g.visible = false; this.hand.add(g); this.verschluss = g;
+    }
+  }
+  /** Teile auf den Stand des Ladens setzen; ohne Laden alles in Ruhe */
+  private ladeTeile(an: boolean) {
+    const b = ladeBild(this.waffeArt, an ? this.ladeZeit / this.ladeDauer : -1, this.ladeRucke.map((r) => r[0]), this.ladeFehlt);
+    if (this.trommel && this.patronen.length) {
+      this.trommel.position.set(this.trommelOrt.x + 0.06 * b.offen, this.trommelOrt.y - 0.012 * b.offen, this.trommelOrt.z);
+      this.patronen.forEach((m, i) => { m.visible = b.offen > 0 && i < b.patronen; }); if (this.fenster) this.fenster.visible = b.offen > 0.35;
+    }
+    if (this.verschluss) { this.verschluss.visible = b.offen > 0; this.verschluss.position.set(0, 0.118, 0.02 - 0.13 * b.offen); }
+    if (this.kopf) { this.kopf.visible = b.rakete === null ? this.kopfDa : b.rakete > 0; this.kopf.position.z = this.kopfOrt + (b.rakete ? (1 - b.rakete) * 0.3 : 0); }
+    return b;
+  }
   waffe(nr: number, stufe = 0) {
     const art = ARTEN[nr] ?? 'faust';
     if (art === this.waffeArt && stufe === this.waffeStufe) return;
@@ -349,22 +388,23 @@ export class Figur {
     if (this.waffeGesetzt) this.zieh = 1; // 20.12.: Waffe ziehen (nicht beim ersten Setzen)
     this.waffeGesetzt = true;
     this.waffeArt = art;
-    this.hand.clear(); this.muendungL = null; this.trommel = null; this.trommelZiel = 0; this.hahn = null; this.kopf = null;
+    this.hand.clear(); this.muendungL = null; this.trommel = null; this.trommelZiel = 0; this.hahn = null; this.kopf = null; this.patronen = []; this.fenster = null; this.verschluss = null;
     this.magFrei();
     if (art !== 'faust') {
       const gb = waffeGebacken(art, 1.6); this.stufeFaerben(gb, stufe); this.magKlemmen(gb, art); this.hand.add(gb); this.muendungMessen(); this.trommel = gb.userData.trommel ?? null; this.hahn = gb.userData.hahn ?? null; this.kopf = gb.userData.kopf ?? null; if (this.kopf) this.kopf.visible = this.kopfDa;
+      this.ladeTeileBauen(art);
       // Tripo-Modell (falls vorhanden) ersetzt die gebaute Waffe, sobald es geladen ist – nur wenn die Figur sie noch hält
-      void waffeTripo(art, 1.6).then((w) => { if (w && this.waffeArt === art && this.waffeStufe === stufe) { this.stufeFaerben(w, stufe); this.magFrei(); this.magKlemmen(w, art); this.hand.clear(); this.hand.add(w); this.muendungMessen(); } });
+      void waffeTripo(art, 1.6).then((w) => { if (w && this.waffeArt === art && this.waffeStufe === stufe) { this.stufeFaerben(w, stufe); this.magFrei(); this.magKlemmen(w, art); this.hand.clear(); this.hand.add(w); this.muendungMessen(); this.ladeTeileBauen(art); } });
     }
   }
   /** 23.12. (Mangel „Magazin in der Waffe bleibt sichtbar, Modell aus einem Stück“): die Waffenmaterialien der Figur werden geklont und
    *  verwerfen beim Nachladen alle Pixel in einer schrägen Kiste um den Magazinschacht (Handraum, MAG_KISTE) – vom Auswerfen bis zum Einsetzen */
-  private magU = { uMagWeg: { value: 0 }, uMagInv: { value: new THREE.Matrix4() }, uMagKiste: { value: new THREE.Vector4() }, uMagVor: { value: 0 } };
+  private magU = { uMagWeg: { value: 0 }, uMagInv: { value: new THREE.Matrix4() }, uMagKiste: { value: new THREE.Vector4() }, uMagVor: { value: 0 }, uMagX: { value: 0 } };
   private magMats: THREE.Material[] = [];
   private magFrei() { for (const m of this.magMats) m.dispose(); this.magMats = []; this.magU.uMagWeg.value = 0; }
   private magKlemmen(o: THREE.Object3D, art: Art) {
     const k = MAG_KISTE[art]; if (!k) return;
-    this.magU.uMagKiste.value.set(k[0], k[1], k[2], k[3]); this.magU.uMagVor.value = k[4];
+    this.magU.uMagKiste.value.set(k[0], k[1], k[2], k[3]); this.magU.uMagVor.value = k[4]; this.magU.uMagX.value = k[5] ?? 0;
     const U = this.magU, neu = new Map<THREE.Material, THREE.Material>();
     const tausch = (mat: THREE.Material) => {
       let n = neu.get(mat);
@@ -375,10 +415,10 @@ export class Figur {
           Object.assign(sh.uniforms, U);
           sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMagW;')
             .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMagW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-          sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vMagW;\nuniform float uMagWeg, uMagVor;\nuniform mat4 uMagInv;\nuniform vec4 uMagKiste;')
+          sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vMagW;\nuniform float uMagWeg, uMagVor, uMagX;\nuniform mat4 uMagInv;\nuniform vec4 uMagKiste;')
             .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
               if (uMagWeg > 0.5) { vec3 mp = (uMagInv * vec4(vMagW, 1.0)).xyz; float f = (uMagKiste.x - mp.y) / (uMagKiste.x - uMagKiste.y);
-                if (f >= 0.0 && f <= 1.0 && abs(mp.x) < 0.15 && mp.z > uMagKiste.z + uMagVor * f && mp.z < uMagKiste.w + uMagVor * f) discard; }`);
+                if (f >= 0.0 && f <= 1.0 && abs(mp.x) < 0.15 && abs(mp.x) >= uMagX && mp.z > uMagKiste.z + uMagVor * f && mp.z < uMagKiste.w + uMagVor * f) discard; }`);
         };
         n.customProgramCacheKey = () => altKey() + '|mag';
         neu.set(mat, n); this.magMats.push(n);
@@ -414,7 +454,15 @@ export class Figur {
    *  sofort in Schussrichtung (rad, 0 = Norden), hebt die Waffe in den Anschlag und hält sie dort noch kurz; ohne Richtung nur der Rückstoß (so ruft es das Battle Royale auf) */
   private anschlag = 0; private anschlagW = 0;
   get imAnschlag() { return this.anschlag > 0; }
-  schiessen(w?: number) { if (w !== undefined) { this.anschlag = 0.7; this.anschlagW = w; if (!this.sitzt) this.richtung = Math.PI - w; } this.schlag = -0.12; if (this.trommel) this.trommelZiel -= Math.PI / 3; this.hahnT = 0; }
+  schiessen(w?: number) { if (w !== undefined) { this.anschlag = 0.7; this.anschlagW = w; if (!this.sitzt) this.richtung = Math.PI - w; } this.schlag = -0.12; if (this.trommel) this.trommelZiel -= Math.PI / 3; this.hahnT = 0; this.zieh = 0; this.hl.schuss(this.waffeArt); } // 23.12.: Schuss bricht Ziehen, Stand-Kleinigkeiten, Nicken und Heldenpose sofort ab
+  /** 23.12. (Waffenhaltung): Haltung je Waffe, Rückstoß mit dem Körper, Trägheit, Stand, Nicken, Heldenpose – Werte in waffenhaltung.ts */
+  private hl = new Haltungslauf(); private ruheL: Lage = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 }; private ziehL: Lage = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 };
+  /** Waffe unten, Hände frei, steht oder geht langsam: nur dann hält eine Heldenpose (sonst bräche schritt() sie im nächsten Bild ab) */
+  poseFrei = false;
+  /** nach einem Kill (haupt.ts über posenwunsch.ts): kurze Heldenpose, selten – gibt zurück, ob sie kommt */
+  heldenpose(erzwingen = false) { return !this.amBoden && !this.sitzt && !this.luft && this.hl.heldenpose(erzwingen); }
+  /** für Proben: laufende Stand-Kleinigkeit */
+  get standBewegung() { return this.hl.standJetzt; }
   /** Revolverhahn (19.12. Abend): schnellt beim Schuss nach vorn (+0,55 rad) und wird in ~0,3 s wieder gespannt */
   private hahn: THREE.Object3D | null = null;
   private hahnT = 9;
@@ -444,7 +492,7 @@ export class Figur {
   }
   ladeStart(art: string, dauer: number, fehlend = 6) {
     this.ladeBereit = true;
-    const n = Math.max(1, Math.min(8, Math.round(fehlend)));
+    const n = this.ladeFehlt = Math.max(1, Math.min(8, Math.round(fehlend)));
     this.ladeDauer = Math.max(0.3, dauer);
     const R: Record<string, [number, number, number][]> = {
       pistole: [[0.55, 0.05, 0], [0.8, 0, 0.06]],
@@ -456,7 +504,7 @@ export class Figur {
     };
     this.ladeRucke = R[art] ?? R.pistole;
   }
-  zielen(an: boolean) { this.zielt = an ? 1 : 0; }
+  zielen(an: boolean) { this.zielt = an ? 1 : 0; if (an) this.hl.abbrechen(); }
 
   /** x Ost, y Nord, z Höhe; blick 0 = Norden; tempo in m/s */
   /** gebissen/getroffen: kurz nach hinten zucken und einsacken */
@@ -470,19 +518,68 @@ export class Figur {
   private lage = 0; private lageT = 9; private lageVonQ = new THREE.Quaternion(); private lageVonY = 0; private lageZiel = new THREE.Euler(); private letztQ = new THREE.Quaternion(); private letztY = 0; private gequetscht = false;
   /** Körper schlägt auf (three-Lage der Füße) – haupt: Staub */
   static aufschlag: ((p: THREE.Vector3) => void) | null = null;
+  /** 23.12. (Mangel „Tote überlappen sich und liegen bis 9 cm zu tief“): Höhe aus den Körperpunkten des Skins statt fest 0,34 m */
+  private liegePunkte: Float32Array = new Float32Array(0); private lageHoch = 0.34;
+  /** Liegende Figuren: Wer fällt, weicht ihnen mit der Sturzrichtung aus (der Ort bleibt, er kommt vom Server) */
+  private static liegende = new Set<Figur>();
+  private liegeAchse(rx: number, rz: number): [number, number] {
+    const x = -Math.sin(rz), z = Math.cos(rz) * Math.sin(rx), c = Math.cos(this.wurzel.rotation.y), s = Math.sin(this.wurzel.rotation.y); return [x * c + z * s, z * c - x * s];
+  }
+  private liegeFrei(nurBauch: boolean) {
+    const p = this.wurzel.position, e = this.lageZiel, andere: Liegt[] = [];
+    for (const f of Figur.liegende) {
+      if (f === this || !f.wurzel.parent) { Figur.liegende.delete(f); continue; } // entfernte Figuren nicht festhalten
+      const q = f.wurzel.position; if (Math.abs(q.y - p.y) < 1 && Math.hypot(q.x - p.x, q.z - p.z) < 2.6) andere.push({ x: q.x, z: q.z, a: f.liegeAchse(f.lageZiel.x, f.lageZiel.z) });
+    }
+    const grund = (a: [number, number]) => liegeGrund((w) => this.bodenBei(a[0] * w, a[1] * w));
+    const wahl = liegeWahl({ x: p.x, z: p.z }, e.x, e.z, andere, (rx, rz) => this.liegeAchse(rx, rz), nurBauch, Figur.boden ? (a) => Math.max(0, grund(a).heben - 0.03) : undefined);
+    e.x = wahl[0]; e.z = wahl[1]; Figur.liegende.add(this);
+    this.lageHoch = liegeHoehe(this.liegePunkte, e); this.lageGrund = 0;
+    if (Figur.boden) { const g = grund(this.liegeAchse(e.x, e.z)); this.lageGrund = g.heben; e.x = Math.sign(e.x) * (Math.abs(e.x) - Math.atan(g.steigung)); } // mit dem Hang
+    this.waffeDick = this.hand.visible ? this.waffeSeite() : 0; const [ax, az] = this.ablageOrt(), c = Math.cos(this.wurzel.rotation.y), s = Math.sin(this.wurzel.rotation.y);
+    const [lx, lz] = this.liegeAchse(e.x, e.z); // auf Stufen: höchste Stelle unter Schaft, Mitte und Lauf
+    this.waffeGrund = Math.max(...[-0.45, 0, 0.45].map((w) => this.bodenBei(ax * c + az * s + lx * w, az * c - ax * s + lz * w)));
+  }
+  /** Bodenhöhe (three: x, −Nord) für Hang und Stufen unter Toten – setzt haupt.ts; ohne sie liegen sie eben auf der Höhe der Füße */
+  static boden: ((x: number, nord: number) => number) | null = null;
+  private lageGrund = 0; private waffeGrund = 0;
+  private bodenBei(dx: number, dz: number) { const p = this.wurzel.position; return Figur.boden ? Math.max(-1, Math.min(1, Figur.boden(p.x + dx, -(p.z + dz)) - p.y)) : 0; }
+  /** Platz der Waffe neben dem Liegenden (Raum der Wurzel) */
+  private ablageOrt(): [number, number] {
+    const e = this.lageZiel, ax = -Math.sin(e.z), az = Math.cos(e.z) * Math.sign(e.x), quer = az > 0 ? 1 : -1; // rechte Hand: Seite mit kleinerem x
+    return [ax * 0.45 - az * quer * 0.66, az * 0.45 + ax * quer * 0.66];
+  }
+  /** Tiefster Punkt der Waffe, wenn sie auf ihrer rechten Seite liegt (echte Punkte: die Box der schräg liegenden Machete war 20 cm zu groß) */
+  private waffeSeite() {
+    this.hand.updateWorldMatrix(true, true); const inv = this.hand.matrixWorld.clone().invert(), m = new THREE.Matrix4(); let x = 0;
+    this.hand.traverseVisible((o) => { if (!(o instanceof THREE.Mesh)) return; m.multiplyMatrices(inv, o.matrixWorld); const a = o.geometry.attributes.position; for (let i = 0; i < a.count; i++) x = Math.min(x, _lv.fromBufferAttribute(a, i).applyMatrix4(m).x); });
+    return -x;
+  }
+  /** 23.12.: Waffe eines Toten liegt flach neben dem Körper auf dem Boden (vorher hing sie in der Ruhehaltung 0,65 m darüber oder steckte 0,7 m darin) */
+  private waffeAblegen(anteil: number) {
+    const k = this.koerper, e = this.lageZiel, ax = -Math.sin(e.z), az = Math.cos(e.z) * Math.sign(e.x), h = this.hand, [ox, oz] = this.ablageOrt();
+    _lq.copy(k.quaternion).invert();
+    _ablage.set(ox, this.waffeGrund + this.waffeDick + 0.01, oz).sub(k.position).applyQuaternion(_lq);
+    _aq.setFromEuler(_ae.set(0, Math.atan2(ax, az) - 0.35 * (az > 0 ? 1 : -1), Math.PI / 2, 'YXZ')).premultiply(_lq);
+    h.position.lerp(_ablage, anteil); h.quaternion.slerp(_aq, anteil);
+  }
+  private waffeDick = 0.05;
   private lageSetzen(dt: number, tempo: number) {
     const soll = this.liegt ? 1 : this.kriecht ? 2 : 0, k = this.koerper;
     if (soll !== this.lage) {
       // Sturzrichtung: weg vom letzten Treffer, sonst nach hinten; wer schon kroch, bleibt auf dem Bauch und rollt nur weg
       const neu = performance.now() - this.zuckZeit < 600, vorn = this.lage === 2 || (neu && this.zuckZ > 0.25), quer = neu ? this.zuckX : 0;
-      if (soll === 1) this.lageZiel.set(vorn ? 1.42 : -1.42, 0, this.lage === 2 ? (Math.random() < 0.5 ? -0.5 : 0.5) : (vorn ? -1 : 1) * Math.max(-0.7, Math.min(0.7, quer)));
+      if (soll === 1) {
+        this.lageZiel.set(vorn ? 1.42 : -1.42, 0, this.lage === 2 ? (Math.random() < 0.5 ? -0.5 : 0.5) : (vorn ? -1 : 1) * Math.max(-0.7, Math.min(0.7, quer)));
+        this.liegeFrei(this.lage === 2);
+      } else Figur.liegende.delete(this);
       this.lageVonQ.copy(this.letztQ); this.lageVonY = this.letztY; this.lage = soll; this.lageT = 0;
     }
     if (soll === 0 && this.lageT > 1) return;
     this.lageT += dt;
     const T = soll === 1 ? 0.48 : soll === 2 ? 0.42 : 0.5, p = Math.min(1, this.lageT / T);
     let y = k.position.y;
-    if (soll === 1) { k.rotation.copy(this.lageZiel); y = 0.34; }
+    if (soll === 1) { k.rotation.copy(this.lageZiel); y = this.lageHoch + this.lageGrund; }
     else if (soll === 2) { // Bauchlage, robbt beim Bewegen links/rechts
       this.kriechPhase += dt * (1.2 + tempo * 5); const s = Math.sin(this.kriechPhase), an = tempo > 0.2;
       k.rotation.set(1.32, s * (an ? 0.16 : 0.03), s * (an ? 0.1 : 0.02)); y = 0.3 + Math.abs(s) * (an ? 0.05 : 0.01);
@@ -491,6 +588,7 @@ export class Figur {
     const e = soll ? p ** 2.2 : p * p * (3 - 2 * p);
     if (p < 1) { _lq.copy(k.quaternion); k.quaternion.copy(this.lageVonQ).slerp(_lq, e); y = this.lageVonY + (y - this.lageVonY) * e + (soll === 1 ? Math.sin(Math.PI * p) * 0.1 : 0); }
     k.position.y = y;
+    if (soll === 1 && this.waffeArt !== 'faust') this.waffeAblegen(p * p);
     // Aufprall: runder Körper wird kurz platt und federt zurück
     const nach = this.lageT - T;
     if (soll && nach > 0 && nach < 0.4) {
@@ -523,6 +621,16 @@ export class Figur {
     pos.needsUpdate = true; col.needsUpdate = true;
   }
 
+  /** Körper: Rückstoß (zurück, Füße rutschen mit), Nicken, Heldenpose, Schulterblick, tiefer Stand */
+  private zusatzKoerper(zu: Zusatz) {
+    const k = this.koerper; k.rotation.x += zu.rx; k.rotation.y += zu.ry; k.rotation.z += zu.rz; k.position.y += zu.y; k.position.z = zu.z;
+  }
+  /** Hand: Stand-Kleinigkeit oder Heldenpose (Anteil), Trägheit beim Anlaufen und Anhalten */
+  private zusatzHand(zu: Zusatz) {
+    const h = this.hand.position, r = this.hand.rotation, a = zu.handAnteil, z = zu.hand;
+    if (a > 0) { h.set(h.x + (z.x - h.x) * a, h.y + (z.y - h.y) * a, h.z + (z.z - h.z) * a); r.set(r.x + (z.rx - r.x) * a, r.y + (z.ry - r.y) * a, r.z + (z.rz - r.z) * a); }
+    h.z += zu.traegZ; r.x += zu.traegRx;
+  }
   setzen(x: number, y: number, z: number, blick: number, tempo: number, dt: number, amBoden: boolean) {
     this.wurzel.position.set(x, z, -y);
     // Figur dreht sich weich in die Blickrichtung (Modell schaut nach +z, Norden ist -z)
@@ -544,23 +652,28 @@ export class Figur {
     // (Messung flossen.cjs ~(−0,55 | 0,42)), Lauf/Klinge schräg nach vorn unten; vorher 0,3 m darüber frei neben dem Bauch.
     // Zielen: Langwaffe mit dem Kolben an der Schulter, etwas tiefer und näher am Körper; die linke Flosse fasst nach (arm2)
     const lang = this.waffeArt === 'schrot' || this.waffeArt === 'gewehr' || this.waffeArt === 'sturm' || this.waffeArt === 'mp' || this.waffeArt === 'werfer';
-    const ruhe = { x: -0.56, y: 0.44, z: 0.1, rx: lang ? -0.38 : fern ? 1.05 : 0.95 }; // Langwaffe in Ruhe schräg nach vorn oben (sonst steckt der Lauf im Pflaster)
+    // 23.12.: Ruhelage je Waffe (Stand, Laufen, Rennen) aus waffenhaltung.ts; ohne Eintrag wie vorher (Griff an der Flossenspitze)
+    const ruhe = ruheLage(this.waffeArt, this.amBoden ? 0 : tempo, this.phase, this.ruheL, this.rutschK); // rutschPose rechnet auf die alte Ruhelage
     const ziel = fern ? { x: lang ? -0.5 : -0.56, y: lang ? 1.0 : 1.02, z: lang ? 0.45 : 0.62 } : { x: -0.36, y: 0.9, z: 0.42 }; // x so weit rechts, dass die Waffe aus der Schulterkamera neben dem Kopf bleibt
     this.hand.position.set(ruhe.x + (ziel.x - ruhe.x) * zt, ruhe.y + (ziel.y - ruhe.y) * zt, ruhe.z + (ziel.z - ruhe.z) * zt);
-    // 20.12.: Langwaffe in Ruhe etwas nach außen gedreht – aus der Schulterkamera (von hinten) sah man sonst nur einen senkrechten Strich
-    const aussen = lang ? -0.55 : 0; // Vergleich +0,55 / −0,55: `runde27/aussen_vergleich.jpg` (+ verschwindet hinter dem Körper)
-    this.hand.rotation.set(ruhe.rx * (1 - zt), (zt ? 0.04 : 0) + aussen * (1 - zt), 0);
+    // 20.12.: Langwaffe in Ruhe etwas nach außen gedreht (ruhe.ry) – Vergleich +0,55 / −0,55: `runde27/aussen_vergleich.jpg`; beim Zielen wie vorher
+    this.hand.rotation.set(ruhe.rx * (1 - zt), (zt ? 0.04 : 0) + ruhe.ry * (1 - zt), ruhe.rz * (1 - zt));
     this.koerper.rotation.y = 0;
+    // 23.12.: Rückstoß mit dem Körper, Trägheit, Stand-Kleinigkeiten, Nicken, Heldenpose (beim Zielen und im Schussbild 0)
+    const frei = !this.amBoden && !this.rutscht && this.rutschK < 0.01 && !this.luft && !this.sitzt && this.schlag === 0 && !this.laedt && this.ladeK < 0.01 && !this.heilt && this.heilK < 0.01 && this.zieh === 0;
+    this.poseFrei = frei && zt === 0 && tempo <= 0.8;
+    const zu = this.hl.schritt({ art: this.waffeArt, tempo: this.amBoden ? 0 : tempo, dt, zt, frei });
+    if (!this.amBoden) this.zusatzKoerper(zu); else this.koerper.position.z = 0;
     if (this.schlag > 0) {
       // Schwung in drei Abschnitten: ausholen (Waffe quer vor die linke Schulter, Oberkörper dreht ein), schnell flach nach
       // rechts vorn durchziehen (Oberkörper dreht mit und lehnt sich hinein), dann zurück in die Ruhelage
       const p = 1 - this.schlag / 0.28;
-      const R = { rx: this.hand.rotation.x, rz: 0, x: this.hand.position.x, y: this.hand.position.y, z: this.hand.position.z, tw: 0, le: 0 };
-      const A = { rx: -1.9, rz: -0.9, x: 0.12, y: 0.98, z: 0.1, tw: 0.45, le: -0.04 };
-      const S = { rx: 0.05, rz: 1.35, x: -0.95, y: 1.2, z: 0.8, tw: -0.5, le: 0.12 }; // Rückhand nach rechts vorn: endet aus der Spielkamera rechts vom Kopf beim Fadenkreuz
-      const mix = (u: typeof R, v: typeof R, t: number) => ({ rx: u.rx + (v.rx - u.rx) * t, rz: u.rz + (v.rz - u.rz) * t, x: u.x + (v.x - u.x) * t, y: u.y + (v.y - u.y) * t, z: u.z + (v.z - u.z) * t, tw: u.tw + (v.tw - u.tw) * t, le: u.le + (v.le - u.le) * t });
+      const R = { rx: this.hand.rotation.x, ry: this.hand.rotation.y, rz: 0, x: this.hand.position.x, y: this.hand.position.y, z: this.hand.position.z, tw: 0, le: 0 };
+      const A = { rx: -1.9, ry: 0, rz: -0.9, x: 0.12, y: 0.98, z: 0.1, tw: 0.45, le: -0.04 };
+      const S = { rx: -0.45, ry: -0.6, rz: 1.35, x: -0.95, y: 1.2, z: 0.8, tw: -0.5, le: 0.12 }; // 23.12.: Klinge am Ende hoch und nach rechts – genau nach vorn (rx 0,05, ry 0) war sie aus der Spielkamera stark verkürzt; // Rückhand nach rechts vorn: endet aus der Spielkamera rechts vom Kopf beim Fadenkreuz
+      const mix = (u: typeof R, v: typeof R, t: number) => ({ rx: u.rx + (v.rx - u.rx) * t, ry: u.ry + (v.ry - u.ry) * t, rz: u.rz + (v.rz - u.rz) * t, x: u.x + (v.x - u.x) * t, y: u.y + (v.y - u.y) * t, z: u.z + (v.z - u.z) * t, tw: u.tw + (v.tw - u.tw) * t, le: u.le + (v.le - u.le) * t });
       const q = p < 0.3 ? mix(R, A, Math.sin((p / 0.3) * Math.PI / 2)) : p < 0.55 ? mix(A, S, 1 - (1 - (p - 0.3) / 0.25) ** 3) : mix(S, R, ((p - 0.55) / 0.45) ** 2 * (3 - 2 * ((p - 0.55) / 0.45)));
-      this.hand.rotation.set(q.rx, 0, q.rz);
+      this.hand.rotation.set(q.rx, q.ry, q.rz);
       this.hand.position.set(q.x, q.y, q.z);
       this.koerper.rotation.y = q.tw;
       this.koerper.rotation.x += q.le;
@@ -569,13 +682,14 @@ export class Figur {
       this.hand.rotation.x = -0.25; this.hand.position.z -= 0.05;
       this.schlag = Math.min(0, this.schlag + dt);
     }
+    if (!this.amBoden) this.zusatzHand(zu);
     if (this.trommel) { const r = this.trommel.rotation; r.z += (this.trommelZiel - r.z) * Math.min(1, dt * 22); }
     if (this.hahn) { this.hahnT += dt; const t = this.hahnT; this.hahn.rotation.x = t < 0.03 ? 0.55 * (t / 0.03) : t < 0.1 ? 0.55 : 0.55 * Math.max(0, 1 - (t - 0.1) / 0.22); }
     {
       const an = this.laedt && fern && !this.amBoden;
       if (an && !this.ladeBereit) this.ladeStart(this.waffeArt, DINGE[this.waffeArt].waffe?.nachladen ?? 1.5); // Mitspieler und Bots: Dauer aus der Waffe
       if (!this.laedt) this.ladeBereit = false;
-      if (this.ladeVorher && !this.laedt && fern && !this.amBoden) this.schlag = -0.09; // fertig: Waffe schnappt hoch (wie Rückstoß, kurz)
+      if (this.ladeVorher && !this.laedt && fern && !this.amBoden) { this.schlag = -0.09; this.hl.ladeEnde(); } // fertig: Waffe schnappt hoch (wie Rückstoß, kurz)
       this.ladeVorher = this.laedt;
       this.ladeK += ((an ? 1 : 0) - this.ladeK) * Math.min(1, dt * (an ? 9 : 14));
       this.ladeZeit = an ? this.ladeZeit + dt : 0;
@@ -633,11 +747,13 @@ export class Figur {
     if (this.westeNeu && (this.zieh <= 0 || this.waffeArt !== 'weste')) this.westeNeu = false;
     this.hand.visible = westeU < 0 && !(this.westeNeu && this.zieh > 0.4); // Weste in der Hand weg, sobald sie über dem Kopf hängt; nach dem Anlegen erst die nächste ziehen
     if (this.zieh > 0 && !this.amBoden) {
-      // von unten rechts hoch (Lauf zeigt erst nach unten), am Ende kurzer Schnapp über den Rückstoß-Weg
-      const k = this.zieh * this.zieh;
-      this.hand.position.y -= 0.34 * k; this.hand.position.x -= 0.08 * k; this.hand.position.z -= 0.12 * k;
-      this.hand.rotation.x += 1.1 * k; this.hand.rotation.z += 0.35 * k;
-      this.zieh = Math.max(0, this.zieh - dt / 0.32);
+      // 23.12.: je Waffe eigenes Ziehen (waffenhaltung.ts): ausholen, Schwung über die Lage hinaus, hart einrasten; Dauer wie vorher 0,32 s
+      const h = this.hand.position, r = this.hand.rotation, e = this.ziehL;
+      e.x = h.x; e.y = h.y; e.z = h.z; e.rx = r.x; e.ry = r.y; e.rz = r.z;
+      const k = ziehLage(this.waffeArt, 1 - this.zieh, e, this.ruheL);
+      h.set(this.ruheL.x, this.ruheL.y, this.ruheL.z); r.set(this.ruheL.rx, this.ruheL.ry, this.ruheL.rz);
+      this.koerper.rotation.y += k.dreh; this.koerper.rotation.x += k.nick;
+      this.zieh = Math.max(0, this.zieh - dt / ZIEH_DAUER);
       if (this.zieh === 0) this.schlag = -0.06;
     }
     this.spurAktualisieren(dt);
@@ -667,12 +783,14 @@ export class Figur {
     // im Auto: kleiner (Pinguine sind fast 1 m breit, sonst ragt die Flosse aus der Tür – Probe autofahrt.cjs), Kopf im Fenster
     if (this.sitzt) { this.koerper.rotation.set(0, 0, 0); this.koerper.position.y = 0.12; this.koerper.scale.setScalar(0.68); this.warSitzend = true; }
     else if (this.warSitzend) { this.warSitzend = false; if (this.zuck === 0) this.koerper.scale.set(1, 1, 1); }
-    if (this.luft || this.sitzt) { this.lage = 0; this.lageT = 9; } else this.lageSetzen(dt, tempo);
+    if (this.luft || this.sitzt) { this.lage = 0; this.lageT = 9; this.koerper.position.z = 0; } else this.lageSetzen(dt, tempo);
     this.rutschK += ((this.rutscht && !this.liegt && !this.luft && !this.sitzt ? 1 : 0) - this.rutschK) * Math.min(1, dt * (this.rutscht ? 13 : 9));
     if (this.rutschK > 0.01) { this.rutschZeit += dt; rutschPose(this.koerper, this.hand, this.rutschK, zt, !amBoden, this.rutschVz, this.rutschZeit); }
     this.letztQ.copy(this.koerper.quaternion); this.letztY = this.koerper.position.y;
     // Arm: Oberarm von der Schulter (im Körper) zum Ellbogen, Unterarm zur Hand, Kugel um den Griff
-    const zeigen = !this.amBoden && this.waffeArt !== 'faust' && (zt > 0.5 || this.schlag > 0 || this.ladeK > 0.3 || this.heilK > 0.3);
+    // 23.12.: auch, wenn die Hand nicht an der Flossenspitze liegt (Haltung je Waffe, Ziehen, Stand) – sonst schwebte die Waffe
+    const abseits = Math.hypot(this.hand.position.x - FLOSSE_SPITZE.x, this.hand.position.y - FLOSSE_SPITZE.y, this.hand.position.z - FLOSSE_SPITZE.z) > 0.08;
+    const zeigen = !this.amBoden && this.waffeArt !== 'faust' && (zt > 0.5 || this.schlag > 0 || this.ladeK > 0.3 || this.heilK > 0.3 || (abseits && this.hand.visible));
     this.arm.visible = zeigen;
     // Modellflosse mitdrehen: Ruherichtung Schulter → Flossenspitze (Messung flossen.cjs: Spitze bei ~(−0,55 | 0,42)) auf Schulter → Hand
     this.heb += ((zeigen ? 1 : 0) - this.heb) * Math.min(1, dt * 14);
@@ -684,11 +802,12 @@ export class Figur {
       const q = new THREE.Quaternion().setFromUnitVectors(FLOSSE_RUHE, ziel);
       const m = this.flosse.uArmDreh.value.makeTranslation(FLOSSE_DREH.x, FLOSSE_DREH.y, FLOSSE_DREH.z);
       m.multiply(new THREE.Matrix4().makeRotationFromQuaternion(q)).multiply(new THREE.Matrix4().makeTranslation(-FLOSSE_DREH.x, -FLOSSE_DREH.y, -FLOSSE_DREH.z));
-      this.koerper.updateMatrixWorld(true);
+      // 23.12.: nur die Körpermatrix (vorher ganzer Teilbaum mit Modell und Waffe – seit der Arm auch in Ruhe zu sehen ist, verdoppelte das die Rechenzeit; three erneuert die Kinder beim Zeichnen)
+      this.koerper.updateWorldMatrix(true, false);
       this.flosse.uKoerper.value.copy(this.koerper.matrixWorld); this.flosse.uKoerperInv.value.copy(this.koerper.matrixWorld).invert();
     }
     // linke Flosse: beim Zielen mit Fernwaffe an den Vorderschaft (Langwaffe) bzw. als zweite Hand an den Pistolengriff
-    const zeigen2 = !this.amBoden && ((fern && (zt > 0.5 || this.ladeK > 0.4) && this.schlag >= 0) || this.heilK > 0.4);
+    const zeigen2 = !this.amBoden && ((fern && (zt > 0.5 || this.ladeK > 0.4 || zu.linksAnteil > 0.3) && this.schlag >= 0) || this.heilK > 0.4);
     this.arm2.visible = zeigen2;
     this.heb2 += ((zeigen2 ? 1 : 0) - this.heb2) * Math.min(1, dt * 14);
     this.flosse.uHeb2.value = this.heb2;
@@ -699,6 +818,7 @@ export class Figur {
     this.hand.updateMatrix(); h2.applyMatrix4(this.hand.matrix);
     if (lh) h2.lerp(_lv.set(0.4, 0.5, 0.3), lh.huefte * this.ladeK); // Tasche an der linken Hüfte
     if (this.heilK > 0.01) h2.lerp(this.heilHand2, this.heilK);
+    if (zu.linksAnteil > 0) h2.lerp(_lv.set(zu.links.x, zu.links.y, zu.links.z), zu.linksAnteil); // Stand: Magazin prüfen
     const lt = this.ladeTeil; lt.visible = !!lh?.traegt && zeigen2;
     if (lt.visible) {
       const [form, farbe, gx, gy, gz] = LADE_TEIL[this.waffeArt] ?? LADE_TEIL.pistole!; lt.geometry = form ? PATRONE_GEO : MAGAZIN_GEO; (lt.material as THREE.MeshStandardMaterial).color.setHex(farbe);
@@ -710,16 +830,56 @@ export class Figur {
       const q = new THREE.Quaternion().setFromUnitVectors(FLOSSE_RUHE2, ziel);
       const m = this.flosse.uArmDreh2.value.makeTranslation(FLOSSE_DREH2.x, FLOSSE_DREH2.y, FLOSSE_DREH2.z);
       m.multiply(new THREE.Matrix4().makeRotationFromQuaternion(q)).multiply(new THREE.Matrix4().makeTranslation(-FLOSSE_DREH2.x, -FLOSSE_DREH2.y, -FLOSSE_DREH2.z));
-      this.koerper.updateMatrixWorld(true);
+      this.koerper.updateWorldMatrix(true, false);
       this.flosse.uKoerper.value.copy(this.koerper.matrixWorld); this.flosse.uKoerperInv.value.copy(this.koerper.matrixWorld).invert();
     }
     if (zeigen2) armSetzen(this.arm2, SCHULTERPUNKT2, e2, h2);
     if (zeigen) armSetzen(this.arm, SCHULTERPUNKT, e1, this.hand.position);
     // Magazin weg ab dem Auswerfen (haupt.ts: fallendes Magazin nach min(0,26 s, 16 % der Dauer)) bis zum Einsetzen (erster Ruck)
-    const magWeg = this.ladeK > 0.3 && !!MAG_KISTE[this.waffeArt] && this.ladeZeit >= Math.min(0.26, this.ladeDauer * 0.16) && this.ladeZeit < (this.ladeRucke[0]?.[0] ?? 0.5) * this.ladeDauer;
+    const teile = this.ladeTeile(this.laedt && fern && !this.amBoden);
+    const magWeg = this.waffeArt === 'gewehr' ? teile.offen > 0 : this.ladeK > 0.3 && !!MAG_KISTE[this.waffeArt] && this.ladeZeit >= Math.min(0.26, this.ladeDauer * 0.16) && this.ladeZeit < (this.ladeRucke[0]?.[0] ?? 0.5) * this.ladeDauer;
     this.magU.uMagWeg.value = magWeg ? 1 : 0;
     if (magWeg) { this.hand.updateWorldMatrix(true, false); this.magU.uMagInv.value.copy(this.hand.matrixWorld).invert(); }
   }
+}
+/** Rund 3000 Punkte des Modells im Körperraum (Ruhehaltung) für die Höhe beim Liegen */
+function koerperPunkte(koerper: THREE.Object3D, k: THREE.Object3D): Float32Array {
+  koerper.updateMatrixWorld(true);
+  const inv = koerper.matrixWorld.clone().invert(), mw = new THREE.Matrix4(), v = new THREE.Vector3(), aus: number[] = []; let n = 0;
+  k.traverse((o) => { if ((o as THREE.Mesh).isMesh) n += (o as THREE.Mesh).geometry.attributes.position.count; });
+  const weite = Math.max(1, Math.floor(n / 3000));
+  k.traverse((o) => {
+    const me = o as THREE.Mesh; if (!me.isMesh) return;
+    mw.multiplyMatrices(inv, me.matrixWorld); const zahl = me.geometry.attributes.position.count;
+    for (let i = 0; i < zahl; i += weite) { me.getVertexPosition(i, v).applyMatrix4(mw); aus.push(v.x, v.y, v.z); }
+  });
+  return new Float32Array(aus);
+}
+/** Höhe des Körperursprungs, damit der gedrehte Körper aufliegt: Das unterste Hundertstel berührt den Boden, kein Punkt sinkt mehr als 2 cm ein.
+ *  Ohne Punkte (Modell lädt noch) die alte feste Höhe */
+export function liegeHoehe(punkte: ArrayLike<number>, dreh: THREE.Euler): number {
+  if (punkte.length < 3) return 0.34;
+  const e = new THREE.Matrix4().makeRotationFromEuler(dreh).elements, h: number[] = [];
+  for (let i = 0; i + 2 < punkte.length; i += 3) h.push(e[1] * punkte[i] + e[5] * punkte[i + 1] + e[9] * punkte[i + 2]);
+  h.sort((a, b) => a - b); return Math.max(-h[Math.floor(h.length * 0.01)], -h[0] - 0.02);
+}
+interface Liegt { x: number; z: number; a: [number, number] }
+/** Wie sehr zwei liegende Körper ineinander liegen (0 = frei): Punkte entlang der Achse von den Füßen zum Kopf, Halbmesser zusammen 0,7 m */
+export function liegeUeber(p: Liegt, q: Liegt): number {
+  let n = 0; for (const u of [0.15, 0.5, 0.85]) for (const w of [0.15, 0.5, 0.85]) n += Math.max(0, 0.7 - Math.hypot(p.x + p.a[0] * u - q.x - q.a[0] * w, p.z + p.a[1] * u - q.z - q.a[1] * w)); return n;
+}
+/** Sturzrichtung [rx, rz]: die gewünschte, wenn dort niemand liegt und der Boden eben ist, sonst die freieste (vorn, hinten, schräg oder auf die Seite);
+ *  wer kroch, bleibt auf dem Bauch. stufe = Unebenheit unter dem Körper in m */
+export function liegeWahl(ort: { x: number; z: number }, rx: number, rz: number, andere: Liegt[], achse: (rx: number, rz: number) => [number, number], nurBauch = false, stufe: (a: [number, number]) => number = () => 0): [number, number] {
+  const last = (a: number, b: number) => { const w = achse(a, b); return andere.reduce((n, q) => n + liegeUeber({ ...ort, a: w }, q), 0) + 4 * stufe(w); };
+  let best: [number, number] = [rx, rz], wert = last(rx, rz); if (wert <= 0) return best;
+  for (const a of nurBauch ? [rx] : [rx, -rx]) for (const b of [0, 0.35, -0.35, 0.7, -0.7, 1.1, -1.1, 1.45, -1.45]) { const w = last(a, b); if (w < wert - 0.02) { wert = w; best = [a, b]; } }
+  return best;
+}
+/** Boden unter dem liegenden Körper: Steigung entlang der Achse und wie weit er darüber angehoben werden muss, damit keine Stufenkante hineinragt */
+export function liegeGrund(hoehe: (weg: number) => number): { steigung: number; heben: number } {
+  const wege = [0, 0.2, 0.4, 0.6, 0.8, 1, 1.15], h = wege.map(hoehe), steigung = Math.max(-0.7, Math.min(0.7, (h[6] - h[0]) / 1.15));
+  return { steigung, heben: Math.max(...h.map((v, i) => v - steigung * wege[i])) };
 }
 const SCHULTERPUNKT = new THREE.Vector3(-0.3, 0.9, 0.04), OBEN = new THREE.Vector3(0, 1, 0);
 /** 23.12.: Arm mit Ellbogen – Längen (Körperraum, m) und Teile; Röhren laufen von 0 bis 1 entlang y und werden auf die Länge gestreckt */
@@ -764,5 +924,8 @@ const LADE_TEIL: Record<string, [boolean, number, number, number, number]> = { p
 /** 23.12.: Weste – ab welchem Anteil der Anlegedauer sie über dem Körper hängt und wie hoch (m) über der Endlage */
 const WESTE_AB = 0.38, WESTE_HOCH = 0.5;
 /** 23.12.: Magazinkiste im Handraum (Messung magseite.cjs an Tripo- und gebauter Waffe): [y oben, y unten, z hinten, z vorn, z-Versatz unten] */
-const MAG_KISTE: Partial<Record<Art, [number, number, number, number, number]>> = { pistole: [-0.118, -0.155, -0.065, 0.045, 0], mp: [-0.03, -0.34, 0.075, 0.2, 0.06], sturm: [-0.06, -0.48, 0.09, 0.29, 0.06] };
-const LADE_GRIFF: Record<string, [number, number, number]> = { schrot: [0.02, -0.1, 0.16], revolver: [0.08, 0.02, 0.06], gewehr: [0.05, 0.08, 0.1], werfer: [0, 0, 0.5] };
+const MAG_KISTE: Partial<Record<Art, [number, number, number, number, number, number?]>> = { pistole: [-0.118, -0.155, -0.065, 0.045, 0], mp: [-0.03, -0.34, 0.075, 0.2, 0.06], sturm: [-0.06, -0.48, 0.09, 0.29, 0.06],
+  gewehr: [0.108, -0.005, -0.05, 0.035, 0.03, 0.05] }; // Jagdgewehr hat kein Kastenmagazin: hier der Verschlusshebel, nur außen am Schaft (|x| ab dem 6. Wert)
+const HUELSE_GEO = new THREE.CylinderGeometry(0.0068, 0.0068, 0.003, 10).rotateX(Math.PI / 2), HUELSE_MAT = new THREE.MeshStandardMaterial({ color: 0xc79a3c, roughness: 0.4, metalness: 0.5 });
+const FENSTER_MAT = new THREE.MeshStandardMaterial({ color: 0x050506, roughness: 1 }), STAHL_MAT = new THREE.MeshStandardMaterial({ color: 0x8a9099, roughness: 0.35, metalness: 0.6 });
+const LADE_GRIFF: Record<string, [number, number, number]> = { schrot: [0.02, -0.1, 0.16], revolver: [0.1, 0.05, -0.05], gewehr: [0.05, 0.08, 0.1], werfer: [0, 0, 0.5] };

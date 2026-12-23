@@ -3,12 +3,13 @@ import { useCallback, useEffect, useState } from 'react';
 import { ApiError, api } from '../api';
 import type { Deck } from '../decks';
 import { t } from '../i18n';
+import { tf, tn } from '../i18n/einsetzen';
 import { spiele } from '../klang';
 import { Pinguin } from '../pinguin';
 import { Flamme } from './Flamme';
 import { LektionSpieler } from './LektionSpieler';
 import type { LernpfadAnsicht } from './sicht';
-import { hatLernpfad, LERN_SPIELE, type LernSpiel } from './spiele';
+import { hatLernpfad, LERN_SPIELE, lernName, lernTitel, lernUebung, lernUebungText, type LernSpiel } from './spiele';
 import { imUmfang } from '../umfang';
 import './lernen.css';
 
@@ -52,7 +53,7 @@ export function Lernpfad({
     api
       .lernpfad(spiel)
       .then(setPfad)
-      .catch((err: unknown) => setFehler(err instanceof ApiError ? t(err.messageKey) : 'Der Lernpfad lädt gerade nicht.'));
+      .catch((err: unknown) => setFehler(err instanceof ApiError ? t(err.messageKey) : t('lernen.pfad.fehler')));
   }, [spiel]);
 
   useEffect(() => {
@@ -69,31 +70,30 @@ export function Lernpfad({
   const ziel = pfad?.ziel ?? 7;
   const aktuelle = pfad?.lektionen.find((l) => !l.erledigt) ?? null;
   const allesGeschafft = pfad !== null && aktuelle === null;
-  const info = LERN_SPIELE[spiel];
 
   return (
-    <div className="hb-voll ln" role="dialog" aria-modal="true" aria-label={info.titel}>
+    <div className="hb-voll ln" role="dialog" aria-modal="true" aria-label={lernTitel(spiel)}>
       <header className="hb-voll-kopf">
-        <button type="button" className="hb-rund" onClick={onClose} aria-label="Schließen">
+        <button type="button" className="hb-rund" onClick={onClose} aria-label={t('lernen.schliessen')}>
           <svg viewBox="0 0 24 24" className="hb-ic" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
             <path d="M6 6l12 12M18 6L6 18" />
           </svg>
         </button>
         <div className="hb-voll-titel">
-          <h1>{info.titel}</h1>
-          <span>Eine Lektion am Tag hält die Flamme am Brennen</span>
+          <h1>{lernTitel(spiel)}</h1>
+          <span>{t('lernen.pfad.unter')}</span>
         </div>
-        <span className="hb-pill is-gross ln-pill" aria-label={`Serie: ${serie?.serie ?? 0} Tage`}>
+        <span className="hb-pill is-gross ln-pill" aria-label={tn('lernen.serie.pille', serie?.serie ?? 0)}>
           <Flamme aus={!serie?.heuteGespielt} groesse={1.5} />
           {serie?.serie ?? 0}
         </span>
       </header>
 
       <div className="hb-voll-rolle">
-        {onSpielwechsel && <nav className="ln-kurswahl" aria-label="Spiel zum Lernen wählen">
+        {onSpielwechsel && <nav className="ln-kurswahl" aria-label={t('lernen.pfad.wahl')}>
           {Object.keys(LERN_SPIELE).filter(hatLernpfad).filter(id => id === spiel || imUmfang(id)).map(id => (
             <button type="button" className="hb-kn" key={id} aria-pressed={id === spiel} onClick={() => onSpielwechsel(id)}>
-              {LERN_SPIELE[id].titel.replace(/ lernen$/, '')}
+              {lernName(id)}
             </button>
           ))}
         </nav>}
@@ -102,20 +102,20 @@ export function Lernpfad({
             {fehler}
           </p>
         )}
-        {!pfad && !fehler && <p className="hb-laden">Lernpfad wird geladen…</p>}
+        {!pfad && !fehler && <p className="hb-laden">{t('lernen.pfad.laedt')}</p>}
 
         {pfad && serie && (
-          <section className="ln-serie" aria-label="Deine Serie">
+          <section className="ln-serie" aria-label={t('lernen.serie.label')}>
             <div className="ln-serie-kopf">
               <Flamme aus={!serie.heuteGespielt} groesse={3.2} />
               <div>
                 <strong className="ln-serie-zahl">
-                  {serie.serie} {serie.serie === 1 ? 'Tag' : 'Tage'}
+                  {tn('lernen.tage', serie.serie)}
                 </strong>
                 <span className="ln-serie-text">{serienText(serie)}</span>
               </div>
             </div>
-            <ol className="ln-punkte" aria-label={`${Math.min(serie.serie, ziel)} von ${ziel} Tagen`}>
+            <ol className="ln-punkte" aria-label={tf('lernen.serie.punkte', { n: Math.min(serie.serie, ziel), ziel })}>
               {Array.from({ length: ziel }, (_, i) => (
                 <li key={i} className={i < Math.min(serie.serie, ziel) ? 'is-voll' : undefined}>
                   {i + 1}
@@ -124,21 +124,21 @@ export function Lernpfad({
             </ol>
             <span className="ln-schutz">
               <SchildZeichen />
-              {serie.schutzFrei ? 'Wochenschutz bereit: Ein verpasster Tag wird überbrückt.' : 'Wochenschutz diese Woche schon verbraucht.'}
+              {serie.schutzFrei ? t('lernen.schutz.frei') : t('lernen.schutz.verbraucht')}
             </span>
           </section>
         )}
 
         {pfad && (
-          <section className={`ln-belohnung${pfad.belohnt ? ' is-frei' : ''}`} aria-label="Belohnung">
-            <Pinguin getragen={{ hut: 'hut-doktorhut', oberteil: 'oberteil-meisterrobe' }} groesse={6.5} titel="Pinguin als Lern-Meister" />
+          <section className={`ln-belohnung${pfad.belohnt ? ' is-frei' : ''}`} aria-label={t('lernen.belohnung.label')}>
+            <Pinguin getragen={{ hut: 'hut-doktorhut', oberteil: 'oberteil-meisterrobe' }} groesse={6.5} titel={t('lernen.meister.pinguin')} />
             <div>
-              <span className="hb-label">{pfad.belohnt ? 'Freigeschaltet' : `Nach ${ziel} Tagen am Stück`}</span>
-              <strong>Lern-Meister</strong>
+              <span className="hb-label">{pfad.belohnt ? t('lernen.belohnung.frei') : tn('lernen.belohnung.nach', ziel)}</span>
+              <strong>{t('lernen.meister')}</strong>
               <span className="hb-klein">
                 {pfad.belohnt
-                  ? 'Doktorhut und Meisterrobe liegen in deinem Kleiderschrank.'
-                  : 'Doktorhut und Meisterrobe für deinen Pinguin - gibt es nur über die Serie.'}
+                  ? t('lernen.belohnung.schrank')
+                  : t('lernen.belohnung.nurSerie')}
               </span>
             </div>
           </section>
@@ -156,12 +156,12 @@ export function Lernpfad({
                     className={`ln-knoten${lektion.erledigt ? ' is-erledigt' : ''}${istAktuell ? ' is-aktuell' : ''}${frei ? '' : ' is-gesperrt'}`}
                     disabled={!frei}
                     onClick={() => setOffen(lektion.id)}
-                    aria-label={`Lektion ${i + 1}: ${lektion.titel}${lektion.erledigt ? ', geschafft' : frei ? '' : ', noch gesperrt'}`}
+                    aria-label={stationText(i + 1, lektion.titel, lektion.erledigt, frei)}
                   >
                     <span className="ln-knoten-inhalt" aria-hidden="true">
                       {lektion.erledigt ? <HakenZeichen /> : frei ? (lektion.uebung ? <KartenZeichen /> : i + 1) : <SchlossZeichen />}
                     </span>
-                    {istAktuell && <span className="ln-start">Start</span>}
+                    {istAktuell && <span className="ln-start">{t('lernen.pfad.start')}</span>}
                   </button>
                   <span className="ln-station-text">
                     <strong>{lektion.titel}</strong>
@@ -175,16 +175,16 @@ export function Lernpfad({
 
         {allesGeschafft && (
           <section className="ln-weiter">
-            <strong>Alle Lektionen geschafft!</strong>
+            <strong>{t('lernen.pfad.geschafft')}</strong>
             <span className="hb-klein">
-              {info.uebungText}
+              {lernUebungText(spiel)}
             </span>
             <button
               type="button"
               className="hb-kn is-gold is-haupt is-breit"
-              onClick={() => info.quizAbschluss ? setOffen(pfad.lektionen.at(-1)!.id) : void starteUebung().catch((err: unknown) => setFehler(err instanceof ApiError ? t(err.messageKey) : 'Der Tisch ließ sich nicht öffnen.'))}
+              onClick={() => LERN_SPIELE[spiel].uebung === 'quiz' ? setOffen(pfad.lektionen.at(-1)!.id) : void starteUebung().catch((err: unknown) => setFehler(err instanceof ApiError ? t(err.messageKey) : t('lernen.fehler.tisch')))}
             >
-              {info.uebung} spielen
+              {lernUebung(spiel, 'spielen')}
             </button>
           </section>
         )}
@@ -215,11 +215,18 @@ export function Lernpfad({
   );
 }
 
+/** Der Stand gehört in denselben Satz — angehängt („…, geschafft") läge die deutsche Stellung über jeder Sprache. */
+function stationText(nr: number, titel: string, erledigt: boolean, frei: boolean): string {
+  if (erledigt) return tf('lernen.pfad.station.geschafft', { nr, titel });
+  if (!frei) return tf('lernen.pfad.station.gesperrt', { nr, titel });
+  return tf('lernen.pfad.station', { nr, titel });
+}
+
 function serienText(serie: LernpfadAnsicht['serie']): string {
-  if (serie.heuteGespielt) return 'Deine Serie zählt heute schon. Du kannst direkt weiterlernen.';
-  if (serie.brauchtSchutz) return 'Gestern verpasst. Spiel heute, dann rettet dich der Wochenschutz.';
-  if (serie.serie > 0) return 'Heute noch eine Lektion, sonst erlischt die Flamme.';
-  return 'Mach heute deine erste Lektion und starte deine Serie.';
+  if (serie.heuteGespielt) return t('lernen.serie.heute');
+  if (serie.brauchtSchutz) return t('lernen.serie.verpasst');
+  if (serie.serie > 0) return t('lernen.serie.offen');
+  return t('lernen.serie.neu');
 }
 
 function HakenZeichen(): React.JSX.Element {

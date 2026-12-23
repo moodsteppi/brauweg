@@ -342,13 +342,18 @@
   body.touch #versteck h3 { display: flex; justify-content: space-between; align-items: baseline; } body.touch #versteck h3 small { font-size: 12px; font-weight: 400; color: #f1ece2; }
   body.touch #mitte-oben { left: calc(env(safe-area-inset-left) + 216px); right: calc(env(safe-area-inset-right) + 228px); width: auto; transform: none; top: 6px; gap: 5px; }
   body.touch #uhr { font-size: 13px; padding: 3px 10px; }
-  body.touch #zone { font-size: 12px; white-space: normal; text-align: center; }
+  body.touch #zone { font-size: 12px; text-align: center; }
+  /* 23.12.: Handy – unter der Zonenzeile steht höchstens EINE Tafel (Klasse „dran“, vergeben von tafelreihe.ts); die anderen warten. Auf 667×375 lagen
+     sonst Banner, Meldung und Riesenbalken zusammen über Fadenkreuz und Figur */
+  body.touch #mitte-oben > :not(#uhr, #zone, #balken, .dran) { display: none !important; }
+  body.touch #mitte-oben > .dran { flex: none; transform-origin: top center; }
+  body.touch #mitte-oben > .meldet { display: block !important; opacity: 1 !important; }
+  body.touch #balken { height: 5px; margin: -5px 0; } /* liegt in der Lücke unter der Zonenzeile: die Tafel darunter springt beim Nachladen nicht */
   body.touch #banner { padding: 3px 12px 5px; } body.touch #banner b { font-size: 19px; } body.touch #banner span { font-size: 12px; }
-  body.touch.umgehauen #banner span { display: none; } body.umgehauen #fundkarte { display: none; } /* am Boden: kein Aufheben, auf dem Handy nur die Bannerzeile – Platz für die Tafel */
+  body.umgehauen #fundkarte { display: none; } /* am Boden: kein Aufheben */
   body.touch #meldung { font-size: 14px; padding: 4px 10px; } body.touch #meldung.warnung { font-size: 15px; }
   body.touch #boden { min-width: 0; width: 100%; max-width: 280px; padding: 6px 12px 8px; font-size: 13px; } body.touch #boden b { display: inline; font-size: 15px; } body.touch #boden .zeit { display: inline-block; margin-left: 9px; font-size: 22px; } /* Titel und Restzeit in einer Zeile: Platz für Meldungen darüber */
   @media (max-width: 760px) { body.touch #boden .was { font-size: 12.3px; } body.touch #riesemeldung { font-size: 14px; } }
-  body.touch #mitte-oben:has(#tot[style*="flex"]) #banner span { display: none; } /* wie am Boden: nur die Bannerzeile */
   body.touch #mitte-unten { left: calc(env(safe-area-inset-left) + 216px); right: calc(env(safe-area-inset-right) + 228px); width: auto; transform: none; top: calc(50% + 28px); gap: 6px; }
   body.touch.versteck-moeglich #mitte-unten, body.touch.lager-moeglich #mitte-unten { right: calc(env(safe-area-inset-right) + 288px); }
   body.touch #hinweis { font-size: 13px; padding: 5px 10px; }

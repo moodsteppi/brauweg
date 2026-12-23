@@ -22,9 +22,9 @@ import type { Hausdetail } from './hausdetail/index.ts';
 /**
  * Nur in brauweg (23.12.2026): Ordner der Stadtkacheln mit Fassung im Namen. Die Kacheln seit dem 23.12. (GRK2) kann älterer Code
  * nicht lesen, und Bilder hält der Browser bis zu einer Stunde vor – unter dem alten Namen träfen neuer Code und alte Kacheln
- * aufeinander. Ändert sich das Format wieder, bekommt der Ordner eine neue Nummer.
+ * aufeinander. Ändern sich Format oder Inhalt wieder, bekommt der Ordner eine neue Nummer (3: Bauformen, 36 Kacheln neu gebacken).
  */
-const KACHELORDNER = 'kacheln2';
+const KACHELORDNER = 'kacheln3';
 const SCHATTEN_STELLVERTRETER = typeof location === 'undefined' || !location.search.includes('ohneschattenstellvertreter');
 
 /** hausdetail: aufgewertete Häuser (hausdetail/index.ts) */
@@ -74,23 +74,78 @@ for (int li = 0; li < 6; li++) { if (li >= uLochN) break; vec3 ld = ${p} - uLoch
   if (abs(ld.y) < uLochB[li].z && abs(dot(ld.xz, uLochB[li].xy)) < 0.4 && abs(dot(ld.xz, vec2(-uLochB[li].y, uLochB[li].x))) < uLochA[li].w) discard; }`;
 const lochUniforms = (u: Record<string, { value: unknown }>) => { u.uLochN = WANDLOCH.zahl; u.uLochA = WANDLOCH.a; u.uLochB = WANDLOCH.b; };
 const PARALLEL = Math.max(1, Math.min(4, Math.floor(((typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 4) / 3)));
+/** Geländehöhen (gelaende.json, 25-m-Raster) für die Fassaden: Tags und Plakate sitzen über dem Boden vor der Wand, nicht über dem tiefsten Hauspunkt */
+const GELAENDE_KARTE = { hoehen: { value: null as THREE.DataTexture | null }, raster: { value: new THREE.Vector4(0, 0, 25, 2) } };
+function gelaendeKarte(g: Gelaende) {
+  const t = GELAENDE_KARTE.hoehen.value = new THREE.DataTexture(new Float32Array(g.h), g.n, g.n, THREE.RedFormat, THREE.FloatType); t.needsUpdate = true;
+  GELAENDE_KARTE.raster.value.set(g.e0, g.n0, g.zelle, g.n);
+}
 /** wz: 0 = normale Häuser (ohne Wahrzeichen-Code), 1–4 = Wahrzeichen-Gruppe (siehe wahrzeichenGruppe) */
+/** Echte Haustüren einer Kachel aus den gebackenen Türrahmen (backen.ts: je Tür zwei Pfosten, Sturz, Schwelle als Quader mit art % 4 = 3).
+ *  x/z Mitte in Weltmaßen, (ux, uz) entlang der Wand, halbe lichte Breite, Oberkante der Öffnung und Fußboden dahinter. */
+export interface EchteTuer { x: number; z: number; ux: number; uz: number; hb: number; oben: number; boden: number }
+const QUADER = 30; // 5 Seiten zu 2 Dreiecken
+export function tuerenAusRahmen(art: ArrayLike<number>, pos: ArrayLike<number>, idx: ArrayLike<number>): EchteTuer[] {
+  const ecken: number[] = []; for (let d = 0; d < idx.length; d += 3) if (art[idx[d]] % 4 === 3) ecken.push(idx[d], idx[d + 1], idx[d + 2]);
+  const kasten = (q: number) => {
+    const m = [0, 0], y = [Infinity, -Infinity], orte = new Map<string, [number, number]>();
+    for (let e = q; e < q + QUADER; e++) { const i = ecken[e] * 3; y[0] = Math.min(y[0], pos[i + 1]); y[1] = Math.max(y[1], pos[i + 1]); orte.set(`${pos[i].toFixed(2)},${pos[i + 2].toFixed(2)}`, [pos[i], pos[i + 2]]); }
+    for (const [x, z] of orte.values()) { m[0] += x / orte.size; m[1] += z / orte.size; }
+    return { x: m[0], z: m[1], y0: y[0], y1: y[1] };
+  };
+  const aus: EchteTuer[] = [];
+  for (let q = 0; q + 4 * QUADER <= ecken.length;) {
+    const [a, b, sturz, schwelle] = [0, 1, 2, 3].map((k) => kasten(q + k * QUADER)), lang = Math.hypot(b.x - a.x, b.z - a.z);
+    const mitte = (k: { x: number; z: number }) => Math.hypot(k.x - (a.x + b.x) / 2, k.z - (a.z + b.z) / 2) < 0.05;
+    if (lang > 0.8 && lang < 3 && Math.abs(a.y1 - b.y1) < 0.03 && Math.abs(sturz.y1 - sturz.y0 - 0.1) < 0.03 && mitte(sturz) && mitte(schwelle) && schwelle.y1 < sturz.y0 - 1) {
+      aus.push({ x: sturz.x, z: sturz.z, ux: (b.x - a.x) / lang, uz: (b.z - a.z) / lang, hb: lang / 2, oben: sturz.y0, boden: schwelle.y1 }); q += 4 * QUADER;
+    } else q += QUADER;
+  }
+  return aus;
+}
+/** Je Wandecke die echten Türen ihrer Wand in cm: u der ersten und zweiten Tür (gleich, wenn nur eine), halbe Breite, Fußboden über dem
+ *  Wandfuß. Halbe Breite 0 = keine Tür. null, wenn keine Wand der Kachel betroffen ist (dann spart sich die Kachel das Attribut). */
+export function tuerLagen(tueren: readonly EchteTuer[], pos: ArrayLike<number>, nor: ArrayLike<number>, fass: ArrayLike<number>, art: ArrayLike<number>): Int16Array | null {
+  let aus: Int16Array | null = null;
+  if (tueren.length) for (let i = 0; i < pos.length; i += 3) {
+    if (art[i / 3] > 15.5 || Math.abs(nor[i + 1]) > 0.1) continue;
+    const nx = nor[i], nz = nor[i + 2], L = fass[i + 2] % 5000, fuss = pos[i + 1] - fass[i + 1];
+    for (const t of tueren) {
+      const dx = t.x - pos[i], dz = t.z - pos[i + 2], weit = dx * nx + dz * nz;
+      if (weit > 0.12 || weit < -0.3 || Math.abs(t.ux * nz - t.uz * nx) < 0.98) continue; // nicht in dieser Wandebene (Erdgeschossplatten stehen bis 20 cm vor)
+      const u = fass[i] + dx * nz - dz * nx; // u läuft im Shader entlang (n.z, −n.x), siehe vWand
+      if (u < t.hb || u > L - t.hb || t.oben < fuss + 1 || t.boden > fuss + 3) continue;
+      aus ??= new Int16Array((pos.length / 3) * 4);
+      const o = (i / 3) * 4, c = Math.round(u * 100);
+      if (!aus[o + 2]) { aus[o] = aus[o + 1] = c; aus[o + 2] = Math.round(t.hb * 100); aus[o + 3] = Math.max(0, Math.round((t.boden - fuss) * 100)); }
+      else aus[o + 1] = c;
+    }
+  }
+  return aus;
+}
+
 export function fassadenMaterial(nacht: { value: number }, wz = 0, detail = false) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0 });
   m.customProgramCacheKey = () => `fass-${wz}${detail ? '-hausdetail' : ''}`;
   m.onBeforeCompile = (sh) => {
-    if (!wz) sh.uniforms.uUeber = { value: UEBERGANGSFARBEN };
+    if (!wz) { sh.uniforms.uUeber = { value: UEBERGANGSFARBEN }; sh.uniforms.uGelH = GELAENDE_KARTE.hoehen; sh.uniforms.uGelR = GELAENDE_KARTE.raster; }
     sh.uniforms.uNacht = nacht; sh.uniforms.tRausch = { value: rauschTabelle() }; sh.uniforms.tRelief = { value: R.reliefTafel() }; lochUniforms(sh.uniforms); laternenUniforms(sh.uniforms); if (detail) detailUniforms(sh.uniforms);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', (detail ? '#include <common>\nattribute vec4 loch; varying vec4 vLoch;' : '#include <common>') + '\nattribute vec3 fass; attribute vec4 stil; attribute float art;\nvarying vec3 vFass; varying vec4 vStil; varying float vArt; varying vec3 vHausW;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFass = fass; vStil = stil; vArt = art;' + (detail ? ' vLoch = loch;' : ''))
-      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvHausW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      .replace('#include <common>', (detail ? '#include <common>\nattribute vec4 loch; varying vec4 vLoch;' : wz ? '#include <common>' : '#include <common>\nattribute vec4 tuer; varying vec4 vTuer;') + '\nattribute vec3 fass; attribute vec4 stil; attribute float art;\nvarying vec3 vFass; varying vec4 vStil; varying float vArt; varying vec3 vHausW;' + (wz ? '' : '\nflat varying vec3 vWand; // Lage von u = 0 auf der Weltachse längs der Wand, Wandnormale x/z'))
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFass = fass; vStil = stil; vArt = art;' + (detail ? ' vLoch = loch;' : wz ? '' : ' vTuer = tuer * 0.01;'))
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvHausW = (modelMatrix * vec4(transformed, 1.0)).xyz;' + (wz ? '' : '\n{ vec2 wn = normalize(normal.xz + vec2(0.0, 1e-9)); vWand = vec3(abs(wn.y) >= abs(wn.x) ? vHausW.x - wn.y * fass.x : vHausW.z + wn.x * fass.x, wn); }'));
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <clipping_planes_fragment>', lochGlsl('vHausW'))
       .replace('#include <common>', `#include <common>
 ${LOCH_KOPF}${LATERNEN_GLSL}
 uniform float uNacht; uniform sampler2D tRelief;${wz ? '' : ` uniform vec3 uUeber[${UEBERGANGSFARBEN.length}];`}
-varying vec3 vFass; varying vec4 vStil; varying float vArt; varying vec3 vHausW;
+varying vec3 vFass; varying vec4 vStil; varying float vArt; varying vec3 vHausW;${wz || detail ? '' : ' varying vec4 vTuer;'}${wz ? '' : `
+flat varying vec3 vWand; uniform highp sampler2D uGelH; uniform vec4 uGelR;
+float gelHoehe(vec2 w) { // wie hoeheVon (welt.ts), ohne Wall
+  vec2 q = vec2(w.x - uGelR.x, -w.y - uGelR.y) / uGelR.z; ivec2 i = clamp(ivec2(floor(q)), ivec2(0), ivec2(int(uGelR.w) - 2)); q = clamp(q - vec2(i), 0.0, 1.0);
+  return mix(mix(texelFetch(uGelH, i, 0).r, texelFetch(uGelH, i + ivec2(1, 0), 0).r, q.x), mix(texelFetch(uGelH, i + ivec2(0, 1), 0).r, texelFetch(uGelH, i + ivec2(1), 0).r, q.x), q.y);
+}
+float strecke(vec2 p, vec2 a, vec2 b) { p -= a; b -= a; return length(p - b * clamp(dot(p, b) / dot(b, b), 0.0, 1.0)); }`}
 uniform sampler2D tRausch;
 float h21(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 // 12.12.: Rauschen aus einer 256²-Tabelle (Texel = h21 des Gitterpunkts) statt vier h21 je Aufruf – bei ~140 Aufrufen halbiert das die
@@ -257,42 +312,87 @@ ${wz > 0 ? wahrzeichenStil(wz) : `farbe = art == 49.0 || art == 50.0 || art == 5
       if (nv < 0.08) farbe *= 0.7;
     }
   }
-  // 12.12. (Foto strasse_rote.jpg; verlassene Stadt): Plakate und Graffiti unten an freien Wandstücken – Fenster/Türen/Läden
-  // übermalen das später wieder; je Haus per Hash, Plakate in Gruppen, teils abgerissen
-  if (!neben && v > 0.6 && v < 2.5) {
-    float zelle = floor(u / 2.6), zu = fract(u / 2.6) * 2.6, hz = h21(vec2(zelle, s * 37.0));
-    // Plakatgruppen nur an wenigen Häusern (22.12.: vorher fast jedes zweite mit bunten Streifen am Sockel; das dichte Band aus
-    // strasse_rote.jpg ist dort gebaut): Hochformat 0,42 × 0,6 m, meist schwarz-weiß, Bildfeld, Zeilen verschiedener Länge, Risse
-    if (fract(s * 59.1) < 0.14 && hz < 0.5 && zu > 0.1 && zu < 2.45) {
-      float pi = floor((zu - 0.1) / 0.47), px = fract((zu - 0.1) / 0.47) / 0.9, hp = h21(vec2(pi + zelle * 5.0, s * 11.0));
-      float py = (v - 1.05 - hp * 0.06) / 0.6;
-      float riss = rauschen(vec2(u * 5.0, v * 5.0) + hp * 19.0) + 0.25 * rauschen(vec2(u, v) * 23.0);
-      if (hp < 0.86 && px < 1.0 && py > 0.0 && py < 1.0 && riss > (hp > 0.6 ? 0.55 : 0.3)) {
-        float art2 = fract(hp * 7.7);
-        vec3 grundP = art2 < 0.5 ? vec3(0.74, 0.72, 0.66) : art2 < 0.7 ? vec3(0.1, 0.1, 0.11) : art2 < 0.85 ? vec3(0.42, 0.13, 0.11) : vec3(0.16, 0.27, 0.24);
-        vec3 druck = art2 < 0.5 ? vec3(0.13) : vec3(0.7, 0.68, 0.62);
-        farbe = grundP;
-        bool kopf = py > 0.8 && py < 0.92 && px > 0.08 && px < 0.92 && h21(vec2(floor(px * 13.0), hp * 40.0)) > 0.22;
-        float zl = floor(py / 0.055); bool zeile = py < 0.27 && py > 0.05 && fract(py / 0.055) < 0.5 && px > 0.1 && px < 0.35 + 0.6 * h21(vec2(zl, hp * 9.0));
-        if (kopf || zeile) farbe = druck;
-        if (py > 0.33 && py < 0.75 && px > 0.08 && px < 0.92) farbe = mix(grundP, mix(druck, vec3(0.42, 0.2, 0.15), step(0.7, fract(hp * 23.0))), 0.35 + 0.5 * smoothstep(0.35, 0.65, rauschen(vec2(px * 3.0, py * 3.5) + hp * 31.0)));
-        farbe *= 0.8 + 0.25 * rauschen(vec2(u, v) * 9.0); rau = 0.85; dMat = 0;
+  // 12.12. (Foto strasse_rote.jpg; verlassene Stadt): Plakate und Graffiti unten an freien Wandstücken.
+  // 23.12. (Bild tags.jpg): vorher alle 2,6 m ab Wandanfang – Fenster, Türen und die Wandkante schnitten 9 von 10 Tags ab, am selben
+  // Haus stand dreimal dasselbe. Jetzt steht zuerst der freie Pfeiler zwischen zwei Fensterachsen (oder am Wandende) fest, gerechnet wie
+  // im Fensterraster unten und dort mit der größten Breite (Läden, Fasche, Bank, Gewände), dann wird das Tag hineingepasst oder entfällt.
+  // Höchstens ein Tag je Haus und Straßenseite: Zielpunkte alle 64 m auf der Weltachse längs der Wand, Versatz je Haus und Richtung.
+  // Was der Shader nicht sieht (ein Nachbarbau verdeckt ein Stück der Wand), zählt tags.test.ts über die ganze Stadt; mit der Zahl 356 ist es
+  // null. Nach neuem Backen kann eine andere nötig sein – der Test sucht sie (TAG_SUCHE). Änderungen hier dort nachziehen
+  float mPix = max(length(dpx), length(dpy)); // Meter je Bildpunkt
+  if (!neben && !laden && v > 0.6 && v < 2.75 && mPix < 0.12) {
+    bool plakH = fract(s * 59.1) < 0.14;
+    float hausS = floor(vStil.w * 255.0 + 0.5), L0 = mod(vFass.z, 5000.0);
+    bool quer = abs(vWand.z) >= abs(vWand.y); float laengs = quer ? vWand.z : -vWand.y, seite = (quer ? 0.0 : 2.0) + (laengs > 0.0 ? 1.0 : 0.0);
+    float versatz = h21(vec2(hausS + 1.0, seite * 7.0 + 356.0)), k = floor((vWand.x + laengs * vFass.x) / 64.0 - versatz + 0.5);
+    float ziel = plakH ? u : ((k + versatz) * 64.0 - vWand.x) / laengs - segI * L;
+    if (plakH || (L0 > 6.01 && (L0 < 60.8 || mod(k, 4.0) < 0.5) && ziel > 0.0 && ziel < L && abs(u - ziel) < 4.6)) {
+      float pa = ${detail ? '!fw && !ziegel && !rasterF && !block && !foto && fract(s * 37.9) < 0.45 ? 0.66 : 0.46' : '0.36'}, pe = L - pa, pi = 0.0; // freier Pfeiler von pa bis pe; an den Enden Platz für Fallrohre, bei hausdetail auch für Eckquader und Kabelkanal
+      if (L > 2.2 && !fwGiebel) {
+        float bM = amt ? abstand - 0.55 : modern ? min(abstand - 0.5, abstand * (0.6 + 0.22 * fract(s * 3.1))) : block ? 1.45 + fract(s * 3.1) * 0.5 : fb * 1.18;
+        bool ladenH = !fw && !ziegel && !rasterF && !block && (foto ? fotoArt == 1.0 : fract(s * 43.1) < 0.33);
+        float hw = max(bM * 0.5 + 0.24, ladenH ? bM + 0.1 : 0.0) + 0.05, zahl = max(1.0, floor((L - 1.4) / abstand)), off = (L - zahl * abstand) * 0.5;
+        const float tuerR = ${detail ? '2.15' : '1.0'}; // Haustür; hausdetail hängt Hausnummer, Klingeln und Briefkästen daneben
+        pi = clamp(floor((ziel - off) / abstand + 0.5), 0.0, zahl);
+        if (pi > 0.5) pa = max(pa, off + (pi - 0.5) * abstand + (abs(pi - 0.5 - zahl * 0.5) < 0.6 ? max(hw, tuerR) : hw)); // mittlere Achsen: gemalte oder echte Haustür
+        if (pi < zahl - 0.5) pe = min(pe, off + (pi + 0.5) * abstand - (abs(pi + 0.5 - zahl * 0.5) < 0.6 ? max(hw, tuerR) : hw));
+        if (zerlegt) { // die echte Haustür (backen.ts) sitzt auf dem Raster der ganzen Wand, nicht des Abschnitts: in der Mitte oder (gerade Achsenzahl) links oder rechts davon
+          float tm = L0 * 0.5 - segI * L, tr = tuerR + (2.5 + fract(vStil.w * 7.3) * 1.2) * 0.5;
+          if (tm + tr > pa && tm - tr < pe) { if (tm > (pa + pe) * 0.5) pe = tm - tr; else pa = tm + tr; }
+        }
       }
-    } else if (fract(s * 67.3) < 0.2 && hz > 0.6 && v > 0.8 && v < 2.0) {
-      // Tag: 3–6 schräge Buchstaben aus Strichen (wie die Ladenschrift), darunter ein Schwung
-      float tx = zu - 0.35 + (v - 1.15) * 0.35, ty = (v - 1.15) / 0.5, n = 3.0 + floor(hz * 4.0);
-      float zc = floor(tx / 0.3), zf = fract(tx / 0.3) / 0.78;
-      float l1 = h21(vec2(zc, hz * 31.0)), l2 = h21(vec2(zc, hz * 31.0 + 3.0)), l3 = h21(vec2(zc, hz * 31.0 + 7.0));
-      float d = 0.2;
-      bool strich = zc >= 0.0 && zc < n && ty > 0.0 && ty < 1.0 && zf < 1.0 && (
-        (l1 > 0.3 && zf < d) || (l2 > 0.45 && zf > 1.0 - d) || (l3 < 0.45 && ty > 1.0 - d) || (l3 > 0.3 && l3 < 0.75 && abs(ty - 0.5) < d * 0.6) ||
-        (l2 < 0.4 && ty < d) || (l1 < 0.3 && abs(zf - ty) < d * 0.9) || (l1 > 0.85 && length(vec2(zf - 0.5, ty - 0.5)) > 0.38 && length(vec2(zf - 0.5, ty - 0.5)) < 0.52));
-      float sx = zu - 0.3, sw = 1.03 + 0.06 * sin(sx * 4.0 + hz * 9.0) - 0.05 * sx;
-      strich = strich || (sx > 0.0 && sx < n * 0.3 + 0.2 && abs(v - sw) < 0.025 + 0.015 * sin(sx * 3.0));
-      if (strich && zu > 0.3 && zu < 2.3) {
-        float gf = fract(hz * 13.0);
-        farbe = gf < 0.4 ? vec3(0.05) : gf < 0.6 ? vec3(0.6, 0.08, 0.1) : gf < 0.8 ? vec3(0.1, 0.25, 0.6) : vec3(0.7, 0.7, 0.72);
-        rau = 0.6;
+      vec2 tw = vec2(vWand.z, -vWand.y); float fussH = vHausW.y - v; // Wandrichtung in der Welt, Höhe von v = 0
+      if (plakH) {
+        // Plakatgruppen nur an wenigen Häusern (22.12.: vorher fast jedes zweite mit bunten Streifen am Sockel; das dichte Band aus
+        // strasse_rote.jpg ist dort gebaut): Hochformat 0,42 × 0,6 m, meist schwarz-weiß, Bildfeld, Zeilen verschiedener Länge, Risse
+        float zahlP = min(4.0, floor((pe - pa + 0.047) / 0.47)), pu = u - (pa + pe) * 0.5 + zahlP * 0.235 - 0.0235, nr = floor(pu / 0.47), px = fract(pu / 0.47) / 0.9;
+        if (nr >= 0.0 && nr < zahlP && px < 1.0 && h21(vec2(pi, s * 37.0)) < 0.6) {
+          float hp = h21(vec2(nr + pi * 5.0, s * 11.0)), hang = max(0.0, gelHoehe(vHausW.xz + tw * (0.2115 - px * 0.423)) - fussH);
+          float py = (v - 1.05 - hp * 0.06 - hang) / 0.6;
+          float riss = rauschen(vec2(u * 5.0, v * 5.0) + hp * 19.0) + 0.25 * rauschen(vec2(u, v) * 23.0);
+          if (hp < 0.86 && hang < 0.8 && py > 0.0 && py < 1.0 && riss > (hp > 0.6 ? 0.55 : 0.3)) {
+            float art2 = fract(hp * 7.7);
+            vec3 grundP = art2 < 0.5 ? vec3(0.74, 0.72, 0.66) : art2 < 0.7 ? vec3(0.1, 0.1, 0.11) : art2 < 0.85 ? vec3(0.42, 0.13, 0.11) : vec3(0.16, 0.27, 0.24);
+            vec3 druck = art2 < 0.5 ? vec3(0.13) : vec3(0.7, 0.68, 0.62);
+            farbe = grundP;
+            bool kopf = py > 0.8 && py < 0.92 && px > 0.08 && px < 0.92 && h21(vec2(floor(px * 13.0), hp * 40.0)) > 0.22;
+            float zl = floor(py / 0.055); bool zeile = py < 0.27 && py > 0.05 && fract(py / 0.055) < 0.5 && px > 0.1 && px < 0.35 + 0.6 * h21(vec2(zl, hp * 9.0));
+            if (kopf || zeile) farbe = druck;
+            if (py > 0.33 && py < 0.75 && px > 0.08 && px < 0.92) farbe = mix(grundP, mix(druck, vec3(0.42, 0.2, 0.15), step(0.7, fract(hp * 23.0))), 0.35 + 0.5 * smoothstep(0.35, 0.65, rauschen(vec2(px * 3.0, py * 3.5) + hp * 31.0)));
+            farbe *= 0.8 + 0.25 * rauschen(vec2(u, v) * 9.0); rau = 0.85; dMat = 0;
+          }
+        }
+      } else {
+        // Tag: 3–5 verbundene, schräge Schnörkel in einem Zug (keine lesbaren Buchstaben), darunter ein Schwung; so breit, wie der Pfeiler frei ist
+        float hz = h21(vec2(hausS + k * 3.0 + 200.0, seite * 5.0 + segI * 11.0 + 1.0)), frei = pe - pa - 0.08;
+        float n = min(3.0 + floor(hz * 3.0), floor(frei / 0.17 - 0.4)), cw = min(frei / (n + 0.4), 0.24 + 0.1 * fract(hz * 17.0)), breit = cw * (n + 0.4) + 0.08, hh = cw * 1.6;
+        float x = u - pa - (frei + 0.08 - breit) * fract(hz * 29.0);
+        if (n > 2.5 && x > 0.0 && x < breit) {
+          float hang = max(0.0, max(gelHoehe(vHausW.xz - tw * x), gelHoehe(vHausW.xz + tw * (breit - x))) - fussH), y = v - 1.3 - hang; // am Hang vom Boden davor aus
+          if (hang < 0.8 && 1.34 + hang + hh < traufH - 0.5 && y > -0.42 && y < hh + 0.04) { // nicht an Mauern und Garagen, die niedriger sind als das Tag (Traufe steht gerundet in fass.z)
+            float dick = (0.004 + cw * 0.055) * (0.85 + 0.3 * sin(x * 7.0 + hz * 50.0)), hs = hz * 31.0, d = 9.0;
+            float bx = (x - 0.04 - y * 0.25) / cw + 0.06 * sin(y / hh * 6.3 + hz * 40.0), c = clamp(floor(bx), 0.0, n - 1.0);
+            vec2 m = vec2(cw, hh), p = vec2(bx - c, y / hh) * m;
+            float r1 = h21(vec2(c + 1.0, hs)), r2 = h21(vec2(c + 1.0, hs + 3.0)), r3 = h21(vec2(c + 1.0, hs + 7.0)), j0 = h21(vec2(c, hs + 11.0)), j1 = h21(vec2(c + 1.0, hs + 11.0));
+            vec2 A = vec2(c < 0.5 ? 0.14 : 0.0, j0 < 0.5 ? 0.06 + j0 * 0.4 : 0.35 + j0 * 0.5) * m, E = vec2(c > n - 1.5 ? 0.86 : 1.0, j1 < 0.5 ? 0.06 + j1 * 0.4 : 0.35 + j1 * 0.5) * m;
+            vec2 B = vec2(0.2 + 0.25 * r2, r1 < 0.5 ? 0.97 - 0.2 * r2 : 0.03 + 0.2 * r2) * m, C = vec2(0.5 + 0.28 * r3, r1 < 0.5 ? 0.03 + 0.3 * r3 : 0.97 - 0.3 * r3) * m;
+            d = min(min(strecke(p, A, B), strecke(p, B, C)), strecke(p, C, E));
+            if (r2 > 0.6) d = min(d, abs(length(p - vec2(0.5, 0.3 + 0.4 * r3) * m) - 0.3 * cw)); // Schlaufe
+            else if (r2 < 0.3) d = min(d, strecke(p, vec2(0.2, 0.45) * m, vec2(0.85, 0.55) * m)); // Querstrich
+            float zug = -0.12 + 0.03 * sin(x * 4.0 + hz * 9.0) + 0.09 * (x / breit - 0.5);
+            d = min(d, max(abs(y - zug), abs(x - breit * 0.5) - breit * 0.5 + 0.06) + dick * 0.3);
+            float weich = max(0.008, mPix * 0.7), deck = (1.0 - smoothstep(dick - weich * 0.4, dick + weich, d)) * min(1.0, 2.5 * dick / mPix);
+            if (mPix < 0.012) { // nur nah: Sprühnebel und drei dünne Läufer
+              deck = max(deck, 0.3 * exp(-max(d - dick, 0.0) * 60.0) * step(0.5, h21(floor(vec2(x, v) * 280.0))));
+              for (float j = 0.0; j < 2.5; j++) {
+                float xl = 0.1 + (breit - 0.2) * (j + h21(vec2(j, hs + 17.0))) / 3.0, ab = -0.12 + 0.03 * sin(xl * 4.0 + hz * 9.0) + 0.09 * (xl / breit - 0.5) - y, lang = 0.06 + 0.17 * h21(vec2(j, hs + 23.0));
+                if (ab > 0.0 && ab < lang) deck = max(deck, (1.0 - smoothstep(0.0025, 0.0055 + mPix * 0.4, abs(x - xl))) * (1.0 - 0.6 * ab / lang));
+              }
+            }
+            float gf = fract(hz * 13.0);
+            farbe = mix(farbe, gf < 0.4 ? vec3(0.05) : gf < 0.6 ? vec3(0.6, 0.08, 0.1) : gf < 0.8 ? vec3(0.1, 0.25, 0.6) : dot(hausF, vec3(0.33)) > 0.4 ? vec3(0.2, 0.07, 0.24) : vec3(0.7, 0.7, 0.72), deck * 0.94); rau = mix(rau, 0.6, deck);
+          }
+        }
       }
     }
   }
@@ -350,7 +450,11 @@ ${wz > 0 ? wahrzeichenStil(wz) : `farbe = art == 49.0 || art == 50.0 || art == 5
     if (amt) { b = abstand - 0.55; hh = min(1.75, geschoss - 1.35); sohle = 0.95; }
     if (unten && laden) { b = abstand * 0.84; hh = 2.5; sohle = 0.3; }
     bool spalte = iu >= 0.0 && iu < zahl;
-${detail ? '    bool dEcht = vLoch.w > 0.0; float dMitte = vFass.x - ru; // echte Haustür in dieser Wand: kein aufgemaltes Fenster darüber, keine zweite Tür daneben (raster.ts rechnet gleich)\n    if (unten && dEcht && min(abs(dMitte - vLoch.x), abs(dMitte - vLoch.y)) < vLoch.z + 0.9) spalte = false;' : ''}
+${detail ? '    bool dEcht = vLoch.w > 0.0; float dMitte = vFass.x - ru; // echte Haustür in dieser Wand: kein aufgemaltes Fenster darüber, keine zweite Tür daneben (raster.ts rechnet gleich)\n    if (unten && dEcht && min(abs(dMitte - vLoch.x), abs(dMitte - vLoch.y)) < vLoch.z + 0.9) spalte = false;' : `    bool dEcht = ${wz ? 'false' : 'vTuer.z > 0.0'}; // 23.12.: auch außerhalb des Detailgebiets – kein gemaltes Gewände neben der echten Haustür, kein halbes Fenster dahinter
+${wz ? '' : `    if (unten && !laden && dEcht) {
+      if (min(abs(vFass.x - ru - vTuer.x), abs(vFass.x - ru - vTuer.y)) < vTuer.z + b * 0.5 + 0.25) spalte = false;
+      sohle += clamp(vTuer.w - 0.15, 0.0, max(0.0, geschoss - sohle - hh - 0.3)); // Haus am Hang: Fenster auf Höhe des Fußbodens hinter der Tür, soweit das Geschoss reicht
+    }`}`}
     if (fw && !fwFoto && !unten) { spalte = fwFen; iu = fwK; ru = fwRu; b = 0.92; sohle = geschoss * 0.328 + 0.09; hh = geschoss * 0.766 - sohle - 0.09; }
     // 22.12.: oberste Reihe unter gerader Traufe niedriger, oder weg, wenn kein Platz ist (vorher vom Dach angeschnitten)
     if (!block && !rasterF && !giebelW && traufH > 2.5 && stock > 0.5) {
@@ -382,7 +486,7 @@ ${detail ? '    bool dEcht = vLoch.w > 0.0; float dMitte = vFass.x - ru; // echt
       }
     }
     bool bank = spalte && abs(ru) < b * 0.5 + 0.14 && rv > sohle - 0.2 && rv < sohle - 0.06 && !(unten && laden);
-    bool tuerHier = unten && !laden && abs(iu - floor(zahl * 0.5)) < 0.5 && s > 0.25${detail ? ' && !dEcht' : ''};
+    bool tuerHier = unten && !laden && abs(iu - floor(zahl * 0.5)) < 0.5 && s > 0.25 && !dEcht;
     if (tuerHier) {
       // 12.12. (Fotos strasse_*.jpg): Haustür mit Sandsteingewände, Oberlicht mit Sprossenfächer, Kassetten; zweiflüglig bei jedem
       // zweiten Haus; Farbe je Haus (Eiche dunkel, Tannengrün, Taubenblau, Ochsenblut, Cremeweiß)
@@ -674,15 +778,36 @@ vec3 aussenBlick(float vBoden) {
     float dd = dot(G - vInW, -n);
     c = (dd > 3.2 && dd < D - 3.2) ? vec3(0.33, 0.34, 0.35) * (0.9 + 0.1 * rauschen(g * 3.0)) : vec3(0.55, 0.54, 0.52) * (0.85 + 0.15 * rauschen(g * 2.0));
   } else {
+    // 23.12.: Häuserzeile statt eines gleichen Rasters – je Haus eigene Breite (5–13 m), Farbe, Geschosshöhe, Achsen, Trauf- oder
+    // Giebelseite, Fachwerk oder Putz, Laden oder Haustür im Erdgeschoss. Weiter erfunden, nicht die wirkliche Nachbarschaft.
     float hz = floor(quer / 9.0);
-    float hh = 9.0 + 7.0 * h21(vec2(hz, 7.0) + seed);
-    if (hoch > hh) c = himmel;
+    if (quer < 9.0 * hz + 4.0 * h21(vec2(hz, 11.0) + seed) - 2.0) hz -= 1.0;
+    else if (quer > 9.0 * hz + 7.0 + 4.0 * h21(vec2(hz + 1.0, 11.0) + seed)) hz += 1.0;
+    float x0 = 9.0 * hz + 4.0 * h21(vec2(hz, 11.0) + seed) - 2.0, x1 = 9.0 * hz + 7.0 + 4.0 * h21(vec2(hz + 1.0, 11.0) + seed), br = x1 - x0, lx = quer - x0;
+    float h1 = h21(vec2(hz, 2.0) + seed), h2 = h21(vec2(hz, 5.0) + seed), h3 = h21(vec2(hz, 7.0) + seed), h4 = h21(vec2(hz, 13.0) + seed);
+    float gh = 2.9 + 0.6 * h2, hh = gh * (2.0 + floor(h3 * 3.0)) + 0.4, first = 2.6 + 1.6 * h4;
+    bool giebel = h2 < 0.35 && br < 9.5, fwH = h1 > 0.62;
+    float oben = giebel ? hh + first * 1.25 * (1.0 - abs(lx / br * 2.0 - 1.0)) : hh;
+    vec3 ziegelF = mix(vec3(0.46, 0.24, 0.18), vec3(0.34, 0.28, 0.27), step(0.7, h3));
+    if (hoch > oben) c = !giebel && hoch < hh + first ? ziegelF * (0.9 + 0.16 * step(0.5, fract(hoch / 0.5))) : himmel;
     else {
-      c = mix(vec3(0.82, 0.76, 0.66), vec3(0.78, 0.62, 0.56), h21(vec2(hz, 2.0))) * (0.9 + 0.1 * rauschen(vec2(quer, hoch)));
-      float fx = fract(quer / 2.4), fy = fract(hoch / 3.1);
-      if (hoch > 3.2 && abs(fx - 0.5) < 0.2 && fy > 0.3 && fy < 0.82) c = mix(vec3(0.14, 0.16, 0.19), vec3(0.95, 0.75, 0.42), uNacht * step(0.65, h21(vec2(floor(quer / 2.4), floor(hoch / 3.1)))));
-      if (hoch > 0.25 && hoch < 2.8 && abs(fx - 0.5) < 0.36) c = vec3(0.2, 0.22, 0.24);
-      if (hh - hoch < 0.35) c *= 0.75;
+      c = h1 < 0.2 ? vec3(0.8, 0.7, 0.5) : h1 < 0.4 ? vec3(0.78, 0.62, 0.56) : h1 < 0.52 ? vec3(0.62, 0.38, 0.3) : vec3(0.84, 0.8, 0.72);
+      c *= 0.9 + 0.1 * rauschen(vec2(quer, hoch));
+      float ax = br / max(2.0, floor(br / (1.9 + 0.8 * h4))), ix = floor(lx / ax), fx = abs(fract(lx / ax) - 0.5) * ax, st = floor(hoch / gh), fy = hoch - st * gh, je = h21(vec2(ix + hz * 17.0, st) + seed);
+      if (fwH && st > 0.5 && (fy < 0.24 || abs(fy - 0.95) < 0.07 || ax * 0.5 - fx < 0.1 || abs(fx - 0.62) < 0.07)) c = h4 < 0.4 ? vec3(0.4, 0.17, 0.13) : vec3(0.22, 0.17, 0.14);
+      if (st > 0.5 && fx < 0.55 && fy > 0.95 && fy < 2.35 && hoch < oben - 0.5) {
+        bool holz = fx > 0.47 || fx < 0.03 || fy < 1.03 || fy > 2.27 || abs(fy - 1.85) < 0.03;
+        vec3 glas = je < 0.25 ? vec3(0.6, 0.57, 0.52) : vec3(0.15, 0.17, 0.2) + 0.12 * (fy - 0.95); // Vorhang oder dunkle Scheibe
+        c = holz ? vec3(0.86, 0.85, 0.82) : mix(glas, vec3(0.95, 0.75, 0.42), uNacht * step(0.65, je));
+      } else if (st < 0.5) {
+        if (h3 > 0.45) { // Laden: Schaufenster zwischen Pfeilern, Schildband darüber
+          if (fy > 2.45 && fy < 2.8 && lx > 0.5 && br - lx > 0.5) c = h4 < 0.33 ? vec3(0.2, 0.3, 0.25) : h4 < 0.66 ? vec3(0.45, 0.2, 0.18) : vec3(0.25, 0.28, 0.36);
+          else if (fy > 0.35 && fy < 2.4 && ax * 0.5 - fx > 0.18) c = mix(vec3(0.17, 0.19, 0.21), vec3(0.34, 0.33, 0.3), je) * (0.8 + 0.2 * fy);
+        } else if (abs(ix - floor(br / ax * 0.5)) < 0.5) { if (fx < 0.6 && fy < 2.35) c = h4 < 0.5 ? vec3(0.27, 0.19, 0.13) : vec3(0.2, 0.3, 0.26); }
+        else if (fx < 0.5 && fy > 0.95 && fy < 2.3) c = fx > 0.43 || fy < 1.03 || fx < 0.03 ? vec3(0.86, 0.85, 0.82) : vec3(0.16, 0.18, 0.2);
+      }
+      if (!giebel && hh - hoch < 0.3) c *= 0.7;
+      if (min(lx, br - lx) < 0.06) c *= 0.7; // Fuge zum Nachbarhaus
     }
   }
   c = mix(c, himmel, 0.22);
@@ -880,7 +1005,7 @@ float rauschen(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
 float fbm(vec2 p){ return 0.5 * rauschen(p) + 0.3 * rauschen(p * 2.7) + 0.2 * rauschen(p * 7.1); }`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * laternenlicht(vWelt);')
       .replace('#include <map_fragment>', `#include <map_fragment>
-float bodenRau = 0.95, bodenAnteil = 0.0; ${R.BODEN_VORHER}
+float bodenRau = 0.95, bodenAnteil = 0.0, bodenFilm = 0.0; ${R.BODEN_VORHER}
 {
   vec2 w = vec2(vWelt.x, -vWelt.z);
   float dist = length(vWelt - cameraPosition);
@@ -1075,7 +1200,9 @@ float bodenRau = 0.95, bodenAnteil = 0.0; ${R.BODEN_VORHER}
     if (klasse == 11.0) { luft = mix(luft, vec3(dot(luft, vec3(0.3, 0.59, 0.11))), 0.85); anteil = 0.75; }
   }
   if (uRegenNass > 0.0 && klasse != 1.0 && klasse != 7.0 && klasse != 4.0 && klasse != 10.0 && klasse != 5.0 && klasse != 6.0) { // Regen auf Stein; Asphalt macht uNass, Gras bleibt matt
-    d *= 1.0 - 0.09 * uRegenNass; rau = mix(rau, 0.4, uRegenNass); neig *= 1.0 - 0.5 * uRegenNass;
+    // nasser Stein ist deutlich dunkler, in flachen Senken steht ein Film und spiegelt den Himmel (bodenFilm, unten bei den Lichtern)
+    float film = smoothstep(0.45, 0.75, rauschen(w * 0.4 + 5.0));
+    d *= 1.0 - (0.5 + 0.2 * film) * uRegenNass; rau = mix(rau, 0.36, uRegenNass); neig *= 1.0 - (0.5 + 0.3 * film) * uRegenNass; bodenFilm = (0.15 + 0.85 * film) * uRegenNass;
   }
   anteil *= 1.0 - smoothstep(60.0, 220.0, dist);
   // Luftbild-Helligkeit (Schatten der Bäume, Flecken) etwas auf die Details übertragen
@@ -1090,7 +1217,10 @@ float bodenRau = 0.95, bodenAnteil = 0.0; ${R.BODEN_VORHER}
 }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, bodenRau, bodenAnteil);')
       .replace('#include <normal_fragment_maps>', R.BODEN_NORMALE)
-      .replace('#include <lights_fragment_end>', R.glasSpiegelt('(1.0 - smoothstep(0.08, 0.3, bodenRau)) * bodenAnteil'));
+      .replace('#include <lights_fragment_end>', R.glasSpiegelt('(1.0 - smoothstep(0.08, 0.3, bodenRau)) * bodenAnteil') + `
+#ifdef USE_FOG // Regenfilm: flach gesehen spiegelt er den Dunst über den Dächern, von oben sieht man den dunklen Stein; gedeckelt, sonst sieht die Ferne beschneit aus
+if (bodenFilm > 0.0) { float fl = 1.0 - clamp(dot(normal, geometryViewDir), 0.0, 1.0), f2 = fl * fl; reflectedLight.indirectSpecular += fogColor * (0.8 * bodenFilm * min(0.4, f2 * f2 * fl)); }
+#endif`);
     bodenDetail(sh); // Risse, Schlaglöcher, Fugen mit Tiefe
   };
   return m;
@@ -1099,15 +1229,62 @@ float bodenRau = 0.95, bodenAnteil = 0.0; ${R.BODEN_VORHER}
 // ---------------------------------------------------------------------------
 // Dächer: Farbe aus dem Luftbild (kräftiger), auf geneigten Flächen Ziegelreihen entlang der Neigung
 // ---------------------------------------------------------------------------
+/** Abstand (m, in der Dachfläche gemessen) jeder Dachecke zu First (x) und bis zu zwei Graten (y, z) ihrer Fläche; OHNE_FIRST = keiner.
+ *  Über ein ebenes Vieleck ist der Abstand linear, der Shader bekommt ihn also ohne eigene Geometrie genau. First und Grat sind Kanten, die
+ *  zwei geneigte Flächen mit denselben Endpunkten teilen und an denen das Dach nach außen knickt – Kehlen, Traufen und Ortgänge bleiben frei. */
+export const OHNE_FIRST = 99;
+export function firstAbstaende(pos: ArrayLike<number>, nor: ArrayLike<number>, idx: ArrayLike<number>): Float32Array {
+  const zahl = pos.length / 3, aus = new Float32Array(zahl * 3).fill(OHNE_FIRST);
+  // Vielecke: Dreiecke, die Ecken teilen (jede Dachfläche hat im Paket eigene Ecken)
+  const kopf = Int32Array.from({ length: zahl }, (_, i) => i);
+  const wurzel = (i: number) => { while (kopf[i] !== i) i = kopf[i] = kopf[kopf[i]]; return i; };
+  const innen = new Map<number, number>();
+  for (let d = 0; d < idx.length; d += 3) for (let k = 0; k < 3; k++) {
+    const a = idx[d + k], b = idx[d + (k + 1) % 3], s = Math.min(a, b) * zahl + Math.max(a, b);
+    kopf[wurzel(a)] = wurzel(b); innen.set(s, (innen.get(s) ?? 0) + 1);
+  }
+  const ecken = new Map<number, number[]>();
+  for (let i = 0; i < zahl; i++) { const w = wurzel(i), l = ecken.get(w); if (l) l.push(i); else ecken.set(w, [i]); }
+  // Randkanten nach ihren Endpunkten (cm) ablegen
+  const ort = (i: number) => `${Math.round(pos[i * 3] * 100)},${Math.round(pos[i * 3 + 1] * 100)},${Math.round(pos[i * 3 + 2] * 100)}`;
+  const rand = new Map<string, [number, number][]>();
+  for (const [s, n] of innen) if (n === 1) {
+    const a = Math.floor(s / zahl), b = s % zahl, ny = Math.abs(nor[a * 3 + 1]);
+    if (ny > 0.96 || ny < 0.2) continue; // flach oder fast senkrecht: keine Firstziegel
+    const pa = ort(a), pb = ort(b), e = pa < pb ? `${pa}|${pb}` : `${pb}|${pa}`, l = rand.get(e);
+    if (l) l.push([a, b]); else rand.set(e, [[a, b]]);
+  }
+  const belegt = new Map<number, number>(); // je Vieleck: Bit 0 First, Bit 1 und 2 Grate
+  for (const l of rand.values()) {
+    if (l.length !== 2 || wurzel(l[0][0]) === wurzel(l[1][0])) continue;
+    for (let seite = 0; seite < 2; seite++) {
+      const [a, b] = l[seite], w = wurzel(a), nachbar = ecken.get(wurzel(l[1 - seite][0]))!, eigene = ecken.get(w)!;
+      const sign = nor[a * 3 + 1] < 0 ? -1 : 1, n = [nor[a * 3] * sign, nor[a * 3 + 1] * sign, nor[a * 3 + 2] * sign];
+      const p = [pos[a * 3], pos[a * 3 + 1], pos[a * 3 + 2]], t = [pos[b * 3] - p[0], pos[b * 3 + 1] - p[1], pos[b * 3 + 2] - p[2]], lang = Math.hypot(t[0], t[1], t[2]);
+      if (lang < 0.6) continue;
+      // Kehle oder ebene Fortsetzung: der Nachbar liegt nicht unter der eigenen Ebene
+      let tief = 0; for (const i of nachbar) tief = Math.min(tief, n[0] * (pos[i * 3] - p[0]) + n[1] * (pos[i * 3 + 1] - p[1]) + n[2] * (pos[i * 3 + 2] - p[2]));
+      if (tief > -0.15) continue;
+      const m = [(n[1] * t[2] - n[2] * t[1]) / lang, (n[2] * t[0] - n[0] * t[2]) / lang, (n[0] * t[1] - n[1] * t[0]) / lang];
+      const ab = eigene.map((i) => m[0] * (pos[i * 3] - p[0]) + m[1] * (pos[i * 3 + 1] - p[1]) + m[2] * (pos[i * 3 + 2] - p[2]));
+      if (Math.min(...ab) < -0.05 && Math.max(...ab) > 0.05) continue; // Fläche reicht über die Kante hinaus: die Gerade liefe quer durchs Dach
+      const platz = belegt.get(w) ?? 0, k = Math.abs(t[1]) / lang < 0.1 ? (platz & 1 ? -1 : 0) : !(platz & 2) ? 1 : !(platz & 4) ? 2 : -1;
+      if (k < 0) continue;
+      belegt.set(w, platz | (1 << k));
+      eigene.forEach((i, q) => { aus[i * 3 + k] = Math.abs(ab[q]); });
+    }
+  }
+  return aus;
+}
 function dachMaterial(luft: THREE.Texture | null) {
   const m = new THREE.MeshStandardMaterial({ map: luft ?? undefined, color: luft ? 0xffffff : 0x8a6a5a, roughness: 0.8, side: THREE.DoubleSide });
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vDachW; varying vec3 vDachN;')
-      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvDachW = (modelMatrix * vec4(transformed, 1.0)).xyz; vDachN = normalize(mat3(modelMatrix) * objectNormal);');
+      .replace('#include <common>', '#include <common>\nattribute vec3 first; varying vec3 vDachW; varying vec3 vDachN; varying vec3 vFirst;')
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvFirst = first; vDachW = (modelMatrix * vec4(transformed, 1.0)).xyz; vDachN = normalize(mat3(modelMatrix) * objectNormal);');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-varying vec3 vDachW; varying vec3 vDachN;
+varying vec3 vDachW; varying vec3 vDachN; varying vec3 vFirst;
 float dh(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }`)
       .replace('#include <map_fragment>', `#include <map_fragment>
 ${R.DACH_VORHER}
@@ -1126,29 +1303,41 @@ ${R.DACH_VORHER}
   vec3 flaeche = ton * hell;
   // rötliche Dächer satter Richtung Tonziegel, graue bleiben grau (Schiefer, Betonstein)
   float rot = smoothstep(1.05, 1.3, ton.r) * smoothstep(1.0, 0.85, ton.b);
-  flaeche = mix(flaeche, vec3(0.4, 0.15, 0.1) * (hell / 0.26) * vec3(1.0, 0.9 + 0.2 * (ton.g - 0.9), 1.0), rot * 0.55);
+  // 23.12. (Rote Straße, strasse_rote.jpg): in der Sonne leuchteten die Dächer orange – dunklerer, braunroter Ton, Helligkeit des Luftbilds gedämpft
+  flaeche = mix(flaeche, vec3(0.262, 0.112, 0.082) * mix(1.0, hell / 0.26, 0.7) * vec3(1.0, 0.9 + 0.2 * (ton.g - 0.9), 1.0), rot * 0.8);
   float gpx = dot(c, vec3(0.3, 0.59, 0.11));
   c = mix(c, flaeche * clamp(0.85 + 0.3 * (gpx - gbl) / max(gbl, 0.05), 0.75, 1.15), 0.8);
 #endif
   float g = dot(c, vec3(0.3, 0.59, 0.11));
   // Ziegel: Luftbildfarbe kräftiger und wärmer
-  vec3 ziegel = clamp(mix(vec3(g), c, 1.3) * vec3(1.05, 0.97, 0.92), 0.0, 1.0);
+  vec3 ziegel = clamp(mix(vec3(g), c, 1.12) * vec3(1.02, 0.98, 0.95), 0.0, 1.0);
   vec2 ab = normalize(n.xz + 1e-5);
   vec2 quer = vec2(-ab.y, ab.x);
   float s = dot(vDachW.xz, ab) / max(0.3, n.y), q = dot(vDachW.xz, quer);
-  float reihe = floor(s / 0.17), fr = fract(s / 0.17);
-  float qq = q / 0.19 + 0.5 * mod(reihe, 2.0), fq = fract(qq);
-  float stein = dh(vec2(floor(qq), reihe));
-  float fuge = smoothstep(0.0, 0.12, fr) * smoothstep(0.0, 0.06, min(fq, 1.0 - fq));
-  vec3 mitZiegel = ziegel * (0.86 + 0.2 * stein) * mix(0.62, 1.0, fuge) * mix(0.9, 1.05, fr);
-  float fern = smoothstep(40.0, 140.0, length(vDachW - cameraPosition));
-  vec3 dachF = mix(mitZiegel, ziegel, fern);
+  // 23.12. (Junkernschänke): Hohlpfannen statt Biberschwanz – 21 cm breit, 31 cm sichtbar, ohne Versatz, die Wülste laufen vom First zur
+  // Traufe durch. Wülste und Reihen blenden nach ihrer Größe im Bild aus, nicht nach fester Entfernung (sonst Griesel in der Ferne).
+  float reihe = floor(s / 0.31), fr = fract(s / 0.31), qq = q / 0.21, fq = fract(qq);
+  float nahQ = 1.0 - smoothstep(0.22, 0.6, fwidth(q) / 0.21), nahS = 1.0 - smoothstep(0.22, 0.6, fwidth(s) / 0.31);
+  float stein = mix(0.5, dh(vec2(floor(qq), reihe)), nahQ * nahS);
+  float wulst = 0.5 - 0.5 * cos(fq * 6.2832); // 0 Mulde, 1 Scheitel
+  float inMulde = mix(0.86, mix(0.6, 1.08, wulst) * (1.0 - 0.3 * smoothstep(0.1, 0.0, abs(fq - 0.84))), nahQ); // dunkle Mulde, Kante der übergreifenden Krempe
+  float inReihe = mix(0.93, mix(0.58, 1.0, smoothstep(0.0, 0.16, fr + 0.05 * wulst)) * mix(0.93, 1.05, fr), nahS); // Schatten unter der oberen Pfanne
+  vec3 dachF = ziegel * (0.94 + 0.24 * (stein - 0.5)) * inMulde * inReihe * 1.14;
   // 12.12. (Foto strasse_rote.jpg): Dachflächenfenster, dünn gestreut (Raster 2,6 × 3,4 m, ~14 % der Felder), Glas spiegelt Himmel
   vec2 dz = vec2(q / 2.6, s / 3.4), di = floor(dz), df = fract(dz);
   if (dh(di + 17.3) < 0.14 && df.x > 0.36 && df.x < 0.64 && df.y > 0.3 && df.y < 0.6) {
     bool glas = df.x > 0.38 && df.x < 0.62 && df.y > 0.32 && df.y < 0.58;
     dachF = glas ? mix(vec3(0.1, 0.12, 0.15), vec3(0.42, 0.48, 0.56), smoothstep(0.32, 0.58, df.y)) : vec3(0.2, 0.2, 0.21);
     dachGlas = glas ? 1.0 : 0.0;
+  }
+  // 23.12.: First- und Gratziegel (halbrund, 0,36 m lang, je Seite 0,15 m breit, Schattenkante darunter); Abstand aus firstAbstaende
+  float fk = min(vFirst.x, min(vFirst.y, vFirst.z)), fkW = max(fwidth(fk), 1e-4), fkNah = 1.0 - smoothstep(0.1, 0.4, fkW);
+  float kappe = (1.0 - smoothstep(0.15 - fkW * 0.5, 0.15 + fkW * 0.5, fk)) * mix(0.35, 1.0, fkNah);
+  if (fk < 0.7) {
+    float fl = (vFirst.x <= fk ? q : vDachW.y * 1.75) / 0.36, stoss = abs(fract(fl) - 0.5) * 2.0;
+    vec3 kf = ziegel * vec3(0.8, 0.76, 0.75) * (0.88 + 0.24 * dh(vec2(floor(fl), 7.0))) * mix(1.0, mix(1.0, 0.55, smoothstep(0.84, 0.95, stoss)), fkNah);
+    dachF *= 1.0 - 0.45 * fkNah * (1.0 - smoothstep(0.15, 0.24, fk));
+    dachF = mix(dachF, kf, kappe); dachGlas *= 1.0 - kappe;
   }
   // 12.12. (runde16/dach_sky.png: Flachdächer als verschmierter Luftbildfleck): flach = Kies oder Bitumenbahnen in der
   // Luftbild-Helligkeit, Bahnenfugen alle 1 m, vereinzelt Lichtkuppeln (hell, rund) im 4-m-Raster
@@ -1166,12 +1355,19 @@ ${R.DACH_VORHER}
   dachGlas *= steil;
   diffuseColor.rgb = mix(flachF, dachF, steil);
 ${R.DACH_ENDE}
+  dachN += vec3(quer.x, 0.0, quer.y) * sin((fq - 0.5) * 6.2832) * 0.3 * steil * (1.0 - dachGlas) * (1.0 - smoothstep(20.0, 70.0, length(vDachW - cameraPosition))); // Wulst kräftiger als beim flachen Ziegel
+  dachN *= mix(0.2, 1.0, nahQ);
+  if (kappe > 0.0) { // Rundung der Kappe: am Scheitel nach oben, am Rand nach außen geneigt
+    vec3 px = dFdx(vDachW), py = dFdy(vDachW), r1 = cross(py, n), r2 = cross(n, px); float det = dot(px, r1);
+    vec3 weg = abs(det) > 1e-9 ? (r1 * dFdx(fk) + r2 * dFdy(fk)) / det : vec3(0.0);
+    dachN = mix(dachN, weg * mix(-0.45, 0.8, clamp(fk / 0.15, 0.0, 1.0)), kappe * steil * fkNah);
+  }
 }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.07, dachGlas);')
       .replace('#include <normal_fragment_maps>', R.DACH_NORMALE)
       .replace('#include <lights_fragment_end>', R.glasSpiegelt('dachGlas'));
   };
-  m.customProgramCacheKey = () => 'dach6';
+  m.customProgramCacheKey = () => 'dach8';
   return m;
 }
 
@@ -1200,7 +1396,7 @@ export class Stadt {
   private wandMats = [...Array.from({ length: WAHRZEICHEN_GRUPPEN + 1 }, (_, g) => fassadenMaterial(this.nacht, g)), fassadenMaterial(this.nacht, 0, true)]; // letzte Gruppe: hausdetail
   private innenMat = innenMaterial(this.nacht);
 
-  constructor(private gel: Gelaende, private opt: StadtOptionen) { this.leitung = new Leitung((opt.zugleich ?? 3) * 2); }
+  constructor(private gel: Gelaende, private opt: StadtOptionen) { this.leitung = new Leitung((opt.zugleich ?? 3) * 2); gelaendeKarte(gel); }
 
   hoehe = (x: number, y: number) => hoeheVon(this.gel, x, y);
 
@@ -1481,6 +1677,9 @@ export class Stadt {
         // Dreiecke nach Programm sortieren: 0 normale Häuser, 1–4 Wahrzeichen-Gruppen (je ein kleines Programm, nur wo gebraucht)
         const idx = f.widx as Uint32Array | Uint16Array, wart = f.wart as ArrayLike<number>;
         const detail = this.opt.hausdetail?.kachelNeu(name, f as unknown as Record<string, ArrayLike<number>>), DETAIL = WAHRZEICHEN_GRUPPEN + 1;
+        // echte Haustüren für das gewöhnliche Fassadenprogramm (das Detailgebiet hat dafür loch)
+        const tuer = f.ipos?.length ? tuerLagen(tuerenAusRahmen(f.iart as ArrayLike<number>, f.ipos as ArrayLike<number>, f.iidx as ArrayLike<number>), f.wpos as ArrayLike<number>, f.wnor as ArrayLike<number>, f.wfass as ArrayLike<number>, wart) : null;
+        if (tuer) wg.setAttribute('tuer', new THREE.BufferAttribute(tuer, 4));
         if (detail) wg.setAttribute('loch', new THREE.BufferAttribute(detail.loch, 4));
         const gruppeVon = (d: number) => { const a = wart[idx[d]]; return a > 15.5 ? wahrzeichenGruppe(a) : detail && this.opt.hausdetail!.shader && detail.dreieck[d / 3] >= 0 ? DETAIL : 0; };
         const zahl = new Array(DETAIL + 1).fill(0);
@@ -1531,6 +1730,7 @@ export class Stadt {
         const dg = new THREE.BufferGeometry();
         dg.setAttribute('position', new THREE.BufferAttribute(f.dpos, 3));
         dg.setAttribute('normal', new THREE.BufferAttribute(f.dnor, 3));
+        dg.setAttribute('first', new THREE.BufferAttribute(firstAbstaende(f.dpos as ArrayLike<number>, f.dnor as ArrayLike<number>, f.didx as ArrayLike<number>), 3));
         const duv = new Float32Array((f.dpos.length / 3) * 2);
         for (let q = 0; q < f.dpos.length / 3; q++) {
           duv[q * 2] = (f.dpos[q * 3] - x0) / KACHEL; duv[q * 2 + 1] = (-f.dpos[q * 3 + 2] - y0) / KACHEL;

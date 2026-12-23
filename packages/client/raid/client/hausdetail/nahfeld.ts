@@ -4,11 +4,11 @@ import { Bauer, teilMaterial } from './bauer.ts';
 import type { Wand } from './raster.ts';
 
 const FELD = 40;
-interface Feld { waende: Map<string, Wand[]>; x: number; y: number; mesh?: THREE.Mesh; gebaut: boolean }
+interface Feld { waende: Map<string, Wand[]>; x: number; y: number; radius: number; mesh?: THREE.Mesh; gebaut: boolean }
 export class Nahfeld {
   readonly gruppe = new THREE.Group();
   private felder = new Map<string, Feld>();
-  constructor(private radius: number, private baue: (w: Wand, b: Bauer) => void, private schatten: boolean) {
+  constructor(private radius: (x: number, y: number) => number, private baue: (w: Wand, b: Bauer) => void, private schatten: boolean) {
     this.gruppe.name = 'hausdetail-nahfeld';
     // Ein entartetes Dreieck, damit der Ladebildschirm das gemeinsame Material mit übersetzt: Man landet oft weit weg vom Brauweg,
     // und beim ersten Haus in der Nähe stünde das Bild sonst, bis der Übersetzer fertig ist
@@ -20,7 +20,7 @@ export class Nahfeld {
   kachelNeu(kachel: string, waende: Wand[]) {
     for (const w of waende) {
       const i = Math.floor((w.x0 + w.ux * w.L / 2) / FELD), j = Math.floor((w.y0 + w.uy * w.L / 2) / FELD), k = `${i},${j}`;
-      let f = this.felder.get(k); if (!f) this.felder.set(k, f = { waende: new Map(), x: (i + 0.5) * FELD, y: (j + 0.5) * FELD, gebaut: false });
+      let f = this.felder.get(k); if (!f) { const x = (i + 0.5) * FELD, y = (j + 0.5) * FELD; this.felder.set(k, f = { waende: new Map(), x, y, radius: this.radius(x, y), gebaut: false }); }
       (f.waende.get(kachel) ?? (f.waende.set(kachel, []), f.waende.get(kachel)!)).push(w);
       this.abbauen(f);
     }
@@ -32,11 +32,11 @@ export class Nahfeld {
   /** angefangenes Feld: je Bild nur so viele Wände, wie in gut 2 ms passen – ein ganzes Feld auf einmal war ein spürbarer Ruckler */
   private bau: { f: Feld; b: Bauer; offen: Wand[] } | null = null;
   aktualisieren(x: number, y: number, frist = 2.2) {
-    let best: Feld | null = null, bd = this.radius;
+    let best: Feld | null = null, bd = Infinity;
     for (const f of this.felder.values()) {
       const d = Math.max(0, Math.hypot(f.x - x, f.y - y) - FELD * 0.7);
-      if (!f.gebaut && d < bd) { bd = d; best = f; }
-      else if (f.gebaut && d > this.radius + 30) this.abbauen(f);
+      if (!f.gebaut && d < f.radius && d < bd) { bd = d; best = f; }
+      else if (f.gebaut && d > f.radius + 30) this.abbauen(f);
     }
     if (!this.bau) {
       if (!best) return;

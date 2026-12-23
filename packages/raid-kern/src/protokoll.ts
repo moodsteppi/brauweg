@@ -47,8 +47,10 @@ export interface Eingabe extends Absicht {
  * Nur in brauweg (23.12.2026): Fassung des Netzprotokolls, hochzählen bei jeder Änderung, die ein älterer Client nicht lesen kann.
  * Seit 2 schickt der Server Zombies, Spieler und Autos nur noch als Änderung; ein alter Client ohne dieses Feld liefe sonst
  * ohne Zombies weiter. Das Gateway lässt ihn stattdessen neu laden (raid.ts, `veraltet`).
+ * Seit 3 hat welt/grundrisse.grk andere Wände (Bauformen): Beide Seiten rechnen damit Kollision und die Nummern der umfahrbaren
+ * Gegenstände. Ein Tab von vor dem Deploy hätte die alte Welt im Speicher, liefe gegen andere Wände und fände kacheln2 nicht mehr.
  */
-export const NETZ_FASSUNG = 2;
+export const NETZ_FASSUNG = 3;
 
 export type AnServer =
   /** gruppe: Kennung der Broweg-Gruppe (Lobby) – alle mit derselben Kennung kommen ins selbe Team (12.12.) */

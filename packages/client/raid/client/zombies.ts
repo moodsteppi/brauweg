@@ -37,7 +37,23 @@ const ART_BILD: { breite: number; toene: [number, number, number][]; clip: numbe
 ];
 
 const VERZUG = 110;
+/** 23.12. Bodentempo des Standfußes (m/s) bei Zeitfaktor 1 und Größe 1, im Browser an den Fußknochen gemessen (Fuß < 3,5 cm über seinem tiefsten Punkt);
+ *  es wächst mit Größe × Breite der Art. Vorher folgte der Takt nur grob dem Tempo: Suchende liefen 1,9 m/s mit Füßen für 0,9 m/s und glitten. */
+export const FUSS_TEMPO = { gehen: 1.15, stapfen: 1.21, rennen: 4 } as const;
+/** Schrittmaß der Art: Größe × Breite (das eigene Riesenmodell ist nicht verbreitert) */
+export const schrittMass = (art: number) => (ZOMBIE_ARTEN[art]?.groesse ?? 1) * (art === RIESE ? 1 : ART_BILD[art]?.breite ?? 1);
+/** 23.12. Gang aus dem Bodentempo: Clip und Zeitfaktor, bei dem der Standfuß am Boden stehen bleibt. `laengs` = Anteil der Bewegung in Blickrichtung
+ *  (1 vorwärts, 0 seitlich, −1 rückwärts): rückwärts Geschobene setzen die Füße rückwärts. `ging` = lief schon (geht an ab 0,3, aus unter 0,18 m/s –
+ *  ohne den Abstand flackerte es im Gedränge zwischen Stehen und Gehen). Gerannt wird, sobald der Geh-Clip mehr als 1,9-fach liefe. undefined = steht. Der Riese rennt nur beim Ansturm. */
+export function gangWahl(art: number, tempo: number, laengs = 1, ging = false, stapfClip = true): { clip: 'gehen' | 'stapfen' | 'rennen'; rate: number } | undefined {
+  if (tempo < (ging ? 0.18 : 0.3)) return undefined;
+  const mass = schrittMass(art), clip = tempo > 1.9 * FUSS_TEMPO.gehen * mass && art !== RIESE && laengs > 0.3 ? 'rennen' : (art === 3 || art === RIESE) && stapfClip ? 'stapfen' : 'gehen';
+  const rate = Math.min(2, Math.max(0.2, tempo / (FUSS_TEMPO[clip] * mass))) * Math.max(0.6, Math.abs(laengs));
+  return { clip, rate: laengs < -0.3 ? -rate : rate };
+}
 /** Vorbeugen des Koloss im Stapf-Gang (rad, um die Querachse der Hüfte) */
+/** Wanst des Blähers: Tiefe und Breite der Hüfte, dazu wie weit er nach vorn und unten rückt (Modellmaß, Rumpf ist ±0,13 tief) */
+const BAUCH = { tief: 1.6, breit: 1.15, vor: 0.04, runter: 0.02 };
 const KOLOSS_BEUGE = -0.3;
 const HOEHE = 1.8;
 /** Drehung des eigenen Riesenmodells um y, damit es entlang +z schaut (Tripo-Ausgabe; nach dem ersten Bild festgelegt) */
@@ -108,6 +124,8 @@ interface Untoter {
   streu?: number[]; gk?: (THREE.Object3D | undefined)[];
   /** geglättete Anteile: h = steckt hinter einem anderen, f = hängt fest (drückt und kratzt), s = Seitendruck */
   gw?: { h: number; f: number; s: number };
+  /** Beine für die Drück-Stellung (Oberschenkel, Unterschenkel, Fuß links/rechts); geglätteter Vorwärtsanteil der Bewegung */
+  bk?: (THREE.Object3D | undefined)[]; laengs?: number;
   /** Restzeit eines kleinen Stolperers beim Schieben (s) */
   stolper?: number;
   /** Zeit aus ausgelassenen Bildern (s), die das nächste bewegte Bild nachholt */
@@ -806,7 +824,12 @@ export class Zombies {
       // 13.12.: Hüfte „Waist“ aufblähen (Bauch unter dem Brustkorb), Spine01 gleicht aus, damit Brust/Arme normal bleiben
       let wa: THREE.Object3D | undefined;
       innen.traverse((b) => { if (b.name === 'Waist') wa = b; if ((b as THREE.Bone).isBone && /spine/i.test(b.name)) sp.push(b); });
-      if (wa && sp.length) u.bauch = [wa, sp[0]];
+      if (wa && sp.length) {
+        u.bauch = [wa, sp[0]];
+        // 23.12.: Skalieren allein wölbt vorn und hinten gleich → Hüftknochen nach vorn und unten rücken (der Wanst hängt), der Knochen darüber gleicht aus,
+        // damit Brust und Arme bleiben. Einmal beim Aufbau genügt: kein Clip verschiebt diese beiden Knochen (nur Hip hat eine Positionsspur)
+        wa.position.x += BAUCH.vor; wa.position.y -= BAUCH.runter; sp[0].position.x -= BAUCH.vor / BAUCH.tief; sp[0].position.y += BAUCH.runter;
+      }
       else if (sp.length) u.bauch = sp.length > 1 ? [sp[0], sp[sp.length - 1]] : [sp[0]];
     }
     if (art === BLAEHER) this.beulenSetzen(innen);
@@ -876,7 +899,7 @@ export class Zombies {
     const st = u.streu; if (!st) return;
     const kn = (u.gk ??= ['Spine01', 'Spine02', 'NeckTwist01', 'L_Upperarm', 'L_Forearm', 'L_Hand', 'R_Upperarm', 'R_Forearm', 'R_Hand'].map((n) => this.knochenVon(u, n)));
     const gw = (u.gw ??= { h: 0, f: 0, s: 0 }), k = 1 - Math.exp(-dt * 5);
-    const zh = aktiv && g ? g.vorn : 0, zf = aktiv && g && (g.fest || (draengelt && g.vorn < 0.15)) ? 1 : 0, zs = aktiv && g ? g.seite : 0;
+    const zh = aktiv && g ? g.vorn : 0, zf = aktiv && (draengelt || g?.fest) ? 1 : 0, zs = aktiv && g ? g.seite : 0;
     gw.h += (zh - gw.h) * k; gw.f += (zf - gw.f) * k; gw.s += (zs - gw.s) * k;
     if (!u.jetzt || !SCHLEIFE.has(u.jetzt)) { u.stolper = undefined; return; }
     const h = gw.h, f = gw.f * (1 - h * 0.5);
@@ -892,6 +915,7 @@ export class Zombies {
     this.dreheLeicht(u, kn[0], 1, 0, 0, 0.1 * h + 0.2 * f + 0.22 * sp);
     this.dreheLeicht(u, kn[1], 1, 0, 0, 0.06 * h + 0.12 * f);
     this.dreheLeicht(u, kn[2], 1, 0, 0, -0.3 * h - 0.1 * f - 0.15 * sp);
+    if (f > 0.02) this.stemmen(u, f);
     if (h < 0.02 && f < 0.02 && sp === 0) return;
     const heben = st[1]! < 0.5, wild = st[3]! < 0.5 ? 'L' : 'R';
     for (const [S, v, ph, o] of [['L', 1, 0, 3], ['R', -1, Math.PI, 6]] as const) {
@@ -903,6 +927,17 @@ export class Zombies {
     }
   }
 
+  /** 23.12. (ABHAKLISTE 279: „kein eigener Drück-Clip“): Schrittstellung zum Drücken – ein Bein vorn gebeugt, das andere hinten gestreckt, der Körper
+   *  etwas tiefer und in langsamen Stößen nach vorn. Nur Knochen über dem Stand-Clip, die Füße bleiben an ihrer Stelle. */
+  private stemmen(u: Untoter, f: number) {
+    const st = u.streu!, b = (u.bk ??= ['L_Thigh', 'L_Calf', 'L_Foot', 'R_Thigh', 'R_Calf', 'R_Foot'].map((n) => this.knochenVon(u, n)));
+    const stoss = f * Math.max(0, Math.sin(this.uhr * (1.6 + st[3]! * 0.9) + st[0]! * 6.28)), v = st[2]! < 0.5 ? 0 : 3, r = 3 - v;
+    this.dreheLeicht(u, b[v], -1, 0, 0, 0.42 * f); this.dreheLeicht(u, b[v + 1], 1, 0, 0, 0.5 * f); this.dreheLeicht(u, b[v + 2], 1, 0, 0, -0.08 * f);
+    this.dreheLeicht(u, b[r], 1, 0, 0, 0.38 * f); this.dreheLeicht(u, b[r + 1], 1, 0, 0, 0.08 * f); this.dreheLeicht(u, b[r + 2], -1, 0, 0, 0.3 * f);
+    u.obj.position.y -= 0.055 * f * schrittMass(u.art);
+    this.dreheLeicht(u, u.gk![0], 1, 0, 0, 0.12 * stoss); this.dreheLeicht(u, u.gk![2], 1, 0, 0, 0.1 * stoss);
+  }
+
   private spielen(u: Untoter, c: Clip, tempo = 1) {
     let a = u.aktionen.get(c);
     // später geladene Clips (Hackschlag) erst bei Bedarf anlegen
@@ -910,9 +945,10 @@ export class Zombies {
     if (nach) { a = u.mixer!.clipAction(nach); u.aktionen.set(c, a); }
     a ??= u.aktionen.get('gehen');
     if (!a) return;
-    // 23.12.: Schleifen je Zombie ±8 % schneller oder langsamer und mit eigener Phase – Nachbarn liefen sonst im Gleichschritt
+    // 23.12.: Stand-Schleife je Zombie ±8 % schneller oder langsamer, alle Schleifen mit eigener Phase – Nachbarn liefen sonst im Gleichschritt
     const schleife = SCHLEIFE.has(c) && !!u.streu;
-    a.timeScale = schleife ? tempo * (0.92 + u.streu![4]! * 0.16) : tempo;
+    // Laufclips streuen nur in der Phase: ihr Tempo gehört zum Boden (gangWahl), jede Abweichung wäre Gleiten
+    a.timeScale = schleife && c === 'stehen' ? tempo * (0.92 + u.streu![4]! * 0.16) : tempo;
     if (u.jetzt === c) return;
     const alt = u.jetzt ? u.aktionen.get(u.jetzt) : undefined;
     a.reset().play();
@@ -1031,7 +1067,12 @@ export class Zombies {
         if (!brennt) { this.feuerWeg?.(u.feuer); u.feuer = undefined; this.brennende--; }
         else this.feuerSetzen?.(u.feuer, this.feuerPos.copy(u.obj.position).setY(u.obj.position.y + 0.9));
       }
-      const tempo = zb[5], zustand = u.totSeit !== undefined && jetzt - u.totSeit < 700 ? 4 : zb[6];
+      const tempo = zb[5];
+      // Anteil der Bewegung in Blickrichtung (nur wenn er sich merklich bewegt), geglättet
+      const wx = zb[1] - za[1], wy = zb[2] - za[2], wl = Math.hypot(wx, wy);
+      u.laengs ??= 1; if (wl > 0.02) u.laengs += ((wx * Math.sin(blick) + wy * Math.cos(blick)) / wl - u.laengs) * Math.min(1, dtU * 8);
+      const gang = gangWahl(art, tempo, u.laengs, u.jetzt === 'gehen' || u.jetzt === 'stapfen' || u.jetzt === 'rennen', this.vorlage?.clips.has('stapfen') ?? false);
+      const zustand = u.totSeit !== undefined && jetzt - u.totSeit < 700 ? 4 : zb[6];
       // weit weg: Animation seltener rechnen
       const fern = Math.hypot(u.obj.position.x - kx, u.obj.position.z - kz) > 60;
       if (zustand !== 3) u.seit = undefined;
@@ -1083,13 +1124,11 @@ export class Zombies {
           else u.seit += dtU;
           if (u.seit > pause) u.seit -= pause;
           // Im Gedränge beißt nur einer je 0,55 s (Server BISS_LUECKE): wer seit 1,6 s nicht gebissen hat, schlägt nicht mehr
-          // ins Leere, sondern drängelt (langsames Gehen auf der Stelle, Oberkörper wankt nach vorn); der nächste Biss setzt den Schlag
+          // ins Leere, sondern drängelt; der nächste Biss setzt den Schlag. Abends: Stand-Clip mit eigener Drück-Haltung (Schrittstellung, stemmt und
+          // kratzt, `gedraengeHaltung`) statt Geh-Clip – der lief sichtbar auf der Stelle, und das Wanken schob die Füße mit hin und her
           if (jetzt - (u.bissZeit ?? jetzt) > 1600 && u.seit > 0.42) {
             u.seit = 0.42; draengelt = true;
-            this.spielen(u, 'gehen', 0.4);
-            const w = Math.sin(jetzt / 260 + u.kipp * 3) * 0.08;
-            u.obj.position.x += Math.sin(blick) * w; u.obj.position.z -= Math.cos(blick) * w;
-            u.obj.rotation.x = 0.12 + Math.abs(w);
+            this.spielen(u, 'stehen', 0.7 * cf);
           } else {
           // Ausholen länger als 0,6 s (Axt, Koloss): Clip langsamer durch das Ausholen ziehen
           const s = u.seit, ah = Math.min(1, 0.6 / A.ausholen);
@@ -1103,9 +1142,7 @@ export class Zombies {
           }
         }
         // Riese rennt nur beim Ansturm (Bit 4); beim Jagen stapft er schneller – im Renn-Clip lief er in Zeitlupe tief gebeugt (19.12. Abend)
-        else if (tempo > 2.6 * A.tempo && u.art !== RIESE) this.spielen(u, 'rennen', 0.72 * cf * Math.min(1.5, Math.max(1, tempo / (3.7 * A.tempo)))); // 20.12.: Läufer-Sprint – Schritte mit schneller, sonst rutschen die Füße
-        else if (tempo > 0.25 && (u.art === 3 || u.art === RIESE) && this.vorlage?.clips.has('stapfen')) this.spielen(u, 'stapfen', (0.55 + tempo * 0.22) * cf);
-        else if (tempo > 0.25) this.spielen(u, 'gehen', (0.45 + tempo * 0.18) * cf);
+        else if (gang) this.spielen(u, gang.clip, gang.rate);
         else this.spielen(u, 'stehen', 0.7 * cf);
         u.phase += dtU;
         // wer liegt, bewegt sich nicht mehr: Knochen bleiben, wie sie sind
@@ -1123,7 +1160,7 @@ export class Zombies {
           else if (u.ruck) { u.ruck.t += dtU; if (u.ruck.t > 0.45) u.ruck = undefined; else this.zucken(u, u.ruck); }
         }
         // Bläher-Bauch: Spine01 lokal x = vorn (13.12. per Seitenbild bestimmt: z 1,7 → schmal von der Seite, x 1,7 → tief), Spine02 hebt es wieder auf
-        if (u.bauch) { const sx = 1.6, sz = 1.15; u.bauch[0].scale.set(sx, 1, sz); if (u.bauch[1]) u.bauch[1].scale.set(1 / sx, 1, 1 / sz); }
+        if (u.bauch) { const sx = BAUCH.tief, sz = BAUCH.breit; u.bauch[0].scale.set(sx, 1, sz); if (u.bauch[1]) u.bauch[1].scale.set(1 / sx, 1, 1 / sz); }
       } else {
         // Platzhalter wanken lassen
         u.phase += dtU * (2 + tempo * 2);
