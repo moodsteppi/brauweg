@@ -78,6 +78,55 @@ export const WUENSCHE: Record<WunschArt, { text: string; dinge: [GeschenkArt, Ge
   schoen: { text: 'etwas Schönes', dinge: ['pappfigur', 'teppich', 'fernseher'] },
 };
 
+// ---------------------------------------------------------------- Ablauf der Runde: phasen, wuensche, geschenke, wertung
+
+export const UEBERGANG = {
+  /** So lange nach jedem Wechsel gilt der Übergang (Dämmerung, Morgen); er liegt IN der Phase und kostet keine Zeit. */
+  dauer: 3,
+  /** Nach dem letzten Gong bekommt höchstens so lange Aufschub, wer schon klettert oder gerade geprüft wird. */
+  nachlauf: 4,
+} as const;
+
+/** Nutzen eines Geschenks im Haus. Was er bewirkt, steht in handeln-mensch.ts und moebel.ts. */
+export type HausNutzen =
+  | 'sichtschutz' | 'ausruhen' | 'kraft' | 'ueberdecktLaerm' | 'laermAnderswo' | 'leiseZiehen' | 'klingeln' | 'dekoration';
+/** Nutzen für die Flucht. Seil, Feder und Löffel sind zugleich Material, `stufe` steht auch in MOEBEL. */
+export type FluchtNutzen = 'seil' | 'feder' | 'loeffel' | 'stufe' | 'verdecktTunnel' | 'wecktAnderswo' | 'attrappe';
+
+/** Alle acht Geschenke mit beiden Nutzen. Dem Ball fehlt der zweite mit Absicht. */
+export const GESCHENKE: Record<GeschenkArt, { haus: HausNutzen; flucht: readonly FluchtNutzen[] }> = {
+  decke: { haus: 'sichtschutz', flucht: ['seil'] },
+  sofa: { haus: 'ausruhen', flucht: ['feder', 'stufe'] },
+  suppe: { haus: 'kraft', flucht: ['loeffel'] },
+  fernseher: { haus: 'ueberdecktLaerm', flucht: ['stufe'] },
+  ball: { haus: 'laermAnderswo', flucht: [] },
+  teppich: { haus: 'leiseZiehen', flucht: ['verdecktTunnel'] },
+  wecker: { haus: 'klingeln', flucht: ['wecktAnderswo'] },
+  pappfigur: { haus: 'dekoration', flucht: ['attrappe'] },
+};
+
+export const LIEFERUNG = {
+  /** Alles ab dieser Größe kommt in einer Kiste, die leer stehen bleibt. */
+  mitKiste: ['mittel', 'schwer'] as readonly Gewicht[],
+  /** So viel Platz bleibt vor und hinter jeder Tür frei, damit ein Sofa kein Zimmer abriegelt. */
+  tuerFrei: 0.7,
+  /** Schrittweite der Suche nach einem freien Platz. */
+  raster: 0.1,
+} as const;
+
+export const AUSZEICHNUNG = {
+  /** Ab so vielen Sekunden am Loch zählt jemand als Gräber. */
+  grabenAb: 5,
+  /** So nah muss jemand am geprüften Möbel stehen, damit der Bluff ihm gehört. */
+  bluffWeite: 1.5,
+  /** Ab so vielen Sekunden im Versteck. */
+  versteckAb: 5,
+  /** Ab so vielen gezogenen oder getragenen Metern. */
+  schleppenAb: 5,
+  /** Ab so vielen erfüllten Wünschen gilt das Alien als großzügig. */
+  grosszuegigAb: 4,
+} as const;
+
 export interface MoebelWerte {
   /** Breite (x), Tiefe (z), Höhe ohne Drehung. Die Modelle in modelle/ halten dieselben Maße ein. */
   b: number;

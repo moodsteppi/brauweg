@@ -544,6 +544,11 @@ export interface Kontext {
    */
   zufall(): number;
   melde(ereignis: EreignisInhalt): void;
+  /**
+   * Was seit diesem Ereignis gemeldet wurde, zum Zählen (wertung.ts). Fehlt in von Hand gebauten Kontexten.
+   * Nur für den Kern: Was davon ein Gerät erfährt, entscheidet weiterhin allein sicht.ts.
+   */
+  ereignisseSeit?(nr: number): readonly Ereignis[];
   /** Lärm machen. Einziger Weg dafür, laerm.ts wertet aus. */
   geraeusch(art: GeraeuschArt, x: number, z: number, staerke: number, von?: MenschId | null): void;
 }
