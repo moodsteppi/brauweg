@@ -3,11 +3,14 @@
 // Kacheln werden um die Kamera nachgeladen und wieder freigegeben.
 import { bodenDetail } from './bodendetail.ts';
 import * as THREE from 'three';
-import { auspacken, grkPuffer } from '../../../raid-kern/src/kachelformat.ts';
+import { auspacken, grkEntpacken } from '../../../raid-kern/src/kachelformat.ts';
+import { Leitung, rang } from './kachelladen.ts';
 import type { Kulissenautos } from './kulissenautos.ts';
 import type { Truemmer } from './rammen/truemmer.ts';
 import { KACHEL, RASTER, kachelName, hoeheVon, type Gelaende } from '../../../raid-kern/src/welt.ts';
 import { WAHRZEICHEN_GLSL, WAHRZEICHEN_GRUPPEN, wahrzeichenGruppe, wahrzeichenStil } from './wahrzeichenstil.ts';
+import { UEBERGANGSFARBEN } from './uebergangsfarben.ts';
+import { LATERNEN_GLSL, fensterFinden, kachelLicht, kachelLichtWeg, lampenFinden, laternenUniforms, waendeFinden } from './laternen.ts';
 import { schilderLaden, schilderMesh } from './schilder.ts';
 import { fahnenLaden, fahnenMesh } from './fahnen.ts';
 import { INNEN_STREU, INNEN_HIMMEL } from './moebelbild.ts';
@@ -16,10 +19,16 @@ import * as R from '../grafik/relief.ts';
 export { SCHATTEN_EBENE };
 import { DETAIL_KOPF, DETAIL_WAND, DETAIL_FENSTER, detailUniforms } from './hausdetail/shader.ts';
 import type { Hausdetail } from './hausdetail/index.ts';
+/**
+ * Nur in brauweg (23.12.2026): Ordner der Stadtkacheln mit Fassung im Namen. Die Kacheln seit dem 23.12. (GRK2) kann älterer Code
+ * nicht lesen, und Bilder hält der Browser bis zu einer Stunde vor – unter dem alten Namen träfen neuer Code und alte Kacheln
+ * aufeinander. Ändert sich das Format wieder, bekommt der Ordner eine neue Nummer.
+ */
+const KACHELORDNER = 'kacheln2';
 const SCHATTEN_STELLVERTRETER = typeof location === 'undefined' || !location.search.includes('ohneschattenstellvertreter');
 
 /** hausdetail: aufgewertete Häuser (hausdetail/index.ts) */
-export interface StadtOptionen { radius: number; fein: number; schatten: boolean; kulisse?: Kulissenautos; hausdetail?: Hausdetail; truemmer?: () => Truemmer | undefined }
+export interface StadtOptionen { radius: number; fein: number; schatten: boolean; kulisse?: Kulissenautos; hausdetail?: Hausdetail; truemmer?: () => Truemmer | undefined; /** Kacheln gleichzeitig in Arbeit (3) */ zugleich?: number }
 
 const texLader = new THREE.TextureLoader();
 function ladeTex(url: string, farbe = true, nah = false): Promise<THREE.Texture> {
@@ -64,12 +73,14 @@ const lochGlsl = (p: string) => `#include <clipping_planes_fragment>
 for (int li = 0; li < 6; li++) { if (li >= uLochN) break; vec3 ld = ${p} - uLochA[li].xyz;
   if (abs(ld.y) < uLochB[li].z && abs(dot(ld.xz, uLochB[li].xy)) < 0.4 && abs(dot(ld.xz, vec2(-uLochB[li].y, uLochB[li].x))) < uLochA[li].w) discard; }`;
 const lochUniforms = (u: Record<string, { value: unknown }>) => { u.uLochN = WANDLOCH.zahl; u.uLochA = WANDLOCH.a; u.uLochB = WANDLOCH.b; };
+const PARALLEL = Math.max(1, Math.min(4, Math.floor(((typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 4) / 3)));
 /** wz: 0 = normale Häuser (ohne Wahrzeichen-Code), 1–4 = Wahrzeichen-Gruppe (siehe wahrzeichenGruppe) */
 export function fassadenMaterial(nacht: { value: number }, wz = 0, detail = false) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0 });
   m.customProgramCacheKey = () => `fass-${wz}${detail ? '-hausdetail' : ''}`;
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uNacht = nacht; sh.uniforms.tRausch = { value: rauschTabelle() }; sh.uniforms.tRelief = { value: R.reliefTafel() }; lochUniforms(sh.uniforms); if (detail) detailUniforms(sh.uniforms);
+    if (!wz) sh.uniforms.uUeber = { value: UEBERGANGSFARBEN };
+    sh.uniforms.uNacht = nacht; sh.uniforms.tRausch = { value: rauschTabelle() }; sh.uniforms.tRelief = { value: R.reliefTafel() }; lochUniforms(sh.uniforms); laternenUniforms(sh.uniforms); if (detail) detailUniforms(sh.uniforms);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', (detail ? '#include <common>\nattribute vec4 loch; varying vec4 vLoch;' : '#include <common>') + '\nattribute vec3 fass; attribute vec4 stil; attribute float art;\nvarying vec3 vFass; varying vec4 vStil; varying float vArt; varying vec3 vHausW;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFass = fass; vStil = stil; vArt = art;' + (detail ? ' vLoch = loch;' : ''))
@@ -77,8 +88,8 @@ export function fassadenMaterial(nacht: { value: number }, wz = 0, detail = fals
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <clipping_planes_fragment>', lochGlsl('vHausW'))
       .replace('#include <common>', `#include <common>
-${LOCH_KOPF}
-uniform float uNacht; uniform sampler2D tRelief;
+${LOCH_KOPF}${LATERNEN_GLSL}
+uniform float uNacht; uniform sampler2D tRelief;${wz ? '' : ` uniform vec3 uUeber[${UEBERGANGSFARBEN.length}];`}
 varying vec3 vFass; varying vec4 vStil; varying float vArt; varying vec3 vHausW;
 uniform sampler2D tRausch;
 float h21(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
@@ -116,8 +127,8 @@ ${detail ? `  { // hausdetail: Achsen aus der Wandnormale statt aus den Bildschi
   float art = floor(vArt + 0.5);
   vec3 farbe = vec3(0.5); float rau = 0.92;
   if (art > 15.5) {
-${wz > 0 ? wahrzeichenStil(wz) : 'farbe = vec3(0.6, 0.5, 0.45);'}
-  } else {
+${wz > 0 ? wahrzeichenStil(wz) : `farbe = art == 49.0 || art == 50.0 || art == 51.0 || art == 67.0 || art == 68.0 || art == 90.0 ? vStil.rgb : uUeber[int(min(art, ${UEBERGANGSFARBEN.length - 1}.0))];`}
+  } else { //HAUS
   bool fw = mod(art, 2.0) > 0.5, laden = mod(floor(art / 2.0), 2.0) > 0.5, neben = mod(floor(art / 4.0), 2.0) > 0.5; bool echt = mod(floor(art / 8.0), 2.0) > 0.5;
   // 12.12. spät: Epoche aus OSM-Baujahr (backen.ts, niedrigstes Bit von Rot/Grün): 2 = 1945–1989 schlicht, 3 = ab 1990 modern
   float epo = mod(floor(vStil.r * 255.0 + 0.5), 2.0) + 2.0 * mod(floor(vStil.g * 255.0 + 0.5), 2.0);
@@ -601,6 +612,7 @@ ${detail ? DETAIL_FENSTER : ''}
     }
   }
 ${detail ? DETAIL_WAND : ''}
+  //HAUSENDE
   }
   diffuseColor.rgb = farbe;
   roughnessFactor = rau;
@@ -608,8 +620,11 @@ ${R.FASSADE_ENDE}
 }`)
       .replace('#include <normal_fragment_maps>', detail ? '#include <normal_fragment_maps>' : R.FASSADE_NORMALE) // hausdetail bringt eigene Normalen mit
       .replace('#include <lights_fragment_end>', R.glasSpiegelt('glasig'))
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += leuchten;');
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += leuchten + diffuseColor.rgb * laternenlicht(vHausW);');
     if (detail) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(mat3(viewMatrix) * (dT * dN.x + dB * dN.y + dA * max(dN.z, 0.05)));');
+    // 23.12. (`kalthaenger.cjs`): Wahrzeichen-Programme ohne den Normalhaus-Code (Art immer über 15) – beim ersten Zeichnen stand das
+    // Bild je Programm 1–2,5 s, weil der Treiber alles mitübersetzte
+    if (wz > 0) sh.fragmentShader = sh.fragmentShader.replace(/\/\/HAUS\n[\s\S]*\/\/HAUSENDE\n/, '\n');
   };
   return m;
 }
@@ -846,21 +861,24 @@ reflectedLight.indirectDiffuse *= vec3(${INNEN_HIMMEL}); reflectedLight.indirect
 // ---------------------------------------------------------------------------
 /** Nässe der Fahrbahn 0..1 (nachts: Pfützen glänzen im Mond- und Feuerlicht) – haupt.ts setzt es aus dem Nachtanteil */
 export const BODEN_NASS = { value: 0 };
+/** Regennässe auf Pflaster, Platten und Schotter 0..1 (wetter.ts), nur am Tag: nachts höbe sich davor niemand mehr ab; bei 0 sieht der Boden aus wie ohne Wetter */
+export const BODEN_REGEN = { value: 0 };
 function bodenMaterial(luft: THREE.Texture, karte: THREE.Texture) {
   const m = new THREE.MeshStandardMaterial({ map: luft, roughness: 0.95, metalness: 0 });
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uKarte = { value: karte }; sh.uniforms.uNass = BODEN_NASS; sh.uniforms.tRelief = { value: R.reliefTafel() };
+    sh.uniforms.uKarte = { value: karte }; sh.uniforms.uNass = BODEN_NASS; sh.uniforms.uRegenNass = BODEN_REGEN; sh.uniforms.tRelief = { value: R.reliefTafel() }; laternenUniforms(sh.uniforms);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWelt;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWelt = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
 ${R.RELIEF_KOPF}
-uniform sampler2D uKarte; uniform float uNass; varying vec3 vWelt;
+uniform sampler2D uKarte; uniform float uNass, uRegenNass; varying vec3 vWelt;${LATERNEN_GLSL}
 float h21(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 float rauschen(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
   return mix(mix(h21(i), h21(i+vec2(1,0)), f.x), mix(h21(i+vec2(0,1)), h21(i+vec2(1,1)), f.x), f.y); }
 float fbm(vec2 p){ return 0.5 * rauschen(p) + 0.3 * rauschen(p * 2.7) + 0.2 * rauschen(p * 7.1); }`)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * laternenlicht(vWelt);')
       .replace('#include <map_fragment>', `#include <map_fragment>
 float bodenRau = 0.95, bodenAnteil = 0.0; ${R.BODEN_VORHER}
 {
@@ -1056,6 +1074,9 @@ float bodenRau = 0.95, bodenAnteil = 0.0; ${R.BODEN_VORHER}
     // (runde11/rg_theater.png) – dort Luftbild nur noch als Helligkeit, Platten deckender
     if (klasse == 11.0) { luft = mix(luft, vec3(dot(luft, vec3(0.3, 0.59, 0.11))), 0.85); anteil = 0.75; }
   }
+  if (uRegenNass > 0.0 && klasse != 1.0 && klasse != 7.0 && klasse != 4.0 && klasse != 10.0 && klasse != 5.0 && klasse != 6.0) { // Regen auf Stein; Asphalt macht uNass, Gras bleibt matt
+    d *= 1.0 - 0.09 * uRegenNass; rau = mix(rau, 0.4, uRegenNass); neig *= 1.0 - 0.5 * uRegenNass;
+  }
   anteil *= 1.0 - smoothstep(60.0, 220.0, dist);
   // Luftbild-Helligkeit (Schatten der Bäume, Flecken) etwas auf die Details übertragen
   float hl = dot(luft, vec3(0.3, 0.59, 0.11));
@@ -1159,19 +1180,27 @@ interface Kachel {
   boden?: THREE.Mesh; daecher?: THREE.Mesh; schilder?: THREE.Mesh; fahnen?: THREE.Mesh; laedt: boolean;
   /** Bodenkarte (Klassen) für klasseBei – Bild der Textur, auf der CPU erst bei Bedarf ausgelesen */
   karte?: THREE.Texture; klassen?: Uint8Array;
+  /** Straßenlaternen (laternen.ts): x, Höhe, z je Lampe */
+  lampen?: number[];
 }
 
 export class Stadt {
   readonly gruppe = new THREE.Group();
   private kacheln = new Map<string, Kachel>();
   private laufend = 0;
-  /** Fehlversuche je Kachel (danach ohne Cache)*/
-  private versuche = new Map<string, number>();
+  /** alle Abrufe der Kacheln: Stillstand statt fester Uhr, siehe kachelladen.ts */
+  readonly leitung: Leitung;
+  /** Kacheln, die gerade in Sichtweite sein sollen, mit Abstand (für den Ladebildschirm) */
+  private gewuenscht: { name: string; i: number; j: number; d: number }[] = [];
+  /** gescheitertes Nachladen erst ab dieser Zeit wieder versuchen */
+  private wiederAb = new Map<string, number>();
+  /** so oft fehlte einer Kachel schon ein Bild */
+  private fehlte = new Map<string, number>();
   readonly nacht = { value: 0 };
   private wandMats = [...Array.from({ length: WAHRZEICHEN_GRUPPEN + 1 }, (_, g) => fassadenMaterial(this.nacht, g)), fassadenMaterial(this.nacht, 0, true)]; // letzte Gruppe: hausdetail
   private innenMat = innenMaterial(this.nacht);
 
-  constructor(private gel: Gelaende, private opt: StadtOptionen) {}
+  constructor(private gel: Gelaende, private opt: StadtOptionen) { this.leitung = new Leitung((opt.zugleich ?? 3) * 2); }
 
   hoehe = (x: number, y: number) => hoeheVon(this.gel, x, y);
 
@@ -1196,22 +1225,18 @@ export class Stadt {
     return k.klassen[Math.min(n - 1, Math.floor((1 - fy) * n)) * n + Math.min(n - 1, Math.floor(fx * n))];
   }
 
-  /** Kamera in Datenkoordinaten (x Ost, y Nord) */
-  aktualisieren(x: number, y: number) {
+  /** Kamera in Datenkoordinaten (x Ost, y Nord); mit Blickrichtung kommen die Kacheln vor einem zuerst */
+  aktualisieren(x: number, y: number, gier?: number) {
     const r = this.opt.radius;
-    const wunsch: { i: number; j: number; d: number }[] = [];
+    const wunsch: { i: number; j: number; d: number; rang: number }[] = [];
     for (let i = 0; i < RASTER.nx; i++) for (let j = 0; j < RASTER.ny; j++) {
       const cx = RASTER.x0 + (i + 0.5) * KACHEL, cy = RASTER.y0 + (j + 0.5) * KACHEL;
       const d = Math.max(0, Math.hypot(cx - x, cy - y) - KACHEL * 0.7);
-      if (d < r) wunsch.push({ i, j, d });
+      if (d < r) wunsch.push({ i, j, d, rang: rang(cx - x, cy - y, d, gier) });
     }
-    wunsch.sort((a, b) => a.d - b.d);
-    for (const w of wunsch) {
-      const name = kachelName(w.i, w.j);
-      const k = this.kacheln.get(name);
-      if (!k && this.laufend < 3) this.laden(w.i, w.j, w.d < this.opt.fein ? 'gross' : 'klein');
-      else if (k && !k.laedt && k.stufe === 'klein' && w.d < this.opt.fein && this.laufend < 3) this.verfeinern(k);
-    }
+    wunsch.sort((a, b) => a.rang - b.rang);
+    this.gewuenscht = wunsch.map((w) => ({ name: kachelName(w.i, w.j), i: w.i, j: w.j, d: w.d }));
+    this.nachlegen();
     for (const [name, k] of this.kacheln) {
       if (k.laedt) continue;
       const cx = RASTER.x0 + (k.i + 0.5) * KACHEL, cy = RASTER.y0 + (k.j + 0.5) * KACHEL;
@@ -1222,8 +1247,20 @@ export class Stadt {
         k.luft?.dispose(); (k.boden?.material as THREE.Material | undefined)?.dispose(); (k.daecher?.material as THREE.Material | undefined)?.dispose();
         if (k.schilder) { const sm = k.schilder.material as THREE.MeshStandardMaterial; sm.map?.dispose(); sm.dispose(); }
         if (k.fahnen) { const fm = k.fahnen.material as THREE.MeshStandardMaterial; fm.map?.dispose(); fm.dispose(); }
-        this.kacheln.delete(name); this.opt.hausdetail?.kachelWeg(name);
+        this.kacheln.delete(name); kachelLichtWeg(name); this.opt.hausdetail?.kachelWeg(name);
       }
+    }
+  }
+
+  /** freie Ladeplätze füllen – auch gleich, wenn eine Kachel fertig ist, statt bis zum nächsten Rundgang zu warten */
+  private nachlegen() {
+    const jetzt = performance.now(), zugleich = this.opt.zugleich ?? 3;
+    for (const w of this.gewuenscht) {
+      if (this.laufend >= zugleich) return;
+      if ((this.wiederAb.get(w.name) ?? 0) > jetzt) continue;
+      const k = this.kacheln.get(w.name);
+      if (!k) void this.laden(w.i, w.j, w.d < this.opt.fein ? 'gross' : 'klein');
+      else if (!k.laedt && k.stufe === 'klein' && w.d < this.opt.fein) void this.verfeinern(k);
     }
   }
 
@@ -1233,8 +1270,19 @@ export class Stadt {
     for (const k of this.kacheln.values()) if (k.schilder) (k.schilder.material as THREE.MeshStandardMaterial).emissiveIntensity = n;
   }
 
+  /** alle bisher gebrauchten Fassaden-Programme übersetzt und umgeschaltet */
+  get fassadenFertig() { return this.freigegeben && !this.schlange.length && !this.gruppeInArbeit.size; }
+  /** zählt hoch, wenn Kacheln mit Laternen dazukommen */
+  lampenStand = 0;
+  get lampen() { return [...this.kacheln.values()].map((k) => k.lampen ?? []); }
   get geladen() { return [...this.kacheln.values()].filter((k) => !k.laedt).length; }
   get ladend() { return this.laufend; }
+  /** Kacheln in Sichtweite: wie viele es sind und wie viele davon fertig sind (`bis`: nur die mit höchstens diesem Abstand) */
+  inSicht(bis = Infinity) {
+    let da = 0, gesamt = 0;
+    for (const w of this.gewuenscht) if (w.d <= bis) { gesamt++; const k = this.kacheln.get(w.name); if (k && !k.laedt) da++; }
+    return { da, gesamt, offen: gesamt - da };
+  }
 
   // 12.12.: Fassaden-Programme werden im Hintergrund übersetzt (KHR_parallel_shader_compile), nie beim Zeichnen – sonst blockiert
   // FXC unter Windows die Seite (bei Robin bis ~100 s, weißes Bild). Wahrzeichen einer noch nicht übersetzten Gruppe zeigen so lange
@@ -1245,15 +1293,17 @@ export class Stadt {
   private uebersetzer: { renderer: THREE.WebGLRenderer; kamera: THREE.Camera; szene: THREE.Scene } | null = null;
   private readonly sofort = typeof location !== 'undefined' && new URLSearchParams(location.search).has('aufnahme');
 
-  // Wahrzeichen-Gruppen nacheinander und erst nach dem Laden: parallel übersetzt belegen sie alle Übersetzer-Fäden, und jedes andere
-  // neue Material (Figur, Zombies) wartet dahinter – Messung 12.12.: 8 s Standbild direkt nach dem Ladebildschirm.
+  // 23.12. (`fassadenzeit.cjs`): nacheinander und erst nach dem Laden standen die Wahrzeichen beim ersten Besuch noch 53 s ohne Farben da.
+  // Jetzt gleich nach dem Haus-Programm und mehrere zugleich, aber nie alle Kerne: sonst wartet jedes andere neue Material dahinter (12.12.: 8 s Standbild)
   private freigegeben = false;
   private schlange: number[] = [];
+  /** öffentlich: Battle Royale (br/haupt.ts) ruft es nach dem Laden selbst; doppelt ist harmlos (Abgleich 23.12.) */
   wahrzeichenFreigeben() { this.freigegeben = true; this.naechsteGruppe(); }
   private naechsteGruppe() {
-    if (!this.freigegeben || this.gruppeInArbeit.size) return;
-    const g = this.schlange.shift();
-    if (g !== undefined) void this.uebersetzen(g).then(() => this.naechsteGruppe());
+    while (this.freigegeben && this.gruppeInArbeit.size < PARALLEL) {
+      const g = this.schlange.shift(); if (g === undefined) return;
+      void this.uebersetzen(g).then(() => this.naechsteGruppe());
+    }
   }
   private vormerken(g: number) {
     if (g === 0) { void this.uebersetzen(0); return; }
@@ -1285,7 +1335,9 @@ export class Stadt {
       setTimeout(warte, 100);
     });
     return renderer.compileAsync(wurzel, kamera, szene).then(fertig).then(() => {
-      geo.dispose();
+      // einmal (flächenlos) mitzeichnen: der Treiber übersetzt erst beim ersten Zeichnen zu Ende – so noch hinter dem Ladebildschirm
+      m.frustumCulled = false; m.castShadow = false; this.gruppe.add(wurzel);
+      let bilder = 0; m.onAfterRender = () => { if (bilder++ === 1) requestAnimationFrame(() => { this.gruppe.remove(wurzel); geo.dispose(); }); };
       this.gruppeInArbeit.delete(g); this.gruppeFertig.add(g);
       console.info('Fassaden-Programm', g, 'bereit nach', Math.round(performance.now() - t0), 'ms');
       this.gruppeWartet = this.gruppeWartet.filter((w) => { if (w.g !== g) return true; w.gruppe.materialIndex = g; return false; });
@@ -1303,13 +1355,15 @@ export class Stadt {
     for (const m of fassaden) m.material = this.wandMats[0];
     const rest = renderer.compileAsync(szene, kamera);
     for (const m of fassaden) m.material = this.wandMats;
-    return Promise.all([this.uebersetzen(0), rest]);
+    const alle = Promise.all([this.uebersetzen(0), rest]); void alle.then(() => this.wahrzeichenFreigeben());
+    return alle;
   }
 
   private async verfeinern(k: Kachel) {
     k.laedt = true; this.laufend++;
     try {
-      const t = await ladeTex(`kacheln/${k.i}_${k.j}.jpg`);
+      const t = await this.bild(`${KACHELORDNER}/${k.i}_${k.j}.jpg`);
+      if (!t) throw new Error('Luftbild fehlt');
       const alt = k.luft;
       k.luft = t; k.stufe = 'gross';
       for (const m of [k.boden, k.daecher]) if (m) { (m.material as THREE.MeshStandardMaterial).map = t; (m.material as THREE.Material).needsUpdate = true; }
@@ -1320,7 +1374,17 @@ export class Stadt {
         if (sm) { sm.receiveShadow = this.opt.schatten; k.schilder = sm; k.gruppe.add(sm); }
       }
       if (!k.fahnen) this.fahnenDazu(k);
-    } finally { k.laedt = false; this.laufend--; }
+    } catch (e) { // bleibt bei der kleinen Stufe und versucht es später (vorher hing der Ladeplatz für immer, wenn das Bild nie kam)
+      console.warn('Kachel', k.i, k.j, 'bleibt grob:', String(e));
+      this.wiederAb.set(kachelName(k.i, k.j), performance.now() + 15000);
+    } finally { k.laedt = false; this.laufend--; this.nachlegen(); }
+  }
+
+  private async bild(url: string, farbe = true, nah = false, frisch = false): Promise<THREE.Texture | null> {
+    const b = await this.leitung.holen(url, { frisch });
+    if (!b) return null;
+    const adresse = URL.createObjectURL(new Blob([b]));
+    try { return await ladeTex(adresse, farbe, nah); } finally { URL.revokeObjectURL(adresse); }
   }
 
   /** 21.12.: Fassadenfahnen mit Ladennamen (fahnen.ts) – wie die Schilder nur in der großen Stufe */
@@ -1337,25 +1401,28 @@ export class Stadt {
     this.kacheln.set(name, k);
     this.laufend++;
     try {
-      // 12.12.: hängt eine Kachel länger als 12 s (bei Robin blieb das Laden stehen), wird sie verworfen und neu angefordert
-      // Ab dem zweiten Versuch am Browser-Cache vorbei (bei Robin hing vermutlich ein Cache-Eintrag in der App)
-      const ab = performance.now(), versuch = this.versuche.get(name) ?? 0;
-      const neu = versuch > 0 ? `?neu=${Date.now()}` : '';
-      const [puffer, luft, karte] = await Promise.race([Promise.all([
-        fetch(`kacheln/${name}.grk${neu}`, versuch > 0 ? { cache: 'no-store' } : undefined).then((r) => { if (r.status >= 500) throw new Error(`Status ${r.status}`); return r; }).then((r) => (r.ok && !(r.headers.get('content-type') ?? '').includes('html') ? grkPuffer(r) : null)), // Dev-Server liefert für fehlende Randkacheln index.html mit 200
-        ladeTex(`kacheln/${name}${stufe === 'klein' ? '_klein' : ''}.jpg${neu}`).catch(() => null),
-        ladeTex(`kacheln/${name}_boden.png${neu}`, false, true).catch(() => null),
-      ]), new Promise<never>((_, nein) => setTimeout(() => nein(new Error('Kachel hängt')), versuch > 0 ? 8000 : 6000))]).then((a) => {
-        // jede Kachel hat Luftbild und Bodenkarte: fehlt eins, war das Netz weg → neu versuchen statt für immer ein Loch zu lassen (21.12.)
-        if ((!a[1] || !a[2]) && versuch < 6) throw new Error('Bild fehlt');
-        return a;
-      }).catch((e) => {
-        console.warn('Kachel', name, 'Versuch', versuch + 1, String(e), Math.round(performance.now() - ab), 'ms');
-        this.versuche.set(name, versuch + 1);
+      // 23.12.: jede Datei für sich, mit eigenem Neuversuch bei Stillstand (kachelladen.ts) – vorher warf eine feste Uhr nach 6 s die ganze
+      // Kachel weg, auf langsamen Leitungen und schwachen Rechnern immer wieder. Kleine Dateien zuerst, damit der Boden früh da ist
+      const basis = `${KACHELORDNER}/${name}`;
+      let teile: [ArrayBuffer | null, THREE.Texture | null, THREE.Texture | null];
+      try {
+        const frisch = this.wiederAb.has(name); // schon einmal gescheitert: nichts mehr aus dem Zwischenspeicher
+        const karte = this.bild(`${basis}_boden.png`, false, true, frisch), luft = this.bild(`${basis}${stufe === 'klein' ? '_klein' : ''}.jpg`, true, false, frisch);
+        const haeuser = this.leitung.holen(`${basis}.grk`, { frisch }).then((b) => (b ? grkEntpacken(b) : null)); // Randkacheln ohne Häuser haben keine Datei
+        const e = await Promise.allSettled([haeuser, luft, karte] as const), schief = e.find((q) => q.status === 'rejected');
+        if (schief) { for (const q of e.slice(1)) if (q.status === 'fulfilled') (q.value as THREE.Texture | null)?.dispose(); throw schief.reason; }
+        teile = e.map((q) => (q as PromiseFulfilledResult<unknown>).value) as typeof teile;
+        // jede Kachel hat Luftbild und Bodenkarte: fehlt eins, antwortete der Server gerade falsch (Neustart) → später noch einmal, statt für
+        // immer ein Loch zu lassen (21.12.). Nach drei Anläufen nehmen wir es hin, dann fehlt die Datei wirklich
+        const fehlt = this.fehlte.get(name) ?? 0;
+        if ((!teile[1] || !teile[2]) && fehlt < 3) { this.fehlte.set(name, fehlt + 1); teile[1]?.dispose(); teile[2]?.dispose(); throw new Error('Bild fehlt'); }
+      } catch (e) {
+        console.warn('Kachel', name, 'kommt später:', String(e));
+        this.wiederAb.set(name, performance.now() + 2000);
         if (this.kacheln.get(name) === k) this.kacheln.delete(name);
-        return [null, null, null] as const;
-      });
-      if (!this.kacheln.has(name)) return;
+        return;
+      }
+      const [puffer, luft, karte] = teile;
       const x0 = RASTER.x0 + i * KACHEL, y0 = RASTER.y0 + j * KACHEL;
       if (luft) k.luft = luft;
       // Boden
@@ -1428,6 +1495,10 @@ export class Stadt {
           if (!echt) { this.gruppeWartet.push({ geo: wg, gruppe: wg.groups[wg.groups.length - 1], g }); if (this.uebersetzer) this.vormerken(g); }
         }
         wg.computeBoundingSphere();
+        k.lampen = lampenFinden(wart, f.wpos as ArrayLike<number>, [42, 52]); this.lampenStand++;
+        // 23.12.: Hauswände halten das Laternenlicht auf, beleuchtete Erdgeschosse werfen Licht vor ihre Fenster (laternen.ts)
+        kachelLicht(name, waendeFinden(f.wpos as ArrayLike<number>, idx, (x, z) => this.hoehe(x, -z)),
+          f.ipos && f.ipos.length ? fensterFinden(f.iart as ArrayLike<number>, f.ipos as ArrayLike<number>, f.inor as ArrayLike<number>, f.ifass as ArrayLike<number>, f.iidx as ArrayLike<number>) : []);
         const waende = new THREE.Mesh(wg, this.wandMats);
         waende.castShadow = waende.receiveShadow = this.opt.schatten;
         k.gruppe.add(waende); this.opt.truemmer?.()?.kachelNeu(name, waende, x0, y0, KACHEL); // Straßenmöbel zum Umfahren
@@ -1480,7 +1551,7 @@ export class Stadt {
       }
       this.gruppe.add(k.gruppe);
     } finally {
-      k.laedt = false; this.laufend--;
+      k.laedt = false; this.laufend--; this.nachlegen();
     }
   }
 }

@@ -1,4 +1,5 @@
-// Rabenkrähen: sitzen auf Dachkanten und Baumwipfeln, suchen am Boden, krächzen; über den Befallsherden kreisen tagsüber einige.
+// Rabenkrähen: sitzen auf Dachkanten und Baumwipfeln, suchen am Boden, krächzen; tagsüber kreisen einige über den Befallsherden und
+// ganze Schwärme um die Türme von Johannis und Jacobi und über dem Markt. Ein Schuss in der Nähe jagt den Schwarm hoch und auseinander.
 import { befall, HERDE } from '../umwelt/befall.ts';
 import { h2, type UmweltBild, type UmweltKontext } from '../umwelt/typen.ts';
 import type { Bodenflecken } from './bodenflecken.ts';
@@ -12,12 +13,27 @@ import { eintragen, flieger, haltung, steuern, type Flieger, type Flugart } from
 const ZELLE = 54, WEIT = 160, ART: Flugart = { steig: 4.4, reise: 3.2, gleiten: 0.3, wende: 4, hoch: 3.4 };
 interface Platz { x: number; y: number; h: number; kurs: number; boden: boolean }
 interface Kraehe extends Flieger { platz: Platz | null; fliegt: boolean; bis: number; tun: 'steht' | 'huepft' | 'hackt' | 'ruft' | 'putzt'; zx: number; zy: number; rufe: number }
+/** Kreisflug: Mitte, Radius und Höhe über Grund (von, dazu Spanne), Zahl am PC und am Handy, Größe, ab hier nicht mehr gezeichnet (m) */
+interface Kreis { x: number; y: number; r: number; dr: number; h: number; dh: number; zahl: number; wenig: number; gross: number; weit: number }
+export const KREISE: Kreis[] = [
+  ...HERDE.map(([x, y, r]): Kreis => ({ x, y, r: r * 0.28, dr: r * 0.42, h: 21, dh: 13, zahl: 5, wenig: 0, gross: 1.02, weit: 260 })),
+  // Turmhelme von Johannis und Jacobi, oberhalb der Galerien; der Markt tiefer, sonst steht der Schwarm oben aus dem Bild
+  { x: -251.5, y: 516, r: 13, dr: 13, h: 42, dh: 20, zahl: 18, wenig: 8, gross: 1.35, weit: 420 },
+  { x: -110, y: 734.5, r: 11, dr: 11, h: 36, dh: 18, zahl: 14, wenig: 6, gross: 1.35, weit: 420 },
+  { x: -133, y: 490, r: 11, dr: 12, h: 17, dh: 11, zahl: 10, wenig: 5, gross: 1.15, weit: 260 },
+];
+/** So weit scheucht ein Schuss den Kreis auf (m), so lange bleibt er unruhig (s) */
+const SCHRECK_WEIT = 75, SCHRECK_DAUER = 14;
+
 interface Schar { x: number; y: number; plaetze: Platz[]; tiere: Kraehe[]; saat: number }
 
 export class Kraehen {
   private scharen = new Map<string, Schar | null>(); private suche = 0; private tick = 0;
-  private kreisend: Flieger[] = HERDE.flatMap((_, i) => Array.from({ length: 5 }, (_, n) => ({ ...flieger(0, 0, 0, 0, 5, h2(i * 9 + n, 7)), auf: 1, gross: 1.02 })));
-  constructor(private k: UmweltKontext, private bild: Tiergruppe, private schatten: Tiergruppe | null, private form: Form, private flecken: Bodenflecken, private wege: Fahrwege) {}
+  // Erst im Konstruktor: Ein Feld würde vor `k` angelegt und fände es noch nicht
+  private kreise: { o: Kreis; schreck: number; unruhe: number; vor: number; tiere: (ReturnType<typeof flieger> & { auf: number; gross: number })[] }[];
+  constructor(private k: UmweltKontext, private bild: Tiergruppe, private schatten: Tiergruppe | null, private form: Form, private flecken: Bodenflecken, private wege: Fahrwege) {
+    this.kreise = KREISE.map((o, i) => ({ o, schreck: 0, unruhe: 0, vor: 0, tiere: Array.from({ length: k.handy ? o.wenig : o.zahl }, (_, n) => ({ ...flieger(0, 0, 0, 0, 5, h2(i * 9 + n, 7)), auf: 1, gross: o.gross })) }));
+  }
   get liste() { return [...this.scharen.values()].filter((s): s is Schar => !!s); }
 
   private gruenden(i: number, j: number): Schar | null | undefined {
@@ -55,18 +71,24 @@ export class Kraehen {
         this.bewegen(s, q, dt, b, nacht); eintragen(q, this.form, this.bild, b, WEIT, 6, 22, this.k.hoehe(q.x, q.y), q.fliegt || q.platz?.boden ? this.schatten : null, 1.45, this.flecken);
       }
     }
-    if (!nacht) this.kreisen(b);
+    const da = Math.min(1, (0.6 - this.k.nacht.value) / 0.15); if (da > 0) this.kreisen(b, da);
   }
-  /** über den Herden: weite Kreise, Ort allein aus der Uhr */
-  private kreisen(b: UmweltBild) {
-    HERDE.forEach(([hx, hy, hr], i) => {
-      if (Math.hypot(hx - b.kx, hy - b.ky) > 260) return; const boden = this.k.hoehe(hx, hy);
-      for (let n = 0; n < 5; n++) {
-        const q = this.kreisend[i * 5 + n], R = hr * (0.28 + q.saat * 0.42), w = q.saat * 6.28 + (b.zeit * 6.5) / R + Math.sin(b.zeit * 0.13 + n) * 0.5, wob = Math.sin(b.zeit * 0.21 + n * 2) * 0.3;
-        q.x = hx + Math.cos(w) * R * (1 + wob * 0.4); q.y = hy + Math.sin(w) * R; q.h = boden + 21 + q.saat * 13 + Math.sin(b.zeit * 0.17 + n * 1.7) * 2.5; q.kurs = w + Math.PI / 2; q.roll = -0.32 - wob * 0.4; q.neig = -0.26; q.kopf = -0.7;
-        const gleitet = Math.sin(b.zeit * 0.5 + q.saat * 40) > -0.25; q.staerke += ((gleitet ? 0.05 : 0.75) - q.staerke) * Math.min(1, b.dt * 3); q.schlag += b.dt * 3; eintragen(q, this.form, this.bild, b, 320, 6, 22, boden, null);
-      }
-    });
+  /** weite Kreise, Ort allein aus der Uhr; nur nach einem Knall weichen sie davon ab. Mit der Nacht werden sie kleiner und sind fort */
+  private kreisen(b: UmweltBild, da: number) {
+    for (const s of this.kreise) {
+      const { o } = s, fern = Math.hypot(o.x - b.kx, o.y - b.ky);
+      if (!s.tiere.length || fern > o.weit) { s.schreck = s.unruhe = 0; continue; }
+      s.schreck = Math.max(0, s.schreck - b.dt / SCHRECK_DAUER);
+      if (b.knalle.some((e) => Math.hypot(e.x - o.x, e.y - o.y) < SCHRECK_WEIT * Math.sqrt(e.staerke))) { if (s.schreck < 0.5) stimmen.kraechzen(o.x, o.y, b, 4); s.schreck = 1; }
+      // schnell hoch, langsam zurück
+      s.unruhe += (s.schreck - s.unruhe) * Math.min(1, b.dt * (s.schreck > s.unruhe ? 1.6 : 0.5)); s.vor += b.dt * s.unruhe * 7;
+      const boden = this.k.hoehe(o.x, o.y), u = s.unruhe;
+      s.tiere.forEach((q, n) => {
+        const R = o.r + q.saat * o.dr, w = q.saat * 6.28 + n * 1.7 + (b.zeit * 6.5 + s.vor) / R + Math.sin(b.zeit * 0.13 + n) * 0.5, wob = Math.sin(b.zeit * 0.21 + n * 2) * 0.3, W = R * (1 + u * (0.45 + q.saat * 0.7));
+        q.x = o.x + Math.cos(w) * W * (1 + wob * 0.4); q.y = o.y + Math.sin(w) * W; q.h = boden + o.h + h2(n, 23) * o.dh + Math.sin(b.zeit * 0.17 + n * 1.7) * 2.5 + u * (3 + 8 * h2(n, 29)); q.kurs = w + Math.PI / 2; q.roll = -0.32 - wob * 0.4; q.neig = -0.26 + u * 0.2; q.kopf = -0.7;
+        const gleitet = u < 0.25 && Math.sin(b.zeit * 0.5 + q.saat * 40) > -0.25; q.staerke += ((gleitet ? 0.05 : 0.75) - q.staerke) * Math.min(1, b.dt * 3); q.schlag += b.dt * (3 + u * 1.6); q.gross = o.gross * da; eintragen(q, this.form, this.bild, b, 460, 6, 22, boden, null);
+      });
+    }
   }
   private bewegen(s: Schar, q: Kraehe, dt: number, b: UmweltBild, nacht: boolean) {
     const p = q.platz!; q.bis -= dt;

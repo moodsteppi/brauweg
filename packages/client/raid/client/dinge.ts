@@ -9,8 +9,9 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { ARTEN, DINGE, type Art, type DingZeile } from '../../../raid-kern/src/kampf.ts';
 import { STUFEN } from '../../../raid-kern/src/seltenheit.ts';
 import { istKiste } from './kisten.ts';
+import { imLaternenlicht } from './laternen.ts';
 
-const RING_FARBE: Record<string, number> = { nah: 0xc8c8c8, fern: 0xff9a3c, muni: 0xf2d24b, heil: 0x6fe07a, wert: 0xffd36b, bau: 0xb08050, schild: 0x4aa8ff };
+const RING_FARBE: Record<string, number> = { nah: 0xc8c8c8, fern: 0xff9a3c, muni: 0xf2d24b, heil: 0x6fe07a, wert: 0xffd36b, bau: 0xb08050, schild: 0x4aa8ff, wurf: 0xff7a4a };
 // 19.12.: Waffen leuchten in der Farbe ihrer Seltenheit (Schlüssel s0 … s4), alles andere wie bisher nach Sorte
 STUFEN.forEach((s, k) => { RING_FARBE['s' + k] = s.farbe; });
 const ringSchluessel = (q: DingZeile) => { const a = ARTEN[q[1]], typ = DINGE[a].typ; return (typ === 'nah' || typ === 'fern') && a !== 'faust' ? 's' + (q[6] ?? 0) : typ; };
@@ -67,6 +68,7 @@ function muster(m: THREE.MeshStandardMaterial, art: 0 | 1 | 2) {
   m.customProgramCacheKey = () => 'muster' + art;
 }
 muster(M.holz, 0); muster(M.stahl, 1); muster(M.dunkel, 1); muster(M.klinge, 1); muster(M.griff, 2);
+for (const m of Object.values(M)) imLaternenlicht(m);
 
 function kreuzTextur() {
   const c = document.createElement('canvas'); c.width = c.height = 64;
@@ -87,6 +89,19 @@ function box(w: number, h: number, t: number, m: THREE.Material, x = 0, y = 0, z
 function zyl(r: number, h: number, m: THREE.Material, x = 0, y = 0, z = 0, liegend = false) {
   const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 14), m); o.position.set(x, y, z); if (liegend) o.rotation.z = Math.PI / 2; o.castShadow = true; return o;
 }
+/** Lichtsäule/Lichtstrahl (offener Zylinder) mit weichen Rändern: zum Umriss hin durchsichtig. Ohne das stand über der offenen Kiste
+ *  ein hartkantiges gelbes Rechteck, das den Deckel durchschnitt (23.12., Bilder zu 25b695b2). */
+function weicherRand(m: THREE.MeshBasicMaterial): THREE.MeshBasicMaterial {
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = 'varying vec3 vRandN; varying vec3 vRandV;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+  vRandN = normalMatrix * normal; vRandV = -mvPosition.xyz;`);
+    sh.fragmentShader = 'varying vec3 vRandN; varying vec3 vRandV;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+  float randK = abs(dot(normalize(vRandN), normalize(vRandV))); diffuseColor.a *= randK * randK;`);
+  };
+  m.customProgramCacheKey = () => 'weicherRand';
+  return m;
+}
+
 /** Rohr entlang z (Lauf, Zielfernrohr): Mitte bei (x, y, z), Länge l, Radien hinten/vorn */
 function rohr(r0: number, r1: number, l: number, m: THREE.Material, x = 0, y = 0, z = 0, seg = 12) {
   const o = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, l, seg), m); o.rotation.x = Math.PI / 2; o.position.set(x, y, z); o.castShadow = true; return o;
@@ -611,7 +626,7 @@ export class Dinge {
   /** 19.12. Nacht: unten (bis ~1,7 m bei 7 m Höhe) schwach – sonst überstrahlt die Säule den aufspringenden Deckel */
   private saeuleGeo = (() => {
     const g = new THREE.CylinderGeometry(0.32, 0.42, 1, 20, 28, true).translate(0, 0.5, 0), p = g.getAttribute('position'), f = new Float32Array(p.count * 3);
-    for (let i = 0; i < p.count; i++) { const y = p.getY(i), k = Math.min(1, Math.max(0, (y - 0.08) / 0.16)), v = 0.12 + 0.88 * k * k * (3 - 2 * k); f[i * 3] = f[i * 3 + 1] = f[i * 3 + 2] = v; }
+    for (let i = 0; i < p.count; i++) { const y = p.getY(i), k = Math.min(1, Math.max(0, (y - 0.08) / 0.16)), o = Math.min(1, Math.max(0, (1 - y) / 0.45)), v = (0.12 + 0.88 * k * k * (3 - 2 * k)) * o * o * (3 - 2 * o); f[i * 3] = f[i * 3 + 1] = f[i * 3 + 2] = v; }
     g.setAttribute('color', new THREE.BufferAttribute(f, 3)); return g;
   })();
   /** 19.12. Abend: Funkenstoß beim Aufschnappen (mit der Lichtsäule) – Funken in Stufenfarbe fliegen hoch und rieseln, höchstens 120 */
@@ -623,8 +638,10 @@ export class Dinge {
   private funkenFarbe = new THREE.Color();
   /** 19.12.: Episch/Legendär am Boden – schmaler Lichtstrahl 2,6 m in Stufenfarbe (von Weitem zu sehen), höchstens 48 */
   private strahlen = (() => {
-    const geo = new THREE.CylinderGeometry(0.05, 0.13, 2.6, 10, 1, true).translate(0, 1.3, 0);
-    const m = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.38, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }), 48);
+    const geo = new THREE.CylinderGeometry(0.05, 0.13, 2.6, 10, 1, true).translate(0, 1.3, 0), p = geo.getAttribute('position');
+    // 23.12.: läuft nach oben aus (vorher stumpfes Ende), Ränder weich
+    geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(p.count * 3).map((_, i) => (p.getY(Math.floor(i / 3)) > 1.3 ? 0 : 1)), 3));
+    const m = new THREE.InstancedMesh(geo, weicherRand(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.62, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexColors: true })), 48);
     m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(48 * 3), 3); m.count = 0; m.frustumCulled = false; return m;
   })();
   private strahlFarbe = new THREE.Color();
@@ -674,7 +691,7 @@ export class Dinge {
   /** 19.12. Abend: Säule + Funken auch ohne Kiste (Koloss-Beute) */
   beuteZeigen(x: number, y: number, z: number, stufe: number) { this.saeule(x, y, z - 0.3, stufe); }
   private saeulenFrei: THREE.Mesh[] = [];
-  private saeuleNeu() { return new THREE.Mesh(this.saeuleGeo, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexColors: true })); }
+  private saeuleNeu() { return new THREE.Mesh(this.saeuleGeo, weicherRand(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexColors: true }))); }
   private saeule(x: number, y: number, z: number, stufe: number) {
     const da = this.saeulen.find((s) => Math.hypot(s.x - x, s.y - y) < 0.5 && this.zeit - s.t < 2.2);
     if (da) { if (stufe > da.stufe) { da.stufe = stufe; (da.m.material as THREE.MeshBasicMaterial).color.setHex(STUFEN[stufe].farbe); } return; }
@@ -857,7 +874,7 @@ export class Dinge {
     for (const s of this.sorten.values()) { this.platz(s, s.teile, s.n, true); for (const m of s.meshes) m.count = 0; }
     for (const [typ, r] of this.ringe) {
       let rm = ringMat.get(typ);
-      if (!rm) { rm = new THREE.MeshBasicMaterial({ color: RING_FARBE[typ], transparent: true, opacity: typ === 's3' || typ === 's4' ? 0.8 : 0.55, depthWrite: false, blending: THREE.AdditiveBlending }); ringMat.set(typ, rm); }
+      if (!rm) { rm = new THREE.MeshBasicMaterial({ color: RING_FARBE[typ] ?? 0xff7a4a, transparent: true, opacity: typ === 's3' || typ === 's4' ? 0.8 : 0.55, depthWrite: false, blending: THREE.AdditiveBlending }); ringMat.set(typ, rm); }
       this.platz(r, [{ geo: ringGeo, mat: rm }], r.n, false);
       for (const m of r.meshes) m.count = 0;
     }

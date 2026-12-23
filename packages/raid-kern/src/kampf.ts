@@ -27,17 +27,19 @@ export interface Waffe { schaden: number; weite: number; pause: number; streuung
   festesMagazin?: boolean }
 export interface DingInfo { name: string; typ: Typ; wert: number; waffe?: Waffe; stapel?: number }
 
+// 23.12.: Werte nach Messung `waffenwerte.ts` (Zeit bis 100 Leben weg, Körper, gezielt): Revolver schlug mit 0,57 s bis 35 m alles, MP brauchte bei 20 m 2,1 s,
+// Schrot bei 20 m 7,4 s. Jetzt hat jede Waffe ihren Bereich: Schrot bis 6 m, MP bis 15 m, Sturm 10–50 m, Revolver schwer und langsam, Jagdgewehr weit
 export const DINGE: Record<Art, DingInfo> = {
   faust: { name: 'Fäuste', typ: 'nah', wert: 0, waffe: { schaden: 10, weite: 1.35, pause: 0.45, streuung: 0, magazin: 0, laerm: 4, kugeln: 1, nachladen: 0, winkel: 0.9 } },
   brecheisen: { name: 'Brecheisen', typ: 'nah', wert: 0, waffe: { schaden: 24, weite: 1.7, pause: 0.7, streuung: 0, magazin: 0, laerm: 6, kugeln: 1, nachladen: 0, winkel: 1.1 } },
   machete: { name: 'Machete', typ: 'nah', wert: 0, waffe: { schaden: 34, weite: 1.75, pause: 0.62, streuung: 0, magazin: 0, laerm: 5, kugeln: 1, nachladen: 0, winkel: 1.2 } },
-  pistole: { name: 'Pistole', typ: 'fern', wert: 0, waffe: { schaden: 31, weite: 45, pause: 0.32, streuung: 0.05, magazin: 12, muni: 'muni_p', laerm: 75, kugeln: 1, nachladen: 1.5 } },
-  schrot: { name: 'Schrotflinte', typ: 'fern', wert: 0, waffe: { schaden: 13, weite: 24, pause: 0.95, streuung: 0.16, magazin: 6, muni: 'muni_s', laerm: 110, kugeln: 8, nachladen: 2.6 } },
+  pistole: { name: 'Pistole', typ: 'fern', wert: 0, waffe: { schaden: 31, weite: 45, pause: 0.32, streuung: 0.042, magazin: 12, muni: 'muni_p', laerm: 75, kugeln: 1, nachladen: 1.5 } },
+  schrot: { name: 'Schrotflinte', typ: 'fern', wert: 0, waffe: { schaden: 13, weite: 26, pause: 0.95, streuung: 0.135, magazin: 6, muni: 'muni_s', laerm: 110, kugeln: 8, nachladen: 2.6 } },
   gewehr: { name: 'Jagdgewehr', typ: 'fern', wert: 0, waffe: { schaden: 75, weite: 130, pause: 1.1, streuung: 0.012, magazin: 5, muni: 'muni_g', laerm: 160, kugeln: 1, nachladen: 2.3 } },
   // 19.12.: Dauerfeuer (Taste halten) – MP nah und schnell mit Pistolenmunition, Sturmgewehr mittlere Weite mit Gewehrmunition
-  mp: { name: 'Maschinenpistole', typ: 'fern', wert: 0, waffe: { schaden: 13, weite: 35, pause: 0.095, streuung: 0.075, magazin: 30, muni: 'muni_p', laerm: 85, kugeln: 1, nachladen: 1.9 } },
-  // 19.12.: Revolver – sechs Schuss, schwerer Treffer (Kopf 116 = Läufer tot), langsam, laut
-  revolver: { name: 'Revolver', typ: 'fern', wert: 0, waffe: { schaden: 58, weite: 55, pause: 0.55, streuung: 0.03, magazin: 6, muni: 'muni_p', laerm: 95, kugeln: 1, nachladen: 2.4, festesMagazin: true } },
+  mp: { name: 'Maschinenpistole', typ: 'fern', wert: 0, waffe: { schaden: 15, weite: 38, pause: 0.095, streuung: 0.052, magazin: 30, muni: 'muni_p', laerm: 85, kugeln: 1, nachladen: 1.9 } },
+  // 19.12.: Revolver – sechs Schuss, schwerer Treffer (Kopf 96 = Schlurfer, Läufer und Axtmann tot), langsam, laut
+  revolver: { name: 'Revolver', typ: 'fern', wert: 0, waffe: { schaden: 48, weite: 55, pause: 0.45, streuung: 0.03, magazin: 6, muni: 'muni_p', laerm: 95, kugeln: 1, nachladen: 2.4, festesMagazin: true } },
   sturm: { name: 'Sturmgewehr', typ: 'fern', wert: 0, waffe: { schaden: 22, weite: 85, pause: 0.14, streuung: 0.032, magazin: 30, muni: 'muni_g', laerm: 120, kugeln: 1, nachladen: 2.3 } },
   muni_p: { name: 'Pistolenmunition', typ: 'muni', wert: 0, stapel: 12 },
   muni_s: { name: 'Schrotpatronen', typ: 'muni', wert: 0, stapel: 6 },
@@ -100,7 +102,7 @@ export function wurfSchritt(g: { x: number; y: number; z: number; vx: number; vy
 }
 /** 20.12.: Schild aus Schutzwesten – höchstens 100, eine Weste gibt 50 */
 export const SCHILD_MAX = 100;
-const HEILEN = { verband: { dauer: 2.2, plus: 35 }, medkit: { dauer: 4, plus: 80 }, weste: { dauer: 2.5, plus: 50 } };
+export const HEILEN = { verband: { dauer: 2.2, plus: 35 }, medkit: { dauer: 4, plus: 80 }, weste: { dauer: 2.5, plus: 50 } };
 export type HeilArt = keyof typeof HEILEN;
 
 export interface Inventar {

@@ -1,3 +1,4 @@
+// Übernommen aus der Werkstatt (entwuerfe/pc-spiel/spiel/src/client/rinde.ts) per werkzeug/nach_broweg.py – dort ändern, nicht hier.
 // Rinde für Baumstämme: senkrechte Risse mit Tiefe, Moos am Fuß und auf der Nordseite, bei Birken schwarze Querstriche. Rein gerechnet
 // (keine Textur), blendet mit der Entfernung aus. Vorher waren die Stämme glatte rotbraune Rohre.
 import * as THREE from 'three';

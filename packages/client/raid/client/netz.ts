@@ -1,9 +1,12 @@
 // Übernommen aus der Werkstatt (entwuerfe/pc-spiel/spiel/src/client/netz.ts) per werkzeug/nach_broweg.py – dort ändern, nicht hier.
 // Verbindung zur Runde: online über WebSocket oder offline mit lokalem Raum (gleicher Code wie der Server).
 import { Raum } from '../../../raid-kern/src/raum.ts';
+import { NETZ_FASSUNG } from '../../../raid-kern/src/protokoll.ts';
 import type { AnClient, AnServer, Eingabe, Modus, RundeInfo, SpielerZeile, Steckbrief, BarrikadeZeile, VersteckZeile, ZombieZeile } from '../../../raid-kern/src/protokoll.ts';
 import { sicht, type DingZeile, type InventarSicht } from '../../../raid-kern/src/kampf.ts';
 import type { FahrzeugZeile } from '../../../raid-kern/src/fahrzeuge.ts';
+import { ZombieEmpfang, ZOMBIE_VOLL } from '../../../raid-kern/src/zombies.ts';
+import { SpielerEmpfang, SPIELER_VOLL } from '../../../raid-kern/src/spielerdaten.ts';
 
 export interface Stand { tick: number; ack: number; s: SpielerZeile[]; z: ZombieZeile[]; e?: (string | number)[][]; inv?: InventarSicht; zeit: number; r?: (number | string)[]; v?: VersteckZeile[]; b?: BarrikadeZeile[]; f?: FahrzeugZeile[] }
 
@@ -79,12 +82,13 @@ export class OnlineSitzung implements Sitzung {
   constructor(url: string, name: string, skin: string, modus: Modus, gruppe?: string, platz?: string) {
     this.ws = new WebSocket(url);
     this.bereit = new Promise((ok, fehl) => {
-      this.ws.onopen = () => this.schicke({ t: 'hallo', name, skin, modus, ...(gruppe ? { gruppe } : {}), ...(platz ? { platz } : {}) });
+      this.ws.onopen = () => this.schicke({ t: 'hallo', fassung: NETZ_FASSUNG, name, skin, modus, ...(gruppe ? { gruppe } : {}), ...(platz ? { platz } : {}) });
       this.ws.onerror = () => fehl(new Error('Server nicht erreichbar'));
       this.ws.onclose = (e) => { if (this.begruesst) this.aufAbbruch(e.code === 4002); else fehl(new Error(e.code === 4000 ? 'Die Runde ist voll' : e.reason || 'Server nicht erreichbar')); };
       this.ws.onmessage = (m) => {
         const n = JSON.parse(m.data as string) as AnClient;
         if (n.t === 'willkommen') {
+          this.zEmpfang.neu(); this.sEmpfang.neu();
           if (this.begruesst) { this.aufNeu(); return; }
           this.begruesst = true;
           this.runde = n.runde ?? null;
@@ -94,10 +98,22 @@ export class OnlineSitzung implements Sitzung {
           ok();
         } else if (n.t === 'dazu') { this.steckbriefe.set(n.s.id, n.s); this.aufAenderung(); }
         else if (n.t === 'weg') { this.steckbriefe.delete(n.id); this.aufAenderung(); }
-        else if (n.t === 'zw') this.aufZwischen({ tick: n.tick, ack: 0, s: n.s, z: [], zeit: performance.now() });
-        else if (n.t === 'stand') this.aufStand({ tick: n.tick, ack: n.ack, s: n.s, z: n.z, e: n.ereignisse as (string | number)[][] | undefined, inv: n.inv, zeit: performance.now(), r: n.r, v: n.v, b: n.b, f: n.f });
+        else if (n.t === 'zw') { // 23.12.: nach einer Lücke keinen veralteten Zwischenstand weiterreichen
+          const s = this.sEmpfang.stand(n.tick, n);
+          if (!this.sEmpfang.wartet) this.aufZwischen({ tick: n.tick, ack: 0, s, z: [], zeit: performance.now() });
+        } else if (n.t === 'stand') this.aufStand({ tick: n.tick, ack: n.ack, s: this.sEmpfang.stand(n.tick, n), z: this.zEmpfang.stand(n.tick, n), e: n.ereignisse as (string | number)[][] | undefined, inv: n.inv, zeit: performance.now(), r: n.r, v: n.v, b: n.b, f: this.fahrzeuge(n.f) });
       };
     });
+  }
+  /** 23.12.: der Server schickt von den Zombies nur Geändertes (Horde.zeilenNeu) – hier wieder zum ganzen Stand; nach einer Lücke um den ganzen bitten */
+  private zEmpfang = new ZombieEmpfang(() => this.schicke({ t: ZOMBIE_VOLL }));
+  /** 23.12.: dasselbe für die Spielerzeilen (SpielerSender schickt nur die Änderung zum vorigen Takt, „stand“ und „zw“ als eine Kette) */
+  private sEmpfang = new SpielerEmpfang(() => this.schicke({ t: SPIELER_VOLL }));
+  private autos = new Map<number, FahrzeugZeile>(); private autoListe: FahrzeugZeile[] | undefined;
+  /** Der Server schickt nur geänderte Autos (Raum.fahrzeugNeues) – hier wieder zur ganzen Liste */
+  private fahrzeuge(f?: FahrzeugZeile[]) {
+    if (f) { for (const z of f) this.autos.set(z[0], z); this.autoListe = [...this.autos.values()]; }
+    return this.autoListe;
   }
   private schicke(n: AnServer) { if (this.ws.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(n)); }
   senden(e: Eingabe) { this.puffer.push(e); }

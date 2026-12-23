@@ -71,7 +71,8 @@
       "@brauweg/game-tafelrunde": ["../game-tafelrunde/src/index.ts"],
       "@brauweg/game-wizard": ["../game-wizard/src/index.ts"],
       "@brauweg/manufaktur-kern": ["../manufaktur-kern/src/index.ts"],
-      "@brauweg/flyingbro-kern": ["../flyingbro-kern/src/index.ts"]
+      "@brauweg/flyingbro-kern": ["../flyingbro-kern/src/index.ts"],
+      "@brauweg/schuhkarton-kern/*": ["../schuhkarton-kern/src/*"]
     }
   },
   /*

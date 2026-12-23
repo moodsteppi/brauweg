@@ -157,6 +157,7 @@ function nebelfeld(schichten: number, lichtzahl: number) {
     zeit: { value: 0 },
     nacht: { value: 0 },
     dichte: { value: 0 },
+    drinnen: { value: 0 },
     feuer: { value: Array.from({ length: lichtzahl }, () => new THREE.Vector4()) },
   };
   const material = new THREE.ShaderMaterial({
@@ -181,7 +182,7 @@ function nebelfeld(schichten: number, lichtzahl: number) {
       }
     `,
     fragmentShader: /* glsl */ `
-      uniform float zeit, nacht, dichte;
+      uniform float zeit, nacht, dichte, drinnen;
       uniform vec2 mitte;
       uniform vec4 feuer[${lichtzahl}];
       varying vec2 ort, feld;
@@ -196,11 +197,12 @@ function nebelfeld(schichten: number, lichtzahl: number) {
           float naehe = max(0.0,1.0-distance(ort,feuer[i].xy)/max(.01,feuer[i].z));
           waerme += naehe*naehe*feuer[i].w;
         }
-        vec3 farbe = mix(vec3(.36,.39,.42),vec3(.065,.105,.18),nacht);
+        vec3 farbe = mix(vec3(.36,.39,.42),vec3(.05,.066,.092),nacht);
         farbe = mix(farbe,vec3(.65,.20,.045),min(.68,waerme));
         float alpha = rand*smoothstep(.33,.75,band)*exp(-hoehe*.73)*dichte;
         alpha *= 1.0-smoothstep(1.05,2.0,hoehe);
-        float blick = smoothstep(.15,1.5,length(ort-mitte));
+        // 23.12.: im Haus kein Bodennebel um den Spieler (lag als blaues Tuch in Gaststuben)
+        float blick = smoothstep(.15+drinnen*11.0,1.5+drinnen*16.0,length(ort-mitte));
         gl_FragColor = vec4(farbe,alpha*blick);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -235,6 +237,9 @@ export class Stimmung {
   readonly gruppe = new THREE.Group();
   nebel = .65;
   nacht = 1;
+  drinnen = false;
+  /** Wetter (wetter.ts): Faktor auf den Bodennebel, 1 = klar */
+  dunst = 1;
   hoehe: ((x: number, z: number) => number) | null = null;
 
   private readonly feuerstellen = new Map<number, Feuerstelle>();
@@ -399,7 +404,9 @@ export class Stimmung {
     uniforme.mitte.value.set(this.blick.x, this.blick.z);
     uniforme.zeit.value = zeit;
     uniforme.nacht.value = nacht;
-    uniforme.dichte.value = THREE.MathUtils.clamp(this.nebel, 0, 1) * (.045 + .635 * nacht) * (this.handy ? 1.5 : 1);
+    uniforme.drinnen.value += ((this.drinnen ? 1 : 0) - uniforme.drinnen.value) * Math.min(1, dt * 4);
+    // Abgleich 23.12.: tagsüber wie brauweg (.045), nachts wie die Werkstatt (.47 statt .68, Laternenlicht soll durchkommen)
+    uniforme.dichte.value = THREE.MathUtils.clamp(this.nebel, 0, 1) * (.045 + .425 * nacht) * (this.handy ? 1.5 : 1) * this.dunst;
     for (let i = 0; i < uniforme.feuer.value.length; i++) {
       const stelle = this.nachNahe[i];
       const wert = uniforme.feuer.value[i];

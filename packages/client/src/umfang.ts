@@ -13,7 +13,8 @@
  * clankrieg, clanchat, shop, abstimmung, profilbild, figur, geburtstag —
  * und nach zwei Spielen, deren Einstieg nicht aus `/api/games` kommt:
  * `doppelkopf` (die Übungsrunde im Lernpfad) und `brocooked` (läuft allein
- * ohne Tisch, also ohne Route, die der Server sperren könnte). Der Umfang ist eine Obergrenze: Die bestehenden
+ * ohne Tisch, also ohne Route, die der Server sperren könnte). Dazu `schuhkarton`
+ * (Route /schuhkarton): Der Server meldet dafür ohne Freigabe das Gateway gar nicht erst an. Der Umfang ist eine Obergrenze: Die bestehenden
  * Weichen (`inApp` …) gelten weiter, er nimmt nur weg.
  *
  * Ein Modulwert und kein React-Zustand, weil jeder Bildschirm, der fragt,

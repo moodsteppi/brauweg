@@ -11,6 +11,10 @@ import { ZOMBIE_ARTEN, SCHREIER, BLAEHER, POLIZIST, RIESE, STAMPF_R, STAMPF_LAUE
 import { hauptachsen } from './dinge.ts';
 import type { Stand } from './netz.ts';
 import { TaktAchse } from './taktachse.ts';
+import { sprungAb } from '../../../raid-kern/src/hordenlage.ts';
+import { imLaternenlicht, modellImLaternenlicht } from './laternen.ts';
+import { ruhtUnsichtbar } from './sparen.ts';
+import { bewegTakt, gedraengeRechnen, streuung, type Gedraenge, type Lage } from './gedraenge.ts';
 
 /** 12.12. Zombiearten im Bild: Größe (Koloss zusätzlich breiter), Farbton des Tripo-Modells je Art und Variante, Tempo der Clips.
  *  Schlurfer in vier Tönen (wie bisher, grünlich, warm, fahl), Läufer heller und schmaler, Axtmann dunkler mit Axt, Koloss
@@ -39,7 +43,8 @@ const HOEHE = 1.8;
 /** Drehung des eigenen Riesenmodells um y, damit es entlang +z schaut (Tripo-Ausgabe; nach dem ersten Bild festgelegt) */
 const RIESE_DREH = -Math.PI / 2;
 /** Anhebung des liegenden Riesenmodells (Rumpfdicke über dem Drehpunkt an den Füßen) */
-const RIESE_LIEGT = 0.5;
+/** Höhe der Figurenmitte im Liegen je Art [hinten, vorn] (m, `liegehoehe.cjs`): Startwert, `absetzen` verbessert ihn bei jedem Toten */
+const LIEGT: [number, number][] = [[0.16, 0], [0.11, 0.06], [0.15, 0.07], [0.2, 0.03], [0.12, 0.03], [0.47, 0.15], [0.24, 0], [0.89, 0.2]];
 /** Dauer des Durchschwungs nach dem Abwurf (s) */
 const WURF_DURCH = 0.38;
 /** Reihenfolge der Clips im Export */
@@ -58,7 +63,14 @@ const CLIPS = ['stehen', 'gehen', 'rennen', 'schlagen', 'fallen', 'treffer', 'ha
 type Clip = (typeof CLIPS)[number];
 
 interface Vorlage { szene: THREE.Object3D; clips: Map<Clip, THREE.AnimationClip> }
+/** 22.12.: Sturz eines Toten – Richtung (Welt, atan2(Ost, Nord)), Art, Rutschweg und ein paar Würfe, damit keiner liegt wie der andere */
+interface Sturz { t: number; w: number; vorn: boolean; sacken: boolean; T: number; weit: number; blick: number; ziel: number; r: number[]; gelandet: boolean; /** Winkel, in dem er liegen bleibt: 1,5 rad auf ebenem Boden, am Hang entsprechend mehr oder weniger */ ende?: number; /** Höhenunterschied des Bodens über den Rutschweg */ hoch?: number; /** Nachsetzen auf den Boden: Ziel und gezeigter Wert (m) */ heb?: number; hebt?: number; /** 23.12.: Liegefläche uneben (Stufen, Möbelkante) */ uneben?: boolean }
 interface Untoter {
+  sturz?: Sturz;
+  /** Zucken nach einem Treffer: Schussrichtung, Stärke, Kopf, getroffene Seite */
+  ruck?: { t: number; w: number; stark: number; kopf: boolean; seite: number };
+  /** Knochen für Zucken und Sturz; verdreht = im letzten Bild von Hand gedrehte mit ihrer Clip-Lage */
+  knochen?: Map<string, THREE.Object3D>; verdreht?: Map<THREE.Object3D, THREE.Quaternion>;
   /** 19.12.: Feuer-Nummer in stimmung, solange er brennt */
   feuer?: number;
   /** 19.12. Abend: Merkmale der letzten Zeile (Bits, siehe ZombieZeile) */
@@ -92,6 +104,18 @@ interface Untoter {
   bauch?: THREE.Object3D[];
   /** Koloss (13.12.): Hüfte/Nacken, um den Stapf-Gang („swagger“ lehnt sich zurück) nach vorn zu beugen */
   beuge?: [THREE.Object3D, THREE.Object3D | undefined];
+  /** 23.12. Gedränge (gedraenge.ts): fester Zufall je Zombie (Phase, Armhaltung, Seitneigung, Kratztempo, Clip-Tempo) */
+  streu?: number[]; gk?: (THREE.Object3D | undefined)[];
+  /** geglättete Anteile: h = steckt hinter einem anderen, f = hängt fest (drückt und kratzt), s = Seitendruck */
+  gw?: { h: number; f: number; s: number };
+  /** Restzeit eines kleinen Stolperers beim Schieben (s) */
+  stolper?: number;
+  /** Zeit aus ausgelassenen Bildern (s), die das nächste bewegte Bild nachholt */
+  spar?: number;
+  /** in diesem Bild unverändert: three rechnet weder seine Matrizen noch lädt es die Knochentextur neu hoch */
+  ruht?: boolean;
+  /** Lage im letzten Bild – liegt er still, ruht er */
+  alt?: { p: THREE.Vector3; q: THREE.Quaternion };
 }
 
 // Schlag-Clip „slash“ (6,6 s): Ausholen 1,2–1,9 s, Treffer ~2,05 s, ab 2,6 s nur noch Erholung
@@ -100,6 +124,14 @@ const SCHLAG_T = 2.05, SCHLAG_TEMPO = 1.28;
 const HACK_T = 2.12; // Schlagpause je Art aus ZOMBIE_ARTEN (Schlurfer 1,25 s)
 /** Drehung der Axt im Raum des rechten Handknochens (Euler xyz), per Probe zombiearten.cjs eingestellt */
 const AXT_DREHUNG: [number, number, number] = [Math.PI / 2, 0, 0]; // hängt in der Hand nach unten, Blatt am Knie (axt_probe1.png, 2. von links)
+
+const _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _ax = new THREE.Vector3(), OBEN = new THREE.Vector3(0, 1, 0);
+const _m4 = new THREE.Matrix4(), _kugel = new THREE.Sphere();
+/** 23.12.: Schleifen-Clips, die beim Wechsel nicht alle auf Bild 0 springen sollen (sonst laufen Nachbarn im Gleichschritt) */
+const SCHLEIFE = new Set(['stehen', 'gehen', 'rennen', 'stapfen']);
+/** 23.12.: Möbelquader wie in gemeinsam/haeuser.ts (Mitte, Breitenrichtung, Breite, Tiefe, Unterkante über dem Boden, Höhe) */
+interface LiegeKasten { x: number; y: number; ux: number; uy: number; w: number; t: number; z0: number; h: number; art: string }
+const weich = (k: number) => k * k * (3 - 2 * k), klemm = (k: number) => Math.max(0, Math.min(1, k));
 
 export class Zombies {
   readonly gruppe = new THREE.Group();
@@ -203,6 +235,7 @@ export class Zombies {
         if (me.isSkinnedMesh) { me.geometry.computeBoundingSphere(); const k = me.geometry.boundingSphere!.clone(); k.radius *= 2; me.boundingSphere = k; me.frustumCulled = true; }
         else me.frustumCulled = false;
       });
+      modellImLaternenlicht(g.scene);
       const wurzel = new THREE.Group(); wurzel.add(g.scene);
       const clips = new Map<Clip, THREE.AnimationClip>();
       g.animations.forEach((c, i) => {
@@ -226,6 +259,7 @@ export class Zombies {
           if (me.isSkinnedMesh) { me.geometry.computeBoundingSphere(); const k = me.geometry.boundingSphere!.clone(); k.radius *= 2; me.boundingSphere = k; me.frustumCulled = true; }
           else me.frustumCulled = false;
         });
+        modellImLaternenlicht(r.scene);
         const rw = new THREE.Group(); rw.add(r.scene);
         const rc = new Map<Clip, THREE.AnimationClip>();
         for (const c of r.animations) {
@@ -237,7 +271,7 @@ export class Zombies {
         for (const n of ['gehen', 'rennen', 'stapfen'] as const) { const c = rc.get(n); if (c) ohneWurzel(c, n === 'rennen'); }
         this.rieseVorlage = { szene: rw, clips: rc, dreh: RIESE_DREH };
         // wie bei der Axt: unsichtbare Kopie in der Szene, damit Material und Textur hinter dem Ladebildschirm übersetzt werden
-        const warm = skelettKlon(rw); warm.visible = false; warm.position.set(0, -500, 0); this.gruppe.add(warm);
+        const warm = skelettKlon(rw); warm.visible = false; warm.position.set(0, -500, 0); this.gruppe.add(ruhtUnsichtbar(warm));
         this.rieseDa = true;
       }).catch(() => { this.rieseDa = true; /* kein eigenes Modell */ });
       // eigener Hackschlag für den Axtmann (Tripo-Vorlage „chop“ auf dasselbe Skelett, 12.12. abends) – kommt getrennt, nur Knochenspuren
@@ -268,7 +302,7 @@ export class Zombies {
       this.axt = h;
       for (const u of this.liste.values()) if (u.art === 2) this.axtAnhaengen(u);
       // unsichtbare Vorlage in der Szene: das Vorwärmen am Ladebildschirm schaltet Verstecktes kurz sichtbar und übersetzt sie mit
-      const vorlage = h.clone(); vorlage.visible = false; vorlage.position.set(0, -500, 0); this.gruppe.add(vorlage);
+      const vorlage = h.clone(); vorlage.visible = false; vorlage.position.set(0, -500, 0); this.gruppe.add(ruhtUnsichtbar(vorlage));
       this.axtDa = true;
     }).catch(() => { this.axtDa = true; /* ohne Axt: Axtmann nur dunkler */ });
   }
@@ -673,7 +707,7 @@ export class Zombies {
       const alt = me.material as THREE.Material;
       let neu = karte!.get(alt);
       if (!neu) {
-        neu = alt.clone();
+        neu = imLaternenlicht(alt.clone());
         if ((neu as THREE.MeshStandardMaterial).color) (neu as THREE.MeshStandardMaterial).color.multiply(new THREE.Color(...tn[ti]));
         karte!.set(alt, neu);
       }
@@ -751,7 +785,7 @@ export class Zombies {
     // ohne diese Drehung liefen alle Zombies seit dem 9.12. um 90° verdreht seitwärts (13.12. aufgefallen, `runde24/ichblick`)
     innen.rotation.y = eigen ? eigen.dreh : -Math.PI / 2;
     if (!eigen) this.toenen(innen, art, id);
-    const obj = new THREE.Group(); obj.add(innen);
+    const obj = ruhtUnsichtbar(new THREE.Group()); obj.add(innen);
     const mixer = new THREE.AnimationMixer(obj);
     const aktionen = new Map<Clip, THREE.AnimationAction>();
     const clipsHier = eigen ? new Map([...this.vorlage.clips, ...eigen.clips]) : this.vorlage.clips;
@@ -781,7 +815,92 @@ export class Zombies {
     if (art === 2) this.axtAnhaengen(u);
     if (art === POLIZIST) this.westeAnziehen(u, innen);
     if (art === 3) this.kolossRuesten(innen);
+    this.sparsam(u, id);
     return u;
+  }
+
+  /** 23.12. (Messung a156fc57: Knochentexturen 2 % der Bildzeit, dazu der Szenen-Durchlauf): solange `ruht` gesetzt ist, überspringt three
+   *  Matrizen und Knochen dieses Zombies – die Textur auf der Grafikkarte bleibt, wie sie ist. Weste, Panzer, Shirt teilen das Skelett der Haut. */
+  private sparsam(u: Untoter, id: number) {
+    u.streu = [0, 1, 2, 3, 4].map((k) => streuung(id, k));
+    const alt = u.obj.updateMatrixWorld;
+    u.obj.updateMatrixWorld = function (erzwingen?: boolean) { if (!u.ruht) alt.call(this, erzwingen); };
+    const skelette = new Set<THREE.Skeleton>();
+    // Knochen: Mixer und Haltungen schreiben nur die Quaternion; den Euler-Abgleich dazu (`setFromRotationMatrix` je Knochen und Bild)
+    // liest hier niemand – abgeschaltet, das bezahlt die Gedränge-Haltung (CPU-Profil 23.12., werkzeug/proben/gedraenge.cjs PROFIL=1)
+    const still = () => {};
+    u.obj.traverse((o) => { const m = o as THREE.SkinnedMesh; if (m.isSkinnedMesh) skelette.add(m.skeleton); if ((o as THREE.Bone).isBone) o.quaternion._onChange(still); });
+    for (const sk of skelette) sk.update = function () { if (!u.ruht) THREE.Skeleton.prototype.update.call(this); };
+  }
+
+  /** 23.12. Gedränge: Lagen des neuesten Server-Stands bis 50 m um die Kamera, Ergebnis je Zombie-Nummer in `gd` */
+  private gdTick = -1; private gdLagen: Lage[] = []; private gd = new Map<number, Gedraenge>();
+  private bildNr = 0; private blickFeld = new THREE.Frustum();
+  private gedraengeNeu(z: readonly ZombieZeile[], kx: number, kz: number) {
+    let n = 0;
+    for (const zb of z) {
+      if ((zb[1] - kx) ** 2 + (-zb[2] - kz) ** 2 > 2500) continue;
+      const l = (this.gdLagen[n] ??= { id: 0, x: 0, y: 0, blick: 0, tempo: 0, zustand: 0 });
+      l.id = zb[0]; l.x = zb[1]; l.y = zb[2]; l.blick = zb[4]; l.tempo = zb[5]; l.zustand = zb[6]; n++;
+    }
+    this.gdLagen.length = n;
+    gedraengeRechnen(this.gdLagen, this.gd);
+  }
+
+  /** darf dieses Bild ausgelassen werden? Nicht bei allem, was zeitlich genau sitzen muss: Treffer, Sturz, Zucken, Riese, Feuer, Ansturm, Stampfen, Wurf */
+  private darfSparen(u: Untoter, zb: ZombieZeile, jetzt: number) {
+    if (!u.mixer || u.art === RIESE || u.ruck || u.totSeit !== undefined || u.schreiT !== undefined) return false;
+    if ((u.trefferBis ?? 0) > jetzt - 100 || (u.wurfZeit && jetzt - u.wurfZeit < WURF_DURCH * 1000)) return false;
+    if ((zb[8] ?? 0) & (1 | 2 | 16 | 4096)) return false;
+    if (zb[6] === 4 ? !u.sturz || u.sturz.t < u.sturz.T * 1.25 + 0.5 : !!u.sturz) return false;
+    return true;
+  }
+
+  /** 23.12. Haltung im Gedränge, auf die Knochen über dem Clip (nur direkt nach dem Mixer):
+   *  h = jemand dicht vor ihm: Arme hoch über den Vordermann oder angewinkelt vor die Brust statt durch ihn hindurch, Kopf reckt sich;
+   *  f = hängt fest (Tür, Wand, Barrikade, Opfer): Oberkörper drückt nach vorn, Arme stemmen und kratzen;
+   *  dazu je Zombie eine leichte Seitenneigung, Ausweichen vor dem Seitendruck und ab und zu ein Stolpern. Gewichte gleiten (0,2 s). */
+  /** wie `drehe`, aber die Welt-Drehung des Elternknochens nur aus der Kette der Quaternionen (ohne Matrizen hochzurechnen und zu
+   *  zerlegen: `getWorldQuaternion` je Aufruf kostete bei 60 Zombies im Gedränge ein Mehrfaches des ganzen übrigen Zeichnens) */
+  private dreheLeicht(u: Untoter, b: THREE.Object3D | undefined, x: number, y: number, z: number, w: number) {
+    if (!b?.parent || Math.abs(w) < 1e-4) return;
+    u.verdreht ??= new Map(); if (!u.verdreht.has(b)) u.verdreht.set(b, b.quaternion.clone());
+    // Kette bis zur Figur, darüber die Figur selbst (ihre Eltern drehen nicht: Gruppe und Szene)
+    _q1.identity(); for (let p: THREE.Object3D | null = b.parent; p && p !== u.obj; p = p.parent) _q1.premultiply(p.quaternion);
+    _q1.premultiply(u.obj.quaternion);
+    _ax.set(x, y, z).normalize().applyQuaternion(u.obj.quaternion).applyQuaternion(_q1.invert());
+    b.quaternion.premultiply(_q2.setFromAxisAngle(_ax, w));
+  }
+
+  private gedraengeHaltung(u: Untoter, g: Gedraenge | undefined, dt: number, aktiv: boolean, draengelt: boolean) {
+    const st = u.streu; if (!st) return;
+    const kn = (u.gk ??= ['Spine01', 'Spine02', 'NeckTwist01', 'L_Upperarm', 'L_Forearm', 'L_Hand', 'R_Upperarm', 'R_Forearm', 'R_Hand'].map((n) => this.knochenVon(u, n)));
+    const gw = (u.gw ??= { h: 0, f: 0, s: 0 }), k = 1 - Math.exp(-dt * 5);
+    const zh = aktiv && g ? g.vorn : 0, zf = aktiv && g && (g.fest || (draengelt && g.vorn < 0.15)) ? 1 : 0, zs = aktiv && g ? g.seite : 0;
+    gw.h += (zh - gw.h) * k; gw.f += (zf - gw.f) * k; gw.s += (zs - gw.s) * k;
+    if (!u.jetzt || !SCHLEIFE.has(u.jetzt)) { u.stolper = undefined; return; }
+    const h = gw.h, f = gw.f * (1 - h * 0.5);
+    // Stolpern: kurz nach vorn eingeknickt und geschubst, ein Arm fliegt hoch
+    if (u.stolper === undefined && h > 0.45 && (g?.dichte ?? 0) >= 2 && Math.random() < dt * 0.35) u.stolper = 0;
+    let sp = 0;
+    if (u.stolper !== undefined) { u.stolper += dt; if (u.stolper > 0.45) u.stolper = undefined; else sp = Math.sin((Math.PI * u.stolper) / 0.45); }
+    if (sp > 0) {
+      const b = Math.PI - u.obj.rotation.y;
+      u.obj.position.y -= 0.05 * sp; u.obj.position.x += Math.sin(b) * 0.06 * sp; u.obj.position.z -= Math.cos(b) * 0.06 * sp;
+    }
+    this.dreheLeicht(u, kn[0], 0, 0, 1, (st[2]! - 0.5) * 0.14 - gw.s * 0.1);
+    this.dreheLeicht(u, kn[0], 1, 0, 0, 0.1 * h + 0.2 * f + 0.22 * sp);
+    this.dreheLeicht(u, kn[1], 1, 0, 0, 0.06 * h + 0.12 * f);
+    this.dreheLeicht(u, kn[2], 1, 0, 0, -0.3 * h - 0.1 * f - 0.15 * sp);
+    if (h < 0.02 && f < 0.02 && sp === 0) return;
+    const heben = st[1]! < 0.5, wild = st[3]! < 0.5 ? 'L' : 'R';
+    for (const [S, v, ph, o] of [['L', 1, 0, 3], ['R', -1, Math.PI, 6]] as const) {
+      const kr = Math.sin(this.uhr * (5.5 + st[3]! * 2.5) + st[0]! * 6.28 + ph);
+      this.dreheLeicht(u, kn[o], -1, 0, 0, h * (heben ? 0.7 : -0.45) + f * (0.3 + 0.18 * kr) + (S === wild ? 0.5 * sp : 0));
+      this.dreheLeicht(u, kn[o], 0, 0, 1, v * h * (heben ? 0.15 : 0.25));
+      this.dreheLeicht(u, kn[o + 1], -1, 0, 0, h * (heben ? 0.3 : 1.25) + f * (0.55 - 0.3 * kr));
+      this.dreheLeicht(u, kn[o + 2], -1, 0, 0, 0.4 * kr * f);
+    }
   }
 
   private spielen(u: Untoter, c: Clip, tempo = 1) {
@@ -791,11 +910,13 @@ export class Zombies {
     if (nach) { a = u.mixer!.clipAction(nach); u.aktionen.set(c, a); }
     a ??= u.aktionen.get('gehen');
     if (!a) return;
-    a.timeScale = tempo;
+    // 23.12.: Schleifen je Zombie ±8 % schneller oder langsamer und mit eigener Phase – Nachbarn liefen sonst im Gleichschritt
+    const schleife = SCHLEIFE.has(c) && !!u.streu;
+    a.timeScale = schleife ? tempo * (0.92 + u.streu![4]! * 0.16) : tempo;
     if (u.jetzt === c) return;
     const alt = u.jetzt ? u.aktionen.get(u.jetzt) : undefined;
     a.reset().play();
-    if (alt) a.crossFadeFrom(alt, 0.25, false);
+    if (alt) { a.crossFadeFrom(alt, 0.25, false); if (schleife) a.time = u.streu![0]! * a.getClip().duration; }
     else a.time = Math.random() * a.getClip().duration;
     u.jetzt = c;
   }
@@ -841,24 +962,41 @@ export class Zombies {
       if (k >= 1) { this.gruppe.remove(f.o, f.ziel); f.ziel.geometry.dispose(); (f.ziel.material as THREE.Material).dispose(); }
     }
     this.flug = this.flug.filter((f) => f.t < f.T);
+    // 23.12. Gedränge: Nachbarn je neuem Server-Stand (nur bis 50 m um die Kamera); Blickfeld für das seltenere Bewegen
+    if (b.tick !== this.gdTick) { this.gdTick = b.tick; this.gedraengeNeu(b.z, kx, kz); }
+    this.bildNr++;
+    this.blickFeld.setFromProjectionMatrix(_m4.multiplyMatrices(kamera.projectionMatrix, kamera.matrixWorldInverse));
     for (const zb of b.z) {
-      let u = this.liste.get(zb[0]);
+      let u = this.liste.get(zb[0]); const frisch = !u;
       const art = zb[7] ?? 0;
       // nach dem Tod kommt dieselbe Nummer woanders als andere Art wieder
       if (u && u.art !== art) { this.loeschen(u); this.gruppe.remove(u.obj); this.liste.delete(zb[0]); u = undefined; }
       if (!u) { u = this.neu(art, zb[0]); u.obj.rotation.order = 'YXZ'; this.liste.set(zb[0], u); this.gruppe.add(u.obj); }
+      // 23.12.: fern oder außer Sicht nur jedes zweite bis dritte Bild bewegen; die ausgelassene Zeit holt das nächste Bild nach
+      u.spar = (u.spar ?? 0) + dt;
+      if (!frisch && this.darfSparen(u, zb, jetzt)) {
+        const p = u.obj.position; _kugel.center.set(p.x, p.y + 0.9, p.z); _kugel.radius = 1.6;
+        const takt = bewegTakt(Math.hypot(p.x - kx, p.z - kz), this.blickFeld.intersectsSphere(_kugel));
+        if (takt > 1 && (this.bildNr + zb[0]) % takt !== 0 && u.spar < 0.15) { u.gesehen = jetzt; u.ruht = true; continue; }
+      }
+      const dtU = u.spar; u.spar = 0; u.ruht = false;
+      let gemischt = false, draengelt = false;
       const A = ZOMBIE_ARTEN[art] ?? ZOMBIE_ARTEN[0], cf = ART_BILD[art]?.clip ?? 1, pause = A.pause;
       u.gesehen = jetzt;
-      const za = ia.get(zb[0]) ?? zb;
+      // 23.12.: zwischen zwei Ständen versetzt (Horde, neuer Zombie unter alter Nummer) – hart setzen, nicht über die Straße gleiten lassen
+      let za = ia.get(zb[0]) ?? zb;
+      if (Math.hypot(zb[1] - za[1], zb[2] - za[2]) > sprungAb(b.tick - a.tick)) za = zb;
       const l = (i: number) => za[i]! + (zb[i]! - za[i]!) * t;
       let w = zb[4] - za[4]; w = Math.atan2(Math.sin(w), Math.cos(w));
       const blick = za[4] + w * t;
       u.obj.position.set(l(1), l(3), -l(2));
       u.obj.rotation.y = Math.PI - blick;
-      // tot: nach hinten umkippen und liegen bleiben (Tripo-„fall“ ist ein Sturz in der Luft)
+      // tot: stürzt vom Schuss weg (22.12., vorher kippte jeder steif nach hinten – `runde35/kampf/v_seite.jpg`); Ablauf in `sturzLage`
       if (zb[6] === 4) u.totSeit = undefined;
       const totBild = zb[6] === 4 || (u.totSeit !== undefined && jetzt - u.totSeit < 700);
-      u.liegen = totBild ? Math.min(1, u.liegen + dt * 2.6) : 0;
+      if (totBild && !u.sturz) { u.sturz = this.sturzNeu(blick, blick + Math.PI, 0.6, Math.random() < 0.35, 0); if (frisch) { u.sturz.t = 9; u.sturz.gelandet = true; } } // lag schon da, als er ins Bild kam
+      if (!totBild && u.sturz) { u.sturz = undefined; u.liegen = 0; }
+      if (u.sturz) { u.sturz.t += dtU; u.liegen = Math.min(1, Math.max(0.01, u.sturz.t / u.sturz.T)); }
       // Mütze fliegt beim Umkippen vom Kopf (einmal), nach hinten-oben mit Drall
       if (u.muetze && !u.muetze.boden && u.liegen > 0.2) {
         const m = u.muetze; this.gruppe.attach(m.o);
@@ -868,11 +1006,7 @@ export class Zombies {
         m.v = new THREE.Vector3(-sx * 0.9 + cx * sd, 2.4, cx * 0.9 + sx * sd);
         m.w = (Math.random() < 0.5 ? -1 : 1) * (6 + Math.random() * 4); m.boden = u.obj.position.y + 0.035; this.muetzen.push(m);
       }
-      const k = u.liegen * u.liegen;
-      u.obj.rotation.x = -k * 1.5;
-      u.obj.rotation.z = k * 0.25 * u.kipp;
-      // eigenes Riesenmodell: breiter Rumpf (Bauch) – ohne mehr Anhebung lag er bis zur Hüfte im Pflaster (`runde26/riese/riese_tod.jpg`)
-      u.obj.position.y += k * (u.vorlage ? RIESE_LIEGT : 0.12);
+      if (u.sturz) this.sturzLage(u, u.sturz); else { u.obj.rotation.x = 0; u.obj.rotation.z = 0; }
       // Augen verlöschen beim Fallen (glühten im Liegen weiter, `riese_tod_v2.jpg`)
       if (u.augMat) u.augMat.color.setHex(0xff4a18).multiplyScalar(1 - 0.85 * u.liegen);
       // 19.12.: brennt (Molotow) – Flamme folgt dem Zombie, ein Feuer je Brennendem, höchstens 10
@@ -903,7 +1037,7 @@ export class Zombies {
       if (zustand !== 3) u.seit = undefined;
       if (u.mixer) {
         // Riesenmodell: sein Treffer-Clip kauert (Beine und Arme ragten beim Liegen in die Luft) – gestreckter Stand liegt sauber
-        if (zustand === 4) this.spielen(u, u.vorlage ? 'stehen' : 'treffer', u.vorlage ? 0.001 : u.liegen < 1 ? 1 : 0.001);
+        if (zustand === 4) this.spielen(u, 'stehen', 0.001); // schlaff: Haltung kommt aus `sturzGlieder`
         else if ((u.trefferBis ?? 0) > jetzt) this.spielen(u, 'treffer', 1.6);
         // 19.12. Abend: Koloss-Ansturm – lauert (geduckt, stampft auf der Stelle), rennt (schneller Rennclip, vorgebeugt), benommen (wankt)
         else if (merk & 2) {
@@ -946,12 +1080,12 @@ export class Zombies {
         else if (zustand === 3) {
           // Schlag aus dem Clip-Abschnitt Ausholen → Treffer → Nachschwung, zeitlich am Server-Biss ausgerichtet
           if (u.seit === undefined) { u.seit = -A.ausholen; u.bissZeit = jetzt; }
-          else u.seit += dt;
+          else u.seit += dtU;
           if (u.seit > pause) u.seit -= pause;
           // Im Gedränge beißt nur einer je 0,55 s (Server BISS_LUECKE): wer seit 1,6 s nicht gebissen hat, schlägt nicht mehr
           // ins Leere, sondern drängelt (langsames Gehen auf der Stelle, Oberkörper wankt nach vorn); der nächste Biss setzt den Schlag
           if (jetzt - (u.bissZeit ?? jetzt) > 1600 && u.seit > 0.42) {
-            u.seit = 0.42;
+            u.seit = 0.42; draengelt = true;
             this.spielen(u, 'gehen', 0.4);
             const w = Math.sin(jetzt / 260 + u.kipp * 3) * 0.08;
             u.obj.position.x += Math.sin(blick) * w; u.obj.position.z -= Math.cos(blick) * w;
@@ -973,26 +1107,205 @@ export class Zombies {
         else if (tempo > 0.25 && (u.art === 3 || u.art === RIESE) && this.vorlage?.clips.has('stapfen')) this.spielen(u, 'stapfen', (0.55 + tempo * 0.22) * cf);
         else if (tempo > 0.25) this.spielen(u, 'gehen', (0.45 + tempo * 0.18) * cf);
         else this.spielen(u, 'stehen', 0.7 * cf);
-        u.phase += dt;
-        if (!fern || u.phase > 0.1) {
-          u.mixer.update(fern ? u.phase : dt); u.phase = 0;
+        u.phase += dtU;
+        // wer liegt, bewegt sich nicht mehr: Knochen bleiben, wie sie sind
+        if (u.sturz && u.sturz.t > u.sturz.T + 1.2 && u.verdreht) { /* ruht */ }
+        else if (!fern || u.phase > 0.1) {
+          // von Hand gedrehte Knochen erst auf ihre Clip-Lage zurück (der Mixer schreibt nur, was sich geändert hat – sonst summierte sich die Drehung)
+          if (u.verdreht) for (const [b, q] of u.verdreht) b.quaternion.copy(q);
+          u.verdreht?.clear();
+          u.mixer.update(fern ? u.phase : dtU); u.phase = 0; gemischt = true;
           // nur direkt nach dem Mixer (der setzt die Knochen neu), sonst summiert sich die Drehung
           if (u.beuge && u.jetzt === 'stapfen') { u.beuge[0].rotateZ(KOLOSS_BEUGE); u.beuge[1]?.rotateZ(-KOLOSS_BEUGE * 0.6); }
           if (u.armKette && u.schreiT !== undefined) this.megafonAnMund(u, blick);
+          else if (!u.sturz && art !== RIESE) this.gedraengeHaltung(u, this.gd.get(zb[0]), dtU, zustand !== 4 && !(merk & (2 | 8 | 16 | 4096 | 8192)), draengelt);
+          if (u.sturz) { this.sturzGlieder(u, u.sturz); this.absetzen(u, u.sturz, dtU); }
+          else if (u.ruck) { u.ruck.t += dtU; if (u.ruck.t > 0.45) u.ruck = undefined; else this.zucken(u, u.ruck); }
         }
         // Bläher-Bauch: Spine01 lokal x = vorn (13.12. per Seitenbild bestimmt: z 1,7 → schmal von der Seite, x 1,7 → tief), Spine02 hebt es wieder auf
         if (u.bauch) { const sx = 1.6, sz = 1.15; u.bauch[0].scale.set(sx, 1, sz); if (u.bauch[1]) u.bauch[1].scale.set(1 / sx, 1, 1 / sz); }
       } else {
         // Platzhalter wanken lassen
-        u.phase += dt * (2 + tempo * 2);
+        u.phase += dtU * (2 + tempo * 2);
         u.obj.rotation.z = Math.sin(u.phase) * 0.12;
         u.obj.rotation.x = zustand === 4 ? -1.5 : 0.15;
       }
+      // liegt still (Tote nach dem Absetzen): ruht, solange sich nichts merklich ändert (Matrizen und Knochen bleiben vom letzten Bild)
+      const vor = u.alt ??= { p: new THREE.Vector3(NaN), q: new THREE.Quaternion() };
+      if (!gemischt && u.mixer && vor.p.distanceToSquared(u.obj.position) < 1e-8 && 1 - Math.abs(vor.q.dot(u.obj.quaternion)) < 1e-9) u.ruht = true; // Nachfedern des Sturzes klingt nur asymptotisch ab
+      vor.p.copy(u.obj.position); vor.q.copy(u.obj.quaternion);
     }
-    for (const [id, u] of this.liste) if (jetzt - u.gesehen > 1500) { this.loeschen(u); this.gruppe.remove(u.obj); this.liste.delete(id); }
+    for (const [id, u] of this.liste) {
+      // Leichen sinken ein, statt plötzlich weg zu sein
+      if (u.sturz && jetzt - u.gesehen > 200) { u.obj.position.y -= dt * 0.45; u.ruht = false; }
+      if (jetzt - u.gesehen > 1500) { this.loeschen(u); this.gruppe.remove(u.obj); this.liste.delete(id); }
+    }
   }
 
-  getroffen(id: number, tot = false) { const u = this.liste.get(id); if (u) { u.trefferBis = performance.now() + 350; if (tot) u.totSeit = performance.now(); } }
+  /** Körper schlägt auf dem Boden auf (Daten x, y, z) – haupt: Staub */
+  aufschlag?: (x: number, y: number, z: number, schwer: number) => void;
+  private sturzNeu(blick: number, w: number, stark: number, sacken: boolean, weit: number, traege = 1): Sturz {
+    const r = Array.from({ length: 8 }, Math.random), vorn = sacken ? r[7] < 0.7 : Math.cos(w - blick) > 0.15;
+    if (sacken) w = vorn ? blick + (r[6] - 0.5) * 0.7 : blick + Math.PI + (r[6] - 0.5) * 0.7; // sackt zusammen: fällt dahin, wo er gerade hinschaut
+    // Körper dreht sich im Fallen so, dass er längs zur Fallrichtung liegt, mit etwas Schräge
+    let z = (vorn ? w : w + Math.PI) + (r[5] - 0.5) * 0.9 - blick; z = Math.atan2(Math.sin(z), Math.cos(z));
+    return { t: 0, w, vorn, sacken, T: (sacken ? 0.85 : 0.66 - 0.2 * klemm((stark - 0.6) / 1.2)) * traege, weit, blick, ziel: blick + z, r, gelandet: false };
+  }
+  /** Bodenhöhe (Daten x, y) – haupt hängt weltHoehe an */
+  boden?: (x: number, y: number) => number;
+  /** 23.12.: Häuser mit Einrichtung, damit Tote auf Möbeln liegen statt durch sie hindurch (haupt: `zombies.haeuser = haeuser`) */
+  haeuser?: { bei(x: number, y: number): number; boden: ArrayLike<number>; einrichtung(h: number): { kaesten: readonly LiegeKasten[] } };
+  private gesperrt = false;
+  /** 23.12. (Mangel „Tote liegen auf Möbeln und Treppenstufen durch die Kanten“): Liegefläche an (x, y) – Boden oder Oberkante eines Möbels,
+   *  wenn es höchstens 1,3 m über den Füßen endet. `gesperrt`: Innenwand, hohes Möbel oder ein anderes Haus als unter den Füßen */
+  private untergrund(x: number, y: number, fuss: number, haus: number): number {
+    const b = this.boden!(x, y), H = this.haeuser; this.gesperrt = false;
+    if (!H) return b;
+    const h = H.bei(x, y); if (h !== haus) { this.gesperrt = true; return b; }
+    if (h < 0) return b;
+    let oben = b;
+    for (const k of H.einrichtung(h).kaesten) {
+      const dx = x - k.x, dy = y - k.y, a = dx * k.ux + dy * k.uy, q = dy * k.ux - dx * k.uy;
+      if (Math.abs(a) > k.w / 2 || Math.abs(q) > k.t / 2) continue;
+      const top = H.boden[h]! + k.z0 + k.h;
+      if (k.art === 'wand' || top - fuss > 1.3) { this.gesperrt = true; continue; }
+      oben = Math.max(oben, top);
+    }
+    return oben;
+  }
+  /** 23.12.: Einmal vor dem Aufprall – fällt er gegen eine Wand, ein hohes Möbel oder quer über Stufenkanten/eine Tischkante, dreht sich die
+   *  Fallrichtung (bis ±1,4 rad, notfalls ganz herum) zur Lage, unter der die Liegefläche am ehesten eine schiefe Ebene ist */
+  private liegePlatz(u: Untoter, s: Sturz, g: number) {
+    const p = u.obj.position, haus = this.haeuser ? this.haeuser.bei(p.x, -p.z) : -1, L = 1.6 * g, N = 8, QUER = [-0.45 * g, -0.2 * g, 0, 0.2 * g, 0.45 * g]; // Arme liegen weit ausgebreitet
+    if (!this.boden || Math.abs(this.boden(p.x, -p.z) - p.y) > 0.5) return;
+    const hs = new Array<number>(N + 1);
+    let best = 0, bestK = Infinity, bestUneben = false;
+    for (const d of [0, 0.45, -0.45, 0.9, -0.9, 1.4, -1.4, Math.PI]) {
+      const w = s.w + d, sx = Math.sin(w), sy = Math.cos(w), weit = d === 0 ? s.weit : s.weit * 0.3, x0 = p.x + sx * weit, y0 = -p.z + sy * weit;
+      let zu = 0;
+      for (let i = 0; i <= N; i++) {
+        const t = (i / N) * (L + 0.3 * g) - 0.2 * g, x = x0 + sx * t, y = y0 + sy * t;
+        let m = -Infinity;
+        for (const o of QUER) { m = Math.max(m, this.untergrund(x - sy * o, y + sx * o, p.y, haus)); if (this.gesperrt) zu++; }
+        hs[i] = m;
+      }
+      // Ausgleichsgerade durch die Höhen; Abstand darüber (Kanten, die durch den Körper stechen) zählt doppelt
+      let st = 0, sh = 0, stt = 0, sth = 0; for (let i = 0; i <= N; i++) { const t = i / N; st += t; sh += hs[i]!; stt += t * t; sth += t * hs[i]!; }
+      const n = N + 1, a = (n * sth - st * sh) / (n * stt - st * st), c = (sh - a * st) / n;
+      let rest = 0; for (let i = 0; i <= N; i++) { const r = hs[i]! - (c + a * (i / N)); rest += r > 0 ? 2 * r : -r; }
+      const kosten = zu / (QUER.length * n) * 4 + rest / n * 6 + Math.max(0, Math.abs(Math.atan(a / L)) - 0.55) * 3 + Math.abs(d) * 0.12;
+      if (kosten < bestK) { bestK = kosten; best = d; bestUneben = Math.max(...hs) - Math.min(...hs) > 0.06; }
+    }
+    s.uneben = bestUneben;
+    if (best) { s.w += best; s.ziel += best; s.weit *= 0.3; }
+  }
+  /** Hang und Treppen: Boden unter den Füßen gegen Boden dort, wo der Kopf landet; im Obergeschoss (Boden weit unter den Füßen) bleibt es eben */
+  private liegeWinkel(u: Untoter, s: Sturz, g: number) {
+    if (!this.boden) return 1.5;
+    const hier = this.boden(u.obj.position.x, -u.obj.position.z); if (Math.abs(hier - u.obj.position.y) > 0.5) return 1.5;
+    this.liegePlatz(u, s, g);
+    const p = u.obj.position, L = 1.6 * g, x = p.x + Math.sin(s.w) * s.weit, y = -p.z + Math.cos(s.w) * s.weit, haus = this.haeuser ? this.haeuser.bei(p.x, -p.z) : -1;
+    const h0 = this.untergrund(x, y, p.y, haus), h1 = this.untergrund(x + Math.sin(s.w) * L, y + Math.cos(s.w) * L, p.y, haus); s.hoch = Math.max(-1.2, Math.min(1.2, h0 - hier));
+    return 1.5 - Math.max(-0.55, Math.min(0.55, Math.atan((h1 - h0) / L)));
+  }
+  /** Lage des ganzen Körpers im Sturz: kippt immer schneller, prallt einmal kurz ab, rutscht vom Schuss weg */
+  private sturzLage(u: Untoter, s: Sturz) {
+    const g = ZOMBIE_ARTEN[u.art]?.groesse ?? 1, k = klemm(s.t / s.T), kipp = s.sacken ? klemm((k - 0.38) / 0.62) : k;
+    s.ende ??= this.liegeWinkel(u, s, g);
+    let winkel = s.ende * kipp ** 2.1 + (s.sacken ? (s.vorn ? 0.12 : -0.1) * klemm(k / 0.3) * (1 - kipp) : 0);
+    const nach = s.t - s.T; if (nach > 0) winkel -= 0.13 * Math.abs(Math.sin(nach * 13)) * Math.exp(-nach * 9);
+    // Drehung um die Hochachse zuerst fertig, sonst dreht er sich noch am Boden
+    const b = s.blick + (s.ziel - s.blick) * weich(klemm(k * 1.15));
+    u.obj.quaternion.setFromAxisAngle(_ax.set(-Math.cos(s.w), 0, -Math.sin(s.w)), winkel).multiply(_q1.setFromAxisAngle(OBEN, Math.PI - b));
+    const weg = s.weit * (1 - (1 - klemm(s.t / (s.T * 1.25))) ** 2);
+    u.obj.position.x += Math.sin(s.w) * weg; u.obj.position.z -= Math.cos(s.w) * weg;
+    if (s.hoch && s.weit > 0) u.obj.position.y += s.hoch * (weg / s.weit); // rutscht am Hang mit dem Boden
+    // Knie knicken ein: Hüfte sackt um die Wadenlänge ab, solange er noch aufrecht ist; im Liegen hebt die Körperdicke an
+    const tief = (s.sacken ? 0.4 * weich(klemm(k / 0.34)) : 0.16 * Math.sin(Math.PI * klemm(k * 1.2))) * (1 - kipp ** 2);
+    u.obj.position.y += (LIEGT[u.art] ?? LIEGT[0])[s.vorn ? 1 : 0] * kipp * kipp - tief * g + (s.hebt ?? 0);
+    if (k >= 1 && !s.gelandet) { s.gelandet = true; const L = 0.9 * g; this.aufschlag?.(u.obj.position.x + Math.sin(s.w) * L, -u.obj.position.z + Math.cos(s.w) * L, u.obj.position.y, g); }
+  }
+  /** Einmal nach dem Aufprall: die untersten Körperpunkte auf den Boden setzen – Arten und Arme liegen verschieden hoch (0,6 m im Boden bis 0,3 m darüber) */
+  private absetzen(u: Untoter, s: Sturz, dt: number) {
+    if (s.heb === undefined && s.t > s.T * 1.25 && this.boden) {
+      const hs: number[] = [], p = u.obj.position; if (Math.abs(this.boden(p.x, -p.z) - p.y) >= 1.2) { s.heb = 0; return; }
+      const haus = this.haeuser ? this.haeuser.bei(p.x, -p.z) : -1, fuss = p.y, eben = (x: number, y: number) => this.untergrund(x, y, fuss, haus);
+      u.obj.updateMatrixWorld(true);
+      u.obj.traverse((o) => { const m = o as THREE.SkinnedMesh, a = m.isMesh && m.visible ? m.geometry.attributes.position : undefined; if (!a || a.count < 200) return;
+        for (let i = 0, d = Math.ceil(a.count / 220); i < a.count; i += d) { m.getVertexPosition(i, _ax); m.localToWorld(_ax); hs.push(_ax.y - eben(_ax.x, -_ax.z)); } });
+      if (!hs.length) { s.heb = 0; return; }
+      const ab = -hs.sort((a, b) => a - b)[Math.floor(hs.length * (u.vorlage ? 0.13 : s.uneben ? 0.01 : 0.05))]!, l = LIEGT[u.art];
+      s.heb = Math.max(-0.7, Math.min(0.7, ab)); if (l && !s.hoch) l[s.vorn ? 1 : 0] += s.heb * 0.25; // der nächste dieser Art fällt gleich richtig
+      if (s.t > 5) s.hebt = s.heb;
+    }
+    if (s.heb !== undefined && s.hebt !== s.heb) { const alt = s.hebt ?? 0; s.hebt = Math.abs(s.heb - alt) < 0.003 ? s.heb : alt + (s.heb - alt) * Math.min(1, dt * 14); }
+  }
+  private knochenVon(u: Untoter, n: string) {
+    if (!u.knochen) { u.knochen = new Map(); u.obj.traverse((b) => { if ((b as THREE.Bone).isBone && !u.knochen!.has(b.name)) u.knochen!.set(b.name, b); }); }
+    return u.knochen.get(n);
+  }
+  /** Knochen um eine Achse im Raum der Figur drehen (x = links, y = oben, z = vorn); nur zwischen Mixer und Zeichnen, von der Hüfte nach außen */
+  private drehe(u: Untoter, n: string, x: number, y: number, z: number, w: number, welt = false) {
+    const b = this.knochenVon(u, n); if (!b?.parent || Math.abs(w) < 1e-4) return;
+    u.verdreht ??= new Map(); if (!u.verdreht.has(b)) u.verdreht.set(b, b.quaternion.clone());
+    _ax.set(x, y, z).normalize(); if (!welt) _ax.applyQuaternion(u.obj.quaternion);
+    b.parent.getWorldQuaternion(_q1);
+    b.quaternion.premultiply(_q2.setFromAxisAngle(_ax.applyQuaternion(_q1.invert()), w));
+  }
+  /** Knochen so drehen, dass er zu seinem Kind in Richtung (x, y) der Figurenebene zeigt; faellt = Neigung zum Boden */
+  private richten(u: Untoter, n: string, kind: string, x: number, y: number, anteil: number, faellt: number) {
+    const b = this.knochenVon(u, n), k = this.knochenVon(u, kind); if (!b || !k || anteil < 0.01) return;
+    const von = k.getWorldPosition(new THREE.Vector3()).sub(b.getWorldPosition(_ax)).normalize(), nach = new THREE.Vector3(x, y, 0).applyQuaternion(u.obj.quaternion); nach.y = nach.y * 0.2 - faellt; nach.normalize();
+    const w = von.angleTo(nach), achse = von.cross(nach); if (achse.lengthSq() < 1e-6) return;
+    this.drehe(u, n, achse.x, achse.y, achse.z, w * anteil, true);
+  }
+  /** Arme, Beine, Rücken und Kopf im Sturz: Knie geben nach, Arme bleiben zurück und fallen dann lose zur Seite */
+  private sturzGlieder(u: Untoter, s: Sturz) {
+    const k = klemm(s.t / s.T), r = s.r, lose = weich(klemm((s.t - s.T * 0.45) / (s.T * 0.75))), flug = Math.sin(Math.PI * klemm(k * 0.95)), nach = Math.max(0, s.t - s.T), wipp = nach > 0 ? Math.sin(nach * 16) * Math.exp(-nach * 7) : 0;
+    const knie = s.sacken ? weich(klemm(k / 0.34)) * (1 - weich(klemm((k - 0.55) / 0.45))) : 0.55 * flug;
+    // Rücken: krümmt sich beim Treffer weg, liegt danach flach mit leichter Verdrehung
+    const bieg = s.vorn ? 0.35 * flug : (s.sacken ? 0.25 : 0.45) * flug;
+    this.drehe(u, 'Waist', 1, 0, 0, bieg * 0.5); this.drehe(u, 'Spine01', 1, 0, 0, bieg * 0.6 + wipp * 0.1);
+    this.drehe(u, 'Spine02', 0, 1, 0, (r[0] - 0.5) * 0.5 * lose);
+    this.drehe(u, 'NeckTwist01', 1, 0, 0, (s.vorn ? -0.25 : 0.4) * flug - wipp * 0.35 + (s.vorn ? -0.15 : -0.12) * lose);
+    this.drehe(u, 'Head', 0, 1, 0, (r[1] < 0.5 ? -1 : 1) * (0.35 + r[1] * 0.5) * lose);
+    for (const [S, v, a, c, e] of [['L', 1, r[2], r[3], r[4]], ['R', -1, r[3], r[4], r[2]]] as [string, number, number, number, number][]) {
+      // Beine: Oberschenkel nach vorn, Wade nach hinten; im Liegen bleibt eins leicht angezogen
+      const rest = lose * (e > 0.55 ? 0.55 : 0.12);
+      this.drehe(u, S + '_Thigh', -1, 0, 0, s.sacken ? knie * 0.25 + (s.vorn ? 0 : rest * 0.9) : knie * 0.9 + (s.vorn ? 0 : rest * 0.9));
+      this.drehe(u, S + '_Thigh', 0, 0, 1, v * (0.08 + a * 0.22) * lose);
+      this.drehe(u, S + '_Calf', 1, 0, 0, s.sacken ? knie * 1.5 + rest * 1.4 : knie * 1.3 + rest * 1.5);
+      // Arme: bleiben beim Fallen zurück (nach oben/vorn), landen gespreizt neben dem Körper
+      this.drehe(u, S + '_Upperarm', -1, 0, 0, (s.vorn ? 0.5 : 1.0) * flug * (0.7 + a * 0.6));
+      this.drehe(u, S + '_Upperarm', 0, 0, 1, v * 0.35 * flug);
+      if (!s.vorn) this.drehe(u, S + '_Forearm', -1, 0, 0, (0.15 + c * 0.7) * 0.6 * flug);
+      // gelandet: Ober- und Unterarm flach am Boden, je Toter anders weit abgespreizt (der Stand-Clip hält einen Arm nach vorn – im Liegen ragte er in die Luft)
+      const w1 = 0.35 + a * 1.35, w2 = w1 + (c - 0.35) * 1.1;
+      this.richten(u, S + '_Upperarm', S + '_Forearm', v * Math.sin(w1), -Math.cos(w1), lose, 0.05); this.richten(u, S + '_Forearm', S + '_Hand', v * Math.sin(w2), -Math.cos(w2), lose, 0.1);
+    }
+  }
+  /** Treffer im Lauf: Oberkörper wird von der Kugel weggedrückt und verdreht, schnellt zurück; Kopftreffer reißt den Kopf mit */
+  private zucken(u: Untoter, z: NonNullable<Untoter['ruck']>) {
+    const h = z.stark * (z.t < 0.045 ? z.t / 0.045 : Math.exp(-(z.t - 0.045) / 0.12)), ax = -Math.cos(z.w), az = -Math.sin(z.w);
+    this.drehe(u, 'Spine01', ax, 0, az, 0.3 * h, true); this.drehe(u, 'Spine01', 0, 1, 0, z.seite * 0.4 * h);
+    this.drehe(u, 'Spine02', ax, 0, az, 0.22 * h, true);
+    this.drehe(u, 'NeckTwist01', ax, 0, az, (z.kopf ? 0.75 : -0.25) * h, true);
+    if (z.kopf) this.drehe(u, 'Head', 0, 1, 0, z.seite * 0.5 * h);
+    for (const [S, v] of [['L', 1], ['R', -1]] as [string, number][]) this.drehe(u, S + '_Upperarm', 0, 0, 1, v * (z.seite === v ? 0.7 : 0.3) * h);
+  }
+  /** Mitte der Brust bzw. des Kopfes, wie sie gerade gezeigt wird (Daten x, y, z) – das Bild hinkt dem Server ~0,1 s nach */
+  punkt(id: number, kopf: boolean): [number, number, number] | null {
+    const u = this.liste.get(id), b = u && this.knochenVon(u, kopf ? 'Head' : 'Spine02'); if (!u || !b) return null;
+    b.getWorldPosition(_ax); return [_ax.x, -_ax.z, _ax.y + (kopf ? 0.08 : 0)];
+  }
+  /** w = Schussrichtung (Welt), stark ~ Schaden/35, wucht = Rutschweg im Tod (m, haupt prüft die Wand) */
+  getroffen(id: number, tot = false, w?: number, stark = 1, kopf = false, wucht = 0) {
+    const u = this.liste.get(id); if (!u || u.sturz) return;
+    const jetzt = performance.now(), blick = Math.PI - u.obj.rotation.y, richt = w ?? blick + Math.PI;
+    if (stark > 0.7) u.trefferBis = jetzt + 350; // leichte Treffer (MP) bremsen den Lauf nicht sichtbar, nur der Oberkörper zuckt
+    u.ruck = { t: 0, w: richt, stark: Math.min(1.5, 0.5 + stark * 0.55), kopf, seite: Math.random() < 0.5 ? 1 : -1 };
+    if (tot) { u.totSeit = jetzt; u.sturz = this.sturzNeu(blick, richt, stark, wucht < 0.35 && (kopf ? Math.random() < 0.75 : Math.random() < 0.3), u.vorlage ? 0 : wucht, u.vorlage ? 2 : u.art === 3 ? 1.35 : 1); } // Riese und Koloss fallen träge
+  }
   /** für Geräusche: Zombies in der Nähe, die gerade jagen */
   /** 20.12.: alle nicht toten Zombies der letzten Zeile (für das Ziel unter dem Fadenkreuz) */
   *lebende() {
