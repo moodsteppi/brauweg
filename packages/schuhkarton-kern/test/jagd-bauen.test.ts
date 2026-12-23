@@ -6,15 +6,17 @@ import { beitragVon, dachFaengtAb, teilliste, wackeln, zerstoeren } from '../src
 import { menschSchritt, neueLauffigur, umfeldFuer } from '../src/jagd/bewegung.js';
 import { leseAktion } from '../src/jagd/protokoll.js';
 import type { Runde } from '../src/jagd/runde.js';
-import type { BauOrt, Baustelle, Bauwerk, BauwerkArt, Kontext, Lauffigur, Mensch, Punkt3, Rechteck, Sicht, Viertel } from '../src/jagd/typen.js';
+import type { BauOrt, Baustelle, Bauwerk, BauwerkArt, Kontext, Lauffigur, Mensch, Punkt3, Rechteck, Sicht, TeilArt, Viertel } from '../src/jagd/typen.js';
 import { beweglicheFlaechen, loesen, verdecktIn, versetze } from '../src/jagd/welt.js';
-import { BAUEN, BAUWERK, BAUWERKE, DT, WIRKUNG, istKlein } from '../src/jagd/werte.js';
+import { ALIEN, BAUEN, BAUWERK, BAUWERKE, DT, WIRKUNG, istKlein } from '../src/jagd/werte.js';
 import { zufallAus } from '../src/zufall.js';
 import { E, fehlerhaft, runde, takte } from './jagd-hilfe.js';
 
 const NACH = [0, Math.PI / 2, Math.PI, -Math.PI / 2] as const;
 const nah = (a: number, b: number, spiel: number, was = ''): void => assert.ok(Math.abs(a - b) <= spiel, `${was} ${a} statt ${b}`);
 const kontext = (r: Runde): Kontext => (r as unknown as { nach: { k: Kontext }[] }).nach[0]!.k;
+/** Was an Bauteilen herumliegt. Die Knöpfe streut der Automat schon zu Beginn, sie sind Geld und kein Teil. */
+const bauteile = (r: Runde): TeilArt[] => r.welt.teile.map((t) => t.art).filter((art) => art !== 'knopf');
 const ereignisse = (r: Runde, art: string) => kontext(r).ereignisseSeit(0).filter((e) => e.art === art);
 
 /** Stellt eine Figur hin, mit Blick in ein Viertel. */
@@ -156,7 +158,7 @@ test('Ballonkorb: trägt zwei mit 1,4 m/s bis zum Rand, einen Dritten nicht, und
   for (const p of [f, g]) assert.ok(laufeBis(r, p, 0, -1, () => p.z < 0.5 && p.y === RAND.y), `${p.y} ${p.z}`);
   takte(r, 2);
   assert.equal(r.welt.bauwerke.length, 0, 'Der Korb ist einmalig');
-  assert.equal(r.welt.teile.length, 0, 'Verbrauchtes gibt nichts zurück');
+  assert.deepEqual(bauteile(r), [], 'Verbrauchtes gibt nichts zurück');
   assert.equal(h.y, 5);
 });
 
@@ -179,7 +181,7 @@ test('Blinklampe: blendet 2,5 s, sobald die Hand näher als 3 m kommt, genau ein
   nah(alien.geblendetBis, r.welt.zeit + 2.5, 1e-9);
   assert.equal(ereignisse(r, 'geblendet').length, 1);
   assert.equal(r.welt.bauwerke.length, 0);
-  assert.equal(r.welt.teile.length, 0);
+  assert.deepEqual(bauteile(r), []);
 });
 
 test('Pappdach: deckt, hält einen Griff oder ein Klopfen aus und ist dann kaputt', () => {
@@ -372,12 +374,15 @@ test('Zwei bauen, einer wird gefangen: Der andere baut allein weiter', () => {
   takte(r, 20);
   nah(b.fortschritt, 1.6 / 4, 1e-6);
   assert.deepEqual(b.baut, [0, 1]);
-  // Wie die Hand es tut: erst lösen, dann führen.
+  // Wie die Hand es tut: hinfahren, lösen, tragen. Ab da führt fangen.ts die Figur.
+  const { alien } = r.welt;
+  alien.hand = { x: g.x, y: ALIEN.schweben, z: g.z };
+  assert.ok(r.handeln(alien.sitz, { art: 'hand', x: g.x, z: g.z, greift: true }));
   loesen(g);
-  g.zustand = 'gehoben';
-  g.y = 3;
+  g.zustand = 'zappelt';
+  alien.traegt = { art: 'mensch', id: g.id, seit: r.welt.zeit };
   takte(r, 20);
-  assert.equal(g.zustand, 'gehoben');
+  assert.equal(g.zustand, 'zappelt');
   assert.deepEqual(b.baut, [0]);
   nah(b.fortschritt, 2.6 / 4, 1e-6);
   takte(r, 30);
@@ -395,7 +400,7 @@ test('Abbrechen gibt alle eingelegten Teile zurück, ein doppelter Druck bricht 
   takte(r, 25);
   assert.equal(r.handeln(f.sitz, nochmal), true);
   assert.equal(r.welt.baustellen.length, 0);
-  assert.deepEqual(r.welt.teile.map((t) => t.art).sort(), ['brett', 'klammer', 'klammer']);
+  assert.deepEqual(bauteile(r).sort(), ['brett', 'klammer', 'klammer']);
   assert.equal(abbrechen(kontext(r), b.id), false);
 });
 
@@ -420,8 +425,8 @@ test('Abreißen: Wer daran hängt, fällt; die Hälfte der Teile, aufgerundet, l
     assert.equal(ereignisse(r, 'bauwerkWackelt').length, 1, 'einmal je Zerren');
     assert.equal(zerstoeren(k, w.id, 'abgerissen'), true);
     assert.equal(r.welt.bauwerke.length, 0);
-    assert.equal(r.welt.teile.length, Math.ceil(alle.length / 2), art);
-    for (const t of r.welt.teile) { const i = alle.indexOf(t.art); assert.ok(i >= 0, `${t.art} gehört nicht zu ${art}`); alle.splice(i, 1); }
+    assert.equal(bauteile(r).length, Math.ceil(alle.length / 2), art);
+    for (const teil of bauteile(r)) { const i = alle.indexOf(teil); assert.ok(i >= 0, `${teil} gehört nicht zu ${art}`); alle.splice(i, 1); }
     assert.equal(ereignisse(r, 'bauwerkAbgerissen').length, 1);
     assert.equal(zerstoeren(k, w.id, 'abgerissen'), false);
     assert.equal(wackeln(k, w.id, 0.5), false);
