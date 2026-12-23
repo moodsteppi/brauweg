@@ -49,7 +49,9 @@ export class Luft {
     int i = int(sorte.y + 0.5); vec4 L = uLampen[i]; float art = L.w, fl = 0.85 + 0.15 * sin(t * 13.0 + keim.x * 20.0) * sin(t * 7.7 + keim.y * 9.0);
     float blink = art > 2.5 ? step(0.55, fract(t * 0.9)) : 1.0, st = step(0.5, art) * blink * (art > 2.5 ? 0.15 + uNacht : uNacht);
     vec3 farbe = art < 1.5 ? vec3(1.0, 0.66, 0.32) : art < 2.5 ? vec3(1.0, 0.58, 0.24) * fl : vec3(1.0, 0.45, 0.08);
-    if (sorte.x < 4.5) { gr = art < 1.5 ? 1.1 : art < 2.5 ? 0.42 : 0.9; vec4 mv = viewMatrix * vec4(L.xyz, 1.0); mv.z += 0.2; mv.xy += position.xy * gr; transformed = (inverse(viewMatrix) * mv).xyz; vGlow = farbe * st * (art > 1.5 && art < 2.5 ? 0.9 : 1.3); }
+    if (sorte.x < 4.5) { gr = art < 1.5 ? 0.8 : art < 2.5 ? 0.36 : 0.7; vec4 mv = viewMatrix * vec4(L.xyz, 1.0); mv.z += 0.2; mv.xy += position.xy * gr;
+      // aus der Nähe ausblenden: direkt davor füllte der Hof das ganze Bild und brannte weiß aus, auch durch eine Hauswand hindurch (Probe 23.12.)
+      transformed = (inverse(viewMatrix) * mv).xyz; vGlow = farbe * st * (art > 1.5 && art < 2.5 ? 0.7 : 0.8) * smoothstep(2.0, 5.0, -mv.z); }
     else { gr = art < 1.5 ? 5.5 : art < 2.5 ? 1.8 : 4.5; transformed = vec3(L.x + position.x * gr, uLampenBoden[i] + 0.06, L.z - position.y * gr); vGlow = farbe * st * (art > 1.5 && art < 2.5 ? 0.7 : 0.55); }
     transformed *= step(0.001, st); vTeil = vec3(sorte.x, 1.0, 0.0);
   } else { // Rauchsäule: senkrechtes Band, dreht sich um die Hochachse zur Kamera, oben breit und vom Wind geneigt
