@@ -123,12 +123,14 @@ Ziel: Das Alien gewinnt je zu 45 bis 55 %, kein Weg liegt unter 10 % oder über 
 | 2 | 0 → 24 % | 28,5 / 6 / 65,5 | 50,7 / 9,4 / 39,9 |
 | 3 | 4 → 35 % | 34,8 / 2,6 / 62,6 | 64,9 / 7,5 / 27,6 |
 
+Gegenprüfung mit den Startwerten 100001 bis 100200: Alien 26 / 32 / 34,5 %, Turm 49 / 54,4 / 68,5 %, Tunnel 27,2 / 10,4 / 2,8 %.
+
 - **Das Ziel ist noch nicht erreicht.** Die Menschen gewinnen zu oft, zu dritt führt der Turm zu weit.
 - Nachts nimmt der Alien-Bot den Becher nie, auch wach nicht (`bots/alien.ts`: erst `leuchten()`, dann `becher()`). Jede Flucht über Turm und Tunnel gelingt
   gegen ihn deshalb von selbst. Mit einem Menschen als Alien werden diese Wege schwerer sein, als die Tabelle sagt.
 - `TURM.wandAbstand` wirkt über eine Eigenheit der Bots: Sie schieben genau bis 0,35 an die Wand. Menschen schieben einfach weiter.
 - Höchstens ein braves Ding je Tag: Ohne diese Regel gewann ein Alien, das nur Braves schenkt, 44 % statt 21 % beim Mischen; mit ihr
-  21 zu 19 %.
+  21 zu 19 %. Gemessen auf einem Zwischenstand der Werte, je 150 Runden, also auf 8 Prozentpunkte genau.
 
 ### Was verborgen bleibt
 
