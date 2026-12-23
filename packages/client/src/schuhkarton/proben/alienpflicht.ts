@@ -5,15 +5,14 @@
  * `&bild=ruf|geht|weg|kommt` stellt eine Stufe als Bildfolge (oben E0, unten E2), `&spiel=` wählt den Anlass.
  * `&bild=anlaesse&stufe=ruf|weg` stellt die fünf Anlässe nebeneinander, `&bild=abbruch` Wechsel mitten in der Stufe.
  * `&feld=<n>` zeigt ein Feld davon in voller Größe. Ohne `bild` laufen die Stufen von Hand.
- *
- * Arena und Zimmer baut eine andere Aufgabe. Liegen ihre Modelle schon da, stehen sie hier; sonst tut es Pappe mit
- * offenen Fenstern in der Vorderwand. Eine dichte Wand zeigte für E0 ein falsches Bild: Man sieht dort hindurch.
  */
 import {
-  BoxGeometry, CapsuleGeometry, Color, DirectionalLight, Group, HemisphereLight, Mesh, MeshToonMaterial, PerspectiveCamera,
-  Scene, SphereGeometry, WebGLRenderer, type BufferGeometry, type Object3D,
+  CapsuleGeometry, Color, DirectionalLight, Group, HemisphereLight, Mesh, MeshToonMaterial, PerspectiveCamera, Scene,
+  SphereGeometry, WebGLRenderer, type BufferGeometry,
 } from 'three';
 
+import { baueArena } from '../jagd/modelle/arena';
+import { baueTisch } from '../jagd/modelle/tisch';
 import {
   ANLAESSE, baueAlien, PFLICHT_DAUER, PFLICHTSTUFEN, SITZ_ARENA, stosswert,
   type Alien, type Guete, type PflichtStufe, type Punkt, type SpielArt,
@@ -43,57 +42,24 @@ const kamera = new PerspectiveCamera(50, 1, 0.1, 200);
 
 // ---------------------------------------------------------------- Umgebung
 
-const verlauf = stufenVerlauf();
-function teil(form: BufferGeometry, ton: string, x: number, y: number, z: number, in_: Object3D): Mesh {
-  const m = new Mesh(form, new MeshToonMaterial({ color: ton, gradientMap: verlauf }));
-  m.position.set(x, y, z);
-  in_.add(m);
-  return m;
-}
-/** Quader von Ecke zu Ecke. */
-const klotz = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, ton: string, in_: Object3D) =>
-  teil(new BoxGeometry(x1 - x0, y1 - y0, z1 - z0), ton, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, in_);
-
-function ersatzarena(g: Group): void {
-  klotz(-0.3, 24.3, -0.2, 0, -0.3, 12.3, '#e6cfa6', g);
-  klotz(-0.3, 24.3, 0, 7.5, -0.3, 0, '#efe6d2', g);
-  for (const x of [-0.3, 24]) klotz(x, x + 0.3, 0, 7.5, 0, 12, '#d5cbb2', g);
-  klotz(0, 24, 0, 0.45, 12, 12.3, '#efe6d2', g);
-  klotz(0, 24, 6.9, 7.5, 12, 12.3, '#efe6d2', g);
-  for (const x of [0, 7.88, 15.88, 23.7]) klotz(x, x + 0.3, 0.45, 6.9, 12, 12.3, '#efe6d2', g);
-  for (const [x0, x1, z1] of [[0, 5, 3], [19, 24, 3], [10, 14, 2.2]] as const) klotz(x0, x1, 4.8, 5, 0, z1, '#ecd2b8', g);
-  klotz(0, 24, 2.3, 2.5, 0, 2.6, '#c9dbd2', g);
-}
-function ersatzzimmer(g: Group): void {
-  klotz(-11, 35, -1.2, -0.2, -8, 24, '#d8b98a', g);
-  klotz(-60, 60, -18.6, -18.2, -20, 46, '#c9b48c', g);
-  klotz(-60, 60, -18.2, 40, 45, 46, '#e3d8bf', g);
-  for (let i = 0; i < 4; i++) klotz(-10, 28, -18 + i * 13, -17 + i * 13, 39, 45, '#b98d5b', g);
-}
-
-interface Kulisse { gruppe: Object3D; aktualisieren(dt: number): void; ansicht?(rolle: 'mensch'): void }
-const module = import.meta.glob<Record<string, (a: { guete: Guete }) => Kulisse>>('../jagd/modelle/{arena,tisch}.ts');
-async function kulisse(datei: 'arena' | 'tisch', ersatz: (g: Group) => void): Promise<boolean> {
-  const bau = (await module[`../jagd/modelle/${datei}.ts`]?.())?.[datei === 'arena' ? 'baueArena' : 'baueTisch'];
-  if (!bau) {
-    const g = new Group();
-    ersatz(g);
-    szene.add(g);
-    return false;
-  }
-  const m = bau({ guete });
-  m.ansicht?.('mensch');
+const arena = baueArena({ guete });
+arena.ansicht('mensch');
+for (const m of [arena, baueTisch({ guete })]) {
   m.aktualisieren(0);
   szene.add(m.gruppe);
-  return true;
 }
-const echt = { arena: await kulisse('arena', ersatzarena), zimmer: await kulisse('tisch', ersatzzimmer) };
 
 const MENSCHEN: Record<'E0' | 'E2', Punkt> = { E0: { x: 7, y: 0, z: 4.5 }, E2: { x: 12, y: 5, z: 1.2 } };
+const verlauf = stufenVerlauf();
 for (const [ton, p] of [['#c2604f', MENSCHEN.E0], ['#5f97a8', MENSCHEN.E2]] as const) {
   const g = new Group();
-  teil(new CapsuleGeometry(0.22, 0.3, 4, 10), ton, 0, 0.37, 0, g);
-  teil(new SphereGeometry(0.24, 14, 10), '#f0c9a0', 0, 0.86, 0, g);
+  const teil = (form: BufferGeometry, farbe: string, y: number) => {
+    const m = new Mesh(form, new MeshToonMaterial({ color: farbe, gradientMap: verlauf }));
+    m.position.y = y;
+    g.add(m);
+  };
+  teil(new CapsuleGeometry(0.22, 0.3, 4, 10), ton, 0.37);
+  teil(new SphereGeometry(0.24, 14, 10), '#f0c9a0', 0.86);
   g.position.set(p.x, p.y, p.z);
   szene.add(g);
 }
@@ -140,7 +106,7 @@ function spieleBis(bis: PflichtStufe, spiel: SpielArt): void {
 }
 
 interface Feldmass { schild: string; alienAufrufe: number; alienDreiecke: number; aufrufe: number; dreiecke: number }
-const messung = { bild: bildname, guete, echt, felder: [] as Feldmass[] };
+const messung = { bild: bildname, guete, felder: [] as Feldmass[] };
 Object.assign(window, { __alien: { messung } });
 
 function zeichne(wer: Punkt, schild: string): void {
