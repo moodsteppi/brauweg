@@ -25,7 +25,7 @@ import type {
   Aktion, Anlauf, Gewicht, Kontext, Mensch, Moebel, Punkt, Punkt3, Rechteck, RegelteilFabrik, Teilsicht, Wand, Welt,
 } from './typen.js';
 import { ALIEN, GRIFF, MENSCH, MOEBEL } from './werte.js';
-import { freierPlatz, loslassen, moebelVon } from './welt.js';
+import { freierPlatz, loslassen, moebelVon, stehendePappe, type Gestalt } from './welt.js';
 
 const WAENDE: readonly Wand[] = ['vorn', 'links', 'rechts'];
 
@@ -96,11 +96,14 @@ const greifbar = (m: Moebel): boolean =>
 export const stehtImHaus = (welt: Welt, m: Moebel): boolean =>
   m.getragenVon === null && !m.inDerHand && m.x <= welt.zimmer * HAUS.zimmerBreite;
 
+const imBlick = (welt: Welt, f: Gestalt): boolean =>
+  Math.hypot(f.x - welt.alien.blick.x, f.z - welt.alien.blick.z) <= welt.alien.scharfRadius && !sichtVersperrt(welt, f);
+
 /** Kann das Alien diese Figur überhaupt meinen? Eine, die es nicht sieht, darf der Griff nicht verraten. */
 export function greifbarerMensch(welt: Welt, f: Mensch): boolean {
   const a = welt.alien;
   return f.ort === 'haus' && f.versteckIn === null && welt.wege.paket.insasse !== f.id && !a.gehobenHeute.includes(f.id)
-    && Math.hypot(f.x - a.blick.x, f.z - a.blick.z) <= a.scharfRadius && !sichtVersperrt(welt, f);
+    && imBlick(welt, f);
 }
 
 /** Das Nächste im Umkreis des Fingers. Neben einem Möbel ist eher der Mensch gemeint. */
@@ -113,7 +116,8 @@ function gemeint(welt: Welt, p: Punkt): { art: 'moebel' | 'mensch'; id: number; 
     if (abstand >= weite) continue;
     // Liegt eine Decke darüber, greift die Hand zuerst die Decke, auch über einem schweren Bett.
     const griff = moebelVon(welt, m.verdecktVon) ?? oberstes(welt, m);
-    if (!greifbar(griff)) continue;
+    // Eine stehende Pappfigur gilt der Hand als Mensch, sie kommt unten dran.
+    if (!greifbar(griff) || griff.art === 'pappfigur') continue;
     beste = { art: 'moebel', id: griff.id, ort: { x: griff.x, z: griff.z } };
     weite = abstand;
   }
@@ -122,6 +126,13 @@ function gemeint(welt: Welt, p: Punkt): { art: 'moebel' | 'mensch'; id: number; 
     const abstand = Math.max(0, Math.hypot(f.x - p.x, f.z - p.z) - MENSCH.radius);
     if (abstand > weite || !greifbarerMensch(welt, f)) continue;
     beste = { art: 'mensch', id: f.id, ort: { x: f.x, z: f.z } };
+    weite = abstand;
+  }
+  // Dieselben Bedingungen und Maße wie beim Menschen. Sonst verriete schon der Griff, was aus Pappe ist.
+  for (const g of stehendePappe(welt)) {
+    const abstand = Math.max(0, Math.hypot(g.x - p.x, g.z - p.z) - MENSCH.radius);
+    if (abstand > weite || !imBlick(welt, g)) continue;
+    beste = { art: 'moebel', id: g.moebel, ort: { x: g.x, z: g.z } };
     weite = abstand;
   }
   return beste;
@@ -353,8 +364,12 @@ export const alienHand: RegelteilFabrik = () => {
       // Nur Art und Ort der Hand. Wen oder was sie meint, steht allein bei den Menschen.
       const anteil = Math.round(klemme((welt.zeit - n.seit) / GRIFF.anlauf, 0, 1) * 100) / 100;
       const rund = (w: number): number => Math.round(w * 1000) / 1000;
+      const anlauf = { art: n.art, x: rund(n.x), z: rund(n.z), anteil };
+      // Bis die Hand zu ist, weiß das Alien nicht, dass es Pappe greift.
+      const pappe = n.art === 'moebel' && moebelVon(welt, n.id)?.art === 'pappfigur';
       return {
-        alle: { anlauf: { art: n.art, x: rund(n.x), z: rund(n.z), anteil } },
+        alle: { anlauf },
+        ...(pappe ? { nurAlien: { anlauf: { ...anlauf, art: 'mensch' } } } : {}),
         ...(n.art === 'wand' ? {} : { nurMenschen: { ziel: n.id } }),
       };
     },

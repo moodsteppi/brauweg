@@ -11,17 +11,18 @@
  * dem Schrank läge, fehlt auch auf der Leitung. Außenwände versperren nichts, denn der Client klappt die
  * zugewandte Wand weg. Die Drehung des Hauses ändert deshalb die Sicht, aber nichts an der Welt.
  *
- * Pappfigur: Unter teile['alien-blick'].gestalten stehen alle aufrechten Gestalten im scharfen Bereich,
+ * Pappfigur: Eine stehende wird gerechnet wie ein Mensch und kommt in sicht.ts auch als solcher heraus. Unter teile['alien-blick'].gestalten stehen alle aufrechten Gestalten im scharfen Bereich,
  * Menschen wie Pappfiguren, ohne Kennung und in neutraler Reihenfolge.
  *
  * Liest: alien.blick (folgt schon dem Ziel), hand, waende, drehung, wachBis; welt.moebel.
- * Schreibt: alien.scharfRadius, alien.stimmung, Mensch.verdeckt (für JEDE Figur neu, auch wieder falsch).
+ * Schreibt: alien.scharfRadius, alien.stimmung, Mensch.verdeckt und Moebel.attrappe.verdeckt (für JEDE neu, auch wieder falsch).
  * Zahlen: ALIEN.scharfTag, ALIEN.scharfLampe, BLICK.
  * Nicht hier: das Weglassen selbst. Was daraus für die Leitung folgt, entscheidet allein sicht.ts.
  */
 import { alienWach } from './bewegung.js';
 import { DECKUNG, HAUS, grundflaeche } from './haus.js';
-import type { Aktion, AlienStimmung, Kontext, Mensch, MenschId, Punkt, Punkt3, Rechteck, RegelteilFabrik, Teilsicht, Wand, Welt } from './typen.js';
+import type { Aktion, AlienStimmung, Kontext, Punkt, Punkt3, Rechteck, RegelteilFabrik, Teilsicht, Wand, Welt } from './typen.js';
+import { stehendePappe, type Gestalt } from './welt.js';
 import { ALIEN, BLICK, MOEBEL } from './werte.js';
 
 /** Ein Klotz im Blickfeld. Höhen über dem Schreibtisch; der Hausboden liegt auf HAUS.boden. */
@@ -58,7 +59,7 @@ function trifft(p: Punkt3, q: Punkt3, k: Klotz): boolean {
   return true;
 }
 
-function kloetze(welt: Welt, f: Mensch): Klotz[] {
+function kloetze(welt: Welt, f: Gestalt): Klotz[] {
   const breite = welt.zimmer * HAUS.zimmerBreite;
   if (f.ort !== 'haus') {
     return [
@@ -79,7 +80,7 @@ function kloetze(welt: Welt, f: Mensch): Klotz[] {
   }
   for (const m of welt.moebel) {
     // Was jemand trägt oder in der Hand hängt, ist klein und in Bewegung; die Hand rechnet extra.
-    if (m.getragenVon !== null || m.inDerHand) continue;
+    if (m.getragenVon !== null || m.inDerHand || m.id === f.moebel) continue;
     const g = grundflaeche(m), von = boden + m.y, bis = von + MOEBEL[m.art].h;
     liste.push({ ...g, von, bis });
     const decke = m.verdecktVon === null ? undefined : welt.moebel.find((n) => n.id === m.verdecktVon);
@@ -90,9 +91,9 @@ function kloetze(welt: Welt, f: Mensch): Klotz[] {
 }
 
 /** Der Punkt der Figur, der zu sehen sein muss. */
-const brust = (f: Mensch): Punkt3 => ({ x: f.x, y: (f.ort === 'haus' ? HAUS.boden : 0) + f.y + BLICK.sichthoehe, z: f.z });
+const brust = (f: Gestalt): Punkt3 => ({ x: f.x, y: (f.ort === 'haus' ? HAUS.boden : 0) + f.y + BLICK.sichthoehe, z: f.z });
 
-function frei(welt: Welt, f: Mensch, auchHand: boolean): boolean {
+function frei(welt: Welt, f: Gestalt, auchHand: boolean): boolean {
   const p = brust(f), klotz = kloetze(welt, f);
   return augen(welt).some((auge) => !(auchHand && handDavor(welt, p, auge)) && !klotz.some((k) => trifft(p, auge, k)));
 }
@@ -110,20 +111,20 @@ function handDavor(welt: Welt, p: Punkt3, auge: Punkt3): boolean {
  * Steht etwas zwischen dem Alien und dieser Figur? Ohne die eigene Hand: alien-hand.ts fragt damit, ob die
  * Figur gemeint sein kann, über der sich die Hand gerade schließt.
  */
-export const sichtVersperrt = (welt: Welt, f: Mensch): boolean => !frei(welt, f, false);
+export const sichtVersperrt = (welt: Welt, f: Gestalt): boolean => !frei(welt, f, false);
 
 export const alienBlick: RegelteilFabrik = () => {
-  const vorher = new Map<MenschId, { x: number; z: number; bewegtBis: number }>();
+  const vorher = new Map<string, { x: number; z: number; bewegtBis: number }>();
   let miene: AlienStimmung = 'ruhig';
   let mieneBis = 0;
   let herzen = 0, entdeckt = 0, wachBis = 0;
 
   /** Bewegt sich die Figur sichtbar, oder tat sie es eben noch? Nach Weg, nicht nach Tasten: Auch Rutschen zählt. */
-  function bewegtSich(welt: Welt, f: Mensch, dt: number): boolean {
-    const alt = vorher.get(f.id) ?? { x: f.x, z: f.z, bewegtBis: 0 };
+  function bewegtSich(welt: Welt, wer: string, f: Punkt, dt: number): boolean {
+    const alt = vorher.get(wer) ?? { x: f.x, z: f.z, bewegtBis: 0 };
     const tempo = dt > 0 ? Math.hypot(f.x - alt.x, f.z - alt.z) / dt : 0;
     const bewegtBis = tempo > BLICK.fleckTempo ? welt.zeit + BLICK.fleckNachhall : alt.bewegtBis;
-    vorher.set(f.id, { x: f.x, z: f.z, bewegtBis });
+    vorher.set(wer, { x: f.x, z: f.z, bewegtBis });
     return welt.zeit < bewegtBis;
   }
 
@@ -151,13 +152,24 @@ export const alienBlick: RegelteilFabrik = () => {
       const a = welt.alien, wach = alienWach(welt);
       const beschaeftigt = a.haelt || a.prueft ? BLICK.beimHalten : a.greift || a.anlauf ? BLICK.beimGreifen : 1;
       a.scharfRadius = (a.schlaeft ? ALIEN.scharfLampe : ALIEN.scharfTag) * beschaeftigt;
-      for (const f of welt.menschen) {
-        const bewegt = bewegtSich(welt, f, dt);
-        const inDerHand = a.haelt?.art === 'mensch' && a.haelt.id === f.id;
+      const zuSehen = (wer: string, f: Gestalt): boolean => {
+        const bewegt = bewegtSich(welt, wer, f, dt);
         const scharf = Math.hypot(f.x - a.blick.x, f.z - a.blick.z) <= a.scharfRadius;
         // Nachts gibt es außerhalb der Lampe auch keine Flecken: Dort ist es dunkel.
         const imBild = scharf || (bewegt && !a.schlaeft);
-        f.verdeckt = !inDerHand && (!wach || f.versteckIn !== null || !imBild || !frei(welt, f, true));
+        return wach && imBild && frei(welt, f, true);
+      };
+      for (const f of welt.menschen) {
+        const inDerHand = a.haelt?.art === 'mensch' && a.haelt.id === f.id;
+        const sichtbar = zuSehen(`mensch${f.id}`, f) && f.versteckIn === null;
+        f.verdeckt = !inDerHand && !sichtbar;
+      }
+      const pappe = new Map(stehendePappe(welt).map((g) => [g.moebel, g]));
+      for (const m of welt.moebel) {
+        if (m.art !== 'pappfigur') continue;
+        const g = pappe.get(m.id);
+        if (g) m.attrappe = { verdeckt: !zuSehen(`pappe${m.id}`, g), beleidigtBis: m.attrappe?.beleidigtBis ?? 0 };
+        else { delete m.attrappe; vorher.delete(`pappe${m.id}`); }
       }
       stimmung(welt);
     },
@@ -169,8 +181,7 @@ export const alienBlick: RegelteilFabrik = () => {
       const rund = (w: number): number => Math.round(w * 100) / 100 || 0;
       const gestalten = [
         ...welt.menschen.filter((f) => !f.verdeckt && f.ort !== 'frei' && f.versteckIn === null && welt.wege.paket.insasse !== f.id && scharf(f)),
-        ...welt.moebel.filter((m) => m.art === 'pappfigur' && m.getragenVon === null && !m.inDerHand && m.x <= welt.zimmer * HAUS.zimmerBreite && scharf(m))
-          .map((m) => ({ x: m.x, z: m.z, winkel: (m.viertel * Math.PI) / 2 })),
+        ...stehendePappe(welt).filter((g) => welt.moebel.some((m) => m.id === g.moebel && m.attrappe?.verdeckt === false) && scharf(g)),
       ].map((g) => ({ x: rund(g.x), z: rund(g.z), winkel: rund(g.winkel) }));
       // Nach Ort sortiert: Die Reihenfolge der Listen sagte sonst, was davon aus Pappe ist.
       gestalten.sort((p, q) => p.x - q.x || p.z - q.z || p.winkel - q.winkel);

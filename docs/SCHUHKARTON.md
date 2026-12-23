@@ -101,6 +101,10 @@ Wünsche, Tunnel, Material und versteckte Figuren stehen nicht in der Sicht des 
 außerhalb des scharfen Bereichs kommen grob gerundet und mit `unscharf`. Wer ein Feld ergänzt, ergänzt den Test in
 `test/sicht.test.ts`. Der dunkle Schleier im Client ist Gestaltung, kein Schutz.
 
+Eine **stehende Pappfigur** bekommt das Alien als Menschen mit `id` 0 unter `menschen`, unter `moebel` fehlt sie ihm. Es können
+also zwei Einträge dieselbe `id` haben: Wer für das Alien zeichnet, ordnet nach Ort zu, nicht allein nach `id`. Erst wenn
+jemand sie trägt oder die Hand sie hält, ist sie auch für das Alien ein Möbel. Menschen sehen sie immer als Möbel.
+
 ### Festlegungen, die man nicht im Code sucht
 
 - Auf den Tisch kann ein Mensch in **jeder** Phase. Die Phase `tischflucht` gibt es nur nach Tag 4, und nur wenn dann noch

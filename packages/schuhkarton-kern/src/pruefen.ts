@@ -11,7 +11,7 @@
  * Aktion: { art: 'pruefen', moebel }; nur tags, wach, mit freier Hand und Rest an Prüfungen.
  * Auslöser: welt.uhr.frisch bei Phase 'tag' setzt pruefungenHeute zurück; Ablauf von ALIEN.pruefenDauer wertet aus.
  * Schreibt: alien.anlauf (Art 'pruefen'), alien.pruefungenHeute, alien.prueft, Moebel.y (und wo es wieder steht),
- *   Tunnel.entdeckt/zu, Mensch.versteckIn, zustand 'beleidigt'.
+ *   Tunnel.entdeckt/zu, Mensch.versteckIn, zustand 'beleidigt', Moebel.attrappe.beleidigtBis.
  * Meldet: geprueft, tunnelEntdeckt; Herzen über herzAendern(k, -1). Zahlen: ALIEN.pruefenDauer, PRUEFUNG.
  * Nicht hier: die Kiste schütteln (paket.ts). Material bleibt bei den Menschen.
  */
@@ -20,7 +20,7 @@ import { alienWach } from './bewegung.js';
 import { grundflaeche, klemme } from './haus.js';
 import type { Aktion, Kontext, MenschId, MenschZustand, Moebel, RegelteilFabrik, Teilsicht, Tunnel, Welt } from './typen.js';
 import { ALIEN, PRUEFUNG } from './werte.js';
-import { herzAendern, loslassen, moebelVon } from './welt.js';
+import { herzAendern, loslassen, moebelVon, stehendePappe } from './welt.js';
 
 /** Wer hängt, klettert, versteckt ist oder zieht, bleibt dabei: Das sieht das Alien ohnehin oder gar nicht. */
 const KANN_SCHMOLLEN: ReadonlySet<MenschZustand> = new Set(['steht', 'laeuft', 'benutzt', 'graebt', 'ruht', 'jubelt', 'beleidigt']);
@@ -95,6 +95,8 @@ export const pruefen: RegelteilFabrik = () => {
       f.zustand = 'beleidigt';
       f.zustandBis = welt.zeit + PRUEFUNG.beleidigt;
     }
+    // Schmollte sie nicht mit, stünde sie als Einzige ungerührt da.
+    for (const { moebel } of stehendePappe(welt)) moebelVon(welt, moebel)!.attrappe = { verdeckt: true, ...moebelVon(welt, moebel)!.attrappe, beleidigtBis: welt.zeit + PRUEFUNG.beleidigt };
   }
 
   return {
@@ -120,6 +122,8 @@ export const pruefen: RegelteilFabrik = () => {
       if (aktion.art !== 'pruefen' || welt.uhr.phase !== 'tag' || !handFrei(welt)) return false;
       const a = welt.alien, m = moebelVon(welt, aktion.moebel);
       if (a.pruefungenHeute >= zahlen.pruefungenJeTag || !m || !stehtImHaus(welt, m)) return false;
+      // Für das Alien ist sie ein Mensch, und Menschen prüft es nicht. Ein Ja verriete ihm, dass sie aus Pappe ist.
+      if (m.art === 'pappfigur') return false;
       if (abstandZurFlaeche(a.hand, grundflaeche(m)) > PRUEFUNG.reichweite) return false;
       beginneAnlauf(welt, 'pruefen', m.id, m);
       return true;

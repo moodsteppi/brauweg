@@ -1,7 +1,7 @@
 /** Phasen, Wünsche, Geschenke und Wertung zusammen: nichts Verdecktes ans Alien, gleicher Startwert, gleicher Verlauf. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { stelleMoebel } from '../src/welt.js';
+import { stehendePappe, stelleMoebel } from '../src/welt.js';
 import { ALIEN_SITZ, drehbuch } from './ablauf-hilfe.js';
 import { runde } from './hilfe.js';
 
@@ -36,7 +36,9 @@ test('Eine ganze Runde lang verrät die Sicht des Alien nichts Verdecktes', () =
       const da = worte({ ...s, wege: { ...s.wege, turm: null } });
       for (const w of verboten) assert.ok(!da.has(w), `${w} bei ${uhr.phase} ${uhr.tag}`);
       assert.deepEqual(s.wege.tunnel, []);
-      assert.ok(f.versteckIn === null || !s.menschen.some((m) => m.id === f.id));
+      // Eine stehende Pappfigur kommt mit derselben Nummer. Alles andere unter dieser Nummer wäre die Versteckte selbst.
+      const ausPappe = (m: { x: number; z: number }): boolean => stehendePappe(r.welt).some((p) => Math.hypot(p.x - m.x, p.z - m.z) < 0.5);
+      assert.ok(f.versteckIn === null || !s.menschen.some((m) => m.id === f.id && !ausPappe(m)));
       if (r.vorbei) continue;
       assert.ok(!('auszeichnungen' in s.teile.wertung!), 'Auszeichnungen erst am Ende');
       if (s.blind) { blind++; assert.deepEqual([s.menschen, s.moebel, s.wege.turm], [[], [], null]); }

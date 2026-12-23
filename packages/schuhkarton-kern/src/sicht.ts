@@ -9,6 +9,7 @@
  *  - schläft es oder schaut es weg, gar keine Figuren und Möbel, auch keinen Turm;
  *  - Versteckte, Verdeckte und wer in der Kiste sitzt: Die Figur fehlt ganz, statt markiert zu sein;
  *  - Figuren außerhalb des scharfen Bereichs nur auf ganze Meter gerundet und ohne Zustand;
+ *  - eine stehende Pappfigur ist für das Alien ein Mensch: Sie steht unter `menschen` und fehlt unter `moebel`;
  *  - Grabende stehen für das Alien nur da, unentdeckte Tunnel gibt es nicht;
  *  - Geräusche nur als Zimmer und Stufe, Wünsche erst nach der Wahl, Material nie.
  */
@@ -18,8 +19,8 @@ import type {
   AlienSicht, Ereignis, EreignisInhalt, EreignisSicht, LaermSicht, Mensch, MenschSicht, Moebel, MoebelSicht,
   Rolle, Sicht, Sitz, Teilsicht, Tunnel, Welt, Zahlen,
 } from './typen.js';
-import { LAERM } from './werte.js';
-import { zahlEntkommen } from './welt.js';
+import { LAERM, PAPPFIGUR } from './werte.js';
+import { stehendePappe, zahlEntkommen } from './welt.js';
 
 /** alle · nur Menschen · alle, das Alien aber nur, wenn es im Augenblick des Geschehens hinsah. */
 type Empfaenger = 'alle' | 'menschen' | 'werHinsieht';
@@ -46,23 +47,48 @@ const imScharfen = (welt: Welt, p: { x: number; z: number }): boolean =>
 const unsichtbar = (welt: Welt, f: Mensch): boolean =>
   f.versteckIn !== null || f.verdeckt || welt.wege.paket.insasse === f.id;
 
-function menschSicht(welt: Welt, f: Mensch, rolle: Rolle): MenschSicht | null {
-  const alien = rolle === 'alien';
-  if (alien && unsichtbar(welt, f)) return null;
+/** Alles an einem Menschen, was nach draußen darf. Pappfiguren gehen durch dieselbe Funktion, damit sie gleich aussehen. */
+type Aeusseres = Pick<Mensch, 'id' | 'ort' | 'x' | 'y' | 'z' | 'winkel' | 'tempo' | 'zustand' | 'zeichen' | 'traegt' | 'zieht' | 'zappeln'>;
+
+function aeusseres(welt: Welt, f: Aeusseres, alien: boolean): MenschSicht {
   if (alien && !imScharfen(welt, f)) {
     return {
       id: f.id, ort: f.ort, x: Math.round(f.x), y: 0, z: Math.round(f.z), winkel: 0, tempo: 0,
       zustand: 'steht', zeichen: null, traegt: null, zieht: null, zappeln: 0, unscharf: true,
     };
   }
-  const sicht: MenschSicht = {
+  return {
     id: f.id, ort: f.ort, x: r3(f.x), y: r3(f.y), z: r3(f.z), winkel: r3(f.winkel), tempo: r3(f.tempo),
     zustand: alien && f.zustand === 'graebt' ? 'steht' : f.zustand,
     zeichen: f.zeichen && f.zeichen.bis > welt.zeit ? f.zeichen.art : null,
     traegt: f.traegt, zieht: f.zieht, zappeln: r3(f.zappeln), unscharf: false,
   };
+}
+
+function menschSicht(welt: Welt, f: Mensch, rolle: Rolle): MenschSicht | null {
+  const alien = rolle === 'alien';
+  if (alien && unsichtbar(welt, f)) return null;
+  const sicht = aeusseres(welt, f, alien);
   if (!alien) sicht.geheim = { versteckIn: f.versteckIn, material: [...f.material], kraftBis: r3(f.kraftBis) };
   return sicht;
+}
+
+/**
+ * Wen das Alien sieht: Menschen und Pappfiguren in einer Liste. Es können also zwei mit derselben `id` darin stehen.
+ * Geordnet nach Kennung und Ort, denn die Reihenfolge sagte sonst, wer davon aus Pappe ist.
+ */
+function gestaltenFuerAlien(welt: Welt): MenschSicht[] {
+  const pappe = stehendePappe(welt).flatMap((g) => {
+    const attrappe = welt.moebel.find((m) => m.id === g.moebel)?.attrappe;
+    if (!attrappe || attrappe.verdeckt) return [];
+    const { ort, x, y, z, winkel } = g;
+    return [aeusseres(welt, {
+      id: PAPPFIGUR.gleicht, ort, x, y, z, winkel, tempo: 0, zustand: attrappe.beleidigtBis > welt.zeit ? 'beleidigt' : 'steht',
+      zeichen: null, traegt: null, zieht: null, zappeln: 0,
+    }, true)];
+  });
+  const menschen = welt.menschen.flatMap((f) => menschSicht(welt, f, 'alien') ?? []);
+  return [...menschen, ...pappe].sort((a, b) => a.id - b.id || a.x - b.x || a.z - b.z);
 }
 
 function moebelSicht(welt: Welt, m: Moebel, rolle: Rolle): MoebelSicht | null {
@@ -72,6 +98,7 @@ function moebelSicht(welt: Welt, m: Moebel, rolle: Rolle): MoebelSicht | null {
   if (alien && traeger && unsichtbar(welt, traeger)) return null;
   // Noch geschlossene Zimmer kennt niemand; Getragenes und Gegriffenes gehört nicht zum Zimmer.
   if (!traeger && !m.inDerHand && m.x > welt.zimmer * HAUS.zimmerBreite) return null;
+  if (alien && m.art === 'pappfigur' && !traeger && !m.inDerHand) return null;
   const unscharf = alien && !imScharfen(welt, m);
   const grob = unscharf && traeger !== undefined;
   const sicht: MoebelSicht = {
@@ -161,7 +188,7 @@ export function baueSicht({ welt, zahlen, sitze, sitz, ack, ereignisse, teile }:
     ich: { sitz: sitz.nr, rolle: sitz.rolle, mensch: sitz.mensch, ack },
     sitze: sitze.map((s) => ({ nr: s.nr, rolle: s.rolle, mensch: s.mensch, name: s.name, bot: s.bot })),
     zimmer: welt.zimmer,
-    menschen: blind ? [] : welt.menschen.map((f) => menschSicht(welt, f, sitz.rolle)).filter((f) => f !== null),
+    menschen: blind ? [] : alien ? gestaltenFuerAlien(welt) : welt.menschen.flatMap((f) => menschSicht(welt, f, sitz.rolle) ?? []),
     moebel: blind ? [] : welt.moebel.map((m) => moebelSicht(welt, m, sitz.rolle)).filter((m) => m !== null),
     alien: alienSicht(welt, zahlen, sitz.rolle),
     wuensche: alien ? gewaehlt : { ...gewaehlt, geheim: { angebot: [...welt.wuensche.angebot], stimmen: structuredClone(welt.wuensche.stimmen) } },

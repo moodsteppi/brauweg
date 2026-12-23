@@ -132,6 +132,11 @@ export interface Moebel {
   geschenktAm: Tag | null;
   /** Wecker: Dann klingelt er (Sekunden seit Rundenbeginn). GEHEIM, bis es so weit ist. */
   klingeltUm?: number | null;
+  /**
+   * Nur Pappfigur, GEHEIM: was sonst an einem Menschen hängt. Sieht das Alien sie gerade nicht, und bis wann „schmollt“ sie
+   * mit den anderen? sicht.ts gibt sie dem Alien als Menschen aus, siehe stehendePappe() in welt.ts.
+   */
+  attrappe?: { verdeckt: boolean; beleidigtBis: number };
   /** Ball: wohin er gerade rollt, in Metern je Sekunde. */
   rollt?: Punkt | null;
 }

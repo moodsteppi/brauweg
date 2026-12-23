@@ -222,3 +222,79 @@ test('Nach einem Griff ins Leere verrät nichts, dass dort jemand unsichtbar ste
   takte(r, 25);
   assert.deepEqual([r.welt.alien.haelt, r.welt.alien.anlauf ?? null], [null, null]);
 });
+
+/**
+ * Zweimal dieselbe Runde. Am selben Fleck steht einmal Mensch 0, einmal eine Pappfigur; der andere Mensch 0 ist dann
+ * im Bett versteckt. Verglichen wird die GANZE Sicht des Alien, Takt für Takt: Kein Zeichen darf anders sein.
+ */
+function mitUndOhnePappe(ablauf: (r: Runde, schiebe: (dx: number) => void, merke: () => void) => void): [string[], string[], Runde] {
+  const lauf = (pappe: boolean): [string[], Runde] => {
+    const r = weit(), bilder: string[] = [];
+    const bett = stelleMoebel(r.welt, 'bett', 16, 1.2), figur = r.welt.menschen[0]!;
+    // Auch im Vergleichsbild gibt es die Pappfigur, damit die Kennungen gleich sind. Dort trägt sie die Versteckte weg.
+    const p = stelleMoebel(r.welt, 'pappfigur', 9, 2.5);
+    stelle(r, 1, 0.4, 4.6);
+    if (pappe) Object.assign(figur, { x: bett.x, z: bett.z, versteckIn: bett.id, zustand: 'versteckt' });
+    else { r.welt.moebel = r.welt.moebel.filter((m) => m !== p); stelle(r, 0, 9, 2.5); figur.winkel = 0; }
+    ablauf(r, (dx) => { (pappe ? p : figur).x += dx; }, () => bilder.push(JSON.stringify(r.sichtFuer(ALIEN_SITZ))));
+    return [bilder, r];
+  };
+  const [mit, r] = lauf(true);
+  return [mit, lauf(false)[0], r];
+}
+const anzahl = (bild: string): number => (JSON.parse(bild) as Sicht).menschen.filter((m) => m.id === 0).length;
+
+test('Pappfigur: In der ganzen Sicht des Alien ist sie ein Mensch, scharf, unscharf, still, nachts und beim Schmollen', () => {
+  const [mit, ohne] = mitUndOhnePappe((r, schiebe, merke) => {
+    blicke(r, 9, 2.5); merke();
+    for (let i = 0; i < 10; i++) { schiebe(0.05); r.schritt(); merke(); }
+    r.handeln(ALIEN_SITZ, { art: 'drehen', winkel: 2 }); r.schritt(); merke();
+    // Weggeschaut: erst fort, dann beim Verschieben ein Fleck.
+    blicke(r, 2, 2.5); takte(r, 40); merke();
+    for (let i = 0; i < 10; i++) { schiebe(0.05); r.schritt(); merke(); }
+    // Vergeblich geprüft: Alle schmollen, auch sie.
+    const tisch = stelleMoebel(r.welt, 'tisch', 7, 2);
+    zielen(r, tisch.x, tisch.z);
+    assert.ok(r.handeln(ALIEN_SITZ, { art: 'pruefen', moebel: tisch.id }));
+    r.handeln(ALIEN_SITZ, { art: 'blick', x: 10, z: 2.5 });
+    for (let i = 0; i < 160; i++) { r.schritt(); merke(); }
+    Object.assign(r.welt.uhr, { seit: r.welt.uhr.dauer }); r.schritt(); merke();
+    r.welt.alien.wachBis = r.welt.zeit + 60;
+    blicke(r, 9, 2.5); merke();
+  });
+  assert.deepEqual(mit, ohne);
+  assert.equal(anzahl(mit[0]!), 1);
+  assert.equal(anzahl(mit[12]!), 0, 'still im Unscharfen fehlt auch sie');
+  assert.ok(mit.some((b) => b.includes('"unscharf":true')) && mit.some((b) => b.includes('beleidigt')), 'beides kam vor');
+  assert.equal(anzahl(mit.at(-1)!), 1);
+});
+
+test('Pappfigur: Bis die Hand zu ist, sieht der Griff aus wie einer nach einem Menschen; danach hält sie Pappe', () => {
+  const [mit, ohne, r] = mitUndOhnePappe((r, _schiebe, merke) => {
+    zielen(r, 9, 2.5); merke();
+    druecken(r, 9, 2.5);
+    r.schritt(); merke();
+    for (let i = 0; i < 40 && r.welt.alien.anlauf; i++) { merke(); r.schritt(); }
+  });
+  assert.deepEqual(mit, ohne);
+  assert.ok(mit.at(-1)!.includes('"anlauf":{"art":"mensch"'));
+  assert.equal(r.welt.alien.haelt?.art, 'moebel');
+  const s = r.sichtFuer(ALIEN_SITZ);
+  assert.ok(s.moebel.some((m) => m.art === 'pappfigur' && m.inDerHand), 'in der Hand erkennt man sie');
+  assert.equal(s.menschen.length, 0);
+});
+
+test('Pappfigur: Unscharf oder verdeckt lässt sie sich weder greifen noch prüfen, und Menschen sehen sie als Möbel', () => {
+  const r = weit(), p = stelleMoebel(r.welt, 'pappfigur', 15, 2.5);
+  zielen(r, 9.2, 4);
+  assert.ok(!JSON.stringify(r.sichtFuer(ALIEN_SITZ)).includes('pappfigur'), 'auch nicht unter den Möbeln');
+  assert.ok(r.sichtFuer(1).moebel.some((m) => m.id === p.id));
+  assert.equal(r.sichtFuer(1).menschen.length, 2);
+  zielen(r, 15, 2.5);
+  assert.equal(r.handeln(ALIEN_SITZ, { art: 'pruefen', moebel: p.id }), false, 'Menschen prüft man nicht');
+  stelleMoebel(r.welt, 'schrank', 15, 3.1);
+  r.schritt();
+  druecken(r, 15, 2.3);
+  takte(r, 3);
+  assert.notEqual(r.welt.alien.anlauf?.id, p.id, 'hinter dem Schrank meint die Hand sie nicht');
+});

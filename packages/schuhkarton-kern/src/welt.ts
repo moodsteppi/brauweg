@@ -93,6 +93,21 @@ export function loslassen(welt: Welt, f: Mensch): void {
   f.haelt = false;
 }
 
+/** Was man von einer aufrechten Gestalt wissen muss, um zu fragen, ob sie zu sehen ist. `moebel`: Sie ist aus Pappe. */
+export type Gestalt = Punkt & { y: number; ort: Mensch['ort']; winkel: number; moebel?: number };
+
+/**
+ * Die Pappfiguren, die im offenen Haus stehen, als Gestalten. Für das Alien sind das Menschen: Alles, was es erfährt oder
+ * greifen kann, behandelt sie wie einen. Getragen oder in seiner Hand ist sie wieder ein Möbel, da sieht man die Pappe.
+ */
+export const stehendePappe = (welt: Welt): (Gestalt & { moebel: number })[] => welt.moebel
+  .filter((m) => m.art === 'pappfigur' && m.getragenVon === null && !m.inDerHand && m.x <= welt.zimmer * HAUS.zimmerBreite)
+  .map((m) => {
+    const w = (m.viertel * Math.PI) / 2;
+    // In dieselbe Spanne gelegt wie der Winkel eines Menschen: 270 Grad gäbe es bei dem nicht.
+    return { ort: 'haus', x: m.x, y: m.y, z: m.z, winkel: Math.atan2(Math.sin(w), Math.cos(w)), moebel: m.id };
+  });
+
 /**
  * Nächster freier Punkt um den gewünschten herum, erst in wachsenden Ringen gesucht, dann im Raster über alles. Der Wunsch
  * selbst kommt nur dann besetzt zurück, wenn nirgends mehr Platz ist.
