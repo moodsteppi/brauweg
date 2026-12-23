@@ -2425,6 +2425,8 @@ function ProbeBlatt({
   onAllein: () => void;
   onZu: () => void;
 }): React.JSX.Element {
+  // Die Adresse steht als <code> mitten im Satz — wo genau, entscheidet die Sprache über den Platzhalter.
+  const alteSeite = t('sg.probe.alteSeite').split('{adresse}');
   return (
     <Unterblatt titel={t('sg.probe')} unter={t('sg.probe.unter')} onZu={onZu}>
       <div className="sg-probe-liste">
