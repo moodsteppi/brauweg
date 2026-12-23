@@ -105,6 +105,38 @@ function vorDieFassade(m: THREE.MeshStandardMaterial) {
 const FLECKEN = 60;
 const FLECK_HALT = 60, FLECK_WEG = 20;
 
+// ───────────── Hülsen ─────────────
+/** Umriss je Hülse vom Boden zum Mund: [Radius, Höhe] in mm (Rand, Auszieherrille, Körper, bei Büchsen Schulter und Hals) */
+const UMRISS: Record<string, [number, number][]> = {
+  pistole: [[0, 0], [5, 0], [5, 1.2], [4.2, 1.6], [4.2, 2.6], [4.9, 3.2], [4.8, 19], [3.9, 19], [3.8, 5]],
+  revolver: [[0, 0], [6.5, 0], [6.5, 1.4], [5.6, 1.6], [5.6, 33], [4.7, 33], [4.6, 6]],
+  sturm: [[0, 0], [4.8, 0], [4.8, 1.2], [4, 1.6], [4, 2.8], [4.8, 3.4], [4.6, 36], [3.2, 39.5], [3.2, 45], [2.7, 45], [2.6, 34]],
+  gewehr: [[0, 0], [6, 0], [6, 1.4], [5, 1.8], [5, 3.2], [6, 4], [5.8, 46], [4, 50], [4, 60], [3.4, 60], [3.3, 44]],
+  schrot: [[0, 0], [11, 0], [11, 1.8], [10.2, 2.2], [10.2, 17], [10, 17.2], [10, 66], [9.2, 67], [8.8, 60]],
+};
+/** Welche Waffe welche Hülse wirft (MP und Pistole verschießen dasselbe) */
+const SORTE: Record<string, string> = { pistole: 'pistole', mp: 'pistole', sturm: 'sturm', gewehr: 'gewehr', schrot: 'schrot', revolver: 'revolver' };
+/** im Spiel größer als echt: in Echtgröße war die Hülse aus der Schulterkamera (3–4 m) kaum ein Bildpunkt breit */
+const HUELSE_GROSS = 1.35;
+/** höchstens so viele liegen herum (Handy die Hälfte); wird es mehr, verschwindet die älteste. Alle einer Sorte sind ein Zeichenaufruf. */
+export const HUELSEN_MAX = 60, HUELSEN_MAX_HANDY = 30;
+/** so lange liegen sie (s), die letzte halbe Sekunde schrumpfen sie weg */
+export const HUELSE_LIEGT = 14;
+/** Auswurf je Waffe: [zur Seite m/s, hoch m/s, nach hinten m/s] – die MP spuckt, das Jagdgewehr wirft hoch, die Pumpe lässt nach unten fallen */
+const AUSWURF: Record<string, [number, number, number]> = { pistole: [1.7, 1.5, 0.5], mp: [2.5, 1.1, 0.2], sturm: [2.6, 1.6, -0.5], schrot: [1.4, 0.7, 0.3], gewehr: [1.3, 2.1, 0.7] };
+export function huelsenForm(sorte: string): THREE.BufferGeometry {
+  const u = UMRISS[sorte] ?? UMRISS.pistole!, h = u.reduce((m, p) => Math.max(m, p[1]), 0);
+  const g = new THREE.LatheGeometry(u.map(([r, y]) => new THREE.Vector2(r * 0.001 * HUELSE_GROSS, (y - h / 2) * 0.001 * HUELSE_GROSS)), sorte === 'schrot' ? 12 : 9);
+  // Farbe je Ecke: Messing, am Mund innen Ruß, bei der Schrotpatrone Messingfuß und roter Kunststoff
+  const n = g.attributes.position.count, f = new Float32Array(n * 3), je = u.length, messing = new THREE.Color(0xd8a43c), rot = new THREE.Color(0xc02a1e), russ = new THREE.Color(0x2a2018);
+  for (let i = 0; i < n; i++) { const k = i % je, c = k >= je - 2 ? russ : sorte === 'schrot' && u[k]![1] > 17 ? rot : messing; f.set([c.r, c.g, c.b], i * 3); }
+  g.setAttribute('color', new THREE.BufferAttribute(f, 3)); return g;
+}
+/** halbe Dicke der liegenden Hülse (m) */
+export const huelsenRadius = (sorte: string) => (UMRISS[sorte] ?? UMRISS.pistole!).reduce((m, p) => Math.max(m, p[0]), 0) * 0.001 * HUELSE_GROSS;
+
+interface Huelse { m: THREE.Object3D; rest: number; v: THREE.Vector3; dreh: THREE.Vector3; boden: number; liegt: boolean; mag?: boolean; warte?: number; sorte?: string; art?: string; r?: number }
+
 export class Effekte {
   readonly gruppe = new THREE.Group();
   private spuren: Spur[] = [];
@@ -115,22 +147,22 @@ export class Effekte {
   /** Mündungsrauch: steigt, wächst, verblasst */
   private rauch: { s: THREE.Sprite; rest: number; dauer: number; v: THREE.Vector3; deck: number; wuchs: number }[] = [];
   /** Hülsen: fliegen rechts weg und fallen */
-  private huelsen: { m: THREE.Mesh; rest: number; v: THREE.Vector3; dreh: THREE.Vector3; boden: number; liegt: boolean; mag?: boolean; warte?: number }[] = [];
+  private huelsen: Huelse[] = [];
+  private huelsenMax = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? HUELSEN_MAX_HANDY : HUELSEN_MAX;
+  /** je Sorte ein InstancedMesh, von Anfang an in der Szene (Programm wird hinter dem Ladebildschirm übersetzt) */
+  private huelsenBild: Record<string, THREE.InstancedMesh> = {};
   /** Geländehöhe (Daten x, y) – damit Hülsen am Aufschlagpunkt liegen statt auf der Fußhöhe des Schützen */
   hoehe: ((x: number, y: number) => number) | null = null;
-  /** Hülse schlägt auf (Daten x, y; staerke = Aufprallgeschwindigkeit m/s) – für das Klingeln */
-  aufschlag: ((x: number, y: number, staerke: number) => void) | null = null;
+  /** Hülse schlägt auf (Daten x, y; staerke = Aufprallgeschwindigkeit m/s, art = Waffe) – für das Klingeln */
+  aufschlag: ((x: number, y: number, staerke: number, art: string) => void) | null = null;
   /** 20.12.: Kamera, damit der Schrei-Puls zu ihr schaut */
   kamera: THREE.Camera | null = null;
   /** 20.12.: Magazin schlägt auf (Daten x, y, Aufprall m/s) */
   magAufschlag: ((x: number, y: number, staerke: number) => void) | null = null;
   private rauchMat = new THREE.SpriteMaterial({ color: 0xc4c2be, transparent: true, opacity: 0.35, depthWrite: false });
-  private huelsenGeo = new THREE.CylinderGeometry(0.006, 0.006, 0.03, 6);
-  private huelsenMat = new THREE.MeshStandardMaterial({ color: 0xc8a040, metalness: 0.9, roughness: 0.35 });
-  /** 20.12.: Hülsen je Waffe – Flinte rote Patrone (Kunststoff, Messingboden angedeutet durch Farbe), Gewehr lange Messinghülse */
-  private schrotGeo = new THREE.CylinderGeometry(0.0105, 0.0105, 0.062, 8);
-  private schrotMat = new THREE.MeshStandardMaterial({ color: 0xb3261e, metalness: 0.1, roughness: 0.5 });
-  private gewehrGeo = new THREE.CylinderGeometry(0.0065, 0.0065, 0.058, 6);
+  private huelsenMat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.75, roughness: 0.32 });
+  /** Schrotpatrone: Kunststoff */
+  private schrotMat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.15, roughness: 0.45 });
   private licht = new THREE.PointLight(0xffc070, 0, 14, 1.6);
   private lichtRest = 0;
   private flecken: THREE.Mesh[] = [];
@@ -162,6 +194,10 @@ export class Effekte {
     this.gruppe.add(this.licht);
     // Vorlagen, damit alle Programme hinter dem Ladebildschirm übersetzt werden (13.12., 21.12.)
     { const r = new THREE.Sprite(this.rauchMat), sp = new THREE.Mesh(spurGeo, spurMat), fa = new THREE.Mesh(fahnenGeo, fahnenMat); for (const o of [r, sp, fa]) { o.visible = false; this.gruppe.add(o); } }
+    for (const sorte of Object.keys(UMRISS)) {
+      const m = new THREE.InstancedMesh(huelsenForm(sorte), sorte === 'schrot' ? this.schrotMat : this.huelsenMat, this.huelsenMax);
+      m.name = `huelsen_${sorte}`; m.count = 0; m.frustumCulled = false; m.castShadow = m.receiveShadow = false; this.gruppe.add(this.huelsenBild[sorte] = m);
+    }
     this.gruppe.add(this.fest.mesh, this.glut.mesh); this.klecksMaterial();
     this.lochMaterial();
   }
@@ -193,26 +229,40 @@ export class Effekte {
     }
     // Hülse nach rechts (vom Schuss aus gesehen) mit etwas Schwung nach oben; 20.12.: je Waffe – Revolver behält die Hülsen in der Trommel,
     // Flinte wirft die rote Patrone erst beim Repetieren (0,4 s), Jagdgewehr die lange Hülse nach dem Kammerverschluss (0,55 s)
-    if (this.huelsen.length < 30 && art !== 'revolver') {
+    if (AUSWURF[art]) {
       const dx = bis[0] - von[0], dy = bis[1] - von[1], l = Math.hypot(dx, dy) || 1;
       const rx = dy / l, ry = -dx / l; // rechts in Daten
-      const h = new THREE.Mesh(art === 'schrot' ? this.schrotGeo : art === 'gewehr' ? this.gewehrGeo : this.huelsenGeo, art === 'schrot' ? this.schrotMat : this.huelsenMat);
       // 20.12.: aus dem Auswurf statt aus der Mündung – je Waffe so weit zurück, wie der Lauf vor dem Verschluss liegt
-      const zurueck = ({ pistole: 0.1, revolver: 0.1, mp: 0.22, sturm: 0.38, schrot: 0.45, gewehr: 0.55 } as Record<string, number>)[art] ?? 0.15;
-      h.position.set(p.x + rx * 0.05 - (dx / l) * zurueck, p.y - 0.03, p.z - ry * 0.05 + (dy / l) * zurueck);
-      const warte = art === 'schrot' ? 0.4 : art === 'gewehr' ? 0.55 : 0;
-      if (warte) h.visible = false;
-      h.castShadow = false;
-      this.gruppe.add(h);
-      this.huelsen.push({ m: h, rest: 0.9, v: new THREE.Vector3(rx * (1.6 + Math.random()), 1.4 + Math.random() * 0.6, -ry * (1.6 + Math.random())),
-        dreh: new THREE.Vector3(Math.random() * 20, Math.random() * 20, Math.random() * 20), boden: boden + 0.01, liegt: false, warte });
+      const zurueck = ({ pistole: 0.1, mp: 0.22, sturm: 0.38, schrot: 0.45, gewehr: 0.55 } as Record<string, number>)[art] ?? 0.15;
+      const [seit, hoch, hinten] = AUSWURF[art]!, s1 = seit * (0.8 + Math.random() * 0.4), s2 = hinten * (0.7 + Math.random() * 0.6);
+      this.huelseWerfen(art, new THREE.Vector3(p.x + rx * 0.05 - (dx / l) * zurueck, p.y - 0.03, p.z - ry * 0.05 + (dy / l) * zurueck),
+        new THREE.Vector3(rx * s1 - (dx / l) * s2, hoch * (0.8 + Math.random() * 0.4), -ry * s1 + (dy / l) * s2), boden, art === 'schrot' ? 0.4 : art === 'gewehr' ? 0.55 : 0);
     }
+  }
+  /** eine Hülse in die Luft (three-Koordinaten); ist der Vorrat voll, geht die älteste */
+  private huelseWerfen(art: string, ort: THREE.Vector3, v: THREE.Vector3, boden: number, warte = 0) {
+    const sorte = SORTE[art] ?? 'pistole', r = huelsenRadius(sorte), m = new THREE.Object3D();
+    m.position.copy(ort); m.rotation.set(Math.random() * 6, Math.random() * 6, 0); m.visible = !warte;
+    if (this.huelsen.reduce((n, h) => n + (h.mag ? 0 : 1), 0) >= this.huelsenMax) this.huelsen.splice(this.huelsen.findIndex((h) => !h.mag), 1);
+    this.huelsen.push({ m, rest: HUELSE_LIEGT, v, dreh: new THREE.Vector3(8 + Math.random() * 14, Math.random() * 8, 8 + Math.random() * 14), boden: boden + r, liegt: false, warte, sorte, art, r });
+  }
+  /** Lage aller Hülsen in die InstancedMeshes schreiben */
+  private huelsenZeichnen() {
+    const n: Record<string, number> = {};
+    for (const h of this.huelsen) {
+      if (h.mag || !h.m.visible || !h.sorte) continue;
+      const b = this.huelsenBild[h.sorte]!, i = n[h.sorte] = (n[h.sorte] ?? -1) + 1;
+      h.m.scale.setScalar(Math.min(1, Math.max(0.001, h.rest / 0.5))); h.m.updateMatrix(); b.setMatrixAt(i, h.m.matrix);
+    }
+    for (const [sorte, b] of Object.entries(this.huelsenBild)) { const z = (n[sorte] ?? -1) + 1; if (z || b.count) b.instanceMatrix.needsUpdate = true; b.count = z; }
   }
 
   /** 20.12.: leeres Magazin fällt beim Nachladen aus der Waffe (Pistole/MP/Sturm) – gleiche Fallphysik wie die Hülsen, liegt ~5 s */
   private magMat = new THREE.MeshStandardMaterial({ color: 0x24272a, metalness: 0.6, roughness: 0.5 });
   private magGeo: Record<string, THREE.BufferGeometry> = {};
   magazinFaellt(pos: THREE.Vector3, boden: number, art: string) {
+    // Revolver: beim Schuss bleiben die Hülsen in der Trommel, beim Nachladen fallen alle sechs auf einmal heraus
+    if (art === 'revolver') { for (let i = 0; i < 6; i++) this.huelseWerfen(art, pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.05, 0, (Math.random() - 0.5) * 0.05)), new THREE.Vector3((Math.random() - 0.5) * 0.9, -0.2 - Math.random() * 0.5, (Math.random() - 0.5) * 0.9), boden); return; }
     const masse: Record<string, [number, number, number]> = { pistole: [0.022, 0.1, 0.03], mp: [0.024, 0.19, 0.034], sturm: [0.026, 0.2, 0.06] };
     const m = masse[art]; if (!m) return;
     const geo = this.magGeo[art] ??= new THREE.BoxGeometry(...m);
@@ -452,15 +502,15 @@ export class Effekte {
     for (let i = this.huelsen.length - 1; i >= 0; i--) {
       const h = this.huelsen[i];
       if (h.warte && h.warte > 0) { h.warte -= dt; if (h.warte <= 0) h.m.visible = true; continue; }
-      h.rest -= dt * 0.4; // liegen ~2 s
-      if (h.rest <= 0) { this.gruppe.remove(h.m); this.huelsen.splice(i, 1); continue; }
+      h.rest -= h.mag ? dt * 0.4 : dt; // Magazin ~5 s, Hülse HUELSE_LIEGT
+      if (h.rest <= 0) { if (h.mag) this.gruppe.remove(h.m); this.huelsen.splice(i, 1); continue; }
       if (!h.liegt) h.v.y -= 9.8 * dt;
       h.m.position.addScaledVector(h.v, dt);
       // Boden am Ort der Hülse (Treppe/Kante: Gelände dort, sonst Fußhöhe des Schützen), höchstens 0,5 m über der Fußhöhe
-      const b = this.hoehe ? Math.min(h.boden + 0.5, Math.max(h.boden - 3, this.hoehe(h.m.position.x, -h.m.position.z) + 0.01)) : h.boden;
+      const b = this.hoehe ? Math.min(h.boden + 0.5, Math.max(h.boden - 3, this.hoehe(h.m.position.x, -h.m.position.z) + (h.r ?? 0.01))) : h.boden;
       if (!h.liegt && h.m.position.y < b) {
         h.m.position.y = b;
-        if (h.mag) this.magAufschlag?.(h.m.position.x, -h.m.position.z, Math.abs(h.v.y)); else this.aufschlag?.(h.m.position.x, -h.m.position.z, Math.abs(h.v.y));
+        if (h.mag) this.magAufschlag?.(h.m.position.x, -h.m.position.z, Math.abs(h.v.y)); else this.aufschlag?.(h.m.position.x, -h.m.position.z, Math.abs(h.v.y), h.art ?? 'pistole');
         if (Math.abs(h.v.y) > 1.2) { h.v.y = -h.v.y * 0.3; h.v.x *= 0.55; h.v.z *= 0.55; h.dreh.multiplyScalar(0.6); } // einmal aufspringen
         else { h.liegt = true; h.v.y = 0; h.m.rotation.set(Math.PI / 2, 0, Math.atan2(h.v.x, -h.v.z)); h.dreh.set(0, 0, 0); } // flach hinlegen, ausrollen
         if (h.liegt && h.mag) { h.v.set(0, 0, 0); h.m.rotation.set(Math.PI / 2, 0, h.m.rotation.y); } // Magazin rollt nicht, liegt flach
@@ -469,9 +519,10 @@ export class Effekte {
         h.m.position.y = b;
         const sp = Math.hypot(h.v.x, h.v.z), brems = Math.max(0, sp - 2.2 * dt);
         if (sp > 0) { h.v.x *= brems / sp; h.v.z *= brems / sp; }
-        h.m.rotateY(sp * dt / 0.006); // rollt um die eigene Achse
+        if (sp > 0) h.m.rotateY(sp * dt / (h.r ?? 0.006)); // rollt um die eigene Achse
       } else { h.m.rotation.x += h.dreh.x * dt; h.m.rotation.y += h.dreh.y * dt; h.m.rotation.z += h.dreh.z * dt; }
     }
+    this.huelsenZeichnen();
     for (let i = this.blitze.length - 1; i >= 0; i--) {
       const b = this.blitze[i]; b.rest -= dt;
       if (b.rest <= 0) { this.gruppe.remove(b.s); this.blitze.splice(i, 1); }

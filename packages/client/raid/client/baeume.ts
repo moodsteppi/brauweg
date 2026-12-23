@@ -296,9 +296,24 @@ export function baumZustand(x: number, y: number): 'gesund' | 'halbkahl' | 'tot'
 }
 
 /** Einzelbäume nach Foto: Lage (auf 1 m), Form, Größe quer/hoch, Dichte des Laubs */
-const EINZELN: { x: number; y: number; form?: number; breit: number; hoch: number; dichte: number }[] = [
+export const EINZELN: { x: number; y: number; form?: number; breit: number; hoch: number; dichte: number }[] = [
   // Baum hinter dem Nabel (weender.jpg): hoch und licht, Krone über den Traufen der Weender Straße
   { x: -136.3, y: 664.14, form: 1, breit: 1.15, hoch: 1.55, dichte: 0.55 },
+  // St. Jacobi (jacobi.jpg): zwei Linden vor der Westfront, in den Stadtdaten je doppelt (1–2 m auseinander) – zusammen eine lichte Krone
+  { x: -131.15, y: 733.22, form: 1, breit: 1.25, hoch: 1.5, dichte: 0.36 },
+  { x: -131.72, y: 732.21, form: 1, breit: 0.85, hoch: 1.5, dichte: 0.28 },
+  { x: -129.26, y: 720.44, form: 1, breit: 1.25, hoch: 1.5, dichte: 0.36 },
+  { x: -130.82, y: 721.22, form: 1, breit: 0.85, hoch: 1.5, dichte: 0.28 },
+  // St. Johannis (johannis_weit.jpg): Nordseite mit hohen Stämmen und lichten Kronen bis über die Traufe, dazu die Linde am Chor
+  { x: -246, y: 530.5, form: 0, breit: 1.45, hoch: 1.9, dichte: 0.42 },
+  { x: -214, y: 531.5, form: 0, breit: 1.5, hoch: 1.8, dichte: 0.45 },
+  { x: -203.03, y: 499.28, form: 0, breit: 1.1, hoch: 1.5, dichte: 0.42 },
+  // Aula am Wilhelmsplatz (aula.jpg): Platanen mit hohem Kronenansatz, Himmel und Flügel scheinen durch
+  { x: 47.66, y: 600.75, form: 0, breit: 1.05, hoch: 1.35, dichte: 0.36 },
+  { x: 45, y: 613, form: 2, breit: 1.2, hoch: 1.25, dichte: 0.5 },
+  { x: 68.8, y: 586.5, form: 0, breit: 1.25, hoch: 1.6, dichte: 0.36 },
+  { x: 76.89, y: 588.8, form: 0, breit: 1, hoch: 1.15, dichte: 0.4 },
+  { x: 65.65, y: 583.91, form: 0, breit: 1, hoch: 1.25, dichte: 0.36 },
 ];
 
 /** Kahler Winterbaum: Äste in drei Ordnungen als dünne, sich verjüngende Zylinder (Rinde graubraun), an den Spitzen Reisig-Karten */

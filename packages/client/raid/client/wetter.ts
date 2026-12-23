@@ -17,19 +17,19 @@ const SAEULEN = 6;
 
 /** Feuerschein der brennenden Stadt (nachts) und ferne Rauchsäulen: ein Band am Horizont hinter allem, vor Himmel und Wolken */
 function horizont() {
-  const uniforme = { uZeit: { value: 0 }, uNacht: { value: 0 }, uRegen: { value: 0 }, uDunst: { value: new THREE.Color() }, uStark: { value: 1 } };
+  const uniforme = { uZeit: { value: 0 }, uNacht: { value: 0 }, uRegen: { value: 0 }, uDunst: { value: new THREE.Color() } };
   const material = new THREE.ShaderMaterial({
-    uniforms: uniforme, transparent: true, depthWrite: false, fog: false, side: THREE.BackSide, forceSinglePass: true,
+    uniforms: uniforme, transparent: true, premultipliedAlpha: true, depthWrite: false, fog: false, side: THREE.BackSide, forceSinglePass: true,
     vertexShader: 'varying vec3 vR; void main() { vR = position; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0); gl_Position = p.xyww; gl_Position.z *= 0.999998; }',
     fragmentShader: /* glsl */ `
-      uniform float uZeit, uNacht, uRegen, uStark; uniform vec3 uDunst; varying vec3 vR;
+      uniform float uZeit, uNacht, uRegen; uniform vec3 uDunst; varying vec3 vR;
       float zufall(vec2 p) { p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
       float rausch(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(zufall(i), zufall(i + vec2(1, 0)), f.x), mix(zufall(i + vec2(0, 1)), zufall(i + 1.0), f.x), f.y); }
       void main() {
         vec3 d = normalize(vR); float h = max(d.y, 0.0), az = atan(d.x, d.z);
         // Feuerschein: warmes Band, je Himmelsrichtung verschieden stark, langsam pulsierend; cos/sin statt az, damit im Süden keine Naht steht
         float brand = .42 + .58 * smoothstep(.25, .85, rausch(vec2(cos(az), sin(az)) * 2.3 + 7.0 + uZeit * .02)) * (.85 + .15 * sin(uZeit * .7 + az * 5.0));
-        float schein = exp(-h * 3.4) * brand * smoothstep(.35, .9, uNacht) * .8 * uStark * (1.0 - .4 * uRegen) * (1.0 - smoothstep(.28, .5, h)); // flach genug, dass er über die Dächer reicht
+        float schein = exp(-h * 3.4) * brand * smoothstep(.35, .9, uNacht) * .24 * (1.0 - .4 * uRegen) * (1.0 - smoothstep(.28, .5, h)); // flach genug, dass er über die Dächer reicht
         vec4 s = vec4(1.3, .30, .05, schein); // satt statt hell: heller kippt es im Tonemapping ins Braune
         // die nächste Rauchsäule in dieser Richtung: vom Wind gebeugt, unten nachts glühend
         float w = az - h * h * 2.5, teil = 6.28318 / ${SAEULEN}.0, i = floor(w / teil), fi = mod(i, ${SAEULEN}.0), mitte = (i + .5 + .3 * sin(fi * 7.3)) * teil;
@@ -43,16 +43,22 @@ function horizont() {
           float A = a + s.a * (1.0 - a); s = vec4((rauch * a + s.rgb * s.a * (1.0 - a)) / max(A, 1e-4), A);
         }
         if (s.a < .003) discard;
-        gl_FragColor = s;
+        // Der PC mischt linear in ein Zwischenbild und tönt danach, das Handy tönt hier und mischt fertig auf den Schirm. Volle Farbe tönen und
+        // dann abschwächen ergab dort Braun statt Dunkelrot. Darum nachts die Deckung vor der Tonkurve einrechnen (am PC dasselbe Ergebnis);
+        // tags bleibt es beim Mischen danach, sonst sähen die Rauchsäulen am Handy anders aus
+        float vor = mix(1.0, s.a, uNacht), deck = s.a;
+        #ifdef TONE_MAPPING // nur beim Zeichnen auf den Schirm gesetzt: dort fehlt der Kontrast des Zwischenbilds, das Nachtblau dahinter machte Violett daraus
+          float durch = 1.0 - schein; durch *= durch; deck = 1.0 - (1.0 - s.a) * durch * durch;
+        #endif
+        gl_FragColor = vec4(s.rgb * vor, deck);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
+        gl_FragColor.rgb *= s.a / vor;
       }`,
   });
   // nur das Band von 2 Grad unter bis 30 Grad über dem Horizont: darüber ist nichts zu sehen und nichts zu bezahlen
   const oben = THREE.MathUtils.degToRad(60), netz = new THREE.Mesh(new THREE.SphereGeometry(100, 48, 6, 0, Math.PI * 2, oben, THREE.MathUtils.degToRad(92) - oben), material);
   netz.name = 'wetter-horizont'; netz.frustumCulled = false; netz.matrixAutoUpdate = false; netz.renderOrder = -4; // nach den Wolken (-5), vor Feuer, Rauch und Glas
-  // PC mischt in ein lineares Zwischenbild vor dem Tonemapping, das Handy fertig getönt auf den Schirm: dieselbe Deckung brennt dort viel heller
-  netz.onBeforeRender = (r) => { uniforme.uStark.value = r.getRenderTarget() ? 0.3 : 1; };
   return { netz, uniforme };
 }
 

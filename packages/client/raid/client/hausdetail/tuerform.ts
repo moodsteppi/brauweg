@@ -5,6 +5,7 @@ import type { Bauer } from './bauer.ts';
 import type { Wand } from './raster.ts';
 import { BETON, EDELSTAHL, GUMMI, MESSING, SANDSTEIN, ZINK, tuerFarbe, type Farbe } from './stil.ts';
 import { INNEN_HIMMEL, INNEN_STREU } from '../moebelbild.ts';
+import { LATERNEN_GLSL, laternenUniforms } from '../laternen.ts';
 
 const fr = (x: number) => x - Math.floor(x);
 export const BLATT = { ALT_LICHT: 0, ALT_VOLL: 1, ALT_ZWEI: 2, BLOCK_DRAHT: 3, BLOCK_FELDER: 4, MOD_STREIFEN: 5, MOD_LISENEN: 6, LADEN_METALL: 7, LADEN_HOLZ: 8 } as const;
@@ -315,7 +316,7 @@ export function blattMaterial(nacht: { value: number }) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1 });
   m.customProgramCacheKey = () => 'hausdetail-tuerblatt';
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uNacht = nacht;
+    sh.uniforms.uNacht = nacht; laternenUniforms(sh.uniforms);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 stoff; attribute vec4 iTuer; varying vec2 vStoff; varying vec3 vLok; varying vec3 vInnen; varying float vSaat; varying vec3 vOrt;')
       .replace('#include <color_vertex>', `#include <color_vertex>
 vColor.rgb = color.r < -0.5 ? instanceColor.rgb * color.g : color.rgb;`)
@@ -323,7 +324,7 @@ vColor.rgb = color.r < -0.5 ? instanceColor.rgb * color.g : color.rgb;`)
 vStoff = stoff; vLok = position; vSaat = fract(iTuer.x * 0.37 + iTuer.y * 0.21) * 40.0;
 vOrt = (modelMatrix * instanceMatrix * vec4(position, 1.0)).xyz; vInnen = vec3(dot(vOrt.xz - iTuer.xy, iTuer.zw), iTuer.zw);`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-uniform float uNacht; varying vec2 vStoff; varying vec3 vLok; varying vec3 vInnen; varying float vSaat; varying vec3 vOrt;
+uniform float uNacht; varying vec2 vStoff; varying vec3 vLok; varying vec3 vInnen; varying float vSaat; varying vec3 vOrt;${LATERNEN_GLSL}
 float tuH(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 float tuR(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(tuH(i), tuH(i + vec2(1,0)), f.x), mix(tuH(i + vec2(0,1)), tuH(i + vec2(1,1)), f.x), f.y); }
 // gespiegelte Straße gegenüber wie bei den Fenstern (feSpiegel, fenster.ts), einfacher: Häuserzeile, Bäume, Himmel; wandert mit dem Blick und dem Türwinkel
@@ -359,6 +360,7 @@ if (!glas) {
 // im Haus: tief im Raum oder dem Raum zugewandt
 vec3 nWelt = inverseTransformDirection(normal, viewMatrix);
 float raumTiefe = max(smoothstep(0.12, 0.35, vInnen.x), smoothstep(0.1, 0.6, dot(nWelt.xz, vInnen.yz)) * step(0.08, vInnen.x));
+totalEmissiveRadiance += diffuseColor.rgb * laternenlicht(vOrt) * (1.0 - raumTiefe); // Straßenlaterne, nicht ins Haus hinein
 if (glas) {
   vec3 V = normalize(vViewPosition), N = normal;
   if (tuGlas > 3.5) { float r = 6.2832 * (vLok.x * 55.0 + 1.2 * tuR(tuP * 24.0)); N = normalize(N + 0.22 * vec3(cos(r), 0.5 * sin(vLok.y * 90.0 + r), 0.0) * (1.0 - smoothstep(4.0, 14.0, vViewPosition.z))); } // Strukturglas

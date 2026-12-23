@@ -135,19 +135,48 @@ function strauchForm(): THREE.BufferGeometry {
   return mergeGeometries(teile)!;
 }
 
+/** je Bodenbild: Deckkraft in der Mitte, wie viel davon einzelne Halme und Blätter zeichnen (Rest: geglättet), Anteil Rasenfarbe */
+const FLECK_ART = [[0.92, 0.8, 0.1], [0.85, 0.35, 0.25], [0.8, 0.5, 0.3], [1, 0.7, 0.05], [0.72, 0.5, 0.32]];
+/** mittlere Farbe des gezeichneten Rasens (stadt.ts, Klasse 4/10) in sRGB: dorthin rücken die Flecken */
+const RASEN_TON = [118, 132, 74];
+/** Aus den gezeichneten Flecken wird eine Textur mit weichem Rand: Die Deckkraft läuft nach außen aus, der Umriss ist unregelmäßig. Unter
+ *  durchsichtigen Stellen liegt die mittlere Farbe des Flecks statt Schwarz, sonst säumte ihn beim Filtern ein dunkler Rand. */
+function weicheFlecken(c: HTMLCanvasElement, px: number): THREE.DataTexture {
+  const zahl = FLECK_ART.length, W = px * zahl, K = 32, d = c.getContext('2d')!.getImageData(0, 0, W, px).data, aus = new Uint8Array(d.length);
+  FLECK_ART.forEach(([deck, scharf, ton], a) => {
+    const s = px / K, grob = new Float32Array(K * K), mittel = [0, 0, 0]; let summe = 0; // Deckung auf 32 × 32 gemittelt
+    for (let y = 0; y < px; y++) for (let x = 0; x < px; x++) { const o = (y * W + a * px + x) * 4, al = d[o + 3] / 255; grob[Math.floor(y / s) * K + Math.floor(x / s)] += al / (s * s); summe += al; for (let k = 0; k < 3; k++) mittel[k] += d[o + k] * al; }
+    for (let k = 0; k < 3; k++) mittel[k] /= summe;
+    const g = (i: number, j: number) => i < 0 || j < 0 || i >= K || j >= K ? 0 : grob[j * K + i];
+    for (let y = 0; y < px; y++) for (let x = 0; x < px; x++) {
+      const o = (y * W + a * px + x) * 4, al = d[o + 3] / 255, gx = (x + 0.5) / s - 0.5, gy = (y + 0.5) / s - 0.5, i = Math.floor(gx), j = Math.floor(gy), u = gx - i, v = gy - j;
+      const glattAl = (g(i, j) * (1 - u) + g(i + 1, j) * u) * (1 - v) + (g(i, j + 1) * (1 - u) + g(i + 1, j + 1) * u) * v;
+      const dx = (x + 0.5) / px - 0.5, dy = (y + 0.5) / px - 0.5, w = Math.atan2(dy, dx), buchten = 1 + 0.1 * Math.sin(3 * w + a * 2.1) + 0.07 * Math.sin(5 * w + a * 4.7) + 0.05 * Math.sin(9 * w + a);
+      const r = Math.hypot(dx, dy) / (0.41 * buchten), rand = 1 - weich(a === 0 || a === 3 ? 0.55 : 0.25, 1, r); // Laub bleibt weiter außen liegen
+      const fest = Math.min(1, al * 1.5); // fast leere Bildpunkte tragen im Canvas nur gerundete Farben
+      for (let k = 0; k < 3; k++) aus[o + k] = (mittel[k] + (d[o + k] - mittel[k]) * fest) * (1 - ton) + RASEN_TON[k] * ton;
+      aus[o + 3] = 255 * deck * rand * (glattAl + (al - glattAl) * scharf);
+    }
+  });
+  const t = new THREE.DataTexture(aus, W, px); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
+  return t;
+}
+
 /** Flecken am Boden, zum Rand ausfransend: 0 Laubstreu (13.12.), 1 Trampelpfad (Laufrichtung = u), 2 vertrocknetes Gras, 3 Laubhaufen, 4 liegende Wiese */
 function bodenTextur(px: number): THREE.Texture {
   const laub = (zahl: number, dicht: number) => (g: CanvasRenderingContext2D, z: () => number) => {
     const farben = [[176, 118, 56], [204, 146, 66], [150, 98, 50], [160, 146, 72], [214, 170, 82], [128, 86, 46]];
     for (let i = 0; i < zahl; i++) {
-      const w = z() * 6.283, r = Math.pow(z(), dicht) * 59, f = farben[Math.floor(z() * farben.length)], hell = 0.75 + z() * 0.4, l = 2.3 + z() * 2.3;
+      const w = z() * 6.283, r = Math.pow(z(), dicht) * 59; if (z() < weich(22, 60, r)) continue; // nach außen einzelne Blätter
+      const f = farben[Math.floor(z() * farben.length)], hell = 0.75 + z() * 0.4, l = 2.3 + z() * 2.3;
       g.save(); g.translate(64 + Math.cos(w) * r, 64 + Math.sin(w) * r); g.rotate(z() * 6.28);
       g.fillStyle = `rgb(${f[0] * hell | 0},${f[1] * hell | 0},${f[2] * hell | 0})`; g.beginPath(); g.ellipse(0, 0, l, l * 0.55, 0, 0, 6.29); g.fill();
       g.strokeStyle = 'rgba(40,28,16,0.5)'; g.lineWidth = 0.4; g.beginPath(); g.moveTo(-l, 0); g.lineTo(l, 0); g.stroke(); g.restore();
     }
   };
   const strich = (g: CanvasRenderingContext2D, x: number, y: number, w: number, l: number) => { g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(w) * l, y + Math.sin(w) * l); g.stroke(); };
-  return streifen(px, [
+  const roh = streifen(px, [
     laub(1300, 0.85),
     (g, z) => {
       for (let i = 0; i < 420; i++) { // festgetretene Erde, in der Mitte dicht
@@ -173,7 +202,8 @@ function bodenTextur(px: number): THREE.Texture {
         strich(g, mx + (z() - 0.5) * 9, my + (z() - 0.5) * 9, lage + (z() - 0.5) * 1.3, 7 + z() * 10);
       }
     } },
-  ]);
+  ]), t = weicheFlecken(roh.image as HTMLCanvasElement, px); roh.dispose();
+  return t;
 }
 
 /** Bodenfleck 1 × 1 m als flache Kuppe (Höhe 1, wird je Fleck fast auf null oder auf Haufenhöhe gestaucht) */
@@ -317,12 +347,14 @@ ${sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissi
     // Instanzfarben gleich anlegen: sonst entsteht beim ersten setColorAt ein neues Programm (USE_INSTANCING_COLOR) –
     // das Vorab-Übersetzen am Ladebildschirm kannte es nicht, Ruckler beim Landen (13.12.)
     // Laubstreu: flache Flecken knapp über dem Boden, Tiefenversatz gegen Flimmern, kein Schattenwurf
+    // 23.12.: durchsichtig ohne Tiefenschreiben statt alphaTest (harte, pixelige Ränder). alphaHash körnt ohne zeitliche Glättung und flimmert, siehe Probe rasenflecken.cjs
     // 23.12.: derselbe Zeichenaufruf trägt auch Trampelpfade, vertrocknete Stellen und Laubhaufen (aArt = Bild im Streifen)
-    const stm = new THREE.MeshLambertMaterial({ map: bodenTextur(handy ? 256 : 512), alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -2 }); // Faktor 0: er zöge flach gesehene Flecken vor den Fuß von Beute und Liegenden
+    const stm = new THREE.MeshLambertMaterial({ map: bodenTextur(handy ? 256 : 512), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -2 }); // Faktor 0: er zöge flach gesehene Flecken vor den Fuß von Beute und Liegenden
     stm.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aArt;').replace('#include <uv_vertex>', '#include <uv_vertex>\n  vMapUv.x = (vMapUv.x + aArt) * 0.2;'); };
     stm.customProgramCacheKey = () => 'bodenflecken';
     this.streu = new THREE.InstancedMesh(fleckForm(), stm, handy ? 600 : 2400);
     for (const im of [this.kraut, this.streu]) im.geometry.setAttribute('aArt', new THREE.InstancedBufferAttribute(new Float32Array(im.instanceMatrix.count), 1));
+    this.streu.renderOrder = -2; // nach allem Festen, vor den Kontaktschatten der Büsche (-1), Blut, Glas und Rauch
     this.streu.count = 0; this.streu.receiveShadow = true; this.streu.frustumCulled = false;
     for (const im of [this.bueschel, ...(this.dicht ? [this.dicht] : []), this.kraut, this.straeucher, this.hecken, this.blumen, this.streu]) im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(im.instanceMatrix.count * 3).fill(1), 3);
     if (this.dicht) this.gruppe.add(this.dicht);

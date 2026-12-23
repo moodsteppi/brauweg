@@ -41,6 +41,11 @@ vec4 feldOst(float q, float st) {
   for (int i = 0; i < n; i++) if (q >= e[i]) r = vec4(e[i], e[i + 1], t[i], float(i));
   return r;
 }
+// Drei-, Vier-, n-Pass im Kreis vom Radius r (Maßwerk): < 0 in der Öffnung. Ein Blatt reicht, der Winkel wird darauf gefaltet
+float passform(vec2 q, float r, float n, float dreh) {
+  float t = 6.28319 / n, a = mod(atan(q.y, q.x) - dreh + t * 0.5, t) - t * 0.5;
+  return length(length(q) * vec2(cos(a), sin(a)) - vec2(r * 0.45, 0.0)) - r * (n < 3.5 ? 0.46 : 0.4);
+}
 float kaempfer(float b, float h) { float r = b * 0.82, c = r - b * 0.5; return h - sqrt(max(r * r - c * c, 0.0)); }
 vec3 zellen(vec2 p) {
   vec2 i = floor(p), f = fract(p); float d1 = 8.0, d2 = 8.0, id = 0.0;
@@ -79,7 +84,8 @@ vec3 turmstein(vec2 w, float s) {
   vec3 c = mix(vec3(0.045, 0.036, 0.039), vec3(0.15, 0.105, 0.105), smoothstep(0.1, 0.5, t));
   c = mix(c, vec3(0.34, 0.235, 0.23), smoothstep(0.55, 0.95, t));
   c *= 0.82 + 0.36 * rauschen(w * 5.0);
-  return mix(c, vec3(0.27, 0.215, 0.21), fuge * 0.4);
+  // 23.12. (Foto jacobi.jpg 70/60/63 = 1:0,86:0,90, Spiel 56/36/31 = 1:0,64:0,55): weniger braun, violettgrau, etwas heller
+  return mix(c, vec3(0.27, 0.215, 0.21), fuge * 0.4) * vec3(1.1, 1.38, 1.62);
 }
 // 23.12. (Abhakliste: Albanikirchhof, Rathaus, Johannis): Bruchstein als wilde, rundliche Lesesteine statt gleichmäßiger Lagen mit
 // rechteckigen Steinen. Voronoi-Zellen (im Mittel 48 × 28 cm, verzogen), jeder Stein nach außen gerundet (Mörtel füllt die Zwickel),
@@ -257,7 +263,8 @@ export const WAHRZEICHEN_STIL = /* glsl */ `
     vec3 stein14 = sandstein(w * 1.4, s, 1.0), stein13 = sandstein(w * 1.3, s, 1.0), stein12 = sandstein(w * 1.2, s, 1.0);
     // 13.12.: auf der weißen Jacobi-Wand (29) sind Kanten, Sockel und Fenstergewände heller rosa Sandstein wie die Westfront (53),
     // vorher dunkler Rotsandstein – das Westfenster wirkte dunkel gerahmt (Foto jacobi.jpg: breiter rosa Rahmen)
-    vec3 rosa = mix(stein, vec3(0.78, 0.42, 0.42), 0.82) * 0.98;
+    // 23.12.: Jacobi-Pfeiler im Schatten 121/79/69, Foto 160/114/116 (1:0,71:0,72) – mehr Grün und Blau, kühleres Altrosa
+    vec3 rosa = mix(stein, vec3(0.79, 0.47, 0.505), 0.82) * 0.98;
     // (nicht als „if (art == …)“ am Zeilenanfang schreiben: wahrzeichenStil() hält solche Zeilen für Zweigköpfe und zerlegt danach)
     stein13 = art == 29.0 ? rosa * (0.97 + 0.06 * h21(floor(w / 0.45) + s)) : stein13;
     bool russ = art == 63.0; if (russ) { art = 28.0; vec3 ts = turmstein(w, s); stein = ts; stein12 = mix(ts, vec3(0.2, 0.135, 0.13), 0.55); stein13 = stein14 = stein12; } // verrußter Rotsandstein (Jacobi-Turm, Foto jacobi.jpg: fast schwarzbraun, fleckig)
@@ -269,32 +276,49 @@ export const WAHRZEICHEN_STIL = /* glsl */ `
     bool efeubeton = art == 85.0; if (efeubeton) art = 84.0;
     bool frisch = art == 62.0; if (frisch) art = 53.0; // rosa Sandstein ohne Spritzwasserstreifen (Rathaustreppe)
     bool wand = art < 18.5 || art == 21.0 || art == 24.0 || art == 28.0 || art == 29.0 || art == 53.0 || art == 54.0 || art == 59.0;
+    // 23.12.: Himmelslicht für Flächen nach Norden – sie sehen die Sonne nie, im Spiel waren sie nur gut halb so hell wie im Foto
+    float nordlicht = smoothstep(0.1, 0.8, -nF.z) * (1.0 - uNacht);
+    bool johannis = distance(vHausW.xz, vec2(-232.0, -526.0)) < 48.0; // Art 17 tragen auch Rathausterrasse und andere Kirchen
     if (art == 16.0) {
       // Eckquader im Wechsel lang/kurz
       float zeile = floor(v / 0.55), q = mod(zeile, 2.0) < 0.5 ? 0.95 : 0.55;
-      farbe = (u < q || u > L - q) ? sandstein(w + vec2(0.0, 0.07), s, 0.95) : bruchstein(w, s);
+      // 23.12. (Fotos johannis_weit 197/189/184 = 1:0,96:0,93, johannis_tuerme): Bruchstein grau-beige statt gelblich (Spiel 98/86/70 =
+      // 1:0,88:0,71), Steine kontrastreicher; Eckquader bis gut 22 m aus demselben hellen Stein, erst darüber rot
+      vec3 bs = bruchstein(w, s); bs *= vec3(1.1, 1.155, 1.3) * mix(0.8, 1.16, smoothstep(0.32, 0.64, dot(bs, vec3(0.333))));
+      vec3 eq = sandstein(w + vec2(0.0, 0.07), s, 0.95);
+      eq = zeile * 0.55 < 22.3 ? mix(vec3(dot(eq, vec3(0.333))), eq, 0.12) * vec3(2.06, 2.08, 2.08) : eq * vec3(1.15, 1.22, 1.3);
+      farbe = (u < q || u > L - q) ? eq : bs;
       // 12.12.: Sockel im Spiel 0,54 der Wandhelligkeit, im Foto 0,77 (runde13) – Ruß und Sockelabdunklung zusammen schwächer
       farbe *= mix(0.85, 1.0, smoothstep(1.0, 7.0, v + 2.0 * rauschen(vec2(u * 0.3, 1.0)))); // unten verrußt
       // Foto (johannis_weit): Sockelzone bis ~3,4 m (Höhe Portal-Bogenansatz) dunkelgrau verwittert (gemessen 0,67 der Wandhelligkeit), scharf abgesetzt durch ein schmales Sockelgesims
       if (v < 3.3) farbe = mix(farbe, vec3(dot(farbe, vec3(0.33))), 0.5) * (0.62 + 0.12 * rauschen(w * 1.3));
       else if (v < 3.55) farbe = (stein * (0.95)) * (v < 3.37 ? 0.5 : 0.92);
-      rau = 0.95;
+      rau = 0.95; leuchten = farbe * 0.07 * nordlicht;
     } else if (art == 17.0 || art == 18.0) {
       // 11.12.: Johannis-Nordwand im Spiel 44/37/35 gegen Foto 132/111/106 (bewölkt) – Quader-Sandstein heller und etwas wärmer
       farbe = stein * (art == 17.0 ? vec3(1.85, 1.72, 1.66) : vec3(1.0)); rau = 0.9;
+      // 23.12.: Schiff im Schatten 107/73/56 (1:0,68:0,52), Foto 118/96/91 (1:0,81:0,77) und Quader für Quader verschieden (Streuung 32
+      // gegen 7): graurosa, einzelne Quader hell oder dunkel; dazu Himmelslicht auf der Nordseite
+      if (johannis && art == 17.0) {
+        float qr = floor(v / 0.42), ql = 0.75 + 0.7 * h21(vec2(qr, s * 7.0 + 1.0)); // dieselben Quader wie in sandstein()
+        vec2 qz = vec2(floor(u / ql + h21(vec2(qr, 3.0 + s))), qr); float qh = h21(qz + s * 3.0 + 40.0);
+        farbe *= vec3(1.0, 1.24, 1.42) * (qh < 0.18 ? 0.78 : qh > 0.82 ? 1.2 : 0.9 + 0.2 * h21(qz + 5.0));
+        leuchten = farbe * 0.1 * nordlicht;
+      }
       if (v < 0.85 && art == 17.0) farbe *= 0.82; // Sockel
       if (art == 18.0) farbe = mix(farbe, vec3(0.6, 0.33, 0.29), 0.22) * 1.12; // Foto: Achtecke heller, rötlicher als das Schiff
       if (art == 18.0 && (u < 0.2 || u > L - 0.2)) farbe = (stein * (1.12)); // Kantendienste
       if (nordrot) farbe = mix(farbe, vec3(0.42, 0.125, 0.095), 0.62) * (0.85 + 0.3 * h21(floor(vec2(u / 0.9, v / 0.42)) + s));
     } else if (art == 53.0) {
       // heller rosa Sandstein (Jacobi-Westfront, Foto)
-      farbe = mix(stein, vec3(0.78, 0.42, 0.42), 0.82) * (1.08 + 0.08 * h21(vec2(floor(u / 0.9 + 0.5 * floor(v / 0.48)), floor(v / 0.48)) + s)); rau = 0.9; // Foto: kräftig rötlich (R:G ≈ 1:0,62), Quader leicht verschieden
+      farbe = mix(stein, frisch ? vec3(0.78, 0.42, 0.42) : vec3(0.79, 0.47, 0.505), 0.82) * (1.08 + 0.08 * h21(vec2(floor(u / 0.9 + 0.5 * floor(v / 0.48)), floor(v / 0.48)) + s)); rau = 0.9; // Foto: kräftig rötlich (R:G ≈ 1:0,62), Quader leicht verschieden
       { float lz = fract(v / 0.48); if (min(lz, 1.0 - lz) < 0.03) farbe *= 0.86; } // Quaderlagen
       // Foto: unten an Pfeilern und Wand dunkel verwittert (Spritzwasser), nach oben unregelmäßig auslaufend, dazu senkrechte Laufspuren
       // (11.12. früh: Foto jacobi.jpg unten 160/115/118 gegen oben 182/134/136 – kaum dunkler und rosa, nicht braun → schwächer und rosa getönt)
       if (!frisch) farbe = mix(farbe * vec3(0.7, 0.6, 0.63), farbe, smoothstep(0.2, 1.8, v + 1.0 * (rauschen(vec2(u * 0.9, 3.0)) - 0.5)));
       else farbe *= mix(0.8, 1.0, smoothstep(0.0, 0.5, v)); // nur ein schmaler Sockelschmutz
       farbe *= 1.0 - 0.18 * smoothstep(0.6, 0.9, rauschen(vec2(u * 5.0, v * 0.25 + s)));
+      if (!frisch) leuchten = farbe * 0.08 * nordlicht;
     } else if (art == 55.0) { farbe = ziegel(w, s) * vec3(1.39, 0.64, 0.89); rau = 0.65; // Jacobi: kühles Ziegelrot (Foto 166/91/93 und 198/119/115, vorher orange 193/124/87; Junkernschänke seit 11.12. eigener Ton 72)
     } else if (art == 19.0) { farbe = ziegel(w, s); rau = 0.75;
     } else if (art == 78.0) {
@@ -965,7 +989,7 @@ export const WAHRZEICHEN_STIL = /* glsl */ `
       // Kugelglas der Fußgängerzone: warm milchig, oben heller
       fKlein = false; fPortal = false; fLanz = false; fSchall = false; fRecht = false; fLat = false; fKreuz = false; fArkade = false;
       // Foto Weender (nahe Kugel 152/114/87, Verhältnis 1:0,75:0,57): bernsteinfarben, oben cremig; vorher fast weiß (219/210/192)
-      farbe = mix(vec3(0.58, 0.36, 0.18), vec3(0.86, 0.64, 0.4), clamp(v / 0.7, 0.0, 1.0)); rau = 0.55;
+      farbe = mix(vec3(0.66, 0.36, 0.2), vec3(0.76, 0.52, 0.32), clamp(v / 0.7, 0.0, 1.0)); rau = 0.55;
       // 12.12. früh: Opalglas streut – ein Teil des Lichts kommt von innen, das glättet die Facetten der 16-Eck-Kugel (vorher hart
       // hell/dunkel je Fläche); nachts leuchtet die Kugel (vorher blieb sie dunkel)
       leuchten = farbe * 0.16 + vec3(1.0, 0.78, 0.5) * uNacht * 0.9;
@@ -982,6 +1006,25 @@ export const WAHRZEICHEN_STIL = /* glsl */ `
       farbe = vStil.rgb * (0.93 + 0.07 * rauschen(vec2(u, v) * 1.3) + 0.03 * rauschen(vec2(u, v) * 11.0));
       farbe *= 1.0 - 0.07 * smoothstep(0.6, 0.0, v); // Spritzwasser unten
       rau = 0.88;
+      // 23.12. (Abhakliste: Rathausfenster ohne Spiegelung): Scheiben der Kreuzstockfenster tragen genau die Farben DUNKELGLAS/HELLGLAS
+      // aus wahrzeichen.ts. Statt mattem Putzgrau spiegeln sie: Blickrichtung an der Scheibe gespiegelt, unten die Häuserzeile
+      // gegenüber, darüber Himmel; rau 0,06 holt dazu die Umgebungsspiegelung (relief.ts glasig). Pfosten und Riegel auch im Bild,
+      // weil die gebauten Stäbe an den meisten Fenstern hinter der Scheibe verschwinden
+      bool glasD = distance(vStil.rgb, vec3(0.16, 0.175, 0.19)) < 0.006, glasH = distance(vStil.rgb, vec3(0.29, 0.305, 0.315)) < 0.006;
+      if ((glasD || glasH) && abs(nF.y) < 0.3) {
+        float sp = L > 1.5 ? 3.0 : L > 0.9 ? 2.0 : 1.0, feld = u / L * sp, fi = floor(feld), fx = (fract(feld) - 0.5) * L / sp, y = vHausW.y;
+        float rg = min(min(abs(y - 20.15), abs(y - 21.45)), min(abs(y - 15.3), abs(y - 17.65))); // Riegelhöhen über null wie in kreuzstock()
+        float rand = min(fract(feld), 1.0 - fract(feld)) * L / sp; bool innen = feld > 0.5 && feld < sp - 0.5;
+        vec2 scheibe = vec2(fi, floor(y / 0.43)); // Flügelscheiben sitzen nie ganz eben: jede spiegelt eine Spur anders
+        vec3 blick = reflect(-Vw, normalize(nF + vec3(0.0, 0.05 * (h21(scheibe + s) - 0.5), 0.0) + 0.05 * (h21(scheibe + 7.0) - 0.5) * vec3(-nF.z, 0.0, nF.x)));
+        float az = atan(blick.x, blick.z), first = 0.2 + 0.1 * rauschen(vec2(az * 9.0, 1.0)) + 0.05 * step(0.5, fract(az * 5.0)), hoch = blick.y;
+        vec3 himmel = mix(vec3(0.5, 0.55, 0.6), vec3(0.24, 0.34, 0.48), smoothstep(0.15, 0.8, hoch)) * (0.8 + 0.4 * rauschen(vec2(az * 3.0, hoch * 6.0)));
+        vec3 haus = mix(vec3(0.05, 0.048, 0.045), vec3(0.17, 0.15, 0.125), rauschen(vec2(az * 14.0, hoch * 25.0)));
+        farbe = mix(haus, himmel, smoothstep(first - 0.015, first + 0.015, hoch)) * (glasH ? 0.8 : 0.55) + vec3(0.012);
+        if (abs(fx) > L / sp * 0.3 && h21(vec2(fi, floor(y / 3.0)) + s) > 0.45) farbe = mix(farbe, vec3(0.4, 0.39, 0.36), glasH ? 0.35 : 0.12); // Gardinen, oben mehr
+        farbe *= 1.0 - uNacht * 0.75; rau = 0.06;
+        if ((rand < 0.065 && innen) || rg < 0.065) { farbe = vec3(0.6, 0.335, 0.225) * (rg > 0.045 && rand > 0.045 ? 0.7 : 1.0); rau = 0.88; }
+      }
     } else if (art == 90.0) {
       // Bruchstein in eigener Farbe (Albanikirchhof 4–6, Theaterstraße 8): Steinbild wie Johannis, Ton aus dem Stil
       fKlein = false; fPortal = false; fLanz = false; fSchall = false; fRecht = false; fLat = false; fKreuz = false; fArkade = false;
@@ -1073,30 +1116,37 @@ export const WAHRZEICHEN_STIL = /* glsl */ `
       if (abs(p.x) < b * 0.5 + 0.22 && p.y > -0.3 && p.y < 0.0) farbe = ((art == 29.0 ? rosa : stein) * (1.12)) * (p.y < -0.25 ? 0.65 : 1.0);
       float d = spitz(p, b, hgt);
       if (d < 0.0) {
+        leuchten = vec3(0.0);
         float n = b > 1.9 ? 3.0 : b < 1.0 ? 1.0 : 2.0, lw = b / n;
         float lx = (p.x + b * 0.5) / lw, li = floor(lx), lf = fract(lx) * lw;
         float k = kaempfer(b, hgt);
         float lichtD = spitz(vec2(lf - lw * 0.5, p.y), lw - 0.12, k + lw * 0.45);
         // 12.12. (Foto jacobi.jpg: Westfenster mit kräftigen rosa Pfosten): große Fenster mit breiteren Pfosten
-        float pb = b > 1.9 ? 0.1 : 0.06;
+        float pb = b > 1.9 ? 0.1 : 0.075;
         bool pfosten = n > 1.5 && ((lf < pb && li > 0.5) || (lw - lf < pb && li < n - 0.5));
-        vec3 glas = bleiglas(p, hgt, s);
-        if (p.y < k + lw * 0.45 - 0.05 && lichtD < 0.0 && !pfosten) { farbe = glas; rau = 0.12; }
-        else if (p.y < k - 0.2 && pfosten) { farbe = ((art == 29.0 ? rosa : stein) * (1.18)) * (lf < 0.025 || lw - lf < 0.025 ? 0.8 : 1.0); }
+        vec3 glas = bleiglas(p, hgt, s), werk = art == 29.0 ? rosa : stein;
+        if (p.y < k - 0.2) { if (pfosten) farbe = werk * 1.18 * (lf < 0.025 || lw - lf < 0.025 ? 0.8 : 1.0); else { farbe = glas; rau = 0.12; } }
         else {
-          // Maßwerkzone: Kreis mit Dreipass
-          vec2 m = vec2(0.0, k + (hgt - k) * 0.42);
-          float rr = min(b * 0.27, (hgt - k) * 0.36), dm = length(p - m);
-          float pass = 1e3;
-          for (int i = 0; i < 3; i++) { float a = 1.5708 + float(i) * 2.0944; pass = min(pass, length(p - m - vec2(cos(a), sin(a)) * rr * 0.42) - rr * 0.44); }
-          bool offen = (dm < rr - 0.07 && pass < 0.0);
-          if (offen) { farbe = glas; rau = 0.12; }
-          else farbe = ((art == 29.0 ? rosa : stein) * (1.08)) * (abs(dm - rr) < 0.05 ? 0.7 : 1.0);
+          // 23.12. (Fotos jacobi.jpg, johannis_weit.jpg): zweistufiges Maßwerk aus Stäben statt einer Steinplatte mit einem Loch –
+          // Spitzbögen über den Bahnen, darüber (bei drei Bahnen) zwei Kreise mit Dreipass, im Scheitel ein Kreis mit Vierpass;
+          // die Zwickel dazwischen sind verglast. m = Abstand zur nächsten Steinkante, < 0 im Stein
+          float hb = hgt - k, stab = b > 1.9 ? 0.055 : 0.045, m = -d - stab;
+          if (n > 1.5) {
+            m = min(m, abs(lichtD) - stab); m = pfosten && p.y < k + lw * 0.25 ? -0.03 : m;
+            float r2 = n > 2.5 ? lw * 0.42 : 0.0, r1 = n > 2.5 ? min(b * 0.17, hb * 0.24) : min(b * 0.24, hb * 0.32);
+            vec2 q1 = p - vec2(0.0, k + hb * (n > 2.5 ? 0.7 : 0.6)), q2 = vec2(abs(p.x) - lw * 0.5, p.y - k - lw * 0.45 - r2 * 0.72);
+            float d1 = length(q1) - r1, d2 = n > 2.5 ? length(q2) - r2 : 9.0;
+            m = d1 < 0.0 ? min(-d1 - stab, -passform(q1, r1 - stab, 4.0, 0.7854)) : d2 < 0.0 ? min(-d2 - stab, -passform(q2, r2 - stab, 3.0, 1.5708)) : min(m, min(d1, d2) - stab);
+          }
+          if (m > 0.0) { farbe = glas; rau = 0.12; }
+          else farbe = werk * (m > -0.02 ? 0.78 : 1.2);
         }
       } else if (d < (b > 1.9 ? 0.46 : 0.22)) {
         // Gewände: bei großen Fenstern zweifach gestuft und breiter (Foto: breiter rosa Rahmen ums Westfenster statt dunkler Kante)
         float stufe = d < 0.07 ? 0.7 : d < 0.24 ? 1.0 : 0.86;
-        farbe = (stein13 * (1.14)) * (p.x < 0.0 ? 0.7 : 0.97) * stufe * (abs(d - 0.24) < 0.025 && b > 1.9 ? 0.72 : 1.0);
+        // 23.12.: Schattenseite der Laibung an Jacobi (weiße Wand) bleibt rosa statt braun-dunkel
+        if (art == 29.0) { stufe = mix(stufe, 1.0, 0.35); leuchten = stein13 * 0.07 * nordlicht; }
+        farbe = (stein13 * (1.14)) * (p.x < 0.0 ? (art == 29.0 ? 0.88 : 0.7) : 0.97) * stufe * (abs(d - 0.24) < 0.025 && b > 1.9 ? 0.72 : 1.0);
       }
     }
     // kleine Spitzbogenfenster im Bruchstein, unregelmäßig
@@ -1124,7 +1174,7 @@ export const WAHRZEICHEN_STIL = /* glsl */ `
       if (da) {
         vec2 p = vec2(u - cx, v - cy);
         float d = spitz(p, 0.62, 1.7);
-        if (d < 0.0) { farbe = mix(vec3(0.03, 0.035, 0.04), vec3(0.12, 0.14, 0.16), smoothstep(0.0, 1.7, p.y)); rau = 0.15; }
+        if (d < 0.0) { leuchten = vec3(0.0); farbe = mix(vec3(0.03, 0.035, 0.04), vec3(0.12, 0.14, 0.16), smoothstep(0.0, 1.7, p.y)); rau = 0.15; }
         else if (d < 0.17) farbe = (stein14 * (1.05)) * (p.x < 0.0 ? 0.65 : 1.0);
       }
     }
@@ -1143,6 +1193,13 @@ export const WAHRZEICHEN_STIL = /* glsl */ `
           farbe = holz; rau = 0.7;
         } else {
           farbe = sandstein(w * 0.7, s, 0.72) * (0.8 + 0.3 * rauschen(p * 4.0)); // Tympanon
+          // 23.12.: Figurenrelief angedeutet – Reihe stehender Gestalten, zur Mitte höher, mit Schatten rechts
+          float fi = floor(p.x / 0.36 + 0.5), fh = 1.12 - 0.24 * abs(fi); vec2 fq = vec2(p.x - fi * 0.36, p.y - 3.25), fs = fq - vec2(0.035, -0.02);
+          if (abs(fi) < 2.5) {
+            float koerper = max(abs(fq.x) - 0.115 + 0.05 * fq.y / fh, fq.y - fh + 0.17), schatten = max(abs(fs.x) - 0.125 + 0.05 * fs.y / fh, fs.y - fh + 0.17);
+            koerper = min(koerper, length(fq - vec2(0.0, fh - 0.09)) - 0.075); schatten = min(schatten, length(fs - vec2(0.0, fh - 0.09)) - 0.085);
+            farbe *= koerper < 0.0 ? 1.3 * (0.88 + 0.12 * sin(fq.x * 70.0)) : schatten < 0.0 ? 0.5 : 0.85;
+          }
           if (p.y < 3.25) farbe = (stein * (1.1));
         }
       } else if (d < 0.78) {

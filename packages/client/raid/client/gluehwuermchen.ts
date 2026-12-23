@@ -10,6 +10,7 @@
 // Umkreis von 14 m – ferne Schwärme sollen niemanden verraten, der dort im Dunkeln steht.
 // Abschalten: ?ohnegluehwuermchen
 import * as THREE from 'three';
+import { lage, wetterBei } from './wetterplan.ts';
 
 type Ort = { x: number; y: number };
 
@@ -25,8 +26,10 @@ export interface GluehAnschluss {
   strassen: readonly { n?: string; p: readonly (readonly number[])[] }[];
   /** 0 Tag … 1 Nacht */
   nacht: { value: number };
-  /** Rundenzeit in Sekunden (fürs Wetter) */
-  zeit: () => number;
+  /** Rundenzeit in Sekunden bei Tempo 1 (fürs Wetter), null = keine Runde */
+  zeit: () => number | null;
+  /** Startzahl des Wetters und festgehaltenes Wetter (wetter.ts), null = Wetter abgeschaltet */
+  wetter: () => { saat: number; fest: number | null } | null;
   /** eigene Figur (three-Koordinaten) */
   ich: () => THREE.Vector3;
   /** wer sie sonst aufscheucht: andere Spieler und Zombies (Datenkoordinaten) */
@@ -39,12 +42,10 @@ const ZELLE = 9.5, STOERWEITE = 14;
 const GRAS = (k: number) => k === 4 || k === 10;
 const h2 = (x: number, y: number) => { let h = Math.imul(Math.floor(x) | 0, 374761393) ^ Math.imul(Math.floor(y) | 0, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
-/** Regenstärke 0…1. Das Wetter (wetter.ts, Aufgabe 7e89eec3) entsteht gleichzeitig auf einem anderen Zweig: gibt es die Datei, gilt
- *  ihr wetterBei(Rundenzeit), sonst ist es trocken. */
-const wetterModul = Object.values((import.meta as unknown as { glob: (p: string, o: { eager: true }) => Record<string, unknown> }).glob('./wetter.ts', { eager: true }))[0] as
-  { wetterBei?: (t: number) => { regen: number } } | undefined;
-const wetterFest = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('wetter');
-const regenBei = (t: number) => (!wetterModul?.wetterBei ? 0 : wetterFest ? Number(wetterFest === 'regen') : wetterModul.wetterBei(t).regen);
+/** Regenstärke 0…1, dieselbe Rechnung wie im Bild (wetter.ts): Rundenzeit bei Tempo 1 (null = keine Runde, trocken) und Startzahl der Runde.
+ *  Ein festgehaltenes Wetter (?wetter=regen, Proben) geht vor. Ohne Wetter (?ohnewetter) bleibt es trocken. */
+export const regenBei = (zeit: number | null, wetter: { saat: number; fest: number | null } | null) =>
+  !wetter ? 0 : wetter.fest !== null ? lage(wetter.fest).regen : zeit === null ? 0 : wetterBei(zeit, wetter.saat).regen;
 
 const VERTEX = (n: number) => /* glsl */ `
   attribute vec4 keim;
@@ -131,7 +132,7 @@ export class Gluehwuermchen {
   /** jedes Bild; am Tag und bei Regen kehrt es sofort zurück */
   aktualisieren(dt: number, kamera: THREE.Camera, nebel: number) {
     const u = this.punkte.material.uniforms, nacht = this.an.nacht.value;
-    const trocken = nacht > AB_DUNKEL ? 1 - THREE.MathUtils.smoothstep(regenBei(this.an.zeit()), 0.02, 0.3) : 0;
+    const trocken = nacht > AB_DUNKEL ? 1 - THREE.MathUtils.smoothstep(regenBei(this.an.zeit(), this.an.wetter()), 0.02, 0.3) : 0;
     if (trocken <= 0) { this.punkte.visible = false; return; }
     const kx = kamera.position.x, ky = -kamera.position.z;
     this.warte -= dt;
