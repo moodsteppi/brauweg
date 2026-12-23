@@ -1,7 +1,7 @@
 /**
  * Die Hand: folgen, zupacken, daneben greifen, abreißen, Wagen heben.
  *
- * Ablauf eines Griffs: Finger drückt → die Hand kommt an → das Nächste im Umkreis ist gemeint → ANLAUF, für alle sichtbar, die
+ * Ablauf eines Griffs: Finger drückt → die Hand kommt an → im Umkreis ist der nächste Mensch gemeint, sonst die nächste Sache → ANLAUF, für alle sichtbar, die
  * Hand bleibt dabei über derselben Stelle → erst dann packt sie zu und nimmt, was JETZT dort ist: zuerst einen Menschen, sonst
  * ein Bauwerk, sonst einen Wagen, sonst war es ein Fehlgriff. Ein Druck ist ein Versuch. Loslassen im Anlauf bricht ab; bis er
  * zu Ende gewesen wäre, beginnt kein neuer, sonst flackerte bei hektischem Drücken ein Schatten nach dem anderen.
@@ -105,16 +105,16 @@ function naechsteSache(welt: Welt, flaechen: readonly Flaeche[], p: Punkt, weite
   return beste;
 }
 
-/** Wohin der Griff geht: Trifft der Finger nur knapp daneben, ist das Nächste gemeint, neben einer Sache eher der Mensch. */
+/** Wohin der Griff geht: Trifft der Finger nur knapp daneben, ist der nächste Mensch gemeint, sonst die nächste Sache. */
 function gemeint(welt: Welt, flaechen: readonly Flaeche[], p: Punkt): Punkt {
-  const sache = naechsteSache(welt, flaechen, p, ALIEN.umkreis);
-  let ort: Punkt = sache?.ort ?? p, weite = sache ? Math.min(ALIEN.umkreis, sache.abstand + ALIEN.vorzugMensch) : ALIEN.umkreis;
+  let ort: Punkt | null = null, weite: number = ALIEN.umkreis;
   for (const f of welt.menschen) {
     const abstand = Math.max(0, Math.hypot(f.x - p.x, f.z - p.z) - MENSCH.radius);
     if (abstand > weite || !greifbar(welt, f) || !reichtHinauf(f, f, flaechen)) continue;
     ort = f;
     weite = abstand;
   }
+  ort ??= naechsteSache(welt, flaechen, p, ALIEN.umkreis)?.ort ?? p;
   return { x: ort.x, z: ort.z };
 }
 

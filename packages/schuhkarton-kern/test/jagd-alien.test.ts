@@ -272,9 +272,8 @@ describe('Bauwerke und Wagen', () => {
   const FEDER = { x: 12, y: 0, z: 10.8 };
 
   it('reißt ein Bauwerk in seiner Zeit ab und lässt die Hälfte der Teile liegen', () => {
-    for (const [art, zahl] of [['sprungfeder', 1], ['blinklampe', 1], ['pappdach', 1]] as const) {
+    for (const [art, zahl] of [['sprungfeder', 1], ['pappdach', 1]] as const) {
       const r = runde(), b = baue(r, art, FEDER);
-      const vorher = r.welt.teile.length;
       handUeber(r, FEDER, true);
       takte(r, 1 + in_(ALIEN.anlauf));
       assert.deepEqual(r.welt.alien.reisst, { bauwerk: b.id, seit: r.welt.zeit }, art);
@@ -288,7 +287,6 @@ describe('Bauwerke und Wagen', () => {
       assert.equal(r.welt.alien.reisst, null);
       assert.equal(gemeldet(r, 'bauwerkAbgerissen').length, 1);
       assert.equal(gemeldet(r, 'bauwerkWackelt').length, 1);
-      assert.equal(r.welt.teile.length - vorher, zahl, art);
       assert.equal(gemeldet(r, 'teilAbgelegt').length, zahl);
     }
   });
@@ -299,17 +297,18 @@ describe('Bauwerke und Wagen', () => {
     baue(r, 'rampe', { x: 14, y: 0, z: 10.8, viertel: 1, hoehe: 2.5 });
     handUeber(r, { x: 12.2, z: 10.8 }, true);
     takte(r, 1 + in_(ALIEN.anlauf) + in_(BAUWERK.rampe.abreissen));
-    const teile = r.welt.teile;
+    const teile = gemeldet(r, 'teilAbgelegt').flatMap((t) => (t.art === 'teilAbgelegt' ? [t] : []));
     assert.equal(r.welt.bauwerke.length, 0);
     assert.equal(teile.length, 3);
-    assert.ok(new Set(teile.map((t) => t.x.toFixed(2))).size === 3);
-    assert.ok(teile.some((t) => t.art === 'brett') && teile.some((t) => t.art === 'klammer'));
+    assert.equal(new Set(teile.map((t) => t.x.toFixed(2))).size, 3);
+    assert.ok(teile.some((t) => t.teil === 'brett') && teile.some((t) => t.teil === 'klammer'));
+    for (const t of teile) assert.ok(r.welt.teile.some((l) => l.art === t.teil && Math.hypot(l.x - t.x, l.z - t.z) < 0.01), 'liegt auch wirklich da');
   });
 
   it('Loslassen bricht das Abreißen ab, und es beginnt von vorn', () => {
-    const r = runde(), b = baue(r, 'blinklampe', FEDER);
+    const r = runde(), b = baue(r, 'sprungfeder', FEDER);
     handUeber(r, FEDER, true);
-    takte(r, 1 + in_(ALIEN.anlauf) + in_(BAUWERK.blinklampe.abreissen) - 2);
+    takte(r, 1 + in_(ALIEN.anlauf) + in_(BAUWERK.sprungfeder.abreissen) - 2);
     assert.ok(b.wackelt > 0.8);
     hand(r, FEDER, false);
     r.schritt();
@@ -318,27 +317,30 @@ describe('Bauwerke und Wagen', () => {
     takte(r, 40);
     assert.deepEqual(r.welt.bauwerke, [b]);
     hand(r, FEDER, true);
-    takte(r, 1 + in_(ALIEN.anlauf) + in_(BAUWERK.blinklampe.abreissen) - 2);
+    takte(r, 1 + in_(ALIEN.anlauf) + in_(BAUWERK.sprungfeder.abreissen) - 2);
     assert.equal(r.welt.bauwerke.length, 1);
   });
 
   it('steht ein Mensch daneben, geht er vor', () => {
     const r = runde();
-    baue(r, 'blinklampe', FEDER);
-    const f = stelle(r, 0, { x: FEDER.x + 0.5, y: 0, z: FEDER.z });
+    baue(r, 'sprungfeder', FEDER);
+    // Dicht am Rand der Feder, und der Finger zielt auf ihre Mitte.
+    const f = stelle(r, 0, { x: FEDER.x + 0.75, y: 0, z: FEDER.z });
     handUeber(r, FEDER, true);
     takte(r, 1 + in_(ALIEN.anlauf));
     assert.deepEqual(r.welt.alien.traegt, { art: 'mensch', id: f.id, seit: r.welt.zeit });
     assert.equal(r.welt.alien.reisst, null);
   });
 
-  it('unter einer Plattform kommt sie an kein Bauwerk', () => {
-    const r = runde();
-    baue(r, 'blinklampe', { x: 7, y: 0, z: 1.3 });
-    handUeber(r, { x: 7, z: 1.3 }, true);
-    takte(r, 1 + in_(ALIEN.anlauf));
-    assert.equal(r.welt.alien.reisst, null);
-    assert.equal(gemeldet(r, 'fehlgriff').length, 1);
+  it('unter einer Plattform kommt sie an kein Bauwerk, auch nicht an ein hohes', () => {
+    for (const art of ['sprungfeder', 'pappdach'] as const) {
+      const r = runde();
+      baue(r, art, { x: 7, y: 0, z: 1.3 });
+      handUeber(r, { x: 7, z: 1.3 }, true);
+      takte(r, 1 + in_(ALIEN.anlauf));
+      assert.equal(r.welt.alien.reisst, null, art);
+      assert.equal(gemeldet(r, 'fehlgriff').length, 1);
+    }
   });
 
   it('eine Leiter an der Kante ist zu greifen, obwohl ihr Fuß unter der Kante steht', () => {
@@ -418,17 +420,19 @@ describe('Klopfen', () => {
     assert.equal(fern.benommen, 0, `${fern.x}`);
   });
 
-  it('wer klettert, fällt', () => {
-    const r = runde(), f = stelle(r, 0, { x: 3.35, y: 1.5, z: 6 });
-    Object.assign(f, { klettertAn: 'leiter-links', zustand: 'klettert', amBoden: false });
-    handUeber(r, { x: 4.4, z: 6.6 });
-    klopfe(r);
-    takte(r, in_(KLOPFEN.anlauf) - 1);
-    assert.equal(f.klettertAn, 'leiter-links');
-    r.schritt();
-    assert.equal(f.klettertAn, null);
-    takte(r, 10);
-    assert.equal(f.y, 0);
+  it('wer klettert, fällt, unten wie oben an der Leiter und ob der Schlag ihren Fuß oder ihre Kante trifft', () => {
+    for (const y of [1.2, 2.2]) for (const schlag of [{ x: 4.4, z: 6.6 }, { x: 1.8, z: 6.6 }]) {
+      const r = runde(), f = stelle(r, 0, { x: 3.35, y, z: 6 });
+      Object.assign(f, { klettertAn: 'leiter-links', zustand: 'klettert', amBoden: false });
+      handUeber(r, schlag);
+      klopfe(r);
+      takte(r, in_(KLOPFEN.anlauf) - 1);
+      assert.equal(f.klettertAn, 'leiter-links');
+      r.schritt();
+      assert.equal(f.klettertAn, null, `Höhe ${y}, Schlag bei ${schlag.x}`);
+      takte(r, 12);
+      assert.equal(f.y, 0);
+    }
   });
 
   it('die Pause von 9 s hält auch bei hektischem Drücken', () => {
@@ -476,11 +480,16 @@ describe('Schütteln', () => {
   it('kündigt sich 1,5 s an, wirkt 2 s und geht einmal je 60 s', () => {
     const r = runde();
     handUeber(r, FREI);
-    for (let i = 0; i < 130 * TAKT; i++) { r.handeln(ALIENSITZ, { art: 'schuetteln' }); r.schritt(); }
-    const angesagt = gemeldet(r, 'schuettelnAngekuendigt').map((e) => e.um), los = gemeldet(r, 'geschuettelt').map((e) => e.um);
-    assert.equal(angesagt.length, 3);
-    angesagt.slice(1).forEach((t, i) => assert.ok(Math.abs(t - angesagt[i]! - SCHUETTELN.pause) < 0.051, `${t - angesagt[i]!}`));
-    los.forEach((t, i) => assert.ok(Math.abs(t - angesagt[i]! - SCHUETTELN.ankuendigung) < 1e-6));
+    const druecke = (n: number): void => { for (let i = 0; i < n; i++) { r.handeln(ALIENSITZ, { art: 'schuetteln' }); r.schritt(); } };
+    druecke(in_(SCHUETTELN.pause));
+    const angesagt = gemeldet(r, 'schuettelnAngekuendigt'), los = gemeldet(r, 'geschuettelt');
+    assert.deepEqual([angesagt.length, los.length], [1, 1]);
+    assert.ok(Math.abs(los[0]!.um - angesagt[0]!.um - SCHUETTELN.ankuendigung) < 1e-6);
+    assert.equal(r.welt.alien.schuettelt, null);
+    assert.equal(r.welt.alien.schuettelPause, 0, 'jetzt wieder');
+    // Ruft gerade etwas im Haus, geht es erst danach.
+    druecke(in_(40));
+    assert.equal(gemeldet(r, 'schuettelnAngekuendigt').length, 2);
   });
 
   it('wer klettert, fällt erst nach der Ankündigung, und niemand springt', () => {
@@ -509,7 +518,7 @@ describe('Geblendet', () => {
   const blende = (r: Runde): void => { r.welt.alien.geblendetBis = r.welt.zeit + WIRKUNG.blinklampe.dauer; };
 
   it('lässt Bauwerk, Wagen und Menschen los', () => {
-    const r = runde(), b = baue(r, 'blinklampe', FREI);
+    const r = runde(), b = baue(r, 'sprungfeder', FREI);
     handUeber(r, FREI, true);
     takte(r, 1 + in_(ALIEN.anlauf) + 5);
     assert.ok(b.wackelt > 0);

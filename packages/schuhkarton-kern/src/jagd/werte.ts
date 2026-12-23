@@ -165,10 +165,8 @@ export const ALIEN = {
    * Rennenden folgt, hinkt ihm mit handKraft rund 0,4 m nach; kleiner als das griffe die Hand dabei nie.
    */
   angekommen: 0.5,
-  /** Verzeihen beim Zielen: Das Nächste in diesem Abstand vom Finger (bis zum Rand gemessen) gilt als gemeint. */
+  /** Verzeihen beim Zielen: Wer oder was in diesem Abstand vom Finger ist (bis zum Rand gemessen), gilt als gemeint. */
   umkreis: 0.8,
-  /** Steht ein Mensch neben einem Bauwerk oder Wagen, ist er bis zu diesem Vorsprung gemeint. */
-  vorzugMensch: 0.2,
   /** So hoch schwebt die Hand über der obersten Fläche. */
   schweben: 1.6,
   /** Tiefer kommt sie keiner Fläche: Sonst zöge sie, wen sie trägt, durch die Pappe. */
