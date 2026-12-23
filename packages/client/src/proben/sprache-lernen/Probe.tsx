@@ -105,6 +105,8 @@ function Seite({ seite }: { seite: string | null }): React.JSX.Element {
     case 'tipps':
       return (
         <div style={{ display: 'grid', gap: 12, padding: 16 }}>
+          {/* Am Tisch haftet EIN Tipp unten; hier sollen alle zugleich lesbar sein. */}
+          <style>{'.ln-tipp { position: static !important; }'}</style>
           <LernTipp {...TIPP} phase="vorbehalt" vorbehaltGefragt />
           <LernTipp {...TIPP} stichLeer partei="re" />
           <LernTipp {...TIPP} erlaubt={3} />
@@ -121,7 +123,7 @@ function Seite({ seite }: { seite: string | null }): React.JSX.Element {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <div data-probe-seite style={{ width: '100%', minHeight: '100vh' }}>
+    <div data-probe-seite className="hb" style={{ width: '100%', minHeight: '100vh' }}>
       <Seite seite={suche.get('seite')} />
     </div>
   </StrictMode>,
