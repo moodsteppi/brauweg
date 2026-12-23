@@ -245,7 +245,7 @@ export default {
   'error.nurAdmin': 'Das dürfen nur Admins.',
   'error.tarnnameVergeben': 'Diesen Namen trägt schon jemand anderes. Bitte einen anderen eintragen.',
   'error.echterNameVergeben': 'Dein echter Name ist inzwischen vergeben. Bitte melde dich bei uns.',
-  'error.emoteNichtGekauft': 'Dieses Emote gibt es im Shop.',
+  'error.emoteNichtGekauft': 'Dieses Emote hast du noch nicht.',
   'error.itemNotOwned': 'Das gehört dir noch nicht.',
   'error.itemWrongSlot': 'Das gehört an eine andere Stelle.',
   'error.packUnknown': 'Dieses Angebot gibt es nicht.',
