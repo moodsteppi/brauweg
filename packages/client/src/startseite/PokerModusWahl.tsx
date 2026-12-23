@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { spielartName, spielartText } from '../spielarten/SpielartKarten';
 import { spielartBild } from '../spielarten/bilder';
 import { Abschnitt, Chipwahl, Kachelwahl } from './Einstellungsteile';
@@ -26,9 +27,9 @@ export function PokerModusWahl({
   // Dieselben Bausteine wie jedes andere Spiel im Regel-Blatt (Robin, 06.12.2026).
   return (
     <>
-      <Abschnitt zeichen="🃏" titel="Modus">
+      <Abschnitt zeichen="🃏" titel={t('sg.modus')}>
         <Kachelwahl
-          label="Poker-Modus"
+          label={t('sg.poker.modus')}
           gewaehlt={modus}
           onWahl={(id) => {
             const m = POKER_MODI_ANZEIGE.find((x) => x.id === id);
@@ -37,13 +38,13 @@ export function PokerModusWahl({
           kacheln={POKER_MODI_ANZEIGE.map((m) => {
             const ziel = m.vorsilbe === undefined ? null : pokerArt(m.id, einsatz);
             const frei = ziel !== null && verfuegbar.includes(ziel);
-            return { id: m.id, name: m.name, zeichen: MODUS_ZEICHEN[m.id] ?? '🃏', gesperrt: !frei, unter: frei ? undefined : 'Bald' };
+            return { id: m.id, name: m.name, zeichen: MODUS_ZEICHEN[m.id] ?? '🃏', gesperrt: !frei, unter: frei ? undefined : t('sg.bald') };
           })}
         />
       </Abschnitt>
-      <Abschnitt zeichen="🪙" titel="Einsatz">
+      <Abschnitt zeichen="🪙" titel={t('sg.poker.einsatz')}>
         <Chipwahl
-          label="Einsatz"
+          label={t('sg.poker.einsatz')}
           wert={einsatz}
           werte={POKER_EINSAETZE.map((e) => ({ wert: e, name: spielartName('easypoker', e), gesperrt: !verfuegbar.includes(pokerArt(modus, e)) }))}
           onWahl={(e) => onWahl(pokerArt(modus, e))}
