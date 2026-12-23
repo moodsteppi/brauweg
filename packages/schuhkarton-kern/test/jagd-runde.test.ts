@@ -111,6 +111,7 @@ test('nur wer darf: fremde Rolle, unbekannter Sitz, benommen, entkommen', () => 
 test('Handgriffe der Welt: versetzen, alles verlieren, entkommen', () => {
   const r = runde(), f = r.welt.menschen[0]!;
   const k = (r as unknown as { nach: { k: Parameters<typeof entkommen>[0] }[] }).nach[0]!.k;
+  r.welt.teile = [];
   f.tasche = ['klebeband', 'schnur']; f.haende = 'brett'; f.knoepfe = 2;
   verliertAlles(k, f);
   assert.deepEqual(r.welt.teile.map((t) => t.art).sort(), ['brett', 'klebeband', 'knopf', 'knopf', 'schnur']);
@@ -144,7 +145,7 @@ test('das Alien sieht keine Taschen und keine Verdeckten', () => {
   takte(r, 1);
   const alien = r.sichtFuer(0), text = JSON.stringify(alien);
   assert.deepEqual(alien.menschen.map((m) => m.id), [1, 2], 'a steht unter der Insel');
-  assert.deepEqual(alien.teile.map((t) => t.art), ['ballon']);
+  assert.deepEqual(alien.teile.filter((t) => t.art !== 'knopf').map((t) => t.art), ['ballon']);
   assert.ok(!text.includes('klebeband') && !text.includes('schnur'));
   for (const verboten of ['geheim', 'knoepfe', 'verdeckt', 'angebot', 'baut']) assert.ok(!schluessel(alien).has(verboten), verboten);
   assert.equal(alien.ich.figur, null);

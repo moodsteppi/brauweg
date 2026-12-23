@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { INNEN, KLETTERSTELLEN, RAND, STARTPLAETZE, gleisOrt, grundriss, passt, richtungVon, zugFlaechen } from '../src/jagd/arena.js';
 import { Eingabepuffer, lauffigurVon, menschSchritt, neueLauffigur, umfeldFuer } from '../src/jagd/bewegung.js';
+import { zugSchritt } from '../src/jagd/nachschub/zug.js';
 import type { Eingabe, Flaeche, Lauffigur, Zug } from '../src/jagd/typen.js';
 import { DT, KLETTERN, MENSCH } from '../src/jagd/werte.js';
 import { zufallAus } from '../src/zufall.js';
@@ -289,7 +290,9 @@ test('Vorhersage gleich Server: gleiche Eingaben, bitgleich dieselbe Figur, auch
     if (folge % 9 === 1) { const w = zufall() * 7; e = E(Math.sin(w), Math.cos(w)); }
     const eingabe = { ...e, springen: zufall() < 0.4 };
     // Das Gerät rechnet aus der letzten Sicht den nächsten Takt voraus, bevor der Server davon weiß.
-    const voraus = menschSchritt(sicht.ich.figur, eingabe, umfeldFuer(sicht, 0), DT).figur;
+    // Der Zug fährt vor der Bewegung, also fährt ihn auch das Gerät zuerst weiter.
+    const zug = zugSchritt(sicht.nachschub.zug, sicht.zeit + DT, DT, false);
+    const voraus = menschSchritt(sicht.ich.figur, eingabe, umfeldFuer({ ...sicht, nachschub: { zug } }, 0), DT).figur;
     r.handeln(1, { art: 'laufen', ...eingabe, folge });
     r.schritt();
     sicht = JSON.parse(JSON.stringify(r.sichtFuer(1)));
