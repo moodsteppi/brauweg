@@ -1,11 +1,12 @@
-/** Oben im Bild: links Uhr und Tag (zugleich das Menü), rechts Wünsche oder Herzen. Mehr steht dort nie. */
-import type { ReactNode } from 'react';
+/** Oben im Bild: links Uhr und Tag (zugleich das Menü) und der Ton, rechts Wünsche oder Herzen. Mehr steht dort nie. */
+import { useSyncExternalStore, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 
 import { t } from '../../../i18n';
 import { tf } from '../../../i18n/einsetzen';
+import { abonniere, holeEinstellungen, setzeEinstellungen } from '../../../klang';
 import type { Kopf } from '../../netz';
 import { phasenName, wunschName } from '../../text';
-import { Haken, Herzbild, Menuebild, WunschBild } from './Bilder';
+import { Haken, Herzbild, Menuebild, Tonbild, WunschBild } from './Bilder';
 import { beimDruck } from './druck';
 import { fuehle, kannVibrieren, setzeVibration } from './fuehlbar';
 import { wunschKurz } from './texte';
@@ -21,6 +22,40 @@ export function Uhr({ kopf, offen, onMenue }: { kopf: Kopf; offen: boolean; onMe
       <Menuebild />
       <span role="timer"><small>{phase}</small> <b>{zeit}</b></span>
     </button>
+  );
+}
+
+/** Dieselbe Einstellung wie im Rest von brauweg: Was hier verstellt wird, gilt auch dort und bleibt gespeichert. */
+const useTon = (): ReturnType<typeof holeEinstellungen> => useSyncExternalStore(abonniere, holeEinstellungen, holeEinstellungen);
+
+export function Tonknopf({ offen, onTon }: { offen: boolean; onTon: () => void }): ReactNode {
+  const { musik, sounds } = useTon();
+  const stumm = musik === 0 && sounds === 0;
+  return (
+    <button type="button" className="sks-ton" aria-label={t(stumm ? 'schuhkarton.spiel.ton.stumm' : 'schuhkarton.spiel.ton')} aria-expanded={offen} {...beimDruck(onTon)}>
+      <Tonbild stumm={stumm} />
+    </button>
+  );
+}
+
+/** Pfeiltasten verstellen den Regler und schieben dabei nicht auch noch die eigene Figur. */
+const REGLERTASTE = /^(?:Arrow|Page|Home|End)/;
+const nurRegler = (e: KeyboardEvent): void => { if (REGLERTASTE.test(e.key)) e.stopPropagation(); };
+/** Nach Maus oder Finger gehören die Pfeiltasten wieder dem Spiel. */
+const gibFrei = (e: PointerEvent<HTMLInputElement>): void => e.currentTarget.blur();
+
+export function Tonregler(): ReactNode {
+  const werte = useTon();
+  return (
+    <div className="sks-menue sks-tonregler" role="dialog" aria-label={t('schuhkarton.spiel.ton')}>
+      {(['musik', 'sounds'] as const).map((art) => (
+        <label key={art}>
+          <span>{t(`schuhkarton.spiel.ton.${art}`)} <b>{werte[art]}</b></span>
+          <input type="range" min={0} max={100} step={5} value={werte[art]} aria-label={t(`schuhkarton.spiel.ton.${art}`)}
+            onChange={(e) => setzeEinstellungen({ [art]: Number(e.target.value) })} onKeyDown={nurRegler} onPointerUp={gibFrei} />
+        </label>
+      ))}
+    </div>
   );
 }
 

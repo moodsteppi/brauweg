@@ -1,6 +1,6 @@
 /**
- * Alles, was während der Runde über dem Bild liegt: Uhr, Wünsche oder Herzen und höchstens zwei Knöpfe. Regal,
- * Wunschwahl, Zeichen und Menü kommen nur auf Verlangen dazu. Was ein Finger auslöst, steht hier sofort da und
+ * Alles, was während der Runde über dem Bild liegt: Uhr, Ton, Wünsche oder Herzen und höchstens zwei Tatknöpfe. Regal,
+ * Wunschwahl, Zeichen, Tonregler und Menü kommen nur auf Verlangen dazu. Was ein Finger auslöst, steht hier sofort da und
  * nicht erst nach der Antwort des Servers; widerspricht der, gilt nach einer Sekunde wieder sein Stand.
  */
 import { useCallback, useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
@@ -15,7 +15,7 @@ import { AlienKnoepfe, Blind, Eingriffsknoepfe, Geraeusche, Regal } from './Alie
 import { vorauswahl, type Anzeigelage } from './anzeigelage';
 import { Auge, GESTEN, type Geste } from './Bilder';
 import { fuehle, vibrationAn } from './fuehlbar';
-import { Menue, Uhr, Ziel } from './Kopfzeile';
+import { Menue, Tonknopf, Tonregler, Uhr, Ziel } from './Kopfzeile';
 import { Tatknopf, Wunschwahl, Zeichenwahl, type Druckstand } from './MenschTeil';
 import { dingName } from './texte';
 
@@ -61,10 +61,13 @@ function warnzeile(l: Anzeigelage | null): 'schuhkarton.spiel.warnung.ich' | 'sc
 }
 
 export function Anzeige({ kopf, verbindung, lage, druck, tasten, tu, onRunter, onHoch, onVerlassen, geraeusche }: AnzeigeProps): ReactNode {
-  const [menue, setMenue] = useState(false), [zeichen, setZeichen] = useState(false), [vibration, setVibration] = useState(vibrationAn);
+  const [klappe, setKlappe] = useState<'menue' | 'ton' | null>(null), [zeichen, setZeichen] = useState(false), [vibration, setVibration] = useState(vibrationAn);
   const [fach, setFach] = useState(0), [hinweis, setHinweis] = useState(false);
   const [regalVor, setRegalVor] = useVorgriff<boolean | null>(null);
   const [stimmenVor, setStimmenVor] = useVorgriff<WunschArt[] | null>(null);
+
+  // Menü und Tonregler liegen am selben Platz; offen ist höchstens eines.
+  const klappeUm = (k: 'menue' | 'ton'): void => { setZeichen(false); setKlappe((x) => (x === k ? null : k)); };
 
   const mensch = kopf.rolle === 'mensch', ende = kopf.phase === 'ende';
   const regalOffen = !mensch && !kopf.blind && (regalVor ?? kopf.regalOffen);
@@ -130,7 +133,7 @@ export function Anzeige({ kopf, verbindung, lage, druck, tasten, tu, onRunter, o
       e.preventDefault();
       if (zeichen) setZeichen(false);
       else if (regalOffen) stelleRegal(false);
-      else setMenue((m) => !m);
+      else setKlappe((x) => (x ? null : 'menue'));
     };
     window.addEventListener('keydown', taste);
     return () => window.removeEventListener('keydown', taste);
@@ -163,7 +166,10 @@ export function Anzeige({ kopf, verbindung, lage, druck, tasten, tu, onRunter, o
       {!mensch && !ende && kopf.blind && <Blind schlaeft={kopf.phase === 'nacht'} rest={lage?.wegRest ?? 0} />}
       {!mensch && <Geraeusche geraeusche={kopf.blind && lage ? lage.geraeusche : []} halter={geraeusche} />}
 
-      <Uhr kopf={kopf} offen={menue} onMenue={() => { setZeichen(false); setMenue((m) => !m); }} />
+      <div className="sks-oben">
+        <Uhr kopf={kopf} offen={klappe === 'menue'} onMenue={() => klappeUm('menue')} />
+        <Tonknopf offen={klappe === 'ton'} onTon={() => klappeUm('ton')} />
+      </div>
       <Ziel kopf={kopf} />
 
       {mensch && wahl && !ende && <Wunschwahl wahl={wahl} meine={meine} onWahl={stimme} />}
@@ -180,7 +186,8 @@ export function Anzeige({ kopf, verbindung, lage, druck, tasten, tu, onRunter, o
         </div>
       )}
       {eingriffe && <Eingriffsknoepfe eingriffe={eingriffe} onKippen={kippe} onSchuetteln={schuettle} onWand={wand} />}
-      {menue && <Menue vibration={vibration} onVibration={setVibration} onZu={() => setMenue(false)} onVerlassen={onVerlassen} />}
+      {klappe === 'ton' && <Tonregler />}
+      {klappe === 'menue' && <Menue vibration={vibration} onVibration={setVibration} onZu={() => setKlappe(null)} onVerlassen={onVerlassen} />}
     </div>
   );
 }

@@ -3,6 +3,7 @@ import type { Aktion, Sicht } from '@brauweg/schuhkarton-kern/typen';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { holeEinstellungen, setzeEinstellungen } from '../../../klang';
 import { kopfAus, type Kopf } from '../../netz';
 import { Spielablauf } from '../../spielablauf';
 import { Anzeige, type AnzeigeProps, type Tasten } from './Anzeige';
@@ -38,11 +39,11 @@ describe('Mensch', () => {
     s.wuensche = { gewaehlt: [], erfuellt: [], geheim: { angebot: ['weich', 'spielen', 'geraeusch', 'staerkung'], stimmen: {} } };
   };
 
-  it('zeigt Uhr, Wünsche und genau zwei Knöpfe', () => {
+  it('zeigt Uhr, Ton, Wünsche und genau zwei Tatknöpfe', () => {
     zeige(sicht('mensch', wuensche));
     expect(screen.getByRole('timer')).toBeInTheDocument();
     expect(screen.getByRole('list', { name: 'Eure Wünsche' })).toBeInTheDocument();
-    expect(screen.getAllByRole('button').map((b) => b.className)).toEqual(['sks-uhr', 'sks-klein', 'sks-tat']);
+    expect(screen.getAllByRole('button').map((b) => b.className)).toEqual(['sks-uhr', 'sks-ton', 'sks-klein', 'sks-tat']);
   });
 
   it('eine Stimme gilt sofort und weicht nach einer Sekunde wieder dem Server', () => {
@@ -159,9 +160,9 @@ describe('Alien', () => {
     expect(getan).toEqual([{ art: 'kippen', richtung: -1 }, { art: 'schuetteln', moebel: s.moebel[0]!.id }, { art: 'wand', wand: 'links', hoch: true }]);
   });
 
-  it('blind: keine Knöpfe, dafür Geräusche nach Zimmer', () => {
+  it('blind: keine Tatknöpfe, dafür Geräusche nach Zimmer', () => {
     zeige(sicht('alien', (s) => { s.blind = true; s.uhr.phase = 'nacht'; s.alien.wach = false; s.laerm.grob = [{ zimmer: 1, stufe: 3, um: s.zeit }]; }));
-    expect(screen.getAllByRole('button')).toHaveLength(1);
+    expect(screen.getAllByRole('button').map((b) => b.className)).toEqual(['sks-uhr', 'sks-ton']);
     expect(screen.getByRole('img', { name: 'Geräusch aus Zimmer 1' }).children).toHaveLength(3);
   });
 });
@@ -177,6 +178,43 @@ describe('Menü', () => {
     fireEvent.click(knopf('Weiterspielen'));
     expect(screen.queryByRole('dialog')).toBeNull();
     Reflect.deleteProperty(navigator, 'vibrate');
+  });
+});
+
+describe('Tonregler', () => {
+  const regler = (name: string): HTMLElement => screen.getByRole('slider', { name });
+  it('stellt Musik und Geräusche getrennt, in der gemeinsamen Einstellung von brauweg', () => {
+    setzeEinstellungen({ musik: 50, sounds: 80 });
+    zeige(sicht('mensch', wuensche));
+    druecke('Ton');
+    expect(regler('Musik')).toHaveValue('50');
+    fireEvent.change(regler('Musik'), { target: { value: '15' } });
+    expect(holeEinstellungen()).toMatchObject({ musik: 15, sounds: 80 });
+    fireEvent.change(regler('Geräusche'), { target: { value: '0' } });
+    expect(JSON.parse(localStorage.getItem('brauweg.klang')!)).toMatchObject({ musik: 15, sounds: 0 });
+    fireEvent.change(regler('Musik'), { target: { value: '0' } });
+    expect(knopf('Ton, gerade stumm')).toHaveAttribute('aria-expanded', 'true');
+  });
+  it('Menü und Tonregler sind nie zugleich offen, Escape schließt', () => {
+    zeige(sicht('alien'));
+    druecke(/Ton/);
+    druecke(/Menü/);
+    expect(screen.getAllByRole('dialog').map((d) => d.getAttribute('aria-label'))).toEqual(['Menü']);
+    druecke(/Ton/);
+    expect(screen.queryByRole('dialog', { name: 'Menü' })).toBeNull();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+  it('Pfeiltasten am Regler bewegen nicht die Figur', () => {
+    const taste = vi.fn();
+    window.addEventListener('keydown', taste);
+    zeige(sicht('mensch', wuensche));
+    druecke(/Ton/);
+    fireEvent.keyDown(regler('Musik'), { key: 'ArrowRight' });
+    expect(taste).not.toHaveBeenCalled();
+    fireEvent.keyDown(regler('Musik'), { key: 'w' });
+    expect(taste).toHaveBeenCalledTimes(1);
+    window.removeEventListener('keydown', taste);
   });
 });
 

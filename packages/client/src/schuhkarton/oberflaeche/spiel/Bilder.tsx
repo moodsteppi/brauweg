@@ -103,6 +103,8 @@ export const Wandbild = ({ hoch }: { hoch: boolean }): ReactNode => <Bild><path 
 export const Zurueckbild = (): ReactNode => <Bild><path d="M40 24H9m12-13L8 24l13 13" strokeWidth="5" /></Bild>;
 export const Herzbild = (): ReactNode => <Bild><path d="M24 41C11 32 5 25 5 17a10 10 0 0 1 19-4 10 10 0 0 1 19 4c0 8-6 15-19 24Z" fill={terrakotta} /></Bild>;
 export const Menuebild = (): ReactNode => <Bild art="sk-menuebild"><path d="M8 14h32M8 24h32M8 34h32" strokeWidth="5" /></Bild>;
+/** Lautsprecher in derselben Strichart wie das Menübild; stumm mit Kreuz statt Wellen. */
+export const Tonbild = ({ stumm }: { stumm: boolean }): ReactNode => <Bild art="sk-tonbild"><path d="M5 18h8l11-9v30l-11-9H5Z" strokeWidth="5" /><path d={stumm ? 'm33 18 11 12m0-12L33 30' : 'M32 17c4 4 4 10 0 14m6-20c8 7 8 19 0 26'} strokeWidth="5" /></Bild>;
 export const Haken = (): ReactNode => <Bild art="sk-haken"><circle cx="24" cy="24" r="20" fill={blattgruen} /><path d="m14 25 7 7 14-16" strokeWidth="5" /></Bild>;
 
 /** Die drei Augen unterscheiden sich in der Form: Blick zur Seite, zu, weit offen. */

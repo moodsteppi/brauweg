@@ -10,13 +10,16 @@
 }
 
 /* ------------------------------------------------ Oben */
-.sk .sks-uhr { position: absolute; top: var(--oben); left: var(--links); display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 4px 18px 4px 12px; border-radius: 999px; white-space: nowrap; touch-action: none; }
+.sks-oben { position: absolute; top: var(--oben); left: var(--links); display: flex; gap: 8px; }
+.sk .sks-uhr { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 4px 18px 4px 12px; border-radius: 999px; white-space: nowrap; touch-action: none; }
 .sk .sks-uhr .sk-menuebild { width: 22px; height: 22px; }
+.sk .sks-ton { display: grid; place-items: center; flex: none; width: 52px; min-height: 52px; padding: 0; border-radius: 50%; touch-action: none; }
+.sk .sks-ton .sk-tonbild { width: 26px; height: 26px; }
 .sks-uhr span { display: flex; align-items: baseline; gap: 8px; }
 .sk .sks-uhr small { font-size: 16px; font-weight: 800; opacity: 1; }
 .sks-uhr b { font-size: 26px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
-.sk .sks-anzeige[data-phase='nacht'] .sks-uhr, .sk .sks-anzeige[data-phase='nacht'] .sks-uhr:hover { background: #35314d; color: var(--creme); }
-.sks-anzeige[data-phase='nacht'] .sks-uhr .sk-menuebild { stroke: var(--creme); }
+.sk .sks-anzeige[data-phase='nacht'] .sks-oben button, .sk .sks-anzeige[data-phase='nacht'] .sks-oben button:hover { background: #35314d; color: var(--creme); }
+.sks-anzeige[data-phase='nacht'] .sks-oben .sks-bild { stroke: var(--creme); }
 .sk .sks-anzeige[data-phase='tischflucht'] .sks-uhr, .sk .sks-anzeige[data-phase='tischflucht'] .sks-uhr:hover { background: var(--senf); }
 /* Knapp: dicker Rand und größere Zahl, nicht nur eine andere Farbe. */
 .sk .sks-uhr[data-knapp] { border-width: 4px; padding: 2px 16px 2px 10px; }
@@ -99,6 +102,10 @@
 .sk .sks-dringend { bottom: auto; top: calc(var(--oben) + 62px); }
 .sks-menue { position: absolute; top: calc(var(--oben) + 60px); left: var(--links); display: grid; gap: 8px; width: min(300px, 80%); padding: 14px; border: 2px solid var(--tinte); border-radius: 20px; background: var(--creme); pointer-events: auto; }
 .sks-menue p { font-size: 15px; }
+.sks-tonregler { gap: 4px; }
+.sks-tonregler label { display: grid; font-size: 16px; font-weight: 800; }
+.sks-tonregler span { display: flex; justify-content: space-between; }
+.sk .sks-tonregler input { width: 100%; height: 48px; margin: 0; padding: 0; border: 0; background: none; accent-color: var(--pflaume); touch-action: none; }
 
 .sk .sks-warnung { padding: 10px 22px; border: 3px solid var(--creme); background: #a83a1c; color: #fff; font-size: 21px; animation: sks-warnen 0.35s ease-in-out infinite alternate; }
 @keyframes sks-warnen { to { transform: translateX(-50%) scale(1.06); } }
@@ -165,6 +172,7 @@ html .sks-lupe canvas { display: block; width: 100%; height: 100%; zoom: 1; }
 @media (max-height: 420px) {
   .sks-anzeige { --tat: 100px; --neben: 64px; }
   .sk .sks-uhr, .sks-ziel { min-height: 48px; }
+  .sk .sks-ton { width: 48px; min-height: 48px; }
   .sk .sks-knoepfe .sks-gross { min-width: 104px; height: 82px; padding: 4px 10px; }
   .sk .sks-gross .sks-bild { width: 32px; height: 32px; }
   .sk .sks-knoepfe.sks-eingriffe .sks-gross { min-width: 88px; height: 74px; padding: 4px 8px; }
@@ -211,6 +219,8 @@ html .sks-lupe canvas { display: block; width: 100%; height: 100%; zoom: 1; }
   .sks-uhr span { gap: 4px; }
   .sks-uhr b { font-size: 20px; }
   .sk .sks-uhr small { font-size: 13px; }
+  .sks-oben { gap: 4px; }
+  .sk .sks-ton { width: 48px; min-height: 48px; }
   .sks-gesten { gap: 4px; }
   .sk .sks-gesten button { width: 72px; }
   .sk .sks-knoepfe .sks-gross { min-width: 84px; }
