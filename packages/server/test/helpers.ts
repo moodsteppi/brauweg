@@ -18,6 +18,7 @@
  */
 
 import { createHash } from 'node:crypto';
+import { after } from 'node:test';
 import { existsSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
@@ -137,8 +138,25 @@ function migrierteVorlage(): Promise<Blob> {
   return vorlage;
 }
 
+// Ein aus dem Abbild GELADENES PGlite haelt den Prozess am Leben, bis jemand
+// `close()` ruft — ein frisches `new PGlite()` tut das nicht (nachgestellt am
+// 23.12.2026, ohne sichtbares Handle in `_getActiveHandles`). Mehrere Dateien
+// (gastkonto, gruppe, kisten) schliessen ihren Kontext nie; mit dem Abbild
+// liefen ihre Tests gruen durch, aber der Prozess endete nicht, und
+// `node --test` wartete ewig — in der CI bis zum Job-Abbruch. Deshalb schliesst
+// ein Datei-Haken am Ende alles, was noch offen ist. Registriert wird er beim
+// Laden dieses Moduls, also auf Dateiebene, nicht im ersten Test.
+const offen = new Set<PGlite>();
+after(async () => {
+  for (const client of offen) {
+    if (!client.closed) await client.close().catch(() => {});
+  }
+  offen.clear();
+});
+
 export async function createTestContext(): Promise<TestContext> {
   const client = new PGlite({ loadDataDir: await migrierteVorlage() });
+  offen.add(client);
   // PGlite und node-postgres liefern strukturgleiche Handles. Der Unterschied
   // wird genau hier einmal ueberbrueckt, damit der Produktivpfad ehrlich
   // getypt bleibt.
@@ -156,7 +174,10 @@ export async function createTestContext(): Promise<TestContext> {
     db,
     mailer,
     auth,
-    close: () => client.close(),
+    close: async () => {
+      offen.delete(client);
+      await client.close();
+    },
   };
 }
 
