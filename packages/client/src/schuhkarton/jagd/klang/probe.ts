@@ -1,0 +1,221 @@
+/**
+ * Messen und Anhören der Fangjagd-Klänge. Gehört nicht ins Spiel, niemand lädt diese Datei von selbst.
+ *
+ * `npx vite` in packages/client, dann http://localhost:5173/src/schuhkarton/proben/klang.html öffnen und in der
+ * Konsole eingeben:
+ *
+ *     const p = await import('/src/schuhkarton/jagd/klang/probe.ts');
+ *     p.knoepfe();                       // zum Anhören: ein Knopf je Klang und Musikstufe
+ *     console.table(await p.messeKlaenge());
+ *     console.log(await p.aussteuern()); // neue Tafel für aussteuerung.ts
+ *
+ * Gemessen wird das echte `klangJagd` an einem echten Pult, nie ein Nachbau.
+ */
+import { endwert, handy, klanglaenge, lautheit, RATE, wahreSpitze, zaehleQuellen } from '../../klang/messen';
+import { Pult } from '../../klang/pult';
+import { gleichzeitig, laenge, zufallAus } from '../../klang/schicht';
+import { Jagdklang, klangJagd, type JagdLage, type Ort } from '../klang';
+import { KLANG_DB, MUSIK_DB, SPITZE_HOECHSTENS, ZIEL, ZIEL_MUSIK } from './aussteuerung';
+import { MUSIKSTUFEN, TAKTE, TEMPO, type Musikstufe } from './musik';
+import { KLAENGE, KLANGNAMEN, type Klangname } from './rezepte';
+
+const SAATEN = [1, 2, 3] as const;
+/**
+ * Erst nach dieser Zeit (s) kommt der Klang. Chromes Begrenzer beginnt bei einem neuen Kontext voll zugezogen und
+ * öffnet sich erst über gut 100 ms: Bei Zeit 0 gemessen wirkt ein kurzer Klang bis zu 15 dB zu leise, und die
+ * Aussteuerung machte ihn dann genau so viel zu laut.
+ */
+const VORLAUF = 0.5;
+const LAGE: Record<Musikstufe, JagdLage> = {
+  ruhig: { naehe: 0, imGlas: false, endspurt: false }, jagd: { naehe: 1, imGlas: false, endspurt: false }, endspurt: { naehe: 1, imGlas: false, endspurt: true },
+};
+
+interface Tat { um: number; tu: (k: Jagdklang) => void }
+interface Aufnahme { kanaele: Float32Array[]; stimmen: number; verworfeneNoten: number; verworfen: number; wechsel: ReturnType<Jagdklang['stand']>['wechsel'] }
+
+async function nimmAuf(sekunden: number, taten: readonly Tat[], saat = 1, takte = false): Promise<Aufnahme> {
+  const off = new OfflineAudioContext(2, Math.ceil(sekunden * RATE), RATE);
+  const quellen = zaehleQuellen(off);
+  const pult = new Pult(off, 'mensch', zufallAus(saat));
+  pult.regelnSofort(1, 1, 1);
+  const klang = new Jagdklang(pult, { zufall: saat });
+  const offen = [...taten].sort((a, b) => a.um - b.um);
+  const tu = (bis: number): void => { while (offen.length && offen[0]!.um <= bis + 1e-6) offen.shift()!.tu(klang); };
+  tu(0);
+  klang.takt();
+  const zeiten = offen.map((h) => h.um);
+  if (takte) for (let t = 0.05; t < sekunden - 0.01; t += 0.05) zeiten.push(t);
+  // Der Kontext hält nur auf Blöcken von 128 Werten; zwei Halte im selben Block wären ein Fehler.
+  for (const b of new Set(zeiten.map((t) => Math.ceil((t * RATE) / 128)))) {
+    const t = (b * 128) / RATE;
+    void off.suspend(t).then(() => { tu(t); klang.takt(); return off.resume(); });
+  }
+  const p = await off.startRendering();
+  return {
+    kanaele: [p.getChannelData(0), p.getChannelData(1)], stimmen: gleichzeitig(quellen()),
+    verworfen: pult.verworfen, verworfeneNoten: pult.verworfeneNoten, wechsel: [...klang.stand().wechsel],
+  };
+}
+
+export interface Zeile { name: string; stufe: string; ziel: number; lautheit: number; spitze: number; handy: number; laenge: number; stimmen: number; ende: number }
+
+/** Jeder Klang ohne Richtung, Mittel aus drei Streuungen (Spitze: die höchste). */
+export async function messeKlaenge(namen: readonly Klangname[] = KLANGNAMEN, ort?: Ort): Promise<Zeile[]> {
+  return Promise.all(namen.map(async (name) => {
+    const sekunden = laenge(KLAENGE[name].baue(zufallAus(1))) + VORLAUF + 0.6;
+    const a = await Promise.all(SAATEN.map((s) => nimmAuf(sekunden, [{ um: VORLAUF, tu: (k) => k.ereignis(name, ort) }], s)));
+    const mittel = (f: (x: Aufnahme) => number): number => a.reduce((s, x) => s + f(x), 0) / a.length;
+    const hoechst = (f: (x: Aufnahme) => number): number => Math.max(...a.map(f));
+    return {
+      name, stufe: KLAENGE[name].stufe, ziel: ZIEL[KLAENGE[name].stufe], lautheit: mittel((x) => lautheit(x.kanaele)), spitze: hoechst((x) => wahreSpitze(x.kanaele)),
+      handy: mittel((x) => lautheit(x.kanaele.map(handy))), laenge: hoechst((x) => klanglaenge(x.kanaele)) - VORLAUF, stimmen: hoechst((x) => x.stimmen), ende: hoechst((x) => endwert(x.kanaele)),
+    };
+  }));
+}
+
+/** Ein Klang aus sechs Richtungen, je 4 m weit: Lautheit, rechts gegen links und der Anteil über 3 kHz (alles dB). */
+export async function messeRichtung(name: Klangname = 'griff_anlauf'): Promise<{ wo: string; lautheit: number; rechtsVorLinks: number; hoehen: number }[]> {
+  const orte: Record<string, Ort> = {
+    vorn: { x: 12, y: 0, z: 2 }, hinten: { x: 12, y: 0, z: 10 }, oben: { x: 12, y: 4, z: 6 }, links: { x: 8, y: 0, z: 6 }, rechts: { x: 16, y: 0, z: 6 }, unten: { x: 12, y: -4, z: 6 },
+  };
+  return Promise.all(Object.entries(orte).map(async ([wo, ort]) => {
+    const { kanaele: [l, r] } = await nimmAuf(1.7, [{ um: VORLAUF, tu: (k) => k.ereignis(name, ort) }]);
+    // Differenz benachbarter Werte ist ein Hochpass; für den Vergleich derselben Quelle genügt er.
+    const hell = [l!, r!].map((x) => x.map((w, i) => w - 2 * (x[i - 1] ?? 0) + (x[i - 2] ?? 0)));
+    return { wo, lautheit: lautheit([l!, r!]), rechtsVorLinks: lautheit([r!]) - lautheit([l!]), hoehen: lautheit(hell) - lautheit([l!, r!]) };
+  }));
+}
+
+/** Je Stufe das ganze Stück ohne das Einblenden im ersten Takt. */
+export async function messeMusik(): Promise<Zeile[]> {
+  return Promise.all(MUSIKSTUFEN.map(async (stufe) => {
+    const taktS = 240 / TEMPO[stufe];
+    const a = await nimmAuf(taktS * (TAKTE + 1) + 0.1, [{ um: 0, tu: (k) => k.lage(LAGE[stufe]) }], 1, true);
+    const k = a.kanaele.map((x) => x.slice(Math.round(taktS * RATE)));
+    return {
+      name: stufe, stufe: 'musik', ziel: ZIEL_MUSIK[stufe], lautheit: lautheit(k, Infinity), spitze: wahreSpitze(k), handy: lautheit(k.map(handy), Infinity),
+      laenge: k[0]!.length / RATE, stimmen: a.stimmen, ende: a.verworfeneNoten,
+    };
+  }));
+}
+
+/** Rechnet aus der Messung die neue Tafel. Zweimal anwenden, wenn der Begrenzer beim ersten Mal noch griff. */
+export async function aussteuern(): Promise<string> {
+  const neu = (alt: number, z: Zeile): number => Math.floor((alt + Math.min(z.ziel - z.lautheit + 0.05, SPITZE_HOECHSTENS - z.spitze)) * 10) / 10;
+  const satz = (z: readonly Zeile[], alt: Partial<Record<string, number>>): string => `{\n${z.map((x) => `  ${x.name}: ${neu(alt[x.name] ?? 0, x)},`).join('\n')}\n}`;
+  return `export const KLANG_DB: Partial<Record<Klangname, number>> = ${satz(await messeKlaenge(), KLANG_DB)};\n`
+    + `export const MUSIK_DB: Partial<Record<Musikstufe, number>> = ${satz(await messeMusik(), MUSIK_DB)};\n`;
+}
+
+/** Eine Runde im Kleinen mit allen Übergängen der Musik. */
+export async function messeWechsel(): Promise<{ wechsel: Aufnahme['wechsel']; verworfeneNoten: number; stimmen: number; spitze: number; sprung: number }> {
+  const zeiten: [number, Musikstufe][] = [[0, 'ruhig'], [6.3, 'jagd'], [12.1, 'ruhig'], [21.7, 'jagd'], [27.4, 'endspurt']];
+  const taten: Tat[] = [];
+  // `lage` kommt im Spiel jedes Bild; ohne die Wiederholung liefe die Beruhigungszeit nicht ab.
+  for (let t = 0; t < 34; t += 0.1) taten.push({ um: t, tu: (k) => k.lage(LAGE[zeiten.filter(([z]) => z <= t + 1e-6).at(-1)![1]]) });
+  taten.push({ um: 34, tu: (k) => k.ereignis({ art: 'ende', sieger: 'mensch' }) });
+  const a = await nimmAuf(38, taten, 1, true);
+  let sprung = 0;
+  for (const k of a.kanaele) for (let i = 1; i < k.length; i += 1) sprung = Math.max(sprung, Math.abs(k[i]! - k[i - 1]!));
+  return { wechsel: a.wechsel, verworfeneNoten: a.verworfeneNoten, stimmen: a.stimmen, spitze: wahreSpitze(a.kanaele), sprung };
+}
+
+// ---------------------------------------------------------------- Hört man den Anlauf?
+
+/** Mitten der Terzbänder (Hz), in denen ein Handy etwas wiedergibt. */
+const BAENDER = Array.from({ length: 14 }, (_, i) => 400 * 2 ** (i / 3));
+
+/** Leistung je Terzband, über drei Goertzel-Stellen, in dB. */
+function terzen(k: readonly Float32Array[], von: number, n: number): number[] {
+  return BAENDER.map((mitte) => {
+    let p = 0;
+    for (const x of k) for (const f of [mitte * 0.92, mitte, mitte * 1.08]) {
+      const c = 2 * Math.cos((2 * Math.PI * f) / RATE);
+      let s1 = 0, s2 = 0;
+      for (let i = 0; i < n; i += 1) {
+        const w = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / n);
+        const s0 = x[von + i]! * w + c * s1 - s2;
+        s2 = s1; s1 = s0;
+      }
+      p += s1 * s1 + s2 * s2 - c * s1 * s2;
+    }
+    return 10 * Math.log10(p + 1e-12);
+  });
+}
+
+export interface Abstand {
+  ort: string;
+  /** Lautheit des Anlaufs über der des ganzen Rests, in dB. */
+  lauter: number;
+  /** Vorsprung im besten Terzband, je 50 ms: der schlechteste und der mittlere Abschnitt. */
+  schlechtestes: number;
+  mittel: number;
+  /** Dasselbe für die ersten 100 ms: So früh muss man reagieren können. */
+  anfang: number;
+}
+
+/**
+ * Das Schlimmste: Endspurt und alle 70 ms irgendein Klang aus der Nähe. Dieselbe Szene wird zweimal aufgenommen, einmal
+ * nur der Anlauf und einmal nur alles andere. Beide Male gilt dieselbe Absenkung, der Unterschied ist also echt.
+ */
+export async function messeAnlauf(szenen = 4): Promise<Abstand[]> {
+  const orte: Record<string, Ort> = { ueber: { x: 12, y: 4, z: 6 }, hinten: { x: 12, y: 3, z: 12 }, links: { x: 6, y: 3, z: 6 }, fern: { x: 23, y: 3, z: 0 } };
+  const um = 3;
+  return Promise.all(Object.entries(orte).map(async ([ort, wo]) => {
+    let lauter = 0, mittel = 0, schlechtestes = Infinity, anfang = Infinity;
+    for (let saat = 1; saat <= szenen; saat += 1) {
+      const szene = (was: 'anlauf' | 'rest'): Promise<Aufnahme> => {
+        const r = zufallAus(saat * 77);
+        const taten: Tat[] = [{ um: 0, tu: (k) => {
+          k.lage(LAGE.endspurt);
+          // Nur der Ausgang wird getrennt: Belegung der Stimmen und Absenkung bleiben in beiden Aufnahmen gleich.
+          for (const bus of was === 'anlauf' ? [k.rest, k.musikweg] : [k.vorn]) bus.disconnect();
+        } }];
+        for (let t = 0.5; t < 3.6; t += 0.07) {
+          const name = KLANGNAMEN[Math.floor(r() * KLANGNAMEN.length)]!;
+          const o = { x: 8 + r() * 8, y: r() * 2, z: 2 + r() * 8 };
+          if (name !== 'griff_anlauf') taten.push({ um: t, tu: (k) => k.ereignis(name, o) });
+        }
+        taten.push({ um, tu: (k) => k.ereignis('griffAnlauf', wo) });
+        return nimmAuf(3.8, taten, saat, true);
+      };
+      const [a, b] = await Promise.all([szene('anlauf'), szene('rest')]);
+      const von = Math.round(um * RATE), n = Math.round(0.05 * RATE);
+      const teil = (k: readonly Float32Array[]): Float32Array[] => k.map((x) => x.slice(von, von + Math.round(0.45 * RATE)));
+      lauter += (lautheit(teil(a.kanaele)) - lautheit(teil(b.kanaele))) / szenen;
+      for (let i = 0; i < 9; i += 1) {
+        const s = terzen(a.kanaele, von + i * n, n), rest = terzen(b.kanaele, von + i * n, n);
+        const best = Math.max(...s.map((x, j) => x - rest[j]!));
+        mittel += best / 9 / szenen;
+        schlechtestes = Math.min(schlechtestes, best);
+        if (i < 2) anfang = Math.min(anfang, best);
+      }
+    }
+    return { ort, lauter, schlechtestes, mittel, anfang };
+  }));
+}
+
+// ---------------------------------------------------------------- Anhören
+
+/** Hängt Knöpfe an die Seite. Der Ort liegt schräg über und hinter einem, damit man die Richtung mitprüft. */
+export function knoepfe(): void {
+  const ktx = new AudioContext();
+  const pult = new Pult(ktx, 'mensch', Math.random);
+  pult.regelnSofort(0.5, 0.5, 1);
+  const klang = klangJagd(pult);
+  let lage: JagdLage | null = null;
+  setInterval(() => { if (lage) klang.lage(lage); }, 100);
+  const kasten = document.createElement('div');
+  const knopf = (text: string, tu: () => void): void => {
+    const b = document.createElement('button');
+    b.textContent = text;
+    b.onclick = () => { void ktx.resume().then(tu); };
+    kasten.append(b);
+  };
+  const orte: Record<string, Ort | undefined> = { mitte: undefined, links: { x: 4, y: 0, z: 6 }, rechts: { x: 20, y: 0, z: 6 }, hinten: { x: 12, y: 0, z: 14 }, oben: { x: 12, y: 6, z: 6 } };
+  let ort: Ort | undefined;
+  for (const [name, o] of Object.entries(orte)) knopf(`Ort: ${name}`, () => { ort = o; });
+  for (const s of MUSIKSTUFEN) knopf(`Musik: ${s}`, () => { lage = LAGE[s]; });
+  for (const n of KLANGNAMEN) knopf(n, () => klang.ereignis(n, ort));
+  document.body.prepend(kasten);
+}

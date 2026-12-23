@@ -20,6 +20,12 @@ export interface AlienUniformen {
   uEigenlicht: { value: number };
 }
 
+/** Deckkraft von Handschatten und Druckwelle (`zeichen.ts`). */
+export interface ZeichenUniformen {
+  uSchatten: { value: number };
+  uWelle: { value: number };
+}
+
 /**
  * Zwei Farbstufen mit schmalem weichem Übergang. Eine harte Stufe flimmert an
  * der großen runden Stirn, wenn sich der Kopf langsam dreht.
@@ -70,10 +76,28 @@ export function baueFarbstoff(verlauf: DataTexture, uniformen: AlienUniformen): 
  * Abstand, damit die Linie von oben aus der Alien-Sicht genauso dünn bleibt
  * wie von unten aus der Menschensicht; nach oben und unten begrenzt, damit
  * sie weder verschwindet noch zum Balken wird.
+ *
+ * Mit `zeichen` malt derselbe Aufruf auch Handschatten und Druckwelle. Er läuft
+ * dann als durchscheinender Werkstoff; die Linien selbst bleiben deckend.
  */
-export function baueUmrissstoff(): MeshBasicMaterial {
-  const m = new MeshBasicMaterial({ color: farbe(FARBE.tinte), side: BackSide });
+export function baueUmrissstoff(zeichen?: ZeichenUniformen): MeshBasicMaterial {
+  const m = new MeshBasicMaterial({ color: farbe(FARBE.tinte), side: BackSide, transparent: zeichen !== undefined });
   m.onBeforeCompile = (s) => {
+    if (zeichen) {
+      Object.assign(s.uniforms, zeichen);
+      s.vertexShader = s.vertexShader
+        .replace(
+          '#include <common>',
+          '#include <common>\nattribute vec2 aZeichen;\nuniform float uSchatten;\nuniform float uWelle;\nvarying float vDeckung;',
+        )
+        .replace(
+          '#include <begin_vertex>',
+          '#include <begin_vertex>\nvDeckung = aZeichen.x < 0.5 ? 1.0 : aZeichen.y * (aZeichen.x < 1.5 ? uSchatten : uWelle);',
+        );
+      s.fragmentShader = s.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying float vDeckung;')
+        .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a *= vDeckung;');
+    }
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float aUmriss;')
       .replace(
@@ -85,6 +109,6 @@ export function baueUmrissstoff(): MeshBasicMaterial {
         }`,
       );
   };
-  m.customProgramCacheKey = () => 'schuhkarton-alien-umriss';
+  m.customProgramCacheKey = () => (zeichen ? 'schuhkarton-alien-umriss-zeichen' : 'schuhkarton-alien-umriss');
   return m;
 }
