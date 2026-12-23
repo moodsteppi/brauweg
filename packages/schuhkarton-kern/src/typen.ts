@@ -130,6 +130,10 @@ export interface Moebel {
   an: boolean;
   /** Kam als Geschenk und an welchem Tag; Grundeinrichtung: null. */
   geschenktAm: Tag | null;
+  /** Wecker: Dann klingelt er (Sekunden seit Rundenbeginn). GEHEIM, bis es so weit ist. */
+  klingeltUm?: number | null;
+  /** Ball: wohin er gerade rollt, in Metern je Sekunde. */
+  rollt?: Punkt | null;
 }
 
 // ---------------------------------------------------------------- Menschen

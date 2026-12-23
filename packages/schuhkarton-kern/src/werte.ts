@@ -152,5 +152,97 @@ export const LAERM = {
   stufen: [0.33, 0.66],
 } as const;
 
+// ---- Möbel, Lärm und der Knopf der Menschen: was moebel.ts, laerm.ts und handeln-mensch.ts zusätzlich brauchen
+
+export const ZIEHEN = {
+  /** So viele Leute braucht Schweres ohne Teppich darunter. */
+  leuteSchwer: 2,
+  /** Weiter als das springt niemand in einem Takt: Dann hat jemand anders die Figur versetzt, und sie fasst neu an. */
+  sprung: 0.3,
+  /** Nach je so vielen Metern ist es einmal zu hören. Nach Weg, nicht nach Zeit: Kraft macht schneller, nicht leiser. */
+  laermWeg: 0.4,
+} as const;
+
+export const TRAGEN = {
+  /** Höhe der Unterkante, solange eine Figur etwas trägt. */
+  hoehe: 0.5,
+  /** Luft zwischen der Figur und dem, was sie vor sich absetzt. */
+  spalt: 0.05,
+  /** Ist davor kein Platz: so weit und in so feinen Ringen wird daneben gesucht. */
+  suche: 2,
+  suchschritt: 0.1,
+} as const;
+
+/** Eingesperrt ist, wer weniger Bodenfläche (m²) erreicht als das. Nach `dauer` Sekunden kommt er heraus. */
+export const NOTAUSGANG = { dauer: 1, flaeche: 1.5, raster: 0.125, alleTakte: 5 } as const;
+
+export const BALL = {
+  /** Anstoß in Metern je Sekunde: losgerollt aus der Hand, oder als Vielfaches des Lauftempos beim Dagegenlaufen. */
+  wurf: 4.5,
+  tritt: 1.5,
+  /** Abbremsen in Metern je Sekunde², und was nach dem Anstoßen übrig bleibt. */
+  bremse: 1.4,
+  abprall: 0.7,
+} as const;
+
+/** Vom Stellen bis zum Klingeln, wie lange es klingelt und wie oft es dabei zu hören ist (Sekunden). */
+export const WECKER = { vorlauf: 8, dauer: 6, takt: 1 } as const;
+
+/** Mitten der Fenster an Rück- und Vorderwand, wie sie das Haus-Modell zeigt. Dort lässt sich ein Vorhang aufhängen. */
+export const FENSTER = {
+  hinten: [2.95, 9.8, 15.05], vorn: [1.95, 8.95, 15.85],
+  /** Abstand des Vorhangs von der Wand, und wie nah sein Träger am Fenster stehen muss. */
+  abstand: 0.2, reichweite: 1.3,
+} as const;
+
+/** Stärke der Geräusche, 0 bis 1. */
+export const LAUT = {
+  ziehen: { klein: 0.15, mittel: 0.28, schwer: 0.45 } as Record<Gewicht, number>,
+  absetzen: 0.15,
+  stapeln: 0.25,
+  /** Ball: bei vollem Tempo gegen die Wand. */
+  ball: 0.5,
+  wecker: 0.9,
+  fernseher: 0.15,
+  /** Der laufende Fernseher ist alle so viele Sekunden einmal zu hören. */
+  fernsehTakt: 2,
+  /** Schritte bei vollem Lauftempo; halbes Tempo ist nur ein Viertel so laut. */
+  schritt: 0.13,
+  schrittWeg: 0.9,
+  /** Leiseres entsteht gar nicht erst: So schleicht man. */
+  schrittAb: 0.04,
+} as const;
+
+/** Wie ein Geräusch auf den Weckwert (LAERM, laerm.pegel) wirkt. Er zählt nur nachts. */
+export const WECKWERT = {
+  schwelle: 1,
+  /** Danach steht er hier: Gleich noch einmal weiterzulärmen weckt schneller. */
+  nachWecken: 0.35,
+  /** Das schlafende Alien liegt so weit vor der Hausmitte. */
+  ohr: 3,
+  /** Bis `nah` Meter zählt alles voll, nach weiteren `halb` Metern nur noch halb. */
+  nah: 4,
+  halb: 10,
+  /** Jede Zwischenwand dazwischen lässt so viel durch. */
+  wand: 0.7,
+} as const;
+
+export const KNOPF = {
+  /** Halber Winkel (Bogenmaß), in dem ein Ziel als angeschaut gilt. */
+  blick: 1,
+  /** Das bisherige Ziel darf um so viel (Bogenmaß, Meter) schlechter sein, bevor der Knopf wechselt. */
+  treueBlick: 0.25,
+  treueWeg: 0.15,
+  /** So viele passen in oder unter ein Möbel. */
+  jeVersteck: 1,
+  /** Wer sich bei Essen, Ausruhen oder Suchen so weit entfernt (Meter), bricht ab. */
+  abbruch: 0.4,
+  /** So weit unter dem Rand von Bett oder Teppich wird gegraben; sonst stünde „graben“ auf dem Knopf, wo tunnel.ts es ablehnt. */
+  grabRand: 0.3,
+} as const;
+
+/** Wie lange eine Handlung dauert (Sekunden). */
+export const TUN = { essen: 2, ausruhen: 3, feder: 2, seil: 3 } as const;
+
 /** So viele Ereignisse hebt die Runde auf; bei 20 Takten reicht das weit über jede Sendelücke. */
 export const EREIGNISSE_MERKEN = 200;
