@@ -1,10 +1,11 @@
 /**
  * Die Hand: folgen, zupacken, daneben greifen, abreißen, Wagen heben.
  *
- * Ablauf eines Griffs: Finger drückt → die Hand kommt an → im Umkreis ist der nächste Mensch gemeint, sonst die nächste Sache → ANLAUF, für alle sichtbar, die
- * Hand bleibt dabei über derselben Stelle → erst dann packt sie zu und nimmt, was JETZT dort ist: zuerst einen Menschen, sonst
- * ein Bauwerk, sonst einen Wagen, sonst war es ein Fehlgriff. Ein Druck ist ein Versuch. Loslassen im Anlauf bricht ab; bis er
- * zu Ende gewesen wäre, beginnt kein neuer, sonst flackerte bei hektischem Drücken ein Schatten nach dem anderen.
+ * Ablauf eines Griffs: Finger drückt → die Hand kommt an → im Umkreis ist der nächste Mensch gemeint, sonst die nächste Sache
+ * → ANLAUF, für alle sichtbar, die Hand bleibt dabei über derselben Stelle → erst dann packt sie zu und nimmt, was JETZT dort
+ * ist: zuerst einen Menschen, sonst das nächste Bauwerk oder den nächsten Wagen, sonst war es ein Fehlgriff. Ein Druck ist ein
+ * Versuch. Loslassen im Anlauf bricht ab; bis er zu Ende gewesen wäre, beginnt kein neuer, sonst flackerte bei hektischem
+ * Drücken ein Schatten nach dem anderen.
  *
  * Aktionen: keine; { art: 'hand' } hat runde.ts schon in alien.handZiel und alien.greift übersetzt.
  * Schreibt: alien.hand, anlauf, traegt, reisst, griffPause, fehlgriffBis, Bauwerk.wackelt (und entfernt Abgerissenes),

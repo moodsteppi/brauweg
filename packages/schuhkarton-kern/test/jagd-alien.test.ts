@@ -5,8 +5,8 @@ import { EBENE, SIMS, obersteFlaeche } from '../src/jagd/arena.js';
 import { beitragVon } from '../src/jagd/bauwerke.js';
 import type { Runde } from '../src/jagd/runde.js';
 import type { BauOrt, Bauwerk, BauwerkArt, Ereignis, Mensch, Punkt, Punkt3 } from '../src/jagd/typen.js';
-import { beweglicheFlaechen, versetze } from '../src/jagd/welt.js';
-import { ALIEN, BAUWERK, DT, KLOPFEN, MENSCH, SCHUETTELN, TAKT, WIRKUNG } from '../src/jagd/werte.js';
+import { beweglicheFlaechen, legeTeil, versetze } from '../src/jagd/welt.js';
+import { ALIEN, BAUWERK, DT, KLOPFEN, MENSCH, SCHUETTELN, SPIELE, TAKT, WEG, WIRKUNG } from '../src/jagd/werte.js';
 import { runde, takte } from './jagd-hilfe.js';
 
 const ALIENSITZ = 0;
@@ -375,6 +375,25 @@ describe('Bauwerke und Wagen', () => {
     assert.ok(wagen.every((w) => !w.gehoben));
   });
 
+  it('die Ladung eines gehobenen Wagens hängt genau an der Hand, auch in Bewegung', () => {
+    const r = runde();
+    haltAn(r);
+    const wagen = r.welt.nachschub.zug.wagen[0]!;
+    if (wagen.teil === null) wagen.teil = legeTeil(r.welt, 'schnur', { x: 12, y: 0, z: 9 }, 0).id;
+    const { teil } = wagen;
+    handUeber(r, { x: 12, z: 9 }, true);
+    takte(r, 1 + in_(ALIEN.anlauf));
+    assert.equal(r.welt.alien.traegt?.art, 'wagen');
+    hand(r, { x: 16, z: 10.8 }, true);
+    for (let i = 0; i < 10; i++) {
+      const vorher = r.welt.alien.hand;
+      r.schritt();
+      const h = r.welt.alien.hand, t = r.welt.teile.find((e) => e.id === teil)!;
+      assert.notDeepEqual(h, vorher, 'die Hand muss für diese Prüfung unterwegs sein');
+      assert.deepEqual([t.x, t.y, t.z], [h.x, h.y, h.z], `Takt ${i}`);
+    }
+  });
+
   const dach = beitragVon({ id: 1, art: 'pappdach', ort: { x: 0, y: 0, z: 0, viertel: 0, hoehe: 0 }, pauseBis: 0, hub: 0 }, 0);
   it('unter dem heilen Pappdach ist man sicher, bis es abgerissen ist', { skip: dach.flaechen.length === 0 && 'das Dach hat noch keine Fläche (Aufgabe Bauwerke)' }, () => {
     const r = runde();
@@ -451,6 +470,21 @@ describe('Klopfen', () => {
     const um = gemeldet(r, 'geklopft').map((e) => e.um);
     assert.equal(um.length, 3);
     um.slice(1).forEach((t, i) => assert.ok(t - um[i]! >= KLOPFEN.pause - 1e-6, `${t - um[i]!}`));
+  });
+
+  it('die Pause steht, solange das Alien weg ist, und läuft danach weiter', () => {
+    const r = runde(), a = r.welt.alien;
+    handUeber(r, FREI);
+    assert.equal(klopfe(r), true);
+    takte(r, in_(2));
+    const rest = a.klopfPause;
+    assert.ok(Math.abs(rest - (KLOPFEN.pause - 2)) < 1e-6, `${rest}`);
+    a.pflicht = { stufe: 'geht', spiel: SPIELE[0]!, seit: r.welt.zeit, aufgabe: null, nr: 0, zugUm: r.welt.zeit, gesperrtBis: 0, fertigUm: null, stand: [] };
+    takte(r, in_(WEG.dauer.geht) - 1);
+    assert.equal(a.klopfPause, rest, 'läuft im Haus weiter');
+    a.pflicht = null;
+    takte(r, in_(1));
+    assert.ok(Math.abs(a.klopfPause - (rest - 1)) < 1e-6, `${a.klopfPause}`);
   });
 
   it('geht nicht, solange die Hand etwas hält oder greift, und während des Schlags greift sie nicht', () => {

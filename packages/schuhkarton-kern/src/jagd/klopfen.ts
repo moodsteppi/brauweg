@@ -7,7 +7,8 @@
  *   - alle im Umkreis genau unter der getroffenen Platte;
  *   - alle, die an etwas hängen, das auf dieser Ebene steht oder an ihr lehnt. Sie fallen.
  *   Ein Pappdach im Umkreis hält für alle darunter den Schlag aus und ist dann weg.
- * Schreibt: alien.klopft (bis zum Schlag), alien.klopfPause (ab dem Drücken, sie steht, solange das Alien weg ist), Figuren über betaeuben() aus welt.ts.
+ * Schreibt: alien.klopft (bis zum Schlag), alien.klopfPause (ab dem Drücken; sie steht, solange das Alien weg ist), Figuren
+ *   über betaeuben() aus welt.ts.
  * Meldet: geklopft, bauwerkAbgerissen (Dach, über reisseAb()). Geblendet bricht der Anlauf ab. Zahlen: KLOPFEN.
  */
 import { abstandZu, handFrei, istUm, reisseAb, zaehle } from './alien-hand.js';
