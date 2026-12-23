@@ -19135,6 +19135,88 @@ html.tablet.tablet-quer {
   .fl-schwebemauer[data-zurueck] { transition: opacity 160ms ease; }
 }
 
+/* ---- Clan im neuen Hub: Feinschliff (23.12.2026) ----------------------------
+   Aussehen und Farben kommen aus hub-neu.css und hub-zierwerk.css; hier steht
+   nur, was dort fehlte. `.hb.hb` ist Absicht: Beide Blätter laden aus den
+   Bildschirmen, also je nach Reiter vor oder nach dieser Datei — gewinnen
+   darf hier nicht die Reihenfolge, sondern die Genauigkeit. */
+
+/* Ein Name darf 30 Zeichen ohne Leerzeichen haben und lief in die Trophäen. */
+.hb.hb :is(.hb-clan, .clan-blatt-neu) .hb-mg-name strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hb.hb :is(.hb-clan, .clan-blatt-neu) .hb-mg .hb-pk {
+  flex: none;
+}
+
+/* Der Clanname ist die Überschrift der Seite: lieber zwei Zeilen als gekürzt. */
+.hb.hb .hb-clan-held h1 {
+  max-width: 100%;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+.hb.hb .hb-clan-held > small {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+/* Die Halle war auf 300 px festgelegt, ihr Inhalt endet aber bei 230 bis
+   265 px — der Rest stand als leerer dunkler Balken über dem Clankrieg. */
+.hb.hb .hb-clan-held:not(.is-kurz) {
+  min-height: 0;
+  margin-bottom: 12px;
+  padding-bottom: 14px;
+}
+
+/* Clankrieg: Der gegnerische Name schob den eigenen Stand aus der Karte. */
+.hb.hb .hb-clan .hb-kr-vs {
+  gap: 10px;
+}
+.hb.hb .hb-clan .hb-kr-seite.is-gegner {
+  min-width: 0;
+}
+.hb.hb .hb-clan :is(.hb-kr-seite:not(.is-gegner), .hb-vs, .hb-kr-seite img, .hb-kr-seite b) {
+  flex: none;
+}
+.hb.hb .hb-clan .hb-kr-seite small {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* hub-neu.css vergrößert mit `::after` die Tippfläche (absolut, über dem
+   ganzen Chip), hub-zierwerk.css setzt in dasselbe `::after` das Häkchen —
+   so lag es auf dem ersten Buchstaben. Die Chips sind hier schon 44 px hoch,
+   die Fläche braucht es also nicht; das Häkchen steht wieder hinter dem Wort. */
+.hb.hb.hb .clan-regeln .hb-chip[aria-pressed='true']::after {
+  position: static;
+  inset: auto;
+}
+.hb.hb.hb .clan-regeln .hb-chip {
+  justify-content: center;
+}
+/* Der Goldrahmen lag 2 px außerhalb und wurde von der rollenden Chipreihe
+   oben, unten und links abgeschnitten. */
+.hb.hb.hb .clan-regeln .hb-chip.is-an {
+  outline-offset: -2px;
+}
+
+/* Blatt eines Mitglieds: Der Name füllte in 30 px drei Zeilen. */
+.hb.hb .clan-mitglied-blatt .hb-blatt-titel {
+  min-width: 0;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 22px;
+  line-height: 1.2;
+}
+
 /* ---- PC-Zoom (07.12.2026) ---------------------------------------------------
    Am PC vergroessert index.html die ganze Oberflaeche mit CSS-zoom. Leinwaende
    nehmen den Zoom zurueck: Sie messen sich selbst (R3F per

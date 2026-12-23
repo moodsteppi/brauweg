@@ -62,6 +62,18 @@ function rolle(kennung: string): string {
   return ROLLEN.has(kennung) ? t(`clan.rolle.${kennung}`) : '';
 }
 
+/**
+ * Name für die Überschrift einer Rückfrage.
+ *
+ * Dort steht er mitten im Satz und in großer Schrift; 30 Zeichen ohne
+ * Leerzeichen füllten allein drei Zeilen. Der volle Name steht auf dem Blatt
+ * dahinter.
+ */
+function kurzerName(name: string): string {
+  const zeichen = [...name];
+  return zeichen.length > 18 ? `${zeichen.slice(0, 17).join('')}…` : name;
+}
+
 /** Anfuehrer und Vize duerfen dasselbe. */
 function istLeitung(rolle: string | null | undefined): boolean {
   return rolle === 'admin' || rolle === 'vize';
@@ -498,7 +510,7 @@ function MitgliedBlatt({
   };
   const befoerdern = (r: (typeof RAENGE)[number]): void => {
     bestaetige(
-      tf('clan.befoerdern.frage', { name: mitglied.displayName, rang: r.wort }),
+      tf('clan.befoerdern.frage', { name: kurzerName(mitglied.displayName), rang: r.wort }),
       istLeitung(r.id) ? t('clan.befoerdern.leitung') : undefined,
       tf('clan.befoerdern.ja', { rang: r.wort }),
       false,
@@ -506,14 +518,14 @@ function MitgliedBlatt({
     );
   };
   const rauswerfen = (): void => {
-    bestaetige(tf('clan.rauswerfen.frage', { name: mitglied.displayName }), undefined, t('clan.rauswerfen'), true, () =>
+    bestaetige(tf('clan.rauswerfen.frage', { name: kurzerName(mitglied.displayName) }), undefined, t('clan.rauswerfen'), true, () =>
       onAktion(api.kickClubMember(clubId, mitglied.accountId), onClose),
     );
   };
 
   if (neu) {
     return (
-      <HbBlatt titel={mitglied.displayName} onClose={onClose}>
+      <HbBlatt titel={mitglied.displayName} klasse="clan-blatt-neu clan-mitglied-blatt" onClose={onClose}>
         <p className="hb-klein hb-ohne-rand">
           {tf('clan.mitglied.zeile', { rolle: rolle(mitglied.role), trophaeen: zahl(mitglied.trophies) })}
         </p>
@@ -597,7 +609,7 @@ function AnfragenBlatt({
 }): React.JSX.Element {
   if (neu) {
     return (
-      <HbBlatt titel={t('clan.anfragen')} onClose={onClose}>
+      <HbBlatt titel={t('clan.anfragen')} klasse="clan-blatt-neu" onClose={onClose}>
         {detail.requests.length === 0 ? (
           <p className="hb-klein hb-ohne-rand">{t('clan.anfragen.leer')}</p>
         ) : (
@@ -1560,7 +1572,7 @@ function HalleNeu({
             type="button"
             className="hb-leise-knopf"
             onClick={() =>
-              frage({ titel: tf('clan.verlassen.titel', { name: detail.name }), text: t('clan.verlassen.text'), ja: t('clan.verlassen'), gefahr: true }, () =>
+              frage({ titel: tf('clan.verlassen.titel', { name: kurzerName(detail.name) }), text: t('clan.verlassen.text'), ja: t('clan.verlassen'), gefahr: true }, () =>
                 onAktion(api.leaveClub(detail.id)),
               )
             }
