@@ -30,7 +30,7 @@ const TEMPO: Partial<Record<Zustandsname, number>> = { laufen: 2.4, schleichen: 
 const TAKT: Partial<Record<Zustandsname, readonly [number, number]>> = {
   stehen: [1, 1.7], laufen: [1, 0.09], schleichen: [1, 0.2], ziehen: [1, 0.17], schieben: [1, 0.17], tragen: [1, 0.1], rennen: [1, 0.075],
   klettern: [1, 0.24], graben: [1.48, 0.185], verstecken: [1.2, 0.55], schlafen: [1.5, 1.2], essen: [1.9, 0.42], sofa: [1.5, 0.45],
-  gehoben: [1, 0.6], zappeln: [1, 0.08], gefangen: [1.2, 0.42], rutschen: [1, 0.15], jubeln: [0.9, 0.12], traurig: [1, 0.75],
+  gehoben: [1, 0.6], zappeln: [1, 0.08], gefangen: [1.2, 0.29], rutschen: [1, 0.15], jubeln: [0.9, 0.12], traurig: [1, 0.75],
   stolpern: [0.12, 0.41], benutzen: [1, 0.27], beleidigt: [1, 0.2],
 };
 
@@ -159,7 +159,8 @@ function zelle(x: number, y: number, spalten: number, zeilen: number, b: Blick, 
   s.className = 'schild';
   s.textContent = titel;
   s.style.left = `${x * w + 6}px`;
-  s.style.top = `${y * h + 6}px`;
+  // Unten links, denn oben stehen Mützen und Sprechblasen.
+  s.style.bottom = `${innerHeight - (y + 1) * h + 5}px`;
   document.body.append(s);
 }
 
@@ -202,6 +203,9 @@ function regie(t: number, dt: number): void {
   });
 }
 
+/** Wer mit einem Möbel hantiert oder liegt, braucht mehr Platz am Rand. */
+const RAND: Partial<Record<Zustandsname, number>> = { ziehen: 1.18, schieben: 1.12, schlafen: 1.12 };
+
 function standbild(name: string): void {
   document.body.classList.add('bild');
   const oben = frage.get('sicht') === 'oben';
@@ -223,7 +227,7 @@ function standbild(name: string): void {
     zustandsnamen.forEach((z, i) => {
       stelle(z);
       rechne(TAKT[z]![0]);
-      zelle(i % 6, Math.floor(i / 6), 6, 4, oben ? OBEN : VORN, z);
+      zelle(i % 6, Math.floor(i / 6), 6, 4, oben ? OBEN : VORN, z, 1.75 * (RAND[z] ?? 1));
     });
   } else if (name === 'zeichen') {
     reihe(1.05);
@@ -239,7 +243,7 @@ function standbild(name: string): void {
     let n = 0;
     for (let i = 0; i < 20; i++) {
       for (; n <= i * 30 + 15; n++) regie(n * BILD, BILD);
-      zelle(i % 5, Math.floor(i / 5), 5, 4, { von: [0, 3.4, 6.6], auf: [0, 0.72, 0.2], weit: 26 }, `${((n - 1) * BILD).toFixed(1).replace('.', ',')} s`, 1.45);
+      zelle(i % 5, Math.floor(i / 5), 5, 4, { von: [0, 3.6, 6.8], auf: [0, 0.88, 0.2], weit: 29 }, `${((n - 1) * BILD).toFixed(1).replace('.', ',')} s`, 1.45);
     }
   } else if (name === 'wechsel') {
     const paare: [Zustandsname, Zustandsname][] = [['stehen', 'schlafen'], ['laufen', 'verstecken'], ['schlafen', 'rennen'], ['jubeln', 'sofa']];
@@ -258,7 +262,7 @@ function standbild(name: string): void {
     rechne(ab);
     for (let i = 0; i < 4; i++) {
       if (i) rechne(takt);
-      const eng = 1.32 * Math.max(1.06, (ABSTAND[z] ?? 0) / 0.92);
+      const eng = 1.32 * Math.max(1.06, (ABSTAND[z] ?? 0) / 0.92) * (RAND[z] ?? 1);
       zelle(i, 0, 4, 3, VORN, `${z} · ${(ab + i * takt).toFixed(2).replace('.', ',')} s`, eng);
       zelle(i, 1, 4, 3, OBEN, '', eng);
       zelle(i, 2, 4, 3, HINTEN, '', eng);
