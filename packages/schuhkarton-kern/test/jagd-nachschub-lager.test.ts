@@ -5,7 +5,7 @@ import { VORAUSSCHAU, ablegen, aufheben, chancen, naechstesTeil, wirfAb, ziehe }
 import { NACHFUELLEN } from '../src/jagd/nachschub/tasche.js';
 import type { Runde } from '../src/jagd/runde.js';
 import type { Ereignis, EreignisInhalt, Kontext, Mensch, NachschubWeg, Punkt3, Regelteil, TeilArt } from '../src/jagd/typen.js';
-import { legeTeil, nachschubKam, teilVon, verliertAlles, versetze } from '../src/jagd/welt.js';
+import { legeTeil, nachschubKam, teilVon, versetze } from '../src/jagd/welt.js';
 import { DT, KLAPPE, LAGER, RUNDE, TASCHE, TEIL, istGross } from '../src/jagd/werte.js';
 import { zufallAus } from '../src/zufall.js';
 import { runde, takte } from './jagd-hilfe.js';
@@ -246,7 +246,9 @@ test('gefangen: alles fällt hin, bleibt liegen, und die anderen können es hole
   versetze(a, FREI); versetze(b, { x: 2, y: 0, z: 10.5 });
   a.tasche = ['schnur', 'klammer', 'haken', 'schnur']; a.haende = 'brett';
   a.zustand = 'zappelt';
-  verliertAlles(kontext(r, 'lager'), a);
+  welt.alien.hand = { x: a.x, y: 2, z: a.z };
+  r.handeln(0, { art: 'hand', x: a.x, z: a.z, greift: true });
+  welt.alien.traegt = { art: 'mensch', id: a.id, seit: welt.zeit };
   takte(r, 5);
   assert.deepEqual(arten(r), ['brett', 'haken', 'klammer', 'schnur', 'schnur']);
   versetze(b, FREI);
@@ -445,8 +447,8 @@ interface Messung { zum: Record<Vorhaben, number | null>; geholt: Record<Vorhabe
 function messe(startwert: number, mitFiguren: boolean, alleWege: boolean): Messung {
   const r = alleWege ? runde(3, startwert) : nurKlappen(runde(3, startwert)), { welt } = r;
   const zum: Messung['zum'] = { Leiter: null, Hakenseil: null, Ballonkorb: null }, geholt: Messung['geholt'] = { ...zum };
-  // Ohne Spieler bleiben die Figuren außerhalb, sonst höben die Startplätze auf, was der Zug vorbeibringt.
-  if (!mitFiguren) for (const f of welt.menschen) f.ort = 'frei';
+  // Ohne Spieler stehen die Figuren die ganze Runde benommen da, sonst höben sie auf, was vor ihre Füße fällt.
+  if (!mitFiguren) for (const f of welt.menschen) f.benommen = Infinity;
   const figuren = mitFiguren ? welt.menschen.map((f) => sammler(r, f, zufallAus(startwert * 31 + f.id))) : [];
   while (!r.vorbei) {
     for (const spiele of figuren) spiele();

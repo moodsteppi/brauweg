@@ -213,10 +213,10 @@ test('Zug: was niemand will, räumt er nach 60 s bei der nächsten Ankunft ab', 
 });
 
 test('Zug: hat das Lager nichts, kommt er leer', () => {
-  const { r, k } = buehne(1, () => null);
+  const { r, k } = buehne(1, () => null), seit = k.letztesEreignis;
   takte(r, 900);
   assert.ok(r.welt.nachschub.zug.wagen.every((w) => w.teil === null));
-  assert.equal(ereignisse(k, 'nachschubDa').length, 0);
+  assert.equal(ereignisse(k, 'nachschubDa', seit).filter((e) => e.weg === 'zug').length, 0);
 });
 
 test('Zug: das Teil auf dem gehobenen Wagen hängt mit in der Hand', () => {
