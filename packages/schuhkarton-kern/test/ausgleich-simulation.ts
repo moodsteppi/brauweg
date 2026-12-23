@@ -8,7 +8,8 @@
  *   --wahl=bot        was das Alien aus dem Regal nimmt: bot (wie der Bot will), brav, gemischt, gefaehrlich; mehrere mit Komma
  *   --regal=spiel     spiel (was in geschenke.ts eingebaut ist), a (immer alle drei), b (jedes Ding einmal je Runde),
  *                     c (höchstens ein braves Ding je Tag); mehrere mit Komma
- *   --setze=TURM.kletterZeit=4,ALIEN.scharfTag=2.8    Werte aus werte.ts nur für diesen Lauf, zum Probieren
+ *   --setze=TURM.kletterZeit=4,LIEFERUNG.mitKiste.0=schwer    Werte aus werte.ts nur für diesen Lauf, zum Probieren;
+ *                     nicht für JE_ZAHL (Prüfungen, Grabzeit, Herzen), das ist dort nicht veröffentlicht
  *   --kerne=10
  * Ein Fall ist eine Menschenzahl mal eine Wahl mal ein Regal. Drei Fälle zu 200 Runden dauern etwa eine Minute.
  * Ausgabe: eine Tabelle zum Einfügen. Letzte Zeile: dieselben Zahlen als JSON. Ausgang 1 bei Absturz oder Runde ohne Ende.
@@ -19,7 +20,7 @@
  * Flucht heißt hier: über die Tischkante, gezählt nach dem Weg, auf dem die Figur das Haus verließ. Die Tischflucht ist kein
  * eigener Weg, sondern das zweite Stück jedes Weges; deshalb steht daneben, wie viele hinauskamen und wie viele es schafften.
  */
-import { availableParallelism } from 'node:os';
+import { availableParallelism, constants, setPriority } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import type { Aktion, Ereignis, Ergebnis, Fluchtweg, GeschenkArt, Menschenzahl, Welt, WunschArt } from '../src/typen.js';
@@ -153,8 +154,9 @@ export function setze(liste: string): void {
     const [pfad, wert] = eintrag.split('=') as [string, string | undefined], teile = pfad.split('.'), letzter = teile.pop()!;
     let ort: any = WERTE;
     for (const t of teile) ort = ort?.[t];
-    if (teile.length === 0 || typeof ort?.[letzter] !== 'number' || !Number.isFinite(Number(wert))) throw new Error(`--setze: ${eintrag} gibt es in werte.ts nicht als Zahl`);
-    ort[letzter] = Number(wert);
+    const bisher = teile.length ? typeof ort?.[letzter] : 'undefined', neu = bisher === 'number' ? Number(wert) : wert;
+    if (!['number', 'string'].includes(bisher) || !wert || Number.isNaN(neu)) throw new Error(`--setze: ${eintrag} gibt es in werte.ts nicht als Zahl oder Wort`);
+    ort[letzter] = neu;
   }
 }
 
@@ -178,6 +180,8 @@ if (!isMainThread && workerData?.ausgleich) {
   const auftraege: Auftrag[] = faelle.map((f, fall) => ({ f, fall })).sort((a, b) => a.f.menschen - b.f.menschen)
     .flatMap(({ fall }) => Array.from({ length: runden }, (_, i) => ({ startwert: erster + i, fall })));
   // Zwei Kerne frei lassen: Der Rechner tut meist noch etwas anderes.
+  // Und hinten anstellen, damit die Messung niemanden stört.
+  setPriority(constants.priority.PRIORITY_BELOW_NORMAL);
   const kerne = Math.max(1, Math.min(Number(schalter.get('kerne') ?? 10), availableParallelism() - 2)), gemessen: Messung[][] = faelle.map(() => []);
   await Promise.all(Array.from({ length: kerne }, () => new Promise<void>((fertig, fehler) => {
     const w = new Worker(fileURLToPath(import.meta.url), { workerData: { ausgleich: true, setze: probe, faelle } });
