@@ -5,6 +5,7 @@ import type { DingZeile, InventarSicht } from './kampf.js';
 import type { Ausgang } from './runde.js';
 import type { FahrzeugZeile } from './fahrzeuge.js';
 import type { Flug } from './flug.js';
+import type { PingZeile } from './pings.js';
 
 export type Modus = 'solo' | 'duo' | 'trio' | 'squad';
 export const TEAMGROESSE: Record<Modus, number> = { solo: 1, duo: 2, trio: 3, squad: 4 };
@@ -42,17 +43,30 @@ export interface Eingabe extends Absicht {
   lagern?: [number, number, number, number, number, number?];
 }
 
+/**
+ * Nur in brauweg (23.12.2026): Fassung des Netzprotokolls, hochzählen bei jeder Änderung, die ein älterer Client nicht lesen kann.
+ * Seit 2 schickt der Server Zombies, Spieler und Autos nur noch als Änderung; ein alter Client ohne dieses Feld liefe sonst
+ * ohne Zombies weiter. Das Gateway lässt ihn stattdessen neu laden (raid.ts, `veraltet`).
+ */
+export const NETZ_FASSUNG = 2;
+
 export type AnServer =
   /** gruppe: Kennung der Broweg-Gruppe (Lobby) – alle mit derselben Kennung kommen ins selbe Team (12.12.) */
-  | { t: 'hallo'; name: string; skin: string; modus: Modus; gruppe?: string;
+  | { t: 'hallo'; /** NETZ_FASSUNG des Clients */ fassung?: number; name: string; skin: string; modus: Modus; gruppe?: string;
       /** 21.12.: geheime Kennung dieses Browser-Tabs – wer nach einem Abbruch damit zurückkommt, bekommt seine Figur wieder (Raum.wiederkommen) */ platz?: string }
   /** 21.12.: bewusst gegangen (Zur Lobby) – Figur nicht aufheben */
   | { t: 'tschuess' }
   | { t: 'ein'; e: Eingabe[] }
   /** 20.12.: Welt geladen, Ladebildschirm weg – verlängert die Warte-Lobby (Raum.geladenMelden) */
   | { t: 'geladen' }
+  /** 23.12.: Ping setzen (x, y, z, art aus PING_ARTEN) oder einen eigenen wegnehmen (weg = Ping-Id); der Server prüft alles (pings.ts) */
+  | { t: 'ping'; x?: number; y?: number; z?: number; art?: string; weg?: number }
   /** nur lokale Proben (Server mit GR_PROBE=1): Figur an einen Punkt setzen */
-  | { t: 'probe'; x: number; y: number; /** 20.12.: Ding geben (nur Proben) */ gib?: string; n?: number };
+  | { t: 'probe'; x: number; y: number; /** 20.12.: Ding geben (nur Proben); 23.12. auch 'zombies', 'spieler', 'messung' (Antwort zprobe, sprobe, messung) */ gib?: string; n?: number }
+  /** 23.12.: Empfänger hat eine Meldung verpasst – nächster Stand bitte mit allen Zombies (ZOMBIE_VOLL) */
+  | { t: 'zvoll' }
+  /** 23.12.: dasselbe für die Spielerzeilen (SPIELER_VOLL, spielerdaten.ts) */
+  | { t: 'svoll' };
 
 /** Spieler im Schnappschuss: id, x, y, z, blick, vx, vy, vz, zustand-bits, leben.
  *  Bits: 1 am Boden, 2 zielt, 4 heilt, 8 lädt nach, 16 tot; Waffe in der Hand = (bits >> 8) & 255 (Art-Nr.); 1<<16 trägt Schutzweste (20.12.);
@@ -66,13 +80,28 @@ export type ZombieZeile = [number, number, number, number, number, number, numbe
 
 export interface Steckbrief { id: number; name: string; skin: string; team: number; bot: boolean; /** erledigte Spieler dieser Runde */ kills?: number }
 
+/** Spielerteil von „stand“ und „zw“ (23.12., SpielerSender → SpielerEmpfang in spielerdaten.ts). Fehlt sb, ist s der ganze Stand.
+ *  Sonst baut die Meldung auf der des Takts sb (= Takt davor, „stand“ und „zw“ abwechselnd) auf: s neue oder anders geformte Zeilen ganz,
+ *  sd Differenzen [id, dx, dy, dz, dblick, dvx, dvy, dvz, dbits, dleben, …] in ganzen Zahlen (Lage 1e-4, Tempo 1e-3, Rest 1), hinten
+ *  fehlende Felder = 0, ungeänderte Spieler fehlen ganz; sr weggefallene Nummern. */
+export interface SpielerTeil { s?: SpielerZeile[]; sd?: number[][]; sr?: number[]; sb?: number }
+/** Zombieteil von „stand“ (23.12., Horde.zeilenNeu → ZombieEmpfang in zombies.ts): z ganze Zeilen, zd Differenzen, zr weggefallene Nummern,
+ *  zb Takt der Meldung, auf der zd/zr aufbauen – fehlt zb, ist z der ganze Stand */
+export interface ZombieTeil { z: ZombieZeile[]; zd?: number[][]; zr?: number[]; zb?: number }
+
 export type AnClient =
   | { t: 'willkommen'; id: number; team: number; modus: Modus; spieler: Steckbrief[]; dinge: DingZeile[]; runde?: RundeInfo | null; umgerissen?: number[] }
   | { t: 'dazu'; s: Steckbrief }
   /** 20.12.: zwischen zwei Ständen nur die Spielerzeilen (Server schickt so Spielerlagen mit 30/s statt 15/s) */
-  | { t: 'zw'; tick: number; s: SpielerZeile[] }
+  | ({ t: 'zw'; tick: number } & SpielerTeil)
   | { t: 'weg'; id: number }
-  | { t: 'stand'; tick: number; ack: number; s: SpielerZeile[]; z: ZombieZeile[]; ereignisse?: unknown[]; inv?: InventarSicht; r?: (number | string)[]; v?: VersteckZeile[]; b?: BarrikadeZeile[]; /** fahrbare Autos (12.12.) */ f?: FahrzeugZeile[] };
+  /** 23.12.: alle Pings des eigenen Teams (nur an dieses Team, bei jeder Änderung und alle 2 s, solange es welche gibt) */
+  | { t: 'pings'; p: PingZeile[] }
+  | ({ t: 'stand'; tick: number; ack: number; ereignisse?: unknown[]; inv?: InventarSicht; r?: (number | string)[]; v?: VersteckZeile[]; b?: BarrikadeZeile[]; /** fahrbare Autos (12.12.) */ f?: FahrzeugZeile[] } & SpielerTeil & ZombieTeil)
+  /** nur Proben (GR_PROBE=1): ganze Zombiezeilen dieser Verbindung, Spielerzeilen des zuletzt gesendeten Takts, Rechenzeit der Sendestelle */
+  | { t: 'zprobe'; tick: number; z: ZombieZeile[] }
+  | { t: 'sprobe'; tick: number; s: SpielerZeile[] }
+  | { t: 'messung'; ms: number; /** davon Spielerzeilen samt Differenz */ spieler: number; takte: number };
 
 /** Barrikade: haus, hp, team; Fenster eines Verstecks (22.12.) zusätzlich: Nr. ab 1, x, y, nx, ny (nach innen), hp-max – auch mit hp 0 (aufgebrochen) */
 export type BarrikadeZeile = [number, number, number, ...number[]];

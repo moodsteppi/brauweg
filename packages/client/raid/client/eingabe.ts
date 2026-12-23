@@ -41,20 +41,25 @@ export class Eingabe {
   private frisch = new Set<string>();
   /** 21.12.: Menü auf oder Fenster verlassen, während etwas gehalten wurde → gehaltene Granate nicht werfen (haupt.ts setzt zurück) */
   abgebrochen = false;
+  /** 23.12.: große Karte offen – kein Schuss, kein Umsehen, kein Waffenwechsel per Klick oder Rad; Laufen geht weiter */
+  karteOffen = false;
+  /** 23.12.: Ping (V, mittlere Maustaste, Pad Steuerkreuz rechts, Handy-Knopf) seit dem letzten pingAbholen() */
+  private pingTipp = false; private padPing = false;
+  pingAbholen() { const p = this.pingTipp; this.pingTipp = false; return p; }
   ruhigStellen(an: boolean) { this.ruhig = an; this.abgebrochen = true; this.klickL = this.tippS = false; this.tasten.clear(); this.frisch.clear(); this.maus.links = this.maus.rechts = false; this.dreh = this.neig = 0; this.touchKnoepfe.clear(); }
 
   constructor(flaeche: HTMLElement) {
-    addEventListener('keydown', (e) => { this.tasten.add(e.code); this.frisch.add(e.code); this.geraet = 'tastatur'; if (e.code === 'Space') e.preventDefault(); });
+    addEventListener('keydown', (e) => { if (e.code === 'KeyV' && !e.repeat && !this.ruhig && !(e.target instanceof HTMLInputElement)) this.pingTipp = true; this.tasten.add(e.code); this.frisch.add(e.code); this.geraet = 'tastatur'; if (e.code === 'Space') e.preventDefault(); });
     addEventListener('keyup', (e) => this.tasten.delete(e.code));
     addEventListener('blur', () => { this.abgebrochen = true; this.tasten.clear(); this.frisch.clear(); this.maus.links = this.maus.rechts = false; this.touchKnoepfe.clear(); }); // 21.12.: auch Maus und Knöpfe, sonst Dauerfeuer nach Alt-Tab
     flaeche.addEventListener('click', () => { if (this.geraet !== 'touch' && document.pointerLockElement !== flaeche) flaeche.requestPointerLock?.(); });
     addEventListener('mousemove', (e) => {
       if (document.pointerLockElement === flaeche) { this.dreh += e.movementX * this.empfindlichkeit; this.neig += e.movementY * this.empfindlichkeit; }
     });
-    addEventListener('mousedown', (e) => { if (document.pointerLockElement !== flaeche) return; /* 21.12.: der Klick, der die Maus fängt, schießt nicht */ if (e.button === 0) { this.maus.links = true; this.klickL = true; } if (e.button === 2) this.maus.rechts = true; });
+    addEventListener('mousedown', (e) => { if (document.pointerLockElement !== flaeche) return; /* 21.12.: der Klick, der die Maus fängt, schießt nicht */ if (e.button === 0) { this.maus.links = true; this.klickL = true; } if (e.button === 2) this.maus.rechts = true; if (e.button === 1) { e.preventDefault(); this.pingTipp = true; } });
     addEventListener('mouseup', (e) => { if (e.button === 0) this.maus.links = false; if (e.button === 2) this.maus.rechts = false; });
     addEventListener('contextmenu', (e) => e.preventDefault());
-    addEventListener('wheel', (e) => { if (Math.abs(e.deltaY) > 4) this.rad = Math.sign(e.deltaY); }, { passive: true });
+    addEventListener('wheel', (e) => { if (this.karteOffen) return; if (Math.abs(e.deltaY) > 4) this.rad = Math.sign(e.deltaY); }, { passive: true });
     flaeche.addEventListener('touchstart', (e) => this.touch(e), { passive: false });
     flaeche.addEventListener('touchmove', (e) => this.touch(e), { passive: false });
     flaeche.addEventListener('touchend', (e) => this.touchEnde(e));
@@ -62,7 +67,7 @@ export class Eingabe {
   }
 
   /** Touch-Knöpfe (Springen, Rennen …) melden sich hier an */
-  knopf(name: string, gedrueckt: boolean) { if (gedrueckt && name === 'schiessen') this.tippS = true; if (gedrueckt) this.touchKnoepfe.add(name); else this.touchKnoepfe.delete(name); }
+  knopf(name: string, gedrueckt: boolean) { if (gedrueckt && name === 'schiessen') this.tippS = true; if (gedrueckt && name === 'ping') this.pingTipp = true; if (gedrueckt) this.touchKnoepfe.add(name); else this.touchKnoepfe.delete(name); }
 
   private touch(e: TouchEvent) {
     e.preventDefault();
@@ -103,7 +108,7 @@ export class Eingabe {
     let platz = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'].findIndex((c) => t.has(c)) + 1;
     if (this.platzTipp) { platz = this.platzTipp; this.platzTipp = 0; }
     let lager = t.has('KeyG'), werfen = t.has('KeyF'), versteck = t.has('KeyX'), rutschen = t.has('KeyC'); // nicht Strg: Strg+W schließt im Browser den Tab
-    const rad = this.rad; this.rad = 0;
+    const rad = this.karteOffen ? 0 : this.rad; this.rad = 0;
     const pad = [...(navigator.getGamepads?.() ?? [])].find((p) => p && p.connected && p.mapping === 'standard');
     if (pad) {
       const tot = (v: number) => (Math.abs(v) < 0.15 ? 0 : (v - Math.sign(v) * 0.15) / 0.85);
@@ -117,6 +122,7 @@ export class Eingabe {
         zielen = (pad.buttons[6]?.value ?? 0) > 0.3; schiessen = (pad.buttons[7]?.value ?? 0) > 0.3;
         nutzen = pad.buttons[2]?.pressed ?? false;
         wechseln = pad.buttons[3]?.pressed ?? false; nachladen = pad.buttons[1]?.pressed ?? false; heilen = pad.buttons[13]?.pressed ?? false; lager = pad.buttons[12]?.pressed ?? false; versteck = pad.buttons[14]?.pressed ?? false; werfen = werfen || (pad.buttons[5]?.pressed ?? false); rutschen = pad.buttons[11]?.pressed ?? false;
+        const pp = pad.buttons[15]?.pressed ?? false; if (pp && !this.padPing && !this.karteOffen) this.pingTipp = true; this.padPing = pp;
       }
     }
     if (this.touchLinks) {
@@ -132,6 +138,7 @@ export class Eingabe {
       nutzen = this.touchKnoepfe.has('nutzen');
       wechseln = this.touchKnoepfe.has('wechseln'); nachladen = this.touchKnoepfe.has('nachladen'); heilen = this.touchKnoepfe.has('heilen'); lager = this.touchKnoepfe.has('lager'); versteck = this.touchKnoepfe.has('versteck');
     }
+    if (this.karteOffen) { this.dreh = this.neig = 0; zielen = schiessen = werfen = wechseln = false; platz = 0; this.tippS = false; }
     const s: Steuerung = { vor, seit, rennen, springen, dreh: this.dreh, neig: this.neig, zielen, schiessen, nutzen, wechseln, nachladen, heilen, lager, versteck, werfen, rutschen, platz, rad, geraet: this.geraet };
     this.dreh = 0; this.neig = 0; this.tippS = false;
     return s;

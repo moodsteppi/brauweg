@@ -4,7 +4,12 @@
 // drei Sorten (Lattenkiste, Munitionskiste, beschlagene Truhe), groß draußen / klein drinnen auf Möbeln, Deckel am hinteren Scharnier.
 // Öffnen (Ereignis 'ding+' einer offenen Kiste): kurzes Rütteln, Deckel schnellt auf und federt nach, Staub, bei Waffe/Wertvollem
 // ein warmer Lichtschein aus dem Kasten. Kasten und Deckel je Sorte als InstancedMesh (6 Meshes).
+// 23.12. (Niklas: Abwürfe und Kisten sollen sich nach großer Beute anfühlen): Deckel schlägt mit Schwung an den Anschlag und prallt
+// zweimal zurück; Schein, Funken und (nur PC) ein Punktlicht in der Farbe der besten Seltenheit im Inhalt (gemeinsam/seltenheit.ts);
+// offene Kisten dunkel und matt (geplündert), Abwurf-Truhen olivgrau. Leuchtbilder, Funken und der Abwurf-Rauch laufen über
+// Wolkenteile: EIN Zeichenaufruf statt eines Sprites je Schein/Puff.
 import * as THREE from 'three';
+import { STUFEN, MAX_STUFE } from '../../../raid-kern/src/seltenheit.ts';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
@@ -223,7 +228,111 @@ ${sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissi
   return m;
 }
 
-interface Kiste { x: number; y: number; z: number; n: number; offen: boolean; /** Öffnungszeit (s, eigene Uhr); -1 = war schon offen */ ab: number; sicht: boolean }
+/** Ein Teil der Wolkenteile: Lage (three), Größe (m), Farbe (Anzeige-RGB 0…1) und Deckkraft, Art (0 Rauch/Staub deckt,
+ *  1 Leuchtbild weich, 2 Funke hart – beide addieren), Drehung (rad), Glut (Rauch: glimmt nachts von innen) */
+export interface Wolkenteil { x: number; y: number; z: number; gross: number; r: number; g: number; b: number; a: number; art: number; dreh: number; glut: number }
+
+const WOLKE_VS = /* glsl */ `
+attribute vec4 tPos; attribute vec4 tFarbe; attribute vec4 tForm;
+uniform float uNebelDichte;
+varying vec2 vUv; varying vec4 vFarbe; varying vec3 vForm; varying float vNebel;
+void main() {
+  vec4 mv = modelViewMatrix * vec4(tPos.xyz, 1.0);
+  float c = cos(tForm.y), s = sin(tForm.y);
+  mv.xy += vec2(c * position.x - s * position.y, s * position.x + c * position.y) * tPos.w;
+  gl_Position = projectionMatrix * mv;
+  vUv = position.xy * 2.0; vFarbe = tFarbe; vForm = tForm.xyz;
+  float d = uNebelDichte * length(mv.xyz); vNebel = 1.0 - exp(-d * d);
+}`;
+const WOLKE_FS = /* glsl */ `
+uniform vec3 uNebelFarbe; uniform float uKistenHell;
+varying vec2 vUv; varying vec4 vFarbe; varying vec3 vForm; varying float vNebel;
+void main() {
+  float r = length(vUv);
+  if (r >= 1.0) discard;
+  if (vForm.x < 0.5) {
+    // Rauch/Staub: weicher Rand, etwas Klumpen, oben heller; Tageslicht aus KISTEN_HELL (haupt.ts senkt es nachts), Glut von innen
+    float hell = clamp((uKistenHell - 0.06) / 0.39, 0.0, 1.0);
+    float klumpen = 0.8 + 0.2 * sin(vUv.x * 4.1 + vForm.y * 7.0) * sin(vUv.y * 3.7 - vForm.y * 5.0);
+    float a = smoothstep(1.0, 0.15, r) * klumpen * vFarbe.a;
+    vec3 rgb = vFarbe.rgb * (0.13 + 0.87 * hell) * (0.84 + 0.2 * vUv.y);
+    rgb += vec3(1.0, 0.3, 0.08) * vForm.z * (1.0 - 0.85 * hell) * (1.0 - r);
+    rgb = mix(rgb, uNebelFarbe, vNebel);
+    gl_FragColor = vec4(rgb * a, a);
+  } else {
+    float k = 1.0 - r;
+    float a = vForm.x < 1.5 ? k * k : smoothstep(0.0, 0.7, k);
+    gl_FragColor = vec4(vFarbe.rgb * a * vFarbe.a * (1.0 - 0.8 * vNebel), 0.0);
+  }
+}`;
+
+/** Wolkenteile (23.12.): Rauch, Staub, Leuchtbilder und Funken als ein InstancedBufferGeometry-Viereck je Teil, im Shader zur
+ *  Kamera gedreht – EIN Zeichenaufruf für alle (vorher ein Sprite und ein Material je Puff/Schein, bis 110 Aufrufe). Vormultipliziertes
+ *  Alpha: Rauch deckt (a > 0), Leuchtendes addiert (Alpha 0) – beides im selben Aufruf. Leinwand-Alpha bleibt unberührt.
+ *  Jedes Bild: anfangen(), neu() je Teil, fertig(kamera) (sortiert Rauch von hinten nach vorn). Ohne Teile unsichtbar (kein Aufruf). */
+export class Wolkenteile {
+  readonly mesh: THREE.Mesh;
+  private geo = new THREE.InstancedBufferGeometry();
+  private aPos: THREE.InstancedBufferAttribute; private aFarbe: THREE.InstancedBufferAttribute; private aForm: THREE.InstancedBufferAttribute;
+  private liste: Wolkenteil[] = []; private vorrat: Wolkenteil[] = [];
+  private uni = { uNebelFarbe: { value: new THREE.Color() }, uNebelDichte: { value: 0 }, uKistenHell: KISTEN_HELL };
+  constructor(private max = 192) {
+    const q = new THREE.PlaneGeometry(1, 1);
+    this.geo.index = q.index; this.geo.setAttribute('position', q.getAttribute('position'));
+    const attr = () => new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4).setUsage(THREE.DynamicDrawUsage);
+    this.geo.setAttribute('tPos', this.aPos = attr()); this.geo.setAttribute('tFarbe', this.aFarbe = attr()); this.geo.setAttribute('tForm', this.aForm = attr());
+    this.geo.instanceCount = 0;
+    const mat = new THREE.ShaderMaterial({ vertexShader: WOLKE_VS, fragmentShader: WOLKE_FS, uniforms: this.uni, transparent: true, depthWrite: false,
+      blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
+    // Nebel der Szene (FogExp2) mitnehmen – Farbe in Anzeige-RGB, weil der Shader ohne Farbraum-Umrechnung schreibt
+    mat.onBeforeRender = (_r, szene) => {
+      const f = szene.fog as THREE.FogExp2 | null;
+      this.uni.uNebelDichte.value = f && 'density' in f ? f.density : 0;
+      if (f) this.uni.uNebelFarbe.value.copy(f.color).convertLinearToSRGB();
+    };
+    this.mesh = new THREE.Mesh(this.geo, mat);
+    this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.renderOrder = 2;
+  }
+  get zahl() { return this.liste.length; }
+  anfangen() { for (const t of this.liste) this.vorrat.push(t); this.liste.length = 0; }
+  /** neues Teil (Standard: Rauch, ohne Drehung und Glut); null, wenn voll */
+  neu(x: number, y: number, z: number, gross: number, r: number, g: number, b: number, a: number, art = 0, dreh = 0, glut = 0): Wolkenteil | null {
+    if (this.liste.length >= this.max) return null;
+    const t = this.vorrat.pop() ?? { x: 0, y: 0, z: 0, gross: 0, r: 0, g: 0, b: 0, a: 0, art: 0, dreh: 0, glut: 0 };
+    t.x = x; t.y = y; t.z = z; t.gross = gross; t.r = r; t.g = g; t.b = b; t.a = a; t.art = art; t.dreh = dreh; t.glut = glut;
+    this.liste.push(t); return t;
+  }
+  fertig(kamera?: THREE.Vector3) {
+    const L = this.liste;
+    if (kamera && L.length > 1) L.sort((p, q) => (q.x - kamera.x) ** 2 + (q.y - kamera.y) ** 2 + (q.z - kamera.z) ** 2 - ((p.x - kamera.x) ** 2 + (p.y - kamera.y) ** 2 + (p.z - kamera.z) ** 2));
+    const P = this.aPos.array as Float32Array, F = this.aFarbe.array as Float32Array, O = this.aForm.array as Float32Array;
+    for (let i = 0; i < L.length; i++) {
+      const t = L[i], o = i * 4;
+      P[o] = t.x; P[o + 1] = t.y; P[o + 2] = t.z; P[o + 3] = t.gross;
+      F[o] = t.r; F[o + 1] = t.g; F[o + 2] = t.b; F[o + 3] = t.a;
+      O[o] = t.art; O[o + 1] = t.dreh; O[o + 2] = t.glut; O[o + 3] = 0;
+    }
+    this.geo.instanceCount = L.length; this.mesh.visible = L.length > 0;
+    if (L.length) { this.aPos.needsUpdate = this.aFarbe.needsUpdate = this.aForm.needsUpdate = true; }
+  }
+}
+
+/** Anzeigefarbe einer Seltenheit, zum Leuchten aufgehellt (0 = Gewöhnlich) */
+function stufeFarbe(stufe: number, weiss = 0.25): [number, number, number] {
+  const c = STUFEN[Math.max(0, Math.min(MAX_STUFE, stufe))].farbe;
+  return [((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255].map((v) => v + (1 - v) * weiss) as [number, number, number];
+}
+/** Abwurf-Truhe: als Munitionskiste gezeichnet (Sorte 1, olivgrünes Militärgut statt Schatztruhe), etwas verstaubt (Instanzfarbe) */
+export const ABWURF_FARBE = new THREE.Color(0.93, 0.92, 0.86);
+/** gezeichnete Sorte: Abwurf-Truhen (Sorte 2 mit Abwurf-Bit) als Munitionskiste */
+const bildSorte = (n: number) => { const s = kisteSorte(n); return s === 2 && kisteAbwurf(n) ? 1 : s; };
+/** offene Kiste: geplündert – dunkler und matter (Faktor auf die Instanzfarbe) */
+const LEER = 0.52;
+const glatt = (a: number, b: number, t: number) => { const u = Math.min(1, Math.max(0, (t - a) / (b - a))); return u * u * (3 - 2 * u); };
+
+interface Kiste { x: number; y: number; z: number; n: number; offen: boolean; /** Öffnungszeit (s, eigene Uhr); -1 = war schon offen */ ab: number; sicht: boolean;
+  /** beste Seltenheit im Inhalt (aus den 'ding+' direkt nach dem Öffnen); -1 = noch nichts gesehen */ stufe?: number; funken?: boolean }
+interface Funke { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; dauer: number; r: number; g: number; b: number; gross: number }
 
 export class Kisten {
   readonly gruppe = new THREE.Group();
@@ -240,17 +349,26 @@ export class Kisten {
   private zeit = 0;
   private m = new THREE.Matrix4(); private md = new THREE.Matrix4(); private q = new THREE.Quaternion(); private s = new THREE.Vector3(); private p = new THREE.Vector3();
   private achse = new THREE.Vector3(0, 1, 0); private quer = new THREE.Vector3(1, 0, 0);
-  /** Lichtschein beim Öffnen (Waffe/Wertvolles): additive Leuchtbilder statt Punktlichter (die kosten in jedem Pixel) */
-  private schein: THREE.Sprite[] = [];
+  /** Leuchtbilder (Schein beim Öffnen, Glimmen geschlossener Kisten) und Funken: ein Zeichenaufruf (23.12., vorher bis 11 Sprites) */
+  readonly teile = new Wolkenteile(160);
+  /** 23.12.: EIN Punktlicht für die gerade aufgehende Kiste (nur PC; immer in der Szene, Stärke 0 – sonst neue Shader beim ersten Öffnen) */
+  private licht?: THREE.PointLight;
+  /** in den letzten 1,6 s geöffnete Kisten (Schein, Funken, Licht, Seltenheit aus dem Inhalt) */
+  private frisch: Kiste[] = [];
+  private funken: Funke[] = [];
   /** 19.12.: geschlossene Waffen-/Wertkisten glimmen (Licht dringt aus der Deckelfuge, pulsiert) – die nächsten 8 in 35 m */
-  private glimm: THREE.Sprite[] = [];
+  private glimmZahl = 8;
   private glimmZiele: Kiste[] = []; private glimmUhr = 0;
   /** 19.12. Abend: nächste glimmende (geschlossene Waffen-/Wert-)Kiste – für das Glitzern im Ohr */
   naechsteGlimmend(): { x: number; y: number; wache: boolean } | null { const k = this.glimmZiele.find((k) => !k.offen); return k ? { x: k.x, y: k.y, wache: (k.n & 128) !== 0 } : null; }
   /** 19.12. Abend: geschlossene, von einem Koloss bewachte Truhen (Karte) – nur nach Änderungen neu gesucht */
   private bewachtListe: { x: number; y: number }[] = []; private bewachtAlt = -1; private stand = 0;
   /** 19.12. Nacht: Teile der Truhe (Sorte 2) für den Versorgungsabwurf am Fallschirm */
-  truheTeile() { return { kasten: this.kaesten[2].geometry, deckel: this.deckel[2].geometry, mat: this.kaesten[2].material, hoehe: HS[2], tiefe: T }; }
+  truheTeile() {
+    // 23.12.: wie die gelandete Abwurf-Truhe – Munitionskiste, Kasten auf Truhenhöhe gestreckt, Großmaß
+    return { kasten: this.kaesten[1].geometry, deckel: this.deckel[1].geometry, mat: this.kaesten[1].material, hoehe: HS[2], tiefe: T, farbe: ABWURF_FARBE,
+      streck: HS[2] / HS[1], mass: kisteMass(2 << 1) };
+  }
   /** geschlossene Abwurf-Truhen (für die Karte) */
   abwuerfe(): { x: number; y: number; z: number }[] {
     if (this.abwurfAlt !== this.stand) { this.abwurfAlt = this.stand; this.abwurfListe = [...this.liste.values()].filter((k) => kisteAbwurf(k.n) && !k.offen).map((k) => ({ x: k.x, y: k.y, z: k.z })); }
@@ -274,7 +392,7 @@ export class Kisten {
     for (let s = 0; s < 4; s++) {
       for (const [liste, geo] of [[this.kaesten, s === 3 ? spindKorpus() : kasten(s)], [this.deckel, s === 3 ? spindTuer() : deckel(s)]] as const) {
         const im = new THREE.InstancedMesh(geo, mat, 64); im.count = 0; im.castShadow = !handy; im.receiveShadow = true; im.frustumCulled = false;
-        if (s === 3) im.setColorAt(0, WEISS); // Instanzfarbe von Anfang an – sonst neues Programm beim ersten Spind
+        im.setColorAt(0, WEISS); // Instanzfarbe von Anfang an (Spindlack, Abwurf oliv, offen dunkel) – sonst neues Programm beim ersten Mal
         liste.push(im); this.gruppe.add(im);
       }
     }
@@ -283,13 +401,8 @@ export class Kisten {
       this.kaesten[km.sorte].geometry = t.kasten; this.deckel[km.sorte].geometry = t.deckel;
       this.kaesten[km.sorte].material = t.mat; this.deckel[km.sorte].material = t.mat;
     }).catch(() => { /* ohne Modell: Kiste aus Grundformen */ });
-    const c = document.createElement('canvas'); c.width = c.height = 64;
-    const g = c.getContext('2d')!, v = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-    v.addColorStop(0, 'rgba(255,230,160,1)'); v.addColorStop(0.35, 'rgba(255,170,60,0.45)'); v.addColorStop(1, 'rgba(255,140,40,0)');
-    g.fillStyle = v; g.fillRect(0, 0, 64, 64);
-    const sm = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
-    for (let i = 0; i < 3; i++) { const sp = new THREE.Sprite(sm.clone()); sp.visible = false; this.schein.push(sp); this.gruppe.add(sp); }
-    for (let i = 0; i < 8; i++) { const sp = new THREE.Sprite(sm.clone()); sp.visible = false; sp.renderOrder = 2; this.glimm.push(sp); this.gruppe.add(sp); }
+    this.gruppe.add(this.teile.mesh);
+    if (!handy) { this.licht = new THREE.PointLight(0xffffff, 0, 6, 2); this.licht.castShadow = false; this.gruppe.add(this.licht); }
   }
 
   private zelle(x: number, y: number) { return Math.floor(x / 16) * 100003 + Math.floor(y / 16); }
@@ -314,28 +427,39 @@ export class Kisten {
   ereignis(e: (string | number)[]) {
     if (e[0] === 'ding+' && istKiste(e[2] as number)) {
       const offen = e[2] === NR_OFFEN, x = e[4] as number, y = e[5] as number, z = e[6] as number;
-      this.eintragen(e[1] as number, { x, y, z, n: e[3] as number, offen, ab: offen ? this.zeit : -1, sicht: false });
+      const k: Kiste = { x, y, z, n: e[3] as number, offen, ab: offen ? this.zeit : -1, sicht: false, stufe: -1 };
+      this.eintragen(e[1] as number, k);
       if (offen) {
+        this.frisch.push(k);
         this.neuOffen.push({ x, y, z, t: this.zeit });
         this.aufgegangen?.(x, y, z);
         if (this.staub) setTimeout(() => this.staub!(x, y, z + kisteHoehe(e[3] as number)), 160);
         this.klang?.(x, y);
       }
+    } else if (e[0] === 'ding+' && this.frisch.length) {
+      // 23.12.: Inhalt einer eben geöffneten Kiste (der Server legt ihn gleich nach 'kiste_offen' aus, bis 2,5 m davor) – beste Seltenheit
+      // merken; Seltenheit steht in Feld 7 (nur Waffen, sonst 0)
+      const x = e[4] as number, y = e[5] as number, z = e[6] as number, st = Number(e[7] ?? 0) | 0;
+      for (const k of this.frisch) if (this.zeit - k.ab < 0.6 && Math.abs(k.z - z) < 2.5 && Math.hypot(k.x - x, k.y - y) < 3.2) { k.stufe = Math.max(k.stufe ?? -1, st); break; }
     } else if (e[0] === 'ding-') this.austragen(e[1] as number);
   }
 
-  /** Deckelwinkel (rad, negativ = nach hinten auf) nach Sekunden seit dem Öffnen: Rütteln, Aufschnellen, Nachfedern */
+  /** Deckelwinkel (rad, negativ = nach hinten auf) nach Sekunden seit dem Öffnen (23.12.): Schloss klemmt und springt, Deckel schwingt
+   *  beschleunigt auf, schlägt an den Anschlag und prallt zweimal kleiner zurück */
   private winkel(t: number): number {
-    const AUF = -1.95;
-    if (t < 0.14) return -0.05 * Math.abs(Math.sin(t * 90)); // klemmt kurz
-    const u = t - 0.14;
-    if (u > 1.4) return AUF;
-    // gedämpfte Feder von 0 auf AUF, überschwingt einmal deutlich
-    return AUF * (1 - Math.exp(-7 * u) * Math.cos(11 * u));
+    const AUF = -1.95, LOS = 0.12, SCHWUNG = 0.26;
+    if (t < LOS) return -0.06 * Math.abs(Math.sin(t * 80)); // klemmt, Schloss springt
+    const u = t - LOS;
+    if (u < SCHWUNG) { const s = u / SCHWUNG; return -0.06 + (AUF + 0.06) * (0.3 * s + 0.7 * s * s); } // schneller werdend bis an den Anschlag
+    const v = u - SCHWUNG;
+    if (v > 1.2) return AUF;
+    // Rückprall vom Anschlag: erst 0,27 rad, dann ein kleiner zweiter Bogen
+    return AUF + 0.34 * Math.exp(-4.2 * v) * Math.abs(Math.sin(Math.PI * Math.sqrt(v / 0.05) * 0.5));
   }
 
   zeichnen(dt: number, x: number, y: number) {
     this.zeit += dt;
+    const T_ = this.teile; T_.anfangen();
     // Glimmen: Liste alle 0,5 s neu (aus den sichtbaren), Puls jedes Bild
     this.glimmUhr -= dt;
     if (this.glimmUhr <= 0) {
@@ -343,21 +467,63 @@ export class Kisten {
       // bewachte Kisten (Bit 7) zuerst und bis 70 m
       const ab = (k: Kiste) => Math.hypot(k.x - x, k.y - y) - (k.n & 128 ? 1000 : 0);
       this.glimmZiele = this.sichtbar.filter((k) => !k.offen && (kisteSorte(k.n) === 1 || kisteSorte(k.n) === 2) && Math.hypot(k.x - x, k.y - y) < (k.n & 128 ? 70 : 35))
-        .sort((a, b) => ab(a) - ab(b)).slice(0, this.glimm.length);
+        .sort((a, b) => ab(a) - ab(b)).slice(0, this.glimmZahl);
     }
-    this.glimm.forEach((sp, i) => {
-      const k = this.glimmZiele[i];
-      if (!k || k.offen) { sp.visible = false; return; }
-      const g = kisteMass(k.n), puls = 0.5 + 0.5 * Math.sin(this.zeit * 2.6 + k.x * 1.7);
-      // über dem Deckel (Truhe gewölbt), damit der Deckel das Leuchtbild nicht halb verdeckt; am Tag kräftig genug
+    for (const k of this.glimmZiele) {
+      if (k.offen) continue;
+      const g = kisteMass(k.n), puls = 0.5 + 0.5 * Math.sin(this.zeit * 2.6 + k.x * 1.7), s = kisteSorte(k.n);
+      // über dem Deckel (Truhe gewölbt), damit der Deckel das Leuchtbild nicht halb verdeckt
       const wache = (k.n & 128) !== 0; // bewacht: groß, kräftig, rotgold – sichtbarer Lohn für den Koloss
-      sp.visible = true; sp.position.set(k.x, k.z + (HS[kisteSorte(k.n)] + (kisteSorte(k.n) === 2 ? 0.26 : 0.14)) * g + (wache ? 0.25 : 0), -k.y); sp.scale.setScalar((wache ? 2.4 : 1.0) * (1 + 0.35 * puls) * g);
-      const m = sp.material as THREE.SpriteMaterial; m.color.setHex(wache ? 0xffb070 : 0xffffff);
-      m.opacity = (wache ? 1 : kisteSorte(k.n) === 2 ? 0.95 : 0.7) * (0.5 + 0.5 * puls);
+      const a = (wache ? 1 : s === 2 ? 0.95 : 0.7) * (0.5 + 0.5 * puls);
+      T_.neu(k.x, k.z + (HS[s] + (s === 2 ? 0.26 : 0.14)) * g + (wache ? 0.25 : 0), -k.y, (wache ? 2.4 : 1.0) * (1 + 0.35 * puls) * g,
+        1, wache ? 0.69 : 0.92, wache ? 0.44 : 0.75, a, 1);
+    }
+    // 23.12.: frisch geöffnete Kisten – Schein aus dem Kasten in der Farbe der besten Seltenheit, Funken über der Kante, EIN Punktlicht (PC)
+    this.frisch = this.frisch.filter((k) => this.zeit - k.ab < 1.6);
+    let hell = 0, lichtK: Kiste | null = null;
+    for (const k of this.frisch) {
+      const s = kisteSorte(k.n), g = kisteMass(k.n), t = this.zeit - k.ab, st = Math.max(0, k.stufe ?? 0);
+      if (s === 3) continue; // Spind verrät den Inhalt nicht
+      const [r, gg, b] = stufeFarbe(st), oben = k.z + HS[s] * g;
+      if (t < 1.2) {
+        const a = Math.sin(Math.min(1, t / 1.2) * Math.PI) * (t < 0.12 ? 0 : 1);
+        T_.neu(k.x, oben + 0.18, -k.y, (1.1 + 0.6 * a) * g * (1 + 0.15 * st), r, gg, b, a * (0.7 + 0.08 * st), 1);
+        if (a > hell) { hell = a; lichtK = k; }
+      }
+      // Funken erst, wenn der Inhalt (Seltenheit) da ist – sonst sprühen sie grau, obwohl eine legendäre Waffe drin liegt
+      if (!k.funken && t >= 0.14 && ((k.stufe ?? -1) >= 0 || t >= 0.45)) {
+        k.funken = true;
+        const zahl = 6 + 5 * st, dr = kisteDrehung(k.n);
+        for (let i = 0; i < zahl; i++) {
+          // von der vorderen Kastenkante (Deckel geht hinten auf), nach oben und etwas nach vorn
+          const quer = (Math.random() - 0.5) * L * g, vor = (Math.random() * 0.5) * T * g, c = Math.cos(dr), sn = Math.sin(dr);
+          const ox = c * quer + sn * vor, oz = -sn * quer + c * vor; // three-Lage: x, -y
+          const sp = 0.4 + Math.random() * 1.1, wi = Math.random() * Math.PI * 2;
+          this.funken.push({ x: k.x + ox, y: oben + 0.05, z: -k.y + oz, vx: Math.cos(wi) * sp, vy: 2 + Math.random() * 2 + 0.3 * st, vz: Math.sin(wi) * sp,
+            t: 0, dauer: 0.5 + Math.random() * 0.6, r, g: gg, b, gross: (0.035 + Math.random() * 0.035) * (1 + 0.1 * st) });
+        }
+      }
+    }
+    if (this.funken.length > 70) this.funken.splice(0, this.funken.length - 70);
+    this.funken = this.funken.filter((f) => {
+      f.t += dt; if (f.t > f.dauer) return false;
+      f.vy -= 7 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt;
+      const k = f.t / f.dauer;
+      T_.neu(f.x, f.y, f.z, f.gross * (1 - 0.5 * k), Math.min(1, f.r * 1.2 + 0.2), Math.min(1, f.g * 1.2 + 0.2), Math.min(1, f.b * 1.2 + 0.2), 1.6 * (1 - k * k), 2);
+      return true;
     });
+    if (this.licht) {
+      if (lichtK) {
+        const st = Math.max(0, lichtK.stufe ?? 0), [r, gg, b] = stufeFarbe(st, 0.1), g = kisteMass(lichtK.n);
+        this.licht.color.setRGB(r, gg, b, THREE.SRGBColorSpace); this.licht.intensity = hell * (3 + 2 * st);
+        this.licht.position.set(lichtK.x, lichtK.z + (HS[kisteSorte(lichtK.n)] + 0.45) * g, -lichtK.y);
+      } else this.licht.intensity = 0;
+    }
+    if (this.warm > 0) { this.warm--; T_.neu(this.warmPos.x, this.warmPos.y, this.warmPos.z, 0.2, 1, 1, 1, 0.003, 1); }
+    T_.fertig();
     while (this.neuOffen.length && this.zeit - this.neuOffen[0].t > 1.5) this.neuOffen.shift();
     const bewegt = Math.max(Math.abs(x - this.letzt.x), Math.abs(y - this.letzt.y)) > 4;
-    if (!this.neu && !bewegt && !this.laeuft && this.warm === 0) return;
+    if (!this.neu && !bewegt && !this.laeuft) return;
     // Sichtbarkeit nur nach Bewegung/Änderung neu: Zellen bis zur Fern-Grenze (Hysterese nah/fern wie vorher)
     if (this.neu || bewegt) {
       this.letzt.x = x; this.letzt.y = y;
@@ -376,51 +542,49 @@ export class Kisten {
     this.neu = false; this.laeuft = false;
     const sichtbar = this.sichtbar;
     const zahl = [0, 0, 0, 0];
-    for (const k of sichtbar) zahl[kisteSorte(k.n)]++;
+    for (const k of sichtbar) zahl[bildSorte(k.n)]++;
     for (let s = 0; s < 4; s++) {
       if (zahl[s] > this.kaesten[s].instanceMatrix.count) { // wachsen
         let neu = this.kaesten[s].instanceMatrix.count; while (neu < zahl[s]) neu *= 2;
         for (const liste of [this.kaesten, this.deckel]) {
           const alt = liste[s], im = new THREE.InstancedMesh(alt.geometry, alt.material, neu);
-          im.castShadow = alt.castShadow; im.receiveShadow = true; im.frustumCulled = false; if (s === 3) im.setColorAt(0, WEISS);
+          im.castShadow = alt.castShadow; im.receiveShadow = true; im.frustumCulled = false; im.setColorAt(0, WEISS);
           this.gruppe.remove(alt); alt.dispose(); this.gruppe.add(im); liste[s] = im;
         }
       }
       this.kaesten[s].count = 0; this.deckel[s].count = 0;
     }
-    let licht = 0;
-    for (const l of this.schein) l.visible = false;
+    const f = this.farbe;
     for (const k of sichtbar) {
-      const s = kisteSorte(k.n), g = kisteMass(k.n);
+      // b: gezeichnete Sorte – Abwurf-Truhen als hohe Munitionskiste (Militärgut statt Schatztruhe, 23.12.), Kasten auf Truhenhöhe gestreckt
+      const s = kisteSorte(k.n), b = bildSorte(k.n), g = kisteMass(k.n), streck = b !== s ? HS[s] / HS[b] : 1;
       this.q.setFromAxisAngle(this.achse, kisteDrehung(k.n));
-      // 19.12.: Hüpfer beim Aufschnappen (0,14–0,5 s): Kiste staucht, springt 6 cm hoch, federt nach (nicht beim Spind)
-      const tk = k.ab < 0 ? 9 : this.zeit - k.ab, u = tk - 0.14;
-      const hops = k.offen && s !== 3 && u > 0 && u < 0.36 ? Math.sin((u / 0.36) * Math.PI) : 0;
-      const quetsch = k.offen && s !== 3 && u > -0.1 && u < 0.36 ? (u < 0 ? -0.06 * (1 + u / 0.1) : 0.07 * Math.sin((u / 0.36) * Math.PI * 2) * (1 - u / 0.36)) : 0;
+      // 19.12.: Hüpfer beim Aufschnappen: Kiste staucht, springt hoch, federt nach (nicht beim Spind); 23.12. an den Deckelanschlag gelegt
+      const tk = k.ab < 0 ? 9 : this.zeit - k.ab, u = tk - 0.36;
+      const hops = k.offen && s !== 3 && u > 0 && u < 0.3 ? Math.sin((u / 0.3) * Math.PI) : 0;
+      const quetsch = k.offen && s !== 3 && tk > 0.02 && u < 0.36 ? (tk < 0.12 ? -0.05 * Math.sin((tk / 0.12) * Math.PI) : u < 0 ? 0 : 0.07 * Math.sin((u / 0.36) * Math.PI * 2) * (1 - u / 0.36)) : 0;
       this.m.compose(this.p.set(k.x, k.z + hops * 0.06 * g, -k.y), this.q, this.s.set(g * (1 - quetsch * 0.5), g * (1 + quetsch), g * (1 - quetsch * 0.5)));
-      if (s === 3) { const f = LACK[(k.n * 7 + Math.floor(k.x * 3)) & 3]; this.kaesten[3].setColorAt(this.kaesten[3].count, f); this.deckel[3].setColorAt(this.deckel[3].count, f); }
-      this.kaesten[s].setMatrixAt(this.kaesten[s].count++, this.m);
-      const t = k.ab < 0 ? 9 : this.zeit - k.ab;
-      const w = k.offen ? this.winkel(t) : 0;
-      if (k.offen && t < 1.6) this.laeuft = true;
+      this.mk.copy(this.m); if (streck !== 1) this.mk.multiply(this.dreh.makeScale(1, streck, 1)); // Deckel bleibt ungestreckt
+      // Instanzfarbe (23.12.): Spindlack; Abwurf-Truhe oliv (Militärgut); offen = geplündert, dunkel und matt
+      f.copy(s === 3 ? LACK[(k.n * 7 + Math.floor(k.x * 3)) & 3] : WEISS);
+      if (s !== 3 && kisteAbwurf(k.n)) f.multiply(ABWURF_FARBE);
+      if (k.offen) { const leer = s === 3 ? 0.75 : LEER, w = k.ab < 0 ? 1 : glatt(0.6, 1.6, tk); f.multiplyScalar(1 + (leer - 1) * w); }
+      this.kaesten[b].setColorAt(this.kaesten[b].count, f); this.deckel[b].setColorAt(this.deckel[b].count, f);
+      this.kaesten[b].setMatrixAt(this.kaesten[b].count++, this.mk);
+      const w = k.offen ? this.winkel(tk) : 0;
+      if (k.offen && tk < 1.7) this.laeuft = true;
       // Deckel: zur Hinterkante (z = -T/2, Kastenhöhe) und dort um die Querachse drehen; Spindtür: linke Vorderkante, Hochachse
       if (s === 3) this.md.makeTranslation(-SB / 2, 0, SD / 2).multiply(this.dreh.makeRotationAxis(this.achse, w * 0.95));
       else this.md.makeTranslation(0, HS[s], -T / 2).multiply(this.dreh.makeRotationAxis(this.quer, w));
-      this.deckel[s].setMatrixAt(this.deckel[s].count++, this.md.premultiply(this.m));
-      // Lichtschein aus dem Kasten: 1,2 s, warm, nur Waffe/Wertvolles
-      if (k.offen && t < 1.2 && (s === 1 || s === 2) && licht < this.schein.length) { // Spind verrät den Inhalt nicht
-        const l = this.schein[licht++], a = Math.sin(Math.min(1, t / 1.2) * Math.PI);
-        l.visible = true; l.position.set(k.x, k.z + HS[s] * g + 0.15, -k.y); l.scale.setScalar((1.1 + 0.6 * a) * g);
-        (l.material as THREE.SpriteMaterial).opacity = a * (s === 2 ? 1 : 0.75);
-      }
+      this.deckel[b].setMatrixAt(this.deckel[b].count++, this.md.premultiply(this.m));
     }
     for (const liste of [this.kaesten, this.deckel]) for (const im of liste) { im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }
-    if (this.warm > 0 && licht === 0) { this.warm--; this.schein[0].visible = true; (this.schein[0].material as THREE.SpriteMaterial).opacity = 0.01; }
   }
+  private farbe = new THREE.Color(); private mk = new THREE.Matrix4();
 
-  /** Schein-Programm hinter dem Ladebildschirm übersetzen: ein Leuchtbild kurz an pos (Welt) zeigen */
-  private warm = 0;
-  vorwaermen(pos: THREE.Vector3) { this.warm = 3; this.schein[0].position.copy(pos); }
+  /** Leuchtbild-Programm hinter dem Ladebildschirm übersetzen: drei Bilder ein fast unsichtbares Teil an pos (Welt) */
+  private warm = 0; private warmPos = new THREE.Vector3();
+  vorwaermen(pos: THREE.Vector3) { this.warm = 3; this.warmPos.copy(pos); }
 
   /** nächste geschlossene Kiste in Reichweite (gleiche Regel wie der Server, der lose Dinge 0,5 m vorzieht) */
   /** Sorte der zuletzt von naechsteZu gefundenen Kiste (3 = Spind) */
