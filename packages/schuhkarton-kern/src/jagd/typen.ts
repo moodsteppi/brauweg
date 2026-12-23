@@ -280,7 +280,10 @@ export interface Glas extends Punkt {
 
 // ---------------------------------------------------------------- Alien
 
-export type AlienGeste = 'ruhig' | 'greifen' | 'tragen' | 'klopfen' | 'abreissen' | 'schuetteln' | 'geblendet' | 'fehlgriff';
+export type AlienGeste =
+  | 'ruhig' | 'greifen' | 'tragen' | 'klopfen' | 'abreissen' | 'schuetteln' | 'geblendet' | 'fehlgriff'
+  // Es muss weg: `ruf` nur, solange die Hand sonst nichts tut, die anderen drei immer.
+  | PflichtStufe;
 
 export interface Alien {
   sitz: number;
@@ -304,7 +307,70 @@ export interface Alien {
   geblendetBis: number;
   /** Was als Nächstes herausfällt. Führt tasche.ts. */
   tasche: TeilArt[];
+  /** Es wird im Haus gebraucht; null, solange es einfach dasitzt. Schreibt allein pflicht.ts, gefragt wird über istWeg(). */
+  pflicht: Pflicht | null;
 }
+
+// ---------------------------------------------------------------- Das Alien muss weg
+
+export type PflichtStufe = 'ruf' | 'geht' | 'weg' | 'kommt';
+export type SpielArt = 'kessel' | 'fliege' | 'suppe' | 'kabel' | 'socken';
+
+export interface Pflicht {
+  stufe: PflichtStufe;
+  spiel: SpielArt;
+  /** Beginn der Stufe. GEHEIM vor den Menschen, wie alles hier außer `stufe` und `spiel`. */
+  seit: number;
+  /** Nur in der Stufe `weg`. */
+  aufgabe: Spielaufgabe | null;
+  /** Höchste Zugnummer, die schon verbraucht ist. */
+  nr: number;
+  /** Letzter guter Zug, zu Beginn der Spielanfang; daran misst sich, ob der nächste zu schnell kommt. */
+  zugUm: number;
+  /** Nach einem Fehler nimmt das Spiel bis dahin nichts an. */
+  gesperrtBis: number;
+  fertigUm: number | null;
+  /** Was das Alien beim Weggehen über die Menschen wusste; ab `geht`, vorher leer. */
+  stand: MenschStand[];
+}
+
+export type Farbe = 'rot' | 'blau' | 'gelb' | 'gruen' | 'lila';
+export type Form = 'kreis' | 'dreieck' | 'quadrat' | 'stern';
+export type Muster = 'streifen' | 'punkte' | 'karo' | 'sterne' | 'ringel';
+
+/** Ein Becher: Bei `von` bis `bis` ist er richtig voll, 1 ist der Rand. `tempo` ist Füllung je Sekunde. */
+export interface Becher { von: number; bis: number; tempo: number }
+export interface KesselAufgabe { art: 'kessel'; becher: Becher[]; voll: number; /** Seitdem fließt es. */ haeltSeit: number | null }
+/** Eine Runde der Fliege: Sie schwingt in x und y verschieden schnell um die Mitte. `tempo` in Schwingungen je Sekunde. */
+export interface Flug { tempoX: number; tempoY: number; startX: number; startY: number }
+export interface FliegeAufgabe { art: 'fliege'; fluege: Flug[]; treffer: number; /** Seitdem fliegt die jetzige Runde. */ seit: number }
+export interface SuppeAufgabe {
+  art: 'suppe';
+  /** Gerührte Runden mit Vorzeichen; hin und her hebt sich auf. */
+  gedreht: number;
+  /** Runden, die über das erlaubte Tempo hinaus gerührt sind, Stand von `hastUm`. */
+  hast: number;
+  hastUm: number;
+  /** Letzte Stellung des Löffels, null = er ist nicht im Topf. */
+  winkel: number | null;
+}
+export interface Kabelende { farbe: Farbe; form: Form }
+export interface KabelAufgabe { art: 'kabel'; kabel: Kabelende[]; stecker: Kabelende[]; /** Je Kabel der Stecker, in dem es steckt. */ verbunden: (number | null)[] }
+export interface Socke { farbe: Farbe; muster: Muster }
+export interface SockenAufgabe { art: 'socken'; socken: Socke[]; /** Schon zusammengelegt? Je Socke. */ weg: boolean[] }
+export type Spielaufgabe = KesselAufgabe | FliegeAufgabe | SuppeAufgabe | KabelAufgabe | SockenAufgabe;
+
+/** Ein Zug im Minispiel. Das Spiel steht dabei, damit ein Nachzügler nicht im nächsten Spiel landet. */
+export type SpielZug =
+  /** Finger auf dem Kessel (es fließt) oder losgelassen. */
+  | { spiel: 'kessel'; haelt: boolean }
+  /** Dorthin geschlagen, im Feld von 0 bis 1. */
+  | { spiel: 'fliege'; x: number; y: number }
+  /** Stellung des Löffels in Bogenmaß, -PI bis PI, etwa 10- bis 20-mal je Sekunde. */
+  | { spiel: 'suppe'; winkel: number }
+  | { spiel: 'kabel'; kabel: number; stecker: number }
+  /** Zwei Stellen in der Liste der Socken. */
+  | { spiel: 'socken'; a: number; b: number };
 
 // ---------------------------------------------------------------- Nachschub
 
@@ -389,7 +455,9 @@ export type AlienAktion =
   | { art: 'hand'; x: number; z: number; greift: boolean }
   /** Dort, wo die Hand gerade ist. */
   | { art: 'klopfen' }
-  | { art: 'schuetteln' };
+  | { art: 'schuetteln' }
+  /** Ein Zug im Minispiel. `nr` zählt das Gerät hoch, je Spiel ab 1 (Sicht: pflicht.eigen.nr); jede Nummer gilt nur einmal. */
+  | { art: 'spiel'; nr: number; zug: SpielZug };
 
 export type Aktion = MenschAktion | AlienAktion;
 
@@ -426,6 +494,16 @@ export type EreignisInhalt =
   /** `hoehe`: So tief ging es, gemessen vom Absprung. */
   | ({ art: 'landung'; mensch: MenschId; hoehe: number } & Punkt3)
   | { art: 'entkommen'; mensch: MenschId }
+  /** Etwas im Haus ruft: Gleich muss das Alien weg. */
+  | { art: 'alienRuf'; spiel: SpielArt }
+  | { art: 'alienGeht' }
+  | { art: 'alienKommt' }
+  /** Es sitzt wieder da und sieht alles. */
+  | { art: 'alienDa' }
+  /** Nur für das Alien: ein Schritt geschafft oder ein Fehler. */
+  | { art: 'spielZug'; gut: boolean }
+  /** Nur für das Alien. `schnell`: Die Klopfpause ist damit weg. */
+  | { art: 'spielFertig'; schnell: boolean }
   | { art: 'endspurt' }
   | { art: 'ende'; ergebnis: Ergebnis | null };
 
@@ -474,6 +552,33 @@ export interface BauwerkSicht extends BauwerkLage { wackelt: number }
 
 export interface GlasSicht extends Punkt { nr: GlasNr; insassen: MenschId[]; fortschritt: number }
 
+/** Was das Alien von seinem Minispiel sieht: nur, was man zum Spielen sehen muss. */
+export type SpielSicht =
+  /** Nur der Becher, der gerade dran ist. Füllstand = (jetzt - haeltSeit) * tempo; das Gerät rechnet ab dem eigenen Druck. */
+  | { art: 'kessel'; becher: Becher | null; voll: number; anzahl: number; haeltSeit: number | null }
+  /** Wo sie gerade ist, ohne wohin sie fliegt. `runde` springt mit jedem Treffer, dann nicht zwischen den Orten gleiten. */
+  | { art: 'fliege'; x: number; y: number; runde: number; anzahl: number; umkreis: number }
+  /** `hast` 0 bis 1: bei 1 spritzt es. */
+  | { art: 'suppe'; runden: number; anzahl: number; hast: number }
+  | { art: 'kabel'; kabel: Kabelende[]; stecker: Kabelende[]; verbunden: (number | null)[] }
+  | { art: 'socken'; socken: (Socke & { weg: boolean })[] };
+
+export interface PflichtSicht {
+  stufe: PflichtStufe;
+  spiel: SpielArt;
+  /** Nur für das Alien. Die Menschen sollen nicht ausrechnen können, wie lange es noch dauert. */
+  eigen?: {
+    seit: number;
+    /** Zuletzt verbrauchte Zugnummer; der nächste Zug braucht eine höhere. */
+    nr: number;
+    /** Restsekunden, in denen das Spiel nach einem Fehler nichts annimmt. */
+    sperre: number;
+    fertig: boolean;
+    /** Nur in der Stufe `weg`. */
+    aufgabe: SpielSicht | null;
+  };
+}
+
 export interface AlienSicht {
   hand: Punkt3;
   greift: boolean;
@@ -485,6 +590,7 @@ export interface AlienSicht {
   klopft: Alien['klopft'];
   schuettelt: Alien['schuettelt'];
   geblendet: boolean;
+  pflicht: PflichtSicht | null;
   /** Wie viele Teile es noch verlieren kann; welche, weiß nur es selbst. */
   tascheZahl: number;
   /** Nur für das Alien selbst. */
@@ -504,7 +610,10 @@ export interface Sicht {
   /** `figur`: die eigene Figur für die Vorhersage, ungerundet; beim Alien und nach dem Entkommen null. */
   ich: { sitz: number; rolle: Rolle; mensch: MenschId | null; ack: number; figur: Lauffigur | null };
   sitze: Sitz[];
-  /** Ohne Entkommene; beim Alien auch ohne Verdeckte und leer, solange es geblendet ist. */
+  /**
+   * Ohne Entkommene; beim Alien auch ohne Verdeckte und leer, solange es geblendet ist. Solange es weg ist (istWeg), sind bei
+   * ihm Menschen, Teile, Baustellen, Bauwerke und Zusätze leer, Gläser und Nachschub in Ruhe und `stand` von vorhin.
+   */
   menschen: MenschSicht[];
   stand: MenschStand[];
   /** Beim Alien ohne alles, was unter einer Plattform liegt. */
