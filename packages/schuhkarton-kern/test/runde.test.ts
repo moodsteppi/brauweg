@@ -9,8 +9,9 @@ import { runde, sitze, takte } from './hilfe.js';
 const GANZ = (4 * ZEITEN.tag + 3 * ZEITEN.nacht) * TAKT;
 
 for (const menschen of [1, 2, 3] as const) {
-  test(`Runde mit Bots im Leerlauf läuft bis zum Ende (${menschen} Menschen)`, () => {
-    const r = runde(menschen, 11, true);
+  // Ohne Bots: Die spielen und beenden die Runde oft früher. Ganze Runden mit Bots prüft bots.test.ts.
+  test(`Runde, in der niemand etwas drückt, läuft bis zum Ende (${menschen} Menschen)`, () => {
+    const r = runde(menschen, 11);
     const phasen: string[] = [];
     let n = 0;
     while (!r.vorbei && n < 20_000) {

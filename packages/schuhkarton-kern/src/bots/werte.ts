@@ -42,7 +42,8 @@ export const MENSCH_BOT = {
   herausschluepfen: 0.5,
   /** So lange wartet er, dass das Alien wegsieht, bevor er Material holt. */
   geduld: [4, 12] as Spanne,
-  graben: { laut: [0.65, 0.95] as Spanne, leise: 0.35, zuZweitBis: 0.3, ende: 1 },
+  /** `knapp`: So weit bleibt er unter der Reichweite. Mehr geht am Bett nicht, näher als etwa 0,6 m kommt dort niemand heran. */
+  graben: { laut: [0.65, 0.95] as Spanne, leise: 0.35, zuZweitBis: 0.3, ende: 1, knapp: 0.02 },
   /** Kiste: ab wann er sich in die Nähe stellt, wie oft er schon nachts einsteigt, und wie oft er sich vor den Augen des Alien traut. */
   kiste: { naehe: 14, nachts: 0.55, vorlauf: 0.3, mut: 0.4 },
   turm: { luft: 0.35, ablage: 1.4, vorschub: 0.55 },
@@ -77,9 +78,12 @@ export const ALIEN_BOT = {
   waehlen: [0.6, 1.8] as Spanne,
   /** brav, mittel, gefährlich. Vorsichtig wird es, wenn ein Loch gefunden wurde. */
   dinge: { sonst: [0.42, 0.33, 0.25], vorsichtig: [0.62, 0.28, 0.1] },
-  /** Verdacht je Möbel: Was ihn nährt, wie er nachlässt (je Sekunde), und ab wann geprüft wird. */
+  /**
+   * Verdacht je Möbel: Was ihn nährt, wie er nachlässt (je Sekunde), und ab wann geprüft wird. Nachtlärm allein bleibt
+   * knapp unter der Schwelle: Er nennt nur das Zimmer. Erst mit einer zweiten Beobachtung wird daraus eine Prüfung.
+   */
   verdacht: {
-    nachtlaerm: 0.11, nachtHoechstens: 1.6, imLicht: 1.8, verschwunden: 1.1, verschwundenNach: 4, nah: 1.3,
+    nachtlaerm: 0.11, nachtHoechstens: 1.4, imLicht: 1.8, verschwunden: 1.1, verschwundenNach: 4, nah: 1.3,
     verlust: 0.006, ab: [1.5, 2.6] as Spanne, knapp: 0.8,
   },
   pruefen: { frueh: 6, abstand: 1, dauer: 5 },

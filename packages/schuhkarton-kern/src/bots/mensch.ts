@@ -416,7 +416,7 @@ export const botMensch: RegelteilFabrik<BotKontext> = () => {
         case 'hinaus': {
           const loch = s.wege.tunnel.find((o) => o.id === v.tunnel);
           if (!loch) return fertig();
-          if (geh(loch, (p) => weit(p, loch) <= TUNNEL.reichweite - 0.1) && bereit() && geduldig()) drueck({ art: 'benutzen', ...(loch.verdecktVon === null ? {} : { ziel: loch.verdecktVon }) });
+          if (geh(loch, (p) => weit(p, loch) <= TUNNEL.reichweite - B.graben.knapp) && bereit() && geduldig()) drueck({ art: 'benutzen', ...(loch.verdecktVon === null ? {} : { ziel: loch.verdecktVon }) });
           return;
         }
         case 'graben': return graben(v);
@@ -480,7 +480,7 @@ export const botMensch: RegelteilFabrik<BotKontext> = () => {
     }
 
     function graben(v: { ort: Punkt; moebel: number | null }): void {
-      const da = (p: Punkt): boolean => weit(p, v.ort) <= TUNNEL.reichweite - 0.1;
+      const da = (p: Punkt): boolean => weit(p, v.ort) <= TUNNEL.reichweite - B.graben.knapp;
       if (s.laerm.pegel > kopf.grabLaut || s.alien.wach) kopf.grabpause = true;
       else if (s.laerm.pegel < B.graben.leise) kopf.grabpause = false;
       if (!geh(v.ort, da)) return;

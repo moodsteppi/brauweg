@@ -31,8 +31,8 @@ async function aufbau(t: TestContext, wiederkommen = 45_000) {
     });
     ws.on('close', (code) => { stand.zu = code; });
     await new Promise<void>((r, f) => { ws.once('open', () => r()); ws.once('error', f); });
-    const bis = async <T>(was: string, pruefe: () => T | null | undefined | false): Promise<T> => {
-      const ende = Date.now() + 5000;
+    const bis = async <T>(was: string, pruefe: () => T | null | undefined | false, frist = 5000): Promise<T> => {
+      const ende = Date.now() + frist;
       while (Date.now() < ende) {
         const e = pruefe();
         if (e) return e;
@@ -181,6 +181,45 @@ test('Lobby: nur der Gastgeber stellt ein, Bots füllen auf, voll ist voll', asy
   anna.senden({ t: 'start' });
   const s = await ben.bis('Sicht', () => ben.stand.sicht);
   assert.deepEqual(s.sitze.map((x) => [x.rolle, x.bot]), [['mensch', false], ['mensch', false], ['alien', true], ['mensch', true]]);
+});
+
+/** Ob sich eine Figur seit dem ersten Blick mindestens so weit bewegt hat. Wer gerade versteckt ist, fehlt in der Sicht. */
+const laeuftLos = (l: Leitung, sitz: number, weit = 0.5) => {
+  // Figuren zählen ab 0 in der Reihenfolge der Menschensitze.
+  const id = l.stand.sicht!.sitze.filter((x) => x.rolle === 'mensch').findIndex((x) => x.nr === sitz);
+  const figur = () => l.stand.sicht!.menschen.find((f) => f.id === id), von = figur()!;
+  return l.bis(`Bot auf Sitz ${sitz} läuft`, () => { const f = figur(); return f && Math.hypot(f.x - von.x, f.z - von.z) > weit; }, 20_000);
+};
+
+for (const rolle of ['alien', 'mensch'] as const) {
+  test(`Sofort spielen: Eine einzelne Person als ${rolle} hat gleich eine volle Runde, und die Bots spielen`, async (t) => {
+    const { verbinden } = await aufbau(t);
+    const anna = await verbinden();
+    // Dieselben Nachrichten, die der Knopf im Client schickt.
+    anna.senden({ t: 'neu', v, name: 'Anna', plaetze: 3 });
+    const { ich } = await anna.warte('zugang');
+    anna.senden({ t: 'alien', wer: rolle === 'alien' ? ich : 'bot' });
+    anna.senden({ t: 'start' });
+    const s = await anna.bis('Sicht', () => anna.stand.sicht);
+    assert.equal(s.ich.rolle, rolle);
+    assert.deepEqual(s.sitze.map((x) => x.rolle).sort(), ['alien', 'mensch', 'mensch']);
+    assert.deepEqual(s.sitze.filter((x) => !x.bot).map((x) => x.nr), [s.ich.sitz], 'alle anderen Sitze sind Bots');
+    const { blick } = s.alien;
+    await Promise.all([
+      ...s.sitze.filter((x) => x.bot && x.rolle === 'mensch').map((x) => laeuftLos(anna, x.nr)),
+      rolle === 'mensch' && anna.bis('Alien-Bot sieht sich um', () => { const b = anna.stand.sicht!.alien.blick; return Math.hypot(b.x - blick.x, b.z - blick.z) > 0.5; }, 20_000),
+    ]);
+  });
+}
+
+test('Verlassen: Der Bot spielt die Figur sofort weiter', async (t) => {
+  const { verbinden } = await aufbau(t);
+  const { anna, ben, sb } = await zuZweit(verbinden);
+  await new Promise((r) => { setTimeout(r, 300); });
+  assert.equal(anna.stand.sicht!.menschen[0]!.tempo, 0, 'ohne Eingabe steht sie');
+  ben.senden({ t: 'verlassen' });
+  await anna.bis('Bot', () => anna.stand.sicht!.sitze[sb.ich.sitz]!.bot);
+  await laeuftLos(anna, sb.ich.sitz);
 });
 
 test('Verlassen: Der Bot übernimmt sofort, der Gastgeber wechselt, der letzte schließt den Raum', async (t) => {
