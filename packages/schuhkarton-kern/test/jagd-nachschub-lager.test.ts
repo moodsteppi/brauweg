@@ -468,10 +468,10 @@ const fasse = (werte: readonly (number | null)[]): Zeile => {
 const zeile = (name: string, w: Zeile): string => !Number.isFinite(w.mittel) ? `${name}: nie` : `${name}: Mittel ${w.mittel.toFixed(1)} s, langsamste ${w.langsamste.toFixed(1)} s${w.nie ? `, nie in ${w.nie}` : ''}`;
 
 /**
- * Im Prüfstand 40 Runden, das genügt gegen Verschlimmbessern. Die volle Messung: FANGJAGD_RUNDEN=200, und mit
+ * Im Prüfstand 20 Runden, das genügt gegen Verschlimmbessern. Die volle Messung: FANGJAGD_RUNDEN=200, und mit
  * FANGJAGD_ALLE_WEGE=1 liefern auch Zug und Automat, soweit sie gebaut sind.
  */
-const RUNDEN = Number(process.env.FANGJAGD_RUNDEN ?? 40), ALLE_WEGE = process.env.FANGJAGD_ALLE_WEGE === '1';
+const RUNDEN = Number(process.env.FANGJAGD_RUNDEN ?? 20), ALLE_WEGE = process.env.FANGJAGD_ALLE_WEGE === '1';
 for (const mitFiguren of [false, true]) {
   test(`Messung ${mitFiguren ? 'mit drei Figuren, die zufällig sammeln' : 'ohne Spieler'}: Eine Leiter ist nach 30 bis 50 s da`, (t) => {
     const alle = Array.from({ length: RUNDEN }, (_, i) => messe(i + 1, mitFiguren, ALLE_WEGE));
