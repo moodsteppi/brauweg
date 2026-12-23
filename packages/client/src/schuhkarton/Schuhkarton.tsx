@@ -7,6 +7,7 @@ import type { Aktion } from '@brauweg/schuhkarton-kern/typen';
 import { api, ApiError } from '../api';
 import { apiBase } from '../laufzeit';
 import { imUmfang } from '../umfang';
+import { verbindeKlang } from './klanganschluss';
 import { ladeZugang, Netz } from './netz';
 import { Spielflaeche } from './oberflaeche/Spielflaeche';
 import { grundText, wort } from './text';
@@ -46,6 +47,9 @@ export default function Schuhkarton(): ReactNode {
 
   const raum = stand.lobby?.code ?? null;
   useEffect(() => { if (raum) setzeAdresse(raum); }, [raum]);
+
+  const rolle = stand.kopf?.rolle;
+  useEffect(() => (rolle ? verbindeKlang(netz, rolle) : undefined), [netz, rolle]);
 
   const tu = useCallback((a: Aktion) => netz.senden({ t: 'tun', a }), [netz]);
   const verlassen = useCallback(() => { netz.verlassen(); setzeAdresse(null); setCode(''); }, [netz]);

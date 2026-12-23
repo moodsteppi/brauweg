@@ -8,6 +8,8 @@ import Schuhkarton, { saubererCode } from './Schuhkarton';
 
 const me = vi.hoisted(() => vi.fn());
 vi.mock('../api', async (echt) => { const m = await echt<typeof import('../api')>(); return { ...m, api: { ...m.api, me } }; });
+// jsdom kann keinen Ton; der Anschluss hat seinen eigenen Test.
+vi.mock('./klanganschluss', () => ({ verbindeKlang: () => () => undefined }));
 const offen = vi.hoisted(() => ({ wert: true }));
 vi.mock('../umfang', async (echt) => ({ ...(await echt<typeof import('../umfang')>()), imUmfang: () => offen.wert }));
 
