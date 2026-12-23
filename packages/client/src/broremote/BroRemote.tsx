@@ -125,6 +125,8 @@ export function BroRemote(): React.JSX.Element {
       if (!window.location.hash) return;
       const link = `${apiBase || window.location.origin}/broremote${window.location.hash}`;
       history.replaceState(null, '', '/broremote');
+      // Ein früher angetippter Bau-Scan darf eine Einladung nicht als Bro Building Battle überschreiben: Das Spiel nennt erst der Raum.
+      setBauScan(false);
       if (kanal.current) {
         setFrage({ text: 'Für diese Einladung die aktuelle Lobby verlassen?', bestaetigen: 'Lobby wechseln', ausfuehren: () => { schliessen(); setSpiel(true); setNurBeitritt(true); setEintrag(link); } }); return;
       }
