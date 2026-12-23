@@ -2685,3 +2685,12 @@
     height: 16px;
   }
 }
+
+/* Tablet quer: Das Regal wächst mit der Breite der Spalte (41,6 cqw), das Fenster ist aber nur
+   rund 750 px hoch. In der Gruppe kam noch die Statuszeile dazu, und „Spielen“ rutschte zur
+   Hälfte unter die Fußleiste. Bühne und Regal richten sich hier deshalb nach der Höhe. */
+html.tablet.tablet-quer .sg .sg-regalbuehne {
+  align-self: center;
+  width: min(calc(100% + 28px), 62dvh);
+  margin-inline: 0;
+}
