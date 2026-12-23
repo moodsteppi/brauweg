@@ -156,7 +156,7 @@ export default {
   'schuhkarton.jagd.uebung.holen': 'Geh zum Brett und nimm es.',
   'schuhkarton.jagd.uebung.waehlen': 'Tipp auf „Bauen“ und wähl die Leiter.',
   'schuhkarton.jagd.uebung.hinstellen': 'Geh zur Wand und stell sie hin.',
-  'schuhkarton.jagd.uebung.einlegen': 'Leg dein Brett ein.',
+  'schuhkarton.jagd.uebung.einlegen': 'Leg deine Teile ein.',
   'schuhkarton.jagd.uebung.bauen': 'Halte „Bauen“, bis die Leiter steht.',
   'schuhkarton.jagd.uebung.hoch': 'Hoch zum Rand!',
   'schuhkarton.jagd.uebung.aussteigen': 'Halte „Raus!“',

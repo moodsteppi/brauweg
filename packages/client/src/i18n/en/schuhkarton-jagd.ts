@@ -144,7 +144,7 @@ export default {
   'schuhkarton.jagd.uebung.holen': 'Go to the board and take it.',
   'schuhkarton.jagd.uebung.waehlen': 'Tap “Build” and pick the ladder.',
   'schuhkarton.jagd.uebung.hinstellen': 'Go to the wall and place it.',
-  'schuhkarton.jagd.uebung.einlegen': 'Add your board.',
+  'schuhkarton.jagd.uebung.einlegen': 'Add your parts.',
   'schuhkarton.jagd.uebung.bauen': 'Hold “Build” until the ladder stands.',
   'schuhkarton.jagd.uebung.hoch': 'Up to the rim!',
   'schuhkarton.jagd.uebung.aussteigen': 'Hold “Get out!”',

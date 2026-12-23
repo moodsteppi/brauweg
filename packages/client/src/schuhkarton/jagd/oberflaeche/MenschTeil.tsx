@@ -69,14 +69,14 @@ function Zeichenknopf({ offen, gezeigt, onUm, onWahl }: { offen: boolean; gezeig
 
 export function Knoepfe({ mensch, geist, zeichenOffen, onTun, onSpringen, onBauen, onZeichenUm, onZeichen }: {
   mensch: MenschLage; geist: Geist | null; zeichenOffen: boolean;
-  onTun: (an: boolean) => void; onSpringen: (an: boolean) => void; onBauen: () => void; onZeichenUm: () => void; onZeichen: (z: Zeichen) => void;
+  onTun: (an: boolean) => void; onSpringen: (an: boolean) => void; onBauen: () => void; /** null: ohne Zeichen, wie in der Übung. */ onZeichenUm: (() => void) | null; onZeichen: (z: Zeichen) => void;
 }): ReactNode {
   const { tat, frei } = mensch;
   // In der Hand und beim Mithelfen zählt nur schnelles Tippen: ein einziger, großer Knopf statt vier.
   const tippen = tat.art === 'zappeln' || tat.art === 'helfen';
   return (
     <div className="skj-knoepfe" data-tippen={tippen || undefined}>
-      {tat.art !== 'zappeln' && <Zeichenknopf offen={zeichenOffen} gezeigt={mensch.zeichen} onUm={onZeichenUm} onWahl={onZeichen} />}
+      {tat.art !== 'zappeln' && onZeichenUm && <Zeichenknopf offen={zeichenOffen} gezeigt={mensch.zeichen} onUm={onZeichenUm} onWahl={onZeichen} />}
       {frei && (
         <button type="button" className="skj-klein skj-bauen" aria-label={geist ? t('schuhkarton.zurueck') : undefined} {...beimDruck(onBauen)}>
           {geist ? <><BauwerkBild art={geist.bauwerk} /><i><Kreuzbild /></i></> : <Hammerbild />}

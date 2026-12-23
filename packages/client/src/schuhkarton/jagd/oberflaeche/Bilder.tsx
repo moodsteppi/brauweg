@@ -99,6 +99,13 @@ const RUF: Record<SpielArt, ReactNode> = {
   kabel: <><path d="M24 4a13 13 0 0 1 7 24v5H17v-5a13 13 0 0 1 7-24Z" fill={papier} /><path d="M18 39h12m-9 5h6" /><path d="M8 6 40 40" stroke={terrakotta} strokeWidth="5" /></>,
   socken: <><path d="M6 5h17v18l10 8a7 7 0 0 1-8 11L9 33a7 7 0 0 1-3-6Z" fill={terrakotta} /><path d="M6 12h17" stroke={creme} strokeWidth="4" /><path d="M36 6v.1M42 15v.1M35 20v.1" stroke={blaugrau} strokeWidth="7" /></>,
 };
+/** Dieselben Zeichnungen als Gruppe, für die großen Bilder in Anleitung und Übung. (x, y) ist die Mitte, 48 breit. */
+const Gruppe = ({ x, y, s = 1, children }: { x: number; y: number; s?: number; children: ReactNode }): ReactNode => (
+  <g transform={`translate(${x} ${y}) scale(${s}) translate(-24 -24)`} fill="none" stroke={FARBE.tinte} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">{children}</g>
+);
+type Lage = { x: number; y: number; s?: number };
+export const TeilG = ({ art, ...lage }: Lage & { art: TeilArt }): ReactNode => <Gruppe {...lage}>{TEIL[art]}</Gruppe>;
+export const RufG = ({ spiel, ...lage }: Lage & { spiel: SpielArt }): ReactNode => <Gruppe {...lage}>{RUF[spiel]}</Gruppe>;
 export const RufBild = ({ spiel }: { spiel: SpielArt }): ReactNode => <Bild>{RUF[spiel]}</Bild>;
 
 export const Glasbild = (): ReactNode => <Bild><Glasform /></Bild>;

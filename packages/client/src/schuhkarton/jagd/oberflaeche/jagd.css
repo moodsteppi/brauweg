@@ -139,7 +139,7 @@
 
 /* ------------------------------------------------ Anpassen */
 /* Großer Bildschirm: weiter weg, also größer. Die Schilder bleiben draußen, ihr Platz ist in echten Pixeln gerechnet. */
-@media (min-width: 1200px) and (min-height: 640px) { .skj-ebene { zoom: 1.25; } }
+@media (min-width: 1200px) and (min-height: 640px) { .skj-ebene { zoom: calc(1.25 / var(--pc-zoom, 1)); } }
 @media (max-width: 780px) {
   .skj-rechts { max-width: calc(100% - var(--links) - var(--rechts) - 236px); }
   .skj-pille { padding: 4px 9px; font-size: 15px; }
