@@ -71,6 +71,9 @@ export interface Alien {
 /** Ruhelage der Kopfmitte: über der Wand, hinter z = 9. */
 const KOPFORT = new Vector3(0, 8.6, 11.95);
 const HALS_GELENKE = 6;
+/** So weit neben der Sichtlinie verdeckt die Hand kein Auge mehr. */
+const HAND_FREI = 3.6;
+const AUSWEICHEN_MAX = 7;
 
 export function baueAlien({ guete, lampenlicht = false }: Bauart): Alien {
   const fein = guete === 'hoch';
@@ -126,6 +129,7 @@ export function baueAlien({ guete, lampenlicht = false }: Bauart): Alien {
   let zeit = 0;
   let atemPhase = 0;
   let mitteX = 9;
+  let ausweichen = 0;
 
   const blickziel = new Vector3(9, 0.8, 2.5);
   const handort = new Vector3();
@@ -154,6 +158,46 @@ export function baueAlien({ guete, lampenlicht = false }: Bauart): Alien {
 
   /** Die Finger legen sich nur auf die Rückwand, wenn dort auch ein Haus steht. */
   const blickInsHaus = () => mitteX > 1 && mitteX < 17 && blickziel.z < 7;
+
+  /**
+   * So weit rückt der Kopf zur Seite, damit ihm der eigene Greifarm nicht im
+   * Weg ist: Schwebt die Hand zwischen Gesicht und Blickziel, sähe der
+   * angeschaute Mensch sonst nur Finger, und auf dem Weg zur Schulter liefe der
+   * Arm mitten durch den Kopf. Er weicht immer vom Arm weg, also nach -x.
+   */
+  function platzFuerArm(kopfmitte: Vector3): number {
+    if (!handAn || haltung.liegen > 0.5) return 0;
+    let schieben = 0;
+
+    const hand = greifarm.greifpunkt;
+    const auge = kopf.blickpunkt;
+    // Anteil des Wegs vom Angeschauten zum Kopf, auf dem die Hand schwebt.
+    const t = (hand.z - auge.z) / Math.max(1, kopfmitte.z - auge.z);
+    if (t > 0.15 && t < 1) {
+      // Über dem Greifpunkt sitzen Finger und Teller, etwa drei Einheiten hoch.
+      const hoehe = auge.y + (kopfmitte.y - auge.y) * t - (hand.y + 1.5);
+      const quer = hand.x - (auge.x + (kopfmitte.x - auge.x) * t);
+      const verdeckt =
+        klemme((t - 0.15) / 0.2, 0, 1) *
+        klemme((4.5 - Math.abs(hoehe)) / 1.5, 0, 1) *
+        klemme((quer + HAND_FREI) / 1.2, 0, 1);
+      // Kommt die Hand von der anderen Seite, braucht er den weiteren Weg.
+      schieben = verdeckt * klemme((HAND_FREI - quer) / t, 0, 4.5 + klemme(-quer, 0, 2.5));
+    }
+
+    // Der Arm im Raum des Kopfs: Wie breit ist der Kopf dort, samt Armdicke?
+    const p = greifarm.verlauf;
+    for (let i = 0; i < (p.length - 1) * 2; i++) {
+      const j = i >> 1;
+      v.lerpVectors(p[j]!, p[j + 1]!, (i % 2) / 2);
+      const platz = 1 - ((v.y - kopfmitte.y) / 3.3) ** 2 - ((v.z - kopfmitte.z) / 3.7) ** 2;
+      if (platz <= 0) continue;
+      const halb = 4.6 * Math.sqrt(platz);
+      const quer = v.x - kopfmitte.x;
+      if (Math.abs(quer) < halb) schieben = Math.max(schieben, halb - quer);
+    }
+    return -Math.min(AUSWEICHEN_MAX, schieben);
+  }
 
   function stelleGreifhand(): void {
     if (handAn && (haltung.liegen < 0.5 || greifarm.haelt)) {
@@ -216,7 +260,7 @@ export function baueAlien({ guete, lampenlicht = false }: Bauart): Alien {
       case 'lampe':
         // Hoch und dicht am Blickziel: Von weiter weg fingen die Zwischenwände
         // das Licht ab, und es landete im Nebenzimmer.
-        ort.set((mitteX + kopf.blickpunkt.x) / 2 - 4.4, 9.2, 7.2);
+        ort.set((mitteX + kopf.blickpunkt.x) / 2 - 4.4 + ausweichen, 9.2, 7.2);
         richtung.set(0.5, 0.2, -0.85).normalize();
         links.form = 'greifen';
         links.griff = 0.56;
@@ -253,6 +297,8 @@ export function baueAlien({ guete, lampenlicht = false }: Bauart): Alien {
     setzeRumpf(rumpf, mitteX, hub, hilfe);
 
     w.set(mitteX + klemme((blickX - mitteX) * 0.25, -2, 2), KOPFORT.y + haltung.hoehe, KOPFORT.z - haltung.naehe);
+    ausweichen = zieh(ausweichen, platzFuerArm(w), 6, dt);
+    w.x += ausweichen;
     if (haltung.liegen > 0.001) {
       v.set(mitteX, 2.6, 9.7);
       w.lerp(v, haltung.liegen);

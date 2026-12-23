@@ -99,6 +99,7 @@ export class Arm {
         return farbe(t > 0.36 && t < 0.42 ? FARBE.creme : FARBE.blaugrau);
       },
     });
+    for (const k of wurzel.children.slice(-ARM_GELENKE)) k.name = `arm${seite}`;
     const teller = netz.neuerKnochen(wurzel);
     this.teller = teller.knochen;
     netz.kugel(teller.nummer, new Vector3(0, 0.05, 0), new Vector3(1.04, 0.86, 0.84), fein ? [16, 24] : [12, 18], {
@@ -118,6 +119,11 @@ export class Arm {
       );
     }
     wurzel.add(this.halter);
+  }
+
+  /** Mittellinie des Arms von der Schulter zum Handgelenk, Stand des letzten Bildes. */
+  get verlauf(): readonly Vector3[] {
+    return this.arm.punkte;
   }
 
   get haelt(): Object3D | null {
