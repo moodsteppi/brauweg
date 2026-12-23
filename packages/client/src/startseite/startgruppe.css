@@ -2653,11 +2653,23 @@
     min-width: 44px;
   }
 }
-/* Bei 360 px stieß „Regeln auswählen“ rechts an den Plattenrand. */
+/* Bei 360 px stieß „Regeln auswählen“ rechts an den Plattenrand, und zu dritt lief „Nur wir“ über seine Platte. */
 @media (max-width: 380px) {
+  .sg .sg-wahlleiste .sg-chips:not(.sg-chips-team):has(> :nth-child(3)) button {
+    padding-inline: 0;
+    border-inline-width: 4px;
+    font-size: 11px;
+  }
+  .sg .sg-wahlleiste:has(.sg-chips:not(.sg-chips-team) > :nth-child(3)) {
+    grid-template-columns: minmax(0, 12fr) minmax(0, 13fr);
+  }
   .sg .sg-wahlleiste .sg-optionen-knopf {
     gap: 4px;
     padding: 0 4px;
     font-size: 12px;
+  }
+  .sg .sg-wahlleiste .sg-optionen-knopf img {
+    width: 16px;
+    height: 16px;
   }
 }
