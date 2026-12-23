@@ -16,7 +16,10 @@ export class Granaten {
   private m4 = new THREE.Matrix4();
   /** 20.12.: Raketen (Raketenwerfer) – fliegen gerade, Flamme hinten, Rauchspur aus einem Vorrat an Kugeln */
   private raketen = new Map<number, { o: THREE.Object3D; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; puff: number }>();
-  private rauch: { m: THREE.Mesh; t: number }[] = []; private rauchNr = 0;
+  /** 23.12.: Rauchspur als EIN Netz mit 48 Instanzen (vorher 48 Kugeln mit je eigenem Material = bis 48 Zeichenaufrufe je Rakete);
+   *  Deckkraft je Instanz über das Attribut `deck` */
+  private rauch: { x: number; y: number; z: number; t: number }[] = []; private rauchNr = 0;
+  private rauchNetz: THREE.InstancedMesh; private rauchDeck: THREE.InstancedBufferAttribute;
   /** 19.12.: wie der Server – Wände prallen ab (welt.strahl, Anteil < 1 = blockiert), im Obergeschoss ist der eigene Fußboden der Boden */
   constructor(private hoehe: (x: number, y: number) => number, private strahl?: (x0: number, y0: number, x1: number, y1: number, z: number) => number) {
     this.vorlage.scale.setScalar(1.4); this.flasche.scale.setScalar(1.3);
@@ -30,10 +33,17 @@ export class Granaten {
     this.ring.renderOrder = 5; this.ring.visible = false;
     this.gruppe.add(this.bahn, this.ring, this.flaeche);
     const rm = new THREE.IcosahedronGeometry(0.2, 2);
-    for (let k = 0; k < 48; k++) {
-      const m = new THREE.Mesh(rm, new THREE.MeshBasicMaterial({ color: 0xd8d4cc, transparent: true, opacity: 0, depthWrite: false }));
-      m.visible = false; m.frustumCulled = false; this.gruppe.add(m); this.rauch.push({ m, t: 9 });
-    }
+    this.rauchDeck = new THREE.InstancedBufferAttribute(new Float32Array(48), 1).setUsage(THREE.DynamicDrawUsage);
+    rm.setAttribute('deck', this.rauchDeck);
+    const rauchStoff = new THREE.MeshBasicMaterial({ color: 0xd8d4cc, transparent: true, depthWrite: false });
+    rauchStoff.onBeforeCompile = (sh) => {
+      sh.vertexShader = 'attribute float deck; varying float vDeck;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvDeck = deck;');
+      sh.fragmentShader = 'varying float vDeck;\n' + sh.fragmentShader.replace('#include <alphatest_fragment>', '#include <alphatest_fragment>\ndiffuseColor.a *= vDeck;');
+    };
+    this.rauchNetz = new THREE.InstancedMesh(rm, rauchStoff, 48);
+    this.rauchNetz.name = 'raketenrauch'; this.rauchNetz.count = 0; this.rauchNetz.frustumCulled = false;
+    this.rauchNetz.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.gruppe.add(this.rauchNetz);
+    for (let k = 0; k < 48; k++) this.rauch.push({ x: 0, y: 0, z: 0, t: 9 });
   }
   rakete(id: number, x: number, y: number, z: number, vx: number, vy: number, vz: number) {
     const o = (this.rakVorlage ??= this.raketeBauen()).clone();
@@ -58,7 +68,7 @@ export class Granaten {
   }
   private puff(x: number, y: number, z: number) {
     const r = this.rauch[this.rauchNr++ % this.rauch.length];
-    r.t = 0; r.m.visible = true; r.m.position.set(x + (Math.random() - 0.5) * 0.1, z + (Math.random() - 0.5) * 0.1, -y);
+    r.t = 0; r.x = x + (Math.random() - 0.5) * 0.1; r.y = z + (Math.random() - 0.5) * 0.1; r.z = -y;
   }
 
   /** Vorschau zeigen (an = F gehalten) für Figur an (x, y, z), Blick w, Fadenkreuz-Steigung s */
@@ -105,13 +115,17 @@ export class Granaten {
       r.puff -= dt;
       if (r.puff <= 0) { r.puff = 0.018; const v = Math.hypot(r.vx, r.vy, r.vz) || 1; this.puff(r.x - (r.vx / v) * 0.6, r.y - (r.vy / v) * 0.6, r.z - (r.vz / v) * 0.6); }
     }
+    let n = 0;
     for (const r of this.rauch) {
-      if (!r.m.visible) continue;
+      if (r.t > 1.4) continue;
       r.t += dt;
-      if (r.t > 1.4) { r.m.visible = false; continue; }
-      r.m.scale.setScalar(0.6 + r.t * 3.4); r.m.position.y += dt * 0.5;
-      (r.m.material as THREE.MeshBasicMaterial).opacity = 0.42 * (1 - r.t / 1.4) ** 1.5;
+      if (r.t > 1.4) continue;
+      r.y += dt * 0.5;
+      this.m4.makeScale(0.6 + r.t * 3.4, 0.6 + r.t * 3.4, 0.6 + r.t * 3.4).setPosition(r.x, r.y, r.z);
+      this.rauchNetz.setMatrixAt(n, this.m4); this.rauchDeck.setX(n++, 0.42 * (1 - r.t / 1.4) ** 1.5);
     }
+    this.rauchNetz.count = n; this.rauchNetz.visible = n > 0;
+    if (n) { this.rauchNetz.instanceMatrix.needsUpdate = true; this.rauchDeck.needsUpdate = true; }
     for (const [id, f] of this.fluege) {
       f.t += dt;
       if (f.t > 3) { this.weg(id); continue; } // Zündung verpasst (Ereignis verloren)

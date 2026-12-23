@@ -1,11 +1,13 @@
 // Übernommen aus der Werkstatt (entwuerfe/pc-spiel/spiel/src/client/haupt.ts) per werkzeug/nach_broweg.py – dort ändern, nicht hier.
 // Göttingen Raid – Lauf-Prototyp: Stadt streamen, Bro laufen lassen, Schulterkamera.
+import { Fortschritt, Vorfahrt } from './kachelladen.ts';
 import { STUFEN, stufeCss, mitStufe } from '../../../raid-kern/src/seltenheit.ts';
 import { Schadenszahlen } from './schadenszahlen.ts';
 import { Granaten } from './granaten.ts';
 import { gaenseliesel } from './gaenseliesel.ts';
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
+import { ladebildStarten } from './ladebild.ts';
 import { weltAus } from '../../../raid-kern/src/weltLaden.ts';
 import type { Stufe } from '../../../raid-kern/src/stufen.ts';
 import { bewegen, neuerKoerper } from '../../../raid-kern/src/bewegung.ts';
@@ -27,9 +29,10 @@ import { klang, motorKlang as fliegerKlang } from './klang.ts';
 import { fremdeMotoren, motorKlang, type FremderMotor } from './autobild/motorklang.ts';
 import { Rutschbild } from './rutschbild.ts';
 import { Tacho } from './autobild/tacho.ts';
+import { Pings, teamFarbe } from './pings.ts';
 import { ARTEN, DINGE, MOLOTOW_R, BRAND_DAUER, SCHUSS_H, schussUrsprung, kugelWeg, aufheben, dingZeile, waffenWert, artInHand, inHand, zahlVon, vorrat, besteFern, rueckenWaffe, naechsterPlatz, stapelFrei, STAPEL_MAX, type Art, type InventarSicht, type Ort } from '../../../raid-kern/src/kampf.ts';
 import { AUSBAU } from '../../../raid-kern/src/versteck.ts';
-import { Stadt, FASSADEN_ZEIT, BODEN_NASS } from './stadt.ts';
+import { Stadt, FASSADEN_ZEIT, BODEN_NASS, BODEN_REGEN } from './stadt.ts';
 import { Hausdetail, type Person } from './hausdetail/index.ts';
 import { Geraeusche } from './geraeusche.ts';
 import { Baeume } from './baeume.ts';
@@ -39,11 +42,14 @@ import { bodenDetailEinrichten, bodenPlanen } from './bodendetail.ts';
 import { Kulissenautos } from './kulissenautos.ts';
 import { Rammbild } from './rammen/rammbild.ts';
 import { Truemmer } from './rammen/truemmer.ts';
-import { filmEinlegen, himmelStimmen } from './farbfilm.ts';
+import { BELICHTUNG_TAG, filmEinlegen, himmelStimmen } from './farbfilm.ts';
 import { Wolken } from './wolken.ts';
 import { kreuzHalten, kreuzVersatz, kugelZumKreuz, strahlAnFigur, strahlAus, type Strahl } from './zielblick.ts';
 import type { Stoerer } from './umwelt/typen.ts';
+import { Gluehwuermchen } from './gluehwuermchen.ts';
 import { Stimmung } from './stimmung.ts';
+import { Wetter } from './wetter.ts';
+import { LATERNEN, laternenKarte } from './laternen.ts';
 import { feuertonnenSetzen } from './feuerstellen.ts';
 import { treppenBauen, treppenNaehe } from './treppen.ts';
 import { Kisten, KISTEN_HELL } from './kisten.ts';
@@ -51,6 +57,7 @@ import { Abwurf } from './abwurf.ts';
 import { Flieger } from './flieger.ts';
 import { flugLage, ueberGebiet } from '../../../raid-kern/src/flug.ts';
 import { Raeder } from './raeder.ts';
+import { Aushaenge } from './aushang.ts';
 import { KAT } from '../../../raid-kern/src/haeuser.ts';
 import { Eingabe as EingabeGeraet, type Steuerung } from './eingabe.ts';
 import { Figur } from './figur.ts';
@@ -66,6 +73,7 @@ import { menueBauen } from './menue.ts';
 import { lagermenueBauen } from './lagermenue.ts';
 import { startmenue, regelwerkOeffnen } from './startmenue.ts';
 import { Einblenden } from './einblenden.ts';
+import { Anzeige, setzeHtml, setzeText, setzeStil, feuerKnopf as feuerKnopfZeigen, wurfKnopf, tasteZeichen, feuerArt } from './anzeige.ts';
 
 const params = new URLSearchParams(location.search);
 const HANDY = params.has('handy') || (matchMedia('(pointer: coarse)').matches && !params.has('pc'));
@@ -91,7 +99,9 @@ console.log(`[grafik] ${GPU_NAME || '?'} → ${HANDY ? 'handy' : ONBOARD ? 'onbo
 
 const hud = document.getElementById('hud')!;
 const ortAnzeige = document.getElementById('ort')!;
-const melde = (t: string) => { hud.textContent = t; };
+const melde = (t: string) => { setzeText(hud, t); }; // 23.12.: nur bei Änderung (lief mehrmals je Sekunde, auch unsichtbar)
+if (params.has('technik')) document.body.classList.add('technik');
+addEventListener('keydown', (e) => { if (e.code === 'F3') { e.preventDefault(); if (!e.repeat) document.body.classList.toggle('technik'); } });
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: params.has('aufnahme') });
 renderer.setPixelRatio(stufe.pixel);
@@ -103,7 +113,7 @@ filmEinlegen(renderer, params, !HANDY && !ONBOARD && !params.has('ohneao'));
 // (getProgramInfoLog) – das wartet, bis ANGLE/FXC fertig ist, auch wenn das Programm im Hintergrund schon bereit gemeldet hat
 // (Wahrzeichen-Fassade: 1,2 s Standbild beim Umschalten). Die Prüfung ist nur zum Entwickeln nötig: ?shaderpruefen schaltet sie ein.
 renderer.debug.checkShaderErrors = params.has('shaderpruefen');
-renderer.toneMappingExposure = 0.56;
+renderer.toneMappingExposure = BELICHTUNG_TAG;
 document.body.prepend(renderer.domElement);
 
 const szene = new THREE.Scene();
@@ -156,6 +166,17 @@ const einblenden = params.has('aufnahme') ? null : new Einblenden(renderer, szen
 const sky = new Sky(); sky.scale.setScalar(3500); szene.add(sky);
 const su = sky.material.uniforms;
 su.turbidity.value = 6; su.rayleigh.value = 1.4; su.mieCoefficient.value = 0.006; su.mieDirectionalG.value = 0.85; himmelStimmen(sky, params, !params.has('ohnewolken'));
+// 23.12.: Abendrot am Horizont, zur Sonne hin stärker, und ein Rest Nachtblau, damit der Himmel beim Wechsel zu den Sternen nie schwarz ist
+su.uGlut = { value: 0 };
+sky.material.fragmentShader = 'uniform float uGlut;\n' + sky.material.fragmentShader.replace('gl_FragColor = vec4( texColor, 1.0 );', `{
+  float hoch = max(direction.y, 0.0), seite = dot(normalize(direction.xz + 1e-5), normalize(vSunDirection.xz + 1e-5)) * 0.5 + 0.5;
+  float band = exp(-hoch * mix(4.5, 1.5, seite)) * mix(0.3, 1.0, seite * seite);
+  vec3 rot = mix(vec3(0.62, 0.2, 0.26), vec3(1.0, 0.4, 0.1), exp(-hoch * 2.6) * seite);
+  float l = dot(texColor, vec3(0.25, 0.6, 0.15));
+  texColor /= 1.0 + uGlut * l * 0.8;
+  texColor = mix(texColor, rot * (0.05 + 2.4 * l / (0.9 + l)), clamp(band * uGlut * 0.92, 0.0, 1.0)) + vec3(0.0035, 0.005, 0.0095);
+}
+gl_FragColor = vec4( texColor, 1.0 );`);
 const sonneRichtung = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(50), THREE.MathUtils.degToRad(40)); // Vormittagssonne aus Südost (Fotos: Rathaus-Ostfront, Junkern-Erker, Aula-Front sonnig); vorher 215 = Nordwest
 su.sunPosition.value.copy(sonneRichtung);
 const sonne = new THREE.DirectionalLight(0xffeccc, 4.0);
@@ -167,6 +188,12 @@ szene.add(sonne, sonne.target);
 const schatten = new Schatten(renderer, szene, !HANDY && !ONBOARD && !params.has('ohnefernschatten')); // Hauswände im Schattenpass, Fernschatten ab ~80 m (nach `sonne`: Reihenfolge der Lichter zählt)
 const wolken = params.has('ohnewolken') ? null : new Wolken(renderer, szene, sonneRichtung, { handy: HANDY, onboard: ONBOARD, schatten: !params.has('ohnewolkenschatten') }); // nach `schatten`: beide greifen in die Lichtschleife
 const hemi = new THREE.HemisphereLight(0xeee2cc, 0x7a6650, 1.5); // 19.12. Abend: 1,5 statt 0,8 (Schattenseiten halb so hell wie in den bedeckten Fotos, Johannis 62 gegen ~140). 11.12.: 0,44 liess Schattenseiten fast schwarz (Johannis-Nordwand 30 statt ~130)
+// 23.12. (Aufgabe 04b9e20c): Seit dem Umgebungsbild mit Häuserzeile (relief.ts) fehlt den Fassaden Licht von unterhalb des Horizonts –
+// der Himmel aus `Sky` war dort hell, Boden und Häuser im neuen Bild sind fast schwarz (Messung Onboard 12 Uhr, Teile einzeln
+// abgeschaltet: Markt 167 → 160, Johannis 112 → 102, Weender 110 → 97; die Reliefs unter 1 Punkt). Am PC gleicht nachbild.ts das aus.
+// Ohne Nachbearbeitung (Onboard, Handy, ?ohneao) übernimmt das die Bodenfarbe des Himmelslichts: nur diffus, Spiegelungen bleiben wie
+// sie sind (Umgebungsbild ×11 machte die Schaufenster milchig), und nachts sinkt sie mit hemi.intensity (rundebild.ts setzt die Farbe nicht)
+if (!verdeckung) hemi.groundColor.multiplyScalar(6);
 szene.add(hemi);
 const nebel = new THREE.FogExp2(0xcdd6de, HANDY ? 0.0016 : 0.0009);
 szene.fog = nebel;
@@ -182,14 +209,9 @@ function ladeSchritt(anteil: number, text: string) {
   ladeAnteil = Math.max(ladeAnteil, anteil);
   if (ladeWert) ladeWert.style.width = `${Math.round(ladeAnteil * 100)}%`;
   if (ladeWas) ladeWas.textContent = text;
+  ladebild.fortschritt(ladeAnteil);
 }
-{
-  const tipps = ['Tipp: Die Ausgänge öffnen erst in der letzten Nacht – grüner Kreis auf der Karte.', 'Tipp: Kopfschüsse machen doppelten Schaden.',
-    'Tipp: Der Koloss ist langsam, aber hält ein ganzes Magazin aus – lieber ausweichen.', 'Tipp: Mit H heilen, mit R nachladen, mit Q die Waffe wechseln.', 'Tipp: Beute steckt in Kisten – E gedrückt halten, bis der Deckel aufspringt.',
-    'Tipp: Neben dem Nahkampf hast du fünf freie Plätze für Waffen, Verbände, Westen und Granaten. Was in der Hand liegt, benutzt du mit der Feuertaste.', 'Tipp: Grüne Munitionskisten haben eine Waffe drin, beschlagene Truhen etwas Wertvolles.',
-    'Tipp: Im Versteck sind deine Sachen sicher – Barrikaden halten Zombies auf.', 'Tipp: Den Link aus der Adresszeile teilen holt Freunde in dein Team.'];
-  const t = document.getElementById('laden-tipp'); if (t) t.textContent = tipps[Math.floor(Math.random() * tipps.length)];
-}
+const ladebild = ladebildStarten(HANDY || ONBOARD); // 23.12. (Tom): Szene mit Taschenlampe und wechselnden Tipps, zeichnet in einem eigenen Worker
 // Startmenü (Robin 20.12. abends: Solo/Duo/Trio/Squad wählen, BroLegends-Stil): in Broweg online ohne ?modus, sonst nur mit ?menue.
 // Es liegt über dem Ladebildschirm – die Stadt lädt dahinter, verbunden wird erst nach der Wahl (unten bei `modus`).
 const IM_BROWEG = location.pathname.startsWith('/raid');
@@ -235,8 +257,19 @@ const hausdetail = new Hausdetail({
 }); // aufgewertete Häuser um den Brauweg (hausdetail/)
 bodenDetailEinrichten(HANDY, params.has('ohnebodendetail')); bodenPlanen(strassen);
 let truemmer: Truemmer | undefined; // vor der Stadt bekannt, entsteht nach den Rädern
-const stadt = new Stadt(gel, { truemmer: () => truemmer, radius: stufe.radius, fein: stufe.fein, schatten: true, hausdetail, kulisse: new Kulissenautos(kulissenAutos) });
+const stadt = new Stadt(gel, { truemmer: () => truemmer, radius: stufe.radius, fein: stufe.fein, schatten: true, hausdetail, kulisse: new Kulissenautos(kulissenAutos), zugleich: HANDY ? 2 : 3 });
 szene.add(stadt.gruppe, hausdetail.gruppe);
+// 23.12.: Modelle (.glb) lassen den Kacheln den Vortritt, siehe Vorfahrt in kachelladen.ts. An einer Stelle für alle GLTFLoader: Sie holen ihre
+// Dateien über FileLoader. Bis die Nachbarkacheln da sind, lädt ein Modell zur Zeit, danach drei, im Spiel sechs (mehr öffnet der Browser nicht)
+let modelleFrei = false; // im Spiel; ladeFertig entsteht erst viel weiter unten
+const modellVorfahrt = new Vorfahrt(() => { if (modelleFrei) return 6; const nah = stadt.inSicht(120); return nah.gesamt > 0 && nah.offen === 0 ? 3 : 1; });
+{
+  const holen = THREE.FileLoader.prototype.load, eigene = `/${params.get('skin') ?? 'kuh'}.glb`;
+  THREE.FileLoader.prototype.load = function (url, ok, stand, schief) {
+    if (!url.endsWith('.glb')) return holen.call(this, url, ok, stand, schief);
+    modellVorfahrt.anstellen(url.includes('zombie.glb') || url.endsWith(eigene), (fertig) => holen.call(this, url, (d) => { fertig(); ok?.(d); }, stand, (e) => { fertig(); schief?.(e); }));
+  };
+}
 // Sommer mit Laub als Standard (Robin 10.12.); ?winter für kahle Bäume wie auf den Dezember-Fotos
 const radListe = await fetch('welt/raeder.json').then((r) => (r.ok ? r.json() : [])).catch(() => []) as number[][];
 // 13.12.: Fahrradläden (OSM shop=bicycle, ladenSorte 4) – je Wandregal ein Rad parallel zur Wand (Regal bleibt Kollisionskörper)
@@ -260,6 +293,10 @@ const umwelt = new Umwelt({
 }, params);
 if (umwelt.mitGebuesch) rasen.gehoelzWeg();
 szene.add(umwelt.gruppe);
+// 23.12. (Wunsch Tom): Glühwürmchen in Dämmerung und Nacht über dem Grün (gluehwuermchen.ts), ?ohnegluehwuermchen aus
+const gluehwuermchen = params.has('ohnegluehwuermchen') ? null : new Gluehwuermchen({ handy: HANDY, sparsam: HANDY || ONBOARD, klasse: (x, y) => stadt.klasseBei(x, y), hoehe: weltHoehe, imHaus: (x, y) => haeuser.bei(x, y) >= 0, baeume, strassen,
+  nacht: stadt.nacht, zeit: () => rundebild?.runde.zeit ?? 0, ich: () => figur.wurzel.position, andere: () => [andere.orte(), zombies.gezeigte()] });
+if (gluehwuermchen) szene.add(gluehwuermchen.punkte);
 // Feuer, Rauchsäulen, Bodennebel (stimmung.ts von Codex, 12.12. Nacht): Feuertonnen in den Straßen, brennende Wracks nach Explosionen.
 // Vor dem Vorab-Übersetzen dabei, weil die Punktlichter (PC 4, Handy 2) in jeden Programmschlüssel eingehen
 treppenBauen(szene, gel, gelaendeHoehe); // Treppen am Stadtwall (Stufen auf dem reinen Gelände; begehbar über weltHoehe)
@@ -269,6 +306,9 @@ szene.add(stimmung.gruppe);
 const feuertonnen = feuertonnenSetzen(szene, stimmung, tonnen, weltHoehe, HANDY ? 2 : 1);
 gaenseliesel(szene, weltHoehe, HANDY);
 const namen = new Strassennamen(strassen);
+// Aushänge und Wandschriften der Überlebenden (Aufgabe c41607c2): je Kachel ein Mesh, Handy und Onboard sparsamer
+const aushaenge = new Aushaenge(stadt.gruppe, { strasse: (x, y) => namen.bei(x, y), imHaus: (x, y) => haeuser.bei(x, y) >= 0, gelaende: gelaendeHoehe }, { handy: HANDY, onboard: ONBOARD, schatten: true });
+szene.add(aushaenge.gruppe);
 
 // Runde: online über ?server=ws://…, sonst offline mit Bots (gleiche Simulation wie der Server)
 const wege = new Wegenetz(strassen, SPIELGEBIET);
@@ -375,7 +415,7 @@ dinge.setzen(sitzung.dinge);
 szene.add(dinge.gruppe);
 dinge.alleAnlegen(); // Programme aller Beute-Arten hinter dem Ladebildschirm übersetzen
 // Kisten (13.12.): Staub beim Aufklappen über die Einschlag-Wölkchen, Klang dumpf-holzig
-const kisten = new Kisten(HANDY, HANDY ? 26 : 55, HANDY ? 34 : 70, (x, y, z) => effekte.treffer(x, y, z + 0.1, 0x9a8a6c, 22),
+const kisten = new Kisten(HANDY, HANDY ? 26 : 55, HANDY ? 34 : 70, (x, y, z) => effekte.staub(x, y, z + 0.1, 5, 0.3),
   (x, y) => klang.kiste(Math.hypot(x - ich.x, y - ich.y)));
 dinge.kistenOffen = kisten.neuOffen;
 dinge.decke = (x, y, z) => { const h = haeuser.bei(x, y); return h >= 0 && z < haeuser.boden[h] + haeuser.hoehe[h] ? haeuser.boden[h] + haeuser.hoehe[h] : Infinity; };
@@ -393,11 +433,15 @@ abwurf.hoerer = () => ({ x: ich.x, y: ich.y, z: ich.z, gier: blick.gier });
 // wer später dazukommt, sieht gerade fallende Abwürfe (Willkommen bringt sie mit)
 for (const [x, y, z, dauer, vergangen, dreh] of sitzung.runde?.abwuerfe ?? []) abwurf.start(x, y, z, dauer, dreh, vergangen);
 abwurf.landeKlang = (x, y) => klang.abwurfLandet(Math.hypot(x - ich.x, y - ich.y));
-abwurf.staub = (x, y, z) => { for (let i = 0; i < 3; i++) effekte.treffer(x + (i - 1) * 0.5, y, z, 0x9a8a6c, 30); };
+abwurf.staub = (x, y, z) => effekte.staub(x, y, z + 0.1, 14, 0.7, 0.5);
 szene.add(abwurf.gruppe);
 const effekte = new Effekte();
 effekte.hoehe = (x, y) => weltHoehe(x, y);
 effekte.kamera = kamera;
+zombies.boden = (x, y) => weltHoehe(x, y);
+zombies.haeuser = haeuser; // 23.12.: Tote liegen auf Möbeln statt durch sie hindurch (zombies.liegePlatz/untergrund)
+zombies.aufschlag = (x, y, z, g) => { effekte.staub(x, y, z + 0.05, 3, 0.22 * g, 0.22); effekte.fleck(x, y, weltHoehe(x, y), 1.7 * g, 0.15); }; // Lache läuft unter der Brust aus
+Figur.aufschlag = (p) => effekte.staub(p.x, -p.z, p.y + 0.08, 4, 0.26, 0.26);
 effekte.aufschlag = (x, y, staerke) => klang.huelse(Math.hypot(x - ich.x, y - ich.y), pan(x, y), staerke);
 effekte.magAufschlag = (x, y, staerke) => klang.magazin(Math.hypot(x - ich.x, y - ich.y), pan(x, y), staerke);
 szene.add(effekte.gruppe);
@@ -447,6 +491,11 @@ function teamZeigen(zeilen: readonly (readonly number[])[]) {
   if (neu !== teamText) { teamText = neu; el('team').innerHTML = neu; }
 }
 const amBoden = new AmBoden(sitzung, () => ({ x: ich.x, y: ich.y, z: ich.z }));
+// Wetter: trocken ist es unter dem Dach eines Hauses; Feld von 1 m, ein halber Meter über den Rand zählt mit (Dachüberstand, Vordach)
+const wetter = new Wetter(szene, { handy: HANDY, sparsam: HANDY || ONBOARD, runde: sitzung.runde, stimmung, wolken, dach: (x, z) => {
+  for (const [a, b] of [[0, 0], [0.9, 0], [-0.9, 0], [0, 0.9], [0, -0.9]]) if (haeuser.bei(x + a, -z + b) >= 0) return welt.dachBei(x + a, -z + b)?.h ?? weltHoehe(x, -z) + 6;
+  return -1e4;
+} }, params);
 const versteck = rundebild ? new Versteckbild(haeuser, welt, () => sitzung.team, el('versteck')) : null;
 if (versteck) szene.add(versteck.gruppe);
 // Ausbau: Knopf im Lagermenü. Ziffern wechseln auch dort die Plätze (Tom, 22.12.: „im Versteck kann man nicht wechseln“)
@@ -457,6 +506,8 @@ const bauTippen = (e: Event) => {
 };
 el('versteck').addEventListener('touchstart', bauTippen, { passive: false });
 el('versteck').addEventListener('mousedown', bauTippen);
+/** 23.12.: Zahlen zu Leben/Schild/Munition, Handy-Zeichen, Tafel am Boden (anzeige.ts) */
+const anzeige = new Anzeige();
 const anz = { name: el('waffe-name'), muni: el('waffe-muni'), taschen: el('taschen'), hinweis: el('hinweis'), meldung: el('meldung'), balken: el('balken'), balkenWert: el('balken').firstElementChild as HTMLElement, kreuz: el('trefferkreuz') };
 let inv: InventarSicht | null = null;
 // 20.12. abends: Lagermenü statt Rucksack-Liste (Robin: „das Lagermenü … wie BroLegends“)
@@ -484,7 +535,8 @@ const imTeam = () => { for (const s of sitzung.steckbriefe.values()) if (s.team 
 const teamKills = () => { let n = 0; for (const s of sitzung.steckbriefe.values()) if (s.team === sitzung.team) n += s.kills ?? 0; return n; };
 const TOTENKOPF = '<svg class="tk" viewBox="0 0 16 16"><path d="M8 1a6 6 0 0 0-6 6c0 2 1 3.600 2.500 4.500V14a1 1 0 0 0 1 1h5a1 1 0 0 0 1-1v-2.500C13 10.600 14 9 14 7a6 6 0 0 0-6-6zM5.700 8.700a1.500 1.500 0 1 1 0-3 1.500 1.500 0 0 1 0 3zm4.600 0a1.500 1.500 0 1 1 0-3 1.500 1.500 0 0 1 0 3z"/></svg>';
 const streuEl = document.createElement('div'); streuEl.id = 'streu'; streuEl.innerHTML = '<i></i><i></i><i></i><i></i>'; document.body.appendChild(streuEl);
-const erledigtEl = document.createElement('div'); erledigtEl.id = 'erledigt'; document.body.appendChild(erledigtEl);
+const erledigtEl = document.createElement('div'); erledigtEl.id = 'erledigt'; el('mitte-unten').prepend(erledigtEl); // 23.12.: in der Spalte über dem Hinweis statt darauf
+erledigtEl.addEventListener('animationend', () => erledigtEl.classList.remove('an'));
 // Namen kommen von den Spielern selbst: vor innerHTML maskieren
 const feldName = (id: number) => id === sitzung.ichId ? 'Du' : (sitzung.steckbriefe.get(id)?.name ?? '?').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 function feldEintrag(html: string, klasse = '') {
@@ -528,10 +580,9 @@ addEventListener('keydown', (e) => { if (e.code === 'KeyT' && !e.repeat && inv &
 const hotbarName = document.createElement('div'); hotbarName.className = 'name'; hotbarEl.appendChild(hotbarName);
 let hotbarAlt: { art: Art | null; n: number }[] | null = null;
 let altSchild = 0;
-const schildEl = document.getElementById('schild')!, schildWert = document.getElementById('schild-wert')!;
 function hotbarZeigen(i: InventarSicht) {
   // 20.12.: Schild-Balken (Schutzweste)
-  { const s = i.schild ?? 0; schildEl.style.display = s > 0 ? 'block' : 'none'; schildWert.style.width = `${s}%`;
+  { const s = i.schild ?? 0; anzeige.schild(s);
     if (s > altSchild + 20) klang.schildAn(); else if (s <= 0 && altSchild > 0) klang.schildBricht();
     altSchild = s; figur.weste(s > 0); }
   // je Platz: Art, Anzahl; ein neuer oder gewachsener Platz blinkt kurz
@@ -546,7 +597,7 @@ function hotbarZeigen(i: InventarSicht) {
       else { p.img.src = dinge.bildVon(art, renderer); p.leer.textContent = ''; }
     } else if (!art && p.art) { p.art = ''; p.img.removeAttribute('src'); p.leer.textContent = '–'; p.leer.style.color = ''; }
     p.img.style.display = p.img.getAttribute('src') ? '' : 'none';
-    p.zahl.innerHTML = zahl;
+    setzeHtml(p.zahl, zahl);
     p.d.classList.toggle('aktiv', i.aktiv === k);
     p.d.classList.toggle('nichts', !art);
     // 19.12.: Waffenplätze unten mit einem Balken in der Farbe ihrer Seltenheit (gewöhnlich: keiner)
@@ -562,53 +613,52 @@ const granatKnopf = document.querySelector<HTMLElement>('[data-knopf="werfen"]')
 /** 19.12. Abend: Fundkarte wie im Battle Royale – neue Waffe ab Selten: Stufe, Name und zwei Werte mittig unten, 1,8 s, springt auf */
 const fundKarte = (() => {
   const d = document.createElement('div'); d.id = 'fundkarte';
-  // Handy: oben unter der Uhr (unten liegt dort der Aufheben-Hinweis über der Leiste)
-  d.style.cssText = 'position:fixed;left:50%;' + (HANDY ? 'top:96px;' : 'bottom:24%;') + 'transform:translate(-50%,0) scale(.6);opacity:0;pointer-events:none;z-index:30;' +
+  // 23.12.: steht in einer Mittelspalte (wie „Erledigt“) – so überdeckt sie weder Banner noch Hinweis
+  d.style.cssText = 'transform:scale(.6);opacity:0;pointer-events:none;z-index:30;' +
     'padding:8px 22px 9px;border-radius:10px;text-align:center;font:600 13px/1.25 system-ui,sans-serif;color:#fff;' +
     'transition:transform .22s cubic-bezier(.2,1.6,.4,1),opacity .2s;text-shadow:0 1px 2px #000a;min-width:190px';
-  document.body.appendChild(d); return d;
+  // Handy: oben unter Uhr und Zone (unten ragt die volle Leiste in die Mitte)
+  if (HANDY) (document.getElementById('mitte-oben') ?? document.body).append(d); else (document.getElementById('mitte-unten') ?? document.body).prepend(d);
+  return d;
 })();
 let fundKarteAus = 0;
 function fundZeigen(art: Art, stufe: number) {
   const w = DINGE[art].waffe; if (!w) return;
   const m = mitStufe(w, stufe), c = stufeCss(stufe);
-  fundKarte.style.background = `linear-gradient(180deg, ${c}, ${c}cc 55%, #111c)`, fundKarte.style.backgroundColor = '#151515';
-  fundKarte.style.boxShadow = `0 0 ${10 + stufe * 6}px ${c}, inset 0 0 0 2px #fff6`;
+  // 23.12.: dunkle Tafel, Seltenheit als farbiger Rand und Schein (weiße Schrift auf heller Stufenfarbe war unter 4,5:1)
+  fundKarte.style.background = 'linear-gradient(180deg, #2a2236f5, #120f19f5)';
+  fundKarte.style.boxShadow = `0 0 ${10 + stufe * 6}px ${c}, inset 0 4px 0 ${c}, inset 0 0 0 2px ${c}`;
   const werte = DINGE[art].typ === 'fern' ? `Schaden ${Math.round(m.schaden * m.kugeln)} · Magazin ${m.magazin}` : `Schaden ${Math.round(m.schaden)}`;
-  fundKarte.innerHTML = `<div style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;opacity:.95">${STUFEN[stufe].name}</div>` +
-    `<div style="font-size:21px;font-weight:800;margin:1px 0 2px">${DINGE[art].name}</div><div style="font-size:12px;opacity:.9">${werte}</div>`;
-  fundKarte.style.transition = 'none'; fundKarte.style.transform = 'translate(-50%,0) scale(.6)'; fundKarte.style.opacity = '0';
+  fundKarte.innerHTML = `<div style="font-size:12px;letter-spacing:.14em;text-transform:uppercase">${STUFEN[stufe].name}</div>` +
+    `<div style="font-size:21px;font-weight:800;margin:1px 0 2px">${DINGE[art].name}</div><div style="font-size:13px;color:#ddd4c4">${werte}</div>`;
+  fundKarte.style.transition = 'none'; fundKarte.style.transform = 'scale(.6)'; fundKarte.style.opacity = '0';
   void fundKarte.offsetWidth;
-  fundKarte.style.transition = ''; fundKarte.style.transform = 'translate(-50%,0) scale(1)'; fundKarte.style.opacity = '1';
+  fundKarte.style.transition = ''; fundKarte.style.transform = 'none'; fundKarte.style.opacity = '1';
   clearTimeout(fundKarteAus);
-  fundKarteAus = window.setTimeout(() => { fundKarte.style.opacity = '0'; fundKarte.style.transform = 'translate(-50%,8px) scale(.95)'; }, 1800);
+  fundKarteAus = window.setTimeout(() => { fundKarte.style.opacity = '0'; fundKarte.style.transform = 'scale(.95)'; }, 1800);
 }
 /** 19.12. Abend: Lebensbalken des Riesen wie ein Boss im Battle Royale – oben mittig, sobald er näher als 45 m ist */
 const bossBalken = (() => {
   const d = document.createElement('div');
-  d.style.cssText = 'position:fixed;left:50%;top:' + (HANDY ? '124px' : '200px') + ';transform:translateX(-50%);width:' + (HANDY ? '62vw' : '420px') + ';opacity:0;' +
-    'pointer-events:none;z-index:29;transition:opacity .4s;font:800 12px/1 system-ui,sans-serif;color:#fff;text-shadow:0 1px 2px #000;text-align:center;letter-spacing:.12em';
-  d.innerHTML = '<div style="margin-bottom:4px">BAHNHOFSRIESE</div><div style="height:12px;border-radius:6px;background:#200a;box-shadow:0 0 0 2px #000a,0 0 12px #f306;overflow:hidden">' +
-    '<div style="height:100%;width:100%;background:linear-gradient(180deg,#ff6a3a,#c81e10);transition:width .25s"></div></div>';
-  document.body.appendChild(d); return d;
+  d.id = 'riese'; // 23.12.: in der Spalte Mitte oben (lag fest auf Banner und Meldung), Gestaltung in index.html
+  d.innerHTML = '<b>BAHNHOFSRIESE</b><div><i></i></div>';
+  el('zone').after(d); return d;
 })();
 const bossFuellung = bossBalken.lastElementChild!.firstElementChild as HTMLElement;
 function bossAktualisieren() {
   const b = zombies.boss, an = !!b && performance.now() - b.zeit < 1500 && Math.hypot(b.x - ich.x, b.y - ich.y) < 45 && meinLeben > 0;
-  bossBalken.style.opacity = an ? '1' : '0';
-  if (an) { bossFuellung.style.width = `${b!.pct}%`; bossFuellung.style.filter = b!.pct < 50 ? 'saturate(1.6) brightness(1.15)' : ''; }
+  setzeStil(bossBalken, 'display', an ? 'block' : 'none');
+  if (an) { setzeStil(bossFuellung, 'width', `${b!.pct}%`); bossFuellung.classList.toggle('halb', b!.pct < 50); }
 }
 /** große Meldung mittig (Boss erlegt), 3 s */
 const bossSchild = (() => {
   const d = document.createElement('div');
-  d.style.cssText = 'position:fixed;left:50%;top:30%;transform:translate(-50%,0) scale(.7);opacity:0;pointer-events:none;z-index:31;transition:transform .3s cubic-bezier(.2,1.6,.4,1),opacity .3s;' +
-    'font:900 26px/1.2 system-ui,sans-serif;color:#ffb02e;text-shadow:0 2px 4px #000,0 0 18px #ffb02e88;text-align:center;white-space:nowrap';
-  document.body.appendChild(d); return d;
+  d.id = 'riesemeldung'; el('banner').before(d); return d; // 23.12.: Spalte Mitte oben
 })();
 let bossSchildAus = 0;
 function bossMeldung(text: string) {
-  bossSchild.textContent = text; bossSchild.style.opacity = '1'; bossSchild.style.transform = 'translate(-50%,0) scale(1)';
-  clearTimeout(bossSchildAus); bossSchildAus = window.setTimeout(() => { bossSchild.style.opacity = '0'; bossSchild.style.transform = 'translate(-50%,0) scale(.9)'; }, 3200);
+  bossSchild.textContent = text; setzeStil(bossSchild, 'display', 'block');
+  clearTimeout(bossSchildAus); bossSchildAus = window.setTimeout(() => setzeStil(bossSchild, 'display', 'none'), 3200);
 }
 function invZeigen(i: InventarSicht) {
   const alt = inv;
@@ -622,19 +672,19 @@ function invZeigen(i: InventarSicht) {
   }
   rucksack.neu(i);
   const art = artInHand(i), typ = DINGE[art].typ;
-  anz.name.textContent = DINGE[art].name;
+  setzeText(anz.name, DINGE[art].name);
   // 13.12.: Handy-Feuerknopf sagt, was er tut – mit Machete/Fäusten „Schlagen“
-  if (feuerKnopf) feuerKnopf.textContent = typ === 'fern' ? 'Feuer' : typ === 'nah' ? 'Schlagen' : typ === 'wurf' ? 'Werfen' : 'Anlegen';
+  feuerKnopfZeigen(feuerKnopf, typ); // 23.12.: Zeichen statt Wort, Name bleibt als aria-label
   const granaten = zahlVon(i, 'granate'), molotows = zahlVon(i, 'molotow');
-  if (granatKnopf) { const z = molotows && (wurfWahl === 1 || !granaten) ? `Molotow<br><b>${molotows}</b>` : granaten ? `Granate<br><b>${granaten}</b>` : ''; if (granatKnopf.innerHTML !== z) { granatKnopf.innerHTML = z; granatKnopf.style.display = z ? '' : 'none'; } }
-  anz.muni.innerHTML = typ === 'fern' ? `${i.magazin}<small> / ${i.reserve}</small>` : '';
+  wurfKnopf(granatKnopf, granaten, molotows, wurfWahl);
+  anzeige.muni(typ === 'fern', i.magazin, i.reserve, DINGE[art].waffe?.magazin ?? i.magazin); // 23.12.: knapp/leer farbig
   hotbarZeigen(i);
-  anz.taschen.innerHTML = `🎒 <b>${i.rucksack.length}/${i.platz}</b> · ${i.wert} Punkte${i.marken ? ` · Marken ${i.marken}` : ''}${i.lager ? ` · Lager ${i.lager.length}` : ''} · Bretter <b>${i.bretter}</b>`;
-  if (handArt && art !== handArt) klang.ziehen(art); // 20.12.: Waffe ziehen
+  setzeHtml(anz.taschen, `🎒 <b>${i.rucksack.length}/${i.platz}</b> · ${i.wert} Punkte${i.marken ? ` · Marken ${i.marken}` : ''}${i.lager ? ` · Lager ${i.lager.length}` : ''} · <span>Bretter <b>${i.bretter}</b></span>`);
+  if (handArt && art !== handArt) klang.ziehen(art, 0, 0, i.aktiv ? i.plaetze[i.aktiv - 1]!.stufe : i.nahStufe); // 20.12.: Waffe ziehen; 23.12.: Stufe für den Akzent
   handArt = art;
   figur.waffe(ARTEN.indexOf(art), i.aktiv ? i.plaetze[i.aktiv - 1]!.stufe : i.nahStufe);
   { const r = rueckenWaffe(i); figur.ruecken(r ? ARTEN.indexOf(r.art) : 0, r?.stufe ?? 0); } // 20.12.: Rückenholster
-  figur.laedt = i.laden > 0; figur.geladen1(i.magazin > 0); // 20.12.: Stufe färbt die Waffe; Sprengkopf des Werfers
+  figur.laedt = i.laden > 0; figur.heilt = i.heilen > 0; figur.geladen1(i.magazin > 0); // 20.12.: Stufe färbt die Waffe; Sprengkopf des Werfers
   const t = i.laden > 0 ? i.laden : i.heilen > 0 ? i.heilen : 0;
   if (t > 0 && !(alt && (alt.laden > 0 || alt.heilen > 0))) { fortschritt = { dauer: t, rest: t }; if (i.laden > 0) { const fehlt = (DINGE[art].waffe?.magazin ?? 6) - i.magazin; klang.nachladen(art, t, fehlt); figur.ladeStart(art, t, fehlt);
     // 20.12.: leeres Magazin fällt aus der Waffe, sobald sie in der Ladehaltung ist
@@ -677,6 +727,20 @@ function stoffBei(x: number, y: number, z: number): 'stein' | 'metall' | 'holz' 
     return stoff;
   }
   return 'stein';
+}
+/** Wand in Richtung w (Daten) bis L Meter: [x, y, Normale x, Normale y, Abstand]; Normale aus drei Strahlen nebeneinander */
+/** Kugel endet an einer Figur (Blut kommt über 'treffer') – sonst staubte Stein in der Luft über dem Liegenden */
+function figurNah(x: number, y: number, ausser: number) {
+  if (ausser !== sitzung.ichId && Math.hypot(ich.x - x, ich.y - y) < 0.8) return true;
+  const f = andere.figur(ausser)?.wurzel.position; for (const o of andere.orte()) if (!(f && o.x === f.x && o.y === -f.z) && Math.hypot(o.x - x, o.y - y) < 0.8) return true;
+  return false;
+}
+function wandHinter(x: number, y: number, z: number, w: number, L: number): [number, number, number, number, number] | null {
+  const ux = Math.sin(w), uy = Math.cos(w), t = (o: number) => { const ax = x + uy * o, ay = y - ux * o, f = welt.strahl(ax, ay, ax + ux * L, ay + uy * L, z); return f < 1 ? [ax + ux * L * f, ay + uy * L * f, L * f] : null; };
+  const m = t(0); if (!m) return null;
+  const a = t(-0.15), b = t(0.15); let nx = -ux, ny = -uy;
+  if (a && b) { const tx = b[0] - a[0], ty = b[1] - a[1], l = Math.hypot(tx, ty); if (l > 0.01 && l < 1) { nx = ty / l; ny = -tx / l; if (nx * ux + ny * uy > 0) { nx = -nx; ny = -ny; } } }
+  return [m[0], m[1], nx, ny, m[2]];
 }
 function lochAnWand(px: number, py: number, ex: number, ey: number, ez: number, gross: number) {
   if (ez - weltHoehe(ex, ey) < 0.12) return;
@@ -810,7 +874,7 @@ function ereignis(e: (string | number)[]) {
     case 'riesefaellt': {
       const [, x, y, von] = e as [string, number, number, number];
       klang.rieseFaellt(Math.hypot(x - ich.x, y - ich.y), pan(x, y));
-      bossBalken.style.opacity = '0';
+      setzeStil(bossBalken, 'display', 'none');
       if (rundebild) rundebild.rieseLebt = false;
       const wer = von === ichId ? 'Du hast' : von >= 0 ? `${sitzung.steckbriefe.get(von)?.name ?? 'Jemand'} hat` : 'Jemand hat';
       bossMeldung(`${wer} den Bahnhofsriesen erlegt!`);
@@ -840,25 +904,40 @@ function ereignis(e: (string | number)[]) {
       const f = id === ichId ? figur : andere.figur(id);
       f?.schlagen();
       if (id === ichId) stoss(0.12, 0);
-      if (f) klang.schlag(Math.hypot(f.wurzel.position.x - ich.x, -f.wurzel.position.z - ich.y), pan(f.wurzel.position.x, -f.wurzel.position.z));
+      if (f) klang.schlag(Math.hypot(f.wurzel.position.x - ich.x, -f.wurzel.position.z - ich.y), pan(f.wurzel.position.x, -f.wurzel.position.z), id === ichId ? handArt || undefined : ARTEN[andere.waffeVon(id)]); // 23.12.: Machete und Brecheisen klingen verschieden
       break;
     }
     case 'treffer': {
-      const [, was, zid, von, x, y, z, tot, kopf, wert, weste] = e as [string, string, number, number, number, number, number, number, number?, number?, number?];
-      if (von === ichId && wert) schadenszahlen.zeigen(was + zid, x, y, z, wert, kopf === 1, tot === 1, weste === 1, weste === 2);
+      const [, was, zid, von, sx, sy, sz, tot, kopf, wert, weste] = e as [string, string, number, number, number, number, number, number, number?, number?, number?];
+      // 22.12.: Blut dort, wo der Getroffene gerade zu sehen ist (das Bild hinkt ~0,1 s nach), und mit der Kugel weg vom Schützen
+      const wen = was === 's' ? (zid === ichId ? figur : andere.figur(zid)) : undefined, vf = von === ichId ? figur : andere.figur(von);
+      const sicht = was === 'z' ? zombies.punkt(zid, kopf === 1) : null, wp = wen?.wurzel.position;
+      const x = sicht?.[0] ?? wp?.x ?? sx, y = sicht?.[1] ?? (wp ? -wp.z : sy), z = sicht?.[2] ?? (wp ? wp.y + (wen!.liegt || wen!.kriecht ? 0.45 : kopf ? 1.15 : 0.75) : sz);
+      const w = vf && vf !== wen ? Math.atan2(x - vf.wurzel.position.x, y + vf.wurzel.position.z) : Math.random() * Math.PI * 2, stark = Math.max(0.4, Math.min(2.4, (wert ?? 35) / 35));
+      if (von === ichId && wert) schadenszahlen.zeigen(was + zid, sx, sy, sz, wert, kopf === 1, tot === 1, weste === 1, weste === 2);
+      const ab: [number, number, number] = [x - Math.sin(w), y - Math.cos(w), z];
       // Weste fängt die Kugel: Funken und Blechklang statt Blut (19.12. Abend)
-      if (weste === 2) effekte.einschlag(x, y, z, von === ichId ? [ich.x, ich.y, ich.z + 1.4] : [x, y - 1, z], 1, 'schild'); // 20.12.: Schild – blaue Funken statt Blut
-      else if (weste === 1) { effekte.einschlag(x, y, z, von === ichId ? [ich.x, ich.y, ich.z + 1.4] : [x, y - 1, z], 1.2, 'metall'); klang.blech(Math.hypot(x - ich.x, y - ich.y), pan(x, y)); }
-      else effekte.treffer(x, y, z, was === 'z' ? 0x3d1a0c : 0x8a1010, 24);
-      // Fleck etwas hinter dem Getroffenen (vom Schützen weg), bei tödlichen Treffern größer
-      { const sx = von === ichId ? ich.x : x, sy = von === ichId ? ich.y : y, d = Math.hypot(x - sx, y - sy) || 1, fx = x + (x - sx) / d * 0.6, fy = y + (y - sy) / d * 0.6; effekte.fleck(fx, fy, weltHoehe(fx, fy), tot ? 1.5 : 0.9); }
-      if (was === 'z') zombies.getroffen(zid, tot === 1);
+      if (weste === 2) effekte.einschlag(x, y, z, ab, 1, 'schild'); // 20.12.: Schild – blaue Funken statt Blut
+      else if (weste === 1) { effekte.einschlag(x, y, z, ab, 1.2, 'metall'); klang.blech(Math.hypot(x - ich.x, y - ich.y), pan(x, y)); }
+      else {
+        effekte.blut(x, y, z, w, was === 'z' ? 0x7a1a12 : 0xb01414, Math.min(1.6, stark), kopf === 1);
+        // Fleck etwas hinter dem Getroffenen (vom Schützen weg); die Lache unter einem toten Zombie kommt mit dem Aufschlag (`zombies.aufschlag`)
+        const gross = tot === 1 && was === 's', f = gross ? 0.8 : 0.6, fx = x + Math.sin(w) * f, fy = y + Math.cos(w) * f; effekte.fleck(fx, fy, weltHoehe(fx, fy), gross ? 1.5 : 0.7, gross ? 0.6 : 0.22);
+        // Wand bis 2 m dahinter: Spritzer
+        const wand = wandHinter(x, y, z, w, 2); if (wand && (stark > 0.8 || kopf)) effekte.wandblut(wand[0], wand[1], z + 0.05, wand[2], wand[3], (tot || kopf ? 1.1 : 0.7) * (1 - wand[4] / 3.2));
+      }
+      if (was === 'z') {
+        // Rutschweg im Tod: Flinte und Gewehr werfen um, an der Wand ist Schluss
+        const wucht = tot === 1 && weste !== 1 ? Math.min(1.3, Math.max(0, (stark - 1.2) * 0.75)) : 0, frei = wucht > 0.1 ? wandHinter(sx, sy, sz, w, wucht + 1.9)?.[4] : undefined;
+        zombies.getroffen(zid, tot === 1, w, stark, kopf === 1, frei === undefined ? wucht : Math.max(0, Math.min(wucht, frei - 1.9)));
+      } else { wen?.zucken(w, 0.6 + stark * 0.35); if (zid === ichId && von !== ichId) selbstGetroffen(vf ? w + Math.PI : null, wert ?? 20, weste === 2); }
       while (trefferVor.length && zeitJetzt - trefferVor[0] > 0.6) trefferVor.shift();
       const vorhergesagt = von === ichId && trefferVor.length > 0 && !!trefferVor.shift();
       if (vorhergesagt) trefferVorBestaetigt++;
       if (von === ichId) trefferEigen++;
-      if (!vorhergesagt) klang.treffer(was === 'z', Math.hypot(x - ich.x, y - ich.y), pan(x, y));
+      if (!vorhergesagt) klang.treffer(was === 'z', Math.hypot(x - ich.x, y - ich.y), pan(x, y), tot === 1);
       if (von === ichId && kopf) klang.kopf(pan(x, y));
+      if (von === ichId && tot === 1 && was === 'z') klang.kill(pan(x, y)); // 23.12.
       if (von === ichId) { if (!vorhergesagt || tot === 1 || kopf === 1) trefferZeigen(tot === 1, kopf === 1); if (Math.hypot(x - ich.x, y - ich.y) < 2.6) { stoss(0.28, 0); trefferStopp = tot === 1 ? 0.11 : 0.07; } } // Nahkampftreffer: kurzer Ruck und Trefferstopp
       if (von === ichId && tot === 2) melden(`${sitzung.steckbriefe.get(zid)?.name ?? 'Jemand'} liegt am Boden`);
       if (von === ichId && tot === 1 && was === 's') melden(`${sitzung.steckbriefe.get(zid)?.name ?? 'Jemand'} erledigt – Marke liegt am Boden`);
@@ -880,7 +959,7 @@ function ereignis(e: (string | number)[]) {
         totSchild.firstChild!.textContent = e[2] !== -1 ? `Erledigt von ${sitzung.steckbriefe.get(e[2] as number)?.name ?? '?'}` : 'Erwischt!';
         if (warteRest > 0) (totSchild.lastChild as HTMLElement).textContent = 'Warte-Lobby – gleich wieder da.';
         else if (rundebild) { (totSchild.lastChild as HTMLElement).textContent = 'Deine Beute bleibt liegen. Du schaust deinem Team zu.'; setTimeout(() => { totSchild.style.display = 'none'; }, 4000); }
-        totSchild.style.display = 'flex';
+        totSchild.classList.remove('gerettet'); totSchild.style.display = 'flex';
       }
       break;
     case 'unten': {
@@ -899,7 +978,7 @@ function ereignis(e: (string | number)[]) {
     }
     case 'zurueck': if (e[1] === ichId) totSchild.style.display = 'none'; break;
     case 'raus':
-      if (e[1] === ichId) { binRaus = true; totSchild.firstChild!.textContent = `Gerettet! ${e[2]} Punkte`; (totSchild.lastChild as HTMLElement).textContent = 'Du schaust deinem Team zu, bis die Runde endet.'; totSchild.style.background = '#063a'; totSchild.style.display = 'flex'; setTimeout(() => { totSchild.style.display = 'none'; }, 4000); }
+      if (e[1] === ichId) { binRaus = true; totSchild.firstChild!.textContent = `Gerettet! ${e[2]} Punkte`; (totSchild.lastChild as HTMLElement).textContent = 'Du schaust deinem Team zu, bis die Runde endet.'; totSchild.classList.add('gerettet'); totSchild.style.display = 'flex'; setTimeout(() => { totSchild.style.display = 'none'; }, 4000); }
       else { const t = rundebild?.ereignis(e, ichId, (id) => sitzung.steckbriefe.get(id)?.name ?? '?'); if (t) melden(t); }
       feldEintrag(`${feldName(e[1] as number)} ist entkommen`, e[1] === ichId ? 'gut' : '');
       break;
@@ -926,7 +1005,7 @@ function ereignis(e: (string | number)[]) {
       const w = Number(e[2]), px = ich.x + Math.sin(w) * 40, py = ich.y + Math.cos(w) * 40;
       klang.pulk(pan(px, py));
       const himmel = ['Norden', 'Nordosten', 'Osten', 'Südosten', 'Süden', 'Südwesten', 'Westen', 'Nordwesten'][Math.round(((w % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) / (Math.PI / 4)) % 8];
-      melden(`Eine Horde kommt aus dem ${himmel}!`, true);
+      melden(e[4] ? `Ansturm ${e[4]} von ${e[5]} aus dem ${himmel}!` : `Eine Horde kommt aus dem ${himmel}!`, true);
       break;
     }
     case 'faehrte': { const t = rundebild?.ereignis(e, ichId, (id) => sitzung.steckbriefe.get(id)?.name ?? '?'); if (t) melden(t); break; }
@@ -940,11 +1019,25 @@ function ereignis(e: (string | number)[]) {
       break;
   }
 }
-const lebenBalken = document.getElementById('leben-wert')!, rot = document.getElementById('rot')!, totSchild = document.getElementById('tot')!;
+/** 22.12.: selbst von einer Kugel getroffen – roter Rand, Ruck und ein Bogen ums Fadenkreuz, der zum Schützen zeigt (vorher sah man nur den Lebensbalken sinken) */
+const treffBogen: { el: HTMLElement; w: number; bis: number }[] = [];
+function selbstGetroffen(woher: number | null, wert: number, schild: boolean) {
+  rot.style.transition = 'none'; rot.style.opacity = String(schild ? 0.12 : Math.min(0.6, 0.22 + wert / 120)); requestAnimationFrame(() => { rot.style.transition = 'opacity .5s'; rot.style.opacity = '0'; });
+  stoss(Math.min(0.5, 0.15 + wert / 160), 0);
+  if (woher === null) return;
+  let b = treffBogen.find((q) => q.bis <= zeitJetzt || Math.abs(Math.atan2(Math.sin(q.w - woher), Math.cos(q.w - woher))) < 0.3);
+  if (!b && treffBogen.length < 4) { const d = document.createElement('div'); d.className = 'treffbogen'; document.body.appendChild(d); treffBogen.push(b = { el: d, w: 0, bis: 0 }); }
+  if (b) { b.w = woher; b.bis = zeitJetzt + 1.1; b.el.classList.toggle('schild', schild); }
+}
+function treffBogenZeichnen() { for (const b of treffBogen) { const r = b.bis - zeitJetzt; b.el.style.opacity = String(Math.max(0, Math.min(1, r * 1.8))); if (r > 0) b.el.style.transform = `translate(-50%, -50%) rotate(${b.w - blick.gier}rad)`; } }
+const rot = document.getElementById('rot')!, totSchild = document.getElementById('tot')!;
 let meinLeben = 100;
 andere.abgleichen(sitzung.steckbriefe);
 if (sitzung instanceof OnlineSitzung) sitzung.aufAenderung = () => andere.abgleichen(sitzung.steckbriefe);
 const eingabe = new EingabeGeraet(renderer.domElement);
+// 23.12.: Pings (pings.ts) und die bedienbare Karte (karte.ts)
+const pings = new Pings({ sitzung, kamera, welt, hoehe: weltHoehe, klang, ort: () => ({ x: ich.x, y: ich.y }), gegner: () => [...zombies.gezeigte(), ...andere.gegnerOrte()], beuteBei: (x, y, z) => kisten.naechsteZu(x, y, z, 2.5) >= 0 || !!dinge.naechstes(x, y, z, 2) });
+if (rundebild) { const k = rundebild.karte; k.stadt(strassen, orte); k.pings = () => pings.fuerKarte(); k.pingSetzen = (x, y) => pings.aufKarte(x, y); k.pingWeg = (id) => pings.weg(id); k.aufZu = (o) => { eingabe.karteOffen = o; }; }
 menueBauen({
   flaeche: renderer.domElement,
   ruhig: (an) => eingabe.ruhigStellen(an),
@@ -1000,7 +1093,7 @@ sitzung.aufStand = (st) => {
   // 20.12.: „noch N“ unter der Karte (nur in der Runde, wenn die Karte steht)
   if (rundebild) {
     const k = killsVon(sitzung.ichId), tk = teamKills(), n = `${lebende.size}/${k}/${tk}`;
-    if (lebendEl.dataset.n !== n) { lebendEl.dataset.n = n; lebendEl.innerHTML = `<b>${lebende.size}</b> übrig · ${TOTENKOPF}<b>${k}</b>${!imTeam() ? '' : ` Team <b>${tk}</b>`}`; }
+    if (lebendEl.dataset.n !== n) { lebendEl.dataset.n = n; lebendEl.innerHTML = `<span><b>${lebende.size}</b> übrig</span><em> · </em><span>${TOTENKOPF}<b>${k}</b></span>${!imTeam() ? '' : `<span> Team <b>${tk}</b></span>`}`; }
     lebendEl.style.display = 'block';
   }
   teamZeigen(st.s);
@@ -1008,7 +1101,9 @@ sitzung.aufStand = (st) => {
   if (st.inv) invZeigen(st.inv);
   const z = st.s.find((r) => r[0] === sitzung.ichId);
   if (!z) return;
-  if (z[9] !== meinLeben) { meinLeben = z[9]; lebenBalken.style.width = `${meinLeben}%`; lebenBalken.style.background = meinLeben > 50 ? '#6fd36f' : meinLeben > 25 ? '#e6c84a' : '#e05050'; }
+  if (z[9] !== meinLeben) meinLeben = z[9];
+  anzeige.leben(meinLeben, (z[8] & BIT.UNTEN) !== 0); // 23.12.: Balken + Zahl + Warnstufe, schreibt nur bei Änderung
+  anzeige.stand(st.s, sitzung.ichId, sitzung.team, (id) => sitzung.steckbriefe.get(id)?.team, z[1], z[2]);
   const vx = ich.x, vy = ich.y;
   Object.assign(ich, { x: z[1], y: z[2], z: z[3], vx: z[5], vy: z[6], vz: z[7], amBoden: (z[8] & 1) === 1, luft: luftAus(z[8]), weit: true, kriecht: (z[8] & BIT.UNTEN) !== 0, rutsch: z[12] ?? 0 });
   // im Auto? (Fahrer: der Körper ist der Wagen, Kurs aus der Fahrzeugzeile desselben Takts)
@@ -1021,6 +1116,7 @@ sitzung.aufStand = (st) => {
 
 // Touch-Knöpfe
 if (eingabe.geraet === 'touch' || HANDY) document.body.classList.add('touch');
+anzeige.geraet(document.body.classList.contains('touch'));
 for (const k of document.querySelectorAll<HTMLElement>('[data-knopf]')) {
   const n = k.dataset.knopf!;
   k.addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); eingabe.knopf(n, true); }, { passive: false });
@@ -1043,6 +1139,13 @@ let wurfHalten = false;
 let glitzerUhr = 0;
 /** 19.12.: gewählte Wurfsorte (0 Granate, 1 Molotow) – beim Halten von F mit Q umschalten */
 let handArt = ''; // 20.12.: zuletzt gehaltene Waffe (Zieh-Klang beim Wechsel)
+let hallZeit = 0;
+/** 23.12.: Ort für den Nachhall: im Haus trocken, auf Plätzen und im Grünen (in keiner von acht Richtungen ein Haus bis 16 m) weit, sonst Straße */
+function hallOrt(x: number, y: number): 'raum' | 'platz' | 'strasse' {
+  if (haeuser.bei(x, y) >= 0) return 'raum';
+  for (let i = 0; i < 8; i++) for (const d of [8, 16]) if (haeuser.bei(x + Math.cos(i * Math.PI / 4) * d, y + Math.sin(i * Math.PI / 4) * d) >= 0) return 'strasse';
+  return 'platz';
+}
 /** 20.12. (BR: Waffen mit eigenem Gefühl): Jagdgewehr voll gezielt = Blick durchs Zielfernrohr (0..1) */
 let fernrohrAnteil = 0;
 const fernrohrEl = document.createElement('div');
@@ -1112,7 +1215,9 @@ function kameraSetzen(dt: number, zielen: boolean, ix: number, iy: number, iz: n
   kisteAnteil += (kb - kisteAnteil) * Math.min(1, dt * (kb ? 4 : 2.5));
   const kw = kisteAnteil * kisteAnteil * (3 - 2 * kisteAnteil);
   const hinten = THREE.MathUtils.lerp(SCHULTER.hinten, SCHULTER.zielHinten, zielAnteil) + (3.6 + 1.1 * kickBild + 0.5 * tempoBild) * autoAnteil + 2.4 * luftAnteil - 0.6 * kw + 34 * flugAnteil;
-  const g = blick.gier, n = blick.neig;
+  // 23.12.: am Boden liegend steigt die Kamera etwas und schaut flacher von oben – man sieht sich, den Helfer und die Zombies ringsum
+  const tief = kriechAnteil * kriechAnteil * (3 - 2 * kriechAnteil);
+  const g = blick.gier, n = Math.min(Math.max(1.1, blick.neig), blick.neig + 0.3 * tief);
   { const soll = THREE.MathUtils.lerp(SCHULTER.rechts, SCHULTER.zielRechts, zielAnteil) * (1 - autoAnteil), qx = Math.cos(g), qy = -Math.sin(g), w = soll + 0.35;
     const platz = (s: number) => welt.strahl(ix, iy, ix + qx * s * w, iy + qy * s * w, iz + SCHULTER.hoch, sitzung.team, true) * w - 0.35, r = platz(1);
     if (zielAnteil < 0.5 || r > 1.3) schulterSeite = 1; else if (schulterSeite > 0 && r < 0.9 && platz(-1) > r + 0.3) schulterSeite = -1;
@@ -1195,7 +1300,7 @@ Object.assign(window, {
       kamFrei = { x, y, z: weltHoehe(x, y) + h, zx, zy, zz: weltHoehe(zx, zy) + zh, fov };
     },
     kamera_aus: () => { kamFrei = null; },
-    umwelt, hausdetail, dinge, kisten, effekte, rundebild, versteck, renderer, weltHoehe, einblenden, verdeckung: () => verdeckung,
+    wetter, wolken, umwelt, hausdetail, dinge, kisten, effekte, rundebild, versteck, renderer, weltHoehe, einblenden, verdeckung: () => verdeckung,
     /** offline: Rundenuhr stellen (Sekunden seit Start) */
     zeit: (t: number) => { if (sitzung instanceof OfflineSitzung && sitzung.raum.runde) sitzung.raum.runde.zeit = t; },
     /** offline: Gegenstand direkt ins Inventar */
@@ -1227,7 +1332,7 @@ Object.assign(window, {
 let figurBlick = ich.blick;
 // 20.12. Warte-Lobby: Countdown oben, Hinweis; allein mit J oder Knopf sofort abspringen
 let warteRest = 0;
-const warteEl = document.createElement('div'); warteEl.id = 'warte'; document.body.appendChild(warteEl);
+const warteEl = document.createElement('div'); warteEl.id = 'warte'; el('mitte-oben').appendChild(warteEl); // 23.12.: unter Uhr und Zone in derselben Spalte
 // 20.12.: Zombie-Ecken der Lobby sichtbar – rote Lichtsäule (40 m, von weitem zu sehen), Bodenring 6 m, Schild „Zombies“
 let warteMarken: THREE.Group | null = null;
 function warteMarkenZeigen(an: boolean) {
@@ -1269,16 +1374,15 @@ addEventListener('keydown', (ev) => { if (ev.code === 'KeyJ' && warteRest > 0) a
 // Absprung: Hinweis und Höhe unten in der Mitte, solange man in der Luft ist
 const luftEl = document.createElement('div');
 luftEl.id = 'luft';
-luftEl.style.cssText = 'position:fixed;left:50%;bottom:' + (HANDY ? '22%' : 'max(13%,100px)') + ';transform:translateX(-50%);padding:8px 16px;border-radius:10px;background:#0009;color:#fff;font:600 16px system-ui,sans-serif;text-align:center;display:none;z-index:20;pointer-events:none;text-shadow:0 1px 2px #000';
-document.body.appendChild(luftEl);
+el('mitte-unten').appendChild(luftEl); // 23.12.: Tafel in der Spalte Mitte unten
 let luftText = '';
 function luftHinweis() {
   const l = ich.luft ?? 0, m = Math.max(0, Math.round(ich.z - weltHoehe(ich.x, ich.y)));
   const touch = document.body.classList.contains('touch');
-  const hops = touch ? 'Hops' : eingabe.geraet === 'pad' ? 'A' : 'Leertaste';
+  const hops = touch ? tasteZeichen('springen') : eingabe.geraet === 'pad' ? 'A' : 'Leertaste';
   const text = l === 4 ? (ueberGebiet(ich.x, ich.y) ? `${hops}: ABSPRINGEN · noch ${Math.max(0, Math.ceil((flug?.zu ?? 0) - (flieger?.zeit ?? 0)))} s · ${touch ? 'Karte' : 'M: Karte'}` : 'Gleich über der Stadt – Tür geht auf')
-    : l === 1 ? `${m} m · ${touch ? 'Feuer: Sturzflug' : eingabe.geraet === 'pad' ? 'Stick steuert · LB: Sturzflug' : 'WASD steuern · Shift: Sturzflug'} · ${m <= 130 ? `${hops}: Gleiter öffnen` : 'Gleiter ab 130 m'}` : l === 2 ? `${m} m · ${touch ? 'Stick' : 'W/S'} schneller/langsamer · ${touch ? 'wischen' : 'Maus'} lenkt` : l === 3 ? `${m} m · Landung auf der Straße` : '';
-  if (text !== luftText) { luftText = text; luftEl.textContent = text; luftEl.style.display = text ? 'block' : 'none'; }
+    : l === 1 ? `${m} m · ${touch ? `${tasteZeichen(feuerArt)}: Sturzflug` : eingabe.geraet === 'pad' ? 'Stick steuert · LB: Sturzflug' : 'WASD steuern · Shift: Sturzflug'} · ${m <= 130 ? `${hops}: Gleiter öffnen` : 'Gleiter ab 130 m'}` : l === 2 ? `${m} m · ${touch ? 'Stick' : 'W/S'} schneller/langsamer · ${touch ? 'wischen' : 'Maus'} lenkt` : l === 3 ? `${m} m · Landung auf der Straße` : '';
+  if (text !== luftText) { luftText = text; luftEl.innerHTML = text; luftEl.style.display = text ? 'block' : 'none'; }
 }
 let zieltGerade = false;
 const fadenkreuz = el('fadenkreuz');
@@ -1321,7 +1425,7 @@ function schussBild(id: number, nr: number, ex: number, ey: number, ez0: number,
       if (teil !== 'nachher') effekte.schuss(von, [ex, ey, ez], art === 'schrot' ? 1.5 : art === 'gewehr' ? 1.3 : art === 'sturm' ? 1.1 : art === 'mp' ? 0.85 : 1, pz, art);
       // Einschlag an Wand/Boden: Kugel endete vor der Weite und dort steht kein Zombie (der bekommt Blut über 'treffer')
       { const weit = DINGE[art].waffe?.weite ?? 0, d = Math.hypot(ex - px, ey - py);
-        if (teil !== 'vorher' && d < weit - 0.6 && !zombies.istNah(ex, ey, 0.9)) {
+        if (teil !== 'vorher' && d < weit - 0.6 && !zombies.istNah(ex, ey, 0.9) && !figurNah(ex, ey, id)) {
           const amAuto = autos.naheWagen(ex, ey, ez, 2.2), stoff = amAuto ? 'metall' : stoffBei(ex, ey, ez);
           effekte.einschlag(ex, ey, ez, von, art === 'gewehr' ? 1.4 : 1, stoff);
           if (stoff === 'stein') lochAnWand(px, py, ex, ey, ez, art === 'gewehr' ? 1.3 : art === 'schrot' ? 0.7 : 1);
@@ -1452,29 +1556,31 @@ function hudZeichnen(dt: number) {
   // tot, gerettet oder Rundenende: kein Aufheben-Hinweis (schien durch den halbdurchsichtigen Endbildschirm)
   const imAuto = (ich.fz ?? -1) >= 0, kann = meinLeben > 0 && !binRaus && !imAuto && !ich.kriecht;
   amBoden.zeichnen(kamera, kann && !(ich.luft ?? 0), !!ich.kriecht && meinLeben > 0 && !binRaus, meinLeben);
+  anzeige.hilfeAusweichen(); // 23.12.: Zeichen der Umgehauenen nicht auf Knöpfe und Tafeln
+  anzeige.amBoden(!!ich.kriecht && meinLeben > 0 && !binRaus, meinLeben, ich.x, ich.y, blick.gier); // 23.12.: Tafel mit Restzeit und Richtung
   const d = kann ? dinge.naechstes(ich.x, ich.y, ich.z) : null;
   const kisteD = kann ? kisten.naechsteZu(ich.x, ich.y, ich.z) : -1;
   zielKiste = false;
-  const vh = !kann || (ich.luft ?? 0) > 0 ? null : versteck?.hinweis(ich.x, ich.y, inv, eingabe.geraet === 'pad' ? 'Steuerkreuz links' : eingabe.geraet === 'touch' ? 'Versteck' : 'X', eingabe.geraet === 'pad' ? 'Steuerkreuz hoch' : eingabe.geraet === 'touch' ? 'Lager' : 'G');
+  const vh = !kann || (ich.luft ?? 0) > 0 ? null : versteck?.hinweis(ich.x, ich.y, inv, eingabe.geraet === 'pad' ? 'Steuerkreuz links' : eingabe.geraet === 'touch' ? tasteZeichen('versteck') : 'X', eingabe.geraet === 'pad' ? 'Steuerkreuz hoch' : eingabe.geraet === 'touch' ? tasteZeichen('lager') : 'G');
   const an = kann ? autos.naechstes(ich.x, ich.y, ich.z) : null;
-  const tasteE = eingabe.geraet === 'pad' ? 'X' : eingabe.geraet === 'touch' ? 'Nutzen' : 'E';
+  const tasteE = eingabe.geraet === 'pad' ? 'X' : eingabe.geraet === 'touch' ? tasteZeichen('nutzen') : 'E'; // 23.12.: am Handy dasselbe Zeichen wie auf dem Knopf
   if (imAuto) {
     const touch = eingabe.geraet === 'touch';
-    anz.hinweis.innerHTML = `<kbd>${tasteE}</kbd>aussteigen` + (ich.platz === 0 ? (touch ? ` · Stick: Gas und Lenken · Springen halten: driften · ${feuerKnopf?.textContent ?? 'Feuer'}: hupen` : eingabe.geraet === 'pad' ? ' · Stick: Gas und Lenken · A halten: driften · RT hupt' : ' · W/S Gas/Bremse · A/D lenken · Shift: Kick und Boost · Leertaste halten: driften · Maus links hupt') : ' · als Mitfahrer zielen und schießen');
-    anz.hinweis.style.display = 'block';
+    setzeHtml(anz.hinweis, `<kbd>${tasteE}</kbd>aussteigen` + (ich.platz === 0 ? (touch ? ` · Stick: Gas und Lenken · ${tasteZeichen('springen')} halten: driften · ${tasteZeichen(feuerArt)} hupen` : eingabe.geraet === 'pad' ? ' · Stick: Gas und Lenken · A halten: driften · RT hupt' : ' · W/S Gas/Bremse · A/D lenken · Shift: Kick und Boost · Leertaste halten: driften · Maus links hupt') : ' · als Mitfahrer zielen und schießen'));
+    setzeStil(anz.hinweis, 'display', 'block');
   } else if (amBoden.ziel) {
-    anz.hinweis.innerHTML = `<kbd>${tasteE}</kbd>${amBoden.ziel.name} hochholen (halten)<i class="halten"><b style="width:${amBoden.ziel.hilfe}%"></b></i>`;
-    anz.hinweis.style.display = 'block';
+    setzeHtml(anz.hinweis, `<kbd>${tasteE}</kbd>${amBoden.ziel.name} hochholen (halten)<i class="halten"><b style="width:${amBoden.ziel.hilfe}%"></b></i>`);
+    setzeStil(anz.hinweis, 'display', 'block');
   } else if (an && an.platz >= 0 && (!d || an.d < 2.8)) {
-    anz.hinweis.innerHTML = `<kbd>${tasteE}</kbd>${an.platz === 0 ? 'Auto fahren' : 'einsteigen (Mitfahrer)'}`;
-    anz.hinweis.style.display = 'block';
+    setzeHtml(anz.hinweis, `<kbd>${tasteE}</kbd>${an.platz === 0 ? 'Auto fahren' : 'einsteigen (Mitfahrer)'}`);
+    setzeStil(anz.hinweis, 'display', 'block');
   } else if (kisteD >= 0 && (!d || kisteD + 0.5 < Math.hypot(d.x - ich.x, d.y - ich.y))) {
     zielKiste = true;
     const p = Math.min(100, (kisteHalten / KISTE_HALTEN) * 100);
-    anz.hinweis.innerHTML = `<kbd>${tasteE}</kbd>${kisten.naechsteSorte === 3 ? 'Spind' : 'Kiste'} öffnen (halten)<i class="halten"><b style="width:${p.toFixed(0)}%"></b></i>`;
-    anz.hinweis.style.display = 'block';
+    setzeHtml(anz.hinweis, `<kbd>${tasteE}</kbd>${kisten.naechsteSorte === 3 ? 'Spind' : 'Kiste'} öffnen (halten)<i class="halten"><b style="width:${p.toFixed(0)}%"></b></i>`);
+    setzeStil(anz.hinweis, 'display', 'block');
   } else if (d) {
-    const taste = eingabe.geraet === 'pad' ? 'X' : eingabe.geraet === 'touch' ? 'Nutzen' : 'E';
+    const taste = tasteE;
     const info = DINGE[d.art];
     // 19.12. Abend: Waffen mit Stufe in Farbe und Pfeil – besser (▲ grün) / schlechter (▼ rot) als die eigene im selben Platz
     let name = info.name, pfeil = '';
@@ -1489,11 +1595,11 @@ function hudZeichnen(dt: number) {
     if (inv && (info.typ === 'fern' || STAPEL_MAX[d.art]) && inv.plaetze.every((p) => p) && !stapelFrei(inv, d.art)) {
       const h = inHand(inv); pfeil += h ? ` <small>gegen ${DINGE[h.art].name}</small>` : ' <small>· Plätze voll, erst einen in die Hand nehmen</small>';
     }
-    anz.hinweis.innerHTML = `<kbd>${taste}</kbd>${name}${d.n > 1 && info.typ !== 'fern' ? ` (${d.n})` : ''} ${info.typ === 'wert' ? `· ${info.wert} Punkte` : 'aufheben'}${pfeil}`;
-    anz.hinweis.style.display = 'block';
+    setzeHtml(anz.hinweis, `<kbd>${taste}</kbd>${name}${d.n > 1 && info.typ !== 'fern' ? ` (${d.n})` : ''} ${info.typ === 'wert' ? `· ${info.wert} Punkte` : 'aufheben'}${pfeil}`);
+    setzeStil(anz.hinweis, 'display', 'block');
   } else {
     const h = vh;
-    if (h) { anz.hinweis.innerHTML = h; anz.hinweis.style.display = 'block'; } else anz.hinweis.style.display = 'none';
+    if (h) { setzeHtml(anz.hinweis, h); setzeStil(anz.hinweis, 'display', 'block'); } else setzeStil(anz.hinweis, 'display', 'none');
   }
   if (versteck && (meinLeben <= 0 || binRaus)) versteck.drin = false;
   versteck?.panelZeigen();
@@ -1508,10 +1614,10 @@ function hudZeichnen(dt: number) {
   if (platzKlickZeit > 0) platzKlickZeit -= dt;
   if (fortschritt) {
     fortschritt.rest -= dt;
-    anz.balken.style.display = 'block';
-    anz.balkenWert.style.width = `${Math.min(100, (1 - fortschritt.rest / fortschritt.dauer) * 100)}%`;
+    setzeStil(anz.balken, 'display', 'block');
+    setzeStil(anz.balkenWert, 'width', `${Math.round(Math.min(100, (1 - fortschritt.rest / fortschritt.dauer) * 100))}%`);
     if (fortschritt.rest <= 0) fortschritt = null;
-  } else anz.balken.style.display = 'none';
+  } else setzeStil(anz.balken, 'display', 'none');
   if (meldungZeit > 0) { meldungZeit -= dt; if (meldungZeit <= 0) anz.meldung.style.opacity = '0'; }
   for (const s of zombies.neueLaeufer(ich.x, ich.y, 45)) if (zeitJetzt - rudelKlang > 1.2) { rudelKlang = zeitJetzt; klang.schrei(s.d, pan(s.x, s.y), 1.45); } // 20.12.: Läufer-Rudel kreischt
   for (const s of zombies.neueSchreie(ich.x, ich.y, 60)) { klang.schrei(s.d, pan(s.x, s.y)); effekte.schreiWelle(s.x, s.y, weltHoehe(s.x, s.y), SCHREI_WEITE); } // Schreier entdeckt jemanden (13.12.), Welle sichtbar (20.12.)
@@ -1541,7 +1647,7 @@ let trefferStopp = 0;
 let ladeFertig = false, ladeZeit = 0, ladeRuhig = 0;
 let shaderFertig = false, shaderGestartet = false;
 let aoVonHand = false;
-const einlauf = { zeit: 0, folge: 0 };
+const einlauf = { zeit: 0, folge: 0, seit: 0 };
 // 20.12. (`notizen/skinuebersetzen.cjs`: eine neu auftauchende Figur übersetzte je Skin 0–4 Programme – Astronaut 4 –, mitten im Spiel,
 // sobald der erste andere Spieler mit dem Skin in Sicht kam; Robin: „anfangs 10 FPS, mit der Zeit 25–30“): beim Einlaufen hinter dem
 // Ladebildschirm je Skin eine Figur nah und eine in Fernfassung vor die Kamera stellen – so werden Haupt-, Schatten- und Normalen-
@@ -1605,38 +1711,45 @@ function skinsWarmFertig() {
   if (skinsWarmFiguren.every((f) => f.geladen) && zombies.vorwaermen(kamera)) skinsWarmBilder++;
   return skinsWarmBilder >= 3;
 }
+const kachelStand = new Fortschritt(); let ladeSeit = 0;
 function ladenPruefen(dt: number) {
+  modellVorfahrt.weiter();
   ladeZeit += dt;
+  // 23.12.: erst alle Kacheln in Sichtweite; dauert es auf langsamer Leitung länger, genügen die Nachbarkacheln (nach 25 s) und am Ende
+  // die eigene (nach 50 s), der Rest kommt im Spiel. Ohne die eigene geht es nie los – man stünde im Leeren
+  // (echte Zeit: ladeZeit läuft langsamer, solange das Laden die Bilder aufhält)
+  ladeSeit ||= performance.now(); const echt = (performance.now() - ladeSeit) / 1000;
+  const sicht = stadt.inSicht(echt > 50 ? 0 : echt > 25 ? 120 : Infinity), stadtDa = sicht.gesamt > 0 && sicht.offen === 0;
   // erster Durchlauf: Szene steht (alle Lichter da) → Fassaden-Programme parallel übersetzen
   // erst wenn Kacheln + Figur da sind (oder nach 20 s): dann übersetzt compileAsync alles, was in der Szene ist, im Hintergrund
-  if (!shaderGestartet && ((stadt.ladend === 0 && stadt.geladen > 0 && figur.geladen && zombies.geladen) || ladeZeit > 20)) { shaderGestartet = true; const t = performance.now(); stadt.vorbereiten(renderer, kamera, szene).then(() => { shaderFertig = true; console.info('Fassaden-Shader bereit nach', Math.round(performance.now() - t), 'ms'); }); }
-  const ruhig = stadt.ladend === 0 && stadt.geladen > 0 && figur.geladen && shaderFertig;
+  if (!shaderGestartet && ((stadtDa && figur.geladen && zombies.geladen) || (ladeZeit > 20 && stadt.geladen > 0) || ladeZeit > 40)) { shaderGestartet = true; const t = performance.now(); stadt.vorbereiten(renderer, kamera, szene).then(() => { shaderFertig = true; console.info('Fassaden-Shader bereit nach', Math.round(performance.now() - t), 'ms'); }); }
+  const ruhig = stadtDa && figur.geladen && shaderFertig;
   ladeRuhig = ruhig ? ladeRuhig + dt : 0;
-  const n = stadt.geladen, offen = stadt.ladend;
-  ladeSchritt(0.45 + 0.5 * (n / Math.max(1, n + offen)) * Math.min(1, ladeZeit / 1.5), offen ? `Häuser in der Nähe werden geladen … ${n}/${n + offen}` : shaderFertig ? 'Gleich geht’s los …' : 'Grafik wird vorbereitet …');
+  const n = stadt.geladen, alle = stadt.inSicht(), balken = kachelStand.stand(alle.da, alle.gesamt), mb = Math.round(stadt.leitung.bytes / 1e6);
+  ladeSchritt(0.45 + 0.5 * balken.anteil * Math.min(1, ladeZeit / 1.5), !stadtDa ? `Häuser in der Nähe werden geladen … ${balken.geladen}/${balken.gesamt}${mb > 1 ? ` (${mb} MB)` : ''}` : shaderFertig ? 'Gleich geht’s los …' : 'Grafik wird vorbereitet …');
   // hängt es nach 12 s noch ohne eine einzige Kachel: AO aus (auch für die nächsten Starts)
-  if (ladeZeit > 12 && n === 0 && verdeckung) { verdeckung = null; localStorage.setItem('raid-ohneao', '1'); }
+  if (ladeZeit > 12 && n === 0 && stadt.leitung.bytes > 4e6 && verdeckung) { verdeckung = null; localStorage.setItem('raid-ohneao', '1'); }
   // 20.12. (Robin: „anfangs 10 FPS … alle richtig vorladen und mit vollen FPS einsteigen“): nach dem Laden noch hinter dem
   // Ladebildschirm einlaufen lassen – gezeichnet wird schon (shaderFertig), die ersten Bilder übersetzen Restprogramme, laden
   // Texturen hoch und die dynamische Auflösung regelt nach. Weg erst nach 20 flüssigen Bildern in Folge (< 70 ms), höchstens 8 s.
-  const bereit = params.has('aufnahme') || (ladeZeit > 1.5 && ladeRuhig > 0.6) || ladeZeit > (shaderFertig ? 45 : 180);
+  const bereit = params.has('aufnahme') || (ladeZeit > 1.5 && ladeRuhig > 0.6) || ladeZeit > (shaderFertig && stadt.inSicht(0).offen === 0 ? 45 : 180);
   if (bereit && !params.has('aufnahme') && shaderFertig) {
-    einlauf.zeit += dt; einlauf.folge = dt < 0.07 ? einlauf.folge + 1 : 0;
+    einlauf.zeit += dt; einlauf.folge = dt < 0.07 ? einlauf.folge + 1 : 0; einlauf.seit ||= performance.now();
     if (!skinsWarm) skinsVorwaermen();
     if (einlauf.zeit < 0.05) ladeSchritt(0.97, 'Gleich geht’s los …');
     const bilderDa = dinge.bildVorrat(renderer); // Hotbar-Bildchen (vorher 1. Fund = Standbild)
-    if ((einlauf.folge < 20 || !skinsWarmFertig() || !bilderDa) && einlauf.zeit < 8) return;
+    if ((einlauf.folge < 20 || !skinsWarmFertig() || !bilderDa || !stadt.fassadenFertig) && einlauf.zeit < 8 && performance.now() - einlauf.seit < 12000) return; // dt ist gedeckelt: auf langsamen Geräten wären aus 8 s sonst 40 s geworden
     console.log(`[laden] eingelaufen nach ${einlauf.zeit.toFixed(1)} s`);
   }
   if (bereit) {
-    ladeFertig = true;
+    ladeFertig = true; modelleFrei = true; modellVorfahrt.weiter();
     if (skinsWarmGruppe) { szene.remove(skinsWarmGruppe); skinsWarmGruppe = null; kampfWarmEnde(); zombies.vorwaermenEnde(); }
     // 20.12.: offline lief der Lobby-Countdown schon hinter dem Ladebildschirm (28 s Laden → nur noch 16 s Lobby) – ab hier neu
     if (sitzung instanceof OfflineSitzung && sitzung.raum.warte > 0) sitzung.raum.warte = OFFLINE_LOBBY;
-    if (sitzung instanceof OnlineSitzung) sitzung.geladen(); ladeSchritt(1, 'Los!'); stadt.wahrzeichenFreigeben();
+    if (sitzung instanceof OnlineSitzung) sitzung.geladen(); ladeSchritt(1, 'Los!');
     // 13.12.: sofort entfernen – die 0,6-s-Überblendung des bildschirmfüllenden Verlaufs kostete ~120 ms Standbild (GPU/Compositing,
     // Hauptthread dabei untätig); mit hartem Schnitt 0 Hänger in fluglag
-    const l = document.getElementById('laden'); l?.remove();
+    ladebild.ende(); const l = document.getElementById('laden'); l?.remove();
   }
 }
 // 13.12.: leere Instanznetze (count 0) zeichnete Three trotzdem, auch im Schattenpass – am Markt (Handy) ~55 von 215 Aufrufen.
@@ -1764,7 +1877,7 @@ function bild(dt: number) {
   if (amSteuer && tempo > 2 && Math.abs(s.dreh) < 1e-4) { let dg = kurs - blick.gier; dg = Math.atan2(Math.sin(dg), Math.cos(dg)); blick.gier += dg * Math.min(1, dt * 2.2); }
   luftHinweis(); if (rundebild) rundebild.inDerLuft = (ich.luft ?? 0) > 0;
   andere.zeichnen(dt, { x: kamera.position.x, y: -kamera.position.z });
-  zombies.zeichnen(animDt, kamera);
+  zombies.zeichnen(animDt, kamera); treffBogenZeichnen();
   for (const q of schussSpuren.splice(0)) q();
   kisten.zeichnen(dt, sichtOrt.x, sichtOrt.y);
   if (rundebild) { rundebild.bewacht = kisten.bewacht(); rundebild.abwuerfe = [...abwurf.punkte(), ...kisten.abwuerfe().map((p) => ({ ...p, faellt: false }))]; }
@@ -1793,7 +1906,8 @@ function bild(dt: number) {
   moebel.aktualisieren(sichtOrt.x, sichtOrt.y);
   effekte.zeichnen(dt);
   rasen.zeit(performance.now() / 1000);
-  BODEN_NASS.value = Math.min(1, stadt.nacht.value * 1.2);
+  gluehwuermchen?.aktualisieren(dt, kamera, nebel.density);
+  BODEN_NASS.value = Math.max(Math.min(1, stadt.nacht.value * 1.2), 0.5 * wetter.nass); BODEN_REGEN.value = wetter.nass * (1 - stadt.nacht.value);
   KISTEN_HELL.value = 0.06 + 0.39 * (1 - stadt.nacht.value);
   // 13.12.: Handy nachts Schattenkarte nur jedes zweite Bild – Mondschatten (Licht 0,22) sieht man kaum, der Schattenpass kostete
   // am Markt nachts 0,64 Mio. Dreiecke je Bild. Karte und Schattenmatrix entstehen gemeinsam, bleiben also zueinander passend.
@@ -1804,7 +1918,9 @@ function bild(dt: number) {
   const karteFehlt = !sonne.shadow.map || !!rundebild?.lampeOhneKarte;
   if (schattenAlle > 1) { renderer.shadowMap.autoUpdate = false; if ((schattenTakt = (schattenTakt + 1) % schattenAlle) === 0 || karteFehlt) renderer.shadowMap.needsUpdate = true; }
   else renderer.shadowMap.autoUpdate = true;
-  stimmung.nacht = stadt.nacht.value; stimmung.nebel = 0.65; stimmung.aktualisieren(dt, kamera);
+  laternenKarte(kamera.position.x, kamera.position.z, () => stadt.lampen, stadt.lampenStand, (x, z) => weltHoehe(x, -z)); LATERNEN.kraft.value = 1.9 * THREE.MathUtils.smoothstep(stadt.nacht.value, 0.3, 0.7);
+  stimmung.nacht = stadt.nacht.value; stimmung.nebel = 0.65; stimmung.drinnen = haeuser.bei(kamera.position.x, -kamera.position.z) >= 0; stimmung.aktualisieren(dt, kamera);
+  if (zeitJetzt >= hallZeit) { hallZeit = zeitJetzt + 0.5; klang.raum(hallOrt(ich.x, ich.y)); } // 23.12.: Nachhall nach Ort
   explosionen.helligkeit = 1 - 0.78 * stadt.nacht.value;
   explosionen.aktualisieren(dt);
   explosionen.schein(granaten.raketenlicht());
@@ -1834,10 +1950,12 @@ function bild(dt: number) {
   kameraSetzen(dt, zieltGerade && !weg, kx, ky, kz - 0.55 * kriechAnteil);
   kameraFreiAnwenden();
   if (rundebild) {
-    const team: { x: number; y: number; unten?: boolean }[] = [];
-    for (const [id, p] of lebende) if (id !== sitzung.ichId && sitzung.steckbriefe.get(id)?.team === sitzung.team) team.push({ x: p[0], y: p[1], unten: amBoden.liegt(id) });
+    const team: { x: number; y: number; unten?: boolean; farbe?: string }[] = [];
+    for (const [id, p] of lebende) if (id !== sitzung.ichId && sitzung.steckbriefe.get(id)?.team === sitzung.team) team.push({ x: p[0], y: p[1], unten: amBoden.liegt(id), farbe: teamFarbe(sitzung, id) });
     rundebild.zeichnen(dt, kx, ky, kz, blick.gier, blick.neig, team, haeuser.bei(kx, ky) >= 0);
   }
+  wetter.schritt(dt, rundebild && !(warteRest > 0) ? rundebild.runde.zeit / rundebild.runde.tempo : null, stadt.nacht.value, kamera.position, stimmung.drinnen);
+  pings.zeichnen(eingabe.pingAbholen(), meinLeben > 0 && !binRaus && !eingabe.ruhig);
   sichtOrt.x = kx; sichtOrt.y = ky; sichtOrt.z = kz;
   schattenFolgen();
   // Explosion vorwärmen (einmal, sobald die ersten Kacheln stehen): sonst übersetzt der erste Knall alle Programme – gemessen 210 ms Standbild
@@ -1870,13 +1988,13 @@ function bild(dt: number) {
     const kx = kamera.position.x, ky = -kamera.position.z;
     kachelZeit = 0.06;
     switch (kachelSchritt++ % 4) {
-      case 0: stadt.aktualisieren(kx, ky); stadt.schilderLicht(); break;
+      case 0: stadt.aktualisieren(kx, ky, blick.gier); stadt.schilderLicht(); break;
       case 1: baumbild.aktualisieren(kx, ky); break;
       case 2: rasen.aktualisieren(kx, ky); break;
-      case 3: raeder.aktualisieren(kx, ky); ortAnzeige.textContent = namen.bei(ich.x, ich.y);
+      case 3: raeder.aktualisieren(kx, ky); setzeText(ortAnzeige, namen.bei(ich.x, ich.y));
     }
-  }
-  kamera.updateMatrixWorld(); andere.schilderOrdnen(kamera, innerHeight, dt);
+  } else aushaenge.aktualisieren(kamera.position.x, -kamera.position.z, dt); // kurzer Rechenschritt nur in Bildern ohne Kachelarbeit
+  kamera.updateMatrixWorld(); andere.sichtFrei(dt, kamera, kamFrei ? null : { x: kx, y: ky, z: kz + (ich.kriecht && !weg ? 0.3 : 0.9) }); andere.schilderOrdnen(kamera, innerHeight, dt);
   bossAktualisieren();
   // solange die Fassaden-Programme im Hintergrund übersetzt werden, nicht zeichnen – der erste Zeichenaufruf würde sonst darauf warten
   leereAusblenden(dt);
@@ -1905,7 +2023,7 @@ function schleife() {
   if (!params.has('aufnahme')) requestAnimationFrame(schleife);
 }
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); verdeckung?.groesse(innerWidth, innerHeight); kamera.aspect = innerWidth / innerHeight; kamera.updateProjectionMatrix(); });
-stadt.aktualisieren(ich.x, ich.y);
+stadt.aktualisieren(ich.x, ich.y, blick.gier);
 baumbild.aktualisieren(ich.x, ich.y);
 raeder.aktualisieren(ich.x, ich.y);
 requestAnimationFrame(schleife);

@@ -2,8 +2,10 @@
 // Möbel zeichnen: jedes Stück aus mehreren Quadern mit Farbe je Ecke, ein Netz je Haus.
 // Gebaut nur für Häuser in der Nähe, weiter weg wieder abgebaut.
 import { ausstattung } from './innendeko.ts';
+import { Stift, barhocker, fensterDahinter, flasche, form } from './moebelformen.ts';
 import * as THREE from 'three';
 import { KAT, type Haeuser, type Kasten } from '../../../raid-kern/src/haeuser.ts';
+import { imLaternenlicht } from './laternen.ts';
 
 type Farbe = [number, number, number];
 const hex = (h: number): Farbe => [((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255];
@@ -28,32 +30,111 @@ function tapetenWahl(s: number, kat: number) {
   return w < 0.2 ? 0 : w < 0.4 ? 1 : w < 0.55 ? 2 : w < 0.7 ? 3 : w < 0.85 ? 4 : 5;
 }
 
+/** Unter dieser Dicke (m) zeichnet quader die schmalen Stirnflächen nicht: Papier, Etiketten, Bildlagen – man sieht sie aus keinem Winkel */
+const HAUCH = 0.005;
+/** Kleinteile unter dieser Größe (m) fehlen in der groben Stufe: Griffe, Knöpfe, Etiketten, Splitter – auf Entfernung unter einem Pixel */
+const KLEIN = 0.08;
+
 export class Bauer {
   pos: number[] = []; nor: number[] = []; col: number[] = []; idx: number[] = [];
   /** je Ecke Lage auf der Fläche in m (längs der Faser, quer) und halbe Flächenmaße – für Maserung und Kanten im Shader; 0 = keine */
   fl: number[] = [];
+  /** grob (23.12.): Stufe für Häuser weiter weg – Körper als Quader, Drehteile und Wülste mit weniger Ecken, Kleinteile weg.
+   *  Gleicher Bauweg wie fein (gleiche Zufallszüge), nur die Grundformen sparen; Möbelumriss und -höhe bleiben */
+  constructor(readonly grob = false) {}
   /** Quader in Daten-Koordinaten: Mitte (x,y), Richtung (ux,uy), Breite w, Tiefe t, z0..z1 */
-  quader(x: number, y: number, ux: number, uy: number, w: number, t: number, z0: number, z1: number, c: Farbe, hell = 1) {
-    const px = -uy, py = ux, hw = w / 2, ht = t / 2;
+  /** muster 1 = Lochwand (Shader stanzt ein 2,5-cm-Lochraster mit Plattenfugen, keine Zusatzdreiecke) */
+  quader(x: number, y: number, ux: number, uy: number, w: number, t: number, z0: number, z1: number, c: Farbe, hell = 1, muster = 0) {
+    if (this.grob && Math.max(w, t, z1 - z0) < KLEIN) return;
+    const px = -uy, py = ux, hw = w / 2, ht = t / 2, flach = z1 - z0 < HAUCH;
     const P = (a: number, b: number, z: number) => [x + ux * a * hw + px * b * ht, y + uy * a * hw + py * b * ht, z];
     // Windung je Fläche gegen den Uhrzeigersinn von außen (Three: Vorderseite). Die vier Seitenflächen waren bis 11.12. falsch
     // herum gewickelt: man sah bei allen Möbelquadern die Innenseiten der hinteren Flächen (am Türsturz als helle Streifen sichtbar)
     const seite = (p: number[][], n: number[], k = 1, dreh = true) => {
       const b = this.pos.length / 3;
       const l1 = Math.hypot(p[1][0] - p[0][0], p[1][1] - p[0][1], p[1][2] - p[0][2]) / 2, l2 = Math.hypot(p[3][0] - p[0][0], p[3][1] - p[0][1], p[3][2] - p[0][2]) / 2;
-      for (const [q, r] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) if (l1 >= l2) this.fl.push(q * l1, r * l2, l1, l2); else this.fl.push(r * l2, q * l1, l2, l1);
+      for (const [q, r] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) if (muster) this.fl.push(q * l1, r * l2, -0.25, 0); else if (l1 >= l2) this.fl.push(q * l1, r * l2, l1, l2); else this.fl.push(r * l2, q * l1, l2, l1);
       for (const q of p) { this.pos.push(q[0], q[2], -q[1]); this.nor.push(n[0], n[2], -n[1]); this.col.push(c[0] * hell * k, c[1] * hell * k, c[2] * hell * k); }
       if (dreh) this.idx.push(b, b + 2, b + 1, b, b + 3, b + 2); else this.idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
     };
-    seite([P(-1, -1, z1), P(1, -1, z1), P(1, 1, z1), P(-1, 1, z1)], [0, 0, 1], 1.05, false);
-    seite([P(-1, -1, z0), P(-1, -1, z1), P(1, -1, z1), P(1, -1, z0)], [-px, -py, 0]);
-    seite([P(1, 1, z0), P(1, 1, z1), P(-1, 1, z1), P(-1, 1, z0)], [px, py, 0]);
-    seite([P(-1, 1, z0), P(-1, 1, z1), P(-1, -1, z1), P(-1, -1, z0)], [-ux, -uy, 0], 0.92);
-    seite([P(1, -1, z0), P(1, -1, z1), P(1, 1, z1), P(1, 1, z0)], [ux, uy, 0], 0.92);
+    // Flächen, die schmaler als HAUCH sind (Stirnseiten von Papier, Etiketten, Bildlagen), fallen weg: 23.12., je Blatt 10 → 4–6 Dreiecke
+    if (w >= HAUCH && t >= HAUCH) seite([P(-1, -1, z1), P(1, -1, z1), P(1, 1, z1), P(-1, 1, z1)], [0, 0, 1], 1.05, false);
+    if (w >= HAUCH && !flach) seite([P(-1, -1, z0), P(-1, -1, z1), P(1, -1, z1), P(1, -1, z0)], [-px, -py, 0]);
+    if (w >= HAUCH && !flach) seite([P(1, 1, z0), P(1, 1, z1), P(-1, 1, z1), P(-1, 1, z0)], [px, py, 0]);
+    if (t >= HAUCH && !flach) seite([P(-1, 1, z0), P(-1, 1, z1), P(-1, -1, z1), P(-1, -1, z0)], [-ux, -uy, 0], 0.92);
+    if (t >= HAUCH && !flach) seite([P(1, -1, z0), P(1, -1, z1), P(1, 1, z1), P(1, 1, z0)], [ux, uy, 0], 0.92);
+  }
+  /** Körper mit gebrochenen Kanten: gleiche 24 Ecken wie ein Quader, die Fasen liegen zwischen den Flächennormalen und wirken dadurch rund.
+   *  bauch wölbt die Oberseite, stoff schaltet im Shader Gewebe statt Holz ein. Eine Unterseite gibt es nicht (sieht man nie) */
+  koerper(x: number, y: number, ux: number, uy: number, w: number, t: number, z0: number, z1: number, c: Farbe, hell = 1, r = 0.012, bauch = 0, stoff = false) {
+    // grob: Fase und Wölbung sieht man auf Entfernung nicht – Quader (10 statt 30 Dreiecke), Helligkeit wie die Seiten des Körpers
+    if (this.grob) { this.quader(x, y, ux, uy, w, t, z0, z1 + bauch * 0.5, c, hell * 0.97); return; }
+    // fein: winzige Teile (Griffe, Leisten unter 3 cm in zwei Richtungen) als Quader – die Fase wäre dort kleiner als ein Pixel
+    if (r <= 0.006 && [w, t, z1 - z0].filter((d) => d < 0.03).length >= 2) { this.quader(x, y, ux, uy, w, t, z0, z1, c, hell); return; }
+    const hw = w / 2, ht = t / 2, hz = (z1 - z0) / 2, mz = (z0 + z1) / 2, basis = this.pos.length / 3, saat = (Math.abs(x * 7.3 + y * 3.1 + z0) * 10) % 50;
+    r = Math.min(r, hw * 0.48, ht * 0.48, hz * 0.48);
+    const ecke = (a: number, b: number, q: number, na: number, nb: number, nq: number, k: number, u: number, v: number, l1: number, l2: number) => {
+      this.pos.push(x + ux * a - uy * b, mz + q, -(y + uy * a + ux * b)); this.nor.push(ux * na - uy * nb, nq, -(uy * na + ux * nb));
+      this.col.push(c[0] * k, c[1] * k, c[2] * k);
+      if (stoff) this.fl.push(u, v, -1, saat); else if (l1 >= l2) this.fl.push(u, v, l1, l2); else this.fl.push(v, u, l2, l1);
+    };
+    const kipp = bauch > 0 ? 0.3 : 0, nk = Math.hypot(kipp, kipp, 1);
+    for (let i = 0; i < 8; i++) {
+      const sa = i & 4 ? 1 : -1, sb = i & 2 ? 1 : -1, sz = i & 1 ? 1 : -1, unten = stoff && sz < 0 ? 0.78 : 1;
+      ecke(sa * hw, sb * (ht - r), sz * (hz - r), sa, 0, 0, hell * 0.92 * unten, sb * ht, sz * hz, ht, hz);
+      ecke(sa * (hw - r), sb * ht, sz * (hz - r), 0, sb, 0, hell * unten, sa * hw, sz * hz, hw, hz);
+      ecke(sa * (hw - r), sb * (ht - r), sz * hz, (sa * kipp) / nk, (sb * kipp) / nk, sz / nk, hell * 1.05 * unten, sa * hw, sb * ht, hw, ht);
+    }
+    const I = (sa: number, sb: number, sz: number, ax: number) => basis + ((sa > 0 ? 4 : 0) + (sb > 0 ? 2 : 0) + (sz > 0 ? 1 : 0)) * 3 + ax;
+    // d = −1/+1: Umlaufsinn, damit die Vorderseite außen liegt
+    const drei = (a: number, b: number, e: number, d: number) => { if (d > 0) this.idx.push(a, b, e); else this.idx.push(a, e, b); };
+    const vier = (a: number, b: number, e: number, f: number, d: number) => { drei(a, b, e, d); drei(a, e, f, d); };
+    for (const v of [-1, 1]) {
+      vier(I(v, -1, -1, 0), I(v, 1, -1, 0), I(v, 1, 1, 0), I(v, -1, 1, 0), v);
+      vier(I(-1, v, -1, 1), I(-1, v, 1, 1), I(1, v, 1, 1), I(1, v, -1, 1), v);
+      for (const u of [-1, 1]) {
+        vier(I(u, v, -1, 0), I(u, v, -1, 1), I(u, v, 1, 1), I(u, v, 1, 0), u * v); // senkrechte Kanten
+        drei(I(u, v, 1, 0), I(u, v, 1, 1), I(u, v, 1, 2), u * v);                  // obere Ecken
+      }
+      vier(I(v, -1, 1, 0), I(v, 1, 1, 0), I(v, 1, 1, 2), I(v, -1, 1, 2), v);       // obere Kanten
+      vier(I(-1, v, 1, 1), I(-1, v, 1, 2), I(1, v, 1, 2), I(1, v, 1, 1), v);
+    }
+    if (bauch > 0) {
+      const m = this.pos.length / 3; ecke(0, 0, hz + bauch, 0, 0, 1, hell * 1.1, 0, 0, hw, ht);
+      drei(m, I(-1, -1, 1, 2), I(1, -1, 1, 2), 1); drei(m, I(1, -1, 1, 2), I(1, 1, 1, 2), 1); drei(m, I(1, 1, 1, 2), I(-1, 1, 1, 2), 1); drei(m, I(-1, 1, 1, 2), I(-1, -1, 1, 2), 1);
+    } else vier(I(-1, -1, 1, 2), I(1, -1, 1, 2), I(1, 1, 1, 2), I(-1, 1, 1, 2), 1);
+  }
+  /** Drehteil um die Senkrechte: Profil [Radius, Höhe über z] von unten nach oben, oben geschlossen */
+  dreh(x: number, y: number, z: number, profil: [number, number][], c: Farbe, hell = 1, n = 8) {
+    if (this.grob) { // grob: halbe Eckenzahl (mind. 4), Knäufe und Füßchen unter KLEIN fallen weg
+      let rm = 0; for (const [r] of profil) rm = Math.max(rm, r);
+      if (rm * 2 < KLEIN && profil[profil.length - 1][1] - profil[0][1] < KLEIN) return;
+      n = Math.max(4, Math.round(n / 2));
+    }
+    const basis = this.pos.length / 3, m = profil.length;
+    for (let i = 0; i < m; i++) {
+      const [r, h] = profil[i], v = profil[Math.max(0, i - 1)], q = profil[Math.min(m - 1, i + 1)], dr = q[0] - v[0], dh = q[1] - v[1], l = Math.hypot(dr, dh) || 1;
+      for (let j = 0; j <= n; j++) { const w = (j / n) * Math.PI * 2, k = Math.cos(w), s = Math.sin(w); this.pos.push(x + k * r, z + h, -(y + s * r)); this.nor.push((k * dh) / l, -dr / l, (-s * dh) / l); this.col.push(c[0] * hell, c[1] * hell, c[2] * hell); this.fl.push(0, 0, 0, 0); }
+    }
+    for (let i = 0; i < m - 1; i++) for (let j = 0; j < n; j++) { const a = basis + i * (n + 1) + j, b = a + n + 1; this.idx.push(a, a + 1, b + 1, a, b + 1, b); }
+    const [r, h] = profil[m - 1], d = this.pos.length / 3;
+    for (let j = 0; j < n; j++) { const w = (j / n) * Math.PI * 2; this.pos.push(x + Math.cos(w) * r, z + h, -(y + Math.sin(w) * r)); this.nor.push(0, 1, 0); this.col.push(c[0] * hell * 1.05, c[1] * hell * 1.05, c[2] * hell * 1.05); this.fl.push(0, 0, 0, 0); }
+    for (let j = 1; j < n - 1; j++) this.idx.push(d, d + j, d + j + 1);
+  }
+  /** alles ab Ecke „ab“ um 90° in Richtung (dx, dy) umwerfen, Drehachse am Boden durch (x, y, z) */
+  kippen(ab: number, x: number, y: number, z: number, dx: number, dy: number) {
+    const P = this.pos, N = this.nor;
+    for (let i = ab * 3; i < P.length; i += 3) {
+      const rx = P[i] - x, ry = -P[i + 2] - y, d = rx * dx + ry * dy, h = P[i + 1] - z;
+      P[i] += dx * (h - d); P[i + 2] -= dy * (h - d); P[i + 1] = z - d;
+      const nd = N[i] * dx - N[i + 2] * dy, nz = N[i + 1];
+      N[i] += dx * (nz - nd); N[i + 2] -= dy * (nz - nd); N[i + 1] = -nd;
+    }
   }
   /** Halbes Ellipsoid (Brotlaib, Brötchen): Mitte (x,y), Richtung (ux,uy), Länge w, Breite t, Boden z0, Höhe h; 6×4 Segmente */
-  wulst(x: number, y: number, ux: number, uy: number, w: number, t: number, z0: number, h: number, c: Farbe, hell = 1, kerben = false, mehl = 0) {
-    const px = -uy, py = ux, hw = w / 2, ht = t / 2, NL = 6, NQ = 4, b = this.pos.length / 3;
+  wulst(x: number, y: number, ux: number, uy: number, w: number, t: number, z0: number, h: number, c: Farbe, hell = 1, kerben = false, mehl = 0, nl = 6, nq = 4) {
+    // grob: 4×2 statt 6×4 Felder (16 statt 48 Dreiecke); die Einschnitte der Laibe liegen dann auf Ring 2 (Mitte), Mehl bleibt
+    const NL = this.grob ? 4 : nl, NQ = this.grob ? 2 : nq, px = -uy, py = ux, hw = w / 2, ht = t / 2, b = this.pos.length / 3;
     for (let i = 0; i < (NL + 1) * (NQ + 1) * 4; i++) this.fl.push(0);
     for (let i = 0; i <= NL; i++) {
       const phi = -Math.PI / 2 + (Math.PI * i) / NL, sp = Math.sin(phi), cp = Math.cos(phi);
@@ -67,7 +148,7 @@ export class Bauer {
         this.nor.push(ux * nx + px * nq, nz, -(uy * nx + py * nq));
         const k = hell * (0.85 + 0.2 * st); // Kruste oben heller
         // zwei Einschnitte: oben auf den Ringen 2 und 4 aufgerissene helle Krume, Ring 3 dazwischen bleibt Kruste
-        if (kerben && (i === 2 || i === 4) && j >= 1 && j <= 3) this.col.push(0.9 * hell, 0.78 * hell, 0.55 * hell);
+        if (kerben && !this.grob && (i === 2 || i === 4) && j >= 1 && j <= 3) this.col.push(0.9 * hell, 0.78 * hell, 0.55 * hell);
         else if (mehl > 0) { const m = mehl * st * st * st; this.col.push((c[0] * k) * (1 - m) + 0.9 * m, (c[1] * k) * (1 - m) + 0.87 * m, (c[2] * k) * (1 - m) + 0.82 * m); } // Mehlstaub oben
         else this.col.push(c[0] * k, c[1] * k, c[2] * k);
       }
@@ -79,6 +160,7 @@ export class Bauer {
   }
   /** Glassplitter: unregelmäßiges flaches Dreieck, Normale leicht verkippt (glitzert je nach Blickwinkel), Glasfarbe (Shader erkennt sie) */
   splitter(x: number, y: number, z: number, gr: number, w: number, kipp: [number, number]) {
+    if (this.grob) return;
     const b = this.pos.length / 3;
     for (let i = 0; i < 12; i++) this.fl.push(0);
     for (let i = 0; i < 3; i++) {
@@ -139,15 +221,18 @@ function zufallAus(saat: number) { let s = (saat * 48271) % 2147483647 || 1; ret
 
 /** Ein Möbelstück aus Quadern. (x,y) Mitte, u Breitenrichtung, p = nach vorn (vom Wandrücken weg) */
 /** umlauf: Drehsinn des Hausrings (+1 gegen den Uhrzeiger) – Wandmöbel stehen mit der Vorderseite auf c = umlauf (haeuser.ts, „nach innen“) */
-function stueck(b: Bauer, k: Kasten, z: number, zufall: () => number, kat: number, kunde?: [number, number], tapete?: number, umlauf?: number, sorte = 0) {
+function stueck(b: Bauer, k: Kasten, z: number, zufall: () => number, kat: number, kunde?: [number, number], tapete?: number, umlauf?: number, sorte = 0, haus?: { hs: Haeuser; h: number; kaesten: Kasten[] }) {
   if (kat === KAT.LADEN && sorte === 4 && k.art === 'regal') return; // Fahrradladen: dort steht ein Rad (raeder.ts, haupt.ts)
   const { x, y, ux, uy, w, t, h } = k;
   const px = -uy, py = ux;
   // Kundenseite (zur Ladentür) entlang der Tiefe: +1/−1; Personal steht auf der anderen Seite (Geldlade, Bildschirme)
   const ks = kunde ? Math.sign((kunde[0] - x) * px + (kunde[1] - y) * py) || 1 : 1, ps = -ks;
-  // „vorn“ ist bei Wandmöbeln die Seite zur Raummitte; wir wissen sie nicht sicher, also symmetrisch bauen
+  if (haus && form(b, haus.hs, haus.h, k, haus.kaesten, kat, umlauf ?? 1, ks)) return;
   const at = (a: number, c: number) => [x + ux * a + px * c, y + uy * a + py * c];
-  const Q = (a: number, c: number, ww: number, tt: number, z0: number, z1: number, f: Farbe, hell = 1) => { const [qx, qy] = at(a, c); b.quader(qx, qy, ux, uy, ww, tt, z + z0, z + z1, f, hell); };
+  const Q = (a: number, c: number, ww: number, tt: number, z0: number, z1: number, f: Farbe, hell = 1, muster = 0) => { const [qx, qy] = at(a, c); b.quader(qx, qy, ux, uy, ww, tt, z + z0, z + z1, f, hell, muster); };
+  // Körper mit gebrochenen Kanten (23.12. für Regalrahmen, Kühlregal, Vitrine – vorher alles scharfkantige Quader)
+  const K = (a: number, c: number, ww: number, tt: number, z0: number, z1: number, f: Farbe, hell = 1, r = 0.012) => { const [qx, qy] = at(a, c); b.koerper(qx, qy, ux, uy, ww, tt, z + z0, z + z1, f, hell, r); };
+  const S = new Stift(b, x, y, z, ux, uy);
   const W: Wulst = (a, c, ww, tt, z0, hh, f) => {
     // Laibe (nicht Brötchen): zwei helle Einschnitte quer über den Rücken (Eckfarben der Ringe bei -½ und +½ der Länge)
     // Mehlstaub auf etwa jedem dritten Laib, nach Lage gestreut (nicht aus dem Zufallsstrom, Beute-Folge bleibt gleich)
@@ -164,10 +249,14 @@ function stueck(b: Bauer, k: Kasten, z: number, zufall: () => number, kat: numbe
       const rahmen = gondel ? GRAU : bar ? HOLZ[(k.v + 5) % HOLZ.length].map((c) => c * 0.55) as Farbe : k.v % 2 && kat !== KAT.APOTHEKE ? holz : WEISS; // Apotheke immer weiß
       // Rückwand: Gondel mittig, Wandregal als dünne Platte auf der Wandseite (bis 11.12. ein voller Quader über die ganze Tiefe,
       // der nur wegen der falsch gewickelten Seitenflächen offen aussah)
-      if (gondel) Q(0, 0, w, 0.06, 0, h, rahmen);
-      else Q(0, umlauf === undefined ? 0 : -umlauf * (t / 2 - 0.012), w, umlauf === undefined ? 0.03 : 0.024, 0, h, rahmen, 0.85);
-      if (bar && umlauf !== undefined) Q(0, -umlauf * (t / 2 - 0.03), w - 0.1, 0.008, 0.45, h - 0.08, hex(0x7d8c94), 1.25); // Spiegel hinter den Flaschen
-      Q(0, 0, w, t, h - 0.03, h, rahmen); // Deckplatte
+      // 23.12.: Wandregal vor einem Fenster ohne Rückwand (und ohne Barspiegel) – das Fenster scheint zwischen den Böden durch, statt hinter einer Platte zu verschwinden
+      const offen = !gondel && umlauf !== undefined && !!haus && fensterDahinter(haus.hs, haus.h, k, true);
+      const loch = gondel || kat === KAT.SUPERMARKT && !k.lager ? 1 : 0; // Ladenregale: Lochwand statt glatter grauer Platte
+      if (gondel) { Q(0, 0, w, 0.06, 0, h, rahmen, 1, loch); if (kat === KAT.SUPERMARKT && !k.lager) K(0, 0, Math.min(w - 0.2, 1.2), 0.03, h, h + 0.16, (k.v + Math.round(x + y)) % 3 ? hex(0xc8302a) : hex(0x2a6ab0), 1.05, 0.008); } // Kopfschild über der Gondel
+      else if (offen) Q(0, -umlauf! * (t / 2 - 0.012), w, 0.024, h - 0.14, h - 0.03, rahmen, 0.85); // nur eine Blende oben
+      else Q(0, umlauf === undefined ? 0 : -umlauf * (t / 2 - 0.012), w, umlauf === undefined ? 0.03 : 0.024, 0, h, rahmen, 0.85, loch);
+      if (bar && umlauf !== undefined && !offen) Q(0, -umlauf * (t / 2 - 0.03), w - 0.1, 0.008, 0.45, h - 0.08, hex(0x7d8c94), 1.25); // Spiegel hinter den Flaschen
+      if (gondel) Q(0, 0, w, t, h - 0.03, h, rahmen); else K(0, 0, w, t, h - 0.03, h, rahmen, 1, 0.008); // Deckplatte
       // Elektronik (13.12.): Flachbildfernseher an der Wand über dem Wandregal – Halter, schwarzer Rahmen, dunkles Glas; jeder dritte fehlt
       // (nur der Halter bleibt), jeder vierte gesprungen (helle Risslinien); Zufallsfolge unberührt (Lage aus k.v)
       if (kat === KAT.ELEKTRONIK && !gondel && umlauf !== undefined && h <= 2.1 && w > 0.9 && k.blind) { // nur an fensterlosen Wänden (vorher vor dem Schaufenster)
@@ -197,7 +286,7 @@ function stueck(b: Bauer, k: Kasten, z: number, zufall: () => number, kat: numbe
           }
         }
       }
-      Q(-w / 2 + 0.02, 0, 0.04, t, 0, h, rahmen); Q(w / 2 - 0.02, 0, 0.04, t, 0, h, rahmen);
+      for (const sa of [-1, 1]) if (gondel) Q(sa * (w / 2 - 0.02), 0, 0.04, t, 0, h, rahmen); else K(sa * (w / 2 - 0.02), 0, 0.04, t, 0, h - 0.03, rahmen, 1, 0.008);
       // Apotheke: unten Schubladenschrank (Generalalphabet) bis 0,92 m, Fronten nur auf der Raumseite (Wandseite unsichtbar), mit Griff
       // und Namensschildchen; geplündert: ein Viertel herausgezogen, einzelne liegen davor am Boden. Darüber Sichtwahl-Böden.
       const apo = kat === KAT.APOTHEKE && !gondel, unten = apo ? 0.92 : 0;
@@ -225,7 +314,8 @@ function stueck(b: Bauer, k: Kasten, z: number, zufall: () => number, kat: numbe
       const boeden = Math.max(3, Math.floor((h - unten) / 0.42));
       for (let i = 0; i < boeden; i++) {
         const zb = unten + 0.08 + (i * (h - unten - 0.15)) / (boeden - 1);
-        Q(0, 0, w - 0.06, t, zb, zb + 0.03, rahmen);
+        if (gondel) Q(0, 0, w - 0.06, t, zb, zb + 0.03, rahmen); else K(0, 0, w - 0.06, t - 0.01, zb, zb + 0.03, rahmen, 1, 0.006);
+        if (kat === KAT.SUPERMARKT && !k.lager) for (const sg of gondel ? [-1, 1] : [umlauf ?? 1]) { Q(0, sg * (t / 2 + 0.004), w - 0.08, 0.008, zb - 0.012, zb + 0.032, WEISS, 1.05); for (let a = -w / 2 + 0.2; a < w / 2 - 0.1; a += 0.31) Q(a, sg * (t / 2 + 0.009), 0.07, 0.003, zb - 0.006, zb + 0.026, (Math.round(a * 10) + i) % 4 ? hex(0xf0e6b0) : hex(0xd03a2a)); }
         if (i === boeden - 1) continue;
         // Ware je Ladenart (Gondel beidseitig, Wandregal nur zur Raumseite – Zufall wird für beide Seiten gezogen); geplündert: ganze Abschnitte leer
         const so = sortiment(kat);
@@ -235,18 +325,11 @@ function stueck(b: Bauer, k: Kasten, z: number, zufall: () => number, kat: numbe
           while (a < w / 2 - 0.12) {
             const bw = so.b[0] + zufall() * (so.b[1] - so.b[0]), bh = so.h[0] + zufall() * (so.h[1] - so.h[0]);
             // leerer Abschnitt; im Lager (Gondel im sonstigen Laden, 13.12.) nur jede dritte Lücke – Lager wirkt sonst leergeräumt
-            if (zufall() < LUECKE && !((k.lager || gondel && kat !== KAT.SUPERMARKT && kat !== KAT.BIBLIOTHEK) && Math.floor(a * 7 + i) % 3 !== 0)) { a += bw * (2 + zufall() * 4); continue; }
+            if (zufall() < (kat === KAT.SUPERMARKT && !k.lager ? 0.17 : LUECKE) && !((k.lager || gondel && kat !== KAT.SUPERMARKT && kat !== KAT.BIBLIOTHEK) && Math.floor(a * 7 + i) % 3 !== 0)) { a += bw * (2 + zufall() * 4); continue; }
             const f = so.farben[Math.floor(zufall() * so.farben.length)];
             if (weg) { if (kat !== KAT.BAECKER && so.stapel) zufall(); a += bw + (kat === KAT.BAECKER ? 0.02 : 0.005); continue; }
             if (kat === KAT.BAECKER) { laib(W, a + bw / 2, seite * t * 0.25, bw - 0.02, Math.min(t * so.tief, 0.14), zb + 0.03, Math.max(bh, 0.09), f); a += bw + 0.02; continue; } // Brotregal: Laibe
-            if (bar) { // Flasche: Körper, Schulter, Hals, Kapsel
-              const bt = Math.min(t * so.tief, bw - 0.01), c0 = seite * t * 0.25, zk = zb + 0.03 + bh * 0.62;
-              Q(a + bw / 2, c0, bw - 0.012, bt, zb + 0.03, zk, f, 1.15);
-              Q(a + bw / 2, c0, (bw - 0.012) * 0.6, bt * 0.6, zk, zk + bh * 0.08, f, 1.15);
-              Q(a + bw / 2, c0, 0.024, 0.024, zk + bh * 0.08, zb + 0.03 + bh, f, 1.15);
-              Q(a + bw / 2, c0, 0.03, 0.03, zb + 0.03 + bh - 0.03, zb + 0.03 + bh + 0.005, hex(0xb8a060));
-              a += bw + 0.005; continue; // gleicher Vorschub wie Quaderware: Zufallsfolge bleibt gleich
-            }
+            if (bar) { flasche(new Stift(b, x, y, z, ux, uy), a + bw / 2, seite * t * 0.25, zb + 0.03, Math.min(t * so.tief, bw - 0.01) / 2, bh, f); a += bw + 0.005; continue; }
             if (kat === KAT.ELEKTRONIK && i >= boeden - 3 && bw > 0.36) { // Elektronik oben: Flachbildschirme auf Fuß statt Kartons
               const c0 = seite * t * 0.1, sh = Math.min(bw * 0.58, 0.36), z0 = zb + 0.06;
               Q(a + bw / 2, c0, 0.16, 0.12, zb + 0.03, z0, SCHWARZ); Q(a + bw / 2, c0, 0.04, 0.03, z0, z0 + 0.06, SCHWARZ);
@@ -311,7 +394,11 @@ function stueck(b: Bauer, k: Kasten, z: number, zufall: () => number, kat: numbe
               a += bw + 0.005; continue;
             }
             const lagen = so.stapel ? 1 + Math.floor(zufall() * 4) : 1;
-            for (let l = 0; l < lagen; l++) Q(a + bw / 2, seite * t * 0.25, bw - 0.01, t * so.tief, zb + 0.03 + l * bh, zb + 0.03 + Math.min((l + 1) * bh, 0.36), f, 1 - l * 0.04);
+            if (so === SORTIMENT.buecher) { // Bücher (23.12.): Rücken mal vor, mal zurück, jedes zweite mit hellem Band oder Titelschild auf dem Rücken
+              const q = Math.abs(Math.sin(a * 91.7 + zb * 13.3 + x * 3.1 + y * 7.7) * 43758.5) % 1, zh = Math.min(bh, 0.36), vor = (q - 0.5) * 0.03, cb = seite * (t * 0.25 + (t * so.tief) / 2 + vor);
+              Q(a + bw / 2, seite * (t * 0.25 + vor), bw - 0.01, t * so.tief, zb + 0.03, zb + 0.03 + zh, f);
+              if (q < 0.5) Q(a + bw / 2, cb + seite * 0.001, bw - 0.016, 0.002, zb + 0.03 + zh * (q < 0.25 ? 0.72 : 0.12), zb + 0.03 + zh * (q < 0.25 ? 0.8 : 0.2), q < 0.12 ? hex(0xc8a040) : hex(0xe8e0cc), 1.1);
+            } else for (let l = 0; l < lagen; l++) Q(a + bw / 2, seite * t * 0.25, bw - 0.01, t * so.tief, zb + 0.03 + l * bh, zb + 0.03 + Math.min((l + 1) * bh, 0.36), f, 1 - l * 0.04);
             a += bw + 0.005;
           }
         }
@@ -321,13 +408,17 @@ function stueck(b: Bauer, k: Kasten, z: number, zufall: () => number, kat: numbe
     case 'kuehl': {
       // offenes Kühlregal: Sockel, Dach mit Lichtleiste, Seitenwände, Mittelwand, Böden mit Kühlware (geplündert: Lücken),
       // Glastüren nur als Rahmen (Material ist undurchsichtig)
-      Q(0, 0, w, t, 0, 0.15, METALL); Q(0, 0, w, t, h - 0.15, h, METALL); Q(0, 0, w - 0.1, t - 0.1, h - 0.17, h - 0.15, WEISS, 1.6);
-      for (const a of [-1, 1]) Q(a * (w / 2 - 0.02), 0, 0.04, t, 0.15, h - 0.15, METALL);
+      // 23.12.: Sockel, Dach und Wangen mit gerundeten Kanten, dunkle Sockelblende, Preisleisten an den Böden, Ware als Flaschen,
+      // Becher und Packungen (Form nach Lage, nicht aus dem Zufallsstrom) – vorher nur Quader
+      K(0, 0, w, t - 0.04, 0.03, 0.15, METALL, 0.95, 0.02); Q(0, 0, w - 0.04, t - 0.1, 0, 0.03, SCHWARZ);
+      K(0, 0, w, t, h - 0.15, h, METALL, 1, 0.035); Q(0, 0, w - 0.1, t - 0.1, h - 0.17, h - 0.15, WEISS, 1.6);
+      for (const a of [-1, 1]) K(a * (w / 2 - 0.025), 0, 0.05, t, 0.15, h - 0.15, METALL, 0.97, 0.015);
       Q(0, 0, w - 0.08, 0.03, 0.15, h - 0.15, DUNKEL);
       const boeden = 4, bh = (h - 0.3) / boeden;
       for (let i = 0; i < boeden; i++) {
         const zb = 0.15 + i * bh;
         Q(0, 0, w - 0.08, t - 0.04, zb, zb + 0.02, METALL);
+        for (const seite of [-1, 1]) if ((umlauf === undefined || seite === umlauf) && i > 0) Q(0, seite * (t / 2 - 0.025), w - 0.1, 0.006, zb - 0.012, zb + 0.028, WEISS, 1.05); // Preisleiste
         for (const seite of [-1, 1]) {
           const weg = umlauf !== undefined && seite !== umlauf; // Wandseite unsichtbar
           let a = -w / 2 + 0.06;
@@ -335,17 +426,25 @@ function stueck(b: Bauer, k: Kasten, z: number, zufall: () => number, kat: numbe
             const kw = 0.07 + zufall() * 0.08;
             if (zufall() < LUECKE) { a += kw * (2 + zufall() * 4); continue; }
             const f = KUEHLWARE[Math.floor(zufall() * KUEHLWARE.length)], kh = Math.min(bh - 0.06, 0.1 + zufall() * 0.18);
-            if (!weg) Q(a + kw / 2, seite * t * 0.22, kw - 0.008, t * 0.36, zb + 0.02, zb + 0.02 + kh, f, 1.1);
+            if (!weg) {
+              const q = Math.abs(Math.sin(a * 57.3 + zb * 21.7 + x * 3.1 + y * 7.7) * 43758.5) % 1, ac = a + kw / 2, cc = seite * t * 0.22, z0 = zb + 0.02, r = Math.min(kw - 0.008, 0.09) / 2;
+              if (kh > 0.19 && q < 0.4) { // Flasche (Milch, Saft), sechseckig
+                S.D(ac, cc, [[r, z0], [r, z0 + kh * 0.62], [r * 0.45, z0 + kh * 0.84], [r * 0.42, z0 + kh]], f, 1.1, 6);
+              } else if (kh < 0.17 && q < 0.55) { // Becher (Joghurt), sechseckig, nach unten schmaler
+                S.D(ac, cc, [[r * 0.78, z0], [r, z0 + Math.min(kh, 0.1)]], f, 1.1, 6);
+              } else { // Packung mit Giebel (Milchkarton) bzw. Schale
+                Q(ac, cc, kw - 0.008, t * 0.36, z0, z0 + kh * 0.9, f, 1.1);
+                if (kh > 0.15) Q(ac, cc, kw - 0.012, 0.012, z0 + kh * 0.9, z0 + kh, f, 1.0);
+              }
+            }
             a += kw + 0.004;
           }
         }
       }
-      for (const seite of [-1, 1]) for (let i = 0; i <= 4; i++) Q(-w / 2 + (i * w) / 4, seite * (t / 2 - 0.01), 0.04, 0.03, 0.15, h - 0.15, METALL);
+      for (const seite of [-1, 1]) if (umlauf === undefined || seite === umlauf) for (let i = 0; i <= 4; i++) K(-w / 2 + 0.02 + (i * (w - 0.04)) / 4, seite * (t / 2 - 0.015), 0.04, 0.03, 0.15, h - 0.15, METALL, 1, 0.01); // Türholme, Wandseite unsichtbar
       break;
     }
     case 'theke': case 'kasse':
-      Q(0, 0, w, t, 0, h - 0.05, k.art === 'kasse' ? GRAU : holz, 0.9);
-      Q(0, 0, w + 0.08, t + 0.08, h - 0.05, h, k.art === 'kasse' ? DUNKEL : HOLZ[(k.v + 3) % 8]);
       if (k.art === 'kasse') {
         Q(w * 0.25, 0, 0.35, 0.3, h, h + 0.18, SCHWARZ); Q(-w * 0.15, 0, w * 0.5, t * 0.6, h, h + 0.01, SCHWARZ);
         // geplündert: Geldlade aufgerissen und leer
@@ -380,9 +479,7 @@ function stueck(b: Bauer, k: Kasten, z: number, zufall: () => number, kat: numbe
           const x = -w / 2 + 0.45 + i * 0.62, m = (k.v * 7 + i * 3) % 6;
           if (m === 0) continue;
           if (m === 1) { Q(x + 0.1, c0 + ks * 0.12, 0.05, sitz, 0.02, 0.07, METALL); Q(x + 0.1, c0 + ks * (0.12 + sitz / 2), 0.38, 0.06, 0, 0.38, SCHWARZ); continue; }
-          Q(x, c0, 0.34, 0.34, 0, 0.025, METALL, 1.1); Q(x, c0, 0.05, 0.05, 0.025, sitz, METALL, 1.1);
-          Q(x, c0, 0.3, 0.3, 0.3, 0.32, METALL, 1.1);
-          Q(x, c0, 0.38, 0.38, sitz, sitz + 0.07, k.v % 2 ? hex(0x6a2a22) : hex(0x23262a));
+          barhocker(new Stift(b, ...(at(x, c0) as [number, number]), z, ux, uy), sitz, k.v % 2 ? hex(0x6a2a22) : hex(0x23262a));
         }
       }
       if (k.art === 'theke' && kat === KAT.BANK) {
@@ -447,9 +544,8 @@ function stueck(b: Bauer, k: Kasten, z: number, zufall: () => number, kat: numbe
         break;
       }
       Q(0, 0, w, t, h - 0.04, h, holz);
-      for (const [a, c] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) Q(a * (w / 2 - 0.05), c * (t / 2 - 0.05), 0.05, 0.05, 0, h - 0.04, k.art === 'schreibtisch' ? METALL : holz, 0.8);
-      if (k.art === 'schreibtisch') { Q(0, t * 0.2, 0.55, 0.05, h, h + 0.36, SCHWARZ); Q(0, -t * 0.15, 0.45, 0.16, h, h + 0.02, DUNKEL); }
-      else if (kat === KAT.ELEKTRONIK) {
+      for (const [a, c] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) Q(a * (w / 2 - 0.05), c * (t / 2 - 0.05), 0.05, 0.05, 0, h - 0.04, holz, 0.8);
+      if (kat === KAT.ELEKTRONIK) {
         // Ausstellungstisch: aufgeklappte Laptops und Handys, ein Teil fehlt (geplündert)
         for (let a = -w / 2 + 0.3; a < w / 2 - 0.2; a += 0.5) {
           if (zufall() < 0.35) continue;
@@ -479,9 +575,6 @@ function stueck(b: Bauer, k: Kasten, z: number, zufall: () => number, kat: numbe
           else if (art === 5) { const fb = [0xd8304a, 0xf2e8d0, 0xe8b830, 0xc860a8][n % 4], ph = 0.22 + hm(n + 20) * 0.14; Q(a, c, 0.1, 0.1, h, h + 0.12, hex(0x5a6a70)); for (let j = 0; j < 3; j++) { const wj = j * 2.1 + n; W(a + Math.cos(wj) * 0.03, c + Math.sin(wj) * 0.03, 0.07, 0.07, h + 0.1, ph * (0.5 + j * 0.12), hex([0x3a6a2a, 0x2f5a24, 0x4a7a32][j])); } for (let j = 0; j < 5; j++) { const wj = j * 1.26 + n; W(a + Math.cos(wj) * 0.045, c + Math.sin(wj) * 0.045, 0.045, 0.045, h + 0.1 + ph * (0.5 + (j % 3) * 0.08), 0.045, hex(fb)); } }
           else { const f = DEKO[n % DEKO.length], vh = 0.14 + hm(n + 20) * 0.16; Q(a, c, 0.12, 0.12, h, h + vh * 0.8, f, 1.15); Q(a, c, 0.06, 0.06, h + vh * 0.8, h + vh, f, 1.15); }
         }
-      } else if (kat === KAT.KNEIPE || kat === KAT.GASTRO) {
-        // stehen gelassene Flaschen und Gläser
-        for (let i = 0; i < 3; i++) if (zufall() < 0.5) Q((zufall() - 0.5) * w * 0.7, (zufall() - 0.5) * t * 0.6, 0.07, 0.07, h, h + (zufall() < 0.5 ? 0.28 : 0.12), zufall() < 0.5 ? SORTIMENT.flaschen.farben[Math.floor(zufall() * 6)] : GLAS, 1.1);
       }
       break;
     case 'wand':
@@ -514,16 +607,8 @@ function stueck(b: Bauer, k: Kasten, z: number, zufall: () => number, kat: numbe
         }
       }
       break;
-    case 'friseurstuhl':
-      // Friseurstuhl: Hydraulikfuß, Sitz und hohe Lehne in schwarzem Kunstleder, Fußstütze
-      Q(0, 0, 0.5, 0.5, 0, 0.04, METALL); Q(0, 0, 0.12, 0.12, 0.04, 0.45, METALL);
-      Q(0, 0, 0.55, 0.52, 0.45, 0.58, SCHWARZ); Q(0, 0.24, 0.55, 0.1, 0.58, h, SCHWARZ);
-      for (const a of [-1, 1]) Q(a * 0.27, 0, 0.06, 0.45, 0.58, 0.72, METALL);
-      Q(0, -0.36, 0.4, 0.12, 0.16, 0.2, METALL);
-      break;
-    case 'stuhl': case 'hocker': {
-      const sitz = k.art === 'hocker' ? h : 0.46;
-      if (k.art === 'stuhl' && (kat === KAT.LADEN || kat === KAT.ELEKTRONIK || kat === KAT.KLEIDUNG)) {
+    case 'stuhl': {
+      {
         // Läden: Stühle um Auslagetische wirkten wie Kantine (11.12.) – gleicher Platz als Wühlkorb aus Draht mit Ware,
         // umgekippt (gleicher Zufallszug wie der Stuhl) liegt er auf der Seite und die Ware davor
         const um = zufall() < 0.3, hk = 0.62, ware = kat === KAT.KLEIDUNG ? STOFF : kat === KAT.ELEKTRONIK ? [SCHWARZ, GRAU, DUNKEL] : WARE;
@@ -541,42 +626,9 @@ function stueck(b: Bauer, k: Kasten, z: number, zufall: () => number, kat: numbe
         for (let n = 0; n < 5; n++) Q(((n % 3) - 1) * 0.12, (n < 3 ? -1 : 1) * 0.08, 0.13, 0.14, 0.1, 0.1 + 0.3 + (n % 2) * 0.08, fw(n), 1.05);
         break;
       }
-      if (k.art === 'stuhl' && kat !== KAT.WOHNUNG && zufall() < 0.3) {
-        // geplündert: nach hinten umgekippt – Lehne liegt flach, Sitz steht senkrecht, Beine zeigen waagrecht in den Raum
-        Q(0, t / 2 + (h - sitz) / 2, w, h - sitz, 0, 0.05, holz);
-        Q(0, t / 2 - 0.03, w, 0.05, 0, t, holz);
-        for (const a of [-1, 1]) for (const zz of [0.03, t - 0.07]) Q(a * (w / 2 - 0.03), t / 2 - sitz / 2, 0.04, sitz, zz, zz + 0.04, holz, 0.8);
-        break;
-      }
-      Q(0, 0, w, t, sitz - 0.05, sitz, k.art === 'hocker' ? DUNKEL : holz);
-      if (k.art === 'hocker') Q(0, 0, 0.06, 0.06, 0, sitz - 0.05, METALL);
-      else {
-        for (const [a, c] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) Q(a * (w / 2 - 0.03), c * (t / 2 - 0.03), 0.04, 0.04, 0, sitz - 0.05, holz, 0.8);
-        Q(0, t / 2 - 0.03, w, 0.05, sitz, h, holz);
-      }
-      break;
     }
-    case 'sofa':
-      if (kat === KAT.KNEIPE || kat === KAT.RATSKELLER || kat === KAT.WIRTSHAUS) {
-        // Kneipe: Wandbank aus dunklem Holz mit hoher Lehne und Lederpolster statt Wohnzimmersofa (gleicher Umriss)
-        const bh = HOLZ[(k.v + 5) % HOLZ.length].map((c) => c * 0.5) as Farbe, leder = k.v % 2 ? hex(0x6a2a22) : hex(0x2e4a36);
-        Q(0, 0, w, t * 0.8, 0, 0.42, bh); Q(0, -0.02, w - 0.04, t * 0.78, 0.42, 0.48, leder, 1.05);
-        Q(0, t / 2 - 0.06, w, 0.1, 0.42, 1.2, bh); Q(0, t / 2 - 0.13, w - 0.08, 0.05, 0.52, 0.98, leder, 1.05);
-        Q(0, t / 2 - 0.06, w + 0.04, 0.16, 1.2, 1.25, bh, 1.1);
-        for (let a = -w / 2 + 0.5; a < w / 2 - 0.3; a += 0.55) Q(a, t / 2 - 0.16, 0.025, 0.02, 0.55, 0.95, bh); // Knopfnähte
-        break;
-      }
-      Q(0, 0, w, t, 0.1, 0.42, stoff); Q(0, t / 2 - 0.1, w, 0.2, 0.42, h, stoff, 0.9);
-      Q(-w / 2 + 0.1, 0, 0.2, t, 0.42, 0.62, stoff, 0.95); Q(w / 2 - 0.1, 0, 0.2, t, 0.42, 0.62, stoff, 0.95);
-      for (let i = 0; i < 3; i++) Q(-w / 3 + (i * w) / 3, -0.05, w / 3 - 0.04, t - 0.3, 0.42, 0.5, stoff, 1.08);
-      break;
-    case 'bett':
-      Q(0, 0, w, t, 0, 0.32, holz); Q(0, 0, w - 0.06, t - 0.06, 0.32, 0.5, WEISS);
-      Q(-w / 2 + 0.25, 0, 0.35, t - 0.3, 0.5, 0.6, WEISS, 1.05); Q(w * 0.12, 0, w * 0.7, t - 0.02, 0.5, 0.56, stoff);
-      Q(-w / 2 - 0.02, 0, 0.06, t, 0, 0.95, holz);
-      break;
-    case 'schrank': case 'kommode':
-      if (k.art === 'schrank' && kat === KAT.WIRTSHAUS && k.v % 3 === 0) {
+    case 'schrank':
+      {
         // Wirtshaus-Stube (11.12. abends): grüner Kachelofen statt Schrank – Unterbau bis 1,2 m (Beute liegt auf der Stufe),
         // schmalerer Aufsatz, Kranzgesims; Kachelfugen als dunkle Leisten, Sockel und Ofentür aus Gusseisen
         const KACHEL = hex(0x3f6a4e), FUGE = hex(0x24382a), GUSS = hex(0x2a2a2a), tu = t * 0.62;
@@ -592,15 +644,6 @@ function stueck(b: Bauer, k: Kasten, z: number, zufall: () => number, kat: numbe
         }
         break;
       }
-      Q(0, 0, w, t, 0, h, holz);
-      if (k.art === 'schrank') { Q(-w / 4, -t / 2, w / 2 - 0.04, 0.02, 0.05, h - 0.05, holz, 1.1); Q(w / 4, -t / 2, w / 2 - 0.04, 0.02, 0.05, h - 0.05, holz, 1.1); Q(-w / 4, t / 2, w / 2 - 0.04, 0.02, 0.05, h - 0.05, holz, 1.1); Q(w / 4, t / 2, w / 2 - 0.04, 0.02, 0.05, h - 0.05, holz, 1.1); }
-      else for (let i = 0; i < 3; i++) { Q(0, -t / 2, w - 0.06, 0.02, 0.06 + i * 0.28, 0.3 + i * 0.28, holz, 1.1); Q(0, t / 2, w - 0.06, 0.02, 0.06 + i * 0.28, 0.3 + i * 0.28, holz, 1.1); }
-      break;
-    case 'kueche':
-      Q(0, 0, w, t, 0, 0.86, WEISS, 0.95); Q(0, 0, w + 0.02, t + 0.02, 0.86, 0.9, k.v % 2 ? DUNKEL : holz);
-      Q(w * 0.2, 0, 0.5, t * 0.6, 0.9, 0.91, METALL);
-      Q(0, 0, w, t * 0.55, 1.5, 2.2, WEISS, 0.95);
-      break;
     case 'liege': {
       // Behandlungsliege (11.12.: vorher weißes Brett): Säulenfuß, mintgrünes Polster mit erhöhtem Kopfteil, Papierbahn und -rolle
       const MINT = hex(0x5e8f86);
@@ -617,16 +660,17 @@ function stueck(b: Bauer, k: Kasten, z: number, zufall: () => number, kat: numbe
       // Sockel, darüber eingeschlagener Glaskasten: nur Metallkanten (ein Glasklotz wäre im Möbelmaterial undurchsichtig),
       // Scheibenreste unten im Rahmen, Splitter auf dem Auslageboden, wenige übrig gebliebene Stücke (Gold/Silber) auf Samt
       const zs = h * 0.55;
-      Q(0, 0, w, t, 0, zs, DUNKEL);
+      // 23.12.: Sockel mit gerundeten Kanten, zurückgesetzter Fußleiste und Metallkante oben, Rahmen als runde Profile
+      K(0, 0, w, t, 0.06, zs - 0.02, DUNKEL, 1, 0.02); Q(0, 0, w - 0.06, t - 0.06, 0, 0.06, SCHWARZ); K(0, 0, w + 0.01, t + 0.01, zs - 0.025, zs, METALL, 1.05, 0.008);
       Q(0, 0, w - 0.04, t - 0.04, zs, zs + 0.012, kat === KAT.JUWELIER ? hex(0x1c2a4a) : kat === KAT.MUSEUM ? hex(0x4a1820) : WEISS); // Samt bzw. Auslageboden
-      for (const a of [-1, 1]) for (const c of [-1, 1]) Q(a * (w / 2 - 0.012), c * (t / 2 - 0.012), 0.024, 0.024, zs, h, METALL);
+      for (const a of [-1, 1]) for (const c of [-1, 1]) K(a * (w / 2 - 0.012), c * (t / 2 - 0.012), 0.024, 0.024, zs, h, METALL, 1, 0.009);
       for (const c of [-1, 1]) Q(0, c * (t / 2 - 0.012), w, 0.024, h - 0.024, h, METALL);
-      for (const a of [-1, 1]) Q(a * (w / 2 - 0.012), 0, 0.024, t, h - 0.024, h, METALL);
+      for (const a of [-1, 1]) Q(a * (w / 2 - 0.012), 0, 0.024, t - 0.048, h - 0.024, h, METALL);
       for (const c of [-1, 1]) if (zufall() < 0.7) Q((zufall() - 0.5) * w * 0.3, c * (t / 2 - 0.012), w * (0.4 + zufall() * 0.5), 0.01, zs, zs + 0.04 + zufall() * 0.1, GLAS, 1.15);
       for (let n = 0; n < 8; n++) { const [sx, sy] = at((zufall() - 0.5) * w * 0.9, (zufall() - 0.5) * t * 0.8); b.splitter(sx, sy, z + zs + 0.016, 0.02 + zufall() * 0.04, zufall() * 6.3, [zufall() * 2 - 1, zufall() * 2 - 1]); }
       for (let i = 0; i < 4; i++) if (zufall() < 0.45) {
         const a = -w / 2 + 0.15 + i * (w - 0.3) / 3, c = (zufall() - 0.5) * t * 0.4, f = zufall() < 0.6 ? hex(0xe0b040) : METALL;
-        Q(a, c, 0.06, 0.06, zs + 0.012, zs + 0.03, DUNKEL); Q(a, c, 0.04, 0.012, zs + 0.03, zs + 0.06, f, 1.2); // Ständer mit Stück
+        S.D(a, c, [[0.03, zs + 0.012], [0.008, zs + 0.032], [0.006, zs + 0.045]], DUNKEL, 1, 6); S.D(a, c, [[0.016, zs + 0.04], [0.02, zs + 0.05], [0.016, zs + 0.06]], f, 1.25, 6); // Ständer mit Ring bzw. Stück
       }
       break;
     }
@@ -744,9 +788,6 @@ function stueck(b: Bauer, k: Kasten, z: number, zufall: () => number, kat: numbe
       Q(0, 0, w, t, 0.75, 0.8, WEISS); Q(0, 0, w, 0.04, 0.8, 1.9, hex(0xd8e0e8), 1.25);
       Q(0, -0.5, 0.55, 0.55, 0.4, 0.55, DUNKEL); Q(0, -0.5, 0.1, 0.1, 0, 0.4, METALL);
       break;
-    case 'fernseher':
-      Q(0, 0, w, t, 0, 0.45, holz); Q(0, 0, w * 0.8, 0.06, 0.5, 1.15, SCHWARZ);
-      break;
     default:
       Q(0, 0, w, t, 0, h, holz);
   }
@@ -845,9 +886,21 @@ float mr(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
   return mix(mix(mh(i), mh(i+vec2(1,0)), f.x), mix(mh(i+vec2(0,1)), mh(i+vec2(1,1)), f.x), f.y); }`)
         // 22.12.: Holz bekommt Maserung längs der Fläche, jede Kante eine schmale abgestoßene Linie, alles leichte Gebrauchsspuren
         .replace('#include <color_fragment>', `#include <color_fragment>
+if (vFl.z < -0.1 && vFl.z > -0.4) { // 23.12. Lochwand (Regalrückwände): Lochraster 2,5 cm, auf Entfernung nur leicht dunkler, Plattenfugen alle 62,5 cm
+  vec2 q = vFl.xy; float px = length(fwidth(q));
+  float loch = smoothstep(0.25, 0.17, length(fract(q * 40.0) - 0.5));
+  diffuseColor.rgb *= mix(0.9, 1.0 - 0.62 * loch, smoothstep(0.007, 0.003, px));
+  vec2 n = abs(fract(q * 1.6 + 0.5) - 0.5) / 1.6;
+  diffuseColor.rgb *= 1.0 - 0.28 * smoothstep(0.004, 0.0015, min(n.x, n.y));
+}
+if (vFl.z < -0.5) { // Polster und Bettzeug: Gewebe, weiche Falten, speckige Stellen
+  vec2 q = vFl.xy; float px = length(fwidth(q)), nah = smoothstep(0.004, 0.0012, px);
+  diffuseColor.rgb *= 1.0 + nah * 0.22 * (sin(q.x * 1500.0) * sin(q.y * 1500.0));
+  diffuseColor.rgb *= 0.84 + 0.2 * mr(q * vec2(5.0, 9.0) + vFl.w) + 0.12 * mr(q * 26.0 + vFl.w);
+}
 if (vFl.z > 0.0 && vColor.r < 1.5) {
   vec2 q = vFl.xy; float saat = floor((vFl.z + vFl.w) * 61.0), px = length(fwidth(q));
-  float holz = smoothstep(1.35, 1.75, vColor.r / max(vColor.b, 0.01)) * step(vColor.b, vColor.g) * step(vColor.g, vColor.r) * smoothstep(1.75, 1.5, vColor.r / max(vColor.g, 0.01));
+  float holz = smoothstep(1.35, 1.75, vColor.r / max(vColor.b, 0.01)) * step(vColor.b, vColor.g) * step(vColor.g, vColor.r) * smoothstep(1.75, 1.5, vColor.r / max(vColor.g, 0.01)) * smoothstep(0.9, 0.86, vColor.r);
   float faser = mr(vec2(q.x * 2.2 + saat, q.y * 34.0 + 2.5 * mr(vec2(q.x * 1.3, saat)))) * 0.65 + mr(vec2(q.x * 7.0, q.y * 120.0 + saat)) * 0.35;
   diffuseColor.rgb *= mix(1.0, 0.72 + 0.5 * faser, holz * smoothstep(0.03, 0.008, px));
   diffuseColor.rgb *= 0.9 + 0.16 * mr(q * 2.6 + saat);
@@ -863,36 +916,72 @@ if (vFl.z > 0.0 && vColor.r < 1.5) {
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif (vColor.r < 0.93 && vColor.g > 0.955 && vColor.b > 0.985) { roughnessFactor = 0.05; diffuseColor.rgb *= 0.72; }')
         .replace('#include <emissivemap_fragment>\ntotalEmissiveRadiance', '#include <emissivemap_fragment>\nif (vColor.r < 0.93 && vColor.g > 0.955 && vColor.b > 0.985) totalEmissiveRadiance += vec3(0.55, 0.6, 0.65) * pow(abs(dot(normalize(vNormal), normalize(vViewPosition))), 6.0);\ntotalEmissiveRadiance');
     };
+    // 23.12. (Karte 18d5c3a1): Laternen- und Fensterlicht auch auf Möbeln (Auslagen, Tische hinter Schaufenstern, Bänke vor dem Haus);
+    // die Karte hält es an Hauswänden an, tief im Raum bleibt es aus. Hängt sich hinter das eigene onBeforeCompile
+    imLaternenlicht(this.mat);
+  }
+
+  /** Abstand (m), ab dem ein Haus die grobe Stufe bekommt, und ab dem es wieder grob wird (Spanne gegen Hin und Her) */
+  feinAn = 12; feinAus = 20;
+  /** true = fein gebaut */
+  private fein = new Map<number, boolean>();
+
+  /** kürzester Abstand vom Punkt zum Hausumriss, 0 innen */
+  private abstand(h: number, x: number, y: number) {
+    if (this.haeuser.bei(x, y) === h) return 0;
+    const r = this.haeuser.ringVon(h), n = r.length / 2; let d = Infinity;
+    for (let i = 0, j = n - 1; i < n; j = i++) {
+      const ax = r[j * 2], ay = r[j * 2 + 1], bx = r[i * 2] - ax, by = r[i * 2 + 1] - ay, l = bx * bx + by * by || 1;
+      const q = Math.max(0, Math.min(1, ((x - ax) * bx + (y - ay) * by) / l));
+      d = Math.min(d, Math.hypot(x - ax - bx * q, y - ay - by * q));
+    }
+    return d;
+  }
+
+  private bauen(h: number, grob: boolean) {
+    const e = this.haeuser.einrichtung(h);
+    const b = new Bauer(grob), zufall = zufallAus(h + 1);
+    const kat = this.haeuser.art[h];
+    const tuer = this.haeuser.tuerVon(h);
+    const st = this.haeuser.stil?.[h], ring = this.haeuser.ringVon(h);
+    let fl = 0;
+    for (let i = 0, j = ring.length / 2 - 1; i < ring.length / 2; j = i++) fl += ring[j * 2] * ring[i * 2 + 1] - ring[i * 2] * ring[j * 2 + 1];
+    for (const k of e.kaesten) stueck(b, k, this.haeuser.boden[h], zufall, kat, tuer ? [tuer.x, tuer.y] : undefined, st === undefined ? undefined : tapetenWahl(st / 255, kat), fl > 0 ? 1 : -1, this.haeuser.sorte?.[h] ?? 0, { hs: this.haeuser, h, kaesten: e.kaesten });
+    tuerzargen(b, e.kaesten, this.haeuser.boden[h], st === undefined ? undefined : tapetenWahl(st / 255, kat), kat);
+    ausstattung(b, this.haeuser, h, e.kaesten, kat);
+    pluenderspuren(b, this.haeuser, h, e.kaesten, kat, zufall);
+    const alt = this.gebaut.get(h);
+    if (alt) { this.gruppe.remove(alt); alt.geometry.dispose(); }
+    const m = new THREE.Mesh(b.geometrie(), this.mat);
+    m.receiveShadow = true;
+    this.gruppe.add(m);
+    this.gebaut.set(h, m); this.fein.set(h, !grob);
   }
 
   aktualisieren(x: number, y: number) {
     const nahe = new Set(this.haeuser.nahe(x, y, this.radius));
     // 21.12.: ein Haus je Bild, das nächste zuerst (vorher bis zu sieben auf einmal = bis 117 ms Standbild in engen Gassen)
+    // 23.12.: zwei Stufen – fein nur bis feinAn Meter vom Hausumriss, weiter weg grob (Wohnung Ø 12.800 → rund ein Drittel Dreiecke).
+    // Reihenfolge je Bild: erst ungebaute Häuser (nächstes zuerst), dann grob → fein für nahe, zuletzt fein → grob für entfernte
     let h = -1, bd = Infinity;
     for (const k of nahe) { if (this.gebaut.has(k)) continue; const t = this.haeuser.tuerVon(k), d = Math.hypot(t.x - x, t.y - y); if (d < bd) { bd = d; h = k; } }
-    if (h >= 0) {
-      const e = this.haeuser.einrichtung(h);
-      const b = new Bauer(), zufall = zufallAus(h + 1);
-      const kat = this.haeuser.art[h];
-      const tuer = this.haeuser.tuerVon(h);
-      const st = this.haeuser.stil?.[h], ring = this.haeuser.ringVon(h);
-      let fl = 0;
-      for (let i = 0, j = ring.length / 2 - 1; i < ring.length / 2; j = i++) fl += ring[j * 2] * ring[i * 2 + 1] - ring[i * 2] * ring[j * 2 + 1];
-      for (const k of e.kaesten) stueck(b, k, this.haeuser.boden[h], zufall, kat, tuer ? [tuer.x, tuer.y] : undefined, st === undefined ? undefined : tapetenWahl(st / 255, kat), fl > 0 ? 1 : -1, this.haeuser.sorte?.[h] ?? 0);
-      tuerzargen(b, e.kaesten, this.haeuser.boden[h], st === undefined ? undefined : tapetenWahl(st / 255, kat), kat);
-      ausstattung(b, this.haeuser, h, e.kaesten, kat);
-      pluenderspuren(b, this.haeuser, h, e.kaesten, kat, zufall);
-      const m = new THREE.Mesh(b.geometrie(), this.mat);
-      m.receiveShadow = true;
-      this.gruppe.add(m);
-      this.gebaut.set(h, m);
+    if (h >= 0) this.bauen(h, this.abstand(h, x, y) > this.feinAn);
+    else {
+      let auf = -1, ab = -1, da = Infinity;
+      for (const k of nahe) {
+        const f = this.fein.get(k); if (f === undefined) continue;
+        const d = this.abstand(k, x, y);
+        if (!f && d <= this.feinAn && d < da) { da = d; auf = k; }
+        else if (f && d > this.feinAus && ab < 0) ab = k;
+      }
+      if (auf >= 0) this.bauen(auf, false); else if (ab >= 0) this.bauen(ab, true);
     }
     for (const [h, m] of this.gebaut) {
       if (nahe.has(h)) continue;
       // etwas weiter weg erst abbauen, damit es am Rand nicht flackert
       const t = this.haeuser.tuerVon(h);
       if (Math.hypot(t.x - x, t.y - y) < this.radius + 25) continue;
-      this.gruppe.remove(m); m.geometry.dispose(); this.gebaut.delete(h);
+      this.gruppe.remove(m); m.geometry.dispose(); this.gebaut.delete(h); this.fein.delete(h);
     }
   }
 

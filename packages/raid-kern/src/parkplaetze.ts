@@ -1,3 +1,4 @@
+// Übernommen aus der Werkstatt (entwuerfe/pc-spiel/spiel/src/gemeinsam/parkplaetze.ts) per werkzeug/nach_broweg.py – dort ändern, nicht hier.
 // Parkende Autos (22.12., Tom: „mach alle Autos fahrbar, dafür weniger, manche kaputt“).
 // In den gebackenen Kacheln stehen 2.571 Kulissenautos samt Grundriss in der Kollision. Beim Laden werden sie erkannt, herausgenommen und
 // ein Teil ihrer Plätze mit echten Fahrzeugen besetzt. Die Weltdaten bleiben dabei, wie sie sind: Ein neuer Abgleich mit der Werkstatt

@@ -1,3 +1,4 @@
+// Übernommen aus der Werkstatt (entwuerfe/pc-spiel/spiel/src/gemeinsam/rammen.ts) per werkzeug/nach_broweg.py – dort ändern, nicht hier.
 // Rammen (22.12., Tom: „andere Autos und Objekte anfahren und damit wegstoßen, danach deformiert, und das Auto selbst bekommt Dellen und Schaden“).
 // Autos stoßen sich mit Masse und Drehung an, rutschen weg und schieben weitere mit. Laternen, Bänke, Eimer, Fahrradständer reißen ab.
 // Der Fahrer läuft durch die Vorhersage: Server und Client rechnen hier dasselbe, daher kein Zufall und kein Zustand außerhalb von
