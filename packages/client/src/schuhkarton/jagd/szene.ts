@@ -1,0 +1,415 @@
+/**
+ * Das Bild der Fangjagd: three.js ohne React, ein eigener Bildtakt. Liest in jedem Bild den Spielablauf und schiebt die
+ * Modelle; es rechnet keine Regel. Schicken tut es nur eines: wohin der Zeiger des Alien in der Arena zeigt, denn das
+ * weiß allein, wer die Kamera führt.
+ *
+ * Güte 'niedrig' (Handy): keine Schattenkarte, dafür ein runder Fleck unter jeder Figur, gröbere Auflösung.
+ */
+import {
+  CircleGeometry, Color, DirectionalLight, DynamicDrawUsage, Group, HemisphereLight, InstancedMesh, Matrix4,
+  MeshBasicMaterial, Object3D, PCFShadowMap, PerspectiveCamera, Scene, Vector3, WebGLRenderer,
+} from 'three';
+
+import { INNEN, KLETTERSTELLEN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { umfeldFuer } from '@brauweg/schuhkarton-kern/jagd/bewegung';
+import type { BauOrt, BauwerkArt, EreignisSicht, Kletterstelle, Rolle, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
+
+import { mische } from '../abgleich';
+import type { Zeiger } from './eingabe/alien';
+import { FARBE } from '../farben';
+import { stosswert, type PflichtStufe } from '../modelle/alien/pflicht';
+import type { Guete } from '../modelle/schnittstellen';
+import { Alienfuehrung } from './alienfuehrung';
+import { Bauplatz } from './bauplatz';
+import { Figuren, kletterArt } from './figuren';
+import { Freiblick } from './freiblick';
+import { Alienkamera, Menschkamera, strahlAufArena, type Kameralage } from './kamera';
+import type { Ohr } from './klang';
+import { JAGDMODELLE } from './modelle/auswahl';
+import { GLASINNEN } from './modelle/glas';
+import { BLINKDAUER } from './modelle/teile';
+import { KLAPPEN, WAGEN, zugorte } from './modelle/nachschub';
+import { nimmVorrat, type Jagdvorrat } from './modelle/vorrat';
+import { Pflichtblende } from './pflichtblende';
+import type { Ablaufbild, Spielablauf } from './spielablauf';
+
+export interface Messung { aufrufe: number; dreiecke: number; bilderJeSekunde: number }
+
+export interface SzeneVorgabe {
+  halter: HTMLElement;
+  guete: Guete;
+  rolle: Rolle;
+  ablauf: Spielablauf;
+  /** Nach jedem gezeichneten Bild, für den Klang. */
+  beiBild?: (b: Ablaufbild) => void;
+  /** Einmalig, wenn das Gerät die Güte dauerhaft nicht schafft. */
+  zuLangsam?: () => void;
+}
+
+const HOECHSTENS_FLECKEN = 4;
+/** Hüpft bei einem Klopfen in der Nähe das Bild, dann um so viele Meter. */
+const KLOPFSTOSS = 0.09;
+
+export class Szene {
+  readonly kameraMensch = new Menschkamera();
+  readonly kameraAlien = new Alienkamera();
+  readonly blende: Pflichtblende;
+  private readonly renderer: WebGLRenderer;
+  private readonly szene = new Scene();
+  private readonly kamera = new PerspectiveCamera(50, 1, 0.12, 140);
+  private readonly sonne = new DirectionalLight('#fff3da', 2);
+  /** Alles, was wackelt, wenn das Alien die Kiste schüttelt. */
+  private readonly kiste = new Group();
+  private readonly vorrat: Jagdvorrat;
+  private readonly figuren: Figuren;
+  private readonly bauplatz: Bauplatz;
+  private readonly alien: Alienfuehrung;
+  private readonly gesten: ReturnType<typeof JAGDMODELLE.gesten>;
+  private readonly frei = new Freiblick();
+  private readonly flecken: InstancedMesh | null;
+  /** Stellvertreter für einen Wagen in der Hand; das Zugmodell selbst bleibt, wo es ist, und stellt den Wagen dorthin. */
+  private readonly wagen: Object3D[] = [];
+  private readonly blinktSeit = new Map<number, number>();
+  private readonly waechter: ResizeObserver;
+  private readonly m = new Matrix4();
+  private readonly p = new Vector3();
+  private zeiger: Zeiger | null = null;
+  private lage: Kameralage | null = null;
+  private stellen: { takt: number; liste: readonly Kletterstelle[] } = { takt: -1, liste: KLETTERSTELLEN };
+  private automatBis = 0;
+  private stoss = 0;
+  private uhr = 0;
+  private readonly springtBis = [0, 0];
+  private rand = { left: 0, top: 0, width: 1, height: 1 };
+  private laeuft = 0;
+  private zuletzt = 0;
+  private messzeit = 0;
+  private messbilder = 0;
+  private langsam = 0;
+  private bilderJeSekunde = 0;
+  private entsorgt = false;
+
+  constructor(private readonly v: SzeneVorgabe) {
+    const { guete, halter, rolle } = v, fein = guete === 'hoch';
+    this.renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio || 1, fein ? 2 : 1.5));
+    this.renderer.shadowMap.enabled = fein;
+    this.renderer.shadowMap.type = PCFShadowMap;
+    halter.append(this.renderer.domElement);
+    this.blende = new Pflichtblende(halter);
+
+    this.szene.background = new Color(FARBE.papier);
+    this.sonne.position.set(3, 26, 20);
+    this.sonne.target.position.set((INNEN.x0 + INNEN.x1) / 2, 0, (INNEN.z0 + INNEN.z1) / 2);
+    this.sonne.castShadow = fein;
+    this.sonne.shadow.mapSize.setScalar(2048);
+    Object.assign(this.sonne.shadow, { bias: -0.0006, normalBias: 0.03 });
+    Object.assign(this.sonne.shadow.camera, { left: -18, right: 18, top: 14, bottom: -14, near: 1, far: 60 });
+    this.szene.add(new HemisphereLight('#ffffff', '#c9b48c', 1.6), this.sonne, this.sonne.target, this.kiste);
+
+    const vorrat = (this.vorrat = nimmVorrat(guete));
+    this.figuren = new Figuren(vorrat.menschen, guete);
+    // Ausgeblendet wird nur beim Menschen. Das Alien schaut von oben, und der Zusatz kostet jeden Bildpunkt etwas.
+    const mensch = rolle === 'mensch';
+    this.bauplatz = new Bauplatz(vorrat, (g) => { if (mensch) this.frei.anwenden(g); });
+    this.kiste.add(vorrat.arena.gruppe, vorrat.nachschub.gruppe, vorrat.teile.gruppe, this.figuren.gruppe, this.bauplatz.gruppe);
+    vorrat.glaeser.forEach((g) => this.kiste.add(g.gruppe));
+    for (let i = 0; i < WAGEN; i++) { const w = new Object3D(); this.wagen.push(w); this.kiste.add(w); }
+    this.szene.add(vorrat.tisch.gruppe, vorrat.alien.gruppe);
+    vorrat.arena.ansicht(rolle);
+    if (mensch) for (const g of [vorrat.arena.gruppe, vorrat.nachschub.gruppe, ...vorrat.bauwerkmuster.map((b) => b.gruppe)]) this.frei.anwenden(g);
+
+    this.gesten = JAGDMODELLE.gesten(vorrat.alien);
+    this.alien = new Alienfuehrung(vorrat.alien, this.gesten, {
+      figur: (id) => this.figuren.gruppeVon(id),
+      wagen: (nr) => this.wagen[nr]!,
+      glasVon: (id) => { const s = v.ablauf.sicht; return s?.glaeser.find((g) => (g.insassen as number[]).includes(id)) ?? null; },
+      bauwerk: (id) => v.ablauf.sicht?.bauwerke.find((b) => b.id === id)?.ort ?? null,
+      wackle: (x) => { this.kiste.position.x = x; },
+    });
+
+    this.flecken = fein ? null : new InstancedMesh(
+      new CircleGeometry(0.5, 20).rotateX(-Math.PI / 2),
+      new MeshBasicMaterial({ color: FARBE.tinte, transparent: true, opacity: 0.22, depthWrite: false }), HOECHSTENS_FLECKEN);
+    if (this.flecken) {
+      this.flecken.instanceMatrix.setUsage(DynamicDrawUsage);
+      this.flecken.frustumCulled = false;
+      this.kiste.add(this.flecken);
+    }
+
+    this.waechter = new ResizeObserver(() => this.groesse());
+    this.waechter.observe(halter);
+    this.groesse();
+    this.waermeVor();
+    this.laeuft = requestAnimationFrame(this.zeichne);
+  }
+
+  // ------------------------------------------------------------ Von außen
+
+  get messung(): Messung {
+    const { calls, triangles } = this.renderer.info.render;
+    return { aufrufe: calls, dreiecke: triangles, bilderJeSekunde: this.bilderJeSekunde };
+  }
+  /** Wo man hinhört: die Kamera. */
+  ohr(): Ohr {
+    const l = this.lage;
+    return l ? { ...l.ort, blick: { x: Math.sin(l.gier), z: Math.cos(l.gier) } } : { x: 12, y: 8, z: 12, blick: { x: 0, z: -1 } };
+  }
+  /** Zeiger des Alien in CSS-Pixeln; `null`, wenn kein Finger liegt. Bleibt er stehen, wandert die Hand mit dem Bild weiter. */
+  zeige(z: Zeiger | null): void {
+    this.zeiger = z;
+    if (!z) this.v.ablauf.loslassen();
+  }
+  /** Vorschau beim Bauen, `null` nimmt sie weg. */
+  geist(g: { art: BauwerkArt; ort: BauOrt; passt: boolean } | null): void { this.bauplatz.geist(g); }
+
+  /** Was einmal geschieht und in keiner Sicht als Zustand steht. */
+  ereignis(e: EreignisSicht): void {
+    if (e.art === 'bauwerkBenutzt') this.bauplatz.benutze(e.id);
+    if (e.art === 'nachschubDa' && e.weg === 'automat') this.automatBis = this.uhr + 1.2;
+    if (e.art === 'geklopft') {
+      const l = this.lage?.ort;
+      if (l && this.v.rolle === 'mensch') this.stoss = Math.max(0, 1 - Math.hypot(e.x - l.x, e.y - l.y, e.z - l.z) / 9);
+    }
+    if (e.art === 'befreit') this.springtBis[e.glas] = this.uhr + 1.2;
+  }
+
+  entsorgen(): void {
+    if (this.entsorgt) return;
+    this.entsorgt = true;
+    cancelAnimationFrame(this.laeuft);
+    this.waechter.disconnect();
+    this.blende.entsorgen();
+    this.figuren.entsorgen();
+    this.vorrat.entsorgen();
+    if (this.flecken) { this.flecken.geometry.dispose(); (this.flecken.material as MeshBasicMaterial).dispose(); this.flecken.dispose(); }
+    this.sonne.dispose();
+    this.renderer.dispose();
+    // Browser erlauben nur wenige Zeichenflächen zugleich; ohne das hier bliebe diese bis zum Aufräumen belegt.
+    this.renderer.forceContextLoss();
+    this.renderer.domElement.remove();
+  }
+
+  // ------------------------------------------------------------ Bildtakt
+
+  /**
+   * Zeichnet jedes Modell einmal auf einen einzigen Bildpunkt. Danach liegen alle Formen und Programme schon auf der
+   * Grafikkarte; sonst stockt das Bild genau dann, wenn die erste Leiter steht oder das erste Mal jemand etwas ruft.
+   */
+  private waermeVor(): void {
+    const probe = new Group(), muster = this.vorrat.bauwerkmuster;
+    probe.add(...muster.map((m) => m.gruppe), ...this.figuren.muster);
+    this.szene.add(probe);
+    // Von jeder Art ein Teil: Leere Reihen zeichnet three nicht, und ihr Programm fehlte dann.
+    this.vorrat.teile.zustand([{ id: 0, art: 'brett', x: 12, y: 0, z: 6, rest: 1 }, { id: 1, art: 'knopf', x: 12, y: 0, z: 6 }]);
+    const zeichne = (): void => {
+      const verborgen: Object3D[] = [], lose: Object3D[] = [];
+      this.szene.traverse((o) => {
+        if (!o.visible) { o.visible = true; verborgen.push(o); }
+        if (o.frustumCulled) { o.frustumCulled = false; lose.push(o); }
+      });
+      this.renderer.render(this.szene, this.kamera);
+      for (const o of lose) o.frustumCulled = true;
+      for (const o of verborgen) o.visible = false;
+    };
+    this.kamera.position.set(12, 9, 16);
+    this.kamera.lookAt(12, 0, 4);
+    this.renderer.setViewport(0, 0, 1, 1);
+    for (const lage of ['geist_passt', 'fertig'] as const) {
+      for (const m of muster) { m.zustand(lage); m.aktualisieren(0.05); }
+      zeichne();
+    }
+    for (const m of muster) m.gruppe.removeFromParent();
+    for (const o of this.figuren.muster) o.removeFromParent();
+    this.szene.remove(probe);
+    this.vorrat.teile.zustand([]);
+    this.groesse();
+  }
+
+  private readonly zeichne = (ms: number): void => {
+    if (this.entsorgt) return;
+    this.laeuft = requestAnimationFrame(this.zeichne);
+    const dt = this.zuletzt === 0 ? 0 : Math.max(0, Math.min(0.1, (ms - this.zuletzt) / 1000));
+    this.miss((ms - this.zuletzt) / 1000);
+    this.zuletzt = ms;
+    this.uhr += dt;
+    this.fuehreHand();
+    const b = this.v.ablauf.bild(performance.now() / 1000);
+    if (!b) return;
+    if (!this.blende.bild(dt, b.fort, b.neu.alien.pflicht?.stufe ?? null)) return;
+    this.stelle(b, dt);
+    this.renderer.render(this.szene, this.kamera);
+    this.v.beiBild?.(b);
+  };
+
+  private miss(dt: number): void {
+    // Ein Reiter im Hintergrund zeichnet nicht; die Pause danach sagt nichts über das Gerät.
+    if (dt <= 0 || dt > 0.5) { this.messzeit = this.messbilder = 0; return; }
+    this.messzeit += dt;
+    this.messbilder++;
+    if (this.messzeit < 1) return;
+    this.bilderJeSekunde = Math.round(this.messbilder / this.messzeit);
+    this.messzeit = this.messbilder = 0;
+    this.langsam = this.bilderJeSekunde < 36 ? this.langsam + 1 : 0;
+    if (this.langsam === 4) this.v.zuLangsam?.();
+  }
+
+  private groesse(): void {
+    const r = this.v.halter.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1) return;
+    this.renderer.setSize(r.width, r.height, false);
+    this.kamera.aspect = r.width / r.height;
+    this.rand = r;
+  }
+
+  /** Vom Bildschirm in die Arena. Je Bild neu: Schiebt sich das Bild unter einem ruhenden Finger weiter, zeigt er woandershin. */
+  private fuehreHand(): void {
+    const z = this.zeiger, r = this.rand;
+    if (!z || !this.lage || !this.v.ablauf.handFrei) return;
+    this.p.set(((z.x - r.left) / r.width) * 2 - 1, 1 - ((z.y - r.top) / r.height) * 2, 0.5).unproject(this.kamera).sub(this.kamera.position).normalize();
+    const p = strahlAufArena(this.kamera.position, this.p);
+    if (p) this.v.ablauf.fuehre(p, z.greift);
+  }
+
+  // ------------------------------------------------------------ Stellen
+
+  private stelle(b: Ablaufbild, dt: number): void {
+    const { vorrat } = this;
+    if (b.frisch) { this.alien.neu(); this.blinktSeit.clear(); this.kiste.position.x = 0; }
+    this.stelleAlien(b, dt);
+    this.stelleNachschub(b);
+    this.stelleTeile(b);
+    this.bauplatz.stelle(b.neu, dt, b.frisch);
+    this.stelleGlaeser(b, dt);
+    this.stelleMenschen(b, dt);
+    this.stelleKamera(b, dt);
+    vorrat.arena.aktualisieren(dt);
+    vorrat.nachschub.aktualisieren(dt);
+    vorrat.teile.aktualisieren(dt);
+    vorrat.tisch.aktualisieren(dt);
+  }
+
+  private stelleAlien(b: Ablaufbild, dt: number): void {
+    // Die eigene Hand folgt dem Neuesten, die fremde dem, was man auch von den Figuren sieht.
+    const s = b.hand ? b.neu : b.bis, a = s.alien;
+    const hand = b.hand ?? { x: mische(b.von.alien.hand.x, a.hand.x, b.t), z: mische(b.von.alien.hand.z, a.hand.z, b.t) };
+    this.alien.reissAnteil = a.reisst ? s.bauwerke.find((e) => e.id === a.reisst!.bauwerk)?.wackelt ?? 0 : 0;
+    this.alien.stelle(a, b.hand ? s.zeit : mische(b.von.zeit, s.zeit, b.t), hand, dt);
+    this.gesten.aktualisieren(dt);
+    this.vorrat.alien.aktualisieren(dt);
+  }
+
+  private stelleNachschub(b: Ablaufbild): void {
+    const { nachschub } = this.vorrat, n = b.neu.nachschub;
+    for (const k of n.klappen) {
+      nachschub.klappe(k.nr, k.zustand === 'voll' ? 'auf' : k.zustand === 'angekuendigt' ? 'klappert' : 'zu');
+      const ort = KLAPPEN[k.nr];
+      nachschub.paeckchen(k.nr, k.zustand === 'voll' && ort ? { x: ort.x + Math.sin(ort.dreh) * 0.25, y: ort.y, z: ort.z + Math.cos(ort.dreh) * 0.25, dreh: ort.dreh } : null);
+    }
+    const teile: { x: number; z: number; dreh: number; y?: number }[] = zugorte(b.zugStrecke);
+    this.wagen.forEach((w, i) => {
+      const t = teile[i + 1]!;
+      if (this.alien.haeltWagen(i)) { this.kiste.worldToLocal(w.getWorldPosition(this.p)); teile[i + 1] = { ...t, x: this.p.x, z: this.p.z, y: this.p.y }; } else w.position.set(t.x, 0, t.z);
+    });
+    nachschub.zug(teile);
+    nachschub.automat(this.uhr < this.automatBis ? 'wirft' : n.automat.arbeitet ? 'rattert' : 'steht');
+  }
+
+  /** Fährt der Zug im Bild weiter vorn als in der angezeigten Sicht, muss alles mit, was darauf liegt. */
+  private zugversatz(b: Ablaufbild, wagen: number): { x: number; z: number } {
+    const o = b.von.nachschub.zug.strecke, n = b.bis.nachschub.zug.strecke, gezeigt = Math.abs(n - o) > 2 ? n : mische(o, n, b.t);
+    if (Math.abs(gezeigt - b.zugStrecke) < 1e-4) return { x: 0, z: 0 };
+    const da = zugorte(b.zugStrecke)[wagen + 1]!, war = zugorte(gezeigt)[wagen + 1]!;
+    return { x: da.x - war.x, z: da.z - war.z };
+  }
+
+  private stelleTeile(b: Ablaufbild): void {
+    const da = new Set<number>();
+    this.vorrat.teile.zustand(b.bis.teile.map((t) => {
+      const alt = b.von === b.bis ? undefined : b.von.teile.find((e) => e.id === t.id);
+      const f = !alt || Math.hypot(t.x - alt.x, t.y - alt.y, t.z - alt.z) > 1.5 ? 1 : b.t, a = alt ?? t;
+      const s = t.wagen === null ? { x: 0, z: 0 } : this.zugversatz(b, t.wagen);
+      const ort = { id: t.id, art: t.art, x: mische(a.x, t.x, f) + s.x, y: mische(a.y, t.y, f), z: mische(a.z, t.z, f) + s.z };
+      if (!t.blinkt) return ort;
+      // Der Server sagt nur, DASS es bald verschwindet; wie weit das Blinken ist, zählt jedes Gerät ab da selbst.
+      da.add(t.id);
+      const seit = this.blinktSeit.get(t.id) ?? this.uhr;
+      this.blinktSeit.set(t.id, seit);
+      return { ...ort, rest: Math.max(0.1, BLINKDAUER - (this.uhr - seit)) };
+    }));
+    for (const id of this.blinktSeit.keys()) if (!da.has(id)) this.blinktSeit.delete(id);
+  }
+
+  private stelleGlaeser(b: Ablaufbild, dt: number): void {
+    b.bis.glaeser.forEach((g, i) => {
+      const m = this.vorrat.glaeser[i];
+      if (!m) return;
+      m.gruppe.position.set(g.x, 0, g.z);
+      if (g.fortschritt > 0) m.zustand('aufschrauben', { fortschritt: g.fortschritt });
+      else m.zustand(g.insassen.length > 0 ? 'besetzt' : this.uhr < this.springtBis[g.nr]! ? 'springt_auf' : 'leer');
+      m.aktualisieren(dt);
+    });
+  }
+
+  private stelleMenschen(b: Ablaufbild, dt: number): void {
+    const zug = b.bis.nachschub.zug.strecke, orte = zugorte(zug);
+    this.figuren.stelle(b, dt, (id) => this.alien.haelt(id), (id) => kletterArt(b.bis, id), (x, y, z) => {
+      if (Math.abs(y - 0.5) > 0.15) return null;
+      for (let i = 0; i < WAGEN; i++) if (Math.hypot(orte[i + 1]!.x - x, orte[i + 1]!.z - z) < 0.7) return this.zugversatz(b, i);
+      return null;
+    }, this.eigeneZeigen);
+    if (!this.flecken) return;
+    const l = this.figuren.flecken;
+    // Der Abstand hängt an der Entfernung: Aus der Übersicht flimmerte ein Fleck einen Zentimeter über dem Boden.
+    const luft = 0.012 + 0.0012 * (this.lage ? Math.max(0, this.lage.ort.y) : 0);
+    l.forEach(([x, y, z, g], i) => this.flecken!.setMatrixAt(i, this.m.makeScale(g, 1, g).setPosition(x, y + luft, z)));
+    this.flecken.count = l.length;
+    this.flecken.visible = l.length > 0;
+    this.flecken.instanceMatrix.needsUpdate = true;
+  }
+  private eigeneZeigen = true;
+
+  private stelleKamera(b: Ablaufbild, dt: number): void {
+    const { kamera } = this, e = b.eigen;
+    let l: Kameralage;
+    if (e) {
+      const inHand = this.alien.haelt(b.neu.ich.mensch!), g = this.figuren.gruppeVon(b.neu.ich.mensch!);
+      const f = e.figur, haengt = !e.gefuehrt && (f.klettertAn !== null || f.hochzug !== null);
+      const ort = inHand && g ? this.kiste.worldToLocal(g.getWorldPosition(this.p)) : e;
+      if (b.frisch) this.kameraMensch.neu(e.winkel);
+      const k = this.kameraMensch.bild(dt, {
+        x: ort.x, y: ort.y, z: ort.z, winkel: e.winkel, tempo: e.gefuehrt ? 0 : e.tempo, amBoden: f.amBoden && !inHand, klettert: haengt,
+        wand: haengt ? this.wandVon(b.neu, f.klettertAn) ?? e.winkel : null,
+      });
+      this.eigeneZeigen = k.figurZeigen;
+      l = k;
+    } else l = this.kameraAlien.bild(dt, b.hand ?? b.neu.alien.hand, kamera.aspect);
+
+    this.lage = l;
+    const pf = this.alien.pflicht, beben = this.v.rolle === 'mensch' && pf ? stosswert(pf.stufe as PflichtStufe, pf.t) * 0.06 : 0;
+    this.stoss = Math.max(0, this.stoss - dt * 3);
+    const y = beben + Math.sin(this.uhr * 60) * this.stoss * KLOPFSTOSS;
+    kamera.position.set(l.ort.x + this.kiste.position.x * (e ? 0.6 : 0), l.ort.y + y, l.ort.z);
+    kamera.rotation.set(-l.neigung, l.gier + Math.PI, 0, 'YXZ');
+    const nah = e ? 0.12 : 1;
+    if (kamera.fov !== l.oeffnung || kamera.near !== nah || this.seitenAlt !== kamera.aspect) {
+      Object.assign(kamera, { fov: l.oeffnung, near: nah });
+      this.seitenAlt = kamera.aspect;
+      kamera.updateProjectionMatrix();
+    }
+    if (e) {
+      const g = this.figuren.gruppeVon(b.neu.ich.mensch!), o = this.alien.haelt(b.neu.ich.mensch!) && g ? g.getWorldPosition(this.p) : e;
+      this.frei.stelle(kamera, { x: o.x, y: b.neu.menschen.find((m) => m.id === b.neu.ich.mensch)?.imGlas == null ? o.y : GLASINNEN.boden, z: o.z },
+        this.renderer.domElement.width, this.renderer.domElement.height);
+    }
+  }
+  private seitenAlt = 0;
+
+  /** Richtung der Wand, an der eine Leiter lehnt. Auch gebaute Leitern zählen; die Liste gilt für eine Sicht. */
+  private wandVon(s: Sicht, id: string | null): number | null {
+    if (id === null) return null;
+    if (this.stellen.takt !== s.takt) this.stellen = { takt: s.takt, liste: [...KLETTERSTELLEN, ...umfeldFuer(s).kletterstellen] };
+    const k = this.stellen.liste.find((e) => e.id === id);
+    return k ? (k.viertel * Math.PI) / 2 : null;
+  }
+}
