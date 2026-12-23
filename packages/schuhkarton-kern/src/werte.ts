@@ -154,3 +154,77 @@ export const LAERM = {
 
 /** So viele Ereignisse hebt die Runde auf; bei 20 Takten reicht das weit über jede Sendelücke. */
 export const EREIGNISSE_MERKEN = 200;
+
+// ---------------------------------------------------------------- Alien: Hand, Blick, Prüfen, Hochheben, Kippen
+// Gehört zu alien-hand.ts, alien-blick.ts, pruefen.ts, hochheben.ts und kippen.ts. Tempo und Dauer, die auch
+// der Client kennt, stehen oben in ALIEN.
+
+/** Die Hand: Trägheit, Anlauf und wie großzügig ein Griff ist. */
+export const GRIFF = {
+  /** Meter je Sekunde im Quadrat. Aus dem Stand braucht die Hand damit 0,2 s bis zum Höchsttempo. */
+  beschleunigung: 60,
+  /** So viel vom Tempo bleibt mit etwas in der Hand. */
+  last: { mensch: 0.7, klein: 1, mittel: 0.75, schwer: 0.5 },
+  /** So lange senkt sich die Hand sichtbar, bevor sie zupackt. Sie bleibt dabei über derselben Stelle. */
+  anlauf: 0.7,
+  /** Erst wenn die Hand so nah am Finger ist, beginnt der Anlauf: Ein schneller Wisch greift nicht unterwegs. */
+  angekommen: 0.3,
+  /** Verzeihen: Das Nächste in diesem Abstand (bis zum Rand gemessen) gilt als gemeint. */
+  umkreis: 0.8,
+  /** Steht ein Mensch neben einem Möbel, ist er bis zu diesem Vorsprung gemeint. */
+  vorzugMensch: 0.2,
+  /** Schließt sich die Hand, muss der Mensch noch so nah sein (Mitte zu Mitte). Wer ausweicht, entkommt. */
+  zugriff: 0.5,
+  /** Höhe der zupackenden Hand über dem Tisch. */
+  hoehe: 0.9,
+  /** Lautstärke, wenn die Hand ein Möbel absetzt. */
+  absetzen: { klein: 0.2, mittel: 0.4, schwer: 0.6 },
+} as const;
+
+/** Was das Alien sieht. */
+export const BLICK = {
+  /** Wo sein Auge steht, wie in kamera.ts: Neigung nach unten in Bogenmaß, Höhe des Punktes, auf den es zielt, und
+   *  Abstand dazu je Zimmerzahl. */
+  auge: { neigung: 0.98, ziel: 1, abstand: { 1: 12, 2: 14, 3: 18 } },
+  /** Durch eine abgehobene Wand schaut es flacher herein und so hinter Schrank und Vorhang. */
+  wandAuge: { abstand: 6, hoehe: 3 },
+  /** Ab diesem Anteil gilt eine abgehobene Wand als offen. */
+  wandOffen: 0.9,
+  /** Höhe über dem Boden, an der eine Figur gesehen wird. */
+  sichthoehe: 0.6,
+  /** So viel bleibt vom scharfen Bereich, wenn die Hand greift oder etwas hält. */
+  beimGreifen: 0.85,
+  beimHalten: 0.7,
+  /** Halbmesser, den die Hand selbst verdeckt: offen, geschlossen, mit etwas darin. */
+  hand: { offen: 0.35, zu: 0.6, voll: 0.8 },
+  /** Ab diesem Tempo fällt eine Figur außerhalb des scharfen Bereichs als Fleck auf, und so lange danach noch. */
+  fleckTempo: 0.4,
+  fleckNachhall: 0.5,
+  /** So lange hält eine Miene an. */
+  miene: 3,
+} as const;
+
+/** Prüfen: ein Möbel anheben. */
+export const PRUEFUNG = {
+  /** So nah (bis zum Rand) muss die Hand am Möbel sein. */
+  reichweite: 2,
+  /** So hoch hebt sie es. */
+  hub: 0.7,
+  /** So lange sind die Menschen nach einer falschen Prüfung sichtbar beleidigt. */
+  beleidigt: 3,
+} as const;
+
+/** Hochheben: Die Füße hängen so weit unter der Hand, und schneller als alle `zappelPause` zählt kein Tippen. */
+export const HEBEN = { unterHand: 0.9, zappelPause: 0.3 } as const;
+
+/** Kippen: Vorwarnung und Rutschtempo (Meter je Sekunde bei voller Neigung). Wie lange es rutscht: ALIEN.kippenDauer. */
+export const KIPPEN = {
+  ankuendigung: 1.5,
+  /** So weit neigt sich das Haus schon in der Ankündigung. */
+  vorneigung: 0.15,
+  /** Sekunden bis zur vollen Neigung und am Ende wieder zurück. */
+  rampe: 0.4,
+  rutschen: { klein: 3.5, mittel: 2.6, schwer: 1.8 },
+  mensch: 1.8,
+  lautstaerke: 0.9,
+} as const;
