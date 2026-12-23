@@ -124,7 +124,7 @@ export default {
   'sammlung.ausgewaehlt': 'Ausgewählt ✓',
   'sammlung.auswaehlen': 'Auswählen',
   'sammlung.erspielen': 'In der Kartenmanufaktur erspielen',
-  'sammlung.gesperrt': '🔒 {preis} Münzen · Zum Shop',
+  'sammlung.gesperrt': '🔒 {preis} Münzen',
   'sammlung.nurErspielt': 'Dieses Design erspielst du in der Kartenmanufaktur. Es ist nicht im Shop erhältlich.',
   'sammlung.verstanden': 'Verstanden',
   'sammlung.nichtBesessen': 'Dieses Design gehört dir noch nicht. Im Shop findest du deine persönlichen Tagesangebote. Die Auswahl wechselt täglich um 0 Uhr deutscher Zeit.',

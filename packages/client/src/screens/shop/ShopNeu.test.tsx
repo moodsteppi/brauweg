@@ -59,6 +59,34 @@ describe('Gemeinsame Angebotsseite', () => {
     expect(screen.getByRole('heading', { name: /^Edelstein-Deal des Tages/ })).toBeInTheDocument();
   });
 
+  it('nennt den Preis des Deals nur auf dem Knopf', async () => {
+    zeige();
+    const deal = (await screen.findByRole('heading', { name: /^Edelstein-Deal des Tages/ })).closest('section')!;
+    expect(within(deal).getAllByText('338')).toHaveLength(1);
+    expect(within(deal).getByRole('button', { name: '338' })).toBeInTheDocument();
+    expect(within(deal).getByText('450').tagName).toBe('DEL');
+  });
+
+  it('zeigt einen gekauften Deal als gekauft und bietet ihn nicht mehr an', async () => {
+    const shop = structuredClone(SHOP);
+    shop.angebote!.deal!.besessen = true;
+    vi.mocked(api.shop).mockResolvedValue(shop);
+    zeige();
+    const deal = (await screen.findByRole('heading', { name: /^Edelstein-Deal des Tages/ })).closest('section')!;
+    expect(within(deal).getByText('✓ Gekauft')).toBeInTheDocument();
+    expect(within(deal).queryByRole('button', { name: '338' })).toBeNull();
+  });
+
+  it('zeigt beim Ladefehler einen Satz mit Knopf und lädt auf Tippen neu', async () => {
+    vi.mocked(api.tagesmarkt).mockRejectedValueOnce(new Error('Funkloch'));
+    vi.mocked(api.shop).mockRejectedValueOnce(new Error('Funkloch'));
+    zeige();
+    const meldung = await screen.findByRole('alert');
+    fireEvent.click(within(meldung).getByRole('button', { name: 'Erneut versuchen' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(await screen.findByRole('heading', { name: 'Winterpaket' })).toBeInTheDocument();
+  });
+
   it('kauft ein Paket erst nach der Rückfrage', async () => {
     zeige();
     const paket = (await screen.findByRole('heading', { name: 'Winterpaket' })).closest('article')!;
