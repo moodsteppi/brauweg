@@ -241,6 +241,8 @@ const ProbeBrosiedler = lazy(() =>
 );
 const ProbeKegeln = lazy(() => import('./proben/kegeln/ProbeKegeln').then((m) => ({ default: m.ProbeKegeln })));
 const IceClash = lazy(() => import('./ice-clash/IceClash'));
+/* `lazy`: three.js und der Regelkern gehoeren nur zu dieser Seite (docs/SCHUHKARTON.md). */
+const Schuhkarton = lazy(() => import('./schuhkarton/Schuhkarton'));
 const BroRemote = lazy(() => import('./broremote/BroRemote').then(m => ({ default: m.BroRemote })));
 
 const SchwimmenProbe = lazy(() => import('./minispiele/schwimmen/Schwimmen'));
@@ -301,7 +303,7 @@ const werkzeug = devCup ? (
 createRoot(root).render(
   <StrictMode>
     <Schirmschutz>
-    {window.location.pathname === '/tanks-online' ? (<Suspense fallback={<p>BroTanks Online wird geladen…</p>}><TanksOnline /></Suspense>) : window.location.pathname === '/ice-clash' ? (<Suspense fallback={<p>Die Eisscholle wird geladen…</p>}><IceClash /></Suspense>) : window.location.pathname === '/broremote' ? (
+    {window.location.pathname === '/tanks-online' ? (<Suspense fallback={<p>BroTanks Online wird geladen…</p>}><TanksOnline /></Suspense>) : window.location.pathname === '/ice-clash' ? (<Suspense fallback={<p>Die Eisscholle wird geladen…</p>}><IceClash /></Suspense>) : window.location.pathname === '/schuhkarton' ? (<Suspense fallback={<p>Schuhkarton wird geladen…</p>}><Schuhkarton /></Suspense>) : window.location.pathname === '/broremote' ? (
       <Suspense fallback={<p className="muted">BroRemote wird geladen…</p>}><BroRemote /></Suspense>
     ) : werkzeug ? (
       <Suspense fallback={<p className="muted">Werkzeug wird geladen…</p>}>{werkzeug}</Suspense>
