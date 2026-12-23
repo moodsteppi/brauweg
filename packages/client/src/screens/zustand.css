@@ -26,7 +26,8 @@
   overflow-wrap: anywhere;
 }
 .zst.zst p { margin: 0; color: inherit; }
-.zst.zst-leer { color: var(--hb-leise); }
+/* Steht immer unter einer Überschrift, die ihren Abstand schon mitbringt. */
+.zst.zst-leer { margin-block: 0; color: var(--hb-leise); }
 
 /* ---------- Fehler ---------- */
 .zst.zst-fehler {

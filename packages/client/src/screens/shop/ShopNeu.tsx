@@ -20,6 +20,7 @@ import { StueckBild } from '../../spind/StueckBild';
 import { FundBlatt } from '../Aufgaben';
 import { HbBlatt } from '../HbBlatt';
 import { MarktBild, marktArt, marktName } from '../MarktBild';
+import { Fehler, Laedt, Leer } from '../Zustand';
 import { TEILGRUPPEN, teilMit } from '../../minispiele/kart/baukasten';
 import '../tagesmarkt.css';
 import './shop-neu.css';
@@ -165,17 +166,18 @@ export function ShopNeu({ me, ziel, onGuthaben, onSammlung }: {
   const angebote: Angebote | undefined = shop?.angebote;
   const deal = steine ? angebote?.deal : undefined;
 
-  /** Eine Seltenheitskachel aus dem Regal, mit Edelsteinpreis. */
-  const kachel = (id: string, seltenheit: string, besessen: boolean, gems: number, extra?: { normal?: number; heute?: number | null }): React.JSX.Element => {
-    const name = nameVon(id);
-    return <button key={id} id={`shn-${id}`} type="button" className="shn-kachel" title={t(`seltenheit.${seltenheit}`)}
-      disabled={besessen || !!busy} onClick={() => setKauf({ art: 'stueck', id, name, gems, normal: extra?.normal })}
-      aria-label={besessen ? `${name}, ${t('shopneu.gekauft')}` : tf('shopneu.kachel.aria', { name, n: gems })}>
-      {extra?.heute != null && !besessen && <span className="shn-heute">{tf('shopneu.heuteMuenzen', { n: zahl(extra.heute) })}</span>}
-      {extra?.normal !== undefined && !besessen && <span className="shn-rabatt">−{Math.round((1 - gems / extra.normal) * 100)} %</span>}
-      <span className="shn-kachel-bild"><Stueckbild id={id} groesse={3.6} /></span>
-      <strong>{name}</strong>
-      <span className="shn-kachel-preis">{besessen ? <>✓ {t('shopneu.gekauft')}</> : <><Stein />{zahl(gems)}</>}</span>
+  /**
+   * Das Bild des Deals — nur das Bild. Name und Preis stehen direkt daneben:
+   * Bis zum 23.12.2026 trug die Kachel beides noch einmal, und derselbe Preis
+   * stand dreimal in einem Kasten (Kachel, Text, Knopf).
+   */
+  const dealBild = (d: NonNullable<typeof deal>): React.JSX.Element => {
+    const name = nameVon(d.itemId);
+    return <button id={`shn-${d.itemId}`} type="button" className="shn-kachel" title={t(`seltenheit.${d.seltenheit}`)}
+      disabled={d.besessen || !!busy} onClick={() => setKauf({ art: 'stueck', id: d.itemId, name, gems: d.preis, normal: d.normalpreis })}
+      aria-label={d.besessen ? `${name}, ${t('shopneu.gekauft')}` : tf('shopneu.kachel.aria', { name, n: d.preis })}>
+      {!d.besessen && <span className="shn-rabatt">−{Math.round((1 - d.preis / d.normalpreis) * 100)} %</span>}
+      <span className="shn-kachel-bild"><Stueckbild id={d.itemId} groesse={5} /></span>
     </button>;
   };
 
@@ -230,12 +232,13 @@ export function ShopNeu({ me, ziel, onGuthaben, onSammlung }: {
     {deal && <section>
       {kopfzeile(t('shopneu.deal.titel'), t('shopneu.deal.zusatz'))}
       <div className="shn-deal">
-        {kachel(deal.itemId, deal.seltenheit, deal.besessen, deal.preis, { normal: deal.normalpreis })}
+        {dealBild(deal)}
         <div className="shn-deal-text">
           <strong>{nameVon(deal.itemId)}</strong>
-          <span><del>{zahl(deal.normalpreis)}</del> <Stein />{zahl(deal.preis)}</span>
+          {/* Der Preis steht nur auf dem Knopf; hier bleibt, was er sonst kostet. */}
+          {!deal.besessen && <span className="shn-deal-statt"><Stein /><del>{zahl(deal.normalpreis)}</del></span>}
           <small>{t('shopneu.deal.text')}</small>
-          {!deal.besessen && <button type="button" className="shn-knopf is-blau" disabled={!!busy || me.gems < deal.preis} onClick={() => setKauf({ art: 'stueck', id: deal.itemId, name: nameVon(deal.itemId), gems: deal.preis, normal: deal.normalpreis })}><Stein />{zahl(deal.preis)}</button>}
+          {deal.besessen ? <span className="shn-knopf is-aus">✓ {t('shopneu.gekauft')}</span> : <button type="button" className="shn-knopf is-blau" disabled={!!busy || me.gems < deal.preis} onClick={() => setKauf({ art: 'stueck', id: deal.itemId, name: nameVon(deal.itemId), gems: deal.preis, normal: deal.normalpreis })}><Stein />{zahl(deal.preis)}</button>}
         </div>
       </div>
     </section>}
@@ -259,7 +262,7 @@ export function ShopNeu({ me, ziel, onGuthaben, onSammlung }: {
     {markt && <section id="shn-tagesauswahl" aria-label={t('shopneu.heute.titel')}>
       {kopfzeile(t('shopneu.heute.titel'), t('shopneu.normalpreis'))}
       {regulaer.length ? <div className="markt-regulaer">{regulaer.map(marktKarte)}</div>
-        : <p className="shn-hinweis">{t('shopneu.heute.leer')}</p>}
+        : <Leer text={t('shopneu.heute.leer')} />}
     </section>}
   </>;
 
@@ -309,9 +312,10 @@ export function ShopNeu({ me, ziel, onGuthaben, onSammlung }: {
       </span>
     </header>
     <div className="hb-spiele-rolle shn-rolle">
-      {fehler && <p className="markt-fehler" role="alert">{fehler}<button onClick={() => setFehler(null)}>{t('shopneu.ok')}</button></p>}
-      {ladeFehler && <p className="markt-fehler" role="alert">{t('markt.fehler.laden')}<button onClick={() => void laden()}>{t('markt.erneut')}</button></p>}
-      {!markt && !shop && !ladeFehler && <p role="status" className="markt-laden">{t('markt.vorbereitet')}</p>}
+      {fehler && <Fehler meldung text={fehler} knopf={t('shopneu.ok')} onKnopf={() => setFehler(null)} />}
+      {/* Erst zurücksetzen, dann laden: Sonst passiert beim Tippen sichtbar nichts, bis die Antwort da ist. */}
+      {ladeFehler && <Fehler text={t('markt.fehler.laden')} knopf={t('markt.erneut')} onKnopf={() => { setLadeFehler(false); void laden(); }} />}
+      {!markt && !shop && !ladeFehler && <Laedt text={t('markt.vorbereitet')} />}
       {angeboteSeite}
       {kartSeite}
       {broJetons}
