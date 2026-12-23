@@ -122,8 +122,9 @@ function stelle(sicht: Sicht, wer: Punkt, seiten: number): void {
   kamera.fov = 36;
   kamera.position.set(ziel.x, ziel.y + 1 + Math.sin(neigung) * weit, ziel.z + Math.cos(neigung) * weit);
   kamera.lookAt(ziel.x, ziel.y + 1, ziel.z);
-  // Der eigene Kopf ragt vor die Linse; geschnitten wird zwölf vor der Zielstelle, egal wie weit sie weg ist.
-  kamera.near = Math.max(0.1, weit - 12);
+  // Kopf, Arm und Vorderwand stehen zwischen Linse und Boden. Die nahe Ebene schneidet sie weg, gemessen ab der
+  // Zielstelle: Mitfahrend bleibt nur die Hand, in der Totalen bleiben auch die Arme auf dem Rand.
+  kamera.near = Math.max(0.1, weit - (sicht === 'ganz' ? 12 : 5.7));
   kamera.updateProjectionMatrix();
 }
 
@@ -184,11 +185,11 @@ const ABLAEUFE: Record<string, Ablauf> = {
     je: (t) => gesten.fortschritt(Math.min(1, t / 2)),
   },
   schuetteln: {
-    zeiten: [0.7, 1.45, 2.1], unten: { steht: { x: 12, y: 0, z: 3 }, ziel: { x: 12, y: 0, z: 5 } }, oben: { steht: O, ziel: { x: 12, y: 0, z: 5 } },
+    zeiten: [0.7, 1.45, 2.1], unten: { steht: { x: 8, y: 0, z: 4.5 }, ziel: { x: 12, y: 0, z: 5 } }, oben: { steht: O, ziel: { x: 12, y: 0, z: 5 } },
     los: () => gesten.schuetteln({ beiVersatz: (x) => void (kiste.position.x = x) }),
   },
   geblendet: {
-    zeiten: [0.35, 1.2, 1.85], unten: { steht: U, ziel: U }, oben: { steht: O, ziel: O },
+    zeiten: [0.35, 1.2, 1.95], unten: { steht: U, ziel: U }, oben: { steht: O, ziel: O },
     los: () => gesten.geblendet(),
   },
 };
