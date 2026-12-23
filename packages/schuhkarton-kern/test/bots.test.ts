@@ -116,6 +116,47 @@ test('ein Bot übernimmt mitten in der Runde, auch mit etwas in der Hand, und gi
   assert.equal(f.tempo, 0);
 });
 
+test('ein Mensch-Bot mit Werkzeug gräbt sich in zwei Nächten allein hinaus', () => {
+  // Das Alien rührt sich nicht: keine Geschenke, also auch keine Kiste. Es bleibt nur der Tunnel unter dem Bett.
+  for (const startwert of [7, 12, 15]) {
+    const r = new Runde({ startwert, sitze: sitze(1).map((s) => ({ ...s, bot: s.rolle === 'mensch' })) });
+    r.welt.menschen[0]!.material.push('loeffel');
+    const wege: string[] = [];
+    while (!r.vorbei) { r.schritt(); if (r.welt.wege.tunnel.some((t) => t.fertig)) wege.push('fertig'); }
+    assert.ok(wege.length > 0, `Startwert ${startwert}: ${JSON.stringify(r.welt.wege.tunnel)}`);
+    assert.equal(r.welt.ergebnis?.sieger, 'menschen', `Startwert ${startwert}`);
+  }
+});
+
+test('vor der Hand versteckt sich der Mensch-Bot oder läuft weg, und in der Hand zappelt er', () => {
+  let versteckt = 0, gezappelt = 0, gehoben = 0;
+  for (const startwert of [1, 2, 3, 4, 5, 6]) {
+    const r = new Runde({ startwert, sitze: sitze(1).map((s) => ({ ...s, bot: s.rolle === 'mensch' })) }), f = r.welt.menschen[0]!;
+    const liste = mithoeren(r);
+    let seit: number | null = null;
+    // Eine hartnäckige Hand: Sie bleibt über der Figur, drückt immer wieder zu und hält fest, was sie hat.
+    for (let i = 0; i < 60 * TAKT; i++) {
+      if (i > 5 * TAKT && i % 5 === 0 && f.zustand !== 'gehoben' && f.zustand !== 'zappelt') {
+        r.handeln(0, { art: 'blick', x: f.x, z: f.z });
+        if (!r.welt.alien.anlauf) r.handeln(0, { art: 'hand', x: f.x, y: 1.5, z: f.z, greift: i % 10 === 0 });
+      }
+      r.schritt();
+      if (f.versteckIn !== null) { versteckt++; break; }
+      if (f.zustand === 'gehoben' && seit === null) { seit = r.welt.zeit; gehoben++; }
+      if (seit !== null && r.welt.zeit - seit > 3) break;
+    }
+    const tipper = liste.filter((a) => a.aktion.art === 'zappeln');
+    if (tipper.length) {
+      gezappelt++;
+      assert.ok(tipper[0]!.zeit - seit! >= 0.2, 'erst nach einer Schrecksekunde');
+      for (let i = 1; i < tipper.length; i++) assert.ok(tipper[i]!.zeit - tipper[i - 1]!.zeit >= 0.249);
+    }
+  }
+  assert.ok(versteckt > 0, 'niemand versteckte sich');
+  assert.equal(gezappelt, gehoben, 'wer in der Hand hängt, zappelt');
+  assert.ok(gehoben > 0, 'niemand wurde erwischt');
+});
+
 test('der Alien-Bot erfüllt Wünsche, die Mensch-Bots wählen sie und holen sich Material', () => {
   const alle = [31, 32, 33, 34].map((s) => spieleBots(s, 3)), z = auswerten(alle) as { fehler: number; ereignisse: Record<string, number> };
   assert.equal(z.fehler, 0, alle.map((b) => b.fehler).join('\n'));

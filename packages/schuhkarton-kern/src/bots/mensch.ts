@@ -57,6 +57,8 @@ interface Kopf {
   ausweichen: { bis: number; hin: Punkt } | null;
   umweg: { bis: number; ort: Punkt } | null;
   wunschUm: number;
+  /** Hängt er in der Hand, seit er zuletzt hinsah? */
+  haengt: boolean;
   grabpause: boolean;
   /** So laut darf es heute Nacht werden, bevor er aussetzt. */
   grabLaut: number;
@@ -72,7 +74,7 @@ interface Kopf {
 const neuerKopf = (k: BotKontext): Kopf => ({
   blickUm: k.zeit + zwischen(k, HAND.reaktion), druckAb: 0, pauseBis: 0, phase: null, tat: null, laune: new Map(), gesperrt: new Map(),
   richtung: { x: 0, z: 0 }, haelt: false, gefahrAb: null, ruheBis: 0, schluepft: null, fest: { x: 0, z: 0, um: 0, mal: 0 },
-  ausweichen: null, umweg: null, wunschUm: 0, grabpause: false, grabLaut: B.graben.laut[0], kisteVorlauf: 0, kisteNachts: false, kisteMut: false, stampfAb: null, zeichenAb: 0, ruf: null,
+  ausweichen: null, umweg: null, wunschUm: 0, haengt: false, grabpause: false, grabLaut: B.graben.laut[0], kisteVorlauf: 0, kisteNachts: false, kisteMut: false, stampfAb: null, zeichenAb: 0, ruf: null,
   haken: { bis: 0, seite: 1, kante: null },
 });
 
@@ -338,10 +340,13 @@ export const botMensch: RegelteilFabrik<BotKontext> = () => {
       kopf.tat = null;
       kopf.haelt = false;
       steh();
-      if (kopf.gefahrAb === null) { kopf.gefahrAb = k.zeit; kopf.druckAb = k.zeit + zwischen(k, HAND.reaktion); }
+      // Auch wer die Hand kommen sah, braucht einen Augenblick, bis er merkt, dass er hängt.
+      if (!kopf.haengt) { kopf.haengt = true; kopf.druckAb = k.zeit + zwischen(k, HAND.reaktion); }
+      kopf.gefahrAb ??= k.zeit;
       drueck({ art: 'zappeln' });
       return;
     }
+    kopf.haengt = false;
     if (ich.zustand === 'gefangen' || (ich.zustand === 'versteckt' && ich.geheim?.versteckIn === null)) { kopf.tat = null; lass(); steh(); return; }
     if (ich.ort === 'tisch') { kopf.tat = null; lass(); return fliehen(); }
 

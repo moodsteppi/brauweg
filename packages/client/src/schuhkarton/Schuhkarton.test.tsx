@@ -162,7 +162,8 @@ describe('Lobby', () => {
 
 describe('Runde', () => {
   const zeige = (rolle: 'mensch' | 'alien', bisEnde = false, mehr: Partial<Lobby> = {}, ohneWertung = false): void => {
-    const runde = new Runde({ startwert: 1, sitze: [{ rolle: 'alien', name: 'A', bot: rolle !== 'alien' }, { rolle: 'mensch', name: 'M', bot: rolle === 'alien' }] });
+    // Bis zum Ende ohne Bots: Die spielen wirklich, und der Ausgang hinge an ihnen.
+    const runde = new Runde({ startwert: 1, sitze: [{ rolle: 'alien', name: 'A', bot: !bisEnde && rolle !== 'alien' }, { rolle: 'mensch', name: 'M', bot: !bisEnde && rolle === 'alien' }] });
     do runde.schritt(); while (bisEnde && !runde.vorbei);
     sag(lobby({ laeuft: true, ...mehr }));
     const s = structuredClone(runde.sichtFuer(rolle === 'alien' ? 0 : 1));

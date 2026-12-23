@@ -282,9 +282,9 @@ export const botAlien: RegelteilFabrik<BotKontext> = () => {
             fuehre({ x: klemme(a.hand.x, 1, g.x1 - 1), z: klemme(a.hand.z, 1, g.z1 - 0.5) }, zurueck ? 1.1 : 2.6, !zurueck);
             return;
           }
+          // Im Anlauf bleibt der Finger, wo er ist, auch wenn ein Möbel die Figur kurz verdeckt; wer ausweicht, entkommt.
+          if (!t.hielt && s.teile['alien-hand']?.anlauf) return;
           if (t.hielt || !wer || wer.ort !== 'haus' || wer.unscharf || k.zeit > t.bis) return beginne(null);
-          // Schon im Anlauf bleibt der Finger, wo er ist; wer ausweicht, entkommt.
-          if (s.teile['alien-hand']?.anlauf) return;
           const p = { x: wer.x + Math.sin(wer.winkel) * wer.tempo * A.heben.voraus, z: wer.z + Math.cos(wer.winkel) * wer.tempo * A.heben.voraus };
           schaue(p, wer.id);
           // Erst hinüber, dann drücken: Ein Druck ist ein Versuch.

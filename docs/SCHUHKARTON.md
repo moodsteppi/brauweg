@@ -4,9 +4,8 @@ Rundenspiel für zwei bis vier Leute, eigene Seite `/schuhkarton`, kein `GameMod
 Ein riesiges, freundliches Alien hält einen bis drei kleine Menschen im Puppenhaus. Es will ihnen Wünsche
 erfüllen, sie wollen hinaus.
 
-Stand Grundgerüst: Uhr, Zimmer, Bewegung, Sicht, Raum, Verbindung und Bild laufen durch eine ganze Runde.
-**Die Regeln in den einzelnen Dateien sind noch leer**, ebenso die Bots. Eine Runde endet deshalb nach dem
-vierten Tag ohne Sieger.
+Stand: Alle Regeln sind gefüllt, und Bots spielen beide Rollen in einer Stufe. Eine Person allein kann sofort eine
+volle Runde spielen. Der Ausgleich zwischen Alien und Menschen ist noch nicht eingestellt.
 
 Sichtbar ist das Spiel auf Staging und in der Entwicklung, in der Produktion nicht
 (`packages/server/src/umfang.ts` und `packages/client/src/umfang.ts`, Kennung `schuhkarton`).
@@ -92,7 +91,21 @@ welche Ereignisse sie meldet. Daran hält sich jede Aufgabe, sonst schreiben zwe
 - „Morgens“ heißt `welt.uhr.frisch && welt.uhr.phase === 'tag'`.
 - Wer etwas in der Hand des Alien hat (Mensch, Möbel), führt `x`, `y`, `z` selbst mit. Die Szene zeigt gehaltene Menschen
   und Möbel dort, wo der Server sie sagt; nur Geschenke hängen am Modell der Hand.
-- Bots sehen die Welt nur durch `sichtFuer(sitz)`, also so viel wie ein Mensch auf demselben Sitz.
+- Bots sehen die Welt nur durch `sichtFuer(sitz)`, also so viel wie ein Mensch auf demselben Sitz. Für fremde Sitze
+  wirft der Aufruf. `test/bots.test.ts` hält das fest.
+
+### Bots
+
+- Jeder Bot-Sitz hat einen eigenen „Kopf“ mit dem, was er sich gemerkt hat. Er schaut vier- bis fünfmal je Sekunde hin und
+  drückt höchstens alle 0,3 bis 0,6 s einen Knopf. Übernimmt ein Bot mitten in der Runde, beginnt der Kopf leer.
+- **Mensch:** erst zappeln oder rennen, dann vor der Hand ins Versteck, dann abstimmen, sonst **ein** Vorhaben mit dem
+  höchsten Nutzen (`vorschlaege()`): Weg fertig benutzen, Turm, Kiste, graben, helfen, Material, schieben, schlendern.
+- **Alien:** erst der Becher, nachts die Lampe, dann Angefangenes zu Ende, schenken, prüfen ab genug Verdacht, sonst
+  schweift der Blick. Hochheben und Kippen bleiben selten.
+- Ihre Zahlen stehen in `bots/werte.ts`. Das sind keine Spielregeln: Sie ändern, wie gut der Bot spielt, nicht das Spiel.
+- Messen: `node dist/test/bot-runden.js 200` im Kern rechnet 200 Runden nur mit Bots (Siege, Dauer, Fluchtwege,
+  hängende Bots), auf einem freien Rechner in etwa einer Minute. `node dist/test/schuhkarton-rechenzeit.js` im Server
+  misst einen Takt durch das echte Gateway mit vier Bots.
 
 ### Was verborgen bleibt
 
@@ -150,7 +163,7 @@ JSON über WebSocket; Typen in `protokoll.ts`. `PROTOKOLL` hochzählen, sobald e
 | Nacht | `laerm.ts` |
 | Wege | `turm.ts`, `tunnel.ts`, `paket.ts` |
 | Schluss | `tischflucht.ts`, `wertung.ts` |
-| Bots | `bots/mensch.ts`, `bots/alien.ts` |
+| Bots | `bots/mensch.ts`, `bots/alien.ts`, Zahlen in `bots/werte.ts` |
 | Modelle | je eine Datei in `modelle/`, dann **eine Zeile** in `modelle/auswahl.ts` tauschen |
 | Klang | `klang/`; `netz.beiEreignis(f)` liefert jeden Vorfall genau einmal |
 | Oberfläche | `oberflaeche/`; Regal, Wunschwahl, Zeichenwahl, Ergebnis |
