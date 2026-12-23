@@ -19,6 +19,13 @@ export interface MenschEingabe {
   zeichen(): void;
   entsorgen(): void;
 }
+/** Was die Oberfläche zusätzlich wissen oder selbst übernehmen will. */
+export interface MenschHoerer {
+  /** Q. Ohne diese Angabe geht sofort `hierher` hinaus; die Oberfläche öffnet damit ihre Zeichenwahl. */
+  zeichen?(): void;
+  /** Der eine Knopf ging runter oder hoch, gleich ob Finger oder E. Kommt vor jeder Aktion. */
+  druck?(an: boolean): void;
+}
 
 const TASTEN: Record<string, readonly [rechts: number, vor: number]> = {
   KeyW: [0, 1], ArrowUp: [0, 1], KeyS: [0, -1], ArrowDown: [0, -1],
@@ -27,7 +34,7 @@ const TASTEN: Record<string, readonly [rechts: number, vor: number]> = {
 export const tipptText = (ziel: EventTarget | null): boolean =>
   ziel instanceof HTMLElement && (ziel.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(ziel.tagName));
 
-export function menschEingabe(flaeche: HTMLElement, tu: (a: MenschAktion) => void, festgehalten: () => boolean): MenschEingabe {
+export function menschEingabe(flaeche: HTMLElement, tu: (a: MenschAktion) => void, festgehalten: () => boolean, hoerer: MenschHoerer = {}): MenschEingabe {
   const unten = new Set<string>();
   let finger: { id: number; x: number; y: number; rechts: number; vor: number } | null = null;
   let halteUhr: ReturnType<typeof setTimeout> | undefined;
@@ -43,6 +50,7 @@ export function menschEingabe(flaeche: HTMLElement, tu: (a: MenschAktion) => voi
   const druecken = (): void => {
     if (gedrueckt) return;
     gedrueckt = true;
+    hoerer.druck?.(true);
     // In der Hand des Alien gibt es nichts zu benutzen; dort heißt jeder Druck: freizappeln.
     if (festgehalten()) { tu({ art: 'zappeln' }); return; }
     halteUhr = setTimeout(() => { haelt = true; tu({ art: 'halten', an: true }); }, HALTEN_MS);
@@ -50,12 +58,13 @@ export function menschEingabe(flaeche: HTMLElement, tu: (a: MenschAktion) => voi
   const loslassen = (): void => {
     if (!gedrueckt) return;
     gedrueckt = false;
+    hoerer.druck?.(false);
     const tippen = halteUhr !== undefined && !haelt;
     clearTimeout(halteUhr);
     halteUhr = undefined;
     if (haelt) { haelt = false; tu({ art: 'halten', an: false }); } else if (tippen) tu({ art: 'benutzen' });
   };
-  const zeichen = (): void => tu({ art: 'zeichen', zeichen: 'hierher' });
+  const zeichen = (): void => { if (hoerer.zeichen) hoerer.zeichen(); else tu({ art: 'zeichen', zeichen: 'hierher' }); };
 
   const zieheStick = (e: PointerEvent): void => {
     if (!finger) return;
