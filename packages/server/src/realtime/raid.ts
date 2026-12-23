@@ -5,12 +5,14 @@ import type { Duplex } from 'node:stream';
 import { gunzipSync } from 'node:zlib';
 import { WebSocketServer, WebSocket } from 'ws';
 import { Raum } from '@brauweg/raid-kern/raum';
-import { TAKT, TEAMGROESSE, type AnClient, type AnServer, type Modus } from '@brauweg/raid-kern/protokoll';
+import { NETZ_FASSUNG, TAKT, TEAMGROESSE, type AnClient, type AnServer, type Modus, type SpielerTeil } from '@brauweg/raid-kern/protokoll';
 import { Wegenetz, type Strasse } from '@brauweg/raid-kern/wegnetz';
 import { SPIELGEBIET, type Gelaende } from '@brauweg/raid-kern/welt';
 import { sicht, type Ort } from '@brauweg/raid-kern/kampf';
 import { weltAus } from '@brauweg/raid-kern/weltLaden';
 import type { Stufe } from '@brauweg/raid-kern/stufen';
+import { SpielerSender, SPIELER_VOLL } from '@brauweg/raid-kern/spielerdaten';
+import { ZombieGedaechtnis, ZOMBIE_VOLL } from '@brauweg/raid-kern/zombies';
 import { herkunftErlaubt } from './ws-herkunft.js';
 
 /**
@@ -43,6 +45,13 @@ class Runde {
   private sammel: unknown[] = [];
   private readonly invVersion = new Map<number, number>();
   private readonly versteckGesendet = new Map<number, number>();
+  /** 23.12.: je Verbindung, welche Zombies sie schon kennt (nur Geändertes schicken; neue Verbindung = alles) */
+  private readonly zGedaechtnis = new Map<WebSocket, ZombieGedaechtnis>();
+  /** 23.12.: Spielerzeilen sind für alle gleich – ein Sender je Runde; sKennt = Verbindungen, die den vorigen Takt haben (sonst ganz) */
+  private readonly sSender = new SpielerSender();
+  private readonly sKennt = new Set<WebSocket>();
+  /** 23.12.: zuletzt verteilte Ping-Fassung je Team */
+  private readonly pingStand = new Map<number, number>();
 
   constructor(
     readonly modus: Modus,
@@ -77,7 +86,7 @@ class Runde {
     const alt = platz ? raum.wiederkommen(platz) : null;
     if (alt) {
       for (const [w, id] of this.verbindungen) if (id === alt.id) { this.verbindungen.delete(w); this.wer.delete(w); w.close(4002, 'ersetzt'); }
-      this.invVersion.delete(alt.id); this.versteckGesendet.delete(alt.id);
+      this.invVersion.delete(alt.id); this.versteckGesendet.delete(alt.id); raum.fahrzeugeVergessen(alt.id);
     }
     const t = alt ?? raum.beitreten(name, skin, false, gruppe);
     if (!t) return false;
@@ -87,6 +96,7 @@ class Runde {
     this.wer.set(ws, { name: t.name, skin: t.skin, gruppe, platz });
     this.senden(ws, { t: 'willkommen', id: t.id, team: t.team, modus: raum.modus, spieler: raum.steckbriefe(), dinge: raum.dingZeilen(), runde: raum.rundeInfo(), umgerissen: [...raum.umgerissen] });
     if (!alt) this.anAlle({ t: 'dazu', s: { id: t.id, name: t.name, skin: t.skin, team: t.team, bot: false } });
+    this.senden(ws, { t: 'pings', p: raum.pings.fuerTeam(t.team, raum.tick / TAKT) }); // Wiederkehrer sehen die Pings ihres Teams gleich
     this.starten();
     return true;
   }
@@ -102,6 +112,16 @@ class Runde {
     if (id !== undefined) this.raum.eingabe(id, e.slice(0, 10));
   }
 
+  /** Regeln und Grenzen stehen in pings.ts (Raum.ping), hier nur weiterreichen */
+  ping(ws: WebSocket, n: Extract<AnServer, { t: 'ping' }>): void {
+    const id = this.verbindungen.get(ws);
+    if (id !== undefined) this.raum.ping(id, n);
+  }
+
+  /** Empfänger hat eine Meldung verpasst: nächster Stand für ihn wieder ganz */
+  zombiesGanz(ws: WebSocket): void { this.zGedaechtnis.get(ws)?.vergessen(); }
+  spielerGanz(ws: WebSocket): void { this.sKennt.delete(ws); }
+
   /** bewusst gegangen („Zur Lobby“): Figur nicht aufheben */
   tschuess(ws: WebSocket): void {
     const id = this.verbindungen.get(ws), t = id === undefined ? undefined : this.raum.teilnehmer.get(id);
@@ -112,6 +132,8 @@ class Runde {
     const id = this.verbindungen.get(ws);
     this.verbindungen.delete(ws);
     this.wer.delete(ws);
+    this.zGedaechtnis.delete(ws);
+    this.sKennt.delete(ws);
     if (id === undefined || this.raum.trennen(id)) return;
     this.abmelden(id);
   }
@@ -139,6 +161,11 @@ class Runde {
     }
     this.invVersion.clear();
     this.versteckGesendet.clear();
+    // neue Horde, neue Figuren: die Nummern fangen von vorn an, also nirgends auf dem alten Stand aufbauen
+    this.pingStand.clear();
+    for (const g of this.zGedaechtnis.values()) g.vergessen();
+    this.sSender.vergessen();
+    this.sKennt.clear();
   }
 
   private starten(): void {
@@ -164,8 +191,7 @@ class Runde {
       n++;
       this.sammel.push(...raum.ereignisse);
       for (const id of raum.abgelaufen.splice(0)) this.abmelden(id);
-      if (raum.tick % 2 === 0) this.verteilen(raum);
-      else this.zwischen(raum);
+      if (this.verbindungen.size) this.takten(raum);
       // nach dem Ende 25 s Wertung zeigen, dann neue Runde mit allen, die noch da sind
       if (raum.ende && !this.endeSeit) this.endeSeit = jetzt;
       if (this.endeSeit && jetzt - this.endeSeit > 25_000) { this.endeSeit = 0; this.neueRunde(); break; }
@@ -175,15 +201,50 @@ class Runde {
     this.laeuft.unref();
   };
 
-  /** 20.12.: zwischen zwei Ständen nur die Spielerzeilen – andere Spieler kommen so mit 30/s statt 15/s an (Versatz 110 → ~75 ms) */
-  private zwischen(raum: Raum): void {
-    if (this.verbindungen.size === 0) return;
-    const zw = JSON.stringify({ t: 'zw', tick: raum.tick, s: raum.zeilen() });
-    for (const [ws] of this.verbindungen) if (ws.readyState === ws.OPEN) ws.send(zw);
+  /**
+   * Einen Takt verteilen: gerade Takte der ganze Stand, ungerade nur die Spielerzeilen (20.12.: andere Spieler kommen so mit
+   * 30/s statt 15/s an). Seit 23.12. gehen die Spielerzeilen nur als Änderung zum vorigen Takt hinaus. Beide Meldungen bilden
+   * EINE Kette, deshalb muss der Sender jeden Takt sehen; wer den vorigen Takt nicht hat, bekommt alles.
+   */
+  private takten(raum: Raum): void {
+    this.pingsVerteilen(raum);
+    const sp = this.sSender.takt(raum.tick, raum.zeilen());
+    const teilFuer = (ws: WebSocket): SpielerTeil => {
+      if (sp.neu && this.sKennt.has(ws)) return sp.neu;
+      this.sKennt.add(ws);
+      return sp.voll;
+    };
+    if (raum.tick % 2 === 0) { this.verteilen(raum, teilFuer); return; }
+    let voll: string | undefined, neu: string | undefined; // je Fassung nur einmal in JSON wandeln
+    for (const ws of this.verbindungen.keys()) {
+      if (ws.readyState !== WebSocket.OPEN) continue;
+      const teil = teilFuer(ws);
+      ws.send(teil === sp.voll
+        ? (voll ??= JSON.stringify({ t: 'zw', tick: raum.tick, ...teil }))
+        : (neu ??= JSON.stringify({ t: 'zw', tick: raum.tick, ...teil })));
+    }
   }
 
-  private verteilen(raum: Raum): void {
-    const s = raum.zeilen();
+  /** 23.12.: Pings nur ans eigene Team – bei jeder Änderung und alle 2 s, solange das Team welche hat (verpasste Meldung) */
+  private pingsVerteilen(raum: Raum): void {
+    const nachsenden = raum.tick % 60 === 0 ? raum.pings.teams() : null;
+    const fertig = new Map<number, string>();
+    for (const [ws, id] of this.verbindungen) {
+      const team = raum.teilnehmer.get(id)?.team;
+      if (team === undefined || ws.readyState !== WebSocket.OPEN) continue;
+      let text = fertig.get(team);
+      if (text === undefined) {
+        const v = raum.pings.version(team);
+        if (this.pingStand.get(team) === v && !nachsenden?.has(team)) continue;
+        text = JSON.stringify({ t: 'pings', p: raum.pings.fuerTeam(team, raum.tick / TAKT) } satisfies AnClient);
+        fertig.set(team, text);
+        this.pingStand.set(team, v);
+      }
+      ws.send(text);
+    }
+  }
+
+  private verteilen(raum: Raum, teilFuer: (ws: WebSocket) => SpielerTeil): void {
     const r = raum.rundeZeile();
     const ereignisse = this.sammel.length ? this.sammel.splice(0) : undefined;
     for (const [ws, id] of this.verbindungen) {
@@ -193,7 +254,9 @@ class Runde {
         : undefined;
       const vneu = this.versteckGesendet.get(id) !== raum.versteckVersion || raum.tick % 60 === 0;
       if (vneu) this.versteckGesendet.set(id, raum.versteckVersion);
-      this.senden(ws, { t: 'stand', tick: raum.tick, ack: t?.ack ?? 0, s, z: raum.zombieZeilen(id), ereignisse, inv, r, v: vneu && t ? raum.versteckZeilen(t.team) : undefined, b: vneu ? raum.barrikaden() : undefined, f: raum.fahrzeugZeilen() });
+      let g = this.zGedaechtnis.get(ws);
+      if (!g) this.zGedaechtnis.set(ws, (g = new ZombieGedaechtnis()));
+      this.senden(ws, { t: 'stand', tick: raum.tick, ack: t?.ack ?? 0, ...teilFuer(ws), ...raum.zombieNeues(id, g), ereignisse, inv, r, v: vneu && t ? raum.versteckZeilen(t.team) : undefined, b: vneu ? raum.barrikaden() : undefined, f: raum.fahrzeugNeues(id) });
     }
   }
 }
@@ -206,6 +269,8 @@ export class RaidGateway {
   /** Verbindung → ihre Runde (eine Verbindung spielt genau eine Teamgröße; Wechsel = neu verbinden) */
   private readonly runde = new Map<WebSocket, Runde>();
   private readonly jeIp = new Map<string, number>();
+  /** Tabs, die wegen einer alten Fassung schon einmal neu laden sollten (siehe `veraltet`) */
+  private readonly neuGeladen = new Set<string>();
 
   constructor(
     server: Server,
@@ -258,6 +323,25 @@ export class RaidGateway {
     ws.send(JSON.stringify(n));
   };
 
+  /**
+   * 23.12.: Client einer anderen Protokollfassung (Tab von vor dem Deploy). Er könnte die Änderungsmeldungen nicht lesen und liefe
+   * ohne Zombies durch eine Stadt, deren Kacheln es nicht mehr gibt. Auch der alte Client lädt die Seite neu, sobald nach der
+   * Begrüßung ein zweites „willkommen“ kommt (so beginnt bei ihm eine neue Runde) – das nutzen wir hier, ohne ihn in eine Runde
+   * zu setzen. Kommt derselbe Tab danach immer noch alt zurück, hilft Neuladen nicht: dann nur noch der Hinweis mit Knopf,
+   * sonst lüde er endlos.
+   */
+  private veraltet(ws: WebSocket, platz: unknown): void {
+    if (typeof platz === 'string' && /^[0-9a-f]{32}$/.test(platz) && !this.neuGeladen.has(platz)) {
+      if (this.neuGeladen.size >= 1000) this.neuGeladen.clear(); // Kennungen kommen vom Client: nicht unbegrenzt sammeln
+      this.neuGeladen.add(platz);
+      const leer: AnClient = { t: 'willkommen', id: -1, team: 0, modus: 'squad', spieler: [], dinge: [] };
+      this.senden(ws, leer);
+      this.senden(ws, leer);
+      return;
+    }
+    ws.close(4003, 'Neue Version – bitte neu laden');
+  }
+
   private verbinden(ws: WebSocket, ip: string): void {
     this.jeIp.set(ip, (this.jeIp.get(ip) ?? 0) + 1);
     ws.on('message', (roh) => {
@@ -265,6 +349,7 @@ export class RaidGateway {
       try { n = JSON.parse(roh.toString()) as AnServer; } catch { return; }
       if (!n || typeof n !== 'object') return; // `null` ist gültiges JSON – ohne die Prüfung riss eine einzige Nachricht den ganzen Server mit
       if (n.t === 'hallo' && !this.runde.has(ws)) {
+        if (n.fassung !== NETZ_FASSUNG) { this.veraltet(ws, n.platz); return; }
         const welt = this.weltLaden();
         if (!welt) { ws.close(4001, 'keine Weltdaten'); return; }
         // unbekannte oder fehlende Teamgröße → Squad (alte Clients schicken immer 'squad')
@@ -276,6 +361,12 @@ export class RaidGateway {
         const platz = typeof n.platz === 'string' && /^[0-9a-f]{32}$/.test(n.platz) ? n.platz : undefined;
         if (!r.beitreten(ws, String(n.name ?? '').slice(0, 20) || 'Bro', String(n.skin ?? 'kuh'), gruppe, platz)) { ws.close(4000, 'voll'); return; }
         this.runde.set(ws, r);
+      } else if (n.t === ZOMBIE_VOLL) {
+        this.runde.get(ws)?.zombiesGanz(ws);
+      } else if (n.t === SPIELER_VOLL) {
+        this.runde.get(ws)?.spielerGanz(ws);
+      } else if (n.t === 'ping') {
+        this.runde.get(ws)?.ping(ws, n);
       } else if (n.t === 'tschuess') {
         this.runde.get(ws)?.tschuess(ws);
       } else if (n.t === 'geladen') {

@@ -57,7 +57,7 @@ void main() {
   gl_FragColor = vec4(summe / gew, m.g, 0.0, 1.0);
 }`;
 
-/** Erste Stufe: nur was nach der Belichtung heller als uSchwelle ist (tags Weiß, nachts schon Laternen und Fenster); jede Probe nach Helligkeit gewichtet, sonst funkeln einzelne Glanzpunkte */
+/** Erste Stufe: nur was nach der Belichtung heller als uSchwelle ist (tags Weiß, nachts Laternengläser und helle Fenster); jede Probe nach Helligkeit gewichtet, sonst funkeln einzelne Glanzpunkte */
 const HELLES = /* glsl */ `
 uniform sampler2D tBild; uniform vec2 uTexel; uniform float uBelichtung, uSchwelle;
 varying vec2 vUv;
@@ -100,7 +100,9 @@ void main() {
     c *= mix(1.0, summe / gew, uAo);
   }
   c += texture2D(tSchein, vUv).rgb * uSchein / uBelichtung;
-  c *= 1.0 + 0.55 * uDunkel; // nachts etwas heller: seit die Häuser wieder Mondschatten werfen, lägen die Gassen sonst fast schwarz
+  // brauweg: c *= 1.0 + 0.55 * uDunkel (nachts heller, sonst lägen die Gassen im Mondschatten fast schwarz). Rückweg 23.12.: in der Werkstatt
+  // leuchten die Laternen (laternen.ts) die Gassen aus – mit dem Zuschlag wurde die Nacht doppelt so hell wie vorher (Markt Mittel 94 statt 42)
+  c *= 1.0 + 0.0 * uDunkel;
   gl_FragColor = vec4(c, 1.0);
   #include <tonemapping_fragment>
   // Farbkorrektur, bewusst zurückhaltend: etwas Zeichnung, warme Lichter, kühle Schatten. Tiefen werden nicht schwärzer (Zombies im Dunkeln!)
@@ -176,7 +178,7 @@ export class Nachbild {
     const p = k.projectionMatrix.elements, sx = 1 / p[0], sy = 1 / p[5];
     this.mVerdeckung.uniforms.uNahFern.value.set(k.near, k.far);
     this.mHelles.uniforms.uBelichtung.value = r.toneMappingExposure;
-    const d = this.dunkel(); this.mHelles.uniforms.uSchwelle.value = 1.1 - 0.7 * d;
+    const d = this.dunkel(); this.mHelles.uniforms.uSchwelle.value = 1.1 - 0.2 * d; // Rückweg 23.12.: vorher nachts 0,4 – da leuchtete schon die angestrahlte Hauswand neben der Laterne mit
     try {
       if (this.ao.enabled) {
         const u = this.mVerdeckung.uniforms, [a, b] = this.halb, gl = this.mGlaetten.uniforms;

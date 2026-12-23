@@ -1,3 +1,4 @@
+// Übernommen aus der Werkstatt (entwuerfe/pc-spiel/spiel/src/client/zielblick.ts) per werkzeug/nach_broweg.py – dort ändern, nicht hier.
 // Fadenkreuz und Schulterkamera (22.12., Tom: „wenn man reinzoomt, hat man ein verschobenes Kreuz“).
 // Beim Zielen rückt die Kamera bis 1,15 m zur Seite und nach vorn. Mit gleichem Blickwinkel wanderte das Kreuz dadurch vom Gegner weg –
 // auf 8 m um rund 7°. Deshalb hält kreuzHalten() den Punkt unter dem Kreuz fest und dreht den Blick um den Unterschied nach.

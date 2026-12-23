@@ -27,7 +27,7 @@ export class Tiere implements UmweltTeil {
     // Handy: eine Stufe gröber, weniger Tiere, keine Schatten
     const vogelStufen = (q: Form, nah: number, fern: number, weit: number, schatten = 0): Stufen => (h ? { nah: [q.fern, nah], weit: [q.weit, Math.ceil(weit / 3)] } : { nah: [q.nah, nah], fern: [q.fern, fern], weit: [q.weit, weit], ...(schatten ? { schatten: [q.weit, schatten] } : {}) });
     this.gruppen = {
-      taube: new Tiergruppe('taube', vogelStufen(f.taube, h ? 6 : 8, 36, 120, 90), mat, sch), kraehe: new Tiergruppe('kraehe', h ? { nah: [f.kraehe.weit, 14] } : vogelStufen(f.kraehe, 3, 8, 40), mat, null),
+      taube: new Tiergruppe('taube', vogelStufen(f.taube, h ? 6 : 8, 36, 120, 90), mat, sch), kraehe: new Tiergruppe('kraehe', h ? { nah: [f.kraehe.weit, 14], weit: [f.kraehe.weit, 24] } : vogelStufen(f.kraehe, 3, 8, 80), mat, null),
       spatz: new Tiergruppe('spatz', { nah: [h ? f.spatz.weit : f.spatz.nah, h ? 14 : 10], ...(h ? {} : { weit: [f.spatz.weit, 40] }) }, mat, null),
       maus: new Tiergruppe('maus', h ? { nah: [f.maus.fern, 16] } : { nah: [f.maus.nah, 8], fern: [f.maus.fern, 40], schatten: [f.maus.weit, 30] }, mat, sch),
       falter: new Tiergruppe('falter', { nah: [f.falter.nah, h ? 8 : 24] }, mat, null),

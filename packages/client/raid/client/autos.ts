@@ -1,3 +1,4 @@
+// Übernommen aus der Werkstatt (entwuerfe/pc-spiel/spiel/src/client/autos.ts) per werkzeug/nach_broweg.py – dort ändern, nicht hier.
 // Autos zeichnen (22.12. neu): alle Wagen der Stadt, geparkt, gefahren oder kaputt. Modelle aus autobild/flotte.ts (Headless Blender),
 // Stoffe aus stoff.ts, Rauch/Feuer/Funken aus schwaden.ts. Fremde Wagen werden wie die anderen Spieler mit 110 ms Verzug zwischen zwei
 // Ständen geglättet; den eigenen (am Steuer) zeichnet haupt.ts aus der Vorhersage.

@@ -1,3 +1,4 @@
+// Übernommen aus der Werkstatt (entwuerfe/pc-spiel/spiel/src/gemeinsam/rutschen.ts) per werkzeug/nach_broweg.py – dort ändern, nicht hier.
 // Rutschen (Tom, 22.12.): Taste halten, der Pinguin wirft sich auf den Bauch – kurzer Schub, bergab immer schneller, auf ebener Straße
 // nach gut zehn Metern zu Ende. Ein Sprung daraus fliegt weit und nimmt das Tempo mit. Gleiche Rechnung auf Client und Server.
 import type { Absicht, Koerper } from './bewegung.js';
