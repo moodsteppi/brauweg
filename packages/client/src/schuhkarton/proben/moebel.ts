@@ -174,7 +174,7 @@ function uebersicht(richtung: Vector3, titel: string): void {
 /** Jede Art von oben, von vorn, von hinten und von der Seite, das größte Maß genau 40 CSS-Pixel. */
 function klein(): void {
   // Am Handy rücken die Zellen zusammen; die 40 Pixel bleiben, sonst sagte die Tafel nichts aus.
-  const px = 40, zelle = innerHeight < 500 ? 42 : 50, je = 4, gruppeB = zelle * je + (innerHeight < 500 ? 0 : 16), spalten = Math.max(1, Math.floor(innerWidth / gruppeB)), zeileH = zelle + 16;
+  const px = 40, zelle = innerHeight < 500 ? 42 : 50, je = 4, gruppeB = zelle * je + (innerHeight < 500 ? 0 : 16), spalten = Math.max(1, Math.floor(innerWidth / gruppeB)), hoehe = 52, zeileH = hoehe + 16;
   const blicke: [Vector3, Vector3][] = [
     [new Vector3(0, 1, 0), new Vector3(0, 0, -1)], [new Vector3(0, 0.25, 1), new Vector3(0, 1, 0)],
     [new Vector3(0, 0.25, -1), new Vector3(0, 1, 0)], [new Vector3(1, 0.25, 0), new Vector3(0, 1, 0)],
@@ -186,24 +186,24 @@ function klein(): void {
   renderer.setScissorTest(true);
   MOEBELARTEN.forEach((art, k) => {
     const m = stelle(art, 0, 0), { b, t, h } = m.masse;
-    const x0 = (k % spalten) * gruppeB + (innerWidth - spalten * gruppeB) / 2, y0 = Math.floor(k / spalten) * zeileH + (innerHeight < 500 ? 0 : 30);
+    const x0 = (k % spalten) * gruppeB + (innerWidth - spalten * gruppeB) / 2, y0 = Math.floor(k / spalten) * zeileH + (innerHeight < 500 ? 4 : 30);
     sonneAuf(new Vector3(0, h / 2, 0), 2.5);
     // Ein Maßstab für alle vier Ansichten: So groß ist das Stück im Spiel, keine Ansicht wird geschönt.
     const halb = (Math.max(b, t, h) / 2) * (zelle / px);
     blicke.forEach(([richtung, hoch], j) => {
-      Object.assign(ortho, { left: -halb, right: halb, top: halb, bottom: -halb });
+      Object.assign(ortho, { left: -halb, right: halb, top: (halb * hoehe) / zelle, bottom: (-halb * hoehe) / zelle });
       ortho.updateProjectionMatrix();
       ortho.up.copy(hoch);
       ortho.position.set(0, h / 2, 0).addScaledVector(richtung.clone().normalize(), 15);
       ortho.lookAt(0, h / 2, 0);
-      const x = x0 + j * zelle, y = innerHeight - y0 - zelle;
-      renderer.setViewport(x, y, zelle, zelle);
-      renderer.setScissor(x, y, zelle, zelle);
+      const x = x0 + j * zelle, y = innerHeight - y0 - hoehe;
+      renderer.setViewport(x, y, zelle, hoehe);
+      renderer.setScissor(x, y, zelle, hoehe);
       renderer.render(szene, ortho);
     });
     szene.remove(m.gruppe);
     m.entsorgen();
-    schild(art, x0 + (zelle * je) / 2, y0 + zelle);
+    schild(art, x0 + (zelle * je) / 2, y0 + hoehe);
   });
   stuecke.length = 0;
   stand.textContent = innerHeight < 500 ? '' : 'je Art: oben · vorn · hinten · Seite, 40 px';
