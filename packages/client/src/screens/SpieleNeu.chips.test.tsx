@@ -50,11 +50,11 @@ afterEach(cleanup);
 
 describe('Chips im Reiter „Spiele"', () => {
   it('(a) Webseite mit UMFANG: keine Trinkspiele, kein Echtzeit, kein „Kommt bald"', () => {
-    expect(titel(chipsFuer(MIT_UMFANG, false))).toEqual(['BroRemote', 'Kartenspiele', 'Denken & Strategie']);
+    expect(titel(chipsFuer(MIT_UMFANG, false, 0))).toEqual(['BroRemote', 'Kartenspiele', 'Denken & Strategie']);
   });
 
   it('(b) Webseite ohne UMFANG: alle Kategorien wie vorher', () => {
-    expect(titel(chipsFuer(OHNE_UMFANG, false))).toEqual([
+    expect(titel(chipsFuer(OHNE_UMFANG, false, 6))).toEqual([
       'BroRemote',
       'Kartenspiele',
       'Partykiste',
@@ -63,16 +63,20 @@ describe('Chips im Reiter „Spiele"', () => {
     ]);
   });
 
-  it('(c) App unverändert: belegte Kategorien und „Kommt bald" dahinter', () => {
+  it('(c) App ohne UMFANG: belegte Kategorien und „Kommt bald" dahinter', () => {
     // Die erste iOS-Fassung, wie in SpieleNeu.app.test.tsx.
-    expect(titel(chipsFuer(['doppelkopf', 'skat', 'partykiste', 'filler', 'brochess'], true))).toEqual([
+    expect(titel(chipsFuer(['doppelkopf', 'skat', 'partykiste', 'filler', 'brochess'], true, 12))).toEqual([
       'BroRemote',
       'Kartenspiele',
       'Partykiste',
       'Denken & Strategie',
       'Kommt bald',
     ]);
-    expect(titel(chipsFuer(MIT_UMFANG, true))).toEqual(['BroRemote', 'Kartenspiele', 'Denken & Strategie', 'Kommt bald']);
+  });
+
+  it('(d) App mit UMFANG: „Kommt bald" nur, wenn der Umfang Ankündigungen enthält', () => {
+    expect(titel(chipsFuer(MIT_UMFANG, true, 0))).toEqual(['BroRemote', 'Kartenspiele', 'Denken & Strategie']);
+    expect(titel(chipsFuer(MIT_UMFANG, true, 1))).toEqual(['BroRemote', 'Kartenspiele', 'Denken & Strategie', 'Kommt bald']);
   });
 
   it('auf der Webseite führt kein Chip ins Leere', async () => {
@@ -106,7 +110,7 @@ describe('Chips im Reiter „Spiele"', () => {
 });
 
 it('Ice Clash steht als quadratische Kachel unter Denken, auch ohne Kartenmodule', async () => {
-  expect(chipsFuer([], false).map(c=>c.id)).toContain('denken');
+  expect(chipsFuer([], false, 0).map(c=>c.id)).toContain('denken');
   render(<SpieleNeu me={{stats:[]} as unknown as Me} offen={null} onOeffne={vi.fn()} onPick={vi.fn()} onSolo={vi.fn()} onBald={vi.fn()} onSammlung={vi.fn()}/>);
   const chip=await screen.findByRole('tab',{name:'Denken'});
   fireEvent.click(chip);

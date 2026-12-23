@@ -1,0 +1,78 @@
+/**
+ * Die drei Figuren. Maße in Hausmetern, Farben aus der gemeinsamen Farbreihe.
+ *
+ * Man soll sie auch ohne Farbe auseinanderhalten: 0 ist lang und dünn mit hoher Haartolle, 1 ist klein und
+ * rund mit zwei Haarknoten, 2 steckt in einem glockigen Mantel unter einer großen Zipfelmütze. Von oben,
+ * wie das Alien sie sieht, zählen vor allem Tolle, Knoten und Mütze.
+ *
+ * Die Leitfarben folgen MENSCHFARBE im Client: 0 Blaugrau, 1 Terrakotta, 2 Blattgrün.
+ */
+export type FigurNummer = 0 | 1 | 2;
+export type Kopfschmuck = 'tolle' | 'knoten' | 'muetze';
+
+export interface Koerperbau {
+  /** Höhe der Hüfte über der Sohle. */
+  bein: number;
+  /** Abstand der Beine von der Mitte. */
+  huefte: number;
+  beinDicke: number;
+  schuh: readonly [breit: number, hoch: number, lang: number];
+  /** Länge vom Becken bis zu den Schultern. */
+  rumpf: number;
+  /** Radius über die Länge des Rumpfs: `[anteil, radius]`. */
+  profil: readonly (readonly [number, number])[];
+  /** Tiefe des Rumpfs im Verhältnis zur Breite. */
+  tiefe: number;
+  /** Wie weit der Rumpf unter die Hüfte reicht, in Metern. */
+  boden: number;
+  hals: number;
+  schulter: number;
+  arm: number;
+  armDicke: number;
+  hand: number;
+  kopf: readonly [number, number, number];
+  schmuck: Kopfschmuck;
+  farben: {
+    haut: string; hautDunkel: string; wange: string; haar: string;
+    oben: string; saum: string; hose: string; schuh: string; akzent: string;
+  };
+  /** Eigenart: wie stark sie wippt, wie schnell sie atmet und schaut. */
+  schwung: number;
+  takt: number;
+}
+
+export const FIGUREN: Record<FigurNummer, Koerperbau> = {
+  0: {
+    bein: 0.39, huefte: 0.055, beinDicke: 0.036, schuh: [0.05, 0.042, 0.092],
+    rumpf: 0.24, profil: [[0, 0.092], [0.3, 0.086], [0.75, 0.1], [0.95, 0.078], [1, 0.05]], tiefe: 0.8, boden: 0.05,
+    hals: 0.055, schulter: 0.092, arm: 0.36, armDicke: 0.032, hand: 0.05,
+    kopf: [0.152, 0.186, 0.158], schmuck: 'tolle',
+    farben: {
+      haut: '#f2cda6', hautDunkel: '#dba67c', wange: '#e79a83', haar: '#5b3a2c',
+      oben: '#5f97a8', saum: '#5f97a8', hose: '#2d3a4a', schuh: '#fbf7ec', akzent: '#dba63c',
+    },
+    schwung: 0.85, takt: 0.9,
+  },
+  1: {
+    bein: 0.205, huefte: 0.088, beinDicke: 0.047, schuh: [0.062, 0.05, 0.095],
+    rumpf: 0.27, profil: [[0, 0.17], [0.22, 0.222], [0.5, 0.232], [0.78, 0.185], [1, 0.1]], tiefe: 0.94, boden: 0.085,
+    hals: 0, schulter: 0.165, arm: 0.27, armDicke: 0.042, hand: 0.056,
+    kopf: [0.218, 0.186, 0.2], schmuck: 'knoten',
+    farben: {
+      haut: '#c98f66', hautDunkel: '#a96f4a', wange: '#c2604f', haar: '#3a2233',
+      oben: '#c2604f', saum: '#fbf7ec', hose: '#7a3358', schuh: '#dba63c', akzent: '#fbf7ec',
+    },
+    schwung: 1.3, takt: 1.15,
+  },
+  2: {
+    bein: 0.25, huefte: 0.07, beinDicke: 0.04, schuh: [0.056, 0.046, 0.094],
+    rumpf: 0.28, profil: [[0, 0.198], [0.12, 0.196], [0.5, 0.15], [0.85, 0.108], [1, 0.07]], tiefe: 0.9, boden: 0.04,
+    hals: 0.015, schulter: 0.105, arm: 0.3, armDicke: 0.044, hand: 0.052,
+    kopf: [0.188, 0.178, 0.182], schmuck: 'muetze',
+    farben: {
+      haut: '#f0c39c', hautDunkel: '#d79a73', wange: '#e08f7c', haar: '#c2703a',
+      oben: '#6f9c62', saum: '#fbf7ec', hose: '#4a3a34', schuh: '#7a3358', akzent: '#a9cf8f',
+    },
+    schwung: 1, takt: 1,
+  },
+};

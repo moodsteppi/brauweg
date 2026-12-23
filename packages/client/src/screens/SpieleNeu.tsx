@@ -128,14 +128,19 @@ function KategorieZeichen({ id }: { id: string }): React.JSX.Element {
  * Ohne `UMFANG` ist auf der Webseite jede Kategorie spielbar, die Leiste
  * also dieselbe wie vorher.
  *
+ * „Kommt bald" braucht selbst auch Inhalt: Mit `UMFANG` liefert der Server
+ * nur, was im Umfang steht — stehen dort keine Ankündigungen, führte der Chip
+ * in der App auf „Kommt bald 0" (Release-Prüfung 27.10.2026). Deshalb die
+ * Anzahl als Pflichtangabe: Wer sie vergisst, merkt es beim Übersetzen.
+ *
  * Herausgezogen, damit die Proben sie ohne Bildschirm und ohne `inApp`-Mock
  * für beide Plattformen fragen können.
  */
-export function chipsFuer(spielbar: readonly string[], app: boolean): readonly { id: string; titel: string }[] {
+export function chipsFuer(spielbar: readonly string[], app: boolean, baldAnzahl: number): readonly { id: string; titel: string }[] {
   // Mit Kalender (App) fehlen Arenen, BroRemote und „Kommt bald“, bis ihr Tuerchen aufgeht.
   const belegt = KATEGORIEN.filter((k) => (k.id === 'denken' && imKalender('ice-clash')) || spielbar.some((id) => k.spiele.includes(id)));
   const chips = [...(broSpieleFrei().length > 0 ? [{ id: 'broremote', titel: 'BroRemote' }] : []), ...belegt.map((k) => ({ id: k.id, titel: k.id === 'trink' ? 'Partykiste' : t(k.titel) }))];
-  return app && !kalenderAktiv() ? [...chips, { id: 'bald', titel: t('spielwahl.kategorie.bald') }] : chips;
+  return app && !kalenderAktiv() && baldAnzahl > 0 ? [...chips, { id: 'bald', titel: t('spielwahl.kategorie.bald') }] : chips;
 }
 
 /** Arenen außerhalb der Tischschicht — Ziel und Bild wie in ihren Registern. */
@@ -357,7 +362,7 @@ export function SpieleNeu({
   // Pinguin-Kegeln ist ein Tischspiel, aber auch BroRemote-Spiel: dort steht es nur im Umfang (staging).
   const broSpiele = broSpieleFrei();
   const soloDa = mitManufaktur || mitFlyingbro || mitBrowort || mitBrosiedler || (!inApp && mitProSubway);
-  const chips = [...chipsFuer([...spielbar.map(g => g.id), ...(imUmfang('schwimmen') ? ['schwimmen'] : [])], inApp), ...(soloDa ? [{id:'solo',titel:t('spielwahl.allein')}] : [])];
+  const chips = [...chipsFuer([...spielbar.map(g => g.id), ...(imUmfang('schwimmen') ? ['schwimmen'] : [])], inApp, bald.length), ...(soloDa ? [{id:'solo',titel:t('spielwahl.allein')}] : [])];
   // Auf beiden Plattformen abstimmen, soweit der Releaseumfang es erlaubt.
   const mitAbstimmung = imUmfang('abstimmung');
 
@@ -690,8 +695,9 @@ export function SpieleNeu({
          * (Emile, 13.10.2026). Der Rest steht zugeklappt in einer eigenen
          * Kategorie: sichtbar, dass mehr kommt, ohne die Auswahl zu fluten.
          */}
-        {/* Mit Dezember-Kalender ist alles Kommende eine Überraschung — kein leeres „Kommt bald 0“. */}
-        {inApp && !kalenderAktiv() && (filter === 'alle' || filter === 'bald') && (
+        {/* Mit Dezember-Kalender ist alles Kommende eine Überraschung — kein leeres „Kommt bald 0“.
+            Dasselbe gilt für einen Umfang ohne Ankündigungen (siehe chipsFuer). */}
+        {inApp && !kalenderAktiv() && bald.length > 0 && (filter === 'alle' || filter === 'bald') && (
           <section className="hb-blk hb-kommt-bald">
             <button
               type="button"
