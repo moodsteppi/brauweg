@@ -76,6 +76,7 @@ alias['@brauweg/manufaktur-kern'] = fileURLToPath(new URL('../manufaktur-kern/sr
 // Pinguin-Kegeln nur ueber Unterpfade (vite.config.ts).
 alias['@brauweg/game-kegeln'] = fileURLToPath(new URL('../game-kegeln/src', import.meta.url));
 alias['@brauweg/flyingbro-kern'] = fileURLToPath(new URL('../flyingbro-kern/src/index.ts', import.meta.url));
+alias['@brauweg/schuhkarton-kern'] = fileURLToPath(new URL('../schuhkarton-kern/src', import.meta.url));
 
 export default defineConfig({
   plugins: [react()],
