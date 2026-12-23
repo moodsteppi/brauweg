@@ -241,21 +241,23 @@ const hinaus = (alt: Rechteck, neu: Rechteck, g: Grenzen): boolean => ueberstand
 function schiebeGespann(welt: Welt, m: Moebel, zieher: readonly { f: Mensch; griff: Punkt }[], dx: number, dz: number): Punkt {
   const u = umfeldFuer('haus', welt.zimmer, welt.moebel, m.id), waende = innenwaende(welt.zimmer), g = stellGrenzen(welt);
   const boden = flach(m);
-  const andere = boden ? waende : [
-    ...u.hindernisse, ...welt.menschen.filter((f) => imWeg(welt, f) && !zieher.some((q) => q.f === f)).map(quadrat),
-  ];
+  const andere = boden ? waende : u.hindernisse;
+  const leute = boden ? [] : welt.menschen.filter((f) => imWeg(welt, f) && !zieher.some((q) => q.f === f));
+  /** Kommt die Figur dem Möbel näher, als sie rund ist? Als Kreis: Ein Quadrat ließe die Möbelecke an ihr vorbei hinein.
+   *  Ohne SPIEL: laufen() rückt sie jeden Takt wieder auf vollen Abstand, der Tisch schöbe sie so langsam vor sich her. */
+  const drueckt = (alt: number, neu: number): boolean => neu < MENSCH.radius - 1e-6 && neu < alt - 1e-9;
   const lose = boden ? [] : welt.moebel.filter((n) => n !== m && !MOEBEL[n.art].fest && !flach(n) && n.art !== 'vorhang' && amBoden(welt, n));
   const verschoben = (r: Rechteck, x: number, z: number): Rechteck => ({ ...r, x: r.x + x, z: r.z + z });
 
   /** null: geht nicht. Sonst, was mitgeschoben wird. */
   const geht = (x: number, z: number): Moebel[] | null => {
     const alt = grundflaeche(m), neu = verschoben(alt, x, z);
-    if (hinaus(alt, neu, g) || andere.some((k) => stoesst(alt, neu, k))) return null;
+    if (hinaus(alt, neu, g) || andere.some((k) => stoesst(alt, neu, k)) || leute.some((f) => drueckt(abstand(f, alt), abstand(f, neu)))) return null;
     for (const { griff } of zieher) {
       const hier = { x: m.x + griff.x, z: m.z + griff.z }, dort = { x: hier.x + x, z: hier.z + z };
       const eng = (p: Punkt): Rechteck => ({ ...p, b: 2 * MENSCH.radius, t: 2 * MENSCH.radius });
       if (hinaus(eng(hier), eng(dort), u.grenzen)) return null;
-      if (u.hindernisse.some((k) => abstand(dort, k) < MENSCH.radius - SPIEL && abstand(dort, k) < abstand(hier, k) - 1e-9)) return null;
+      if (u.hindernisse.some((k) => drueckt(abstand(hier, k), abstand(dort, k)))) return null;
     }
     const mit = lose.filter((n) => stoesst(alt, neu, grundflaeche(n)));
     const klemmt = mit.some((n) => {
@@ -288,6 +290,8 @@ function schiebeGespann(welt: Welt, m: Moebel, zieher: readonly { f: Mensch; gri
 export const moebel: RegelteilFabrik = () => {
   /** Wo jede Figur angefasst hat, von der Mitte des Möbels aus, und wo das Möbel zuletzt stand. */
   const griffe = new Map<MenschId, { moebel: number; griff: Punkt; ort: Punkt }>();
+  /** Wo jede Figur am Ende des vorigen Takts stand. Dort hat sie angefasst, nicht erst nach dem ersten Schritt. */
+  const zuletzt = new Map<MenschId, Punkt>();
   const gezogenerWeg = new Map<number, number>();
   const naechsterTon = new Map<number, number>();
   const eingesperrtSeit = new Map<MenschId, number>();
@@ -299,7 +303,10 @@ export const moebel: RegelteilFabrik = () => {
       let g = griffe.get(f.id);
       const neu = !g || g.moebel !== m.id || Math.hypot(g.ort.x - m.x, g.ort.z - m.z) > 1e-6
         || Math.hypot(f.x - m.x - g.griff.x, f.z - m.z - g.griff.z) > ZIEHEN.sprung;
-      if (!g || neu) griffe.set(f.id, g = { moebel: m.id, griff: { x: f.x - m.x, z: f.z - m.z }, ort: { x: m.x, z: m.z } });
+      if (!g || neu) {
+        const stand = zuletzt.get(f.id), von = stand && Math.hypot(f.x - stand.x, f.z - stand.z) <= ZIEHEN.sprung ? stand : f;
+        griffe.set(f.id, g = { moebel: m.id, griff: { x: von.x - m.x, z: von.z - m.z }, ort: { x: m.x, z: m.z } });
+      }
       return { f, griff: g.griff, will: { x: f.x - m.x - g.griff.x, z: f.z - m.z - g.griff.z } };
     });
     const teppich = teppichUnter(welt, m);
@@ -434,6 +441,7 @@ export const moebel: RegelteilFabrik = () => {
       tragen(k);
       decken(welt);
       notausgang(welt);
+      for (const f of welt.menschen) zuletzt.set(f.id, { x: f.x, z: f.z });
     },
     handeln({ welt }, sitz, aktion: Aktion) {
       const f = menschAnSitz(welt, sitz);
