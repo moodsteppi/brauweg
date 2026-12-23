@@ -100,6 +100,41 @@ test('Losgelassen über dem Haus: Das Ding steht da, der Wunsch ist erfüllt, ei
   assert.deepEqual(r.sichtFuer(ALIEN_SITZ).alien.eigen!.regal.auswahl.map((f) => f.wunsch), ['weich'], 'nur noch der offene');
 });
 
+const faecher = (r: Runde): Record<string, GeschenkArt[]> => Object.fromEntries(r.welt.alien.regal.auswahl.map((f) => [f.wunsch, f.dinge]));
+
+test('Höchstens ein braves Ding je Tag: Beim zweiten Wunsch fehlt es, am nächsten Tag ist es wieder da', () => {
+  const r = mit('warm', 'weich');
+  regal(r);
+  assert.deepEqual(faecher(r), { warm: ['teppich', 'suppe', 'decke'], weich: ['teppich', 'decke', 'sofa'] });
+  schenke(r, 'warm', 'teppich'); takte(r, WEG + 1);
+  // Nur genommen, noch nicht verschenkt: Wer umtauscht, hat noch die volle Wahl.
+  regal(r);
+  assert.equal(faecher(r).warm!.length, 3);
+  schenke(r, 'warm', 'teppich'); takte(r, WEG + 1); ablegen(r, 3.2, 2);
+  assert.deepEqual(r.welt.wuensche.erfuellt, [true, false]);
+  regal(r);
+  assert.deepEqual(faecher(r), { weich: ['decke', 'sofa'] });
+  assert.equal(schenke(r, 'weich', 'teppich'), false, 'das brave ist heute vergeben');
+  assert.equal(schenke(r, 'weich', 'decke'), true);
+  takte(r, WEG + 1); ablegen(r, 2.6, 2.6);
+  assert.deepEqual(r.welt.wuensche.erfuellt, [true, true], 'erfüllbar bleibt der Wunsch');
+
+  springe(r, 'tag', 2);
+  takte(r, sek(WUNSCH.wahlzeit) + 1);
+  Object.assign(r.welt.wuensche, { gewaehlt: ['warm', 'weich'], erfuellt: [false, false] });
+  regal(r);
+  assert.deepEqual(faecher(r).warm, ['teppich', 'suppe', 'decke'], 'neuer Tag, volle Wahl');
+});
+
+test('Brav ist ein Ding nur für seinen Wunsch: Der Ball zum Spielen sperrt nichts, zur Stärkung schon', () => {
+  for (const [wunsch, dinge] of [['spielen', 3], ['staerkung', 2]] as const) {
+    const r = mit(wunsch, 'geraeusch');
+    regal(r); schenke(r, wunsch, 'ball'); takte(r, WEG + 1); ablegen(r, 3.2, 2);
+    regal(r);
+    assert.equal(faecher(r).geraeusch!.length, dinge, wunsch);
+  }
+});
+
 test('Neben dem Haus oder über einem geschlossenen Zimmer bleibt es in der Hand', () => {
   const r = mit('warm');
   regal(r); schenke(r, 'warm', 'suppe'); takte(r, WEG + 1);

@@ -2,7 +2,7 @@
  * Regal, Auswahl und Ablegen der Geschenke.
  *
  * Aufgabe: Das Alien öffnet das Regal, sieht je gewähltem, noch offenem Wunsch drei Dinge von brav bis
- * gefährlich, nimmt eines und stellt es ins Haus. Beim Griff ins Regal schaut es ALIEN.wegschauen Sekunden weg.
+ * gefährlich (nach dem ersten braven des Tages nur noch zwei), nimmt eines und stellt es ins Haus. Beim Griff ins Regal schaut es ALIEN.wegschauen Sekunden weg.
  *
  * Aktionen: { art: 'regal', auf } und { art: 'schenken', wunsch, ding }. `ding` muss zum Wunsch gehören.
  *   Danach hält das Alien { art: 'geschenk' }; lässt es über einem offenen Zimmer los (alien.greift wird falsch),
@@ -14,6 +14,9 @@
  *
  * Wie es gemeint ist:
  *  - Vier Sekunden wegschauen kostet jedes Öffnen, auch das zweite. Wer umtauscht, legt das alte Ding zurück.
+ *  - Höchstens ein braves Ding je Tag: Steht heute schon eines im Haus, fehlt es beim zweiten Wunsch. Sonst schenkte
+ *    das Alien nur Braves, und die Menschen bekämen die ganze Runde weder Seil noch Feder noch Löffel. Mittel und
+ *    gefährlich bleiben immer da, jeder Wunsch ist also erfüllbar.
  *  - Der Wunsch ist erst erfüllt, wenn das Ding im Haus steht, nicht schon beim Nehmen.
  *  - Beim Gong steht ein Geschenk aus der Hand von selbst im Haus und zählt noch für den alten Tag.
  *  - Ist am gewünschten Ort kein Platz, steht es am nächsten freien, nie in Wand, Möbel oder Tür.
@@ -22,24 +25,28 @@
 import { alienWach } from './bewegung.js';
 import { HAUS, beruehrt, grundflaeche, hausGrenzen, innenwaende, klemme, ueberlappen } from './haus.js';
 import type {
-  Aktion, GeschenkArt, Kontext, MoebelArt, Punkt, Rechteck, RegelteilFabrik, Teilsicht, Viertel, Welt, WunschArt,
+  Aktion, GeschenkArt, Kontext, MoebelArt, Punkt, Rechteck, RegelteilFabrik, Tag, Teilsicht, Viertel, Welt, WunschArt,
 } from './typen.js';
 import { freierPlatz, herzAendern, stelleMoebel } from './welt.js';
 import { ALIEN, LIEFERUNG, MENSCH, MOEBEL, WUENSCHE } from './werte.js';
 
 // ---------------------------------------------------------------- Regal
 
-/** Die gewählten Wünsche, die heute noch offen sind, mit ihren drei Dingen. */
-const auswahl = ({ wuensche: { gewaehlt, erfuellt } }: Welt): { wunsch: WunschArt; dinge: GeschenkArt[] }[] =>
-  gewaehlt.filter((_, i) => !erfuellt[i]).map((wunsch) => ({ wunsch, dinge: [...WUENSCHE[wunsch].dinge] }));
+/** Das brave Ding zu diesem Wunsch. Der Ball ist beim einen brav und beim anderen nicht. */
+const brav = (wunsch: WunschArt): GeschenkArt => WUENSCHE[wunsch].dinge[0];
+
+/** Die gewählten Wünsche, die heute noch offen sind, mit ihren Dingen. */
+const auswahl = ({ wuensche: { gewaehlt, erfuellt } }: Welt, ohneBrav: boolean): { wunsch: WunschArt; dinge: GeschenkArt[] }[] =>
+  gewaehlt.filter((_, i) => !erfuellt[i])
+    .map((wunsch) => ({ wunsch, dinge: WUENSCHE[wunsch].dinge.filter((d) => !ohneBrav || d !== brav(wunsch)) }));
 
 /** Frei heißt: nichts in der Hand außer einem Geschenk, das dann zurück ins Regal geht. */
 function handFrei({ alien: a }: Welt): boolean {
   return (a.haelt === null || a.haelt.art === 'geschenk') && a.prueft === null && a.becher === null && a.kippt === null;
 }
 
-function oeffnen(k: Kontext): boolean {
-  const { welt } = k, a = welt.alien, faecher = auswahl(welt);
+function oeffnen(k: Kontext, ohneBrav: boolean): boolean {
+  const { welt } = k, a = welt.alien, faecher = auswahl(welt, ohneBrav);
   // Ohne offenen Wunsch bliebe das Regal leer. Dafür soll niemand vier Sekunden wegschauen müssen.
   if (a.regal.offen || welt.uhr.phase !== 'tag' || !alienWach(welt) || !handFrei(welt) || faecher.length === 0) return false;
   a.haelt = null;
@@ -146,6 +153,13 @@ function abstellen(k: Kontext, wunschort: Punkt): boolean {
 export const geschenke: RegelteilFabrik = () => {
   /** Drückte die Hand im vorigen Takt? Losgelassen ist erst, wer vorher drückte. */
   let drueckte = false;
+  /** An diesem Tag kam zuletzt etwas Braves ins Haus. */
+  let bravAm: Tag | null = null;
+
+  function liefern(k: Kontext): void {
+    const { alien: a, uhr } = k.welt, geschenk = a.haelt?.art === 'geschenk' ? a.haelt : null;
+    if (abstellen(k, a.hand) && geschenk?.ding === brav(geschenk!.wunsch)) bravAm = uhr.tag;
+  }
 
   const ueberHaus = ({ zimmer, alien: { hand } }: Welt): boolean => {
     const g = hausGrenzen(zimmer);
@@ -160,17 +174,17 @@ export const geschenke: RegelteilFabrik = () => {
       if (welt.uhr.phase !== 'tag') {
         schliessen(k);
         // Der Gong nimmt niemandem ein Geschenk weg, das schon in der Hand liegt.
-        if (!welt.ergebnis) abstellen(k, a.hand);
+        if (!welt.ergebnis) liefern(k);
         drueckte = false;
         return;
       }
       // Wer wegschaut oder schläft, dem öffnet die Welt die Hand (bewegung.ts). Das ist kein Loslassen.
       if (!alienWach(welt)) { drueckte = false; return; }
-      if (drueckte && !a.greift && ueberHaus(welt)) abstellen(k, a.hand);
+      if (drueckte && !a.greift && ueberHaus(welt)) liefern(k);
       drueckte = a.greift;
     },
     handeln(k: Kontext, _sitz: number, aktion: Aktion): boolean {
-      if (aktion.art === 'regal') return aktion.auf ? oeffnen(k) : schliessen(k);
+      if (aktion.art === 'regal') return aktion.auf ? oeffnen(k, bravAm === k.welt.uhr.tag) : schliessen(k);
       return aktion.art === 'schenken' && nehmen(k, aktion.wunsch, aktion.ding);
     },
     // Regal und Hand gibt sicht.ts selbst weiter; was im Regal liegt, sieht nur das Alien.
