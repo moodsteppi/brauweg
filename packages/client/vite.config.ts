@@ -38,6 +38,9 @@ export default defineConfig({
       // Flying Bro: Level, Sternregel und Hoechstpunkte rechnet der Client
       // mit demselben Kern wie der Server — aus demselben Grund aus der Quelle.
       '@brauweg/flyingbro-kern': fileURLToPath(new URL('../flyingbro-kern/src/index.ts', import.meta.url)),
+      // Schuhkarton: nur Unterpfade (/typen, /haus, /bewegung …); die Vorhersage der eigenen Figur
+      // rechnet mit derselben Bewegung wie der Server.
+      '@brauweg/schuhkarton-kern': fileURLToPath(new URL('../schuhkarton-kern/src', import.meta.url)),
     },
   },
   server: {
