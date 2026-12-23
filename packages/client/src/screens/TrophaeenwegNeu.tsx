@@ -153,7 +153,8 @@ export function TrophaeenwegNeu({ trophies, getragen, onClose, onGuthaben }: {
         </div>)}
         {weg?.stufen.filter(s => s.art === 'checkpoint').map(s => {
           const y = punktY(s.schwelle);
-          const text = <><img src="/hub/muenze.png" alt="" /><span><strong>{s.geholt ? '✓ ' : '+'}{tf('trophaeenweg.checkpoint.muenzen', { n: (s.geholt ? (s.coins ?? s.muenzen) : s.muenzen) ?? '' })}</strong><small>{tf(holbar(s) ? 'trophaeenweg.checkpoint.holen' : 'trophaeenweg.trophaeen', { n: zahl(s.schwelle) })}</small></span></>;
+          const text = <><img src="/hub/muenze.png" alt="" /><span><strong>{s.geholt ? '✓ ' : '+'}{tf('trophaeenweg.checkpoint.muenzen', { n: (s.geholt ? (s.coins ?? s.muenzen) : s.muenzen) ?? '' })}</strong><small>{tf('trophaeenweg.trophaeen', { n: zahl(s.schwelle) })}</small></span>
+            {holbar(s) && <em>{t(laeuft === s.schwelle ? 'trophaeenweg.wirdGeholt' : 'trophaeenweg.jetztHolen')}</em>}</>;
           return <div className="reise-checkpunkt" key={s.schwelle} style={{ top: y, left: `${punktX(y) / 4}%` }}>{holbar(s)
             ? <button className="ist-bereit" disabled={laeuft !== null} onClick={() => holen(s)} aria-label={tf('trophaeenweg.checkpoint.aria', { schwelle: s.schwelle, n: s.muenzen ?? 0 })}>{text}</button>
             : <span className={s.geholt ? 'ist-geholt' : ''}>{text}</span>}</div>;

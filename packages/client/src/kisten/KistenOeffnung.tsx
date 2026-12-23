@@ -181,7 +181,7 @@ export function KistenOeffnung({
       {phase === 'alles' && (
         <div className="ko-alles">
           <h3>{t('kisten.oeffnen.alles')}</h3>
-          <ul>
+          <ul data-anzahl={karten.length > 4 ? 'viele' : 'wenige'}>
             {karten.map((k) => (
               <li key={k.schluessel} data-stufe={k.stufe} data-art={k.art}>
                 <span className="ko-alles-bild">{k.bild}</span>

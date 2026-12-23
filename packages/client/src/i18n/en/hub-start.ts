@@ -111,7 +111,6 @@ export default {
   'trophaeenweg.beginn': 'Your journey starts here',
   'trophaeenweg.beginnText': 'Every game takes you further',
   'trophaeenweg.checkpoint.muenzen': '{n} coins',
-  'trophaeenweg.checkpoint.holen': '{n} trophies · Claim',
   'trophaeenweg.checkpoint.aria': 'Checkpoint {schwelle}: claim {n} coins',
   'trophaeenweg.belohnungBei': 'Reward at {n} trophies',
   'trophaeenweg.ich.aria': 'You are here: {n} trophies',
@@ -157,7 +156,7 @@ export default {
   'stufen.laden': 'Loading…',
   'stufen.fehler': 'Couldn’t load the levels.',
   'stufen.hinweis':
-    'Every card you play earns a point. Win trophies at the end and you get double. Higher levels take longer on purpose.',
+    'In card games, every card you play earns a point; many other games count holes, races or rounds. Win trophies at the end and you get double. Higher levels take longer on purpose.',
   'stufen.zeile': 'from {ab} XP · costs {kosten}',
   'stufen.hier': 'you are here',
   'stufen.zurueck': '← Back',
