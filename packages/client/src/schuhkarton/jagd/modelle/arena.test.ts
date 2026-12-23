@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import type { Guete, Modell } from '../../modelle/schnittstellen';
 import { ARENA, baueArena, E1, E2, EBENE, GLAESER, KLETTERMOEBEL, KLETTERWEGE, SIMS, STUETZE, TISCHTIEFE, type Flaeche } from './arena';
-import { AUTOMAT, BAHNHOF, baueNachschub, GLEIS, GLEISLAENGE, gleisort, KLAPPEN, WAGENABSTAND } from './nachschub';
+import { AUTOMAT, BAHNHOF, baueNachschub, GLEIS, GLEISLAENGE, gleisort, KLAPPEN, WAGENMASS, zugorte } from './nachschub';
 import { ABLAGE, baueTisch, TISCH } from './tisch';
 
 const GUETEN: Guete[] = ['hoch', 'niedrig'];
@@ -70,7 +70,7 @@ describe('Maße nach dem Regelwerk', () => {
     expect(KLAPPEN.map(({ x, y, z }) => [x, y, z])).toEqual([[6, 2.5, 0], [18, 2.5, 0], [0, 0, 6], [24, 0, 6]]);
     expect(GLEIS).toMatchObject({ x0: 2, x1: 22, z0: 3.5, z1: 9 });
     expect(BAHNHOF).toEqual({ x: 12, z: 9 });
-    expect(AUTOMAT).toEqual({ x: 23, y: 2.5, z: 4 });
+    expect(AUTOMAT).toMatchObject({ x: 23, y: 2.5, z: 4 });
   });
 });
 
@@ -83,7 +83,7 @@ describe('Klettermöbel', () => {
   });
 
   it('lassen Gleis, Gläser, Aufstiege und Stützen frei', () => {
-    const halb = 0.47;
+    const halb = WAGENMASS.b / 2;
     for (const m of KLETTERMOEBEL) {
       expect(m.x - m.b / 2, m.art).toBeGreaterThan(0);
       expect(m.x + m.b / 2, m.art).toBeLessThan(ARENA.b);
@@ -98,16 +98,14 @@ describe('Klettermöbel', () => {
   });
 
   it('höchstens 6 m freies Feld von einer Deckung zur nächsten', () => {
-    const da = new Set([0]);
-    for (let neu = true; neu;) {
-      neu = false;
-      KLETTERMOEBEL.forEach((m, i) => { if (!da.has(i) && [...da].some((j) => luecke(m, KLETTERMOEBEL[j]!) <= 6)) { da.add(i); neu = true; } });
-    }
-    expect(da.size).toBe(10);
-    // Schärfer: Von jedem Punkt, über dem keine Plattform hängt, sind es höchstens 3 m bis zu einem Möbel oder unter ein Dach.
+    // Deckung ist, wohinter oder worunter man verschwindet: Möbel, Gläser, Plattformen.
+    const deckungen = [
+      ...KLETTERMOEBEL, ...GLAESER.map((g) => ({ x: g.x, z: g.z, b: 2 * g.r, t: 2 * g.r })),
+      ...Object.values(E1).map((f) => ({ x: (f.x0 + f.x1) / 2, z: (f.z0 + f.z1) / 2, b: f.x1 - f.x0, t: f.z1 - f.z0 })),
+    ];
+    // Steht nirgends jemand weiter als 3 m von einer Deckung, sind es zwischen zweien nie mehr als 6.
     let weiteste = 0;
-    const daecher = Object.values(E1).map((f) => ({ x: (f.x0 + f.x1) / 2, z: (f.z0 + f.z1) / 2, b: f.x1 - f.x0, t: f.z1 - f.z0 }));
-    for (let x = 0.1; x < 24; x += 0.2) for (let z = 0.1; z < 12; z += 0.2) weiteste = Math.max(weiteste, Math.min(...[...KLETTERMOEBEL, ...daecher].map((m) => abstand(x, z, m))));
+    for (let x = 0.1; x < 24; x += 0.2) for (let z = 0.1; z < 12; z += 0.2) weiteste = Math.max(weiteste, Math.min(...deckungen.map((m) => abstand(x, z, m))));
     expect(weiteste).toBeLessThanOrEqual(3);
   });
 });
@@ -183,16 +181,48 @@ describe('Vorderwand', () => {
 describe('Nachschub', () => {
   const mitte = (m: Modell, gelenk: string): Vector3 => { const e = ecken(m, gelenk); return e.reduce((s, p) => s.add(p), new Vector3()).divideScalar(e.length); };
 
-  it('das Gleis ist geschlossen, glatt und in Fahrtrichtung ausgerichtet', () => {
+  /** Die Strecke des Kerns mit scharfen Ecken, hier noch einmal hingeschrieben: Fahren beide auseinander, steht man neben dem Wagen. */
+  function scharf(s: number): { x: number; z: number } {
+    if (s <= 10) return { x: 12 + s, z: 9 };
+    if (s <= 15.5) return { x: 22, z: 19 - s };
+    if (s <= 35.5) return { x: 37.5 - s, z: 3.5 };
+    if (s <= 41) return { x: 2, z: s - 32 };
+    return { x: s - 39, z: 9 };
+  }
+
+  it('das Gleis folgt dem Kern, ist geschlossen und in Fahrtrichtung ausgerichtet', () => {
+    expect(GLEISLAENGE).toBe(51);
     for (let s = 0; s < GLEISLAENGE; s += 0.05) {
-      const a = gleisort(s), b = gleisort(s + 0.01), dx = (b.x - a.x) / 0.01, dz = (b.z - a.z) / 0.01;
-      expect(Math.hypot(dx, dz), `bei ${s.toFixed(2)}`).toBeCloseTo(1, 2);
-      expect(Math.sin(a.dreh), `bei ${s.toFixed(2)}`).toBeCloseTo(dx, 1);
-      expect(Math.cos(a.dreh), `bei ${s.toFixed(2)}`).toBeCloseTo(dz, 1);
-      expect(a.x).toBeGreaterThanOrEqual(2 - 1e-9); expect(a.x).toBeLessThanOrEqual(22 + 1e-9);
-      expect(a.z).toBeGreaterThanOrEqual(3.5 - 1e-9); expect(a.z).toBeLessThanOrEqual(9 + 1e-9);
+      const a = gleisort(s), b = gleisort(s + 0.001), dx = (b.x - a.x) / 0.001, dz = (b.z - a.z) / 0.001, tempo = Math.hypot(dx, dz), soll = scharf(s), wo = `bei ${s.toFixed(2)}`;
+      // In der Kurve kürzt der Zug ab und fährt dafür langsamer; springen darf er nie.
+      expect(tempo, wo).toBeGreaterThan(0.75);
+      expect(tempo, wo).toBeLessThan(1.01);
+      expect(Math.sin(a.dreh), wo).toBeCloseTo(dx / tempo, 1);
+      expect(Math.cos(a.dreh), wo).toBeCloseTo(dz / tempo, 1);
+      const daneben = Math.hypot(a.x - soll.x, a.z - soll.z);
+      expect(daneben, wo).toBeLessThan(0.26);
+      if ([10, 15.5, 35.5, 41].every((e) => Math.abs(s - e) > GLEIS.r + 1e-6)) expect(daneben, wo).toBeLessThan(1e-9);
     }
-    expect(gleisort(-1).x).toBeCloseTo(gleisort(GLEISLAENGE - 1).x, 6);
+    expect(gleisort(-1).x).toBeCloseTo(11, 6);
+  });
+
+  it('auf dem Wagen steht man dort, wo der Kern es sagt', () => {
+    const m = merke(baueNachschub({ guete: 'niedrig' }));
+    m.zug(zugorte(5));
+    for (const i of [0, 1, 2]) {
+      const e = ecken(m, `zug${i + 1}`), x = 17 - i * 0.95, oben = e.filter((p) => p.y > 0.48);
+      expect(Math.max(...e.map((p) => p.y))).toBeCloseTo(0.5, 1);
+      expect(Math.min(...oben.map((p) => p.x))).toBeCloseTo(x - 0.4, 1);
+      expect(Math.max(...oben.map((p) => p.x))).toBeCloseTo(x + 0.4, 1);
+    }
+    // Die Lok steht frei davor, statt im ersten Wagen zu stecken.
+    expect(Math.min(...ecken(m, 'zug0').filter((p) => p.y > 0.2).map((p) => p.x))).toBeGreaterThan(17.4);
+  });
+
+  it('der Automat bleibt in seinem Körper', () => {
+    const m = merke(baueNachschub({ guete: 'hoch' })), e = ecken(m, 'automat');
+    expect(Math.max(...e.map((p) => p.y))).toBeCloseTo(AUTOMAT.y + AUTOMAT.h, 1);
+    for (const p of e) expect(Math.hypot(p.x - AUTOMAT.x, p.z - AUTOMAT.z)).toBeLessThan(AUTOMAT.b * 0.62);
   });
 
   it('Klappen gehen in 0,8 s auf und wieder zu', () => {
@@ -226,9 +256,9 @@ describe('Nachschub', () => {
   it('Zug, Ladung, Päckchen und Knöpfe erscheinen am gesagten Ort und verschwinden wieder', () => {
     const m = merke(baueNachschub({ guete: 'niedrig' })), da = (g: string): boolean => ecken(m, g).some((p) => p.length() > 1e-6);
     for (const g of ['zug0', 'zug3', 'fracht1', 'paeckchen0', 'leer0', 'knopf0']) expect(da(g), g).toBe(false);
-    m.zug([0, 1, 2, 3].map((i) => gleisort(20 - i * WAGENABSTAND)));
+    m.zug(zugorte(20));
     m.ladung(0, true);
-    const ort = gleisort(20 - WAGENABSTAND);
+    const ort = gleisort(20);
     for (const g of ['zug1', 'fracht1']) { expect(mitte(m, g).x).toBeCloseTo(ort.x, 0); expect(mitte(m, g).z).toBeCloseTo(ort.z, 0); }
     expect(da('fracht2')).toBe(false);
     m.paeckchen(0, { x: 8, y: 2.5, z: 1 });

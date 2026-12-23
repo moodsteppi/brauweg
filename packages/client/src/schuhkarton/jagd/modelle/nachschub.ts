@@ -25,37 +25,44 @@ export const KLAPPEN = [
   { x: ARENA.b, y: EBENE.e0, z: 6, dreh: -Math.PI / 2 },
 ] as const;
 /** `r` rundet die Ecken aus: Um eine scharfe Ecke käme kein Wagen herum. */
-export const GLEIS = { x0: 2, x1: 22, z0: 3.5, z1: 9, r: 1.2 } as const;
+export const GLEIS = { x0: 2, x1: 22, z0: 3.5, z1: 9, r: 0.6 } as const;
 export const BAHNHOF = { x: 12, z: 9 } as const;
-export const AUTOMAT = { x: 23, y: EBENE.e1, z: 4 } as const;
+/** `b` und `h`: So viel Platz lässt ihm der Kern. */
+export const AUTOMAT = { x: 23, y: EBENE.e1, z: 4, b: 0.9, h: 1.8 } as const;
 export const WAGEN = 3;
-/** Abstand der Mitten im Zug, entlang des Gleises gemessen. */
-export const WAGENABSTAND = 1.55;
+/** Ladefläche als Quadrat; `h` ist ihre Höhe, dort steht, wer mitfährt. `abstand` von Mitte zu Mitte. */
+export const WAGENMASS = { b: 0.8, h: 0.5, abstand: 0.95 } as const;
+/** So weit fährt die Lok vor dem ersten Wagen. Der Kern kennt nur die Wagen, die Lok ist Zierde. */
+const LOKABSTAND = 1.1;
 const OEFFNEN = 0.8;
 
 const { x0: X0, x1: X1, z0: Z0, z1: Z1, r: R } = GLEIS;
-const GERADEN = [X1 - X0 - 2 * R, Z1 - Z0 - 2 * R] as const, BOGEN = (Math.PI / 2) * R;
-/** Länge einer ganzen Runde. */
-export const GLEISLAENGE = 2 * (GERADEN[0] + GERADEN[1] + 2 * BOGEN);
+/** Die Ecken in Fahrtrichtung ab dem Bahnhof, `s` in Metern bis dorthin. */
+const ECKEN = [
+  { x: X1, z: Z1, s: X1 - BAHNHOF.x }, { x: X1, z: Z0, s: X1 - BAHNHOF.x + Z1 - Z0 },
+  { x: X0, z: Z0, s: 2 * X1 - BAHNHOF.x - X0 + Z1 - Z0 }, { x: X0, z: Z1, s: 2 * (X1 + Z1 - Z0) - BAHNHOF.x - X0 },
+] as const;
+/** Länge einer ganzen Runde, gemessen über die scharfen Ecken wie im Kern. */
+export const GLEISLAENGE = 2 * (X1 - X0 + Z1 - Z0);
 
 export interface Gleisort { x: number; z: number; /** Drehung um y, unter der eine Figur mit Blick nach +z in Fahrtrichtung schaut. */ dreh: number }
-/** Ort auf dem Gleis, `s` Meter ab der hinteren linken Ecke, zuerst nach rechts. Läuft über das Ende hinaus weiter. */
+/**
+ * Ort auf dem Gleis, `s` Meter ab dem Bahnhof, zuerst nach rechts; läuft über das Ende hinaus weiter. Rechnet dieselbe
+ * Strecke wie `gleisOrt` im Kern und weicht nur in den Ecken ab, höchstens ein Viertelmeter: Dort biegt der Zug
+ * sichtbar um die Kurve, statt auf der Stelle zu springen.
+ */
 export function gleisort(s: number): Gleisort {
-  let rest = ((s % GLEISLAENGE) + GLEISLAENGE) % GLEISLAENGE;
-  const ecken = [[X1 - R, Z0 + R], [X1 - R, Z1 - R], [X0 + R, Z1 - R], [X0 + R, Z0 + R]] as const;
-  for (let i = 0; i < 4; i++) {
-    const w = -i * (Math.PI / 2) + Math.PI / 2, dx = Math.sin(w), dz = Math.cos(w), l = GERADEN[i % 2]!, [mx, mz] = ecken[i]!;
-    // Vor der Kurve: Der Kurvenmittelpunkt liegt rechts der Fahrt, die Gerade läuft im Abstand R daran vorbei.
-    if (rest < l) return { x: mx + dz * R - dx * (l - rest), z: mz - dx * R - dz * (l - rest), dreh: w };
-    rest -= l;
-    if (rest < BOGEN || i === 3) {
-      const v = w - rest / R;
-      return { x: mx + Math.cos(v) * R, z: mz - Math.sin(v) * R, dreh: v };
-    }
-    rest -= BOGEN;
-  }
-  throw new Error('nicht erreichbar');
+  const rest = ((s % GLEISLAENGE) + GLEISLAENGE) % GLEISLAENGE;
+  let i = ECKEN.findIndex((e) => rest < e.s + R), voll = 0;
+  if (i < 0) { i = 0; voll = GLEISLAENGE; }
+  const { x, z, s: bis } = ECKEN[i]!, w = (i + 1) * (Math.PI / 2), dx = Math.sin(w), dz = Math.cos(w), vor = bis + voll - rest;
+  if (vor > R) return { x: x - dx * vor, z: z - dz * vor, dreh: w };
+  // In der Kurve: um den Mittelpunkt innen, hinaus geht es nach links (dz, -dx).
+  const v = ((R - vor) / (2 * R)) * (Math.PI / 2), an = R * (1 - Math.sin(v)), ab = R * (1 - Math.cos(v));
+  return { x: x - dx * an + dz * ab, z: z - dz * an - dx * ab, dreh: w + v };
 }
+/** Lok und Wagen für `Nachschubmodell.zug`; `strecke` ist die Mitte des ersten Wagens, so wie sie der Kern führt. */
+export const zugorte = (strecke: number): Gleisort[] => [strecke + LOKABSTAND, ...Array.from({ length: WAGEN }, (_, i) => strecke - i * WAGENMASS.abstand)].map(gleisort);
 
 // ---------------------------------------------------------------- Bauteile
 
@@ -151,12 +158,7 @@ function gleise(k: Bastler, fein: boolean): void {
   }
   const bogen = fein ? 6 : 4, stuecke = 4 * (1 + bogen);
   const punkte: Gleisort[] = [];
-  for (let i = 0, s = 0; i < 4; i++) {
-    punkte.push(gleisort(s));
-    s += GERADEN[i % 2]!;
-    for (let j = 0; j < bogen; j++) punkte.push(gleisort(s + (BOGEN * j) / bogen));
-    s += BOGEN;
-  }
+  for (const e of ECKEN) for (let j = 0; j <= bogen; j++) punkte.push(gleisort(e.s - R + (2 * R * j) / bogen));
   for (const seite of [-0.3, 0.3]) for (let i = 0; i < stuecke; i++) {
     const a = punkte[i]!, b = punkte[(i + 1) % stuecke]!;
     const [ax, az, bx, bz] = [a.x + Math.cos(a.dreh) * seite, a.z - Math.sin(a.dreh) * seite, b.x + Math.cos(b.dreh) * seite, b.z - Math.sin(b.dreh) * seite];
@@ -181,7 +183,7 @@ function bahnhof(k: Bastler, z: () => number): void {
   });
 }
 
-const RAD = 0.2;
+const RAD = 0.16, LOKMASS = 0.8;
 function lok(k: Bastler, ecken: number): void {
   // Blick nach +z. Kessel aus einer Garnrolle, Führerhaus aus einer Streichholzschachtel, Schlot ein Fingerhut.
   k.bei(lage(0, 0.26, 0), () => k.quader(0.66, 0.12, 1.4, { farbe: FARBE.pflaume, muster: 'stift', linie: 1.1 }));
@@ -198,32 +200,33 @@ function lok(k: Bastler, ecken: number): void {
     for (const dreh of [0, Math.PI / 2]) k.bei(lage(0, 0.95, 0, dreh), () => k.fleck(FLECK.dampf, 0.4, 0.62, FARBE.creme, 0.75, 0.5));
   });
 }
+/** Ein flacher Wagen mit Deck in `WAGENMASS.h`: Man fährt darauf mit, in einem Kasten stünde man in der Luft. */
 function wagen(k: Bastler, farbe: string): void {
-  k.bei(lage(0, 0.26, 0), () => {
-    k.quader(0.72, 0.06, 1.2, { farbe: FARBE.pappeHell, muster: 'pappe', linie: 1 });
-    const wand: Anstrich = { farbe, muster: 'stift', linie: 1.1 };
-    for (const s of [-1, 1]) {
-      k.bei(lage(s * 0.35, 0, 0), () => k.quader(0.05, 0.42, 1.2, wand));
-      k.bei(lage(0, 0, s * 0.58), () => k.quader(0.66, 0.42, 0.05, wand));
-      k.bei(lage(s * 0.378, 0.21, 0, s * Math.PI / 2), () => k.zug([[-0.5, 0], [0.5, 0]], FARBE.creme, 3.4));
-    }
-    k.linie([0, 0.04, 0.6], [0, 0.04, 0.95], 4, FARBE.tinte);
+  const { b, h } = WAGENMASS;
+  k.bei(lage(0, 0.18, 0), () => k.quader(0.44, h - 0.28, b - 0.06, { farbe: FARBE.pflaume, muster: 'stift', linie: 0.9 }));
+  k.bei(lage(0, h - 0.12, 0), () => k.quader(b, 0.12, b, { farbe, muster: 'stift', linie: 1.2 }));
+  k.bei(amBoden(0, h + 0.006, 0), () => {
+    const i = b / 2 - 0.09;
+    k.blatt([[-i, -i], [i, -i], [i, i], [-i, i]], { farbe: FARBE.pappeHell, muster: 'dielen', linie: 0.8 });
   });
+  k.linie([0, 0.3, b / 2], [0, 0.3, b / 2 + 0.18], 4, FARBE.tinte);
 }
 function achse(k: Bastler): void {
-  for (const s of [-1, 1]) k.bei(lage(s * 0.31, 0, 0, 0, 0, s * -Math.PI / 2), () => {
+  for (const s of [-1, 1]) k.bei(lage(s * 0.27, 0, 0, 0, 0, s * -Math.PI / 2), () => {
     k.drehkoerper([[RAD, 0], [RAD, 0.07], [0, 0.07]], 10, { farbe: FARBE.tinte, linie: 0 });
-    k.bei(amBoden(0, 0.075, 0), () => { k.blatt(kreis(RAD * 0.72, 8), { farbe: FARBE.senf }); k.zug([[-0.13, 0], [0.13, 0]], FARBE.tinte, 2.4); k.zug([[0, -0.13], [0, 0.13]], FARBE.tinte, 2.4); });
+    k.bei(amBoden(0, 0.075, 0), () => { k.blatt(kreis(RAD * 0.72, 8), { farbe: FARBE.senf }); k.zug([[-0.1, 0], [0.1, 0]], FARBE.tinte, 2); k.zug([[0, -0.1], [0, 0.1]], FARBE.tinte, 2); });
   });
 }
 /** Ein Teil als Fracht: Bündel unter einem Tuch mit Schleife. Welches Teil es ist, zeigt erst das Päckchen. */
 function fracht(k: Bastler, farbe: string, ecken: number): void {
-  k.bei(lage(0, 0.34, 0), () => {
+  k.bei(lage(0, WAGENMASS.h, 0), () => {
     k.drehkoerper([[0.26, 0], [0.31, 0.2], [0.24, 0.42], [0.07, 0.52], [0.15, 0.66], [0, 0.6]], Math.max(8, ecken - 4), { farbe, muster: 'stoff', linie: 1.1 });
     schleife(k, 0.5, FARBE.senf);
   });
 }
 
+/** So hoch ist er gezeichnet; `AUTOMAT.h` staucht ihn auf das Maß des Kerns. */
+const AUTOMATHOEHE = 2.29;
 const KUGELFARBEN = [FARBE.terrakotta, FARBE.senf, FARBE.blaugrau, FARBE.pflaume, FARBE.blattgruen] as const;
 function automatFest(k: Bastler, ecken: number): void {
   k.drehkoerper([[0, 0], [0.55, 0], [0.55, 0.1], [0.36, 0.2], [0.36, 0.34], [0.44, 0.4], [0.5, 1], [0.42, 1.06], [0, 1.06]], ecken, ROT);
@@ -263,14 +266,15 @@ export type Klappenzustand = 'zu' | 'klappert' | 'auf';
 export type Automatzustand = 'steht' | 'rattert' | 'wirft';
 /** Ort auf dem Grund, `dreh` um y. Beim Knopf ist y die Fläche, über der er schwebt. */
 export interface Ort { x: number; y: number; z: number; dreh?: number }
-export interface Zugteil { x: number; z: number; dreh: number }
+/** `y` hebt es vom Gleis, etwa wenn das Alien einen Wagen in der Hand hält. */
+export interface Zugteil { x: number; z: number; dreh: number; y?: number }
 
 export interface Nachschubmodell extends Modell {
   /** Reihenfolge wie `KLAPPEN`. Auf und zu gehen sie sichtbar, in 0,8 s. */
   klappe: (nr: number, zustand: Klappenzustand) => void;
   /** `null` nimmt es weg. */
   paeckchen: (nr: number, ort: Ort | null, offen?: boolean) => void;
-  /** Lok und drei Wagen in dieser Reihenfolge, jedes mit eigenem Ort (siehe `gleisort`); `null`: kein Zug da. */
+  /** Lok und drei Wagen in dieser Reihenfolge, jedes mit eigenem Ort (siehe `zugorte`); `null`: kein Zug da. */
   zug: (teile: readonly Zugteil[] | null) => void;
   ladung: (wagen: number, voll: boolean) => void;
   /** `wirft` lässt eine Kapsel in die Schale rollen; dort bleibt sie bis zum nächsten Zustand. */
@@ -299,7 +303,7 @@ export function baueNachschub({ guete, paeckchen: paeckchenzahl = 8, knoepfe: kn
     gleise(k, fein);
     bahnhof(k, z);
     for (const p of KLAPPEN) k.bei(lage(p.x, p.y, p.z, p.dreh), () => { klappenrahmen(k); birne(k, false); });
-    k.bei(amBoden(AUTOMAT.x, AUTOMAT.y + 0.03, AUTOMAT.z), () => k.fleck(FLECK.rund, 0.85, 0.85, FARBE.tinte, 0.6, 0.6));
+    k.bei(amBoden(AUTOMAT.x, AUTOMAT.y + 0.03, AUTOMAT.z), () => k.fleck(FLECK.rund, 0.7, 0.7, FARBE.tinte, 0.6, 0.6));
   }, true);
 
   const klappen = KLAPPEN.map((p, i) => ({
@@ -315,10 +319,10 @@ export function baueNachschub({ guete, paeckchen: paeckchenzahl = 8, knoepfe: kn
   const wagenfarben = [FARBE.blaugrau, FARBE.blattgruen, FARBE.senf], tuecher = [FARBE.terrakotta, FARBE.pflaume, FARBE.creme];
   const zug = Array.from({ length: WAGEN + 1 }, (_, i) => ({
     kasten: teil(`zug${i}`, () => {
-      if (i === 0) lok(k, ecken); else wagen(k, wagenfarben[i - 1]!);
-      k.bei(amBoden(0, 0.09, 0), () => k.fleck(FLECK.kasten, 0.6, 0.85, FARBE.tinte, 0.55, 0.55));
+      if (i === 0) k.bei(lage(0, 0.04, 0).scale(new Vector3(LOKMASS, LOKMASS, LOKMASS)), () => lok(k, ecken)); else wagen(k, wagenfarben[i - 1]!);
+      k.bei(amBoden(0, 0.09, 0), () => k.fleck(FLECK.kasten, 0.6, i === 0 ? 0.75 : 0.6, FARBE.tinte, 0.55, 0.55));
     }),
-    achsen: [0.42, -0.42].map((vor) => ({ vor, bone: teil(`achse${i}`, () => achse(k)) })),
+    achsen: (i === 0 ? [0.34, -0.34] : [0.22, -0.22]).map((vor) => ({ vor, bone: teil(`achse${i}`, () => achse(k)) })),
     fracht: i === 0 ? null : teil(`fracht${i}`, () => fracht(k, tuecher[i - 1]!, ecken)),
     voll: false, ort: null as Zugteil | null, rollt: 0,
   }));
@@ -337,7 +341,7 @@ export function baueNachschub({ guete, paeckchen: paeckchenzahl = 8, knoepfe: kn
   let zeit = 0, stand: Automatzustand = 'steht', seit = 0;
   const m = new Matrix4(), v = new Vector3();
   // Nach vorn und zur Stegmitte gedreht: So sehen ihn das Alien und wer über den Steg kommt.
-  const sockel = lage(AUTOMAT.x, AUTOMAT.y, AUTOMAT.z, -0.75);
+  const sockel = lage(AUTOMAT.x, AUTOMAT.y, AUTOMAT.z, -0.75).scale(v.setScalar(AUTOMAT.h / AUTOMATHOEHE));
 
   function stelleKlappe(p: (typeof klappen)[number]): void {
     const weich = p.offen * p.offen * (3 - 2 * p.offen);
@@ -365,7 +369,7 @@ export function baueNachschub({ guete, paeckchen: paeckchenzahl = 8, knoepfe: kn
   }
   function stelleZugteil(t: (typeof zug)[number]): void {
     if (!t.ort) { for (const b of [t.kasten, t.fracht, ...t.achsen.map((a) => a.bone)]) b?.matrix.copy(WEG); return; }
-    t.kasten.matrix.makeRotationY(t.ort.dreh).setPosition(t.ort.x, 0, t.ort.z);
+    t.kasten.matrix.makeRotationY(t.ort.dreh).setPosition(t.ort.x, t.ort.y ?? 0, t.ort.z);
     t.fracht?.matrix.copy(t.voll ? t.kasten.matrix : WEG);
     for (const a of t.achsen) a.bone.matrix.copy(t.kasten.matrix).multiply(m.makeTranslation(0, 0.08 + RAD, a.vor)).multiply(m.makeRotationX(t.rollt / RAD));
   }
@@ -392,7 +396,7 @@ export function baueNachschub({ guete, paeckchen: paeckchenzahl = 8, knoepfe: kn
         const neu = teile?.[i] ?? null;
         // Die Räder drehen sich so weit, wie das Teil gefahren ist. Ein Sprung, etwa beim Beitreten, dreht nichts.
         if (neu && t.ort) { const weg = Math.hypot(neu.x - t.ort.x, neu.z - t.ort.z); if (weg < 1) t.rollt = (t.rollt + weg) % (Math.PI * 2 * RAD); }
-        t.ort = neu && { x: neu.x, z: neu.z, dreh: neu.dreh };
+        t.ort = neu && { ...neu };
         stelleZugteil(t);
       });
     },

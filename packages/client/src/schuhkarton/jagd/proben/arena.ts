@@ -12,7 +12,7 @@ import {
 
 import type { Guete } from '../../modelle/schnittstellen';
 import { ARENA, baueArena, EBENE, GLAESER } from '../modelle/arena';
-import { AUTOMAT, baueNachschub, gleisort, KLAPPEN, WAGEN, WAGENABSTAND, type Automatzustand, type Klappenzustand } from '../modelle/nachschub';
+import { AUTOMAT, baueNachschub, KLAPPEN, WAGEN, WAGENMASS, zugorte, type Automatzustand, type Klappenzustand } from '../modelle/nachschub';
 import { baueTisch } from '../modelle/tisch';
 
 const frage = new URLSearchParams(location.search);
@@ -72,7 +72,7 @@ function stelle(...orte: Ort[]): void {
   menschen.forEach((m, i) => { m.visible = i < orte.length; if (orte[i]) m.position.set(...orte[i]!); });
 }
 function fahre(strecke: number): void {
-  nachschub.zug(Array.from({ length: WAGEN + 1 }, (_, i) => gleisort(strecke - i * WAGENABSTAND)));
+  nachschub.zug(zugorte(strecke));
 }
 
 /** Das Alien schaut schräg von oben. `breite` in Metern am Zielpunkt, ohne Angabe die ganze Arena. */
@@ -124,7 +124,7 @@ const VERTEILT: Ort[] = [[8.6, 0, 9.9], [1.6, EBENE.e1, 5], [12.6, EBENE.e1, 6.6
 /** Alles einmal in der Arena: So sieht eine Runde in der Mitte aus. */
 function belege(): void {
   stelle(...VERTEILT);
-  fahre(33);
+  fahre(1.5);
   for (let i = 0; i < WAGEN; i++) nachschub.ladung(i, i !== 1);
   nachschub.klappe(0, 'klappert'); nachschub.klappe(1, 'auf'); nachschub.klappe(2, 'klappert'); nachschub.klappe(3, 'zu');
   nachschub.paeckchen(0, { x: 18, y: EBENE.e1, z: 1.7, dreh: 0.3 });
@@ -156,7 +156,8 @@ const BILDER: Record<string, () => void> = {
   klappen() { frei([12, 4.4, 5.4], [12, 3.2, 0], 74, 'mensch'); },
   klappe() { frei([3.6, 4, 3.6], [6.4, 3.1, 0], 50, 'mensch'); },
   klappeauf() { frei([15.6, 4.1, 3.8], [18.2, 3, 0], 50, 'mensch'); },
-  zug() { fahre(37); frei([11.6, 1.7, 11.8], [14.4, 0.4, 8.6], 55, 'mensch'); },
+  zug() { fahre(3.4); stelle([zugorte(3.4 - WAGENMASS.abstand)[1]!.x, WAGENMASS.h, 9]); frei([11.6, 1.7, 11.8], [14.4, 0.4, 8.6], 55, 'mensch'); },
+  zugkurve() { fahre(11); frei([17.4, 3.4, 11.4], [21.6, 0.2, 8.2], 42, 'mensch'); },
   automat() { nachschub.automat('steht'); frei([20.4, 3.9, 6.4], [AUTOMAT.x, 3.4, AUTOMAT.z], 44, 'mensch'); },
   automatrattert() { nachschub.automat('rattert'); frei([20.4, 3.9, 6.4], [AUTOMAT.x, 3.4, AUTOMAT.z], 44, 'mensch'); },
   automatwirft() { nachschub.automat('wirft'); frei([20.4, 3.9, 6.4], [AUTOMAT.x, 3.4, AUTOMAT.z], 44, 'mensch'); },
@@ -184,7 +185,7 @@ if (bildname) {
     ['Alien', () => vonOben()], ['Alien 15 m', () => vonOben(15, 12 + Math.sin(performance.now() / 2600) * 5)], ['E0', () => hinterMensch(E0, dreh)], ['E1', () => hinterMensch(E1, dreh)],
     ['E2', () => hinterMensch(E2, dreh)], ['Rand', () => hinterMensch(RAND, dreh)], ['Schräg', () => BILDER.schraeg!()],
   ];
-  let ansicht = 0, dreh = 0.6, faehrt = true, strecke = 33, klappe = 0, automat = 0, t0 = performance.now();
+  let ansicht = 0, dreh = 0.6, faehrt = true, strecke = 0, klappe = 0, automat = 0, t0 = performance.now();
   const knopf = (text: string, an: () => boolean, tu: () => void): void => {
     const b = document.createElement('button');
     b.textContent = text;

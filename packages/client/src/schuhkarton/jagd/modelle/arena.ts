@@ -59,31 +59,31 @@ export interface Kletterweg {
   breite: number;
 }
 export const KLETTERWEGE: readonly Kletterweg[] = [
-  { art: 'leiter', x: 3.2, z: 6, von: EBENE.e0, bis: EBENE.e1, dreh: Math.PI / 2, breite: 0.9 },
-  { art: 'leiter', x: 20.8, z: 6, von: EBENE.e0, bis: EBENE.e1, dreh: -Math.PI / 2, breite: 0.9 },
+  { art: 'leiter', x: 3.2, z: 6, von: EBENE.e0, bis: EBENE.e1, dreh: Math.PI / 2, breite: 0.8 },
+  { art: 'leiter', x: 20.8, z: 6, von: EBENE.e0, bis: EBENE.e1, dreh: -Math.PI / 2, breite: 0.8 },
   { art: 'netz', x: 12, z: 8.5, von: EBENE.e0, bis: EBENE.e1, dreh: 0, breite: 2 },
-  { art: 'leiter', x: 12, z: 2.4, von: EBENE.e1, bis: EBENE.e2, dreh: 0, breite: 0.9 },
+  { art: 'leiter', x: 12, z: 2.4, von: EBENE.e1, bis: EBENE.e2, dreh: 0, breite: 0.8 },
 ];
 
 export type Klettermoebelart = 'buecher' | 'streichholz' | 'garnrolle' | 'radiergummi' | 'wuerfel';
 /** x und z sind die Mitte, b liegt entlang x, t entlang z. */
 export interface Klettermoebel { art: Klettermoebelart; x: number; z: number; b: number; t: number; h: number }
 /**
- * Das Regelwerk nennt Arten, Höhen und Anzahl, aber keine Orte. Die Szene darf deshalb andere mitgeben (siehe
- * `baueArena`). Garnrolle und Würfel stehen dicht an einer Plattform: Von dort reicht ein Sprung an die Kante.
+ * Orte und Grundmaße aus dem Kern: Er stößt die Figuren an genau diesen Körpern ab. Die Szene darf andere mitgeben
+ * (siehe `baueArena`). Die Würfel stehen so, dass man von ihnen aus die Kante der seitlichen Stege greifen kann.
  */
-export const KLETTERMOEBEL: readonly Klettermoebel[] = [
-  { art: 'buecher', x: 6.3, z: 5.5, b: 2.2, t: 1.5, h: 1 },
-  { art: 'garnrolle', x: 4.1, z: 7.7, b: 1.1, t: 1.1, h: 1.2 },
-  { art: 'streichholz', x: 7.4, z: 7.6, b: 1.6, t: 0.9, h: 0.8 },
-  { art: 'wuerfel', x: 15.7, z: 6, b: 1.4, t: 1.4, h: 1.4 },
-  { art: 'radiergummi', x: 18.3, z: 5, b: 1.8, t: 0.9, h: 0.6 },
-  { art: 'buecher', x: 18.8, z: 7.4, b: 2.2, t: 1.5, h: 1 },
-  { art: 'radiergummi', x: 7.2, z: 11, b: 1.8, t: 0.9, h: 0.6 },
-  { art: 'wuerfel', x: 10.3, z: 10.9, b: 1.4, t: 1.4, h: 1.4 },
-  { art: 'streichholz', x: 13.8, z: 11.1, b: 1.6, t: 0.9, h: 0.8 },
-  { art: 'garnrolle', x: 16.9, z: 10.8, b: 1.1, t: 1.1, h: 1.2 },
+const MOEBELMASS: Record<Klettermoebelart, { b: number; t: number; h: number }> = {
+  buecher: { b: 1.8, t: 1.3, h: 1 },
+  streichholz: { b: 1.6, t: 0.9, h: 0.8 },
+  garnrolle: { b: 0.9, t: 0.9, h: 1.2 },
+  radiergummi: { b: 1.5, t: 0.7, h: 0.6 },
+  wuerfel: { b: 1, t: 1, h: 1.4 },
+};
+const MOEBELPLAETZE: readonly [Klettermoebelart, number, number][] = [
+  ['wuerfel', 4.6, 4.9], ['buecher', 7, 5.3], ['garnrolle', 5.6, 7.6], ['streichholz', 8, 7.5], ['radiergummi', 8.6, 10.9],
+  ['wuerfel', 19.4, 4.9], ['buecher', 17, 5.3], ['garnrolle', 18.6, 7.6], ['streichholz', 16.2, 7.5], ['radiergummi', 15.4, 10.9],
 ];
+export const KLETTERMOEBEL: readonly Klettermoebel[] = MOEBELPLAETZE.map(([art, x, z]) => ({ art, x, z, ...MOEBELMASS[art] }));
 export const GLAESER = [{ x: 4, z: 10.8, r: 0.9 }, { x: 20, z: 10.8, r: 0.9 }] as const;
 /** Eckstützen der Insel, Halbmesser. Sie stehen nicht im Regelwerk; dünn genug, dass sie niemanden aufhalten müssen. */
 export const STUETZE = 0.13;
@@ -93,7 +93,7 @@ export const TISCHTIEFE = 0.2;
 
 // ---------------------------------------------------------------- Farben
 
-const WAND = 0.25, PLATTE = 0.16, BLENDE = 0.36, GRIFF = 0.28;
+const WAND = 0.25, PLATTE = 0.15, BLENDE = 0.36, GRIFF = 0.28;
 /** Farbe je Ebene: Griffband und Fläche. */
 export const EBENENFARBE = {
   e1: { band: FARBE.senf, flaeche: '#f6e3ad' },
@@ -310,17 +310,22 @@ const MOEBELBAU: Record<Klettermoebelart, (k: Bastler, m: Klettermoebel, ecken: 
     k.bei(lage(b * 0.14, 0, 0), () => k.quader(b * 0.68, h, t, { farbe: FARBE.pflaume, muster: 'stift', linie: 1.1 }));
     k.bei(amBoden(b * 0.14, h + 0.006, 0), () => { for (const y of [-t * 0.22, t * 0.22]) k.zug([[-b * 0.33, y], [b * 0.33, y]], FARBE.creme, 4); });
   },
-  wuerfel(k, { b, t, h }, ecken) {
-    k.quader(b, h, t, { farbe: FARBE.creme, muster: 'papier', linie: 1.3 });
-    const augen = (m: Matrix4, halb: number, ...p: P2[]): void => k.bei(m, () => {
-      for (const [x, y] of p) k.bei(lage(x * halb * 0.55, y * halb * 0.55, 0.008), () => k.blatt(kreis(0.13, Math.min(10, ecken)), { farbe: FARBE.terrakotta, linie: 0.7 }));
+  wuerfel(k, { b, t, h: ganz }, ecken) {
+    // Ein Würfel muss würfelig aussehen. Ist der Körper höher als breit, steht er deshalb auf einer flachen Schachtel.
+    const sockel = Math.max(0, ganz - b), h = ganz - sockel;
+    if (sockel > 0) k.quader(b, sockel, t, { farbe: FARBE.senf, muster: 'stift', linie: 1.1 });
+    k.bei(lage(0, sockel, 0), () => {
+      k.quader(b, h, t, { farbe: FARBE.creme, muster: 'papier', linie: 1.3 });
+      const augen = (m: Matrix4, halb: number, ...p: P2[]): void => k.bei(m, () => {
+        for (const [x, y] of p) k.bei(lage(x * halb * 0.55, y * halb * 0.55, 0.008), () => k.blatt(kreis(b * 0.1, Math.min(10, ecken)), { farbe: FARBE.terrakotta, linie: 0.7 }));
+      });
+      const m = h / 2;
+      augen(amBoden(0, h, 0), b / 2, [-1, 1], [1, 1], [0, 0], [-1, -1], [1, -1]);
+      augen(lage(0, m, t / 2), b / 2, [-1, 1], [0, 0], [1, -1]);
+      augen(lage(0, m, -t / 2, Math.PI), b / 2, [-1, 1], [1, 1], [-1, -1], [1, -1]);
+      augen(lage(b / 2, m, 0, Math.PI / 2), t / 2, [0, 0]);
+      augen(lage(-b / 2, m, 0, -Math.PI / 2), t / 2, [-1, -1], [1, 1]);
     });
-    const m = h / 2;
-    augen(amBoden(0, h, 0), b / 2, [-1, 1], [1, 1], [0, 0], [-1, -1], [1, -1]);
-    augen(lage(0, m, t / 2), b / 2, [-1, 1], [0, 0], [1, -1]);
-    augen(lage(0, m, -t / 2, Math.PI), b / 2, [-1, 1], [1, 1], [-1, -1], [1, -1]);
-    augen(lage(b / 2, m, 0, Math.PI / 2), t / 2, [0, 0]);
-    augen(lage(-b / 2, m, 0, -Math.PI / 2), t / 2, [-1, -1], [1, 1]);
   },
 };
 
