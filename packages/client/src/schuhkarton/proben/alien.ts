@@ -124,7 +124,7 @@ koerper(new CylinderGeometry(0.85, 0.85, 0.08, 24), '#c2604f', 0, 2.1, 0, becher
 becher.position.set(21.5, 0, 3);
 szene.add(becher);
 
-const alien = baueAlien({ guete });
+const alien = baueAlien({ guete, lampenlicht: true });
 szene.add(alien.gruppe);
 const gesten = baueGesten(alien);
 const kreis = sichtkreis(2.6);
@@ -195,7 +195,7 @@ const BILDER: Record<string, () => void> = {
     alien.blick({ x: 9, y: 2.6, z: -3 });
     spule(3);
     tafel(
-      5,
+      6,
       STIMMUNGEN.map((s) => ({
         schild: s,
         vor() {
@@ -336,9 +336,10 @@ const BILDER: Record<string, () => void> = {
     alien.lampe(true);
     alien.blick({ x: 7.6, y: 0.5, z: 1.8 });
     spule(4);
-    kamera.position.set(16, 12, -10.5);
-    kamera.lookAt(8.2, 4.3, 5.5);
-    kamera.fov = 48;
+    // Von schräg oben: Sonst verdeckt die Hauswand genau den Lichtfleck.
+    kamera.position.set(15, 17, -11);
+    kamera.lookAt(8.4, 4, 4.6);
+    kamera.fov = 46;
     kamera.updateProjectionMatrix();
     einzel();
   },

@@ -60,6 +60,7 @@ export class Arm {
   neigung = 0;
 
   private readonly hand = new Matrix4();
+  private readonly m = new Matrix4();
   private readonly X = new Vector3();
   private readonly Y = new Vector3();
   private readonly Z = new Vector3();
@@ -153,7 +154,10 @@ export class Arm {
     }
     const [bx, bz] = [kasten.max.x - kasten.min.x, kasten.max.z - kasten.min.z];
     this.lastBreite = Math.min(bx, bz, SPANNE);
-    this.lastAchse = bx <= bz ? 0 : Math.PI / 2;
+    // Die schmale Seite liegt in Weltachsen, die Hand rechnet in Gruppenmaßen:
+    // Hat jemand das Alien ums Haus gedreht, ist das nicht dasselbe.
+    this.a.set(bx <= bz ? 1 : 0, 0, bx <= bz ? 0 : 1).transformDirection(this.m.copy(this.halter.parent!.matrixWorld).invert());
+    this.lastAchse = Math.atan2(this.a.z, this.a.x);
     // Greifstelle: knapp unter der Oberkante. Das Objekt rückt dorthin nach,
     // falls die Hand beim Zugreifen noch nicht ganz mittig stand.
     const hoch = kasten.max.y - kasten.min.y;
@@ -161,6 +165,9 @@ export class Arm {
     stelle.y = kasten.max.y - Math.min(0.5, hoch * 0.4);
     this.halter.worldToLocal(stelle);
     this.lastSoll.sub(stelle);
+    // Hing es noch nirgends, hat es keinen Ort, von dem es kommen könnte — sonst
+    // flöge das Geschenk aus der Hausecke in die Hand.
+    if (!this.lastEltern) objekt.position.copy(this.lastSoll);
   }
 
   aktualisieren(dt: number, schulter: Vector3, ziel: Handziel, unruhe: number): void {

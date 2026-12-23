@@ -164,7 +164,7 @@ describe('Alien', () => {
   });
 
   it('schaltet die Lampe über die Helligkeit, nicht über ein neues Licht', () => {
-    const a = baueAlien({ guete: 'hoch' });
+    const a = baueAlien({ guete: 'hoch', lampenlicht: true });
     const licht = a.gruppe.getObjectByName('taschenlampe') as SpotLight;
     laufe(a, 1);
     expect([licht.visible, licht.intensity, licht.shadow.autoUpdate]).toEqual([true, 0, false]);
@@ -175,6 +175,48 @@ describe('Alien', () => {
     a.lampe(false);
     laufe(a, 1);
     expect([licht.visible, licht.intensity]).toEqual([true, 0]);
+  });
+
+  it('bringt von sich aus kein Licht mit, nur den Kegel: Das Zimmer beleuchtet die Szene', () => {
+    const a = baueAlien({ guete: 'hoch' });
+    a.lampe(true);
+    laufe(a, 2);
+    expect(a.gruppe.getObjectByName('taschenlampe')).toBeUndefined();
+    expect(a.gruppe.getObjectByName('lichtkegel')!.visible).toBe(true);
+    a.entsorgen();
+  });
+
+  it('hat ein Geschenk aus dem Regal sofort in der Hand, statt es heranfliegen zu lassen', () => {
+    const a = baueAlien({ guete: 'niedrig' });
+    a.hand({ x: 12, y: 4, z: 3 }, 1);
+    laufe(a, 2);
+    const geschenk = kiste(1, 1, 1);
+    a.halten(geschenk);
+    a.aktualisieren(1 / 60);
+    expect(geschenk.getWorldPosition(new Vector3()).distanceTo(new Vector3(12, 3.9, 3))).toBeLessThan(0.1);
+    a.halten(null);
+    expect(geschenk.parent).toBeNull();
+  });
+
+  it('greift und fasst auch dann richtig zu, wenn die Szene es ums Haus gedreht hat', () => {
+    const a = baueAlien({ guete: 'niedrig' });
+    const dreher = new Group().add(a.gruppe);
+    dreher.rotation.y = Math.PI / 2;
+    dreher.position.set(6.5, 0, 11.5);
+    dreher.updateMatrixWorld(true);
+    const welt = new Group();
+    const brett = kiste(3, 1, 0.5);
+    brett.position.set(8, 0.7, 2);
+    welt.add(brett);
+    a.hand({ x: 8, y: 1, z: 2 }, 0);
+    laufe(a, 2);
+    a.halten(brett);
+    a.hand({ x: 8, y: 1, z: 2 }, 1);
+    laufe(a, 2);
+    // Zwei Kuppen fassen die schmale Seite: Haut liegt vor und hinter dem Brett.
+    const nah = ecken(a).filter((p) => Math.abs(p.x - 8) < 0.2 && Math.abs(p.y - 1) < 0.2);
+    expect(nah.some((p) => p.z > 2.2 && p.z < 2.5)).toBe(true);
+    expect(nah.some((p) => p.z < 1.8 && p.z > 1.5)).toBe(true);
   });
 
   it('läuft bei 30 und 120 Bildern gleich schnell', () => {
@@ -261,10 +303,10 @@ describe('Kleinteile', () => {
     expect(stimmungAus(' Verliebt ')).toBe('verliebt');
     expect(stimmungAus('neugierig')).toBe('neugierig');
     expect(stimmungAus('gibt-es-nicht')).toBe('ruhig');
-    // Namen des Regelkerns (AlienStimmung in schuhkarton-kern/typen)
-    expect(stimmungAus('schlaeft')).toBe('schlafend');
-    expect(stimmungAus('suchend')).toBe('misstrauisch');
-    expect(stimmungAus('traurig')).toBe('beleidigt');
+    // So heißen sie in den Spielregeln.
+    expect(['ruhig', 'froh', 'suchend', 'erschrocken', 'traurig', 'schlaeft'].map(stimmungAus)).toEqual([
+      'ruhig', 'froh', 'neugierig', 'erschrocken', 'traurig', 'schlafend',
+    ]);
   });
 
   it('blendet den Sichtkreis ganz aus, damit er dann nichts kostet', () => {

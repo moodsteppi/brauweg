@@ -35,6 +35,12 @@ export interface Punkt {
   z: number;
 }
 
+export interface Bauart {
+  guete: Guete;
+  /** Eigene Lichtquelle in der Taschenlampe. Im Spiel aus: Dort leuchtet die Szene selbst. */
+  lampenlicht?: boolean;
+}
+
 export interface HandAngaben {
   form?: Handform;
   /** Neigung des Gehaltenen um die z-Achse, Bogenmaß. */
@@ -52,7 +58,8 @@ export interface Alien {
   hand(ziel: Punkt | null, griff: number, angaben?: HandAngaben): void;
   /**
    * Objekt zwischen die Finger nehmen; `null` lässt es an Ort und Stelle und
-   * hängt es wieder an sein früheres Elternteil.
+   * hängt es wieder an sein früheres Elternteil. Ein Objekt, das noch
+   * nirgends hing (Geschenk aus dem Regal), liegt sofort in der Hand.
    */
   halten(objekt: Object3D | null): void;
   stimmung(name: Stimmung | (string & {})): void;
@@ -65,7 +72,7 @@ export interface Alien {
 const KOPFORT = new Vector3(0, 8.6, 11.95);
 const HALS_GELENKE = 6;
 
-export function baueAlien({ guete }: { guete: Guete }): Alien {
+export function baueAlien({ guete, lampenlicht = false }: Bauart): Alien {
   const fein = guete === 'hoch';
   const gruppe = new Group();
   gruppe.name = 'alien';
@@ -85,7 +92,7 @@ export function baueAlien({ guete }: { guete: Guete }): Alien {
   // Die Hand bei größerem x greift, die andere zeigt nur Stimmung und Lampe.
   const greifarm = new Arm(netz, gruppe, 1, fein);
   const nebenarm = new Arm(netz, gruppe, -1, fein);
-  const lampe = new Lampe(netz, gruppe, fein);
+  const lampe = new Lampe(netz, gruppe, fein, lampenlicht);
   const blasen = new Blasen(gruppe, fein);
 
   const geometrie = netz.fertig();
