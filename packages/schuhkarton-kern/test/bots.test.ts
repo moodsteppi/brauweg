@@ -8,7 +8,6 @@ import { botMensch } from '../src/bots/mensch.js';
 import { TAKT } from '../src/werte.js';
 import { auswerten, spieleBots } from './bot-runden.js';
 import { runde, sitze, takte } from './hilfe.js';
-import { spieleBots } from './bot-runden.js';
 
 /** Hört mit, was die Bots einer Runde drücken. Nur von außen, an der Stelle, an der auch der Server hineingeht. */
 function mithoeren(r: Runde): { sitz: number; zeit: number; aktion: Aktion }[] {
