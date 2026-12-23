@@ -283,7 +283,8 @@ export const botMensch: RegelteilFabrik<BotKontext> = () => {
     const fertig = (sperre = 0): void => {
       lass();
       steh();
-      if (kopf.tat && sperre) kopf.gesperrt.set(kopf.tat.name, k.zeit + sperre);
+      // Schlendern nie: Der nächste Ort ist ohnehin ein anderer, und ohne es stünde er reglos da.
+      if (kopf.tat && sperre && kopf.tat.v.art !== 'schlendern') kopf.gesperrt.set(kopf.tat.name, k.zeit + sperre);
       kopf.tat = null;
       kopf.pauseBis = k.zeit + zwischen(k, s.uhr.phase === 'nacht' ? B.pauseNachts : B.pause);
     };

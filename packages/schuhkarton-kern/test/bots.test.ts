@@ -8,6 +8,7 @@ import { botMensch } from '../src/bots/mensch.js';
 import { TAKT } from '../src/werte.js';
 import { auswerten, spieleBots } from './bot-runden.js';
 import { runde, sitze, takte } from './hilfe.js';
+import { spieleBots } from './bot-runden.js';
 
 /** Hört mit, was die Bots einer Runde drücken. Nur von außen, an der Stelle, an der auch der Server hineingeht. */
 function mithoeren(r: Runde): { sitz: number; zeit: number; aktion: Aktion }[] {
@@ -140,6 +141,15 @@ test('ein Mensch-Bot schiebt ein Möbel für den Turm wirklich an die Wand, stat
     assert.ok(griffe.filter((a) => a.aktion.art === 'halten' && a.aktion.an).length < 60, `Startwert ${startwert} greift ohne Ende`);
   }
   assert.ok(geschoben >= 2, `nur in ${geschoben} von 4 Runden wurde der Tisch bewegt`);
+});
+
+test('kein Mensch-Bot steht lange tatenlos herum, wenn er einen Ort zum Schlendern nicht erreicht', () => {
+  // In diesen Runden standen Bots 62 und 43 s da, als ein unerreichbarer Ort das Schlendern noch sperrte.
+  for (const startwert of [38, 32]) {
+    const b = spieleBots(startwert, 2);
+    assert.equal(b.fehler, null);
+    for (const v of b.verharrt) assert.ok(v.dauer < 35, `Startwert ${startwert}: Sitz ${v.sitz} verharrt ${v.dauer} s ab ${v.ab} s`);
+  }
 });
 
 test('vor der Hand versteckt sich der Mensch-Bot oder läuft weg, und in der Hand zappelt er', () => {

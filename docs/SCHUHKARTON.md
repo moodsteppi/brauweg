@@ -104,7 +104,8 @@ welche Ereignisse sie meldet. Daran hält sich jede Aufgabe, sonst schreiben zwe
   schweift der Blick. Hochheben und Kippen bleiben selten.
 - Ihre Zahlen stehen in `bots/werte.ts`. Das sind keine Spielregeln: Sie ändern, wie gut der Bot spielt, nicht das Spiel.
 - Messen: `node dist/test/bot-runden.js 200` im Kern rechnet 200 Runden nur mit Bots (Siege, Dauer, Fluchtwege,
-  hängende Bots), auf einem freien Rechner in etwa einer Minute. `node dist/test/schuhkarton-rechenzeit.js` im Server
+  hängende und verharrende Bots), auf einem freien Rechner in etwa einer Minute. „Schleifen“ muss 0 sein: Sonst zieht ein
+  Bot auf der Stelle am selben Möbel. `node dist/test/schuhkarton-rechenzeit.js` im Server
   misst einen Takt durch das echte Gateway mit vier Bots.
 
 ### Was verborgen bleibt
