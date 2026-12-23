@@ -35,7 +35,7 @@ export const DECKUNG: readonly (Hindernis & { art: string })[] = [
   { art: 'notizblock', x: 21, z: 12, b: 3, t: 3, h: 0.7 },
 ];
 
-export const zimmerBei = (x: number): Zimmer => (x < 6 ? 1 : x < 12 ? 2 : 3);
+export const zimmerBei = (x: number): Zimmer => (x < HAUS.zimmerBreite ? 1 : x < 2 * HAUS.zimmerBreite ? 2 : 3);
 export const zimmerMitte = (z: Zimmer): Punkt => ({ x: (z - 0.5) * HAUS.zimmerBreite, z: HAUS.tiefe / 2 });
 export const klemme = (v: number, a: number, b: number): number => (v < a ? a : v > b ? b : v);
 
@@ -86,11 +86,12 @@ export function umfeldFuer(ort: Aufenthalt, zimmer: Zimmer, moebel: readonly Koe
 
 /**
  * Schiebt einen Kreis aus einem Rechteck heraus. null = berührt es nicht. Liegt die Mitte schon darin
- * (ein Geschenk fiel der Figur auf den Kopf), geht es über die nächste Kante hinaus.
+ * (ein Geschenk fiel der Figur auf den Kopf) oder genau auf der Kante, geht es über die nächste Kante hinaus.
+ * Die Kante gehört mit zum Innen: Von dort hat der Weg nach außen keine Länge, und durch null geteilt käme NaN heraus.
  */
 export function kreisGegenRechteck(x: number, z: number, r: number, k: Rechteck): Punkt | null {
   const x0 = k.x - k.b / 2, x1 = k.x + k.b / 2, z0 = k.z - k.t / 2, z1 = k.z + k.t / 2;
-  if (x > x0 && x < x1 && z > z0 && z < z1) {
+  if (x >= x0 && x <= x1 && z >= z0 && z <= z1) {
     const wege = [x - x0, x1 - x, z - z0, z1 - z];
     const i = wege.indexOf(Math.min(...wege));
     return i === 0 ? { x: x0 - r, z } : i === 1 ? { x: x1 + r, z } : i === 2 ? { x, z: z0 - r } : { x, z: z1 + r };

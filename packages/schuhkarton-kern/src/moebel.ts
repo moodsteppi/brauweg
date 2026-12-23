@@ -54,7 +54,7 @@ const amBoden = (welt: Welt, m: Moebel): boolean => stehtFrei(welt, m) && m.auf 
 export const liegtUeber = (welt: Welt, m: Moebel): Moebel | undefined => welt.moebel.find((n) => n.verdecktVon === m.id);
 export const obenauf = (welt: Welt, m: Moebel): Moebel | undefined => welt.moebel.find((n) => n.auf === m.id);
 
-/** Steht eine Figur hier frei? Rechnet mit abstand(), weil beruehrt() eine Mitte genau auf der Kante für frei hält. */
+/** Steht eine Figur hier frei? Etwas großzügiger als beruehrt(), nämlich mit SPIEL. */
 function hatPlatz(p: Punkt, u: Umfeld): boolean {
   const g = u.grenzen, r = MENSCH.radius - SPIEL;
   return p.x >= g.x0 + r && p.x <= g.x1 - r && p.z >= g.z0 + r && p.z <= g.z1 - r && !u.hindernisse.some((k) => abstand(p, k) < r);

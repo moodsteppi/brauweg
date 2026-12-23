@@ -176,24 +176,13 @@ export function freierStand(welt: Welt, m: Moebel, wunsch: Punkt): Punkt | null 
 export function stecktFest(welt: Welt, p: Punkt): boolean {
   const { grenzen: g, hindernisse } = umfeldFuer('haus', welt.zimmer, welt.moebel);
   const r = MENSCH.radius - 1e-6;
-  return p.x < g.x0 + r || p.x > g.x1 - r || p.z < g.z0 + r || p.z > g.z1 - r || hindernisse.some((k) =>
-    // Der zweite Vergleich fängt die Mitte GENAU auf einer Kante: Dort teilt kreisGegenRechteck() durch null, und
-    // beruehrt() hält die Figur für frei.
-    beruehrt(p.x, p.z, MENSCH.radius, k) || ueberlappen({ x: p.x, z: p.z, b: MENSCH.radius, t: MENSCH.radius }, k));
+  return p.x < g.x0 + r || p.x > g.x1 - r || p.z < g.z0 + r || p.z > g.z1 - r || hindernisse.some((k) => beruehrt(p.x, p.z, MENSCH.radius, k));
 }
 
-/** Wie freierPlatz() in welt.ts, gibt aber nie einen besetzten Ort zurück, sondern sucht das ganze Haus ab. */
+/** Wie freierPlatz() in welt.ts, sagt aber mit null, wenn im ganzen Haus nichts frei ist. */
 export function sichererPlatz(welt: Welt, wunsch: Punkt): Punkt | null {
   const nah = freierPlatz(welt, 'haus', wunsch);
-  if (!stecktFest(welt, nah)) return nah;
-  let bester: Punkt | null = null, weite = Infinity;
-  for (let x = MENSCH.radius; x <= welt.zimmer * HAUS.zimmerBreite - MENSCH.radius; x += 0.1) {
-    for (let z: number = MENSCH.radius; z <= HAUS.tiefe - MENSCH.radius; z += 0.1) {
-      const d = Math.hypot(x - wunsch.x, z - wunsch.z);
-      if (d < weite && !stecktFest(welt, { x, z })) { bester = { x, z }; weite = d; }
-    }
-  }
-  return bester;
+  return stecktFest(welt, nah) ? null : nah;
 }
 
 /** Wem gerade ein Möbel auf den Kopf gestellt wurde, der steht danach daneben. */

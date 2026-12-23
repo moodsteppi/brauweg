@@ -20,7 +20,7 @@
  * Nicht hier: was ein Geschenk im Haus bewirkt (handeln-mensch.ts, moebel.ts).
  */
 import { alienWach } from './bewegung.js';
-import { HAUS, beruehrt, grundflaeche, hausGrenzen, innenwaende, klemme, ueberlappen, umfeldFuer } from './haus.js';
+import { HAUS, beruehrt, grundflaeche, hausGrenzen, innenwaende, klemme, ueberlappen } from './haus.js';
 import type {
   Aktion, GeschenkArt, Kontext, MoebelArt, Punkt, Rechteck, RegelteilFabrik, Teilsicht, Viertel, Welt, WunschArt,
 } from './typen.js';
@@ -111,21 +111,7 @@ function freistellen(welt: Welt, neu: readonly Rechteck[]): void {
   for (const f of welt.menschen) {
     // Wer versteckt ist, klettert oder oben auf dem Turm steht, steckt mit Absicht in einem Möbel.
     if (f.ort !== 'haus' || f.versteckIn !== null || f.zustand === 'klettert' || f.y > radius) continue;
-    const trifft = (p: Punkt, k: Rechteck): boolean =>
-      // Der zweite Vergleich fängt eine Mitte GENAU auf der Kante: Dort teilt kreisGegenRechteck() durch null.
-      beruehrt(p.x, p.z, radius, k) || ueberlappen({ x: p.x, z: p.z, b: radius, t: radius }, k);
-    if (!neu.some((k) => trifft(f, k))) continue;
-    const { grenzen: g, hindernisse: alle } = umfeldFuer('haus', welt.zimmer, welt.moebel);
-    let platz: Punkt | null = freierPlatz(welt, 'haus', f);
-    if (alle.some((k) => trifft(platz!, k))) {
-      platz = null;
-      let weite = Infinity;
-      for (let x = g.x0 + radius; x <= g.x1 - radius; x += LIEFERUNG.raster) for (let z = g.z0 + radius; z <= g.z1 - radius; z += LIEFERUNG.raster) {
-        const d = Math.hypot(x - f.x, z - f.z);
-        if (d < weite && !alle.some((k) => trifft({ x, z }, k))) { platz = { x, z }; weite = d; }
-      }
-    }
-    if (platz) { f.x = platz.x; f.z = platz.z; }
+    if (neu.some((k) => beruehrt(f.x, f.z, radius, k))) Object.assign(f, freierPlatz(welt, 'haus', f));
   }
 }
 

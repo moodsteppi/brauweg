@@ -13,7 +13,7 @@
  *  - Geräusche nur als Zimmer und Stufe, Wünsche erst nach der Wahl, Material nie.
  */
 import { alienWach } from './bewegung.js';
-import { zimmerBei } from './haus.js';
+import { HAUS, zimmerBei } from './haus.js';
 import type {
   AlienSicht, Ereignis, EreignisInhalt, EreignisSicht, LaermSicht, Mensch, MenschSicht, Moebel, MoebelSicht,
   Rolle, Sicht, Sitz, Teilsicht, Tunnel, Welt, Zahlen,
@@ -71,7 +71,7 @@ function moebelSicht(welt: Welt, m: Moebel, rolle: Rolle): MoebelSicht | null {
   // Was eine unsichtbare Figur trägt, würde sie verraten.
   if (alien && traeger && unsichtbar(welt, traeger)) return null;
   // Noch geschlossene Zimmer kennt niemand; Getragenes und Gegriffenes gehört nicht zum Zimmer.
-  if (!traeger && !m.inDerHand && m.x > welt.zimmer * 6) return null;
+  if (!traeger && !m.inDerHand && m.x > welt.zimmer * HAUS.zimmerBreite) return null;
   const unscharf = alien && !imScharfen(welt, m);
   const grob = unscharf && traeger !== undefined;
   const sicht: MoebelSicht = {

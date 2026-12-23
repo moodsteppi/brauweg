@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { laufen, verschieben } from '../src/bewegung.js';
 import { DECKUNG, TISCH, beruehrt, grundflaeche, hausGrenzen, kreisGegenRechteck, moebelHindernisse, sichtFrei, streckeTrifft, ueberlappen, umfeldFuer } from '../src/haus.js';
-import { neueWelt } from '../src/welt.js';
+import type { Punkt, Welt } from '../src/typen.js';
+import { abstand } from '../src/turm.js';
+import { freierPlatz, neueWelt, stelleMoebel } from '../src/welt.js';
 import { EINRICHTUNG, MENSCH, MOEBEL, STARTPLAETZE, DT } from '../src/werte.js';
 import { runde } from './hilfe.js';
 
@@ -14,6 +16,35 @@ test('Kreis gegen Rechteck: daneben, an der Kante, über Eck und mitten darin', 
   const ecke = kreisGegenRechteck(1.1, 0.6, 0.5, kiste)!;
   assert.ok(Math.abs(Math.hypot(ecke.x - 1, ecke.z - 0.5) - 0.5) < 1e-9, 'an der Ecke genau einen Halbmesser entfernt');
   assert.deepEqual(kreisGegenRechteck(0, 0.4, 0.5, kiste), { x: 0, z: 1 }, 'von innen über die nächste Kante hinaus');
+});
+
+test('Kreismitte genau auf einer Kante oder Ecke: heraus, nie NaN', () => {
+  assert.deepEqual(kreisGegenRechteck(1, 0, 0.5, kiste), { x: 1.5, z: 0 });
+  assert.deepEqual(kreisGegenRechteck(-1, 0, 0.5, kiste), { x: -1.5, z: 0 });
+  assert.deepEqual(kreisGegenRechteck(0, 0.5, 0.5, kiste), { x: 0, z: 1 });
+  assert.deepEqual(kreisGegenRechteck(0, -0.5, 0.5, kiste), { x: 0, z: -1 });
+  for (const x of [-1, 1]) for (const z of [-0.5, 0.5]) {
+    const p = kreisGegenRechteck(x, z, 0.5, kiste)!;
+    assert.ok(Number.isFinite(p.x) && Number.isFinite(p.z), `Ecke ${x}/${z}`);
+    assert.ok(beruehrt(x, z, 0.5, kiste));
+    assert.ok(!beruehrt(p.x, p.z, 0.5, kiste), 'danach steht er frei');
+  }
+});
+
+test('freierPlatz gibt nie einen besetzten Platz aus, solange es irgendwo einen freien gibt', () => {
+  // Eigenes Maß statt beruehrt(): Der Fehler saß darin, dass beide dieselbe Rechnung benutzten.
+  const besetzt = (w: Welt, p: Punkt): boolean => umfeldFuer('haus', w.zimmer, w.moebel).hindernisse.some((k) => abstand(p, k) < MENSCH.radius - 2e-3);
+  const w = neueWelt(runde(3).sitze);
+  stelleMoebel(w, 'kommode', 0.3, 3.8, { viertel: 1 });
+  for (let x = 0; x <= 6 + 1e-9; x += 0.05) for (let z = 0; z <= 5 + 1e-9; z += 0.05) {
+    const p = freierPlatz(w, 'haus', { x, z });
+    assert.ok(!besetzt(w, p), `von ${x.toFixed(2)}/${z.toFixed(2)} aus auf ${p.x}/${p.z}`);
+  }
+  // Zwei Zimmer bis oben hin voll: In sechs Metern Umkreis ist nichts frei, im ersten Zimmer schon.
+  w.zimmer = 3;
+  for (let x = 6.25; x < 18; x += 0.5) for (let z = 0.25; z < 5; z += 0.5) stelleMoebel(w, 'hocker', x, z);
+  const weit = freierPlatz(w, 'haus', { x: 17.5, z: 2.5 });
+  assert.ok(weit.x < 6.2 && !besetzt(w, weit), `${weit.x}/${weit.z}`);
 });
 
 test('Laufen gleitet an der Wand entlang und verlässt das Haus nicht', () => {

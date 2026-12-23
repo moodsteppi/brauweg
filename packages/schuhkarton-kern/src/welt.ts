@@ -4,7 +4,7 @@
  */
 import { HAUS, beruehrt, umfeldFuer, zimmerMitte, type Hindernis } from './haus.js';
 import type { Kontext, Mensch, MenschId, Moebel, MoebelArt, Punkt, Sitz, Tag, Viertel, Welt, Zimmer } from './typen.js';
-import { EINRICHTUNG, HERZEN, MENSCH, MOEBEL, STARTPLAETZE, ALIEN, ZEITEN } from './werte.js';
+import { EINRICHTUNG, HERZEN, LIEFERUNG, MENSCH, MOEBEL, STARTPLAETZE, ALIEN, ZEITEN } from './werte.js';
 
 export function neueWelt(sitze: readonly Sitz[]): Welt {
   const mitte = zimmerMitte(1);
@@ -93,7 +93,10 @@ export function loslassen(welt: Welt, f: Mensch): void {
   f.haelt = false;
 }
 
-/** Nächster freier Punkt um den gewünschten herum, in wachsenden Ringen gesucht. */
+/**
+ * Nächster freier Punkt um den gewünschten herum, erst in wachsenden Ringen gesucht, dann im Raster über alles. Der Wunsch
+ * selbst kommt nur dann besetzt zurück, wenn nirgends mehr Platz ist.
+ */
 export function freierPlatz(welt: Welt, ort: 'haus' | 'tisch', wunsch: Punkt): Punkt {
   const { grenzen: g, hindernisse } = umfeldFuer(ort, welt.zimmer, welt.moebel);
   const r = MENSCH.radius;
@@ -107,7 +110,12 @@ export function freierPlatz(welt: Welt, ort: 'haus' | 'tisch', wunsch: Punkt): P
       if (frei(x, z)) return { x, z };
     }
   }
-  return { ...wunsch };
+  let bester = { ...wunsch }, weite = Infinity;
+  for (let x = g.x0 + r; x <= g.x1 - r; x += LIEFERUNG.raster) for (let z = g.z0 + r; z <= g.z1 - r; z += LIEFERUNG.raster) {
+    const d = Math.hypot(x - wunsch.x, z - wunsch.z);
+    if (d < weite && frei(x, z)) { bester = { x, z }; weite = d; }
+  }
+  return bester;
 }
 
 function versetzen(welt: Welt, f: Mensch, ort: 'haus' | 'tisch', wunsch: Punkt): void {
