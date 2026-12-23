@@ -923,8 +923,6 @@ td {
 .doko-pick .doko-handcard { position: static; margin-left: 0; transform: none !important; }
 .doko-sheet-card > .primary { width: 100%; }
 
-
-
 /* =========================================================================
    Tafeln auf dem Filz (Entwurf Doko).
 
@@ -985,8 +983,6 @@ td {
 .doko--lobby {
   overflow: hidden;
 }
-
-
 
 
 /* Chips zum Antippen statt Auswahlfeldern: eine Hand, ein Daumen. */
@@ -1105,36 +1101,6 @@ td {
 .lobby-grossknopf:active,
 .lobby-chip:active {
   transform: translateY(2px);
-}
-
-/* =========================================================================
-   Spielauswahl — derselbe Bau wie der Themen-Tab.
-
-   Vorher: lila Verlauf, gezeichnete SVG-Stillleben, gruene Spielen-Pille.
-   Der Themen-Tab beantwortet dieselbe Frage ("welches Spiel?") mit gemalten
-   Bannern auf einer Holztafel in einer Szene — zwei Antworten, zwei
-   Gestaltungen, und dazwischen ein Tab-Wechsel.
-
-   Jetzt teilen sich beide die Bausteine: `.hub-tafel`, `.hub-themenwahl`,
-   `.hub-themenspiel`. Hier stehen nur noch die drei Dinge, die die
-   Spielauswahl eigen hat: Sie ist ein Vollbild ueber dem Hub, sie traegt ihre
-   Szene selbst, und sie hat den Spielen-Knopf.
-   ========================================================================= */
-
-.spielwahl {
-  position: fixed;
-  inset: 0;
-  margin: 0 auto;
-  max-width: var(--app-breite, 30rem);
-  z-index: 130;
-  display: flex;
-  flex-direction: column;
-  /* Derselbe Ton wie .hub-tab-szene: Er traegt die eine Sekunde, bis das
-     Szenenbild da ist, und er faerbt die Raender, falls es nicht passt. */
-  background: #3a2a18;
-  padding-top: env(safe-area-inset-top);
-  animation: doko-rise 0.2s ease;
-  overflow: hidden;
 }
 
 /* Ladezustand */
@@ -1722,30 +1688,6 @@ td {
   vertical-align: -0.15rem;
 }
 
-/* ---- Profilbild in der Kontoansicht ---- */
-.profile { display: flex; align-items: center; gap: 1rem; }
-
-/* =========================================================================
-   Startbildschirm — Tab-Leiste unten, Trophaeen oben
-   Handy ist der Massstab: Die Flaeche bleibt auch im breiten Browser auf
-   Handybreite begrenzt, der Rest der Seite bleibt dunkler Grund.
-   ========================================================================= */
-
-.front {
-  position: fixed;
-  inset: 0;
-  margin: 0 auto;
-  max-width: var(--app-breite, 30rem);
-  height: 100dvh;
-  max-height: 100dvh;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  /* Grund, falls kein anderes Blatt einen setzt. */
-  background: linear-gradient(180deg, #2eb8ff 0%, #3dd0ff 40%, #4ae0a8 100%);
-  padding-top: env(safe-area-inset-top);
-}
-
 /*
  * Randlos bis an die Bildschirmkante. Die Polsterung von .front-body wird
  * zurueckgenommen, Rundung und heller Ring fallen weg: Beides liess die
@@ -2197,13 +2139,6 @@ td {
 .hub-tafel .muted {
   margin: 0.25rem 0;
   font-size: 0.72rem;
-}
-
-/* Breiter Browser: die Handyflaeche hebt sich vom Grund ab. */
-@media (min-width: 30rem) {
-  .front {
-    box-shadow: 0 0 0 1px var(--line), 0 0 70px rgba(0, 0, 0, 0.55);
-  }
 }
 
 /*
@@ -7860,8 +7795,6 @@ span.hub-angebot-art.poker-jeton-stapel {
   .mm-konfetti { display: none; }
 }
 
-
-
 /* --- Das Heim: drei Seiten auf einem Streifen -----------------------------
    Links die Sammlung, in der Mitte das Menü, rechts "Mehr". Gewischt wird auf
    einer echten Rollfläche mit Rastpunkten — Schwung, Randwiderstand und
@@ -11117,8 +11050,6 @@ span.hub-angebot-art.poker-jeton-stapel {
   .mm-schalter-hilfe { animation: none; }
 }
 
-
-
 /* ==========================================================================
    Filler — Flaechenduell im Nebel (screens/Filler.tsx)
 
@@ -11537,18 +11468,6 @@ span.hub-angebot-art.poker-jeton-stapel {
      ihn verdoppeln. */
   .lobby-tisch {
     margin-bottom: 0;
-  }
-
-  /*
-     Die Spielauswahl ist ein Vollbild über dem Hub und trägt ihre Szene selbst
-     — deshalb darf sie breiter werden, ohne dass der Hub dahinter mitwachsen
-     muss. Gemessen lag sie bei 1440px auf 480px, also 33% der Fläche; die
-     19 Spiele brauchten dabei 3,2 Bildschirmhöhen Scroll.
-
-     72rem und nicht randlos: Ein Banner, das über 1900px läuft, ist kein
-     Knopf mehr, sondern eine Litfaßsäule. */
-  .spielwahl {
-    max-width: 72rem;
   }
 }
 
