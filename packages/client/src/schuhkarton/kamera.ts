@@ -27,7 +27,7 @@ export interface Kameralage {
 const HINTER = { haus: 3.1, tisch: 5.5 } as const;
 const UEBER = { haus: 1.55, tisch: 3 } as const;
 /** Oberer und unterer Bildrand als Steigung: unten gerade noch die Füße, oben das Gesicht des Alien. */
-const RAND = { haus: { oben: 0.74, unten: 0.52 }, tisch: { oben: 0.55, unten: 0.62 } } as const;
+const RAND = { haus: { oben: 0.74, unten: 0.57 }, tisch: { oben: 0.55, unten: 0.62 } } as const;
 
 /** `gier` ist im Haus 0; auf dem Tisch schaut die Kamera vom Haus weg zur Kante. */
 export function menschKamera(f: Punkt3 & { ort: Aufenthalt }, zimmer: Zimmer, gier: number): Kameralage {
@@ -57,20 +57,28 @@ export const gierAufTisch = (f: Punkt, zimmer: Zimmer): number =>
 
 const ALIEN_OEFFNUNG = 36;
 const ALIEN_NEIGUNG = 0.98;
+/** Höhe, auf die die Alien-Kamera zielt, und Luft rund ums Haus. */
+const ALIEN_ZIEL = 1;
+const ALIEN_LUFT = 0.35;
 
 /** `seiten` ist Breite durch Höhe des Bildes. */
 export function alienKamera(zimmer: Zimmer, drehung: number, seiten: number): Kameralage {
   const halb = Math.tan((ALIEN_OEFFNUNG * Math.PI) / 360);
-  const breite = (zimmer * HAUS.zimmerBreite) / 2 + 0.8;
-  const quer = Math.abs(Math.cos(drehung)) * breite + Math.abs(Math.sin(drehung)) * (HAUS.tiefe / 2 + 0.8);
-  const laengs = Math.abs(Math.sin(drehung)) * breite + Math.abs(Math.cos(drehung)) * (HAUS.tiefe / 2 + 0.8);
-  const hoch = laengs * Math.sin(ALIEN_NEIGUNG) + (HAUS.wandHoehe / 2) * Math.cos(ALIEN_NEIGUNG);
-  // Die vordere Hauskante liegt näher an der Kamera als die Mitte und braucht deshalb mehr Platz.
-  const d = Math.max(quer / (halb * seiten), hoch / halb) + laengs * Math.cos(ALIEN_NEIGUNG);
+  const breite = (zimmer * HAUS.zimmerBreite) / 2 + ALIEN_LUFT, tief = HAUS.tiefe / 2 + ALIEN_LUFT;
+  const sinN = Math.sin(ALIEN_NEIGUNG), cosN = Math.cos(ALIEN_NEIGUNG);
+  // So nah wie möglich, aber jede Ecke des Kartons bleibt im Bild, auch die Oberkanten der Wände.
+  let d = 0;
+  for (const x of [-breite, breite]) for (const z of [-tief, tief]) for (const y of [-ALIEN_ZIEL, HAUS.boden + HAUS.wandHoehe + 0.1 - ALIEN_ZIEL]) {
+    const quer = x * Math.cos(drehung) - z * Math.sin(drehung);
+    const zurKamera = x * Math.sin(drehung) + z * Math.cos(drehung);
+    const naeher = zurKamera * cosN + y * sinN;
+    d = Math.max(d, naeher + Math.abs(quer) / (halb * seiten), naeher + Math.abs(y * cosN - zurKamera * sinN) / halb);
+  }
+  const laengs = Math.abs(Math.sin(drehung)) * breite + Math.abs(Math.cos(drehung)) * tief;
   const mitte = { x: (zimmer * HAUS.zimmerBreite) / 2, z: HAUS.tiefe / 2 };
-  const weg = Math.cos(ALIEN_NEIGUNG) * d;
+  const weg = cosN * d;
   return {
-    ort: { x: mitte.x + Math.sin(drehung) * weg, y: 1 + Math.sin(ALIEN_NEIGUNG) * d, z: mitte.z + Math.cos(drehung) * weg },
+    ort: { x: mitte.x + Math.sin(drehung) * weg, y: ALIEN_ZIEL + sinN * d, z: mitte.z + Math.cos(drehung) * weg },
     gier: drehung + Math.PI, neigung: -ALIEN_NEIGUNG, oeffnung: ALIEN_OEFFNUNG, hebung: 0,
     nah: Math.max(1, d - laengs - 3.5),
   };

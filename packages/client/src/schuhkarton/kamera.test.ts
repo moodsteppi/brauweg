@@ -32,14 +32,14 @@ describe('Kameras', () => {
     expect(Math.cos(gierAufTisch({ x: 9, z: 12 }, 3))).toBeCloseTo(1);
     expect(gierAufTisch({ x: 25, z: 2.5 }, 3)).toBeCloseTo(Math.PI / 2);
   });
-  it('das Alien sieht jede Hausecke, bei jeder Zimmerzahl, Drehung und Bildform', () => {
+  it('das Alien sieht jede Hausecke bis zur Wandoberkante, bei jeder Zimmerzahl, Drehung und Bildform', () => {
     for (const zimmer of [1, 2, 3] as const) for (const seiten of [844 / 390, 667 / 375, 16 / 9]) for (let d = -3; d <= 3; d += 0.5) {
       const k = alienKamera(zimmer, d, seiten);
       const halb = Math.tan((k.oeffnung * Math.PI) / 360);
       const blick = { x: Math.sin(k.gier) * Math.cos(k.neigung), y: Math.sin(k.neigung), z: Math.cos(k.gier) * Math.cos(k.neigung) };
       const rechts = { x: -Math.cos(k.gier), z: Math.sin(k.gier) };
-      for (const x of [0, zimmer * 6]) for (const z of [0, 5]) {
-        const v = { x: x - k.ort.x, y: 0.2 - k.ort.y, z: z - k.ort.z };
+      for (const x of [0, zimmer * 6]) for (const z of [0, 5]) for (const y of [0.2, 3.2]) {
+        const v = { x: x - k.ort.x, y: y - k.ort.y, z: z - k.ort.z };
         const tiefe = v.x * blick.x + v.y * blick.y + v.z * blick.z;
         const quer = v.x * rechts.x + v.z * rechts.z;
         const hoch2 = v.x ** 2 + v.y ** 2 + v.z ** 2 - tiefe ** 2 - quer ** 2;

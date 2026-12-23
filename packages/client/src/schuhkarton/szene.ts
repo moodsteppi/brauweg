@@ -5,8 +5,8 @@
  * Güte 'niedrig' (Handy): keine Schattenkarte, dafür ein runder Fleck unter allem, gröbere Auflösung.
  */
 import {
-  ACESFilmicToneMapping, AmbientLight, CircleGeometry, Color, DirectionalLight, DynamicDrawUsage, Group, HemisphereLight,
-  InstancedMesh, Matrix4, MeshBasicMaterial, PCFSoftShadowMap, PerspectiveCamera, Plane, Raycaster, Scene, SpotLight,
+  AmbientLight, CircleGeometry, Color, DirectionalLight, DynamicDrawUsage, Group, HemisphereLight,
+  InstancedMesh, Matrix4, MeshBasicMaterial, PCFShadowMap, PerspectiveCamera, Plane, Raycaster, Scene, SpotLight,
   Vector2, Vector3, WebGLRenderer,
 } from 'three';
 
@@ -84,10 +84,8 @@ export class Szene {
     const { guete, halter } = v, fein = guete === 'hoch';
     this.renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio || 1, fein ? 2 : 1.5));
-    this.renderer.toneMapping = ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.15;
     this.renderer.shadowMap.enabled = fein;
-    this.renderer.shadowMap.type = PCFSoftShadowMap;
+    this.renderer.shadowMap.type = PCFShadowMap;
     halter.append(this.renderer.domElement);
 
     this.szene.background = HIMMEL.tag.clone();
@@ -336,13 +334,14 @@ export class Szene {
   }
 
   private stelleLicht(s: Sicht, dt: number): void {
+    // Ohne Tonwertkurve: Volles Tageslicht ergibt in der Summe rund π, eine Fläche zeigt dann genau ihre Farbe.
     this.tageslicht = daempfe(this.tageslicht, s.uhr.phase === 'nacht' ? 0 : 1, dt, 1.6);
     const l = this.tageslicht;
     this.haus.tageslicht(l);
     this.tisch.tageslicht(l);
-    this.himmel.intensity = mische(0.12, 1.5, l);
-    this.grund.intensity = mische(1.1, 0, l);
-    this.sonne.intensity = mische(0.18, 2.1, l);
+    this.himmel.intensity = mische(0.35, 1.9, l);
+    this.grund.intensity = mische(1.0, 0, l);
+    this.sonne.intensity = mische(0.35, 1.75, l);
     (this.szene.background as Color).lerpColors(HIMMEL.nacht, HIMMEL.tag, l);
   }
 

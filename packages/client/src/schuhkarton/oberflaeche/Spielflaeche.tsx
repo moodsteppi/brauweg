@@ -82,8 +82,8 @@ export function Spielflaeche({ kopf, lage, ablauf, tu, onVerlassen, onSzene }: S
             if (!stil) return;
             stil.setProperty('--sk-x', `${((s?.x ?? 0.5) * 100).toFixed(2)}%`);
             stil.setProperty('--sk-y', `${((s?.y ?? 0.5) * 100).toFixed(2)}%`);
-            stil.setProperty('--sk-rx', `${((s?.rx ?? 0) * 100).toFixed(2)}%`);
-            stil.setProperty('--sk-ry', `${((s?.ry ?? 0) * 100).toFixed(2)}%`);
+            stil.setProperty('--sk-rx', `${Math.max(0.1, (s?.rx ?? 0) * 100).toFixed(2)}%`);
+            stil.setProperty('--sk-ry', `${Math.max(0.1, (s?.ry ?? 0) * 100).toFixed(2)}%`);
           },
         } : {}),
       });
