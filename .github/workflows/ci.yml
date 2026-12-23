@@ -341,6 +341,13 @@ jobs:
     if: ${{ !startsWith(github.head_ref, 'rueckfluss-') }}
     name: Bauen und prüfen
     runs-on: ubuntu-latest
+    # Ohne Grenze laeuft ein haengender Testprozess sechs Stunden — so lange
+    # gibt GitHub einem Job von sich aus. Am 23.12.2026 wartete `node --test`
+    # lokal ewig auf drei Dateien, deren Datenbank niemand schloss (behoben in
+    # test/helpers.ts); in der CI haette das sechs Stunden Kontingent
+    # gekostet statt eines roten Hakens. Die laengsten Laeufe vorher lagen bei
+    # gut einer Stunde, die Grenze liegt deutlich darueber.
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
 
