@@ -21,7 +21,7 @@ import { grundflaeche, hausGrenzen, klemme, zimmerBei, zimmerMitte } from '../ha
 import type {
   Aktion, BotKontext, MenschId, MenschSicht, MoebelSicht, Phase, Punkt, RegelteilFabrik, Sicht, Teilsicht,
 } from '../typen.js';
-import { MOEBEL, PAKET_WEG, TUNNEL_WEG, WUENSCHE } from '../werte.js';
+import { MOEBEL, PAKET_WEG, TISCHFLUCHT, TUNNEL_WEG, WUENSCHE } from '../werte.js';
 import { eins, weit, zwischen } from './gemeinsam.js';
 import { ALIEN_BOT as A, HAND } from './werte.js';
 
@@ -55,7 +55,7 @@ interface Kopf {
   hebenUm: number;
   gehoben: number;
   /** Zu dieser Kiste: schütteln oder nicht, und wann. */
-  kiste: { id: number; um: number | null } | null;
+  kiste: { id: number; um: number | null; /** Schaut er ihr am Ende zu, und greift er sich dann, wer danebensteht? */ achtsam: boolean; heben: boolean; /** Stand eben noch jemand daneben? */ daneben: number | null } | null;
   turmUm: number | null;
   becher: { ab: number; wer: MenschId | null; letzte: Punkt | null; um: number; tempo: Punkt };
   lampeUm: number;
@@ -214,7 +214,7 @@ export const botAlien: RegelteilFabrik<BotKontext> = () => {
       const draussen = s.menschen.filter((f) => f.ort === 'tisch' && f.zustand !== 'gefangen');
       const ziel = draussen.find((f) => f.id === b.wer) ?? draussen[0];
       if (!ziel) return;
-      if (b.wer !== ziel.id) { b.wer = ziel.id; b.ab = k.zeit + zwischen(k, B.reaktion); b.letzte = null; ruhe(); }
+      if (b.wer !== ziel.id) { b.wer = ziel.id; b.ab = k.zeit + zwischen(k, B.reaktion); b.letzte = null; }
       // Wie schnell es läuft, sieht er am Weg seit dem letzten Blick; unscharf ist das nur grob.
       if (b.letzte && k.zeit > b.um) {
         const f = ziel.unscharf ? 0.3 : 0.6, dt = k.zeit - b.um;
@@ -225,7 +225,9 @@ export const botAlien: RegelteilFabrik<BotKontext> = () => {
       tu({ art: 'blick', x: ziel.x, z: ziel.z });
       kopf.schau = { ort: { x: ziel.x, z: ziel.z }, wem: ziel.id, bis: 0 };
       if (k.zeit < b.ab || a.becher?.unten) return;
-      const hin = { x: ziel.x + b.tempo.x * B.voraus + zitter() * (B.fehler / A.zittern), z: ziel.z + b.tempo.z * B.voraus + zitter() * (B.fehler / A.zittern) };
+      // So lange braucht der Becher noch: der Weg dorthin, dann das Fallen.
+      const voraus = B.voraus + weit(a.becher ?? a.hand, ziel) / TISCHFLUCHT.becherTempo;
+      const hin = { x: ziel.x + b.tempo.x * voraus + zitter() * (B.fehler / A.zittern), z: ziel.z + b.tempo.z * voraus + zitter() * (B.fehler / A.zittern) };
       const nah = a.becher !== null && weit(a.becher, hin) < B.nah;
       tu({ art: 'becher', ...hin, unten: nah });
       if (nah) b.ab = k.zeit + zwischen(k, B.nachsetzen) + 0.5;
@@ -345,8 +347,9 @@ export const botAlien: RegelteilFabrik<BotKontext> = () => {
       const kiste = s.wege.paket.kiste;
       if (kiste !== null) {
         const bis = s.wege.paket.abholungUm;
-        if (kopf.kiste?.id !== kiste) kopf.kiste = { id: kiste, um: k.zufall() < A.kiste.anteil ? bis - zwischen(k, A.kiste.vorher) : null };
+        if (kopf.kiste?.id !== kiste) kopf.kiste = { id: kiste, um: k.zufall() < A.kiste.anteil ? bis - zwischen(k, A.kiste.vorher) : null, achtsam: k.zufall() < A.kiste.achtsam, heben: k.zufall() < A.kiste.heben, daneben: null };
         const m = s.moebel.find((o) => o.id === kiste), um = kopf.kiste.um;
+        if (m && kopf.kiste.achtsam && bis - k.zeit < A.kiste.hinsehen && zuKiste(m, bis - k.zeit)) return;
         if (m && um !== null && k.zeit >= um) {
           kopf.kiste.um = null;
           if (k.zeit < bis - PAKET_WEG.schuettelSperre && s.teile.paket?.schuettelnFrei) { schaue(m); drueck({ art: 'schuetteln', moebel: m.id }); return; }
@@ -356,7 +359,8 @@ export const botAlien: RegelteilFabrik<BotKontext> = () => {
       // Wünsche: nicht sofort, und nie in den letzten Sekunden erst.
       const offen = s.wuensche.gewaehlt.some((_, i) => !s.wuensche.erfuellt[i]);
       if (offen && kopf.regalUm === Infinity) kopf.regalUm = k.zeit + zwischen(k, A.regal);
-      if (offen && k.zeit >= kopf.regalUm && s.uhr.rest > 8) {
+      const kisteGeht = kiste !== null && kopf.kiste!.achtsam && s.wege.paket.abholungUm - k.zeit < A.kiste.keinRegal;
+      if (offen && k.zeit >= kopf.regalUm && s.uhr.rest > 8 && !kisteGeht) {
         if (drueck({ art: 'regal', auf: true })) { ruhe(); beginne({ art: 'regal', ab: k.zeit + zwischen(k, A.waehlen) }); }
         return;
       }
@@ -386,6 +390,29 @@ export const botAlien: RegelteilFabrik<BotKontext> = () => {
         return;
       }
       umsehen();
+    }
+
+    /** Die letzten Sekunden der Kiste: Wer danebensteht, wird vielleicht hochgehoben; wer dort verschwindet, sitzt wohl darin. */
+    function zuKiste(m: MoebelSicht, rest: number): boolean {
+      const kk = kopf.kiste!, K = A.kiste;
+      const wer = s.menschen.find((f) => f.ort === 'haus' && !f.unscharf && rand(f, m) < K.nah);
+      if (wer) {
+        if (kk.heben && kopf.gehoben < A.heben.jeTag && !eigen.gehobenHeute.includes(wer.id)) {
+          kk.heben = false;
+          kk.daneben = k.zeit;
+          kopf.hebenUm = k.zeit + zwischen(k, A.heben.pause);
+          beginne({ art: 'heben', wer: wer.id, bis: k.zeit + A.heben.dauer, hielt: false, halteBis: 0 });
+          return true;
+        }
+        kk.daneben = k.zeit;
+      } else if (kk.daneben !== null && weit(a.blick, m) < 1 && k.zeit - kk.daneben < K.verschwunden && rest > K.pruefenBis && eigen.pruefungenRest > 0) {
+        kk.daneben = null;
+        if (k.zufall() < K.pruefen) { beginne({ art: 'pruefen', moebel: m.id, gedrueckt: false }); return true; }
+      }
+      schaue(m);
+      // Die Hand wartet schon dort, wo die Kiste gleich abgestellt wird.
+      if (rest < K.handBereit) fuehre(PAKET_WEG.ablage, A.schweben, false); else ruhe();
+      return rest > K.vorherAnderes || rest < K.handBereit;
     }
 
     /** Der Blick folgt eine Weile einer Figur, dann einem Möbel, das ihm komisch vorkommt, dann irgendwem. */

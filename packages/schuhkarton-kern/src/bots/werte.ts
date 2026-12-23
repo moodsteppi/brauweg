@@ -42,14 +42,14 @@ export const MENSCH_BOT = {
   herausschluepfen: 0.5,
   /** So lange wartet er, dass das Alien wegsieht, bevor er Material holt. */
   geduld: [4, 12] as Spanne,
-  graben: { laut: 0.72, leise: 0.35, zuZweitBis: 0.3, ende: 1 },
-  /** Kiste: ab wann er sich in die Nähe stellt, und wie oft er schon nachts statt im letzten Augenblick einsteigt. */
-  kiste: { naehe: 14, nachts: 0.55, vorlauf: 0.3 },
+  graben: { laut: [0.65, 0.95] as Spanne, leise: 0.35, zuZweitBis: 0.3, ende: 1 },
+  /** Kiste: ab wann er sich in die Nähe stellt, wie oft er schon nachts einsteigt, und wie oft er sich vor den Augen des Alien traut. */
+  kiste: { naehe: 14, nachts: 0.55, vorlauf: 0.3, mut: 0.4 },
   turm: { luft: 0.35, ablage: 1.4, vorschub: 0.55 },
   /** Auf dem letzten Tag gibt es kein Warten auf die Nacht mehr. Ab hier (Rest in Sekunden) geht es trotz Blick los. */
   letzteChance: 28,
   schlendern: { warten: [0.5, 3] as Spanne, zimmerwechsel: 0.35 },
-  zeichen: { anteil: 0.35, pause: 9, folgen: 7, still: 2.5 },
+  zeichen: { anteil: 0.35, pause: 9, folgen: 7, still: 2.5, stampfen: [0.5, 1.8] as Spanne },
   /** Auf dem Tisch: Haken schlagen, so lang und so schräg (Anteil quer zur Laufrichtung). */
   haken: { dauer: [0.5, 1.2] as Spanne, quer: 0.75, becherNah: 1.5, kante: 5 },
 } as const;
@@ -87,8 +87,13 @@ export const ALIEN_BOT = {
   heben: { frueh: 14, pause: [22, 50] as Spanne, jeTag: 2, anteil: 0.35, halten: [2, 4.5] as Spanne, dauer: 4, voraus: 0.2 },
   /** Kippen: nur einmal je Runde, deshalb erst spät oder gegen einen fertigen Turm. */
   kippen: { abTag: 3, verdacht: 3.2, turmStufen: 3 },
-  kiste: { anteil: 0.6, vorher: [4.6, 10] as Spanne },
+  /** Die Kiste vor dem Abholen: schütteln (Anteil, wie lange vorher) und, wenn er daran denkt, bis zuletzt hinsehen. */
+  kiste: {
+    anteil: 0.6, vorher: [4.6, 10] as Spanne, achtsam: 0.65, hinsehen: 5.5, nah: 1.4, heben: 0.5, verschwunden: 1.2,
+    pruefen: 0.6, pruefenBis: 2.6, handBereit: 1, vorherAnderes: 1,
+    keinRegal: 12,
+  },
   turmSehen: [0.8, 2.6] as Spanne,
-  becher: { reaktion: [0.45, 0.95] as Spanne, fehler: 0.55, nachsetzen: [0.25, 0.6] as Spanne, nah: 1.6, voraus: 0.9 },
+  becher: { reaktion: [0.45, 0.95] as Spanne, fehler: 0.55, nachsetzen: [0.25, 0.6] as Spanne, nah: 1.6, voraus: 0.5 },
   lampe: { schwenk: 1.6, wechsel: [0.7, 1.3] as Spanne },
 } as const;

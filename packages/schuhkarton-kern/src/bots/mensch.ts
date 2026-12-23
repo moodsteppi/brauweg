@@ -58,8 +58,12 @@ interface Kopf {
   umweg: { bis: number; ort: Punkt } | null;
   wunschUm: number;
   grabpause: boolean;
+  /** So laut darf es heute Nacht werden, bevor er aussetzt. */
+  grabLaut: number;
   kisteVorlauf: number;
   kisteNachts: boolean;
+  kisteMut: boolean;
+  stampfAb: number | null;
   zeichenAb: number;
   ruf: { wem: MenschId; bis: number } | null;
   haken: { bis: number; seite: number; kante: Punkt | null };
@@ -68,7 +72,7 @@ interface Kopf {
 const neuerKopf = (k: BotKontext): Kopf => ({
   blickUm: k.zeit + zwischen(k, HAND.reaktion), druckAb: 0, pauseBis: 0, phase: null, tat: null, laune: new Map(), gesperrt: new Map(),
   richtung: { x: 0, z: 0 }, haelt: false, gefahrAb: null, ruheBis: 0, schluepft: null, fest: { x: 0, z: 0, um: 0, mal: 0 },
-  ausweichen: null, umweg: null, wunschUm: 0, grabpause: false, kisteVorlauf: 0, kisteNachts: false, zeichenAb: 0, ruf: null,
+  ausweichen: null, umweg: null, wunschUm: 0, grabpause: false, grabLaut: B.graben.laut[0], kisteVorlauf: 0, kisteNachts: false, kisteMut: false, stampfAb: null, zeichenAb: 0, ruf: null,
   haken: { bis: 0, seite: 1, kante: null },
 });
 
@@ -181,7 +185,7 @@ function vorschlaege(k: BotKontext, s: Sicht, ich: MenschSicht, kopf: Kopf): { v
   const kiste = moebelMit(s, paket.kiste);
   if (kiste && paket.insasse === null && liegtFrei(s, kiste)) {
     const bis = paket.abholungUm - s.zeit;
-    if (bis < PAKET_WEG.schuettelSperre - kopf.kisteVorlauf || (nacht && kopf.kisteNachts && s.uhr.rest < B.kiste.naehe)) dazu({ art: 'kiste', moebel: kiste.id }, N.kiste, kiste);
+    if ((bis < PAKET_WEG.schuettelSperre - kopf.kisteVorlauf && (eilt || kopf.kisteMut || unbeobachtet(s, kiste))) || (nacht && kopf.kisteNachts && s.uhr.rest < B.kiste.naehe)) dazu({ art: 'kiste', moebel: kiste.id }, N.kiste, kiste);
     else if (bis < B.kiste.naehe) dazu({ art: 'naheKiste', moebel: kiste.id }, N.naheKiste, kiste);
   }
 
@@ -322,8 +326,10 @@ export const botMensch: RegelteilFabrik<BotKontext> = () => {
       kopf.phase = s.uhr.phase;
       kopf.wunschUm = k.zeit + zwischen(k, B.wunsch.erster);
       kopf.kisteNachts = k.zufall() < B.kiste.nachts;
+      kopf.kisteMut = k.zufall() < B.kiste.mut;
       kopf.kisteVorlauf = B.kiste.vorlauf + k.zufall();
       kopf.grabpause = false;
+      kopf.grabLaut = zwischen(k, B.graben.laut);
     }
     for (const f of s.menschen) if (f.id !== ich.id && f.zeichen === 'hierher') kopf.ruf = { wem: f.id, bis: k.zeit + B.zeichen.folgen };
 
@@ -340,7 +346,12 @@ export const botMensch: RegelteilFabrik<BotKontext> = () => {
     if (ich.ort === 'tisch') { kopf.tat = null; lass(); return fliehen(); }
 
     abstimmen();
-    if (s.alien.becher && s.menschen.some((f) => f.ort === 'tisch')) zeige('achtung', true);
+    // Stampfen lenkt den Becher ab, solange ein anderer draußen rennt. Auch dafür braucht er einen Augenblick.
+    if (!s.alien.becher) kopf.stampfAb = null;
+    else if (s.menschen.some((f) => f.ort === 'tisch')) {
+      kopf.stampfAb ??= k.zeit + zwischen(k, B.zeichen.stampfen);
+      if (k.zeit >= kopf.stampfAb) zeige('achtung', true);
+    }
     if (ich.zustand === 'klettert') { if (!kopf.haelt) halte(); return; }
 
     // ---- 2. Die Hand kommt
@@ -470,7 +481,7 @@ export const botMensch: RegelteilFabrik<BotKontext> = () => {
 
     function graben(v: { ort: Punkt; moebel: number | null }): void {
       const da = (p: Punkt): boolean => weit(p, v.ort) <= TUNNEL.reichweite - 0.1;
-      if (s.laerm.pegel > B.graben.laut || s.alien.wach) kopf.grabpause = true;
+      if (s.laerm.pegel > kopf.grabLaut || s.alien.wach) kopf.grabpause = true;
       else if (s.laerm.pegel < B.graben.leise) kopf.grabpause = false;
       if (!geh(v.ort, da)) return;
       if (kopf.grabpause) return lass();
