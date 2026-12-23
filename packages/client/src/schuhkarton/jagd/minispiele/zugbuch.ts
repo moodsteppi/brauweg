@@ -54,11 +54,15 @@ export class Zugbuch {
   /** Restliche Sperre in Sekunden. */
   rest(jetzt: number): number { return Math.max(0, this.sperreBis - jetzt); }
 
-  /** Nimmt einen Zug an. Kommt er zu dicht auf den letzten guten, geht er etwas später hinaus (siehe `schicke`). */
-  zug(zug: SpielZug, urteil: Urteil, jetzt: number): Regung {
+  /**
+   * Nimmt einen Zug an. Kommt er zu dicht auf den letzten guten, geht er etwas später hinaus (siehe `schicke`).
+   * `ziel`: so viele Punkte sind es danach. Die Suppe nennt ihre Rundenzahl selbst: Wer kurz zurückrührt, kommt über dieselbe
+   * volle Runde zweimal, und "einer mehr als eben" wäre dann ein Punkt, den der Server nicht kennt.
+   */
+  zug(zug: SpielZug, urteil: Urteil, jetzt: number, ziel = this.punkte + 1): Regung {
     if (urteil === 'nichts' || this.gesperrt(jetzt)) return null;
-    if (urteil === 'weiter') { this.tu(++this.nr, zug); return null; }
-    this.offene.push({ zug, urteil, nr: null, um: jetzt, ziel: this.punkte + (urteil === 'gut' ? 1 : 0) });
+    if (urteil === 'weiter' || (urteil === 'gut' && ziel <= this.punkte)) { this.tu(++this.nr, zug); return null; }
+    this.offene.push({ zug, urteil, nr: null, um: jetzt, ziel: urteil === 'gut' ? ziel : this.punkte });
     this.schicke(jetzt);
     if (urteil === 'falsch') { this.sperre(jetzt); return 'fehler'; }
     this.gefeiert = this.punkte;

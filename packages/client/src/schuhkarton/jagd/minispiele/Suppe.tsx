@@ -83,8 +83,10 @@ export function Suppe({ aufgabe, punkte, unterwegs, gesperrt, fertig, vormachen,
       gesendet.current = t;
       const zug = { spiel: 'suppe', winkel: f.winkel } as const;
       const urteil = spielZug(eigene.current, zug, t);
-      // Meint das Gerät, es seien schon sechs Runden, zählt trotzdem der Server; der braucht die Züge noch.
-      melde(zug, urteil === 'nichts' ? 'weiter' : urteil, wo(l.winkel, 70));
+      // Die letzte Runde gilt erst, wenn der Server sie meldet: Läge das Gerät eine Spur vor ihm, nähme die Bühne den Finger zu
+      // früh weg, und die fehlenden Grad kämen nie an. Bis dahin geht jeder Zug hinaus, auch wenn die eigene Rechnung fertig ist.
+      const runde = Math.floor(Math.abs(eigene.current.gedreht) + 1e-6), letzte = urteil === 'gut' && runde >= aufgabe.anzahl;
+      melde(zug, urteil === 'nichts' || letzte ? 'weiter' : urteil, wo(l.winkel, 70), runde);
     }
     const hast = gesperrt ? 1 : Math.max(aufgabe && !f ? aufgabe.hast : 0, hastJetzt(eigene.current, t) / SPIEL.suppe.vorsprung);
     hastring.current?.setAttribute('stroke-dashoffset', (RING * (1 - Math.min(1, hast))).toFixed(1));
@@ -112,7 +114,7 @@ export function Suppe({ aufgabe, punkte, unterwegs, gesperrt, fertig, vormachen,
       <circle ref={hastring} cx={TOPF.x} cy={TOPF.y} r={RAND - 6} fill="none" stroke="#e8532f" strokeWidth="10" strokeDasharray={RING} strokeDashoffset={RING} transform={`rotate(-90 ${TOPF.x} ${TOPF.y})`} />
       {SCHAUM.map((s, i) => (
         <g key={i} transform={`translate(${s.x} ${s.y}) rotate(${s.dreh})`}>
-          <g className="skm-schaum" data-weg={i < punkte || undefined}>
+          <g className="skm-schaum" data-weg={fertig || i < punkte || undefined}>
             <path d="M-46 14C-58 -2 -44 -20 -28 -16C-22 -36 4 -38 12 -22C28 -34 50 -18 42 0C54 8 44 22 30 19C18 28 -4 26 -10 19C-24 28 -42 26 -46 14Z" fill={FARBE.creme} {...STRICH} />
             <path d="M-28 -2Q-22 -12 -12 -6M8 -8Q18 -14 24 -4M-10 10Q0 4 8 10" fill="none" stroke="#dcc394" strokeWidth="3" strokeLinecap="round" />
           </g>

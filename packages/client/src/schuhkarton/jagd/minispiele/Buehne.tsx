@@ -26,8 +26,11 @@ export interface Spielteil<A extends SpielSicht> {
   fertig: boolean;
   /** Die Hand macht noch vor, was zu tun ist. */
   vormachen: boolean;
-  /** Meldet einen Zug mit dem Urteil der Regeln; `wo` ist die Stelle, an der es funkt. */
-  melde(zug: SpielZug, urteil: Urteil, wo?: Ort): Regung;
+  /**
+   * Meldet einen Zug mit dem Urteil der Regeln; `wo` ist die Stelle, an der es funkt.
+   * `ziel`: so viele Punkte sind es danach, falls das nicht einfach einer mehr ist (siehe zugbuch.ts).
+   */
+  melde(zug: SpielZug, urteil: Urteil, wo?: Ort, ziel?: number): Regung;
   /** Fehler ohne eigenen Zug (der Becher läuft über). */
   fehler(): void;
 }

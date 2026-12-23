@@ -54,6 +54,7 @@ export function Socken({ aufgabe, unterwegs, gesperrt, fertig, vormachen, melde 
   const paar = ((): [number, number] | null => {
     if (!vormachen || !lage) return null;
     for (let a = 0; a < lage.socken.length; a++) for (let b = a + 1; b < lage.socken.length; b++) {
+      if (lage.weg[a] || lage.weg[b]) continue;
       if (lage.socken[a]!.farbe === lage.socken[b]!.farbe && lage.socken[a]!.muster === lage.socken[b]!.muster) return [a, b];
     }
     return null;

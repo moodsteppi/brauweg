@@ -1,0 +1,279 @@
+/** Die fünf Minispiele mit dem Finger gespielt, gegen eine echte Runde. Die Bühne liegt hier 1 : 1 im Bild (720 × 360 ab 0, 0). */
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { leseAktion } from '@brauweg/schuhkarton-kern/jagd/protokoll';
+import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
+import type { Aktion, PflichtSicht, PflichtStufe, SpielArt, SpielSicht } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { DT, SPIELE, WEG } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import de from '../../../i18n/de/schuhkarton-minispiele';
+import en from '../../../i18n/en/schuhkarton-minispiele';
+import { BREITE, HOEHE, aufBuehne, type Ort } from './Buehne';
+import { Minispiel } from './Minispiel';
+
+const STUFEN: readonly PflichtStufe[] = ['ruf', 'geht', 'weg', 'kommt'];
+type Eigen = NonNullable<PflichtSicht['eigen']>;
+const runden = new Map<string, number>();
+
+/** Eine Runde an der gewünschten Stufe, dazu der Bildschirm des Alien. Eine Sicht kommt um `leitung` Takte verspätet an. */
+class Tisch {
+  readonly r: Runde;
+  readonly getan: Aktion[] = [];
+  private readonly unterwegs: Aktion[][] = [];
+  private readonly sichten: ReturnType<Runde['sichtFuer']>[] = [];
+  private readonly neu: (e: React.ReactElement) => void;
+  private jetzige: Aktion[] = [];
+  constructor(readonly art: SpielArt, ab: PflichtStufe = 'weg', private readonly leitung = 0) {
+    let startwert = runden.get(art) ?? 0;
+    for (;; startwert++) {
+      const r = new Runde({ startwert, sitze: [{ rolle: 'alien', name: 'A', bot: false }, { rolle: 'mensch', name: 'M', bot: true }, { rolle: 'mensch', name: 'N', bot: true }] });
+      while (!r.welt.alien.pflicht && !r.vorbei) r.schritt();
+      if (r.welt.alien.pflicht?.spiel !== art) continue;
+      runden.set(art, startwert);
+      while (STUFEN.indexOf(r.welt.alien.pflicht.stufe) < STUFEN.indexOf(ab)) r.schritt();
+      this.r = r;
+      break;
+    }
+    this.neu = render(this.bild()).rerender;
+  }
+  private bild(): React.ReactElement {
+    this.sichten.push(structuredClone(this.r.sichtFuer(0, this.r.letztesEreignis)));
+    const s = this.sichten[Math.max(0, this.sichten.length - 1 - this.leitung)]!;
+    return <Minispiel pflicht={s.alien.pflicht} zeit={s.zeit} tu={(a) => { this.getan.push(a); this.jetzige.push(a); }} />;
+  }
+  takt(n = 1): void {
+    for (let i = 0; i < n; i++) {
+      this.unterwegs.push(this.jetzige);
+      this.jetzige = [];
+      if (this.unterwegs.length > this.leitung) for (const a of this.unterwegs.shift()!) this.r.handeln(0, leseAktion(JSON.parse(JSON.stringify(a)))!);
+      this.r.schritt();
+      act(() => { this.neu(this.bild()); vi.advanceTimersByTime(DT * 1000); });
+    }
+  }
+  sekunden(s: number): void { this.takt(Math.round(s / DT)); }
+  get eigen(): Eigen { return this.r.sichtFuer(0, this.r.letztesEreignis).alien.pflicht!.eigen!; }
+  /** Die Aufgabe, wie sie zuletzt auf dem Bildschirm ankam. */
+  aufgabe<A extends SpielArt>(_art: A): Extract<SpielSicht, { art: A }> { return this.eigen.aufgabe as Extract<SpielSicht, { art: A }>; }
+  get punkte(): number { return document.querySelectorAll('.skm-punkte i[data-an]').length; }
+  get warnt(): boolean { return document.querySelector('.skm-warnrand[data-an]') !== null; }
+}
+
+const flaeche = (): Element => document.querySelector('.skm-finger')!;
+const an = (o: Ort, mehr = {}): object => ({ clientX: o.x, clientY: o.y, pointerId: 1, button: 0, ...mehr });
+const runter = (o: Ort, mehr = {}): void => { fireEvent.pointerDown(flaeche(), an(o, mehr)); };
+const zieh = (o: Ort, mehr = {}): void => { fireEvent.pointerMove(flaeche(), an(o, mehr)); };
+const hoch = (o: Ort, mehr = {}): void => { fireEvent.pointerUp(flaeche(), an(o, mehr)); };
+const tippe = (o: Ort): void => { runter(o); hoch(o); };
+
+const KANNE: Ort = { x: 250, y: 150 };
+const fliegeBei = (a: { x: number; y: number }): Ort => ({ x: 120 + a.x * 480, y: 58 + a.y * 294 });
+const imTopf = (w: number, weite = 70): Ort => ({ x: 360 + Math.cos(w) * weite, y: 206 + Math.sin(w) * weite });
+const kabel = (i: number): Ort => ({ x: 176, y: 100 + i * 70 }), stecker = (i: number): Ort => ({ x: 544, y: 100 + i * 70 });
+const socke = (i: number): Ort => (i < 5 ? { x: 96 + i * 126, y: 126 } : { x: 159 + (i - 5) * 126, y: 268 });
+const paar = (a: Extract<SpielSicht, { art: 'socken' }>, gleich = true): [number, number] => {
+  for (let i = 0; i < 9; i++) for (let j = i + 1; j < 9; j++) if (!a.socken[i]!.weg && !a.socken[j]!.weg && (a.socken[i]!.muster === a.socken[j]!.muster) === gleich) return [i, j];
+  throw new Error('kein Paar');
+};
+const passt = (a: Extract<SpielSicht, { art: 'kabel' }>, i: number): number => a.stecker.findIndex((s) => s.form === a.kabel[i]!.form);
+
+/** Ein guter Zug, so wie ein Finger ihn macht. */
+function guterZug(t: Tisch): void {
+  switch (t.art) {
+    case 'kessel': {
+      const b = t.aufgabe('kessel').becher!;
+      runter(KANNE);
+      t.sekunden((b.von + b.bis) / 2 / b.tempo);
+      hoch(KANNE);
+      return;
+    }
+    case 'fliege': tippe(fliegeBei(t.aufgabe('fliege'))); return;
+    case 'kabel': {
+      const a = t.aufgabe('kabel'), i = a.verbunden.indexOf(null), wo = stecker(passt(a, i));
+      runter(kabel(i)); zieh({ x: 360, y: 200 }); zieh(wo); hoch(wo);
+      return;
+    }
+    case 'socken': { const [i, j] = paar(t.aufgabe('socken')); tippe(socke(i)); tippe(socke(j)); return; }
+    case 'suppe': {
+      const vorher = t.punkte;
+      let w = 0;
+      runter(imTopf(w));
+      for (let i = 0; i < 60 && t.punkte === vorher; i++) { t.takt(); w += 2 * Math.PI * 1.1 * DT; zieh(imTopf(w)); }
+      hoch(imTopf(w));
+    }
+  }
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['performance', 'requestAnimationFrame', 'cancelAnimationFrame', 'setTimeout', 'clearTimeout', 'Date'] });
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: BREITE, height: HOEHE } as DOMRect);
+});
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.useRealTimers(); });
+
+describe.each(SPIELE)('%s', (art) => {
+  it.each([0, 3])('lässt sich mit einem Finger durchspielen (Leitung %i Takte je Richtung)', (leitung) => {
+    const t = new Tisch(art, 'weg', leitung);
+    t.sekunden(0.5);
+    for (let i = 0; i < 9 && !t.eigen.fertig && t.r.welt.alien.pflicht!.stufe === 'weg'; i++) { guterZug(t); t.takt(2 * leitung + 4); }
+    expect(t.eigen.fertig).toBe(true);
+    expect(document.querySelector('.skm-kopf')!.textContent).toBe(de['schuhkarton.minispiel.geschafft']);
+    expect(t.punkte).toBe(document.querySelectorAll('.skm-punkte i').length);
+    expect(t.getan.every((a) => leseAktion(JSON.parse(JSON.stringify(a))) !== null)).toBe(true);
+    const nr = t.getan.map((a) => (a as Extract<Aktion, { art: 'spiel' }>).nr);
+    expect(nr).toEqual([...new Set(nr)].sort((a, b) => a - b));
+  });
+
+  it('zeigt vorher, wie es geht, und hört auf, sobald man selbst anfängt', () => {
+    const t = new Tisch(art);
+    const ringe = (): string[] => { const r: string[] = []; for (let i = 0; i < 60; i++) { t.takt(); r.push(document.querySelector<SVGGElement>('.skm-ring')!.style.opacity); } return r; };
+    expect(ringe()).toContain('1');
+    runter({ x: 5, y: 5 }); hoch({ x: 5, y: 5 });
+    t.sekunden(1);
+    expect(ringe()).not.toContain('1');
+  });
+
+  it('nimmt außerhalb von „weg“ nichts an', () => {
+    const t = new Tisch(art, 'geht');
+    t.takt(4);
+    tippe(kabel(0)); tippe(socke(0)); tippe(socke(1));
+    t.takt(4);
+    expect(t.getan).toEqual([]);
+  });
+});
+
+describe('Fehler', () => {
+  it('Kessel: zu früh losgelassen', () => {
+    const t = new Tisch('kessel');
+    t.sekunden(0.5); runter(KANNE); t.sekunden(0.3); hoch(KANNE);
+    expect(t.warnt).toBe(true);
+    t.sekunden(0.2);
+    expect(t.eigen.sperre).toBeGreaterThan(0);
+    t.sekunden(1);
+    expect(t.warnt).toBe(false);
+  });
+  it('Kessel: nie losgelassen, der Becher läuft über', () => {
+    const t = new Tisch('kessel');
+    runter(KANNE); t.sekunden(2.2);
+    expect(t.punkte).toBe(0);
+    expect(t.eigen.aufgabe).toMatchObject({ voll: 0, haeltSeit: null });
+  });
+  it('Fliege: daneben', () => {
+    const t = new Tisch('fliege');
+    t.sekunden(0.5);
+    const da = fliegeBei(t.aufgabe('fliege'));
+    tippe({ x: da.x > 360 ? 130 : 590, y: da.y });
+    expect(t.warnt).toBe(true);
+    t.takt(2);
+    expect(t.eigen.sperre).toBeGreaterThan(0);
+  });
+  it('Kabel: falscher Stecker; daneben losgelassen ist keiner', () => {
+    const t = new Tisch('kabel');
+    t.sekunden(0.5);
+    runter(kabel(0)); hoch({ x: 360, y: 200 });
+    expect(t.getan).toEqual([]);
+    expect(t.warnt).toBe(false);
+    const falsch = (passt(t.aufgabe('kabel'), 0) + 1) % 4;
+    runter(kabel(0)); hoch(stecker(falsch));
+    expect(t.warnt).toBe(true);
+    t.takt(2);
+    expect(t.eigen.sperre).toBeGreaterThan(0);
+  });
+  it('Socken: zwei verschiedene; zweimal dieselbe ist keiner', () => {
+    const t = new Tisch('socken');
+    t.sekunden(0.5);
+    tippe(socke(0)); tippe(socke(0));
+    expect(t.getan).toEqual([]);
+    const [i, j] = paar(t.aufgabe('socken'), false);
+    tippe(socke(i)); tippe(socke(j));
+    expect(t.warnt).toBe(true);
+  });
+  it('Suppe: zu schnell gerührt', () => {
+    const t = new Tisch('suppe');
+    let w = 0;
+    runter(imTopf(w));
+    for (let i = 0; i < 30 && !t.warnt; i++) { t.takt(); w += 2 * Math.PI * 2.6 * DT; zieh(imTopf(w)); }
+    expect(t.warnt).toBe(true);
+    t.takt(3);
+    expect(t.eigen.sperre).toBeGreaterThan(0);
+  });
+});
+
+it('Suppe: Die letzte Runde zählt erst, wenn der Server sie meldet', () => {
+  // Läge das Gerät vorn und gälte schon als fertig, nähme die Bühne den Finger weg, und die letzten Grad kämen nie an.
+  const t = new Tisch('suppe');
+  let w = 0;
+  runter(imTopf(w));
+  t.takt(2);
+  t.r.welt.alien.pflicht!.aufgabe = { ...t.r.welt.alien.pflicht!.aufgabe!, gedreht: -0.3 } as never;
+  for (let i = 0; i < 260 && !t.eigen.fertig && t.r.welt.alien.pflicht!.stufe === 'weg'; i++) { w -= 2 * Math.PI * 1.1 * DT; zieh(imTopf(w)); t.takt(); }
+  expect(t.eigen.fertig).toBe(true);
+  t.r.welt.alien.pflicht!.aufgabe = null;
+});
+
+it.each(['kabel', 'socken'] as const)('%s: Fällt der letzte Zug mit dem Zurückklappen zusammen, bleibt er liegen, wo er hingehört', (art) => {
+  const t = new Tisch(art, 'weg', 2);
+  t.sekunden(0.5);
+  for (let i = 0; i < 3; i++) { guterZug(t); t.takt(8); }
+  t.sekunden(WEG.mindestens);
+  guterZug(t);
+  while (t.r.welt.alien.pflicht!.stufe === 'weg') t.takt();
+  t.takt(4);
+  expect(document.querySelector<HTMLElement>('.skm')!.dataset.stufe).toBe('kommt');
+  expect(t.punkte).toBe(4);
+  expect(document.querySelectorAll(art === 'kabel' ? '.skm-steckt' : '.skm-socke[data-weg]')).toHaveLength(art === 'kabel' ? 4 : 8);
+});
+
+describe('Rahmen', () => {
+  it('ein Mensch sieht nichts davon', () => {
+    const { container } = render(<Minispiel pflicht={{ stufe: 'weg', spiel: 'kabel' }} zeit={0} tu={() => undefined} />);
+    expect(container.innerHTML).toBe('');
+    expect(render(<Minispiel pflicht={null} zeit={0} tu={() => undefined} />).container.innerHTML).toBe('');
+  });
+  it('beim Ruf bleibt es bei einem Zettel, danach kommt die Seite und geht wieder', () => {
+    const t = new Tisch('socken', 'ruf');
+    expect(document.querySelector('.skm')).toBeNull();
+    expect(document.querySelector('.skm-ruf')!.textContent).toBe(de['schuhkarton.minispiel.ruf.socken']);
+    t.sekunden(WEG.dauer.ruf + 0.1);
+    expect(document.querySelector('.skm-ruf')).toBeNull();
+    expect(document.querySelector<HTMLElement>('.skm')!.dataset.stufe).toBe('geht');
+    t.sekunden(WEG.dauer.geht + WEG.hoechstens + 0.1);
+    expect(document.querySelector<HTMLElement>('.skm')!.dataset.stufe).toBe('kommt');
+    expect(document.querySelector('.skm-kopf')!.textContent).toBe(de['schuhkarton.minispiel.liegenlassen']);
+    // Die Leine hängt noch voll, auch wenn die Sicht keine Aufgabe mehr nennt.
+    expect(document.querySelectorAll('.skm-socke')).toHaveLength(9);
+    t.sekunden(WEG.dauer.kommt + 0.1);
+    expect(document.querySelector('.skm')).toBeNull();
+  });
+  it('nur der erste Finger zählt', () => {
+    const t = new Tisch('kabel');
+    t.sekunden(0.5);
+    const wo = stecker(passt(t.aufgabe('kabel'), 0));
+    runter(kabel(0));
+    runter(kabel(1), { pointerId: 2 }); zieh(stecker(0), { pointerId: 2 }); hoch(stecker(0), { pointerId: 2 });
+    hoch(wo);
+    t.takt(8);
+    expect(t.eigen.aufgabe).toMatchObject({ verbunden: [expect.any(Number), null, null, null] });
+  });
+  it('der Finger landet auch neben der Kerbe und mit Rand oben an der richtigen Stelle', () => {
+    expect(aufBuehne({ left: 47, top: 8, width: 750, height: 361 }, 47 + 375, 8 + 180.5)).toEqual({ x: 360, y: 180 });
+    expect(aufBuehne({ left: 0, top: 0, width: 1440, height: 1000 }, 0, 140)).toEqual({ x: 0, y: 0 });
+  });
+});
+
+describe.each([['de', de], ['en', en]] as const)('Texte %s', (_, w) => {
+  it('jedes Spiel hat Ruf und Satz, keiner länger als fünf Wörter', () => {
+    const texte = w as Record<string, string>;
+    for (const s of SPIELE) for (const art of ['ruf', 'satz']) expect(texte[`schuhkarton.minispiel.${art}.${s}`]).toBeTruthy();
+    for (const satz of Object.values(texte)) expect(satz.split(/\s+/).length, satz).toBeLessThanOrEqual(5);
+  });
+});
+
+it('wer weniger Bewegung will, bekommt Überblenden statt Umklappen', () => {
+  const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'minispiele.css'), 'utf8');
+  const ruhig = css.slice(css.indexOf('prefers-reduced-motion'));
+  expect(ruhig).not.toContain('skm-blaettern');
+  for (const stufe of ['geht', 'kommt']) expect(ruhig).toMatch(new RegExp(`data-stufe='${stufe}'\\] \\.skm-seite \\{ animation: skm-blende`));
+});

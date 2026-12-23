@@ -66,7 +66,7 @@ function spieleVor(r: Runde, punkte: number): void {
       if (a.haeltSeit === null) tu({ spiel: 'kessel', haelt: true });
       else if (a.becher && (r.welt.zeit - a.haeltSeit) * a.becher.tempo >= (a.becher.von + a.becher.bis) / 2) tu({ spiel: 'kessel', haelt: false });
     } else if (a.art === 'suppe') {
-      winkel += 0.36;
+      winkel += 0.4;
       tu({ spiel: 'suppe', winkel: Math.atan2(Math.sin(winkel), Math.cos(winkel)) });
     } else if (i % 6 === 5) { const zug = zugFuer(a, true); if (zug) tu(zug); }
     r.schritt();
@@ -77,7 +77,7 @@ interface Zeit { spiel: SpielArt; sekunden: number | null; fehler: number }
 const probe: { runde: Runde | null; getan: { a: Aktion; um: number }[]; zeiten: Zeit[]; starte(art: SpielArt, ab?: PflichtStufe): void } = { runde: null, getan: [], zeiten: [], starte };
 Object.assign(window, { probe });
 
-let sicht: Sicht | null = null, fehler = 0, gesperrt = false, beendet = false;
+let sicht: Sicht | null = null, fehler = 0, wegSeit = 0, gesperrt = false, beendet = false;
 const hoerer = new Set<() => void>();
 const spaeter = (f: () => void): void => { if (verzug > 0) setTimeout(f, verzug); else f(); };
 const zeige = (s: Sicht | null): void => { sicht = s; for (const f of hoerer) f(); };
@@ -90,6 +90,8 @@ const tu = (a: Aktion): void => {
 function starte(art: SpielArt, ab: PflichtStufe = 'ruf'): void {
   const r = rundeMit(art, ab);
   spieleVor(r, Number(wahl.get('punkte')) || 0);
+  // Die vorige Seite muss weg, sonst spielt sie mit ihrem alten Stand weiter.
+  if (sicht) zeige(null);
   probe.runde = r;
   fehler = 0; gesperrt = false; beendet = false;
 }
@@ -106,8 +108,12 @@ function schritt(): void {
     else if (e.aufgabe.art === 'kessel') { r.handeln(0, { art: 'spiel', nr: e.nr + 1, zug: { spiel: 'kessel', haelt: true } }); r.handeln(0, { art: 'spiel', nr: e.nr + 2, zug: { spiel: 'kessel', haelt: false } }); }
     else for (let i = 1; i < 9; i++) r.handeln(0, { art: 'spiel', nr: e.nr + i, zug: { spiel: 'suppe', winkel: (i % 2 ? -1 : 1) * (Math.PI / 4) } });
   }
-  if (p?.stufe === 'weg' && p.fertigUm !== null && !beendet) { beendet = true; probe.zeiten.push({ spiel: p.spiel, sekunden: Math.round((p.fertigUm - p.seit) * 100) / 100, fehler }); }
-  if (p?.stufe === 'kommt' && !beendet) { beendet = true; probe.zeiten.push({ spiel: p.spiel, sekunden: null, fehler }); }
+  if (p?.stufe === 'weg') wegSeit = p.seit;
+  // Nach fünf Sekunden springt die Stufe im selben Takt weiter, in dem es geschafft ist; deshalb zählt auch `kommt`.
+  if (p && !beendet && (p.fertigUm !== null || p.stufe === 'kommt')) {
+    beendet = true;
+    probe.zeiten.push({ spiel: p.spiel, sekunden: p.fertigUm === null ? null : Math.round((p.fertigUm - wegSeit) * 100) / 100, fehler });
+  }
   if (!p) probe.runde = null;
   const s = p ? structuredClone(r.sichtFuer(0, r.letztesEreignis)) : null;
   spaeter(() => zeige(s));

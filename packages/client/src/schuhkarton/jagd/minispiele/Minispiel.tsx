@@ -90,15 +90,20 @@ function Seite({ stufe, spiel, eigen, zeit, tu }: { stufe: 'geht' | 'weg' | 'kom
     [stufe === 'weg', spiel],
   );
 
-  /** Beim Zurückklappen kommt keine Aufgabe mehr; gezeigt wird, was zuletzt da war. */
-  const letzte = useRef<{ aufgabe: SpielSicht | null; punkte: number }>({ aufgabe: null, punkte: 0 });
+  /**
+   * Beim Zurückklappen kommt keine Aufgabe mehr; gezeigt wird, was zuletzt da war. Nach fünf Sekunden fällt der letzte gute Zug
+   * mit dem Wechsel zu `kommt` zusammen: Seine Aufgabe sieht das Gerät nie, also gehört der Zug von unterwegs dazu. Sonst spränge
+   * das letzte Kabel unter dem Wort "Geschafft" wieder heraus.
+   */
+  const letzte = useRef<{ aufgabe: SpielSicht | null; punkte: number; unterwegs: Zugbuch['unterwegs'] }>({ aufgabe: null, punkte: 0, unterwegs: NICHTS });
   const aufgabe = eigen.aufgabe ?? letzte.current.aufgabe;
   const anzahl = aufgabe ? fortschritt(aufgabe).anzahl : 0;
-  const punkte = buch ? Math.min(anzahl, Math.max(buch.punkte, eigen.aufgabe && buch.unterwegs.length === 0 ? fortschritt(eigen.aufgabe).stand : 0)) : letzte.current.punkte;
+  const unterwegs = buch?.unterwegs ?? (eigen.fertig ? letzte.current.unterwegs : NICHTS);
+  const punkte = eigen.fertig ? anzahl : buch ? Math.min(anzahl, Math.max(buch.punkte, eigen.aufgabe && buch.unterwegs.length === 0 ? fortschritt(eigen.aufgabe).stand : 0)) : letzte.current.punkte;
   const fertig = eigen.fertig || (anzahl > 0 && punkte >= anzahl);
   const gesperrt = buch?.gesperrt(jetzt()) ?? false;
   const offen = stufe === 'weg' && !fertig;
-  useLayoutEffect(() => { letzte.current = { aufgabe, punkte }; });
+  useLayoutEffect(() => { letzte.current = { aufgabe, punkte, unterwegs }; });
 
   const zeige = useCallback((regung: Regung, wo: Ort): void => {
     if (regung === 'fehler') { fuehle('gesperrt'); setzeFehlerNr((n) => n + 1); }
@@ -125,10 +130,10 @@ function Seite({ stufe, spiel, eigen, zeit, tu }: { stufe: 'geht' | 'weg' | 'kom
     return () => clearTimeout(uhr);
     // Ohne `rest` in der Liste: Er läuft mit jeder Sicht weiter, die Uhr steht schon.
   }, [gesperrt, fehlerNr]);
-  useEffect(() => { if (fertig && stufe === 'weg') fuehle('erfuellt'); }, [fertig, stufe]);
+  useEffect(() => { if (fertig) fuehle('erfuellt'); }, [fertig]);
 
-  const melde = useCallback((zug: SpielZug, urteil: Urteil, wo: Ort = { x: BREITE / 2, y: HOEHE / 2 }): Regung => {
-    const regung = buch?.zug(zug, urteil, jetzt()) ?? null;
+  const melde = useCallback((zug: SpielZug, urteil: Urteil, wo: Ort = { x: BREITE / 2, y: HOEHE / 2 }, ziel?: number): Regung => {
+    const regung = buch?.zug(zug, urteil, jetzt(), ziel) ?? null;
     if (regung) zeige(regung, wo);
     return regung;
   }, [buch, zeige]);
@@ -143,7 +148,7 @@ function Seite({ stufe, spiel, eigen, zeit, tu }: { stufe: 'geht' | 'weg' | 'kom
       <div className="skm-seite" data-spiel={spiel}>
         <div className="skm-ruettel" data-fehler={fehlerNr === 0 ? undefined : fehlerNr % 2 ? 'a' : 'b'}>
           <Annahme.Provider value={annahme}>
-            <Teil aufgabe={aufgabe} punkte={punkte} unterwegs={buch?.unterwegs ?? NICHTS} gesperrt={gesperrt} fertig={fertig} vormachen={!angefangen && !fertig && stufe !== 'kommt'} melde={melde} fehler={fehler} />
+            <Teil aufgabe={aufgabe} punkte={punkte} unterwegs={unterwegs} gesperrt={gesperrt} fertig={fertig} vormachen={!angefangen && !fertig && stufe !== 'kommt'} melde={melde} fehler={fehler} />
           </Annahme.Provider>
           <svg className="skm-bild skm-funken" viewBox={`0 0 ${BREITE} ${HOEHE}`} aria-hidden="true">
             {funken.map((f) => (
