@@ -2,96 +2,13 @@
  * Was die Figur in jedem Zustand tut. Jede Funktion beschreibt nur die Zielhaltung zu einem Zeitpunkt;
  * das weiche Hinüberkommen macht pose.ts, das Setzen der Füße gang.ts.
  */
-import { GANGARTEN, type Gang, type Gangart } from './gang';
-import type { Koerperbau } from './figuren';
-import { fuesse, fuss, haende, hand, lege, type Pose, type Seite } from './pose';
-import { klemme, mische, spur, stufe, welle, wuerfel } from './rechnen';
+import { GANGARTEN } from './gang';
+import { anstrengung, atem, gehen, knien, laufen, stehen, umschauen, type Lauf, type Zustandsart } from './grundhaltung';
+import { JAGDZUSTAENDE } from './jagdzustaende';
+import { fuesse, fuss, haende, hand, lege, type Pose } from './pose';
+import { klemme, mische, spur, stufe, welle } from './rechnen';
 
-export interface Lauf {
-  /** Sekunden seit Beginn des Zustands. */
-  t: number;
-  /** Sekunden seit dem Bau der Figur, für Atem und Umherschauen. */
-  zeit: number;
-  gang: Gang;
-  bau: Koerperbau;
-  nummer: number;
-}
-
-export interface Zustandsart {
-  haltung: (p: Pose, l: Lauf) => void;
-  gangart?: Gangart;
-  /** Laufrichtung, wenn die Figur auf der Stelle läuft und niemand sie bewegt (Vorschau). */
-  vorzeichen?: -1 | 1;
-  /** Wie hart der Übergang hinein ist; kleiner = langsamer. */
-  haerte?: number;
-  /** Wie weit die Arme eine Geste mitmachen dürfen, 0 bis 1. */
-  geste?: number;
-  /** Augen zu: kein Blinzeln, kein Umherschauen. */
-  blind?: boolean;
-}
-
-const atem = (l: Lauf, tempo = 0.28): number => welle(l.zeit * tempo * l.bau.takt + l.nummer * 0.37);
-
-/** Kleine Blicke zur Seite, alle paar Sekunden ein neuer. Das nimmt dem Stehen das Puppenhafte. */
-function umschauen(p: Pose, l: Lauf, stark = 1): void {
-  const takt = l.zeit * 0.42 * l.bau.takt + l.nummer * 3.3, n = Math.floor(takt), w = stufe(0, 0.16, takt - n);
-  const ziel = (k: number): number => { const r = wuerfel(k + l.nummer * 17); return r < 0.4 ? 0 : (r - 0.7) * 2.4; };
-  const g = mische(ziel(n - 1), ziel(n), w) * stark;
-  p.kopfGier += g * 0.75;
-  p.blickX += g * 0.8;
-}
-
-function stehen(p: Pose, l: Lauf): void {
-  const a = atem(l), last = welle(l.zeit * 0.09 + l.nummer * 0.31);
-  p.stauch += a * 0.014;
-  p.beckenX += last * 0.05;
-  p.beckenRoll += last * 0.05;
-  p.neige -= last * 0.05;
-  p.kopfRoll += last * 0.05;
-  haende(p, { y: -0.93 + a * 0.012, x: 0.2 + a * 0.015 });
-  umschauen(p, l);
-}
-
-/** Füße, Becken und Gegenschwung aus dem Gang. `arm` ist die Weite des Armschwungs. */
-function gehen(p: Pose, l: Lauf, arm: number, wippen = 1): void {
-  const g = l.gang, B = l.bau.bein, H = l.bau.huefte, w = g.anteil;
-  g.fuesse.forEach((f, i) => {
-    const aussen = i === 0 ? 1 : -1, s: Seite = i === 0 ? 'L' : 'R';
-    fuss(p, s, {
-      x: mische(1, g.spur, w) + (aussen * f.x * w) / H,
-      y: (f.y / B) * w, z: (f.z / B) * w, kipp: f.kipp * w, dreh: 0.08 + aussen * f.dreh * w,
-    });
-  });
-  // 1 = ein Bein steht gerade unter dem Körper. Beim Gehen ist man dort am höchsten, beim Rennen am tiefsten.
-  const mitte = Math.cos((g.phase - g.boden / 2) * Math.PI * 4), schritt = Math.cos((g.phase - g.boden / 2 + 0.25) * Math.PI * 2);
-  const halb = g.weite / 2 / B;
-  p.beckenY = mische(p.beckenY, Math.sqrt(Math.max(0.5, 1.02 - halb * halb)) - 0.02 + mitte * mische(0.025, -0.075, g.flug) * wippen, w);
-  p.stauch += w * -mitte * 0.03 * g.flug * l.bau.schwung;
-  p.beckenGier += -schritt * 0.2 * w * g.richtungZ;
-  p.brustGier += schritt * 0.22 * w * g.richtungZ;
-  p.beckenX += Math.cos((g.phase - g.boden / 2) * Math.PI * 2) * 0.06 * w * (1 - g.flug * 0.6);
-  p.neige += Math.cos((g.phase - g.boden / 2) * Math.PI * 2) * 0.06 * w * l.bau.schwung;
-  if (arm > 0) {
-    const weit = arm * w * mische(0.55, 1, g.flug) * g.richtungZ;
-    for (const [s, m] of [['L', -1], ['R', 1]] as const) {
-      const z = schritt * m * weit;
-      hand(p, s, {
-        x: mische(0.2, 0.16, w), z: 0.08 + z * 0.75 + g.flug * w * 0.15,
-        y: mische(-0.93, mische(-0.84, -0.42, g.flug) + Math.max(0, z) * 0.3, w), ell: 0,
-      });
-    }
-  }
-}
-
-function laufen(p: Pose, l: Lauf): void {
-  if (l.gang.anteil < 0.98) stehen(p, l);
-  gehen(p, l, 0.85);
-  const w = l.gang.anteil, f = l.gang.flug;
-  p.beuge += w * mische(0.06, 0.2, f) * l.gang.richtungZ;
-  p.kopfNick -= w * f * 0.05;
-  p.mundAuf += w * f * 0.18;
-  p.braue += w * 0.1;
-}
+export type { Lauf, Zustandsart };
 
 function schleichen(p: Pose, l: Lauf): void {
   gehen(p, l, 0, 0.6);
@@ -142,10 +59,6 @@ function schieben(p: Pose, l: Lauf): void {
   anstrengung(p, l, 0.75 + ruck * 0.2);
 }
 
-function anstrengung(p: Pose, l: Lauf, kraft: number): void {
-  lege(p, { auge: mische(0.8, 0.12, klemme(kraft, 0, 1)), lid: 0.35, zorn: 0.9, braue: -0.25, mundBreit: 1.05 + welle(l.zeit * 7) * 0.04, mundBogen: -0.55, mundAuf: 0 });
-}
-
 function tragen(p: Pose, l: Lauf): void {
   if (l.gang.anteil < 0.98) { const a = atem(l); p.stauch += a * 0.012; umschauen(p, l, 0.5); }
   gehen(p, l, 0);
@@ -178,11 +91,6 @@ function graben(p: Pose, l: Lauf): void {
   hand(p, 'R', { raum: 1, rx: mische(0.45, 0.1, stich), ry: mische(0.95, 0.26, stich) + wurf * 0.25, rz: mische(1.35, 1.5, stich) - wurf * 0.5 });
   hand(p, 'L', { raum: 1, rx: mische(0.7, 0.45, stich), ry: 0.2 + wurf * 0.3, rz: 1.4 - wurf * 0.25 });
   lege(p, { loeffel: 1, kruemel: 1, auge: 0.8, blickY: -0.9, zorn: 0.75, mundBreit: 0.6, mundBogen: -0.05 });
-}
-
-function knien(p: Pose): void {
-  lege(p, { beckenY: 0.5, beckenZ: -0.25 });
-  fuesse(p, { x: 1.2, y: 0.04, z: -0.85, kipp: 1.1, dreh: 0.1, knie: 0 });
 }
 
 function verstecken(p: Pose, l: Lauf): void {
@@ -410,22 +318,22 @@ function beleidigt(p: Pose, l: Lauf): void {
   lege(p, { auge: 0, lid: -0.35, zorn: 0.95, braue: -0.1, mundBreit: 0.6, mundBogen: -0.75 });
 }
 
-/** Alle Zustände des Auftrags, dazu `benutzen` und `beleidigt`, die der Regelkern außerdem kennt. */
+/** Alle Zustände des Auftrags, dazu `benutzen` und `beleidigt`, die der Regelkern außerdem kennt, und die der Fangjagd. */
 export const ZUSTAENDE = {
   stehen: { haltung: stehen },
   laufen: { haltung: laufen, gangart: GANGARTEN.laufen },
   schleichen: { haltung: schleichen, gangart: GANGARTEN.schleichen, haerte: 11 },
   ziehen: { haltung: ziehen, gangart: GANGARTEN.ziehen, vorzeichen: -1, geste: 0 },
   schieben: { haltung: schieben, gangart: GANGARTEN.ziehen, geste: 0 },
-  tragen: { haltung: tragen, gangart: GANGARTEN.tragen, geste: 0 },
-  klettern: { haltung: klettern, geste: 0.3 },
+  tragen: { haltung: tragen, gangart: GANGARTEN.tragen, geste: 0, traegt: 'bauch' },
+  klettern: { haltung: klettern, geste: 0.3, haengt: true },
   graben: { haltung: graben, geste: 0.6, haerte: 11 },
   verstecken: { haltung: verstecken, geste: 0.7, haerte: 13 },
   schlafen: { haltung: schlafen, geste: 0, haerte: 7, blind: true },
   essen: { haltung: essen, geste: 0.7, haerte: 10 },
   sofa: { haltung: sofa, haerte: 9 },
-  gehoben: { haltung: gehoben, haerte: 12 },
-  zappeln: { haltung: zappeln, geste: 0.6, haerte: 16 },
+  gehoben: { haltung: gehoben, haerte: 12, haengt: true },
+  zappeln: { haltung: zappeln, geste: 0.6, haerte: 16, haengt: true },
   gefangen: { haltung: gefangen, haerte: 13 },
   rutschen: { haltung: rutschen, geste: 0.5, haerte: 13 },
   jubeln: { haltung: jubeln, haerte: 15 },
@@ -434,6 +342,7 @@ export const ZUSTAENDE = {
   stolpern: { haltung: stolpern, geste: 0.2, haerte: 20 },
   benutzen: { haltung: benutzen },
   beleidigt: { haltung: beleidigt, haerte: 11 },
+  ...JAGDZUSTAENDE,
 } as const satisfies Record<string, Zustandsart>;
 export type Zustandsname = keyof typeof ZUSTAENDE;
 

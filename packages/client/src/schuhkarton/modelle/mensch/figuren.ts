@@ -41,6 +41,11 @@ export interface Koerperbau {
   takt: number;
 }
 
+/** Höhe des Knöchels über der Sohle; dort endet der Beinschlauch. */
+export const knoechel = (bau: Koerperbau): number => bau.schuh[1] * 1.25;
+/** Länge des Beinschlauchs von der Hüfte bis zum Knöchel. */
+export const beinlaenge = (bau: Koerperbau): number => bau.bein * 0.985 - knoechel(bau);
+
 export const FIGUREN: Record<FigurNummer, Koerperbau> = {
   0: {
     bein: 0.39, huefte: 0.055, beinDicke: 0.036, schuh: [0.05, 0.042, 0.092],
