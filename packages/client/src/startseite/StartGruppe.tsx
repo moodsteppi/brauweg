@@ -1368,7 +1368,8 @@ function Buehne({
           <LobbyFigur figur={m.figur} teile={m.teile} emote={emotes[m.id] ?? 'stand'} hoehe={px(p.hoehe)} onFertig={() => onFertig(m.id)} />
           <span className="sg-name" data-ich={m.ich || undefined}>
             {m.id === fuehrt && <img className="sg-krone" src="/hub/krone.png" alt="führt" />}
-            {m.ich ? m.name : m.name}
+            {/* Eigene Spanne, damit ein langer Name mit … endet statt mitten im Buchstaben. */}
+            <span className="sg-name-text">{m.name}</span>
             {!allein && m.bereit && (
               <i className="sg-bereit" aria-label="bereit">
                 ✓
@@ -1840,7 +1841,7 @@ export function ModusBlatt({
                 onClick={() => setWahl(m.spiel === modus.spiel ? modus : zuletzt(gedaechtnis, m.spiel, undefined, m.arten?.map((a) => a.id)) ?? { spiel: m.spiel, art: m.arten?.[0]?.id })}
               >
                 <span className="sg-modus-kachel-bild" style={{ backgroundImage: `url(${m.bild ?? modusBild(m.spiel)})` }} />
-                <strong>{m.name}</strong>
+                <strong data-langer-name={m.name.length > 13 || undefined}>{m.name}</strong>
                 {/* Ohne „N Bots füllen auf“ (Robin, 06.12.2026: kann weg) — aufgefüllt wird ohnehin, wie unten eingestellt. */}
                 {p.art !== 'bots' && <em data-art={p.art}>{p.text}</em>}
               </button>

@@ -2504,8 +2504,11 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Dunkelbraun auf der matten Messingplatte war kaum zu lesen — Gold auf Holz wie auf den Knöpfen. */
 :is(.sg, .gg) .sg-freund-text strong .sg-stufe {
   flex: none;
+  background-image: url('/hub/menue-knopf-holz.webp');
+  color: var(--sg-gold-hell);
 }
 :is(.sg, .gg) .sg-freund-text small {
   overflow: hidden;
@@ -2522,6 +2525,8 @@
 :is(.sg, .gg) .sg-freund[data-umbruch] {
   flex-wrap: wrap;
   row-gap: 8px;
+  /* Der gemalte Rahmen endet vor dem Kasten: Ohne die Luft unten säßen die Knöpfe auf der Leiste. */
+  padding-block: 16px 22px;
 }
 :is(.sg, .gg) .sg-freund[data-umbruch] .sg-freund-text {
   flex: 1 1 calc(100% - 64px);
@@ -2582,6 +2587,64 @@
 :is(.sg, .gg) .sg-klein::after {
   content: '';
   position: absolute;
-  /* Vom Innenrand gemessen: 7 px Plattenrand plus 4 px darüber und darunter = 44 px. */
-  inset: -11px -7px;
+  /* Feste Höhe, mittig: Der Plattenrand ist je Farbe verschieden (Holz 10 px, Gold 12 px), und ein
+     Abstand vom Innenrand träfe deshalb keine 44 px. */
+  inset: 50% -10px auto;
+  height: 44px;
+  transform: translateY(-50%);
+}
+/* Teilen und Code stehen übereinander: mit 4 px Abstand überdeckten sich ihre Trefferflächen. */
+:is(.sg, .gg) .sg-banner .sg-banner-knoepfe {
+  gap: 8px;
+}
+/* „Verlassen“ bleibt eine kleine Platte in der Statuszeile, trifft sich aber wie ein ganzer Knopf. */
+:is(.sg, .gg) .sg-status button {
+  position: relative;
+}
+:is(.sg, .gg) .sg-status button::after {
+  content: '';
+  position: absolute;
+  inset: 50% -10px auto;
+  height: 44px;
+  transform: translateY(-50%);
+}
+
+/* Sätze mit einem langen Namen darin (Hinweis, Meldung, Einladung) brechen um, statt über den
+   Rand zu laufen — gekürzt fehlte dort der Rest des Satzes. */
+:is(.sg, .gg) :is(.sg-zettel, .sg-meldung span, .sg-einladung strong) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+:is(.sg, .gg) .sg-einladung > div {
+  min-width: 0;
+}
+:is(.sg, .gg) :is(.sg-einladung, .sg-meldung) > img {
+  flex: none;
+}
+/* Namensschild auf der Bühne. */
+:is(.sg, .gg) .sg-name-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+:is(.sg, .gg) .sg-name > :not(.sg-name-text) {
+  flex: none;
+}
+
+/* Modus wählen: „Kartenmanufaktur“ ragte in Kachelgröße über den Rahmen. */
+:is(.sg, .gg) .sg-modus-kachel strong {
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+:is(.sg, .gg) .sg-modus-kachel strong[data-langer-name] {
+  padding: 0;
+  font-size: 14px;
+}
+/* Bots, Online, Nur wir teilen sich ihre Spalte zu gleichen Teilen — der Innenabstand nahm „Nur wir“ nur den Platz. */
+@media (max-width: 430px) {
+  .sg .sg-wahlleiste .sg-chips button {
+    padding-inline: 2px;
+  }
 }
