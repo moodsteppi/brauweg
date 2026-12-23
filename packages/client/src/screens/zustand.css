@@ -1,0 +1,81 @@
+/*
+ * Laden, Fehler, Leer (Zustand.tsx) — eine Form für Shop, Sammlung und Cup.
+ *
+ * Zwei Klassen Gewicht (`.zst.zst`), weil die Seiten ihre Absätze selbst
+ * einfärben (`.sammlung-neu p`, `.tages-shop p`) und der Baustein sonst auf
+ * jeder Seite wieder anders aussähe. Farben nur über die Variablen des Hubs.
+ */
+.zst.zst {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 30rem;
+  margin: 16px auto;
+  padding: 16px;
+  border: 1px solid var(--hb-kontur);
+  border-radius: 16px;
+  background: var(--hb-karte);
+  color: var(--hb-tinte);
+  font-family: var(--hb-txt);
+  text-align: center;
+}
+.zst.zst p,
+.zst.zst-leer {
+  font-size: 15px;
+  line-height: 1.45;
+  /* Fehlertexte kommen zum Teil vom Server: ein langes Wort bricht um, statt den Kasten zu sprengen. */
+  overflow-wrap: anywhere;
+}
+.zst.zst p { margin: 0; color: inherit; }
+.zst.zst-leer { color: var(--hb-leise); }
+
+/* ---------- Fehler ---------- */
+.zst.zst-fehler {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.zst.zst-fehler .hb-kn { min-width: 11rem; }
+.zst.zst-fehler.ist-meldung {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  flex-direction: row;
+  justify-content: space-between;
+  margin-block: 0;
+  padding: 10px 12px;
+  border-color: var(--hb-gold);
+  background: var(--hb-karte-hoch);
+  text-align: left;
+}
+.zst.zst-fehler.ist-meldung .hb-kn { min-width: 64px; }
+
+/* ---------- Laden: ruhige Flächen in Kachelform ---------- */
+.zst.zst-laedt {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--hb-leise);
+}
+.zst-plaetze {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.zst-plaetze i {
+  flex: 1;
+  height: 112px;
+  border: 1px solid var(--hb-kontur);
+  border-radius: 14px;
+  background: var(--hb-karte);
+  animation: zst-atmen 1.8s ease-in-out infinite;
+}
+.zst-plaetze i:nth-child(2) { animation-delay: 0.2s; }
+.zst-plaetze i:nth-child(3) { animation-delay: 0.4s; }
+@keyframes zst-atmen {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 0.85; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .zst-plaetze i { animation: none; opacity: 0.6; }
+}
