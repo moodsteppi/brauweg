@@ -6,6 +6,8 @@ import { BIT, luftAus, type SpielerZeile, type Steckbrief } from '../../../raid-
 import { TaktAchse } from './taktachse.ts';
 import { Figur } from './figur.ts';
 import type { Stand } from './netz.ts';
+import { SCHATTEN_EBENE } from '../grafik/schatten.ts';
+import { blendeWeiter, stoertSicht, type Punkt } from './sichtfrei.ts';
 
 /** 20.12.: Versatz passt sich dem Abstand der Stände an – 15/s (alter Server, offline) 110 ms, 30/s (mit Zwischenständen) ~75 ms */
 const VERZUG_MAX = 110, VERZUG_MIN = 65;
@@ -27,7 +29,7 @@ function schild(text: string, farbe: string): THREE.Sprite {
   return s;
 }
 
-interface Anderer { figur: Figur; schild?: THREE.Sprite; steck: Steckbrief; /** 20.12.: zuletzt gehaltene Waffe (Nummer) */ waffeNr?: number }
+interface Anderer { figur: Figur; schild?: THREE.Sprite; steck: Steckbrief; /** 20.12.: zuletzt gehaltene Waffe (Nummer) */ waffeNr?: number; /** 23.12.: steht gerade im Blick */ imWeg?: boolean }
 
 export class Andere {
   readonly gruppe = new THREE.Group();
@@ -46,7 +48,7 @@ export class Andere {
       if (id === this.ichId() || this.figuren.has(id)) continue;
       const figur = new Figur(s.skin);
       const a: Anderer = { figur, steck: s };
-      if (s.team === this.meinTeam()) { a.schild = schild(s.name, '#7fd3ff'); figur.wurzel.add(a.schild); }
+      if (s.team === this.meinTeam()) { a.schild = schild(s.name, '#7fd3ff'); figur.wurzel.add(a.schild); figur.sichtWeg.an = true; }
       this.figuren.set(id, a);
       this.gruppe.add(figur.wurzel);
     }
@@ -104,7 +106,7 @@ export class Andere {
       f.figur.weste(!!(bits & (1 << 16)));
       f.figur.ruecken((bits >> 17) & 255);
       f.figur.zielen((bits & 2) !== 0);
-      f.figur.laedt = (bits & 8) !== 0; // BIT.LAEDT
+      f.figur.laedt = (bits & 8) !== 0; f.figur.heilt = (bits & 4) !== 0; // BIT.LAEDT, BIT.HEILT
       f.figur.liegt = (bits & 16) !== 0; f.figur.kriecht = (bits & BIT.UNTEN) !== 0; f.figur.rutscht = (zb[12] ?? 0) > 0; f.figur.rutschVz = l(7);
       f.figur.luft = luftAus(bits);
       f.figur.wurzel.visible = f.figur.luft !== 4; // sitzt noch im Flieger
@@ -117,6 +119,27 @@ export class Andere {
     }
   }
 
+  /** 23.12.: Mitspieler dicht vor der Kamera oder zwischen ihr und der eigenen Figur (ich = deren Mitte) gerastert ausblenden, der Schatten
+   *  bleibt. Gegner nie. ich = null: alle zeigen (freie Kamera). Nach kameraSetzen aufrufen. */
+  sichtFrei(dt: number, kamera: THREE.PerspectiveCamera, ich: Punkt | null) {
+    const e = kamera.matrixWorld.elements, auge = { x: e[12], y: -e[14], z: e[13] }, vorn = { x: -e[8], y: e[10], z: -e[9] };
+    for (const a of this.figuren.values()) {
+      const f = a.figur, p = f.wurzel.position, war = f.sichtWeg.value;
+      // nicht: Gegner, Mitfahrer im Wagen, und wem man nach dem eigenen Tod zuschaut
+      a.imWeg = !!ich && !!a.schild && f.wurzel.visible && !f.sitzt && Math.hypot(p.x - ich.x, p.z + ich.y) > 0.02
+        && stoertSicht(auge, vorn, ich, { x: p.x, y: -p.z, z: p.y }, f.liegt || f.kriecht, !!a.imWeg);
+      if (!a.imWeg && war === 0) continue;
+      const neu = f.sichtWeg.value = blendeWeiter(war, a.imWeg, dt);
+      if (a.schild) a.schild.material.opacity = 1 - neu;
+      // ganz weg: nur noch im Schattenpass (spart die Zeichenaufrufe). Waffe und Gepäck teilen ihr Material mit anderen und können kein
+      // Raster, sie wechseln auf halbem Weg. Jedes Bild neu, weil Waffen auch währenddessen gewechselt werden.
+      f.wurzel.traverse((o) => {
+        const m = (o as THREE.Mesh).material as THREE.Material | undefined;
+        if (m && o !== a.schild) o.layers.set(neu >= 1 || (neu > 0.5 && !m.userData?.rasterbar) ? SCHATTEN_EBENE : 0);
+      });
+    }
+  }
+
   /** Namensschilder entzerren (Robin 12.12.: „Bot“ und „Tom-9170“ standen übereinander, wenn alle am selben Punkt sind):
    *  im Bild von nah nach fern; ein Schild, das ein näheres überdeckt, rückt eine Zeile höher (bis 4 Zeilen), weich angeglichen. */
   schilderOrdnen(kamera: THREE.PerspectiveCamera, hoehe: number, dt: number) {
@@ -124,7 +147,7 @@ export class Andere {
     const liste: { s: THREE.Sprite; x: number; y: number; d: number; welt: THREE.Vector3 }[] = [];
     for (const a of this.figuren.values()) {
       if (!a.schild) continue;
-      a.schild.visible = !this.mitMir?.(a.steck.id);
+      a.schild.visible = !this.mitMir?.(a.steck.id) && a.figur.sichtWeg.value < 1;
       if (!a.schild.visible || !a.figur.wurzel.visible) continue;
       const welt = a.figur.wurzel.localToWorld(new THREE.Vector3(0, 2.05, 0));
       const d = welt.distanceTo(kamera.position);
@@ -149,6 +172,8 @@ export class Andere {
 
   /** Figur eines anderen (für Effekte) */
   figur(id: number) { return this.figuren.get(id)?.figur; }
+  /** 23.12.: Nummer der gehaltenen Waffe (Schlag-Klang), 0 solange unbekannt */
+  waffeVon(id: number) { return this.figuren.get(id)?.waffeNr ?? 0; }
   /** 20.12.: Orte aller anderen Figuren (Daten-Koordinaten) – für das Ziel unter dem Fadenkreuz */
   *orte() { for (const a of this.figuren.values()) if (a.figur.wurzel.visible) { const p = a.figur.wurzel.position; yield { x: p.x, y: -p.z }; } }
 

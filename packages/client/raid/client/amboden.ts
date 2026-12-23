@@ -7,7 +7,7 @@ import { BIT } from '../../../raid-kern/src/protokoll.ts';
 const WEIT = 1.8;
 
 export class AmBoden {
-  private liste = new Map<number, { x: number; y: number; z: number; kraft: number; hilfe: number; el: HTMLElement }>();
+  private liste = new Map<number, { x: number; y: number; z: number; kraft: number; hilfe: number; el: HTMLElement; wo?: string; wie?: string }>();
   private meineHilfe = 0;
   private naechster = Infinity;
   private feld = document.getElementById('unten')!;
@@ -48,9 +48,10 @@ export class AmBoden {
       let x = hinten ? -v.x : v.x, y = hinten ? -v.y : v.y;
       const m = Math.max(Math.abs(x) / 0.9, Math.abs(y) / 0.78);
       if (m > 1 || hinten) { const k = Math.max(m, 1e-3); x /= k; y /= k; }
-      e.el.style.transform = `translate(${(((x + 1) / 2) * innerWidth).toFixed(0)}px,${(((1 - y) / 2) * innerHeight).toFixed(0)}px)`;
-      const hilft = e.hilfe > 0;
-      (e.el.firstChild as HTMLElement).style.cssText = `--p:${hilft ? e.hilfe : Math.round(e.kraft)}%;--f:${hilft ? '#6fd36f' : '#ff5040'}`;
+      const wo = `translate(${(((x + 1) / 2) * innerWidth).toFixed(0)}px,${(((1 - y) / 2) * innerHeight).toFixed(0)}px)`, hilft = e.hilfe > 0;
+      const wie = `--p:${hilft ? e.hilfe : Math.round(e.kraft)}%;--f:${hilft ? '#6fd36f' : '#ff5040'}`;
+      if (e.wo !== wo) { e.wo = wo; e.el.style.transform = wo; } // nur schreiben, was sich ändert
+      if (e.wie !== wie) { e.wie = wie; (e.el.firstChild as HTMLElement).style.cssText = wie; }
       const t = d < 3 ? '' : `${Math.round(d)} m`; const s = e.el.lastChild as HTMLElement; if (s.textContent !== t) s.textContent = t;
     }
     document.body.classList.toggle('umgehauen', ichUnten);

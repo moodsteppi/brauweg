@@ -1,19 +1,47 @@
 // Übernommen aus der Werkstatt (entwuerfe/pc-spiel/spiel/src/client/klang.ts) per werkzeug/nach_broweg.py – dort ändern, nicht hier.
 // Geräusche ohne Dateien: Rauschen und Töne mit Hüllkurven (WebAudio). Startet erst nach der ersten Eingabe.
+// 23.12.: Waffen, Mechanik und Treffer aus Schichten (waffenklang.ts), Hall nach Ort (klang.raum), Quellenbudget und Begrenzer am Ausgang.
+import { Akzent, Stimmen, hallAntwort, kommando, metall, rauschZweige, schuss as schussBauen, stoss, weichKurve, type Ereignis, type Raum, type Werk } from './waffenklang.ts';
 let ctx: AudioContext | null = null;
 let rauschen: AudioBuffer | null = null;
 let haupt: GainNode | null = null;
 let lautFaktor = 1;
-/** Lautstärke aus dem Esc-Menü, 0 … 1 */
+/** 23.12.: höchstens 60 gleichzeitige Tonquellen, am Handy 30 – die leisesten fallen zuerst weg */
+const stimmen = new Stimmen(typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? 30 : 60);
+const akzent = new Akzent();
+let werk: Werk | null = null;
+let hallEin: GainNode | null = null, raumJetzt: Raum = 'strasse';
+const hallNetz: Partial<Record<Raum, ConvolverNode>> = {};
+/** Lautstärke aus dem Esc-Menü, 0 … 1 – sitzt vor dem Begrenzer, gilt also für alles */
 export function klangLautstaerke(v: number) { lautFaktor = Math.max(0, Math.min(1, v)); if (haupt) haupt.gain.value = 0.55 * lautFaktor; }
+/** 23.12.: Grenze der gleichzeitigen Tonquellen (Probe, Einstellungen) und wie viele gerade laufen */
+export function klangGrenze(n: number) { stimmen.grenze = Math.max(4, Math.round(n)); }
+export function klangQuellen() { return ctx ? stimmen.zahl(ctx.currentTime) : 0; }
+
+/** Hall eines Orts: Antwort einmal je Ort erzeugen, den ConvolverNode behalten */
+function hallKnoten(r: Raum): ConvolverNode {
+  const c = ctx!, da = hallNetz[r]; if (da) return da;
+  const [l, re] = hallAntwort(r, c.sampleRate, Math.random), b = c.createBuffer(2, l.length, c.sampleRate);
+  b.getChannelData(0).set(l); b.getChannelData(1).set(re);
+  const k = c.createConvolver(); k.normalize = false; k.buffer = b; k.connect(haupt!);
+  return (hallNetz[r] = k);
+}
 
 export function klangStarten() {
   if (ctx) { if (ctx.state === 'suspended') void ctx.resume(); return; }
   ctx = new AudioContext();
-  haupt = ctx.createGain(); haupt.gain.value = 0.55 * lautFaktor; haupt.connect(ctx.destination);
-  rauschen = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+  // Ausgang: Lautstärke → Kompressor als Begrenzer (−1 dBFS, 20:1) → weiche Kappe (bleibt unter 0,98) → Lautsprecher
+  const bg = ctx.createDynamicsCompressor(); bg.threshold.value = -1; bg.knee.value = 0; bg.ratio.value = 20; bg.attack.value = 0.001; bg.release.value = 0.12;
+  const halb = ctx.createGain(); halb.gain.value = 0.5;
+  const kappe = ctx.createWaveShaper(); kappe.curve = weichKurve();
+  bg.connect(halb).connect(kappe).connect(ctx.destination);
+  haupt = ctx.createGain(); haupt.gain.value = 0.55 * lautFaktor; haupt.connect(bg);
+  rauschen = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
   const d = rauschen.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  hallEin = ctx.createGain(); hallEin.connect(hallKnoten(raumJetzt));
+  const weitEin = ctx.createGain(); weitEin.connect(hallKnoten('platz'));
+  werk = { c: ctx, rausch: rauschen, ziel: haupt, hall: hallEin, weit: weitEin, stimmen, z: Math.random };
 }
 for (const e of ['pointerdown', 'keydown', 'touchstart']) addEventListener(e, klangStarten, { once: false, passive: true });
 // 13.12.: Kontext und Rauschpuffer schon beim Laden anlegen (startet „suspended“, die erste Eingabe setzt nur fort) – das Anlegen
@@ -22,15 +50,28 @@ try { klangStarten(); } catch { ctx = null; }
 
 /** Zugang für eigene Klangdateien (tiere/, autobild/): null, solange der Browser noch keinen Ton erlaubt */
 export const tonwerk = () => (ctx && haupt ? { ctx, haupt, rauschen: rauschen! } : null);
-/** lauter in der Nähe; pan -1 links … 1 rechts */
+/** lauter in der Nähe; pan -1 links … 1 rechts. vorrang > 1: Warnklänge (Zombies, Schreie), fallen im Budget zuletzt weg */
 const ladeUhren: ReturnType<typeof setTimeout>[] = [];
-export function ausgang(laut: number, pan = 0): AudioNode | null {
+const ereignisVon = new WeakMap<AudioNode, Ereignis>();
+export function ausgang(laut: number, pan = 0, vorrang = 1): AudioNode | null {
   if (!ctx || !haupt || laut < 0.01) return null;
+  const jetzt = ctx.currentTime;
+  if (!stimmen.platz(jetzt, 2, laut * vorrang)) return null;
   const g = ctx.createGain(); g.gain.value = laut;
   const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan));
   g.connect(p).connect(haupt);
+  ereignisVon.set(g, stimmen.anmelden({ ende: jetzt + 0.05, laut: laut * vorrang, n: 0, waffe: false, quellen: [], g }));
   return g;
 }
+/** Quelle beim Budget des Klangs anmelden, der an `ziel` hängt. ausgang() prüft nur 2 Plätze; Klänge mit mehr Schichten fragen
+ *  hier je Quelle nach – ist kein Platz (oder der Klang schon abgeschnitten), wird die Quelle gleich wieder gestoppt. */
+function merk(ziel: AudioNode, q: AudioScheduledSourceNode, ende: number) {
+  const e = ereignisVon.get(ziel); if (!e) return;
+  const jetzt = ctx!.currentTime;
+  if (!stimmen.laufend.includes(e) || !stimmen.platz(jetzt, 1, e.laut)) { try { q.stop(); } catch { /* schon gestoppt */ } return; }
+  e.quellen.push(q); e.n++; e.ende = Math.max(e.ende, ende);
+}
+const WARNUNG = 4;
 
 export function knall(ziel: AudioNode, dauer: number, freq: number, q = 0.8, start = 1) {
   const c = ctx!, t = c.currentTime;
@@ -38,13 +79,29 @@ export function knall(ziel: AudioNode, dauer: number, freq: number, q = 0.8, sta
   const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(freq, t); f.frequency.exponentialRampToValueAtTime(freq * 0.15, t + dauer); f.Q.value = q;
   const g = c.createGain(); g.gain.setValueAtTime(start, t); g.gain.exponentialRampToValueAtTime(0.001, t + dauer);
   s.connect(f).connect(g).connect(ziel);
-  s.start(t, Math.random() * 0.5); s.stop(t + dauer + 0.05);
+  s.start(t, Math.random() * 0.5); s.stop(t + dauer + 0.05); merk(ziel, s, t + dauer + 0.05);
 }
 export function ton(ziel: AudioNode, dauer: number, von: number, bis: number, art: OscillatorType = 'sine', laut = 1) {
   const c = ctx!, t = c.currentTime;
   const o = c.createOscillator(); o.type = art; o.frequency.setValueAtTime(von, t); o.frequency.exponentialRampToValueAtTime(bis, t + dauer);
   const g = c.createGain(); g.gain.setValueAtTime(laut, t); g.gain.exponentialRampToValueAtTime(0.001, t + dauer);
-  o.connect(g).connect(ziel); o.start(t); o.stop(t + dauer + 0.05);
+  o.connect(g).connect(ziel); o.start(t); o.stop(t + dauer + 0.05); merk(ziel, o, t + dauer + 0.05);
+}
+/** 23.12.: Metall der Mechanik (kräftig, knackig) und Schichten aus waffenklang.ts an einem ausgang() */
+function blech2(ziel: AudioNode, hz: number, laut = 1, nachklang = 0.06, koerper = 0.5, ab = 0) {
+  if (!werk) return; const t = ctx!.currentTime + ab;
+  for (const q of metall(werk, ziel, t, hz, laut, nachklang, koerper)) merk(ziel, q, t + nachklang + 0.06);
+}
+function schichten(ziel: AudioNode, zweige: Parameters<typeof rauschZweige>[3], ab = 0) {
+  if (!werk) return; const r = rauschZweige(werk, ziel, ctx!.currentTime + ab, zweige); merk(ziel, r.q, r.ende);
+}
+function druck(ziel: AudioNode, von: number, bis: number, dauer: number, laut: number, form: OscillatorType = 'sine', ab = 0) {
+  if (!werk) return; const r = stoss(werk, ziel, ctx!.currentTime + ab, von, bis, dauer, laut, form); merk(ziel, r.q, r.ende);
+}
+/** Akzent der Kommandotruppe (höchstens alle 20 s, siehe Akzent) */
+function kommandoSpielen(ab = 0) {
+  const a = ausgang(0.42); if (!a || !werk) return;
+  const t = ctx!.currentTime + ab; for (const q of kommando(werk, a, t)) merk(a, q, t + 1.3);
 }
 
 export const nachAbstand = (d: number, weit = 60) => Math.max(0, 1 - d / weit) ** 1.6;
@@ -61,7 +118,7 @@ export function motorKlang(an: boolean, tempo: number, gas: number) {
     f.type = 'lowpass'; f.Q.value = 2; g.gain.value = 0;
     o1.connect(f); o2.connect(f); f.connect(g).connect(haupt);
     o1.start(); o2.start();
-    motor = { o1, o2, f, g };
+    motor = { o1, o2, f, g }; stimmen.fest += 2; // läuft dauerhaft, zählt fest ins Budget
   }
   const t = ctx.currentTime, v = Math.abs(tempo);
   // Gangstufen: Drehzahl steigt je Gang an und fällt beim Schalten (alle 7 m/s) zurück
@@ -74,36 +131,57 @@ export function motorKlang(an: boolean, tempo: number, gas: number) {
 }
 
 export const klang = {
+  /** 23.12.: Schuss aus Schichten (waffenklang.ts): Anschlag, Druck, Mechanik, Hall des Orts; fern dumpfer und um abstand/343 s später */
   schuss(art: string, abstand: number, pan: number) {
-    const a = ausgang(nachAbstand(abstand, art === 'gewehr' || art === 'sturm' ? 400 : 250), pan); if (!a) return;
-    if (art === 'schrot') { knall(a, 0.45, 2600, 0.7, 1.4); ton(a, 0.25, 90, 40, 'sine', 0.9); }
-    else if (art === 'gewehr') { knall(a, 0.6, 4200, 0.6, 1.3); ton(a, 0.3, 120, 35, 'sine', 0.8); }
-    // 19.12.: Dauerfeuer – kurz und trocken, damit sich die Schüsse nicht verschmieren; Sturmgewehr tiefer und lauter
-    else if (art === 'revolver') { knall(a, 0.42, 3000, 0.75, 1.1); ton(a, 0.2, 110, 45, 'sine', 0.7); }
-    else if (art === 'mp') { knall(a, 0.18, 3800, 1.1, 0.55); ton(a, 0.08, 180, 70, 'sine', 0.35); }
-    else if (art === 'sturm') { knall(a, 0.32, 3600, 0.9, 0.75); ton(a, 0.14, 130, 50, 'sine', 0.5); }
-    else { knall(a, 0.22, 3400, 0.9, 1); ton(a, 0.12, 160, 60, 'sine', 0.6); }
+    if (!ctx || !werk) return;
+    schussBauen(werk, art, abstand, pan, ctx.currentTime);
   },
-  schlag(abstand: number, pan: number) { const a = ausgang(nachAbstand(abstand, 25) * 0.7, pan); if (a) knall(a, 0.09, 900, 2); },
-  /** Hülse klingelt auf dem Pflaster: zwei hohe, unharmonische Teiltöne, kurz; leiser beim zweiten (schwächeren) Aufschlag */
+  /** Nahkampf-Schwung: Luftzug je Waffe (Machete hell und scharf, Brecheisen tief und schwer, Fäuste kurz), dann ein dumpfer Stoß.
+   *  art ist neu und freiwillig (Haken in haupt.ts), ohne sie klingt es wie das Brecheisen, nur leichter. */
+  schlag(abstand: number, pan: number, art?: string) {
+    const a = ausgang(nachAbstand(abstand, 25) * 0.7, pan); if (!a) return;
+    if (art === 'faust') { schichten(a, [{ art: 'bandpass', hz: 900, hzEnde: 1600, q: 0.8, ab: 0, dauer: 0.1, laut: 0.35, anstieg: 0.03 }]); knall(a, 0.07, 700, 2, 0.8); return; }
+    const machete = art === 'machete';
+    schichten(a, [{ art: 'bandpass', hz: machete ? 1800 : 700, hzEnde: machete ? 5200 : 1900, q: machete ? 1.4 : 0.9, ab: 0, dauer: machete ? 0.16 : 0.22, laut: machete ? 0.55 : 0.6, anstieg: 0.05 }]);
+    if (machete) druck(a, 3150, 3100, 0.18, 0.05, 'sine', 0.04); // Klinge singt kurz
+    else { druck(a, 120, 70, 0.12, art ? 0.45 : 0.3, 'sine', 0.11); knall(a, 0.09, 900, 2, art ? 1 : 0.7); }
+  },
+  /** Hülse klingelt auf dem Pflaster: Messing hat unharmonische Teiltöne (1 : 2,76 : 5,4), dazu ein harter Klick; leiser beim zweiten Aufschlag */
   huelse(abstand: number, pan: number, staerke: number) {
-    const a = ausgang(nachAbstand(abstand, 14) * Math.min(1, staerke / 4) * 0.22, pan); if (!a) return;
-    const f = 3800 + Math.random() * 900;
-    ton(a, 0.09, f, f * 0.98, 'sine', 0.7); ton(a, 0.06, f * 1.47, f * 1.45, 'sine', 0.4); knall(a, 0.02, 6000, 1, 0.5);
+    const a = ausgang(nachAbstand(abstand, 14) * Math.min(1, staerke / 4) * 0.3, pan); if (!a) return;
+    const f = 2900 + Math.random() * 700;
+    ton(a, 0.16, f, f * 0.995, 'sine', 0.6); ton(a, 0.08, f * 2.76, f * 2.75, 'sine', 0.3); knall(a, 0.015, 7000, 1.5, 0.8);
   },
-  /** Kopftreffer: heller, kurzer Doppelklang über dem Treffer */
-  kopf(pan: number) { const a = ausgang(0.5, pan); if (a) { ton(a, 0.07, 1500, 1300, 'triangle', 0.35); ton(a, 0.12, 2100, 1900, 'sine', 0.25); } },
-  treffer(zombie: boolean, abstand: number, pan: number) { const a = ausgang(nachAbstand(abstand, 30) * 0.6, pan); if (a) { knall(a, 0.08, zombie ? 500 : 800, 4); ton(a, 0.06, 220, 90, 'triangle', 0.3); } },
-  biss() { const a = ausgang(0.8); if (a) { knall(a, 0.18, 700, 6); ton(a, 0.35, 140, 70, 'sawtooth', 0.15); } },
+  /** Kopftreffer: klares, helles „Ping“ mit hartem Klick vorne – eindeutig anders als ein Körpertreffer */
+  kopf(pan: number) {
+    const a = ausgang(0.5, pan); if (!a) return;
+    schichten(a, [{ art: 'highpass', hz: 5000, q: 1, ab: 0, dauer: 0.012, laut: 0.7 }]);
+    ton(a, 0.16, 2093, 2080, 'triangle', 0.4); ton(a, 0.24, 3136, 3120, 'sine', 0.22);
+  },
+  /** Treffer: dumpfer Einschlag (Körper) plus kurzer heller Ticker, damit man ihn im Gefecht hört; tot = zusätzlicher schwerer Stoß.
+   *  tot ist neu und freiwillig (Haken in haupt.ts) */
+  treffer(zombie: boolean, abstand: number, pan: number, tot = false) {
+    const a = ausgang(nachAbstand(abstand, 30) * 0.6, pan); if (!a) return;
+    knall(a, 0.09, zombie ? 520 : 820, 3, 1.1); druck(a, zombie ? 150 : 190, 70, 0.08, 0.55);
+    schichten(a, [{ art: 'bandpass', hz: 3200, q: 2, ab: 0, dauer: 0.016, laut: 0.35 }]);
+    if (tot) druck(a, 95, 38, 0.2, 0.7, 'sine', 0.03);
+  },
+  /** 23.12.: eigener Zombie-Kill – kurzer tiefer Schlag und trockener Klack, klar über dem Gefecht; drei Kills in 12 s → Akzent */
+  kill(pan = 0) {
+    const a = ausgang(0.5, pan); if (!a) return;
+    druck(a, 120, 42, 0.18, 0.9); knall(a, 0.06, 1800, 3, 0.8); blech2(a, 1300, 0.5, 0.05, 0.3);
+    if (ctx && akzent.kill(ctx.currentTime)) kommandoSpielen(0.25);
+  },
+  biss() { const a = ausgang(0.8, 0, WARNUNG); if (a) { knall(a, 0.18, 700, 6); ton(a, 0.35, 140, 70, 'sawtooth', 0.15); } },
   /** Schreier entdeckt jemanden (13.12.): hoher, rauer Schrei, der abfällt – weit zu hören */
   schrei(abstand: number, pan: number, hoch = 1) {
-    const a = ausgang(nachAbstand(abstand, 60) * 0.7 / hoch, pan); if (!a) return;
+    const a = ausgang(nachAbstand(abstand, 60) * 0.7 / hoch, pan, WARNUNG); if (!a) return;
     const c = ctx!, t = c.currentTime, f = (520 + Math.random() * 120) * hoch; // 20.12.: hoch > 1 = Läufer-Kreischer (Rudel)
     for (const [typ, m, v] of [['sawtooth', 1, 0.5], ['square', 1.51, 0.18]] as const) {
       const o = c.createOscillator(); o.type = typ; o.frequency.setValueAtTime(f * m * 0.8, t); o.frequency.linearRampToValueAtTime(f * m, t + 0.15); o.frequency.exponentialRampToValueAtTime(f * m * 0.55, t + 1.3);
       const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1400; bp.Q.value = 1.2;
       const g = c.createGain(); g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(v, t + 0.08); g.gain.exponentialRampToValueAtTime(0.001, t + 1.4);
-      o.connect(bp).connect(g).connect(a); o.start(t); o.stop(t + 1.5);
+      o.connect(bp).connect(g).connect(a); o.start(t); o.stop(t + 1.5); merk(a, o, t + 1.5);
     }
     knall(a, 0.5, 2200, 0.8, 0.4);
   },
@@ -111,22 +189,22 @@ export const klang = {
   pulk(pan: number) { for (let k = 0; k < 6; k++) setTimeout(() => this.stoehnen(14 + Math.random() * 8, pan * (0.8 + Math.random() * 0.2)), k * 260 + Math.random() * 120); },
   /** 20.12.: Knurren eines lauernden Zombies im Haus – tiefer, kürzer, gedämpft (Vorwarnung, nicht Alarm) */
   knurren(abstand: number, pan: number) {
-    const a = ausgang(nachAbstand(abstand, 10) * 0.35, pan); if (!a) return;
+    const a = ausgang(nachAbstand(abstand, 10) * 0.35, pan, WARNUNG); if (!a) return;
     const c = ctx!, t = c.currentTime, f = 48 + Math.random() * 14;
     const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f, t); o.frequency.linearRampToValueAtTime(f * 1.15, t + 0.35); o.frequency.linearRampToValueAtTime(f * 0.85, t + 0.8);
     const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = 22; lg.gain.value = 0.35; lfo.connect(lg);
     const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 260;
     const g = c.createGain(); g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(0.5, t + 0.15); g.gain.exponentialRampToValueAtTime(0.001, t + 0.9);
-    lg.connect(g.gain); o.connect(lp).connect(g).connect(a); o.start(t); lfo.start(t); o.stop(t + 1); lfo.stop(t + 1);
+    lg.connect(g.gain); o.connect(lp).connect(g).connect(a); o.start(t); lfo.start(t); o.stop(t + 1); lfo.stop(t + 1); merk(a, o, t + 1); merk(a, lfo, t + 1);
   },
   stoehnen(abstand: number, pan: number) {
-    const a = ausgang(nachAbstand(abstand, 28) * 0.45, pan); if (!a) return;
+    const a = ausgang(nachAbstand(abstand, 28) * 0.45, pan, WARNUNG); if (!a) return;
     const f = 70 + Math.random() * 50;
     const c = ctx!, t = c.currentTime;
     const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f, t); o.frequency.linearRampToValueAtTime(f * 0.7, t + 1.1);
     const lp = c.createBiquadFilter(); lp.type = 'bandpass'; lp.frequency.value = 420 + Math.random() * 200; lp.Q.value = 3;
     const g = c.createGain(); g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(0.5, t + 0.25); g.gain.exponentialRampToValueAtTime(0.001, t + 1.2);
-    o.connect(lp).connect(g).connect(a); o.start(t); o.stop(t + 1.3);
+    o.connect(lp).connect(g).connect(a); o.start(t); o.stop(t + 1.3); merk(a, o, t + 1.3);
   },
   // Impfstoff-Koffer (Robin 12.12.: eigener Klang): erscheint = tiefes Signalhorn in zwei Stößen mit Grollen,
   // selbst genommen = zwei Schnappschlösser + aufsteigender Dreiklang, ein anderer hat ihn = kurzer Warnton abwärts,
@@ -169,9 +247,9 @@ export const klang = {
     for (const [f, art] of [[78, 'sawtooth'], [81.5, 'sawtooth'], [156, 'triangle']] as [number, OscillatorType][]) {
       const o = c.createOscillator(); o.type = art;
       o.frequency.setValueAtTime(f * 1.04, t0); o.frequency.setValueAtTime(f * 1.04, Math.max(t0, t1 - 0.8)); o.frequency.linearRampToValueAtTime(f * 0.95, t1 + 1.2); // max: frisch gestarteter Kontext, Flugzeug nah → sonst negative Zeit (RangeError, 20.12.)
-      o.connect(am); o.start(t0); o.stop(t2 + 0.1);
+      o.connect(am); o.start(t0); o.stop(t2 + 0.1); merk(a, o, t2 + 0.1);
     }
-    am.connect(tp).connect(g).connect(a); flattern.start(t0); flattern.stop(t2 + 0.1);
+    am.connect(tp).connect(g).connect(a); flattern.start(t0); flattern.stop(t2 + 0.1); merk(a, flattern, t2 + 0.1);
   },
   /** Landung des Abwurfs: dumpfer Aufprall, Holz knarzt */
   abwurfLandet(abstand = 0) {
@@ -201,7 +279,8 @@ export const klang = {
   /** 20.12.: eigener Abschuss eines Spielers – trockener Schlag + zwei helle Töne aufwärts (Quinte), kurz und deutlich über dem Kampflärm */
   erledigt() {
     const a = ausgang(0.55); if (!a) return;
-    knall(a, 0.06, 2200, 3); ton(a, 0.14, 880, 880, 'square', 0.18);
+    knall(a, 0.06, 2200, 3); ton(a, 0.14, 880, 880, 'square', 0.18); druck(a, 110, 40, 0.22, 0.8); // 23.12.: tiefer Schlag darunter
+    if (ctx && akzent.kill(ctx.currentTime)) kommandoSpielen(0.45);
     setTimeout(() => { const b = ausgang(0.5); if (b) { ton(b, 0.32, 1319, 1325, 'triangle', 0.55); ton(b, 0.22, 2638, 2640, 'sine', 0.15); } }, 85);
   },
   fund(stufe: number, abstand = 0, pan = 0) {
@@ -214,13 +293,13 @@ export const klang = {
   },
   /** 19.12. Abend: Koloss setzt zum Ansturm an – tiefes, anschwellendes Brüllen (zwei verstimmte Sägezähne fallend + Rauschen), bis 45 m */
   bruellen(abstand = 0, pan = 0) {
-    const a = ausgang(nachAbstand(abstand, 45) * 0.85, pan); if (!a) return;
+    const a = ausgang(nachAbstand(abstand, 45) * 0.85, pan, WARNUNG); if (!a) return;
     ton(a, 0.85, 120, 62, 'sawtooth', 0.32); ton(a, 0.8, 127, 66, 'sawtooth', 0.26); ton(a, 0.6, 240, 150, 'square', 0.06);
     knall(a, 0.75, 900, 2, 0.55);
   },
   /** 19.12. Abend: Riese stampft – tiefer Erdstoß (fallender Sinus 70→30 Hz), dumpfer Knall und Geröll-Rauschen, bis 70 m */
   stampf(abstand = 0, pan = 0) {
-    const a = ausgang(nachAbstand(abstand, 70) * 0.95, pan); if (!a) return;
+    const a = ausgang(nachAbstand(abstand, 70) * 0.95, pan, WARNUNG); if (!a) return;
     ton(a, 1.1, 72, 28, 'sine', 0.9); ton(a, 0.5, 140, 60, 'triangle', 0.25);
     knall(a, 0.45, 700, 1.4); knall(a, 0.9, 2400, 2.5, 0.35);
   },
@@ -250,7 +329,8 @@ export const klang = {
       ton(a, 0.55, f, f * 1.002, 'sine', 0.5); ton(a, 0.3, f * 2.01, f * 2.02, 'sine', 0.12);
     }, k * 120 + Math.random() * 40);
   },
-  klick() { const a = ausgang(0.4); if (a) knall(a, 0.03, 5000, 8); },
+  /** Abzug ins Leere (keine Munition): harter Hahnschlag, kurzer Metallklang, nichts danach – 23.12. knackiger */
+  klick() { const a = ausgang(0.45); if (a) { knall(a, 0.03, 5000, 8, 1.3); blech2(a, 2400, 1.1, 0.04, 0.6); } },
   /** Autotür (einsteigen/aussteigen) */
   tuer(abstand = 0) { const a = ausgang(nachAbstand(abstand, 25) * 0.6); if (a) { knall(a, 0.12, 600, 4); ton(a, 0.06, 220, 160, 'square', 0.2); } },
   /** Haustür: auf = Klinke und leises Knarren, zu = dumpfer Schlag mit Schlossfalle */
@@ -283,15 +363,11 @@ export const klang = {
     ton(a, 0.38, 415, 412, 'square', 0.16); ton(a, 0.38, 520, 517, 'square', 0.12); ton(a, 0.38, 208, 207, 'sawtooth', 0.1);
   },
   /** Autoexplosion (12.12. spät): dumpfer Schlag, langes tiefes Grollen (Rauschen in Schleife, Tiefpass fällt), Trümmerprasseln */
-  /** 20.12.: Raketenwerfer – dumpfer Abschuss, dann zischender Ausstoß */
+  /** 20.12.: Raketenwerfer – dumpfer Abschuss, dann zischender Ausstoß. 23.12.: als Schuss-Rezept 'werfer' (Abschuss, Knall, Fauchen,
+   *  Hall, fern dumpf und verzögert) */
   rakete(abstand = 0, pan = 0) {
-    const a = ausgang(nachAbstand(abstand, 300), pan); if (!a) return;
-    knall(a, 0.5, 1500, 0.5, 1.1); ton(a, 0.35, 85, 40, 'sine', 0.9);
-    const c = ctx!, t = c.currentTime;
-    const s = c.createBufferSource(); s.buffer = rauschen; s.loop = true;
-    const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.setValueAtTime(2600, t); f.frequency.exponentialRampToValueAtTime(900, t + 0.9); f.Q.value = 0.9;
-    const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.45, t + 0.04); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.0);
-    s.connect(f).connect(g).connect(a); s.start(t); s.stop(t + 1.05);
+    if (!ctx || !werk) return;
+    schussBauen(werk, 'werfer', abstand, pan, ctx.currentTime);
   },
   bumm(abstand = 0, pan = 0) {
     const a = ausgang(nachAbstand(abstand, 260) * 0.9, pan); if (!a) return;
@@ -301,7 +377,8 @@ export const klang = {
     const s = c.createBufferSource(); s.buffer = rauschen; s.loop = true;
     const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(1800, t); f.frequency.exponentialRampToValueAtTime(90, t + 2.6); f.Q.value = 0.7;
     const g = c.createGain(); g.gain.setValueAtTime(1.1, t); g.gain.exponentialRampToValueAtTime(0.001, t + 2.8);
-    s.connect(f).connect(g).connect(a); s.start(t); s.stop(t + 2.9);
+    s.connect(f).connect(g).connect(a); s.start(t); s.stop(t + 2.9); merk(a, s, t + 2.9);
+    if (hallEin && abstand < 200) { const h = c.createGain(); h.gain.value = 0.35 * Math.max(0.2, 1 - abstand / 260); a.connect(h).connect(hallEin); } // 23.12.: Explosion hallt im Ort nach
     for (let i = 0; i < 7; i++) setTimeout(() => { const b = ausgang(nachAbstand(abstand, 120) * 0.25, pan); if (b) knall(b, 0.06, 2500 + Math.random() * 3000, 5); }, 500 + Math.random() * 1400);
   },
   /** 20.12.: Molotow zerspringt – Flasche klirrt (helle Splitter, gestreut), dann Benzin fängt mit Wusch Feuer, kurzes Prasseln.
@@ -320,7 +397,7 @@ export const klang = {
       const s = c.createBufferSource(); s.buffer = rauschen; s.loop = true;
       const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(300, t); f.frequency.exponentialRampToValueAtTime(2200, t + 0.18); f.frequency.exponentialRampToValueAtTime(700, t + 1.1); f.Q.value = 0.6;
       const g = c.createGain(); g.gain.setValueAtTime(0.001, t); g.gain.exponentialRampToValueAtTime(0.9, t + 0.15); g.gain.exponentialRampToValueAtTime(0.001, t + 1.2);
-      s.connect(f).connect(g).connect(b); s.start(t); s.stop(t + 1.25);
+      s.connect(f).connect(g).connect(b); s.start(t); s.stop(t + 1.25); merk(b, s, t + 1.25);
       ton(b, 0.4, 110, 60, 'sine', 0.35);
       for (let i = 0; i < 5; i++) setTimeout(() => { const p = ausgang(l * 0.15, pan); if (p) knall(p, 0.03, 3500 + Math.random() * 2000, 5); }, 250 + Math.random() * 900);
     }, 90);
@@ -333,7 +410,11 @@ export const klang = {
     if (Math.random() < 0.15) { const a = ausgang(l * 0.12, pan); if (a) { knall(a, 0.08, 500, 2); ton(a, 0.06, 140, 90, 'sine', 0.3); } }
   },
   /** 20.12.: leeres Magazin fällt auf Pflaster – dumpfes Klappern, zweimal */
-  magazin(abstand = 0, pan = 0, staerke = 2) { const a = ausgang(nachAbstand(abstand, 18) * Math.min(0.4, 0.1 + staerke * 0.08), pan); if (a) { knall(a, 0.05, 1800, 4); ton(a, 0.05, 620, 540, 'triangle', 0.25); } },
+  magazin(abstand = 0, pan = 0, staerke = 2) { // 23.12.: schwerer – Blechkasten schlägt auf und klappert nach
+    const a = ausgang(nachAbstand(abstand, 18) * Math.min(0.45, 0.12 + staerke * 0.09), pan); if (!a) return;
+    knall(a, 0.06, 1600, 3, 1.5); blech2(a, 760 + Math.random() * 120, 1.4, 0.08, 0.9);
+    schichten(a, [{ art: 'bandpass', hz: 2600, q: 3, ab: 0.045 + Math.random() * 0.02, dauer: 0.03, laut: 0.6 }]);
+  },
   /** Auto fängt Feuer: Fauchen */
   brennt(abstand = 0, pan = 0) { const a = ausgang(nachAbstand(abstand, 70) * 0.5, pan); if (a) { knall(a, 0.7, 1400, 0.6, 0.6); ton(a, 0.5, 90, 60, 'sine', 0.3); } },
   /** Kugel trifft Blech */
@@ -344,9 +425,11 @@ export const klang = {
     const n = Math.max(1, Math.min(8, Math.round(fehlend)));
     for (const z of ladeUhren) clearTimeout(z); ladeUhren.length = 0;
     const bei = (anteil: number, f: () => void) => ladeUhren.push(setTimeout(f, Math.max(0, anteil * dauer * 1000)));
-    const klick = (l = 0.35, hz = 3200) => { const a = ausgang(l); if (a) { knall(a, 0.035, hz, 7); ton(a, 0.03, hz * 0.7, hz * 0.6, 'triangle', 0.15); } };
-    const tock = (l = 0.4, hz = 900) => { const a = ausgang(l); if (a) { knall(a, 0.07, hz, 3); ton(a, 0.06, 180, 120, 'sine', 0.35); } };
-    const ratsch = (l = 0.35, lang = 0.12, hz = 2400) => { const a = ausgang(l); if (a) { knall(a, lang, hz, 1.5, 0.6); ton(a, 0.03, 2600, 2200, 'triangle', 0.12); } };
+    // 23.12.: gleiche Zeitpunkte, aber kräftiges Metall: klick = harter Anschlag + nachklingender Stahl, tock = Magazin sitzt (dumpf + Raste),
+    // ratsch = Schlitten/Verschluss gleitet und schlägt am Ende an
+    const klick = (l = 0.35, hz = 3200) => { const a = ausgang(l); if (a) { knall(a, 0.03, hz * 1.3, 6); blech2(a, hz * 0.55, 0.9, 0.05, 0.4); } };
+    const tock = (l = 0.4, hz = 900) => { const a = ausgang(l); if (a) { knall(a, 0.07, hz, 3, 1.1); druck(a, 200, 110, 0.07, 0.6); blech2(a, hz * 1.1, 0.45, 0.04, 0.8); } };
+    const ratsch = (l = 0.35, lang = 0.12, hz = 2400) => { const a = ausgang(l); if (a) { schichten(a, [{ art: 'bandpass', hz: hz * 0.7, hzEnde: hz * 1.4, q: 2.5, ab: 0, dauer: lang, laut: 0.75, anstieg: 0.006 }]); ton(a, 0.03, 2600, 2200, 'triangle', 0.12); blech2(a, hz * 0.8, 0.8, 0.06, 0.6, lang); } };
     switch (art) {
       case 'revolver': // Trommel ausschwenken, Hülsen klimpern raus, sechs Patronen einzeln, Trommel zuschnappen
         bei(0, () => klick(0.35, 2600));
@@ -384,18 +467,32 @@ export const klang = {
   },
   /** Nachladen abgebrochen (Waffe gewechselt, gestorben): restliche Geräusche weg */
   /** 20.12.: Waffe ziehen – je Art eigenes kurzes Geräusch (Stoff/Holster, dann Mechanik): Pistole Schlitten, Revolver Trommelklick,
-   *  Schrot Pumpe ratsch-ratsch, Gewehr Kammerverschluss, MP/Sturm Spannhebel; Nahkampf ein Luftzug */
-  ziehen(art: string, abstand = 0, pan = 0) {
+   *  Schrot Pumpe ratsch-ratsch, Gewehr Kammerverschluss, MP/Sturm Spannhebel; Nahkampf ein Luftzug.
+   *  23.12.: Mechanik als kräftiges Metall (gleiche Zeitpunkte), Machete singt beim Ziehen, Brecheisen klirrt schwer.
+   *  stufe ist neu und freiwillig (Haken in haupt.ts): eigene seltene Waffe (Episch+) oder Werfer → Kommando-Akzent, höchstens alle 20 s */
+  ziehen(art: string, abstand = 0, pan = 0, stufe = 0) {
     const laut = nachAbstand(abstand, 15);
     const a = ausgang(0.32 * laut, pan); if (!a) return;
     knall(a, 0.06, 1600, 3, 0.4); // Stoff/Holster
     const nach = (ms: number, f: (b: AudioNode) => void) => setTimeout(() => { const b = ausgang(0.36 * laut, pan); if (b) f(b); }, ms);
-    if (art === 'pistole') { nach(90, (b) => { knall(b, 0.03, 5200, 9); ton(b, 0.04, 900, 700, 'square', 0.08); }); nach(170, (b) => knall(b, 0.025, 6000, 10)); }
-    else if (art === 'revolver') { nach(110, (b) => { knall(b, 0.02, 6400, 12); ton(b, 0.05, 2400, 2300, 'triangle', 0.12); }); }
-    else if (art === 'schrot') { nach(80, (b) => { knall(b, 0.07, 2200, 4); ton(b, 0.06, 300, 180, 'sawtooth', 0.12); }); nach(220, (b) => { knall(b, 0.06, 2600, 5); ton(b, 0.05, 420, 260, 'sawtooth', 0.12); }); }
-    else if (art === 'gewehr') { nach(100, (b) => { knall(b, 0.05, 3400, 6); ton(b, 0.07, 700, 500, 'square', 0.06); }); nach(240, (b) => knall(b, 0.04, 4800, 8)); }
-    else if (art === 'mp' || art === 'sturm') { nach(100, (b) => { knall(b, 0.05, art === 'sturm' ? 3000 : 3800, 6); ton(b, 0.06, 600, 400, 'square', 0.07); }); nach(200, (b) => { knall(b, 0.04, 4400, 8); ton(b, 0.03, 1200, 1100, 'triangle', 0.08); }); }
+    const zug = (b: AudioNode, von: number, bis: number, lang: number, l = 0.7) => schichten(b, [{ art: 'bandpass', hz: von, hzEnde: bis, q: 2.5, ab: 0, dauer: lang, laut: l, anstieg: 0.008 }]);
+    if (art === 'pistole') { nach(90, (b) => { zug(b, 2600, 4200, 0.045); blech2(b, 2100, 0.6, 0.04); }); nach(170, (b) => { knall(b, 0.025, 6000, 10); blech2(b, 3300, 1, 0.07, 0.6); }); }
+    else if (art === 'revolver') { nach(110, (b) => { knall(b, 0.02, 6400, 12); blech2(b, 2400, 1, 0.09, 0.4); }); }
+    else if (art === 'schrot') { nach(80, (b) => { zug(b, 1300, 2300, 0.07, 1.1); ton(b, 0.06, 300, 180, 'sawtooth', 0.12); blech2(b, 1100, 0.9, 0.05, 0.8); }); nach(220, (b) => { zug(b, 2300, 1500, 0.05, 1); ton(b, 0.05, 420, 260, 'sawtooth', 0.12); blech2(b, 1500, 1, 0.08, 0.9); }); }
+    else if (art === 'gewehr') { nach(100, (b) => { zug(b, 1800, 3000, 0.06); blech2(b, 1900, 0.7, 0.06); }); nach(240, (b) => { knall(b, 0.04, 4800, 8); blech2(b, 2600, 1, 0.09, 0.7); }); }
+    else if (art === 'mp' || art === 'sturm') { nach(100, (b) => { zug(b, art === 'sturm' ? 2000 : 2800, art === 'sturm' ? 3200 : 4400, 0.05); blech2(b, art === 'sturm' ? 1700 : 2300, 0.6, 0.05); }); nach(200, (b) => { knall(b, 0.04, 4400, 8); blech2(b, art === 'sturm' ? 2000 : 2900, 1, 0.08, 0.7); }); }
+    else if (art === 'machete') { schichten(a, [{ art: 'bandpass', hz: 3800, hzEnde: 7600, q: 3, ab: 0.02, dauer: 0.3, laut: 1.1, anstieg: 0.09 }]); druck(a, 3150, 3140, 0.45, 0.12, 'sine', 0.2); druck(a, 4720, 4700, 0.3, 0.06, 'sine', 0.2); }
+    else if (art === 'brecheisen') { schichten(a, [{ art: 'bandpass', hz: 1100, hzEnde: 2100, q: 2, ab: 0, dauer: 0.12, laut: 0.7, anstieg: 0.02 }]); nach(120, (b) => blech2(b, 820, 1.2, 0.2, 1)); }
+    else if (art === 'werfer') { knall(a, 0.22, 900, 1.2, 0.5); nach(150, (b) => { knall(b, 0.08, 900, 3); blech2(b, 620, 1, 0.12, 1); }); }
     else if (art !== 'faust') { const b = a; knall(b, 0.22, 900, 1.2, 0.5); }
+    if (abstand === 0 && ctx && akzent.gezogen(ctx.currentTime, art, stufe)) kommandoSpielen(0.32);
   },
   nachladenAus() { for (const z of ladeUhren) clearTimeout(z); ladeUhren.length = 0; },
+  /** 23.12.: Ort für den Nachhall – 'strasse' (Vorgabe: kurz und dicht zwischen Häusern), 'raum' (trocken, kurz), 'platz' (weit).
+   *  Der laufende Hall klingt aus, neue Klänge gehen in den neuen Ort. Die Antwort je Ort wird einmal erzeugt. */
+  raum(art: Raum) {
+    if (!ctx || !hallEin || art === raumJetzt || !(art === 'strasse' || art === 'raum' || art === 'platz')) return;
+    const neu = hallKnoten(art);
+    hallEin.connect(neu); hallEin.disconnect(hallKnoten(raumJetzt)); raumJetzt = art;
+  },
 };

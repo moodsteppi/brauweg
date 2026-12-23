@@ -1,3 +1,4 @@
+// Übernommen aus der Werkstatt (entwuerfe/pc-spiel/spiel/src/client/rutschbild.ts) per werkzeug/nach_broweg.py – dort ändern, nicht hier.
 // Rutschen sichtbar und hörbar machen (Tom, 22.12.): Haltung des Pinguins, Staubfahne unter dem Bauch, Schleifen und Fahrtwind.
 // Die Bewegung selbst rechnet raid-kern/rutschen.ts.
 import * as THREE from 'three';

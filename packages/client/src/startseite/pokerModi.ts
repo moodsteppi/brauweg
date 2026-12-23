@@ -14,6 +14,8 @@
  * gesperrt da, damit die Auswahl schon so aussieht, wie sie werden soll.
  */
 
+import { t } from '../i18n';
+
 export interface PokerModusAnzeige {
   readonly id: string;
   readonly name: string;
@@ -22,37 +24,38 @@ export interface PokerModusAnzeige {
   readonly vorsilbe?: string;
 }
 
+/** Name und Text als Getter: Beim Laden gelesen, bliebe die Sprache vom App-Start stehen. */
 export const POKER_MODI_ANZEIGE: readonly PokerModusAnzeige[] = [
   {
     id: 'holdem',
-    name: "Texas Hold'em",
-    text: 'Zwei eigene Karten, fünf offene in der Mitte. Die beste Fünferhand gewinnt.',
+    get name() { return t('sg.poker.holdem.name'); },
+    get text() { return t('sg.poker.holdem.text'); },
     vorsilbe: '',
   },
   {
     id: 'fuenf',
-    name: '5 Karten',
-    text: 'Fünf eigene Karten, einmal bis zu drei tauschen. Kein Brett, nur deine Hand.',
+    get name() { return t('sg.poker.fuenf.name'); },
+    get text() { return t('sg.poker.fuenf.text'); },
     vorsilbe: 'fuenf-',
   },
   {
     id: 'ghost',
     // In der App „Geisterbro“ (Tom, 05.12.2026); die Kennung bleibt `ghost`.
-    name: 'Geisterbro',
-    text: "Hold'em mit einem Geist. Wer die Hand gewinnt, muss noch den Geist schlagen — sonst bleibt der Pot für die nächste Hand liegen.",
+    get name() { return t('sg.poker.ghost.name'); },
+    get text() { return t('sg.poker.ghost.text'); },
     vorsilbe: 'ghost-',
   },
   {
     id: 'blackjack',
-    name: 'Blackjack-Poker',
-    text: "Hold'em, und deine zwei Karten zählen auf 21. Nach dem Flop ziehen alle verdeckt nach. Halber Topf für die beste Pokerhand, halber für den besten Blackjack.",
+    get name() { return t('sg.poker.blackjack.name'); },
+    get text() { return t('sg.poker.blackjack.text'); },
     vorsilbe: 'blackjack-',
   },
   {
     // Früher als „EX-Poker“ angekündigt (Tom, 05.12.2026: jetzt Shuffle-Poker).
     id: 'shuffle',
-    name: 'Shuffle-Poker',
-    text: "Sieh dir deine zwei Karten an — dann werden alle Handkarten gemischt und neu verteilt. Erst danach wird gesetzt, ab da ist es Hold'em.",
+    get name() { return t('sg.poker.shuffle.name'); },
+    get text() { return t('sg.poker.shuffle.text'); },
     vorsilbe: 'shuffle-',
   },
 ];

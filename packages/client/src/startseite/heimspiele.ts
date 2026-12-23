@@ -27,7 +27,7 @@ export function heimspiele(spiele: GameSummary[] | null, mitBock: boolean): Modu
   // Schwimmen ist seit dem 05.12.2026 ein Tisch wie die anderen Kartenspiele (game-schwimmen), nicht mehr nur ein Spiel auf einem Gerät.
   if (imUmfang('browort')) {
     extras.push({spiel:'browort', name:'Browort', bild:'/hub/browort-icon.webp', kategorie:'denken', ziel:'solo', min:1, max:1,
-      arten:[{id:'klassisch', name:'Klassisch'}, {id:'quadorle',name:'Quadorle'}]});
+      arten:[{id:'klassisch', name:t('sg.art.browortKlassisch')}, {id:'quadorle',name:'Quadorle'}]});
   }
   if (imUmfang('clanwort')) extra('clanwort', 'Clanwort', '/hub/browort-icon.webp', 'solo', 'denken');
   if (imUmfang('kartenmanufaktur')) extra('kartenmanufaktur','Kartenmanufaktur','/manufaktur/werkstatt-hero.webp','solo');

@@ -17,6 +17,8 @@
 
 import { pinguinNeu } from './pinguin-schalter';
 import type { RaidTeamgroesse } from '../api';
+import { t } from '../i18n';
+import { tf, tn } from '../i18n/einsetzen';
 
 export type Emote = 'stand' | 'winken' | 'tanzen' | 'jubeln' | 'lachen' | 'verbeugen' | 'daumen' | 'schneeball';
 
@@ -192,14 +194,15 @@ export interface EmoteEintrag {
   readonly preis?: number;
 }
 
+/** Namen als Getter: Beim Laden gelesen, bliebe die Sprache vom App-Start stehen. */
 export const EMOTES: readonly EmoteEintrag[] = [
-  { emote: 'winken', name: 'Winken' },
-  { emote: 'tanzen', name: 'Tanzen' },
-  { emote: 'jubeln', name: 'Jubeln' },
-  { emote: 'lachen', name: 'Lachen' },
-  { emote: 'daumen', name: 'Daumen hoch' },
-  { emote: 'verbeugen', name: 'Verbeugen' },
-  { emote: 'schneeball', name: 'Schneeball', preis: 120 },
+  { emote: 'winken', get name() { return t('sg.emote.winken'); } },
+  { emote: 'tanzen', get name() { return t('sg.emote.tanzen'); } },
+  { emote: 'jubeln', get name() { return t('sg.emote.jubeln'); } },
+  { emote: 'lachen', get name() { return t('sg.emote.lachen'); } },
+  { emote: 'daumen', get name() { return t('sg.emote.daumen'); } },
+  { emote: 'verbeugen', get name() { return t('sg.emote.verbeugen'); } },
+  { emote: 'schneeball', get name() { return t('sg.emote.schneeball'); }, preis: 120 },
 ];
 
 export type Status = 'hub' | 'spielt' | 'gruppe' | 'offline';
@@ -216,13 +219,13 @@ export interface Freund {
 
 /** Beispiel-Freunde der Probe — keine echten Konten. */
 export const BEISPIEL_FREUNDE: readonly Freund[] = [
-  { id: 'robin', name: 'Fiete', figur: 'lebkuchen', stufe: 12, status: 'hub', zeile: 'Online · im Hub' },
-  { id: 'anne', name: 'Anne', figur: 'astronaut', stufe: 9, status: 'hub', zeile: 'Online · im Hub' },
-  { id: 'tom', name: 'Kalle', figur: 'basis', stufe: 15, status: 'gruppe', zeile: 'In einer Gruppe 2/4' },
-  { id: 'luisa', name: 'Luisa', figur: 'lebkuchen', stufe: 8, status: 'spielt', zeile: 'Spielt Golf · Loch 4' },
-  { id: 'jonas', name: 'Jonas', figur: 'astronaut', stufe: 21, status: 'hub', zeile: 'Online · im Hub' },
-  { id: 'ben', name: 'Ben', figur: 'basis', stufe: 5, status: 'offline', zeile: 'Offline · vor 2 Std.' },
-  { id: 'nele', name: 'Nele', figur: 'astronaut', stufe: 17, status: 'offline', zeile: 'Offline · gestern' },
+  { id: 'robin', name: 'Fiete', figur: 'lebkuchen', stufe: 12, status: 'hub', get zeile() { return t('sg.freund.online'); } },
+  { id: 'anne', name: 'Anne', figur: 'astronaut', stufe: 9, status: 'hub', get zeile() { return t('sg.freund.online'); } },
+  { id: 'tom', name: 'Kalle', figur: 'basis', stufe: 15, status: 'gruppe', get zeile() { return t('sg.beispiel.gruppe'); } },
+  { id: 'luisa', name: 'Luisa', figur: 'lebkuchen', stufe: 8, status: 'spielt', get zeile() { return t('sg.beispiel.golf'); } },
+  { id: 'jonas', name: 'Jonas', figur: 'astronaut', stufe: 21, status: 'hub', get zeile() { return t('sg.freund.online'); } },
+  { id: 'ben', name: 'Ben', figur: 'basis', stufe: 5, status: 'offline', get zeile() { return t('sg.beispiel.vorStunden'); } },
+  { id: 'nele', name: 'Nele', figur: 'astronaut', stufe: 17, status: 'offline', get zeile() { return t('sg.beispiel.gestern'); } },
 ];
 
 /** Größte Gruppe der Probe: so viele, wie an einem Golftisch Platz haben. */
@@ -287,36 +290,36 @@ export const MODI: readonly Modus[] = [
   { spiel: 'schwimmen', name: 'Schwimmen', kategorie: 'karten', min: 2, max: 9, bild: '/kartentisch/schwimmen/abend-am-see.webp' },
   { spiel: 'maumau', name: 'Mau-Mau', kategorie: 'karten', min: 2, max: 5 },
   // Seit 06.12.2026 (Schnitt 6): online gegeneinander, Bots fährt das Gerät mit dem kleinsten Sitz.
-  { spiel: 'kart', name: 'Pinguin-Kartrennen', kategorie: 'echtzeit', min: 1, max: 8 },
+  { spiel: 'kart', get name() { return t('game.kart'); }, kategorie: 'echtzeit', min: 1, max: 8 },
   // Seit 08.12.2026: Pinguin-Duell auf zwei Lanes, 1 gegen 1 oder 2 gegen 2 (docs/BROLEGENDS.md). Freie Plätze füllen Bots, die das Gerät des Gastgebers spielt.
   { spiel: 'brolegends', name: 'BroLegends', bild: '/hub/banner-brolegends.webp', kategorie: 'echtzeit', min: 2, max: 4 },
   {
     spiel: 'kegeln',
-    name: 'Pinguin-Kegeln',
+    get name() { return t('game.kegeln'); },
     kategorie: 'echtzeit',
     min: 1,
     max: 8,
     arten: [
-      { id: 'kurz', name: 'Kurz · 5' },
-      { id: 'klassisch', name: 'Klassisch · 10' },
+      { id: 'kurz', get name() { return t('sg.art.kegelnKurz'); } },
+      { id: 'klassisch', get name() { return t('sg.art.kegelnKlassisch'); } },
     ],
   },
 ];
 
 /** Was die Kachel über die Gruppengröße sagt: passt, Bots füllen auf, zu viele. */
 export function passtZu(modus: Modus, gruppe: number): { art: 'passt' | 'bots' | 'zuviel'; text: string } {
-  if (gruppe > modus.max) return { art: 'zuviel', text: `max. ${modus.max} Spieler` };
+  if (gruppe > modus.max) return { art: 'zuviel', text: tn('sg.passt.zuViele', modus.max) };
   if (modus.ziel) {
     // Echtzeit mit eigenem Ziel ist Göttingen Raid (/raid/): online in einer Runde des Servers — „Auf diesem Gerät“
     // hätte nach Solo geklungen. Keine Bot-Zahl auf der Kachel (Robin, 06.12.2026; StartGruppe.test.tsx).
-    const text = modus.kategorie === 'remote' ? 'Mit Handy-Controllern' : modus.kategorie === 'arena' ? 'Online-Schnellspiel' : modus.kategorie === 'echtzeit' ? `Online · bis ${modus.max} Spieler` : 'Auf diesem Gerät';
+    const text = modus.kategorie === 'remote' ? t('sg.passt.controller') : modus.kategorie === 'arena' ? t('sg.passt.schnell') : modus.kategorie === 'echtzeit' ? tf('sg.passt.onlineBis', { n: modus.max }) : t('sg.passt.geraet');
     return {art: 'passt', text};
   }
   if (gruppe < modus.min) {
     const fehlen = modus.min - gruppe;
-    return { art: 'bots', text: fehlen === 1 ? '1 Bot füllt auf' : `${fehlen} Bots füllen auf` };
+    return { art: 'bots', text: tn('sg.passt.botsFuellen', fehlen) };
   }
-  return { art: 'passt', text: modus.min === modus.max ? `passt: ${modus.max} Spieler` : `${modus.min}–${modus.max} Spieler` };
+  return { art: 'passt', text: modus.min === modus.max ? tf('sg.passt.genau', { n: modus.max }) : tf('sg.passt.spanne', { min: modus.min, max: modus.max }) };
 }
 
 /**

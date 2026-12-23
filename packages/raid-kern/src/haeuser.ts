@@ -115,7 +115,9 @@ const SAETZE: Record<number, { wand: Teil[]; mitte: Teil[]; gitter: number; thek
 
 function zufallAus(saat: number) {
   let s = (saat * 2654435761) % 2147483647 || 1;
-  return () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  // 23.12. (Ladezeit): s·16807 − ⌊s·16807 / M⌋·M statt % (fmod ist langsam). Exakt dasselbe: s·16807 < 2^46, der Rest ist nie 0
+  // (M prim), also liegt der Quotient mindestens 1/M ≈ 4,7e-10 neben einer ganzen Zahl – weit mehr als der Rundungsfehler (< 2e-12)
+  return () => { const q = s * 16807; s = q - Math.floor(q / 2147483647) * 2147483647; return s / 2147483647; };
 }
 
 function drinnen(px: number, py: number, r: Float32Array) {
@@ -147,6 +149,48 @@ function ueberlappt(a: number[][], b: number[][]) {
     for (const c of a) { const v = c[0] * nx + c[1] * ny; amin = Math.min(amin, v); amax = Math.max(amax, v); }
     for (const c of b) { const v = c[0] * nx + c[1] * ny; bmin = Math.min(bmin, v); bmax = Math.max(bmax, v); }
     if (amax <= bmin || bmax <= amin) return false;
+  }
+  return true;
+}
+/** 23.12. (Ladezeit): Ecken wie ecken() (gleiche Rechnung), flach als x0,y0,…,x3,y3, mit achsparalleler Hülle in [8..11] */
+type Huelle = number[];
+function huelle(k: { x: number; y: number; ux: number; uy: number; w: number; t: number }, rand = 0): Huelle {
+  // (kleines Zahlenfeld statt Float64Array: das Anlegen typisierter Felder kostete hier mehr als alles andere)
+  return huelleIn([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], k, rand);
+}
+/** wie huelle, schreibt in ein vorhandenes Feld (für Prüfkästen, die nicht aufgehoben werden – weniger Müll) */
+function huelleIn(e: Huelle, k: { x: number; y: number; ux: number; uy: number; w: number; t: number }, rand: number): Huelle {
+  const px = -k.uy, py = k.ux, w = k.w / 2 + rand, t = k.t / 2 + rand;
+  const x0 = k.x - k.ux * w - px * t, y0 = k.y - k.uy * w - py * t, x1 = k.x + k.ux * w - px * t, y1 = k.y + k.uy * w - py * t;
+  const x2 = k.x + k.ux * w + px * t, y2 = k.y + k.uy * w + py * t, x3 = k.x - k.ux * w + px * t, y3 = k.y - k.uy * w + py * t;
+  e[0] = x0; e[1] = y0; e[2] = x1; e[3] = y1; e[4] = x2; e[5] = y2; e[6] = x3; e[7] = y3;
+  e[8] = Math.min(x0, x1, x2, x3); e[9] = Math.max(x0, x1, x2, x3); e[10] = Math.min(y0, y1, y2, y3); e[11] = Math.max(y0, y1, y2, y3);
+  return e;
+}
+/** Vortest: liegen die Hüllen mehr als 0,1 mm auseinander, sind die (konvexen) Rechtecke getrennt, und eine der Trennachsen
+ *  findet das auch. Sonst dieselben Trennachsen wie ueberlappt – das Ergebnis ist dasselbe, nur ohne Hilfsfelder */
+const HUELLE_LUFT = 1e-4;
+/** Math.hypot(dx, dy) < r, ohne hypot, wo das Ergebnis klar ist (23.12., Ladezeit): dx² + dy² weicht relativ um höchstens
+ *  wenige 1e-16 ab, erst in einem Saum von 1e-6 um r² rechnet hypot wie vorher */
+function naeher(dx: number, dy: number, r: number) {
+  const q = dx * dx + dy * dy, r2 = r * r;
+  if (q > r2 * 1.000001) return false;
+  if (q < r2 * 0.999999) return true;
+  return Math.hypot(dx, dy) < r;
+}
+/** Raster für trifftKasten: Zellgröße in m und ab wie vielen Kästen es sich lohnt */
+const RASTER = 4, RASTER_AB = 20;
+function ueberlapptH(a: Huelle, b: Huelle) {
+  if (a[9] < b[8] - HUELLE_LUFT || b[9] < a[8] - HUELLE_LUFT || a[11] < b[10] - HUELLE_LUFT || b[11] < a[10] - HUELLE_LUFT) return false;
+  for (let s = 0; s < 2; s++) {
+    const poly = s ? b : a;
+    for (let i = 0; i < 4; i++) {
+      const j = (i + 1) & 3, nx = poly[j * 2 + 1] - poly[i * 2 + 1], ny = poly[i * 2] - poly[j * 2];
+      let amin = Infinity, amax = -Infinity, bmin = Infinity, bmax = -Infinity;
+      for (let e = 0; e < 8; e += 2) { const v = a[e] * nx + a[e + 1] * ny; if (v < amin) amin = v; if (v > amax) amax = v; }
+      for (let e = 0; e < 8; e += 2) { const v = b[e] * nx + b[e + 1] * ny; if (v < bmin) bmin = v; if (v > bmax) bmax = v; }
+      if (amax <= bmin || bmax <= amin) return false;
+    }
   }
   return true;
 }
@@ -239,25 +283,89 @@ export class Haeuser {
     const tuer = this.tuerVon(h);
     const kaesten: Kasten[] = [], plaetze: Platz[] = [];
     const platzMoebel = new Map<Platz, Kasten>();
+    // 23.12. (Ladezeit): Ecken der schon gesetzten Kästen je Rand nur einmal rechnen – Kästen ändern Lage und Maße nicht mehr,
+    // nachdem sie in kaesten stehen (nur v, lager, blind). g.l[i] gehört zu kaesten[i]. Bei vielen Kästen (große Häuser) zusätzlich
+    // ein Raster (4 m) über die Hüllen: es liefert jeden Kasten, dessen Hülle den Vortest von ueberlapptH besteht – die Antwort
+    // (trifft irgendeinen) bleibt dieselbe wie beim Durchlauf über alle
+    // Raster über die Hülle des Grundrisses (Zellnummern auf den Rand geklemmt – Klemmen ist monoton, überlappende Bereiche
+    // landen also weiter in gemeinsamen Zellen)
+    let rx0 = Infinity, rx1 = -Infinity, ry0 = Infinity, ry1 = -Infinity;
+    for (let i = 0; i < n; i++) { const x = ring[i * 2], y = ring[i * 2 + 1]; if (x < rx0) rx0 = x; if (x > rx1) rx1 = x; if (y < ry0) ry0 = y; if (y > ry1) ry1 = y; }
+    const spalten = Math.floor((rx1 - rx0) / RASTER) + 1, zeilen = Math.floor((ry1 - ry0) / RASTER) + 1;
+    const sp = (x: number) => { const c = Math.floor((x - rx0) / RASTER); return c < 0 ? 0 : c >= spalten ? spalten - 1 : c; };
+    const ze = (y: number) => { const c = Math.floor((y - ry0) / RASTER); return c < 0 ? 0 : c >= zeilen ? zeilen - 1 : c; };
+    const gitter = new Map<number, { l: Huelle[]; zellen: number[][]; fertig: number }>();
+    const trifftKasten = (a: Huelle, rand: number) => {
+      let g = gitter.get(rand);
+      if (!g) gitter.set(rand, (g = { l: [], zellen: [], fertig: 0 }));
+      const l = g.l;
+      if (kaesten.length <= RASTER_AB) {
+        for (let i = 0; i < kaesten.length; i++) if (ueberlapptH(a, l[i] ?? (l[i] = huelle(kaesten[i], rand)))) return true;
+        return false;
+      }
+      const z = g.zellen;
+      for (; g.fertig < kaesten.length; g.fertig++) {
+        const i = g.fertig, b = l[i] ?? (l[i] = huelle(kaesten[i], rand));
+        for (let cx = sp(b[8]), cx1 = sp(b[9]); cx <= cx1; cx++) for (let cy = ze(b[10]), cy1 = ze(b[11]); cy <= cy1; cy++) {
+          const f = z[cx * zeilen + cy];
+          if (f) f.push(i); else z[cx * zeilen + cy] = [i];
+        }
+      }
+      for (let cx = sp(a[8] - HUELLE_LUFT), cx1 = sp(a[9] + HUELLE_LUFT); cx <= cx1; cx++)
+        for (let cy = ze(a[10] - HUELLE_LUFT), cy1 = ze(a[11] + HUELLE_LUFT); cy <= cy1; cy++) {
+          const f = z[cx * zeilen + cy];
+          if (f) for (let q = 0; q < f.length; q++) if (ueberlapptH(a, l[f[q]])) return true;
+        }
+      return false;
+    };
+    // drinnen mit Vortest über die Hülle des Grundrisses: oberhalb/unterhalb kreuzt keine Kante (exakt derselbe Vergleich),
+    // rechts davon (mit 0,1 mm Luft) liegt jeder Schnittpunkt links vom Punkt, links davon kreuzt jede Kante – gerade Zahl, also draußen
+    // Kanten vorab: je Kante i (mit j = i − 1 wie in drinnen) xi, yi, yj, xj − xi, yj − yi – dieselben Zahlen, dieselbe Rechnung
+    const kx = new Float64Array(n), ky = new Float64Array(n), kyj = new Float64Array(n), kdx = new Float64Array(n), kdy = new Float64Array(n);
+    for (let i = 0, j = n - 1; i < n; j = i++) {
+      kx[i] = ring[i * 2]; ky[i] = ring[i * 2 + 1]; kyj[i] = ring[j * 2 + 1]; kdx[i] = ring[j * 2] - ring[i * 2]; kdy[i] = ring[j * 2 + 1] - ring[i * 2 + 1];
+    }
+    // waagerechte Streifen: je Streifen die Kanten, deren y-Bereich ihn berührt. Eine Kante, die py überspannt, liegt im Streifen
+    // von py (floor ist monoton) – die übrigen Kanten zählen in drinnen ohnehin nicht. Reihenfolge egal (nur gerade/ungerade)
+    const streifen = n, sInv = streifen / (ry1 - ry0 || 1);
+    const sv = (y: number) => { const c = Math.floor((y - ry0) * sInv); return c < 0 ? 0 : c >= streifen ? streifen - 1 : c; };
+    const sAnf = new Int32Array(streifen + 1), sListe: number[] = [];
+    {
+      const je: number[][] = Array.from({ length: streifen }, () => []);
+      for (let i = 0; i < n; i++) { const a = sv(Math.min(ky[i], kyj[i])), b = sv(Math.max(ky[i], kyj[i])); for (let c = a; c <= b; c++) je[c].push(i); }
+      for (let c = 0; c < streifen; c++) { sAnf[c] = sListe.length; for (const i of je[c]) sListe.push(i); }
+      sAnf[streifen] = sListe.length;
+    }
+    const drin = (px: number, py: number) => {
+      if (py < ry0 || py >= ry1 || px < rx0 - HUELLE_LUFT || px > rx1 + HUELLE_LUFT) return false;
+      let d = false;
+      const c = sv(py);
+      for (let q = sAnf[c], qe = sAnf[c + 1]; q < qe; q++) { const i = sListe[q]; if (ky[i] > py !== kyj[i] > py && px < (kdx[i] * (py - ky[i])) / kdy[i] + kx[i]) d = !d; }
+      return d;
+    };
     let flaeche = 0;
     for (let i = 0, j = n - 1; i < n; j = i++) flaeche += ring[j * 2] * ring[i * 2 + 1] - ring[i * 2] * ring[j * 2 + 1];
     const umlauf = flaeche > 0 ? 1 : -1;
+    // 23.12. (Ladezeit): passt prüft nur Bedingungen ohne Nebenwirkung – die billigen zuerst (Tür, andere Kästen mit Hüllen-Vortest),
+    // das Ergebnis ist dasselbe wie in der alten Reihenfolge (Grundriss, Ringkanten, Tür, andere Kästen)
+    const gx = tuer.x + tuer.nx * 1.6, gy = tuer.y + tuer.ny * 1.6;
+    const pc = huelle({ x: 0, y: 0, ux: 1, uy: 0, w: 0, t: 0 }), pa = huelle({ x: 0, y: 0, ux: 1, uy: 0, w: 0, t: 0 }), pr = huelle({ x: 0, y: 0, ux: 1, uy: 0, w: 0, t: 0 });
     const passt = (k: Kasten, abstandWand: number, abstandAndere: number) => {
-      const c = ecken(k);
-      for (const [x, y] of [...c, [k.x, k.y]]) if (!drinnen(x, y, ring)) return false;
+      const c = huelleIn(pc, k, 0);
+      // Tür freihalten: Kreis vor der Tür und Gang nach innen
+      for (let e = 0; e < 10; e += 2) {
+        const x = e < 8 ? c[e] : k.x, y = e < 8 ? c[e + 1] : k.y;
+        if (naeher(x - tuer.x, y - tuer.y, 1.9) || naeher(x - gx, y - gy, 1.3)) return false;
+      }
+      if (trifftKasten(huelleIn(pa, k, abstandAndere / 2), abstandAndere / 2)) return false;
+      for (let e = 0; e < 8; e += 2) if (!drin(c[e], c[e + 1])) return false;
+      if (!drin(k.x, k.y)) return false;
       // keine Ringkante darf den Kasten (mit Rand) schneiden
-      const cr = ecken(k, abstandWand);
+      const cr = huelleIn(pr, k, abstandWand);
       for (let i = 0; i < n; i++) {
         const j = (i + 1) % n;
-        for (let e = 0; e < 4; e++) if (schneiden(cr[e][0], cr[e][1], cr[(e + 1) % 4][0], cr[(e + 1) % 4][1], ring[i * 2], ring[i * 2 + 1], ring[j * 2], ring[j * 2 + 1])) return false;
+        for (let e = 0; e < 8; e += 2) { const f = (e + 2) & 7; if (schneiden(cr[e], cr[e + 1], cr[f], cr[f + 1], ring[i * 2], ring[i * 2 + 1], ring[j * 2], ring[j * 2 + 1])) return false; }
       }
-      // Tür freihalten: Kreis vor der Tür und Gang nach innen
-      const gx = tuer.x + tuer.nx * 1.6, gy = tuer.y + tuer.ny * 1.6;
-      for (const [x, y] of [...c, [k.x, k.y]]) {
-        if (Math.hypot(x - tuer.x, y - tuer.y) < 1.9 || Math.hypot(x - gx, y - gy) < 1.3) return false;
-      }
-      const ck = ecken(k, abstandAndere / 2);
-      for (const o of kaesten) if (ueberlappt(ck, ecken(o, abstandAndere / 2))) return false;
       return true;
     };
     const hinzu = (teil: Teil, x: number, y: number, ux: number, uy: number) => {
@@ -319,7 +427,7 @@ export class Haeuser {
         for (const a of schnitte) {
           // innere Stücke der Schnittlinie sammeln (0,2 m Raster), Türlücke 1,0 m herausnehmen
           const innen: number[] = [];
-          for (let b = b0 + 0.1; b < b1; b += 0.2) { const [x, y] = P(a, b); if (drinnen(x, y, ring)) innen.push(b); }
+          for (let b = b0 + 0.1; b < b1; b += 0.2) if (drin(a * ax0 - b * ay0, a * ay0 + b * ax0)) innen.push(b); // = P(a, b)
           if (innen.length < 10) continue;
           const lo = innen[0], hi = innen[innen.length - 1];
           let tm = lo + 0.9 + zufall() * Math.max(0, hi - lo - 1.8);
@@ -330,7 +438,7 @@ export class Haeuser {
           if (!zuege.some(([p, q]) => tm - 0.55 >= p - 0.1 && tm + 0.55 <= q + 0.1)) { const z = zuege.reduce((p, q) => (q[1] - q[0] > p[1] - p[0] ? q : p)); tm = (z[0] + z[1]) / 2; }
           // Türlücke 1,1 m (Körper 0,76 m breit)
           // Enden bis auf 1 cm an die Außenwand, mit beiden Ecken im Grundriss (22.12.: ragten bis 10 cm durch die Fassade, Weender Straße 22)
-          const frei = (q: number) => [-0.06, 0.06].every((d) => { const [x, y] = P(a + d, q); return drinnen(x, y, ring); });
+          const frei = (q: number) => { const a1 = a - 0.06, a2 = a + 0.06; return drin(a1 * ax0 - q * ay0, a1 * ay0 + q * ax0) && drin(a2 * ax0 - q * ay0, a2 * ay0 + q * ax0); }; // = P(a ± 0,06, q)
           const ende = (b: number, r: number) => { let q = b; while (!frei(q) && Math.abs(q - b) < 4) q -= r * 0.02; while (frei(q + r * 0.02) && Math.abs(q - b) < 0.21) q += r * 0.01; return q; };
           for (const [s0, s1] of zuege.flatMap(([p, q]) => { const a0 = ende(p, -1), a1 = ende(q, 1); return tm > a0 && tm < a1 ? [[a0, tm - 0.55], [tm + 0.55, a1]] : [[a0, a1]]; })) {
             if (s1 - s0 < 0.3 || !frei(s0) || !frei(s1)) continue; // Schnitt läuft fast längs an der Fassade: Ende weiter zurück, notfalls keine Wand
@@ -449,7 +557,7 @@ export class Haeuser {
           if ((teil.art === 'schreibtisch' || kat === KAT.SCHULE) && sb !== 1) continue; // Schulbänke: alle schauen in eine Richtung
           const da = sb ? sa * teil.w * 0.6 : sa * (teil.w / 2 + 0.35), db = sb * (teil.t / 2 + 0.35);
           const sx = x + kux * da - kuy * db, sy = y + kuy * da + kux * db;
-          if (!drinnen(sx, sy, ring) || zufall() < 0.2) continue;
+          if (!drin(sx, sy) || zufall() < 0.2) continue;
           kaesten.push({ x: sx, y: sy, ux: kux, uy: kuy, w: beiwerk.w, t: beiwerk.t, z0: 0, h: beiwerk.h, art: beiwerk.art, fest: false, v: Math.floor(zufall() * 8) });
         }
       }
@@ -460,14 +568,14 @@ export class Haeuser {
       suche: for (const g of [LAGER_GONDEL, LAGER_GONDEL_KURZ]) for (const d of [0, 1, -1, 1.8, -1.8]) {
         const x = lm.x + lm.ux * d, y = lm.y + lm.uy * d;
         const k: Kasten = { x, y, ux: lm.ux, uy: lm.uy, w: g.w, t: g.t, z0: 0, h: g.h, art: 'gondel', fest: true, v: 0 };
-        if (drinnen(x, y, ring) && passt(k, 0.6, 0.7)) { hinzu(g, x, y, lm.ux, lm.uy); break suche; }
+        if (drin(x, y) && passt(k, 0.6, 0.7)) { hinzu(g, x, y, lm.ux, lm.uy); break suche; }
       }
     }
     // 4) Bodenplätze, falls wenig Möbel
     for (let i = 0; plaetze.length < 3 && i < 20; i++) {
       const a = x0 + (x1 - x0) * zufall(), b = y0 + (y1 - y0) * zufall();
       const x = a * gux - b * guy, y = a * guy + b * gux;
-      if (drinnen(x, y, ring) && Math.hypot(x - tuer.x, y - tuer.y) > 1.5) plaetze.push({ x, y, z: 0 });
+      if (drin(x, y) && Math.hypot(x - tuer.x, y - tuer.y) > 1.5) plaetze.push({ x, y, z: 0 });
     }
     // 5) Bank: Geldautomat (v 0) und Kontoauszugsdrucker (v 1) an der Türwand neben dem Eingang, als letzte Kästen,
     // ohne Beuteplätze und ohne Zufallszug (Beute und Zufallsfolge bleiben). ux so gewählt, dass +c (−uy, ux) in den Raum zeigt.
@@ -502,7 +610,7 @@ export class Haeuser {
       }
     }
     // 6) Kistenplätze (ohne Zufallszug): oben auf Tischen/Theken, sonst auf dem Boden vor der Möbelfront, frei von anderen Möbeln
-    const spinde: number[][][] = [];
+    const spinde: Huelle[] = [];
     for (const p of plaetze) {
       const k = platzMoebel.get(p);
       if (!k) { p.kiste = { x: p.x, y: p.y, z: p.z, w: 0 }; continue; }
@@ -510,18 +618,19 @@ export class Haeuser {
       // 13.12.: an hohen Wandmöbeln (Schrank/Regal) jede zweite Beute im Spind daneben – Rücken an derselben Wand, Tür zum Raum
       if (k.h >= 1.5 && k.t >= 0.35 && (Math.abs(Math.sin(p.x * 12.9898 + p.y * 78.233) * 43758.5453) % 1) < 0.5) {
         const nx = -k.uy, ny = k.ux, a = k.t / 2 + 0.2;
-        const vorn = drinnen(k.x + nx * a, k.y + ny * a, ring) && !drinnen(k.x - nx * a, k.y - ny * a, ring) ? 1
-          : drinnen(k.x - nx * a, k.y - ny * a, ring) && !drinnen(k.x + nx * a, k.y + ny * a, ring) ? -1 : 0;
+        const vorn = drin(k.x + nx * a, k.y + ny * a) && !drin(k.x - nx * a, k.y - ny * a) ? 1
+          : drin(k.x - nx * a, k.y - ny * a) && !drin(k.x + nx * a, k.y + ny * a) ? -1 : 0;
         if (vorn) {
           const fx = nx * vorn, fy = ny * vorn, tief = 0.25 - k.t / 2;
           for (const s of [1, -1]) {
             const x = k.x + k.ux * s * (k.w / 2 + 0.3) + fx * tief, y = k.y + k.uy * s * (k.w / 2 + 0.3) + fy * tief;
             const stand = ecken({ x, y, ux: k.ux, uy: k.uy, w: 0.5, t: 0.5 });
-            if (!stand.every(([cx, cy]) => drinnen(cx, cy, ring))) continue;
+            if (!stand.every(([cx, cy]) => drin(cx, cy))) continue;
             if (Math.hypot(x - tuer.x, y - tuer.y) < 1.4) continue;
-            if (kaesten.some((o) => ueberlappt(stand, ecken(o, 0.03))) || spinde.some((o) => ueberlappt(stand, o))) continue;
+            const sh = huelleIn(pa, { x, y, ux: k.ux, uy: k.uy, w: 0.5, t: 0.5 }, 0);
+            if (trifftKasten(sh, 0.03) || spinde.some((o) => ueberlapptH(sh, o))) continue;
             // Kiste lokal +z = Daten (sin w, −cos w) = Front (fx, fy)
-            p.kiste = { x, y, z: 0, w: Math.atan2(fx, -fy), spind: true }; spinde.push(ecken({ x, y, ux: k.ux, uy: k.uy, w: 0.5, t: 0.5 }, 0.05)); break;
+            p.kiste = { x, y, z: 0, w: Math.atan2(fx, -fy), spind: true }; spinde.push(huelle({ x, y, ux: k.ux, uy: k.uy, w: 0.5, t: 0.5 }, 0.05)); break;
           }
           if (p.kiste) continue;
         }
@@ -533,9 +642,10 @@ export class Haeuser {
         const ab = k.t / 2 + luft;
         const x = p.x + px * s * ab, y = p.y + py * s * ab;
         const stand = ecken({ x, y, ux: k.ux, uy: k.uy, w: 0.6, t: 0.4 });
-        if (!stand.every(([cx, cy]) => drinnen(cx, cy, ring))) continue;
+        if (!stand.every(([cx, cy]) => drin(cx, cy))) continue;
         if (Math.hypot(x - tuer.x, y - tuer.y) < 1.1) continue;
-        if (kaesten.some((o) => ueberlappt(stand, ecken(o, 0.05))) || spinde.some((o) => ueberlappt(stand, o))) continue;
+        const sh = huelleIn(pa, { x, y, ux: k.ux, uy: k.uy, w: 0.6, t: 0.4 }, 0);
+        if (trifftKasten(sh, 0.05) || spinde.some((o) => ueberlapptH(sh, o))) continue;
         // Vorderseite (Kiste lokal +z = Daten (sin w, −cos w)) zeigt vom Möbel weg in den Raum, Deckel-Scharnier zum Möbel
         p.kiste = { x, y, z: 0, w: s > 0 ? w + Math.PI : w }; break;
       }
@@ -546,7 +656,7 @@ export class Haeuser {
     for (const p of plaetze) {
       const q = p.kiste; if (!q || q.spind) continue;
       const w = Math.round(q.w / (Math.PI / 8)) * (Math.PI / 8), ux = Math.cos(w), uy = Math.sin(w);
-      const geht = (x: number, y: number) => ecken({ x, y, ux, uy, w: 0.83, t: 0.55 }).every(([a, b]) => drinnen(a, b, ring));
+      const geht = (x: number, y: number) => { const e = huelleIn(pc, { x, y, ux, uy, w: 0.83, t: 0.55 }, 0); return drin(e[0], e[1]) && drin(e[2], e[3]) && drin(e[4], e[5]) && drin(e[6], e[7]); };
       if (geht(q.x, q.y)) continue;
       such: for (const d of [0.05, 0.1, 0.15, 0.2, 0.3, 0.4]) for (let a = 0; a < 8; a++) {
         const x = q.x + Math.cos(w + a * Math.PI / 4) * d, y = q.y + Math.sin(w + a * Math.PI / 4) * d;

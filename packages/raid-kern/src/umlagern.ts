@@ -1,3 +1,4 @@
+// Übernommen aus der Werkstatt (entwuerfe/pc-spiel/spiel/src/gemeinsam/umlagern.ts) per werkzeug/nach_broweg.py – dort ändern, nicht hier.
 // Umlagern im Versteck (Tom, 22.12.: „kein richtiges Inventartransferieren möglich“): einzelne Sachen zwischen Mann und Lager bewegen.
 // Vorher nahm das Lager nur Beute, und nur alles auf einmal. Jetzt hat es zwei Teile: `lager` für Beute (zählt Punkte, Bauteile für den
 // Ausbau) und `fach` für Ausrüstung – Waffen, Heilung, Westen, Würfe, Munition, Bretter. Reine Rechnung ohne Raum, der Server ruft sie auf.
