@@ -11,7 +11,7 @@
  * oder ein gezeichnetes Muster, wo es keins gibt (Textblatt).
  */
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 import { cardImage, deckBack, type Deck } from './decks';
 import { cardLabel, cardName, isRed, rankLabel, suitSymbol } from './i18n';
@@ -29,10 +29,12 @@ export function CardFront({
   // von Neun bis Ass (Doppelkopf), Skat braucht aber auch Sieben und Acht.
   // Fehlt die Datei, faellt die Karte auf die Textdarstellung zurueck, statt
   // ein kaputtes Bild zu zeigen (ein weisser Kasten sieht nach Fehler aus).
-  const [fehler, setFehler] = useState(false);
-  useEffect(() => setFehler(false), [src]);
+  // Gemerkt wird die ADRESSE des kaputten Bilds, nicht „kaputt ja/nein" samt
+  // Effekt zum Zuruecksetzen: Der Effekt laeuft erst nach dem Zeichnen, und kam
+  // der Bildfehler ihm zuvor, loeschte er ihn wieder — der weisse Kasten blieb.
+  const [kaputt, setKaputt] = useState<string | null>(null);
 
-  if (src && !fehler) {
+  if (src && src !== kaputt) {
     return (
       <>
         <img
@@ -40,7 +42,7 @@ export function CardFront({
           src={src}
           alt={cardName(card)}
           draggable={false}
-          onError={() => setFehler(true)}
+          onError={() => setKaputt(src)}
         />
         {deck.eigeneEcke && <EckenChip card={card} />}
       </>

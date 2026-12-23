@@ -1,3 +1,4 @@
+// Übernommen aus der Werkstatt (entwuerfe/pc-spiel/spiel/src/client/wolken.ts) per werkzeug/nach_broweg.py – dort ändern, nicht hier.
 // Volumetrische Wolken (22.12.): echte Haufenwolken aus 3D-Rauschen, Strahl für Strahl durchlaufen und von der Sonne beleuchtet – mit
 // hellem Rand im Gegenlicht, grauem Bauch und Abendrot. Ein Strahlgang je Bildpunkt und Bild wäre viel zu teuer. Deshalb entsteht eine
 // Himmelskarte (Halbkugel, flach ausgerollt), je Bild nur ein kleines Feld davon; fertige Karten werden weich überblendet und dabei nach
@@ -76,7 +77,9 @@ const STRAHL = /* glsl */ `
       sonne += anteil * hell; rund += anteil * (0.32 + 0.68 * smoothstep(0.0, 0.62, h)) * (1.0 - 0.35 * di); weit += anteil * t; gewicht += anteil; durch *= weg; t += schritt;
     }
     if (gewicht < 0.002) return; float deck = 1.0 - durch, r = korn(gl_FragCoord.yx + 3.1) - 0.5;
-    gl_FragColor = vec4(sqrt(clamp(sonne / gewicht / 4.0, 0.0, 1.0)), rund / gewicht, deck, sqrt(clamp(weit / gewicht / 60000.0, 0.0, 1.0))) + r / 255.0;
+    // mit der Deckung malgenommen: die Karte wird beim Lesen geglättet, und leere Nachbarn (alles 0) zögen sonst Licht und Entfernung am Rand
+    // mit herunter – jede Wolke bekam eine dunkle Kante, am Horizont am stärksten, weil dort auch der Dunst fehlte
+    gl_FragColor = vec4(vec3(sqrt(clamp(sonne / gewicht / 4.0, 0.0, 1.0)), rund / gewicht, 1.0) * deck, sqrt(clamp(weit / gewicht / 60000.0, 0.0, 1.0)) * deck) + r / 255.0;
   }`;
 
 const KUPPEL_V = 'varying vec3 vR; void main() { vR = position; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0); gl_Position = p.xyww; gl_Position.z *= 0.999999; }';
@@ -91,7 +94,7 @@ const KUPPEL_F = /* glsl */ `
   void main() {
     vec3 d = normalize(vR); if (d.y < -0.03) discard;
     vec4 a = lesen(uAlt, d, uOrtAlt), b = lesen(uNeu, d, uOrtNeu); float deck = mix(a.b, b.b, uBlende), g = max(deck, 1e-3);
-    float hell = mix(a.r * a.b, b.r * b.b, uBlende) / g, rund = mix(a.g * a.b, b.g * b.b, uBlende) / g, weit = mix(a.a * a.b, b.a * b.b, uBlende) / g; hell = hell * hell * 4.0; weit = weit * weit * 60.0;
+    float hell = mix(a.r, b.r, uBlende) / g, rund = mix(a.g, b.g, uBlende) / g, weit = min(mix(a.a, b.a, uBlende) / g, 1.0); hell = hell * hell * 4.0; weit = weit * weit * 60.0;
     // die Karte ist gröber als der Bildschirm: feine Fasern an den Rändern kommen erst hier dazu
     float t = min(bis(uOrt.y, d.y, 1500.0), 60000.0); vec3 x = vec3(uOrt.x + d.x * t, 0.0, uOrt.z + d.z * t);
     float faser = texture(uForm, vec3(x.xz / 390.0, d.y * 2.0)).g * 0.6 + texture(uForm, vec3(x.zx / 140.0, 0.3 + d.y * 5.0)).g * 0.4 - 0.5; faser *= smoothstep(16000.0, 2500.0, t);
@@ -148,6 +151,9 @@ function wetterRechnen(): Uint8Array {
 export interface WolkenStufe { karte: number; felder: number; schritte: number; licht: number; form: number }
 const PC: WolkenStufe = { karte: 1536, felder: 10, schritte: 84, licht: 6, form: 128 }, MITTEL: WolkenStufe = { karte: 1024, felder: 10, schritte: 60, licht: 5, form: 96 }, KLEIN: WolkenStufe = { karte: 640, felder: 10, schritte: 40, licht: 4, form: 64 };
 
+/** Wetter: wie viel Deckung bedeckt und Regen dazugeben; wohin die Farben dabei grau werden (Anteil der eigenen Helligkeit) */
+const DECKE = [0.36, 0.26], GRAU = [['uSonnenfarbe', 0.45], ['uHimmelfarbe', 0.95], ['uDunst', 0.72]] as const;
+
 export class Wolken {
   readonly kuppel: THREE.Mesh;
   private stufe: WolkenStufe; private karten: THREE.WebGLRenderTarget[]; private orte = [0, 1, 2].map(() => new THREE.Vector3());
@@ -155,6 +161,10 @@ export class Wolken {
   private strahl: THREE.ShaderMaterial; private mat: THREE.ShaderMaterial; private gerechnet = new THREE.Vector3(0, -1, 0); private eil = 3; private form: THREE.WebGL3DRenderTarget; private schattenAn: boolean; private wind = new THREE.Vector2();
   /** wie viel Himmel bedeckt ist: 0,3 heiter bis 0,7 fast zu; schwankt von selbst */
   menge = 0.4;
+  /** Wetter von außen (wetter.ts): 0 klar (Aussehen wie ohne Wetter) … 1 bedeckt … 2 Regen, fast geschlossen und grau */
+  wetterstufe = 0;
+  /** Dunstfarbe am Horizont, wie sie gerade gezeichnet wird */
+  get dunst(): THREE.Color { return this.mat.uniforms.uDunst.value; }
   /** Farbstich von Licht und Dunst (Battle Royale: leicht lila) */
   readonly stich = new THREE.Color(1, 1, 1);
 
@@ -194,15 +204,17 @@ export class Wolken {
 
   /** je Bild vor dem Zeichnen. nacht 0–1, sonnenhoehe = Sinus der echten Sonne (nachts unter null) */
   schritt(dt: number, kamera: THREE.Vector3, nacht: number, sonnenhoehe: number) {
-    this.zeit += dt; this.wind.set(WIND.x * this.zeit + 5200, WIND.y * this.zeit + 1700); this.menge = 0.40 + 0.06 * Math.sin(this.zeit / 97) + 0.05 * Math.sin(this.zeit / 41 + 2);
+    this.zeit += dt; this.wind.set(WIND.x * this.zeit + 5200, WIND.y * this.zeit + 1700); this.menge = 0.40 + 0.06 * Math.sin(this.zeit / 97) + 0.05 * Math.sin(this.zeit / 41 + 2) + DECKE[0] * Math.min(1, this.wetterstufe) + DECKE[1] * Math.max(0, this.wetterstufe - 1);
     // Sprung (Laden, Wechsel von Sonne zu Mond, Absprung): die nächsten beiden Karten zügig rechnen
     const winkel = this.gerechnet.angleTo(this.sonne), weit = Math.hypot(kamera.x + this.wind.x - this.orte[1].x, kamera.z + this.wind.y - this.orte[1].z); if ((winkel > 0.2 || weit > 900) && this.eil < 2) this.eil = 2;
     this.felder(this.eil > 0 ? (this.fertig === 0 ? 34 : 12) : 1, kamera);
-    const m = this.mat.uniforms, h = sonnenhoehe, tag = THREE.MathUtils.smoothstep(h, -0.10, 0.06), tief = 1 - THREE.MathUtils.smoothstep(h, 0.04, 0.62), n = 1 - tag; m.uOrt.value.set(kamera.x + this.wind.x, kamera.y, kamera.z + this.wind.y); m.uSonne.value.copy(this.sonne); m.uMond.value.copy(this.sonne);
+    // die Sonne bleibt nachts knapp unter dem Horizont stehen (rundebild.ts: höchstens 2,2 Grad) – ohne den Blick auf die Uhr behielten die Wolken ein Drittel des Abendrots
+    const m = this.mat.uniforms, h = sonnenhoehe, tag = THREE.MathUtils.smoothstep(h, -0.10, 0.06) * (1 - THREE.MathUtils.smoothstep(nacht, 0.5, 0.85)), tief = 1 - THREE.MathUtils.smoothstep(h, 0.04, 0.62), n = 1 - tag; m.uOrt.value.set(kamera.x + this.wind.x, kamera.y, kamera.z + this.wind.y); m.uSonne.value.copy(this.sonne); m.uMond.value.copy(this.sonne);
     m.uBlende.value = this.fertig < 2 ? 1 : (this.feld + 1) / (this.stufe.felder * this.stufe.felder); m.uDeckung.value = this.fertig ? 1 : 0; m.uNachtW.value = THREE.MathUtils.smoothstep(nacht, 0.72, 0.95);
     const mix = (c: THREE.Color, r: number, g: number, b: number, R: number, G: number, B: number) => c.setRGB((r + (R - r) * tief) * tag, (g + (G - g) * tief) * tag, (b + (B - b) * tief) * tag);
     mix(m.uSonnenfarbe.value, 1.75, 1.68, 1.56, 1.95, 0.86, 0.40); mix(m.uHimmelfarbe.value, 0.46, 0.54, 0.68, 0.38, 0.36, 0.48); mix(m.uDunst.value, 0.80, 0.88, 0.98, 1.10, 0.70, 0.50);
     for (const c of ['uSonnenfarbe', 'uHimmelfarbe', 'uDunst']) (m[c].value as THREE.Color).multiply(this.stich);
+    if (this.wetterstufe > 0) for (const [c, k] of GRAU) { const f = m[c].value as THREE.Color, l = (f.r * 0.3 + f.g * 0.59 + f.b * 0.11) * k, g = 0.3 * Math.min(1, this.wetterstufe) + 0.5 * Math.max(0, this.wetterstufe - 1); f.setRGB(f.r + (l - f.r) * g, f.g + (l - f.g) * g, f.b + (l - f.b) * g); }
     m.uSonnenfarbe.value.r += 0.060 * n; m.uSonnenfarbe.value.g += 0.078 * n; m.uSonnenfarbe.value.b += 0.115 * n; m.uHimmelfarbe.value.r += 0.010 * n; m.uHimmelfarbe.value.g += 0.013 * n; m.uHimmelfarbe.value.b += 0.021 * n; m.uDunst.value.r += 0.012 * n; m.uDunst.value.g += 0.015 * n; m.uDunst.value.b += 0.023 * n;
     if (this.schattenAn) this.schatten(kamera, nacht);
   }
@@ -216,7 +228,7 @@ export class Wolken {
     // Raster rastet an festen Weltpunkten ein, sonst wabern die Ränder beim Gehen
     const x0 = (Math.floor(k.x / SCHATTEN_M) - SCHATTEN_N / 2 + 1) * SCHATTEN_M, z0 = (Math.floor(k.z / SCHATTEN_M) - SCHATTEN_N / 2 + 1) * SCHATTEN_M, s = this.sonne, t = 900 / Math.max(0.25, s.y);
     for (let j = 0; j < SCHATTEN_N; j++) for (let i = 0; i < SCHATTEN_N; i++) SCHATTEN[4 + j * SCHATTEN_N + i] = this.bedeckt(x0 + i * SCHATTEN_M + s.x * t + this.wind.x, z0 + j * SCHATTEN_M + s.z * t + this.wind.y);
-    SCHATTEN[0] = x0; SCHATTEN[1] = z0; SCHATTEN[2] = 1 / SCHATTEN_M; this.kraft = 0.62 * (1 - 0.5 * nacht);
+    SCHATTEN[0] = x0; SCHATTEN[1] = z0; SCHATTEN[2] = 1 / SCHATTEN_M; this.kraft = 0.62 * (1 - 0.5 * nacht) * (1 - 0.8 * Math.min(1, this.wetterstufe)); // geschlossene Decke: überall ein wenig statt fleckig, sonst verschwinden Gegner im Schatten
   }
   private kraft = 0;
   /** nur das Spielbild bekommt Wolkenschatten, nicht die Vorschaubilder von Gegenständen */

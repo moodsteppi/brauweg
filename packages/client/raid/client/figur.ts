@@ -5,15 +5,18 @@ import { rutschPose } from './rutschbild.ts';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as skelettKlon } from 'three/addons/utils/SkeletonUtils.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { ARTEN, DINGE, type Art } from '../../../raid-kern/src/kampf.ts';
+import { ARTEN, DINGE, HEILEN, type HeilArt, type Art } from '../../../raid-kern/src/kampf.ts';
 import { waffeGebacken, waffeTripo } from './dinge.ts';
 import { STUFEN } from '../../../raid-kern/src/seltenheit.ts';
+import { imLaternenlicht } from './laternen.ts';
+import { ruhtUnsichtbar } from './sparen.ts';
+import { rasterbar, type SichtWeg } from './sichtfrei.ts';
 
 const lader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const cache = new Map<string, Promise<THREE.Object3D>>();
 export const GROESSE = 1.6;
 
-function laden(skin: string) {
+function laden(skin: string): Promise<THREE.Object3D> {
   if (!cache.has(skin)) cache.set(skin, lader.loadAsync(`modelle/${skin}.glb`).then((g) => {
     const m = g.scene;
     const box = new THREE.Box3().setFromObject(m);
@@ -22,8 +25,8 @@ function laden(skin: string) {
     m.position.y = -box.min.y * s;
     m.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     m.userData.armFarbe = flossenFarbe(m);
-    return m;
-  }));
+    return m as THREE.Object3D;
+  }).catch((e) => { if (skin === 'basis') throw e; return laden('basis'); })); // Skin ohne Raid-Modell: Grundfigur statt unsichtbar
   return cache.get(skin)!;
 }
 
@@ -122,8 +125,9 @@ function flossenFarbe(m: THREE.Object3D) {
   return farben.length ? farben[Math.floor(farben.length * 0.75)].multiplyScalar(0.85) : new THREE.Color(0.2, 0.2, 0.25); // 0,85: Textur hat eingebackene Schattierung, der glatte Arm wirkte sonst heller als der Körper
 }
 
+const _lq = new THREE.Quaternion();
 export class Figur {
-  readonly wurzel = new THREE.Group();
+  readonly wurzel = ruhtUnsichtbar(new THREE.Group());
   private koerper = new THREE.Group();
   private phase = 0;
   private richtung = 0;
@@ -136,7 +140,9 @@ export class Figur {
   private arm = new THREE.Group();
   /** zweiter Arm (linke Flosse) zum Vorderschaft bzw. an den Pistolengriff – 12.12. Nacht, Robin: Waffen „fliegen vor den Charakteren“ */
   private arm2 = new THREE.Group();
-  private armMat = new THREE.MeshStandardMaterial({ color: 0x333344, roughness: 0.85 });
+  /** 23.12.: 0 = da … 1 = weg, gerastert (Mitspieler im Blick, setzt andere.ts) */
+  readonly sichtWeg: SichtWeg = { value: 0, an: false };
+  private armMat = rasterbar(imLaternenlicht(new THREE.MeshStandardMaterial({ color: 0x333344, roughness: 0.85 })), this.sichtWeg);
   private waffeArt: Art = 'faust';
   private schlag = 0;
   /** Treffer-Zucken: 0..1, klingt in ~0,3 s ab */
@@ -146,7 +152,7 @@ export class Figur {
   /** 22.12.: umgehauen – kriecht auf dem Bauch */
   /** 22.12.: rutscht auf dem Bauch (rutschbild.ts); im Sprung daraus steigt/fällt er mit rutschVz */
   rutscht = false; rutschVz = 0; private rutschK = 0; private rutschZeit = 0;
-  kriecht = false; private kriechPhase = 0; private warKriechend = false;
+  kriecht = false; private kriechPhase = 0;
   private get amBoden() { return this.liegt || this.kriecht; }
   /** Absprung: 0 Boden, 1 Fall (Bauchlage), 2 Gleiter offen */
   luft = 0;
@@ -159,6 +165,7 @@ export class Figur {
   /** Uniforms der Flossen-Drehung (alle Teilmeshes dieser Figur teilen sie) */
   private flosse = { uHeb: { value: 0 }, uKoerper: { value: new THREE.Matrix4() }, uKoerperInv: { value: new THREE.Matrix4() }, uArmDreh: { value: new THREE.Matrix4() }, uHeb2: { value: 0 }, uArmDreh2: { value: new THREE.Matrix4() } };
   private heb = 0;
+  private ell1 = new THREE.Vector3(); private ell2 = new THREE.Vector3();
   private heb2 = 0;
   /** 12.12. Nacht (Robin: Waffen sehen simpel aus; Machetenhieb aus der Spielkamera kaum zu sehen – der eigentliche Hieb dauert
    *  ~0,07 s, zwei Bilder): helle Wischspur entlang der Klinge über die letzten 0,14 s, blendet aus, nur Machete */
@@ -201,6 +208,8 @@ export class Figur {
   /** 20.12.: Schutzweste am Körper – Hülle, die sich an den Rumpf des geladenen Skins anschmiegt (Querschnitte aus den Modellpunkten) */
   private westeG: THREE.Group | null = null;
   private westeAn = false;
+  /** 23.12. (Mangel „Weste springt am Ende auf den Körper“): Weste gleitet beim Anlegen von oben über den Körper – Halbbreite oben für die Hände */
+  private westeR = 0.3; private westeGleitet = false;
   /** 20.12.: zweite Fernwaffe schräg auf dem Rücken (Lauf nach oben, über die rechte Schulter) – Tiefe aus westeBauen */
   private rueckenG = new THREE.Group(); private rueckenArt = 0; private rueckenStufe = 0; private rueckenTiefe = 0.3;
   ruecken(nr: number, stufe = 0) {
@@ -238,6 +247,7 @@ export class Figur {
       const v = s === N - 1 ? 0.1 * Math.max(0, c) ** 6 : s === N - 2 ? 0.04 * Math.max(0, c) ** 6 : 0;
       pos.push(sn * rx, y0 + (s / (N - 1)) * (y1 - y0) - v, c * rz); } };
     for (let s = 0; s < N; s++) ring(s, 0.022);
+    this.westeR = Math.min(seite[N - 1], Math.max(vorn[N - 1], hinten[N - 1]) * 1.05) + 0.04;
     for (let s = 0; s < N - 1; s++) for (let j = 0; j < M; j++) { const a = s * (M + 1) + j, b = a + M + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
     const g = new THREE.Group();
@@ -266,12 +276,15 @@ export class Figur {
     this.spurGeo.setIndex(si);
     this.spur.frustumCulled = false; this.spur.visible = false; this.spur.renderOrder = 5;
     this.wurzel.add(this.spur);
-    const roehre = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 1, 10, 1, true).translate(0, 0.5, 0), this.armMat);
-    const faust = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), this.armMat);
-    roehre.castShadow = faust.castShadow = true; roehre.name = 'roehre'; faust.name = 'faust';
-    this.arm.add(roehre, faust); this.arm.visible = false; this.koerper.add(this.arm);
-    const roehre2 = roehre.clone(), faust2 = faust.clone();
-    this.arm2.add(roehre2, faust2); this.arm2.visible = false; this.koerper.add(this.arm2);
+    // 23.12.: Arm aus Oberarm, Ellbogen und Unterarm (vorher eine gerade Röhre von der Schulter zur Hand, `runde38/h*.jpg`):
+    // Reihenfolge der Kinder: Oberarm, Unterarm, Ellbogen, Faust (armSetzen)
+    for (const a of [this.arm, this.arm2]) {
+      const ober = new THREE.Mesh(OBERARM_GEO, this.armMat), unter = new THREE.Mesh(UNTERARM_GEO, this.armMat);
+      const ell = new THREE.Mesh(ELLBOGEN_GEO, this.armMat), faust = new THREE.Mesh(FAUST_GEO, this.armMat);
+      for (const m of [ober, unter, ell, faust]) m.castShadow = true;
+      a.add(ober, unter, ell, faust); a.visible = false; this.koerper.add(a);
+    }
+    this.ladeTeil.visible = false; this.ladeTeil.castShadow = true; this.koerper.add(this.ladeTeil);
     laden(skin).then((m) => {
       const k = skelettKlon(m);
       // Flosse als Pseudo-Knochen: Punkte rechts außen unterhalb der Schulter (Körperraum x < −0,34, y < 0,8) drehen beim Zielen/
@@ -292,13 +305,14 @@ export class Figur {
           }`);
         };
         mat.onBeforeCompile = heben;
-        me.material = mat;
+        me.material = rasterbar(imLaternenlicht(mat), this.sichtWeg);
         // Schatten mit derselben Drehung (sonst wirft die Flosse weiter einen hängenden Schatten)
         const tiefe = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
         tiefe.onBeforeCompile = heben;
         me.customDepthMaterial = tiefe;
       });
       this.koerper.add(k); this.armMat.color.copy(m.userData.armFarbe); this.geladen = true; this.westeBauen(k);
+      this.westeG?.traverse((o) => { const me = o as THREE.Mesh; if (me.isMesh) rasterbar(me.material as THREE.Material, this.sichtWeg); });
       this.nahK = k; if (this.fernMat) { this.fernMat(); this.fernMat = null; } this.sichtbarkeit();
     });
   }
@@ -336,11 +350,42 @@ export class Figur {
     this.waffeGesetzt = true;
     this.waffeArt = art;
     this.hand.clear(); this.muendungL = null; this.trommel = null; this.trommelZiel = 0; this.hahn = null; this.kopf = null;
+    this.magFrei();
     if (art !== 'faust') {
-      const gb = waffeGebacken(art, 1.6); this.stufeFaerben(gb, stufe); this.hand.add(gb); this.muendungMessen(); this.trommel = gb.userData.trommel ?? null; this.hahn = gb.userData.hahn ?? null; this.kopf = gb.userData.kopf ?? null; if (this.kopf) this.kopf.visible = this.kopfDa;
+      const gb = waffeGebacken(art, 1.6); this.stufeFaerben(gb, stufe); this.magKlemmen(gb, art); this.hand.add(gb); this.muendungMessen(); this.trommel = gb.userData.trommel ?? null; this.hahn = gb.userData.hahn ?? null; this.kopf = gb.userData.kopf ?? null; if (this.kopf) this.kopf.visible = this.kopfDa;
       // Tripo-Modell (falls vorhanden) ersetzt die gebaute Waffe, sobald es geladen ist – nur wenn die Figur sie noch hält
-      void waffeTripo(art, 1.6).then((w) => { if (w && this.waffeArt === art && this.waffeStufe === stufe) { this.stufeFaerben(w, stufe); this.hand.clear(); this.hand.add(w); this.muendungMessen(); } });
+      void waffeTripo(art, 1.6).then((w) => { if (w && this.waffeArt === art && this.waffeStufe === stufe) { this.stufeFaerben(w, stufe); this.magFrei(); this.magKlemmen(w, art); this.hand.clear(); this.hand.add(w); this.muendungMessen(); } });
     }
+  }
+  /** 23.12. (Mangel „Magazin in der Waffe bleibt sichtbar, Modell aus einem Stück“): die Waffenmaterialien der Figur werden geklont und
+   *  verwerfen beim Nachladen alle Pixel in einer schrägen Kiste um den Magazinschacht (Handraum, MAG_KISTE) – vom Auswerfen bis zum Einsetzen */
+  private magU = { uMagWeg: { value: 0 }, uMagInv: { value: new THREE.Matrix4() }, uMagKiste: { value: new THREE.Vector4() }, uMagVor: { value: 0 } };
+  private magMats: THREE.Material[] = [];
+  private magFrei() { for (const m of this.magMats) m.dispose(); this.magMats = []; this.magU.uMagWeg.value = 0; }
+  private magKlemmen(o: THREE.Object3D, art: Art) {
+    const k = MAG_KISTE[art]; if (!k) return;
+    this.magU.uMagKiste.value.set(k[0], k[1], k[2], k[3]); this.magU.uMagVor.value = k[4];
+    const U = this.magU, neu = new Map<THREE.Material, THREE.Material>();
+    const tausch = (mat: THREE.Material) => {
+      let n = neu.get(mat);
+      if (!n) {
+        n = mat.clone(); const alt = mat.onBeforeCompile, altKey = mat.customProgramCacheKey.bind(mat);
+        n.onBeforeCompile = (sh, r) => {
+          alt.call(mat, sh, r);
+          Object.assign(sh.uniforms, U);
+          sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMagW;')
+            .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMagW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+          sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vMagW;\nuniform float uMagWeg, uMagVor;\nuniform mat4 uMagInv;\nuniform vec4 uMagKiste;')
+            .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+              if (uMagWeg > 0.5) { vec3 mp = (uMagInv * vec4(vMagW, 1.0)).xyz; float f = (uMagKiste.x - mp.y) / (uMagKiste.x - uMagKiste.y);
+                if (f >= 0.0 && f <= 1.0 && abs(mp.x) < 0.15 && mp.z > uMagKiste.z + uMagVor * f && mp.z < uMagKiste.w + uMagVor * f) discard; }`);
+        };
+        n.customProgramCacheKey = () => altKey() + '|mag';
+        neu.set(mat, n); this.magMats.push(n);
+      }
+      return n;
+    };
+    o.traverse((m) => { if (m instanceof THREE.Mesh) m.material = Array.isArray(m.material) ? m.material.map(tausch) : tausch(m.material); });
   }
   /** 12.12.: Mündung im Raum der Hand = Vorderkante (größtes z) der Waffen-Box, etwas über der Mitte (Lauf liegt oben) */
   private muendungL: THREE.Vector3 | null = null;
@@ -385,7 +430,20 @@ export class Figur {
   private ladeRucke: [number, number, number][] = []; private ladeDauer = 1.5;
   /** 20.12.: Weltlage der Waffenhand (fürs fallende Magazin) */
   handLage(ziel: THREE.Vector3) { return this.hand.getWorldPosition(ziel); }
+  /** 23.12.: verbindet sich, öffnet den Kasten oder zieht die Weste über (Bit HEILT) – vorher stand die Figur dabei still (`runde38/haltung_alt3.jpg`) */
+  heilt = false; private heilK = 0; private heilZeit = 0; private heilHand2 = new THREE.Vector3(); private westeVorher = false; private westeNeu = false; private heilArtZuletzt: HeilArt = 'verband';
+  /** 23.12.: linke Hand beim Nachladen: holt an der Hüfte ein Magazin oder je Schuss eine Patrone, setzt ein, zieht durch (vorher klebte sie am Magazin) */
+  private ladeTeil: THREE.Mesh = new THREE.Mesh(MAGAZIN_GEO, new THREE.MeshStandardMaterial({ roughness: 0.6 })); private ladeBereit = false;
+  /** Weg der linken Hand: huefte 0 (an der Waffe) … 1 (Hüfte), durch 0 (Magazin/Kammer) … 1 (Schlitten), traegt = Neues in der Hand */
+  private ladeHand(p: number): { huefte: number; durch: number; traegt: boolean } {
+    const w = (a: number, b: number) => { const u = Math.max(0, Math.min(1, (p - a) / (b - a))); return u * u * (3 - 2 * u); };
+    const R = this.ladeRucke.map((r) => r[0]), einzeln = { schrot: [0, 2], revolver: [1, 1], gewehr: [1, 2] }[this.waffeArt as 'schrot'], rein = einzeln ? R.slice(einzeln[0], R.length - einzeln[1]) : R.slice(0, 1), letzte = rein[rein.length - 1] ?? 0.5, zug = R[R.length - 1] ?? 0.8;
+    if (p > letzte) return { huefte: 0, durch: w(letzte + 0.04, Math.max(letzte + 0.1, zug - 0.05)), traegt: false };
+    let von = 0; for (const e of rein) { if (p <= e) { const m = von + (e - von) * 0.45; return { huefte: (einzeln ? 0.8 : 1) * (p < m ? w(von + (einzeln ? 0 : 0.08), m) : 1 - w(m + (e - m) * 0.15, e)), durch: 0, traegt: p > m }; } von = e; }
+    return { huefte: 0, durch: 0, traegt: false };
+  }
   ladeStart(art: string, dauer: number, fehlend = 6) {
+    this.ladeBereit = true;
     const n = Math.max(1, Math.min(8, Math.round(fehlend)));
     this.ladeDauer = Math.max(0.3, dauer);
     const R: Record<string, [number, number, number][]> = {
@@ -402,7 +460,44 @@ export class Figur {
 
   /** x Ost, y Nord, z Höhe; blick 0 = Norden; tempo in m/s */
   /** gebissen/getroffen: kurz nach hinten zucken und einsacken */
-  zucken() { this.zuck = 1; }
+  /** w = Richtung, in die die Kugel fliegt (Welt, atan2(Ost, Nord)); ohne Angabe von vorn */
+  zucken(w?: number, stark = 1) {
+    this.zuck = 1; this.zuckStark = Math.min(1.6, stark); this.zuckX = 0; this.zuckZ = -1; this.zuckZeit = performance.now();
+    if (w !== undefined) { const x = Math.sin(w), z = -Math.cos(w), c = Math.cos(this.richtung), s = Math.sin(this.richtung); this.zuckX = x * c - z * s; this.zuckZ = x * s + z * c; }
+  }
+  private zuckStark = 1; private zuckX = 0; private zuckZ = -1; private zuckZeit = -1e9;
+  /** 22.12.: Umfallen, Kriechen und Aufstehen gehen ineinander über (vorher von einem Bild aufs nächste, `runde35/kampf/v_spieler.jpg`): 0 steht, 1 liegt, 2 kriecht */
+  private lage = 0; private lageT = 9; private lageVonQ = new THREE.Quaternion(); private lageVonY = 0; private lageZiel = new THREE.Euler(); private letztQ = new THREE.Quaternion(); private letztY = 0; private gequetscht = false;
+  /** Körper schlägt auf (three-Lage der Füße) – haupt: Staub */
+  static aufschlag: ((p: THREE.Vector3) => void) | null = null;
+  private lageSetzen(dt: number, tempo: number) {
+    const soll = this.liegt ? 1 : this.kriecht ? 2 : 0, k = this.koerper;
+    if (soll !== this.lage) {
+      // Sturzrichtung: weg vom letzten Treffer, sonst nach hinten; wer schon kroch, bleibt auf dem Bauch und rollt nur weg
+      const neu = performance.now() - this.zuckZeit < 600, vorn = this.lage === 2 || (neu && this.zuckZ > 0.25), quer = neu ? this.zuckX : 0;
+      if (soll === 1) this.lageZiel.set(vorn ? 1.42 : -1.42, 0, this.lage === 2 ? (Math.random() < 0.5 ? -0.5 : 0.5) : (vorn ? -1 : 1) * Math.max(-0.7, Math.min(0.7, quer)));
+      this.lageVonQ.copy(this.letztQ); this.lageVonY = this.letztY; this.lage = soll; this.lageT = 0;
+    }
+    if (soll === 0 && this.lageT > 1) return;
+    this.lageT += dt;
+    const T = soll === 1 ? 0.48 : soll === 2 ? 0.42 : 0.5, p = Math.min(1, this.lageT / T);
+    let y = k.position.y;
+    if (soll === 1) { k.rotation.copy(this.lageZiel); y = 0.34; }
+    else if (soll === 2) { // Bauchlage, robbt beim Bewegen links/rechts
+      this.kriechPhase += dt * (1.2 + tempo * 5); const s = Math.sin(this.kriechPhase), an = tempo > 0.2;
+      k.rotation.set(1.32, s * (an ? 0.16 : 0.03), s * (an ? 0.1 : 0.02)); y = 0.3 + Math.abs(s) * (an ? 0.05 : 0.01);
+    }
+    // Fallen wird immer schneller, Aufstehen läuft weich an und aus
+    const e = soll ? p ** 2.2 : p * p * (3 - 2 * p);
+    if (p < 1) { _lq.copy(k.quaternion); k.quaternion.copy(this.lageVonQ).slerp(_lq, e); y = this.lageVonY + (y - this.lageVonY) * e + (soll === 1 ? Math.sin(Math.PI * p) * 0.1 : 0); }
+    k.position.y = y;
+    // Aufprall: runder Körper wird kurz platt und federt zurück
+    const nach = this.lageT - T;
+    if (soll && nach > 0 && nach < 0.4) {
+      if (nach <= dt) Figur.aufschlag?.(this.wurzel.position);
+      const q = Math.sin(nach * 17) * Math.exp(-nach * 8); k.scale.set(1 + 0.1 * q, 1 + 0.06 * q, 1 - 0.17 * q); k.position.y -= 0.05 * q; this.gequetscht = true;
+    } else if (this.gequetscht) { this.gequetscht = false; k.scale.set(1, 1, 1); }
+  }
 
   private spurAktualisieren(dt: number) {
     const LEBEN = 0.14, SN = 16;
@@ -443,7 +538,7 @@ export class Figur {
     // Hand: Waffe seitlich tragen, beim Zielen vor die Brust, beim Schlag nach vorn schwingen
     const fern = DINGE[this.waffeArt].typ === 'fern';
     if (this.anschlag > 0) this.anschlag = Math.max(0, this.anschlag - dt);
-    const zt = Math.max(this.zielt, fern ? Math.min(1, this.anschlag / 0.2) : 0);
+    const zt = this.amBoden ? 0 : Math.max(this.zielt, fern ? Math.min(1, this.anschlag / 0.2) : 0);
     // Zielen mit Fernwaffe: Arm gestreckt nach vorn auf Augenhöhe, damit die Waffe neben dem Kopf zu sehen ist
     // 12.12. Nacht (Robin: Waffen fliegen vor den Figuren): in Ruhe sitzt der Griff an der Spitze der hängenden Flosse
     // (Messung flossen.cjs ~(−0,55 | 0,42)), Lauf/Klinge schräg nach vorn unten; vorher 0,3 m darüber frei neben dem Bauch.
@@ -478,6 +573,8 @@ export class Figur {
     if (this.hahn) { this.hahnT += dt; const t = this.hahnT; this.hahn.rotation.x = t < 0.03 ? 0.55 * (t / 0.03) : t < 0.1 ? 0.55 : 0.55 * Math.max(0, 1 - (t - 0.1) / 0.22); }
     {
       const an = this.laedt && fern && !this.amBoden;
+      if (an && !this.ladeBereit) this.ladeStart(this.waffeArt, DINGE[this.waffeArt].waffe?.nachladen ?? 1.5); // Mitspieler und Bots: Dauer aus der Waffe
+      if (!this.laedt) this.ladeBereit = false;
       if (this.ladeVorher && !this.laedt && fern && !this.amBoden) this.schlag = -0.09; // fertig: Waffe schnappt hoch (wie Rückstoß, kurz)
       this.ladeVorher = this.laedt;
       this.ladeK += ((an ? 1 : 0) - this.ladeK) * Math.min(1, dt * (an ? 9 : 14));
@@ -486,7 +583,7 @@ export class Figur {
         const k = this.ladeK, w = Math.sin(this.ladeZeit * 10) * 0.06 * Math.min(1, this.ladeZeit * 3); // Rütteln am Magazin
         // Langwaffe vor der Brust, Lauf etwas nach unten und innen, auf die Seite gekippt; kurze Waffe (Probe ladeschau.cjs SPIEL=1: vor der
         // Brust aus der Schulterkamera hinter dem Kopf versteckt) weiter rechts neben dem Kopf, Mündung leicht hoch – wie Magazin unten raus
-        const h = this.hand.position, vor = lang ? { x: -0.4, y: 0.8, z: 0.36 } : { x: -0.54, y: 0.96, z: 0.44 };
+        const h = this.hand.position, vor = lang ? { x: -0.4, y: 0.68, z: 0.44 } : { x: -0.5, y: 0.72, z: 0.52 }; // 23.12.: tiefer und weiter vorn, damit der linke Arm vor Brust und Hals vorbeigeht (armkopf.cjs)
         // Rucke: je Ereignis 0,14 s, schnell hin, weich zurück
         let ruH = 0, ruZ = 0;
         for (const [an, hoch, zur] of this.ladeRucke) {
@@ -497,8 +594,44 @@ export class Figur {
         const rr = this.hand.rotation;
         if (lang) rr.set(rr.x * (1 - k) + (0.35 + w) * k, -0.45 * k, 0.85 * k);
         else rr.set(rr.x * (1 - k) + (-0.4 + w) * k, -0.2 * k, 0.6 * k);
+        this.koerper.rotation.y -= 0.4 * k;
       }
     }
+    let westeU = -1;
+    const heilJetzt = this.waffeArt as HeilArt, heilAn = this.heilt && !this.amBoden && !this.sitzt && !!HEILEN[heilJetzt];
+    // 23.12.: beim Ausklingen zählt die Art, mit der geheilt wurde – nach dem letzten Verband steht schon die Faust in der Hand, und der
+    // Westen-Zweig ließ dann kurz eine Weste über den Körper gleiten (haltungrest.cjs, verband anwenden 2,4)
+    if (heilAn) this.heilArtZuletzt = heilJetzt;
+    const heilArt = heilAn ? heilJetzt : this.heilArtZuletzt;
+    // 23.12.: Weste angelegt, aber noch eine im Stapel (Art bleibt 'weste', waffe() zieht dann nicht neu): die benutzte ist am Körper,
+    // die Hand ist kurz leer und zieht die nächste von unten – vorher hing dieselbe Weste sofort wieder in der Hand (paar_weste anwenden 5/6)
+    const westeJetzt = heilAn && heilArt === 'weste';
+    if (this.westeVorher && !westeJetzt && this.waffeArt === 'weste') { this.zieh = 1; this.westeNeu = true; }
+    this.westeVorher = westeJetzt;
+    this.heilK += ((heilAn ? 1 : 0) - this.heilK) * Math.min(1, dt * 9); if (heilAn) this.heilZeit += dt; else if (this.heilK < 0.02) this.heilZeit = 0;
+    if (this.heilK > 0.01) {
+      const k = this.heilK, z = this.heilZeit, h = this.hand.position, r = this.hand.rotation, h2 = this.heilHand2, vor = { x: -0.14, y: 0.6, z: 0.56 };
+      if (heilArt === 'verband') { h2.set(0.2, 0.74, 0.5); vor.x = 0.06; vor.y = 0.74 + Math.sin(z * 8.5) * 0.13; vor.z = 0.54 + Math.cos(z * 8.5) * 0.12; } // wickelt um den linken Arm
+      else if (heilArt === 'medkit') { const u = 0.5 - 0.5 * Math.cos(z * 7.5); h2.set(0.1 + 0.26 * u, 0.98 - 0.4 * u, 0.62 - 0.14 * u); } // greift in den Kasten, tupft am Bauch
+      else { const q = Math.min(1, z / HEILEN.weste.dauer), hoch = q < 0.35 ? Math.sin((q / 0.35) * Math.PI / 2) : 1 - Math.min(1, (q - 0.35) / 0.45) ** 2; vor.y = 0.5 + 0.62 * hoch + Math.sin(z * 14) * 0.02; vor.x = -0.04; vor.z = 0.55 - 0.08 * q; h2.set(0.22, vor.y + 0.1, 0.5); // über den Kopf, dann herunterziehen
+        // 23.12.: ab 38 % hängt die Weste (noch nicht angelegt) über dem Kopf und wird an der Oberkante beidseitig heruntergezogen
+        if (!this.westeAn && this.westeG && q > WESTE_AB) {
+          const u = Math.min(1, (q - WESTE_AB) / 0.5); westeU = u * u * (3 - 2 * u);
+          const o = 1 - westeU, rand = 0.76 + WESTE_HOCH * o, r = this.westeR * (1 + 0.25 * o), m = Math.min(1, (q - WESTE_AB) / 0.06);
+          vor.x += (-r - vor.x) * m; vor.y += (rand - vor.y) * m; vor.z += (0.06 - vor.z) * m; h2.lerp(_lv.set(r, rand, 0.06), m);
+        }
+      }
+      h.set(h.x + (vor.x - h.x) * k, h.y + (vor.y - h.y) * k, h.z + (vor.z - h.z) * k); r.set(r.x * (1 - k) + (heilArt === 'weste' ? 1.45 : 0) * k, r.y * (1 - k), r.z * (1 - k)); // Weste steht aufrecht, Vorderseite nach außen
+      this.koerper.rotation.y += (Math.sin(z * 4.2) * 0.05 - 0.95) * k; // zur rechten Seite gedreht: aus der Spielkamera verdeckte der Rücken sonst alles
+      this.koerper.rotation.x += 0.05 * k;
+    }
+    if (westeU >= 0 || this.westeGleitet) {
+      const wg = this.westeG!, o = westeU >= 0 ? 1 - westeU : 0;
+      this.westeGleitet = westeU >= 0; wg.visible = this.westeGleitet || this.westeAn;
+      wg.position.y = WESTE_HOCH * o; wg.scale.set(1 + 0.25 * o, 1, 1 + 0.25 * o);
+    }
+    if (this.westeNeu && (this.zieh <= 0 || this.waffeArt !== 'weste')) this.westeNeu = false;
+    this.hand.visible = westeU < 0 && !(this.westeNeu && this.zieh > 0.4); // Weste in der Hand weg, sobald sie über dem Kopf hängt; nach dem Anlegen erst die nächste ziehen
     if (this.zieh > 0 && !this.amBoden) {
       // von unten rechts hoch (Lauf zeigt erst nach unten), am Ende kurzer Schnapp über den Rückstoß-Weg
       const k = this.zieh * this.zieh;
@@ -510,7 +643,7 @@ export class Figur {
     this.spurAktualisieren(dt);
     if (this.zuck > 0) {
       const k = Math.sin(this.zuck * Math.PI) * (this.zuck > 0.5 ? 1 : this.zuck * 2);
-      this.koerper.rotation.x -= 0.32 * k;
+      this.koerper.rotation.x += 0.34 * k * this.zuckZ * this.zuckStark; this.koerper.rotation.z -= 0.34 * k * this.zuckX * this.zuckStark;
       this.koerper.scale.set(1 + 0.05 * k, 1 - 0.09 * k, 1 + 0.05 * k);
       this.zuck = Math.max(0, this.zuck - dt / 0.3);
       if (this.zuck === 0) this.koerper.scale.set(1, 1, 1);
@@ -534,23 +667,20 @@ export class Figur {
     // im Auto: kleiner (Pinguine sind fast 1 m breit, sonst ragt die Flosse aus der Tür – Probe autofahrt.cjs), Kopf im Fenster
     if (this.sitzt) { this.koerper.rotation.set(0, 0, 0); this.koerper.position.y = 0.12; this.koerper.scale.setScalar(0.68); this.warSitzend = true; }
     else if (this.warSitzend) { this.warSitzend = false; if (this.zuck === 0) this.koerper.scale.set(1, 1, 1); }
-    // erledigt: umkippen
-    this.koerper.rotation.x = this.liegt ? -1.45 : this.koerper.rotation.x;
-    if (this.kriecht && !this.liegt) { // Bauchlage, robbt beim Bewegen links/rechts
-      this.kriechPhase += dt * (1.2 + tempo * 5);
-      this.koerper.rotation.set(1.32, Math.sin(this.kriechPhase) * (tempo > 0.2 ? 0.16 : 0.03), Math.sin(this.kriechPhase) * (tempo > 0.2 ? 0.1 : 0.02));
-      this.koerper.position.y = 0.3 + Math.abs(Math.sin(this.kriechPhase)) * (tempo > 0.2 ? 0.05 : 0.01); this.warKriechend = true;
-    } else if (this.warKriechend) { this.warKriechend = false; this.koerper.rotation.y = this.koerper.rotation.z = 0; this.koerper.position.y = 0; }
+    if (this.luft || this.sitzt) { this.lage = 0; this.lageT = 9; } else this.lageSetzen(dt, tempo);
     this.rutschK += ((this.rutscht && !this.liegt && !this.luft && !this.sitzt ? 1 : 0) - this.rutschK) * Math.min(1, dt * (this.rutscht ? 13 : 9));
     if (this.rutschK > 0.01) { this.rutschZeit += dt; rutschPose(this.koerper, this.hand, this.rutschK, zt, !amBoden, this.rutschVz, this.rutschZeit); }
-    // Arm: Röhre von der Schulter (im Körper) bis zur Hand, Kugel um den Griff
-    const zeigen = !this.amBoden && this.waffeArt !== 'faust' && (zt > 0.5 || this.schlag > 0 || this.ladeK > 0.3);
+    this.letztQ.copy(this.koerper.quaternion); this.letztY = this.koerper.position.y;
+    // Arm: Oberarm von der Schulter (im Körper) zum Ellbogen, Unterarm zur Hand, Kugel um den Griff
+    const zeigen = !this.amBoden && this.waffeArt !== 'faust' && (zt > 0.5 || this.schlag > 0 || this.ladeK > 0.3 || this.heilK > 0.3);
     this.arm.visible = zeigen;
     // Modellflosse mitdrehen: Ruherichtung Schulter → Flossenspitze (Messung flossen.cjs: Spitze bei ~(−0,55 | 0,42)) auf Schulter → Hand
     this.heb += ((zeigen ? 1 : 0) - this.heb) * Math.min(1, dt * 14);
     this.flosse.uHeb.value = this.heb;
+    // 23.12.: Flosse zeigt den Oberarm entlang (Richtung Ellbogen, etwas zum Unterarm hin) statt gerade auf die Hand
+    const e1 = ellbogen(SCHULTERPUNKT, this.hand.position, -1, this.ell1);
     if (this.heb > 0.001) {
-      const h = this.hand.position, ziel = new THREE.Vector3(h.x - FLOSSE_DREH.x, h.y - FLOSSE_DREH.y, h.z - FLOSSE_DREH.z).normalize();
+      const h = _lv.copy(e1).lerp(this.hand.position, 0.3), ziel = new THREE.Vector3(h.x - FLOSSE_DREH.x, h.y - FLOSSE_DREH.y, h.z - FLOSSE_DREH.z).normalize();
       const q = new THREE.Quaternion().setFromUnitVectors(FLOSSE_RUHE, ziel);
       const m = this.flosse.uArmDreh.value.makeTranslation(FLOSSE_DREH.x, FLOSSE_DREH.y, FLOSSE_DREH.z);
       m.multiply(new THREE.Matrix4().makeRotationFromQuaternion(q)).multiply(new THREE.Matrix4().makeTranslation(-FLOSSE_DREH.x, -FLOSSE_DREH.y, -FLOSSE_DREH.z));
@@ -558,38 +688,81 @@ export class Figur {
       this.flosse.uKoerper.value.copy(this.koerper.matrixWorld); this.flosse.uKoerperInv.value.copy(this.koerper.matrixWorld).invert();
     }
     // linke Flosse: beim Zielen mit Fernwaffe an den Vorderschaft (Langwaffe) bzw. als zweite Hand an den Pistolengriff
-    const zeigen2 = !this.amBoden && fern && (zt > 0.5 || this.ladeK > 0.4) && this.schlag >= 0;
+    const zeigen2 = !this.amBoden && ((fern && (zt > 0.5 || this.ladeK > 0.4) && this.schlag >= 0) || this.heilK > 0.4);
     this.arm2.visible = zeigen2;
     this.heb2 += ((zeigen2 ? 1 : 0) - this.heb2) * Math.min(1, dt * 14);
     this.flosse.uHeb2.value = this.heb2;
     const h2 = new THREE.Vector3(lang ? 0.0 : 0.03, lang ? -0.02 : -0.04, lang ? (this.waffeArt === 'gewehr' ? 0.5 : 0.42) : 0.0);
     // beim Nachladen greift die linke Flosse ans Magazin (unter dem Gehäuse vor dem Abzug bzw. unten am Pistolengriff)
-    if (this.ladeK > 0.01) h2.lerp(new THREE.Vector3(0, lang ? -0.16 : -0.14, lang ? 0.1 : -0.02), this.ladeK);
+    const lh = this.ladeK > 0.01 ? this.ladeHand(this.ladeZeit / this.ladeDauer) : null, griff = LADE_GRIFF[this.waffeArt] ?? (lang ? [0, -0.16, 0.1] : [0, -0.14, -0.02]);
+    if (lh) h2.lerp(_lv.set(griff[0] + (0.05 - griff[0]) * lh.durch, griff[1] + (0.07 - griff[1]) * lh.durch, griff[2] + ((lang ? 0.04 : -0.04) - griff[2]) * lh.durch), this.ladeK);
     this.hand.updateMatrix(); h2.applyMatrix4(this.hand.matrix);
+    if (lh) h2.lerp(_lv.set(0.4, 0.5, 0.3), lh.huefte * this.ladeK); // Tasche an der linken Hüfte
+    if (this.heilK > 0.01) h2.lerp(this.heilHand2, this.heilK);
+    const lt = this.ladeTeil; lt.visible = !!lh?.traegt && zeigen2;
+    if (lt.visible) {
+      const [form, farbe, gx, gy, gz] = LADE_TEIL[this.waffeArt] ?? LADE_TEIL.pistole!; lt.geometry = form ? PATRONE_GEO : MAGAZIN_GEO; (lt.material as THREE.MeshStandardMaterial).color.setHex(farbe);
+      lt.scale.set(gx, gy, gz); lt.quaternion.copy(this.hand.quaternion); lt.position.set(0, form ? 0.05 : 0.07, 0.03).applyQuaternion(this.hand.quaternion).add(h2);
+    }
+    const e2 = ellbogen(SCHULTERPUNKT2, h2, 1, this.ell2, this.ladeK);
     if (this.heb2 > 0.001) {
-      const ziel = new THREE.Vector3(h2.x - FLOSSE_DREH2.x, h2.y - FLOSSE_DREH2.y, h2.z - FLOSSE_DREH2.z).normalize();
+      const f = _lv.copy(e2).lerp(h2, 0.3), ziel = new THREE.Vector3(f.x - FLOSSE_DREH2.x, f.y - FLOSSE_DREH2.y, f.z - FLOSSE_DREH2.z).normalize();
       const q = new THREE.Quaternion().setFromUnitVectors(FLOSSE_RUHE2, ziel);
       const m = this.flosse.uArmDreh2.value.makeTranslation(FLOSSE_DREH2.x, FLOSSE_DREH2.y, FLOSSE_DREH2.z);
       m.multiply(new THREE.Matrix4().makeRotationFromQuaternion(q)).multiply(new THREE.Matrix4().makeTranslation(-FLOSSE_DREH2.x, -FLOSSE_DREH2.y, -FLOSSE_DREH2.z));
       this.koerper.updateMatrixWorld(true);
       this.flosse.uKoerper.value.copy(this.koerper.matrixWorld); this.flosse.uKoerperInv.value.copy(this.koerper.matrixWorld).invert();
     }
-    if (zeigen2) {
-      const s2 = SCHULTERPUNKT2, dx = h2.x - s2.x, dy = h2.y - s2.y, dz = h2.z - s2.z, l = Math.hypot(dx, dy, dz) || 1;
-      const [roehre2, faust2] = this.arm2.children;
-      roehre2.position.copy(s2); roehre2.scale.set(1, l, 1);
-      roehre2.quaternion.setFromUnitVectors(OBEN, new THREE.Vector3(dx / l, dy / l, dz / l));
-      faust2.position.copy(h2);
-    }
-    if (zeigen) {
-      const schulter = SCHULTERPUNKT, h = this.hand.position, dx = h.x - schulter.x, dy = h.y - schulter.y, dz = h.z - schulter.z, l = Math.hypot(dx, dy, dz) || 1;
-      const roehre = this.arm.getObjectByName('roehre')!, faust = this.arm.getObjectByName('faust')!;
-      roehre.position.copy(schulter); roehre.scale.set(1, l, 1);
-      roehre.quaternion.setFromUnitVectors(OBEN, new THREE.Vector3(dx / l, dy / l, dz / l));
-      faust.position.copy(h);
-    }
+    if (zeigen2) armSetzen(this.arm2, SCHULTERPUNKT2, e2, h2);
+    if (zeigen) armSetzen(this.arm, SCHULTERPUNKT, e1, this.hand.position);
+    // Magazin weg ab dem Auswerfen (haupt.ts: fallendes Magazin nach min(0,26 s, 16 % der Dauer)) bis zum Einsetzen (erster Ruck)
+    const magWeg = this.ladeK > 0.3 && !!MAG_KISTE[this.waffeArt] && this.ladeZeit >= Math.min(0.26, this.ladeDauer * 0.16) && this.ladeZeit < (this.ladeRucke[0]?.[0] ?? 0.5) * this.ladeDauer;
+    this.magU.uMagWeg.value = magWeg ? 1 : 0;
+    if (magWeg) { this.hand.updateWorldMatrix(true, false); this.magU.uMagInv.value.copy(this.hand.matrixWorld).invert(); }
   }
 }
 const SCHULTERPUNKT = new THREE.Vector3(-0.3, 0.9, 0.04), OBEN = new THREE.Vector3(0, 1, 0);
+/** 23.12.: Arm mit Ellbogen – Längen (Körperraum, m) und Teile; Röhren laufen von 0 bis 1 entlang y und werden auf die Länge gestreckt */
+export const OBERARM = 0.25, UNTERARM = 0.27;
+const OBERARM_GEO = new THREE.CylinderGeometry(0.062, 0.075, 1, 10, 1, true).translate(0, 0.5, 0);
+const UNTERARM_GEO = new THREE.CylinderGeometry(0.056, 0.064, 1, 10, 1, true).translate(0, 0.5, 0);
+const ELLBOGEN_GEO = new THREE.SphereGeometry(0.066, 10, 8), FAUST_GEO = new THREE.SphereGeometry(0.075, 10, 8);
+const _ea = new THREE.Vector3(), _eb = new THREE.Vector3(), _ec = new THREE.Vector3();
+/** Ellbogen zwischen Schulter s und Hand h (Zwei-Knochen-Lösung): knickt nach unten, außen (seite −1 rechts, +1 links) und etwas nach hinten.
+ *  Ist die Hand weiter weg als der gestreckte Arm, liegt der Ellbogen auf der Geraden (die Röhren strecken sich dann mit) */
+export function ellbogen(s: THREE.Vector3, h: THREE.Vector3, seite: number, ziel: THREE.Vector3, vorn = 0) {
+  const d = _ea.subVectors(h, s), l = d.length() || 1e-6; d.divideScalar(l);
+  const a = OBERARM, b = UNTERARM;
+  if (l >= a + b - 1e-4) {
+    if (vorn <= 0) return ziel.copy(s).addScaledVector(d, l * a / (a + b));
+    // gestreckt quer vor dem Körper: Oberarm trotzdem nach vorn unten (nicht auf geradem Weg am Hals entlang), Unterarm überbrückt den Rest
+    return ziel.copy(_ec.copy(d).add(_eb.set(0, -0.385 * vorn, 0.595 * vorn)).normalize()).multiplyScalar(a).add(s);
+  }
+  const x = (a * a - b * b + l * l) / (2 * l), y = Math.sqrt(Math.max(0, a * a - x * x));
+  const pol = _eb.set(seite * 0.55 * (1 - vorn * 0.6), -1, -0.35 + vorn * 1.15); // vorn 1: Ellbogen tief und nach vorn (Arm quer vor der Brust)
+  pol.addScaledVector(d, -pol.dot(d)); // senkrecht zur Armrichtung, sonst stimmen Ober- und Unterarmlänge nicht
+  if (pol.lengthSq() < 1e-6) pol.set(seite, 0, 0).addScaledVector(d, -d.x * seite);
+  pol.normalize();
+  return ziel.copy(s).addScaledVector(d, x).addScaledVector(pol, y);
+}
+/** Röhre (0..1 entlang y) von p nach q legen */
+function roehreLegen(m: THREE.Object3D, p: THREE.Vector3, q: THREE.Vector3) {
+  const d = _ec.subVectors(q, p), l = d.length() || 1e-6;
+  m.position.copy(p); m.scale.set(1, l, 1); m.quaternion.setFromUnitVectors(OBEN, d.divideScalar(l));
+}
+/** Arm-Gruppe (Oberarm, Unterarm, Ellbogen, Faust) auf Schulter, Ellbogen und Hand setzen */
+function armSetzen(arm: THREE.Group, s: THREE.Vector3, e: THREE.Vector3, h: THREE.Vector3) {
+  const [ober, unter, ell, faust] = arm.children;
+  roehreLegen(ober, s, e); roehreLegen(unter, e, h); ell.position.copy(e); faust.position.copy(h);
+}
 const FLOSSE_DREH = new THREE.Vector3(-0.36, 0.74, 0), FLOSSE_RUHE = new THREE.Vector3(-0.19, -0.32, 0).normalize();
 const SCHULTERPUNKT2 = new THREE.Vector3(0.3, 0.9, 0.04), FLOSSE_DREH2 = new THREE.Vector3(0.36, 0.74, 0), FLOSSE_RUHE2 = new THREE.Vector3(0.19, -0.32, 0).normalize();
+/** Was die linke Hand beim Nachladen bringt: rund?, Farbe, Maße (m) */
+const MAGAZIN_GEO = new THREE.BoxGeometry(1, 1, 1), PATRONE_GEO = new THREE.CylinderGeometry(0.5, 0.5, 1, 10).rotateX(Math.PI / 2), _lv = new THREE.Vector3();
+const LADE_TEIL: Record<string, [boolean, number, number, number, number]> = { pistole: [false, 0x23262b, 0.05, 0.15, 0.07], mp: [false, 0x23262b, 0.055, 0.24, 0.08], sturm: [false, 0x23262b, 0.06, 0.26, 0.1], schrot: [true, 0xb02a20, 0.06, 0.06, 0.13], revolver: [true, 0xc79a3c, 0.04, 0.04, 0.1], gewehr: [true, 0xc79a3c, 0.04, 0.04, 0.14], werfer: [true, 0x55602c, 0.13, 0.13, 0.42] };
+/** Wo sie ansetzt (Raum der Waffenhand), wenn nicht am Magazin unten */
+/** 23.12.: Weste – ab welchem Anteil der Anlegedauer sie über dem Körper hängt und wie hoch (m) über der Endlage */
+const WESTE_AB = 0.38, WESTE_HOCH = 0.5;
+/** 23.12.: Magazinkiste im Handraum (Messung magseite.cjs an Tripo- und gebauter Waffe): [y oben, y unten, z hinten, z vorn, z-Versatz unten] */
+const MAG_KISTE: Partial<Record<Art, [number, number, number, number, number]>> = { pistole: [-0.118, -0.155, -0.065, 0.045, 0], mp: [-0.03, -0.34, 0.075, 0.2, 0.06], sturm: [-0.06, -0.48, 0.09, 0.29, 0.06] };
+const LADE_GRIFF: Record<string, [number, number, number]> = { schrot: [0.02, -0.1, 0.16], revolver: [0.08, 0.02, 0.06], gewehr: [0.05, 0.08, 0.1], werfer: [0, 0, 0.5] };

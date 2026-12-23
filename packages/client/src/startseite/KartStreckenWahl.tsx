@@ -1,4 +1,5 @@
 import type { Spielart } from '../api';
+import { t } from '../i18n';
 import { spielartName, spielartText } from '../spielarten/SpielartKarten';
 import { spielartBild } from '../spielarten/bilder';
 import { Abschnitt, Chipwahl, Kachelwahl } from './Einstellungsteile';
@@ -50,16 +51,16 @@ export function KartStreckenWahl({
   return (
     <>
       {cups.length > 0 && (
-        <Abschnitt zeichen="🏆" titel="Grand Prix">
+        <Abschnitt zeichen="🏆" titel={t('sg.kart.grandPrix')}>
           <Kachelwahl
-            label="Cup"
+            label={t('sg.kart.cup')}
             gewaehlt={istCup ? aktuell : undefined}
             onWahl={(id) => id !== aktuell && onWahl(id)}
             kacheln={cups.map((id) => ({ id, name: spielartName('kart', id), bild: spielartBild('kart', id), zeichen: id === 'cup-zufall' ? '🎲' : '🏆' }))}
           />
           {istCup && (
             // Spalten nach der Streckenzahl: Der Stern-Cup hat vorerst zwei, in vier festen Spalten klebten sie links.
-            <div className="sg-cupstrecken" aria-label="Strecken im Cup" style={{ '--anzahl': Math.max(1, cupStrecken.length) } as React.CSSProperties}>
+            <div className="sg-cupstrecken" aria-label={t('sg.kart.streckenImCup')} style={{ '--anzahl': Math.max(1, cupStrecken.length) } as React.CSSProperties}>
               {/* Schlüssel mit Stelle: Der Zufallscup zeigt viermal „zufall“, gezogen wird erst am Tisch. */}
               {cupStrecken.map((s, i) => (
                 <figure key={`${i}-${s}`}>
@@ -73,9 +74,9 @@ export function KartStreckenWahl({
           )}
         </Abschnitt>
       )}
-      <Abschnitt zeichen="🏁" titel={cups.length > 0 ? 'Einzelrennen' : 'Strecke'}>
+      <Abschnitt zeichen="🏁" titel={cups.length > 0 ? t('sg.kart.einzelrennen') : t('sg.kart.strecke')}>
         <Kachelwahl
-          label="Strecke"
+          label={t('sg.kart.strecke')}
           gewaehlt={istCup ? undefined : kachel}
           onWahl={(id) => {
             // Wechselt man zwischen Strecken, bleibt es Tag; ein Klick auf die schon gewählte Kachel ändert nichts.
@@ -85,13 +86,13 @@ export function KartStreckenWahl({
         />
       </Abschnitt>
       {!istCup && nachtArt && verfuegbar.includes(nachtArt) && (
-        <Abschnitt zeichen={nacht ? '🌙' : '☀️'} titel="Tageszeit">
+        <Abschnitt zeichen={nacht ? '🌙' : '☀️'} titel={t('sg.kart.tageszeit')}>
           <Chipwahl
-            label="Tageszeit"
+            label={t('sg.kart.tageszeit')}
             wert={nacht ? 'nacht' : 'tag'}
             werte={[
-              { wert: 'tag', name: '☀️ Tag' },
-              { wert: 'nacht', name: '🌙 Nacht' },
+              { wert: 'tag', name: t('sg.kart.tag') },
+              { wert: 'nacht', name: t('sg.kart.nacht') },
             ]}
             onWahl={(w) => onWahl(w === 'nacht' ? nachtArt : kachel)}
           />

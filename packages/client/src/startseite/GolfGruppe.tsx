@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
+import { t } from '../i18n';
+import { tf } from '../i18n/einsetzen';
 import { LobbyFigur } from './LobbyFigur';
 import { Kreuz, Pfeil, Ueberlage, useHoehe } from './StartGruppe';
 import { GolfReise } from './GolfReise';
@@ -77,14 +79,14 @@ export function GolfGruppe({
   return (
     <div className="gg" data-golf-gruppe="">
       <header className="gg-kopf">
-        <button type="button" className="gg-rund" onClick={onZurueck} aria-label="Zurück">
+        <button type="button" className="gg-rund" onClick={onZurueck} aria-label={t('sg.zurueck')}>
           <Pfeil />
         </button>
         <div className="gg-titel">
-          <h1>Golf</h1>
-          <small>{allein ? '1–8 Spieler · alle gleichzeitig' : `Gruppe ${n}/8 · alle gleichzeitig`}</small>
+          <h1>{t('game.golf')}</h1>
+          <small>{allein ? t('sg.golf.spanne') : tf('sg.golf.gruppe', { n })}</small>
         </div>
-        <button type="button" className="gg-rund" onClick={() => setRegeln(true)} aria-label="Regeln">
+        <button type="button" className="gg-rund" onClick={() => setRegeln(true)} aria-label={t('sg.golf.regeln')}>
           ?
         </button>
       </header>
@@ -92,7 +94,7 @@ export function GolfGruppe({
       <section ref={ref} className="gg-insel" style={{ ['--insel' as string]: `url(${inselVon(gewaehlt.id)})` }}>
         <div className="gg-plakette">
           <Sterne n={gewaehlt.sterne} />
-          <small>{gewaehlt.bestwert !== null ? `Bestwert ${gewaehlt.bestwert}` : 'Noch kein Bestwert'}</small>
+          <small>{gewaehlt.bestwert !== null ? tf('sg.golf.bestwert', { n: gewaehlt.bestwert }) : t('sg.golf.keinBestwert')}</small>
         </div>
         <div className="gg-gruppe">
           {reihen.map((reihe, r) => (
@@ -101,7 +103,7 @@ export function GolfGruppe({
                 <span key={m.id} className="gg-mitglied">
                   <LobbyFigur figur={m.figur} teile={m.teile} emote="stand" hoehe={`${Math.round((reihen.length > 1 && r === 0 ? hoehe * 0.88 : hoehe) * h)}px`} />
                   <span className="gg-name">
-                    {m.fuehrt && <img src="/hub/krone.png" alt="führt" />}
+                    {m.fuehrt && <img src="/hub/krone.png" alt={t('sg.figur.fuehrt')} />}
                     {m.name}
                   </span>
                 </span>
@@ -119,7 +121,7 @@ export function GolfGruppe({
       <div
         className="gg-kurse"
         role="radiogroup"
-        aria-label="Kurs"
+        aria-label={t('sg.kurs')}
         ref={reihe}
         onScroll={() => {
           window.clearTimeout(wischUhr.current);
@@ -154,20 +156,20 @@ export function GolfGruppe({
               <img src={`/golf/neu/kurs-${k.id}.webp`} alt="" />
               {zu ? (
                 <em className="gg-schloss">
-                  🔒 {k.ab} ★ zum Freischalten
-                  {!allein && <small>Gruppe: frei spielbar</small>}
+                  {tf('sg.golf.freischalten', { n: k.ab })}
+                  {!allein && <small>{t('sg.golf.gruppeFrei')}</small>}
                 </em>
               ) : (
                 <Sterne n={k.sterne} />
               )}
-              <small className="gg-loecher">6 Löcher</small>
+              <small className="gg-loecher">{t('sg.golf.loecher')}</small>
             </button>
           );
         })}
       </div>
 
       <p className="gg-ziele">
-        ★ {gewaehlt.ziele[0]} · ★★ {gewaehlt.ziele[1]} · ★★★ {gewaehlt.ziele[2]} Schläge
+        {tf('sg.golf.ziele', { a: gewaehlt.ziele[0], b: gewaehlt.ziele[1], c: gewaehlt.ziele[2] })}
       </p>
 
       <div className="gg-fuss">
@@ -176,12 +178,12 @@ export function GolfGruppe({
             <button type="button" className="sg-spielen gg-los" onClick={() => setReise(true)}>
               <img src="/hub/start-einstiege/play.webp" alt="" />
               <span>
-                <strong>Golf-Reise</strong>
-                <small>Allein gegen starke Bots · Sterne sammeln</small>
+                <strong>{t('sg.golfReise')}</strong>
+                <small>{t('sg.golf.reiseText')}</small>
               </span>
             </button>
             <button type="button" className="sg-holz sg-breit" onClick={onLos}>
-              Quick-Play online · {gewaehlt.name}
+              {tf('sg.golf.quickplay', { kurs: gewaehlt.name })}
             </button>
           </>
         ) : (
@@ -189,12 +191,12 @@ export function GolfGruppe({
             <button type="button" className="sg-spielen gg-los" onClick={onLos} disabled={sucheLaeuft}>
               <img src="/hub/start-einstiege/play.webp" alt="" />
               <span>
-                <strong>{sucheLaeuft ? 'Suche läuft …' : 'Los geht’s'}</strong>
-                <small>Gruppe · {gewaehlt.name} · erst online, dann Bots</small>
+                <strong>{sucheLaeuft ? t('sg.golf.suche') : t('sg.golf.los')}</strong>
+                <small>{tf('sg.golf.losText', { kurs: gewaehlt.name })}</small>
               </span>
             </button>
             <button type="button" className="sg-holz sg-breit" onClick={() => setReise(true)}>
-              Allein: Golf-Reise
+              {t('sg.golf.alleinReise')}
             </button>
           </>
         )}
@@ -203,19 +205,19 @@ export function GolfGruppe({
       {regeln && (
         <Ueberlage>
           <div className="sg-schleier" onClick={() => setRegeln(false)} role="presentation">
-            <div className="sg-blatt" role="dialog" aria-label="So geht Golf" onClick={(e) => e.stopPropagation()}>
+            <div className="sg-blatt" role="dialog" aria-label={t('sg.golf.soGehts')} onClick={(e) => e.stopPropagation()}>
               <header className="sg-blatt-kopf">
-                <h2>So geht Golf</h2>
-                <button type="button" className="sg-zu" onClick={() => setRegeln(false)} aria-label="Schließen">
+                <h2>{t('sg.golf.soGehts')}</h2>
+                <button type="button" className="sg-zu" onClick={() => setRegeln(false)} aria-label={t('sg.schliessen')}>
                   <Kreuz />
                 </button>
               </header>
               <div className="sg-blatt-inhalt">
                 <p className="sg-text">
-                  Zieh seitlich zum Zielen und nach unten zum Ausholen, lass los und der Ball rollt. Kisten auf der Bahn bringen Fähigkeiten.
+                  {t('sg.golf.erklaerung1')}
                 </p>
                 <p className="sg-text">
-                  Allein holst du gegen starke Bots Sterne: je weniger Schläge, desto mehr. Sterne schalten neue Kurse frei. In der Gruppe ist jeder Kurs offen.
+                  {t('sg.golf.erklaerung2')}
                 </p>
               </div>
             </div>
