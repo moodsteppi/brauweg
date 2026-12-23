@@ -71,6 +71,7 @@ function Rahmen({ rolle, n, von, zeit, ausgang, satz, ton, bild, danachSpiel, on
           </div>
         </div>
       )}
+      <p className="sk-quer">{t('schuhkarton.spiel.quer')}</p>
     </div>
   );
 }

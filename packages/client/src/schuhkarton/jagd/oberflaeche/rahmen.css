@@ -83,6 +83,7 @@
 .skj-preise b { color: var(--pflaume); font-weight: 900; }
 .skj-preise span { overflow-wrap: anywhere; }
 .skj-ergebnis footer { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.skj-ergebnis footer button { flex: none; }
 .sk .skj-ergebnis footer .sk-haupt { min-width: min(300px, 40%); }
 .sk .skj-ergebnis footer p { font-size: clamp(18px, 2.6vh, 24px); font-weight: 800; }
 @keyframes skj-kommt { from { opacity: 0; visibility: hidden; } }
@@ -94,6 +95,21 @@
   .skj-ende-leute { grid-template-columns: minmax(0, 1fr); column-gap: 1px; }
   .skj-ende-leute li { font-size: 14px; }
   .skj-ende-leute li[data-lage='frei'] > span:last-child { padding: 1px 5px; }
+}
+/* Hochkant geht nur das Spiel nicht. Anleitung und Ergebnis öffnen sich auch aus dem Eingang, und der steht oft hochkant. */
+@media (orientation: portrait) and (max-width: 600px) {
+  .skj-anleitung header { flex-direction: column; align-items: stretch; gap: 8px; text-align: center; }
+  .skj-wahl button { flex: 1; }
+  .skj-anleitung ol { grid-template-columns: minmax(0, 1fr); align-self: stretch; grid-auto-rows: minmax(0, 1fr); gap: 6px; min-height: 0; }
+  .skj-anleitung li { grid-template: minmax(0, 1fr) / 34% minmax(0, 1fr); align-items: center; gap: 12px; min-height: 0; }
+  .sk .skj-schirm.skj-anleitung li svg.sk-figur { height: 100%; min-height: 0; aspect-ratio: auto; }
+  .skj-anleitung li p { font-size: 17px; text-align: left; }
+  .skj-ergebnis { grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr); padding-top: calc(var(--oben) + 16px); }
+  .skj-ende-satz { text-align: center; }
+  .sk .skj-ergebnis h2 { font-size: 34px; }
+  .skj-ende-leute { max-height: 200px; }
+  .skj-ende-leute li, .skj-ende-leute li[data-lage='frei'] > span:last-child { padding-inline: 1px; font-size: 13px; letter-spacing: -0.02em; }
+  .skj-preise { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (prefers-reduced-motion: reduce) { .skj-schirm, .skj-schirm * { animation: none !important; } }
 /* In der Übung stehen Satz und „Überspringen“ oben: Das Baurad macht ihnen am Handy Platz, statt darunterzurutschen. */

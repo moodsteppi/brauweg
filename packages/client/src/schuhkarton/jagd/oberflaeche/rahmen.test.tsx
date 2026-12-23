@@ -104,6 +104,8 @@ describe('Ergebnis', () => {
   });
 });
 
+it('Übung: hochkant bittet sie, das Handy zu drehen', () => { render(<Uebung rolle="mensch" onFertig={() => undefined} />); expect(document.querySelector('.sk-quer')!.textContent).toBe('Dreh dein Handy quer.'); });
+
 describe('Lesbar und zu treffen', () => {
   const css = (p: string): string => readFileSync(resolve(process.cwd(), 'src/schuhkarton', p), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
   const grund = css('schuhkarton.css'), jagd = css('jagd/oberflaeche/jagd.css') + css('jagd/oberflaeche/rahmen.css');

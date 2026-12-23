@@ -148,6 +148,8 @@ export function Anzeige({ quelle, verbunden, geist, tu, springen, onWaehle, onSe
         {alien && !alien.weg && !ende && <AlienTeil alien={alien} onKlopfen={() => schlag('klopfen')} onSchuetteln={() => schlag('schuetteln')} />}
         {feld === 'menue' && <Menue vibration={vibration} onVibration={setVibration} onZu={() => setFeld(null)} onVerlassen={onVerlassen} />}
       </div>
+      {/* Hochkant lägen die Knöpfe auf der Tasche. Sichtbar nur dort, siehe schuhkarton.css. */}
+      <p className="sk-quer">{t('schuhkarton.spiel.quer')}</p>
     </div>
   );
 }

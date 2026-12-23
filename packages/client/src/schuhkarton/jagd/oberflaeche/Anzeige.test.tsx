@@ -185,6 +185,8 @@ describe('Hinweise', () => {
   });
 });
 
+it('hochkant bittet die Anzeige, das Handy zu drehen', () => { zeige('alien'); expect(document.querySelector('.sk-quer')!.textContent).toBe('Dreh dein Handy quer.'); });
+
 describe('Alien', () => {
   it('klopft und schüttelt mit Finger oder 1 und 2, aber nicht in der Pause', () => {
     zeige('alien');
