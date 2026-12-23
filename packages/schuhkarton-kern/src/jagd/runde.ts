@@ -10,7 +10,7 @@
  */
 import { Eingabepuffer, menschSchritt, umfeldFuer, wirdGefuehrt } from './bewegung.js';
 import { rolleVon } from './protokoll.js';
-import { baueSicht, istVerborgen, type Gemerkt } from './sicht.js';
+import { baueSicht, istVerborgen, istWeg, type Gemerkt } from './sicht.js';
 import type {
   Aktion, BotKontext, EreignisInhalt, Kontext, Mensch, Menschenzahl, MenschId, Regelteil, RegelteilFabrik, Sicht, Sitz, SitzVorgabe,
   Welt, Zahlen,
@@ -32,15 +32,17 @@ import { klappen } from './nachschub/klappen.js';
 import { lager } from './nachschub/lager.js';
 import { tasche } from './nachschub/tasche.js';
 import { zug } from './nachschub/zug.js';
+import { pflicht } from './pflicht.js';
 import { schuetteln } from './schuetteln.js';
 import { wertung } from './wertung.js';
 
 /**
  * Vor der Bewegung steht alles, was sich unter den Füßen bewegt oder Boden ist: Der Zug und der Korb müssen in diesem Takt
  * schon gefahren sein, wenn die Figuren mitfahren, sonst hinkten sie einen Takt hinterher und rutschten vom Wagen.
- * Das Lager kommt zuerst, weil die Wege daraus nehmen. Danach denken die Bots, mit dem, was ein Gerät jetzt sähe.
+ * Ganz vorn steht `pflicht`: Geht das Alien, gilt das für den ganzen Takt, und niemand rechnet noch mit einer vollen Hand.
+ * Das Lager kommt vor den Wegen, weil sie daraus nehmen. Danach denken die Bots, mit dem, was ein Gerät jetzt sähe.
  */
-const VOR_BEWEGUNG: readonly RegelteilFabrik[] = [lager, klappen, zug, automat, bauwerke];
+const VOR_BEWEGUNG: readonly RegelteilFabrik[] = [pflicht, lager, klappen, zug, automat, bauwerke];
 const BOTS: readonly RegelteilFabrik<BotKontext>[] = [botMensch, botAlien];
 /**
  * Nach der Bewegung. Die Menschen bauen, dann handelt das Alien: Was in diesem Takt fertig wird, trägt schon, und im
@@ -57,7 +59,7 @@ const NACH_BEWEGUNG: readonly RegelteilFabrik[] = [bauen, alienHand, klopfen, sc
  * gibt es nicht.
  */
 const HANDELN: readonly string[] = [
-  'wertung', 'fangen', 'glas', 'bauen', 'klappen', 'automat', 'zug', 'bauwerke', 'alien-hand', 'klopfen', 'schuetteln', 'tasche', 'lager',
+  'pflicht', 'wertung', 'fangen', 'glas', 'bauen', 'klappen', 'automat', 'zug', 'bauwerke', 'alien-hand', 'klopfen', 'schuetteln', 'tasche', 'lager',
 ];
 
 export interface RundenVorgabe { startwert: number; sitze: readonly SitzVorgabe[] }
@@ -141,6 +143,9 @@ export class Runde {
   handeln(sitz: number, aktion: Aktion): boolean {
     const s = this.sitze[sitz];
     if (this.beendet || !s || rolleVon(aktion) !== s.rolle) return false;
+    // Die eine Stelle, an der das Alien nichts tun kann, solange es weg ist. Beim Ruf darf die Hand noch fertig werden, nur ein
+    // neues Schütteln ginge nicht mehr rechtzeitig zu Ende.
+    if (s.rolle === 'alien' && aktion.art !== 'spiel' && (istWeg(this.welt) || (aktion.art === 'schuetteln' && this.welt.alien.pflicht))) return false;
     if (aktion.art === 'hand') {
       this.welt.alien.handZiel = { x: aktion.x, z: aktion.z };
       this.welt.alien.greift = aktion.greift;

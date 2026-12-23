@@ -2,7 +2,7 @@
  * Alle Spielzahlen der Fangjagd an EINER Stelle; die Maße der Arena stehen in arena.ts. Wer eine Zahl in eine Regeldatei
  * schreibt, macht sie für das Ausbalancieren unsichtbar. Es sind Startwerte aus dem Regelwerk, noch nicht erspielt.
  */
-import type { BauwerkArt, GrossTeil, KleinTeil, Menschenzahl, TeilArt, Teilzahl, Zahlen } from './typen.js';
+import type { BauwerkArt, Farbe, Form, GrossTeil, KleinTeil, Menschenzahl, Muster, SpielArt, TeilArt, Teilzahl, Zahlen } from './typen.js';
 
 /** Takte je Sekunde. Server, Vorhersage im Client und Tests rechnen mit genau diesem Schritt. */
 export const TAKT = 20;
@@ -198,6 +198,54 @@ export const KLOPFEN = {
   pause: 9,
 } as const;
 export const SCHUETTELN = { pause: 60, ankuendigung: 1.5, dauer: 2 } as const;
+
+// ---------------------------------------------------------------- Das Alien muss weg
+
+export const WEG = {
+  /** Sekunden bis zum ersten Ruf und nach jeder Rückkehr bis zum nächsten. */
+  ersterRuf: { von: 50, bis: 65 },
+  naechsterRuf: { von: 45, bis: 60 },
+  /** In so vielen letzten Sekunden der Runde ruft nichts mehr. */
+  keinRufVorEnde: 40,
+  dauer: { ruf: 4, geht: 2, kommt: 2.5 },
+  mindestens: 5,
+  hoechstens: 16,
+  /** Unter so vielen Sekunden fertig: Die Klopfpause ist weg. */
+  schnell: 8,
+  /** So lange nimmt das Spiel nach einem Fehler nichts an. */
+  sperre: 0.8,
+  /** So viel Leitung rechnen Kessel, Fliege und Suppe zugunsten des Spielers. */
+  leitung: 0.2,
+} as const;
+
+export const SPIELE: readonly SpielArt[] = ['kessel', 'fliege', 'suppe', 'kabel', 'socken'];
+/**
+ * `abstand`: So viele Sekunden liegen mindestens zwischen zwei guten Zügen, damit ein verändertes Gerät nicht in einem Takt
+ * fertig ist. Er liegt weit unter dem, was ein Finger schafft, sonst träfe es auch Züge, die eine stockende Leitung bündelt.
+ * Kessel und Suppe brauchen keinen: Einfüllen dauert, und zu schnelles Rühren spritzt.
+ */
+export const SPIEL = {
+  kessel: { abstand: 0, becher: 3, /** Füllung je Sekunde. */ tempo: { von: 0.55, bis: 0.75 }, /** Untere Kante des grünen Felds. */ gruen: { von: 0.6, bis: 0.74 }, breite: 0.18 },
+  fliege: {
+    abstand: 0.25, treffer: 5, umkreis: 0.12,
+    /** So weit fliegt sie von der Mitte des Felds weg. */
+    ausschlag: 0.38,
+    /** Schwingungen je Sekunde in der ersten Runde, und um wie viel jede weitere schneller ist. */
+    tempo: { von: 0.11, bis: 0.15 }, schneller: 1.25,
+  },
+  suppe: {
+    abstand: 0, runden: 6,
+    /** Runden je Sekunde, die noch nicht spritzen, und so viele Runden Vorsprung verzeiht der Topf. */
+    tempo: 1.3, vorsprung: 0.5,
+    /** Weiter kann der Löffel zwischen zwei Zügen nicht gewandert sein (in Runden); dann wurde er neu angesetzt. */
+    neuAngesetzt: 0.35,
+  },
+  kabel: { abstand: 0.25, farben: ['rot', 'blau', 'gelb', 'gruen'] as readonly Farbe[], formen: ['kreis', 'dreieck', 'quadrat', 'stern'] as readonly Form[] },
+  socken: {
+    abstand: 0.25, anzahl: 9,
+    farben: ['rot', 'blau', 'gelb', 'gruen', 'lila'] as readonly Farbe[], muster: ['streifen', 'punkte', 'karo', 'sterne', 'ringel'] as readonly Muster[],
+  },
+} as const;
 
 // ---------------------------------------------------------------- Glas
 
