@@ -55,7 +55,13 @@
   .skm-punkte { gap: 8px; }
   .skm-punkte i { width: 22px; height: 22px; border-width: 3px; }
   .skm-zeit { height: 9px; }
-  .sk .skm-ruf { font-size: 22px; }
+  .sk .skm-ruf { font-size: 22px; max-width: 560px; }
+}
+/* Hochkant bittet das Spiel ums Querhalten (.sk-quer liegt auf Ebene 3); der Hinweis muss über der Seite liegen, sonst liest ihn niemand. */
+@media (orientation: portrait) and (max-width: 600px) {
+  .skm, .sk .skm-ruf { z-index: 2; }
+  .sk .skm-kopf { gap: 8px; padding-inline: 12px; }
+  .sk .skm-kopf p { font-size: 17px; }
 }
 
 /* ------------------------------------------------ Gut und falsch */

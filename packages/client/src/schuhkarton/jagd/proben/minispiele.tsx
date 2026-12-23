@@ -24,7 +24,8 @@ import { Minispiel } from '../minispiele/Minispiel';
 
 const wahl = new URLSearchParams(location.search);
 const verzug = Math.max(0, Number(wahl.get('verzug')) || 0);
-if (wahl.has('en')) setzeSprachwahl('en');
+// Ausdrücklich auch Deutsch: Die Wahl bleibt im Speicher des Browsers liegen.
+setzeSprachwahl(wahl.has('en') ? 'en' : 'de');
 const NAMEN: Record<SpielArt, string> = { kessel: 'Kessel', fliege: 'Fliege', suppe: 'Suppe', kabel: 'Kabel', socken: 'Socken' };
 const STUFEN: readonly PflichtStufe[] = ['ruf', 'geht', 'weg', 'kommt'];
 
