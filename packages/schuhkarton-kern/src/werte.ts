@@ -186,6 +186,73 @@ export const TURM = { stufen: 3, wandAbstand: 0.5, kletterZeit: 3 } as const;
 export const TUNNEL = { reichweite: 0.7, lautstaerke: 0.35 } as const;
 export const PAKET = { abNacht: 1 as Tag, abholzeit: 12 } as const;
 
+// ---- Die drei Wege und die Tischflucht: was turm.ts, tunnel.ts, paket.ts und tischflucht.ts zusätzlich brauchen
+
+export const TURM_WEG = {
+  /** Um so viel darf ein Möbel des Turms verrutschen, bevor alles fällt. */
+  spiel: 0.05,
+  /** Loslassen beim Klettern: So viel schneller geht es wieder hinunter. */
+  abFaktor: 2,
+  /** Klettern ist alle so viele Sekunden zu hören, und so laut. */
+  laermTakt: 1,
+  laermKlettern: 0.3,
+  laermFallen: 0.8,
+  /** So weit vor der Wand steht man draußen. */
+  hinaus: 1,
+  /** Nach dem Sturz so lange benommen (Sekunden). */
+  benommen: 1.5,
+} as const;
+
+export const TUNNEL_WEG = {
+  /** Höchstens dieser Anteil der Grabzeit geht in einer Nacht; deshalb braucht jeder Tunnel zwei. */
+  jeNacht: 0.6,
+  /** Jede weitere Figur gräbt so viel Tempo dazu … */
+  helferTempo: 0.6,
+  /** … und so viel Lautstärke. Mehr als beim Tempo, sonst wäre allein graben immer falsch. */
+  helferLaerm: 0.8,
+  /** Nach je so viel Grabzeit ist es einmal zu hören. */
+  laermTakt: 1.5,
+  /** Das Loch liegt mindestens so weit unter dem Rand von Bett oder Teppich. */
+  einrueckung: 0.3,
+  hinaus: 1,
+  /** Das Alien drückt ein entdecktes, offenes Loch mit der Hand zu: Dauer, Abstand, Höhe der Hand. */
+  zudruecken: 1.5,
+  handAbstand: 0.8,
+  handHoehe: 1.2,
+} as const;
+
+export const PAKET_WEG = {
+  schuettelDauer: 1.5,
+  /** So kurz vor dem Abholen wird nicht mehr geschüttelt: das Fenster für einen mutigen Einstieg. */
+  schuettelSperre: 4,
+  /** Am letzten Tag kommt kein Morgen mehr; dann geht die Kiste so lange nach der Lieferung hinaus. */
+  fristLetzterTag: 30,
+  laermSchuetteln: 0.5,
+  benommen: 1.5,
+  /** Hier stellt das Alien die Kiste auf dem Schreibtisch ab. Links, weil das Haus nach rechts wächst. */
+  ablage: { x: -2, z: 1 },
+} as const;
+
+export const TISCHFLUCHT = {
+  /** Meter je Sekunde, mit denen der schwebende Becher seinem Ziel folgt; so schnell wie die Hand. */
+  becherTempo: 12,
+  /** So lange ist der Schatten zu sehen, bevor der Becher aufschlägt. Sein Ort steht dann schon fest. */
+  anlauf: 0.5,
+  /** Berührt der Becher mit diesem Halbmesser hohe Deckung, prallt er ab. Größer als becherRadius + Figur. */
+  becherRand: 0.9,
+  /** So lange nach der letzten Bewegung stellt das Alien den Becher weg. */
+  weglegen: 3,
+  /** Ab dieser Stärke lenkt ein Geräusch aus dem Haus ab, so lange, und frühestens nach dieser Pause wieder. */
+  ablenkenAb: 0.5,
+  schreck: 0.8,
+  schreckPause: 5,
+  /** Zeichen geben, während der Becher unterwegs ist, heißt stampfen. */
+  laermStampfen: 0.6,
+  /** Rennen auf der Tischplatte. */
+  schrittTakt: 0.5,
+  laermSchritt: 0.22,
+} as const;
+
 export const LAERM = {
   /** Pegelabbau je Sekunde. */
   abklingen: 0.12,

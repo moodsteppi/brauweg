@@ -179,7 +179,14 @@ export interface Mensch {
   zeichen: { art: Zeichen; bis: number } | null;
   /** Fortschritt beim Freizappeln, 0 bis 1. */
   zappeln: number;
+  /**
+   * Worüber die Figur gerade hinausgekommen ist, solange sie auf dem Tisch ist. GEHEIM: Wird sie gefangen,
+   * schließt tischflucht.ts genau diesen Weg.
+   */
+  weg?: Fluchtweg | null;
 }
+
+export interface Fluchtweg { art: 'turm' | 'tunnel' | 'paket'; /** Nummer des Tunnels, sonst null. */ tunnel: number | null }
 
 // ---------------------------------------------------------------- Alien
 
