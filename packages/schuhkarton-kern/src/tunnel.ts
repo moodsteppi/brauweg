@@ -30,8 +30,10 @@ import { TUNNEL, TUNNEL_WEG } from './werte.js';
 const hatWerkzeug = (f: Mensch): boolean => f.material.includes('loeffel') || f.material.includes('feder');
 const weit = (a: Punkt, b: Punkt): number => Math.hypot(a.x - b.x, a.z - b.z);
 
-/** Bett oder Teppich, wie es auf dem Boden liegt. */
-const verdeckt = (m: Moebel): boolean => (m.art === 'bett' || m.art === 'teppich') && !m.inDerHand && m.getragenVon === null && m.y === 0;
+/** Bett oder Teppich, das niemand in der Hand hat. */
+const deckel = (m: Moebel): boolean => (m.art === 'bett' || m.art === 'teppich') && !m.inDerHand && m.getragenVon === null;
+/** Und so, wie es auf dem Boden liegt. */
+const verdeckt = (m: Moebel): boolean => deckel(m) && m.y === 0;
 
 /** Der Punkt darunter, der der Figur am nächsten ist. */
 function stelleUnter(m: Moebel, f: Punkt): Punkt {
@@ -42,9 +44,13 @@ function stelleUnter(m: Moebel, f: Punkt): Punkt {
   };
 }
 
+/**
+ * Was den Tunnel gerade verdeckt. Beim Prüfen wackelt das Möbel in der Luft und verdeckt trotzdem weiter: Sonst stünde
+ * das Loch schon im ersten Takt in der Sicht des Alien, vor dem Ergebnis und ohne dass die Prüfung noch etwas fände.
+ */
 const darueber = (welt: Welt, t: Punkt): number | null => welt.moebel.find((m) => {
   const r = grundflaeche(m);
-  return verdeckt(m) && Math.abs(t.x - r.x) <= r.b / 2 && Math.abs(t.z - r.z) <= r.t / 2;
+  return (verdeckt(m) || (deckel(m) && welt.alien.prueft?.moebel === m.id)) && Math.abs(t.x - r.x) <= r.b / 2 && Math.abs(t.z - r.z) <= r.t / 2;
 })?.id ?? null;
 
 /** Der nächste Tunnel in Reichweite, auch ein geschlossener: Gleich daneben fängt man keinen neuen an. */

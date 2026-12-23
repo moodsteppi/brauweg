@@ -54,6 +54,8 @@ export const kippen: RegelteilFabrik = () => {
     for (const f of welt.menschen) {
       if (f.ort !== 'haus') continue;
       loslassen(welt, f);
+      // Wer am Turm hängt, fällt mit ihm: turm.ts sieht im selben Takt alien.kippt, stellt sie hin und macht sie benommen.
+      if (f.zustand === 'klettert' && welt.wege.turm.stufen.length > 0) continue;
       if (f.versteckIn !== null || welt.wege.paket.insasse === f.id) kommtHervor(welt, f);
       f.zustand = 'steht';
       f.zustandBis = 0;

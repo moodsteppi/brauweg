@@ -15,16 +15,26 @@ const NACHT = ZEITEN.nacht * TAKT;
 test('Gegraben wird nur nachts, nur mit Werkzeug und nur unter Bett oder Teppich', () => {
   const r = runde();
   ansBett(r);
-  assert.equal(r.handeln(1, { art: 'benutzen' }), false);
+  // Derselbe Knopf tut am Bett auch anderes: Tippen versteckt, Halten zieht am Tag das Bett. Nur gegraben wird nicht.
+  r.handeln(1, { art: 'benutzen' }); takte(r, 1);
+  assert.equal(figur(r).zustand, 'versteckt');
+  assert.equal(r.welt.wege.tunnel.length, 0, 'Tippen gräbt nicht');
+  r.handeln(1, { art: 'benutzen' }); takte(r, 1);
+  assert.equal(figur(r).versteckIn, null);
+  ansBett(r);
   grabe(r); takte(r, 20);
+  assert.notEqual(figur(r).zustand, 'graebt');
   assert.equal(r.welt.wege.tunnel.length, 0, 'am Tag');
+  grabe(r, 0, false);
   springe(r, 'nacht', 1);
   figur(r).material = ['seil'];
   grabe(r); takte(r, 20);
   assert.equal(r.welt.wege.tunnel.length, 0, 'ohne Löffel und Feder');
+  grabe(r, 0, false);
   setze(figur(r), 3, 1.5).material = ['feder'];
   grabe(r); takte(r, 20);
   assert.equal(r.welt.wege.tunnel.length, 0, 'mitten im Zimmer');
+  grabe(r, 0, false);
   ansBett(r);
   figur(r).material = ['feder'];
   grabe(r); takte(r, 20);

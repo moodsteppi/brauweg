@@ -2,9 +2,17 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { HAUS } from '../src/haus.js';
 import { stelleMoebel, moebelVon } from '../src/welt.js';
-import { MOEBEL, TAKT, TURM, TURM_WEG } from '../src/werte.js';
+import type { MoebelArt } from '../src/typen.js';
+import { KIPPEN, MOEBEL, TAKT, TURM, TURM_WEG } from '../src/werte.js';
 import { runde, takte } from './hilfe.js';
 import { baueTurm, figur, gib, setze, springe, zahl } from './wege-hilfe.js';
+
+/** Als hätte das Alien gekippt und die Vorwarnung wäre gerade um. */
+const kippeSofort = (r: ReturnType<typeof runde>): void => {
+  assert.ok(r.handeln(0, { art: 'kippen', richtung: 1 }));
+  takte(r, Math.ceil(KIPPEN.ankuendigung * TAKT) - 1);
+  assert.equal(r.welt.alien.kippt, null, 'noch läuft die Vorwarnung');
+};
 
 const KLETTERN = Math.ceil(TURM.kletterZeit * TAKT);
 
@@ -28,19 +36,31 @@ test('Drei Stufen und ein Seil ergeben einen fertigen Turm, das Seil ist verbrau
 test('Nicht an der Wand, mit falschem Möbel oder zu weit weg wird nichts gestapelt; ein vierter passt nicht', () => {
   const r = runde();
   const f = setze(figur(r), 2.1, 2.9);
-  gib(r, f, 'hocker');
-  assert.equal(r.handeln(f.sitz, { art: 'benutzen' }), false, 'der Tisch steht frei im Zimmer');
+  // Taugt es nicht als Stufe, legt derselbe Knopf das Getragene ab oder rollt den Ball (moebel.ts). Die Antwort ist also
+  // `true`; worauf es ankommt: Es entsteht keine Stufe, und nichts steht auf etwas anderem.
+  const nichtGestapelt = (art: MoebelArt, warum: string): void => {
+    const m = gib(r, f, art);
+    r.handeln(f.sitz, { art: 'benutzen' });
+    assert.equal(m.auf, null, warum);
+    takte(r, 1);
+    assert.deepEqual(r.welt.wege.turm.stufen, [], warum);
+    r.welt.moebel = r.welt.moebel.filter((n) => n !== m);
+    f.traegt = null;
+  };
+  nichtGestapelt('hocker', 'der Tisch steht frei im Zimmer');
   stelleMoebel(r.welt, 'kommode', 0.3, 3.8, { viertel: 1 });
-  assert.equal(r.handeln(f.sitz, { art: 'benutzen' }), false, 'zu weit');
+  setze(f, 2.1, 2.9);
+  nichtGestapelt('hocker', 'zu weit');
   setze(f, 1, 3.8);
-  r.welt.moebel = r.welt.moebel.filter((m) => m.getragenVon === null);
-  gib(r, f, 'ball');
-  assert.equal(r.handeln(f.sitz, { art: 'benutzen' }), false, 'ein Ball ist keine Stufe');
+  nichtGestapelt('ball', 'ein Ball ist keine Stufe');
 
   const voll = runde();
-  baueTurm(voll);
-  gib(voll, figur(voll), 'hocker');
-  assert.equal(voll.handeln(1, { art: 'benutzen' }), false);
+  const drei = baueTurm(voll).map((m) => m.id);
+  const vierter = gib(voll, figur(voll), 'hocker');
+  voll.handeln(1, { art: 'benutzen' });
+  takte(voll, 1);
+  assert.deepEqual(voll.welt.wege.turm.stufen, drei);
+  assert.equal(vierter.auf, null, 'der vierte steht nicht obenauf');
 });
 
 test('Ohne Seil kein Klettern, ohne drei Stufen kein Seil', () => {
@@ -50,11 +70,18 @@ test('Ohne Seil kein Klettern, ohne drei Stufen kein Seil', () => {
   gib(r, f, 'hocker');
   r.handeln(f.sitz, { art: 'benutzen' });
   f.material.push('seil');
-  assert.equal(r.handeln(f.sitz, { art: 'benutzen' }), false);
+  // Mit leeren Händen nimmt der Knopf den obersten Hocker wieder herunter (moebel.ts). Das Seil bleibt in der Tasche.
+  r.handeln(f.sitz, { art: 'benutzen' });
+  assert.equal(r.welt.wege.turm.seil, false);
   assert.deepEqual(f.material, ['seil']);
   f.material = [];
+  // Zwei Hocker auf die Kommode, damit drei Stufen dastehen, aber kein Seil.
+  if (f.traegt === null) gib(r, f, 'hocker');
+  r.handeln(f.sitz, { art: 'benutzen' });
   gib(r, f, 'hocker');
   r.handeln(f.sitz, { art: 'benutzen' });
+  assert.equal(r.welt.wege.turm.stufen.length, 3);
+  assert.equal(r.welt.wege.turm.fertig, false);
   r.handeln(f.sitz, { art: 'halten', an: true });
   takte(r, 2);
   assert.notEqual(f.zustand, 'klettert');
@@ -105,27 +132,38 @@ test('Loslassen heißt herunterrutschen, und das Seil trägt nur eine Figur', ()
 });
 
 for (const [name, stoss] of [
-  ['Kippen', (r) => { r.welt.alien.kippt = { nach: 'links', bis: r.welt.zeit + 2 } as never; }],
+  ['Kippen', (r) => { kippeSofort(r); }],
   ['Wegnehmen durch das Alien', (r) => { moebelVon(r.welt, r.welt.wege.turm.stufen[1]!)!.inDerHand = true; }],
   ['Ziehen am untersten Möbel', (r) => { moebelVon(r.welt, r.welt.wege.turm.stufen[0]!)!.gezogenVon.push(1); }],
 ] as [string, (r: ReturnType<typeof runde>) => void][]) {
   test(`${name} wirft den Turm um, wer oben ist, fällt weich und ist kurz benommen`, () => {
-    const r = runde();
-    const stufen = baueTurm(r);
-    const f = figur(r);
-    r.handeln(1, { art: 'halten', an: true });
-    takte(r, 30);
-    stoss(r);
-    takte(r, 1);
+    const gestuerzt = (): { r: ReturnType<typeof runde>; stufen: ReturnType<typeof baueTurm>; f: ReturnType<typeof figur> } => {
+      const r = runde();
+      const stufen = baueTurm(r);
+      r.handeln(1, { art: 'halten', an: true });
+      takte(r, 30);
+      stoss(r);
+      takte(r, 1);
+      return { r, stufen, f: figur(r) };
+    };
+    const { r, stufen, f } = gestuerzt();
+    // Dieselbe Runde noch einmal, nur dass hier niemand laufen will: Kippen schiebt auch Benommene mit, Möbel in der
+    // Hand schieben sie beiseite. „Kommt nicht vom Fleck“ heißt also: genauso weit wie ohne Eingabe.
+    const still = gestuerzt();
     assert.deepEqual(r.welt.wege.turm, { stufen: [], ort: null, wand: 'rechts', seil: false, fertig: false });
     assert.equal(zahl(r, 'turmFaellt'), 1);
     assert.ok(stufen.every((m) => m.auf === null && (m.inDerHand || m.y === 0)));
     assert.equal(f.y, 0);
     assert.equal(f.ort, 'haus');
     r.handeln(1, { art: 'laufen', x: 1, z: 0 });
+    const benommen = Math.floor(TURM_WEG.benommen * TAKT) - 2;
+    takte(r, benommen); takte(still.r, benommen);
+    assert.deepEqual([f.x, f.z, f.zustand], [still.f.x, still.f.z, 'versteckt'], 'benommen kommt sie nicht vom Fleck');
     const wo = f.x;
-    takte(r, Math.floor(TURM_WEG.benommen * TAKT) - 2);
-    assert.equal(f.x, wo, 'benommen kommt sie nicht vom Fleck');
+    // Das Alien muss dafür hinschauen: Stillstehende im Unscharfen zeigt alien-blick.ts nicht.
+    r.welt.alien.blick = { x: f.x, z: f.z };
+    r.welt.alien.blickZiel = { x: f.x, z: f.z };
+    takte(r, 1);
     assert.ok(r.sichtFuer(0).menschen.some((m) => m.id === f.id), 'und ist trotzdem zu sehen');
     r.welt.alien.kippt = null;
     takte(r, 10);
@@ -136,7 +174,7 @@ for (const [name, stoss] of [
 test('Umgefallene Möbel liegen frei im Zimmer, keins steckt im anderen', () => {
   const r = runde();
   const stufen = baueTurm(r);
-  r.welt.alien.kippt = { nach: 'links', bis: 99 } as never;
+  kippeSofort(r);
   takte(r, 1);
   for (const m of stufen) {
     assert.ok(m.x > 0 && m.x < HAUS.zimmerBreite && m.z > 0 && m.z < 5);

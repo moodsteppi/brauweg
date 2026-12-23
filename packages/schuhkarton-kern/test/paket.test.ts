@@ -34,14 +34,22 @@ test('Einer passt hinein, und an der Kiste ist für das Alien nichts anders', ()
   const f = figur(r);
   assert.equal(f.versteckIn, kiste.id);
   assert.equal(r.welt.wege.paket.insasse, f.id);
+  const { x, z } = figur(r, 1);
   setze(figur(r, 1), 4.5, 3);
   benutze(r, 2);
   assert.equal(figur(r, 1).versteckIn, null);
+  setze(figur(r, 1), x, z);
   const s = r.sichtFuer(0);
   const zeile = (q: typeof s): unknown => q.moebel.find((m) => m.id === kiste.id);
   assert.deepEqual(zeile(s), zeile(vorher));
   assert.deepEqual(s.wege.paket, vorher.wege.paket);
-  assert.deepEqual(s.teile, vorher.teile);
+  // Vorher stand sie sichtbar davor und war eine der Gestalten, jetzt ist sie fort. Das sieht das Alien zu Recht (es
+  // könnte ebenso ein anderes Versteck sein); sonst darf sich an den Teilen nichts geändert haben.
+  const ohneSie = (q: typeof s): unknown => {
+    const blick = q.teile['alien-blick'] as { gestalten: { x: number; z: number }[] };
+    return { ...q.teile, 'alien-blick': { gestalten: blick.gestalten.filter((g) => Math.hypot(g.x - 4.5, g.z - 3) > 0.01) } };
+  };
+  assert.deepEqual(s.teile, ohneSie(vorher));
   assert.ok(!s.menschen.some((m) => m.id === f.id));
   assert.equal(zahl(r, 'kisteBestiegen', 0), 0);
   assert.equal(zahl(r, 'kisteBestiegen', 1), 1);

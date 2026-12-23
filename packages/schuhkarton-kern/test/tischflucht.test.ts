@@ -162,7 +162,10 @@ test('Der Becher geht auch, wenn niemand draußen ist, und das Alien erfährt da
     const r = runde();
     takte(r, 1);
     const f = figur(r);
-    if (draussen) aufDenTisch(r.welt, f, { x: 20, z: 14 }); else setze(f, 3, 2);
+    if (draussen) aufDenTisch(r.welt, f, { x: 20, z: 14 });
+    // Stünde sie sichtbar im Zimmer, unterschiede sich die Sicht zu Recht. Verglichen wird, was das Alien nicht weiß:
+    // sitzt sie im Bett, oder ist sie draußen?
+    else Object.assign(f, { versteckIn: r.welt.moebel.find((m) => m.art === 'bett')!.id, zustand: 'versteckt' });
     const ja = becher(r, 3, -3, true);
     takte(r, 2);
     return [ja, r.sichtFuer(0).teile, r.sichtFuer(0).alien.becher];

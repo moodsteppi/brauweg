@@ -78,7 +78,9 @@ test('Das schlafende Alien erfährt weder vom Klettern noch vom Graben etwas, au
   setze(figur(r, 1), 1.7, 1.4).material = ['feder'];
   r.handeln(1, { art: 'halten', an: true });
   r.handeln(2, { art: 'halten', an: true });
-  takte(r, 100);
+  // Der Lärm der beiden weckt es nach wenigen Sekunden auf (laerm.ts), so soll es sein. Hier geht es um das schlafende
+  // Alien, darum schläft es nach jedem Takt sofort weiter.
+  for (let i = 0; i < 100; i++) { takte(r, 1); r.welt.alien.wachBis = 0; }
   const s = r.sichtFuer(0);
   assert.equal(figur(r).ort, 'tisch');
   assert.equal(r.welt.wege.tunnel.length, 1);

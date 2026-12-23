@@ -185,7 +185,10 @@ test('sichtFuer verrät dem Alien nichts Verdecktes: 300 zufällige Lagen', () =
         // Der Anlauf nennt den Ort, an dem die gemeinte Figur beim Zugreifen zu sehen WAR; dort steht
         // jetzt die Hand und verdeckt sie.
         const gemeint = a.anlauf?.art === 'mensch' && a.anlauf.id === f.id;
-        const rest = gemeint ? { ...s, alien: { ...s.alien, hand: null }, teile: { ...s.teile, 'alien-hand': null } } : s;
+        const ohneHand = gemeint ? { ...s, alien: { ...s.alien, hand: null }, teile: { ...s.teile, 'alien-hand': null } } : s;
+        // Wer versteckt ist, sitzt genau in der Mitte seines Möbels (moebel.ts), und Möbel sieht das Alien immer. Dieses
+        // eine Möbel nennt den Ort also zu Recht; ob jemand darin sitzt, darf weder dort noch sonst irgendwo stehen.
+        const rest = f.versteckIn === null ? ohneHand : { ...ohneHand, moebel: ohneHand.moebel.filter((m) => m.id !== f.versteckIn) };
         assert.ok(!nenntOrt(rest, f), `Lage ${n}: genauer Ort von Figur ${f.id} steht in der Sicht`);
         geprueft++;
       }
