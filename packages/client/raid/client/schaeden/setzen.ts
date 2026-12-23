@@ -77,18 +77,32 @@ export function stufe(welt: UmweltKontext['welt'], g: number, x: number, y: numb
   return g >= 0 && s === 2 && begehbar(welt, g) ? 1 : s; // Beutehäuser bleiben erkennbar
 }
 
-/** Dachneigung (tan) je Gebäude aus seinen Giebelwänden; ohne Giebel (Walm- und Flachdach) keine Dachlöcher */
-export function neigungen(waende: { w: Wand; g: number }[]): Map<number, number> {
-  const m = new Map<number, number>();
-  for (const { w, g } of waende) if (g >= 0 && w.giebel && w.traufH > 2 && w.hoch > w.traufH + 0.8 && w.L > 3) { const t = (w.hoch - w.traufH) / (w.L / 2); if (t > 0.35 && t < 2.2) m.set(g, t); }
-  return m;
+/** Giebelwände mit brauchbarer Neigung. Je Gebäude reicht nicht: Ein Komplex mit einem Giebel irgendwo und Walmdach an anderer Stelle
+ *  setzte sonst das Dachloch schräg in die Luft (Probe 23.12., Brauweg Süd). Deshalb muss der Giebel die Traufwand an einer Ecke treffen. */
+export function giebelListe(waende: Wand[]): Wand[] {
+  return waende.filter((w) => w.giebel && w.traufH > 2 && w.hoch > w.traufH + 0.8 && w.L > 4 && (w.hoch - w.traufH) / (w.L / 2) > 0.35 && (w.hoch - w.traufH) / (w.L / 2) < 2.2);
+}
+export interface Dachlage { tan: number; halb: number }
+/** Neigung des Satteldachs über einer Traufwand: ein Giebel steht rechtwinklig an einer ihrer Ecken, seine Traufe liegt auf ihrer Oberkante */
+export function traufNeigung(w: Wand, giebel: Wand[]): Dachlage | undefined {
+  const ex = [[w.x0, w.y0], [w.x0 + w.ux * w.L, w.y0 + w.uy * w.L]];
+  for (const g of giebel) {
+    if (Math.abs(g.ux * w.ux + g.uy * w.uy) > 0.1 || Math.abs(g.z0 + g.traufH - (w.z0 + w.hoch)) > 0.4) continue;
+    const gx = [[g.x0, g.y0], [g.x0 + g.ux * g.L, g.y0 + g.uy * g.L]];
+    for (const [ax, ay] of ex) for (let i = 0; i < 2; i++) {
+      if (Math.hypot(gx[i][0] - ax, gx[i][1] - ay) > 0.6) continue;
+      const [bx, by] = gx[1 - i]; if ((bx - ax) * w.nx + (by - ay) * w.ny > -g.L * 0.8) continue; // der Giebel läuft ins Haus hinein
+      return { tan: (g.hoch - g.traufH) / (g.L / 2), halb: g.L / 2 };
+    }
+  }
+  return undefined;
 }
 
 interface Rechteck { u0: number; u1: number; v0: number; v1: number }
 const ueber = (a: Rechteck, b: Rechteck) => a.u0 < b.u1 && b.u0 < a.u1 && a.v0 < b.v1 && b.v0 < a.v1;
 
 /** alle Schäden einer Wand; leer, wenn das Haus heil bleibt */
-export function wandSchaeden(k: UmweltKontext, w: Wand, g: number, st: 1 | 2, neigung: number | undefined, mitKloetzen: boolean): Schadenstueck | null {
+export function wandSchaeden(k: UmweltKontext, w: Wand, g: number, st: 1 | 2, dachlage: Dachlage | undefined, mitKloetzen: boolean): Schadenstueck | null {
   if (w.fw || w.foto || w.L < 2) return null; // Fachwerk und nach Foto gebaute Häuser bleiben heil und erkennbar
   wandBild(w, k.welt); // trägt die echten Haustüren in w.tueren ein, oeffnungen() lässt sie dann aus
   const oe = oeffnungen(w), sa = new Sammler(), schwer = st === 2;
@@ -191,13 +205,14 @@ export function wandSchaeden(k: UmweltKontext, w: Wand, g: number, st: 1 | 2, ne
       flaeche(u, v, gr, gr, 'mauerloch', 0.026); schutt(u, gr * 0.7, 10 + Math.floor(wz(5, 93) * 6));
     }
   }
-  // Loch im Dach mit Sparren: nur, wo die Neigung aus einem Giebel bekannt ist
-  if (neigung !== undefined && !w.giebel && w.traufH > 2.5 && w.L > 5 && Math.abs(w.hoch - w.traufH) < 0.6 && wz(6, 100) < 0.45) dach(neigung);
-  function dach(tan: number) {
+  // Loch im Dach mit Sparren: nur, wo die Neigung aus einem anstoßenden Giebel bekannt ist
+  if (dachlage && !w.giebel && w.traufH > 2.5 && w.L > 5 && Math.abs(w.hoch - w.traufH) < 0.6 && wz(6, 100) < 0.45) dach(dachlage.tan, dachlage.halb);
+  function dach(tan: number, halb: number) {
     const len = 2 + wz(6, 101) * 1.6, u = 0.8 + len / 2 + wz(6, 102) * Math.max(0, w.L - len - 1.6), wi = Math.atan(tan), c = Math.cos(wi), s = Math.sin(wi);
-    const hang = norm(plus(mal(n3, -c), mal(OBEN, s))), dn = kreuz(r3, hang), tief = 1.1 + wz(6, 103) * 0.8; // dn = Dachnormale nach außen oben
+    const hang = norm(plus(mal(n3, -c), mal(OBEN, s))), dn = kreuz(r3, hang), tief = Math.min(1.1 + wz(6, 103) * 0.8, (halb / c - 0.4) / 1.9); // dn = Dachnormale nach außen oben; nie über den First
+    if (tief < 0.7) return;
     const am = (uu: number, d: number, ab: number) => plus(P(uu, w.hoch, 0), mal(hang, d), mal(dn, ab)); // d = entlang des Hangs ab der Traufe
-    sa.spiegel(am(u, tief, 0.07), mal(r3, len), mal(hang, tief * 1.6), dn, 'dachloch');
+    sa.spiegel(am(u, tief, 0.12), mal(r3, len), mal(hang, tief * 1.6), dn, 'dachloch');
     flaeche(u, w.hoch - 0.6, len * 1.1, 1.2, 'russ', 0.02);
     // Sparren alle 0,75 m, verkohlt, einige gebrochen; eine Latte quer
     for (let t = -len / 2 + 0.2; t <= len / 2 - 0.1; t += 0.75) {

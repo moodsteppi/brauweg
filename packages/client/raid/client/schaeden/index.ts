@@ -8,13 +8,13 @@ import { geschuetzt } from '../apokalypse/flecken.ts';
 import { waendeSammeln } from '../apokalypse/waende.ts';
 import type { Wand } from '../hausdetail/raster.ts';
 import { schadenAtlas } from './bild.ts';
-import { gebaeudeVon, neigungen, stufe, wandSchaeden, type Schadenstueck } from './setzen.ts';
+import { gebaeudeVon, giebelListe, stufe, traufNeigung, wandSchaeden, type Dachlage, type Schadenstueck } from './setzen.ts';
 
 /** Zeit fürs Setzen je Bild (ms): im Lauf knapp, nach einem Ortssprung großzügig, da steht ohnehin noch nichts */
 const ZEIT = 0.8, ZEIT_EILIG = 4;
 /** namen: Wände dieser Kachel – sie gehen erst mit der Kachel, sonst fehlten sie beim Zurückkommen, solange die Kachel als gelesen gilt */
 interface Kachel { netz: THREE.Mesh; x: number; y: number; r: number; fertig: boolean; namen: string[] }
-interface Offen { w: Wand; g: number; st: 1 | 2; neigung?: number; x: number; y: number; kachel: Kachel }
+interface Offen { w: Wand; g: number; st: 1 | 2; dach?: Dachlage; x: number; y: number; kachel: Kachel }
 
 const hell = { value: 0.16 }, zeit = { value: 0 };
 
@@ -106,17 +106,17 @@ export class Schaeden implements UmweltTeil {
     for (const k of this.kacheln.values()) if (!k.fertig && Math.hypot(k.x - x, k.y - y) - k.r < this.weit) return this.kachelLesen(k);
     let best = -1, bd = this.weit + 5; for (let i = 0; i < this.offen.length; i++) { const o = this.offen[i], d = Math.hypot(o.x - x, o.y - y); if (d < bd) { bd = d; best = i; } }
     if (best < 0) return null; const o = this.offen.splice(best, 1)[0];
-    return (function* (this: Schaeden) { const s = wandSchaeden(this.k, o.w, o.g, o.st, o.neigung, !!this.kloetze); if (s) { this.stuecke.set(this.name(o.w), s); this.neu = true; } yield; }).call(this);
+    return (function* (this: Schaeden) { const s = wandSchaeden(this.k, o.w, o.g, o.st, o.dach, !!this.kloetze); if (s) { this.stuecke.set(this.name(o.w), s); this.neu = true; } yield; }).call(this);
   }
   private *kachelLesen(k: Kachel): Generator<void, void> {
     k.fertig = true;
     const l = yield* waendeSammeln(k.netz.geometry, (x, y) => geschuetzt(x, y) > 0.6), mit: { w: Wand; g: number }[] = [];
     for (const w of l) { if (w.fw || w.foto) continue; mit.push({ w, g: gebaeudeVon(this.k.welt, w) }); if (mit.length % 40 === 0) yield; }
-    const tan = neigungen(mit);
+    const giebel = giebelListe(l);
     for (const { w, g } of mit) {
       const name = this.name(w); if (this.gesehen.has(name)) continue; this.gesehen.add(name); k.namen.push(name); // deckungsgleiche Wände benachbarter Kacheln nur einmal
       const x = w.x0 + w.ux * w.L * 0.5, y = w.y0 + w.uy * w.L * 0.5, st = stufe(this.k.welt, g, x, y); if (!st) continue;
-      this.offen.push({ w, g, st, neigung: g >= 0 ? tan.get(g) : undefined, x, y, kachel: k });
+      this.offen.push({ w, g, st, dach: w.giebel ? undefined : traufNeigung(w, giebel), x, y, kachel: k });
     }
   }
 
