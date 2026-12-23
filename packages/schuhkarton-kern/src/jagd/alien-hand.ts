@@ -8,7 +8,7 @@
  *
  * Aktionen: keine; { art: 'hand' } hat runde.ts schon in alien.handZiel und alien.greift übersetzt.
  * Schreibt: alien.hand, anlauf, traegt, reisst, griffPause, fehlgriffBis, Bauwerk.wackelt (und entfernt Abgerissenes),
- *   Wagen.gehoben.
+ *   Wagen.gehoben, den Ort der Ladung eines gehobenen Wagens.
  * Meldet: griffAnlauf, fehlgriff, gegriffen, bauwerkWackelt (einmal je Griff), bauwerkAbgerissen, teilAbgelegt.
  * Wer gepackt ist (zustand 'zappelt', alien.traegt), den führt ab da fangen.ts, auch beim Loslassen. Einen Wagen setzt die
  *   Hand selbst wieder ab. Ein Pappdach fängt den Griff ab: Darunter ist man verdeckt, und die Hand bekommt nur das Dach.
@@ -18,7 +18,7 @@ import { BAUMASS, INNEN, RAND, griffHoehen, grundriss, hoeheAuf, klemme, oberste
 import { wirdGefuehrt } from './bewegung.js';
 import { istGeblendet } from './sicht.js';
 import type { Aktion, Bauwerk, Flaeche, Kontext, Mensch, Punkt, Punkt3, Rechteck, RegelteilFabrik, TeilArt, Teilsicht, Welt } from './typen.js';
-import { beweglicheFlaechen, legeTeil, loesen, verdecktIn } from './welt.js';
+import { beweglicheFlaechen, legeTeil, loesen, teilVon, verdecktIn } from './welt.js';
 import { ALIEN, BAUEN, BAUWERK, MENSCH } from './werte.js';
 
 const EPS = 1e-6;
@@ -164,6 +164,9 @@ export const alienHand: RegelteilFabrik = () => {
     const frei = h.ort.x >= flaechenHoehe(s.ort, flaechen) + ALIEN.luft;
     v = frei ? s.v : { x: 0, z: 0 };
     a.hand = { x: frei ? s.ort.x : a.hand.x, y: h.ort.x, z: frei ? s.ort.z : a.hand.z };
+    // Der Zug ist vor der Hand dran; ohne das hinge die Ladung des gehobenen Wagens immer einen Takt hinterher.
+    const ladung = a.traegt?.art === 'wagen' ? teilVon(welt, welt.nachschub.zug.wagen[a.traegt.nr]!.teil) : null;
+    if (ladung) Object.assign(ladung, a.hand);
   }
 
   function hoerAufZuReissen(welt: Welt): void {

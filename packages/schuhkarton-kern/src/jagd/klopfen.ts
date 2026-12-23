@@ -7,13 +7,13 @@
  *   - alle im Umkreis genau unter der getroffenen Platte;
  *   - alle, die an etwas hängen, das auf dieser Ebene steht oder an ihr lehnt. Sie fallen.
  *   Ein Pappdach im Umkreis hält für alle darunter den Schlag aus und ist dann weg.
- * Schreibt: alien.klopft (bis zum Schlag), alien.klopfPause (ab dem Drücken), Figuren über betaeuben() aus welt.ts.
+ * Schreibt: alien.klopft (bis zum Schlag), alien.klopfPause (ab dem Drücken, sie steht, solange das Alien weg ist), Figuren über betaeuben() aus welt.ts.
  * Meldet: geklopft, bauwerkAbgerissen (Dach, über reisseAb()). Geblendet bricht der Anlauf ab. Zahlen: KLOPFEN.
  */
 import { abstandZu, handFrei, istUm, reisseAb, zaehle } from './alien-hand.js';
 import { BAUMASS, BODEN, KLETTERSTELLEN, PLATTFORMEN, SIMS, grundriss, hoeheAuf, liegtUeber, obersteFlaeche } from './arena.js';
 import { umfeldFuer, wirdGefuehrt } from './bewegung.js';
-import { istGeblendet } from './sicht.js';
+import { istGeblendet, istWeg } from './sicht.js';
 import type { Aktion, Bauwerk, Flaeche, Kontext, Kletterstelle, Mensch, Punkt, Punkt3, RegelteilFabrik, Teilsicht, Welt } from './typen.js';
 import { beweglicheFlaechen, betaeuben } from './welt.js';
 import { KLOPFEN } from './werte.js';
@@ -67,7 +67,8 @@ export const klopfen: RegelteilFabrik = () => {
     start(_k: Kontext): void {},
     schritt(k: Kontext, dt: number): void {
       const { welt } = k, a = welt.alien;
-      a.klopfPause = zaehle(a.klopfPause, dt);
+      // Solange das Alien weg ist, steht sie: Sonst wäre sie bei der Rückkehr immer um, und ein schnelles Minispiel brächte nichts.
+      if (!istWeg(welt)) a.klopfPause = zaehle(a.klopfPause, dt);
       if (a.klopft && istGeblendet(welt)) a.klopft = null;
       if (!a.klopft || !istUm(welt, a.klopft.seit, KLOPFEN.anlauf)) return;
       const { x, y, z } = a.klopft;
