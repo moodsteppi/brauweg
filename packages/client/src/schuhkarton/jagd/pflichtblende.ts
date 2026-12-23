@@ -32,10 +32,13 @@ export class Pflichtblende {
     if (fort) { this.dichte = this.erstes ? 1 : Math.min(1, this.dichte + dt / ZU); this.bilder = 0; }
     else if (this.dichte > 0 && this.bilder++ > 0) this.dichte = Math.max(0, this.dichte - dt / AUF);
     this.erstes = false;
-    const farbe = fort && stufe !== 'kommt' ? '#14121f' : '#efe6d2', neu = `${this.dichte.toFixed(2)}${farbe}`;
+    const farbe = fort && stufe !== 'kommt' ? '#14121f' : '#efe6d2', offen = this.dichte === 0;
+    // `offen` gehört dazu: 0.004 und 0 sind gerundet gleich, und die Blende bliebe durchsichtig über dem Spiel liegen
+    // und schluckte jeden Finger.
+    const neu = `${this.dichte.toFixed(2)}${farbe}${offen}`;
     if (neu !== this.gezeigt) {
       this.gezeigt = neu;
-      Object.assign(this.platz.style, { opacity: this.dichte.toFixed(2), visibility: this.dichte > 0 ? 'visible' : 'hidden', backgroundColor: farbe });
+      Object.assign(this.platz.style, { opacity: this.dichte.toFixed(2), visibility: offen ? 'hidden' : 'visible', backgroundColor: farbe });
     }
     return !fort;
   }

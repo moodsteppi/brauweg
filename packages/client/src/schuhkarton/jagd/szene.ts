@@ -66,6 +66,8 @@ export class Szene {
   private readonly alien: Alienfuehrung;
   private readonly gesten: ReturnType<typeof JAGDMODELLE.gesten>;
   private readonly frei = new Freiblick();
+  /** Nur für die Hand und nur, solange sie jemanden hält: Der vordere Finger verdeckt ihn sonst ganz. */
+  private readonly freiInHand = new Freiblick();
   private readonly flecken: InstancedMesh | null;
   /** Stellvertreter für einen Wagen in der Hand; das Zugmodell selbst bleibt, wo es ist, und stellt den Wagen dorthin. */
   private readonly wagen: Object3D[] = [];
@@ -123,7 +125,7 @@ export class Szene {
       const m = (o as Mesh).material as Material | undefined;
       if (m?.transparent && !m.depthWrite) o.renderOrder = -2;
     });
-    if (!mensch) this.frei.anwenden(vorrat.alien.gruppe);
+    (mensch ? this.freiInHand : this.frei).anwenden(vorrat.alien.gruppe);
     if (mensch) for (const g of [vorrat.arena.gruppe, vorrat.nachschub.gruppe, ...vorrat.bauwerkmuster.map((b) => b.gruppe)]) this.frei.anwenden(g);
 
     this.gesten = JAGDMODELLE.gesten(vorrat.alien);
@@ -408,11 +410,17 @@ export class Szene {
       this.seitenAlt = kamera.aspect;
       kamera.updateProjectionMatrix();
     }
+    const { width, height } = this.renderer.domElement, { ich, menschen } = b.neu;
     if (e) {
-      const g = this.figuren.gruppeVon(b.neu.ich.mensch!), o = this.alien.haelt(b.neu.ich.mensch!) && g ? g.getWorldPosition(this.p) : e;
-      this.frei.stelle(kamera, { x: o.x, y: b.neu.menschen.find((m) => m.id === b.neu.ich.mensch)?.imGlas == null ? o.y : GLASINNEN.boden, z: o.z },
-        this.renderer.domElement.width, this.renderer.domElement.height);
-    } else this.frei.naehe(kamera, this.unterHand(b.hand ?? b.neu.alien.hand));
+      const inHand = this.alien.haelt(ich.mensch!), g = this.figuren.gruppeVon(ich.mensch!), o = inHand && g ? g.getWorldPosition(this.p) : e;
+      const fuss = { x: o.x, y: menschen.find((m) => m.id === ich.mensch)?.imGlas == null ? o.y : GLASINNEN.boden, z: o.z };
+      this.frei.stelle(kamera, fuss, width, height);
+      this.freiInHand.stelle(kamera, inHand ? fuss : null, width, height, true);
+    } else {
+      const t = b.neu.alien.traegt, g = t?.art === 'mensch' ? this.figuren.gruppeVon(t.id) : null;
+      this.frei.naehe(kamera, this.unterHand(b.hand ?? b.neu.alien.hand));
+      this.frei.stelle(kamera, g && t?.art === 'mensch' && this.alien.haelt(t.id) ? g.getWorldPosition(this.p) : null, width, height, true);
+    }
   }
   private seitenAlt = 0;
   private unterHand(p: { x: number; z: number }): { x: number; y: number; z: number } { return { x: p.x, y: hoeheUnter(p), z: p.z }; }

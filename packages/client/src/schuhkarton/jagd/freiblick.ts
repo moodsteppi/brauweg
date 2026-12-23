@@ -9,7 +9,7 @@
 import { Vector2, Vector3, Vector4, type Material, type Object3D, type PerspectiveCamera } from 'three';
 
 const KOPF = /* glsl */ `
-uniform vec4 uFreiFigur; // Figur aus Sicht der Kamera, w = an
+uniform vec4 uFreiFigur; // Figur aus Sicht der Kamera, w = so viel davor bleibt stehen; 0 = aus
 uniform vec4 uFreiBild;  // Bildgröße in Punkten, halbe Öffnung waagerecht und senkrecht
 uniform vec4 uFreiOben;  // Himmelsrichtung aus Sicht der Kamera, w = Höhe, unter der nichts verschwindet (ab Kamera)
 uniform vec2 uFreiNah;   // Tiefe, bis zu der nichts steht, und ab der alles steht
@@ -17,12 +17,14 @@ void freierBlick() {
   float tief = 1.0 / gl_FragCoord.w;
   float korn = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715))));
   if (tief < mix(uFreiNah.x, uFreiNah.y, korn)) discard;
-  if (uFreiFigur.w < 0.5) return;
+  if (uFreiFigur.w <= 0.0) return;
   vec3 p = vec3((gl_FragCoord.xy / uFreiBild.xy * 2.0 - 1.0) * uFreiBild.zw * tief, -tief);
-  float t = dot(p, uFreiFigur.xyz) / dot(uFreiFigur.xyz, uFreiFigur.xyz);
-  if (t > 0.9 || dot(p, uFreiOben.xyz) < uFreiOben.w) return;
+  float weg = length(uFreiFigur.xyz), t = dot(p, uFreiFigur.xyz) / (weg * weg);
+  // Knapp vor der Figur ist Schluss, sonst löste sich auf, woran sie lehnt. Von weit oben zählt der Abstand, nicht der Anteil.
+  float bis = max(0.9, 1.0 - uFreiFigur.w / weg);
+  if (t > bis || dot(p, uFreiOben.xyz) < uFreiOben.w) return;
   float weite = mix(0.35, 0.85, clamp(t, 0.0, 1.0));
-  float rand = length(p - uFreiFigur.xyz * t) / weite + smoothstep(0.78, 0.9, t);
+  float rand = length(p - uFreiFigur.xyz * t) / weite + smoothstep(2.2 * bis - 1.2, bis, t);
   if (rand < 0.72 + 0.28 * korn) discard;
 }
 `;
@@ -68,17 +70,18 @@ export class Freiblick {
     this.u.uFreiNah.value.set(tief - 9, tief - 8.4);
   }
 
-  /** Je Bild, nachdem die Kamera steht. `fuss` ist der Ort der Füße, `null` schaltet ab. */
-  stelle(kamera: PerspectiveCamera, fuss: { x: number; y: number; z: number } | null, breite: number, hoehe: number): void {
+  /** Je Bild, nachdem die Kamera steht. `fuss` ist der Ort der Füße, `null` schaltet ab. `schwebt`: Es gibt keinen Boden, der stehen bleiben müsste. */
+  stelle(kamera: PerspectiveCamera, fuss: { x: number; y: number; z: number } | null, breite: number, hoehe: number, schwebt = false): void {
     const f = this.u.uFreiFigur.value;
     if (!fuss) { f.w = 0; return; }
     kamera.updateMatrixWorld();
     this.v.set(fuss.x, fuss.y + 0.6, fuss.z).applyMatrix4(kamera.matrixWorldInverse);
-    f.set(this.v.x, this.v.y, this.v.z, 1);
+    // Die Finger liegen an der Figur an; von ihnen darf nichts davor stehen bleiben.
+    f.set(this.v.x, this.v.y, this.v.z, schwebt ? 0.01 : 0.36);
     const h = Math.tan((kamera.fov * Math.PI) / 360);
     this.u.uFreiBild.value.set(breite, hoehe, h * kamera.aspect, h);
     this.v.set(0, 1, 0).transformDirection(kamera.matrixWorldInverse);
     // Der Boden unter den Füßen bleibt. Schaut die Kamera von unten herauf, zählt ihre eigene Höhe.
-    this.u.uFreiOben.value.set(this.v.x, this.v.y, this.v.z, Math.min(fuss.y + 0.06 - kamera.position.y, -0.3));
+    this.u.uFreiOben.value.set(this.v.x, this.v.y, this.v.z, schwebt ? -1e4 : Math.min(fuss.y + 0.06 - kamera.position.y, -0.3));
   }
 }
