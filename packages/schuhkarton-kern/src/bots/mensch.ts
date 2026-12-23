@@ -105,7 +105,7 @@ const erreichbar = (s: Sicht, r: Rechteck, weite: number = B.greifweite) => {
 interface Turmplan { unten: MoebelSicht; /** Steht schon an der Wand, oder dorthin muss es noch. */ um: Punkt | null; teile: MoebelSicht[] }
 
 /** Welche Möbel zu einem Turm taugen: unten etwas Breites an einer Wand, darauf zwei kleine. */
-function turmplan(s: Sicht, ich: Punkt): Turmplan | null {
+function turmplan(s: Sicht, ich: MenschSicht): Turmplan | null {
   const { turm } = s.wege, g = hausGrenzen(s.zimmer);
   const teile = s.moebel.filter((m) => MOEBEL[m.art].stufe && MOEBEL[m.art].gewicht === 'klein' && !m.inDerHand && m.auf === null && !turm?.stufen.includes(m.id));
   if (turm?.stufen.length) {
@@ -116,7 +116,10 @@ function turmplan(s: Sicht, ich: Punkt): Turmplan | null {
   let bester: Turmplan | null = null, kosten = Infinity;
   for (const m of s.moebel) {
     // Die Kiste wird abgeholt, und Kleines wird oben gebraucht.
-    if (!MOEBEL[m.art].stufe || MOEBEL[m.art].gewicht === 'klein' || m.art === 'kiste' || !liegtFrei(s, m)) continue;
+    if (!MOEBEL[m.art].stufe || MOEBEL[m.art].gewicht === 'klein' || m.art === 'kiste') continue;
+    // Was er selbst gerade schiebt, bleibt sein Plan; sonst ließe er es nach jedem Griff wieder los.
+    const meins = ich.zieht === m.id;
+    if (!meins && !liegtFrei(s, m)) continue;
     const r = grundflaeche(m);
     const wege: Punkt[] = [{ x: 0, z: g.z1 - r.z - r.t / 2 }, { x: -(r.x - r.b / 2 - g.x0), z: 0 }];
     // Solange das Haus noch wächst, ist rechts keine Außenwand von Dauer.
@@ -129,7 +132,7 @@ function turmplan(s: Sicht, ich: Punkt): Turmplan | null {
       const um = { x: r.x + w.x * f, z: r.z + w.z * f };
       const bahn = { x: (r.x + um.x) / 2, z: (r.z + um.z) / 2, b: r.b + Math.abs(um.x - r.x), t: r.t + Math.abs(um.z - r.z) };
       if (!fertig && umfeldFuer('haus', s.zimmer, s.moebel, m.id).hindernisse.some((h) => ueberlappen(bahn, h))) continue;
-      const preis = (fertig ? 0 : 3 + 3 * luft) + teile.reduce((summe, t) => summe + weit(t, um), 0) + 0.3 * weit(ich, r);
+      const preis = (fertig ? 0 : 3 + 3 * luft) + teile.reduce((summe, t) => summe + weit(t, um), 0) + 0.3 * weit(ich, r) - (meins ? 100 : 0);
       if (preis < kosten) { kosten = preis; bester = { unten: m, um: fertig ? null : um, teile }; }
     }
   }
