@@ -151,8 +151,9 @@ export function wandSchaeden(k: UmweltKontext, w: Wand, g: number, st: 1 | 2, da
       const X = plus(mal(r3, c), mal(OBEN, s)), Y = plus(mal(r3, -s), mal(OBEN, c)), aussen = seite * sg; // Laden liegt außen neben dem Fenster
       klotz(plus(angel, mal(X, aussen * lb / 2), mal(Y, -lh / 2), mal(n3, 0.03)), X, Y, [lb, lh, 0.035], FARBE.laden[Math.floor(wz(o.u, 14) * 4)]);
     }
-    // abgerissenes Balkongitter vor einem bodentiefen Fenster
-    if (schwer && o.stock > 0 && (o.ft > 0.55 || w.modern) && wz(o.u, 15) < 0.3) gitter(o);
+    // abgerissenes Balkongitter, nur vor wirklich bodentiefen Fenstern: vor einem Brüstungsfenster sah es in der Probe (23.12., Norden)
+    // aus wie ein schief aufgemalter Rahmen. Brüstung = Fenster beginnt über 0,5 m über dem Geschossboden
+    if (schwer && o.stock > 0 && o.h > 1.9 && wz(o.u, 15) < 0.4) gitter(o);
   }
   function gitter(o: Oeffnung) {
     const winkel = (0.25 + wz(o.u, 16) * 0.35) * (wz(o.u, 17) < 0.5 ? 1 : -1), c = Math.cos(winkel), s = Math.sin(winkel), X = plus(mal(r3, c), mal(OBEN, s)), Y = plus(mal(r3, -s), mal(OBEN, c));

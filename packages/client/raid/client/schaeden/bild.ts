@@ -103,7 +103,7 @@ function fahne(c: C, z: Z, x: number, y: number, w: number, h: number) {
   c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip();
   for (let i = 0; i < 260; i++) {
     const t = Math.pow(z(), 0.8), yy = y + h * (1 - t), breit = w * (0.3 + 0.22 * t), xx = x + w / 2 + (z() - 0.5) * breit + Math.sin(t * 9 + i) * w * 0.04 * t,
-      rr = w * (0.06 + 0.1 * t + z() * 0.05), a = 0.11 * (1 - t) ** 1.4 + 0.012;
+      rr = w * (0.06 + 0.1 * t + z() * 0.05), a = 0.2 * (1 - t) ** 1.3 + 0.02;
     const gr = c.createRadialGradient(xx, yy, 0, xx, yy, rr); gr.addColorStop(0, `rgba(10,8,6,${a})`); gr.addColorStop(1, 'rgba(10,8,6,0)'); c.fillStyle = gr; c.fillRect(xx - rr, yy - rr, rr * 2, rr * 2);
   }
   // Ansatz am Sturz sehr dunkel
