@@ -9,7 +9,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 
 import { createClub, clubsFor, leaveClub, setMemberRole } from '../src/clubs/service.js';
 import { deleteMessage, listMessages, postMessage, postSystem } from '../src/clubs/chat.js';
@@ -99,6 +99,20 @@ test('Chat: leere Nachricht wird abgewiesen, Rand-Leerraum faellt weg', async (t
   assert.equal(nachricht.body, 'Moin');
 });
 
+/**
+ * Setzt den Zeitstempel einer Nachricht. Als Text und nicht als `Date`, weil
+ * die Datenbank Mikrosekunden fuehrt und `Date` sie abschneidet.
+ */
+async function stelleZeit(c: Ctx, id: string, zeit: string): Promise<void> {
+  await c.db.execute(sql`update club_message set created_at = ${zeit}::timestamptz where id = ${id}`);
+}
+
+/*
+ * Die Zeiten sind gestellt, nicht gemessen: Bis zum 23.12.2026 verliess sich
+ * die Probe darauf, dass zwei Nachrichten nacheinander in zwei verschiedene
+ * Millisekunden fallen — PGlite stempelt nur auf die Millisekunde, und auf
+ * einem schnellen Rechner war sie sporadisch rot (0 statt 1).
+ */
 test('Chat: `seit` liefert nur Neueres', async (t) => {
   const c = await ctx();
   t.after(() => c.close());
@@ -106,11 +120,34 @@ test('Chat: `seit` liefert nur Neueres', async (t) => {
   const clubId = await gruende(c, anna.accountId, 'Kegelclub Nord');
 
   const erste = await postMessage(c.db, clubId, anna.accountId, 'eins');
-  await postMessage(c.db, clubId, anna.accountId, 'zwei');
+  const zweite = await postMessage(c.db, clubId, anna.accountId, 'zwei');
+  await stelleZeit(c, erste.id, '2026-12-23T10:00:00.382Z');
+  await stelleZeit(c, zweite.id, '2026-12-23T10:00:00.383Z');
 
-  const neu = await listMessages(c.db, clubId, anna.accountId, new Date(erste.createdAt));
-  assert.equal(neu.length, 1);
-  assert.equal(neu[0]!.body, 'zwei');
+  const abZweiter = new Date('2026-12-23T10:00:00.383Z');
+  const neu = await listMessages(c.db, clubId, anna.accountId, abZweiter);
+  assert.deepEqual(neu.map((z) => z.body), ['zwei'], 'eine Millisekunde aelter ist schon nicht mehr neu');
+
+  const danach = await listMessages(c.db, clubId, anna.accountId, new Date(abZweiter.getTime() + 1));
+  assert.equal(danach.length, 0);
+});
+
+test('Chat: `seit` verliert keine Nachricht aus derselben Millisekunde', async (t) => {
+  const c = await ctx();
+  t.after(() => c.close());
+  const anna = await createVerifiedAccount(c, 'Anna');
+  const clubId = await gruende(c, anna.accountId, 'Kegelclub Nord');
+
+  const erste = await postMessage(c.db, clubId, anna.accountId, 'eins');
+  await stelleZeit(c, erste.id, '2026-12-23T10:00:00.383Z');
+  // Der Client holt „eins" und merkt sich deren Zeitstempel …
+  const [gesehen] = await listMessages(c.db, clubId, anna.accountId);
+  // … erst danach kommt „zwei" an, mit genau demselben.
+  const zweite = await postMessage(c.db, clubId, anna.accountId, 'zwei');
+  await stelleZeit(c, zweite.id, '2026-12-23T10:00:00.383Z');
+
+  const neu = await listMessages(c.db, clubId, anna.accountId, new Date(gesehen!.createdAt));
+  assert.ok(neu.some((z) => z.id === zweite.id), '„zwei" kaeme sonst nie mehr an');
 });
 
 test('Chat: Verfasser und Leitung loeschen, Systemzeilen bleiben stehen', async (t) => {

@@ -7,6 +7,7 @@ import { einzelVon, einzelKennung, einzelName, EINZELSPIELE } from '../minispiel
 import { bekannteSpielarten, spielartName, spielartText } from '../spielarten/SpielartKarten';
 import type { GameDefaults, GameSummary, Spielart } from '../api';
 import { t } from '../i18n';
+import { tf, tn } from '../i18n/einsetzen';
 import { codeAusLink, linkFuer, useEchteGruppe } from './echteGruppe';
 import { aktuelleSaison } from './saison';
 import { bannerFuer } from '../screens/StartNeu';
@@ -28,7 +29,7 @@ import { eigeneFigur, figurVonSkin, teileAus, teileVon } from '../spind/skin';
 import { LobbyFigur } from './LobbyFigur';
 import type { Teil } from './lobby';
 import { imUmfang } from '../umfang';
-import { LERN_SPIELE, type LernSpiel, hatLernpfad } from '../lernen/spiele';
+import { type LernSpiel, hatLernpfad } from '../lernen/spiele';
 import { BEISPIEL_FREUNDE, EMOTES, GRUPPE_MAX, MODI, RAID_TEAMS, raidTeam, passtZu, plaetzeFuer, podestPlaetze, podestPlus, portraitVon, type Emote, type Figur, type Freund, type Modus } from './lobby';
 
 import './startgruppe.css';
@@ -238,16 +239,18 @@ export function StartGruppe({
   // Seit #502 sind Kappe, Brille und Münze freie Stücke. Ohne diese Liste stünde
   // der eigene Pinguin auf der Bühne nackt da, obwohl Spind und Profil sie zeigen.
   const eigeneTeile = useMemo(() => teileVon(me.avatar), [me.avatar.hut, me.avatar.brille, me.avatar.oberteil]);
+  // Als eigener Wert, damit der Name beim Umstellen der Sprache mitgeht (Schlüssel in der Liste unten).
+  const du = t('sg.du');
   const ich: Mitglied = useMemo(
     () => ({
       id: 'ich',
-      name: me.displayName || 'Du',
+      name: me.displayName || du,
       figur: eigene,
       teile: eigeneTeile,
       ich: true,
       bereit: true,
     }),
-    [me.displayName, eigene, eigeneTeile],
+    [me.displayName, du, eigene, eigeneTeile],
   );
   const [gruppe, setGruppe] = useState<Mitglied[]>([ich]);
   const [fuehrt, setFuehrt] = useState('ich');
@@ -350,7 +353,7 @@ export function StartGruppe({
     figur: figurVonSkin(f.skin),
     stufe: 0,
     status: (f.online ? (f.inGruppe && !f.mitMir ? 'gruppe' : 'hub') : 'offline') as Freund['status'],
-    zeile: f.online ? (f.inGruppe && !f.mitMir ? `In einer Gruppe mit ${f.gruppengroesse} Spielern` : 'Online · im Hub') : 'Offline',
+    zeile: f.online ? (f.inGruppe && !f.mitMir ? tn('sg.freund.inGruppe', f.gruppengroesse) : t('sg.freund.online')) : t('sg.freund.offline'),
   });
   const freundeListe: readonly Freund[] = istEcht ? (echt.abruf?.freunde ?? []).map(alsFreund) : BEISPIEL_FREUNDE;
   // Der Clan im Einladen (Robin, 29.11.2026): Anfangs ist die Freundesliste oft leer, im Clan sind alle schon da.
@@ -362,8 +365,8 @@ export function StartGruppe({
         // Probe: zwei Clan-Kameraden, die keine Freunde sind.
         name: 'Eisbrecher',
         mitglieder: [
-          { id: 'clan-kai', name: 'Kai', figur: 'lebkuchen', stufe: 7, status: 'hub', zeile: 'Online · im Hub' },
-          { id: 'clan-ida', name: 'Ida', figur: 'astronaut', stufe: 4, status: 'offline', zeile: 'Offline' },
+          { id: 'clan-kai', name: 'Kai', figur: 'lebkuchen', stufe: 7, status: 'hub', zeile: t('sg.freund.online') },
+          { id: 'clan-ida', name: 'Ida', figur: 'astronaut', stufe: 4, status: 'offline', zeile: t('sg.freund.offline') },
         ],
       };
   const echteEinladung = istEcht ? (echt.abruf?.einladungen[0] ?? null) : null;
@@ -430,7 +433,7 @@ export function StartGruppe({
       gruppeApi
         .beitreten(ausLink)
         .then(echt.setze)
-        .catch((f: unknown) => melde(beitrittsFehler(f, 'Die Gruppe zu diesem Link gibt es nicht mehr')));
+        .catch((f: unknown) => melde(beitrittsFehler(f, t('sg.meldung.linkGruppeWeg'))));
   }, [istEcht, echt.setze, melde]);
 
   const tritBei = useCallback(
@@ -454,7 +457,7 @@ export function StartGruppe({
         neu.delete(f.id);
         return neu;
       });
-      melde(`${f.name} ist der Gruppe beigetreten`, f.figur);
+      melde(tf('sg.meldung.beigetreten', { name: f.name }), f.figur);
       spiele(f.id, 'winken');
       // Nach einem Moment meldet sich der Neue bereit.
       spaeter(1800, () => setGruppe((alt) => alt.map((m) => (m.id === f.id ? { ...m, bereit: true } : m))));
@@ -471,7 +474,7 @@ export function StartGruppe({
           .einladen(f.id)
           .then((a) => {
             echt.setze(a);
-            melde(`${f.name} ist eingeladen`);
+            melde(tf('sg.meldung.eingeladen', { name: f.name }));
           })
           .catch(() => {
             setEingeladen((alt) => {
@@ -479,7 +482,7 @@ export function StartGruppe({
               neu.delete(f.id);
               return neu;
             });
-            melde(`${f.name} konnte nicht eingeladen werden`);
+            melde(tf('sg.meldung.nichtEingeladen', { name: f.name }));
           });
         return;
       }
@@ -513,7 +516,7 @@ export function StartGruppe({
 
   const ichFuehre = fuehrend === ichId;
   const ichBereit = mitglieder.find((m) => m.ich)?.bereit ?? false;
-  const fuehrerName = mitglieder.find((m) => m.id === fuehrend)?.name ?? 'Die Gruppe';
+  const fuehrerName = mitglieder.find((m) => m.id === fuehrend)?.name ?? t('sg.gruppe.wort');
   const allein = mitglieder.length === 1;
   // In der echten Gruppe gilt der bestätigte Gruppenmodus — für alle, auch für den, der gerade die Führung übernommen hat.
   const reise = allein && ichFuehre && modus.spiel === 'golf' && modus.reise === true;
@@ -600,7 +603,7 @@ export function StartGruppe({
    * (`nichtAlleBereit`). Wer führt, zählt als bereit.
    */
   const nichtBereit = mitglieder.filter((m) => !m.ich && m.id !== fuehrend && !m.bereit);
-  const wartetAuf = nichtBereit.length === 0 ? null : nichtBereit.length === 1 ? nichtBereit[0]!.name : `${nichtBereit.length} Spieler`;
+  const wartetAuf = nichtBereit.length === 0 ? null : nichtBereit.length === 1 ? nichtBereit[0]!.name : tn('sg.spieler', nichtBereit.length);
   const auffuellenRoh: Auffuellen = g?.modus.auffuellen ?? auffuellenWahl ?? 'online';
   // „Nur wir“ geht erst zu zweit — allein gäbe es keinen Tisch. Dann wie gewohnt online.
   const auffuellen: Auffuellen = auffuellenRoh === 'keine' && mitglieder.length < 2 ? 'online' : auffuellenRoh;
@@ -630,7 +633,7 @@ export function StartGruppe({
       else echt.neu();
       if (sicht.tisch && !sicht.suche && sicht.countdownRest == null) zumTisch(sicht.tisch, sicht.ich);
     } catch {
-      melde('Der Tisch ließ sich nicht öffnen. Bitte prüfe die Verbindung und die gewählte Spielart.');
+      melde(t('sg.meldung.tischArt'));
     } finally {
       setBeschaeftigt(false);
     }
@@ -648,8 +651,8 @@ export function StartGruppe({
     const option = katalog.find((k) => k.spiel === spiel);
     // Ohne Gruppe vom Server oder mit eigenem Einstieg bleibt der alte Weg.
     if (!istEcht || !option || option.ziel) return onPick(spiel);
-    if (!ichFuehre) return melde('Starten kann nur, wer die Gruppe führt');
-    if (wartetAuf) return melde(`Noch nicht alle bereit: Warte auf ${wartetAuf}`);
+    if (!ichFuehre) return melde(t('sg.meldung.nurFuehrung'));
+    if (wartetAuf) return melde(tf('sg.meldung.nichtAlleBereit', { name: wartetAuf }));
     if (beschaeftigt) return;
     setBeschaeftigt(true);
     void (async () => {
@@ -666,7 +669,7 @@ export function StartGruppe({
         else echt.neu();
         if (sicht.tisch && !sicht.suche && sicht.countdownRest == null) zumTisch(sicht.tisch, sicht.ich);
       } catch (e) {
-        melde(e instanceof ApiError ? t(e.problems?.[0]?.messageKey ?? e.messageKey) : 'Der Tisch ließ sich nicht öffnen. Bitte prüfe die Verbindung.');
+        melde(e instanceof ApiError ? t(e.problems?.[0]?.messageKey ?? e.messageKey) : t('sg.meldung.tischVerbindung'));
       } finally {
         setBeschaeftigt(false);
       }
@@ -681,20 +684,20 @@ export function StartGruppe({
           .bereit(!ichBereit)
           .then(() => echt.neu())
           .catch(() => undefined);
-        melde(!ichBereit ? 'Du bist bereit — es geht los, sobald die Gruppe startet' : 'Nicht mehr bereit');
+        melde(!ichBereit ? t('sg.meldung.duBereit') : t('sg.meldung.duNichtBereit'));
         return;
       }
       const jetzt = !gruppe.find((m) => m.ich)?.bereit;
       setGruppe((alt) => alt.map((m) => (m.ich ? { ...m, bereit: jetzt } : m)));
-      melde(jetzt ? 'Du bist bereit — es geht los, sobald die Gruppe startet' : 'Nicht mehr bereit');
+      melde(jetzt ? t('sg.meldung.duBereit') : t('sg.meldung.duNichtBereit'));
       return;
     }
     if (wartetAuf) {
-      melde(`Noch nicht alle bereit: Warte auf ${wartetAuf}`);
+      melde(tf('sg.meldung.nichtAlleBereit', { name: wartetAuf }));
       return;
     }
     if (passt.art === 'zuviel') {
-      melde(`${gewaehlt.name}: höchstens ${gewaehlt.max} Spieler — anderen Modus wählen`);
+      melde(tn('sg.meldung.zuViele', gewaehlt.max, { spiel: gewaehlt.name }));
       setBlatt('modus');
       return;
     }
@@ -703,7 +706,7 @@ export function StartGruppe({
       setBeschaeftigt(true);
       void gruppeApi.ziel('raid', true, raidTeam(sichtModus.art))
         .then((stand) => { if (echt.abruf) echt.setze({ ...echt.abruf, gruppe: stand }); })
-        .catch((e) => melde(e instanceof ApiError ? t(e.problems?.[0]?.messageKey ?? e.messageKey) : 'Der Raid konnte nicht starten. Bitte prüfe die Verbindung.'))
+        .catch((e) => melde(e instanceof ApiError ? t(e.problems?.[0]?.messageKey ?? e.messageKey) : t('sg.meldung.raidStart')))
         .finally(() => setBeschaeftigt(false));
       return;
     }
@@ -775,16 +778,16 @@ export function StartGruppe({
       setBeschaeftigt(true);
       void api.createTable({gameId:'golf', seats:4, rounds:6, visibility:'on_request', fillWithBots:true, botLevel:'experte', config:sichtModus.config})
         .then(tisch => onResume('golf', tisch.id))
-        .catch(() => melde('Der Golfkurs konnte nicht geöffnet werden.'))
+        .catch(() => melde(t('sg.meldung.golfStart')))
         .finally(() => setBeschaeftigt(false));
-    } else if (!gewaehlt.ziel) melde('Für diesen Tisch wird eine Verbindung zum lokalen Spielserver benötigt.');
+    } else if (!gewaehlt.ziel) melde(t('sg.meldung.serverFehlt'));
     else if (gewaehlt.spiel === 'raid' && g) window.location.assign(raidAdresse(g.id, mitglieder.find((m) => m.ich)?.name, mitglieder.find((m) => m.ich)?.figur, raidTeam(sichtModus.art)));
     else if (gewaehlt.spiel === 'raid') window.location.assign(`${gewaehlt.ziel}?modus=${raidTeam(sichtModus.art)}`);
     else if (gewaehlt.ziel !== 'solo') window.location.assign(gewaehlt.ziel);
     else if (gewaehlt.spiel === 'mehrkampf') {
       setBeschaeftigt(true);
       void Promise.resolve(onBock?.())
-        .catch(() => melde('Der Mehrkampf konnte nicht starten. Bitte versuche es erneut.'))
+        .catch(() => melde(t('sg.meldung.mehrkampfStart')))
         .finally(() => setBeschaeftigt(false));
     }
     else onSolo?.(gewaehlt.spiel, sichtModus);
@@ -821,7 +824,7 @@ export function StartGruppe({
     ]);
     setFuehrt(einladung.id);
     setModus({ spiel: 'golf', art: 'piratenbucht' });
-    melde(`Du bist jetzt in ${einladung.name}s Gruppe`, einladung.figur);
+    melde(tf('sg.meldung.inGruppeVon', { name: einladung.name }), einladung.figur);
     spiele(einladung.id, 'jubeln');
     setEinladung(null);
   };
@@ -833,14 +836,14 @@ export function StartGruppe({
         .then(() => echt.neu())
         .catch(() => undefined);
       setEingeladen(new Set());
-      melde('Du hast die Gruppe verlassen');
+      melde(t('sg.meldung.verlassen'));
       return;
     }
     setGruppe([ich]);
     setFuehrt('ich');
     setEmotes({});
     setEingeladen(new Set());
-    melde('Du bist wieder allein');
+    melde(t('sg.meldung.wiederAllein'));
   };
 
   const { aufgaben } = me.bereit;
@@ -849,7 +852,7 @@ export function StartGruppe({
   /** Link (oder nur den Code) der Gruppe teilen — vom Einladen-Blatt und vom Banner der Freundesseite. */
   const teilen = async (nurCode: boolean): Promise<void> => {
     if (!istEcht) {
-      melde(nurCode ? 'Code kopiert' : 'Einladungslink kopiert');
+      melde(nurCode ? t('sg.meldung.codeKopiert') : t('sg.meldung.linkKopiert'));
       return;
     }
     try {
@@ -858,13 +861,13 @@ export function StartGruppe({
       echt.neu();
       const text = nurCode ? c : linkFuer(c);
       if (!nurCode && navigator.share) {
-        await navigator.share({ title: 'BroweGGames', text: 'Komm in meine Gruppe!', url: text });
+        await navigator.share({ title: 'BroweGGames', text: t('sg.teilen.text'), url: text });
       } else if (navigator.clipboard) {
         await navigator.clipboard.writeText(text);
-        melde(nurCode ? `Code ${c} kopiert` : 'Einladungslink kopiert');
+        melde(nurCode ? tf('sg.meldung.codeKopiertMit', { code: c }) : t('sg.meldung.linkKopiert'));
       } else {
         // Weder Teilen noch Zwischenablage (alte Browser): dann wenigstens zeigen, statt „kopiert“ zu behaupten (codex).
-        melde(nurCode ? `Dein Code: ${c}` : `Dein Link: ${text}`);
+        melde(nurCode ? tf('sg.meldung.deinCode', { code: c }) : tf('sg.meldung.deinLink', { link: text }));
       }
     } catch {
       /* abgebrochen */
@@ -912,21 +915,21 @@ export function StartGruppe({
           type="button"
           className="sg-pille"
           onClick={aufgaben === 0 && truhen > 0 ? onBelohnungen : onHeute}
-          aria-label={aufgaben + truhen > 0 ? `Aufgaben und Belohnungen, ${aufgaben + truhen} bereit` : 'Aufgaben und Belohnungen'}
+          aria-label={aufgaben + truhen > 0 ? tf('sg.aufgaben.ariaBereit', { n: aufgaben + truhen }) : t('sg.aufgaben.aria')}
         >
           <img src="/hub/icon-aufgaben.webp" alt="" />
-          <span>Aufgaben</span>
+          <span>{t('sg.aufgaben')}</span>
           {aufgaben + truhen > 0 && <b className="sg-zahl">{aufgaben + truhen}</b>}
         </button>
         {kalender && <KalenderKnopf sicht={kalender} onOeffne={() => setKalenderOffen(true)} />}
         <span className="sg-luft" />
-        <button type="button" className="sg-rund" onClick={() => setBlatt('freunde')} aria-label="Freunde">
+        <button type="button" className="sg-rund" onClick={() => setBlatt('freunde')} aria-label={t('sg.freunde')}>
           <img src="/hub/icon-freunde.webp" alt="" />
           {freundeListe.some((f) => f.status !== 'offline') && <b className="sg-online">{freundeListe.filter((f) => f.status !== 'offline').length}</b>}
         </button>
         {!istEcht && (
           <button type="button" className="sg-probe" onClick={() => setBlatt('probe')}>
-            Probe
+            {t('sg.probe')}
           </button>
         )}
       </div>
@@ -967,12 +970,12 @@ export function StartGruppe({
       {!allein && (
         <div className="sg-status">
           <span>
-            Gruppe {mitglieder.length}/{kapazitaet}
+            {tf('sg.gruppe.stand', { n: mitglieder.length, max: kapazitaet })}
           </span>
           <span>·</span>
-          <span>{alleBereit ? 'Alle bereit' : `${mitglieder.filter((m) => m.bereit).length} bereit`}</span>
+          <span>{alleBereit ? t('sg.gruppe.alleBereit') : tf('sg.gruppe.bereit', { n: mitglieder.filter((m) => m.bereit).length })}</span>
           <button type="button" onClick={verlasse}>
-            Verlassen
+            {t('sg.gruppe.verlassen')}
           </button>
         </div>
       )}
@@ -992,7 +995,7 @@ export function StartGruppe({
             data-fuehrt={ichFuehre || undefined}
             data-bereit={(!ichFuehre && ichBereit) || undefined}
             data-wartet={(ichFuehre && !sucht && sekunden == null && !!wartetAuf) || undefined}
-            aria-label={sucht ? (ichFuehre ? 'Suche abbrechen' : 'Suche läuft') : sekunden != null ? (ichFuehre ? 'Countdown abbrechen' : 'Spiel startet') : `${ichFuehre ? 'Spielen' : ichBereit ? 'Bereit' : 'Bereit melden'} · ${gewaehlt.name}`}
+            aria-label={sucht ? (ichFuehre ? t('sg.suche.abbrechen') : t('sg.suche.laeuft')) : sekunden != null ? (ichFuehre ? t('sg.countdown.abbrechen') : t('sg.countdown.startet')) : tf(ichFuehre ? 'sg.spielen.aria' : ichBereit ? 'sg.bereit.aria' : 'sg.bereit.meldenAria', { spiel: gewaehlt.name })}
           >
             <span className="sg-medaillon" aria-hidden="true">
               <i style={{ backgroundImage: `url(${gewaehlt.bild ?? modusBild(gewaehlt.spiel)})` }} />
@@ -1001,19 +1004,19 @@ export function StartGruppe({
             {sucht ? (
               <span className="sg-spielen-text">
                 <strong>
-                  Suche <span className="sg-suchuhr" role="timer">{uhrzeit(suchDauer)}</span>
+                  {t('sg.suche.wort')} <span className="sg-suchuhr" role="timer">{uhrzeit(suchDauer)}</span>
                 </strong>
-                <small>Geschätzt ~30 s · {gewaehlt.name}</small>
-                {ichFuehre && <em>Tippen zum Abbrechen</em>}
+                <small>{tf('sg.suche.schaetzung', { spiel: gewaehlt.name })}</small>
+                {ichFuehre && <em>{t('sg.suche.tippen')}</em>}
               </span>
             ) : (
             <span className="sg-spielen-text">
-              <strong aria-live="polite">{sekunden != null ? (sekunden || 'Los!') : ichFuehre ? 'Spielen' : ichBereit ? 'Bereit ✓' : 'Bereit melden'}</strong>
+              <strong aria-live="polite">{sekunden != null ? (sekunden || t('sg.countdown.los')) : ichFuehre ? t('sg.spielen') : ichBereit ? t('sg.bereit') : t('sg.bereit.melden')}</strong>
               <small>
-                {sekunden != null ? (ichFuehre && sekunden > 0 ? 'Tippen zum Abbrechen' : gewaehlt.name) : ichFuehre && wartetAuf ? `Warte auf ${wartetAuf}` : ichFuehre ? (reise ? 'Golf-Reise · ' + spielartName('golf', sichtModus.art ?? 'burghof') : modusZeile(gewaehlt, istFillerVier(sichtModus) ? FILLER_VIER.knopf : einzigeArt ? undefined : sichtModus.art, !gewaehlt.ziel && mitglieder.length < kapazitaet || gewaehlt.kategorie === 'arena' ? auffuellen : null)) : ichBereit ? `${fuehrerName} startet gleich` : gewaehlt.name}
+                {sekunden != null ? (ichFuehre && sekunden > 0 ? t('sg.suche.tippen') : gewaehlt.name) : ichFuehre && wartetAuf ? tf('sg.warteAuf', { name: wartetAuf }) : ichFuehre ? (reise ? tf('sg.golfReise.kurs', { kurs: spielartName('golf', sichtModus.art ?? 'burghof') }) : modusZeile(gewaehlt, istFillerVier(sichtModus) ? FILLER_VIER.knopf : einzigeArt ? undefined : sichtModus.art, !gewaehlt.ziel && mitglieder.length < kapazitaet || gewaehlt.kategorie === 'arena' ? auffuellen : null)) : ichBereit ? tf('sg.startetGleich', { name: fuehrerName }) : gewaehlt.name}
               </small>
               {/* „N Bots füllen auf“ steht nicht mehr da (Robin, 06.12.2026): Die erste Zeile sagt schon „mit Bots“. */}
-              {sekunden == null && (passt.art === 'zuviel' || (passt.art === 'bots' && auffuellen === 'online')) && <em data-art={passt.art}>{passt.art === 'bots' ? 'Mitspielersuche' : passt.text}</em>}
+              {sekunden == null && (passt.art === 'zuviel' || (passt.art === 'bots' && auffuellen === 'online')) && <em data-art={passt.art}>{passt.art === 'bots' ? t('sg.mitspielersuche') : passt.text}</em>}
             </span>
             )}
           </button>
@@ -1024,21 +1027,21 @@ export function StartGruppe({
               Spielen-Knopf. Während der Suche wird er zum grünen Ausweg „Gegen Bots“. */}
           {regalAn ? (
             sucht && ichFuehre ? (
-              <button type="button" className="sg-moduswahl" data-bots onClick={mitBotsStarten} disabled={beschaeftigt} aria-label="Gegen Bots spielen">
-                <span>Gegen</span>
-                <span>Bots</span>
+              <button type="button" className="sg-moduswahl" data-bots onClick={mitBotsStarten} disabled={beschaeftigt} aria-label={t('sg.gegenBots')}>
+                <span>{t('sg.gegenBots.oben')}</span>
+                <span>{t('sg.gegenBots.unten')}</span>
               </button>
             ) : (
               <button type="button" className="sg-moduswahl" disabled={!ichFuehre || sekunden != null || beschaeftigt || !!g?.suche}
-                onClick={() => {setWahlFehler(''); setBlatt('modus');}} aria-label="Modus ändern">
-                <span>Spielmodus</span>
-                <span>wählen</span>
+                onClick={() => {setWahlFehler(''); setBlatt('modus');}} aria-label={t('sg.modus.aendern')}>
+                <span>{t('sg.modus.knopfOben')}</span>
+                <span>{t('sg.modus.knopfUnten')}</span>
               </button>
             )
           ) : sucht && ichFuehre ? (
-            <button type="button" className="sg-gold sg-botknopf" onClick={mitBotsStarten} disabled={beschaeftigt} aria-label="Gegen Bots spielen">
-              <small>Mit</small>
-              <strong>Bots</strong>
+            <button type="button" className="sg-gold sg-botknopf" onClick={mitBotsStarten} disabled={beschaeftigt} aria-label={t('sg.gegenBots')}>
+              <small>{t('sg.mitBots.oben')}</small>
+              <strong>{t('sg.mitBots.unten')}</strong>
             </button>
           ) : (
           <button
@@ -1046,7 +1049,7 @@ export function StartGruppe({
             className="sg-rund sg-wechseln"
             disabled={!ichFuehre || sekunden != null || beschaeftigt || !!g?.suche}
             onClick={() => {setWahlFehler(''); setBlatt('modus');}}
-            aria-label="Modus ändern"
+            aria-label={t('sg.modus.aendern')}
           >
             <Wechselpfeile />
           </button>
@@ -1066,12 +1069,12 @@ export function StartGruppe({
       )}
 
       {echteEinladung && (
-        <div className="sg-einladung" role="dialog" aria-label="Einladung">
+        <div className="sg-einladung" role="dialog" aria-label={t('sg.einladung')}>
           <img src={portraitVon(figurVonSkin(echteEinladung.von.skin))} alt="" />
           <div>
-            <strong>{echteEinladung.von.name} lädt dich in die Gruppe ein</strong>
+            <strong>{tf('sg.einladung.titel', { name: echteEinladung.von.name })}</strong>
             <small>
-              {echteEinladung.groesse} in der Gruppe · {katalog.find(m => m.spiel === echteEinladung.modus)?.name ?? echteEinladung.modus}
+              {tf('sg.einladung.unter', { n: echteEinladung.groesse, spiel: katalog.find(m => m.spiel === echteEinladung.modus)?.name ?? echteEinladung.modus })}
             </small>
             <div className="sg-einladung-knoepfe">
               <button
@@ -1082,32 +1085,32 @@ export function StartGruppe({
                     .annehmen(echteEinladung.id)
                     .then((a) => {
                       echt.setze(a);
-                      melde(`Du bist jetzt in ${echteEinladung.von.name}s Gruppe`);
+                      melde(tf('sg.meldung.inGruppeVon', { name: echteEinladung.von.name }));
                     })
-                    .catch((f: unknown) => melde(beitrittsFehler(f, 'Die Gruppe gibt es nicht mehr')))
+                    .catch((f: unknown) => melde(beitrittsFehler(f, t('sg.meldung.gruppeWeg'))))
                 }
               >
-                Beitreten
+                {t('sg.beitreten')}
               </button>
               <button type="button" className="sg-holz" onClick={() => void gruppeApi.ablehnen(echteEinladung.id).then(() => echt.neu())}>
-                Ablehnen
+                {t('sg.ablehnen')}
               </button>
             </div>
           </div>
         </div>
       )}
       {!echteEinladung && einladung && (
-        <div className="sg-einladung" role="dialog" aria-label="Einladung">
+        <div className="sg-einladung" role="dialog" aria-label={t('sg.einladung')}>
           <img src={portraitVon(einladung.figur)} alt="" />
           <div>
-            <strong>{einladung.name} lädt dich in die Gruppe ein</strong>
-            <small>Gruppe 2/8 · Modus: Golf · Piratenbucht</small>
+            <strong>{tf('sg.einladung.titel', { name: einladung.name })}</strong>
+            <small>{t('sg.einladung.probe')}</small>
             <div className="sg-einladung-knoepfe">
               <button type="button" className="sg-gold" onClick={nimmEinladungAn}>
-                Beitreten
+                {t('sg.beitreten')}
               </button>
               <button type="button" className="sg-holz" onClick={() => setEinladung(null)}>
-                Ablehnen
+                {t('sg.ablehnen')}
               </button>
             </div>
           </div>
@@ -1148,7 +1151,7 @@ export function StartGruppe({
               merkeAuffuellen(fuellen);
               setBlatt(null);
             } catch (e) {
-              setWahlFehler(e instanceof ApiError ? t(e.problems?.[0]?.messageKey ?? e.messageKey) : 'Die Spielwahl konnte nicht gespeichert werden.');
+              setWahlFehler(e instanceof ApiError ? t(e.problems?.[0]?.messageKey ?? e.messageKey) : t('sg.meldung.wahlNichtGespeichert'));
             } finally { setBeschaeftigt(false); }
           }}
           onZu={() => setBlatt(null)}
@@ -1164,15 +1167,15 @@ export function StartGruppe({
           code={istEcht ? (g?.code ?? code) : 'K7P2Q'}
           onCode={async (eingabe) => {
             if (!istEcht) {
-              melde('In der Probe gibt es keine echten Codes');
+              melde(t('sg.meldung.probeKeineCodes'));
               return;
             }
             try {
               echt.setze(await gruppeApi.beitreten(eingabe));
               setBlatt(null);
-              melde('Du bist in der Gruppe');
+              melde(t('sg.meldung.inDerGruppe'));
             } catch (fehler) {
-              melde(beitrittsFehler(fehler, 'Diesen Code gibt es nicht'));
+              melde(beitrittsFehler(fehler, t('sg.meldung.codeUnbekannt')));
             }
           }}
           onTeilen={teilen}
@@ -1244,8 +1247,8 @@ export function StartGruppe({
  */
 function beitrittsFehler(fehler: unknown, sonst: string): string {
   const code = fehler instanceof ApiError ? fehler.code : (fehler as { code?: string } | null)?.code;
-  if (code === 'startLaeuft') return 'Die Gruppe startet gerade – versuch es gleich nochmal';
-  if (code === 'gruppeVoll') return 'Die Gruppe ist voll';
+  if (code === 'startLaeuft') return t('sg.meldung.gruppeStartet');
+  if (code === 'gruppeVoll') return t('sg.meldung.gruppeVoll');
   return sonst;
 }
 
@@ -1342,8 +1345,8 @@ function Buehne({
   const px = (anteil: number): string => `${Math.round(anteil * h)}px`;
 
   return (
-    <section ref={ref} className="sg-buehne" data-saison={aktuelleSaison() ?? undefined} aria-label={`Gruppe ${gruppe.length} von ${kapazitaet}`}>
-      {suchBalken ?? (!allein && <div className="sg-buehne-schild">{gruppe.length > kapazitaet ? `Gruppe ${gruppe.length} · Spiel wechseln` : `Gruppe ${gruppe.length}/${kapazitaet}`}</div>)}
+    <section ref={ref} className="sg-buehne" data-saison={aktuelleSaison() ?? undefined} aria-label={tf('sg.gruppe.standAria', { n: gruppe.length, max: kapazitaet })}>
+      {suchBalken ?? (!allein && <div className="sg-buehne-schild">{gruppe.length > kapazitaet ? tf('sg.gruppe.spielWechseln', { n: gruppe.length }) : tf('sg.gruppe.stand', { n: gruppe.length, max: kapazitaet })}</div>)}
       {allein && (
         <>
           {plusAllein.map((p) => (
@@ -1363,15 +1366,15 @@ function Buehne({
             ['--h' as string]: px(p.hoehe),
           }}
           onClick={m.ich ? onIch : undefined}
-          aria-label={m.ich ? 'Dein Pinguin — Emote wählen' : m.name}
+          aria-label={m.ich ? t('sg.figur.ich') : m.name}
         >
           <LobbyFigur figur={m.figur} teile={m.teile} emote={emotes[m.id] ?? 'stand'} hoehe={px(p.hoehe)} onFertig={() => onFertig(m.id)} />
           <span className="sg-name" data-ich={m.ich || undefined}>
-            {m.id === fuehrt && <img className="sg-krone" src="/hub/krone.png" alt="führt" />}
+            {m.id === fuehrt && <img className="sg-krone" src="/hub/krone.png" alt={t('sg.figur.fuehrt')} />}
             {/* Eigene Spanne, damit ein langer Name mit … endet statt mitten im Buchstaben. */}
             <span className="sg-name-text">{m.name}</span>
             {!allein && m.bereit && (
-              <i className="sg-bereit" aria-label="bereit">
+              <i className="sg-bereit" aria-label={t('sg.figur.bereit')}>
                 ✓
               </i>
             )}
@@ -1396,11 +1399,11 @@ function PlusPlatz({ x, fuss, hoehe, onClick }: { x: number; fuss: number; hoehe
         ['--h' as string]: hoehe,
       }}
       onClick={onClick}
-      aria-label="Freund einladen"
+      aria-label={t('sg.figur.plus')}
     >
       {/* Nur das gemalte Plus und ein kleines Schild — Robin: ein Rahmen drumherum zieht den Blick vom eigenen Pinguin weg. */}
       <img className="sg-plus-bild" src="/start/gruppe/plus.webp" alt="" />
-      <span className="sg-name">Einladen</span>
+      <span className="sg-name">{t('sg.einladen')}</span>
     </button>
   );
 }
@@ -1439,7 +1442,7 @@ export function Unterblatt({
           <header className="sg-blatt-kopf">
             <h2>{titel}</h2>
             {unter && <small>{unter}</small>}
-            <button type="button" className="sg-zu" onClick={onZu} aria-label="Schließen">
+            <button type="button" className="sg-zu" onClick={onZu} aria-label={t('sg.schliessen')}>
               <Kreuz />
             </button>
           </header>
@@ -1451,15 +1454,16 @@ export function Unterblatt({
   );
 }
 
+/** Nur die Kennungen: Der Name kommt beim Zeichnen aus `sg.wahl.kategorie.<id>`, sonst fröre die Sprache beim Laden ein. */
 const KATEGORIEN = [
-  { id: 'alle', name: 'Alle' },
-  { id: 'solo', name: 'Solo' },
-  { id: 'arena', name: 'Online-Arena' },
-  { id: 'remote', name: 'BroRemote' },
-  { id: 'karten', name: 'Karten' },
-  { id: 'echtzeit', name: 'Echtzeit' },
-  { id: 'party', name: 'Party' },
-  { id: 'denken', name: 'Denken' },
+  { id: 'alle' },
+  { id: 'solo' },
+  { id: 'arena' },
+  { id: 'remote' },
+  { id: 'karten' },
+  { id: 'echtzeit' },
+  { id: 'party' },
+  { id: 'denken' },
 ] as const;
 
 function Spieloptionen({ name, onZu, children }: { name: string; onZu: () => void; children: React.ReactNode }) {
@@ -1470,13 +1474,13 @@ function Spieloptionen({ name, onZu, children }: { name: string; onZu: () => voi
     else dialog.setAttribute('open', '');
     return () => { if (dialog.open) dialog.close?.(); };
   }, []);
-  return <dialog ref={ref} className="sg-optionen" aria-label={`Einstellungen für ${name}`}
+  return <dialog ref={ref} className="sg-optionen" aria-label={tf('sg.regeln.aria', { spiel: name })}
     onCancel={e => { e.preventDefault(); onZu(); }}
     onClick={e => { if (e.target === e.currentTarget) onZu(); }}>
     <div className="sg-optionen-innen">
       <header><img src="/hub/icon-einstellungen.webp" alt="" /><h2>{name}</h2></header>
       <div className="sg-optionen-inhalt">{children}</div>
-      <button type="button" className="sg-gold" onClick={onZu}>Fertig</button>
+      <button type="button" className="sg-gold" onClick={onZu}>{t('sg.fertig')}</button>
     </div>
   </dialog>;
 }
@@ -1593,11 +1597,11 @@ export function ModusBlatt({
   // Die Ja/Nein-Regeln als Kacheln. „Ohne Neunen“ (Doppelkopf) ist im Regelsatz die
   // Blattwahl `deck`, fühlt sich aber wie ein Schalter an — wie früher in der Lobby vorneweg.
   const regeln = [
-    ...(wahl.spiel === 'doppelkopf' && config ? [{ key: 'scharf', name: 'Ohne Neunen', an: config.deck === 'without9' }] : []),
+    ...(wahl.spiel === 'doppelkopf' && config ? [{ key: 'scharf', name: t('sg.regeln.ohneNeunen'), an: config.deck === 'without9' }] : []),
     ...flags.map(([key, value]) => ({ key, name: t(`regel.${key}`), an: value === true })),
     // Schwimmen: die Geberwahl hat keinen `regel.*`-Text im Wörterbuch, darum steht sie hier.
     ...(wahl.spiel === 'schwimmen' && config && !flags.some(([key]) => key === 'geberwahl')
-      ? [{ key: 'geberwahl', name: 'Geber wählt zwischen zwei Händen', an: config.geberwahl === true }]
+      ? [{ key: 'geberwahl', name: t('sg.regeln.geberwahl'), an: config.geberwahl === true }]
       : []),
   ];
   // Freie Plätze gibt es, sobald das Spiel mehr Sitze hat als die Gruppe — sonst ist die Wahl ohne Wirkung.
@@ -1630,8 +1634,8 @@ export function ModusBlatt({
   const lernSpiel = gewaehlt && hatLernpfad(gewaehlt.spiel) ? gewaehlt.spiel : undefined;
   return (
     <Unterblatt
-      titel="Modus wählen"
-      unter={gruppe === 1 ? 'Du spielst allein' : `Eure Gruppe: ${gruppe} Spieler`}
+      titel={t('sg.wahl.titel')}
+      unter={gruppe === 1 ? t('sg.wahl.allein') : tf('sg.wahl.gruppe', { n: gruppe })}
       onZu={onZu}
       fuss={
         <>
@@ -1650,28 +1654,28 @@ export function ModusBlatt({
               <button ref={zahnrad} type="button" className="sg-optionen-knopf" data-allein={!mitFuellen || undefined} aria-haspopup="dialog"
                 onClick={() => setOptionenOffen(true)}>
                 <img src="/hub/icon-einstellungen.webp" alt="" />
-                {gewaehlt && MIT_MAP.has(gewaehlt.spiel) ? 'Regeln/Map' : 'Regeln auswählen'}
+                {gewaehlt && MIT_MAP.has(gewaehlt.spiel) ? t('sg.wahl.regelnMap') : t('sg.wahl.regeln')}
               </button>}
             {mitFuellen && (
-              <div className="sg-chips" data-allein={!mitRegeln || undefined} role="radiogroup" aria-label="Freie Plätze">
-                <button type="button" role="radio" aria-checked={fuellenWirksam === 'bots'} data-an={fuellenWirksam === 'bots' || undefined} onClick={() => setFuellen('bots')} aria-label="Mit Bots auffüllen">
-                  Bots
+              <div className="sg-chips" data-allein={!mitRegeln || undefined} role="radiogroup" aria-label={t('sg.wahl.freiePlaetze')}>
+                <button type="button" role="radio" aria-checked={fuellenWirksam === 'bots'} data-an={fuellenWirksam === 'bots' || undefined} onClick={() => setFuellen('bots')} aria-label={t('sg.wahl.botsAria')}>
+                  {t('sg.wahl.bots')}
                 </button>
-                <button type="button" role="radio" aria-checked={fuellenWirksam === 'online'} data-an={fuellenWirksam === 'online' || undefined} onClick={() => setFuellen('online')} aria-label="Online-Spieler suchen">
-                  Online
+                <button type="button" role="radio" aria-checked={fuellenWirksam === 'online'} data-an={fuellenWirksam === 'online' || undefined} onClick={() => setFuellen('online')} aria-label={t('sg.wahl.onlineAria')}>
+                  {t('sg.wahl.online')}
                 </button>
                 {/* Nur Freunde am Tisch (Tom, 05.12.2026) — wenn das Spiel genau eure Größe hat. */}
-                {nurWirMoeglich && <button type="button" role="radio" aria-checked={fuellen === 'keine'} data-an={fuellen === 'keine' || undefined} onClick={() => setFuellen('keine')} aria-label="Nur wir, ohne Bots">
-                  Nur wir
+                {nurWirMoeglich && <button type="button" role="radio" aria-checked={fuellen === 'keine'} data-an={fuellen === 'keine' || undefined} onClick={() => setFuellen('keine')} aria-label={t('sg.wahl.nurWirAria')}>
+                  {t('sg.wahl.nurWir')}
                 </button>}
               </div>
             )}
             {/* Raid: Teamgröße an der Stelle von Bots/Online (Robin, 20.12.2026) — Bots füllen dort immer auf. */}
             {istRaid && (
-              <div className="sg-chips sg-chips-team" data-allein role="radiogroup" aria-label="Teamgröße">
+              <div className="sg-chips sg-chips-team" data-allein role="radiogroup" aria-label={t('sg.wahl.teamgroesse')}>
                 {RAID_TEAMS.map((tg) => (
                   <button key={tg.id} type="button" role="radio" aria-checked={raidArt === tg.id} data-an={raidArt === tg.id || undefined}
-                    onClick={() => setWahl({ spiel: 'raid', art: tg.id })} aria-label={`${tg.name} spielen`}>
+                    onClick={() => setWahl({ spiel: 'raid', art: tg.id })} aria-label={tf('sg.wahl.teamSpielen', { team: tg.name })}>
                     {tg.name}
                   </button>
                 ))}
@@ -1679,9 +1683,9 @@ export function ModusBlatt({
             )}
             {lernSpiel && onLernen && (
               <button type="button" className="sg-optionen-knopf sg-lern-knopf" onClick={() => onLernen(lernSpiel)}
-                aria-label={LERN_SPIELE[lernSpiel].titel}>
+                aria-label={t(`sg.lernen.${lernSpiel}`)}>
                 <span aria-hidden="true">🎓</span>
-                Tutorial
+                {t('sg.wahl.tutorial')}
               </button>
             )}
             <button
@@ -1694,7 +1698,7 @@ export function ModusBlatt({
               onClick={() => onWahl({spiel:wahl.spiel,art,config:nurVorgabe ? undefined : config,reise,...(wahl.eigeneRegeln ? {eigeneRegeln:true} : {}),...(wahl.sitze ? {sitze:wahl.sitze} : {}),...(wahl.runden ? {runden:wahl.runden} : {})}, reise ? 'bots' : fuellenWirksam)}
               disabled={!gewaehlt || (reise && (!config || !kurs || kurs.ab > sterne)) || passtZu(fillerVier ? { ...gewaehlt, min: FILLER_VIER.sitze, max: FILLER_VIER.sitze } : gewaehlt, gruppe).art === 'zuviel'}
             >
-              Auswählen
+              {t('sg.wahl.auswaehlen')}
             </button>
           </div>
           {fehler && <p role="alert">{fehler}</p>}
@@ -1707,9 +1711,9 @@ export function ModusBlatt({
       }}>
           {/* Robin, 06.12.2026: jede Einstellung als Abschnitt mit Zeichen — Kacheln für
               Spielart, Kurs und Regeln, Chips für Zahlen (Einstellungsteile.tsx). */}
-          {gewaehlt.spiel === 'golf' && gruppe === 1 && <Abschnitt zeichen="🧭" titel="Spielweise">
-            <Chipwahl label="Golf-Spielweise" wert={reise ? 'reise' : 'frei'}
-              werte={[{wert:'frei', name:'Freies Spiel'}, {wert:'reise', name:'Golf-Reise'}]}
+          {gewaehlt.spiel === 'golf' && gruppe === 1 && <Abschnitt zeichen="🧭" titel={t('sg.regeln.spielweise')}>
+            <Chipwahl label={t('sg.regeln.golfSpielweise')} wert={reise ? 'reise' : 'frei'}
+              werte={[{wert:'frei', name:t('sg.regeln.golfFrei')}, {wert:'reise', name:t('sg.golfReise')}]}
               onWahl={w => w === 'reise'
                 ? setWahl({spiel:'golf', reise:true, art:kurs && kurs.ab <= sterne ? kurs.id : 'burghof'})
                 : setWahl({...wahl, reise:false})}/>
@@ -1721,17 +1725,17 @@ export function ModusBlatt({
           ) : gewaehlt.spiel === 'kart' ? (
             <KartStreckenWahl art={art} arten={details?.spiel === 'kart' ? details.arten : gewaehlt.arten.map(a => ({ id: a.id, config: {} }))} onWahl={id => artWaehlen('kart', id)}/>
           ) : gewaehlt.spiel === 'golf' ? (
-            <Abschnitt zeichen="⛳" titel="Kurs" rechts={reise ? `${sterne} ★` : undefined}>
-              <Kachelwahl label="Kurs" gewaehlt={art} onWahl={kursWaehlen} kacheln={gewaehlt.arten.map(a => {
+            <Abschnitt zeichen="⛳" titel={t('sg.kurs')} rechts={reise ? `${sterne} ★` : undefined}>
+              <Kachelwahl label={t('sg.kurs')} gewaehlt={art} onWahl={kursWaehlen} kacheln={gewaehlt.arten.map(a => {
                 const k = kurse.find(x => x.id === a.id);
                 const schwelle = reise ? k?.ab ?? 0 : 0;
                 return {id:a.id, name:a.name, bild:k ? inselVon(k.id) : null, zeichen:'⛳', gesperrt:schwelle > sterne,
-                  unter: schwelle > sterne ? `🔒 ab ${schwelle} ★` : k ? <Sterne n={k.sterne}/> : undefined};
+                  unter: schwelle > sterne ? tf('sg.regeln.abSterne', { n: schwelle }) : k ? <Sterne n={k.sterne}/> : undefined};
               })}/>
             </Abschnitt>
           ) : (
-            <Abschnitt zeichen="🎲" titel="Spielart" ohneKopf={gewaehlt.spiel === 'filler'}>
-              <Kachelwahl label="Spielart" gewaehlt={artKnopf} onWahl={id => artWaehlen(gewaehlt.spiel, id)}
+            <Abschnitt zeichen="🎲" titel={t('sg.spielart')} ohneKopf={gewaehlt.spiel === 'filler'}>
+              <Kachelwahl label={t('sg.spielart')} gewaehlt={artKnopf} onWahl={id => artWaehlen(gewaehlt.spiel, id)}
                 kacheln={[...gewaehlt.arten.map(a => {
                   const einzel = einzelVon(a.id);
                   return {id:a.id, name:a.name, bild:spielartBild(gewaehlt.spiel, a.id), zeichen:einzel ? MINISPIEL_ZEICHEN[einzel] ?? '🎲' : artZeichen(a.id),
@@ -1756,11 +1760,11 @@ export function ModusBlatt({
                 trägt die Vorschau Par und Sterne des Kurses, und der Name gehört dazu. */}
             <div>{wahl.spiel === 'golf' && <strong>{varianten?.find(a => a.id === art)?.name}</strong>}
               <p>{spielartText(wahl.spiel, artKnopf ?? art)}</p>
-              {wahl.spiel === 'golf' && kurs && <small>Par {kurs.par} · <Sterne n={kurs.sterne}/>{reise && <> · Gegen drei Expertenbots · ★ ab {kurs.ziele[0]} Schlägen oder weniger</>}</small>}
+              {wahl.spiel === 'golf' && kurs && <small>{tf('sg.regeln.par', { n: kurs.par })} · <Sterne n={kurs.sterne}/>{reise && <> · {t('sg.regeln.expertenbots')} · {tf('sg.regeln.sternAb', { n: kurs.ziele[0] })}</>}</small>}
             </div>
           </div>}
           {/* „Modus“ statt des Wörterbuch-Titels „Spielart“ — der Kurs steht schon darüber. */}
-          {wahl.spiel === 'golf' && config && !reise && <Abschnitt zeichen="🎉" titel="Modus">
+          {wahl.spiel === 'golf' && config && !reise && <Abschnitt zeichen="🎉" titel={t('sg.modus')}>
             <Chipwahl label={t('golf.fun.modus')} wert={config.modus === 'fun' ? 'fun' : 'klassisch'}
               werte={(['klassisch', 'fun'] as const).map(m => ({wert:m, name:t(`golf.fun.${m}`)}))}
               onWahl={modus => setWahl({...wahl, art, eigeneRegeln: true, config:{...config, modus}})}/>
@@ -1772,21 +1776,21 @@ export function ModusBlatt({
             {fuellenWirksam === 'bots' && (() => {
               const sitze = wahl.sitze ?? Math.max(4, gruppe);
               const bots = sitze - gruppe;
-              return <Abschnitt zeichen="🛶" titel="Plätze im Boot" rechts={bots === 0 ? 'keine Bots' : bots === 1 ? '1 Bot' : `${bots} Bots`}>
-                <Chipwahl label="Plätze im Boot" wert={sitze}
+              return <Abschnitt zeichen="🛶" titel={t('sg.regeln.boot')} rechts={bots === 0 ? t('sg.regeln.keineBots') : tn('sg.regeln.bots', bots)}>
+                <Chipwahl label={t('sg.regeln.boot')} wert={sitze}
                   werte={Array.from({length:8},(_,i) => i+2).filter(n => n >= Math.max(2, gruppe)).map(n => ({wert:n, name:String(n)}))}
                   onWahl={n => setWahl({...wahl, art, sitze:n})}/>
               </Abschnitt>;
             })()}
-            <Abschnitt zeichen="🂡" titel="Bei drei Assen">
-              <Chipwahl label="Bei drei Assen" wert={String(config.asse ?? 'feuer')}
-                werte={[{wert:'feuer', name:'Andere verlieren ein Leben'}, {wert:'verlust', name:'Eigener Lebensverlust'}, {wert:'drilling', name:'30½ Punkte'}]}
+            <Abschnitt zeichen="🂡" titel={t('sg.regeln.dreiAsse')}>
+              <Chipwahl label={t('sg.regeln.dreiAsse')} wert={String(config.asse ?? 'feuer')}
+                werte={[{wert:'feuer', name:t('sg.regeln.dreiAsse.feuer')}, {wert:'verlust', name:t('sg.regeln.dreiAsse.verlust')}, {wert:'drilling', name:t('sg.regeln.dreiAsse.drilling')}]}
                 onWahl={asse => setWahl({...wahl, art, eigeneRegeln: true, config:{...config, asse}})}/>
             </Abschnitt>
           </>}
           {rundenListe.length > 0 && (
-            <Abschnitt zeichen="🔁" titel="Runden">
-              <Chipwahl label="Runden"
+            <Abschnitt zeichen="🔁" titel={t('sg.regeln.runden')}>
+              <Chipwahl label={t('sg.regeln.runden')}
                 wert={wahl.runden && rundenListe.includes(wahl.runden) ? wahl.runden : rundenVorgabe ?? rundenListe[0]!}
                 werte={rundenListe.map(n => ({wert:n, name:String(n)}))}
                 onWahl={runden => setWahl({ ...wahl, art, runden })}/>
@@ -1805,17 +1809,17 @@ export function ModusBlatt({
             />
           )}
           {config && !gewaehlt.ziel && regeln.length > 0 && (
-            <Abschnitt zeichen="📜" titel="Hausregeln" rechts={`${regeln.filter(r => r.an).length} von ${regeln.length} an`}>
+            <Abschnitt zeichen="📜" titel={t('sg.regeln.hausregeln')} rechts={tf('sg.regeln.hausregelnAn', { an: regeln.filter(r => r.an).length, alle: regeln.length })}>
               <Regelkacheln regeln={regeln} onUmschalten={(key, an) => setWahl({...wahl, art, eigeneRegeln: true,
                 config: key === 'scharf' ? {...config, deck: an ? 'without9' : 'with9'} : {...config, [key]: an}})}/>
             </Abschnitt>
           )}
       </Spieloptionen>}
-      <input className="sg-spielsuche" type="search" aria-label="Spiel suchen" placeholder="Spiel suchen" value={suche} onChange={e => setSuche(e.target.value)}/>
+      <input className="sg-spielsuche" type="search" aria-label={t('sg.wahl.spielSuchen')} placeholder={t('sg.wahl.spielSuchen')} value={suche} onChange={e => setSuche(e.target.value)}/>
       <div className="sg-chips">
         {kategorien.map((k) => (
           <button key={k.id} type="button" data-an={kat === k.id || undefined} onClick={() => setKat(k.id)}>
-            {k.name}
+            {t(`sg.wahl.kategorie.${k.id}`)}
           </button>
         ))}
       </div>
@@ -1859,7 +1863,7 @@ function modusZeile(modus: Modus, art: string | undefined, auffuellen: Auffuelle
   const einzel = art ? einzelVon(art) : null;
   const artName = einzel ? einzelName(einzel) : modus.arten?.find(a => a.id === art)?.name ?? (art ? spielartName(modus.spiel,art) : undefined);
   if (artName) teile.push(artName);
-  if (auffuellen) teile.push(auffuellen === 'bots' ? 'mit Bots' : auffuellen === 'keine' ? 'nur ihr' : 'online');
+  if (auffuellen) teile.push(auffuellen === 'bots' ? t('sg.fuellen.mitBots') : auffuellen === 'keine' ? t('sg.fuellen.nurIhr') : t('sg.fuellen.online'));
   return teile.join(' · ');
 }
 
@@ -1916,8 +1920,8 @@ function FreundZeile({
           <img
             className="sg-marke"
             src={marke === 'clan' ? '/hub/tab-clan.webp' : '/hub/icon-freunde.webp'}
-            alt={marke === 'clan' ? 'Clan' : 'Freund'}
-            title={marke === 'clan' ? 'Aus deinem Clan' : 'Freund'}
+            alt={marke === 'clan' ? t('sg.marke.clan') : t('sg.marke.freund')}
+            title={marke === 'clan' ? t('sg.marke.clanLang') : t('sg.marke.freund')}
           />
         )}
       </span>
@@ -1988,41 +1992,41 @@ function EinladenBlatt({
   // Offline: rechts nichts — „Offline“ steht schon in der Zeile unter dem Namen, ein zweites Mal war doppelt.
   const knopf = (f: Freund): React.ReactNode =>
     eingeladen.has(f.id) ? (
-      <span className="sg-eingeladen">Eingeladen ✓</span>
+      <span className="sg-eingeladen">{t('sg.laden.eingeladen')}</span>
     ) : f.status === 'offline' ? null : (
       <button type="button" className="sg-gold sg-klein" onClick={() => onLaden(f)} disabled={voll}>
-        Einladen
+        {t('sg.einladen')}
       </button>
     );
   return (
     <Ueberlage>
-      <div className="sg-seite" role="dialog" aria-label="In Gruppe einladen">
+      <div className="sg-seite" role="dialog" aria-label={t('sg.laden.aria')}>
         <header className="sg-seite-kopf">
-          <button type="button" className="sg-zurueck" onClick={onZu} aria-label="Zurück">
+          <button type="button" className="sg-zurueck" onClick={onZu} aria-label={t('sg.zurueck')}>
             <Pfeil />
           </button>
-          <h2>Einladen</h2>
+          <h2>{t('sg.einladen')}</h2>
         </header>
         <div className="sg-seite-inhalt">
-          {voll && <p className="sg-zettel">Alle Plätze sind belegt.</p>}
+          {voll && <p className="sg-zettel">{t('sg.laden.voll')}</p>}
           {/* Wie auf der Freundesseite: ein Banner für Link und Code (für alle, die keine Freunde sind). */}
           <div className="sg-banner">
             <span>
-              <strong>Freunde einladen</strong>
-              <small>Per Link oder Code, auch ohne Freundschaft</small>
+              <strong>{t('sg.freunde.einladen')}</strong>
+              <small>{t('sg.laden.perLinkOderCode')}</small>
             </span>
             <span className="sg-banner-knoepfe">
               <button type="button" className="sg-gold sg-klein" onClick={() => onTeilen(false)}>
-                Teilen
+                {t('sg.teilen')}
               </button>
               <button type="button" className="sg-holz sg-klein" onClick={() => onTeilen(true)}>
-                {code ? `Code ${code}` : 'Code'}
+                {code ? tf('sg.code.mit', { code }) : t('sg.code')}
               </button>
             </span>
           </div>
           {liste.length === 0 && (
             <p className="sg-zettel">
-              {clan ? 'Noch keine Freunde und sonst niemand im Clan — teil einfach den Link.' : 'Noch keine Freunde — teil einfach den Link.'}
+              {clan ? t('sg.laden.niemandClan') : t('sg.laden.niemand')}
             </p>
           )}
           {liste.map(({ f, marke }) => (
@@ -2038,8 +2042,8 @@ function EinladenBlatt({
           >
             <label className="sg-suchfeld sg-code-feld">
               <input
-                placeholder="Code eingeben"
-                aria-label="Code eingeben"
+                placeholder={t('sg.code.eingeben')}
+                aria-label={t('sg.code.eingeben')}
                 value={codeEingabe}
                 maxLength={8}
                 autoCapitalize="characters"
@@ -2047,7 +2051,7 @@ function EinladenBlatt({
               />
             </label>
             <button type="submit" className="sg-gold sg-klein" disabled={codeEingabe.trim().length < 3}>
-              Beitreten
+              {t('sg.beitreten')}
             </button>
           </form>
         </div>
@@ -2110,7 +2114,7 @@ function EmoteRad({
         setGesperrt(null);
         onEmote(e.emote);
       })
-      .catch((f: unknown) => offen.current && setFehler(f instanceof ApiError ? t(f.messageKey) : 'Das hat nicht geklappt.'))
+      .catch((f: unknown) => offen.current && setFehler(f instanceof ApiError ? t(f.messageKey) : t('sg.emote.fehler')))
       .finally(() => offen.current && setKauft(false));
   };
   // Kommt der Besitz erst nach dem Antippen an, ist das Schild „Kaufen“ hinfällig.
@@ -2118,7 +2122,7 @@ function EmoteRad({
   return (
     <Ueberlage>
       <div className="sg-schleier sg-rad-schleier" onClick={onZu} role="presentation">
-        <div className="sg-rad" role="dialog" aria-label="Emote wählen" onClick={(e) => e.stopPropagation()}>
+        <div className="sg-rad" role="dialog" aria-label={t('sg.emote.waehlen')} onClick={(e) => e.stopPropagation()}>
           {EMOTES.map((e, i) => {
             // Acht gemalte Felder (emote-rad.webp), das erste beginnt oben rechts von der Trennlinie.
             const winkel = -90 + 22.5 + i * 45;
@@ -2144,9 +2148,9 @@ function EmoteRad({
           })}
           <button type="button" className="sg-rad-feld sg-rad-mehr" style={{ ['--w' as string]: `${-90 + 22.5 + EMOTES.length * 45}deg` }} onClick={onShop}>
             <img src="/hub/symbol-edelstein.webp" alt="" />
-            <span>Mehr</span>
+            <span>{t('sg.emote.mehr')}</span>
           </button>
-          <div className="sg-rad-mitte">Emote</div>
+          <div className="sg-rad-mitte">{t('sg.emote.mitte')}</div>
         </div>
         <div className="sg-rad-fuss" onClick={(e) => e.stopPropagation()}>
           {kaufSchild ? (
@@ -2155,15 +2159,15 @@ function EmoteRad({
               {fehler && <span>{fehler}</span>}
               {echt ? (
                 <button type="button" className="sg-gold sg-klein" disabled={kauft} onClick={() => kaufen(kaufSchild)}>
-                  {kauft ? 'Kauft …' : 'Kaufen'} <img src="/hub/symbol-edelstein.webp" alt="" /> {kaufSchild.preis}
+                  {kauft ? t('sg.emote.kauft') : t('sg.emote.kaufen')} <img src="/hub/symbol-edelstein.webp" alt="" /> {kaufSchild.preis}
                 </button>
               ) : (
-                <span>In der Probe nicht kaufbar.</span>
+                <span>{t('sg.emote.probe')}</span>
               )}
             </div>
           ) : (
             <button type="button" className="sg-gold" onClick={onShop}>
-              Mehr Emotes im Shop
+              {t('sg.emote.imShop')}
             </button>
           )}
         </div>
@@ -2240,24 +2244,24 @@ function FreundeSeite({
 
   const sortiert = [...freunde].sort((a, b) => Number(a.status === 'offline') - Number(b.status === 'offline'));
   const knopf = (f: Freund): React.ReactNode => {
-    if (inGruppe.has(f.id)) return <span className="sg-eingeladen">In deiner Gruppe</span>;
+    if (inGruppe.has(f.id)) return <span className="sg-eingeladen">{t('sg.freunde.inGruppe')}</span>;
     if (f.status === 'offline') return null;
     if (f.status === 'gruppe' && !echt)
       return (
         <button type="button" className="sg-gruen sg-klein" onClick={() => onBeitreten({ ...f, name: f.name })}>
-          Beitreten
+          {t('sg.beitreten')}
         </button>
       );
     if (f.status === 'spielt')
       return (
         <button type="button" className="sg-gruen sg-klein" disabled>
-          Spielt gerade
+          {t('sg.freunde.spieltGerade')}
         </button>
       );
-    if (eingeladen.has(f.id)) return <span className="sg-eingeladen">Eingeladen ✓</span>;
+    if (eingeladen.has(f.id)) return <span className="sg-eingeladen">{t('sg.laden.eingeladen')}</span>;
     return (
       <button type="button" className="sg-gold sg-klein" onClick={() => onLaden(f)}>
-        Einladen
+        {t('sg.einladen')}
       </button>
     );
   };
@@ -2273,22 +2277,22 @@ function FreundeSeite({
 
   return (
     <Ueberlage>
-      <div className="sg-seite" role="dialog" aria-label="Freunde">
+      <div className="sg-seite" role="dialog" aria-label={t('sg.freunde')}>
         <header className="sg-seite-kopf">
-          <button type="button" className="sg-zurueck" onClick={onZu} aria-label="Zurück">
+          <button type="button" className="sg-zurueck" onClick={onZu} aria-label={t('sg.zurueck')}>
             <Pfeil />
           </button>
-          <h2>Freunde</h2>
+          <h2>{t('sg.freunde')}</h2>
         </header>
         <div className="sg-chips sg-reiter">
           <button type="button" data-an={reiter === 'freunde' || undefined} onClick={() => setReiter('freunde')}>
-            Freunde {freunde.length}
+            {tf('sg.freunde.reiter', { n: freunde.length })}
           </button>
           <button type="button" data-an={reiter === 'anfragen' || undefined} onClick={() => setReiter('anfragen')}>
-            Anfragen {anfragen.length > 0 && <b className="sg-zahl">{anfragen.length}</b>}
+            {t('sg.freunde.reiterAnfragen')} {anfragen.length > 0 && <b className="sg-zahl">{anfragen.length}</b>}
           </button>
           <button type="button" data-an={reiter === 'neu' || undefined} onClick={() => setReiter('neu')}>
-            Hinzufügen
+            {t('sg.freunde.reiterNeu')}
           </button>
         </div>
         {/* Robin, 29.11.2026: keine leeren Flächen — wie im Entwurf füllen Banner, gemalte Zeilen und der Postbote unten die Seite, auch wenn sie leer ist. */}
@@ -2298,17 +2302,17 @@ function FreundeSeite({
             <>
               <button type="button" className="sg-banner" onClick={onLink}>
                 <span>
-                  <strong>Freunde einladen</strong>
-                  <small>Per Link, auch ohne Freundschaft</small>
+                  <strong>{t('sg.freunde.einladen')}</strong>
+                  <small>{t('sg.freunde.perLink')}</small>
                 </span>
-                <b className="sg-gold sg-klein">Teilen</b>
+                <b className="sg-gold sg-klein">{t('sg.teilen')}</b>
               </button>
               {sortiert.length === 0 && (
                 <div className="sg-zettel">
-                  <strong>Noch keine Freunde</strong>
-                  <span>Such sie über ihren Namen und schick eine Anfrage.</span>
+                  <strong>{t('sg.freunde.keine')}</strong>
+                  <span>{t('sg.freunde.keineText')}</span>
                   <button type="button" className="sg-gold sg-klein" onClick={() => setReiter('neu')}>
-                    Freunde finden
+                    {t('sg.freunde.finden')}
                   </button>
                 </div>
               )}
@@ -2321,14 +2325,14 @@ function FreundeSeite({
             <>
               {anfragen.length === 0 && (
                 <div className="sg-zettel">
-                  <strong>Keine offenen Anfragen</strong>
-                  <span>Hier landet, wer dein Freund sein möchte.</span>
+                  <strong>{t('sg.anfragen.keine')}</strong>
+                  <span>{t('sg.anfragen.keineText')}</span>
                 </div>
               )}
               {anfragen.map((p) => (
                 <FreundZeile
                   key={p.id}
-                  f={alsFreund(p, 'möchte dein Freund sein')}
+                  f={alsFreund(p, t('sg.anfragen.moechte'))}
                   umbruch
                   rechts={
                     <span className="sg-zwei-klein">
@@ -2337,17 +2341,17 @@ function FreundeSeite({
                         className="sg-gold sg-klein"
                         onClick={() =>
                           void (echt ? api.acceptFriend(p.id) : Promise.resolve()).then(() => {
-                            setHinweis(`${p.displayName} ist jetzt dein Freund`);
+                            setHinweis(tf('sg.anfragen.angenommen', { name: p.displayName }));
                             setAnfragen((alt) => alt.filter((x) => x.id !== p.id));
                           })
                         }
                       >
-                        Annehmen
+                        {t('sg.anfragen.annehmen')}
                       </button>
                       <button
                         type="button"
                         className="sg-holz sg-klein"
-                        aria-label="Ablehnen"
+                        aria-label={t('sg.ablehnen')}
                         onClick={() =>
                           void (echt ? api.removeFriend(p.id) : Promise.resolve()).then(() => setAnfragen((alt) => alt.filter((x) => x.id !== p.id)))
                         }
@@ -2364,19 +2368,19 @@ function FreundeSeite({
             <div className="sg-neu">
               <label className="sg-suchfeld">
                 <Lupe />
-                <input placeholder="Name suchen" value={suche} onChange={(e) => setSuche(e.target.value)} aria-label="Name suchen" />
+                <input placeholder={t('sg.neu.nameSuchen')} value={suche} onChange={(e) => setSuche(e.target.value)} aria-label={t('sg.neu.nameSuchen')} />
               </label>
-              {!echt && <p className="sg-zettel">In der Probe gibt es keine echte Suche.</p>}
-              {treffer?.length === 0 && <p className="sg-zettel">Niemand mit diesem Namen gefunden.</p>}
+              {!echt && <p className="sg-zettel">{t('sg.neu.probe')}</p>}
+              {treffer?.length === 0 && <p className="sg-zettel">{t('sg.neu.niemand')}</p>}
               {treffer?.map((p) => (
                 <FreundZeile
                   key={p.id}
-                  f={alsFreund(p, gesendet.has(p.id) ? 'Anfrage gesendet' : 'Spieler')}
+                  f={alsFreund(p, gesendet.has(p.id) ? t('sg.neu.gesendet') : t('sg.neu.spieler'))}
                   rechts={
                     freunde.some((f) => f.id === p.id) ? (
-                      <span className="sg-eingeladen">Schon Freund</span>
+                      <span className="sg-eingeladen">{t('sg.neu.schonFreund')}</span>
                     ) : gesendet.has(p.id) ? (
-                      <span className="sg-eingeladen">Gesendet ✓</span>
+                      <span className="sg-eingeladen">{t('sg.neu.gesendetKurz')}</span>
                     ) : (
                       <button
                         type="button"
@@ -2385,10 +2389,10 @@ function FreundeSeite({
                           void api
                             .requestFriend(p.id)
                             .then(() => setGesendet((alt) => new Set(alt).add(p.id)))
-                            .catch(() => setHinweis('Anfrage ging nicht durch'))
+                            .catch(() => setHinweis(t('sg.neu.fehler')))
                         }
                       >
-                        Anfragen
+                        {t('sg.neu.anfragen')}
                       </button>
                     )
                   }
@@ -2396,10 +2400,10 @@ function FreundeSeite({
               ))}
               <button type="button" className="sg-banner" onClick={onLink}>
                 <span>
-                  <strong>Nicht gefunden?</strong>
-                  <small>Schick einen Link, wer ihn öffnet, ist dabei</small>
+                  <strong>{t('sg.neu.nichtGefunden')}</strong>
+                  <small>{t('sg.neu.schickLink')}</small>
                 </span>
-                <b className="sg-gold sg-klein">Teilen</b>
+                <b className="sg-gold sg-klein">{t('sg.teilen')}</b>
               </button>
             </div>
           )}
@@ -2421,22 +2425,26 @@ function ProbeBlatt({
   onAllein: () => void;
   onZu: () => void;
 }): React.JSX.Element {
+  // Die Adresse steht als <code> mitten im Satz — wo genau, entscheidet die Sprache über den Platzhalter.
+  const alteSeite = t('sg.probe.alteSeite').split('{adresse}');
   return (
-    <Unterblatt titel="Probe" unter="Zustände zum Ausprobieren — Freunde sind Beispiele" onZu={onZu}>
+    <Unterblatt titel={t('sg.probe')} unter={t('sg.probe.unter')} onZu={onZu}>
       <div className="sg-probe-liste">
         <button type="button" className="sg-holz sg-breit" onClick={onEinladung}>
-          Einladung von Robin bekommen
+          {t('sg.probe.einladung')}
         </button>
         {[2, 4, 6, 8].map((n) => (
           <button key={n} type="button" className="sg-holz sg-breit" onClick={() => onAuffuellen(n)}>
-            Gruppe mit {n} zeigen
+            {tf('sg.probe.gruppe', { n })}
           </button>
         ))}
         <button type="button" className="sg-holz sg-breit" onClick={onAllein}>
-          Wieder allein
+          {t('sg.probe.allein')}
         </button>
         <p className="sg-leise">
-          Zurück zur alten Startseite: Seite mit <code>?startseite=alt</code> öffnen.
+          {alteSeite[0]}
+          <code>?startseite=alt</code>
+          {alteSeite[1]}
         </p>
       </div>
     </Unterblatt>

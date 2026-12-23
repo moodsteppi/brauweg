@@ -1,27 +1,38 @@
 // Übernommen aus der Werkstatt (entwuerfe/pc-spiel/spiel/src/client/effekte.ts) per werkzeug/nach_broweg.py – dort ändern, nicht hier.
 // Kurze Effekte: Leuchtspur, Mündungsfeuer (ein wiederverwendetes Licht), Treffer-Spritzer.
 import * as THREE from 'three';
+import { Teilchen } from './teilchen';
 
 /** Leuchtspur: ein wandernder Streifen (dünner Zylinder) statt einer 1-Pixel-Linie, die man aus der Schulterkamera kaum sah */
-interface Spur { linie: THREE.Mesh; rest: number; dauer: number; von: THREE.Vector3; richtung: THREE.Vector3; laenge: number; staerke: number }
-interface Spritzer { punkte: THREE.Points; v: Float32Array; rest: number }
+interface Spur { linie: THREE.Mesh; rest: number; dauer: number; von: THREE.Vector3; richtung: THREE.Vector3; laenge: number; staerke: number; fahne?: boolean }
 
-const spurMat = new THREE.MeshBasicMaterial({ color: 0xffe2a0, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
-// Einheitszylinder entlang +z von 0 bis 1, vorne spitz zulaufend
-const spurGeo = new THREE.CylinderGeometry(0.35, 1, 1, 6, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.5);
+// 22.12.: Verlauf im Streifen – hinten durchsichtig, vorn glühend (vorher überall gleich hell: sah aus wie ein Laserstrahl)
+const spurMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
+/** dünne graue Luftspur hinter der Kugel, bleibt kurz stehen */
+const fahnenMat = new THREE.MeshBasicMaterial({ color: 0xdcdad2, transparent: true, opacity: 0.2, depthWrite: false });
+// Einheitszylinder entlang +z von 0 bis 1: hinten dünn, dick kurz vor der Spitze
+const spurGeo = (() => {
+  const g = new THREE.CylinderGeometry(1, 1, 1, 6, 6, true).rotateX(Math.PI / 2).translate(0, 0, 0.5), p = g.attributes.position, f = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) {
+    const z = p.getZ(i), r = z > 0.9 ? 0.45 : 0.25 + z * 0.9, h = z ** 1.7;
+    p.setXY(i, p.getX(i) * r, p.getY(i) * r); f.set([h, h * (0.62 + 0.3 * z), h * (0.22 + 0.55 * z * z)], i * 3);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(f, 3)); return g;
+})();
+const fahnenGeo = new THREE.CylinderGeometry(1, 0.5, 1, 5, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.5);
 const STREIFEN = 7; // Meter sichtbarer Streifen
-const _a = new THREE.Vector3(), _b = new THREE.Vector3();
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _q = new THREE.Quaternion(), _f = new THREE.Color(), VORN = new THREE.Vector3(0, 0, 1), HOCH = new THREE.Vector3(0, 1, 0);
 const blitzMat = new THREE.SpriteMaterial({ color: 0xffd58a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
 
-/** weiche graue Wolke mit leichter Körnung (die Blitztextur färbte den Rauch orange-braun) */
+/** Rauchwolke aus vielen kleinen Ballen, außen zerfranst (22.12.: vorher sieben große weiche Kreise – wirkte wie eine graue Kugel) */
 function rauchTextur() {
-  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const c = document.createElement('canvas'); c.width = c.height = 128;
   const g = c.getContext('2d')!;
-  for (let i = 0; i < 7; i++) {
-    const x = 32 + (Math.random() - 0.5) * 18, y = 32 + (Math.random() - 0.5) * 18, r = 14 + Math.random() * 12;
+  for (let i = 0; i < 46; i++) {
+    const a = Math.random() * Math.PI * 2, e = Math.random() ** 0.7 * 40, x = 64 + Math.cos(a) * e, y = 64 + Math.sin(a) * e, r = 7 + Math.random() * 15 * (1 - e / 60), h = 205 + Math.random() * 50;
     const v = g.createRadialGradient(x, y, 0, x, y, r);
-    v.addColorStop(0, 'rgba(255,255,255,0.75)'); v.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = v; g.fillRect(0, 0, 64, 64);
+    v.addColorStop(0, `rgba(${h},${h},${h},${0.34 * (1 - e / 62)})`); v.addColorStop(1, `rgba(${h},${h},${h},0)`);
+    g.fillStyle = v; g.fillRect(0, 0, 128, 128);
   }
   return new THREE.CanvasTexture(c);
 }
@@ -50,15 +61,10 @@ let blitzNr = 0;
 /** Flammenzunge: kurzer Kegel in Schussrichtung (additiv), Spitze vorn */
 const zungeGeo = new THREE.ConeGeometry(1, 1, 7, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.5);
 const zungeMat = new THREE.MeshBasicMaterial({ color: 0xffb350, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-/** runde, weiche Punktform (13.12.: Staub/Blut waren eckige Quadrate) */
-const rundPunkt = (() => {
-  const c = document.createElement('canvas'); c.width = c.height = 32;
-  const g = c.getContext('2d')!, v = g.createRadialGradient(16, 16, 0, 16, 16, 16);
-  v.addColorStop(0, 'rgba(255,255,255,1)'); v.addColorStop(0.5, 'rgba(255,255,255,0.8)'); v.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = v; g.fillRect(0, 0, 32, 32);
-  return new THREE.CanvasTexture(c);
-})();
-const funkenMat = new THREE.PointsMaterial({ color: 0xffd080, size: 0.05, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+/** Mündungsfeuer je Waffe: Stern-Größe, Länge und Dicke der Flammenzunge (m), fliegende Glutfunken */
+const FEUER: Record<string, [number, number, number, number]> = {
+  pistole: [0.62, 0.38, 0.055, 2], mp: [0.5, 0.34, 0.05, 1], sturm: [0.66, 0.6, 0.06, 2], revolver: [0.9, 0.55, 0.085, 5], schrot: [1.15, 0.75, 0.15, 9], gewehr: [0.85, 0.95, 0.075, 4], werfer: [1.2, 0.5, 0.16, 6],
+};
 
 /** Einschussloch: dunkler Kern, ausgefranster heller Abplatzer-Rand (Putz), feine Risse – Alpha außen 0 */
 function lochTextur() {
@@ -89,16 +95,25 @@ function fleckTextur() {
   t.colorSpace = THREE.SRGBColorSpace; // sonst als linear gelesen: leuchtend rot wie Farbe statt dunkel
   return t;
 }
+/** Aufkleber an Hauswänden: die gezeichnete Fassade steht 6–22 cm vor der Kollisionswand (gemessen 22.12.), Löcher und Blut lagen unsichtbar dahinter.
+ *  Nur die Tiefe rückt 0,28 m zur Kamera, die Lage im Bild bleibt. Nicht für den Boden: dort läge der Fleck über Füßen und Toten. */
+function vorDieFassade(m: THREE.MeshStandardMaterial) {
+  m.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+  { vec4 vorn = projectionMatrix * vec4(mvPosition.xyz * max(0.2, 1.0 - 0.28 / length(mvPosition.xyz)), 1.0); gl_Position.z = vorn.z / vorn.w * gl_Position.w; }`); };
+  m.customProgramCacheKey = () => 'vorDieFassade'; return m;
+}
 const FLECKEN = 60;
 const FLECK_HALT = 60, FLECK_WEG = 20;
 
 export class Effekte {
   readonly gruppe = new THREE.Group();
   private spuren: Spur[] = [];
-  private spritzer: Spritzer[] = [];
+  /** 22.12.: Blut, Splitter und Brocken (beleuchtet) – und Funken (leuchten selbst) */
+  private fest = new Teilchen(420, new THREE.MeshLambertMaterial({ color: 0xffffff }));
+  private glut = new Teilchen(160, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
   private blitze: { s: THREE.Sprite; rest: number }[] = [];
   /** Mündungsrauch: steigt, wächst, verblasst */
-  private rauch: { s: THREE.Sprite; rest: number; v: THREE.Vector3; deck: number }[] = [];
+  private rauch: { s: THREE.Sprite; rest: number; dauer: number; v: THREE.Vector3; deck: number; wuchs: number }[] = [];
   /** Hülsen: fliegen rechts weg und fallen */
   private huelsen: { m: THREE.Mesh; rest: number; v: THREE.Vector3; dreh: THREE.Vector3; boden: number; liegt: boolean; mag?: boolean; warte?: number }[] = [];
   /** Geländehöhe (Daten x, y) – damit Hülsen am Aufschlagpunkt liegen statt auf der Fußhöhe des Schützen */
@@ -123,27 +138,31 @@ export class Effekte {
   /** Alter und Größe je Fleck: nach FLECK_HALT Sekunden trocknen sie in FLECK_WEG Sekunden ein und verschwinden */
   private fleckAlter: number[] = [];
   private fleckGroesse: number[] = [];
+  private fleckLangsam: number[] = [];
   private fleckMat: THREE.MeshStandardMaterial | null = null;
 
-  /** 21.12.: Rauch und Funken aus dem Vorrat – vorher je Schuss neue Materialien, nach dem Verlöschen war das Programm wieder weg und
+  /** 21.12.: Rauch aus dem Vorrat – vorher je Schuss neue Materialien, nach dem Verlöschen war das Programm wieder weg und
    *  der nächste Einschlag übersetzte es neu */
   private rauchFrei: THREE.Sprite[] = [];
-  private funkenFrei: THREE.PointsMaterial[] = [];
   private rauchHolen(r: number, g: number, b: number): THREE.Sprite {
     const s = this.rauchFrei.pop() ?? new THREE.Sprite(this.rauchMat.clone());
-    s.material.color.setRGB(r, g, b); s.material.opacity = this.rauchMat.opacity;
+    s.material.color.setRGB(r, g, b); s.material.opacity = 0; s.material.rotation = Math.random() * Math.PI * 2;
     return s;
+  }
+  /** eine Wolke (three-Koordinaten): breitet sich erst schnell, dann langsam aus und verweht */
+  private wolke(x: number, y: number, z: number, v: THREE.Vector3, farbe: [number, number, number], gross: number, deck: number, dauer: number, wuchs = 0.9) {
+    if (this.rauch.length >= 70) return;
+    const s = this.rauchHolen(...farbe); s.position.set(x, y, z); s.scale.setScalar(gross); this.gruppe.add(s);
+    this.rauch.push({ s, rest: dauer, dauer, deck, v, wuchs });
   }
   constructor() {
     blitzMat.map = blitzTextur();
     for (const m of blitzMats) { m.map = blitzTextur(); m.rotation = Math.random() * Math.PI * 2; }
     this.rauchMat.map = rauchTextur();
     this.gruppe.add(this.licht);
-    // bleibende, unsichtbare Vorlage der runden Treffer-Punkte: ihr Programm wird hinter dem Ladebildschirm mit übersetzt (13.12.)
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, -1000, 0]), 3));
-    const vorlage = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 0.13, map: rundPunkt, alphaTest: 0.02, transparent: true, opacity: 0, depthWrite: false }));
-    vorlage.frustumCulled = false; this.gruppe.add(vorlage);
-    { const f = new THREE.Points(g, funkenMat), r = new THREE.Sprite(this.rauchMat); f.visible = r.visible = false; this.gruppe.add(f, r); } // ebenso Funken und Rauch
+    // Vorlagen, damit alle Programme hinter dem Ladebildschirm übersetzt werden (13.12., 21.12.)
+    { const r = new THREE.Sprite(this.rauchMat), sp = new THREE.Mesh(spurGeo, spurMat), fa = new THREE.Mesh(fahnenGeo, fahnenMat); for (const o of [r, sp, fa]) { o.visible = false; this.gruppe.add(o); } }
+    this.gruppe.add(this.fest.mesh, this.glut.mesh); this.klecksMaterial();
     this.lochMaterial();
   }
 
@@ -151,27 +170,26 @@ export class Effekte {
   /** boden = Fußhöhe des Schützen (Daten-z), dort bleiben die Hülsen liegen */
   schuss(von: [number, number, number], bis: [number, number, number], stark = 1, boden = von[2] - 1.0, art = 'pistole') {
     this.streifen(von, bis, 0.09, 0.9);
+    const [stern, zunge, dick, funken] = FEUER[art] ?? FEUER.pistole;
     const s = new THREE.Sprite(blitzMats[blitzNr++ % 3]);
     s.position.set(von[0], von[2], -von[1]);
-    s.scale.setScalar((0.6 + Math.random() * 0.35) * stark); // Stern, je Schuss etwas anders groß
+    s.scale.setScalar(stern * (0.85 + Math.random() * 0.4)); // Stern, je Schuss etwas anders groß
     this.gruppe.add(s);
-    this.blitze.push({ s, rest: 0.05 });
-    // Flammenzunge 0,35–0,6 m in Schussrichtung, nur zwei Bilder lang
+    this.blitze.push({ s, rest: 0.045 });
+    // Flammenzunge in Schussrichtung, nur zwei Bilder lang
     { const z = new THREE.Mesh(zungeGeo, zungeMat); z.position.copy(s.position);
-      z.lookAt(bis[0], bis[2], -bis[1]); const zl = (0.35 + Math.random() * 0.25) * stark; z.scale.set(0.07 * stark, 0.07 * stark, zl);
+      z.lookAt(bis[0], bis[2], -bis[1]); z.scale.set(dick, dick, zunge * (0.8 + Math.random() * 0.5));
       this.gruppe.add(z); this.blitze.push({ s: z as unknown as THREE.Sprite, rest: 0.035 }); }
     this.licht.position.copy(s.position);
     this.licht.intensity = 14 * stark;
     this.lichtRest = 0.06;
-    // Rauch: drei weiche Wolken an der Mündung, die erste schießt in Schussrichtung vor und bremst ab (Pistole war kaum zu sehen)
-    const p = s.position, dx = bis[0] - von[0], dy = bis[2] - von[2], dz = -(bis[1] - von[1]), dl = Math.hypot(dx, dy, dz) || 1;
-    for (let i = 0; i < 3 && this.rauch.length < 45; i++) {
-      const { r: cr, g: cg, b: cb } = this.rauchMat.color, r = this.rauchHolen(cr, cg, cb);
-      r.position.set(p.x + (Math.random() - 0.5) * 0.08, p.y + (Math.random() - 0.5) * 0.05, p.z + (Math.random() - 0.5) * 0.08);
-      r.scale.setScalar(0.24 * stark);
-      this.gruppe.add(r);
-      const vor = i === 0 ? 2.4 : 0.5;
-      this.rauch.push({ s: r, rest: 1.2 + Math.random() * 0.5, deck: Math.min(0.65, 0.5 * stark), v: new THREE.Vector3((dx / dl) * vor + (Math.random() - 0.5) * 0.2, 0.3 + Math.random() * 0.2 + (dy / dl) * vor, (dz / dl) * vor + (Math.random() - 0.5) * 0.2) });
+    const p = s.position, dx = bis[0] - von[0], dy = bis[2] - von[2], dz = -(bis[1] - von[1]), dl = Math.hypot(dx, dy, dz) || 1, ux = dx / dl, uy = dy / dl, uz = dz / dl;
+    const zf = (n: number) => (Math.random() - 0.5) * n;
+    for (let i = 0; i < funken; i++) { const v = 7 + Math.random() * 9; this.glut.neu({ x: p.x, y: p.y, z: p.z, vx: ux * v + zf(4), vy: uy * v + zf(3), vz: uz * v + zf(4), dick: 0.006, dauer: 0.07 + Math.random() * 0.1, farbe: 0xffb050, streck: 0.022, bremse: 5 }); }
+    // Rauch: ein Stoß nach vorn, der abbremst, und zwei dünne Schwaden an der Mündung (22.12.: vorher stand eine deckende graue Kugel ~1 s im Bild)
+    for (let i = 0; i < 4; i++) {
+      const vor = i < 2 ? 3.4 - i * 1.3 : 0.5, { r, g, b } = this.rauchMat.color;
+      this.wolke(p.x + zf(0.05), p.y + zf(0.04), p.z + zf(0.05), new THREE.Vector3(ux * vor + zf(0.3), uy * vor + 0.18 + Math.random() * 0.2, uz * vor + zf(0.3)), [r, g, b], 0.13 * stark, Math.min(0.55, (i < 2 ? 0.44 : 0.34) * stark), 0.5 + Math.random() * 0.45, 0.85);
     }
     // Hülse nach rechts (vom Schuss aus gesehen) mit etwas Schwung nach oben; 20.12.: je Waffe – Revolver behält die Hülsen in der Trommel,
     // Flinte wirft die rote Patrone erst beim Repetieren (0,4 s), Jagdgewehr die lange Hülse nach dem Kammerverschluss (0,55 s)
@@ -226,46 +244,105 @@ export class Effekte {
     this.streifen(von, bis, 0.08, 0.6);
   }
 
+  private spurFrei: THREE.Mesh[] = [];
   private streifen(von: [number, number, number], bis: [number, number, number], dauer: number, staerke: number) {
     const a = new THREE.Vector3(von[0], von[2], -von[1]), b = new THREE.Vector3(bis[0], bis[2], -bis[1]);
     const laenge = a.distanceTo(b);
     if (laenge < 0.3) return;
-    const m = new THREE.Mesh(spurGeo, spurMat.clone());
+    const richtung = b.clone().sub(a).normalize();
+    const m = this.spurFrei.pop() ?? new THREE.Mesh(spurGeo, spurMat.clone()); m.geometry = spurGeo; (m.material as THREE.MeshBasicMaterial).copy(spurMat);
     m.frustumCulled = false;
     this.gruppe.add(m);
-    this.spuren.push({ linie: m, rest: dauer, dauer, von: a, richtung: b.sub(a).normalize(), laenge, staerke });
-    this.streifenSetzen(this.spuren[this.spuren.length - 1]);
+    const s: Spur = { linie: m, rest: dauer, dauer, von: a, richtung, laenge, staerke };
+    this.spuren.push(s); this.streifenSetzen(s);
+    // graue Luftspur nur hinter der Hauptkugel, höchstens 12 gleichzeitig (Dauerfeuer)
+    if (staerke > 0.8 && laenge > 2 && this.spuren.length < 24) {
+      const f = new THREE.Mesh(fahnenGeo, fahnenMat.clone()); f.frustumCulled = false; f.position.copy(a); f.lookAt(b); this.gruppe.add(f);
+      this.spuren.push({ linie: f, rest: 0.34, dauer: 0.34, von: a, richtung, laenge, staerke, fahne: true }); this.streifenSetzen(this.spuren[this.spuren.length - 1]);
+    }
   }
 
   private streifenSetzen(s: Spur) {
     const t = 1 - s.rest / s.dauer;
+    if (s.fahne) { const r = 0.007 + 0.018 * t; s.linie.scale.set(r, r, s.laenge); (s.linie.material as THREE.MeshBasicMaterial).opacity = 0.24 * (1 - t) ** 1.5; return; }
     // Kopf läuft in der Lebenszeit einmal die ganze Strecke ab (plus Streifenlänge), Schwanz folgt
     const kopf = Math.min(s.laenge, t * (s.laenge + STREIFEN) + 0.5), schwanz = Math.max(0, kopf - STREIFEN) * Math.min(1, Math.max(0, (t - 0.35) / 0.25)); // die ersten Bilder hängt die Spur noch an der Mündung
     _a.copy(s.richtung).multiplyScalar(schwanz).add(s.von);
     _b.copy(s.richtung).multiplyScalar(kopf).add(s.von);
     s.linie.position.copy(_a);
     s.linie.lookAt(_b);
-    const r = 0.018 * (0.6 + s.staerke * 0.6);
+    const r = 0.024 * (0.5 + s.staerke * 0.6);
     s.linie.scale.set(r, r, Math.max(0.01, kopf - schwanz));
     (s.linie.material as THREE.MeshBasicMaterial).opacity = s.staerke * (0.5 + 0.5 * Math.max(0, s.rest / s.dauer));
   }
 
-  treffer(x: number, y: number, z: number, farbe = 0x5a0d0a, n = 14) {
-    const pos = new Float32Array(n * 3), v = new Float32Array(n * 3);
+  /** Splitter in alle Richtungen (Datenkoordinaten) – auch vom Battle Royale benutzt */
+  treffer(x: number, y: number, z: number, farbe = 0x5a0d0a, n = 14) { this.splitter(x, y, z, 0, 0.35, 0, farbe, n, 2.6, 0.02); }
+
+  /** Splitterkegel: Hauptrichtung (dx, dy, dz) in three-Koordinaten, Länge 0 = rundum */
+  private splitter(x: number, y: number, z: number, dx: number, dy: number, dz: number, farbe: number, n: number, tempo: number, dick: number) {
+    const boden = this.hoehe ? Math.min(z, this.hoehe(x, y)) : undefined, zf = () => (Math.random() - 0.5) * 1.5;
     for (let i = 0; i < n; i++) {
-      pos.set([x, z, -y], i * 3);
-      v.set([(Math.random() - 0.5) * 3, Math.random() * 2.5, (Math.random() - 0.5) * 3], i * 3);
+      const v = tempo * (0.4 + Math.random() * 0.9);
+      this.fest.neu({ x, y: z, z: -y, vx: (dx + zf()) * v, vy: (dy + zf() * 0.8 + 0.35) * v, vz: (dz + zf()) * v, dick: dick * (0.4 + Math.random() * 0.9), dauer: 0.7 + Math.random() * 0.9, farbe, boden });
     }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    const p = new THREE.Points(g, new THREE.PointsMaterial({ color: farbe, size: 0.13, map: rundPunkt, alphaTest: 0.02, transparent: true, opacity: 0.95, depthWrite: false }));
-    this.gruppe.add(p);
-    this.spritzer.push({ punkte: p, v, rest: 0.5 });
+  }
+
+  /** Staubwolken (Kiste geht auf, Abwurf landet, Körper schlägt auf); Datenkoordinaten */
+  staub(x: number, y: number, z: number, n = 4, gross = 0.35, deck = 0.4) {
+    for (let i = 0; i < n; i++) { const w = Math.random() * Math.PI * 2, v = 0.6 + Math.random() * 0.9; this.wolke(x + Math.sin(w) * 0.15, z, -y + Math.cos(w) * 0.15, new THREE.Vector3(Math.sin(w) * v, 0.15 + Math.random() * 0.3, Math.cos(w) * v), [0.62, 0.57, 0.48], gross * (0.7 + Math.random() * 0.6), deck, 0.6 + Math.random() * 0.5, 0.9); }
+  }
+
+  /** 22.12.: Blut fliegt mit der Kugel: Hauptmenge hinten aus dem Körper (w = Schussrichtung, atan2(Ost, Nord)), ein kleiner Teil zurück zum
+   *  Schützen, dazu feiner Nebel. Tropfen hinterlassen kleine Kleckse am Boden. Kopf: mehr und höher. */
+  blut(x: number, y: number, z: number, w: number, farbe: number, stark = 1, kopf = false) {
+    const ux = Math.sin(w), uz = -Math.cos(w), boden = this.hoehe ? this.hoehe(x, y) + 0.02 : z - 1.2, zf = (n: number) => (Math.random() - 0.5) * n;
+    const n = Math.round((kopf ? 38 : 26) * Math.min(1.8, stark)), auf = kopf ? 1.7 : 0.9;
+    for (let i = 0; i < n; i++) {
+      const zurueck = i % 5 === 0, v = (zurueck ? -1.4 : 2.2 + Math.random() ** 2 * 5) * (0.75 + stark * 0.25), quer = zurueck ? 2 : 0.7 + v * 0.3;
+      const dick = 0.004 + Math.random() ** 3 * 0.013;
+      this.fest.neu({ x: x + ux * 0.1 + zf(0.08), y: z + zf(0.1), z: -y + uz * 0.1 + zf(0.08), vx: ux * v + zf(quer), vy: auf * Math.random() * 1.6 + zf(1.4), vz: uz * v + zf(quer), dick, dauer: 1.4, farbe, streck: 0.028, bremse: 1.2, boden, kleckst: true });
+    }
+    _f.setHex(farbe); const f: [number, number, number] = [_f.r * 1.5, _f.g * 1.3, _f.b * 1.3]; // Nebel: aus der Schulterkamera das, was man vom Treffer sieht
+    for (let i = 0; i < (kopf ? 5 : 4); i++) this.wolke(x + ux * 0.15, z + zf(0.1), -y + uz * 0.15, new THREE.Vector3(ux * (0.6 + i) + zf(0.9), 0.2 + zf(0.6), uz * (0.6 + i) + zf(0.9)), f, 0.2 * Math.sqrt(stark), kopf ? 0.85 : 0.7, 0.28 + Math.random() * 0.2, 1.5);
+  }
+
+  /** kleine Blutkleckse (gelandete Tropfen) und Spritzer an Wänden: ein Vorrat, die ältesten werden überschrieben */
+  private kleckse: THREE.InstancedMesh | null = null;
+  private wandflecke: THREE.InstancedMesh | null = null;
+  private klecksNr = 0; private wandNr = 0;
+  private klecksMaterial() {
+    if (!this.kleckse) {
+      this.fleckMat = new THREE.MeshStandardMaterial({ map: fleckTextur(), transparent: true, depthWrite: false, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2 }); // 0,35 glänzte in der Sonne 4,3 weiß
+      // eigenes Material: eins für Instanzen und Einzelnetze zugleich ließe three jedes Bild das Programm wechseln
+      this.kleckse = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), this.fleckMat.clone(), 260);
+      { const v = new THREE.Mesh(this.kleckse.geometry, this.fleckMat); v.visible = false; this.gruppe.add(v); }
+      this.kleckse.count = 0; this.kleckse.frustumCulled = false; this.kleckse.renderOrder = 1; this.gruppe.add(this.kleckse);
+      this.wandflecke = new THREE.InstancedMesh(this.kleckse.geometry, vorDieFassade(this.fleckMat.clone()), 160);
+      (this.wandflecke.material as THREE.MeshStandardMaterial).color.setRGB(2.6, 1.7, 1.6); // an der Wand fehlt die Sonne von oben, dort wirkte es schwarz
+      this.wandflecke.count = 0; this.wandflecke.frustumCulled = false; this.wandflecke.renderOrder = 1; this.gruppe.add(this.wandflecke);
+    }
+    return this.kleckse;
+  }
+  private klecks(x: number, y: number, z: number, n: THREE.Vector3, breit: number, hoch: number, dreh = Math.random() * Math.PI * 2, wand = false) {
+    const boden = this.klecksMaterial(), k = wand ? this.wandflecke! : boden;
+    this.lochQ.setFromUnitVectors(VORN, n).multiply(_q.setFromAxisAngle(VORN, dreh));
+    const i = wand ? this.wandNr++ % 160 : this.klecksNr++ % 260;
+    k.setMatrixAt(i, this.lochM.compose(this.lochP.set(x, y, z), this.lochQ, this.lochS.set(breit, hoch, 1)));
+    k.count = Math.max(k.count, i + 1); k.instanceMatrix.needsUpdate = true;
+  }
+  /** Blut an der Wand hinter dem Getroffenen: Datenkoordinaten und Wandnormale; ein großer Fleck, darum kleine */
+  wandblut(x: number, y: number, z: number, nx: number, ny: number, gross = 1) {
+    const n = new THREE.Vector3(nx, 0, -ny).normalize(), wx = x + nx * 0.025, wz = -y - ny * 0.025, tx = -n.z, tz = n.x;
+    this.klecks(wx, z, wz, n, 0.5 * gross, 0.42 * gross, undefined, true);
+    for (let i = 0; i < 9; i++) { const a = Math.random() * Math.PI * 2, r = (0.2 + Math.random() * 0.45) * gross, g = (0.04 + Math.random() * 0.1) * gross; this.klecks(wx + tx * Math.cos(a) * r, z + Math.sin(a) * r, wz + tz * Math.cos(a) * r, n, g, g * (1 + Math.random()), 0, true); }
   }
 
   /** 12.12. spät (Video „A city you can blow up“): Einschlag in Wand oder Boden – Staubwölkchen in Steinfarbe, kurze Funken,
    *  graue Splitter; Datenkoordinaten, von = Schützenposition (Staub stößt zurück zum Schützen hin) */
   /** Einschusslöcher (12.12. spät): 160 Stück gepoolt in einem InstancedMesh, die ältesten werden überschrieben */
   private loecher: THREE.InstancedMesh | null = null;
+  private lochStoff: THREE.Material | null = null;
   private lochNr = 0;
   private lochM = new THREE.Matrix4(); private lochQ = new THREE.Quaternion(); private lochS = new THREE.Vector3(); private lochP = new THREE.Vector3();
   /** Loch an der Wand: Datenkoordinaten (x Ost, y Nord, z Höhe) und waagerechte Wandnormale (nx, ny) in Daten */
@@ -274,11 +351,11 @@ export class Effekte {
   lochMaterial(): THREE.Material {
     if (!this.loecher) {
       const m = new THREE.MeshStandardMaterial({ map: lochTextur(), transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -4 });
-      this.loecher = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), m, 160);
+      this.lochStoff = m; this.loecher = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), vorDieFassade(m.clone()), 160);
       this.loecher.count = 0; this.loecher.frustumCulled = false; this.loecher.renderOrder = 1;
       this.gruppe.add(this.loecher);
     }
-    return this.loecher.material as THREE.Material;
+    return this.lochStoff!;
   }
   loch(x: number, y: number, z: number, nx: number, ny: number, gross = 1) {
     this.lochMaterial();
@@ -305,35 +382,27 @@ export class Effekte {
       s.scale.setScalar((0.3 + Math.random() * 0.15) * stark);
       this.gruppe.add(s); this.blitze.push({ s, rest: 0.045 });
     }
-    // Metall und Glas: kein Staub; Holz: brauner Staub
-    for (let i = 0; i < (metall || glas || schild ? 0 : 2) && this.rauch.length < 60; i++) {
-      const r = holz ? this.rauchHolen(0.6, 0.46, 0.32) : this.rauchHolen(0.72, 0.68, 0.6);
-      r.position.set(x + (dx / dl) * 0.08, z + (dy / dl) * 0.08, -y + (dz / dl) * 0.08);
-      r.scale.setScalar(0.18 * stark);
-      this.gruppe.add(r);
-      const sp = 0.9 + Math.random() * 0.8;
-      this.rauch.push({ s: r, rest: 0.9 + Math.random() * 0.6, deck: 0.55, v: new THREE.Vector3((dx / dl) * sp + (Math.random() - 0.5) * 0.6, (dy / dl) * sp + 0.2, (dz / dl) * sp + (Math.random() - 0.5) * 0.6) });
+    // Metall und Glas: kein Staub; Holz: brauner Staub. Der Stoß geht zum Schützen zurück, dahinter bleibt eine träge Wolke
+    const ux = dx / dl, uy = dy / dl, uz = dz / dl, zf = (n: number) => (Math.random() - 0.5) * n;
+    for (let i = 0; i < (metall || glas || schild ? 0 : 4); i++) {
+      const sp = i < 2 ? 2.2 + Math.random() * 1.6 : 0.5;
+      this.wolke(x + ux * 0.06, z + uy * 0.06, -y + uz * 0.06, new THREE.Vector3(ux * sp + zf(0.8), uy * sp + 0.25 + Math.random() * 0.3, uz * sp + zf(0.8)), holz ? [0.6, 0.46, 0.32] : [0.78, 0.74, 0.66], 0.18 * stark, 0.75, 0.55 + Math.random() * 0.7, 1.15);
     }
-    if (this.spritzer.length < 40) {
-      // Funken (additiv, schnell, kurz)
-      const n = metall ? 12 : schild ? 14 : holz || glas ? 2 : 6, pos = new Float32Array(n * 3), v = new Float32Array(n * 3), sf = metall || schild ? 1.6 : 1;
-      for (let i = 0; i < n; i++) { pos.set([x, z, -y], i * 3); v.set([((dx / dl) * 4 + (Math.random() - 0.5) * 6) * sf, ((dy / dl) * 4 + Math.random() * 3) * sf, ((dz / dl) * 4 + (Math.random() - 0.5) * 6) * sf], i * 3); }
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-      const fm = this.funkenFrei.pop() ?? funkenMat.clone(); if (schild) fm.color.setRGB(0.35, 0.7, 1); else fm.color.copy(funkenMat.color);
-      const p = new THREE.Points(g, fm); this.gruppe.add(p);
-      this.spritzer.push({ punkte: p, v, rest: 0.18 });
-    }
-    this.treffer(x, y, z, metall ? 0x2a2624 : schild ? 0x5fb6ff : holz ? 0x9a7448 : glas ? 0xd0e6ee : 0x6e6a62, metall ? 5 : schild ? 14 : glas ? 16 : holz ? 12 : 10); // Splitter: Lack, Holzspäne, Scherben, Stein
+    // Funken: Striche, die vom Einschlag wegspringen
+    const n = metall ? 16 : schild ? 16 : holz || glas ? 1 : 5, tempo = metall || schild ? 7.5 : 4.5;
+    for (let i = 0; i < n; i++) { const v = tempo * (0.4 + Math.random()); this.glut.neu({ x, y: z, z: -y, vx: (ux + zf(1.7)) * v, vy: (uy + zf(1.4) + 0.3) * v, vz: (uz + zf(1.7)) * v, dick: 0.007, dauer: 0.12 + Math.random() * 0.22, farbe: schild ? 0x59b2ff : 0xffb04a, streck: 0.024, bremse: 2 }); }
+    // Splitter: Lack, Holzspäne, Scherben, Stein
+    this.splitter(x, y, z, ux * 0.9, uy * 0.9, uz * 0.9, metall ? 0x2a2624 : schild ? 0x5fb6ff : holz ? 0x9a7448 : glas ? 0xd0e6ee : 0xa89c8a, metall ? 4 : schild ? 6 : glas ? 18 : holz ? 12 : 11, glas ? 2.2 : 3, (glas ? 0.018 : 0.022) * stark);
   }
 
   /** Blutfleck am Boden (Datenkoordinaten, boden = Geländehöhe); die ältesten werden wiederverwendet */
-  fleck(x: number, y: number, boden: number, groesse = 1) {
-    if (!this.fleckMat) this.fleckMat = new THREE.MeshStandardMaterial({ map: fleckTextur(), transparent: true, depthWrite: false, roughness: 0.8, // 0,35 glänzte in der Sonne 4,3 weiß
-      polygonOffset: true, polygonOffsetFactor: -2 });
+  /** wartet: erscheint erst nach so vielen Sekunden und läuft dann auseinander (Lache unter einem Toten); sonst wächst er in 0,15 s */
+  fleck(x: number, y: number, boden: number, groesse = 1, wartet = 0) {
+    this.klecksMaterial();
     let m = this.flecken[this.fleckNr % FLECKEN];
     if (!m) {
       const g = new THREE.PlaneGeometry(1, 1); g.rotateX(-Math.PI / 2);
-      m = new THREE.Mesh(g, this.fleckMat); m.renderOrder = 1;
+      m = new THREE.Mesh(g, this.fleckMat!); m.renderOrder = 1;
       this.flecken.push(m); this.gruppe.add(m);
     }
     const i = this.fleckNr % FLECKEN;
@@ -341,8 +410,8 @@ export class Effekte {
     m.position.set(x, boden + 0.03, -y);
     m.rotation.y = Math.random() * Math.PI * 2;
     this.fleckGroesse[i] = (0.6 + Math.random() * 0.6) * groesse;
-    this.fleckAlter[i] = 0;
-    m.scale.setScalar(this.fleckGroesse[i]);
+    this.fleckAlter[i] = -wartet; this.fleckLangsam[i] = wartet > 0 ? 2.2 : 0.15;
+    m.scale.setScalar(0.001);
     m.visible = true;
   }
 
@@ -360,14 +429,15 @@ export class Effekte {
       const m = this.flecken[i];
       if (!m.visible) continue;
       const a = (this.fleckAlter[i] += dt);
-      if (a <= FLECK_HALT) continue;
+      if (a < 0) continue;
+      if (a <= FLECK_HALT) { const w = Math.min(1, a / this.fleckLangsam[i]); m.scale.setScalar(this.fleckGroesse[i] * (0.25 + 0.75 * (1 - (1 - w) ** 2))); continue; }
       const k = 1 - (a - FLECK_HALT) / FLECK_WEG;
       if (k <= 0) { m.visible = false; continue; }
       m.scale.setScalar(this.fleckGroesse[i] * (0.35 + 0.65 * k));
     }
     for (let i = this.spuren.length - 1; i >= 0; i--) {
       const s = this.spuren[i]; s.rest -= dt;
-      if (s.rest <= 0) { this.gruppe.remove(s.linie); (s.linie.material as THREE.Material).dispose(); this.spuren.splice(i, 1); continue; }
+      if (s.rest <= 0) { this.gruppe.remove(s.linie); if (s.fahne) (s.linie.material as THREE.Material).dispose(); else this.spurFrei.push(s.linie); this.spuren.splice(i, 1); continue; }
       this.streifenSetzen(s);
     }
     for (let i = this.rauch.length - 1; i >= 0; i--) {
@@ -375,8 +445,9 @@ export class Effekte {
       if (r.rest <= 0) { this.gruppe.remove(r.s); this.rauchFrei.push(r.s); this.rauch.splice(i, 1); continue; }
       r.s.position.addScaledVector(r.v, dt);
       const brems = Math.max(0, 1 - dt * 3); r.v.x *= brems; r.v.z *= brems; r.v.y = r.v.y * brems + 0.35 * (1 - brems); // vorn abbremsen, dann aufsteigen
-      r.s.scale.setScalar(r.s.scale.x + dt * 0.8);
-      (r.s.material as THREE.SpriteMaterial).opacity = Math.min(r.deck, r.rest * 0.35);
+      const alt = 1 - r.rest / r.dauer;
+      r.s.scale.setScalar(r.s.scale.x + dt * r.wuchs * (1.8 - 1.4 * alt));
+      (r.s.material as THREE.SpriteMaterial).opacity = r.deck * Math.min(1, alt * 12 + 0.5) * (1 - alt) ** 1.4;
     }
     for (let i = this.huelsen.length - 1; i >= 0; i--) {
       const h = this.huelsen[i];
@@ -406,16 +477,7 @@ export class Effekte {
       if (b.rest <= 0) { this.gruppe.remove(b.s); this.blitze.splice(i, 1); }
     }
     if (this.lichtRest > 0) { this.lichtRest -= dt; if (this.lichtRest <= 0) this.licht.intensity = 0; }
-    for (let i = this.spritzer.length - 1; i >= 0; i--) {
-      const s = this.spritzer[i]; s.rest -= dt;
-      const a = s.punkte.geometry.getAttribute('position') as THREE.BufferAttribute;
-      for (let k = 0; k < s.v.length; k += 3) {
-        s.v[k + 1] -= 9 * dt;
-        a.array[k] += s.v[k] * dt; a.array[k + 1] += s.v[k + 1] * dt; a.array[k + 2] += s.v[k + 2] * dt;
-      }
-      a.needsUpdate = true;
-      (s.punkte.material as THREE.PointsMaterial).opacity = Math.min(1, s.rest * 3);
-      if (s.rest <= 0) { this.gruppe.remove(s.punkte); s.punkte.geometry.dispose(); this.funkenFrei.push(s.punkte.material as THREE.PointsMaterial); this.spritzer.splice(i, 1); }
-    }
+    this.fest.zeichnen(dt, this.kamera, (x, y, z, g) => this.klecks(x, y + 0.012, z, HOCH, g, g));
+    this.glut.zeichnen(dt, this.kamera);
   }
 }

@@ -27,7 +27,7 @@ export function heimspiele(spiele: GameSummary[] | null, mitBock: boolean): Modu
   // Schwimmen ist seit dem 05.12.2026 ein Tisch wie die anderen Kartenspiele (game-schwimmen), nicht mehr nur ein Spiel auf einem Gerät.
   if (imUmfang('browort')) {
     extras.push({spiel:'browort', name:'Browort', bild:'/hub/browort-icon.webp', kategorie:'denken', ziel:'solo', min:1, max:1,
-      arten:[{id:'klassisch', name:'Klassisch'}, {id:'quadorle',name:'Quadorle'}]});
+      arten:[{id:'klassisch', name:t('sg.art.browortKlassisch')}, {id:'quadorle',name:'Quadorle'}]});
   }
   if (imUmfang('clanwort')) extra('clanwort', 'Clanwort', '/hub/browort-icon.webp', 'solo', 'denken');
   if (imUmfang('kartenmanufaktur')) extra('kartenmanufaktur','Kartenmanufaktur','/manufaktur/werkstatt-hero.webp','solo');
@@ -38,6 +38,8 @@ export function heimspiele(spiele: GameSummary[] | null, mitBock: boolean): Modu
   if (imUmfang('raid') && !inApp) extras.push({spiel:'raid', name:'Göttingen Raid', bild:'/raid/titel.webp', ziel:'/raid/', kategorie:'echtzeit', min:1, max:24,
     // Teamgröße wie eine Spielart (Robin, 20.12.2026): gewählt im Modus-Blatt, die Lobby zeigt „Göttingen Raid · Duo“.
     arten: RAID_TEAMS});
+  // Schuhkarton: ein Alien gegen bis zu drei Menschen, eigene Seite mit eigenem Warteraum; Bots füllen auf.
+  if (imUmfang('schuhkarton')) extras.push({spiel:'schuhkarton', name:t('schuhkarton.titel'), bild:'/schuhkarton/titel.svg', ziel:'/schuhkarton', kategorie:'echtzeit', min:1, max:4});
   if (imKalender('ice-clash')) {
     extra('ice-clash','Bro Ice Clash','/ice-clash/titel.webp','/ice-clash?schnell=1','arena');
     extra('tanks-online','BroTanks Online','/broremote/ausbau/tanks.webp','/tanks-online?schnell=1','arena');

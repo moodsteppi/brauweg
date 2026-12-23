@@ -35,21 +35,28 @@ function pinguin(x: number, y: number, s: number, schal: string, blick = 0): str
   </g>`;
 }
 
-/** Kartenbild einer Teamgröße: n Pinguine vor den Türmen von St. Johannis, Abendhimmel */
+/** Kartenbild einer Teamgröße: n Pinguine vor den Türmen von St. Johannis – 23.12.: verlassene Stadt im Dunst,
+ *  Rauchsäule, dunkle Fenster, schiefe Laterne, Absperrbake, Risse im Asphalt (ruhig, kein Blut) */
 export function modusBild(n: number, id = ''): string {
   const gr = n === 1 ? 1.25 : n === 2 ? 1.1 : n === 3 ? 0.98 : 0.88;
   const abst = 46 * gr, x0 = 120 - ((n - 1) * abst) / 2;
   const fig = Array.from({ length: n }, (_, i) => pinguin(x0 + i * abst, 70 - Math.abs(i - (n - 1) / 2) * 6 * gr + (n === 1 ? -4 : 0), gr, TEAMFARBEN[i], (i - (n - 1) / 2) * 0.8)).join('');
   return `<svg viewBox="0 0 240 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <defs><linearGradient id="h${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b2140"/><stop offset=".62" stop-color="#5a2e3e"/><stop offset="1" stop-color="#c0583a"/></linearGradient>
-    <radialGradient id="g${id}" cx=".5" cy="1" r=".7"><stop offset="0" stop-color="#ff8a4a" stop-opacity=".55"/><stop offset="1" stop-color="#ff8a4a" stop-opacity="0"/></radialGradient></defs>
+    <defs><linearGradient id="h${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1e2422"/><stop offset=".55" stop-color="#3d3f34"/><stop offset="1" stop-color="#7a6844"/></linearGradient>
+    <radialGradient id="g${id}" cx=".72" cy="1" r=".65"><stop offset="0" stop-color="#d0a058" stop-opacity=".38"/><stop offset="1" stop-color="#d0a058" stop-opacity="0"/></radialGradient>
+    <linearGradient id="d${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9a9a88" stop-opacity="0"/><stop offset="1" stop-color="#9a9a88" stop-opacity=".22"/></linearGradient></defs>
     <rect width="240" height="150" fill="url(#h${id})"/><rect width="240" height="150" fill="url(#g${id})"/>
-    <g fill="#120f1c" opacity=".92">
-      <path d="M0 112 L0 96 L8 96 L8 58 L13 38 L18 58 L18 96 L24 96 L24 60 L29 42 L34 60 L34 98 L42 98 L58 98 L58 88 L70 88 L70 100 L140 100 L140 86 L152 78 L164 86 L164 96 L182 96 L182 82 L192 82 L192 94 L212 94 L212 80 L224 72 L236 80 L240 80 L240 112 Z"/>
-      <rect x="11" y="50" width="4" height="5" fill="#ffcf6a" opacity=".8"/><rect x="27" y="54" width="4" height="5" fill="#ffcf6a" opacity=".8"/>
+    <g fill="#8d8a7c" opacity=".2"><ellipse cx="190" cy="70" rx="9" ry="7"/><ellipse cx="186" cy="56" rx="12" ry="9"/><ellipse cx="179" cy="40" rx="16" ry="11"/><ellipse cx="168" cy="22" rx="22" ry="13"/><ellipse cx="150" cy="8" rx="28" ry="13"/></g>
+    <g fill="#101311">
+      <path d="M0 112 L0 96 L8 96 L8 58 L13 38 L18 58 L18 96 L24 96 L24 60 L29 42 L34 60 L34 98 L42 98 L58 98 L58 88 L64 86 L70 90 L70 100 L140 100 L140 86 L152 78 L164 86 L164 96 L182 96 L182 82 L186 84 L192 80 L192 94 L212 94 L212 80 L218 76 L224 79 L229 73 L236 80 L240 80 L240 112 Z"/>
+      <path d="M44 112 L46 70 L49 70 L47 112 Z"/><path d="M46 70 Q54 64 60 70 L58 72 Q53 68 48 72 Z"/>
     </g>
-    <path d="M0 112 Q120 98 240 112 L240 150 L0 150 Z" fill="#2a2a34"/>
-    <path d="M0 122 Q120 110 240 122" stroke="#ffffff14" stroke-width="2" fill="none"/>
+    <rect x="11" y="52" width="3" height="4" fill="#c9a050" opacity=".35"/>
+    <rect width="240" height="112" fill="url(#d${id})"/>
+    <path d="M0 112 Q120 98 240 112 L240 150 L0 150 Z" fill="#232624"/>
+    <path d="M18 128 l14 4 l9 -3 M196 124 l-12 6 l-4 9 M120 140 l10 -3" stroke="#0007" stroke-width="1.2" fill="none"/>
+    <path d="M0 122 Q120 110 240 122" stroke="#ffffff10" stroke-width="2" stroke-dasharray="10 9" fill="none"/>
+    <g transform="translate(212 104)"><path d="M-9 14 L-6 0 L6 0 L9 14 Z" fill="#2a2c28"/><path d="M-6 2 L6 2 L5.4 5 L-5.4 5 Z M-4.8 8 L4.8 8 L4.2 11 L-4.2 11 Z" fill="#c9a24a" opacity=".85"/></g>
     ${fig}
   </svg>`;
 }
@@ -74,54 +81,87 @@ export interface RegelArgs {
   bild?: (a: Art) => string | null;
 }
 
+/** 23.12. (Niklas: „mach alles schöner und bisschen mehr in Richtung Zombie Apokalypse“): eine Gestaltung für Startmenü, Regelwerk,
+ *  Pause (menue.ts) und Lager (lagermenue.ts) – verlassene Stadt am Abend: Asphalt, Beton, verblasstes Warngelb, kein Blut, kein Comic.
+ *  Farben, Abstände, Schrift und Knöpfe stehen nur hier; die drei Menüs nehmen die Klassen rd-… und die Variablen --rd-…
+ *  Am Handy sind alle Knöpfe mindestens 44 px hoch und breit. */
+const GESTALT = `
+:root { --rd-text: #e6e2d6; --rd-blass: #e6e2d6a3; --rd-gelb: #d8b450; --rd-gelb-hell: #eed894; --rd-gruen: #8cbc74; --rd-rost: #d27a52;
+  --rd-feld: #ffffff09; --rd-feld-rand: #ffffff17; --rd-linie: #ffffff12; --rd-rahmen: #d8b4504d;
+  --rd-r: 10px; --rd-r-klein: 7px; --rd-schrift: system-ui, 'Segoe UI', Roboto, sans-serif; --rd-knopf: 44px; }
+.rd-tafel { position: relative; box-sizing: border-box; color: var(--rd-text); font-family: var(--rd-schrift); border-radius: var(--rd-r);
+  background: linear-gradient(180deg, #1d211ef7, #121513f7); border: 1px solid var(--rd-rahmen); box-shadow: 0 0 0 1px #0009, 0 22px 60px #000d, inset 0 1px 0 #ffffff12; }
+.rd-tafel::before { content: ''; position: absolute; left: 14px; right: 14px; top: -1px; height: 3px; border-radius: 0 0 3px 3px; pointer-events: none; opacity: .55;
+  background: repeating-linear-gradient(-45deg, var(--rd-gelb) 0 9px, #0000 9px 18px); }
+.rd-titel { margin: 0; font: 900 34px/1 var(--rd-schrift); letter-spacing: .14em; text-transform: uppercase; color: var(--rd-text); text-shadow: 0 2px 0 #000, 0 0 22px #0009; }
+.rd-titel span { color: var(--rd-gelb); }
+.rd-marke { font: 700 11px/1.2 var(--rd-schrift); letter-spacing: .12em; text-transform: uppercase; color: var(--rd-blass); }
+.rd-knopf { box-sizing: border-box; min-height: var(--rd-knopf); min-width: var(--rd-knopf); display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  padding: 10px 16px; border: 1px solid #ffffff22; border-radius: var(--rd-r-klein); background: #ffffff0e; color: var(--rd-text);
+  font: 700 14px/1.2 var(--rd-schrift); letter-spacing: .04em; text-align: center; cursor: pointer; transition: background .12s, border-color .12s; }
+.rd-knopf:hover:not(:disabled) { background: #ffffff1a; border-color: #d8b45070; }
+.rd-knopf:focus-visible, .rd-reiter button:focus-visible { outline: 2px solid var(--rd-gelb); outline-offset: 2px; }
+.rd-knopf:disabled { opacity: .4; cursor: default; }
+.rd-knopf.haupt { background: linear-gradient(180deg, #ddba58, #b38f34); border-color: #f2dc98; color: #17150e; font-size: 16px; font-weight: 850; letter-spacing: .09em; text-transform: uppercase;
+  box-shadow: 0 4px 18px #d8b4502e, inset 0 1px 0 #ffffff55; }
+.rd-knopf.haupt:hover:not(:disabled) { background: linear-gradient(180deg, #e8c766, #c09a3c); }
+.rd-knopf.gut { background: linear-gradient(180deg, #5d8a4c, #46693a); border-color: #8cbc7488; color: #f1f5ea; }
+.rd-knopf.gut:hover:not(:disabled) { background: linear-gradient(180deg, #6a9a58, #507842); }
+.rd-knopf.warn { background: #0000; border-color: #d27a5288; color: #eaa384; }
+.rd-knopf.warn:hover:not(:disabled) { background: #d27a521c; }
+.rd-knopf.klein { padding: 8px 14px; font-size: 13px; }
+.rd-knopf kbd, .rd-tafel kbd { font: 700 11px/1.3 var(--rd-schrift); padding: 1px 6px; border-radius: 4px; background: #0007; border: 1px solid #ffffff30; border-bottom-width: 2px; color: var(--rd-text); white-space: nowrap; }
+.rd-knopf.haupt kbd { background: #0000002e; border-color: #0004; color: #17150e; }
+.rd-reiter { display: flex; flex-wrap: wrap; gap: 2px 4px; border-bottom: 1px solid var(--rd-linie); }
+.rd-reiter button { box-sizing: border-box; min-height: var(--rd-knopf); border: 0; background: none; color: var(--rd-blass); font: 700 13px/1.2 var(--rd-schrift); letter-spacing: .04em;
+  padding: 8px 12px; cursor: pointer; border-bottom: 2px solid #0000; margin-bottom: -1px; white-space: nowrap; }
+.rd-reiter button:hover { color: var(--rd-text); }
+.rd-reiter button.an, .rd-reiter button[data-an] { color: var(--rd-gelb-hell); border-bottom-color: var(--rd-gelb); background: #d8b4500d; }
+.rd-feld { border-radius: var(--rd-r-klein); background: var(--rd-feld); border: 1px solid var(--rd-feld-rand); }
+`;
+let gestaltDa = false;
+/** gemeinsame Gestaltung einmal einhängen (Startmenü, Regelwerk, Pause, Lager) */
+export function gestaltEinmal() { if (gestaltDa) return; gestaltDa = true; const s = document.createElement('style'); s.textContent = GESTALT; document.head.prepend(s); }
+
 const CSS = `
-.sm-grund { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 18px; box-sizing: border-box;
-  background: radial-gradient(120% 90% at 50% 0%, #2a1f3a 0%, #120e1a 55%, #07060b 100%); color: #f1ece2; font-family: system-ui, sans-serif; overflow: auto; transition: opacity .35s; }
+.sm-grund { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 18px; box-sizing: border-box; overflow: auto; transition: opacity .35s;
+  background: radial-gradient(70% 45% at 18% 100%, #8a8a7424, #0000 70%), radial-gradient(60% 40% at 85% 96%, #7c836a1e, #0000 70%),
+    radial-gradient(120% 90% at 50% 0%, #2b302c 0%, #151816 55%, #0a0b0a 100%);
+  color: var(--rd-text); font-family: var(--rd-schrift); }
 .sm-grund.weg { opacity: 0; pointer-events: none; }
-.sm-grund::before { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: .5;
-  background-image: radial-gradient(1px 1px at 12% 18%, #fff8, transparent), radial-gradient(1px 1px at 72% 12%, #fff6, transparent), radial-gradient(1.5px 1.5px at 38% 8%, #fff7, transparent),
-  radial-gradient(1px 1px at 88% 30%, #fff5, transparent), radial-gradient(1px 1px at 22% 40%, #fff4, transparent), radial-gradient(1px 1px at 58% 26%, #fff5, transparent); }
-.sm-tafel { position: relative; width: min(980px, 100%); border-radius: 18px; padding: 22px 24px 18px; box-sizing: border-box;
-  background: linear-gradient(180deg, #1d1828f2, #120f19f2); border: 1px solid #d9a85a66; box-shadow: 0 0 0 1px #00000088, 0 18px 60px #000c, inset 0 1px 0 #ffe3a933; }
-.sm-tafel::after { content: ''; position: absolute; inset: 6px; border-radius: 13px; border: 1px solid #d9a85a22; pointer-events: none; }
+.sm-tafel { width: min(980px, 100%); padding: 22px 24px 18px; }
 .sm-kopf { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
-.sm-kopf h1 { margin: 0; font-size: 40px; line-height: 1; letter-spacing: .06em; font-weight: 900; text-shadow: 0 3px 14px #000;
-  background: linear-gradient(180deg, #fff3d0, #e0b060 60%, #b07a30); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.sm-kopf h1 span { background: linear-gradient(180deg, #ff9a8a, #e04848 60%, #9a2020); -webkit-background-clip: text; background-clip: text; }
-.sm-kopf p { margin: 6px 0 0; opacity: .72; font-size: 14px; }
-.sm-frist { min-width: 46px; height: 46px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font: 800 20px system-ui;
-  border: 2px solid #e0b060; color: #ffe3a9; box-shadow: 0 0 18px #e0b06055; }
+.sm-kopf p { margin: 8px 0 0; color: var(--rd-blass); font-size: 14px; }
+.sm-frist { min-width: 46px; height: 46px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font: 800 20px var(--rd-schrift);
+  border: 2px solid var(--rd-gelb); color: var(--rd-gelb-hell); }
 .sm-karten { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
-.sm-karte { position: relative; display: flex; flex-direction: column; text-align: left; padding: 0; border-radius: 14px; overflow: hidden; cursor: pointer;
-  background: #1a1622; border: 1px solid #ffffff1f; color: inherit; font: inherit; transition: transform .15s, border-color .15s, box-shadow .15s; }
-.sm-karte:hover { transform: translateY(-3px); border-color: #e0b06099; }
-.sm-karte[data-an] { border-color: #ffd27a; box-shadow: 0 0 0 2px #ffd27a, 0 0 26px #ffb02e66; transform: translateY(-3px); }
+.sm-karte { position: relative; display: flex; flex-direction: column; text-align: left; padding: 0; border-radius: var(--rd-r); overflow: hidden; cursor: pointer;
+  background: #181b19; border: 1px solid var(--rd-feld-rand); color: inherit; font: inherit; transition: transform .15s, border-color .15s, box-shadow .15s; }
+.sm-karte:hover { transform: translateY(-2px); border-color: #d8b45088; }
+.sm-karte:focus-visible { outline: 2px solid var(--rd-gelb); outline-offset: 2px; }
+.sm-karte[data-an] { border-color: var(--rd-gelb); box-shadow: 0 0 0 1px var(--rd-gelb), 0 0 24px #d8b45033; transform: translateY(-2px); }
 .sm-karte .bild { display: block; aspect-ratio: 16 / 10; }
 .sm-karte .bild svg { width: 100%; height: 100%; display: block; }
 .sm-karte .band { position: absolute; top: 8px; left: 8px; display: flex; gap: 6px; align-items: center; }
-.sm-karte kbd { font: 700 11px system-ui; padding: 2px 6px; border-radius: 5px; background: #000a; border: 1px solid #ffffff33; color: #fff; }
-.sm-karte .name { padding: 10px 12px 0; font-size: 21px; font-weight: 850; letter-spacing: .03em; }
-.sm-karte .zeile { padding: 3px 12px 0; font-size: 12.5px; opacity: .75; min-height: 34px; }
-.sm-karte .zahlen { display: flex; gap: 0; margin: 10px 12px 12px; border-radius: 9px; overflow: hidden; border: 1px solid #ffffff14; }
-.sm-karte .zahlen span { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 6px 2px; background: #ffffff08; }
-.sm-karte .zahlen span + span { border-left: 1px solid #ffffff12; }
-.sm-karte .zahlen small { font-size: 10px; opacity: .6; text-transform: uppercase; letter-spacing: .06em; }
-.sm-karte .zahlen b { font-size: 16px; color: #ffe3a9; }
-.sm-gruppe { margin-top: 14px; padding: 10px 14px; border-radius: 11px; background: #ffffff08; border: 1px solid #ffffff14; font-size: 13px; line-height: 1.5; display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
-.sm-gruppe b { color: #ffe3a9; }
-.sm-fuss { display: flex; gap: 10px; margin-top: 16px; align-items: center; }
-.sm-knopf { border: 0; border-radius: 11px; padding: 13px 22px; font: 800 16px system-ui; color: #fff; cursor: pointer; background: #ffffff18; letter-spacing: .02em; }
-.sm-knopf:hover { background: #ffffff28; }
-.sm-knopf.haupt { flex: 1; background: linear-gradient(180deg, #e05a3a, #b0301e); box-shadow: 0 4px 18px #e0503a55, inset 0 1px 0 #ffffff44; font-size: 18px; }
-.sm-knopf.haupt:hover { background: linear-gradient(180deg, #f06a48, #c03a26); }
-.sm-knopf.klein { padding: 8px 14px; font-size: 13px; }
-.sm-hinweis { font-size: 12px; opacity: .6; margin-top: 10px; text-align: center; }
+.sm-karte .name { padding: 10px 12px 0; font-size: 19px; font-weight: 850; letter-spacing: .1em; text-transform: uppercase; }
+.sm-karte[data-an] .name { color: var(--rd-gelb-hell); }
+.sm-karte .zeile { padding: 4px 12px 0; font-size: 13px; line-height: 1.35; color: var(--rd-blass); min-height: 35px; }
+.sm-karte .zahlen { display: flex; margin: 10px 12px 12px; border-radius: var(--rd-r-klein); overflow: hidden; border: 1px solid var(--rd-feld-rand); }
+.sm-karte .zahlen span { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 6px 2px; background: var(--rd-feld); }
+.sm-karte .zahlen span + span { border-left: 1px solid var(--rd-linie); }
+.sm-karte .zahlen small { font-size: 10px; color: var(--rd-blass); text-transform: uppercase; letter-spacing: .08em; }
+.sm-karte .zahlen b { font-size: 16px; color: var(--rd-gelb-hell); }
+.sm-gruppe { margin-top: 14px; padding: 8px 8px 8px 14px; min-height: 44px; box-sizing: border-box; font-size: 13px; line-height: 1.45; display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.sm-gruppe b { color: var(--rd-gelb-hell); }
+.sm-fuss { display: flex; gap: 10px; margin-top: 14px; align-items: stretch; }
+.sm-fuss .haupt { flex: 1; }
+.sm-hinweis { font-size: 12px; color: var(--rd-blass); margin-top: 10px; text-align: center; }
 @media (max-width: 760px) {
   .sm-grund { align-items: flex-start; padding: 10px; }
-  .sm-tafel { padding: 14px 14px 12px; }
-  .sm-kopf h1 { font-size: 28px; }
+  .sm-tafel { padding: 16px 14px 12px; }
+  .sm-kopf { margin-bottom: 12px; } .sm-kopf .rd-titel { font-size: 24px; } .sm-kopf p { font-size: 13px; }
   .sm-karten { grid-template-columns: repeat(2, 1fr); gap: 8px; }
-  .sm-karte .name { font-size: 17px; padding-top: 7px; }
+  .sm-karte .name { font-size: 16px; padding-top: 7px; }
   .sm-karte .zeile { display: none; }
   .sm-karte .zahlen { margin: 7px 8px 8px; }
   .sm-karte .zahlen b { font-size: 14px; }
@@ -129,44 +169,48 @@ const CSS = `
 }
 @media (max-height: 520px) and (min-width: 600px) {
   .sm-grund { align-items: flex-start; padding: 6px; }
-  .sm-tafel { padding: 10px 14px 8px; }
-  .sm-karte .bild { aspect-ratio: 16 / 6.5; }
+  .sm-tafel { padding: 10px 14px 10px; }
+  .sm-karten { grid-template-columns: repeat(4, 1fr); gap: 8px; } .sm-karte .bild { aspect-ratio: 16 / 8.5; }
   .sm-karte .zeile, .sm-kopf p, .sm-hinweis, .sm-karte kbd { display: none; }
-  .sm-karte .name { font-size: 16px; padding-top: 5px; }
+  .sm-karte .name { font-size: 15px; padding-top: 5px; }
   .sm-karte .zahlen { margin: 5px 8px 7px; } .sm-karte .zahlen span { padding: 3px 2px; } .sm-karte .zahlen b { font-size: 13px; }
-  .sm-kopf h1 { font-size: 22px; } .sm-kopf { margin-bottom: 8px; }
-  .sm-gruppe { margin-top: 8px; padding: 6px 10px; font-size: 11.5px; }
-  .sm-fuss { margin-top: 8px; } .sm-knopf { padding: 9px 16px; } .sm-knopf.haupt { font-size: 16px; }
+  .sm-kopf .rd-titel { font-size: 22px; } .sm-kopf { margin-bottom: 8px; }
+  .sm-gruppe { margin-top: 8px; padding: 4px 6px 4px 10px; font-size: 12px; }
+  .sm-fuss { margin-top: 8px; }
 }
 /* Regelwerk */
-.rw-grund { position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; background: #000b; backdrop-filter: blur(4px); color: #f1ece2; font-family: system-ui, sans-serif; }
-.rw-tafel { width: min(900px, 100%); height: min(640px, 100%); display: flex; flex-direction: column; border-radius: 16px; overflow: hidden;
-  background: linear-gradient(180deg, #1d1828, #120f19); border: 1px solid #d9a85a66; box-shadow: 0 18px 60px #000c; }
-.rw-kopf { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px 0; }
-.rw-kopf h2 { margin: 0; font-size: 22px; letter-spacing: .05em; color: #ffe3a9; }
-.rw-reiter { display: flex; gap: 4px; padding: 12px 14px 0; overflow-x: auto; border-bottom: 1px solid #ffffff14; flex-shrink: 0; }
-.rw-reiter button { border: 0; background: transparent; color: #f1ece2aa; font: 700 13px system-ui; padding: 9px 12px; border-radius: 9px 9px 0 0; cursor: pointer; white-space: nowrap; }
-.rw-reiter button[data-an] { background: #ffffff12; color: #ffe3a9; box-shadow: inset 0 -2px 0 #ffd27a; }
-.rw-inhalt { flex: 1; overflow: auto; padding: 16px 18px 20px; font-size: 14px; line-height: 1.55; }
-.rw-inhalt h3 { margin: 16px 0 6px; font-size: 15px; color: #ffe3a9; } .rw-inhalt h3:first-child { margin-top: 0; }
-.rw-inhalt p { margin: 4px 0 8px; opacity: .88; }
+.rw-grund { position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; background: #000b; backdrop-filter: blur(4px); color: var(--rd-text); font-family: var(--rd-schrift); }
+.rw-tafel { width: min(900px, 100%); height: min(640px, 100%); display: flex; flex-direction: column; overflow: hidden; }
+.rw-kopf { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px 0; }
+.rw-kopf h2 { margin: 0; font-size: 20px; letter-spacing: .12em; text-transform: uppercase; color: var(--rd-gelb-hell); }
+.rw-reiter { padding: 8px 14px 0; flex-shrink: 0; }
+.rw-inhalt { flex: 1; overflow: auto; padding: 16px 18px 20px; font-size: 14px; line-height: 1.55; overflow-wrap: break-word; }
+.rw-inhalt h3 { margin: 18px 0 6px; font-size: 13px; letter-spacing: .1em; text-transform: uppercase; color: var(--rd-gelb-hell); } .rw-inhalt h3:first-child { margin-top: 0; }
+.rw-inhalt p { margin: 4px 0 8px; color: #e6e2d6e0; }
 .rw-gitter { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
-.rw-ding { display: flex; gap: 10px; padding: 10px; border-radius: 11px; background: #ffffff08; border: 1px solid #ffffff14; }
-.rw-ding .b { width: 48px; height: 48px; flex-shrink: 0; border-radius: 9px; background: radial-gradient(circle at 50% 40%, #ffffff1c, #0000); display: flex; align-items: center; justify-content: center; color: #ffe3a9; }
+.rw-ding { display: flex; gap: 10px; padding: 10px; border-radius: var(--rd-r-klein); background: var(--rd-feld); border: 1px solid var(--rd-feld-rand); }
+.rw-ding .b { width: 48px; height: 48px; flex-shrink: 0; border-radius: var(--rd-r-klein); background: radial-gradient(circle at 50% 40%, #ffffff1c, #0000); display: flex; align-items: center; justify-content: center; color: var(--rd-gelb-hell); }
 .rw-ding .b img { width: 100%; height: 100%; object-fit: contain; } .rw-ding .b svg { width: 26px; height: 26px; }
-.rw-ding b { display: block; font-size: 14px; } .rw-ding small { display: block; font-size: 12px; opacity: .7; line-height: 1.4; }
+.rw-ding b { display: block; font-size: 14px; } .rw-ding small { display: block; font-size: 12px; color: var(--rd-blass); line-height: 1.4; }
 .rw-tab { width: 100%; border-collapse: collapse; font-size: 13px; }
-.rw-tab th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; opacity: .6; padding: 6px 8px; border-bottom: 1px solid #ffffff1f; }
-.rw-tab td { padding: 7px 8px; border-bottom: 1px solid #ffffff0c; }
-.rw-stufe { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 8px; vertical-align: -1px; box-shadow: 0 0 8px currentColor; }
+.rw-tab th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--rd-blass); padding: 6px 8px; border-bottom: 1px solid var(--rd-feld-rand); }
+.rw-tab td { padding: 7px 8px; border-bottom: 1px solid var(--rd-linie); }
+.rw-stufe { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 8px; vertical-align: -1px; }
 .rw-ablauf { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 8px 0 12px; }
-.rw-ablauf div { padding: 8px; border-radius: 9px; background: #ffffff0a; text-align: center; font-size: 12px; }
-.rw-ablauf div b { display: block; font-size: 13px; } .rw-ablauf div.nacht { background: #3a4a8a33; }
-.rw-fuss { padding: 10px 18px; border-top: 1px solid #ffffff14; display: flex; justify-content: flex-end; }
-@media (max-width: 620px) { .rw-ablauf { grid-template-columns: repeat(2, 1fr); } }
+.rw-ablauf div { padding: 8px; border-radius: var(--rd-r-klein); background: var(--rd-feld); border: 1px solid var(--rd-linie); text-align: center; font-size: 12px; }
+.rw-ablauf div b { display: block; font-size: 13px; } .rw-ablauf div.nacht { background: #2c3a4a40; }
+.rw-fuss { padding: 10px 18px; border-top: 1px solid var(--rd-linie); display: flex; justify-content: flex-end; }
+@media (max-width: 620px) {
+  .rw-grund { padding: 8px; } .rw-tafel { height: 100%; } .rw-tab td { overflow-wrap: anywhere; } .rw-kopf { padding: 10px 12px 0; } .rw-reiter { padding: 6px 8px 0; } .rw-reiter button { padding: 8px 9px; font-size: 12.5px; }
+  .rw-inhalt { padding: 12px 12px 16px; font-size: 13.5px; }
+  .rw-ablauf { grid-template-columns: repeat(2, 1fr); }
+  .rw-tab { font-size: 12px; } .rw-tab th { padding: 5px 4px; font-size: 10px; letter-spacing: .02em; } .rw-tab td { padding: 6px 4px; }
+  .rw-tab .rw-ding { gap: 4px !important; } .rw-tab .rw-ding .b { width: 24px !important; height: 24px !important; }
+}
+@media (max-height: 520px) { .rw-grund { padding: 6px; } .rw-fuss { display: none; } .rw-kopf { padding: 8px 14px 0; } .rw-inhalt { padding: 10px 16px 14px; } }
 `;
 let cssDa = false;
-function cssEinmal() { if (cssDa) return; cssDa = true; const s = document.createElement('style'); s.textContent = CSS; document.head.appendChild(s); }
+function cssEinmal() { gestaltEinmal(); if (cssDa) return; cssDa = true; const s = document.createElement('style'); s.textContent = CSS; document.head.appendChild(s); }
 
 const zahl = (v: number, st = 0) => (Math.round(v * 10 ** st) / 10 ** st).toString().replace('.', ',');
 
@@ -228,9 +272,9 @@ export function regelwerkOeffnen(a: RegelArgs = {}, reiter = 'ablauf') {
         .map(([k, t]) => `<tr><td style="width:150px"><b>${k}</b></td><td>${t}</td></tr>`).join('')}</table>
       <p style="margin-top:10px">Controller geht auch. Am Handy liegen die Knöpfe auf dem Bild.</p>`],
   ];
-  g.innerHTML = `<div class="rw-tafel"><div class="rw-kopf"><h2>Regelwerk</h2><button class="sm-knopf klein" data-zu>Schließen</button></div>
-    <div class="rw-reiter">${REITER.map(([id, n]) => `<button data-r="${id}">${n}</button>`).join('')}</div><div class="rw-inhalt"></div>
-    <div class="rw-fuss"><button class="sm-knopf klein" data-zu>Schließen</button></div></div>`;
+  g.innerHTML = `<div class="rw-tafel rd-tafel"><div class="rw-kopf"><h2>Regelwerk</h2><button class="rd-knopf klein" data-zu>Schließen</button></div>
+    <div class="rw-reiter rd-reiter">${REITER.map(([id, n]) => `<button data-r="${id}">${n}</button>`).join('')}</div><div class="rw-inhalt"></div>
+    <div class="rw-fuss"><button class="rd-knopf klein" data-zu>Schließen</button></div></div>`;
   const inhalt = g.querySelector('.rw-inhalt')!;
   const zeigen = (id: string) => {
     const r = REITER.find((x) => x[0] === id) ?? REITER[0];
@@ -263,18 +307,18 @@ export function startmenue(a: StartArgs): Promise<Modus> {
     let wahl: Modus = a.vorwahl;
     const g = document.createElement('div'); g.className = 'sm-grund'; g.id = 'startmenue';
     const lobby = a.gruppeLobby !== null;
-    g.innerHTML = `<div class="sm-tafel" role="dialog" aria-label="Teamgröße wählen">
-      <header class="sm-kopf"><div><h1>GÖTTINGEN <span>RAID</span></h1><p>Wähle deine Teamgröße. Die Stadt lädt im Hintergrund.</p></div>${lobby ? '<span class="sm-frist" aria-live="polite"></span>' : ''}</header>
+    g.innerHTML = `<div class="sm-tafel rd-tafel" role="dialog" aria-label="Teamgröße wählen">
+      <header class="sm-kopf"><div><h1 class="rd-titel">GÖTTINGEN <span>RAID</span></h1><p>Wähle deine Teamgröße. Die Stadt lädt im Hintergrund.</p></div>${lobby ? '<span class="sm-frist" aria-live="polite"></span>' : ''}</header>
       <div class="sm-karten">${MODI.map((m, i) => `<button type="button" class="sm-karte" data-modus="${m.id}" aria-label="${m.name}: ${TEAMGROESSE[m.id]} je Team, ${PLAETZE / TEAMGROESSE[m.id]} Teams">
         <span class="bild">${modusBild(TEAMGROESSE[m.id], m.id)}</span><span class="band"><kbd>${i + 1}</kbd></span>
         <span class="name">${m.name}</span><span class="zeile">${m.zeile}</span>
         <span class="zahlen"><span><small>Je Team</small><b>${TEAMGROESSE[m.id]}</b></span><span><small>Teams</small><b>${PLAETZE / TEAMGROESSE[m.id]}</b></span><span><small>Plätze</small><b>${PLAETZE}</b></span></span>
       </button>`).join('')}</div>
-      <div class="sm-gruppe">${lobby
+      <div class="sm-gruppe rd-feld">${lobby
         ? `<span>Du kommst mit deiner <b>Gruppe${a.gruppeLobby ? ` (${a.gruppeLobby})` : ''}</b> aus der Lobby: ihr landet im selben Team. Wählt alle dieselbe Größe – sonst seid ihr in verschiedenen Runden.</span>`
-        : a.link ? `<span>Mit Freunden: Link teilen – wer ihn öffnet und <b>dieselbe Größe</b> wählt, kommt in dein Team. Mehr Freunde als Plätze bilden ein eigenes Team.</span><button class="sm-knopf klein" data-link>Link kopieren</button>`
+        : a.link ? `<span>Mit Freunden: Link teilen – wer ihn öffnet und <b>dieselbe Größe</b> wählt, kommt in dein Team. Mehr Freunde als Plätze bilden ein eigenes Team.</span><button class="rd-knopf klein" data-link>Link kopieren</button>`
         : '<span>Freie Plätze füllen Bots.</span>'}</div>
-      <div class="sm-fuss"><button class="sm-knopf" data-regeln>Regelwerk</button><button class="sm-knopf haupt" data-los>Los</button></div>
+      <div class="sm-fuss"><button class="rd-knopf" data-regeln>Regelwerk</button><button class="rd-knopf haupt" data-los>Los</button></div>
       <div class="sm-hinweis">1 bis 4 oder klicken · Enter startet</div>
     </div>`;
     document.body.appendChild(g);

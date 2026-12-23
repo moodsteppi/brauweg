@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { api } from '../api';
+import { tf } from '../i18n/einsetzen';
 
 /**
  * Die Golfkurse mit Sternen — für Golf in der Gruppe und die Golf-Reise.
@@ -104,7 +105,7 @@ export function inselVon(id: string): string {
 
 export function Sterne({ n }: { n: number }): React.JSX.Element {
   return (
-    <span className="gg-sterne" aria-label={`${n} von 3 Sternen`}>
+    <span className="gg-sterne" aria-label={tf('sg.golf.sterne', { n })}>
       {[0, 1, 2].map((i) => (
         <i key={i} data-an={i < n || undefined}>
           ★

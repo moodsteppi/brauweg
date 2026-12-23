@@ -2,6 +2,7 @@
 // Glas. Der Stoff steckt als Nummer an jeder Ecke (_daten aus werkzeug/autos), Farbe und Schaden kommen je Wagen. Himmel, Häuserkante
 // und Straße spiegeln sich gerechnet: die Umgebungskarte der Szene ist dafür viel zu dunkel (environmentIntensity 0,06).
 import * as THREE from 'three';
+import { LATERNEN_GLSL, laternenUniforms } from '../laternen.ts';
 
 export const einheit = {
   uTag: { value: 1 }, uZeit: { value: 0 }, uNormalen: { value: 0 }, uSonne: { value: new THREE.Vector3(0.4, 0.7, 0.3) }, uSchilder: { value: null as THREE.Texture | null },
@@ -171,15 +172,16 @@ const FLAECHE_LICHT = /* glsl */`
     totalEmissiveRadiance += umgebung(R, vWelt, gRauh) * (F0 + (max(vec3(glatt), F0) - F0) * fr) * mix(0.25, 1.0, glatt) * dunkel * gSpiegel * 0.95;
     if (gKlar > 0.01) totalEmissiveRadiance += umgebung(R, vWelt, 0.03) * (0.045 + 0.95 * fr) * gKlar * dunkel;
     totalEmissiveRadiance += gLeucht;
+    totalEmissiveRadiance += diffuseColor.rgb * laternenlicht(vWelt) * (0.65 + 0.35 * N.y) * (1.0 - 0.6 * gMetall) * mix(0.35, 1.0, ao); // wie imLaternenlicht: sonst stünden Wagen unter der Laterne schwarz
   }`;
 
 export function blechStoff(handy: boolean): THREE.Material {
   const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.5, metalness: 0, clearcoat: handy ? 0 : 1, clearcoatRoughness: 0.06 });
   (m as unknown as { allowOverride: boolean }).allowOverride = false; // im Normalendurchgang (GTAO) selbst zeichnen: Räder und Türen bewegt nur dieser Shader
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, einheit);
+    Object.assign(s.uniforms, einheit); laternenUniforms(s.uniforms);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${ECKE}\n${TEIL_ORT}`).replace('#include <beginnormal_vertex>', ECKE_START).replace('#include <begin_vertex>', ECKE_ORT);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${FLAECHE}\nvec3 qD(vec4 q, vec3 v) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${LATERNEN_GLSL}\n${FLAECHE}\nvec3 qD(vec4 q, vec3 v) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }`)
       .replace('#include <color_fragment>', FLAECHE_FARBE)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRauh;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = gMetall;')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>

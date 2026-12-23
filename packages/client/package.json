@@ -16,6 +16,7 @@
     "@brauweg/broremote-kern": "*",
     "@brauweg/flyingbro-kern": "*",
     "@brauweg/manufaktur-kern": "*",
+    "@brauweg/schuhkarton-kern": "*",
     "@dimforge/rapier2d-compat": "0.21.0",
     "@fontsource-variable/nunito": "^5.3.0",
     "@fontsource/lilita-one": "^5.3.0",

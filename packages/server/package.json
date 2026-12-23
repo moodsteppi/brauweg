@@ -16,6 +16,7 @@
     "@brauweg/broremote-kern": "*",
     "@brauweg/raid-kern": "*",
     "@brauweg/royale-kern": "*",
+    "@brauweg/schuhkarton-kern": "*",
     "@brauweg/flyingbro-kern": "*",
     "@brauweg/game-api": "*",
     "@brauweg/game-brochess": "*",
