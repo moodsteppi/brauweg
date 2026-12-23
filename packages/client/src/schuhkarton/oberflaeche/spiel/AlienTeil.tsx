@@ -6,8 +6,8 @@ import type { GeschenkArt, WunschArt } from '@brauweg/schuhkarton-kern/typen';
 import { t } from '../../../i18n';
 import { tf } from '../../../i18n/einsetzen';
 import { wunschName } from '../../text';
-import type { Anzeigelage, Wunschregal } from './anzeigelage';
-import { Auge, DingBild, Lupenbild, Paketbild, WunschBild, Zurueckbild } from './Bilder';
+import type { Anzeigelage, Eingriffe, Wunschregal } from './anzeigelage';
+import { Auge, DingBild, Kippbild, Lupenbild, Paketbild, Schuettelbild, Wandbild, WunschBild, Zurueckbild } from './Bilder';
 import { beimDruck } from './druck';
 import { dingName, nutzenVon, wunschKurz } from './texte';
 
@@ -50,6 +50,30 @@ export function AlienKnoepfe({ regalOffen, rest, ziel, onRegal, onPruefen }: { r
         <kbd>{regalOffen ? 'Esc' : 1}</kbd>
       </button>
     </>
+  );
+}
+
+/** Kippen, Schütteln, Wand: Jeder Knopf steht nur da, solange die Regel ihn zulässt. */
+export function Eingriffsknoepfe({ eingriffe: e, onKippen, onSchuetteln, onWand }: { eingriffe: Eingriffe; onKippen: () => void; onSchuetteln: () => void; onWand: () => void }): ReactNode {
+  if (e.kippen === null && e.schuetteln === null && e.wand === null) return null;
+  return (
+    <div className="sks-knoepfe sks-eingriffe" role="group" aria-label={t('schuhkarton.spiel.eingriffe')}>
+      {e.wand && (
+        <button type="button" className="sks-gross" {...beimDruck(onWand)}>
+          <Wandbild hoch={e.wand.hoch} /><span className="sks-name">{t(e.wand.hoch ? 'schuhkarton.spiel.wandAb' : 'schuhkarton.spiel.wandZu')}</span><kbd>5</kbd>
+        </button>
+      )}
+      {e.kippen !== null && (
+        <button type="button" className="sks-gross" {...beimDruck(onKippen)}>
+          <Kippbild /><span className="sks-name">{t('schuhkarton.spiel.kippen')}</span><kbd>3</kbd>
+        </button>
+      )}
+      {e.schuetteln !== null && (
+        <button type="button" className="sks-gross" {...beimDruck(onSchuetteln)}>
+          <Schuettelbild /><span className="sks-name">{t('schuhkarton.spiel.schuetteln')}</span><kbd>4</kbd>
+        </button>
+      )}
+    </div>
   );
 }
 

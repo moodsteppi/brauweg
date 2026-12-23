@@ -63,6 +63,16 @@ describe('Mensch', () => {
     expect(getan).toHaveLength(2);
   });
 
+  it('warnt vor der Hand und vor dem Kippen in Worten', () => {
+    const s = sicht('mensch', (x) => { wuensche(x); x.teile['alien-hand'] = { anlauf: { art: 'mensch', x: 1, z: 1, anteil: 0.2 }, ziel: x.ich.mensch }; });
+    const { neu } = zeige(s);
+    expect(screen.getByRole('alert')).toHaveTextContent('Die Hand greift nach dir!');
+    neu(sicht('mensch', (x) => { wuensche(x); x.teile.kippen = { ankuendigung: -1 }; }));
+    expect(screen.getByRole('alert')).toHaveTextContent('kippt nach rechts');
+    neu(sicht('mensch', wuensche));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('Q und Ziffer geben eines von vier Zeichen', () => {
     zeige(sicht('mensch', wuensche));
     act(() => tasten.zeichen());
@@ -118,6 +128,35 @@ describe('Alien', () => {
     druecke(/Prüfen/);
     expect(getan).toEqual([]);
     expect(screen.getByText('Halt die Hand erst über ein Möbel.')).toBeInTheDocument();
+  });
+
+  it('Kippen, Schütteln und Wand stehen nur da, wenn die Regel sie erlaubt', () => {
+    zeige(sicht('alien', (s) => { wuensche(s); s.alien.eigen!.kippenFrei = false; s.teile.paket = { schuettelnFrei: false }; }));
+    expect(screen.queryByRole('button', { name: /Kippen/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Schütteln/ })).toBeNull();
+    expect(knopf(/Wand ab/)).toBeInTheDocument();
+    act(() => { expect(tasten.ziffer(3)).toBe(true); });
+    expect(getan).toEqual([]);
+    cleanup();
+    zeige(sicht('alien', (s) => { wuensche(s); s.alien.eigen!.kippenFrei = true; s.alien.waende.links = 1; s.alien.haelt = { art: 'moebel', id: 1, seit: 0 }; }));
+    expect(screen.queryByRole('button', { name: /Kippen/ })).toBeNull();
+    druecke(/Wand zu/);
+    expect(getan).toEqual([{ art: 'wand', wand: 'links', hoch: false }]);
+  });
+
+  it('3, 4 und 5 kippen, schütteln und heben die nächste Wand', () => {
+    const s = sicht('alien', (x) => {
+      wuensche(x);
+      x.alien.eigen!.kippenFrei = true;
+      const m = x.moebel[0]!;
+      Object.assign(m, { zustand: 'normal', getragenVon: null, inDerHand: false, auf: null });
+      for (const o of x.moebel) if (o.auf === m.id) o.auf = null;
+      x.wege.paket.kiste = m.id;
+      x.teile.paket = { schuettelnFrei: true };
+    });
+    zeige(s, { lage: lageAus(s, { x: 0.2, z: 2 }) });
+    act(() => { tasten.ziffer(3); tasten.ziffer(4); tasten.ziffer(5); });
+    expect(getan).toEqual([{ art: 'kippen', richtung: -1 }, { art: 'schuetteln', moebel: s.moebel[0]!.id }, { art: 'wand', wand: 'links', hoch: true }]);
   });
 
   it('blind: keine Knöpfe, dafür Geräusche nach Zimmer', () => {

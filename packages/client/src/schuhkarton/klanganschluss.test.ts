@@ -89,6 +89,19 @@ describe('Lauscher', () => {
     expect(namen(l.hoere(k))).toEqual(['uhr_knapp']);
     expect(l.hoere(weiter(k, (x) => { x.uhr.rest = 9.4; }))).toEqual([]);
   });
+  it('warnt einmal vor dem Griff und vor dem Kippen, das Alien nicht vor der eigenen Hand', () => {
+    const hand = (x: Sicht): void => { x.teile['alien-hand'] = { anlauf: { art: 'moebel', x: 4, z: 2, anteil: 0.1 } }; };
+    const kippt = (x: Sicht): void => { x.teile.kippen = { ankuendigung: 1 }; };
+    const l = new Lauscher(), s = basis();
+    l.hoere(s);
+    const n = weiter(s, hand);
+    expect(l.hoere(n)).toEqual([{ name: 'griff_anlauf', x: 4 }]);
+    expect(l.hoere(weiter(n, () => undefined))).toEqual([]);
+    expect(namen(l.hoere(weiter(weiter(n, () => undefined), kippt)))).toEqual(['kipp_warnung']);
+    const a = new Lauscher(), sa = basis('alien');
+    a.hoere(sa);
+    expect(a.hoere(weiter(sa, hand))).toEqual([]);
+  });
   it('verrät dem Alien nur das Zimmer', () => {
     const l = new Lauscher(), s = basis('alien');
     l.hoere(s);

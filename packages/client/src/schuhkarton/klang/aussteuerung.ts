@@ -59,6 +59,8 @@ export const EREIGNIS_DB: Partial<Record<Ereignisname, number>> = {
   sieg_alien: -20.3,
   zeichen: -16.4,
   uhr_knapp: 0,
+  griff_anlauf: -10,
+  kipp_warnung: -8,
 };
 export const STIMME_DB: Record<'mensch' | 'alien', Partial<Record<Stimmung, number>>> = { mensch: {
   ruhig: -11.4,

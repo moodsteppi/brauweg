@@ -12,7 +12,7 @@ import { gleichzeitig, laenge, zufallAus, type Bahn, type Rezept } from './schic
 import { stimmeRezept, STIMMUNGEN, stimmungAus } from './stimme';
 
 /** Der Auftrag nennt genau diese Namen; Regelkern und Oberfläche verlassen sich darauf. */
-const VERLANGT = 'schritt schleichen ziehen_holz ziehen_teppich stapeln graben brett_loest decke tuer geschenk_landet wunsch_erfuellt herz_verloren pruefen fund leer hochheben absetzen zappeln kippen rutschen aufwachen lampe wecker fernseher ball kiste_zu kiste_schuetteln ausgebrochen becher gefangen sieg_mensch sieg_alien zeichen uhr_knapp'.split(' ');
+const VERLANGT = 'schritt schleichen ziehen_holz ziehen_teppich stapeln graben brett_loest decke tuer geschenk_landet wunsch_erfuellt herz_verloren pruefen fund leer hochheben absetzen zappeln kippen rutschen aufwachen lampe wecker fernseher ball kiste_zu kiste_schuetteln ausgebrochen becher gefangen sieg_mensch sieg_alien zeichen uhr_knapp griff_anlauf kipp_warnung'.split(' ');
 const SAATEN = Array.from({ length: 25 }, (_, i) => i + 1);
 
 const stimmenVon = (r: Rezept): number => gleichzeitig(r.map((s) => ({ von: s.ab, bis: s.ab + s.dauer })));

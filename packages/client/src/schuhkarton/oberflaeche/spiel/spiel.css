@@ -62,6 +62,10 @@
 .sk .sks-geschenk, .sk .sks-geschenk:hover:not(:disabled) { background: var(--senf); }
 .sk .sks-geschenk[aria-pressed='true'] { background: var(--creme); }
 
+/* Kippen, Schütteln, Wand: links unten, weit weg von Geschenk und Prüfen. */
+.sks-eingriffe { right: auto; left: calc(var(--links) + 4px); }
+.sk .sks-knoepfe.sks-eingriffe .sks-gross { min-width: 104px; height: 88px; padding: 4px 10px; }
+
 .sks-gesten { position: absolute; right: 0; bottom: calc(var(--tat) + 22px); display: flex; gap: 8px; }
 .sk .sks-gesten button { width: 76px; height: 78px; border-radius: 20px; font-size: 13px; }
 
@@ -95,6 +99,9 @@
 .sk .sks-dringend { bottom: auto; top: calc(var(--oben) + 62px); }
 .sks-menue { position: absolute; top: calc(var(--oben) + 60px); left: var(--links); display: grid; gap: 8px; width: min(300px, 80%); padding: 14px; border: 2px solid var(--tinte); border-radius: 20px; background: var(--creme); pointer-events: auto; }
 .sks-menue p { font-size: 15px; }
+
+.sk .sks-warnung { padding: 10px 22px; border: 3px solid var(--creme); background: #a83a1c; color: #fff; font-size: 21px; animation: sks-warnen 0.35s ease-in-out infinite alternate; }
+@keyframes sks-warnen { to { transform: translateX(-50%) scale(1.06); } }
 
 /* ------------------------------------------------ Blick des Alien als Rand: gestrichelt, glatt, gezackt */
 .sks-rand { position: absolute; inset: 0; }
@@ -160,6 +167,9 @@ html .sks-lupe canvas { display: block; width: 100%; height: 100%; zoom: 1; }
   .sk .sks-uhr, .sks-ziel { min-height: 48px; }
   .sk .sks-knoepfe .sks-gross { min-width: 104px; height: 82px; padding: 4px 10px; }
   .sk .sks-gross .sk-bild { width: 32px; height: 32px; }
+  .sk .sks-knoepfe.sks-eingriffe .sks-gross { min-width: 88px; height: 74px; padding: 4px 8px; }
+  .sks-eingriffe { gap: 8px; }
+  .sks-eingriffe .sks-name { font-size: 14px; }
   .sks-wahl { gap: 6px; }
   .sk .sks-wahl .sks-karte { width: 112px; padding: 5px 8px; font-size: 15px; }
   .sk .sks-wahl .sks-karte[aria-pressed='true'] { padding: 3px 6px; }
@@ -204,6 +214,8 @@ html .sks-lupe canvas { display: block; width: 100%; height: 100%; zoom: 1; }
   .sks-gesten { gap: 4px; }
   .sk .sks-gesten button { width: 72px; }
   .sk .sks-knoepfe .sks-gross { min-width: 84px; }
+  /* Hochkant ist unten kein Platz für fünf: Die drei stehen über der ersten Reihe. */
+  .sks-eingriffe { bottom: calc(var(--unten) + 112px); }
   .sks-regal .sks-karten { right: calc(var(--rechts) + 96px); gap: 6px; }
   .sk .sks-regal .sks-karte { padding: 5px 4px; }
   .sks-regal .sks-karte b { font-size: 14px; }
