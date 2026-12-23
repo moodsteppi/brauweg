@@ -107,6 +107,16 @@ export const FUNKTIONEN = [
 
 export type Funktion = (typeof FUNKTIONEN)[number];
 
+/**
+ * Echtzeitspiele ohne API-Route und ohne Eintrag in der Registry. Gesperrt werden sie, indem index.ts ihr
+ * Gateway gar nicht erst anmeldet; in FUNKTIONEN verlangte die Prüfung eine Route, die es nicht gibt.
+ * Ohne `UMFANG` (staging) an, in der Produktion aus, bis die Kennung dort in der Liste steht.
+ */
+export const ECHTZEITSPIELE = [
+  /** Schuhkarton (packages/schuhkarton-kern, src/realtime/schuhkarton.ts). */
+  'schuhkarton',
+] as const;
+
 export interface Umfang {
   /** Keine Liste gesetzt: alles an. */
   readonly alles: boolean;
@@ -151,7 +161,7 @@ export function umfangAusUmgebung(
     .map((teil) => teil.trim().toLowerCase())
     .filter((teil) => teil.length > 0);
   if (teile.length === 0) return { umfang: ALLES, unbekannt: [] };
-  const gueltig = new Set<string>([...bekannt, ...FUNKTIONEN]);
+  const gueltig = new Set<string>([...bekannt, ...FUNKTIONEN, ...ECHTZEITSPIELE]);
   return {
     // Unbekanntes bleibt drin: Es schaltet nichts frei, und eine Kennung,
     // die erst mit dem naechsten Deploy dazukommt, wirkt dann sofort.

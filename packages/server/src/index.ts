@@ -26,6 +26,7 @@ import { IceGateway } from './realtime/ice.js';
 import { BroRemoteGateway } from './realtime/broremote.js';
 import { RaidGateway } from './realtime/raid.js';
 import { RoyaleGateway } from './realtime/royale.js';
+import { SchuhkartonGateway } from './realtime/schuhkarton.js';
 import { PartyRuntime } from './runtime/party.js';
 import { Vermittlung } from './suche/vermittlung.js';
 import { zufallsFensterDauer } from './suche/schlange.js';
@@ -275,8 +276,13 @@ async function main(): Promise<void> {
     new RoyaleGateway(app.server, config.env === 'development' ? [] : [config.publicUrl, ...APP_ORIGINS],
       [resolve(CLIENT_DIR, 'raid'), resolve(here, '../../../client/public/raid')]);
   }
+  // Schuhkarton (23.12.2026, erst nur staging): Aliens halten Menschen im Puppenhaus, docs/SCHUHKARTON.md.
+  const schuhkarton = imUmfang(umfang, 'schuhkarton')
+    ? new SchuhkartonGateway(app.server, config.env === 'development' ? [] : [config.publicUrl, ...APP_ORIGINS])
+    : null;
   app.server.on('upgrade', (anfrage, socket) => {
-    if (!['/ws', '/ws/broremote', '/ws/ice', '/ws/tanks-online', '/ws/raid', '/ws/royale'].includes(anfrage.url?.split('?')[0] ?? '')) {
+    // Ohne Gateway fehlt auch der Pfad: Sonst bliebe die Verbindung offen, statt mit 404 zu enden.
+    if (!['/ws', '/ws/broremote', '/ws/ice', '/ws/tanks-online', '/ws/raid', '/ws/royale', ...(schuhkarton ? ['/ws/schuhkarton'] : [])].includes(anfrage.url?.split('?')[0] ?? '')) {
       socket.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n');
     }
   });
@@ -403,6 +409,7 @@ async function main(): Promise<void> {
     await broremote.close();
     await ice.close();
     await tanksOnline.close();
+    await schuhkarton?.close();
     await gateway.close();
     await app.close();
     // Nach `app.close`, damit auch die letzten Anfragen noch mitzaehlen, und

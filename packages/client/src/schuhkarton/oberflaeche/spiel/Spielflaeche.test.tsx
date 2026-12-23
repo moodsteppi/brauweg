@@ -1,0 +1,151 @@
+import { Runde } from '@brauweg/schuhkarton-kern/runde';
+import type { Aktion, Sicht } from '@brauweg/schuhkarton-kern/typen';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { kopfAus, type Kopf } from '../../netz';
+import { Spielablauf } from '../../spielablauf';
+import { Anzeige, type AnzeigeProps, type Tasten } from './Anzeige';
+import { lageAus } from './anzeigelage';
+import { vergissVibration } from './fuehlbar';
+import { Spielflaeche } from './Spielflaeche';
+
+const sicht = (rolle: 'mensch' | 'alien', aendere: (s: Sicht) => void = () => undefined): Sicht => {
+  const r = new Runde({ startwert: 3, sitze: [{ rolle: 'alien', name: 'A', bot: rolle !== 'alien' }, { rolle: 'mensch', name: 'M', bot: rolle === 'alien' }, { rolle: 'mensch', name: 'N', bot: true }] });
+  for (let i = 0; i < 5; i++) r.schritt();
+  const s = structuredClone(r.sichtFuer(rolle === 'alien' ? 0 : 1));
+  aendere(s);
+  return s;
+};
+const wuensche = (s: Sicht): void => { s.wuensche.gewaehlt = ['weich', 'spielen']; s.wuensche.erfuellt = [false, false]; };
+let getan: Aktion[], tasten: Tasten;
+const zeige = (s: Sicht, mehr: Partial<AnzeigeProps> = {}): { neu: (x: Sicht) => void } => {
+  tasten = { zeichen: () => undefined, ziffer: () => false, geschenk: () => undefined, pruefen: () => undefined };
+  const bau = (x: Sicht): React.ReactElement => (
+    <Anzeige kopf={kopfAus(x)} verbindung="offen" lage={lageAus(x, x.moebel[0] ?? null)} druck="los" tasten={tasten} tu={(a) => getan.push(a)}
+      onRunter={() => undefined} onHoch={() => undefined} onVerlassen={() => undefined} geraeusche={null} {...mehr} />);
+  const r = render(bau(s));
+  return { neu: (x) => r.rerender(bau(x)) };
+};
+const knopf = (name: RegExp | string): HTMLElement => screen.getByRole('button', { name });
+const druecke = (name: RegExp | string): void => { fireEvent.pointerDown(knopf(name)); };
+
+beforeEach(() => { getan = []; localStorage.clear(); vergissVibration(); });
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); });
+
+describe('Mensch', () => {
+  const wahl = (s: Sicht): void => {
+    s.wuensche = { gewaehlt: [], erfuellt: [], geheim: { angebot: ['weich', 'spielen', 'geraeusch', 'staerkung'], stimmen: {} } };
+  };
+
+  it('zeigt Uhr, Wünsche und genau zwei Knöpfe', () => {
+    zeige(sicht('mensch', wuensche));
+    expect(screen.getByRole('timer')).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Eure Wünsche' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button').map((b) => b.className)).toEqual(['sks-uhr', 'sks-klein', 'sks-tat']);
+  });
+
+  it('eine Stimme gilt sofort und weicht nach einer Sekunde wieder dem Server', () => {
+    vi.useFakeTimers();
+    zeige(sicht('mensch', wahl));
+    druecke(/Weich/);
+    expect(getan).toEqual([{ art: 'wunsch', wunsch: 'weich' }]);
+    expect(knopf(/Weich/)).toHaveAttribute('aria-pressed', 'true');
+    act(() => { vi.advanceTimersByTime(1100); });
+    expect(knopf(/Weich/)).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('mehr als zwei Stimmen schickt der Knopf gar nicht erst', () => {
+    zeige(sicht('mensch', wahl));
+    act(() => { tasten.ziffer(1); });
+    act(() => { tasten.ziffer(2); });
+    act(() => { tasten.ziffer(3); });
+    expect(getan).toHaveLength(2);
+  });
+
+  it('Q und Ziffer geben eines von vier Zeichen', () => {
+    zeige(sicht('mensch', wuensche));
+    act(() => tasten.zeichen());
+    expect(within(screen.getByRole('group')).getAllByRole('button')).toHaveLength(4);
+    act(() => { tasten.ziffer(3); });
+    expect(getan).toEqual([{ art: 'zeichen', zeichen: 'leise' }]);
+    expect(screen.queryByRole('group')).toBeNull();
+  });
+
+  it('der Knopf sagt, was Tippen und was Halten tut', () => {
+    const s = sicht('mensch', (x) => { x.teile['handeln-mensch'] = { knopf: { [String(x.ich.mensch)]: { tippen: 'feder', halten: 'ziehen', stand: null } } }; });
+    zeige(s);
+    expect(knopf(/Feder holen/)).toHaveTextContent('Halten: Ziehen');
+    cleanup();
+    zeige(s, { druck: 'haelt' });
+    expect(knopf(/^Ziehen/)).toHaveTextContent('gedrückt halten');
+  });
+
+  it.each([['weg', { schautWeg: true }], ['schlaeft', { wach: false }]] as const)('zeigt den Blick „%s“ als Rand und sagt ihn Vorlesern', (blick, alien) => {
+    zeige(sicht('mensch', (s) => Object.assign(s.alien, alien)));
+    expect(document.querySelector('.sks-rand')).toHaveAttribute('data-blick', blick);
+    expect(document.querySelector('.sks-rand .sks-vorleser')).not.toBeEmptyDOMElement();
+  });
+});
+
+describe('Alien', () => {
+  it('das Regal steht sofort da, drei Dinge mit je einem Satz, und schenkt', () => {
+    zeige(sicht('alien', wuensche));
+    druecke(/Geschenk/);
+    expect(getan).toEqual([{ art: 'regal', auf: true }]);
+    const karten = document.querySelectorAll('.sks-regal .sks-karte');
+    expect(karten).toHaveLength(3);
+    fireEvent.pointerDown(screen.getByRole('tab', { name: /Spiel/ }));
+    druecke(/^Ball/);
+    expect(getan.at(-1)).toEqual({ art: 'schenken', wunsch: 'spielen', ding: 'ball' });
+    expect(document.querySelector('.sks-regal')).toBeNull();
+  });
+
+  it('prüft das Möbel unter der Hand, und nur solange noch etwas übrig ist', () => {
+    const s = sicht('alien', wuensche);
+    zeige(s);
+    act(() => tasten.pruefen());
+    expect(getan).toEqual([{ art: 'pruefen', moebel: lageAus(s, s.moebel[0]!).ziel!.id }]);
+    cleanup(); getan = [];
+    zeige(sicht('alien', (x) => { wuensche(x); x.alien.eigen!.pruefungenRest = 0; }));
+    expect(knopf(/Prüfen|prüfen/)).toBeDisabled();
+    act(() => tasten.pruefen());
+    expect(getan).toEqual([]);
+  });
+
+  it('ohne Möbel unter der Hand sagt es, was fehlt, statt zu verpuffen', () => {
+    zeige(sicht('alien', (s) => { wuensche(s); s.moebel = []; }));
+    druecke(/Prüfen/);
+    expect(getan).toEqual([]);
+    expect(screen.getByText('Halt die Hand erst über ein Möbel.')).toBeInTheDocument();
+  });
+
+  it('blind: keine Knöpfe, dafür Geräusche nach Zimmer', () => {
+    zeige(sicht('alien', (s) => { s.blind = true; s.uhr.phase = 'nacht'; s.alien.wach = false; s.laerm.grob = [{ zimmer: 1, stufe: 3, um: s.zeit }]; }));
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+    expect(screen.getByRole('img', { name: 'Geräusch aus Zimmer 1' }).children).toHaveLength(3);
+  });
+});
+
+describe('Menü', () => {
+  it('Escape öffnet es, Vibration lässt sich ausschalten', () => {
+    Object.defineProperty(navigator, 'vibrate', { value: vi.fn(() => true), configurable: true });
+    zeige(sicht('mensch', wuensche));
+    fireEvent.keyDown(window, { key: 'Escape' });
+    const schalter = screen.getByRole('switch');
+    fireEvent.click(schalter);
+    expect(schalter).toHaveAttribute('aria-checked', 'false');
+    fireEvent.click(knopf('Weiterspielen'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    Reflect.deleteProperty(navigator, 'vibrate');
+  });
+});
+
+it('Spielflaeche: ohne WebGL bleiben Uhr und Knöpfe, und es steht da, warum', () => {
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  const s = sicht('mensch', wuensche), ablauf = new Spielablauf(() => undefined), kopf: Kopf = kopfAus(s);
+  ablauf.empfange(s, 0);
+  render(<Spielflaeche kopf={kopf} lage="offen" ablauf={ablauf} tu={(a) => getan.push(a)} onVerlassen={() => undefined} />);
+  expect(screen.getByRole('alert')).toHaveTextContent('WebGL');
+  expect(document.querySelector('.sks-tat')).toBeInTheDocument();
+});

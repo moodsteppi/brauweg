@@ -1,0 +1,107 @@
+/* Schuhkarton: eigenes Papier-und-Tinte-Kleid. Alles hängt unter .sk, damit nichts in die übrige App abfärbt. */
+.sk {
+  --papier: #efe6d2; --tinte: #2d2a32; --blaugrau: #5f97a8; --blattgruen: #a9cf8f;
+  --terrakotta: #c2604f; --senf: #dba63c; --pflaume: #7a3358; --creme: #fbf7ec;
+  --links: max(12px, env(safe-area-inset-left)); --rechts: max(12px, env(safe-area-inset-right));
+  --oben: max(8px, env(safe-area-inset-top)); --unten: max(12px, env(safe-area-inset-bottom));
+  color: var(--tinte); font: 600 16px/1.35 'Nunito Variable', system-ui, sans-serif; color-scheme: light;
+}
+.sk-seite { min-height: 100dvh; background: var(--papier); padding: calc(var(--oben) + 8px) var(--rechts) calc(var(--unten) + 12px) var(--links); display: grid; justify-items: center; align-content: start; }
+.sk-blatt { width: 100%; max-width: 560px; display: grid; gap: 16px; }
+.sk h1, .sk h2, .sk p { margin: 0; }
+.sk h1 { font-size: 30px; font-weight: 900; }
+.sk h2 { font-size: 16px; font-weight: 800; margin-bottom: 8px; }
+.sk small { font-size: 13px; font-weight: 700; opacity: 0.75; }
+.sk button {
+  min-height: 48px; min-width: 48px; padding: 8px 18px; border: 2px solid var(--tinte); border-radius: 14px;
+  background: var(--creme); color: var(--tinte); font: inherit; font-weight: 800; cursor: pointer; touch-action: manipulation;
+}
+.sk button:hover:not(:disabled) { border-color: var(--tinte); background: #fff; }
+.sk button:active:not(:disabled) { transform: translateY(1px); }
+.sk button:focus-visible, .sk input:focus-visible, .sk a:focus-visible { outline: 3px solid var(--blaugrau); outline-offset: 2px; }
+.sk button:disabled { opacity: 0.5; cursor: default; }
+.sk button.sk-haupt, .sk button.sk-haupt:hover:not(:disabled) { background: var(--senf); }
+.sk button.sk-rot, .sk button.sk-rot:hover { background: var(--terrakotta); color: #fff; }
+.sk input { min-height: 48px; margin-top: 4px; padding: 8px 12px; border: 2px solid var(--tinte); border-radius: 12px; background: var(--creme); color: var(--tinte); font: inherit; font-size: 17px; }
+.sk-feld { margin: 0; color: var(--tinte); font-size: 15px; font-weight: 800; }
+.sk-titel { display: flex; align-items: center; gap: 12px; }
+.sk-zurueck { display: grid; place-items: center; width: 48px; height: 48px; margin-left: -10px; color: var(--tinte); }
+.sk svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.sk-vorrede { font-size: 17px; }
+.sk-reihe { display: flex; gap: 12px; align-items: end; }
+.sk-reihe > .sk-feld { flex: 1; min-width: 0; }
+.sk-code-feld { letter-spacing: 0.18em; text-transform: uppercase; }
+.sk .sk-hinweis { padding: 10px 14px; border-radius: 12px; background: #e3d6b8; }
+.sk-code { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 12px; padding: 12px 16px; border: 2px solid var(--tinte); border-radius: 16px; background: var(--creme); }
+.sk-code small { grid-column: 1; }
+.sk-code strong { grid-column: 1; font-size: 32px; font-weight: 900; letter-spacing: 0.1em; line-height: 1.1; user-select: text; }
+.sk-code button { grid-column: 2; grid-row: 1 / span 2; }
+.sk-leute { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.sk-leute li { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; padding: 6px 14px; border-radius: 12px; background: var(--creme); }
+.sk-leute li > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sk-leute .sk-bot { background: none; box-shadow: inset 0 0 0 2px #cdbf9f; }
+.sk-leute li[data-weg] { opacity: 0.65; }
+.sk-wahl { display: flex; flex-wrap: wrap; gap: 8px; }
+.sk-wahl button { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sk .sk-wahl button[aria-checked='true'] { background: var(--blaugrau); color: #14242a; opacity: 1; }
+.sk-fuss { justify-content: space-between; align-items: center; margin-top: 4px; }
+.sk-fuss .sk-haupt { flex: 1; max-width: 320px; font-size: 18px; }
+
+/* ------------------------------------------------ Runde */
+.sk-spiel { position: fixed; inset: 0; overflow: hidden; background: var(--papier); user-select: none; -webkit-user-select: none; }
+.sk-flaeche, .sk-szene, .sk-schleier { position: absolute; inset: 0; }
+.sk-flaeche { touch-action: none; overflow: hidden; }
+/* Die Szene misst ihre Fläche selbst; der Ausgleich für den PC-Zoom (styles.css) würde sie verkleinern. */
+html .sk-szene canvas { display: block; width: 100%; height: 100%; zoom: 1; }
+/* Alien: hell und scharf nur, wo es hinschaut. Alles daneben weiß das Gerät ohnehin nur ungefähr. */
+.sk-schleier {
+  --sk-x: 50%; --sk-y: 50%; --sk-rx: 0.1%; --sk-ry: 0.1%;
+  pointer-events: none; background: #1d1b2b8c;
+  -webkit-mask-image: radial-gradient(ellipse var(--sk-rx) var(--sk-ry) at var(--sk-x) var(--sk-y), transparent 82%, #000 112%);
+  mask-image: radial-gradient(ellipse var(--sk-rx) var(--sk-ry) at var(--sk-x) var(--sk-y), transparent 82%, #000 112%);
+}
+[data-guete='hoch'] .sk-schleier { backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+.sk-schleier[data-blind] { background: #14121fd9; }
+.sk-stick { position: absolute; width: 104px; height: 104px; margin: -52px 0 0 -52px; border: 3px solid var(--creme); border-radius: 50%; background: #2d2a3240; pointer-events: none; }
+.sk-stick[hidden] { display: none; }
+.sk-knauf { position: absolute; inset: 26px; border: 2px solid var(--tinte); border-radius: 50%; background: var(--creme); }
+
+.sk-anzeige { position: absolute; inset: 0; pointer-events: none; }
+.sk-anzeige button { pointer-events: auto; }
+.sk-anzeige .sk-weg { position: absolute; top: var(--oben); left: var(--links); padding: 0; display: grid; place-items: center; width: 48px; }
+.sk-uhr { position: absolute; top: var(--oben); left: 50%; transform: translateX(-50%); display: flex; align-items: baseline; gap: 10px; padding: 6px 18px; border: 2px solid var(--tinte); border-radius: 999px; background: var(--creme); white-space: nowrap; }
+.sk-uhr b { font-size: 24px; font-weight: 900; line-height: 1.2; font-variant-numeric: tabular-nums; }
+[data-phase='nacht'] .sk-uhr { background: #35314d; color: var(--creme); }
+[data-phase='tischflucht'] .sk-uhr { background: var(--terrakotta); color: #fff; }
+.sk-ziel { position: absolute; top: var(--oben); right: var(--rechts); display: grid; justify-items: end; gap: 2px; max-width: 32%; padding: 6px 14px; border: 2px solid var(--tinte); border-radius: 14px; background: var(--creme); font-size: 15px; font-weight: 800; line-height: 1.2; text-align: right; }
+.sk-ziel .sk-erfuellt { text-decoration: line-through; opacity: 0.6; }
+.sk-ziel .sk-leer { opacity: 0.75; }
+.sk-herzen { display: flex; align-items: center; gap: 6px; font-size: 22px; font-weight: 900; }
+.sk .sk-herz { fill: var(--terrakotta); stroke: var(--tinte); stroke-width: 2; }
+.sk-knoepfe { position: absolute; right: calc(var(--rechts) + 4px); bottom: var(--unten); display: flex; align-items: end; gap: 14px; }
+.sk-knoepfe button { position: relative; touch-action: none; font-size: 15px; }
+.sk .sk-knoepfe .sk-gross { width: 108px; height: 108px; padding: 4px; border-radius: 50%; background: var(--senf); font-size: 17px; }
+.sk .sk-knoepfe .sk-klein { min-width: 84px; height: 64px; padding: 4px 12px; border-radius: 20px; }
+.sk .sk-knoepfe button[aria-pressed='true'] { background: var(--blaugrau); }
+.sk-knoepfe kbd { display: none; }
+@media (pointer: fine) {
+  .sk-knoepfe kbd { display: block; font: inherit; font-size: 13px; opacity: 0.7; }
+}
+.sk .sk-meldung { position: absolute; top: calc(var(--oben) + 60px); left: 50%; transform: translateX(-50%); max-width: 80%; padding: 8px 16px; border-radius: 12px; background: var(--tinte); color: var(--creme); text-align: center; }
+.sk-frage, .sk-ende { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(420px, 90%); padding: 18px; border: 2px solid var(--tinte); border-radius: 18px; background: var(--creme); pointer-events: auto; }
+.sk-frage { display: flex; flex-wrap: wrap; gap: 12px; }
+.sk .sk-frage p { flex-basis: 100%; }
+.sk-frage button { flex: 1; }
+.sk-ende { position: fixed; z-index: 2; display: grid; gap: 12px; }
+.sk .sk-ende h2 { margin: 0; font-size: 26px; font-weight: 900; }
+.sk-ende .sk-haupt { flex: 1; }
+.sk .sk-quer { display: none; }
+@media (orientation: portrait) and (max-width: 600px) {
+  .sk .sk-quer { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; background: var(--papier); font-size: 20px; font-weight: 800; text-align: center; z-index: 3; }
+}
+@media (max-height: 420px) {
+  .sk .sk-knoepfe .sk-gross { width: 92px; height: 92px; }
+  .sk .sk-knoepfe .sk-klein { height: 56px; }
+  /* In der Mitte oben sitzen die Augen des Alien; auf flachen Bildschirmen weicht die Uhr zur Seite. */
+  .sk-uhr { left: calc(var(--links) + 60px); transform: none; min-height: 48px; align-items: center; }
+}
