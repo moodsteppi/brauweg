@@ -1,0 +1,142 @@
+/**
+ * Die Minispiele des Alien zum Selbstspielen: Dahinter läuft eine echte Runde, jeder Zug geht durch `leseAktion` wie über die
+ * Leitung. Ohne Schalter wählt man unten ein Spiel und sieht danach Zeit und Fehler. Schalter in der Adresse:
+ *   spiel=kessel|fliege|suppe|kabel|socken   sofort dieses
+ *   ab=ruf|geht|weg                          Stufe, in der es losgeht (Voreinstellung ruf)
+ *   punkte=<n>                               so viele gute Züge sind schon getan
+ *   fehler=1                                 immer wieder ein falscher Zug, für Bilder
+ *   verzug=<ms je Richtung>   saat=<Zahl>   en=1   ohnearena=1
+ * Auf `window.probe` liegen die Runde, jeder gesendete Zug und die Zeiten.
+ */
+import { useSyncExternalStore, type ReactNode } from 'react';
+import { createRoot } from 'react-dom/client';
+
+import { leseAktion } from '@brauweg/schuhkarton-kern/jagd/protokoll';
+import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
+import type { Aktion, PflichtStufe, Sicht, SpielArt, SpielSicht, SpielZug } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { SPIELE, TAKT } from '@brauweg/schuhkarton-kern/jagd/werte';
+
+import '@fontsource-variable/nunito';
+import '../../../styles.css';
+import '../../schuhkarton.css';
+import { setzeSprachwahl } from '../../../i18n';
+import { Minispiel } from '../minispiele/Minispiel';
+
+const wahl = new URLSearchParams(location.search);
+const verzug = Math.max(0, Number(wahl.get('verzug')) || 0);
+if (wahl.has('en')) setzeSprachwahl('en');
+const NAMEN: Record<SpielArt, string> = { kessel: 'Kessel', fliege: 'Fliege', suppe: 'Suppe', kabel: 'Kabel', socken: 'Socken' };
+const STUFEN: readonly PflichtStufe[] = ['ruf', 'geht', 'weg', 'kommt'];
+
+let saat = Number(wahl.get('saat')) || 1;
+/** Eine Runde, in der dieses Spiel als Erstes ruft, vorgespult bis zur gewünschten Stufe. */
+function rundeMit(art: SpielArt, ab: PflichtStufe): Runde {
+  for (;;) {
+    const r = new Runde({ startwert: saat++, sitze: [{ rolle: 'alien', name: 'Alien', bot: false }, { rolle: 'mensch', name: 'Mensch', bot: true }, { rolle: 'mensch', name: 'Mensch', bot: true }] });
+    while (!r.welt.alien.pflicht && !r.vorbei) r.schritt();
+    if (r.welt.alien.pflicht?.spiel !== art) continue;
+    while (STUFEN.indexOf(r.welt.alien.pflicht!.stufe) < STUFEN.indexOf(ab)) r.schritt();
+    return r;
+  }
+}
+
+const eigen = (r: Runde): NonNullable<NonNullable<Sicht['alien']['pflicht']>['eigen']> | undefined => r.sichtFuer(0, r.letztesEreignis).alien.pflicht?.eigen;
+/** Ein guter oder falscher Zug, wo man ihn der Aufgabe ansieht. */
+function zugFuer(a: SpielSicht, gut: boolean): SpielZug | null {
+  if (a.art === 'fliege') return { spiel: 'fliege', x: gut ? a.x : a.x > 0.5 ? 0 : 1, y: a.y };
+  if (a.art === 'kabel') {
+    const kabel = a.verbunden.indexOf(null), k = a.kabel[kabel];
+    return k ? { spiel: 'kabel', kabel, stecker: a.stecker.findIndex((s, i) => !a.verbunden.includes(i) && (s.form === k.form) === gut) } : null;
+  }
+  if (a.art === 'socken') for (let i = 0; i < 9; i++) for (let j = i + 1; j < 9; j++) {
+    const eine = a.socken[i]!, andere = a.socken[j]!;
+    if (!eine.weg && !andere.weg && (eine.muster === andere.muster) === gut) return { spiel: 'socken', a: i, b: j };
+  }
+  return null;
+}
+function spieleVor(r: Runde, punkte: number): void {
+  let nr = eigen(r)?.nr ?? 0, winkel = 0;
+  const tu = (zug: SpielZug): void => { r.handeln(0, { art: 'spiel', nr: ++nr, zug }); };
+  for (let i = 0; i < 15 * TAKT; i++) {
+    const a = eigen(r)?.aufgabe;
+    if (!a) return;
+    const stand = a.art === 'kessel' ? a.voll : a.art === 'fliege' ? a.runde : a.art === 'suppe' ? a.runden : a.art === 'kabel' ? a.verbunden.filter((v) => v !== null).length : a.socken.filter((s) => s.weg).length / 2;
+    if (stand >= punkte) return;
+    if (a.art === 'kessel') {
+      if (a.haeltSeit === null) tu({ spiel: 'kessel', haelt: true });
+      else if (a.becher && (r.welt.zeit - a.haeltSeit) * a.becher.tempo >= (a.becher.von + a.becher.bis) / 2) tu({ spiel: 'kessel', haelt: false });
+    } else if (a.art === 'suppe') {
+      winkel += 0.36;
+      tu({ spiel: 'suppe', winkel: Math.atan2(Math.sin(winkel), Math.cos(winkel)) });
+    } else if (i % 6 === 5) { const zug = zugFuer(a, true); if (zug) tu(zug); }
+    r.schritt();
+  }
+}
+
+interface Zeit { spiel: SpielArt; sekunden: number | null; fehler: number }
+const probe: { runde: Runde | null; getan: { a: Aktion; um: number }[]; zeiten: Zeit[]; starte(art: SpielArt, ab?: PflichtStufe): void } = { runde: null, getan: [], zeiten: [], starte };
+Object.assign(window, { probe });
+
+let sicht: Sicht | null = null, fehler = 0, gesperrt = false, beendet = false;
+const hoerer = new Set<() => void>();
+const spaeter = (f: () => void): void => { if (verzug > 0) setTimeout(f, verzug); else f(); };
+const zeige = (s: Sicht | null): void => { sicht = s; for (const f of hoerer) f(); };
+const tu = (a: Aktion): void => {
+  probe.getan.push({ a, um: performance.now() });
+  const r = probe.runde;
+  spaeter(() => { const sauber = leseAktion(JSON.parse(JSON.stringify(a))); if (sauber && r === probe.runde) r?.handeln(0, sauber); });
+};
+
+function starte(art: SpielArt, ab: PflichtStufe = 'ruf'): void {
+  const r = rundeMit(art, ab);
+  spieleVor(r, Number(wahl.get('punkte')) || 0);
+  probe.runde = r;
+  fehler = 0; gesperrt = false; beendet = false;
+}
+function schritt(): void {
+  const r = probe.runde;
+  if (!r) return;
+  r.schritt();
+  const p = r.welt.alien.pflicht, e = eigen(r);
+  if (e && e.sperre > 0 && !gesperrt) fehler++;
+  gesperrt = (e?.sperre ?? 0) > 0;
+  if (wahl.has('fehler') && e?.aufgabe && e.sperre === 0 && r.welt.takt % 24 === 0) {
+    const zug = e.aufgabe.art === 'suppe' ? null : zugFuer(e.aufgabe, false);
+    if (zug) r.handeln(0, { art: 'spiel', nr: e.nr + 1, zug });
+    else if (e.aufgabe.art === 'kessel') { r.handeln(0, { art: 'spiel', nr: e.nr + 1, zug: { spiel: 'kessel', haelt: true } }); r.handeln(0, { art: 'spiel', nr: e.nr + 2, zug: { spiel: 'kessel', haelt: false } }); }
+    else for (let i = 1; i < 9; i++) r.handeln(0, { art: 'spiel', nr: e.nr + i, zug: { spiel: 'suppe', winkel: (i % 2 ? -1 : 1) * (Math.PI / 4) } });
+  }
+  if (p?.stufe === 'weg' && p.fertigUm !== null && !beendet) { beendet = true; probe.zeiten.push({ spiel: p.spiel, sekunden: Math.round((p.fertigUm - p.seit) * 100) / 100, fehler }); }
+  if (p?.stufe === 'kommt' && !beendet) { beendet = true; probe.zeiten.push({ spiel: p.spiel, sekunden: null, fehler }); }
+  if (!p) probe.runde = null;
+  const s = p ? structuredClone(r.sichtFuer(0, r.letztesEreignis)) : null;
+  spaeter(() => zeige(s));
+}
+let faellig = performance.now();
+setInterval(() => {
+  const um = performance.now();
+  if (um - faellig > 1000) faellig = um;
+  while (faellig <= um) { faellig += 1000 / TAKT; schritt(); }
+}, 10);
+
+function Probe(): ReactNode {
+  const s = useSyncExternalStore((f) => { hoerer.add(f); return () => { hoerer.delete(f); }; }, () => sicht);
+  const z = probe.zeiten.at(-1);
+  return (
+    <div className="sk">
+      {!wahl.has('ohnearena') && <iframe id="arena" title="Arena" src="./arena.html?bild=alien" />}
+      <div className="sk-spiel" style={{ background: 'none' }}>
+        {!s && (
+          <div className="wahl">
+            {z && <p><span>{NAMEN[z.spiel]}: {z.sekunden === null ? 'liegen geblieben' : `${z.sekunden.toFixed(1)} s`}, Fehler: {z.fehler}</span></p>}
+            {SPIELE.map((art) => <button key={art} type="button" data-spiel={art} onClick={() => starte(art)}>{NAMEN[art]}</button>)}
+          </div>
+        )}
+        {s && <Minispiel pflicht={s.alien.pflicht} zeit={s.zeit} tu={tu} />}
+      </div>
+    </div>
+  );
+}
+const erstes = SPIELE.find((a) => a === wahl.get('spiel')), ab = STUFEN.find((a) => a === wahl.get('ab'));
+if (erstes) starte(erstes, ab);
+createRoot(document.getElementById('root')!).render(<Probe />);

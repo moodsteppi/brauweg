@@ -1,0 +1,132 @@
+/* Minispiele des Alien. Alles heißt skm-…, damit sich nichts mit der Anzeige (sks-…) oder dem Rahmen trifft. */
+
+/* ------------------------------------------------ Der Zettel am Rand: oben in der Lücke zwischen Uhr und Ziel */
+.sk .skm-ruf {
+  position: absolute; z-index: 5; top: calc(var(--oben) + 2px); left: 50%; translate: -50% 0; display: flex; align-items: center; gap: 10px;
+  max-width: min(400px, 46%); min-height: 60px; padding: 5px 18px 11px 8px; border: 3px solid var(--tinte); border-radius: 16px; background: var(--creme);
+  font-size: 18px; font-weight: 900; line-height: 1.1; pointer-events: none; overflow: hidden; animation: skm-zettel 0.45s cubic-bezier(0.3, 1.5, 0.5, 1) var(--skm-seit) backwards;
+}
+.sk .skm-rufbild { flex: none; width: 48px; height: 48px; overflow: visible; fill: none; stroke: var(--tinte); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+/* So lange darf die Hand noch zu Ende bringen, was sie tut (WEG.dauer.ruf). */
+.skm-ruf > i { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; background: var(--terrakotta); transform-origin: left; animation: skm-leer 4s linear var(--skm-seit) both; }
+.skm-wackelt { transform-box: fill-box; transform-origin: 50% 100%; animation: skm-wackeln 0.32s ease-in-out infinite alternate; }
+
+/* ------------------------------------------------ Die Seite */
+.skm { position: absolute; inset: 0; z-index: 20; overflow: hidden; perspective: 260vw; perspective-origin: 50% 50%; }
+.skm-schleier { position: absolute; inset: 0; background: #14121f; }
+.skm-seite { position: absolute; inset: 0; overflow: hidden; background: #d9bd8b; transform-origin: 0 50%; backface-visibility: hidden; border-right: 6px solid var(--creme); }
+.skm[data-stufe='weg'] .skm-seite { border-right-color: transparent; }
+/* Licht, das beim Blättern über das Papier läuft. */
+.skm-licht-seite { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: linear-gradient(90deg, #0000 30%, #14121fb0); }
+.skm[data-stufe='geht'] .skm-schleier { animation: skm-blende 0.3s linear var(--skm-seit) both; }
+.skm[data-stufe='geht'] .skm-seite { animation: skm-blaettern 0.85s cubic-bezier(0.45, 0.05, 0.3, 1) calc(var(--skm-seit) + 0.15s) both; }
+.skm[data-stufe='geht'] .skm-licht-seite { animation: skm-blende 0.85s ease-in calc(var(--skm-seit) + 0.15s) both reverse; }
+/* Erst sieht man, dass es geschafft ist, dann klappt es zurück, dann erst wird die Arena scharf. */
+.skm[data-stufe='kommt'] { pointer-events: none; }
+.skm[data-stufe='kommt'] .skm-seite { animation: skm-blaettern 0.8s cubic-bezier(0.6, 0, 0.7, 0.6) calc(var(--skm-seit) + 0.7s) both reverse; }
+.skm[data-stufe='kommt'] .skm-licht-seite { animation: skm-blende 0.8s ease-out calc(var(--skm-seit) + 0.7s) both; }
+.skm[data-stufe='kommt'] .skm-schleier { animation: skm-blende 0.9s ease-in calc(var(--skm-seit) + 1.55s) both reverse; }
+
+.skm-ruettel { position: absolute; inset: 0; }
+.skm-finger { position: absolute; inset: 0; touch-action: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+/* Das Feld liegt neben der Kerbe, die Kulisse läuft darüber hinaus. */
+.sk .skm-bild { position: absolute; left: var(--links); top: var(--oben); width: calc(100% - var(--links) - var(--rechts)); height: calc(100% - var(--oben) - var(--unten)); overflow: visible; stroke: none; stroke-width: 0; stroke-linecap: butt; }
+.sk .skm-funken { pointer-events: none; }
+.skm-hand, .skm-ring { pointer-events: none; }
+
+/* ------------------------------------------------ Satz, Punkte, Zeit */
+.sk .skm-kopf {
+  position: absolute; top: var(--oben); left: 50%; translate: -50% 0; display: flex; align-items: center; gap: 14px; min-height: 42px; padding: 3px 18px 10px; border: 3px solid var(--tinte);
+  border-radius: 14px; background: var(--creme); box-shadow: 0 4px 0 #2d2a3233; overflow: hidden; white-space: nowrap; pointer-events: none;
+}
+.sk .skm-kopf p { font-size: 20px; font-weight: 900; line-height: 1.1; }
+.skm-kopf[data-fertig] p { animation: skm-hupf 0.4s ease-out; }
+.sk .skm-kopf[data-fertig] { background: #d5ebc2; }
+.skm-punkte { display: flex; gap: 5px; }
+.skm-punkte i { width: 15px; height: 15px; border: 2.5px solid var(--tinte); border-radius: 50%; background: #fff; }
+.skm-punkte i[data-an] { background: #6fae4e; animation: skm-punkt 0.35s cubic-bezier(0.3, 1.8, 0.5, 1); }
+.skm-zeit { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; background: #e3d6b8; }
+.skm-zeit i { display: block; height: 100%; background: var(--blaugrau); transform-origin: left; }
+.skm-zeit i[data-laeuft] { animation: skm-ablauf 16s linear var(--skm-seit) both; }
+.skm-zeit i[data-steht] { animation-play-state: paused; }
+@media (min-height: 620px) and (min-width: 1000px) {
+  .sk .skm-kopf { top: calc(var(--oben) + 18px); min-height: 62px; padding: 6px 28px 16px; gap: 22px; border-radius: 20px; }
+  .sk .skm-kopf p { font-size: 30px; }
+  .skm-punkte { gap: 8px; }
+  .skm-punkte i { width: 22px; height: 22px; border-width: 3px; }
+  .skm-zeit { height: 9px; }
+  .sk .skm-ruf { font-size: 22px; }
+}
+
+/* ------------------------------------------------ Gut und falsch */
+.skm-schnipsel { animation: skm-flieg 0.6s cubic-bezier(0.1, 0.7, 0.4, 1) both; }
+.skm-warnrand { position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 0 9px var(--terrakotta), inset 0 0 70px #c2604fcc; opacity: 0; transition: opacity 0.25s; }
+.skm-warnrand[data-an] { opacity: 1; transition: none; }
+.skm-ruettel[data-fehler='a'] { animation: skm-ruetteln-a 0.4s linear; }
+.skm-ruettel[data-fehler='b'] { animation: skm-ruetteln-b 0.4s linear; }
+
+/* ------------------------------------------------ Teile der Bühnen */
+.skm-flamme path { transform-box: fill-box; transform-origin: 50% 100%; animation: skm-flackern 0.28s ease-in-out infinite alternate; }
+.skm-dampf { animation: skm-schweben 1.2s ease-in-out infinite alternate; }
+.skm-pfiff { animation: skm-zittern 0.12s linear infinite alternate; }
+.skm-gruenes-feld { opacity: 0.78; }
+.skm-gruenes-feld[data-drin] { opacity: 1; filter: brightness(1.25); }
+.skm-schiebt-ein { animation: skm-einschieben 0.22s ease-out both; }
+.skm-kommt-an, .skm-taucht-auf { transform-box: fill-box; transform-origin: 50% 100%; animation: skm-auftauchen 0.25s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
+.skm-spritzt path { animation: skm-spritzen 0.35s ease-out both; transform-box: fill-box; transform-origin: 50% 100%; }
+.skm-fluegel { transform-origin: 0 -8px; animation: skm-flattern 0.07s linear infinite alternate; }
+.skm-patsch { animation: skm-patsch 0.4s ease-out both; }
+.skm-taumelt { animation: skm-taumeln 0.7s ease-in both; }
+.skm-lampe { transform-origin: 360px -200px; animation: skm-pendeln 3s ease-in-out infinite alternate; }
+.skm-lampe[data-stoss] { animation: skm-stoss 0.8s ease-out; }
+.skm-aua { animation: skm-zittern 0.1s linear 6 alternate; }
+.skm-blasen > g { transform-box: fill-box; transform-origin: 50% 50%; animation: skm-blubbern 0.8s ease-in-out infinite; }
+.skm-blasen[data-ruhig] { opacity: 0; transition: opacity 0.4s; }
+.skm-schaum { transition: scale 0.35s cubic-bezier(0.5, -0.4, 0.8, 0.6), opacity 0.35s; animation: skm-wabern 0.7s ease-in-out infinite alternate; }
+.skm-schaum[data-weg] { scale: 0; opacity: 0; }
+.skm-dunkel { transition: opacity 0.45s; }
+.skm-licht { animation: skm-blende 0.3s ease-out both; }
+.skm-birne[data-an] .skm-schein { opacity: 0.75; transition: opacity 0.3s; }
+.skm-steckt { animation: skm-stecken 0.25s ease-out; }
+.skm-socke { transition: transform 0.38s cubic-bezier(0.5, -0.2, 0.7, 1); }
+.skm-socke[data-weg] > g { opacity: 0; transition: opacity 0.1s 0.34s; }
+.skm-weht { transform-origin: 0 0; animation: skm-wehen 1.6s ease-in-out infinite alternate; }
+.skm-socke[data-an] .skm-weht { animation: none; scale: 1.13; }
+.skm-nein { transform-origin: 0 0; animation: skm-nein 0.16s linear 4 alternate; }
+
+@keyframes skm-zettel { from { transform: translateY(-140%) rotate(-3deg); } }
+@keyframes skm-leer { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+@keyframes skm-ablauf { 0% { transform: scaleX(1); } 70% { background: var(--blaugrau); } 78% { background: var(--terrakotta); } 100% { transform: scaleX(0); background: var(--terrakotta); } }
+@keyframes skm-blende { from { opacity: 0; } to { opacity: 1; } }
+@keyframes skm-blaettern { from { transform: rotateY(-96deg); visibility: hidden; } 1% { visibility: visible; } to { transform: rotateY(0deg); visibility: visible; } }
+@keyframes skm-hupf { 40% { transform: scale(1.18) rotate(-2deg); } }
+@keyframes skm-punkt { from { transform: scale(0.2); } }
+@keyframes skm-flieg { from { transform: translateY(-14px) scale(1); } 70% { opacity: 1; } to { transform: translateY(-86px) rotate(200deg) scale(0.6); opacity: 0; } }
+@keyframes skm-ruetteln-a { 15% { transform: translate(-9px, 3px); } 35% { transform: translate(8px, -3px); } 55% { transform: translate(-6px, 2px); } 78% { transform: translate(4px, 0); } }
+@keyframes skm-ruetteln-b { 15% { transform: translate(9px, 3px); } 35% { transform: translate(-8px, -3px); } 55% { transform: translate(6px, 2px); } 78% { transform: translate(-4px, 0); } }
+@keyframes skm-wackeln { from { transform: rotate(-5deg); } to { transform: rotate(5deg) translateY(-1px); } }
+@keyframes skm-flackern { from { transform: scaleY(0.86); } to { transform: scaleY(1.12); } }
+@keyframes skm-schweben { to { transform: translateY(-5px); opacity: 0.5; } }
+@keyframes skm-zittern { from { transform: translate(-2px, 1px); } to { transform: translate(2px, -1px); } }
+@keyframes skm-einschieben { from { transform: translateX(90px); opacity: 0; } }
+@keyframes skm-auftauchen { from { transform: scale(0.3); opacity: 0; } }
+@keyframes skm-spritzen { from { transform: scale(0.2) translateY(30px); } }
+@keyframes skm-flattern { from { transform: scaleY(1); } to { transform: scaleY(0.45); } }
+@keyframes skm-patsch { from { transform: scale(0.3); } 50% { transform: scale(1.15); opacity: 1; } to { transform: scale(1.3); opacity: 0; } }
+@keyframes skm-taumeln { 20% { transform: translateY(-14px) rotate(40deg); } to { transform: translateY(260px) rotate(520deg); opacity: 0.9; } }
+@keyframes skm-pendeln { from { transform: rotate(-0.7deg); } to { transform: rotate(0.7deg); } }
+@keyframes skm-stoss { 12% { transform: rotate(6deg); } 35% { transform: rotate(-5deg); } 60% { transform: rotate(3deg); } 82% { transform: rotate(-1.5deg); } }
+@keyframes skm-blubbern { 0% { transform: scale(0.3); opacity: 0; } 35% { opacity: 1; } 80% { transform: scale(1.1); opacity: 1; } 100% { transform: scale(1.35); opacity: 0; } }
+@keyframes skm-wabern { from { transform: scale(0.96, 1.05); } to { transform: scale(1.05, 0.95); } }
+@keyframes skm-stecken { from { opacity: 0.3; } }
+@keyframes skm-wehen { from { transform: rotate(-2.5deg); } to { transform: rotate(2.5deg); } }
+@keyframes skm-nein { from { transform: rotate(-9deg); } to { transform: rotate(9deg); } }
+
+/* Weniger Bewegung: überblenden statt umklappen, Farbe statt Rütteln. Das Vormachen bleibt, denn es erklärt. */
+@media (prefers-reduced-motion: reduce) {
+  .sk .skm-ruf { animation: skm-blende 0.3s linear var(--skm-seit) backwards; }
+  .skm[data-stufe='geht'] .skm-seite { animation: skm-blende 0.6s linear calc(var(--skm-seit) + 0.15s) both; }
+  .skm[data-stufe='kommt'] .skm-seite { animation: skm-blende 0.6s linear calc(var(--skm-seit) + 0.7s) both reverse; }
+  .skm[data-stufe] .skm-licht-seite, .skm-ruettel[data-fehler], .skm-wackelt, .skm-weht, .skm-nein, .skm-lampe, .skm-lampe[data-stoss], .skm-aua, .skm-pfiff, .skm-flamme path, .skm-schaum, .skm-blasen > g, .skm-dampf, .skm-kopf[data-fertig] p { animation: none; }
+  .skm-schnipsel, .skm-taumelt { animation: skm-blende 0.4s linear both reverse; }
+}
