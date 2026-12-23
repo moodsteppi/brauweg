@@ -158,6 +158,7 @@ const BILDER: Record<string, () => void> = {
   tischkantenacht() { zeige(3); licht(0); stelleMenschen([25, 0, 10], [22, 0, 8]); hinterMensch(25, 10, true, zumRand(25, 10)); },
   tischlinks() { zeige(3); licht(1); stelleMenschen([-3, 0, 6.5]); hinterMensch(-3, 6.5, true, zumRand(-3, 6.5)); },
   tischhinten() { zeige(3); licht(1); stelleMenschen([10, 0, -3]); hinterMensch(10, -3, true, zumRand(10, -3)); },
+  tischvorn() { zeige(3); licht(1); stelleMenschen([5, 0, 6.6]); hinterMensch(5, 6.6, true, zumRand(5, 6.6)); },
   schraeg() { zeige(3); licht(1); inZimmer(1); frei(-4, 18, 24, 9.5, 0, 4, 50); },
   schraegnacht() { zeige(3); licht(0); inZimmer(1); frei(-4, 18, 24, 9.5, 0, 4, 50); },
   aussen() { zeige(3); licht(1); stelleMenschen([4, 0, 8]); frei(6, 2.9, 16, 9, 2, 5, 60); },

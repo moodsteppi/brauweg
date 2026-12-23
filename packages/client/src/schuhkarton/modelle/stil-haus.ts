@@ -495,7 +495,8 @@ export class Bastler {
     t.mehr.normal!.werte.push(n.x, n.y, n.z);
     if (s.bild) t.mehr.uv!.werte.push(u, 1 - v);
     else if (a.quer) t.mehr.uv!.werte.push(v / s.kachel, u / s.kachel);
-    else t.mehr.uv!.werte.push(u / s.kachel, v / s.kachel);
+    // Gemalt wird von oben nach unten, gebaut von unten nach oben; ohne das Minus stünden die Blumen kopf.
+    else t.mehr.uv!.werte.push(u / s.kachel, -v / s.kachel);
     t.mehr.aMuster!.werte.push(s.nummer);
     t.mehr.aLicht!.werte.push(a.licht?.[0] ?? 0, a.licht?.[1] ?? 0);
     return t.zahl - 1;

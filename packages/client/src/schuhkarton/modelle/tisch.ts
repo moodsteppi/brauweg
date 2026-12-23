@@ -326,10 +326,10 @@ function seitenwaende(k: Bastler): void {
   const rahmen: Anstrich = { farbe: FARBE.creme, muster: 'stift', linie: 1.8 };
   // Rechts die Tür, einen Spalt breit in Menschenmaß ein Tor.
   k.bei(lage(48, 0, 6, -Math.PI / 2), () => {
-    k.bei(lage(0, TIEF, 0), () => k.quader(17, 33, 0.5, { farbe: '#8fb3bd', muster: 'stift', linie: 1.8 }));
+    k.bei(lage(0, TIEF, 0), () => k.quader(17, 33, 0.5, { farbe: '#8fb3bd', muster: 'tischholz', quer: true, linie: 1.8 }));
     for (const x of [-9.3, 9.3]) k.bei(lage(x, TIEF, 0.2), () => k.quader(1.7, 34, 1, rahmen));
     k.bei(lage(0, 15, 0.2), () => k.quader(21.5, 1.8, 1.2, rahmen));
-    for (const [y, h] of [[1.5, 11], [-14, 12]] as const) for (const x of [-3.9, 3.9]) k.bei(lage(x, y, 0.3), () => k.quader(5.8, h, 0.25, { farbe: FARBE.blaugrau, muster: 'stift', linie: 1.5 }));
+    for (const [y, h] of [[1.5, 11], [-14, 12]] as const) for (const x of [-3.9, 3.9]) k.bei(lage(x, y, 0.3), () => k.quader(5.8, h, 0.25, { farbe: '#7fa8b4', muster: 'tischholz', quer: true, linie: 1.5 }));
     k.bei(lage(7.2, -2, 1), () => k.kugel(0.85, 10, { farbe: FARBE.senf, linie: 1.6 }));
     wimpel(k, -26, 24, 21);
   });

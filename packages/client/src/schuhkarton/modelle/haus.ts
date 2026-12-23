@@ -7,7 +7,8 @@
  * Hineinsehen: Steht die Kamera außerhalb und über der Wandhöhe, klappt die Wand zu ihr hin auf den
  * Tisch, wie die Lasche eines Kartons. Das Haus merkt es selbst an der Kamera, die es zeichnet; niemand
  * muss es ansagen, und es gilt auch, wenn das Alien das Haus dreht. Wer innen oder auf dem Tisch steht,
- * ist tiefer und sieht die Wand stehen.
+ * ist tiefer und sieht die Wand stehen. Eine Ausnahme: Rennt ein Mensch draußen dicht am Haus, sitzt
+ * seine Kamera noch darin; dann hebt sich die Wand zwischen beiden ab, sonst sähe er nur Tapete.
  *
  * Kosten: drei Zeichenaufrufe (stil-haus.ts), mit Schattenkarte einer mehr. Dazu je Zimmer ein
  * Punktlicht ohne Schatten; es ist immer da, weil three sonst beim Einschalten alle Stoffe neu übersetzt.
@@ -55,6 +56,10 @@ const WACHSEN = 1.2, VERSATZ = 0.15;
 /** Neigung bei vollem Kippen, dieselbe wie in kipplage.ts des Grundgerüsts. */
 const KIPPWINKEL = 0.12;
 const WARM = '#ffb566';
+/** Kamerahöhen: Im Zimmer schaut man aus 1,75, auf dem Tisch aus 3, darüber ist es das Alien. */
+const AUGE_TISCH = 2.5, AUGE_ALIEN = OBEN + 0.9;
+/** So weit vor der Tischkamera steht der Mensch, dem sie folgt. */
+const FOLGT = 5.5;
 
 const TAPETE: readonly Muster[] = ['wohnen', 'schlafen', 'kueche'];
 const PAPPE: Anstrich = { farbe: FARBE.pappe, muster: 'pappe', linie: 1 };
@@ -231,17 +236,18 @@ function wandKueche(k: Bastler, z: () => number): void {
     k.bogen(1.56, 0.5, 0.025, FARBE.senf, 2, 0, 7, 6);
     k.bogen(1.73, 0.5, 0.025, FARBE.senf, 2, 0, 7, 6);
   });
-  // Büroklammer, Schraube und Schere hängen, wo Menschen nicht hinkommen.
+  // Werkzeugwand: Hammer, Säge und Schraubendreher hängen, wo Menschen nicht hinkommen.
   k.bei(lage(4.38, 1.7, 0.02), () => {
     k.blatt(schnitt(-0.5, -0.35, 0.5, 0.75, z, 0.02), { farbe: FARBE.pappeTief, muster: 'pappe', linie: 0.9 });
-    k.zug([[-0.34, 0.55], [-0.34, 0], [-0.22, -0.06], [-0.2, 0.5], [-0.28, 0.56], [-0.29, 0.1]], FARBE.creme, 2, 0.02);
-    k.zug([[-0.04, 0.6], [-0.04, -0.1]], FARBE.blattgruen, 3, 0.02);
-    k.zug([[-0.12, 0.6], [0.04, 0.6]], FARBE.blattgruen, 4, 0.02);
-    for (let s = 0; s < 5; s++) k.zug([[-0.08, 0.35 - s * 0.09], [0, 0.39 - s * 0.09]], FARBE.creme, 1.4, 0.024);
-    k.zug([[0.16, 0.6], [0.36, 0.02]], FARBE.creme, 2.6, 0.02);
-    k.zug([[0.36, 0.6], [0.16, 0.02]], FARBE.creme, 2.6, 0.022);
-    k.bogen(0.14, -0.06, 0.08, FARBE.terrakotta, 2.6);
-    k.bogen(0.38, -0.06, 0.08, FARBE.terrakotta, 2.6);
+    const teil = (umriss: readonly P2[], farbe: string, tief = 0.012): void => k.blatt(umriss, { farbe, muster: 'stift', linie: 0.9 }, [], tief);
+    teil([[-0.33, -0.2], [-0.25, -0.2], [-0.25, 0.42], [-0.33, 0.42]], FARBE.holz);
+    teil([[-0.44, 0.38], [-0.18, 0.38], [-0.12, 0.44], [-0.18, 0.54], [-0.44, 0.54]], FARBE.blaugrau, 0.016);
+    // Sägeblatt mit Zähnen links, der Griff oben.
+    const zaehne = Array.from({ length: 9 }, (_, i): P2 => [i % 2 ? -0.06 : -0.01, 0.3 - i * 0.065]);
+    teil([[0.02, -0.26], [0.09, -0.26], [0.14, 0.34], [-0.03, 0.34], ...zaehne], FARBE.creme);
+    teil([[-0.05, 0.32], [0.16, 0.32], [0.18, 0.56], [-0.03, 0.56]], FARBE.terrakotta, 0.016);
+    teil([[0.32, -0.22], [0.35, -0.22], [0.35, 0.2], [0.32, 0.2]], FARBE.creme);
+    teil([[0.27, 0.18], [0.4, 0.18], [0.42, 0.5], [0.25, 0.5]], FARBE.senf, 0.016);
     k.streifen(-0.46, 0.72, 0.26, 0.1, 0.7);
     k.streifen(0.46, 0.72, 0.26, 0.1, -0.7);
   });
@@ -477,21 +483,27 @@ export function baueHaus({ guete }: { guete: Guete }): Haus {
   const heben = { vorn: 0, links: 0, rechts: 0 };
   const klapp = { vorn: 0, links: 0, rechts: 0, hinten: 0 };
   const loesen = [0, 0, 0];
-  const auge = new Vector3(), augeAlt = new Vector3();
+  /** Zwischen Kamera und Läufer im Weg; die Zwischenwände heißen nach dem Zimmer rechts davon. */
+  const weg = { vorn: 0, hinten: 0, links: 0, rechts: 0, teiler1: 0, teiler2: 0 };
+  const auge = new Vector3(), augeAlt = new Vector3(), laeufer = new Vector3();
   let offen: Zimmer = 1, neigung = 0, tag = 1, lebt = false, gesehen = false, ersterBlick = true, neu = true;
 
   // Wer das Haus zeichnet, verrät, von wo er schaut. Schattenkarten laufen hier nicht durch.
   netze[0]!.onBeforeRender = (_r, _s, kamera: Camera) => {
     auge.setFromMatrixPosition(kamera.matrixWorld);
     gruppe.worldToLocal(auge);
+    laeufer.set(0, 0, -FOLGT).applyMatrix4(kamera.matrixWorld);
+    gruppe.worldToLocal(laeufer);
     gesehen = true;
   };
 
   const m1 = new Matrix4(), m2 = new Matrix4(), platz = new Matrix4(), LIEGT = Math.PI / 2;
   /** Wand an ihrem Platz: `winkel` 0 steht, π/2 liegt außen auf dem Tisch; Scharnier ist die Unterkante außen. */
   function stelleWand(b: Bone, ort: Matrix4, winkel: number, hub: number, streckung = 1): void {
+    // Liegend sinkt die Pappe in die Matte ein, sonst stünde davor jeder bis zu den Knöcheln in ihr.
+    const tiefer = Math.sin(winkel) * 0.1;
     if (hub >= 0.98 || streckung <= 0.001) { b.matrix.makeScale(0, 0, 0); return; }
-    b.matrix.copy(ort).multiply(m1.makeTranslation(0, hub * 6, -W - hub * 0.6)).multiply(m1.makeRotationX(-winkel));
+    b.matrix.copy(ort).multiply(m1.makeTranslation(0, hub * 6 - tiefer, -W - hub * 0.6)).multiply(m1.makeRotationX(-winkel));
     b.matrix.multiply(m2.makeScale(1, streckung, 1)).multiply(m1.makeTranslation(0, 0, W));
   }
 
@@ -508,12 +520,12 @@ export function baueHaus({ guete }: { guete: Guete }): Haus {
       } else t.boden.matrix.makeScale(0, 0, 0);
       const lasche = erstes ? 1 : sanft(phase(p, 0.14, 0.42));
       const steht = (von: number): number => (erstes ? 1 : federn(phase(p, von, von + 0.42)));
-      stelleWand(t.hinten, platz.makeTranslation(links, 0, 0), LIEGT * (1 - steht(0.4) * (1 - klapp.hinten)), 0, lasche);
+      stelleWand(t.hinten, platz.makeTranslation(links, 0, 0), LIEGT * (1 - steht(0.4) * (1 - klapp.hinten)), weg.hinten, lasche);
       const v = klapp.vorn * (1 - klemme(heben.vorn * 2.5));
-      stelleWand(t.vorn, platz.makeRotationY(Math.PI).setPosition(links + B, 0, T), LIEGT * (1 - steht(0.48) * (1 - v)), heben.vorn, lasche);
+      stelleWand(t.vorn, platz.makeRotationY(Math.PI).setPosition(links + B, 0, T), LIEGT * (1 - steht(0.48) * (1 - v)), Math.max(heben.vorn, weg.vorn), lasche);
       if (t.teiler) {
-        const hoch = federn(phase(p, 0.36, 0.72));
-        if (p > 0.3) t.teiler.matrix.makeTranslation(i * B, -(OBEN + 0.1) * (1 - hoch), 0); else t.teiler.matrix.makeScale(0, 0, 0);
+        const hoch = federn(phase(p, 0.36, 0.72)), hub = i === 1 ? weg.teiler1 : weg.teiler2;
+        if (p > 0.3 && hub < 0.98) t.teiler.matrix.makeTranslation(i * B, hub * 6 - (OBEN + 0.1) * (1 - hoch), 0); else t.teiler.matrix.makeScale(0, 0, 0);
       }
       const b = BODENBRETTER[i]!, fall = erstes ? 1 : phase(p, 0.72, 1), auf = sanft(loesen[i]!);
       if (fall > 0) {
@@ -523,9 +535,9 @@ export function baueHaus({ guete }: { guete: Guete }): Haus {
       lichter[i]!.intensity = (1 - tag) * 5 * (erstes ? 1 : phase(p, 0.6, 1));
     });
     platz.makeRotationY(Math.PI / 2).setPosition(0, 0, T);
-    stelleWand(seiten.links, platz, LIEGT * klapp.links * (1 - klemme(heben.links * 2.5)), heben.links);
+    stelleWand(seiten.links, platz, LIEGT * klapp.links * (1 - klemme(heben.links * 2.5)), Math.max(heben.links, weg.links));
     platz.makeRotationY(-Math.PI / 2).setPosition(links + B, 0, 0);
-    stelleWand(seiten.rechts, platz, LIEGT * klapp.rechts * (1 - klemme(heben.rechts * 2.5)), heben.rechts);
+    stelleWand(seiten.rechts, platz, LIEGT * klapp.rechts * (1 - klemme(heben.rechts * 2.5)), Math.max(heben.rechts, weg.rechts));
     zimmer.forEach((t, i) => { if (i === letztes) t.tapeteRechts.matrix.copy(seiten.rechts.matrix); else t.tapeteRechts.matrix.makeScale(0, 0, 0); });
 
     // Um die Mitte der Bodenplatte gedreht und so weit angehoben, dass die tiefe Kante auf dem Tisch bleibt.
@@ -536,23 +548,40 @@ export function baueHaus({ guete }: { guete: Guete }): Haus {
     neu = false;
   }
 
-  /** Welche Wände stehen zwischen Kamera und Zimmer? */
-  function schaue(dt: number): void {
-    if (!gesehen) return;
-    const hoch = auge.y > OBEN + 0.9, breite = offen * B;
-    const soll = {
-      vorn: hoch && auge.z > T + 0.6, hinten: hoch && auge.z < -0.6,
-      links: hoch && auge.x < -0.6, rechts: hoch && auge.x > breite + 0.6,
-    };
-    // Kameraschnitt statt Fahrt: Dann darf auch die Wand springen, sonst sähe man ihr nach jedem Schnitt zu.
-    const sprung = ersterBlick || auge.distanceTo(augeAlt) > 5;
-    for (const n of ['vorn', 'hinten', 'links', 'rechts'] as const) {
+  /** Schneidet die Sicht auf den Läufer die Wand x = `bei` (oder z = `bei`) zwischen `von` und `bis`? */
+  function imWeg(achse: 'x' | 'z', bei: number, von: number, bis: number): boolean {
+    const a = auge[achse] - bei, b = laeufer[achse] - bei, quer = achse === 'x' ? 'z' : 'x';
+    if (a * b >= 0) return false;
+    // Mit Rand: Auch eine Wandkante knapp neben ihm nähme die halbe Sicht.
+    const ort = mische(auge[quer], laeufer[quer], a / (a - b));
+    return ort > von - 0.8 && ort < bis + 0.8;
+  }
+
+  /** Führt jeden Wert auf sein Ziel zu; beim Kameraschnitt springt er, sonst sähe man der Wand nach jedem Schnitt zu. */
+  function folge<N extends string>(werte: Record<N, number>, soll: Record<N, boolean>, sprung: boolean, dt: number): void {
+    for (const n of Object.keys(soll) as N[]) {
       const ziel = soll[n] ? 1 : 0;
-      if (klapp[n] === ziel) continue;
-      klapp[n] = sprung ? ziel : daempfe(klapp[n], ziel, dt, 7);
-      if (Math.abs(klapp[n] - ziel) < 0.002) klapp[n] = ziel;
+      if (werte[n] === ziel) continue;
+      const v = sprung ? ziel : daempfe(werte[n], ziel, dt, 7);
+      werte[n] = Math.abs(v - ziel) < 0.002 ? ziel : v;
       neu = true;
     }
+  }
+
+  /** Welche Wände stehen der zeichnenden Kamera im Weg? */
+  function schaue(dt: number): void {
+    if (!gesehen) return;
+    const breite = offen * B, hoch = auge.y > AUGE_ALIEN, tischblick = !hoch && auge.y > AUGE_TISCH;
+    const sprung = ersterBlick || auge.distanceTo(augeAlt) > 5;
+    folge(klapp, {
+      vorn: hoch && auge.z > T + 0.6, hinten: hoch && auge.z < -0.6,
+      links: hoch && auge.x < -0.6, rechts: hoch && auge.x > breite + 0.6,
+    }, sprung, dt);
+    folge(weg, {
+      vorn: tischblick && imWeg('z', T, 0, breite), hinten: tischblick && imWeg('z', 0, 0, breite),
+      links: tischblick && imWeg('x', 0, 0, T), rechts: tischblick && imWeg('x', breite, 0, T),
+      teiler1: tischblick && imWeg('x', B, 0, T), teiler2: tischblick && imWeg('x', 2 * B, 0, T),
+    }, sprung, dt);
     augeAlt.copy(auge);
     ersterBlick = false;
   }
