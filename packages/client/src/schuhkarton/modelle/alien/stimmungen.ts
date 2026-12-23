@@ -16,6 +16,7 @@ export const STIMMUNGEN = [
   'schlafend',
   'erschrocken',
   'stolz',
+  'traurig',
 ] as const;
 
 export type Stimmung = (typeof STIMMUNGEN)[number];
@@ -249,14 +250,42 @@ export const BILDER: Record<Stimmung, Stimmungsbild> = {
     wangen: 0.55,
     atemTiefe: 0.12,
   }),
+  // Anders als beleidigt wendet es sich nicht ab: Es schaut hin und lässt alles hängen.
+  traurig: bild('#8aa9cf', 'tisch', {
+    lidOben: 17,
+    lidUnten: -34,
+    lidNeigung: -20,
+    pupille: 1.2,
+    mundBreite: 0.7,
+    mundBogen: -0.3,
+    fuehlerAussen: 1.2,
+    fuehlerVor: 0.5,
+    fuehlerKringel: 1.7,
+    fuehlerWippen: 0.02,
+    fuehlerTakt: 0.8,
+    naehe: 0.4,
+    hoehe: -0.7,
+    neigung: 0.08,
+    nicken: 0.06,
+    wangen: 0.1,
+    atemTakt: 1.1,
+    atemTiefe: 0.12,
+  }),
 };
 
+/** So heißen einige Stimmungen in den Spielregeln (AlienStimmung in schuhkarton-kern). */
+const ANDERER_NAME = new Map<string, Stimmung>([
+  ['schlaeft', 'schlafend'],
+  ['suchend', 'neugierig'],
+  ['muede', 'müde'],
+]);
+
 /**
- * Name aus Netz oder Oberfläche in eine Stimmung übersetzen. „muede“ gilt wie
- * „müde“; Unbekanntes wird ruhig statt zum Absturz — ein neuer Servername darf
- * kein Alien ohne Gesicht erzeugen.
+ * Name aus Netz oder Oberfläche in eine Stimmung übersetzen. Unbekanntes wird
+ * ruhig statt zum Absturz — ein neuer Servername darf kein Alien ohne Gesicht
+ * erzeugen.
  */
 export function stimmungAus(name: string): Stimmung {
-  const n = name.trim().toLowerCase().replace('ue', 'ü');
-  return (STIMMUNGEN as readonly string[]).includes(n) ? (n as Stimmung) : 'ruhig';
+  const n = name.trim().toLowerCase();
+  return ANDERER_NAME.get(n) ?? ((STIMMUNGEN as readonly string[]).includes(n) ? (n as Stimmung) : 'ruhig');
 }
