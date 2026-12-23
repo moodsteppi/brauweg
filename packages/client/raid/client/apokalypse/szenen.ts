@@ -45,8 +45,8 @@ export function* bodenSzenen(k: UmweltKontext, x0: number, y0: number, g: number
   const aus: Ding[] = [];
   for (const s of szenenNahe(x0 + g / 2, y0 + g / 2, g)) {
     if (s.x < x0 || s.x >= x0 + g || s.y < y0 || s.y >= y0 + g) continue;
-    if (s.typ === SZENE.kontrolle) { const d = yield* kontrollPlatz(k, s); if (d) aus.push(d); }
-    else if (s.typ === SZENE.sammel) { const d = yield* sammelPlatz(k, s); if (d) aus.push(d); }
+    const d = s.typ === SZENE.kontrolle ? yield* kontrollPlatz(k, s) : s.typ === SZENE.sammel ? yield* sammelPlatz(k, s) : null;
+    if (d) { aus.push(d); merken(s, d); }
   }
   return aus;
 }
@@ -87,6 +87,9 @@ function* sammelPlatz(k: UmweltKontext, s: Szene): Generator<void, Ding | null> 
 
 /** welche Wandstücke eine Szene schon trägt: dieselbe Szene nie zweimal, auch wenn das Stück später neu gebaut wird */
 const traeger = new Map<string, string>();
+/** wo jede Szene gelandet ist (Daten-Koordinaten): nur zum Nachsehen in Proben und Aufnahmen */
+export const gesetzt = new Map<string, { typ: number; x: number; y: number; dreh: number }>();
+const merken = (s: Szene, d: Ding) => gesetzt.set(s.id, { typ: s.typ, x: d.x, y: -d.z, dreh: Math.atan2(d.m.elements[8], d.m.elements[10]) });
 
 /** Szenen und Aushänge an einer Wand. Trägt seine Plätze als Löcher ein – deshalb nur einmal je Wandstück rechnen. */
 export function wandSzenen(k: UmweltKontext, b: WandBild, f: Flaeche, u0: number, u1: number, name: string): Ding[] {
@@ -128,7 +131,7 @@ export function wandSzenen(k: UmweltKontext, b: WandBild, f: Flaeche, u0: number
       plaetze.sort((a, c) => Math.abs(a - um) - Math.abs(c - um));
       for (const u of plaetze) { const h = fuss(u), v = h - w.z0; if (Math.abs(v) > 0.4 || tuerNah(u - 1.6, u + 1.6) || !frei(u, v + 0.75, 0.8, 0.45) || !vorne(u)) continue; aus.push(ding(DING.gedenk, wx(u) + w.nx * 0.02, h, -(wy(u) + w.ny * 0.02), dreh)); b.loecher.push({ u0: u - 0.9, u1: u + 0.9, v0: v - 0.2, v1: v + 1.3, tuer: false, zeichen: true }); break; }
     }
-    if (aus.length > vorher) traeger.set(s.id, name);
+    if (aus.length > vorher) { traeger.set(s.id, name); merken(s, aus[vorher]); }
   }
 
   // Aushänge: zwischen den Fenstern in Augenhöhe, höchstens einer je Stück; um Szenen dichter
