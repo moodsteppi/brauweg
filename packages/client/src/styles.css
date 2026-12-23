@@ -255,23 +255,6 @@ label select {
   box-shadow: inset 0 0 0 1px var(--accent);
 }
 
-.deck-preview {
-  display: flex;
-  gap: 0.3rem;
-  align-items: center;
-  margin-bottom: 0.25rem;
-  min-height: 3.4rem;
-}
-
-.deck-preview .card {
-  padding: 0.6rem 0.4rem;
-  font-size: 1.05rem;
-}
-
-.deck-preview .card-img {
-  width: 2.6rem;
-}
-
 /* Kennzahlen im Profil. */
 .zahlen {
   display: grid;
@@ -1003,20 +986,6 @@ td {
   overflow: hidden;
 }
 
-.lobby-rolle {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
-  padding: 0.2rem 0.3rem 1rem;
-}
-
-
-.lobby-panel h2 {
-  margin: 0 0 0.6rem;
-  font-size: 1.05rem;
-}
-
 
 
 
@@ -1045,41 +1014,6 @@ td {
 }
 
 
-.lobby-regelzeile strong {
-  color: var(--text);
-}
-
-
-
-
-
-
-.lobby-tischinfo strong {
-  font-size: 0.88rem;
-}
-
-.lobby-tischinfo .muted {
-  font-size: 0.72rem;
-}
-
-/* Ein Punkt je Platz: voll oder frei, auf einen Blick. */
-.lobby-punkte {
-  display: flex;
-  gap: 0.2rem;
-}
-
-.lobby-punkte i {
-  width: 0.55rem;
-  height: 0.55rem;
-  border-radius: 50%;
-  background: var(--accent);
-}
-
-.lobby-punkte i.is-frei {
-  background: rgba(255, 255, 255, 0.16);
-}
-
-
 /* =========================================================================
    Tischauswahl und Tisch erstellen (Entwurf Doko).
 
@@ -1104,41 +1038,6 @@ td {
 .doko-icon.is-leer {
   visibility: hidden;
 }
-
-/* Filterreihe */
-.lobby-filter {
-  flex: 0 0 auto;
-  display: flex;
-  gap: 0.3rem;
-  padding: 0.35rem 0.15rem 0.15rem;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.lobby-filter::-webkit-scrollbar {
-  display: none;
-}
-.lobby-filterchip {
-  flex: 0 0 auto;
-  padding: 0.35rem 0.75rem;
-  border-radius: 0.5rem;
-  font-size: 0.8rem;
-  font-weight: 700;
-  color: #f0dcb4;
-  background: linear-gradient(180deg, rgba(96, 60, 28, 0.9) 0%, rgba(58, 34, 14, 0.95) 100%);
-  border: 1.5px solid rgba(255, 200, 110, 0.45);
-  box-shadow: 0 2px 0 rgba(20, 12, 4, 0.7);
-}
-.lobby-filterchip.is-an {
-  color: #fff;
-  background: linear-gradient(180deg, #62b96b 0%, #337a42 100%);
-  border-color: #8ede96;
-  box-shadow: 0 2px 0 #1d4f28;
-}
-
-.lobby-suchzeile {
-  flex: 0 0 auto;
-  padding: 0.15rem 0.15rem 0.35rem;
-}
 .lobby-suche {
   width: 100%;
   padding: 0.45rem 0.7rem;
@@ -1150,11 +1049,6 @@ td {
 }
 .lobby-suche::placeholder {
   color: rgba(240, 220, 180, 0.5);
-}
-
-.lobby-leer {
-  text-align: center;
-  margin-top: 1.5rem;
 }
 
 /* Ein Tisch in der Liste. */
@@ -1176,63 +1070,11 @@ td {
   transform: translateY(2px);
   box-shadow: 0 1px 0 rgba(16, 10, 4, 0.8);
 }
-.lobby-tischinfo {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  line-height: 1.25;
-}
-.lobby-tischinfo strong {
-  font-size: 0.92rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.lobby-tischinfo .muted {
-  font-size: 0.68rem;
-  color: rgba(230, 240, 225, 0.75);
-}
-.lobby-schloss {
-  margin-left: 0.3rem;
-  font-size: 0.72rem;
-}
-.lobby-zahl {
-  flex: 0 0 auto;
-  font-size: 0.82rem;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  color: #ffe08a;
-}
-.lobby-pfeil {
-  flex: 0 0 auto;
-  font-size: 1.1rem;
-  font-weight: 800;
-  color: rgba(255, 224, 138, 0.8);
-}
 
 /* Fussleiste mit dem grossen Knopf. */
 .lobby-fuss {
   flex: 0 0 auto;
   padding: 0.4rem 0.15rem calc(0.2rem + env(safe-area-inset-bottom));
-}
-.lobby-erstellen {
-  display: block;
-  width: 100%;
-  padding: 0.75rem;
-  border-radius: 0.7rem;
-  font-size: 1.05rem;
-  font-weight: 800;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: #f2fff0;
-  background: linear-gradient(180deg, #62b96b 0%, #337a42 100%);
-  border: 1.5px solid #8ede96;
-  box-shadow: 0 4px 0 #1d4f28, 0 6px 14px rgba(0, 0, 0, 0.35);
-}
-.lobby-erstellen:active {
-  transform: translateY(3px);
-  box-shadow: 0 1px 0 #1d4f28;
 }
 
 /* Holztafel beim Erstellen. */
@@ -1242,20 +1084,6 @@ td {
   background: linear-gradient(180deg, rgba(104, 66, 30, 0.96) 0%, rgba(62, 38, 16, 0.97) 100%);
   border: 2px solid rgba(255, 205, 110, 0.6);
   box-shadow: 0 4px 0 #1a1006, inset 0 1px 0 rgba(255, 255, 255, 0.14);
-}
-.lobby-tafel-titel {
-  margin: 0.7rem 0 0.35rem;
-  font-size: 0.92rem;
-  font-weight: 800;
-  color: #ffe8b0;
-  text-shadow: 0 2px 0 rgba(20, 12, 4, 0.7);
-}
-.lobby-tafel-titel:first-child {
-  margin-top: 0;
-}
-.lobby-gross {
-  display: flex;
-  gap: 0.5rem;
 }
 .lobby-grossknopf {
   flex: 1;
@@ -1275,31 +1103,8 @@ td {
   box-shadow: 0 3px 0 #1d4f28;
 }
 .lobby-grossknopf:active,
-.lobby-chip:active,
-.lobby-filterchip:active {
+.lobby-chip:active {
   transform: translateY(2px);
-}
-.lobby-regelzeile {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  width: 100%;
-  padding: 0.6rem 0.7rem;
-  border-radius: 0.55rem;
-  font-size: 0.92rem;
-  color: #f0dcb4;
-  background: rgba(16, 10, 4, 0.45);
-  border: 1.5px solid rgba(255, 200, 110, 0.35);
-  text-align: left;
-}
-.lobby-tafel .lobby-erstellen {
-  margin-top: 0.9rem;
-}
-.lobby-fussnote {
-  font-size: 0.68rem;
-  text-align: center;
-  margin: 0.5rem 0 0;
-  color: rgba(240, 225, 195, 0.75);
 }
 
 /* =========================================================================
@@ -1330,134 +1135,6 @@ td {
   padding-top: env(safe-area-inset-top);
   animation: doko-rise 0.2s ease;
   overflow: hidden;
-}
-
-/* Als Bild und nicht als CSS-Hintergrund — wie in `HubSzene`: `object-fit`
-   fuellt jedes Seitenverhaeltnis, ohne die Szene zu stauchen. */
-.spielwahl-bg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center center;
-  pointer-events: none;
-  user-select: none;
-  -webkit-user-drag: none;
-}
-
-/* Kopf und Rolle liegen ueber dem Bild. Ohne `position` waeren sie darunter
-   und die Szene deckte den ganzen Bildschirm ab. */
-.spielwahl-kopf {
-  position: relative;
-  z-index: 1;
-  flex: 0 0 auto;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0.7rem 0.8rem 0.35rem;
-}
-
-.spielwahl-kopf h2 {
-  margin: 0;
-  font-size: 1.15rem;
-  letter-spacing: 0.04em;
-  color: #ffe08a;
-  text-shadow: 0 2px 3px rgba(0, 0, 0, 0.65);
-}
-
-.spielwahl-zu {
-  width: 2rem;
-  height: 2rem;
-  padding: 0;
-  line-height: 1;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  background: rgba(10, 16, 22, 0.6);
-  border: 1px solid rgba(255, 220, 120, 0.35);
-  font-size: 1.1rem;
-  font-weight: 700;
-  color: #ffe9bd;
-}
-
-.spielwahl-rolle {
-  position: relative;
-  z-index: 1;
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
-  overscroll-behavior: contain;
-  display: flex;
-  flex-direction: column;
-  gap: 0.8rem;
-  padding: 0.2rem 0.55rem calc(1rem + env(safe-area-inset-bottom));
-}
-
-/* Die Bildflaeche eines Bald-Spiels ist der Knopf. Kein eigenes Aussehen -
-   das Banner darunter ist das Aussehen. */
-.spielwahl-flaeche {
-  display: block;
-  width: 100%;
-  padding: 0;
-  border: none;
-  background: none;
-  text-align: left;
-  cursor: pointer;
-}
-
-/*
-  Der Spielen-Knopf: dieselbe Goldplatte wie der Hauptknopf im Menue.
-
-  Er war gruen — als Einziges auf einem Bildschirm aus Holz und Messing, und
-  ausgerechnet an der Stelle, auf die man tippt. Jetzt ist es dasselbe Bild
-  wie ueberall sonst, wo es weitergeht, nur kleiner. `pointer-events: none`
-  bleibt: Der Knopf ist Beschriftung, gedrueckt wird die ganze Karte — sonst
-  gaebe es einen toten Rand um ihn herum.
-*/
-.spielwahl-spielen {
-  position: absolute;
-  right: 0.5rem;
-  bottom: 0.45rem;
-  z-index: 2;
-  font-size: 0.82rem;
-  font-weight: 800;
-  padding: 0 0.5rem;
-  border: 9px solid transparent;
-  /* Randmass 30 wie beim Hauptknopf — das Goldbild ist auf die Platte
-     beschnitten und schmaler als Holz und Rot (siehe dort). */
-  border-image: url(/hub/menue-knopf-gold.webp) 30 fill / 1 / 0 stretch;
-  border-radius: 0;
-  background: none;
-  color: #3a2408;
-  text-shadow: 0 1px 0 rgba(255, 240, 195, 0.6);
-  pointer-events: none;
-}
-
-/* Abstimmen ist eine Nebenhandlung und bekommt deshalb Holz, nicht Gold. */
-.spielwahl-stimme {
-  position: absolute;
-  right: 0.5rem;
-  bottom: 0.45rem;
-  z-index: 2;
-  font-size: 0.7rem;
-  font-weight: 800;
-  padding: 0 0.4rem;
-  border: 8px solid transparent;
-  border-image: url(/hub/menue-knopf-holz.webp) 40 fill / 1 / 0 stretch;
-  border-radius: 0;
-  background: none;
-  color: #f4e9d4;
-  cursor: pointer;
-}
-.spielwahl-stimme:active {
-  border-image-source: url(/hub/menue-knopf-holz-gedrueckt.webp);
-  transform: translateY(1px);
-}
-.spielwahl-stimme:disabled {
-  filter: saturate(0.5) brightness(0.75);
-  cursor: default;
 }
 
 /* Ladezustand */
@@ -2047,33 +1724,6 @@ td {
 
 /* ---- Profilbild in der Kontoansicht ---- */
 .profile { display: flex; align-items: center; gap: 1rem; }
-.profile-pic {
-  width: 4.5rem;
-  height: 4.5rem;
-  border-radius: 50%;
-  overflow: hidden;
-  flex: 0 0 auto;
-  display: grid;
-  place-items: center;
-  background: hsl(200 45% 32%);
-  color: #fff;
-  font-weight: 700;
-  font-size: 1.4rem;
-}
-.profile-pic img { width: 100%; height: 100%; object-fit: cover; }
-.profile-actions { display: flex; flex-direction: column; gap: 0.15rem; }
-.profile-btn {
-  display: inline-block;
-  padding: 0.5rem 0.9rem;
-  border-radius: 0.4rem;
-  border: 1px solid var(--accent);
-  background: rgba(74, 156, 120, 0.16);
-  color: #9fe0c1;
-  font-weight: 600;
-  cursor: pointer;
-  margin: 0;
-}
-.profile-btn.is-busy { opacity: 0.6; cursor: default; }
 
 /* =========================================================================
    Startbildschirm — Tab-Leiste unten, Trophaeen oben
@@ -2091,55 +1741,9 @@ td {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  /* Fallback hinter front--hub (Hub gilt fuer alle Tabs vor der Spielwahl). */
+  /* Grund, falls kein anderes Blatt einen setzt. */
   background: linear-gradient(180deg, #2eb8ff 0%, #3dd0ff 40%, #4ae0a8 100%);
   padding-top: env(safe-area-inset-top);
-}
-
-/**
- * Startseite / Hub: Clash/Brawl-CI mit gemalter Weltkarte.
- * Filz und Wirtshaus kommen erst NACH der Spielwahl (Doko-Tisch).
- * Alles muss in eine Handy-Viewport (100dvh) passen — kein Langscroll.
- */
-.front--hub {
-  /* Knalliger Himmel — näher an den Freigabe-Bildern. */
-  background: linear-gradient(180deg, #2eb8ff 0%, #3dd0ff 40%, #4ae0a8 100%);
-  color: #fff;
-  filter: none;
-}
-.front--hub .front-body {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  /* Randlos: Jede Polsterung hier wird als blauer Rahmen um die Weltkarte
-     sichtbar, und zwar je nach Geraet unterschiedlich breit. */
-  padding: 0;
-}
-.front--hub .front-body--scroll {
-  overflow: auto;
-  overscroll-behavior: contain;
-  gap: 0.65rem;
-  color: #fff;
-  text-shadow: 0 1px 2px rgba(8, 28, 60, 0.35);
-}
-/* Shop/Clan/Blatt/Profil: gemalte Szene füllt die Bühne wie die Weltkarte. */
-.front--hub .front-body--szene {
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  /* Keine Polsterung: Die Szene soll den Bildschirm fuellen, nicht darin
-     schweben. Innenabstand setzt .hub-tab-inhalt. */
-  padding: 0;
-  color: #fff;
-}
-.front--hub .front-body--scroll .muted {
-  color: rgba(230, 242, 255, 0.78);
-}
-.front--hub .front-body--scroll h2 {
-  color: #fff;
-  text-shadow: 0 2px 0 #1a4a8a, 0 3px 8px rgba(0, 0, 0, 0.25);
 }
 
 /*
@@ -2273,9 +1877,6 @@ td {
 .hub-reihe--drei {
   grid-template-columns: repeat(3, 1fr);
 }
-.hub-reihe--vier {
-  grid-template-columns: repeat(4, 1fr);
-}
 
 /* Grosses Angebot (Shop). */
 .hub-angebot {
@@ -2313,40 +1914,6 @@ td {
   color: #ffe08a;
 }
 
-/* Kleine Vitrine (Shop, Clan-Räume). */
-.hub-vitrine {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.15rem;
-  padding: 0.4rem 0.15rem 0.35rem;
-  min-height: 3.4rem;
-  border-radius: 0.6rem;
-  color: #fff7e2;
-  font-size: 0.6rem;
-  font-weight: 700;
-  line-height: 1.1;
-  text-align: center;
-  background: linear-gradient(180deg, rgba(86, 54, 26, 0.92) 0%, rgba(46, 28, 11, 0.94) 100%);
-  border: 1.5px solid rgba(255, 200, 100, 0.5);
-  box-shadow: 0 2px 0 #1a1208;
-}
-.hub-vitrine:active {
-  transform: translateY(2px);
-  box-shadow: 0 1px 0 #1a1208;
-}
-.hub-vitrine-icon {
-  width: 1.5rem;
-  height: 1.5rem;
-  object-fit: contain;
-  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.35));
-}
-.hub-vitrine-zeichen {
-  font-size: 1.15rem;
-  line-height: 1;
-}
-
 /* Zahlkachel (Profil). Keine Schaltflaeche - reine Anzeige. */
 .hub-zahl {
   display: flex;
@@ -2375,72 +1942,6 @@ td {
   color: rgba(255, 240, 210, 0.85);
   text-align: center;
   line-height: 1.1;
-}
-
-/*
-  Statistik: Hinweis zu den zwei Zahlenwelten.
-
-  Kein eigener Kasten. Ein Hinweis IN einer Tafel bekommt in diesem Haus
-  keinen zweiten Rahmen — der Shop macht es seit jeher so (`.shop-hinweis`),
-  und im Profil sass stattdessen ein flacher Kasten mit runden Ecken mitten
-  im gemalten Holz. Zwei Bauformen fuer dieselbe Art Satz, und die juengere
-  sah aus wie aus einer anderen App.
-*/
-.hub-statistik-hinweis {
-  margin: 0.55rem 0 0;
-  padding: 0.3rem 0.15rem 0.05rem;
-  font-size: 0.68rem;
-  line-height: 1.35;
-  color: rgba(255, 240, 210, 0.8);
-}
-
-/* Je-Spiel-Zeile (Profil / Fremdprofil). */
-.hub-spielzeile {
-  display: grid;
-  grid-template-columns: 1.35rem 1fr auto;
-  gap: 0.4rem;
-  align-items: center;
-  padding: 0.4rem 0.15rem;
-  border-bottom: 1px solid rgba(255, 200, 100, 0.18);
-}
-.hub-spielzeile:last-child {
-  border-bottom: 0;
-}
-.hub-spielzeile > img {
-  width: 1.25rem;
-  height: 1.25rem;
-  object-fit: contain;
-}
-.hub-spielzeile-text {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.05rem;
-}
-.hub-spielzeile-text strong {
-  font-size: 0.8rem;
-  color: #fff7e2;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.hub-spielzeile-text .muted {
-  font-size: 0.6rem;
-  margin: 0;
-}
-.hub-spielzeile-cups {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.2rem;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  color: #ffe08a;
-  font-size: 0.85rem;
-}
-.hub-spielzeile-cups img {
-  width: 0.85rem;
-  height: 0.85rem;
-  object-fit: contain;
 }
 
 /* Clan-Schild: Wappen, Name, Zahlen, Knopf. */
@@ -2493,25 +1994,6 @@ td {
   width: 0.85rem;
   height: 0.85rem;
   object-fit: contain;
-}
-.hub-clanschild-knopf {
-  flex: 0 0 auto;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.15rem;
-  padding: 0.35rem 0.55rem;
-  border-radius: 0.55rem;
-  font-size: 0.7rem;
-  font-weight: 800;
-  color: #1a1408;
-  background: linear-gradient(180deg, #ffe08a 0%, #f0b84a 100%);
-  border: 1px solid #a07020;
-  box-shadow: 0 3px 0 #8a6a22;
-}
-.hub-clanschild-knopf:active {
-  transform: translateY(2px);
-  box-shadow: 0 1px 0 #8a6a22;
 }
 
 /* Blatt-Tab: Kartenblaetter als Kacheln mit Probe. */
@@ -2570,36 +2052,6 @@ td {
   font-size: 0.7rem;
   font-weight: 900;
   box-shadow: 0 2px 0 #8a6a22;
-}
-
-/* Profil-Kopf: Bild, Name, Level. */
-.hub-profilkopf {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  padding: 0.4rem 0.6rem;
-  border-radius: 0.8rem;
-  background: linear-gradient(180deg, rgba(96, 62, 28, 0.94) 0%, rgba(48, 30, 12, 0.96) 100%);
-  border: 2px solid rgba(255, 220, 120, 0.7);
-  box-shadow: 0 3px 0 #1a1208;
-}
-.hub-profilkopf-text {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-.hub-profilkopf-text strong {
-  font-size: 1.05rem;
-  color: #fff;
-  text-shadow: 0 2px 0 rgba(20, 12, 4, 0.6);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.hub-profilkopf-text .muted {
-  font-size: 0.62rem;
 }
 .hub-profilbild {
   position: relative;
@@ -2661,29 +2113,12 @@ td {
   transform: translateY(2px);
   box-shadow: 0 1px 0 #1a1208;
 }
-.hub-knopf--raus {
-  color: #ffd4cc;
-  border-color: rgba(226, 120, 100, 0.55);
-}
-.hub-knopf--gold {
-  width: 100%;
-  color: #2a200c;
-  background: linear-gradient(180deg, #ffe08a 0%, #f0b84a 100%);
-  border-color: #c9962a;
-  box-shadow: 0 2px 0 #8a6a22;
-}
-.hub-knopf--gold:active {
-  box-shadow: 0 1px 0 #8a6a22;
-}
 .hub-knopf:disabled {
   opacity: 0.55;
   cursor: default;
 }
 
 /* Fremdprofil als eigener Screen (gleiche Hub-Schale). */
-.front-top--zurueck {
-  justify-content: flex-start;
-}
 .hub-zurueck {
   padding: 0.35rem 0.7rem;
   border-radius: 0.55rem;
@@ -2697,14 +2132,6 @@ td {
 .hub-zurueck:active {
   transform: translateY(2px);
   box-shadow: 0 0 0 #123570;
-}
-.hub-profilbild--nur {
-  cursor: default;
-  display: block;
-  object-fit: cover;
-}
-.hub-profil-fremd {
-  gap: 0.55rem;
 }
 
 /* Freundesliste im Clan-Tab. */
@@ -2771,175 +2198,12 @@ td {
   margin: 0.25rem 0;
   font-size: 0.72rem;
 }
-.front--hub .front-top {
-  background: linear-gradient(180deg, #1a3f7a 0%, #2458a8 100%);
-  border-bottom: 2px solid rgba(255, 210, 90, 0.45);
-  box-shadow: 0 4px 14px rgba(10, 30, 70, 0.35);
-}
-.front--hub .front-spieler,
-.front--hub .front-spieler-info strong {
-  color: #fff;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
-}
-.front--hub .front-avatar {
-  width: 2rem;
-  height: 2rem;
-  border-radius: 0.55rem;
-  object-fit: cover;
-  border: 2px solid #ffe08a;
-  box-shadow: 0 2px 0 #8a6a1a;
-  background: #2a6fb8;
-}
-.front--hub .front-level--hub {
-  width: 1.45rem;
-  height: 1.45rem;
-  font-size: 0.72rem;
-  margin-left: 0.15rem;
-}
-.front--hub .front-level {
-  background: linear-gradient(180deg, #7ec8ff 0%, #3a8fe0 100%);
-  border-color: #1f5fa8;
-  box-shadow: 0 3px 0 #1a4f8c;
-}
-.front--hub .front-xp {
-  background: rgba(0, 0, 0, 0.28);
-  border: 1px solid rgba(255, 255, 255, 0.25);
-}
-.front--hub .front-xp > span {
-  background: linear-gradient(90deg, #5ec8ff, #7ef0ff);
-}
-.front--hub .front-waehrung {
-  background: rgba(12, 32, 70, 0.55);
-  border-color: rgba(255, 255, 255, 0.28);
-  color: #fff;
-  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.25);
-}
-.front--hub .front-waehrung--cups {
-  color: var(--gold);
-  border-color: rgba(226, 182, 79, 0.55);
-}
-/*
-  Die Tab-Leiste: Holz und Messing statt Flachblau.
-
-  Sie war die letzte blaue Flaeche im Hub. Darueber liegen gemalte Szenen,
-  Holztafeln mit Messingnieten und geschnitzte Knoepfe — und darunter eine
-  flache, knallblaue Leiste. Zwei Gestaltungen auf einem Bildschirm lesen
-  sich wie zwei Programme, und die Naht lag ausgerechnet an der Stelle, an
-  der das Auge ohnehin haengenbleibt: der Kante zwischen Bild und Leiste.
-
-  Aufgebaut wie eine Holzleiste unter dem Bild und nicht wie eine Flaeche
-  mit einer Linie obendrauf — deshalb vier Schichten im `box-shadow` statt
-  eines `border-top`:
-
-    innen oben  Lichtkante — die Oberkante des Bretts faengt Licht
-    innen weich warmer Schein, damit das Holz nicht wie Pappe wirkt
-    aussen hart die Fuge zur Szene: erst Schatten, dann Brett
-    aussen weich das Brett wirft Schatten auf die Szene darueber
-
-  Ohne die harte Fuge stossen Bild und Leiste ohne Uebergang aneinander, und
-  genau das sah aus, als waeren zwei Bauteile zusammengesteckt.
-*/
-.front--hub .front-tabs {
-  background: linear-gradient(180deg, #6b431f 0%, #4a2c12 45%, #2c1a0a 100%);
-  border-top: none;
-  box-shadow:
-    inset 0 2px 0 rgba(255, 214, 138, 0.5),
-    inset 0 7px 10px rgba(255, 196, 104, 0.1),
-    0 -2px 0 rgba(24, 14, 5, 0.95),
-    0 -10px 22px rgba(12, 6, 2, 0.45);
-}
-/* Warmes Elfenbein statt kuehlem Blaugrau: Auf Holz sieht ein blaustichiges
-   Grau schmutzig aus, nicht ruhig. */
-.front--hub .front-tab {
-  color: rgba(255, 236, 198, 0.74);
-  text-shadow: 0 1px 2px rgba(20, 10, 2, 0.8);
-}
-.front--hub .front-tab {
-  padding: 0.35rem 0.15rem 0.28rem;
-  gap: 0.08rem;
-  font-size: 0.62rem;
-}
-.front--hub .front-tab-icon {
-  width: 1.45rem;
-  height: 1.45rem;
-  object-fit: contain;
-  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.35));
-}
-.front--hub .front-tab--haupt .front-tab-icon {
-  width: 1.85rem;
-  height: 1.85rem;
-}
-/* Der offene Tab ist ein eingelassenes Feld im Brett: heller als das Holz,
-   mit Messingfassung. */
-.front--hub .front-tab.is-active {
-  color: #fff3d4;
-  background: linear-gradient(180deg, rgba(176, 116, 46, 0.9) 0%, rgba(116, 71, 25, 0.92) 100%);
-  box-shadow: inset 0 0 0 2px rgba(255, 214, 138, 0.85);
-  border-radius: 0.75rem;
-}
-/*
-  "Spielen" ist der Weg zum Spiel und darf der einzige goldene Punkt der
-  Leiste sein — dieselbe Platte wie der Hauptknopf, damit "hier geht es
-  weiter" ueberall gleich aussieht. Auf hellem Gold muss die Schrift dunkel
-  werden, sonst verschwindet sie.
-*/
-.front--hub .front-tab--spielen.is-active {
-  background: linear-gradient(180deg, #f2c85f 0%, #b8801f 100%);
-  color: #38220a;
-  text-shadow: 0 1px 0 rgba(255, 240, 195, 0.55);
-  box-shadow: inset 0 0 0 2px #ffeab4, 0 0 16px rgba(255, 190, 80, 0.4);
-}
 
 /* Breiter Browser: die Handyflaeche hebt sich vom Grund ab. */
 @media (min-width: 30rem) {
   .front {
     box-shadow: 0 0 0 1px var(--line), 0 0 70px rgba(0, 0, 0, 0.55);
   }
-}
-
-.front-top {
-  flex: 0 0 auto;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0.55rem 0.75rem 0.3rem;
-}
-.front--hub .front-top {
-  padding: 0.4rem 0.55rem 0.28rem;
-}
-.front--hub .front-avatar {
-  width: 2rem;
-  height: 2rem;
-}
-
-.front-top .spielername {
-  font-weight: 600;
-}
-
-/* Trophaeenstand als Abzeichen oben rechts - auf jedem Tab sichtbar. */
-.front-trophybadge {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.22rem 0.7rem;
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.28);
-  border: 1px solid rgba(226, 182, 79, 0.35);
-  color: var(--gold);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.front-trophybadge svg {
-  width: 1rem;
-  height: 1rem;
-}
-
-.front-body {
-  flex: 1 1 auto;
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
-  padding: 0.4rem 1rem 1.2rem;
 }
 
 /*
@@ -2951,344 +2215,10 @@ td {
  * Jede Seite bleibt ein eigener Rollbereich, damit senkrechtes Rollen bleibt,
  * was es war.
  */
-.front-viewport {
-  flex: 1 1 auto;
-  min-height: 0;
-  position: relative;
-  overflow: hidden;
-}
 .front-track {
   display: flex;
   height: 100%;
   will-change: transform;
-}
-.front-track > .front-body {
-  flex: 0 0 100%;
-  min-width: 0;
-  height: 100%;
-}
-
-/* Der Held des Hauptschirms: der Pokal mit der grossen Zahl. */
-.front-hero {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.1rem;
-  padding: 1.1rem 0 1.3rem;
-}
-
-.front-hero > svg {
-  width: 3.6rem;
-  height: 3.6rem;
-  color: var(--gold);
-  filter: drop-shadow(0 0 22px rgba(226, 182, 79, 0.55));
-}
-
-.front-hero-zahl {
-  font-size: 2.7rem;
-  font-weight: 800;
-  line-height: 1.1;
-  color: var(--gold);
-  font-variant-numeric: tabular-nums;
-  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.4);
-}
-
-/* Spielbare Spiele: eine grosse Karte je Spiel mit dem Spielen-Knopf. */
-.front-mode {
-  background:
-    radial-gradient(120% 120% at 50% 0%, rgba(74, 156, 120, 0.3), transparent 60%),
-    linear-gradient(180deg, #24304a 0%, #1b2438 100%);
-  border: 1px solid rgba(226, 182, 79, 0.45);
-  border-radius: 1rem;
-  padding: 1.1rem;
-  margin-bottom: 0.8rem;
-  text-align: center;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
-}
-
-.front-mode h2 {
-  margin: 0 0 0.15rem;
-  font-size: 1.35rem;
-}
-
-.front-mode p {
-  margin: 0 0 0.9rem;
-}
-
-/* Der Spielen-Knopf traegt den ganzen Bildschirm: gross, satt, mit
-   fuehlbarem Druckpunkt. */
-.front-play {
-  display: block;
-  width: 100%;
-  padding: 0.85rem;
-  font-size: 1.15rem;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  border-radius: 0.8rem;
-  color: #0c1310;
-  background: linear-gradient(180deg, #5cb98d 0%, #3c8a67 100%);
-  border: 1px solid #2c6a4e;
-  box-shadow: 0 4px 0 #245442, 0 6px 14px rgba(0, 0, 0, 0.35);
-}
-
-.front-play:hover:not(:disabled) {
-  border-color: #2c6a4e;
-  filter: brightness(1.06);
-}
-
-.front-play:active {
-  transform: translateY(3px);
-  box-shadow: 0 1px 0 #245442;
-}
-
-/* Tab-Leiste unten. Flex statt fixed: Sie ist Teil der Spalte und laesst
-   den Inhalt darueber sauber scrollen. */
-.front-tabs {
-  flex: 0 0 auto;
-  display: grid;
-  grid-template-columns: 1fr 1fr 1.3fr 1fr 1fr;
-  gap: 0.2rem;
-  padding: 0.35rem 0.45rem calc(0.4rem + env(safe-area-inset-bottom));
-  background: #191233;
-  border-top: 1px solid rgba(166, 120, 242, 0.35);
-}
-
-.front-tab {
-  /* Traegt den Bereitschaftspunkt (siehe unten). */
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 0.12rem;
-  padding: 0.4rem 0.2rem 0.3rem;
-  background: none;
-  border: none;
-  border-radius: 0.6rem;
-  color: var(--muted);
-  font-size: 0.72rem;
-  font-weight: 600;
-}
-
-/*
-  Der Punkt sitzt an der Ecke des SYMBOLS, nicht an der des Knopfes.
-
-  Die Leiste ist ein Raster mit 0,2rem Fuge; ein Punkt an der Knopfkante
-  haengt zur Haelfte im Nachbarreiter und sieht aus, als gehoere er dorthin.
-  Kleiner als an der Truhe ist er auch: Dort hat er einen 3,5rem-Knopf fuer
-  sich, hier teilt er sich einen Fuenftel der Bildschirmbreite mit Symbol
-  und Wort.
-*/
-.front-tab .hub-punkt {
-  top: 0.15rem;
-  right: auto;
-  left: 50%;
-  margin-left: 0.3rem;
-  /* Mit `box-sizing: border-box` zaehlt der 2px-Ring mit: unter 0,7rem
-     bleibt vom roten Kern weniger als die Fassung, und der Punkt sieht
-     grau aus statt rot. */
-  width: 0.7rem;
-  height: 0.7rem;
-}
-
-.front-tab-icon {
-  width: 1.5rem;
-  height: 1.5rem;
-  object-fit: contain;
-}
-
-.front-tab:hover:not(:disabled) {
-  border-color: transparent;
-  color: var(--text);
-}
-
-.front-tab.is-active {
-  color: var(--text);
-  background: rgba(255, 255, 255, 0.06);
-}
-
-/* Der mittlere Tab ist der wichtigste und darf groesser sein. */
-.front-tab--haupt .front-tab-icon {
-  width: 1.95rem;
-  height: 1.95rem;
-}
-
-/* Clan-Halle (Entwurf B): warmes Holz/Gold, Banner + Raum-Gitter. */
-.front-clan--b {
-  display: flex;
-  flex-direction: column;
-  gap: 0.55rem;
-}
-
-/* Ressourcen-Leiste: Level und Name links, Muenzen und VIP rechts. */
-.front-spieler {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.15rem 0.3rem;
-  background: none;
-  border: none;
-  color: var(--text);
-  /* Der Name gibt bei Enge zuerst nach: Er schrumpft und schneidet ab, statt
-     die Anzeigen rechts ineinanderzuschieben. */
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.front-level {
-  flex: 0 0 auto;
-  width: 1.9rem;
-  height: 1.9rem;
-  display: grid;
-  place-items: center;
-  border-radius: 0.55rem;
-  background: linear-gradient(180deg, #6ab1f7 0%, #2f6dc0 100%);
-  border: 1px solid #17457f;
-  color: #fff;
-  font-weight: 800;
-  box-shadow: 0 2px 0 #17457f;
-}
-
-.front-spieler-info {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.2rem;
-  min-width: 0;
-  /*
-   * Schrumpfen UND abschneiden.
-   *
-   * `min-width: 0` allein laesst die Spalte schmal werden, ihre Kinder malen
-   * aber weiter in ihrer Wunschbreite - der Name schob sich dann unter die
-   * Stufen-Plakette. Sichtbar wurde das erst mit einem siebenstelligen
-   * Muenzstand rechts, gelegen hat es immer daran, dass hier nichts
-   * beschnitten wurde.
-   */
-  overflow: hidden;
-}
-
-.front-spieler-info strong {
-  /* Nicht mehr fest 8.5rem: Die Grenze ist der Platz, der tatsaechlich da
-     ist. Sonst bleibt der Name breit, waehrend die Spalte schon schmal ist. */
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  line-height: 1.1;
-}
-
-/* Erfahrungsbalken - ehrlich leer, bis das Levelsystem kommt. */
-.front-xp {
-  width: 5.2rem;
-  /* Der Balken gibt bei Enge mit nach, statt die Spalte aufzuspannen: 5.2rem
-     ist der Wunsch, nicht die Vorschrift. */
-  max-width: 100%;
-  height: 0.32rem;
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.45);
-  overflow: hidden;
-}
-
-.front-xp > span {
-  display: block;
-  height: 100%;
-  background: linear-gradient(90deg, #6ab1f7, #a678f2);
-}
-
-.front-waehrungen {
-  display: flex;
-  gap: 0.4rem;
-  /* Die Anzeigen behalten ihre Breite - sie tragen Zahlen, die stimmen
-     muessen. Nachgeben ist Sache des Namens links. */
-  flex: 0 0 auto;
-  align-items: center;
-}
-
-.front-waehrung {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  padding: 0.22rem 0.3rem 0.22rem 0.55rem;
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.35);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  font-size: 0.88rem;
-}
-
-.front-waehrung svg {
-  width: 1rem;
-  height: 1rem;
-}
-
-.front-waehrung--muenzen {
-  color: var(--gold);
-  border: 1px solid rgba(226, 182, 79, 0.45);
-}
-
-/*
- * Spieler gerade online — gruener Punkt statt Icon: Die Zeile ist mit vier
- * Pillen auf einem Hochkant-Handy eng, ein Punkt braucht keine Iconbreite.
- * Der Punkt pulst leicht, damit "lebt gerade" ablesbar ist, ohne zu blinken.
- */
-.front-online {
-  color: #9fe8bf;
-  border: 1px solid rgba(120, 210, 165, 0.45);
-  padding-right: 0.55rem;
-}
-.front-online-punkt {
-  width: 0.55rem;
-  height: 0.55rem;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #b8f5d3, #4ecb86 70%);
-  box-shadow: 0 0 6px rgba(78, 203, 134, 0.8);
-  animation: front-online-atmen 2.6s ease-in-out infinite;
-  flex: 0 0 auto;
-}
-@keyframes front-online-atmen {
-  0%, 100% { opacity: 0.7; }
-  50% { opacity: 1; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .front-online-punkt { animation: none; }
-}
-
-.front-waehrung--vip {
-  color: var(--lila);
-  border: 1px solid rgba(166, 120, 242, 0.45);
-}
-
-.front-plus {
-  width: 1.15rem;
-  height: 1.15rem;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--accent);
-  color: #0c1310;
-  font-weight: 800;
-  line-height: 1;
-}
-
-/* Tagesbonus unter dem Spielen-Knopf - Geschenk mit Bald-Marke. */
-.front-bonus {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  width: 100%;
-  margin-bottom: 1.2rem;
-  padding: 0.65rem;
-  border-radius: 0.8rem;
-  background: rgba(226, 182, 79, 0.1);
-  border: 1px dashed rgba(226, 182, 79, 0.55);
-  color: var(--gold);
-  font-weight: 600;
-}
-
-.front-bonus svg {
-  width: 1.25rem;
-  height: 1.25rem;
 }
 
 .front-bald-tag {
@@ -3300,250 +2230,6 @@ td {
   font-weight: 800;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-}
-
-/* Shop (Entwurf B): Season Pass → Wochenangebot → Vitrinen. Kein Kauf. */
-.front-shop {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-}
-.front-shop-featured--season {
-  background:
-    radial-gradient(90% 70% at 85% 20%, rgba(255, 230, 120, 0.28), transparent 55%),
-    linear-gradient(165deg, rgba(120, 78, 28, 0.95) 0%, rgba(72, 44, 12, 0.96) 100%);
-  border-color: rgba(255, 220, 120, 0.9);
-  box-shadow: 0 4px 0 #2a1808, 0 10px 22px rgba(0, 0, 0, 0.38);
-}
-.front-shop-featured--season:active {
-  box-shadow: 0 2px 0 #2a200c, 0 6px 14px rgba(0, 0, 0, 0.22);
-}
-.front-shop-ribbon--sonder {
-  background: linear-gradient(180deg, #fff0b0 0%, #ffc14a 100%);
-  box-shadow: 0 2px 0 #a07020;
-}
-.front-shop-featured-body {
-  display: grid;
-  grid-template-columns: 1fr min(32%, 5.8rem);
-  gap: 0.4rem;
-  align-items: center;
-}
-.front-shop-featured-text strong {
-  display: block;
-  font-size: 1rem;
-  color: #ffe08a;
-  margin-bottom: 0.15rem;
-  text-shadow: 0 2px 0 rgba(20, 20, 10, 0.45);
-}
-.front-shop-featured-text p {
-  margin: 0 0 0.25rem;
-  font-size: 0.7rem;
-  color: rgba(255, 245, 220, 0.92);
-}
-.front-shop-featured-text ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.15rem 0.35rem;
-  font-size: 0.62rem;
-  font-weight: 700;
-  color: #fff6d8;
-}
-.front-shop-featured-text li::before {
-  content: '✓ ';
-  color: #ffe08a;
-}
-.front-shop-featured-art {
-  display: block;
-  width: 100%;
-  height: auto;
-  max-height: 4.6rem;
-  object-fit: contain;
-  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.4));
-}
-
-.front--hub .front-blatt--b .decks {
-  grid-template-columns: 1fr;
-  gap: 0.5rem;
-  margin-bottom: 0.4rem;
-}
-.front--hub .front-blatt--b .deck {
-  color: #fff;
-  background: linear-gradient(180deg, rgba(86, 54, 26, 0.94) 0%, rgba(48, 30, 12, 0.96) 100%);
-  border: 1.5px solid rgba(255, 200, 100, 0.6);
-  box-shadow: 0 3px 0 #1a1208;
-}
-.front--hub .front-blatt--b .deck.selected {
-  border-color: #ffe08a;
-  box-shadow: 0 3px 0 #1a1208, inset 0 0 0 2px rgba(255, 224, 138, 0.7);
-}
-.front--hub .front-blatt--b .deck strong {
-  color: #fff;
-}
-.front-profil--b {
-  display: flex;
-  flex-direction: column;
-  gap: 0.55rem;
-}
-/* Eigenes Profil: Je Spiel + Sammlung müssen in 100dvh passen — Inhalt rollt. */
-.front-profil--b .hub-tab-inhalt {
-  overflow-y: auto;
-}
-
-/* —— Statistik Entwurf A: knallig, Pokal-Hero —— */
-/*
-  Abstand zwischen den Tafeln.
-
-  0,4 rem stammen aus der Zeit, als eine Tafel ein Kasten mit 2 px Rand war.
-  Jetzt traegt sie einen gemalten Holzrahmen von 18 px, und zwei davon stossen
-  bei so wenig Luft fast aneinander — im Profil sah es aus, als schoeben sich
-  die Abschnitte ineinander. 0,8 rem laesst den Rahmen als Rahmen erkennen.
-*/
-.front-profil--a {
-  display: flex;
-  flex-direction: column;
-  gap: 0.8rem;
-}
-.front-profil--a .hub-tab-inhalt {
-  overflow-y: auto;
-  gap: 0.8rem;
-}
-.hub-profilkopf--a {
-  background: linear-gradient(165deg, #2a8a5a, #0f4a34);
-  border: 2px solid rgba(255, 220, 120, 0.75);
-  box-shadow: 0 4px 0 #0a2e22;
-}
-.hub-stat-hero {
-  flex: 0 0 auto;
-  text-align: center;
-  padding: 0.65rem 0.5rem 0.5rem;
-  border-radius: 0.9rem;
-}
-.hub-stat-hero > img {
-  width: 2.6rem;
-  height: 2.6rem;
-  object-fit: contain;
-  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35));
-}
-.hub-stat-hero-zahl {
-  display: block;
-  margin: 0.1rem 0;
-  font-size: 1.85rem;
-  font-weight: 900;
-  font-variant-numeric: tabular-nums;
-  color: #ffe08a;
-  line-height: 1;
-  text-shadow: 0 2px 0 rgba(18, 53, 112, 0.55);
-}
-.hub-stat-hero-label {
-  display: block;
-  font-size: 0.62rem;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: rgba(255, 240, 210, 0.92);
-}
-/*
-  Abstand zwischen den vier Zahlkacheln — und zum Pokalfeld darueber wie zu
-  den Spielzeilen darunter.
-
-  0,4 rem stammen aus der Zeit der flachen Kacheln mit 1 px Rand. Jede Kachel
-  traegt heute einen gemalten Rahmen von 13 px; bei so wenig Luft stossen zwei
-  davon zusammen und ergeben einen breiten Streifen, der zu keiner der beiden
-  Kacheln mehr gehoert. Dasselbe galt nach oben und unten, wo gar kein Abstand
-  stand: Pokalfeld, Raster und Spielzeilen wurden zu einem einzigen Stapel
-  Bretter mit Naehten darin.
-*/
-.hub-stat-raster {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.55rem;
-  margin: 0.55rem 0;
-}
-.hub-stat-kachel {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.05rem;
-  padding: 0.45rem 0.25rem 0.4rem;
-  border-radius: 0.7rem;
-  text-align: center;
-}
-.hub-stat-kachel img {
-  width: 1.35rem;
-  height: 1.35rem;
-  object-fit: contain;
-}
-.hub-stat-kachel strong {
-  font-size: 1.05rem;
-  font-variant-numeric: tabular-nums;
-  color: #ffe08a;
-  line-height: 1.1;
-}
-.hub-stat-kachel > span {
-  font-size: 0.58rem;
-  font-weight: 700;
-  color: rgba(255, 240, 210, 0.9);
-  line-height: 1.1;
-}
-.hub-stat-spiel {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  padding: 0.45rem 0.5rem;
-  border-radius: 0.7rem;
-}
-.hub-stat-spiel > img {
-  width: 1.55rem;
-  height: 1.55rem;
-  object-fit: contain;
-  flex: 0 0 auto;
-}
-.hub-stat-spiel-text {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.05rem;
-}
-.hub-stat-spiel-text strong {
-  font-size: 0.82rem;
-  font-weight: 800;
-  color: #fff;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.hub-stat-spiel-text .muted {
-  font-size: 0.6rem;
-  margin: 0;
-  color: rgba(230, 242, 255, 0.85);
-}
-.hub-stat-spiel-cups {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.2rem;
-  font-weight: 900;
-  font-variant-numeric: tabular-nums;
-  color: #ffe08a;
-  font-size: 0.9rem;
-  flex: 0 0 auto;
-}
-.hub-stat-spiel-cups img {
-  width: 0.9rem;
-  height: 0.9rem;
-  object-fit: contain;
-}
-/* Je Spiel eine gemalte Zeile — zwischen zwei Zeilen gehoert Luft, sonst
-   verschmelzen die Rahmen zum Lattenzaun (siehe `.hub-stat-raster`). */
-.hub-stat-spiel + .hub-stat-spiel {
-  margin-top: 0.4rem;
-}
-.hub-stat-leer {
-  margin: 0.55rem 0;
-  text-align: center;
 }
 .hub-knopfreihe--a {
   margin-top: 0.1rem;
@@ -3573,97 +2259,6 @@ td {
 }
 .hub-knopf--a-gold:active {
   box-shadow: 0 1px 0 #8a6a22;
-}
-
-/* Geburtstagsbelohnung im Profil. */
-.hub-geburtstag {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  gap: 0.55rem;
-  padding: 0.45rem 0.55rem;
-  border-radius: 0.85rem;
-  background: linear-gradient(180deg, #3a7fd4, #2458a8);
-  border: 2px solid rgba(255, 220, 120, 0.55);
-  box-shadow: 0 3px 0 #123570;
-}
-.hub-geburtstag.is-heute {
-  border-color: rgba(255, 224, 138, 0.95);
-  box-shadow: 0 3px 0 #8a6a22, 0 0 18px rgba(255, 210, 90, 0.35);
-}
-.hub-geburtstag-art {
-  position: relative;
-  flex: 0 0 auto;
-  width: 3.6rem;
-  height: 3.6rem;
-}
-.hub-geburtstag-art img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.4));
-}
-.hub-geburtstag-text {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-}
-.hub-geburtstag-text strong {
-  font-size: 0.88rem;
-  color: #fff;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
-}
-.hub-geburtstag-text .muted {
-  font-size: 0.62rem;
-  margin: 0;
-  color: rgba(230, 242, 255, 0.88);
-}
-.hub-geburtstag-text .hub-knopf--a-gold {
-  margin-top: 0.2rem;
-  padding: 0.4rem 0.5rem;
-  font-size: 0.72rem;
-}
-.hub-geburtstag-text .error {
-  margin: 0.15rem 0 0;
-  font-size: 0.65rem;
-}
-.front--hub .front-profil--b .panel,
-.front--hub .front-profil--b .panel.profile {
-  background: linear-gradient(180deg, rgba(86, 54, 26, 0.94) 0%, rgba(48, 30, 12, 0.96) 100%);
-  border: 1.5px solid rgba(255, 200, 100, 0.6);
-  box-shadow: 0 3px 0 #1a1208;
-  color: #fff;
-}
-.front--hub .front-profil--b .muted {
-  color: rgba(255, 240, 210, 0.85);
-}
-.front--hub .front-profil--b .profile-btn {
-  color: #2a200c;
-  background: linear-gradient(180deg, #ffe08a 0%, #f0b84a 100%);
-  border-color: #c9962a;
-}
-
-/* "Kommt bald"-Blatt (Entwurf A): schlicht und zentriert. */
-.front-bald {
-  text-align: center;
-  padding: 0.5rem 0.25rem 0.15rem;
-}
-.front-bald h2 {
-  margin: 0.15rem 0 0.4rem;
-}
-.front-bald p {
-  margin: 0 0 1rem;
-}
-.front-bald .primary {
-  width: 100%;
-}
-.front-bald-zeichen {
-  display: block;
-  font-size: 2.6rem;
-  margin-bottom: 0.35rem;
-  line-height: 1;
 }
 
 /* Regelkacheln der Tischerstellung: an/aus durch Antippen, aktive Regeln
@@ -3823,56 +2418,11 @@ td {
 }
 
 /* ---- Hub-Startseite: gemalte Weltkarte + Overlay-UI ---- */
-.front-hub {
-  position: relative;
-  flex: 1 1 auto;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-}
-/* Logo schwebt über der Karte — klein, damit kein „blaues Schild" entsteht. */
-/* Logo in die obere linke Ecke: Die Mitte gehoert der Karte, und der
-   Knoten der aktuellen Welt sitzt oft genau dort, wo das Logo vorher lag. */
-/* Der Schriftzug allein, mittig und gross. Er stand vorher links in der
-   Ecke auf 36 Prozent der Breite, weil darunter noch der Slogan Platz
-   brauchte. Ohne ihn ist der obere Streifen der Karte frei - dort liegt
-   ohnehin nur Landschaft, die Seitenknoepfe sitzen tiefer. */
-.hub-logo {
-  position: absolute;
-  z-index: 5;
-  top: 0.3rem;
-  left: 0.5rem;
-  display: block;
-  margin: 0;
-  /* Die Mitte zwischen den beiden Versuchen: 36 % war zu klein, 66 %
-     mittig verdeckte die Checkpoint-Marke. Links bleibt es, weil rechts
-     daneben die Einstiegskarte Platz braucht. */
-  width: min(45%, 9.9rem);
-  pointer-events: none;
-  line-height: 0;
-  background: none;
-}
-.hub-logo-mark {
-  display: block;
-  width: 100%;
-  height: auto;
-  background: transparent;
-  /* Kraeftiger als vorher: Der Schriftzug liegt jetzt ueber der hellen
-     Bildmitte statt ueber der dunkleren Ecke und braucht mehr Abhebung. */
-  filter: drop-shadow(0 3px 6px rgba(10, 30, 70, 0.55));
-}
 .front-waehrung-icon {
   width: 1.25rem;
   height: 1.25rem;
   object-fit: contain;
   flex: 0 0 auto;
-}
-.hub-buehne {
-  position: relative;
-  flex: 1 1 auto;
-  min-height: 0;
-  margin: 0;
 }
 .hub-karte {
   position: relative;
@@ -3884,157 +2434,11 @@ td {
   /* Fallback nahe Kartenfarbe — kein Himmelblau-Streifen bei Pan. */
   background: #2f8f4a;
 }
-/* Welt-Layer bewusst größer als Viewport, damit Pan keine blauen Ränder zeigt. */
-.hub-karte-welt {
-  position: absolute;
-  width: 136%;
-  height: 136%;
-  left: 50%;
-  top: 50%;
-  transform-origin: center center;
-  transform:
-    translate(calc(-50% + var(--hub-tx, 0%)), calc(-50% + var(--hub-ty, 0%)))
-    scale(var(--hub-zoom, 1.06));
-  transition: transform 1.1s cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: transform;
-}
-.hub-karte-bild {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center 48%;
-  user-select: none;
-  -webkit-user-drag: none;
-  pointer-events: none;
-}
-
-/* Ambient minimal: gemalte Baum-Sprites wiegen, kleiner Pinguin auf dem Weg. */
-.hub-ambient {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  overflow: hidden;
-}
-.hub-baum {
-  position: absolute;
-  width: 2.4rem;
-  height: auto;
-  transform-origin: 50% 100%;
-  transform: translate(-50%, -88%);
-  background: transparent;
-  filter: drop-shadow(0 2px 2px rgba(20, 50, 20, 0.22));
-  animation: hub-baum-weht 5.5s ease-in-out infinite;
-}
-.hub-baum--a { width: 2.55rem; animation-duration: 5.8s; }
-.hub-baum--b { width: 2.2rem; animation-duration: 6.4s; animation-delay: -1.8s; }
-.hub-baum--c { width: 2.7rem; animation-duration: 5.2s; animation-delay: -0.9s; }
-.hub-baum--d { width: 2.35rem; animation-duration: 6.8s; animation-delay: -2.6s; }
-@keyframes hub-baum-weht {
-  0%, 100% { transform: translate(-50%, -88%) rotate(-2.2deg); }
-  50% { transform: translate(-50%, -88%) rotate(2.8deg); }
-}
-/* Biome-Name am Knoten — bewusst weg von Seiten-Buttons. */
-/*
- * Ortsschild: gemaltes Holzbrett, Name als Text darueber. Als ganzes Bild
- * skaliert und nicht als dehnbarer Rahmen — die Pfosten sitzen in der
- * Mitte und wuerden beim Dehnen zu senkrechten Streifen verschmieren.
- */
-.hub-knoten-name {
-  position: absolute;
-  z-index: 6;
-  background: url('/hub/wegschild.webp') center / 100% 100% no-repeat;
-  padding: 0.35rem 0.6rem 0.6rem;
-  font-size: 0.66rem;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: #fff5e0;
-  text-shadow: 0 1px 0 rgba(40, 20, 4, 0.95);
-  pointer-events: none;
-  white-space: nowrap;
-  line-height: 1.1;
-}
-.hub-knoten-name--rechts {
-  left: calc(100% + 0.28rem);
-  top: 50%;
-  transform: translateY(-50%);
-}
-.hub-knoten-name--links {
-  right: calc(100% + 0.28rem);
-  top: 50%;
-  transform: translateY(-50%);
-}
-.hub-knoten-name--oben {
-  left: 50%;
-  bottom: calc(100% + 0.28rem);
-  transform: translateX(-50%);
-}
-.hub-knoten-name--unten {
-  left: 50%;
-  top: calc(100% + 0.28rem);
-  transform: translateX(-50%);
-}
-.hub-knoten {
-  position: absolute;
-  z-index: 3;
-  transform: translate(-50%, -50%);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  width: 3.4rem;
-  height: 3.4rem;
-  padding: 0;
-  border: none;
-  background: center / 100% 100% no-repeat;
-  color: #fff;
-  font-weight: 800;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
-  overflow: visible;
-}
 .hub-knoten--mint { background-image: url('/hub/knoten-mint.webp'); }
 .hub-knoten--blau { background-image: url('/hub/knoten-blau.webp'); }
 .hub-knoten--rot { background-image: url('/hub/knoten-rot.webp'); }
 .hub-knoten--lila { background-image: url('/hub/knoten-lila.webp'); }
 .hub-knoten--gold { background-image: url('/hub/knoten-gold.webp'); color: #3a2a08; }
-/* Gesperrt: eigene graue Scheibe mit gemaltem Schloss statt Graufilter. */
-.hub-knoten.is-zu {
-  background-image: url('/hub/knoten-zu.webp');
-  color: rgba(255, 255, 255, 0.75);
-}
-.hub-knoten.is-hier {
-  outline: 3px solid #ffe08a;
-  animation: hub-pulse 2.2s ease-in-out infinite;
-}
-.hub-knoten-nr {
-  font-size: 1.15rem;
-  line-height: 1;
-}
-/*
- * Die Trophaeenschwelle steht UNTER der Scheibe, nicht darin.
- *
- * In der Mitte sitzt bei erreichten Punkten die Nummer und bei gesperrten
- * das gemalte Schloss — eine Zahl darueber lag genau auf dem Buegel.
- */
-.hub-knoten-cp {
-  position: absolute;
-  top: calc(100% - 0.15rem);
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 0 0.25rem;
-  border-radius: 0.5rem;
-  background: rgba(20, 10, 2, 0.72);
-  font-size: 0.58rem;
-  font-variant-numeric: tabular-nums;
-  color: #ffe08a;
-  line-height: 1.25;
-}
-@keyframes hub-pulse {
-  0%, 100% { transform: translate(-50%, -50%) scale(1); }
-  50% { transform: translate(-50%, -50%) scale(1.06); }
-}
 
 /* =========================================================================
    Der Pinguin als Spielfigur.
@@ -4043,224 +2447,6 @@ td {
    seinen Stand als kleines Schild. Beim Dazugewinnen wandert er weich weiter
    - deshalb der Uebergang auf top und left.
    ========================================================================= */
-.hub-figur {
-  position: absolute;
-  z-index: 6;
-  transform: translate(-50%, -78%);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  pointer-events: none;
-  transition: top 0.9s ease, left 0.9s ease;
-}
-.hub-figur > img {
-  display: block;
-  width: clamp(2.6rem, 13vw, 3.4rem);
-  height: auto;
-  filter: drop-shadow(0 4px 5px rgba(10, 30, 70, 0.5));
-  animation: hub-huepf 3.4s ease-in-out infinite;
-}
-.hub-figur-stand {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.15rem;
-  margin-top: -0.3rem;
-  padding: 0.08rem 0.45rem;
-  border-radius: 999px;
-  font-size: 0.62rem;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  color: #3a2a08;
-  background: linear-gradient(180deg, #ffe08a 0%, #e2b64f 100%);
-  border: 2px solid #fff;
-  box-shadow: 0 2px 0 #8a6a1a;
-}
-.hub-figur-stand img {
-  width: 0.7rem;
-  height: 0.7rem;
-  object-fit: contain;
-}
-@keyframes hub-huepf {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-4px); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .hub-knoten.is-hier { animation: none; }
-  .hub-figur { transition: none; }
-  .hub-figur > img { animation: none; }
-  .hub-karte-welt { transition: none; }
-  .hub-baum { animation: none !important; }
-}
-.hub-seite {
-  position: absolute;
-  z-index: 4;
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  /* So breit wie die Knoepfe darin — sonst steht der Streifen falsch und
-     man rechnet am Rand mit einer Breite, die nicht stimmt. */
-  width: 3.5rem;
-  /* Fast oben links / mitte-links — Karte bleibt lesbar. */
-  top: 14%;
-  bottom: auto;
-}
-/* Auf halber Hoehe am linken Rand - darueber sitzt jetzt das Logo, und
-   auf Daumenhoehe sind die drei Knoepfe ohnehin am besten zu treffen. */
-.hub-seite--links {
-  left: 0.35rem;
-  top: 50%;
-  transform: translateY(-50%);
-}
-/*
- * Die Truhe ragte rechts aus dem Bild.
- *
- * Der Streifen war 2,55 rem breit, der Knopf darin 3,5 rem — fast ein
- * Zentimeter stand ueber, und die Bald-Marke sitzt nochmal 0,35 rem
- * weiter aussen. Links fiel es nicht auf, weil der Ueberstand dort ins
- * Bild hineinragt statt hinaus.
- */
-.hub-seite--rechts {
-  right: 0.7rem;
-  top: 16%;
-  width: 3.5rem;
-}
-.hub-side-btn {
-  display: grid;
-  place-items: center;
-  width: 3.5rem;
-  height: 3.5rem;
-  padding: 0.4rem;
-  border-radius: 0.7rem;
-  border: 2px solid rgba(255, 255, 255, 0.7);
-  color: #fff;
-  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.28), 0 4px 10px rgba(0, 0, 0, 0.2);
-}
-.hub-side-btn img {
-  width: 2.2rem;
-  height: 2.2rem;
-  object-fit: contain;
-  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35));
-}
-.hub-side-btn:active {
-  transform: translateY(2px);
-  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.28);
-}
-.hub-truhe {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 3.5rem;
-  height: 3.5rem;
-  padding: 0.4rem;
-  border-radius: 0.7rem;
-  border: 2px solid #ffe08a;
-  background: linear-gradient(180deg, rgba(20, 40, 80, 0.55), rgba(10, 24, 50, 0.72));
-  color: #fff;
-  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.3), 0 0 14px rgba(255, 200, 80, 0.3);
-}
-.hub-truhe img {
-  width: 2.3rem;
-  height: 2.3rem;
-  object-fit: contain;
-  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.4));
-}
-.hub-truhe .front-bald-tag {
-  position: absolute;
-  top: -0.3rem;
-  right: -0.35rem;
-  font-size: 0.52rem;
-  padding: 0.04rem 0.3rem;
-}
-/*
- * Die Knopfleiste liegt UEBER der Karte, nicht darunter.
- *
- * Vorher belegte sie einen eigenen Streifen am unteren Rand, und die Karte
- * endete davor - das Bild wirkte dadurch aufgesetzt statt ganzflaechig.
- */
-.front--hub .front-play-stack {
-  position: absolute;
-  left: 0.6rem;
-  right: 0.6rem;
-  bottom: 0.5rem;
-  z-index: 12;
-  flex: 0 0 auto;
-  margin-top: 0;
-  gap: 0.3rem;
-  background: transparent;
-}
-.front--hub .front-play {
-  font-size: 0.95rem;
-  padding: 0.55rem;
-  border-radius: 0.75rem;
-  border: 2px solid rgba(255, 255, 255, 0.8);
-  background: linear-gradient(180deg, #6ee09a 0%, #2f9c5e 100%);
-  box-shadow: 0 3px 0 #1f6b40, 0 5px 12px rgba(20, 80, 40, 0.28);
-}
-.front--hub .front-play:active {
-  transform: translateY(3px);
-  box-shadow: 0 1px 0 #1f6b40;
-}
-.front--hub .front-play-neben {
-  border: 2px solid rgba(255, 255, 255, 0.55);
-  background: linear-gradient(180deg, #7ec8ff 0%, #2f7fd4 100%);
-  color: #fff;
-  box-shadow: 0 3px 0 #1a4f8c;
-  padding: 0.55rem;
-}
-
-/* Der Spielen-Knopf klebt am unteren Rand des rollbaren Bereichs. */
-.front-play.is-schwebend {
-  position: sticky;
-  bottom: 0.4rem;
-  z-index: 10;
-  margin-top: 0.4rem;
-  box-shadow: 0 4px 0 #245442, 0 10px 26px rgba(0, 0, 0, 0.6);
-}
-
-/* Weiterspielen + Spielauswahl kleben gemeinsam unten. */
-.front-play-stack {
-  position: absolute;
-  bottom: 0.5rem;
-  z-index: 10;
-  display: flex;
-  flex-direction: column;
-  gap: 0.45rem;
-  margin-top: 0;
-  left: 0.6rem;
-  right: 0.6rem;
-}
-.front-play-stack .front-play {
-  box-shadow: 0 4px 0 #245442, 0 10px 26px rgba(0, 0, 0, 0.6);
-}
-.front-play-neben {
-  display: block;
-  width: 100%;
-  padding: 0.7rem;
-  font-size: 1rem;
-  font-weight: 600;
-  border-radius: 0.8rem;
-  color: var(--text);
-  background: var(--panel);
-  border: 1px solid var(--line);
-  box-shadow: 0 3px 0 #152025;
-}
-.front-play-neben:active {
-  transform: translateY(2px);
-  box-shadow: 0 1px 0 #152025;
-}
-
-.front-rangliste {
-  display: block;
-  width: 100%;
-  margin: 0.4rem 0 0.6rem;
-  padding: 0.45rem;
-  font-weight: 700;
-  color: var(--gold);
-  background: rgba(226, 182, 79, 0.08);
-  border: 1px solid rgba(226, 182, 79, 0.35);
-  border-radius: 0.7rem;
-}
 
 .front-ranking-head {
   display: flex;
@@ -4364,102 +2550,6 @@ td {
   background: rgba(166, 120, 242, 0.2);
   color: var(--lila);
   border-color: rgba(166, 120, 242, 0.45);
-}
-
-/* Leben auf den Inseln. Alle Bewegungen sind Zierde und enden bei
-   "weniger Bewegung" ersatzlos. */
-.pf-funkelt { animation: pf-funkeln 2.6s ease-in-out infinite; }
-.pf-funkelt.f2 { animation-delay: 0.9s; }
-.pf-funkelt.f3 { animation-delay: 1.7s; }
-@keyframes pf-funkeln {
-  0%, 100% { opacity: 0.25; }
-  50% { opacity: 1; }
-}
-
-.pf-schwebt { animation: pf-schweben 6s ease-in-out infinite; }
-@keyframes pf-schweben {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-5px); }
-}
-
-.pf-weht {
-  animation: pf-wehen 3.4s ease-in-out infinite;
-  transform-origin: left center;
-  transform-box: fill-box;
-}
-@keyframes pf-wehen {
-  0%, 100% { transform: skewY(0deg) scaleX(1); }
-  50% { transform: skewY(-6deg) scaleX(0.92); }
-}
-
-.pf-glut { animation: pf-gluehen 2.2s ease-in-out infinite; }
-@keyframes pf-gluehen {
-  0%, 100% { opacity: 0.55; }
-  50% { opacity: 1; }
-}
-
-.pf-funke { animation: pf-steigen 3.4s linear infinite; opacity: 0; }
-.pf-funke.k2 { animation-delay: 1.1s; }
-.pf-funke.k3 { animation-delay: 2.3s; }
-@keyframes pf-steigen {
-  0% { transform: translateY(0); opacity: 0; }
-  12% { opacity: 0.9; }
-  100% { transform: translateY(-34px); opacity: 0; }
-}
-
-.pf-schnee { animation: pf-fallen 3.8s linear infinite; opacity: 0; }
-.pf-schnee.k2 { animation-delay: 1.3s; }
-.pf-schnee.k3 { animation-delay: 2.5s; }
-@keyframes pf-fallen {
-  0% { transform: translateY(-10px); opacity: 0; }
-  15% { opacity: 0.9; }
-  100% { transform: translateY(30px); opacity: 0; }
-}
-
-.pf-polar { animation: pf-polarlicht 7s ease-in-out infinite; }
-@keyframes pf-polarlicht {
-  0%, 100% { opacity: 0.35; transform: translateX(0); }
-  50% { opacity: 0.7; transform: translateX(8px); }
-}
-
-.pf-ring {
-  animation: pf-ringen 5s ease-in-out infinite;
-  transform-origin: center;
-  transform-box: fill-box;
-}
-@keyframes pf-ringen {
-  0%, 100% { transform: scale(1); opacity: 0.8; }
-  50% { transform: scale(1.08); opacity: 0.4; }
-}
-
-.pf-blinkt { animation: pf-blinken 1.8s steps(2) infinite; }
-.pf-blinkt.b2 { animation-delay: 0.7s; }
-@keyframes pf-blinken {
-  0% { opacity: 1; }
-  50% { opacity: 0.3; }
-  100% { opacity: 1; }
-}
-
-.pf-zieht { animation: pf-ziehen 16s linear infinite; }
-@keyframes pf-ziehen {
-  0% { transform: translateX(-50px); }
-  100% { transform: translateX(390px); }
-}
-
-.pf-flattert { animation: pf-flattern 4.5s ease-in-out infinite; }
-@keyframes pf-flattern {
-  0%, 100% { transform: translate(0, 0); }
-  30% { transform: translate(6px, -5px); }
-  60% { transform: translate(-4px, -9px); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .pf-funkelt, .pf-schwebt, .pf-weht, .pf-glut, .pf-funke, .pf-schnee,
-  .pf-polar, .pf-ring, .pf-blinkt, .pf-zieht, .pf-flattert {
-    animation: none;
-  }
-  .pf-funkelt { opacity: 0.8; }
-  .pf-funke, .pf-schnee { opacity: 0.5; }
 }
 
 /* Anmeldung: schmale, mittige Karte - derselbe ruhige Auftritt wie danach.
@@ -5149,67 +3239,6 @@ main.auth > .muted {
   gap: 0.35rem;
 }
 
-/*
- * Einstiegskarte fuer Neue, unten rechts auf der Karte.
- *
- * Sie liegt ueber der Weltkarte, aber ueber dem Spielen-Knopf endet sie —
- * der ist die Hauptsache und darf nie verdeckt sein. Deshalb sitzt sie am
- * unteren Rand der Buehne und nicht am Bildschirmrand.
- */
-/* Oben rechts, neben dem Schriftzug.
-   Vorher stand die Karte unten rechts und lag damit genau auf dem
-   Pinguin - bei null Trophaeen schaute nur noch sein Trophaeenschild
-   darunter hervor. Oben rechts ist Platz: Der Schriftzug nimmt die linke
-   Haelfte, die Seitenknoepfe sitzen tiefer. */
-.hub-neuhier {
-  position: absolute;
-  right: 0.5rem;
-  top: 0.4rem;
-  z-index: 7;
-  display: flex;
-  align-items: center;
-  gap: 0.31rem;
-  max-width: 8.65rem;
-  padding: 0.36rem 0.45rem;
-  border: 2px solid #ffe08a;
-  border-radius: 0.7rem;
-  background: linear-gradient(180deg, rgba(20, 40, 80, 0.82), rgba(10, 24, 50, 0.9));
-  color: #fff;
-  font: inherit;
-  text-align: left;
-  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.3), 0 0 14px rgba(255, 200, 80, 0.25);
-  cursor: pointer;
-}
-.hub-neuhier:active {
-  transform: translateY(2px);
-}
-.hub-neuhier-text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-.hub-neuhier-text strong {
-  font-size: 0.79rem;
-  color: #ffe08a;
-  line-height: 1.15;
-}
-.hub-neuhier-text span {
-  font-size: 0.63rem;
-  line-height: 1.15;
-  color: rgba(255, 255, 255, 0.86);
-}
-.hub-neuhier img {
-  width: 2.07rem;
-  height: 2.07rem;
-  object-fit: contain;
-  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.45));
-}
-.hub-neuhier .front-bald-tag {
-  position: absolute;
-  top: -0.4rem;
-  right: 0.35rem;
-}
-
 /* =========================================================================
    Abschluss einer Partie.
 
@@ -5412,22 +3441,6 @@ main.auth > .muted {
   color: var(--text);
 }
 
-.hub-konto-loeschen {
-  display: block;
-  margin: 0.35rem auto 0.5rem;
-  padding: 0.4rem 0.6rem;
-  background: none;
-  border: none;
-  font: inherit;
-  font-size: 0.85rem;
-  color: var(--muted);
-  text-decoration: underline;
-  cursor: pointer;
-}
-.hub-konto-loeschen:hover {
-  color: var(--danger);
-}
-
 /* Das Blatt selbst darf deutlich sein: Wer hier steht, hat es gesucht. */
 .hub-loeschen {
   border-color: var(--danger);
@@ -5516,8 +3529,7 @@ main.auth > .muted {
   Die Schrift muss dabei mitwandern: Auf hellem Gold ist Creme nicht mehr
   lesbar. Dunkelbraun mit hellem Lichtsaum liest sich wie graviert.
 */
-.hub-knopf--a-gold,
-.hub-knopf--gold {
+.hub-knopf--a-gold {
   border-image-source: url(/hub/menue-knopf-gold.webp);
   /*
     Eigenes Randmass, weil das Bild schmaler ist als die anderen.
@@ -5536,8 +3548,7 @@ main.auth > .muted {
   color: #3a2408;
   text-shadow: 0 1px 0 rgba(255, 240, 195, 0.6);
 }
-.hub-knopf--a-raus,
-.hub-knopf--raus {
+.hub-knopf--a-raus {
   border-image-source: url(/hub/menue-knopf-rot.webp);
   color: #ffe9e4;
 }
@@ -5654,11 +3665,6 @@ main.auth > .muted {
   display: block;
   width: min(38vw, 8.5rem); /* Hochformat, Höhe wie die alte Marke (~9,8 rem) */
   height: auto;
-}
-.auth-spruch {
-  margin: 0 0 0.9rem;
-  color: rgba(255, 233, 189, 0.72);
-  font-size: 0.92rem;
 }
 
 /* Das Formular ist ein Menueblatt wie jedes andere. */
@@ -5999,93 +4005,6 @@ main.auth > .muted {
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
 }
-
-/* Themen-Tab: erst die Spielauswahl, dann das Aussehen. */
-.hub-themenwahl {
-  display: flex;
-  flex-direction: column;
-  gap: 0.55rem;
-}
-/*
- * Jedes Spiel als Banner statt als leere Textzeile: das gemalte Stillleben
- * fuellt die Kachel, Name und eingestellte Wahl liegen auf einem Verlauf unten.
- * Feste Hoehe ueber das Seitenverhaeltnis des Banners (SVG 320x80 = 4:1),
- * damit alle Kacheln gleich hoch sind und die Reihe gerade steht - vorher
- * waren es unterschiedlich hohe Textkaesten.
- */
-.hub-themenspiel {
-  position: relative;
-  display: block;
-  width: 100%;
-  padding: 0;
-  border-radius: 0.7rem;
-  overflow: hidden;
-  border: 2px solid rgba(255, 220, 120, 0.3);
-  /* Warmes Holzbraun statt Marineblau: Man sieht es nur, solange das Banner
-     laedt — aber genau dann blitzte auf einem Holzbildschirm ein blauer
-     Kasten auf. */
-  background: #2a1a0c;
-  color: var(--text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.32);
-}
-.hub-themenspiel-bild {
-  display: block;
-}
-/* SVG jetzt (Platzhalter), <img> nach der Banner-Lieferung - beide auf volle
-   Breite, damit der Austausch (docs/ASSETS-SPIELWAHL.md) ohne CSS auskommt. */
-.hub-themenspiel-bild svg,
-.hub-themenspiel-bild img {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-/* Noch nicht spielbar: das Banner tritt zurueck, die Bald-Marke traegt die
-   Aussage. */
-.hub-themenspiel.is-bald .hub-themenspiel-bild svg,
-.hub-themenspiel.is-bald .hub-themenspiel-bild img {
-  filter: saturate(0.72) brightness(0.8);
-}
-.hub-themenspiel-text {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.02rem;
-  padding: 1.1rem 0.75rem 0.5rem;
-  background: linear-gradient(180deg, rgba(6, 10, 20, 0) 0%, rgba(6, 10, 20, 0.88) 78%);
-}
-.hub-themenspiel strong {
-  font-size: 1.02rem;
-  color: #fff7e6;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
-}
-.hub-themenspiel .muted {
-  font-size: 0.76rem;
-  color: #dbe3ec;
-}
-/* Zeichen und Sitzzahl als ein Stueck: inline-flex haelt das Zeichen auf der
-   Schriftmitte, statt es wie ein Bild auf die Grundlinie zu setzen — dort
-   haengt es sonst sichtbar zu tief neben der Zahl. */
-.hub-themenspiel-sitze {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.28em;
-  vertical-align: -0.1em;
-}
-.hub-themenspiel-sitze .zeichen {
-  width: 1.05em;
-  height: 1.05em;
-}
-.hub-themenspiel .front-bald-tag {
-  position: absolute;
-  top: 0.5rem;
-  right: 0.6rem;
-}
 .hub-themen-zurueck {
   align-self: flex-start;
   margin: 0 0 0.4rem;
@@ -6098,17 +4017,6 @@ main.auth > .muted {
   font-size: 0.82rem;
   font-weight: 700;
   cursor: pointer;
-}
-
-/* Erklaerung unter dem Mehrkampf-Banner. Die Ueberschrift dazu ist jetzt der
-   Tafelkopf ("Modus") — die eigene Zwischenzeile ist damit weggefallen. */
-.spielwahl-modus-text {
-  margin: 0.15rem 0 0;
-  padding: 0 0.15rem;
-  font-size: 0.8rem;
-  line-height: 1.45;
-  color: rgba(255, 240, 210, 0.88);
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
 }
 
 /* Nicht moegliche Vorbehalte: sichtbar, aber erkennbar tot, mit Grund. */
@@ -6652,22 +4560,6 @@ main.auth > .muted {
     calc((100vw - var(--hw) - 1.4rem) / var(--luecken, 11))
   );
 }
-
-/* Dezentes Schild für Testsystem und Testkonto. Klein, grau, ohne Druckpunkt:
-   Es ist kein Knopf und soll auch nicht wie einer aussehen. */
-.front-stufe {
-  align-self: center;
-  font-size: 0.58rem;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--muted);
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  padding: 0.05rem 0.4rem;
-  white-space: nowrap;
-}
 /* Verbindungsstatus: Hinweis samt „Neu verbinden", wenn die Leitung wackelt.
    Am Handy reisst ein kurzer Tabwechsel die WebSocket ab; der Client verbindet
    von selbst neu - dieser Streifen zeigt es an, der Knopf erzwingt es. */
@@ -6865,44 +4757,6 @@ main.auth > .muted {
  * vorher nicht gab.
  * =========================================================================== */
 
-/* Der Edelstein sitzt dort, wo vorher die VIP-Krone stand. Blaugruen und
-   bewusst nicht lila: Lila heisst laut DESIGN.md "kommt bald". */
-.front-waehrung--edelsteine {
-  color: #7ee0ee;
-  border: 1px solid rgba(94, 200, 216, 0.45);
-}
-
-/*
- * Die Pillen im Hub etwas enger.
- *
- * Der VIP-Platz trug eine fest verdrahtete "0", der Edelstein trägt eine echte
- * Zahl — dreistellig ist der Normalfall. Damit war die Leiste rechts breiter als
- * vorher, und links blieben dem Namen 28 Pixel: aus "Probe" wurde "P…".
- *
- * Der Name gibt bei Enge weiterhin zuerst nach (so ist es gedacht), aber erst,
- * wenn es wirklich eng ist. Die Werte sind so gewählt, dass ein Name aus acht
- * Zeichen neben zwei dreistelligen Ständen vollständig steht.
- */
-.front--hub .front-waehrungen {
-  gap: 0.28rem;
-}
-
-.front--hub .front-waehrung {
-  padding: 0.22rem 0.26rem 0.22rem 0.4rem;
-  gap: 0.22rem;
-}
-
-.front--hub .front-waehrung .front-waehrung-icon {
-  width: 1.05rem;
-  height: 1.05rem;
-}
-
-.front--hub .front-plus {
-  width: 1rem;
-  height: 1rem;
-  font-size: 0.8rem;
-}
-
 /* ---------------------------------------------------------------------------
  * Der Pinguin
  * ------------------------------------------------------------------------- */
@@ -6919,43 +4773,6 @@ main.auth > .muted {
    nebeneinander nicht flimmern. */
 .pinguin--probe {
   filter: drop-shadow(0 1px 2px rgba(8, 20, 40, 0.35));
-}
-
-/* Der Mini-Pinguin in der Kopfzeile ersetzt ein rundes Bild - deshalb keine
-   Maske und kein Rand, er ist freigestellt. */
-.front-spieler .pinguin.front-avatar {
-  width: auto;
-  border-radius: 0;
-  background: none;
-  border: none;
-}
-
-/* ---------------------------------------------------------------------------
- * Bereitschaftspunkt
- *
- * Sagt "hier liegt was", ohne eine Zahl auf einen 3,5rem-Knopf zu setzen.
- * ------------------------------------------------------------------------- */
-
-.hub-punkt {
-  position: absolute;
-  top: -0.25rem;
-  right: -0.25rem;
-  width: 0.85rem;
-  height: 0.85rem;
-  border-radius: 50%;
-  background: var(--danger);
-  border: 2px solid #12181c;
-  box-shadow: 0 0 8px rgba(194, 86, 76, 0.8);
-}
-
-.hub-punkt--klein {
-  position: static;
-  display: inline-block;
-  width: 0.5rem;
-  height: 0.5rem;
-  margin-left: 0.35rem;
-  border-width: 0;
-  vertical-align: middle;
 }
 
 /* ---------------------------------------------------------------------------
@@ -7277,14 +5094,6 @@ main.auth > .muted {
   margin: 0.2rem 0 0;
 }
 
-.ks-kauf-preis {
-  margin: 0.2rem 0 0.4rem;
-  font-size: 1.25rem;
-  font-weight: 800;
-  color: var(--gold);
-  font-variant-numeric: tabular-nums;
-}
-
 /*
  * Die Waehrungsfrage im Kaufblatt.
  *
@@ -7320,114 +5129,8 @@ main.auth > .muted {
 }
 
 /* ---------------------------------------------------------------------------
- * Garderobe im Profil
- * ------------------------------------------------------------------------- */
-
-.hub-garderobe {
-  display: flex;
-  align-items: center;
-  gap: 0.7rem;
-  padding: 0.55rem 0.7rem;
-  border-radius: 0.8rem;
-  background: rgba(0, 0, 0, 0.3);
-  border: 1px solid var(--line);
-}
-
-.hub-garderobe-pinguin {
-  position: relative;
-  flex: 0 0 auto;
-  background: none;
-  border: none;
-  padding: 0;
-}
-
-.hub-garderobe-text {
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.hub-garderobe-text .muted {
-  font-size: 0.76rem;
-  line-height: 1.3;
-}
-
-.hub-garderobe .hub-knopfreihe {
-  margin-top: 0.25rem;
-}
-
-.hub-garderobe .hub-knopf {
-  position: relative;
-}
-
-/* ---------------------------------------------------------------------------
  * Shop
  * ------------------------------------------------------------------------- */
-
-/* Der eigene Pinguin oben im Shop: hier liegen seine Sachen. */
-.shop-pinguin {
-  display: flex;
-  align-items: center;
-  gap: 0.7rem;
-  width: 100%;
-  padding: 0.45rem 0.6rem;
-  border-radius: 0.7rem;
-  border: 1px solid rgba(226, 182, 79, 0.45);
-  background: rgba(226, 182, 79, 0.08);
-  color: var(--text);
-  text-align: left;
-}
-
-.shop-pinguin-text {
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-  min-width: 0;
-}
-
-.shop-pinguin-text .muted {
-  font-size: 0.74rem;
-  line-height: 1.3;
-}
-
-/* Fünf Plätze, fünf Spalten.
-   In `hub-reihe--vier` bräche die Aura in eine zweite Zeile und stünde dort
-   allein — das liest sich wie ein Nachtrag statt wie der fünfte von fünf. */
-.shop-plaetze.hub-reihe {
-  grid-template-columns: repeat(5, 1fr);
-  margin-top: 0.45rem;
-  gap: 0.25rem;
-}
-
-.shop-plaetze .hub-vitrine {
-  padding-left: 0.1rem;
-  padding-right: 0.1rem;
-  font-size: 0.66rem;
-}
-
-.shop-plaetze .hub-vitrine {
-  position: relative;
-}
-
-/* Wie viel es je Platz noch nicht gibt. Die Zahl treibt den Besuch. */
-.shop-zaehler {
-  position: absolute;
-  top: -0.3rem;
-  right: -0.25rem;
-  min-width: 1.05rem;
-  padding: 0 0.2rem;
-  border-radius: 999px;
-  background: var(--blau);
-  border: 2px solid #12181c;
-  color: #06182f;
-  font-size: 0.62rem;
-  font-weight: 800;
-  line-height: 1.15rem;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
 
 .shop-paket {
   position: relative;
@@ -8003,25 +5706,6 @@ span.hub-angebot-art.poker-jeton-stapel {
   height: 0.85rem;
 }
 
-/* Zahl an einer Vitrine: wie viel es dort noch zu holen gibt. */
-.hub-vitrine {
-  position: relative;
-}
-.hub-vitrine-zahl {
-  position: absolute;
-  top: 0.25rem;
-  right: 0.25rem;
-  min-width: 1.2rem;
-  padding: 0.05rem 0.3rem;
-  border-radius: 999px;
-  background: var(--gold);
-  color: #2a1e05;
-  font-size: 0.72rem;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-}
-
 /* =========================================================================
    Zurufe am Tisch.
 
@@ -8493,9 +6177,6 @@ span.hub-angebot-art.poker-jeton-stapel {
   min-width: 8rem;
 }
 
-/* Drei Knoepfe unter dem Pinguin passen nicht mehr nebeneinander. */
-.hub-garderobe-text .hub-knopfreihe { flex-wrap: wrap; }
-
 /* =========================================================================
    Profil-Tab.
 
@@ -8508,121 +6189,6 @@ span.hub-angebot-art.poker-jeton-stapel {
    Die Regeln hier raeumen das auf, so weit es ohne neue Bilder geht. Was
    wirklich fehlt, sind gemalte Knoepfe: docs/ASSETS-PROFIL.md.
    ========================================================================= */
-
-/* Innerhalb einer Tafel braucht kein Abschnitt mehr seinen eigenen Rahmen -
-   die Tafel IST der Rahmen. Doppelte Raender waren der halbe Kastenlook. */
-.hub-tafel .hub-garderobe,
-.hub-tafel .hub-geburtstag {
-  background: none;
-  border: none;
-  box-shadow: none;
-  border-radius: 0;
-  padding: 0;
-}
-.hub-tafel .hub-geburtstag.is-heute {
-  /* Der Geburtstag darf leuchten, aber ohne Kasten drumherum. */
-  box-shadow: none;
-  filter: drop-shadow(0 0 10px rgba(255, 210, 90, 0.35));
-}
-
-.profil-einstiege {
-  margin-top: 0.55rem;
-}
-
-/* Die drei Einstiege: Symbol oben, ein Wort darunter. */
-.profil-kachel {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.2rem;
-  padding: 0.5rem 0.2rem 0.45rem;
-  min-height: 4.4rem;
-  border: 12px solid transparent;
-  border-image: url(/hub/menue-knopf-holz.webp) 40 fill / 1 / 0 stretch;
-  border-radius: 0;
-  background: none;
-  color: #f4e9d4;
-  font-size: 0.66rem;
-  font-weight: 800;
-  line-height: 1.1;
-  text-align: center;
-  cursor: pointer;
-}
-.profil-kachel.is-gold {
-  border-image-source: url(/hub/menue-knopf-gold.webp);
-  border-image-slice: 30 fill;
-  color: #3a2408;
-  text-shadow: 0 1px 0 rgba(255, 240, 195, 0.6);
-}
-.profil-kachel img {
-  width: 1.6rem;
-  height: 1.6rem;
-  object-fit: contain;
-  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.4));
-}
-.profil-kachel:active {
-  transform: translateY(1px) scale(0.985);
-}
-.profil-kachel .hub-punkt {
-  position: absolute;
-  top: 0.15rem;
-  right: 0.15rem;
-}
-
-/* Konto: alles untereinander und gleich breit. Eine Reihe nebeneinander
-   haette "Benachrichtigungen" auf drei Zeilen umgebrochen. */
-.profil-konto {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-}
-.profil-konto-knopf {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.45rem;
-  width: 100%;
-}
-.profil-konto-knopf img {
-  width: 1.05rem;
-  height: 1.05rem;
-  object-fit: contain;
-}
-.profil-konto .rechtliches {
-  margin: 0.3rem 0 0;
-  text-align: center;
-  font-size: 0.68rem;
-}
-.profil-konto .hub-konto-loeschen {
-  align-self: center;
-  margin-top: 0.1rem;
-}
-
-/*
-  Lesbarkeit von "Konto loeschen" und den Rechtstexten auf dem Holz.
-
-  Beide erbten `var(--muted)` — ein kuehles Blaugrau (#8fa3ad). Das stammt
-  aus der flachen dunklen Grundgestaltung, in der es richtig ist, und stand
-  hier auf dunkelbraunem Holz: rechnerisch gerade noch im Rahmen, in der
-  Hand aber ein grauer Fleck auf braunem Grund, der so aussieht, als waere
-  er ausgegraut und gar nicht antippbar.
-
-  Es bleibt bewusst Text und wird kein Knopf. Der Grund steht weiter oben:
-  Loeschen ist unumkehrbar und soll sich nicht anfuehlen wie "Abmelden" eine
-  Zeile darueber. Gefixt wird der Kontrast, nicht das Gewicht — warmes Rot
-  statt kaltem Grau, dazu ein dunkler Saum, weil das Holz nicht ueberall
-  gleich hell ist.
-*/
-.hub-tab-inhalt .hub-konto-loeschen {
-  color: #f0a08f;
-  text-shadow: 0 1px 2px rgba(20, 8, 2, 0.85);
-}
-.hub-tab-inhalt .hub-konto-loeschen:hover,
-.hub-tab-inhalt .hub-konto-loeschen:active {
-  color: #ff8f7a;
-}
 .hub-tab-inhalt .rechtliches,
 .hub-tab-inhalt .rechtliches a {
   color: rgba(255, 232, 196, 0.82);
@@ -8828,51 +6394,19 @@ span.hub-angebot-art.poker-jeton-stapel {
   min-width: 0;
 }
 
-/*
-  Der Stufenblock im Profil: eingelassenes Holzfeld statt flachem Kasten.
-
-  Er war der letzte Abschnitt im Profil-Tab, der noch aus runden Ecken und
-  einem duennen Strich bestand - und er steht ganz oben auf dem Bildschirm,
-  direkt unter dem Messingschild (bis zum 05.09.2026 darueber). Nur im Profil:
-  In der Stufenleiter steht derselbe Block auf einem Blatt, nicht auf gemaltem
-  Holz.
-*/
-.front-profil--a .stufe-block {
-  background: none;
-  border: 14px solid transparent;
-  border-image: url(/hub/menue-feld.webp) 32 fill / 1 / 0 stretch;
-  border-radius: 0;
-  padding: 0.15rem 0.25rem;
-  margin: 0;
-}
-
-/* Das Namensschild: Messing auf Holz, vier Schrauben. Die linken 140 px im
-   Bild sind ruhig gehalten - dort liegt der Pinguin darueber. */
-.hub-profilkopf--a {
-  background: none;
-  border: 20px solid transparent;
-  border-image: url(/hub/menue-schild.webp) 48 fill / 1 / 0 stretch;
-  border-radius: 0;
-  box-shadow: none;
-}
-
 /* Gedrueckte Knoepfe sinken jetzt wirklich ein, statt zu schrumpfen. */
 .hub-knopf:active,
-.hub-knopf--a:active,
-.profil-kachel:active {
+.hub-knopf--a:active {
   border-image-source: url(/hub/menue-knopf-holz-gedrueckt.webp);
   transform: translateY(1px);
 }
 /* Gold und Rot behalten beim Druecken ihre Farbe - ein goldener Knopf, der
    beim Antippen braun wird, sieht nach Fehler aus. */
-.hub-knopf--a-gold:active,
-.hub-knopf--gold:active,
-.profil-kachel.is-gold:active {
+.hub-knopf--a-gold:active {
   border-image-source: url(/hub/menue-knopf-gold.webp);
   filter: brightness(0.88);
 }
-.hub-knopf--a-raus:active,
-.hub-knopf--raus:active {
+.hub-knopf--a-raus:active {
   border-image-source: url(/hub/menue-knopf-rot.webp);
   filter: brightness(0.88);
 }
@@ -8940,12 +6474,6 @@ span.hub-angebot-art.poker-jeton-stapel {
   gap: 0.4rem;
 }
 
-.werkstatt-fuss {
-  margin: 0.55rem 0 0;
-  font-size: 0.72rem;
-  line-height: 1.35;
-}
-
 /* Der Umschalter in der Werkstatt: gewaehlt bekommt einen goldenen Ring,
    nicht eine andere Farbe. Gruen heisst in diesem Haus "tun" (DESIGN.md),
    und etwas ausgesucht zu haben ist nicht dasselbe wie es zu tun. */
@@ -8992,74 +6520,6 @@ span.hub-angebot-art.poker-jeton-stapel {
   .ladekreis-ring {
     animation: none;
   }
-}
-
-/* =========================================================================
-   Die 3D-Figur.
-
-   Zwei Groessen: gross in ihrer eigenen Tafel im Profil, winzig im Kopfband
-   auf jedem Tab. Beide Male ein WebGL-Bereich, und der hat KEINE eigene
-   Inhaltsgroesse — er fuellt, was man ihm gibt, und wird sonst null hoch.
-   Deshalb steht hier ueberall eine feste Hoehe.
-
-   Genau daran ist die erste Fassung gescheitert: Die Figur stand neben dem
-   Text in derselben Tafel, hatte 11 rem Hoehe, und weil die Tafel Ueberstand
-   durchlaesst (noetig fuer die Messingnieten), ragte sie quer ueber das
-   Namensschild darueber.
-   ========================================================================= */
-
-.hub-figur-buehne {
-  position: relative;
-  display: block;
-  box-sizing: border-box;
-  width: 100%;
-  height: 13rem;
-  padding: 0;
-  border: 10px solid transparent;
-  border-image: url(/hub/menue-feld.webp) 32 fill / 1 / 0 stretch;
-  border-radius: 0;
-  background: none;
-  cursor: pointer;
-  overflow: hidden;
-  touch-action: manipulation;
-}
-.hub-figur-buehne canvas {
-  display: block;
-  width: 100% !important;
-  height: 100% !important;
-}
-/* Der gemalte Pinguin als Rueckfall, solange three noch laedt. */
-.hub-figur-buehne > .pinguin {
-  display: block;
-  margin: 0 auto;
-}
-.hub-figur-buehne:active { transform: scale(0.99); }
-.hub-figur-buehne .hub-profilbild-stift {
-  position: absolute;
-  right: 0.3rem;
-  bottom: 0.3rem;
-}
-
-.hub-figur-hinweis {
-  margin: 0.35rem 0 0;
-  text-align: center;
-  font-size: 0.72rem;
-}
-
-/* Im Kopfband: so gross wie der alte gemalte Mini-Pinguin, damit die Zeile
-   ihre Hoehe behaelt. */
-.front-avatar--3d {
-  position: relative;
-  display: block;
-  flex: 0 0 auto;
-  width: 2.6rem;
-  height: 2.6rem;
-  overflow: hidden;
-}
-.front-avatar--3d canvas {
-  display: block;
-  width: 100% !important;
-  height: 100% !important;
 }
 
 /* =========================================================================
@@ -9126,45 +6586,6 @@ span.hub-angebot-art.poker-jeton-stapel {
    Randmasse aus docs/ASSETS-PROFIL-TROPHAEEN.md: Hero 48, Kachel 40,
    Spielzeile 32, Benachrichtigungszeile 32, Reglertrog 24.
    ========================================================================= */
-
-.hub-stat-hero {
-  background: none;
-  border: 16px solid transparent;
-  border-image: url(/hub/stat-hero-grund.webp) 48 fill / 1 / 0 stretch;
-  border-radius: 0;
-  box-shadow: none;
-  padding: 0.5rem 0.5rem 0.45rem;
-}
-/* Der grosse Pokal ersetzt das alte pokal.png: eigens fuer diese Groesse
-   gemalt, statt ein Zeilensymbol hochzuskalieren. */
-.hub-stat-hero > img {
-  width: 3.2rem;
-  height: 3.2rem;
-}
-
-.hub-stat-kachel {
-  background: none;
-  border: 13px solid transparent;
-  border-image: url(/hub/stat-kachel-grund.webp) 40 fill / 1 / 0 stretch;
-  border-radius: 0;
-  box-shadow: none;
-}
-.hub-stat-kachel img {
-  width: 1.6rem;
-  height: 1.6rem;
-}
-
-.hub-stat-spiel {
-  background: none;
-  border: 11px solid transparent;
-  border-image: url(/hub/stat-spiel-grund.webp) 32 fill / 1 / 0 stretch;
-  border-radius: 0;
-  box-shadow: none;
-}
-.hub-stat-spiel > img {
-  width: 1.9rem;
-  height: 1.9rem;
-}
 
 /* Die Regler in den Einstellungen: eingelassene Rinne, Messingknopf. Beides
    gemalt statt aus Verlauf und Schatten gebaut. */
@@ -9236,19 +6657,6 @@ span.hub-angebot-art.poker-jeton-stapel {
 .shop-truhe .truhe-bild--3d { width: 5.4rem; height: 5.4rem; }
 .ks-kauf .truhe-bild--3d { width: 7rem; height: 7rem; margin: 0 auto; }
 
-/* Das Warnschild vor "Konto loeschen" — klein, aber es macht aus einer
-   Textzeile eine Handlung mit Gewicht. */
-.hub-konto-loeschen {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-}
-.hub-konto-loeschen img {
-  width: 1rem;
-  height: 1rem;
-  object-fit: contain;
-}
-
 /* -------------------------------------------------------------------------
    Anleitung ("Neu hier?") — Vollbild-Blatt: was Brauweg ist, dann je Spiel
    eine Beispielhand aus echten Karten. Aufbau wie die Spielwahl (fixes
@@ -9262,151 +6670,6 @@ span.hub-angebot-art.poker-jeton-stapel {
   justify-content: center;
   background: rgba(0, 0, 0, 0.55);
   padding-top: env(safe-area-inset-top);
-}
-.anleitung-blatt {
-  width: 100%;
-  max-width: var(--app-breite, 30rem);
-  overflow-y: auto;
-  padding: 0 1rem 1.4rem;
-  background: linear-gradient(180deg, #1a1230 0%, #14122e 100%);
-  color: var(--text);
-  animation: doko-rise 0.2s ease;
-}
-.anleitung-kopf {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0.8rem 0 0.5rem;
-  background: linear-gradient(180deg, #1a1230 70%, rgba(26, 18, 48, 0));
-}
-.anleitung-kopf h2 {
-  margin: 0;
-  font-size: 1.15rem;
-  color: #ffe9bd;
-}
-/* Held-Bild oben. Platzhalter: Logo auf gemaltem Verlauf, damit kein leeres
-   Feld steht, bis /hub/anleitung-held.webp geliefert ist. Verhaeltnis ~2:1. */
-.anleitung-held {
-  display: grid;
-  place-items: center;
-  aspect-ratio: 2 / 1;
-  border-radius: 0.8rem;
-  overflow: hidden;
-  background:
-    radial-gradient(120% 90% at 50% 0%, rgba(120, 90, 200, 0.5), rgba(20, 14, 40, 0.2)),
-    linear-gradient(180deg, #2a2058, #171236);
-  border: 1px solid rgba(255, 220, 120, 0.25);
-}
-.anleitung-held-logo {
-  width: 58%;
-  max-height: 70%;
-  object-fit: contain;
-  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.5));
-}
-.anleitung-held img.anleitung-held-voll {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.anleitung-lauf {
-  margin: 0.8rem 0 0.4rem;
-  font-size: 0.92rem;
-  line-height: 1.4;
-}
-.anleitung-punkte {
-  display: flex;
-  flex-direction: column;
-  gap: 0.55rem;
-  margin: 0.6rem 0 0.4rem;
-}
-.anleitung-punkt {
-  display: grid;
-  grid-template-columns: 2.6rem 1fr;
-  grid-template-rows: auto auto;
-  column-gap: 0.7rem;
-  align-items: center;
-  padding: 0.55rem 0.65rem;
-  border-radius: 0.7rem;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-}
-.anleitung-punkt img {
-  grid-row: 1 / 3;
-  width: 2.6rem;
-  height: 2.6rem;
-  object-fit: contain;
-}
-.anleitung-punkt strong {
-  font-size: 0.9rem;
-  color: #ffe9bd;
-}
-.anleitung-punkt .muted {
-  font-size: 0.76rem;
-  line-height: 1.3;
-}
-.anleitung-abschnitt {
-  margin: 1.1rem 0 0.15rem;
-  font-size: 0.82rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: rgba(255, 233, 189, 0.85);
-}
-.anleitung-abschnitt-hint {
-  margin: 0 0 0.6rem;
-  font-size: 0.78rem;
-  line-height: 1.35;
-}
-.anleitung-spiel {
-  margin-bottom: 0.8rem;
-  padding: 0.7rem 0.7rem 0.8rem;
-  border-radius: 0.8rem;
-  background: rgba(12, 32, 70, 0.4);
-  border: 1px solid rgba(255, 220, 120, 0.2);
-}
-.anleitung-spiel-kopf {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.5rem;
-  margin-bottom: 0.5rem;
-}
-.anleitung-spiel-kopf strong {
-  font-size: 1.02rem;
-  color: #fff7e6;
-}
-.anleitung-spiel-kopf .muted {
-  font-size: 0.74rem;
-}
-/* Beispielhand: feste Kartengroesse, weil --hw/--pc-ratio nur am Tisch
-   gesetzt sind und im Overlay sonst fehlen. Leicht gefaechert von Rand zu
-   Rand, damit es nach Hand aussieht und nicht nach Reihe. */
-.anleitung-hand {
-  display: flex;
-  justify-content: center;
-  gap: 0.28rem;
-  flex-wrap: wrap;
-}
-.anleitung-karte.pc--hand {
-  width: 2.7rem;
-  height: calc(2.7rem * 1.452);
-}
-.anleitung-spiel-text {
-  margin: 0.6rem 0 0;
-  font-size: 0.82rem;
-  line-height: 1.4;
-  color: #dbe3ec;
-}
-.anleitung-bald {
-  margin: 0.2rem 0 0.8rem;
-  font-size: 0.8rem;
-  line-height: 1.35;
-}
-.anleitung-los {
-  width: 100%;
-  margin-top: 0.4rem;
 }
 
 /* =========================================================================
@@ -9732,198 +6995,6 @@ span.hub-angebot-art.poker-jeton-stapel {
   }
 }
 
-.runner-banner {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  display: grid;
-  place-items: center;
-  pointer-events: none;
-}
-.runner-banner span {
-  font-size: 2.4rem;
-  font-weight: 900;
-  letter-spacing: 0.06em;
-  color: #ffe08a;
-  text-shadow: 0 2px 0 rgba(20, 10, 2, 0.85), 0 6px 18px rgba(0, 0, 0, 0.5);
-  animation: runner-banner-pop 0.45s ease-out;
-}
-@keyframes runner-banner-pop {
-  from {
-    opacity: 0;
-    transform: scale(0.7);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-
-/* =========================================================================
-   Der grosse Spielen-Knopf im Hub — gemalte Platte statt CSS-Gruen.
-
-   Er stand als knallgruener Verlauf mit weissem 2-px-Rand ueber der gemalten
-   Weltkarte und war damit das letzte Bauteil im alten Flach-Stil. Weiss
-   umrandetes Gruen auf Lava sieht aus wie eine Schaltflaeche, die jemand
-   darauf geklebt hat.
-
-   Er bekommt dieselbe Goldplatte wie jeder Hauptknopf: "hier geht es weiter"
-   sieht ueberall gleich aus. Der zweite Knopf daneben ("Spielauswahl", wenn
-   ein Tisch laeuft) bekommt Holz — er ist die Nebenhandlung, "Weiterspielen"
-   ist die Hauptsache.
-
-   Steht am Dateiende, damit es die flachen Flaechen weiter oben ueberschreibt
-   — dieselbe Anordnung wie bei den Menueblaettern und Tafeln.
-   ========================================================================= */
-
-.front--hub .front-play {
-  padding: 0.22rem 0.5rem;
-  border: 14px solid transparent;
-  /* Randmass 30 statt 40: Das Goldbild ist auf die Platte beschnitten und
-     schmaler als Holz und Rot — siehe docs/ASSETS-KNOEPFE.md. */
-  border-image: url(/hub/menue-knopf-gold.webp) 30 fill / 1 / 0 stretch;
-  border-radius: 0;
-  background: none;
-  color: #3a2408;
-  text-shadow: 0 1px 0 rgba(255, 240, 195, 0.6);
-}
-/*
-  Alle drei Schattenregeln zurueckgenommen — die Basis, der Stapel unten und
-  der klebende Knopf setzten je einen gruenen Sockelschatten (#245442,
-  #1f6b40). Der Sockel steckt jetzt im Bild; ein zweiter darunter waere ein
-  gruener Streifen unter einer Goldplatte.
-*/
-.front--hub .front-play,
-.front--hub .front-play-stack .front-play,
-.front--hub .front-play.is-schwebend {
-  box-shadow: none;
-}
-.front--hub .front-play:hover:not(:disabled) {
-  filter: brightness(1.04);
-}
-.front--hub .front-play:active {
-  transform: translateY(1px);
-  box-shadow: none;
-  filter: brightness(0.88);
-}
-
-/* Der Knopf daneben, wenn ein Tisch laeuft: Holz. Er war blau. */
-.front--hub .front-play-neben {
-  padding: 0.18rem 0.5rem;
-  border: 12px solid transparent;
-  border-image: url(/hub/menue-knopf-holz.webp) 40 fill / 1 / 0 stretch;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-  color: #f4e9d4;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
-}
-.front--hub .front-play-neben:active {
-  border-image-source: url(/hub/menue-knopf-holz-gedrueckt.webp);
-  transform: translateY(1px);
-  box-shadow: none;
-}
-
-/* =========================================================================
-   Seitenknoepfe und Waehrungskapseln — gemaltes Holz statt Verlaeufen.
-
-   Die drei Knoepfe links standen als Lila-, Cyan- und Grauverlauf mit weissem
-   Rand auf dem Vulkan; die Staende oben als dunkelblaue Pillen. Beides ist die
-   Formsprache eines anderen Spiels. Die Karte erzaehlt Abenteuer am Vulkan,
-   die Knoepfe erzaehlten Systemeinstellungen.
-
-   Ab hier tragen sie dieselben gemalten Gruende wie Tafeln und Knoepfe.
-   ========================================================================= */
-
-/*
-  Der Seitenknopf ist quadratisch, das Bild auch (256x256) — deshalb reicht
-  ein Hintergrundbild auf 100 % / 100 % und es braucht kein `border-image`:
-  Ohne Formaenderung gibt es nichts zu strecken, und die Messingbeschlaege in
-  den Ecken bleiben rund.
-
-  Der weisse Rand faellt weg. Er war da, um den Knopf vom bunten Grund
-  abzuheben; das macht jetzt der gemalte Rahmen. Ein Schlagschatten bleibt,
-  aber als `drop-shadow` und nicht als `box-shadow` — das Bild hat
-  durchsichtige Ecken, und ein Kastenschatten zeichnete brav das Quadrat
-  darum nach.
-*/
-.hub-side-btn {
-  border: none;
-  border-radius: 0;
-  background: url(/hub/side-btn-grund.webp) center / 100% 100% no-repeat;
-  box-shadow: none;
-  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.45));
-}
-/* Etwas kleiner als vorher: Der gemalte Rahmen braucht Platz, sonst sitzt das
-   Symbol auf den Messingbeschlaegen. */
-.hub-side-btn img {
-  width: 2.4rem;
-  height: 2.4rem;
-}
-.hub-side-btn:active {
-  transform: translateY(2px);
-  box-shadow: none;
-  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45)) brightness(0.9);
-}
-
-/*
-  Die Waehrungskapsel streckt sich nur in die Breite — dafuer ist
-  `border-image` gebaut: Die Messingkappen links und rechts bleiben, das Holz
-  dazwischen wird gezogen.
-
-  Die Randmasse sind gemessen, nicht geraten. Im Bild (512x128) reichen die
-  Kappen bis x = 45, der Rahmen oben und unten ist rund 14 px dick. Die
-  Kapsel im Hub ist rund 26 px hoch, die Kappe darf also gut 9 px breit sein —
-  daher `border-width: 4px 9px` bei `border-image-slice: 14 45`.
-
-  Waagerecht und senkrecht verschieden, weil die Kapsel es auch ist: Ein
-  gleichmaessiges Randmass haette entweder die Kappen zu Stummeln gequetscht
-  oder die duenne Oberkante zum Balken aufgeblasen.
-*/
-.front--hub .front-waehrung {
-  border-style: solid;
-  border-color: transparent;
-  border-width: 4px 9px;
-  border-image: url(/hub/waehrung-kapsel-grund.webp) 14 45 fill / 1 / 0 stretch;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-  color: #ffeccb;
-  text-shadow: 0 1px 2px rgba(20, 10, 2, 0.8);
-}
-/* Die Zahl behaelt ihre Bedeutungsfarbe, nur waermer: Gold fuer Pokale und
-   Muenzen, Blaugruen fuer Edelsteine (Lila heisst laut DESIGN.md "bald"). */
-.front--hub .front-waehrung--cups,
-.front--hub .front-waehrung--muenzen {
-  color: #ffe08a;
-}
-.front--hub .front-waehrung--edelsteine {
-  color: #9ef0ff;
-}
-
-/*
-  Das Band ueber der Karte — die letzte blaue Flaeche im Hub.
-
-  Die Kapseln waren warm, das Brett darunter war Himmelblau: Es sah aus, als
-  laegen Holzschilder auf einer Systemleiste. Der Grund ist alt und war einmal
-  richtig — der Hub hatte einen knalligen Himmel, bevor gemalte Szenen die
-  Flaeche fuellten. Sichtbar ist davon heute nur noch dieser Streifen samt dem
-  Stueck unter der Notch.
-
-  Aufgebaut wie die Tab-Leiste, nur gespiegelt: Lichtkante oben, Fuge nach
-  unten zur Szene. Oben und unten dasselbe Holz — dazwischen die Welt.
-*/
-.front--hub {
-  background: linear-gradient(180deg, #6b431f 0%, #4a2c12 40%, #2c1a0a 100%);
-}
-.front--hub .front-top {
-  background: linear-gradient(180deg, #6b431f 0%, #4a2c12 60%, #33200d 100%);
-  box-shadow:
-    inset 0 2px 0 rgba(255, 214, 138, 0.4),
-    0 2px 0 rgba(24, 14, 5, 0.95),
-    0 8px 18px rgba(12, 6, 2, 0.4);
-}
 
 /* Kraft-Chips im Runner-HUD: klein, neben den Kapseln, verschwinden mit
    dem Ablauf. Dieselbe Messingkapsel, nur enger. */
@@ -10251,11 +7322,6 @@ span.hub-angebot-art.poker-jeton-stapel {
   background: linear-gradient(180deg, #ff9a7a 0%, #c8392b 100%);
   color: #fff;
 }
-.cambio-hinweis {
-  font-size: 0.74rem;
-  color: rgba(255, 255, 255, 0.82);
-  text-align: center;
-}
 
 /* --- Abrechnung nach der Runde ------------------------------------------ */
 
@@ -10550,7 +7616,7 @@ span.hub-angebot-art.poker-jeton-stapel {
 /* ===========================================================================
    Mememory — Memory-Duell mit Meme-Bildern
    ---------------------------------------------------------------------------
-   Zwei Flächen: das Hauptmenü (.mm-menue) und das Brett (.mm-buehne). Beide
+   Zwei Flächen: das Heim (.mm-heim) und das Brett (.mm-buehne). Beide
    sind `position:fixed`, weil das Spiel den ganzen Bildschirm einnimmt und
    nichts rollen soll — vierzig Karten müssen ohne Wischen erreichbar sein.
 
@@ -10559,17 +7625,13 @@ span.hub-angebot-art.poker-jeton-stapel {
    unter der Statusleiste und ist nicht zu treffen.
    =========================================================================== */
 
-/* --- Hauptmenü ----------------------------------------------------------- */
-
 /* --- Das Mememory-Banner in der Spielauswahl ------------------------------
    Rote Tischdecke aus dem Spiel, darauf echte Memes aus dem Vorschlagskasten.
    Kein neues Bild: Was auf dem Banner hängt, steht erst fest, wenn jemand
    etwas eingereicht hat — ein gemaltes Banner könnte es gar nicht zeigen.
 
-   Alle Regeln nennen ZWEI Klassen. Weiter oben steht
-   `.hub-themenspiel-bild img { width: 100%; height: auto }` für die gemalten
-   Banner, und das gilt auch für die Bilder hier drin. Mit einer Klasse
-   verlöre jede Maßangabe unten gegen diese eine Zeile. */
+   Alle Regeln nennen ZWEI Klassen: Das stammt aus der Zeit des alten Hubs,
+   dessen Bannerregel für `img` sonst jede Maßangabe hier unten schlug. */
 
 .mm-banner {
   position: relative;
@@ -10848,22 +7910,6 @@ span.hub-angebot-art.poker-jeton-stapel {
   scroll-snap-stop: always;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
-}
-
-/* Im Streifen ist das Menü eine SEITE und keine feste Fläche mehr: `fixed`
-   würde es aus dem Streifen heben und auf allen drei Seiten zeigen. */
-.mm-blatt .mm-menue {
-  position: relative;
-  inset: auto;
-  width: 100%;
-  height: 100%;
-  /* Der Hintergrund gehört jetzt dem Heim — sonst malen ihn drei Seiten
-     dreimal übereinander. */
-  background: none;
-}
-.mm-blatt .mm-zurueck,
-.mm-blatt .mm-zahnrad {
-  position: absolute;
 }
 
 /*
@@ -11176,44 +8222,6 @@ span.hub-angebot-art.poker-jeton-stapel {
 
 /* --- Das Zahnrad und sein Fenster ---------------------------------------- */
 
-/*
- * Oben rechts, gegenüber dem Zurück-Knopf — und auf DESSEN Mitte ausgerichtet,
- * nicht auf dessen Oberkante.
- *
- * Der Zurück-Knopf ist 33 px hoch und beginnt bei 16, seine Mitte liegt also
- * auf 32,5. Das Zahnrad ist 42 px hoch; mit denselben 16 px oben säße seine
- * Mitte auf 37 und es hänge sichtbar tiefer als sein Gegenüber. 11,5 px
- * bringen beide auf eine Linie. Gemessen, nicht geschätzt.
- */
-.mm-zahnrad {
-  position: fixed;
-  right: 14px;
-  top: calc(env(safe-area-inset-top) + 11.5px);
-  z-index: 3;
-  width: 42px;
-  height: 42px;
-  padding: 0;
-  display: grid;
-  place-items: center;
-  border: 0;
-  border-radius: 50%;
-  color: #cbbde8;
-  background: rgba(255, 255, 255, 0.08);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
-  cursor: pointer;
-  transition: transform 220ms cubic-bezier(0.23, 1, 0.32, 1), color 160ms ease;
-}
-/* `display: block` auf dem Bild: Ein Inline-SVG sitzt auf der Grundlinie und
-   hängt damit im runden Knopf um zwei, drei Pixel zu tief — genau der Fehler,
-   der in dieser App an mehreren Zeichen aufgefallen ist. */
-.mm-zahnrad svg { width: 23px; height: 23px; display: block; }
-.mm-zahnrad:hover { color: #ffd873; }
-.mm-zahnrad:active { transform: rotate(35deg); }
-
-/* Ein schmales Blatt für ein Fenster mit wenig Inhalt: Der volle Kasten wäre
-   für einen Regler eine leere Fläche. */
-.mm-blatt-schmal { max-width: 380px; }
-
 .mm-regler {
   display: block;
   padding: 4px 2px 2px;
@@ -11234,65 +8242,6 @@ span.hub-angebot-art.poker-jeton-stapel {
   width: 100%;
   margin: 14px 0 0;
   accent-color: #e0a83c;
-}
-
-.mm-menue {
-  position: fixed;
-  inset: 0;
-  /* styles.css setzt weiter oben `main { max-width: 60rem; padding: 1rem }`.
-     Beides gilt auch fuer einen Vollbild-Bildschirm: Die Polsterung schiebt
-     den Inhalt um 16 px ein, und die Hoechstbreite kappt die feste Flaeche auf
-     einem breiten Schirm bei 960 px. Deshalb hier ausdruecklich zuruecknehmen. */
-  max-width: none;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-  color: #f3ecff;
-  background:
-    radial-gradient(120% 60% at 50% 0%, rgba(96, 58, 160, 0.55), rgba(10, 6, 20, 0) 70%),
-    radial-gradient(90% 50% at 50% 100%, rgba(200, 60, 70, 0.28), rgba(10, 6, 20, 0) 70%),
-    #0b0716;
-}
-
-/* Nicht ganz oben in der Ecke: Dort sitzt auf dem iPhone die Notch. */
-.mm-zurueck {
-  position: fixed;
-  left: 14px;
-  top: calc(env(safe-area-inset-top) + 16px);
-  z-index: 3;
-  padding: 10px 15px;
-  border: 0;
-  border-radius: 12px;
-  color: #d9cdf2;
-  background: rgba(255, 255, 255, 0.08);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
-  font: 700 13px/1 system-ui;
-  cursor: pointer;
-  transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
-}
-.mm-zurueck:active { transform: scale(0.96); }
-
-.mm-menue-mitte {
-  width: min(92vw, 420px);
-  text-align: center;
-}
-
-.mm-titel {
-  margin: 0 0 6px;
-  font: 900 clamp(36px, 12vw, 56px)/1 system-ui;
-  letter-spacing: -0.045em;
-  background: linear-gradient(180deg, #fff4cf, #e0a83c);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
-.mm-untertitel {
-  margin: 0 0 22px;
-  font: 500 13px/1.5 system-ui;
-  color: #a595c4;
 }
 
 .mm-suchen {
@@ -11316,34 +8265,6 @@ span.hub-angebot-art.poker-jeton-stapel {
 .mm-suchen:active { transform: scale(0.985); }
 .mm-suchen:disabled { filter: saturate(0.4) brightness(0.8); cursor: default; }
 
-/* Der Weg zur KI. Abgesetzt von der Match-Suche — es sind zwei verschiedene
-   Entscheidungen, und der Zwischenraum sagt das ohne Worte. Ruhiger gefärbt
-   als der goldene Hauptknopf: Der Mensch bleibt das Angebot, gegen das man
-   zuerst spielt. */
-.mm-ki-knopf {
-  width: 100%;
-  margin-top: 22px;
-  padding: 15px 16px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  border: 0;
-  border-radius: 16px;
-  color: #e6dcff;
-  background: rgba(255, 255, 255, 0.08);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
-  font: 800 15px/1 system-ui;
-  cursor: pointer;
-  transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), background 160ms ease;
-}
-.mm-ki-knopf:active { transform: scale(0.985); }
-.mm-ki-knopf:disabled { filter: saturate(0.4) brightness(0.8); cursor: default; }
-
-/* Auf dem KI-Bildschirm steht eine ganze Zeile Text im Titel — die 56 px des
-   Menüs würden dort umbrechen. */
-.mm-titel-klein { font-size: clamp(27px, 8.5vw, 40px); }
-
 /* Die vier Stufen. Zwei mal zwei statt vier nebeneinander: Vier Knöpfe auf
    375 px sind je 84 px breit, und „Experte“ passt dann nicht mehr hinein. */
 .mm-stufensatz {
@@ -11355,23 +8276,6 @@ span.hub-angebot-art.poker-jeton-stapel {
 
 /* --- Countdown der Mitspielersuche ---------------------------------------- */
 
-/*
- * Hier stand bis zum 06.09.2026 die Wahl der Gegnerzahl (`mm-zahlwahl`,
- * `mm-zahl`): drei Toepfe, in denen man einzeln suchte. Seit die Suche ueber
- * die Schlange des Servers laeuft, gibt es nur noch einen Topf und deshalb
- * nichts mehr zu waehlen — dafuer eine Zahl, die herunterzaehlt.
- *
- * Tabellenziffern, damit die Zahl beim Herunterzaehlen nicht in der Breite
- * springt: Bei proportionalen Ziffern wandert die ganze Zeile im Sekundentakt
- * hin und her.
- */
-.mm-countdown {
-  margin: 14px 0 2px;
-  color: #ffd873;
-  font: 800 46px/1 system-ui;
-  font-variant-numeric: tabular-nums;
-}
-
 /* --- Mehrere KI-Gegner ---------------------------------------------------- */
 
 /* Ein Block je Gegner: Kopfzeile, vier Stufen, Satz. Die Linie darüber trennt
@@ -11381,53 +8285,6 @@ span.hub-angebot-art.poker-jeton-stapel {
   padding-top: 12px;
   border-top: 1px solid rgba(255, 255, 255, 0.09);
 }
-.mm-gegner-kopf {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 8px;
-  color: #a595c4;
-  font: 800 11.5px/1 system-ui;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-.mm-gegner-weg {
-  width: 26px;
-  height: 26px;
-  padding: 0;
-  border: 0;
-  border-radius: 8px;
-  color: #d9c9ff;
-  background: rgba(255, 255, 255, 0.08);
-  font: 700 13px/1 system-ui;
-  cursor: pointer;
-}
-.mm-gegner-weg:active { transform: scale(0.94); }
-
-.mm-gegner-mehr {
-  width: 100%;
-  margin-bottom: 14px;
-  padding: 13px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  border: 0;
-  border-radius: 14px;
-  color: #e6dcff;
-  /* Gestrichelt: Der Knopf legt etwas an, das noch nicht da ist — dieselbe
-     Sprache wie ein leerer Platz. */
-  background: transparent;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
-  font: 800 14px/1 system-ui;
-  cursor: pointer;
-}
-.mm-gegner-mehr em {
-  font: 600 11.5px/1 system-ui;
-  font-style: normal;
-  opacity: 0.55;
-}
-.mm-gegner-mehr:active { transform: scale(0.985); }
 
 .mm-zweitknopf {
   width: 100%;
@@ -11439,21 +8296,6 @@ span.hub-angebot-art.poker-jeton-stapel {
   background: rgba(255, 255, 255, 0.06);
   font: 700 13px/1 system-ui;
   cursor: pointer;
-}
-/* Im Wartebereich ist „Mit Bots auffüllen" der einzige Ausweg aus dem
-   Warten — er darf nicht wie eine Fußnote aussehen. */
-.mm-fuellen {
-  margin-top: 18px;
-  color: #e6dcff;
-  background: rgba(255, 255, 255, 0.1);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
-  font-size: 14px;
-}
-
-.mm-fehler {
-  margin: 14px 0 0;
-  font: 600 12px/1.5 system-ui;
-  color: #ff9b90;
 }
 
 /* --- Vorschlagskasten ----------------------------------------------------
@@ -11497,21 +8339,6 @@ span.hub-angebot-art.poker-jeton-stapel {
   height: 100%;
   border-radius: 12px;
   object-fit: cover;
-}
-
-/* Der Fuß bleibt stehen, während das Raster darüber rollt: Die Auswahl wird
-   beim Suchen getroffen, und der Knopf soll dabei nicht wegwandern. */
-.mm-kasten-fuss {
-  padding: 10px 14px calc(14px + env(safe-area-inset-bottom));
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-}
-.mm-kasten-fuss .mm-kasten-los {
-  width: 100%;
-  padding: 14px;
-  border: 0;
-  border-radius: 14px;
-  font: 800 14px/1 system-ui;
-  cursor: pointer;
 }
 
 .mm-kasten-schicht {
@@ -11738,54 +8565,6 @@ span.hub-angebot-art.poker-jeton-stapel {
 .mm-kasten-ja { color: #0d2b12; background: #7fd493; }
 .mm-kasten-nein { color: #2b0d0d; background: #ff9b90; }
 
-.mm-kasten-gitter {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
-  gap: 8px;
-}
-.mm-kasten-kachel { position: relative; padding-top: 5px; }
-.mm-kasten-kachel img {
-  width: 100%;
-  aspect-ratio: 1;
-  border-radius: 10px;
-  object-fit: cover;
-  background: #0b0716;
-}
-/* Der Name unter der Kachel. Einzeilig abgeschnitten statt umgebrochen:
-   Sonst sind in einem Raster aus zwölf Kacheln alle unterschiedlich hoch. */
-.mm-kasten-kachel-name {
-  display: block;
-  margin-top: 3px;
-  color: #a595c4;
-  font: 600 10px/1.3 system-ui;
-  text-align: center;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.mm-kasten-kachel button {
-  position: absolute;
-  top: 0;
-  width: 22px;
-  height: 22px;
-  border: 0;
-  border-radius: 50%;
-  font: 800 11px/1 system-ui;
-  cursor: pointer;
-}
-/* Bearbeiten links, Herausnehmen rechts — die zerstörerische Taste sitzt
-   nicht dort, wo der Daumen beim Blättern ohnehin liegt. */
-.mm-kasten-stift {
-  left: -5px;
-  color: #1a0e05;
-  background: #ffd873;
-}
-.mm-kasten-raus {
-  right: -5px;
-  color: #2b0d0d;
-  background: #ff9b90;
-}
-
 .mm-kasten-gut {
   margin: 12px 0 0;
   font: 600 12px/1.5 system-ui;
@@ -11934,34 +8713,13 @@ span.hub-angebot-art.poker-jeton-stapel {
   text-transform: uppercase;
 }
 
-/* Drei Punkte, die der Reihe nach aufleuchten — ein Wartezeichen ohne Bild. */
-.mm-punkte-lauf {
-  display: flex;
-  gap: 9px;
-  justify-content: center;
-  margin: 8px 0 20px;
-}
-.mm-punkte-lauf span {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: #e0a83c;
-  animation: mm-huepf 1.1s infinite ease-in-out;
-}
-.mm-punkte-lauf span:nth-child(2) { animation-delay: 0.16s; }
-.mm-punkte-lauf span:nth-child(3) { animation-delay: 0.32s; }
-@keyframes mm-huepf {
-  0%, 70%, 100% { opacity: 0.25; transform: translateY(0); }
-  35% { opacity: 1; transform: translateY(-5px); }
-}
-
 /* --- Brett --------------------------------------------------------------- */
 
 .mm-buehne {
   position: fixed;
   inset: 0;
   /*
-   * Siehe .mm-menue: die allgemeine `main`-Regel muss hier weg, sonst liegt
+   * Die allgemeine `main`-Regel muss hier weg, sonst liegt
    * das Brett 16 px vom Rand und ist auf dem Handy zwei Kartenbreiten kleiner.
    *
    * Oben und unten bleibt seit dem 27. August ein Streifen frei. Er ist die
@@ -12478,24 +9236,6 @@ span.hub-angebot-art.poker-jeton-stapel {
      beim vierten Tipp je Sekunde noch von vorn beginnt. */
 }
 
-/*
- * Das Zeichen fuellt den Knopf und wird darin zentriert.
- *
- * Flex zentriert den Kasten der Zeile, und mit `line-height: 1` ist dieser
- * Kasten genau so hoch, wie das Zeichen gross ist. Sich stattdessen auf die
- * Grundlinie zu verlassen geht bei Emojis schief: Sie sitzen in ihrer Zeile
- * nicht dort, wo ein Buchstabe sitzt.
- */
-.mm-reaktion-zeichen {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 26px;
-  line-height: 1;
-}
-
 /* Ein Meme im Knopf. Es füllt die runde Fläche ganz aus — ein Bild mit Rand
    sähe im Kreis aus wie ein Versehen. */
 .mm-reaktion-motiv { overflow: hidden; }
@@ -12714,9 +9454,7 @@ span.hub-angebot-art.poker-jeton-stapel {
 @media (prefers-reduced-motion: reduce) {
   .mm-innen,
   .mm-grund img,
-  .mm-suchen,
-  .mm-zurueck { transition-duration: 1ms; }
-  .mm-punkte-lauf span { animation: none; opacity: 0.7; }
+  .mm-suchen { transition-duration: 1ms; }
   /* Die Reaktion bleibt sichtbar, sie zieht nur nicht mehr durchs Bild. */
   .mm-flieger { animation-duration: 900ms; }
   .mm-brett { transition-duration: 1ms; }
@@ -12725,8 +9463,7 @@ span.hub-angebot-art.poker-jeton-stapel {
 /* ===========================================================================
    Easy Poker — Texas Hold'em zu zweit, Hochkant-Handy
    ---------------------------------------------------------------------------
-   Zwei Flächen: das Hauptmenü (.poker-menue) und der Tisch (.poker-buehne).
-   Beide sind `position: fixed`, weil das Spiel den ganzen Bildschirm einnimmt
+   Der Tisch (.poker-buehne) ist `position: fixed`, weil das Spiel den ganzen Bildschirm einnimmt
    und nichts rollen soll — sieben Karten, zwei Stapel und vier Knöpfe müssen
    ohne Wischen erreichbar sein.
 
@@ -12741,7 +9478,6 @@ span.hub-angebot-art.poker-jeton-stapel {
    der Zurück-Knopf auf iPhones unter der Statusleiste.
    =========================================================================== */
 
-.poker-menue,
 .poker-buehne {
   position: fixed;
   inset: 0;
@@ -12753,8 +9489,7 @@ span.hub-angebot-art.poker-jeton-stapel {
      Das `padding: 0` stand beim ersten Anlauf NICHT hier, und genau das ist
      die Falle, vor der die Doku warnt: Gemessen lag der Tisch dann 16 px vom
      Rand, war 358 statt 390 px breit, und die untere Polsterung fraß die Luft
-     der Aktionsleiste. `.poker-menue` überschreibt sie mit eigenen 20 px und
-     sah deshalb richtig aus — der Tisch nicht. */
+     der Aktionsleiste. */
   padding: 0;
   max-width: none;
   margin: 0;
@@ -12781,37 +9516,6 @@ span.hub-angebot-art.poker-jeton-stapel {
 }
 
 /* --- Hauptmenü ------------------------------------------------------------ */
-
-.poker-menue {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-  color: var(--text);
-  background:
-    radial-gradient(120% 62% at 50% 0%, rgba(74, 156, 120, 0.42), rgba(8, 20, 15, 0) 70%),
-    radial-gradient(95% 55% at 50% 100%, rgba(226, 182, 79, 0.18), rgba(8, 20, 15, 0) 70%),
-    #0c1a15;
-}
-
-/* Nicht ganz oben in der Ecke: Dort sitzt auf dem iPhone die Notch. */
-.poker-zurueck {
-  position: fixed;
-  left: 14px;
-  top: calc(env(safe-area-inset-top) + 16px);
-  z-index: 3;
-  padding: 10px 15px;
-  border: 0;
-  border-radius: 12px;
-  color: #cfe3d8;
-  background: rgba(255, 255, 255, 0.08);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
-  font: 700 13px/1 system-ui;
-  cursor: pointer;
-  transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
-}
-.poker-zurueck:active { transform: scale(0.96); }
 
 /*
  * Info sitzt spiegelbildlich zu Zurück: oben rechts, unter der Notch.
@@ -12862,305 +9566,6 @@ span.hub-angebot-art.poker-jeton-stapel {
   font-size: 12px;
 }
 
-.poker-menue-mitte {
-  width: min(92vw, 420px);
-  text-align: center;
-}
-
-.poker-titel {
-  margin: 0 0 6px;
-  font: 900 clamp(34px, 11.5vw, 54px)/1 system-ui;
-  letter-spacing: -0.045em;
-  color: var(--text);
-}
-.poker-titel span { color: var(--gold); }
-
-.poker-untertitel {
-  margin: 0 0 12px;
-  font: 500 13px/1.5 system-ui;
-  color: var(--muted);
-}
-
-/*
- * Lobby und Wartebereich brauchen die Hoehe: Titel und Knoepfe bleiben,
- * die Liste rollt dazwischen. Das Menue selbst bleibt eine Komposition.
- */
-.poker-menue[data-lage='liste'] {
-  justify-content: flex-start;
-  padding-top: calc(env(safe-area-inset-top) + 64px);
-  padding-bottom: calc(env(safe-area-inset-bottom) + 16px);
-}
-.poker-menue[data-lage='liste'] .poker-menue-mitte {
-  flex: 1 1 auto;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-/*
- * Schriftgröße 16px ist Pflicht, keine Geschmacksfrage: Safari auf dem iPhone
- * zoomt beim Antippen jedes Eingabefelds unter 16px in die Seite hinein — und
- * kommt nicht von selbst wieder heraus.
- */
-.poker-namensfeld {
-  width: 100%;
-  padding: 13px 16px;
-  border: 0;
-  border-radius: 15px;
-  color: var(--text);
-  background: rgba(255, 255, 255, 0.07);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
-  font: 600 16px/1 system-ui;
-  text-align: center;
-  outline: none;
-  transition: box-shadow 200ms ease;
-}
-.poker-namensfeld::placeholder { color: #7f9a8d; }
-.poker-namensfeld:focus { box-shadow: inset 0 0 0 2px rgba(74, 156, 120, 0.75); }
-
-.poker-sitze-wahl {
-  display: flex;
-  gap: 6px;
-  justify-content: center;
-  margin: 10px 0 2px;
-}
-.poker-sitze-knopf {
-  width: 42px;
-  height: 42px;
-  border: 0;
-  border-radius: 12px;
-  color: #cfe3d8;
-  background: rgba(255, 255, 255, 0.08);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
-  font: 800 15px/1 system-ui;
-  cursor: pointer;
-}
-.poker-sitze-knopf[data-an] {
-  color: #08130e;
-  background: linear-gradient(180deg, #63bd93, #3f8a68);
-  box-shadow: 0 3px 0 #2a5f47;
-}
-.poker-sitze-text {
-  margin: 0 0 8px;
-  font: 600 12px/1.3 system-ui;
-  color: #9fbcae;
-}
-
-.poker-guthaben {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 10px;
-  padding: 7px 14px 7px 10px;
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.35);
-  border: 1px solid rgba(226, 182, 79, 0.45);
-  font: 800 16px/1 system-ui;
-  font-variant-numeric: tabular-nums;
-  color: var(--gold);
-}
-.poker-guthaben .poker-jeton-zeichen {
-  width: 1.15em;
-  height: 1.15em;
-}
-.poker-guthaben em {
-  font: 600 12px/1 system-ui;
-  color: #cfe3d8;
-  font-style: normal;
-}
-
-/*
- * Drei Vorgaben statt eines Formulars: Locker / Abend / Hoch. Feineinstellung
- * liegt im Blatt darunter — sonst laeuft das Menue aus einer Viewport-Hoehe.
- */
-.poker-einsatzwahl {
-  margin: 8px 0 6px;
-}
-.poker-vorgaben {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
-}
-.poker-vorgabe {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  padding: 10px 4px 9px;
-  border: 0;
-  border-radius: 14px;
-  color: #cfe3d8;
-  background: rgba(255, 255, 255, 0.08);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
-  font: inherit;
-  cursor: pointer;
-}
-.poker-vorgabe strong {
-  font: 800 13px/1 system-ui;
-}
-.poker-vorgabe em {
-  font: 700 11px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-style: normal;
-  font-variant-numeric: tabular-nums;
-  color: var(--gold);
-}
-.poker-vorgabe em span {
-  color: #9fbcae;
-  font-weight: 600;
-}
-.poker-vorgabe[aria-pressed='true'] {
-  color: #08130e;
-  background: linear-gradient(180deg, #63bd93, #3f8a68);
-  box-shadow: 0 3px 0 #2a5f47;
-}
-.poker-vorgabe[aria-pressed='true'] em,
-.poker-vorgabe[aria-pressed='true'] em span {
-  color: #08130e;
-  opacity: 0.78;
-}
-.poker-vorgabe:active { transform: scale(0.97); }
-
-.poker-einsatz-zeile {
-  margin: 8px 0 0;
-  font: 700 12px/1.3 system-ui;
-  color: var(--gold);
-}
-
-.poker-chipreihe {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  justify-content: center;
-  margin: 0 0 4px;
-}
-.poker-chip {
-  min-width: 46px;
-  padding: 10px 8px;
-  border: 0;
-  border-radius: 12px;
-  color: #cfe3d8;
-  background: rgba(255, 255, 255, 0.08);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
-  font: 800 14px/1 system-ui;
-  font-variant-numeric: tabular-nums;
-  cursor: pointer;
-}
-.poker-chip[aria-pressed='true'] {
-  color: #08130e;
-  background: linear-gradient(180deg, #63bd93, #3f8a68);
-  box-shadow: 0 3px 0 #2a5f47;
-}
-.poker-chip:active { transform: scale(0.97); }
-
-.poker-lobby {
-  list-style: none;
-  margin: 0 0 12px;
-  padding: 0;
-  display: grid;
-  gap: 8px;
-  text-align: left;
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-.poker-lobby-zeile {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 10px 10px 13px;
-  border-radius: 14px;
-  color: #eef4f0;
-  background: linear-gradient(180deg, rgba(38, 82, 52, 0.95) 0%, rgba(24, 56, 34, 0.96) 100%);
-  border: 1.5px solid rgba(255, 200, 110, 0.5);
-  box-shadow: 0 3px 0 rgba(16, 10, 4, 0.8);
-  font: inherit;
-  cursor: pointer;
-  text-align: left;
-}
-.poker-lobby-zeile:active {
-  transform: translateY(2px);
-  box-shadow: 0 1px 0 rgba(16, 10, 4, 0.8);
-}
-.poker-lobby-wer {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font: 800 14px/1.2 system-ui;
-}
-.poker-lobby-platz {
-  flex: 0 0 auto;
-  font: 700 11px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
-  color: #9fbcae;
-}
-.poker-lobby-einsatz {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--gold);
-  font: 800 13px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-variant-numeric: tabular-nums;
-}
-.poker-lobby-einsatz .poker-jeton-zeichen {
-  width: 0.85em;
-  height: 0.85em;
-}
-.poker-lobby-einsatz em {
-  font: 600 11px/1 system-ui;
-  font-style: normal;
-  color: #cfe3d8;
-}
-.poker-lobby-bei {
-  flex: 0 0 auto;
-  padding: 8px 11px;
-  border-radius: 9px;
-  color: #08130e;
-  font: 800 10.5px/1 system-ui;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  background: linear-gradient(180deg, #63bd93, #3f8a68);
-  box-shadow: 0 3px 0 #2a5f47;
-}
-.poker-lobby-zeile:disabled {
-  opacity: 0.55;
-  cursor: default;
-  transform: none;
-}
-.poker-lobby-zeile:disabled .poker-lobby-bei {
-  color: #cfe3d8;
-  background: rgba(255, 255, 255, 0.08);
-  box-shadow: none;
-}
-
-.poker-warte-sitze {
-  list-style: none;
-  margin: 8px 0 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
-}
-.poker-warte-sitze li {
-  padding: 8px 6px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.08);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
-  font: 700 12px/1.2 system-ui;
-  color: #e8f2ec;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.poker-warte-sitze li[data-leer] {
-  color: #7f9a8d;
-  background: rgba(255, 255, 255, 0.03);
-}
-
 /*
  * Druckpunkt: harter Schlagschatten unten, beim Drücken geht der Knopf nach
  * unten (DESIGN.md, „Bewegung"). Grün heißt „tun" — das ist im ganzen Produkt
@@ -13194,31 +9599,6 @@ span.hub-angebot-art.poker-jeton-stapel {
 }
 .poker-hauptknopf:disabled { filter: saturate(0.35) brightness(0.75); cursor: default; }
 
-.poker-zweitknopf {
-  width: 100%;
-  margin-top: 10px;
-  padding: 14px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  border: 0;
-  border-radius: 14px;
-  color: var(--text);
-  background: rgba(255, 255, 255, 0.08);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.13), 0 4px 0 rgba(0, 0, 0, 0.35);
-  font: 700 14px/1 system-ui;
-  cursor: pointer;
-  transition: transform 120ms ease, box-shadow 120ms ease;
-}
-.poker-zweitknopf em {
-  font: 800 12px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-style: normal;
-  opacity: 0.6;
-}
-.poker-zweitknopf:active { transform: translateY(2px); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.13); }
-.poker-zweitknopf:disabled { filter: brightness(0.7); cursor: default; }
-
 .poker-textknopf {
   width: 100%;
   margin-top: 2px;
@@ -13232,12 +9612,6 @@ span.hub-angebot-art.poker-jeton-stapel {
 }
 .poker-textknopf[data-an] {
   color: var(--gold);
-}
-
-.poker-fehler {
-  margin: 14px 0 0;
-  font: 600 12px/1.5 system-ui;
-  color: #ff9b90;
 }
 
 .poker-punkte-lauf {
@@ -14144,22 +10518,8 @@ span.hub-angebot-art.poker-jeton-stapel {
   color: var(--muted) !important;
 }
 .poker-blatt-karte .poker-hauptknopf { margin-top: 18px; }
-.poker-blatt-karte .poker-vorgaben { margin: 4px 0 8px; }
-.poker-blatt-karte .poker-chipreihe { margin: 0; }
 
 .poker-ende-blatt h2 { margin: 0 0 10px; font: 900 26px/1.1 system-ui; }
-.poker-ende-stand {
-  margin: 0 0 8px;
-  display: flex;
-  align-items: baseline;
-  justify-content: center;
-  gap: 10px;
-  font: 900 34px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-variant-numeric: tabular-nums;
-}
-.poker-ende-stand b { color: #e8f2ec; }
-.poker-ende-stand b[data-mein] { color: var(--gold); }
-.poker-ende-stand span { color: var(--muted); font-size: 20px; }
 .poker-ende-liste {
   list-style: none;
   margin: 0 0 12px;
@@ -14239,10 +10599,8 @@ span.hub-angebot-art.poker-jeton-stapel {
    zentrieren. Ein <button> legt seinen Inhalt sonst in einen anonymen Kasten,
    und dessen Ausrichtung ist zwischen den Browsern nicht dieselbe. */
 .mm-kasten-zu,
-.mm-gegner-weg,
 .mm-raus,
-.mm-kasten-zeile-knoepfe button,
-.mm-kasten-kachel button {
+.mm-kasten-zeile-knoepfe button {
   display: grid;
   place-items: center;
   padding: 0;
@@ -14393,13 +10751,6 @@ span.hub-angebot-art.poker-jeton-stapel {
   font-size: 13px;
   font-weight: 800;
 }
-
-/* Regler und Knopf gehören zusammen: ein Block, ein Abstand nach außen. */
-.mm-fuellblock {
-  width: 100%;
-  margin-top: 14px;
-}
-.mm-fuellblock .mm-fuellen { margin-top: 8px; }
 
 /* --- Zufallsgurt: Schalter und Schlösser ---------------------------------
    Ist der Schalter an, zieht jede Partie drei andere Memes aus der Sammlung.
@@ -14815,20 +11166,6 @@ span.hub-angebot-art.poker-jeton-stapel {
 
 /* -- Menue und Suche ------------------------------------------------------ */
 
-.fl-menue { justify-content: center; padding: 20px; }
-.fl-menue-mitte { width: min(92vw, 420px); text-align: center; }
-
-.fl-titel {
-  margin: 0 0 10px;
-  font: 900 clamp(36px, 12vw, 56px)/1 system-ui;
-  letter-spacing: -0.045em;
-  color: #303030;
-}
-
-.fl-untertitel { margin: 0 0 14px; color: #6d6d6d; font: 600 14px/1.45 system-ui; }
-.fl-klein { margin-top: 18px; font-size: 13px; opacity: 0.8; }
-.fl-fehler { margin: 12px 0 0; color: #c02a45; font: 700 13px/1.4 system-ui; }
-
 /* Die sechs Farben als Kostprobe. Sie sagen ohne ein Wort, worum es geht —
    und es sind dieselben Werte wie unten am Brett, damit niemand im Menue eine
    Farbe sieht, die es im Spiel nicht gibt. */
@@ -14854,50 +11191,9 @@ span.hub-angebot-art.poker-jeton-stapel {
 }
 .fl-suchen:active { transform: scale(0.985); }
 .fl-suchen:disabled { filter: saturate(0.4) brightness(0.95); cursor: default; }
-
-.fl-regelknopf {
-  width: 100%;
-  margin-top: 12px;
-  padding: 13px 16px;
-  border: 0;
-  border-radius: 14px;
-  color: #4a4a4a;
-  background: rgba(0, 0, 0, 0.07);
-  font: 700 14px/1 system-ui;
-  cursor: pointer;
-}
-
-/* Der Countdown der Mitspielersuche. Tabellenziffern, damit die Zahl beim
-   Herunterzaehlen nicht in der Breite springt — bei proportionalen Ziffern
-   wandert die ganze Zeile im Sekundentakt hin und her. */
-.fl-countdown {
-  margin: 14px 0 2px;
-  color: #2b93d8;
-  font: 800 46px/1 system-ui;
-  font-variant-numeric: tabular-nums;
-}
-
-.fl-punkte-lauf { display: flex; justify-content: center; gap: 8px; margin: 18px 0 4px; }
-.fl-punkte-lauf span {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: #9a9a9a;
-  animation: fl-huepf 1.05s infinite ease-in-out;
-}
-.fl-punkte-lauf span:nth-child(2) { animation-delay: 0.16s; }
-.fl-punkte-lauf span:nth-child(3) { animation-delay: 0.32s; }
-@keyframes fl-huepf {
-  0%, 70%, 100% { transform: translateY(0); opacity: 0.45; }
-  35% { transform: translateY(-7px); opacity: 1; }
-}
 /* Wer weniger Bewegung eingestellt hat, bekommt das Blinken statt des
    Huepfens — nicht gar nichts: Ohne jedes Lebenszeichen sieht die Suche aus,
    als haenge sie. */
-@media (prefers-reduced-motion: reduce) {
-  .fl-punkte-lauf span { animation-name: fl-blink; }
-  @keyframes fl-blink { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
-}
 
 /* -- Tisch ---------------------------------------------------------------- */
 
@@ -15216,36 +11512,6 @@ span.hub-angebot-art.poker-jeton-stapel {
 .fl-abschluss p { margin: 0 0 12px; color: #7a7a7a; font: 700 14px/1 system-ui; }
 .fl-abschluss .fl-suchen { width: min(80vw, 260px); padding: 14px 16px; }
 
-/* -- Regelblatt ----------------------------------------------------------- */
-
-.fl-blatt {
-  position: fixed;
-  inset: 0;
-  z-index: 20;
-  overflow-y: auto;
-  padding: max(58px, calc(env(safe-area-inset-top) + 48px)) 24px 40px;
-  background: #ffffff;
-  color: #1d1d1d;
-}
-.fl-blatt h2 { margin: 0 0 18px; font: 800 24px/1.2 system-ui; text-align: center; }
-.fl-blatt h3 { margin: 22px 0 8px; font: 800 19px/1.2 Georgia, serif; }
-.fl-blatt p, .fl-blatt li { font: 400 16px/1.5 Georgia, serif; }
-.fl-blatt ol { margin: 0; padding-left: 22px; }
-.fl-blatt li { margin-bottom: 10px; }
-.fl-blatt-zu {
-  position: absolute;
-  top: max(14px, env(safe-area-inset-top));
-  left: 16px;
-  width: 38px;
-  height: 38px;
-  border: 0;
-  border-radius: 50%;
-  background: rgba(0, 0, 0, 0.14);
-  color: #333333;
-  font: 700 16px/1 system-ui;
-  cursor: pointer;
-}
-
 /* ===========================================================================
    Breite Bildschirme: Listen dürfen nebeneinander stehen
    ===========================================================================
@@ -15267,57 +11533,10 @@ span.hub-angebot-art.poker-jeton-stapel {
    der Breite, nicht aus einer Annahme über den Bildschirm. Auf 60rem sind es
    zwei, auf einem sehr breiten Fenster drei — ohne weitere Haltepunkte. */
 @media (min-width: 60rem) {
-  /*
-     `.kachelraster` ist DAS Muster für diesen Fall — eine Klasse, die man ins
-     Markup schreibt, nicht eine Regel je Bildschirm. Vorher stand hier
-     `.lobby-rolle` direkt; mit der Spielauswahl als zweitem Nutzer wären daraus
-     zwei Einzellösungen geworden, und bei der zwanzigsten weiß niemand mehr,
-     welche Spaltenbreite die verbindliche ist.
-
-     Warum eine Klasse und nicht weiter ein Selektor je Ansicht: `.lobby-rolle`
-     kommt in Lobby.tsx ZWEIMAL vor — einmal als Tischliste und einmal als
-     Formular „Tisch erstellen". Die alte Regel traf beide. Das Formular hat
-     genau ein Kind (eine `.lobby-tafel`), das damit ab 960px in der ersten
-     Spalte von vieren klebte statt die Breite zu nutzen. Eine Klasse im Markup
-     trifft genau das, was gemeint ist.
-
-     Die Maße sind über Custom Properties einstellbar, damit der Nutzer die
-     Spaltenbreite setzen kann, ohne die Regel zu kopieren. */
-  .kachelraster {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(var(--kachel-min, 22rem), 1fr));
-    gap: var(--kachel-abstand, 0.5rem);
-    /* Verhindert, dass zwei Kacheln bei viel Platz senkrecht
-       auseinandergezogen werden. */
-    align-content: start;
-  }
-  /* Was keine Kachel ist, läuft über die ganze Breite: Fehlermeldung und der
-     Hinweis auf den leeren Tisch. Sonst stünde „Gerade ist kein Tisch offen"
-     als schmale Spalte neben nichts. */
-  .kachelraster > .error,
-  .kachelraster > .lobby-leer {
-    grid-column: 1 / -1;
-  }
   /* Der Abstand kommt jetzt aus `gap`; der alte Fußabstand je Kachel würde
      ihn verdoppeln. */
   .lobby-tisch {
     margin-bottom: 0;
-  }
-
-  /*
-     „Tisch erstellen" ist kein Raster, sondern EIN Feld mit Knöpfen — es
-     bekommt die Klasse deshalb nicht. Ohne Deckel liefe es dann aber über die
-     volle Breite: gemessen 1434px auf einem 1440er Fenster, mit einem
-     „Tisch erstellen"-Knopf von 1370px. Ein Formular liest sich nicht besser,
-     weil es breiter ist.
-
-     34rem und mittig statt links: Bis eben klebte es (als Nebenwirkung der
-     alten Raster-Regel) in einer 486px-Spalte am linken Rand, der Rest war
-     leerer Filz. Die Breite bleibt also ungefähr, wie sie war — sie steht
-     jetzt nur da, wo man hinsieht, und weil es so gemeint ist. */
-  .doko--erstellen .lobby-rolle > .lobby-tafel {
-    max-width: 34rem;
-    margin-inline: auto;
   }
 
   /*
@@ -15330,19 +11549,6 @@ span.hub-angebot-art.poker-jeton-stapel {
      Knopf mehr, sondern eine Litfaßsäule. */
   .spielwahl {
     max-width: 72rem;
-  }
-  /*
-     20rem statt der 22rem der Lobby: Die Banner haben 4:1, eine Kachel von
-     22rem wäre auf 1440px nur noch zu zweit im Bild. Mit 20rem stehen dort
-     drei nebeneinander und bleiben mit ~89px hoch genug zum Tippen.
-
-     Wichtig ist hier vor allem, DASS das Raster greift: `.hub-themenwahl` ist
-     eine Flex-Spalte mit `width: 100%` je Kachel. Ohne Raster würde die
-     breitere Tafel die Banner einfach mitziehen — die einzelne Kachel unter
-     „Alleine" wäre bei 72rem 1082px breit und damit 270px hoch. */
-  .spielwahl .kachelraster {
-    --kachel-min: 20rem;
-    --kachel-abstand: 0.55rem;
   }
 }
 
@@ -15436,39 +11642,6 @@ span.hub-angebot-art.poker-jeton-stapel {
 }
 .fl-spielart .aw-titel { text-align: center; font-size: 13px; }
 .fl-spielart-text { margin: 8px 0 0; padding: 0 6px; color: #7a7a7a; font: 600 12px/1.35 system-ui; }
-
-/* Der Block um Spielartschalter und Bot-Knopf.
-   Er fasst zusammen, was zusammengehoert: Der Schalter wirkt seit dem
-   06.09.2026 nur noch auf den Knopf darunter, weil die Mitspielersuche ihren
-   Tisch serverseitig mit dem Regelsatz des Moduls baut. Die Linie darueber
-   sagt das ohne Worte. */
-.fl-botblock {
-  margin-top: 20px;
-  padding-top: 16px;
-  border-top: 1px solid rgba(0, 0, 0, 0.09);
-}
-.fl-blocktitel {
-  margin: 0 0 10px;
-  color: #7a7a7a;
-  font: 800 11.5px/1.3 system-ui;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-.fl-botknopf {
-  width: 100%;
-  margin-top: 10px;
-  padding: 15px 16px;
-  border: 0;
-  border-radius: 16px;
-  color: #3c3c3c;
-  background: rgba(0, 0, 0, 0.07);
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
-  font: 800 15px/1 system-ui;
-  cursor: pointer;
-  transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), background 160ms ease;
-}
-.fl-botknopf:active { transform: scale(0.985); }
-.fl-botknopf:disabled { filter: saturate(0.4) brightness(0.97); cursor: default; }
 
 /* Die Spielart am Tisch. Mittig UNTER der Punktereihe: Rechts oben sass sie
    auf dem Bild des Gegners, und links oben liegt der Zurueck-Knopf. */
@@ -15636,37 +11809,6 @@ span.hub-angebot-art.poker-jeton-stapel {
 
 /* -- Menü und Suche ------------------------------------------------------- */
 
-.ei-menue { justify-content: center; padding: 20px; }
-.ei-menue-mitte { width: min(92vw, 420px); text-align: center; }
-
-.ei-titel {
-  margin: 0 0 10px;
-  font: 900 clamp(36px, 12vw, 56px)/1 system-ui;
-  letter-spacing: -0.045em;
-  color: #303030;
-}
-
-.ei-untertitel { margin: 0 0 14px; color: #6d6d6d; font: 600 14px/1.45 system-ui; }
-.ei-klein { margin: 0; font-size: 13px; opacity: 0.8; }
-.ei-fehler { margin: 12px 0 0; color: #c02a45; font: 700 13px/1.4 system-ui; }
-
-/* Die fünf Feldarten als Kostprobe. Sie sagen ohne ein Wort, worum es geht —
-   und es sind dieselben Werte wie unten auf der Karte, damit niemand im Menü
-   ein Feld sieht, das es im Spiel nicht gibt. */
-.ei-probe { display: flex; justify-content: center; gap: 6px; margin: 0 0 22px; }
-.ei-probe span {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 7px;
-  box-shadow: 0 4px 10px -6px rgba(0, 0, 0, 0.7);
-}
-.ei-probe span[data-art='gras'] { background: #a9c46c; }
-.ei-probe span[data-art='wasser'] { background: #6aa7cf; }
-/* Der Berg der Kostprobe steht unten bei `.ei-gelaende`. */
-
 .ei-suchen {
   width: 100%;
   padding: 18px 16px;
@@ -15681,54 +11823,6 @@ span.hub-angebot-art.poker-jeton-stapel {
 }
 .ei-suchen:active { transform: scale(0.985); }
 .ei-suchen:disabled { filter: saturate(0.4) brightness(0.95); cursor: default; }
-
-.ei-botknopf,
-.ei-regelknopf {
-  width: 100%;
-  margin-top: 10px;
-  padding: 14px 16px;
-  border: 0;
-  border-radius: 14px;
-  color: #4a4a4a;
-  background: rgba(0, 0, 0, 0.07);
-  font: 700 14px/1 system-ui;
-  cursor: pointer;
-}
-.ei-botknopf { font-weight: 800; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08); }
-.ei-botknopf:active { transform: scale(0.985); }
-.ei-botknopf:disabled { filter: saturate(0.4) brightness(0.97); cursor: default; }
-
-/* Der Countdown der Mitspielersuche. Tabellenziffern, damit die Zahl beim
-   Herunterzaehlen nicht in der Breite springt — bei proportionalen Ziffern
-   wandert die ganze Zeile im Sekundentakt hin und her. */
-.ei-countdown {
-  margin: 14px 0 2px;
-  color: #3d8a51;
-  font: 800 46px/1 system-ui;
-  font-variant-numeric: tabular-nums;
-}
-
-.ei-punkte-lauf { display: flex; justify-content: center; gap: 8px; margin: 18px 0 4px; }
-.ei-punkte-lauf span {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: #9a9a9a;
-  animation: ei-huepf 1.05s infinite ease-in-out;
-}
-.ei-punkte-lauf span:nth-child(2) { animation-delay: 0.16s; }
-.ei-punkte-lauf span:nth-child(3) { animation-delay: 0.32s; }
-@keyframes ei-huepf {
-  0%, 70%, 100% { transform: translateY(0); opacity: 0.45; }
-  35% { transform: translateY(-7px); opacity: 1; }
-}
-/* Wer weniger Bewegung eingestellt hat, bekommt das Blinken statt des
-   Hüpfens — nicht gar nichts: Ohne jedes Lebenszeichen sieht die Suche aus,
-   als hänge sie. */
-@media (prefers-reduced-motion: reduce) {
-  .ei-punkte-lauf span { animation-name: ei-blink; }
-  @keyframes ei-blink { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
-}
 
 /* -- Tisch ---------------------------------------------------------------- */
 
@@ -15973,15 +12067,6 @@ span.hub-angebot-art.poker-jeton-stapel {
   width: 100%;
   height: 100%;
   pointer-events: none;
-}
-/* Die Kostprobe im Menü zeichnet den Berg weiter als Hintergrund. Dieselben
-   Töne wie Gelaende.tsx; sie müssen zu BERG in
-   scripts/eiland-banner-zeichnen.py passen. */
-.ei-probe span[data-art='berg'] {
-  background-color: #a9c46c;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 20.5 12 3.8v16.7z' fill='%23a39684'/%3E%3Cpath d='M12 3.8 21 20.5H12z' fill='%23786c5f'/%3E%3Cpath d='M12 3.8 9.6 8.3l1.3-.6 1.1 1.4 1.3-1.2 1.2.6z' fill='%23f5f2ea'/%3E%3C/svg%3E");
-  background-size: 100% 100%;
-  background-repeat: no-repeat;
 }
 
 /* Das eigene Gebiet bekommt einen Innenschimmer statt eines Rahmens: Ein
@@ -16345,13 +12430,6 @@ span.hub-angebot-art.poker-jeton-stapel {
   background: #b5b0a8;
   opacity: 0.85;
 }
-
-.ei-hinweis {
-  margin: 0;
-  color: #6f6555;
-  font: 800 17px/1 system-ui;
-  letter-spacing: 0.01em;
-}
 .ei-wartet { color: #9a9182; }
 
 .ei-knopf {
@@ -16365,106 +12443,14 @@ span.hub-angebot-art.poker-jeton-stapel {
   cursor: pointer;
   transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), filter 160ms ease;
 }
-.ei-knopf-stark { color: #ffffff; background: linear-gradient(180deg, #5aa86a, #3d8a51); }
 .ei-knopf:active { transform: scale(0.985); }
 .ei-knopf:disabled { filter: saturate(0.35) opacity(0.6); cursor: default; }
-
-/* Der Schalter zwischen Nebel und offener Karte. Zwei Knöpfe in einer Rinne,
-   der gewählte liegt als heller Reiter darin — dieselbe Form, die auf jedem
-   Handy „eins von zweien" bedeutet. Wortgleich zum Filler-Schalter, damit
-   beide Spiele sich gleich anfühlen. */
-/* Der Block um Spielartschalter und KI-Knopf.
-   Er fasst zusammen, was zusammengehoert: Der Schalter wirkt seit dem
-   06.09.2026 nur noch auf den Knopf darunter, weil die Mitspielersuche ihren
-   Tisch serverseitig mit dem Regelsatz des Moduls baut. Die Linie darueber
-   sagt das ohne Worte. */
-.ei-kiblock {
-  margin-top: 20px;
-  padding-top: 16px;
-  border-top: 1px solid rgba(0, 0, 0, 0.09);
-}
-.ei-blocktitel {
-  margin: 0 0 10px;
-  color: #7a7a7a;
-  font: 800 11.5px/1.3 system-ui;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-/* Im Block braucht der KI-Knopf keinen eigenen Abstand nach oben mehr: Der
-   Schalter bringt seinen eigenen mit. */
-.ei-kiblock .ei-botknopf { margin-top: 0; }
-
-.ei-schalter {
-  width: 100%;
-  margin: 0 0 12px;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4px;
-  padding: 4px;
-  border-radius: 14px;
-  background: rgba(0, 0, 0, 0.09);
-}
-.ei-schalter button {
-  padding: 11px 8px;
-  border: 0;
-  border-radius: 10px;
-  background: transparent;
-  color: #6d6d6d;
-  font: 800 14px/1 system-ui;
-  cursor: pointer;
-  transition: background 160ms ease, color 160ms ease, box-shadow 160ms ease;
-}
-.ei-schalter button[data-an] {
-  background: #ffffff;
-  color: #2b2b2b;
-  box-shadow: 0 3px 8px -4px rgba(0, 0, 0, 0.55);
-}
-/* Der erklärende Satz sitzt UNTER beiden Knöpfen und über die volle Breite:
-   Er gehört zur Wahl, nicht zu einem der beiden Knöpfe. */
-.ei-schalter-text {
-  grid-column: 1 / -1;
-  margin: 0;
-  padding: 2px 6px 4px;
-  color: #7a7a7a;
-  font: 600 12px/1.35 system-ui;
-  text-align: center;
-}
 
 .ei-abschluss { text-align: center; }
 .ei-abschluss h2 { margin: 0 0 4px; font: 900 26px/1 system-ui; color: #4a4a4a; }
 .ei-abschluss h2[data-sieg] { color: #2f9b4a; }
 .ei-abschluss p { margin: 0 0 12px; color: #7a7a7a; font: 700 14px/1 system-ui; }
 .ei-abschluss .ei-suchen { width: min(80vw, 260px); padding: 14px 16px; }
-
-/* -- Regelblatt ----------------------------------------------------------- */
-
-.ei-blatt {
-  position: fixed;
-  inset: 0;
-  z-index: 20;
-  overflow-y: auto;
-  padding: max(58px, calc(env(safe-area-inset-top) + 48px)) 24px 40px;
-  background: #ffffff;
-  color: #1d1d1d;
-}
-.ei-blatt h2 { margin: 0 0 18px; font: 800 24px/1.2 system-ui; text-align: center; }
-.ei-blatt h3 { margin: 22px 0 8px; font: 800 19px/1.2 Georgia, serif; }
-.ei-blatt p, .ei-blatt li { font: 400 16px/1.5 Georgia, serif; }
-.ei-blatt ol { margin: 0; padding-left: 22px; }
-.ei-blatt li { margin-bottom: 10px; }
-.ei-blatt-zu {
-  position: absolute;
-  top: max(14px, env(safe-area-inset-top));
-  left: 16px;
-  width: 38px;
-  height: 38px;
-  border: 0;
-  border-radius: 50%;
-  background: rgba(0, 0, 0, 0.14);
-  color: #333333;
-  font: 700 16px/1 system-ui;
-  cursor: pointer;
-}
 
 /* -- Banner in der Spielauswahl (02.09.) ---------------------------------- */
 
@@ -16905,10 +12891,6 @@ span.hub-angebot-art.poker-jeton-stapel {
 
 /* -- Wischen zwischen den Spielarten -------------------------------------- */
 
-/* pan-y: Der Browser behaelt das senkrechte Rollen, waagerechte Bewegungen
-   kommen als Zeigerereignisse an (useWischen in Filler.tsx). */
-.fl-menue-mitte[data-wischbar] { touch-action: pan-y; }
-
 /* Beschreibung und Vorschau kommen aus der Wischrichtung herein: nach links
    gewischt = die neue Spielart faehrt von rechts ins Bild. Nur transform
    und opacity, damit es auch am Handy fluessig bleibt. */
@@ -16975,24 +12957,9 @@ span.hub-angebot-art.poker-jeton-stapel {
 .gf-zurueck-tisch { position: static; pointer-events: auto; flex: none; }
 
 /* -- Menue, Lobby, Ergebnis ----------------------------------------------- */
-
-.gf-menue { justify-content: center; padding: 20px; overflow-y: auto; }
-.gf-menue-mitte { width: min(92vw, 430px); text-align: center; }
-.gf-breit { width: min(94vw, 620px); }
-
-.gf-titel {
-  margin: 0 0 10px;
-  font: 900 clamp(36px, 12vw, 56px)/1 system-ui;
-  letter-spacing: -0.045em;
-  color: #f4fbf0;
-}
 .gf-untertitel { margin: 0 0 16px; color: #a9c4ad; font: 600 14px/1.5 system-ui; }
 .gf-klein { margin-top: 14px; font-size: 13px; opacity: 0.85; }
 .gf-fehler { margin: 12px 0 0; color: #ff9aa5; font: 700 13px/1.4 system-ui; }
-
-/* Die acht Ballfarben als Kostprobe — sie sagen ohne ein Wort, dass hier bis
-   zu acht Leute gleichzeitig auf derselben Bahn spielen. */
-.gf-probe { display: flex; justify-content: center; gap: 4px; margin: 0 0 22px; flex-wrap: wrap; }
 .gf-ballzeichen { display: block; filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.45)); }
 
 .gf-knopf {
@@ -17010,23 +12977,6 @@ span.hub-angebot-art.poker-jeton-stapel {
   color: #10281a;
   background: linear-gradient(180deg, #6fdc8c, #34b463);
   box-shadow: 0 12px 26px -14px rgba(52, 180, 99, 0.95);
-}
-/* Ruhiger als der Hauptknopf: Der Mensch bleibt das Angebot, gegen das man
-   zuerst spielt — dieselbe Staffelung wie bei Filler und Mememory. */
-.gf-knopf-neben {
-  margin-top: 12px;
-  color: #dceadb;
-  background: rgba(255, 255, 255, 0.1);
-}
-
-.gf-regler {
-  margin-top: 12px;
-  padding: 14px;
-  border-radius: 16px;
-  background: rgba(0, 0, 0, 0.26);
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
 }
 
 /* `label { margin-bottom }` gilt global. In einer Flexzeile schiebt das die
@@ -17060,8 +13010,6 @@ span.hub-angebot-art.poker-jeton-stapel {
   cursor: pointer;
 }
 .gf-stufen button[data-an] { color: #10281a; background: #8ee0a3; }
-
-.gf-gruppe { list-style: none; margin: 0 0 18px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .gf-gruppenzeile {
   display: flex;
   align-items: center;
@@ -17678,27 +13626,6 @@ span.hub-angebot-art.poker-jeton-stapel {
   gap: 14px;
 }
 
-.pk-zurueck {
-  position: absolute;
-  top: max(12px, env(safe-area-inset-top));
-  left: 12px;
-  width: 40px;
-  height: 40px;
-  border: 0;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--text);
-  font-size: 20px;
-  cursor: pointer;
-}
-.pk-zurueck.is-klein {
-  position: static;
-  flex: none;
-  width: 34px;
-  height: 34px;
-  font-size: 17px;
-}
-
 /* -- Menue ---------------------------------------------------------------- */
 
 .pk-menue { position: relative; justify-content: center; }
@@ -17709,42 +13636,6 @@ span.hub-angebot-art.poker-jeton-stapel {
   flex-direction: column;
   gap: 14px;
   text-align: center;
-}
-.pk-titel {
-  margin: 0;
-  font: 800 clamp(30px, 9vw, 46px)/1.05 system-ui;
-  letter-spacing: 0.01em;
-}
-.pk-untertitel { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.5; }
-
-.pk-spielliste {
-  list-style: none;
-  margin: 4px 0 0;
-  padding: 0;
-  display: grid;
-  gap: 6px;
-  text-align: left;
-}
-.pk-spielliste li {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 9px 12px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.05);
-  font-size: 13px;
-}
-.pk-spielliste strong { font-size: 14px; }
-.pk-spielliste .muted { color: var(--muted); }
-
-.pk-botblock { display: flex; flex-direction: column; gap: 10px; }
-.pk-regler {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 12px;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.06);
 }
 .pk-reglerzeile { display: flex; align-items: center; gap: 10px; margin: 0; }
 /* Global steht ein margin-bottom auf jedem Label — in einer Flexzeile schoebe
@@ -17766,33 +13657,6 @@ span.hub-angebot-art.poker-jeton-stapel {
   cursor: pointer;
 }
 .pk-stufen button[data-an] { background: var(--lila); color: #180f28; }
-
-.pk-gruppe {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 6px;
-}
-.pk-gruppe li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.06);
-  text-align: left;
-}
-.pk-gruppe li[data-leer] { opacity: 0.45; }
-.pk-gruppe li[data-eigen] { box-shadow: inset 0 0 0 2px var(--lila); }
-.pk-gruppenname { flex: 1; font-weight: 600; }
-.pk-du {
-  font-style: normal;
-  font-size: 11px;
-  font-weight: 800;
-  color: var(--lila);
-  text-transform: uppercase;
-}
 .pk-warten { margin: 0; color: var(--muted); font-size: 13px; }
 .pk-fehler { margin: 0; color: var(--danger); font-size: 14px; }
 
@@ -17909,7 +13773,6 @@ span.hub-angebot-art.poker-jeton-stapel {
 /* -- Tisch ---------------------------------------------------------------- */
 
 .pk-tisch { align-items: stretch; }
-.pk-kopf { display: flex; align-items: center; gap: 10px; }
 .pk-rundenzahl {
   padding: 5px 10px;
   border-radius: 999px;
@@ -18196,42 +14059,6 @@ span.hub-angebot-art.poker-jeton-stapel {
 
 @media (min-width: 600px) {
   .pk-regelchip { font-size: 13px; }
-}
-
-/* =========================================================================
-   Gast-Einstieg auf der Anmeldeseite (Auth.tsx)
-   -------------------------------------------------------------------------
-   Der dritte Weg "Ohne Konto spielen" bekommt bewusst keinen dritten
-   geschnitzten Holzknopf: Er soll auffindbar sein, aber nicht wie eine
-   gleichwertige Alternative zu Anmelden/Registrieren wirken - wer ihn
-   nimmt, verzichtet auf etwas (Rangliste, Wiederkehr), und das darf die
-   Gestaltung nicht verschweigen, indem sie ihn genauso praesentiert.
-   Deshalb ein schlichter, unterstrichener Textlink statt eines Knopfes aus
-   `.auth button`. Die Selektoren brauchen die zusaetzliche Elementstufe
-   `button`, weil `.auth button:active`/`:disabled` sonst wegen der
-   gleichen Klassenzahl, aber einer Elementstufe mehr, den Vorrang haetten.
-   ========================================================================= */
-.auth button.auth-gast-taste {
-  display: block;
-  width: 100%;
-  margin-top: 0.6rem;
-  padding: 0.2rem 0;
-  border: none;
-  border-image: none;
-  background: none;
-  color: var(--muted);
-  font: inherit;
-  font-weight: 400;
-  text-decoration: underline;
-  text-align: center;
-}
-.auth button.auth-gast-taste:active {
-  transform: none;
-  color: var(--lila);
-}
-.auth button.auth-gast-taste:disabled {
-  filter: none;
-  opacity: 0.6;
 }
 
 /* -- Partykiste: Schaetzen und Entweder-oder ------------------------------ */
@@ -18589,26 +14416,6 @@ span.hub-angebot-art.poker-jeton-stapel {
 }
 .kontolink-felder dt { color: var(--muted); }
 .kontolink-felder dd { margin: 0; word-break: break-word; }
-
-/* Schmal und ueber der Spielauswahl, nicht darin: Die Auswahl gehoert
-   anderen, und ein Gast soll die Leiste sehen, ohne dass sie das Spiel
-   verdeckt. */
-.gastsichern-leiste {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-  padding: 0.4rem 1rem;
-  background: var(--panel);
-  border-bottom: 1px solid var(--line);
-  color: var(--muted);
-  font-size: 0.9rem;
-}
-.gastsichern-leiste > button {
-  padding: 0.25rem 0.8rem;
-  font-size: 0.9rem;
-}
 .kontosichern form label { display: block; margin-bottom: 0.7rem; }
 .kontosichern form input { display: block; width: 100%; margin-top: 0.25rem; }
 
