@@ -12,8 +12,9 @@ import { gebaeudeVon, neigungen, stufe, wandSchaeden, type Schadenstueck } from 
 
 /** Zeit fürs Setzen je Bild (ms): im Lauf knapp, nach einem Ortssprung großzügig, da steht ohnehin noch nichts */
 const ZEIT = 0.8, ZEIT_EILIG = 4;
-interface Kachel { netz: THREE.Mesh; x: number; y: number; r: number; fertig: boolean }
-interface Offen { w: Wand; g: number; st: 1 | 2; neigung?: number; x: number; y: number }
+/** namen: Wände dieser Kachel – sie gehen erst mit der Kachel, sonst fehlten sie beim Zurückkommen, solange die Kachel als gelesen gilt */
+interface Kachel { netz: THREE.Mesh; x: number; y: number; r: number; fertig: boolean; namen: string[] }
+interface Offen { w: Wand; g: number; st: 1 | 2; neigung?: number; x: number; y: number; kachel: Kachel }
 
 const hell = { value: 0.16 }, zeit = { value: 0 };
 
@@ -81,7 +82,7 @@ export class Schaeden implements UmweltTeil {
   aktualisieren(b: UmweltBild) {
     this.bilder++; zeit.value = b.zeit; hell.value = 0.16 * (1 - this.k.nacht.value) + 0.004;
     if (Math.hypot(b.kx - this.ax, b.ky - this.ay) > 30) { this.eilig = 240; this.suche = 0; } this.ax = b.kx; this.ay = b.ky;
-    if ((this.suche -= b.dt) <= 0) { this.suche = 0.5; this.kachelnSuchen(b.kx, b.ky); this.aufraeumen(b.kx, b.ky); }
+    if ((this.suche -= b.dt) <= 0) { this.suche = 0.5; this.kachelnSuchen(b.kx, b.ky); }
     const bis = performance.now() + (this.eilig > 0 ? ZEIT_EILIG : ZEIT); if (this.eilig > 0) this.eilig--;
     while (performance.now() < bis) { this.arbeit ??= this.naechste(b.kx, b.ky); if (!this.arbeit) break; if (this.arbeit.next().done) this.arbeit = null; }
     b.kamera.getWorldDirection(this.blick);
@@ -94,13 +95,9 @@ export class Schaeden implements UmweltTeil {
     if (!this.stadt) { let o: THREE.Object3D = this.gruppe; while (o.parent) o = o.parent; o.traverse((q) => { if (!this.stadt && wand(q)) this.stadt = q.parent?.parent ?? null; }); if (!this.stadt) return; }
     for (const g of this.stadt.children) for (const o of g.children) {
       if (!wand(o) || this.kacheln.has(o.uuid)) continue; const m = o as THREE.Mesh, s = m.geometry.boundingSphere; if (!s || Math.hypot(s.center.x - x, -s.center.z - y) - s.radius > this.weit + 60) continue;
-      this.kacheln.set(m.uuid, { netz: m, x: s.center.x, y: -s.center.z, r: s.radius, fertig: false });
+      this.kacheln.set(m.uuid, { netz: m, x: s.center.x, y: -s.center.z, r: s.radius, fertig: false, namen: [] });
     }
-    for (const [id, k] of this.kacheln) if (!k.netz.parent?.parent || Math.hypot(k.x - x, k.y - y) - k.r > this.weit + 200) this.kacheln.delete(id);
-  }
-  private aufraeumen(x: number, y: number) {
-    for (const [id, s] of this.stuecke) if (Math.hypot(s.x - x, -s.z - y) > this.weit + 90) { this.stuecke.delete(id); this.gesehen.delete(id); this.neu = true; }
-    this.offen = this.offen.filter((o) => Math.hypot(o.x - x, o.y - y) < this.weit + 90 || (this.gesehen.delete(this.name(o.w)), false));
+    for (const [id, k] of this.kacheln) if (!k.netz.parent?.parent || Math.hypot(k.x - x, k.y - y) - k.r > this.weit + 200) { this.kacheln.delete(id); for (const n of k.namen) { this.stuecke.delete(n); this.gesehen.delete(n); } this.offen = this.offen.filter((o) => o.kachel !== k); this.neu = true; }
   }
   private name = (w: Wand) => `${w.x0.toFixed(1)},${w.y0.toFixed(1)},${w.z0.toFixed(1)},${w.nx.toFixed(1)},${w.ny.toFixed(1)},${w.L.toFixed(1)}`;
 
@@ -117,9 +114,9 @@ export class Schaeden implements UmweltTeil {
     for (const w of l) { if (w.fw || w.foto) continue; mit.push({ w, g: gebaeudeVon(this.k.welt, w) }); if (mit.length % 40 === 0) yield; }
     const tan = neigungen(mit);
     for (const { w, g } of mit) {
-      const name = this.name(w); if (this.gesehen.has(name)) continue; this.gesehen.add(name); // deckungsgleiche Wände benachbarter Kacheln nur einmal
+      const name = this.name(w); if (this.gesehen.has(name)) continue; this.gesehen.add(name); k.namen.push(name); // deckungsgleiche Wände benachbarter Kacheln nur einmal
       const x = w.x0 + w.ux * w.L * 0.5, y = w.y0 + w.uy * w.L * 0.5, st = stufe(this.k.welt, g, x, y); if (!st) continue;
-      this.offen.push({ w, g, st, neigung: g >= 0 ? tan.get(g) : undefined, x, y });
+      this.offen.push({ w, g, st, neigung: g >= 0 ? tan.get(g) : undefined, x, y, kachel: k });
     }
   }
 

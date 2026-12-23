@@ -142,7 +142,8 @@ export function wandSchaeden(k: UmweltKontext, w: Wand, g: number, st: 1 | 2, ne
   }
   function gitter(o: Oeffnung) {
     const winkel = (0.25 + wz(o.u, 16) * 0.35) * (wz(o.u, 17) < 0.5 ? 1 : -1), c = Math.cos(winkel), s = Math.sin(winkel), X = plus(mal(r3, c), mal(OBEN, s)), Y = plus(mal(r3, -s), mal(OBEN, c));
-    const bb = o.b + 0.2, angel = P(o.u - (bb / 2) * Math.sign(winkel), o.v + 0.95, 0.16), mitte = plus(angel, mal(X, (bb / 2) * Math.sign(winkel)));
+    // an einem Ende noch fest, das freie Ende sackt ab (X steigt mit sign(winkel), also liegt das freie Ende auf −X)
+    const bb = o.b + 0.2, angel = P(o.u + (bb / 2) * Math.sign(winkel) * sg, o.v + 0.95, 0.16), mitte = plus(angel, mal(X, -(bb / 2) * Math.sign(winkel)));
     klotz(mitte, X, Y, [bb, 0.035, 0.035], FARBE.gitter);
     for (let i = 0; i <= 5; i++) { const t = (i / 5 - 0.5) * bb; klotz(plus(mitte, mal(X, t), mal(Y, -0.42)), X, Y, [0.018, 0.84, 0.018], FARBE.gitter); }
     klotz(plus(mitte, mal(Y, -0.84)), X, Y, [bb, 0.03, 0.03], FARBE.gitter);
