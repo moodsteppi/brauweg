@@ -124,7 +124,6 @@ test('jedes Bauwerk findet in der Arena reichlich Plätze, auf den Rand kommt ma
       }
     }
   }
-  if (process.env.ZEIGE) console.log(zahl, rand);
   for (const art of BAUWERKE) assert.ok(zahl[art] >= 20, `${art}: ${zahl[art]} Plätze`);
   for (const art of ['leiter', 'hakenseil', 'rampe', 'ballonkorb']) assert.ok((rand[art] ?? 0) >= 5, `${art} auf den Rand: ${rand[art] ?? 0}`);
 });

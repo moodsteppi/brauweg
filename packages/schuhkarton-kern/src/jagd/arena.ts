@@ -58,8 +58,9 @@ const MOEBELMASS: Record<MoebelArt, { b: number; t: number; h: number; rund?: bo
 };
 const MOEBELPLAETZE: readonly [MoebelArt, number, number][] = [
   // Die Würfel stehen so, dass man von ihnen aus die Kante der seitlichen Stege greifen kann.
-  ['wuerfel', 4.6, 4.9], ['buecher', 7, 5.3], ['garnrolle', 5.6, 7.6], ['streichholz', 8, 7.5], ['radiergummi', 8.6, 10.9],
-  ['wuerfel', 19.4, 4.9], ['buecher', 17, 5.3], ['garnrolle', 18.6, 7.6], ['streichholz', 16.2, 7.5], ['radiergummi', 15.4, 10.9],
+  // Zwischen ihnen bleibt je eine Gasse zur Insel und zum seitlichen Steg frei, breit genug für eine Rampe.
+  ['wuerfel', 4.6, 4.9], ['buecher', 7.6, 5.05], ['garnrolle', 5.6, 7.65], ['radiergummi', 8, 7.75], ['streichholz', 8.6, 10.9],
+  ['wuerfel', 19.4, 4.9], ['buecher', 16.4, 5.05], ['garnrolle', 18.4, 7.65], ['radiergummi', 16, 7.75], ['streichholz', 15.4, 10.9],
 ];
 export const MOEBEL_FEST: readonly (Flaeche & { art: MoebelArt })[] = MOEBELPLAETZE.map(([art, x, z], i) => {
   const { h, ...m } = MOEBELMASS[art];

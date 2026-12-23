@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { INNEN, KLETTERSTELLEN, RAND, STARTPLAETZE, gleisOrt, richtungVon, zugFlaechen } from '../src/jagd/arena.js';
+import { INNEN, KLETTERSTELLEN, RAND, STARTPLAETZE, gleisOrt, grundriss, passt, richtungVon, zugFlaechen } from '../src/jagd/arena.js';
 import { Eingabepuffer, lauffigurVon, menschSchritt, neueLauffigur, umfeldFuer } from '../src/jagd/bewegung.js';
 import type { Eingabe, Flaeche, Lauffigur, Zug } from '../src/jagd/typen.js';
 import { DT, KLETTERN, MENSCH } from '../src/jagd/werte.js';
@@ -56,7 +56,7 @@ test('Fall: von E1 tut nichts weh, von E2 auf den Boden macht 0,8 s benommen, mi
   assert.equal(e1.f.y, 0);
   assert.equal(e1.f.benommen, 0);
   // Quer über den hinteren Steg hinaus geht es nur mit Anlauf; hier zählt allein die Fallhöhe.
-  const oben: Lauffigur = { ...neueLauffigur({ x: 12, y: 5, z: 10.8 }), amBoden: false, zustand: 'faellt' };
+  const oben: Lauffigur = { ...neueLauffigur({ x: 10.5, y: 5, z: 10.8 }), amBoden: false, zustand: 'faellt' };
   const e2 = spiele(oben, 60, () => E(1));
   const benommen = e2.verlauf.filter((f) => f.zustand === 'benommen');
   nah(benommen.length * DT, 0.8, DT + 1e-9, 'benommen');
@@ -78,8 +78,11 @@ test('Kante: 1,6 m geht, 1,7 m nicht; mit Ballon 2,3 m und nicht 2,4 m', () => {
     return false;
   };
   assert.ok(hinauf(1.6));
+  // Knapp darüber zählt allein die Regel; ab 1,7 m reichten auch die Arme nicht mehr.
+  assert.ok(!hinauf(1.65));
   assert.ok(!hinauf(1.7));
   assert.ok(hinauf(2.3, 'ballon'));
+  assert.ok(!hinauf(2.35, 'ballon'));
   assert.ok(!hinauf(2.4, 'ballon'));
   assert.ok(!hinauf(1.7, 'brett'));
 });
@@ -211,7 +214,8 @@ test('von E0 ohne Möbel und Leiter nie auf E1: 10.000 zufällige Eingaben', () 
   let hoechste = 0;
   zufallsweg(1, neueLauffigur(FREI), 10_000, (f) => {
     // Wer an eine Leiter gerät oder auf einem Möbel steht, fängt von vorn an; das sind die erlaubten Wege.
-    if (f.klettertAn !== null || (f.amBoden && f.y > 0)) { assert.ok(f.y < 2.5, 'ohne Umweg auf E1'); return false; }
+    // absprungY statt amBoden: Ein Möbel lässt sich auch streifen und im selben Takt wieder verlassen.
+    if (f.klettertAn !== null || f.absprungY > 0) { assert.ok(f.y < 2.5, 'ohne Umweg auf E1'); return false; }
     if (f.hochzug) { assert.ok(f.hochzug.nach.y < 2.5, 'greift vom Boden aus die Kante von E1'); return true; }
     hoechste = Math.max(hoechste, f.y);
     return true;
@@ -327,4 +331,42 @@ test('lauffigurVon nimmt keine Felder der Welt mit und teilt nichts mit dem Orig
   const r = runde();
   const k = lauffigurVon(r.welt.menschen[0]!);
   assert.deepEqual(Object.keys(k).sort(), Object.keys(neueLauffigur(FREI)).sort());
+});
+
+// ---------------------------------------------------------------- Zusammenspiel mit dem Bauen
+
+test('wo passt() eine Leiter, ein Seil oder eine Rampe erlaubt, kommt man damit auch oben an', () => {
+  const oben = {} as Record<string, number>;
+  for (const art of ['leiter', 'hakenseil', 'rampe'] as const) for (const y of [0, 2.5, 5]) for (const hoehe of art === 'hakenseil' ? [2.5, 5] : [2.5]) {
+    for (let x = 0.4; x < 24; x += 0.4) for (let z = 0.3; z < 12; z += art === 'rampe' ? 0.2 : 0.4) for (const viertel of [0, 1, 2, 3] as const) {
+      const ort = { x, y, z, viertel, hoehe };
+      if (!passt(art, ort)) continue;
+      const zu = richtungVon(viertel), ziel = y + hoehe, r = grundriss(art, ort);
+      const steigt = zu.x + zu.z > 0;
+      const u = art === 'rampe'
+        ? umfeld([{ id: 'rampe', ...r, y: steigt ? y : ziel, dicke: 0.1, deckt: false, schraege: { achse: zu.x ? 'x' : 'z', y1: steigt ? ziel : y } }])
+        : umfeld([], [{ id: 'gebaut', art: art === 'leiter' ? 'leiter' : 'seil', x, z, viertel, breite: 0.5, y0: y, y1: ziel, platz: 1 }]);
+      const weit = art === 'rampe' ? 3.4 : 0.3;
+      const s = spiele({ x: x - zu.x * weit, y, z: z - zu.z * weit }, 70, (_i, f) => (f.amBoden && Math.abs(f.y - ziel) < 1e-6 ? E() : E(zu.x, zu.z)), u);
+      assert.ok(s.f.amBoden && Math.abs(s.f.y - ziel) < 1e-6, `${art} bei ${x.toFixed(1)} ${y} ${z.toFixed(1)} Richtung ${viertel}: steht auf ${s.f.y.toFixed(2)} statt ${ziel}`);
+      oben[`${art}-${ziel}`] = (oben[`${art}-${ziel}`] ?? 0) + 1;
+    }
+  }
+  for (const weg of ['leiter-2.5', 'leiter-5', 'leiter-7.5', 'hakenseil-5', 'hakenseil-7.5', 'rampe-2.5', 'rampe-7.5']) assert.ok(oben[weg]! > 0, `${weg} nie gebaut`);
+});
+
+test('der ganze Weg: vom Startplatz über die festen Leitern bis E2, dort ist ohne Bauwerk Schluss', () => {
+  const r = runde(1, 1), f = r.welt.menschen[0]!;
+  const wege: [number, number][] = [[9, 6.4], [4.4, 6.4], [4.4, 6], [1.8, 6], [1.8, 1.8], [6, 1.8], [12, 1.8], [12, 3.5]];
+  let takt = 0;
+  for (const [x, z] of wege) {
+    // Der letzte Punkt liegt vor der Leiter: Man läuft unter dem Mittelsteg hervor dagegen und ist oben, sobald man auf E2 steht.
+    for (; takt < 1200 && Math.hypot(x - f.x, z - f.z) > 0.1 && !(f.amBoden && f.y === 5); takt++) {
+      const d = Math.hypot(x - f.x, z - f.z);
+      r.handeln(1, { art: 'laufen', x: (x - f.x) / d, z: (z - f.z) / d, springen: false });
+      r.schritt();
+    }
+  }
+  assert.equal(f.y, 5, `steht auf ${f.y} bei ${f.x} ${f.z}`);
+  assert.ok(takt * DT < 15, `${takt * DT} s`);
 });
