@@ -115,7 +115,7 @@ export function AlienBuehne({ u, onHand, onLos }: { u: AlienUebung; onHand: (ort
   };
   const o = u.opfer, wackelt = u.bebt > 0 ? Math.sin(u.bebt * 70) * 8 : 0, dachX = DACH.x * 100, leiterX = WANDLEITER.x * 100, hx = u.hand.x * 100, hy = ay(u.hand.y);
   const opfer = <MenschG id={0} x={o.x * 100} y={ay(o.y)} s={0.95} haltung={o.lage === 'laeuft' || o.lage === 'glas' ? 'steht' : 'jubelt'} miene={o.lage === 'glas' ? 'ruhig' : 'erschrocken'} spiegel={o.sinn < 0} />;
-  const h = u.heraus, zeiger = u.aufgabe === 'glas' ? { x: TISCHGLAS.x * 100, y: ay(TISCHGLAS.hoehe) - 14 } : u.aufgabe === 'klopfen' ? { x: dachX, y: ay(1.9) } : u.aufgabe === 'abreissen' && u.riss === 0 ? { x: leiterX, y: ay(1.7) } : null;
+  const h = u.heraus, zeiger = u.aufgabe === 'greifen' && u.anlauf === 0 ? { x: o.x * 100, y: ay(1.35) } : u.aufgabe === 'glas' ? { x: TISCHGLAS.x * 100, y: ay(TISCHGLAS.hoehe) - 14 } : u.aufgabe === 'klopfen' ? { x: dachX, y: ay(1.9) } : u.aufgabe === 'abreissen' && u.riss === 0 ? { x: leiterX, y: ay(1.7) } : null;
   return (
     <div className="skj-buehne" role="img" aria-label={t('schuhkarton.jagd.uebung.buehne')}
       onPointerDown={(e) => {

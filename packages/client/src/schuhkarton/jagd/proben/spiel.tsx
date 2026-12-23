@@ -51,7 +51,8 @@ function Spiel({ bild }: { bild: Spielbild }): ReactNode {
   });
   useEffect(() => {
     const code = { baurad: 'KeyB', zeichen: 'KeyQ', menue: 'Escape' }[wahl.get('feld') ?? ''];
-    if (code) window.dispatchEvent(new KeyboardEvent('keydown', { code }));
+    // Erst wenn die Anzeige ihre erste Sicht gelesen hat, darf sie das Baurad öffnen.
+    if (code) setTimeout(() => window.dispatchEvent(new KeyboardEvent('keydown', { code })), 200);
   }, []);
   return (
     <div className="sk"><div className="sk-spiel">

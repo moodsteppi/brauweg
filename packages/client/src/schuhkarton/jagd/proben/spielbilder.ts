@@ -10,7 +10,7 @@ import type { Geist } from '../oberflaeche/tun';
 
 export const NAMEN = ['Karla', 'Mia', 'Ole', 'Fritzi'] as const;
 /** So lang, wie das Namensfeld sie zulässt. */
-export const LANGE_NAMEN = ['Karoline Sonnenstrahl', 'Maximiliane Wunderlich', 'Bartholomäus Knopf', 'Friederike Pappenheim'] as const;
+export const LANGE_NAMEN = ['Karoline Sonnenstern', 'Maximiliane Wunderer', 'Bartholomäus Knöpfle', 'Friederike Pappenhof'] as const;
 
 /** Sicht des Alien (Sitz 0) oder des ersten Menschen (Sitz 1) auf eine frische Runde. */
 export function frischeSicht(rolle: 'mensch' | 'alien', menschen = 3, namen: readonly string[] = NAMEN): Sicht {
@@ -83,7 +83,7 @@ export const SPIELBILDER = {
     s.nachschub.automat = { arbeitet: false, angebot: ['haken', 'ballon', 'schnur'] };
     s.zusatz.automat = { ...s.zusatz.automat, offen: [0] };
   }, { hinter: 'automat', gier: Math.PI / 2 }),
-  befreien: mensch((s) => { insGlas(s, 1, 0); s.glaeser[0]!.fortschritt = 0.6; stelle(s, { x: 5.4, y: 0, z: 9.8 }); }, { hinter: 'e0', gier: 0.25 }),
+  befreien: mensch((s) => { insGlas(s, 1, 0); s.glaeser[0]!.fortschritt = 0.6; stelle(s, { x: 5.2, y: 0, z: 9.8 }); }, { hinter: 'e0', gier: 0.25 }),
   hand: mensch((s) => { ich(s).zustand = 'zappelt'; s.alien.traegt = { art: 'mensch', id: 0, seit: 1 } as Sicht['alien']['traegt']; }),
   imGlas: mensch((s) => { insGlas(s, 0, 0); s.zusatz.glas = { offenUm: [s.zeit + 17, null] }; }, { hinter: 'e0', gier: 0.25 }),
   hilfe: mensch((s) => { insGlas(s, 0, 0); s.glaeser[0]!.fortschritt = 0.5; }, { hinter: 'e0', gier: 0.25 }),

@@ -179,7 +179,7 @@ export class AlienUebung {
   n = 0;
   zeit = 0;
   ausgang: Ausgang = null;
-  hand: Punkt = { x: 5, y: 4 };
+  hand: Punkt = { x: 5, y: 3.2 };
   opfer: Punkt & { lage: Opferlage; sinn: 1 | -1 } = { x: 3.4, y: 0, lage: 'laeuft', sinn: 1 };
   anlauf = 0;
   /** Wie weit der Versteckte unter dem Dach hervorgeflogen ist, 0 bis 1; null: Er steckt noch darunter. */

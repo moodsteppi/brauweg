@@ -113,7 +113,9 @@ export function Anzeige({ quelle, verbunden, geist, tu, springen, onWaehle, onSe
   // Wer gepackt wird oder entkommt, hat kein Baurad mehr vor sich, und eine Auswahl von eben gilt nicht mehr.
   const waehltAb = useRef(onWaehle);
   waehltAb.current = onWaehle;
-  useEffect(() => { if (!frei) { setFeld((f) => (f === 'baurad' ? null : f)); waehltAb.current(null); } }, [frei]);
+  // Vor der ersten Sicht ist niemand unfrei, nur noch nichts bekannt: Eine Auswahl darf dann stehen bleiben.
+  const unfrei = lage !== null && !frei;
+  useEffect(() => { if (unfrei) { setFeld((f) => (f === 'baurad' ? null : f)); waehltAb.current(null); } }, [unfrei]);
   useEffect(() => { if (!dabei) setFeld((f) => (f === 'zeichen' ? null : f)); }, [dabei]);
   useEffect(() => { if (feld !== 'zeichen') return; const u = setTimeout(() => setFeld(null), ZEICHENFELD_MS); return () => clearTimeout(u); }, [feld]);
 

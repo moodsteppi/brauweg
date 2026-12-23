@@ -3,6 +3,8 @@
 .skj-schirm { position: fixed; inset: 0; z-index: 2; box-sizing: border-box; zoom: calc(1 / var(--pc-zoom, 1)); background: var(--papier); overflow: hidden; }
 .skj-schirm > * { --pc-zoom: 1; }
 .sk .skj-schirm :is(p, h2, ul, ol) { margin: 0; }
+/* Dieselbe Regel steht in rahmen.css des alten Spiels; hier noch einmal, damit nichts an dessen CSS hängt. */
+.sk .skj-schirm svg.sk-figur { width: 100%; height: 100%; fill: #000; stroke: none; stroke-width: 1; stroke-linecap: butt; stroke-linejoin: miter; overflow: visible; }
 .sk .skj-schirm > :is(header, footer) button, .sk .skj-schluss button { min-height: 56px; padding: 8px 24px; font-size: clamp(18px, 2.6vh, 24px); }
 .sk .skj-schirm > :is(header, footer) .sk-haupt, .sk .skj-schluss .sk-haupt { font-weight: 900; }
 
@@ -15,7 +17,7 @@
 .sk .skj-wahl button[aria-checked='true'], .sk .skj-wahl button[aria-checked='true']:hover { background: var(--tinte); color: var(--creme); }
 .skj-anleitung ol { align-self: center; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(10px, 1.6vw, 28px); width: 100%; padding: 0; list-style: none; }
 .skj-anleitung li { display: grid; grid-template-rows: auto 1fr; gap: clamp(4px, 1.4vh, 16px); }
-.sk .skj-anleitung li svg.sk-figur { height: auto; aspect-ratio: 320 / 300; }
+.sk .skj-schirm.skj-anleitung li svg.sk-figur { height: auto; aspect-ratio: 320 / 300; }
 .skj-anleitung li p { font-size: clamp(16px, 2.7vh, 25px); font-weight: 800; line-height: 1.2; text-align: center; text-wrap: balance; }
 .skj-anleitung footer { display: flex; justify-content: center; gap: 12px; }
 .skj-anleitung footer button { flex: 0 1 260px; }
@@ -62,27 +64,27 @@
 .sk .skj-schluss h2 { font-size: 32px; font-weight: 900; line-height: 1.1; }
 
 /* ------------------------------------------------ Ergebnis */
-.skj-ergebnis { display: grid; grid-template: minmax(0, 1fr) auto auto / minmax(0, 5fr) minmax(0, 7fr); gap: clamp(6px, 2vh, 28px) clamp(12px, 3vw, 56px); padding: calc(var(--oben) + 4px) calc(var(--rechts) + 10px) var(--unten) calc(var(--links) + 10px); animation: skj-kommt 0.35s 1.2s both; }
+.skj-ergebnis { display: grid; grid-template: minmax(0, 1fr) auto auto / minmax(0, 3.4fr) minmax(0, 7fr); gap: clamp(6px, 2vh, 28px) clamp(10px, 3vw, 56px); padding: calc(var(--oben) + 4px) calc(var(--rechts) + 10px) var(--unten) calc(var(--links) + 10px); animation: skj-kommt 0.35s 1.2s both; }
 .skj-ende-satz { align-self: center; display: grid; gap: clamp(2px, 1.2vh, 14px); }
 .sk .skj-ende-satz small { font-size: clamp(17px, 3vh, 26px); font-weight: 900; opacity: 1; color: #8f3526; }
 .sk .skj-ende-satz small[data-sieg] { color: #3a6322; }
-.sk .skj-ergebnis h2 { margin: 0; font-size: clamp(32px, 8.4vh, 76px); font-weight: 900; line-height: 1; text-wrap: balance; }
+.sk .skj-ergebnis h2 { margin: 0; font-size: clamp(32px, 8.4vh, 62px); font-weight: 900; line-height: 1; text-wrap: balance; }
 .skj-ende-satz p { font-size: clamp(18px, 3.4vh, 28px); }
-.skj-ende-leute { display: flex; align-items: end; min-height: 0; padding: 0; list-style: none; }
-.skj-ende-leute li { flex: 1 1 0; min-width: 0; height: 100%; display: grid; grid-template-rows: minmax(0, 1fr) auto auto; justify-items: center; text-align: center; font-size: clamp(16px, 2.6vh, 23px); line-height: 1.2; }
-.skj-ende-leute .skj-ende-alien { flex-grow: 1.5; }
-.sk .skj-ende-leute svg.sk-figur { width: 100%; min-height: 0; }
-.skj-ende-leute b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 900; }
-.skj-ende-figur { position: relative; box-sizing: border-box; width: 100%; min-height: 0; padding: 10% 14% 4px; }
+.skj-ende-leute { display: grid; align-self: center; grid-template: minmax(0, 1fr) auto auto / minmax(0, 1.1fr); grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); column-gap: 6px; height: 100%; max-height: 460px; min-height: 0; padding: 0; list-style: none; }
+.skj-ende-leute li { grid-row: span 3; display: grid; grid-template: subgrid / minmax(0, 1fr); justify-items: center; text-align: center; font-size: clamp(16px, 2.6vh, 23px); line-height: 1.15; }
+.sk .skj-ende-leute svg.sk-figur { min-height: 0; max-height: 380px; align-self: end; }
+.skj-ende-leute b { max-width: 100%; font-weight: 900; overflow-wrap: anywhere; }
+.skj-ende-figur { position: relative; box-sizing: border-box; display: block; width: 100%; max-width: 24vh; height: 100%; min-height: 0; padding: 10% 14% 4px; }
 /* Im Glas: dieselbe umgedrehte Form wie überall, über die Figur gelegt. */
 [data-lage='glas'] .skj-ende-figur::after { content: ''; position: absolute; inset: 0 6% 0; border: 4px solid var(--tinte); border-bottom-width: 7px; border-radius: 38% 38% 0 0 / 26% 26% 0 0; background: #cfe5ea80; }
-.skj-ende-leute li[data-lage='frei'] > span:last-child { padding: 1px 12px; border-radius: 99px; background: var(--blattgruen); font-weight: 900; }
+.skj-ende-leute li[data-lage='frei'] > span:last-child { padding: 1px 8px; border-radius: 99px; background: var(--blattgruen); font-weight: 900; }
 .skj-preise { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; padding: 0; list-style: none; }
 .skj-preise li { display: grid; align-content: center; padding: 6px 12px 7px; border: 2px solid var(--tinte); border-radius: 14px; background: var(--creme); font-size: clamp(15px, 2.3vh, 21px); line-height: 1.15; }
 .skj-preise b { color: var(--pflaume); font-weight: 900; }
-.skj-preise span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.skj-preise span { overflow-wrap: anywhere; }
 .skj-ergebnis footer { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .sk .skj-ergebnis footer .sk-haupt { min-width: min(300px, 40%); }
-.skj-ergebnis footer p { font-size: 18px; font-weight: 800; }
+.sk .skj-ergebnis footer p { font-size: clamp(18px, 2.6vh, 24px); font-weight: 800; }
 @keyframes skj-kommt { from { opacity: 0; visibility: hidden; } }
+@media (max-width: 780px) { .skj-stick { bottom: calc(var(--unten) + 74px); } }
 @media (prefers-reduced-motion: reduce) { .skj-schirm, .skj-schirm * { animation: none !important; } }
