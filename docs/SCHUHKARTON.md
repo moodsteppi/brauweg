@@ -61,7 +61,10 @@ packages/client/src/schuhkarton
   netz.ts                         Leitung, Wiederkommen, verteilt Sichten und Ereignisse
   spielablauf.ts                  Zeitabgleich + Verlauf + Vorhersage = ein Bild
   szene.ts, kamera.ts             three.js im Bildtakt, ohne React
-  eingabe/  oberflaeche/  modelle/  klang/  proben/
+  warnung.ts                      liest Griff-Anlauf und Kippankündigung aus der Sicht, für Bild, Text und Klang
+  eingabe/  modelle/  klang/  proben/
+  oberflaeche/rahmen/             Eingang, Warteraum, Ergebnis
+  oberflaeche/spiel/              alles, was während der Runde über dem Bild liegt
 ```
 
 Der Server nimmt den Kern aus `dist`, der Client aus der **Quelle** (Alias in `vite.config.ts`, `vitest.config.ts` und
@@ -165,6 +168,10 @@ bewegt, `entsorgen()` gibt Geometrien und Materialien frei, `guete` ist `hoch` o
 `ansicht('alien'|'mensch')` dazukommen; damit blendet es die Vorderwand aus, wenn das Alien hineinschaut. Kippt das Haus,
 rechnen Haus und Bewohner mit derselben `kipplage()`.
 
+Figuren, Möbel, Geschenke und Becher kommen aus `modelle/vorrat.ts`. Der Vorrat baut sie im Warteraum Stück für Stück, in
+der Runde werden sie nur noch genommen. Neue Modelle gehören deshalb in `auswahl.ts` und in den Vorrat, nicht in den
+Bildtakt.
+
 Ziel am Handy: höchstens 60 Zeichenaufrufe und 120.000 Dreiecke im ganzen Bild.
 
 ## Steuerung
@@ -178,6 +185,7 @@ Ziel am Handy: höchstens 60 Zeichenaufrufe und 120.000 Dreiecke im ganzen Bild.
 | Alien greift | Finger kurz ruhen lassen, loslassen öffnet | linke Maustaste halten |
 | Alien dreht das Haus | zwei Finger | rechte Maustaste ziehen |
 | Geschenk / Prüfen | zwei Knöpfe | 1 / 2 |
+| Kippen / Schütteln / Wand | je ein Knopf unten links, nur sichtbar, solange die Regel es erlaubt | 3 / 4 / 5 |
 
 Schafft ein Gerät keine 36 Bilder je Sekunde, schaltet die Szene von selbst auf `niedrig`; `?guete=hoch|niedrig` legt es
 fest.
