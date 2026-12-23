@@ -12,6 +12,7 @@ import './tagesmarkt.css';
 import './kategorie-register.css';
 import { HubBildIcon } from './HubBildIcon';
 import { bannerFuer } from './StartNeu';
+import { Fehler, Laedt } from './Zustand';
 
 // Spielnamen sind Eigennamen; nur „Alle" und „Pinguin" werden beim Zeichnen übersetzt (`markt.filter.*`).
 const NAMEN: Record<string, string | null> = { alle: null, doppelkopf: 'Doppelkopf', skat: 'Skat', brochess: 'BroChess', allgemein: null };
@@ -100,7 +101,7 @@ export function TagesShop({ me, ziel, onGuthaben, onSammlung }: {
     <div className="hb-spiele-rolle markt-rolle">
       <section className="markt-held"><img src="/hub/shop-tagesmarkt.webp" alt={t('markt.held.alt')} /><div><span>{t('markt.held.label')}</span><h2>{t('markt.held.titel')}</h2><p>{t('markt.held.text')}</p></div></section>
       <div className="markt-wechsel"><img src="/hub/zierwerk/uhr.webp" alt="" draggable={false} /><span>{t('markt.wechsel.label')} <b>{tf('markt.wechsel.zeit', { zeit: '00:00' })}</b></span><strong>{markt ? tf('markt.wechsel.rest', { zeit: `${String(stunden).padStart(2, '0')}:${String(minuten).padStart(2, '0')}` }) : t('markt.laden')}</strong></div>
-      {fehler && <p className="markt-fehler" role="alert">{fehler}<button onClick={() => void laden()}>{t('markt.erneut')}</button></p>}
+      {fehler && <Fehler text={fehler} knopf={t('markt.erneut')} onKnopf={() => { setFehler(null); void laden(); }} />}
       {markt && <>
         <section className="markt-bereich"><h2>{t('markt.geschenk.titel')}</h2><div className="markt-geschenke">
           <div><img src="/hub/muenze.png" alt="" /><strong>{tf('markt.geschenk.muenzen', { n: markt.gratisMuenzen.betrag })}</strong><small>{t('markt.geschenk.gratis')}</small><button className="markt-knopf" disabled={!!busy || markt.gratisMuenzen.geholt} onClick={() => void ausfuehren('gratis', () => api.marktGratis(markt.tag))}>{markt.gratisMuenzen.geholt ? t('markt.geschenk.abgeholt') : t('markt.geschenk.abholen')}</button></div>
@@ -113,7 +114,7 @@ export function TagesShop({ me, ziel, onGuthaben, onSammlung }: {
           {SPIEL_REITER().filter(id => id !== 'alle' && (filter === 'alle' || filter === id)).map(id => <section key={id} className="markt-spiel"><h3>{filterName(id)}</h3><div className="markt-regulaer">{markt.angebote.filter(a => !a.stufe && a.spiel === id).map(angebot)}</div></section>)}
         </section>
       </>}
-      {!markt && !fehler && <p role="status" className="markt-laden">{t('markt.vorbereitet')}</p>}
+      {!markt && !fehler && <Laedt text={t('markt.vorbereitet')} />}
     </div>
     {rueckfrage}{fund && <FundBlatt fund={fund} onClose={() => setFund(null)} />}
   </div>;
