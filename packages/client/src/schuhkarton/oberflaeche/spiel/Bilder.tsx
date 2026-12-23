@@ -12,7 +12,7 @@ import type { Tat } from './knopf';
 const { tinte, blaugrau, blattgruen, terrakotta, senf, pflaume, creme, papier } = FARBE;
 
 function Bild({ children, art }: { children: ReactNode; art?: string }): ReactNode {
-  return <svg className={art ? `sk-bild ${art}` : 'sk-bild'} viewBox="0 0 48 48" aria-hidden="true">{children}</svg>;
+  return <svg className={art ? `sks-bild ${art}` : 'sks-bild'} viewBox="0 0 48 48" aria-hidden="true">{children}</svg>;
 }
 /** Eine kleine Figur; `x` und `y` sind die Mitte des Kopfes. */
 const Kerl = ({ x, y, f = blaugrau }: { x: number; y: number; f?: string }): ReactNode => (
