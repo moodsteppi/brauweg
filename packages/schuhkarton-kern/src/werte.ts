@@ -2,8 +2,8 @@
  * Alle Spielzahlen an EINER Stelle. Wer eine Zahl in einer Regeldatei schreibt, macht sie für das
  * Ausbalancieren unsichtbar; deshalb gehört auch eine Zahl, die nur ein Teil braucht, hierher.
  *
- * Die Zahlen sind erste Schätzungen aus dem Konzept. Mit Bots gemessen und danach eingestellt sind drei: MENSCH.tempoTisch,
- * TUNNEL.lautstaerke, WECKWERT.schwelle (test/ausgleich-simulation.ts, Zahlen in docs/SCHUHKARTON.md). Mit Menschen erprobt ist noch keine.
+ * Die Zahlen sind erste Schätzungen aus dem Konzept. Mit Bots gemessen und danach geändert sind zwei: MENSCH.tempoTisch und
+ * TUNNEL.lautstaerke (test/ausgleich-simulation.ts, Zahlen in docs/SCHUHKARTON.md). Mit Menschen erprobt ist noch keine.
  */
 import type {
   GeschenkArt, Gewicht, Material, Menschenzahl, MoebelArt, Tag, Viertel, WunschArt, Zahlen, Zimmer,
@@ -346,8 +346,7 @@ export const LAUT = {
 
 /** Wie ein Geräusch auf den Weckwert (LAERM, laerm.pegel) wirkt. Er zählt nur nachts. */
 export const WECKWERT = {
-  /** Über 0,5: Ein einzelnes Geräusch dieser Stärke soll noch nicht wecken. */
-  schwelle: 0.55,
+  schwelle: 1,
   /** Danach steht er hier: Gleich noch einmal weiterzulärmen weckt schneller. */
   nachWecken: 0.35,
   /** Das schlafende Alien liegt so weit vor der Hausmitte. */
