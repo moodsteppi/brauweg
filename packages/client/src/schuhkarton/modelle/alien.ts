@@ -13,16 +13,20 @@
  */
 import { Color, Group, Skeleton, SkinnedMesh, Matrix4, Quaternion, Vector3, type Object3D } from 'three';
 
-import { Arm, baueRumpf, setzeRumpf, type Handform, type Handziel } from './alien/arm';
+import { Arm, armArena, baueRumpf, fingerInArena, setzeRumpf, type Handform, type Handziel } from './alien/arm';
 import { Blasen } from './alien/blasen';
 import { FARBE, farbe } from './alien/farben';
 import { Kopf } from './alien/kopf';
 import { Lampe } from './alien/lampe';
 import { bezier, klemme, Netzbauer, Schlauch, zieh } from './alien/netz';
-import { BILDER, stimmungAus, type Haltung, type Nebenhand, type Stimmung } from './alien/stimmungen';
+import { SITZ_HAUS, type Sitz } from './alien/sitz';
+import { BILDER, GEBLENDET, stimmungAus, type Haltung, type Nebenhand, type Stimmung } from './alien/stimmungen';
 import { baueFarbstoff, baueUmrissstoff, stufenVerlauf } from './alien/werkstoffe';
+import { Bodenzeichen, Fundknopf } from './alien/zeichen';
 
 export { baueGesten, type Gesten, type KippAngaben } from './alien/gesten';
+export { baueJagdgesten, type Jagdgeste, type Jagdgesten } from './alien/jagdgesten';
+export { SITZ_ARENA, SITZ_HAUS, type Sitz } from './alien/sitz';
 export { sichtkreis, type Sichtkreis } from './alien/sichtkreis';
 export { STIMMUNGEN, type Stimmung } from './alien/stimmungen';
 export type { Handform } from './alien/arm';
@@ -39,12 +43,25 @@ export interface Bauart {
   guete: Guete;
   /** Eigene Lichtquelle in der Taschenlampe. Im Spiel aus: Dort leuchtet die Szene selbst. */
   lampenlicht?: boolean;
+  /**
+   * Sitzplatz; ohne Angabe hinter dem Puppenhaus. Mit `SITZ_ARENA` sitzt es hinter der Arena, hat lange dünne
+   * Arme, wirft einen Handschatten und bringt keine Taschenlampe mit.
+   */
+  sitz?: Sitz;
 }
 
 export interface HandAngaben {
   form?: Handform;
   /** Neigung des Gehaltenen um die z-Achse, Bogenmaß. */
   neigung?: number;
+  /** Richtung der Zange um die Hochachse, Bogenmaß. Ohne Angabe quer zum Arm. */
+  achse?: number;
+  /** Nachziehen des Greifpunkts je Sekunde, üblich sind 11. */
+  tempo?: number;
+  /** Höhe der Fläche unter der Hand: Dort liegt der Handschatten. `null` oder keine Angabe = keiner. */
+  boden?: number | null;
+  /** 0 = schwebt, 1 = packt gleich zu. Der Handschatten wird damit kleiner und dunkler. */
+  anlauf?: number;
 }
 
 export interface Alien {
@@ -56,6 +73,14 @@ export interface Alien {
    * `null` legt die Hand zurück auf den Tisch.
    */
   hand(ziel: Punkt | null, griff: number, angaben?: HandAngaben): void;
+  /** Die andere Hand, wenn beide gebraucht werden (Kiste schütteln). `null` gibt sie der Stimmung zurück. */
+  zweite(ziel: Punkt | null, griff: number, angaben?: HandAngaben): void;
+  /** Druckwelle auf der Fläche, von `ort` bis `radius`. Nur in der Arena. */
+  welle(ort: Punkt, radius: number): void;
+  /** Lässt einen Knopf aus dem Täschchen auf die Höhe `boden` fallen. Nur in der Arena. */
+  verliere(boden: number): void;
+  /** 0 = sieht normal, 1 = Augen fest zu. Über 0 zieht es das geblendete Gesicht, gleich welche Stimmung gilt. */
+  blenden(anteil: number): void;
   /**
    * Objekt zwischen die Finger nehmen; `null` lässt es an Ort und Stelle und
    * hängt es wieder an sein früheres Elternteil. Ein Objekt, das noch
@@ -70,8 +95,6 @@ export interface Alien {
   entsorgen(): void;
 }
 
-/** Ruhelage der Kopfmitte: über der Wand, hinter z = 9. */
-const KOPFORT = new Vector3(0, 8.6, 11.95);
 const HALS_GELENKE = 6;
 /** Umrisslinie und Eigenlicht der Augen bei Nacht. Heller sähe es aus wie eine Lampe. */
 const NACHTLINIE = farbe('#9fb4d6');
@@ -85,34 +108,40 @@ const AUSWEICHEN_MAX = 7;
 /** Von wo der angeschaute Mensch zusieht: seine Kamera steht hinter ihm und etwas über Kopfhöhe (kamera.ts). */
 const ZUSCHAUER = { hinten: 3.1, hoehe: 1.75 } as const;
 
-export function baueAlien({ guete, lampenlicht = false }: Bauart): Alien {
+export function baueAlien({ guete, lampenlicht = false, sitz = SITZ_HAUS }: Bauart): Alien {
   const fein = guete === 'hoch';
+  const { groesse, kante, feld } = sitz;
+  const arena = kante !== null;
   const gruppe = new Group();
   gruppe.name = 'alien';
 
   const netz = new Netzbauer();
-  const rumpf = baueRumpf(netz, gruppe, fein);
+  const rumpf = baueRumpf(netz, gruppe, fein, groesse);
   const hals = new Schlauch(netz, gruppe, {
     gelenke: HALS_GELENKE,
     ringe: fein ? 18 : 12,
     spalten: fein ? 20 : 14,
-    laenge: 9,
+    laenge: sitz.hals.laenge,
     // Rollkragen unten, darüber der weiche Hals.
-    radius: (t) => (t < 0.2 ? 1.75 : 1.2 + 0.25 * t),
+    radius: (t) => groesse * (t < 0.2 ? 1.75 : 1.2 + 0.25 * t),
     farbe: (t) => farbe(t < 0.2 ? FARBE.creme : FARBE.pflaume),
   });
-  const kopf = new Kopf(netz, gruppe, fein);
+  const kopf = new Kopf(netz, gruppe, fein, groesse);
   // Die Hand bei größerem x greift, die andere zeigt nur Stimmung und Lampe.
-  const greifarm = new Arm(netz, gruppe, 1, fein);
-  const nebenarm = new Arm(netz, gruppe, -1, fein);
-  const lampe = new Lampe(netz, gruppe, fein, lampenlicht);
+  const armbau = kante ? armArena(kante) : undefined;
+  const greifarm = new Arm(netz, gruppe, 1, fein, armbau);
+  const nebenarm = new Arm(netz, gruppe, -1, fein, armbau && { ...armbau, tasche: false });
+  const lampe = arena ? null : new Lampe(netz, gruppe, fein, lampenlicht);
+  const zeichen = arena ? new Bodenzeichen(netz, gruppe, fein) : null;
+  const knopf = arena ? new Fundknopf(netz, gruppe) : null;
   const blasen = new Blasen(gruppe, fein);
 
   const geometrie = netz.fertig();
   const verlauf = stufenVerlauf();
   const uniformen = { uStimmung: { value: new Color(FARBE.senf) }, uEigenlicht: { value: 1 } };
   const farbstoff = baueFarbstoff(verlauf, uniformen);
-  const umrissstoff = baueUmrissstoff();
+  const umrissstoff = baueUmrissstoff(zeichen?.uniformen);
+  const umrissgeometrie = arena ? netz.umrissGeometrie(geometrie) : geometrie;
   const skelett = new Skeleton(netz.knochen, netz.bindelagen);
   const koerper = new SkinnedMesh(geometrie, farbstoff);
   koerper.name = 'alien-koerper';
@@ -120,8 +149,10 @@ export function baueAlien({ guete, lampenlicht = false }: Bauart): Alien {
   // Es wirft Schatten, fängt aber keine: Lidschatten und Fühlerstriche quer übers
   // Gesicht machten den Blick unruhig, und der Blick muss sofort lesbar sein.
   koerper.receiveShadow = false;
-  const umriss = new SkinnedMesh(geometrie, umrissstoff);
+  const umriss = new SkinnedMesh(umrissgeometrie, umrissstoff);
   umriss.name = 'alien-umriss';
+  // Die Bodenzeichen machen ihn durchscheinend: vor Gläsern und Glut malen, damit die nicht verschwinden.
+  if (arena) umriss.renderOrder = -1;
   for (const m of [koerper, umriss]) {
     m.bind(skelett, new Matrix4());
     // Die Hülle ändert sich mit jeder Armbewegung; ständig neu zu rechnen wäre
@@ -138,14 +169,20 @@ export function baueAlien({ guete, lampenlicht = false }: Bauart): Alien {
   let seitStimmung = 0;
   let zeit = 0;
   let atemPhase = 0;
-  let mitteX = 9;
+  let mitteX = sitz.mitte;
   let ausweichen = 0;
 
-  const blickziel = new Vector3(9, 0.8, 2.5);
+  const blickziel = new Vector3(sitz.blick.x, sitz.blick.y, sitz.blick.z);
   const handort = new Vector3();
   let handAn = false;
   let handGriff = 0;
   let handForm: Handform = 'greifen';
+  let handAngaben: HandAngaben = {};
+  const zweitort = new Vector3();
+  let zweitAn = false;
+  let zweitGriff = 0;
+  let zweitAngaben: HandAngaben = {};
+  let geblendet = false;
 
   const v = new Vector3();
   const w = new Vector3();
@@ -167,7 +204,13 @@ export function baueAlien({ guete, lampenlicht = false }: Bauart): Alien {
   const gueltig = (p: Punkt) => Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z);
 
   /** Die Finger legen sich nur auf die Rückwand, wenn dort auch ein Haus steht. */
-  const blickInsHaus = () => mitteX > 1 && mitteX < 17 && blickziel.z < 7;
+  const blickInsHaus = () => mitteX > 1 && mitteX < 2 * sitz.mitte - 1 && blickziel.z < (kante ? kante.innen : 7);
+  /** Eine Hand liegt außen auf dem Rand oder dem Tisch, wenn sie flach ist; sonst entscheidet der Ort in der Arena. */
+  const richteArena = (z: Handziel, ort: Vector3, form: Handform, seite: 1 | -1) => {
+    if (form === 'flach') z.richtung.set(-0.08 * seite, -0.5, -0.86).normalize();
+    else if (form === 'rand') z.richtung.set(0, -1, 0);
+    else fingerInArena(z.richtung, ort, feld!, kante!, form);
+  };
 
   /**
    * So weit rückt der Kopf zur Seite, damit ihm der eigene Greifarm nicht im
@@ -180,12 +223,14 @@ export function baueAlien({ guete, lampenlicht = false }: Bauart): Alien {
     let schieben = 0;
 
     const hand = greifarm.greifpunkt;
-    const { x: augeX, z: blickZ } = kopf.blickpunkt, augeY = ZUSCHAUER.hoehe, augeZ = blickZ - ZUSCHAUER.hinten;
+    const { x: augeX, z: blickZ } = kopf.blickpunkt, augeZ = blickZ - ZUSCHAUER.hinten;
+    // In der Arena steht der Angeschaute auch auf den Ebenen darüber.
+    const augeY = arena ? kopf.blickpunkt.y + 1 : ZUSCHAUER.hoehe;
     // Anteil des Wegs vom Zuschauer zum Kopf, auf dem die Hand schwebt.
     const t = (hand.z - augeZ) / Math.max(1, kopfmitte.z - augeZ);
     if (t > 0.05 && t < 1) {
       // Über dem Greifpunkt sitzen Finger und Teller, etwa drei Einheiten hoch.
-      const frei = HAND_HALB + KOPF_HALB * t;
+      const frei = HAND_HALB + KOPF_HALB * groesse * t;
       const hoehe = augeY + (kopfmitte.y - augeY) * t - (hand.y + 1.5);
       const quer = hand.x - (augeX + (kopfmitte.x - augeX) * t);
       const verdeckt =
@@ -201,9 +246,9 @@ export function baueAlien({ guete, lampenlicht = false }: Bauart): Alien {
     for (let i = 0; i < (p.length - 1) * 2; i++) {
       const j = i >> 1;
       v.lerpVectors(p[j]!, p[j + 1]!, (i % 2) / 2);
-      const platz = 1 - ((v.y - kopfmitte.y) / 3.3) ** 2 - ((v.z - kopfmitte.z) / 3.7) ** 2;
+      const platz = 1 - ((v.y - kopfmitte.y) / (3.3 * groesse)) ** 2 - ((v.z - kopfmitte.z) / (3.7 * groesse)) ** 2;
       if (platz <= 0) continue;
-      const halb = 4.6 * Math.sqrt(platz);
+      const halb = 4.6 * groesse * Math.sqrt(platz);
       const quer = v.x - kopfmitte.x;
       if (Math.abs(quer) < halb) schieben = Math.max(schieben, halb - quer);
     }
@@ -211,10 +256,16 @@ export function baueAlien({ guete, lampenlicht = false }: Bauart): Alien {
   }
 
   function stelleGreifhand(): void {
+    rechts.achse = handAn ? handAngaben.achse : undefined;
+    rechts.tempo = handAn ? handAngaben.tempo : undefined;
     if (handAn && (haltung.liegen < 0.5 || greifarm.haelt)) {
       rechts.ort.copy(handort);
       rechts.griff = handGriff;
       rechts.form = handForm;
+      if (arena) {
+        richteArena(rechts, handort, handForm, 1);
+        return;
+      }
       // Finger zeigen nach unten und nur wenig nach vorn: So kommt der Arm
       // auch dicht an der Vorderwand von oben ins Zimmer.
       v.subVectors(handort, schulter).setY(0).normalize();
@@ -225,22 +276,35 @@ export function baueAlien({ guete, lampenlicht = false }: Bauart): Alien {
     rechts.form = 'flach';
     rechts.griff = 0;
     if (haltung.liegen > 0.5) {
-      rechts.ort.set(kopf.ort.x + 3.7, 0.4, 8.6);
+      rechts.ort.set(kopf.ort.x + sitz.schlafhand.x, 0.4, sitz.schlafhand.z);
       rechts.richtung.set(-0.65, -0.32, -0.7).normalize();
-    } else if (bild.nebenhand === 'wand' && blickInsHaus()) {
-      rechts.ort.set(mitteX + 2.5, 3.28, 4.95);
+    } else if (bild.nebenhand === 'wand' && !geblendet && blickInsHaus()) {
+      rechts.ort.set(mitteX + 2.5 * groesse, sitz.wand.y, sitz.wand.z);
       rechts.richtung.set(-0.08, -0.5, -0.86).normalize();
     } else {
-      rechts.ort.set(mitteX + 6.8, 0.4, 10.2);
+      rechts.ort.set(mitteX + sitz.ruhe.x, sitz.ruhe.y, sitz.ruhe.z);
       rechts.richtung.set(-0.15, -0.36, -0.92).normalize();
     }
   }
 
   function stelleNebenhand(): void {
-    let was: Nebenhand = bild.nebenhand;
-    if (lampe.an) was = 'lampe';
+    let was: Nebenhand = geblendet ? GEBLENDET.nebenhand : bild.nebenhand;
+    links.achse = undefined;
+    links.tempo = undefined;
+    if (zweitAn && !geblendet && haltung.liegen < 0.5) {
+      links.ort.copy(zweitort);
+      links.griff = zweitGriff;
+      links.form = zweitAngaben.form ?? 'greifen';
+      links.achse = zweitAngaben.achse;
+      links.tempo = zweitAngaben.tempo;
+      if (arena) richteArena(links, zweitort, links.form, -1);
+      else links.richtung.set(0, -1, -0.2).normalize();
+      return;
+    }
+    if (lampe?.an) was = 'lampe';
     // Winken nur kurz: Dauerndes Winken nimmt der Geste jede Bedeutung.
     if (was === 'winken' && seitStimmung > 2.6) was = 'tisch';
+    if (was === 'jubel' && seitStimmung > 2.4) was = 'tisch';
     if (was === 'wand' && !blickInsHaus()) was = 'tisch';
     links.form = 'flach';
     links.griff = 0;
@@ -248,10 +312,28 @@ export function baueAlien({ guete, lampenlicht = false }: Bauart): Alien {
     switch (was) {
       case 'winken': {
         const s = Math.sin(zeit * 8);
-        ort.set(mitteX - 6.3 + s * 0.8, 12, 12.3);
+        ort.set(mitteX - sitz.winken.x + s * 0.8, sitz.winken.y, sitz.winken.z);
         richtung.set(s * 0.35, 1, -0.1).normalize();
         break;
       }
+      case 'jubel': {
+        // Faust hoch und zweimal kräftig in die Luft.
+        const s = Math.abs(Math.sin(seitStimmung * 6.5)) * Math.max(0, 1 - seitStimmung / 2.4);
+        ort.set(mitteX - sitz.winken.x, sitz.winken.y - 1.6 + 2.2 * s, sitz.winken.z);
+        richtung.set(0.12, 1, -0.12).normalize();
+        links.form = 'klopfen';
+        break;
+      }
+      case 'trommeln':
+        // Dieselbe Stelle wie die ruhende Hand; der Handballen hebt sich im Takt.
+        ort.set(mitteX - sitz.ruhe.x, sitz.ruhe.y + 0.5 * Math.max(0, Math.sin(zeit * 11)) ** 2, sitz.ruhe.z);
+        richtung.set(0.15, -0.5, -0.85).normalize();
+        break;
+      case 'augen':
+        // Handrücken vor den Augen, nicht darauf: Die zugekniffenen Lider bleiben zu sehen.
+        kopf.punkt(ort, 0.9, 1.5, 3.3);
+        richtung.set(0.86, 0.5, 0.05).normalize();
+        break;
       case 'wange':
         kopf.punkt(ort, 2.75, -1.35, 1.5);
         richtung.set(0.45, 0.88, 0.05).normalize();
@@ -261,11 +343,11 @@ export function baueAlien({ guete, lampenlicht = false }: Bauart): Alien {
         richtung.set(0.5, 0.85, 0.1).normalize();
         break;
       case 'wand':
-        ort.set(mitteX - 2.5, 3.28, 4.95);
+        ort.set(mitteX - 2.5 * groesse, sitz.wand.y, sitz.wand.z);
         richtung.set(0.08, -0.5, -0.86).normalize();
         break;
       case 'schlaf':
-        ort.set(kopf.ort.x - 3.7, 0.4, 8.6);
+        ort.set(kopf.ort.x - sitz.schlafhand.x, 0.4, sitz.schlafhand.z);
         richtung.set(0.65, -0.32, -0.7).normalize();
         break;
       case 'lampe':
@@ -277,7 +359,7 @@ export function baueAlien({ guete, lampenlicht = false }: Bauart): Alien {
         links.griff = 0.56;
         break;
       default:
-        ort.set(mitteX - 6.8, 0.4, 10.2);
+        ort.set(mitteX - sitz.ruhe.x, sitz.ruhe.y, sitz.ruhe.z);
         richtung.set(0.15, -0.36, -0.92).normalize();
     }
   }
@@ -288,11 +370,12 @@ export function baueAlien({ guete, lampenlicht = false }: Bauart): Alien {
     zeit += dt;
     seitStimmung += dt;
 
-    const tempo = name === 'erschrocken' ? 14 : name === 'schlafend' ? 2.2 : 5;
+    const gesicht = geblendet ? GEBLENDET : bild;
+    const tempo = geblendet || name === 'erschrocken' ? 14 : name === 'schlafend' ? 2.2 : 5;
     for (const k of Object.keys(haltung) as (keyof Haltung)[]) {
-      haltung[k] = zieh(haltung[k], bild.haltung[k], tempo, dt);
+      haltung[k] = zieh(haltung[k], gesicht.haltung[k], tempo, dt);
     }
-    uniformen.uStimmung.value.lerp(farbe(bild.farbe), 1 - Math.exp(-6 * dt));
+    uniformen.uStimmung.value.lerp(farbe(gesicht.farbe), 1 - Math.exp(-6 * dt));
 
     // Einatmen etwas schneller als ausatmen.
     atemPhase += dt * haltung.atemTakt;
@@ -304,36 +387,56 @@ export function baueAlien({ guete, lampenlicht = false }: Bauart): Alien {
     // Er folgt den Augen, nicht dem Ziel — sonst ruckt der Kopf beim Blickwechsel
     // schon los, bevor sich die Pupillen rühren.
     const blickX = kopf.blickpunkt.x;
-    if (haltung.liegen < 0.5) mitteX = zieh(mitteX, 9 + klemme((blickX - 9) * 0.75, -11, 11), 1.8, dt);
-    setzeRumpf(rumpf, mitteX, hub, hilfe);
+    // Die Arena ist breiter, als der Arm schön lang ist: Dort zählt die Hand und nicht der Blick.
+    let bezug = blickX;
+    if (arena && handAn) bezug = zweitAn ? (handort.x + zweitort.x) / 2 : handort.x;
+    if (haltung.liegen < 0.5) {
+      const zurSeite = klemme((bezug - sitz.mitte) * sitz.folgen, -sitz.rutschen, sitz.rutschen);
+      mitteX = zieh(mitteX, sitz.mitte + zurSeite, sitz.tempo, dt);
+    }
+    setzeRumpf(rumpf, mitteX, sitz.rumpf, hub, hilfe);
 
-    w.set(mitteX + klemme((blickX - mitteX) * 0.25, -2, 2), KOPFORT.y + haltung.hoehe, KOPFORT.z - haltung.naehe);
+    w.set(
+      mitteX + klemme((blickX - mitteX) * 0.25, -2, 2),
+      sitz.kopf.y + haltung.hoehe * groesse,
+      sitz.kopf.z - haltung.naehe * groesse,
+    );
     ausweichen = zieh(ausweichen, platzFuerArm(w), 6, dt);
     w.x += ausweichen;
     if (haltung.liegen > 0.001) {
-      v.set(mitteX, 2.6, 9.7);
+      v.set(mitteX, sitz.liegen.y, sitz.liegen.z);
       w.lerp(v, haltung.liegen);
     }
-    kopf.aktualisieren(dt, blickziel, w, haltung, hub);
+    // Beim Jagen schaut es seiner Hand nach: So verrät der Blick, wo sie hinwill.
+    kopf.aktualisieren(dt, name === 'jagt' && handAn ? handort : blickziel, w, haltung, hub);
 
-    halsAnfang.set(mitteX, 2.6 + hub, 18.4);
-    halsZwei.set(mitteX, 5.4 - haltung.liegen * 1.6, 17.2);
+    const { unten: kragen, mitte: halsmitte } = sitz.hals;
+    halsAnfang.set(mitteX, kragen.y + hub, kragen.z);
+    halsZwei.set(mitteX, halsmitte.y - haltung.liegen * 1.6 * groesse, halsmitte.z);
     kopf.punkt(halsDrei, 0, -1.6, -4.2);
     kopf.punkt(halsEnde, 0, -0.7, -1.3);
     // Der liegende Hals bleibt über der Tischplatte.
-    halsDrei.y = Math.max(halsDrei.y, 1.7);
+    halsDrei.y = Math.max(halsDrei.y, 1.7 * groesse);
     hals.punkte.forEach((p, i) => bezier(p, halsAnfang, halsZwei, halsDrei, halsEnde, i / (HALS_GELENKE - 1)));
     hals.legen(hilfe.v.set(1, 0, 0));
 
     const unruhe = Math.sin(zeit * (name === 'misstrauisch' ? 9 : 1.7));
-    schulter.set(mitteX + 4.5, 2.6 + hub, 18.2);
+    schulter.set(mitteX + sitz.schulter.x, sitz.schulter.y + hub, sitz.schulter.z);
     stelleGreifhand();
     greifarm.aktualisieren(dt, schulter, rechts, unruhe);
-    schulter.set(mitteX - 4.5, 2.6 + hub, 18.2);
+    schulter.set(mitteX - sitz.schulter.x, sitz.schulter.y + hub, sitz.schulter.z);
     stelleNebenhand();
     nebenarm.aktualisieren(dt, schulter, links, unruhe);
 
-    lampe.aktualisieren(dt, nebenarm.greifpunkt, kopf.blickpunkt);
+    zeichen?.aktualisieren(
+      dt,
+      greifarm.greifpunkt,
+      handort,
+      handAn ? (handAngaben.boden ?? null) : null,
+      klemme(handAngaben.anlauf ?? 0, 0, 1),
+    );
+    knopf?.aktualisieren(dt);
+    lampe?.aktualisieren(dt, nebenarm.greifpunkt, kopf.blickpunkt);
     blasen.aktualisieren(
       dt,
       haltung.liegen > 0.8,
@@ -363,7 +466,25 @@ export function baueAlien({ guete, lampenlicht = false }: Bauart): Alien {
       handAn = true;
       handGriff = Number.isFinite(griff) ? klemme(griff, 0, 1) : 0;
       handForm = angaben?.form ?? 'greifen';
+      handAngaben = angaben ?? {};
       greifarm.neigung = angaben?.neigung ?? 0;
+    },
+    zweite(ziel, griff, angaben) {
+      zweitAn = ziel !== null && gueltig(ziel);
+      if (!ziel || !zweitAn) return;
+      nachInnen(zweitort, ziel);
+      zweitGriff = Number.isFinite(griff) ? klemme(griff, 0, 1) : 0;
+      zweitAngaben = angaben ?? {};
+    },
+    welle(ort, radius) {
+      if (zeichen && gueltig(ort)) zeichen.welle(nachInnen(v, ort), radius);
+    },
+    verliere(boden) {
+      if (knopf && Number.isFinite(boden)) knopf.fallen(greifarm.taschenort(v), boden);
+    },
+    blenden(anteil) {
+      kopf.blende = Number.isFinite(anteil) ? klemme(anteil, 0, 1) : 0;
+      geblendet = kopf.blende > 0;
     },
     halten(objekt) {
       greifarm.halten(objekt);
@@ -376,7 +497,7 @@ export function baueAlien({ guete, lampenlicht = false }: Bauart): Alien {
       seitStimmung = 0;
     },
     lampe(an) {
-      lampe.an = an;
+      if (lampe) lampe.an = an;
     },
     tageslicht(anteil) {
       const nacht = 1 - klemme(anteil, 0, 1);
@@ -386,9 +507,10 @@ export function baueAlien({ guete, lampenlicht = false }: Bauart): Alien {
     aktualisieren,
     entsorgen() {
       greifarm.halten(null);
-      lampe.entsorgen();
+      lampe?.entsorgen();
       blasen.entsorgen();
       geometrie.dispose();
+      if (umrissgeometrie !== geometrie) umrissgeometrie.dispose();
       farbstoff.dispose();
       umrissstoff.dispose();
       verlauf.dispose();
@@ -399,7 +521,7 @@ export function baueAlien({ guete, lampenlicht = false }: Bauart): Alien {
   };
 
   // Beim ersten Bild liegt es noch unter der Tischkante und taucht dann auf.
-  kopf.beginnen(new Vector3(9, -6, 21));
+  kopf.beginnen(new Vector3(sitz.mitte, sitz.beginn.y, sitz.beginn.z), blickziel);
   aktualisieren(0);
   return alien;
 }

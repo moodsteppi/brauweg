@@ -38,6 +38,11 @@ export interface TeilAngaben {
   stimmung?: number;
   /** Offene Fläche (Scheibe): Normalen sollen in diese Richtung zeigen. */
   aussen?: Vector3;
+  /**
+   * Zeichen auf dem Boden (Handschatten, Druckwelle): Art und Deckkraft je Ecke.
+   * Ein solches Teil steht nur in der Umriss-Geometrie, siehe `umrissGeometrie`.
+   */
+  zeichen?: (ring: number) => readonly [art: number, deckung: number];
 }
 
 export class Netzbauer {
@@ -51,6 +56,9 @@ export class Netzbauer {
   private readonly knochenIndex: number[] = [];
   private readonly knochenAnteil: number[] = [];
   private readonly index: number[] = [];
+  private readonly umrissIndex: number[] = [];
+  private readonly zeichen: number[] = [];
+  private hatZeichen = false;
 
   neuerKnochen(eltern: Object3D, bindelage = new Matrix4()): { knochen: Bone; nummer: number } {
     const knochen = new Bone();
@@ -138,6 +146,7 @@ export class Netzbauer {
       this.farben.push(f.r, f.g, f.b);
       this.licht.push(angaben.eigenlicht ?? 0, angaben.stimmung ?? 0);
       this.umriss.push(angaben.umriss ?? 1);
+      this.zeichen.push(...(angaben.zeichen?.(ring) ?? [0, 0]));
       const g = angaben.gewicht(ring, spalte);
       for (let q = 0; q < 4; q++) {
         this.knochenIndex.push(g.knochen[q] ?? 0);
@@ -146,8 +155,11 @@ export class Netzbauer {
     });
     for (let k = 0; k < dreiecke.length; k += 3) {
       const [a, b, c] = [dreiecke[k]!, dreiecke[k + 1]!, dreiecke[k + 2]!];
-      this.index.push(basis + a, basis + (wenden ? c : b), basis + (wenden ? b : c));
+      const ecke = [basis + a, basis + (wenden ? c : b), basis + (wenden ? b : c)] as const;
+      if (!angaben.zeichen) this.index.push(...ecke);
+      if (angaben.zeichen || (angaben.umriss ?? 1) > 0) this.umrissIndex.push(...ecke);
     }
+    if (angaben.zeichen) this.hatZeichen = true;
   }
 
   /** Kugel oder Ellipsoid, starr an einem Knochen. */
@@ -189,8 +201,22 @@ export class Netzbauer {
     g.setAttribute('aUmriss', new BufferAttribute(new Float32Array(this.umriss), 1));
     g.setAttribute('skinIndex', new BufferAttribute(new Uint16Array(this.knochenIndex), 4));
     g.setAttribute('skinWeight', new BufferAttribute(new Float32Array(this.knochenAnteil), 4));
+    if (this.hatZeichen) g.setAttribute('aZeichen', new BufferAttribute(new Float32Array(this.zeichen), 2));
     g.setIndex(this.index);
     return g;
+  }
+
+  /**
+   * Dieselben Ecken, aber nur die Flächen, die der Umriss braucht, und dazu die
+   * Zeichen auf dem Boden. So kosten Handschatten und Druckwelle keinen eigenen
+   * Zeichenaufruf, und Pupillen, Wangen und Tupfen (Umriss 0) werden nicht
+   * unsichtbar ein zweites Mal gezeichnet.
+   */
+  umrissGeometrie(g: BufferGeometry): BufferGeometry {
+    const u = new BufferGeometry();
+    for (const [name, a] of Object.entries(g.attributes)) u.setAttribute(name, a);
+    u.setIndex(this.umrissIndex);
+    return u;
   }
 }
 
@@ -209,6 +235,8 @@ export interface SchlauchAngaben {
   radius: (t: number) => number;
   farbe: (t: number) => Color;
   umriss?: number;
+  /** Verteilt die Ringe ungleich: Anteil der Ringe → Stelle auf dem Schlauch. Ohne Angabe gleichmäßig. */
+  teilung?: (u: number) => number;
 }
 
 /**
@@ -245,7 +273,7 @@ export class Schlauch {
       zeilen.push({ y: -Math.sin(b) * r0, r: Math.cos(b) * r0, t: 0 });
     }
     for (let i = 0; i <= a.ringe; i++) {
-      const t = i / a.ringe;
+      const t = a.teilung ? a.teilung(i / a.ringe) : i / a.ringe;
       zeilen.push({ y: t * a.laenge, r: a.radius(t), t });
     }
     for (const w of rund ? [15, 30, 45, 60, 76] : [25, 50, 74]) {
@@ -274,8 +302,8 @@ export class Schlauch {
     );
   }
 
-  /** Knochen auf `punkte` legen. `quer` gibt vor, wohin die x-Achse zeigt. */
-  legen(quer: Vector3): void {
+  /** Knochen auf `punkte` legen. `quer` gibt vor, wohin die x-Achse zeigt, `mass` vergrößert Dicke und Ruhelänge. */
+  legen(quer: Vector3, mass = 1): void {
     const { punkte, tangente, dritte } = this;
     const n = punkte.length;
     this.quer.copy(quer);
@@ -292,7 +320,9 @@ export class Schlauch {
       this.quer.normalize();
       dritte.crossVectors(this.quer, tangente);
       const k = this.knochen[i]!;
-      k.matrix.makeBasis(this.quer, tangente, dritte).setPosition(punkte[i]!);
+      k.matrix.makeBasis(this.quer, tangente, dritte);
+      if (mass !== 1) k.matrix.scale(this.dritte.setScalar(mass));
+      k.matrix.setPosition(punkte[i]!);
       k.matrixWorldNeedsUpdate = true;
     }
   }
@@ -333,4 +363,8 @@ export function klemme(x: number, a: number, b: number): number {
 export function stufe(a: number, b: number, x: number): number {
   const t = klemme((x - a) / (b - a), 0, 1);
   return t * t * (3 - 2 * t);
+}
+
+export function mische(a: number, b: number, t: number): number {
+  return a + (b - a) * t;
 }
