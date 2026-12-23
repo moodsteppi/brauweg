@@ -6,8 +6,8 @@
  * Server tauscht beim Umschalten nur den Import, und danach lässt sich das alte Spiel löschen, ohne dass hier etwas fehlt.
  */
 import { INNEN, RAND, TISCH, klemme } from './arena.js';
-import type { Aktion, AlienAktion, BauOrt, BauwerkArt, Rolle, Sicht, TeilArt, Zeichen } from './typen.js';
-import { BAUWERKE, TEILE } from './werte.js';
+import type { Aktion, AlienAktion, BauOrt, BauwerkArt, Rolle, Sicht, SpielZug, TeilArt, Zeichen } from './typen.js';
+import { BAUWERKE, SPIEL, TEILE } from './werte.js';
 
 /**
  * Bei jeder Änderung hochzählen, die ein altes Gerät nicht versteht. Der Server weist eine andere Version mit einer Meldung
@@ -74,7 +74,7 @@ const zahl = (v: unknown): v is number => typeof v === 'number' && Number.isFini
 /** Auf Millimeter: So steht der Ort in der Welt genau wie in der Sicht. `|| 0` macht aus -0 eine 0. */
 const mm = (v: number, a: number, b: number): number => klemme(Math.round(v * 1000) / 1000, a, b) || 0;
 
-const ALIEN_ARTEN: ReadonlySet<string> = new Set<AlienAktion['art']>(['hand', 'klopfen', 'schuetteln']);
+const ALIEN_ARTEN: ReadonlySet<string> = new Set<AlienAktion['art']>(['hand', 'klopfen', 'schuetteln', 'spiel']);
 export const rolleVon = (aktion: Aktion): Rolle => (ALIEN_ARTEN.has(aktion.art) ? 'alien' : 'mensch');
 
 function leseOrt(roh: unknown): BauOrt | null {
@@ -84,6 +84,22 @@ function leseOrt(roh: unknown): BauOrt | null {
   if (viertel !== 0 && viertel !== 1 && viertel !== 2 && viertel !== 3) return null;
   // Ob es dort passt, entscheidet passt() in arena.ts; hier geht es nur um brauchbare Zahlen.
   return { x: mm(x, INNEN.x0, INNEN.x1), y: mm(y, 0, RAND.y), z: mm(z, INNEN.z0, INNEN.z1), viertel, hoehe: mm(hoehe, 0, RAND.y) };
+}
+
+const stelle = (v: unknown, anzahl: number): v is number => zahl(v) && Number.isInteger(v) && v >= 0 && v < anzahl;
+
+/** Nur Form und Wertebereich; ob der Zug stimmt, entscheidet das Spiel (spiele/). */
+function leseZug(roh: unknown): SpielZug | null {
+  if (!roh || typeof roh !== 'object' || Array.isArray(roh)) return null;
+  const z = roh as Record<string, unknown>;
+  switch (z.spiel) {
+    case 'kessel': return typeof z.haelt === 'boolean' ? { spiel: 'kessel', haelt: z.haelt } : null;
+    case 'fliege': return zahl(z.x) && zahl(z.y) && z.x >= 0 && z.x <= 1 && z.y >= 0 && z.y <= 1 ? { spiel: 'fliege', x: z.x, y: z.y } : null;
+    case 'suppe': return zahl(z.winkel) && Math.abs(z.winkel) <= Math.PI ? { spiel: 'suppe', winkel: z.winkel } : null;
+    case 'kabel': return stelle(z.kabel, SPIEL.kabel.farben.length) && stelle(z.stecker, SPIEL.kabel.farben.length) ? { spiel: 'kabel', kabel: z.kabel, stecker: z.stecker } : null;
+    case 'socken': return stelle(z.a, SPIEL.socken.anzahl) && stelle(z.b, SPIEL.socken.anzahl) && z.a !== z.b ? { spiel: 'socken', a: z.a, b: z.b } : null;
+    default: return null;
+  }
 }
 
 /** Baut aus Unbekanntem eine saubere Aktion oder null. Überzählige Felder fallen dabei weg. */
@@ -112,6 +128,10 @@ export function leseAktion(roh: unknown): Aktion | null {
       return { art: 'hand', x: klemme(n.x, TISCH.x0, TISCH.x1), z: klemme(n.z, TISCH.z0, TISCH.z1), greift: n.greift };
     case 'klopfen': return { art: 'klopfen' };
     case 'schuetteln': return { art: 'schuetteln' };
+    case 'spiel': {
+      const zug = leseZug(n.zug);
+      return zug && typeof n.nr === 'number' && Number.isSafeInteger(n.nr) && n.nr > 0 ? { art: 'spiel', nr: n.nr, zug } : null;
+    }
     default: return null;
   }
 }
