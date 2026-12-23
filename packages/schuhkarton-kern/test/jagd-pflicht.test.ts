@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { HANDSTART } from '../src/jagd/arena.js';
+import { HANDSTART, INNEN, istFrei } from '../src/jagd/arena.js';
 import { neueLauffigur } from '../src/jagd/bewegung.js';
 import type { Runde } from '../src/jagd/runde.js';
 import { EREIGNIS_FUER, istWeg } from '../src/jagd/sicht.js';
 import type { Aktion, EreignisInhalt, Kontext, Sicht } from '../src/jagd/typen.js';
-import { entkommen, legeTeil, versetze } from '../src/jagd/welt.js';
+import { beweglicheFlaechen, entkommen, legeTeil, versetze } from '../src/jagd/welt.js';
 import { DT, WEG } from '../src/jagd/werte.js';
 import { runde, takte } from './jagd-hilfe.js';
 import { bis, eigen, spieler, stufe } from './jagd-spiele-hilfe.js';
@@ -114,6 +114,27 @@ test('mit geht ist die Hand leer: getragener Mensch frei, Wagen steht, Abriss un
   assert.ok(a.handZiel.z > 12 + 3, 'die Hand ist aus der Arena, sonst löste sie eine Blinklampe aus');
   bis(q, () => stufe(q) === null);
   assert.deepEqual(a.handZiel, { x: HANDSTART.x, z: HANDSTART.z });
+});
+
+test('ruft es, während die Hand über Wand oder Tisch ist: Der Getragene landet frei im Karton und kann laufen', () => {
+  for (const [x, z] of [[0.05, 6], [8, 12.4], [6, 15], [17, -0.5]] as const) {
+    const r = bis(runde(), (s) => stufe(s) === 'ruf'), { alien, menschen: [f] } = r.welt;
+    takte(r, WEG.dauer.ruf / DT - 1);
+    versetze(f!, { x, y: 5, z });
+    f!.zustand = 'zappelt';
+    alien.traegt = { art: 'mensch', id: 0, seit: r.welt.zeit };
+    r.schritt();
+    assert.equal(stufe(r), 'geht');
+    // Schon im ersten Takt: Am gemeldeten Ort zeichnet das Gerät die Wolke, und die läge sonst in der Wand oder auf dem Tisch.
+    const e = r.sichtFuer(1).ereignisse.find((s) => s.art === 'entwischt');
+    assert.ok(e?.art === 'entwischt' && e.x > INNEN.x0 && e.x < INNEN.x1 && e.z > INNEN.z0 && e.z < INNEN.z1 && istFrei(e.x, e.y, e.z), `${x} ${z}: gemeldet wird ${JSON.stringify(e)}`);
+    takte(r, 60);
+    assert.ok(f!.amBoden && istFrei(f!.x, f!.y, f!.z, beweglicheFlaechen(r.welt)), `${x} ${z}: steckt bei ${f!.x} ${f!.y} ${f!.z}`);
+    const vorher = { x: f!.x, z: f!.z };
+    r.handeln(1, { art: 'laufen', x: vorher.x < 8 ? 1 : -1, z: vorher.z < 6 ? 1 : -1, springen: false });
+    takte(r, 10);
+    assert.ok(Math.hypot(f!.x - vorher.x, f!.z - vorher.z) > 0.3, `${x} ${z}: kommt nicht weg`);
+  }
 });
 
 test('solange es weg ist, tun Hand, Klopfen und Schütteln nichts', () => {

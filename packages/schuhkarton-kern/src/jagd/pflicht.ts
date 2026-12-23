@@ -13,6 +13,7 @@
  */
 import { HANDSTART, TISCH } from './arena.js';
 import { fallenLassen } from './bewegung.js';
+import { freieStelle } from './glas.js';
 import { standVon } from './sicht.js';
 import { neueAufgabe, spielFertig, spielSchritt, spielZug, type Urteil } from './spiele/index.js';
 import type { Aktion, Kontext, Pflicht, PflichtStufe, RegelteilFabrik, SpielArt, Teilsicht } from './typen.js';
@@ -23,13 +24,14 @@ import { SPIEL, SPIELE, WEG } from './werte.js';
 const EPS = 1e-6;
 const zwischen = (k: Kontext, { von, bis }: { von: number; bis: number }): number => von + k.zufall() * (bis - von);
 
-/** Alles aus der Hand. Der Ort der Figur ist der, an dem sie gerade hängt; ab dort fällt sie. */
+/** Alles aus der Hand. Die Figur fällt dort, wo sie gerade hängt; ist die Hand in einer Wand oder über dem Tisch, an der nächsten freien Stelle. */
 function haendeLeeren(k: Kontext): void {
   const { welt } = k, a = welt.alien;
   if (a.traegt?.art === 'mensch') {
     const f = menschVon(welt, a.traegt.id);
     if (f) {
       loesen(f);
+      Object.assign(f, freieStelle(welt, f));
       fallenLassen(f);
       f.zappeln = 0;
       k.melde({ art: 'entwischt', mensch: f.id, grund: 'losgelassen', x: f.x, y: f.y, z: f.z });
