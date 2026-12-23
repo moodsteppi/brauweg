@@ -31,11 +31,13 @@ export function szenenNahe(x: number, y: number, r: number): Szene[] {
   for (let j = Math.floor((y - r) / ZELLE); j <= Math.floor((y + r) / ZELLE); j++) for (let i = Math.floor((x - r) / ZELLE); i <= Math.floor((x + r) / ZELLE); i++) { const s = zelle(i, j); if (s && Math.hypot(s.x - x, s.y - y) < r) aus.push(s); }
   return aus;
 }
+/** so weit darf eine Wand-Szene von ihrem Zellpunkt wandern: der Punkt liegt oft mitten im Block oder auf der Straße, mit 34 m blieben am 23.12. fünf von sechs Gedenkstellen aus */
+const WAND_R = 60;
 const WAND_SZENE = (t: number) => t === SZENE.laden || t === SZENE.eingang || t === SZENE.gedenk;
 /** Aushänge: in einzelnen Vierteln viele, dazwischen keine (Tom: „an einzelnen Stellen viel und sonst so fleckig“), um Szenen immer */
 const aushangViertel = (x: number, y: number) => rauschen(x + 210, y - 140, 70) > 0.63;
 /** soll waendeSammeln diese Wand lesen, obwohl dort nichts wuchert? */
-export const wandGewollt = (x: number, y: number) => (aushangViertel(x, y) && geschuetzt(x, y) > 0.97) || szenenNahe(x, y, 34).some((s) => WAND_SZENE(s.typ));
+export const wandGewollt = (x: number, y: number) => (aushangViertel(x, y) && geschuetzt(x, y) > 0.97) || szenenNahe(x, y, WAND_R).some((s) => WAND_SZENE(s.typ));
 
 const HART = (k: number) => k === 2 || k === 3 || k === 5 || k === 11 || k === 12 || k === 13 || k === 14;
 const GRAS = (k: number) => k === 4 || k === 10;
@@ -54,10 +56,11 @@ function* spirale(r: number, schritt: number): Generator<[number, number] | null
   yield [0, 0];
   for (let q = schritt; q <= r; q += schritt) { yield null; const n = Math.ceil((q * 6.28) / schritt); for (let i = 0; i < n; i++) { const w = (i / n) * 6.28; yield [Math.cos(w) * q, Math.sin(w) * q]; } }
 }
-/** Gehweg am Bordstein, gerade Kante über gut sechs Meter, daneben bleibt mindestens 1,8 m Gehweg frei */
+/** Gehweg am Bordstein, gerade Kante über gut sechs Meter, dahinter bleibt ein Gang frei. Der Gang wird nur bis 1,4 m geprüft:
+ * der Rand an den Häusern gilt als „frei“ (nichts soll dort wachsen), und mit 1,9 m fand die Probe am 23.12. in neun Zellen keinen einzigen Platz. */
 function* kontrollPlatz(k: UmweltKontext, s: Szene): Generator<void, Ding | null> {
   const K = k.klasse, H = k.hoehe;
-  for (const p of spirale(36, 1.5)) {
+  for (const p of spirale(60, 1.5)) {
     if (!p) { yield; continue; }
     const x = s.x + p[0], y = s.y + p[1]; if (K(x, y) !== 2 || k.frei(x, y)) continue;
     // Richtung zur Fahrbahn: die nächste von acht
@@ -65,7 +68,7 @@ function* kontrollPlatz(k: UmweltKontext, s: Szene): Generator<void, Ding | null
     if (best > 3) continue;
     let c = 0.1; while (c < 3.2 && K(x + dx * c, y + dy * c) === 2) c += 0.1; if (c >= 3.2) continue;
     const mx = x + dx * (c - 0.45), my = y + dy * (c - 0.45), tx = -dy, ty = dx, h = H(mx, my);
-    const gut = [-2.4, -1.2, 0, 1.2, 2.4, 3.6, 4.2].every((t) => { const ax = mx + tx * t, ay = my + ty * t; return K(ax, ay) === 2 && !k.frei(ax, ay) && K(ax + dx * 0.9, ay + dy * 0.9) === 1 && K(ax - dx * 1.9, ay - dy * 1.9) === 2 && !k.frei(ax - dx * 1.9, ay - dy * 1.9) && Math.abs(H(ax, ay) - h) < 0.25; });
+    const gut = [-2.4, -1.2, 0, 1.2, 2.4, 3.6, 4.2].every((t) => { const ax = mx + tx * t, ay = my + ty * t; return K(ax, ay) === 2 && !k.frei(ax, ay) && K(ax + dx * 0.9, ay + dy * 0.9) === 1 && K(ax - dx * 1.4, ay - dy * 1.4) === 2 && !k.frei(ax - dx * 0.9, ay - dy * 0.9) && Math.abs(H(ax, ay) - h) < 0.25; });
     if (!gut || geschuetzt(mx, my) < 0.97 || k.baeume.some((b) => Math.abs((b[0] - mx) * dx + (b[1] - my) * dy) < 1.4 && Math.abs((b[0] - mx) * tx + (b[1] - my) * ty) < 5)) continue;
     return ding(DING.kontrolle, mx, h, -my, Math.atan2(dx, -dy));
   }
@@ -102,7 +105,7 @@ export function wandSzenen(k: UmweltKontext, b: WandBild, f: Flaeche, u0: number
   const frei = (u: number, v: number, du: number, dv: number) => { for (let a = -du; a <= du + 1e-6; a += du / 2) for (let c = -dv; c <= dv + 1e-6; c += dv / 2) if (f.sperre(u + a, v + c) > 0) return false; return true; };
   const um = (u0 + u1) / 2, mx = wx(um), my = wy(um);
 
-  for (const s of szenenNahe(mx, my, 34)) {
+  for (const s of szenenNahe(mx, my, WAND_R)) {
     if (!WAND_SZENE(s.typ)) continue; const t = traeger.get(s.id); if (t && t !== name) continue;
     const vorher = aus.length;
     if (s.typ === SZENE.laden) { // tief sitzende breite Öffnungen gibt es nur an Läden (Schaufenster, Fachwerk-Ladenzone)
