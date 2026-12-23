@@ -57,7 +57,7 @@
 .sks-klein .sks-name { font-size: 13px; }
 .sk .sks-klein[aria-expanded='true'] { background: var(--blaugrau); }
 
-.sk .sks-gross { min-width: 116px; height: 96px; padding: 6px 14px; border-width: 3px; border-radius: 24px; }
+.sk .sks-knoepfe .sks-gross { min-width: 116px; height: 96px; padding: 6px 14px; border-width: 3px; border-radius: 24px; }
 .sk .sks-gross[data-bereit], .sk .sks-gross[data-bereit]:hover { background: var(--blaugrau); color: #14242a; }
 .sk .sks-geschenk, .sk .sks-geschenk:hover:not(:disabled) { background: var(--senf); }
 .sk .sks-geschenk[aria-pressed='true'] { background: var(--creme); }
@@ -158,7 +158,7 @@ html .sks-lupe canvas { display: block; width: 100%; height: 100%; zoom: 1; }
 @media (max-height: 420px) {
   .sks-anzeige { --tat: 100px; --neben: 64px; }
   .sk .sks-uhr, .sks-ziel { min-height: 48px; }
-  .sk .sks-gross { min-width: 104px; height: 82px; padding: 4px 10px; }
+  .sk .sks-knoepfe .sks-gross { min-width: 104px; height: 82px; padding: 4px 10px; }
   .sk .sks-gross .sk-bild { width: 32px; height: 32px; }
   .sks-wahl { gap: 6px; }
   .sk .sks-wahl .sks-karte { width: 112px; padding: 5px 8px; font-size: 15px; }
@@ -181,6 +181,33 @@ html .sks-lupe canvas { display: block; width: 100%; height: 100%; zoom: 1; }
   .sk .sks-faecher button[aria-selected='true'] { padding: 0 8px; }
   .sks-karten { gap: 8px; }
   .sks-ziel { gap: 12px; padding: 4px 14px; }
+}
+/* Sehr kleine Handys: oben nur noch Bilder, die Namen bleiben für Vorleser. */
+@media (max-width: 600px) {
+  .sks-ziel li > span, .sks-faecher button span, .sks-faecher b span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .sk .sks-uhr { gap: 6px; padding: 4px 12px 4px 10px; }
+  .sks-uhr b { font-size: 22px; }
+  .sk .sks-uhr small { font-size: 14px; }
+  .sk .sks-wahl .sks-karte { width: 88px; font-size: 13px; }
+}
+@media (max-width: 480px) {
+  .sks-anzeige { --tat: 88px; --neben: 56px; }
+  .sks-knoepfe { gap: 8px; }
+  .sk .sks-tat small { font-size: 12px; }
+  .sks-klein .sks-name { font-size: 10.5px; }
+  .sk .sks-herzen small { display: none; }
+  .sks-ziel { padding: 4px 10px; }
+  .sk .sks-uhr { gap: 4px; padding: 4px 9px 4px 8px; }
+  .sks-uhr span { gap: 4px; }
+  .sks-uhr b { font-size: 20px; }
+  .sk .sks-uhr small { font-size: 13px; }
+  .sks-gesten { gap: 4px; }
+  .sk .sks-gesten button { width: 72px; }
+  .sk .sks-knoepfe .sks-gross { min-width: 84px; }
+  .sks-regal .sks-karten { right: calc(var(--rechts) + 96px); gap: 6px; }
+  .sk .sks-regal .sks-karte { padding: 5px 4px; }
+  .sks-regal .sks-karte b { font-size: 14px; }
+  .sks-regal .sks-karte > span { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .sks-anzeige *, .sks-welle *, .sks-lupe * { animation: none !important; transition: none !important; }

@@ -19,8 +19,8 @@ export function Regal({ faecher, fach, onFach, onDing }: { faecher: readonly Wun
       <div className="sks-faecher" role={faecher.length > 1 ? 'tablist' : undefined}>
         <span>{t('schuhkarton.spiel.regalFuer')}</span>
         {faecher.length > 1
-          ? faecher.map((f, i) => <button key={f.wunsch} type="button" role="tab" aria-selected={f === offen} {...beimDruck(() => onFach(i))}><WunschBild wunsch={f.wunsch} />{wunschKurz(f.wunsch)}</button>)
-          : <b><WunschBild wunsch={offen.wunsch} />{wunschKurz(offen.wunsch)}</b>}
+          ? faecher.map((f, i) => <button key={f.wunsch} type="button" role="tab" aria-selected={f === offen} {...beimDruck(() => onFach(i))}><WunschBild wunsch={f.wunsch} /><span>{wunschKurz(f.wunsch)}</span></button>)
+          : <b><WunschBild wunsch={offen.wunsch} /><span>{wunschKurz(offen.wunsch)}</span></b>}
       </div>
       <div className="sks-karten">
         {offen.dinge.map((d, i) => (
