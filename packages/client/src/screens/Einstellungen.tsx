@@ -285,18 +285,19 @@ function KalenderProbe(): React.JSX.Element {
         <p className="hb-klein hb-ohne-rand">
           {tag === null ? 'Heute gilt das echte Datum.' : `Heute ist Türchen ${tag}.`} Nur auf diesem Gerät und nur auf Staging. Das Türchen des Tages geht danach neu auf.
         </p>
-        <label className="hb-klein hb-ohne-rand" htmlFor="kalender-probe">Welches Türchen ist heute?</label>
-        <select
-          id="kalender-probe"
-          style={{ width: '100%', minHeight: 44, fontSize: '1rem' }}
-          value={tag ?? ''}
-          onChange={(e) => setze(e.target.value === '' ? null : Number(e.target.value))}
-        >
-          <option value="">Echtes Datum</option>
-          {Array.from({ length: PROBE_TAGE }, (_, i) => i + 1).map((n) => (
-            <option key={n} value={n}>Türchen {n}</option>
-          ))}
-        </select>
+        <div className="einst-wahl">
+          <label htmlFor="kalender-probe">Welches Türchen ist heute?</label>
+          <select
+            id="kalender-probe"
+            value={tag ?? ''}
+            onChange={(e) => setze(e.target.value === '' ? null : Number(e.target.value))}
+          >
+            <option value="">Echtes Datum</option>
+            {Array.from({ length: PROBE_TAGE }, (_, i) => i + 1).map((n) => (
+              <option key={n} value={n}>Türchen {n}</option>
+            ))}
+          </select>
+        </div>
         <div className="hb-knopfreihe">
           <button type="button" className="hb-kn" disabled={tag === null || tag <= 1} onClick={() => setze((tag ?? 2) - 1)}>← Tag zurück</button>
           <button type="button" className="hb-kn is-gold" disabled={tag !== null && tag >= PROBE_TAGE} onClick={() => setze((tag ?? 0) + 1)}>Tag weiter →</button>

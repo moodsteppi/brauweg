@@ -5,7 +5,8 @@
  */
 
 .cup {
-  --cup-rot: #d94b55;
+  /* Dunkler als das Rot der Girlande: Weiß auf #d94b55 kam nur auf 4,1 : 1. */
+  --cup-rot: #b8323e;
   --cup-tanne: #2e8b57;
   --cup-tanne-tief: #14532d;
   --cup-silber: #d7e1f5;
@@ -139,46 +140,12 @@
   font-size: 13px;
   color: var(--hb-leise);
 }
-.cup-rand {
-  margin: 0;
-}
 .cup-karte {
   margin: 0;
   padding: 14px 16px;
   border-radius: 16px;
   background: var(--hb-karte);
   border: 1px solid var(--hb-kontur);
-}
-.cup-mitte {
-  margin-top: 24px;
-  text-align: center;
-}
-.cup-laedt,
-.cup-leer {
-  color: var(--hb-leise);
-  font-size: 15px;
-}
-.cup-laedt {
-  padding: 40px 0;
-  text-align: center;
-}
-.cup .cup-knopf {
-  min-height: 52px;
-  width: 100%;
-  margin-top: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  border-radius: 14px;
-  background: linear-gradient(180deg, var(--hb-gold-hell), var(--hb-gold-tief));
-  color: #3a2500;
-  font: 400 18px var(--hb-anz);
-  box-shadow: 0 4px 0 #8a5a00;
-}
-.cup .cup-knopf:active {
-  transform: translateY(3px);
-  box-shadow: 0 1px 0 #8a5a00;
 }
 .cup-zahl {
   display: inline-flex;
@@ -215,6 +182,9 @@
   margin: 0;
   font-size: 15px;
   line-height: 1.4;
+}
+.cup-gast .hb-kn {
+  margin-top: 12px;
 }
 .cup-gast .cup-gast-zahl {
   margin-top: 8px;
@@ -422,13 +392,35 @@
   font-size: 15px;
   font-weight: 700;
 }
+.cup-du {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--hb-gold);
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--hb-gold-hell);
+}
 
 /* ---------- Eigene Zeile, klebt unten ---------- */
-.cup-ich {
+/*
+ * Die Hülle deckt bis zum unteren Rand. Bis zum 23.12.2026 schwebte die Zeile
+ * 8 px darüber, und in dem Spalt liefen beim Rollen Textreste durch. Oben läuft
+ * sie weich aus, damit eine halb verdeckte Überschrift ausblendet, statt
+ * abgeschnitten dazustehen. Unten 20 px, weil der Startknopf der Leiste so weit
+ * hereinragt.
+ */
+.cup-ich-huelle {
   position: sticky;
-  bottom: 8px;
+  bottom: 0;
   z-index: 3;
-  margin-top: 20px;
+  margin: 6px -16px -16px;
+  padding: 24px 16px 20px;
+  background: linear-gradient(180deg, transparent, var(--hb-nacht) 24px);
+  pointer-events: none;
+}
+.cup-ich {
+  pointer-events: auto;
   border-radius: 16px;
   background: linear-gradient(180deg, var(--hb-karte-hoch), var(--hb-karte));
   border: 2px solid var(--hb-gold);
@@ -498,6 +490,9 @@
   flex-direction: column;
 }
 .cup-spiel-text strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 15px;
 }
 .cup-spiel-text span {
@@ -527,7 +522,8 @@
   background: linear-gradient(90deg, rgba(245, 192, 46, 0.18), var(--hb-karte) 70%);
 }
 .cup-plantag.is-vorbei {
-  opacity: 0.55;
+  /* Nicht blasser: Darunter fällt die Schrift unter 4,5 : 1. */
+  opacity: 0.75;
 }
 .cup-plantag-datum {
   flex: none;

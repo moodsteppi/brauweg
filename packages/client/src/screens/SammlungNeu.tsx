@@ -13,6 +13,7 @@ import { FIGURENSAETZE } from "../minispiele/brochess/figurensatz";
 import { useRueckfrage } from "./HbBlatt";
 import { marktName } from "./MarktBild";
 import { bannerFuer } from "./StartNeu";
+import { Fehler, Laedt } from "./Zustand";
 import {
   SammlungVorschau,
   SammelIcon,
@@ -248,12 +249,9 @@ export function SammlungNeu({
       </div>
       <div className="hb-spiele-rolle sam-rolle" ref={rolle}>
         {fehler && (
-          <p role="alert">
-            {t("sammlung.ladeFehler")}{" "}
-            <button onClick={laden}>{t("sammlung.erneut")}</button>
-          </p>
+          <Fehler text={t("sammlung.ladeFehler")} knopf={t("sammlung.erneut")} onKnopf={laden} />
         )}
-        {!shop && !fehler && <p role="status">{t("sammlung.laedt")}</p>}
+        {!shop && !fehler && <Laedt text={t("sammlung.laedt")} />}
         {!offen && (
           <>
             {spiele
@@ -268,7 +266,7 @@ export function SammlungNeu({
                       </span>
                     </h2>
                     {filter === gameId ? (
-                      <Suspense fallback={<p role="status">{t("sammlung.laedt")}</p>}>
+                      <Suspense fallback={<Laedt text={t("sammlung.laedt")} />}>
                         <Kartenalbum spiel={gameId} istAufsicht={me.entitlements.staff} />
                       </Suspense>
                     ) : (
@@ -403,9 +401,13 @@ export function SammlungNeu({
                           ? t("sammlung.auswaehlen")
                           : w?.nurErspielt
                             ? t("sammlung.erspielen")
-                            : tf("sammlung.gesperrt", {
-                                preis: zahl(w?.preis.coins ?? 0),
-                              })}
+                            : (
+                              <>
+                                {/* Zwei Zeilen mit Absicht: In einer brach „600 Münzen · Zum Shop" mitten im Satz um. */}
+                                <span>{tf("sammlung.gesperrt", { preis: zahl(w?.preis.coins ?? 0) })}</span>
+                                <span>{t("sammlung.zumShop")}</span>
+                              </>
+                            )}
                     </small>
                   </button>
                 );

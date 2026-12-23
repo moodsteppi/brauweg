@@ -59,6 +59,9 @@
 
 .shn .shn-rolle { gap: 14px; padding-top: 2px; }
 .shn .shn-rolle > section:not(.shn-geschenk) { display: flex; flex-direction: column; gap: 10px; }
+/* Am PC setzt pc-rahmen.css die Rolle zweispaltig; ohne das hier klebte der
+   Lade- und Fehlerkasten in der linken Spalte, statt mittig zu stehen. */
+.shn .shn-rolle > .zst { column-span: all; }
 .shn .shn-zw { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 8px 2px 0; font: 400 21px/1.1 var(--shn-anz); color: var(--shn-text); }
 .shn .shn-zw small { font: 800 12px var(--shn-txt); color: var(--shn-leise); text-align: right; }
 .shn .shn-hinweis { margin: 0; font-size: 12.5px; line-height: 1.45; text-align: center; color: var(--shn-leise); }
@@ -125,8 +128,8 @@
 .shn .shn-inhalt .markt-bild img { max-width: 100%; max-height: 100%; object-fit: contain; }
 .shn .shn-inhalt .markt-bild.art-szene img { width: 100%; height: 100%; object-fit: cover; border-radius: 8px; }
 .shn .shn-inhalt i {
-  position: absolute; left: 2px; right: 2px; bottom: 2px;
-  font: 900 10.5px/1.1 var(--shn-txt); font-style: normal; color: #fff; text-align: center;
+  position: absolute; left: 1px; right: 1px; bottom: 2px;
+  font: 900 11px/1.1 var(--shn-txt); font-style: normal; letter-spacing: -0.025em; color: #fff; text-align: center;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   text-shadow: 0 1px 2px #000;
 }
@@ -176,18 +179,7 @@
 .shn .shn-kachel-bild { position: absolute; top: 10%; left: 16%; width: 68%; height: 48%; display: grid; place-items: center; }
 .shn .shn-kachel-bild .shn-portrait { width: 100%; height: 100%; object-fit: contain; }
 .shn .shn-kachel-bild .shn-emote { width: 86%; height: 86%; object-fit: contain; }
-.shn .shn-kachel strong {
-  position: relative; z-index: 1;
-  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font: 400 14px/1.1 var(--shn-anz); text-shadow: 0 1px 0 #000, 0 0 4px #000;
-}
 .shn .shn-kachel-preis { position: relative; z-index: 1; display: flex; align-items: center; gap: 3px; font: 900 13px var(--shn-txt); text-shadow: 0 1px 2px #000; }
-.shn .shn-heute {
-  position: absolute; z-index: 1; top: 3%; left: -3px;
-  padding: 1px 6px; border-radius: 0 7px 7px 0;
-  background: var(--shn-gold); color: #2b1a05; font: 900 10px var(--shn-txt);
-  box-shadow: 0 2px 3px rgba(0, 0, 0, 0.5);
-}
 .shn .shn-rabatt { position: absolute; z-index: 1; top: 2%; right: 0; padding: 1px 6px; border-radius: 8px; background: #e2533f; color: #fff; font: 900 11px var(--shn-txt); }
 
 /* Deal des Tages: Kachel links, Text rechts. */
@@ -195,7 +187,7 @@
 .shn .shn-deal-text { display: flex; flex-direction: column; gap: 6px; }
 .shn .shn-deal-text strong { font: 400 22px/1.05 var(--shn-anz); }
 .shn .shn-deal-text span { display: flex; align-items: center; gap: 4px; font: 900 17px var(--shn-txt); color: #9ad6ff; }
-.shn .shn-deal-text del { color: var(--shn-leise); font-size: 14px; }
+.shn .shn-deal-text del { color: var(--shn-leise); font-size: 15px; }
 .shn .shn-deal-text small { font-size: 12.5px; line-height: 1.4; color: var(--shn-leise); }
 
 /* ---------- Tischware ---------- */
@@ -234,7 +226,7 @@
 .shn-frage .shn-inhalt > div > img,
 .shn-frage .shn-inhalt .shn-portrait,
 .shn-frage .shn-inhalt .shn-emote { width: 74%; height: 74%; object-fit: contain; }
-.shn-frage .shn-inhalt i { position: absolute; bottom: 2px; left: 2px; right: 2px; font: 900 10px Nunito, sans-serif; font-style: normal; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shn-frage .shn-inhalt i { position: absolute; bottom: 2px; left: 2px; right: 2px; font: 900 11px Nunito, sans-serif; font-style: normal; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 @media (max-width: 360px) {
   .shn.shn .shn-reiter button { font-size: 13px; }
@@ -315,7 +307,8 @@
 .shn.shn .shn-chips button { flex: none; border-radius: 5px; background: #182f25; border-color: #687258; }
 .shn.shn .shn-chips button.is-an { background: #334d36; border-color: var(--messing); color: #ffe5b0; }
 .shn .shn-deal { background: var(--fach); padding: 10px; border-left: 3px solid var(--messing); }
-.shn .shn-kachel-bild { top: 5%; height: 55%; }
+/* Nur noch das Bild auf der Kachel: Es füllt sie, statt oben Platz für Name und Preis zu lassen. */
+.shn .shn-kachel-bild { inset: 12%; width: auto; height: auto; }
 .shn .shn-inhalt { grid-template-columns: repeat(auto-fit,minmax(min(55px,100%),1fr)); }
 @media (max-width: 360px) {
   .shn .shn-geschenk, .shn .shn-zeile { grid-template-columns: 32px minmax(0,1fr) auto; gap: 5px; }
@@ -360,13 +353,22 @@
   font-size: 13px;
 }
 .shn .shn-chancen {
-  display: block;
-  margin: 8px auto 0;
-  padding: 4px 10px;
+  /* 44 px Tippfläche; der Text bleibt klein, nur der Finger bekommt mehr Platz. */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  min-height: 44px;
+  /* Die Fläche ragt in den Abstand hinein, sonst klafft vor den Paketen ein Loch. */
+  margin: -6px 0 -14px;
+  padding: 0 14px;
   border: 0;
   background: none;
   color: #ffd75a;
-  font: 900 13px/1.2 inherit;
+  /* Einzeln: `inherit` ist in der Kurzschrift `font` ungültig, die ganze Zeile fiel still aus. */
+  font-weight: 900;
+  font-size: 13px;
+  line-height: 1.2;
   text-decoration: underline;
   cursor: pointer;
 }

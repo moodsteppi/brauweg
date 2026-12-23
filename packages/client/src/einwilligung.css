@@ -9,20 +9,41 @@
   z-index: 9000;
   padding: 0.8rem 0.9rem;
   border-radius: 0.9rem;
-  background: rgba(20, 16, 12, 0.94);
-  border: 1px solid rgba(226, 182, 79, 0.45);
+  /* Deckend: Bei 94 % schien die Schrift der Reiter durch. */
+  background: linear-gradient(180deg, #1d3b2f, #10231c);
+  border: 2px solid #8a5a2c;
   box-shadow: 0 0.5rem 1.6rem rgba(0, 0, 0, 0.45);
-  color: var(--text, #e8eef1);
-  font-size: 0.85rem;
+  color: #fff6e3;
+  /* Haengt neben der App und erbte deshalb die Systemschrift. */
+  font-family: 'Nunito Variable', 'Nunito', system-ui, sans-serif;
+  font-size: 0.875rem;
   line-height: 1.35;
 }
 
-.einwilligung-text {
-  margin: 0 0 0.6rem;
+/* Im Hub auf dem Handy (html.hub-offen, HubRahmen.tsx) liegt unten die
+   Reiterleiste und darueber „Spielen“. Der Hinweis steht darum unter Kopf und
+   Aufgaben ueber der Buehne: So bleibt alles bedienbar, solange niemand
+   antwortet. --hb-probe-oben setzt nur die Probe ?dev=hub. */
+html.hub-offen:not(.hub-breit) .einwilligung {
+  top: calc(max(env(safe-area-inset-top, 0px), var(--hb-probe-oben, 0px)) + 106px);
+  bottom: auto;
 }
 
-.einwilligung-text a {
-  color: var(--gold, #e2b64f);
+.einwilligung-text {
+  margin: 0;
+}
+
+.einwilligung-mehr {
+  margin: 0 0 0.25rem;
+}
+.einwilligung-mehr a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  min-width: 44px;
+  color: #ffd75a;
+  font-weight: 700;
+  text-underline-offset: 3px;
 }
 
 .einwilligung-knoepfe {
@@ -32,10 +53,10 @@
 }
 
 .einwilligung-knopf {
-  min-height: 2.6rem;
+  min-height: 2.75rem;
   border-radius: 0.6rem;
-  border: 1px solid rgba(226, 182, 79, 0.6);
-  background: rgba(255, 255, 255, 0.06);
+  border: 1.5px solid #c9973e;
+  background: linear-gradient(180deg, #5a3a22, #3a2413);
   color: inherit;
   font: inherit;
   font-weight: 700;

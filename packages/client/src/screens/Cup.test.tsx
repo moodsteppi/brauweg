@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Me } from '../api';
 import type { CupStand } from '../cup/sicht';
@@ -78,6 +78,28 @@ describe('Cup-Reiter', () => {
     expect(await screen.findByText('Startet in')).toBeInTheDocument();
     expect(screen.getByText('Zum Start geboostet')).toBeInTheDocument();
     await waitFor(() => expect(screen.getByText('Die Rangliste füllt sich ab dem 24.12.')).toBeInTheDocument());
+  });
+
+  it('zeigt beim Ladefehler Titel, Satz und einen Knopf, der wirklich neu lädt', async () => {
+    const laden = vi.fn<() => Promise<CupStand>>().mockRejectedValueOnce(new Error('Funkloch')).mockResolvedValue(basis());
+    render(<Cup me={ICH} aktiv laden={laden} onPick={() => {}} onSichern={() => {}} />);
+    const meldung = await screen.findByRole('alert');
+    expect(screen.getByRole('heading', { name: 'BroweGGames-Cup' })).toBeInTheDocument();
+    // „Zieh gleich noch einmal" beschrieb eine Geste, die es nicht gibt: Der Satz passt jetzt zum Knopf.
+    expect(meldung).not.toHaveTextContent(/zieh/i);
+    fireEvent.click(within(meldung).getByRole('button', { name: 'Erneut versuchen' }));
+    expect(await screen.findByRole('list', { name: 'Rangliste' })).toBeInTheDocument();
+    expect(laden).toHaveBeenCalledTimes(2);
+  });
+
+  it('hält „Du" außerhalb des Namens, damit es bei langen Namen nicht mit abgeschnitten wird', async () => {
+    const lang = 'W'.repeat(30);
+    const wert = basis();
+    stand.wert = { ...wert, rangliste: wert.rangliste.map((z) => (z.accountId === 'ich' ? { ...z, name: lang } : z)) };
+    render(<Cup me={ICH} aktiv onPick={() => {}} onSichern={() => {}} />);
+    const zeile = await screen.findByRole('listitem', { name: new RegExp(lang) });
+    expect(within(zeile).getByText(lang).textContent).toBe(lang);
+    expect(within(zeile).getByText('Du')).toBeInTheDocument();
   });
 
   it('der Reiter verschwindet nach dem 04.01.2027', () => {

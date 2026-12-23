@@ -48,7 +48,8 @@ export class Packer {
 
 /** Mengenbremse eines Stapels: 1 = volle Sichtweiten, kleiner = alles endet entsprechend früher */
 export const bremse = () => ({ value: 1 });
-export const LICHT = { zeit: { value: 0 }, hell: { value: 0.2 }, kamera: { value: new THREE.Vector3() }, };
+/** nacht 0 Tag … 1 Nacht; lampen: die nächsten Lampen der Szenen (x, y, z, Art; Art 0 = aus), acht Plätze wie LAMPEN in dinge.ts */
+export const LICHT = { zeit: { value: 0 }, hell: { value: 0.2 }, kamera: { value: new THREE.Vector3() }, nacht: { value: 0 }, lampen: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, lampenBoden: { value: new Float32Array(8) } };
 
 const ECKE = /* glsl */ `
 attribute vec4 iLage; attribute vec4 iDreh; attribute vec4 iArt; attribute vec4 iForm;

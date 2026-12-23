@@ -133,6 +133,8 @@ export default {
   'rahmen.reiter.blatt': 'Collection',
   'rahmen.reiter.clan': 'Clan',
   'rahmen.reiter.cup': 'Cup',
+  'rahmen.reiter.cupLaeuft': 'live',
+  'rahmen.reiter.cupLaeuftAria': '{reiter}, on right now',
   'rahmen.reiter.profil': 'Profile',
   'rahmen.reiter.bereit': '{reiter}, {n} ready',
   'rahmen.reiter.geschenk': '{reiter}, gift waiting',

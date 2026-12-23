@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Ladekreis } from '../Ladekreis';
 
 import {
@@ -17,6 +17,7 @@ import { t, zahl } from '../i18n';
 import { tf } from '../i18n/einsetzen';
 import { ClanChat } from './ClanChat';
 import { ClanKrieg } from './ClanKrieg';
+import { ClanLadefehler, PlatzhalterZeilen, useZuLange } from './ClanLaden';
 import { HbBlatt, Zurueck, useRueckfrage } from './HbBlatt';
 import { inApp, serverAdresse } from '../laufzeit';
 import { imUmfang } from '../umfang';
@@ -60,6 +61,18 @@ const ROLLEN = new Set(['admin', 'vize', 'elder', 'member', 'guest']);
 
 function rolle(kennung: string): string {
   return ROLLEN.has(kennung) ? t(`clan.rolle.${kennung}`) : '';
+}
+
+/**
+ * Name für die Überschrift einer Rückfrage.
+ *
+ * Dort steht er mitten im Satz und in großer Schrift; 30 Zeichen ohne
+ * Leerzeichen füllten allein drei Zeilen. Der volle Name steht auf dem Blatt
+ * dahinter.
+ */
+function kurzerName(name: string): string {
+  const zeichen = [...name];
+  return zeichen.length > 18 ? `${zeichen.slice(0, 17).join('')}…` : name;
 }
 
 /** Anfuehrer und Vize duerfen dasselbe. */
@@ -157,17 +170,33 @@ export function Clan({
   const [detail, setDetail] = useState<ClubDetail | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
 
+  const [ladefehler, setLadefehler] = useState(false);
+  /** Laufende Nummer der Anfrage: Nur die jüngste darf etwas anzeigen. Ein
+   *  alter Fehler überschriebe sonst die Antwort des nächsten Versuchs. */
+  const [versuch, setVersuch] = useState(0);
+  const anfrage = useRef(0);
+
   const ladeDetail = (): void => {
+    const nr = ++anfrage.current;
+    setVersuch(nr);
+    setLadefehler(false);
     if (!clanId) {
       setDetail(null);
       return;
     }
     void api
       .club(clanId)
-      .then(setDetail)
-      .catch(() => setDetail(null));
+      .then((antwort) => {
+        if (nr === anfrage.current) setDetail(antwort);
+      })
+      .catch(() => {
+        if (nr !== anfrage.current) return;
+        setDetail(null);
+        setLadefehler(true);
+      });
   };
   useEffect(ladeDetail, [clanId]);
+  const zuLange = useZuLange(clanId !== null && detail === null && !ladefehler, versuch);
 
   // Wechselt der Clan (beigetreten, gegruendet, ausgetreten), passt sich die
   // Ansicht an: In der Halle ohne Clan stuende nichts.
@@ -230,6 +259,8 @@ export function Clan({
       onShowProfile={onShowProfile}
       onAktion={tue}
       onClanwort={onClanwort}
+      ladefehler={ladefehler || zuLange}
+      onNochmal={ladeDetail}
     />
   );
 }
@@ -498,7 +529,7 @@ function MitgliedBlatt({
   };
   const befoerdern = (r: (typeof RAENGE)[number]): void => {
     bestaetige(
-      tf('clan.befoerdern.frage', { name: mitglied.displayName, rang: r.wort }),
+      tf('clan.befoerdern.frage', { name: kurzerName(mitglied.displayName), rang: r.wort }),
       istLeitung(r.id) ? t('clan.befoerdern.leitung') : undefined,
       tf('clan.befoerdern.ja', { rang: r.wort }),
       false,
@@ -506,14 +537,14 @@ function MitgliedBlatt({
     );
   };
   const rauswerfen = (): void => {
-    bestaetige(tf('clan.rauswerfen.frage', { name: mitglied.displayName }), undefined, t('clan.rauswerfen'), true, () =>
+    bestaetige(tf('clan.rauswerfen.frage', { name: kurzerName(mitglied.displayName) }), undefined, t('clan.rauswerfen'), true, () =>
       onAktion(api.kickClubMember(clubId, mitglied.accountId), onClose),
     );
   };
 
   if (neu) {
     return (
-      <HbBlatt titel={mitglied.displayName} onClose={onClose}>
+      <HbBlatt titel={mitglied.displayName} klasse="clan-blatt-neu clan-mitglied-blatt" onClose={onClose}>
         <p className="hb-klein hb-ohne-rand">
           {tf('clan.mitglied.zeile', { rolle: rolle(mitglied.role), trophaeen: zahl(mitglied.trophies) })}
         </p>
@@ -597,7 +628,7 @@ function AnfragenBlatt({
 }): React.JSX.Element {
   if (neu) {
     return (
-      <HbBlatt titel={t('clan.anfragen')} onClose={onClose}>
+      <HbBlatt titel={t('clan.anfragen')} klasse="clan-blatt-neu" onClose={onClose}>
         {detail.requests.length === 0 ? (
           <p className="hb-klein hb-ohne-rand">{t('clan.anfragen.leer')}</p>
         ) : (
@@ -801,21 +832,37 @@ function Suche({
   const [clubs, setClubs] = useState<ClubSummary[] | null>(null);
   const [pending, setPending] = useState<string[]>([]);
   const [suche, setSuche] = useState('');
+  const [ladefehler, setLadefehler] = useState(false);
+  const [versuch, setVersuch] = useState(0);
+  const zuLange = useZuLange(clubs === null && !ladefehler, versuch);
 
   // Beim Tippen mitsuchen, aber erst nach einer kurzen Pause — sonst laeuft
   // je Buchstabe eine Abfrage.
   useEffect(() => {
+    let lebt = true;
     const handle = window.setTimeout(() => {
       void api
         .clubs(suche.trim() || undefined)
         .then((antwort) => {
+          if (!lebt) return;
+          setLadefehler(false);
           setClubs(antwort.clubs);
           setPending(antwort.pending);
         })
-        .catch(() => setClubs([]));
+        // Nicht als leere Liste: Die sagte „Noch kein Clan da. Gründe den
+        // ersten." — bei einem Serverfehler schlicht falsch.
+        .catch(() => lebt && setLadefehler(true));
     }, 250);
-    return () => window.clearTimeout(handle);
-  }, [suche]);
+    return () => {
+      lebt = false;
+      window.clearTimeout(handle);
+    };
+  }, [suche, versuch]);
+  const nochmal = (): void => {
+    setLadefehler(false);
+    setClubs(null);
+    setVersuch((n) => n + 1);
+  };
 
   if (neu) {
     return (
@@ -834,8 +881,11 @@ function Suche({
           />
           {fehler && <p className="hb-fehler">{fehler}</p>}
 
+          {ladefehler || zuLange ? (
+          <ClanLadefehler titel={t('clan.fehler.sucheLaden')} onNochmal={nochmal} />
+          ) : (
           <div className="hb-liste">
-            {clubs === null && <p className="hb-klein hb-liste-leer">{t('clan.laden')}</p>}
+            {clubs === null && <PlatzhalterZeilen />}
             {clubs?.length === 0 && (
               <p className="hb-klein hb-liste-leer">
                 {suche.trim() ? t('clan.suche.keinTreffer') : t('clan.suche.leer')}
@@ -879,6 +929,7 @@ function Suche({
               );
             })}
           </div>
+          )}
 
           <div className="hb-fuss-haftend">
             <button type="button" className="hb-kn is-gold is-haupt is-breit" onClick={onGruenden}>
@@ -908,7 +959,8 @@ function Suche({
       {fehler && <p className="clan-fehler">{fehler}</p>}
 
       <div className="clan-rollen clan-rollen--suche">
-        {clubs === null && <Ladekreis />}
+        {ladefehler && <p className="clan-fehler">{t('clan.fehler.sucheLaden')}</p>}
+        {clubs === null && !ladefehler && <Ladekreis />}
         {clubs?.length === 0 && (
           <p className="muted">
             {suche.trim()
@@ -1324,6 +1376,8 @@ function HalleNeu({
   onShowProfile,
   onAktion,
   onClanwort,
+  ladefehler,
+  onNochmal,
 }: {
   detail: ClubDetail | null;
   meId: string | null;
@@ -1332,11 +1386,15 @@ function HalleNeu({
   onShowProfile: (accountId: string) => void;
   onAktion: (aktion: Promise<unknown>, danach?: () => void) => void;
   onClanwort?: () => void;
+  /** Der Clan kam nicht — nur dann `true`, nicht schon beim Warten. */
+  ladefehler: boolean;
+  onNochmal: () => void;
 }): React.JSX.Element {
   const [gewaehlt, setGewaehlt] = useState<ClubMemberView | null>(null);
   const [blatt, setBlatt] = useState<'anfragen' | 'einstellungen' | null>(null);
   const [voll, setVoll] = useState<'chat' | 'krieg' | null>(null);
-  const [krieg, setKrieg] = useState<WarState | null>(null);
+  /** undefined: unterwegs; null: kam nicht. „Kein Krieg" steht erst da, wenn es stimmt. */
+  const [krieg, setKrieg] = useState<WarState | null | undefined>(undefined);
   const [frage, rueckfrage] = useRueckfrage();
 
   useEffect(() => {
@@ -1344,6 +1402,7 @@ function HalleNeu({
     // laden. Ebenso, wenn er nicht im Umfang der Ausgabe steht (umfang.ts).
     if (!detail || inApp || !imUmfang('clankrieg')) return;
     let lebt = true;
+    setKrieg(undefined);
     void api
       .clubWar(detail.id)
       .then((k) => lebt && setKrieg(k))
@@ -1352,6 +1411,14 @@ function HalleNeu({
       lebt = false;
     };
   }, [detail?.id]);
+
+  // Das Clanwort liegt in einem eigenen Paket. Erst beim Antippen geholt, stand
+  // davor der blaue Nachlade-Bildschirm des Hubs. Scheitert das Vorholen, holt
+  // es der Tipp eben noch einmal.
+  const mitClanwort = onClanwort !== undefined;
+  useEffect(() => {
+    if (mitClanwort) void import('../browort/Clanwort').catch(() => undefined);
+  }, [mitClanwort]);
 
   const darfVerwalten = istLeitung(detail?.myRole);
   const offen = detail?.requests.length ?? 0;
@@ -1385,7 +1452,7 @@ function HalleNeu({
       <div className="hb-clan-held" style={{ backgroundImage: 'url(/hub/zierwerk/halle.webp)' }}>
         <div className="hb-clan-knoepfe">
           {mitChat && (
-            <button type="button" className="hb-rund" onClick={() => setVoll('chat')} aria-label={t('clan.chatAria')}>
+            <button type="button" className="hb-rund" disabled={!detail} onClick={() => setVoll('chat')} aria-label={t('clan.chatAria')}>
               {symbol(<path d="M4 5h16v11H9l-5 4z" />)}
             </button>
           )}
@@ -1406,7 +1473,7 @@ function HalleNeu({
               )}
             </button>
           )}
-          <button type="button" className="hb-rund" onClick={() => setBlatt('einstellungen')} aria-label={t('clan.einstellungenAria')}>
+          <button type="button" className="hb-rund" disabled={!detail} onClick={() => setBlatt('einstellungen')} aria-label={t('clan.einstellungenAria')}>
             {symbol(
               <>
                 <circle cx="12" cy="12" r="3" />
@@ -1416,8 +1483,28 @@ function HalleNeu({
           </button>
         </div>
         <img className="hb-wappen" src={wappenBild(detail?.crest)} alt="" draggable={false} />
-        <h1>{detail?.name ?? '…'}</h1>
-        <small>{detail?.motto ? tf('clan.motto.zitat', { motto: detail.motto }) : detail ? t('clan.mottoLeer') : t('clan.laden')}</small>
+        {detail ? (
+          <>
+            <h1>{detail.name}</h1>
+            <small>{detail.motto ? tf('clan.motto.zitat', { motto: detail.motto }) : t('clan.mottoLeer')}</small>
+          </>
+        ) : ladefehler ? (
+          <h1>{t('clan.ohneName')}</h1>
+        ) : (
+          // Dieselben Maße wie Name, Spruch und Kennzahlen: Kommt der Clan,
+          // füllen sich die Flächen, statt dass die Seite nach unten rutscht.
+          <>
+            <i className="clan-ph is-titel" aria-hidden="true" />
+            <i className="clan-ph is-spruch" aria-hidden="true" />
+            <div className="hb-kz" aria-hidden="true">
+              {[0, 1, 2].map((i) => (
+                <span key={i}>
+                  <i className="clan-ph is-zahl" />
+                </span>
+              ))}
+            </div>
+          </>
+        )}
         {detail && (
           <div className="hb-kz">
             <span>
@@ -1445,8 +1532,17 @@ function HalleNeu({
 
       <div className="hb-clan-inhalt">
         {fehler && <p className="hb-fehler">{fehler}</p>}
+        {!detail && ladefehler && <ClanLadefehler titel={t('clan.fehler.laden')} onNochmal={onNochmal} />}
 
-        {!inApp && mitKrieg && (
+        {!inApp && mitKrieg && !detail && !ladefehler && (
+          <div className="hb-krieg clan-ph-krieg" aria-hidden="true">
+            <i className="clan-ph is-name" />
+            <i className="clan-ph is-balken" />
+          </div>
+        )}
+        {/* Ohne Clan keine Kriegskarte: Sie behauptete sonst „Gerade läuft
+            kein Krieg", obwohl niemand gefragt hat. */}
+        {!inApp && mitKrieg && detail && (
         <button type="button" className="hb-krieg" onClick={() => setVoll('krieg')}>
           <span className="hb-kr-kopf">
             <strong>{t('clankrieg.titel')}</strong>
@@ -1484,7 +1580,11 @@ function HalleNeu({
             </>
           ) : (
             <span className="hb-kr-leer">
-              {krieg?.letzter?.ergebnis
+              {krieg === undefined ? (
+                <i className="clan-ph is-spruch" role="status" aria-label={t('clan.laden')} />
+              ) : krieg === null ? (
+                t('clan.krieg.unbekannt')
+              ) : krieg.letzter?.ergebnis
                 ? t(
                     krieg.letzter.ergebnis === 'wir'
                       ? 'clan.krieg.letzter.wir'
@@ -1526,13 +1626,14 @@ function HalleNeu({
           <span className="hb-bald-marke">{t('clan.bald')}</span>
         </button>
 
+        {(detail || !ladefehler) && (
         <section className="hb-blk">
           <h2 className="hb-ab">
             {t('clan.mitglieder')}
             {detail && <span className="hb-ab-zusatz">{detail.members}</span>}
           </h2>
           <div className="hb-liste">
-            {detail === null && <p className="hb-klein hb-liste-leer">{t('clan.laden')}</p>}
+            {detail === null && <PlatzhalterZeilen />}
             {detail?.memberList.map((m, i) => (
               <button
                 type="button"
@@ -1554,13 +1655,14 @@ function HalleNeu({
             ))}
           </div>
         </section>
+        )}
 
         {detail && (
           <button
             type="button"
             className="hb-leise-knopf"
             onClick={() =>
-              frage({ titel: tf('clan.verlassen.titel', { name: detail.name }), text: t('clan.verlassen.text'), ja: t('clan.verlassen'), gefahr: true }, () =>
+              frage({ titel: tf('clan.verlassen.titel', { name: kurzerName(detail.name) }), text: t('clan.verlassen.text'), ja: t('clan.verlassen'), gefahr: true }, () =>
                 onAktion(api.leaveClub(detail.id)),
               )
             }

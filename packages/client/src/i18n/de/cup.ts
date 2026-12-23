@@ -8,8 +8,8 @@ const cup: Woerterbuch = {
   'cup.titel': 'BroweGGames-Cup',
   'cup.unterzeile': 'Das Weihnachtsturnier · 24.–31.12.',
   'cup.laedt': 'Der Cup wird geladen …',
-  'cup.fehler': 'Der Cup lässt sich gerade nicht laden. Zieh gleich noch einmal.',
-  'cup.nochmal': 'Neu laden',
+  'cup.fehler': 'Der Cup ließ sich nicht laden.',
+  'cup.nochmal': 'Erneut versuchen',
   'cup.probe': 'Probebetrieb: gewertet als {tag}',
 
   'cup.phase.vorher': 'Startet in',

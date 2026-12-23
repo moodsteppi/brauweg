@@ -8,7 +8,8 @@ import { LICHT, Packer, Stapel, Strangstapel, blattForm, bremse, flachMaterial, 
 import { Wuchs, wandFlaeche, weinHier, type Gewachsenes } from './ranken.ts';
 import { imHaus, waendeSammeln, wandBild, type WandBild } from './waende.ts';
 import { bodenFeld, geschuetzt, wandDinge, wandZeichen } from './flecken.ts';
-import { Dingstapel, type Ding } from './dinge.ts';
+import { Dingstapel, LAMPEN, type Ding } from './dinge.ts';
+import { bodenSzenen, wandGewollt, wandSzenen } from './szenen.ts';
 import { Luft } from './luft.ts';
 
 /** Kantenlänge eines Bodenfelds und eines Wandstücks (m) */
@@ -16,8 +17,8 @@ const FELD = 24, STUECK = 12;
 /** Zeit fürs Setzen je Bild (ms): im Lauf knapp, nach Rundenbeginn oder Ortssprung großzügig, da steht ohnehin noch nichts */
 const ZEIT = 1.1, ZEIT_EILIG = 5;
 interface Stueck { x: number; y: number; laub: Pack[]; blatt: Pack[]; flach: Pack[]; strang: StrangPack[]; dinge: Ding[] }
-/** zeichen wird nur einmal gerechnet: es sperrt danach selbst seine Stelle */
-interface Wandstueck { b: WandBild; u0: number; u1: number; x: number; y: number; name: string; zeichen?: Pack[] }
+/** zeichen und szene werden nur einmal gerechnet: sie sperren danach selbst ihre Stelle */
+interface Wandstueck { b: WandBild; u0: number; u1: number; x: number; y: number; name: string; zeichen?: Pack[]; szene?: Ding[] }
 interface Kachel { netz: THREE.Mesh; x: number; y: number; r: number; stuecke: Wandstueck[]; fertig: boolean }
 
 export class Apokalypse implements UmweltTeil {
@@ -36,13 +37,13 @@ export class Apokalypse implements UmweltTeil {
     const pf = bild('pflanzen', true), pn = bild('pflanzen-normal', false), nl = bremse(), nb = bremse(), nf = bremse(), h = k.handy; this.weit = h ? 65 : 125;
     this.laub = new Stapel(kissenForm(), laubMaterial(pf, pn, nl), h ? 5000 : 17000, nl); this.blatt = new Stapel(blattForm(), laubMaterial(pf, pn, nb), h ? 700 : 5000, nb);
     this.flach = new Stapel(new THREE.PlaneGeometry(1, 1), flachMaterial(bild('boden', true), nf, nl), h ? 1000 : 3200, nf); this.strang = new Strangstapel(h ? 900 : 5000);
-    this.dinge = new Dingstapel(h ? 26 : 90, !h); this.luft = new Luft(pf, h);
+    this.dinge = new Dingstapel(h ? 34 : 120, !h); this.luft = new Luft(pf, h, k); // mehr Dinge: Szenen bestehen aus wenigen großen Formen, Platz für zwei bis drei im Blick
     this.flach.netz.renderOrder = -1; // vor Glas und Rauch
     this.gruppe.add(this.strang.netz, this.laub.netz, this.blatt.netz, this.flach.netz, this.dinge.netz, this.luft.netz);
   }
 
   aktualisieren(b: UmweltBild) {
-    const n = this.k.nacht.value, sprung = Math.hypot(b.kx - this.ax, b.ky - this.ay); LICHT.zeit.value = b.zeit; LICHT.hell.value = 0.16 * (1 - n) + 0.004; LICHT.kamera.value.copy(b.kamera.position); this.bilder++;
+    const n = this.k.nacht.value, sprung = Math.hypot(b.kx - this.ax, b.ky - this.ay); LICHT.zeit.value = b.zeit; LICHT.hell.value = 0.16 * (1 - n) + 0.004; LICHT.kamera.value.copy(b.kamera.position); LICHT.nacht.value = n; this.bilder++;
     if (sprung > 30) { this.eilig = 240; this.vx = this.vy = 0; this.suche = 0; } else if (b.dt > 0) { const t = Math.min(1, b.dt * 4); this.vx += ((b.kx - this.ax) / b.dt - this.vx) * t; this.vy += ((b.ky - this.ay) / b.dt - this.vy) * t; }
     this.ax = b.kx; this.ay = b.ky; const tempo = Math.hypot(this.vx, this.vy), voraus = Math.min(70, tempo * 2) / Math.max(0.1, tempo), zx = b.kx + this.vx * voraus, zy = b.ky + this.vy * voraus; // im Auto entsteht zuerst, was gleich kommt
     if ((this.suche -= b.dt) <= 0) { this.suche = 0.5; this.kachelnSuchen(b.kx, b.ky); this.aufraeumen(b.kx, b.ky); const d = !imHaus(this.k.welt, b.kx, b.ky, b.kh); this.drinnen = !d; this.hier = befall(b.kx, b.ky) * geschuetzt(b.kx, b.ky); this.boden = this.k.hoehe(b.kx, b.ky); }
@@ -80,7 +81,7 @@ export class Apokalypse implements UmweltTeil {
   }
 
   private *kachelLesen(k: Kachel): Generator<void, void> {
-    const l = yield* waendeSammeln(k.netz.geometry, (x, y) => befall(x, y) > 0.06);
+    const l = yield* waendeSammeln(k.netz.geometry, (x, y) => befall(x, y) > 0.06 || wandGewollt(x, y)); // Szenen und Aushänge auch dort, wo nichts wuchert
     for (const w of l) {
       const b = wandBild(w, this.k.welt), n = Math.max(1, Math.round(w.L / STUECK)), name = `w${w.x0.toFixed(1)},${w.y0.toFixed(1)},${w.z0.toFixed(1)},${w.nx.toFixed(1)},${w.ny.toFixed(1)},${w.L.toFixed(1)},${w.hoch.toFixed(1)}`;
       for (let i = 0; i < n; i++) { const u0 = (w.L * i) / n, u1 = (w.L * (i + 1)) / n, u = (u0 + u1) / 2; k.stuecke.push({ b, u0, u1, x: w.x0 + w.ux * u, y: w.y0 + w.uy * u, name: `${name}#${i}` }); } yield;
@@ -90,13 +91,14 @@ export class Apokalypse implements UmweltTeil {
   private leer = (x: number, y: number): Stueck => ({ x, y, laub: [], blatt: [], flach: [], strang: [], dinge: [] });
   private *feldBauen(i: number, j: number): Generator<void, void> {
     const s = this.leer((i + 0.5) * FELD, (j + 0.5) * FELD), f = yield* bodenFeld(this.k, i * FELD, j * FELD, FELD);
-    for (const g of f.gewachsen) this.ablegen(s, g); s.dinge = f.dinge; this.stuecke.set(`f${i},${j}`, s); this.neu = true;
+    for (const g of f.gewachsen) this.ablegen(s, g); s.dinge = [...f.dinge, ...(yield* bodenSzenen(this.k, i * FELD, j * FELD, FELD))]; this.stuecke.set(`f${i},${j}`, s); this.neu = true;
   }
   private *wandBauen(ws: Wandstueck): Generator<void, void> {
     const b = ws.b, w = b.w, s = this.leer(ws.x, ws.y), wuchs = new Wuchs();
     const fl = b.flaeche ??= wandFlaeche(b, (u) => imHaus(this.k.welt, w.x0 + w.ux * u + w.nx * 0.45, w.y0 + w.uy * u + w.ny * 0.45, w.z0 + 1.2)); yield;
-    // Zeichen und Bretter zuerst, die Ranken wachsen darum herum
-    s.flach.push(...(ws.zeichen ??= yield* wandZeichen(b, fl, this.k.hoehe, ws.u0, ws.u1))); s.dinge = wandDinge(b, fl, this.k.hoehe, ws.u0, ws.u1); yield;
+    // Szenen zuerst (sie belegen Schaufenster und Wandflächen), dann Zeichen und Bretter, die Ranken wachsen darum herum
+    const sz = ws.szene ??= wandSzenen(this.k, b, fl, ws.u0, ws.u1, ws.name);
+    s.flach.push(...(ws.zeichen ??= yield* wandZeichen(b, fl, this.k.hoehe, ws.u0, ws.u1))); s.dinge = [...sz, ...wandDinge(b, fl, this.k.hoehe, ws.u0, ws.u1)]; yield;
     for (let u = Math.max(0.5, Math.ceil((ws.u0 - 0.5) / 1.15) * 1.15 + 0.5); u < Math.min(ws.u1, w.L - 0.3); u += 1.15) {
       const x = w.x0 + w.ux * u, y = w.y0 + w.uy * u, k = befall(x, y) * geschuetzt(x, y); if (k < 0.08) continue;
       const z = h2(x * 7 + w.nx * 50, y * 7 + w.ny * 50); if (z > (k > 0.55 ? 0.35 + k * 0.6 : k * 0.55)) continue;
@@ -122,7 +124,10 @@ export class Apokalypse implements UmweltTeil {
       for (const q of s.laub) { const d = ab(q); if (d < q.weit) la.push({ p: q, d }); } for (const q of s.blatt) { const d = ab(q); if (d < q.weit) bl.push({ p: q, d }); } for (const q of s.flach) { const d = ab(q); if (d < q.weit) fl.push({ p: q, d }); }
       for (const q of s.strang) { const d = ab(q); if (d < 42) this.strang.dazu(q, d); } for (const q of s.dinge) { const d = Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z); if (d < q.weit) di.push({ q, d }); }
     }
-    this.laub.fuellen(la, so); this.blatt.fuellen(bl, so); this.flach.fuellen(fl, so); this.strang.fertig(); this.dinge.setzen(di.sort((a, b) => a.d - b.d).map((q) => q.q));
+    this.laub.fuellen(la, so); this.blatt.fuellen(bl, so); this.flach.fuellen(fl, so); this.strang.fertig(); const dl = di.sort((a, b) => a.d - b.d).map((q) => q.q); this.dinge.setzen(dl);
+    // die nächsten Lampen der Szenen fürs Licht (Dinge) und den Schein (Luft); auf dem Handy die Hälfte
+    let nl = 0; const max = this.k.handy ? LAMPEN / 2 : LAMPEN; for (const q of dl) { if (!q.licht) continue; for (let i = 0; i < q.licht.length && nl < max; i += 5, nl++) { LICHT.lampen.value[nl].set(q.licht[i], q.licht[i + 1], q.licht[i + 2], q.licht[i + 3]); LICHT.lampenBoden.value[nl] = q.licht[i + 4]; } if (nl >= max) break; }
+    for (let i = nl; i < LAMPEN; i++) LICHT.lampen.value[i].w = 0;
     if (this.bilder < 300) for (const q of [this.laub, this.blatt, this.flach, this.strang, this.dinge]) q.netz.visible = true; // beim Laden alles einmal zeichnen, sonst übersetzt der erste Herd
   }
 }
