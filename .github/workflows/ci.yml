@@ -380,6 +380,12 @@ jobs:
       # `werkzeug/tests-parallel.mjs` führt denselben Testbefehl ohne das
       # Bauen aus, in zwei Bahnen auf diesem 4-Kern-Rechner. Ein Job bleibt es:
       # mehr Jobs hießen mehr Checkout, npm ci und Bau — also mehr Minuten.
+      #
+      # Zeitmessungen vertragen keine Nachbarn: Der erste Lauf mit zwei Bahnen
+      # (51399720350) war nur rot, weil der Stadtplan von BroSiedler neben den
+      # Servertests 66,6 statt rund 20 ms brauchte. Solche Dateien stehen in
+      # `tests-parallel.mjs` unter ALLEIN und laufen einzeln, wenn alle Bahnen
+      # fertig sind — im selben Schritt, mit derselben Grenze und Zählung.
       - name: Tests
         id: tests
         shell: bash

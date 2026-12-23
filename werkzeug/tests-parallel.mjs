@@ -23,6 +23,13 @@
  * Daran haengt `werkzeug/pruefstand.mjs` seine Zaehlung je Paket — ohne diese
  * Ueberschrift zaehlte es alles beim falschen Paket.
  *
+ * ZEITMESSUNGEN LAUFEN ALLEIN: Was in `ALLEIN` steht, faellt aus dem Lauf
+ * seines Pakets heraus und startet einzeln, sobald alle Bahnen fertig sind.
+ * Mit Nachbarn auf denselben Kernen misst so ein Test die Last statt des
+ * Codes (brosiedler/stadtbild.tempo, CI-Lauf 51399720350: 66,6 statt rund
+ * 20 ms). Gezaehlt wird er beim Paket mit, und rot macht er den ganzen Lauf
+ * rot. Fehlt eine Datei der Liste, bricht der Lauf ab, bevor er etwas testet.
+ *
  * NUR NACH EINEM FRISCHEN BUILD: Ohne Bauen laufen die Tests aus dem `dist/`,
  * das gerade da ist. Oertlich nach einem Zweigwechsel ist das ein alter Stand;
  * dort weiter `npm test` (baut selbst). Fehlt `dist/` ganz, meldet `node
@@ -51,6 +58,42 @@ const BAU_VORAB = /^\s*npm run build\s*&&\s*/;
  * das hier fehlt, laeuft trotzdem — nur nach diesen.
  */
 const ZUERST = ["server", "client", "game-filler", "game-tafelrunde", "game-wizard", "game-easypoker"];
+
+/**
+ * Dateien, die niemanden neben sich vertragen, weil sie eine Uhr pruefen. Nur
+ * fuer Pakete mit vitest; der Pfad gilt ab dem Paketordner. Kein Sammelplatz
+ * fuer wackelnde Tests: Jeder Eintrag laeuft nach allem anderen und kostet
+ * damit seine volle Dauer.
+ */
+export const ALLEIN = [{ ordner: "client", datei: "src/minispiele/brosiedler/stadtbild.tempo.test.ts" }];
+
+/**
+ * Teilt die Pakete in den grossen Lauf (ohne die Dateien aus `liste`) und die
+ * Einzellaeufe danach. Wirft, wenn ein Eintrag ins Leere zeigt: Das Auslassen
+ * traefe dann nichts oder der Einzellauf faende nichts, und eine Pruefung
+ * waere still weg.
+ */
+export function aufteilen(pakete, liste = ALLEIN, wurzel = WURZEL) {
+  const einzeln = liste.map(({ ordner, datei }) => {
+    const paket = pakete.find((p) => p.ordner === ordner);
+    if (!paket) throw new Error(`ALLEIN: Paket ${ordner} gibt es nicht oder es hat kein test-Skript.`);
+    if (paket.befehl.trim() !== "vitest run") {
+      throw new Error(`ALLEIN: ${ordner} testet mit „${paket.befehl}" statt „vitest run" — Auslassen geht so nicht.`);
+    }
+    if (!existsSync(join(wurzel, "packages", ordner, datei))) {
+      throw new Error(`ALLEIN: packages/${ordner}/${datei} fehlt. Umbenannt? Dann den Pfad in werkzeug/tests-parallel.mjs nachziehen.`);
+    }
+    return { ...paket, befehl: `vitest run ${datei}`, allein: datei };
+  });
+  const gemeinsam = pakete.map((paket) => {
+    const aus = liste.filter((e) => e.ordner === paket.ordner).map((e) => ` --exclude ${e.datei}`);
+    return { ...paket, befehl: paket.befehl + aus.join("") };
+  });
+  return { gemeinsam, einzeln };
+}
+
+/** Wie ein Lauf in Protokoll und Zeitenliste heisst. */
+const titel = (paket) => (paket.allein ? `${paket.ordner} (allein: ${paket.allein})` : paket.ordner);
 
 /** Der Testbefehl eines Pakets ohne das vorangestellte Bauen. */
 export function testBefehl(skript) {
@@ -113,40 +156,44 @@ function ausfuehren(paket) {
 
 async function main() {
   const pakete = paketeLesen();
+  const { gemeinsam, einzeln } = aufteilen(pakete);
   const bahnen = bahnenZahl();
-  const warteschlange = [...pakete];
+  const warteschlange = [...gemeinsam];
   const ergebnisse = [];
   const start = Date.now();
 
   console.log(`tests-parallel: ${pakete.length} Pakete in ${bahnen} Bahnen, ohne erneutes Bauen.`);
 
+  const testen = async (paket) => {
+    console.log(`▶ ${titel(paket)} startet`);
+    const ergebnis = await ausfuehren(paket);
+    ergebnisse.push({ paket, ...ergebnis });
+    // Ein Block je Paket, mit npm-Ueberschrift — siehe Kopf.
+    process.stdout.write(`\n> ${paket.name}@${paket.version} test\n> ${paket.befehl}\n\n`);
+    process.stdout.write(ergebnis.ausgabe);
+    process.stdout.write(
+      `\n◀ ${titel(paket)} fertig nach ${ergebnis.sekunden.toFixed(1)} s` +
+        (ergebnis.code === 0 ? "" : ` — Exit-Code ${ergebnis.code}`) +
+        "\n",
+    );
+  };
   const bahn = async () => {
-    for (let paket = warteschlange.shift(); paket; paket = warteschlange.shift()) {
-      console.log(`▶ ${paket.ordner} startet`);
-      const ergebnis = await ausfuehren(paket);
-      ergebnisse.push({ paket, ...ergebnis });
-      // Ein Block je Paket, mit npm-Ueberschrift — siehe Kopf.
-      process.stdout.write(`\n> ${paket.name}@${paket.version} test\n> ${paket.befehl}\n\n`);
-      process.stdout.write(ergebnis.ausgabe);
-      process.stdout.write(
-        `\n◀ ${paket.ordner} fertig nach ${ergebnis.sekunden.toFixed(1)} s` +
-          (ergebnis.code === 0 ? "" : ` — Exit-Code ${ergebnis.code}`) +
-          "\n",
-      );
-    }
+    for (let paket = warteschlange.shift(); paket; paket = warteschlange.shift()) await testen(paket);
   };
   await Promise.all(Array.from({ length: Math.min(bahnen, pakete.length) }, bahn));
+  // Erst jetzt, und nacheinander: Hier laeuft sonst nichts mehr.
+  for (const paket of einzeln) await testen(paket);
 
   // Zeitenliste am Ende: Damit sieht jeder Lauf selbst, wo die Zeit hingeht,
   // ohne dass jemand das Protokoll von Hand auswertet.
   const gesamt = (Date.now() - start) / 1000;
   console.log(`\n=== Testzeiten je Paket (Wanduhr, ${bahnen} Bahnen, gesamt ${gesamt.toFixed(0)} s) ===`);
   for (const e of [...ergebnisse].sort((a, b) => b.sekunden - a.sekunden)) {
-    console.log(`${e.sekunden.toFixed(1).padStart(8)} s  ${e.paket.ordner}${e.code === 0 ? "" : "  ROT"}`);
+    console.log(`${e.sekunden.toFixed(1).padStart(8)} s  ${titel(e.paket)}${e.code === 0 ? "" : "  ROT"}`);
   }
   const rot = ergebnisse.filter((e) => e.code !== 0);
   if (rot.length > 0) {
-    console.log(`\nRot: ${rot.map((e) => e.paket.ordner).join(", ")}`);
+    console.log(`\nRot: ${rot.map((e) => titel(e.paket)).join(", ")}`);
     process.exitCode = 1;
   }
 }
