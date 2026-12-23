@@ -161,11 +161,13 @@ describe('Lobby', () => {
 });
 
 describe('Runde', () => {
-  const zeige = (rolle: 'mensch' | 'alien', bisEnde = false, mehr: Partial<Lobby> = {}): void => {
+  const zeige = (rolle: 'mensch' | 'alien', bisEnde = false, mehr: Partial<Lobby> = {}, ohneWertung = false): void => {
     const runde = new Runde({ startwert: 1, sitze: [{ rolle: 'alien', name: 'A', bot: rolle !== 'alien' }, { rolle: 'mensch', name: 'M', bot: rolle === 'alien' }] });
     do runde.schritt(); while (bisEnde && !runde.vorbei);
     sag(lobby({ laeuft: true, ...mehr }));
-    sag({ t: 'sicht', voll: true, s: runde.sichtFuer(rolle === 'alien' ? 0 : 1) });
+    const s = structuredClone(runde.sichtFuer(rolle === 'alien' ? 0 : 1));
+    if (ohneWertung) { s.ergebnis = null; delete s.teile.wertung; }
+    sag({ t: 'sicht', voll: true, s });
   };
   // jsdom hat kein WebGL. Genau das muss die Oberfläche aushalten: Uhr und Knöpfe bleiben.
   beforeEach(() => { vi.spyOn(console, 'error').mockImplementation(() => undefined); });
@@ -189,11 +191,20 @@ describe('Runde', () => {
 
   it('Ende: ohne Wertung kein erfundener Sieger, und der Gastgeber kann noch einmal', async () => {
     await hinein();
-    zeige('mensch', true);
+    // Seit wertung.ts gefüllt ist, hat jede Runde ein Ergebnis. Fehlt es doch einmal, darf die Seite keines erfinden.
+    zeige('mensch', true, {}, true);
     expect(screen.getByRole('dialog', { name: 'Runde zu Ende' })).not.toHaveTextContent(/Gewonnen|Verloren/);
     expect(screen.getByRole('dialog', { name: 'Runde zu Ende' })).toHaveTextContent('Vier Tage sind um.');
     fireEvent.click(screen.getByRole('button', { name: 'Warteraum' }));
     expect(Leitung.letzte!.gesendet.at(-1)).toEqual({ t: 'nochmal' });
+  });
+
+  it.each([['mensch', 'Gewonnen'], ['alien', 'Verloren']] as const)('Ende: Der Ausgang aus dem echten Kern kommt an, als %s: %s', async (rolle, text) => {
+    await hinein();
+    zeige(rolle, true);
+    // Niemand spielt, kein Wunsch wird erfüllt: Der Tierschutz holt die Menschen ab.
+    expect(screen.getByRole('dialog', { name: 'Runde zu Ende' })).toHaveTextContent(text);
+    expect(screen.getByRole('dialog', { name: 'Runde zu Ende' })).toHaveTextContent('Tierschutz');
   });
 
   it('Ende: „Rollen tauschen“ geht mit einem Tipp in die nächste Runde', async () => {
