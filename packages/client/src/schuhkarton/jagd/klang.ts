@@ -1,8 +1,10 @@
 /**
- * Klang der Fangjagd. Die Szene ruft drei Dinge auf:
+ * Klang der Fangjagd. Die Szene nimmt `verbindeJagdKlang` aus klang/anschluss.ts, das alles hier schon verdrahtet
+ * und auch das Pult beschafft. Darunter liegt:
  *
  *     const klang = klangJagd(pult, { rolle: 'mensch' });
- *     klang.ereignis(e, { x, y, z });              // e aus der Sicht des Servers, Ort in Arenametern
+ *     klang.sicht(s);                              // jede neue Sicht, VOR ihren Ereignissen
+ *     klang.ereignis(e);                           // e aus der Sicht des Servers; Ort in Arenametern, falls es keinen nennt
  *     klang.lage({ naehe, imGlas, endspurt, ohr }); // jedes Bild erlaubt
  *     klang.entsorgen();                           // danach für die nächste Runde neu bauen
  *
@@ -16,7 +18,12 @@
  *
  * Der Anlauf der Hand hat Vorfahrt, denn wer ihn überhört, wird gefangen: Er verdrängt jeden anderen Klang, läuft
  * an der Absenkung vorbei, und solange er steigt, treten Musik, Geräusche und die Stimme des Aliens zurück.
+ *
+ * Muss das Alien weg (Regelwerk, Abschnitt 8a), ist sein Gerät für die Arena TAUB: Zu hören ist nur, was im Rezept
+ * `imHaus` trägt, dazu das Bett seines Minispiels. Der Server schickt ihm so lange ohnehin nichts; hier steht es noch
+ * einmal, weil auch ein schon klingendes Hämmern und die Dauerklänge der Szene verstummen müssen.
  */
+import type { PflichtSicht, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { holeEinstellungen } from '../../klang';
 import { STIMME_DB } from '../klang/aussteuerung';
 import type { Lauf, Pult } from '../klang/pult';
@@ -26,7 +33,7 @@ import { KLANG_DB } from './klang/aussteuerung';
 import { JagdMusik, Stufenwahl, type Musikstufe, type Wechsel } from './klang/musik';
 import { KLAENGE, type Klangname } from './klang/rezepte';
 import { AUSGLEICH_DB, baueWeg, hatRichtung, ladeOhrmuschel, lageZu, naeheFaktor, OHR_MITTE, type Ohr, type Ort, type Richtungsweg } from './klang/richtung';
-import { EREIGNISARTEN, klangZu, STIMME_ZU, type Ereignisart, type JagdEreignis, type Rolle } from './klang/zuordnung';
+import { klaengeZu, STIMME_ZU, type BauwerkArt, type JagdEreignis, type Rolle } from './klang/zuordnung';
 
 export type { Klangname } from './klang/rezepte';
 export type { Ohr, Ort } from './klang/richtung';
@@ -42,14 +49,22 @@ export interface JagdLage {
   ohr?: Ohr;
 }
 
+/** Was der Klang aus der Sicht braucht. Eine ganze Sicht passt darauf. */
+export interface JagdKlangSicht {
+  bauwerke: readonly Pick<Sicht['bauwerke'][number], 'id' | 'art'>[];
+  alien: { pflicht: Pick<PflichtSicht, 'stufe' | 'spiel'> | null };
+}
+
 export interface JagdKlang {
-  ereignis(e: JagdEreignis | Ereignisart | Klangname, ort?: Ort): void;
+  sicht(s: JagdKlangSicht): void;
+  /** `ort` zählt nur, wenn das Ereignis selbst keinen nennt. */
+  ereignis(e: JagdEreignis | Klangname, ort?: Ort): void;
   lage(l: JagdLage): void;
   entsorgen(): void;
 }
 
 export interface JagdKlangWahl {
-  /** Entscheidet nur, ob das Ende als Sieg oder Niederlage klingt und wie das Alien spricht. Vorgabe: mensch. */
+  /** Entscheidet, ob das Ende als Sieg klingt, wie das Alien spricht und was man hört, während es weg ist. Vorgabe: mensch. */
   rolle?: Rolle;
   /** Startwert der Klangstreuung, für Probe und Test. */
   zufall?: number;
@@ -64,6 +79,8 @@ const MUSIK_ZURUECK = 0.25;
 /** Am anderen Ende der Arena halb so laut. Der Anlauf verliert kaum etwas: Auch die ferne Hand ist eine Nachricht. */
 const VERLUST = 0.5;
 const VERLUST_ANLAUF = 0.15;
+/** So schnell (s) verstummt für das Alien die Arena, wenn es geht. */
+const TAUB_IN = 0.3;
 
 const klemme = (w: number): number => (Number.isFinite(w) ? Math.min(1, Math.max(0, w)) : 0);
 
@@ -89,6 +106,11 @@ export class Jagdklang implements JagdKlang {
   private ohr: Ohr = OHR_MITTE;
   private wege: { weg: Richtungsweg; lauf: Lauf }[] = [];
   private zuletzt = new Map<Klangname, number>();
+  /** Bauwerke, die es nicht mehr gibt, bleiben darin: Ein einmaliges ist beim Benutzen oft im selben Takt schon weg. */
+  private bauwerke = new Map<number, BauwerkArt>();
+  private pflicht: JagdKlangSicht['alien']['pflicht'] = null;
+  /** Laufende Klänge aus der Arena, also alle ohne `imHaus`. */
+  private arena = new Set<Lauf>();
   private anlaufBis = -Infinity;
   private vorbei = false;
   private zu = false;
@@ -109,20 +131,31 @@ export class Jagdklang implements JagdKlang {
     if (!this.aufnahme) this.uhr = setInterval(() => this.takt(), TAKT_MS);
   }
 
-  ereignis(e: JagdEreignis | Ereignisart | Klangname, ort?: Ort): void {
+  sicht(s: JagdKlangSicht): void {
     if (this.zu) return;
-    if (typeof e === 'string' && Object.hasOwn(KLAENGE, e)) {
-      this.spiele(e as Klangname, ort);
+    for (const b of s.bauwerke) this.bauwerke.set(b.id, b.art);
+    const vorher = this.taub;
+    this.pflicht = s.alien.pflicht;
+    if (!this.taub || vorher) return;
+    const { arena } = this;
+    this.pult.beende((l) => arena.has(l) || l.gruppe === 'stimme', this.pult.ktx.currentTime, TAUB_IN);
+    arena.clear();
+  }
+
+  ereignis(e: JagdEreignis | Klangname, ort?: Ort): void {
+    if (this.zu) return;
+    if (typeof e === 'string') {
+      if (Object.hasOwn(KLAENGE, e)) this.spiele(e, ort);
       return;
     }
-    const v: JagdEreignis = typeof e === 'string' ? { art: e as Ereignisart } : e;
-    // Ein neuerer Server darf Vorfälle melden, die dieses Gerät nicht kennt.
-    if (!EREIGNISARTEN.includes(v.art)) return;
+    // Aufgebaut und benutzt zwischen zwei Sichten: Dann nennt nur das Ereignis die Art.
+    if (e.art === 'bauwerkFertig') this.bauwerke.set(e.id, e.bauwerk);
     // Auch bei stummen Tönen: Die Musik hat ihren eigenen Regler und soll trotzdem enden.
-    if (v.art === 'ende') { this.vorbei = true; this.musik.halt(); }
-    const name = klangZu(v, this.rolle);
-    if (name) this.spiele(name, ort, v.dauer);
-    const laut = STIMME_ZU[v.art];
+    if (e.art === 'ende') { this.vorbei = true; this.musik.halt(); }
+    const bauwerk = e.art === 'bauwerkBenutzt' ? this.bauwerke.get(e.id) : undefined;
+    const wo = 'x' in e ? { x: e.x, y: e.y, z: e.z } : ort;
+    for (const name of klaengeZu(e, { rolle: this.rolle, bauwerk })) this.spiele(name, wo, e.art === 'griffAnlauf' ? e.dauer : undefined);
+    const laut = STIMME_ZU[e.art];
     if (laut) this.sprich(laut);
   }
 
@@ -130,7 +163,7 @@ export class Jagdklang implements JagdKlang {
     if (this.zu) return;
     if (l.ohr && [l.ohr.x, l.ohr.y, l.ohr.z, l.ohr.blick.x, l.ohr.blick.z].every(Number.isFinite)) this.ohr = l.ohr;
     if (this.vorbei) return;
-    this.musik.wuensche(this.wahl.waehle(klemme(l.naehe), Number(l.imGlas) > 0, l.endspurt, this.pult.ktx.currentTime));
+    this.musik.wuensche(this.stufe(this.wahl.waehle(klemme(l.naehe), Number(l.imGlas) > 0, l.endspurt, this.pult.ktx.currentTime)));
     if (this.aufnahme) this.takt();
   }
 
@@ -166,9 +199,23 @@ export class Jagdklang implements JagdKlang {
     return { stufe: this.musik.laeuft, wechsel: this.musik.wechsel, wege: this.wege.length };
   }
 
+  /** Das Alien ist nicht im Zimmer. Beim Ruf ist es noch da und hört alles. */
+  private get taub(): boolean { return this.rolle === 'alien' && this.pflicht !== null && this.pflicht.stufe !== 'ruf'; }
+
+  /** `sonst` ist die Musik, die ohne das Weggehen liefe. */
+  private stufe(sonst: Musikstufe): Musikstufe {
+    const p = this.pflicht;
+    if (!p || p.stufe === 'ruf') return sonst;
+    if (this.rolle === 'mensch') return p.stufe === 'kommt' ? sonst : 'frei';
+    if (p.stufe !== 'kommt') return `bett_${p.spiel}`;
+    // Auf dem Rückweg weiß das Alien noch nichts, also darf auch die Musik keine Jagd ankündigen. Die Uhr kennt es.
+    return sonst === 'endspurt' ? sonst : 'ruhig';
+  }
+
   private spiele(name: Klangname, ort?: Ort, dauer?: number): void {
     if (this.schlaeft() || holeEinstellungen().sounds === 0) return;
     const klang = KLAENGE[name];
+    if (this.taub && !klang.imHaus) return;
     const k = this.pult.ktx;
     const t = k.currentTime;
     if (t - (this.zuletzt.get(name) ?? -Infinity) < klang.pause) return;
@@ -188,6 +235,7 @@ export class Jagdklang implements JagdKlang {
     const lauf = this.pult.spiele(rezept, { gruppe: 'ereignis', ziel: weg?.eingang ?? bus, um: t, laut, wichtig: klang.wichtig });
     if (!lauf) { weg?.trenne(); return; }
     if (weg) this.wege.push({ weg, lauf });
+    if (!klang.imHaus) this.arena.add(lauf);
     this.zuletzt.set(name, t);
     if (anlauf) this.trittZurueck(t, laenge(rezept));
   }
@@ -207,7 +255,7 @@ export class Jagdklang implements JagdKlang {
 
   private sprich(stimmung: Parameters<typeof stimmeRezept>[0]): void {
     const t = this.pult.ktx.currentTime;
-    if (this.schlaeft() || holeEinstellungen().sounds === 0 || t < this.anlaufBis) return;
+    if (this.taub || this.schlaeft() || holeEinstellungen().sounds === 0 || t < this.anlaufBis) return;
     this.pult.beende((l) => l.gruppe === 'stimme', t, 0.05);
     // Etwas später als das Geräusch, das sie auslöst: erst passiert es, dann merkt es das Alien.
     this.pult.spiele(stimmeRezept(stimmung, this.zufall), {
@@ -221,6 +269,7 @@ export class Jagdklang implements JagdKlang {
   }
 
   private raeume(t: number): void {
+    for (const l of this.arena) if (l.bis <= t) this.arena.delete(l);
     // Die Ohrmuschel klingt ein paar Millisekunden nach.
     this.wege = this.wege.filter((w) => { if (w.lauf.bis + 0.1 > t) return true; w.weg.trenne(); return false; });
   }

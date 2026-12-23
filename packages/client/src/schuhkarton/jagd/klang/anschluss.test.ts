@@ -1,0 +1,105 @@
+/** `verbindeJagdKlang` an echten Sichten aus dem Regelkern, dazu das Verleihen des Pults durch SchuhkartonKlang. */
+import { GLAESER } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
+import type { EreignisInhalt, EreignisSicht, Rolle, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const klaenge = vi.hoisted(() => ({ gebaut: [] as { rolle: string; sicht: ReturnType<typeof vi.fn>; ereignis: ReturnType<typeof vi.fn>; lage: ReturnType<typeof vi.fn>; entsorgen: ReturnType<typeof vi.fn> }[] }));
+vi.mock('../klang', () => ({
+  klangJagd: (_p: unknown, wahl: { rolle: string }) => {
+    const k = { rolle: wahl.rolle, sicht: vi.fn(), ereignis: vi.fn(), lage: vi.fn(), entsorgen: vi.fn() };
+    klaenge.gebaut.push(k);
+    return k;
+  },
+}));
+import { dauerklaenge, lageAus, ortZu, verbindeJagdKlang } from './anschluss';
+
+const runde = (): Runde => new Runde({ startwert: 3, sitze: [{ rolle: 'alien', name: 'A', bot: false }, { rolle: 'mensch', name: 'M', bot: false }, { rolle: 'mensch', name: 'N', bot: false }] });
+const sicht = (rolle: Rolle = 'mensch', f: (s: Sicht) => void = () => {}): Sicht => {
+  const r = runde();
+  r.schritt();
+  const s = structuredClone(r.sichtFuer(rolle === 'alien' ? 0 : 1, r.letztesEreignis));
+  f(s);
+  return s;
+};
+const mit = (e: EreignisInhalt): EreignisSicht => ({ ...e, um: 1 });
+
+describe('Was die Sicht hergibt', () => {
+  it('Gefahr folgt dem Abstand der Hand zur eigenen Figur, beim Alien zur nächsten', () => {
+    const hand = (dx: number, rolle: Rolle = 'mensch') => lageAus(sicht('mensch', (s) => { const m = s.menschen.find((x) => x.id === s.ich.mensch)!; s.menschen = [m]; if (rolle === 'alien') Object.assign(s.ich, { rolle, mensch: null }); s.alien.hand = { x: m.x + dx, y: 3, z: m.z }; })).naehe;
+    expect([hand(0), hand(20), hand(0, 'alien'), hand(20, 'alien')]).toEqual([1, 0, 1, 0]);
+    expect(hand(5)).toBeGreaterThan(hand(6));
+    // Entkommen oder nichts zu sehen: keine Gefahr und keine kaputte Zahl.
+    expect(lageAus(sicht('mensch', (s) => { s.menschen = []; })).naehe).toBe(0);
+  });
+  it('zählt Gefangene, aber keine endgültigen', () => {
+    expect(lageAus(sicht('mensch', (s) => { s.stand[0]!.lage = 'glas'; s.stand[1]!.lage = 'endgueltig'; })).imGlas).toBe(1);
+  });
+  it('findet den Ort des Glases', () => {
+    const s = sicht('mensch', (n) => { n.menschen[0]!.imGlas = 1; });
+    const g = { x: GLAESER[1]!.x, y: 0, z: GLAESER[1]!.z };
+    expect(ortZu(mit({ art: 'imGlas', mensch: 0, glas: 1, faenge: 1 }), s)).toEqual(g);
+    expect(ortZu(mit({ art: 'befreit', mensch: 0, glas: 1, von: [] }), s)).toEqual(g);
+    expect(ortZu(mit({ art: 'endgueltig', mensch: 0 }), s)).toEqual(g);
+    expect(ortZu(mit({ art: 'endspurt' }), s)).toBeUndefined();
+  });
+  it('macht aus Zuständen Dauerklänge', () => {
+    const namen = (f: (s: Sicht) => void, vorher: Sicht | null = null) => dauerklaenge(sicht('mensch', (s) => { s.nachschub.zug.zustand = 'haelt'; f(s); }), vorher).map((r) => r.name);
+    expect(namen(() => {})).toEqual([]);
+    expect(namen((s) => { s.nachschub.zug.zustand = 'faehrt'; })).toEqual(['zug_rattert']);
+    expect(namen((s) => { s.menschen[0]!.zustand = 'baut'; s.menschen[1]!.zustand = 'befreit'; })).toEqual(['haemmern', 'aufschrauben']);
+    expect(namen((s) => { Object.assign(s.menschen[0]!, { klettertAn: 'leiter-links', tempo: 2 }); Object.assign(s.menschen[1]!, { klettertAn: 'netz', tempo: 2 }); })).toEqual(['leiter', 'seil']);
+    expect(namen((s) => { Object.assign(s.menschen[0]!, { klettertAn: 'leiter-links', tempo: 0 }); })).toEqual([]);
+    expect(namen((s) => { s.menschen[0]!.zappeln = 0.4; }, sicht())).toEqual(['zappeln']);
+  });
+});
+
+describe('Anschluss', () => {
+  let anPult: ((p: never) => () => void) | null;
+  const geraet = { start: vi.fn(), entsorgen: vi.fn(), beiPult: vi.fn((f: (p: never) => () => void) => { anPult = f; return () => { anPult = null; }; }) };
+  const ablauf: { sicht: Sicht | null } = { sicht: null };
+  let melde: ((e: EreignisSicht) => void) | null = null;
+  const netz = { ablauf, beiEreignis: (f: (e: EreignisSicht) => void) => { melde = f; return () => { melde = null; }; } };
+  beforeEach(() => { vi.useFakeTimers(); vi.clearAllMocks(); klaenge.gebaut.length = 0; ablauf.sicht = null; });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('wartet auf das Pult, reicht erst die Sicht und dann das Ereignis weiter und räumt auf', () => {
+    const ohr = { x: 1, y: 2, z: 3, blick: { x: 1, z: 0 } };
+    const weg = verbindeJagdKlang(netz, 'mensch', { geraet, ohr: () => ohr });
+    expect(geraet.start).toHaveBeenCalledOnce();
+    ablauf.sicht = sicht();
+    vi.advanceTimersByTime(60);
+    // Noch kein Ton erlaubt: Nichts wirft, nichts sammelt sich an.
+    melde!(mit({ art: 'endspurt' }));
+    expect(klaenge.gebaut).toHaveLength(0);
+    const ab = anPult!({} as never), [k] = klaenge.gebaut;
+    expect(k!.rolle).toBe('mensch');
+    const e = mit({ art: 'bauwerkBenutzt', id: 1, mensch: 0, x: 1, y: 0, z: 1 });
+    melde!(e);
+    expect(k!.sicht).toHaveBeenLastCalledWith(ablauf.sicht);
+    expect(k!.sicht.mock.invocationCallOrder[0]).toBeLessThan(k!.ereignis.mock.invocationCallOrder.at(-1)!);
+    expect(k!.ereignis).toHaveBeenLastCalledWith(e, undefined);
+    expect(k!.lage).toHaveBeenLastCalledWith(expect.objectContaining({ ohr }));
+    // Der Browser schließt den Kontext und gibt einen neuen: Es geht mit einem frischen Klang weiter.
+    ab(); expect(k!.entsorgen).toHaveBeenCalledOnce();
+    anPult!({} as never); expect(klaenge.gebaut).toHaveLength(2);
+    weg();
+    expect(melde).toBeNull(); expect(anPult).toBeNull();
+    expect(geraet.entsorgen).toHaveBeenCalledOnce();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('nach dem Ende keine Musik mehr, und die nächste Runde beginnt mit einem neuen Klang', () => {
+    const weg = verbindeJagdKlang(netz, 'alien', { geraet });
+    anPult!({} as never);
+    ablauf.sicht = sicht('alien', (s) => { s.takt = 900; s.uhr.phase = 'ende'; });
+    vi.advanceTimersByTime(60);
+    expect(klaenge.gebaut[0]!.lage).not.toHaveBeenCalled();
+    ablauf.sicht = sicht('alien');
+    vi.advanceTimersByTime(60);
+    expect(klaenge.gebaut).toHaveLength(2);
+    expect(klaenge.gebaut[0]!.entsorgen).toHaveBeenCalledOnce();
+    expect(klaenge.gebaut[1]!.lage).toHaveBeenCalled();
+    weg();
+  });
+});

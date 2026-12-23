@@ -6,7 +6,8 @@
  *
  * Eine Regel hält das Ganze zusammen: **Ein langes, lautes Ansteigen gehört allein der Hand** (griff_anlauf, und
  * tiefer das angekündigte Schütteln). Alles andere fällt, klappert oder steigt nur kurz. Wer etwas ergänzt, das
- * länger als 0,3 s ansteigt, nimmt der Hand ihre Warnung.
+ * länger als 0,3 s ansteigt, nimmt der Hand ihre Warnung. Gemeint ist die Tonhöhe: Die Schritte des Rückwegs werden
+ * lauter, bleiben aber einzelne, tiefe Schläge.
  */
 import { beben, bogen, midiHz, perk, streue, zisch, type Bahn, type Rezept, type Schicht, type Zufall } from '../../klang/schicht';
 
@@ -17,6 +18,8 @@ export const KLANGNAMEN = [
   'griff_anlauf', 'fehlgriff', 'gegriffen', 'entwischt', 'zappeln', 'glas_zu', 'aufschrauben', 'befreit', 'endgueltig',
   'klopfen', 'schuetteln_warnung', 'schuetteln', 'sprung', 'landung', 'entkommen', 'endspurt',
   'sieg_mensch', 'niederlage_mensch', 'sieg_alien', 'niederlage_alien',
+  'ruf_kessel', 'ruf_fliege', 'ruf_suppe', 'ruf_kabel', 'ruf_socken', 'aufstehen', 'schritte_weg', 'schritte_zurueck', 'hinsetzen',
+  'spiel_gut', 'spiel_fehler', 'spiel_geschafft',
 ] as const;
 export type Klangname = (typeof KLANGNAMEN)[number];
 
@@ -37,6 +40,8 @@ export interface Klang {
   pause: number;
   /** Nachrichten an den Spieler kommen aus der Mitte, alles andere aus der Arena. */
   mitte?: boolean;
+  /** Auch für das Alien zu hören, während es weg ist. Alles ohne dieses Feld verriete ihm etwas aus der Arena. */
+  imHaus?: true;
   /** Höhe über dem Ohr (m), falls der Ort keine nennt: Was von oben kommt, soll auch so klingen. */
   hoehe?: number;
   /** `dauer` liest nur der Anlauf. */
@@ -77,6 +82,15 @@ function schlaege(folge: readonly (readonly [number, number])[], kurz: number, d
   for (const [t, laut] of folge) punkte.push([t + 0.002, 0.004], [t + 0.005, laut], [t + kurz, 0.004]);
   punkte.push([dauer, 0]);
   return punkte;
+}
+
+/** Große, weiche Schritte auf Dielen: [Zeit, Stärke]. `hell` öffnet oder schließt sich mit der Entfernung. */
+function schritte(r: Zufall, ab: number, folge: readonly (readonly [number, number])[], dauer: number, hell: readonly [number, number]): Schicht[] {
+  const h = streue(r, 270, 0.05), huelle = schlaege(folge, 0.3, dauer);
+  return [
+    { quelle: 'triangle', ab, dauer, laut: 1, hoehe: [[0, h], [dauer, h * 0.96]], huelle },
+    { quelle: 'rauschen', ab, dauer, laut: 0.9, huelle: schlaege(folge, 0.16, dauer), filter: { art: 'bandpass', q: 0.8, bahn: [[0, hell[0]], [dauer, hell[1]]] } },
+  ];
 }
 
 // ---------------------------------------------------------------- Klänge
@@ -371,7 +385,7 @@ export const KLAENGE: Record<Klangname, Klang> = {
     baue: (r) => { const h = streue(r, 230, 0.12); return [...plumps(h, 0.11, 1), klack(h * 2.4, 0.02, 0.35, 0.05)]; },
   },
   entkommen: {
-    stufe: 'laut', wichtig: 5, pause: 0.5, mitte: true,
+    stufe: 'laut', wichtig: 5, pause: 0.5, mitte: true, imHaus: true,
     // Über den Rand: kurzer Schwung, dann die Freiheit in vier Tönen.
     baue: () => [
       zisch('bandpass', 700, 2200, 0.8, 0.2, 0.6, 0, 0.1),
@@ -379,12 +393,12 @@ export const KLAENGE: Record<Klangname, Klang> = {
     ],
   },
   endspurt: {
-    stufe: 'laut', wichtig: 5, pause: 2, mitte: true,
+    stufe: 'laut', wichtig: 5, pause: 2, mitte: true, imHaus: true,
     // Drei gleiche Stöße und eine Glocke: Ab jetzt zählt jede Sekunde.
     baue: () => [blaeser(69, 0, 0.13, 0.6), blaeser(69, 0.17, 0.13, 0.6), blaeser(69, 0.34, 0.13, 0.6), blaeser(76, 0.52, 0.6, 0.7), kalimba(88, 0.52, 0.9, 0.7), kalimba(57, 0.52, 0.6, 0.8)],
   },
   sieg_mensch: {
-    stufe: 'laut', wichtig: 5, pause: 2, mitte: true,
+    stufe: 'laut', wichtig: 5, pause: 2, mitte: true, imHaus: true,
     baue: () => [
       kalimba(67, 0, 0.3), kalimba(72, 0.12, 0.3), kalimba(76, 0.24, 0.3),
       blaeser(79, 0.38, 0.28, 0.5), blaeser(81, 0.68, 0.16, 0.5), blaeser(83, 0.86, 0.16, 0.5), blaeser(84, 1.04, 1.2, 0.6),
@@ -392,7 +406,7 @@ export const KLAENGE: Record<Klangname, Klang> = {
     ],
   },
   niederlage_mensch: {
-    stufe: 'laut', wichtig: 5, pause: 2, mitte: true,
+    stufe: 'laut', wichtig: 5, pause: 2, mitte: true, imHaus: true,
     // Das Motiv sinkt ab, aber es endet auf Dur: Gleich noch eine Runde.
     baue: () => [
       blaeser(67, 0, 0.34, 0.5), blaeser(64, 0.38, 0.34, 0.5), blaeser(62, 0.76, 0.34, 0.5), blaeser(60, 1.14, 1, 0.5, 0.3),
@@ -400,7 +414,7 @@ export const KLAENGE: Record<Klangname, Klang> = {
     ],
   },
   sieg_alien: {
-    stufe: 'laut', wichtig: 5, pause: 2, mitte: true,
+    stufe: 'laut', wichtig: 5, pause: 2, mitte: true, imHaus: true,
     // Gemütlich und satt: Das Alien klatscht den Deckel zu und summt.
     baue: () => {
       const summ = (midi: number, ab: number, dauer: number, laut: number): Schicht => ({ quelle: 'triangle', ab, dauer, laut, hoehe: beben([[0, midiHz(midi)], [dauer, midiHz(midi)]], 4.5, 0.008), huelle: bogen(dauer, 0.05, dauer * 0.5) });
@@ -411,12 +425,130 @@ export const KLAENGE: Record<Klangname, Klang> = {
     },
   },
   niederlage_alien: {
-    stufe: 'laut', wichtig: 5, pause: 2, mitte: true,
+    stufe: 'laut', wichtig: 5, pause: 2, mitte: true, imHaus: true,
     // Ein langes, enttäuschtes Absinken, die leere Hand tippt noch zweimal auf den Tisch.
     baue: () => [
       { quelle: 'sawtooth', ab: 0, dauer: 1.2, laut: 0.7, hoehe: beben([[0, midiHz(60)], [0.3, midiHz(62)], [1.2, midiHz(50)]], 5, 0.012), huelle: bogen(1.2, 0.06, 0.6), filter: { art: 'lowpass', q: 2, bahn: [[0, 700], [0.35, 1700], [1.2, 450]] } },
       kalimba(55, 0.1, 0.6, 0.6), kalimba(51, 0.7, 0.7, 0.6),
       ...plumps(170, 0.14, 0.9, 1.35), ...plumps(160, 0.18, 0.8, 1.6),
     ],
+  },
+
+  // ------------------------------------------------------------ Das Alien muss weg: Etwas im Haus ruft
+  ruf_kessel: {
+    stufe: 'laut', wichtig: 5, pause: 2, mitte: true, imHaus: true,
+    // Zwei Pfeifen, leicht verstimmt, dazu Dampf. Der Ton ist nach einer Viertelsekunde oben und sackt am Ende ab.
+    baue: (r) => {
+      const h = streue(r, 2050, 0.02);
+      const pfiff = (f: number, laut: number): Schicht => ({
+        quelle: 'sine', ab: 0, dauer: 2.6, laut, hoehe: beben([[0, h * f * 0.72], [0.25, h * f], [2.2, h * f * 1.02], [2.6, h * f * 0.8]], 11, 0.012), huelle: [[0, 0], [0.25, 0.6], [0.7, 1], [2.2, 0.9], [2.6, 0]],
+      });
+      return [pfiff(1, 1), pfiff(1.26, 0.55), { quelle: 'rauschen', ab: 0, dauer: 2.6, laut: 0.5, huelle: [[0, 0], [0.4, 1], [2.2, 0.8], [2.6, 0]], filter: { art: 'bandpass', q: 0.8, bahn: [[0, 3800], [2.6, 5200]] } }];
+    },
+  },
+  ruf_fliege: {
+    stufe: 'laut', wichtig: 5, pause: 2, mitte: true, imHaus: true,
+    // Sie kreist dreimal vorbei und setzt sich: Das Summen bricht ab.
+    baue: (r) => {
+      const h = streue(r, 205, 0.05);
+      const bahn: Bahn = [[0, h], [0.35, h * 1.18], [0.7, h * 0.92], [1.05, h * 1.2], [1.45, h * 0.94], [1.8, h * 1.25], [2.3, h * 1.02]];
+      const huelle: Bahn = [[0, 0], [0.35, 1], [0.72, 0.25], [1.05, 1], [1.45, 0.25], [1.85, 1], [2.27, 0.7], [2.3, 0]];
+      return [1, 1.03].map((f, i): Schicht => ({
+        quelle: 'sawtooth', ab: 0, dauer: 2.3, laut: 1 - i * 0.3, hoehe: beben(bahn.map(([t, w]) => [t, w * f] as const), 21, 0.035), huelle, filter: { art: 'bandpass', q: 0.9, bahn: [[0, 900], [0.35, 1700], [0.72, 800], [1.05, 1800], [1.45, 800], [1.85, 1900], [2.3, 1100]] },
+      }));
+    },
+  },
+  ruf_suppe: {
+    stufe: 'laut', wichtig: 5, pause: 2, mitte: true, imHaus: true,
+    // Dicke Blasen platzen immer dichter, der Deckel klappert, und es zischt auf der heißen Platte.
+    baue: (r) => {
+      const zeiten = [0, 0.3, 0.55, 0.78, 0.98, 1.16, 1.34, 1.5, 1.66, 1.82, 1.98, 2.14];
+      const hoehe: [number, number][] = [], blasen: [number, number][] = [], deckel: [number, number][] = [];
+      for (const t of zeiten) {
+        const h = streue(r, 300, 0.2);
+        // Jede Blase schnappt nach oben weg.
+        hoehe.push([t, h], [t + 0.1, h * 2.3], [t + 0.12, h]);
+        blasen.push([t, 0.75 + r() * 0.25]);
+        if (t > 0.7) deckel.push([t + 0.03, 0.5 + r() * 0.5]);
+      }
+      hoehe.push([2.4, 300]);
+      return [
+        { quelle: 'triangle', ab: 0, dauer: 2.4, laut: 1, hoehe, huelle: schlaege(blasen, 0.115, 2.4) },
+        { quelle: 'triangle', ab: 0, dauer: 2.4, laut: 0.45, hoehe: [[0, 1650], [2.4, 1550]], huelle: schlaege(deckel, 0.07, 2.4) },
+        { quelle: 'rauschen', ab: 1.1, dauer: 1.5, laut: 0.55, huelle: [[0, 0], [0.12, 1], [0.6, 0.6], [1.5, 0]], filter: { art: 'bandpass', q: 0.7, bahn: [[0, 5200], [1.5, 3200]] } },
+      ];
+    },
+  },
+  ruf_kabel: {
+    stufe: 'laut', wichtig: 5, pause: 2, mitte: true, imHaus: true,
+    // Knack, die Sicherung ist raus: Alles sackt ab, dann brummt und flackert das Licht.
+    baue: (r) => {
+      const flackern: [number, number][] = [[0, 0], [0.02, 1]];
+      for (let t = 0.25; t < 1.75; t += 0.22 + r() * 0.12) flackern.push([t, 0.85], [t + 0.02, 0.12], [t + 0.07, 0.12], [t + 0.09, 1]);
+      flackern.push([2.1, 0]);
+      return [
+        zisch('highpass', 2200, 1500, 0.7, 0.06, 1), klack(900, 0, 0.9, 0.05),
+        perk('triangle', 720, 110, 0.45, 0.7, 0.04),
+        { quelle: 'sawtooth', ab: 0.4, dauer: 2.1, laut: 1, hoehe: [[0, 100], [2.1, 100]], huelle: flackern, filter: { art: 'bandpass', q: 0.8, bahn: [[0, 750], [2.1, 650]] } },
+      ];
+    },
+  },
+  ruf_socken: {
+    stufe: 'laut', wichtig: 5, pause: 2, mitte: true, imHaus: true,
+    // Drei kurze Pieper und ein langer, darunter läuft die Trommel aus.
+    baue: () => {
+      const pieper = [[0, 0.17], [0.34, 0.17], [0.68, 0.17], [1.02, 0.6]] as const;
+      const trommel = [0, 0.2, 0.42, 0.68, 1, 1.4, 1.9].map((t, i) => [t, 1 - i * 0.11] as const);
+      return [
+        ...pieper.map(([ab, d]): Schicht => ({ quelle: 'triangle', ab, dauer: d, laut: 0.8, hoehe: [[0, midiHz(91)], [d, midiHz(91)]], huelle: bogen(d, 0.008, 0.03), filter: { art: 'lowpass', q: 0.7, bahn: [[0, 3200], [d, 3200]] } })),
+        { quelle: 'rauschen', ab: 0, dauer: 2.2, laut: 0.7, huelle: schlaege(trommel, 0.17, 2.2), filter: { art: 'bandpass', q: 0.9, bahn: [[0, 620], [2.2, 420]] } },
+      ];
+    },
+  },
+  aufstehen: {
+    stufe: 'mittel', wichtig: 4, pause: 1, mitte: true, imHaus: true,
+    // Der Stuhl schrammt zurück, die Hände stützen sich ab.
+    baue: (r) => [
+      { quelle: 'sawtooth', ab: 0, dauer: 0.45, laut: 0.9, hoehe: [[0, streue(r, 150, 0.06)], [0.45, 118]], huelle: ruckeln(r, 0.45, 6, 0.35), filter: { art: 'bandpass', q: 1.6, bahn: [[0, 900], [0.45, 600]] } },
+      ...plumps(180, 0.18, 0.7, 0.36),
+    ],
+  },
+  schritte_weg: {
+    stufe: 'mittel', wichtig: 4, pause: 1, mitte: true, imHaus: true,
+    // Beginnt nach dem Stuhl. Jeder Schritt ist leiser und dumpfer als der vorige.
+    baue: (r) => schritte(r, 0.55, [[0, 1], [0.4, 0.62], [0.8, 0.36], [1.2, 0.18]], 1.55, [1100, 380]),
+  },
+  schritte_zurueck: {
+    stufe: 'laut', wichtig: 5, pause: 1, mitte: true, imHaus: true,
+    // Zweieinhalb Sekunden Warnung: Es stapft heran, immer lauter und heller, und zuletzt klirrt das Glas auf dem Tisch mit.
+    baue: (r) => [
+      ...schritte(r, 0, [[0, 0.16], [0.5, 0.3], [0.98, 0.5], [1.44, 0.75], [1.88, 1]], 2.2, [420, 1500]),
+      { quelle: 'sine', ab: 1.02, dauer: 1.3, laut: 0.3, hoehe: beben([[0, 1750], [1.3, 1720]], 13, 0.02), huelle: schlaege([[0, 0.3], [0.46, 0.6], [0.9, 1]], 0.36, 1.3) },
+    ],
+  },
+  hinsetzen: {
+    stufe: 'laut', wichtig: 5, pause: 1, mitte: true, imHaus: true,
+    // Es plumpst auf den Stuhl, der ächzt, und der Karton wackelt nach. Ab jetzt sieht es wieder alles.
+    baue: (r) => [
+      ...plumps(150, 0.32, 1), klack(430, 0.01, 0.7, 0.14),
+      { quelle: 'sawtooth', ab: 0.16, dauer: 0.4, laut: 0.6, hoehe: [[0, streue(r, 210, 0.05)], [0.4, 150]], huelle: ruckeln(r, 0.4, 4), filter: { art: 'bandpass', q: 2, bahn: [[0, 900], [0.4, 600]] } },
+    ],
+  },
+
+  // ------------------------------------------------------------ Das Minispiel, nur für das Alien
+  spiel_gut: {
+    stufe: 'mittel', wichtig: 4, pause: 0.1, mitte: true, imHaus: true,
+    baue: () => [kalimba(79, 0, 0.14, 0.8), kalimba(86, 0.07, 0.3)],
+  },
+  spiel_fehler: {
+    stufe: 'mittel', wichtig: 4, pause: 0.3, mitte: true, imHaus: true,
+    // Zwei tiefe, stumpfe Töne. Er sagt „noch mal“, nicht „verloren“.
+    baue: () => [[0, 0.12, 65], [0.16, 0.26, 61]].map(([ab, d, m]): Schicht => ({
+      quelle: 'square', ab: ab!, dauer: d!, laut: 0.8, hoehe: [[0, midiHz(m!)], [d!, midiHz(m!) * 0.95]], huelle: bogen(d!, 0.006, 0.06), filter: { art: 'lowpass', q: 0.9, bahn: [[0, 1800], [d!, 1100]] },
+    })),
+  },
+  spiel_geschafft: {
+    stufe: 'laut', wichtig: 5, pause: 1, mitte: true, imHaus: true,
+    baue: () => [kalimba(72, 0, 0.25, 0.8), kalimba(76, 0.08, 0.25, 0.8), kalimba(79, 0.16, 0.3, 0.9), kalimba(84, 0.26, 0.7), perk('sine', midiHz(96), midiHz(96), 0.6, 0.4, 0.3)],
   },
 };
