@@ -99,7 +99,9 @@ function birne(k: Bastler, an: boolean, kraft = 0): void {
     k.drehkoerper([[0.13, 0], [0.13, 0.08]], 8, { farbe: FARBE.tinte, linie: 0.6 });
     k.bei(lage(0, 0.2, 0), () => k.kugel(0.17, 8, { farbe: an ? FARBE.lampe : '#cbb58c', licht: an ? [1, 1] : [0, 0], linie: 1 }));
     if (!an) return;
-    k.bei(lage(0, 0.2, 0.2), () => k.fleck(FLECK.schein, 1.5, 1.5, '#ffb03a', 0.9, 0.9));
+    // Der Schein liegt auf der Tapete, nicht vor der Birne: Frei im Raum stünde er als heller Balken im Bild,
+    // sobald eine Menschen-Kamera dicht neben der Klappe an der Wand steht.
+    k.bei(lage(0, 0.2, -0.095), () => k.fleck(FLECK.schein, 1.7, 1.7, '#ffb03a', 0.9, 0.9));
     for (let i = 0; i < 7; i++) {
       const w = (i / 6) * Math.PI;
       k.linie([Math.cos(w) * 0.27, 0.2 + Math.sin(w) * 0.27, 0], [Math.cos(w) * 0.44, 0.2 + Math.sin(w) * 0.44, 0], 3, FARBE.terrakotta);
