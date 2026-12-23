@@ -70,8 +70,8 @@ export function stimmeRezept(stimmung: Stimmung, r: Zufall): Rezept {
   const ton: Bahn = beben(hoehe, 4.8, 0.012);
   const rezept = [
     { quelle: 'sawtooth' as const, ab: 0, dauer, laut: 1, hoehe: ton, huelle, filter: { art: 'bandpass' as const, q: 3.2, bahn: f1 } },
-    { quelle: 'sawtooth' as const, ab: 0, dauer, laut: 0.6, hoehe: ton, huelle, filter: { art: 'bandpass' as const, q: 4, bahn: f2 } },
-    { quelle: 'sine' as const, ab: 0, dauer, laut: 0.35, hoehe: ton, huelle },
+    { quelle: 'sawtooth' as const, ab: 0, dauer, laut: 1, hoehe: ton, huelle, filter: { art: 'bandpass' as const, q: 4, bahn: f2 } },
+    { quelle: 'sine' as const, ab: 0, dauer, laut: 0.2, hoehe: ton, huelle },
   ];
   const h = HAUCH[stimmung];
   if (!h) return rezept;

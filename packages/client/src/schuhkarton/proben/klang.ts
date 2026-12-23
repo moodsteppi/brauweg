@@ -109,8 +109,7 @@ async function messeEreignisse(): Promise<Zeile[]> {
   return vollAuf(async () => {
     const zeilen: Zeile[] = [];
     for (const name of EREIGNISSE) {
-      const a: Aufnahme[] = [];
-      for (const saat of SAAT) a.push(await nimmAuf(SEKUNDEN[name] ?? 2.8, [{ um: 0, tu: (k) => k.ereignis(name) }], 'mensch', saat, false));
+      const a = await Promise.all(SAAT.map((saat) => nimmAuf(SEKUNDEN[name] ?? 2.8, [{ um: 0, tu: (k) => k.ereignis(name) }], 'mensch', saat, false)));
       zeilen.push(zeile(name, KLAENGE[name].stufe, ZIEL[KLAENGE[name].stufe], a));
     }
     return zeilen;
@@ -121,8 +120,7 @@ async function messeStimmen(): Promise<Zeile[]> {
   return vollAuf(async () => {
     const zeilen: Zeile[] = [];
     for (const sicht of SICHTEN) for (const s of STIMMUNGEN) {
-      const a: Aufnahme[] = [];
-      for (const saat of SAAT) a.push(await nimmAuf(4, [{ um: 0, tu: (k) => k.stimme(s) }], sicht, saat, false));
+      const a = await Promise.all(SAAT.map((saat) => nimmAuf(4, [{ um: 0, tu: (k) => k.stimme(s) }], sicht, saat, false)));
       zeilen.push(zeile(s, sicht, ZIEL_STIMME_EIGEN[s] ?? ZIEL_STIMME, a));
     }
     return zeilen;

@@ -276,7 +276,7 @@ export class Pult {
     const f = k.createBiquadFilter();
     if (sicht === 'mensch') {
       f.type = 'lowpass';
-      f.frequency.value = 620;
+      f.frequency.value = 850;
       f.Q.value = 0.6;
       this.stimme.connect(f);
       this.hall(f, 0.9, 900, 0.5);

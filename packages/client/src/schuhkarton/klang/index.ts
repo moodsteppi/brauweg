@@ -307,10 +307,14 @@ export class SchuhkartonKlang {
   }
 }
 
-/** Ein Herzschlag, zwei Schläge nacheinander. Der Dreieckston trägt Obertöne, die auch ein Handy wiedergibt. */
+/**
+ * Ein Herzschlag, zwei Schläge nacheinander. Sägezahn statt Sinus: Unter 350 Hz gibt ein Handy kaum etwas
+ * wieder, der Schlag muss dort an seinen Obertönen zu erkennen sein. Der Tiefpass hält ihn trotzdem dumpf.
+ */
 export function herzRezept(kraft: number): Rezept {
   const h = 1 + kraft * 0.15;
-  return [perk('triangle', 190 * h, 62 * h, 0.15, 1), perk('triangle', 165 * h, 55 * h, 0.17, 0.7, 0.2 - kraft * 0.04)];
+  const dumpf = { art: 'lowpass' as const, q: 1.4, bahn: [[0, 1000], [0.15, 420]] as const };
+  return [perk('sawtooth', 190 * h, 62 * h, 0.15, 1, 0, dumpf), perk('sawtooth', 165 * h, 55 * h, 0.17, 0.7, 0.2 - kraft * 0.04, dumpf)];
 }
 
 /** Wie in klang.ts, dort nicht ausgeführt: Wir mischen uns unter, wir verdrängen nichts. */
