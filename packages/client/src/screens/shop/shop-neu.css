@@ -59,6 +59,9 @@
 
 .shn .shn-rolle { gap: 14px; padding-top: 2px; }
 .shn .shn-rolle > section:not(.shn-geschenk) { display: flex; flex-direction: column; gap: 10px; }
+/* Am PC setzt pc-rahmen.css die Rolle zweispaltig; ohne das hier klebte der
+   Lade- und Fehlerkasten in der linken Spalte, statt mittig zu stehen. */
+.shn .shn-rolle > .zst { column-span: all; }
 .shn .shn-zw { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 8px 2px 0; font: 400 21px/1.1 var(--shn-anz); color: var(--shn-text); }
 .shn .shn-zw small { font: 800 12px var(--shn-txt); color: var(--shn-leise); text-align: right; }
 .shn .shn-hinweis { margin: 0; font-size: 12.5px; line-height: 1.45; text-align: center; color: var(--shn-leise); }
