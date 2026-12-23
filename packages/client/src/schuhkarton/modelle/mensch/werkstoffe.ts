@@ -17,7 +17,13 @@ function stufenverlauf(): DataTexture {
   return bild;
 }
 
-export interface Werkstoffe { farbe: MeshToonMaterial; umriss: MeshBasicMaterial; entsorgen: () => void }
+export interface Werkstoffe {
+  farbe: MeshToonMaterial;
+  umriss: MeshBasicMaterial;
+  /** Leuchten von 0 bis 1, für „unangreifbar“. */
+  leuchte: (kraft: number) => void;
+  entsorgen: () => void;
+}
 
 export function baueWerkstoffe(): Werkstoffe {
   const verlauf = stufenverlauf();
@@ -38,5 +44,11 @@ export function baueWerkstoffe(): Werkstoffe {
         }`);
   };
   umriss.customProgramCacheKey = () => 'schuhkarton-mensch-umriss';
-  return { farbe, umriss, entsorgen() { farbe.dispose(); umriss.dispose(); verlauf.dispose(); } };
+  const tinte = farbton('#2d2a32'), hell = farbton('#fff3c4'), gold = farbton('#ffb700');
+  // Aufhellen statt Verschwinden: So bleibt die Figur auch im Blinken zu erkennen.
+  const leuchte = (kraft: number): void => {
+    farbe.emissive.copy(hell).multiplyScalar(kraft * 0.2);
+    umriss.color.copy(tinte).lerp(gold, kraft);
+  };
+  return { farbe, umriss, leuchte, entsorgen() { farbe.dispose(); umriss.dispose(); verlauf.dispose(); } };
 }
