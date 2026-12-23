@@ -16,7 +16,7 @@ import { MOEBEL } from '@brauweg/schuhkarton-kern/werte';
 
 import { mische, mischeWinkel } from './abgleich';
 import { FARBE } from './farben';
-import { alienKamera, gierAufTisch, menschKamera, RUECKWAND, type Kameralage } from './kamera';
+import { alienKamera, gierAufTisch, menschKamera, RUECKWAND, verstelltBlick, type Kameralage } from './kamera';
 import { MODELLE } from './modelle/auswahl';
 import { Hinweise } from './modelle/hinweise';
 import { kipplage } from './modelle/kipplage';
@@ -297,8 +297,11 @@ export class Szene {
     this.seil?.aktualisieren(dt);
   }
 
-  private stelleMoebel({ von, bis, t }: Bild): void {
+  private stelleMoebel({ von, bis, t, eigen }: Bild): void {
     const da = new Set<number>();
+    const ich = bis.ich.rolle === 'mensch' ? bis.menschen.find((m) => m.id === bis.ich.mensch) : undefined;
+    // Im Versteck bleibt alles stehen: Wer im Schrank sitzt, soll den Schrank auch sehen.
+    const blick = ich?.ort === 'haus' && ich.zustand !== 'versteckt' ? { x: eigen?.x ?? ich.x, z: eigen?.z ?? ich.z } : null;
     for (const m of bis.moebel) {
       da.add(m.id);
       let stueck = this.moebel.get(m.id);
@@ -316,6 +319,7 @@ export class Szene {
         else this.figuren.get(traeger)!.modell.tragen(gruppe);
         stueck.traeger = traeger;
       }
+      gruppe.visible = traeger !== null || !blick || !verstelltBlick(blick, m);
       if (traeger !== null) continue;
       const alt = von === bis ? m : von.moebel.find((k) => k.id === m.id) ?? m;
       const f = Math.hypot(m.x - alt.x, m.z - alt.z) > SPRUNG ? 1 : t;

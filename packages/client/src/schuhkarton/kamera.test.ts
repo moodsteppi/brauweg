@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 
-import { alienKamera, gierAufTisch, menschKamera, stickZuWelt } from './kamera';
+import { alienKamera, gierAufTisch, menschKamera, stickZuWelt, verstelltBlick } from './kamera';
 
 describe('stickZuWelt', () => {
   it('nach vorn heißt zum Alien, rechts ist rechts im Bild', () => {
@@ -49,5 +49,20 @@ describe('Kameras', () => {
         expect(Math.sqrt(Math.max(0, hoch2)) / tiefe).toBeLessThan(halb);
       }
     }
+  });
+});
+
+describe('verstelltBlick', () => {
+  const schrank = { art: 'schrank', x: 4.9, z: 0.4, y: 0, viertel: 0 } as const;
+  it('meldet den Schrank im Rücken der Figur, nicht daneben, davor oder weit dahinter', () => {
+    expect(verstelltBlick({ x: 4.9, z: 1 }, schrank)).toBe(true);
+    expect(verstelltBlick({ x: 5.7, z: 1 }, schrank)).toBe(true);
+    expect(verstelltBlick({ x: 3.5, z: 1 }, schrank)).toBe(false);
+    expect(verstelltBlick({ x: 4.9, z: 2.2 }, schrank)).toBe(false);
+    expect(verstelltBlick({ x: 4.9, z: 2 }, { ...schrank, z: 3 })).toBe(false);
+  });
+  it('lässt niedrige Möbel stehen, einen Turm daraus nicht', () => {
+    expect(verstelltBlick({ x: 4.9, z: 1 }, { ...schrank, art: 'tisch' })).toBe(false);
+    expect(verstelltBlick({ x: 4.9, z: 1 }, { ...schrank, art: 'hocker', y: 0.75 })).toBe(true);
   });
 });
