@@ -82,6 +82,7 @@ export class Kopf {
   constructor(netz: Netzbauer, wurzel: Object3D, fein: boolean) {
     const kopf = netz.neuerKnochen(wurzel);
     this.knochen = kopf.knochen;
+    this.knochen.name = 'kopf';
     this.baueSchaedel(netz, kopf.nummer, fein);
     for (const seite of [1, -1] as const) this.baueAuge(netz, wurzel, kopf.nummer, seite, fein);
     this.lippeOben = this.baueMund(netz, wurzel, fein);

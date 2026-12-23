@@ -148,6 +148,37 @@ describe('Alien', () => {
     expect(pupille().x - start).toBeGreaterThan(augen);
   });
 
+  it('hält den Kopf aus der Sichtlinie der eigenen Hand und aus dem Weg des Arms', () => {
+    for (const x of [3, 9, 12, 15]) {
+      for (const hand of [
+        { x: 9, y: 5, z: 8 },
+        { x: 6, y: 5, z: 6 },
+        { x: 9, y: 3, z: 4 },
+      ]) {
+        const a = baueAlien({ guete: 'niedrig' });
+        a.blick({ x, y: 0.8, z: 2.5 });
+        a.hand(hand, 0);
+        laufe(a, 4);
+        const m = koerper(a);
+        const { bones } = m.skeleton;
+        const lage = bones.find((b) => b.name === 'kopf')!.matrix;
+        const inv = lage.clone().invert();
+        const wovon = m.geometry.getAttribute('skinIndex');
+        const drin = ecken(a).filter((p, i) => {
+          if (bones[wovon.getX(i)]!.name !== 'arm1') return false;
+          p.applyMatrix4(inv);
+          return kopfFeld(p.x, p.y, p.z) < 0;
+        });
+        expect(drin.length, `Blick ${x}, Hand ${hand.x}/${hand.z}`).toBe(0);
+
+        // Wo die Hand auf halbem Weg schwebt, liegt sie neben der Linie zum Gesicht.
+        if (hand.z !== 8 || x === 15) continue;
+        const t = (hand.z - 2.5) / (lage.elements[14]! - 2.5);
+        expect(hand.x - (x + (lage.elements[12]! - x) * t)).toBeGreaterThan(x === 12 ? 0.4 : 2);
+      }
+    }
+  });
+
   it('legt im Schlaf den Kopf auf den Tisch, nicht hinein', () => {
     const a = baueAlien({ guete: 'niedrig' });
     laufe(a, 3);
