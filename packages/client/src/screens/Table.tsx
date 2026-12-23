@@ -33,6 +33,7 @@ import {
 } from '../tisch';
 import { aktionenAufteilen, armutKartenwahl } from '../tisch-armut';
 import { useTischklang } from '../tisch/klangtisch';
+import { useStichLiegen } from '../tisch/stich-liegen';
 import { type ConnectionStatus, useCountdown, useTable } from '../useTable';
 import { LernTipp } from '../lernen/LernTipp';
 import { KtEigenesBild, KtFigur, KtPlatz, KtRaum, KtTisch, kartentischNeu } from '../kartentisch/Kartentisch';
@@ -198,8 +199,16 @@ export function Table({
   useEffect(() => {
     handRef.current = view?.view.round?.hand ?? [];
   });
-  /** Bricht den Stich-Freeze ab: sofort zum Gewinner gleiten statt liegen. */
-  const skipFreeze = useRef<(() => void) | null>(null);
+
+  // Der volle Stich bleibt 1,6 s liegen, bevor er abgeraeumt wird. Der Server
+  // raeumt sofort (currentTrick leer, lastTrick gefuellt); hier wird der
+  // letzte Stich kurz weitergezeigt. `skipFreeze` bricht das Liegen ab: Wer
+  // schon die naechste Karte legt, will nicht warten.
+  const lastTrickNow = view?.view.round?.lastTrick ?? null;
+  const lastKey = lastTrickNow
+    ? lastTrickNow.played.map((p) => p.card.id).join('.')
+    : null;
+  const { frozenKey, sweeping, skipFreeze } = useStichLiegen(lastKey, 1600);
 
   /**
    * Genau EINE eigene Karte darf unterwegs sein. Ohne die Sperre schob ein
@@ -256,7 +265,7 @@ export function Table({
         setPendingPlay((p) => (p && p.card.id === cardId ? null : p));
       }, 4000);
     },
-    [send, view?.seat],
+    [send, view?.seat, skipFreeze],
   );
 
   // Der Server hat den Zug uebernommen, sobald die Karte aus der Hand
@@ -304,14 +313,6 @@ export function Table({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingPlay, liveTrickIds]);
 
-  // Der volle Stich bleibt eine Sekunde liegen, bevor er abgeraeumt wird.
-  // Der Server raeumt sofort (currentTrick leer, lastTrick gefuellt); hier
-  // wird der letzte Stich kurz weitergezeigt. seenKey verhindert das
-  // Aufblitzen beim Beitritt mitten in einer Runde.
-  const lastTrickNow = view?.view.round?.lastTrick ?? null;
-  const lastKey = lastTrickNow
-    ? lastTrickNow.played.map((p) => p.card.id).join('.')
-    : null;
   /**
    * Solo, das gerade zur Bestaetigung steht — null, wenn keines.
    *
@@ -373,50 +374,6 @@ export function Table({
       }, 4000),
     );
   }, [vorbehaltPhase]);
-  const [frozenKey, setFrozenKey] = useState<string | null>(null);
-  // Nach dem Liegen gleitet der Stich zum Gewinner: kurze Sweep-Phase.
-  const [sweeping, setSweeping] = useState(false);
-  const seenKey = useRef<string | null | undefined>(undefined);
-  useEffect(() => {
-    if (seenKey.current === undefined) {
-      seenKey.current = lastKey;
-      return;
-    }
-    if (lastKey && lastKey !== seenKey.current) {
-      seenKey.current = lastKey;
-      setFrozenKey(lastKey);
-      setSweeping(false);
-      const reduce = prefersReducedMotion();
-      let sweepHandle: ReturnType<typeof setTimeout> | undefined;
-      const abraeumen = (): void => {
-        setSweeping(false);
-        setFrozenKey((k) => (k === lastKey ? null : k));
-      };
-      // Lange genug gelegen: jetzt zum Gewinner gleiten, dann abraeumen.
-      const gleiten = (): void => {
-        if (sweepHandle) return; // schon unterwegs
-        if (reduce) {
-          abraeumen();
-          return;
-        }
-        setSweeping(true);
-        sweepHandle = setTimeout(abraeumen, 440);
-      };
-      const handle = setTimeout(gleiten, 1600);
-      // Wer waehrend des Liegens schon die naechste Karte legt, will nicht
-      // warten: Der Stich gleitet sofort zum Gewinner.
-      skipFreeze.current = () => {
-        clearTimeout(handle);
-        gleiten();
-      };
-      return () => {
-        skipFreeze.current = null;
-        clearTimeout(handle);
-        if (sweepHandle) clearTimeout(sweepHandle);
-      };
-    }
-  }, [lastKey]);
-
   /**
    * Misch-/Austeilzeremonie: genau einmal nach einem vollen Geben
    * (48 Karten mit Neunen, 40 ohne) in der Vorbehaltsphase — nicht nach

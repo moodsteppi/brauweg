@@ -33,6 +33,7 @@ import {
 } from '../tisch';
 import { useTischklang } from '../tisch/klangtisch';
 import { DealCeremony, prefersReducedMotion } from '../DealCeremony';
+import { useStichLiegen } from '../tisch/stich-liegen';
 import { useTable, type TableConnection } from '../useTable';
 import { KtEigenesBild, KtFigur, KtPlatz, KtRaum, KtTisch, kartentischNeu } from '../kartentisch/Kartentisch';
 import { haltungVon, useSitzHaltungen, type SitzSignal } from '../kartentisch/haltung';
@@ -229,39 +230,9 @@ export function ZaubererTisch({
   const vorigeRunde = view?.view.history?.[(view?.view.history.length ?? 0) - 1];
   const lastTrickNow = view?.view.round?.lastTrick ?? vorigeRunde?.letzterStich ?? null;
   const lastKey = lastTrickNow ? lastTrickNow.played.map((p) => p.card.id).join('.') : null;
-  const [frozenKey, setFrozenKey] = useState<string | null>(null);
   // Nach dem Liegen gleitet der Stich zum Gewinner — dieselbe Sweep-Phase wie
   // am Doppelkopf-Tisch, damit beide Tische gleich abraeumen.
-  const [sweeping, setSweeping] = useState(false);
-  const seenKey = useRef<string | null | undefined>(undefined);
-  useEffect(() => {
-    if (seenKey.current === undefined) {
-      seenKey.current = lastKey;
-      return;
-    }
-    if (lastKey && lastKey !== seenKey.current) {
-      seenKey.current = lastKey;
-      setFrozenKey(lastKey);
-      setSweeping(false);
-      const reduce = prefersReducedMotion();
-      let sweepHandle: ReturnType<typeof setTimeout> | undefined;
-      const handle = setTimeout(() => {
-        if (reduce) {
-          setFrozenKey((k) => (k === lastKey ? null : k));
-          return;
-        }
-        setSweeping(true);
-        sweepHandle = setTimeout(() => {
-          setSweeping(false);
-          setFrozenKey((k) => (k === lastKey ? null : k));
-        }, 440);
-      }, 1000);
-      return () => {
-        clearTimeout(handle);
-        if (sweepHandle) clearTimeout(sweepHandle);
-      };
-    }
-  }, [lastKey]);
+  const { frozenKey, sweeping } = useStichLiegen(lastKey, 1000);
 
   /**
    * Misch-/Austeilzeremonie, verkuerzt — der Zauberer gibt jede Runde neu.
