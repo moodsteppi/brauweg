@@ -4,7 +4,7 @@
  */
 import { Matrix4, Quaternion, Skeleton, SkinnedMesh, Sphere, Vector3, Euler, type Object3D } from 'three';
 
-import type { Koerperbau } from './figuren';
+import { beinlaenge, knoechel, type Koerperbau } from './figuren';
 import { Nachschwung } from './nachschwung';
 import { farbton, Netzbauer } from './netz';
 import type { Pose, Seite } from './pose';
@@ -71,6 +71,12 @@ export class Koerper {
   private readonly loeffel: number;
   private readonly schale: number;
   private readonly kruemel: number[];
+  private readonly sterne: number[];
+  private readonly hammer: number;
+  private readonly rolle: number;
+  private readonly streifen: number;
+  /** Eigene Uhr für die Sterne: Beim Zustandswechsel springt `t` auf 0 und sie sprängen mit. */
+  private uhr = 0;
   private readonly schmuck: number[];
   private readonly schwung: Nachschwung;
   private readonly beinlaenge: number;
@@ -79,8 +85,8 @@ export class Koerper {
   constructor(private readonly gruppe: Object3D, private readonly bau: Koerperbau, werkstoffe: Werkstoffe, guete: Guete) {
     const n = (this.netz = new Netzbauer(gruppe)), f = bau.farben, fein = guete === 'hoch';
     const [kx, ky, kz] = bau.kopf;
-    this.knoechel = bau.schuh[1] * 1.25;
-    this.beinlaenge = bau.bein * 0.985 - this.knoechel;
+    this.knoechel = knoechel(bau);
+    this.beinlaenge = beinlaenge(bau);
 
     const hosenbund = bau.schmuck === 'muetze'
       ? [{ farbe: f.saum, bis: 0.1 }, { farbe: f.oben, bis: 1 }]
@@ -93,27 +99,28 @@ export class Koerper {
       radius: (t) => profilradius(bau.profil, t), farben: hosenbund, kappen: [bau.boden / r0, 0.6],
     });
 
-    const arm = (): Arm => {
+    const arm = (seite: Seite): Arm => {
       const schlauch = n.schlauch({
         gelenke: GLIEDKNOCHEN, laenge: bau.arm, ringe: fein ? 9 : 6, spalten: fein ? 10 : 7,
         // Der Ärmel wird zur Hand hin weiter, das Handgelenk ist wieder schmal.
         radius: (t) => bau.armDicke * (t < 0.86 ? 0.96 + 0.2 * stufe(0.3, 0.86, t) : 0.72),
-        farben: [{ farbe: f.oben, bis: 0.86 }, { farbe: f.haut, bis: 1 }],
+        farben: [{ farbe: f.oben, bis: 0.86 }, { farbe: f.haut, bis: 1 }], offen: { ende: true },
       });
       const h = bau.hand, handK = n.neuerKnochen(), daumen = n.neuerKnochen(), finger = n.neuerKnochen();
+      n.knochen[handK]!.name = `hand${seite}`;
       n.kugel(handK, f.haut, [0, h * 0.5, 0], [h * 0.84, h, h * 0.7], fein ? [7, 10] : [5, 7]);
       n.kugel(daumen, f.haut, [0, h * 0.42, 0], [h * 0.3, h * 0.55, h * 0.3], [4, 6], { umriss: 0.45 });
       n.kugel(finger, f.haut, [0, h * 0.62, 0], [h * 0.26, h * 0.8, h * 0.26], [5, 6]);
       return { schlauch, hand: handK, daumen, finger };
     };
-    this.arme = { L: arm(), R: arm() };
+    this.arme = { L: arm('L'), R: arm('R') };
 
     const bein = (seite: Seite): Bein => {
       const [sb, sh, sl] = bau.schuh;
       const schlauch = n.schlauch({
         gelenke: GLIEDKNOCHEN, laenge: this.beinlaenge, ringe: fein ? 8 : 5, spalten: fein ? 10 : 7,
         radius: (t) => bau.beinDicke * (t < 0.74 ? 1.08 : 0.8),
-        farben: [{ farbe: f.hose, bis: 0.74 }, { farbe: f.akzent, bis: 1 }],
+        farben: [{ farbe: f.hose, bis: 0.74 }, { farbe: f.akzent, bis: 1 }], offen: { ende: true },
       });
       const schuh = n.neuerKnochen();
       n.knochen[schuh]!.name = `schuh${seite}`;
@@ -150,7 +157,7 @@ export class Koerper {
     };
     this.augen = { L: auge(), R: auge() };
     const linie = (gelenke: number): number[] =>
-      n.schlauch({ gelenke, laenge: 1, ringe: (gelenke - 1) * 2, spalten: fein ? 6 : 4, radius: () => 0.0075, farben: [{ farbe: TINTE, bis: 1 }], umriss: 0 });
+      n.schlauch({ gelenke, laenge: 1, ringe: (gelenke - 1) * 2, spalten: fein ? 6 : 4, radius: () => 0.0075, farben: [{ farbe: TINTE, bis: 1 }], umriss: 0, offen: { anfang: true, ende: true } });
     this.lider = { L: linie(3), R: linie(3) };
     const braue = (): number => {
       const k = n.neuerKnochen();
@@ -179,6 +186,32 @@ export class Koerper {
       n.kugel(k, i % 2 ? '#8a5a3c' : '#6e4530', [0, 0, 0], [0.026, 0.021, 0.024], [4, 6]);
       return k;
     });
+    /** Säule entlang +y, starr an einem Knochen: `[höhe, radius]` je Ring, dazu flache Deckel. */
+    const saeule = (k: number, farbe: string, ecken: number, ringe: readonly (readonly [number, number])[], um = (p: Vector3): Vector3 => p, umriss = 1): void => {
+      const c = farbton(farbe), netz = ringe.map(([y, r]) => Array.from({ length: ecken }, (_, j) => {
+        const w = ((j + 0.5) / ecken) * Math.PI * 2;
+        return um(new Vector3(Math.cos(w) * r, y, Math.sin(w) * r));
+      }));
+      n.ringe(netz, { farbe: () => c, gewicht: () => [[k, 1]], umriss }, um(new Vector3(0, ringe[0]![0], 0)), um(new Vector3(0, ringe.at(-1)![0], 0)));
+    };
+    this.sterne = Array.from({ length: 3 }, () => {
+      const k = n.neuerKnochen(), c = farbton('#ffb700');
+      n.ringe([Array.from({ length: 10 }, (_, j) => new Vector3(0, j % 2 ? 0.031 : 0.07, 0).applyAxisAngle(VORN, (j / 10) * Math.PI * 2))],
+        { farbe: () => c, gewicht: () => [[k, 1]], umriss: 0.7 }, new Vector3(0, 0, -0.018), new Vector3(0, 0, 0.018));
+      return k;
+    });
+    this.hammer = n.neuerKnochen();
+    saeule(this.hammer, '#c9a06a', fein ? 6 : 4, [[-0.05, 0.014], [0.2, 0.014]]);
+    // Der Kopf liegt quer zum Stiel, entlang z.
+    saeule(this.hammer, '#5f97a8', fein ? 8 : 6, [[-0.07, 0.036], [0.07, 0.036]], (p) => p.set(p.x, 0.2 + p.z, p.y));
+    this.rolle = n.neuerKnochen();
+    const um = fein ? 8 : 6, quer = fein ? 4 : 3, band = farbton('#dba63c');
+    n.ringe(Array.from({ length: um + 1 }, (_, i) => Array.from({ length: quer }, (_, j) => {
+      const w = (i / um) * Math.PI * 2, q = ((j + 0.5) / quer) * Math.PI * 2, r = 0.05 + Math.cos(q) * 0.024;
+      return new Vector3(Math.cos(w) * r, Math.sin(w) * r, Math.sin(q) * 0.034);
+    })), { farbe: () => band, gewicht: () => [[this.rolle, 1]], umriss: 0.8 });
+    this.streifen = n.neuerKnochen();
+    saeule(this.streifen, '#f3dc9a', 4, [[0, 0.03], [1, 0.03]], (p) => p.set(p.x, p.y, p.z * 0.12), 0.5);
 
     const geometrie = n.fertig(), skelett = new Skeleton(n.knochen, n.bindelagen);
     const netz = (stoff: Werkstoffe['farbe'] | Werkstoffe['umriss']): SkinnedMesh => {
@@ -346,6 +379,8 @@ export class Koerper {
     this.greife(p, inGruppe, 'L');
     this.greife(p, inGruppe, 'R');
     this.gegenstaende(p, t);
+    this.uhr += dt;
+    this.werkzeug(p, v6.copy(this.rumpforte[1]!));
   }
 
   private lauf(p: Pose, inGruppe: (v: Vector3) => Vector3, s: Seite): void {
@@ -532,6 +567,31 @@ export class Koerper {
       this.scheitel.set(0, ky + 0.2, 0);
     }
     raus(this.scheitel);
+  }
+
+  /** Sterne, Hammer und Klebeband. Weggesteckt stecken sie wie Löffel und Schale im Rumpf. */
+  private werkzeug(p: Pose, weg: Vector3): void {
+    const { bau } = this, [kx, ky, kz] = bau.kopf, h = klemme(p.hammer, 0, 1), r = klemme(p.rolle, 0, 1), b = klemme(p.streifen, 0, 1), st = klemme(p.sterne, 0, 1);
+    this.sterne.forEach((nr, i) => {
+      const w = this.uhr * 5.2 + (i * Math.PI * 2) / 3;
+      // Waagerechter Kranz um den Scheitel, leicht schräg: von oben ein Ring, von der Seite ein Auf und Ab.
+      v1.set(Math.cos(w) * (kx + 0.09), ky * 0.85 + Math.sin(w) * 0.03, Math.sin(w) * (kz + 0.09)).applyQuaternion(qu.slerpQuaternions(qw, qk, 0.5)).add(this.kopfmitte);
+      // Fast flach nach oben: So sehen das Alien und die Kamera hinter der Figur einen Stern und keinen Strich.
+      qt.setFromEuler(eul.set(-1.05, Math.PI / 2 - w, w * 1.5));
+      this.setze(nr, st > 0.02 ? v1 : weg, qt, st);
+    });
+    // Hammer: der Stiel steht zwischen Daumen und Fingern, wie eine Faust ihn hält.
+    mt.copy(this.netz.knochen[this.arme.R.hand]!.matrix).extractBasis(v3, v4, v5);
+    v3.normalize().multiplyScalar(0.8).addScaledVector(v4.normalize(), 0.6).normalize();
+    v4.addScaledVector(v3, -v4.dot(v3)).normalize();
+    qt.setFromRotationMatrix(mu.makeBasis(v5.crossVectors(v3, v4), v3, v4));
+    this.setze(this.hammer, h > 0.02 ? this.haende.R : weg, qt, h);
+    qt.slerpQuaternions(qw, qr, 0.5);
+    this.setze(this.rolle, r > 0.02 ? this.haende.L : weg, qt, r);
+    v3.subVectors(this.haende.R, this.haende.L);
+    const lang = v3.length();
+    qt.setFromUnitVectors(HOCH, v3.divideScalar(lang || 1));
+    this.setze(this.streifen, b > 0.02 ? this.haende.L : weg, qt, b, b * lang, b);
   }
 
   private gegenstaende(p: Pose, t: number): void {

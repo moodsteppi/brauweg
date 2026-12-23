@@ -15,14 +15,21 @@ export interface Gangart {
   hub: number;
   /** Abstand der Füße von der Mitte, 1 = Hüftbreite. */
   spur: number;
+  /**
+   * Schneller als `ab`: mehr Luft zwischen den Schritten statt schnellerer Beine. Ohne das trippelte die Kleine
+   * bei 4,2 m/s mit fast sechs Doppelschritten je Sekunde. `voll` ist das Tempo, ab dem es ganz gilt.
+   */
+  sprint?: { ab: number; voll: number; boden: number; weite: number };
 }
 
 export const GANGARTEN = {
-  laufen: { boden: [0.6, 0.36], weite: [0.4, 0.4, 1.3], hub: 0.3, spur: 0.8 },
+  laufen: { boden: [0.6, 0.36], weite: [0.4, 0.4, 1.3], hub: 0.3, spur: 0.8, sprint: { ab: 3, voll: 4, boden: 0.2, weite: 1.4 } },
   schleichen: { boden: [0.66, 0.62], weite: [0.62, 0.35, 1.05], hub: 0.42, spur: 0.75 },
   ziehen: { boden: [0.68, 0.6], weite: [0.42, 0.3, 0.9], hub: 0.16, spur: 1.35 },
   tragen: { boden: [0.62, 0.42], weite: [0.36, 0.34, 1.0], hub: 0.24, spur: 1.1 },
   rennen: { boden: [0.42, 0.3], weite: [0.6, 0.26, 1.4], hub: 0.55, spur: 0.7 },
+  brett: { boden: [0.62, 0.42], weite: [0.36, 0.34, 1.0], hub: 0.26, spur: 1, sprint: { ab: 2.4, voll: 3.3, boden: 0.26, weite: 1.25 } },
+  ballon: { boden: [0.52, 0.34], weite: [0.42, 0.34, 1.2], hub: 0.42, spur: 0.75, sprint: { ab: 2.4, voll: 3.3, boden: 0.2, weite: 1.35 } },
 } as const satisfies Record<string, Gangart>;
 
 export interface Fuss { x: number; z: number; y: number; unten: boolean; abX: number; abZ: number; kipp: number; /** Drehung gegen den Körper: Ein stehender Fuß dreht in der Kurve nicht mit. */ dreh: number; abDreh: number }
@@ -36,6 +43,8 @@ export class Gang {
   anteil = 0;
   /** 0 = geht, 1 = rennt mit Flugphase. */
   flug = 0;
+  /** 0 bis 1: lange Sätze statt schneller Schritte, siehe `Gangart.sprint`. */
+  sprint = 0;
   /** Weg am Boden in Metern. */
   weite = 0;
   boden = 0.6;
@@ -70,6 +79,11 @@ export class Gang {
     this.flug = stufe(0.9, 2.1, this.tempo);
     this.boden = mische(art.boden[0], art.boden[1], this.flug);
     this.weite = B * Math.min(art.weite[2], art.weite[0] + art.weite[1] * this.tempo);
+    this.sprint = art.sprint ? stufe(art.sprint.ab, art.sprint.voll, this.tempo) : 0;
+    if (art.sprint && this.sprint > 0) {
+      this.boden = mische(this.boden, art.sprint.boden, this.sprint);
+      this.weite = mische(this.weite, B * art.sprint.weite, this.sprint);
+    }
     if (los) {
       // Losgehen aus dem Stand: links steht unter der Hüfte, rechts schwingt gerade vorbei.
       this.phase = this.boden / 2;
@@ -127,5 +141,6 @@ export class Gang {
   ruhe(dt: number): void {
     this.anteil *= Math.exp(-16 * dt);
     this.tempo *= Math.exp(-12 * dt);
+    this.sprint = 0;
   }
 }
