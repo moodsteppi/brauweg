@@ -128,6 +128,20 @@ test('ein Mensch-Bot mit Werkzeug gräbt sich in zwei Nächten allein hinaus', (
   }
 });
 
+test('ein Mensch-Bot schiebt ein Möbel für den Turm wirklich an die Wand, statt es immer wieder loszulassen', () => {
+  // Das Alien rührt sich nicht. Tisch 3 steht anfangs mitten im Zimmer, zu weit weg von der Wand für einen Turm.
+  let geschoben = 0;
+  for (const startwert of [1, 2, 3, 4]) {
+    const r = new Runde({ startwert, sitze: sitze(1).map((s) => ({ ...s, bot: s.rolle === 'mensch' })) });
+    const vorher = new Map(r.welt.moebel.map((m) => [m.id, { x: m.x, z: m.z }]));
+    const griffe = mithoeren(r);
+    while (!r.vorbei && r.welt.zeit < 240) r.schritt();
+    if (r.welt.moebel.some((m) => { const v = vorher.get(m.id); return v && m.art === 'tisch' && Math.hypot(m.x - v.x, m.z - v.z) > 0.3; })) geschoben++;
+    assert.ok(griffe.filter((a) => a.aktion.art === 'halten' && a.aktion.an).length < 60, `Startwert ${startwert} greift ohne Ende`);
+  }
+  assert.ok(geschoben >= 2, `nur in ${geschoben} von 4 Runden wurde der Tisch bewegt`);
+});
+
 test('vor der Hand versteckt sich der Mensch-Bot oder läuft weg, und in der Hand zappelt er', () => {
   let versteckt = 0, gezappelt = 0, gehoben = 0;
   for (const startwert of [1, 2, 3, 4, 5, 6]) {

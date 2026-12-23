@@ -7,6 +7,10 @@
  *
  * Hängengeblieben heißt: Ein Mensch-Bot will laufen (Richtung gegeben, darf laufen), kommt aber HAENGT_NACH Sekunden lang
  * nicht vom Fleck. Gezählt wird je Vorfall und mit seiner Dauer; dafür sieht das Skript, anders als die Bots, die Welt.
+ *
+ * Verharrt heißt: Einer bleibt VERHARRT_NACH Sekunden im Umkreis von UMKREIS Metern, ohne versteckt zu sein, zu graben, zu
+ * klettern oder festgehalten zu werden. Das kann Warten sein (Kiste, Schlendern). Steht dabei viel Ziehen in der Zeile
+ * (`imGriff`), packt er immer wieder dasselbe Möbel und kommt nicht weiter: Das ist eine Schleife und ein Fehler.
  */
 import { availableParallelism } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -19,6 +23,11 @@ import { runde } from './hilfe.js';
 
 export const HAENGT_NACH = 5;
 const FLECK = 0.15;
+export const VERHARRT_NACH = 20;
+const UMKREIS = 0.5;
+/** Ab so vielen Sekunden Ziehen beim Verharren gilt es als Schleife. */
+const IM_GRIFF = 3;
+const BESCHAEFTIGT = new Set(['graebt', 'klettert', 'gehoben', 'zappelt', 'gefangen', 'versteckt']);
 
 export interface BotBilanz {
   startwert: number; menschen: Menschenzahl; sekunden: number; ergebnis: Ergebnis | null; fehler: string | null; herzen: number;
@@ -26,6 +35,7 @@ export interface BotBilanz {
   hinaus: Record<Fluchtweg['art'], number>;
   entkommen: Record<Fluchtweg['art'], number>;
   haenger: { sitz: number; ab: number; dauer: number; x: number; z: number }[];
+  verharrt: { sitz: number; ab: number; dauer: number; imGriff: number; x: number; z: number }[];
   ereignisse: Record<string, number>;
   rechenzeit: number;
 }
@@ -34,10 +44,11 @@ export function spieleBots(startwert: number, menschen: Menschenzahl): BotBilanz
   const r = runde(menschen, startwert, true), { welt } = r, von = performance.now();
   const b: BotBilanz = {
     startwert, menschen, sekunden: 0, ergebnis: null, fehler: null, herzen: 0, hinaus: { turm: 0, tunnel: 0, paket: 0 },
-    entkommen: { turm: 0, tunnel: 0, paket: 0 }, haenger: [], ereignisse: {}, rechenzeit: 0,
+    entkommen: { turm: 0, tunnel: 0, paket: 0 }, haenger: [], verharrt: [], ereignisse: {}, rechenzeit: 0,
   };
   // Mithören, was die Bots drücken: Nur daran ist zu sehen, ob einer laufen WILL.
   const will = new Map<number, boolean>(), steht = welt.menschen.map((f) => ({ x: f.x, z: f.z, seit: 0, eintrag: null as BotBilanz['haenger'][number] | null }));
+  const bleibt = welt.menschen.map((f) => ({ x: f.x, z: f.z, seit: 0, imGriff: 0 }));
   const handeln = r.handeln.bind(r);
   r.handeln = (sitz: number, a: Aktion): boolean => { if (a.art === 'laufen') will.set(sitz, Math.hypot(a.x, a.z) > 0.1); return handeln(sitz, a); };
   const weg = new Map<number, Fluchtweg['art']>();
@@ -53,6 +64,13 @@ export function spieleBots(startwert: number, menschen: Menschenzahl): BotBilanz
         if (dauer < HAENGT_NACH) return;
         if (!s.eintrag) b.haenger.push((s.eintrag = { sitz: f.sitz, ab: Math.round(s.seit), dauer, x: f.x, z: f.z }));
         s.eintrag.dauer = dauer;
+      });
+      welt.menschen.forEach((f, i) => {
+        const s = bleibt[i]!, beschaeftigt = f.ort !== 'haus' || BESCHAEFTIGT.has(f.zustand);
+        if (!beschaeftigt && !r.vorbei && Math.hypot(f.x - s.x, f.z - s.z) <= UMKREIS) { if (f.zieht !== null) s.imGriff += 1 / TAKT; return; }
+        const dauer = welt.zeit - s.seit;
+        if (dauer >= VERHARRT_NACH) b.verharrt.push({ sitz: f.sitz, ab: Math.round(s.seit), dauer, imGriff: s.imGriff, x: s.x, z: s.z });
+        bleibt[i] = { x: f.x, z: f.z, seit: welt.zeit, imGriff: 0 };
       });
       if (welt.takt % 10 === 0 || r.vorbei) {
         for (const e of r.sichtFuer(1, gelesen).ereignisse) {
@@ -77,7 +95,7 @@ export function auswerten(alle: readonly BotBilanz[]): Record<string, unknown> {
   const zaehle = (schluessel: (b: BotBilanz) => string) => alle.reduce<Record<string, number>>((z, b) => ({ ...z, [schluessel(b)]: (z[schluessel(b)] ?? 0) + 1 }), {});
   const ereignisse: Record<string, number> = {};
   for (const b of alle) for (const [art, n] of Object.entries(b.ereignisse)) ereignisse[art] = (ereignisse[art] ?? 0) + n;
-  const zeiten = alle.map((b) => b.sekunden), haenger = alle.flatMap((b) => b.haenger);
+  const zeiten = alle.map((b) => b.sekunden), haenger = alle.flatMap((b) => b.haenger), verharrt = alle.flatMap((b) => b.verharrt);
   return {
     ...siege(alle), fehler: alle.filter((b) => b.fehler).length,
     jeMenschenzahl: Object.fromEntries(([1, 2, 3] as const).map((n) => [n, siege(alle.filter((b) => b.menschen === n))]).filter(([, s]) => (s as { runden: number }).runden)),
@@ -86,6 +104,7 @@ export function auswerten(alle: readonly BotBilanz[]): Record<string, unknown> {
     herzenMittel: rund(summe(alle.map((b) => b.herzen)) / alle.length, 2),
     hinaus: wege('hinaus'), entkommen: wege('entkommen'),
     haenger: { vorfaelle: haenger.length, runden: alle.filter((b) => b.haenger.length).length, laengster: rund(Math.max(0, ...haenger.map((h) => h.dauer))) },
+    verharrt: { vorfaelle: verharrt.length, laengster: rund(Math.max(0, ...verharrt.map((h) => h.dauer))), schleifen: verharrt.filter((h) => h.imGriff > IM_GRIFF).length },
     ereignisse, msJeTakt: rund(summe(alle.map((b) => b.rechenzeit)) / (summe(zeiten) * TAKT), 3),
   };
 }
@@ -108,6 +127,9 @@ if (!isMainThread && workerData?.botRunden) {
   for (const b of alle) {
     if (b.fehler) console.log(`Startwert ${b.startwert} (${b.menschen} Menschen): ${b.fehler}`);
     for (const h of b.haenger) console.log(`Startwert ${b.startwert} (${b.menschen} Menschen): Sitz ${h.sitz} hing ab ${h.ab} s für ${rund(h.dauer)} s bei (${rund(h.x, 2)}, ${rund(h.z, 2)})`);
+  }
+  for (const b of alle) for (const h of b.verharrt) {
+    if (h.imGriff > IM_GRIFF) console.log(`Startwert ${b.startwert} (${b.menschen} Menschen): Sitz ${h.sitz} zog ab ${h.ab} s ${rund(h.dauer)} s lang auf der Stelle (${rund(h.imGriff)} s im Griff) bei (${rund(h.x, 2)}, ${rund(h.z, 2)})`);
   }
   const zahlen = auswerten(alle);
   if (zahlen.fehler || alle.length < zahl) process.exitCode = 1;
