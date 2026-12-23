@@ -4,7 +4,8 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '../api';
-import Schuhkarton, { saubererCode } from './Schuhkarton';
+import { saubererCode } from './oberflaeche/rahmen/Eingang';
+import Schuhkarton from './Schuhkarton';
 
 const me = vi.hoisted(() => vi.fn());
 vi.mock('../api', async (echt) => { const m = await echt<typeof import('../api')>(); return { ...m, api: { ...m.api, me } }; });
@@ -29,7 +30,7 @@ const lobby = (mehr: Partial<Lobby> = {}): AnClient => ({ t: 'lobby', lobby: {
 const hinein = async (mehr: Partial<Lobby> = {}): Promise<void> => {
   render(<Schuhkarton />);
   await screen.findByDisplayValue('Bo');
-  fireEvent.click(screen.getByRole('button', { name: 'Eigenen Raum aufmachen' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Raum anlegen' }));
   act(() => Leitung.letzte!.onopen!());
   sag({ t: 'zugang', code: 'ABC234', schluessel: 'a'.repeat(48), ich: 'p1' });
   sag(lobby(mehr));
@@ -39,6 +40,8 @@ beforeEach(() => {
   offen.wert = true;
   me.mockReset().mockResolvedValue({ displayName: 'Bo' });
   sessionStorage.clear();
+  localStorage.clear();
+  localStorage.setItem('schuhkarton-anleitung', '1');
   history.replaceState(null, '', '/schuhkarton');
   vi.stubGlobal('WebSocket', Leitung);
 });
@@ -49,7 +52,7 @@ describe('Eingang', () => {
     history.replaceState(null, '', '/schuhkarton?raum=abc234');
     render(<Schuhkarton />);
     await screen.findByDisplayValue('Bo');
-    fireEvent.click(screen.getByRole('button', { name: 'Mitspielen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Raum ABC234 beitreten' }));
     act(() => Leitung.letzte!.onopen!());
     expect(Leitung.letzte!.url).toMatch(/\/ws\/schuhkarton$/);
     expect(Leitung.letzte!.gesendet[0]).toMatchObject({ t: 'beitreten', name: 'Bo', code: 'ABC234' });
@@ -65,11 +68,68 @@ describe('Eingang', () => {
     offen.wert = false;
     render(<Schuhkarton />);
     expect(await screen.findByText('Schuhkarton gibt es hier noch nicht.')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Eigenen Raum aufmachen' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Raum anlegen' })).toBeNull();
   });
 
   it('verzeiht Kleinbuchstaben und Leerzeichen im Code', () => {
     expect(saubererCode(' abc 234x9')).toBe('ABC234');
+  });
+});
+
+describe('Sofort spielen', () => {
+  const verbinde = (): void => {
+    act(() => Leitung.letzte!.onopen!());
+    sag({ t: 'zugang', code: 'ABC234', schluessel: 'a'.repeat(48), ich: 'p1' });
+    sag(lobby({ leute: [{ id: 'p1', name: 'Bo', da: true }] }));
+  };
+  const eingang = async (): Promise<void> => { render(<Schuhkarton />); await screen.findByDisplayValue('Bo'); };
+
+  it('füllt mit Bots und startet mit einem Tipp, ohne den Warteraum zu zeigen', async () => {
+    await eingang();
+    fireEvent.click(screen.getByRole('button', { name: 'Sofort spielen' }));
+    verbinde();
+    expect(Leitung.letzte!.gesendet).toMatchObject([{ t: 'neu', name: 'Bo', plaetze: 3 }, { t: 'alien', wer: 'bot' }, { t: 'start' }]);
+    expect(screen.queryByRole('button', { name: 'Los gehts' })).toBeNull();
+  });
+
+  it.each([['Alien', [{ t: 'alien', wer: 'p1' }, { t: 'start' }]], ['Zufall', [{ t: 'start' }]]])('nimmt die gewählte Rolle: %s', async (rolle, folge) => {
+    await eingang();
+    fireEvent.click(screen.getByRole('radio', { name: rolle }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sofort spielen' }));
+    verbinde();
+    expect(Leitung.letzte!.gesendet.slice(1)).toEqual(folge);
+  });
+
+  it('zeigt beim ersten Mal die Anleitung; überspringen führt direkt ins Spiel', async () => {
+    localStorage.clear();
+    await eingang();
+    const vorher = Leitung.letzte;
+    fireEvent.click(screen.getByRole('button', { name: 'Sofort spielen' }));
+    expect(screen.getByRole('dialog', { name: 'Anleitung' })).toHaveTextContent('Wünscht euch etwas');
+    expect(Leitung.letzte).toBe(vorher);
+    fireEvent.click(screen.getByRole('button', { name: 'Überspringen' }));
+    verbinde();
+    expect(Leitung.letzte!.gesendet.at(-1)).toEqual({ t: 'start' });
+    expect(localStorage.getItem('schuhkarton-anleitung')).toBe('1');
+  });
+
+  it('bleibt nach einer Absage nicht im Aufbau hängen', async () => {
+    await eingang();
+    fireEvent.click(screen.getByRole('button', { name: 'Sofort spielen' }));
+    verbinde();
+    sag({ t: 'fehler', grund: 'ungueltig', fatal: false });
+    expect(screen.getByRole('button', { name: 'Los gehts' })).toBeInTheDocument();
+  });
+
+  it('gibt auf, wenn die Runde nicht kommt', async () => {
+    await eingang();
+    vi.useFakeTimers();
+    try {
+      fireEvent.click(screen.getByRole('button', { name: 'Sofort spielen' }));
+      verbinde();
+      act(() => { vi.advanceTimersByTime(8100); });
+      expect(screen.getByRole('button', { name: 'Los gehts' })).toBeInTheDocument();
+    } finally { vi.useRealTimers(); }
   });
 });
 
@@ -99,10 +159,10 @@ describe('Lobby', () => {
 });
 
 describe('Runde', () => {
-  const zeige = (rolle: 'mensch' | 'alien', bisEnde = false): void => {
+  const zeige = (rolle: 'mensch' | 'alien', bisEnde = false, mehr: Partial<Lobby> = {}): void => {
     const runde = new Runde({ startwert: 1, sitze: [{ rolle: 'alien', name: 'A', bot: rolle !== 'alien' }, { rolle: 'mensch', name: 'M', bot: rolle === 'alien' }] });
     do runde.schritt(); while (bisEnde && !runde.vorbei);
-    sag(lobby({ laeuft: true }));
+    sag(lobby({ laeuft: true, ...mehr }));
     sag({ t: 'sicht', voll: true, s: runde.sichtFuer(rolle === 'alien' ? 0 : 1) });
   };
   // jsdom hat kein WebGL. Genau das muss die Oberfläche aushalten: Uhr und Knöpfe bleiben.
@@ -129,7 +189,34 @@ describe('Runde', () => {
     await hinein();
     zeige('mensch', true);
     expect(screen.getByRole('dialog', { name: 'Runde zu Ende' })).not.toHaveTextContent(/Gewonnen|Verloren/);
-    fireEvent.click(screen.getByRole('button', { name: 'Nochmal' }));
+    expect(screen.getByRole('dialog', { name: 'Runde zu Ende' })).toHaveTextContent('Vier Tage sind um.');
+    fireEvent.click(screen.getByRole('button', { name: 'Warteraum' }));
     expect(Leitung.letzte!.gesendet.at(-1)).toEqual({ t: 'nochmal' });
+  });
+
+  it('Ende: „Rollen tauschen“ geht mit einem Tipp in die nächste Runde', async () => {
+    await hinein({ plaetze: 2, leute: [{ id: 'p1', name: 'M', da: true }, { id: 'p2', name: 'A', da: true }] });
+    zeige('mensch', true, { plaetze: 2, leute: [{ id: 'p2', name: 'A', da: true }, { id: 'p1', name: 'M', da: true }] });
+    const vorher = Leitung.letzte!.gesendet.length;
+    fireEvent.click(screen.getByRole('button', { name: 'Nochmal, Rollen tauschen' }));
+    expect(Leitung.letzte!.gesendet.slice(vorher)).toEqual([{ t: 'nochmal' }, { t: 'alien', wer: 'p1' }, { t: 'start' }]);
+    sag(lobby({ laeuft: false }));
+    expect(screen.queryByRole('button', { name: 'Los gehts' })).toBeNull();
+  });
+
+  it('Ende: Gäste warten auf den Gastgeber', async () => {
+    await hinein({ gastgeber: 'p2' });
+    zeige('mensch', true, { gastgeber: 'p2' });
+    expect(screen.queryByRole('button', { name: 'Nochmal, Rollen tauschen' })).toBeNull();
+    expect(screen.getByText('Kim startet die nächste Runde.')).toBeInTheDocument();
+  });
+
+  it('eine laufende Runde geht vor: Die Anleitung macht Platz und gilt nicht als gesehen', async () => {
+    localStorage.clear();
+    await hinein();
+    expect(screen.getByRole('dialog', { name: 'Anleitung' })).toBeInTheDocument();
+    zeige('mensch');
+    expect(screen.queryByRole('dialog', { name: 'Anleitung' })).toBeNull();
+    expect(localStorage.getItem('schuhkarton-anleitung')).toBeNull();
   });
 });

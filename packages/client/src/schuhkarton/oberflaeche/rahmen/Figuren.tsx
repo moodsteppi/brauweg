@@ -1,0 +1,183 @@
+/**
+ * Die vier Figuren als Zeichnung, passend zu den Modellen im Spiel: gleiche Farben, gleiche Erkennungszeichen
+ * (Schal, Dutts, Zipfelmütze, Ringelärmel). Alles sind Gruppen, damit Warteraum, Anleitung und Ergebnis
+ * dieselbe Zeichnung in ihre Szenen stellen. Farben stehen in den Teilen selbst, nicht im CSS: Das Titelbild
+ * wird daraus als einzelne Datei geschrieben.
+ */
+import type { ReactNode } from 'react';
+
+import type { MenschId } from '@brauweg/schuhkarton-kern/typen';
+
+import { FARBE, MENSCHFARBE } from '../../farben';
+
+const HAUT = ['#f0c79c', '#d99a6c', '#b97a50'] as const;
+const HOSE = ['#3b4353', '#6b2f4b', '#4a3a33'] as const;
+const SCHUH = ['#fbf7ec', '#dba63c', '#7a3358'] as const;
+const ALIEN = { hell: '#a65c80', tief: '#5d2545', tupfen: '#bb7d99', wange: '#d0707a' } as const;
+const STRICH = { stroke: FARBE.tinte, strokeWidth: 3, strokeLinejoin: 'round', strokeLinecap: 'round' } as const;
+
+export type Haltung = 'steht' | 'jubelt' | 'zieht' | 'traegt';
+export type Miene = 'froh' | 'ruhig' | 'erschrocken';
+export type Laune = 'ruhig' | 'froh' | 'traurig' | 'schlaeft' | 'suchend';
+
+/** Wo die Hände hingehören: links x, y, rechts x, y. */
+const HAENDE: Record<Haltung, [number, number, number, number]> = {
+  steht: [-25, -42, 25, -42],
+  jubelt: [-33, -104, 33, -104],
+  zieht: [30, -56, 34, -48],
+  traegt: [-27, -88, 27, -88],
+};
+
+function Arm({ von, bis, farbe, haut }: { von: [number, number]; bis: [number, number]; farbe: string; haut: string }): ReactNode {
+  const d = `M${von[0]} ${von[1]}L${bis[0]} ${bis[1]}`;
+  return (
+    <>
+      <circle cx={bis[0]} cy={bis[1]} r="5.5" fill={haut} {...STRICH} />
+      <path d={d} fill="none" stroke={FARBE.tinte} strokeWidth="14" strokeLinecap="round" />
+      <path d={d} fill="none" stroke={farbe} strokeWidth="8.5" strokeLinecap="round" />
+    </>
+  );
+}
+
+const Haar = ({ id }: { id: MenschId }): ReactNode => {
+  if (id === 0) return (
+    <path d="M-27 -101C-30 -122 -16 -133 -4 -131C-6 -140 4 -145 9 -139C8 -136 9 -133 12 -130C24 -126 29 -114 27 -101C20 -104 17 -112 14 -116C6 -110 -8 -109 -16 -113C-20 -110 -22 -104 -27 -101Z" fill="#6b4630" {...STRICH} />
+  );
+  if (id === 1) return (
+    <>
+      <circle cx="-22" cy="-127" r="11" fill="#3a2430" {...STRICH} />
+      <circle cx="22" cy="-127" r="11" fill="#3a2430" {...STRICH} />
+      <path d="M-28 -98C-31 -120 -16 -131 0 -131C16 -131 31 -120 28 -98C22 -104 20 -110 18 -114C8 -110 -8 -110 -18 -114C-20 -110 -22 -104 -28 -98Z" fill="#3a2430" {...STRICH} />
+    </>
+  );
+  return (
+    <>
+      <path d="M-27 -108C-24 -130 -8 -146 14 -152C20 -150 21 -147 18 -144C24 -134 28 -120 27 -108Z" fill={FARBE.blattgruen} {...STRICH} />
+      <circle cx="17" cy="-151" r="6.5" fill={FARBE.creme} {...STRICH} />
+      <rect x="-31" y="-114" width="62" height="12" rx="6" fill={FARBE.creme} {...STRICH} />
+    </>
+  );
+};
+
+/** Füße bei (x, y); ohne Vergrößerung rund 145 hoch. `offen`: Die Farbe steht noch nicht fest. */
+export function MenschG({ id, x = 0, y = 0, s = 1, haltung = 'steht', miene = 'froh', offen, spiegel, className }: {
+  id: MenschId; x?: number; y?: number; s?: number; haltung?: Haltung; miene?: Miene; offen?: boolean; spiegel?: boolean; className?: string;
+}): ReactNode {
+  const lage = `translate(${x} ${y}) scale(${spiegel ? -s : s} ${s})`;
+  if (offen) return (
+    <g transform={lage}>
+      <path d="M-20 -4V-34H-27C-31 -48 -26 -66 -17 -72C-32 -84 -34 -108 -20 -121C-8 -132 8 -132 20 -121C34 -108 32 -84 17 -72C26 -66 31 -48 27 -34H20V-4Q10 1 3 -4V-26H-3V-4Q-10 1 -20 -4Z" fill="#dccfae" stroke="#9a8d70" strokeWidth="3" strokeDasharray="7 7" strokeLinejoin="round" />
+    </g>
+  );
+  const farbe = MENSCHFARBE[id], haut = HAUT[id], [lx, ly, rx, ry] = HAENDE[haltung];
+  return (
+    <g transform={lage}>
+      <g className={className}>
+        <path d="M-10 -36V-8M10 -36V-8" fill="none" stroke={FARBE.tinte} strokeWidth="16" />
+        <path d="M-10 -36V-8M10 -36V-8" fill="none" stroke={HOSE[id]} strokeWidth="10.5" />
+        <ellipse cx="-12" cy="-5" rx="10" ry="6" fill={SCHUH[id]} {...STRICH} />
+        <ellipse cx="12" cy="-5" rx="10" ry="6" fill={SCHUH[id]} {...STRICH} />
+        {haltung === 'steht' && <Arm von={[-16, -67]} bis={[lx, ly]} farbe={farbe} haut={haut} />}
+        {haltung === 'steht' && <Arm von={[16, -67]} bis={[rx, ry]} farbe={farbe} haut={haut} />}
+        <path d="M-16 -74Q0 -82 16 -74L22 -36Q0 -28 -22 -36Z" fill={farbe} {...STRICH} />
+        {id === 1 && <path d="M-20.5 -47Q0 -39 20.5 -47" fill="none" stroke={FARBE.creme} strokeWidth="4" />}
+        {id === 2 && <path d="M0 -70V-40" fill="none" stroke={FARBE.creme} strokeWidth="3.5" strokeDasharray="0.1 8" strokeLinecap="round" />}
+        {haltung !== 'steht' && <Arm von={[-15, -67]} bis={[lx, ly]} farbe={farbe} haut={haut} />}
+        {haltung !== 'steht' && <Arm von={[15, -67]} bis={[rx, ry]} farbe={farbe} haut={haut} />}
+        <ellipse cx="0" cy="-99" rx="28" ry="25" fill={haut} {...STRICH} />
+        {id === 0 && <path d="M-17 -77Q0 -68 17 -77L16 -69Q0 -61 -16 -69Z" fill={FARBE.senf} {...STRICH} />}
+        <ellipse cx="-10" cy="-97" rx="3" ry={miene === 'erschrocken' ? 4.6 : 3.8} fill={FARBE.tinte} />
+        <ellipse cx="10" cy="-97" rx="3" ry={miene === 'erschrocken' ? 4.6 : 3.8} fill={FARBE.tinte} />
+        <ellipse cx="-17" cy="-89" rx="4" ry="2.6" fill={FARBE.terrakotta} opacity="0.45" />
+        <ellipse cx="17" cy="-89" rx="4" ry="2.6" fill={FARBE.terrakotta} opacity="0.45" />
+        {miene === 'froh' && <path d="M-7 -88Q0 -80 7 -88" fill="none" {...STRICH} strokeWidth="2.6" />}
+        {miene === 'ruhig' && <path d="M-5 -86H5" fill="none" {...STRICH} strokeWidth="2.6" />}
+        {miene === 'erschrocken' && <ellipse cx="0" cy="-85" rx="3.5" ry="4.5" fill={FARBE.tinte} />}
+        <Haar id={id} />
+      </g>
+    </g>
+  );
+}
+
+const MUND: Record<Laune, string> = {
+  ruhig: 'M-24 34Q0 44 24 34', froh: 'M-32 28Q0 60 32 28Q0 38 -32 28Z', traurig: 'M-22 44Q0 30 22 44',
+  schlaeft: 'M-10 38Q0 44 10 38', suchend: 'M-14 38H16',
+};
+
+function Auge({ x, laune, blick }: { x: number; laune: Laune; blick: [number, number] }): ReactNode {
+  if (laune === 'schlaeft') return <path d={`M${x - 25} -8Q${x} 14 ${x + 25} -8`} fill="none" {...STRICH} strokeWidth="5" />;
+  const aussen = x < 0 ? -1 : 1;
+  // Trauriges Lid hängt außen, suchendes innen; ruhig liegt es halb auf dem Auge.
+  const [innen, rand] = laune === 'froh' ? [-24, -22] : laune === 'traurig' ? [-22, -4] : laune === 'suchend' ? [-6, -16] : [-14, -13];
+  const links = aussen < 0 ? rand : innen, rechts = aussen < 0 ? innen : rand;
+  return (
+    <g transform={`translate(${x} -10)`}>
+      <ellipse rx="28" ry="25" fill={FARBE.creme} {...STRICH} />
+      <g className="sk-auge" transform={`translate(${blick[0]} ${blick[1]})`}>
+        <circle r="15" fill={FARBE.senf} />
+        <circle r="9.5" fill={FARBE.tinte} />
+        <circle cx="-4" cy="-5" r="3.6" fill={FARBE.creme} />
+      </g>
+      <path d={`M-30 ${links}C-26 -36 26 -36 30 ${rechts}Q0 ${(links + rechts) / 2 - 5} -30 ${links}Z`} fill={ALIEN.tief} {...STRICH} />
+    </g>
+  );
+}
+
+/** Kopfmitte bei (x, y); ohne Vergrößerung rund 200 breit und 190 hoch samt Fühlern. */
+export function AlienG({ x = 0, y = 0, s = 1, laune = 'ruhig', blick = [0, 5], className }: {
+  x?: number; y?: number; s?: number; laune?: Laune; blick?: [number, number]; className?: string;
+}): ReactNode {
+  return (
+    <g transform={`translate(${x} ${y}) scale(${s})`}>
+      <g className={className}>
+        {[-1, 1].map((v) => (
+          <g key={v}>
+            <path d={`M${v * 26} -66Q${v * 34} -98 ${v * 56} -110`} fill="none" stroke={FARBE.tinte} strokeWidth="13" strokeLinecap="round" />
+            <path d={`M${v * 26} -66Q${v * 34} -98 ${v * 56} -110`} fill="none" stroke={ALIEN.tief} strokeWidth="7" strokeLinecap="round" />
+            <circle cx={v * 58} cy="-111" r="10" fill={ALIEN.hell} {...STRICH} />
+          </g>
+        ))}
+        <path d="M-100 4C-104 -50 -58 -74 0 -74C58 -74 104 -50 100 4C97 48 52 70 0 70C-52 70 -97 48 -100 4Z" fill={FARBE.pflaume} {...STRICH} strokeWidth="4" />
+        <ellipse cx="0" cy="40" rx="62" ry="24" fill={ALIEN.hell} opacity="0.35" />
+        <ellipse cx="-14" cy="-56" rx="13" ry="6" fill={ALIEN.tupfen} opacity="0.55" />
+        <ellipse cx="14" cy="-60" rx="7" ry="4" fill={ALIEN.tupfen} opacity="0.55" />
+        <ellipse cx="4" cy="-46" rx="5" ry="3" fill={ALIEN.tupfen} opacity="0.55" />
+        <Auge x={-46} laune={laune} blick={blick} />
+        <Auge x={46} laune={laune} blick={blick} />
+        <circle cx="-7" cy="18" r="3" fill={FARBE.tinte} />
+        <circle cx="7" cy="18" r="3" fill={FARBE.tinte} />
+        <ellipse cx="-62" cy="28" rx="11" ry="6" fill={ALIEN.wange} opacity="0.7" />
+        <ellipse cx="62" cy="28" rx="11" ry="6" fill={ALIEN.wange} opacity="0.7" />
+        <path d={MUND[laune]} fill={laune === 'froh' ? '#3b1830' : 'none'} {...STRICH} strokeWidth="4" />
+      </g>
+    </g>
+  );
+}
+
+/** Arm von oben mit Ringelärmel; die Fingerspitzen liegen bei (x, y). */
+export function AlienArm({ x, y, s = 1, laenge = 200, className }: { x: number; y: number; s?: number; laenge?: number; className?: string }): ReactNode {
+  const oben = -58 - laenge;
+  return (
+    <g transform={`translate(${x} ${y}) scale(${s})`}>
+      <g className={className}>
+        {[-20, 0, 20].map((f) => (
+          <path key={f} d={`M${f * 0.8} -40Q${f * 1.5} -22 ${f} -8`} fill="none" stroke={FARBE.tinte} strokeWidth="19" strokeLinecap="round" />
+        ))}
+        <path d={`M-20 ${oben}V-60C-26 -46 -22 -32 0 -32C22 -32 26 -46 20 -60V${oben}Z`} fill={FARBE.pflaume} {...STRICH} strokeWidth="4" />
+        {[-20, 0, 20].map((f) => (
+          <path key={f} d={`M${f * 0.8} -42Q${f * 1.5} -22 ${f} -8`} fill="none" stroke={f === 0 ? ALIEN.hell : FARBE.pflaume} strokeWidth="12.5" strokeLinecap="round" />
+        ))}
+        <path d={`M-25 ${oben}V-86H25V${oben}Z`} fill={FARBE.blaugrau} {...STRICH} strokeWidth="4" />
+        {Array.from({ length: Math.ceil(laenge / 52) }, (_, i) => <rect key={i} x="-23" y={-104 - i * 52} width="46" height="16" fill={FARBE.creme} />)}
+        <path d={`M-25 ${oben}V-86H25V${oben}`} fill="none" {...STRICH} strokeWidth="4" />
+      </g>
+    </g>
+  );
+}
+
+export function MenschBild({ id, haltung, miene, offen, className }: { id: MenschId; haltung?: Haltung; miene?: Miene; offen?: boolean; className?: string }): ReactNode {
+  return <svg className="sk-figur" viewBox="-48 -162 96 166" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><MenschG id={id} haltung={haltung} miene={miene} offen={offen} className={className} /></svg>;
+}
+export function AlienBild({ laune, className }: { laune?: Laune; className?: string }): ReactNode {
+  return <svg className="sk-figur" viewBox="-108 -128 216 206" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><AlienG laune={laune} className={className} /></svg>;
+}
