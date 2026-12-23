@@ -53,6 +53,18 @@ test('Der Knopf sagt für jeden Gegenstand, was Tippen und Halten tun', () => {
   assert.equal(tipp(r), false);
 });
 
+test('So liest es die Anzeige: teile[handeln-mensch].knopf je Figur mit tippen, halten und stand, nie beim Alien', () => {
+  const r = leer(2), bett = stell(r, 'bett', 9, 2);
+  hin(r, 0, 9, 2 + MOEBEL.bett.t / 2 + 0.4, bett);
+  for (const sitz of [1, 2]) {
+    const teil = r.sichtFuer(sitz).teile['handeln-mensch'] as unknown as { knopf: Record<string, Knopf> };
+    assert.deepEqual(Object.keys(teil.knopf), ['0', '1'], 'nach Nummer der Figur');
+    const { tippen, halten, stand } = teil.knopf[0]!;
+    assert.deepEqual({ tippen, halten, stand }, { tippen: 'verstecken', halten: 'ziehen', stand: null });
+  }
+  assert.equal(r.sichtFuer(0).teile['handeln-mensch'], undefined);
+});
+
 test('Was auf dem Knopf steht, geschieht: Kein Angebot läuft ins Leere, und ohne Angebot geschieht nichts', () => {
   const arten: MoebelArt[] = ['bett', 'schrank', 'tisch', 'stuhl', 'vorhang', 'ball', 'decke', 'sofa', 'suppe', 'fernseher', 'teppich', 'wecker', 'pappfigur', 'hocker', 'kommode'];
   const zufall = zufallAus(5);

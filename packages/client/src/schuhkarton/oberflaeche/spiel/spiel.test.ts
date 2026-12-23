@@ -1,7 +1,7 @@
 import { zimmerMitte } from '@brauweg/schuhkarton-kern/haus';
 import { Runde } from '@brauweg/schuhkarton-kern/runde';
 import type { Json, Sicht } from '@brauweg/schuhkarton-kern/typen';
-import { ALIEN, LAERM, WUNSCH } from '@brauweg/schuhkarton-kern/werte';
+import { ALIEN, LAERM, MOEBEL, WUNSCH } from '@brauweg/schuhkarton-kern/werte';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -28,6 +28,15 @@ describe('knopfAus', () => {
     expect(knopfAus(mit({ tippen: 'feder', halten: 'ziehen', stand: 1.7 }))).toEqual({ tippen: 'feder', halten: 'ziehen', stand: 1, nichts: false });
     expect(knopfAus(mit({ tippen: null, halten: null, stand: null })).nichts).toBe(true);
   });
+  it('versteht, was der echte Kern liefert: am Bett tippen zum Verstecken, halten zum Ziehen', () => {
+    const r = new Runde({ startwert: 3, sitze: [{ rolle: 'alien', name: 'A', bot: false }, { rolle: 'mensch', name: 'M', bot: false }, { rolle: 'mensch', name: 'N', bot: false }] });
+    const bett = r.welt.moebel.find((m) => m.art === 'bett')!, figur = r.welt.menschen[0]!;
+    Object.assign(figur, { x: bett.x, z: bett.z + MOEBEL.bett.t / 2 + 0.35, winkel: Math.PI });
+    r.schritt();
+    const s = r.sichtFuer(figur.sitz);
+    expect(s.teile['handeln-mensch']?.knopf).toHaveProperty(String(figur.id));
+    expect(knopfAus(s)).toEqual({ tippen: 'verstecken', halten: 'ziehen', stand: null, nichts: false });
+  });
   it('kommt mit einer unbekannten Tat und mit Unsinn zurecht', () => {
     expect(knopfAus(mit({ tippen: 'zaubern', halten: null }))).toMatchObject({ tippen: 'benutzen', nichts: false });
     for (const quatsch of [7, 'x', [], null] as Json[]) expect(knopfAus(mit(quatsch)).tippen).toBe('benutzen');
@@ -44,6 +53,8 @@ describe('knopfAus', () => {
   });
   it('sagt ohne Auskunft nur, was am Zustand der Figur feststeht', () => {
     const s = sicht('mensch');
+    // Der Kern liefert die Auskunft inzwischen immer. Hier geht es um den Fall, dass sie fehlt.
+    delete s.teile['handeln-mensch'];
     ich(s).zustand = 'versteckt';
     expect(knopfAus(s).tippen).toBe('herauskommen');
   });
