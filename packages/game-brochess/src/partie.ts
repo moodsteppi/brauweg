@@ -233,19 +233,25 @@ export function erstellePartie(
 }
 
 /**
- * Das Zielfeld, das der Bildschirm als „zuletzt gezogen" zeigt. Gleich dem
- * Ziel der Aktion — ausser bei der Chess960-Rochade: Dort heisst das Ziel der
- * Aktion „eigener Turm", der König landet aber auf c oder g. Gezeigt (und
- * gegleitet) wird die Landung des Koenigs.
+ * Der Zug, den der Bildschirm als „zuletzt gezogen" zeigt. Gleich der Aktion —
+ * ausser bei der Chess960-Rochade: Dort heisst das Ziel der Aktion „eigener
+ * Turm", der König landet aber auf c oder g. Gezeigt (und gegleitet) wird die
+ * Landung des Koenigs. Steht er dort schon, bewegt sich nur der Turm; dann ist
+ * es dessen Zug — sonst hiesse es „g1 nach g1" und der Turm spraenge unmarkiert.
  */
-function anzeigeZiel(stellung: Stellung, zug: { von: number; nach: number }, ziel: string): string {
+function anzeigeZug(
+  stellung: Stellung,
+  zug: { von: number; nach: number },
+  aktion: { von: string; nach: string },
+): { von: string; nach: string } {
   const figur = stellung.brett[zug.von]!;
-  const rochade =
-    stellung.chess960 !== undefined && figur.toLowerCase() === 'k' && stellung.brett[zug.nach] !== '' &&
-    (stellung.brett[zug.nach] === 'R' || stellung.brett[zug.nach] === 'r') &&
-    (stellung.brett[zug.nach] === 'R') === (figur === 'K');
-  if (!rochade) return ziel;
-  return feldName(Math.floor(zug.von / 8) * 8 + (zug.nach > zug.von ? 6 : 2));
+  const rochade = stellung.chess960 !== undefined && stellung.brett[zug.nach] === (figur === 'K' ? 'R' : figur === 'k' ? 'r' : null);
+  if (!rochade) return { von: aktion.von, nach: aktion.nach };
+  const reihe = Math.floor(zug.von / 8) * 8;
+  const kurz = zug.nach > zug.von;
+  const koenigsZiel = reihe + (kurz ? 6 : 2);
+  if (koenigsZiel === zug.von) return { von: aktion.nach, nach: feldName(reihe + (kurz ? 5 : 3)) };
+  return { von: aktion.von, nach: feldName(koenigsZiel) };
 }
 
 /** Schluessel fuer die Wiederholungszaehlung; im Drei-Schach mit den Zaehlern (dreischach.ts). */
@@ -403,7 +409,7 @@ export function fuehreAus(
     ...partie,
     stellung,
     wiederholungen: { ...partie.wiederholungen, [schluessel]: wiederholt },
-    letzterZug: { von: aktion.von, nach: anzeigeZiel(partie.stellung, zug, aktion.nach) },
+    letzterZug: anzeigeZug(partie.stellung, zug, aktion),
     ende: dreiSchach
       ? endeNachDreiSchach(stellung, dreiSchach, wiederholt, sitz)
       : modusVon(partie.regeln) === 'huegel'
