@@ -30,7 +30,7 @@ const TEMPO: Partial<Record<Zustandsname, number>> = { laufen: 2.4, schleichen: 
 const TAKT: Partial<Record<Zustandsname, readonly [number, number]>> = {
   stehen: [1, 1.7], laufen: [1, 0.09], schleichen: [1, 0.2], ziehen: [1, 0.17], schieben: [1, 0.17], tragen: [1, 0.1], rennen: [1, 0.075],
   klettern: [1, 0.24], graben: [1.48, 0.185], verstecken: [1.2, 0.55], schlafen: [1.5, 1.2], essen: [1.9, 0.42], sofa: [1.5, 0.45],
-  gehoben: [1, 0.6], zappeln: [1, 0.08], gefangen: [1.2, 0.29], rutschen: [1, 0.15], jubeln: [0.9, 0.12], traurig: [1, 0.75],
+  gehoben: [1, 0.6], zappeln: [1, 0.08], gefangen: [1.016, 0.469], rutschen: [1, 0.15], jubeln: [0.9, 0.12], traurig: [1, 0.75],
   stolpern: [0.12, 0.41], benutzen: [1, 0.27], beleidigt: [1, 0.2],
 };
 
