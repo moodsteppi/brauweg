@@ -697,7 +697,7 @@ export function StartGruppe({
       return;
     }
     if (passt.art === 'zuviel') {
-      melde(tf('sg.meldung.zuViele', { spiel: gewaehlt.name, n: gewaehlt.max }));
+      melde(tn('sg.meldung.zuViele', gewaehlt.max, { spiel: gewaehlt.name }));
       setBlatt('modus');
       return;
     }

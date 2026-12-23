@@ -76,7 +76,8 @@ export default {
   'sg.meldung.nichtAlleBereit': 'Noch nicht alle bereit: Warte auf {name}',
   'sg.meldung.duBereit': 'Du bist bereit — es geht los, sobald die Gruppe startet',
   'sg.meldung.duNichtBereit': 'Nicht mehr bereit',
-  'sg.meldung.zuViele': '{spiel}: höchstens {n} Spieler — anderen Modus wählen',
+  'sg.meldung.zuViele.eins': '{spiel}: höchstens {n} Spieler — anderen Modus wählen',
+  'sg.meldung.zuViele.mehr': '{spiel}: höchstens {n} Spieler — anderen Modus wählen',
   'sg.meldung.raidStart': 'Der Raid konnte nicht starten. Bitte prüfe die Verbindung.',
   'sg.meldung.golfStart': 'Der Golfkurs konnte nicht geöffnet werden.',
   'sg.meldung.serverFehlt': 'Für diesen Tisch wird eine Verbindung zum lokalen Spielserver benötigt.',
@@ -145,7 +146,8 @@ export default {
   'sg.lernen.kegeln': 'Kegeln lernen',
 
   // Was die Kachel über die Gruppengröße sagt (lobby.ts, `passtZu`)
-  'sg.passt.zuViele': 'max. {n} Spieler',
+  'sg.passt.zuViele.eins': 'max. {n} Spieler',
+  'sg.passt.zuViele.mehr': 'max. {n} Spieler',
   'sg.passt.controller': 'Mit Handy-Controllern',
   'sg.passt.schnell': 'Online-Schnellspiel',
   'sg.passt.onlineBis': 'Online · bis {n} Spieler',

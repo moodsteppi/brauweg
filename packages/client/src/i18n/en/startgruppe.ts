@@ -54,8 +54,8 @@ export default {
   'sg.mitBots.oben': 'With',
   'sg.mitBots.unten': 'bots',
   'sg.modus.aendern': 'Change mode',
-  'sg.modus.knopfOben': 'Game mode',
-  'sg.modus.knopfUnten': 'choose',
+  'sg.modus.knopfOben': 'Choose',
+  'sg.modus.knopfUnten': 'game mode',
   'sg.fuellen.mitBots': 'with bots',
   'sg.fuellen.nurIhr': 'just you',
   'sg.fuellen.online': 'online',
@@ -71,7 +71,8 @@ export default {
   'sg.meldung.nichtAlleBereit': 'Not everyone is ready: waiting for {name}',
   'sg.meldung.duBereit': 'You’re ready – it starts as soon as the leader does',
   'sg.meldung.duNichtBereit': 'No longer ready',
-  'sg.meldung.zuViele': '{spiel}: {n} players max – pick another mode',
+  'sg.meldung.zuViele.eins': '{spiel}: {n} player max – pick another mode',
+  'sg.meldung.zuViele.mehr': '{spiel}: {n} players max – pick another mode',
   'sg.meldung.raidStart': 'Couldn’t start the raid. Please check your connection.',
   'sg.meldung.golfStart': 'Couldn’t open the golf course.',
   'sg.meldung.serverFehlt': 'This table needs a connection to the local game server.',
@@ -140,7 +141,8 @@ export default {
   'sg.lernen.kegeln': 'Learn Bowling',
 
   // Was die Kachel über die Gruppengröße sagt (lobby.ts, `passtZu`)
-  'sg.passt.zuViele': 'max. {n} players',
+  'sg.passt.zuViele.eins': 'max. {n} player',
+  'sg.passt.zuViele.mehr': 'max. {n} players',
   'sg.passt.controller': 'Phones as controllers',
   'sg.passt.schnell': 'Online quick play',
   'sg.passt.onlineBis': 'Online · up to {n} players',
@@ -150,7 +152,7 @@ export default {
   'sg.passt.genau': 'fits: {n} players',
   'sg.passt.spanne': '{min}–{max} players',
 
-  // Einzahl wortgleich mit der Mehrzahl: So stand es bisher am Bildschirm.
+  // Anders als im Deutschen braucht die Einzahl hier ein eigenes Wort.
   'sg.spieler.eins': '{n} player',
   'sg.spieler.mehr': '{n} players',
 

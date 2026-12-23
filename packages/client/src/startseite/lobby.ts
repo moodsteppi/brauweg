@@ -308,7 +308,7 @@ export const MODI: readonly Modus[] = [
 
 /** Was die Kachel über die Gruppengröße sagt: passt, Bots füllen auf, zu viele. */
 export function passtZu(modus: Modus, gruppe: number): { art: 'passt' | 'bots' | 'zuviel'; text: string } {
-  if (gruppe > modus.max) return { art: 'zuviel', text: tf('sg.passt.zuViele', { n: modus.max }) };
+  if (gruppe > modus.max) return { art: 'zuviel', text: tn('sg.passt.zuViele', modus.max) };
   if (modus.ziel) {
     // Echtzeit mit eigenem Ziel ist Göttingen Raid (/raid/): online in einer Runde des Servers — „Auf diesem Gerät“
     // hätte nach Solo geklungen. Keine Bot-Zahl auf der Kachel (Robin, 06.12.2026; StartGruppe.test.tsx).
