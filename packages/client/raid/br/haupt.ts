@@ -583,7 +583,6 @@ menueBauen({
   verlassen: () => { location.href = IM_BROWEG ? '/' : location.pathname; },
   laedt: () => !ladeFertig,
   modus: 'solo',
-  modusWechseln: () => {},
 });
 const blick = { gier: ich.blick, neig: 0.08 };
 if (eingabe.geraet === 'touch' || HANDY) document.body.classList.add('touch');

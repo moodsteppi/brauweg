@@ -31,7 +31,8 @@ export class Einblenden {
   private schluessel(m: THREE.Material, o: THREE.Object3D) {
     // ohne material.version: compile() setzt bei durchsichtig + beidseitig selbst needsUpdate (zählt die Version hoch) – mit Version
     // galt dasselbe Material danach als neu, wurde jedes Bild wieder übersetzt (FPS halbiert, `notizen/einblendcheck.cjs`)
-    return `${m.id}.${(o as THREE.InstancedMesh).isInstancedMesh ? 'i' : ''}${(o as THREE.SkinnedMesh).isSkinnedMesh ? 's' : ''}${(o as THREE.Mesh).morphTargetInfluences ? 'm' : ''}`;
+    // `id` setzt three im Konstruktor, @types/three (0.185) führt es bei Material aber nicht auf – deshalb die Typangabe
+    return `${(m as THREE.Material & { readonly id: number }).id}.${(o as THREE.InstancedMesh).isInstancedMesh ? 'i' : ''}${(o as THREE.SkinnedMesh).isSkinnedMesh ? 's' : ''}${(o as THREE.Mesh).morphTargetInfluences ? 'm' : ''}`;
   }
 
   private inSzene(o: THREE.Object3D) {
