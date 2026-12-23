@@ -19196,9 +19196,11 @@ html.tablet.tablet-quer {
   padding-bottom: 14px;
 }
 
-/* Clankrieg: Der gegnerische Name schob den eigenen Stand aus der Karte. */
+/* Clankrieg: Der gegnerische Name schob den eigenen Stand aus der Karte.
+   Zwei Zeilen und nur 4 px Luft, weil sonst bei 360 px schon ein kurzer
+   Name wie „Die Asse“ gekürzt würde. */
 .hb.hb .hb-clan .hb-kr-vs {
-  gap: 10px;
+  gap: 4px;
 }
 .hb.hb .hb-clan .hb-kr-seite.is-gegner {
   min-width: 0;
@@ -19207,10 +19209,12 @@ html.tablet.tablet-quer {
   flex: none;
 }
 .hb.hb .hb-clan .hb-kr-seite small {
+  display: -webkit-box;
   min-width: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 /* hub-neu.css vergrößert mit `::after` die Tippfläche (absolut, über dem
