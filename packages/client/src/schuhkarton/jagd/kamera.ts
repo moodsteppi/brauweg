@@ -1,0 +1,201 @@
+/**
+ * Die zwei Kameras der Fangjagd. Nur Rechnen: kein three.js, kein Browser, damit jede Regel hier geprüft werden kann.
+ *
+ * Mensch: schräg von hinten und frei drehbar. Sie schwenkt beim Laufen sanft nach, bleibt vor den Wänden und schaut beim
+ * Klettern nach oben. Plattformen halten sie nicht auf; was zwischen ihr und der Figur steht, blendet `freiblick.ts` aus.
+ * Alien: folgt der Hand mit rund 15 m Bildbreite, herausgezoomt zeigt sie die ganze Arena.
+ */
+import { EBENE, FEST, flaecheUnter, INNEN, klemme, liegtUeber, TISCH } from '@brauweg/schuhkarton-kern/jagd/arena';
+import type { Punkt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { MENSCH } from '@brauweg/schuhkarton-kern/jagd/werte';
+
+export interface Kameralage {
+  ort: Punkt3;
+  /** Blickrichtung wie bei den Figuren: 0 schaut nach +z, positiv nach +x. */
+  gier: number;
+  /** Bogenmaß, positiv schaut hinab. */
+  neigung: number;
+  /** Senkrechter Bildwinkel in Grad. */
+  oeffnung: number;
+}
+
+/** Auf ±π, damit ein Vergleich zweier Richtungen immer den kurzen Weg nimmt. */
+export const kurz = (w: number): number => Math.atan2(Math.sin(w), Math.cos(w));
+const naehere = (von: number, nach: number, rate: number, dt: number): number => von + (nach - von) * (1 - Math.exp(-rate * dt));
+export const richtungAus = (gier: number, neigung: number): Punkt3 =>
+  ({ x: Math.sin(gier) * Math.cos(neigung), y: -Math.sin(neigung), z: Math.cos(gier) * Math.cos(neigung) });
+
+/** Stick oder Tasten in Weltrichtung, höchstens Länge 1. Wer nach +z schaut, hat rechts von sich -x. */
+export function stickZuWelt(rechts: number, vor: number, gier: number): Punkt {
+  const l = Math.max(1, Math.hypot(rechts, vor)), s = Math.sin(gier), c = Math.cos(gier);
+  return { x: (vor * s - rechts * c) / l + 0, z: (vor * c + rechts * s) / l + 0 };
+}
+
+// ---------------------------------------------------------------- Mensch
+
+/** Was die Kamera von der eigenen Figur wissen muss. */
+export interface Figurenlage extends Punkt3 {
+  winkel: number;
+  tempo: number;
+  amBoden: boolean;
+  /** Hängt an Leiter, Netz oder Seil oder zieht sich hoch. */
+  klettert: boolean;
+  /** Richtung der Wand, an der sie klettert; null, wenn es keine gibt. */
+  wand: number | null;
+}
+
+const ABSTAND = 3.6;
+const AUGE = 1.15;
+const NEIGUNG = 0.28;
+/** Hinab fast senkrecht, damit man die Kante unter sich sieht; hinauf so weit, dass die nächste Ebene ins Bild kommt. */
+const NEIGUNG_VON = -0.75, NEIGUNG_BIS = 1.15;
+const NEIGUNG_KLETTERN = -0.42;
+const JE_PX = 0.0058;
+/** Nach dem Wischen bleibt der Blick erst einmal, wo man ihn hingestellt hat. */
+const RUHE = 0.9;
+/** Bogenmaß je Sekunde. Mehr, und wer nur zur Seite ausweicht, läuft im Kreis. */
+const NACHSCHWENKEN = 0.95;
+/** So weit bleibt sie vor Wand und Boden; größer als die nahe Bildebene samt Ecken, sonst sähe man hindurch. */
+const LUFT = 0.3;
+/** Näher am Kopf füllte die eigene Figur das Bild. */
+export const FIGUR_VERBERGEN = 0.8;
+
+export class Menschkamera {
+  /** Wohin der Spieler schaut; danach richtet sich auch der Stick. */
+  gier = 0;
+  private neigung = NEIGUNG;
+  private ruhe = 1;
+  private klettern = 0;
+  private laenge = ABSTAND;
+  private boden = 0;
+  private blick: Punkt3 | null = null;
+
+  /** Neue Runde, oder die Figur steht plötzlich woanders. */
+  neu(gier?: number): void {
+    this.blick = null;
+    this.klettern = 0;
+    this.ruhe = 1;
+    this.neigung = NEIGUNG;
+    if (gier !== undefined) this.gier = gier;
+  }
+
+  /** Wischen oder ziehen, in Bildpunkten. */
+  drehe(dx: number, dy: number): void {
+    this.gier = kurz(this.gier - dx * JE_PX);
+    this.neigung = klemme(this.neigung + dy * JE_PX, NEIGUNG_VON, NEIGUNG_BIS);
+    this.ruhe = 0;
+  }
+
+  bild(dt: number, f: Figurenlage): Kameralage & { figurZeigen: boolean } {
+    this.ruhe += dt;
+    // Es fängt weich an, sonst risse es den Blick genau in dem Moment herum, in dem man ihn hingestellt hat.
+    const frei = klemme((this.ruhe - RUHE) / 0.6, 0, 1);
+    if (f.klettert && f.wand !== null) this.gier = kurz(this.gier + kurz(f.wand - this.gier) * (1 - Math.exp(-3.5 * frei * dt)));
+    // Der Sinus lässt sie in Ruhe, wenn man auf sie zuläuft: Sonst drehte sie sich mit, und aus Umkehren würde ein Kreis.
+    else if (f.tempo > 0.5) this.gier = kurz(this.gier + Math.sin(f.winkel - this.gier) * klemme(f.tempo / MENSCH.tempo, 0, 1) * NACHSCHWENKEN * frei * dt);
+
+    this.klettern = naehere(this.klettern, f.klettert ? 1 : 0, 3.5, dt);
+    const soll = { x: f.x, y: f.y + AUGE + 0.35 * this.klettern, z: f.z };
+    const b = this.blick;
+    if (!b || Math.hypot(soll.x - b.x, soll.y - b.y, soll.z - b.z) > 4) { this.blick = soll; this.boden = this.bodenUnter(f, soll); } else {
+      b.x = naehere(b.x, soll.x, 18, dt);
+      b.z = naehere(b.z, soll.z, 18, dt);
+      // Die Höhe folgt träger: Beim Hüpfen soll die Figur springen und nicht das Zimmer.
+      b.y = naehere(b.y, soll.y, 9, dt);
+    }
+    const auge = this.blick!, k = this.klettern;
+    const neigung = klemme(this.neigung * (1 - k) + (NEIGUNG_KLETTERN + (this.neigung - NEIGUNG) * 0.7) * k, NEIGUNG_VON, NEIGUNG_BIS);
+
+    const r = richtungAus(this.gier, neigung), frei3 = freierWeg(auge, { x: -r.x, y: -r.y, z: -r.z }, ABSTAND);
+    // Heran sofort, sonst steckte sie ein paar Bilder lang in der Wand; zurück langsam, sonst pumpte das Bild an jeder Ecke.
+    this.laenge = frei3 < this.laenge ? frei3 : naehere(this.laenge, frei3, 4, dt);
+    const l = this.laenge, ort = { x: auge.x - r.x * l, y: auge.y - r.y * l, z: auge.z - r.z * l };
+    // Mit dem Rücken zur Wand steigt sie, statt der Figur in den Nacken zu kriechen.
+    ort.y += (1 - l / ABSTAND) * 0.9;
+    this.boden = naehere(this.boden, this.bodenUnter(f, ort), 12, dt);
+    ort.y = Math.max(ort.y, this.boden + LUFT);
+
+    const waagerecht = Math.hypot(auge.x - ort.x, auge.z - ort.z);
+    return {
+      ort, gier: this.gier, oeffnung: 62,
+      neigung: Math.atan2(ort.y - auge.y, Math.max(0.12, waagerecht)),
+      figurZeigen: Math.hypot(ort.x - f.x, ort.y - f.y - 0.6, ort.z - f.z) > FIGUR_VERBERGEN,
+    };
+  }
+
+  /** Worunter sie nicht darf: die Fläche, auf der die Figur steht, sonst schaute sie von unten durch deren Pappe. */
+  private bodenUnter(f: Figurenlage, ort: Punkt): number {
+    return flaecheUnter(ort.x, ort.z, f.amBoden ? f.y + 0.2 : Math.min(f.y, this.boden) + 0.2)?.y ?? EBENE.e0;
+  }
+}
+
+/** Wie weit es von `von` in Richtung `r` geht, bis eine Wand kommt. Vorn hört die Arena auf, aber nicht das Zimmer. */
+export function freierWeg(von: Punkt3, r: Punkt3, weit: number): number {
+  // Wer dicht an der Wand steht, ist ihr näher als die Kamera darf; dann zählt sein eigener Platz als Grenze.
+  const grenze = (o: number, d: number, a: number, b: number): number =>
+    Math.abs(d) < 1e-6 ? weit : Math.max(0, ((d > 0 ? Math.max(b, o) : Math.min(a, o)) - o) / d);
+  const aussen = !(von.x >= INNEN.x0 && von.x <= INNEN.x1 && von.z >= INNEN.z0);
+  const x = aussen ? TISCH : INNEN;
+  return Math.min(weit, grenze(von.x, r.x, x.x0 + LUFT, x.x1 - LUFT), grenze(von.z, r.z, x.z0 + LUFT, TISCH.z1 - LUFT));
+}
+
+// ---------------------------------------------------------------- Alien
+
+const ALIEN_NEIGUNG = 0.98;
+const ALIEN_OEFFNUNG = 36;
+export const BILDBREITE = 15;
+/** Auf dieser Höhe ist das Bild `BILDBREITE` breit: knapp unter E1, dort wird am meisten gegriffen. */
+const ZIELHOEHE = 2.2;
+/** In diesem Teil des Bildes zieht die Hand die Kamera nicht mit. Ohne ihn liefe das Bild bei jedem Zucken los. */
+const RUHEFELD = 0.42;
+const HALB = Math.tan((ALIEN_OEFFNUNG * Math.PI) / 360);
+
+export class Alienkamera {
+  uebersicht = false;
+  private x: number = (INNEN.x0 + INNEN.x1) / 2;
+  private z = 6;
+  private weite = 0;
+  private gestellt = false;
+
+  neu(): void { this.gestellt = false; this.uebersicht = false; this.weite = 0; }
+
+  bild(dt: number, hand: Punkt, seiten: number): Kameralage {
+    const hoch = BILDBREITE / seiten, s = Math.sin(ALIEN_NEIGUNG), c = Math.cos(ALIEN_NEIGUNG);
+    const halbB = (BILDBREITE / 2) * RUHEFELD, halbT = (hoch / 2 / s) * RUHEFELD;
+    let x = klemme(this.x, hand.x - halbB, hand.x + halbB), z = klemme(this.z, hand.z - halbT, hand.z + halbT);
+    // Der Rand hält sie an: Ein Streifen Tisch bleibt sichtbar, mehr nicht. Oben ist es die Rückwand, unten der Fuß der Gläser.
+    x = zwischen(x, INNEN.x0 - 0.8 + BILDBREITE / 2, INNEN.x1 + 0.8 - BILDBREITE / 2);
+    z = zwischen(z, INNEN.z0 + (hoch / 2 - (EBENE.rand + 0.4 - ZIELHOEHE) * c) / s, INNEN.z1 + 0.6 - (hoch / 2 - ZIELHOEHE * c) / s);
+    const folge = this.gestellt ? 3.2 : Infinity;
+    this.x = folge === Infinity ? x : naehere(this.x, x, folge, dt);
+    this.z = folge === Infinity ? z : naehere(this.z, z, folge, dt);
+    this.gestellt = true;
+    this.weite = naehere(this.weite, this.uebersicht ? 1 : 0, 6, dt);
+
+    const w = this.weite, breitAlles = INNEN.x1 + 2.4, hochAlles = (INNEN.z1 + 1.6) * s + EBENE.rand * c;
+    const nah = BILDBREITE / (2 * HALB * seiten), fern = Math.max(breitAlles / (2 * HALB * seiten), hochAlles / (2 * HALB)) + 4;
+    const d = nah + (fern - nah) * w, y = ZIELHOEHE + 0.8 * w;
+    const zx = this.x + (12 - this.x) * w, zz = this.z + (5.6 - this.z) * w;
+    return { ort: { x: zx, y: y + d * s, z: zz + d * c }, gier: Math.PI, neigung: ALIEN_NEIGUNG, oeffnung: ALIEN_OEFFNUNG };
+  }
+}
+/** Passt der Bereich nicht hinein, gilt seine Mitte. */
+const zwischen = (w: number, a: number, b: number): number => (a > b ? (a + b) / 2 : klemme(w, a, b));
+
+const HOEHEN = [...new Set(FEST.map((f) => f.y))].sort((a, b) => b - a);
+/**
+ * Worauf ein Sehstrahl zuerst trifft, als Ort für die Hand. Von oben nach unten: Wer auf die Plattform zeigt, meint die
+ * Plattform und nicht den Boden dahinter, den eine einzige Ebene bei y = 0 träfe.
+ */
+export function strahlAufArena(ort: Punkt3, r: Punkt3): Punkt | null {
+  if (r.y > -1e-3) return null;
+  let boden: Punkt | null = null;
+  for (const h of HOEHEN) {
+    const t = (h - ort.y) / r.y;
+    if (t <= 0) continue;
+    const x = ort.x + r.x * t, z = ort.z + r.z * t;
+    if (h > EBENE.e0 && FEST.some((f) => f.y === h && liegtUeber(f, x, z))) return { x, z };
+    boden = { x, z };
+  }
+  return boden && { x: klemme(boden.x, TISCH.x0, TISCH.x1), z: klemme(boden.z, TISCH.z0, TISCH.z1) };
+}
