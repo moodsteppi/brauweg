@@ -2,9 +2,8 @@
  * Alle Spielzahlen an EINER Stelle. Wer eine Zahl in einer Regeldatei schreibt, macht sie für das
  * Ausbalancieren unsichtbar; deshalb gehört auch eine Zahl, die nur ein Teil braucht, hierher.
  *
- * Die Zahlen sind erste Schätzungen aus dem Konzept. Mit Bots gemessen und danach eingestellt sind sechs: MENSCH.tempoTisch,
- * ALIEN.wachDauer, TURM.wandAbstand, TUNNEL.lautstaerke, PAKET_WEG.schuettelSperre, WECKWERT.schwelle
- * (test/ausgleich-simulation.ts, Zahlen in docs/SCHUHKARTON.md). Mit Menschen erprobt ist noch keine.
+ * Die Zahlen sind erste Schätzungen aus dem Konzept. Mit Bots gemessen und danach eingestellt sind drei: MENSCH.tempoTisch,
+ * TUNNEL.lautstaerke, WECKWERT.schwelle (test/ausgleich-simulation.ts, Zahlen in docs/SCHUHKARTON.md). Mit Menschen erprobt ist noch keine.
  */
 import type {
   GeschenkArt, Gewicht, Material, Menschenzahl, MoebelArt, Tag, Viertel, WunschArt, Zahlen, Zimmer,
@@ -35,8 +34,8 @@ export const MENSCH = {
   tempoTragen: 1.9,
   tempoZiehenMittel: 1.0,
   tempoZiehenSchwer: 0.7,
-  /** Langsamer als im Haus: Sonst ist die Kante erreicht, bevor der Becher ein zweites Mal fällt. */
-  tempoTisch: 1.6,
+  /** Nicht unter dem Tempo im Haus, auch wenn das dem Alien hülfe: So entschieden im Dezember 2026. */
+  tempoTisch: 2.4,
   /** Zusatz beim Ziehen nach Suppe oder Sofa. */
   kraftFaktor: 1.6,
   kraftDauer: 20,
@@ -57,7 +56,7 @@ export const ALIEN = {
   /** Griff ins Regal: so lange schaut es weg. */
   wegschauen: 4,
   /** Nach dem Wecken so lange wach. */
-  wachDauer: 8,
+  wachDauer: 5,
   wandTempo: 1.6,
   hebenDauer: 6,
   pruefenDauer: 1.6,
@@ -198,8 +197,7 @@ export const EINRICHTUNG: readonly { art: MoebelArt; x: number; z: number; viert
 /** Hier stehen die Menschen zu Beginn, alle in Zimmer 1. */
 export const STARTPLAETZE = [{ x: 2.6, z: 1.6 }, { x: 3.6, z: 1.8 }, { x: 4.6, z: 2.4 }] as const;
 
-/** `wandAbstand`: Die Bots schieben bis auf 0,35 heran (bots/werte.ts). Darunter bauen sie kaum noch einen Turm. */
-export const TURM = { stufen: 3, wandAbstand: 0.37, kletterZeit: 3 } as const;
+export const TURM = { stufen: 3, wandAbstand: 0.5, kletterZeit: 3 } as const;
 export const TUNNEL = { reichweite: 0.7, lautstaerke: 0.27 } as const;
 export const PAKET = { abNacht: 1 as Tag, abholzeit: 12 } as const;
 
@@ -241,7 +239,7 @@ export const TUNNEL_WEG = {
 export const PAKET_WEG = {
   schuettelDauer: 1.5,
   /** So kurz vor dem Abholen wird nicht mehr geschüttelt: das Fenster für einen mutigen Einstieg. */
-  schuettelSperre: 1.2,
+  schuettelSperre: 4,
   /** Am letzten Tag kommt kein Morgen mehr; dann geht die Kiste so lange nach der Lieferung hinaus. */
   fristLetzterTag: 30,
   laermSchuetteln: 0.5,

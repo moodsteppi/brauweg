@@ -44,6 +44,8 @@ export interface Messung extends Fall {
   hinaus: Record<Weg, number>; entkommen: Record<Weg, number>;
   /** Über die Kante erst in der Nachspielzeit nach dem letzten Tag. */
   nachspiel: number;
+  /** Bei Nacht: wie oft geweckt, wie viele hinauskamen, wie viele davon gefangen wurden. */
+  geweckt: number; nachtsHinaus: number; nachtsGefangen: number;
   gefangen: number; pruefungen: number; falsch: number; geschuettelt: number; wuensche: number;
   dinge: Partial<Record<GeschenkArt, number>>;
   /** Fächer im offenen Regal, in denen nichts lag. Muss 0 sein, sonst ist ein Wunsch nicht erfüllbar. */
@@ -61,9 +63,9 @@ export function messe(startwert: number, { menschen, wahl, regal }: Fall): Messu
   const r = runde(menschen, startwert, true), { welt } = r, wuerfel = zufallAus(startwert * 7919 + 3);
   const m: Messung = {
     startwert, menschen, wahl, regal, fehler: null, ergebnis: null, sekunden: 0, herzen: 0, hinaus: { turm: 0, tunnel: 0, paket: 0 },
-    entkommen: { turm: 0, tunnel: 0, paket: 0 }, nachspiel: 0, gefangen: 0, pruefungen: 0, falsch: 0, geschuettelt: 0, wuensche: 0, dinge: {}, leereFaecher: 0,
+    entkommen: { turm: 0, tunnel: 0, paket: 0 }, nachspiel: 0, geweckt: 0, nachtsHinaus: 0, nachtsGefangen: 0, gefangen: 0, pruefungen: 0, falsch: 0, geschuettelt: 0, wuensche: 0, dinge: {}, leereFaecher: 0,
   };
-  const schon = new Set<GeschenkArt>(), weg = new Map<number, Weg>();
+  const schon = new Set<GeschenkArt>(), weg = new Map<number, Weg>(), nachts = new Set<number>();
   // Direkt aus der Runde statt über eine Sicht: Die müsste für jeden Takt mit einem Geräusch neu gebaut werden.
   const gemerkt = (): readonly { ereignis: Ereignis }[] => (r as unknown as { gemerkt: { ereignis: Ereignis }[] }).gemerkt;
   let bravAmTag = 0, gelesen = 0;
@@ -92,9 +94,14 @@ export function messe(startwert: number, { menschen, wahl, regal }: Fall): Messu
       if (r.letztesEreignis === gelesen) continue;
       for (const { ereignis: e } of gemerkt()) {
         if (e.nr <= gelesen) continue;
-        if (e.art === 'draussen') { m.hinaus[e.weg]++; weg.set(e.mensch, e.weg); }
+        if (e.art === 'draussen') {
+          m.hinaus[e.weg]++;
+          weg.set(e.mensch, e.weg);
+          if (welt.uhr.phase === 'nacht') { m.nachtsHinaus++; nachts.add(e.mensch); } else nachts.delete(e.mensch);
+        }
         else if (e.art === 'entkommen') { m.entkommen[weg.get(e.mensch)!]++; if (welt.uhr.phase === 'tischflucht') m.nachspiel++; }
-        else if (e.art === 'gefangen') m.gefangen++;
+        else if (e.art === 'gefangen') { m.gefangen++; if (nachts.has(e.mensch)) m.nachtsGefangen++; }
+        else if (e.art === 'geweckt') m.geweckt++;
         else if (e.art === 'geprueft') { m.pruefungen++; if (!e.gefunden) m.falsch++; }
         else if (e.art === 'kisteGeschuettelt') m.geschuettelt++;
         else if (e.art === 'wunschErfuellt') {
@@ -132,6 +139,7 @@ export function auswerten(alle: readonly Messung[]) {
     durchFlucht: mit((m) => m.ergebnis?.grund === 'entkommen'), durchHerzen: mit((m) => m.ergebnis?.grund === 'zuWenigHerzen'),
     hinaus, entkommen, anteil: Object.fromEntries(WEGE.map((w) => [w, prozent(entkommen[w], frei)])) as Record<Weg, number>,
     tischflucht: { hinaus: draussen, geschafft: frei, quote: prozent(frei, draussen), gefangen: summe(alle.map((m) => m.gefangen)), nachspiel: summe(alle.map((m) => m.nachspiel)) },
+    nacht: { geweckt: je((m) => m.geweckt), hinaus: summe(alle.map((m) => m.nachtsHinaus)), gefangen: summe(alle.map((m) => m.nachtsGefangen)) },
     pruefungen: je((m) => m.pruefungen), falsch: je((m) => m.falsch), falschAnteil: prozent(summe(alle.map((m) => m.falsch)), summe(alle.map((m) => m.pruefungen))),
     geschuettelt: je((m) => m.geschuettelt), wuensche: je((m) => m.wuensche), herzen: je((m) => m.herzen),
     dauer: rund(summe(zeiten) / n), dauerMitte: rund(zeiten[Math.floor(n / 2)] ?? 0),
@@ -141,10 +149,10 @@ export function auswerten(alle: readonly Messung[]) {
 }
 export type Bilanz = ReturnType<typeof auswerten>;
 
-const KOPF = ['Menschen', 'Regal', 'Wahl', 'Runden', 'Alien %', 'Menschen % (Flucht / Herzen)', 'Turm %', 'Tunnel %', 'Paket %', 'Fluchten (hinaus, geschafft)', 'Prüfungen, falsch', 'Herzen', 'Dauer s', 'ohne Material %', 'ohne Seil %', 'ohne Löffel und Feder %'];
+const KOPF = ['Menschen', 'Regal', 'Wahl', 'Runden', 'Alien %', 'Menschen % (Flucht / Herzen)', 'Turm %', 'Tunnel %', 'Paket %', 'Fluchten (hinaus, geschafft)', 'Nachts: geweckt je Runde, hinaus, gefangen', 'Prüfungen, falsch', 'Herzen', 'Dauer s', 'ohne Material %', 'ohne Seil %', 'ohne Löffel und Feder %'];
 export const zeile = (f: Fall, b: Bilanz): string => [
   f.menschen, f.regal, f.wahl, b.runden, b.siegAlien, `${b.siegMenschen} (${b.durchFlucht} / ${b.durchHerzen})`, b.anteil.turm, b.anteil.tunnel, b.anteil.paket,
-  `${b.tischflucht.hinaus}, ${b.tischflucht.geschafft} (${b.tischflucht.quote} %)`, `${b.pruefungen}, ${b.falsch} (${b.falschAnteil} %)`, b.herzen, b.dauer, b.ohneMaterial, b.ohneSeil, b.ohneGrabwerkzeug,
+  `${b.tischflucht.hinaus}, ${b.tischflucht.geschafft} (${b.tischflucht.quote} %)`, `${b.nacht.geweckt}, ${b.nacht.hinaus}, ${b.nacht.gefangen}`, `${b.pruefungen}, ${b.falsch} (${b.falschAnteil} %)`, b.herzen, b.dauer, b.ohneMaterial, b.ohneSeil, b.ohneGrabwerkzeug,
 ].join(' | ');
 
 // ---------------------------------------------------------------- Programm

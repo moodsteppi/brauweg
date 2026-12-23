@@ -19,7 +19,7 @@ Sichtbar ist das Spiel auf Staging und in der Entwicklung, in der Produktion nic
   ab Tag 2 zwei, ab Tag 3 drei.
 - **Wünsche.** Morgens wählen die Menschen zwei von vier Wünschen, sonst entscheidet der Zufall. Zu jedem Wunsch
   hat das Alien drei Dinge, von brav bis gefährlich, aber höchstens ein braves je Tag. Der Griff ins Regal kostet 4 s Wegschauen.
-- **Nacht.** Das Alien schläft. Lärm weckt es, dann hat es 8 s Taschenlampe.
+- **Nacht.** Das Alien schläft. Lärm weckt es, dann hat es 5 s Taschenlampe.
 - **Sicht.** Das Alien sieht nur einen Bereich scharf, und seine eigene Hand verdeckt ihn. Decke, Vorhang und Schrank
   verstecken. Es kann Decken wegnehmen, eine Wand abheben und das Haus drehen.
 - **Prüfen und Heben.** 1, 2 oder 2 Prüfungen am Tag (bei 1, 2, 3 Menschen), eine falsche kostet ein Herz. Jeden
