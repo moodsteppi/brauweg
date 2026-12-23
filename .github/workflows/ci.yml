@@ -341,6 +341,13 @@ jobs:
     if: ${{ !startsWith(github.head_ref, 'rueckfluss-') }}
     name: Bauen und prüfen
     runs-on: ubuntu-latest
+    # Ohne Grenze laeuft ein haengender Testprozess sechs Stunden — so lange
+    # gibt GitHub einem Job von sich aus. Am 23.12.2026 wartete `node --test`
+    # lokal ewig auf drei Dateien, deren Datenbank niemand schloss (behoben in
+    # test/helpers.ts); in der CI haette das sechs Stunden Kontingent
+    # gekostet statt eines roten Hakens. Die laengsten Laeufe vorher lagen bei
+    # gut einer Stunde, die Grenze liegt deutlich darueber.
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
 
@@ -366,10 +373,23 @@ jobs:
       # `-o pipefail`; sonst wäre der Exit-Code der von `tee`, also immer 0,
       # und ein roter Test käme als grüner Haken durch. Das ist die teuerste
       # Art, eine Prüfstrecke kaputtzumachen: Sie sieht weiter aus wie eine.
+      #
+      # `test:ci` statt `npm test` (23.12.2026): `npm test` baut jedes Paket
+      # vor seinen Tests ein zweites Mal (58 s) und geht die Pakete
+      # nacheinander ab — der Client wartete 20 Minuten auf den Server.
+      # `werkzeug/tests-parallel.mjs` führt denselben Testbefehl ohne das
+      # Bauen aus, in zwei Bahnen auf diesem 4-Kern-Rechner. Ein Job bleibt es:
+      # mehr Jobs hießen mehr Checkout, npm ci und Bau — also mehr Minuten.
+      #
+      # Zeitmessungen vertragen keine Nachbarn: Der erste Lauf mit zwei Bahnen
+      # (51399720350) war nur rot, weil der Stadtplan von BroSiedler neben den
+      # Servertests 66,6 statt rund 20 ms brauchte. Solche Dateien stehen in
+      # `tests-parallel.mjs` unter ALLEIN und laufen einzeln, wenn alle Bahnen
+      # fertig sind — im selben Schritt, mit derselben Grenze und Zählung.
       - name: Tests
         id: tests
         shell: bash
-        run: npm test 2>&1 | tee pruefstand.log
+        run: npm run test:ci 2>&1 | tee pruefstand.log
 
       # Die Zählung stand bis zum 19.09.2026 in `CLAUDE.md` und
       # `docs/STAND.md`, und jede Aufgabe schrieb sie fort. An dem Tag liefen

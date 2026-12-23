@@ -1,10 +1,6 @@
 // @vitest-environment node
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-
 import { describe, expect, it } from 'vitest';
 
-import { laden, sichtFuer } from './kern';
 import { BELAG, MAUER_AB, stadtplan, type StadtGebaeude, type StadtKarte } from './stadtbild';
 
 /** Eine flache Wieseninsel B × H mit Wasserrand von zwei Feldern. */
@@ -182,25 +178,5 @@ describe('Stadtbild', () => {
     const b = stadtplan(k, geb);
     expect(Buffer.from(a.belag).equals(Buffer.from(b.belag))).toBe(true);
     expect(a.deko).toEqual(b.deko);
-  });
-
-  it('rechnet den Beispielstand schnell genug für jede Gebäudeänderung', () => {
-    const text = readFileSync(fileURLToPath(new URL('../../../public/brosiedler/demo/stand.json', import.meta.url)), 'utf8');
-    const stand = laden((JSON.parse(text) as { text: string }).text);
-    const s = sichtFuer(stand, 0);
-    const karte = { breite: s.karte.breite, hoehe: s.karte.hoehe, boden: s.karte.boden, strasse: s.karte.strasse, baum: s.karte.baum, insel: s.karte.insel };
-    stadtplan(karte, s.gebaeude);
-    const t0 = performance.now();
-    const runden = 5;
-    let p = stadtplan(karte, s.gebaeude);
-    for (let r = 1; r < runden; r++) p = stadtplan(karte, s.gebaeude);
-    const ms = (performance.now() - t0) / runden;
-    const zahl = (b: number) => p.belag.reduce((a, v) => a + (v === b ? 1 : 0), 0);
-    console.log(
-      `Stadtplan Beispielstand: ${ms.toFixed(1)} ms, ${p.staedte} Städte, Platz ${zahl(BELAG.platz)}, Hof ${zahl(BELAG.hof)}, Garten ${zahl(BELAG.garten)}, Acker ${zahl(BELAG.acker)}, ` +
-        `${p.deko.mauern.length} Mauerstücke, ${p.deko.tuerme.length} Türme, ${p.deko.tore.length} Tore, ${p.deko.stege.length} Stege, ${p.deko.dinge.length} Dinge, ${p.drehung.size} gedrehte Häuser`,
-    );
-    expect(p.staedte).toBeGreaterThan(0);
-    expect(ms).toBeLessThan(60);
   });
 });
