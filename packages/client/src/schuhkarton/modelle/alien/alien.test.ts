@@ -261,6 +261,10 @@ describe('Kleinteile', () => {
     expect(stimmungAus(' Verliebt ')).toBe('verliebt');
     expect(stimmungAus('neugierig')).toBe('neugierig');
     expect(stimmungAus('gibt-es-nicht')).toBe('ruhig');
+    // Namen des Regelkerns (AlienStimmung in schuhkarton-kern/typen)
+    expect(stimmungAus('schlaeft')).toBe('schlafend');
+    expect(stimmungAus('suchend')).toBe('misstrauisch');
+    expect(stimmungAus('traurig')).toBe('beleidigt');
   });
 
   it('blendet den Sichtkreis ganz aus, damit er dann nichts kostet', () => {

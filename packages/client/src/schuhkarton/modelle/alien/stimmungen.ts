@@ -251,12 +251,17 @@ export const BILDER: Record<Stimmung, Stimmungsbild> = {
   }),
 };
 
+/** Der Regelkern (AlienStimmung) sagt es gröber; ohne diese Zuordnung bliebe das Alien nachts sitzen. */
+const AUS_DEM_KERN: Record<string, Stimmung> = { schlaeft: 'schlafend', suchend: 'misstrauisch', traurig: 'beleidigt' };
+
 /**
  * Name aus Netz oder Oberfläche in eine Stimmung übersetzen. „muede“ gilt wie
  * „müde“; Unbekanntes wird ruhig statt zum Absturz — ein neuer Servername darf
  * kein Alien ohne Gesicht erzeugen.
  */
 export function stimmungAus(name: string): Stimmung {
-  const n = name.trim().toLowerCase().replace('ue', 'ü');
+  const roh = name.trim().toLowerCase();
+  if (Object.hasOwn(AUS_DEM_KERN, roh)) return AUS_DEM_KERN[roh]!;
+  const n = roh.replace('ue', 'ü');
   return (STIMMUNGEN as readonly string[]).includes(n) ? (n as Stimmung) : 'ruhig';
 }
