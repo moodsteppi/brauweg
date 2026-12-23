@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { stecktFest } from '../src/alien-hand.js';
 import { LAENGSTE_RUNDE, uebergangRest } from '../src/phasen.js';
 import type { Runde } from '../src/runde.js';
 import { aufDenTisch } from '../src/welt.js';
@@ -69,6 +70,18 @@ test('Zwischen Tag und Nacht verliert niemand etwas', () => {
   takte(r, sek(ZEITEN.nacht) + 2);
   assert.equal(r.welt.uhr.phase, 'tag');
   assert.deepEqual([r.welt.herzen, a!.material, a!.kraftBis, b!.ort, r.welt.wege.tunnel[0]!.gegraben, r.welt.moebel.length], [3, ['seil'], kraftBis, 'tisch', 12, moebel]);
+});
+
+test('Öffnet sich ein Zimmer, klemmt die neue Zwischenwand niemanden ein, auch nicht neben dem Schrank', () => {
+  const r = runde(3);
+  springe(r, 'nacht', 1);
+  // Zwischen Schrank und Kartonrand ist gerade Platz für eine Figur, neben der dickeren Wand nicht mehr.
+  const f = Object.assign(r.welt.menschen[0]!, { x: 5.75, z: 0.25 });
+  assert.equal(stecktFest(r.welt, f), false);
+  while (r.welt.uhr.phase === 'nacht') r.schritt();
+  assert.equal(r.welt.zimmer, 2);
+  assert.equal(stecktFest(r.welt, f), false);
+  assert.ok(Math.hypot(f.x - 5.75, f.z - 0.25) < 1.5, 'sie steht gleich daneben');
 });
 
 test('Letzter Gong: Wer schon klettert, darf zu Ende klettern', () => {

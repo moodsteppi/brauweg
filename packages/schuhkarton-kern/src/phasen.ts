@@ -15,10 +15,11 @@
  *  - nur der letzte Gong beendet die Welt. Wer dann schon klettert oder gerade geprüft wird, bekommt bis zu
  *    UEBERGANG.nachlauf Sekunden, damit die Runde nicht mitten in der Handlung abreißt.
  *
- * Schreibt: welt.uhr, welt.zimmer, welt.alien.schlaeft. Liest: welt.ergebnis (steht es fest, folgt `ende`).
+ * Schreibt: welt.uhr, welt.zimmer, welt.alien.schlaeft; den Ort einer Figur nur, wenn die neue Zwischenwand sie träfe. Liest: welt.ergebnis (steht es fest, folgt `ende`).
  * Meldet: phase, zimmerOffen. Das Ereignis `ende` meldet runde.ts, weil wertung.ts erst später im Takt
  * über den Ausgang entscheidet. Zahlen: ZEITEN, ZIMMER_AM_TAG, UEBERGANG.
  */
+import { menschenFreistellen } from './alien-hand.js';
 import type { Kontext, Phase, RegelteilFabrik, Tag, Welt } from './typen.js';
 import { UEBERGANG, ZEITEN, ZIMMER_AM_TAG } from './werte.js';
 
@@ -42,6 +43,9 @@ function wechsle(k: Kontext, phase: Phase, tag: Tag): void {
   k.melde({ art: 'phase', phase, tag });
   if (phase === 'tag' && ZIMMER_AM_TAG[tag] !== welt.zimmer) {
     welt.zimmer = ZIMMER_AM_TAG[tag];
+    // Wo eben noch der Karton aufhörte, steht nun eine Zwischenwand. Sie ist dicker als der Rand vorher und klemmte ein, wer
+    // dort in einer engen Lücke stand.
+    menschenFreistellen(welt);
     k.melde({ art: 'zimmerOffen', zimmer: welt.zimmer });
   }
 }
