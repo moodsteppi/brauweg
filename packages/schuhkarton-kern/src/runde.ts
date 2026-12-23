@@ -193,6 +193,7 @@ export class Runde {
     return {
       welt, zahlen, sitze, zufall,
       melde: (e) => this.melde(e),
+      ereignisseSeit: (nr) => this.gemerkt.filter((g) => g.ereignis.nr > nr).map((g) => g.ereignis),
       geraeusch: (art, x, z, staerke, von = null) => {
         const s = klemme(staerke, 0, 1);
         welt.laerm.geraeusche.push({ id: this.naechstesGeraeusch++, art, x, z, staerke: s, um: welt.zeit, von });
