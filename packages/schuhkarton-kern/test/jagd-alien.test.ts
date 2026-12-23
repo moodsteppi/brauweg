@@ -184,6 +184,15 @@ describe('Greifen', () => {
     assert.equal(gemeldet(r, 'griffAnlauf').length, 0);
   });
 
+  it('folgt der Finger einem Rennenden, beginnt der Griff trotzdem, auch wenn das Gerät nur jeden dritten Takt sendet', () => {
+    for (const alle of [1, 3]) {
+      const r = runde();
+      handUeber(r, { x: 4, z: 6.5 }, false);
+      for (let i = 0; i < 20; i++) { if (i % alle === 0) hand(r, { x: 4 + i * MENSCH.tempo * DT, z: 6.5 }, i >= 10); r.schritt(); }
+      assert.equal(gemeldet(r, 'griffAnlauf').length, 1, `alle ${alle} Takte`);
+    }
+  });
+
   it('am besetzten Glas dauert der Anlauf 0,9 s, am leeren nicht', () => {
     for (const besetzt of [true, false]) {
       const r = runde(3), nah = { x: 6.5, y: 0, z: 10.8 };

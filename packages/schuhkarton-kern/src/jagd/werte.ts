@@ -161,10 +161,10 @@ export const ALIEN = {
   /** Meter je Sekunde im Quadrat. Aus dem Stand braucht die Hand damit 0,2 s bis zum Höchsttempo. */
   handKraft: 60,
   /**
-   * Erst wenn die Hand so nah am Finger ist, beginnt der Anlauf: Ein schneller Wisch greift nicht unterwegs. Wer einem
-   * Rennenden folgt, hinkt ihm mit handKraft rund 0,4 m nach; kleiner als das griffe die Hand dabei nie.
+   * Erst wenn die Hand so nah am Finger ist, beginnt der Anlauf: Ein schneller Wisch greift nicht unterwegs. Folgt der Finger
+   * einem Rennenden, hinkt die Hand mit handKraft 0,15 m nach; darunter griffe sie dabei nie.
    */
-  angekommen: 0.5,
+  angekommen: 0.3,
   /** Verzeihen beim Zielen: Wer oder was in diesem Abstand vom Finger ist (bis zum Rand gemessen), gilt als gemeint. */
   umkreis: 0.8,
   /** So hoch schwebt die Hand über der obersten Fläche. */
