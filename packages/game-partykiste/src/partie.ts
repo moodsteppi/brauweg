@@ -118,6 +118,7 @@ import { baueZufall, ganzzahl, gemischt, rundenSaat } from './zufall.js';
 import { tippeWeiter, type LetzterWurf } from './weiter-warten.js';
 import {
   TISCHOEFFNER,
+  folgeVon,
   gewollteInhaltsHaerte,
   lagerPlaetze,
   modusVon,
@@ -730,11 +731,6 @@ export interface RundenKontext {
 /** Der Kontext fuer Runde `nr` einer laufenden Partie. */
 function rundenKontext(partie: Pick<PartykistePartie, 'runden' | 'lager' | 'botSitze'>, nr: number): RundenKontext {
   return { runden: partie.runden, folge: reihumFolge(partie.lager, nr), botSitze: partie.botSitze };
-}
-
-/** Die Reihum-Folge der laufenden Runde. */
-function folgeVon(partie: PartykistePartie): readonly number[] | undefined {
-  return reihumFolge(partie.lager, partie.rundeNr);
 }
 
 /**
@@ -1742,7 +1738,7 @@ export function weiter(partie: PartykistePartie): PartykistePartie {
       /* Wer dran war, ist weg: im Kreis weiter, die Nennungen bleiben. */
       stand = {
         ...stand,
-        runde: { ...runde, amZug: naechsterImKreis(stand.sitze, stand.ausgestiegen, runde.amZug) },
+        runde: { ...runde, amZug: naechsterImKreis(stand, runde.amZug) },
       };
       continue;
     }

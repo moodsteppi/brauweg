@@ -396,6 +396,18 @@ export function reihumFolge(lager: readonly number[] | null | undefined, nr: num
 }
 
 /**
+ * Die Reihum-Folge der LAUFENDEN Runde — die eine Stelle, die alle
+ * Reihum-Spiele fragen: die einmal herum (partie.ts) und die im Kreis
+ * (`naechsterImKreis`/`vorigerImKreis` in ohne-uhr.ts).
+ */
+export function folgeVon(partie: {
+  readonly lager?: readonly number[] | null;
+  readonly rundeNr: number;
+}): readonly number[] | undefined {
+  return reihumFolge(partie.lager, partie.rundeNr);
+}
+
+/**
  * Welche Sitze der Oeffner gerade ins andere Lager setzen darf: jeder, nur
  * nicht der letzte Anwesende eines Lagers. Ein Lager ohne einen einzigen
  * Anwesenden spielt nicht mit, sondern nur noch Punkte ab.

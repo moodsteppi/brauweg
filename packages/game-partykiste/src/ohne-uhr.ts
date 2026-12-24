@@ -34,6 +34,7 @@
  * Mehrheit, die er nie bekommt.
  */
 
+import { folgeVon } from './modi.js';
 import type { PartykistePartie, RundenBasis } from './partie.js';
 import {
   KATEGORIEN_RUNDEN_UM_DEN_TISCH,
@@ -168,14 +169,38 @@ function lebende(partie: PartykistePartie): number[] {
   return liste;
 }
 
-/** Der naechste anwesende Sitz nach `sitz`, im Kreis. Ist niemand sonst da, `sitz` selbst. */
-export function naechsterImKreis(sitze: number, ausgestiegen: readonly number[], sitz: number): number {
-  const raus = new Set(ausgestiegen);
-  for (let i = 1; i <= sitze; i++) {
-    const s = (((sitz + i) % sitze) + sitze) % sitze;
+/**
+ * Der Kreis der drei Spiele, die im Kreis laufen (Kategorien, Bombe,
+ * Koenigsbecher): im Team-Abend die Folge der Lager (`folgeVon`), sonst nach
+ * Sitznummer. Liefert den ersten Anwesenden vor oder nach `sitz`; ist niemand
+ * sonst da, `sitz` selbst.
+ *
+ * Nimmt die ganze Partie und nicht Sitzzahl und Ausgestiegene: Bis zum
+ * 24.12.2026 kannte die Funktion die Lager deshalb gar nicht, und nach einem
+ * Tausch des Oeffners war dasselbe Lager mehrmals hintereinander dran.
+ */
+function imKreis(partie: PartykistePartie, sitz: number, richtung: 1 | -1): number {
+  const raus = new Set(partie.ausgestiegen);
+  const kreis = folgeVon(partie) ?? [...Array(partie.sitze).keys()];
+  const n = kreis.length;
+  /* Der Kreis enthaelt auch die Ausgestiegenen — sonst faende sich der Platz
+     dessen nicht wieder, der gerade am Zug gegangen ist. */
+  const ab = kreis.indexOf(sitz);
+  for (let i = 1; i <= n; i++) {
+    const s = kreis[(ab + richtung * i + n) % n]!;
     if (!raus.has(s)) return s;
   }
   return sitz;
+}
+
+/** Wer nach `sitz` dran ist (siehe `imKreis`). */
+export function naechsterImKreis(partie: PartykistePartie, sitz: number): number {
+  return imKreis(partie, sitz, 1);
+}
+
+/** Wer vor `sitz` dran war — dieselbe Folge rueckwaerts (siehe `imKreis`). */
+export function vorigerImKreis(partie: PartykistePartie, sitz: number): number {
+  return imKreis(partie, sitz, -1);
 }
 
 /** Wer ueber `ziel` abstimmen darf: anwesende Menschen ausser `ziel` (siehe Kopf der Datei). */
@@ -258,7 +283,7 @@ export function kategorienZug(
   switch (aktion.art) {
     case 'genannt': {
       if (sitz !== runde.amZug) return 'ein anderer Sitz ist dran';
-      const amZug = naechsterImKreis(partie.sitze, partie.ausgestiegen, sitz);
+      const amZug = naechsterImKreis(partie, sitz);
       /*
        * Einsprueche gelten nur gegen den, der dran ist, und den, der gerade
        * genannt hat. Wer vor zwei Zuegen gedoppelt hat, ist durch — sonst
