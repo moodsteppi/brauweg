@@ -35,8 +35,7 @@ export default {
   'profil.aufgaben': 'Aufgaben',
   'profil.bereit': '{n} bereit',
   'profil.trophaeen.titel': 'Trophäen',
-  // Im Deutschen auch bei 1 „Partien" — so stand es vor der Übersetzung, und die Tests lesen Deutsch.
-  'profil.trophaeen.partien.eins': '{n} Partien',
+  'profil.trophaeen.partien.eins': '{n} Partie',
   'profil.trophaeen.partien.mehr': '{n} Partien',
   'profil.trophaeen.alle': 'alle Spiele zusammen',
   'profil.trophaeen.leer': 'Noch keine Partie gespielt.',

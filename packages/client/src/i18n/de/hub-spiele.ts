@@ -43,11 +43,7 @@ export default {
   'spielwahl.spieler': '{spanne} Spieler',
   'spielwahl.prosubway.bald': 'Allein · Münzen fürs Hub',
   'spielwahl.mehrkampf.unter': 'Runden aus mehreren Spielen',
-  /*
-   * Einzahl bewusst wortgleich mit der Mehrzahl: So stand es bisher am
-   * Bildschirm, und diese Aufgabe ändert keinen deutschen Wortlaut.
-   */
-  'spielwahl.mitStimmen.eins': '{zeile} · {n} Stimmen',
+  'spielwahl.mitStimmen.eins': '{zeile} · {n} Stimme',
   'spielwahl.mitStimmen.mehr': '{zeile} · {n} Stimmen',
   'spielwahl.abgestimmt': 'Abgestimmt',
   'spielwahl.speichert': 'Speichert…',
