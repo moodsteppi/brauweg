@@ -94,7 +94,7 @@ import { leiterUm, stufenstand } from '../level.js';
 import { entitlementsFor } from '../entitlements.js';
 import { WAEHRUNGEN, sichtbarerStand } from '../waehrung.js';
 import { GEBURTSTAGS_OUTFIT, SLOTS, istSlot, schenken, stueckMit } from '../kosmetik.js';
-import { anziehen, getragenVon, kaufen, paketKaufen, shopFuer } from '../shop.js';
+import { anziehen, getragenVon, guthabenpaketWaehrung, kaufen, paketKaufen, shopFuer } from '../shop.js';
 import { angebotKaufen, paketWaehrung, startgeschenkHolen } from '../angebote.js';
 import { offeneTruhen, truheKaufen, truheOeffnen, truhenFuer } from '../truhen.js';
 import {
@@ -2012,7 +2012,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   });
 
   /**
-   * Ein Paket gegen Edelsteine kaufen — heute die drei Muenzpakete.
+   * Ein Paket kaufen — die Muenzpakete gegen Edelsteine, die BroJetons gegen
+   * Muenzen. Aus der App nur gegen Muenzen, wie bei den Sonderangeboten.
    *
    * Eigener Weg und nicht `/api/shop/:itemId/buy` mit einer Paketkennung: Ein
    * Paket schuettet Guthaben aus, ein Kosmetikstueck traegt sich ins Eigentum
@@ -2027,6 +2028,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       const { paketId } = z
         .object({ paketId: z.string().min(1).max(60).regex(/^[a-z0-9-]+$/) })
         .parse(request.params);
+      if (guthabenpaketWaehrung(paketId) === 'gems' && istAppHerkunft(request.headers.origin)) throw forbidden('nurMuenzenInApp');
       return reply.send(await paketKaufen(deps.db, accountId, paketId));
     },
   );
@@ -2037,6 +2039,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
    * **Gekauft ist geoeffnet:** Der Wurf steht in der Antwort, es gibt kein
    * zweites Antippen. Ein Zwischenzustand „gekauft, noch zu" waere eine Truhe,
    * die auf etwas wartet, was schon bezahlt ist.
+   *
+   * Truhen kosten immer Edelsteine, deshalb ist der ganze Weg aus der App zu.
    */
   app.post(
     '/api/shop/truhen/:truheId/buy',
@@ -2046,6 +2050,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       const { truheId } = z
         .object({ truheId: z.string().min(1).max(40).regex(/^[a-z0-9-]+$/) })
         .parse(request.params);
+      if (istAppHerkunft(request.headers.origin)) throw forbidden('nurMuenzenInApp');
       return reply.send(await truheKaufen(deps.db, accountId, truheId));
     },
   );
