@@ -14,10 +14,11 @@
 import { endwert, handy, klanglaenge, lautheit, RATE, wahreSpitze, zaehleQuellen } from '../../klang/messen';
 import { Pult } from '../../klang/pult';
 import { gleichzeitig, laenge, zufallAus } from '../../klang/schicht';
-import { Jagdklang, klangJagd, type JagdLage, type Ort } from '../klang';
+import { Jagdklang, klangJagd, type JagdKlangSicht, type JagdLage, type Ort } from '../klang';
 import { KLANG_DB, MUSIK_DB, SPITZE_HOECHSTENS, ZIEL, ZIEL_MUSIK } from './aussteuerung';
 import { MUSIKSTUFEN, TAKTE, TEMPO, type Musikstufe } from './musik';
 import { KLAENGE, KLANGNAMEN, type Klangname } from './rezepte';
+import type { JagdEreignis, Rolle, SpielArt } from './zuordnung';
 
 const SAATEN = [1, 2, 3] as const;
 /**
@@ -26,19 +27,29 @@ const SAATEN = [1, 2, 3] as const;
  * Aussteuerung machte ihn dann genau so viel zu laut.
  */
 const VORLAUF = 0.5;
-const LAGE: Record<Musikstufe, JagdLage> = {
+const LAGE = {
   ruhig: { naehe: 0, imGlas: false, endspurt: false }, jagd: { naehe: 1, imGlas: false, endspurt: false }, endspurt: { naehe: 1, imGlas: false, endspurt: true },
+} satisfies Partial<Record<Musikstufe, JagdLage>>;
+type Grundstufe = keyof typeof LAGE;
+const istGrundstufe = (s: Musikstufe): s is Grundstufe => Object.hasOwn(LAGE, s);
+const bettSpiel = (s: Musikstufe): SpielArt | null => (s.startsWith('bett_') ? (s.slice(5) as SpielArt) : null);
+const pflicht = (stufe: NonNullable<JagdKlangSicht['alien']['pflicht']>['stufe'], spiel: SpielArt = 'kessel'): JagdKlangSicht => ({ bauwerke: [], alien: { pflicht: { stufe, spiel } } });
+/** Bringt einen Klang in die Stufe. Betten gibt es nur beim Alien, `frei` nur beim Menschen. */
+const stelle = (k: { sicht(s: JagdKlangSicht): void; lage(l: JagdLage): void }, s: Musikstufe): void => {
+  if (istGrundstufe(s)) { k.lage(LAGE[s]); return; }
+  k.sicht(pflicht('weg', bettSpiel(s) ?? undefined));
+  k.lage(LAGE.ruhig);
 };
 
 interface Tat { um: number; tu: (k: Jagdklang) => void }
 interface Aufnahme { kanaele: Float32Array[]; stimmen: number; verworfeneNoten: number; verworfen: number; wechsel: ReturnType<Jagdklang['stand']>['wechsel'] }
 
-async function nimmAuf(sekunden: number, taten: readonly Tat[], saat = 1, takte = false): Promise<Aufnahme> {
+async function nimmAuf(sekunden: number, taten: readonly Tat[], saat = 1, takte = false, rolle: Rolle = 'mensch'): Promise<Aufnahme> {
   const off = new OfflineAudioContext(2, Math.ceil(sekunden * RATE), RATE);
   const quellen = zaehleQuellen(off);
-  const pult = new Pult(off, 'mensch', zufallAus(saat));
+  const pult = new Pult(off, rolle, zufallAus(saat));
   pult.regelnSofort(1, 1, 1);
-  const klang = new Jagdklang(pult, { zufall: saat });
+  const klang = new Jagdklang(pult, { zufall: saat, rolle });
   const offen = [...taten].sort((a, b) => a.um - b.um);
   const tu = (bis: number): void => { while (offen.length && offen[0]!.um <= bis + 1e-6) offen.shift()!.tu(klang); };
   tu(0);
@@ -90,7 +101,7 @@ export async function messeRichtung(name: Klangname = 'griff_anlauf'): Promise<{
 export async function messeMusik(): Promise<Zeile[]> {
   return Promise.all(MUSIKSTUFEN.map(async (stufe) => {
     const taktS = 240 / TEMPO[stufe];
-    const a = await nimmAuf(taktS * (TAKTE + 1) + 0.1, [{ um: 0, tu: (k) => k.lage(LAGE[stufe]) }], 1, true);
+    const a = await nimmAuf(taktS * (TAKTE + 1) + 0.1, [{ um: 0, tu: (k) => stelle(k, stufe) }], 1, true, bettSpiel(stufe) ? 'alien' : 'mensch');
     const k = a.kanaele.map((x) => x.slice(Math.round(taktS * RATE)));
     return {
       name: stufe, stufe: 'musik', ziel: ZIEL_MUSIK[stufe], lautheit: lautheit(k, Infinity), spitze: wahreSpitze(k), handy: lautheit(k.map(handy), Infinity),
@@ -109,11 +120,11 @@ export async function aussteuern(): Promise<string> {
 
 /** Eine Runde im Kleinen mit allen Übergängen der Musik. */
 export async function messeWechsel(): Promise<{ wechsel: Aufnahme['wechsel']; verworfeneNoten: number; stimmen: number; spitze: number; sprung: number }> {
-  const zeiten: [number, Musikstufe][] = [[0, 'ruhig'], [6.3, 'jagd'], [12.1, 'ruhig'], [21.7, 'jagd'], [27.4, 'endspurt']];
+  const zeiten: [number, Grundstufe][] = [[0, 'ruhig'], [6.3, 'jagd'], [12.1, 'ruhig'], [21.7, 'jagd'], [27.4, 'endspurt']];
   const taten: Tat[] = [];
   // `lage` kommt im Spiel jedes Bild; ohne die Wiederholung liefe die Beruhigungszeit nicht ab.
   for (let t = 0; t < 34; t += 0.1) taten.push({ um: t, tu: (k) => k.lage(LAGE[zeiten.filter(([z]) => z <= t + 1e-6).at(-1)![1]]) });
-  taten.push({ um: 34, tu: (k) => k.ereignis({ art: 'ende', sieger: 'mensch' }) });
+  taten.push({ um: 34, tu: (k) => k.ereignis({ art: 'ende', ergebnis: { sieger: 'menschen', grund: 'entkommen' } }) });
   const a = await nimmAuf(38, taten, 1, true);
   let sprung = 0;
   for (const k of a.kanaele) for (let i = 1; i < k.length; i += 1) sprung = Math.max(sprung, Math.abs(k[i]! - k[i - 1]!));
@@ -176,7 +187,7 @@ export async function messeAnlauf(szenen = 4): Promise<Abstand[]> {
           const o = { x: 8 + r() * 8, y: r() * 2, z: 2 + r() * 8 };
           if (name !== 'griff_anlauf') taten.push({ um: t, tu: (k) => k.ereignis(name, o) });
         }
-        taten.push({ um, tu: (k) => k.ereignis('griffAnlauf', wo) });
+        taten.push({ um, tu: (k) => k.ereignis('griff_anlauf', wo) });
         return nimmAuf(3.8, taten, saat, true);
       };
       const [a, b] = await Promise.all([szene('anlauf'), szene('rest')]);
@@ -195,6 +206,39 @@ export async function messeAnlauf(szenen = 4): Promise<Abstand[]> {
   }));
 }
 
+// ---------------------------------------------------------------- Vorfälle und Weggehen
+
+/** Lautheit eines Vorfalls, so wie der Kern ihn schickt. Bauwerk 7 steht in der Sicht. `-Infinity` heißt stumm. */
+export async function messeVorfall(e: JagdEreignis, rolle: Rolle, bauwerk: JagdKlangSicht['bauwerke'][number]['art'] = 'leiter', stufe: 'weg' | null = null): Promise<number> {
+  const a = await nimmAuf(VORLAUF + 4.6, [
+    { um: 0, tu: (k) => k.sicht({ bauwerke: [{ id: 7, art: bauwerk }], alien: { pflicht: stufe && { stufe, spiel: 'kessel' } } }) }, { um: VORLAUF, tu: (k) => k.ereignis(e) },
+  ], 1, false, rolle);
+  return lautheit(a.kanaele);
+}
+
+/** Lautheit je halber Sekunde: Werden die Schritte wirklich leiser und lauter? */
+export async function messeVerlauf(name: Klangname): Promise<number[]> {
+  const { kanaele } = await nimmAuf(3.5, [{ um: VORLAUF, tu: (k) => k.ereignis(name) }]);
+  const n = RATE / 2;
+  return Array.from({ length: 5 }, (_, i) => lautheit(kanaele.map((x) => x.slice(VORLAUF * RATE + i * n, VORLAUF * RATE + (i + 1) * n)), 0.5));
+}
+
+/** Einmal Weggehen in echter Länge für eine Rolle; die Arena hämmert die ganze Zeit. */
+export async function messeWeggehen(rolle: Rolle): Promise<{ wechsel: Aufnahme['wechsel']; verworfeneNoten: number; stimmen: number; spitze: number }> {
+  const taten: Tat[] = [];
+  const stufen = [[0, null], [2, 'ruf'], [6, 'geht'], [8, 'weg'], [15, 'kommt'], [17.5, null]] as const;
+  const arten = { ruf: { art: 'alienRuf', spiel: 'suppe' }, geht: { art: 'alienGeht' }, kommt: { art: 'alienKommt' }, da: { art: 'alienDa' } } as const;
+  for (let t = 0; t < 22; t += 0.05) taten.push({ um: t, tu: (k) => {
+    const s = stufen.filter(([z]) => z <= t + 1e-6).at(-1)![1];
+    k.sicht(s ? pflicht(s, 'suppe') : { bauwerke: [], alien: { pflicht: null } });
+    k.lage(LAGE.jagd);
+    k.ereignis('haemmern', { x: 6, y: 0, z: 4 });
+  } });
+  for (const [um, s] of stufen) if (um > 0 && s !== 'weg') taten.push({ um: um + 0.001, tu: (k) => k.ereignis(arten[s ?? 'da']) });
+  const a = await nimmAuf(22, taten, 1, false, rolle);
+  return { wechsel: a.wechsel, verworfeneNoten: a.verworfeneNoten, stimmen: a.stimmen, spitze: wahreSpitze(a.kanaele) };
+}
+
 // ---------------------------------------------------------------- Anhören
 
 /** Hängt Knöpfe an die Seite. Der Ort liegt schräg über und hinter einem, damit man die Richtung mitprüft. */
@@ -202,9 +246,10 @@ export function knoepfe(): void {
   const ktx = new AudioContext();
   const pult = new Pult(ktx, 'mensch', Math.random);
   pult.regelnSofort(0.5, 0.5, 1);
-  const klang = klangJagd(pult);
-  let lage: JagdLage | null = null;
-  setInterval(() => { if (lage) klang.lage(lage); }, 100);
+  // Zwei Rollen an einem Pult: Die Betten hört nur das Alien.
+  const klang = klangJagd(pult), alien = klangJagd(pult, { rolle: 'alien' });
+  let musik: Musikstufe = 'ruhig', an = false;
+  setInterval(() => { if (an && !bettSpiel(musik)) stelle(klang, musik); if (an && bettSpiel(musik)) stelle(alien, musik); }, 100);
   const kasten = document.createElement('div');
   const knopf = (text: string, tu: () => void): void => {
     const b = document.createElement('button');
@@ -215,7 +260,7 @@ export function knoepfe(): void {
   const orte: Record<string, Ort | undefined> = { mitte: undefined, links: { x: 4, y: 0, z: 6 }, rechts: { x: 20, y: 0, z: 6 }, hinten: { x: 12, y: 0, z: 14 }, oben: { x: 12, y: 6, z: 6 } };
   let ort: Ort | undefined;
   for (const [name, o] of Object.entries(orte)) knopf(`Ort: ${name}`, () => { ort = o; });
-  for (const s of MUSIKSTUFEN) knopf(`Musik: ${s}`, () => { lage = LAGE[s]; });
+  for (const s of MUSIKSTUFEN) knopf(`Musik: ${s}`, () => { musik = s; an = true; klang.sicht({ bauwerke: [], alien: { pflicht: null } }); });
   for (const n of KLANGNAMEN) knopf(n, () => klang.ereignis(n, ort));
   document.body.prepend(kasten);
 }
