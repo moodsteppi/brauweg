@@ -34,6 +34,8 @@ void freierBlick() {
 
 /** So hoch über der Fläche liegt die Mitte der Hand, und so weit um sie herum sieht das Alien etwas von sich (m). */
 const HANDMITTE = 4.5, ARM = 6.5;
+/** Dasselbe, solange sie nur schwebt: Hand und Ärmelrand, mehr nicht. Am Handy lag sonst ein Drittel des Felds unter dem Arm. */
+const ARM_RUHT = 3.2;
 
 /** Für den Test einzeln: Zusatz vor `main`, Aufruf als Erstes darin. */
 /**
@@ -75,14 +77,15 @@ export class Freiblick {
    * hinweg und läge sonst quer über der halben Arena. `ziel` ist die Stelle unter der Hand; Finger und
    * Handrücken bleiben stehen, dahinter löst sich der Arm auf. Liegt die Hand vorn und hoch, reicht die Tiefe allein
    * nicht: Dann stünde der eigene Kopf mitten in der Übersicht. Deshalb verschwindet auch, was seitlich weit weg ist.
+   * `ruhe` von 0 bis 1: wie weit sich der Arm bis auf die Hand zurückgezogen hat, weil sie gerade nichts tut.
    * `alles`: Es geschieht mehr als an dieser Hand, die Druckwelle beim Klopfen oder die zweite Hand am anderen Ende.
    */
-  naehe(kamera: PerspectiveCamera, ziel: { x: number; y: number; z: number }, alles = false): void {
+  naehe(kamera: PerspectiveCamera, ziel: { x: number; y: number; z: number }, alles = false, ruhe = 0): void {
     kamera.updateMatrixWorld();
     const p = this.v.set(ziel.x, ziel.y, ziel.z).applyMatrix4(kamera.matrixWorldInverse), tief = -p.z;
     this.u.uFreiNah.value.set(tief - 9, tief - 8.4);
     p.set(ziel.x, ziel.y + HANDMITTE, ziel.z).applyMatrix4(kamera.matrixWorldInverse);
-    this.u.uFreiHand.value.set(p.x, p.y, p.z, alles ? 0 : ARM);
+    this.u.uFreiHand.value.set(p.x, p.y, p.z, alles ? 0 : ARM + (ARM_RUHT - ARM) * ruhe);
   }
 
   /** Je Bild, nachdem die Kamera steht. `fuss` ist der Ort der Füße, `null` schaltet ab. `schwebt`: Es gibt keinen Boden, der stehen bleiben müsste. */

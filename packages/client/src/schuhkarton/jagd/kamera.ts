@@ -57,6 +57,17 @@ const RUHE = 0.9;
 const NACHSCHWENKEN = 0.95;
 /** So weit bleibt sie vor Wand und Boden; größer als die nahe Bildebene samt Ecken, sonst sähe man hindurch. */
 const LUFT = 0.3;
+/**
+ * Steht die Figur mit dem Rücken zur Wand, ist hinter ihr kein Platz. Bleiben der Kamera waagerecht weniger als `ENG`
+ * Meter, schwenkt sie zur Seite, bei `ENG_GANZ` so weit, bis sie `RAUM` Meter Abstand hat. Senkrecht über dem Kopf sähe man
+ * nur Haare und vom Weg nichts.
+ */
+const ENG = 1.2, ENG_GANZ = 0.3, RAUM = 2.4;
+/** So weit neben der Bildmitte darf die Figur stehen; erst was darüber liegt, dreht den Blick mit. Der Weg nach vorn bleibt so im Bild. */
+const SEITLICH = 0.65;
+/** Die andere Seite lohnt erst, wenn sie um so viel näher liegt; sonst pendelte die Kamera in einer Ecke hin und her. */
+const SEITENTREUE = 0.45;
+const OEFFNUNG = 62, OEFFNUNG_ENG = 72;
 /** Näher am Kopf füllte die eigene Figur das Bild. */
 export const FIGUR_VERBERGEN = 0.8;
 
@@ -69,6 +80,13 @@ export class Menschkamera {
   private laenge = ABSTAND;
   private boden = 0;
   private blick: Punkt3 | null = null;
+  /** Um so viel steht die Kamera gerade neben dem Rücken der Figur; das Vorzeichen ist die Seite. */
+  private schwenk = 0;
+  private seite: 1 | -1 = 1;
+
+  /** Wohin das Bild wirklich schaut. Daran hängt der Stick: Oben am Stick ist oben im Bild, auch wenn sie ausweicht. */
+  get blickgier(): number { return kurz(this.gier + this.mitgedreht); }
+  private get mitgedreht(): number { return Math.sign(this.schwenk) * Math.max(0, Math.abs(this.schwenk) - SEITLICH); }
 
   /** Neue Runde, oder die Figur steht plötzlich woanders. */
   neu(gier?: number): void {
@@ -97,7 +115,8 @@ export class Menschkamera {
     this.klettern = naehere(this.klettern, f.klettert ? 1 : 0, 3.5, dt);
     const soll = { x: f.x, y: f.y + AUGE + 0.35 * this.klettern, z: f.z };
     const b = this.blick;
-    if (!b || Math.hypot(soll.x - b.x, soll.y - b.y, soll.z - b.z) > 4) { this.blick = soll; this.boden = this.bodenUnter(f, soll); } else {
+    const sofort = !b || Math.hypot(soll.x - b.x, soll.y - b.y, soll.z - b.z) > 4;
+    if (sofort || !b) { this.blick = soll; this.boden = this.bodenUnter(f, soll); } else {
       b.x = naehere(b.x, soll.x, 18, dt);
       b.z = naehere(b.z, soll.z, 18, dt);
       // Die Höhe folgt träger: Beim Hüpfen soll die Figur springen und nicht das Zimmer.
@@ -106,7 +125,9 @@ export class Menschkamera {
     const auge = this.blick!, k = this.klettern;
     const neigung = klemme(this.neigung * (1 - k) + (NEIGUNG_KLETTERN + (this.neigung - NEIGUNG) * 0.7) * k, NEIGUNG_VON, NEIGUNG_BIS);
 
-    const r = richtungAus(this.gier, neigung), frei3 = freierWeg(auge, { x: -r.x, y: -r.y, z: -r.z }, ABSTAND);
+    const soll2 = this.ausweichen(auge, neigung) * (1 - k);
+    this.schwenk = sofort ? soll2 : naehere(this.schwenk, soll2, 5, dt);
+    const r = richtungAus(this.gier + this.schwenk, neigung), frei3 = freierWeg(auge, { x: -r.x, y: -r.y, z: -r.z }, ABSTAND);
     // Heran sofort, sonst steckte sie ein paar Bilder lang in der Wand; zurück langsam, sonst pumpte das Bild an jeder Ecke.
     this.laenge = frei3 < this.laenge ? frei3 : naehere(this.laenge, frei3, 4, dt);
     const l = this.laenge, ort = { x: auge.x - r.x * l, y: auge.y - r.y * l, z: auge.z - r.z * l };
@@ -117,10 +138,27 @@ export class Menschkamera {
 
     const waagerecht = Math.hypot(auge.x - ort.x, auge.z - ort.z);
     return {
-      ort, gier: this.gier, oeffnung: 62,
+      ort, gier: this.blickgier, oeffnung: OEFFNUNG + (OEFFNUNG_ENG - OEFFNUNG) * klemme(Math.abs(this.schwenk) / 1.2, 0, 1),
       neigung: Math.atan2(ort.y - auge.y, Math.max(0.12, waagerecht)),
       figurZeigen: Math.hypot(ort.x - f.x, ort.y - f.y - 0.6, ort.z - f.z) > FIGUR_VERBERGEN,
     };
+  }
+
+  /** Um wie viel die Kamera zur Seite muss, damit sie Platz hat; 0, solange hinter der Figur genug ist. */
+  private ausweichen(auge: Punkt3, neigung: number): number {
+    const c = Math.cos(neigung), waagerecht = ABSTAND * c;
+    const platz = (w: number): number => freierWeg(auge, { x: -Math.sin(w), y: 0, z: -Math.cos(w) }, waagerecht);
+    // Wer steil hinabschaut, steht ohnehin fast über der Figur; das ist gewollt und kein Platzmangel.
+    const eng = Math.min(ENG, waagerecht * 0.8), not = klemme((eng - platz(this.gier)) / (eng - Math.min(ENG_GANZ, eng / 2)), 0, 1);
+    if (not === 0) return 0;
+    const suche = (seite: number): number => {
+      let w = 0;
+      while (w < Math.PI && platz(this.gier + seite * w) < Math.min(RAUM, waagerecht * 0.9)) w += 0.05;
+      return w;
+    };
+    const hier = suche(this.seite), dort = suche(-this.seite);
+    if (dort < hier - SEITENTREUE) { this.seite = this.seite === 1 ? -1 : 1; return this.seite * dort * not; }
+    return this.seite * hier * not;
   }
 
   /** Worunter sie nicht darf: die Fläche, auf der die Figur steht, sonst schaute sie von unten durch deren Pappe. */

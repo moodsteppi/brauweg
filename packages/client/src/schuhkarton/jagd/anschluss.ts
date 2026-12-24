@@ -9,8 +9,10 @@ import { alienEingabe } from './eingabe/alien';
 import { menschEingabe } from './eingabe/mensch';
 import { stickZuWelt } from './kamera';
 import { verbindeJagdKlang } from './klang/anschluss';
+import { Jagdvorrat } from './modelle/vorrat';
 import type { Spielablauf } from './spielablauf';
 import { Szene } from './szene';
+import { wechsle } from './umschalten';
 
 export interface Jagdvorgabe {
   /** Nimmt die Finger an und trägt Bild und Überblendung. */
@@ -21,18 +23,56 @@ export interface Jagdvorgabe {
   /** `false` für stumme Proben. */
   klang?: boolean;
   beiEreignis?: (e: EreignisSicht) => void;
+  /** Das Gerät schafft die Güte nicht. Ab hier entsteht nebenher das leichtere Bild. */
   zuLangsam?: () => void;
+  /** Das leichtere Bild hat das alte abgelöst. */
+  beiWechsel?: (s: Szene) => void;
 }
-export interface Jagd { szene: Szene; entsorgen(): void }
+export interface Jagd {
+  /** Die Szene im Bild. Wechselt die Güte, ist es danach eine andere. */
+  readonly szene: Szene;
+  entsorgen(): void;
+}
 
 const nichts = (): void => undefined;
 
 export function starteJagd(v: Jagdvorgabe): Jagd {
-  const { flaeche, ablauf } = v, halter = document.createElement('div');
-  halter.className = 'sk-szene';
-  flaeche.prepend(halter);
-  let gesperrt = false, sperre: (an: boolean) => void = nichts;
-  const szene = new Szene({ halter, guete: v.guete, rolle: v.rolle, ablauf, ...(v.zuLangsam ? { zuLangsam: v.zuLangsam } : {}) });
+  const { flaeche, ablauf, rolle } = v;
+  const baueHalter = (): HTMLDivElement => {
+    const h = document.createElement('div');
+    h.className = 'sk-szene';
+    flaeche.prepend(h);
+    return h;
+  };
+  let halter = baueHalter(), brichAb = nichts, gesperrt = false, sperre: (an: boolean) => void = nichts;
+
+  // Eingabe, Klang und Vorfälle fragen immer nach `szene`; beim Wechsel der Güte bleiben sie deshalb, wie sie sind, und kein
+  // gehaltener Finger und keine gedrückte Taste geht verloren.
+  let szene = new Szene({
+    halter, guete: v.guete, rolle, ablauf,
+    zuLangsam: () => {
+      if (v.guete === 'niedrig' || brichAb !== nichts) return;
+      v.zuLangsam?.();
+      const alt = szene, altHalter = halter, neuHalter = baueHalter();
+      neuHalter.style.visibility = 'hidden';
+      const ab = wechsle({
+        vorrat: new Jagdvorrat('niedrig'),
+        szene: (vorrat) => new Szene({ halter: neuHalter, guete: 'niedrig', rolle, ablauf, abloesung: { von: alt, vorrat } }),
+        waerme: (s) => s.waermeVor(),
+        tausche: (s) => {
+          s.uebernimm(alt);
+          szene = s;
+          halter = neuHalter;
+          neuHalter.style.visibility = '';
+          altHalter.style.visibility = 'hidden';
+          v.beiWechsel?.(s);
+        },
+        danach: () => { alt.entsorgen(); altHalter.remove(); },
+      });
+      // Schlägt der Bau fehl, bleibt der leere Halter unsichtbar liegen, bis die Runde endet.
+      brichAb = () => { ab(); if (halter !== neuHalter) neuHalter.remove(); };
+    },
+  });
 
   const hoerer = new Set<(e: EreignisSicht) => void>([(e) => szene.ereignis(e)]);
   if (v.beiEreignis) hoerer.add(v.beiEreignis);
@@ -46,7 +86,7 @@ export function starteJagd(v: Jagdvorgabe): Jagd {
   let ende: () => void;
   if (v.rolle === 'mensch') {
     const e = menschEingabe(flaeche, { drehen: (dx, dy) => szene.kameraMensch.drehe(dx, dy) });
-    ablauf.richtung = () => { const r = e.richtung(); return stickZuWelt(r.rechts, r.vor, szene.kameraMensch.gier); };
+    ablauf.richtung = () => { const r = e.richtung(); return stickZuWelt(r.rechts, r.vor, szene.kameraMensch.blickgier); };
     ende = () => e.entsorgen();
   } else {
     const e = alienEingabe(flaeche, { zeiger: (z) => szene.zeige(z), uebersicht: (an) => { szene.kameraAlien.uebersicht = an; } });
@@ -61,8 +101,9 @@ export function starteJagd(v: Jagdvorgabe): Jagd {
   }, 30) : undefined;
 
   return {
-    szene,
+    get szene() { return szene; },
     entsorgen() {
+      brichAb();
       clearInterval(wache);
       still();
       ende();

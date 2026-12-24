@@ -63,6 +63,55 @@ describe('Kamera des Menschen', () => {
     }
   });
 
+  /** Punkt im Bild: -1 bis 1 in beiden Richtungen, wenn er zu sehen ist. */
+  const imBild = (b: Kameralage, seiten: number, p: { x: number; y: number; z: number }): { x: number; y: number; vorn: boolean } => {
+    const r = richtungAus(b.gier, b.neigung), d = { x: p.x - b.ort.x, y: p.y - b.ort.y, z: p.z - b.ort.z }, s = Math.sin(b.neigung);
+    const tief = d.x * r.x + d.y * r.y + d.z * r.z, h = Math.tan((b.oeffnung * Math.PI) / 360) * tief;
+    const quer = -d.x * Math.cos(b.gier) + d.z * Math.sin(b.gier), auf = d.x * Math.sin(b.gier) * s + d.y * Math.cos(b.neigung) + d.z * Math.cos(b.gier) * s;
+    return { x: quer / h / seiten, y: auf / h, vorn: tief > 0.12 };
+  };
+
+  it.each([
+    ['Ecke', 0.3, 0.3, Math.PI / 4], ['andere Ecke', 23.7, 0.3, -Math.PI / 4], ['Ecke, Blick an der Wand entlang', 0.3, 0.3, 0],
+    ['Rückwand', 12, 0.3, 0], ['Seitenwand', 0.3, 6, Math.PI / 2], ['andere Seitenwand', 23.7, 6, -Math.PI / 2],
+  ])('mit dem Rücken zur Wand sieht man Figur und Weg nach vorn: %s', (_, x, z, gier) => {
+    for (const seiten of [844 / 390, 1400 / 900]) {
+      const k = new Menschkamera();
+      k.neu(gier);
+      const b = laufe(k, 2, () => ({ x, z, winkel: gier }));
+      // Von der Seite und nicht senkrecht auf die Haare.
+      expect(b.neigung).toBeLessThan(0.6);
+      expect(b.figurZeigen).toBe(true);
+      const vor = (m: number) => ({ x: x + Math.sin(gier) * m, y: 0, z: z + Math.cos(gier) * m });
+      for (const p of [{ x, y: 1.1, z }, { x, y: 0.1, z }, vor(1), vor(2)]) {
+        const q = imBild(b, seiten, p);
+        expect(q.vorn).toBe(true);
+        expect(Math.max(Math.abs(q.x), Math.abs(q.y))).toBeLessThan(1);
+      }
+      expect(Math.min(b.ort.x - INNEN.x0, INNEN.x1 - b.ort.x, b.ort.z - INNEN.z0)).toBeGreaterThan(0.25);
+    }
+  });
+
+  it('wo Platz ist und beim Klettern weicht sie nicht aus', () => {
+    const k = new Menschkamera();
+    for (const z of [2, 5, 9]) { const b = laufe(k, 1, () => ({ z })); expect([b.gier, b.ort.x, b.oeffnung]).toEqual([0, 9, 62]); }
+    k.neu(Math.PI);
+    expect(laufe(k, 2, () => ({ x: 9, y: 1, z: 11.9, amBoden: false, klettert: true, wand: Math.PI })).gier).toBeCloseTo(Math.PI, 1);
+  });
+
+  it('pendelt in der Ecke nicht, wenn man sich dreht, und springt nie', () => {
+    const k = new Menschkamera();
+    let vorher = laufe(k, 1, () => ({ x: 0.3, z: 0.3 })).gier, wechsel = 0, richtung = 0;
+    for (let i = 0; i < 400; i++) {
+      k.drehe(-3, 0);
+      const b = k.bild(DT, lage({ x: 0.3, z: 0.3 })), d = Math.atan2(Math.sin(b.gier - vorher), Math.cos(b.gier - vorher));
+      expect(Math.abs(d)).toBeLessThan(0.3);
+      if (Math.abs(d) > 0.002 && Math.sign(d) !== richtung) { richtung = Math.sign(d); wechsel++; }
+      vorher = b.gier;
+    }
+    expect(wechsel).toBeLessThan(5);
+  });
+
   it('zeigt beim Klettern nach oben und dreht sich zur Wand', () => {
     const k = new Menschkamera();
     const b = laufe(k, 3, (t) => ({ x: 5, y: Math.min(1.5, t), amBoden: false, klettert: true, wand: -Math.PI / 2 }));

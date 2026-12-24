@@ -36,17 +36,20 @@ export interface SpielflaecheProps {
 export function Spielflaeche({ rolle, verbunden, ablauf, tu, onVerlassen, onSzene }: SpielflaecheProps): ReactNode {
   const flaeche = useRef<HTMLDivElement>(null), szene = useRef<Szene | null>(null);
   const [guete, setGuete] = useState<Guete>(ersteGuete), [ohneBild, setOhneBild] = useState(false);
+  /** Die Güte wechselt innerhalb der laufenden Jagd. Hinge der Aufbau an ihr, risse er dabei die ganze Szene ab. */
+  const aktuell = useRef(guete);
   const [quelle] = useState<Spielquelle>(() => ({
     sicht: () => ablauf.sicht,
-    gier: () => szene.current?.kameraMensch.gier ?? 0,
+    gier: () => szene.current?.kameraMensch.blickgier ?? 0,
     aufSchirm: (ort) => szene.current?.aufSchirm(ort) ?? null,
   }));
 
   useEffect(() => {
     try {
       const jagd = starteJagd({
-        flaeche: flaeche.current!, rolle, guete, ablauf,
-        zuLangsam: () => { if (guete !== 'niedrig') { merkeNiedrig(); setGuete('niedrig'); } },
+        flaeche: flaeche.current!, rolle, guete: aktuell.current, ablauf,
+        zuLangsam: merkeNiedrig,
+        beiWechsel: (s) => { szene.current = s; onSzene?.(s); aktuell.current = 'niedrig'; setGuete('niedrig'); },
       });
       szene.current = jagd.szene;
       onSzene?.(jagd.szene);
@@ -57,7 +60,7 @@ export function Spielflaeche({ rolle, verbunden, ablauf, tu, onVerlassen, onSzen
       setOhneBild(true);
       return;
     }
-  }, [ablauf, guete, onSzene, rolle]);
+  }, [ablauf, onSzene, rolle]);
 
   // ------------------------------------------------------------ Bauen
 
