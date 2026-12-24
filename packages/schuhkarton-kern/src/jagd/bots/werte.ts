@@ -148,7 +148,7 @@ export const JAGD = {
    * an LAGER.stufen: Bei 7.8 stimmte die Quote auch, aber das Alien griff nur alle 15 s zu statt alle 7 s, es hing fast nur
    * über dem Karton.
    */
-  atem: [2.3, 1.2, 1] as readonly number[],
+  atem: [2.3, 1.3, 1.15] as readonly number[],
 } as const;
 
 /** Minispiele: So viele gute Züge braucht jedes, daraus wird das Tempo gerechnet. */

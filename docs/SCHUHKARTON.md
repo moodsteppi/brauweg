@@ -33,8 +33,8 @@ hier sind zum Nachlesen; weichen sie ab, gilt der Code.
 | Knopfautomat (auf der ersten Ebene) | jederzeit, liefert nach 2 s | 3 Knöpfe für 1 von 3 Teilen |
 | Tasche des Alien (3 Teile) | bei Fehlgriff und Befreiung | je 1 Teil |
 
-Vier kleine Teile passen in die Tasche, ein großes (Brett, Ballon) in die Arme. Ballons gibt es ab 60 s, Haken und Batterien ab
-125 s, alles andere von Anfang an. Liegengebliebenes verschwindet nach 60 s.
+Vier kleine Teile passen in die Tasche, ein großes (Brett, Ballon) in die Arme. Federn und Ballons gibt es ab 40 s, Haken
+und Batterien ab 125 s, alles andere von Anfang an. Liegengebliebenes verschwindet nach 60 s.
 
 ### Bauwerke
 
