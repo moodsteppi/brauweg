@@ -1,9 +1,9 @@
 /** Was die Anzeige zeigt, ohne Bildschirm geprüft: Beschriftung von Tun, Richtungen, Baurad, Nachschub und der eine Hinweis. */
-import { AUTOMAT, EBENE, GLAESER, GLASMASS, KLAPPEN, RAND } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { AUTOMAT, EBENE, GLAESER, GLASMASS, KLAPPEN, RAND, grundriss } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import type { Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { legeTeil, versetze } from '@brauweg/schuhkarton-kern/jagd/welt';
-import { BAUWERKE } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { BAUEN, BAUWERK, BAUWERKE } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { setzeSprachwahl, t } from '../../../i18n';
@@ -32,6 +32,50 @@ describe('Tun sagt, was es tut', () => {
     expect(tatName(lage(s).mensch!.tat)).toBe('Take balloon');
     habe(s, [], 0, 'brett');
     expect(tatName(lage(s).mensch!.tat)).toBe('Drop board');
+  });
+
+  /** Dieselben Bedingungen wie im Kern, nicht nur dieselbe Reihenfolge: Sonst verspricht der Knopf etwas, und nichts geschieht. */
+  describe('nur, wo es auch geht', () => {
+    const was = (s: Sicht): string => lage(s).mensch!.tat.art;
+    const FERTIG = { brett: 2, schnur: 1 };
+
+    it('Baustelle: gemessen wird zum Grundriss, nicht zum Fußpunkt', () => {
+      const s = frischeSicht('mensch'), ort = { x: 10, y: 0, z: 5, viertel: 2, hoehe: EBENE.e1 } as const, r = grundriss('rampe', ort);
+      baustelle(s, 'rampe', ort, BAUWERK.rampe.teile);
+      const neben = r.x + r.b / 2 + BAUEN.reichweite;
+      for (const z of [r.z - r.t / 2, r.z, r.z + r.t / 2]) { stelle(s, { x: neben - 0.05, y: 0, z }); expect(was(s)).toBe('bauen'); }
+      stelle(s, { x: neben + 0.05, y: 0, z: r.z });
+      expect(was(s)).not.toBe('bauen');
+    });
+    it('Baustelle: von zweien zählt die, deren Rand näher ist', () => {
+      const s = frischeSicht('mensch'), ort = { x: 10, y: 0, z: 5, viertel: 2, hoehe: EBENE.e1 } as const, r = grundriss('rampe', ort), x = r.x + r.b / 2 + 0.4;
+      baustelle(s, 'leiter', { x: x + 1.2, y: 0, z: r.z }, FERTIG, 0.2); baustelle(s, 'rampe', ort, BAUWERK.rampe.teile, 0.7);
+      stelle(s, { x, y: 0, z: r.z });
+      expect(lage(s).mensch!.tat).toMatchObject({ art: 'bauen', stand: 0.7 });
+    });
+    it('Baustelle: nicht im Sprung', () => {
+      const s = bild('baustelleFertig');
+      Object.assign(ich(s), { amBoden: false, zustand: 'springt' });
+      expect(was(s)).toBe('nichts');
+    });
+    it('Klappe und Aufheben: nicht mit beiden Händen an der Leiter', () => {
+      const s = bild('klappe');
+      Object.assign(ich(s), { amBoden: false, zustand: 'klettert', klettertAn: 'leiter-links' });
+      expect(was(s)).toBe('nichts');
+      s.nachschub.klappen[0]!.zustand = 'zu'; lege(s, 'brett', ich(s));
+      expect(was(s)).toBe('nichts');
+      Object.assign(ich(s), { zustand: 'zieht_hoch', klettertAn: null });
+      expect(was(s)).toBe('nichts');
+      Object.assign(ich(s), { amBoden: true, zustand: 'steht' });
+      expect(was(s)).toBe('nehmen');
+    });
+    it('Raus: erst auf dem Sims, nicht schon im Ballonkorb davor', () => {
+      const s = frischeSicht('mensch');
+      stelle(s, { x: 12, y: RAND.y, z: RAND.breite + 0.5 });
+      expect(was(s)).toBe('nichts');
+      stelle(s, { x: 12, y: RAND.y, z: RAND.breite });
+      expect(was(s)).toBe('aussteigen');
+    });
   });
 
   /**

@@ -5,7 +5,7 @@
  * (HANDELN) mit den Reichweiten aus werte.ts. Das ist nur Beschriftung: Was wirklich geschieht, entscheidet der Server, und
  * eine falsche Zeile hier könnte höchstens falsch beraten. Käme das Ziel einmal als Feld in der Sicht, fiele diese Datei weg.
  */
-import { AUTOMAT, GLASMASS, KLAPPEN, RAND } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { AUTOMAT, GLASMASS, KLAPPEN, SIMS, grundriss, liegtUeber } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { BaustelleSicht, BauwerkArt, MenschSicht, Punkt3, Sicht, TeilArt, Teilzahl } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { AUTOMATWERTE, BAUEN, BAUWERK, GLASWERTE, KLAPPE, TEIL, istGross } from '@brauweg/schuhkarton-kern/jagd/werte';
 
@@ -38,9 +38,20 @@ export function fehlendes(art: BauwerkArt, drin: Teilzahl): { art: TeilArt; n: n
 
 const dabei = (ich: MenschSicht): readonly TeilArt[] => [...(ich.haende ? [ich.haende] : []), ...(ich.geheim?.tasche ?? [])];
 
+/**
+ * Bis zum Rand der Baustelle, wie in bauen.ts. Eine Rampe ist 3,6 m lang: Bis zu ihrem Fußpunkt gemessen, stünde der Knopf neben
+ * ihr auf „Tun“, obwohl man von dort baut.
+ */
+const bisBaustelle = (ich: MenschSicht, b: BaustelleSicht): number => {
+  const r = grundriss(b.art, b.ort);
+  return Math.hypot(Math.max(0, Math.abs(ich.x - r.x) - r.b / 2), Math.max(0, Math.abs(ich.z - r.z) - r.t / 2));
+};
+
 function anBaustelle(ich: MenschSicht, baustellen: readonly BaustelleSicht[]): Tat | null {
-  const nahe = baustellen.filter((b) => nah(ich, b.ort, BAUEN.reichweite)).sort((a, b) => weit(ich, a.ort) - weit(ich, b.ort));
-  for (const b of nahe) {
+  if (!ich.amBoden) return null;
+  const nahe = baustellen.map((b) => ({ b, bis: bisBaustelle(ich, b) }))
+    .filter(({ b, bis }) => bis <= BAUEN.reichweite && Math.abs(ich.y - b.ort.y) <= HOEHE).sort((a, b) => a.bis - b.bis);
+  for (const { b } of nahe) {
     const fehlt = fehlendes(b.art, b.drin);
     if (!fehlt.length) return halte('bauen', b.fortschritt);
     const teil = dabei(ich).find((t) => fehlt.some((f) => f.art === t));
@@ -65,7 +76,8 @@ export function wasTutTun(sicht: Sicht, ich: MenschSicht, geist: Geist | null): 
     return glas && glas.fortschritt > 0 && !endgueltig ? { ...tat('helfen'), stand: glas.fortschritt } : tat('warten');
   }
   if (ich.zustand === 'benommen') return tat('benommen');
-  if (ich.amBoden && ich.y >= RAND.y - 0.1) return halte('aussteigen', ich.zustand === 'steigt_aus' ? ich.fortschritt : 0);
+  // Die Höhe allein genügt nicht: Im Ballonkorb und am Ende der Rampe steht man so hoch wie der Sims, aber noch davor.
+  if (ich.amBoden && SIMS.some((s) => Math.abs(s.y - ich.y) < 0.01 && liegtUeber(s, ich.x, ich.z))) return halte('aussteigen', ich.zustand === 'steigt_aus' ? ich.fortschritt : 0);
   // Ein Geistbild ist eine laufende Handlung: Wer es vor sich hat, will hinstellen und nicht nebenbei etwas aufheben.
   if (geist) return tat(geist.passt ? 'hinstellen' : 'passtNicht');
 
@@ -74,12 +86,13 @@ export function wasTutTun(sicht: Sicht, ich: MenschSicht, geist: Geist | null): 
   if (glas) return halte('befreien', glas.fortschritt);
   const bau = anBaustelle(ich, sicht.baustellen);
   if (bau) return bau;
-  const klappe = sicht.nachschub.klappen.find((k) => k.zustand === 'voll' && nah(ich, KLAPPEN[k.nr]!, KLAPPE.reichweite));
+  // An der Leiter sind beide Hände beschäftigt: Öffnen und Aufheben gehen dort nicht, Ablegen schon.
+  const klettert = ich.klettertAn !== null, klappe = klettert ? undefined : sicht.nachschub.klappen.find((k) => k.zustand === 'voll' && nah(ich, KLAPPEN[k.nr]!, KLAPPE.reichweite));
   if (klappe) return halte('oeffnen', klappe.fortschritt);
 
   const grosses = sicht.teile.filter((t) => istGross(t.art) && nah(ich, t, TEIL.reichweiteTun)).sort((a, b) => weit(ich, a) - weit(ich, b))[0];
   // Liegt ein Brett vor dem Automaten, geht das Brett vor (automat.ts, willAufheben).
   if (nah(ich, AUTOMAT, AUTOMATWERTE.reichweite) && (ich.haende || !grosses)) return tat(automatOffen(sicht, ich.id) ? 'automatZu' : 'automat');
   if (ich.haende) return tat('ablegen', ich.haende);
-  return grosses ? tat('nehmen', grosses.art) : tat('nichts');
+  return grosses && !klettert && ich.zustand !== 'zieht_hoch' ? tat('nehmen', grosses.art) : tat('nichts');
 }
