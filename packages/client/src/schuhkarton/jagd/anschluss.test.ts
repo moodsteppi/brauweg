@@ -49,18 +49,20 @@ describe('Anschluss', () => {
   });
 
   it('beim Wechsel der Güte bleiben Taste, Eingabe und Klang, nur die Szene ist eine andere', () => {
+    // Der Stick liegt auch auf der Fläche, deshalb zählen nur die Halter der Szenen.
+    const halter = () => flaeche.querySelectorAll('.sk-szene').length;
     const beiWechsel = vi.fn(), j = starteJagd({ flaeche, rolle: 'mensch', guete: 'hoch', ablauf, beiWechsel }), alt = szenen[0]!;
     window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' }));
     alt.v.zuLangsam();
     vi.advanceTimersToNextTimer();
     // Die neue entsteht verdeckt daneben, und solange gehört alles noch der alten.
-    expect([szenen.length, j.szene === (alt as object), flaeche.children.length]).toEqual([2, true, 2]);
+    expect([szenen.length, j.szene === (alt as object), halter()]).toEqual([2, true, 2]);
     expect(szenen[1]!.v.abloesung!.von).toBe(alt);
     for (let i = 0; i < 9; i++) vi.advanceTimersByTime(30);
     const neu = szenen[1]!;
     expect(neu.uebernimm).toHaveBeenCalledExactlyOnceWith(alt);
     expect(beiWechsel).toHaveBeenCalledExactlyOnceWith(neu);
-    expect([j.szene === (neu as object), alt.entsorgen.mock.calls.length, flaeche.children.length]).toEqual([true, 1, 1]);
+    expect([j.szene === (neu as object), alt.entsorgen.mock.calls.length, halter()]).toEqual([true, 1, 1]);
     neu.kameraMensch.blickgier = Math.PI / 2;
     expect(ablauf.richtung().x).toBeCloseTo(1);
     ablauf.beiEreignis!({ art: 'sprung', um: 1, x: 0, y: 0, z: 0, mensch: 0 } as EreignisSicht);
