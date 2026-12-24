@@ -222,16 +222,17 @@ describe('Handschatten beim Zielen', () => {
   });
   const umriss = shader.find((s) => s.uniforms.uSchatten)!;
   const schatten = (() => { let k: Bone | null = null; alien.gruppe.traverse((o) => { if (o.name === 'handschatten') k = o as Bone; }); return k!; })();
+  /** Die Ausnahme für Schatten und Druckwelle, so wie sie im Zusatz steht: Gilt sie hier, und bis zu welcher Deckung? */
+  const zeichen = /if \((.+) && vDeckung < ([\d.]+)\) return;/.exec(umriss.fragmentShader)!;
+  const ausnahme = (nah: Vector2, hand: Vector4): boolean => new Function('uFreiNah', 'uFreiHand', `return ${zeichen[1]!};`)(nah, hand) as boolean;
   /** Rechnet wie der Zusatz in `freiblick.ts`: Ist der Bildpunkt an dieser Stelle weg? `deckung` ist 1 für Haut und Strich. */
   const weg = (k: PerspectiveCamera, welt: Vector3, deckung: number): boolean => {
     const p = welt.clone().applyMatrix4(k.matrixWorldInverse), nah = umriss.uniforms.uFreiNah!.value as Vector2, hand = umriss.uniforms.uFreiHand!.value as Vector4;
-    const zusatz = umriss.fragmentShader.slice(umriss.fragmentShader.indexOf('void freierBlick'));
-    const bleibt = /if \(uFreiNah\.y > 0\.0 && vDeckung < ([\d.]+)\) return;/.exec(zusatz);
-    if (bleibt && bleibt.index < zusatz.indexOf('discard') && nah.y > 0 && deckung < Number(bleibt[1])) return false;
+    if (zeichen.index < umriss.fragmentShader.indexOf('discard', umriss.fragmentShader.indexOf('void freierBlick')) && ausnahme(nah, hand) && deckung < Number(zeichen[2])) return false;
     return -p.z < nah.x || (hand.w > 0 && p.distanceTo(new Vector3(hand.x, hand.y, hand.z)) > hand.w);
   };
-  const zeige = (x: number, y: number, z: number, ruhe: number): PerspectiveCamera => {
-    const k = new PerspectiveCamera(22, 844 / 390, 1, 140), l = new Alienkamera().bild(0, { x, z }, 844 / 390);
+  const zeige = (x: number, y: number, z: number, ruhe: number, seiten = 844 / 390): PerspectiveCamera => {
+    const k = new PerspectiveCamera(22, seiten, 1, 140), l = new Alienkamera().bild(0, { x, z }, seiten);
     k.position.set(l.ort.x, l.ort.y, l.ort.z);
     k.rotation.set(-l.neigung, l.gier + Math.PI, 0, 'YXZ');
     f.naehe(k, { x, y, z }, false, ruhe);
@@ -255,6 +256,18 @@ describe('Handschatten beim Zielen', () => {
     }
   });
 
+  it.each([[844, 390], [960, 331], [1400, 300]])('ist in Ruhe auch über dem vorderen Sims zu sehen, wo die Kamera der Fläche am nächsten ist: %ix%i', (breite, hoehe) => {
+    const { x, y, z } = FEST.filter((s) => s.y === Math.max(...FEST.map((e) => e.y))).sort((a, b) => b.z - a.z)[0]!;
+    expect([y, z > 11]).toEqual([7.5, true]);
+    gesten.fuehren({ x, y, z });
+    for (let i = 0; i < 90; i++) { gesten.aktualisieren(1 / 30); alien.aktualisieren(1 / 30); }
+    const k = zeige(x, y, z, 1, breite / hoehe);
+    expect(deckung()).toBeGreaterThan(0.2);
+    for (const p of punkte()) expect(weg(k, p, deckung())).toBe(false);
+    // Der Arm bleibt auch hier gekürzt.
+    expect(weg(k, new Vector3(x, y + 6, z + 5), 1)).toBe(true);
+  });
+
   it('bleibt auch im Anlauf und beim Vorstrecken des Arms', () => {
     const ort = { x: 10, y: 0, z: 10 };
     gesten.fuehren(ort);
@@ -268,9 +281,12 @@ describe('Handschatten beim Zielen', () => {
   });
 
   it('gilt nur dem Bild des Alien: Beim Menschen hält sonst ein Finger mit Schatten die Sicht auf die eigene Figur zu', () => {
-    const vor = umriss.fragmentShader.indexOf('uFreiNah.y > 0.0');
-    expect(vor).toBeGreaterThan(0);
-    expect((new Freiblick() as unknown as { u: { uFreiNah: { value: Vector2 } } }).u.uFreiNah.value.y).toBe(0);
+    const f = new Freiblick(), { uFreiNah, uFreiHand } = (f as unknown as { u: { uFreiNah: { value: Vector2 }; uFreiHand: { value: Vector4 } } }).u;
+    // So ruft die Szene den Menschen auf, in der Hand und sonst.
+    for (const fuss of [null, { x: 5, y: 0, z: 5 }]) {
+      f.stelle(new PerspectiveCamera(62, 2, 0.12, 140), fuss, 844, 390, true);
+      expect(ausnahme(uFreiNah.value, uFreiHand.value)).toBe(false);
+    }
     // Wer nichts auf den Boden malt, kennt die Größe nicht; der Zusatz darf dort nicht danach fragen.
     expect(mitFreiblick('void main() {}')).not.toContain('vDeckung');
   });

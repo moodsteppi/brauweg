@@ -49,9 +49,11 @@ const ARM_RUHT = 3.2;
 /**
  * Handschatten und Druckwelle stecken im selben Netz wie der Arm (`alien/zeichen.ts`) und haben als Einziges darin weniger als
  * volle Deckung. Für das Alien ist der Schatten die einzige Zielmarke. Er liegt auf der Fläche, viereinhalb Meter unter der
- * Hand, und verschwände sonst mit dem ruhenden Arm. Beim Menschen (`uFreiNah` 0) gibt es dafür keinen Grund.
+ * Hand, und verschwände sonst mit dem ruhenden Arm. Gefragt wird, ob der Arm überhaupt gekürzt wird, nach Tiefe oder nach Abstand:
+ * In sehr flachen Fenstern steht die Kamera so nah am Sims, dass nur noch der Abstand kürzt. Beim Menschen (beides 0) gibt es
+ * dafür keinen Grund.
  */
-const ZEICHEN = 'if (uFreiNah.y > 0.0 && vDeckung < 0.95) return;';
+const ZEICHEN = 'if ((uFreiNah.y > 0.0 || uFreiHand.w > 0.0) && vDeckung < 0.95) return;';
 
 /** Für den Test einzeln: Zusatz vor `main`, Aufruf als Erstes darin. */
 /**

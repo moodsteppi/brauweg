@@ -80,6 +80,8 @@ const SCHWENKTEMPO = 7;
 const ORTSTEMPO = 16;
 /** Weiter verdreht (Bogenmaß) ist es eine neue Richtung am Stick und kein zitternder Daumen. */
 const STICK_NEU = 0.8;
+/** Bogenmaß je Sekunde. Auch der weiteste Versatz ist damit nach 0,1 s weg; langsamer liefe man erst ein Stück an der Wand entlang. */
+const VERSATZ_WEG = 25;
 const OEFFNUNG = 62, OEFFNUNG_ENG = 72;
 /** Näher am Kopf füllte die eigene Figur das Bild. */
 export const FIGUR_VERBERGEN = 0.8;
@@ -100,15 +102,16 @@ export class Menschkamera {
   private enge = 0;
   private sollSchwenk = 0;
   private gierWar = 0;
+  private neigungWar = NEIGUNG;
   private ort: Punkt3 | null = null;
 
   /** Der gehaltene Stick: wohin er beim Ansetzen zeigte, und um wie viel das Bild da ausgewichen war. */
   private stick: { winkel: number; versatz: number } | null = null;
 
   /**
-   * Worauf sich der Stick bezieht: Oben am Stick ist oben im Bild, auch wenn sie ausweicht. Weicht sie erst aus, während man
-   * ihn hält, bleibt die Laufrichtung, wie sie war. Sonst liefe die Figur mit dem Bild herum, das Bild wiche wieder der
-   * Figur aus, und in einer Ecke hörte das nie auf.
+   * Worauf sich der Stick bezieht: Beim Ansetzen ist oben am Stick oben im Bild, auch wenn sie ausweicht. Weicht sie erst aus,
+   * während man ihn hält, bleibt die Laufrichtung, wie sie war. Sonst liefe die Figur mit dem Bild herum, das Bild wiche wieder
+   * der Figur aus, und in einer Ecke hörte das nie auf. Aus demselben Grund baut `bild` den Versatz beim Halten ab.
    */
   stickgier(rechts: number, vor: number): number {
     if (rechts === 0 && vor === 0) { this.stick = null; return this.blickgier; }
@@ -164,11 +167,15 @@ export class Menschkamera {
     // Wer wischt, dreht die Kamera sonst erst einmal in die Wand, bis der Schwenk nachkommt.
     if (!sofort) this.schwenk += klemme(soll2 - this.sollSchwenk, -gedreht, gedreht);
     this.sollSchwenk = soll2;
+    // Auch senkrechtes Wischen bewegt die Kamera; zählte es nicht mit, hinkte das Bild dem Finger hinterher.
+    const gewischt = Math.hypot(gedreht, this.neigung - this.neigungWar);
     this.gierWar = this.gier;
+    this.neigungWar = this.neigung;
     // Beim Seitenwechsel ist der Weg weit; ungebremst risse es das Bild herum.
     this.schwenk = sofort ? soll2 : this.schwenk + klemme(naehere(this.schwenk, soll2, 5, dt) - this.schwenk, -SCHWENKTEMPO * dt, SCHWENKTEMPO * dt);
-    // Hat sie wieder Platz und schwenkt zurück, geht der gehaltene Stick mit; weiter hinaus oder auf die andere Seite folgt er nicht.
-    if (this.stick) { const v = this.stick.versatz, m = this.mitgedreht; this.stick.versatz = naehere(v, v > 0 ? klemme(m, 0, v) : klemme(m, v, 0), 8 * (1 - this.enge), dt); }
+    // In der Ecke zeigt das ausgewichene Bild schräg in die Wand. Hielte der Versatz dort an, bliebe die Figur an ihr hängen; ginge
+    // er nur so weit zurück wie das Bild, pendelte es. Ganz auf 0 läuft sie dahin, wohin der Spieler schaut, und das Bild kommt nach.
+    if (this.stick) { const v = this.stick.versatz; this.stick.versatz = v - klemme(v, -VERSATZ_WEG * dt, VERSATZ_WEG * dt); }
     const r = richtungAus(this.gier + this.schwenk, neigung), frei3 = freierWeg(auge, { x: -r.x, y: -r.y, z: -r.z }, ABSTAND);
     // Heran sofort, sonst steckte sie ein paar Bilder lang in der Wand; zurück langsam, sonst pumpte das Bild an jeder Ecke.
     this.laenge = frei3 < this.laenge ? frei3 : naehere(this.laenge, frei3, 4, dt);
@@ -177,7 +184,7 @@ export class Menschkamera {
     ort.y += (1 - l / ABSTAND) * 0.9;
     this.boden = naehere(this.boden, this.bodenUnter(f, ort), 12, dt);
     ort.y = Math.max(ort.y, this.boden + LUFT);
-    this.bremse(ort, sofort ? Infinity : ORTSTEMPO * dt + gedreht * ABSTAND);
+    this.bremse(ort, sofort ? Infinity : ORTSTEMPO * dt + gewischt * ABSTAND);
 
     const waagerecht = Math.hypot(auge.x - ort.x, auge.z - ort.z);
     return {

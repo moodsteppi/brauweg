@@ -92,7 +92,7 @@ function buehne(rolle: 'alien' | 'mensch', aendere: (s: Sicht) => void = () => u
 const mitLeiter = (s: Sicht): void => { s.bauwerke = [{ id: 7, art: 'leiter', ort: { x: 9, y: 0, z: 6, viertel: 0, hoehe: 2.5 }, pauseBis: 0, hub: 0, wackelt: 0 }] as unknown as Sicht['bauwerke']; };
 
 describe('Umschalten der Güte', () => {
-  const BASTEL = 'schuhkarton-bastel', MOEBEL = 'schuhkarton-moebel';
+  const BASTEL = 'schuhkarton-bastel', ARENA = 'schuhkarton-haus-flaeche|frei', VORSCHAU = 'schuhkarton-geist';
 
   it.each(['fertig aufgewärmt', 'gescheitert'])('bis zum Tausch löst das alte Bild Bauwerke vor der eigenen Figur auf wie vorher: %s', (wie) => {
     const b = buehne('mensch', mitLeiter);
@@ -108,7 +108,12 @@ describe('Umschalten der Güte', () => {
     b.bild(b.alt, 2);
     // Dieselben Werte wie die Arena, die nur dieser Szene gehört: Dreht sich die Kamera, dreht sich auch der freie Kegel.
     expect(alt.werte(BASTEL)[0]!.uFreiFigur).toBe(vorher);
-    expect(alt.werte(MOEBEL).every((u) => u.uFreiFigur === undefined || u.uFreiFigur === vorher)).toBe(true);
+    for (const stoff of [ARENA, BASTEL, VORSCHAU]) {
+      const werte = alt.werte(stoff);
+      // Über eine leere Liste sagt jede Prüfung ja: Heißt ein Stoff einmal anders, soll das hier auffallen.
+      expect(werte.length, stoff).toBeGreaterThan(0);
+      for (const u of werte) expect(u.uFreiFigur, stoff).toBe(vorher);
+    }
     expect(vorher.value.w).toBeGreaterThan(0);
   });
 
