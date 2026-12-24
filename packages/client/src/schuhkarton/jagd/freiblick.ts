@@ -36,7 +36,12 @@ void freierBlick() {
 const HANDMITTE = 4.5, ARM = 6.5;
 
 /** Für den Test einzeln: Zusatz vor `main`, Aufruf als Erstes darin. */
-export const mitFreiblick = (fragment: string): string => fragment.replace(/void\s+main\s*\(\s*(?:void)?\s*\)\s*\{/, (m) => `${KOPF}${m}\n  freierBlick();`);
+/**
+ * Ein zweites Mal ändert nichts. Der Stoff der Bauvorschau ruft beim Übersetzen den Bastelstoff auf, von dem er
+ * abstammt, und der trägt den Freiblick schon. Stünde er doppelt darin, bräche das Programm ab und die Vorschau bliebe
+ * unsichtbar.
+ */
+export const mitFreiblick = (fragment: string): string => fragment.includes('freierBlick();') ? fragment : fragment.replace(/void\s+main\s*\(\s*(?:void)?\s*\)\s*\{/, (m) => `${KOPF}${m}\n  freierBlick();`);
 
 export class Freiblick {
   private readonly u = { uFreiFigur: { value: new Vector4(0, 0, -1, 0) }, uFreiBild: { value: new Vector4(1, 1, 1, 1) }, uFreiOben: { value: new Vector4(0, 1, 0, 0) }, uFreiNah: { value: new Vector2(0, 0) }, uFreiHand: { value: new Vector4(0, 0, 0, 0) } };

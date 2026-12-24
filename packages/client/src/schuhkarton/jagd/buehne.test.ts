@@ -175,6 +175,18 @@ describe('Freiblick', () => {
     f.stelle(k, null, 800, 400);
     expect(s.uniforms.uFreiFigur!.value.w).toBe(0);
   });
+  it('steht auch in einem Stoff nur einmal, der seinen schon hergerichteten Grundstoff aufruft', () => {
+    // So ist die Bauvorschau gebaut. Doppelte Namen lehnt die Grafikkarte ab, und die Vorschau fehlt im Bild.
+    const grund = new MeshToonMaterial(), geist = new MeshToonMaterial(), g = new Group(), f = new Freiblick();
+    geist.onBeforeCompile = (s, r) => grund.onBeforeCompile(s, r);
+    g.add(new Mesh(undefined, grund), new Mesh(undefined, geist));
+    f.anwenden(g);
+    const s = { uniforms: {} as Record<string, unknown>, fragmentShader: 'void main() {}' };
+    geist.onBeforeCompile(s as never, null as never);
+    expect(s.fragmentShader.match(/uniform vec4 uFreiFigur/g)).toHaveLength(1);
+    expect(s.fragmentShader.match(/freierBlick\(\);/g)).toHaveLength(1);
+    expect(s.uniforms.uFreiFigur).toBeDefined();
+  });
 });
 
 describe('Modelle', () => {
