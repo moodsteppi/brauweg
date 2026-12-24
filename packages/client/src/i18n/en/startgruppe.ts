@@ -128,17 +128,6 @@ export default {
   'sg.wahl.kategorie.echtzeit': 'Real-time',
   'sg.wahl.kategorie.party': 'Party',
   'sg.wahl.kategorie.denken': 'Brains',
-  'sg.lernen.doppelkopf': 'Learn Doppelkopf',
-  'sg.lernen.tafelrunde': 'Learn Tafelrunde',
-  'sg.lernen.skat': 'Learn Skat',
-  'sg.lernen.bauernskat': 'Learn Bauernskat',
-  'sg.lernen.easypoker': 'Learn Poker',
-  'sg.lernen.wizard': 'Learn Zauberer',
-  'sg.lernen.cambio': 'Learn Cambio',
-  'sg.lernen.maumau': 'Learn Mau-Mau',
-  'sg.lernen.schwimmen': 'Learn Schwimmen',
-  'sg.lernen.golf': 'Learn Golf',
-  'sg.lernen.kegeln': 'Learn Bowling',
 
   // Was die Kachel über die Gruppengröße sagt (lobby.ts, `passtZu`)
   'sg.passt.zuViele.eins': 'max. {n} player',
