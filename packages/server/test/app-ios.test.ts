@@ -193,23 +193,53 @@ const APPLE_TYPEN: Record<string, string> = {
   Produktinteraktion: 'NSPrivacyCollectedDataTypeProductInteraction',
 };
 
-test('Privacy Manifest: erhobene Datentypen genau wie die Apple-Tabelle', () => {
+/** Die Zwecke der Tabelle, wie sie im Manifest heissen. Ein unbekannter faellt auf wie ein unbekannter Typ. */
+const APPLE_ZWECKE: Record<string, string> = {
+  'App-Funktionalität': 'NSPrivacyCollectedDataTypePurposeAppFunctionality',
+  Analyse: 'NSPrivacyCollectedDataTypePurposeAnalytics',
+};
+
+/**
+ * Typen, deren Zeile ein „nein — aber ja, solange …" tragen darf. Fuer sie
+ * verlangt der Test dann weder Eintrag noch Zweck: Ob „Fotos oder Videos" dazugehoert,
+ * haengt daran, ob Mememory in der App offen bleibt, und das entscheidet ein
+ * Mensch. Steht dort ein klares „ja", gilt die Zeile wie jede andere.
+ */
+const APPLE_TYPEN_OFFEN: ReadonlySet<string> = new Set(['Fotos oder Videos']);
+
+test('Privacy Manifest: erhobene Datentypen und Zwecke genau wie die Apple-Tabelle', () => {
   const doku = roh(join(WURZEL, 'docs', 'store', 'DATENSCHUTZ-ANGABEN.md')).replace(/\r\n/g, '\n');
   const start = doku.indexOf('## Apple „App Privacy"');
   assert.ok(start >= 0, 'Abschnitt Apple „App Privacy"');
   const abschnitt = doku.slice(start, doku.indexOf('\n## ', start + 1));
 
-  // Zeilen der Form `| Kategorie → Typ | ja/nein/(wie oben) | Warum |`.
-  const erwartet = new Set<string>();
-  for (const m of abschnitt.matchAll(/^\|\s*[^|]*→\s*(?:\*\*)?([^|*]+?)(?:\*\*)?\s*\|\s*([^|]*?)\s*\|/gm)) {
+  // Zeilen der Form `| Kategorie → Typ | ja/nein/(wie oben) | Zweck | Warum |`.
+  // Je Typ des Manifests seine Zwecke.
+  const erwartet = new Map<string, string[]>();
+  for (const m of abschnitt.matchAll(/^\|\s*[^|]*→\s*(?:\*\*)?([^|*]+?)(?:\*\*)?\s*\|\s*([^|]*?)\s*\|\s*([^|]*?)\s*\|/gm)) {
     const typ = m[1]!.trim();
     const erhoben = m[2]!.replace(/\*/g, '').trim();
     // Der Tabellenkopf (`Apple-Kategorie → Typ | Erhoben`) und Verweise auf eine Zeile weiter oben.
     if (erhoben === 'Erhoben' || erhoben.startsWith('(wie oben)')) continue;
     const schluessel = APPLE_TYPEN[typ];
     assert.ok(schluessel, `Apple-Typ „${typ}" fehlt in APPLE_TYPEN`);
-    if (erhoben.startsWith('ja')) erwartet.add(schluessel);
-    else assert.ok(erhoben.startsWith('nein'), `„${typ}": erhoben „${erhoben}"`);
+    if (/^nein\b.*\bja\b/.test(erhoben)) {
+      assert.ok(APPLE_TYPEN_OFFEN.has(typ), `„${typ}": weder klar ja noch klar nein („${erhoben}")`);
+      continue;
+    }
+    if (!erhoben.startsWith('ja')) {
+      assert.ok(erhoben.startsWith('nein'), `„${typ}": erhoben „${erhoben}"`);
+      continue;
+    }
+    const zwecke = m[3]!.replace(/\*/g, '').split(/,|\bund\b/).map((z) => z.trim());
+    erwartet.set(
+      schluessel,
+      zwecke.map((zweck) => {
+        const name = APPLE_ZWECKE[zweck];
+        assert.ok(name, `„${typ}": Zweck „${zweck}" fehlt in APPLE_ZWECKE`);
+        return name;
+      }),
+    );
   }
   assert.ok(erwartet.size >= 5, `nur ${erwartet.size} Typen aus der Tabelle gelesen`);
 
@@ -218,15 +248,15 @@ test('Privacy Manifest: erhobene Datentypen genau wie die Apple-Tabelle', () => 
   assert.ok(liste, 'NSPrivacyCollectedDataTypes');
   const eintraege = [...liste[1]!.matchAll(/<dict>([\s\S]*?)<\/dict>/g)].map((e) => e[1]!);
   const imManifest = eintraege.map((e) => plistWert(e, 'NSPrivacyCollectedDataType')!);
-  assert.deepEqual([...imManifest].sort(), [...erwartet].sort());
-  // Die Tabelle sagt fuer jeden Typ: verknuepft ja, Tracking nein, nur App-Funktion.
+  assert.deepEqual([...imManifest].sort(), [...erwartet.keys()].sort());
+  // Die Tabelle sagt fuer jeden Typ: verknuepft ja, Tracking nein. Der Zweck steht je Zeile.
   for (const e of eintraege) {
-    const typ = plistWert(e, 'NSPrivacyCollectedDataType');
+    const typ = plistWert(e, 'NSPrivacyCollectedDataType')!;
     assert.equal(plistWert(e, 'NSPrivacyCollectedDataTypeLinked'), 'true', `${typ} verknuepft`);
     assert.equal(plistWert(e, 'NSPrivacyCollectedDataTypeTracking'), 'false', `${typ} Tracking`);
     assert.deepEqual(
-      plistListe(e, 'NSPrivacyCollectedDataTypePurposes'),
-      ['NSPrivacyCollectedDataTypePurposeAppFunctionality'],
+      plistListe(e, 'NSPrivacyCollectedDataTypePurposes')?.sort(),
+      erwartet.get(typ)!.sort(),
       `${typ} Zweck`,
     );
   }
