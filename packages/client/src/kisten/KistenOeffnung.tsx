@@ -5,6 +5,7 @@ import type { KistenFund, SammelStueck, TeilStufe } from '../api';
 import { t, zahl } from '../i18n';
 import { tf, tn } from '../i18n/einsetzen';
 import { spiele } from '../klang';
+import { mitEdelsteinen } from '../laufzeit';
 import { MarktBild, marktName } from '../screens/MarktBild';
 import {
   boostBild,
@@ -459,7 +460,10 @@ export function kartenVon(fund: KistenFund, sammlung: readonly SammelStueck[]): 
       stufe: 'muenzen',
     });
   }
-  const steine = inhalt.edelsteine + fund.extraEdelsteine;
+  // Ohne Edelsteine (App) keine Karte: Gutgeschrieben hat sie der Server
+  // trotzdem, auf der Webseite sind sie da. Leer wird die Folge dadurch nie —
+  // jede Kiste enthält Münzen (`KISTEN` in server/src/kisten.ts).
+  const steine = mitEdelsteinen() ? inhalt.edelsteine + fund.extraEdelsteine : 0;
   if (steine > 0) {
     karten.push({
       schluessel: 'edelsteine',

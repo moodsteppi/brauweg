@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { ApiError, api, type BoostArt, type KistenFund, type KistenUebersicht } from '../api';
 import { t, zahl } from '../i18n';
 import { tf, tn } from '../i18n/einsetzen';
+import { mitEdelsteinen } from '../laufzeit';
 import { KistenOeffnung } from './KistenOeffnung';
 import { BOOST_REIHE, boostBild, boostName, boostText, kistenBild, kistenName, restText } from './kisten';
 
@@ -79,6 +80,8 @@ export function KistenReiter({
       .finally(() => setLaeuft(null));
   };
 
+  // In der App gibt es keine Edelsteine zu sehen: Dort steht der Kistenname auf dem Schild.
+  const steine = mitEdelsteinen();
   const tag = daten.tag;
   const tagBereit = !tag.geholt && tag.erfuellt >= tag.noetig;
   const aktiv = new Map((daten.aktiv ?? []).map((a) => [a.art, a.bis]));
@@ -142,7 +145,7 @@ export function KistenReiter({
                       ? tn('kisten.stufe.fehlt', s.fehltStufen)
                       : s.geholt
                         ? t('kisten.stufe.geholt')
-                        : s.edelsteine > 0
+                        : steine && s.edelsteine > 0
                           ? tf('kisten.stufe.edelsteine', { n: s.edelsteine })
                           : kistenName(s.art)}
                   </small>
