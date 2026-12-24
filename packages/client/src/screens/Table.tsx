@@ -34,6 +34,7 @@ import {
 import { aktionenAufteilen, armutKartenwahl } from '../tisch-armut';
 import { useTischklang } from '../tisch/klangtisch';
 import { useStichLiegen } from '../tisch/stich-liegen';
+import { TischFehlerzeile, useTischPause } from '../tisch/tisch-pause';
 import { type ConnectionStatus, useCountdown, useTable } from '../useTable';
 import { useZeitgeber } from '../zeitgeber';
 import { LernTipp } from '../lernen/LernTipp';
@@ -164,7 +165,7 @@ export function Table({
   /** Blatt mit den Tischregeln, aufklappbar im Wartebereich und in der Runde. */
   const [zeigeRegeln, setZeigeRegeln] = useState(false);
   const [zeigeLetzten, setZeigeLetzten] = useState(false);
-  const [pauseBusy, setPauseBusy] = useState(false);
+  const pause = useTischPause(tableId, table);
 
   /**
    * Zurufe: kurze Sprechblasen am Sitz, wenn jemand etwas sagt.
@@ -177,15 +178,6 @@ export function Table({
   const gesehenVorbehalte = useRef<number | null>(null);
   const gesehenAnsagen = useRef<number | null>(null);
   const blasenTimer = useRef<number[]>([]);
-
-  const togglePause = (): void => {
-    if (!table || pauseBusy) return;
-    setPauseBusy(true);
-    const call = table.paused ? api.resumeTable(tableId) : api.pauseTable(tableId);
-    void call
-      .catch(() => undefined)
-      .finally(() => setPauseBusy(false));
-  };
 
   /**
    * Eigene gelegte Karte ohne Luecke: Die Gleitanimation der Handkarte endet
@@ -831,8 +823,8 @@ export function Table({
           {table?.visibility === 'club_only' && view.seat !== null && (
             <button
               className="doko-icon"
-              onClick={togglePause}
-              disabled={pauseBusy}
+              onClick={pause.umschalten}
+              disabled={pause.laeuft}
               aria-label={table.paused ? t('doko.tischFortsetzen') : t('doko.tischPausieren')}
               title={table.paused ? t('doko.fortsetzen') : t('doko.pausieren')}
             >
@@ -986,7 +978,7 @@ export function Table({
         )}
       </div>
 
-      {error && <p className="doko-error">{t(error)}</p>}
+      <TischFehlerzeile schluessel={[pause.fehler, error]} />
 
       {/* Pflichtansage blockiert alles andere */}
       {round?.pendingPflichtansage?.seat === view.seat && (
@@ -1110,8 +1102,14 @@ export function Table({
           <div className="doko-sheet-card">
             <h2>{t('doko.pause.titel')}</h2>
             <p className="muted">{t('doko.pause.text')}</p>
+            {/* Auch hier: Das Blatt liegt über der Fehlerzeile des Tisches. */}
+            {pause.fehler && (
+              <p className="error" role="alert">
+                {t(pause.fehler)}
+              </p>
+            )}
             {view.seat !== null && (
-              <button className="primary" disabled={pauseBusy} onClick={togglePause}>
+              <button className="primary" disabled={pause.laeuft} onClick={pause.umschalten}>
                 {t('doko.fortsetzen')}
               </button>
             )}
