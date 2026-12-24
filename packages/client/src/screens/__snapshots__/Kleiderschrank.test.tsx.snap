@@ -1,0 +1,4544 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Kleiderschrank (App) > Geschenk wird nur anprobiert 1`] = `
+<div>
+  <div
+    class="hb"
+  >
+    <div
+      aria-label="Kleiderschrank"
+      aria-modal="true"
+      class="hb-voll hb-schrank sp"
+      role="dialog"
+    >
+      <header
+        class="hb-voll-kopf"
+      >
+        <button
+          aria-label="Schließen"
+          class="hb-rund"
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            class="hb-ic"
+            fill="none"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+          >
+            <path
+              d="M6 6l12 12M18 6L6 18"
+            />
+          </svg>
+        </button>
+        <div
+          class="hb-voll-titel"
+        >
+          <h1>
+            Dein Spind
+          </h1>
+          <span>
+            Dein Pinguin · für alle Spiele
+          </span>
+        </div>
+      </header>
+      <div
+        class="sp-buehne"
+      >
+        <div
+          aria-hidden="true"
+          class="sp-korpus"
+        >
+          <div
+            class="sp-innen"
+          >
+            <span
+              class="sp-lampe"
+            />
+            <span
+              class="sp-ablage"
+            />
+            <span
+              class="sp-stange"
+            />
+            <span
+              class="sp-buegel is-1"
+            />
+            <span
+              class="sp-buegel is-2"
+            />
+            <span
+              class="sp-buegel is-3"
+            />
+          </div>
+          <span
+            class="sp-tuer is-links"
+          >
+            <span
+              class="sp-spiegel"
+            />
+          </span>
+          <span
+            class="sp-tuer is-rechts"
+          >
+            <span
+              class="sp-griff"
+            />
+          </span>
+        </div>
+        <span
+          aria-hidden="true"
+          class="sp-teppich"
+        />
+        <div
+          class="sp-pinguin"
+        >
+          <i
+            data-eingaben="{"getragen":{"hut":"hut-geschenk"},"groesse":10.5,"titel":"Dein Pinguin","anziehen":true}"
+            data-figur="Pinguin"
+          />
+        </div>
+        <span
+          class="hb-schrank-probe"
+        >
+          Anprobe
+        </span>
+      </div>
+      <nav
+        aria-label="Plätze"
+        class="sp-schubladen"
+      >
+        <button
+          aria-pressed="true"
+          class="sp-schublade is-an is-belegt"
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            class="sp-schublade-zeichen"
+            fill="none"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="1.8"
+            viewBox="0 0 24 24"
+          >
+            <path
+              d="M4 15h16M7 15c0-5 2-8 5-8s5 3 5 8"
+            />
+          </svg>
+          <span>
+            Kopf
+          </span>
+          <i
+            aria-hidden="true"
+            class="sp-knauf"
+          />
+        </button>
+        <button
+          aria-pressed="false"
+          class="sp-schublade"
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            class="sp-schublade-zeichen"
+            fill="none"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="1.8"
+            viewBox="0 0 24 24"
+          >
+            <path
+              d="M3 11h2m14 0h2M5 11a3 3 0 1 0 6 0a3 3 0 1 0-6 0m8 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0"
+            />
+          </svg>
+          <span>
+            Augen
+          </span>
+          <i
+            aria-hidden="true"
+            class="sp-knauf"
+          />
+        </button>
+        <button
+          aria-pressed="false"
+          class="sp-schublade"
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            class="sp-schublade-zeichen"
+            fill="none"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="1.8"
+            viewBox="0 0 24 24"
+          >
+            <path
+              d="M8 4l-4 3 2 4 2-1v10h8V10l2 1 2-4-4-3c-1 2-2 3-4 3S9 6 8 4z"
+            />
+          </svg>
+          <span>
+            Oberteil
+          </span>
+          <i
+            aria-hidden="true"
+            class="sp-knauf"
+          />
+        </button>
+        <button
+          aria-pressed="false"
+          class="sp-schublade"
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            class="sp-schublade-zeichen"
+            fill="none"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="1.8"
+            viewBox="0 0 24 24"
+          >
+            <path
+              d="M4 16v-5c2 0 4-1 5-3h3v5l7 2v3H4z"
+            />
+          </svg>
+          <span>
+            Schuhe
+          </span>
+          <i
+            aria-hidden="true"
+            class="sp-knauf"
+          />
+        </button>
+        <button
+          aria-pressed="false"
+          class="sp-schublade"
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            class="sp-schublade-zeichen"
+            fill="none"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="1.8"
+            viewBox="0 0 24 24"
+          >
+            <path
+              d="M12 3v9M8 6v7M16 6v7M5 13c1 5 4 8 7 8s6-3 7-8"
+            />
+          </svg>
+          <span>
+            Flosse
+          </span>
+          <i
+            aria-hidden="true"
+            class="sp-knauf"
+          />
+        </button>
+        <button
+          aria-pressed="false"
+          class="sp-schublade"
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            class="sp-schublade-zeichen"
+            fill="none"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="1.8"
+            viewBox="0 0 24 24"
+          >
+            <path
+              d="M12 3l2 5 5 .5-4 3.5 1.5 5L12 14l-4.5 3 1.5-5-4-3.5L10 8z"
+            />
+          </svg>
+          <span>
+            Aura
+          </span>
+          <i
+            aria-hidden="true"
+            class="sp-knauf"
+          />
+        </button>
+      </nav>
+      <div
+        class="hb-voll-rolle sp-rolle"
+      >
+        <section
+          class="hb-blk"
+        >
+          <h2
+            class="hb-ab"
+          >
+            Kopf
+            <button
+              class="hb-ab-mehr sp-ausziehen"
+              type="button"
+            >
+              Ausziehen
+            </button>
+          </h2>
+          <div
+            class="hb-raster is-drei sp-faecher"
+          >
+            <button
+              aria-pressed="true"
+              class="hb-stueck sp-fach is-selten is-aktiv"
+              type="button"
+            >
+              <span
+                class="sp-fach-bild"
+              >
+                <i
+                  data-eingaben="{"itemId":"hut-getragen","slot":"hut","groesse":4.6}"
+                  data-figur="StueckAllein"
+                />
+              </span>
+              <strong>
+                item.hut-getragen
+              </strong>
+              <small>
+                trägst du
+              </small>
+              <span
+                aria-hidden="true"
+                class="hb-ding-ok"
+              >
+                ✓
+              </span>
+            </button>
+            <button
+              aria-pressed="false"
+              class="hb-stueck sp-fach is-gewoehnlich"
+              type="button"
+            >
+              <span
+                class="sp-fach-bild"
+              >
+                <i
+                  data-eingaben="{"itemId":"hut-besitz","slot":"hut","groesse":4.6}"
+                  data-figur="StueckAllein"
+                />
+              </span>
+              <strong>
+                item.hut-besitz
+              </strong>
+              <small>
+                gehört dir
+              </small>
+            </button>
+            <button
+              aria-pressed="false"
+              class="hb-stueck sp-fach is-episch is-fremd"
+              type="button"
+            >
+              <span
+                class="sp-fach-bild"
+              >
+                <i
+                  data-eingaben="{"itemId":"hut-kaufbar","slot":"hut","groesse":4.6}"
+                  data-figur="StueckAllein"
+                />
+              </span>
+              <strong>
+                item.hut-kaufbar
+              </strong>
+              <small>
+                300 Münzen
+              </small>
+              <span
+                aria-hidden="true"
+                class="hb-stueck-schloss"
+              >
+                <svg
+                  class="hb-ic"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="2"
+                  viewBox="0 0 24 24"
+                >
+                  <rect
+                    height="9"
+                    rx="2"
+                    width="14"
+                    x="5"
+                    y="11"
+                  />
+                  <path
+                    d="M8 11V8a4 4 0 0 1 8 0v3"
+                  />
+                </svg>
+              </span>
+            </button>
+            <button
+              aria-pressed="false"
+              class="hb-stueck sp-fach is-selten is-fremd"
+              type="button"
+            >
+              <span
+                class="sp-fach-bild"
+              >
+                <i
+                  data-eingaben="{"itemId":"hut-eine-muenze","slot":"hut","groesse":4.6}"
+                  data-figur="StueckAllein"
+                />
+              </span>
+              <strong>
+                item.hut-eine-muenze
+              </strong>
+              <small>
+                1 Münze
+              </small>
+              <span
+                aria-hidden="true"
+                class="hb-stueck-schloss"
+              >
+                <svg
+                  class="hb-ic"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="2"
+                  viewBox="0 0 24 24"
+                >
+                  <rect
+                    height="9"
+                    rx="2"
+                    width="14"
+                    x="5"
+                    y="11"
+                  />
+                  <path
+                    d="M8 11V8a4 4 0 0 1 8 0v3"
+                  />
+                </svg>
+              </span>
+            </button>
+            <button
+              aria-pressed="false"
+              class="hb-stueck sp-fach is-legendaer is-fremd"
+              type="button"
+            >
+              <span
+                class="sp-fach-bild"
+              >
+                <i
+                  data-eingaben="{"itemId":"hut-geschenk","slot":"hut","groesse":4.6}"
+                  data-figur="StueckAllein"
+                />
+              </span>
+              <strong>
+                item.hut-geschenk
+              </strong>
+              <small>
+                Geschenk
+              </small>
+            </button>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+</div>
+`;
+
+exports[`Kleiderschrank (App) > Platz ohne Kleidung 1`] = `
+<div>
+  <div
+    class="hb"
+  >
+    <div
+      aria-label="Kleiderschrank"
+      aria-modal="true"
+      class="hb-voll hb-schrank sp"
+      role="dialog"
+    >
+      <header
+        class="hb-voll-kopf"
+      >
+        <button
+          aria-label="Schließen"
+          class="hb-rund"
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            class="hb-ic"
+            fill="none"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+          >
+            <path
+              d="M6 6l12 12M18 6L6 18"
+            />
+          </svg>
+        </button>
+        <div
+          class="hb-voll-titel"
+        >
+          <h1>
+            Dein Spind
+          </h1>
+          <span>
+            Dein Pinguin · für alle Spiele
+          </span>
+        </div>
+      </header>
+      <div
+        class="sp-buehne"
+      >
+        <div
+          aria-hidden="true"
+          class="sp-korpus"
+        >
+          <div
+            class="sp-innen"
+          >
+            <span
+              class="sp-lampe"
+            />
+            <span
+              class="sp-ablage"
+            />
+            <span
+              class="sp-stange"
+            />
+            <span
+              class="sp-buegel is-1"
+            />
+            <span
+              class="sp-buegel is-2"
+            />
+            <span
+              class="sp-buegel is-3"
+            />
+          </div>
+          <span
+            class="sp-tuer is-links"
+          >
+            <span
+              class="sp-spiegel"
+            />
+          </span>
+          <span
+            class="sp-tuer is-rechts"
+          >
+            <span
+              class="sp-griff"
+            />
+          </span>
+        </div>
+        <span
+          aria-hidden="true"
+          class="sp-teppich"
+        />
+        <div
+          class="sp-pinguin"
+        >
+          <i
+            data-eingaben="{"getragen":{"hut":"hut-getragen"},"groesse":10.5,"titel":"Dein Pinguin","anziehen":true}"
+            data-figur="Pinguin"
+          />
+        </div>
+      </div>
+      <nav
+        aria-label="Plätze"
+        class="sp-schubladen"
+      >
+        <button
+          aria-pressed="false"
+          class="sp-schublade is-belegt"
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            class="sp-schublade-zeichen"
+            fill="none"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="1.8"
+            viewBox="0 0 24 24"
+          >
+            <path
+              d="M4 15h16M7 15c0-5 2-8 5-8s5 3 5 8"
+            />
+          </svg>
+          <span>
+            Kopf
+          </span>
+          <i
+            aria-hidden="true"
+            class="sp-knauf"
+          />
+        </button>
+        <button
+          aria-pressed="false"
+          class="sp-schublade"
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            class="sp-schublade-zeichen"
+            fill="none"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="1.8"
+            viewBox="0 0 24 24"
+          >
+            <path
+              d="M3 11h2m14 0h2M5 11a3 3 0 1 0 6 0a3 3 0 1 0-6 0m8 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0"
+            />
+          </svg>
+          <span>
+            Augen
+          </span>
+          <i
+            aria-hidden="true"
+            class="sp-knauf"
+          />
+        </button>
+        <button
+          aria-pressed="true"
+          class="sp-schublade is-an"
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            class="sp-schublade-zeichen"
+            fill="none"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="1.8"
+            viewBox="0 0 24 24"
+          >
+            <path
+              d="M8 4l-4 3 2 4 2-1v10h8V10l2 1 2-4-4-3c-1 2-2 3-4 3S9 6 8 4z"
+            />
+          </svg>
+          <span>
+            Oberteil
+          </span>
+          <i
+            aria-hidden="true"
+            class="sp-knauf"
+          />
+        </button>
+        <button
+          aria-pressed="false"
+          class="sp-schublade"
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            class="sp-schublade-zeichen"
+            fill="none"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="1.8"
+            viewBox="0 0 24 24"
+          >
+            <path
+              d="M4 16v-5c2 0 4-1 5-3h3v5l7 2v3H4z"
+            />
+          </svg>
+          <span>
+            Schuhe
+          </span>
+          <i
+            aria-hidden="true"
+            class="sp-knauf"
+          />
+        </button>
+        <button
+          aria-pressed="false"
+          class="sp-schublade"
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            class="sp-schublade-zeichen"
+            fill="none"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="1.8"
+            viewBox="0 0 24 24"
+          >
+            <path
+              d="M12 3v9M8 6v7M16 6v7M5 13c1 5 4 8 7 8s6-3 7-8"
+            />
+          </svg>
+          <span>
+            Flosse
+          </span>
+          <i
+            aria-hidden="true"
+            class="sp-knauf"
+          />
+        </button>
+        <button
+          aria-pressed="false"
+          class="sp-schublade"
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            class="sp-schublade-zeichen"
+            fill="none"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="1.8"
+            viewBox="0 0 24 24"
+          >
+            <path
+              d="M12 3l2 5 5 .5-4 3.5 1.5 5L12 14l-4.5 3 1.5-5-4-3.5L10 8z"
+            />
+          </svg>
+          <span>
+            Aura
+          </span>
+          <i
+            aria-hidden="true"
+            class="sp-knauf"
+          />
+        </button>
+      </nav>
+      <div
+        class="hb-voll-rolle sp-rolle"
+      >
+        <section
+          class="hb-blk"
+        >
+          <h2
+            class="hb-ab"
+          >
+            Oberteil
+            <span
+              class="hb-ab-zusatz"
+            >
+              Nichts an
+            </span>
+          </h2>
+          <div
+            class="hb-raster is-drei sp-faecher is-buegel"
+          >
+            <button
+              aria-pressed="false"
+              class="hb-stueck sp-fach is-selten is-fremd"
+              type="button"
+            >
+              <span
+                class="sp-fach-bild"
+              >
+                <span
+                  aria-hidden="true"
+                  class="sp-fach-haken"
+                />
+                <i
+                  data-eingaben="{"itemId":"oberteil-kaufbar","slot":"oberteil","groesse":4.6}"
+                  data-figur="StueckAllein"
+                />
+              </span>
+              <strong>
+                item.oberteil-kaufbar
+              </strong>
+              <small>
+                300 Münzen
+              </small>
+              <span
+                aria-hidden="true"
+                class="hb-stueck-schloss"
+              >
+                <svg
+                  class="hb-ic"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="2"
+                  viewBox="0 0 24 24"
+                >
+                  <rect
+                    height="9"
+                    rx="2"
+                    width="14"
+                    x="5"
+                    y="11"
+                  />
+                  <path
+                    d="M8 11V8a4 4 0 0 1 8 0v3"
+                  />
+                </svg>
+              </span>
+            </button>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+</div>
+`;
+
+exports[`Kleiderschrank (App) > Regal: getragen, im Besitz, kaufbar mit Schloss, Geschenk 1`] = `
+<div>
+  <div
+    class="hb"
+  >
+    <div
+      aria-label="Kleiderschrank"
+      aria-modal="true"
+      class="hb-voll hb-schrank sp"
+      role="dialog"
+    >
+      <header
+        class="hb-voll-kopf"
+      >
+        <button
+          aria-label="Schließen"
+          class="hb-rund"
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            class="hb-ic"
+            fill="none"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+          >
+            <path
+              d="M6 6l12 12M18 6L6 18"
+            />
+          </svg>
+        </button>
+        <div
+          class="hb-voll-titel"
+        >
+          <h1>
+            Dein Spind
+          </h1>
+          <span>
+            Dein Pinguin · für alle Spiele
+          </span>
+        </div>
+      </header>
+      <div
+        class="sp-buehne"
+      >
+        <div
+          aria-hidden="true"
+          class="sp-korpus"
+        >
+          <div
+            class="sp-innen"
+          >
+            <span
+              class="sp-lampe"
+            />
+            <span
+              class="sp-ablage"
+            />
+            <span
+              class="sp-stange"
+            />
+            <span
+              class="sp-buegel is-1"
+            />
+            <span
+              class="sp-buegel is-2"
+            />
+            <span
+              class="sp-buegel is-3"
+            />
+          </div>
+          <span
+            class="sp-tuer is-links"
+          >
+            <span
+              class="sp-spiegel"
+            />
+          </span>
+          <span
+            class="sp-tuer is-rechts"
+          >
+            <span
+              class="sp-griff"
+            />
+          </span>
+        </div>
+        <span
+          aria-hidden="true"
+          class="sp-teppich"
+        />
+        <div
+          class="sp-pinguin"
+        >
+          <i
+            data-eingaben="{"getragen":{"hut":"hut-getragen"},"groesse":10.5,"titel":"Dein Pinguin","anziehen":true}"
+            data-figur="Pinguin"
+          />
+        </div>
+      </div>
+      <nav
+        aria-label="Plätze"
+        class="sp-schubladen"
+      >
+        <button
+          aria-pressed="true"
+          class="sp-schublade is-an is-belegt"
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            class="sp-schublade-zeichen"
+            fill="none"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="1.8"
+            viewBox="0 0 24 24"
+          >
+            <path
+              d="M4 15h16M7 15c0-5 2-8 5-8s5 3 5 8"
+            />
+          </svg>
+          <span>
+            Kopf
+          </span>
+          <i
+            aria-hidden="true"
+            class="sp-knauf"
+          />
+        </button>
+        <button
+          aria-pressed="false"
+          class="sp-schublade"
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            class="sp-schublade-zeichen"
+            fill="none"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="1.8"
+            viewBox="0 0 24 24"
+          >
+            <path
+              d="M3 11h2m14 0h2M5 11a3 3 0 1 0 6 0a3 3 0 1 0-6 0m8 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0"
+            />
+          </svg>
+          <span>
+            Augen
+          </span>
+          <i
+            aria-hidden="true"
+            class="sp-knauf"
+          />
+        </button>
+        <button
+          aria-pressed="false"
+          class="sp-schublade"
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            class="sp-schublade-zeichen"
+            fill="none"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="1.8"
+            viewBox="0 0 24 24"
+          >
+            <path
+              d="M8 4l-4 3 2 4 2-1v10h8V10l2 1 2-4-4-3c-1 2-2 3-4 3S9 6 8 4z"
+            />
+          </svg>
+          <span>
+            Oberteil
+          </span>
+          <i
+            aria-hidden="true"
+            class="sp-knauf"
+          />
+        </button>
+        <button
+          aria-pressed="false"
+          class="sp-schublade"
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            class="sp-schublade-zeichen"
+            fill="none"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="1.8"
+            viewBox="0 0 24 24"
+          >
+            <path
+              d="M4 16v-5c2 0 4-1 5-3h3v5l7 2v3H4z"
+            />
+          </svg>
+          <span>
+            Schuhe
+          </span>
+          <i
+            aria-hidden="true"
+            class="sp-knauf"
+          />
+        </button>
+        <button
+          aria-pressed="false"
+          class="sp-schublade"
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            class="sp-schublade-zeichen"
+            fill="none"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="1.8"
+            viewBox="0 0 24 24"
+          >
+            <path
+              d="M12 3v9M8 6v7M16 6v7M5 13c1 5 4 8 7 8s6-3 7-8"
+            />
+          </svg>
+          <span>
+            Flosse
+          </span>
+          <i
+            aria-hidden="true"
+            class="sp-knauf"
+          />
+        </button>
+        <button
+          aria-pressed="false"
+          class="sp-schublade"
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            class="sp-schublade-zeichen"
+            fill="none"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="1.8"
+            viewBox="0 0 24 24"
+          >
+            <path
+              d="M12 3l2 5 5 .5-4 3.5 1.5 5L12 14l-4.5 3 1.5-5-4-3.5L10 8z"
+            />
+          </svg>
+          <span>
+            Aura
+          </span>
+          <i
+            aria-hidden="true"
+            class="sp-knauf"
+          />
+        </button>
+      </nav>
+      <div
+        class="hb-voll-rolle sp-rolle"
+      >
+        <section
+          class="hb-blk"
+        >
+          <h2
+            class="hb-ab"
+          >
+            Kopf
+            <button
+              class="hb-ab-mehr sp-ausziehen"
+              type="button"
+            >
+              Ausziehen
+            </button>
+          </h2>
+          <div
+            class="hb-raster is-drei sp-faecher"
+          >
+            <button
+              aria-pressed="true"
+              class="hb-stueck sp-fach is-selten is-aktiv"
+              type="button"
+            >
+              <span
+                class="sp-fach-bild"
+              >
+                <i
+                  data-eingaben="{"itemId":"hut-getragen","slot":"hut","groesse":4.6}"
+                  data-figur="StueckAllein"
+                />
+              </span>
+              <strong>
+                item.hut-getragen
+              </strong>
+              <small>
+                trägst du
+              </small>
+              <span
+                aria-hidden="true"
+                class="hb-ding-ok"
+              >
+                ✓
+              </span>
+            </button>
+            <button
+              aria-pressed="false"
+              class="hb-stueck sp-fach is-gewoehnlich"
+              type="button"
+            >
+              <span
+                class="sp-fach-bild"
+              >
+                <i
+                  data-eingaben="{"itemId":"hut-besitz","slot":"hut","groesse":4.6}"
+                  data-figur="StueckAllein"
+                />
+              </span>
+              <strong>
+                item.hut-besitz
+              </strong>
+              <small>
+                gehört dir
+              </small>
+            </button>
+            <button
+              aria-pressed="false"
+              class="hb-stueck sp-fach is-episch is-fremd"
+              type="button"
+            >
+              <span
+                class="sp-fach-bild"
+              >
+                <i
+                  data-eingaben="{"itemId":"hut-kaufbar","slot":"hut","groesse":4.6}"
+                  data-figur="StueckAllein"
+                />
+              </span>
+              <strong>
+                item.hut-kaufbar
+              </strong>
+              <small>
+                300 Münzen
+              </small>
+              <span
+                aria-hidden="true"
+                class="hb-stueck-schloss"
+              >
+                <svg
+                  class="hb-ic"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="2"
+                  viewBox="0 0 24 24"
+                >
+                  <rect
+                    height="9"
+                    rx="2"
+                    width="14"
+                    x="5"
+                    y="11"
+                  />
+                  <path
+                    d="M8 11V8a4 4 0 0 1 8 0v3"
+                  />
+                </svg>
+              </span>
+            </button>
+            <button
+              aria-pressed="false"
+              class="hb-stueck sp-fach is-selten is-fremd"
+              type="button"
+            >
+              <span
+                class="sp-fach-bild"
+              >
+                <i
+                  data-eingaben="{"itemId":"hut-eine-muenze","slot":"hut","groesse":4.6}"
+                  data-figur="StueckAllein"
+                />
+              </span>
+              <strong>
+                item.hut-eine-muenze
+              </strong>
+              <small>
+                1 Münze
+              </small>
+              <span
+                aria-hidden="true"
+                class="hb-stueck-schloss"
+              >
+                <svg
+                  class="hb-ic"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="2"
+                  viewBox="0 0 24 24"
+                >
+                  <rect
+                    height="9"
+                    rx="2"
+                    width="14"
+                    x="5"
+                    y="11"
+                  />
+                  <path
+                    d="M8 11V8a4 4 0 0 1 8 0v3"
+                  />
+                </svg>
+              </span>
+            </button>
+            <button
+              aria-pressed="false"
+              class="hb-stueck sp-fach is-legendaer is-fremd"
+              type="button"
+            >
+              <span
+                class="sp-fach-bild"
+              >
+                <i
+                  data-eingaben="{"itemId":"hut-geschenk","slot":"hut","groesse":4.6}"
+                  data-figur="StueckAllein"
+                />
+              </span>
+              <strong>
+                item.hut-geschenk
+              </strong>
+              <small>
+                Geschenk
+              </small>
+            </button>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+</div>
+`;
+
+exports[`Kleiderschrank (App) > mit Shop führt ein fremdes Stück dorthin statt ins Kaufblatt 1`] = `
+<body>
+  <div>
+    <div
+      class="hb"
+    >
+      <div
+        aria-label="Kleiderschrank"
+        aria-modal="true"
+        class="hb-voll hb-schrank sp"
+        role="dialog"
+      >
+        <header
+          class="hb-voll-kopf"
+        >
+          <button
+            aria-label="Schließen"
+            class="hb-rund"
+            type="button"
+          >
+            <svg
+              aria-hidden="true"
+              class="hb-ic"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+            >
+              <path
+                d="M6 6l12 12M18 6L6 18"
+              />
+            </svg>
+          </button>
+          <div
+            class="hb-voll-titel"
+          >
+            <h1>
+              Dein Spind
+            </h1>
+            <span>
+              Dein Pinguin · für alle Spiele
+            </span>
+          </div>
+        </header>
+        <div
+          class="sp-buehne"
+        >
+          <div
+            aria-hidden="true"
+            class="sp-korpus"
+          >
+            <div
+              class="sp-innen"
+            >
+              <span
+                class="sp-lampe"
+              />
+              <span
+                class="sp-ablage"
+              />
+              <span
+                class="sp-stange"
+              />
+              <span
+                class="sp-buegel is-1"
+              />
+              <span
+                class="sp-buegel is-2"
+              />
+              <span
+                class="sp-buegel is-3"
+              />
+            </div>
+            <span
+              class="sp-tuer is-links"
+            >
+              <span
+                class="sp-spiegel"
+              />
+            </span>
+            <span
+              class="sp-tuer is-rechts"
+            >
+              <span
+                class="sp-griff"
+              />
+            </span>
+          </div>
+          <span
+            aria-hidden="true"
+            class="sp-teppich"
+          />
+          <div
+            class="sp-pinguin"
+          >
+            <i
+              data-eingaben="{"getragen":{"hut":"hut-kaufbar"},"groesse":10.5,"titel":"Dein Pinguin","anziehen":true}"
+              data-figur="Pinguin"
+            />
+          </div>
+          <span
+            class="hb-schrank-probe"
+          >
+            Anprobe
+          </span>
+        </div>
+        <nav
+          aria-label="Plätze"
+          class="sp-schubladen"
+        >
+          <button
+            aria-pressed="true"
+            class="sp-schublade is-an is-belegt"
+            type="button"
+          >
+            <svg
+              aria-hidden="true"
+              class="sp-schublade-zeichen"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+              viewBox="0 0 24 24"
+            >
+              <path
+                d="M4 15h16M7 15c0-5 2-8 5-8s5 3 5 8"
+              />
+            </svg>
+            <span>
+              Kopf
+            </span>
+            <i
+              aria-hidden="true"
+              class="sp-knauf"
+            />
+          </button>
+          <button
+            aria-pressed="false"
+            class="sp-schublade"
+            type="button"
+          >
+            <svg
+              aria-hidden="true"
+              class="sp-schublade-zeichen"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+              viewBox="0 0 24 24"
+            >
+              <path
+                d="M3 11h2m14 0h2M5 11a3 3 0 1 0 6 0a3 3 0 1 0-6 0m8 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0"
+              />
+            </svg>
+            <span>
+              Augen
+            </span>
+            <i
+              aria-hidden="true"
+              class="sp-knauf"
+            />
+          </button>
+          <button
+            aria-pressed="false"
+            class="sp-schublade"
+            type="button"
+          >
+            <svg
+              aria-hidden="true"
+              class="sp-schublade-zeichen"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+              viewBox="0 0 24 24"
+            >
+              <path
+                d="M8 4l-4 3 2 4 2-1v10h8V10l2 1 2-4-4-3c-1 2-2 3-4 3S9 6 8 4z"
+              />
+            </svg>
+            <span>
+              Oberteil
+            </span>
+            <i
+              aria-hidden="true"
+              class="sp-knauf"
+            />
+          </button>
+          <button
+            aria-pressed="false"
+            class="sp-schublade"
+            type="button"
+          >
+            <svg
+              aria-hidden="true"
+              class="sp-schublade-zeichen"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+              viewBox="0 0 24 24"
+            >
+              <path
+                d="M4 16v-5c2 0 4-1 5-3h3v5l7 2v3H4z"
+              />
+            </svg>
+            <span>
+              Schuhe
+            </span>
+            <i
+              aria-hidden="true"
+              class="sp-knauf"
+            />
+          </button>
+          <button
+            aria-pressed="false"
+            class="sp-schublade"
+            type="button"
+          >
+            <svg
+              aria-hidden="true"
+              class="sp-schublade-zeichen"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+              viewBox="0 0 24 24"
+            >
+              <path
+                d="M12 3v9M8 6v7M16 6v7M5 13c1 5 4 8 7 8s6-3 7-8"
+              />
+            </svg>
+            <span>
+              Flosse
+            </span>
+            <i
+              aria-hidden="true"
+              class="sp-knauf"
+            />
+          </button>
+          <button
+            aria-pressed="false"
+            class="sp-schublade"
+            type="button"
+          >
+            <svg
+              aria-hidden="true"
+              class="sp-schublade-zeichen"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+              viewBox="0 0 24 24"
+            >
+              <path
+                d="M12 3l2 5 5 .5-4 3.5 1.5 5L12 14l-4.5 3 1.5-5-4-3.5L10 8z"
+              />
+            </svg>
+            <span>
+              Aura
+            </span>
+            <i
+              aria-hidden="true"
+              class="sp-knauf"
+            />
+          </button>
+        </nav>
+        <div
+          class="hb-voll-rolle sp-rolle"
+        >
+          <section
+            class="hb-blk"
+          >
+            <h2
+              class="hb-ab"
+            >
+              Kopf
+              <button
+                class="hb-ab-mehr sp-ausziehen"
+                type="button"
+              >
+                Ausziehen
+              </button>
+            </h2>
+            <div
+              class="hb-raster is-drei sp-faecher"
+            >
+              <button
+                aria-pressed="true"
+                class="hb-stueck sp-fach is-selten is-aktiv"
+                type="button"
+              >
+                <span
+                  class="sp-fach-bild"
+                >
+                  <i
+                    data-eingaben="{"itemId":"hut-getragen","slot":"hut","groesse":4.6}"
+                    data-figur="StueckAllein"
+                  />
+                </span>
+                <strong>
+                  item.hut-getragen
+                </strong>
+                <small>
+                  trägst du
+                </small>
+                <span
+                  aria-hidden="true"
+                  class="hb-ding-ok"
+                >
+                  ✓
+                </span>
+              </button>
+              <button
+                aria-pressed="false"
+                class="hb-stueck sp-fach is-gewoehnlich"
+                type="button"
+              >
+                <span
+                  class="sp-fach-bild"
+                >
+                  <i
+                    data-eingaben="{"itemId":"hut-besitz","slot":"hut","groesse":4.6}"
+                    data-figur="StueckAllein"
+                  />
+                </span>
+                <strong>
+                  item.hut-besitz
+                </strong>
+                <small>
+                  gehört dir
+                </small>
+              </button>
+              <button
+                aria-pressed="false"
+                class="hb-stueck sp-fach is-episch is-fremd"
+                type="button"
+              >
+                <span
+                  class="sp-fach-bild"
+                >
+                  <i
+                    data-eingaben="{"itemId":"hut-kaufbar","slot":"hut","groesse":4.6}"
+                    data-figur="StueckAllein"
+                  />
+                </span>
+                <strong>
+                  item.hut-kaufbar
+                </strong>
+                <small>
+                  300 Münzen
+                </small>
+                <span
+                  aria-hidden="true"
+                  class="hb-stueck-schloss"
+                >
+                  <svg
+                    class="hb-ic"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    viewBox="0 0 24 24"
+                  >
+                    <rect
+                      height="9"
+                      rx="2"
+                      width="14"
+                      x="5"
+                      y="11"
+                    />
+                    <path
+                      d="M8 11V8a4 4 0 0 1 8 0v3"
+                    />
+                  </svg>
+                </span>
+              </button>
+              <button
+                aria-pressed="false"
+                class="hb-stueck sp-fach is-selten is-fremd"
+                type="button"
+              >
+                <span
+                  class="sp-fach-bild"
+                >
+                  <i
+                    data-eingaben="{"itemId":"hut-eine-muenze","slot":"hut","groesse":4.6}"
+                    data-figur="StueckAllein"
+                  />
+                </span>
+                <strong>
+                  item.hut-eine-muenze
+                </strong>
+                <small>
+                  1 Münze
+                </small>
+                <span
+                  aria-hidden="true"
+                  class="hb-stueck-schloss"
+                >
+                  <svg
+                    class="hb-ic"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    viewBox="0 0 24 24"
+                  >
+                    <rect
+                      height="9"
+                      rx="2"
+                      width="14"
+                      x="5"
+                      y="11"
+                    />
+                    <path
+                      d="M8 11V8a4 4 0 0 1 8 0v3"
+                    />
+                  </svg>
+                </span>
+              </button>
+              <button
+                aria-pressed="false"
+                class="hb-stueck sp-fach is-legendaer is-fremd"
+                type="button"
+              >
+                <span
+                  class="sp-fach-bild"
+                >
+                  <i
+                    data-eingaben="{"itemId":"hut-geschenk","slot":"hut","groesse":4.6}"
+                    data-figur="StueckAllein"
+                  />
+                </span>
+                <strong>
+                  item.hut-geschenk
+                </strong>
+                <small>
+                  Geschenk
+                </small>
+              </button>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+`;
+
+exports[`Kleiderschrank (App) > offenes Kaufblatt 1`] = `
+<body>
+  <div>
+    <div
+      class="hb"
+    >
+      <div
+        aria-label="Kleiderschrank"
+        aria-modal="true"
+        class="hb-voll hb-schrank sp"
+        role="dialog"
+      >
+        <header
+          class="hb-voll-kopf"
+        >
+          <button
+            aria-label="Schließen"
+            class="hb-rund"
+            type="button"
+          >
+            <svg
+              aria-hidden="true"
+              class="hb-ic"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+            >
+              <path
+                d="M6 6l12 12M18 6L6 18"
+              />
+            </svg>
+          </button>
+          <div
+            class="hb-voll-titel"
+          >
+            <h1>
+              Dein Spind
+            </h1>
+            <span>
+              Dein Pinguin · für alle Spiele
+            </span>
+          </div>
+        </header>
+        <div
+          class="sp-buehne"
+        >
+          <div
+            aria-hidden="true"
+            class="sp-korpus"
+          >
+            <div
+              class="sp-innen"
+            >
+              <span
+                class="sp-lampe"
+              />
+              <span
+                class="sp-ablage"
+              />
+              <span
+                class="sp-stange"
+              />
+              <span
+                class="sp-buegel is-1"
+              />
+              <span
+                class="sp-buegel is-2"
+              />
+              <span
+                class="sp-buegel is-3"
+              />
+            </div>
+            <span
+              class="sp-tuer is-links"
+            >
+              <span
+                class="sp-spiegel"
+              />
+            </span>
+            <span
+              class="sp-tuer is-rechts"
+            >
+              <span
+                class="sp-griff"
+              />
+            </span>
+          </div>
+          <span
+            aria-hidden="true"
+            class="sp-teppich"
+          />
+          <div
+            class="sp-pinguin"
+          >
+            <i
+              data-eingaben="{"getragen":{"hut":"hut-kaufbar"},"groesse":10.5,"titel":"Dein Pinguin","anziehen":true}"
+              data-figur="Pinguin"
+            />
+          </div>
+          <span
+            class="hb-schrank-probe"
+          >
+            Anprobe
+          </span>
+        </div>
+        <nav
+          aria-label="Plätze"
+          class="sp-schubladen"
+        >
+          <button
+            aria-pressed="true"
+            class="sp-schublade is-an is-belegt"
+            type="button"
+          >
+            <svg
+              aria-hidden="true"
+              class="sp-schublade-zeichen"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+              viewBox="0 0 24 24"
+            >
+              <path
+                d="M4 15h16M7 15c0-5 2-8 5-8s5 3 5 8"
+              />
+            </svg>
+            <span>
+              Kopf
+            </span>
+            <i
+              aria-hidden="true"
+              class="sp-knauf"
+            />
+          </button>
+          <button
+            aria-pressed="false"
+            class="sp-schublade"
+            type="button"
+          >
+            <svg
+              aria-hidden="true"
+              class="sp-schublade-zeichen"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+              viewBox="0 0 24 24"
+            >
+              <path
+                d="M3 11h2m14 0h2M5 11a3 3 0 1 0 6 0a3 3 0 1 0-6 0m8 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0"
+              />
+            </svg>
+            <span>
+              Augen
+            </span>
+            <i
+              aria-hidden="true"
+              class="sp-knauf"
+            />
+          </button>
+          <button
+            aria-pressed="false"
+            class="sp-schublade"
+            type="button"
+          >
+            <svg
+              aria-hidden="true"
+              class="sp-schublade-zeichen"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+              viewBox="0 0 24 24"
+            >
+              <path
+                d="M8 4l-4 3 2 4 2-1v10h8V10l2 1 2-4-4-3c-1 2-2 3-4 3S9 6 8 4z"
+              />
+            </svg>
+            <span>
+              Oberteil
+            </span>
+            <i
+              aria-hidden="true"
+              class="sp-knauf"
+            />
+          </button>
+          <button
+            aria-pressed="false"
+            class="sp-schublade"
+            type="button"
+          >
+            <svg
+              aria-hidden="true"
+              class="sp-schublade-zeichen"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+              viewBox="0 0 24 24"
+            >
+              <path
+                d="M4 16v-5c2 0 4-1 5-3h3v5l7 2v3H4z"
+              />
+            </svg>
+            <span>
+              Schuhe
+            </span>
+            <i
+              aria-hidden="true"
+              class="sp-knauf"
+            />
+          </button>
+          <button
+            aria-pressed="false"
+            class="sp-schublade"
+            type="button"
+          >
+            <svg
+              aria-hidden="true"
+              class="sp-schublade-zeichen"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+              viewBox="0 0 24 24"
+            >
+              <path
+                d="M12 3v9M8 6v7M16 6v7M5 13c1 5 4 8 7 8s6-3 7-8"
+              />
+            </svg>
+            <span>
+              Flosse
+            </span>
+            <i
+              aria-hidden="true"
+              class="sp-knauf"
+            />
+          </button>
+          <button
+            aria-pressed="false"
+            class="sp-schublade"
+            type="button"
+          >
+            <svg
+              aria-hidden="true"
+              class="sp-schublade-zeichen"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+              viewBox="0 0 24 24"
+            >
+              <path
+                d="M12 3l2 5 5 .5-4 3.5 1.5 5L12 14l-4.5 3 1.5-5-4-3.5L10 8z"
+              />
+            </svg>
+            <span>
+              Aura
+            </span>
+            <i
+              aria-hidden="true"
+              class="sp-knauf"
+            />
+          </button>
+        </nav>
+        <div
+          class="hb-voll-rolle sp-rolle"
+        >
+          <section
+            class="hb-blk"
+          >
+            <h2
+              class="hb-ab"
+            >
+              Kopf
+              <button
+                class="hb-ab-mehr sp-ausziehen"
+                type="button"
+              >
+                Ausziehen
+              </button>
+            </h2>
+            <div
+              class="hb-raster is-drei sp-faecher"
+            >
+              <button
+                aria-pressed="true"
+                class="hb-stueck sp-fach is-selten is-aktiv"
+                type="button"
+              >
+                <span
+                  class="sp-fach-bild"
+                >
+                  <i
+                    data-eingaben="{"itemId":"hut-getragen","slot":"hut","groesse":4.6}"
+                    data-figur="StueckAllein"
+                  />
+                </span>
+                <strong>
+                  item.hut-getragen
+                </strong>
+                <small>
+                  trägst du
+                </small>
+                <span
+                  aria-hidden="true"
+                  class="hb-ding-ok"
+                >
+                  ✓
+                </span>
+              </button>
+              <button
+                aria-pressed="false"
+                class="hb-stueck sp-fach is-gewoehnlich"
+                type="button"
+              >
+                <span
+                  class="sp-fach-bild"
+                >
+                  <i
+                    data-eingaben="{"itemId":"hut-besitz","slot":"hut","groesse":4.6}"
+                    data-figur="StueckAllein"
+                  />
+                </span>
+                <strong>
+                  item.hut-besitz
+                </strong>
+                <small>
+                  gehört dir
+                </small>
+              </button>
+              <button
+                aria-pressed="false"
+                class="hb-stueck sp-fach is-episch is-fremd"
+                type="button"
+              >
+                <span
+                  class="sp-fach-bild"
+                >
+                  <i
+                    data-eingaben="{"itemId":"hut-kaufbar","slot":"hut","groesse":4.6}"
+                    data-figur="StueckAllein"
+                  />
+                </span>
+                <strong>
+                  item.hut-kaufbar
+                </strong>
+                <small>
+                  300 Münzen
+                </small>
+                <span
+                  aria-hidden="true"
+                  class="hb-stueck-schloss"
+                >
+                  <svg
+                    class="hb-ic"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    viewBox="0 0 24 24"
+                  >
+                    <rect
+                      height="9"
+                      rx="2"
+                      width="14"
+                      x="5"
+                      y="11"
+                    />
+                    <path
+                      d="M8 11V8a4 4 0 0 1 8 0v3"
+                    />
+                  </svg>
+                </span>
+              </button>
+              <button
+                aria-pressed="false"
+                class="hb-stueck sp-fach is-selten is-fremd"
+                type="button"
+              >
+                <span
+                  class="sp-fach-bild"
+                >
+                  <i
+                    data-eingaben="{"itemId":"hut-eine-muenze","slot":"hut","groesse":4.6}"
+                    data-figur="StueckAllein"
+                  />
+                </span>
+                <strong>
+                  item.hut-eine-muenze
+                </strong>
+                <small>
+                  1 Münze
+                </small>
+                <span
+                  aria-hidden="true"
+                  class="hb-stueck-schloss"
+                >
+                  <svg
+                    class="hb-ic"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    viewBox="0 0 24 24"
+                  >
+                    <rect
+                      height="9"
+                      rx="2"
+                      width="14"
+                      x="5"
+                      y="11"
+                    />
+                    <path
+                      d="M8 11V8a4 4 0 0 1 8 0v3"
+                    />
+                  </svg>
+                </span>
+              </button>
+              <button
+                aria-pressed="false"
+                class="hb-stueck sp-fach is-legendaer is-fremd"
+                type="button"
+              >
+                <span
+                  class="sp-fach-bild"
+                >
+                  <i
+                    data-eingaben="{"itemId":"hut-geschenk","slot":"hut","groesse":4.6}"
+                    data-figur="StueckAllein"
+                  />
+                </span>
+                <strong>
+                  item.hut-geschenk
+                </strong>
+                <small>
+                  Geschenk
+                </small>
+              </button>
+            </div>
+          </section>
+        </div>
+      </div>
+      <div
+        class="hb-blatt-grund"
+        role="presentation"
+      >
+        <div
+          aria-label="Kauf bestätigen"
+          aria-modal="true"
+          class="hb-blatt is-klein"
+          role="dialog"
+        >
+          <div
+            class="hb-blatt-griff"
+          >
+            <span
+              aria-hidden="true"
+            />
+          </div>
+          <header
+            class="hb-blatt-kopf"
+          >
+            <h2
+              class="hb-titel hb-blatt-titel"
+            >
+              item.hut-kaufbar
+            </h2>
+            <button
+              aria-label="Schließen"
+              class="hb-rund"
+              type="button"
+            >
+              <svg
+                aria-hidden="true"
+                class="hb-ic"
+                fill="none"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-width="2"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  d="M6 6l12 12M18 6L6 18"
+                />
+              </svg>
+            </button>
+          </header>
+          <div
+            class="hb-blatt-rolle"
+          >
+            <form
+              class="hb-kauf-form"
+            >
+              <div
+                class="hb-mitte"
+              >
+                <i
+                  data-eingaben="{"itemId":"hut-kaufbar","slot":"hut","groesse":7}"
+                  data-figur="StueckBild"
+                />
+                <p
+                  class="hb-text"
+                >
+                  Episch
+                   · 
+                  Kopf
+                </p>
+              </div>
+              <div
+                class="hb-knopfreihe is-einzeln"
+              >
+                <button
+                  class="hb-kn is-gold is-haupt is-breit"
+                  type="submit"
+                >
+                  <img
+                    alt=""
+                    class="hb-kn-bild"
+                    draggable="false"
+                    src="/hub/symbol-muenze.webp"
+                  />
+                  300 Münzen
+                </button>
+              </div>
+              <button
+                class="hb-leise-knopf"
+                type="button"
+              >
+                Später
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+`;
+
+exports[`Kleiderschrank (Web) > Geschenk wird nur anprobiert 1`] = `
+<div>
+  <div
+    class="hb"
+  >
+    <div
+      aria-label="Kleiderschrank"
+      aria-modal="true"
+      class="hb-voll hb-schrank sp"
+      role="dialog"
+    >
+      <header
+        class="hb-voll-kopf"
+      >
+        <button
+          aria-label="Schließen"
+          class="hb-rund"
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            class="hb-ic"
+            fill="none"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+          >
+            <path
+              d="M6 6l12 12M18 6L6 18"
+            />
+          </svg>
+        </button>
+        <div
+          class="hb-voll-titel"
+        >
+          <h1>
+            Dein Spind
+          </h1>
+          <span>
+            Dein Pinguin · für alle Spiele
+          </span>
+        </div>
+      </header>
+      <div
+        class="sp-buehne"
+      >
+        <div
+          aria-hidden="true"
+          class="sp-korpus"
+        >
+          <div
+            class="sp-innen"
+          >
+            <span
+              class="sp-lampe"
+            />
+            <span
+              class="sp-ablage"
+            />
+            <span
+              class="sp-stange"
+            />
+            <span
+              class="sp-buegel is-1"
+            />
+            <span
+              class="sp-buegel is-2"
+            />
+            <span
+              class="sp-buegel is-3"
+            />
+          </div>
+          <span
+            class="sp-tuer is-links"
+          >
+            <span
+              class="sp-spiegel"
+            />
+          </span>
+          <span
+            class="sp-tuer is-rechts"
+          >
+            <span
+              class="sp-griff"
+            />
+          </span>
+        </div>
+        <span
+          aria-hidden="true"
+          class="sp-teppich"
+        />
+        <div
+          class="sp-pinguin"
+        >
+          <i
+            data-eingaben="{"getragen":{"hut":"hut-geschenk"},"groesse":10.5,"titel":"Dein Pinguin","anziehen":true}"
+            data-figur="Pinguin"
+          />
+        </div>
+        <span
+          class="hb-schrank-probe"
+        >
+          Anprobe
+        </span>
+      </div>
+      <nav
+        aria-label="Plätze"
+        class="sp-schubladen"
+      >
+        <button
+          aria-pressed="true"
+          class="sp-schublade is-an is-belegt"
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            class="sp-schublade-zeichen"
+            fill="none"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="1.8"
+            viewBox="0 0 24 24"
+          >
+            <path
+              d="M4 15h16M7 15c0-5 2-8 5-8s5 3 5 8"
+            />
+          </svg>
+          <span>
+            Kopf
+          </span>
+          <i
+            aria-hidden="true"
+            class="sp-knauf"
+          />
+        </button>
+        <button
+          aria-pressed="false"
+          class="sp-schublade"
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            class="sp-schublade-zeichen"
+            fill="none"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="1.8"
+            viewBox="0 0 24 24"
+          >
+            <path
+              d="M3 11h2m14 0h2M5 11a3 3 0 1 0 6 0a3 3 0 1 0-6 0m8 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0"
+            />
+          </svg>
+          <span>
+            Augen
+          </span>
+          <i
+            aria-hidden="true"
+            class="sp-knauf"
+          />
+        </button>
+        <button
+          aria-pressed="false"
+          class="sp-schublade"
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            class="sp-schublade-zeichen"
+            fill="none"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="1.8"
+            viewBox="0 0 24 24"
+          >
+            <path
+              d="M8 4l-4 3 2 4 2-1v10h8V10l2 1 2-4-4-3c-1 2-2 3-4 3S9 6 8 4z"
+            />
+          </svg>
+          <span>
+            Oberteil
+          </span>
+          <i
+            aria-hidden="true"
+            class="sp-knauf"
+          />
+        </button>
+        <button
+          aria-pressed="false"
+          class="sp-schublade"
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            class="sp-schublade-zeichen"
+            fill="none"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="1.8"
+            viewBox="0 0 24 24"
+          >
+            <path
+              d="M4 16v-5c2 0 4-1 5-3h3v5l7 2v3H4z"
+            />
+          </svg>
+          <span>
+            Schuhe
+          </span>
+          <i
+            aria-hidden="true"
+            class="sp-knauf"
+          />
+        </button>
+        <button
+          aria-pressed="false"
+          class="sp-schublade"
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            class="sp-schublade-zeichen"
+            fill="none"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="1.8"
+            viewBox="0 0 24 24"
+          >
+            <path
+              d="M12 3v9M8 6v7M16 6v7M5 13c1 5 4 8 7 8s6-3 7-8"
+            />
+          </svg>
+          <span>
+            Flosse
+          </span>
+          <i
+            aria-hidden="true"
+            class="sp-knauf"
+          />
+        </button>
+        <button
+          aria-pressed="false"
+          class="sp-schublade"
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            class="sp-schublade-zeichen"
+            fill="none"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="1.8"
+            viewBox="0 0 24 24"
+          >
+            <path
+              d="M12 3l2 5 5 .5-4 3.5 1.5 5L12 14l-4.5 3 1.5-5-4-3.5L10 8z"
+            />
+          </svg>
+          <span>
+            Aura
+          </span>
+          <i
+            aria-hidden="true"
+            class="sp-knauf"
+          />
+        </button>
+      </nav>
+      <div
+        class="hb-voll-rolle sp-rolle"
+      >
+        <section
+          class="hb-blk"
+        >
+          <h2
+            class="hb-ab"
+          >
+            Kopf
+            <button
+              class="hb-ab-mehr sp-ausziehen"
+              type="button"
+            >
+              Ausziehen
+            </button>
+          </h2>
+          <div
+            class="hb-raster is-drei sp-faecher"
+          >
+            <button
+              aria-pressed="true"
+              class="hb-stueck sp-fach is-selten is-aktiv"
+              type="button"
+            >
+              <span
+                class="sp-fach-bild"
+              >
+                <i
+                  data-eingaben="{"itemId":"hut-getragen","slot":"hut","groesse":4.6}"
+                  data-figur="StueckAllein"
+                />
+              </span>
+              <strong>
+                item.hut-getragen
+              </strong>
+              <small>
+                trägst du
+              </small>
+              <span
+                aria-hidden="true"
+                class="hb-ding-ok"
+              >
+                ✓
+              </span>
+            </button>
+            <button
+              aria-pressed="false"
+              class="hb-stueck sp-fach is-gewoehnlich"
+              type="button"
+            >
+              <span
+                class="sp-fach-bild"
+              >
+                <i
+                  data-eingaben="{"itemId":"hut-besitz","slot":"hut","groesse":4.6}"
+                  data-figur="StueckAllein"
+                />
+              </span>
+              <strong>
+                item.hut-besitz
+              </strong>
+              <small>
+                gehört dir
+              </small>
+            </button>
+            <button
+              aria-pressed="false"
+              class="hb-stueck sp-fach is-episch is-fremd"
+              type="button"
+            >
+              <span
+                class="sp-fach-bild"
+              >
+                <i
+                  data-eingaben="{"itemId":"hut-kaufbar","slot":"hut","groesse":4.6}"
+                  data-figur="StueckAllein"
+                />
+              </span>
+              <strong>
+                item.hut-kaufbar
+              </strong>
+              <small>
+                300 Münzen
+              </small>
+              <span
+                aria-hidden="true"
+                class="hb-stueck-schloss"
+              >
+                <svg
+                  class="hb-ic"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="2"
+                  viewBox="0 0 24 24"
+                >
+                  <rect
+                    height="9"
+                    rx="2"
+                    width="14"
+                    x="5"
+                    y="11"
+                  />
+                  <path
+                    d="M8 11V8a4 4 0 0 1 8 0v3"
+                  />
+                </svg>
+              </span>
+            </button>
+            <button
+              aria-pressed="false"
+              class="hb-stueck sp-fach is-selten is-fremd"
+              type="button"
+            >
+              <span
+                class="sp-fach-bild"
+              >
+                <i
+                  data-eingaben="{"itemId":"hut-eine-muenze","slot":"hut","groesse":4.6}"
+                  data-figur="StueckAllein"
+                />
+              </span>
+              <strong>
+                item.hut-eine-muenze
+              </strong>
+              <small>
+                1 Münze
+              </small>
+              <span
+                aria-hidden="true"
+                class="hb-stueck-schloss"
+              >
+                <svg
+                  class="hb-ic"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="2"
+                  viewBox="0 0 24 24"
+                >
+                  <rect
+                    height="9"
+                    rx="2"
+                    width="14"
+                    x="5"
+                    y="11"
+                  />
+                  <path
+                    d="M8 11V8a4 4 0 0 1 8 0v3"
+                  />
+                </svg>
+              </span>
+            </button>
+            <button
+              aria-pressed="false"
+              class="hb-stueck sp-fach is-legendaer is-fremd"
+              type="button"
+            >
+              <span
+                class="sp-fach-bild"
+              >
+                <i
+                  data-eingaben="{"itemId":"hut-geschenk","slot":"hut","groesse":4.6}"
+                  data-figur="StueckAllein"
+                />
+              </span>
+              <strong>
+                item.hut-geschenk
+              </strong>
+              <small>
+                Geschenk
+              </small>
+            </button>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+</div>
+`;
+
+exports[`Kleiderschrank (Web) > Platz ohne Kleidung 1`] = `
+<div>
+  <div
+    class="hb"
+  >
+    <div
+      aria-label="Kleiderschrank"
+      aria-modal="true"
+      class="hb-voll hb-schrank sp"
+      role="dialog"
+    >
+      <header
+        class="hb-voll-kopf"
+      >
+        <button
+          aria-label="Schließen"
+          class="hb-rund"
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            class="hb-ic"
+            fill="none"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+          >
+            <path
+              d="M6 6l12 12M18 6L6 18"
+            />
+          </svg>
+        </button>
+        <div
+          class="hb-voll-titel"
+        >
+          <h1>
+            Dein Spind
+          </h1>
+          <span>
+            Dein Pinguin · für alle Spiele
+          </span>
+        </div>
+      </header>
+      <div
+        class="sp-buehne"
+      >
+        <div
+          aria-hidden="true"
+          class="sp-korpus"
+        >
+          <div
+            class="sp-innen"
+          >
+            <span
+              class="sp-lampe"
+            />
+            <span
+              class="sp-ablage"
+            />
+            <span
+              class="sp-stange"
+            />
+            <span
+              class="sp-buegel is-1"
+            />
+            <span
+              class="sp-buegel is-2"
+            />
+            <span
+              class="sp-buegel is-3"
+            />
+          </div>
+          <span
+            class="sp-tuer is-links"
+          >
+            <span
+              class="sp-spiegel"
+            />
+          </span>
+          <span
+            class="sp-tuer is-rechts"
+          >
+            <span
+              class="sp-griff"
+            />
+          </span>
+        </div>
+        <span
+          aria-hidden="true"
+          class="sp-teppich"
+        />
+        <div
+          class="sp-pinguin"
+        >
+          <i
+            data-eingaben="{"getragen":{"hut":"hut-getragen"},"groesse":10.5,"titel":"Dein Pinguin","anziehen":true}"
+            data-figur="Pinguin"
+          />
+        </div>
+      </div>
+      <nav
+        aria-label="Plätze"
+        class="sp-schubladen"
+      >
+        <button
+          aria-pressed="false"
+          class="sp-schublade is-belegt"
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            class="sp-schublade-zeichen"
+            fill="none"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="1.8"
+            viewBox="0 0 24 24"
+          >
+            <path
+              d="M4 15h16M7 15c0-5 2-8 5-8s5 3 5 8"
+            />
+          </svg>
+          <span>
+            Kopf
+          </span>
+          <i
+            aria-hidden="true"
+            class="sp-knauf"
+          />
+        </button>
+        <button
+          aria-pressed="false"
+          class="sp-schublade"
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            class="sp-schublade-zeichen"
+            fill="none"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="1.8"
+            viewBox="0 0 24 24"
+          >
+            <path
+              d="M3 11h2m14 0h2M5 11a3 3 0 1 0 6 0a3 3 0 1 0-6 0m8 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0"
+            />
+          </svg>
+          <span>
+            Augen
+          </span>
+          <i
+            aria-hidden="true"
+            class="sp-knauf"
+          />
+        </button>
+        <button
+          aria-pressed="true"
+          class="sp-schublade is-an"
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            class="sp-schublade-zeichen"
+            fill="none"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="1.8"
+            viewBox="0 0 24 24"
+          >
+            <path
+              d="M8 4l-4 3 2 4 2-1v10h8V10l2 1 2-4-4-3c-1 2-2 3-4 3S9 6 8 4z"
+            />
+          </svg>
+          <span>
+            Oberteil
+          </span>
+          <i
+            aria-hidden="true"
+            class="sp-knauf"
+          />
+        </button>
+        <button
+          aria-pressed="false"
+          class="sp-schublade"
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            class="sp-schublade-zeichen"
+            fill="none"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="1.8"
+            viewBox="0 0 24 24"
+          >
+            <path
+              d="M4 16v-5c2 0 4-1 5-3h3v5l7 2v3H4z"
+            />
+          </svg>
+          <span>
+            Schuhe
+          </span>
+          <i
+            aria-hidden="true"
+            class="sp-knauf"
+          />
+        </button>
+        <button
+          aria-pressed="false"
+          class="sp-schublade"
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            class="sp-schublade-zeichen"
+            fill="none"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="1.8"
+            viewBox="0 0 24 24"
+          >
+            <path
+              d="M12 3v9M8 6v7M16 6v7M5 13c1 5 4 8 7 8s6-3 7-8"
+            />
+          </svg>
+          <span>
+            Flosse
+          </span>
+          <i
+            aria-hidden="true"
+            class="sp-knauf"
+          />
+        </button>
+        <button
+          aria-pressed="false"
+          class="sp-schublade"
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            class="sp-schublade-zeichen"
+            fill="none"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="1.8"
+            viewBox="0 0 24 24"
+          >
+            <path
+              d="M12 3l2 5 5 .5-4 3.5 1.5 5L12 14l-4.5 3 1.5-5-4-3.5L10 8z"
+            />
+          </svg>
+          <span>
+            Aura
+          </span>
+          <i
+            aria-hidden="true"
+            class="sp-knauf"
+          />
+        </button>
+      </nav>
+      <div
+        class="hb-voll-rolle sp-rolle"
+      >
+        <section
+          class="hb-blk"
+        >
+          <h2
+            class="hb-ab"
+          >
+            Oberteil
+            <span
+              class="hb-ab-zusatz"
+            >
+              Nichts an
+            </span>
+          </h2>
+          <div
+            class="hb-raster is-drei sp-faecher is-buegel"
+          >
+            <button
+              aria-pressed="false"
+              class="hb-stueck sp-fach is-selten is-fremd"
+              type="button"
+            >
+              <span
+                class="sp-fach-bild"
+              >
+                <span
+                  aria-hidden="true"
+                  class="sp-fach-haken"
+                />
+                <i
+                  data-eingaben="{"itemId":"oberteil-kaufbar","slot":"oberteil","groesse":4.6}"
+                  data-figur="StueckAllein"
+                />
+              </span>
+              <strong>
+                item.oberteil-kaufbar
+              </strong>
+              <small>
+                300 Münzen
+              </small>
+              <span
+                aria-hidden="true"
+                class="hb-stueck-schloss"
+              >
+                <svg
+                  class="hb-ic"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="2"
+                  viewBox="0 0 24 24"
+                >
+                  <rect
+                    height="9"
+                    rx="2"
+                    width="14"
+                    x="5"
+                    y="11"
+                  />
+                  <path
+                    d="M8 11V8a4 4 0 0 1 8 0v3"
+                  />
+                </svg>
+              </span>
+            </button>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+</div>
+`;
+
+exports[`Kleiderschrank (Web) > Regal: getragen, im Besitz, kaufbar mit Schloss, Geschenk 1`] = `
+<div>
+  <div
+    class="hb"
+  >
+    <div
+      aria-label="Kleiderschrank"
+      aria-modal="true"
+      class="hb-voll hb-schrank sp"
+      role="dialog"
+    >
+      <header
+        class="hb-voll-kopf"
+      >
+        <button
+          aria-label="Schließen"
+          class="hb-rund"
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            class="hb-ic"
+            fill="none"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+          >
+            <path
+              d="M6 6l12 12M18 6L6 18"
+            />
+          </svg>
+        </button>
+        <div
+          class="hb-voll-titel"
+        >
+          <h1>
+            Dein Spind
+          </h1>
+          <span>
+            Dein Pinguin · für alle Spiele
+          </span>
+        </div>
+      </header>
+      <div
+        class="sp-buehne"
+      >
+        <div
+          aria-hidden="true"
+          class="sp-korpus"
+        >
+          <div
+            class="sp-innen"
+          >
+            <span
+              class="sp-lampe"
+            />
+            <span
+              class="sp-ablage"
+            />
+            <span
+              class="sp-stange"
+            />
+            <span
+              class="sp-buegel is-1"
+            />
+            <span
+              class="sp-buegel is-2"
+            />
+            <span
+              class="sp-buegel is-3"
+            />
+          </div>
+          <span
+            class="sp-tuer is-links"
+          >
+            <span
+              class="sp-spiegel"
+            />
+          </span>
+          <span
+            class="sp-tuer is-rechts"
+          >
+            <span
+              class="sp-griff"
+            />
+          </span>
+        </div>
+        <span
+          aria-hidden="true"
+          class="sp-teppich"
+        />
+        <div
+          class="sp-pinguin"
+        >
+          <i
+            data-eingaben="{"getragen":{"hut":"hut-getragen"},"groesse":10.5,"titel":"Dein Pinguin","anziehen":true}"
+            data-figur="Pinguin"
+          />
+        </div>
+      </div>
+      <nav
+        aria-label="Plätze"
+        class="sp-schubladen"
+      >
+        <button
+          aria-pressed="true"
+          class="sp-schublade is-an is-belegt"
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            class="sp-schublade-zeichen"
+            fill="none"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="1.8"
+            viewBox="0 0 24 24"
+          >
+            <path
+              d="M4 15h16M7 15c0-5 2-8 5-8s5 3 5 8"
+            />
+          </svg>
+          <span>
+            Kopf
+          </span>
+          <i
+            aria-hidden="true"
+            class="sp-knauf"
+          />
+        </button>
+        <button
+          aria-pressed="false"
+          class="sp-schublade"
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            class="sp-schublade-zeichen"
+            fill="none"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="1.8"
+            viewBox="0 0 24 24"
+          >
+            <path
+              d="M3 11h2m14 0h2M5 11a3 3 0 1 0 6 0a3 3 0 1 0-6 0m8 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0"
+            />
+          </svg>
+          <span>
+            Augen
+          </span>
+          <i
+            aria-hidden="true"
+            class="sp-knauf"
+          />
+        </button>
+        <button
+          aria-pressed="false"
+          class="sp-schublade"
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            class="sp-schublade-zeichen"
+            fill="none"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="1.8"
+            viewBox="0 0 24 24"
+          >
+            <path
+              d="M8 4l-4 3 2 4 2-1v10h8V10l2 1 2-4-4-3c-1 2-2 3-4 3S9 6 8 4z"
+            />
+          </svg>
+          <span>
+            Oberteil
+          </span>
+          <i
+            aria-hidden="true"
+            class="sp-knauf"
+          />
+        </button>
+        <button
+          aria-pressed="false"
+          class="sp-schublade"
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            class="sp-schublade-zeichen"
+            fill="none"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="1.8"
+            viewBox="0 0 24 24"
+          >
+            <path
+              d="M4 16v-5c2 0 4-1 5-3h3v5l7 2v3H4z"
+            />
+          </svg>
+          <span>
+            Schuhe
+          </span>
+          <i
+            aria-hidden="true"
+            class="sp-knauf"
+          />
+        </button>
+        <button
+          aria-pressed="false"
+          class="sp-schublade"
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            class="sp-schublade-zeichen"
+            fill="none"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="1.8"
+            viewBox="0 0 24 24"
+          >
+            <path
+              d="M12 3v9M8 6v7M16 6v7M5 13c1 5 4 8 7 8s6-3 7-8"
+            />
+          </svg>
+          <span>
+            Flosse
+          </span>
+          <i
+            aria-hidden="true"
+            class="sp-knauf"
+          />
+        </button>
+        <button
+          aria-pressed="false"
+          class="sp-schublade"
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            class="sp-schublade-zeichen"
+            fill="none"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="1.8"
+            viewBox="0 0 24 24"
+          >
+            <path
+              d="M12 3l2 5 5 .5-4 3.5 1.5 5L12 14l-4.5 3 1.5-5-4-3.5L10 8z"
+            />
+          </svg>
+          <span>
+            Aura
+          </span>
+          <i
+            aria-hidden="true"
+            class="sp-knauf"
+          />
+        </button>
+      </nav>
+      <div
+        class="hb-voll-rolle sp-rolle"
+      >
+        <section
+          class="hb-blk"
+        >
+          <h2
+            class="hb-ab"
+          >
+            Kopf
+            <button
+              class="hb-ab-mehr sp-ausziehen"
+              type="button"
+            >
+              Ausziehen
+            </button>
+          </h2>
+          <div
+            class="hb-raster is-drei sp-faecher"
+          >
+            <button
+              aria-pressed="true"
+              class="hb-stueck sp-fach is-selten is-aktiv"
+              type="button"
+            >
+              <span
+                class="sp-fach-bild"
+              >
+                <i
+                  data-eingaben="{"itemId":"hut-getragen","slot":"hut","groesse":4.6}"
+                  data-figur="StueckAllein"
+                />
+              </span>
+              <strong>
+                item.hut-getragen
+              </strong>
+              <small>
+                trägst du
+              </small>
+              <span
+                aria-hidden="true"
+                class="hb-ding-ok"
+              >
+                ✓
+              </span>
+            </button>
+            <button
+              aria-pressed="false"
+              class="hb-stueck sp-fach is-gewoehnlich"
+              type="button"
+            >
+              <span
+                class="sp-fach-bild"
+              >
+                <i
+                  data-eingaben="{"itemId":"hut-besitz","slot":"hut","groesse":4.6}"
+                  data-figur="StueckAllein"
+                />
+              </span>
+              <strong>
+                item.hut-besitz
+              </strong>
+              <small>
+                gehört dir
+              </small>
+            </button>
+            <button
+              aria-pressed="false"
+              class="hb-stueck sp-fach is-episch is-fremd"
+              type="button"
+            >
+              <span
+                class="sp-fach-bild"
+              >
+                <i
+                  data-eingaben="{"itemId":"hut-kaufbar","slot":"hut","groesse":4.6}"
+                  data-figur="StueckAllein"
+                />
+              </span>
+              <strong>
+                item.hut-kaufbar
+              </strong>
+              <small>
+                300 Münzen
+              </small>
+              <span
+                aria-hidden="true"
+                class="hb-stueck-schloss"
+              >
+                <svg
+                  class="hb-ic"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="2"
+                  viewBox="0 0 24 24"
+                >
+                  <rect
+                    height="9"
+                    rx="2"
+                    width="14"
+                    x="5"
+                    y="11"
+                  />
+                  <path
+                    d="M8 11V8a4 4 0 0 1 8 0v3"
+                  />
+                </svg>
+              </span>
+            </button>
+            <button
+              aria-pressed="false"
+              class="hb-stueck sp-fach is-selten is-fremd"
+              type="button"
+            >
+              <span
+                class="sp-fach-bild"
+              >
+                <i
+                  data-eingaben="{"itemId":"hut-eine-muenze","slot":"hut","groesse":4.6}"
+                  data-figur="StueckAllein"
+                />
+              </span>
+              <strong>
+                item.hut-eine-muenze
+              </strong>
+              <small>
+                1 Münze
+              </small>
+              <span
+                aria-hidden="true"
+                class="hb-stueck-schloss"
+              >
+                <svg
+                  class="hb-ic"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="2"
+                  viewBox="0 0 24 24"
+                >
+                  <rect
+                    height="9"
+                    rx="2"
+                    width="14"
+                    x="5"
+                    y="11"
+                  />
+                  <path
+                    d="M8 11V8a4 4 0 0 1 8 0v3"
+                  />
+                </svg>
+              </span>
+            </button>
+            <button
+              aria-pressed="false"
+              class="hb-stueck sp-fach is-legendaer is-fremd"
+              type="button"
+            >
+              <span
+                class="sp-fach-bild"
+              >
+                <i
+                  data-eingaben="{"itemId":"hut-geschenk","slot":"hut","groesse":4.6}"
+                  data-figur="StueckAllein"
+                />
+              </span>
+              <strong>
+                item.hut-geschenk
+              </strong>
+              <small>
+                Geschenk
+              </small>
+            </button>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+</div>
+`;
+
+exports[`Kleiderschrank (Web) > mit Shop führt ein fremdes Stück dorthin statt ins Kaufblatt 1`] = `
+<body>
+  <div>
+    <div
+      class="hb"
+    >
+      <div
+        aria-label="Kleiderschrank"
+        aria-modal="true"
+        class="hb-voll hb-schrank sp"
+        role="dialog"
+      >
+        <header
+          class="hb-voll-kopf"
+        >
+          <button
+            aria-label="Schließen"
+            class="hb-rund"
+            type="button"
+          >
+            <svg
+              aria-hidden="true"
+              class="hb-ic"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+            >
+              <path
+                d="M6 6l12 12M18 6L6 18"
+              />
+            </svg>
+          </button>
+          <div
+            class="hb-voll-titel"
+          >
+            <h1>
+              Dein Spind
+            </h1>
+            <span>
+              Dein Pinguin · für alle Spiele
+            </span>
+          </div>
+        </header>
+        <div
+          class="sp-buehne"
+        >
+          <div
+            aria-hidden="true"
+            class="sp-korpus"
+          >
+            <div
+              class="sp-innen"
+            >
+              <span
+                class="sp-lampe"
+              />
+              <span
+                class="sp-ablage"
+              />
+              <span
+                class="sp-stange"
+              />
+              <span
+                class="sp-buegel is-1"
+              />
+              <span
+                class="sp-buegel is-2"
+              />
+              <span
+                class="sp-buegel is-3"
+              />
+            </div>
+            <span
+              class="sp-tuer is-links"
+            >
+              <span
+                class="sp-spiegel"
+              />
+            </span>
+            <span
+              class="sp-tuer is-rechts"
+            >
+              <span
+                class="sp-griff"
+              />
+            </span>
+          </div>
+          <span
+            aria-hidden="true"
+            class="sp-teppich"
+          />
+          <div
+            class="sp-pinguin"
+          >
+            <i
+              data-eingaben="{"getragen":{"hut":"hut-kaufbar"},"groesse":10.5,"titel":"Dein Pinguin","anziehen":true}"
+              data-figur="Pinguin"
+            />
+          </div>
+          <span
+            class="hb-schrank-probe"
+          >
+            Anprobe
+          </span>
+        </div>
+        <nav
+          aria-label="Plätze"
+          class="sp-schubladen"
+        >
+          <button
+            aria-pressed="true"
+            class="sp-schublade is-an is-belegt"
+            type="button"
+          >
+            <svg
+              aria-hidden="true"
+              class="sp-schublade-zeichen"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+              viewBox="0 0 24 24"
+            >
+              <path
+                d="M4 15h16M7 15c0-5 2-8 5-8s5 3 5 8"
+              />
+            </svg>
+            <span>
+              Kopf
+            </span>
+            <i
+              aria-hidden="true"
+              class="sp-knauf"
+            />
+          </button>
+          <button
+            aria-pressed="false"
+            class="sp-schublade"
+            type="button"
+          >
+            <svg
+              aria-hidden="true"
+              class="sp-schublade-zeichen"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+              viewBox="0 0 24 24"
+            >
+              <path
+                d="M3 11h2m14 0h2M5 11a3 3 0 1 0 6 0a3 3 0 1 0-6 0m8 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0"
+              />
+            </svg>
+            <span>
+              Augen
+            </span>
+            <i
+              aria-hidden="true"
+              class="sp-knauf"
+            />
+          </button>
+          <button
+            aria-pressed="false"
+            class="sp-schublade"
+            type="button"
+          >
+            <svg
+              aria-hidden="true"
+              class="sp-schublade-zeichen"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+              viewBox="0 0 24 24"
+            >
+              <path
+                d="M8 4l-4 3 2 4 2-1v10h8V10l2 1 2-4-4-3c-1 2-2 3-4 3S9 6 8 4z"
+              />
+            </svg>
+            <span>
+              Oberteil
+            </span>
+            <i
+              aria-hidden="true"
+              class="sp-knauf"
+            />
+          </button>
+          <button
+            aria-pressed="false"
+            class="sp-schublade"
+            type="button"
+          >
+            <svg
+              aria-hidden="true"
+              class="sp-schublade-zeichen"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+              viewBox="0 0 24 24"
+            >
+              <path
+                d="M4 16v-5c2 0 4-1 5-3h3v5l7 2v3H4z"
+              />
+            </svg>
+            <span>
+              Schuhe
+            </span>
+            <i
+              aria-hidden="true"
+              class="sp-knauf"
+            />
+          </button>
+          <button
+            aria-pressed="false"
+            class="sp-schublade"
+            type="button"
+          >
+            <svg
+              aria-hidden="true"
+              class="sp-schublade-zeichen"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+              viewBox="0 0 24 24"
+            >
+              <path
+                d="M12 3v9M8 6v7M16 6v7M5 13c1 5 4 8 7 8s6-3 7-8"
+              />
+            </svg>
+            <span>
+              Flosse
+            </span>
+            <i
+              aria-hidden="true"
+              class="sp-knauf"
+            />
+          </button>
+          <button
+            aria-pressed="false"
+            class="sp-schublade"
+            type="button"
+          >
+            <svg
+              aria-hidden="true"
+              class="sp-schublade-zeichen"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+              viewBox="0 0 24 24"
+            >
+              <path
+                d="M12 3l2 5 5 .5-4 3.5 1.5 5L12 14l-4.5 3 1.5-5-4-3.5L10 8z"
+              />
+            </svg>
+            <span>
+              Aura
+            </span>
+            <i
+              aria-hidden="true"
+              class="sp-knauf"
+            />
+          </button>
+        </nav>
+        <div
+          class="hb-voll-rolle sp-rolle"
+        >
+          <section
+            class="hb-blk"
+          >
+            <h2
+              class="hb-ab"
+            >
+              Kopf
+              <button
+                class="hb-ab-mehr sp-ausziehen"
+                type="button"
+              >
+                Ausziehen
+              </button>
+            </h2>
+            <div
+              class="hb-raster is-drei sp-faecher"
+            >
+              <button
+                aria-pressed="true"
+                class="hb-stueck sp-fach is-selten is-aktiv"
+                type="button"
+              >
+                <span
+                  class="sp-fach-bild"
+                >
+                  <i
+                    data-eingaben="{"itemId":"hut-getragen","slot":"hut","groesse":4.6}"
+                    data-figur="StueckAllein"
+                  />
+                </span>
+                <strong>
+                  item.hut-getragen
+                </strong>
+                <small>
+                  trägst du
+                </small>
+                <span
+                  aria-hidden="true"
+                  class="hb-ding-ok"
+                >
+                  ✓
+                </span>
+              </button>
+              <button
+                aria-pressed="false"
+                class="hb-stueck sp-fach is-gewoehnlich"
+                type="button"
+              >
+                <span
+                  class="sp-fach-bild"
+                >
+                  <i
+                    data-eingaben="{"itemId":"hut-besitz","slot":"hut","groesse":4.6}"
+                    data-figur="StueckAllein"
+                  />
+                </span>
+                <strong>
+                  item.hut-besitz
+                </strong>
+                <small>
+                  gehört dir
+                </small>
+              </button>
+              <button
+                aria-pressed="false"
+                class="hb-stueck sp-fach is-episch is-fremd"
+                type="button"
+              >
+                <span
+                  class="sp-fach-bild"
+                >
+                  <i
+                    data-eingaben="{"itemId":"hut-kaufbar","slot":"hut","groesse":4.6}"
+                    data-figur="StueckAllein"
+                  />
+                </span>
+                <strong>
+                  item.hut-kaufbar
+                </strong>
+                <small>
+                  300 Münzen
+                </small>
+                <span
+                  aria-hidden="true"
+                  class="hb-stueck-schloss"
+                >
+                  <svg
+                    class="hb-ic"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    viewBox="0 0 24 24"
+                  >
+                    <rect
+                      height="9"
+                      rx="2"
+                      width="14"
+                      x="5"
+                      y="11"
+                    />
+                    <path
+                      d="M8 11V8a4 4 0 0 1 8 0v3"
+                    />
+                  </svg>
+                </span>
+              </button>
+              <button
+                aria-pressed="false"
+                class="hb-stueck sp-fach is-selten is-fremd"
+                type="button"
+              >
+                <span
+                  class="sp-fach-bild"
+                >
+                  <i
+                    data-eingaben="{"itemId":"hut-eine-muenze","slot":"hut","groesse":4.6}"
+                    data-figur="StueckAllein"
+                  />
+                </span>
+                <strong>
+                  item.hut-eine-muenze
+                </strong>
+                <small>
+                  1 Münze
+                </small>
+                <span
+                  aria-hidden="true"
+                  class="hb-stueck-schloss"
+                >
+                  <svg
+                    class="hb-ic"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    viewBox="0 0 24 24"
+                  >
+                    <rect
+                      height="9"
+                      rx="2"
+                      width="14"
+                      x="5"
+                      y="11"
+                    />
+                    <path
+                      d="M8 11V8a4 4 0 0 1 8 0v3"
+                    />
+                  </svg>
+                </span>
+              </button>
+              <button
+                aria-pressed="false"
+                class="hb-stueck sp-fach is-legendaer is-fremd"
+                type="button"
+              >
+                <span
+                  class="sp-fach-bild"
+                >
+                  <i
+                    data-eingaben="{"itemId":"hut-geschenk","slot":"hut","groesse":4.6}"
+                    data-figur="StueckAllein"
+                  />
+                </span>
+                <strong>
+                  item.hut-geschenk
+                </strong>
+                <small>
+                  Geschenk
+                </small>
+              </button>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+`;
+
+exports[`Kleiderschrank (Web) > offenes Kaufblatt 1`] = `
+<body>
+  <div>
+    <div
+      class="hb"
+    >
+      <div
+        aria-label="Kleiderschrank"
+        aria-modal="true"
+        class="hb-voll hb-schrank sp"
+        role="dialog"
+      >
+        <header
+          class="hb-voll-kopf"
+        >
+          <button
+            aria-label="Schließen"
+            class="hb-rund"
+            type="button"
+          >
+            <svg
+              aria-hidden="true"
+              class="hb-ic"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+            >
+              <path
+                d="M6 6l12 12M18 6L6 18"
+              />
+            </svg>
+          </button>
+          <div
+            class="hb-voll-titel"
+          >
+            <h1>
+              Dein Spind
+            </h1>
+            <span>
+              Dein Pinguin · für alle Spiele
+            </span>
+          </div>
+        </header>
+        <div
+          class="sp-buehne"
+        >
+          <div
+            aria-hidden="true"
+            class="sp-korpus"
+          >
+            <div
+              class="sp-innen"
+            >
+              <span
+                class="sp-lampe"
+              />
+              <span
+                class="sp-ablage"
+              />
+              <span
+                class="sp-stange"
+              />
+              <span
+                class="sp-buegel is-1"
+              />
+              <span
+                class="sp-buegel is-2"
+              />
+              <span
+                class="sp-buegel is-3"
+              />
+            </div>
+            <span
+              class="sp-tuer is-links"
+            >
+              <span
+                class="sp-spiegel"
+              />
+            </span>
+            <span
+              class="sp-tuer is-rechts"
+            >
+              <span
+                class="sp-griff"
+              />
+            </span>
+          </div>
+          <span
+            aria-hidden="true"
+            class="sp-teppich"
+          />
+          <div
+            class="sp-pinguin"
+          >
+            <i
+              data-eingaben="{"getragen":{"hut":"hut-kaufbar"},"groesse":10.5,"titel":"Dein Pinguin","anziehen":true}"
+              data-figur="Pinguin"
+            />
+          </div>
+          <span
+            class="hb-schrank-probe"
+          >
+            Anprobe
+          </span>
+        </div>
+        <nav
+          aria-label="Plätze"
+          class="sp-schubladen"
+        >
+          <button
+            aria-pressed="true"
+            class="sp-schublade is-an is-belegt"
+            type="button"
+          >
+            <svg
+              aria-hidden="true"
+              class="sp-schublade-zeichen"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+              viewBox="0 0 24 24"
+            >
+              <path
+                d="M4 15h16M7 15c0-5 2-8 5-8s5 3 5 8"
+              />
+            </svg>
+            <span>
+              Kopf
+            </span>
+            <i
+              aria-hidden="true"
+              class="sp-knauf"
+            />
+          </button>
+          <button
+            aria-pressed="false"
+            class="sp-schublade"
+            type="button"
+          >
+            <svg
+              aria-hidden="true"
+              class="sp-schublade-zeichen"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+              viewBox="0 0 24 24"
+            >
+              <path
+                d="M3 11h2m14 0h2M5 11a3 3 0 1 0 6 0a3 3 0 1 0-6 0m8 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0"
+              />
+            </svg>
+            <span>
+              Augen
+            </span>
+            <i
+              aria-hidden="true"
+              class="sp-knauf"
+            />
+          </button>
+          <button
+            aria-pressed="false"
+            class="sp-schublade"
+            type="button"
+          >
+            <svg
+              aria-hidden="true"
+              class="sp-schublade-zeichen"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+              viewBox="0 0 24 24"
+            >
+              <path
+                d="M8 4l-4 3 2 4 2-1v10h8V10l2 1 2-4-4-3c-1 2-2 3-4 3S9 6 8 4z"
+              />
+            </svg>
+            <span>
+              Oberteil
+            </span>
+            <i
+              aria-hidden="true"
+              class="sp-knauf"
+            />
+          </button>
+          <button
+            aria-pressed="false"
+            class="sp-schublade"
+            type="button"
+          >
+            <svg
+              aria-hidden="true"
+              class="sp-schublade-zeichen"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+              viewBox="0 0 24 24"
+            >
+              <path
+                d="M4 16v-5c2 0 4-1 5-3h3v5l7 2v3H4z"
+              />
+            </svg>
+            <span>
+              Schuhe
+            </span>
+            <i
+              aria-hidden="true"
+              class="sp-knauf"
+            />
+          </button>
+          <button
+            aria-pressed="false"
+            class="sp-schublade"
+            type="button"
+          >
+            <svg
+              aria-hidden="true"
+              class="sp-schublade-zeichen"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+              viewBox="0 0 24 24"
+            >
+              <path
+                d="M12 3v9M8 6v7M16 6v7M5 13c1 5 4 8 7 8s6-3 7-8"
+              />
+            </svg>
+            <span>
+              Flosse
+            </span>
+            <i
+              aria-hidden="true"
+              class="sp-knauf"
+            />
+          </button>
+          <button
+            aria-pressed="false"
+            class="sp-schublade"
+            type="button"
+          >
+            <svg
+              aria-hidden="true"
+              class="sp-schublade-zeichen"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+              viewBox="0 0 24 24"
+            >
+              <path
+                d="M12 3l2 5 5 .5-4 3.5 1.5 5L12 14l-4.5 3 1.5-5-4-3.5L10 8z"
+              />
+            </svg>
+            <span>
+              Aura
+            </span>
+            <i
+              aria-hidden="true"
+              class="sp-knauf"
+            />
+          </button>
+        </nav>
+        <div
+          class="hb-voll-rolle sp-rolle"
+        >
+          <section
+            class="hb-blk"
+          >
+            <h2
+              class="hb-ab"
+            >
+              Kopf
+              <button
+                class="hb-ab-mehr sp-ausziehen"
+                type="button"
+              >
+                Ausziehen
+              </button>
+            </h2>
+            <div
+              class="hb-raster is-drei sp-faecher"
+            >
+              <button
+                aria-pressed="true"
+                class="hb-stueck sp-fach is-selten is-aktiv"
+                type="button"
+              >
+                <span
+                  class="sp-fach-bild"
+                >
+                  <i
+                    data-eingaben="{"itemId":"hut-getragen","slot":"hut","groesse":4.6}"
+                    data-figur="StueckAllein"
+                  />
+                </span>
+                <strong>
+                  item.hut-getragen
+                </strong>
+                <small>
+                  trägst du
+                </small>
+                <span
+                  aria-hidden="true"
+                  class="hb-ding-ok"
+                >
+                  ✓
+                </span>
+              </button>
+              <button
+                aria-pressed="false"
+                class="hb-stueck sp-fach is-gewoehnlich"
+                type="button"
+              >
+                <span
+                  class="sp-fach-bild"
+                >
+                  <i
+                    data-eingaben="{"itemId":"hut-besitz","slot":"hut","groesse":4.6}"
+                    data-figur="StueckAllein"
+                  />
+                </span>
+                <strong>
+                  item.hut-besitz
+                </strong>
+                <small>
+                  gehört dir
+                </small>
+              </button>
+              <button
+                aria-pressed="false"
+                class="hb-stueck sp-fach is-episch is-fremd"
+                type="button"
+              >
+                <span
+                  class="sp-fach-bild"
+                >
+                  <i
+                    data-eingaben="{"itemId":"hut-kaufbar","slot":"hut","groesse":4.6}"
+                    data-figur="StueckAllein"
+                  />
+                </span>
+                <strong>
+                  item.hut-kaufbar
+                </strong>
+                <small>
+                  300 Münzen
+                </small>
+                <span
+                  aria-hidden="true"
+                  class="hb-stueck-schloss"
+                >
+                  <svg
+                    class="hb-ic"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    viewBox="0 0 24 24"
+                  >
+                    <rect
+                      height="9"
+                      rx="2"
+                      width="14"
+                      x="5"
+                      y="11"
+                    />
+                    <path
+                      d="M8 11V8a4 4 0 0 1 8 0v3"
+                    />
+                  </svg>
+                </span>
+              </button>
+              <button
+                aria-pressed="false"
+                class="hb-stueck sp-fach is-selten is-fremd"
+                type="button"
+              >
+                <span
+                  class="sp-fach-bild"
+                >
+                  <i
+                    data-eingaben="{"itemId":"hut-eine-muenze","slot":"hut","groesse":4.6}"
+                    data-figur="StueckAllein"
+                  />
+                </span>
+                <strong>
+                  item.hut-eine-muenze
+                </strong>
+                <small>
+                  1 Münze
+                </small>
+                <span
+                  aria-hidden="true"
+                  class="hb-stueck-schloss"
+                >
+                  <svg
+                    class="hb-ic"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    viewBox="0 0 24 24"
+                  >
+                    <rect
+                      height="9"
+                      rx="2"
+                      width="14"
+                      x="5"
+                      y="11"
+                    />
+                    <path
+                      d="M8 11V8a4 4 0 0 1 8 0v3"
+                    />
+                  </svg>
+                </span>
+              </button>
+              <button
+                aria-pressed="false"
+                class="hb-stueck sp-fach is-legendaer is-fremd"
+                type="button"
+              >
+                <span
+                  class="sp-fach-bild"
+                >
+                  <i
+                    data-eingaben="{"itemId":"hut-geschenk","slot":"hut","groesse":4.6}"
+                    data-figur="StueckAllein"
+                  />
+                </span>
+                <strong>
+                  item.hut-geschenk
+                </strong>
+                <small>
+                  Geschenk
+                </small>
+              </button>
+            </div>
+          </section>
+        </div>
+      </div>
+      <div
+        class="hb-blatt-grund"
+        role="presentation"
+      >
+        <div
+          aria-label="Kauf bestätigen"
+          aria-modal="true"
+          class="hb-blatt is-klein"
+          role="dialog"
+        >
+          <div
+            class="hb-blatt-griff"
+          >
+            <span
+              aria-hidden="true"
+            />
+          </div>
+          <header
+            class="hb-blatt-kopf"
+          >
+            <h2
+              class="hb-titel hb-blatt-titel"
+            >
+              item.hut-kaufbar
+            </h2>
+            <button
+              aria-label="Schließen"
+              class="hb-rund"
+              type="button"
+            >
+              <svg
+                aria-hidden="true"
+                class="hb-ic"
+                fill="none"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-width="2"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  d="M6 6l12 12M18 6L6 18"
+                />
+              </svg>
+            </button>
+          </header>
+          <div
+            class="hb-blatt-rolle"
+          >
+            <form
+              class="hb-kauf-form"
+            >
+              <div
+                class="hb-mitte"
+              >
+                <i
+                  data-eingaben="{"itemId":"hut-kaufbar","slot":"hut","groesse":7}"
+                  data-figur="StueckBild"
+                />
+                <p
+                  class="hb-text"
+                >
+                  Episch
+                   · 
+                  Kopf
+                </p>
+              </div>
+              <p
+                class="hb-klein hb-ohne-rand hb-mitte-text"
+              >
+                Womit bezahlen?
+              </p>
+              <div
+                class="hb-knopfreihe"
+              >
+                <button
+                  class="hb-kn is-gold is-haupt"
+                  type="submit"
+                >
+                  <img
+                    alt=""
+                    class="hb-kn-bild"
+                    draggable="false"
+                    src="/hub/symbol-muenze.webp"
+                  />
+                  300 Münzen
+                </button>
+                <button
+                  class="hb-kn is-zweit is-haupt"
+                  type="button"
+                >
+                  <img
+                    alt=""
+                    class="hb-kn-bild"
+                    draggable="false"
+                    src="/hub/symbol-edelstein.webp"
+                  />
+                  20 Edelsteine
+                </button>
+              </div>
+              <button
+                class="hb-leise-knopf"
+                type="button"
+              >
+                Später
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+`;
