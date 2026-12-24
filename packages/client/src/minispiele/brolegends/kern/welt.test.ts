@@ -617,12 +617,13 @@ describe('BroLegends: 2 gegen 2', () => {
     expect(a.muenzen).toBeGreaterThan(LOHN.start);
   });
 
+  // Eigenes Zeitlimit: ganze Partie mit vier Bots, 2 bis 3 s Rechenzeit, unter Last über 5 s. Bei 25 min Spielzeit ist Schluss.
   it.each([3, 11])('vier Bots, Saat %i: endet mit einem Siegerteam, schneller als das Duell', (saat) => {
     const w = erzeugeWelt(saat, ['Anna', 'Bert', 'Cleo', 'Dirk'].map((name) => ({ name, figur: 'basis', bot: true })));
     laufe(w, 25 * 60, true);
     expect(w.ausgang).not.toBe(null);
     expect(w.zeit).toBeLessThan(20 * 60);
-  });
+  }, 30_000);
 });
 
 describe('BroLegends: Bot-Abschlag', () => {
@@ -1501,6 +1502,7 @@ describe('BroLegends: Fähigkeiten im Einzelnen', () => {
 
 describe('BroLegends: Bot gegen Bot', () => {
   // Jedes Element einmal auf jeder Seite — so spielt jeder Bot jedes Element einmal durch.
+  // Eigenes Zeitlimit: ganze Partie, je nach Saat 1 bis 3 s Rechenzeit, unter Last über 5 s. Bei 25 min Spielzeit ist Schluss.
   it.each([
     [3, 'eis', 'feuer'],
     [11, 'blitz', 'tier'],
@@ -1528,7 +1530,7 @@ describe('BroLegends: Bot gegen Bot', () => {
     expect(w.helden.some((h) => h.tasche.some((nr) => (GEGENSTAENDE[nr]?.aus.length ?? 0) > 0))).toBe(true);
     // Die Runde soll kurz sein (Tom: 5–8 Minuten); zwei Bots dürfen etwas länger brauchen.
     expect(w.zeit).toBeLessThan(20 * 60);
-  });
+  }, 30_000);
 });
 
 describe('BroLegends: neunte Runde — Meisterstücke zum Auslösen, Ring der Macht, Dunkel', () => {
