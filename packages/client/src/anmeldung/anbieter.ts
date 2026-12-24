@@ -3,15 +3,17 @@
  *
  * Der Auth-Bildschirm liegt im Sofort-Paket (App.pakete.test.ts), also darf
  * hier nichts stehen, was ein Besucher ohne Anbieter-Anmeldung mitladen
- * muesste. Beide Bibliotheken kommen deshalb erst, wenn der Server fuer den
- * jeweiligen Anbieter eine Client-ID nennt — ohne Einrichtung laedt die Seite
- * nichts von Google und nichts von Apple.
+ * muesste.
  *
- * Nachgeladen wird beim OEFFNEN des Auth-Bildschirms, nicht erst beim Klick:
- * Apples `signIn()` oeffnet ein Popup, und ein Popup, das erst nach einem
- * Netzabruf aufgeht, zaehlt fuer den Browser nicht mehr als Folge des Klicks —
- * er blockiert es. Googles Knopf zeichnet die Bibliothek selbst, sie muss also
- * da sein, bevor es ueberhaupt etwas zu klicken gibt.
+ * Nachgeladen wird erst, wenn jemand auf den Knopf des Anbieters TIPPT — nie
+ * beim Oeffnen des Auth-Bildschirms. Bis zum 24.12.2026 war es andersherum,
+ * und damit gingen IP-Adresse und Browserdaten jedes Besuchers an Google und
+ * Apple, auch ohne deren Anmeldung zu benutzen (TDDDG/DSGVO). Die
+ * Datenschutzerklaerung sagt „erst beim Tippen" zu.
+ *
+ * Der Preis: Ein Popup, das erst nach einem Netzabruf aufgeht, zaehlt fuer den
+ * Browser nach kurzer Zeit nicht mehr als Folge des Klicks, und er blockiert
+ * es. Wie die Knoepfe damit umgehen, steht in AnbieterKnoepfe.tsx.
  */
 
 import { api } from '../api';
@@ -92,12 +94,15 @@ function ladeSkript(adresse: string, fertig: () => boolean): Promise<void> {
     const skript = document.createElement('script');
     skript.src = adresse;
     skript.async = true;
-    skript.onload = () => (fertig() ? resolve() : reject(new Error(`${adresse} ohne Inhalt`)));
-    skript.onerror = () => {
+    const gescheitert = (grund: string): void => {
       geladen.delete(adresse);
       skript.remove();
-      reject(new Error(`${adresse} nicht erreichbar`));
+      reject(new Error(`${adresse} ${grund}`));
     };
+    // Auch „ohne Inhalt" (Werbeblocker mit Attrappe) muss neu versucht werden
+    // duerfen — sonst bliebe jeder weitere Tipp bis zum Neuladen vergeblich.
+    skript.onload = () => (fertig() ? resolve() : gescheitert('ohne Inhalt'));
+    skript.onerror = () => gescheitert('nicht erreichbar');
     document.head.appendChild(skript);
   });
   geladen.set(adresse, versprechen);

@@ -4,12 +4,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 /*
  * Die Knoepfe "Mit Apple anmelden" / "Mit Google anmelden".
  *
- * Zwei Zusagen, die sonst erst im Betrieb auffielen:
+ * Drei Zusagen, die sonst erst im Betrieb auffielen:
  *
  *   1. Ein Knopf erscheint NUR, wenn der Server fuer seinen Anbieter eine
  *      Client-ID nennt — und ohne Knopf laedt die Seite auch nichts von dort
  *      (kein Skript von Google oder Apple ohne Einrichtung).
- *   2. Apples Dialog geht mit der Nonce des Servers auf, im Popup-Modus, mit
+ *   2. Auch MIT Knopf laedt nichts von dort, bevor jemand darauf tippt, und
+ *      dann nur das Skript dieses einen Anbieters (Datenschutzerklaerung).
+ *   3. Apples Dialog geht mit der Nonce des Servers auf, im Popup-Modus, mit
  *      Name und Mail, und der Vorname aus der allerersten Antwort geht an den
  *      Server — danach liefert Apple ihn nie wieder.
  *
@@ -71,6 +73,18 @@ function googleGis() {
   return gis;
 }
 
+/** Googles Kachel bzw. Knopf vor dem ersten Tipp. */
+const googleKnopf = () => screen.findByRole('button', { name: 'Mit Google anmelden' });
+
+const NUR_APPLE = () => {
+  googleConfig.mockResolvedValue({ clientId: null });
+  appleConfig.mockResolvedValue({ clientId: 'de.brauweg-spielen.web', redirectUri: 'https://x/r' });
+};
+const NUR_GOOGLE = () => {
+  googleConfig.mockResolvedValue({ clientId: 'id.apps.googleusercontent.com' });
+  appleConfig.mockResolvedValue({ clientId: null, redirectUri: null });
+};
+
 /** Einmal leerlaufen lassen: Konfiguration, Skript und Nonce kommen asynchron. */
 async function leerlaufen(): Promise<void> {
   await act(async () => {
@@ -120,8 +134,9 @@ describe('AnbieterKnoepfe', () => {
     await leerlaufen();
 
     const knopf = await screen.findByRole('button', { name: 'Mit Apple anmelden' });
-    await waitFor(() => expect(knopf).not.toBeDisabled());
     expect(container.querySelector('[data-anbieter="google"]')).toBeNull();
+    fireEvent.click(knopf);
+    await leerlaufen();
     expect(ladeGoogle).not.toHaveBeenCalled();
     expect(sdk.auth.init).toHaveBeenCalledWith({
       clientId: 'de.brauweg-spielen.web',
@@ -132,7 +147,107 @@ describe('AnbieterKnoepfe', () => {
     });
   });
 
-  it('nur Google eingerichtet: Googles eigener Knopf, kein Apple', async () => {
+  it.each(['breit', 'kacheln'] as const)('%s: ohne Tippen kein Skript, keine Nonce', async (form) => {
+    googleConfig.mockResolvedValue({ clientId: 'id.apps.googleusercontent.com' });
+    appleConfig.mockResolvedValue({ clientId: 'de.brauweg-spielen.web', redirectUri: 'https://x/r' });
+    googleGis();
+    appleSdk(null);
+
+    render(<AnbieterKnoepfe zweck="anmelden" form={form} onErfolg={() => {}} onFehler={() => {}} />);
+    expect(await googleKnopf()).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Mit Apple anmelden' })).toBeEnabled();
+    await leerlaufen();
+    expect(ladeGoogle).not.toHaveBeenCalled();
+    expect(ladeApple).not.toHaveBeenCalled();
+    expect(anbieterNonce).not.toHaveBeenCalled();
+
+    // Der Tipp auf Google laedt Google — und nur Google.
+    fireEvent.click(await googleKnopf());
+    await leerlaufen();
+    expect(ladeGoogle).toHaveBeenCalledTimes(1);
+    expect(ladeApple).not.toHaveBeenCalled();
+    // Unser Knopf macht Googles eigenem Platz, der Hinweis sagt, wie es weitergeht.
+    expect(screen.queryByRole('button', { name: 'Mit Google anmelden' })).toBeNull();
+    expect(screen.getByRole('status')).toHaveTextContent('Google ist bereit');
+  });
+
+  it('Googles Skript scheitert: Meldung, und der naechste Tipp versucht es neu', async () => {
+    NUR_GOOGLE();
+    const gis = googleGis();
+    ladeGoogle.mockRejectedValueOnce(new Error('nicht erreichbar'));
+    const onFehler = vi.fn();
+    render(<AnbieterKnoepfe zweck="anmelden" onErfolg={() => {}} onFehler={onFehler} />);
+
+    fireEvent.click(await googleKnopf());
+    await leerlaufen();
+    expect(onFehler).toHaveBeenCalledTimes(1);
+    expect(await googleKnopf()).toBeEnabled();
+
+    fireEvent.click(await googleKnopf());
+    await leerlaufen();
+    expect(gis.accounts.id.renderButton).toHaveBeenCalledTimes(1);
+    expect(onFehler).toHaveBeenCalledTimes(1);
+  });
+
+  it('Apples Skript scheitert: Meldung, und der naechste Tipp versucht es neu', async () => {
+    NUR_APPLE();
+    const sdk = appleSdk(null);
+    ladeApple.mockRejectedValueOnce(new Error('nicht erreichbar'));
+    const onFehler = vi.fn();
+    render(<AnbieterKnoepfe zweck="anmelden" onErfolg={() => {}} onFehler={onFehler} />);
+
+    const knopf = await screen.findByRole('button', { name: 'Mit Apple anmelden' });
+    fireEvent.click(knopf);
+    await leerlaufen();
+    expect(onFehler).toHaveBeenCalledTimes(1);
+    expect(sdk.auth.signIn).not.toHaveBeenCalled();
+
+    fireEvent.click(knopf);
+    await leerlaufen();
+    expect(sdk.auth.signIn).toHaveBeenCalledTimes(1);
+  });
+
+  it('Browser blockiert Apples Fenster: kein Fehler, der zweite Tipp oeffnet sofort', async () => {
+    NUR_APPLE();
+    const sdk = appleSdk(null);
+    sdk.auth.signIn.mockImplementationOnce(() => Promise.reject({ error: 'popup_blocked_by_browser' }));
+    const onFehler = vi.fn();
+    render(<AnbieterKnoepfe zweck="anmelden" onErfolg={() => {}} onFehler={onFehler} />);
+
+    const knopf = await screen.findByRole('button', { name: 'Mit Apple anmelden' });
+    fireEvent.click(knopf);
+    await leerlaufen();
+    expect(onFehler).not.toHaveBeenCalled();
+    expect(screen.getByRole('status')).toHaveTextContent('Apple ist bereit');
+
+    fireEvent.click(knopf);
+    // Ohne Warten: noch im Klick, sonst blockiert der Browser wieder.
+    expect(sdk.auth.signIn).toHaveBeenCalledTimes(2);
+    expect(ladeApple).toHaveBeenCalledTimes(1);
+    await leerlaufen();
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('Klick beim Laden verfallen: Apples Fenster wird gar nicht erst versucht', async () => {
+    NUR_APPLE();
+    const sdk = appleSdk(null);
+    Object.defineProperty(navigator, 'userActivation', { configurable: true, value: { isActive: false } });
+    try {
+      render(<AnbieterKnoepfe zweck="anmelden" onErfolg={() => {}} onFehler={() => {}} />);
+      const knopf = await screen.findByRole('button', { name: 'Mit Apple anmelden' });
+      fireEvent.click(knopf);
+      await leerlaufen();
+      expect(sdk.auth.signIn).not.toHaveBeenCalled();
+      expect(screen.getByRole('status')).toHaveTextContent('Apple ist bereit');
+      fireEvent.click(knopf);
+      expect(sdk.auth.signIn).toHaveBeenCalledTimes(1);
+      await leerlaufen();
+    } finally {
+      Reflect.deleteProperty(navigator, 'userActivation');
+    }
+  });
+
+  it('nur Google eingerichtet: nach dem Tippen Googles eigener Knopf, kein Apple', async () => {
     googleConfig.mockResolvedValue({ clientId: 'id.apps.googleusercontent.com' });
     appleConfig.mockResolvedValue({ clientId: null, redirectUri: null });
     const gis = googleGis();
@@ -140,10 +255,10 @@ describe('AnbieterKnoepfe', () => {
     const { container } = render(
       <AnbieterKnoepfe zweck="anmelden" onErfolg={() => {}} onFehler={() => {}} />,
     );
-    await leerlaufen();
+    fireEvent.click(await googleKnopf());
 
     await waitFor(() => expect(gis.accounts.id.renderButton).toHaveBeenCalled());
-    expect(container.querySelector('[data-anbieter="google"]')).not.toBeNull();
+    expect(container.querySelector('.anbieter-google')).toBeVisible();
     expect(screen.queryByRole('button', { name: /Apple/ })).toBeNull();
     expect(ladeApple).not.toHaveBeenCalled();
     const einrichtung = gis.accounts.id.initialize.mock.calls[0]![0] as {

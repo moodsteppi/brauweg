@@ -183,8 +183,8 @@ sie an der Umgebung hängen.
 > Passwort mit deinem Google- oder Apple-Konto anmelden. Anbieter sind
 > Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Irland, bzw.
 > Apple Distribution International Ltd., Hollyhill Industrial Estate,
-> Hollyhill, Cork, Irland. Beim Öffnen der Anmeldeseite lädt dein Browser das
-> Anmeldeskript des Anbieters; dabei erfährt der Anbieter deine IP-Adresse.
+> Hollyhill, Cork, Irland. Erst wenn du auf den Knopf eines Anbieters tippst,
+> lädt dein Browser dessen Anmeldeskript; dabei erfährt er deine IP-Adresse.
 > Meldest du dich an, übermittelt uns der Anbieter eine Kennung deines Kontos,
 > deine E-Mail-Adresse (bei Apple auf Wunsch eine Weiterleitungsadresse) und
 > — nur beim ersten Mal — deinen Vornamen, den wir als Vorschlag für deinen
@@ -204,7 +204,12 @@ gehören also in den Text oben, nicht in die Tabelle.
 
 1. Variablen setzen, Deploy abwarten.
 2. `https://staging.brauweg-spielen.de` in einem privaten Fenster öffnen:
-   Beide Knöpfe müssen unter dem Anmeldeformular stehen.
+   Beide Knöpfe müssen auf dem Anmeldeschirm stehen, und im Netzwerk-Reiter
+   darf noch **nichts** von `accounts.google.com` oder `appleid.cdn-apple.com`
+   auftauchen. Die Skripte kommen erst beim Tippen (Zwei-Klick, seit dem
+   24.12.2026). Google braucht deshalb zwei Tipps: Der erste lädt, der zweite
+   öffnet den Dialog. Apple öffnet meist beim ersten; blockiert der Browser das
+   Fenster, bittet die Seite um einen zweiten Tipp.
 3. Mit Apple anmelden → Popup → „E-Mail-Adresse verbergen“ wählen → es
    folgt die Frage nach dem Geburtstag (dieselbe Altersgrenze wie beim
    Registrieren; unter 18 kommt die Absage, und es entsteht kein Konto) →
