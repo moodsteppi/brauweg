@@ -31,6 +31,12 @@ afterEach(() => {
 /*
  * Eine Uhr, die den Abbau ueberlebt, feuert im Testlauf nach dem Ende der
  * Umgebung: „window is not defined“, gemeldet ausserhalb jedes Tests.
+ *
+ * Verfolgt wird genau die Uhr des Kalenders, erkannt an ihrer Dauer, statt
+ * alle Uhren zu zaehlen: jsdoms localStorage stellt bei jedem Schreiben selbst
+ * eine mit 0 ms (fuer das `storage`-Ereignis). Unter Node 22 (CI) lag die nach
+ * dem Abbau noch da; ab Node 25 ersetzt vitest.setup.ts den Speicher, und der
+ * Fehler war oertlich nicht zu sehen.
  */
 it.each([
   ['Wackeln eines geschlossenen Tuerchens', 'Türchen 4', '.ak-wackel', 500],
@@ -48,13 +54,22 @@ it.each([
   cleanup();
 
   window.localStorage.clear();
-  vi.clearAllTimers();
-  render(<Adventskalender sicht={SICHT} onZu={vi.fn()} onSpielen={vi.fn()} />);
-  const vorher = vi.getTimerCount();
-  fireEvent.click(screen.getByRole('button', { name: knopf }));
-  expect(vi.getTimerCount()).toBeGreaterThan(vorher);
-  cleanup();
-  expect(vi.getTimerCount()).toBe(0);
+  const gestellt = vi.spyOn(window, 'setTimeout');
+  const geloescht = vi.spyOn(window, 'clearTimeout');
+  try {
+    render(<Adventskalender sicht={SICHT} onZu={vi.fn()} onSpielen={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: knopf }));
+    const uhren = gestellt.mock.results.filter((_, i) => gestellt.mock.calls[i]![1] === dauer).map((r) => r.value);
+    expect(uhren).toHaveLength(1);
+    expect(geloescht).not.toHaveBeenCalledWith(uhren[0]);
+    cleanup();
+    expect(geloescht).toHaveBeenCalledWith(uhren[0]);
+  } finally {
+    // Hier und nicht als `restoreAllMocks` im afterEach: Das stellte nach JEDEM
+    // weiteren Test noch einmal die falschen Uhren her, und `findBy…` hing.
+    gestellt.mockRestore();
+    geloescht.mockRestore();
+  }
 });
 
 it('oeffnet die Tuer von heute erst auf Tippen und startet dann das Spiel', () => {
