@@ -33,15 +33,15 @@ hier sind zum Nachlesen; weichen sie ab, gilt der Code.
 | Knopfautomat (auf der ersten Ebene) | jederzeit, liefert nach 2 s | 3 Knöpfe für 1 von 3 Teilen |
 | Tasche des Alien (3 Teile) | bei Fehlgriff und Befreiung | je 1 Teil |
 
-Vier kleine Teile passen in die Tasche, ein großes (Brett, Ballon) in die Arme. Haken und Federn gibt es ab 75 s, Ballons und
-Batterien ab 180 s. Liegengebliebenes verschwindet nach 60 s.
+Vier kleine Teile passen in die Tasche, ein großes (Brett, Ballon) in die Arme. Federn und Ballons gibt es ab 40 s, Haken
+und Batterien ab 125 s, alles andere von Anfang an. Liegengebliebenes verschwindet nach 60 s.
 
 ### Bauwerke
 
 | Bauwerk | Teile | Bauen | Abreißen | Wirkung |
 | --- | --- | --- | --- | --- |
 | Leiter | 2 Bretter, 1 Schnur | 4 s | 1,5 s | eine Ebene hinauf, zwei zugleich |
-| Hakenseil | 1 Haken, 2 Schnüre | 2 s | 0,8 s | eine Ebene hinauf, einer, nicht mit großem Teil |
+| Hakenseil | 1 Haken, 2 Schnüre | 4 s | 0,8 s | eine Ebene hinauf, einer, nicht mit großem Teil |
 | Sprungfeder | 1 Feder, 1 Klebeband | 2 s | 0,8 s | wirft 3,4 m hoch, dann 1,5 s Pause |
 | Rampe | 3 Bretter, 2 Klammern | 6 s | 2,5 s | eine Ebene hinauf, auch mit großem Teil im Laufen |
 | Ballonkorb | 2 Ballons, 1 Schnur | 5 s | 0,6 s | trägt zwei mit 1,4 m/s nach oben |
