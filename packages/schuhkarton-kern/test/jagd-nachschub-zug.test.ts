@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { AUTOMAT, BAHNHOF, GLEIS_LAENGE, KNOPF_PLAETZE, WAGENMASS, gleisOrt, istFrei, zugFlaechen } from '../src/jagd/arena.js';
+import { AUTOMAT, BAHNHOF, GLAESER, GLEIS_LAENGE, KNOPF_PLAETZE, WAGENMASS, gleisOrt, istFrei, zugFlaechen } from '../src/jagd/arena.js';
 import { menschSchritt, umfeldFuer } from '../src/jagd/bewegung.js';
 import { automatMit } from '../src/jagd/nachschub/automat.js';
+import { naechstesTeil } from '../src/jagd/nachschub/lager.js';
 import { zugMit, zugSchritt } from '../src/jagd/nachschub/zug.js';
 import type { Runde } from '../src/jagd/runde.js';
 import type { Eingabe, Ereignis, Kontext, Lauffigur, Mensch, NachschubWeg, Regelteil, Sicht, Teil, TeilArt } from '../src/jagd/typen.js';
@@ -12,6 +13,16 @@ import { zufallAus } from '../src/zufall.js';
 import { E, fehlerhaft, runde, takte } from './jagd-hilfe.js';
 
 // ---------------------------------------------------------------- Bühne
+
+/** Läuft gerade der Durchgang mit dem echten Lager? Die Prüfungen einer Datei laufen nacheinander, darum genügt ein Merker. */
+let echtesLager = false;
+/**
+ * Jede Prüfung läuft zweimal: mit dem Stellvertreter für das Lager, der einen Fehler an Zug und Automat allein festmacht, und mit
+ * dem echten, das zieht, fallen lässt, vergisst und aufhebt wie im Spiel.
+ */
+const beide = (name: string, pruefe: () => void): void => {
+  for (const echt of [false, true]) test(`${name}${echt ? ' (echtes Lager)' : ''}`, () => { echtesLager = echt; pruefe(); });
+};
 
 /**
  * Stellvertreter für lager.ts: hebt nur auf und führt sonst nichts. So prüft die Datei Zug und Automat für sich, egal was das
@@ -44,15 +55,15 @@ type Ziehen = (k: Kontext, weg: NachschubWeg) => TeilArt | null;
 const derReihe = (): Ziehen => { let i = 0; return () => REIHE[i++ % REIHE.length]!; };
 
 interface Buehne { r: Runde; k: Kontext; wer: Mensch[] }
-/** Eine echte Runde, in der nur das Lager ein anderes ist. Klappen und Tasche schweigen. */
-function buehne(menschen: 1 | 2 | 3 = 1, ziehe: Ziehen = derReihe(), startwert = 7): Buehne {
+/** Eine echte Runde, mit echter Hand. Klappen und Tasche schweigen, das Lager ist je nach Durchgang ein Stellvertreter. */
+function buehne(menschen: 1 | 2 | 3 = 1, ziehe: Ziehen = echtesLager ? naechstesTeil : derReihe(), startwert = 7): Buehne {
   const r = runde(menschen, startwert);
   const angemeldet = [...(r as unknown as { vor: { teil: Regelteil; k: Kontext }[] }).vor, ...(r as unknown as { nach: { teil: Regelteil; k: Kontext }[] }).nach];
   r.welt.teile = [];
   for (const w of r.welt.nachschub.zug.wagen) w.teil = null;
   r.welt.nachschub.automat = { angebot: [], arbeitet: null };
   const stumm = (name: string): Regelteil => ({ name, start: () => {}, schritt: () => {}, handeln: () => false, sicht: () => null });
-  const neu: Record<string, Regelteil> = { lager: stellvertreter(), klappen: stumm('klappen'), tasche: stumm('tasche'), zug: zugMit(ziehe)(), automat: automatMit(ziehe)() };
+  const neu: Record<string, Regelteil> = { ...(echtesLager ? {} : { lager: stellvertreter() }), klappen: stumm('klappen'), tasche: stumm('tasche'), zug: zugMit(ziehe)(), automat: automatMit(ziehe)() };
   for (const a of angemeldet) if (neu[a.teil.name]) { a.teil = neu[a.teil.name]!; a.teil.start(a.k); }
   return { r, k: angemeldet[0]!.k, wer: r.welt.menschen };
 }
@@ -72,7 +83,7 @@ const aufWagen = (r: Runde, f: Mensch, nr: number): void => {
 
 // ---------------------------------------------------------------- Zug: fahren
 
-test('Zug: hält alle 40 s für 5 s genau am Bahnhof und fährt dazwischen höchstens 3 m/s', () => {
+beide('Zug: hält alle 40 s für 5 s genau am Bahnhof und fährt dazwischen höchstens 3 m/s', () => {
   const { r } = buehne();
   const { zug } = r.welt.nachschub;
   const an: number[] = [], ab: number[] = [];
@@ -92,7 +103,7 @@ test('Zug: hält alle 40 s für 5 s genau am Bahnhof und fährt dazwischen höch
   an.slice(0, -1).forEach((t, i) => nah(ab[i + 1]! - t, ZUG.haltDauer, DT + 1e-6));
 });
 
-test('Zug: fährt weich an und bremst weich, damit niemand auf dem Wagen einen Ruck bekommt', () => {
+beide('Zug: fährt weich an und bremst weich, damit niemand auf dem Wagen einen Ruck bekommt', () => {
   const { r } = buehne();
   let tempo = 0;
   for (let i = 0; i < 1000; i++) {
@@ -103,7 +114,7 @@ test('Zug: fährt weich an und bremst weich, damit niemand auf dem Wagen einen R
   }
 });
 
-test('Zug: `bis` nennt schon bei der Abfahrt die richtige Ankunft', () => {
+beide('Zug: `bis` nennt schon bei der Abfahrt die richtige Ankunft', () => {
   const { r } = buehne();
   const z = r.welt.nachschub.zug;
   bis(r, () => z.zustand === 'faehrt');
@@ -112,7 +123,7 @@ test('Zug: `bis` nennt schon bei der Abfahrt die richtige Ankunft', () => {
   nah(r.welt.zeit, angesagt);
 });
 
-test('Zug: im Endspurt hält er nach jeder Runde statt nach jeder zweiten', () => {
+beide('Zug: im Endspurt hält er nach jeder Runde statt nach jeder zweiten', () => {
   const { r } = buehne();
   bis(r, () => r.welt.uhr.phase === 'endspurt', 7000);
   const z = r.welt.nachschub.zug, an: number[] = [];
@@ -122,7 +133,7 @@ test('Zug: im Endspurt hält er nach jeder Runde statt nach jeder zweiten', () =
   an.slice(1).forEach((s, i) => nah(s - an[i]!, GLEIS_LAENGE));
 });
 
-test('Zug: hebt das Alien einen Wagen, steht er sofort 8 s, auch wenn es ihn gleich wieder absetzt', () => {
+beide('Zug: hebt das Alien einen Wagen, steht er sofort 8 s, auch wenn es ihn gleich wieder absetzt', () => {
   const { r } = buehne();
   const z = r.welt.nachschub.zug;
   takte(r, 300);
@@ -139,7 +150,7 @@ test('Zug: hebt das Alien einen Wagen, steht er sofort 8 s, auch wenn es ihn gle
   nah(gleisOrt(z.strecke).x, BAHNHOF.x);
 });
 
-test('Zug: solange ein Wagen in der Hand hängt, fährt er nicht ohne ihn los', () => {
+beide('Zug: solange ein Wagen in der Hand hängt, fährt er nicht ohne ihn los', () => {
   const { r } = buehne();
   const z = r.welt.nachschub.zug;
   takte(r, 300);
@@ -151,7 +162,7 @@ test('Zug: solange ein Wagen in der Hand hängt, fährt er nicht ohne ihn los', 
   assert.equal(z.zustand, 'faehrt');
 });
 
-test('Zug: wer unter dem abgesetzten Wagen steht, steht danach frei daneben, statt zwischen zwei Wagen zu klemmen', () => {
+beide('Zug: wer unter dem abgesetzten Wagen steht, steht danach frei daneben, statt zwischen zwei Wagen zu klemmen', () => {
   for (let halt = 110; halt < 790; halt += 17) for (const nr of [0, 1, 2]) for (const laengs of [-0.3, 0, 0.3]) for (const quer of [-0.2, 0.2]) {
     const { r, wer: [f] } = buehne(1, () => null);
     // Den Zug an diese Stelle setzen, statt hinzufahren: Es sind über 700 Fälle.
@@ -170,7 +181,7 @@ test('Zug: wer unter dem abgesetzten Wagen steht, steht danach frei daneben, sta
 
 // ---------------------------------------------------------------- Zug: Ladung
 
-test('Zug: steht beladen da, die Teile fahren oben auf ihrem Wagen mit', () => {
+beide('Zug: steht beladen da, die Teile fahren oben auf ihrem Wagen mit', () => {
   const { r } = buehne();
   r.schritt();
   assert.equal(r.welt.teile.filter((t) => t.wagen !== null).length, ZUG.wagen);
@@ -183,7 +194,7 @@ test('Zug: steht beladen da, die Teile fahren oben auf ihrem Wagen mit', () => {
   }
 });
 
-test('Zug: pfeift vor der Ankunft einmal, lädt am Bahnhof nur leere Wagen und meldet es beiden Seiten', () => {
+beide('Zug: pfeift vor der Ankunft einmal, lädt am Bahnhof nur leere Wagen und meldet es beiden Seiten', () => {
   const { r, k } = buehne();
   r.schritt();
   const z = r.welt.nachschub.zug, bleibt = z.wagen[2]!.teil, seit = k.letztesEreignis;
@@ -201,7 +212,7 @@ test('Zug: pfeift vor der Ankunft einmal, lädt am Bahnhof nur leere Wagen und m
   assert.ok(r.welt.nachschub.lager.zuletzt.zug, 'das Lager weiß, was kam');
 });
 
-test('Zug: was niemand will, räumt er nach 60 s bei der nächsten Ankunft ab', () => {
+beide('Zug: was niemand will, räumt er nach 60 s bei der nächsten Ankunft ab', () => {
   const { r } = buehne();
   r.schritt();
   const z = r.welt.nachschub.zug, alt = z.wagen.map((w) => w.teil);
@@ -212,14 +223,14 @@ test('Zug: was niemand will, räumt er nach 60 s bei der nächsten Ankunft ab', 
   assert.equal(r.welt.teile.filter((t) => t.wagen !== null).length, ZUG.wagen, 'die alten sind weg');
 });
 
-test('Zug: hat das Lager nichts, kommt er leer', () => {
+beide('Zug: hat das Lager nichts, kommt er leer', () => {
   const { r, k } = buehne(1, () => null), seit = k.letztesEreignis;
   takte(r, 900);
   assert.ok(r.welt.nachschub.zug.wagen.every((w) => w.teil === null));
   assert.equal(ereignisse(k, 'nachschubDa', seit).filter((e) => e.weg === 'zug').length, 0);
 });
 
-test('Zug: das Teil auf dem gehobenen Wagen hängt mit in der Hand', () => {
+beide('Zug: das Teil auf dem gehobenen Wagen hängt mit in der Hand', () => {
   const { r } = buehne();
   takte(r, 300);
   const z = r.welt.nachschub.zug, a = r.welt.alien;
@@ -233,7 +244,7 @@ test('Zug: das Teil auf dem gehobenen Wagen hängt mit in der Hand', () => {
 
 // ---------------------------------------------------------------- Zug: mitfahren
 
-test('Mitfahren: das Gerät sagt eine halbe Sekunde voraus exakt voraus, auch beim Anfahren, Bremsen, in Ecken und im Sprung', () => {
+beide('Mitfahren: das Gerät sagt eine halbe Sekunde voraus exakt voraus, auch beim Anfahren, Bremsen, in Ecken und im Sprung', () => {
   const { r, wer: [f] } = buehne();
   r.schritt();
   aufWagen(r, f!, 1);
@@ -260,7 +271,7 @@ test('Mitfahren: das Gerät sagt eine halbe Sekunde voraus exakt voraus, auch be
   assert.ok(r.welt.nachschub.zug.strecke > 2 * GLEIS_LAENGE, 'und der Zug fuhr');
 });
 
-test('Weggeschoben: das Gerät sagt auch das eine halbe Sekunde vorher bitgleich voraus, gegen Lok, Wagen und Stützen', () => {
+beide('Weggeschoben: das Gerät sagt auch das eine halbe Sekunde vorher bitgleich voraus, gegen Lok, Wagen und Stützen', () => {
   const { r, wer: [f] } = buehne(), zufall = zufallAus(3), voraus = 10;
   let geschoben = 0;
   for (let mal = 0; mal < 120; mal++) {
@@ -285,7 +296,7 @@ test('Weggeschoben: das Gerät sagt auch das eine halbe Sekunde vorher bitgleich
   assert.ok(geschoben > 25, `nur ${geschoben}-mal geschoben, der Test prüft nichts`);
 });
 
-test('Mitfahren: wer still steht, bleibt bei jedem Takt am selben Fleck des Wagens, außer an den Ecken', () => {
+beide('Mitfahren: wer still steht, bleibt bei jedem Takt am selben Fleck des Wagens, außer an den Ecken', () => {
   const { r, wer: [f] } = buehne();
   r.schritt();
   aufWagen(r, f!, 0);
@@ -301,7 +312,7 @@ test('Mitfahren: wer still steht, bleibt bei jedem Takt am selben Fleck des Wage
   assert.ok(r.welt.nachschub.zug.strecke >= 2 * GLEIS_LAENGE, 'und der Zug fuhr');
 });
 
-test('Aufspringen aus vollem Lauf, im Fahren ein Brett nehmen und wieder abspringen', () => {
+beide('Aufspringen aus vollem Lauf, im Fahren ein Brett nehmen und wieder abspringen', () => {
   const { r, wer: [f] } = buehne();
   const z = r.welt.nachschub.zug;
   // Auf der vorderen Geraden nach rechts, die Figur läuft von innen schräg auf den Zug zu.
@@ -331,7 +342,7 @@ test('Aufspringen aus vollem Lauf, im Fahren ein Brett nehmen und wieder absprin
   assert.deepEqual([f!.y, f!.benommen, f!.haende], [0, 0, 'brett']);
 });
 
-test('der Zug schiebt nur: niemand landet in Wand oder Möbeln, wird benommen oder verliert etwas', () => {
+beide('der Zug schiebt nur: niemand landet in Wand oder Möbeln, wird benommen oder verliert etwas', () => {
   const { r, wer } = buehne(3);
   const zufall = zufallAus(5);
   wer.forEach((f) => { f.knoepfe = 2; });
@@ -365,7 +376,7 @@ test('der Zug schiebt nur: niemand landet in Wand oder Möbeln, wird benommen od
 const knoepfe = (r: Runde): Teil[] => r.welt.teile.filter((t) => t.art === 'knopf');
 const platzVon = (t: Teil): number => KNOPF_PLAETZE.findIndex((p) => p.x === t.x && p.y === t.y && p.z === t.z);
 
-test('Knöpfe: acht, auf allen drei Ebenen, jeder auf seinem eigenen Platz, je Startwert anders', () => {
+beide('Knöpfe: acht, auf allen drei Ebenen, jeder auf seinem eigenen Platz, je Startwert anders', () => {
   const bilder = new Set<string>();
   for (let s = 1; s <= 20; s++) {
     const { r } = buehne(1, derReihe(), s), da = knoepfe(r).map(platzVon);
@@ -377,7 +388,7 @@ test('Knöpfe: acht, auf allen drei Ebenen, jeder auf seinem eigenen Platz, je S
   assert.ok(bilder.size > 5);
 });
 
-test('Knöpfe: alle 12 s wächst einer nach, nie am eben geleerten Platz, nie zwei auf einem, nie mehr als acht', () => {
+beide('Knöpfe: alle 12 s wächst einer nach, nie am eben geleerten Platz, nie zwei auf einem, nie mehr als acht', () => {
   const { r, wer: [f] } = buehne();
   versetze(f!, { x: 12, y: 0, z: 6.4 });
   const [a, b] = knoepfe(r), weg = [platzVon(a!), platzVon(b!)];
@@ -396,7 +407,7 @@ test('Knöpfe: alle 12 s wächst einer nach, nie am eben geleerten Platz, nie zw
   assert.equal(new Set(knoepfe(r).map(platzVon)).size, 8);
 });
 
-test('Knöpfe: auch wo ein fallen gelassener liegt, wächst keiner dazu', () => {
+beide('Knöpfe: auch wo ein fallen gelassener liegt, wächst keiner dazu', () => {
   const { r } = buehne();
   // Alle Plätze bis auf einen belegt ein Knopf, der dort nur hingefallen ist.
   r.welt.teile = [];
@@ -408,7 +419,7 @@ test('Knöpfe: auch wo ein fallen gelassener liegt, wächst keiner dazu', () => 
   assert.ok(platzVon(neu[0]!) >= 7);
 });
 
-test('Knöpfe: im Endspurt wachsen sie doppelt so schnell', () => {
+beide('Knöpfe: im Endspurt wachsen sie doppelt so schnell', () => {
   const { r } = buehne();
   bis(r, () => r.welt.uhr.phase === 'endspurt', 7000);
   for (const t of knoepfe(r).slice(0, 3)) entferneTeil(r.welt, t.id);
@@ -417,7 +428,7 @@ test('Knöpfe: im Endspurt wachsen sie doppelt so schnell', () => {
   assert.equal(knoepfe(r).length, n + 1);
 });
 
-test('Knöpfe: Drüberlaufen zählt jeden genau einmal', () => {
+beide('Knöpfe: Drüberlaufen zählt jeden genau einmal', () => {
   const { r, wer: [f] } = buehne();
   const t = knoepfe(r)[0]!;
   versetze(f!, t);
@@ -430,7 +441,7 @@ test('Knöpfe: Drüberlaufen zählt jeden genau einmal', () => {
 
 const davor = (z: number = AUTOMAT.z): { x: number; y: number; z: number } => ({ x: AUTOMAT.x - 1, y: AUTOMAT.y, z });
 
-test('Automat: drei verschiedene Angebote bleiben 30 s stehen, dann kommen neue', () => {
+beide('Automat: drei verschiedene Angebote bleiben 30 s stehen, dann kommen neue', () => {
   const { r } = buehne();
   r.schritt();
   const erstes = [...r.welt.nachschub.automat.angebot];
@@ -441,7 +452,7 @@ test('Automat: drei verschiedene Angebote bleiben 30 s stehen, dann kommen neue'
   assert.notDeepEqual(r.welt.nachschub.automat.angebot, erstes);
 });
 
-test('Automat: hat das Lager nichts, bleibt das alte Angebot; ist nur eine Art dringend, gibt es sie eben dreimal', () => {
+beide('Automat: hat das Lager nichts, bleibt das alte Angebot; ist nur eine Art dringend, gibt es sie eben dreimal', () => {
   let leer = false;
   const reihe = derReihe(), { r } = buehne(1, (k, w) => (leer ? null : reihe(k, w)));
   r.schritt();
@@ -454,7 +465,7 @@ test('Automat: hat das Lager nichts, bleibt das alte Angebot; ist nur eine Art d
   assert.deepEqual(q.welt.nachschub.automat.angebot, ['brett', 'brett', 'brett']);
 });
 
-test('Automat: Kauf kostet drei Knöpfe, rattert 2 s für beide Seiten hörbar und legt das Teil davor', () => {
+beide('Automat: Kauf kostet drei Knöpfe, rattert 2 s für beide Seiten hörbar und legt das Teil davor', () => {
   const { r, k, wer: [f] } = buehne();
   r.schritt();
   versetze(f!, davor());
@@ -479,7 +490,7 @@ test('Automat: Kauf kostet drei Knöpfe, rattert 2 s für beide Seiten hörbar u
   assert.equal(r.welt.nachschub.automat.angebot.length, AUTOMATWERTE.auswahl, 'danach steht ein neues Angebot');
 });
 
-test('Automat: kein Verkauf ohne Geld, von weitem, von der Ebene darunter oder von etwas, das nicht angeboten ist', () => {
+beide('Automat: kein Verkauf ohne Geld, von weitem, von der Ebene darunter oder von etwas, das nicht angeboten ist', () => {
   const { r, wer: [f] } = buehne();
   r.schritt();
   const teil = r.welt.nachschub.automat.angebot[0]!, fehlt = REIHE.find((a) => !r.welt.nachschub.automat.angebot.includes(a))!;
@@ -495,7 +506,7 @@ test('Automat: kein Verkauf ohne Geld, von weitem, von der Ebene darunter oder v
   versetze(f!, { ...davor(), y: 0 }); nichts(teil);
 });
 
-test('Automat: zwei zugleich: nur einer zahlt, der andere kauft danach', () => {
+beide('Automat: zwei zugleich: nur einer zahlt, der andere kauft danach', () => {
   const { r, k, wer: [a, b] } = buehne(2);
   r.schritt();
   versetze(a!, davor(3.8));
@@ -513,7 +524,7 @@ test('Automat: zwei zugleich: nur einer zahlt, der andere kauft danach', () => {
 });
 
 const offen = (r: Runde, sitz: number): unknown => r.sichtFuer(sitz).zusatz.automat?.offen;
-test('Automat: Tun öffnet und schließt die Auswahl, je Mensch für sich; Weggehen schließt, das Alien erfährt nichts', () => {
+beide('Automat: Tun öffnet und schließt die Auswahl, je Mensch für sich; Weggehen schließt, das Alien erfährt nichts', () => {
   const { r, wer: [a, b] } = buehne(2);
   r.schritt();
   versetze(a!, davor(3.8));
@@ -530,7 +541,7 @@ test('Automat: Tun öffnet und schließt die Auswahl, je Mensch für sich; Wegge
   assert.equal(tun(2), false, 'von weitem geht der Knopf an die anderen Regelteile weiter');
 });
 
-test('Automat: liegt ein Brett davor, hebt Tun es auf, statt die Auswahl zu öffnen', () => {
+beide('Automat: liegt ein Brett davor, hebt Tun es auf, statt die Auswahl zu öffnen', () => {
   const { r, wer: [f] } = buehne(1, () => 'brett');
   r.schritt();
   versetze(f!, davor());
@@ -544,7 +555,7 @@ test('Automat: liegt ein Brett davor, hebt Tun es auf, statt die Auswahl zu öff
 
 // ---------------------------------------------------------------- Gefangen
 
-test('Gefangen, während der Automat rattert: bezahlt ist bezahlt, das Teil kommt trotzdem', () => {
+beide('Gefangen, während der Automat rattert: bezahlt ist bezahlt, das Teil kommt trotzdem', () => {
   const { r, k, wer: [f] } = buehne(2);
   r.schritt();
   versetze(f!, davor());
@@ -557,4 +568,68 @@ test('Gefangen, während der Automat rattert: bezahlt ist bezahlt, das Teil komm
   assert.equal(ereignisse(k, 'nachschubDa', seit).filter((e) => e.weg === 'automat').length, 1);
   assert.equal(f!.knoepfe, 2);
   assert.deepEqual(offen(r, 1), [], 'die Auswahl ist zu');
+});
+
+/** Die echte Hand, geführt wie von einem Gerät: hinfahren, drücken, bis sie etwas hält. */
+function greife(r: Runde, ziel: () => { x: number; z: number }): void {
+  const sitz = r.welt.alien.sitz;
+  for (let i = 0; i < 200 && !r.welt.alien.traegt; i++) {
+    const { x, z } = ziel(), a = r.welt.alien;
+    // Gedrückt wird erst über dem Ziel, und nach einem Fehlgriff braucht es einen neuen Druck.
+    r.handeln(sitz, { art: 'hand', x, z, greift: a.anlauf !== null || (Math.hypot(a.hand.x - x, a.hand.z - z) < 0.2 && a.griffPause === 0) });
+    r.schritt();
+  }
+  assert.ok(r.welt.alien.traegt, 'die Hand bekam nichts');
+}
+
+test('Gefangene verlieren alles, auch die Knöpfe: Es liegt dort, wo sie standen, und die anderen dürfen es haben', () => {
+  const r = runde(2, 7), [f, g] = r.welt.menschen as [Mensch, Mensch], ort = { x: 12, y: 0, z: 10.4 };
+  // Nichts ausgetauscht: echte Hand, echtes Lager, echtes Fangen. Nur der Nachschub ist weggeräumt, damit sich zählen lässt.
+  r.welt.teile = [];
+  versetze(f, ort);
+  versetze(g, { x: 1, y: 0, z: 2 });
+  f.tasche = ['schnur', 'klammer'];
+  f.haende = 'brett';
+  f.knoepfe = 5;
+  const lose = (): TeilArt[] => r.welt.teile.filter((t) => t.wagen === null && Math.hypot(t.x - ort.x, t.z - ort.z) < 0.7).map((t) => t.art).sort();
+  greife(r, () => f);
+  assert.deepEqual([f.tasche, f.haende, f.knoepfe], [[], null, 0]);
+  const alles = ['brett', 'klammer', 'knopf', 'knopf', 'knopf', 'knopf', 'knopf', 'schnur'];
+  assert.deepEqual(lose(), alles);
+  const { x, z } = GLAESER[0]!;
+  for (let i = 0; i < 70 && r.welt.alien.traegt; i++) {
+    const da = Math.hypot(r.welt.alien.hand.x - x, r.welt.alien.hand.z - z) < 0.2;
+    r.handeln(r.welt.alien.sitz, { art: 'hand', x, z, greift: !da });
+    r.schritt();
+  }
+  assert.deepEqual([f.imGlas, f.faenge, f.knoepfe], [0, 1, 0]);
+  assert.deepEqual(lose(), alles, 'und bleibt liegen, während sie im Glas sitzt');
+  versetze(g, ort);
+  takte(r, 2);
+  assert.deepEqual([g.knoepfe, [...g.tasche].sort()], [5, ['klammer', 'schnur']]);
+  assert.ok(r.handeln(g.sitz, { art: 'tun', an: true }));
+  assert.equal(g.haende, 'brett');
+  assert.deepEqual(lose(), []);
+  // Auch wer wieder herauskommt, bekommt nichts zurück.
+  for (let i = 0; i < 600 && f.imGlas !== null; i++) r.schritt();
+  assert.deepEqual([f.imGlas, f.tasche, f.haende, f.knoepfe], [null, [], null, 0]);
+});
+
+test('die echte Hand hebt einen Wagen: Der Zug steht 8 s, das Teil hängt an ihr und liegt danach wieder auf dem Wagen', () => {
+  const r = runde(1, 7), z = r.welt.nachschub.zug, wagen = zugFlaechen(z).find((w) => w.id === 'wagen-1')!;
+  versetze(r.welt.menschen[0]!, { x: 1, y: 0, z: 2 });
+  greife(r, () => wagen);
+  assert.deepEqual([r.welt.alien.traegt?.art, z.wagen[1]!.gehoben], ['wagen', true]);
+  const teil = r.welt.teile.find((t) => t.id === z.wagen[1]!.teil)!;
+  r.handeln(0, { art: 'hand', x: 14, z: 10.8, greift: true });
+  r.schritt();
+  const seit = r.welt.zeit;
+  assert.equal(z.zustand, 'gestoppt');
+  takte(r, 20);
+  assert.deepEqual([teil.x, teil.y, teil.z], [r.welt.alien.hand.x, r.welt.alien.hand.y, r.welt.alien.hand.z]);
+  r.handeln(0, { art: 'hand', x: 14, z: 10.8, greift: false });
+  takte(r, 2);
+  assert.deepEqual([z.wagen[1]!.gehoben, teil.x, teil.y, teil.z], [false, wagen.x, WAGENMASS.h, wagen.z]);
+  bis(r, () => z.zustand === 'faehrt');
+  nah(r.welt.zeit - seit, ZUG.gestoppt, 2 * DT);
 });
