@@ -75,8 +75,7 @@ if (!root) throw new Error('Kein Wurzelelement gefunden');
  *
  * - /probe/manufaktur?fall=neu|mitte|voll|palast — die echte Kartenmanufaktur mit
  *   festen Staenden und einem nachgestellten Server aus demselben Kern. Fuer
- *   Bildschirmgroessen und gelieferte Bilder, auch im Browser (das Spiel
- *   selbst gibt es nur in der App).
+ *   Bildschirmgroessen und gelieferte Bilder, auch im Browser.
  * - /probe/flyingbro?fall=levelwahl|zielen|einsturz|levelende — der echte
  *   Flying-Bro-Bildschirm mit nachgestelltem Server aus dem Kern; die Fälle
  *   frieren Zustände ein, die man sonst nur mit dem Finger erreicht. Ohne
