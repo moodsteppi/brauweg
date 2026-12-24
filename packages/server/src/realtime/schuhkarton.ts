@@ -1,6 +1,7 @@
 /**
  * Schuhkarton: private Räume mit Code unter /ws/schuhkarton. Hier rechnet allein der Server; die Geräte
- * schicken Knopfdrücke und bekommen die gefilterte Sicht ihres Sitzes (packages/schuhkarton-kern).
+ * schicken Knopfdrücke und bekommen die gefilterte Sicht ihres Sitzes (packages/schuhkarton-kern),
+ * und davon nur, was sie sich nicht selbst ausrechnen können (jagd/sichtpost.ts).
  *
  * Zwei Kennungen je Person: `id` kennt jeder im Raum (Lobby), der `schluessel` nur ihr Gerät. Nur der
  * Schlüssel führt auf den Platz zurück. Welcher Sitz handelt, bestimmt die Leitung, nie die Nachricht.

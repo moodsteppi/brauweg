@@ -111,7 +111,12 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['performance', 'requestAnimationFrame', 'cancelAnimationFrame', 'setTimeout', 'clearTimeout', 'Date'] });
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: BREITE, height: HOEHE } as DOMRect);
 });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.useRealTimers(); });
+afterEach(async () => {
+  cleanup(); vi.restoreAllMocks(); vi.useRealTimers();
+  // Die Uhr hier ist falsch, die Prüfungen laufen also ohne Pause durch. Auf einem vollen Rechner käme vitest sonst über eine
+  // Minute nicht zu Wort und meldet „Timeout calling onTaskUpdate“, obwohl alles stimmt.
+  await new Promise((r) => { setImmediate(r); });
+});
 
 describe.each(SPIELE)('%s', (art) => {
   it.each([0, 3])('lässt sich mit einem Finger durchspielen (Leitung %i Takte je Richtung)', (leitung) => {
