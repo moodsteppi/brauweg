@@ -14343,8 +14343,8 @@ span.hub-angebot-art.poker-jeton-stapel {
 
    Beide Knoepfe gleich breit (280 px, im Code) und gleich hoch (40 px — so
    hoch zeichnet Google seinen "large"-Knopf), damit keiner als Nebenweg
-   aussieht. Googles Knopf zeichnet Googles Bibliothek; hier steht nur die
-   Buehne. Apples Knopf folgt den Human Interface Guidelines: schwarz, weisse
+   aussieht. Googles Knopf zeichnet nach dem ersten Tipp Googles Bibliothek;
+   dafuer steht hier nur die Buehne. Apples Knopf folgt den Human Interface Guidelines: schwarz, weisse
    Schrift und weisses Logo, Logo links, keine eigene Farbe, keine Schatten.
    --------------------------------------------------------------------------- */
 .anbieter-knoepfe {
@@ -14398,6 +14398,9 @@ span.hub-angebot-art.poker-jeton-stapel {
   justify-content: center;
   min-height: 40px;
 }
+.anbieter-google[hidden] { display: none; }
+/* „Tippe noch einmal": nach dem Laden des Anbieter-Skripts (Zwei-Klick). */
+.anbieter-nochmal { margin: 0.5rem 0 0; font-size: 0.88rem; line-height: 1.4; text-align: center; }
 .anbieter-google[aria-disabled='true'] { opacity: 0.6; pointer-events: none; }
 .anbieter-apple {
   display: inline-flex;
@@ -14424,8 +14427,9 @@ span.hub-angebot-art.poker-jeton-stapel {
 .anbieter-apple:disabled { opacity: 0.6; cursor: default; }
 .anbieter-apple:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .anbieter-apple-logo { width: 16px; height: 16px; flex: none; margin-top: -2px; }
-/* „Mit Google anmelden" in der iOS-App: Dort zeichnet nicht Googles
-   Bibliothek den Knopf (sie laeuft im WKWebView nicht), also nach Googles
+/* „Mit Google anmelden" in der iOS-App und im Web vor dem ersten Tipp: Dort
+   zeichnet nicht Googles Bibliothek den Knopf (im WKWebView laeuft sie nicht,
+   im Web wird sie erst beim Tippen geladen), also nach Googles
    Markenvorgaben selbst — helle Variante: weiss, Rand #747775, Schrift
    #1F1F1F, buntes G links. Gleich hoch und breit wie der Apple-Knopf. */
 .anbieter-google-nativ {

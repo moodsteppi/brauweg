@@ -59,6 +59,8 @@ export default {
   'anmeldung.anbieter.appleWeiter': 'Weiter mit Apple',
   'anmeldung.anbieter.google': 'Mit Google anmelden',
   'anmeldung.anbieter.googleWeiter': 'Weiter mit Google',
+  'anmeldung.anbieter.googleNochmal': 'Google ist bereit. Tippe noch einmal auf den Google-Knopf.',
+  'anmeldung.anbieter.appleNochmal': 'Apple ist bereit. Tippe noch einmal auf den Apple-Knopf.',
 
   'anmeldung.nachfrage.titel': 'Spielername und Geburtsdatum',
   'anmeldung.nachfrage.ueberschrift': 'Fast geschafft!',

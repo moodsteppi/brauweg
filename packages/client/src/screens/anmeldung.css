@@ -196,6 +196,24 @@ button.anbieter-kachel-google:disabled {
   opacity: 0.6;
   pointer-events: none;
 }
+/* Web, vor dem ersten Tipp: unser Knopf ueber der Kachel. Googles Skript laedt
+   erst danach (AnbieterKnoepfe.tsx, Zwei-Klick). */
+.anbieter-kachel-google-start {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.anbieter-kachel-google-start:focus-visible {
+  outline: none; /* Den Rahmen zeichnet die Kachel (:focus-within). */
+}
+/* Der Abstand kommt hier schon aus dem gap der Spalte. */
+.anm-knoepfe .anbieter-nochmal {
+  margin: 0;
+}
 /* Googles eigener Knopf, unsichtbar ueber der ganzen Kachel: Der Klick geht
    in Googles Bibliothek. Auch bei opacity 0 nimmt der Rahmen Klicks an. */
 .anbieter-kachel-google-knopf {
