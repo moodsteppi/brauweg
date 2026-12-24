@@ -296,9 +296,11 @@ export const account = pgTable(
     gastSeit: timestamp({ withTimezone: true }),
     /**
      * Werbelink, ueber den das Konto entstanden ist (`?q=`, src/herkunft.ts).
-     * Nur gesetzt, wenn ein Gastkonto mit Kennung angelegt wurde; danach
-     * zaehlen seine Runden in `herkunft_zaehler`. Bleibt beim Sichern stehen
-     * — wer aus dem Gast ein Konto macht, ist erst recht ein Geworbener.
+     * Nur gesetzt, wenn ein Konto mit Kennung angelegt wurde — als Gast oder
+     * seit dem 18.12.2026 auch gleich mit Apple, Google oder Mail — und nie
+     * ueberschrieben; danach zaehlen seine Runden in `herkunft_zaehler`.
+     * Bleibt beim Sichern stehen — wer aus dem Gast ein Konto macht, ist
+     * erst recht ein Geworbener.
      */
     herkunft: text(),
     /**
@@ -1655,6 +1657,8 @@ export const herkunftZaehler = pgTable(
     tag: date().notNull(),
     besuche: integer().notNull().default(0),
     gastkonten: integer().notNull().default(0),
+    /** Konten gleich mit Apple, Google oder Mail, ohne Gast davor (0062). */
+    direktkonten: integer().notNull().default(0),
     /** Je Konto: zwei Geworbene an einem Tisch sind zwei Runden. */
     runden: integer().notNull().default(0),
     partien: integer().notNull().default(0),

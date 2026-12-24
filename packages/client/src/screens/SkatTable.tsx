@@ -5,7 +5,7 @@ import { CardBack, CardFront } from '../CardFace';
 import { Ladekreis } from '../Ladekreis';
 import type { Deck } from '../decks';
 import { szeneBild } from '../szenen';
-import { EmoteBlase, EmoteLeiste } from '../tisch/emote';
+import { EmoteBlase, EmoteLeiste, ZurufHinweis } from '../tisch/emote';
 import type { Card, SkatGameView, SkatReizZeile, SkatRoundView } from '../protocol';
 import {
   Avatar,
@@ -595,15 +595,12 @@ export function SkatTable({
       />
 
       {zeigeEmoteHinweis && (
-        <div className="doko-sheet" onClick={() => setZeigeEmoteHinweis(false)}>
-          <div className="doko-sheet-card" onClick={(e) => e.stopPropagation()}>
-            <h2>{t('skat.zurufe')}</h2>
-            <p className="muted">{t('skat.zurufe.shop')}</p>
-            <button className="primary" onClick={() => setZeigeEmoteHinweis(false)}>
-              {t('skat.zurufe.ok')}
-            </button>
-          </div>
-        </div>
+        <ZurufHinweis
+          titel={t('skat.zurufe')}
+          text={t('skat.zurufe.shop')}
+          knopf={t('skat.zurufe.ok')}
+          onClose={() => setZeigeEmoteHinweis(false)}
+        />
       )}
 
       {zeigeRegeln && <RegelBlatt tableId={tableId} onClose={() => setZeigeRegeln(false)} />}

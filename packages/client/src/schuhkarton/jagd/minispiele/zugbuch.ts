@@ -1,0 +1,120 @@
+/**
+ * Was das Gerät schon zeigt, bevor der Server geantwortet hat. Jeder Zug bekommt hier seine Nummer und ein vorläufiges Urteil,
+ * gefällt von denselben Regeln, die auch der Server benutzt (schuhkarton-kern/jagd/spiele). Sobald die Sicht die Nummer als
+ * verbraucht meldet, zählt nur noch die Sicht. Reine Rechnung: Die Uhr des Geräts kommt immer als Zahl (Sekunden) herein.
+ */
+import type { PflichtSicht, SpielSicht, SpielZug } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { SPIEL, WEG } from '@brauweg/schuhkarton-kern/jagd/werte';
+import type { Urteil } from '@brauweg/schuhkarton-kern/jagd/spiele/index';
+
+type Eigen = NonNullable<PflichtSicht['eigen']>;
+
+/** Der Server rundet auf seinen Takt; um so viel später erst gilt eine Sperre oder ein Mindestabstand auch dort als vorbei. */
+const LUFT = 0.06;
+/** Antwortet der Server so lange nicht auf einen Zug, ist er verloren, und die Vermutung fällt weg. */
+const VERLOREN = 1.5;
+
+/** Geschafft und insgesamt nötig, als Punkte gezählt. */
+export function fortschritt(a: SpielSicht): { stand: number; anzahl: number } {
+  switch (a.art) {
+    case 'kessel': return { stand: a.voll, anzahl: a.anzahl };
+    case 'fliege': return { stand: a.runde, anzahl: a.anzahl };
+    case 'suppe': return { stand: Math.floor(a.runden + 1e-6), anzahl: a.anzahl };
+    case 'kabel': return { stand: a.verbunden.filter((v) => v !== null).length, anzahl: a.kabel.length };
+    case 'socken': return { stand: a.socken.filter((s) => s.weg).length / 2, anzahl: Math.floor(a.socken.length / 2) };
+  }
+}
+
+export interface Offen { zug: SpielZug; urteil: Urteil; nr: number | null; um: number; /** So viele Punkte müssen es danach sein. */ ziel: number }
+/** Was ein Zug oder eine Sicht am Bildschirm auslöst. */
+export type Regung = 'gut' | 'fehler' | null;
+
+export class Zugbuch {
+  private offene: Offen[] = [];
+  private nr = 0;
+  private stand = 0;
+  /** Bis hierhin sind Punkte schon gefeiert, damit die Antwort des Servers nicht noch einmal feiert. */
+  private gefeiert = 0;
+  private frei: number;
+  private sperreBis = 0;
+  private sperreGesehen = false;
+  private fehlerVermutet = -Infinity;
+
+  /** `jetzt` ist der Spielbeginn: Auch der erste Zug braucht den Mindestabstand dazu. */
+  constructor(private readonly tu: (nr: number, zug: SpielZug) => void, private readonly abstand: number, jetzt: number) {
+    this.frei = jetzt + (abstand > 0 ? abstand + LUFT : 0);
+  }
+
+  static abstandFuer(art: SpielSicht['art']): number { return SPIEL[art].abstand; }
+
+  get punkte(): number { return this.offene.reduce((n, o) => (o.urteil === 'gut' ? Math.max(n, o.ziel) : n), this.stand); }
+  /** Züge, über die der Server noch nicht entschieden hat, in ihrer Reihenfolge. */
+  get unterwegs(): readonly Offen[] { return this.offene; }
+  gesperrt(jetzt: number): boolean { return jetzt < this.sperreBis; }
+  /** Restliche Sperre in Sekunden. */
+  rest(jetzt: number): number { return Math.max(0, this.sperreBis - jetzt); }
+
+  /**
+   * Nimmt einen Zug an. Kommt er zu dicht auf den letzten guten, geht er etwas später hinaus (siehe `schicke`).
+   * `ziel`: so viele Punkte sind es danach. Die Suppe nennt ihre Rundenzahl selbst: Wer kurz zurückrührt, kommt über dieselbe
+   * volle Runde zweimal, und "einer mehr als eben" wäre dann ein Punkt, den der Server nicht kennt.
+   */
+  zug(zug: SpielZug, urteil: Urteil, jetzt: number, ziel = this.punkte + 1): Regung {
+    if (urteil === 'nichts' || this.gesperrt(jetzt)) return null;
+    if (urteil === 'weiter' || (urteil === 'gut' && ziel <= this.punkte)) { this.tu(++this.nr, zug); return null; }
+    this.offene.push({ zug, urteil, nr: null, um: jetzt, ziel: urteil === 'gut' ? ziel : this.punkte });
+    this.schicke(jetzt);
+    if (urteil === 'falsch') { this.sperre(jetzt); return 'fehler'; }
+    this.gefeiert = this.punkte;
+    return 'gut';
+  }
+
+  /** Ein Fehler ohne Zug: Der Becher läuft über. Der Server merkt es selbst. */
+  fehler(jetzt: number): Regung {
+    if (this.gesperrt(jetzt)) return null;
+    this.sperre(jetzt);
+    return 'fehler';
+  }
+
+  private sperre(jetzt: number): void {
+    this.sperreBis = jetzt + WEG.sperre + LUFT;
+    this.fehlerVermutet = jetzt;
+  }
+
+  /** Schickt, was fällig ist. In jedem Bild aufzurufen. */
+  schicke(jetzt: number): void {
+    for (const o of this.offene) {
+      if (o.nr !== null) continue;
+      if (jetzt < this.frei) return;
+      o.nr = ++this.nr;
+      o.um = jetzt;
+      if (this.abstand > 0) this.frei = jetzt + this.abstand + LUFT;
+      this.tu(o.nr, o.zug);
+    }
+  }
+
+  /** Die neue Sicht gilt. Zurück kommt, was davon noch nicht zu sehen war. */
+  sicht(eigen: Eigen, jetzt: number): Regung {
+    this.nr = Math.max(this.nr, eigen.nr);
+    const vorher = this.stand;
+    if (eigen.aufgabe) this.stand = fortschritt(eigen.aufgabe).stand;
+    this.offene = this.offene.filter((o) => o.nr === null || (o.nr > eigen.nr && jetzt - o.um < VERLOREN));
+    const gesperrt = eigen.sperre > 0, neu = gesperrt && !this.sperreGesehen;
+    this.sperreGesehen = gesperrt;
+    // Gefeiert, aber der Server sieht es anders: Dann ist der Punkt wieder offen und darf später noch einmal gefeiert werden.
+    const zuFrueh = this.gefeiert > this.punkte;
+    if (zuFrueh) this.gefeiert = this.punkte;
+
+    if (this.stand > vorher && this.stand > this.gefeiert) {
+      // Der Server war gnädiger als das Gerät: Die vermutete Sperre gilt nicht.
+      if (!gesperrt) this.sperreBis = 0;
+      this.gefeiert = this.stand;
+      return 'gut';
+    }
+    if (!neu) return null;
+    if (jetzt - this.fehlerVermutet < VERLOREN) return null;
+    this.sperreBis = jetzt + eigen.sperre;
+    // Für einen schon gefeierten Zug wird nicht nachträglich geschimpft, er geht nur still zurück.
+    return zuFrueh ? null : 'fehler';
+  }
+}

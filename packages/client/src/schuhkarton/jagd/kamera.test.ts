@@ -1,0 +1,152 @@
+// @vitest-environment node
+import { describe, expect, it } from 'vitest';
+
+import { HANDSTART, INNEN, TISCH } from '@brauweg/schuhkarton-kern/jagd/arena';
+
+import { Alienkamera, BILDBREITE, freierWeg, Menschkamera, richtungAus, stickZuWelt, strahlAufArena, type Figurenlage, type Kameralage } from './kamera';
+
+const DT = 1 / 60;
+const lage = (m: Partial<Figurenlage> = {}): Figurenlage => ({ x: 9, y: 0, z: 7.5, winkel: 0, tempo: 0, amBoden: true, klettert: false, wand: null, ...m });
+const laufe = (k: Menschkamera, s: number, f: (t: number) => Partial<Figurenlage>) => {
+  let b = k.bild(0, lage(f(0)));
+  for (let t = 0; t < s; t += DT) b = k.bild(DT, lage(f(t)));
+  return b;
+};
+
+describe('Stick und Welt', () => {
+  it('vorn ist, wohin die Kamera schaut, und rechts bleibt rechts', () => {
+    expect(stickZuWelt(0, 1, 0)).toEqual({ x: 0, z: 1 });
+    // Wer nach +z schaut, hat +x links von sich.
+    expect(stickZuWelt(1, 0, 0).x).toBeCloseTo(-1);
+    const p = stickZuWelt(0, 1, Math.PI / 2);
+    expect(p.x).toBeCloseTo(1);
+    expect(Math.hypot(...Object.values(stickZuWelt(1, 1, 0.7)))).toBeCloseTo(1);
+  });
+});
+
+describe('Kamera des Menschen', () => {
+  it('steht schräg hinter der Figur und schaut sie an', () => {
+    const b = laufe(new Menschkamera(), 1, () => ({}));
+    expect(b.ort.z).toBeLessThan(7.5 - 2);
+    expect(b.ort.y).toBeGreaterThan(1.15);
+    const r = richtungAus(b.gier, b.neigung), l = Math.hypot(9 - b.ort.x, 1.15 - b.ort.y, 7.5 - b.ort.z);
+    expect(Math.hypot(b.ort.x + r.x * l - 9, b.ort.y + r.y * l - 1.15, b.ort.z + r.z * l - 7.5)).toBeLessThan(0.05);
+  });
+
+  it('bleibt nach dem Wischen, wo man sie hinstellt, und schwenkt erst dann beim Laufen nach', () => {
+    const k = new Menschkamera();
+    k.drehe(-150, 0);
+    const gier = k.gier;
+    expect(gier).toBeGreaterThan(0.8);
+    laufe(k, 0.8, () => ({ tempo: 5, winkel: 0 }));
+    expect(k.gier).toBeCloseTo(gier, 5);
+    laufe(k, 4, () => ({ tempo: 5, winkel: 0 }));
+    expect(Math.abs(k.gier)).toBeLessThan(0.2);
+  });
+
+  it('dreht sich nicht mit, wenn man auf sie zuläuft', () => {
+    const k = new Menschkamera();
+    laufe(k, 4, () => ({ tempo: 5, winkel: Math.PI }));
+    expect(Math.abs(k.gier)).toBeLessThan(0.01);
+  });
+
+  it('geht in keiner Ecke und Richtung durch Wand oder Boden', () => {
+    for (const [x, z] of [[0.3, 0.3], [23.7, 0.3], [12, 0.3], [0.3, 11.7], [23.7, 11.7]] as const) for (let w = 0; w < 6.3; w += 0.4) for (const kipp of [-400, 0, 400]) {
+      const k = new Menschkamera();
+      k.gier = w;
+      k.drehe(0, kipp);
+      const b = laufe(k, 0.4, () => ({ x, z }));
+      expect(b.ort.x).toBeGreaterThan(INNEN.x0 + 0.25);
+      expect(b.ort.x).toBeLessThan(INNEN.x1 - 0.25);
+      expect(b.ort.z).toBeGreaterThan(INNEN.z0 + 0.25);
+      expect(b.ort.y).toBeGreaterThan(0.25);
+    }
+  });
+
+  it('zeigt beim Klettern nach oben und dreht sich zur Wand', () => {
+    const k = new Menschkamera();
+    const b = laufe(k, 3, (t) => ({ x: 5, y: Math.min(1.5, t), amBoden: false, klettert: true, wand: -Math.PI / 2 }));
+    expect(b.neigung).toBeLessThan(-0.2);
+    expect(b.gier).toBeCloseTo(-Math.PI / 2, 1);
+  });
+
+  it('ein Sprung kommt im Bild gedämpft an', () => {
+    const k = new Menschkamera(), ruhig = laufe(k, 1, () => ({})).ort.y;
+    let hoch = 0;
+    laufe(k, 0.5, (t) => { const y = Math.max(0, 6 * t - 12 * t * t); hoch = Math.max(hoch, k.bild(0, lage({ y, amBoden: false })).ort.y); return { y, amBoden: false }; });
+    // Die Figur steigt 0,75 m.
+    expect(hoch - ruhig).toBeLessThan(0.68);
+  });
+
+  it('nach vorn endet der Weg erst am Tisch', () => {
+    const vor = freierWeg({ x: 12, y: 1, z: 11 }, { x: 0, y: 0, z: 1 }, 50);
+    expect(11 + vor).toBeGreaterThan(INNEN.z1 + 2);
+    expect(11 + vor).toBeLessThan(TISCH.z1);
+  });
+});
+
+describe('Kamera des Alien', () => {
+  const seiten = 844 / 390;
+  /** Linker und rechter Bildrand auf der Höhe, auf die sie schaut. */
+  const breite = (b: Kameralage): number => { const d = (b.ort.y - 2.2) / Math.sin(b.neigung); return 2 * d * Math.tan((b.oeffnung * Math.PI) / 360) * seiten; };
+  const lasse = (k: Alienkamera, s: number, hand: { x: number; z: number }) => { let b = k.bild(0, hand, seiten); for (let t = 0; t < s; t += DT) b = k.bild(DT, hand, seiten); return b; };
+
+  it(`zeigt nah rund ${BILDBREITE} m und folgt der Hand, aber nicht jedem Zucken`, () => {
+    const k = new Alienkamera(), a = lasse(k, 1, { x: 12, z: 6 });
+    expect(breite(a)).toBeCloseTo(BILDBREITE, 1);
+    expect(lasse(k, 1, { x: 13, z: 6 }).ort.x).toBeCloseTo(a.ort.x, 3);
+    expect(lasse(k, 2, { x: 18, z: 6 }).ort.x).toBeGreaterThan(a.ort.x + 1.5);
+  });
+
+  it('hält am Rand der Arena an', () => {
+    const k = new Alienkamera();
+    for (const [x, z] of [[-11, -8], [35, -8], [-11, 24], [35, 24]] as const) {
+      const b = lasse(k, 4, { x, z });
+      expect(b.ort.x - BILDBREITE / 2).toBeGreaterThan(INNEN.x0 - 1);
+      expect(b.ort.x + BILDBREITE / 2).toBeLessThan(INNEN.x1 + 1);
+    }
+  });
+
+  it('die Übersicht zeigt alle vier Ecken', () => {
+    const k = new Alienkamera();
+    k.uebersicht = true;
+    for (const s of [844 / 390, 1400 / 900]) {
+      let b = k.bild(0, { x: 3, z: 3 }, s);
+      for (let i = 0; i < 180; i++) b = k.bild(DT, { x: 3, z: 3 }, s);
+      const h = Math.tan((b.oeffnung * Math.PI) / 360), sn = Math.sin(b.neigung), c = Math.cos(b.neigung);
+      for (const [x, y, z] of [[0, 0, 12], [24, 0, 12], [0, 7.5, 0], [24, 7.5, 0]] as const) {
+        const dx = x - b.ort.x, dy = y - b.ort.y, dz = z - b.ort.z, tief = -dy * sn - dz * c;
+        expect(Math.abs(dx / tief)).toBeLessThan(h * s);
+        expect(Math.abs((dy * c - dz * sn) / tief)).toBeLessThan(h);
+      }
+    }
+  });
+
+  it('steht nach der Rückkehr, wo sie war, bis die Hand wieder in ihr Bild kommt', () => {
+    const k = new Alienkamera(), vorher = lasse(k, 3, { x: 5, z: 4 }).ort;
+    k.halte();
+    expect(lasse(k, 3, HANDSTART).ort).toEqual(vorher);
+    lasse(k, 0.1, { x: 5, z: 4 });
+    expect(lasse(k, 3, { x: 19, z: 4 }).ort.x).toBeGreaterThan(vorher.x + 3);
+  });
+});
+
+describe('Sehstrahl auf die Arena', () => {
+  /** Etwa dort steht die Kamera nah über der Mitte. */
+  const von = { x: 12, y: 17, z: 15.9 };
+  const nach = (x: number, y: number, z: number) => { const l = Math.hypot(x - von.x, y - von.y, z - von.z); return strahlAufArena(von, { x: (x - von.x) / l, y: (y - von.y) / l, z: (z - von.z) / l }); };
+  it('trifft die Plattform und nicht den Boden dahinter', () => {
+    const p = nach(12, 2.5, 6)!;
+    expect(p.x).toBeCloseTo(12);
+    expect(p.z).toBeCloseTo(6);
+  });
+  it('trifft den Sims vorn, auf dem man stehen kann', () => {
+    expect(nach(12, 7.5, 11.7)!.z).toBeCloseTo(11.7);
+  });
+  it('trifft den Boden und bleibt auf dem Tisch; in den Himmel gibt es nichts', () => {
+    const p = nach(10, 0, 10)!;
+    expect([p.x, p.z].map((w) => +w.toFixed(3))).toEqual([10, 10]);
+    expect(nach(500, 0, -900)).toEqual({ x: TISCH.x1, z: TISCH.z0 });
+    expect(strahlAufArena(von, { x: 0, y: 0.1, z: -1 })).toBeNull();
+  });
+});

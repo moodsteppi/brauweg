@@ -1,0 +1,125 @@
+/** Stellt die Menschen hin: Ort, Haltung, was sie tragen, was sie zeigen. Regeln kennt diese Datei keine. */
+import { Group, type Object3D } from 'three';
+
+import { flaecheUnter, KLETTERSTELLEN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import type { GrossTeil, KletterArt, MenschId, MenschSicht, MenschZustand, Sicht, Zeichen } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { MENSCH } from '@brauweg/schuhkarton-kern/jagd/werte';
+
+import type { MenschZeichenname, MenschZustandsname } from '../modelle/mensch';
+import type { Guete } from '../modelle/schnittstellen';
+import type { Menschfigur } from './modelle/auswahl';
+import { GLASINNEN, GLASPLAETZE } from './modelle/glas';
+import { baueTeil, type Teilmodell } from './modelle/teile';
+import { ortVon, type Ablaufbild } from './spielablauf';
+
+/** Der Regelkern nennt die Zeichen nach ihrer Bedeutung, das Modell nach der Geste. */
+const GESTE: Record<Zeichen, MenschZeichenname> = {
+  hierher: 'komm', achtung: 'warte', hilfe: 'hilf', bauen: 'anpacken', teil: 'dort', ja: 'ja', nein: 'nein', danke: 'danke',
+};
+const KLETTERN: Record<KletterArt, MenschZustandsname> = { leiter: 'klettert_leiter', netz: 'klettert_netz', seil: 'klettert_seil' };
+const SPRUNG = Math.sqrt(2 * MENSCH.schwerkraft * MENSCH.sprungBallon);
+/** Rechnet das Modell zum Hochziehen die Höhe aus dem Tempo zurück, dann über diese Dauer. */
+const ZIEHDAUER = 0.35;
+
+export interface Haltungslage { zustand: MenschZustand; tempo: number; vy: number; klettertAn: string | null; haende: GrossTeil | null; hoch?: number }
+
+/** Welche Haltung das Modell zeigt und wie schnell. `artVon` kennt auch Leitern, die jemand gebaut hat. */
+export function haltungAus(l: Haltungslage, artVon: (id: string) => KletterArt): { name: MenschZustandsname; tempo: number } {
+  if (l.zustand === 'klettert') return { name: KLETTERN[l.klettertAn === null ? 'leiter' : artVon(l.klettertAn)], tempo: l.tempo };
+  if (l.zustand === 'zieht_hoch') return { name: 'zieht_hoch', tempo: (l.hoch ?? 0) / ZIEHDAUER };
+  // Von der Sprungfeder fliegt man, statt zu hüpfen.
+  if (l.zustand === 'springt' && l.vy > SPRUNG * 1.08) return { name: 'fliegt', tempo: l.tempo };
+  if (l.haende && (l.zustand === 'traegt' || l.zustand === 'steht' || l.zustand === 'laeuft')) return { name: l.haende === 'brett' ? 'traegt_brett' : 'traegt_ballon', tempo: l.tempo };
+  return { name: l.zustand, tempo: l.tempo };
+}
+
+interface Figur { modell: Menschfigur; da: boolean; haelt: GrossTeil | null; fasst: Teilmodell | null; gehalten: boolean }
+
+export class Figuren {
+  readonly gruppe = new Group();
+  /** Runde Flecken unter den Füßen: x, y, z, Größe. */
+  readonly flecken: [number, number, number, number][] = [];
+  private readonly liste = new Map<MenschId, Figur>();
+  private readonly lager: Record<GrossTeil, Teilmodell[]> = { brett: [], ballon: [] };
+  private readonly gebaut: Teilmodell[] = [];
+
+  constructor(modelle: ReadonlyMap<number, Menschfigur>, private readonly guete: Guete) {
+    for (const [id, modell] of modelle) {
+      modell.gruppe.visible = false;
+      this.gruppe.add(modell.gruppe);
+      this.liste.set(id as MenschId, { modell, da: false, haelt: null, fasst: null, gehalten: false });
+    }
+    // Eines je Art gleich bauen; ein zweites Brett im selben Augenblick ist selten.
+    for (const art of ['brett', 'ballon'] as const) this.lager[art].push(this.bau(art));
+  }
+
+  /** Zum Aufwärmen: was sonst erst mitten im Spiel ins Bild käme. */
+  get muster(): Object3D[] { return this.gebaut.map((t) => t.gruppe); }
+  gruppeVon(id: number): Group | null { const f = this.liste.get(id as MenschId); return f?.da ? f.modell.gruppe : null; }
+
+  /**
+   * `haelt`: Das Alien hat sie in der Hand, dann bestimmt dessen Hand den Ort. `schub` ist, wie weit der vorhergesagte Zug
+   * vor dem angezeigten steht; wer mitfährt, muss mit.
+   */
+  stelle(b: Ablaufbild, dt: number, haelt: (id: number) => boolean, artVon: (id: string) => KletterArt, schub: (x: number, y: number, z: number) => { x: number; z: number } | null, eigeneZeigen: boolean): void {
+    this.flecken.length = 0;
+    const ich = b.neu.ich.mensch;
+    for (const [id, f] of this.liste) {
+      const eigen = id === ich ? b.eigen : null, m = (eigen ? b.neu : b.bis).menschen.find((e) => e.id === id), o = eigen ?? ortVon(b.von, b.bis, b.t, id);
+      const { gruppe } = f.modell, inHand = haelt(id);
+      f.da = m !== undefined && o !== null;
+      if (!f.da && !inHand) { gruppe.visible = false; this.haende(f, null); continue; }
+      gruppe.visible = id !== ich || eigeneZeigen || inHand;
+      if (!m || !o) { f.modell.aktualisieren(dt); continue; }
+
+      if (f.gehalten && !inHand) { gruppe.scale.setScalar(1); gruppe.rotation.set(0, 0, 0); }
+      f.gehalten = inHand;
+      const glas = m.imGlas === null ? undefined : b.bis.glaeser.find((g) => g.nr === m.imGlas);
+      if (!inHand) {
+        if (glas) {
+          const [x, z] = GLASPLAETZE[glas.insassen.length]?.[glas.insassen.indexOf(id)] ?? [0, 0];
+          gruppe.position.set(glas.x + x, GLASINNEN.boden, glas.z + z);
+        } else {
+          const s = eigen ? null : schub(o.x, o.y, o.z);
+          gruppe.position.set(o.x + (s?.x ?? 0), o.y, o.z + (s?.z ?? 0));
+        }
+        gruppe.rotation.y = o.winkel;
+      }
+
+      const l = eigen && !eigen.gefuehrt ? eigen.figur : m;
+      const { name, tempo } = haltungAus({ zustand: l.zustand, tempo: l.tempo, vy: l.vy, klettertAn: l.klettertAn, haende: l.haende, hoch: hochVon(l) }, artVon);
+      f.modell.zustand(name, tempo);
+      f.modell.unangreifbar(m.blinkt);
+      f.modell.zeichen(m.zeichen && GESTE[m.zeichen]);
+      this.haende(f, m.haende);
+      f.modell.aktualisieren(dt);
+
+      if (gruppe.visible && !glas) {
+        const p = inHand ? null : gruppe.position, y = p && (l.amBoden ? p.y : flaecheUnter(p.x, p.z, p.y + 0.1)?.y ?? 0);
+        // Je höher der Sprung, desto kleiner der Fleck: Daran sieht man, wie weit es hinabgeht.
+        if (p && y !== null) this.flecken.push([p.x, y, p.z, 0.8 * Math.max(0.45, 1 - (p.y - y) * 0.16)]);
+      }
+    }
+  }
+
+  private haende(f: Figur, art: GrossTeil | null): void {
+    if (f.haelt === art) return;
+    if (f.fasst && f.haelt) { f.modell.tragen(null); f.fasst.gruppe.removeFromParent(); this.lager[f.haelt].push(f.fasst); }
+    f.haelt = art;
+    f.fasst = art && (this.lager[art].pop() ?? this.bau(art));
+    if (f.fasst) f.modell.tragen(f.fasst.gruppe);
+  }
+  private bau(art: GrossTeil): Teilmodell { const t = baueTeil(art, { guete: this.guete }); this.gebaut.push(t); return t; }
+
+  entsorgen(): void { for (const t of this.gebaut) t.entsorgen(); }
+}
+
+const hochVon = (l: MenschSicht | { hochzug: { von: { y: number }; nach: { y: number } } | null }): number =>
+  'hochzug' in l && l.hochzug ? l.hochzug.nach.y - l.hochzug.von.y : 0;
+
+/** Fest Eingebautes und Gebautes zusammen; gebaute Stellen heißen `bauwerk-<Nummer>`. */
+export function kletterArt(s: Sicht, id: string): KletterArt {
+  const fest = KLETTERSTELLEN.find((k) => k.id === id);
+  if (fest) return fest.art;
+  return s.bauwerke.find((b) => `bauwerk-${b.id}` === id)?.art === 'hakenseil' ? 'seil' : 'leiter';
+}

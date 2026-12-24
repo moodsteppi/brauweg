@@ -1,0 +1,87 @@
+/** Bauwerke und Baustellen auf der Bühne: hinstellen, wachsen lassen, zerfallen lassen, Modelle wiederverwenden. */
+import { Group } from 'three';
+
+import type { BauOrt, BauwerkArt, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
+
+import type { Bauwerkmodell } from './modelle/auswahl';
+import { ZERFALLDAUER } from './modelle/bauwerke';
+
+export interface Bauwerklager {
+  nimm(art: BauwerkArt, hoehe?: number): Bauwerkmodell;
+  gib(art: BauwerkArt, hoehe: number | undefined, m: Bauwerkmodell): void;
+}
+interface Stelle { modell: Bauwerkmodell; art: BauwerkArt; ort: BauOrt; hoehe: number | undefined; id: number; faellt: number; da: boolean }
+
+/** Diese lehnen an einer Kante und richten sich nach deren Höhe. */
+const AN_DER_KANTE: ReadonlySet<BauwerkArt> = new Set(['leiter', 'hakenseil', 'rampe']);
+const hoeheVon = (art: BauwerkArt, ort: BauOrt): number | undefined => (AN_DER_KANTE.has(art) && ort.hoehe > 0 ? ort.hoehe : undefined);
+/** Der Ort und nicht die Nummer: Aus der Baustelle wird ein Bauwerk mit neuer Nummer, aber dasselbe Modell baut fertig. */
+const platz = (art: BauwerkArt, o: BauOrt): string => `${art}/${o.x.toFixed(2)}/${o.y.toFixed(2)}/${o.z.toFixed(2)}`;
+
+export class Bauplatz {
+  readonly gruppe = new Group();
+  private readonly stellen = new Map<string, Stelle>();
+  private readonly truemmer: Stelle[] = [];
+  private geistStelle: (Stelle & { platz: string }) | null = null;
+
+  constructor(private readonly lager: Bauwerklager, private readonly beimHinstellen: (g: Group) => void = () => undefined) {}
+
+  stelle(s: Sicht, dt: number, frisch: boolean): void {
+    for (const e of this.stellen.values()) e.da = false;
+    for (const b of s.baustellen) this.hole(b.id, b.art, b.ort).modell.zustand(b.fortschritt > 0 ? 'im_bau' : 'baustelle', { eingelegt: b.drin, fortschritt: b.fortschritt });
+    for (const b of s.bauwerke) this.hole(b.id, b.art, b.ort).modell.zustand(b.wackelt > 0 ? 'wackelt' : 'fertig', { fortschritt: b.wackelt });
+    for (const [k, e] of this.stellen) {
+      if (e.da) { e.modell.aktualisieren(dt); continue; }
+      this.stellen.delete(k);
+      // Nach einer Lücke im Bild (das Alien war weg) ist es längst zerfallen.
+      if (frisch) { this.zurueck(e); continue; }
+      e.modell.zustand('zerbricht');
+      e.faellt = ZERFALLDAUER;
+      this.truemmer.push(e);
+    }
+    for (let i = this.truemmer.length - 1; i >= 0; i--) {
+      const e = this.truemmer[i]!;
+      e.modell.aktualisieren(dt);
+      if ((e.faellt -= dt) <= 0) { this.truemmer.splice(i, 1); this.zurueck(e); }
+    }
+    this.geistStelle?.modell.aktualisieren(dt);
+  }
+
+  /** Vorschau beim Bauen. `null` nimmt sie weg. */
+  geist(g: { art: BauwerkArt; ort: BauOrt; passt: boolean } | null): void {
+    const p = g && `${g.art}/${hoeheVon(g.art, g.ort) ?? ''}`;
+    if (this.geistStelle && this.geistStelle.platz !== p) { this.zurueck(this.geistStelle); this.geistStelle = null; }
+    if (!g || p === null) return;
+    this.geistStelle ??= { ...this.neu(-1, g.art, g.ort), platz: p };
+    setze(this.geistStelle.modell.gruppe, g.ort);
+    this.geistStelle.modell.zustand(g.passt ? 'geist_passt' : 'geist_passt_nicht');
+  }
+
+  benutze(id: number): void { for (const e of this.stellen.values()) if (e.id === id) e.modell.benutzen(); }
+
+  private hole(id: number, art: BauwerkArt, ort: BauOrt): Stelle {
+    const k = platz(art, ort);
+    let e = this.stellen.get(k);
+    if (!e) this.stellen.set(k, (e = this.neu(id, art, ort)));
+    e.id = id;
+    e.da = true;
+    return e;
+  }
+  private neu(id: number, art: BauwerkArt, ort: BauOrt): Stelle {
+    const hoehe = hoeheVon(art, ort), modell = this.lager.nimm(art, hoehe);
+    this.beimHinstellen(modell.gruppe);
+    this.gruppe.add(modell.gruppe);
+    setze(modell.gruppe, ort);
+    return { modell, art, ort, hoehe, id, faellt: 0, da: true };
+  }
+  private zurueck(e: Stelle): void {
+    e.modell.gruppe.removeFromParent();
+    this.lager.gib(e.art, e.hoehe, e.modell);
+  }
+}
+
+/** Die Modelle stehen mit dem Rücken an der Kante, das Viertel im Kern zeigt auf sie zu. */
+function setze(g: Group, o: BauOrt): void {
+  g.position.set(o.x, o.y, o.z);
+  g.rotation.y = (o.viertel * Math.PI) / 2 + Math.PI;
+}

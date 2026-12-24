@@ -28,6 +28,7 @@ import { kalenderGesehen } from './kalender-gesehen';
 import { eigeneFigur, figurVonSkin, teileAus, teileVon } from '../spind/skin';
 import { LobbyFigur } from './LobbyFigur';
 import type { Teil } from './lobby';
+import { inApp } from '../laufzeit';
 import { imUmfang } from '../umfang';
 import { lernTitel, type LernSpiel, hatLernpfad } from '../lernen/spiele';
 import { BEISPIEL_FREUNDE, EMOTES, GRUPPE_MAX, MODI, RAID_TEAMS, raidTeam, passtZu, plaetzeFuer, podestPlaetze, podestPlus, portraitVon, type Emote, type Figur, type Freund, type Modus } from './lobby';
@@ -2146,10 +2147,13 @@ function EmoteRad({
               </button>
             );
           })}
-          <button type="button" className="sg-rad-feld sg-rad-mehr" style={{ ['--w' as string]: `${-90 + 22.5 + EMOTES.length * 45}deg` }} onClick={onShop}>
-            <img src="/hub/symbol-edelstein.webp" alt="" />
-            <span>{t('sg.emote.mehr')}</span>
-          </button>
+          {/* „Mehr“ führt in den Shop, darum wie der Knopf darunter nicht in der App. */}
+          {!inApp && (
+            <button type="button" className="sg-rad-feld sg-rad-mehr" style={{ ['--w' as string]: `${-90 + 22.5 + EMOTES.length * 45}deg` }} onClick={onShop}>
+              <img src="/hub/symbol-edelstein.webp" alt="" />
+              <span>{t('sg.emote.mehr')}</span>
+            </button>
+          )}
           <div className="sg-rad-mitte">{t('sg.emote.mitte')}</div>
         </div>
         <div className="sg-rad-fuss" onClick={(e) => e.stopPropagation()}>
@@ -2166,9 +2170,12 @@ function EmoteRad({
               )}
             </div>
           ) : (
-            <button type="button" className="sg-gold" onClick={onShop}>
-              {t('sg.emote.imShop')}
-            </button>
+            // Nicht in der App: Ihr Shop verkauft keine Emotes, der Knopf führte ins Leere (Apple Guideline 2.1).
+            !inApp && (
+              <button type="button" className="sg-gold" onClick={onShop}>
+                {t('sg.emote.imShop')}
+              </button>
+            )
           )}
         </div>
       </div>

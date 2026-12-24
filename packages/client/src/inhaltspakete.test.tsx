@@ -80,6 +80,7 @@ describe('Sperren aus dem Shop', () => {
     const absage = { code: 'inhaltspaketFehlt', messageKey: 'error.inhaltspaketFehlt', status: 403 };
     expect(tischFehler(absage, 'sonst')).toBe(t('error.inhaltspaketFehlt'));
     expect(t('error.inhaltspaketFehlt')).not.toBe('error.inhaltspaketFehlt');
+    expect(tischFehler(absage, 'sonst', true)).toBe('Dieses Spielpaket ist noch nicht freigeschaltet.');
     expect(tischFehler(new Error('weg'), 'sonst')).toBe('sonst');
     expect(tischFehler(null, 'sonst')).toBe('sonst');
   });

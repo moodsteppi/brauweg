@@ -54,7 +54,7 @@ Grundsätze, die für beide Formulare gelten:
 | **Geräte-Token für Push** (Token, Plattform, Zeitpunkte, Bezug zur Sitzung) | wer Mitteilungen erlaubt (iOS seit 13.10.2026, `BRAUWEG_PUSH = YES`) | `geraet_push`; Löschen beim Abmelden (`loescheGeraeteDerSitzung`) und bei der Kontolöschung (`loescheGeraeteDesKontos`, `push/geraete.ts`) | nein (Systemabfrage) |
 | Abgeschaltete Mitteilungsarten | wer etwas abschaltet | `push_einstellung` | nein |
 | Fortschritt Lernpfad, Browort/Clanwort, Kartenmanufaktur | wer spielt | `lernpfad`, `browort_stand`, `browort_runde`, `clanwort_tag`, `clanwort_runde`, `manufaktur` (Migrationen 0034, 0036, 0037) | ja (Spielbetrieb) |
-| Werbekennung (`?q=`) eines Gastkontos | nur über einen Werbelink entstandene Konten | `account.herkunft`; Summen ohne Personenbezug in `herkunft_zaehler` (`src/herkunft.ts`); bei Löschung `null` | — |
+| Werbekennung (`?q=`) eines Kontos (Gast, seit 18.12.2026 auch Apple, Google, Mail) | nur über einen Werbelink entstandene Konten | `account.herkunft`, nie überschrieben; Summen ohne Personenbezug in `herkunft_zaehler` (`src/herkunft.ts`, Spalten `gastkonten` und `direktkonten`); bei Löschung `null` | — |
 | Letzter aktiver Tag (nur Datum) | alle angemeldeten | `account.zuletztAktiv`, nur für die Tageszahl „aktive Konten" | technisch |
 | Beitrittsanfragen an Tischen | wer anfragt | `tisch_anfrage` (Migration 0033), verschwindet nach Antwort | nein |
 

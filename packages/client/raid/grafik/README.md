@@ -42,5 +42,8 @@ Fehlermeldung.
 - Die Zahl der Lichter mit Schatten steckt in jedem Shaderprogramm. Den Fernschatten
   zur Laufzeit ein- oder auszuschalten übersetzt die ganze Stadt neu. Zum Vergleichen
   gibt es `?ohnefernschatten` in der Adresse, die Nachbearbeitung entfällt mit `?ohneao`.
-- `packages/client/tsconfig.json` erfasst `raid/` nicht: `tsc` und der Bau melden dort
-  keinen einzigen Typfehler. Genau so ist der Fehler mit `aoAn` durchgerutscht.
+- Vite prüft keine Typen. Dafür gibt es seit dem 23.12.2026 `raid/tsconfig.json`; der Bau des
+  Clients (und damit die CI) bricht bei Typfehlern unter `raid/` ab. Einzeln:
+  `npx tsc --noEmit -p raid` in `packages/client`. Vorher ist der Fehler mit `aoAn` genau so
+  durchgerutscht. Nach einem Abgleich aus der Werkstatt zuerst das laufen lassen: Er
+  überschreibt auch die Typangabe in `client/einblenden.ts` (`Material.id`), solange sie dort fehlt.

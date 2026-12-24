@@ -1,0 +1,206 @@
+/**
+ * Was zwischen Leitung, Eingabe und Bild liegt: nimmt Sichten an, führt eigene Figur oder Hand voraus und sagt der Szene
+ * je Bild, was sie zeigen soll. Ohne three.js und ohne Browser.
+ *
+ * Geht das Alien weg (Regelwerk 8a), ist seine Sicht leer. Hier wird der Verlauf in beide Richtungen gekappt: Sonst glitte
+ * nach der Rückkehr ein Bild von vor zehn Sekunden in das neue, und eine Figur blitzte dort auf, wo sie längst nicht mehr ist.
+ */
+import type {
+  Aktion, BauOrt, BauwerkArt, Eingabe, EreignisSicht, Punkt, Punkt3, Sicht, SpielZug, TeilArt, Zeichen,
+} from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { Vorfall } from '@brauweg/schuhkarton-kern/jagd/bewegung';
+
+import { mische, mischeWinkel, VERSATZ, Zeitabgleich } from '../abgleich';
+import { Handfuehrung, Vorhersage, type Eigenbild } from './vorhersage';
+
+/** Ist das Alien vom Platz weg, sieht und steuert es nichts von der Arena. Beim Ruf spielt es noch weiter. */
+export const istFort = (s: Sicht): boolean => s.ich.rolle === 'alien' && s.alien.pflicht !== null && s.alien.pflicht.stufe !== 'ruf';
+
+const LAENGE = 40;
+
+/** Die letzten Sichten, um zwischen zweien zu gleiten. */
+export class Verlauf {
+  private liste: Sicht[] = [];
+
+  get letzte(): Sicht | null { return this.liste.at(-1) ?? null; }
+  leeren(): void { this.liste = []; }
+
+  /** Gibt zurück, ob sie neu war. Eine ältere als die letzte kommt nur nach einem Neustart des Servers vor. */
+  lege(s: Sicht): boolean {
+    const l = this.letzte;
+    if (l && s.takt <= l.takt) return false;
+    this.liste.push(s);
+    if (this.liste.length > LAENGE) this.liste.shift();
+    return true;
+  }
+
+  bild(zeit: number): { von: Sicht; bis: Sicht; t: number } | null {
+    const l = this.liste;
+    if (l.length === 0) return null;
+    let i = l.length - 1;
+    while (i > 0 && l[i]!.zeit > zeit) i--;
+    const von = l[i]!, bis = l[i + 1];
+    if (!bis || von.zeit > zeit) return { von, bis: von, t: 1 };
+    return { von, bis, t: (zeit - von.zeit) / (bis.zeit - von.zeit) };
+  }
+}
+
+export interface Ablaufbild {
+  von: Sicht;
+  bis: Sicht;
+  t: number;
+  /** Das Neueste vom Server, für alles, was nicht gleitet. */
+  neu: Sicht;
+  eigen: Eigenbild | null;
+  /** Nur beim Alien: die eigene Hand, waagerecht. */
+  hand: Punkt | null;
+  /** Wo der Zug im Bild steht. Beim Menschen vorhergesagt, damit er unter den eigenen Füßen bleibt. */
+  zugStrecke: number;
+  /** Die Arena ist nicht zu sehen; die Szene lässt stehen, was sie zuletzt gezeigt hat. */
+  fort: boolean;
+  /** Erstes Bild einer neuen Folge: alles sofort hinstellen, nichts hingleiten lassen. */
+  frisch: boolean;
+}
+
+/** In der Hand heißt „Springen“ Zappeln. Schneller tippt niemand, und der Server zählt ohnehin nicht mehr. */
+const ZAPPEL_PAUSE = 0.06;
+
+export class Spielablauf {
+  readonly verlauf = new Verlauf();
+  readonly vorhersage = new Vorhersage();
+  readonly hand = new Handfuehrung();
+  /** Laufrichtung in der Welt; die Szene hängt Stick und Kamera daran. */
+  richtung: () => Punkt = () => ({ x: 0, z: 0 });
+  /** Jeder Vorfall einmal, sobald er da ist: für Klang und kurze Bewegungen. */
+  beiEreignis: ((e: EreignisSicht) => void) | null = null;
+
+  private readonly uhr = new Zeitabgleich();
+  private gedrueckt = false;
+  private gemerkt = false;
+  private gezappelt = -Infinity;
+  private zeit = 0;
+  private spielNr = 0;
+  private frisch = true;
+
+  constructor(private readonly senden: (a: Aktion) => void) {}
+
+  get sicht(): Sicht | null { return this.verlauf.letzte; }
+
+  /** Neue Leitung oder neue Runde: Nichts von vorher darf in das neue Bild hineingleiten. */
+  neu(): void {
+    this.verlauf.leeren();
+    this.uhr.neu();
+    this.vorhersage.neu();
+    this.hand.neu();
+    this.allesLos();
+    this.spielNr = 0;
+    this.frisch = true;
+  }
+
+  empfange(s: Sicht, jetzt: number): void {
+    const l = this.sicht;
+    // Eine neue Runde im selben Raum beginnt wieder bei Takt 0.
+    if (l && s.takt < l.takt - 20) this.neu();
+    else if (l && istFort(l) !== istFort(s)) {
+      this.verlauf.leeren();
+      this.frisch = true;
+      // Auch Ort und Ziel: Der Server hat die Hand auf den Tisch gelegt. Bliebe das alte Ziel stehen, gälte es als längst
+      // gesendet, und Bild und Server zeigten zwei verschiedene Hände.
+      this.hand.neu();
+    }
+    if (!this.verlauf.lege(s)) return;
+    this.uhr.melde(s.zeit, jetzt);
+    this.vorhersage.abgleich(s);
+    this.spielNr = Math.max(this.spielNr, s.alien.pflicht?.eigen?.nr ?? 0);
+    if (!s.alien.pflicht) this.spielNr = 0;
+    if (this.beiEreignis) for (const e of s.ereignisse) if (!this.schonGemeldet(e)) this.beiEreignis(e);
+  }
+
+  // -------------------------------------------------------------- Eingaben
+
+  springen(an: boolean): void {
+    if (an && !this.gedrueckt) {
+      const ich = this.ich();
+      if (ich && (ich.zustand === 'zappelt' || ich.zustand === 'gehoben' || ich.imGlas !== null)) {
+        if (this.zeit - this.gezappelt < ZAPPEL_PAUSE) return;
+        this.gezappelt = this.zeit;
+        this.senden({ art: 'zappeln' });
+        return;
+      }
+      // Bis zum nächsten Takt gemerkt: Ein kurzer Tipp läge sonst ganz zwischen zweien und wäre nie passiert.
+      this.gemerkt = true;
+    }
+    this.gedrueckt = an;
+  }
+  tun(an: boolean): void { this.senden({ art: 'tun', an }); }
+  zeichen(zeichen: Zeichen): void { this.senden({ art: 'zeichen', zeichen }); }
+  bauen(bauwerk: BauwerkArt, ort: BauOrt): void { this.senden({ art: 'bauen', bauwerk, ort }); }
+  kaufen(teil: TeilArt): void { this.senden({ art: 'kaufen', teil }); }
+
+  fuehre(p: Punkt, greift: boolean): void { if (this.handFrei) this.hand.fuehre(p, greift); }
+  loslassen(): void { this.hand.loslassen(); }
+  klopfen(): void { if (this.handFrei) this.senden({ art: 'klopfen' }); }
+  schuetteln(): void { if (this.handFrei) this.senden({ art: 'schuetteln' }); }
+  /** Ein Zug im Minispiel. Der Server verlangt steigende Nummern; doppelt Angekommenes verwirft er daran. */
+  spielzug(zug: SpielZug): void {
+    if (this.sicht?.alien.pflicht?.stufe !== 'weg') return;
+    this.senden({ art: 'spiel', nr: ++this.spielNr, zug });
+  }
+  allesLos(): void { this.gedrueckt = this.gemerkt = false; }
+
+  /** Kann das Alien seine Hand gerade steuern? */
+  get handFrei(): boolean { const s = this.sicht; return !!s && s.ich.rolle === 'alien' && !istFort(s); }
+
+  // -------------------------------------------------------------- Bild
+
+  bild(jetzt: number): Ablaufbild | null {
+    const dt = this.zeit === 0 ? 0 : Math.max(0, jetzt - this.zeit);
+    this.zeit = jetzt;
+    const neu = this.sicht;
+    if (!neu) return null;
+    const fort = istFort(neu), b = this.verlauf.bild(this.uhr.serverzeit(jetzt) - VERSATZ)!;
+    let eigen: Eigenbild | null = null, hand: Punkt | null = null;
+    if (neu.ich.rolle === 'mensch') {
+      const m = ortVon(b.von, b.bis, b.t, neu.ich.mensch);
+      eigen = this.vorhersage.bild(dt, () => {
+        const springen = this.gedrueckt || this.gemerkt;
+        this.gemerkt = false;
+        return { ...this.richtung(), springen };
+      }, m, this.senden, (v) => this.meldeVorfall(v, neu));
+    } else if (!fort) {
+      const a = b.von.alien, n = b.bis.alien;
+      hand = this.hand.bild(dt, { x: mische(a.hand.x, n.hand.x, b.t), z: mische(a.hand.z, n.hand.z, b.t) },
+        n.anlauf !== null || n.reisst !== null || n.klopft !== null || n.schuettelt !== null || n.geblendet, this.senden);
+    }
+    const strecke = b.von.nachschub.zug.strecke, bis = b.bis.nachschub.zug.strecke;
+    const frisch = this.frisch;
+    this.frisch = false;
+    return {
+      ...b, neu, eigen, hand, fort, frisch,
+      zugStrecke: eigen ? eigen.zugStrecke : Math.abs(bis - strecke) > 2 ? bis : mische(strecke, bis, b.t),
+    };
+  }
+
+  private ich() { const s = this.sicht; return s?.menschen.find((m) => m.id === s.ich.mensch) ?? null; }
+
+  /** Der eigene Sprung klingt sofort, nicht erst nach der Antwort des Servers; dessen Meldung fällt dafür weg. */
+  private meldeVorfall(v: Vorfall, s: Sicht): void {
+    const m = s.ich.mensch, f = this.vorhersage.stand;
+    if (!this.beiEreignis || m === null || !f) return;
+    const ort = { x: f.x, y: f.y, z: f.z, mensch: m, um: s.zeit };
+    if (v.art === 'sprung') this.beiEreignis({ art: 'sprung', ...ort });
+    if (v.art === 'landung') this.beiEreignis({ art: 'landung', hoehe: v.hoehe, ...ort });
+  }
+  private schonGemeldet(e: EreignisSicht): boolean {
+    return (e.art === 'sprung' || e.art === 'landung') && e.mensch === this.sicht?.ich.mensch && this.vorhersage.stand !== null;
+  }
+}
+
+/** Ort einer Figur zwischen zwei Sichten; liegt zu viel dazwischen, ist sie umgesetzt worden und gleitet nicht. */
+export function ortVon(von: Sicht, bis: Sicht, t: number, id: number | null): (Punkt3 & { winkel: number }) | null {
+  const b = bis.menschen.find((m) => m.id === id);
+  if (!b) return null;
+  const a = von === bis ? b : von.menschen.find((m) => m.id === id);
+  if (!a || Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) > 1.5) return { x: b.x, y: b.y, z: b.z, winkel: b.winkel };
+  return { x: mische(a.x, b.x, t), y: mische(a.y, b.y, t), z: mische(a.z, b.z, t), winkel: mischeWinkel(a.winkel, b.winkel, t) };
+}

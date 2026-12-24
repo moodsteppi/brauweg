@@ -1,0 +1,139 @@
+/** Anleitung, Übung und Ergebnis, dazu zwei Maße, die sonst nur das Auge prüft: Kontrast und Trefferfläche. */
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+import type { Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { setzeSprachwahl } from '../../../i18n';
+import { frischeSicht, insGlas } from '../proben/spielbilder';
+import { Anleitung } from './Anleitung';
+import { Ergebnis, auszeichnungen } from './Ergebnis';
+import { Uebung } from './Uebung';
+import { UEBUNGSZEIT } from './uebungslauf';
+
+beforeEach(() => { localStorage.clear(); setzeSprachwahl('de'); });
+afterEach(() => { cleanup(); vi.useRealTimers(); });
+
+describe('Anleitung', () => {
+  it.each([['mensch', 'de'], ['mensch', 'en'], ['alien', 'de'], ['alien', 'en']] as const)('%s auf %s: höchstens fünf Bilder, je ein kurzer Satz', (rolle, sprache) => {
+    setzeSprachwahl(sprache);
+    render(<Anleitung rolle={rolle} danachSpiel={false} onFertig={() => undefined} />);
+    const bilder = screen.getAllByRole('listitem');
+    expect(bilder.length).toBeLessThanOrEqual(5);
+    for (const b of bilder) {
+      expect(b.querySelector('svg')).not.toBeNull();
+      const satz = b.querySelector('p')!.textContent!;
+      expect(satz).not.toContain('schuhkarton.'); expect(satz.split(/\s+/).length, satz).toBeLessThanOrEqual(10);
+    }
+    // Das Alien muss weg: kommt in beiden Rollen vor.
+    expect(bilder.at(-1)!.textContent).toMatch(rolle === 'mensch' ? /Muss das Alien weg|alien/i : /Ruft dich|calls|leave/i);
+  });
+  it('wechselt die Rolle, Escape schließt, „Kurz üben“ öffnet die Übung dieser Rolle', () => {
+    const fertig = vi.fn();
+    render(<Anleitung rolle="mensch" danachSpiel={false} onFertig={fertig} />);
+    fireEvent.click(screen.getByRole('radio', { name: 'Alien' }));
+    screen.getByText('Lass keinen raus!');
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(fertig).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Kurz üben' }));
+    expect(screen.getByRole('dialog', { name: 'Übung' }).getAttribute('data-rolle')).toBe('alien');
+  });
+});
+
+describe('Übung', () => {
+  it.each(['mensch', 'alien'] as const)('%s: dauert höchstens 60 s, auch wenn niemand etwas tut, und immer nur ein Hinweis', (rolle) => {
+    expect(UEBUNGSZEIT).toBeLessThanOrEqual(60);
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'setTimeout', 'clearTimeout'] });
+    render(<Uebung rolle={rolle} onFertig={() => undefined} />);
+    expect(document.querySelectorAll('.skj-hinweis')).toHaveLength(1);
+    act(() => { vi.advanceTimersByTime((UEBUNGSZEIT - 2) * 1000); });
+    expect(screen.queryByText('Das reicht zum Üben.')).toBeNull();
+    act(() => { vi.advanceTimersByTime(4000); });
+    screen.getByText('Das reicht zum Üben.');
+    expect(document.querySelectorAll('.skj-hinweis')).toHaveLength(0);
+  }, 30_000);
+
+  it('ein zweiter Finger auf Springen lässt den Stick des ersten stehen', () => {
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
+    render(<Uebung rolle="mensch" onFertig={() => undefined} />);
+    const buehne = document.querySelector('.skj-buehne')!, griff = (): string => (document.querySelector('.skj-stick > i') as HTMLElement).style.transform;
+    const bild = (): void => { act(() => { vi.advanceTimersByTime(40); }); };
+    const finger = (art: string, ort: Element, pointerId: number, clientX: number): void => { fireEvent(ort, new PointerEvent(art, { bubbles: true, cancelable: true, pointerId, clientX, clientY: 200 })); };
+    finger('pointerdown', buehne, 1, 100); finger('pointermove', buehne, 1, 140); bild();
+    const gezogen = griff();
+    expect(gezogen).not.toBe('translate(0px, 0px)');
+    const springen = screen.getByRole('button', { name: /Springen/ });
+    finger('pointerdown', springen, 2, 700); finger('pointerup', springen, 2, 700); finger('pointerup', buehne, 2, 700); bild();
+    expect(griff()).toBe(gezogen);
+    finger('pointerup', buehne, 1, 140); bild();
+    expect(griff()).toBe('translate(0px, 0px)');
+  });
+});
+
+describe('Ergebnis', () => {
+  const ende = (sieger: 'menschen' | 'alien', rolle: 'mensch' | 'alien' = 'mensch'): Sicht => {
+    const s = frischeSicht(rolle);
+    s.uhr.phase = 'ende';
+    s.ergebnis = { sieger, grund: sieger === 'alien' ? 'zeitUm' : 'entkommen' } as Sicht['ergebnis'];
+    if (sieger === 'menschen') { s.stand[0]!.lage = 'frei'; s.stand[1]!.lage = 'frei'; s.entkommen = 2; }
+    insGlas(s, 2, 0);
+    s.zusatz.wertung = { auszeichnungen: [{ sitz: 1, titel: { de: 'Schnellste Leiter', en: 'Fastest ladder' } }, { sitz: 'x' }, null, { sitz: 2 }] } as never;
+    return s;
+  };
+  it('sagt, wer gewonnen hat, wer entkommen ist und wer was bekommt', () => {
+    const nochmal = vi.fn();
+    render(<Ergebnis sicht={ende('menschen')} gastgeber={null} onNochmal={nochmal} onVerlassen={() => undefined} />);
+    screen.getByRole('heading', { name: 'Die Menschen sind raus!' }); screen.getByText('Gewonnen'); screen.getByText('2 sind entkommen. Das reicht.');
+    const leute = screen.getAllByRole('listitem').map((e) => e.textContent);
+    expect(leute.slice(0, 4)).toEqual(['KarlaAlien', 'Miaentkommen', 'Oleentkommen', 'Fritziim Glas']);
+    expect(within(screen.getByRole('list', { name: 'Auszeichnungen' })).getAllByRole('listitem').map((e) => e.textContent)).toEqual(['Schnellste LeiterMia']);
+    fireEvent.click(screen.getByRole('button', { name: 'Noch mal' }));
+    expect(nochmal).toHaveBeenCalledTimes(1);
+  });
+  it('für das Alien ist derselbe Ausgang verloren, und Gäste warten auf den Gastgeber', () => {
+    render(<Ergebnis sicht={ende('menschen', 'alien')} gastgeber="Mia" onNochmal={() => undefined} onVerlassen={() => undefined} />);
+    screen.getByText('Verloren');
+    expect(screen.queryByRole('button', { name: 'Noch mal' })).toBeNull(); expect(screen.getByRole('status').textContent).toContain('Mia');
+  });
+  it('kaputte Auszeichnungen fallen weg, die Sprache stimmt', () => {
+    setzeSprachwahl('en');
+    expect(auszeichnungen(ende('alien').zusatz)).toEqual([{ sitz: 1, titel: 'Fastest ladder' }]);
+    expect(auszeichnungen({})).toEqual([]);
+  });
+});
+
+it('Übung: hochkant bittet sie, das Handy zu drehen', () => { render(<Uebung rolle="mensch" onFertig={() => undefined} />); expect(document.querySelector('.sk-quer')!.textContent).toBe('Dreh dein Handy quer.'); });
+
+describe('Lesbar und zu treffen', () => {
+  const css = (p: string): string => readFileSync(resolve(process.cwd(), 'src/schuhkarton', p), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const grund = css('schuhkarton.css'), jagd = css('jagd/oberflaeche/jagd.css') + css('jagd/oberflaeche/rahmen.css');
+  const farben = Object.fromEntries([...grund.matchAll(/--([a-z]+):\s*(#[0-9a-f]{3,6})\b/gi)].map((m) => [m[1]!, m[2]!]));
+  const hex = (wert: string): string => { const v = /var\(--([a-z]+)/.exec(wert), h = v ? farben[v[1]!]! : wert.trim(); return h.length === 4 ? `#${[...h.slice(1)].map((c) => c + c).join('')}` : h; };
+  const hell = (h: string): number => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)) as [number, number, number];
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const kontrast = (a: string, b: string): number => { const [x, y] = [hell(hex(a)), hell(hex(b))].sort((p, q) => q - p) as [number, number]; return (x + 0.05) / (y + 0.05); };
+
+  it('jede Regel, die Schrift und Grund selbst setzt, hat mindestens 4,5 zu 1', () => {
+    const regeln = [...jagd.matchAll(/([^{}]+)\{([^{}]*)\}/g)].flatMap(([, wo, was]) => {
+      const farbe = /(?:^|;|\s)color:\s*(var\(--[a-z]+\)|#[0-9a-f]{3,6})\s*;/i.exec(was!), flaeche = /background:\s*(var\(--[a-z]+\)|#[0-9a-f]{3,6})\s*;/i.exec(was!);
+      return farbe && flaeche ? [{ wo: wo!.trim(), wert: kontrast(farbe[1]!, flaeche[1]!) }] : [];
+    });
+    expect(regeln.length).toBeGreaterThan(6);
+    for (const r of regeln) expect(r.wert, r.wo).toBeGreaterThanOrEqual(4.5);
+  });
+  it.each([
+    ['#2d2a32', 'var(--senf)'], ['#2d2a32', 'var(--creme)'], ['#2d2a32', 'var(--papier)'], ['#2d2a32', 'var(--blattgruen)'], ['#2d2a32', '#e3d6b8'],
+    ['#8c2a12', '#d9ccb0'], ['#8f3526', 'var(--papier)'], ['#3a6322', 'var(--papier)'], ['var(--pflaume)', 'var(--creme)'],
+  ])('%s auf %s', (schrift, flaeche) => expect(kontrast(schrift, flaeche)).toBeGreaterThanOrEqual(4.5));
+  it('kein Knopf wird irgendwo kleiner als 56 px gemacht', () => {
+    for (const [, wo, was] of jagd.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      if (!/button|skj-(?:klein|tun|springen|schlag|bauplan|uhr|zu|raus)\b(?!.*(?:svg|\.skj-bild| b| i| small|::))/.test(wo!)) continue;
+      if (/button[^,]* \S/.test(wo!.trim())) continue;
+      for (const [, px] of was!.matchAll(/(?:^|;|\s)(?:min-)?(?:height|width):\s*(\d+)px/g)) expect(Number(px), wo!.trim()).toBeGreaterThanOrEqual(56);
+    }
+  });
+});
