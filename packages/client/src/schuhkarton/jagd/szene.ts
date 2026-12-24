@@ -82,9 +82,9 @@ export class Szene {
   private readonly bauplatz: Bauplatz;
   private readonly alien: Alienfuehrung;
   private readonly gesten: ReturnType<typeof JAGDMODELLE.gesten>;
-  private readonly frei = new Freiblick();
+  private readonly frei: Freiblick;
   /** Nur für die Hand und nur, solange sie jemanden hält: Der vordere Finger verdeckt ihn sonst ganz. */
-  private readonly freiInHand = new Freiblick();
+  private readonly freiInHand: Freiblick;
   private readonly flecken: InstancedMesh | null;
   /** Stellvertreter für einen Wagen in der Hand; das Zugmodell selbst bleibt, wo es ist, und stellt den Wagen dorthin. */
   private readonly wagen: Object3D[] = [];
@@ -119,6 +119,8 @@ export class Szene {
     this.kameraMensch = abloesung?.von.kameraMensch ?? new Menschkamera();
     this.kameraAlien = abloesung?.von.kameraAlien ?? new Alienkamera();
     this.renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    this.frei = new Freiblick(this.renderer);
+    this.freiInHand = new Freiblick(this.renderer);
     this.renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio || 1, fein ? 2 : 1.5));
     this.renderer.shadowMap.enabled = fein;
     this.renderer.shadowMap.type = PCFShadowMap;
@@ -202,6 +204,12 @@ export class Szene {
     this.geist(alt.geistbild);
     this.v.halter.append(this.blende.platz);
     this.groesse();
+    // Hier steht noch die Probekamera vom Aufwärmen, und die Hand zielt, bevor das Bild seine Kamera stellt.
+    this.kamera.position.copy(alt.kamera.position);
+    this.kamera.quaternion.copy(alt.kamera.quaternion);
+    Object.assign(this.kamera, { fov: alt.kamera.fov, near: alt.kamera.near });
+    this.kamera.updateProjectionMatrix();
+    this.kamera.updateMatrixWorld();
     this.vorlauf = VORLAUF;
     this.zeichne(performance.now());
   }
@@ -495,6 +503,10 @@ export class Szene {
       const fuss = { x: o.x, y: menschen.find((m) => m.id === ich.mensch)?.imGlas == null ? o.y : GLASINNEN.boden, z: o.z };
       this.frei.stelle(kamera, fuss, width, height);
       this.freiInHand.stelle(kamera, inHand ? fuss : null, width, height, true);
+    } else if (this.v.rolle === 'mensch') {
+      // Wer entkommen ist, schaut nur noch zu, und zwar auf den ganzen Karton. Hier hängt `frei` an der Arena und nicht am Arm.
+      this.frei.stelle(kamera, null, width, height);
+      this.freiInHand.stelle(kamera, null, width, height);
     } else {
       const t = b.neu.alien.traegt, g = t?.art === 'mensch' ? this.figuren.gruppeVon(t.id) : null;
       const ruht = this.alien.ruht ? 1 : 0;

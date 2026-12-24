@@ -1,13 +1,16 @@
 /** Die Teile, aus denen die Szene sich zusammensetzt, ohne Grafikkarte. */
-import { Group, Mesh, MeshToonMaterial, Object3D, PerspectiveCamera, Vector3, type Vector4 } from 'three';
+import { Group, Mesh, MeshToonMaterial, Object3D, PerspectiveCamera, Vector3, type Bone, type Material, type Vector2, type Vector4 } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 
+import { FEST } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { AlienSicht, BauwerkArt, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { Alienfuehrung, gesteAus, type Buehne } from './alienfuehrung';
 import { Bauplatz } from './bauplatz';
 import { haltungAus, kletterArt } from './figuren';
 import { Freiblick, mitFreiblick } from './freiblick';
+import { Alienkamera } from './kamera';
+import { JAGDMODELLE } from './modelle/auswahl';
 import { BAUWERKARTEN, ZERFALLDAUER } from './modelle/bauwerke';
 import { Jagdvorrat } from './modelle/vorrat';
 import { Pflichtblende } from './pflichtblende';
@@ -202,6 +205,74 @@ describe('Freiblick', () => {
     expect(s.fragmentShader.match(/uniform vec4 uFreiFigur/g)).toHaveLength(1);
     expect(s.fragmentShader.match(/freierBlick\(\);/g)).toHaveLength(1);
     expect(s.uniforms.uFreiFigur).toBeDefined();
+  });
+});
+
+describe('Handschatten beim Zielen', () => {
+  // Er ist die einzige Zielmarke des Alien. Arm und Schatten stecken in einem Netz, und der Arm löst sich in Ruhe auf.
+  const alien = JAGDMODELLE.alien({ guete: 'niedrig' }), gesten = JAGDMODELLE.gesten(alien), f = new Freiblick();
+  f.anwenden(alien.gruppe);
+  const shader: { uniforms: Record<string, { value: unknown }>; vertexShader: string; fragmentShader: string }[] = [];
+  alien.gruppe.traverse((o) => {
+    for (const m of [(o as Mesh).material ?? []].flat() as Material[]) {
+      const s = { uniforms: {}, vertexShader: '#include <begin_vertex>', fragmentShader: '#include <common>\nvoid main() {}' };
+      m.onBeforeCompile(s as never, null as never);
+      shader.push(s);
+    }
+  });
+  const umriss = shader.find((s) => s.uniforms.uSchatten)!;
+  const schatten = (() => { let k: Bone | null = null; alien.gruppe.traverse((o) => { if (o.name === 'handschatten') k = o as Bone; }); return k!; })();
+  /** Rechnet wie der Zusatz in `freiblick.ts`: Ist der Bildpunkt an dieser Stelle weg? `deckung` ist 1 für Haut und Strich. */
+  const weg = (k: PerspectiveCamera, welt: Vector3, deckung: number): boolean => {
+    const p = welt.clone().applyMatrix4(k.matrixWorldInverse), nah = umriss.uniforms.uFreiNah!.value as Vector2, hand = umriss.uniforms.uFreiHand!.value as Vector4;
+    const zusatz = umriss.fragmentShader.slice(umriss.fragmentShader.indexOf('void freierBlick'));
+    const bleibt = /if \(uFreiNah\.y > 0\.0 && vDeckung < ([\d.]+)\) return;/.exec(zusatz);
+    if (bleibt && bleibt.index < zusatz.indexOf('discard') && nah.y > 0 && deckung < Number(bleibt[1])) return false;
+    return -p.z < nah.x || (hand.w > 0 && p.distanceTo(new Vector3(hand.x, hand.y, hand.z)) > hand.w);
+  };
+  const zeige = (x: number, y: number, z: number, ruhe: number): PerspectiveCamera => {
+    const k = new PerspectiveCamera(22, 844 / 390, 1, 140), l = new Alienkamera().bild(0, { x, z }, 844 / 390);
+    k.position.set(l.ort.x, l.ort.y, l.ort.z);
+    k.rotation.set(-l.neigung, l.gier + Math.PI, 0, 'YXZ');
+    f.naehe(k, { x, y, z }, false, ruhe);
+    return k;
+  };
+  /** Mitte und Rand des Schattens, wie das Modell ihn gerade hinlegt. */
+  const punkte = (): Vector3[] => [[0, 0], [0.8, 0], [-0.8, 0], [0, 0.8], [0, -0.8]].map(([a, b]) => new Vector3(a, 0, b).applyMatrix4(schatten.matrix));
+  const deckung = (): number => umriss.uniforms.uSchatten!.value as number;
+
+  it('ist in Ruhe auf dem Boden und auf jeder Plattform zu sehen', () => {
+    expect(FEST.length).toBeGreaterThan(5);
+    for (const { x, y, z } of [{ x: 10, y: 0, z: 10 }, ...FEST]) {
+      gesten.fuehren({ x, y, z });
+      for (let i = 0; i < 90; i++) { gesten.aktualisieren(1 / 30); alien.aktualisieren(1 / 30); }
+      const k = zeige(x, y, z, 1);
+      expect(deckung()).toBeGreaterThan(0.2);
+      for (const p of punkte()) expect(weg(k, p, deckung()), `Fläche ${x}/${y}/${z}`).toBe(false);
+      // Der Arm bleibt dabei bis auf die Hand zurückgezogen.
+      expect(weg(k, new Vector3(x, y + 6, z + 5), 1)).toBe(true);
+      expect(weg(k, new Vector3(x, y + 4.5, z), 1)).toBe(false);
+    }
+  });
+
+  it('bleibt auch im Anlauf und beim Vorstrecken des Arms', () => {
+    const ort = { x: 10, y: 0, z: 10 };
+    gesten.fuehren(ort);
+    for (let i = 0; i < 90; i++) { gesten.aktualisieren(1 / 30); alien.aktualisieren(1 / 30); }
+    gesten.greifen(ort, { dauer: 0.6 });
+    for (let i = 0; i < 30; i++) {
+      gesten.aktualisieren(1 / 30); alien.aktualisieren(1 / 30);
+      const k = zeige(ort.x, ort.y, ort.z, Math.max(0, 1 - i / 6));
+      for (const p of punkte()) expect(weg(k, p, deckung())).toBe(false);
+    }
+  });
+
+  it('gilt nur dem Bild des Alien: Beim Menschen hält sonst ein Finger mit Schatten die Sicht auf die eigene Figur zu', () => {
+    const vor = umriss.fragmentShader.indexOf('uFreiNah.y > 0.0');
+    expect(vor).toBeGreaterThan(0);
+    expect((new Freiblick() as unknown as { u: { uFreiNah: { value: Vector2 } } }).u.uFreiNah.value.y).toBe(0);
+    // Wer nichts auf den Boden malt, kennt die Größe nicht; der Zusatz darf dort nicht danach fragen.
+    expect(mitFreiblick('void main() {}')).not.toContain('vDeckung');
   });
 });
 

@@ -1,0 +1,159 @@
+/** Die ganze Szene mit echten Modellen und echtem Spielablauf. Nur die Grafikkarte ist ein Stellvertreter, der mitschreibt. */
+import type { Material, Mesh, Object3D, PerspectiveCamera, Vector2, Vector4 } from 'three';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
+import type { Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { DT } from '@brauweg/schuhkarton-kern/jagd/werte';
+
+interface Uniformen { uFreiFigur: { value: Vector4 }; uFreiHand: { value: Vector4 }; uFreiNah: { value: Vector2 } }
+
+/** Übersetzt wie three: je Zeichenfläche einmal und noch einmal, wenn ein Stoff sich ändert und sein Schlüssel neu ist. */
+class Zeichner {
+  static alle: Zeichner[] = [];
+  readonly domElement = document.createElement('canvas');
+  readonly shadowMap = {};
+  readonly info = { render: { calls: 0, triangles: 0 }, programs: [] };
+  private readonly stoffe = new Map<Material, { version: number; programme: Set<string>; uniformen: Uniformen }>();
+  /** Beim nächsten Übersetzen gibt die Grafikkarte auf. */
+  kaputt = false;
+  constructor() { Zeichner.alle.push(this); }
+  setPixelRatio(): void {} setSize(): void {} setViewport(): void {} dispose(): void {} forceContextLoss(): void {}
+  getContext() { return { isContextLost: () => false }; }
+  compile(o: Object3D): void { if (this.kaputt) throw new Error('Speicher voll'); this.uebersetze(o); }
+  render(szene: Object3D, _: PerspectiveCamera): void { szene.updateMatrixWorld(); this.uebersetze(szene); }
+  private uebersetze(o: Object3D): void {
+    o.traverseVisible((n) => { for (const m of [(n as Mesh).material ?? []].flat()) this.stoff(m); });
+  }
+  private stoff(m: Material): void {
+    const da = this.stoffe.get(m) ?? { version: -1, programme: new Set<string>(), uniformen: {} as Uniformen };
+    this.stoffe.set(m, da);
+    if (da.version === m.version) return;
+    da.version = m.version;
+    const schluessel = m.customProgramCacheKey();
+    if (da.programme.has(schluessel)) return;
+    da.programme.add(schluessel);
+    const s = { uniforms: {}, vertexShader: '', fragmentShader: 'void main() {}' };
+    m.onBeforeCompile(s as never, this as never);
+    da.uniformen = s.uniforms as Uniformen;
+  }
+  /** Die Werte, mit denen diese Zeichenfläche alle Stoffe mit diesem Schlüssel gerade zeichnet. */
+  werte(schluessel: string): Uniformen[] {
+    return [...this.stoffe].filter(([m]) => m.customProgramCacheKey().startsWith(schluessel)).map(([, s]) => s.uniformen);
+  }
+}
+vi.mock('three', async (echt) => ({ ...(await echt<typeof import('three')>()), WebGLRenderer: vi.fn(function () { return new Zeichner(); }) }));
+
+import { Jagdvorrat } from './modelle/vorrat';
+import { Spielablauf } from './spielablauf';
+import { Szene } from './szene';
+
+const offen: Szene[] = [];
+beforeEach(() => {
+  Zeichner.alle.length = 0;
+  vi.stubGlobal('ResizeObserver', class { observe(): void {} disconnect(): void {} });
+  vi.stubGlobal('requestAnimationFrame', () => 1);
+  vi.stubGlobal('cancelAnimationFrame', () => undefined);
+});
+afterEach(() => { for (const s of offen.splice(0)) s.entsorgen(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+const halter = (): HTMLElement => {
+  const h = document.createElement('div');
+  h.getBoundingClientRect = () => ({ left: 0, top: 0, width: 844, height: 390 }) as DOMRect;
+  return h;
+};
+function buehne(rolle: 'alien' | 'mensch', aendere: (s: Sicht) => void = () => undefined) {
+  const sitz = rolle === 'alien' ? 0 : 1, r = new Runde({ startwert: 7, sitze: [{ rolle: 'alien', name: 'A', bot: false }, { rolle: 'mensch', name: 'M', bot: false }] });
+  const ablauf = new Spielablauf(() => undefined);
+  let zeit = 1000;
+  vi.spyOn(performance, 'now').mockImplementation(() => zeit);
+  const alt = new Szene({ halter: halter(), guete: 'niedrig', rolle, ablauf });
+  offen.push(alt);
+  return {
+    ablauf, alt,
+    /** Ein Takt vom Server und ein Bild der Szene. */
+    bild(szene: Szene, n = 1): void {
+      for (let i = 0; i < n; i++) {
+        r.schritt();
+        const s = JSON.parse(JSON.stringify(r.sichtFuer(sitz))) as Sicht;
+        aendere(s);
+        zeit += DT * 1000;
+        ablauf.empfange(s, zeit / 1000);
+        (szene as unknown as { zeichne(ms: number): void }).zeichne(zeit);
+      }
+    },
+    neu(): Szene {
+      const s = new Szene({ halter: halter(), guete: 'niedrig', rolle, ablauf, abloesung: { von: alt, vorrat: new Jagdvorrat('niedrig').alles() } });
+      offen.push(s);
+      return s;
+    },
+  };
+}
+const mitLeiter = (s: Sicht): void => { s.bauwerke = [{ id: 7, art: 'leiter', ort: { x: 9, y: 0, z: 6, viertel: 0, hoehe: 2.5 }, pauseBis: 0, hub: 0, wackelt: 0 }] as unknown as Sicht['bauwerke']; };
+
+describe('Umschalten der Güte', () => {
+  const BASTEL = 'schuhkarton-bastel', MOEBEL = 'schuhkarton-moebel';
+
+  it.each(['fertig aufgewärmt', 'gescheitert'])('bis zum Tausch löst das alte Bild Bauwerke vor der eigenen Figur auf wie vorher: %s', (wie) => {
+    const b = buehne('mensch', mitLeiter);
+    b.bild(b.alt, 3);
+    const alt = Zeichner.alle[0]!, vorher = alt.werte(BASTEL)[0]!.uFreiFigur;
+    expect(vorher.value.w).toBeGreaterThan(0);
+    const neu = b.neu();
+    if (wie === 'gescheitert') {
+      Zeichner.alle[1]!.kaputt = true;
+      expect(() => { for (const _ of neu.waermeVor()); }).toThrow('Speicher voll');
+      neu.entsorgen();
+    } else for (const _ of neu.waermeVor()) b.bild(b.alt);
+    b.bild(b.alt, 2);
+    // Dieselben Werte wie die Arena, die nur dieser Szene gehört: Dreht sich die Kamera, dreht sich auch der freie Kegel.
+    expect(alt.werte(BASTEL)[0]!.uFreiFigur).toBe(vorher);
+    expect(alt.werte(MOEBEL).every((u) => u.uFreiFigur === undefined || u.uFreiFigur === vorher)).toBe(true);
+    expect(vorher.value.w).toBeGreaterThan(0);
+  });
+
+  it('nach dem Tausch gilt für das neue Bild dessen eigene Figur', () => {
+    const b = buehne('mensch', mitLeiter);
+    b.bild(b.alt, 3);
+    const neu = b.neu();
+    for (const _ of neu.waermeVor());
+    neu.uebernimm(b.alt);
+    b.alt.entsorgen();
+    b.bild(neu, 2);
+    const u = Zeichner.alle[1]!.werte(BASTEL)[0]!;
+    expect(u.uFreiFigur.value.w).toBeGreaterThan(0);
+    expect(u.uFreiFigur).not.toBe(Zeichner.alle[0]!.werte(BASTEL)[0]!.uFreiFigur);
+  });
+
+  it('die Hand des Alien zielt auch im Bild des Tauschs dorthin, wohin der Finger zeigt', () => {
+    const b = buehne('alien'), fuehre = vi.spyOn(b.ablauf, 'fuehre');
+    b.bild(b.alt, 5);
+    b.alt.zeige({ x: 500, y: 200, greift: false });
+    b.bild(b.alt, 60);
+    const vorher = fuehre.mock.lastCall![0], neu = b.neu();
+    for (const _ of neu.waermeVor());
+    fuehre.mockClear();
+    neu.uebernimm(b.alt);
+    const erstes = fuehre.mock.calls[0]![0];
+    expect(Math.hypot(erstes.x - vorher.x, erstes.z - vorher.z)).toBeLessThan(0.1);
+  });
+});
+
+describe('Wer schon entkommen ist', () => {
+  it('sieht den ganzen Karton: Nur beim Alien löst sich auf, was weit von der Hand ist', () => {
+    let weg = false;
+    const b = buehne('mensch', (s) => { if (weg) { s.ich.figur = null; s.menschen = []; } });
+    b.bild(b.alt, 3);
+    weg = true;
+    b.bild(b.alt, 5);
+    const gefiltert = Zeichner.alle[0]!.werte('').filter((u) => u.uFreiHand);
+    expect(gefiltert.length).toBeGreaterThan(1);
+    for (const u of gefiltert) expect([u.uFreiHand.value.w, Math.max(0, u.uFreiNah.value.y), u.uFreiFigur.value.w]).toEqual([0, 0, 0]);
+  });
+  it('das Alien selbst sieht seinen Arm weiter gekürzt', () => {
+    const b = buehne('alien');
+    b.bild(b.alt, 5);
+    const u = Zeichner.alle[0]!.werte('schuhkarton-alien')[0]!;
+    expect([u.uFreiHand.value.w > 0, u.uFreiNah.value.y > 0]).toEqual([true, true]);
+  });
+});
