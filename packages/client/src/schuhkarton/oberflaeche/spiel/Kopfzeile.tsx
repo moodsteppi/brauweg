@@ -4,7 +4,7 @@ import { useSyncExternalStore, type KeyboardEvent, type PointerEvent, type React
 import { t } from '../../../i18n';
 import { tf } from '../../../i18n/einsetzen';
 import { abonniere, holeEinstellungen, setzeEinstellungen } from '../../../klang';
-import type { Kopf } from '../../netz';
+import type { Kopf } from './kopf';
 import { phasenName, wunschName } from '../../text';
 import { Haken, Herzbild, Menuebild, Tonbild, WunschBild } from './Bilder';
 import { beimDruck } from './druck';

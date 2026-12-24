@@ -22,45 +22,26 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); document.body.replaceChildren(); });
 
 describe('Mensch', () => {
-  let e: MenschEingabe, blick: { x: number; y: number }, getan: string[];
+  let e: MenschEingabe, blick: { x: number; y: number };
   beforeEach(() => {
     blick = { x: 0, y: 0 };
-    getan = [];
     e = menschEingabe(flaeche, {
       drehen: (x, y) => { blick.x += x; blick.y += y; },
-      springen: (an) => getan.push(`springen ${an}`), tun: (an) => getan.push(`tun ${an}`),
-      baurad: () => getan.push('baurad'), ziffer: (n) => getan.push(`ziffer ${n}`), zeichen: () => getan.push('zeichen'),
-    }, { springen: 'Springen', tun: 'Tun', baurad: 'Bauen', zeichen: 'Zeichen' }, true);
+    });
   });
   afterEach(() => e.entsorgen());
 
-  it('laufen, wischen und springen geht mit drei Fingern zugleich', () => {
+  it('laufen und wischen geht zugleich, und der eine Finger merkt nichts vom Ende des anderen', () => {
     zeiger('pointerdown', 1, 120, 250);
     zeiger('pointerdown', 2, 600, 200);
     zeiger('pointermove', 1, 120, 150);
-    zeiger('pointermove', 2, 640, 190);
-    zeiger('pointerdown', 3, 780, 330, {}, e.knoepfe.springen);
     zeiger('pointermove', 2, 650, 190);
     expect(e.richtung().vor).toBeCloseTo(1);
     expect(blick).toEqual({ x: 50, y: -10 });
-    expect(getan).toEqual(['springen true']);
-    // Der Blickfinger geht, die beiden anderen merken nichts davon.
     zeiger('pointerup', 2, 650, 190);
     expect(e.richtung().vor).toBeCloseTo(1);
-    zeiger('pointerup', 3, 780, 330, {}, e.knoepfe.springen);
     zeiger('pointerup', 1, 120, 150);
-    expect(getan).toEqual(['springen true', 'springen false']);
     expect(e.richtung()).toEqual({ rechts: 0, vor: 0 });
-  });
-
-  it('der Finger auf einem Knopf dreht nicht den Blick, und abgerutscht hält er ihn weiter', () => {
-    zeiger('pointerdown', 4, 700, 340, {}, e.knoepfe.tun);
-    zeiger('pointermove', 4, 500, 200, {}, e.knoepfe.tun);
-    expect(blick).toEqual({ x: 0, y: 0 });
-    expect(getan).toEqual(['tun true']);
-    zeiger('pointercancel', 4, 500, 200, {}, e.knoepfe.tun);
-    zeiger('lostpointercapture', 4, 500, 200, {}, e.knoepfe.tun);
-    expect(getan).toEqual(['tun true', 'tun false']);
   });
 
   it('läuft hinter dem Totpunkt sanft an', () => {
@@ -72,13 +53,11 @@ describe('Mensch', () => {
     expect(e.richtung().rechts).toBeLessThan(0.2);
   });
 
-  it('Tasten: WASD schräg nicht schneller, Leertaste, E, B, Q und Ziffern, jede Wiederholung zählt einmal', () => {
+  it('WASD schräg ist nicht schneller, und Tasten der Anzeige gehen durch', () => {
     taste('keydown', 'KeyW'); taste('keydown', 'KeyD');
     expect(e.richtung().vor).toBeCloseTo(Math.SQRT1_2);
-    for (const c of ['Space', 'KeyE']) { taste('keydown', c); taste('keyup', c); }
-    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyB', repeat: true }));
-    for (const c of ['KeyB', 'Digit7', 'Digit8', 'KeyQ']) taste('keydown', c);
-    expect(getan).toEqual(['springen true', 'springen false', 'tun true', 'tun false', 'baurad', 'ziffer 7', 'zeichen']);
+    // Leertaste, E, B, Q und Ziffern liest tasten.ts; hier verschluckt, täte dort nichts mehr etwas.
+    for (const c of ['Space', 'KeyE', 'KeyB', 'KeyQ', 'Digit1']) expect(taste('keydown', c)).toBe(true);
   });
 
   it('die Maus dreht auch links im Bild, statt dort zu laufen', () => {
@@ -91,36 +70,31 @@ describe('Mensch', () => {
   it('im Textfeld bleibt die Figur stehen', () => {
     const feld = document.createElement('input');
     document.body.append(feld);
-    taste('keydown', 'KeyW', feld); taste('keydown', 'KeyE', feld); taste('keyup', 'KeyE', feld);
+    taste('keydown', 'KeyW', feld);
     expect(e.richtung()).toEqual({ rechts: 0, vor: 0 });
-    expect(getan).toEqual([]);
   });
 
-  it('verlorenes Fenster lässt Tasten, Stick und Knöpfe los', () => {
-    taste('keydown', 'KeyW'); taste('keydown', 'Space');
+  it('verlorenes Fenster lässt Tasten und Stick los', () => {
+    taste('keydown', 'KeyW');
     zeiger('pointerdown', 1, 100, 200); zeiger('pointermove', 1, 200, 200);
-    zeiger('pointerdown', 2, 700, 340, {}, e.knoepfe.tun);
     window.dispatchEvent(new Event('blur'));
     expect(e.richtung()).toEqual({ rechts: 0, vor: 0 });
-    expect(getan).toEqual(['springen true', 'tun true', 'springen false', 'tun false']);
   });
 
   it('räumt hinter sich auf', () => {
     e.entsorgen();
     expect(flaeche.children).toHaveLength(0);
-    taste('keydown', 'KeyB');
-    expect(getan).toEqual([]);
+    taste('keydown', 'KeyW');
+    expect(e.richtung()).toEqual({ rechts: 0, vor: 0 });
   });
 });
 
 describe('Alien', () => {
-  let e: AlienEingabe, stand: Zeiger | null, uebersicht: boolean[], getan: string[];
+  let e: AlienEingabe, stand: Zeiger | null, uebersicht: boolean[];
   beforeEach(() => {
     stand = null;
     uebersicht = [];
-    getan = [];
-    e = alienEingabe(flaeche, { zeiger: (z) => { stand = z; }, uebersicht: (an) => uebersicht.push(an), klopfen: () => getan.push('klopfen'), schuetteln: () => getan.push('schuetteln') },
-      { klopfen: 'Klopfen', schuetteln: 'Schütteln' }, true);
+    e = alienEingabe(flaeche, { zeiger: (z) => { stand = z; }, uebersicht: (an) => uebersicht.push(an) });
   });
   afterEach(() => e.entsorgen());
 
@@ -155,7 +129,7 @@ describe('Alien', () => {
     expect(stand).toBeNull();
   });
 
-  it('die Maus führt ohne Taste und greift mit der linken; Rad zoomt, 1 und 2 klopfen und schütteln', () => {
+  it('die Maus führt ohne Taste und greift mit der linken; Rad zoomt', () => {
     zeiger('pointermove', 1, 500, 100, { pointerType: 'mouse' });
     expect(stand).toEqual({ x: 500, y: 100, greift: false });
     zeiger('pointerdown', 1, 500, 100, { pointerType: 'mouse', button: 2 });
@@ -167,22 +141,18 @@ describe('Alien', () => {
     flaeche.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, cancelable: true }));
     flaeche.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, cancelable: true }));
     expect(uebersicht).toEqual([true, false]);
-    taste('keydown', 'Digit1'); taste('keydown', 'Digit2');
-    expect(getan).toEqual(['klopfen', 'schuetteln']);
   });
 
   it('gesperrt gehört alles dem Minispiel, und der liegende Finger greift nach der Rückkehr nicht zu', () => {
     zeiger('pointerdown', 1, 300, 200);
     e.sperren(true);
     expect(stand).toBeNull();
-    zeiger('pointermove', 1, 320, 200); zeiger('pointerdown', 2, 100, 100); taste('keydown', 'Digit1');
+    zeiger('pointermove', 1, 320, 200); zeiger('pointerdown', 2, 100, 100);
     vi.advanceTimersByTime(GREIFEN_MS * 2);
-    expect([stand, getan]).toEqual([null, []]);
-    expect(e.knoepfe.klopfen.parentElement!.style.display).toBe('none');
+    expect(stand).toBeNull();
     e.sperren(false);
     zeiger('pointermove', 1, 340, 200);
     vi.advanceTimersByTime(GREIFEN_MS * 2);
     expect(stand).toBeNull();
-    expect(e.knoepfe.klopfen.parentElement!.style.display).toBe('');
   });
 });

@@ -6,7 +6,7 @@ import type { Json, MenschId, Sicht } from '@brauweg/schuhkarton-kern/typen';
 
 import { aktiveSprache, t } from '../../../i18n';
 import { tf, tn } from '../../../i18n/einsetzen';
-import type { Kopf } from '../../netz';
+import type { Kopf } from '../spiel/kopf';
 import { AlienBild, MenschBild } from './Figuren';
 import { vorfallName, warum } from './texte';
 import { TAGE, wichtigste, type Verlauf } from './verlauf';

@@ -11,7 +11,6 @@ vi.mock('./klang/anschluss', () => ({ verbindeJagdKlang: klang.verbinde }));
 import { starteJagd } from './anschluss';
 import { Spielablauf } from './spielablauf';
 
-const worte = { springen: 'a', tun: 'b', baurad: 'c', zeichen: 'd', klopfen: 'e', schuetteln: 'f' };
 let flaeche: HTMLElement, ablauf: Spielablauf;
 beforeEach(() => {
   vi.useFakeTimers();
@@ -25,7 +24,7 @@ afterEach(() => { vi.useRealTimers(); document.body.replaceChildren(); });
 
 describe('Anschluss', () => {
   it('jeder Vorfall geht genau einmal an Bild, Klang und Oberfläche', () => {
-    const gesehen: string[] = [], j = starteJagd({ flaeche, rolle: 'mensch', guete: 'niedrig', ablauf, worte, beiEreignis: (e) => gesehen.push(e.art) });
+    const gesehen: string[] = [], j = starteJagd({ flaeche, rolle: 'mensch', guete: 'niedrig', ablauf, beiEreignis: (e) => gesehen.push(e.art) });
     ablauf.beiEreignis!({ art: 'sprung', um: 1, x: 0, y: 0, z: 0, mensch: 0 } as EreignisSicht);
     expect([gesehen, klang.gehoert, szenen[0]!.ereignis.mock.calls.length]).toEqual([['sprung'], ['sprung'], 1]);
     expect(klang.verbinde.mock.calls[0]![1]).toBe('mensch');
@@ -37,7 +36,7 @@ describe('Anschluss', () => {
   });
 
   it('läuft dorthin, wohin die Kamera schaut', () => {
-    const j = starteJagd({ flaeche, rolle: 'mensch', guete: 'niedrig', ablauf, worte, klang: false });
+    const j = starteJagd({ flaeche, rolle: 'mensch', guete: 'niedrig', ablauf, klang: false });
     expect(klang.verbinde).not.toHaveBeenCalled();
     window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' }));
     szenen[0]!.kameraMensch.gier = Math.PI / 2;
@@ -49,11 +48,14 @@ describe('Anschluss', () => {
   it('nimmt dem Alien die Hand, solange es fort ist, und gibt sie danach zurück', () => {
     let frei = true;
     Object.defineProperty(ablauf, 'handFrei', { get: () => frei });
-    const j = starteJagd({ flaeche, rolle: 'alien', guete: 'niedrig', ablauf, worte, knoepfeZeigen: true }), reihe = j.knoepfe.klopfen!.parentElement!;
-    for (const [an, anzeige] of [[true, ''], [false, 'none'], [true, '']] as const) {
+    const j = starteJagd({ flaeche, rolle: 'alien', guete: 'niedrig', ablauf }), { zeige } = szenen[0]!;
+    const schiebe = (x: number): void => { flaeche.dispatchEvent(Object.assign(new Event('pointermove', { bubbles: true, cancelable: true }), { pointerId: 1, pointerType: 'mouse', clientX: x, clientY: 9, button: 0 })); };
+    for (const [an, erwartet] of [[true, 1], [false, 0], [true, 1]] as const) {
       frei = an;
       vi.advanceTimersByTime(60);
-      expect(reihe.style.display).toBe(anzeige);
+      zeige.mockClear();
+      schiebe(5);
+      expect(zeige.mock.calls.filter(([z]) => z !== null)).toHaveLength(erwartet);
     }
     j.entsorgen();
   });

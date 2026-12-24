@@ -1,7 +1,7 @@
 /** Der Eingang: sofort spielen, Raum anlegen, Raum beitreten. Mehr entscheidet man hier nicht. */
 import { useState, type FormEvent, type ReactNode } from 'react';
 
-import { CODE_LAENGE, CODE_MUSTER, CODE_ZEICHEN, NAME_LAENGE } from '@brauweg/schuhkarton-kern/protokoll';
+import { CODE_LAENGE, CODE_MUSTER, CODE_ZEICHEN, NAME_LAENGE } from '@brauweg/schuhkarton-kern/jagd/protokoll';
 
 import { t } from '../../../i18n';
 import { tf } from '../../../i18n/einsetzen';

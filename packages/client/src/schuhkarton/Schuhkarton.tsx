@@ -1,25 +1,24 @@
 /** Einstieg /schuhkarton: Eingang, Lobby, Runde. Den Raum hält netz.ts, hier steht nur, was man sieht. */
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 
-import { NAME_LAENGE } from '@brauweg/schuhkarton-kern/protokoll';
-import type { Aktion, Rolle } from '@brauweg/schuhkarton-kern/typen';
+import { NAME_LAENGE } from '@brauweg/schuhkarton-kern/jagd/protokoll';
+import type { Aktion, Rolle } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { api, ApiError } from '../api';
 import { t } from '../i18n';
 import { apiBase } from '../laufzeit';
 import { imUmfang } from '../umfang';
 import { ersteGuete } from './guete';
-import { verbindeKlang } from './klanganschluss';
-import { bereiteVor } from './modelle/vorrat';
+import { bereiteVor } from './jagd/modelle/vorrat';
+import { Anleitung } from './jagd/oberflaeche/Anleitung';
+import { Ergebnis } from './jagd/oberflaeche/Ergebnis';
+import { Spielflaeche } from './jagd/Spielflaeche';
 import { ladeZugang, Netz } from './netz';
-import { Anleitung, anleitungGesehen, merkeAnleitung } from './oberflaeche/rahmen/Anleitung';
+import { anleitungGesehen, merkeAnleitung } from './oberflaeche/rahmen/Anleitung';
 import { Eingang, saubererCode } from './oberflaeche/rahmen/Eingang';
-import { Ergebnis } from './oberflaeche/rahmen/Ergebnis';
 import { AlienBild } from './oberflaeche/rahmen/Figuren';
 import { naechstesAlien, type Rollenwahl } from './oberflaeche/rahmen/rollen';
-import { Chronik } from './oberflaeche/rahmen/verlauf';
 import { Warteraum } from './oberflaeche/rahmen/Warteraum';
-import { Spielflaeche } from './oberflaeche/spiel/Spielflaeche';
 import { grundText } from './text';
 import './schuhkarton.css';
 import './oberflaeche/rahmen/rahmen.css';
@@ -60,13 +59,10 @@ export default function Schuhkarton(): ReactNode {
   const raum = stand.lobby?.code ?? null;
   useEffect(() => { if (raum) setzeAdresse(raum); }, [raum]);
 
-  // Modelle schon im Warteraum bauen: Beim Rundenstart und beim ersten Geschenk soll nichts mehr stocken.
+  // Modelle schon im Warteraum bauen: Beim Rundenstart und beim ersten Bauwerk soll nichts mehr stocken.
   const wartet = raum !== null && stand.kopf === null;
   useEffect(() => (raum ? () => vorrat.current?.() : undefined), [raum]);
   useEffect(() => { if (wartet) vorrat.current = bereiteVor(ersteGuete()); }, [wartet]);
-
-  const rolle = stand.kopf?.rolle;
-  useEffect(() => (rolle ? verbindeKlang(netz, rolle) : undefined), [netz, rolle]);
 
   const tu = useCallback((a: Aktion) => netz.senden({ t: 'tun', a }), [netz]);
   const verlassen = useCallback(() => { netz.verlassen(); setzeAdresse(null); setCode(''); }, [netz]);
@@ -92,19 +88,6 @@ export default function Schuhkarton(): ReactNode {
     return () => clearTimeout(uhr);
   }, [absage, aufbau, spielt, stand.grund]);
 
-  // ------------------------------------------------------------ Verlauf der Tage für das Ergebnis
-
-  const [chronik] = useState(() => new Chronik());
-  useEffect(() => netz.beiEreignis((e) => {
-    const s = netz.ablauf.sicht, code = netz.stand.lobby?.code;
-    if (s && code) chronik.schreibe(code, s, e);
-  }), [chronik, netz]);
-  useEffect(() => {
-    const s = netz.ablauf.sicht;
-    if (s && raum && spielt) chronik.schreibe(raum, s);
-  }, [chronik, kopf?.tag, netz, raum, spielt]);
-  useEffect(() => { if (!laeuft) chronik.schliesse(); }, [chronik, laeuft]);
-
   // ------------------------------------------------------------ Anleitung
 
   const [anleitung, setAnleitung] = useState<{ rolle: Rolle; danach: (() => void) | null } | null>(null);
@@ -118,16 +101,15 @@ export default function Schuhkarton(): ReactNode {
   if (kopf) {
     return (
       <div className="sk">
-        <Spielflaeche kopf={kopf} lage={stand.lage} ablauf={netz.ablauf} tu={tu} onVerlassen={verlassen} />
+        <Spielflaeche rolle={kopf.rolle} verbunden={stand.lage === 'offen'} ablauf={netz.ablauf} tu={tu} onVerlassen={verlassen} />
         {kopf.phase === 'ende' && lobby && sicht && (
-          <div className="sk-voll"><Ergebnis kopf={kopf} sitze={sicht.sitze} teile={sicht.teile} verlauf={chronik.hole(lobby.code, sicht.zeit)} lobby={lobby} onVerlassen={verlassen}
-            onWarteraum={() => netz.senden({ t: 'nochmal' })}
-            onTauschen={() => {
+          <Ergebnis sicht={sicht} gastgeber={lobby.gastgeber === lobby.ich ? null : lobby.leute.find((l) => l.id === lobby.gastgeber)?.name ?? ''} onVerlassen={verlassen}
+            onNochmal={() => {
               setAufbau(absage);
               netz.senden({ t: 'nochmal' });
               netz.senden({ t: 'alien', wer: naechstesAlien(lobby, sicht.sitze, kopf.rolle) });
               netz.senden({ t: 'start' });
-            }} /></div>
+            }} />
         )}
       </div>
     );

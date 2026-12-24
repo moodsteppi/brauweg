@@ -3,7 +3,7 @@ import type { Ergebnis, GeschenkArt, MenschId } from '@brauweg/schuhkarton-kern/
 
 import { t } from '../../../i18n';
 import { tf, tn } from '../../../i18n/einsetzen';
-import type { Kopf } from '../../netz';
+import type { Kopf } from '../spiel/kopf';
 import type { Vorfall } from './verlauf';
 
 export const dingName = (d: GeschenkArt): string => t(`schuhkarton.ding.${d}`);

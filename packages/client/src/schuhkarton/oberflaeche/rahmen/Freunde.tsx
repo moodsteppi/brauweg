@@ -5,7 +5,7 @@
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
-import type { Lobby } from '@brauweg/schuhkarton-kern/protokoll';
+import type { Lobby } from '@brauweg/schuhkarton-kern/jagd/protokoll';
 
 import { ApiError, gruppeApi, type GruppenFreund } from '../../../api';
 import { t } from '../../../i18n';

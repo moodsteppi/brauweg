@@ -1,7 +1,7 @@
 /** Der Warteraum: alle Plätze als Figuren nebeneinander. Wer das Alien sein soll, tippt man einfach an. */
 import { useEffect, useState, type ReactNode } from 'react';
 
-import type { AlienWahl, AnServer, Lobby, Plaetze } from '@brauweg/schuhkarton-kern/protokoll';
+import type { AlienWahl, AnServer, Lobby, Plaetze } from '@brauweg/schuhkarton-kern/jagd/protokoll';
 
 import { t } from '../../../i18n';
 import { tf } from '../../../i18n/einsetzen';
