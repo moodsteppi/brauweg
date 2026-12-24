@@ -485,9 +485,6 @@
     --bt-tafel: clamp(270px, 38vw, 420px);
     padding-right: calc(var(--bt-tafel) + 24px);
   }
-  .br-ordnung .bt-solo .bt-arena.bb-kino:has(> .bt-ergebnis) {
-    padding-right: calc(var(--bt-tafel) + 24px + env(safe-area-inset-right));
-  }
   .br-ordnung .bt-solo .bt-arena > .bt-ergebnis {
     position: fixed;
     top: 12px;
