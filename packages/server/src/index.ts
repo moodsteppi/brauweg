@@ -24,9 +24,7 @@ import { Gateway } from './realtime/gateway.js';
 import { TanksOnlineGateway } from './realtime/tanks-online.js';
 import { IceGateway } from './realtime/ice.js';
 import { BroRemoteGateway } from './realtime/broremote.js';
-import { RaidGateway } from './realtime/raid.js';
-import { RoyaleGateway } from './realtime/royale.js';
-import { SchuhkartonGateway } from './realtime/schuhkarton.js';
+import { umfangGatewaysAnmelden } from './realtime/umfang-gateways.js';
 import { PartyRuntime } from './runtime/party.js';
 import { Vermittlung } from './suche/vermittlung.js';
 import { zufallsFensterDauer } from './suche/schlange.js';
@@ -262,30 +260,10 @@ async function main(): Promise<void> {
   arenen.ice = ice;
   const broremote = new BroRemoteGateway(app.server,
     config.env === 'development' ? [] : [config.publicUrl, ...APP_ORIGINS]);
-  // Göttingen Raid (Prototyp): nur, wo der Umfang es zulässt — ohne UMFANG (staging) an, mit der
-  // Release-Liste der Produktion aus, bis `raid` dort steht. Keine FUNKTION in umfang.ts, weil es keine
-  // API-Route hat (der Test dort verlangt eine je Funktion); die Kennung prüft auch der Client (SpieleNeu.tsx).
+  // Raid, Royale und Schuhkarton nur, wo der Umfang sie zulässt; dazu die 404 für Pfade ohne Gateway.
   // Weltdaten aus dem gebauten Client, in der Entwicklung aus public/.
-  if (imUmfang(umfang, 'raid')) {
-    new RaidGateway(app.server, config.env === 'development' ? [] : [config.publicUrl, ...APP_ORIGINS],
-      [resolve(CLIENT_DIR, 'raid'), resolve(here, '../../../client/public/raid')]);
-  }
-  // Göttingen Battle Royale (19.12.2026, erst nur staging): dieselbe Stadt und dieselben Weltdaten wie der Raid,
-  // eigene Kennung, damit die Produktion es mit der Release-Liste getrennt freischalten kann.
-  if (imUmfang(umfang, 'royale')) {
-    new RoyaleGateway(app.server, config.env === 'development' ? [] : [config.publicUrl, ...APP_ORIGINS],
-      [resolve(CLIENT_DIR, 'raid'), resolve(here, '../../../client/public/raid')]);
-  }
-  // Schuhkarton (23.12.2026, erst nur staging): Aliens halten Menschen im Puppenhaus, docs/SCHUHKARTON.md.
-  const schuhkarton = imUmfang(umfang, 'schuhkarton')
-    ? new SchuhkartonGateway(app.server, config.env === 'development' ? [] : [config.publicUrl, ...APP_ORIGINS])
-    : null;
-  app.server.on('upgrade', (anfrage, socket) => {
-    // Ohne Gateway fehlt auch der Pfad: Sonst bliebe die Verbindung offen, statt mit 404 zu enden.
-    if (!['/ws', '/ws/broremote', '/ws/ice', '/ws/tanks-online', '/ws/raid', '/ws/royale', ...(schuhkarton ? ['/ws/schuhkarton'] : [])].includes(anfrage.url?.split('?')[0] ?? '')) {
-      socket.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n');
-    }
-  });
+  const { schuhkarton } = umfangGatewaysAnmelden(app.server, umfang, config.env === 'development' ? [] : [config.publicUrl, ...APP_ORIGINS],
+    [resolve(CLIENT_DIR, 'raid'), resolve(here, '../../../client/public/raid')]);
   const gateway = new Gateway(app.server, db, runtime, {
     /**
      * In der Entwicklung keine Herkunftspruefung (leer = aus, wie in den
