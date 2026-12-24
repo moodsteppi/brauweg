@@ -108,13 +108,16 @@ export const TEIL = {
 
 export const LAGER = {
   /**
-   * Ab dieser Sekunde kommen diese Arten dazu. Der Haken kommt zuletzt, denn das Hakenseil ist der kürzeste Weg hinaus: Bei 75 s
-   * hing es an vier von fünf Fluchten, und zu zweit war die Runde nach 157 s vorbei.
+   * Ab dieser Sekunde kommen diese Arten dazu. Federn liegen von Anfang an da, damit es neben der Leiter sofort einen zweiten
+   * Weg nach oben gibt. Der Haken kommt spät, denn das Hakenseil ist der kürzeste Weg hinaus: Bei 75 s hing es an vier von
+   * fünf Fluchten, und zu zweit war die Runde nach 157 s vorbei. Noch später als etwa 125 s darf er nicht kommen: Bei 200 s
+   * war ein Einzelner bis dahin mit voller Tasche und sechs halben Baustellen festgefahren und kam auch ohne Alien nur in
+   * jeder dritten Runde hinaus.
    */
   stufen: [
-    { ab: 0, teile: ['brett', 'schnur', 'klammer', 'klebeband'] },
-    { ab: 75, teile: ['feder', 'ballon', 'batterie'] },
-    { ab: 200, teile: ['haken'] },
+    { ab: 0, teile: ['brett', 'schnur', 'klammer', 'klebeband', 'feder'] },
+    { ab: 60, teile: ['ballon'] },
+    { ab: 125, teile: ['haken', 'batterie'] },
   ] as readonly { ab: number; teile: readonly TeilArt[] }[],
   /** Auf diese Arten wartet niemand länger. */
   dringend: ['brett', 'schnur'] as readonly TeilArt[],

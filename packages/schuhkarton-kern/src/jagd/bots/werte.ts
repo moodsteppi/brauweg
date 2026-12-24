@@ -144,10 +144,11 @@ export const JAGD = {
   anfang: 8,
   /**
    * Die Atempause mal so viel bei 1, 2, 3 Menschen. Einem Einzelnen gilt jeder Griff, der käme sonst nie zum Bauen. Mit dieser
-   * Zahl stellt man ein, wie oft die Menschen gewinnen. Reicht 3 für einen Einzelnen nicht, dann lieber `streuung` erhöhen:
-   * Bei 7.8 stimmte die Quote auch, aber das Alien griff nur alle 15 s zu statt alle 8 s, es hing fast nur über dem Karton.
+   * Zahl stellt man ein, wie oft die Menschen gewinnen. Reicht 3 für einen Einzelnen nicht, liegt es an etwas anderem, zuerst
+   * an LAGER.stufen: Bei 7.8 stimmte die Quote auch, aber das Alien griff nur alle 15 s zu statt alle 7 s, es hing fast nur
+   * über dem Karton.
    */
-  atem: [3, 2, 1.7] as readonly number[],
+  atem: [2.3, 1.2, 1] as readonly number[],
 } as const;
 
 /** Minispiele: So viele gute Züge braucht jedes, daraus wird das Tempo gerechnet. */
