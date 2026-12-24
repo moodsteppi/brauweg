@@ -5,7 +5,7 @@ import { useState, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { setzeSprachwahl } from '../../../i18n';
-import { vergissVibration } from '../../oberflaeche/spiel/fuehlbar';
+import { vergissVibration } from '../../oberflaeche/fuehlbar';
 import { SPIELBILDER, frischeSicht, pflicht, type Bildname, type Spielbild } from '../proben/spielbilder';
 import { Anzeige } from './Anzeige';
 import type { Spielquelle } from './lage';

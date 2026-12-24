@@ -80,10 +80,6 @@ const SYMBOLE: Record<Zeichenname, (m: Malbrett) => void> = {
     for (const [x, o] of [[-0.27, 0.42], [-0.09, 0.56], [0.09, 0.56], [0.27, 0.4]] as const) m.strich(F.terrakotta, 0.165, [x, -0.1], [x, o]);
     m.strich(F.terrakotta, 0.17, [-0.2, -0.32], [-0.5, 0.02]).kreis(F.terrakotta, 0, -0.26, 0.36, 0.34);
   },
-  /** Lautsprecher, durchgestrichen. */
-  leise: (m) => m.vieleck(F.tinte, [-0.58, -0.2], [-0.32, -0.2], [0.04, -0.5], [0.04, 0.5], [-0.32, 0.2], [-0.58, 0.2])
-    .ring(F.tinte, 0.04, 0, 0.36, 0.25, -0.8, 0.8).ring(F.tinte, 0.04, 0, 0.6, 0.49, -0.8, 0.8)
-    .strich(F.creme, 0.3, [-0.5, -0.52], [0.52, 0.52]).strich(F.terrakotta, 0.16, [-0.5, -0.52], [0.52, 0.52]),
   /** Rettungsring. */
   hilf: (m) => {
     m.ring(F.tinte, 0, 0, 0.68, 0.22).ring(F.creme, 0, 0, 0.62, 0.28);
@@ -93,12 +89,6 @@ const SYMBOLE: Record<Zeichenname, (m: Malbrett) => void> = {
   dort: (m) => { m.dreht = 1; m.strich(F.senf, 0.28, [-0.52, 0], [0.12, 0]).vieleck(F.senf, [0.02, -0.46], [0.66, 0], [0.02, 0.46]); m.dreht = 0; },
   ja: (m) => m.strich(F.gruen, 0.27, [-0.48, -0.02], [-0.14, -0.38], [0.52, 0.4]),
   nein: (m) => m.strich(F.terrakotta, 0.27, [-0.4, -0.4], [0.4, 0.4]).strich(F.terrakotta, 0.27, [-0.4, 0.4], [0.4, -0.4]),
-  /** Megafon mit Schallstrichen. */
-  ablenken: (m) => m.strich(F.tinte, 0.16, [-0.3, -0.12], [-0.2, -0.5]).vieleck(F.pflaume, [-0.62, -0.14], [-0.62, 0.16], [-0.3, 0.18], [0.16, 0.5], [0.16, -0.44], [-0.3, -0.16])
-    .strich(F.senf, 0.13, [0.36, 0.34], [0.6, 0.52]).strich(F.senf, 0.13, [0.4, 0.03], [0.7, 0.03]).strich(F.senf, 0.13, [0.36, -0.28], [0.6, -0.46]),
-  /** Schaufel. */
-  graben: (m) => m.strich(F.tinte, 0.13, [0.5, 0.52], [-0.08, -0.06]).strich(F.tinte, 0.13, [0.32, 0.62], [0.6, 0.34])
-    .vieleck(F.blau, [0.1, -0.1], [-0.14, 0.14], [-0.5, -0.12], [-0.6, -0.58], [-0.14, -0.48]),
   /** Kiste mit Pfeil daran. */
   anpacken: (m) => m.vieleck(F.senf, [-0.66, -0.4], [0.02, -0.4], [0.02, 0.28], [-0.66, 0.28]).strich(F.tinte, 0.08, [-0.66, -0.06], [0.02, -0.06])
     .strich(F.tinte, 0.17, [0.18, -0.06], [0.42, -0.06]).vieleck(F.tinte, [0.4, 0.22], [0.4, -0.34], [0.74, -0.06]),

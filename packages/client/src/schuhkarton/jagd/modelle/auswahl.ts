@@ -1,5 +1,5 @@
 /** Welche Modelle die Fangjagd benutzt, je Modell eine Zeile. Der Typ daneben prüft, ob ein getauschtes noch passt. */
-import { baueAlien, baueJagdgesten, SITZ_ARENA, type Alien, type Jagdgesten } from '../../modelle/alien';
+import { baueAlien, baueJagdgesten, type Alien, type Jagdgesten } from '../../modelle/alien';
 import { baueMensch, type Menschauftrag, type Menschfigur } from '../../modelle/mensch';
 import type { Bauart, Modell } from '../../modelle/schnittstellen';
 import { baueArena, type Arenamodell } from './arena';
@@ -29,6 +29,6 @@ export const JAGDMODELLE: {
   bauwerk: baueBauwerk,
   glas: baueGlas,
   mensch: baueMensch,
-  alien: (a) => baueAlien({ ...a, sitz: SITZ_ARENA }),
+  alien: baueAlien,
   gesten: baueJagdgesten,
 };

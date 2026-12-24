@@ -339,7 +339,7 @@ export class Kopf {
       farbe: () => farbe(FARBE.pflaumeTief),
     });
     // Knospe an der Spitze: trägt die Stimmungsfarbe und leuchtet leicht. Sie
-    // ragt als Erstes über die Wand und ist auch aus dem Haus zu sehen.
+    // ragt als Erstes über die Wand und ist auch von innen zu sehen.
     const spitze = netz.knochen.length - 1;
     netz.kugel(
       spitze,
@@ -367,21 +367,17 @@ export class Kopf {
     if (weite > 2.5 && this.seitLidschlag > 1.1) this.lidschlag = 0;
   }
 
-  /** Blickrichtung der Augen (nach der Verzögerung), für Lampe und Proben. */
+  /** Blickrichtung der Augen (nach der Verzögerung), für Handabstand und Proben. */
   get blickpunkt(): Vector3 {
     return this.blickAuge;
   }
 
   aktualisieren(dt: number, ziel: Vector3, sollOrt: Vector3, h: Haltung, atem: number): void {
     this.zeit += dt;
-    // Schlafend wandert der Blick nicht mit: Sonst schnellten die Pupillen beim
-    // Aufwachen nicht mehr dorthin, sondern stünden schon da.
-    if (h.liegen < 0.5) {
-      // Erst die Augen, dann der Vorläufer: So bewegt sich im ersten Bild noch
-      // nichts, und der Blick setzt weich ein, statt loszuspringen.
-      ziehVektor(this.blickAuge, this.blickVor, 17, dt);
-      ziehVektor(this.blickVor, ziel, 17, dt);
-    }
+    // Erst die Augen, dann der Vorläufer: So bewegt sich im ersten Bild noch
+    // nichts, und der Blick setzt weich ein, statt loszuspringen.
+    ziehVektor(this.blickAuge, this.blickVor, 17, dt);
+    ziehVektor(this.blickVor, ziel, 17, dt);
 
     ziehVektor(this.ort, sollOrt, 3, dt);
 
@@ -389,24 +385,21 @@ export class Kopf {
     this.v.subVectors(this.blickAuge, this.ort);
     const gier = klemme(Math.atan2(this.v.x, -this.v.z), -1.05, 1.05) * 0.8;
     const neige = klemme(Math.atan2(-this.v.y, Math.hypot(this.v.x, this.v.z)), -0.4, 1.1) * 0.72;
-    // Beleidigt dreht es sich vom Haus weg, zur jeweils ferneren Seite.
+    // Geblendet dreht es sich vom Karton weg, zur jeweils ferneren Seite.
     const weg = h.wegdrehen * (gier > 0.25 ? -1 : 1);
-    const wach = 1 - h.liegen;
-    this.gier = zieh(this.gier, (gier + weg) * wach - 0.2 * h.liegen, 4.2, dt);
-    this.neige = zieh(this.neige, (neige + h.nicken) * wach + 0.3 * h.liegen, 4.2, dt);
+    this.gier = zieh(this.gier, gier + weg, 4.2, dt);
+    this.neige = zieh(this.neige, neige + h.nicken, 4.2, dt);
     this.e.set(this.neige + atem * 0.05, Math.PI - this.gier, h.neigung + Math.sin(this.zeit * 0.7) * 0.014, 'YXZ');
     this.dreh.setFromEuler(this.e);
 
     this.v.copy(this.ort);
-    // Im Schlaf liegt die Schnauze auf: die tiefste Hautstelle berührt den Tisch.
-    if (h.liegen > 0.001) this.v.y += (this.auflage() - this.v.y) * h.liegen;
-    this.v.y += atem * (0.5 + h.liegen * 0.4);
+    this.v.y += atem * 0.5;
     this.lage.compose(this.v, this.dreh, this.m.set(1 + atem * 0.05, 1 - atem * 0.05, 1 + atem * 0.03).multiplyScalar(this.groesse));
     this.knochen.matrix.copy(this.lage);
     this.knochen.matrixWorldNeedsUpdate = true;
 
     this.bewegeAugen(dt, h);
-    this.bewegeMund(h, atem);
+    this.bewegeMund(h);
     this.wangen.forEach(({ knochen, ort, dreh }) => {
       const g = Math.max(0.001, h.wangen);
       this.amKopf(knochen, ort, dreh, this.m.set(g, g, g));
@@ -417,19 +410,6 @@ export class Kopf {
   private amKopf(k: Bone, ort: Vector3, dreh: Quaternion, mass: Vector3): void {
     setzeKnochen(k, ort, dreh, mass);
     k.matrix.premultiply(this.lage);
-  }
-
-  /** Höhe der Kopfmitte, bei der die gedrehte Schnauze gerade aufliegt. */
-  private auflage(): number {
-    let tief = 0;
-    for (let i = 0; i < 60; i++) {
-      const w = i * 2.399963;
-      const y = 1 - i / 34;
-      const r = Math.sqrt(Math.max(0, 1 - Math.min(1, y * y)));
-      hautInRichtung(this.w.set(Math.sin(w) * r, Math.max(-1, y), Math.cos(w) * r).normalize(), this.w);
-      tief = Math.min(tief, this.w.applyQuaternion(this.dreh).y);
-    }
-    return -tief * this.groesse - 0.06;
   }
 
   private bewegeAugen(dt: number, h: Haltung): void {
@@ -449,7 +429,6 @@ export class Kopf {
         this.seitLidschlag = 0;
         zu = 0;
       }
-      zu *= 1 - h.liegen;
     }
     zu = Math.max(zu, this.blende);
 
@@ -475,12 +454,11 @@ export class Kopf {
       this.amKopf(a.pupille, this.v, this.q, this.m.set(s, s, (1 - tiefe) / (1 - Math.cos(PUPILLE)) + 0.08));
 
       // Das Oberlid folgt der Pupille ein Stück, wie bei einem echten Auge.
-      const wach = 1 - h.liegen;
-      let oben = (h.lidOben + el * 57.3 * 0.55 * wach) * GRAD;
-      let unten = (h.lidUnten + el * 57.3 * 0.4 * wach) * GRAD;
+      let oben = (h.lidOben + el * 57.3 * 0.55) * GRAD;
+      let unten = (h.lidUnten + el * 57.3 * 0.4) * GRAD;
       const schluss = Math.max(unten, -16 * GRAD);
-      // Wach bleibt immer ein Spalt mit Pupille: Der Blick muss lesbar sein.
-      if (wach > 0.5) oben = Math.max(oben, el - 7 * GRAD, unten + 16 * GRAD);
+      // Es bleibt immer ein Spalt mit Pupille: Der Blick muss lesbar sein.
+      oben = Math.max(oben, el - 7 * GRAD, unten + 16 * GRAD);
       oben += (schluss - oben) * zu;
       unten += (schluss - unten) * zu;
       this.q2.setFromAxisAngle(this.w.set(0, 0, 1), h.lidNeigung * GRAD * a.seite);
@@ -493,9 +471,9 @@ export class Kopf {
     });
   }
 
-  private bewegeMund(h: Haltung, atem: number): void {
+  private bewegeMund(h: Haltung): void {
     const punkte = this.lippeOben.punkte;
-    const offen = Math.max(0, h.mundOffen + (h.liegen > 0.5 ? 0.12 + atem * 0.8 : 0));
+    const offen = Math.max(0, h.mundOffen);
     for (let i = 0; i < MUND_GELENKE; i++) {
       const u = (i / (MUND_GELENKE - 1)) * 2 - 1;
       const x = u * h.mundBreite;
@@ -550,16 +528,6 @@ export class Kopf {
       for (const q of p) q.applyMatrix4(this.lage);
       f.schlauch.legen(this.w.set(0, 0, 1).applyQuaternion(this.dreh), this.groesse);
     }
-  }
-
-  /** Nasenloch in Gruppenmaßen — dort hängt die Schlafblase. */
-  nasenloch(aus: Vector3): Vector3 {
-    return aus.set(-0.27, -0.42, hautVorn(0.27, -0.42) + 0.02).applyMatrix4(this.lage);
-  }
-
-  /** Punkt zwischen den Fühlern — dort steigen die Herzen auf. */
-  scheitel(aus: Vector3): Vector3 {
-    return aus.set(0, KOPF.b + 0.5, 0).applyMatrix4(this.lage);
   }
 
   /** Punkt in Kopfmaßen nach Gruppenmaßen. */

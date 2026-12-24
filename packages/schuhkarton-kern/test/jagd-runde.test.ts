@@ -8,7 +8,6 @@ import { EREIGNIS_FUER } from '../src/jagd/sicht.js';
 import type { Aktion, Sicht } from '../src/jagd/typen.js';
 import { betaeuben, entkommen, legeTeil, verliertAlles, versetze } from '../src/jagd/welt.js';
 import { DT, RUNDE, TAKT, zahlenFuer } from '../src/jagd/werte.js';
-import * as alt from '../src/protokoll.js';
 import { zufallAus } from '../src/zufall.js';
 import { runde, sitze, takte } from './jagd-hilfe.js';
 
@@ -191,11 +190,9 @@ test('die Sicht anzusehen verändert nichts, und sie teilt nichts mit der Welt',
 
 // ---------------------------------------------------------------- Protokoll
 
-test('Protokoll: eins weiter als das alte Spiel, sonst dieselbe Leitung', () => {
-  assert.equal(neu.PROTOKOLL, alt.PROTOKOLL + 1);
-  for (const n of ['PFAD', 'CODE_ZEICHEN', 'CODE_LAENGE', 'NAME_LAENGE', 'ERSETZT'] as const) assert.equal(neu[n], alt[n], n);
-  assert.equal(String(neu.CODE_MUSTER), String(alt.CODE_MUSTER));
-  assert.equal(String(neu.SCHLUESSEL_MUSTER), String(alt.SCHLUESSEL_MUSTER));
+test('Protokoll: Fassung 1 war das Spiel mit Tag und Nacht, ein Gerät von damals wird abgewiesen', () => {
+  assert.ok(neu.PROTOKOLL > 1);
+  assert.equal(neu.PFAD, '/ws/schuhkarton');
 });
 
 test('leseAktion lässt nur Sauberes durch', () => {
@@ -229,7 +226,7 @@ test('Sichtsender: erst alles, dann nur Geändertes; das Gerät hat danach diese
   assert.ok(groesste < 2500, `${groesste} Zeichen je Takt`);
 });
 
-test('jagd/ hängt am alten Spiel nur über den Zufall und hält keinen Zustand auf der Modulebene', () => {
+test('jagd/ holt von außen nur den Zufall und hält keinen Zustand auf der Modulebene', () => {
   const wurzel = new URL('../../src/jagd/', import.meta.url);
   const dateien = readdirSync(wurzel, { recursive: true }).map(String).filter((d) => d.endsWith('.ts'));
   assert.ok(dateien.length >= 24, `${dateien.length}`);

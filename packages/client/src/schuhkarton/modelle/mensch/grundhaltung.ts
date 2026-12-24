@@ -30,14 +30,10 @@ export interface Lauf {
 export interface Zustandsart {
   haltung: (p: Pose, l: Lauf) => void;
   gangart?: Gangart;
-  /** Laufrichtung, wenn die Figur auf der Stelle läuft und niemand sie bewegt (Vorschau). */
-  vorzeichen?: -1 | 1;
   /** Wie hart der Übergang hinein ist; kleiner = langsamer. */
   haerte?: number;
   /** Wie weit die Arme eine Geste mitmachen dürfen, 0 bis 1. */
   geste?: number;
-  /** Augen zu: kein Blinzeln, kein Umherschauen. */
-  blind?: boolean;
   /** Ohne Boden unter den Füßen. Wer daraus auf den Boden wechselt, federt nach (landung.ts). */
   luft?: boolean;
   /** Hängt an etwas (Kante, Leiter, Alienhand): Wer aus der Luft hier hinein wechselt, landet nicht. */

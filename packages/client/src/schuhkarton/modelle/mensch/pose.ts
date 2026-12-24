@@ -26,9 +26,7 @@ export const RUHE = {
   /** braue: Höhe; zorn: 1 = innen unten (angestrengt), −1 = innen oben (besorgt). */
   braue: 0, zorn: 0,
   mundBreit: 1, mundBogen: 0.45, mundAuf: 0,
-  /** Gegenstände, 0 = weg. */
-  loeffel: 0, schale: 0, kruemel: 0,
-  /** Sterne um den Kopf, Hammer rechts, Klebebandrolle links, abgezogener Streifen zwischen den Händen. */
+  /** 0 = weg. Sterne um den Kopf, Hammer rechts, Klebebandrolle links, abgezogener Streifen zwischen den Händen. */
   sterne: 0, hammer: 0, rolle: 0, streifen: 0,
 };
 export type Pose = typeof RUHE;

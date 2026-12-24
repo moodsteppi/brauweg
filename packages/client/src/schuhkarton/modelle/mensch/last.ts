@@ -1,7 +1,6 @@
 /**
- * Was eine Figur in den Händen hat und wie sie es hält: vor dem Bauch (Pakete, Möbel), längs auf der Schulter
- * (Brett) oder an der Schnur über dem Kopf (Ballon). Die Arme fassen die Last in jedem Zustand gleich, also
- * auch im Sprung und im Fall.
+ * Was eine Figur in den Händen hat und wie sie es hält: längs auf der Schulter (Brett) oder an der Schnur über dem
+ * Kopf (Ballon). Die Arme fassen die Last in jedem Zustand gleich, also auch im Sprung und im Fall.
  */
 import { Box3, Quaternion, Vector3, type Object3D } from 'three';
 
@@ -10,10 +9,8 @@ import type { Koerper } from './koerper';
 import { hand, type Pose, type Seite } from './pose';
 import { klemme } from './rechnen';
 
-export type Trageart = 'bauch' | 'schulter' | 'schnur';
+export type Trageart = 'schulter' | 'schnur';
 
-/** Breiter trägt niemand etwas vor sich her, ohne dass es die Figur verdeckt. */
-const TRAGBREITE = 0.52;
 /** Länger ragt kein Brett heraus, sonst steckt es in jeder Wand. */
 const BRETTLAENGE = 1.5;
 /** Größer wird kein Ballon, sonst sieht man von oben nicht mehr, wer ihn hält. */
@@ -30,9 +27,7 @@ const brettAbstand = (bau: Koerperbau): number => Math.max(bau.kopf[0] * 1.2, ba
 
 export class Last {
   objekt: Object3D | null = null;
-  art: Trageart = 'bauch';
-  /** Kasten der Last nach Drehen und Verkleinern. */
-  readonly groesse = new Vector3();
+  art: Trageart = 'schulter';
   private mass = 1;
   /** Eigene Größe; wer die Last zurückbekommt, bekommt sie so zurück, wie er sie gab. */
   private readonly eigen = new Vector3(1, 1, 1);
@@ -51,10 +46,9 @@ export class Last {
     objekt.position.set(0, 0, 0);
     objekt.rotation.set(0, 0, 0);
     objekt.removeFromParent();
-    const kasten = new Box3().setFromObject(objekt), g = kasten.getSize(this.groesse);
-    const grenze = art === 'bauch' ? TRAGBREITE / Math.max(g.x, g.y * 0.9, g.z)
-      : art === 'schulter' ? BRETTLAENGE / Math.max(g.x, g.y, g.z)
-        : Math.min(BALLONBREITE / Math.max(g.x, g.z), BALLONHOEHE / g.y);
+    const kasten = new Box3().setFromObject(objekt), g = kasten.getSize(new Vector3());
+    const grenze = art === 'schulter' ? BRETTLAENGE / Math.max(g.x, g.y, g.z)
+      : Math.min(BALLONBREITE / Math.max(g.x, g.z), BALLONHOEHE / g.y);
     this.mass = grenze > 0 && Number.isFinite(grenze) ? Math.min(1, grenze) : 1;
     // Manche Gegenstände haben ihren Ursprung unten, manche in der Mitte. Gehalten wird immer die Mitte, beim Ballon das untere Ende.
     if (kasten.isEmpty()) this.halt.set(0, 0, 0); else kasten.getCenter(this.halt);
@@ -83,12 +77,8 @@ export class Last {
   setze(koerper: Koerper, fahrt: number, wippt: number, dt: number): void {
     const o = this.objekt;
     if (!o) return;
-    const { L, R } = koerper.haende, { bau, groesse: g } = this;
+    const { L, R } = koerper.haende, { bau } = this;
     o.scale.copy(this.eigen).multiplyScalar(this.mass);
-    if (this.art === 'bauch') {
-      o.position.set((L.x + R.x) / 2, Math.max(0.02 + g.y / 2, (L.y + R.y) / 2 + g.y * 0.15), Math.max((L.z + R.z) / 2, bau.profil[1]![1] * bau.tiefe + g.z / 2 + 0.02)).sub(this.halt);
-      return;
-    }
     if (this.art === 'schulter') {
       dreh.setFromAxisAngle(X, -0.1 + wippt * 0.035).multiply(o.quaternion.setFromAxisAngle(Z, BRETTNEIGUNG)).multiply(this.lage);
       ort.set(-brettAbstand(bau), Math.max(R.y + bau.hand * 0.6, 0.1), R.z - 0.12);
@@ -104,15 +94,12 @@ export class Last {
 }
 
 /** Welche Arme die Last braucht. Neben dem Brett schwingt der linke Arm frei mit. */
-export const LASTARME: Record<Trageart, readonly Seite[]> = { bauch: ['L', 'R'], schulter: ['R'], schnur: ['L', 'R'] };
+export const LASTARME: Record<Trageart, readonly Seite[]> = { schulter: ['R'], schnur: ['L', 'R'] };
 
-/** Handhaltung für die Last; `breite` ist ihre Breite in Metern. */
-export function fasse(p: Pose, art: Trageart, bau: Koerperbau, breite: number): void {
+/** Handhaltung für die Last. */
+export function fasse(p: Pose, art: Trageart, bau: Koerperbau): void {
   const frei = { kopf: 0, raum: 0, finger: 0, daumen: 0, auf: 0 };
-  if (art === 'bauch') {
-    const seite = klemme((breite / 2 + bau.hand * 0.3 - bau.schulter) / bau.arm, -0.35, 0.75);
-    for (const s of ['L', 'R'] as const) hand(p, s, { x: seite, y: -0.46, z: 0.7, ell: 0.15, ...frei });
-  } else if (art === 'schulter') {
+  if (art === 'schulter') {
     hand(p, 'R', { x: (brettAbstand(bau) - bau.schulter) / bau.arm, y: 0.12, z: 0.62, ell: 0.45, ...frei, auf: 0.6 });
   } else {
     // Beide Fäuste vor der Stirn übereinander an der Schnur.

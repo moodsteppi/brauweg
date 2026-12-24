@@ -3,8 +3,8 @@
  * Ursprung liegt am Boden genau unter der Kante, das Bauwerk steht davor bei +z, die Ebene beginnt bei −z. Die
  * freistehenden haben ihren Ursprung in der Mitte.
  */
-import { FARBE as F } from '../../../modelle/moebel/farben';
-import { dreh, kugel, platte, quader, rundeck, schlauch, walze, type Punkt } from '../../../modelle/moebel/netz';
+import { FARBE as F } from '../../../modelle/werkbank/farben';
+import { dreh, kugel, platte, quader, rundeck, schlauch, walze, type Punkt } from '../../../modelle/werkbank/netz';
 import { federnd, weich, type Bauplan } from './bauplatz';
 import { ballonform, gestellt, hakenform, klammer, plus, reif, rundbatterie, spirale, stiel, stielton, TEILFARBE } from './formen';
 

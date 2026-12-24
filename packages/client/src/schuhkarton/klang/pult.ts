@@ -5,7 +5,7 @@
  *   Ereignisse ─┬──────────────┐
  *               └ Karton-Hall ─┤ Töne-Regler ─┐
  *   Stimme ── (Wand + Hall) ───┘              ├─ Hauptregler ─ Begrenzer ─ Ausgang
- *   Musik ── Ducken ── Musik-Regler ──────────┘
+ *   Musik ── Musik-Regler ─────────────────────┘
  *
  * Höchstens 16 Quellen laufen zugleich, streng gezählt: jeder Schwinger und jedes Rauschen ist eine.
  * Sechs Plätze gehören der Musik, zehn allem anderen. Ohne die Teilung hätte eine hektische Szene die
@@ -13,7 +13,7 @@
  */
 import { gleichzeitig, laenge, type Bahn, type Rezept, type Schicht, type Zufall } from './schicht';
 
-export type Gruppe = 'ereignis' | 'stimme' | 'herz' | 'musik';
+export type Gruppe = 'ereignis' | 'stimme' | 'musik';
 export type Sicht = 'mensch' | 'alien';
 
 export const STIMMEN_HOECHSTENS = 16;
@@ -52,7 +52,7 @@ export interface Spielweise {
 export class Pult {
   readonly toene: GainNode;
   readonly stimme: GainNode;
-  /** Hier hängen die Gleise der Musik (musik.ts). */
+  /** Hier hängen die Gleise der Musik (jagd/klang/musik.ts). */
   readonly musik: GainNode;
   /** Zählt Klänge, die keinen Platz bekamen, und solche, die Platz machen mussten. */
   verworfen = 0;
@@ -85,27 +85,16 @@ export class Pult {
   }
 
   /** Regler setzen, alle 0 bis 1 und schon quadriert. Weich, damit nichts knackt. */
-  regeln(toene: number, musik: number, haupt: number): void {
+  regeln(toene: number, musik: number): void {
     const t = this.ktx.currentTime;
     this.toeneRegler.gain.setTargetAtTime(toene, t, 0.02);
     this.musikRegler.gain.setTargetAtTime(musik, t, 0.02);
-    this.haupt.gain.setTargetAtTime(haupt, t, 0.02);
   }
 
   /** Beim Aufbau: sofort, ohne Anlauf. */
-  regelnSofort(toene: number, musik: number, haupt: number): void {
+  regelnSofort(toene: number, musik: number): void {
     this.toeneRegler.gain.value = toene;
     this.musikRegler.gain.value = musik;
-    this.haupt.gain.value = haupt;
-  }
-
-  /** Musik für `dauer` Sekunden zurücknehmen, damit eine Fanfare vorn steht. */
-  ducken(dauer: number, tiefe = 0.35): void {
-    const t = this.ktx.currentTime;
-    const g = this.musik.gain;
-    g.cancelScheduledValues(t);
-    g.setTargetAtTime(tiefe, t, 0.05);
-    g.setTargetAtTime(1, t + dauer, 0.4);
   }
 
   /** Spielt ein Rezept. `null`, wenn kein Platz war. */

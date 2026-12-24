@@ -1,4 +1,4 @@
-/* Minispiele des Alien. Alles heißt skm-…, damit sich nichts mit der Anzeige (sks-…) oder dem Rahmen trifft. */
+/* Minispiele des Alien. Alles heißt skm-…, damit sich nichts mit der Anzeige (skj-…) oder dem Rahmen trifft. */
 
 /* ------------------------------------------------ Die Seite */
 .skm { position: absolute; inset: 0; z-index: 20; overflow: hidden; perspective: 260vw; perspective-origin: 50% 50%; }

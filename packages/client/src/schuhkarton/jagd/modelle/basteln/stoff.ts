@@ -1,6 +1,6 @@
 /**
  * Farbstoffe für alles, was gebastelt wird: Teile, Bauwerke, Gläser. Der Zeichentrickstrich kommt vom
- * Möbelstoff, damit beides wie aus einer Hand aussieht. Dazu kommen hier nur drei Dinge, die er nicht kann:
+ * Werkbankstoff, damit beides wie aus einer Hand aussieht. Dazu kommen hier nur drei Dinge, die er nicht kann:
  *
  *   bastelstoff   viele gleiche Stücke in einem Aufruf (InstancedMesh), mit richtig dicker Umrisslinie
  *   geist         durchscheinende Fassung für Geistbild und fehlende Teile
@@ -8,10 +8,10 @@
  */
 import { Color, DoubleSide, MeshBasicMaterial, MeshToonMaterial, type MeshDepthMaterial } from 'three';
 
-import { FARBE } from '../../../modelle/moebel/farben';
-import { gibStoffe, nimmStoffe } from '../../../modelle/moebel/stoff';
+import { FARBE } from '../../../modelle/werkbank/farben';
+import { gibStoffe, nimmStoffe } from '../../../modelle/werkbank/stoff';
 
-/** Der Möbelstoff misst die Strichdicke am Abstand der Ecke. In einem InstancedMesh ist das ohne die Lage des Stücks der Abstand zum Arenarand. */
+/** Der Werkbankstoff misst die Strichdicke am Abstand der Ecke. In einem InstancedMesh ist das ohne die Lage des Stücks der Abstand zum Arenarand. */
 const ABSTAND = 'float weite = -(modelViewMatrix * vec4(transformed, 1.0)).z;';
 const ABSTAND_JE_STUECK = `vec4 platz = vec4(transformed, 1.0);
           #ifdef USE_INSTANCING

@@ -40,6 +40,7 @@ export default {
   'spielwahl.zusatz.dreckbro': 'Pinguine einsauen',
   'spielwahl.zusatz.bauernskat': 'Skat zu zweit',
   'spielwahl.zusatz.maumau': 'Der Klassiker für 2–5',
+  'spielwahl.zusatz.schuhkarton': 'Raus, bevor die Hand zugreift',
   'spielwahl.spieler': '{spanne} Spieler',
   'spielwahl.prosubway.bald': 'Allein · Münzen fürs Hub',
   'spielwahl.mehrkampf.unter': 'Runden aus mehreren Spielen',

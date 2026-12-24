@@ -2,8 +2,7 @@
  * Die Handbewegungen der Fangjagd: schweben, zugreifen, daneben greifen, tragen, ins Glas werfen, klopfen,
  * Bauwerke abreißen, die Kiste schütteln und geblendet zurückzucken.
  *
- * Anders als die Gesten des alten Spiels (`gesten.ts`) gibt es hier keine Reihe: Es läuft immer genau eine, und
- * eine neue löst die alte ab. Der Server sagt, was geschieht; jede Geste nimmt deshalb `seit` entgegen und
+ * Eine Reihe gibt es nicht: Es läuft immer genau eine, und eine neue löst die alte ab. Der Server sagt, was geschieht; jede Geste nimmt deshalb `seit` entgegen und
  * steigt dort ein, statt bei schlechter Verbindung hinterherzulaufen.
  *
  * Die Zeiten sind die der Spielregeln (TEIL B). Wer sie dort ändert, gibt sie als `dauer` mit.

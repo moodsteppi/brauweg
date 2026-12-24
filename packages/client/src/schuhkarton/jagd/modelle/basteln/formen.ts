@@ -4,8 +4,8 @@
  */
 import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
 
-import { FARBE as F } from '../../../modelle/moebel/farben';
-import { dreh, kugel, platte, quader, rundeck, schlauch, walze, type Form, type Lage, type Netz, type Punkt } from '../../../modelle/moebel/netz';
+import { FARBE as F } from '../../../modelle/werkbank/farben';
+import { dreh, kugel, platte, quader, rundeck, schlauch, walze, type Form, type Lage, type Netz, type Punkt } from '../../../modelle/werkbank/netz';
 
 /** Eigene Farbe je Teil. Keine kommt zweimal vor, und keine gleicht der Pappe des Kartons. */
 export const TEILFARBE = {

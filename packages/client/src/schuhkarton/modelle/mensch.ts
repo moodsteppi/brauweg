@@ -23,10 +23,10 @@ import { fasse, Last, LASTARME, type Trageart } from './mensch/last';
 import { lege, neuePose, RUHE, Uebergang } from './mensch/pose';
 import { stufe, wuerfel, zieh } from './mensch/rechnen';
 import { baueWerkstoffe } from './mensch/werkstoffe';
-import { alsZeichen, gestikuliere, type MenschZeichenname, type Zeichenname } from './mensch/zeichen';
+import { gestikuliere, type Zeichenname } from './mensch/zeichen';
 import { alsZustand, ZUSTAENDE, type MenschZustandsname, type Zustandsart, type Zustandsname } from './mensch/zustaende';
 
-export type { MenschZeichenname, MenschZustandsname, Trageart };
+export type { MenschZustandsname, Trageart, Zeichenname };
 
 export interface Menschauftrag { farbe: FigurNummer; guete: Guete }
 
@@ -42,7 +42,7 @@ export interface Menschfigur {
   /** Blinken über jedem Zustand, etwa zwei Sekunden nach der Befreiung. */
   unangreifbar: (an: boolean) => void;
   /** Geste mit Sprechblase. Sie bleibt, solange der Name kommt, und noch kurz danach; `null` beendet sie. */
-  zeichen: (name: MenschZeichenname | null) => void;
+  zeichen: (name: Zeichenname | null) => void;
   aktualisieren: (dt: number) => void;
   entsorgen: () => void;
 }
@@ -100,7 +100,7 @@ export function baueMensch({ farbe, guete }: Menschauftrag): Menschfigur {
     if (bewegt < MESSDAUER) {
       const s = Math.sin(w), c = Math.cos(w);
       gang.schritt(art.gangart, dx * c - dz * s, dx * s + dz * c, dreh, dt);
-    } else gang.schritt(art.gangart, 0, tempo * (art.vorzeichen ?? 1) * dt, dreh, dt);
+    } else gang.schritt(art.gangart, 0, tempo * dt, dreh, dt);
   }
 
   /** Alle paar Sekunden ein Lidschlag, manchmal ein doppelter. */
@@ -120,7 +120,7 @@ export function baueMensch({ farbe, guete }: Menschauftrag): Menschfigur {
     });
     if (lastKraft > 0.001) {
       // Die Hände fassen die Last an den Seiten, egal was die Beine tun.
-      fasse(ablage, last.art, bau, last.groesse.x);
+      fasse(ablage, last.art, bau);
       for (const s of LASTARME[last.art]) for (const k of ['x', 'y', 'z', 'ell', 'kopf', 'raum', 'finger', 'daumen', 'auf'] as const) {
         const f = `hand${s}${k}` as const;
         soll[f] += (ablage[f] - soll[f]) * lastKraft;
@@ -177,16 +177,15 @@ export function baueMensch({ farbe, guete }: Menschauftrag): Menschfigur {
       lastWunsch = wunsch;
       if (objekt === last.objekt) return;
       last.gibAb();
-      if (objekt) last.nimm(objekt, wunsch ?? art.traegt ?? 'bauch', gruppe);
+      if (objekt) last.nimm(objekt, wunsch ?? art.traegt ?? 'schulter', gruppe);
     },
     unangreifbar(an) { blinktAn = an; },
     zeichen(name) {
       if (name === null) { gesteRest = 0; return; }
-      const z = alsZeichen(name);
-      if (z !== geste || gesteRest <= 0) {
-        if (z !== geste) { gesteT = 0; uebergang.wechsle(16); blasengroesse *= 0.4; }
-        geste = z;
-        blase.zeige(z);
+      if (name !== geste || gesteRest <= 0) {
+        if (name !== geste) { gesteT = 0; uebergang.wechsle(16); blasengroesse *= 0.4; }
+        geste = name;
+        blase.zeige(name);
       }
       gesteRest = ZEICHENDAUER;
     },
@@ -205,7 +204,7 @@ export function baueMensch({ farbe, guete }: Menschauftrag): Menschfigur {
       const p = uebergang.rechne(soll, dt);
       lege(ablage, p);
       landung.schritt(ablage, dt);
-      if (!art.blind) ablage.auge *= blinzeln();
+      ablage.auge *= blinzeln();
       gruppe.updateWorldMatrix(true, false);
       koerper.anwenden(ablage, t, dt);
       blase.netz.position.copy(koerper.scheitel);
