@@ -30,6 +30,7 @@ const kisten: Woerterbuch = {
   'kisten.regal.oeffnen': 'Öffnen!',
   'kisten.regal.wartetAria': '{kiste}, antippen zum Aufschließen ({n} Std)',
   'kisten.regal.schliesstAria': '{kiste}, schließt auf, noch {zeit}. Antippen zum Abkürzen.',
+  'kisten.regal.schliesstAriaOhneSteine': '{kiste}, schließt auf, noch {zeit}.',
   'kisten.regal.fertigAria': '{kiste}, fertig. Antippen zum Öffnen.',
   'kisten.regal.eineSchliesst': 'Es schließt schon eine Kiste auf. Die nächste kommt danach dran.',
   'kisten.wahl.titel': '{kiste} öffnen',

@@ -15,6 +15,7 @@ vi.mock('../laufzeit', async () => {
     get inApp() {
       return lage.app;
     },
+    mitEdelsteinen: () => !lage.app,
   };
 });
 vi.mock('./echteGruppe', async (original) => ({
@@ -38,4 +39,17 @@ it.each([
   expect(screen.getByRole('dialog', { name: t('sg.emote.waehlen') })).toBeInTheDocument();
   expect(screen.queryAllByRole('button', { name: t('sg.emote.imShop') })).toHaveLength(zahl);
   expect(screen.queryAllByRole('button', { name: t('sg.emote.mehr') })).toHaveLength(zahl);
+});
+
+it.each([
+  ['in der App ohne', true, 0],
+  ['auf der Webseite mit', false, 1],
+])('Emote-Rad %s Emote gegen Edelsteine', (_name, app, zahl) => {
+  lage.app = app;
+  render(<StartGruppe me={probeKonto({ displayName: 'Pippin' })} onPick={vi.fn()} onHeute={vi.fn()} onBelohnungen={vi.fn()} onShop={vi.fn()} onLernen={vi.fn()} />);
+  fireEvent.click(screen.getByRole('button', { name: t('sg.figur.ich') }));
+  const rad = screen.getByRole('dialog', { name: t('sg.emote.waehlen') });
+  expect(rad.querySelectorAll('[data-preis]')).toHaveLength(zahl);
+  // Die freien Emotes bleiben in beiden Fällen stehen.
+  expect(screen.getByRole('button', { name: t('sg.emote.winken') })).toBeInTheDocument();
 });
