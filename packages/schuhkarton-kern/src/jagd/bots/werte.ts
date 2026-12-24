@@ -34,7 +34,11 @@ export interface AlienStaerke {
   reaktion: Spanne;
   /** So viel vom Laufweg des Opfers rechnet er voraus; 1 wäre genau. */
   vorhalt: Spanne;
-  /** Halbmesser, in dem der Griff danebenliegt. */
+  /**
+   * Halbmesser, in dem der Griff danebenliegt; auf ein stehendes Ziel wirkt nur ein Teil davon. Deshalb trifft es Läufer oft
+   * nicht, wohl aber jeden, der stehen bleibt oder baut. Zielt es besser, muss es für dieselbe Gewinnquote länger ruhen, und
+   * dann hängt die Hand gegen einen Einzelnen fast nur noch herum (mit 0.5 kam nur alle 15 s ein Griff).
+   */
   streuung: number;
   /** Atempause nach einem Griff, zusätzlich zur Pause der Hand. */
   verschnaufen: Spanne;
@@ -44,9 +48,9 @@ export interface AlienStaerke {
   patzer: number;
 }
 export const ALIENS: Record<Staerke, AlienStaerke> = {
-  leicht: { reaktion: [0.6, 1.1], vorhalt: [0, 0.8], streuung: 0.9, verschnaufen: [1.5, 2.7], minispiel: [9.2, 10.4], patzer: 0.5 },
-  mittel: { reaktion: [0.35, 0.7], vorhalt: [0.3, 1.1], streuung: 0.5, verschnaufen: [1.1, 2.2], minispiel: [8.5, 10.5], patzer: 0.3 },
-  schwer: { reaktion: [0.25, 0.5], vorhalt: [0.5, 1.1], streuung: 0.38, verschnaufen: [1.1, 2.1], minispiel: [7.2, 8.6], patzer: 0.15 },
+  leicht: { reaktion: [0.6, 1.1], vorhalt: [-0.4, 0.6], streuung: 1.7, verschnaufen: [2.2, 3.6], minispiel: [9.2, 10.4], patzer: 0.5 },
+  mittel: { reaktion: [0.35, 0.7], vorhalt: [0, 0.8], streuung: 1.3, verschnaufen: [1.1, 2.2], minispiel: [8.5, 10.5], patzer: 0.3 },
+  schwer: { reaktion: [0.25, 0.5], vorhalt: [0, 0.8], streuung: 1.15, verschnaufen: [1.2, 2.2], minispiel: [7.2, 8.6], patzer: 0.15 },
 };
 
 /** Das Wegenetz: Raster und was ein Weg kostet. */
@@ -140,9 +144,10 @@ export const JAGD = {
   anfang: 8,
   /**
    * Die Atempause mal so viel bei 1, 2, 3 Menschen. Einem Einzelnen gilt jeder Griff, der käme sonst nie zum Bauen. Mit dieser
-   * Zahl stellt man ein, wie oft die Menschen gewinnen; auf Bauwerke und Weg-Phase wirkt sie kaum.
+   * Zahl stellt man ein, wie oft die Menschen gewinnen. Reicht 3 für einen Einzelnen nicht, dann lieber `streuung` erhöhen:
+   * Bei 7.8 stimmte die Quote auch, aber das Alien griff nur alle 15 s zu statt alle 8 s, es hing fast nur über dem Karton.
    */
-  atem: [7.8, 2.6, 2.1] as readonly number[],
+  atem: [3, 2, 1.7] as readonly number[],
 } as const;
 
 /** Minispiele: So viele gute Züge braucht jedes, daraus wird das Tempo gerechnet. */
