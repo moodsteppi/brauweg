@@ -159,7 +159,7 @@ export default {
   'golf.bahnen.ohneFilter': 'Ohne Filter zieht das Spiel aus allen Bahnen.',
   'golf.bahnen.keinFilterTreffer': 'Keine Bahn passt - gezogen wird dann aus allen.',
   'golf.bahnen.treffer.eins':
-    '{n} Bahn passt. Reichen sie nicht für alle Löcher, füllt das Spiel mit ähnlich schweren auf.',
+    '{n} Bahn passt. Reicht sie nicht für alle Löcher, füllt das Spiel mit ähnlich schweren auf.',
   'golf.bahnen.treffer.mehr':
     '{n} Bahnen passen. Reichen sie nicht für alle Löcher, füllt das Spiel mit ähnlich schweren auf.',
   'golf.bahnen.mindestens': 'Mindestens {n} Bahnen wählen.',

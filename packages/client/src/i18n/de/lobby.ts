@@ -41,11 +41,7 @@ export default {
   'lobby.nurClan.unter': 'bis 100 Runden',
   'lobby.regeln': 'Regeln',
   'lobby.regeln.standard': 'Standard',
-  /*
-   * Einzahl wortgleich mit der Mehrzahl: So stand es bisher am Bildschirm,
-   * und diese Aufgabe ändert keinen deutschen Wortlaut.
-   */
-  'lobby.sonderregeln.eins': '{n} Sonderregeln',
+  'lobby.sonderregeln.eins': '{n} Sonderregel',
   'lobby.sonderregeln.mehr': '{n} Sonderregeln',
   'lobby.regeln.einstellen': 'Antippen zum Einstellen',
   'lobby.filter.alle': 'Alle',
