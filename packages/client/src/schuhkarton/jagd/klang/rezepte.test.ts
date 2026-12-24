@@ -2,16 +2,20 @@
  * Die Klänge der Fangjagd als Zahlen: saubere Rezepte, richtige Lautheit, Spitze unter dem Begrenzer, und nichts
  * außer der Hand steigt lange an. Wie es wirklich klingt, sagt kein Test; anhören geht mit probe.ts.
  */
+import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
+import { EREIGNIS_FUER, istVerborgen } from '@brauweg/schuhkarton-kern/jagd/sicht';
+import { WEG } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { describe, expect, it } from 'vitest';
 import { instrumentRezept } from '../../klang/musik';
 import { handy, lautheit, wahreSpitze } from '../../klang/messen';
 import { STIMMEN_MUSIK } from '../../klang/pult';
 import { dbFaktor, gleichzeitig, laenge, zufallAus, type Bahn, type Rezept } from '../../klang/schicht';
+import { BAUWERKE, VORFAELLE } from './beispiele';
 import { KLANG_DB, MUSIK_DB, SPITZE_HOECHSTENS, ZIEL } from './aussteuerung';
 import { JAGD_AB, MUSIKSTUFEN, RUHE_NACH, RUHE_UNTER, Stufenwahl, takt, TAKTE, TEMPO } from './musik';
 import { rechne } from './rechnen';
 import { ANLAUF_S, KLAENGE, KLANGNAMEN, STUFEN, WICHTIG_ANLAUF, type Klangname } from './rezepte';
-import { EREIGNISARTEN, klangZu } from './zuordnung';
+import { antwortAuf, EREIGNISARTEN, klaengeZu } from './zuordnung';
 
 const SAATEN = Array.from({ length: 25 }, (_, i) => i + 1);
 const stimmenVon = (r: Rezept): number => gleichzeitig(r.map((s) => ({ von: s.ab, bis: s.ab + s.dauer })));
@@ -110,26 +114,67 @@ describe('Anlauf der Hand', () => {
   });
 });
 
+/** Alles, was ein Gerät von einem Vorfall hören kann: Vorfall, Seite, Bauwerk. */
+const FAELLE = VORFAELLE.flatMap((e) => (['mensch', 'alien'] as const).flatMap((rolle) => (e.art === 'bauwerkBenutzt' ? [...BAUWERKE, undefined] : [undefined])
+  .map((bauwerk) => ({ e, u: { rolle, bauwerk }, name: [e.art, 'weg' in e && e.weg, e.art === 'ende' && (e.ergebnis?.sieger ?? 'niemand'), e.art === 'bauwerkBenutzt' && (bauwerk ?? 'unbekannt')].filter(Boolean).join(' ') }))));
+
 describe('Zuordnung', () => {
-  it('jeder Vorfall aus dem Regelwerk hat seinen Klang', () => {
-    const mehr = { weg: 'klappe', bauwerk: 'leiter', teil: 'brett', sieger: 'alien' } as const;
-    for (const art of EREIGNISARTEN) expect(klangZu({ art, ...mehr }, 'mensch'), art).not.toBeNull();
+  it('kennt genau die Ereignisse des Kerns', () => {
+    expect([...EREIGNISARTEN].sort()).toEqual(Object.keys(EREIGNIS_FUER).sort());
+  });
+
+  it('jeder Vorfall klingt oder steht mit Grund als bewusst stumm da', () => {
+    const stumm = new Set<string>();
+    for (const { e, u, name } of FAELLE) {
+      const a = antwortAuf(e, u);
+      if (typeof a === 'object' && 'stumm' in a) { stumm.add(name); expect(a.stumm.length, name).toBeGreaterThan(20); expect(klaengeZu(e, u)).toEqual([]); }
+      else expect(klaengeZu(e, u).length, name).toBeGreaterThan(0);
+    }
+    // Wer hier etwas ergänzt, hat entschieden, dass es still bleibt.
+    expect([...stumm].sort()).toEqual(['bauwerkBenutzt rampe', 'bauwerkBenutzt unbekannt', 'ende niemand', 'nachschubAngekuendigt tasche']);
   });
 
   it('jeder Klang wird gebraucht: von einem Vorfall oder einem Zustand', () => {
-    const da = new Set<string | null>(['zug_rattert', 'haemmern', 'aufschrauben', 'zappeln']);
-    for (const art of EREIGNISARTEN) for (const rolle of ['mensch', 'alien'] as const) for (const sieger of ['mensch', 'alien'] as const) {
-      for (const weg of ['klappe', 'zug', 'automat', 'tasche'] as const) da.add(klangZu({ art, weg, sieger }, rolle));
-      for (const bauwerk of ['leiter', 'hakenseil', 'sprungfeder', 'rampe', 'ballonkorb', 'blinklampe', 'pappdach'] as const) da.add(klangZu({ art, bauwerk }, rolle));
-      for (const teil of ['knopf', 'brett']) da.add(klangZu({ art, teil }, rolle));
-    }
+    const da = new Set<string>(['zug_rattert', 'haemmern', 'aufschrauben', 'zappeln', ...FAELLE.flatMap(({ e, u }) => klaengeZu(e, u))]);
     expect(KLANGNAMEN.filter((n) => !da.has(n))).toEqual([]);
   });
 
   it('das Ende klingt je Seite anders', () => {
-    const klang = (sieger: 'mensch' | 'alien', rolle: 'mensch' | 'alien'): string | null => klangZu({ art: 'ende', sieger }, rolle);
-    expect([klang('mensch', 'mensch'), klang('alien', 'mensch'), klang('alien', 'alien'), klang('mensch', 'alien')])
+    const klang = (sieger: 'menschen' | 'alien', rolle: 'mensch' | 'alien') => klaengeZu({ art: 'ende', ergebnis: { sieger, grund: 'zeitUm' } }, { rolle });
+    expect([klang('menschen', 'mensch'), klang('alien', 'mensch'), klang('alien', 'alien'), klang('menschen', 'alien')].flat())
       .toEqual(['sieg_mensch', 'niederlage_mensch', 'sieg_alien', 'niederlage_alien']);
+  });
+
+  it('jeder Anlass ruft anders', () => {
+    const rufe = VORFAELLE.filter((e) => e.art === 'alienRuf').flatMap((e) => klaengeZu(e, { rolle: 'mensch' }));
+    expect(new Set(rufe).size).toBe(5);
+  });
+
+  it('Neues aus einem neueren Server bleibt still, statt zu werfen', () => {
+    for (const e of [{ art: 'gibtsnicht' }, { art: 'toString' }, { art: 'alienRuf', spiel: 'neu' }, { art: 'nachschubAngekuendigt', weg: 'neu' }]) expect(klaengeZu(e as never, { rolle: 'mensch' })).toEqual([]);
+  });
+
+  it('solange das Alien weg ist, hört es genau das, was auch der Kern ihm noch schickt', () => {
+    const { welt } = new Runde({ startwert: 1, sitze: [{ rolle: 'alien', name: 'A', bot: false }, { rolle: 'mensch', name: 'M', bot: false }] });
+    welt.alien.pflicht = { stufe: 'weg', spiel: 'kessel', seit: 0, aufgabe: null, nr: 0, zugUm: 0, gesperrtBis: 0, fertigUm: null, stand: [] };
+    for (const { e, u, name } of FAELLE) for (const k of klaengeZu(e, u)) expect(KLAENGE[k].imHaus ?? false, `${name}: ${k}`).toBe(!istVerborgen(welt, e));
+  });
+});
+
+describe('Schritte des Alien', () => {
+  const teile = (name: Klangname, zeiten: readonly number[]): number[] => {
+    const x = rechne(KLAENGE[name].baue(zufallAus(1)), dbFaktor(KLANG_DB[name]!));
+    return zeiten.map((t) => { const s = x.slice(t * 48000, (t + 0.3) * 48000); return lautheit([s, s], 0.3); });
+  };
+  it('gehen leiser weg und kommen lauter zurück, Schritt für Schritt', () => {
+    const weg = teile('schritte_weg', [0.55, 0.95, 1.35, 1.75]), zurueck = teile('schritte_zurueck', [0, 0.5, 0.98, 1.44, 1.88]);
+    for (let i = 1; i < weg.length; i += 1) expect(weg[i]).toBeLessThan(weg[i - 1]! - 3);
+    for (let i = 1; i < zurueck.length; i += 1) expect(zurueck[i]).toBeGreaterThan(zurueck[i - 1]! + 2);
+  });
+  it('passen in ihre Stufe: Danach käme schon der nächste Klang', () => {
+    expect(laenge(KLAENGE.schritte_weg.baue(zufallAus(1)))).toBeLessThan(WEG.dauer.geht + 0.2);
+    expect(laenge(KLAENGE.schritte_zurueck.baue(zufallAus(1)))).toBeLessThan(WEG.dauer.kommt);
+    for (const s of ['kessel', 'fliege', 'suppe', 'kabel', 'socken'] as const) expect(laenge(KLAENGE[`ruf_${s}`].baue(zufallAus(1)))).toBeLessThan(WEG.dauer.ruf);
   });
 });
 

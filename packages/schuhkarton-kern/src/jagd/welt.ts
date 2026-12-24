@@ -20,7 +20,7 @@ export function neueWelt(sitze: readonly Sitz[]): Welt {
     alien: {
       sitz: sitze.find((s) => s.rolle === 'alien')!.nr,
       hand: { ...HANDSTART }, handZiel: { x: HANDSTART.x, z: HANDSTART.z }, greift: false, anlauf: null, traegt: null, reisst: null,
-      klopft: null, schuettelt: null, griffPause: 0, klopfPause: 0, schuettelPause: 0, fehlgriffBis: 0, geblendetBis: 0, tasche: [],
+      klopft: null, schuettelt: null, griffPause: 0, klopfPause: 0, schuettelPause: 0, fehlgriffBis: 0, geblendetBis: 0, tasche: [], pflicht: null,
     },
     teile: [],
     baustellen: [],

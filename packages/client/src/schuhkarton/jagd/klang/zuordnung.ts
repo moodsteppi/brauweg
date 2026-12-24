@@ -1,65 +1,96 @@
 /**
- * Übersetzt die Vorfälle der Fangjagd (Regelwerk, Abschnitt 11) in Klänge.
+ * Übersetzt die Vorfälle der Fangjagd in Klänge.
  *
- * Die Typen stehen hier noch einmal, weil es `schuhkarton-kern/src/jagd/typen.ts` beim Schreiben noch nicht
- * gab. Sie beschreiben nur, was der Klang wirklich liest; ein Ereignis des Kerns mit mehr Feldern passt.
+ * Die Typen kommen aus dem Regelkern und stehen hier absichtlich NICHT noch einmal. Bis zum 23.12.2026 gab es eine
+ * Abschrift; sie las `bauwerk` und `sieger`, wo der Kern `id` und `ergebnis` schickt. Beide Klänge blieben stumm, und
+ * keine Prüfung merkte es. Jetzt bricht ein falscher Feldname die Typprüfung, ein Ereignis ohne Eintrag ebenso.
+ *
+ * Still bleiben darf ein Vorfall nur mit Grund: `{ stumm: '…' }`.
  */
+import type { BauwerkArt, EreignisInhalt, NachschubWeg, Rolle, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import type { Stimmung } from '../../klang';
 import type { Klangname } from './rezepte';
 
-export const EREIGNISARTEN = [
-  'nachschubAngekuendigt', 'nachschubDa', 'teilGenommen', 'teilAbgelegt', 'baustelle', 'teilEingelegt', 'bauwerkFertig',
-  'bauwerkBenutzt', 'bauwerkWackelt', 'bauwerkAbgerissen', 'griffAnlauf', 'fehlgriff', 'gegriffen', 'entwischt', 'imGlas',
-  'befreit', 'endgueltig', 'geklopft', 'schuettelnAngekuendigt', 'geschuettelt', 'geblendet', 'sprung', 'landung',
-  'entkommen', 'endspurt', 'ende',
-] as const;
-export type Ereignisart = (typeof EREIGNISARTEN)[number];
-export type NachschubWeg = 'klappe' | 'zug' | 'automat' | 'tasche';
-export type BauwerkArt = 'leiter' | 'hakenseil' | 'sprungfeder' | 'rampe' | 'ballonkorb' | 'blinklampe' | 'pappdach';
-export type Rolle = 'mensch' | 'alien';
+export type { BauwerkArt, NachschubWeg, Rolle, SpielArt };
+export type JagdEreignis = EreignisInhalt;
+export type Ereignisart = EreignisInhalt['art'];
 
-export interface JagdEreignis {
-  art: Ereignisart;
-  /** Bei nachschubAngekuendigt und nachschubDa. */
-  weg?: NachschubWeg;
-  /** Bei bauwerkBenutzt: die ART des Bauwerks, nicht seine Nummer. */
+/** Was zum Klang gehört, aber nicht im Ereignis steht. */
+export interface Umstand {
+  rolle: Rolle;
+  /** Bei bauwerkBenutzt: welche Art zu der Nummer gehört. Leer, wenn dieses Gerät das Bauwerk nie gesehen hat. */
   bauwerk?: BauwerkArt;
-  /** Bei teilGenommen: Ein Knopf klimpert, alles andere raschelt. */
-  teil?: string;
-  /** Bei griffAnlauf: Länge in s. Am besetzten Glas 0,9 statt 0,45. */
-  dauer?: number;
-  /** Bei ende. */
-  sieger?: Rolle | null;
+}
+export interface Stumm { stumm: string }
+export type Antwort = Klangname | readonly Klangname[] | Stumm;
+type Zuordnung = { readonly [A in Ereignisart]: Antwort | ((e: Extract<EreignisInhalt, { art: A }>, u: Umstand) => Antwort) };
+
+const ANGEKUENDIGT: Record<NachschubWeg, Antwort> = {
+  klappe: 'klappe_klappert', zug: 'zug_pfeift', automat: 'automat',
+  tasche: { stumm: 'Was dem Alien aus der Tasche fällt, kündigt sich nicht an: Der Fehlgriff davor ist die Ankündigung.' },
+};
+const BENUTZT: Record<BauwerkArt, Antwort> = {
+  leiter: 'leiter', hakenseil: 'seil', sprungfeder: 'feder', ballonkorb: 'ballon', blinklampe: 'blinklampe', pappdach: 'dach_haelt',
+  rampe: { stumm: 'Über die Rampe läuft man; ein eigener Klang je Betreten wäre bei drei Leuten ein Dauergeräusch.' },
+};
+const RUF: Record<SpielArt, Klangname> = {
+  kessel: 'ruf_kessel', fliege: 'ruf_fliege', suppe: 'ruf_suppe', kabel: 'ruf_kabel', socken: 'ruf_socken',
+};
+
+export const ZUORDNUNG: Zuordnung = {
+  nachschubAngekuendigt: (e) => ANGEKUENDIGT[e.weg],
+  nachschubDa: (e) => (e.weg === 'klappe' ? 'paeckchen_faellt' : 'teil_faellt'),
+  // Ein Knopf klimpert, alles andere raschelt.
+  teilGenommen: (e) => (e.teil === 'knopf' ? 'knopf' : 'teil_nehmen'),
+  teilAbgelegt: 'teil_ablegen',
+  baustelle: 'baustelle',
+  teilEingelegt: 'teil_einlegen',
+  bauwerkFertig: 'bauwerk_fertig',
+  bauwerkBenutzt: (_e, u) => (u.bauwerk ? BENUTZT[u.bauwerk] : { stumm: 'Dieses Bauwerk hat das Gerät nie gesehen; ein geratener Klang wäre falsch.' }),
+  bauwerkWackelt: 'wackeln',
+  bauwerkAbgerissen: 'abriss',
+  griffAnlauf: 'griff_anlauf',
+  fehlgriff: 'fehlgriff',
+  gegriffen: 'gegriffen',
+  entwischt: 'entwischt',
+  imGlas: 'glas_zu',
+  befreit: 'befreit',
+  endgueltig: 'endgueltig',
+  geklopft: 'klopfen',
+  schuettelnAngekuendigt: 'schuetteln_warnung',
+  geschuettelt: 'schuetteln',
+  geblendet: 'blinklampe',
+  sprung: 'sprung',
+  landung: 'landung',
+  entkommen: 'entkommen',
+  alienRuf: (e) => RUF[e.spiel],
+  alienGeht: ['aufstehen', 'schritte_weg'],
+  alienKommt: 'schritte_zurueck',
+  alienDa: 'hinsetzen',
+  spielZug: (e) => (e.gut ? 'spiel_gut' : 'spiel_fehler'),
+  spielFertig: 'spiel_geschafft',
+  endspurt: 'endspurt',
+  ende: (e, u) => {
+    const sieger = e.ergebnis?.sieger;
+    if (!sieger) return { stumm: 'Abgebrochen: Niemand hat gewonnen oder verloren.' };
+    return `${(sieger === 'alien') === (u.rolle === 'alien') ? 'sieg' : 'niederlage'}_${u.rolle}`;
+  },
+};
+
+export const EREIGNISARTEN = Object.keys(ZUORDNUNG) as readonly Ereignisart[];
+
+export function antwortAuf(e: JagdEreignis, u: Umstand): Antwort {
+  // Ein neuerer Server darf Vorfälle melden, die dieses Gerät nicht kennt.
+  if (!Object.hasOwn(ZUORDNUNG, e.art)) return { stumm: 'unbekannt' };
+  // Dass Eintrag und Ereignis zusammengehören, sieht der Übersetzer in der Tafel oben, hier nicht mehr.
+  const z = ZUORDNUNG[e.art] as Antwort | ((e: JagdEreignis, u: Umstand) => Antwort);
+  return typeof z === 'function' ? z(e, u) : z;
 }
 
-const ANGEKUENDIGT: Record<NachschubWeg, Klangname | null> = {
-  klappe: 'klappe_klappert', zug: 'zug_pfeift', automat: 'automat',
-  // Was dem Alien aus der Tasche fällt, kündigt sich nicht an: Der Fehlgriff davor ist die Ankündigung.
-  tasche: null,
-};
-const BENUTZT: Record<BauwerkArt, Klangname | null> = {
-  leiter: 'leiter', hakenseil: 'seil', sprungfeder: 'feder', ballonkorb: 'ballon', blinklampe: 'blinklampe', pappdach: 'dach_haelt',
-  // Über die Rampe läuft man; ein eigener Klang je Betreten wäre bei drei Leuten ein Dauergeräusch.
-  rampe: null,
-};
-const EINFACH: Partial<Record<Ereignisart, Klangname>> = {
-  teilAbgelegt: 'teil_ablegen', baustelle: 'baustelle', teilEingelegt: 'teil_einlegen', bauwerkFertig: 'bauwerk_fertig',
-  bauwerkWackelt: 'wackeln', bauwerkAbgerissen: 'abriss', griffAnlauf: 'griff_anlauf', fehlgriff: 'fehlgriff',
-  gegriffen: 'gegriffen', entwischt: 'entwischt', imGlas: 'glas_zu', befreit: 'befreit', endgueltig: 'endgueltig',
-  geklopft: 'klopfen', schuettelnAngekuendigt: 'schuetteln_warnung', geschuettelt: 'schuetteln', geblendet: 'blinklampe',
-  sprung: 'sprung', landung: 'landung', entkommen: 'entkommen', endspurt: 'endspurt',
-};
-
-/** `null`, wenn der Vorfall still bleibt. `rolle` entscheidet am Ende, ob man gewonnen oder verloren hat. */
-export function klangZu(e: JagdEreignis, rolle: Rolle): Klangname | null {
-  switch (e.art) {
-    case 'nachschubAngekuendigt': return e.weg ? ANGEKUENDIGT[e.weg] ?? null : null;
-    case 'nachschubDa': return e.weg === 'klappe' ? 'paeckchen_faellt' : 'teil_faellt';
-    case 'teilGenommen': return e.teil === 'knopf' ? 'knopf' : 'teil_nehmen';
-    case 'bauwerkBenutzt': return e.bauwerk ? BENUTZT[e.bauwerk] ?? null : null;
-    case 'ende': return e.sieger ? `${e.sieger === rolle ? 'sieg' : 'niederlage'}_${rolle}` : null;
-    default: return EINFACH[e.art] ?? null;
-  }
+export function klaengeZu(e: JagdEreignis, u: Umstand): readonly Klangname[] {
+  // Leer bei einem Weg, Spiel oder Bauwerk, das erst ein neuerer Server kennt.
+  const a = antwortAuf(e, u) as Antwort | undefined;
+  return !a ? [] : typeof a === 'string' ? [a] : 'stumm' in a ? [] : a;
 }
 
 /** Das Alien kommentiert, was seiner Hand widerfährt. Beim Anlauf schweigt es (siehe klang.ts). */
