@@ -46,6 +46,7 @@ import { requireClubMember } from '../clubs/service.js';
 import type { AdminListe } from '../admin.js';
 import type { HausspielerTarnung } from '../hausrunden.js';
 import { APP_ORIGIN } from '../http/app.js';
+import { FUNK_ANFANG, funkBremse, type FunkStand } from './funkbremse.js';
 import {
   ENVELOPE_VERSION,
   type ClientMessage,
@@ -88,17 +89,6 @@ const KARTFUNK_WERTE = 8 * 40;
  * (client/src/minispiele/brolegends/funk.ts, WERTE_MAX).
  */
 const BROLEGENDS_WERTE = 800;
-/**
- * Bremse des Kartfunks: ein Guthaben, das alle `KARTFUNK_ABSTAND_MS` um einen Funk waechst, hoechstens auf
- * `KARTFUNK_STOSS`. Planmaessig kommt der Funk 30-mal je Sekunde (seit dem 08.12.2026, vorher 15), dazu ein
- * Ereignis ausser der Reihe; 40 je Sekunde laesst dafuer Luft, und mehr ist kein Funk mehr.
- *
- * Bis zum 08.12.2026 stand hier ein fester Mindestabstand von 40 ms. Der warf genau die Nachrichten weg,
- * die nach einem kurzen Stocken im Handynetz dicht hintereinander ankommen — auch die mit einem gezuendeten
- * Item, das drueben dann nie flog. Das Guthaben laesst einen kurzen Stoss durch und bremst trotzdem Dauerfeuer.
- */
-const KARTFUNK_ABSTAND_MS = 25;
-const KARTFUNK_STOSS = 8;
 
 interface Connection {
   readonly socket: WebSocket;
@@ -126,10 +116,8 @@ interface Connection {
   letzterEmote: number;
   /** Wann diese Verbindung zuletzt einen Takt-Herzschlag abgesetzt hat. */
   letzterTakt: number;
-  /** Wann das Funkguthaben zuletzt aufgefuellt wurde (siehe `KARTFUNK_ABSTAND_MS`). */
-  letzterFunk: number;
-  /** So viele Kartfunk-Nachrichten darf diese Verbindung gerade noch absetzen. */
-  funkGuthaben: number;
+  /** Stand der Kartfunk-Bremse (funkbremse.ts). */
+  funk: FunkStand;
   /** Wann diese Verbindung zuletzt eine Reaktion abgesetzt hat. */
   letzteReaktion: number;
   /**
@@ -444,6 +432,13 @@ export interface GatewayOptions {
   readonly push?: {
     partieGestartet(laufzeit: Pick<PartyRuntime, 'get'>, tableId: string): void;
   };
+  /**
+   * Uhr der Kartfunk-Bremse, Vorgabe `Date.now`. Injizierbar, weil sich das
+   * Guthaben sonst waehrend des Tests nachfuellt: Am 24.12.2026 kamen auf
+   * einem vollen CI-Rechner 15 statt hoechstens 12 Funke durch, ohne dass an
+   * der Bremse etwas falsch war.
+   */
+  readonly funkUhr?: () => number;
 }
 
 export class Gateway {
@@ -459,6 +454,7 @@ export class Gateway {
   private readonly admins: GatewayOptions['admins'];
   private readonly appInhalt: AppInhalt;
   private readonly push: GatewayOptions['push'];
+  private readonly funkUhr: () => number;
 
   constructor(
     server: Server,
@@ -475,6 +471,7 @@ export class Gateway {
     this.appInhalt = options.appInhalt ?? APP_INHALT_WIE_WEB;
     this.admins = options.admins;
     this.push = options.push;
+    this.funkUhr = options.funkUhr ?? Date.now;
     this.lookupSession =
       options.lookupSession ?? ((token) => sessionFromToken(this.db, token));
     // maxPayload: ohne Grenze nimmt ws bis 100 MiB je Nachricht an - ein
@@ -668,8 +665,7 @@ export class Gateway {
         letzteReaktion: 0,
         letztesMotiv: 0,
         letzterTakt: 0,
-        letzterFunk: 0,
-        funkGuthaben: KARTFUNK_STOSS,
+        funk: FUNK_ANFANG,
         sichtStand: null,
         /* Bis zum `join` gilt die vorsichtigste Annahme: alles vollstaendig. */
         moduleVersion: 1,
@@ -1041,14 +1037,9 @@ export class Gateway {
     message: Extract<ClientMessage, { type: 'kartfunk' }>,
   ): void {
     if (connection.tableId !== message.tableId) return;
-    const jetzt = Date.now();
-    const zuwachs = Math.floor((jetzt - connection.letzterFunk) / KARTFUNK_ABSTAND_MS);
-    if (zuwachs > 0) {
-      connection.funkGuthaben = Math.min(KARTFUNK_STOSS, connection.funkGuthaben + zuwachs);
-      connection.letzterFunk = jetzt;
-    }
-    if (connection.funkGuthaben < 1) return;
-    connection.funkGuthaben -= 1;
+    const { durch, stand } = funkBremse(connection.funk, this.funkUhr());
+    connection.funk = stand;
+    if (!durch) return;
 
     const party = this.runtime.get(message.tableId);
     // BroLegends nimmt denselben Kanal (Welt des Gastgebers, Eingaben des Gasts); jedes Spiel hat seine Obergrenze.

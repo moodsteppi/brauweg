@@ -111,8 +111,11 @@ test('ein Kartrennen nimmt weiter höchstens 320 Zahlen an', async (t) => {
 });
 
 /** Zwei Geräte an einem Kart-Tisch, beide in der Partie. */
-async function kartTisch(t: { after: (f: () => void) => void }): Promise<{ a: TestClient; b: TestClient; tableId: string }> {
-  const h = await startHarness();
+async function kartTisch(
+  t: { after: (f: () => void) => void },
+  gatewayOptions: Parameters<typeof startHarness>[2] = {},
+): Promise<{ a: TestClient; b: TestClient; tableId: string }> {
+  const h = await startHarness({}, 0, gatewayOptions);
   t.after(() => h.close());
   const anna = await createVerifiedAccount(h.ctx, 'Anna');
   const bert = await createVerifiedAccount(h.ctx, 'Bert');
@@ -148,16 +151,40 @@ test('Netz-Ausgleich: das Echo kommt nur zum Absender zurück, die Laufzeit geht
   assert.equal(b.messages('kartecho').length, 0);
 });
 
+/**
+ * Wartet, bis alles, was Anna bisher geschickt hat, abgearbeitet und bei Bert
+ * angekommen ist — ohne feste Wartezeit. Das Gateway arbeitet je Verbindung der
+ * Reihe nach: Die Ablehnung einer ungültigen Nachricht kommt erst, wenn alles
+ * davor durch ist. Erst Anna (ihre Funke sind verarbeitet), dann Bert (die
+ * weitergereichten liegen auf seiner Leitung vor seiner Ablehnung).
+ */
+async function allesAngekommen(a: TestClient, b: TestClient): Promise<void> {
+  for (const wer of [a, b]) {
+    const vorher = wer.messages('error').length;
+    wer.raw({ type: 'marke' });
+    await wer.waitFor(() => wer.messages('error').length > vorher, `Marke bei ${wer.name}`, 30_000);
+  }
+}
+
 test('Funk 30-mal je Sekunde: ein kurzer Stoß kommt ganz an, Dauerfeuer wird gebremst', async (t) => {
-  const { a, b, tableId } = await kartTisch(t);
+  // Die Uhr der Bremse steht, solange der Test sie nicht stellt. Gegen die echte Zeit füllte sich das Guthaben
+  // nach, während ein voller CI-Rechner die sechzig Funke noch abarbeitete (24.12.2026: 15 statt höchstens 12).
+  // Die Bremse selbst prüft funkbremse.test.ts; hier geht es darum, dass das Gateway sie befragt.
+  let uhr = 1_000_000;
+  const { a, b, tableId } = await kartTisch(t, { funkUhr: () => uhr });
+  const funke = async (anzahl: number): Promise<number> => {
+    const vorher = b.messages('kartfunk').length;
+    for (let i = 0; i < anzahl; i += 1) a.raw({ v: ENVELOPE_VERSION, game: 'kart', type: 'kartfunk', tableId, zeit: 1 + i / 1000, d: [0, i] });
+    await allesAngekommen(a, b);
+    return b.messages('kartfunk').length - vorher;
+  };
+
   // Fünf Funke auf einmal — wie nach einem Stocken im Handynetz. Die alte Sperre (40 ms) ließ nur den ersten durch.
-  for (let i = 0; i < 5; i += 1) a.raw({ v: ENVELOPE_VERSION, game: 'kart', type: 'kartfunk', tableId, zeit: 1 + i / 30, d: [0, i] });
-  await b.waitFor(() => b.messages('kartfunk').length >= 5, 'Stoß bei Bert', 30_000);
-  // Leerlaufen lassen, dann sechzig auf einmal: Mehr als das Guthaben (8) kommt nicht durch.
-  await new Promise((r) => setTimeout(r, 400));
-  const vorher = b.messages('kartfunk').length;
-  for (let i = 0; i < 60; i += 1) a.raw({ v: ENVELOPE_VERSION, game: 'kart', type: 'kartfunk', tableId, zeit: 5 + i / 1000, d: [0, i] });
-  await new Promise((r) => setTimeout(r, 400));
-  const durch = b.messages('kartfunk').length - vorher;
-  assert.ok(durch >= 8 && durch <= 12, `durchgelassen: ${durch}`);
+  assert.equal(await funke(5), 5, 'der Stoß kommt ganz an');
+  // Guthaben wieder voll, dann sechzig auf einmal: Mehr als das Guthaben (8) kommt nicht durch.
+  uhr += 1000;
+  assert.equal(await funke(60), 8, 'Dauerfeuer wird gebremst');
+  // Und danach geht es im Takt der Uhr weiter: 100 ms sind vier Funke.
+  uhr += 100;
+  assert.equal(await funke(60), 4, 'das Guthaben wächst mit der Zeit nach');
 });
