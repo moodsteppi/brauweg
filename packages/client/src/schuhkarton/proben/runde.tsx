@@ -17,7 +17,7 @@ import { TAKT } from '@brauweg/schuhkarton-kern/werte';
 import '@fontsource-variable/nunito';
 import '../../styles.css';
 import '../schuhkarton.css';
-import { kopfAus, type Kopf } from '../netz';
+import { kopfAus, type Kopf } from '../oberflaeche/spiel/kopf';
 import { Spielflaeche } from '../oberflaeche/spiel/Spielflaeche';
 import { Spielablauf } from '../spielablauf';
 import type { Szene } from '../szene';

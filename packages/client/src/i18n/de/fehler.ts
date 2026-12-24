@@ -253,6 +253,8 @@ export default {
   // Zusatzpakete (22.09.2026, server/src/inhaltspakete.ts): Wer den Tisch
   // aufmacht, braucht das Paket — wer mitspielt, nicht.
   'error.inhaltspaketFehlt': 'Dieses Spielpaket gehört dir noch nicht. Du findest es im Shop unter „Spielpakete“ - mitspielen können alle ohne Kauf.',
+  // Dieselbe Absage in der App: ohne Shop und ohne Kauf (Apple 3.1.1), siehe `tischFehler`.
+  'error.inhaltspaketFehltApp': 'Dieses Spielpaket ist noch nicht freigeschaltet.',
   // Quick-Play und Favoriten (28.11.2026, server/src/schnellspiel.ts).
   'error.schnellspielLaufenderTisch': 'Du bist noch in einer Runde. Spiel sie erst zu Ende.',
   'error.schnellspielKeinSpiel': 'Für Quick-Play ist hier gerade kein Spiel ausgewählt.',

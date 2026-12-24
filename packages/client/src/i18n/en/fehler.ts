@@ -224,6 +224,8 @@ export default {
   'error.packNotForSale': "This isn't for sale yet.",
   'error.inhaltspaketFehlt':
     "You don't own this game pack yet. You'll find it in the shop under “Game Packs” - everyone can play along without buying it.",
+  // In der App ohne Shop und ohne Kauf (Apple 3.1.1), siehe `tischFehler`.
+  'error.inhaltspaketFehltApp': 'This game pack is not unlocked yet.',
   // Flying Bro (packages/server/src/flyingbro.ts)
   'error.flyingbroLevelUnbekannt': "This level doesn't exist.",
   'error.flyingbroNichtFreigeschaltet': 'Beat the previous level first.',

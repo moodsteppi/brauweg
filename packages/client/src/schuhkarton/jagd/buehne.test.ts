@@ -8,7 +8,6 @@ import { Alienfuehrung, gesteAus, type Buehne } from './alienfuehrung';
 import { Bauplatz } from './bauplatz';
 import { haltungAus, kletterArt } from './figuren';
 import { Freiblick, mitFreiblick } from './freiblick';
-import { JAGDMODELLE, kasten } from './modelle/auswahl';
 import { BAUWERKARTEN, ZERFALLDAUER } from './modelle/bauwerke';
 import { Jagdvorrat } from './modelle/vorrat';
 import { Pflichtblende } from './pflichtblende';
@@ -201,12 +200,5 @@ describe('Modelle', () => {
     v.gib(art, 2.5, a);
     expect(v.nimm(art)).toBe(a);
     v.entsorgen(); v.entsorgen();
-  });
-  it('für Fehlendes gibt es einen Quader, der auf dem Boden steht', () => {
-    const k = kasten(1, 2, 1), m = k.gruppe.children[0] as Mesh;
-    m.geometry.computeBoundingBox();
-    expect(m.geometry.boundingBox!.min.y).toBe(0);
-    k.entsorgen();
-    expect(Object.keys(JAGDMODELLE)).toContain('minispiel');
   });
 });

@@ -264,7 +264,7 @@ export default {
   'sg.neu.anfragen': 'Anfragen',
   'sg.neu.nichtGefunden': 'Nicht gefunden?',
   'sg.neu.schickLink': 'Schick einen Link, wer ihn öffnet, ist dabei',
-  'sg.freund.inGruppe.eins': 'In einer Gruppe mit {n} Spielern',
+  'sg.freund.inGruppe.eins': 'In einer Gruppe mit {n} Spieler',
   'sg.freund.inGruppe.mehr': 'In einer Gruppe mit {n} Spielern',
   'sg.freund.online': 'Online · im Hub',
   'sg.freund.offline': 'Offline',

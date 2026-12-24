@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import type { Aktion, BauwerkArt, MenschId, TeilArt, Zeichen } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { WEG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { t } from '../../../i18n';
 import { fuehle, vibrationAn } from '../../oberflaeche/spiel/fuehlbar';
@@ -42,10 +43,16 @@ type Feld = 'baurad' | 'zeichen' | 'menue';
 
 const ZEICHENFELD_MS = 5000;
 
-export function Hinweiszeile({ hinweis }: { hinweis: Hinweis }): ReactNode {
+/** So lange darf die Hand noch zu Ende bringen, was sie tut. Läuft vom ersten Blick an von selbst weiter, sonst ruckte es mit jeder Sicht. */
+function Rufuhr({ quelle }: { quelle: Spielquelle }): ReactNode {
+  const [alter] = useState(() => { const s = quelle.sicht(), seit = s?.alien.pflicht?.eigen?.seit; return s && seit !== undefined ? Math.max(0, s.zeit - seit) : 0; });
+  return <i className="skj-rufuhr" aria-hidden="true" style={{ animationDuration: `${WEG.dauer.ruf}s`, animationDelay: `${-alter}s` }} />;
+}
+
+function Hinweiszeile({ hinweis, quelle }: { hinweis: Hinweis; quelle: Spielquelle }): ReactNode {
   return (
     <p key={hinweis.text} className="skj-hinweis" data-ton={hinweis.ton} role={hinweis.ton === 'ruhig' ? 'status' : 'alert'}>
-      {hinweis.spiel && <RufBild spiel={hinweis.spiel} />}<span>{hinweisSatz(hinweis)}</span>
+      {hinweis.spiel && <RufBild spiel={hinweis.spiel} />}<span>{hinweisSatz(hinweis)}</span>{hinweis.spiel && <Rufuhr quelle={quelle} />}
     </p>
   );
 }
@@ -136,7 +143,7 @@ export function Anzeige({ quelle, verbunden, geist, tu, springen, onWaehle, onSe
           {mensch && <Leben n={mensch.leben} />}
         </div>
         <Uebersicht lage={lage} name={name} />
-        {!verbunden ? <p className="skj-hinweis" data-ton="ruhig" role="status"><span>{t('schuhkarton.spiel.verbindungWeg')}</span></p> : hinweis && <Hinweiszeile hinweis={hinweis} />}
+        {!verbunden ? <p className="skj-hinweis" data-ton="ruhig" role="status"><span>{t('schuhkarton.spiel.verbindungWeg')}</span></p> : hinweis && <Hinweiszeile hinweis={hinweis} quelle={quelle} />}
 
         {dabei && <Habe tasche={mensch.tasche} haende={mensch.haende} knoepfe={mensch.knoepfe} />}
         {dabei && feld !== 'baurad' && (

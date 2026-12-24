@@ -57,4 +57,16 @@ describe('Lücken in Texten', () => {
     expect(tn('probe.x', 2)).toBe('probe.x.mehr');
     expect(tf('probe.y', { n: 3 })).toBe('probe.y');
   });
+
+  // Diese Einzahlen standen bis zum 24.12.2026 in der Mehrzahl („1 Partien").
+  it('deutsche Einzahl steht bei 1 auch wirklich in der Einzahl', () => {
+    setzeSprachwahl('de');
+    expect(tn('profil.trophaeen.partien', 1)).toBe('1 Partie');
+    expect(tn('profil.trophaeen.partien', 2)).toBe('2 Partien');
+    expect(tn('lobby.sonderregeln', 1)).toBe('1 Sonderregel');
+    expect(tn('spielwahl.mitStimmen', 1, { zeile: 'Solo' })).toBe('Solo · 1 Stimme');
+    expect(tn('sg.freund.inGruppe', 1)).toBe('In einer Gruppe mit 1 Spieler');
+    expect(tn('feldherr.einstieg.besetzt', 1, { belegt: 1 })).toBe('1 von 1 Platz besetzt');
+    expect(tn('golf.bahnen.treffer', 1)).toMatch(/^1 Bahn passt\. Reicht sie nicht/);
+  });
 });

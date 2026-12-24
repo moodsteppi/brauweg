@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { holeEinstellungen, setzeEinstellungen } from '../../../klang';
-import { kopfAus, type Kopf } from '../../netz';
+import { kopfAus, type Kopf } from './kopf';
 import { Spielablauf } from '../../spielablauf';
 import { Anzeige, type AnzeigeProps, type Tasten } from './Anzeige';
 import { lageAus } from './anzeigelage';

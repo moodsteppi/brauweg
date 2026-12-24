@@ -1,6 +1,6 @@
 /** Wer spielt was: Plätze im Warteraum mit ihrer Farbe und der Rollentausch nach der Runde. */
-import type { AlienWahl, Lobby } from '@brauweg/schuhkarton-kern/protokoll';
-import type { MenschId, Rolle, Sitz } from '@brauweg/schuhkarton-kern/typen';
+import type { AlienWahl, Lobby } from '@brauweg/schuhkarton-kern/jagd/protokoll';
+import type { MenschId, Rolle, Sitz } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 export type Rollenwahl = Rolle | 'zufall';
 

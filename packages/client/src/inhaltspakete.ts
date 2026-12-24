@@ -93,5 +93,5 @@ export function useInhaltsSperren(spiel: string): (feld: string, wert: string) =
 export function tischFehler(fehler: unknown, sonst: string, app: boolean = inApp): string {
   const f = fehler as { code?: unknown; messageKey?: unknown } | null;
   if (f?.code !== 'inhaltspaketFehlt' || typeof f.messageKey !== 'string') return sonst;
-  return app ? 'Dieses Spielpaket ist noch nicht freigeschaltet.' : t(f.messageKey);
+  return t(app ? 'error.inhaltspaketFehltApp' : f.messageKey);
 }

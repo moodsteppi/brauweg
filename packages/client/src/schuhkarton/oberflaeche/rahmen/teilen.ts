@@ -1,4 +1,4 @@
-import type { Lobby } from '@brauweg/schuhkarton-kern/protokoll';
+import type { Lobby } from '@brauweg/schuhkarton-kern/jagd/protokoll';
 
 import { tf } from '../../../i18n/einsetzen';
 import { apiBase } from '../../../laufzeit';

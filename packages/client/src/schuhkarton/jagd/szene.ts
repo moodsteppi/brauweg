@@ -12,7 +12,7 @@ import {
 
 import { HANDSTART, INNEN, KLETTERSTELLEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { umfeldFuer } from '@brauweg/schuhkarton-kern/jagd/bewegung';
-import type { BauOrt, BauwerkArt, EreignisSicht, Kletterstelle, Rolle, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { BauOrt, BauwerkArt, EreignisSicht, Kletterstelle, Punkt3, Rolle, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { mische } from '../abgleich';
 import type { Zeiger } from './eingabe/alien';
@@ -167,6 +167,11 @@ export class Szene {
   zeige(z: Zeiger | null): void {
     this.zeiger = z;
     if (!z) this.v.ablauf.loslassen();
+  }
+  /** Ort in der Arena auf der Zeichenfläche, in CSS-Pixeln ab ihrer linken oberen Ecke; `null` hinter der Kamera. */
+  aufSchirm(ort: Punkt3): { x: number; y: number } | null {
+    this.p.set(ort.x, ort.y, ort.z).project(this.kamera);
+    return this.p.z > 1 ? null : { x: ((this.p.x + 1) / 2) * this.rand.width, y: ((1 - this.p.y) / 2) * this.rand.height };
   }
   /** Vorschau beim Bauen, `null` nimmt sie weg. */
   geist(g: { art: BauwerkArt; ort: BauOrt; passt: boolean } | null): void { this.bauplatz.geist(g); }

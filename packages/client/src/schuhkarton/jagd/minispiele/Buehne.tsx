@@ -114,8 +114,8 @@ export function entlang(halte: readonly (readonly [number, Ort])[], t: number): 
 // ---------------------------------------------------------------- Teile
 
 export const STRICH = { stroke: FARBE.tinte, strokeWidth: 3, strokeLinejoin: 'round', strokeLinecap: 'round' } as const;
-/** Haut des Alien in den Minispielen. Die Hand in der Arena ist pflaumenfarben (Figuren.tsx); wer beide angleicht, ändert nur diese Zeile. */
-const HAUT = { ton: '#8fbf72', hell: '#c3e0a8', tief: '#6b9a52' } as const;
+/** Haut des Alien, wie an der Hand in der Arena: pflaumenfarben mit rosa Fingerspitzen. */
+const HAUT = { ton: '#8a3a63', hell: '#c67d92', tief: '#5a2341' } as const;
 
 /** Ein Stück Pappe oder Papier: Schatten, Fläche, Tintenrand. */
 export function Pappe({ d, farbe, schatten = 5, rand = 3 }: { d: string; farbe: string; schatten?: number; rand?: number }): ReactNode {
@@ -136,7 +136,8 @@ export function Band({ x, y, dreh = 0, lang = 56 }: { x: number; y: number; dreh
 export type Griff = 'zeigt' | 'greift' | 'flach';
 /** Finger je Griff: von der Hand zur Spitze. Bei `zeigt` und `greift` liegt die Spitze auf (0, 0). */
 const FINGER: Record<Griff, readonly string[]> = {
-  zeigt: ['M-20 66Q-31 48 -22 38', 'M20 66Q33 50 23 40', 'M0 66V11'],
+  // Der Zeigefinger sitzt am Rand, der Daumen steht ab. Mit je einem krummen Finger links und rechts war es ein Mittelfinger.
+  zeigt: ['M-24 84Q-44 78 -46 62', 'M4 62Q8 50 9 47', 'M22 68Q29 58 27 53', 'M-15 66L0 11'],
   greift: ['M-21 66Q-32 34 -12 12', 'M21 66Q32 34 12 12', 'M0 66Q3 30 0 10'],
   flach: ['M-20 62Q-32 20 -34 -14', 'M20 62Q32 20 34 -14', 'M0 62V-26'],
 };
@@ -155,6 +156,7 @@ export function Hand({ ref, griff, dreh = -20, s = 1, className }: { ref?: Ref<S
           {FINGER[griff].map((d) => <path key={d} d={d} fill="none" stroke={FARBE.tinte} strokeWidth="27" strokeLinecap="round" />)}
           <path d="M-32 80C-34 56 -16 50 0 50C16 50 34 56 32 80C31 102 24 112 17 122H-17C-24 112 -31 102 -32 80Z" fill={HAUT.ton} {...STRICH} strokeWidth="4" />
           {FINGER[griff].map((d) => <path key={d} d={d} fill="none" stroke={HAUT.ton} strokeWidth="20" strokeLinecap="round" />)}
+          {FINGER[griff].map((d) => <path key={d} d={d} pathLength="100" fill="none" stroke={HAUT.hell} strokeWidth="20" strokeLinecap="round" strokeDasharray="0.1 200" strokeDashoffset="-99.9" />)}
           <ellipse cx="-9" cy="84" rx="8" ry="5" fill={HAUT.hell} opacity="0.7" />
           <ellipse cx="9" cy="94" rx="5" ry="3.4" fill={HAUT.hell} opacity="0.7" />
           {griff !== 'flach' && <path d="M-15 70Q-12 77 -5 76M15 70Q12 77 5 76" fill="none" stroke={HAUT.tief} strokeWidth="3" strokeLinecap="round" />}

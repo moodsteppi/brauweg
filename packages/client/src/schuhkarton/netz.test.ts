@@ -1,6 +1,6 @@
 // @vitest-environment node
-import { PROTOKOLL, Sichtsender, type AnClient, type AnServer, type Lobby } from '@brauweg/schuhkarton-kern/protokoll';
-import { Runde } from '@brauweg/schuhkarton-kern/runde';
+import { PROTOKOLL, Sichtsender, type AnClient, type AnServer, type Lobby } from '@brauweg/schuhkarton-kern/jagd/protokoll';
+import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ladeZugang, Netz } from './netz';
@@ -100,15 +100,25 @@ describe('Netz', () => {
     Leitung.letzte.sag(lobby(true));
     const runde = new Runde({ startwert: 1, sitze: [{ rolle: 'alien', name: 'A', bot: true }, { rolle: 'mensch', name: 'Bo', bot: false }] });
     const sender = new Sichtsender();
-    let geweckt = 0, ereignisse = 0, gesehen = 0;
+    // Gelandet wird beim Hinstellen, das meldet die eigene Vorhersage und nicht der Server.
+    const gemeldet: string[] = [], gehoert: string[] = [];
+    let geweckt = 0, gesehen = 0;
     netz.abonnieren(() => geweckt++);
-    netz.beiEreignis(() => ereignisse++);
-    for (let i = 0; i < 100; i++) { runde.schritt(); Leitung.letzte.sag(sender.nachricht(runde.sichtFuer(1, gesehen))); gesehen = runde.letztesEreignis; }
-    expect(netz.stand.kopf).toMatchObject({ phase: 'tag', tag: 1, rolle: 'mensch', rest: 71 });
-    // 100 Sichten in 5 Sekunden (die erste steht noch bei 75,00): einmal je Sekunde Uhr, nicht hundertmal.
-    expect(geweckt).toBeLessThan(12);
-    expect(ereignisse).toBe(runde.letztesEreignis);
-    expect(netz.ablauf.sicht!.moebel).toEqual(JSON.parse(JSON.stringify(runde.sichtFuer(1).moebel)));
+    netz.ablauf.beiEreignis = (e) => gehoert.push(e.art);
+    // Eine halbe Minute: Darin fallen Klappen, und das Alien greift.
+    for (let i = 0; i < 600; i++) {
+      runde.schritt();
+      const s = runde.sichtFuer(1, gesehen);
+      gemeldet.push(...s.ereignisse.map((e) => e.art));
+      Leitung.letzte.sag(sender.nachricht(s));
+      gesehen = runde.letztesEreignis;
+    }
+    expect(netz.stand.kopf).toEqual({ phase: runde.welt.uhr.phase, rolle: 'mensch', ergebnis: null });
+    // 600 Sichten, aber geweckt wird die Seite nur, wenn sie umschalten muss.
+    expect(geweckt).toBeLessThan(4);
+    expect(gemeldet.length).toBeGreaterThan(3);
+    expect(gehoert.filter((a) => a !== 'landung')).toEqual(gemeldet.filter((a) => a !== 'landung'));
+    expect(netz.ablauf.sicht).toEqual(JSON.parse(JSON.stringify({ ...runde.sichtFuer(1, gesehen), ereignisse: netz.ablauf.sicht!.ereignisse })));
     Leitung.letzte.sag(lobby(false));
     expect(netz.stand.kopf).toBeNull();
   });

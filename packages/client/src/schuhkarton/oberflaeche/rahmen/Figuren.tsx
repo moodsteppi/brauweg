@@ -6,7 +6,7 @@
  */
 import type { ReactNode } from 'react';
 
-import type { MenschId } from '@brauweg/schuhkarton-kern/typen';
+import type { MenschId } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { FARBE, MENSCHFARBE } from '../../farben';
 

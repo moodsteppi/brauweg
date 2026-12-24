@@ -62,11 +62,8 @@ export default {
     'Zwei Feldherren, ein Brett, eine Mittellinie. Wer das gegnerische Haupthaus einreißt, gewinnt.',
   'feldherr.einstieg.online': 'Online spielen',
   'feldherr.einstieg.unbekannt': 'Unbekannt',
-  /*
-   * Einzahl wortgleich mit der Mehrzahl: So stand es bisher am Bildschirm
-   * (ein Tisch hat ohnehin immer zwei Plätze).
-   */
-  'feldherr.einstieg.besetzt.eins': '{belegt} von {n} Plätzen besetzt',
+  // Die Einzahl erscheint praktisch nie: Ein Tisch hat immer zwei Plätze.
+  'feldherr.einstieg.besetzt.eins': '{belegt} von {n} Platz besetzt',
   'feldherr.einstieg.besetzt.mehr': '{belegt} von {n} Plätzen besetzt',
   'feldherr.einstieg.beitreten': 'Beitreten',
   'feldherr.einstieg.suche': 'Tische werden gesucht …',

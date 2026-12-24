@@ -88,9 +88,11 @@ const PLAENE: Record<TeilArt, (lege: Lege, n: (hoch: number) => number, fein: bo
     // Ein Stein am Band hält ihn; ohne ihn schwebte der Ballon ohne Grund am Fleck.
     lege(kugel(0.1, 0.075, 0.09, n(9), 5), F.metallTief, [0, -0.13, 0]);
   },
-  knopf: (lege, n) => {
-    lege(platte(oval(0.165, 0.165, n(20)), 0.05, 0.012), TEILFARBE.knopf, [0, -0.03, 0]);
-    lege(reif(0.145, 0.205, 0.08, n(20), 0.02), TEILFARBE.knopf, [0, -0.04, 0]);
+  knopf: (lege, n, fein) => {
+    // Knöpfe liegen zu Dutzenden herum und sind am Handy kaum größer als ein Fingernagel.
+    const ecken = fein ? n(20) : 9;
+    lege(platte(oval(0.165, 0.165, ecken), 0.05, 0.012), TEILFARBE.knopf, [0, -0.03, 0], fein ? {} : { linie: 0 });
+    lege(reif(0.145, 0.205, 0.08, ecken, 0.02), TEILFARBE.knopf, [0, -0.04, 0]);
     for (const x of [-1, 1]) for (const z of [-1, 1]) lege(walze(0.03, 0.01, 6), F.tinte, [x * 0.055, 0.016, z * 0.055], { linie: 0 });
     // Zwei Fäden im Kreuz, von unten sieht man sie auch
     lege(quader(0.16, 0.012, 0.02, 0.003), F.creme, [0, 0.022, 0], { dreh: [0, Math.PI / 4, 0], linie: 0 });
@@ -173,7 +175,7 @@ const plopp = (s: number): number => { const u = Math.min(1, s) - 1; return 1 + 
 export function baueTeile({ guete }: Bauart): Teilemodell {
   const gruppe = new Group(), stoff = nimmBastelstoff();
   gruppe.name = 'teile';
-  const fleckform = lichtfleck(guete === 'hoch' ? 32 : 18);
+  const fleckform = lichtfleck(guete === 'hoch' ? 32 : 12);
   const fleckstoff = new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
 
   const reihe = (geometrie: BufferGeometry, material: InstancedMesh['material'], platz: number): InstancedMesh => {

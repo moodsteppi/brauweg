@@ -338,7 +338,7 @@ export function baueNachschub({ guete, paeckchen: paeckchenzahl = 8, knoepfe: kn
     bone: teil(`knopf${i}`, () => knopf(k, KUGELFARBEN[i % 5]!, fein ? 14 : 10)), ort: null as Ort | null,
   }));
   const knopfschatten = knoepfe.map((_, i) => teil(`knopfschatten${i}`, () => k.bei(amBoden(0, 0.03, 0), () => k.fleck(FLECK.rund, 0.32, 0.22, FARBE.tinte, 0.55, 0.55))));
-  const { uniformen, entsorgen } = k.fertig(gruppe, guete);
+  const { uniformen, entsorgen } = k.fertig(gruppe, guete, guete === 'niedrig' ? 0.6 : 0);
 
   let zeit = 0, stand: Automatzustand = 'steht', seit = 0;
   const m = new Matrix4(), v = new Vector3();
