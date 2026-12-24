@@ -774,16 +774,6 @@ export interface Paketkauf {
   stand: { coins: number; gems: number; broJetons: number };
 }
 
-/** Was in einer gekauften Truhe war. */
-export interface Kauffund {
-  chestId: string;
-  truheId: string;
-  grad: Grad;
-  coins: number;
-  bezahlt: number;
-  stand: { coins: number; gems: number; broJetons: number };
-}
-
 export interface TableRow {
   id: string;
   gameId: string;
@@ -1408,11 +1398,6 @@ export const api = {
   startgeschenk: () => post<{ gems: number; stand: { coins: number; gems: number; broJetons: number } }>('/shop/startgeschenk'),
   /** Ein Paket gegen Edelsteine kaufen — heute die drei Münzpakete. */
   buyPack: (paketId: string) => post<Paketkauf>(`/shop/pakete/${paketId}/buy`),
-  /**
-   * Eine Truhe gegen Edelsteine kaufen. Gekauft ist geöffnet: Was drin war,
-   * steht in der Antwort, es gibt kein zweites Antippen.
-   */
-  buyChest: (truheId: string) => post<Kauffund>(`/shop/truhen/${truheId}/buy`),
   /** Ein Stück anziehen, oder mit `null` den Platz leer machen. */
   wear: (slot: Platz, itemId: string | null) =>
     patch<{ ok: true; avatar: Getragen }>('/me/avatar', { slot, itemId }),

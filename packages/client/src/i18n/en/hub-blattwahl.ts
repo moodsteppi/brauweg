@@ -1,6 +1,6 @@
 import type { Woerterbuch } from '../woerterbuch';
 
-/** Englische Texte, Bereich „hub-blattwahl": Blatt-, Rücken- und Tischwahl samt Vorschau, dazu das Gerüst des Hubs (`hubgeruest.`, GameSelect.tsx). Gegenstück zu `de/hub-blattwahl.ts`. */
+/** Englische Texte, Bereich „hub-blattwahl": das Gerüst des Hubs (`hubgeruest.`, GameSelect.tsx). Gegenstück zu `de/hub-blattwahl.ts`. */
 export default {
   'hubgeruest.werkstattLaedt': 'Loading workshop…',
   'hubgeruest.lernpfadLaedt': 'Loading learning path…',
@@ -10,26 +10,4 @@ export default {
   'hubgeruest.bald.label': 'Coming soon: {name}',
   'hubgeruest.bald.text': 'We\'re building this right now: {name}.',
   'hubgeruest.bald.ok': 'Got it',
-  'blattwahl.fehltMuenzen': 'You don\'t have enough coins.',
-  'blattwahl.kaufNichtGeklappt': 'The purchase didn\'t work.',
-  'blattwahl.frage.titel': 'Buy “{name}”?',
-  'blattwahl.frage.text': 'Costs {preis} coins.',
-  'blattwahl.frage.ja': 'Buy for {preis} coins',
-  'blattwahl.frage.bestaetigen': 'Buy "{name}" for {preis} coins?',
-  'blattwahl.manufaktur': 'Earn it in Kartenmanufaktur',
-  'blattwahl.preis': '{preis} coins',
-  'blattwahl.aktiv': 'active',
-  'blattwahl.gehoertDir': 'yours',
-  'blattwahl.zurueck': 'Back to collection',
-  'blattwahl.untertitel': 'Deck, back and table · on all devices',
-  'blattwahl.blatt': 'Card deck',
-  'blattwahl.blatt.zusatz': 'Tap to see the table',
-  'blattwahl.alleGeraete': 'Applies on all devices',
-  'blattwahl.ruecken': 'Card back',
-  'blattwahl.ruecken.zusatz': 'What others see',
-  'blattwahl.tisch': 'Table',
-  'blattwahl.tisch.zusatz': 'Only you see it',
-  'blattwahl.soSiehtEsAus': 'This is your {spiel} table',
-  'blattwahl.vorschau': 'Preview: {blatt} · {szene}',
-  'blattwahl.passt': 'Looks good',
 } satisfies Woerterbuch;

@@ -19,7 +19,6 @@ vi.mock('../TruhenOeffnung', () => ({ TruhenOeffnung: () => null }));
 
 const aufrufe = vi.hoisted(() => ({
   buyItem: vi.fn((_id: string, _w: string) => Promise.resolve({ ok: true })),
-  buyChest: vi.fn((_id: string) => Promise.resolve({ chestId: 'k', grad: 'diamant', coins: 2000, stand: 2000 })),
   joinClub: vi.fn((_id: string) => Promise.resolve({ status: 'joined' })),
   cancelClubRequest: vi.fn((_id: string) => Promise.resolve({ ok: true })),
   createClub: vi.fn((_body: unknown) => Promise.resolve({ id: 'neu' })),
@@ -246,5 +245,6 @@ describe('Neues Hub: die restlichen Ansichten', () => {
     await zeige(probeKonto(), 'shop');
     expect(screen.getByText('Tages-Holztruhe')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Heute geöffnet/ })).toBeDisabled();
-    expect(aufrufe.buyChest).not.toHaveBeenCalled();
+    // Der Server liefert die Kauftruhe weiter mit (Attrappe oben) — angeboten wird sie nicht.
+    expect(screen.queryByText('Diamanttruhe')).toBeNull();
   });});

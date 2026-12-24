@@ -23,7 +23,7 @@ import { t } from './i18n';
 import { inApp } from './laufzeit';
 import { imUmfang } from './umfang';
 
-/** Wo im Shop die Pakete stehen — derselbe Titel wie das Regal in GameSelect. */
+/** Wo im Shop die Pakete stehen. Das Regal dieses Namens gab es nur im alten Shop (bis 24.12.2026 in GameSelect). */
 export const SHOP_RUBRIK = 'Spielpakete';
 
 /**
