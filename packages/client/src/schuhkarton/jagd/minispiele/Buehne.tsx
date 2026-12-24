@@ -1,0 +1,187 @@
+/**
+ * Die gemeinsame Bühne der fünf Minispiele: ein Feld von 720 × 360, das in den Bereich neben der Kerbe passt und dessen Kulisse
+ * darüber hinausläuft. Hier stehen der Finger, die Bildfolge und die Teile, die in mehreren Spielen vorkommen (Hand, Pappe,
+ * Klebeband). Ziele sind mindestens 64 Einheiten groß: Bei 844 × 390 ist eine Einheit rund ein Pixel, auf dem kleinsten
+ * Querformat (667 × 375) noch 0,9.
+ */
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, type PointerEvent, type ReactNode, type Ref } from 'react';
+
+import type { Farbe, SpielSicht, SpielZug } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { Urteil } from '@brauweg/schuhkarton-kern/jagd/spiele/index';
+
+import { FARBE } from '../../farben';
+import type { Offen, Regung } from './zugbuch';
+
+export const BREITE = 720, HOEHE = 360;
+export interface Ort { x: number; y: number }
+
+/** Was der Rahmen jedem Spiel gibt. */
+export interface Spielteil<A extends SpielSicht> {
+  /** null, solange die Aufgabe nicht gestellt ist: Dann steht nur die Kulisse. */
+  aufgabe: A | null;
+  /** Punkte, wie sie gerade zu zeigen sind, samt Zügen, die noch unterwegs sind. */
+  punkte: number;
+  unterwegs: readonly Offen[];
+  gesperrt: boolean;
+  fertig: boolean;
+  /** Die Hand macht noch vor, was zu tun ist. */
+  vormachen: boolean;
+  /**
+   * Meldet einen Zug mit dem Urteil der Regeln; `wo` ist die Stelle, an der es funkt.
+   * `ziel`: so viele Punkte sind es danach, falls das nicht einfach einer mehr ist (siehe zugbuch.ts).
+   */
+  melde(zug: SpielZug, urteil: Urteil, wo?: Ort, ziel?: number): Regung;
+  /** Fehler ohne eigenen Zug (der Becher läuft über). */
+  fehler(): void;
+}
+
+export const jetzt = (): number => performance.now() / 1000;
+
+// ---------------------------------------------------------------- Finger
+
+export interface Finger { runter?(o: Ort): void; zieht?(o: Ort): void; hoch?(o: Ort): void }
+
+/** Rechnet Bildschirm in Bühne um. Beides kommt vom Browser in derselben Einheit, der PC-Zoom kürzt sich deshalb heraus. */
+export function aufBuehne(r: { left: number; top: number; width: number; height: number }, x: number, y: number): Ort {
+  const s = Math.min(r.width / BREITE, r.height / HOEHE) || 1;
+  return { x: (x - r.left - (r.width - BREITE * s) / 2) / s, y: (y - r.top - (r.height - HOEHE * s) / 2) / s };
+}
+
+/** Nimmt der Rahmen gerade Eingaben an, und was tut er bei der ersten? */
+export const Annahme = createContext<{ offen: boolean; beginnt(): void }>({ offen: false, beginnt: () => undefined });
+
+export function Buehne({ finger, children }: { finger: Finger; children: ReactNode }): ReactNode {
+  const { offen, beginnt } = useContext(Annahme);
+  const bild = useRef<SVGSVGElement>(null), einer = useRef<number | null>(null), letzter = useRef<Ort>({ x: 0, y: 0 });
+  const ort = (e: PointerEvent): Ort => (letzter.current = aufBuehne(bild.current!.getBoundingClientRect(), e.clientX, e.clientY));
+  // Endet das Spiel unter dem Finger, gilt er als gehoben; sonst hinge der Kessel weiter schief.
+  const hoch = useRef(finger.hoch);
+  hoch.current = finger.hoch;
+  useEffect(() => {
+    if (!offen && einer.current !== null) { einer.current = null; hoch.current?.(letzter.current); }
+  }, [offen]);
+  const endet = (e: PointerEvent): void => {
+    if (einer.current !== e.pointerId) return;
+    einer.current = null;
+    finger.hoch?.(ort(e));
+  };
+  return (
+    <div
+      className="skm-finger"
+      onPointerDown={(e) => {
+        // Nur ein Finger zählt, der zweite Handballen nicht.
+        if (!offen || einer.current !== null || e.button > 0) return;
+        einer.current = e.pointerId;
+        try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch { /* Der Finger ist schon wieder weg. */ }
+        beginnt();
+        finger.runter?.(ort(e));
+      }}
+      onPointerMove={(e) => { if (einer.current === e.pointerId) finger.zieht?.(ort(e)); }}
+      onPointerUp={endet}
+      onPointerCancel={endet}
+      onLostPointerCapture={endet}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      <svg ref={bild} className="skm-bild" viewBox={`0 0 ${BREITE} ${HOEHE}`} preserveAspectRatio="xMidYMid meet" aria-hidden="true">{children}</svg>
+    </div>
+  );
+}
+
+/** Ruft `male` in jedem Bild. Bewegung geht so am React-Baum vorbei; der zeichnet nur neu, wenn die Sicht kommt. */
+export function useBilder(male: (zeit: number) => void): void {
+  const neu = useRef(male);
+  useLayoutEffect(() => { neu.current = male; });
+  useLayoutEffect(() => {
+    let nr = 0;
+    const bild = (): void => { neu.current(jetzt()); nr = requestAnimationFrame(bild); };
+    bild();
+    return () => cancelAnimationFrame(nr);
+  }, []);
+}
+
+// ---------------------------------------------------------------- Vormachen
+
+const weich = (t: number): number => { const k = Math.min(1, Math.max(0, t)); return k * k * (3 - 2 * k); };
+/** Geht der Reihe nach durch Halte: [Zeit, Ort]. Dazwischen gleitet die Hand. */
+export function entlang(halte: readonly (readonly [number, Ort])[], t: number): Ort {
+  let i = 0;
+  while (i < halte.length - 1 && halte[i + 1]![0] <= t) i++;
+  const [von, a] = halte[i]!, [bis, b] = halte[i + 1] ?? halte[i]!;
+  const k = bis > von ? weich((t - von) / (bis - von)) : 0;
+  return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k };
+}
+
+// ---------------------------------------------------------------- Teile
+
+export const STRICH = { stroke: FARBE.tinte, strokeWidth: 3, strokeLinejoin: 'round', strokeLinecap: 'round' } as const;
+/** Haut des Alien in den Minispielen. Die Hand in der Arena ist pflaumenfarben (Figuren.tsx); wer beide angleicht, ändert nur diese Zeile. */
+const HAUT = { ton: '#8fbf72', hell: '#c3e0a8', tief: '#6b9a52' } as const;
+
+/** Ein Stück Pappe oder Papier: Schatten, Fläche, Tintenrand. */
+export function Pappe({ d, farbe, schatten = 5, rand = 3 }: { d: string; farbe: string; schatten?: number; rand?: number }): ReactNode {
+  return (
+    <>
+      <path d={d} fill={FARBE.tinte} opacity="0.2" transform={`translate(${schatten * 0.6} ${schatten})`} />
+      <path d={d} fill={farbe} {...STRICH} strokeWidth={rand} />
+    </>
+  );
+}
+
+/** Klebeband mit gezackten Enden, Mitte bei (x, y). */
+export function Band({ x, y, dreh = 0, lang = 56 }: { x: number; y: number; dreh?: number; lang?: number }): ReactNode {
+  const h = lang / 2;
+  return <path transform={`translate(${x} ${y}) rotate(${dreh})`} d={`M${-h} -9L${h} -9L${h - 4} -4L${h} 0L${h - 4} 4L${h} 9L${-h} 9L${-h + 4} 4L${-h} 0L${-h + 4} -4Z`} fill="#f3e3a6" opacity="0.82" stroke="#b79d58" strokeWidth="1.2" />;
+}
+
+export type Griff = 'zeigt' | 'greift' | 'flach';
+/** Finger je Griff: von der Hand zur Spitze. Bei `zeigt` und `greift` liegt die Spitze auf (0, 0). */
+const FINGER: Record<Griff, readonly string[]> = {
+  zeigt: ['M-20 66Q-31 48 -22 38', 'M20 66Q33 50 23 40', 'M0 66V11'],
+  greift: ['M-21 66Q-32 34 -12 12', 'M21 66Q32 34 12 12', 'M0 66Q3 30 0 10'],
+  flach: ['M-20 62Q-32 20 -34 -14', 'M20 62Q32 20 34 -14', 'M0 62V-26'],
+};
+
+/**
+ * Hand des Alien mit Ringelärmel. Der Zeiger liegt bei (0, 0) der Gruppe, der Arm läuft nach unten aus dem Bild. `ref` bewegt
+ * sie; gedreht wird innen, damit die Spiele nur einen Ort setzen müssen.
+ */
+export function Hand({ ref, griff, dreh = -20, s = 1, className }: { ref?: Ref<SVGGElement>; griff: Griff; dreh?: number; s?: number; className?: string }): ReactNode {
+  return (
+    <g ref={ref} className="skm-hand">
+      <g transform={`rotate(${dreh}) scale(${s})`}>
+        <g className={className}>
+          <path d="M-24 128V820H24V128Z" fill={FARBE.blaugrau} {...STRICH} strokeWidth="4" />
+          {Array.from({ length: 13 }, (_, i) => <path key={i} d={`M-22 ${166 + i * 50}H22`} stroke={FARBE.creme} strokeWidth="17" />)}
+          {FINGER[griff].map((d) => <path key={d} d={d} fill="none" stroke={FARBE.tinte} strokeWidth="27" strokeLinecap="round" />)}
+          <path d="M-32 80C-34 56 -16 50 0 50C16 50 34 56 32 80C31 102 24 112 17 122H-17C-24 112 -31 102 -32 80Z" fill={HAUT.ton} {...STRICH} strokeWidth="4" />
+          {FINGER[griff].map((d) => <path key={d} d={d} fill="none" stroke={HAUT.ton} strokeWidth="20" strokeLinecap="round" />)}
+          <ellipse cx="-9" cy="84" rx="8" ry="5" fill={HAUT.hell} opacity="0.7" />
+          <ellipse cx="9" cy="94" rx="5" ry="3.4" fill={HAUT.hell} opacity="0.7" />
+          {griff !== 'flach' && <path d="M-15 70Q-12 77 -5 76M15 70Q12 77 5 76" fill="none" stroke={HAUT.tief} strokeWidth="3" strokeLinecap="round" />}
+          <rect x="-29" y="116" width="58" height="22" rx="9" fill={FARBE.creme} {...STRICH} strokeWidth="4" />
+        </g>
+      </g>
+    </g>
+  );
+}
+
+/** Setzt eine Gruppe an einen Ort. */
+export function setze(el: SVGGElement | null, o: Ort, zusatz = ''): void { el?.setAttribute('transform', `translate(${o.x.toFixed(1)} ${o.y.toFixed(1)})${zusatz}`); }
+
+/** Der Ring unter der Fingerspitze: hier liegt beim Vormachen gerade der Finger auf. */
+export const Druckring = ({ ref }: { ref: Ref<SVGGElement> }): ReactNode => (
+  <g ref={ref} className="skm-ring"><circle r="30" fill={FARBE.creme} opacity="0.35" /><circle r="30" fill="none" stroke={FARBE.creme} strokeWidth="9" /><circle r="30" fill="none" stroke={FARBE.tinte} strokeWidth="3" /></g>
+);
+
+/** Farben für Kabel und Socken. Sie unterscheiden sich auch in der Helligkeit; verlässlich ist aber immer Form oder Muster. */
+export const SPIELFARBE: Record<Farbe, string> = { rot: FARBE.terrakotta, blau: '#4f86a8', gelb: '#e8bb4a', gruen: FARBE.blattgruen, lila: FARBE.pflaume };
+
+/** Schatten in der Ecke der Pappkulisse und ein paar Wellen, damit die Fläche nach Karton aussieht. */
+export function Wand({ farbe, linie }: { farbe: string; linie: string }): ReactNode {
+  return (
+    <>
+      <rect x="-900" y="-700" width="2520" height="1760" fill={farbe} />
+      {Array.from({ length: 42 }, (_, i) => <path key={i} d={`M${-900 + i * 60} -700V1060`} stroke={linie} strokeWidth="2" opacity="0.5" />)}
+    </>
+  );
+}

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Schuhkarton — Probe Minispiele</title>
+    <!--
+      Entwicklungsseite ohne Server: die fünf Minispiele des Alien mit den echten Regeln dahinter, zum Selbstspielen.
+      `npx vite` in packages/client, dann http://localhost:5173/src/schuhkarton/jagd/proben/minispiele.html
+      Schalter siehe minispiele.tsx. Wird beim `vite build` nicht mitgebaut (Eingabe ist index.html).
+    -->
+    <style>
+      html, body { margin: 0; min-height: 100dvh; overflow: hidden; background: #efe6d2; }
+      #arena { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; }
+      .wahl { position: absolute; inset: auto 0 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 8px var(--rechts) var(--unten) var(--links); }
+      .sk .wahl p { flex-basis: 100%; text-align: center; font-weight: 800; }
+      .sk .wahl p span { padding: 4px 14px; border-radius: 999px; background: #fbf7ec; }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="./minispiele.tsx"></script>
+  </body>
+</html>
