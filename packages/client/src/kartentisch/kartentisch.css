@@ -1437,6 +1437,10 @@
 @media (orientation: landscape) and (max-height: 560px) {
   .doko.kt--zauberer > .doko-me.doko-me { left: auto; right: max(0.4rem, env(safe-area-inset-right)); }
   .kt--zauberer .kt-req--rechts { display: none; }
+  /* Die Fehlerzeile steht auf der Seite gegenueber vom eigenen Schild: In der
+     Mitte lief sie auf schmalen Handys darunter. */
+  .kt .doko-error--tisch { align-self: flex-end; max-width: calc(100% - 15rem); }
+  .kt--zauberer .doko-error--tisch { align-self: flex-start; }
 }
 
 /* Poker, Handy quer: Knopfleiste flach, eigener Sitz links unten auf dem

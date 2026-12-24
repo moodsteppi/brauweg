@@ -56,5 +56,5 @@ export function useTischPause(
  */
 export function TischFehlerzeile({ schluessel }: { schluessel: readonly (string | null)[] }): React.JSX.Element | null {
   const texte = schluessel.flatMap((s) => (s ? [t(s)] : []));
-  return texte.length > 0 ? <p className="doko-error">{texte.join(' ')}</p> : null;
+  return texte.length > 0 ? <p className="doko-error doko-error--tisch">{texte.join(' ')}</p> : null;
 }
