@@ -13,9 +13,9 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { loadavg } from 'node:os';
 import { WebSocket } from 'ws';
-import { PFAD, PROTOKOLL, type AnClient } from '@brauweg/schuhkarton-kern/protokoll';
-import type { Runde } from '@brauweg/schuhkarton-kern/runde';
-import { TAKT } from '@brauweg/schuhkarton-kern/werte';
+import { PFAD, PROTOKOLL, type AnClient } from '@brauweg/schuhkarton-kern/jagd/protokoll';
+import type { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
+import { TAKT } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { SchuhkartonGateway } from '../src/realtime/schuhkarton.js';
 
 const TAKT_MS = 1000 / TAKT;

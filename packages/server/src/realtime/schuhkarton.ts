@@ -15,10 +15,10 @@ import { WebSocket, WebSocketServer } from 'ws';
 import {
   CODE_LAENGE, CODE_MUSTER, CODE_ZEICHEN, ERSETZT, NAME_LAENGE, PFAD, PROTOKOLL, SCHLUESSEL_MUSTER,
   Sichtsender, leseAktion, type AlienWahl, type AnClient, type Fehlergrund, type Lobby, type Plaetze,
-} from '@brauweg/schuhkarton-kern/protokoll';
-import { Runde } from '@brauweg/schuhkarton-kern/runde';
-import type { SitzVorgabe } from '@brauweg/schuhkarton-kern/typen';
-import { TAKT } from '@brauweg/schuhkarton-kern/werte';
+} from '@brauweg/schuhkarton-kern/jagd/protokoll';
+import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
+import type { SitzVorgabe } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { TAKT } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { herkunftErlaubt } from './ws-herkunft.js';
 
 const GRENZEN = {
