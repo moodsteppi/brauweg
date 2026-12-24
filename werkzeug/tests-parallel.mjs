@@ -43,7 +43,7 @@
  */
 
 import { spawn } from "node:child_process";
-import { readFileSync, readdirSync, existsSync } from "node:fs";
+import { readFileSync, readdirSync, existsSync, realpathSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -198,6 +198,13 @@ async function main() {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+/*
+ * `realpathSync`, weil Node `import.meta.url` aufloest, `argv[1]` aber so laesst,
+ * wie es aufgerufen wurde. Liegt ein Verweis im Pfad (macOS: /var zeigt auf
+ * /private/var), sind beide als Text verschieden: Der Lauf testete dann nichts
+ * und endete trotzdem mit 0.
+ */
+const aufruf = process.argv[1];
+if (aufruf && existsSync(aufruf) && import.meta.url === pathToFileURL(realpathSync(aufruf)).href) {
   await main();
 }
