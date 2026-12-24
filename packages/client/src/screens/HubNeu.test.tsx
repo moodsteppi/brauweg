@@ -1,7 +1,6 @@
 import { probeTagesmarkt } from './probe-tagesmarkt';
-import { cupReiterSichtbar } from '../cup/sicht';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /*
  * Das neue Hub („Nachtblau & Gold", 26.09.2026), gerendert hinter dem Schalter.
@@ -152,10 +151,26 @@ function reiter(): HTMLElement {
   return screen.getByRole('navigation', { name: 'Bereiche' });
 }
 
+/*
+ * Die Leiste richtet sich nach der Uhr: Der Cup-Reiter trägt vom 24. bis zum
+ * 31.12.2026 den Zusatz „läuft" und verschwindet am 05.01.2027. Mit der echten
+ * Uhr wurden deshalb am 24.12.2026 um 0 Uhr zwei Tests auf jedem Zweig rot,
+ * ohne dass jemand etwas geändert hatte. Hier steht die Uhr fest.
+ */
+const TAG_VOR_DEM_CUP = new Date('2026-12-23T12:00:00+01:00');
+const WAEHREND_DES_CUPS = new Date('2026-12-27T12:00:00+01:00');
+
 describe('Neues Hub', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     wegStand.geholt = false;
+    // Nur Date: `findBy…` und die Oberfläche brauchen die echten Zeitgeber.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(TAG_VOR_DEM_CUP);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('holt auf dem Trophäenweg eine Station ab — Truhe geht auf, danach steht dort „Erhalten"', async () => {
@@ -194,10 +209,15 @@ describe('Neues Hub', () => {
       .getAllByRole('button')
       .map((b) => b.textContent);
     // Bis zum 04.01.2027 steht der Cup rechts neben Start (screens/Cup.tsx).
-    expect(namen).toEqual(
-      cupReiterSichtbar() ? ['Shop', 'Spiele', 'Start', 'Cup', 'Sammlung', 'Clan'] : ['Shop', 'Spiele', 'Start', 'Sammlung', 'Clan'],
-    );
+    expect(namen).toEqual(['Shop', 'Spiele', 'Start', 'Cup', 'Sammlung', 'Clan']);
     expect(within(reiter()).getByRole('button', { name: /^Start/ })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('trägt am Cup-Reiter den Zusatz „läuft", solange der Cup läuft', async () => {
+    vi.setSystemTime(WAEHREND_DES_CUPS);
+    await zeige();
+    const cup = within(reiter()).getByRole('button', { name: 'Cup, läuft gerade' });
+    expect(within(cup).getByText('läuft')).toBeInTheDocument();
   });
 
   it('zieht beim waagerechten Wischen über den Inhalt den Nachbarreiter herein', async () => {
@@ -209,17 +229,16 @@ describe('Neues Hub', () => {
     fireEvent.touchStart(inhalt, { touches: [{ clientX: 300, clientY: 400 }] });
     fireEvent.touchMove(inhalt, { touches: [{ clientX: 60, clientY: 405 }] });
     // Beim Ziehen liegt der rechte Nachbar schon neben dem Start, nur noch nicht offen —
-    // bis zum 04.01.2027 der Cup, danach wieder die Sammlung.
+    // am festgestellten Tag der Cup, ab dem 05.01.2027 wieder die Sammlung.
     await act(async () => {});
     const plaetze = [...document.querySelectorAll('.hb-reiterplatz')];
-    const sammlung = plaetze[3]!;
-    const nachbar = cupReiterSichtbar() ? 'Cup' : 'Sammlung';
-    expect(sammlung.hasAttribute('inert')).toBe(true);
-    expect(sammlung.querySelector('.hb-seite')!.childElementCount).toBeGreaterThan(0);
+    const nachbar = plaetze[3]!;
+    expect(nachbar.hasAttribute('inert')).toBe(true);
+    expect(nachbar.querySelector('.hb-seite')!.childElementCount).toBeGreaterThan(0);
     fireEvent.touchEnd(inhalt);
     await act(async () => {});
-    expect(within(reiter()).getByRole('button', { name: nachbar })).toHaveAttribute('aria-current', 'page');
-    expect(sammlung.hasAttribute('inert')).toBe(false);
+    expect(within(reiter()).getByRole('button', { name: 'Cup' })).toHaveAttribute('aria-current', 'page');
+    expect(nachbar.hasAttribute('inert')).toBe(false);
   });
 
   it('zeigt am Start-Reiter, dass unter „Heute" etwas bereitliegt', async () => {
