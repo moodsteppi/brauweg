@@ -65,7 +65,10 @@ async function oeffneUndSpiele(onPick: () => void): Promise<void> {
   vi.spyOn(api, 'games').mockRejectedValue(new Error('offline'));
   vi.spyOn(spielartenApi, 'liste').mockResolvedValue({ spielarten: [] } as never);
   render(<StartGruppe me={probeKonto({ displayName: 'Eisvogel' })} onPick={onPick} onHeute={vi.fn()} onBelohnungen={vi.fn()} onShop={vi.fn()} />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Türchen 3 öffnen' }));
+  // Der Knopf kommt erst mit dem Kalenderabruf. Die voreingestellte Sekunde von `findByRole` misst auf einem
+  // vollen Rechner nur dessen Auslastung; 20 s bleiben unter der Testgrenze (30 s, vitest.config.ts), damit im
+  // Fehlerfall weiter „Knopf nicht gefunden“ dasteht und nicht bloß „Test timed out“.
+  fireEvent.click(await screen.findByRole('button', { name: 'Türchen 3 öffnen' }, { timeout: 20_000 }));
   fireEvent.click(await screen.findByRole('button', { name: 'Jetzt spielen' }));
 }
 

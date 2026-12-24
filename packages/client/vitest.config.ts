@@ -53,6 +53,7 @@ const pakete = [
   'feldherr',
   'filler',
   'golf',
+  'kart',
   'mememory',
   'partykiste',
   'skat',

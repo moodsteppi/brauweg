@@ -1,4 +1,24 @@
 import '@testing-library/jest-dom/vitest';
+import { afterEach } from 'vitest';
+
+/*
+ * Nach JEDEM Test einmal die echte Ereignisschleife freigeben.
+ *
+ * vitest meldet Zwischenstände an den Hauptprozess (`onTaskUpdate`) und wartet
+ * höchstens 60 s auf die Antwort. Zwischen synchronen Tests liegen aber nur
+ * Mikroaufgaben: Die Antwort ist längst da, der Worker kommt nur nie dazu, sie
+ * zu lesen. Rechnet eine Datei so zusammen länger als 60 s, endet der Lauf mit
+ * „[vitest-worker]: Timeout calling onTaskUpdate" und Exit 1, obwohl jeder Test
+ * grün ist (24.12.2026, minispiele.test.tsx mit 61,2 s in der CI). Mit der
+ * Pause gilt die Frist je Test statt je Datei; ein EINZELNER synchroner Test
+ * über 60 s reißt sie weiterhin.
+ *
+ * `setImmediate` wird hier beim Laden gemerkt, weil `vi.useFakeTimers()` es
+ * ersetzt: Lässt ein Test die falschen Uhren an, käme der Rückruf sonst nie.
+ * Geprüft in `src/ereignisschleife.test.ts`.
+ */
+const echtesSetImmediate = globalThis.setImmediate;
+afterEach(() => new Promise<void>((weiter) => void echtesSetImmediate(weiter)));
 
 /*
  * jsdom kennt keinen ResizeObserver. Der Trophaeenpfad legt beim Aufbau einen
