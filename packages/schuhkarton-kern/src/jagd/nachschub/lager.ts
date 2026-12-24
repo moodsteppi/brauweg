@@ -24,8 +24,6 @@ import type { Aktion, Flaeche, Kontext, Mensch, NachschubWeg, Punkt3, RegelteilF
 import { beweglicheFlaechen, entferneTeil, legeTeil, menschAnSitz } from '../welt.js';
 import { BAUWERK, KLAPPE, LAGER, MENSCH, RUNDE, TEIL, istGross, istKlein } from '../werte.js';
 
-/** Fehlt einer Baustelle genau ein Teil, kommt es so viel leichter. Gehört nach LAGER in werte.ts, dort fehlt die Zahl noch. */
-export const VORAUSSCHAU = 3;
 /** Spiel für die Rundung beim Vergleichen von Zeiten und Höhen. */
 const EPS = 1e-6;
 
@@ -67,7 +65,7 @@ function letzteFehlende(welt: Welt): Set<TeilArt> {
 export function chancen(welt: Welt, vorher?: TeilArt): Map<TeilArt, number> {
   const letzte = letzteFehlende(welt);
   const arten = LAGER.stufen.filter((s) => welt.zeit >= s.ab - EPS).flatMap((s) => s.teile).filter((art) => art !== vorher);
-  const gewicht = (art: TeilArt): number => (letzte.has(art) ? VORAUSSCHAU : 1);
+  const gewicht = (art: TeilArt): number => (letzte.has(art) ? LAGER.vorausschau : 1);
   const summe = arten.reduce((n, art) => n + gewicht(art), 0);
   return new Map(arten.map((art) => [art, gewicht(art) / summe]));
 }

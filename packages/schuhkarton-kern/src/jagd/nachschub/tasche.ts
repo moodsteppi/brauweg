@@ -17,8 +17,6 @@ import { nachschubKam } from '../welt.js';
 import { TASCHE } from '../werte.js';
 import { imTempo, wirfAb, ziehe } from './lager.js';
 
-/** Alle so viele Sekunden kommt eins nach, bis so viele darin sind. Gehört nach TASCHE in werte.ts, dort fehlen die Zahlen noch. */
-export const NACHFUELLEN = { alle: 20, hoechstens: 4 } as const;
 /** Spiel für die Rundung beim Vergleichen von Zeiten. */
 const EPS = 1e-6;
 
@@ -50,8 +48,8 @@ export const tasche: RegelteilFabrik = () => {
         // Auf das Glas gezielt, von dort rutscht es daneben (wirfAb).
         else if (e.art === 'befreit') verliere(k, TASCHE.jeBefreiung, { x: GLAESER[e.glas]!.x, y: GLASMASS.hoehe, z: GLAESER[e.glas]!.z });
       }
-      if (alien.tasche.length >= NACHFUELLEN.hoechstens) { fuellUm = null; return; }
-      const dauer = imTempo(welt, NACHFUELLEN.alle);
+      if (alien.tasche.length >= TASCHE.nachfuellen.hoechstens) { fuellUm = null; return; }
+      const dauer = imTempo(welt, TASCHE.nachfuellen.alle);
       // Beginnt der Endspurt mitten im Warten, gilt gleich die kürzere Zeit.
       fuellUm = Math.min(fuellUm ?? Infinity, welt.zeit + dauer);
       if (welt.zeit < fuellUm - EPS) return;

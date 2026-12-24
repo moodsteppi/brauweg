@@ -25,13 +25,6 @@ import type {
 import { menschAnSitz, versetze } from './welt.js';
 import { BAUEN, BAUWERK, KLETTERN, MENSCH, TEIL } from './werte.js';
 
-/** So weit vor der Figur rastet das Geistbild ein. Gehört nach werte.ts, sobald dort jemand BAUEN anfasst. */
-const SUCHWEITE = 2.5;
-/** Abstand der Plätze, die entlang einer Kante versucht werden. Feiner als die Lücken der Arena: Die engste lässt nur einen Platz. */
-const RASTER = 0.05;
-/** So lange nach dem Setzen bricht dieselbe Aktion nichts ab, sonst risse ein doppelter Druck die Baustelle gleich wieder weg. */
-const DOPPELDRUCK = 1;
-
 const ALLE_VIERTEL: readonly Viertel[] = [0, 1, 2, 3];
 const EBENEN = [...PLATTFORMEN, ...SIMS];
 /** Auf Millimeter wie leseOrt() im Protokoll, sonst prüfte der Server einen anderen Ort als das Gerät. `|| 0` gegen -0. */
@@ -123,7 +116,7 @@ export function pruefeBauplatz(figur: Punkt3, art: BauwerkArt, ort: BauOrt, lage
   if (zuViele(lage)) return 'zuViele';
   const u = umgebungVon(lage);
   // Das Zugeständnis an die Laufzeit: Die Figur läuft auf dem Gerät schon weiter vorn als hier.
-  if (Math.hypot(ort.x - figur.x, ort.z - figur.z) > SUCHWEITE + TEIL.reichweiteTun || Math.abs(ort.y - standVon(figur, u)) > TEIL.reichweiteHoehe) return 'zuWeit';
+  if (Math.hypot(ort.x - figur.x, ort.z - figur.z) > BAUEN.suchweite + TEIL.reichweiteTun || Math.abs(ort.y - standVon(figur, u)) > TEIL.reichweiteHoehe) return 'zuWeit';
   if (geht(art, ort, u)) return null;
   return geht(art, ort, LEER) ? 'zuNah' : 'versperrt';
 }
@@ -141,13 +134,13 @@ function plaetzeAnKanten(figur: Punkt3, blick: Punkt, art: BauwerkArt, stand: nu
     // So weit vor der Kante steht der Fuß: Wer klettert, streift sie nicht, und auf dem schmalen Sims bleibt hinter ihm Platz.
     const davor = art === 'ballonkorb' ? mass.laengs / 2 : Math.max(art === 'rampe' ? 0 : MENSCH.radius - KLETTERN.abstand, KLETTERN.dahinter + MENSCH.radius - tiefe);
     const fuss = { x: ebene.x - vor.x * (tiefe / 2 + davor), z: ebene.z - vor.z * (tiefe / 2 + davor) };
-    if (Math.abs((fuss.x - figur.x) * vor.x + (fuss.z - figur.z) * vor.z) > SUCHWEITE) continue;
+    if (Math.abs((fuss.x - figur.x) * vor.x + (fuss.z - figur.z) * vor.z) > BAUEN.suchweite) continue;
     const mitte = vor.x ? ebene.z : ebene.x, hier = vor.x ? figur.z : figur.x, rand = (breite - mass.quer) / 2;
-    const bis = Math.min(mitte + rand, hier + SUCHWEITE) + MM;
-    for (let i = Math.ceil((Math.max(mitte - rand, hier - SUCHWEITE) - MM) / RASTER); i * RASTER <= bis; i++) {
-      const x = mm(vor.x ? fuss.x : i * RASTER), z = mm(vor.x ? i * RASTER : fuss.z), dx = x - figur.x, dz = z - figur.z;
+    const bis = Math.min(mitte + rand, hier + BAUEN.suchweite) + MM;
+    for (let i = Math.ceil((Math.max(mitte - rand, hier - BAUEN.suchweite) - MM) / BAUEN.raster); i * BAUEN.raster <= bis; i++) {
+      const x = mm(vor.x ? fuss.x : i * BAUEN.raster), z = mm(vor.x ? i * BAUEN.raster : fuss.z), dx = x - figur.x, dz = z - figur.z;
       const weit = Math.hypot(dx, dz), vorn = dx * blick.x + dz * blick.z, seitlich = Math.abs(dx * blick.z - dz * blick.x);
-      if (weit > SUCHWEITE || seitlich > vorn + KOERPER) continue;
+      if (weit > BAUEN.suchweite || seitlich > vorn + KOERPER) continue;
       const r = grundriss(art, { x, y: 0, z, viertel, hoehe: 0 }), boden = flaecheUnter(r.x, r.z, stand + TEIL.reichweiteHoehe);
       if (!boden || stand - boden.y > TEIL.reichweiteHoehe) continue;
       const hoehe = mm(ebene.y - boden.y);
@@ -165,8 +158,8 @@ function plaetzeAmBoden(figur: Punkt3, blick: Punkt, art: BauwerkArt, stand: num
     return wert(b) > wert(a) ? b : a;
   });
   const frei = BAUMASS[art].laengs / 2 + MENSCH.radius, weiten: number[] = [];
-  for (let weit = frei; weit <= SUCHWEITE; weit += RASTER) weiten.push(weit);
-  for (let weit = frei - RASTER; weit > 0; weit -= RASTER) weiten.push(weit);
+  for (let weit = frei; weit <= BAUEN.suchweite; weit += BAUEN.raster) weiten.push(weit);
+  for (let weit = frei - BAUEN.raster; weit > 0; weit -= BAUEN.raster) weiten.push(weit);
   return weiten.flatMap((weit) => {
     const x = mm(figur.x + blick.x * weit), z = mm(figur.z + blick.z * weit), boden = flaecheUnter(x, z, stand + TEIL.reichweiteHoehe);
     return boden && stand - boden.y <= TEIL.reichweiteHoehe ? [{ x, y: mm(boden.y), z, viertel, hoehe: 0 }] : [];
@@ -254,7 +247,7 @@ export const bauen: RegelteilFabrik = () => {
   const setze = (k: Kontext, f: Mensch, art: BauwerkArt, ort: BauOrt): boolean => {
     const { welt } = k;
     const da = welt.baustellen.find((b) => b.art === art && b.ort.viertel === ort.viertel && Math.hypot(b.ort.x - ort.x, b.ort.y - ort.y, b.ort.z - ort.z) < MM);
-    if (da) return welt.zeit - da.seit >= DOPPELDRUCK && weitVon(f, da) < Infinity && abbrechen(k, da.id);
+    if (da) return welt.zeit - da.seit >= BAUEN.doppeldruck && weitVon(f, da) < Infinity && abbrechen(k, da.id);
     if (pruefeBauplatz(f, art, ort, welt) !== null) return false;
     const id = welt.naechsteId++;
     welt.baustellen.push({ id, art, ort: { ...ort }, von: f.id, drin: {}, baut: [], fortschritt: 0, seit: welt.zeit });

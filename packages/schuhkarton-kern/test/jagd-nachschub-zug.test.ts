@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { AUTOMAT, BAHNHOF, GLEIS_LAENGE, KNOPF_PLAETZE, WAGENMASS, gleisOrt, zugFlaechen } from '../src/jagd/arena.js';
 import { menschSchritt, umfeldFuer } from '../src/jagd/bewegung.js';
-import { ANGEBOT_STEHT, automatMit } from '../src/jagd/nachschub/automat.js';
+import { automatMit } from '../src/jagd/nachschub/automat.js';
 import { zugMit, zugSchritt } from '../src/jagd/nachschub/zug.js';
 import type { Runde } from '../src/jagd/runde.js';
 import type { Eingabe, Ereignis, Kontext, Lauffigur, Mensch, NachschubWeg, Regelteil, Sicht, Teil, TeilArt } from '../src/jagd/typen.js';
@@ -410,7 +410,7 @@ test('Automat: drei verschiedene Angebote bleiben 30 s stehen, dann kommen neue'
   r.schritt();
   const erstes = [...r.welt.nachschub.automat.angebot];
   assert.equal(new Set(erstes).size, AUTOMATWERTE.auswahl);
-  takte(r, ANGEBOT_STEHT / DT - 2);
+  takte(r, AUTOMATWERTE.angebotSteht / DT - 2);
   assert.deepEqual(r.welt.nachschub.automat.angebot, erstes);
   takte(r, 3);
   assert.notDeepEqual(r.welt.nachschub.automat.angebot, erstes);
@@ -422,7 +422,7 @@ test('Automat: hat das Lager nichts, bleibt das alte Angebot; ist nur eine Art d
   r.schritt();
   const erstes = [...r.welt.nachschub.automat.angebot];
   leer = true;
-  takte(r, 2 * ANGEBOT_STEHT / DT);
+  takte(r, 2 * AUTOMATWERTE.angebotSteht / DT);
   assert.deepEqual(r.welt.nachschub.automat.angebot, erstes);
   const { r: q } = buehne(1, () => 'brett');
   q.schritt();

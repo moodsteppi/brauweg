@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { AUTOMAT, GLAESER, KLAPPEN, KNOPF_PLAETZE, RAND, flaecheUnter, richtungVon } from '../src/jagd/arena.js';
-import { VORAUSSCHAU, ablegen, aufheben, chancen, naechstesTeil, wirfAb, ziehe } from '../src/jagd/nachschub/lager.js';
-import { NACHFUELLEN } from '../src/jagd/nachschub/tasche.js';
+import { ablegen, aufheben, chancen, naechstesTeil, wirfAb, ziehe } from '../src/jagd/nachschub/lager.js';
 import type { Runde } from '../src/jagd/runde.js';
 import type { Ereignis, EreignisInhalt, Kontext, Mensch, NachschubWeg, Punkt3, Regelteil, TeilArt } from '../src/jagd/typen.js';
 import { legeTeil, nachschubKam, teilVon, versetze } from '../src/jagd/welt.js';
@@ -100,7 +99,7 @@ test('Vorausschau: fehlt genau ein Teil, wird es wahrscheinlicher, aber nie sich
   welt.baustellen.push({ id: 900, art: 'leiter', ort: { x: 12, y: 0, z: 10, viertel: 0 }, drin: { brett: 1 }, fortschritt: 0, bauende: [] } as never);
   assert.equal(chance('schnur'), 1 / 4, 'zwei Teile fehlen');
   f.haende = 'brett';
-  const mehr = VORAUSSCHAU / (VORAUSSCHAU + 3);
+  const mehr = LAGER.vorausschau / (LAGER.vorausschau + 3);
   assert.equal(chance('schnur'), mehr, 'das getragene Brett zählt mit');
   assert.ok(mehr > 1 / 4 && mehr < 1);
   assert.ok(chance('schnur', 'brett') < 1, 'auch wenn das Brett eben kam');
@@ -114,7 +113,7 @@ test('Vorausschau: fehlt genau ein Teil, wird es wahrscheinlicher, aber nie sich
   const ab = LAGER.stufen.find((stufe) => stufe.teile.includes('haken'))!.ab;
   const andere = LAGER.stufen.filter((stufe) => stufe.ab <= ab).flatMap((stufe) => stufe.teile).length - 1;
   welt.zeit = ab;
-  assert.equal(chance('haken'), VORAUSSCHAU / (VORAUSSCHAU + andere));
+  assert.equal(chance('haken'), LAGER.vorausschau / (LAGER.vorausschau + andere));
 });
 
 test('höchstens 24 lose Teile: volle Arena, nichts kommt; Knöpfe zählen nicht; Überfälliges kommt trotzdem und das Älteste weicht', () => {
@@ -375,17 +374,17 @@ test('Tasche: drei Teile, je Fehlgriff und je Befreiung fällt genau eins, und z
 test('Tasche: füllt sich alle 20 s um eins bis höchstens vier; wildes Greifen liefert nicht mehr als das', () => {
   const r = still(1), { welt } = r;
   versetze(welt.menschen[0]!, { x: 1, y: 0, z: 2 });
-  sekunden(r, NACHFUELLEN.alle - 0.5);
+  sekunden(r, TASCHE.nachfuellen.alle - 0.5);
   assert.equal(welt.alien.tasche.length, 3);
   sekunden(r, 1);
   assert.equal(welt.alien.tasche.length, 4);
   sekunden(r, 60);
-  assert.equal(welt.alien.tasche.length, NACHFUELLEN.hoechstens);
+  assert.equal(welt.alien.tasche.length, TASCHE.nachfuellen.hoechstens);
   assert.ok(welt.alien.tasche.every((art, i, alle) => art !== alle[i - 1]));
   // Zwei Minuten lang jede Sekunde daneben: vier waren drin, sechs kommen nach.
   let gefallen = 0;
   for (let i = 0; i < 120; i++) { melde(r, { art: 'fehlgriff', x: 12, y: 0, z: 10 }); sekunden(r, 1); gefallen = lieferungen(r, 'tasche').length; }
-  const nach = 120 / NACHFUELLEN.alle;
+  const nach = 120 / TASCHE.nachfuellen.alle;
   assert.ok(gefallen >= 4 + nach - 1 && gefallen <= 4 + nach, `${gefallen}`);
 });
 
