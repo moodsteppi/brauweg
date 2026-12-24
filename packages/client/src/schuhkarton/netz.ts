@@ -1,45 +1,23 @@
 /**
  * Die Leitung zum Server: verbinden, wiederkommen, Nachrichten verteilen. Kein React; die Oberfläche
  * hört über `abonnieren` und `stand` mit. Zwanzig Sichten je Sekunde würden sie sonst ebenso oft neu
- * zeichnen, deshalb steht im Stand nur, was sich auf dem Bildschirm in Worten ändert (`Kopf`).
+ * zeichnen, deshalb steht im Stand nur, was die Seite umschaltet (`Kopf`).
  */
 import {
   CODE_MUSTER, ERSETZT, NAME_LAENGE, PFAD, PROTOKOLL, SCHLUESSEL_MUSTER, sichtErgaenzen,
   type AnClient, type AnServer, type Fehlergrund, type Lobby, type Plaetze,
-} from '@brauweg/schuhkarton-kern/protokoll';
-import type { EreignisSicht, Ergebnis, MenschId, Phase, Rolle, Sicht, Tag, WunschArt, Zimmer } from '@brauweg/schuhkarton-kern/typen';
+} from '@brauweg/schuhkarton-kern/jagd/protokoll';
+import type { Ergebnis, Phase, Rolle, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { wsUrl } from '../laufzeit';
-import { Spielablauf } from './spielablauf';
-import { eigeneFigur, festgehalten } from './vorhersage';
+import { Spielablauf } from './jagd/spielablauf';
 
 export type Lage = 'aus' | 'verbindet' | 'offen' | 'wiederkommen';
 /** Dazu, was nur das Gerät feststellen kann. */
 export type Grund = Fehlergrund | 'unerreichbar' | 'ersetzt';
 
-/** Was die Oberfläche von einer Sicht braucht. */
-export interface Kopf {
-  phase: Phase;
-  tag: Tag;
-  /** Ganze Sekunden bis zum Ende der Phase. */
-  rest: number;
-  rolle: Rolle;
-  mensch: MenschId | null;
-  zimmer: Zimmer;
-  herzen: number;
-  brauchtHerzen: number;
-  gewaehlt: WunschArt[];
-  erfuellt: boolean[];
-  /** Nur beim Alien: Regal offen, übrige Prüfungen. */
-  regalOffen: boolean;
-  pruefungenRest: number;
-  blind: boolean;
-  /** Das Alien hält die eigene Figur fest. */
-  fest: boolean;
-  entkommen: number;
-  muessenEntkommen: number;
-  ergebnis: Ergebnis | null;
-}
+/** Was die Seite von einer Sicht braucht. Alles, was sich in der Runde bewegt, liest die Anzeige selbst aus dem Spielablauf. */
+export interface Kopf { phase: Phase; rolle: Rolle; ergebnis: Ergebnis | null }
 
 export interface Stand {
   lage: Lage;
@@ -71,16 +49,7 @@ function merkeZugang(z: Zugang | null): void {
   try { if (z) sessionStorage.setItem(ABLAGE, JSON.stringify(z)); else sessionStorage.removeItem(ABLAGE); } catch { /* siehe oben */ }
 }
 
-export function kopfAus(s: Sicht): Kopf {
-  return {
-    phase: s.uhr.phase, tag: s.uhr.tag, rest: Math.max(0, Math.ceil(s.uhr.rest - 1e-6)),
-    rolle: s.ich.rolle, mensch: s.ich.mensch, zimmer: s.zimmer, herzen: s.herzen, brauchtHerzen: s.brauchtHerzen,
-    gewaehlt: s.wuensche.gewaehlt, erfuellt: s.wuensche.erfuellt,
-    regalOffen: s.alien.eigen?.regal.offen ?? false, pruefungenRest: s.alien.eigen?.pruefungenRest ?? 0,
-    blind: s.blind, fest: festgehalten(eigeneFigur(s)),
-    entkommen: s.entkommen, muessenEntkommen: s.muessenEntkommen, ergebnis: s.ergebnis,
-  };
-}
+const kopfAus = (s: Sicht): Kopf => ({ phase: s.uhr.phase, rolle: s.ich.rolle, ergebnis: s.ergebnis });
 
 const LEER: Stand = { lage: 'aus', lobby: null, kopf: null, grund: null, hinweis: null };
 
@@ -88,7 +57,6 @@ export class Netz {
   stand: Stand = LEER;
   readonly ablauf: Spielablauf;
   private readonly hoerer = new Set<() => void>();
-  private readonly ereignisHoerer = new Set<(e: EreignisSicht) => void>();
   private ws: WebSocket | null = null;
   private zugang: Zugang | null = null;
   private eintritt: AnServer | null = null;
@@ -108,8 +76,6 @@ export class Netz {
 
   abonnieren = (f: () => void): (() => void) => { this.hoerer.add(f); return () => { this.hoerer.delete(f); }; };
   holeStand = (): Stand => this.stand;
-  /** Jeder Vorfall kommt genau einmal, ohne die 100 ms Versatz des Bildes. Hier hängt sich der Klang ein. */
-  beiEreignis(f: (e: EreignisSicht) => void): () => void { this.ereignisHoerer.add(f); return () => { this.ereignisHoerer.delete(f); }; }
 
   raumAufmachen(name: string, plaetze: Plaetze): void { this.betreten({ t: 'neu', v: PROTOKOLL, name: name.slice(0, NAME_LAENGE), plaetze }); }
   beitreten(name: string, code: string): void { this.betreten({ t: 'beitreten', v: PROTOKOLL, name: name.slice(0, NAME_LAENGE), code }); }
@@ -251,7 +217,6 @@ export class Netz {
         this.ablauf.empfange(s, performance.now() / 1000);
         const kopf = kopfAus(s);
         if (JSON.stringify(kopf) !== JSON.stringify(this.stand.kopf)) this.setze({ kopf });
-        if (n.s.ereignisse) for (const e of n.s.ereignisse) for (const f of this.ereignisHoerer) f(e);
         return;
       }
       case 'fehler':

@@ -10,7 +10,8 @@ import { WUNSCH } from '@brauweg/schuhkarton-kern/werte';
 
 import { t } from '../../../i18n';
 import { tf } from '../../../i18n/einsetzen';
-import type { Kopf, Lage } from '../../netz';
+import type { Lage } from '../../netz';
+import type { Kopf } from './kopf';
 import { AlienKnoepfe, Blind, Eingriffsknoepfe, Geraeusche, Regal } from './AlienTeil';
 import { vorauswahl, type Anzeigelage } from './anzeigelage';
 import { Auge, GESTEN, type Geste } from './Bilder';

@@ -12,7 +12,7 @@ import de from '../../../i18n/de/schuhkarton';
 import en from '../../../i18n/en/schuhkarton';
 import { heimspiele } from '../../../startseite/heimspiele';
 import { setzeUmfang } from '../../../umfang';
-import type { Kopf } from '../../netz';
+import type { Kopf } from '../spiel/kopf';
 import { Anleitung } from './Anleitung';
 import { Titelbild } from './Bilder';
 import { auszeichnungen, Ergebnis } from './Ergebnis';

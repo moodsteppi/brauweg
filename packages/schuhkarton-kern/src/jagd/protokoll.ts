@@ -2,12 +2,15 @@
  * Was über die Leitung /ws/schuhkarton geht. Der Server glaubt dem Gerät nichts außer dem Knopfdruck: `leseAktion` prüft jede
  * Aktion auf Form und Wertebereich, `rolleVon` sagt, wer sie auslösen darf.
  *
- * Raum, Lobby und Sichtsender sind dieselben wie im alten Spiel und stehen hier noch einmal, statt sie von dort zu holen: Der
+ * Raum und Lobby sind dieselben wie im alten Spiel und stehen hier noch einmal, statt sie von dort zu holen: Der
  * Server tauscht beim Umschalten nur den Import, und danach lässt sich das alte Spiel löschen, ohne dass hier etwas fehlt.
  */
 import { INNEN, RAND, TISCH, klemme } from './arena.js';
 import type { Aktion, AlienAktion, BauOrt, BauwerkArt, Rolle, Sicht, SpielZug, TeilArt, Zeichen } from './typen.js';
+import type { Aenderung } from './sichtpost.js';
 import { BAUWERKE, SPIEL, TEILE } from './werte.js';
+
+export { Sichtsender, sichtErgaenzen } from './sichtpost.js';
 
 /**
  * Bei jeder Änderung hochzählen, die ein altes Gerät nicht versteht. Der Server weist eine andere Version mit einer Meldung
@@ -59,8 +62,9 @@ export type Fehlergrund =
 export type AnClient =
   | { t: 'zugang'; code: string; schluessel: string; ich: string }
   | { t: 'lobby'; lobby: Lobby }
-  /** Nur die Felder, die sich seit der letzten Nachricht dieser Leitung geändert haben; siehe Sichtsender. */
-  | { t: 'sicht'; voll: boolean; s: Partial<Sicht> }
+  /** Die ganze Sicht oder nur, worin sie von der erwarteten abweicht; siehe sichtpost.ts. */
+  | { t: 'sicht'; voll: true; s: Sicht }
+  | { t: 'sicht'; voll: false; s: { [feld: string]: Aenderung } }
   | { t: 'pong'; z: number }
   /** fatal: Der Platz ist weg, das Gerät geht zurück zum Eingang und verbindet nicht neu. */
   | { t: 'fehler'; grund: Fehlergrund; fatal: boolean };
@@ -134,32 +138,4 @@ export function leseAktion(roh: unknown): Aktion | null {
     }
     default: return null;
   }
-}
-
-/**
- * Schickt je Leitung nur die obersten Felder der Sicht, die sich geändert haben. Bauwerke, Gläser und Sitze
- * stehen fast immer still, machen aber einen großen Teil einer vollen Sicht aus. WebSocket liefert der
- * Reihe nach und lückenlos, deshalb braucht es keine Bestätigung; eine neue Leitung beginnt mit einem
- * neuen Sichtsender und damit wieder voll.
- */
-export class Sichtsender {
-  private readonly zuletzt = new Map<string, string>();
-  nachricht(sicht: Sicht): string {
-    const voll = this.zuletzt.size === 0;
-    const teile: string[] = [];
-    for (const [feld, wert] of Object.entries(sicht)) {
-      const text = JSON.stringify(wert);
-      // Ereignisse sind keine Zustände: Zweimal derselbe Vorfall sind zwei Vorfälle.
-      if (this.zuletzt.get(feld) === text && !(feld === 'ereignisse' && text !== '[]')) continue;
-      this.zuletzt.set(feld, text);
-      teile.push(`${JSON.stringify(feld)}:${text}`);
-    }
-    return `{"t":"sicht","voll":${voll},"s":{${teile.join(',')}}}`;
-  }
-}
-
-/** Gegenstück im Gerät. null, solange noch keine volle Sicht da war. */
-export function sichtErgaenzen(alt: Sicht | null, n: { voll: boolean; s: Partial<Sicht> }): Sicht | null {
-  if (n.voll) return n.s as Sicht;
-  return alt ? { ...alt, ...n.s } : null;
 }

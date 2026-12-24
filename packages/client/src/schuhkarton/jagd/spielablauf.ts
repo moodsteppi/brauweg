@@ -73,6 +73,8 @@ export class Spielablauf {
   richtung: () => Punkt = () => ({ x: 0, z: 0 });
   /** Jeder Vorfall einmal, sobald er da ist: für Klang und kurze Bewegungen. */
   beiEreignis: ((e: EreignisSicht) => void) | null = null;
+  /** Jede neue Sicht einmal, für das Minispiel des Alien. */
+  beiSicht: ((s: Sicht) => void) | null = null;
 
   private readonly uhr = new Zeitabgleich();
   private gedrueckt = false;
@@ -114,6 +116,7 @@ export class Spielablauf {
     this.spielNr = Math.max(this.spielNr, s.alien.pflicht?.eigen?.nr ?? 0);
     if (!s.alien.pflicht) this.spielNr = 0;
     if (this.beiEreignis) for (const e of s.ereignisse) if (!this.schonGemeldet(e)) this.beiEreignis(e);
+    this.beiSicht?.(s);
   }
 
   // -------------------------------------------------------------- Eingaben

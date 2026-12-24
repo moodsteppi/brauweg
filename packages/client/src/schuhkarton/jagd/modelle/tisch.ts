@@ -328,6 +328,6 @@ export function baueTisch({ guete }: Bauart): Modell {
     pinnwand(k, z);
     seitenwaende(k);
   });
-  const { uniformen, entsorgen } = k.fertig(gruppe, guete);
+  const { uniformen, entsorgen } = k.fertig(gruppe, guete, guete === 'niedrig' ? 0.9 : 0);
   return { gruppe, aktualisieren(dt) { uniformen.uZeit.value += dt; }, entsorgen };
 }

@@ -156,8 +156,8 @@ export class Arm {
     const { aermel: strickEnde, dicke } = bau;
     this.arm = new Schlauch(netz, wurzel, {
       gelenke: bau.gelenke,
-      ringe: fein ? 46 : 30,
-      spalten: fein ? 18 : 14,
+      ringe: fein ? 46 : 24,
+      spalten: fein ? 18 : 11,
       laenge: bau.laenge,
       teilung: bau.teilung,
       // Dicker Strickärmel, gerollter Bund, dann der nackte weiche Arm.
@@ -192,8 +192,8 @@ export class Arm {
       this.finger.push(
         new Schlauch(netz, wurzel, {
           gelenke: FINGER_GELENKE,
-          ringe: fein ? 12 : 10,
-          spalten: fein ? 18 : 14,
+          ringe: fein ? 12 : 9,
+          spalten: fein ? 18 : 11,
           laenge: 1.7,
           radius: (t) => 0.33 - 0.05 * Math.sin(t * Math.PI) + (KUPPE - 0.33) * t,
           farbe: (t) => farbe(t > 0.7 ? FARBE.tupfen : FARBE.pflaume),

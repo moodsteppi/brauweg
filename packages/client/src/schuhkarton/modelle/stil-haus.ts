@@ -437,7 +437,7 @@ class Topf {
   readonly ort: number[] = [];
   readonly farbe: number[] = [];
   readonly knochen: number[] = [];
-  readonly index: number[] = [];
+  index: number[] = [];
   readonly mehr: Record<string, { groesse: number; werte: number[] }> = {};
   constructor(...felder: [string, number][]) { for (const [n, g] of felder) this.mehr[n] = { groesse: g, werte: [] }; }
   get zahl(): number { return this.ort.length / 3; }
@@ -700,8 +700,15 @@ export class Bastler {
     t.index.push(n, n + 1, n + 2, n, n + 2, n + 3);
   }
 
-  /** Alles in drei Netze. Mit Gelenken hängen sie an einem gemeinsamen Skelett. */
-  fertig(eltern: Group, guete: Guete): Fertig {
+  /**
+   * Alles in drei Netze. Mit Gelenken hängen sie an einem gemeinsamen Skelett. `ohneBis` lässt alle Tuschebänder bis zu
+   * dieser Breite weg: Am Handy sind sie schmaler als ein Bildpunkt und kosten trotzdem zwei Dreiecke je Strich.
+   */
+  fertig(eltern: Group, guete: Guete, ohneBis = 0): Fertig {
+    if (ohneBis > 0) {
+      const { index, mehr } = this.linien, seite = mehr.aSeite!.werte;
+      this.linien.index = index.filter((_, i) => { const e = index[i - (i % 3)]! * 2; return seite[e] === 0 || seite[e + 1]! > ohneBis; });
+    }
     const beweglich = this.knochen.length > 0;
     const uniformen: Uniformen = { uTag: { value: 1 }, uZeit: { value: 0 } };
     const muster = hole(guete), verlauf = stufen();
