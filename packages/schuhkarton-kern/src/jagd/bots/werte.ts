@@ -44,9 +44,9 @@ export interface AlienStaerke {
   patzer: number;
 }
 export const ALIENS: Record<Staerke, AlienStaerke> = {
-  leicht: { reaktion: [0.6, 1.1], vorhalt: [0, 0.8], streuung: 0.9, verschnaufen: [1.8, 3.2], minispiel: [9.2, 10.4], patzer: 0.5 },
+  leicht: { reaktion: [0.6, 1.1], vorhalt: [0, 0.8], streuung: 0.9, verschnaufen: [1.5, 2.7], minispiel: [9.2, 10.4], patzer: 0.5 },
   mittel: { reaktion: [0.35, 0.7], vorhalt: [0.3, 1.1], streuung: 0.5, verschnaufen: [1.1, 2.2], minispiel: [8.5, 10.5], patzer: 0.3 },
-  schwer: { reaktion: [0.25, 0.5], vorhalt: [0.5, 1.1], streuung: 0.38, verschnaufen: [0.8, 1.6], minispiel: [7.2, 8.6], patzer: 0.15 },
+  schwer: { reaktion: [0.25, 0.5], vorhalt: [0.5, 1.1], streuung: 0.38, verschnaufen: [1.1, 2.1], minispiel: [7.2, 8.6], patzer: 0.15 },
 };
 
 /** Das Wegenetz: Raster und was ein Weg kostet. */
@@ -69,16 +69,22 @@ export const WEGE = {
 } as const;
 
 export const SAMMELN = {
-  /** Zeit, die ein Teil kostet, das noch nirgends liegt. */
-  unbekannt: 14,
+  /**
+   * Zeit, die ein Teil kostet, das noch nirgends liegt. Der Haken kommt erst nach Minuten: Mit 14 wartete er von Anfang an auf
+   * ihn, statt die Leiter aus dem zu bauen, was schon dalag.
+   */
+  unbekannt: 30,
   /** So viel besser muss ein anderes Ziel sein, bevor er umschwenkt. */
   treue: 10,
   /** So weit geht er höchstens, um Überschüssiges in eine Baustelle zu tragen. */
   leeren: 9,
-  /** So viele Baustellen derselben Art fängt er höchstens an, nur um die Tasche leer zu bekommen. */
-  jeArt: 2,
-  /** Je Runde bis zu so viele Sekunden Vorliebe je Bauwerk, damit nicht jede Runde gleich verläuft. */
-  laune: 26,
+  /**
+   * So viele Baustellen derselben Art fängt er höchstens an, nur um die Tasche leer zu bekommen. Mit zwei belegten halbe
+   * Lampen die sechs Plätze.
+   */
+  jeArt: 1,
+  /** Je Runde bis zu so viele Sekunden Vorliebe je Bauwerk, damit nicht jede Runde gleich verläuft und nicht immer das Seil gewinnt. */
+  laune: 40,
   /** Für jedes, das schon stand und wieder weg ist. */
   schonGehabt: 12,
 } as const;
@@ -132,8 +138,11 @@ export const JAGD = {
   streife: [1.2, 2.6] as Spanne,
   /** So lange nach dem Start greift es nicht: Alle fallen erst in den Karton und sehen sich um. */
   anfang: 8,
-  /** Die Atempause mal so viel bei 1, 2, 3 Menschen. Einem Einzelnen gilt jeder Griff, der käme sonst nie zum Bauen. */
-  atem: [2.3, 1.35, 1.2] as readonly number[],
+  /**
+   * Die Atempause mal so viel bei 1, 2, 3 Menschen. Einem Einzelnen gilt jeder Griff, der käme sonst nie zum Bauen. Mit dieser
+   * Zahl stellt man ein, wie oft die Menschen gewinnen; auf Bauwerke und Weg-Phase wirkt sie kaum.
+   */
+  atem: [7.8, 2.6, 2.1] as readonly number[],
 } as const;
 
 /** Minispiele: So viele gute Züge braucht jedes, daraus wird das Tempo gerechnet. */
