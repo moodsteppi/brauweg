@@ -2,15 +2,7 @@ import type { StartWahl } from '../startseite/StartGruppe';
 import { schwimmStart, type SchwimmStart } from '../minispiele/schwimmen/startwahl';
 import { createPortal } from 'react-dom';
 import { SozialeKanaele } from './SozialeKanaele';
-import {
-  Suspense,
-  lazy,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 
 import { Ladekreis } from '../Ladekreis';
 import { meldeSpiel } from '../statistik-ereignis';
@@ -21,15 +13,9 @@ import {
   api,
   type FriendLists,
   type GameSummary,
-  type Kauffund,
-  type Kauftruhe,
   type Me,
-  type Paket,
   type PlayerRef,
   type RankingEntry,
-  type RegalWare,
-  type Waehrung,
-  type Shop as ShopDaten,
 } from '../api';
 import { inApp, serverAdresse } from '../laufzeit';
 import { inAppSichtbar } from '../app-sichtbar';
@@ -37,39 +23,11 @@ import { imUmfang } from '../umfang';
 import { bereiteTruhen } from '../kisten/kisten';
 import { schonGefeiert } from '../lernen/gefeiert';
 import type { LernSpiel } from '../lernen/spiele';
-import {
-  RUECKEN,
-  cardImage,
-  deckBack,
-  deckById,
-  deckForGame,
-  deckMitRuecken,
-  decksFor,
-  rueckenBild,
-  type Deck,
-} from '../decks';
-import { SZENEN, szeneBild } from '../szenen';
-import { emoteBild, emoteMit } from '../emotes';
-import {
-  MUSIK_NAMEN,
-  PAKET_NAMEN,
-  abonniere,
-  laufendeProbe,
-  probeMusik,
-  probePaket,
-  spiele,
-} from '../klang';
+import { deckForGame, deckMitRuecken } from '../decks';
+import { spiele } from '../klang';
 import { EinstellungenBlatt, MitteilungenBlatt } from './Einstellungen';
-import {
-  EdelsteinIcon,
-  HubBanner,
-  HubSzene,
-  Tafel,
-} from '../hub';
 import { Pinguin } from '../pinguin';
-import { Kreuz, Note, Wuerfel } from '../zeichen';
 import { Clan } from './Clan';
-import { FundBlatt } from './Aufgaben';
 import { Kleiderschrank } from './Kleiderschrank';
 import { KontoSichern } from './KontoSichern';
 import { BrowortImProfil } from '../browort/BrowortImProfil';
@@ -94,9 +52,8 @@ const Brosiedler = lazy(() => import('../minispiele/brosiedler/Brosiedler').then
 const MeisterFeier = lazy(() => import('../lernen/Feier').then((m) => ({ default: m.MeisterFeier })));
 import { Stufenbalken, Stufenleiter } from './Stufen';
 import { Rechtliches } from './Auth';
-import { cardLabel, cardName, isRed, t, zahl } from '../i18n';
+import { t, zahl } from '../i18n';
 import { tf, tn } from '../i18n/einsetzen';
-import { SHOP_RUBRIK } from '../inhaltspakete';
 import { StartNeu } from './StartNeu';
 import { startseiteNeu } from '../startseite/schalter';
 import type { Reiter } from '../spind/spind-merker';
@@ -116,9 +73,8 @@ import { TagesShop } from './TagesShop';
 import { ShopNeu, type ShopReiter, type ShopZiel } from './shop/ShopNeu';
 /** `?shop=alt` holt den Tagesmarkt von vor dem 02.12.2026 zurück (Rückfall, wie `?kartentisch=alt`). */
 const SHOP_ALT = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('shop') === 'alt';
-import { HbBlatt, HbSymbol, ImHub, Schliessen, Zurueck, useEscape, useRueckfrage } from './HbBlatt';
+import { HbBlatt, HbSymbol, ImHub, Schliessen, useEscape } from './HbBlatt';
 import { bannerFuer } from './StartNeu';
-import { truhenBild } from '../truhenbild';
 import '@fontsource/lilita-one';
 import '@fontsource-variable/nunito';
 import './hub-neu.css';
@@ -134,24 +90,6 @@ import './hub-neu.css';
 
 /** `spiele` gibt es nur im neuen Hub (dort ist die Spielauswahl ein Reiter). */
 export type Tab = 'shop' | 'clan' | 'spielen' | 'blatt' | 'profil' | 'spiele' | 'cup';
-
-/**
- * Im App-Store-Paket bleibt alles Kaufbare draussen.
- *
- * Nicht aus Vorsicht, sondern weil es ein sicherer Ablehnungsgrund ist:
- * Angebote mit Paketangabe ("Season Pass", "VIP-Pass, 7 Tage"), die nichts
- * verkaufen, gelten Apple als unfertige App — und sobald sie etwas
- * verkaufen, muessen sie ueber Apples Bezahlweg laufen. Beides ist heute
- * nicht der Fall, also zeigt die App den Bereich gar nicht erst.
- *
- * Im Browser bleibt er sichtbar. Dort gilt DESIGN.md: Was es noch nicht
- * gibt, steht trotzdem da, mit ehrlicher Null und "Bald"-Marke.
- * Siehe docs/APPSTORE.md.
- *
- * Auf der Webseite haengt er am Umfang (`shop`, umfang.ts). Eine Funktion,
- * weil der Umfang erst mit `/api/me` kommt — nach dem Laden dieser Datei.
- */
-const zeigeKaufbares = (): boolean => !inApp && imUmfang('shop');
 
 /** Aus welchem Blatt der Lernpfad seine Karten zeigt. */
 function lernDeckSpiel(spiel: LernSpiel): 'doppelkopf' | 'skat' {
@@ -620,7 +558,7 @@ export function GameSelect({
         )}
         {bald && <BaldBlatt name={bald} onClose={() => setBald(null)} />}
         {ranglisteOffen && (
-          <RanglisteBlatt neu meId={me.id} onClose={() => setRanglisteOffen(false)} onShowProfile={onShowProfile} />
+          <RanglisteBlatt meId={me.id} onClose={() => setRanglisteOffen(false)} onShowProfile={onShowProfile} />
         )}
       </>
   );
@@ -919,7 +857,7 @@ function ProfilTab({
           />
         )}
 
-        <Freunde neu onShowProfile={onShowProfile} />
+        <Freunde onShowProfile={onShowProfile} />
         <SozialeKanaele profil />
 
         {mitGeburtstag && !me.birthdayRewardClaimable && geburtstag}
@@ -1216,758 +1154,6 @@ export function KontoLoeschenBlatt({
   );
 }
 
-/** Euro-Preis aus ganzen Cent. Nie Gleitkomma, nie gerundet. */
-function euro(cents: number): string {
-  return `${Math.floor(cents / 100)},${String(cents % 100).padStart(2, '0')} €`;
-}
-
-/**
- * BroJetons im Shop: ein gemalter Stapel statt eines Bildes, ein / zwei /
- * drei Jetons je nach Paketgroesse — wie die Muenzgrafik daneben ein Bild ist.
- */
-function BroJetonStapel({ betrag }: { betrag: number }): React.JSX.Element {
-  const hoehe = betrag >= 5_000 ? 3 : betrag >= 1_500 ? 2 : 1;
-  return (
-    <span className={`hub-angebot-art poker-jeton-stapel is-${hoehe}`} aria-hidden="true">
-      {Array.from({ length: hoehe }, (_, i) => (
-        <span key={i} className="poker-jeton-zeichen" />
-      ))}
-    </span>
-  );
-}
-
-/**
- * Ein Paket im Regal.
- *
- * Zwei Sorten in einer Kachel, weil sie sich nur im Preisschild und im Tipp
- * unterscheiden:
- *
- *  - **Gegen Edelsteine und wirklich kaufbar** (die Muenzpakete): Der Tipp
- *    fuehrt in die Rueckfrage, nicht in die Abbuchung.
- *  - **Bald** (Edelsteinpakete und VIP gegen Geld, Season Pass gegen
- *    Edelsteine): Preis und Inhalt stehen dran, gekauft wird nichts. Das
- *    Antippen sagt das ehrlich, statt in einen toten Knopf zu laufen
- *    (DESIGN.md).
- */
-function PaketKachel({
-  paket,
-  laeuft,
-  onBald,
-  onKaufen,
-}: {
-  paket: Paket;
-  /** Ein Kauf laeuft — dann nimmt keine Kachel einen zweiten Tipp an. */
-  laeuft: boolean;
-  onBald: (name: string) => void;
-  onKaufen: (paket: Paket) => void;
-}): React.JSX.Element {
-  return (
-    <button
-      className="hub-angebot shop-paket"
-      disabled={laeuft}
-      onClick={() => (paket.kaufbar ? onKaufen(paket) : onBald(t(paket.nameKey)))}
-    >
-      {paket.gibt ? (
-        paket.gibt.waehrung === 'coins' ? (
-          <img className="hub-angebot-art" src="/hub/muenze.png" alt="" draggable={false} />
-        ) : paket.gibt.waehrung === 'broJetons' ? (
-          <BroJetonStapel betrag={paket.gibt.betrag} />
-        ) : (
-          <EdelsteinIcon className="hub-angebot-art shop-paket-stein" />
-        )
-      ) : (
-        <img
-          className="hub-angebot-art"
-          src={paket.id === 'vip-pass' ? '/hub/shop-vip.webp' : '/hub/season-pass.png'}
-          alt=""
-          draggable={false}
-        />
-      )}
-      <strong>{t(paket.nameKey)}</strong>
-      {paket.gibt && (
-        <span className="shop-paket-inhalt">
-          {paket.gibt.betrag} {t(`waehrung.${paket.gibt.waehrung}`)}
-        </span>
-      )}
-      <span className="hub-preis">{preisSchild(paket)}</span>
-      {paket.bonus !== null && <span className="shop-bonus">+{paket.bonus} %</span>}
-      {!paket.kaufbar && <span className="front-bald-tag">{t('laden.bald')}</span>}
-    </button>
-  );
-}
-
-/**
- * Das Preisschild eines Pakets: Euro oder Edelsteine, nie beides.
- *
- * Beides waere ein Wechselkurs an der Kachel, und den fuehrt der Server. Faellt
- * ein Paket ohne jeden Preis herein, steht ein Strich da statt „0 €" — eine
- * Null waere ein Versprechen.
- */
-function preisSchild(paket: Paket): React.JSX.Element | string {
-  if (paket.cents !== null) return euro(paket.cents);
-  if (paket.coins !== null) {
-    return (
-      <>
-        {paket.coins}
-        <img className="shop-preis-muenze" src="/hub/muenze.png" alt="" />
-      </>
-    );
-  }
-  if (paket.gems === null) return '-';
-  return (
-    <>
-      {paket.gems}
-      <EdelsteinIcon className="shop-preis-stein" />
-    </>
-  );
-}
-
-/**
- * Eine Truhe im Regal.
- *
- * **Die Spanne steht dran, nicht der Erwartungswert.** Wer 60 Edelsteine
- * ausgibt, soll vorher wissen, dass 650 herauskommen koennen und 1.150 auch —
- * eine mittlere Zahl waere die einzige, die nie herauskommt.
- */
-function TruheKachel({
-  truhe,
-  laeuft,
-  onKaufen,
-}: {
-  truhe: Kauftruhe;
-  laeuft: boolean;
-  onKaufen: (truhe: Kauftruhe) => void;
-}): React.JSX.Element {
-  return (
-    <button className="hub-angebot shop-truhe" disabled={laeuft} onClick={() => onKaufen(truhe)}>
-      {/* Dieselbe Truhe wie in „Heute" und am Trophäenweg — das gemalte Bild
-          aus `truhenBild()`. Eine zweite waere eine, die sich ab der ersten
-          Bildlieferung unterscheidet. */}
-      <img className="hub-angebot-art" src={truhenBild(truhe.grad)} alt="" draggable={false} />
-      <strong>{t(truhe.nameKey)}</strong>
-      {/* Ohne Tausenderpunkt, wie die Truhenzeile im Aufgaben-Vollbild: zwei
-          Schreibweisen fuer dieselbe Zahl waeren zwei Zahlen. */}
-      <span className="shop-paket-inhalt">
-        {tf('laden.truhe.spanne', { von: truhe.von, bis: truhe.bis })}
-      </span>
-      <span className="hub-preis">
-        {truhe.gems}
-        <EdelsteinIcon className="shop-preis-stein" />
-      </span>
-    </button>
-  );
-}
-
-/** Was gekauft werden soll — Paket oder Truhe, beides gegen Edelsteine. */
-type Kaufwunsch =
-  | { art: 'paket'; paket: Paket }
-  | { art: 'truhe'; truhe: Kauftruhe }
-  /** Szenerie, Rueckseite, Zuruf oder Wappen — mit Wahl der Waehrung. */
-  | { art: 'ware'; ware: RegalWare; name: string; bild: string | null };
-
-/**
- * Rueckfrage vor dem Abbuchen.
- *
- * Ein Tipp auf die Kachel oeffnet diese Frage, erst ein Tipp hier kauft. Die
- * Begruendung steht im Kleiderschrank: Ein Fehlgriff darf nichts kosten — und
- * hier ist die Waehrung die, die am Ende Geld kostet.
- */
-function KaufFrage({
-  frage,
-  laeuft,
-  onAbbrechen,
-  onPaket,
-  onTruhe,
-  onWare,
-}: {
-  frage: Kaufwunsch;
-  laeuft: boolean;
-  onAbbrechen: () => void;
-  onPaket: (paket: Paket) => void;
-  onTruhe: (truhe: Kauftruhe) => void;
-  onWare: (ware: RegalWare, waehrung: Waehrung) => void;
-}): React.JSX.Element {
-  const gems =
-    frage.art === 'truhe'
-      ? frage.truhe.gems
-      : frage.art === 'ware'
-        ? frage.ware.preis.gems
-        : (frage.paket.gems ?? 0);
-  const muenzen = frage.art === 'paket' ? frage.paket.coins : null;
-
-  const titel =
-    frage.art === 'ware' ? frage.name : frage.art === 'truhe' ? t(frage.truhe.nameKey) : t(frage.paket.nameKey);
-  // Das Paketbild zeigt, was man bekommt: Münzen, BroJetons oder Edelsteine.
-  const paketBild =
-    frage.art === 'paket'
-      ? frage.paket.gibt?.waehrung === 'broJetons'
-        ? '/hub/symbol-brojeton.webp'
-        : frage.paket.gibt?.waehrung === 'gems'
-          ? '/hub/symbol-edelstein.webp'
-          : '/hub/symbol-muenze.webp'
-      : null;
-  const bild = frage.art === 'ware' ? frage.bild : frage.art === 'truhe' ? truhenBild(frage.truhe.grad) : paketBild;
-  return (
-    <HbBlatt titel={titel} label={t('laden.kauf.label')} onClose={onAbbrechen} klasse="is-klein">
-      <div className="hb-mitte">
-        {/* Ware ohne Grafik (Klang, Musik) zeigt hier nichts statt eines
-            kaputten Bildes — der Name im Kopf trägt die Rückfrage. */}
-        {bild && <img className={`hb-kauf-bild${frage.art === 'ware' ? ' is-ware' : ''}`} src={bild} alt="" draggable={false} />}
-        {frage.art === 'truhe' && (
-          <p className="hb-text">
-            {tf('laden.kauf.truhe', { von: frage.truhe.von, bis: frage.truhe.bis })}
-          </p>
-        )}
-        {frage.art === 'paket' && (
-          <p className="hb-text">
-            {frage.paket.gibt
-              ? `${frage.paket.gibt.betrag} ${t(`waehrung.${frage.paket.gibt.waehrung}`)}`
-              : t('laden.kauf.ohneGuthaben')}
-          </p>
-        )}
-        {/* Erst hören, dann entscheiden — der Knopf steht vor der Frage. */}
-        {frage.art === 'ware' && <Vorhoeren neu ware={frage.ware} />}
-      </div>
-      {frage.art === 'ware' ? (
-        <>
-          {/* Zwei Wege wie im Kleiderschrank. Gold ist der eine Hauptknopf
-              (DESIGN.md) — also die Münzen: Sie kosten kein echtes Geld,
-              ein versehentliches Ja tut dort am wenigsten weh. */}
-          <p className="hb-klein hb-ohne-rand hb-mitte-text">{t('laden.kauf.womit')}</p>
-          <div className="hb-knopfreihe">
-            <button
-              type="button"
-              className="hb-kn is-gold is-haupt"
-              disabled={laeuft}
-              onClick={() => onWare(frage.ware, 'coins')}
-              aria-label={tf('laden.kauf.muenzenZahlen', { n: frage.ware.preis.coins })}
-            >
-              <img className="hb-kn-bild" src="/hub/symbol-muenze.webp" alt="" />
-              {zahl(frage.ware.preis.coins)}
-            </button>
-            <button
-              type="button"
-              className="hb-kn is-zweit is-haupt"
-              disabled={laeuft}
-              onClick={() => onWare(frage.ware, 'gems')}
-              aria-label={tf('laden.kauf.edelsteineZahlen', { n: frage.ware.preis.gems })}
-            >
-              <img className="hb-kn-bild" src="/hub/symbol-edelstein.webp" alt="" />
-              {zahl(frage.ware.preis.gems)}
-            </button>
-          </div>
-          <button type="button" className="hb-leise-knopf" onClick={onAbbrechen}>
-            {t('laden.spaeter')}
-          </button>
-        </>
-      ) : (
-        <>
-          <p className="hb-kauf-preis">
-            {muenzen !== null ? (
-              <>
-                <img src="/hub/symbol-muenze.webp" alt="" />
-                {muenzen} {muenzen === 1 ? t('waehrung.coins.eins') : t('waehrung.coins')}
-              </>
-            ) : (
-              <>
-                <img src="/hub/symbol-edelstein.webp" alt="" />
-                {gems} {gems === 1 ? t('waehrung.gems.eins') : t('waehrung.gems')}
-              </>
-            )}
-          </p>
-          <div className="hb-knopfreihe">
-            <button type="button" className="hb-kn is-zweit is-haupt" onClick={onAbbrechen}>
-              {t('laden.spaeter')}
-            </button>
-            <button
-              type="button"
-              className="hb-kn is-gold is-haupt"
-              disabled={laeuft}
-              onClick={() => (frage.art === 'truhe' ? onTruhe(frage.truhe) : onPaket(frage.paket))}
-            >
-              {laeuft ? t('laden.kauft') : frage.art === 'truhe' ? t('laden.oeffnen') : t('laden.kaufen')}
-            </button>
-          </div>
-        </>
-      )}
-    </HbBlatt>
-  );
-}
-
-/**
- * Shop.
- *
- * Zwei Sorten Regal, streng getrennt und in dieser Reihenfolge:
- *
- *  1. **Was Edelsteine kostet und wirklich laeuft:** Muenzpakete und Truhen.
- *  2. **Was hier gekauft und anderswo angelegt wird:** Zurufe, Rueckseiten,
- *     Wappen. Der Shop ist der Ort, an dem etwas dazukommt, nicht der, an dem
- *     man sich einrichtet.
- *  3. **Was noch nicht geht:** Edelsteinpakete und VIP gegen Geld, Season Pass
- *     gegen Edelsteine. Mit Preis und Inhalt, aber ohne Kauf.
- *
- * Ein Shop, dessen erste Reihe „Bald" sagt, ist kein Shop — deshalb steht das
- * Ungebaute zuletzt.
- *
- * **Der Pinguin steht hier nicht.** Er und sein Kleiderschrank gehoeren ins
- * Profil, wo man sich um sich selbst kuemmert; im Shop waeren sie ein zweiter
- * Weg zu derselben Tuer. Blaetter und Szenerien stehen aus demselben Grund
- * nur im Themen-Tab: Dort sieht man sie in Tischgroesse, und dort wird auch
- * gekauft.
- */
-function Shop({
-  coins,
-  gems,
-  onBald,
-  onGuthaben,
-}: {
-  /**
-   * Der Guthabenstand — nur als Ausloeser zum Neuladen, nicht zur Anzeige.
-   * Bewusst die zwei Zahlen statt des ganzen Kontos: Der Shop liest sonst
-   * nichts davon, und ein `me` im Prop-Typ verspraeche mehr als er braucht.
-   */
-  coins: number;
-  gems: number;
-  onBald: (name: string) => void;
-  onGuthaben: () => void;
-}): React.JSX.Element {
-  const [shop, setShop] = useState<ShopDaten | null>(null);
-  const [fehler, setFehler] = useState<string | null>(null);
-  /**
-   * Was bestaetigt werden soll.
-   *
-   * Ein Tipp darf nichts abbuchen — dieselbe Regel wie im Kleiderschrank, und
-   * hier waere ein Fehlgriff teurer: 250 Edelsteine sind das groesste Angebot
-   * im Regal, und Edelsteine kosten am Ende Geld.
-   */
-  const [frage, setFrage] = useState<Kaufwunsch | null>(null);
-  const [laeuft, setLaeuft] = useState(false);
-  /**
-   * Was in der gekauften Truhe war.
-   *
-   * Das Ergebnis MUSS gezeigt werden: Eine Truhe, die man kauft und deren Wurf
-   * nur im Muenzstand auftaucht, ist eine Zahl, die sich unerklaert aendert.
-   */
-  const [fund, setFund] = useState<Kauffund | null>(null);
-
-  useEffect(() => {
-    void api
-      .shop()
-      .then(setShop)
-      .catch(() => setFehler(t('laden.ladeFehler')));
-  }, [
-    // Nach einem Kauf muss das Regal neu geladen werden, sonst steht dort
-    // weiter ein Preis auf etwas, das schon gehoert.
-    coins,
-    gems,
-  ]);
-
-  const meldung = (err: unknown): void => {
-    setFehler(err instanceof ApiError ? t(err.messageKey) : t('laden.kaufFehler'));
-  };
-
-  const kaufePaket = (paket: Paket): void => {
-    if (laeuft) return;
-    setLaeuft(true);
-    setFehler(null);
-    void api
-      .buyPack(paket.id)
-      .then(() => {
-        setFrage(null);
-        // Neu laden statt von Hand nachziehen: Der Server ist die Wahrheit, und
-        // er weiss auch, was der Kauf sonst noch bewegt hat.
-        onGuthaben();
-      })
-      .catch(meldung)
-      .finally(() => setLaeuft(false));
-  };
-
-  const kaufeTruhe = (truhe: Kauftruhe): void => {
-    if (laeuft) return;
-    setLaeuft(true);
-    setFehler(null);
-    void api
-      .buyChest(truhe.id)
-      .then((ergebnis) => {
-        setFrage(null);
-        setFund(ergebnis);
-        onGuthaben();
-      })
-      .catch(meldung)
-      .finally(() => setLaeuft(false));
-  };
-
-
-  /** Ware einer Sorte, kostenlose zuletzt — Neues gehoert nach vorn. */
-  const ware = (art: RegalWare['art']): RegalWare[] =>
-    (shop?.tischware ?? [])
-      .filter((w) => w.art === art)
-      .sort((a, b) => Number(a.besessen) - Number(b.besessen));
-
-  const [kauft, setKauft] = useState<string | null>(null);
-
-  /**
-   * Kaufen mit gewaehlter Waehrung.
-   *
-   * Ein Tipp auf die Kachel oeffnet nur die Rueckfrage; erst dort wird
-   * abgebucht. Dieselbe Regel wie bei Paketen und Truhen — ein Fehlgriff
-   * darf nichts kosten.
-   */
-  const kaufeWare = (w: RegalWare, waehrung: Waehrung): void => {
-    if (kauft) return;
-    setKauft(w.id);
-    setFehler(null);
-    void api
-      .buyItem(w.id, waehrung)
-      .then(() => {
-        spiele('kauf');
-        setFrage(null);
-        onGuthaben();
-      })
-      .catch((e: unknown) => {
-        const code = (e as { code?: string })?.code;
-        setFrage(null);
-        setFehler(
-          code === 'coinsInsufficient'
-            ? t('laden.fehltMuenzen')
-            : code === 'gemsInsufficient'
-              ? t('laden.fehltEdelsteine')
-              : t('laden.kaufNichtGeklappt'),
-        );
-      })
-      .finally(() => setKauft(null));
-  };
-
-  return (
-    <ShopRahmen coins={coins} gems={gems}>
-      {/* Oben ein Tisch, den man noch nicht hat — jeden Tag ein anderer.
-          Gekauft wird über dieselbe Rückfrage wie jede Ware. */}
-      {(() => {
-          const angebote = ware('szene').filter((w) => !w.besessen && w.preis.coins > 0);
-          if (angebote.length === 0) return null;
-          const tag = Math.floor(Date.now() / 86_400_000);
-          const w = angebote[tag % angebote.length]!;
-          const name = SZENEN.find((sz) => sz.id === w.wert)?.name ?? w.wert;
-          return (
-            <button
-              type="button"
-              className="hb-held hb-empfohlen"
-              style={{ backgroundImage: `url(${szeneBild(w.wert)})` }}
-              disabled={kauft !== null}
-              onClick={() => setFrage({ art: 'ware', ware: w, name, bild: szeneBild(w.wert) })}
-            >
-              <span className="hb-held-unten hb-held-zeile">
-                <span>
-                  <span className="hb-label">{t('laden.empfohlen')}</span>
-                  <strong className="hb-held-titel">{name}</strong>
-                  <span>{t('laden.fuerAlleKartenspiele')}</span>
-                </span>
-                <span className="hb-kn is-gold">
-                  <img src="/hub/symbol-muenze.webp" alt="" />
-                  {zahl(w.preis.coins)}
-                </span>
-              </span>
-            </button>
-          );
-        })()}
-
-      {fehler && <p className="error">{fehler}</p>}
-
-      {/* Der eigene Pinguin steht im Shop, weil hier seine Sachen liegen. Ein
-          Tipp fuehrt in den Kleiderschrank, wo gekauft und angezogen wird. */}
-      <Tafel titel={t('laden.muenzen.titel')} zusatz={shop ? tf('laden.muenzen.kurs', { kurs: shop.kurs }) : '…'}>
-        <div className="hub-reihe hub-reihe--drei">
-          {(shop?.muenzpakete ?? []).map((paket) => (
-            <PaketKachel
-              key={paket.id}
-              paket={paket}
-              laeuft={laeuft}
-              onBald={onBald}
-              onKaufen={(p) => setFrage({ art: 'paket', paket: p })}
-            />
-          ))}
-        </div>
-        <p className="shop-hinweis muted">{t('laden.muenzen.hinweis')}</p>
-      </Tafel>
-
-      <Tafel titel={t('waehrung.broJetons')} zusatz={t('laden.jetons.zusatz')}>
-        <div className="hub-reihe hub-reihe--drei">
-          {(shop?.jetonpakete ?? []).map((paket) => (
-            <PaketKachel
-              key={paket.id}
-              paket={paket}
-              laeuft={laeuft}
-              onBald={onBald}
-              onKaufen={(p) => setFrage({ art: 'paket', paket: p })}
-            />
-          ))}
-        </div>
-        <p className="shop-hinweis muted">{t('laden.jetons.hinweis')}</p>
-      </Tafel>
-
-      <Tafel titel={t('laden.truhen.titel')} zusatz={t('laden.truhen.zusatz')}>
-        <div className="hub-reihe hub-reihe--drei">
-          {(shop?.truhen ?? []).map((truhe) => (
-            <TruheKachel
-              key={truhe.id}
-              truhe={truhe}
-              laeuft={laeuft}
-              onKaufen={(t2) => setFrage({ art: 'truhe', truhe: t2 })}
-            />
-          ))}
-        </div>
-        <p className="shop-hinweis muted">{t('laden.truhen.hinweis')}</p>
-      </Tafel>
-
-      <Tafel titel={t('laden.edelsteine.titel')} zusatz={t('laden.kommtBald')}>
-        <div className="hub-reihe hub-reihe--drei">
-          {(shop?.edelsteinpakete ?? []).map((paket) => (
-            <PaketKachel
-              key={paket.id}
-              paket={paket}
-              laeuft={laeuft}
-              onBald={onBald}
-              onKaufen={(p) => setFrage({ art: 'paket', paket: p })}
-            />
-          ))}
-        </div>
-        <p className="shop-hinweis muted">{t('laden.edelsteine.hinweis')}</p>
-      </Tafel>
-
-      {/* Kartenblätter und Tische: seit dem 26.09.2026 auch hier (Robin), nicht
-          mehr nur in der Sammlung. Dort bleibt die große Vorschau; gekauft wird
-          über denselben Aufruf (buyItem), also läuft nichts auseinander. */}
-      <WareRegal
-        titel={t('laden.blaetter.titel')}
-        zusatz={tf('laden.blaetter.zusatz', { doppelkopf: t('game.doppelkopf'), skat: t('game.skat'), zauberer: t('game.wizard') })}
-        waren={ware('blatt').filter((w) => w.preis.coins > 0)}
-        bild={(w) => {
-          const deck = deckById(w.wert);
-          return cardImage(deck, { suit: 'H', rank: 'Q' }) ?? deckBack(deck);
-        }}
-        name={(w) => t(`deck.${w.wert}`)}
-        kauft={kauft}
-        onKaufen={(w, name, bild) => setFrage({ art: 'ware', ware: w, name, bild })}
-      />
-      <WareRegal
-        titel={t('laden.tische.titel')}
-        zusatz={t('laden.tische.zusatz')}
-        waren={ware('szene').filter((w) => w.preis.coins > 0)}
-        bild={(w) => szeneBild(w.wert)}
-        name={(w) => SZENEN.find((sz) => sz.id === w.wert)?.name ?? w.wert}
-        kauft={kauft}
-        onKaufen={(w, name, bild) => setFrage({ art: 'ware', ware: w, name, bild })}
-      />
-
-      {/* Die Emotes des eigenen Pinguins auf der Startseite — gekauft wird auch direkt im Emote-Rad. */}
-      <WareRegal
-        titel={t('laden.lobbyemotes.titel')}
-        zusatz={t('laden.lobbyemotes.zusatz')}
-        waren={ware('lobbyemote')}
-        bild={(w) => `/start/gruppe/emotes/${w.wert}.webp`}
-        name={(w) => t(w.nameKey)}
-        kauft={kauft}
-        onKaufen={(w, name, bild) => setFrage({ art: 'ware', ware: w, name, bild })}
-      />
-
-      <WareRegal
-        titel={t('laden.zurufe.titel')}
-        zusatz={t('laden.zurufe.zusatz')}
-        waren={ware('emote')}
-        bild={(w) => emoteBild(w.wert)}
-        name={(w) => emoteMit(w.wert)?.name ?? w.wert}
-        kauft={kauft}
-        onKaufen={(w, name, bild) => setFrage({ art: 'ware', ware: w, name, bild })}
-      />
-
-      <WareRegal
-        titel={t('laden.ruecken.titel')}
-        zusatz={t('laden.ruecken.zusatz')}
-        waren={ware('ruecken')}
-        bild={(w) => rueckenBild(w.wert) ?? '/hub/tab-blatt.webp'}
-        name={(w) => RUECKEN.find((r) => r.id === w.wert)?.name ?? w.wert}
-        kauft={kauft}
-        onKaufen={(w, name, bild) => setFrage({ art: 'ware', ware: w, name, bild })}
-      />
-
-      <WareRegal
-        titel={t('laden.wappen.titel')}
-        zusatz={t('laden.wappen.zusatz')}
-        waren={ware('wappen')}
-        bild={(w) => `/hub/${w.wert}.webp`}
-        name={(w) => tf('laden.wappen.name', { n: w.wert.replace('wappen-', '') })}
-        kauft={kauft}
-        onKaufen={(w, name, bild) => setFrage({ art: 'ware', ware: w, name, bild })}
-      />
-      {/* Klang und Musik. Beides wird hier gekauft und in den Einstellungen
-          gewaehlt — dieselbe Trennung wie ueberall: Der Shop legt zu, das
-          Einrichten passiert dort, wo man es benutzt. */}
-      <WareRegal
-        titel={t('laden.klang.titel')}
-        zusatz={t('laden.klang.zusatz')}
-        waren={ware('klang')}
-        bild={() => null}
-        glyph="note"
-        name={(w) => PAKET_NAMEN[w.wert] ?? w.wert}
-        kauft={kauft}
-        onKaufen={(w, name, bild) => setFrage({ art: 'ware', ware: w, name, bild })}
-      />
-
-      <WareRegal
-        titel={t('laden.musik.titel')}
-        zusatz={t('laden.musik.zusatz')}
-        waren={ware('musik')}
-        bild={() => null}
-        glyph="noten"
-        name={(w) => MUSIK_NAMEN[w.wert] ?? w.wert}
-        kauft={kauft}
-        onKaufen={(w, name, bild) => setFrage({ art: 'ware', ware: w, name, bild })}
-      />
-
-      {/* Spielpakete (22.09.2026, Robins Entscheidung S3): die erste Ware mit
-          Spielinhalt — Golf-Kurse und Partykiste-Themen. Gebraucht werden sie
-          nur von dem, der den Tisch aufmacht; wer mitspielt, braucht nichts.
-          Der Titel ist derselbe, auf den die gesperrte Kachel in der Auswahl
-          verweist (SHOP_RUBRIK in inhaltspakete.ts). */}
-      <WareRegal
-        titel={SHOP_RUBRIK}
-        zusatz={t('laden.spielpakete.zusatz')}
-        waren={ware('inhaltspaket')}
-        bild={() => null}
-        glyph="wuerfel"
-        name={(w) => t(w.nameKey)}
-        kauft={kauft}
-        onKaufen={(w, name, bild) => setFrage({ art: 'ware', ware: w, name, bild })}
-      />
-
-      <Tafel titel={t('laden.paesse.titel')} zusatz={t('laden.kommtBald')}>
-        <div className="hub-reihe hub-reihe--drei">
-          {(shop?.paesse ?? []).map((paket) => (
-            <PaketKachel
-              key={paket.id}
-              paket={paket}
-              laeuft={laeuft}
-              onBald={onBald}
-              onKaufen={(p) => setFrage({ art: 'paket', paket: p })}
-            />
-          ))}
-        </div>
-      </Tafel>
-
-      {frage && (
-        <KaufFrage
-          frage={frage}
-          laeuft={laeuft}
-          onAbbrechen={() => setFrage(null)}
-          onPaket={kaufePaket}
-          onTruhe={kaufeTruhe}
-          onWare={kaufeWare}
-        />
-      )}
-
-      {/* Derselbe Fund-Moment wie im Aufgaben-Vollbild. Eine gekaufte Truhe, die
-          nur den Muenzstand aendert, ist eine Zahl ohne Erklaerung. An der
-          Wurzel des Hubs, sonst deckte die Oeffnung nur die Seite ab
-          (siehe `ImHub`). */}
-      {fund && (
-        <ImHub>
-          <FundBlatt fund={fund} onClose={() => setFund(null)} />
-        </ImHub>
-      )}
-    </ShopRahmen>
-  );
-}
-
-/**
- * Ein Regal mit gleichartiger Ware.
- *
- * Gekauft wird hier und angelegt woanders — das ist Absicht: Eine Rueckseite
- * waehlt man beim Blatt, ein Wappen im Clan, einen Zuruf am Tisch. Der Shop
- * ist der Ort, an dem etwas dazukommt, nicht der, an dem man sich einrichtet.
- */
-function WareRegal({
-  titel,
-  zusatz,
-  waren,
-  bild,
-  glyph,
-  name,
-  kauft,
-  onKaufen,
-}: {
-  titel: string;
-  zusatz: string;
-  waren: RegalWare[];
-  /**
-   * Bild der Kachel — oder null, wenn es fuer diese Sorte noch keins gibt.
-   *
-   * Dann steht `glyph` an seiner Stelle. Der Umweg ist Absicht: Ein `<img>`
-   * auf eine Datei, die es nicht gibt, ist ein weisser Kasten, und genau das
-   * ist beim Clan-Krieg schon einmal fast live gegangen. Ein Zeichen ist
-   * ehrlicher als ein kaputtes Bild und laesst sich austauschen, sobald die
-   * Grafik da ist.
-   */
-  bild: (w: RegalWare) => string | null;
-  /**
-   * Welches Ersatzzeichen: 'note' (Klangpaket) oder 'noten' (Musik).
-   *
-   * Bis zum 27. August standen hier die Schriftzeichen selbst. Sie sassen
-   * gemessen 2,3 px zu tief in ihrem 30 px hohen Feld — eine Schrift
-   * zentriert nach Vorschubbreite, nicht nach Tinte (siehe src/zeichen.tsx).
-   * Jetzt ist es ein Name und dahinter eine Zeichnung, die mittig sitzt.
-   */
-  glyph?: 'note' | 'noten' | 'wuerfel';
-  name: (w: RegalWare) => string;
-  /** Kennung, die gerade gekauft wird — der Knopf sperrt sich so lange. */
-  kauft: string | null;
-  /** Oeffnet die Rueckfrage. Gekauft wird erst dort. */
-  onKaufen: (w: RegalWare, name: string, bild: string | null) => void;
-}): React.JSX.Element | null {
-  // Ist alles kostenlos und gehoert ohnehin allen, waere das Regal ein
-  // leeres Schaufenster. Dann lieber gar keins.
-  if (waren.every((w) => w.preis.coins === 0 && w.preis.gems === 0)) return null;
-
-  const offen = waren.filter((w) => !w.besessen).length;
-  return (
-    <Tafel titel={titel} zusatz={offen > 0 ? tf('laden.regal.noch', { n: offen }) : zusatz}>
-      <div className="shop-ware">
-        {waren.map((w) => (
-          <button
-            key={w.id}
-            className={`shop-ware-stueck is-${w.seltenheit}${w.besessen ? ' is-mein' : ''}`}
-            disabled={w.besessen || kauft !== null}
-            onClick={() => onKaufen(w, name(w), bild(w))}
-            title={name(w)}
-          >
-            {bild(w) ? (
-              <img src={bild(w) ?? undefined} alt="" draggable={false} />
-            ) : (
-              <span className="shop-ware-glyph" aria-hidden="true">
-                {glyph === 'note' || glyph === 'noten' ? (
-                  <Note doppelt={glyph === 'noten'} />
-                ) : glyph === 'wuerfel' ? (
-                  <Wuerfel />
-                ) : (
-                  '?'
-                )}
-              </span>
-            )}
-            <span className="shop-ware-name">{name(w)}</span>
-            {w.besessen ? (
-              <span className="shop-ware-hab">✓</span>
-            ) : (
-              <span className="shop-ware-preis">
-                <img src="/hub/muenze.png" alt="" aria-hidden="true" />
-                {w.preis.coins}
-              </span>
-            )}
-          </button>
-        ))}
-      </div>
-    </Tafel>
-  );
-}
-
 /**
  * Name eines Knopfes, an dem ein Bereitschaftspunkt haengen kann.
  *
@@ -1979,36 +1165,6 @@ function WareRegal({
  */
 function mitPunkt(name: string, punkt: string | null): string {
   return punkt === null ? name : `${name}, ${punkt}`;
-}
-
-/**
- * Anhören, bevor man kauft.
- *
- * Nur fuer Klang und Musik — bei einer Szenerie taete ein Knopf nichts. Bei
- * Musik laeuft das Stueck an und der Knopf wird zum Stopp; bei einem
- * Klangpaket ist es ein einzelner Kartenklick aus genau diesem Paket, und
- * dafuer braucht es keinen Stoppknopf.
- *
- * Der Aufraeumer haengt am Element: Wer die Rueckfrage schliesst, waehrend
- * die Probe laeuft, soll nicht mit der Musik im Ruecken weitergehen.
- */
-function Vorhoeren({ ware, neu = false }: { ware: RegalWare; neu?: boolean }): React.JSX.Element | null {
-  const laeuftProbe = useSyncExternalStore(abonniere, laufendeProbe, laufendeProbe);
-  useEffect(() => () => probeMusik(null), []);
-
-  if (ware.art !== 'klang' && ware.art !== 'musik') return null;
-  const istMusik = ware.art === 'musik';
-  const an = istMusik && laeuftProbe === ware.wert;
-
-  return (
-    <button
-      type="button"
-      className={neu ? 'hb-kn is-zweit' : 'hub-knopf hub-knopf--a ks-kauf-hoeren'}
-      onClick={() => (istMusik ? probeMusik(ware.wert) : probePaket(ware.wert))}
-    >
-      {an ? t('laden.stopp') : t('laden.anhoeren')}
-    </button>
-  );
 }
 
 /**
@@ -2025,13 +1181,10 @@ function RanglisteBlatt({
   meId,
   onClose,
   onShowProfile,
-  neu = false,
 }: {
   meId: string;
   onClose: () => void;
   onShowProfile: (accountId: string) => void;
-  /** Neues Hub: Blatt von unten mit Chips statt Reitern, dieselben Abrufe. */
-  neu?: boolean;
 }): React.JSX.Element {
   const [spiele, setSpiele] = useState<GameSummary[]>([]);
   const [wahl, setWahl] = useState<RangWahl>('gesamt');
@@ -2073,123 +1226,51 @@ function RanglisteBlatt({
 
   const titel = wahl === 'gesamt' ? t('rangliste.gesamt') : t(`game.${wahl}`);
 
-  if (neu) {
-    return (
-      <HbBlatt titel={t('rangliste.titel')} label={tf('rangliste.label', { titel })} onClose={onClose}>
-        {spiele.length > 1 && (
-          <div className="hb-chips hb-chips--blatt" role="tablist" aria-label={t('rangliste.wertungWaehlen')}>
-            {[{ id: 'gesamt', name: t('rangliste.gesamt') }, ...spiele.map((g) => ({ id: g.id, name: t(g.nameKey) }))].map((r) => (
+  return (
+    <HbBlatt titel={t('rangliste.titel')} label={tf('rangliste.label', { titel })} onClose={onClose}>
+      {spiele.length > 1 && (
+        <div className="hb-chips hb-chips--blatt" role="tablist" aria-label={t('rangliste.wertungWaehlen')}>
+          {[{ id: 'gesamt', name: t('rangliste.gesamt') }, ...spiele.map((g) => ({ id: g.id, name: t(g.nameKey) }))].map((r) => (
+            <button
+              type="button"
+              key={r.id}
+              role="tab"
+              aria-selected={wahl === r.id}
+              className={`hb-chip${wahl === r.id ? ' is-an' : ''}`}
+              onClick={() => setWahl(r.id)}
+            >
+              {r.name}
+            </button>
+          ))}
+        </div>
+      )}
+      {error && <p className="hb-fehler">{error}</p>}
+      {!error && laedt && <p className="hb-laden">{t('rangliste.laedt')}</p>}
+      {!error && !laedt && rows.length === 0 && <p className="hb-klein hb-ohne-rand">{t('rangliste.leer')}</p>}
+      {!laedt && rows.length > 0 && (
+        <ol className="hb-liste hb-rangliste">
+          {rows.map((row) => (
+            <li key={row.accountId} className={`hb-rl${row.accountId === meId ? ' is-du' : ''}`}>
+              <span className="hb-rl-rang">{row.rank}</span>
               <button
                 type="button"
-                key={r.id}
-                role="tab"
-                aria-selected={wahl === r.id}
-                className={`hb-chip${wahl === r.id ? ' is-an' : ''}`}
-                onClick={() => setWahl(r.id)}
+                className="hb-rl-name"
+                onClick={() => {
+                  onClose();
+                  onShowProfile(row.accountId);
+                }}
               >
-                {r.name}
+                {row.accountId === meId ? tf('rangliste.du', { name: row.displayName }) : row.displayName}
               </button>
-            ))}
-          </div>
-        )}
-        {error && <p className="hb-fehler">{error}</p>}
-        {!error && laedt && <p className="hb-laden">{t('rangliste.laedt')}</p>}
-        {!error && !laedt && rows.length === 0 && <p className="hb-klein hb-ohne-rand">{t('rangliste.leer')}</p>}
-        {!laedt && rows.length > 0 && (
-          <ol className="hb-liste hb-rangliste">
-            {rows.map((row) => (
-              <li key={row.accountId} className={`hb-rl${row.accountId === meId ? ' is-du' : ''}`}>
-                <span className="hb-rl-rang">{row.rank}</span>
-                <button
-                  type="button"
-                  className="hb-rl-name"
-                  onClick={() => {
-                    onClose();
-                    onShowProfile(row.accountId);
-                  }}
-                >
-                  {row.accountId === meId ? tf('rangliste.du', { name: row.displayName }) : row.displayName}
-                </button>
-                <span className="hb-pk">
-                  <img src="/hub/symbol-pokal.webp" alt="" />
-                  {zahl(row.trophies)}
-                </span>
-              </li>
-            ))}
-          </ol>
-        )}
-      </HbBlatt>
-    );
-  }
-
-  return (
-    <div className="doko-sheet" onClick={onClose} role="presentation">
-      <div
-        className="doko-sheet-card front-ranking"
-        onClick={(e) => e.stopPropagation()}
-        role="dialog"
-        aria-label={tf('rangliste.label', { titel })}
-      >
-        <header className="front-ranking-head">
-          <strong>{tf('rangliste.kopf', { titel })}</strong>
-          <button className="doko-icon" onClick={onClose} aria-label={t('rangliste.schliessen')}>
-            <Kreuz />
-          </button>
-        </header>
-
-        {spiele.length > 1 && (
-          <div className="front-ranking-tabs" role="tablist" aria-label={t('rangliste.wertungWaehlen')}>
-            <button
-              role="tab"
-              aria-selected={wahl === 'gesamt'}
-              className={`front-ranking-tab${wahl === 'gesamt' ? ' is-active' : ''}`}
-              onClick={() => setWahl('gesamt')}
-            >
-              {t('rangliste.gesamt')}
-            </button>
-            {spiele.map((g) => (
-              <button
-                key={g.id}
-                role="tab"
-                aria-selected={wahl === g.id}
-                className={`front-ranking-tab${wahl === g.id ? ' is-active' : ''}`}
-                onClick={() => setWahl(g.id)}
-              >
-                {t(g.nameKey)}
-              </button>
-            ))}
-          </div>
-        )}
-
-        {error && <p className="error">{error}</p>}
-        {!error && laedt && <Ladekreis />}
-        {!error && !laedt && rows.length === 0 && (
-          <p className="muted">{t('rangliste.leer')}</p>
-        )}
-        {!laedt && rows.length > 0 && (
-          <ol className="front-ranking-list">
-            {rows.map((row) => (
-              <li key={row.accountId} className={row.accountId === meId ? 'is-du' : undefined}>
-                <span className="front-ranking-rang">{row.rank}</span>
-                <button
-                  className="front-ranking-name"
-                  onClick={() => {
-                    onClose();
-                    onShowProfile(row.accountId);
-                  }}
-                >
-                  {row.accountId === meId ? tf('rangliste.du', { name: row.displayName }) : row.displayName}
-                </button>
-                <span className="front-ranking-cups">
-                  <img src="/hub/pokal.png" alt="" aria-hidden="true" />
-                  {row.trophies}
-                </span>
-              </li>
-            ))}
-          </ol>
-        )}
-      </div>
-    </div>
+              <span className="hb-pk">
+                <img src="/hub/symbol-pokal.webp" alt="" />
+                {zahl(row.trophies)}
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </HbBlatt>
   );
 }
 
@@ -2202,11 +1283,8 @@ function RanglisteBlatt({
  */
 function Freunde({
   onShowProfile,
-  neu = false,
 }: {
   onShowProfile: (accountId: string) => void;
-  /** Neues Hub: Abschnitt mit Liste statt Holztafel, dieselben Aufrufe. */
-  neu?: boolean;
 }): React.JSX.Element {
   const [lists, setLists] = useState<FriendLists | null>(null);
   const [query, setQuery] = useState('');
@@ -2250,853 +1328,98 @@ function Freunde({
       })
       .catch(fang);
 
-  if (neu) {
-    /* Die ganze Zeile ist der Weg zum Profil, nicht nur der Name: Vorher
-       traf ein Tipp auf den Pfeil oder die freie Fläche daneben nichts. */
-    const zeile = (player: PlayerRef, rechts?: React.ReactNode): React.JSX.Element =>
-      rechts === undefined ? (
-        <button type="button" className="hb-mg hb-mg-ganz" key={player.id} onClick={() => onShowProfile(player.id)}>
-          <span className="hb-mg-name">
-            <strong>{player.displayName}</strong>
-          </span>
-          <span className="hb-pf" aria-hidden="true">›</span>
+  /* Die ganze Zeile ist der Weg zum Profil, nicht nur der Name: Vorher
+     traf ein Tipp auf den Pfeil oder die freie Fläche daneben nichts. */
+  const zeile = (player: PlayerRef, rechts?: React.ReactNode): React.JSX.Element =>
+    rechts === undefined ? (
+      <button type="button" className="hb-mg hb-mg-ganz" key={player.id} onClick={() => onShowProfile(player.id)}>
+        <span className="hb-mg-name">
+          <strong>{player.displayName}</strong>
+        </span>
+        <span className="hb-pf" aria-hidden="true">›</span>
+      </button>
+    ) : (
+      <div className="hb-mg" key={player.id}>
+        <button type="button" className="hb-mg-name hb-mg-knopf" onClick={() => onShowProfile(player.id)}>
+          <strong>{player.displayName}</strong>
         </button>
-      ) : (
-        <div className="hb-mg" key={player.id}>
-          <button type="button" className="hb-mg-name hb-mg-knopf" onClick={() => onShowProfile(player.id)}>
-            <strong>{player.displayName}</strong>
-          </button>
-          {rechts}
-        </div>
-      );
-    return (
-      <section className="hb-blk">
-        <h2 className="hb-ab">
-          {t('freunde.titel')}
-          <span className="hb-ab-zusatz">{lists ? anzahl : '…'}</span>
-        </h2>
-        {/* Anfragen zuoberst: sie verlangen eine Antwort. */}
-        {(lists === null || lists.incoming.length > 0 || lists.friends.length > 0) && (
-          <div className="hb-liste">
-            {lists === null && (
-              <p className="hb-klein hb-liste-leer">{fehler ? t('freunde.ladeFehler') : t('freunde.laedt')}</p>
-            )}
-            {lists?.incoming.map((player) =>
-              zeile(
-                player,
-                <span className="hb-mg-knoepfe">
-                  <button type="button" className="hb-kn is-gold is-klein" onClick={() => void api.acceptFriend(player.id).then(reload).catch(fang)}>
-                    {t('freunde.annehmen')}
-                  </button>
-                  <button type="button" className="hb-kn is-zweit is-klein" onClick={() => void api.removeFriend(player.id).then(reload).catch(fang)}>
-                    {t('freunde.nein')}
-                  </button>
-                </span>,
-              ),
-            )}
-            {lists?.friends.map((player) => zeile(player))}
-          </div>
-        )}
-        {fehler && (
-          <span className="hb-fehler">
-            {fehler}{' '}
-            {lists === null && (
-              <button type="button" className="hb-link" onClick={reload}>
-                {t('freunde.nochmal')}
-              </button>
-            )}
-          </span>
-        )}
-        {lists !== null && lists.friends.length === 0 && lists.incoming.length === 0 && (
-          <p className="hb-klein hb-ohne-rand">{t('freunde.leer')}</p>
-        )}
-        {lists !== null && lists.outgoing.length > 0 && (
-          <p className="hb-klein hb-ohne-rand">
-            {tf('freunde.angefragt', { namen: lists.outgoing.map((player) => player.displayName).join(', ') })}
-          </p>
-        )}
-        <form className="hb-suchzeile" onSubmit={search}>
-          <input
-            className="hb-feld"
-            placeholder={t('freunde.suchenFeld')}
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            aria-label={t('freunde.suchenLabel')}
-          />
-          <button className="hb-kn is-zweit" type="submit" disabled={query.trim().length < 2}>
-            {t('freunde.suchen')}
-          </button>
-        </form>
-        {results !== null && results.length === 0 && (
-          <p className="hb-klein hb-ohne-rand">{t('freunde.nichtGefunden')}</p>
-        )}
-        {results !== null && results.length > 0 && (
-          <div className="hb-liste">
-            {results.map((player) =>
-              zeile(
-                player,
-                <button type="button" className="hb-kn is-zweit is-klein" onClick={() => anfragen(player)}>
-                  {t('freunde.anfragen')}
-                </button>,
-              ),
-            )}
-          </div>
-        )}
-      </section>
+        {rechts}
+      </div>
     );
-  }
-
   return (
-    /*
-      Kein `weit`.
-
-      `weit` heisst "fuell den Rest der Hoehe und roll innen" und stimmt nur,
-      solange die Tafel den Bildschirm allein hat — so stand sie frueher im
-      eigenen Freunde-Tab. Im Profil ist sie eine von sechs Tafeln in einer
-      Spalte, die selbst schon rollt: Dort bedeutet `flex: 1 1 auto` mit
-      `min-height: 0` das Gegenteil, naemlich "darfst auf null schrumpfen".
-      Genau das tat sie — 36 px hoch, gerade die beiden Rahmenhaelften, Liste
-      und Suchfeld unsichtbar, und weil der Tafelrahmen ueberstehen darf
-      (`overflow: visible`), schob sich die Konto-Tafel sichtbar darueber.
-    */
-    <Tafel titel={t('freunde.titel')} zusatz={lists ? `${anzahl}` : '…'}>
+    <section className="hb-blk">
+      <h2 className="hb-ab">
+        {t('freunde.titel')}
+        <span className="hb-ab-zusatz">{lists ? anzahl : '…'}</span>
+      </h2>
       {/* Anfragen zuoberst: sie verlangen eine Antwort. */}
-      {lists?.incoming.map((player) => (
-        <div className="hub-freund is-anfrage" key={player.id}>
-          <button className="hub-freund-name" onClick={() => onShowProfile(player.id)}>
-            {player.displayName}
-          </button>
-          <button
-            className="hub-mini hub-mini--ja"
-            onClick={() => void api.acceptFriend(player.id).then(reload)}
-          >
-            {t('freunde.annehmen')}
-          </button>
-          <button
-            className="hub-mini"
-            onClick={() => void api.removeFriend(player.id).then(reload)}
-          >
-            {t('freunde.nein')}
-          </button>
+      {(lists === null || lists.incoming.length > 0 || lists.friends.length > 0) && (
+        <div className="hb-liste">
+          {lists === null && (
+            <p className="hb-klein hb-liste-leer">{fehler ? t('freunde.ladeFehler') : t('freunde.laedt')}</p>
+          )}
+          {lists?.incoming.map((player) =>
+            zeile(
+              player,
+              <span className="hb-mg-knoepfe">
+                <button type="button" className="hb-kn is-gold is-klein" onClick={() => void api.acceptFriend(player.id).then(reload).catch(fang)}>
+                  {t('freunde.annehmen')}
+                </button>
+                <button type="button" className="hb-kn is-zweit is-klein" onClick={() => void api.removeFriend(player.id).then(reload).catch(fang)}>
+                  {t('freunde.nein')}
+                </button>
+              </span>,
+            ),
+          )}
+          {lists?.friends.map((player) => zeile(player))}
         </div>
-      ))}
-
-      {lists === null && <Ladekreis />}
-      {lists !== null && lists.friends.length === 0 && lists.incoming.length === 0 && (
-        <p className="muted">{t('freunde.leer')}</p>
       )}
-
-      {lists?.friends.map((player) => (
-        <div className="hub-freund" key={player.id}>
-          <button className="hub-freund-name" onClick={() => onShowProfile(player.id)}>
-            {player.displayName}
-          </button>
-        </div>
-      ))}
-
+      {fehler && (
+        <span className="hb-fehler">
+          {fehler}{' '}
+          {lists === null && (
+            <button type="button" className="hb-link" onClick={reload}>
+              {t('freunde.nochmal')}
+            </button>
+          )}
+        </span>
+      )}
+      {lists !== null && lists.friends.length === 0 && lists.incoming.length === 0 && (
+        <p className="hb-klein hb-ohne-rand">{t('freunde.leer')}</p>
+      )}
       {lists !== null && lists.outgoing.length > 0 && (
-        <p className="muted">
+        <p className="hb-klein hb-ohne-rand">
           {tf('freunde.angefragt', { namen: lists.outgoing.map((player) => player.displayName).join(', ') })}
         </p>
       )}
-
-      <form className="hub-suche" onSubmit={search}>
+      <form className="hb-suchzeile" onSubmit={search}>
         <input
+          className="hb-feld"
           placeholder={t('freunde.suchenFeld')}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           aria-label={t('freunde.suchenLabel')}
         />
-        <button className="hub-mini" type="submit" disabled={query.trim().length < 2}>
+        <button className="hb-kn is-zweit" type="submit" disabled={query.trim().length < 2}>
           {t('freunde.suchen')}
         </button>
       </form>
-
       {results !== null && results.length === 0 && (
-        <p className="muted">{t('freunde.nichtGefunden')}</p>
+        <p className="hb-klein hb-ohne-rand">{t('freunde.nichtGefunden')}</p>
       )}
-      {results?.map((player) => (
-        <div className="hub-freund" key={player.id}>
-          <button className="hub-freund-name" onClick={() => onShowProfile(player.id)}>
-            {player.displayName}
-          </button>
-          <button
-            className="hub-mini hub-mini--ja"
-            onClick={() =>
-              void api
-                .requestFriend(player.id)
-                .then(() => {
-                  setResults(results.filter((entry) => entry.id !== player.id));
-                  reload();
-                })
-                .catch(() => undefined)
-            }
-          >
-            {t('freunde.anfragen')}
-          </button>
+      {results !== null && results.length > 0 && (
+        <div className="hb-liste">
+          {results.map((player) =>
+            zeile(
+              player,
+              <button type="button" className="hb-kn is-zweit is-klein" onClick={() => anfragen(player)}>
+                {t('freunde.anfragen')}
+              </button>,
+            ),
+          )}
         </div>
-      ))}
-    </Tafel>
-  );
-}
-
-/**
- * Die Karten, an denen sich die Blätter am deutlichsten unterscheiden — je
- * Spiel andere, weil jedes Spiel ein anderes Blatt hat. Ein Doppelkopfblatt
- * hat keine Sieben, ein Zauberblatt keine Dame.
- */
-const PROBEN: Record<string, { id: number; suit: string; rank: string }[]> = {
-  doppelkopf: [
-    { id: 1, suit: 'C', rank: 'Q' },
-    { id: 2, suit: 'H', rank: 'T' },
-    { id: 3, suit: 'D', rank: 'A' },
-  ],
-  wizard: [
-    { id: 1, suit: 'Z', rank: '1' },
-    { id: 2, suit: 'H', rank: '13' },
-    { id: 3, suit: 'N', rank: '2' },
-  ],
-};
-
-const SAMPLE = PROBEN.doppelkopf!;
-
-function probenFuer(gameId: string): { id: number; suit: string; rank: string }[] {
-  return PROBEN[gameId] ?? SAMPLE;
-}
-
-/** Eine ganze Hand für die große Vorschau. */
-const VORSCHAU_HAND: Record<string, { id: number; suit: string; rank: string }[]> = {
-  doppelkopf: [
-    { id: 11, suit: 'C', rank: 'Q' },
-    { id: 12, suit: 'S', rank: 'Q' },
-    { id: 13, suit: 'H', rank: 'T' },
-    { id: 14, suit: 'D', rank: 'A' },
-    { id: 15, suit: 'C', rank: 'J' },
-    { id: 16, suit: 'S', rank: '9' },
-  ],
-  wizard: [
-    { id: 11, suit: 'Z', rank: '1' },
-    { id: 12, suit: 'H', rank: '13' },
-    { id: 13, suit: 'H', rank: '7' },
-    { id: 14, suit: 'C', rank: '11' },
-    { id: 15, suit: 'D', rank: '3' },
-    { id: 16, suit: 'N', rank: '2' },
-  ],
-};
-
-function handFuer(gameId: string): { id: number; suit: string; rank: string }[] {
-  return VORSCHAU_HAND[gameId] ?? VORSCHAU_HAND.doppelkopf!;
-}
-
-function DeckPicker({
-  gameId,
-  spielName,
-  onSpielWechseln,
-  current,
-  onChange,
-  szene,
-  onSzeneChange,
-  ruecken,
-  onRueckenChange,
-  onGekauft,
-  neu = false,
-}: {
-  /** Neues Hub: dieselbe Auswahl mit denselben Käufen, in Nachtblau & Gold. */
-  neu?: boolean;
-  gameId: string;
-  spielName: string;
-  onSpielWechseln: () => void;
-  current: string;
-  onChange: (cardDeck: string) => void;
-  szene: string;
-  onSzeneChange: (tableScene: string) => void;
-  ruecken: string;
-  onRueckenChange: (cardBack: string) => void;
-  onGekauft: () => void;
-}): React.JSX.Element {
-  const [frage, rueckfrage] = useRueckfrage();
-  /**
-   * Angetippt wird die Wahl sofort übernommen UND groß gezeigt: Ein Blatt in
-   * Daumennagelgröße sagt nichts darüber, wie es am Tisch aussieht — und
-   * genau dort wird es gebraucht. Schließen bestätigt nichts und macht nichts
-   * rückgängig; gewählt ist, was man angetippt hat.
-   */
-  const [vorschau, setVorschau] = useState(false);
-  const proben = probenFuer(gameId);
-
-  /**
-   * Was schon gehoert. Steht hier und nicht in `me`, weil es sich mit jedem
-   * Kauf aendert und nur dieser Bildschirm es braucht.
-   */
-  const [ware, setWare] = useState<RegalWare[]>([]);
-  const [kauft, setKauft] = useState<string | null>(null);
-  const [kaufFehler, setKaufFehler] = useState<string | null>(null);
-
-  const ladeWare = useCallback(() => {
-    void api
-      .shop()
-      .then((s) => setWare(s.tischware))
-      .catch(() => setWare([]));
-  }, []);
-  useEffect(ladeWare, [ladeWare]);
-
-  const wareZu = (art: RegalWare['art'], wert: string): RegalWare | undefined =>
-    ware.find((w) => w.art === art && w.wert === wert);
-
-  /** Gehoert es mir? Unbekanntes gilt als frei — siehe tischware.ts. */
-  const gehoert = (art: RegalWare['art'], wert: string): boolean =>
-    wareZu(art, wert)?.besessen ?? true;
-
-  const kaufen = (w: RegalWare, danach: () => void): void => {
-    setKauft(w.id);
-    setKaufFehler(null);
-    void api
-      // Hier wird in Muenzen gekauft. Wer mit Edelsteinen zahlen will,
-      // findet dieselbe Ware im Shop-Regal mit beiden Knoepfen.
-      .buyItem(w.id, 'coins')
-      .then(() => {
-        ladeWare();
-        onGekauft();
-        danach();
-      })
-      .catch((e: unknown) =>
-        setKaufFehler(
-          (e as { code?: string })?.code === 'coinsInsufficient'
-            ? t('blattwahl.fehltMuenzen')
-            : t('blattwahl.kaufNichtGeklappt'),
-        ),
-      )
-      .finally(() => setKauft(null));
-  };
-
-  /**
-   * Ein Tipp auf Blatt, Rückseite oder Tisch.
-   *
-   * Was mir gehört, wird sofort eingestellt. Was nicht, wird nach der
-   * Rückfrage gekauft — und danach eingestellt, denn genau das war die Absicht
-   * des Tipps. Eine Stelle für altes und neues Hub, damit die beiden nicht
-   * unterschiedlich kaufen.
-   */
-  const waehle = (art: RegalWare['art'], id: string, name: string, setzen: () => void): void => {
-    if (gehoert(art, id)) {
-      setzen();
-      return;
-    }
-    const w = wareZu(art, id);
-    if (!w) return;
-    // Erspielt, nicht gekauft (Kartenruecken der Manufaktur): kein Kaufangebot.
-    if (w.nurErspielt) {
-      setKaufFehler(t('error.itemNurErspielt'));
-      return;
-    }
-    // Im neuen Hub die eigene Rückfrage statt des grauen iOS-Dialogs.
-    if (neu) {
-      frage(
-        {
-          titel: tf('blattwahl.frage.titel', { name }),
-          text: tf('blattwahl.frage.text', { preis: zahl(w.preis.coins) }),
-          ja: tf('blattwahl.frage.ja', { preis: zahl(w.preis.coins) }),
-        },
-        () => kaufen(w, setzen),
-      );
-      return;
-    }
-    if (!window.confirm(tf('blattwahl.frage.bestaetigen', { name, preis: w.preis.coins }))) return;
-    kaufen(w, setzen);
-  };
-  const waehleBlatt = (deck: Deck): void =>
-    waehle('blatt', deck.id, t(deck.nameKey), () => {
-      onChange(deck.id);
-      setVorschau(true);
-    });
-  const waehleRuecken = (r: (typeof RUECKEN)[number]): void =>
-    waehle('ruecken', r.id, r.name, () => onRueckenChange(r.id));
-  const waehleSzene = (s: (typeof SZENEN)[number]): void =>
-    waehle('szene', s.id, s.name, () => {
-      onSzeneChange(s.id);
-      setVorschau(true);
-    });
-
-  if (neu) {
-    /** Unterzeile einer Kachel: aktiv, gehört dir oder der Preis. */
-    const stand = (art: RegalWare['art'], id: string, aktiv: boolean): string => {
-      if (!gehoert(art, id)) {
-        const w = wareZu(art, id);
-        if (w?.nurErspielt) return t('blattwahl.manufaktur');
-        return tf('blattwahl.preis', { preis: zahl(w?.preis.coins ?? 0) });
-      }
-      return aktiv ? t('blattwahl.aktiv') : t('blattwahl.gehoertDir');
-    };
-    const marke = (aktiv: boolean, mein: boolean): React.JSX.Element | null =>
-      aktiv && mein ? (
-        <span className="hb-ding-ok" aria-hidden="true">
-          ✓
-        </span>
-      ) : !mein ? (
-        <span className="hb-ding-schloss" aria-hidden="true">
-          <HbSymbol>
-            <rect x="5" y="11" width="14" height="9" rx="2" />
-            <path d="M8 11V8a4 4 0 0 1 8 0v3" />
-          </HbSymbol>
-        </span>
-      ) : null;
-    return (
-      <div className="hb-spiele hb-details">
-        <header className="hb-kopfzeile is-zurueck">
-          <Zurueck onClick={onSpielWechseln} label={t('blattwahl.zurueck')} />
-          {/* Welches Spiel gerade eingestellt wird, muss dabeistehen. */}
-          <span className="hb-kopf-titel">
-            <h1 className="hb-titel">{spielName}</h1>
-            <small>{t('blattwahl.untertitel')}</small>
-          </span>
-        </header>
-        <div className="hb-spiele-rolle">
-          {kaufFehler && <p className="hb-fehler">{kaufFehler}</p>}
-
-          <section className="hb-blk">
-            <h2 className="hb-ab">
-              {t('blattwahl.blatt')}
-              <span className="hb-ab-zusatz">{t('blattwahl.blatt.zusatz')}</span>
-            </h2>
-            {/* Nur Blätter, die zu diesem Spiel passen: Ein Zauberblatt hat
-                keine Dame, ein Doppelkopfblatt keine Sieben. */}
-            <div className="hb-raster">
-              {decksFor(gameId).map((deck) => {
-                const mein = gehoert('blatt', deck.id);
-                const aktiv = deck.id === current;
-                return (
-                  <button
-                    type="button"
-                    key={deck.id}
-                    className={`hb-wahl${aktiv ? ' is-aktiv' : ''}${mein ? '' : ' is-zu'}`}
-                    aria-pressed={aktiv}
-                    disabled={kauft === wareZu('blatt', deck.id)?.id}
-                    onClick={() => waehleBlatt(deck)}
-                  >
-                    <span className="hb-wahl-bild is-blatt">
-                      <span className="hb-wahl-karten">
-                        {proben.map((card) => (
-                          <DeckSample card={card} deck={deck} key={card.id} />
-                        ))}
-                      </span>
-                      {marke(aktiv, mein)}
-                    </span>
-                    <strong>{t(deck.nameKey)}</strong>
-                    <small>{stand('blatt', deck.id, aktiv)}</small>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-
-          {/* Die Rückseite ist das, was die anderen sehen — deshalb steht sie
-              beim Blatt und nicht beim Tisch. */}
-          <section className="hb-blk">
-            <h2 className="hb-ab">
-              {t('blattwahl.ruecken')}
-              <span className="hb-ab-zusatz">{t('blattwahl.ruecken.zusatz')}</span>
-            </h2>
-            <div className="hb-reihe">
-              {RUECKEN.map((r) => {
-                const mein = gehoert('ruecken', r.id);
-                const aktiv = r.id === ruecken;
-                return (
-                  <button
-                    type="button"
-                    key={r.id}
-                    className={`hb-ding${aktiv ? ' is-aktiv' : ''}${mein ? '' : ' is-zu'}`}
-                    aria-pressed={aktiv}
-                    disabled={kauft === wareZu('ruecken', r.id)?.id}
-                    onClick={() => waehleRuecken(r)}
-                  >
-                    <span
-                      className="hb-ding-bild is-ruecken"
-                      style={{
-                        backgroundImage: `url(${rueckenBild(r.id) ?? deckBack(deckById(current)) ?? '/hub/tab-blatt.webp'})`,
-                      }}
-                    >
-                      {marke(aktiv, mein)}
-                    </span>
-                    <strong>{r.name}</strong>
-                    <small>{stand('ruecken', r.id, aktiv)}</small>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-
-          {/* Der Tisch zeigt echte Karten: Auf einem zu dunklen Untergrund
-              verschwinden Kreuz und Pik, das soll man vorher sehen. */}
-          <section className="hb-blk">
-            <h2 className="hb-ab">
-              {t('blattwahl.tisch')}
-              <span className="hb-ab-zusatz">{t('blattwahl.tisch.zusatz')}</span>
-            </h2>
-            <div className="hb-raster">
-              {SZENEN.map((s) => {
-                const mein = gehoert('szene', s.id);
-                const aktiv = s.id === szene;
-                return (
-                  <button
-                    type="button"
-                    key={s.id}
-                    className={`hb-wahl${aktiv ? ' is-aktiv' : ''}${mein ? '' : ' is-zu'}`}
-                    aria-pressed={aktiv}
-                    disabled={kauft === wareZu('szene', s.id)?.id}
-                    onClick={() => waehleSzene(s)}
-                  >
-                    <span className="hb-wahl-bild" style={{ backgroundImage: `url(${szeneBild(s.id)})` }}>
-                      <span className="hb-wahl-karten is-tisch">
-                        {proben.slice(0, 2).map((card) => (
-                          <DeckSample card={card} deck={deckById(current)} key={card.id} />
-                        ))}
-                      </span>
-                      {marke(aktiv, mein)}
-                    </span>
-                    <strong>{s.name}</strong>
-                    <small>{mein ? s.hinweis : stand('szene', s.id, aktiv)}</small>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-        </div>
-
-        {vorschau && (
-          <TischVorschau
-            neu
-            gameId={gameId}
-            spielName={spielName}
-            deck={deckById(current)}
-            szene={szene}
-            onClose={() => setVorschau(false)}
-          />
-        )}
-        {rueckfrage}
-      </div>
-    );
-  }
-
-  return (
-    <HubSzene bg="/hub/bg-blatt.webp" className="front-blatt front-blatt--b">
-      <HubBanner />
-
-      {/* Welches Spiel gerade eingestellt wird, muss dabeistehen - sonst
-          weiss man nach dem Blaettern nicht mehr, wofuer man waehlt. */}
-      <button className="hub-themen-zurueck" onClick={onSpielWechseln} type="button">
-        ← {spielName}
-      </button>
-
-      <Tafel
-        titel={t('blattwahl.blatt')}
-        zusatz={t('blattwahl.alleGeraete')}
-        weit
-        className="hub-tafel--blatt"
-      >
-        <div className="hub-blaetter">
-          {/* Nur Blätter, die zu diesem Spiel passen: Ein Zauberblatt hat
-              keine Dame, ein Doppelkopfblatt keine Sieben. */}
-          {decksFor(gameId).map((deck) => {
-            const w = wareZu('blatt', deck.id);
-            const mein = gehoert('blatt', deck.id);
-            return (
-              <button
-                className={`hub-blatt${deck.id === current ? ' is-an' : ''}${
-                  mein ? '' : ' is-zu'
-                }`}
-                key={deck.id}
-                aria-pressed={deck.id === current}
-                disabled={kauft === w?.id}
-                onClick={() => waehleBlatt(deck)}
-              >
-                <div className="hub-blatt-probe">
-                  {proben.map((card) => (
-                    <DeckSample card={card} deck={deck} key={card.id} />
-                  ))}
-                </div>
-                <strong>{t(deck.nameKey)}</strong>
-                {deck.id === current && mein && <span className="hub-blatt-haken">✓</span>}
-                {!mein && w && (
-                  <span className="hub-szene-preis">
-                    <img src="/hub/muenze.png" alt="" aria-hidden="true" />
-                    {w.preis.coins}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-
-        {/*
-          Die Szenerie steht beim Kartenblatt, weil beides dieselbe Frage
-          beantwortet: Wie sieht mein Tisch aus? Sie ist persoenlich — jeder
-          am Tisch sieht seine eigene, niemand entscheidet fuer alle.
-
-          Die Vorschau zeigt echte Karten darauf, denn genau darauf kommt es
-          an: Auf einem zu dunklen Untergrund verschwinden Kreuz und Pik.
-          Das soll man vor dem Spiel sehen und nicht mittendrin.
-        */}
-        {/* Die Rueckseite ist das, was die anderen sehen — deshalb steht sie
-            beim Blatt und nicht bei der Szenerie. */}
-        <h3 className="hub-abschnitt">{t('blattwahl.ruecken')}</h3>
-        <div className="hub-ruecken">
-          {RUECKEN.map((r) => {
-            const w = wareZu('ruecken', r.id);
-            const mein = gehoert('ruecken', r.id);
-            return (
-              <button
-                className={`hub-ruecken-knopf${r.id === ruecken ? ' is-an' : ''}${
-                  mein ? '' : ' is-zu'
-                }`}
-                key={r.id}
-                aria-pressed={r.id === ruecken}
-                disabled={kauft === w?.id}
-                onClick={() => waehleRuecken(r)}
-              >
-                <span className="pc pc--hand">
-                  {/* „Zum Blatt passend" zeigt die Rueckseite des gewaehlten
-                      Blattes — beim Textblatt das gezeichnete Muster. */}
-                  <img
-                    className="pc-img"
-                    src={rueckenBild(r.id) ?? deckBack(deckById(current)) ?? '/hub/tab-blatt.webp'}
-                    alt=""
-                    draggable={false}
-                  />
-                </span>
-                <strong>{r.name}</strong>
-                {r.id === ruecken && mein && <span className="hub-blatt-haken">✓</span>}
-                {!mein && w && (
-                  <span className="hub-szene-preis">
-                    <img src="/hub/muenze.png" alt="" aria-hidden="true" />
-                    {w.preis.coins}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-
-        <h3 className="hub-abschnitt">{t('blattwahl.tisch')}</h3>
-        {kaufFehler && <p className="clan-fehler">{kaufFehler}</p>}
-        <div className="hub-szenen">
-          {SZENEN.map((s) => {
-            const w = wareZu('szene', s.id);
-            const mein = gehoert('szene', s.id);
-            return (
-              <button
-                className={`hub-szene${s.id === szene ? ' is-an' : ''}${
-                  mein ? '' : ' is-zu'
-                }`}
-                key={s.id}
-                aria-pressed={s.id === szene}
-                disabled={kauft === w?.id}
-                onClick={() => waehleSzene(s)}
-              >
-                <span className="hub-szene-probe">
-                  <img src={szeneBild(s.id)} alt="" draggable={false} />
-                  <span className="hub-szene-karten">
-                    {proben.slice(0, 2).map((card) => (
-                      <DeckSample card={card} deck={deckById(current)} key={card.id} />
-                    ))}
-                  </span>
-                </span>
-                <strong>{s.name}</strong>
-                <span className="muted">{s.hinweis}</span>
-                {s.id === szene && mein && <span className="hub-blatt-haken">✓</span>}
-                {!mein && w && (
-                  <span className="hub-szene-preis">
-                    <img src="/hub/muenze.png" alt="" aria-hidden="true" />
-                    {w.preis.coins}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      </Tafel>
-
-      {vorschau && (
-        <TischVorschau
-          gameId={gameId}
-          spielName={spielName}
-          deck={deckById(current)}
-          szene={szene}
-          onClose={() => setVorschau(false)}
-        />
       )}
-    </HubSzene>
-  );
-}
-
-/**
- * Große Vorschau: so sieht der Tisch mit dieser Wahl aus.
- *
- * Kein Bildschirmfoto und keine Nachbildung des ganzen Tisches — nur die drei
- * Dinge, an denen sich eine Wahl entscheidet: die gewählte Szenerie als
- * Untergrund, ein Stich in der Mitte und die eigene Hand am unteren Rand, in
- * denselben Größen wie am echten Tisch.
- *
- * Der Grund für diesen Bildschirm: Auf einem zu dunklen Untergrund
- * verschwinden Kreuz und Pik, und ein Blatt in Daumennagelgröße verrät das
- * nicht. Das soll man vor dem Spiel sehen, nicht mittendrin.
- */
-function TischVorschau({
-  gameId,
-  spielName,
-  deck,
-  szene,
-  onClose,
-  neu = false,
-}: {
-  gameId: string;
-  spielName: string;
-  deck: Deck;
-  szene: string;
-  onClose: () => void;
-  /** Neues Hub: über den ganzen Bildschirm, mit Schließen-Knopf und Escape. */
-  neu?: boolean;
-}): React.JSX.Element {
-  const hand = handFuer(gameId);
-  const stich = hand.slice(0, 3);
-  const szeneName = SZENEN.find((s) => s.id === szene)?.name ?? szene;
-
-  if (neu) return <TischVorschauNeu hand={hand} stich={stich} deck={deck} szene={szene} szeneName={szeneName} spielName={spielName} onClose={onClose} />;
-
-  return (
-    <div className="hub-vorschau" onClick={onClose}>
-      <div className="hub-vorschau-tisch" onClick={(event) => event.stopPropagation()}>
-        <img className="hub-vorschau-bg" src={szeneBild(szene)} alt="" draggable={false} />
-
-        <div className="hub-vorschau-kopf">
-          <strong>
-            {t(deck.nameKey)} · {szeneName}
-          </strong>
-          <span className="muted">{tf('blattwahl.soSiehtEsAus', { spiel: spielName })}</span>
-        </div>
-
-        {/* Mitspieler oben: verdeckte Karten zeigen den Rücken des Blatts. */}
-        <div className="hub-vorschau-gegner">
-          {Array.from({ length: 5 }, (_, i) => (
-            <span className="hub-vorschau-ruecken" key={i}>
-              {deckRuecken(deck)}
-            </span>
-          ))}
-        </div>
-
-        <div className="hub-vorschau-stich">
-          {stich.map((card, i) => (
-            <span className={`hub-vorschau-karte at-${i}`} key={card.id}>
-              <DeckSample card={card} deck={deck} />
-            </span>
-          ))}
-        </div>
-
-        <div className="hub-vorschau-hand">
-          {hand.map((card) => (
-            <span className="hub-vorschau-karte" key={card.id}>
-              <DeckSample card={card} deck={deck} />
-            </span>
-          ))}
-        </div>
-
-        <button className="primary hub-vorschau-fertig" onClick={onClose}>
-          {t('blattwahl.passt')}
-        </button>
-      </div>
-    </div>
-  );
-}
-
-/**
- * Die große Vorschau im neuen Hub: dieselben drei Dinge wie oben (Untergrund,
- * Stich, eigene Hand) in Tischgröße, aber über den ganzen Bildschirm — dort
- * sitzt man am Ende auch. Der Kopf liegt auf einer Abdeckung mit mindestens
- * 0,85 Deckkraft (DESIGN.md), weil unter ihm jeder Tisch liegen kann.
- */
-function TischVorschauNeu({
-  hand,
-  stich,
-  deck,
-  szene,
-  szeneName,
-  spielName,
-  onClose,
-}: {
-  hand: { id: number; suit: string; rank: string }[];
-  stich: { id: number; suit: string; rank: string }[];
-  deck: Deck;
-  szene: string;
-  szeneName: string;
-  spielName: string;
-  onClose: () => void;
-}): React.JSX.Element {
-  useEscape(onClose);
-  return (
-    <ImHub>
-      <div className="hb-vorschau" role="dialog" aria-modal="true" aria-label={tf('blattwahl.vorschau', { blatt: t(deck.nameKey), szene: szeneName })}>
-        <img className="hb-vorschau-bg" src={szeneBild(szene)} alt="" draggable={false} />
-        <header className="hb-vorschau-kopf">
-          <span className="hb-vorschau-titel">
-            <span className="hb-label">{tf('blattwahl.soSiehtEsAus', { spiel: spielName })}</span>
-            <strong>
-              {t(deck.nameKey)} · {szeneName}
-            </strong>
-          </span>
-          <Schliessen onClick={onClose} />
-        </header>
-        <div className="hb-vorschau-tisch">
-          {/* Mitspieler oben: verdeckte Karten zeigen den Rücken des Blatts. */}
-          <div className="hub-vorschau-gegner">
-            {Array.from({ length: 5 }, (_, i) => (
-              <span className="hub-vorschau-ruecken" key={i}>
-                {deckRuecken(deck)}
-              </span>
-            ))}
-          </div>
-          <div className="hub-vorschau-stich">
-            {stich.map((card, i) => (
-              <span className={`hub-vorschau-karte at-${i}`} key={card.id}>
-                <DeckSample card={card} deck={deck} />
-              </span>
-            ))}
-          </div>
-          <div className="hub-vorschau-hand">
-            {hand.map((card) => (
-              <span className="hub-vorschau-karte" key={card.id}>
-                <DeckSample card={card} deck={deck} />
-              </span>
-            ))}
-          </div>
-        </div>
-        {/* Die Wahl gilt schon; „Passt" bestätigt nichts, es schließt nur. */}
-        <div className="hb-vorschau-fuss">
-          <button type="button" className="hb-kn is-gold is-haupt is-breit" onClick={onClose}>
-            {t('blattwahl.passt')}
-          </button>
-        </div>
-      </div>
-    </ImHub>
-  );
-}
-
-/** Rückseite des Blattes, oder das gezeichnete Muster beim Textblatt. */
-function deckRuecken(deck: Deck): React.JSX.Element {
-  const src = deckBack(deck);
-  if (src) return <img className="card-img" src={src} alt="" draggable={false} />;
-  return <span className="card card--back" aria-hidden="true" />;
-}
-
-function DeckSample({
-  card,
-  deck,
-}: {
-  card: { suit: string; rank: string };
-  deck: Deck;
-}): React.JSX.Element {
-  const src = cardImage(deck, card);
-  if (src) return <img className="card-img" src={src} alt={cardName(card)} draggable={false} />;
-  return (
-    <span className={`card${isRed(card) ? ' red' : ''}`}>{cardLabel(card)}</span>
+    </section>
   );
 }
 
@@ -3208,35 +1531,5 @@ function ProfilBild({
       />
       {err && <span className="error">{err}</span>}
     </label>
-  );
-}
-
-/** Rahmen des Shops: Überschrift und Guthaben über dem Inhalt. */
-function ShopRahmen({
-  coins,
-  gems,
-  children,
-}: {
-  coins: number;
-  gems: number;
-  children: React.ReactNode;
-}): React.JSX.Element {
-  return (
-    <div className="hb-shop">
-      <header className="hb-kopfzeile">
-        <h1 className="hb-titel">{t('laden.titel')}</h1>
-        <span className="hb-geld">
-          <span className="hb-pill" aria-label={tf('laden.guthaben.muenzen', { n: coins })}>
-            <img src="/hub/symbol-muenze.webp" alt="" />
-            {zahl(coins)}
-          </span>
-          <span className="hb-pill" aria-label={tf('laden.guthaben.edelsteine', { n: gems })}>
-            <img src="/hub/symbol-edelstein.webp" alt="" />
-            {zahl(gems)}
-          </span>
-        </span>
-      </header>
-      <div className="hb-shop-rolle">{children}</div>
-    </div>
   );
 }

@@ -182,19 +182,6 @@ label select {
   line-height: 0;
 }
 
-.card-img {
-  display: block;
-  width: 3.6rem;
-  height: auto;
-  border-radius: 0.35rem;
-}
-
-@media (min-width: 40rem) {
-  .card-img {
-    width: 4.6rem;
-  }
-}
-
 .card--image:hover:not(:disabled) {
   outline: 2px solid var(--accent);
 }
@@ -1811,51 +1798,6 @@ td {
   padding: 0.45rem 0.5rem 0.5rem;
 }
 
-/* Gleichmaessige Reihen: drei oder vier Kacheln nebeneinander. */
-.hub-reihe {
-  display: grid;
-  gap: 0.4rem;
-}
-.hub-reihe--drei {
-  grid-template-columns: repeat(3, 1fr);
-}
-
-/* Grosses Angebot (Shop). */
-.hub-angebot {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.12rem;
-  padding: 0.45rem 0.25rem 0.4rem;
-  border-radius: 0.65rem;
-  color: #fff;
-  background: linear-gradient(180deg, rgba(120, 78, 30, 0.95) 0%, rgba(66, 40, 16, 0.96) 100%);
-  border: 1.5px solid rgba(255, 210, 110, 0.7);
-  box-shadow: 0 3px 0 #1a1208;
-}
-.hub-angebot:active {
-  transform: translateY(2px);
-  box-shadow: 0 1px 0 #1a1208;
-}
-.hub-angebot-art {
-  width: 100%;
-  max-width: 3.2rem;
-  height: 2.6rem;
-  object-fit: contain;
-  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.45));
-}
-.hub-angebot strong {
-  font-size: 0.68rem;
-  line-height: 1.15;
-  text-align: center;
-  color: #fff;
-}
-.hub-preis {
-  font-size: 0.6rem;
-  font-weight: 700;
-  color: #ffe08a;
-}
-
 /* Zahlkachel (Profil). Keine Schaltflaeche - reine Anzeige. */
 .hub-zahl {
   display: flex;
@@ -1938,48 +1880,7 @@ td {
   object-fit: contain;
 }
 
-/* Blatt-Tab: Kartenblaetter als Kacheln mit Probe. */
-.hub-blaetter {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.45rem;
-}
-.hub-blatt {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.25rem;
-  padding: 0.45rem 0.3rem 0.4rem;
-  border-radius: 0.65rem;
-  color: #fff;
-  background: linear-gradient(180deg, rgba(86, 54, 26, 0.94) 0%, rgba(46, 28, 11, 0.96) 100%);
-  border: 2px solid rgba(255, 200, 100, 0.45);
-  box-shadow: 0 3px 0 #1a1208;
-}
-.hub-blatt.is-an {
-  border-color: #ffe08a;
-  box-shadow: 0 3px 0 #1a1208, inset 0 0 0 1px rgba(255, 224, 138, 0.6);
-}
-.hub-blatt strong {
-  font-size: 0.72rem;
-  color: #fff7e2;
-}
-.hub-blatt-probe {
-  display: flex;
-  gap: 0.2rem;
-  align-items: center;
-  justify-content: center;
-  min-height: 2.9rem;
-}
-.hub-blatt-probe .card-img {
-  width: 1.85rem;
-}
-.hub-blatt-probe .card {
-  min-width: 0;
-  padding: 0.35rem 0.3rem;
-  font-size: 0.78rem;
-}
+/* Haken an der gewaehlten Kachel (Kleiderschrank). */
 .hub-blatt-haken {
   position: absolute;
   top: -0.4rem;
@@ -2076,36 +1977,7 @@ td {
   box-shadow: 0 0 0 #123570;
 }
 
-/* Freundesliste im Clan-Tab. */
-.hub-freund {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.3rem 0.1rem;
-  border-bottom: 1px solid rgba(255, 200, 100, 0.18);
-}
-.hub-freund.is-anfrage {
-  background: rgba(255, 200, 100, 0.1);
-  border-radius: 0.4rem;
-  padding: 0.3rem 0.35rem;
-}
-.hub-freund-name {
-  flex: 1;
-  min-width: 0;
-  text-align: left;
-  background: none;
-  border: none;
-  padding: 0;
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: #fff7e2;
-  text-decoration: underline;
-  text-decoration-color: rgba(255, 200, 100, 0.4);
-  text-underline-offset: 0.2em;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+/* Kleine Knoepfe in Listenzeilen (Clan, Kleiderschrank). */
 .hub-mini {
   flex: 0 0 auto;
   padding: 0.25rem 0.55rem;
@@ -2120,21 +1992,6 @@ td {
   color: #0d1211;
   background: linear-gradient(180deg, #ffe08a, #f0b84a);
   border-color: #a07020;
-}
-.hub-suche {
-  display: flex;
-  gap: 0.35rem;
-  margin-top: 0.45rem;
-}
-.hub-suche input {
-  flex: 1;
-  min-width: 0;
-  padding: 0.35rem 0.5rem;
-  font-size: 0.78rem;
-  border-radius: 0.45rem;
-  background: rgba(12, 8, 3, 0.55);
-  border: 1px solid rgba(255, 200, 100, 0.4);
-  color: #fff7e2;
 }
 .hub-tafel .muted {
   margin: 0.25rem 0;
@@ -2374,112 +2231,6 @@ td {
 .hub-knoten--rot { background-image: url('/hub/knoten-rot.webp'); }
 .hub-knoten--lila { background-image: url('/hub/knoten-lila.webp'); }
 .hub-knoten--gold { background-image: url('/hub/knoten-gold.webp'); color: #3a2a08; }
-
-/* =========================================================================
-   Der Pinguin als Spielfigur.
-
-   Er steht auf dem Weg dort, wo der Trophaeenstand ihn hintraegt, und traegt
-   seinen Stand als kleines Schild. Beim Dazugewinnen wandert er weich weiter
-   - deshalb der Uebergang auf top und left.
-   ========================================================================= */
-
-.front-ranking-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 0.75rem;
-}
-.front-ranking-tabs {
-  display: flex;
-  gap: 0.35rem;
-  margin-bottom: 0.7rem;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.front-ranking-tabs::-webkit-scrollbar {
-  display: none;
-}
-.front-ranking-tab {
-  flex: 0 0 auto;
-  padding: 0.35rem 0.7rem;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.04);
-  color: var(--muted);
-  font-weight: 700;
-  font-size: 0.85rem;
-  white-space: nowrap;
-}
-.front-ranking-tab.is-active {
-  color: #17181d;
-  background: var(--gold);
-  border-color: var(--gold);
-}
-
-.front-ranking-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  max-height: 60vh;
-  overflow-y: auto;
-}
-.front-ranking-list li {
-  display: grid;
-  grid-template-columns: 2rem 1fr auto;
-  gap: 0.5rem;
-  align-items: center;
-  padding: 0.45rem 0.55rem;
-  border-radius: 0.55rem;
-  background: rgba(255, 255, 255, 0.03);
-}
-.front-ranking-list li.is-du {
-  background: rgba(226, 182, 79, 0.12);
-  border: 1px solid rgba(226, 182, 79, 0.35);
-}
-.front-ranking-rang {
-  color: var(--muted);
-  font-weight: 700;
-  text-align: center;
-}
-.front-ranking-name {
-  text-align: left;
-  background: none;
-  border: 0;
-  color: var(--text);
-  font-weight: 600;
-  padding: 0;
-}
-.front-ranking-cups {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  color: var(--gold);
-  font-weight: 700;
-  white-space: nowrap;
-}
-.front-ranking-cups img {
-  width: 0.95rem;
-  height: 0.95rem;
-  object-fit: contain;
-}
-
-/* Die Rangliste bleibt fast vollflaechig, auch wenn die Liste kurz ist -
-   sonst wirkt sie bei wenigen Eintraegen wie ein kleiner Zettel statt wie
-   ein eigenes Blatt. Feste statt maximale Hoehe, die Liste waechst per Flex
-   in den Rest hinein. */
-.doko-sheet-card.front-ranking {
-  display: flex;
-  flex-direction: column;
-  height: 90dvh;
-  max-height: 90dvh;
-}
-.front-ranking-list {
-  flex: 1 1 auto;
-  max-height: none;
-}
 
 .doko-badge--pause {
   background: rgba(166, 120, 242, 0.2);
@@ -3240,66 +2991,6 @@ main.auth > .muted {
   text-transform: uppercase;
   color: rgba(255, 233, 189, 0.8);
 }
-.hub-szenen {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 0.4rem;
-}
-.hub-szene {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 0.1rem;
-  padding: 0.3rem;
-  border: 2px solid rgba(255, 255, 255, 0.14);
-  border-radius: 0.6rem;
-  background: rgba(20, 12, 6, 0.5);
-  color: var(--text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.hub-szene.is-an {
-  border-color: #ffc45a;
-  background: rgba(255, 196, 90, 0.16);
-}
-.hub-szene strong {
-  font-size: 0.82rem;
-}
-.hub-szene .muted {
-  font-size: 0.68rem;
-  line-height: 1.15;
-}
-/* Ausschnitt aus der Szenerie: die Spielflaeche, nicht Wand und Tischkante. */
-.hub-szene-probe {
-  position: relative;
-  display: block;
-  height: 3.4rem;
-  border-radius: 0.4rem;
-  overflow: hidden;
-}
-.hub-szene-probe img {
-  position: absolute;
-  left: 0;
-  top: -60%;
-  width: 100%;
-  height: 260%;
-  object-fit: cover;
-}
-.hub-szene-karten {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.2rem;
-}
-.hub-szene-karten .card,
-.hub-szene-karten .card-img {
-  width: 1.5rem;
-  height: 2.18rem;
-}
-
 /*
  * Die Einstiegskarte musste frueher der Knopfleiste unten ausweichen.
  * Seit sie oben rechts sitzt, ist das gegenstandslos - die Regel bleibt
@@ -3504,31 +3195,12 @@ main.auth > .muted {
    hier nicht mit drin und blieb als einziges Feld ein flacher Kasten mit
    runden Ecken — direkt neben der gemalten Clan-Suche, die dasselbe tut. */
 .clan-feld input,
-.hub-suche input,
 .hub-loeschen input {
   background: none;
   border: 12px solid transparent;
   border-image: url(/hub/menue-feld.webp) 32 fill / 1 / 0 stretch;
   border-radius: 0;
   padding: 0.15rem 0.2rem;
-}
-
-/* Der Knopf neben der Spielersuche. Er wird hier mitgemalt und nicht ueber
-   `.hub-mini` allgemein: derselbe Chip sitzt auch im Clan und im
-   Kleiderschrank, und dort ist er kein Nachbar einer gemalten Rille. Neben
-   einer aber sieht ein flacher Kasten aus wie ein vergessenes Feld.
-   `.hub-suche` gibt es nur einmal — in der Freundes-Tafel im Profil. */
-.hub-suche .hub-mini {
-  background: none;
-  border: 10px solid transparent;
-  border-image: url(/hub/menue-knopf-holz.webp) 40 fill / 1 / 0 stretch;
-  border-radius: 0;
-  padding: 0.1rem 0.35rem;
-  color: #fff7e2;
-}
-.hub-suche .hub-mini:active {
-  border-image-source: url(/hub/menue-knopf-holz-gedrueckt.webp);
-  transform: translateY(1px);
 }
 
 /* Der Umschalter mit zwei Seiten. */
@@ -3940,20 +3612,6 @@ main.auth > .muted {
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
 }
-.hub-themen-zurueck {
-  align-self: flex-start;
-  margin: 0 0 0.4rem;
-  padding: 0.25rem 0.65rem;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 220, 120, 0.35);
-  background: rgba(10, 16, 22, 0.6);
-  color: #ffe9bd;
-  font: inherit;
-  font-size: 0.82rem;
-  font-weight: 700;
-  cursor: pointer;
-}
-
 /* Nicht moegliche Vorbehalte: sichtbar, aber erkennbar tot, mit Grund. */
 .vb-tile.is-aus {
   filter: saturate(0.25) brightness(0.72);
@@ -4351,133 +4009,6 @@ main.auth > .muted {
   display: block;
   font-size: 0.66rem;
   color: var(--muted);
-}
-
-/* ==========================================================================
-   Themen-Vorschau: so sieht der Tisch mit dieser Wahl aus.
-
-   Kein Nachbau des ganzen Tisches — nur die drei Dinge, an denen sich eine
-   Wahl entscheidet: Untergrund, ein Stich in der Mitte, die eigene Hand am
-   unteren Rand. In denselben Größen wie am echten Tisch, sonst hilft die
-   Vorschau nicht.
-   ========================================================================== */
-.hub-vorschau {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  display: grid;
-  place-items: center;
-  padding: 0.8rem;
-  background: rgba(6, 10, 12, 0.72);
-  backdrop-filter: blur(2px);
-}
-.hub-vorschau-tisch {
-  position: relative;
-  width: min(100%, 26rem);
-  aspect-ratio: 3 / 4;
-  max-height: 88dvh;
-  overflow: hidden;
-  border-radius: 14px;
-  border: 1px solid var(--line);
-  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.55);
-}
-.hub-vorschau-bg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.hub-vorschau-kopf {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.05rem;
-  padding: 0.5rem 0.7rem;
-  background: linear-gradient(rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0));
-  color: #f4ecdc;
-  font-size: 0.82rem;
-}
-.hub-vorschau-kopf .muted { font-size: 0.72rem; }
-
-/* Verdeckte Karten der Mitspieler — sie zeigen den Rücken des Blattes. */
-.hub-vorschau-gegner {
-  position: absolute;
-  top: 3.4rem;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-}
-.hub-vorschau-ruecken { line-height: 0; margin-left: -0.9rem; }
-.hub-vorschau-ruecken:first-child { margin-left: 0; }
-.hub-vorschau-ruecken .card-img,
-.hub-vorschau-ruecken .card--back {
-  display: block;
-  width: 1.6rem;
-  height: 2.32rem;
-  border-radius: 0.25rem;
-}
-/* Textblatt hat kein Rückenbild — dann dasselbe gezeichnete Muster wie am
-   Tisch, damit die Vorschau auch dort ehrlich ist. */
-.hub-vorschau-ruecken .card--back {
-  min-width: 0;
-  padding: 0;
-  background: repeating-linear-gradient(45deg, #1f4e8c 0 5px, #2a63ad 5px 10px);
-  border: 2px solid #fff;
-}
-
-.hub-vorschau-stich {
-  position: absolute;
-  top: 46%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  width: 9rem;
-  height: 7rem;
-}
-.hub-vorschau-stich .hub-vorschau-karte { position: absolute; }
-.hub-vorschau-stich .at-0 { left: 0; top: 1.2rem; transform: rotate(-7deg); }
-.hub-vorschau-stich .at-1 { left: 2.9rem; top: 0; transform: rotate(4deg); }
-.hub-vorschau-stich .at-2 { left: 5.8rem; top: 1.4rem; transform: rotate(9deg); }
-
-.hub-vorschau-hand {
-  position: absolute;
-  bottom: 3.6rem;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-}
-.hub-vorschau-hand .hub-vorschau-karte { margin-left: -0.7rem; }
-.hub-vorschau-hand .hub-vorschau-karte:first-child { margin-left: 0; }
-
-.hub-vorschau-karte { line-height: 0; }
-.hub-vorschau-karte .card-img {
-  display: block;
-  width: 2.9rem;
-  height: 4.21rem;
-  border-radius: 0.3rem;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
-}
-/* Textblatt: dieselbe Fläche, damit die Vorschau nicht die Form ändert. */
-.hub-vorschau-karte .card {
-  display: grid;
-  place-items: center;
-  width: 2.9rem;
-  height: 4.21rem;
-  min-width: 0;
-  padding: 0;
-  font-size: 1rem;
-  border-radius: 0.3rem;
-}
-
-.hub-vorschau-fertig {
-  position: absolute;
-  bottom: 0.7rem;
-  left: 50%;
-  transform: translateX(-50%);
-  min-width: 8rem;
 }
 
 /*
@@ -5063,88 +4594,6 @@ main.auth > .muted {
   flex: 0 0 auto;
 }
 
-/* ---------------------------------------------------------------------------
- * Shop
- * ------------------------------------------------------------------------- */
-
-.shop-paket {
-  position: relative;
-}
-
-.shop-paket-inhalt {
-  font-size: 0.68rem;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-
-/* Der Edelstein als Paketbild: dasselbe Maß wie die Muenzgrafik daneben. */
-.shop-paket-stein.front-waehrung-icon {
-  width: 2.6rem;
-  height: 2.6rem;
-}
-
-/*
- * Preisschild mit Symbol.
- *
- * Seit die Muenzpakete Edelsteine kosten, steht im Preisschild nicht mehr nur
- * Text: „35 €" und „35 Edelsteine" duerfen sich nicht verwechseln lassen, und
- * das Wort ausgeschrieben sprengt die Kachel. Also die Zahl und der Stein.
- */
-.hub-preis {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.14rem;
-}
-
-.shop-preis-stein.front-waehrung-icon {
-  width: 0.72rem;
-  height: 0.72rem;
-  flex: 0 0 auto;
-}
-
-.shop-preis-muenze {
-  width: 0.72rem;
-  height: 0.72rem;
-  flex: 0 0 auto;
-}
-
-span.hub-angebot-art.poker-jeton-stapel {
-  width: 2.6rem;
-  height: 2.6rem;
-  max-width: 2.6rem;
-}
-
-/*
- * Die Truhenkachel im Regal.
- *
- * Sie nutzt `hub-angebot` wie die Pakete; neu ist nur, dass ihr Bild ein SVG
- * statt einer Grafik ist. `.truhe-bild` bringt 2,9 × 2,6 rem mit — dieselbe
- * Hoehe wie `.hub-angebot-art`, die Reihe bleibt also gleich hoch.
- */
-.shop-truhe .truhe-bild {
-  margin-bottom: 0.06rem;
-}
-
-/* Der Spartipp. Gruen, weil es ein Vorteil ist - nicht gold, das ist der
-   Wert selbst. */
-.shop-bonus {
-  position: absolute;
-  top: -0.35rem;
-  left: -0.25rem;
-  padding: 0.05rem 0.35rem;
-  border-radius: 999px;
-  background: var(--accent);
-  color: #0c1310;
-  font-size: 0.6rem;
-  font-weight: 800;
-}
-
-.shop-hinweis {
-  font-size: 0.72rem;
-  line-height: 1.35;
-  padding: 0.35rem 0.1rem 0.1rem;
-}
-
 /* -------------------------------------------------------------------------
    Trumpf aufdecken (Zauberer)
    -------------------------------------------------------------------------
@@ -5614,33 +5063,6 @@ span.hub-angebot-art.poker-jeton-stapel {
   overflow-y: auto;
 }
 
-/* Szenerie im Shop: Was noch nicht gehoert, traegt seinen Preis und ist
-   gedaempft — sichtbar, aber erkennbar noch nicht deins. Ausgegraut wird
-   nichts: Man soll sehen, was man bekommt. */
-.hub-szene.is-zu .hub-szene-probe {
-  filter: saturate(0.5) brightness(0.72);
-}
-.hub-szene-preis {
-  position: absolute;
-  top: 0.35rem;
-  right: 0.35rem;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.2rem;
-  padding: 0.15rem 0.45rem;
-  border-radius: 999px;
-  background: rgba(10, 16, 22, 0.85);
-  border: 1px solid var(--gold);
-  color: #ffe9bd;
-  font-size: 0.75rem;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-}
-.hub-szene-preis img {
-  width: 0.85rem;
-  height: 0.85rem;
-}
-
 /* =========================================================================
    Zurufe am Tisch.
 
@@ -5769,107 +5191,6 @@ span.hub-angebot-art.poker-jeton-stapel {
   text-align: center;
 }
 
-/* Regal im Shop: gleichartige Ware nebeneinander, Preis oder Haken dran.
-   Der Rahmen sagt die Seltenheit — dieselbe Sprache wie beim Kleiderschrank. */
-.shop-ware {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(4.6rem, 1fr));
-  gap: 0.4rem;
-}
-.shop-ware-stueck {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.2rem;
-  padding: 0.4rem 0.25rem 0.3rem;
-  border-radius: 0.6rem;
-  border: 2px solid var(--line);
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--text);
-  font: inherit;
-  cursor: pointer;
-}
-.shop-ware-stueck img {
-  width: 100%;
-  height: 2.8rem;
-  object-fit: contain;
-}
-.shop-ware-name {
-  font-size: 0.66rem;
-  line-height: 1.15;
-  text-align: center;
-  color: var(--muted);
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-}
-.shop-ware-preis {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.15rem;
-  font-size: 0.72rem;
-  font-weight: 800;
-  color: #ffe9bd;
-  font-variant-numeric: tabular-nums;
-}
-.shop-ware-preis img {
-  width: 0.8rem;
-  height: 0.8rem;
-}
-.shop-ware-hab {
-  font-size: 0.8rem;
-  font-weight: 800;
-  color: var(--accent);
-}
-/* Was gehoert, tritt zurueck: Der Shop zeigt, was noch fehlt. */
-.shop-ware-stueck.is-mein {
-  opacity: 0.55;
-  cursor: default;
-}
-.shop-ware-stueck.is-selten { border-color: #5ea0f0; }
-.shop-ware-stueck.is-episch { border-color: #a678f2; }
-.shop-ware-stueck.is-legendaer { border-color: var(--gold); }
-
-/* Rueckseiten-Auswahl: dieselbe Machart wie die Blattauswahl, nur kleiner —
-   eine Rueckseite hat kein Innenleben, das man vergleichen muesste. */
-.hub-ruecken {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(4.4rem, 1fr));
-  gap: 0.4rem;
-}
-.hub-ruecken-knopf {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.25rem;
-  padding: 0.4rem 0.25rem;
-  border-radius: 0.6rem;
-  border: 2px solid var(--line);
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--text);
-  font: inherit;
-  cursor: pointer;
-}
-.hub-ruecken-knopf .pc--hand {
-  width: 2.6rem;
-  height: calc(2.6rem * var(--pc-ratio));
-}
-.hub-ruecken-knopf strong {
-  font-size: 0.68rem;
-  font-weight: 700;
-  text-align: center;
-  line-height: 1.15;
-}
-.hub-ruecken-knopf.is-an {
-  border-color: var(--accent);
-}
-.hub-ruecken-knopf.is-zu .pc--hand {
-  filter: saturate(0.5) brightness(0.72);
-}
-
 /* Gesperrtes Wappen: sichtbar, aber erkennbar noch nicht deins. */
 .clan-wappen {
   position: relative;
@@ -5882,12 +5203,6 @@ span.hub-angebot-art.poker-jeton-stapel {
   right: 0.15rem;
   bottom: 0.15rem;
   font-size: 0.7rem;
-}
-
-/* Gesperrtes Blatt: sichtbar, aber erkennbar noch nicht deins — wie bei den
-   Szenerien und Rueckseiten. */
-.hub-blatt.is-zu .hub-blatt-probe {
-  filter: saturate(0.5) brightness(0.72);
 }
 
 /* =========================================================================
@@ -6005,19 +5320,6 @@ span.hub-angebot-art.poker-jeton-stapel {
 }
 
 
-/* Kachel ohne Bild: ein Zeichen statt eines weissen Kastens. Gilt fuer
-   Klangpakete und Musik, solange dafuer keine Grafik gemalt ist. */
-.shop-ware-glyph {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 1.9rem;
-  line-height: 1;
-  color: #f2dfae;
-  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
-  aspect-ratio: 1;
-}
-
 /* Die Auswahlzeile bricht um: Vier Paketnamen passen nicht neben den Text. */
 .einstellungen-zeile--auswahl {
   flex-wrap: wrap;
@@ -6104,12 +5406,6 @@ span.hub-angebot-art.poker-jeton-stapel {
   font-size: 0.74rem;
   line-height: 1.35;
   margin: 0.6rem 0 0;
-}
-
-/* Der Anhoerknopf in der Kaufrueckfrage steht ueber der Waehrungsfrage. */
-.ks-kauf-hoeren {
-  margin: 0.4rem 0 0.2rem;
-  min-width: 8rem;
 }
 
 /* =========================================================================
@@ -6588,8 +5884,7 @@ span.hub-angebot-art.poker-jeton-stapel {
 .truhe-bild--gold    { background: rgba(226, 182, 79, 0.18); }
 .truhe-bild--diamant { background: rgba(126, 200, 224, 0.18); }
 
-/* Im Shop und in der Kaufrueckfrage steht sie groesser. */
-.shop-truhe .truhe-bild--3d { width: 5.4rem; height: 5.4rem; }
+/* In der Kaufrueckfrage steht sie groesser. */
 .ks-kauf .truhe-bild--3d { width: 7rem; height: 7rem; margin: 0 auto; }
 
 /* -------------------------------------------------------------------------
@@ -7034,8 +6329,7 @@ span.hub-angebot-art.poker-jeton-stapel {
   overflow: hidden;
   background: #fff;
 }
-.cambio-stapel .card,
-.cambio-stapel .card-img {
+.cambio-stapel .card {
   width: 100%;
   height: auto;
 }
@@ -7082,8 +6376,7 @@ span.hub-angebot-art.poker-jeton-stapel {
   gap: 0.2rem;
   z-index: 6;
 }
-.cambio-gezogen .card,
-.cambio-gezogen .card-img {
+.cambio-gezogen .card {
   width: calc(var(--hw) * 1.5);
   height: auto;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
@@ -7167,8 +6460,7 @@ span.hub-angebot-art.poker-jeton-stapel {
 .cambio-plaetze--fremd .cambio-platz {
   width: calc(var(--hw) * 0.6);
 }
-.cambio-platz .card,
-.cambio-platz .card-img {
+.cambio-platz .card {
   width: 100%;
   height: auto;
   display: block;
@@ -7307,8 +6599,7 @@ span.hub-angebot-art.poker-jeton-stapel {
   display: flex;
   gap: 0.1rem;
 }
-.cambio-abrechnung-karten .card,
-.cambio-abrechnung-karten .card-img {
+.cambio-abrechnung-karten .card {
   width: 1.5rem;
   height: 2.18rem;
 }
@@ -9724,32 +9015,6 @@ span.hub-angebot-art.poker-jeton-stapel {
     radial-gradient(circle at 35% 30%, #ffe8a8, #d8a63c 62%, #a97d24);
   flex: 0 0 auto;
 }
-
-/*
- * Shop-Kachel: ein, zwei oder drei Jetons im Stapel, damit Beutel / Sack /
- * Kiste sich wie die Muenzpakete auf einen Blick unterscheiden.
- */
-.poker-jeton-stapel {
-  position: relative;
-  width: 2.6rem;
-  height: 2.6rem;
-  display: block;
-  margin: 0.05rem auto 0;
-  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.45));
-}
-.poker-jeton-stapel .poker-jeton-zeichen {
-  position: absolute;
-  left: 50%;
-  width: 1.45rem;
-  height: 1.45rem;
-  margin-left: -0.725rem;
-}
-.poker-jeton-stapel.is-1 .poker-jeton-zeichen { top: 0.55rem; }
-.poker-jeton-stapel.is-2 .poker-jeton-zeichen:nth-child(1) { top: 0.78rem; }
-.poker-jeton-stapel.is-2 .poker-jeton-zeichen:nth-child(2) { top: 0.32rem; }
-.poker-jeton-stapel.is-3 .poker-jeton-zeichen:nth-child(1) { top: 0.95rem; }
-.poker-jeton-stapel.is-3 .poker-jeton-zeichen:nth-child(2) { top: 0.52rem; }
-.poker-jeton-stapel.is-3 .poker-jeton-zeichen:nth-child(3) { top: 0.1rem; }
 
 /* --- Sitze ---------------------------------------------------------------- */
 

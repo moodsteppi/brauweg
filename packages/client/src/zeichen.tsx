@@ -67,9 +67,9 @@ export function PfeilLinks({ className }: { className?: string }): React.JSX.Ele
 }
 
 /**
- * Note — der Platzhalter im Laden fuer Klangpakete und Musikstuecke.
+ * Note — der Platzhalter fuer Klangpakete und Musikstuecke.
  *
- * Steht dort, wo es noch kein Bild gibt (siehe `glyph` in GameSelect.tsx).
+ * Steht dort, wo es noch kein Bild gibt.
  * Vorher waren es die Schriftzeichen `♪` und `♫`; gemessen sassen die
  * 2,3 px zu tief in einem 30 px hohen Feld, also fast ein Zwoelftel daneben.
  * Bei einem Zeichen, das ohnehin nur so lange dasteht, bis das Bild kommt,
