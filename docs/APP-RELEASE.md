@@ -106,7 +106,7 @@ Der Shop-Reiter und die Plus-Knöpfe an Münzen und Edelsteinen fehlen in der
 App (`zeigeKaufbares` in `GameSelect.tsx`, seit August). Kein Link zu einem
 Kauf auf der Webseite (Apple 3.1.1).
 
-### In der App: Mit Apple anmelden (nativ), kein Google
+### In der App: Mit Apple anmelden (nativ) und Google (Systemfenster)
 
 Seit Oktober 2026 bietet die iOS-App „Mit Apple anmelden" über den
 Systemdialog an (`apps/ios/Brauweg/AppleAnmeldung.swift`, Client
@@ -118,10 +118,30 @@ Services ID (`APPLE_CLIENT_ID`, Web) die Bundle-ID als `aud` an
 
 Voraussetzungen: die Berechtigung `com.apple.developer.applesignin` (steht in
 beiden `Push-*.entitlements`; die automatische Signierung legt die Fähigkeit
-an der App-ID an). Google gibt es in der App weiter nicht — Google lehnt
-eingebettete WebViews ab. Anmeldung in der App also: Apple, E-Mail + Passwort
-oder als Gast. Ältere App-Builds ohne den Dialog melden ihn nicht
+an der App-ID an). Ältere App-Builds ohne den Dialog melden ihn nicht
 (`BRAUWEG_APP.apple`) und zeigen den Knopf deshalb auch nicht.
+
+**Google** ist seit dem 21.12.2026 in der iOS-Hülle eingebaut
+(`apps/ios/Brauweg/GoogleAnmeldung.swift`, Client `anmeldung/google-nativ.ts`).
+Google lehnt eingebettete WebViews ab, deshalb öffnet die Hülle ein
+Systemfenster (`ASWebAuthenticationSession`, OAuth mit PKCE, ohne Googles
+SDK) und reicht das ID-Token an den Client; der schickt es wie im Web an
+`/api/auth/google`. Der Knopf erscheint in der App nur, wenn **beides**
+stimmt:
+
+- Der Build meldet die Fähigkeit (`BRAUWEG_APP.google`). Ältere Builds tun
+  das nicht und zeigen weiter nur Apple — hierfür braucht es also einen
+  neuen App-Build.
+- Auf dem Server, mit dem die App spricht, ist die Railway-Variable
+  `GOOGLE_IOS_CLIENT_ID` gesetzt: die Client-ID vom Typ **iOS**, nicht die
+  Web-ID aus `GOOGLE_CLIENT_ID`. Der Server nennt sie der App unter
+  `/api/auth/google/config` (`iosClientId`). Fehlt sie, bleibt der Knopf weg;
+  sie nachzutragen braucht keinen neuen Build. Anlegen:
+  `docs/ANMELDUNG-ANBIETER.md`, Abschnitte 1c und 3.
+
+Anmeldung in der iOS-App also: Apple, Google (unter diesen Bedingungen),
+E-Mail + Passwort oder als Gast. Die Android-App hat weder den Apple- noch
+den Google-Knopf.
 
 ### Partykiste: Trinkmodus — und der Rückweg
 

@@ -92,11 +92,11 @@ Sie gelten für den **nächsten** Release. In der Produktion (`main`, Stand
 07.12.2026, App 1.3) gibt es die Analyse noch nicht; wer nur für 1.3 etwas
 nachträgt, lässt den Zweck „Analyse“ weg.
 
-**Offen vor dem Einreichen (Code, nicht Teil dieser Datei):** Das Privacy
-Manifest (`apps/ios/Ressourcen/PrivacyInfo.xcprivacy`) nennt für beide Typen
-nur `AppFunctionality`. Es braucht dort zusätzlich
-`NSPrivacyCollectedDataTypePurposeAnalytics`, und `packages/server/test/app-ios.test.ts`
-verlangt heute für jeden Typ genau einen Zweck und muss mitziehen.
+**Das Privacy Manifest** (`apps/ios/Ressourcen/PrivacyInfo.xcprivacy`) nennt
+seit dem 24.12.2026 für beide Typen zusätzlich
+`NSPrivacyCollectedDataTypePurposeAnalytics`. `packages/server/test/app-ios.test.ts`
+vergleicht Typen **und Zwecke** mit der Apple-Tabelle unten; wer dort einen
+Zweck ändert, ändert ihn auch im Manifest.
 
 ## ⚠ Mememory: Bilder aus der Galerie
 
