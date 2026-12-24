@@ -525,7 +525,7 @@ export function baueArena({ guete, moebel: plaetze = KLETTERMOEBEL }: Arenabauar
   k.an(vorn, () => schaufenster(k, z));
   k.an(pappe, () => simsVorn(k));
   k.an(folie, () => simsFolie(k));
-  const { uniformen, entsorgen } = k.fertig(gruppe, guete);
+  const { uniformen, entsorgen } = k.fertig(gruppe, guete, guete === 'niedrig' ? 0.6 : 0);
 
   let rolle: Ansicht | null = null, klapp = 0, ziel = 0;
   const dreh = new Matrix4(), weg = new Matrix4();
