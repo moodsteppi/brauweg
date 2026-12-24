@@ -68,12 +68,18 @@ const SEITLICH = 0.65;
 /** Rechts im Bild liegen die Knöpfe. Muss die Figur dorthin, bleibt sie näher an der Mitte. */
 const SEITLICH_RECHTS = 0.3;
 /**
- * Links steht die Figur frei, deshalb ist das die Seite der Wahl. Nach rechts geht es erst, wenn der Weg dorthin um so viel
- * kürzer ist, und zurück, sobald er es kaum noch ist. Der Abstand dazwischen hält die Kamera in einer Ecke vom Pendeln ab.
+ * Links steht die Figur frei, deshalb beginnt das Ausweichen dort. Die Seite wechselt erst, wenn der Weg auf der anderen um so
+ * viel kürzer ist, in beide Richtungen gleich: Zöge es sie von selbst nach links zurück, pendelte sie neben einer Ecke.
  */
-const NACH_RECHTS = 0.5, NACH_LINKS = 0.1;
+const SEITENWECHSEL = 0.5;
+/** So viel weiter als nötig schwenkt sie, sonst stünde sie genau an der Grenze, hinter der kein Platz mehr ist. */
+const RESERVE = 0.08;
 /** Bogenmaß je Sekunde. */
 const SCHWENKTEMPO = 7;
+/** Schneller als so viele Meter je Sekunde kommt sie nicht vom Fleck, außer man wischt selbst schneller. */
+const ORTSTEMPO = 16;
+/** Weiter verdreht (Bogenmaß) ist es eine neue Richtung am Stick und kein zitternder Daumen. */
+const STICK_NEU = 0.8;
 const OEFFNUNG = 62, OEFFNUNG_ENG = 72;
 /** Näher am Kopf füllte die eigene Figur das Bild. */
 export const FIGUR_VERBERGEN = 0.8;
@@ -90,14 +96,35 @@ export class Menschkamera {
   /** Um so viel steht die Kamera gerade neben dem Rücken der Figur; das Vorzeichen ist die Seite: Bei 1 steht die Figur links im Bild. */
   private schwenk = 0;
   private seite: 1 | -1 = 1;
+  /** 0: hinter der Figur ist Platz, 1: gar keiner. */
+  private enge = 0;
+  private sollSchwenk = 0;
+  private gierWar = 0;
+  private ort: Punkt3 | null = null;
 
-  /** Wohin das Bild wirklich schaut. Daran hängt der Stick: Oben am Stick ist oben im Bild, auch wenn sie ausweicht. */
+  /** Der gehaltene Stick: wohin er beim Ansetzen zeigte, und um wie viel das Bild da ausgewichen war. */
+  private stick: { winkel: number; versatz: number } | null = null;
+
+  /**
+   * Worauf sich der Stick bezieht: Oben am Stick ist oben im Bild, auch wenn sie ausweicht. Weicht sie erst aus, während man
+   * ihn hält, bleibt die Laufrichtung, wie sie war. Sonst liefe die Figur mit dem Bild herum, das Bild wiche wieder der
+   * Figur aus, und in einer Ecke hörte das nie auf.
+   */
+  stickgier(rechts: number, vor: number): number {
+    if (rechts === 0 && vor === 0) { this.stick = null; return this.blickgier; }
+    const winkel = Math.atan2(rechts, vor);
+    if (!this.stick || Math.abs(kurz(winkel - this.stick.winkel)) > STICK_NEU) this.stick = { winkel, versatz: this.mitgedreht };
+    return kurz(this.gier + this.stick.versatz);
+  }
+
+  /** Wohin das Bild wirklich schaut. */
   get blickgier(): number { return kurz(this.gier + this.mitgedreht); }
   private get mitgedreht(): number { return this.schwenk > 0 ? Math.max(0, this.schwenk - SEITLICH) : Math.min(0, this.schwenk + SEITLICH_RECHTS); }
 
   /** Neue Runde, oder die Figur steht plötzlich woanders. */
   neu(gier?: number): void {
     this.blick = null;
+    this.stick = null;
     this.klettern = 0;
     this.ruhe = 1;
     this.neigung = NEIGUNG;
@@ -117,7 +144,8 @@ export class Menschkamera {
     const frei = klemme((this.ruhe - RUHE) / 0.6, 0, 1);
     if (f.klettert && f.wand !== null) this.gier = kurz(this.gier + kurz(f.wand - this.gier) * (1 - Math.exp(-3.5 * frei * dt)));
     // Der Sinus lässt sie in Ruhe, wenn man auf sie zuläuft: Sonst drehte sie sich mit, und aus Umkehren würde ein Kreis.
-    else if (f.tempo > 0.5) this.gier = kurz(this.gier + Math.sin(f.winkel - this.gier) * klemme(f.tempo / MENSCH.tempo, 0, 1) * NACHSCHWENKEN * frei * dt);
+    // Solange sie ausweicht, steht sie: Der Stick hängt am ausgewichenen Bild, und wer ihn hält, drehte es sonst immer weiter.
+    else if (f.tempo > 0.5) this.gier = kurz(this.gier + Math.sin(f.winkel - this.gier) * klemme(f.tempo / MENSCH.tempo, 0, 1) * NACHSCHWENKEN * frei * (1 - this.enge) * dt);
 
     this.klettern = naehere(this.klettern, f.klettert ? 1 : 0, 3.5, dt);
     const soll = { x: f.x, y: f.y + AUGE + 0.35 * this.klettern, z: f.z };
@@ -132,9 +160,15 @@ export class Menschkamera {
     const auge = this.blick!, k = this.klettern;
     const neigung = klemme(this.neigung * (1 - k) + (NEIGUNG_KLETTERN + (this.neigung - NEIGUNG) * 0.7) * k, NEIGUNG_VON, NEIGUNG_BIS);
 
-    const soll2 = this.ausweichen(auge, neigung) * (1 - k);
+    const soll2 = this.ausweichen(auge, neigung) * (1 - k), gedreht = Math.abs(kurz(this.gier - this.gierWar));
+    // Wer wischt, dreht die Kamera sonst erst einmal in die Wand, bis der Schwenk nachkommt.
+    if (!sofort) this.schwenk += klemme(soll2 - this.sollSchwenk, -gedreht, gedreht);
+    this.sollSchwenk = soll2;
+    this.gierWar = this.gier;
     // Beim Seitenwechsel ist der Weg weit; ungebremst risse es das Bild herum.
     this.schwenk = sofort ? soll2 : this.schwenk + klemme(naehere(this.schwenk, soll2, 5, dt) - this.schwenk, -SCHWENKTEMPO * dt, SCHWENKTEMPO * dt);
+    // Hat sie wieder Platz und schwenkt zurück, geht der gehaltene Stick mit; weiter hinaus oder auf die andere Seite folgt er nicht.
+    if (this.stick) { const v = this.stick.versatz, m = this.mitgedreht; this.stick.versatz = naehere(v, v > 0 ? klemme(m, 0, v) : klemme(m, v, 0), 8 * (1 - this.enge), dt); }
     const r = richtungAus(this.gier + this.schwenk, neigung), frei3 = freierWeg(auge, { x: -r.x, y: -r.y, z: -r.z }, ABSTAND);
     // Heran sofort, sonst steckte sie ein paar Bilder lang in der Wand; zurück langsam, sonst pumpte das Bild an jeder Ecke.
     this.laenge = frei3 < this.laenge ? frei3 : naehere(this.laenge, frei3, 4, dt);
@@ -143,6 +177,7 @@ export class Menschkamera {
     ort.y += (1 - l / ABSTAND) * 0.9;
     this.boden = naehere(this.boden, this.bodenUnter(f, ort), 12, dt);
     ort.y = Math.max(ort.y, this.boden + LUFT);
+    this.bremse(ort, sofort ? Infinity : ORTSTEMPO * dt + gedreht * ABSTAND);
 
     const waagerecht = Math.hypot(auge.x - ort.x, auge.z - ort.z);
     return {
@@ -152,20 +187,35 @@ export class Menschkamera {
     };
   }
 
+  /**
+   * Führt der Schwenk an der Wand vorbei, ist dort kein Platz, und der Ort spränge über den Kopf der Figur. Der Karton hat keine
+   * einspringende Ecke: Auf der geraden Strecke zwischen zwei erlaubten Orten steht nie eine Wand.
+   */
+  private bremse(ort: Punkt3, weg: number): void {
+    const o = this.ort, d = o ? Math.hypot(ort.x - o.x, ort.y - o.y, ort.z - o.z) : 0;
+    if (o && d > weg) for (const n of ['x', 'y', 'z'] as const) ort[n] = o[n] + ((ort[n] - o[n]) * weg) / d;
+    this.ort = { ...ort };
+  }
+
   /** Um wie viel die Kamera zur Seite muss, damit sie Platz hat; 0, solange hinter der Figur genug ist. */
   private ausweichen(auge: Punkt3, neigung: number): number {
     const c = Math.cos(neigung), waagerecht = ABSTAND * c;
     const platz = (w: number): number => freierWeg(auge, { x: -Math.sin(w), y: 0, z: -Math.cos(w) }, waagerecht);
     // Wer steil hinabschaut, steht ohnehin fast über der Figur; das ist gewollt und kein Platzmangel.
     const eng = Math.min(ENG, waagerecht * 0.8), not = klemme((eng - platz(this.gier)) / (eng - Math.min(ENG_GANZ, eng / 2)), 0, 1);
-    if (not === 0) return 0;
+    this.enge = not;
+    if (not === 0) { if (Math.abs(this.schwenk) < 0.05) this.seite = 1; return 0; }
+    const reicht = (w: number): boolean => platz(this.gier + w) >= Math.min(RAUM, waagerecht * 0.9);
     const suche = (seite: number): number => {
       let w = 0;
-      while (w < Math.PI && platz(this.gier + seite * w) < Math.min(RAUM, waagerecht * 0.9)) w += 0.05;
-      return w;
+      while (w < Math.PI && !reicht(seite * w)) w += 0.05;
+      if (w === 0) return 0;
+      // Genau und nicht in Schritten, sonst zitterte das Bild beim Wischen.
+      for (let h = 0.025, i = 0; i < 6; i++, h /= 2) w += reicht(seite * (w - h)) ? -h : 0;
+      return w + RESERVE;
     };
     const links = suche(1), rechts = suche(-1);
-    this.seite = rechts < links - (this.seite === 1 ? NACH_RECHTS : NACH_LINKS) ? -1 : 1;
+    if (this.seite === 1 ? rechts < links - SEITENWECHSEL : links < rechts - SEITENWECHSEL) this.seite = this.seite === 1 ? -1 : 1;
     return this.seite * (this.seite === 1 ? links : rechts) * not;
   }
 
