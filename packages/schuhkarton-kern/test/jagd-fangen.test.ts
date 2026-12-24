@@ -560,6 +560,9 @@ test('Auszeichnungen erst am Ende, je Person höchstens eine, alle verschieden',
 test('Bauwerke zählen für alle, die daran gebaut haben', () => {
   const r = runde(2), k = kontext(r), ort = { x: 6, y: 0, z: 10.5, viertel: 0 as const, hoehe: 0 };
   r.welt.baustellen.push({ id: 700, art: 'blinklampe', ort, von: 0, drin: {}, baut: [1], fortschritt: 0.5, seit: 0 });
+  // Mensch 1 baut wirklich mit: bauen.ts zählt in jedem Takt neu, wer gerade an der Baustelle arbeitet.
+  versetze(mensch(r, 1), { x: 6, y: 0, z: 10 });
+  Object.assign(mensch(r, 1), { zustand: 'baut', tutAn: { art: 'baustelle', id: 700 } });
   r.schritt();
   // bauen.ts vergibt für das fertige Bauwerk eine eigene Nummer.
   r.welt.baustellen = [];
