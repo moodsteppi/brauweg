@@ -75,8 +75,8 @@ Produktion grenzt das über `UMFANG` ein (`docs/APP-RELEASE.md`).
 | --- | --- | --- |
 | E1 | App-Eintrag in App Store Connect | erledigt (TestFlight-Builds seit 21.10.2026) |
 | E2 | Texte DE und EN (TEXTE.md), Kategorie Spiele → Karten + Gelegenheitsspiele, Support- und Datenschutz-URL | offen (nach A1) |
-| E3 | Altersfreigabe nach ALTERSFREIGABE.md, Ergebnis nach C1 eintragen | offen |
-| E4 | App-Datenschutz nach DATENSCHUTZ-ANGABEN.md (neu: Geräte-ID für Push) | offen |
+| E3 | Altersfreigabe nach ALTERSFREIGABE.md, Ergebnis nach C1 eintragen. **Seit 24.12.2026 andere Antworten als für 1.0** (Kasten oben in der Datei): mit Poker 18+, ohne 13+ | offen |
+| E4 | App-Datenschutz nach DATENSCHUTZ-ANGABEN.md (neu: Geräte-ID für Push; seit 24.12.2026 zusätzlich Zweck „Analyse" und der Vorbehalt zu Mememory-Bildern) | offen |
 | E5 | Screenshots 6,9" hochladen (nach A4) | offen |
 | E6 | Prüfhinweise und Prüfkonto (PRUEFHINWEISE.md), Kontaktangaben | offen (nach A6) |
 | E7 | Inhaltsrechte: **Ja, mit Rechten** — gemeinfreies Kartenblatt, lizenzierte Klänge (`CREDITS.md`, `docs/KLANG.md`) | offen |

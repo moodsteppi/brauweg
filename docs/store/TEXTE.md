@@ -46,7 +46,7 @@ entschieden von Niklas am 10.11.2026 (`CHECKLISTE.md`, C9).
 | Kategorie Google Play | Spiel → **Karten** |
 | Preis | kostenlos, keine In-App-Käufe |
 | Copyright (Apple) | `2026 Tom Justus Tiedtke` — Toms Name, solange das Konto Individual ist |
-| Altersfreigabe | siehe `ALTERSFREIGABE.md`: nach Apples Fragebogen, voraussichtlich 13+ (Robin 27.10.2026, CHECKLISTE C1/C2) |
+| Altersfreigabe | siehe `ALTERSFREIGABE.md`: nach Apples Fragebogen (Robin 27.10.2026, CHECKLISTE C1/C2). Stand 24.12.2026: 18+ mit Poker, 13+ ohne |
 | Verfügbarkeit | Deutschland, Österreich, Schweiz (Robin, 23.09.2026). Begründet war das mit „die Texte der App sind nur deutsch" — das gilt seit der Sprachumstellung (November 2026) nicht mehr; ob die Verfügbarkeit erweitert wird, ist offen und eine Entscheidung, keine Textfrage |
 
 ---
