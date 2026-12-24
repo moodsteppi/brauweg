@@ -1705,10 +1705,19 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     return reply.send(await kisteOeffnen(deps.db, accountId, kisteId));
   });
 
-  /** Mit Edelsteinen abkuerzen und sofort oeffnen. */
+  /**
+   * Mit Edelsteinen abkuerzen und sofort oeffnen.
+   *
+   * Abkuerzen, Kauf-Kiste und Auffuellen kosten Edelsteine und sind deshalb aus
+   * der App zu, wie im Shop (Emile, 22.10.2026): Der Client blendet sie dort nur
+   * aus, und die Altersfreigabe („Loot Boxes") braucht mehr als das. Eine
+   * inzwischen fertige Kiste kostet hier nichts, bleibt aber mit gesperrt — die
+   * App oeffnet sie ueber `/oeffnen`.
+   */
   app.post('/api/kisten/:kisteId/abkuerzen', { config: { rateLimit: LIMIT_SCHREIBEN } }, async (request, reply) => {
     const accountId = await requireAccount(request);
     const { kisteId } = kisteParam.parse(request.params);
+    if (istAppHerkunft(request.headers.origin)) throw forbidden('nurMuenzenInApp');
     return reply.send(await kisteAbkuerzen(deps.db, accountId, kisteId));
   });
 
@@ -1734,6 +1743,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     const { art } = z.object({ art: z.string().min(1).max(20).regex(/^[a-z]+$/).refine(istKaufArt) }).parse(request.params);
     // `anfrage`: je Kauf einmal gewürfelt; eine Wiederholung nach Funkloch bucht nicht doppelt.
     const { anfrage } = z.object({ anfrage: z.string().uuid().optional() }).parse(request.body ?? {});
+    if (istAppHerkunft(request.headers.origin)) throw forbidden('nurMuenzenInApp');
     return reply.send(await kisteKaufen(deps.db, accountId, art, Math.random, anfrage));
   });
 
@@ -1762,6 +1772,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   app.post('/api/kisten/auffuellen', { config: { rateLimit: LIMIT_SCHREIBEN } }, async (request, reply) => {
     const accountId = await requireAccount(request);
     const { ziel } = z.object({ ziel: zielSchema }).parse(request.body);
+    if (istAppHerkunft(request.headers.origin)) throw forbidden('nurMuenzenInApp');
     return reply.send(await teileAuffuellen(deps.db, accountId, ziel));
   });
 
