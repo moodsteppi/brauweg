@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
@@ -116,4 +119,35 @@ it('App: Ansage und Blatt der aufschließenden Kiste bieten kein Abkürzen an', 
   const blatt = await screen.findByRole('dialog', { name: 'Silberkiste' });
   expect(blatt.textContent).not.toMatch(/sofort|Edelstein/);
   expect(screen.queryByRole('button', { name: /Edelsteine/ })).toBeNull();
+});
+
+/**
+ * jsdom rechnet kein Raster aus. Darum kommt der Selektor aus dem Stylesheet
+ * selbst und wird am gezeichneten Blatt angelegt: Fehlt die Regel oder trifft
+ * sie den Knopf nicht mehr, wird der Test rot.
+ */
+function ueberGanzeBreite(): string {
+  const css = readFileSync(resolve(__dirname, '../screens/hub-neu.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const regel = /([^{}]*\.hb-knopfreihe[^{}]*:only-child)\s*\{\s*grid-column:\s*1\s*\/\s*-1;\s*\}/.exec(css);
+  expect(regel, 'Regel für den einzelnen Knopf fehlt in hub-neu.css').not.toBeNull();
+  return regel![1]!.trim();
+}
+
+it.each([
+  { wo: 'App', steine: false, knoepfe: 1, breit: 1 },
+  { wo: 'Webseite', steine: true, knoepfe: 2, breit: 0 },
+])('$wo: Knopfreihe der aufschließenden Kiste hat $knoepfe Knopf/Knöpfe, ganze Breite nur allein', async ({ steine, knoepfe, breit }) => {
+  umgebung.steine = steine;
+  render(
+    <div className="hb">
+      <KistenRegal gems={50} onGuthaben={() => undefined} />
+    </div>,
+  );
+  fireEvent.click(await screen.findByRole('button', { name: /Silberkiste/ }));
+  const blatt = await screen.findByRole('dialog', { name: 'Silberkiste' });
+  const reihe = blatt.querySelector('.hb-knopfreihe')!;
+  const alle = [...reihe.querySelectorAll('button')];
+  expect(alle).toHaveLength(knoepfe);
+  const selektor = ueberGanzeBreite();
+  expect(alle.filter((k) => k.matches(selektor))).toHaveLength(breit);
 });

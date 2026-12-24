@@ -2233,10 +2233,10 @@ exports[`Kleiderschrank (App) > offenes Kaufblatt 1`] = `
                 </p>
               </div>
               <div
-                class="hb-knopfreihe is-einzeln"
+                class="hb-knopfreihe"
               >
                 <button
-                  class="hb-kn is-gold is-haupt is-breit"
+                  class="hb-kn is-gold is-haupt"
                   type="submit"
                 >
                   <img

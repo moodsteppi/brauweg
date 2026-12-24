@@ -2036,6 +2036,11 @@
   width: 100%;
   min-width: 0;
 }
+/* Fehlt der zweite Knopf (in der App jeder mit Edelsteinen), bliebe die rechte
+   Hälfte leer. Hier statt per Klasse am Aufrufer: Die wurde beim Kistenblatt vergessen. */
+:is(.hb, .spe) .hb-knopfreihe > .hb-kn:only-child {
+  grid-column: 1 / -1;
+}
 /* Eingabe: mindestens 16 px Schrift, sonst zoomt Safari beim Antippen hinein */
 :is(.hb, .spe) .hb-feld {
   width: 100%;
@@ -3131,10 +3136,6 @@
   }
 }
 
-/* Ein einzelner Knopf in der Knopfreihe (Kauf nur mit Münzen): ganze Breite. */
-:is(.hb, .spe) .hb-knopfreihe.is-einzeln {
-  grid-template-columns: 1fr;
-}
 /* „Ausziehen" im Spind: als Knopf erkennbar und groß genug für den Daumen
    (vorher nur ein Wort neben der Überschrift, 22.10.2026). */
 :is(.hb, .spe) .hb-ab-mehr.sp-ausziehen {
