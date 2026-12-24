@@ -1,14 +1,16 @@
 # Datenschutz-Angaben: Apple „App Privacy" und Google „Data safety"
 
-Stand 27.10.2026, Version 1.0 (zuerst 23.09.2026; nachgezogen: Push, Mit
-Apple anmelden in der App, Tagesstatistik, Werbekennung, neue Spiele). Abgeleitet aus dem, was Server und Client
+Stand 24.12.2026 (zuerst 23.09.2026; am 27.10. nachgezogen: Push, Mit
+Apple anmelden in der App, Tagesstatistik, Werbekennung, neue Spiele; am
+24.12. die Nutzungsanalyse und Mememory-Bilder). Abgeleitet aus dem, was Server und Client
 **wirklich speichern** — jede Zeile mit Beleg. Zeilennummern gelten für den
 Stand dieses Zweigs; wer sie nach einer Änderung nachschlägt, sucht den
 genannten Bezeichner.
 
 Grundsätze, die für beide Formulare gelten:
 
-- **Kein Tracking, keine Werbung, keine Analyse von Dritten.** Die
+- **Kein Tracking, keine Werbung, keine Analyse von Dritten.** Eine eigene
+  Nutzungsanalyse gibt es, nur nach Einwilligung (Abschnitt unten). Die
   Tagesstatistik des Servers (`stats_tag`, `packages/server/src/statistik.ts`,
   PR #328) zählt nur Summen je Tag und Merkmal, ohne Konto-, Tisch- oder
   Gerätekennung — für Apple keine erhobene Datenart „verknüpft", für Google
@@ -37,7 +39,7 @@ Grundsätze, die für beide Formulare gelten:
 | Anzeigename | alle, auch Gäste | `account.displayName`, `schema.ts:136`; Gast: `app.ts:831–842` | ja |
 | Geburtsdatum | Konten mit Mail (Pflicht, ab 18) | `account.birthday`, `schema.ts:228`; `assertValidBirthday`, `packages/server/src/birthday.ts:11,47` | Konto ja, Gast nein |
 | Konto-ID | alle | `account.id`, `schema.ts:130` | ja |
-| Bindung an Apple (App und Web) bzw. Google (nur Web): Anbieter-Kennung `sub`, E-Mail (bei Apple ggf. Weiterleitungsadresse) | wer sich so anmeldet | `account_identity`; App-Weg `apps/ios/Brauweg/AppleAnmeldung.swift`, Server `auth/apple.ts` (PR #330) | nein |
+| Bindung an Apple (App und Web) bzw. Google (Web; in der iOS-App ab dem Build mit `GoogleAnmeldung.swift`, 21.12.2026, sobald der Server eine iOS-Client-ID hat): Anbieter-Kennung `sub`, E-Mail (bei Apple ggf. Weiterleitungsadresse) | wer sich so anmeldet | `account_identity`; App-Weg `apps/ios/Brauweg/AppleAnmeldung.swift`, Server `auth/apple.ts` (PR #330) | nein |
 | Sitzungen (nur Hash, **keine IP, kein Gerät**) | alle | `session`, `schema.ts:346–364` | ja |
 | Profilbild | nur wer es **auf der Webseite** hochlädt; in der App aus (`GameSelect.tsx:3410`) | `account.avatar` (data-URL), `schema.ts:207`; ausgeliefert `app.ts:1366` | nein |
 | Figurbemalung (Striche, kein Bild) | wer bemalt | `account.figurBemalung`, `schema.ts:223` | nein |
@@ -48,7 +50,7 @@ Grundsätze, die für beide Formulare gelten:
 | Freundschaften, Blockierungen | wer sie anlegt | `friendship` `:1053`, `block` `:1073` | nein |
 | Wer mit wem spielte (Absprache-Erkennung) | alle | `pairing_log` `:1092` | ja |
 | Clan, Rolle, Clan-Name und -Motto | Clan-Mitglieder | `club` `:639`, `club_member` `:693` | nein |
-| Clan-Nachrichten | **nur Webseite** (Chat in der App aus, `Clan.tsx:280,338`) | `club_message` `:722` | nein |
+| Clan-Nachrichten | nur, wo `clanchat` im `UMFANG` steht (in der Zeile für die Produktion nicht). Eine eigene App-Sperre gibt es seit dem 05.12.2026 nicht mehr (`mitChat` in `Clan.tsx`) | `club_message` `:722` | nein |
 | Meldungen (Grund + optional Freitext bis 500 Zeichen) | wer meldet | `report` `:1108`; `melden-routen.ts:127` | nein |
 | Server-Protokolle (IP, Zeit, Adresse) | alle | Railway-Logs, Aufbewahrung **offen** (rote Lücke in der Datenschutzerklärung) | technisch |
 | **Geräte-Token für Push** (Token, Plattform, Zeitpunkte, Bezug zur Sitzung) | wer Mitteilungen erlaubt (iOS seit 13.10.2026, `BRAUWEG_PUSH = YES`) | `geraet_push`; Löschen beim Abmelden (`loescheGeraeteDerSitzung`) und bei der Kontolöschung (`loescheGeraeteDesKontos`, `push/geraete.ts`) | nein (Systemabfrage) |
@@ -56,9 +58,12 @@ Grundsätze, die für beide Formulare gelten:
 | Fortschritt Lernpfad, Browort/Clanwort, Kartenmanufaktur | wer spielt | `lernpfad`, `browort_stand`, `browort_runde`, `clanwort_tag`, `clanwort_runde`, `manufaktur` (Migrationen 0034, 0036, 0037) | ja (Spielbetrieb) |
 | Werbekennung (`?q=`) eines Kontos (Gast, seit 18.12.2026 auch Apple, Google, Mail) | nur über einen Werbelink entstandene Konten | `account.herkunft`, nie überschrieben; Summen ohne Personenbezug in `herkunft_zaehler` (`src/herkunft.ts`, Spalten `gastkonten` und `direktkonten`); bei Löschung `null` | — |
 | Letzter aktiver Tag (nur Datum) | alle angemeldeten | `account.zuletztAktiv`, nur für die Tageszahl „aktive Konten" | technisch |
+| **Nutzungsanalyse:** zufällige Gerätekennung, Sitzung, Zeitpunkt, Ansicht, Knopf (Beschriftung), Trichterschritt, geöffnetes Spiel, Plattform, Quelle; angemeldet auch die Konto-ID | **nur nach „Zulassen"** im Banner | `analyse_ereignis` (Migration 0058), `packages/server/src/analyse.ts`; 90 Tage (`AUFBEWAHRUNG_TAGE`), weg bei Widerruf und Kontolöschung | nein |
+| Eingereichte Mememory-Bilder (auf 320 px zugeschnitten) samt Titel | wer im Vorschlagskasten einreicht | `mememory_motiv`, `eingereichtVon`; bei Kontolöschung bleibt ein Bild stehen (die Kontozeile wird anonymisiert, nicht gelöscht). Töne lädt nur die Aufsicht hoch | nein |
 | Beitrittsanfragen an Tischen | wer anfragt | `tisch_anfrage` (Migration 0033), verschwindet nach Antwort | nein |
 
-Nicht erhoben: Standort, Kontakte, Fotos/Kamera in der App, Telefonnummer,
+Nicht erhoben: Standort, Kontakte, Kamerabilder (die Kamera liest nur den
+QR-Code von BroRemote), Fotos außer den Mememory-Bildern oben, Telefonnummer,
 Anschrift, Zahlungsdaten (keine Käufe in der App), Werbe-ID,
 Absturzberichte.
 
@@ -69,15 +74,43 @@ Absturzberichte.
 Seit dem Tracking-Zweig vom 11.12.2026 (`docs/TRACKING.md`) schreibt die App
 **nach „Zulassen“ im Einwilligungsbanner** Bildschirme, Knopfdrücke, Trichterschritte
 und geöffnete Spiele mit einer zufälligen Gerätekennung in die eigene Datenbank
-(`analyse_ereignis`, 90 Tage). Kein Dritter, keine Werbung. Für den Release, der
-das enthält, die Angaben **vor dem Einreichen** anpassen:
+(`analyse_ereignis`, 90 Tage). Kein Dritter, keine Werbung. Am 24.12.2026 am
+Code geprüft: Ohne „ja“ entsteht weder Kennung noch Sendung (`analyseNotiere`
+in `packages/client/src/analyse.ts`), gelöscht wird stündlich, was älter als
+90 Tage ist (`analyseAufraeumen`), und es gibt keinen Empfänger außer dem
+eigenen Server.
 
-- **Apple:** bei *Produktinteraktion* und *Geräte-ID* zusätzlich den Zweck
-  **Analyse** ankreuzen (verknüpft: ja, Tracking: **nein** — es geht an niemanden
+**Die Tabellen unten enthalten das schon** (seit dem 24.12.2026):
+
+- **Apple:** *Produktinteraktion* und *Geräte-ID* zusätzlich mit dem Zweck
+  **Analyse** (verknüpft: ja, Tracking: **nein** — es geht an niemanden
   außerhalb, also kein „Tracking“ im Sinne von Apple, und kein ATT-Dialog).
-- **Google:** *App-Aktivität → App-Interaktionen* und *Geräte- oder andere IDs*:
-  Zweck **Analysen** ergänzen, „optional“ (Nutzer kann ablehnen), nicht geteilt.
-- Die Tabellen unten sind noch der alte Stand — wer einreicht (Tom), zieht sie mit.
+- **Google:** *App-Interaktionen* und *Geräte- oder sonstige IDs* zusätzlich
+  mit dem Zweck **Analysen**; die Analyse ist freiwillig, nichts wird geteilt.
+
+Sie gelten für den **nächsten** Release. In der Produktion (`main`, Stand
+07.12.2026, App 1.3) gibt es die Analyse noch nicht; wer nur für 1.3 etwas
+nachträgt, lässt den Zweck „Analyse“ weg.
+
+**Offen vor dem Einreichen (Code, nicht Teil dieser Datei):** Das Privacy
+Manifest (`apps/ios/Ressourcen/PrivacyInfo.xcprivacy`) nennt für beide Typen
+nur `AppFunctionality`. Es braucht dort zusätzlich
+`NSPrivacyCollectedDataTypePurposeAnalytics`, und `packages/server/test/app-ios.test.ts`
+verlangt heute für jeden Typ genau einen Zweck und muss mitziehen.
+
+## ⚠ Mememory: Bilder aus der Galerie
+
+Steht Mememory in der App offen (Türchen 11 im Dezember-Kalender), lädt der
+Vorschlagskasten dort Bilder aus der Galerie hoch
+(`minispiele/mememory/Vorschlagskasten.tsx`, `POST /api/mememory/vorschlaege`),
+mit dem Konto verknüpft. Eine App-Sperre wie beim Profilbild gibt es nicht.
+
+- **Apple:** Dann ist *Fotos oder Videos* mit **ja** anzugeben (verknüpft ja,
+  Tracking nein, App-Funktionalität) und im Privacy Manifest nachzutragen.
+  Dort fehlt der Typ, und der Test hält Tabelle und Manifest gleich; deshalb
+  steht in der Zeile unten noch „nein“ mit diesem Vorbehalt.
+- **Google:** bleibt „nein“. Die Android-Hülle öffnet keine Dateiauswahl (kein
+  `onShowFileChooser` in `apps/android`). Wer sie einbaut, ändert die Antwort.
 
 ---
 
@@ -85,22 +118,23 @@ das enthält, die Angaben **vor dem Einreichen** anpassen:
 
 App Store Connect → App → *App-Datenschutz*. Frage „Erheben Sie Daten?":
 **Ja.** Für jeden Typ unten: **verknüpft mit der Identität: ja**, **Tracking:
-nein**, Zweck: **App-Funktionalität** (bei E-Mail zusätzlich nichts weiter —
-keine Werbung, keine Analyse, keine Personalisierung durch Dritte).
+nein**. Der Zweck steht je Zeile: überall **App-Funktionalität**, bei zwei
+Typen zusätzlich **Analyse** (die eigene, mit Einwilligung). Nie Werbung, nie
+Personalisierung.
 
-| Apple-Kategorie → Typ | Erhoben | Warum dieser Typ |
-| --- | --- | --- |
-| Kontaktinformationen → **E-Mail-Adresse** | ja | Anmeldung, Bestätigung, Passwort zurücksetzen |
-| Kennungen → **Nutzer-ID** | ja | Apple zählt „Screen Name, Handle, Account-ID" hierzu — also Anzeigename **und** Konto-ID. **Nicht** unter „Name": der Anzeigename ist ein Spielername, kein Vor-/Nachname. |
-| Sonstige Daten → **Andere Datentypen** | ja | Geburtsdatum. Apple nennt es in keiner Kategorie; „Other Data" ist der ehrliche Ort. |
-| Nutzerinhalte → **Gameplay-Inhalt** | ja | Partien, Spielstände, Mitspielersuche (Apple: „saved games, multiplayer matching or gameplay logic") |
-| Nutzerinhalte → **Andere Nutzerinhalte** | ja | Clan-Name und -Motto, Figurbemalung, Meldetext |
-| Nutzungsdaten → **Produktinteraktion** | ja | Tagesaufgaben-Fortschritt, Stufe/XP, Lernpfad-/Browort-Fortschritt — vorsichtshalber; Apple zählt „saved place in a game" dazu |
-| Nutzerinhalte → Fotos oder Videos | **nein** | In der App gibt es keinen Upload (`GameSelect.tsx:3410`). **Geht der Upload in der App an: ja, verknüpft, App-Funktion.** |
-| Kennungen → **Geräte-ID** | **ja** (Vorschlag) | Das APNs-Token ist keine Werbe-ID, aber eine gerätebezogene Kennung am Konto. Angeben: verknüpft ja, Tracking nein, Zweck App-Funktionalität. Weglassen wäre vertretbar, Angeben kostet nichts. |
-| Kontaktinformationen → E-Mail-Adresse | (wie oben) | Gilt auch für „Mit Apple anmelden": Apple liefert die Adresse oder eine Weiterleitungsadresse. Kein eigener Eintrag nötig. |
-| Diagnose | **nein** | siehe Grundsätze |
-| Standort, Kontakte, Käufe, Finanzdaten, Gesundheit, Browserverlauf, Suchverlauf | **nein** | |
+| Apple-Kategorie → Typ | Erhoben | Zweck | Warum dieser Typ |
+| --- | --- | --- | --- |
+| Kontaktinformationen → **E-Mail-Adresse** | ja | App-Funktionalität | Anmeldung, Bestätigung, Passwort zurücksetzen |
+| Kennungen → **Nutzer-ID** | ja | App-Funktionalität | Apple zählt „Screen Name, Handle, Account-ID" hierzu — also Anzeigename **und** Konto-ID. **Nicht** unter „Name": der Anzeigename ist ein Spielername, kein Vor-/Nachname. |
+| Sonstige Daten → **Andere Datentypen** | ja | App-Funktionalität | Geburtsdatum. Apple nennt es in keiner Kategorie; „Other Data" ist der ehrliche Ort. |
+| Nutzerinhalte → **Gameplay-Inhalt** | ja | App-Funktionalität | Partien, Spielstände, Mitspielersuche (Apple: „saved games, multiplayer matching or gameplay logic") |
+| Nutzerinhalte → **Andere Nutzerinhalte** | ja | App-Funktionalität | Clan-Name und -Motto, Figurbemalung, Meldetext |
+| Nutzungsdaten → **Produktinteraktion** | ja | App-Funktionalität **und Analyse** | Tagesaufgaben-Fortschritt, Stufe/XP, Lernpfad-/Browort-Fortschritt — vorsichtshalber; Apple zählt „saved place in a game" dazu. Dazu nach Einwilligung Ansichten, Knöpfe und geöffnete Spiele (`analyse_ereignis`) |
+| Nutzerinhalte → Fotos oder Videos | **nein** — aber **ja**, solange Mememory in der App offen ist | — (dann App-Funktionalität) | Das Profilbild lässt sich in der App nicht hochladen (`GameSelect.tsx`, `ProfilBild`), Mememory-Bilder schon, siehe ⚠ oben. |
+| Kennungen → **Geräte-ID** | **ja** | App-Funktionalität **und Analyse** | Zweierlei: das APNs-Token am Konto (App-Funktionalität) und nach Einwilligung die zufällige Kennung der Nutzungsanalyse (Analyse). Beides ist keine Werbe-ID. Seit der Analyse ist die Angabe nicht mehr nur ein Vorschlag. |
+| Kontaktinformationen → E-Mail-Adresse | (wie oben) | (wie oben) | Gilt auch für „Mit Apple anmelden": Apple liefert die Adresse oder eine Weiterleitungsadresse. Kein eigener Eintrag nötig. |
+| Diagnose | **nein** | — | siehe Grundsätze. Die Analyse kennt zwar die Art `fehler`, der Client schickt sie aber nicht. |
+| Standort, Kontakte, Käufe, Finanzdaten, Gesundheit, Browserverlauf, Suchverlauf | **nein** | — | |
 
 Die Spielersuche (Freunde → Suchen, `app.ts:1603`) schickt den Suchtext an
 den Server und speichert ihn nicht — für Apple kein „Suchverlauf".
@@ -122,7 +156,8 @@ Play Console → *App-Inhalte → Datensicherheit*.
 | Teilen Sie Daten mit Dritten? | **Nein** (nur Auftragsverarbeiter) |
 
 **Datentypen** — alle **erhoben: ja, geteilt: nein, nicht vergänglich**
-(außer wo vermerkt), Zweck **App-Funktionalität** und **Kontoverwaltung**:
+(außer wo vermerkt), Zweck **App-Funktionalität** und **Kontoverwaltung**, bei
+zwei Typen zusätzlich **Analysen** (steht in der Zeile):
 
 | Google-Kategorie → Typ | Pflicht/optional | Anmerkung |
 | --- | --- | --- |
@@ -130,14 +165,14 @@ Play Console → *App-Inhalte → Datensicherheit*.
 | Personenbezogene Daten → **E-Mail-Adresse** | **optional** | Gäste spielen ohne |
 | Personenbezogene Daten → **Nutzer-IDs** | Pflicht | Konto-ID |
 | Personenbezogene Daten → **Sonstige Informationen** | optional | Geburtsdatum (Google nennt es dort ausdrücklich) |
-| App-Aktivitäten → **App-Interaktionen** | Pflicht | Tagesaufgaben, Stufe/XP |
+| App-Aktivitäten → **App-Interaktionen** | Pflicht | Tagesaufgaben, Stufe/XP. Zusätzlicher Zweck **Analysen**: Ansichten, Knöpfe, geöffnete Spiele, nur nach Einwilligung. Das Formular kennt je Typ nur eine Antwort; weil Aufgaben und Stufe ohne Wahl gespeichert werden, bleibt es bei „Pflicht" |
 | App-Aktivitäten → **Sonstige Aktionen** | Pflicht | Spielverlauf, Ergebnisse, Trophäen |
 | App-Aktivitäten → **Sonstige von Nutzern erstellte Inhalte** | optional | Clan-Name/-Motto, Figurbemalung, Meldetext |
 | App-Aktivitäten → **In-App-Suchverlauf** | optional, **vergänglich** | Spielersuche; nicht gespeichert |
-| Fotos und Videos → Fotos | **nein** | kein Upload in der App |
-| Nachrichten → Sonstige In-App-Nachrichten | **nein** | Clan-Chat in der App aus |
+| Fotos und Videos → Fotos | **nein** | kein Profilbild-Upload in der App, und die Android-Hülle öffnet keine Dateiauswahl (Mememory, ⚠ oben) |
+| Nachrichten → Sonstige In-App-Nachrichten | **nein** | kein Clan-Chat, solange `clanchat` nicht im `UMFANG` steht. **Steht es dort: ja** |
 | App-Info und -Leistung | **nein** | |
-| Geräte- oder sonstige IDs | **ja**, optional | Firebase-Token für Mitteilungen, Zweck App-Funktionalität (erst mit der Android-App) |
+| Geräte- oder sonstige IDs | **ja**, optional | Zufällige Kennung der Nutzungsanalyse, Zweck **Analysen**, nur nach Einwilligung; dazu das Firebase-Token für Mitteilungen, Zweck App-Funktionalität (erst, wenn Push auf Android an ist) |
 | Standort, Finanzen, Kontakte, Gesundheit, Dateien, Kalender, Audio | **nein** | |
 
 Keine Sicherung des App-Speichers (`allowBackup=false`, `docs/APP-RELEASE.md` 4.4).

@@ -45,6 +45,12 @@ Stand 27.10.2026, belegt am Code auf staging `7599bdd` (nach #330). Wege und
 Beschriftungen sind wörtlich aus dem Client; vor dem Einreichen einmal in
 TestFlight nachklicken.
 
+**Veraltet, Stand 24.12.2026:** Der Block beschreibt Version 1.0. Seitdem sind
+Spiele dazugekommen (Liste in `ALTERSFREIGABE.md`, „Welche Spiele zählen"),
+darunter Poker mit Spielgeld, solange sein Türchen offen ist. Spieleliste und
+Reiter vor der nächsten Einreichung nachziehen. Der Satz „no free-text chat"
+gilt nur, solange `clanchat` nicht im `UMFANG` der Produktion steht.
+
 ```text
 Thank you for reviewing Brauweg.
 
@@ -95,12 +101,13 @@ Zusage ist schlimmer als keine.
 - **Clanwort mit Wortliste.** Die Wahl ist nur aus der Wortliste des Servers
   möglich (`ERLAUBT`, `packages/server/src/browort/woerter.ts`), kein
   freier Text. Dass darunter Wörter wie BIERE sind, steht in der
-  Altersfreigabe (13+).
+  Altersfreigabe (Alkoholbezug „Selten").
 - **Melden/Blockieren mit Ort.** Apple 1.2 verlangt beides und einen
   Menschen, der reagiert. Der Ort muss so beschrieben sein, dass ein Prüfer
   ihn ohne Suchen findet. Am Farbduell-Tisch gibt es keinen Profil-Link,
   deshalb ist er nicht genannt.
 - **Partykiste, Trinkmodus, 18+ und Edelsteine sind raus** (Stand 1.0): Die
-  Partykiste ist in der App nicht erreichbar (seit 22.10.2026), Edelsteine
+  Partykiste ist in der App nicht erreichbar (seit 22.10.2026; am 24.12.2026
+  nachgeprüft, in der Produktion ohne Türchen), Edelsteine
   sind in der App ausgeblendet (`laufzeit.ts`). Die alten Absätze dazu
   gehören nicht mehr in die Hinweise.

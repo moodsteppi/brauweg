@@ -76,7 +76,9 @@ unverändert**, und nichts davon braucht einen neuen App-Build.
 `app`:
 
 - `spielbar` — wie heute.
-- `bald` — steht mit „Bald"-Marke da, lässt sich nicht starten, ohne Abstimmung.
+- `bald` — steht mit „Bald"-Marke da, lässt sich nicht starten. Abstimmen kann
+  man darüber wie über ein Vorschau-Spiel (`spieleFuer`: jedes sichtbare
+  Bald-Spiel ist abstimmbar), sofern `UMFANG` die Funktion `abstimmung` hat.
 - `aus` — gar nicht zu sehen (nur App).
 
 **Stand 24.12.2026 — maßgeblich ist immer `FREIGABE` selbst**, diese Liste
@@ -123,9 +125,17 @@ oder als Gast. Ältere App-Builds ohne den Dialog melden ihn nicht
 
 ### Partykiste: Trinkmodus — und der Rückweg
 
-In der App **wie auf der Webseite, mit Trinkmodus** (Robins Entscheidung; das
-Risiko bei Apple 1.4.3 ist bekannt). Lehnt Apple deshalb ab, genügt ein
-Deploy mit einer Umgebungsvariablen — kein neuer Build:
+**In der App ist die Partykiste zurzeit nicht spielbar:** `FREIGABE` sagt dort
+`bald` (seit dem 21.10.2026, erste iOS-Fassung ohne Trinkspiele), und der
+Client blendet sie in der App ganz aus (`app-sichtbar.ts`), bis ein Türchen im
+Dezember-Kalender sie öffnet. In der Produktion hat sie keins (Tom,
+06.12.2026).
+
+Kommt sie in die App, dann nach Robins Entscheidung vom 23.09.2026 **wie auf
+der Webseite, mit Trinkmodus** (das Risiko bei Apple 1.4.3 ist bekannt), und
+die Altersfreigabe ist vorher neu zu beantworten
+(`docs/store/ALTERSFREIGABE.md`). Lehnt Apple deshalb ab, genügt ein Deploy mit
+einer Umgebungsvariablen — kein neuer Build:
 
 | Variable | Wirkung (nur für Anfragen aus der App) |
 | --- | --- |
@@ -133,7 +143,7 @@ Deploy mit einer Umgebungsvariablen — kein neuer Build:
 | `APP_PARTYKISTE_HAERTE_MAX=2` | Textschärfe höchstens „pikant". |
 | `APP_PARTYKISTE_HAERTE_MAX=1` | höchstens „harmlos" — nimmt auch alle 16 Kiffer-Einträge heraus (alle stehen auf pikant). |
 
-Vorgabe: beide nicht gesetzt = App wie Web. Der Server sagt beim Start eine
+Vorgabe: beide nicht gesetzt = Inhalte wie im Web. Der Server sagt beim Start eine
 Zeile, wenn der Rückweg aktiv ist.
 
 ### Umfang der Ausgabe: `UMFANG`
@@ -142,9 +152,11 @@ Welche Spiele und Funktionen eine Ausgabe überhaupt anbietet — für Webseite
 und App aus **einer** Liste (`packages/server/src/umfang.ts`). Kommagetrennt:
 Spielkennungen der Registry (auch die Vorschau-Spiele ohne Modul wie
 `schafkopf`), `mehrkampf` (der BroweG-Bock), der angekündigte Modus
-`prosubway` und diese Funktionen: `kartenmanufaktur`, `browort`, `clanwort`, `lernpfad`,
-`prosubway`, `clankrieg`, `clanchat`, `shop`, `abstimmung`, `profilbild`,
-`figur`, `geburtstag`.
+`prosubway` und diese Funktionen (`FUNKTIONEN`): `kartenmanufaktur`, `browort`,
+`clanwort`, `lernpfad`, `prosubway`, `flyingbro`, `brosiedler`, `clankrieg`,
+`clanchat`, `shop`, `abstimmung`, `profilbild`, `figur`, `geburtstag`,
+`startseite-gruppe`, `kisten`. Dazu das Echtzeitspiel `schuhkarton`
+(`ECHTZEITSPIELE`).
 
 **Zeile für die Produktion (Board-Karte b75320d0, 27.10.2026): die Webseite
 zeigt genau den Umfang der App, samt Spielabstimmung.**
@@ -178,9 +190,15 @@ Damit **an**:
 
 Damit **weg**, auf beiden Plattformen: alle übrigen Spiele — auch als
 „Kommt bald" (Partykiste, Zauberer, Cambio, Poker, Mememory, Eiland,
-Feldherr, Tafelrunde, Golf, BroCooked) und die Vorschau Werwolf —,
-Pro-Subway (Runner und seine Ankündigung), Clankrieg und Clan-Chat sowie
-alles, was es in der App nicht gibt:
+Feldherr, Tafelrunde, Golf, BroCooked, BroBluff, Würfelglanz, Pinguin-Kegeln,
+Kartrennen, BroLegends) und die Vorschau Werwolf —, dazu Pro-Subway (Runner
+und seine Ankündigung), Flying Bro, Brosiedler, Schuhkarton, Clankrieg und
+Clan-Chat, die Gruppen-Startseite und das Kisten-Rework. Zwei Einschränkungen:
+Ein offenes Türchen im Dezember-Kalender (nächster Abschnitt) hebt das für
+sein Spiel auf, und das Update vom 07.12.2026 sah vor, `shop`, `kegeln` und
+`brosiedler` anzuhängen (`docs/release/2026-12-07-update.md`). Bro Ice Clash,
+BroTanks und BroRemote hängen gar nicht am `UMFANG`, nur am Kalender. Ebenfalls
+weg ist, was es in der App nicht gibt:
 
 | Funktion | gesperrte Route(n) | Einstieg im Client |
 | --- | --- | --- |
@@ -302,9 +320,11 @@ BroRemote, nur 5 Tabs“); danach kommt BroRemote zurück. Gewertet wird nach Be
   Tisch führt der Tipp auf einen Namen dorthin) und im Wartesaal der
   Partykiste. Meldungen gehen per Mail an alle Testkonten und stehen unter
   `/api/aufsicht/meldungen`.
-- **Clan-Chat und Profilbild-Hochladen sind in der App aus**, bis jemand die
-  Meldungen abarbeitet und es einen Filter gibt. Auf der Webseite bleibt
-  beides.
+- **Clan-Chat und Profilbild-Hochladen sollen in der App aus sein**, bis jemand
+  die Meldungen abarbeitet und es einen Filter gibt. Beim Profilbild sperrt der
+  Client das (`inApp` in `GameSelect.tsx`). **Beim Clan-Chat hängt es seit dem
+  05.12.2026 nur noch am `UMFANG`** (`mitChat` in `Clan.tsx`): Mit `clanchat` in
+  der Zeile gäbe es ihn auch in der App.
 
 ### Konto löschen (Apple 5.1.1(v))
 
@@ -390,10 +410,13 @@ Anderer Server oder Push an: `API_BASE=…` bzw. `PUSH=YES` in `ios-lokal.env`.
 - Demo-Konto: eine eigene Adresse, bestätigt, Passwort. Dazu: „Oder ‚Als Gast
   spielen' auf dem Anmeldeschirm."
 - „Die App braucht eine Internetverbindung. Freie Plätze am Tisch lassen sich
-  mit Bots füllen — Doppelkopf: Tisch anlegen, ‚Mit Bots auffüllen'. Die
-  Partykiste braucht 4 Plätze; Bots zählen mit."
+  mit Bots füllen — Doppelkopf: Tisch anlegen, ‚Mit Bots auffüllen'."
+  (Die Partykiste gehört nicht in die Hinweise: Sie ist in der App nicht
+  spielbar.)
 - „Es gibt keine Käufe. Münzen und Edelsteine sind Spielwährung ohne
-  Echtgeld-Wert; Poker (noch nicht freigegeben) wird mit Spielgeld gespielt."
+  Echtgeld-Wert; Poker wird mit Spielgeld gespielt." (Der Poker-Halbsatz gilt
+  nur, solange Poker über sein Türchen offen ist, siehe
+  `docs/store/ALTERSFREIGABE.md`.)
 - „Konto löschen: Profil-Tab ganz unten. Melden/Blockieren: Tipp auf einen
   Spielernamen am Tisch → Profil."
 
@@ -925,7 +948,7 @@ dieselben Namen an der Naht zum Client.
 | `Brauweg/HauptController.swift` | Der WKWebView: Navigation, `alert`/`confirm`/`prompt`, Safari-Blatt, Teilen, Zurück-Wischen, Meldung ohne Netz |
 | `Brauweg/Wegweiser.swift` | Welche Adresse wohin darf — nie eine fremde Seite im WebView |
 | `Brauweg/Bruecke.swift`, `Haptik.swift` | Die Brücke `window.BrauwegNativ` |
-| `Brauweg/Mitteilungen.swift` | Push — vorbereitet, aus |
+| `Brauweg/Mitteilungen.swift` | Push, seit dem 13.10.2026 an; meldet auch das Antippen einer Mitteilung |
 | `Brauweg/Fehlerschirm.swift` | „Keine Verbindung" und die Probe gegen `/api/health` |
 | `Brauweg/AppDelegat.swift`, `SzenenDelegat.swift` | Einstieg, Fenster, Universal Links |
 | `Konfiguration/` | `Info.plist`, Berechtigungen `Push-NO`/`Push-YES.entitlements`, `Lokal.xcconfig` (Team-ID, ignoriert) |
@@ -1015,14 +1038,17 @@ eigener Schemata (Capacitor fährt mit `capacitor://localhost` denselben Weg),
   diesen Aufruf hin; danach — und nach jedem Laden, ohne neu zu fragen —
   steht `BRAUWEG_APP.pushToken = {plattform: 'ios', token}` (hex) und feuert
   `brauweg:push-token`; `token: null` heißt abgelehnt oder nicht da.
-  Vorne liegende App: kein Banner (kein `UNUserNotificationCenterDelegate`).
+  Vorne liegende App: kein Banner. Der `UNUserNotificationCenterDelegate` in
+  `Mitteilungen.swift` unterdrückt es ausdrücklich (`willPresent` meldet `[]`)
+  und bringt beim Antippen an den Tisch (`didReceive`).
   **APNs-Umgebung:** Ein Bau aus Xcode bekommt ein Sandbox-Token, TestFlight
   und Store ein Produktions-Token — `aps-environment` steht auf
   `development`, und der Export setzt es selbst auf `production`. Fest
   `production` ließe schon das Archiv scheitern (es wird mit dem
   Entwicklerprofil signiert). Der Server muss dazu passen (`APNS_UMGEBUNG`).
-  Vor dem ersten Bau mit Push im Privacy Manifest und in App Store Connect
-  die Geräte-Kennung nachtragen.
+  Die Geräte-Kennung steht im Privacy Manifest (`PrivacyInfo.xcprivacy`,
+  `NSPrivacyCollectedDataTypeDeviceID`); in App Store Connect gehört sie nach
+  `docs/store/DATENSCHUTZ-ANGABEN.md` dazu.
 
 ### 7.4 Der erste Build auf dem Mac
 

@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
-  Berechtigungen der App OHNE Push (Vorgabe, BRAUWEG_PUSH = NO). Welche Datei
+  Berechtigungen der App OHNE Push (BRAUWEG_PUSH = NO). Vorgabe ist seit dem
+  13.10.2026 YES (project.yml), also Push-YES.entitlements. Welche Datei
   gilt, waehlt CODE_SIGN_ENTITLEMENTS in project.yml ueber genau diese
   Einstellung; Push-YES.entitlements ist dieselbe Datei plus aps-environment.
   Ohne Push steht auch im Signierprofil keine Push-Faehigkeit — nichts, was

@@ -189,8 +189,9 @@ export type Plattform = 'web' | 'app' | 'android';
  *
  * - `spielbar` — wie heute.
  * - `bald` — steht in der Auswahl mit „Bald"-Marke, laesst sich aber nicht
- *   starten. Dieselbe Darstellung wie ein Vorschau-Spiel ohne Modul, nur
- *   ohne Abstimmung: Das Spiel gibt es ja, man muss niemanden danach fragen.
+ *   starten. Dieselbe Darstellung wie ein Vorschau-Spiel ohne Modul, samt
+ *   Abstimmung: `spieleFuer` macht jedes sichtbare `bald`-Spiel abstimmbar,
+ *   sofern `UMFANG` die Funktion `abstimmung` enthaelt.
  * - `aus` — gar nicht zu sehen. Nur fuer die App: Auf der Webseite zeigt
  *   Brauweg nach DESIGN.md auch, was es noch nicht gibt. Ausnahme: Was
  *   nicht im Umfang der Ausgabe steht (`UMFANG`, src/umfang.ts), ist auf
