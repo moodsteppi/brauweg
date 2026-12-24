@@ -14,6 +14,21 @@ import { createVerifiedAccount } from './helpers.js';
 import { startHarness } from './harness.js';
 import { TestClient } from './client.js';
 
+/**
+ * Wartet, bis alles, was Anna bisher geschickt hat, abgearbeitet und bei Bert
+ * angekommen ist — ohne feste Wartezeit. Das Gateway arbeitet je Verbindung der
+ * Reihe nach: Die Ablehnung einer ungültigen Nachricht kommt erst, wenn alles
+ * davor durch ist. Erst Anna (ihre Funke sind verarbeitet), dann Bert (die
+ * weitergereichten liegen auf seiner Leitung vor seiner Ablehnung).
+ */
+async function allesAngekommen(a: TestClient, b: TestClient): Promise<void> {
+  for (const wer of [a, b]) {
+    const vorher = wer.messages('error').length;
+    wer.raw({ type: 'marke' });
+    await wer.waitFor(() => wer.messages('error').length > vorher, `Marke bei ${wer.name}`, 30_000);
+  }
+}
+
 test('der Kartfunk kommt beim anderen an, mit gestempeltem Sitz, und nicht zurück', async (t) => {
   const h = await startHarness();
   t.after(() => h.close());
@@ -47,10 +62,9 @@ test('der Kartfunk kommt beim anderen an, mit gestempeltem Sitz, und nicht zurü
   assert.equal(b.messages('view').length, sichtenVorher);
 
   // Zu viele Zahlen sind kein Funk, sondern ein Fehler — und kommen drüben nicht an.
-  await new Promise((r) => setTimeout(r, 60));
   a.raw({ v: ENVELOPE_VERSION, game: 'kart', type: 'kartfunk', tableId: table.id, zeit: 2, d: Array.from({ length: 1000 }, () => 1) });
   await a.waitFor(() => a.messages('error').length > 0, 'Ablehnung bei Anna', 30_000);
-  await new Promise((r) => setTimeout(r, 200));
+  await allesAngekommen(a, b);
   assert.equal(b.messages('kartfunk').length, 1);
   assert.equal(a.messages('kartfunk').length, 0, 'der Absender bekommt seinen Funk nicht zurück');
 });
@@ -106,7 +120,7 @@ test('ein Kartrennen nimmt weiter höchstens 320 Zahlen an', async (t) => {
   await a.waitFor(() => a.lastView !== null, 'Partiebeginn bei Anna', 30_000);
   await b.waitFor(() => b.lastView !== null, 'Partiebeginn bei Bert', 30_000);
   a.raw({ v: ENVELOPE_VERSION, game: 'kart', type: 'kartfunk', tableId: table.id, zeit: 2, d: Array.from({ length: 500 }, () => 1) });
-  await new Promise((r) => setTimeout(r, 300));
+  await allesAngekommen(a, b);
   assert.equal(b.messages('kartfunk').length, 0, 'zu lang für ein Kartrennen: still verworfen');
 });
 
@@ -147,24 +161,9 @@ test('Netz-Ausgleich: das Echo kommt nur zum Absender zurück, die Laufzeit geht
   const funk = b.messages('kartfunk')[0] as unknown as { l?: number; echo?: number };
   assert.equal(funk.l, 42);
   assert.equal(funk.echo, undefined, 'das Echo geht niemanden sonst etwas an');
-  await new Promise((r) => setTimeout(r, 150));
+  await allesAngekommen(a, b);
   assert.equal(b.messages('kartecho').length, 0);
 });
-
-/**
- * Wartet, bis alles, was Anna bisher geschickt hat, abgearbeitet und bei Bert
- * angekommen ist — ohne feste Wartezeit. Das Gateway arbeitet je Verbindung der
- * Reihe nach: Die Ablehnung einer ungültigen Nachricht kommt erst, wenn alles
- * davor durch ist. Erst Anna (ihre Funke sind verarbeitet), dann Bert (die
- * weitergereichten liegen auf seiner Leitung vor seiner Ablehnung).
- */
-async function allesAngekommen(a: TestClient, b: TestClient): Promise<void> {
-  for (const wer of [a, b]) {
-    const vorher = wer.messages('error').length;
-    wer.raw({ type: 'marke' });
-    await wer.waitFor(() => wer.messages('error').length > vorher, `Marke bei ${wer.name}`, 30_000);
-  }
-}
 
 test('Funk 30-mal je Sekunde: ein kurzer Stoß kommt ganz an, Dauerfeuer wird gebremst', async (t) => {
   // Die Uhr der Bremse steht, solange der Test sie nicht stellt. Gegen die echte Zeit füllte sich das Guthaben
