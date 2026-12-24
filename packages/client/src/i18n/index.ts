@@ -24,7 +24,7 @@ import {
   type Sprache,
   type Sprachwahl,
 } from './sprachen';
-import type { Woerterbuch } from './woerterbuch';
+import { ersterText, type Woerterbuch } from './woerterbuch';
 
 export { SPRACHEN, erkenneSprache, type Sprache, type Sprachwahl } from './sprachen';
 // Zahlen und Zeiten folgen der aktiven Sprache, stehen aber nicht im Woerterbuch.
@@ -111,10 +111,10 @@ export function abonniereSprache(h: () => void): () => void {
  *
  * Rueckfall je Schluessel: aktive Sprache -> Englisch -> Deutsch. Englisch
  * vor Deutsch, weil es die Vorgabe fuer alle ist, deren Sprache wir nicht
- * haben; Deutsch zuletzt, weil es das einzige vollstaendige Woerterbuch ist.
+ * haben; Deutsch zuletzt, weil es als Bezugssprache jeden Schluessel kennt.
  */
 function nachschlagen(key: string): string | undefined {
-  return WOERTERBUECHER[aktiv][key] ?? WOERTERBUECHER.en[key] ?? WOERTERBUECHER.de[key];
+  return ersterText(key, [WOERTERBUECHER[aktiv], WOERTERBUECHER.en, WOERTERBUECHER.de]);
 }
 
 /**

@@ -23,7 +23,8 @@
  *   5. Server: `'fr'` in `SPRACHEN` (`packages/server/src/sprache.ts`) —
  *      sonst lehnt `PATCH /api/me` die Wahl ab. Keine Migration nötig.
  * Danach je Bereich eine Datei `fr/<bereich>.ts`, sobald er vollständig ist;
- * fehlende Bereiche zeigt die Probe als offen an (`i18n.test.ts`).
+ * fehlende Bereiche zeigt die Probe als offen an (`i18n.test.ts`), bis die
+ * Sprache dort in `VOLLSTAENDIG_VERLANGT` steht.
  *
  * Was NICHT ins Wörterbuch gehört (aus der Bestandsaufnahme, Aufgabe
  * 6fca75bb — hier nur festgehalten, nicht umgesetzt):
@@ -47,9 +48,9 @@ export type Sprachwahl = Sprache | 'auto';
 /**
  * Wenn keine Gerätesprache passt: Englisch.
  *
- * Nicht Deutsch, obwohl Deutsch die einzige vollständige Sprache ist: Wer sein
+ * Nicht Deutsch, obwohl Deutsch die Bezugssprache ist: Wer sein
  * Gerät auf Französisch stellt, versteht Englisch mit größerer Wahrscheinlichkeit
- * als Deutsch. Lücken im Englischen füllt der Rückfall je Schlüssel (`t()`).
+ * als Deutsch.
  */
 export const VORGABE_SPRACHE: Sprache = 'en';
 

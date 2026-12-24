@@ -7,17 +7,14 @@
  *   vollständig sein: Ein fehlender, überzähliger oder leerer Schlüssel macht
  *   die Probe rot. Sonst stünde in ihr still ein deutscher Satz (Rückfall in
  *   `t()`), und niemand merkte es, der nur Deutsch prüft.
- * - Fehlt die Datei, ist der Bereich offen. Die Probe nennt ihn (je Bereich
- *   eine `todo`-Zeile), wird aber nicht rot. Ein Bereich wird also erst
- *   angelegt, wenn er fertig ist.
- * - Steht eine Sprache in `VOLLSTAENDIG_VERLANGT`, ist auch ein offener
- *   Bereich rot.
+ * - Steht die Sprache in `VOLLSTAENDIG_VERLANGT` (Englisch), ist auch eine
+ *   fehlende Datei rot: Ein neuer deutscher Bereich kommt nur zusammen mit
+ *   seinem englischen.
+ * - Bei einer Sprache, die dort nicht steht, ist ein Bereich ohne Datei offen.
+ *   Die Probe nennt ihn (je Bereich eine `todo`-Zeile), wird aber nicht rot.
  *
- * Bis zur Nachbesserung der Grundlage führte hier eine Liste
- * `OFFENE_BEREICHE` die noch fehlenden Bereiche. Die mussten acht
- * gleichzeitig laufende Übersetzungsaufgaben alle in derselben Zeile kürzen —
- * jeder Merge nach dem ersten wäre in einen Konflikt gelaufen. Jetzt
- * entscheidet allein, ob die Datei da ist.
+ * Ob ein vorhandener Text wirklich übersetzt ist, prüft
+ * `deutsche-reste.test.ts`.
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -35,16 +32,17 @@ import {
   t,
 } from '.';
 import { SPRACHEN, erkenneSprache, type Sprache } from './sprachen';
+import { ersterText } from './woerterbuch';
 
 const WOERTERBUECHER: Record<Sprache, Bereiche> = { de, en };
 
 /**
- * Sprachen, in denen JEDER Bereich da sein muss. Am Ende des Projekts
- * „BroweGGames Language" auf `['en']` stellen — dann ist jeder noch offene
- * Bereich rot. Vorher nicht: Solange übersetzt wird, ist ein offener Bereich
- * der Normalfall und kein Fehler.
+ * Sprachen, in denen JEDER Bereich da sein muss. Englisch gehört dazu, weil es
+ * die Vorgabe für alle ist, deren Gerätesprache wir nicht haben: Fehlte dort
+ * ein Bereich, stünde bei ihnen Deutsch. Eine neue Sprache kommt erst in die
+ * Liste, wenn sie fertig übersetzt ist.
  */
-const VOLLSTAENDIG_VERLANGT: readonly Sprache[] = [];
+const VOLLSTAENDIG_VERLANGT: readonly Sprache[] = ['en'];
 
 /** Bereiche, die es im Deutschen gibt, in der Sprache aber (noch) nicht. */
 function offeneBereiche(bezug: Bereiche, sprache: Bereiche): string[] {
@@ -80,9 +78,10 @@ describe('Wörterbücher', () => {
     expect(befunde(de, WOERTERBUECHER[sprache], verlangt)).toEqual([]);
   });
 
-  // Offene Bereiche sichtbar machen, ohne rot zu werden: je einer eine Zeile
-  // im Bericht („todo"). Wer übersetzt, sieht hier, was noch fehlt.
-  for (const sprache of SPRACHEN) {
+  // Offene Bereiche einer Sprache in Arbeit sichtbar machen, ohne rot zu
+  // werden: je einer eine Zeile im Bericht („todo"). Verlangte Sprachen meldet
+  // schon die Probe darüber.
+  for (const sprache of SPRACHEN.filter((s) => !VOLLSTAENDIG_VERLANGT.includes(s))) {
     for (const bereich of offeneBereiche(de, WOERTERBUECHER[sprache])) {
       it.todo(`${sprache}: Bereich „${bereich}" ist noch nicht übersetzt (${sprache}/${bereich}.ts fehlt)`);
     }
@@ -175,17 +174,14 @@ describe('t() und Umschalten', () => {
   });
 
   it('Rückfall je Schlüssel: fehlt er im Englischen, gilt Deutsch, sonst der Schlüssel', () => {
+    // Künstliche Wörterbücher: Im echten Englisch gibt es keine Lücke, an der
+    // sich der Rückfall zeigen ließe.
+    const englisch = { 'probe.beide': 'Both' };
+    const deutsch = { 'probe.beide': 'Beide', 'probe.nurDeutsch': 'Nur Deutsch' };
+    expect(ersterText('probe.beide', [englisch, deutsch])).toBe('Both');
+    expect(ersterText('probe.nurDeutsch', [englisch, deutsch])).toBe('Nur Deutsch');
+    expect(ersterText('probe.keins', [englisch, deutsch])).toBeUndefined();
     setzeSprachwahl('en');
-    // Ein Schlüssel, den es (noch) nur auf Deutsch gibt — gesucht statt fest
-    // genannt: Bis zur Hub-Übersetzung stand hier `error.tableFull`, und die
-    // Probe wurde rot, sobald der Bereich `fehler` Englisch bekam. Ist alles
-    // übersetzt, gibt es keinen solchen Schlüssel mehr; dann bleibt der
-    // Rückfall auf den Schlüssel selbst.
-    const englisch = Object.assign({}, ...Object.values(en)) as Record<string, string>;
-    const nurDeutsch = Object.values(de)
-      .flatMap((woerter) => Object.entries(woerter))
-      .find(([k]) => !(k in englisch));
-    if (nurDeutsch) expect(t(nurDeutsch[0])).toBe(nurDeutsch[1]);
     expect(t('gibt.es.nicht')).toBe('gibt.es.nicht');
   });
 

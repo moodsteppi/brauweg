@@ -15,16 +15,22 @@
     APIs ab — wer eine einbaut, muss sie hier mit Grund eintragen.
   - Erhobene Daten: Eintrag fuer Eintrag die Apple-Tabelle in
     docs/store/DATENSCHUTZ-ANGABEN.md (Abschnitt „Apple App Privacy"), alle
-    nur fuer die App-Funktion und mit dem Konto verknuepft. Der Test
-    app-ios.test.ts haelt beide Listen gleich — wer hier etwas aendert, aendert
+    fuer die App-Funktion und mit dem Konto verknuepft, Produktinteraktion
+    und Geraete-ID zusaetzlich fuer die Analyse. Der Test
+    app-ios.test.ts haelt Typen und Zwecke gleich — wer hier etwas aendert, aendert
     die Tabelle mit, sonst widersprechen sich Manifest und App Store Connect.
     · Anzeigename und Konto-ID stehen unter Nutzer-ID, NICHT unter Name: der
       Anzeigename ist ein Spielername, kein Vor-/Nachname.
     · Das Geburtsdatum steht unter „Andere Datentypen".
     · Produktinteraktion: Tagesaufgaben, Stufe/XP, Lernpfad- und
-      Browort-Fortschritt (Apple zaehlt „saved place in a game" dazu).
+      Browort-Fortschritt (Apple zaehlt „saved place in a game" dazu). Analyse:
+      Ansichten, Knoepfe und geoeffnete Spiele, nur nach „Zulassen", in der
+      eigenen Datenbank (analyse_ereignis).
     · Geraete-ID: das APNs-Token am Konto (Push ist seit 13.10.2026 an).
-    · Profilbilder fehlen, weil das Hochladen in der App aus ist.
+      Analyse: die zufaellige Kennung derselben Nutzungsanalyse.
+    · Profilbilder fehlen, weil das Hochladen in der App aus ist. „Fotos oder
+      Videos" fehlt noch wegen der Mememory-Bilder: Ob Mememory in der App
+      offen bleibt, entscheidet ein Mensch (⚠ in der Tabellendatei).
 -->
 <plist version="1.0">
 <dict>
@@ -119,6 +125,7 @@
 			<key>NSPrivacyCollectedDataTypePurposes</key>
 			<array>
 				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+				<string>NSPrivacyCollectedDataTypePurposeAnalytics</string>
 			</array>
 		</dict>
 		<dict>
@@ -131,6 +138,7 @@
 			<key>NSPrivacyCollectedDataTypePurposes</key>
 			<array>
 				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+				<string>NSPrivacyCollectedDataTypePurposeAnalytics</string>
 			</array>
 		</dict>
 	</array>
