@@ -1,22 +1,15 @@
 import { useEffect, useState } from 'react';
 
 import { pushApi, type PushAnlass, type PushEinstellungen } from '../api';
+import { t } from '../i18n';
 import { inApp } from '../laufzeit';
 import './mitteilungen.css';
 import { beiPushToken, kannPush } from './bruecke';
 import { erlauben } from './dienst';
 
-/** Die drei Anlaesse, wie sie in den Einstellungen heissen. */
-const ZEILEN: readonly { anlass: PushAnlass; name: string; hinweis: string }[] = [
-  { anlass: 'dran', name: 'Du bist dran', hinweis: 'Wenn der Tisch auf deinen Zug wartet' },
-  { anlass: 'start', name: 'Deine Runde startet', hinweis: 'Wenn dein Tisch voll ist' },
-  { anlass: 'einladung', name: 'Einladung angenommen', hinweis: 'Wenn jemand über deinen Code kommt' },
-  { anlass: 'tischeinladung', name: 'Einladungen an einen Tisch', hinweis: 'Wenn ein Freund dich an seinen Tisch holt' },
-  { anlass: 'anfrage', name: 'Beitrittsanfragen', hinweis: 'Wenn jemand an deinen privaten Tisch möchte' },
-  { anlass: 'serie', name: 'Lernserie', hinweis: 'Abends, wenn du heute noch keine Lektion gemacht hast' },
-  { anlass: 'browort', name: 'Browort', hinweis: 'Abends, wenn das Wort von heute noch offen ist' },
-  { anlass: 'clanwort', name: 'Clanwort', hinweis: 'Wenn du ausgelost bist, das Clanwort zu wählen' },
-  { anlass: 'kalender', name: 'Adventskalender', hinweis: 'Morgens, wenn ein neues Türchen offen ist' },
+/** Die Anlaesse in der Reihenfolge der Einstellungen; Name und Hinweis stehen als `push.anlass.<anlass>` im Woerterbuch. */
+const ANLAESSE: readonly PushAnlass[] = [
+  'dran', 'start', 'einladung', 'tischeinladung', 'anfrage', 'serie', 'browort', 'clanwort', 'kalender',
 ];
 
 /**
@@ -78,13 +71,13 @@ export function Mitteilungen({
     if (!neu) return null;
     return ladeFehler ? (
       <div className="hb-fehler">
-        Die Einstellungen ließen sich nicht laden.{' '}
+        {t('push.ladefehler')}{' '}
         <button type="button" className="hb-link" onClick={() => setVersuch((v) => v + 1)}>
-          Nochmal
+          {t('push.nochmal')}
         </button>
       </div>
     ) : (
-      <p className="hb-klein">Einen Moment…</p>
+      <p className="hb-klein">{t('push.einenMoment')}</p>
     );
   }
 
@@ -94,7 +87,11 @@ export function Mitteilungen({
     Der Schalter stand dann ohne Wert da, und jeder Tipp darauf scheiterte mit
     „Das hat nicht geklappt", weil der Server den Anlass ablehnt.
   */
-  const zeilen = ZEILEN.filter(({ anlass }) => typeof stand.anlaesse[anlass] === 'boolean');
+  const zeilen = ANLAESSE.filter((anlass) => typeof stand.anlaesse[anlass] === 'boolean').map((anlass) => ({
+    anlass,
+    name: t(`push.anlass.${anlass}`),
+    hinweis: t(`push.anlass.${anlass}.hinweis`),
+  }));
 
   const schalte = async (anlass: PushAnlass, an: boolean): Promise<void> => {
     setFehler(null);
@@ -102,7 +99,7 @@ export function Mitteilungen({
     try {
       setStand(await pushApi.setzeEinstellungen({ [anlass]: an }));
     } catch {
-      setFehler('Das hat nicht geklappt. Versuch es gleich noch einmal.');
+      setFehler(t('push.fehler'));
       setStand(stand);
     }
   };
@@ -111,16 +108,16 @@ export function Mitteilungen({
     stand.geraete === 0
       ? kannPush()
         ? gefragt
-          ? 'Kommt nichts an? Dann sind Mitteilungen für BroweGGames in den Systemeinstellungen deines Telefons aus.'
-          : 'Dieses Telefon bekommt noch keine Mitteilungen.'
-        : 'Diese Fassung der App kann noch keine Mitteilungen - das kommt mit dem nächsten Update.'
+          ? t('push.geraet.aus')
+          : t('push.geraet.keine')
+        : t('push.geraet.alteApp')
       : null;
 
   if (neu) {
     return (
       <section className="hb-blk" aria-labelledby="push-mitteilungen-titel">
         <h2 className="hb-ab" id="push-mitteilungen-titel">
-          Mitteilungen
+          {t('push.titel')}
         </h2>
         <div className="hb-karte hb-einst-karte">
           {zeilen.map(({ anlass, name, hinweis }) => (
@@ -150,7 +147,7 @@ export function Mitteilungen({
               setGefragt(true);
             }}
           >
-            Mitteilungen erlauben
+            {t('push.erlauben')}
           </button>
         )}
         {fehler && (
@@ -164,7 +161,7 @@ export function Mitteilungen({
 
   return (
     <section className="push-mitteilungen" aria-labelledby="push-mitteilungen-titel">
-      <h3 id="push-mitteilungen-titel">Mitteilungen</h3>
+      <h3 id="push-mitteilungen-titel">{t('push.titel')}</h3>
       {zeilen.map(({ anlass, name, hinweis }) => (
         <div key={anlass} className="einstellungen-zeile">
           <label className="einstellungen-text" htmlFor={`push-${anlass}`}>
@@ -191,7 +188,7 @@ export function Mitteilungen({
             setGefragt(true);
           }}
         >
-          Mitteilungen erlauben
+          {t('push.erlauben')}
         </button>
       )}
       {fehler && (
