@@ -1,5 +1,10 @@
 # Bildbestellung: Münzen und Edelsteine
 
+> **Nachtrag 24.12.2026:** Das gezeichnete `EdelsteinIcon` und die Klasse
+> `front-waehrung-icon`, von denen unten die Rede ist, gibt es nicht mehr — die
+> letzte Stelle war die alte Fassung des Kleiderschranks. Der Edelstein kommt
+> aus `/hub/symbol-edelstein.webp`.
+
 Es gibt jetzt **zwei Währungen**. Münzen fallen aus Truhen und Tagesaufgaben,
 Edelsteine nur aus Kauf oder Geschenk — es gibt bewusst keinen Wechselkurs
 zwischen ihnen (`packages/server/src/waehrung.ts`).

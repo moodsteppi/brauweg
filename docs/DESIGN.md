@@ -148,7 +148,8 @@ draußen), Rahmen `HubRahmen.tsx`, Seiten `StartNeu`, `SpieleNeu`,
 an derselben Komponente statt einer Kopie (seit 26.09.2026): Profil
 (`ProfilTab`), „Alles ›" der Sammlung (`DeckPicker`, `TischVorschau`),
 Clan ohne Clan (`Suche`, `Gruenden`, `ClanFelder`), `ClanKrieg`,
-`Kleiderschrank`, `Stufenleiter` und die Blätter `KaufFrage`,
+`Stufenleiter` (der `Kleiderschrank` hat seit dem 24.12.2026 nur noch die
+eine Fassung) und die Blätter `KaufFrage`,
 `RanglisteBlatt`, `BaldBlatt` sowie die Clan-Blätter. So bleiben Aufrufe und
 Rückfragen an einer Stelle, nur das Aussehen verzweigt.
 
