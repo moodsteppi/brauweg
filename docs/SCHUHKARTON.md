@@ -33,6 +33,10 @@ hier sind zum Nachlesen; weichen sie ab, gilt der Code.
 | Knopfautomat (auf der ersten Ebene) | jederzeit, liefert nach 2 s | 3 Knöpfe für 1 von 3 Teilen |
 | Tasche des Alien (3 Teile) | bei Fehlgriff und Befreiung | je 1 Teil |
 
+Der Zug schiebt, wer auf dem Gleis steht, ohne Schaden zur näheren freien Seite. Die Lok zählt dabei wie ein Wagen, trägt aber
+kein Teil. Aus der Tasche fällt ein Teil je geöffnetem Glas, egal wie viele darin saßen, und nur, wenn Mitspieler es öffnen.
+Wer gefangen wird, verliert alles, auch die Knöpfe. Höchstens 24 Teile liegen lose da (ohne Knöpfe), sonst weicht das älteste.
+
 Vier kleine Teile passen in die Tasche, ein großes (Brett, Ballon) in die Arme. Federn und Ballons gibt es ab 40 s, Haken
 und Batterien ab 125 s, alles andere von Anfang an. Liegengebliebenes verschwindet nach 60 s.
 
@@ -54,7 +58,7 @@ Höchstens sechs zugleich. Wer mitbaut, bringt 0,6 dazu. Beim Abreißen kommt di
 
 - **Greifen.** 0,45 s Anlauf, für alle zu sehen, dann packt die Hand im Umkreis von 0,55 m. Daneben kostet 1,2 s. Neben einem
   besetzten Glas dauert der Anlauf doppelt so lange, sonst lohnte es sich, dort zu lauern.
-- **Tragen.** Höchstens 4 s. Wer schnell tippt, kommt bis auf 2 s herunter.
+- **Tragen.** Höchstens 4 s. Wer schnell tippt, kommt bis auf 2 s herunter. Entwischt jemand, greift die Hand 1,2 s nicht.
 - **Glas.** Zwei Stück. Von außen 3 s anheben, von selbst geht es nach 25 s auf (allein 12 s). Beim dritten Fang bleibt es zu.
 - **Klopfen.** Alle im Umkreis von 2,5 m sind 1 s benommen, auch unter der Platte. Pause 9 s.
 - **Schütteln.** 1,5 s Ankündigung, 2 s lang fällt, wer klettert, und niemand springt. Pause 60 s.
@@ -233,10 +237,11 @@ die Szene von selbst auf `niedrig` (ohne Schattenkarte); ein Handy beginnt dort.
 | --- | --- | --- |
 | Serverlast und Leitung, durch das echte Gateway mit Bots | `node packages/server/dist/test/schuhkarton-rechenzeit.js [Runden]` | 0,95 ms Prozessorzeit je Takt, 3,8 kB/s je Leitung |
 | Wie oft und wie lange das Alien weg ist | `node packages/schuhkarton-kern/dist/test/jagd-weg-simulation.js [Runden] [gespielt\|niemand\|kosten]` | siehe „Das Alien muss weg“ |
+| Siegquote, Bots gegen Bots, je Besetzung und Stärke | `node packages/schuhkarton-kern/dist/test/jagd-ausgleich-simulation.js [Runden]` | Menschen gewinnen 54 % ± 4 (540 Runden), bei mittlerer Stärke 48 % in jeder Besetzung |
 | Zeichenaufrufe, Dreiecke, Bilder je Sekunde | `probe.szene.messung` in der Konsole von `runde.html` | Ziel siehe Modelle |
 | Lautheit der Klänge | `aussteuern()` aus `jagd/klang/probe.ts`, Aufruf steht im Kopf der Datei | Tafel in `jagd/klang/aussteuerung.ts` |
 
-Die ersten beiden brauchen vorher `npm run build`. Zeiten hängen am Rechner; verglichen wird nur auf demselben.
+Die ersten drei brauchen vorher `npm run build`. Zeiten hängen am Rechner; verglichen wird nur auf demselben.
 
 ### Proben
 

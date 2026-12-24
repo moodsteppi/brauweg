@@ -23,6 +23,7 @@ const kisten: Woerterbuch = {
   'kisten.regal.oeffnen': 'Open!',
   'kisten.regal.wartetAria': '{kiste}, tap to unlock ({n} h)',
   'kisten.regal.schliesstAria': '{kiste}, unlocking, {zeit} left. Tap to speed up.',
+  'kisten.regal.schliesstAriaOhneSteine': '{kiste}, unlocking, {zeit} left.',
   'kisten.regal.fertigAria': '{kiste}, ready. Tap to open.',
   'kisten.regal.eineSchliesst': 'A chest is already unlocking. The next one goes after it.',
   'kisten.wahl.titel': 'Open {kiste}',

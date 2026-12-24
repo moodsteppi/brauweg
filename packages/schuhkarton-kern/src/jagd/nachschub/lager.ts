@@ -21,11 +21,9 @@
 import { INNEN, KNOPF_PLAETZE, RAND, flaecheUnter, hoeheAuf, istFrei, klemme } from '../arena.js';
 import { wirdGefuehrt } from '../bewegung.js';
 import type { Aktion, Flaeche, Kontext, Mensch, NachschubWeg, Punkt3, RegelteilFabrik, Teil, TeilArt, Teilsicht, Welt } from '../typen.js';
-import { beweglicheFlaechen, entferneTeil, legeTeil, menschAnSitz } from '../welt.js';
+import { beweglicheFlaechen, entferneTeil, legeTeil, menschAnSitz, zaehltAlsLose } from '../welt.js';
 import { BAUWERK, KLAPPE, LAGER, MENSCH, RUNDE, TEIL, istGross, istKlein } from '../werte.js';
 
-/** Fehlt einer Baustelle genau ein Teil, kommt es so viel leichter. Gehört nach LAGER in werte.ts, dort fehlt die Zahl noch. */
-export const VORAUSSCHAU = 3;
 /** Spiel für die Rundung beim Vergleichen von Zeiten und Höhen. */
 const EPS = 1e-6;
 
@@ -34,8 +32,6 @@ const EPS = 1e-6;
 /** Eine Wartezeit des Nachschubs; im Endspurt geht alles so viel schneller, wie RUNDE.endspurtFaktor sagt. */
 export const imTempo = (welt: Welt, sekunden: number): number => sekunden / (welt.uhr.phase === 'endspurt' ? RUNDE.endspurtFaktor : 1);
 
-/** Knöpfe zählen nicht: Sie sind Währung, und der Automat hält ihre Zahl selbst klein. */
-const zaehltAlsLose = (t: Teil): boolean => t.art !== 'knopf';
 /** Wie viel noch hineinpasst, samt dem, was schon auf dem Weg ist: Ein volles Päckchen liegt gleich auch am Boden. */
 function platz(welt: Welt): number {
   const { klappen, automat } = welt.nachschub;
@@ -67,7 +63,7 @@ function letzteFehlende(welt: Welt): Set<TeilArt> {
 export function chancen(welt: Welt, vorher?: TeilArt): Map<TeilArt, number> {
   const letzte = letzteFehlende(welt);
   const arten = LAGER.stufen.filter((s) => welt.zeit >= s.ab - EPS).flatMap((s) => s.teile).filter((art) => art !== vorher);
-  const gewicht = (art: TeilArt): number => (letzte.has(art) ? VORAUSSCHAU : 1);
+  const gewicht = (art: TeilArt): number => (letzte.has(art) ? LAGER.vorausschau : 1);
   const summe = arten.reduce((n, art) => n + gewicht(art), 0);
   return new Map(arten.map((art) => [art, gewicht(art) / summe]));
 }
@@ -118,20 +114,11 @@ function rutscheAb(teil: Teil): void {
   teil.x = f.x + (f.x < (INNEN.x0 + INNEN.x1) / 2 ? 1 : -1) * (f.b / 2 + MENSCH.radius);
 }
 
-/** Zu viel auf einmal, etwa wenn jemand mit vollen Taschen gefangen wird: Dann weicht, was am längsten liegt. */
-function machePlatz(welt: Welt): void {
-  const lose = welt.teile.filter(zaehltAlsLose), zuViel = lose.length - TEIL.hoechstensLose;
-  if (zuViel <= 0) return;
-  // Stabil sortiert: Bei gleichem Alter weicht das mit der kleineren Nummer.
-  for (const t of lose.filter((l) => l.wagen === null).sort((a, b) => a.seit - b.seit).slice(0, zuViel)) entferneTeil(welt, t.id);
-}
-
 /** Wirft ein Teil in die Arena. Auf dem Sims und dem Schreibtisch wäre es verloren, deshalb fällt es immer davor. Meldet nichts. */
 export function wirfAb(welt: Welt, art: TeilArt, ort: Punkt3): Teil {
   const rand = RAND.breite + MENSCH.radius / 2;
   const teil = legeTeil(welt, art, { x: klemme(ort.x, INNEN.x0 + rand, INNEN.x1 - rand), y: ort.y, z: klemme(ort.z, INNEN.z0 + rand, INNEN.z1 - rand) });
   rutscheAb(teil);
-  machePlatz(welt);
   return teil;
 }
 
@@ -192,7 +179,6 @@ export function ablegen(k: Kontext, f: Mensch): boolean {
   const ort = eben ? vorn : { x: f.x, y: f.y, z: f.z };
   f.haende = null;
   legeTeil(k.welt, art, ort);
-  machePlatz(k.welt);
   k.melde({ art: 'teilAbgelegt', teil: art, ...ort });
   return true;
 }
@@ -220,7 +206,6 @@ export const lager: RegelteilFabrik = () => {
       for (const t of welt.teile) if (t.wagen === null) falle(t, flaechen, dt);
       sammleKleines(k);
       vergiss(welt);
-      machePlatz(welt);
     },
     handeln(k: Kontext, sitz: number, aktion: Aktion): boolean {
       const f = menschAnSitz(k.welt, sitz);

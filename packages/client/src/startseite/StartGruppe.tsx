@@ -28,7 +28,7 @@ import { kalenderGesehen } from './kalender-gesehen';
 import { eigeneFigur, figurVonSkin, teileAus, teileVon } from '../spind/skin';
 import { LobbyFigur } from './LobbyFigur';
 import type { Teil } from './lobby';
-import { inApp } from '../laufzeit';
+import { inApp, mitEdelsteinen } from '../laufzeit';
 import { imUmfang } from '../umfang';
 import { lernTitel, type LernSpiel, hatLernpfad } from '../lernen/spiele';
 import { BEISPIEL_FREUNDE, EMOTES, GRUPPE_MAX, MODI, RAID_TEAMS, raidTeam, passtZu, plaetzeFuer, podestPlaetze, podestPlus, portraitVon, type Emote, type Figur, type Freund, type Modus } from './lobby';
@@ -2128,6 +2128,8 @@ function EmoteRad({
             // Acht gemalte Felder (emote-rad.webp), das erste beginnt oben rechts von der Trennlinie.
             const winkel = -90 + 22.5 + i * 45;
             const zu = e.preis !== undefined && !besessen.has(e.emote);
+            // Ohne Edelsteine (App) ist es hier nicht zu kaufen: Das gemalte Feld bleibt leer, wie das von „Mehr“.
+            if (zu && !mitEdelsteinen()) return null;
             return (
               <button
                 key={e.emote}

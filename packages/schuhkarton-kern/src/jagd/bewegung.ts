@@ -258,6 +258,53 @@ function freigeschoben(x: number, y: number, z: number, stufe: number, zusatz: r
   return null;
 }
 
+/** Die nächste freie Stelle im Umkreis von einem Meter. */
+function freiDaneben(f: Punkt3, zusatz: readonly Flaeche[]): Punkt | null {
+  for (let weit = 0.1; weit < 1.05; weit += 0.1) for (let i = 0; i < 16; i++) {
+    const x = f.x + Math.sin((i * Math.PI) / 8) * weit, z = f.z + Math.cos((i * Math.PI) / 8) * weit;
+    if (istFrei(x, f.y, z, zusatz)) return { x, z };
+  }
+  return null;
+}
+
+/**
+ * Wer vor dem fahrenden Zug steht, weicht zur näheren freien Seite aus, so schnell, wie der Zug fährt. Ohne das schöbe ihn die
+ * Lok das halbe Gleis entlang vor sich her: Nach vorn ist der Weg hinaus immer der kürzeste.
+ *
+ * Und wer zwischen zwei Körpern klemmt, rutscht ins Freie: zwischen Zug und Stütze, oder in die Lücke zwischen zwei Wagen
+ * gefallen. Dort schöbe ihn jeder zum anderen, und er käme nur noch springend heraus. true = er rutscht; so lange zählt sein
+ * eigener Schritt nicht, sonst hielte er sich drückend darin fest.
+ */
+function weicheAus(f: Lauffigur, stufe: number, zusatz: readonly Flaeche[], dt: number): boolean {
+  let beruehrt = false, tempo: number = MENSCH.tempo;
+  for (const k of zusatz) {
+    const vx = k.vx ?? 0, vz = k.vz ?? 0;
+    if (!stehtImWeg(k, f.x, f.z, f.y, stufe) || !kreisGegen(f.x, f.z, MENSCH.radius, k)) continue;
+    beruehrt = true;
+    if (!vx && !vz) continue;
+    tempo = Math.max(tempo, MENSCH.tempo + Math.hypot(vx, vz));
+    // Die Körper liegen an den Achsen; in der Ecke zählt die Richtung, in die es überwiegend geht.
+    const entlangX = Math.abs(vx) > Math.abs(vz), halb = (entlangX ? k.t : k.b) / 2, quer = entlangX ? f.z - k.z : f.x - k.x;
+    const davor = entlangX ? (f.x - k.x) * vx : (f.z - k.z) * vz;
+    if (Math.abs(quer) < halb && davor > 0) {
+      const nah = quer < 0 ? -1 : 1, mitte = entlangX ? k.z : k.x;
+      for (const seite of [nah, -nah]) {
+        const ziel = mitte + seite * (halb + MENSCH.radius);
+        if (!istFrei(entlangX ? f.x : ziel, f.y, entlangX ? ziel : f.z, zusatz)) continue;
+        const hier = entlangX ? f.z : f.x, schritt = Math.hypot(vx, vz) * dt, neu = klemme(ziel, hier - schritt, hier + schritt);
+        if (entlangX) f.z = neu; else f.x = neu;
+        break;
+      }
+    }
+  }
+  const ziel = beruehrt && !freigeschoben(f.x, f.y, f.z, stufe, zusatz) ? freiDaneben(f, zusatz) : null;
+  if (!ziel) return false;
+  const dx = ziel.x - f.x, dz = ziel.z - f.z, anteil = Math.min(1, (tempo * dt) / Math.hypot(dx, dz));
+  f.x += dx * anteil;
+  f.z += dz * anteil;
+  return true;
+}
+
 /** Das Tempo der bewegten Fläche, auf der die Figur vor diesem Takt stand. */
 function mitfahrt(f: Lauffigur, zusatz: readonly Flaeche[], dt: number): Punkt {
   for (const k of zusatz) {
@@ -285,6 +332,7 @@ function gehenUndFallen(f: Lauffigur, lenkung: Punkt, umfeld: Umfeld, dt: number
     vz = f.vz + eigen.z * MENSCH.luftSteuerung;
   }
   if (lenkung.x || lenkung.z) f.winkel = Math.atan2(lenkung.x, lenkung.z);
+  if (weicheAus(f, f.amBoden ? MENSCH.stufe : MENSCH.stufeLuft, zusatz, dt)) vx = vz = 0;
   const vonX = f.x, vonZ = f.z;
 
   const stand = f.amBoden;
@@ -299,7 +347,9 @@ function gehenUndFallen(f: Lauffigur, lenkung: Punkt, umfeld: Umfeld, dt: number
   const senkrecht = f.amBoden ? 0 : (Math.abs(f.vy) + MENSCH.schwerkraft * dt) * dt;
   const stuecke = Math.max(1, Math.ceil(Math.max(Math.hypot(vx, vz) * dt, senkrecht) / STUECK)), h = dt / stuecke;
   for (let i = 0; i < stuecke; i++) {
-    const p = freigeschoben(f.x + vx * h, f.y, f.z + vz * h, f.amBoden ? MENSCH.stufe : MENSCH.stufeLuft, zusatz);
+    const stufe = f.amBoden ? MENSCH.stufe : MENSCH.stufeLuft;
+    // Drückt er in den Keil zwischen Zug und Stütze, geht der eigene Schritt nicht; der Zug schiebt ihn trotzdem beiseite.
+    const p = freigeschoben(f.x + vx * h, f.y, f.z + vz * h, stufe, zusatz) ?? freigeschoben(f.x, f.y, f.z, stufe, zusatz);
     if (p) { f.x = p.x; f.z = p.z; }
     if (f.amBoden) bleibeAmBoden(f, zusatz, vorfaelle);
     else fallen(f, zusatz, h, ballon, vorfaelle);

@@ -116,7 +116,7 @@ export function KistenRegal({ onGuthaben, gems }: { onGuthaben: () => void; gems
     <section className="kr" aria-label={t('kisten.regal.aria')}>
       <div className="kr-plaetze">
         {plaetze.map((k, i) => (
-          <Platz key={k?.id ?? `leer-${i}`} kiste={k} rest={k ? rest(k) : 0} laeuft={laeuft} onTippen={tippen} />
+          <Platz key={k?.id ?? `leer-${i}`} kiste={k} rest={k ? rest(k) : 0} steine={steine} laeuft={laeuft} onTippen={tippen} />
         ))}
       </div>
       {fehler && !frage && (
@@ -183,7 +183,8 @@ export function KistenRegal({ onGuthaben, gems }: { onGuthaben: () => void; gems
 
       {frage?.zustand === 'schliesst' && (
         <HbBlatt
-          titel={tf('kisten.abkuerzen.titel', { kiste: kistenName(frage.art) })}
+          // „… sofort öffnen?“ verspräche ohne Edelsteine etwas, das es hier nicht gibt.
+          titel={steine ? tf('kisten.abkuerzen.titel', { kiste: kistenName(frage.art) }) : kistenName(frage.art)}
           label={kistenName(frage.art)}
           onClose={() => setFrage(null)}
           klasse="is-klein"
@@ -239,11 +240,14 @@ export function KistenRegal({ onGuthaben, gems }: { onGuthaben: () => void; gems
 function Platz({
   kiste,
   rest,
+  steine,
   laeuft,
   onTippen,
 }: {
   kiste: RegalKiste | null;
   rest: number;
+  /** Gibt es hier Edelsteine (`mitEdelsteinen`)? Sonst weder Preis noch „Abkürzen“ — der Server lehnt den Kauf aus der App ab. */
+  steine: boolean;
   laeuft: boolean;
   onTippen: (k: RegalKiste) => void;
 }): React.JSX.Element {
@@ -266,7 +270,7 @@ function Platz({
     kiste.zustand === 'fertig'
       ? tf('kisten.regal.fertigAria', { kiste: name })
       : kiste.zustand === 'schliesst'
-        ? tf('kisten.regal.schliesstAria', { kiste: name, zeit: restText(rest) })
+        ? tf(steine ? 'kisten.regal.schliesstAria' : 'kisten.regal.schliesstAriaOhneSteine', { kiste: name, zeit: restText(rest) })
         : tf('kisten.regal.wartetAria', { kiste: name, n: stunden });
   return (
     <button
@@ -301,10 +305,12 @@ function Platz({
         {kiste.zustand === 'schliesst' && (
           <>
             <b>{restText(rest)}</b>
-            <small className="kr-preis">
-              <img src="/hub/symbol-edelstein.webp" alt="" />
-              {kiste.abkuerzenPreis}
-            </small>
+            {steine && (
+              <small className="kr-preis">
+                <img src="/hub/symbol-edelstein.webp" alt="" />
+                {kiste.abkuerzenPreis}
+              </small>
+            )}
           </>
         )}
         {kiste.zustand === 'fertig' && <b>{t('kisten.regal.oeffnen')}</b>}

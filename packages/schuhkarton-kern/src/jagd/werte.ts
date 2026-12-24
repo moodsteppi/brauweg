@@ -122,12 +122,24 @@ export const LAGER = {
   /** Auf diese Arten wartet niemand länger. */
   dringend: ['brett', 'schnur'] as readonly TeilArt[],
   hoechstensWarten: 45,
+  /** Fehlt einer Baustelle genau ein Teil, kommt es so viel leichter. */
+  vorausschau: 3,
 } as const;
 
 export const KLAPPE = { alle: 16, ankuendigung: 4, teile: 2, oeffnen: 0.8, reichweite: 1.0 } as const;
 export const ZUG = { tempo: 3, wagen: 3, haltAlle: 40, haltDauer: 5, gestoppt: 8 } as const;
-export const AUTOMATWERTE = { knoepfe: 8, preis: 3, auswahl: 3, dauer: 2, reichweite: 1.2, /** Ein geholter Knopf wächst nach. */ knopfNach: 12 } as const;
-export const TASCHE = { fuellung: 3, jeFehlgriff: 1, jeBefreiung: 1 } as const;
+export const AUTOMATWERTE = {
+  knoepfe: 8, preis: 3, auswahl: 3, dauer: 2, reichweite: 1.2,
+  /** Ein geholter Knopf wächst nach. */
+  knopfNach: 12,
+  /** So lange steht ein Angebot, das niemand kauft. */
+  angebotSteht: 30,
+} as const;
+export const TASCHE = {
+  fuellung: 3, jeFehlgriff: 1, jeBefreiung: 1,
+  /** Alle so viele Sekunden kommt eins nach, bis so viele darin sind. */
+  nachfuellen: { alle: 20, hoechstens: 4 },
+} as const;
 
 // ---------------------------------------------------------------- Bauen
 
@@ -138,6 +150,12 @@ export const BAUEN = {
   reichweite: 1.6,
   /** Anteil der Teile, der beim Abreißen zurückkommt, aufgerundet. */
   zurueck: 0.5,
+  /** So weit vor der Figur rastet das Geistbild ein. */
+  suchweite: 2.5,
+  /** Abstand der Plätze, die entlang einer Kante versucht werden. Feiner als die Lücken der Arena: Die engste lässt nur einen Platz. */
+  raster: 0.05,
+  /** So lange nach dem Setzen bricht dieselbe Aktion nichts ab, sonst risse ein doppelter Druck die Baustelle gleich wieder weg. */
+  doppeldruck: 1,
 } as const;
 
 /** Teile, Bauzeit und wie lange das Alien zum Abreißen braucht. */
@@ -187,6 +205,8 @@ export const ALIEN = {
   griffWeite: 0.55,
   griffHoehe: 1.2,
   fehlgriffPause: 1.2,
+  /** Nachdem ihr jemand entwischt ist. */
+  entwischtPause: 1.2,
 } as const;
 
 export const TRAGEN = {

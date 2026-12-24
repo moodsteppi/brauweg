@@ -42,7 +42,6 @@ beforeEach(() => {
   vi.spyOn(api, 'buyItem').mockResolvedValue({ itemId: 'skin-lea', bezahlt: 250, waehrung: 'gems', stand: 150 });
   vi.spyOn(api, 'buyAngebot').mockResolvedValue({ angebotId: 'paket-winter', waehrung: 'gems', bezahlt: 129, stuecke: [], muenzen: 500, stand: STAND });
   vi.spyOn(api, 'startgeschenk').mockResolvedValue({ gems: 50, stand: STAND });
-  vi.spyOn(api, 'buyChest').mockResolvedValue({ chestId: 'k', truheId: 'truhe-gold', grad: 'gold', coins: 777, bezahlt: 60, stand: STAND });
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 const zeige = (ziel: ShopZiel = { spiel: 'alle' }) =>

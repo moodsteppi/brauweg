@@ -9,16 +9,15 @@
  *   (alien.geblendetBis). Läuft VOR der Bewegung, damit der Korb die Figuren im selben Takt mitnimmt. `bauwerkBenutzt` für
  *   die Feder meldet schon runde.ts.
  *
- * 3. wackeln(), zerstoeren() und dachFaengtAb(). Im Spiel nutzt davon nur dieser Regelteil etwas, nämlich zerstoeren() für
- *   Verbrauchtes. Hand und Klopfen reißen mit reisseAb() aus alien-hand.ts ab: Dort steht auch, welche Teile zurückkommen.
- *   Wer daran klettert, fällt dann im nächsten Schritt der Bewegung, weil es die Kletterstelle nicht mehr gibt.
+ * 3. reisseAb(): So verschwindet ein Bauwerk, wenn das Alien es zerstört. Hand und Klopfen rufen es auf; wann es so weit ist
+ *   und wie sehr es bis dahin wackelt, entscheiden sie. Was verbraucht ist (Lampe, Korb am Ziel), geht ohne Rest und Meldung.
  *
- * Aktionen: keine. Schreibt: bauwerke (hub, pauseBis, wackelt, entfernen), alien.geblendetBis. Meldet: bauwerkBenutzt (Korb,
- *   Lampe), geblendet, bauwerkWackelt, bauwerkAbgerissen, teilAbgelegt. Zahlen: WIRKUNG, BAUEN.zurueck; Maße: BAUMASS.
+ * Aktionen: keine. Schreibt: bauwerke (hub, pauseBis, entfernen), alien.geblendetBis. Meldet: bauwerkBenutzt (Korb,
+ *   Lampe), geblendet, bauwerkAbgerissen, teilAbgelegt. Zahlen: WIRKUNG, BAUEN.zurueck; Maße: BAUMASS.
  */
-import { BAUMASS, PAPPE, grundriss, klemme, liegtUeber, obersteFlaeche, richtungVon } from './arena.js';
+import { BAUMASS, PAPPE, grundriss, liegtUeber, richtungVon } from './arena.js';
 import type { Aktion, BauOrt, Bauwerk, BauwerkLage, Beitrag, Flaeche, Kontext, Mensch, RegelteilFabrik, TeilArt, Teilsicht, Teilzahl, Welt } from './typen.js';
-import { beweglicheFlaechen, legeTeil, loesen } from './welt.js';
+import { legeTeil, loesen } from './welt.js';
 import { BAUEN, BAUWERK, MENSCH, WIRKUNG } from './werte.js';
 
 const NICHTS: Beitrag = { flaechen: [], kletterstellen: [] };
@@ -77,46 +76,30 @@ export function wirfHin(k: Kontext, arten: readonly TeilArt[], art: Bauwerk['art
   }
 }
 
-const bauwerkVon = (welt: Welt, id: number): Bauwerk | undefined => welt.bauwerke.find((b) => b.id === id);
-
-/** Nimmt ein Bauwerk weg. Wer daran klettert, fällt sofort; wer darauf steht, im nächsten Schritt der Bewegung. */
+/** Nimmt ein Bauwerk weg, ohne etwas zurückzugeben. Wer daran klettert, fällt sofort; wer darauf steht, im nächsten Schritt der Bewegung. */
 function entferne(welt: Welt, b: Bauwerk): void {
   welt.bauwerke = welt.bauwerke.filter((a) => a !== b);
   for (const f of welt.menschen) if (f.klettertAn === kennungVon(b.id)) loesen(f);
 }
 
-// ---------------------------------------------------------------- Für die Hand
-
-/** Die Hand zerrt daran, `anteil` von 0 (losgelassen) bis 1. Zerstört nichts, das entscheidet, wer ruft. false = gibt es nicht. */
-export function wackeln(k: Kontext, id: number, anteil: number): boolean {
-  const b = bauwerkVon(k.welt, id);
-  if (!b) return false;
-  // Einmal je Zerren, nicht in jedem Takt.
-  if (b.wackelt === 0 && anteil > 0) k.melde({ art: 'bauwerkWackelt', id, x: b.ort.x, y: b.ort.y + b.hub, z: b.ort.z });
-  b.wackelt = klemme(anteil, 0, 1);
-  return true;
+/** Die Hälfte der Teile, aufgerundet. Gleichmäßig aus der Liste gegriffen: So bleibt von jeder Art etwas, und das wertvollste ist immer dabei. */
+export function bleibtUebrig(art: Bauwerk['art']): TeilArt[] {
+  const alle = teilliste(BAUWERK[art].teile);
+  return Array.from({ length: Math.ceil(alle.length * BAUEN.zurueck) }, (_, i) => alle[Math.floor(i / BAUEN.zurueck)]!);
 }
 
-/** `verbraucht`: Es hat seinen Dienst getan, gibt nichts zurück und gilt nicht als abgerissen. */
-export type Zerstoerungsgrund = 'abgerissen' | 'abgefangen' | 'verbraucht';
-
-/** Das Bauwerk ist weg. Die Hälfte seiner Teile, aufgerundet und ausgelost, fällt in die Arena. false = gibt es nicht. */
-export function zerstoeren(k: Kontext, id: number, grund: Zerstoerungsgrund): boolean {
-  const b = bauwerkVon(k.welt, id);
-  if (!b) return false;
+/** Das Alien hat es abgerissen, mit der Hand oder (ein Dach) mit einem Schlag. Die einzige Stelle, an der das geschieht. */
+export function reisseAb(k: Kontext, b: Bauwerk): void {
+  const r = grundriss(b.art, b.ort), y = b.ort.y + b.hub, zurueck = bleibtUebrig(b.art);
   entferne(k.welt, b);
-  if (grund === 'verbraucht') return true;
-  k.melde({ art: 'bauwerkAbgerissen', id, bauwerk: b.art, x: b.ort.x, y: b.ort.y + b.hub, z: b.ort.z });
-  const uebrig = teilliste(BAUWERK[b.art].teile), zurueck: TeilArt[] = [];
-  for (let n = Math.ceil(uebrig.length * BAUEN.zurueck); n > 0; n--) zurueck.push(...uebrig.splice(Math.floor(k.zufall() * uebrig.length), 1));
-  wirfHin(k, zurueck, b.art, b.ort, b.hub);
-  return true;
-}
-
-/** Griff oder Klopfen auf diese Stelle: Liegt zuoberst ein Pappdach, hält es ihn ab und ist danach kaputt. */
-export function dachFaengtAb(k: Kontext, x: number, z: number): boolean {
-  const nr = obersteFlaeche(x, z, beweglicheFlaechen(k.welt))?.bauwerk;
-  return nr !== undefined && bauwerkVon(k.welt, nr)?.art === 'pappdach' && zerstoeren(k, nr, 'abgefangen');
+  k.melde({ art: 'bauwerkAbgerissen', id: b.id, bauwerk: b.art, x: r.x, y, z: r.z });
+  zurueck.forEach((art, i) => {
+    // Nebeneinander statt aufeinander, sonst sähe man nur eins.
+    const quer = (i + 1) / (zurueck.length + 1) - 0.5, laengs = r.b >= r.t;
+    const ort = { x: r.x + (laengs ? quer * r.b : 0), y, z: r.z + (laengs ? 0 : quer * r.t) };
+    legeTeil(k.welt, art, ort);
+    k.melde({ art: 'teilAbgelegt', teil: art, ...ort });
+  });
 }
 
 // ---------------------------------------------------------------- Der Regelteil
@@ -133,7 +116,7 @@ export const bauwerke: RegelteilFabrik = () => {
   /** Der Korb wartet auf den Ersten, steigt dann auch leer weiter und fliegt oben davon, sobald alle ausgestiegen sind. */
   const hebe = (k: Kontext, korb: Bauwerk, dt: number): void => {
     const { tempo, platz } = WIRKUNG.ballonkorb, drin = imKorb(k.welt, korb);
-    if (korb.hub >= korb.ort.hoehe) { if (drin.length === 0) zerstoeren(k, korb.id, 'verbraucht'); return; }
+    if (korb.hub >= korb.ort.hoehe) { if (drin.length === 0) entferne(k.welt, korb); return; }
     // Zu schwer: Er hängt still, bis jemand aussteigt.
     if (drin.length > platz || (korb.hub === 0 && drin.length === 0)) return;
     if (korb.hub === 0) for (const f of drin) k.melde({ art: 'bauwerkBenutzt', id: korb.id, mensch: f.id, x: korb.ort.x, y: korb.ort.y, z: korb.ort.z });
@@ -148,7 +131,7 @@ export const bauwerke: RegelteilFabrik = () => {
     // Ausgelöst hat sie niemand, das Ereignis verlangt aber einen Menschen. Immer derselbe, damit es dem Alien nichts verrät.
     k.melde({ art: 'bauwerkBenutzt', id: lampe.id, mensch: menschen[0]!.id, x: lampe.ort.x, y: lampe.ort.y, z: lampe.ort.z });
     k.melde({ art: 'geblendet', x: hand.x, y: hand.y, z: hand.z });
-    zerstoeren(k, lampe.id, 'verbraucht');
+    entferne(k.welt, lampe);
   };
 
   return {
@@ -156,7 +139,7 @@ export const bauwerke: RegelteilFabrik = () => {
     start(k: Kontext): void { gehoert = k.letztesEreignis; },
     schritt(k: Kontext, dt: number): void {
       for (const e of k.ereignisseSeit(gehoert)) {
-        const feder = e.art === 'bauwerkBenutzt' ? bauwerkVon(k.welt, e.id) : undefined;
+        const feder = e.art === 'bauwerkBenutzt' ? k.welt.bauwerke.find((b) => b.id === e.id) : undefined;
         if (feder?.art === 'sprungfeder') feder.pauseBis = e.um + WIRKUNG.sprungfeder.pause;
       }
       for (const b of [...k.welt.bauwerke]) {

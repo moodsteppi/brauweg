@@ -267,9 +267,11 @@ test('Ist das Alien weg, geht über seine Leitung nichts aus der Arena; der Mens
   const { welt } = innen.raeume.get(za.code)!.runde!;
   const post: string[] = [];
   anna.ws.on('message', (roh) => { if (anna.stand.sicht!.alien.pflicht && anna.stand.sicht!.alien.pflicht.stufe !== 'ruf') post.push(String(roh)); });
-  // Etwas zu verraten muss da sein: Ben ruft und läuft, Teile liegen herum.
+  // Etwas zu verraten muss da sein: Ben läuft im Freien kleine Kreise, Teile liegen herum. Vom Startplatz unter der Insel aus
+  // stieße er an eine Stütze und bliebe verdeckt, dann gäbe es beim Weggehen nichts zu leeren.
+  Object.assign(welt.menschen[0]!, { x: 12, y: 0, z: 10.6 });
   let folge = 0;
-  const laeuft = setInterval(() => { ben.senden({ t: 'tun', a: { art: 'laufen', x: Math.sin(folge / 9), z: Math.cos(folge / 9), springen: false, folge: ++folge } }); }, 50);
+  const laeuft = setInterval(() => { ben.senden({ t: 'tun', a: { art: 'laufen', x: Math.sin(folge / 3), z: Math.cos(folge / 3), springen: false, folge: ++folge } }); }, 50);
   t.after(() => clearInterval(laeuft));
   // Der erste Ruf kommt erst nach einer Weile. Vorgezogen wird nur er, der Ablauf danach läuft in Echtzeit.
   welt.alien.pflicht = { stufe: 'ruf', spiel: 'kessel', seit: welt.zeit - 3, aufgabe: null, nr: 0, zugUm: welt.zeit, gesperrtBis: 0, fertigUm: null, stand: [] };
