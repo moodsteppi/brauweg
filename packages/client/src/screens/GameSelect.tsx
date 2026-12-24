@@ -444,7 +444,6 @@ export function GameSelect({
           ))}
         {schrankOffen && (
           <Kleiderschrank
-            neu
             getragen={me.avatar}
             onShop={artikel => zumTagesShop('allgemein', artikel)}
             onClose={() => setSchrankOffen(false)}

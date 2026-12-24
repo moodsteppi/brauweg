@@ -1880,22 +1880,6 @@ td {
   object-fit: contain;
 }
 
-/* Haken an der gewaehlten Kachel (Kleiderschrank). */
-.hub-blatt-haken {
-  position: absolute;
-  top: -0.4rem;
-  right: -0.3rem;
-  width: 1.15rem;
-  height: 1.15rem;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: #ffe08a;
-  color: #2a1d04;
-  font-size: 0.7rem;
-  font-weight: 900;
-  box-shadow: 0 2px 0 #8a6a22;
-}
 .hub-profilbild {
   position: relative;
   flex: 0 0 auto;
@@ -1977,7 +1961,7 @@ td {
   box-shadow: 0 0 0 #123570;
 }
 
-/* Kleine Knoepfe in Listenzeilen (Clan, Kleiderschrank). */
+/* Kleine Knoepfe in Listenzeilen (Clan). */
 .hub-mini {
   flex: 0 0 auto;
   padding: 0.25rem 0.55rem;
@@ -2210,12 +2194,6 @@ td {
 }
 
 /* ---- Hub-Startseite: gemalte Weltkarte + Overlay-UI ---- */
-.front-waehrung-icon {
-  width: 1.25rem;
-  height: 1.25rem;
-  object-fit: contain;
-  flex: 0 0 auto;
-}
 .hub-karte {
   position: relative;
   width: 100%;
@@ -4216,7 +4194,7 @@ main.auth > .muted {
 }
 
 /* ===========================================================================
- * Waehrungen, Truhen, Tagesaufgaben, Kleiderschrank
+ * Pinguin, Truhen, Tagesaufgaben
  *
  * Angeschlossen an die vorhandenen Bausteine: Tafeln tragen den Inhalt,
  * `pfad-voll` das Vollbild, `hub-knopf--a*` die Knoepfe. Neu ist nur, was es
@@ -4307,8 +4285,7 @@ main.auth > .muted {
  * Dateiende, damit auch die spätere border-image-Regel überschrieben wird.
  */
 .truhe-zeile .hub-knopf,
-.quest-lohn .hub-knopf,
-.hub-tafel-zusatz .hub-mini {
+.quest-lohn .hub-knopf {
   width: auto;
   flex: 0 0 auto;
   padding-left: 0.75rem;
@@ -4323,8 +4300,7 @@ main.auth > .muted {
   font-size: 1.1rem;
 }
 
-.truhe-schloss,
-.ks-schloss {
+.truhe-schloss {
   flex: 0 0 auto;
   font-size: 0.95rem;
   opacity: 0.55;
@@ -4389,209 +4365,6 @@ main.auth > .muted {
   .quest-balken > span {
     transition: none;
   }
-}
-
-/* ---------------------------------------------------------------------------
- * Kleiderschrank
- * ------------------------------------------------------------------------- */
-
-.kleiderschrank {
-  display: flex;
-  flex-direction: column;
-}
-
-/* Die Buehne bleibt stehen, nur die Liste darunter rollt: Wer die Aura
-   durchblaettert, muss den Pinguin dabei sehen. */
-.ks-buehne {
-  position: relative;
-  flex: 0 0 auto;
-  display: grid;
-  place-items: center;
-  padding: 0.5rem 0 0.2rem;
-  background: radial-gradient(60% 70% at 50% 45%, rgba(94, 160, 240, 0.22), transparent 70%);
-}
-
-.ks-probe-marke {
-  position: absolute;
-  top: 0.6rem;
-  right: 0.8rem;
-  padding: 0.1rem 0.55rem;
-  border-radius: 999px;
-  background: var(--blau);
-  color: #06182f;
-  font-size: 0.68rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-.ks-plaetze {
-  display: flex;
-  gap: 0.3rem;
-  padding: 0.4rem 0.6rem 0;
-  flex: 0 0 auto;
-}
-
-.ks-platz {
-  flex: 1 1 0;
-  padding: 0.45rem 0.2rem;
-  border-radius: 0.55rem 0.55rem 0 0;
-  border: 1px solid var(--line);
-  border-bottom: none;
-  background: rgba(0, 0, 0, 0.3);
-  color: var(--muted);
-  font-weight: 700;
-  font-size: 0.76rem;
-}
-
-.ks-platz.is-an {
-  background: var(--panel);
-  color: var(--text);
-  border-color: rgba(226, 182, 79, 0.6);
-}
-
-/* Ein Punkt sagt: hier sitzt schon etwas. Sonst muesste man jeden Platz
-   oeffnen, um zu sehen, was angezogen ist. */
-.ks-platz.is-belegt::after {
-  content: '';
-  display: block;
-  width: 0.3rem;
-  height: 0.3rem;
-  margin: 0.2rem auto 0;
-  border-radius: 50%;
-  background: var(--gold);
-}
-
-.ks-rolle {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  padding: 0 0.6rem 0.6rem;
-}
-
-.ks-gitter {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 0.45rem;
-}
-
-.ks-stueck {
-  position: relative;
-  display: grid;
-  justify-items: center;
-  gap: 0.1rem;
-  padding: 0.4rem 0.25rem 0.5rem;
-  border-radius: 0.6rem;
-  border: 2px solid var(--line);
-  background: rgba(0, 0, 0, 0.28);
-  color: var(--text);
-  font-size: 0.72rem;
-  text-align: center;
-}
-
-.ks-stueck strong {
-  font-size: 0.72rem;
-  line-height: 1.15;
-}
-
-.ks-preis {
-  font-size: 0.66rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.ks-stueck:active {
-  transform: translateY(2px);
-}
-
-/* Der Rahmen traegt die Seltenheit. Sie ist eine Aussage ueber den Preis und
-   keine ueber die Wirkung: Kosmetik veraendert nie das Spiel. */
-.ks-stueck.is-selten {
-  border-color: rgba(94, 160, 240, 0.55);
-}
-.ks-stueck.is-episch {
-  border-color: rgba(166, 120, 242, 0.6);
-}
-.ks-stueck.is-legendaer {
-  border-color: rgba(226, 182, 79, 0.75);
-  background: rgba(226, 182, 79, 0.09);
-}
-
-/* Was gerade sitzt: goldener Rahmen mit Haken, wie bei den Regelkacheln. */
-.ks-stueck.is-an {
-  border-color: var(--gold);
-  box-shadow: inset 0 0 0 1px rgba(226, 182, 79, 0.5);
-}
-
-/* Fremdes bleibt sichtbar und anprobierbar, tritt aber zurueck. */
-.ks-stueck.is-fremd .pinguin {
-  opacity: 0.75;
-}
-
-.ks-stueck .hub-blatt-haken {
-  position: absolute;
-  top: 0.2rem;
-  right: 0.3rem;
-}
-
-.ks-stueck .ks-schloss {
-  position: absolute;
-  top: 0.2rem;
-  left: 0.3rem;
-  font-size: 0.7rem;
-}
-
-.ks-stueck .front-bald-tag {
-  position: absolute;
-  top: -0.4rem;
-  right: -0.2rem;
-  font-size: 0.55rem;
-  padding: 0.04rem 0.32rem;
-}
-
-/* Kaufbestaetigung: ein Tipp darf keine 380 Muenzen ausgeben. */
-.ks-kauf {
-  display: grid;
-  justify-items: center;
-  gap: 0.3rem;
-  text-align: center;
-}
-
-.ks-kauf h2 {
-  margin: 0.2rem 0 0;
-}
-
-/*
- * Die Waehrungsfrage im Kaufblatt.
- *
- * Wo vorher der grosse goldene Preis stand, steht jetzt eine kleine Frage: Der
- * Preis ist auf die Knoepfe gewandert, weil es zwei davon gibt. Ein grosser
- * Preis darueber waere die Frage, welcher der beiden gemeint ist.
- */
-.ks-kauf-womit {
-  margin: 0.3rem 0 0.1rem;
-  font-size: 0.78rem;
-}
-
-/* Zwei Kaufknoepfe nebeneinander, darunter "Später" auf ganzer Breite. */
-.ks-kauf-waehl {
-  margin-bottom: 0.35rem;
-}
-
-.ks-kauf-waehl .hub-knopf {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.28rem;
-  font-size: 0.78rem;
-}
-
-/* Muenze und Edelstein auf den Kaufknoepfen: klein, weil der Text die Aussage
-   traegt - das Symbol sagt nur, welche der beiden Zahlen gemeint ist. */
-.ks-kauf-icon,
-.ks-kauf-icon.front-waehrung-icon {
-  width: 0.95rem;
-  height: 0.95rem;
-  flex: 0 0 auto;
 }
 
 /* -------------------------------------------------------------------------
@@ -5883,9 +5656,6 @@ main.auth > .muted {
 .truhe-bild--silber  { background: rgba(174, 188, 196, 0.18); }
 .truhe-bild--gold    { background: rgba(226, 182, 79, 0.18); }
 .truhe-bild--diamant { background: rgba(126, 200, 224, 0.18); }
-
-/* In der Kaufrueckfrage steht sie groesser. */
-.ks-kauf .truhe-bild--3d { width: 7rem; height: 7rem; margin: 0 auto; }
 
 /* -------------------------------------------------------------------------
    Anleitung ("Neu hier?") — Vollbild-Blatt: was Brauweg ist, dann je Spiel

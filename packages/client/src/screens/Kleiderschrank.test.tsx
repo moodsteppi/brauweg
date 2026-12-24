@@ -76,16 +76,12 @@ vi.mock('../api', async () => {
 
 import { Kleiderschrank } from './Kleiderschrank';
 
-/** Der Schalter der heutigen Fassung; fällt mit der alten weg. */
-const HEUTIG = { neu: true };
-
 async function zeige(onShop?: (artikel: string) => void): Promise<HTMLElement> {
   const nichts = (): void => undefined;
   // `.hb` ist die Wurzel, an die sich das Kaufblatt hängt (ImHub).
   const { container } = render(
     <div className="hb">
       <Kleiderschrank
-        {...HEUTIG}
         getragen={{ hut: 'hut-getragen' }}
         onShop={onShop}
         onClose={nichts}

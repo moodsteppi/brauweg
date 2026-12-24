@@ -91,46 +91,6 @@ export function spielBanner(gameId: string): string {
   return `/hub/spielwahl-${GEMALTE_BANNER.has(gameId) ? gameId : 'bald'}.webp`;
 }
 
-/**
- * Edelstein — das Zeichen der zweiten Waehrung.
- *
- * Gezeichnet und nicht geladen, weil es noch kein Bild dafuer gibt: Für die
- * Münze liegt `muenze.png` im Ordner, für den Edelstein kommt das Bild erst mit
- * `docs/ASSETS-WAEHRUNGEN.md`. Ein Platzhalter unter dem künftigen Namen wäre
- * ein weißer Kasten in der Kopfzeile — genau der Fehler, der laut STAND.md
- * schon zweimal live gegangen ist.
- *
- * Die Farben sind Zeichnung, keine Bedeutung: Lila steht laut DESIGN.md für
- * „kommt bald", der Edelstein ist deshalb bewusst blaugrün und nicht lila.
- */
-export function EdelsteinIcon({ className }: { className?: string }): React.JSX.Element {
-  return (
-    <svg
-      className={`front-waehrung-icon${className ? ` ${className}` : ''}`}
-      viewBox="0 0 32 32"
-      aria-hidden="true"
-    >
-      {/*
-        * Die Zahlen sind um 1,5 nach oben gerueckt (Kopf 6 -> 4,5, Spitze
-        * 29 -> 27,5).
-        *
-        * Vorher lag die Zeichnung von y 6 bis y 29 in einer Box von 0 bis 32:
-        * Ihre Mitte sass bei 17,5 statt bei 16, also 4,7 % zu tief. Daneben
-        * steht die Muenze als Bilddatei, und die ist mittig — der Edelstein
-        * hing dadurch sichtbar tiefer als sein Nachbar. Gemessen mit
-        * `getBBox()` gegen die viewBox; waagerecht stimmte es schon (3 bis 29,
-        * Mitte 16).
-        */}
-      <path d="M9 4.5 L23 4.5 L29 12.5 L16 27.5 L3 12.5 Z" fill="#5ec8d8" />
-      <path d="M9 4.5 L16 12.5 L3 12.5 Z" fill="#8fe4ee" />
-      <path d="M23 4.5 L29 12.5 L16 12.5 Z" fill="#3da8bc" />
-      <path d="M3 12.5 L16 12.5 L16 27.5 Z" fill="#49b4c8" />
-      <path d="M16 12.5 L29 12.5 L16 27.5 Z" fill="#2e93a8" />
-      <path d="M9 4.5 L23 4.5 L16 12.5 Z" fill="#c8f2f8" />
-    </svg>
-  );
-}
-
 /** Logo-Schild ueber jedem Tab — hält die Bereiche als ein Stueck zusammen. */
 export function HubBanner(): React.JSX.Element {
   return (
