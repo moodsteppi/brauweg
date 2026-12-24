@@ -68,4 +68,14 @@ export default {
   'profil.bild': 'Profile picture',
   'profil.bild.aendern': 'Change profile picture',
   'profil.bild.fehler': 'Couldn\'t save the picture.',
+
+  // Das neue Profil (spind/ProfilNeu.tsx)
+  'profil.neu.namensleiste': '{name}, level {stufe}',
+  'profil.neu.xp': '{hat} / {braucht} XP',
+  'profil.neu.skin': 'Skin',
+  'profil.neu.marke': 'New',
+  'profil.neu.emotes': 'Emotes',
+  'profil.neu.emotes.unter': 'Dance, wave …',
+  'profil.neu.pokale': 'Trophies',
+  'profil.neu.pokale.leer': 'No trophies yet — every ranked game earns you some.',
 } satisfies Woerterbuch;

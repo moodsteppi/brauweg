@@ -69,4 +69,14 @@ export default {
   'profil.bild': 'Profilbild',
   'profil.bild.aendern': 'Profilbild ändern',
   'profil.bild.fehler': 'Bild ließ sich nicht speichern.',
+
+  // Das neue Profil (spind/ProfilNeu.tsx)
+  'profil.neu.namensleiste': '{name}, Stufe {stufe}',
+  'profil.neu.xp': '{hat} / {braucht} XP',
+  'profil.neu.skin': 'Skin',
+  'profil.neu.marke': 'Neu',
+  'profil.neu.emotes': 'Emotes',
+  'profil.neu.emotes.unter': 'Tanzen, Winken …',
+  'profil.neu.pokale': 'Pokale',
+  'profil.neu.pokale.leer': 'Noch keine Pokale — jede gewertete Partie bringt welche.',
 } satisfies Woerterbuch;

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Me } from '../api';
 import { inAppSichtbar } from '../app-sichtbar';
 import { t, zahl } from '../i18n';
+import { tf } from '../i18n/einsetzen';
 import { LobbyFigur } from '../startseite/LobbyFigur';
 import { AnprobeFigur } from './AnprobeFigur';
 import { portraitVon } from '../startseite/lobby';
@@ -96,13 +97,13 @@ export function ProfilNeu({
         <h1 className="sp-titel">{t('profil.titel')}</h1>
       </header>
 
-      <button type="button" className="sp-namensleiste" onClick={onStufen} aria-label={`${me.displayName}, Stufe ${me.level.stufe}`}>
+      <button type="button" className="sp-namensleiste" onClick={onStufen} aria-label={tf('profil.neu.namensleiste', { name: me.displayName, stufe: me.level.stufe })}>
         <img className="sp-namensleiste-bild" src={portraitVon(figur)} alt="" />
         <strong className="sp-name">{me.displayName}</strong>
         <span className="sp-stufe">{me.level.stufe}</span>
         <span className="sp-xp">
           <small>
-            {zahl(me.level.imLevel)} / {zahl(me.level.fuerLevel)} XP
+            {tf('profil.neu.xp', { hat: zahl(me.level.imLevel), braucht: zahl(me.level.fuerLevel) })}
           </small>
           <span className="sp-xp-balken">
             <i style={{ width: `${Math.round(anteil * 100)}%` }} />
@@ -111,7 +112,7 @@ export function ProfilNeu({
       </button>
 
       <section className="sp-garderobe">
-        <button type="button" className="sp-figurplatz" onClick={() => onSpind('skins')} aria-label="Spind öffnen">
+        <button type="button" className="sp-figurplatz" onClick={() => onSpind('skins')} aria-label={t('spind.oeffnen')}>
           <AnprobeFigur figur={figur} hoehe="80cqh" />
         </button>
         <div className="sp-plaetze">
@@ -120,10 +121,10 @@ export function ProfilNeu({
               <img src={portraitVon(figur)} alt="" />
             </span>
             <span className="sp-platz-name">
-              Skin
+              {t('profil.neu.skin')}
               <small className="sp-platz-unter">{skinName}</small>
             </span>
-            {neu && <em className="sp-faehnchen">Neu</em>}
+            {neu && <em className="sp-faehnchen">{t('profil.neu.marke')}</em>}
           </button>
           <button type="button" className="sp-platz sp-platz-gross" onClick={() => onSpind('emotes')}>
             <span className="sp-platz-bild sp-platz-emote">
@@ -132,17 +133,17 @@ export function ProfilNeu({
               <LobbyFigur figur={figur} teile={teileVon()} emote="winken" hoehe="74px" standbild={0.5} />
             </span>
             <span className="sp-platz-name">
-              Emotes
-              <small className="sp-platz-unter">Tanzen, Winken …</small>
+              {t('profil.neu.emotes')}
+              <small className="sp-platz-unter">{t('profil.neu.emotes.unter')}</small>
             </span>
           </button>
         </div>
       </section>
 
-      <section className="sp-regal" aria-label="Pokale">
-        <h2 className="sp-schild">Pokale</h2>
+      <section className="sp-regal" aria-label={t('profil.neu.pokale')}>
+        <h2 className="sp-schild">{t('profil.neu.pokale')}</h2>
         {pokale.length === 0 ? (
-          <p className="sp-leer">Noch keine Pokale — jede gewertete Partie bringt welche.</p>
+          <p className="sp-leer">{t('profil.neu.pokale.leer')}</p>
         ) : (
           <div className="sp-pokale" ref={reihe}>
             {pokale.map((zeile) => (
@@ -160,7 +161,7 @@ export function ProfilNeu({
       </section>
 
       <div className="sp-mehr">
-        <h2 className="sp-schild">Konto</h2>
+        <h2 className="sp-schild">{t('profil.konto.titel')}</h2>
         <button type="button" className="sp-zeile" onClick={onKlanghalle}>
           <img src="/hub/icon-klanghalle.webp" alt="" />
           <span>{t('profil.klanghalle')}</span>
