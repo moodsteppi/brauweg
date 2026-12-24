@@ -437,6 +437,14 @@
   z-index: 20;
   pointer-events: none;
 }
+/* Über einem offenen Blatt (70) oder einer Seite (65), so breit wie diese. */
+.sg.sg-portal > .sg-meldungen {
+  position: fixed;
+  top: calc(56px + env(safe-area-inset-top));
+  z-index: 75;
+  max-width: calc(var(--app-breite, 30rem) - 28px);
+  margin: 0 auto;
+}
 :is(.sg, .gg) .sg-meldung {
   display: flex;
   align-items: center;

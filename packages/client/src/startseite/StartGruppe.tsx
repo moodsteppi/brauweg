@@ -586,11 +586,17 @@ export function StartGruppe({
       if (sessionStorage.getItem(schluessel)) return;
       sessionStorage.setItem(schluessel, '1');
     } catch { /* ohne Speicher trotzdem los */ }
+    // Den App-Bündeln fehlt der Raid absichtlich (web-uebernehmen.mjs, web-einbauen.sh), die App lüde dort nur
+    // sich selbst neu. Der PC-Client lädt die Webseite und gilt nicht als `inApp`: Er geht mit.
+    if (inApp && ausflugZiel === 'raid') {
+      melde(t('sg.meldung.raidNichtInApp'));
+      return;
+    }
     window.location.assign(ausflugZiel === 'raid'
       ? raidAdresse(gruppenId, meinName, meineFigur, ausflugTeam)
       : schuhkartonAdresse(gruppenId, ausflugNr, ichFuehre));
     // Teamgröße und Führung zählen nur beim Aufbruch, deshalb nicht in den Abhängigkeiten
-  }, [ausflugZiel, ausflugNr, gruppenId, meinName, meineFigur]);
+  }, [ausflugZiel, ausflugNr, gruppenId, meinName, meineFigur, melde]);
   // Einladen geht immer bis zur vollen Gruppe, auch wenn das gewählte Spiel
   // weniger Plätze hat (Robin, 05.12.2026: „müsste trotzdem einladen können,
   // nur dann das Spiel ändern müssen“) — `passt.art === 'zuviel'` öffnet vor
@@ -681,11 +687,20 @@ export function StartGruppe({
     if (!ichFuehre) {
       // Wer nicht führt, startet nichts — er meldet sich bereit (oder nimmt es zurück).
       if (istEcht) {
+        // Erst die Antwort, dann die Meldung: Sonst legt jemand mit „Du bist bereit“ das Handy weg,
+        // und beim Chef steht weiter „Warte auf …“. Die Sperre zeigt, dass der Tipp angekommen ist.
+        if (beschaeftigt) return;
+        const jetztBereit = !ichBereit;
+        setBeschaeftigt(true);
         void gruppeApi
-          .bereit(!ichBereit)
-          .then(() => echt.neu())
-          .catch(() => undefined);
-        melde(!ichBereit ? t('sg.meldung.duBereit') : t('sg.meldung.duNichtBereit'));
+          .bereit(jetztBereit)
+          .then((sicht) => {
+            if (echt.abruf) echt.setze({ ...echt.abruf, gruppe: sicht });
+            else echt.neu();
+            melde(jetztBereit ? t('sg.meldung.duBereit') : t('sg.meldung.duNichtBereit'));
+          })
+          .catch((e: unknown) => melde(fehlerText(e)))
+          .finally(() => setBeschaeftigt(false));
         return;
       }
       const jetzt = !gruppe.find((m) => m.ich)?.bereit;
@@ -835,10 +850,13 @@ export function StartGruppe({
     if (istEcht) {
       void gruppeApi
         .verlassen()
-        .then(() => echt.neu())
-        .catch(() => undefined);
-      setEingeladen(new Set());
-      melde(t('sg.meldung.verlassen'));
+        .then(() => {
+          setEingeladen(new Set());
+          echt.neu();
+          melde(t('sg.meldung.verlassen'));
+        })
+        // Wer noch drin ist, muss es wissen: Der nächste Start zöge ihn sonst ungefragt an den Tisch.
+        .catch((e: unknown) => melde(fehlerText(e)));
       return;
     }
     setGruppe([ich]);
@@ -857,8 +875,11 @@ export function StartGruppe({
       melde(nurCode ? t('sg.meldung.codeKopiert') : t('sg.meldung.linkKopiert'));
       return;
     }
+    let c = g?.code;
+    const zeigeCode = (bekannt: string): void =>
+      melde(nurCode ? tf('sg.meldung.deinCode', { code: bekannt }) : tf('sg.meldung.deinLink', { link: linkFuer(bekannt) }));
     try {
-      const c = g?.code ?? (await gruppeApi.code()).code;
+      c ??= (await gruppeApi.code()).code;
       setCode(c);
       echt.neu();
       const text = nurCode ? c : linkFuer(c);
@@ -869,10 +890,13 @@ export function StartGruppe({
         melde(nurCode ? tf('sg.meldung.codeKopiertMit', { code: c }) : t('sg.meldung.linkKopiert'));
       } else {
         // Weder Teilen noch Zwischenablage (alte Browser): dann wenigstens zeigen, statt „kopiert“ zu behaupten (codex).
-        melde(nurCode ? tf('sg.meldung.deinCode', { code: c }) : tf('sg.meldung.deinLink', { link: text }));
+        zeigeCode(c);
       }
-    } catch {
-      /* abgebrochen */
+    } catch (e) {
+      // Den Teilen-Dialog zu schließen ist kein Fehler. Alles andere (Browser lehnt ab, Server weg) schon.
+      if ((e as { name?: string } | null)?.name === 'AbortError') return;
+      if (c) zeigeCode(c);
+      else melde(fehlerText(e));
     }
   };
 
@@ -883,7 +907,11 @@ export function StartGruppe({
     void gruppeApi
       .sucheAbbrechen()
       .then(() => echt.neu())
-      .catch(() => undefined);
+      .catch((e: unknown) => {
+        melde(fehlerText(e));
+        // Vielleicht steht der Tisch schon oder die Suche ist doch zu Ende: den echten Stand holen.
+        echt.neu();
+      });
   const mitBotsStarten = (): void => {
     if (!g) return;
     void starteGruppe(g.arena ?? g.modus.spiel, g.arena ? null : g.modus.art, 'bots', false);
@@ -905,6 +933,16 @@ export function StartGruppe({
       onIch={() => setBlatt('emote')}
       podest={regalAn}
     />
+  );
+  const meldungsliste = (
+    <div className="sg-meldungen" aria-live="polite">
+      {meldungen.map((m) => (
+        <div key={m.nr} className="sg-meldung">
+          {m.figur && <img src={portraitVon(m.figur)} alt="" />}
+          <span>{m.text}</span>
+        </div>
+      ))}
+    </div>
   );
   return (
     <div className="sg" data-startseite="neu" data-regal={regalAn || undefined}>
@@ -1059,16 +1097,9 @@ export function StartGruppe({
         </div>
       </div>
 
-      {meldungen.length > 0 && (
-        <div className="sg-meldungen" aria-live="polite">
-          {meldungen.map((m) => (
-            <div key={m.nr} className="sg-meldung">
-              {m.figur && <img src={portraitVon(m.figur)} alt="" />}
-              <span>{m.text}</span>
-            </div>
-          ))}
-        </div>
-      )}
+      {/* Über einem offenen Blatt gehört auch die Meldung an `<body>`: Einladen- und Freundesseite decken alles ab,
+          „Dein Link“ stand sonst unsichtbar dahinter. */}
+      {meldungen.length > 0 && (blatt ? <Ueberlage>{meldungsliste}</Ueberlage> : meldungsliste)}
 
       {echteEinladung && (
         <div className="sg-einladung" role="dialog" aria-label={t('sg.einladung')}>
@@ -1253,6 +1284,11 @@ function beitrittsFehler(fehler: unknown, sonst: string): string {
   if (code === 'startLaeuft') return t('sg.meldung.gruppeStartet');
   if (code === 'gruppeVoll') return t('sg.meldung.gruppeVoll');
   return sonst;
+}
+
+/** Warum eine Handlung in der Gruppe scheiterte: der Satz des Servers, ohne Antwort ein Hinweis auf die Verbindung. */
+function fehlerText(fehler: unknown): string {
+  return fehler instanceof ApiError ? t(fehler.problems?.[0]?.messageKey ?? fehler.messageKey) : t('sg.meldung.verbindung');
 }
 
 /** Laufzeit der Suche als m:ss — „0:07“, „1:12“. */
