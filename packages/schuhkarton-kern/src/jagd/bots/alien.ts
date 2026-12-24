@@ -13,7 +13,7 @@
  */
 import { BAUMASS, GLASMASS, HANDSTART, INNEN, KLAPPEN, RAND, istVerdeckt, klemme } from '../arena.js';
 import type { Aktion, BauwerkSicht, BotKontext, MenschId, MenschSicht, Punkt, Punkt3, RegelteilFabrik, Sicht } from '../typen.js';
-import { ALIEN, DT, MENSCH } from '../werte.js';
+import { ALIEN, BAUWERK, DT, MENSCH } from '../werte.js';
 import { HINAUS, inSpanne, netz, pflichtVon, weit, type Pflichtblick, type Spielblick } from './gemeinsam.js';
 import { ALIENS, BLICK, JAGD, MINISPIEL, type AlienStaerke, type Spanne, type Staerke } from './werte.js';
 
@@ -150,7 +150,13 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
   }
   const amVollenGlas = (s: Sicht, p: Punkt): boolean => s.glaeser.some((g) => g.insassen.length > 0 && weit(g, p) < JAGD.glasnah);
 
-  /** Wen oder was es sich vornimmt: das Nächste, und näher zählt, wer hoch oben ist oder baut. */
+  /** Wie weit die Baustelle ist, an der er steht, 0 bis 1. Wer daran baut, sagt die Sicht dem Alien nicht, also zählt die Nähe. */
+  const bauBei = (s: Sicht, f: MenschSicht): number => Math.max(0, ...s.baustellen.filter((b) => Math.abs(b.ort.y - f.y) < 1 && weit(b.ort, f) < JAGD.amBau).map((b) => {
+    const summe = (zahl: object): number => Object.values(zahl).reduce((a: number, n: number) => a + n, 0);
+    return (summe(b.drin) / summe(BAUWERK[b.art].teile) + b.fortschritt) / 2;
+  }));
+
+  /** Wen oder was es sich vornimmt: das Nächste, und näher zählt, wer hoch oben ist oder baut, am meisten der mit dem weitesten Bau. */
   function waehle(k: BotKontext, m: Merker, s: Sicht): Ziel | null {
     let beste: Ziel | null = null, wert = 14;
     const { hand } = s.alien, meidet = k.zeit < m.meidetBis;
@@ -161,7 +167,7 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
     for (const f of s.menschen) {
       if (!greifbar(f) || (m.schont.get(f.id) ?? 0) > k.zeit || (meidet && amVollenGlas(s, f))) continue;
       const arbeitet = f.zustand === 'baut' || f.zustand === 'befreit' || f.zustand === 'steigt_aus';
-      nimm({ art: 'mensch', id: f.id }, weit(f, hand) - (JAGD.naeherJeEbene * f.y) / 2.5 - (arbeitet ? JAGD.baut : 0) - (f.y >= RAND.y ? JAGD.aufRand : 0));
+      nimm({ art: 'mensch', id: f.id }, weit(f, hand) - (JAGD.naeherJeEbene * f.y) / 2.5 - (arbeitet ? JAGD.baut : 0) - JAGD.weiterBau * bauBei(s, f) - (f.y >= RAND.y ? JAGD.aufRand : 0));
     }
     for (const b of s.bauwerke) {
       const oben = { x: b.ort.x, y: b.ort.y + b.hub, z: b.ort.z };

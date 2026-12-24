@@ -37,6 +37,8 @@ interface Merker {
   neuUm: number;
   /** Seit wann er an einem Übergang (Leiter, Sprung …) ist, null = er läuft. */
   uebergangSeit: number | null;
+  /** Bei diesem Übergang war er schon in der Luft oder an den Sprossen. */
+  hobAb: boolean;
   gesperrt: Map<string, number>;
   /** Bauplätze und Teile, bei denen es nicht ging, und bis wann er sie auslässt. */
   schlecht: Map<string, number>;
@@ -139,7 +141,7 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
   const laune = new Map<BauwerkArt, number>();
 
   const neu = (k: BotKontext, s: Sicht): Merker => ({
-    s, gesehenUm: k.takt, vorhaben: null, weg: [], neuUm: 0, uebergangSeit: null, gesperrt: new Map(), schlecht: new Map(), gefahr: null, flucht: null,
+    s, gesehenUm: k.takt, vorhaben: null, weg: [], neuUm: 0, uebergangSeit: null, hobAb: false, gesperrt: new Map(), schlecht: new Map(), gefahr: null, flucht: null,
     duckt: null, steckt: { x: 0, z: 0, seit: 0, zuletzt: -1 }, steht: { x: 0, z: 0, um: k.zeit }, springt: false, tut: false, tutSeit: 0, tippUm: 0, versatz: { x: 0, z: 0 }, ziel: null, gesehen: new Map(),
   });
   const laufe = ({ k, sitz, m }: Bild, x: number, z: number, springen = false): void => {
@@ -436,22 +438,32 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
     }
     // Ein Übergang. Angekommen ist er, wenn er auf der Höhe des Ziels steht.
     const r = kante.richtung ?? { x: 0, z: 0 };
+    const besetzt = kante.stelle !== undefined && b.ich.klettertAn === null && f.amBoden && umfeldFuer(s, b.ich.id).voll.includes(kante.stelle);
     if (m.uebergangSeit === null) {
       const feder = kante.art === 'feder' && s.bauwerke.some((x) => x.id === kante.bauwerk && x.pauseBis > s.zeit);
-      const wartet = (kante.stelle !== undefined && s.alien.schuettelt !== null) || feder;
+      const wartet = (kante.stelle !== undefined && s.alien.schuettelt !== null) || feder || besetzt;
       if (wartet) { laufe(b, 0, 0); return true; }
       m.uebergangSeit = k.zeit;
+      m.hobAb = false;
     } else if (f.amBoden && Math.abs(f.y - ziel.y) < 0.35 && Math.abs(ziel.y - von.y) > 0.35 && (kante.art !== 'korb' || weit(f, ziel) < 0.4) && k.zeit - m.uebergangSeit > 0.1) {
       m.uebergangSeit = null; m.weg.shift(); return laufeWeg(b);
     } else if (f.amBoden && Math.abs(ziel.y - von.y) <= 0.35 && weit(f, ziel) < 0.5) { m.uebergangSeit = null; m.weg.shift(); return laufeWeg(b); }
-    if (k.zeit - m.uebergangSeit > kante.kosten + 2.2 || (f.amBoden && f.y < von.y - 0.6)) {
+    // Ein anderer war schneller am Seil. Liefe er weiter, stünde er dahinter und bekäme es auch nicht zu fassen, wenn es frei wird.
+    if (besetzt) { verwerfe(m); m.neuUm = 0; return true; }
+    // Das Alien hat es ihm unter den Händen abgerissen. Ohne das drückte er noch Sekunden gegen die Wand, genau unter der Hand.
+    if (kante.bauwerk !== undefined && kante.art !== 'korb' && f.amBoden && !s.bauwerke.some((x) => x.id === kante.bauwerk)) { verwerfe(m); m.neuUm = 0; return true; }
+    // Abgehoben und wieder dort, wo er losging, obwohl er hinaufwollte: daneben. Dann neu suchen, statt die Zeit abzuwarten.
+    const daneben = m.hobAb && f.amBoden && ziel.y - von.y > 0.6 && Math.abs(f.y - von.y) < 0.35 && kante.art !== 'rampe' && kante.art !== 'korb';
+    m.hobAb ||= !f.amBoden;
+    if (daneben || k.zeit - m.uebergangSeit > kante.kosten + 2.2 || (f.amBoden && f.y < von.y - 0.6)) {
       m.gesperrt.set(kennung(stueck.von, kante.nach), k.zeit + WEGE.sperre);
       verwerfe(m); m.neuUm = 0;
       return true;
     }
     if (kante.art === 'korb') {
       const korb = s.bauwerke.find((x) => x.id === kante.bauwerk);
-      if (!korb && f.y < ziel.y - 0.5) { verwerfe(m); m.neuUm = 0; return true; }
+      // Weg, oder ohne ihn losgeflogen: Darunter wartet er umsonst.
+      if (f.y < ziel.y - 0.5 && (!korb || korb.ort.y + korb.hub - f.y > 0.6)) { verwerfe(m); m.neuUm = 0; return true; }
       // Zu dritt hebt er nicht ab. Wer zu viel ist, steigt wieder aus und sucht sich etwas anderes.
       const boden = korb ? korb.ort.y + korb.hub : 0, drin = korb && f.y < ziel.y - 0.5 ? s.menschen.filter((x) => x.imGlas === null && Math.abs(x.y - boden) < 0.6 && weit(x, korb.ort) < 0.8) : [];
       const selbstDrin = drin.some((x) => x.id === b.ich.id), vorIhm = drin.filter((x) => x.id !== b.ich.id && (!selbstDrin || x.id < b.ich.id)).length;

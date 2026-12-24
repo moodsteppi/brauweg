@@ -117,6 +117,8 @@ export const JAGD = {
   gedaechtnis: 6,
   /** Verschiebt die Wahl: Wer oben ist oder baut, zählt so viele Meter näher. */
   naeherJeEbene: 3, baut: 4, aufRand: 12, bauwerk: 6,
+  /** Dazu bis zu so viel, je weiter die Baustelle ist, an der er steht. `amBau`: So nah gehört er dazu. */
+  weiterBau: 4, amBau: 2,
   /** Wen es eben gefangen hat, lässt es nach dem Freikommen so lange in Ruhe. */
   schonzeit: 6,
   /** Um ein volles Glas macht es einen Bogen: höchstens so lange am Stück näher als `glasnah`. */

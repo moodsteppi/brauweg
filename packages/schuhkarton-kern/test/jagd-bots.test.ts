@@ -123,6 +123,18 @@ test('nach der Rückkehr kennt es nur, was es vorher sah: Es sucht dort und nich
   assert.ok(dort >= 6, `nur ${dort} von 12 Mal an der alten Stelle`);
 });
 
+test('von zweien gleich weit weg jagt es den mit dem weiteren Bau', () => {
+  for (const weiter of [0, 1] as const) for (let s = 1; s <= 5; s++) {
+    const r = runde(2, s), { hand } = r.welt.alien, orte = [-3, 3].map((dx) => ({ x: hand.x + dx, y: 0, z: 9.7 }));
+    r.setzeBot(0, true);
+    orte.forEach((o, i) => r.welt.baustellen.push({ id: 900 + i, art: 'leiter', ort: { ...o, z: o.z + 0.8, viertel: 0, hoehe: 2.5 }, von: r.welt.menschen[i]!.id, drin: i === weiter ? { brett: 2, schnur: 1 } : {}, baut: [], fortschritt: i === weiter ? 0.5 : 0, seit: 0 }));
+    const zeilen = mitschrift(r, 0);
+    for (let i = 0; i < 20; i++) { orte.forEach((o, j) => versetze(r.welt.menschen[j]!, o)); r.schritt(); }
+    const ziele = zeilen.flatMap(({ aktion: a }) => (a.art === 'hand' ? [weit(a, orte[weiter]!) < weit(a, orte[1 - weiter]!)] : []));
+    assert.ok(ziele.length > 5 && ziele.every(Boolean), `Startwert ${s}, Bau bei ${weiter}: ${ziele}`);
+  }
+});
+
 test('während es weg ist, führt der Alien-Bot keine Hand', () => {
   const r = runde(1, 4);
   r.setzeBot(0, true);
@@ -283,6 +295,59 @@ test('auf einem Pappdach unter der Plattform bleibt er nicht stehen: Dort kennt 
     assert.ok(f.y > 1.5, 'steht nicht auf dem Dach');
     takte(r, 60);
     assert.ok(f.y < 1 || f.y > 2, `Startwert ${s}: steht noch bei ${f.x} ${f.y} ${f.z}`);
+  }
+});
+
+/** Ein Seil von E1 bis zum Rand und einer, der davorsteht. */
+function amSeil(menschen: 1 | 2, startwert: number): Runde {
+  const r = runde(menschen, startwert);
+  r.welt.bauwerke.push({ id: 900, art: 'hakenseil', ort: { x: 9.25, y: 2.5, z: 0.8, viertel: 2, hoehe: 5 }, seit: 0, wackelt: 0, pauseBis: 0, hub: 0 });
+  versetze(r.welt.menschen[0]!, { x: 9.25, y: 2.5, z: 2 });
+  r.setzeBot(1, true);
+  return r;
+}
+/** Wie lange er höchstens am Stück an einer Stelle steht. */
+function stehtHoechstens(r: Runde, sekunden: number): number {
+  const f = r.welt.menschen[0]!;
+  let ort = { x: f.x, y: f.y, z: f.z }, seit = r.welt.zeit, laengste = 0;
+  for (const bis = r.welt.zeit + sekunden; r.welt.zeit < bis;) {
+    r.schritt();
+    if (Math.hypot(f.x - ort.x, f.y - ort.y, f.z - ort.z) > 0.3) { ort = { x: f.x, y: f.y, z: f.z }; seit = r.welt.zeit; }
+    laengste = Math.max(laengste, r.welt.zeit - seit);
+  }
+  return laengste;
+}
+
+test('reißt das Alien ihm das Seil weg, drückt er nicht weiter gegen die Wand', { skip: ohneBauen }, () => {
+  for (let s = 1; s <= 5; s++) {
+    const r = amSeil(1, s), f = r.welt.menschen[0]!;
+    for (let i = 0; i < 100 && f.klettertAn === null; i++) r.schritt();
+    assert.equal(f.klettertAn, 'bauwerk-900', `Startwert ${s}: will nicht hinauf`);
+    r.welt.bauwerke.length = 0;
+    // Wieder unten sein und sich etwas Neues vornehmen dauert keine zwei Sekunden; vorher waren es fast fünf.
+    const steht = stehtHoechstens(r, 5);
+    assert.ok(steht < 2.5, `Startwert ${s}: ${steht} s`);
+  }
+});
+
+test('ist das Seil besetzt, läuft er nicht dahinter, und wird es frei, kommt er hinauf', { skip: ohneBauen }, () => {
+  for (let s = 1; s <= 5; s++) {
+    const r = amSeil(2, s), [f, anderer] = [r.welt.menschen[0]!, r.welt.menschen[1]!];
+    // Der andere greift das Seil erst, wenn er schon darauf zuläuft: Ist es von Anfang an voll, sucht er ohnehin einen anderen Weg.
+    let besetzt = false, dahinter = 0;
+    for (let i = 0; i < 120; i++) {
+      besetzt ||= f.z < 1.6;
+      if (besetzt) { versetze(anderer, { x: 9.25, y: 4.5, z: 0.95 }); anderer.klettertAn = 'bauwerk-900'; }
+      r.welt.teile.length = 0;
+      r.schritt();
+      if (f.z < 0.6 && Math.abs(f.x - 9.25) < 0.6) dahinter += DT;
+    }
+    assert.ok(besetzt, `Startwert ${s}: will nicht hinauf`);
+    assert.ok(dahinter < 1.5, `Startwert ${s}: steht ${dahinter} s hinter dem Seil`);
+    versetze(anderer, { x: 20, y: 0, z: 5 });
+    // Auf „klettert irgendwo“ zu warten genügt nicht: Auf dem Rückweg nimmt er auch das Netz.
+    for (let i = 0; i < 20 / DT && f.klettertAn !== 'bauwerk-900' && f.ort !== 'frei'; i++) { r.welt.teile.length = 0; r.schritt(); }
+    assert.equal(f.klettertAn, 'bauwerk-900', `Startwert ${s}: kommt nicht hinauf`);
   }
 });
 
