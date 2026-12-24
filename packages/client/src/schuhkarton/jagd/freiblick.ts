@@ -8,12 +8,16 @@
  */
 import { Vector2, Vector3, Vector4, type Material, type Object3D, type PerspectiveCamera } from 'three';
 
+import { INNEN } from '@brauweg/schuhkarton-kern/jagd/arena';
+
 const KOPF = /* glsl */ `
 uniform vec4 uFreiFigur; // Figur aus Sicht der Kamera, w = so viel davor bleibt stehen; 0 = aus
 uniform vec4 uFreiBild;  // Bildgröße in Punkten, halbe Öffnung waagerecht und senkrecht
 uniform vec4 uFreiOben;  // Himmelsrichtung aus Sicht der Kamera, w = Höhe, unter der nichts verschwindet (ab Kamera)
 uniform vec2 uFreiNah;   // Tiefe, bis zu der nichts steht, und ab der alles steht
 uniform vec4 uFreiHand;  // Hand aus Sicht der Kamera, w = weiter weg von ihr steht nichts; 0 = aus
+uniform vec4 uFreiX;     // Achse +x der Arena aus Sicht der Kamera, w = x der Kamera
+uniform vec4 uFreiZ;     // dasselbe für +z
 void freierBlick() {
   float tief = 1.0 / gl_FragCoord.w;
   float korn = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715))));
@@ -26,11 +30,15 @@ void freierBlick() {
   // Knapp vor der Figur ist Schluss, sonst löste sich auf, woran sie lehnt. Von weit oben zählt der Abstand, nicht der Anteil.
   float bis = max(0.9, 1.0 - uFreiFigur.w / weg);
   if (t > bis || dot(p, uFreiOben.xyz) < uFreiOben.w) return;
+  // Die Wände des Kartons bleiben ganz: Streift der Kegel sie von innen, sähe man hinaus.
+  float x = dot(p, uFreiX.xyz) + uFreiX.w, z = dot(p, uFreiZ.xyz) + uFreiZ.w;
+  if (x < WAND_X0 || x > WAND_X1 || z < WAND_Z0) return;
   float weite = mix(0.35, 0.85, clamp(t, 0.0, 1.0));
   float rand = length(p - uFreiFigur.xyz * t) / weite + smoothstep(2.2 * bis - 1.2, bis, t);
   if (rand < 0.72 + 0.28 * korn) discard;
 }
-`;
+`.replace('WAND_X0', (INNEN.x0 + 0.12).toFixed(2)).replace('WAND_X1', (INNEN.x1 - 0.12).toFixed(2)).replace('WAND_Z0', (INNEN.z0 + 0.12).toFixed(2));
+const innen = (p: { x: number; z: number }): boolean => p.x >= INNEN.x0 && p.x <= INNEN.x1 && p.z >= INNEN.z0;
 
 /** So hoch über der Fläche liegt die Mitte der Hand, und so weit um sie herum sieht das Alien etwas von sich (m). */
 const HANDMITTE = 4.5, ARM = 6.5;
@@ -46,7 +54,7 @@ const ARM_RUHT = 3.2;
 export const mitFreiblick = (fragment: string): string => fragment.includes('freierBlick();') ? fragment : fragment.replace(/void\s+main\s*\(\s*(?:void)?\s*\)\s*\{/, (m) => `${KOPF}${m}\n  freierBlick();`);
 
 export class Freiblick {
-  private readonly u = { uFreiFigur: { value: new Vector4(0, 0, -1, 0) }, uFreiBild: { value: new Vector4(1, 1, 1, 1) }, uFreiOben: { value: new Vector4(0, 1, 0, 0) }, uFreiNah: { value: new Vector2(0, 0) }, uFreiHand: { value: new Vector4(0, 0, 0, 0) } };
+  private readonly u = { uFreiFigur: { value: new Vector4(0, 0, -1, 0) }, uFreiBild: { value: new Vector4(1, 1, 1, 1) }, uFreiOben: { value: new Vector4(0, 1, 0, 0) }, uFreiNah: { value: new Vector2(0, 0) }, uFreiHand: { value: new Vector4(0, 0, 0, 0) }, uFreiX: { value: new Vector4(0, 0, 0, 1) }, uFreiZ: { value: new Vector4(0, 0, 0, 1) } };
   private readonly schon = new WeakSet<Material>();
   private readonly v = new Vector3();
 
@@ -98,6 +106,12 @@ export class Freiblick {
     // Die Finger liegen an der Figur an; von ihnen darf nichts davor stehen bleiben.
     f.set(this.v.x, this.v.y, this.v.z, schwebt ? 0.01 : 0.36);
     this.v.set(0, 1, 0).transformDirection(kamera.matrixWorldInverse);
+    // Sind beide im Karton, steht nie eine Wand zwischen ihnen. Von draußen muss der Blick durch sie hindurch; dann zählt die feste Stelle in der Mitte.
+    const drin = innen(kamera.position) && innen(fuss), mitte = (INNEN.x0 + INNEN.x1) / 2;
+    this.v.set(1, 0, 0).transformDirection(kamera.matrixWorldInverse).multiplyScalar(+drin);
+    this.u.uFreiX.value.set(this.v.x, this.v.y, this.v.z, drin ? kamera.position.x : mitte);
+    this.v.set(0, 0, 1).transformDirection(kamera.matrixWorldInverse).multiplyScalar(+drin);
+    this.u.uFreiZ.value.set(this.v.x, this.v.y, this.v.z, drin ? kamera.position.z : mitte);
     // Der Boden unter den Füßen bleibt. Schaut die Kamera von unten herauf, zählt ihre eigene Höhe.
     this.u.uFreiOben.value.set(this.v.x, this.v.y, this.v.z, schwebt ? -1e4 : Math.min(fuss.y + 0.06 - kamera.position.y, -0.3));
   }

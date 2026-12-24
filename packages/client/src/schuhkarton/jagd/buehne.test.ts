@@ -1,5 +1,5 @@
 /** Die Teile, aus denen die Szene sich zusammensetzt, ohne Grafikkarte. */
-import { Group, Mesh, MeshToonMaterial, Object3D, PerspectiveCamera } from 'three';
+import { Group, Mesh, MeshToonMaterial, Object3D, PerspectiveCamera, Vector3, type Vector4 } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { AlienSicht, BauwerkArt, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
@@ -173,6 +173,23 @@ describe('Freiblick', () => {
     expect(s.uniforms.uFreiFigur!.value.w).toBeGreaterThan(0);
     f.stelle(k, null, 800, 400);
     expect(s.uniforms.uFreiFigur!.value.w).toBe(0);
+  });
+  it('lässt die Wände des Kartons stehen, solange Kamera und Figur darin sind', () => {
+    const stoff = new MeshToonMaterial(), f = new Freiblick(), g = new Group();
+    g.add(new Mesh(undefined, stoff)); f.anwenden(g);
+    const s = { uniforms: {} as Record<string, { value: Vector4 }>, fragmentShader: 'void main() {}' };
+    stoff.onBeforeCompile(s as never, null as never);
+    expect(s.fragmentShader).toContain('if (x < 0.12 || x > 23.88 || z < 0.12) return;');
+    // Rechnet wie der Zusatz: Ort aus Sicht der Kamera zurück auf x und z der Arena.
+    const welt = (k: PerspectiveCamera, p: Vector3) => { const q = p.clone().applyMatrix4(k.matrixWorldInverse); return (['uFreiX', 'uFreiZ'] as const).map((n) => { const a = s.uniforms[n]!.value; return a.x * q.x + a.y * q.y + a.z * q.z + a.w; }); };
+    const k = new PerspectiveCamera(70, 2, 0.1, 100);
+    k.position.set(0.45, 2.1, 3.7); k.lookAt(0.3, 1, 0.3);
+    f.stelle(k, { x: 0.3, y: 0, z: 0.3 }, 800, 400);
+    const [x, z] = welt(k, new Vector3(-0.05, 1.4, 2));
+    expect(x).toBeCloseTo(-0.05); expect(z).toBeCloseTo(2);
+    // Steht jemand draußen auf dem Tisch, muss man durch die Wand sehen können.
+    f.stelle(k, { x: -4, y: 0, z: 3 }, 800, 400);
+    expect(welt(k, new Vector3(-0.05, 1.4, 2))).toEqual([12, 12]);
   });
   it('steht auch in einem Stoff nur einmal, der seinen schon hergerichteten Grundstoff aufruft', () => {
     // So ist die Bauvorschau gebaut. Doppelte Namen lehnt die Grafikkarte ab, und die Vorschau fehlt im Bild.

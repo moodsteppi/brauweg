@@ -88,7 +88,27 @@ describe('Kamera des Menschen', () => {
         expect(q.vorn).toBe(true);
         expect(Math.max(Math.abs(q.x), Math.abs(q.y))).toBeLessThan(1);
       }
+      // Rechts außen liegen die Knöpfe; dahinter wäre die Figur wieder weg.
+      expect(imBild(b, seiten, { x, y: 0.6, z }).x).toBeLessThan(0.3);
       expect(Math.min(b.ort.x - INNEN.x0, INNEN.x1 - b.ort.x, b.ort.z - INNEN.z0)).toBeGreaterThan(0.25);
+    }
+  });
+
+  it('mit gehaltenem Stick kommt man aus der Ecke heraus und läuft nicht im Kreis', () => {
+    for (const [ex, ez, gier] of [[0.3, 0.3, Math.PI / 4], [23.7, 0.3, -Math.PI / 4], [0.3, 0.3, 0], [23.7, 0.3, 0], [12, 0.3, 0]] as const) {
+      const k = new Menschkamera();
+      k.neu(gier);
+      const f: { x: number; z: number } = { x: ex, z: ez };
+      laufe(k, 1, () => ({ ...f, winkel: gier }));
+      let gedreht = 0, alt = k.blickgier;
+      for (let t = 0; t < 1.5; t += DT) {
+        const w = stickZuWelt(0, 1, k.blickgier);
+        f.x = Math.min(23.7, Math.max(0.3, f.x + w.x * 5 * DT)); f.z = Math.max(0.3, f.z + w.z * 5 * DT);
+        k.bild(DT, lage({ ...f, winkel: Math.atan2(w.x, w.z), tempo: 5 }));
+        gedreht += Math.abs(Math.atan2(Math.sin(k.blickgier - alt), Math.cos(k.blickgier - alt))); alt = k.blickgier;
+      }
+      expect(Math.hypot(f.x - ex, f.z - ez)).toBeGreaterThan(2.5);
+      expect(gedreht).toBeLessThan(Math.PI);
     }
   });
 
@@ -105,7 +125,7 @@ describe('Kamera des Menschen', () => {
     for (let i = 0; i < 400; i++) {
       k.drehe(-3, 0);
       const b = k.bild(DT, lage({ x: 0.3, z: 0.3 })), d = Math.atan2(Math.sin(b.gier - vorher), Math.cos(b.gier - vorher));
-      expect(Math.abs(d)).toBeLessThan(0.3);
+      expect(Math.abs(d)).toBeLessThan(0.2);
       if (Math.abs(d) > 0.002 && Math.sign(d) !== richtung) { richtung = Math.sign(d); wechsel++; }
       vorher = b.gier;
     }

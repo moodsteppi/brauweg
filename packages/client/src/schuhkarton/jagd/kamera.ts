@@ -65,8 +65,15 @@ const LUFT = 0.3;
 const ENG = 1.2, ENG_GANZ = 0.3, RAUM = 2.4;
 /** So weit neben der Bildmitte darf die Figur stehen; erst was darüber liegt, dreht den Blick mit. Der Weg nach vorn bleibt so im Bild. */
 const SEITLICH = 0.65;
-/** Die andere Seite lohnt erst, wenn sie um so viel näher liegt; sonst pendelte die Kamera in einer Ecke hin und her. */
-const SEITENTREUE = 0.45;
+/** Rechts im Bild liegen die Knöpfe. Muss die Figur dorthin, bleibt sie näher an der Mitte. */
+const SEITLICH_RECHTS = 0.3;
+/**
+ * Links steht die Figur frei, deshalb ist das die Seite der Wahl. Nach rechts geht es erst, wenn der Weg dorthin um so viel
+ * kürzer ist, und zurück, sobald er es kaum noch ist. Der Abstand dazwischen hält die Kamera in einer Ecke vom Pendeln ab.
+ */
+const NACH_RECHTS = 0.5, NACH_LINKS = 0.1;
+/** Bogenmaß je Sekunde. */
+const SCHWENKTEMPO = 7;
 const OEFFNUNG = 62, OEFFNUNG_ENG = 72;
 /** Näher am Kopf füllte die eigene Figur das Bild. */
 export const FIGUR_VERBERGEN = 0.8;
@@ -80,13 +87,13 @@ export class Menschkamera {
   private laenge = ABSTAND;
   private boden = 0;
   private blick: Punkt3 | null = null;
-  /** Um so viel steht die Kamera gerade neben dem Rücken der Figur; das Vorzeichen ist die Seite. */
+  /** Um so viel steht die Kamera gerade neben dem Rücken der Figur; das Vorzeichen ist die Seite: Bei 1 steht die Figur links im Bild. */
   private schwenk = 0;
   private seite: 1 | -1 = 1;
 
   /** Wohin das Bild wirklich schaut. Daran hängt der Stick: Oben am Stick ist oben im Bild, auch wenn sie ausweicht. */
   get blickgier(): number { return kurz(this.gier + this.mitgedreht); }
-  private get mitgedreht(): number { return Math.sign(this.schwenk) * Math.max(0, Math.abs(this.schwenk) - SEITLICH); }
+  private get mitgedreht(): number { return this.schwenk > 0 ? Math.max(0, this.schwenk - SEITLICH) : Math.min(0, this.schwenk + SEITLICH_RECHTS); }
 
   /** Neue Runde, oder die Figur steht plötzlich woanders. */
   neu(gier?: number): void {
@@ -126,7 +133,8 @@ export class Menschkamera {
     const neigung = klemme(this.neigung * (1 - k) + (NEIGUNG_KLETTERN + (this.neigung - NEIGUNG) * 0.7) * k, NEIGUNG_VON, NEIGUNG_BIS);
 
     const soll2 = this.ausweichen(auge, neigung) * (1 - k);
-    this.schwenk = sofort ? soll2 : naehere(this.schwenk, soll2, 5, dt);
+    // Beim Seitenwechsel ist der Weg weit; ungebremst risse es das Bild herum.
+    this.schwenk = sofort ? soll2 : this.schwenk + klemme(naehere(this.schwenk, soll2, 5, dt) - this.schwenk, -SCHWENKTEMPO * dt, SCHWENKTEMPO * dt);
     const r = richtungAus(this.gier + this.schwenk, neigung), frei3 = freierWeg(auge, { x: -r.x, y: -r.y, z: -r.z }, ABSTAND);
     // Heran sofort, sonst steckte sie ein paar Bilder lang in der Wand; zurück langsam, sonst pumpte das Bild an jeder Ecke.
     this.laenge = frei3 < this.laenge ? frei3 : naehere(this.laenge, frei3, 4, dt);
@@ -156,9 +164,9 @@ export class Menschkamera {
       while (w < Math.PI && platz(this.gier + seite * w) < Math.min(RAUM, waagerecht * 0.9)) w += 0.05;
       return w;
     };
-    const hier = suche(this.seite), dort = suche(-this.seite);
-    if (dort < hier - SEITENTREUE) { this.seite = this.seite === 1 ? -1 : 1; return this.seite * dort * not; }
-    return this.seite * hier * not;
+    const links = suche(1), rechts = suche(-1);
+    this.seite = rechts < links - (this.seite === 1 ? NACH_RECHTS : NACH_LINKS) ? -1 : 1;
+    return this.seite * (this.seite === 1 ? links : rechts) * not;
   }
 
   /** Worunter sie nicht darf: die Fläche, auf der die Figur steht, sonst schaute sie von unten durch deren Pappe. */
