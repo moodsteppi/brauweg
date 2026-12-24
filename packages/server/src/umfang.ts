@@ -108,7 +108,7 @@ export const FUNKTIONEN = [
 export type Funktion = (typeof FUNKTIONEN)[number];
 
 /**
- * Echtzeitspiele ohne API-Route und ohne Eintrag in der Registry. Gesperrt werden sie, indem index.ts ihr
+ * Echtzeitspiele ohne API-Route und ohne Eintrag in der Registry. Gesperrt werden sie, indem umfang-gateways.ts ihr
  * Gateway gar nicht erst anmeldet; in FUNKTIONEN verlangte die Prüfung eine Route, die es nicht gibt.
  * Ohne `UMFANG` (staging) an, in der Produktion aus, bis die Kennung dort in der Liste steht.
  */
