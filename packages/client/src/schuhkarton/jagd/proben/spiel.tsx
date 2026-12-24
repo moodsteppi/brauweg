@@ -10,6 +10,7 @@ import { createRoot } from 'react-dom/client';
 import { Vector3, type Camera } from 'three';
 
 import type { Aktion, BauwerkArt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { TITEL } from '@brauweg/schuhkarton-kern/jagd/wertung';
 
 import '@fontsource-variable/nunito';
 import '../../../styles.css';
@@ -68,10 +69,9 @@ function Ende(): ReactNode {
   s.uhr = { ...s.uhr, phase: 'ende', rest: 96 };
   s.ergebnis = { sieger, grund: sieger === 'alien' ? 'zeitUm' : 'entkommen' };
   if (sieger === 'menschen') { s.stand[0]!.lage = 'frei'; s.stand[1]!.lage = 'frei'; s.entkommen = 2; insGlas(s, 2, 0, true); } else insGlas(s, 1, 0);
-  s.zusatz.wertung = { auszeichnungen: [
-    { art: 'a', sitz: 1, titel: { de: 'Schnellste Leiter', en: 'Fastest ladder' }, wert: 1 }, { art: 'b', sitz: 2, titel: { de: 'Beste Helferin aus dem Glas', en: 'Best helper at the jars' }, wert: 2 },
-    { art: 'c', sitz: 3, titel: { de: 'Meiste Teile', en: 'Most parts' }, wert: 9 }, { art: 'd', sitz: 0, titel: { de: 'Schnellste Hand', en: 'Fastest hand' }, wert: 3 },
-  ] };
+  // Echte Titel aus dem Kern, darunter die längsten: Ausgedachte zeigten hier einen Umbruch, den es im Spiel nie gibt.
+  s.zusatz.wertung = { auszeichnungen: ([['laengsteUngefangen', 1], ['meisteBefreiungen', 2], ['hoechsterSprung', 3], ['schnellsterFang', 0]] as const)
+    .map(([art, sitz]) => ({ art, sitz, titel: { ...TITEL[art] }, wert: 1 })) };
 
   return <div className="sk"><Ergebnis sicht={s} gastgeber={wahl.has('gast') ? namen[2]! : null} onNochmal={melde('nochmal')} onVerlassen={melde('verlassen')} /></div>;
 }
