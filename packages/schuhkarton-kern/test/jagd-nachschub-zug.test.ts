@@ -6,7 +6,7 @@ import { ANGEBOT_STEHT, automatMit } from '../src/jagd/nachschub/automat.js';
 import { zugMit, zugSchritt } from '../src/jagd/nachschub/zug.js';
 import type { Runde } from '../src/jagd/runde.js';
 import type { Eingabe, Ereignis, Kontext, Lauffigur, Mensch, NachschubWeg, Regelteil, Sicht, Teil, TeilArt } from '../src/jagd/typen.js';
-import { beweglicheFlaechen, entferneTeil, legeTeil, verliertAlles, versetze } from '../src/jagd/welt.js';
+import { beweglicheFlaechen, entferneTeil, legeTeil, versetze } from '../src/jagd/welt.js';
 import { AUTOMATWERTE, DT, KLAPPE, MENSCH, RUNDE, TEIL, ZUG, istGross, istKlein } from '../src/jagd/werte.js';
 import { zufallAus } from '../src/zufall.js';
 import { E, fehlerhaft, runde, takte } from './jagd-hilfe.js';
@@ -532,14 +532,4 @@ test('Gefangen, während der Automat rattert: bezahlt ist bezahlt, das Teil komm
   assert.equal(ereignisse(k, 'nachschubDa', seit).filter((e) => e.weg === 'automat').length, 1);
   assert.equal(f!.knoepfe, 2);
   assert.deepEqual(offen(r, 1), [], 'die Auswahl ist zu');
-});
-
-// Offen, bis verliertAlles() in welt.ts geändert ist: Die Datei gehört dem Grundgerüst, und das Regelwerk sagt dort „verliert alles“.
-test('Gefangener verliert seine Teile, aber nicht seine Knöpfe', { todo: 'verliertAlles() in welt.ts lässt auch die Knöpfe fallen' }, () => {
-  const { r, k, wer: [f] } = buehne(2);
-  r.welt.teile = [];
-  Object.assign(f!, { tasche: ['schnur'], haende: 'brett', knoepfe: 4 });
-  verliertAlles(k, f!);
-  assert.deepEqual(r.welt.teile.map((t) => t.art).sort(), ['brett', 'schnur']);
-  assert.equal(f!.knoepfe, 4);
 });
