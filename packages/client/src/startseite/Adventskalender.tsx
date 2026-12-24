@@ -310,14 +310,19 @@ function HeuteTuer({
   const [geradeAuf, setGeradeAuf] = useState(false);
   // Laeuft gerade Robins Tuer-Film (A1)? Dann ersetzt er das Aufschwingen der gezeichneten Tuer.
   const [film, setFilm] = useState<'webm' | 'mp4' | null>(null);
+  // Sicherung: Startet der Film nicht (Stromsparmodus, kein Autoplay), kommt das Bild trotzdem.
+  // Als Effekt, damit die Uhr beim Abbau mitgeht — sonst setzt sie Zustand an einer Tuer, die es nicht mehr gibt.
+  useEffect(() => {
+    if (!film) return;
+    const uhr = window.setTimeout(() => setFilm(null), 2500);
+    return () => window.clearTimeout(uhr);
+  }, [film]);
   const oeffne = () => {
     if (offen) return;
     setOffen(true);
     setGeradeAuf(true);
     if (KALENDER_BILDER.oeffnen) {
       setFilm(filmFassung());
-      // Sicherung: Startet der Film nicht (Stromsparmodus, kein Autoplay), kommt das Bild trotzdem.
-      window.setTimeout(() => setFilm(null), 2500);
     }
     merkeKalenderGesehen(tuer.tag);
     meldeKalenderTuer(tuer.tag);
@@ -490,6 +495,13 @@ export function Adventskalender({
   const heute = sicht.tueren.find((tuer) => tuer.zustand === 'heute' && !!tuer.spiel);
   const morgen = sicht.tueren.find((tuer) => tuer.zustand === 'morgen');
   const [wackelt, setWackelt] = useState<number | null>(null);
+  // Als Effekt, damit die Uhr beim Abbau mitgeht: Im Testlauf feuerte sie sonst
+  // nach dem Ende der Umgebung („window is not defined“ ausserhalb der Tests).
+  useEffect(() => {
+    if (wackelt === null) return;
+    const uhr = window.setTimeout(() => setWackelt(null), 500);
+    return () => window.clearTimeout(uhr);
+  }, [wackelt]);
   // Bis die Tuer von heute aufgemacht ist, bleibt auch ihr Tuerchen in der
   // Wand zu — sonst schaute das Spiel schon an der Kante heraus.
   const [heuteAuf, setHeuteAuf] = useState(() => !!heute && kalenderGesehen() >= heute.tag);
@@ -512,7 +524,6 @@ export function Adventskalender({
       return;
     }
     setWackelt(tuer.tag);
-    window.setTimeout(() => setWackelt((w) => (w === tuer.tag ? null : w)), 500);
   };
 
   return createPortal(

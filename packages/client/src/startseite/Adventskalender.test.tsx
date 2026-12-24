@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import type { KalenderSicht } from '../api';
@@ -23,7 +23,39 @@ const SICHT: KalenderSicht = {
 };
 
 beforeEach(() => window.localStorage.clear());
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+/*
+ * Eine Uhr, die den Abbau ueberlebt, feuert im Testlauf nach dem Ende der
+ * Umgebung: „window is not defined“, gemeldet ausserhalb jedes Tests.
+ */
+it.each([
+  ['Wackeln eines geschlossenen Tuerchens', 'Türchen 4', '.ak-wackel', 500],
+  ['Film der Tuer von heute', 'Türchen 2 öffnen', '.ak-film-laeuft', 2500],
+])('%s: die Uhr endet von selbst und wird beim Abbau abgeraeumt', async (_was, knopf, zeichen, dauer) => {
+  const { api } = await import('../api');
+  vi.spyOn(api, 'kalender').mockRejectedValue(new Error('offline'));
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+  render(<Adventskalender sicht={SICHT} onZu={vi.fn()} onSpielen={vi.fn()} />);
+  fireEvent.click(screen.getByRole('button', { name: knopf }));
+  expect(document.querySelector(zeichen)).not.toBeNull();
+  act(() => vi.advanceTimersByTime(dauer));
+  expect(document.querySelector(zeichen)).toBeNull();
+  cleanup();
+
+  window.localStorage.clear();
+  vi.clearAllTimers();
+  render(<Adventskalender sicht={SICHT} onZu={vi.fn()} onSpielen={vi.fn()} />);
+  const vorher = vi.getTimerCount();
+  fireEvent.click(screen.getByRole('button', { name: knopf }));
+  expect(vi.getTimerCount()).toBeGreaterThan(vorher);
+  cleanup();
+  expect(vi.getTimerCount()).toBe(0);
+});
 
 it('oeffnet die Tuer von heute erst auf Tippen und startet dann das Spiel', () => {
   const onSpielen = vi.fn();
