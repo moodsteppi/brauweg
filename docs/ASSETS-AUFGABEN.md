@@ -74,7 +74,7 @@ zu unterscheiden, und keines wird mit `pokal.png` oder `muenze.png` verwechselt.
 
 **Wozu:** Der gemalte Vollbild-Hintergrund des Aufgaben-Bildschirms. Heute läuft
 er ohne eigenen Hintergrund; die übrigen Hub-Bereiche haben je einen
-(`bg-shop.webp`, `bg-clan.webp`, `bg-profil.webp`, `bg-blatt.webp`).
+(`bg-shop.webp`, `bg-clan.webp`, `bg-profil.webp`).
 
 **Motiv:** Eine Anschlagtafel oder ein Aushang an einer Wirtshauswand von außen
 — Holz, ein paar Nägel, warmes Tageslicht von schräg oben. **Kein Alkohol**,
