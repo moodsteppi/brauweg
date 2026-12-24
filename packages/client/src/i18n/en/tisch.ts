@@ -142,4 +142,9 @@ export default {
   'tisch.einladen.schliessen': 'Done',
   'tisch.vertreten.knopf': 'Bot takes over',
   'tisch.vertreten.an': 'Bot is playing for you',
+
+  // Austeilen (DealCeremony.tsx)
+  'tisch.geben.mischen.eins': 'Collecting · Shuffling · {n} card',
+  'tisch.geben.mischen.mehr': 'Collecting · Shuffling · {n} cards',
+  'tisch.geben.austeilen': 'Dealing…',
 } satisfies Woerterbuch;

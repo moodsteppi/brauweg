@@ -61,7 +61,7 @@ export default {
   'profil.loeschen.neuerCode': 'Send new code',
   'profil.loeschen.code': 'Send code',
   'profil.loeschen.codeFeld': 'Code from the email',
-  'profil.loeschen.wort': 'Type LÖSCHEN to confirm',
+  'profil.loeschen.wort': 'Type DELETE to confirm',
   'profil.loeschen.behalten': 'Keep',
   'profil.loeschen.laeuft': 'Deleting…',
   'profil.loeschen.endgueltig': 'Delete forever',

@@ -18,6 +18,8 @@
  * Pixelzahl an zehn Stellen wiederholt werden muss.
  */
 
+import { t } from './i18n';
+
 /** Schliessen, ablehnen, herausnehmen: ein Kreuz. */
 export function Kreuz({ className }: { className?: string }): React.JSX.Element {
   return (
@@ -259,7 +261,7 @@ export function Spieler({ className }: { className?: string }): React.JSX.Elemen
       className={`zeichen zeichen-spieler${className ? ` ${className}` : ''}`}
       viewBox="0 0 24 24"
       role="img"
-      aria-label="Spieler"
+      aria-label={t('lobby.spieler')}
     >
       <g fill="currentColor" transform="translate(0 -1.1)">
         <g opacity="0.55">

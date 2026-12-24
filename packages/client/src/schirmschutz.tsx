@@ -25,6 +25,8 @@
 
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 
+import { t } from './i18n';
+
 const SPERRE = 'brauweg.neugeladen';
 /** Innerhalb dieser Zeit wird nicht ein zweites Mal von selbst neu geladen. */
 const SPERRFRIST_MS = 30_000;
@@ -75,7 +77,7 @@ export class Schirmschutz extends Component<{ children: ReactNode }, Zustand> {
   override state: Zustand = { fehler: null };
 
   static getDerivedStateFromError(fehler: unknown): Zustand {
-    return { fehler: fehler ?? new Error('Unbekannter Fehler') };
+    return { fehler: fehler ?? new Error(t('app.fehler.unbekannt')) };
   }
 
   override componentDidCatch(fehler: unknown, info: ErrorInfo): void {
@@ -106,7 +108,7 @@ export class Schirmschutz extends Component<{ children: ReactNode }, Zustand> {
           color: '#f3e6c8',
         }}
       >
-        <p style={{ fontSize: '1.15rem', fontWeight: 700, margin: 0 }}>Hier ist gerade etwas hängen geblieben.</p>
+        <p style={{ fontSize: '1.15rem', fontWeight: 700, margin: 0 }}>{t('app.fehler')}</p>
         <button
           type="button"
           onClick={() => window.location.reload()}
@@ -120,7 +122,7 @@ export class Schirmschutz extends Component<{ children: ReactNode }, Zustand> {
             color: '#3b2410',
           }}
         >
-          Neu laden
+          {t('app.neuLaden')}
         </button>
         <p style={{ fontSize: '0.75rem', opacity: 0.6, margin: 0, maxWidth: '22rem', wordBreak: 'break-word' }}>
           {text.slice(0, 300)}

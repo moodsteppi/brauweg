@@ -253,4 +253,22 @@ export default {
   'schnell.auswahl.fehlerSpeichern': 'Deine Auswahl ließ sich nicht speichern.',
   'schnell.auswahl.wartende.eins': '{n} wartet gerade',
   'schnell.auswahl.wartende.mehr': '{n} warten gerade',
+
+  // Rahmen der App: Laden, Fehlerfläche, Feedback (nur staging)
+  'app.einenMoment': 'Einen Moment…',
+  'app.laedt': 'Wird geladen…',
+  'app.laedtSpiel': '{spiel} wird geladen…',
+  'app.laedtEisscholle': 'Die Eisscholle wird geladen…',
+  'app.fehler': 'Hier ist gerade etwas hängen geblieben.',
+  'app.fehler.unbekannt': 'Unbekannter Fehler',
+  'app.neuLaden': 'Neu laden',
+  'feedback.geben': 'Feedback geben',
+  'feedback.titel': 'Feedback',
+  'feedback.bild': 'Screenshot',
+  'feedback.frage': 'Was ist das Problem?',
+  'feedback.fehler': 'Konnte nicht gesendet werden.',
+  'feedback.danke': 'Danke, angekommen!',
+  'feedback.abbrechen': 'Abbrechen',
+  'feedback.sendet': 'Sende…',
+  'feedback.absenden': 'Absenden',
 } satisfies Woerterbuch;

@@ -1,5 +1,8 @@
 import { useCallback, useId } from 'react';
 
+import { t } from './i18n';
+import { tf } from './i18n/einsetzen';
+
 /**
  * Gemeinsame Hub-Bausteine (Szene, Banner, Statistik A) — und seit dem
  * 22.09.2026 die Auswahl-Kachel (ganz unten).
@@ -212,7 +215,7 @@ export type AuswahlEintrag = {
 function AuswahlPunkte({ stufe, id }: { stufe: number; id: string }): React.JSX.Element {
   const n = Math.max(0, Math.min(5, Math.round(stufe)));
   return (
-    <span className="aw-badge" id={id} role="img" aria-label={`Stufe ${n} von 5`}>
+    <span className="aw-badge" id={id} role="img" aria-label={tf('auswahl.stufe', { n })}>
       {Array.from({ length: 5 }, (_, i) => (
         <i key={i} className={i < n ? 'is-an' : undefined} />
       ))}
@@ -415,8 +418,8 @@ export function AuswahlFilter({
   chips,
   chip,
   onChip,
-  platzhalter = 'Suchen…',
-  label = 'Auswahl durchsuchen',
+  platzhalter = t('auswahl.suchen'),
+  label = t('auswahl.durchsuchen'),
 }: {
   suchtext: string;
   onSuchtext: (text: string) => void;
@@ -438,7 +441,7 @@ export function AuswahlFilter({
         onChange={(e) => onSuchtext(e.target.value)}
       />
       {chips && chips.length > 0 && (
-        <div className="aw-chips" role="group" aria-label="Filter">
+        <div className="aw-chips" role="group" aria-label={t('auswahl.filter')}>
           {chips.map((c) => (
             <button
               key={c.kennung}

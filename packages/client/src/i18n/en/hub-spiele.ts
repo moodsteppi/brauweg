@@ -134,4 +134,12 @@ export default {
   'spielwahl.favorit.fehler': 'Couldn’t save the favourite. Please try again in a moment.',
   'spielwahl.uebersicht.knopf': 'Overview: trophies, leaderboard, equipment',
   'spielwahl.uebersicht.zurueck': 'Back to the game',
+
+  // Auswahlraster (hub.tsx) und gesperrte Spielpakete (inhaltspakete.ts)
+  'auswahl.stufe': 'Level {n} of 5',
+  'auswahl.suchen': 'Search…',
+  'auswahl.durchsuchen': 'Search the selection',
+  'auswahl.filter': 'Filter',
+  'inhaltspaket.gesperrt': 'Not unlocked',
+  'inhaltspaket.imShop': '{preis} coins · See the shop: “Game Packs”',
 } satisfies Woerterbuch;

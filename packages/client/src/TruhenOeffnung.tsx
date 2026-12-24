@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Grad } from './api';
-import { zahl as inSprache } from './i18n';
+import { t, zahl as inSprache } from './i18n';
+import { tf } from './i18n/einsetzen';
 import { spiele } from './klang';
 import { truhenBild } from './truhenbild';
 import { TRUHEN_STIL, TRUHEN_ZEIT } from './truhen-ablauf';
@@ -103,7 +104,7 @@ export function TruhenOeffnung({ grad, muenzen, onFertig }: { grad: Grad; muenze
   const klasse = `truhe-oeffnung grad-${grad} ist-${phase}${weniger ? ' ist-ruhig' : ''}${ersatz ? ' ist-ersatz' : ''}`;
   return <div className={klasse}
     style={{ '--glut': stil.licht, '--verzoegerung': `${TRUHEN_ZEIT.belohnung}s` } as React.CSSProperties}
-    ref={dialog} tabIndex={-1} role="dialog" aria-modal="true" aria-label={`${stil.name} öffnen`} aria-describedby="truhe-bedienhinweis" onClick={tippen}
+    ref={dialog} tabIndex={-1} role="dialog" aria-modal="true" aria-label={tf('truhenoeffnung.aria', { truhe: stil.name })} aria-describedby="truhe-bedienhinweis" onClick={tippen}
     onKeyDown={e => {
       // Der Dialog hat genau einen bedienbaren Knopf; Tab darf nicht ins verdeckte Hub wandern.
       if (e.key === 'Tab') { e.preventDefault(); knopf.current?.focus(); }
@@ -117,22 +118,22 @@ export function TruhenOeffnung({ grad, muenzen, onFertig }: { grad: Grad; muenze
         <video ref={auf} className="truhe-film-auf" src={film(grad, 'auf')} muted playsInline preload="auto" onError={kaputt} />
       </> : <img className="truhe-ersatz" src={phase === 'zu' ? truhenBild(grad) : (weniger ? offenBild(grad) : truhenBild(grad))} alt="" draggable={false} />}
     </div>
-    <header className="truhe-titel"><span>DEINE BELOHNUNG</span><h2>{stil.name}</h2></header>
+    <header className="truhe-titel"><span>{t('truhenoeffnung.kopf')}</span><h2>{stil.name}</h2></header>
     <div className="truhe-belohnung" aria-hidden="true">
       <div className="truhe-karte">
         <i className="truhe-karte-strahlen" />
         <img className="truhe-haufen" src={haufenBild(grad)} alt="" draggable={false} />
         <strong className="truhe-betrag">×<MuenzenZahl wert={muenzen} aktiv={phase !== 'zu'} weniger={weniger} /></strong>
-        <span className="truhe-art">Münzen</span>
+        <span className="truhe-art">{t('truhenoeffnung.muenzen')}</span>
       </div>
     </div>
-    <p className="truhe-ansage" role="status">{phase === 'fertig' ? `${inSprache(muenzen)} Münzen erhalten` : ''}</p>
+    <p className="truhe-ansage" role="status">{phase === 'fertig' ? tf('truhenoeffnung.erhalten', { n: inSprache(muenzen) }) : ''}</p>
     <div className="truhe-unten">
       <button ref={knopf} className="truhe-weiter" aria-disabled={phase === 'auf'}
         onClick={e => { e.stopPropagation(); tippen(); }}>
-        {phase === 'zu' ? 'Truhe öffnen' : phase === 'fertig' ? 'Weiter' : 'Wird geöffnet…'}
+        {t(phase === 'zu' ? 'truhenoeffnung.oeffnen' : phase === 'fertig' ? 'truhenoeffnung.weiter' : 'truhenoeffnung.laeuft')}
       </button>
-      <p className="truhe-hinweis" id="truhe-bedienhinweis">{phase === 'zu' ? 'Tippe auf die Truhe' : phase === 'fertig' ? 'Deine Belohnung ist gutgeschrieben' : 'Deine Belohnung kommt zum Vorschein'}</p>
+      <p className="truhe-hinweis" id="truhe-bedienhinweis">{t(`truhenoeffnung.hinweis.${phase}`)}</p>
     </div>
   </div>;
 }

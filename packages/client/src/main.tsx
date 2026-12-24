@@ -6,6 +6,8 @@ import { api } from './api';
 import { merkeHerkunft } from './herkunft';
 import { meldeBesuch } from './statistik-ereignis';
 import { installiereDruckabbruch } from './druckabbruch';
+import { t } from './i18n';
+import { tf } from './i18n/einsetzen';
 import { FeedbackWidget } from './FeedbackWidget';
 import { EinwilligungsBanner } from './EinwilligungsBanner';
 import { Schirmschutz, horcheAufNachladefehler } from './schirmschutz';
@@ -302,8 +304,8 @@ const werkzeug = devCup ? (
 createRoot(root).render(
   <StrictMode>
     <Schirmschutz>
-    {window.location.pathname === '/tanks-online' ? (<Suspense fallback={<p>BroTanks Online wird geladen…</p>}><TanksOnline /></Suspense>) : window.location.pathname === '/ice-clash' ? (<Suspense fallback={<p>Die Eisscholle wird geladen…</p>}><IceClash /></Suspense>) : window.location.pathname === '/schuhkarton' ? (<Suspense fallback={<p>Schuhkarton wird geladen…</p>}><Schuhkarton /></Suspense>) : window.location.pathname === '/broremote' ? (
-      <Suspense fallback={<p className="muted">BroRemote wird geladen…</p>}><BroRemote /></Suspense>
+    {window.location.pathname === '/tanks-online' ? (<Suspense fallback={<p>{tf('app.laedtSpiel', { spiel: 'BroTanks Online' })}</p>}><TanksOnline /></Suspense>) : window.location.pathname === '/ice-clash' ? (<Suspense fallback={<p>{t('app.laedtEisscholle')}</p>}><IceClash /></Suspense>) : window.location.pathname === '/schuhkarton' ? (<Suspense fallback={<p>{tf('app.laedtSpiel', { spiel: t('schuhkarton.titel') })}</p>}><Schuhkarton /></Suspense>) : window.location.pathname === '/broremote' ? (
+      <Suspense fallback={<p className="muted">{tf('app.laedtSpiel', { spiel: 'BroRemote' })}</p>}><BroRemote /></Suspense>
     ) : werkzeug ? (
       <Suspense fallback={<p className="muted">Werkzeug wird geladen…</p>}>{werkzeug}</Suspense>
     ) : (

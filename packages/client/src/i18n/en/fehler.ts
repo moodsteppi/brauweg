@@ -125,9 +125,8 @@ export default {
   'error.spielGesperrt': 'This game is still behind an Advent calendar door today.',
   'error.loeschcodeFalsch': 'The code is wrong or has expired.',
   'error.loeschcodeUnnoetig': "This account doesn't use a deletion code.",
-  // Der Server prüft das deutsche Wort wörtlich (LOESCH_WORT in
-  // server/src/auth/loeschen.ts) — deshalb bleibt es auch hier deutsch.
-  'error.loeschBestaetigungFehlt': 'Type LÖSCHEN to confirm.',
+  // Muss in LOESCH_WOERTER stehen (server/src/auth/loeschen.ts): Der Server vergleicht wörtlich.
+  'error.loeschBestaetigungFehlt': 'Type DELETE to confirm.',
   'error.selbstBlockieren': "You can't block yourself.",
   'error.selbstMelden': "You can't report yourself.",
   'error.blockiert': "That's not possible between you two - one of you has blocked the other.",

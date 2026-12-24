@@ -8,6 +8,9 @@
 
 import { useEffect } from 'react';
 
+import { t } from './i18n';
+import { tn } from './i18n/einsetzen';
+
 import { CardBack } from './CardFace';
 import type { Deck } from './decks';
 import type { Slot } from './tisch';
@@ -80,9 +83,9 @@ export function DealCeremony({
       <div className="doko-deal-glow" />
       <p className="doko-deal-label">
         <span className="doko-deal-label-mix">
-          Sammeln · Mischen · {deckSize} {deckSize === 1 ? 'Karte' : 'Karten'}
+          {tn('tisch.geben.mischen', deckSize)}
         </span>
-        <span className="doko-deal-label-deal">Austeilen…</span>
+        <span className="doko-deal-label-deal">{t('tisch.geben.austeilen')}</span>
       </p>
 
       <div className="doko-deal-stage">

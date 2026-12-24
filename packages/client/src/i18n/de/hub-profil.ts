@@ -61,7 +61,7 @@ export default {
   'profil.loeschen.neuerCode': 'Neuen Code schicken',
   'profil.loeschen.code': 'Code schicken',
   'profil.loeschen.codeFeld': 'Code aus der Mail',
-  // Das Wort bleibt in jeder Sprache LÖSCHEN: Der Server vergleicht es wörtlich (LOESCH_WORT in auth/loeschen.ts).
+  // Das Wort in Großbuchstaben muss in LOESCH_WOERTER stehen (server/src/auth/loeschen.ts): Der Server vergleicht wörtlich.
   'profil.loeschen.wort': 'Tippe LÖSCHEN ein, um zu bestätigen',
   'profil.loeschen.behalten': 'Behalten',
   'profil.loeschen.laeuft': 'Wird gelöscht…',

@@ -72,6 +72,8 @@ const DATEIEN = {
   'kampf-faehigkeit': ['kampf-faehigkeit'],
 } as const;
 
+import { t } from './i18n';
+
 export type Klangname = keyof typeof DATEIEN;
 
 /**
@@ -80,19 +82,21 @@ export type Klangname = keyof typeof DATEIEN;
  * Steht hier und nicht im Katalog auf dem Server, aus demselben Grund wie bei
  * Szenerien und Blättern: **Der Server kennt Kennung und Preis, nie das
  * Aussehen** — und wie etwas heißt, gehört zum Aussehen.
+ *
+ * Namen als Getter: Die Liste entsteht einmal beim Laden, die Sprache kann danach wechseln.
  */
 export const PAKET_NAMEN: Record<string, string> = {
-  grund: 'Grundklang',
-  glas: 'Glas',
+  get grund() { return t('klang.paket.grund'); },
+  get glas() { return t('klang.paket.glas'); },
 };
 
 /** Und wie die Musikstücke heißen. Dateiname ist `musik-<kennung>.mp3`. */
 export const MUSIK_NAMEN: Record<string, string> = {
-  stube: 'Wirtsstube',
-  wiese: 'Wiesenlied',
-  traeume: 'Traumfeld',
-  dorf: 'Dorfruinen',
-  werkstatt: 'Werkstattwalzer',
+  get stube() { return t('klang.musik.stube'); },
+  get wiese() { return t('klang.musik.wiese'); },
+  get traeume() { return t('klang.musik.traeume'); },
+  get dorf() { return t('klang.musik.dorf'); },
+  get werkstatt() { return t('klang.musik.werkstatt'); },
 };
 
 /**
