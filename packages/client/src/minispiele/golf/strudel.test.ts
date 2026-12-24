@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { type Karte, type ZoneStrudel, abstandQuadrat, segmenteVon } from './karte';
 import { KARTEN } from './karten/index';
@@ -141,17 +141,6 @@ function laufeAn(karte: Karte, zone: ZoneStrudel, mod: Lochmodifikatoren = OHNE_
   }
   return { anlaeufe, laengste };
 }
-
-/*
- * Nach jedem Test einmal die Ereignisschleife drehen (23.12.2026). Die Tests
- * hier rechnen synchron und laufen ohne Luft hintereinander; vitest liest die
- * Antworten auf seine Fortschrittsmeldungen dann erst am Ende der Datei. Dauert
- * die ganze Datei auf einem belegten Rechner ueber 60 s, meldet es „Timeout
- * calling onTaskUpdate" und endet mit Exit-Code 1, obwohl alle Tests bestanden
- * sind (nachgestellt: 34 von 34 gruen, Exit 1). In der CI braucht die Datei
- * 15 bis 26 s — seit Server und Client dort gleichzeitig laufen, zu knapp.
- */
-afterEach(() => new Promise<void>((weiter) => setImmediate(weiter)));
 
 const MIT_STRUDEL = KARTEN.filter((k) => strudelVon(k).length > 0);
 
