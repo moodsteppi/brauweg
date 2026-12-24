@@ -11,6 +11,14 @@ import { Uebung } from './Uebung';
 
 const ROLLEN = ['mensch', 'alien'] as const;
 
+const ABLAGE = 'schuhkarton-anleitung';
+/** Von selbst kommt die Anleitung nur beim ersten Mal. */
+export function anleitungGesehen(): boolean {
+  // Ohne Ablage käme sie bei jedem Besuch wieder; dann lieber gar nicht von selbst.
+  try { return localStorage.getItem(ABLAGE) !== null; } catch { return true; }
+}
+export function merkeAnleitung(): void { try { localStorage.setItem(ABLAGE, '1'); } catch { /* siehe oben */ } }
+
 export function Anleitung({ rolle: erste, danachSpiel, onFertig }: {
   rolle: Rolle;
   /** Der letzte Knopf führt ins Spiel statt zurück. */

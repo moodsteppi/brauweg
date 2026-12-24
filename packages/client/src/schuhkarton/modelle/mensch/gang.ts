@@ -1,6 +1,6 @@
 /**
  * Der Gang. Ein aufgesetzter Fuß wird genau um den Weg zurückgeschoben, den die Figur in diesem Bild
- * macht; deshalb rutscht er nicht, auch nicht beim Beschleunigen, in Kurven oder rückwärts beim Ziehen.
+ * macht; deshalb rutscht er nicht, auch nicht beim Beschleunigen, in Kurven oder rückwärts.
  * Schrittlänge und Takt folgen dem Tempo.
  */
 import type { Koerperbau } from './figuren';
@@ -24,10 +24,6 @@ export interface Gangart {
 
 export const GANGARTEN = {
   laufen: { boden: [0.6, 0.36], weite: [0.4, 0.4, 1.3], hub: 0.3, spur: 0.8, sprint: { ab: 3, voll: 4, boden: 0.2, weite: 1.4 } },
-  schleichen: { boden: [0.66, 0.62], weite: [0.62, 0.35, 1.05], hub: 0.42, spur: 0.75 },
-  ziehen: { boden: [0.68, 0.6], weite: [0.42, 0.3, 0.9], hub: 0.16, spur: 1.35 },
-  tragen: { boden: [0.62, 0.42], weite: [0.36, 0.34, 1.0], hub: 0.24, spur: 1.1 },
-  rennen: { boden: [0.42, 0.3], weite: [0.6, 0.26, 1.4], hub: 0.55, spur: 0.7 },
   brett: { boden: [0.62, 0.42], weite: [0.36, 0.34, 1.0], hub: 0.26, spur: 1, sprint: { ab: 2.4, voll: 3.3, boden: 0.26, weite: 1.25 } },
   ballon: { boden: [0.52, 0.34], weite: [0.42, 0.34, 1.2], hub: 0.42, spur: 0.75, sprint: { ab: 2.4, voll: 3.3, boden: 0.2, weite: 1.35 } },
 } as const satisfies Record<string, Gangart>;

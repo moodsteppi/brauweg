@@ -5,7 +5,7 @@
  *     weg();                                                                            // beim Verlassen
  *
  * Das Pult leiht `SchuhkartonKlang.beiPult`: Regler, Wecken nach der ersten Berührung, Hintergrund und Plattformmusik
- * sind damit dieselben wie im alten Spiel. Die alte Musik schweigt, weil ihr hier niemand eine Phase nennt.
+ * stehen damit an einer Stelle, und das Pult kommt und geht, ohne dass dieser Anschluss davon etwas merkt.
  *
  * Alles Hörbare steht in der Sicht dieses Geräts; mehr als sein Bildschirm darf auch der Lautsprecher nicht verraten.
  */

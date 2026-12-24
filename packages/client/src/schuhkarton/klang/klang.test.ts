@@ -1,7 +1,6 @@
 /**
  * Die Klasse im Betrieb, an einem kleinen Nachbau von WebAudio (jsdom hat keins). Geprüft wird, was beim
- * Spielen schiefgehen kann: Ton trotz Regler 0, ein Kontext vor der ersten Berührung, zu viele Stimmen,
- * ein vergessener Kontext nach dem Verlassen, Musik des Hubs, die nicht zurückkommt.
+ * Spielen schiefgehen kann: Ton trotz Regler 0, ein Kontext vor der ersten Berührung, zu viele Stimmen, ein vergessener Kontext nach dem Verlassen, Musik des Hubs, die nicht zurückkommt.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -14,8 +13,9 @@ vi.mock('../../klang', () => ({
   musikAn: (an: boolean) => musikAn(an),
 }));
 
-import { EREIGNISSE, SchuhkartonKlang, STIMMUNGEN, type Ereignisname } from './index';
-import { gleichzeitig } from './schicht';
+import { SchuhkartonKlang } from './index';
+import type { Pult } from './pult';
+import { perk } from './schicht';
 
 class Param {
   value = 1;
@@ -58,27 +58,27 @@ class Nachbau {
 }
 
 let klang: SchuhkartonKlang;
+let pult: Pult | null = null;
 const ktx = (): Nachbau => kontexte.at(-1)!;
 /** Starten und das Wecken abwarten. */
 async function los(): Promise<void> { klang.start(); await Promise.resolve(); await Promise.resolve(); }
 function drehe(sounds: number, musik: number): void { Object.assign(regler, { sounds, musik }); for (const h of hoerer) h(); }
-function laufe(sekunden: number): void {
-  for (let i = 0; i < sekunden * 20; i += 1) { ktx().currentTime += 0.05; klang.takt(); }
-}
-const zugleich = (): number => gleichzeitig(ktx().quellen.filter((q) => q.bis > q.von));
+/** Ein Ton aus zwei Quellen, eine Sekunde lang. */
+const ton = (wichtig: number): boolean =>
+  pult!.spiele([perk('sine', 200, 200, 1, 1), perk('sine', 300, 300, 1, 1)], { gruppe: 'ereignis', ziel: pult!.toene, um: 0, laut: 1, wichtig }) !== null;
 
 beforeEach(() => {
-  vi.useFakeTimers();
   vi.stubGlobal('AudioContext', Nachbau);
   kontexte = []; weckenErlaubt = true; hoerer.clear(); musikAn.mockClear();
   Object.assign(regler, { sounds: 70, musik: 50 });
   klang = new SchuhkartonKlang({ zufall: 1 });
+  klang.beiPult((p) => { pult = p; return () => { pult = null; }; });
 });
-afterEach(() => { klang.entsorgen(); vi.useRealTimers(); vi.unstubAllGlobals(); });
+afterEach(() => { klang.entsorgen(); vi.unstubAllGlobals(); });
 
 describe('Start und Regler der Plattform', () => {
-  it('vor start() entsteht nichts, und kein Aufruf wirft', () => {
-    klang.ereignis('schritt'); klang.phase('tag'); klang.stimme('froh'); klang.blickNah(1); klang.stumm(true); klang.laut(0.5); klang.ort(3); klang.takt(); klang.entsorgen();
+  it('vor start() entsteht nichts, und Entsorgen schadet nicht', () => {
+    klang.entsorgen();
     expect(kontexte).toHaveLength(0);
     expect(musikAn).not.toHaveBeenCalled();
   });
@@ -86,7 +86,6 @@ describe('Start und Regler der Plattform', () => {
   it('beide Regler auf 0: kein AudioContext; Hochdrehen baut ihn', async () => {
     Object.assign(regler, { sounds: 0, musik: 0 });
     await los();
-    klang.ereignis('wecker');
     expect(kontexte).toHaveLength(0);
     drehe(50, 0);
     expect(kontexte).toHaveLength(1);
@@ -98,74 +97,41 @@ describe('Start und Regler der Plattform', () => {
     expect(musikAn.mock.calls).toEqual([[false]]);
   });
 
-  it('Töne auf 0: Ereignis, Stimme und Herz schweigen, die Musik spielt', async () => {
-    regler.sounds = 0;
-    await los();
-    klang.ereignis('wecker'); klang.stimme('froh'); klang.blickNah(1);
-    laufe(1);
-    expect(ktx().quellen).toHaveLength(0);
-    klang.phase('tag'); laufe(1);
-    expect(ktx().quellen.length).toBeGreaterThan(0);
-  });
-
-  it('Musik auf 0: keine Note, Ereignisse klingen', async () => {
-    regler.musik = 0;
-    await los();
-    klang.phase('flucht'); laufe(2);
-    expect(ktx().quellen).toHaveLength(0);
-    klang.ereignis('ball');
-    expect(ktx().quellen.length).toBeGreaterThan(0);
-  });
-
   it('zieht die Regler quadratisch und sofort nach', async () => {
     await los();
-    const [haupt, toene, musik] = ktx().regler;
+    const [, toene, musik] = ktx().regler;
     expect([toene!.gain.value, musik!.gain.value]).toEqual([0.7 * 0.7, 0.25]);
-    drehe(100, 10); klang.laut(0.5);
+    drehe(100, 10);
     expect(toene!.gain.value).toBe(1);
     expect(musik!.gain.value).toBeCloseTo(0.01);
-    expect(haupt!.gain.value).toBe(0.25);
   });
 
-  it('stumm schweigt und kommt wieder', async () => {
-    await los();
-    klang.stumm(true); klang.ereignis('wecker');
-    expect(ktx().quellen).toHaveLength(0);
-    klang.stumm(false); klang.ereignis('wecker');
-    expect(ktx().quellen.length).toBeGreaterThan(0);
-  });
-
-  it('ein angehaltener Kontext sammelt nichts an; die nächste Berührung weckt ihn', async () => {
+  it('einen angehaltenen Kontext weckt die nächste Berührung', async () => {
     weckenErlaubt = false;
     await los();
-    for (let i = 0; i < 5; i += 1) klang.ereignis('schritt');
-    expect(ktx().quellen).toHaveLength(0);
+    expect(ktx().state).toBe('suspended');
     weckenErlaubt = true;
     window.dispatchEvent(new Event('pointerdown'));
     await Promise.resolve();
-    klang.ereignis('schritt');
-    expect(ktx().quellen.length).toBeGreaterThan(0);
+    expect(ktx().state).toBe('running');
   });
 });
 
 describe('Entsorgen', () => {
-  it('schließt den Kontext, gibt dem Hub die Musik zurück und lässt nichts laufen', async () => {
+  it('schließt den Kontext, gibt dem Hub die Musik zurück und horcht nicht weiter', async () => {
     await los();
-    klang.phase('tag');
     klang.entsorgen();
     expect(ktx().close).toHaveBeenCalledOnce();
     expect(musikAn).toHaveBeenLastCalledWith(true);
     expect(hoerer.size).toBe(0);
-    expect(vi.getTimerCount()).toBe(0);
     window.dispatchEvent(new Event('pointerdown'));
     expect(kontexte).toHaveLength(1);
   });
 
-  it('darf danach neu beginnen (StrictMode) und spielt die gewünschte Phase weiter', async () => {
-    await los(); klang.phase('nacht'); klang.entsorgen(); await los();
-    laufe(1);
+  it('darf danach neu beginnen (StrictMode)', async () => {
+    await los(); klang.entsorgen(); await los();
     expect(kontexte).toHaveLength(2);
-    expect(klang.stand().wechsel.map((w) => w.name)).toEqual(['nacht']);
+    expect(ktx().state).toBe('running');
   });
 });
 
@@ -188,105 +154,18 @@ describe('Pult verleihen', () => {
     klang.beiPult(() => { auf.push('spät'); return () => undefined; });
     expect(auf.at(-1)).toBe('spät');
   });
-  it('die alte Musik schweigt, solange niemand eine Phase nennt', async () => {
-    klang.beiPult(() => () => undefined);
-    await los(); laufe(3);
-    expect(ktx().quellen).toHaveLength(0);
-  });
 });
 
-describe('Ereignisse und Stimmen', () => {
-  it('jedes Ereignis und jede Stimmung macht Ton', async () => {
+describe('Stimmen am Pult', () => {
+  it('nie mehr als zehn Quellen neben der Musik; Wichtiges verdrängt Unwichtiges, nie umgekehrt', async () => {
     await los();
-    for (const e of EREIGNISSE) { const n = ktx().quellen.length; klang.ereignis(e); expect(ktx().quellen.length, e).toBeGreaterThan(n); ktx().currentTime += 5; }
-    for (const s of STIMMUNGEN) { const n = ktx().quellen.length; klang.stimme(s); expect(ktx().quellen.length, s).toBeGreaterThan(n); ktx().currentTime += 5; }
-  });
-
-  it('Unbekanntes und kaputte Zahlen werfen nicht', async () => {
-    await los();
-    klang.ereignis('gibtsnicht' as Ereignisname); klang.stimme('gibtsnicht');
-    expect(ktx().quellen).toHaveLength(0);
-    klang.ereignis('ball', { x: NaN, laut: NaN }); klang.laut(NaN); klang.blickNah(NaN); klang.ort(NaN); klang.takt();
-  });
-
-  it('Lärm kommt aus seiner Richtung, Zeichen aus der Mitte', async () => {
-    await los();
-    klang.ort(9);
-    klang.ereignis('ball', { x: 2 }); klang.ereignis('becher', { x: 16 }); klang.ereignis('fund', { x: 2 });
-    expect(ktx().schwenker.map((s) => Math.sign(s.pan.value))).toEqual([-1, 1]);
-  });
-
-  it('Dauermeldungen stapeln sich nicht', async () => {
-    await los();
-    klang.ereignis('ziehen_holz'); const n = ktx().quellen.length;
-    klang.ereignis('ziehen_holz');
-    expect(ktx().quellen).toHaveLength(n);
-  });
-
-  it('nie mehr als 16 Quellen, auch wenn alles auf einmal kommt, und keine Note fällt aus', async () => {
-    await los();
-    klang.phase('flucht'); klang.blickNah(1);
-    for (let i = 0; i < 300; i += 1) {
-      ktx().currentTime += 0.04; klang.takt();
-      klang.ereignis(EREIGNISSE[(i * 7) % EREIGNISSE.length]!);
-      if (i % 25 === 0) klang.stimme(STIMMUNGEN[(i / 25) % STIMMUNGEN.length]!);
-    }
-    expect(zugleich()).toBeGreaterThan(8);
-    expect(zugleich()).toBeLessThanOrEqual(16);
-    expect(klang.stand().verworfeneNoten).toBe(0);
-  });
-
-  it('Wichtiges verdrängt Unwichtiges, nie umgekehrt', async () => {
-    await los();
-    const alle: Ereignisname[] = ['schritt', 'schleichen', 'ziehen_teppich', 'decke', 'zappeln', 'absetzen', 'kiste_zu'];
-    for (const e of alle) klang.ereignis(e);
-    const vorher = klang.stand().verdraengt;
-    klang.ereignis('wecker'); klang.ereignis('brett_loest'); klang.ereignis('kippen');
-    expect(klang.stand().verdraengt).toBeGreaterThan(vorher);
-    const n = ktx().quellen.length;
-    klang.ereignis('schritt');
-    expect(ktx().quellen).toHaveLength(n);
-  });
-});
-
-describe('Musik und Herz', () => {
-  it('wechselt am Taktanfang, zur Flucht schon auf dem nächsten Schlag', async () => {
-    await los();
-    klang.phase('tag'); laufe(3.1);
-    klang.phase('nacht'); laufe(4);
-    klang.phase('flucht'); laufe(2);
-    const w = klang.stand().wechsel;
-    expect(w.map((x) => x.name)).toEqual(['tag', 'nacht', 'flucht']);
-    const takte = ((w[1]!.um - w[0]!.um) * 104) / 60 / 4;
-    expect(takte).toBeCloseTo(Math.round(takte), 6);
-    const schlaege = ((w[2]!.um - w[1]!.um) * 60) / 60;
-    expect(schlaege).toBeCloseTo(Math.round(schlaege), 6);
-    expect(schlaege).toBeLessThan(5.5);
-  });
-
-  it('dieselbe Phase noch einmal beginnt nicht von vorn; ein zurückgenommener Wunsch gilt nicht', async () => {
-    await los();
-    klang.phase('tag'); laufe(1); klang.phase('tag'); klang.phase('nacht'); klang.phase('tag'); laufe(6);
-    expect(klang.stand().wechsel).toHaveLength(1);
-  });
-
-  it('nach einem Hänger von 20 s prasseln die verpassten Noten nicht nach', async () => {
-    await los();
-    klang.phase('flucht'); laufe(1);
-    const n = ktx().quellen.length;
-    ktx().currentTime += 20; klang.takt();
-    expect(ktx().quellen.length - n).toBeLessThan(12);
-  });
-
-  it('das Herz klopft erst in der Nähe, und schneller, je näher', async () => {
-    await los();
-    const schlaege = (nah: number): number => { klang.blickNah(nah); laufe(4); const n = ktx().quellen.length; laufe(10); return ktx().quellen.length - n; };
-    expect(schlaege(0)).toBe(0);
-    const fern = schlaege(0.3);
-    expect(fern).toBeGreaterThan(0);
-    expect(schlaege(1)).toBeGreaterThan(fern * 1.3);
-    klang.blickNah(0); laufe(8);
-    const n = ktx().quellen.length; laufe(5);
-    expect(ktx().quellen).toHaveLength(n);
+    for (let i = 0; i < 5; i += 1) expect(ton(1)).toBe(true);
+    expect(ton(0)).toBe(false);
+    expect(pult!.verdraengt).toBe(0);
+    // Bei gleichem Rang weicht das Älteste.
+    expect(ton(1)).toBe(true);
+    expect(ton(4)).toBe(true);
+    expect(pult!.verdraengt).toBe(2);
+    expect(pult!.belegt()).toBeLessThanOrEqual(10);
   });
 });

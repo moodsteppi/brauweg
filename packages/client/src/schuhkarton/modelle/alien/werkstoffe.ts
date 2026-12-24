@@ -17,7 +17,6 @@ import { FARBE, farbe } from './farben';
 
 export interface AlienUniformen {
   uStimmung: { value: Color };
-  uEigenlicht: { value: number };
 }
 
 /** Deckkraft von Handschatten und Druckwelle (`zeichen.ts`). */
@@ -56,7 +55,7 @@ export function baueFarbstoff(verlauf: DataTexture, uniformen: AlienUniformen): 
     s.fragmentShader = s.fragmentShader
       .replace(
         '#include <common>',
-        '#include <common>\nvarying vec2 vLicht;\nuniform vec3 uStimmung;\nuniform float uEigenlicht;',
+        '#include <common>\nvarying vec2 vLicht;\nuniform vec3 uStimmung;',
       )
       .replace(
         '#include <color_fragment>',
@@ -64,7 +63,7 @@ export function baueFarbstoff(verlauf: DataTexture, uniformen: AlienUniformen): 
       )
       .replace(
         '#include <emissivemap_fragment>',
-        '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vLicht.x * uEigenlicht;',
+        '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vLicht.x;',
       );
   };
   m.customProgramCacheKey = () => 'schuhkarton-alien-farbe';

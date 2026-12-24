@@ -4,9 +4,9 @@
  */
 import { MathUtils } from 'three';
 
-import { FARBE as F } from '../../../modelle/moebel/farben';
-import { quader, type Punkt } from '../../../modelle/moebel/netz';
-import { Werkbank } from '../../../modelle/moebel/werkbank';
+import { FARBE as F } from '../../../modelle/werkbank/farben';
+import { quader, type Punkt } from '../../../modelle/werkbank/netz';
+import { Werkbank } from '../../../modelle/werkbank/werkbank';
 import type { TeilArt } from '../teile';
 import type { Lege } from './formen';
 

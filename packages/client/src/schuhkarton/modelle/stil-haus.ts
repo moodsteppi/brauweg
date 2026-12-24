@@ -1,8 +1,8 @@
 /**
- * Bastelkasten für Haus und Schreibtisch: Farben, gemalte Muster, Werkstoffe und der `Bastler`, der alles
+ * Bastelkasten für Arena und Schreibtisch: Farben, gemalte Muster, Werkstoffe und der `Bastler`, der alles
  * in drei Netze legt.
  *
- * Warum drei Netze: Wände, Dielen, Klebeband, Tassen und Geschenke wären einzeln weit über hundert
+ * Warum drei Netze: Wände, Plattformen, Klebeband, Tassen und Geschenke wären einzeln weit über hundert
  * Zeichenaufrufe, am Handy sind für das GANZE Bild sechzig erlaubt. So sind es je Modell drei:
  *   1. Flächen, mit Farbe an den Ecken und einem Muster aus einer Texturreihe,
  *   2. Tuschelinien, 3. weiche Flecken (Kontaktschatten, Mondlicht, Lampenschein).
@@ -25,7 +25,7 @@ export const FARBE = {
   band: '#ecd9a2', weiss: '#ffffff', loch: '#3a2c2a', lampe: '#ffd08a', laub: '#6f9f63', laubTief: '#527f55',
 } as const;
 
-/** Fester Zufall: Das Haus soll schief gebastelt sein, aber auf jedem Gerät gleich schief. */
+/** Fester Zufall: Die Schachtel soll schief gebastelt sein, aber auf jedem Gerät gleich schief. */
 export function wuerfel(start: number): () => number {
   let a = start >>> 0;
   return () => {

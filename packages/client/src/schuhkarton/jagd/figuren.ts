@@ -5,7 +5,7 @@ import { flaecheUnter, KLETTERSTELLEN } from '@brauweg/schuhkarton-kern/jagd/are
 import type { GrossTeil, KletterArt, MenschId, MenschSicht, MenschZustand, Sicht, Zeichen } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { MENSCH } from '@brauweg/schuhkarton-kern/jagd/werte';
 
-import type { MenschZeichenname, MenschZustandsname } from '../modelle/mensch';
+import type { MenschZustandsname, Zeichenname } from '../modelle/mensch';
 import type { Guete } from '../modelle/schnittstellen';
 import type { Menschfigur } from './modelle/auswahl';
 import { GLASINNEN, GLASPLAETZE } from './modelle/glas';
@@ -13,7 +13,7 @@ import { baueTeil, type Teilmodell } from './modelle/teile';
 import { ortVon, type Ablaufbild } from './spielablauf';
 
 /** Der Regelkern nennt die Zeichen nach ihrer Bedeutung, das Modell nach der Geste. */
-const GESTE: Record<Zeichen, MenschZeichenname> = {
+const GESTE: Record<Zeichen, Zeichenname> = {
   hierher: 'komm', achtung: 'warte', hilfe: 'hilf', bauen: 'anpacken', teil: 'dort', ja: 'ja', nein: 'nein', danke: 'danke',
 };
 const KLETTERN: Record<KletterArt, MenschZustandsname> = { leiter: 'klettert_leiter', netz: 'klettert_netz', seil: 'klettert_seil' };

@@ -38,6 +38,7 @@ export default {
   'spielwahl.zusatz.dreckbro': 'Muddy penguins',
   'spielwahl.zusatz.bauernskat': 'Skat for two',
   'spielwahl.zusatz.maumau': 'The classic for 2–5',
+  'spielwahl.zusatz.schuhkarton': 'Get out before the hand grabs you',
   'spielwahl.spieler': '{spanne} players',
   'spielwahl.prosubway.bald': 'Solo · coins for the hub',
   'spielwahl.mehrkampf.unter': 'Rounds from several games',

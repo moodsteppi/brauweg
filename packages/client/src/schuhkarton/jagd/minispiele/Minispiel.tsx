@@ -19,7 +19,7 @@ import { WEG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { t } from '../../../i18n';
 import { FARBE } from '../../farben';
-import { fuehle } from '../../oberflaeche/spiel/fuehlbar';
+import { fuehle } from '../../oberflaeche/fuehlbar';
 import { Annahme, BREITE, HOEHE, jetzt, useBilder, type Ort, type Spielteil } from './Buehne';
 import { Fliege } from './Fliege';
 import { Kabel } from './Kabel';

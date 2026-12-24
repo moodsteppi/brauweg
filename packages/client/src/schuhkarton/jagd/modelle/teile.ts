@@ -16,9 +16,9 @@ import {
 } from 'three';
 
 import type { Bauart, Guete, Modell } from '../../modelle/schnittstellen';
-import { FARBE as F } from '../../modelle/moebel/farben';
-import { kugel, platte, oval, quader, schlauch, walze, type Punkt } from '../../modelle/moebel/netz';
-import { Werkbank } from '../../modelle/moebel/werkbank';
+import { FARBE as F } from '../../modelle/werkbank/farben';
+import { kugel, platte, oval, quader, schlauch, walze, type Punkt } from '../../modelle/werkbank/netz';
+import { Werkbank } from '../../modelle/werkbank/werkbank';
 import { ballonform, hakenform, klammer, plus, reif, rundbatterie, spirale, stiel, stielton, TEILFARBE, gestellt, type Lege } from './basteln/formen';
 import { gibBastelstoff, nimmBastelstoff } from './basteln/stoff';
 

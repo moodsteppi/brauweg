@@ -13,9 +13,9 @@
  */
 import { Bone, Group, Matrix4, Skeleton, SkinnedMesh, Sphere, Vector3, type BufferGeometry, type Material } from 'three';
 
-import { FARBE as F } from '../../modelle/moebel/farben';
-import { dreh, quader, walze, type Form, type Punkt } from '../../modelle/moebel/netz';
-import { Werkbank } from '../../modelle/moebel/werkbank';
+import { FARBE as F } from '../../modelle/werkbank/farben';
+import { dreh, quader, walze, type Form, type Punkt } from '../../modelle/werkbank/netz';
+import { Werkbank } from '../../modelle/werkbank/werkbank';
 import type { Bauart, Guete, Modell } from '../../modelle/schnittstellen';
 import { federnd, weich } from './basteln/bauplatz';
 import { gestellt, reif, TEILFARBE, type Lege } from './basteln/formen';

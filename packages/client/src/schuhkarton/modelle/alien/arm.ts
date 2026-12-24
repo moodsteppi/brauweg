@@ -13,14 +13,13 @@ import { FARBE, farbe } from './farben';
 import { bezier, klemme, mische, Schlauch, setzeKnochen, stufe, zieh, ziehVektor, type Netzbauer } from './netz';
 import type { Feld, Kante } from './sitz';
 
-/** Form der Hand. `greifen` ist der Normalfall, `klopfen` die Faust: Der Greifpunkt liegt dann unter den Knöcheln. */
 /** So weit reichen die Finger unter die Oberkante, wenn die Hand die Vorderwand packt. */
 export const RAND_TIEF = 0.95;
 
+/** Form der Hand. `greifen` ist der Normalfall, `klopfen` die Faust: Der Greifpunkt liegt dann unter den Knöcheln. */
 export type Handform = 'greifen' | 'tippen' | 'flach' | 'klopfen' | 'rand';
 
 const KUPPE = 0.36;
-const ARM_GELENKE = 11;
 const FINGER_GELENKE = 4;
 /** Abstand Handteller — Greifpunkt. */
 const REICHWEITE = 2.25;
@@ -56,23 +55,13 @@ export interface Armbau {
   /** Halbmesser: Ärmel an Schulter und Bund, Bund selbst, nackter Arm oben und am Handgelenk. */
   dicke: { schulter: number; ende: number; bund: number; oben: number; gelenk: number };
   /** Ringe zur Hand hin dichter setzen: Dort biegt sich der lange Arm am stärksten. */
-  teilung?: (u: number) => number;
-  /** Täschchen am Handgelenk (Tasche des Aliens in der Fangjagd). */
+  teilung: (u: number) => number;
+  /** Täschchen am Handgelenk (der vierte Weg des Nachschubs). */
   tasche: boolean;
-  kante: Kante | null;
+  kante: Kante;
 }
 
-/** Der Arm des alten Spiels. */
-export const ARM_HAUS: Armbau = {
-  gelenke: ARM_GELENKE,
-  laenge: 17,
-  aermel: 0.56,
-  dicke: { schulter: 1.12, ende: 0.42, bund: 1.04, oben: 0.6, gelenk: 0.12 },
-  tasche: false,
-  kante: null,
-};
-
-/** Fast doppelt so lang und dünner: Er soll dem Alien nicht die halbe Arena verdecken. */
+/** Lang und dünn: Er soll dem Alien nicht die halbe Arena verdecken. */
 export const armArena = (kante: Kante): Armbau => ({
   gelenke: 19,
   laenge: 28,
@@ -84,7 +73,7 @@ export const armArena = (kante: Kante): Armbau => ({
 });
 
 /**
- * Wohin die Finger zeigen, wenn die Hand über eine Vorderwand kommt: nach
+ * Wohin die Finger zeigen, wenn die Hand über die Vorderwand kommt: nach
  * unten; dicht an einer Wand mit den Kuppen zur Wand, damit der Handteller nicht
  * in ihr steckt; ganz oben am Rand schräg nach vorn, sonst liefe der Arm hinter
  * der Hand dem Alien durchs Gesicht.
@@ -112,7 +101,7 @@ export class Arm {
   private tippen = 0;
   private flach = 0;
   private faust = 0;
-  /** Nur Arena: Die Zange sitzt rittlings auf der Vorderwand. */
+  /** Die Zange sitzt rittlings auf der Vorderwand. */
   private rand = 0;
   private achse = 0;
   private hatOrt = false;
@@ -124,7 +113,7 @@ export class Arm {
   private readonly lastSoll = new Vector3();
   private readonly schwung = new Vector3();
   private readonly letzter = new Vector3();
-  /** Neigung des Gehaltenen (Becher ausschütten, Mensch baumelt). */
+  /** Neigung des Gehaltenen (ein Mensch baumelt). */
   neigung = 0;
 
   private readonly hand = new Matrix4();
@@ -140,7 +129,7 @@ export class Arm {
   private readonly mitte = new Vector3();
   private readonly q = new Quaternion();
   private readonly q2 = new Quaternion();
-  /** Nur für den langen Arm: Ecken des Wegs, der Bogen darüber und seine Längen. */
+  /** Ecken des Wegs, der Bogen darüber und seine Längen. */
   private readonly ecken = Array.from({ length: 6 }, () => new Vector3());
   private readonly bogen = Array.from({ length: 4 * BOGEN_TEILE + 1 }, () => new Vector3());
   private readonly strecke = new Float64Array(4 * BOGEN_TEILE + 1);
@@ -148,10 +137,10 @@ export class Arm {
   constructor(
     netz: Netzbauer,
     wurzel: Object3D,
-    /** +1 = Hand bei größerem x (vom Haus aus gesehen links). */
+    /** +1 = Hand bei größerem x (aus der Arena gesehen links). */
     private readonly seite: 1 | -1,
     fein: boolean,
-    private readonly bau: Armbau = ARM_HAUS,
+    private readonly bau: Armbau,
   ) {
     const { aermel: strickEnde, dicke } = bau;
     this.arm = new Schlauch(netz, wurzel, {
@@ -248,7 +237,7 @@ export class Arm {
     const [bx, bz] = [kasten.max.x - kasten.min.x, kasten.max.z - kasten.min.z];
     this.lastBreite = Math.min(bx, bz, SPANNE);
     // Die schmale Seite liegt in Weltachsen, die Hand rechnet in Gruppenmaßen:
-    // Hat jemand das Alien ums Haus gedreht, ist das nicht dasselbe.
+    // Hat jemand das Alien gedreht, ist das nicht dasselbe.
     this.a.set(bx <= bz ? 1 : 0, 0, bx <= bz ? 0 : 1).transformDirection(this.m.copy(this.halter.parent!.matrixWorld).invert());
     this.lastAchse = Math.atan2(this.a.z, this.a.x);
     // Greifstelle: knapp unter der Oberkante. Das Objekt rückt dorthin nach,
@@ -259,7 +248,7 @@ export class Arm {
     this.halter.worldToLocal(stelle);
     this.lastSoll.sub(stelle);
     // Hing es noch nirgends, hat es keinen Ort, von dem es kommen könnte — sonst
-    // flöge das Geschenk aus der Hausecke in die Hand.
+    // flöge es aus dem Ursprung in die Hand.
     if (!this.lastEltern) objekt.position.copy(this.lastSoll);
   }
 
@@ -270,7 +259,7 @@ export class Arm {
       this.richtung.copy(ziel.richtung);
       this.hatOrt = true;
     }
-    ziehVektor(this.greifpunkt, this.bau.kante && ziel.form !== 'rand' ? this.umDieWand(ziel.ort, this.bau.kante) : ziel.ort, ziel.tempo ?? 11, dt);
+    ziehVektor(this.greifpunkt, ziel.form !== 'rand' ? this.umDieWand(ziel.ort, this.bau.kante) : ziel.ort, ziel.tempo ?? 11, dt);
     ziehVektor(this.richtung, ziel.richtung, 9, dt);
     if (this.richtung.lengthSq() < 1e-4) this.richtung.set(0, -1, 0);
     this.griff = zieh(this.griff, klemme(ziel.griff, 0, 1), 15, dt);
@@ -285,16 +274,15 @@ export class Arm {
     let soll = Math.atan2(-this.a.x, this.a.z) + Math.PI;
     if (ziel.achse !== undefined) soll = ziel.achse;
     if (this.last && this.lastAchse !== null) soll = this.lastAchse;
-    // Zange und Gegenzange sind gleich — immer den kürzeren Weg drehen.
-    // In der Arena nur zur Hälfte: Dort zeigt der dritte Finger immer von der Vorderwand weg, sonst steckte er in ihr.
+    // Nicht einfach der kürzere Weg, obwohl Zange und Gegenzange gleich sind: Der dritte Finger zeigt immer von der Vorderwand weg, sonst steckte er in ihr.
     if (ziel.form === 'rand') soll = Math.PI / 2; // quer zur Wand: je ein Finger auf jeder Seite
-    else if (this.bau.kante) {
+    else {
       if (Math.cos(soll) > 0) soll += Math.PI;
       // Dicht an der Wand liegt die Zange längs zu ihr.
       soll -= 2 * Math.PI * Math.round((soll - Math.PI) / (2 * Math.PI));
       soll = mische(soll, Math.PI, stufe(this.bau.kante.innen - 2.2, this.bau.kante.innen - 0.8, this.greifpunkt.z));
     }
-    const wende = this.bau.kante ? 2 * Math.PI : Math.PI;
+    const wende = 2 * Math.PI;
     while (soll - this.achse > wende / 2) soll -= wende;
     while (soll - this.achse < -wende / 2) soll += wende;
     this.achse = zieh(this.achse, soll, 9, dt);
@@ -310,8 +298,7 @@ export class Arm {
     this.teller.matrixWorldNeedsUpdate = true;
 
     this.bewegeFinger(unruhe);
-    if (this.bau.kante) this.bewegeLangenArm(schulter, this.bau.kante);
-    else this.bewegeArm(schulter);
+    this.bewegeArm(schulter, this.bau.kante);
     this.bewegeLast(dt);
   }
 
@@ -330,7 +317,7 @@ export class Arm {
 
   private bewegeFinger(unruhe: number): void {
     const breite = this.last ? this.lastBreite : 0;
-    const wand = this.bau.kante ? (this.bau.kante.aussen - this.bau.kante.innen) / 2 + 0.06 : 0;
+    const wand = (this.bau.kante.aussen - this.bau.kante.innen) / 2 + 0.06;
     const luecke = mische((this.last ? breite : 1.9 * (1 - this.griff)) / 2, wand, this.rand) + KUPPE * (0.94 + 0.06 * this.rand);
     const R = -REICHWEITE;
     // Je Finger: Knöchel am Teller und Kuppe für jede der drei Formen.
@@ -380,39 +367,11 @@ export class Arm {
   }
 
   /**
-   * Zwei gedachte Knochen (Kosinussatz) geben den Ellbogen, eine Kurve darüber
-   * macht daraus den weichen Arm. Reicht die Länge nicht, dehnt er sich — ein
-   * abgerissener Griff wäre im Spiel schlimmer als ein zu langer Arm.
-   */
-  private bewegeArm(schulter: Vector3): void {
-    const { a, b, c, gelenk } = this;
-    gelenk.copy(this.mitte).addScaledVector(this.Y, HANDGELENK);
-    const weite = Math.max(0.5, schulter.distanceTo(gelenk));
-    const halb = Math.max(weite * 1.1 + 1.6, 7) / 2;
-    const hoehe = Math.sqrt(Math.max(0, halb * halb - (weite / 2) ** 2));
-    a.subVectors(gelenk, schulter).divideScalar(weite);
-    b.set(this.seite * 0.85, 1, 0.1).addScaledVector(a, -a.dot(b));
-    if (b.lengthSq() < 1e-4) b.set(this.seite, 0, 0);
-    b.normalize();
-    const ellbogen = c.lerpVectors(schulter, gelenk, 0.5).addScaledVector(b, hoehe);
-    b.lerpVectors(schulter, ellbogen, 1.05);
-    // Zum Handgelenk hin läuft der Arm in Verlängerung der Hand ein; so kommt
-    // er von oben über die Hauswand statt hindurch.
-    a.copy(gelenk).addScaledVector(this.Y, Math.min(5, weite * 0.34));
-    ellbogen.lerp(a, 0.6);
-    const p = this.arm.punkte;
-    for (let i = 0; i < p.length; i++) {
-      bezier(p[i]!, schulter, b, ellbogen, gelenk, i / (p.length - 1));
-    }
-    this.arm.legen(oben);
-  }
-
-  /**
-   * Der lange Arm der Arena: vom Handgelenk senkrecht hinauf, über die Vorderwand, unter dem eigenen Kinn
+   * Der Arm: vom Handgelenk senkrecht hinauf, über die Vorderwand, unter dem eigenen Kinn
    * hindurch zum Ellbogen und zur Schulter. Die Kurve bleibt immer innerhalb der Hülle ihrer Ecken; wer die Ecken
    * über die Wand legt, hat damit auch den Arm darüber.
    */
-  private bewegeLangenArm(schulter: Vector3, { innen, aussen, hoehe }: Kante): void {
+  private bewegeArm(schulter: Vector3, { innen, aussen, hoehe }: Kante): void {
     const [w, an, auf, hinueber, ellbogen, ende] = this.ecken as [Vector3, Vector3, Vector3, Vector3, Vector3, Vector3];
     w.copy(this.mitte).addScaledVector(this.Y, HANDGELENK);
     an.copy(w).addScaledVector(this.Y, 1.2);
@@ -488,7 +447,7 @@ type Vector3Tuple = [number, number, number];
 const TASCHE = [0.66, 1.42, 0] as const;
 
 /** Rumpf im Strickpullover: großer weicher Hügel hinter der Tischkante. */
-export function baueRumpf(netz: Netzbauer, wurzel: Object3D, fein: boolean, groesse = 1): Bone {
+export function baueRumpf(netz: Netzbauer, wurzel: Object3D, fein: boolean, groesse: number): Bone {
   const k = netz.neuerKnochen(wurzel);
   const g = groesse;
   netz.kugel(k.nummer, new Vector3(0, -2.4 * g, 0), new Vector3(7.3 * g, 6.5 * g, 4.2 * g), fein ? [22, 30] : [14, 20], {

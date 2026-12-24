@@ -15,7 +15,7 @@ const laufe = (a: { aktualisieren(dt: number): void }, sekunden: number, bild = 
 };
 const DAUER: Record<PflichtStufe, number> = { ...PFLICHT_DAUER, weg: 6 };
 const jaeger = (guete: Guete = 'niedrig') => {
-  const a = baueAlien({ guete, sitz: SITZ_ARENA });
+  const a = baueAlien({ guete });
   a.stimmung('jagt');
   a.blick({ x: 8, y: 0, z: 5 });
   a.hand({ x: 8, y: 0, z: 5 }, 0);
@@ -327,15 +327,6 @@ describe('Pflicht des Alien: Modell', () => {
     b.schritt(0);
     a.schritt(0);
     for (const k of Object.keys(a.bild) as (keyof Pflichtbild)[]) expect(b.bild[k]).toBeCloseTo(a.bild[k], 6);
-  });
-
-  it('geht das Puppenhaus nichts an', () => {
-    const [a, b] = [baueAlien({ guete: 'niedrig' }), baueAlien({ guete: 'niedrig' })];
-    b.pflicht({ stufe: 'geht', spiel: 'kessel', seit: 1 });
-    for (const x of [a, b]) laufe(x, 1.5);
-    expect(weiteste(ecken(a), ecken(b))).toBe(0);
-    expect(b.gruppe.getObjectByName('alien-nebenraum')).toBeUndefined();
-    expect(b.gruppe.getObjectByName('stuhl')).toBeUndefined();
   });
 
   it('verdaut unsinnige Angaben', () => {

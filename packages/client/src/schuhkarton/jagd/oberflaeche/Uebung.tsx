@@ -8,8 +8,8 @@ import type { BauwerkArt, Rolle } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { t } from '../../../i18n';
 import { tf } from '../../../i18n/einsetzen';
-import { beimDruck } from '../../oberflaeche/spiel/druck';
-import { fuehle } from '../../oberflaeche/spiel/fuehlbar';
+import { beimDruck } from '../../oberflaeche/druck';
+import { fuehle } from '../../oberflaeche/fuehlbar';
 import { Baurad } from './Baurad';
 import { Klopfbild, RufBild } from './Bilder';
 import { AlienBuehne, MenschBuehne, type Kamera } from './Buehne';

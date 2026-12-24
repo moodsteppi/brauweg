@@ -6,7 +6,7 @@ import { TEIL } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { t } from '../../../i18n';
 import { tf, tn } from '../../../i18n/einsetzen';
-import { beimDruck } from '../../oberflaeche/spiel/druck';
+import { beimDruck } from '../../oberflaeche/druck';
 import { BauwerkBild, Hammerbild, Handbild, Kreuzbild, Springbild, Sprechblase, TatBild, TeilBild, ZeichenBild } from './Bilder';
 import { Halteknopf } from './Halteknopf';
 import type { MenschLage } from './lage';

@@ -10,7 +10,6 @@ import { farbton, Netzbauer } from './netz';
 import type { Pose, Seite } from './pose';
 import { klemme, mische, stufe } from './rechnen';
 import type { Werkstoffe } from './werkstoffe';
-import { GRABTAKT } from './zustaende';
 
 export type Guete = 'hoch' | 'niedrig';
 
@@ -68,9 +67,6 @@ export class Koerper {
   private readonly brauen: Record<Seite, number>;
   private readonly mund: number[];
   private readonly mundOffen: number;
-  private readonly loeffel: number;
-  private readonly schale: number;
-  private readonly kruemel: number[];
   private readonly sterne: number[];
   private readonly hammer: number;
   private readonly rolle: number;
@@ -175,17 +171,6 @@ export class Koerper {
       : bau.schmuck === 'tolle' ? new Nachschwung(240, 10, 0.03, 0.06) : new Nachschwung(330, 11, 0.02, 0.045);
 
     // Gegenstände
-    this.loeffel = n.neuerKnochen();
-    n.kugel(this.loeffel, '#5f97a8', [0, 0.32, 0], [0.052, 0.075, 0.02], fein ? [6, 10] : [5, 7], { form: (p) => { if (p.z > 0) p.z *= 0.25; } });
-    n.kugel(this.loeffel, '#5f97a8', [0, 0.08, 0], [0.013, 0.2, 0.013], [6, 6]);
-    this.schale = n.neuerKnochen();
-    n.kugel(this.schale, '#fbf7ec', [0, 0.085, 0], [0.1, 0.085, 0.1], fein ? [8, 14] : [6, 9], { form: (p) => { if (p.y > 0) p.y *= 0.08; } });
-    n.kugel(this.schale, '#dba63c', [0, 0.09, 0], [0.083, 0.008, 0.083], fein ? [4, 14] : [4, 9], { umriss: 0 });
-    this.kruemel = Array.from({ length: 4 }, (_, i) => {
-      const k = n.neuerKnochen();
-      n.kugel(k, i % 2 ? '#8a5a3c' : '#6e4530', [0, 0, 0], [0.026, 0.021, 0.024], [4, 6]);
-      return k;
-    });
     /** Säule entlang +y, starr an einem Knochen: `[höhe, radius]` je Ring, dazu flache Deckel. */
     const saeule = (k: number, farbe: string, ecken: number, ringe: readonly (readonly [number, number])[], um = (p: Vector3): Vector3 => p, umriss = 1): void => {
       const c = farbton(farbe), netz = ringe.map(([y, r]) => Array.from({ length: ecken }, (_, j) => {
@@ -378,7 +363,6 @@ export class Koerper {
     this.lauf(p, inGruppe, 'R');
     this.greife(p, inGruppe, 'L');
     this.greife(p, inGruppe, 'R');
-    this.gegenstaende(p, t);
     this.uhr += dt;
     this.werkzeug(p, v6.copy(this.rumpforte[1]!));
   }
@@ -569,7 +553,7 @@ export class Koerper {
     raus(this.scheitel);
   }
 
-  /** Sterne, Hammer und Klebeband. Weggesteckt stecken sie wie Löffel und Schale im Rumpf. */
+  /** Sterne, Hammer und Klebeband. Weggesteckt sind sie winzig und stecken im Rumpf. */
   private werkzeug(p: Pose, weg: Vector3): void {
     const { bau } = this, [kx, ky, kz] = bau.kopf, h = klemme(p.hammer, 0, 1), r = klemme(p.rolle, 0, 1), b = klemme(p.streifen, 0, 1), st = klemme(p.sterne, 0, 1);
     this.sterne.forEach((nr, i) => {
@@ -592,36 +576,6 @@ export class Koerper {
     const lang = v3.length();
     qt.setFromUnitVectors(HOCH, v3.divideScalar(lang || 1));
     this.setze(this.streifen, b > 0.02 ? this.haende.L : weg, qt, b, b * lang, b);
-  }
-
-  private gegenstaende(p: Pose, t: number): void {
-    const { bau } = this, l = klemme(p.loeffel, 0, 1), s = klemme(p.schale, 0, 1), k = klemme(p.kruemel, 0, 1);
-    // Weggesteckt sind sie winzig und stecken im Rumpf.
-    const weg = v6.copy(this.rumpforte[1]!);
-    // Löffel: beim Graben in Verlängerung der Hand, beim Essen zeigt er zum Mund.
-    const handK = this.netz.knochen[this.arme.R.hand]!.matrix;
-    qt.setFromRotationMatrix(handK);
-    v3.copy(HOCH).applyQuaternion(qt);
-    this.aufKopf(0, -0.5, v4).applyMatrix4(this.kopfmatrix).sub(this.haende.R).normalize();
-    v3.lerp(v4, s).normalize();
-    v4.copy(VORN).applyQuaternion(qk).lerp(HOCH, s);
-    v4.addScaledVector(v3, -v4.dot(v3)).normalize();
-    qt.setFromRotationMatrix(mt.makeBasis(v5.crossVectors(v3, v4), v3, v4));
-    this.setze(this.loeffel, v1.copy(weg).lerp(this.haende.R, l), qt, l * mische(0.84, 0.62, s));
-    v1.copy(this.haende.L);
-    v1.y += bau.hand * 0.35;
-    qt.slerpQuaternions(qw, qr, 0.2);
-    this.setze(this.schale, v2.copy(weg).lerp(v1, s), qt, s);
-
-    this.kruemel.forEach((nr, i) => {
-      // Jeder Krümel fliegt einmal je Stich im Bogen nach hinten.
-      const u = (((t * GRABTAKT - 0.46 - i * 0.03) % 1) + 1) % 1, f = u * 1.15;
-      const da = k * (1 - stufe(0.62, 0.8, u)) * stufe(0, 0.04, u) * (t * GRABTAKT > 0.46 + i * 0.03 ? 1 : 0);
-      v1.set((i - 1.5) * 0.09 * (0.4 + f * 1.8), 0.09 + f * (1.05 + i * 0.12) - f * f * 1.75, 0.3 + (i % 2) * 0.05 - f * (0.75 + i * 0.08));
-      v1.y = Math.max(0.02, v1.y);
-      qt.setFromEuler(eul.set(u * 9 + i, u * 5, 0));
-      this.setze(nr, da > 0.02 ? v1 : weg, qt, da);
-    });
   }
 
   entsorgen(): void {

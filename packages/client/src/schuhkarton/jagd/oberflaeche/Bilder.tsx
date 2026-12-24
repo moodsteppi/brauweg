@@ -120,7 +120,6 @@ export const Kreuzbild = (): ReactNode => <Bild>{TAT.automatZu}</Bild>;
 export const Handbild = (): ReactNode => <Bild><Hand /></Bild>;
 export const Sprechblase = (): ReactNode => <Bild><path d="M8 8h32a4 4 0 0 1 4 4v18a4 4 0 0 1-4 4H25L14 43v-9H8a4 4 0 0 1-4-4V12a4 4 0 0 1 4-4Z" fill={creme} /><path d="M15 21h.1M24 21h.1M33 21h.1" strokeWidth="5" /></Bild>;
 export const Menuebild = (): ReactNode => <Bild><path d="M8 14h32M8 24h32M8 34h32" strokeWidth="5" /></Bild>;
-export const Hakenbild = (): ReactNode => <Bild>{ZEICHEN.ja}</Bild>;
 
 /** Zeigt, wohin es geht. Ein Punkt unter oder über dem Pfeil heißt: andere Ebene. */
 export const Pfeilbild = ({ grad, hoehe }: { grad: number; hoehe: -1 | 0 | 1 }): ReactNode => (

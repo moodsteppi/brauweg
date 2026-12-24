@@ -3,7 +3,7 @@
 .skj-schirm { position: fixed; inset: 0; z-index: 2; box-sizing: border-box; zoom: calc(1 / var(--pc-zoom, 1)); background: var(--papier); overflow: hidden; }
 .skj-schirm > * { --pc-zoom: 1; }
 .sk .skj-schirm :is(p, h2, ul, ol) { margin: 0; }
-/* Dieselbe Regel steht in rahmen.css des alten Spiels; hier noch einmal, damit nichts an dessen CSS hängt. */
+/* Dieselbe Regel steht in rahmen.css von Eingang und Warteraum; hier noch einmal, weil die Probeseiten jene nicht laden. */
 .sk .skj-schirm svg.sk-figur { width: 100%; height: 100%; fill: #000; stroke: none; stroke-width: 1; stroke-linecap: butt; stroke-linejoin: miter; overflow: visible; }
 .sk .skj-schirm > :is(header, footer) button, .sk .skj-schluss button { min-height: 56px; padding: 8px 24px; font-size: clamp(18px, 2.6vh, 24px); }
 .sk .skj-schirm > :is(header, footer) .sk-haupt, .sk .skj-schluss .sk-haupt { font-weight: 900; }

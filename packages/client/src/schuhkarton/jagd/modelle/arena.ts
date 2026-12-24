@@ -6,7 +6,7 @@
  *
  * Woran man die Ebenen erkennt: Jede hat eine Farbe, und die steht an drei Stellen zugleich, nämlich auf der
  * Fläche, am Griffband der Kante und auf der Tapete, die in dieser Höhe beginnt. Unten Dielen und Grün, E1
- * gelb, E2 blau, der Rand kariert: Karo hieß schon im alten Spiel „hier hinaus“. Dazu stehen Ziffern auf
+ * gelb, E2 blau, der Rand kariert: Karo heißt „hier hinaus“. Dazu stehen Ziffern auf
  * den Flächen, damit es nicht allein an der Farbe hängt.
  *
  * Woran man das Klettern erkennt: Kanten, an denen man sich hochziehen kann, tragen ein Griffband mit hellen
@@ -15,7 +15,7 @@
  * Die Vorderwand ist ein Schaufenster aus Folie. Eine Pappwand von 7,5 m nähme den Menschen jeden Blick auf
  * das Alien. Für das Alien klappt sie auf den Tisch, und vom vorderen Sims bleibt nur ein Folienstreifen:
  * Als Pappe läge er von oben gesehen über einem gut metertiefen Streifen Boden. Welche Ansicht gilt, muss
- * hier angesagt werden (`ansicht`). An der Kamera ablesen wie im alten Haus geht nicht mehr, denn ein Mensch
+ * hier angesagt werden (`ansicht`). An der Kamera ablesen geht nicht, denn ein Mensch
  * auf dem Rand schaut aus derselben Höhe wie das herangezoomte Alien.
  *
  * Kosten: drei Zeichenaufrufe (stil-haus.ts), mit Schattenkarte einer mehr.
@@ -399,7 +399,7 @@ function bild(k: Bastler, x: number, y: number, b: number, h: number, muster: Mu
   });
 }
 
-/** Wand in Wandmaßen: Innenseite bei z = 0 mit Blick nach +z, Außenseite bei −WAND. Umriss wie im alten Haus. */
+/** Wand in Wandmaßen: Innenseite bei z = 0 mit Blick nach +z, Außenseite bei −WAND. */
 function wand(k: Bastler, l: number, z: Zufall): void {
   k.platte([[-WAND, -TISCHTIEFE], [l + WAND, -TISCHTIEFE], [l + WAND, H], [-WAND, H]], WAND, PAPPE_INNEN, PAPPE, SCHNITTKANTE);
   tapete(k, l, z, TAPETE);

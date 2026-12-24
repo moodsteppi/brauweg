@@ -1,4 +1,4 @@
-/* Anzeige der Fangjagd. Alles heißt skj-…, damit sich nichts mit dem alten Spiel (sks-) oder dem Rahmen (sk-) trifft.
+/* Anzeige der Fangjagd. Alles heißt skj-…, damit sich nichts mit Eingang und Warteraum (sk-) trifft.
    Kleinste Trefferfläche ist überall 56 px, auch wo schuhkarton.css nur 48 verlangt. */
 .skj-anzeige { position: absolute; inset: 0; pointer-events: none; user-select: none; -webkit-user-select: none; }
 .skj-ebene { position: absolute; inset: 0; }
