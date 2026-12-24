@@ -20,11 +20,9 @@ import { useEffect, useState } from 'react';
 
 import { api, type RegalWare } from './api';
 import { t } from './i18n';
+import { tf } from './i18n/einsetzen';
 import { inApp } from './laufzeit';
 import { imUmfang } from './umfang';
-
-/** Wo im Shop die Pakete stehen. Das Regal dieses Namens gab es nur im alten Shop (bis 24.12.2026 in GameSelect). */
-export const SHOP_RUBRIK = 'Spielpakete';
 
 /**
  * Der Grund an der gesperrten Kachel: Preis und wohin. Kurz — er ersetzt den Untertitel.
@@ -33,13 +31,15 @@ export const SHOP_RUBRIK = 'Spielpakete';
  * der App verstoesst gegen Apple 3.1.1. Dort steht nur, dass es gesperrt ist.
  * Ebenso auf der Webseite, wenn der Shop nicht im Umfang steht (umfang.ts):
  * Ein Verweis auf einen Reiter, den es nicht gibt, ist eine Sackgasse.
+ *
+ * Das Regal „Spielpakete“ aus dem Satz gab es nur im alten Shop (bis 24.12.2026 in GameSelect).
  */
 export function sperrgrund(
   ware: Pick<RegalWare, 'preis'>,
   ohneShop: boolean = inApp || !imUmfang('shop'),
 ): string {
-  if (ohneShop) return 'Nicht freigeschaltet';
-  return `${ware.preis.coins} Münzen · Im Shop ansehen: „${SHOP_RUBRIK}“`;
+  if (ohneShop) return t('inhaltspaket.gesperrt');
+  return tf('inhaltspaket.imShop', { preis: ware.preis.coins });
 }
 
 /** Aus dem Regal: die nicht besessenen Pakete dieses Spiels, nach `feld:wert`. */

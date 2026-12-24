@@ -24,4 +24,24 @@ export default {
   'freunde.suchen': 'Suchen',
   'freunde.nichtGefunden': 'Niemand mit diesem Namen gefunden.',
   'freunde.anfragen': 'Anfragen',
+
+  // Melden und blockieren (melden/MeldenBlatt.tsx)
+  'melden.aria': '{name} melden oder blockieren',
+  'melden.titel': 'Melden',
+  'melden.grund.beleidigung': 'Beleidigung oder Belästigung',
+  'melden.grund.unangemessen': 'Unangemessener Name oder Inhalt',
+  'melden.grund.betrug': 'Betrug oder Absprache',
+  'melden.grund.spam': 'Spam',
+  'melden.grund.anderes': 'Etwas anderes',
+  'melden.wasPassiert': 'Was ist passiert? (freiwillig)',
+  'melden.danke': 'Danke. Die Meldung ist bei uns, wir sehen sie uns an.',
+  'melden.verbindung': 'Verbindung fehlgeschlagen.',
+  'melden.hinweis.blockiert': 'Du hast diesen Spieler blockiert: Ihr sitzt nicht mehr zusammen an öffentlichen Tischen.',
+  'melden.hinweis.offen':
+    'Blockieren wirkt sofort: Ihr sitzt nicht mehr zusammen an öffentlichen Tischen, und eine Freundschaft endet.',
+  'melden.blockieren': 'Blockieren',
+  'melden.aufheben': 'Blockierung aufheben',
+  'melden.schliessen': 'Schließen',
+  'melden.jemanden': 'Jemanden melden oder blockieren',
+  'melden.spieler': 'Spieler',
 } satisfies Woerterbuch;

@@ -56,11 +56,21 @@ export default {
   'profil.loeschen.neuerCode': 'Send new code',
   'profil.loeschen.code': 'Send code',
   'profil.loeschen.codeFeld': 'Code from the email',
-  'profil.loeschen.wort': 'Type LÖSCHEN to confirm',
+  'profil.loeschen.wort': 'Type DELETE to confirm',
   'profil.loeschen.behalten': 'Keep',
   'profil.loeschen.laeuft': 'Deleting…',
   'profil.loeschen.endgueltig': 'Delete forever',
   'profil.bild': 'Profile picture',
   'profil.bild.aendern': 'Change profile picture',
   'profil.bild.fehler': 'Couldn\'t save the picture.',
+
+  // Das neue Profil (spind/ProfilNeu.tsx)
+  'profil.neu.namensleiste': '{name}, level {stufe}',
+  'profil.neu.xp': '{hat} / {braucht} XP',
+  'profil.neu.skin': 'Skin',
+  'profil.neu.marke': 'New',
+  'profil.neu.emotes': 'Emotes',
+  'profil.neu.emotes.unter': 'Dance, wave …',
+  'profil.neu.pokale': 'Trophies',
+  'profil.neu.pokale.leer': 'No trophies yet — every ranked game earns you some.',
 } satisfies Woerterbuch;

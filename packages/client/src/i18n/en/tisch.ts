@@ -112,8 +112,8 @@ export default {
 
   'tisch.zuruf': 'Shout',
   'tisch.zuruf.gesperrt': 'Locked shouts are available in the shop.',
-  // „Spind“ steht auf dem Bildschirm auch auf Englisch so, das Fach heißt dort „Table emotes“.
-  'tisch.zuruf.spind': 'Get more shouts for coins in your profile: open the “Spind” and tap “Table emotes”.',
+  // Wie auf dem Bildschirm: `spind.titel` und `kisten.spind.zurufe`.
+  'tisch.zuruf.spind': 'Get more shouts for coins in your profile: open the “Locker” and tap “Table emotes”.',
   'tisch.zuruf.zu': 'More shouts are not unlocked yet.',
 
   'tisch.anfragen': 'Join requests',
@@ -142,4 +142,9 @@ export default {
   'tisch.einladen.schliessen': 'Done',
   'tisch.vertreten.knopf': 'Bot takes over',
   'tisch.vertreten.an': 'Bot is playing for you',
+
+  // Austeilen (DealCeremony.tsx)
+  'tisch.geben.mischen.eins': 'Collecting · Shuffling · {n} card',
+  'tisch.geben.mischen.mehr': 'Collecting · Shuffling · {n} cards',
+  'tisch.geben.austeilen': 'Dealing…',
 } satisfies Woerterbuch;

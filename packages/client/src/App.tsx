@@ -243,7 +243,7 @@ const MIT_KARTENLOBBY: ReadonlySet<string> = new Set(['doppelkopf', 'skat', 'wiz
  * Spielschirme einzeln nachkommen — die kurze Weile, in der ein Schirm noch
  * ueber die Leitung ist.
  */
-function AppLaedt({ text = 'Einen Moment…' }: { text?: string }): React.JSX.Element {
+function AppLaedt({ text = t('app.einenMoment') }: { text?: string }): React.JSX.Element {
   return (
     <main className="app-laden">
       <Ladekreis bild="/hub/lade-pinguin.webp" text={text} />
@@ -638,7 +638,7 @@ export function App(): React.JSX.Element {
 
     if (screen.name === 'prosubway') {
       return (
-        <Suspense fallback={<AppLaedt text="Pro-Subway…" />}>
+        <Suspense fallback={<AppLaedt text={`${t('modus.prosubway')}…`} />}>
           <Runner
             hubMode
             onBack={zurueckZumStart}
@@ -883,7 +883,7 @@ export function App(): React.JSX.Element {
     }
 
     if ((screen.name === 'lobby' || screen.name === 'table') && screen.gameId === 'kegeln') {
-      return <Kegeln kontoId={me.id} name={me.displayName || 'Du'} startTisch={screen.name === 'table' ? screen.tableId : null} onBack={zurueckZumStart} />;
+      return <Kegeln kontoId={me.id} name={me.displayName || t('sg.du')} startTisch={screen.name === 'table' ? screen.tableId : null} onBack={zurueckZumStart} />;
     }
 
     if ((screen.name === 'lobby' || screen.name === 'table') && screen.gameId === 'kart') {
@@ -891,7 +891,7 @@ export function App(): React.JSX.Element {
     }
 
     if ((screen.name === 'lobby' || screen.name === 'table') && screen.gameId === 'brolegends') {
-      return <BroLegends kontoId={me.id} name={me.displayName || 'Du'} figur={eigeneFigur(me)} startTisch={screen.name === 'table' ? screen.tableId : null} onBack={zurueckZumStart} />;
+      return <BroLegends kontoId={me.id} name={me.displayName || t('sg.du')} figur={eigeneFigur(me)} startTisch={screen.name === 'table' ? screen.tableId : null} onBack={zurueckZumStart} />;
     }
 
     if ((screen.name === 'lobby' || screen.name === 'table') && screen.gameId === 'wuerfelglanz') {

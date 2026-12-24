@@ -4,13 +4,14 @@ import { createPortal } from 'react-dom';
 import { api, SLOTS, type KalenderSicht, type KalenderTuer, type Slot } from '../api';
 import { StueckBild } from '../spind/StueckBild';
 import { t } from '../i18n';
+import { tf } from '../i18n/einsetzen';
 import { bannerFuer } from '../screens/StartNeu';
 import { kalenderGesehen, merkeKalenderGesehen } from './kalender-gesehen';
 import { inApp } from '../laufzeit';
 import { meldeKalenderTuer } from '../statistik-ereignis';
 
 /** Seit 02.12.2026 laeuft der Kalender auch auf der Webseite (UMFANG_KALENDER_WEB) — dort nicht „in der App“. */
-const NEU = inApp ? 'Neu in der App' : 'Heute neu';
+const neuText = (): string => t(inApp ? 'kalender.neuInDerApp' : 'kalender.heuteNeu');
 import './adventskalender.css';
 
 /**
@@ -54,7 +55,7 @@ export function useKalender(): [KalenderSicht | null, (sicht: KalenderSicht) => 
 export const KALENDER_SOLO: Readonly<Record<string, { name: string; bild: string }>> = {
   browort: { name: 'Browort', bild: '/hub/browort-hero.webp' },
   kartenmanufaktur: { name: 'Kartenmanufaktur', bild: '/manufaktur/werkstatt-hero.webp' },
-  brosiedler: { name: 'Brosiedler', bild: '/brosiedler/titel.webp' },
+  brosiedler: { get name() { return t('brosiedler.titel'); }, bild: '/brosiedler/titel.webp' },
   // Toms Kalender vom 06.12.2026: Tür 10 und Tür 20 sind keine Tischspiele.
   'ice-clash': { name: 'Bro Ice Clash', bild: '/ice-clash/titel.webp' },
   building: { name: 'Bro Building Battle', bild: '/broremote/baumeister.webp' },
@@ -148,17 +149,17 @@ export function KalenderKnopf({ sicht, onOeffne }: { sicht: KalenderSicht; onOef
       // `sg-pille`: dieselbe gemalte Holzplatte wie der Aufgaben-Knopf daneben (startgruppe.css).
       className={`sg-pille ak-knopf${neu ? ' ak-knopf-neu' : ''}`}
       onClick={onOeffne}
-      aria-label={heute ? `Adventskalender, Türchen ${heute.tag}` : 'Adventskalender'}
+      aria-label={heute ? tf('kalender.aria', { n: heute.tag }) : t('kalender.titel')}
     >
       <Girlande />
       <span className="ak-knopf-tuer" aria-hidden>
         <span className="ak-knopf-zahl">{zahl ?? '★'}</span>
       </span>
       <span className="ak-knopf-text">
-        <small>Adventskalender</small>
-        <strong>{heute ? `Türchen ${heute.tag}` : naechste ? `ab ${naechste.tag}. Dez.` : 'Alle offen'}</strong>
+        <small>{t('kalender.titel')}</small>
+        <strong>{heute ? tf('kalender.tuer', { n: heute.tag }) : naechste ? tf('kalender.abTag', { n: naechste.tag }) : t('kalender.alleOffen')}</strong>
       </span>
-      {neu && <b className="ak-knopf-punkt">{abholbar ? '🎁' : 'neu'}</b>}
+      {neu && <b className="ak-knopf-punkt">{abholbar ? '🎁' : t('kalender.marke.neu')}</b>}
     </button>
   );
 }
@@ -253,20 +254,20 @@ function Belohnung({
       <span className="ak-belohnung-text">
         {b.zustand === 'offen' && (
           <>
-            <small>Hol dir einen Sieg</small>
-            <strong>Belohnung: {name}</strong>
+            <small>{t('kalender.lohn.sieg')}</small>
+            <strong>{tf('kalender.lohn.offen', { name })}</strong>
           </>
         )}
         {b.zustand === 'gewonnen' && (
           <>
-            <small>Gewonnen!</small>
-            <strong>{name} wartet</strong>
+            <small>{t('kalender.lohn.gewonnen')}</small>
+            <strong>{tf('kalender.lohn.wartet', { name })}</strong>
           </>
         )}
         {b.zustand === 'abgeholt' && (
           <>
-            <small>Abgeholt ✓</small>
-            <strong>{name} liegt im Spind</strong>
+            <small>{t('kalender.lohn.abgeholt')}</small>
+            <strong>{tf('kalender.lohn.imSpind', { name })}</strong>
           </>
         )}
       </span>
@@ -282,7 +283,7 @@ function Belohnung({
               .finally(() => setLaeuft(false));
           }}
         >
-          Abholen 🎁
+          {t('kalender.lohn.abholen')}
         </button>
       )}
     </div>
@@ -333,7 +334,7 @@ function HeuteTuer({
       className={`ak-heute${offen ? ' ak-heute-offen' : ''}${geradeAuf ? ' ak-heute-auf' : ''}${KALENDER_BILDER.oeffnen ? ' ak-heute-film' : ''}${film ? ' ak-film-laeuft' : ''}`}
     >
       <div className="ak-schild">
-        <span aria-hidden>🎁</span> Türchen {tuer.tag}
+        <span aria-hidden>🎁</span> {tf('kalender.tuer', { n: tuer.tag })}
       </div>
       <div className="ak-buehne">
         <div className="ak-inhalt">
@@ -361,33 +362,33 @@ function HeuteTuer({
           className="ak-grosstuer"
           style={KALENDER_BILDER.oeffnen ? { backgroundImage: `url(${KALENDER_BILDER.oeffnen.start})` } : undefined}
           onClick={oeffne}
-          aria-label={offen ? undefined : `Türchen ${tuer.tag} öffnen`}
+          aria-label={offen ? undefined : tf('kalender.tuerOeffnen', { n: tuer.tag })}
           tabIndex={offen ? -1 : 0}
         >
           <span className="ak-grosstuer-zahl">{tuer.tag}</span>
           <span className="ak-grosstuer-knauf" aria-hidden />
-          {!offen && <span className="ak-tippen">Tippen zum Öffnen</span>}
+          {!offen && <span className="ak-tippen">{t('kalender.tippen')}</span>}
         </button>
       </div>
       <div className="ak-heute-fuss">
         {offen ? (
           <>
-            <p className="ak-neu">{NEU}</p>
-            <h3>{tuer.spiel ? spielName(tuer.spiel) : 'Überraschung'}</h3>
+            <p className="ak-neu">{neuText()}</p>
+            <h3>{tuer.spiel ? spielName(tuer.spiel) : t('kalender.ueberraschung')}</h3>
             {tuer.spiel && (
               <button type="button" className="ak-spielen" onClick={() => onSpielen(tuer.spiel!)}>
-                Jetzt spielen
+                {t('kalender.spielen')}
               </button>
             )}
             <Belohnung tuer={tuer} onAbholen={onAbholen ?? (async () => undefined)} />
             {onWeiter && (
               <button type="button" className="ak-weiter" onClick={onWeiter}>
-                Weiter zum Hauptmenü
+                {t('kalender.weiter')}
               </button>
             )}
           </>
         ) : (
-          <p className="ak-neu">Heute wartet ein neues Spiel</p>
+          <p className="ak-neu">{t('kalender.heuteWartet')}</p>
         )}
       </div>
     </section>
@@ -401,9 +402,9 @@ function Morgen({ tuer, erstes }: { tuer: KalenderTuer; erstes: boolean }): Reac
     <section className="ak-morgen">
       <Bild spiel={tuer.spiel} unscharf />
       <div className="ak-morgen-text">
-        <p>{erstes ? 'Am 1. Dezember geht’s los' : 'Morgen kommt …'}</p>
-        <strong>Türchen {tuer.tag}</strong>
-        <span className="ak-uhr" aria-label="Zeit bis zum nächsten Türchen">
+        <p>{t(erstes ? 'kalender.gehtLos' : 'kalender.morgen')}</p>
+        <strong>{tf('kalender.tuer', { n: tuer.tag })}</strong>
+        <span className="ak-uhr" aria-label={t('kalender.zeitBis')}>
           {bisMitternacht(jetzt)}
         </span>
       </div>
@@ -431,7 +432,7 @@ export function TagesTuer({
   const [auf, setAuf] = useState(() => kalenderGesehen() >= tuer.tag);
   const lichter = useMemo(() => Array.from({ length: 13 }, (_, i) => ['#ffd75a', '#ff6b5a', '#7fe0a0', '#8fc8ff'][i % 4]), []);
   return createPortal(
-    <div className="ak ak-tagestuer" role="dialog" aria-label={`Adventskalender, Türchen ${tuer.tag}`}>
+    <div className="ak ak-tagestuer" role="dialog" aria-label={tf('kalender.aria', { n: tuer.tag })}>
       <div className="ak-schnee" aria-hidden />
       <div className="ak-strahlen" aria-hidden />
       <div className="ak-lichter" aria-hidden>
@@ -440,8 +441,8 @@ export function TagesTuer({
         ))}
       </div>
       <header className="ak-tagestuer-kopf">
-        <p>Adventskalender</p>
-        <h2>{auf ? `${NEU}!` : 'Hey, dein Türchen wartet!'}</h2>
+        <p>{t('kalender.titel')}</p>
+        <h2>{auf ? `${neuText()}!` : t('kalender.wartet')}</h2>
       </header>
       <div className="ak-tagestuer-mitte">
         <HeuteTuer tuer={tuer} onSpielen={onSpielen} onAuf={() => setAuf(true)} onWeiter={onZu} />
@@ -449,11 +450,11 @@ export function TagesTuer({
       <footer className="ak-tagestuer-fuss">
         {!auf && (
           <button type="button" className="ak-leise" onClick={onZu}>
-            Später
+            {t('kalender.spaeter')}
           </button>
         )}
         <button type="button" className="ak-leise" onClick={onKalender}>
-          Ganzer Kalender
+          {t('kalender.ganzer')}
         </button>
       </footer>
     </div>,
@@ -527,7 +528,7 @@ export function Adventskalender({
   };
 
   return createPortal(
-    <div className="ak" role="dialog" aria-label="Adventskalender">
+    <div className="ak" role="dialog" aria-label={t('kalender.titel')}>
       <div className="ak-schnee" aria-hidden />
       <div className="ak-lichter" aria-hidden>
         {lichter.map((farbe, i) => (
@@ -536,12 +537,12 @@ export function Adventskalender({
       </div>
       <header className="ak-kopf">
         <div>
-          <h2>Adventskalender</h2>
+          <h2>{t('kalender.titel')}</h2>
           <p>
-            Jeden Tag ein neues Spiel · {offene}/{sicht.tueren.length} offen
+            {tf('kalender.untertitel', { offen: offene, gesamt: sicht.tueren.length })}
           </p>
         </div>
-        <button type="button" className="ak-zu" onClick={onZu} aria-label="Schließen">
+        <button type="button" className="ak-zu" onClick={onZu} aria-label={t('kalender.schliessen')}>
           ✕
         </button>
       </header>
@@ -554,7 +555,7 @@ export function Adventskalender({
           .filter((tuer) => tuer.zustand === 'offen' && tuer.belohnung?.zustand === 'gewonnen')
           .map((tuer) => (
             <div key={tuer.tag} className="ak-frueher">
-              <span className="ak-frueher-tag">Türchen {tuer.tag}</span>
+              <span className="ak-frueher-tag">{tf('kalender.tuer', { n: tuer.tag })}</span>
               <Belohnung tuer={tuer} onAbholen={abholen} />
             </div>
           ))}
@@ -570,7 +571,7 @@ export function Adventskalender({
                 key={tuer.tag}
                 className={`ak-tuer ak-tuer-${zustand}${wackelt === tuer.tag ? ' ak-wackel' : ''}`}
                 onClick={() => tippeTuer(tuer)}
-                aria-label={auf && tuer.spiel ? `Türchen ${tuer.tag}: ${spielName(tuer.spiel)}` : `Türchen ${tuer.tag}`}
+                aria-label={auf && tuer.spiel ? tf('kalender.tuerMitSpiel', { n: tuer.tag, spiel: spielName(tuer.spiel) }) : tf('kalender.tuer', { n: tuer.tag })}
               >
                 {auf && <Bild spiel={tuer.spiel} />}
                 {zustand === 'morgen' && <Bild spiel={tuer.spiel} unscharf />}
@@ -579,10 +580,10 @@ export function Adventskalender({
                 </span>
                 {auf && tuer.spiel && <span className="ak-name">{spielName(tuer.spiel)}</span>}
                 {zustand === 'zu' && <span className="ak-schloss" aria-hidden>🔒</span>}
-                {tuer.belohnung?.zustand === 'gewonnen' && <span className="ak-marke ak-marke-gewonnen" aria-label="Belohnung abholen">🎁</span>}
-                {tuer.belohnung?.zustand === 'abgeholt' && <span className="ak-marke" aria-label="Belohnung abgeholt">✓</span>}
+                {tuer.belohnung?.zustand === 'gewonnen' && <span className="ak-marke ak-marke-gewonnen" aria-label={t('kalender.lohn.aria.gewonnen')}>🎁</span>}
+                {tuer.belohnung?.zustand === 'abgeholt' && <span className="ak-marke" aria-label={t('kalender.lohn.aria.abgeholt')}>✓</span>}
                 {tuer.belohnung?.zustand === 'offen' && zustand !== 'heute' && (
-                  <span className="ak-marke ak-marke-offen" aria-label="Belohnung: einmal gewinnen">🎁</span>
+                  <span className="ak-marke ak-marke-offen" aria-label={t('kalender.lohn.aria.offen')}>🎁</span>
                 )}
               </button>
             );

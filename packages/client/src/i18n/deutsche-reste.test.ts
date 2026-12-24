@@ -43,8 +43,6 @@ const AUSNAHMEN: Readonly<Record<string, string>> = {
   Blackjack: 'heißt in beiden Sprachen so',
   // Wörter, die der Spieler genau so braucht
   'brauweg-spielen': 'unsere Webadresse',
-  LÖSCHEN: 'der Server vergleicht das getippte Wort wörtlich (LOESCH_WORT in auth/loeschen.ts)',
-  Spind: 'der Bildschirm trägt den Titel fest auf Deutsch (spind/Spind.tsx); mit ihm übersetzen',
 };
 
 /**

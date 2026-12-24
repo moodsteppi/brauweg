@@ -9,6 +9,8 @@
  * verteilt sie, kennt aber das Bild nicht.
  */
 
+import { t } from './i18n';
+
 export type EmoteArt = 'gesicht' | 'spruch';
 
 export interface Emote {
@@ -18,22 +20,23 @@ export interface Emote {
   readonly name: string;
 }
 
+/** Namen als Getter: Die Liste entsteht einmal beim Laden, die Sprache kann danach wechseln. */
 export const EMOTES: readonly Emote[] = [
-  { id: 'grinsen', art: 'gesicht', name: 'Grinsen' },
-  { id: 'lachtraenen', art: 'gesicht', name: 'Tränen gelacht' },
-  { id: 'schmunzeln', art: 'gesicht', name: 'Schmunzeln' },
-  { id: 'prusten', art: 'gesicht', name: 'Prusten' },
-  { id: 'verlegen', art: 'gesicht', name: 'Verlegen' },
-  { id: 'jubel', art: 'gesicht', name: 'Jubel' },
-  { id: 'staunen', art: 'gesicht', name: 'Staunen' },
-  { id: 'cool', art: 'gesicht', name: 'Cool' },
-  { id: 'krone', art: 'gesicht', name: 'Krone' },
-  { id: 'feuer', art: 'gesicht', name: 'Feuer' },
-  { id: 'guter-stich', art: 'spruch', name: 'Guter Stich!' },
-  { id: 'gut-gespielt', art: 'spruch', name: 'Gut gespielt!' },
-  { id: 'na-sowas', art: 'spruch', name: 'Na sowas!' },
-  { id: 'wird-eng', art: 'spruch', name: 'Das wird eng!' },
-  { id: 'nochmal', art: 'spruch', name: 'Nochmal!' },
+  { id: 'grinsen', art: 'gesicht', get name() { return t('zuruf.grinsen'); } },
+  { id: 'lachtraenen', art: 'gesicht', get name() { return t('zuruf.lachtraenen'); } },
+  { id: 'schmunzeln', art: 'gesicht', get name() { return t('zuruf.schmunzeln'); } },
+  { id: 'prusten', art: 'gesicht', get name() { return t('zuruf.prusten'); } },
+  { id: 'verlegen', art: 'gesicht', get name() { return t('zuruf.verlegen'); } },
+  { id: 'jubel', art: 'gesicht', get name() { return t('zuruf.jubel'); } },
+  { id: 'staunen', art: 'gesicht', get name() { return t('zuruf.staunen'); } },
+  { id: 'cool', art: 'gesicht', get name() { return t('zuruf.cool'); } },
+  { id: 'krone', art: 'gesicht', get name() { return t('zuruf.krone'); } },
+  { id: 'feuer', art: 'gesicht', get name() { return t('zuruf.feuer'); } },
+  { id: 'guter-stich', art: 'spruch', get name() { return t('zuruf.guter-stich'); } },
+  { id: 'gut-gespielt', art: 'spruch', get name() { return t('zuruf.gut-gespielt'); } },
+  { id: 'na-sowas', art: 'spruch', get name() { return t('zuruf.na-sowas'); } },
+  { id: 'wird-eng', art: 'spruch', get name() { return t('zuruf.wird-eng'); } },
+  { id: 'nochmal', art: 'spruch', get name() { return t('zuruf.nochmal'); } },
 ];
 
 const NACH_ID = new Map(EMOTES.map((e) => [e.id, e]));

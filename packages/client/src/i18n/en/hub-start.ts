@@ -248,4 +248,22 @@ export default {
   'schnell.auswahl.fehlerSpeichern': 'Couldn’t save your selection.',
   'schnell.auswahl.wartende.eins': '{n} waiting now',
   'schnell.auswahl.wartende.mehr': '{n} waiting now',
+
+  // Rahmen der App: Laden, Fehlerfläche, Feedback (nur staging)
+  'app.einenMoment': 'One moment…',
+  'app.laedt': 'Loading…',
+  'app.laedtSpiel': 'Loading {spiel}…',
+  'app.laedtEisscholle': 'Loading the ice floe…',
+  'app.fehler': 'Something got stuck here.',
+  'app.fehler.unbekannt': 'Unknown error',
+  'app.neuLaden': 'Reload',
+  'feedback.geben': 'Give feedback',
+  'feedback.titel': 'Feedback',
+  'feedback.bild': 'Screenshot',
+  'feedback.frage': "What's the problem?",
+  'feedback.fehler': "Couldn't be sent.",
+  'feedback.danke': 'Thanks, got it!',
+  'feedback.abbrechen': 'Cancel',
+  'feedback.sendet': 'Sending…',
+  'feedback.absenden': 'Send',
 } satisfies Woerterbuch;

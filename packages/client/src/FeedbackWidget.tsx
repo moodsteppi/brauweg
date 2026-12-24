@@ -11,6 +11,9 @@
  */
 
 import { useEffect, useRef, useState } from 'react';
+
+import { t } from './i18n';
+import { useSprache } from './i18n/useSprache';
 import html2canvas from 'html2canvas';
 import { api } from './api';
 import { pcZoom, vh } from './pc-gross';
@@ -58,6 +61,8 @@ export function stageAusApp(apiBase: string | undefined): 'staging' | null {
 }
 
 export function FeedbackWidget(): React.JSX.Element | null {
+  // Steht neben `App`, nicht darunter: Ohne das bliebe es beim Umschalten in der alten Sprache.
+  useSprache();
   const [stage, setStage] = useState<'production' | 'staging' | 'development' | null>(() =>
     stageAusApp(typeof window === 'undefined' ? undefined : window.BRAUWEG_APP?.apiBase),
   );
@@ -144,7 +149,7 @@ export function FeedbackWidget(): React.JSX.Element | null {
     <>
       <button
         type="button"
-        aria-label="Feedback geben"
+        aria-label={t('feedback.geben')}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={() => void onPointerUp()}
@@ -195,35 +200,35 @@ export function FeedbackWidget(): React.JSX.Element | null {
             }}
             onClick={(e) => e.stopPropagation()}
           >
-            <h2 style={{ marginTop: 0 }}>Feedback</h2>
+            <h2 style={{ marginTop: 0 }}>{t('feedback.titel')}</h2>
             {screenshot && (
               <img
                 src={screenshot}
-                alt="Screenshot"
+                alt={t('feedback.bild')}
                 style={{ width: '100%', borderRadius: 8, marginBottom: 12, border: '1px solid #444' }}
               />
             )}
             <textarea
               value={beschreibung}
               onChange={(e) => setBeschreibung(e.target.value)}
-              placeholder="Was ist das Problem?"
+              placeholder={t('feedback.frage')}
               rows={4}
               style={{ width: '100%', boxSizing: 'border-box', marginBottom: 12 }}
             />
-            {sendeStatus === 'fehler' && <p style={{ color: '#f66' }}>Konnte nicht gesendet werden.</p>}
+            {sendeStatus === 'fehler' && <p style={{ color: '#f66' }}>{t('feedback.fehler')}</p>}
             {sendeStatus === 'fertig' ? (
-              <p>Danke, angekommen!</p>
+              <p>{t('feedback.danke')}</p>
             ) : (
               <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
                 <button type="button" onClick={() => setOffen(false)}>
-                  Abbrechen
+                  {t('feedback.abbrechen')}
                 </button>
                 <button
                   type="button"
                   disabled={!beschreibung.trim() || sendeStatus === 'sendet'}
                   onClick={() => void absenden()}
                 >
-                  {sendeStatus === 'sendet' ? 'Sende…' : 'Absenden'}
+                  {t(sendeStatus === 'sendet' ? 'feedback.sendet' : 'feedback.absenden')}
                 </button>
               </div>
             )}

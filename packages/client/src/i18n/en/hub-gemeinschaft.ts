@@ -24,4 +24,23 @@ export default {
   'freunde.suchen': 'Search',
   'freunde.nichtGefunden': 'No one found with that name.',
   'freunde.anfragen': 'Add',
+
+  // Melden und blockieren (melden/MeldenBlatt.tsx)
+  'melden.aria': 'Report or block {name}',
+  'melden.titel': 'Report',
+  'melden.grund.beleidigung': 'Insults or harassment',
+  'melden.grund.unangemessen': 'Inappropriate name or content',
+  'melden.grund.betrug': 'Cheating or collusion',
+  'melden.grund.spam': 'Spam',
+  'melden.grund.anderes': 'Something else',
+  'melden.wasPassiert': 'What happened? (optional)',
+  'melden.danke': "Thanks. We've got your report and will look into it.",
+  'melden.verbindung': 'Connection failed.',
+  'melden.hinweis.blockiert': "You've blocked this player: you won't share public tables anymore.",
+  'melden.hinweis.offen': "Blocking takes effect right away: you won't share public tables anymore, and any friendship ends.",
+  'melden.blockieren': 'Block',
+  'melden.aufheben': 'Unblock',
+  'melden.schliessen': 'Close',
+  'melden.jemanden': 'Report or block someone',
+  'melden.spieler': 'Player',
 } satisfies Woerterbuch;

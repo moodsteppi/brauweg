@@ -249,10 +249,10 @@ export interface Modus {
  * Chips an der Stelle von Bots/Online gewählt — der Raid füllt ohnehin mit Bots und sucht online.
  */
 export const RAID_TEAMS: readonly { id: RaidTeamgroesse; name: string }[] = [
-  { id: 'solo', name: 'Solo' },
-  { id: 'duo', name: 'Duo' },
-  { id: 'trio', name: 'Trio' },
-  { id: 'squad', name: 'Squad' },
+  { id: 'solo', get name() { return t('sg.team.solo'); } },
+  { id: 'duo', get name() { return t('sg.team.duo'); } },
+  { id: 'trio', get name() { return t('sg.team.trio'); } },
+  { id: 'squad', get name() { return t('sg.team.squad'); } },
 ];
 
 /** Gültige Teamgröße oder die Vorgabe Squad (vier je Team, wie vor dem 20.12.2026). */
@@ -260,39 +260,40 @@ export function raidTeam(art: string | null | undefined): RaidTeamgroesse {
   return RAID_TEAMS.find((t) => t.id === art)?.id ?? 'squad';
 }
 
+/** Namen als Getter: Die Liste entsteht einmal beim Laden, die Sprache kann danach wechseln. */
 export const MODI: readonly Modus[] = [
-  { spiel: 'doppelkopf', name: 'Doppelkopf', kategorie: 'karten', min: 4, max: 5 },
-  { spiel: 'skat', name: 'Skat', kategorie: 'karten', min: 3, max: 3 },
+  { spiel: 'doppelkopf', get name() { return t('game.doppelkopf'); }, kategorie: 'karten', min: 4, max: 5 },
+  { spiel: 'skat', get name() { return t('game.skat'); }, kategorie: 'karten', min: 3, max: 3 },
   {
     spiel: 'golf',
-    name: 'Golf',
+    get name() { return t('game.golf'); },
     kategorie: 'echtzeit',
     min: 1,
     max: 8,
     arten: [
-      { id: 'burghof', name: 'Burghof' },
-      { id: 'piratenbucht', name: 'Piratenbucht' },
-      { id: 'eisberg', name: 'Eisberg' },
-      { id: 'wolkeninseln', name: 'Wolkeninseln' },
-      { id: 'vulkangipfel', name: 'Vulkangipfel' },
+      { id: 'burghof', get name() { return t('spielart.golf.burghof.name'); } },
+      { id: 'piratenbucht', get name() { return t('spielart.golf.piratenbucht.name'); } },
+      { id: 'eisberg', get name() { return t('spielart.golf.eisberg.name'); } },
+      { id: 'wolkeninseln', get name() { return t('spielart.golf.wolkeninseln.name'); } },
+      { id: 'vulkangipfel', get name() { return t('spielart.golf.vulkangipfel.name'); } },
     ],
   },
-  { spiel: 'partykiste', name: 'Partykiste', kategorie: 'party', min: 2, max: 12 },
-  { spiel: 'tafelrunde', name: 'Tafelrunde', kategorie: 'denken', min: 4, max: 4 },
-  { spiel: 'wizard', name: 'Zauberer', kategorie: 'karten', min: 3, max: 6 },
-  { spiel: 'brocooked', name: 'BroCooked', kategorie: 'echtzeit', min: 1, max: 4 },
-  { spiel: 'brochess', name: 'BroChess', kategorie: 'denken', min: 2, max: 2 },
+  { spiel: 'partykiste', get name() { return t('game.partykiste'); }, kategorie: 'party', min: 2, max: 12 },
+  { spiel: 'tafelrunde', get name() { return t('game.tafelrunde'); }, kategorie: 'denken', min: 4, max: 4 },
+  { spiel: 'wizard', get name() { return t('game.wizard'); }, kategorie: 'karten', min: 3, max: 6 },
+  { spiel: 'brocooked', get name() { return t('game.brocooked'); }, kategorie: 'echtzeit', min: 1, max: 4 },
+  { spiel: 'brochess', get name() { return t('game.brochess'); }, kategorie: 'denken', min: 2, max: 2 },
   // Seit 01.12.2026 auch in der App (Emile) — im Modus-Menü, sobald ihr Kalender-Türchen offen ist.
-  { spiel: 'cambio', name: 'Cambio', kategorie: 'karten', min: 2, max: 6 },
-  { spiel: 'wuerfelglanz', name: 'Würfelglanz', bild: '/hub/banner-wuerfelglanz.webp', kategorie: 'denken', min: 1, max: 6 },
-  { spiel: 'dreckbro', name: 'DreckBro', kategorie: 'karten', min: 2, max: 5 },
-  { spiel: 'bauernskat', name: 'Bauernskat', kategorie: 'karten', min: 2, max: 2 },
-  { spiel: 'schwimmen', name: 'Schwimmen', kategorie: 'karten', min: 2, max: 9, bild: '/kartentisch/schwimmen/abend-am-see.webp' },
-  { spiel: 'maumau', name: 'Mau-Mau', kategorie: 'karten', min: 2, max: 5 },
+  { spiel: 'cambio', get name() { return t('game.cambio'); }, kategorie: 'karten', min: 2, max: 6 },
+  { spiel: 'wuerfelglanz', get name() { return t('game.wuerfelglanz'); }, bild: '/hub/banner-wuerfelglanz.webp', kategorie: 'denken', min: 1, max: 6 },
+  { spiel: 'dreckbro', get name() { return t('game.dreckbro'); }, kategorie: 'karten', min: 2, max: 5 },
+  { spiel: 'bauernskat', get name() { return t('game.bauernskat'); }, kategorie: 'karten', min: 2, max: 2 },
+  { spiel: 'schwimmen', get name() { return t('game.schwimmen'); }, kategorie: 'karten', min: 2, max: 9, bild: '/kartentisch/schwimmen/abend-am-see.webp' },
+  { spiel: 'maumau', get name() { return t('game.maumau'); }, kategorie: 'karten', min: 2, max: 5 },
   // Seit 06.12.2026 (Schnitt 6): online gegeneinander, Bots fährt das Gerät mit dem kleinsten Sitz.
   { spiel: 'kart', get name() { return t('game.kart'); }, kategorie: 'echtzeit', min: 1, max: 8 },
   // Seit 08.12.2026: Pinguin-Duell auf zwei Lanes, 1 gegen 1 oder 2 gegen 2 (docs/BROLEGENDS.md). Freie Plätze füllen Bots, die das Gerät des Gastgebers spielt.
-  { spiel: 'brolegends', name: 'BroLegends', bild: '/hub/banner-brolegends.webp', kategorie: 'echtzeit', min: 2, max: 4 },
+  { spiel: 'brolegends', get name() { return t('game.brolegends'); }, bild: '/hub/banner-brolegends.webp', kategorie: 'echtzeit', min: 2, max: 4 },
   {
     spiel: 'kegeln',
     get name() { return t('game.kegeln'); },

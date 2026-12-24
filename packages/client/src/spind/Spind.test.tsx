@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { api, type RegalStueck, type Shop } from '../api';
+import { setzeSprachwahl } from '../i18n';
 import { probeKonto } from '../screens/probe-konto';
 import { Spind } from './Spind';
 
@@ -47,6 +48,7 @@ beforeEach(() => {
 afterEach(() => {
   window.history.replaceState(null, '', '/');
   cleanup();
+  setzeSprachwahl('de');
   vi.restoreAllMocks();
   window.localStorage.clear();
 });
@@ -138,4 +140,17 @@ it('freie Emotes führt man ohne Kauf vor', async () => {
   fireEvent.click((await screen.findAllByRole('button', { name: 'Winken' })).find((b) => b.classList.contains('sp-kachel'))!);
   expect(screen.getByRole('button', { name: 'Vorführen' })).toBeTruthy();
   expect(kauf).not.toHaveBeenCalled();
+});
+
+it.each([
+  ['de', 'Spind', /^Anne, 300 Edelsteine$/, 'Kaufen', 'Kostet 300 Edelsteine — du hast 500.'],
+  ['en', 'Locker', /^Anne, 300 gems$/, 'Buy', 'Costs 300 gems — you have 500.'],
+] as const)('auf %s heißt er „%s", und die Rückfrage ist ein ganzer Satz', async (sprache, titel, kachel, kaufen, satz) => {
+  setzeSprachwahl(sprache);
+  zeige();
+  expect(screen.getByRole('heading', { name: titel })).toBeTruthy();
+  fireEvent.click(await screen.findByRole('button', { name: kachel }));
+  fireEvent.click(screen.getByRole('button', { name: kaufen }));
+  // Der Preis steht fett dazwischen (`split('{preis}')`): Leerzeichen dürfen dabei nicht verloren gehen.
+  expect(screen.getByRole('alertdialog').textContent).toContain(satz);
 });

@@ -89,4 +89,8 @@ export default {
 
   'startbild.wirdGestartet': 'BroweGGames wird gestartet',
   'startbild.laedt': 'BroweGGames lädt',
+
+  // Auge am Passwortfeld (PasswortFeld.tsx)
+  'passwort.verbergen': 'Zeichen verbergen',
+  'passwort.anzeigen': 'Zeichen anzeigen',
 } satisfies Woerterbuch;

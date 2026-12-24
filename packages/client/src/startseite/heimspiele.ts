@@ -29,10 +29,10 @@ export function heimspiele(spiele: GameSummary[] | null, mitBock: boolean): Modu
     extras.push({spiel:'browort', name:'Browort', bild:'/hub/browort-icon.webp', kategorie:'denken', ziel:'solo', min:1, max:1,
       arten:[{id:'klassisch', name:t('sg.art.browortKlassisch')}, {id:'quadorle',name:'Quadorle'}]});
   }
-  if (imUmfang('clanwort')) extra('clanwort', 'Clanwort', '/hub/browort-icon.webp', 'solo', 'denken');
+  if (imUmfang('clanwort')) extra('clanwort', t('sg.clanwort'), '/hub/browort-icon.webp', 'solo', 'denken');
   if (imUmfang('kartenmanufaktur')) extra('kartenmanufaktur','Kartenmanufaktur','/manufaktur/werkstatt-hero.webp','solo');
-  if (imUmfang('brosiedler')) extra('brosiedler','Brosiedler','/brosiedler/titel.webp','solo');
-  if (mitBock && imUmfang('mehrkampf')) extra('mehrkampf','BroweG-Bock','/hub/banner-mehrkampf.webp','solo','party');
+  if (imUmfang('brosiedler')) extra('brosiedler',t('brosiedler.titel'),'/brosiedler/titel.webp','solo');
+  if (mitBock && imUmfang('mehrkampf')) extra('mehrkampf',t('modus.mehrkampf'),'/hub/banner-mehrkampf.webp','solo','party');
   // Göttingen Raid: eigene Seite /raid/ mit 24 Plätzen (Server rechnet, Bots füllen auf). Nur Browser und PC-Client —
   // die App-Bündel lassen die ~78 MB Weltdaten weg; ohne UMFANG (staging) da, in der Produktion erst mit `raid`.
   if (imUmfang('raid') && !inApp) extras.push({spiel:'raid', name:'Göttingen Raid', bild:'/raid/titel.webp', ziel:'/raid/', kategorie:'echtzeit', min:1, max:24,

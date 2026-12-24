@@ -18,7 +18,7 @@ vi.mock('./api', () => ({ api: { shop } }));
 
 import type { RegalWare } from './api';
 import { setzeSprachwahl, t } from './i18n';
-import { SHOP_RUBRIK, sperrenAus, sperrgrund, tischFehler, useInhaltsSperren } from './inhaltspakete';
+import { sperrenAus, sperrgrund, tischFehler, useInhaltsSperren } from './inhaltspakete';
 import { Bahnauswahl } from './minispiele/golf/Bahnauswahl';
 import { liesLobbydaten } from './minispiele/golf/bahnwahl';
 import { KARTEN } from './minispiele/golf/karten';
@@ -68,7 +68,7 @@ describe('Sperren aus dem Shop', () => {
     const grund = sperrgrund({ preis: { coins: 1200, gems: 80 } });
     expect(grund).toContain('1200 Münzen');
     expect(grund).toContain('Im Shop ansehen');
-    expect(grund).toContain(SHOP_RUBRIK);
+    expect(grund).toContain('„Spielpakete“');
   });
 
   it('in der App nennt der Grund weder Preis noch Shop (Apple 3.1.1)', () => {

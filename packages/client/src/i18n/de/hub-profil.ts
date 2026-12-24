@@ -56,7 +56,7 @@ export default {
   'profil.loeschen.neuerCode': 'Neuen Code schicken',
   'profil.loeschen.code': 'Code schicken',
   'profil.loeschen.codeFeld': 'Code aus der Mail',
-  // Das Wort bleibt in jeder Sprache LÖSCHEN: Der Server vergleicht es wörtlich (LOESCH_WORT in auth/loeschen.ts).
+  // Das Wort in Großbuchstaben muss in LOESCH_WOERTER stehen (server/src/auth/loeschen.ts): Der Server vergleicht wörtlich.
   'profil.loeschen.wort': 'Tippe LÖSCHEN ein, um zu bestätigen',
   'profil.loeschen.behalten': 'Behalten',
   'profil.loeschen.laeuft': 'Wird gelöscht…',
@@ -64,4 +64,14 @@ export default {
   'profil.bild': 'Profilbild',
   'profil.bild.aendern': 'Profilbild ändern',
   'profil.bild.fehler': 'Bild ließ sich nicht speichern.',
+
+  // Das neue Profil (spind/ProfilNeu.tsx)
+  'profil.neu.namensleiste': '{name}, Stufe {stufe}',
+  'profil.neu.xp': '{hat} / {braucht} XP',
+  'profil.neu.skin': 'Skin',
+  'profil.neu.marke': 'Neu',
+  'profil.neu.emotes': 'Emotes',
+  'profil.neu.emotes.unter': 'Tanzen, Winken …',
+  'profil.neu.pokale': 'Pokale',
+  'profil.neu.pokale.leer': 'Noch keine Pokale — jede gewertete Partie bringt welche.',
 } satisfies Woerterbuch;

@@ -264,7 +264,7 @@ export interface Me {
   gast: boolean;
   /**
    * Womit die Kontoloeschung bestaetigt wird: Passwort, Code per Mail (Konto
-   * nur ueber Google/Apple) oder beim Gast das Wort LÖSCHEN. Fehlt es (aelterer
+   * nur ueber Google/Apple) oder beim Gast das Wort LÖSCHEN (oder DELETE). Fehlt es (aelterer
    * Server), gilt das Passwort wie bisher.
    */
   loeschenPer?: 'passwort' | 'code' | 'bestaetigung';
@@ -1412,7 +1412,7 @@ export const api = {
   /** Unumkehrbar. Das Passwort schuetzt vor dem offen liegengelassenen Geraet. */
   /**
    * Konto loeschen. Der Nachweis haengt am Konto (`Me.loeschenPer`): das
-   * Passwort, der Code aus der Mail oder beim Gast das Wort LÖSCHEN. Ein
+   * Passwort, der Code aus der Mail oder beim Gast das Wort LÖSCHEN (oder DELETE). Ein
    * blosser Text ist das Passwort — so rufen es die bisherigen Stellen auf.
    */
   deleteMe: async (

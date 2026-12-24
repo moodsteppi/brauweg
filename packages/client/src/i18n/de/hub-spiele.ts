@@ -137,4 +137,12 @@ export default {
   // Der Eckknopf im Spieleinstieg öffnet die Übersicht (28.11.2026 abends)
   'spielwahl.uebersicht.knopf': 'Übersicht: Trophäen, Rangliste, Ausstattung',
   'spielwahl.uebersicht.zurueck': 'Zurück zum Spiel',
+
+  // Auswahlraster (hub.tsx) und gesperrte Spielpakete (inhaltspakete.ts)
+  'auswahl.stufe': 'Stufe {n} von 5',
+  'auswahl.suchen': 'Suchen…',
+  'auswahl.durchsuchen': 'Auswahl durchsuchen',
+  'auswahl.filter': 'Filter',
+  'inhaltspaket.gesperrt': 'Nicht freigeschaltet',
+  'inhaltspaket.imShop': '{preis} Münzen · Im Shop ansehen: „Spielpakete“',
 } satisfies Woerterbuch;
