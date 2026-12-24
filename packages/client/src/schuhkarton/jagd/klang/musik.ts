@@ -3,7 +3,7 @@
  *
  * Alle laufen über dieselben acht Takte Harmonie (a-Moll), und der Takt zählt beim Wechsel weiter.
  * So springt nie die Harmonie, es kommt nur mehr oder weniger dazu: Ruhig zupft und tickt es, in der Jagd läuft
- * der Bass los, im Endspurt zieht auch das Tempo an. 
+ * der Bass los, im Endspurt zieht auch das Tempo an.
  * `frei` hören die Menschen, während das Alien weg ist: ohne Pauke und Sägezahn, hoch und in laufenden Achteln. Das
  * Alien hört so lange das Bett seines Minispiels.
  *

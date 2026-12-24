@@ -169,7 +169,6 @@ Jede Regeldatei exportiert eine Fabrik für ein Objekt nach `Regelteil` in `jagd
 
 Im Kopf jeder Datei steht, welche Aktionen sie nimmt, was sie schreibt und was sie meldet. Wer das ändert, ändert den Kopf mit.
 
-
 - `runde.ts` ruft sie in fester Reihenfolge: was sich unter den Füßen bewegt, dann die Bots, dann die Bewegung, dann der Rest.
   Bei Aktionen fragt sie in **anderer** Reihenfolge, das Besondere vor dem Allgemeinen. Beide Listen stehen dort mit Begründung.
 - Wer in `handeln` `true` liefert, beendet die Suche; deshalb nur dann, wenn die Aktion wirklich gewirkt hat.
