@@ -205,6 +205,8 @@ export const ALIEN = {
   griffWeite: 0.55,
   griffHoehe: 1.2,
   fehlgriffPause: 1.2,
+  /** Nachdem ihr jemand entwischt ist. */
+  entwischtPause: 1.2,
 } as const;
 
 export const TRAGEN = {

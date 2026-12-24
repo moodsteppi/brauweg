@@ -371,6 +371,26 @@ test('Tasche: drei Teile, je Fehlgriff und je Befreiung fällt genau eins, und z
   assert.equal(lieferungen(r, 'tasche').length, 2);
 });
 
+test('Tasche: ein Teil je Befreiung durch andere, auch wenn zwei zugleich freikommen; keins, wenn das Glas von selbst aufgeht', () => {
+  for (const [von, drin, soll] of [[[2], 1, 1], [[2], 2, 1], [[], 1, 0], [[], 2, 0]] as const) {
+    const r = still(3), { welt } = r, k = kontext(r, 'glas');
+    welt.alien.pflicht = null;
+    for (let id = 0; id < drin; id++) {
+      const f = welt.menschen[id]!;
+      versetze(f, { x: GLAESER[0]!.x, y: 0, z: GLAESER[0]!.z });
+      Object.assign(f, { zustand: 'im_glas', imGlas: 0, imGlasSeit: welt.zeit });
+      welt.glaeser[0]!.insassen.push(f.id);
+    }
+    for (const id of von) { versetze(welt.menschen[id]!, { x: GLAESER[0]!.x + 1.4, y: 0, z: GLAESER[0]!.z }); assert.ok(drueckeTun(r, welt.menschen[id]!)); }
+    for (let i = 0; i < 26 / DT && welt.glaeser[0]!.insassen.length > 0; i++) takte(r, 1);
+    const frei = k.ereignisseSeit(0).filter((e) => e.art === 'befreit');
+    assert.equal(frei.length, drin);
+    assert.ok(frei.every((e) => e.art === 'befreit' && e.von.length === von.length));
+    takte(r, 2);
+    assert.equal(lieferungen(r, 'tasche').length, soll, `${drin} im Glas, befreit von ${von.length}`);
+  }
+});
+
 test('Tasche: füllt sich alle 20 s um eins bis höchstens vier; wildes Greifen liefert nicht mehr als das', () => {
   const r = still(1), { welt } = r;
   versetze(welt.menschen[0]!, { x: 1, y: 0, z: 2 });

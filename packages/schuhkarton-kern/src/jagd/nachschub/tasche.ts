@@ -1,6 +1,9 @@
 /**
  * Die Tasche des Alien: Jeder Fehlgriff und jede Befreiung kostet es ein Teil.
  *
+ * Eine Befreiung ist, wenn Mitspieler ein Glas öffnen, egal wie viele dabei herauskommen. Geht es von selbst auf (`befreit` mit
+ * leerem `von`), war das keine, und es gibt nichts.
+ *
  * Sie füllt sich nur langsam nach. Wer wild danebengreift, hat sie bald leer und liefert dann nichts mehr; umgekehrt kann das
  * Alien sich nicht dadurch schonen, dass es sie leer hält.
  *
@@ -12,7 +15,7 @@
  *   die Zahl alle.
  */
 import { GLAESER, GLASMASS } from '../arena.js';
-import type { Aktion, Kontext, Punkt3, RegelteilFabrik, Teilsicht } from '../typen.js';
+import type { Aktion, GlasNr, Kontext, Punkt3, RegelteilFabrik, Teilsicht } from '../typen.js';
 import { nachschubKam } from '../welt.js';
 import { TASCHE } from '../werte.js';
 import { imTempo, wirfAb, ziehe } from './lager.js';
@@ -43,11 +46,14 @@ export const tasche: RegelteilFabrik = () => {
     schritt(k: Kontext, _dt: number): void {
       const { welt } = k, { alien } = welt, neu = k.ereignisseSeit(gehoert);
       gehoert = k.letztesEreignis;
+      const offen = new Set<GlasNr>();
       for (const e of neu) {
         if (e.art === 'fehlgriff') verliere(k, TASCHE.jeFehlgriff, { x: e.x, y: Math.max(e.y, alien.hand.y), z: e.z });
-        // Auf das Glas gezielt, von dort rutscht es daneben (wirfAb).
-        else if (e.art === 'befreit') verliere(k, TASCHE.jeBefreiung, { x: GLAESER[e.glas]!.x, y: GLASMASS.hoehe, z: GLAESER[e.glas]!.z });
+        // Je Insasse kommt ein Ereignis, alle im selben Takt.
+        else if (e.art === 'befreit' && e.von.length > 0) offen.add(e.glas);
       }
+      // Auf das Glas gezielt, von dort rutscht es daneben (wirfAb).
+      for (const nr of offen) verliere(k, TASCHE.jeBefreiung, { x: GLAESER[nr]!.x, y: GLASMASS.hoehe, z: GLAESER[nr]!.z });
       if (alien.tasche.length >= TASCHE.nachfuellen.hoechstens) { fuellUm = null; return; }
       const dauer = imTempo(welt, TASCHE.nachfuellen.alle);
       // Beginnt der Endspurt mitten im Warten, gilt gleich die kürzere Zeit.
