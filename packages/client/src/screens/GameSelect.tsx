@@ -318,6 +318,7 @@ export function GameSelect({
   const ablauf = useStartAblauf({
     me,
     aufStart: tab === 'spielen',
+    verdeckt: aufgabenOffen,
     onResume,
     onKontoNeu: onAvatarChange,
     onBock,
