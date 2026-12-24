@@ -4,7 +4,7 @@
  *
  *   <Minispiel pflicht={sicht.alien.pflicht} zeit={sicht.zeit} tu={tu} />
  *
- * `ruf`   ein Zettel am Rand, die Arena bleibt frei und bedienbar
+ * `ruf`   noch nichts: Die Arena bleibt frei und bedienbar, den Hinweis dazu zeigt die Anzeige (oberflaeche/hinweis.ts)
  * `geht`  das Bild klappt um wie eine Buchseite
  * `weg`   das Spiel; gute Züge und Fehler spürt man sofort, die Sicht korrigiert (zugbuch.ts)
  * `kommt` kurz das Ergebnis, dann klappt die Seite zurück
@@ -24,7 +24,6 @@ import { Annahme, BREITE, HOEHE, jetzt, useBilder, type Ort, type Spielteil } fr
 import { Fliege } from './Fliege';
 import { Kabel } from './Kabel';
 import { Kessel } from './Kessel';
-import { Rufbild } from './Rufbild';
 import { Socken } from './Socken';
 import { Suppe } from './Suppe';
 import { Zugbuch, fortschritt, type Regung } from './zugbuch';
@@ -35,10 +34,6 @@ type Eigen = NonNullable<PflichtSicht['eigen']>;
 /** Der Rahmen reicht jedem Spiel nur die eigene Aufgabe; das weiß der Übersetzer hier nicht mehr. */
 const SPIEL_TEIL = { kessel: Kessel, fliege: Fliege, suppe: Suppe, kabel: Kabel, socken: Socken } as unknown as Record<SpielArt, ComponentType<Spielteil<SpielSicht>>>;
 
-const RUF: Record<SpielArt, string> = {
-  kessel: 'schuhkarton.minispiel.ruf.kessel', fliege: 'schuhkarton.minispiel.ruf.fliege', suppe: 'schuhkarton.minispiel.ruf.suppe',
-  kabel: 'schuhkarton.minispiel.ruf.kabel', socken: 'schuhkarton.minispiel.ruf.socken',
-};
 const SATZ: Record<SpielArt, string> = {
   kessel: 'schuhkarton.minispiel.satz.kessel', fliege: 'schuhkarton.minispiel.satz.fliege', suppe: 'schuhkarton.minispiel.satz.suppe',
   kabel: 'schuhkarton.minispiel.satz.kabel', socken: 'schuhkarton.minispiel.satz.socken',
@@ -53,25 +48,12 @@ export interface MinispielVorgabe {
 
 export function Minispiel({ pflicht, zeit, tu }: MinispielVorgabe): ReactNode {
   // Ohne `eigen` ist es die Sicht eines Menschen: Der erfährt nicht, was das Alien gerade tut.
-  if (!pflicht?.eigen) return null;
-  if (pflicht.stufe === 'ruf') return <Ruf spiel={pflicht.spiel} seit={zeit - pflicht.eigen.seit} />;
+  if (!pflicht?.eigen || pflicht.stufe === 'ruf') return null;
   return <Seite key={pflicht.spiel} stufe={pflicht.stufe} spiel={pflicht.spiel} eigen={pflicht.eigen} zeit={zeit} tu={tu} />;
 }
 
 /** Wie weit eine Stufe beim ersten Blick schon war. Danach zählen die Bewegungen selbst weiter, sonst ruckten sie mit jeder Sicht. */
 const versatz = (sekunden: number): CSSProperties => ({ '--skm-seit': `${-Math.max(0, sekunden).toFixed(2)}s` }) as CSSProperties;
-
-function Ruf({ spiel, seit }: { spiel: SpielArt; seit: number }): ReactNode {
-  const [stil] = useState(() => versatz(seit));
-  useEffect(() => { fuehle('wach'); }, []);
-  return (
-    <div className="skm-ruf" style={stil} role="status">
-      <Rufbild spiel={spiel} />
-      <span>{t(RUF[spiel])}</span>
-      <i aria-hidden="true" />
-    </div>
-  );
-}
 
 interface Funke extends Ort { nr: number }
 

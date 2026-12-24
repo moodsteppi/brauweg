@@ -35,6 +35,9 @@
 .sk .skj-hinweis[data-ton='warnung'] { border: 3px solid var(--creme); background: #a83a1c; color: #fff; font-size: 21px; animation: skj-warnen 0.35s ease-in-out infinite alternate; }
 .sk .skj-hinweis[data-ton='gross'] { max-width: 90%; padding: 6px 26px 8px; border: 4px solid var(--tinte); background: var(--creme); color: var(--tinte); font-size: 42px; font-weight: 900; line-height: 1.05; animation: skj-herein 0.25s ease-out; }
 .sk .skj-hinweis .skj-bild { width: 54px; height: 54px; }
+.skj-hinweis:has(> .skj-rufuhr) { overflow: hidden; padding-bottom: 12px; }
+.skj-rufuhr { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; background: var(--terrakotta); transform-origin: left; animation: skj-leeren linear both; }
+@keyframes skj-leeren { to { transform: scaleX(0); } }
 @keyframes skj-herein { from { scale: 0.7; opacity: 0; } }
 @keyframes skj-warnen { to { scale: 1.05; } }
 
@@ -168,4 +171,5 @@
   /* Hier reicht das Menü bis unter den rechten Daumen. */
   [data-feld='menue'] .skj-knoepfe { display: none; }
 }
-@media (prefers-reduced-motion: reduce) { .skj-anzeige * { animation: none !important; transition: none !important; } }
+/* Die Rufuhr bleibt: Sie ist eine Uhr, kein Schmuck. */
+@media (prefers-reduced-motion: reduce) { .skj-anzeige *:not(.skj-rufuhr) { animation: none !important; transition: none !important; } }

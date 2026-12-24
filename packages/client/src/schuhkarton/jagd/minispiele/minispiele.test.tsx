@@ -232,12 +232,11 @@ describe('Rahmen', () => {
     expect(container.innerHTML).toBe('');
     expect(render(<Minispiel pflicht={null} zeit={0} tu={() => undefined} />).container.innerHTML).toBe('');
   });
-  it('beim Ruf bleibt es bei einem Zettel, danach kommt die Seite und geht wieder', () => {
+  it('beim Ruf bleibt die Arena frei, danach kommt die Seite und geht wieder', () => {
     const t = new Tisch('socken', 'ruf');
-    expect(document.querySelector('.skm')).toBeNull();
-    expect(document.querySelector('.skm-ruf')!.textContent).toBe(de['schuhkarton.minispiel.ruf.socken']);
+    // Den Hinweis dazu zeigt die Anzeige. Ein zweiter Zettel von hier stand darüber und verdeckte die Uhr des Nachschubs.
+    expect(document.body.textContent).toBe('');
     t.sekunden(WEG.dauer.ruf + 0.1);
-    expect(document.querySelector('.skm-ruf')).toBeNull();
     expect(document.querySelector<HTMLElement>('.skm')!.dataset.stufe).toBe('geht');
     t.sekunden(WEG.dauer.geht + WEG.hoechstens + 0.1);
     expect(document.querySelector<HTMLElement>('.skm')!.dataset.stufe).toBe('kommt');
@@ -264,9 +263,9 @@ describe('Rahmen', () => {
 });
 
 describe.each([['de', de], ['en', en]] as const)('Texte %s', (_, w) => {
-  it('jedes Spiel hat Ruf und Satz, keiner länger als fünf Wörter', () => {
+  it('jedes Spiel hat einen Satz, keiner länger als fünf Wörter', () => {
     const texte = w as Record<string, string>;
-    for (const s of SPIELE) for (const art of ['ruf', 'satz']) expect(texte[`schuhkarton.minispiel.${art}.${s}`]).toBeTruthy();
+    for (const s of SPIELE) expect(texte[`schuhkarton.minispiel.satz.${s}`]).toBeTruthy();
     for (const satz of Object.values(texte)) expect(satz.split(/\s+/).length, satz).toBeLessThanOrEqual(5);
   });
 });

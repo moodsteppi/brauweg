@@ -38,7 +38,7 @@ afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); });
 describe('Bauen', () => {
   const mitFeder = (x: number, z: number) => (): void => {
     Object.assign(runde.welt.menschen[0]!, neueLauffigur({ x, y: 0, z }, Math.PI));
-    runde.welt.menschen[0]!.tasche = ['spirale', 'brett'];
+    runde.welt.menschen[0]!.tasche = ['feder', 'klebeband'];
   };
   const waehleFeder = (): void => {
     fireEvent.keyDown(window, { code: 'KeyB' });
