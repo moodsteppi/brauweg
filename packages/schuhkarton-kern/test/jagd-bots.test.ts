@@ -314,7 +314,7 @@ for (const menschen of [1, 2, 3] as const) test(`${menschen} gegen das Alien, ga
     let ms = 0;
     for (const { teil } of botsVon(r)) {
       const echt = teil.schritt.bind(teil);
-      teil.schritt = (k, dt) => { const t = performance.now(); echt(k, dt); ms += performance.now() - t; };
+      teil.schritt = (k, dt) => { const t = process.cpuUsage(); echt(k, dt); const { user, system } = process.cpuUsage(t); ms += (user + system) / 1000; };
     }
     while (!r.vorbei) {
       r.schritt();
@@ -330,7 +330,8 @@ for (const menschen of [1, 2, 3] as const) test(`${menschen} gegen das Alien, ga
     }
     kosten = Math.min(kosten, ms / r.welt.takt / (menschen + 1));
   }
-  // Die beste Runde: Nebenher laufen andere Prüfungen, und deren Last soll hier nicht mitzählen.
+  // Rechenzeit statt Uhr und davon die beste Runde: Auf einem vollen Rechner wartet der Prozess, und mit der Uhr wurden so aus
+  // 0,03 ms einmal 0,86.
   assert.ok(kosten <= 0.5, `${kosten} ms je Takt und Bot`);
   if (kannGreifen) assert.ok(faenge > 0, 'kein einziger Fang');
 });
