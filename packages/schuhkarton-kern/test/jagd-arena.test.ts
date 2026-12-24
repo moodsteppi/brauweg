@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  AUTOMAT, BAHNHOF, FEST, GLAESER, GLEIS, GLEIS_LAENGE, KLAPPEN, KLETTERSTELLEN, KNOPF_PLAETZE, MOEBEL_FEST, PLATTFORMEN, RAND, STARTPLAETZE, WAGENMASS,
-  flaecheUnter, gleisOrt, griffHoehen, istFrei, istVerdeckt, kanteBei, kreisGegen, liegtUeber, obersteFlaeche, passt, richtungVon, zugFlaechen,
+  AUTOMAT, BAHNHOF, EBENE, FEST, GLAESER, GLEIS, GLEIS_LAENGE, KLAPPEN, KLETTERSTELLEN, KNOPF_PLAETZE, LOKMASS, MOEBEL_FEST, PLATTFORMEN, RAND, STARTPLAETZE, STUETZEN, WAGENMASS,
+  flaecheUnter, gleisOrt, griffHoehen, istFrei, istVerdeckt, kanteBei, kreisGegen, liegtUeber, obersteFlaeche, passt, richtungVon, unterkante, zugFlaechen,
 } from '../src/jagd/arena.js';
 import type { BauOrt, BauwerkArt, Flaeche } from '../src/jagd/typen.js';
-import { BAUWERKE } from '../src/jagd/werte.js';
+import { BAUWERKE, KANTE } from '../src/jagd/werte.js';
 
 const ort = (x: number, y: number, z: number, viertel: 0 | 1 | 2 | 3, hoehe = 0): BauOrt => ({ x, y, z, viertel, hoehe });
 
@@ -76,8 +76,36 @@ test('das Gleis ist ein geschlossenes Rechteck, der Bahnhof liegt darauf', () =>
   }
   const zug = { strecke: 3.15, vorher: 3, zustand: 'faehrt' as const, bis: 0, wagen: [{ teil: null, gehoben: false }, { teil: null, gehoben: true }, { teil: null, gehoben: false }] };
   const w = zugFlaechen(zug);
-  assert.deepEqual(w.map((f) => f.id), ['wagen-0', 'wagen-2'], 'der gehobene Wagen trägt niemanden');
+  assert.deepEqual(w.map((f) => f.id), ['wagen-0', 'wagen-2', 'lok'], 'der gehobene Wagen trägt niemanden');
   assert.ok(Math.abs(w[0]!.vx! - 3) < 1e-9 && w[0]!.vz === 0);
+});
+
+test('die Lok fährt frei vor dem ersten Wagen, liegt in Fahrtrichtung, stößt nirgends an und ist keine Treppe nach E1', () => {
+  const wagen = [0, 1, 2].map(() => ({ teil: null, gehoben: false }));
+  for (let s = 0; s < GLEIS_LAENGE; s += 0.05) {
+    const flaechen = zugFlaechen({ strecke: s, vorher: s, zustand: 'faehrt', bis: 0, wagen }), lok = flaechen.at(-1)!, da = gleisOrt(s + LOKMASS.abstand);
+    assert.deepEqual([lok.id, lok.x, lok.z, lok.y, lok.deckt], ['lok', da.x, da.z, LOKMASS.h, false]);
+    const entlangX = Math.abs(Math.sin(da.winkel)) > 0.5;
+    assert.deepEqual([lok.b, lok.t], entlangX ? [LOKMASS.laengs, LOKMASS.quer] : [LOKMASS.quer, LOKMASS.laengs]);
+    // Auf der Geraden bleibt eine Lücke zum Wagen; in der Ecke schneiden sich auch die Wagen untereinander.
+    if (gleisOrt(s).winkel === da.winkel) assert.ok(Math.hypot(lok.x - flaechen[0]!.x, lok.z - flaechen[0]!.z) >= (LOKMASS.laengs + WAGENMASS.b) / 2 + 0.05);
+    for (const f of FEST) if (f.id !== 'e0') assert.ok(!(unterkante(f) < lok.y && Math.abs(f.x - lok.x) < (f.b + lok.b) / 2 && Math.abs(f.z - lok.z) < (f.t + lok.t) / 2), `${f.id} im Gleis bei ${s}`);
+  }
+  assert.ok(LOKMASS.h + KANTE.hoehe < EBENE.e1);
+});
+
+test('die vier Stützen der Insel stehen im Kern, wo man sie sieht, und lassen Gleis, Startplätze und Laufwege frei', () => {
+  assert.deepEqual(STUETZEN.map((s) => [s.x, s.z]), [[9.8, 5.3], [14.2, 5.3], [9.8, 8.2], [14.2, 8.2]]);
+  for (const s of STUETZEN) {
+    assert.ok(FEST.includes(s) && s.rund && unterkante(s) === 0 && s.y === 2.35);
+    assert.equal(istFrei(s.x + 0.3, 0, s.z), false, 'man stößt daran');
+    // Ringsum kommt eine Figur vorbei; zum Gleis hin ist es eng, dort steht aber nur, wer dem Zug ausweichen muss.
+    for (let w = 0; w < 16; w++) assert.ok(istFrei(s.x + Math.sin((w * Math.PI) / 8) * 0.4, 0, s.z + Math.cos((w * Math.PI) / 8) * 0.4), `${s.id}, Richtung ${w}`);
+    for (const m of MOEBEL_FEST) assert.ok(Math.abs(s.x - m.x) - m.b / 2 >= 0.13 + 0.5 || Math.abs(s.z - m.z) - m.t / 2 >= 0.13 + 0.5, `${s.id} und ${m.id}`);
+    for (let g = 0; g < GLEIS_LAENGE; g += 0.05) assert.equal(kreisGegen(gleisOrt(g).x, gleisOrt(g).z, WAGENMASS.b / 2, s), null, `${s.id} im Gleis`);
+    // Aufs Netz und unter die Insel geht es zwischen ihnen hindurch.
+    for (const k of KLETTERSTELLEN) assert.ok(Math.hypot(k.x - s.x, k.z - s.z) > k.breite / 2 + 0.6, `${s.id} vor ${k.id}`);
+  }
 });
 
 test('Kanten: nur vor der Figur, nur in Reichweite, nur mit Platz oben', () => {

@@ -258,6 +258,40 @@ function freigeschoben(x: number, y: number, z: number, stufe: number, zusatz: r
   return null;
 }
 
+/** Die nächste freie Stelle im Umkreis von einem Meter, für den seltenen Fall, dass der Zug jemanden gegen etwas Festes drückt. */
+function freiDaneben(f: Punkt3, zusatz: readonly Flaeche[]): Punkt | null {
+  for (let weit = 0.1; weit < 1.05; weit += 0.1) for (let i = 0; i < 16; i++) {
+    const x = f.x + Math.sin((i * Math.PI) / 8) * weit, z = f.z + Math.cos((i * Math.PI) / 8) * weit;
+    if (istFrei(x, f.y, z, zusatz)) return { x, z };
+  }
+  return null;
+}
+
+/**
+ * Wer vor dem fahrenden Zug steht, weicht zur näheren freien Seite aus, so schnell, wie der Zug fährt. Ohne das schöbe ihn die
+ * Lok das halbe Gleis entlang vor sich her: Nach vorn ist der Weg hinaus immer der kürzeste.
+ */
+function weicheAus(f: Lauffigur, stufe: number, zusatz: readonly Flaeche[], dt: number): void {
+  for (const k of zusatz) {
+    const vx = k.vx ?? 0, vz = k.vz ?? 0;
+    if ((!vx && !vz) || !stehtImWeg(k, f.x, f.z, f.y, stufe) || !kreisGegen(f.x, f.z, MENSCH.radius, k)) continue;
+    // Die Körper liegen an den Achsen; in der Ecke zählt die Richtung, in die es überwiegend geht.
+    const entlangX = Math.abs(vx) > Math.abs(vz), halb = (entlangX ? k.t : k.b) / 2, quer = entlangX ? f.z - k.z : f.x - k.x;
+    const davor = entlangX ? (f.x - k.x) * vx : (f.z - k.z) * vz;
+    if (Math.abs(quer) < halb && davor > 0) {
+      const nah = quer < 0 ? -1 : 1, mitte = entlangX ? k.z : k.x;
+      for (const seite of [nah, -nah]) {
+        const ziel = mitte + seite * (halb + MENSCH.radius);
+        if (!istFrei(entlangX ? f.x : ziel, f.y, entlangX ? ziel : f.z, zusatz)) continue;
+        const hier = entlangX ? f.z : f.x, schritt = Math.hypot(vx, vz) * dt, neu = klemme(ziel, hier - schritt, hier + schritt);
+        if (entlangX) f.z = neu; else f.x = neu;
+        break;
+      }
+    }
+    if (!freigeschoben(f.x, f.y, f.z, stufe, zusatz)) Object.assign(f, freiDaneben(f, zusatz) ?? {});
+  }
+}
+
 /** Das Tempo der bewegten Fläche, auf der die Figur vor diesem Takt stand. */
 function mitfahrt(f: Lauffigur, zusatz: readonly Flaeche[], dt: number): Punkt {
   for (const k of zusatz) {
@@ -285,6 +319,7 @@ function gehenUndFallen(f: Lauffigur, lenkung: Punkt, umfeld: Umfeld, dt: number
     vz = f.vz + eigen.z * MENSCH.luftSteuerung;
   }
   if (lenkung.x || lenkung.z) f.winkel = Math.atan2(lenkung.x, lenkung.z);
+  weicheAus(f, f.amBoden ? MENSCH.stufe : MENSCH.stufeLuft, zusatz, dt);
   const vonX = f.x, vonZ = f.z;
 
   const stand = f.amBoden;

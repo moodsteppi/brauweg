@@ -15,7 +15,7 @@
  *   fertigen Bauwerk steckte. Meldet: baustelle, teilEingelegt, bauwerkFertig, teilAbgelegt. Zahlen: BAUEN, BAUWERK, BAUMASS.
  */
 import {
-  BAUMASS, FEST, INNEN, KLETTERSTELLEN, PLATTFORMEN, RAND, SIMS, flaecheUnter, grundriss, hoeheAuf, klemme, kreisGegen, passt, richtungVon, stehtImWeg, unterkante,
+  BAUMASS, FEST, INNEN, KLETTERSTELLEN, PLATTFORMEN, RAND, SIMS, STUETZEN, flaecheUnter, grundriss, hoeheAuf, klemme, kreisGegen, passt, richtungVon, stehtImWeg, unterkante,
 } from './arena.js';
 import { beitragVon, teilliste, wirfHin } from './bauwerke.js';
 import { wirdGefuehrt } from './bewegung.js';
@@ -91,7 +91,9 @@ const ohneSpalt = (art: BauwerkArt, ort: BauOrt, { belegt }: Umgebung): boolean 
   const waende = [r.x - r.b / 2 - INNEN.x0, INNEN.x1 - r.x - r.b / 2, r.z - r.t / 2 - INNEN.z0, INNEN.z1 - r.z - r.t / 2];
   if (waende.some((weit) => eng(weit, MENSCH.radius))) return false;
   const imWeg = (unten: number, oben: number): boolean => unten < ort.y + MENSCH.hoehe && oben > ort.y + MENSCH.stufe;
-  return !FEST.some((f) => imWeg(unterkante(f), f.y) && eng(abstandZu(r, f), 0))
+  // Eine Stütze hinter dem hohen Ende steht unter derselben Kante, zu der die Rampe führt: Dort fällt niemand hinein.
+  const vor = richtungVon(ort.viertel), dahinter = (f: Flaeche): boolean => STUETZEN.includes(f) && (f.x - ort.x) * vor.x + (f.z - ort.z) * vor.z > 0;
+  return !FEST.some((f) => !dahinter(f) && imWeg(unterkante(f), f.y) && eng(abstandZu(r, f), 0))
     && !belegt.some((b) => b.art === 'rampe' && imWeg(b.ort.y, b.ort.y + b.ort.hoehe) && eng(abstand(r, hoherTeil(b.ort)), 0));
 };
 

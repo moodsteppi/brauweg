@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { INNEN, KLETTERSTELLEN, RAND, STARTPLAETZE, gleisOrt, grundriss, passt, richtungVon, zugFlaechen } from '../src/jagd/arena.js';
+import { GLEIS_LAENGE, INNEN, KLETTERSTELLEN, RAND, STARTPLAETZE, gleisOrt, grundriss, istFrei, passt, richtungVon, zugFlaechen } from '../src/jagd/arena.js';
 import { Eingabepuffer, lauffigurVon, menschSchritt, neueLauffigur, umfeldFuer } from '../src/jagd/bewegung.js';
 import { zugSchritt } from '../src/jagd/nachschub/zug.js';
 import type { Eingabe, Flaeche, Lauffigur, Zug } from '../src/jagd/typen.js';
@@ -168,6 +168,45 @@ test('auf dem Zug fährt man eine ganze Runde mit, auch um die Ecken', () => {
   nah(s.f.x, start.x, 0.3);
   nah(s.f.z, start.z, 0.3);
 });
+
+test('wer still auf dem Gleis steht, wird zur Seite geschoben statt vor dem Zug her: höchstens 2,5 m, ohne Schaden, überall', (t) => {
+  const wege: number[] = [];
+  for (const tempo of [0.8, 3]) for (let s = 0; s < GLEIS_LAENGE; s += 0.35) for (const quer of [-0.55, -0.3, -0.1, 0, 0.1, 0.3, 0.55]) {
+    const g = gleisOrt(s), nx = Math.cos(g.winkel), nz = -Math.sin(g.winkel), start = { x: g.x + nx * quer, y: 0, z: g.z + nz * quer };
+    if (!istFrei(start.x, 0, start.z)) continue;
+    let f = neueLauffigur(start), strecke = s - 2.5;
+    for (let i = 0; i < 6.5 / (tempo * DT); i++) {
+      strecke += tempo * DT;
+      const u = umfeld(zugFlaechen(zugBei(strecke, tempo)));
+      f = menschSchritt(f, E(), u, DT).figur;
+      assert.equal(fehlerhaft(f, u.flaechen), null, `${s} ${quer} Takt ${i}`);
+      assert.ok(f.y === 0 && f.benommen === 0 && f.amBoden, 'ohne Schaden');
+    }
+    const weg = Math.hypot(f.x - start.x, f.z - start.z);
+    assert.ok(weg <= 2.5, `bei ${s} ${quer}: ${weg} m`);
+    wege.push(weg);
+    // Auf freier Strecke geht es zu der Seite, auf der er schon steht.
+    const frei = g.z === 9 && g.x > 5.5 && g.x < 8.5 && gleisOrt(s - 3).z === 9;
+    if (frei && quer !== 0) assert.equal(Math.sign((f.x - g.x) * nx + (f.z - g.z) * nz), Math.sign(quer), `bei ${s} ${quer} zur falschen Seite`);
+  }
+  wege.sort((a, b) => a - b);
+  t.diagnostic(`${wege.length} Fälle: Mitte ${wege[wege.length >> 1]!.toFixed(2)} m, weitester Weg ${wege.at(-1)!.toFixed(2)} m`);
+  assert.ok(wege.length > 1500 && wege[wege.length >> 1]! < 0.7, `Mitte ${wege[wege.length >> 1]} aus ${wege.length}`);
+});
+
+test('steht die nähere Seite zu, geht es zur anderen; ist beides zu, bleibt der Schritt trotzdem heil', () => {
+  const wand = (z: number): Flaeche => ({ id: `wand-${z}`, x: 7, z, b: 5, t: 0.4, y: 2, dicke: 2, deckt: false });
+  const lauf = (zusatz: Flaeche[]): Lauffigur => {
+    let f = neueLauffigur({ x: 7, y: 0, z: 9.1 }), strecke = gleisStrecke(7) - 2.5;
+    for (let i = 0; i < 45; i++) { strecke += 3 * DT; f = menschSchritt(f, E(), umfeld([...zugFlaechen(zugBei(strecke, 3)), ...zusatz]), DT).figur; assert.equal(fehlerhaft(f), null); }
+    return f;
+  };
+  assert.ok(lauf([]).z > 9.6);
+  assert.ok(lauf([wand(9.8)]).z < 8.4, 'nicht zur anderen Seite');
+  lauf([wand(9.8), wand(8.2)]);
+});
+/** So weit ist es auf dem Gleis bis zur Stelle x der vorderen Geraden, links vom Bahnhof. */
+const gleisStrecke = (x: number): number => GLEIS_LAENGE - (gleisOrt(0).x - x);
 
 test('steht man auf dem Gleis, schiebt der Zug einen heraus, ohne durch die Wand oder den Boden zu drücken', () => {
   for (let x = 2; x <= 22; x += 0.7) for (const z of [3.5, 9]) for (const versatz of [0, 0.1, -0.2]) {

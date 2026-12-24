@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { AUTOMAT, BAHNHOF, GLEIS_LAENGE, KNOPF_PLAETZE, WAGENMASS, gleisOrt, zugFlaechen } from '../src/jagd/arena.js';
+import { AUTOMAT, BAHNHOF, GLEIS_LAENGE, KNOPF_PLAETZE, WAGENMASS, gleisOrt, istFrei, zugFlaechen } from '../src/jagd/arena.js';
 import { menschSchritt, umfeldFuer } from '../src/jagd/bewegung.js';
 import { automatMit } from '../src/jagd/nachschub/automat.js';
 import { zugMit, zugSchritt } from '../src/jagd/nachschub/zug.js';
@@ -176,7 +176,7 @@ test('Zug: steht beladen da, die Teile fahren oben auf ihrem Wagen mit', () => {
   assert.equal(r.welt.teile.filter((t) => t.wagen !== null).length, ZUG.wagen);
   for (let i = 0; i < 700; i++) {
     r.schritt();
-    for (const w of zugFlaechen(r.welt.nachschub.zug)) {
+    for (const w of zugFlaechen(r.welt.nachschub.zug).filter((f) => f.id !== 'lok')) {
       const nr = Number(w.id.slice(-1)), t = r.welt.teile.find((x) => x.id === r.welt.nachschub.zug.wagen[nr]!.teil)!;
       assert.deepEqual([t.x, t.y, t.z, t.wagen], [w.x, w.y, w.z, nr]);
     }
@@ -258,6 +258,31 @@ test('Mitfahren: das Gerät sagt eine halbe Sekunde voraus exakt voraus, auch be
   }
   assert.ok(unterwegs > 900, `nur ${unterwegs} Takte auf dem Zug`);
   assert.ok(r.welt.nachschub.zug.strecke > 2 * GLEIS_LAENGE, 'und der Zug fuhr');
+});
+
+test('Weggeschoben: das Gerät sagt auch das eine halbe Sekunde vorher bitgleich voraus, gegen Lok, Wagen und Stützen', () => {
+  const { r, wer: [f] } = buehne(), zufall = zufallAus(3), voraus = 10;
+  let geschoben = 0;
+  for (let mal = 0; mal < 120; mal++) {
+    const { zug } = r.welt.nachschub, g = gleisOrt(zug.strecke + 2 + zufall() * 1.5);
+    versetze(f!, { x: g.x + zufall() * 0.8 - 0.4, y: 0, z: g.z + zufall() * 0.8 - 0.4 });
+    if (!istFrei(f!.x, 0, f!.z, beweglicheFlaechen(r.welt))) { r.schritt(); continue; }
+    const e = zufall() < 0.6 ? E() : E(zufall() * 2 - 1, zufall() * 2 - 1);
+    laufe(r, 1, e.x, e.z);
+    for (let n = 0; n < 4; n++) {
+      const s = JSON.parse(JSON.stringify(r.sichtFuer(1))) as Sicht, vorher = { x: f!.x, z: f!.z };
+      let figur = s.ich.figur!, { zug: z } = s.nachschub, { zeit } = s;
+      for (let i = 0; i < voraus; i++) {
+        zeit = Math.round((zeit + DT) * 1000) / 1000;
+        z = zugSchritt(z, zeit, DT, s.uhr.phase === 'endspurt');
+        figur = menschSchritt(figur, e, umfeldFuer({ ...s, zeit, nachschub: { zug: z } }, 0), DT).figur;
+      }
+      takte(r, voraus);
+      for (const feld of ['x', 'y', 'z', 'vx', 'vz', 'vy'] as const) assert.equal(figur[feld], f![feld], `${feld} beim ${mal}. Mal`);
+      if (e.x === 0 && e.z === 0 && Math.hypot(f!.x - vorher.x, f!.z - vorher.z) > 0.1) geschoben++;
+    }
+  }
+  assert.ok(geschoben > 25, `nur ${geschoben}-mal geschoben, der Test prüft nichts`);
 });
 
 test('Mitfahren: wer still steht, bleibt bei jedem Takt am selben Fleck des Wagens, außer an den Ecken', () => {
