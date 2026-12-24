@@ -16,8 +16,21 @@ import { meldeSchritt } from '../statistik-ereignis';
  * sich unterscheidet, ist nur, wohin das gepruefte Token geht.
  *
  * Ein Knopf erscheint nur, wenn der Server fuer seinen Anbieter eine Client-ID
- * nennt. Scheitert das Nachladen (kein Netz zum Anbieter, Werbeblocker), bleibt
- * er weg bzw. gesperrt — die Passwort-Anmeldung daneben steht unveraendert.
+ * nennt. Scheitert das Nachladen (kein Netz zum Anbieter, Werbeblocker), kommt
+ * eine Fehlermeldung — die Passwort-Anmeldung daneben steht unveraendert.
+ *
+ * **Zwei-Klick (Entscheidung vom 27.10.2026):** Im Web geht vor dem Tippen
+ * nichts an Google oder Apple, auch keine IP-Adresse. Erst der Tipp auf einen
+ * Knopf laedt das Skript GENAU dieses Anbieters; die Datenschutzerklaerung
+ * sagt das so zu. Wer hier wieder vorlaedt, macht sie falsch.
+ *   - Apple: laden, dann sofort den Dialog oeffnen. Blockiert der Browser das
+ *     Fenster, weil das Laden zu lange dauerte, bitten wir um einen zweiten Tipp.
+ *   - Google: Der erste Tipp laedt und zeichnet Googles Knopf, der zweite
+ *     oeffnet den Dialog. GIS kennt keinen Aufruf, der ohne seinen eigenen
+ *     Knopf ein Popup mit ID-Token oeffnet: `oauth2.initCodeClient` liefert nur
+ *     einen Code (braucht das Client-Secret, das wir bewusst nicht haben),
+ *     `initTokenClient` nur ein Zugriffstoken ohne Nonce, und `id.prompt` ist
+ *     One Tap, das der Browser stumm unterdruecken darf.
  *
  * **In der iOS-Huelle oeffnet die Huelle beide Dialoge selbst.** Google lehnt
  * eingebettete WebViews ab ("disallowed_useragent"), und Apples Web-Popup
@@ -28,9 +41,9 @@ import { meldeSchritt } from '../statistik-ereignis';
  * Huelle das Fenster meldet UND der Server eine iOS-Client-ID nennt; Apple
  * steht dann immer daneben — App-Store-Regel 4.8.
  *
- * **Markenrichtlinien:** Googles Knopf zeichnet Googles Bibliothek selbst —
- * ein nachgebauter muesste Logo, Abstaende und Schrift genau treffen und den
- * Dialog trotzdem ueber dieselbe Bibliothek oeffnen. Apples Knopf ist nach
+ * **Markenrichtlinien:** Vor dem ersten Tipp steht unser eigener Google-Knopf
+ * nach Googles Vorgaben (derselbe wie in der App), danach Googles eigener.
+ * Apples Knopf ist nach
  * den Human Interface Guidelines gebaut: schwarz, weisses Apple-Logo links,
  * "Mit Apple anmelden", gleich hoch und gleich breit wie Googles Knopf, damit
  * keiner der beiden als Nebenweg aussieht.
@@ -93,7 +106,7 @@ function AnbieterKnoepfeWeb({
    * `breit`: die beiden Knoepfe untereinander, mit Text (Einstellungen).
    * `kacheln`: zwei Kacheln nebeneinander, nur mit Zeichen — die Anmeldeseite
    * nach dem Entwurf „Nachtblau & Gold" (26.09.2026). Googles Knopf liegt dort
-   * unsichtbar ueber der Kachel mit dem G: Der Klick landet in Googles eigenem
+   * nach dem Laden unsichtbar ueber der Kachel mit dem G: Der Klick landet in Googles eigenem
    * Knopf und oeffnet Googles Dialog, nur das Aussehen kommt vom Entwurf.
    */
   form?: 'breit' | 'kacheln';
@@ -110,7 +123,12 @@ function AnbieterKnoepfeWeb({
   onFehler: (fehler: unknown) => void;
 }): React.JSX.Element | null {
   const [config, setConfig] = useState<AnbieterConfig | null>(null);
-  const [appleBereit, setAppleBereit] = useState(false);
+  /** Web: Der erste Tipp ist gefallen — ab jetzt darf Googles Skript geladen werden. */
+  const [googleGewollt, setGoogleGewollt] = useState(false);
+  /** Web: Googles eigener Knopf ist gezeichnet und nimmt den zweiten Tipp an. */
+  const [googleBereit, setGoogleBereit] = useState(false);
+  /** Fuer diesen Anbieter braucht es noch einen Tipp, bis der Dialog aufgeht. */
+  const [nochmal, setNochmal] = useState<Anbieter | null>(null);
   const [laeuft, setLaeuft] = useState(false);
   const googleZiel = useRef<HTMLDivElement | null>(null);
 
@@ -203,8 +221,9 @@ function AnbieterKnoepfeWeb({
 
   useEffect(() => {
     const clientId = config?.google?.clientId;
-    if (!clientId || !zeigeGoogle) return;
+    if (!clientId || !zeigeGoogle || !googleGewollt) return;
     let lebt = true;
+    let gezeichnet = false;
 
     /**
      * Einrichten mit frischer Nonce und den Knopf neu zeichnen. GIS kennt nur
@@ -250,8 +269,17 @@ function AnbieterKnoepfeWeb({
           // Googles Knopf schreibt seinen Text selbst — in der Sprache der Seite.
           locale: aktiveSprache(),
         });
-      } catch {
-        /* Ohne Google-Knopf geht die Anmeldung normal weiter. */
+        if (!gezeichnet) setNochmal('google');
+        gezeichnet = true;
+        setGoogleBereit(true);
+      } catch (fehler) {
+        if (!lebt) return;
+        // Zurueck auf den eigenen Knopf: Der naechste Tipp versucht es neu.
+        // Gemeldet wird nur, worauf jemand wartet — nicht die stille Erneuerung.
+        setGoogleGewollt(false);
+        setGoogleBereit(false);
+        setNochmal((n) => (n === 'google' ? null : n));
+        if (!gezeichnet) rueckruf.current.onFehler(fehler);
       }
     };
 
@@ -261,42 +289,39 @@ function AnbieterKnoepfeWeb({
       lebt = false;
       window.clearInterval(erneuern);
     };
-  }, [config?.google?.clientId, zeigeGoogle, zweck, form]);
+  }, [config?.google?.clientId, zeigeGoogle, googleGewollt, zweck, form]);
+
+  const googleAnfordern = (): void => {
+    setNochmal(null);
+    setGoogleGewollt(true);
+  };
 
   // --- Apple ----------------------------------------------------------------
-  const appleEinrichten = useRef<(() => Promise<void>) | null>(null);
+  /** Wann Apples SDK zuletzt mit frischer Nonce eingerichtet wurde; null = gar nicht. */
+  const appleSeit = useRef<number | null>(null);
+  const eingehaengt = useRef(true);
   useEffect(() => {
-    const apple = config?.apple;
-    if (!apple || !zeigeApple) return;
-    let lebt = true;
-
-    const einrichten = async (): Promise<void> => {
-      setAppleBereit(false);
-      try {
-        const [sdk, { nonce }] = await Promise.all([ladeApple(), api.anbieterNonce()]);
-        if (!lebt) return;
-        sdk.auth.init({
-          clientId: apple.clientId,
-          scope: 'name email',
-          redirectURI: apple.redirectUri,
-          nonce,
-          usePopup: true,
-        });
-        setAppleBereit(true);
-      } catch {
-        /* Knopf bleibt gesperrt; die Passwort-Anmeldung geht weiter. */
-      }
-    };
-    appleEinrichten.current = einrichten;
-
-    void einrichten();
-    const erneuern = window.setInterval(() => void einrichten(), NONCE_ERNEUERN_MS);
+    eingehaengt.current = true;
     return () => {
-      lebt = false;
-      appleEinrichten.current = null;
-      window.clearInterval(erneuern);
+      eingehaengt.current = false;
     };
-  }, [config?.apple?.clientId, config?.apple?.redirectUri, zeigeApple]);
+  }, []);
+
+  /** Skript (nur beim ersten Mal) und Nonce holen. Nur nach einem Tipp aufrufen. */
+  const appleEinrichten = async (): Promise<void> => {
+    const apple = config?.apple;
+    if (!apple) return;
+    appleSeit.current = null;
+    const [sdk, { nonce }] = await Promise.all([ladeApple(), api.anbieterNonce()]);
+    sdk.auth.init({
+      clientId: apple.clientId,
+      scope: 'name email',
+      redirectURI: apple.redirectUri,
+      nonce,
+      usePopup: true,
+    });
+    appleSeit.current = Date.now();
+  };
 
   /** Das gepruefte Token weiterreichen — im Web wie in der App derselbe Weg. */
   const mitAppleToken = async (idToken: string, vorname: string | undefined): Promise<void> => {
@@ -336,15 +361,36 @@ function AnbieterKnoepfeWeb({
       mitAppleNativ();
       return;
     }
-    const sdk = window.AppleID;
-    if (!sdk || !appleBereit) return;
-    // `signIn()` SOFORT im Klick aufrufen, vor jedem await — sonst blockiert
-    // der Browser das Popup (siehe anbieter.ts).
-    const dialog = sdk.auth.signIn();
+    if (laeuft) return;
     setLaeuft(true);
+    setNochmal(null);
+    // Schon eingerichtet (zweiter Tipp): `signIn()` SOFORT im Klick aufrufen,
+    // vor jedem await — sonst blockiert der Browser das Popup (anbieter.ts).
+    const frisch = appleSeit.current !== null && Date.now() - appleSeit.current < NONCE_ERNEUERN_MS;
+    const sofort = frisch ? window.AppleID?.auth.signIn() : undefined;
     void (async () => {
+      let geoeffnet = false;
       try {
+        let dialog = sofort;
+        if (!dialog) {
+          await appleEinrichten();
+          if (!eingehaengt.current) return;
+          // Das Laden hat den Klick ueberdauert: Der Browser wuerde das Fenster
+          // blockieren. Eingerichtet ist alles, der naechste Tipp oeffnet es.
+          if (navigator.userActivation?.isActive === false) {
+            setNochmal('apple');
+            return;
+          }
+          dialog = window.AppleID!.auth.signIn();
+        }
+        geoeffnet = true;
         const antwort = await dialog.catch((fehler: { error?: string }) => {
+          // Browser ohne `userActivation` merken es erst hier.
+          if (fehler?.error === 'popup_blocked_by_browser') {
+            geoeffnet = false;
+            setNochmal('apple');
+            return null;
+          }
           // Fenster zugemacht oder abgebrochen: kein Fehler, nur kein Ergebnis.
           if (fehler?.error === 'popup_closed_by_user' || fehler?.error === 'user_cancelled_authorize') {
             return null;
@@ -358,7 +404,8 @@ function AnbieterKnoepfeWeb({
       } finally {
         setLaeuft(false);
         // Auch ein abgebrochener Dialog kann die Nonce schon verbraucht haben.
-        void appleEinrichten.current?.();
+        // Klappt das hier nicht, holt der naechste Tipp sie nach.
+        if (geoeffnet && eingehaengt.current) void appleEinrichten().catch(() => {});
       }
     })();
   };
@@ -401,7 +448,10 @@ function AnbieterKnoepfeWeb({
             </button>
           )}
           {zeigeGoogle && !googleNativ && (
-            <div className="anbieter-kachel anbieter-kachel-google" aria-disabled={laeuft || gesperrt}>
+            <div
+              className="anbieter-kachel anbieter-kachel-google"
+              aria-disabled={laeuft || gesperrt || (googleGewollt && !googleBereit)}
+            >
               <svg className="anbieter-kachel-zeichen" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                 {GOOGLE_G.map(([d, farbe]) => (
                   <path key={farbe} d={d} fill={farbe} />
@@ -413,6 +463,15 @@ function AnbieterKnoepfeWeb({
                 data-anbieter="google"
                 aria-label={t(zweck === 'anmelden' ? 'anmeldung.anbieter.google' : 'anmeldung.anbieter.googleWeiter')}
               />
+              {!googleBereit && (
+                <button
+                  type="button"
+                  className="anbieter-kachel-google-start"
+                  onClick={googleAnfordern}
+                  disabled={googleGewollt || laeuft || gesperrt}
+                  aria-label={t(zweck === 'anmelden' ? 'anmeldung.anbieter.google' : 'anmeldung.anbieter.googleWeiter')}
+                />
+              )}
             </div>
           )}
           {zeigeApple && (
@@ -420,7 +479,7 @@ function AnbieterKnoepfeWeb({
               type="button"
               className="anbieter-kachel anbieter-kachel-apple"
               onClick={mitApple}
-              disabled={!(appleBereit || appleNativ) || laeuft || gesperrt}
+              disabled={laeuft || gesperrt}
               aria-label={t(zweck === 'anmelden' ? 'anmeldung.anbieter.apple' : 'anmeldung.anbieter.appleWeiter')}
             >
               <svg className="anbieter-kachel-zeichen" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -437,7 +496,7 @@ function AnbieterKnoepfeWeb({
           className="anbieter-apple"
           style={{ width: BREITE }}
           onClick={mitApple}
-          disabled={!(appleBereit || appleNativ) || laeuft || gesperrt}
+          disabled={laeuft || gesperrt}
         >
           <svg className="anbieter-apple-logo" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
             <path d={APPLE_LOGO} fill="currentColor" />
@@ -445,13 +504,13 @@ function AnbieterKnoepfeWeb({
           <span>{t(zweck === 'anmelden' ? 'anmeldung.anbieter.apple' : 'anmeldung.anbieter.appleWeiter')}</span>
         </button>
       )}
-      {zeigeGoogle && googleNativ && (
+      {zeigeGoogle && (googleNativ || !googleBereit) && (
         <button
           type="button"
           className="anbieter-google-nativ"
           style={{ width: BREITE }}
-          onClick={mitGoogleNativ}
-          disabled={laeuft || gesperrt}
+          onClick={googleNativ ? mitGoogleNativ : googleAnfordern}
+          disabled={(!googleNativ && googleGewollt) || laeuft || gesperrt}
           data-anbieter="google"
         >
           <svg className="anbieter-google-nativ-logo" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -466,12 +525,17 @@ function AnbieterKnoepfeWeb({
         <div
           className="anbieter-google"
           ref={googleZiel}
-          data-anbieter="google"
+          hidden={!googleBereit}
           aria-label={t(zweck === 'anmelden' ? 'anmeldung.anbieter.google' : 'anmeldung.anbieter.googleWeiter')}
           aria-disabled={laeuft || gesperrt}
         />
       )}
       </div>
+      )}
+      {nochmal && !nachfrage && (
+        <p className="anbieter-nochmal" role="status">
+          {t(nochmal === 'google' ? 'anmeldung.anbieter.googleNochmal' : 'anmeldung.anbieter.appleNochmal')}
+        </p>
       )}
     </>
   );
