@@ -1,5 +1,5 @@
 import { probeTagesmarkt } from './probe-tagesmarkt';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /*
@@ -121,7 +121,7 @@ const me: Me = probeKonto({
   activeTable: { tableId: 't1', gameId: 'doppelkopf', status: 'running', paused: false, visibility: 'public', maxRounds: 8, seats: 4 },
 });
 
-async function zeige(konto: Me = me): Promise<{
+async function zeige(konto: Me = me, meAntwort: Me | Promise<Me> = konto): Promise<{
   onPick: ReturnType<typeof vi.fn>;
   onResume: ReturnType<typeof vi.fn>;
   onAvatarChange: ReturnType<typeof vi.fn>;
@@ -129,7 +129,7 @@ async function zeige(konto: Me = me): Promise<{
   const onPick = vi.fn();
   const onResume = vi.fn();
   const onAvatarChange = vi.fn();
-  kontoStand.me = konto;
+  kontoStand.me = meAntwort;
   render(
     <GameSelect
       me={konto}
@@ -256,8 +256,26 @@ describe('Neues Hub', () => {
     await zeige();
     fireEvent.click(screen.getByRole('button', { name: 'Belohnungen, 1 bereit' }));
     const titel = await screen.findByRole('heading', { name: /Truhen/ });
-    expect(titel).toHaveFocus();
+    // Warten statt sofort prüfen: Den Fokus setzt ein Effekt in HeuteNeu, und der
+    // läuft NACH dem Zeichnen. `findBy…` kann dazwischen zurückkommen (CI, 23.12.2026).
+    await waitFor(() => expect(titel).toHaveFocus());
     expect(screen.getByRole('button', { name: /Tagestruhe.*öffnen/ })).toBeInTheDocument();
+  });
+
+  it('lässt den Fokus bei den Belohnungen, wenn /api/me erst danach antwortet, und fragt nach dem Schließen', async () => {
+    let antworten: (konto: Me) => void = () => {};
+    await zeige(me, new Promise<Me>((fertig) => { antworten = fertig; }));
+    fireEvent.click(screen.getByRole('button', { name: 'Belohnungen, 1 bereit' }));
+    const titel = await screen.findByRole('heading', { name: /Truhen/ });
+    await waitFor(() => expect(titel).toHaveFocus());
+
+    await act(async () => antworten(me));
+    expect(titel).toHaveFocus();
+    expect(screen.queryByRole('button', { name: 'Ja, zurück an den Tisch' })).toBeNull();
+
+    // Aufgeschoben, nicht verschluckt.
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.getByRole('button', { name: 'Ja, zurück an den Tisch' })).toHaveFocus();
   });
 
   it('führt vom Spielen-Einstieg zur Übersicht, ohne schon ein Spiel zu starten', async () => {

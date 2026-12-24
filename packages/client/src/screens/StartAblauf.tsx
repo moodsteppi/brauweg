@@ -61,6 +61,7 @@ export const seitenwechsel = {
 export function useStartAblauf({
   me,
   aufStart,
+  verdeckt = false,
   onResume,
   onKontoNeu,
   onBock,
@@ -69,6 +70,13 @@ export function useStartAblauf({
   me: Me;
   /** Der Start-Reiter ist gerade offen. */
   aufStart: boolean;
+  /**
+   * Aufgaben und Belohnungen liegen gerade über dem Start. Das große Pop-up
+   * wartet dann bis zum Schließen: Antwortet `/api/me` erst, wenn das Blatt
+   * schon offen ist, erschiene es DAHINTER und zöge mit `autoFocus` den Fokus
+   * auf einen verdeckten Knopf — die Eingabetaste führte an den Tisch.
+   */
+  verdeckt?: boolean;
   onResume: (gameId: string, tableId: string) => void;
   /** `/api/me` in der Wurzel neu laden (GameSelect: `onAvatarChange`). */
   onKontoNeu: () => void;
@@ -215,7 +223,7 @@ export function useStartAblauf({
 
   const ebenen = (
     <>
-      {aufStart && sichtbarerTisch && grossOffen && (
+      {aufStart && !verdeckt && sichtbarerTisch && grossOffen && (
         <WeiterGross tisch={sichtbarerTisch} onJa={zurueckAnDenTisch} onNein={() => setGrossOffen(false)} />
       )}
       {aufStart && sichtbarerTisch && !grossOffen && (
