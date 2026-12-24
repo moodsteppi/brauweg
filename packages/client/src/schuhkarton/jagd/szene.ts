@@ -60,6 +60,13 @@ const VORLAUF = 15;
 /** Beide Stoffe der Bauwerke: Vorschau und fertig. */
 const LAGEN = ['geist_passt', 'fertig'] as const;
 
+/** Die Netze unter `o`, jedes für sich. Hängt eines an einem anderen, bleibt `o` ganz: Versteckt man das obere, wäre das untere mit weg. */
+function netze(o: Object3D): Object3D[] {
+  const l: Object3D[] = [];
+  o.traverse((n) => { if ((n as Mesh).isMesh) l.push(n); });
+  return l.length === 0 || l.some((n) => n.children.length > 0) ? [o] : l;
+}
+
 export class Szene {
   readonly kameraMensch: Menschkamera;
   readonly kameraAlien: Alienkamera;
@@ -258,7 +265,7 @@ export class Szene {
    * Zeichnet jedes Modell einmal auf einen einzigen Bildpunkt. Danach liegen alle Formen und Programme schon auf der
    * Grafikkarte; sonst stockt das Bild genau dann, wenn die erste Leiter steht oder das erste Mal jemand etwas ruft.
    *
-   * `einzeln`: ein Modell je Schritt, damit daneben eine Runde weiterläuft. Zuerst übersetzt die Grafikkarte alle Programme
+   * `einzeln`: ein Netz je Schritt, damit daneben eine Runde weiterläuft. Zuerst übersetzt die Grafikkarte alle Programme
    * nebenher, und erst wenn sie steht, wird gezeichnet; andersherum hielte das erste Zeichnen das Bild an.
    */
   *waermeVor(einzeln = true): Generator<void, void> {
@@ -266,7 +273,9 @@ export class Szene {
     probe.add(...muster.map((m) => m.gruppe), ...this.figuren.muster);
     this.szene.add(probe);
     const stuecke = [...this.kiste.children, this.vorrat.tisch.gruppe, this.vorrat.alien.gruppe, ...probe.children]
-      .flatMap((o) => (o === this.figuren.gruppe ? [...o.children] : [o]));
+      .flatMap((o) => (o === this.figuren.gruppe ? [...o.children] : einzeln ? netze(o) : [o]));
+    // Nur die Bauwerke wechseln zwischen den Lagen den Stoff; alles andere steht nach der ersten Runde bereit.
+    const jeLage = { geist_passt: stuecke, fertig: muster.flatMap((m) => netze(m.gruppe)) };
     const stelle = (lage: 'geist_passt' | 'fertig'): void => { for (const m of muster) { m.zustand(lage); m.aktualisieren(0.05); } };
     // Von jeder Art ein Teil: Leere Reihen zeichnet three nicht, und ihr Programm fehlte dann.
     this.vorrat.teile.zustand([{ id: 0, art: 'brett', x: 12, y: 0, z: 6, rest: 1 }, { id: 1, art: 'knopf', x: 12, y: 0, z: 6 }]);
@@ -275,7 +284,7 @@ export class Szene {
     if (einzeln) {
       for (const lage of LAGEN) {
         stelle(lage);
-        for (const o of stuecke) { this.renderer.compile(o, this.kamera, this.szene); yield; }
+        for (const o of jeLage[lage]) { this.renderer.compile(o, this.kamera, this.szene); yield; }
       }
       // `isReady` fragt nur nach, statt zu warten; die Typen von three kennen es nicht.
       const uebersetzt = (): boolean => (this.renderer.info.programs as unknown as { isReady(): boolean }[] | null ?? []).every((p) => p.isReady());
@@ -284,7 +293,7 @@ export class Szene {
     this.renderer.setViewport(0, 0, 1, 1);
     for (const lage of LAGEN) {
       stelle(lage);
-      if (!einzeln) this.zeichneProbe(); else for (const o of stuecke) { this.zeichneProbe(stuecke, o); yield; }
+      if (!einzeln) this.zeichneProbe(); else for (const o of jeLage[lage]) { this.zeichneProbe(stuecke, o); yield; }
     }
     for (const m of muster) m.gruppe.removeFromParent();
     for (const o of this.figuren.muster) o.removeFromParent();
