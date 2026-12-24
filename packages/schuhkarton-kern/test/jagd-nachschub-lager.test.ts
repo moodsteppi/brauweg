@@ -43,14 +43,16 @@ const FREI: Punkt3 = { x: 12, y: 0, z: 10 };
 
 // ---------------------------------------------------------------- Was kommt
 
-test('Stufen: vor 75 s vier Arten, dann Haken und Feder, ab 180 s Ballon und Batterie', () => {
+// Aus LAGER gelesen statt abgeschrieben: Der Ausgleich verschiebt die Stufen, und die Regel dahinter bleibt dieselbe.
+test('Stufen: jede Art kommt genau ab ihrer Sekunde dazu, am Ende gibt es alle acht', () => {
   const r = still(), auswahl = (zeit: number): TeilArt[] => { r.welt.zeit = zeit; return [...chancen(r.welt).keys()].sort(); };
-  const frueh = ['brett', 'klammer', 'klebeband', 'schnur'];
-  assert.deepEqual(auswahl(0), frueh);
-  assert.deepEqual(auswahl(74.95), frueh);
-  assert.deepEqual(auswahl(75), [...frueh, 'feder', 'haken'].sort());
-  assert.deepEqual(auswahl(179.95), [...frueh, 'feder', 'haken'].sort());
-  assert.deepEqual(auswahl(180), [...frueh, 'feder', 'haken', 'ballon', 'batterie'].sort());
+  assert.equal(LAGER.stufen[0]!.ab, 0, 'von Anfang an liegt etwas da');
+  let bisher: TeilArt[] = [];
+  for (const { ab, teile } of LAGER.stufen) {
+    if (ab > 0) assert.deepEqual(auswahl(ab - DT), [...bisher].sort(), `kurz vor ${ab} s`);
+    bisher = [...bisher, ...teile];
+    assert.deepEqual(auswahl(ab), [...bisher].sort(), `ab ${ab} s`);
+  }
   // Und gezogen wird auch alles davon.
   const k = kontext(r, 'lager'), gezogen = new Set<TeilArt>();
   for (let i = 0; i < 400; i++) { const art = naechstesTeil(k, 'automat'); assert.ok(art); gezogen.add(art); }
@@ -109,8 +111,10 @@ test('Vorausschau: fehlt genau ein Teil, wird es wahrscheinlicher, aber nie sich
   f.tasche = ['schnur', 'schnur']; f.haende = null;
   welt.baustellen = [{ id: 901, art: 'hakenseil', ort: { x: 12, y: 0, z: 10, viertel: 0 }, drin: {}, fortschritt: 0, bauende: [] } as never];
   assert.equal(chance('haken'), 0);
-  welt.zeit = LAGER.stufen[1]!.ab;
-  assert.equal(chance('haken'), VORAUSSCHAU / (VORAUSSCHAU + 5));
+  const ab = LAGER.stufen.find((stufe) => stufe.teile.includes('haken'))!.ab;
+  const andere = LAGER.stufen.filter((stufe) => stufe.ab <= ab).flatMap((stufe) => stufe.teile).length - 1;
+  welt.zeit = ab;
+  assert.equal(chance('haken'), VORAUSSCHAU / (VORAUSSCHAU + andere));
 });
 
 test('höchstens 24 lose Teile: volle Arena, nichts kommt; Knöpfe zählen nicht; Überfälliges kommt trotzdem und das Älteste weicht', () => {
