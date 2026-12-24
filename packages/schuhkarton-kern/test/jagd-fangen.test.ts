@@ -33,6 +33,7 @@ let echteHand = false;
 const beide = (name: string, pruefe: () => void): void => {
   for (const echt of [false, true]) test(`${name}${echt ? ' (echte Hand)' : ''}`, () => { echteHand = echt; pruefe(); });
 };
+const nachVertrag = (name: string, pruefe: () => void): void => { test(name, () => { echteHand = false; pruefe(); }); };
 function packeEcht(r: Runde, id: MenschId): void {
   const f = mensch(r, id), a = r.welt.alien;
   for (let i = 0; i < 200 && a.traegt === null; i++) {
@@ -254,7 +255,7 @@ beide('alle Insassen kommen zugleich frei, nebeneinander, 2 s unangreifbar; das 
   assert.equal(mensch(s, 0).imGlas, 0);
 });
 
-test('Loslassen, Weglaufen, Klopfen und ein Griff brechen das Befreien ab', () => {
+nachVertrag('Loslassen, Weglaufen, Klopfen und ein Griff brechen das Befreien ab', () => {
   const abbruch: Record<string, (r: Runde) => void> = {
     loslassen: (r) => { tun(r, 1, false); },
     laufen: (r) => { r.handeln(2, { art: 'laufen', x: 1, z: 0, springen: false }); },
@@ -352,7 +353,7 @@ beide('aussteigen: 1 s auf dem Sims halten; darunter und in der Luft geht es nic
   assert.notEqual(mensch(s, 0).tutAn?.art, 'rand');
 });
 
-test('Griff, Loslassen, Loslaufen und Klopfen unterbrechen das Aussteigen, danach beginnt es von vorn', () => {
+nachVertrag('Griff, Loslassen, Loslaufen und Klopfen unterbrechen das Aussteigen, danach beginnt es von vorn', () => {
   const abbruch: ((r: Runde) => void)[] = [
     (r) => packe(r, 0), (r) => { tun(r, 0, false); }, (r) => { r.handeln(1, { art: 'laufen', x: 1, z: 0, springen: false }); }, (r) => betaeuben(mensch(r, 0), 0.5),
   ];
@@ -509,7 +510,7 @@ beide('ein Bot übernimmt einen Gefangenen, in der Hand und im Glas: Der Weg hin
   bis(r, () => f.imGlas === null);
 });
 
-test('niemand hängt je ohne Ausweg fest: 40 wilde Runden, jede Figur, jeder Takt', () => {
+nachVertrag('niemand hängt je ohne Ausweg fest: 40 wilde Runden, jede Figur, jeder Takt', () => {
   let faenge = 0, befreit = 0, frei = 0, endgueltig = 0;
   for (let nr = 0; nr < 40; nr++) {
     const zahl = ((nr % 3) + 1) as 1 | 2 | 3, r = runde(zahl, nr), zufall = zufallAus(1000 + nr), inHand = [0, 0, 0], imGlas = [0, 0, 0];

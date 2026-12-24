@@ -296,6 +296,22 @@ beide('Weggeschoben: das Gerät sagt auch das eine halbe Sekunde vorher bitgleic
   assert.ok(geschoben > 25, `nur ${geschoben}-mal geschoben, der Test prüft nichts`);
 });
 
+beide('Lücke: wer zwischen zwei Wagen fällt, rutscht sofort heraus, auch wenn er dagegen drückt', () => {
+  for (const nr of [0, 1]) for (const quer of [-0.3, -0.05, 0, 0.2]) for (const druck of [0, 1, -1]) {
+    const { r, wer: [f] } = buehne(1, () => null), [a, b] = [nr, nr + 1].map((i) => zugFlaechen(r.welt.nachschub.zug)[i]!);
+    versetze(f!, { x: (a!.x + b!.x) / 2, y: 1, z: a!.z + quer });
+    Object.assign(f!, { amBoden: false, zustand: 'faellt' });
+    laufe(r, 1, 0, druck);
+    let steckt = 0;
+    for (let i = 0; i < 25; i++) {
+      r.schritt();
+      steckt = fehlerhaft(f!, beweglicheFlaechen(r.welt)) ? steckt + 1 : 0;
+      assert.ok(steckt <= 4, `Wagen ${nr}, ${quer}, Druck ${druck}: seit ${steckt} Takten bei ${f!.x} ${f!.y} ${f!.z}`);
+    }
+    assert.equal(f!.benommen, 0);
+  }
+});
+
 beide('Mitfahren: wer still steht, bleibt bei jedem Takt am selben Fleck des Wagens, außer an den Ecken', () => {
   const { r, wer: [f] } = buehne();
   r.schritt();

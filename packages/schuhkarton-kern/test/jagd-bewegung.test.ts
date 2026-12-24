@@ -194,6 +194,20 @@ test('wer still auf dem Gleis steht, wird zur Seite geschoben statt vor dem Zug 
   assert.ok(wege.length > 1500 && wege[wege.length >> 1]! < 0.7, `Mitte ${wege[wege.length >> 1]} aus ${wege.length}`);
 });
 
+test('wer sich zwischen Zug und Stütze drängt, wird trotzdem beiseitegeschoben, in jede Richtung gedrückt', () => {
+  for (const x of [9.4, 9.6, 9.8, 10, 10.2]) for (const z of [8.35, 8.55, 8.7]) for (let w = 0; w < 16; w++) {
+    if (!istFrei(x, 0, z)) continue;
+    let f = neueLauffigur({ x, y: 0, z }), strecke = gleisStrecke(x) - 2.5, steckt = 0;
+    for (let i = 0; i < 40; i++) {
+      strecke += 3 * DT;
+      const u = umfeld(zugFlaechen(zugBei(strecke, 3)));
+      f = menschSchritt(f, E(Math.sin((w * Math.PI) / 8), Math.cos((w * Math.PI) / 8)), u, DT).figur;
+      steckt = fehlerhaft(f, u.flaechen) ? steckt + 1 : 0;
+      assert.ok(steckt <= 4, `${x} ${z}, Richtung ${w}: seit ${steckt} Takten bei ${f.x} ${f.z}`);
+    }
+  }
+});
+
 test('steht die nähere Seite zu, geht es zur anderen; ist beides zu, bleibt der Schritt trotzdem heil', () => {
   const wand = (z: number): Flaeche => ({ id: `wand-${z}`, x: 7, z, b: 5, t: 0.4, y: 2, dicke: 2, deckt: false });
   const lauf = (zusatz: Flaeche[]): Lauffigur => {
