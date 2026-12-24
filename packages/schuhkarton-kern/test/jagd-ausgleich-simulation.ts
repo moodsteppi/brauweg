@@ -32,6 +32,11 @@ interface Befund {
   abgerissen: number;
   faenge: number;
   griffe: number;
+  /** Ausgeholt und danebengegriffen. Nur daran merkt ein Mensch, ob das Alien etwas tut. */
+  versuche: number;
+  daneben: number;
+  /** Sekunden zwischen zwei Anläufen, ohne die Zeit, in der es weg ist. */
+  ruhe: number[];
   entwischt: number;
   /** Je Flucht: womit zuletzt aufgestiegen, und ob das Alien dabei weg war. */
   fluchten: { mit: BauwerkArt | null; weg: boolean }[];
@@ -55,8 +60,8 @@ function spiele(a: Auftrag): Befund {
     b.teil.start(b.k);
   }
   const arten = new Map<number, BauwerkArt>(), benutzt = new Set<BauwerkArt>(), zuletzt = new Map<MenschId, BauwerkArt>(), unterDach = new Map<MenschId, number>();
-  const b: Befund = { auftrag: a, sieg: false, grund: 'zeitUm', dauer: 0, gebaut: [], benutzt: [], abgerissen: 0, faenge: 0, griffe: 0, entwischt: 0, fluchten: [], befreiungen: [], rufe: 0, weg: [] };
-  let nr = 0, wegSeit: number | null = null;
+  const b: Befund = { auftrag: a, sieg: false, grund: 'zeitUm', dauer: 0, gebaut: [], benutzt: [], abgerissen: 0, faenge: 0, griffe: 0, versuche: 0, daneben: 0, ruhe: [], entwischt: 0, fluchten: [], befreiungen: [], rufe: 0, weg: [] };
+  let nr = 0, da = 0, wegSeit: number | null = null;
   const nutze = (id: number | undefined, mensch: MenschId): void => {
     const art = id === undefined ? undefined : arten.get(id);
     if (!art) return;
@@ -67,6 +72,7 @@ function spiele(a: Auftrag): Befund {
     r.schritt();
     for (const x of welt.bauwerke) arten.set(x.id, x.art);
     const weg = welt.alien.pflicht !== null && welt.alien.pflicht.stufe !== 'ruf';
+    if (!weg) da += DT;
     if (weg) wegSeit ??= welt.zeit;
     else if (wegSeit !== null) { b.weg.push(welt.zeit - wegSeit); wegSeit = null; }
     // Leiter, Seil, Rampe und Dach melden nichts, wenn jemand sie benutzt.
@@ -91,6 +97,8 @@ function spiele(a: Auftrag): Befund {
         case 'bauwerkBenutzt': nutze(e.id, e.mensch); break;
         // Verbraucht meldet das Dach nichts, abgerissen heißt bei ihm: Es hat einen Griff oder Schlag abgehalten.
         case 'bauwerkAbgerissen': b.abgerissen++; if (e.bauwerk === 'pappdach') benutzt.add('pappdach'); break;
+        case 'griffAnlauf': b.versuche++; b.ruhe.push(da); da = 0; break;
+        case 'fehlgriff': b.daneben++; break;
         case 'gegriffen': b.griffe++; break;
         case 'entwischt': b.entwischt++; break;
         case 'imGlas': b.faenge++; zuletzt.delete(e.mensch); break;
@@ -117,6 +125,8 @@ function schraegUnter(r: Runde, f: { x: number; y: number; z: number }, id: numb
 // ---------------------------------------------------------------- Auswerten
 
 const prozent = (n: number, von: number): string => (von ? `${((100 * n) / von).toFixed(0)}%` : '–').padStart(5);
+/** Zwei Standardfehler: So weit kann ein Anteil aus so wenigen Runden danebenliegen. */
+const unsicher = (n: number, von: number): string => (von ? `±${(200 * Math.sqrt(((n / von) * (1 - n / von)) / von)).toFixed(0)}` : '');
 const mittel = (l: number[]): number => l.reduce((a, b) => a + b, 0) / Math.max(1, l.length);
 
 function zeile(name: string, l: Befund[]): void {
@@ -125,8 +135,9 @@ function zeile(name: string, l: Befund[]): void {
   const gruende = (['entkommen', 'zeitUm', 'alleImGlas', 'zuWenigUebrig'] as const).map((g) => `${g} ${prozent(l.filter((b) => b.grund === g).length, n).trim()}`).join(' · ');
   const wegAnteil = weg.reduce((a, b) => a + b, 0) / summe((b) => b.dauer);
   console.log(`\n${name} (${n} Runden)`);
-  console.log(`  Menschen gewinnen ${prozent(l.filter((b) => b.sieg).length, n)} · Dauer ${mittel(l.map((b) => b.dauer)).toFixed(0)} s · ${gruende}`);
+  console.log(`  Menschen gewinnen ${prozent(l.filter((b) => b.sieg).length, n)} ${unsicher(l.filter((b) => b.sieg).length, n)} · Dauer ${mittel(l.map((b) => b.dauer)).toFixed(0)} s · ${gruende}`);
   console.log(`  je Runde: Griffe ${jeRunde((b) => b.griffe)} · entwischt ${jeRunde((b) => b.entwischt)} · Fänge ${jeRunde((b) => b.faenge)} · Befreiungen ${jeRunde((b) => b.befreiungen.length)} · gebaut ${jeRunde((b) => b.gebaut.length)} · abgerissen ${jeRunde((b) => b.abgerissen)}`);
+  console.log(`  Alien: ${jeRunde((b) => b.versuche)} Anläufe je Runde, ${jeRunde((b) => b.daneben)} daneben, einer alle ${mittel(l.flatMap((b) => b.ruhe)).toFixed(1)} s`);
   console.log(`  weg: ${jeRunde((b) => b.rufe)} Rufe, je Mal ${mittel(weg).toFixed(1)} s, ${prozent(wegAnteil, 1).trim()} der Zeit · Fluchten dabei ${prozent(fluchten.filter((f) => f.weg).length, fluchten.length).trim()} von ${fluchten.length} · Befreiungen dabei ${prozent(frei.filter(Boolean).length, frei.length).trim()} von ${frei.length}`);
   console.log(`  ${'Bauwerk'.padEnd(14)}${WERTE.BAUWERKE.map((a) => a.padStart(12)).join('')}`);
   console.log(`  ${'gebaut in'.padEnd(14)}${WERTE.BAUWERKE.map((a) => prozent(l.filter((b) => b.gebaut.includes(a)).length, n).padStart(12)).join('')}`);
