@@ -322,10 +322,10 @@ export function Kleiderschrank({
             {/* Gold ist der eine Hauptknopf: die Münzen, die kein echtes Geld
                 gekostet haben (dieselbe Überlegung wie bei der Eingabetaste). */}
             {edelsteine && <p className="hb-klein hb-ohne-rand hb-mitte-text">{t('schrank.womit')}</p>}
-            {/* Ohne Edelsteine bleibt EIN Knopf — er steht dann mittig über die
-                ganze Breite statt allein in der linken Spalte (Emile, 22.10.2026). */}
-            <div className={`hb-knopfreihe${edelsteine ? '' : ' is-einzeln'}`}>
-              <button type="submit" className={`hb-kn is-gold is-haupt${edelsteine ? '' : ' is-breit'}`} disabled={laeuft !== null}>
+            {/* Ohne Edelsteine bleibt EIN Knopf — er geht dann über die ganze
+                Breite (`:only-child` in hub-neu.css; Emile, 22.10.2026). */}
+            <div className="hb-knopfreihe">
+              <button type="submit" className="hb-kn is-gold is-haupt" disabled={laeuft !== null}>
                 {kauftMit === 'coins' ? (
                   t('schrank.kauft')
                 ) : (
