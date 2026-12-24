@@ -40,7 +40,13 @@ vi.mock('../api', async () => {
   return { ...echt, api: { ...echt.api, kisten, kisteAufschliessen, kisteOeffnen, kisteAbkuerzen } };
 });
 
-afterEach(() => vi.clearAllMocks());
+const umgebung = vi.hoisted(() => ({ steine: true }));
+vi.mock('../laufzeit', async () => ({ ...(await vi.importActual<object>('../laufzeit')), mitEdelsteinen: () => umgebung.steine }));
+
+afterEach(() => {
+  umgebung.steine = true;
+  vi.clearAllMocks();
+});
 
 it('zeigt die vier Plätze mit Zustand und Restzeit', async () => {
   render(<KistenRegal gems={50} onGuthaben={() => undefined} />);
@@ -82,4 +88,32 @@ it('aufschließend antippen fragt erst nach den Edelsteinen', async () => {
   expect(kisteAbkuerzen).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Für 17 Edelsteine sofort öffnen' }));
   await waitFor(() => expect(kisteAbkuerzen).toHaveBeenCalledWith('b'));
+});
+
+it('Webseite: Schild der aufschließenden Kiste zeigt Restzeit und Edelstein-Preis', async () => {
+  render(<KistenRegal gems={50} onGuthaben={() => undefined} />);
+  const kiste = await screen.findByRole('button', { name: 'Silberkiste, schließt auf, noch 2 Std 41. Antippen zum Abkürzen.' });
+  const schild = kiste.querySelector('.kr-schild')!;
+  expect(schild.querySelector('b')?.textContent).toBe('2 Std 41');
+  expect(schild.querySelector('.kr-preis')?.textContent).toBe('17');
+  expect(schild.querySelector('img[src*="edelstein"]')).not.toBeNull();
+});
+
+it('App: Schild zeigt nur die Restzeit, ohne Preis und ohne leere Zeile', async () => {
+  umgebung.steine = false;
+  const { container } = render(<KistenRegal gems={50} onGuthaben={() => undefined} />);
+  const kiste = await screen.findByRole('button', { name: /Silberkiste/ });
+  const schild = kiste.querySelector('.kr-schild')!;
+  expect(schild.textContent).toBe('2 Std 41');
+  expect(schild.children).toHaveLength(1);
+  expect(container.querySelector('img[src*="edelstein"]')).toBeNull();
+});
+
+it('App: Ansage und Blatt der aufschließenden Kiste bieten kein Abkürzen an', async () => {
+  umgebung.steine = false;
+  render(<KistenRegal gems={50} onGuthaben={() => undefined} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Silberkiste, schließt auf, noch 2 Std 41.' }));
+  const blatt = await screen.findByRole('dialog', { name: 'Silberkiste' });
+  expect(blatt.textContent).not.toMatch(/sofort|Edelstein/);
+  expect(screen.queryByRole('button', { name: /Edelsteine/ })).toBeNull();
 });
