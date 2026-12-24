@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 
 import { t } from '../../../i18n';
 import { tf } from '../../../i18n/einsetzen';
-import { beimDruck } from '../../oberflaeche/spiel/druck';
+import { beimDruck } from '../../oberflaeche/druck';
 import { Klopfbild, Schuettelbild } from './Bilder';
 import { Ring } from './Halteknopf';
 import type { AlienLage, Pausenring } from './lage';

@@ -8,7 +8,7 @@
  * Still bleiben darf ein Vorfall nur mit Grund: `{ stumm: '…' }`.
  */
 import type { BauwerkArt, EreignisInhalt, NachschubWeg, Rolle, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
-import type { Stimmung } from '../../klang';
+import type { Stimmung } from '../../klang/stimme';
 import type { Klangname } from './rezepte';
 
 export type { BauwerkArt, NachschubWeg, Rolle, SpielArt };

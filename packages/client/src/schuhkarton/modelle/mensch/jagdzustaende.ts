@@ -213,7 +213,7 @@ function traegtBrett(p: Pose, l: Lauf): void {
   p.neige += 0.09;
   p.beuge += l.gang.anteil * 0.12;
   p.kopfRoll -= 0.08;
-  fasse(p, 'schulter', l.bau, 0);
+  fasse(p, 'schulter', l.bau);
   lege(p, { zorn: 0.4, braue: -0.05, mundBreit: 0.75, mundBogen: 0.15, mundAuf: l.gang.sprint * 0.15 });
 }
 
@@ -229,7 +229,7 @@ function traegtBallon(p: Pose, l: Lauf): void {
   p.beuge += w * 0.1;
   p.kopfNick -= 0.16;
   p.kopfRoll += welle(l.zeit * 0.28) * 0.06;
-  fasse(p, 'schnur', l.bau, 0);
+  fasse(p, 'schnur', l.bau);
   lege(p, { auge: 1.1, blickY: 0.7 * (1 - w), braue: 0.6, mundBreit: 0.9, mundBogen: 0.7, mundAuf: 0.12 });
 }
 

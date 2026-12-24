@@ -1,7 +1,7 @@
 /**
  * Messen und Anhören der Fangjagd-Klänge. Gehört nicht ins Spiel, niemand lädt diese Datei von selbst.
  *
- * `npx vite` in packages/client, dann http://localhost:5173/src/schuhkarton/proben/klang.html öffnen und in der
+ * `npx vite` in packages/client, dann http://localhost:5173/src/schuhkarton/jagd/proben/runde.html öffnen und in der
  * Konsole eingeben:
  *
  *     const p = await import('/src/schuhkarton/jagd/klang/probe.ts');
@@ -48,7 +48,7 @@ async function nimmAuf(sekunden: number, taten: readonly Tat[], saat = 1, takte 
   const off = new OfflineAudioContext(2, Math.ceil(sekunden * RATE), RATE);
   const quellen = zaehleQuellen(off);
   const pult = new Pult(off, rolle, zufallAus(saat));
-  pult.regelnSofort(1, 1, 1);
+  pult.regelnSofort(1, 1);
   const klang = new Jagdklang(pult, { zufall: saat, rolle });
   const offen = [...taten].sort((a, b) => a.um - b.um);
   const tu = (bis: number): void => { while (offen.length && offen[0]!.um <= bis + 1e-6) offen.shift()!.tu(klang); };
@@ -245,7 +245,7 @@ export async function messeWeggehen(rolle: Rolle): Promise<{ wechsel: Aufnahme['
 export function knoepfe(): void {
   const ktx = new AudioContext();
   const pult = new Pult(ktx, 'mensch', Math.random);
-  pult.regelnSofort(0.5, 0.5, 1);
+  pult.regelnSofort(0.5, 0.5);
   // Zwei Rollen an einem Pult: Die Betten hört nur das Alien.
   const klang = klangJagd(pult), alien = klangJagd(pult, { rolle: 'alien' });
   let musik: Musikstufe = 'ruhig', an = false;

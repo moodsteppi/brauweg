@@ -11,7 +11,7 @@ import type { Aktion, BauwerkArt, MenschId, TeilArt, Zeichen } from '@brauweg/sc
 import { WEG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { t } from '../../../i18n';
-import { fuehle, vibrationAn } from '../../oberflaeche/spiel/fuehlbar';
+import { fuehle, vibrationAn } from '../../oberflaeche/fuehlbar';
 import { AlienTeil } from './AlienTeil';
 import { Automat } from './Automat';
 import { Baurad } from './Baurad';

@@ -6,7 +6,7 @@ import { AUTOMATWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { t } from '../../../i18n';
 import { tf, tn } from '../../../i18n/einsetzen';
-import { beimDruck } from '../../oberflaeche/spiel/druck';
+import { beimDruck } from '../../oberflaeche/druck';
 import { TeilBild } from './Bilder';
 import type { MenschLage } from './lage';
 import { teilName } from './texte';

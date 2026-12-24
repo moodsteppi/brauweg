@@ -39,7 +39,7 @@ export function umfangGatewaysAnmelden(
     new RoyaleGateway(server, origins, weltOrdner);
     pfade.add('/ws/royale');
   }
-  // Schuhkarton (23.12.2026, erst nur staging): Aliens halten Menschen im Puppenhaus, docs/SCHUHKARTON.md.
+  // Schuhkarton (23.12.2026, erst nur staging): ein Alien jagt Menschen in der Schachtel, docs/SCHUHKARTON.md.
   let schuhkarton: SchuhkartonGateway | null = null;
   if (imUmfang(umfang, 'schuhkarton')) {
     schuhkarton = new SchuhkartonGateway(server, origins);

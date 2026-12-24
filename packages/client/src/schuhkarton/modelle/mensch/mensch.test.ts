@@ -1,21 +1,21 @@
 /**
  * Prüft die fertigen Figuren von außen: Jede Prüfung baut sie, lässt sie laufen und misst die Ecken und
- * Knochen, die auch gezeichnet würden. Wie es aussieht, zeigt nur die Probeseite (proben/mensch.html).
+ * Knochen, die auch gezeichnet würden. Wie es aussieht, zeigt nur die Probeseite (jagd/proben/mensch.html).
  */
 import { BoxGeometry, Bone, Group, Mesh, MeshBasicMaterial, SkinnedMesh, Vector3, type Object3D } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 
-import { baueMensch, type Menschfigur, type MenschZeichenname, type MenschZustandsname } from '../mensch';
+import { baueMensch, type Menschfigur, type MenschZustandsname } from '../mensch';
 import { FIGUREN, type FigurNummer } from './figuren';
 import { AUSSTIEG, JAGDZUSTAENDE, KANTENABSTAND, ZIEHDAUER } from './jagdzustaende';
 import { KLETTERABSTAND, KLETTERARTEN, kletterlage } from './klettern';
-import { KERNZEICHEN, ZEICHEN } from './zeichen';
+import { ZEICHEN, type Zeichenname } from './zeichen';
 import { KERNZUSTAENDE, ZUSTAENDE, type Zustandsname } from './zustaende';
 
 const BILD = 1 / 60;
 const NUMMERN: readonly FigurNummer[] = [0, 1, 2];
 const zustandsnamen = Object.keys(ZUSTAENDE) as Zustandsname[];
-const TEMPO: Partial<Record<Zustandsname, number>> = { laufen: 2.4, schleichen: 0.8, ziehen: 0.8, schieben: 0.8, tragen: 1.9, rennen: 3.2, klettert_leiter: 2.8, klettert_netz: 2.8, klettert_seil: 2.2, traegt_brett: 3.4, traegt_ballon: 3.4, unangreifbar: 4.2 };
+const TEMPO: Partial<Record<Zustandsname, number>> = { laufen: 2.4, klettert_leiter: 2.8, klettert_netz: 2.8, klettert_seil: 2.2, traegt_brett: 3.4, traegt_ballon: 3.4, unangreifbar: 4.2 };
 
 const rechne = (m: Menschfigur, sekunden: number, dt = BILD): void => { for (let n = Math.round(sekunden / dt); n > 0; n--) m.aktualisieren(dt); };
 const netze = (m: Menschfigur): SkinnedMesh[] => m.gruppe.children.filter((k): k is SkinnedMesh => k instanceof SkinnedMesh);
@@ -76,9 +76,8 @@ describe('Mensch: Füße', () => {
   // Die 4 mm gelten bis 3,6 m/s. Bei 4,2 m/s sind es im Bild des Aufsetzens bis 5,5 mm, weil der Schuh da noch keine
   // 3 mm hoch ist und schon als aufgesetzt zählt; ganz unten ruht er. Je Meter gilt für alle dieselbe Grenze.
   const faelle: [string, Zustandsname, (t: number, g: Object3D) => void, number?][] = [
-    ['langsam', 'laufen', gerade(0.7)], ['normal', 'laufen', gerade(1.6)], ['schnell', 'laufen', gerade(2.6)], ['Flucht', 'rennen', gerade(3.6)],
-    ['schleichend', 'schleichen', gerade(0.8)], ['rückwärts ziehend', 'ziehen', gerade(-0.7)], ['schiebend', 'schieben', gerade(0.7)],
-    ['tragend', 'tragen', gerade(1.8)], ['in der Kurve', 'laufen', kreis(2, 1.2)], ['seitwärts', 'laufen', (t, g) => g.position.set(1.2 * t, 0, 0)],
+    ['langsam', 'laufen', gerade(0.7)], ['normal', 'laufen', gerade(1.6)], ['schnell', 'laufen', gerade(2.6)], ['Flucht', 'laufen', gerade(3.6)],
+    ['rückwärts', 'laufen', gerade(-0.7)], ['in der Kurve', 'laufen', kreis(2, 1.2)], ['seitwärts', 'laufen', (t, g) => g.position.set(1.2 * t, 0, 0)],
     ['Fangjagd', 'laufen', gerade(4.2), 0.006], ['Fangjagd, enge Kurve', 'laufen', kreis(4.2, 2.5), 0.006], ['Fangjagd, unangreifbar', 'unangreifbar', gerade(4.2), 0.006],
     ['mit Brett', 'traegt_brett', gerade(3.4)], ['mit Ballon', 'traegt_ballon', gerade(3.4)],
     ['mit wechselndem Tempo', 'laufen', (t, g) => g.position.set(0, 0, 1.8 * t - 0.35 * Math.cos(t * 3))],
@@ -124,8 +123,7 @@ describe('Mensch: Haltungen', () => {
         rechne(m, 0.43);
         for (const p of ecken(m, 7)) {
           if (!Number.isFinite(p.x + p.y + p.z)) throw new Error(`Figur ${n}, ${z}: ungültige Ecke`);
-          // Beim Graben sticht der Löffel mit Absicht in den Boden.
-          if (z !== 'graben' && p.y < -0.03) throw new Error(`Figur ${n}, ${z}: Ecke ${(-p.y * 100).toFixed(1)} cm unter dem Boden`);
+          if (p.y < -0.03) throw new Error(`Figur ${n}, ${z}: Ecke ${(-p.y * 100).toFixed(1)} cm unter dem Boden`);
         }
       }
     }
@@ -135,13 +133,13 @@ describe('Mensch: Haltungen', () => {
   it('kein Zustandswechsel springt', () => {
     // Größter Weg eines sichtbaren Knochens in einem Bild, über alle Paare. Zum Vergleich: Beim Zappeln und
     // Laufen selbst sind es bis 0,11; gemessen wurden beim Wechsel höchstens 0,16. Ein Sprung läge bei 0,4 und mehr.
-    // In der Fangjagd sind es bis 0,197: Lässt sie den Ballon los, schlägt der Ellbogen um, die Hand selbst kommt auf 0,16.
+    // In der Jagd sind es bis 0,217: Lässt sie den Ballon los, schlägt der Ellbogen um, die Hand selbst kommt auf 0,16.
+    // Wie viel genau, hängt daran, in welchem Augenblick des Schritts sie loslässt (über 60 Augenblicke gemessen: 0,058 bis 0,217).
     const m = baueMensch({ farbe: 1, guete: 'niedrig' }), knochen = m.gruppe.children.filter((k): k is Bone => k instanceof Bone);
     const lage = (): (Vector3 | null)[] => knochen.map((k) => (k.matrix.getMaxScaleOnAxis() > 0.05 ? new Vector3().setFromMatrixPosition(k.matrix) : null));
     let schlimmster = 0, schlimmsterJagd = 0, wo = '', woJagd = '';
     for (const von of zustandsnamen) for (const nach of zustandsnamen) {
-      // Vom Sofa aus klettert und zieht sich niemand hoch: Das Sofa gibt es nur im alten Spiel, die Kante nur in der Jagd.
-      if (von === nach || (von === 'sofa' && nach in JAGDZUSTAENDE)) continue;
+      if (von === nach) continue;
       m.zustand(von, TEMPO[von] ?? 0);
       rechne(m, 0.8, 1 / 30);
       const jagd = von in JAGDZUSTAENDE || nach in JAGDZUSTAENDE;
@@ -156,7 +154,7 @@ describe('Mensch: Haltungen', () => {
     }
     m.entsorgen();
     expect(schlimmster, wo).toBeLessThan(0.18);
-    expect(schlimmsterJagd, woJagd).toBeLessThan(0.2);
+    expect(schlimmsterJagd, woJagd).toBeLessThan(0.22);
   }, 20_000);
 
   it('alle drei sind ungefähr 1,1 hoch und unterscheiden sich im Umriss', () => {
@@ -176,13 +174,13 @@ describe('Mensch: Haltungen', () => {
   it('versteht die Namen des Auftrags und die des Regelkerns', () => {
     const m = baueMensch({ farbe: 2, guete: 'niedrig' });
     for (const z of [...zustandsnamen, ...Object.keys(KERNZUSTAENDE)] as MenschZustandsname[]) { m.zustand(z, 1); m.aktualisieren(BILD); }
-    for (const z of [...Object.keys(ZEICHEN), ...Object.keys(KERNZEICHEN)] as MenschZeichenname[]) { m.zeichen(z); m.aktualisieren(BILD); }
+    for (const z of Object.keys(ZEICHEN) as Zeichenname[]) { m.zeichen(z); m.aktualisieren(BILD); }
     for (const p of ecken(m, 9)) expect(Number.isFinite(p.x + p.y + p.z)).toBe(true);
     m.entsorgen();
   });
 });
 
-describe('Mensch: Zeichen und Tragen', () => {
+describe('Mensch: Zeichen', () => {
   const blase = (m: Menschfigur): Mesh => m.gruppe.children.find((k): k is Mesh => k instanceof Mesh && !(k instanceof SkinnedMesh))!;
 
   it('die Sprechblase geht auf, bleibt nach dem letzten Ruf kurz stehen und verschwindet', () => {
@@ -200,23 +198,6 @@ describe('Mensch: Zeichen und Tragen', () => {
     rechne(m, 1);
     expect(blase(m).visible).toBe(false);
     m.entsorgen();
-  });
-
-  it('trägt die Last vor dem Bauch, verkleinert zu Großes und gibt es unverändert zurück', () => {
-    for (const n of NUMMERN) {
-      const m = baueMensch({ farbe: n, guete: 'niedrig' }), schrank = new Mesh(new BoxGeometry(1.4, 1.4, 0.6), new MeshBasicMaterial());
-      m.tragen(schrank);
-      m.zustand('tragen', 0);
-      rechne(m, 1);
-      expect(schrank.parent).toBe(m.gruppe);
-      expect(schrank.scale.x * 1.4).toBeLessThan(0.6);
-      expect(schrank.position.z).toBeGreaterThan(0.15);
-      expect(schrank.position.y).toBeGreaterThan(0.02);
-      m.tragen(null);
-      expect(schrank.parent).toBeNull();
-      expect(schrank.scale.x).toBe(1);
-      m.entsorgen();
-    }
   });
 });
 

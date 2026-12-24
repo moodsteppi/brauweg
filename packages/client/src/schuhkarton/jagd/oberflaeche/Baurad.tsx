@@ -8,7 +8,7 @@ import type { BauwerkArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { t } from '../../../i18n';
 import { tf } from '../../../i18n/einsetzen';
-import { beimDruck } from '../../oberflaeche/spiel/druck';
+import { beimDruck } from '../../oberflaeche/druck';
 import { BauwerkBild, Kreuzbild, TeilBild } from './Bilder';
 import { baureihenfolge, type Bauplan } from './lage';
 import { bauwerkName, teilName, wirkungKurz } from './texte';

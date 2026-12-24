@@ -1,9 +1,6 @@
 /**
  * Was über die Leitung /ws/schuhkarton geht. Der Server glaubt dem Gerät nichts außer dem Knopfdruck: `leseAktion` prüft jede
  * Aktion auf Form und Wertebereich, `rolleVon` sagt, wer sie auslösen darf.
- *
- * Raum und Lobby sind dieselben wie im alten Spiel und stehen hier noch einmal, statt sie von dort zu holen: Der
- * Server tauscht beim Umschalten nur den Import, und danach lässt sich das alte Spiel löschen, ohne dass hier etwas fehlt.
  */
 import { INNEN, RAND, TISCH, klemme } from './arena.js';
 import type { Aktion, AlienAktion, BauOrt, BauwerkArt, Rolle, Sicht, SpielZug, TeilArt, Zeichen } from './typen.js';

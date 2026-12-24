@@ -25,13 +25,6 @@ export const ZEICHEN = {
     lege(p, { mundBreit: 0.6, mundBogen: -0.2, braue: 0.4, auge: 1.15 });
     p.beuge -= 0.08;
   } },
-  /** Finger vor die Lippen, geduckt. */
-  leise: { arme: 'R', haltung(p, t) {
-    hand(p, 'R', { kopf: 1, kx: 0.1, ky: -0.86 + welle(t * 1.6) * 0.03, kz: 1.18, finger: 1, ell: 0.45 });
-    lege(p, { mundBreit: 0.3, mundBogen: 0, mundAuf: 0.12, braue: 0.35, zorn: -0.2 });
-    p.kopfNick += 0.1;
-    p.kopfGier += welle(t * 0.7) * 0.2;
-  } },
   /** Beide Arme hoch und wedeln. */
   hilf: { arme: 'LR', haltung(p, t) {
     const a = welle(t * 2.3);
@@ -62,22 +55,6 @@ export const ZEICHEN = {
     lege(p, { zorn: 0.6, mundBreit: 0.7, mundBogen: -0.55, auge: 0.85 });
     p.kopfGier += a * 0.5;
   } },
-  /** Hampelmann: große Bewegung, die von oben auffällt. */
-  ablenken: { arme: 'LR', haltung(p, t) {
-    const a = 0.5 - 0.5 * Math.cos(t * Math.PI * 2 * 1.7);
-    hand(p, 'L', { x: mische(0.8, 0.3, a), y: mische(-0.35, 0.92, a), z: 0.05, ell: 1 });
-    hand(p, 'R', { x: mische(0.8, 0.3, a), y: mische(-0.35, 0.92, a), z: 0.05, ell: 1 });
-    lege(p, { auge: 1.2, braue: 0.8, mundBreit: 1.1, mundBogen: 0.9, mundAuf: 0.6 });
-    p.kopfRoll += welle(t * 0.85) * 0.2;
-    p.neige += welle(t * 0.85) * 0.12;
-  } },
-  /** Die folgenden drei kennt nur der Regelkern. */
-  graben: { arme: 'R', haltung(p, t) {
-    const a = 0.5 - 0.5 * Math.cos(t * Math.PI * 2 * 1.6);
-    hand(p, 'R', { x: 0.05, y: mische(-0.15, -0.72, a), z: 0.62, ell: 0.5 });
-    p.beuge += 0.12 + a * 0.1;
-    lege(p, { blickY: -0.6, braue: 0.2 });
-  } },
   anpacken: { arme: 'LR', haltung(p, t) {
     const a = 0.5 - 0.5 * Math.cos(t * Math.PI * 2 * 1.3);
     hand(p, 'L', { x: 0, y: -0.2, z: mische(0.88, 0.45, a), ell: 0.4 });
@@ -95,12 +72,6 @@ export const ZEICHEN = {
   } },
 } as const satisfies Record<string, Geste>;
 export type Zeichenname = keyof typeof ZEICHEN;
-
-/** Die Namen aus dem Regelkern (`Zeichen` in schuhkarton-kern), wie bei KERNZUSTAENDE. */
-export const KERNZEICHEN = { hierher: 'komm', achtung: 'warte', ziehen: 'anpacken' } as const satisfies Record<string, Zeichenname>;
-export type MenschZeichenname = Zeichenname | keyof typeof KERNZEICHEN;
-export const alsZeichen = (name: MenschZeichenname): Zeichenname =>
-  name in ZEICHEN ? (name as Zeichenname) : KERNZEICHEN[name as keyof typeof KERNZEICHEN];
 
 const GESICHT: readonly Feld[] = ['auge', 'lid', 'blickX', 'blickY', 'braue', 'zorn', 'mundBreit', 'mundBogen', 'mundAuf'];
 const HALTUNG: readonly Feld[] = ['kopfNick', 'kopfGier', 'kopfRoll', 'beuge', 'neige', 'brustGier'];
