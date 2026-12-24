@@ -1,8 +1,5 @@
 /**
  * Bots: Sie spielen, was ein Mensch spielen könnte, und wissen nicht mehr als er.
- *
- * Manche Prüfungen brauchen Regelteile, die eigene Aufgaben sind (Bauen, Hand des Aliens). Fehlt einer, sagt die Prüfung das
- *   und wird übersprungen; sobald er da ist, läuft sie von selbst mit.
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -54,21 +51,6 @@ function lausche(r: Runde): () => Ereignis[] {
 const UNTER_LINKS: Punkt3 = { x: PLATTFORMEN[0]!.x, y: 0, z: PLATTFORMEN[0]!.z };
 const VERSTECKE = netz().knoten.filter((n) => n.y === 0 && istVerdeckt(n.x, n.y, n.z));
 const OFFEN = netz().knoten.filter((n) => n.y === 0 && !n.verdeckt);
-
-const kannBauen = (() => {
-  const r = runde(1), p = bauplaetze().find((x) => x.art === 'leiter')!;
-  versetze(r.welt.menschen[0]!, netz().knoten[p.knoten]!);
-  r.schritt();
-  return r.handeln(1, { art: 'bauen', bauwerk: 'leiter', ort: p.ort });
-})();
-const kannGreifen = (() => {
-  const r = runde(1), vorher = { ...r.welt.alien.hand };
-  r.handeln(0, { art: 'hand', x: 2, z: 2, greift: false });
-  takte(r, 10);
-  return weit(vorher, r.welt.alien.hand) > 0.5;
-})();
-const ohneBauen = kannBauen ? false : 'bauen.ts ist noch leer';
-const ohneHand = kannGreifen ? false : 'alien-hand.ts ist noch leer';
 
 // ---------------------------------------------------------------- Nur die Sicht
 
@@ -200,7 +182,7 @@ test('für jedes Bauwerk, das hinausführt, kennen die Bots Plätze', () => {
   for (const art of HINAUS) assert.ok(bauplaetze().some((p) => p.art === art), art);
 });
 
-test('jeden Platz, den die Bots kennen, nimmt bauen.ts auch an', { skip: ohneBauen }, () => {
+test('jeden Platz, den die Bots kennen, nimmt bauen.ts auch an', () => {
   for (const p of bauplaetze()) {
     const r = runde(1);
     r.schritt();
@@ -273,7 +255,7 @@ test('ein Gefangener bleibt nicht allein: Der andere holt ihn heraus', () => {
 });
 const geholtVon = (e: Ereignis[], wer: MenschId): boolean => e.some((x) => x.art === 'befreit' && x.von.includes(wer));
 
-test('ohne Alien finden sie allein hinaus: sammeln, bauen, klettern, aussteigen', { skip: ohneBauen }, () => {
+test('ohne Alien finden sie allein hinaus: sammeln, bauen, klettern, aussteigen', () => {
   const gebaut = new Set<string>();
   for (const staerke of STAERKEN) for (const [menschen, s] of [[1, 3], [1, 8], [2, 5], [3, 6]] as const) {
     const r = runde(menschen, s, true), neu = lausche(r);
@@ -318,7 +300,7 @@ function stehtHoechstens(r: Runde, sekunden: number): number {
   return laengste;
 }
 
-test('reißt das Alien ihm das Seil weg, drückt er nicht weiter gegen die Wand', { skip: ohneBauen }, () => {
+test('reißt das Alien ihm das Seil weg, drückt er nicht weiter gegen die Wand', () => {
   for (let s = 1; s <= 5; s++) {
     const r = amSeil(1, s), f = r.welt.menschen[0]!;
     for (let i = 0; i < 100 && f.klettertAn === null; i++) r.schritt();
@@ -330,7 +312,7 @@ test('reißt das Alien ihm das Seil weg, drückt er nicht weiter gegen die Wand'
   }
 });
 
-test('ist das Seil besetzt, läuft er nicht dahinter, und wird es frei, kommt er hinauf', { skip: ohneBauen }, () => {
+test('ist das Seil besetzt, läuft er nicht dahinter, und wird es frei, kommt er hinauf', () => {
   for (let s = 1; s <= 5; s++) {
     const r = amSeil(2, s), [f, anderer] = [r.welt.menschen[0]!, r.welt.menschen[1]!];
     // Der andere greift das Seil erst, wenn er schon darauf zuläuft: Ist es von Anfang an voll, sucht er ohnehin einen anderen Weg.
@@ -398,10 +380,10 @@ for (const menschen of [1, 2, 3] as const) test(`${menschen} gegen das Alien, ga
   // Rechenzeit statt Uhr und davon die beste Runde: Auf einem vollen Rechner wartet der Prozess, und mit der Uhr wurden so aus
   // 0,03 ms einmal 0,86.
   assert.ok(kosten <= 0.5, `${kosten} ms je Takt und Bot`);
-  if (kannGreifen) assert.ok(faenge > 0, 'kein einziger Fang');
+  assert.ok(faenge > 0, 'kein einziger Fang');
 });
 
-test('das Alien fängt, wer im Offenen steht, und greift anfangs nicht', { skip: ohneHand }, () => {
+test('das Alien fängt, wer im Offenen steht, und greift anfangs nicht', () => {
   for (const staerke of STAERKEN) {
     const r = runde(1, 9), f = r.welt.menschen[0]!, neu = lausche(r);
     r.setzeBot(0, true);

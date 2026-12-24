@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { handSchritt } from '../src/jagd/alien-hand.js';
 import { EBENE, SIMS, obersteFlaeche } from '../src/jagd/arena.js';
-import { beitragVon } from '../src/jagd/bauwerke.js';
 import type { Runde } from '../src/jagd/runde.js';
 import type { BauOrt, Bauwerk, BauwerkArt, Ereignis, Mensch, Punkt, Punkt3 } from '../src/jagd/typen.js';
 import { beweglicheFlaechen, legeTeil, versetze } from '../src/jagd/welt.js';
@@ -394,8 +393,7 @@ describe('Bauwerke und Wagen', () => {
     }
   });
 
-  const dach = beitragVon({ id: 1, art: 'pappdach', ort: { x: 0, y: 0, z: 0, viertel: 0, hoehe: 0 }, pauseBis: 0, hub: 0 }, 0);
-  it('unter dem heilen Pappdach ist man sicher, bis es abgerissen ist', { skip: dach.flaechen.length === 0 && 'das Dach hat noch keine Fläche (Aufgabe Bauwerke)' }, () => {
+  it('unter dem heilen Pappdach ist man sicher, bis es abgerissen ist', () => {
     const r = runde();
     haltAn(r);
     baue(r, 'pappdach', { x: 12, y: 0, z: 10.7 });

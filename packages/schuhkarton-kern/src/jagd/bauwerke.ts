@@ -9,8 +9,9 @@
  *   (alien.geblendetBis). Läuft VOR der Bewegung, damit der Korb die Figuren im selben Takt mitnimmt. `bauwerkBenutzt` für
  *   die Feder meldet schon runde.ts.
  *
- * 3. Für die Hand (alien-hand.ts, klopfen.ts): wackeln() solange sie zerrt, zerstoeren() wenn es so weit ist, und
- *   dachFaengtAb() vor jedem Griff und Schlag. Nur hier wird ein Bauwerk entfernt; so fällt niemand durch, der daran hängt.
+ * 3. wackeln(), zerstoeren() und dachFaengtAb(). Im Spiel nutzt davon nur dieser Regelteil etwas, nämlich zerstoeren() für
+ *   Verbrauchtes. Hand und Klopfen reißen mit reisseAb() aus alien-hand.ts ab: Dort steht auch, welche Teile zurückkommen.
+ *   Wer daran klettert, fällt dann im nächsten Schritt der Bewegung, weil es die Kletterstelle nicht mehr gibt.
  *
  * Aktionen: keine. Schreibt: bauwerke (hub, pauseBis, wackelt, entfernen), alien.geblendetBis. Meldet: bauwerkBenutzt (Korb,
  *   Lampe), geblendet, bauwerkWackelt, bauwerkAbgerissen, teilAbgelegt. Zahlen: WIRKUNG, BAUEN.zurueck; Maße: BAUMASS.

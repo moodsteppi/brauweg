@@ -15,9 +15,19 @@ import { E, fehlerhaft, runde, takte } from './jagd-hilfe.js';
 const NACH = [0, Math.PI / 2, Math.PI, -Math.PI / 2] as const;
 const nah = (a: number, b: number, spiel: number, was = ''): void => assert.ok(Math.abs(a - b) <= spiel, `${was} ${a} statt ${b}`);
 const kontext = (r: Runde): Kontext => (r as unknown as { nach: { k: Kontext }[] }).nach[0]!.k;
-/** Was an Bauteilen herumliegt. Die Knöpfe streut der Automat schon zu Beginn, sie sind Geld und kein Teil. */
-const bauteile = (r: Runde): TeilArt[] => r.welt.teile.map((t) => t.art).filter((art) => art !== 'knopf');
+/** Was an Bauteilen lose herumliegt. Zu Beginn gibt es schon Knöpfe (Geld, kein Teil) und die Ladung der drei Wagen. */
+const bauteile = (r: Runde): TeilArt[] => r.welt.teile.filter((t) => t.wagen === null).map((t) => t.art).filter((art) => art !== 'knopf');
 const ereignisse = (r: Runde, art: string) => kontext(r).ereignisseSeit(0).filter((e) => e.art === art);
+/** Auch das Ereignis zählt: Ein kleines Teil steckte sonst schon wieder in der Tasche dessen, der danebensteht. */
+function nichtsZurueck(r: Runde): void {
+  assert.deepEqual(bauteile(r), [], 'Verbrauchtes gibt nichts zurück');
+  assert.deepEqual(ereignisse(r, 'teilAbgelegt'), []);
+}
+/** Die Hand steht dort und will auch dort sein; ohne das Ziel flöge sie im nächsten Takt zurück. */
+function handBei(r: Runde, ort: Punkt3, greift = false): void {
+  r.welt.alien.hand = { ...ort };
+  assert.ok(r.handeln(0, { art: 'hand', x: ort.x, z: ort.z, greift }));
+}
 
 /** Stellt eine Figur hin, mit Blick in ein Viertel. */
 function stelle(r: Runde, nr: number, ort: Punkt3, viertel: Viertel = 0): Mensch {
@@ -158,7 +168,7 @@ test('Ballonkorb: trägt zwei mit 1,4 m/s bis zum Rand, einen Dritten nicht, und
   for (const p of [f, g]) assert.ok(laufeBis(r, p, 0, -1, () => p.z < 0.5 && p.y === RAND.y), `${p.y} ${p.z}`);
   takte(r, 2);
   assert.equal(r.welt.bauwerke.length, 0, 'Der Korb ist einmalig');
-  assert.deepEqual(bauteile(r), [], 'Verbrauchtes gibt nichts zurück');
+  nichtsZurueck(r);
   assert.equal(h.y, 5);
 });
 
@@ -173,15 +183,15 @@ test('Ballonkorb: von E0 in einem Zug bis zum Rand', () => {
 
 test('Blinklampe: blendet 2,5 s, sobald die Hand näher als 3 m kommt, genau einmal', () => {
   const r = runde(1), f = stelle(r, 0, { x: 12, y: 0, z: 10.8 }, 2), w = baue(r, f, 'blinklampe'), { alien } = r.welt;
-  alien.hand = { x: w.ort.x + 3.05, y: 0.9, z: w.ort.z };
+  handBei(r, { x: w.ort.x + 3.05, y: 0.9, z: w.ort.z });
   takte(r, 5);
   assert.equal(alien.geblendetBis, 0);
-  alien.hand = { x: w.ort.x + 2.9, y: 0.9, z: w.ort.z };
+  handBei(r, { x: w.ort.x + 2.9, y: 0.9, z: w.ort.z });
   r.schritt();
   nah(alien.geblendetBis, r.welt.zeit + 2.5, 1e-9);
   assert.equal(ereignisse(r, 'geblendet').length, 1);
   assert.equal(r.welt.bauwerke.length, 0);
-  assert.deepEqual(bauteile(r), []);
+  nichtsZurueck(r);
 });
 
 test('Pappdach: deckt, hält einen Griff oder ein Klopfen aus und ist dann kaputt', () => {
@@ -452,6 +462,26 @@ test('Abreißen: vom Seil, von der Rampe und aus dem Korb fällt man auf den Bod
     assert.equal(g.y, 5, art);
     assert.equal(fehlerhaft(g), null);
   }
+});
+
+test('Abreißen durch die Hand selbst: Wer währenddessen ans Seil geht, fällt; zwei der drei Teile bleiben liegen', () => {
+  const r = runde(1), f = stelle(r, 0, { x: 1.6, y: 2.5, z: 6 }, 3), w = baue(r, f, 'hakenseil'), alle = teilliste(BAUWERK.hakenseil.teile);
+  stelle(r, 0, { x: 4, y: 2.5, z: w.ort.z }, 3);
+  handBei(r, { x: w.ort.x, y: RAND.y + ALIEN.schweben, z: w.ort.z }, true);
+  for (let i = 0; i < 40 && !r.welt.alien.reisst; i++) r.schritt();
+  assert.equal(r.welt.alien.reisst?.bauwerk, w.id);
+  stelle(r, 0, { x: 1.1, y: 2.5, z: w.ort.z }, 3);
+  assert.ok(laufeBis(r, f, -1, 0, () => f.klettertAn !== null, 10), 'kam nicht ans Seil');
+  lauf(r, f, -1, 0);
+  for (let i = 0; i < 20 && r.welt.bauwerke.length > 0; i++) r.schritt();
+  assert.equal(r.welt.bauwerke.length, 0);
+  const zurueck = bauteile(r);
+  assert.equal(zurueck.length, 2);
+  for (const teil of zurueck) assert.ok(alle.includes(teil), teil);
+  lauf(r, f, 0, 0);
+  takte(r, 20);
+  assert.equal(f.klettertAn, null);
+  assert.equal(f.y, 2.5);
 });
 
 // ---------------------------------------------------------------- Niemand klemmt fest
