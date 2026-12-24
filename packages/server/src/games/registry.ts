@@ -230,7 +230,9 @@ export const FREIGABE: Readonly<Partial<Record<GameId, SpielFreigabe>>> = {
      iOS-Fassung geht ohne Trinkspiele an den Start. Vorher lief sie dort wie
      auf der Webseite mit Trinkmodus (Robins Entscheidung, Risiko Apple
      1.4.3). Zurueck in die App ist es diese eine Zeile; fuer eine Fassung
-     ohne Trinkmodus steht APP_OHNE_TRINKMODUS bereit (games/app-inhalt.ts). */
+     ohne Trinkmodus stehen APP_PARTYKISTE_TRINKMODUS und
+     APP_PARTYKISTE_HAERTE_MAX bereit (appInhaltAusUmgebung, weiter unten in
+     dieser Datei). */
   partykiste: { web: 'spielbar', app: 'bald' },
   /* Seit dem 04.12.2026 in der App spielbar: Zauberer ist Tuerchen 8 des
      Adventskalenders (08.12.) und kommt mit dem Update am 07.12. Bis dahin
@@ -244,7 +246,7 @@ export const FREIGABE: Readonly<Partial<Record<GameId, SpielFreigabe>>> = {
   easypoker: { web: 'spielbar', app: 'bald' },
   mememory: { web: 'spielbar', app: 'bald' },
   /* In der App unter dem Namen „Farbduell" (APP_NAMEN in client/src/i18n/index.ts, Emile,
-     13.10.2026) — die erste iOS-Fassung: Doppelkopf, Skat, Partykiste,
+     13.10.2026) — die erste iOS-Fassung: Doppelkopf, Skat,
      Farbduell und BroChess. */
   filler: { web: 'spielbar', app: 'spielbar' },
   eiland: { web: 'spielbar', app: 'bald' },
