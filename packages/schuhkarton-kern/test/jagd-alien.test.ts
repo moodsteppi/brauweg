@@ -156,6 +156,24 @@ describe('Greifen', () => {
     assert.equal(gemeldet(r, 'griffAnlauf').length, 1, 'greift von selbst weiter');
   });
 
+  it('entwischt ihr jemand, packt sie frühestens nach 1,2 s Pause und einem neuen Anlauf wieder zu', () => {
+    for (const grund of ['losgelassen', 'gezappelt'] as const) {
+      const r = runde(1), f = stelle(r, 0, FREI);
+      r.welt.nachschub.zug.bis = Infinity;
+      handUeber(r, f, true);
+      while (!r.welt.alien.traegt) r.schritt();
+      if (grund === 'losgelassen') { takte(r, 5); hand(r, FREI, false); }
+      while (r.welt.alien.traegt) r.schritt();
+      assert.deepEqual(gemeldet(r, 'entwischt').map((e) => e.art === 'entwischt' && e.grund), [grund]);
+      const um = r.welt.zeit;
+      // Der Finger tippt, so schnell es geht, immer auf den, der eben entwischt ist und stehen bleibt.
+      for (let i = 0; i < 80 && !r.welt.alien.traegt; i++) { hand(r, f, r.welt.alien.anlauf !== null || i % 2 === 1); r.schritt(); }
+      assert.ok(r.welt.alien.traegt, grund);
+      const [, zweiter] = gemeldet(r, 'griffAnlauf');
+      assert.ok(zweiter!.um - um >= ALIEN.entwischtPause - 1e-6 && zweiter!.um - um <= ALIEN.entwischtPause + 3 * DT, `${grund}: Anlauf nach ${zweiter!.um - um}`);
+    }
+  });
+
   it('die Pause hält auch, wenn jemand hektisch drückt', () => {
     const r = runde();
     handUeber(r, FREI);

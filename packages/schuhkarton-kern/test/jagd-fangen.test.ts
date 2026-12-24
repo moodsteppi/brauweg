@@ -23,7 +23,27 @@ function handNach(r: Runde, x: number, z: number, greift = true): void {
   a.hand = { x, y: (obersteFlaeche(x, z)?.y ?? 0) + ALIEN.schweben, z };
   r.handeln(a.sitz, { art: 'hand', x, z, greift });
 }
+/** Greift gerade die echte Hand? Die Prüfungen einer Datei laufen nacheinander, darum genügt ein Merker. */
+let echteHand = false;
+/**
+ * Jede Prüfung zweimal: zugepackt nach dem Vertrag, und zugepackt von alien-hand.ts, mit Anlauf, Pause und Druck wie im Spiel.
+ * Drei Prüfungen brauchen den Griff auf den Takt genau oder an jeder Stelle, die gibt es nur nach dem Vertrag; ganze Runden mit
+ * der echten Hand spielt jagd-ganze-runde.
+ */
+const beide = (name: string, pruefe: () => void): void => {
+  for (const echt of [false, true]) test(`${name}${echt ? ' (echte Hand)' : ''}`, () => { echteHand = echt; pruefe(); });
+};
+const nachVertrag = (name: string, pruefe: () => void): void => { test(name, () => { echteHand = false; pruefe(); }); };
+function packeEcht(r: Runde, id: MenschId): void {
+  const f = mensch(r, id), a = r.welt.alien;
+  for (let i = 0; i < 200 && a.traegt === null; i++) {
+    handNach(r, f.x, f.z, a.anlauf !== null || (a.griffPause === 0 && r.welt.zeit >= f.unangreifbarBis));
+    r.schritt();
+  }
+  assert.deepEqual([a.traegt?.art, f.zustand], ['mensch', 'zappelt'], 'die Hand bekam ihn nicht');
+}
 function packe(r: Runde, id: MenschId): void {
+  if (echteHand) { packeEcht(r, id); return; }
   const f = mensch(r, id);
   handNach(r, f.x, f.z);
   loesen(f);
@@ -57,7 +77,7 @@ const steigeAus = (r: Runde, ...ids: MenschId[]): void => { for (const id of ids
 
 // ---------------------------------------------------------------- In der Hand
 
-test('wer in der Hand ist, verliert alles an Ort und Stelle und hängt an ihr', () => {
+beide('wer in der Hand ist, verliert alles an Ort und Stelle und hängt an ihr', () => {
   const r = runde(), f = mensch(r, 0);
   versetze(f, FELD);
   f.tasche = ['klebeband', 'schnur']; f.haende = 'brett'; f.knoepfe = 2;
@@ -72,7 +92,7 @@ test('wer in der Hand ist, verliert alles an Ort und Stelle und hängt an ihr', 
   assert.ok(f.y > 0 && f.y + MENSCH.hoehe <= r.welt.alien.hand.y + 1e-9, 'unter der Hand, über dem Boden');
 });
 
-test('ohne Tippen rutscht man nach 4 s heraus, fleißig nach 2 s, und nie früher', () => {
+beide('ohne Tippen rutscht man nach 4 s heraus, fleißig nach 2 s, und nie früher', () => {
   const dauer = (tippen: (r: Runde, n: number) => void): number => {
     const r = runde();
     versetze(mensch(r, 0), FELD);
@@ -90,7 +110,7 @@ test('ohne Tippen rutscht man nach 4 s heraus, fleißig nach 2 s, und nie frühe
   nah(mittel, TRAGEN.hoechstens - 10 * TRAGEN.schritt);
 });
 
-test('entwischt fällt man von dort, wo die Hand gerade ist', () => {
+beide('entwischt fällt man von dort, wo die Hand gerade ist', () => {
   const r = runde(), f = mensch(r, 0);
   versetze(f, FELD);
   packe(r, 0);
@@ -106,7 +126,7 @@ test('entwischt fällt man von dort, wo die Hand gerade ist', () => {
   assert.ok(f.x > 12);
 });
 
-test('daneben losgelassen ist man frei, über dem Glas sitzt man darin', () => {
+beide('daneben losgelassen ist man frei, über dem Glas sitzt man darin', () => {
   const r = runde(), f = mensch(r, 0);
   versetze(f, FELD);
   packe(r, 0);
@@ -127,7 +147,7 @@ test('daneben losgelassen ist man frei, über dem Glas sitzt man darin', () => {
   assert.equal(r.sichtFuer(0).stand[0]!.lage, 'glas');
 });
 
-test('geblendet lässt die Hand sofort fallen, auch über dem Glas', () => {
+beide('geblendet lässt die Hand sofort fallen, auch über dem Glas', () => {
   const r = runde();
   versetze(mensch(r, 0), FELD);
   packe(r, 0);
@@ -140,7 +160,7 @@ test('geblendet lässt die Hand sofort fallen, auch über dem Glas', () => {
   assert.equal(ereignisse(r, 'entwischt')[0]!.grund, 'geblendet');
 });
 
-test('leert ein anderer Regelteil die Hand, bleibt niemand in der Luft hängen', () => {
+beide('leert ein anderer Regelteil die Hand, bleibt niemand in der Luft hängen', () => {
   const r = runde(), f = mensch(r, 0);
   versetze(f, FELD);
   packe(r, 0);
@@ -151,7 +171,7 @@ test('leert ein anderer Regelteil die Hand, bleibt niemand in der Luft hängen',
   assert.equal(ereignisse(r, 'entwischt').length, 1);
 });
 
-test('losgelassen über Tisch, Wand oder Glasrand: Man landet frei im Karton und kann laufen', () => {
+beide('losgelassen über Tisch, Wand oder Glasrand: Man landet frei im Karton und kann laufen', () => {
   for (const [x, z] of [[-11, -8], [35, 24], [12, 24], [0, 10.8], [4, 11.99], [5, 10.8], [24, 0], [23, 4], [4.6, 5.5], [9.4, 6]] as const) {
     const r = runde(), f = mensch(r, 0);
     versetze(f, FELD);
@@ -170,7 +190,7 @@ test('losgelassen über Tisch, Wand oder Glasrand: Man landet frei im Karton und
 
 // ---------------------------------------------------------------- Glas
 
-test('befreien: 3 s halten, jede weitere Person 60 % dazu', () => {
+beide('befreien: 3 s halten, jede weitere Person 60 % dazu', () => {
   const dauer = (helfer: MenschId[]): number => {
     const r = runde(3);
     insGlas(r, 0);
@@ -185,7 +205,7 @@ test('befreien: 3 s halten, jede weitere Person 60 % dazu', () => {
   assert.equal(dauer([1, 2]), Math.ceil(GLASWERTE.befreien / (1 + GLASWERTE.helfer) * TAKT));
 });
 
-test('Tippen von innen spart höchstens 1 s, auch zu zweit im Glas, und nur solange jemand hilft', () => {
+beide('Tippen von innen spart höchstens 1 s, auch zu zweit im Glas, und nur solange jemand hilft', () => {
   for (const insassen of [[0], [0, 1]] as MenschId[][]) {
     const r = runde(3);
     for (const id of insassen) insGlas(r, id);
@@ -207,7 +227,7 @@ test('Tippen von innen spart höchstens 1 s, auch zu zweit im Glas, und nur sola
   assert.equal(mensch(r, 0).zappeln, 0, 'draußen ist der Balken wieder leer');
 });
 
-test('alle Insassen kommen zugleich frei, nebeneinander, 2 s unangreifbar; das andere Glas bleibt zu', () => {
+beide('alle Insassen kommen zugleich frei, nebeneinander, 2 s unangreifbar; das andere Glas bleibt zu', () => {
   const r = runde(3);
   insGlas(r, 0);
   insGlas(r, 1);
@@ -235,7 +255,7 @@ test('alle Insassen kommen zugleich frei, nebeneinander, 2 s unangreifbar; das a
   assert.equal(mensch(s, 0).imGlas, 0);
 });
 
-test('Loslassen, Weglaufen, Klopfen und ein Griff brechen das Befreien ab', () => {
+nachVertrag('Loslassen, Weglaufen, Klopfen und ein Griff brechen das Befreien ab', () => {
   const abbruch: Record<string, (r: Runde) => void> = {
     loslassen: (r) => { tun(r, 1, false); },
     laufen: (r) => { r.handeln(2, { art: 'laufen', x: 1, z: 0, springen: false }); },
@@ -258,7 +278,7 @@ test('Loslassen, Weglaufen, Klopfen und ein Griff brechen das Befreien ab', () =
   }
 });
 
-test('befreien geht nur nah am besetzten Glas', () => {
+beide('befreien geht nur nah am besetzten Glas', () => {
   const r = runde();
   ansGlas(r, 1);
   assert.equal(tun(r, 1), false, 'leeres Glas');
@@ -268,7 +288,7 @@ test('befreien geht nur nah am besetzten Glas', () => {
   assert.equal(tun(r, 1), false, 'zu weit weg');
 });
 
-test('von selbst auf: allein nach 12 s, sonst nach 25 s, und dann hat niemand befreit', () => {
+beide('von selbst auf: allein nach 12 s, sonst nach 25 s, und dann hat niemand befreit', () => {
   for (const zahl of [1, 2, 3] as const) {
     const r = runde(zahl);
     insGlas(r, 0);
@@ -278,7 +298,7 @@ test('von selbst auf: allein nach 12 s, sonst nach 25 s, und dann hat niemand be
   }
 });
 
-test('der dritte Fang ist endgültig: kein Befreien, kein Aufgehen, und die anderen im Glas kommen trotzdem heraus', () => {
+beide('der dritte Fang ist endgültig: kein Befreien, kein Aufgehen, und die anderen im Glas kommen trotzdem heraus', () => {
   const r = runde(3), f = mensch(r, 0);
   for (let i = 1; i <= 3; i++) {
     insGlas(r, 0);
@@ -299,7 +319,7 @@ test('der dritte Fang ist endgültig: kein Befreien, kein Aufgehen, und die ande
   assert.equal(r.sichtFuer(0).stand[0]!.lage, 'endgueltig');
 });
 
-test('ein zugestelltes Glas: Die Befreiten stehen trotzdem frei', () => {
+beide('ein zugestelltes Glas: Die Befreiten stehen trotzdem frei', () => {
   const r = runde();
   r.welt.bauwerke.push(...[2.2, 3.4, 4.6, 5.8].map((x, i) => ({
     id: 900 + i, art: 'rampe' as const, ort: { x, y: 0, z: 9.7, viertel: 2 as const, hoehe: 2.5 }, seit: 0, wackelt: 0, pauseBis: 0, hub: 0,
@@ -313,7 +333,7 @@ test('ein zugestelltes Glas: Die Befreiten stehen trotzdem frei', () => {
 
 // ---------------------------------------------------------------- Aussteigen
 
-test('aussteigen: 1 s auf dem Sims halten; darunter und in der Luft geht es nicht', () => {
+beide('aussteigen: 1 s auf dem Sims halten; darunter und in der Luft geht es nicht', () => {
   const r = runde(2);
   aufSims(r, 0);
   versetze(mensch(r, 1), { x: 2, y: 5, z: 0.3 });
@@ -333,7 +353,7 @@ test('aussteigen: 1 s auf dem Sims halten; darunter und in der Luft geht es nich
   assert.notEqual(mensch(s, 0).tutAn?.art, 'rand');
 });
 
-test('Griff, Loslassen, Loslaufen und Klopfen unterbrechen das Aussteigen, danach beginnt es von vorn', () => {
+nachVertrag('Griff, Loslassen, Loslaufen und Klopfen unterbrechen das Aussteigen, danach beginnt es von vorn', () => {
   const abbruch: ((r: Runde) => void)[] = [
     (r) => packe(r, 0), (r) => { tun(r, 0, false); }, (r) => { r.handeln(1, { art: 'laufen', x: 1, z: 0, springen: false }); }, (r) => betaeuben(mensch(r, 0), 0.5),
   ];
@@ -353,7 +373,7 @@ test('Griff, Loslassen, Loslaufen und Klopfen unterbrechen das Aussteigen, danac
 
 // ---------------------------------------------------------------- Sieg
 
-test('die Menschen gewinnen im selben Takt, in dem genug entkommen sind: 1, 1, 2', () => {
+beide('die Menschen gewinnen im selben Takt, in dem genug entkommen sind: 1, 1, 2', () => {
   for (const zahl of [1, 2, 3] as const) {
     const r = runde(zahl);
     if (zahl === 3) { steigeAus(r, 0); assert.ok(!r.vorbei); steigeAus(r, 1); } else steigeAus(r, 0);
@@ -363,7 +383,7 @@ test('die Menschen gewinnen im selben Takt, in dem genug entkommen sind: 1, 1, 2
   }
 });
 
-test('das Alien gewinnt, wenn alle noch nicht Entkommenen im Glas sitzen, aber nicht gegen einen allein', () => {
+beide('das Alien gewinnt, wenn alle noch nicht Entkommenen im Glas sitzen, aber nicht gegen einen allein', () => {
   const allein = runde(1);
   insGlas(allein, 0);
   assert.equal(allein.welt.ergebnis, null);
@@ -389,7 +409,7 @@ test('das Alien gewinnt, wenn alle noch nicht Entkommenen im Glas sitzen, aber n
   assert.deepEqual(einerWeg.welt.ergebnis, { sieger: 'alien', grund: 'alleImGlas' });
 });
 
-test('wer in der Hand hängt, sitzt noch nicht im Glas', () => {
+beide('wer in der Hand hängt, sitzt noch nicht im Glas', () => {
   const r = runde(2);
   insGlas(r, 0);
   versetze(mensch(r, 1), FELD);
@@ -398,7 +418,7 @@ test('wer in der Hand hängt, sitzt noch nicht im Glas', () => {
   assert.equal(r.welt.ergebnis, null);
 });
 
-test('das Alien gewinnt, sobald zu wenige übrig sind: allein beim dritten Fang, zu dritt beim zweiten Endgültigen', () => {
+beide('das Alien gewinnt, sobald zu wenige übrig sind: allein beim dritten Fang, zu dritt beim zweiten Endgültigen', () => {
   const allein = runde(1);
   for (let i = 0; i < 3; i++) { bis(allein, () => mensch(allein, 0).imGlas === null); insGlas(allein, 0); }
   assert.deepEqual(allein.welt.ergebnis, { sieger: 'alien', grund: 'zuWenigUebrig' });
@@ -424,7 +444,7 @@ test('das Alien gewinnt, sobald zu wenige übrig sind: allein beim dritten Fang,
   assert.equal(zwei.welt.ergebnis, null);
 });
 
-test('letzter Fang im selben Takt wie das Aussteigen: Die Flucht zählt', () => {
+beide('letzter Fang im selben Takt wie das Aussteigen: Die Flucht zählt', () => {
   const r = runde(2);
   mensch(r, 0).faenge = GLASWERTE.leben - 1;
   versetze(mensch(r, 0), FELD);
@@ -453,7 +473,7 @@ test('letzter Fang im selben Takt wie das Aussteigen: Die Flucht zählt', () => 
   assert.deepEqual(d.welt.ergebnis, { sieger: 'menschen', grund: 'entkommen' });
 });
 
-test('Zeit um während des Aussteigens: Im letzten Takt fertig zählt noch, einen Takt später nicht', () => {
+beide('Zeit um während des Aussteigens: Im letzten Takt fertig zählt noch, einen Takt später nicht', () => {
   for (const [vorher, sieger] of [[sekunden(AUSSTEIGEN.dauer), 'menschen'], [sekunden(AUSSTEIGEN.dauer) - 1, 'alien']] as const) {
     const r = runde(1);
     takte(r, RUNDE.dauer * TAKT - vorher);
@@ -466,7 +486,7 @@ test('Zeit um während des Aussteigens: Im letzten Takt fertig zählt noch, eine
   }
 });
 
-test('ein Bot übernimmt einen Gefangenen, in der Hand und im Glas: Der Weg hinaus bleibt derselbe', () => {
+beide('ein Bot übernimmt einen Gefangenen, in der Hand und im Glas: Der Weg hinaus bleibt derselbe', () => {
   const r = runde(2), f = mensch(r, 0);
   versetze(f, FELD);
   packe(r, 0);
@@ -490,7 +510,7 @@ test('ein Bot übernimmt einen Gefangenen, in der Hand und im Glas: Der Weg hina
   bis(r, () => f.imGlas === null);
 });
 
-test('niemand hängt je ohne Ausweg fest: 40 wilde Runden, jede Figur, jeder Takt', () => {
+nachVertrag('niemand hängt je ohne Ausweg fest: 40 wilde Runden, jede Figur, jeder Takt', () => {
   let faenge = 0, befreit = 0, frei = 0, endgueltig = 0;
   for (let nr = 0; nr < 40; nr++) {
     const zahl = ((nr % 3) + 1) as 1 | 2 | 3, r = runde(zahl, nr), zufall = zufallAus(1000 + nr), inHand = [0, 0, 0], imGlas = [0, 0, 0];
@@ -529,7 +549,7 @@ test('niemand hängt je ohne Ausweg fest: 40 wilde Runden, jede Figur, jeder Tak
   assert.ok(faenge > 30 && befreit > 3 && frei > 3 && endgueltig > 3, `prüft zu wenig: ${faenge} ${befreit} ${frei} ${endgueltig}`);
 });
 
-test('die Sicht nennt, wann ein Glas von selbst aufgeht', () => {
+beide('die Sicht nennt, wann ein Glas von selbst aufgeht', () => {
   const r = runde(2);
   assert.deepEqual(r.sichtFuer(0).zusatz.glas, { offenUm: [null, null] });
   insGlas(r, 0, 1);
@@ -542,7 +562,7 @@ const auszeichnungen = (r: Runde): Auszeichnung[] => (r.sichtFuer(0).zusatz.wert
 const kurz = (r: Runde): [number, string][] => auszeichnungen(r).map((a) => [a.sitz, a.art]);
 const abpfeifen = (r: Runde): void => { r.welt.ergebnis = { sieger: 'alien', grund: 'zeitUm' }; r.schritt(); };
 
-test('Auszeichnungen erst am Ende, je Person höchstens eine, alle verschieden', () => {
+beide('Auszeichnungen erst am Ende, je Person höchstens eine, alle verschieden', () => {
   const r = runde(3), k = kontext(r), ort = { x: 1, y: 0, z: 1 };
   for (let i = 0; i < 3; i++) k.melde({ art: 'teilGenommen', mensch: 0, teil: 'schnur', ...ort });
   k.melde({ art: 'teilGenommen', mensch: 1, teil: 'schnur', ...ort });
@@ -557,7 +577,7 @@ test('Auszeichnungen erst am Ende, je Person höchstens eine, alle verschieden',
   assert.deepEqual(auszeichnungen(r)[1], { art: 'meisteTeile', sitz: 1, titel: TITEL.meisteTeile, wert: 3 });
 });
 
-test('Bauwerke zählen für alle, die daran gebaut haben', () => {
+beide('Bauwerke zählen für alle, die daran gebaut haben', () => {
   const r = runde(2), k = kontext(r), ort = { x: 6, y: 0, z: 10.5, viertel: 0 as const, hoehe: 0 };
   r.welt.baustellen.push({ id: 700, art: 'blinklampe', ort, von: 0, drin: {}, baut: [1], fortschritt: 0.5, seit: 0 });
   // Mensch 1 baut wirklich mit: bauen.ts zählt in jedem Takt neu, wer gerade an der Baustelle arbeitet.
@@ -571,7 +591,7 @@ test('Bauwerke zählen für alle, die daran gebaut haben', () => {
   assert.ok(kurz(r).some(([s, a]) => s === 2 && a === 'meisteBauwerke'));
 });
 
-test('knappste Flucht, höchster Sprung und längste Zeit ungefangen', () => {
+beide('knappste Flucht, höchster Sprung und längste Zeit ungefangen', () => {
   const r = runde(2);
   aufSims(r, 0);
   tun(r, 0);
@@ -600,7 +620,7 @@ test('knappste Flucht, höchster Sprung und längste Zeit ungefangen', () => {
   assert.deepEqual(auszeichnungen(t).filter((a) => a.art === 'laengsteUngefangen').map((a) => a.sitz), [2]);
 });
 
-test('das Alien: ein Fang ist der schnellste, mehrere die meisten, und wer mehr abreißt, bekommt das', () => {
+beide('das Alien: ein Fang ist der schnellste, mehrere die meisten, und wer mehr abreißt, bekommt das', () => {
   const alien = (faenge: number, abrisse: number): string[] => {
     const r = runde(1);
     for (let i = 0; i < faenge; i++) { insGlas(r, 0); if (i + 1 < faenge) bis(r, () => mensch(r, 0).imGlas === null); }
@@ -616,7 +636,7 @@ test('das Alien: ein Fang ist der schnellste, mehrere die meisten, und wer mehr 
   assert.deepEqual(alien(1, 2), ['meisteAbrisse']);
 });
 
-test('jeder Titel steht in beiden Sprachen, ohne Anrede', () => {
+beide('jeder Titel steht in beiden Sprachen, ohne Anrede', () => {
   for (const t of Object.values(TITEL) as { de: string; en: string }[]) {
     assert.ok(t.de && t.en && t.de !== t.en);
     assert.ok(!/\b(du|dein\w*|sie|ihr\w*|you|your)\b/i.test(`${t.de} ${t.en}`));

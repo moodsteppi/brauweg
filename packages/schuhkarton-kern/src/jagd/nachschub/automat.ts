@@ -20,8 +20,6 @@ import { legeTeil, menschAnSitz, menschVon, nachschubKam } from '../welt.js';
 import { AUTOMATWERTE, RUNDE, TEIL, istGross } from '../werte.js';
 import { naechstesTeil } from './lager.js';
 
-/** So lange steht ein Angebot, das niemand kauft. Gehört nach AUTOMATWERTE in werte.ts, dort fehlt die Zahl noch. */
-export const ANGEBOT_STEHT = 30;
 /** Spiel für die Rundung beim Vergleichen von Zeiten. */
 const EPS = 1e-6;
 /** Hier fällt das Gekaufte heraus: eine Automatenbreite vor seiner Mitte, zum Steg hin. */
@@ -105,7 +103,7 @@ export const automatMit = (ziehe: typeof naechstesTeil): RegelteilFabrik => () =
         legeTeil(welt, teil, AUSWURF);
         nachschubKam(k, 'automat', [teil], AUSWURF);
       }
-      if (automat.angebot.length > 0 && welt.zeit < angebotSeit + ANGEBOT_STEHT - EPS) return;
+      if (automat.angebot.length > 0 && welt.zeit < angebotSeit + AUTOMATWERTE.angebotSteht - EPS) return;
       // Hat das Lager nichts (Arena voll), bleibt das alte Angebot stehen, bis es wieder etwas gibt.
       const neu = neuesAngebot(k);
       if (neu) { automat.angebot = neu; angebotSeit = welt.zeit; }

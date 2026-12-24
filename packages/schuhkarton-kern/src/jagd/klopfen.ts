@@ -11,8 +11,9 @@
  *   über betaeuben() aus welt.ts.
  * Meldet: geklopft, bauwerkAbgerissen (Dach, über reisseAb()). Geblendet bricht der Anlauf ab. Zahlen: KLOPFEN.
  */
-import { abstandZu, handFrei, istUm, reisseAb, zaehle } from './alien-hand.js';
+import { abstandZu, handFrei, istUm, zaehle } from './alien-hand.js';
 import { BAUMASS, BODEN, KLETTERSTELLEN, PLATTFORMEN, SIMS, grundriss, hoeheAuf, liegtUeber, obersteFlaeche } from './arena.js';
+import { reisseAb } from './bauwerke.js';
 import { umfeldFuer, wirdGefuehrt } from './bewegung.js';
 import { istGeblendet, istWeg } from './sicht.js';
 import type { Aktion, Bauwerk, Flaeche, Kontext, Kletterstelle, Mensch, Punkt, Punkt3, RegelteilFabrik, Teilsicht, Welt } from './typen.js';

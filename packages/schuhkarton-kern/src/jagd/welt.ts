@@ -5,7 +5,7 @@
 import { GLAESER, HANDSTART, KLAPPEN, STARTPLAETZE, istVerdeckt } from './arena.js';
 import { fallenLassen, neueLauffigur, umfeldFuer } from './bewegung.js';
 import type { Flaeche, Kontext, Mensch, MenschId, NachschubWeg, Punkt3, Sitz, Teil, TeilArt, Welt } from './typen.js';
-import { KLAPPE, RUNDE, ZUG } from './werte.js';
+import { KLAPPE, RUNDE, TEIL, ZUG } from './werte.js';
 
 export function neueWelt(sitze: readonly Sitz[]): Welt {
   return {
@@ -50,10 +50,24 @@ export const verdecktIn = (welt: Welt, p: Punkt3, flaechen: readonly Flaeche[] =
 
 // ---------------------------------------------------------------- Teile
 
-/** Bringt ein loses Teil in die Arena; von seiner Höhe fällt es herunter (lager.ts). Meldet nichts. */
+/** Knöpfe zählen nicht: Sie sind Währung, und der Automat hält ihre Zahl selbst klein. */
+export const zaehltAlsLose = (t: Teil): boolean => t.art !== 'knopf';
+/**
+ * Zu viel auf einmal, etwa wenn jemand mit vollen Taschen gefangen wird: Dann weicht, was am längsten liegt. Gleich beim Hinlegen,
+ * denn das tun viele, auch nach dem Lager; räumte erst dieses auf, lägen bis zum nächsten Takt zu viele da.
+ */
+function machePlatz(welt: Welt): void {
+  const lose = welt.teile.filter(zaehltAlsLose), zuViel = lose.length - TEIL.hoechstensLose;
+  if (zuViel <= 0) return;
+  // Stabil sortiert: Bei gleichem Alter weicht das mit der kleineren Nummer.
+  for (const t of lose.filter((l) => l.wagen === null).sort((a, b) => a.seit - b.seit).slice(0, zuViel)) entferneTeil(welt, t.id);
+}
+
+/** Bringt ein loses Teil in die Arena; von seiner Höhe fällt es herunter (lager.ts). Ist sie voll, weicht das älteste. Meldet nichts. */
 export function legeTeil(welt: Welt, art: TeilArt, ort: Punkt3, wagen: number | null = null): Teil {
   const teil: Teil = { id: welt.naechsteId++, art, x: ort.x, y: ort.y, z: ort.z, vy: 0, liegt: wagen !== null, seit: welt.zeit, wagen };
   welt.teile.push(teil);
+  machePlatz(welt);
   return teil;
 }
 /** Nimmt ein Teil aus der Arena und vom Wagen, auf dem es fährt. */

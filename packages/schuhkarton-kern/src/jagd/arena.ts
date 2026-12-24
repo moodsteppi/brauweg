@@ -29,6 +29,7 @@ export const richtungVon = (viertel: Viertel): Punkt => RICHTUNGEN[viertel]!;
 // ---------------------------------------------------------------- Was fest steht
 
 const von = (x0: number, x1: number, z0: number, z1: number): Rechteck => ({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, b: x1 - x0, t: z1 - z0 });
+export const unterkante = (f: Flaeche): number => Math.min(f.y, f.schraege?.y1 ?? f.y) - f.dicke;
 const platte = (id: string, y: number, r: Rechteck, deckt = true): Flaeche => ({ id, y, dicke: PAPPE, deckt, ...r });
 
 export const BODEN: Flaeche = { id: 'e0', y: EBENE.e0, dicke: 1, deckt: false, ...von(INNEN.x0, INNEN.x1, INNEN.z0, INNEN.z1) };
@@ -47,6 +48,16 @@ export const SIMS: readonly Flaeche[] = [
   platte('rand-links', RAND.y, von(0, RAND.breite, RAND.breite, 12 - RAND.breite), false),
   platte('rand-rechts', RAND.y, von(24 - RAND.breite, 24, RAND.breite, 12 - RAND.breite), false),
 ];
+
+/**
+ * Die vier Buntstifte unter den Ecken der Insel. Halbmesser und Einzug wie im Modell (STUETZE in jagd/modelle/arena.ts des
+ * Clients): Woran man sichtbar stößt, daran stößt man auch.
+ */
+export const STUETZE = { radius: 0.13, einzug: 0.3 } as const;
+export const STUETZEN: readonly Flaeche[] = PLATTFORMEN.filter((p) => p.id === 'e1-insel').flatMap((p) => [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([i, j], nr): Flaeche => ({
+  id: `stuetze-${nr}`, x: p.x + i! * (p.b / 2 - STUETZE.einzug), z: p.z + j! * (p.t / 2 - STUETZE.einzug), b: 2 * STUETZE.radius, t: 2 * STUETZE.radius,
+  y: unterkante(p), dicke: unterkante(p), rund: true, deckt: false,
+})));
 
 export type MoebelArt = 'buecher' | 'streichholz' | 'garnrolle' | 'radiergummi' | 'wuerfel';
 const MOEBELMASS: Record<MoebelArt, { b: number; t: number; h: number; rund?: boolean }> = {
@@ -94,7 +105,7 @@ export const HANDSTART: Punkt3 = { x: 12, y: 9, z: 14 };
 
 /** Alles Feste, woran man stößt und worauf man steht. */
 export const FEST: readonly Flaeche[] = [
-  BODEN, ...PLATTFORMEN, ...SIMS, ...MOEBEL_FEST,
+  BODEN, ...PLATTFORMEN, ...SIMS, ...STUETZEN, ...MOEBEL_FEST,
   ...GLAESER.map((g): Flaeche => ({ id: `glas-${g.nr}`, x: g.x, z: g.z, b: 2 * GLASMASS.radius, t: 2 * GLASMASS.radius, y: GLASMASS.hoehe, dicke: GLASMASS.hoehe, rund: true, deckt: false })),
   { id: 'automat', x: AUTOMAT.x, z: AUTOMAT.z, b: AUTOMAT.b, t: AUTOMAT.t, y: AUTOMAT.y + AUTOMAT.h, dicke: AUTOMAT.h, deckt: false },
 ];
@@ -114,6 +125,11 @@ export const GLEIS = { x0: 2, x1: 22, z0: 3.5, z1: 9 } as const;
 export const BAHNHOF: Punkt = { x: 12, z: GLEIS.z1 };
 /** Quadratisch, damit niemand herunterfällt, wenn der Wagen um die Ecke fährt; `abstand` von Mitte zu Mitte. */
 export const WAGENMASS = { b: 0.8, h: 0.5, abstand: 0.95 } as const;
+/**
+ * Die Lok vor dem ersten Wagen, Maße aus dem Modell (lok() in jagd/modelle/nachschub.ts des Clients). `h` ist die Oberkante des
+ * Kessels und nicht das Dach des Führerhauses: Von dort oben griffe man die Kante von E1, und der Zug wäre ein Aufzug.
+ */
+export const LOKMASS = { quer: 0.67, laengs: 1.2, h: 0.8, abstand: 1.1 } as const;
 /** Vom Bahnhof nach rechts, hinten herum und links zurück. */
 const GLEISECKEN: readonly Punkt[] = [BAHNHOF, { x: GLEIS.x1, z: GLEIS.z1 }, { x: GLEIS.x1, z: GLEIS.z0 }, { x: GLEIS.x0, z: GLEIS.z0 }, { x: GLEIS.x0, z: GLEIS.z1 }, BAHNHOF];
 export const GLEIS_LAENGE = 2 * (GLEIS.x1 - GLEIS.x0) + 2 * (GLEIS.z1 - GLEIS.z0);
@@ -129,15 +145,17 @@ export function gleisOrt(strecke: number): Punkt & { winkel: number } {
     rest -= l;
   }
 }
-/** Die Wagen als Flächen, auf denen man mitfährt. */
-export const zugFlaechen = (zug: Zug): Flaeche[] => zug.wagen.flatMap((w, i) => {
-  if (w.gehoben) return [];
-  const da = gleisOrt(zug.strecke - i * WAGENMASS.abstand), vorher = gleisOrt(zug.vorher - i * WAGENMASS.abstand);
-  return [{
-    id: `wagen-${i}`, x: da.x, z: da.z, b: WAGENMASS.b, t: WAGENMASS.b, y: WAGENMASS.h, dicke: WAGENMASS.h, deckt: false,
-    vx: (da.x - vorher.x) / DT, vz: (da.z - vorher.z) / DT,
-  }];
-});
+/** Wagen und Lok als Flächen, auf denen man mitfährt und die einen zur Seite schieben. Die Lok steht hinten in der Liste. */
+export const zugFlaechen = (zug: Zug): Flaeche[] => {
+  const koerper = (id: string, vor: number, quer: number, laengs: number, h: number): Flaeche => {
+    const da = gleisOrt(zug.strecke + vor), vorher = gleisOrt(zug.vorher + vor), entlangX = Math.abs(Math.sin(da.winkel)) > 0.5;
+    return { id, x: da.x, z: da.z, b: entlangX ? laengs : quer, t: entlangX ? quer : laengs, y: h, dicke: h, deckt: false, vx: (da.x - vorher.x) / DT, vz: (da.z - vorher.z) / DT };
+  };
+  return [
+    ...zug.wagen.flatMap((w, i) => (w.gehoben ? [] : [koerper(`wagen-${i}`, -i * WAGENMASS.abstand, WAGENMASS.b, WAGENMASS.b, WAGENMASS.h)])),
+    koerper('lok', LOKMASS.abstand, LOKMASS.quer, LOKMASS.laengs, LOKMASS.h),
+  ];
+};
 
 // ---------------------------------------------------------------- Höhen
 
@@ -152,7 +170,6 @@ export function hoeheAuf(f: Flaeche, x: number, z: number): number {
   const t = f.schraege.achse === 'x' ? (x - f.x) / f.b + 0.5 : (z - f.z) / f.t + 0.5;
   return f.y + (f.schraege.y1 - f.y) * klemme(t, 0, 1);
 }
-export const unterkante = (f: Flaeche): number => Math.min(f.y, f.schraege?.y1 ?? f.y) - f.dicke;
 
 function hoechste(x: number, z: number, y: number, listen: readonly (readonly Flaeche[])[]): Flaeche | null {
   let beste: Flaeche | null = null, hoehe = -Infinity;

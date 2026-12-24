@@ -8,19 +8,21 @@
  * Drücken ein Schatten nach dem anderen.
  *
  * Aktionen: keine; { art: 'hand' } hat runde.ts schon in alien.handZiel und alien.greift übersetzt.
- * Schreibt: alien.hand, anlauf, traegt, reisst, griffPause, fehlgriffBis, Bauwerk.wackelt (und entfernt Abgerissenes),
+ * Schreibt: alien.hand, anlauf, traegt, reisst, griffPause, fehlgriffBis, Bauwerk.wackelt (Abgerissenes nimmt reisseAb() weg),
  *   Wagen.gehoben, den Ort der Ladung eines gehobenen Wagens.
- * Meldet: griffAnlauf, fehlgriff, gegriffen, bauwerkWackelt (einmal je Griff), bauwerkAbgerissen, teilAbgelegt.
+ * Meldet: griffAnlauf, fehlgriff, gegriffen, bauwerkWackelt (einmal je Griff). Hört auf: entwischt.
  * Wer gepackt ist (zustand 'zappelt', alien.traegt), den führt ab da fangen.ts, auch beim Loslassen. Einen Wagen setzt die
  *   Hand selbst wieder ab. Ein Pappdach fängt den Griff ab: Darunter ist man verdeckt, und die Hand bekommt nur das Dach.
- * Geblendet lässt sie alles fallen und tut nichts. Zahlen: ALIEN, BAUWERK[...].abreissen, BAUEN.zurueck.
+ * Entwischt ihr jemand, egal wie, hat sie dieselbe Pause wie nach einem Fehlgriff: Sonst packte sie ihn im Fallen gleich wieder.
+ * Geblendet lässt sie alles fallen und tut nichts. Zahlen: ALIEN, BAUWERK[...].abreissen.
  */
 import { BAUMASS, INNEN, RAND, griffHoehen, grundriss, hoeheAuf, klemme, obersteFlaeche } from './arena.js';
+import { reisseAb } from './bauwerke.js';
 import { wirdGefuehrt } from './bewegung.js';
-import { istGeblendet } from './sicht.js';
-import type { Aktion, Bauwerk, Flaeche, Kontext, Mensch, Punkt, Punkt3, Rechteck, RegelteilFabrik, TeilArt, Teilsicht, Welt } from './typen.js';
-import { beweglicheFlaechen, legeTeil, loesen, teilVon, verdecktIn } from './welt.js';
-import { ALIEN, BAUEN, BAUWERK, MENSCH } from './werte.js';
+import { istGeblendet, istWeg } from './sicht.js';
+import type { Aktion, Bauwerk, Flaeche, Kontext, Mensch, Punkt, Punkt3, Rechteck, RegelteilFabrik, Teilsicht, Welt } from './typen.js';
+import { beweglicheFlaechen, loesen, teilVon, verdecktIn } from './welt.js';
+import { ALIEN, BAUWERK, MENSCH } from './werte.js';
 
 const EPS = 1e-6;
 /** Zählt eine Pause herunter; der Rest einer Rundung gilt als abgelaufen, sonst dauert sie einen Takt zu lang. */
@@ -119,25 +121,6 @@ function gemeint(welt: Welt, flaechen: readonly Flaeche[], p: Punkt): Punkt {
   return { x: ort.x, z: ort.z };
 }
 
-// ---------------------------------------------------------------- Abreißen
-
-/** Entfernt ein Bauwerk; ein Teil davon bleibt liegen. Auch klopfen.ts zerstört so ein Dach. */
-export function reisseAb(k: Kontext, b: Bauwerk): void {
-  const { welt } = k, r = grundriss(b.art, b.ort), y = b.ort.y + b.hub;
-  welt.bauwerke = welt.bauwerke.filter((e) => e !== b);
-  k.melde({ art: 'bauwerkAbgerissen', id: b.id, bauwerk: b.art, x: r.x, y, z: r.z });
-  // Gleichmäßig aus der Liste gegriffen: So bleibt von jeder Art etwas, und das wertvollste Teil ist immer dabei.
-  const alle = Object.entries(BAUWERK[b.art].teile).flatMap(([art, zahl]) => Array.from({ length: zahl }, () => art as TeilArt));
-  const zurueck = Array.from({ length: Math.ceil(alle.length * BAUEN.zurueck) }, (_, i) => alle[Math.floor(i / BAUEN.zurueck)]!);
-  zurueck.forEach((art, i) => {
-    // Nebeneinander statt aufeinander, sonst sähe man nur eins.
-    const quer = (i + 1) / (zurueck.length + 1) - 0.5, laengs = r.b >= r.t;
-    const ort = { x: r.x + (laengs ? quer * r.b : 0), y, z: r.z + (laengs ? 0 : quer * r.t) };
-    legeTeil(welt, art, ort);
-    k.melde({ art: 'teilAbgelegt', teil: art, ...ort });
-  });
-}
-
 // ---------------------------------------------------------------- Regelteil
 
 export const alienHand: RegelteilFabrik = () => {
@@ -146,6 +129,7 @@ export const alienHand: RegelteilFabrik = () => {
   let drueckte = false;
   /** Der Finger drückt, aber die Hand ist noch unterwegs oder hat Pause. */
   let wartet = false;
+  let gehoert = 0;
 
   function bewegen(welt: Welt, flaechen: readonly Flaeche[], dt: number): void {
     const a = welt.alien;
@@ -244,11 +228,15 @@ export const alienHand: RegelteilFabrik = () => {
 
   return {
     name: 'alien-hand',
-    start(_k: Kontext): void {},
+    start(k: Kontext): void { gehoert = k.letztesEreignis; },
     schritt(k: Kontext, dt: number): void {
       const { welt } = k, a = welt.alien, flaechen = beweglicheFlaechen(welt);
       bewegen(welt, flaechen, dt);
       a.griffPause = zaehle(a.griffPause, dt);
+      // fangen.ts und pflicht.ts lassen los, wenn die Hand für diesen Takt schon dran war; die Pause zählt ab dem Entwischen.
+      // Nicht, solange es weg ist: Die Pause wäre bis zur Rückkehr um und verriete bis dahin nur, dass jemand frei ist.
+      for (const e of k.ereignisseSeit(gehoert)) if (e.art === 'entwischt' && !istWeg(welt)) a.griffPause = Math.max(a.griffPause, zaehle(e.um + ALIEN.entwischtPause - welt.zeit, 0));
+      gehoert = k.letztesEreignis;
       if (a.greift !== drueckte) wartet = a.greift;
       drueckte = a.greift;
       if (istGeblendet(welt)) { lassAllesFallen(welt); return; }

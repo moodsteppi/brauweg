@@ -2,13 +2,13 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BAUMASS, FEST, GLAESER, GLEIS, INNEN, KLETTERSTELLEN, RAND, WAGENMASS, flaecheUnter, grundriss, hoeheAuf, istFrei, passt, unterkante } from '../src/jagd/arena.js';
 import { abbrechen, fehlendeTeile, pruefeBauplatz, sucheBauplatz, type Bauender, type Baulage } from '../src/jagd/bauen.js';
-import { beitragVon, dachFaengtAb, teilliste, wackeln, zerstoeren } from '../src/jagd/bauwerke.js';
+import { beitragVon, bleibtUebrig, reisseAb, teilliste } from '../src/jagd/bauwerke.js';
 import { menschSchritt, neueLauffigur, umfeldFuer } from '../src/jagd/bewegung.js';
 import { leseAktion } from '../src/jagd/protokoll.js';
 import type { Runde } from '../src/jagd/runde.js';
 import type { BauOrt, Baustelle, Bauwerk, BauwerkArt, Kontext, Lauffigur, Mensch, Punkt3, Rechteck, Sicht, TeilArt, Viertel } from '../src/jagd/typen.js';
 import { beweglicheFlaechen, loesen, verdecktIn, versetze } from '../src/jagd/welt.js';
-import { ALIEN, BAUEN, BAUWERK, BAUWERKE, DT, WIRKUNG, istKlein } from '../src/jagd/werte.js';
+import { ALIEN, BAUEN, BAUWERK, BAUWERKE, DT, KLOPFEN, WIRKUNG, istKlein } from '../src/jagd/werte.js';
 import { zufallAus } from '../src/zufall.js';
 import { E, fehlerhaft, runde, takte } from './jagd-hilfe.js';
 
@@ -194,15 +194,19 @@ test('Blinklampe: blendet 2,5 s, sobald die Hand näher als 3 m kommt, genau ein
   nichtsZurueck(r);
 });
 
-test('Pappdach: deckt, hält einen Griff oder ein Klopfen aus und ist dann kaputt', () => {
-  const r = runde(1), f = stelle(r, 0, { x: 12, y: 0, z: 11.3 }, 2), w = baue(r, f, 'pappdach'), k = kontext(r), { x, z } = w.ort;
+test('Pappdach: deckt, hält ein Klopfen aus und ist dann kaputt', () => {
+  const r = runde(1), f = stelle(r, 0, { x: 12, y: 0, z: 11.3 }, 2), w = baue(r, f, 'pappdach'), { x, z } = w.ort;
   const darunter = { x, y: 0, z };
   assert.equal(verdecktIn(r.welt, darunter), true);
   assert.equal(istFrei(x, 0, z, beweglicheFlaechen(r.welt)), true, 'darunter ist kein Platz');
-  assert.equal(dachFaengtAb(k, x + 3, z), false);
-  assert.equal(dachFaengtAb(k, x, z), true);
+  stelle(r, 0, darunter);
+  handBei(r, { x, y: 1.7 + ALIEN.schweben, z });
+  assert.ok(r.handeln(0, { art: 'klopfen' }));
+  takte(r, Math.round(KLOPFEN.anlauf / DT));
+  assert.equal(ereignisse(r, 'geklopft').length, 1);
+  assert.equal(f.benommen, 0, 'das Dach hielt den Schlag nicht ab');
+  assert.equal(r.welt.bauwerke.length, 0);
   assert.equal(verdecktIn(r.welt, darunter), false);
-  assert.equal(dachFaengtAb(k, x, z), false, 'zweimal gehalten');
 });
 
 // ---------------------------------------------------------------- Einrasten
@@ -426,28 +430,47 @@ test('Höchstens 6 Bauwerke und Baustellen zugleich', () => {
 
 // ---------------------------------------------------------------- Abreißen
 
-test('Abreißen: Wer daran hängt, fällt; die Hälfte der Teile, aufgerundet, liegt in der Arena', () => {
-  for (const art of BAUWERKE) {
-    const r = runde(1), f = stelle(r, 0, { x: 2.5, y: 5, z: 2.2 }, blickAufE2(art)), w = baue(r, f, art), k = kontext(r), alle = teilliste(BAUWERK[art].teile);
-    assert.equal(wackeln(k, w.id, 0.4), true);
-    assert.equal(wackeln(k, w.id, 0.8), true);
-    assert.equal(w.wackelt, 0.8);
-    assert.equal(ereignisse(r, 'bauwerkWackelt').length, 1, 'einmal je Zerren');
-    assert.equal(zerstoeren(k, w.id, 'abgerissen'), true);
-    assert.equal(r.welt.bauwerke.length, 0);
-    assert.equal(bauteile(r).length, Math.ceil(alle.length / 2), art);
-    for (const teil of bauteile(r)) { const i = alle.indexOf(teil); assert.ok(i >= 0, `${teil} gehört nicht zu ${art}`); alle.splice(i, 1); }
-    assert.equal(ereignisse(r, 'bauwerkAbgerissen').length, 1);
-    assert.equal(zerstoeren(k, w.id, 'abgerissen'), false);
-    assert.equal(wackeln(k, w.id, 0.5), false);
-  }
-});
+/** Was von jedem übrig bleibt. Ausgeschrieben statt gerechnet: Hier soll auffallen, wenn sich die Regel ändert. */
+const UEBRIG: Record<BauwerkArt, TeilArt[]> = {
+  leiter: ['brett', 'schnur'], hakenseil: ['haken', 'schnur'], sprungfeder: ['feder'], rampe: ['brett', 'brett', 'klammer'],
+  ballonkorb: ['ballon', 'schnur'], blinklampe: ['batterie'], pappdach: ['brett'],
+};
+
+for (const art of BAUWERKE) {
+  test(`Abreißen durch die Hand, ${art}: genau in seiner Zeit, die Hälfte der Teile, aufgerundet, bleibt liegen`, () => {
+    const r = runde(1), f = stelle(r, 0, { x: 2.5, y: 5, z: 2.2 }, blickAufE2(art)), w = baue(r, f, art), g = grundriss(art, w.ort);
+    // Weg von dort, sonst griffe die Hand nach dem Menschen, und er höbe auf, was gezählt werden soll.
+    stelle(r, 0, { x: 12, y: 0, z: 6.4 });
+    if (art === 'blinklampe') {
+      // An sie kommt keine Hand heran: Sie blendet vorher und ist damit verbraucht. Für den Fall der Fälle steht der Rest fest.
+      assert.deepEqual(bleibtUebrig(art), UEBRIG[art]);
+      handBei(r, { x: g.x, y: RAND.y + ALIEN.schweben, z: g.z }, true);
+      takte(r, 20);
+      assert.equal(ereignisse(r, 'geblendet').length, 1);
+      assert.equal(ereignisse(r, 'bauwerkAbgerissen').length, 0);
+      nichtsZurueck(r);
+      return;
+    }
+    handBei(r, { x: g.x, y: RAND.y + ALIEN.schweben, z: g.z }, true);
+    for (let i = 0; i < 40 && !r.welt.alien.reisst; i++) r.schritt();
+    assert.equal(r.welt.alien.reisst?.bauwerk, w.id);
+    takte(r, Math.round(BAUWERK[art].abreissen / DT) - 1);
+    assert.equal(r.welt.bauwerke.length, 1, 'zu früh weg');
+    r.schritt();
+    assert.equal(r.welt.bauwerke.length, 0, 'zu spät weg');
+    assert.deepEqual(bauteile(r).sort(), UEBRIG[art]);
+    assert.deepEqual(['bauwerkWackelt', 'bauwerkAbgerissen'].map((e) => ereignisse(r, e).length), [1, 1]);
+    takte(r, 20);
+    assert.deepEqual(bauteile(r).sort(), UEBRIG[art], 'und bleibt liegen');
+    assert.ok(r.welt.teile.filter((t) => t.wagen === null && t.art !== 'knopf').every((t) => t.liegt && t.y === 5));
+  });
+}
 
 test('Abreißen: vom Seil, von der Rampe und aus dem Korb fällt man auf den Boden darunter', () => {
   const r = runde(1), f = stelle(r, 0, { x: 1.6, y: 2.5, z: 6 }, 3), w = baue(r, f, 'hakenseil');
   stelle(r, 0, { x: 1.1, y: 2.5, z: w.ort.z }, 3);
   assert.ok(laufeBis(r, f, -1, 0, () => f.y > 4.5));
-  zerstoeren(kontext(r), w.id, 'abgerissen');
+  reisseAb(kontext(r), w);
   assert.equal(f.klettertAn, null);
   assert.equal(f.zustand, 'faellt');
   takte(r, 20);
@@ -457,7 +480,7 @@ test('Abreißen: vom Seil, von der Rampe und aus dem Korb fällt man auf den Bod
     stelle(q, 0, { x: boden.x, y: hoeheAuf(beitragVon(u, 0).flaechen[0]!, boden.x, boden.z), z: boden.z });
     takte(q, 15);
     assert.ok(g.y > 5.5, art);
-    zerstoeren(kontext(q), u.id, 'abgerissen');
+    reisseAb(kontext(q), u);
     takte(q, 20);
     assert.equal(g.y, 5, art);
     assert.equal(fehlerhaft(g), null);
