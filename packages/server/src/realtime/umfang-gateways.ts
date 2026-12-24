@@ -27,8 +27,8 @@ export function umfangGatewaysAnmelden(
 ): { readonly schuhkarton: SchuhkartonGateway | null } {
   const pfade = new Set(IMMER);
   // Göttingen Raid (Prototyp): nur, wo der Umfang es zulässt — ohne UMFANG (staging) an, mit der
-  // Release-Liste der Produktion aus, bis `raid` dort steht. Keine FUNKTION in umfang.ts, weil es keine
-  // API-Route hat (der Test dort verlangt eine je Funktion); die Kennung prüft auch der Client (SpieleNeu.tsx).
+  // Release-Liste der Produktion aus, bis `raid` dort steht. Alle Kennungen hier stehen in ECHTZEITSPIELE
+  // (umfang.ts), sonst meldet der Start sie als unbekannt, obwohl sie wirken; `raid` prüft auch der Client (SpieleNeu.tsx).
   if (imUmfang(umfang, 'raid')) {
     new RaidGateway(server, origins, weltOrdner);
     pfade.add('/ws/raid');

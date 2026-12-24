@@ -115,6 +115,10 @@ export type Funktion = (typeof FUNKTIONEN)[number];
 export const ECHTZEITSPIELE = [
   /** Schuhkarton (packages/schuhkarton-kern, src/realtime/schuhkarton.ts). */
   'schuhkarton',
+  /** Göttingen Raid (packages/raid-kern, src/realtime/raid.ts). */
+  'raid',
+  /** Göttingen Battle Royale (packages/royale-kern, src/realtime/royale.ts). */
+  'royale',
 ] as const;
 
 export interface Umfang {
