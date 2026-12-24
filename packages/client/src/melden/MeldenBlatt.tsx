@@ -16,15 +16,11 @@ import { useState } from 'react';
 
 import { ApiError, api, type Meldegrund } from '../api';
 import { t } from '../i18n';
+import { tf } from '../i18n/einsetzen';
 import { HbBlatt } from '../screens/HbBlatt';
 
-const GRUENDE: { wert: Meldegrund; text: string }[] = [
-  { wert: 'beleidigung', text: 'Beleidigung oder Belästigung' },
-  { wert: 'unangemessen', text: 'Unangemessener Name oder Inhalt' },
-  { wert: 'betrug', text: 'Betrug oder Absprache' },
-  { wert: 'spam', text: 'Spam' },
-  { wert: 'anderes', text: 'Etwas anderes' },
-];
+/** Reihenfolge im Blatt; der Text steht als `melden.grund.<wert>` im Wörterbuch. */
+const GRUENDE: readonly Meldegrund[] = ['beleidigung', 'unangemessen', 'betrug', 'spam', 'anderes'];
 
 export function MeldenBlatt({
   accountId,
@@ -51,7 +47,7 @@ export function MeldenBlatt({
   const [istBlockiert, setIstBlockiert] = useState(blockiert);
 
   const fang = (err: unknown): void =>
-    setFehler(err instanceof ApiError ? t(err.messageKey) : 'Verbindung fehlgeschlagen.');
+    setFehler(err instanceof ApiError ? t(err.messageKey) : t('melden.verbindung'));
 
   const melden = (event: React.FormEvent): void => {
     event.preventDefault();
@@ -60,7 +56,7 @@ export function MeldenBlatt({
     setFehler(null);
     void api
       .melden(accountId, grund, text.trim() || undefined)
-      .then(() => setMeldung('Danke. Die Meldung ist bei uns, wir sehen sie uns an.'))
+      .then(() => setMeldung(t('melden.danke')))
       .catch(fang)
       .finally(() => setBusy(false));
   };
@@ -80,16 +76,16 @@ export function MeldenBlatt({
   };
 
   const hinweis = istBlockiert
-    ? 'Du hast diesen Spieler blockiert: Ihr sitzt nicht mehr zusammen an öffentlichen Tischen.'
-    : 'Blockieren wirkt sofort: Ihr sitzt nicht mehr zusammen an öffentlichen Tischen, und eine Freundschaft endet.';
+    ? t('melden.hinweis.blockiert')
+    : t('melden.hinweis.offen');
 
   if (neu) {
     return (
-      <HbBlatt titel={name} label={`${name} melden oder blockieren`} onClose={onClose}>
+      <HbBlatt titel={name} label={tf('melden.aria', { name })} onClose={onClose}>
         <form className="hb-melden" onSubmit={melden}>
           <p className="hb-klein">{hinweis}</p>
           <button type="button" className="hb-kn is-zweit is-breit" onClick={blockUmschalten} disabled={busy}>
-            {istBlockiert ? 'Blockierung aufheben' : 'Blockieren'}
+            {t(istBlockiert ? 'melden.aufheben' : 'melden.blockieren')}
           </button>
 
           {meldung ? (
@@ -98,21 +94,21 @@ export function MeldenBlatt({
             </p>
           ) : (
             <fieldset className="hb-melden-gruende">
-              <legend className="hb-ab">Melden</legend>
+              <legend className="hb-ab">{t('melden.titel')}</legend>
               {GRUENDE.map((g) => (
-                <label key={g.wert} className={`hb-melden-grund${grund === g.wert ? ' is-an' : ''}`}>
+                <label key={g} className={`hb-melden-grund${grund === g ? ' is-an' : ''}`}>
                   <input
                     type="radio"
                     name="meldegrund"
-                    value={g.wert}
-                    checked={grund === g.wert}
-                    onChange={() => setGrund(g.wert)}
+                    value={g}
+                    checked={grund === g}
+                    onChange={() => setGrund(g)}
                   />
-                  <span>{g.text}</span>
+                  <span>{t(`melden.grund.${g}`)}</span>
                 </label>
               ))}
               <label className="hb-melden-text">
-                <span className="hb-klein">Was ist passiert? (freiwillig)</span>
+                <span className="hb-klein">{t('melden.wasPassiert')}</span>
                 <textarea className="hb-feld" value={text} maxLength={500} onChange={(e) => setText(e.target.value)} />
               </label>
             </fieldset>
@@ -122,7 +118,7 @@ export function MeldenBlatt({
 
           {!meldung && (
             <button type="submit" className="hb-kn is-haupt is-breit is-gefahr" disabled={busy || !grund}>
-              Melden
+              {t('melden.titel')}
             </button>
           )}
         </form>
@@ -137,34 +133,34 @@ export function MeldenBlatt({
         onClick={(event) => event.stopPropagation()}
         onSubmit={melden}
         role="dialog"
-        aria-label={`${name} melden oder blockieren`}
+        aria-label={tf('melden.aria', { name })}
       >
         <h2>{name}</h2>
 
         <p className="muted">{hinweis}</p>
         <button type="button" className="hub-knopf hub-knopf--a" onClick={blockUmschalten} disabled={busy}>
-          {istBlockiert ? 'Blockierung aufheben' : 'Blockieren'}
+          {t(istBlockiert ? 'melden.aufheben' : 'melden.blockieren')}
         </button>
 
         {meldung ? (
           <p role="status">{meldung}</p>
         ) : (
           <fieldset className="melden-gruende">
-            <legend>Melden</legend>
+            <legend>{t('melden.titel')}</legend>
             {GRUENDE.map((g) => (
-              <label key={g.wert}>
+              <label key={g}>
                 <input
                   type="radio"
                   name="meldegrund"
-                  value={g.wert}
-                  checked={grund === g.wert}
-                  onChange={() => setGrund(g.wert)}
+                  value={g}
+                  checked={grund === g}
+                  onChange={() => setGrund(g)}
                 />
-                {g.text}
+                {t(`melden.grund.${g}`)}
               </label>
             ))}
             <label>
-              Was ist passiert? (freiwillig)
+              {t('melden.wasPassiert')}
               <textarea value={text} maxLength={500} onChange={(e) => setText(e.target.value)} />
             </label>
           </fieldset>
@@ -174,11 +170,11 @@ export function MeldenBlatt({
 
         <div className="hub-knopfreihe hub-knopfreihe--a">
           <button type="button" className="hub-knopf hub-knopf--a" onClick={onClose}>
-            Schließen
+            {t('melden.schliessen')}
           </button>
           {!meldung && (
             <button type="submit" className="hub-knopf hub-knopf--a-raus" disabled={busy || !grund}>
-              Melden
+              {t('melden.titel')}
             </button>
           )}
         </div>
@@ -209,14 +205,14 @@ export function MitspielerMelden({
   return (
     <div className="melden-leiste">
       <button type="button" className="melden-knopf" onClick={() => setOffen(!offen)} aria-expanded={offen}>
-        Jemanden melden oder blockieren
+        {t('melden.jemanden')}
       </button>
       {offen && (
         <ul className="melden-liste">
           {andere.map((s) => (
             <li key={s.accountId}>
-              <button type="button" onClick={() => setWahl({ accountId: s.accountId, name: s.displayName ?? 'Spieler' })}>
-                {s.displayName ?? 'Spieler'}
+              <button type="button" onClick={() => setWahl({ accountId: s.accountId, name: s.displayName ?? t('melden.spieler') })}>
+                {s.displayName ?? t('melden.spieler')}
               </button>
             </li>
           ))}
