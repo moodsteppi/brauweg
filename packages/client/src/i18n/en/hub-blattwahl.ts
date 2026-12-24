@@ -2,7 +2,6 @@ import type { Woerterbuch } from '../woerterbuch';
 
 /** Englische Texte, Bereich „hub-blattwahl": das Gerüst des Hubs (`hubgeruest.`, GameSelect.tsx). Gegenstück zu `de/hub-blattwahl.ts`. */
 export default {
-  'hubgeruest.werkstattLaedt': 'Loading workshop…',
   'hubgeruest.lernpfadLaedt': 'Loading learning path…',
   'hubgeruest.laedtLabel': 'Loading {name}',
   'hubgeruest.laedt': 'Loading {name}…',

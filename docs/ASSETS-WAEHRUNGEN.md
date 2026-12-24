@@ -104,6 +104,9 @@ zwischen den Zeilen die Währung.
 
 ## 4 — Zwei Pässe (optional)
 
+> **Nachtrag 24.12.2026:** `season-pass.png` ist gelöscht, kein Bildschirm hat es
+> mehr gezeigt. Der Absatz darunter beschreibt den Stand davor.
+
 Im Ordner liegen `season-pass.png` und `shop-vip.webp`. Sie stehen im Shop als
 Pass-Kacheln und **funktionieren**. Wenn die Reihe einheitlich werden soll:
 

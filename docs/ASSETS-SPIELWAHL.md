@@ -48,7 +48,7 @@ Schachbrettmuster** als vermeintlicher Hintergrund. Der Grund ist gemalt und
 deckend.
 
 **Ton und Stil**
-Wie die vorhandenen Hub-Bilder (`bg-blatt.webp`, `bg-shop.webp`): gemalt, warm,
+Wie die vorhandenen Hub-Bilder (`bg-clan.webp`, `bg-shop.webp`): gemalt, warm,
 satt, ein Handyspiel — kein Fotorealismus, kein Comic-Umriss. Ein breites
 Stillleben, das das Spiel auf einen Blick erkennbar macht.
 

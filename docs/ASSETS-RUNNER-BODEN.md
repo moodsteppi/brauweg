@@ -55,7 +55,7 @@ zwölf Bilder. Die Biome sind dieselben wie auf dem Trophäenpfad:
   Kontrast.
 
 **Ton und Stil**
-Wie die Hub-Szenen (`bg-blatt.webp`, Biome des Trophäenpfads): gemalt, warm,
+Wie die Hub-Szenen (`bg-clan.webp`, Biome des Trophäenpfads): gemalt, warm,
 stofflich. Kein Fotorealismus, keine harten Normal-Map-Optiken.
 
 **Was NICHT ins Bild gehört**
