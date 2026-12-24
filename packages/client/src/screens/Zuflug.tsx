@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { zahl } from '../i18n';
+import { mitEdelsteinen } from '../laufzeit';
 import { pcZoom } from '../pc-gross';
 import './zuflug.css';
 
@@ -97,6 +98,9 @@ export function useZuflug(werte: KopfStand, aktiv: boolean, konto: string): { an
 
   useEffect(() => {
     for (const art of ARTEN) if (werte[art] < gezeigt.current![art]) festhalten(art, werte[art]);
+    // Ohne Edelsteine im Kopf (App) hat der Flug kein Ziel: nur den Stand
+    // merken. Sonst stünde das „+10" mit Edelstein kurz da, bis er das merkt.
+    if (!mitEdelsteinen() && werte.edelsteine > gezeigt.current!.edelsteine) festhalten('edelsteine', werte.edelsteine);
     if (!aktiv || flug) return;
     const art = ARTEN.find((a) => werte[a] > gezeigt.current![a]);
     if (!art) return;

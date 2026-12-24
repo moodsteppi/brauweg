@@ -1,6 +1,7 @@
 import type { KistenChancen } from '../api';
 import { t } from '../i18n';
 import { tf, tn } from '../i18n/einsetzen';
+import { mitEdelsteinen } from '../laufzeit';
 import { HbBlatt } from '../screens/HbBlatt';
 import { kistenBild, kistenName, prozent } from './kisten';
 
@@ -45,7 +46,8 @@ function zeilenVon(c: KistenChancen): string[] {
   if (c.boost > 0) z.push(tf('kisten.chancen.boost', { p: prozent(c.boost) }));
   if (c.emote > 0) z.push(tf('kisten.chancen.emote', { p: prozent(c.emote) }));
   if (c.tischware > 0) z.push(tf('kisten.chancen.tischware', { p: prozent(c.tischware) }));
-  if (c.edelsteine) z.push(tf('kisten.chancen.edelsteine', { p: prozent(c.edelsteine.chance), von: c.edelsteine.von, bis: c.edelsteine.bis }));
+  // Nicht in der App: Dort gibt es keine Edelsteine zu sehen, also auch keine Chance darauf.
+  if (c.edelsteine && mitEdelsteinen()) z.push(tf('kisten.chancen.edelsteine', { p: prozent(c.edelsteine.chance), von: c.edelsteine.von, bis: c.edelsteine.bis }));
   if (c.skin > 0) z.push(tf('kisten.chancen.skin', { p: prozent(c.skin) }));
   if (c.aufschliessenMs > 0) z.push(tf('kisten.chancen.aufschliessen', { n: Math.round(c.aufschliessenMs / 3_600_000) }));
   return z;
