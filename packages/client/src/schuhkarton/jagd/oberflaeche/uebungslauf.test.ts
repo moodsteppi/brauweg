@@ -71,6 +71,30 @@ describe('Übung Mensch', () => {
     }
     expect(gestrandet).toEqual([]);
   });
+  it('niemand strandet hinter der eigenen Leiter: Wer beim Hinstellen und Bauen weiter nach hinten drückt, kommt trotzdem hinauf', () => {
+    // Genau so ist es beim Durchspielen passiert: Die Figur lief bis an die Wand, und die fertige Leiter stand vor ihr.
+    const gestrandet: string[] = [];
+    for (const irrt of [0, 1, 2, 3, 4]) {
+      const u = new MenschUebung();
+      let i = 0, zufall = 11 + irrt;
+      while (!u.ausgang && u.n < 9) {
+        const f = u.figur, zu = (x: number): number => (Math.abs(x - f.x) < 0.2 ? 0 : Math.sign(x - f.x)), tippt = i++ % 4 < 2;
+        zufall = (zufall * 16807) % 2147483647;
+        let e: Eingabe = { ...STILL, z: -1, tun: tippt };
+        if (u.n < 2) e = { ...STILL, x: 1, springen: f.x > 8 && tippt };
+        else if (u.aufgabe === 'klettern') e = f.klettertAn || zu(MITTELLEITER.x) === 0 ? { ...STILL, z: -1 } : { ...STILL, x: zu(MITTELLEITER.x) };
+        else if (u.aufgabe === 'holen') e = { ...STILL, x: zu(BRETT.x), z: -1, tun: tippt };
+        else if (u.aufgabe === 'waehlen') u.waehle();
+        else if (u.aufgabe === 'bauen') e = { ...STILL, z: -1, tun: true };
+        else if (u.aufgabe === 'hoch') e = f.klettertAn || zu(u.leiter!) === 0 ? { ...STILL, z: -1 } : { ...STILL, x: zu(u.leiter!) };
+        // Ab und zu springt jemand mitten im Bauen gegen die Wand.
+        if (irrt && u.n > 4 && !f.klettertAn && zufall % (irrt * 9) === 0) e = { ...e, springen: true };
+        u.schritt(DT, e);
+      }
+      if (u.n < 9) gestrandet.push(`${irrt}: ${u.aufgabe} ${u.figur.x.toFixed(2)} ${u.figur.y.toFixed(2)} ${u.figur.z.toFixed(2)}`);
+    }
+    expect(gestrandet).toEqual([]);
+  });
   it('wer blind herumrennt und springt, fällt nirgends hinunter', () => {
     const u = new MenschUebung();
     let zufall = 7;

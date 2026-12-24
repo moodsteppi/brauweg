@@ -67,7 +67,9 @@
 .skj-knoepfe b { max-width: 6.2em; font-size: 15px; font-weight: 900; text-align: center; hyphens: manual; }
 .sk .skj-knoepfe .skj-tun, .sk .skj-knoepfe .skj-tun:hover:not(:disabled) { background: var(--senf); }
 .sk .skj-knoepfe .skj-tun[aria-disabled], .sk .skj-knoepfe .skj-tun[aria-disabled]:hover { background: #fbf7ecd0; }
-.skj-tun[data-tat='nichts'] > :is(.skj-bild, b) { opacity: 0.55; }
+/* Matt heißt: gerade nichts zu tun. Das Wort bleibt trotzdem lesbar, mit 0.55 war sein Kontrast nur 3,3. */
+.skj-tun[data-tat='nichts'] > .skj-bild { opacity: 0.55; }
+.skj-tun[data-tat='nichts'] > b { opacity: 0.8; }
 .sk .skj-knoepfe .skj-tun:is([data-tat='befreien'], [data-tat='aussteigen']), .sk .skj-knoepfe .skj-tun:is([data-tat='befreien'], [data-tat='aussteigen']):hover:not(:disabled) { background: var(--blattgruen); }
 /* „halten“ oder „tippen“ als Schild am unteren Rand des Kreises: so bleibt innen Platz für zwei Zeilen. */
 .sk .skj-knoepfe small { position: absolute; bottom: -9px; left: 50%; translate: -50% 0; padding: 2px 10px; border-radius: 999px; background: var(--tinte); color: var(--creme); font-size: 14px; opacity: 1; white-space: nowrap; }
@@ -147,9 +149,11 @@
 @media (min-width: 1200px) and (min-height: 640px) { .skj-ebene { zoom: calc(1.25 / var(--pc-zoom, 1)); } }
 /* Am Handy liegt die Tasche neben den Knöpfen statt in der Mitte: Mit der Kerbe an der Seite reicht die Mitte nicht. */
 @media (max-height: 500px) {
-  .skj-habe { left: auto; right: calc(var(--rechts) + 242px); translate: 0 0; }
+  .skj-habe, .skj-zeichenfeld { left: auto; right: calc(var(--rechts) + 242px); translate: 0 0; }
   [data-feld='baurad'] .skj-habe { right: auto; translate: -50% 0; }
   [data-feld='menue'] .skj-habe { display: none; }
+  /* Im Glas steht „Zeichen“ neben dem großen Knopf: mit 148 px schob es sich über die Münzen. */
+  .sk .skj-knoepfe[data-tippen] .skj-tun { width: 136px; height: 136px; }
 }
 @media (max-height: 380px) { .skj-baurad { grid-auto-rows: 68px; } }
 @media (max-width: 780px) {

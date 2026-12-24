@@ -46,6 +46,11 @@ const FREUND_START = 13.3;
  */
 const WANDNAEHE = 1.35;
 export const FUSS = 0.85;
+/**
+ * Dasselbe wie VORN, nur oben: Wer beim Bauen weiter nach hinten drückt, stünde sonst an der Wand und die fertige Leiter vor ihm.
+ * Muss kleiner als WANDNAEHE bleiben, sonst rastet sie nie ein.
+ */
+const VORN_OBEN = FUSS + 0.3;
 
 export interface Eingabe { x: number; z: number; springen: boolean; tun: boolean }
 
@@ -115,7 +120,11 @@ export class MenschUebung {
     if (this.ruf && (this.ruf.rest -= dt) <= 0) this.ruf = null;
     const f = this.figur = menschSchritt(this.figur, { x: e.x, z: e.z, springen: e.springen }, this.umfeld(), dt).figur;
     // Unsichtbare Wände: In der Übung soll niemand daneben fallen und von vorn anfangen.
-    if (f.y >= EBENE.e2 - 0.01 && f.klettertAn === null) { f.x = klemme(f.x, 10.3, 13.7); f.z = Math.min(f.z, 1.95); }
+    if (f.y >= EBENE.e2 - 0.01 && f.klettertAn === null) {
+      f.x = klemme(f.x, 10.3, 13.7);
+      // Oben auf dem Rand und beim Hochziehen gehört die Figur hinter die Leiter, darunter immer davor.
+      f.z = klemme(f.z, f.hochzug || f.y >= RAND.y - 0.1 ? 0 : VORN_OBEN, 1.95);
+    }
     // Unter der Plattform stünde man hinter der Leiter: „nach hinten“ führt dort nur noch gegen die Wand, und das flache Bild zeigt es nicht.
     else if (f.klettertAn === null && !f.hochzug) f.z = Math.max(f.z, VORN);
     f.x = klemme(f.x, 5.2, 13.7); f.z = klemme(f.z, 0.25, 3.7);
