@@ -59,7 +59,6 @@ const kannBauen = (() => {
   const r = runde(1), p = bauplaetze().find((x) => x.art === 'leiter')!;
   versetze(r.welt.menschen[0]!, netz().knoten[p.knoten]!);
   r.schritt();
-  r.welt.menschen[0]!.tasche = ['holzstab'] as never;
   return r.handeln(1, { art: 'bauen', bauwerk: 'leiter', ort: p.ort });
 })();
 const kannGreifen = (() => {
@@ -187,6 +186,15 @@ test('das Wegenetz: Vom Start kommt man auf jede Ebene, oben aber nicht überall
 
 test('für jedes Bauwerk, das hinausführt, kennen die Bots Plätze', () => {
   for (const art of HINAUS) assert.ok(bauplaetze().some((p) => p.art === art), art);
+});
+
+test('jeden Platz, den die Bots kennen, nimmt bauen.ts auch an', { skip: ohneBauen }, () => {
+  for (const p of bauplaetze()) {
+    const r = runde(1);
+    r.schritt();
+    versetze(r.welt.menschen[0]!, netz().knoten[p.knoten]!);
+    assert.ok(r.handeln(1, { art: 'bauen', bauwerk: p.art, ort: p.ort }), `${p.art} bei ${p.ort.x} ${p.ort.y} ${p.ort.z}`);
+  }
 });
 
 // ---------------------------------------------------------------- Menschen

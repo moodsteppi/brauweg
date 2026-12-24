@@ -633,7 +633,6 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
 export const botMensch = botMenschMit('mittel');
 
 const KEINE: ReadonlySet<number> = new Set();
-/** Verdeckte Knoten auf der Höhe dieser Figur, in Reichweite einer Flucht. */
 /** Die nächste Stelle des Wegenetzes, auf die er fällt, wenn er geradeaus losläuft, ohne unterwegs anzustoßen. */
 function hinunter(ich: Punkt3, flaechen: readonly Flaeche[]): Knoten | null {
   let beste: Knoten | null = null, wert = Infinity;
@@ -648,6 +647,7 @@ function hinunter(ich: Punkt3, flaechen: readonly Flaeche[]): Knoten | null {
   return beste;
 }
 
+/** Verdeckte Knoten auf der Höhe dieser Figur, in Reichweite einer Flucht. */
 function deckungen(ich: Punkt3): number[] {
   return netz().knoten.filter((k) => k.verdeckt && Math.abs(k.y - ich.y) < 0.4 && weit(k, ich) <= FLUCHT.deckung).map((k) => k.nr);
 }

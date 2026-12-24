@@ -307,8 +307,9 @@ function baueBauplaetze(n: Netz): Bauplatz[] {
     const vor = richtungVon(v), [tiefe, breite] = vor.x ? [e.b, e.t] : [e.t, e.b];
     for (let q = -breite / 2 + 0.75; q <= breite / 2 - 0.75; q += 0.5) {
       const ort: BauOrt = { x: mm(e.x - (vor.x * tiefe) / 2 + (vor.x ? 0 : q)), y: e.y - EBENE.e1, z: mm(e.z - (vor.z * tiefe) / 2 + (vor.x ? q : 0)), viertel: v, hoehe: EBENE.e1 };
-      const fuss = knotenBei(n, { x: ort.x - vor.x * (BAUMASS.rampe.laengs + 0.35), y: ort.y, z: ort.z - vor.z * (BAUMASS.rampe.laengs + 0.35) }, 2);
-      if (fuss >= 0 && passt('rampe', ort) && !amAufstieg('rampe', ort)) plaetze.push({ art: 'rampe', ort, knoten: fuss });
+      // Nicht am unteren Ende: Bis zur Kante wären es dort fast vier Meter, und bauen.ts lehnt alles ab dreieinhalb als zu weit ab.
+      const knoten = knotenBei(n, { x: ort.x - vor.x * 2.6, y: ort.y, z: ort.z - vor.z * 2.6 }, 2);
+      if (knoten >= 0 && passt('rampe', ort) && !amAufstieg('rampe', ort)) plaetze.push({ art: 'rampe', ort, knoten });
     }
   }
   return plaetze;
