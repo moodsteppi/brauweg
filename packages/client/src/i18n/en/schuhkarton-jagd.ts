@@ -92,7 +92,7 @@ export default {
   'schuhkarton.jagd.automat.fehlt.mehr': 'You need {n} more buttons',
   'schuhkarton.jagd.automat.arbeitet': 'Coming up …',
 
-  'schuhkarton.jagd.hinweis.gleichWeg': 'It has to leave soon',
+  'schuhkarton.jagd.hinweis.gleichWeg': 'The alien has to leave soon!',
   'schuhkarton.jagd.hinweis.istWeg': 'It’s gone! Go!',
   'schuhkarton.jagd.hinweis.kommt': 'It’s coming back!',
   'schuhkarton.jagd.hinweis.inHand': 'Tap fast! That gets you free.',

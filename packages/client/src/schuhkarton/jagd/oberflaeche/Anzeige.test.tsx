@@ -50,6 +50,13 @@ describe('Mensch', () => {
     screen.getByRole('img', { name: /^Im Glas: Ole, / });
     expect(within(screen.getByRole('list', { name: 'Tasche' })).getAllByRole('listitem').map((e) => e.getAttribute('aria-label'))).toEqual(['Schnur', 'Klebeband', 'leer', 'leer']);
   });
+  it('sind mehr entkommen als nötig, zeigt der Zähler trotzdem nie mehr als gebraucht', () => {
+    zeige('mensch');
+    for (const [entkommen, brauchen, steht] of [[1, 1, '1/1'], [2, 1, '1/1'], [3, 2, '2/2'], [1, 2, '1/2']] as const) {
+      spaeter((s) => { s.entkommen = entkommen; s.muessenEntkommen = brauchen; });
+      expect(screen.getByRole('img', { name: `Draußen: ${steht.replace('/', ' von ')}` }).textContent).toBe(steht);
+    }
+  });
   it('Tun: drücken hält, loslassen lässt los, und das genau einmal', () => {
     zeige('klappe');
     druecke(/Öffnen/); lass(/Öffnen/); fireEvent.lostPointerCapture(knopf(/Öffnen/));
@@ -173,7 +180,7 @@ describe('Hinweise', () => {
   });
   it('das Alien muss weg: Ruf, groß „Es ist weg! Los!“, Rückkehr', () => {
     zeige('mensch');
-    spaeter((s) => pflicht(s, 'ruf')); expect(hinweise()).toEqual(['Gleich muss es weg']);
+    spaeter((s) => pflicht(s, 'ruf')); expect(hinweise()).toEqual(['Das Alien muss gleich weg!']);
     spaeter((s) => pflicht(s, 'geht')); expect(hinweise()).toEqual(['Es ist weg! Los!']);
     expect(document.querySelector('.skj-hinweis')!.getAttribute('data-ton')).toBe('gross');
     spaeter((s) => pflicht(s, 'weg')); spaeter((s) => { s.zeit += 3; }); expect(hinweise()).toEqual([]);

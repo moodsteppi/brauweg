@@ -101,7 +101,7 @@ export default {
   'schuhkarton.jagd.automat.arbeitet': 'Kommt gleich …',
 
   // Hinweise: immer nur einer
-  'schuhkarton.jagd.hinweis.gleichWeg': 'Gleich muss es weg',
+  'schuhkarton.jagd.hinweis.gleichWeg': 'Das Alien muss gleich weg!',
   'schuhkarton.jagd.hinweis.istWeg': 'Es ist weg! Los!',
   'schuhkarton.jagd.hinweis.kommt': 'Es kommt zurück!',
   'schuhkarton.jagd.hinweis.inHand': 'Tipp schnell! So kommst du frei.',

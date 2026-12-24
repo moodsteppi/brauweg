@@ -42,6 +42,8 @@ export class Alienfuehrung {
 
   /** Hängt die Figur an der Hand oder fällt gerade ins Glas? Dann stellt die Szene sie nicht hin. */
   haelt(id: number): boolean { return this.ist === `mensch:${id}` || this.faellt.has(id); }
+  /** Tut die Hand gerade nichts, als über der Arena zu schweben? */
+  get ruht(): boolean { return this.ist === 'frei'; }
   haeltWagen(nr: number): boolean { return this.ist === `wagen:${nr}`; }
   /** Stufe der Pflicht und Sekunden darin, für das Beben beim Aufstehen. */
   get pflicht(): { stufe: string; t: number } | null { return this.stufe === null ? null : { stufe: this.stufe, t: this.uhr - this.stufeSeit }; }

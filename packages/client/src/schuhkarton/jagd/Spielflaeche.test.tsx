@@ -31,7 +31,7 @@ beforeEach(() => {
   ablauf = new Spielablauf((a) => getan.push(a));
   runde = new Runde({ startwert: 7, sitze: [{ rolle: 'alien', name: 'A', bot: false }, { rolle: 'mensch', name: 'M', bot: false }] });
   jagd.entsorgen.mockReset(); jagd.geist.mockReset();
-  jagd.start.mockReset().mockImplementation(() => ({ szene: { kameraMensch: { gier: 0 }, geist: jagd.geist, aufSchirm: () => null }, entsorgen: jagd.entsorgen }));
+  jagd.start.mockReset().mockImplementation(() => ({ szene: { kameraMensch: { blickgier: 0 }, geist: jagd.geist, aufSchirm: () => null }, entsorgen: jagd.entsorgen }));
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); });
 
@@ -89,13 +89,25 @@ describe('Das Alien muss weg', () => {
 });
 
 describe('Bild', () => {
-  it('ist das Gerät zu langsam, baut sie die Szene einmal neu in niedriger Güte', () => {
-    zeige('mensch');
-    expect(jagd.start.mock.calls[0]![0].guete).toBe('hoch');
-    act(() => jagd.start.mock.calls[0]![0].zuLangsam());
-    act(() => jagd.start.mock.calls[1]![0].zuLangsam());
-    expect(jagd.start.mock.calls.map(([o]) => o.guete)).toEqual(['hoch', 'niedrig']);
-    expect(jagd.entsorgen).toHaveBeenCalledOnce();
+  it('ist das Gerät zu langsam, läuft dieselbe Jagd weiter und bekommt nur eine andere Szene', () => {
+    zeige('mensch', () => {
+      Object.assign(runde.welt.menschen[0]!, neueLauffigur({ x: 9, y: 0, z: 7.5 }, Math.PI));
+      runde.welt.menschen[0]!.tasche = ['feder', 'klebeband'];
+    });
+    const [v] = jagd.start.mock.calls[0]!, guete = (): string | null => document.querySelector('.sk-spiel')!.getAttribute('data-guete');
+    expect(v.guete).toBe('hoch');
+    fireEvent.keyDown(window, { code: 'KeyB' });
+    act(() => { vi.advanceTimersByTime(60); });
+    act(() => v.zuLangsam());
+    expect(guete()).toBe('hoch');
+    const geist = vi.fn();
+    act(() => v.beiWechsel({ kameraMensch: { blickgier: 0 }, geist, aufSchirm: () => null }));
+    expect(guete()).toBe('niedrig');
+    expect([jagd.start.mock.calls.length, jagd.entsorgen.mock.calls.length]).toEqual([1, 0]);
+    // Das Baurad ist noch offen, und die Vorschau steht in der neuen Szene.
+    fireEvent.click(screen.getByRole('button', { name: /Sprungfeder/ }));
+    act(() => { vi.advanceTimersByTime(60); });
+    expect(geist).toHaveBeenCalledWith(expect.objectContaining({ art: 'sprungfeder' }));
   });
 
   it('ohne WebGL steht da, woran es liegt', () => {

@@ -30,6 +30,8 @@ export const Leben = ({ n }: { n: number }): ReactNode => (
 
 export function Uebersicht({ lage, name }: { lage: Lage; name: (id: MenschId) => string }): ReactNode {
   const { nachschub, glaeser, rolle } = lage;
+  // Entkommen im selben Takt zwei, wo einer reicht, stünde hier „2/1“. Wie viele es wirklich waren, sagt das Ergebnis.
+  const draussen = Math.min(lage.entkommen, lage.brauchen);
   return (
     <div className="skj-rechts">
       {nachschub && (
@@ -44,8 +46,8 @@ export function Uebersicht({ lage, name }: { lage: Lage; name: (id: MenschId) =>
       ))}
       {rolle === 'alien' && <Glaeserzahl lage={lage} />}
       {!lage.alien?.weg && (
-        <p className="skj-pille" role="img" aria-label={tf('schuhkarton.jagd.draussen', { n: lage.entkommen, von: lage.brauchen })}>
-          <Rausbild /><b>{lage.entkommen}/{lage.brauchen}</b>
+        <p className="skj-pille" role="img" aria-label={tf('schuhkarton.jagd.draussen', { n: draussen, von: lage.brauchen })}>
+          <Rausbild /><b>{draussen}/{lage.brauchen}</b>
         </p>
       )}
     </div>

@@ -42,15 +42,34 @@ export interface SzeneVorgabe {
   ablauf: Spielablauf;
   /** Einmalig, wenn das Gerät die Güte dauerhaft nicht schafft. */
   zuLangsam?: () => void;
+  /**
+   * Löst mitten in der Runde eine laufende Szene ab. Die neue zeichnet dann nicht von selbst: erst `waermeVor` Stück für
+   * Stück, dann `uebernimm`.
+   */
+  abloesung?: { von: Szene; vorrat: Jagdvorrat };
 }
 
 const HOECHSTENS_FLECKEN = 4;
 /** Hüpft bei einem Klopfen in der Nähe das Bild, dann um so viele Meter. */
 const KLOPFSTOSS = 0.09;
+/** So oft fragt das Aufwärmen höchstens nach, ob die Programme übersetzt sind; danach zeichnet es trotzdem. */
+const GEDULD = 200;
+/** So schnell zieht sich der Arm des Alien zurück und wieder vor (je Sekunde). Vor muss er da sein, ehe die Hand zupackt. */
+const ARM_WEG = 4, ARM_DA = 14;
+const VORLAUF = 15;
+/** Beide Stoffe der Bauwerke: Vorschau und fertig. */
+const LAGEN = ['geist_passt', 'fertig'] as const;
+
+/** Die Netze unter `o`, jedes für sich. Hängt eines an einem anderen, bleibt `o` ganz: Versteckt man das obere, wäre das untere mit weg. */
+function netze(o: Object3D): Object3D[] {
+  const l: Object3D[] = [];
+  o.traverse((n) => { if ((n as Mesh).isMesh) l.push(n); });
+  return l.length === 0 || l.some((n) => n.children.length > 0) ? [o] : l;
+}
 
 export class Szene {
-  readonly kameraMensch = new Menschkamera();
-  readonly kameraAlien = new Alienkamera();
+  readonly kameraMensch: Menschkamera;
+  readonly kameraAlien: Alienkamera;
   readonly blende: Pflichtblende;
   private readonly renderer: WebGLRenderer;
   private readonly szene = new Scene();
@@ -63,9 +82,9 @@ export class Szene {
   private readonly bauplatz: Bauplatz;
   private readonly alien: Alienfuehrung;
   private readonly gesten: ReturnType<typeof JAGDMODELLE.gesten>;
-  private readonly frei = new Freiblick();
+  private readonly frei: Freiblick;
   /** Nur für die Hand und nur, solange sie jemanden hält: Der vordere Finger verdeckt ihn sonst ganz. */
-  private readonly freiInHand = new Freiblick();
+  private readonly freiInHand: Freiblick;
   private readonly flecken: InstancedMesh | null;
   /** Stellvertreter für einen Wagen in der Hand; das Zugmodell selbst bleibt, wo es ist, und stellt den Wagen dorthin. */
   private readonly wagen: Object3D[] = [];
@@ -88,15 +107,25 @@ export class Szene {
   private langsam = 0;
   private bilderJeSekunde = 0;
   private entsorgt = false;
+  /** Im Bild? Eine Szene, die noch entsteht oder schon abgelöst ist, zeichnet nicht und besitzt die Blende nicht. */
+  private vorn: boolean;
+  private geistbild: Parameters<Bauplatz['geist']>[0] = null;
+  private armRuhe = 0;
 
   constructor(private readonly v: SzeneVorgabe) {
-    const { guete, halter, rolle } = v, fein = guete === 'hoch';
+    const { guete, halter, rolle, abloesung } = v, fein = guete === 'hoch';
+    this.vorn = !abloesung;
+    // Dieselben Kameras und nicht deren Abschrift: Der Spieler dreht sie weiter, während die neue Szene entsteht.
+    this.kameraMensch = abloesung?.von.kameraMensch ?? new Menschkamera();
+    this.kameraAlien = abloesung?.von.kameraAlien ?? new Alienkamera();
     this.renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    this.frei = new Freiblick(this.renderer);
+    this.freiInHand = new Freiblick(this.renderer);
     this.renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio || 1, fein ? 2 : 1.5));
     this.renderer.shadowMap.enabled = fein;
     this.renderer.shadowMap.type = PCFShadowMap;
     halter.append(this.renderer.domElement);
-    this.blende = new Pflichtblende(halter);
+    this.blende = abloesung?.von.blende ?? new Pflichtblende(halter);
 
     this.szene.background = new Color(FARBE.papier);
     this.sonne.position.set(3, 26, 20);
@@ -107,7 +136,7 @@ export class Szene {
     Object.assign(this.sonne.shadow.camera, { left: -18, right: 18, top: 14, bottom: -14, near: 1, far: 60 });
     this.szene.add(new HemisphereLight('#ffffff', '#c9b48c', 1.6), this.sonne, this.sonne.target, this.kiste);
 
-    const vorrat = (this.vorrat = nimmVorrat(guete));
+    const vorrat = (this.vorrat = abloesung?.vorrat ?? nimmVorrat(guete));
     this.figuren = new Figuren(vorrat.menschen, guete);
     // Ausgeblendet wird nur beim Menschen. Das Alien schaut von oben, und der Zusatz kostet jeden Bildpunkt etwas.
     const mensch = rolle === 'mensch';
@@ -148,9 +177,44 @@ export class Szene {
     this.waechter = new ResizeObserver(() => this.groesse());
     this.waechter.observe(halter);
     this.groesse();
-    this.waermeVor();
+    if (abloesung) return;
+    // Vor dem ersten Bild wartet ohnehin jeder; hier zählt nur, wann es da ist.
+    for (const _ of this.waermeVor(false));
     this.laeuft = requestAnimationFrame(this.zeichne);
   }
+
+  /**
+   * Löst `alt` ab, zwischen zwei Bildern: übernimmt, was in keiner Sicht steht, und zeichnet sofort, damit nie eine leere
+   * Fläche zu sehen ist. `alt` steht danach still und muss noch entsorgt werden.
+   */
+  uebernimm(alt: Szene): void {
+    if (this.renderer.getContext().isContextLost()) throw new Error('Zeichenfläche verloren');
+    cancelAnimationFrame(alt.laeuft);
+    alt.vorn = false;
+    this.vorn = true;
+    this.zeiger = alt.zeiger;
+    this.lage = alt.lage;
+    this.uhr = alt.uhr;
+    this.automatBis = alt.automatBis;
+    this.stoss = alt.stoss;
+    this.armRuhe = alt.armRuhe;
+    this.eigeneZeigen = alt.eigeneZeigen;
+    alt.springtBis.forEach((t, i) => { this.springtBis[i] = t; });
+    for (const [id, seit] of alt.blinktSeit) this.blinktSeit.set(id, seit);
+    this.geist(alt.geistbild);
+    this.v.halter.append(this.blende.platz);
+    this.groesse();
+    // Hier steht noch die Probekamera vom Aufwärmen, und die Hand zielt, bevor das Bild seine Kamera stellt.
+    this.kamera.position.copy(alt.kamera.position);
+    this.kamera.quaternion.copy(alt.kamera.quaternion);
+    Object.assign(this.kamera, { fov: alt.kamera.fov, near: alt.kamera.near });
+    this.kamera.updateProjectionMatrix();
+    this.kamera.updateMatrixWorld();
+    this.vorlauf = VORLAUF;
+    this.zeichne(performance.now());
+  }
+  /** So viele Schritte holt das Alien vor dem ersten Bild nach; sonst glitte seine Hand sichtbar vom Tisch an ihren Ort. */
+  private vorlauf = 0;
 
   // ------------------------------------------------------------ Von außen
 
@@ -174,7 +238,7 @@ export class Szene {
     return this.p.z > 1 ? null : { x: ((this.p.x + 1) / 2) * this.rand.width, y: ((1 - this.p.y) / 2) * this.rand.height };
   }
   /** Vorschau beim Bauen, `null` nimmt sie weg. */
-  geist(g: { art: BauwerkArt; ort: BauOrt; passt: boolean } | null): void { this.bauplatz.geist(g); }
+  geist(g: { art: BauwerkArt; ort: BauOrt; passt: boolean } | null): void { this.geistbild = g; this.bauplatz.geist(g); }
 
   /** Was einmal geschieht und in keiner Sicht als Zustand steht. */
   ereignis(e: EreignisSicht): void {
@@ -192,7 +256,7 @@ export class Szene {
     this.entsorgt = true;
     cancelAnimationFrame(this.laeuft);
     this.waechter.disconnect();
-    this.blende.entsorgen();
+    if (this.vorn) this.blende.entsorgen();
     this.figuren.entsorgen();
     this.vorrat.entsorgen();
     if (this.flecken) { this.flecken.geometry.dispose(); (this.flecken.material as MeshBasicMaterial).dispose(); this.flecken.dispose(); }
@@ -208,29 +272,36 @@ export class Szene {
   /**
    * Zeichnet jedes Modell einmal auf einen einzigen Bildpunkt. Danach liegen alle Formen und Programme schon auf der
    * Grafikkarte; sonst stockt das Bild genau dann, wenn die erste Leiter steht oder das erste Mal jemand etwas ruft.
+   *
+   * `einzeln`: ein Netz je Schritt, damit daneben eine Runde weiterläuft. Zuerst übersetzt die Grafikkarte alle Programme
+   * nebenher, und erst wenn sie steht, wird gezeichnet; andersherum hielte das erste Zeichnen das Bild an.
    */
-  private waermeVor(): void {
+  *waermeVor(einzeln = true): Generator<void, void> {
     const probe = new Group(), muster = this.vorrat.bauwerkmuster;
     probe.add(...muster.map((m) => m.gruppe), ...this.figuren.muster);
     this.szene.add(probe);
+    const stuecke = [...this.kiste.children, this.vorrat.tisch.gruppe, this.vorrat.alien.gruppe, ...probe.children]
+      .flatMap((o) => (o === this.figuren.gruppe ? [...o.children] : einzeln ? netze(o) : [o]));
+    // Nur die Bauwerke wechseln zwischen den Lagen den Stoff; alles andere steht nach der ersten Runde bereit.
+    const jeLage = { geist_passt: stuecke, fertig: muster.flatMap((m) => netze(m.gruppe)) };
+    const stelle = (lage: 'geist_passt' | 'fertig'): void => { for (const m of muster) { m.zustand(lage); m.aktualisieren(0.05); } };
     // Von jeder Art ein Teil: Leere Reihen zeichnet three nicht, und ihr Programm fehlte dann.
     this.vorrat.teile.zustand([{ id: 0, art: 'brett', x: 12, y: 0, z: 6, rest: 1 }, { id: 1, art: 'knopf', x: 12, y: 0, z: 6 }]);
-    const zeichne = (): void => {
-      const verborgen: Object3D[] = [], lose: Object3D[] = [];
-      this.szene.traverse((o) => {
-        if (!o.visible) { o.visible = true; verborgen.push(o); }
-        if (o.frustumCulled) { o.frustumCulled = false; lose.push(o); }
-      });
-      this.renderer.render(this.szene, this.kamera);
-      for (const o of lose) o.frustumCulled = true;
-      for (const o of verborgen) o.visible = false;
-    };
     this.kamera.position.set(12, 9, 16);
     this.kamera.lookAt(12, 0, 4);
+    if (einzeln) {
+      for (const lage of LAGEN) {
+        stelle(lage);
+        for (const o of jeLage[lage]) { this.renderer.compile(o, this.kamera, this.szene); yield; }
+      }
+      // `isReady` fragt nur nach, statt zu warten; die Typen von three kennen es nicht.
+      const uebersetzt = (): boolean => (this.renderer.info.programs as unknown as { isReady(): boolean }[] | null ?? []).every((p) => p.isReady());
+      for (let i = 0; i < GEDULD && !uebersetzt(); i++) yield;
+    }
     this.renderer.setViewport(0, 0, 1, 1);
-    for (const lage of ['geist_passt', 'fertig'] as const) {
-      for (const m of muster) { m.zustand(lage); m.aktualisieren(0.05); }
-      zeichne();
+    for (const lage of LAGEN) {
+      stelle(lage);
+      if (!einzeln) this.zeichneProbe(); else for (const o of jeLage[lage]) { this.zeichneProbe(stuecke, o); yield; }
     }
     for (const m of muster) m.gruppe.removeFromParent();
     for (const o of this.figuren.muster) o.removeFromParent();
@@ -238,9 +309,22 @@ export class Szene {
     this.vorrat.teile.zustand([]);
     this.groesse();
   }
+  /** Alles zeigen, auch Verstecktes; mit `nur` von allen Stücken bloß dieses eine. */
+  private zeichneProbe(stuecke: readonly Object3D[] = [], nur?: Object3D): void {
+    const verborgen: Object3D[] = [], lose: Object3D[] = [];
+    this.szene.traverse((o) => {
+      if (!o.visible) { o.visible = true; verborgen.push(o); }
+      if (o.frustumCulled) { o.frustumCulled = false; lose.push(o); }
+    });
+    for (const o of stuecke) if (o !== nur) o.visible = false;
+    this.renderer.render(this.szene, this.kamera);
+    for (const o of stuecke) o.visible = true;
+    for (const o of lose) o.frustumCulled = true;
+    for (const o of verborgen) o.visible = false;
+  }
 
   private readonly zeichne = (ms: number): void => {
-    if (this.entsorgt) return;
+    if (this.entsorgt || !this.vorn) return;
     this.laeuft = requestAnimationFrame(this.zeichne);
     const dt = this.zuletzt === 0 ? 0 : Math.max(0, Math.min(0.1, (ms - this.zuletzt) / 1000));
     this.miss((ms - this.zuletzt) / 1000);
@@ -289,6 +373,7 @@ export class Szene {
     const { vorrat } = this;
     if (b.frisch) { this.alien.neu(); this.blinktSeit.clear(); this.kiste.position.x = 0; }
     this.stelleAlien(b, dt);
+    for (; this.vorlauf > 0; this.vorlauf--) this.stelleAlien(b, 0.1);
     this.stelleNachschub(b);
     this.stelleTeile(b);
     this.bauplatz.stelle(b.neu, dt, b.frisch);
@@ -418,9 +503,15 @@ export class Szene {
       const fuss = { x: o.x, y: menschen.find((m) => m.id === ich.mensch)?.imGlas == null ? o.y : GLASINNEN.boden, z: o.z };
       this.frei.stelle(kamera, fuss, width, height);
       this.freiInHand.stelle(kamera, inHand ? fuss : null, width, height, true);
+    } else if (this.v.rolle === 'mensch') {
+      // Wer entkommen ist, schaut nur noch zu, und zwar auf den ganzen Karton. Hier hängt `frei` an der Arena und nicht am Arm.
+      this.frei.stelle(kamera, null, width, height);
+      this.freiInHand.stelle(kamera, null, width, height);
     } else {
       const t = b.neu.alien.traegt, g = t?.art === 'mensch' ? this.figuren.gruppeVon(t.id) : null;
-      this.frei.naehe(kamera, this.alien.ort ?? { ...HANDSTART, y: 0 }, b.neu.alien.schuettelt !== null || b.neu.alien.klopft !== null);
+      const ruht = this.alien.ruht ? 1 : 0;
+      this.armRuhe += (ruht - this.armRuhe) * (1 - Math.exp(-(ruht ? ARM_WEG : ARM_DA) * dt));
+      this.frei.naehe(kamera, this.alien.ort ?? { ...HANDSTART, y: 0 }, b.neu.alien.schuettelt !== null || b.neu.alien.klopft !== null, this.armRuhe);
       this.frei.stelle(kamera, g && t?.art === 'mensch' && this.alien.haelt(t.id) ? g.getWorldPosition(this.p) : null, width, height, true);
     }
   }
