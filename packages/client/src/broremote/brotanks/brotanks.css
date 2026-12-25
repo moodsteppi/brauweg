@@ -197,7 +197,7 @@
  .bt-werkstattkopf { min-height:300px; } .bt-werkstattkopf>div { padding:25px 20px; max-width:68%; } .bt-werkstattkopf>img { object-position:60% center; }
  .bt-werkstattkopf p { font-size:13px; } .bt-werkstattkopf .bt-werkstattplakette { font-size:10px; }
  .bt-werkstattkopf h1 { font-size:38px; } .bt-einstellungsraster { grid-template-columns:1fr; }
- .bt-botstufen>div { grid-template-columns:1fr; } .bt-botstufen button { grid-template-columns:70px 1fr; align-items:center; }
+ .bt-botstufen>div { grid-template-columns:1fr; } .bt-botstufen button { grid-template-columns:84px 1fr; align-items:center; }
  .bt-ausstattung>div,.bt-lackierungen { grid-template-columns:repeat(2,1fr); } .bt-ausstattung,.bt-garage { padding:18px; }
  .bt-startzeile { flex-direction:column; } .bt-startzeile .br-knopf { width:100%; }
  .bt-lobby .br-plaetze { grid-template-columns:1fr 1fr; } .bt-lobby .br-platz { grid-template-columns:1fr; }
@@ -207,10 +207,6 @@
 .bt-kartenbild { display:block; position:relative; aspect-ratio:16/9; overflow:hidden; }
 .bt-kartenbild>img { display:block; width:100%; height:100%; object-fit:cover; }
 .bt-kartenbild>svg { position:absolute; inset:auto 0 0; width:100%; height:65%; filter:drop-shadow(0 -2px 3px #12223899); }
-.bt-werkstattkompakt { min-height:210px; }
-.bt-werkstattkompakt>div { padding:22px; }
-.bt-werkstattkompakt h1 { font-size:34px; }
-.bt-werkstattkompakt .bt-werkstattplakette { display:none; }
 .bt-garagenfach { margin:18px 0; border:1px solid #74909e55; border-radius:14px; padding:13px; background:#102238; }
 .bt-garagenfach summary { cursor:pointer; font-weight:800; color:#c4e6de; }
 .bt-garagenfach .bt-garage { padding:12px; margin-bottom:0; }

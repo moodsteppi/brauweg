@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Aktion, ArtiPrivat } from '@brauweg/broremote-kern';
+import { TANKS_ITEMS, type Aktion, type ArtiPrivat, type TanksItem } from '@brauweg/broremote-kern';
+import { t } from '../../i18n';
+import { tf, tn } from '../../i18n/einsetzen';
 import { BroIcon, type BroSymbol } from '../BroIcon';
-import { TAKTIK } from './TanksWerkstatt';
 import { WAFFEN, WAFFEN_ANZAHL } from './regeln';
+import { taktikText, waffenText } from './texte';
 import './brotanks.css';
 
 /** Takt für Wiederholungen und Zielnachrichten — derselbe wie im Baucontroller (Controller.tsx). */
@@ -63,7 +65,7 @@ export function ZielController({ arti, senden }: { arti: ArtiPrivat; senden(a: A
   useEffect(() => { if (teleport && !arti.teleportZiele?.includes(landung)) setLandung(arti.teleportZiele?.[0] ?? 0); }, [teleport, landung, arti.teleportZiele?.join(',')]);
   // Ein verlorenes Paket darf nicht dauerhaft sperren; die Zugnummer schützt den zweiten Versuch.
   useEffect(() => { if (!itemGesendet) return; const t=setTimeout(()=>setItemGesendet(0),1800); return ()=>clearTimeout(t); }, [itemGesendet]);
-  const itemNutzen = (item: typeof TAKTIK[number]['id'], ziel?: number):void => { if (!aktiv || arti.itemGenutzt || itemGesendet === arti.zug) return; anhaltenRef.current(); quelle.current({art:'tanksitem',item,zug:arti.zug,...(ziel!==undefined?{ziel}:{})}); setItemGesendet(arti.zug); setTeleport(false); fuehlen(25); };
+  const itemNutzen = (item: TanksItem, ziel?: number):void => { if (!aktiv || arti.itemGenutzt || itemGesendet === arti.zug) return; anhaltenRef.current(); quelle.current({art:'tanksitem',item,zug:arti.zug,...(ziel!==undefined?{ziel}:{})}); setItemGesendet(arti.zug); setTeleport(false); fuehlen(25); };
   useEffect(() => { if (zugBeginn) fuehlen(30); }, [zugBeginn]);
   // Ist die gewählte Waffe leer (z. B. nach dem letzten Schuss damit), springt die Anzeige weiter.
   useEffect(() => { if (arti.munition[ziel.waffe] === 0) setZiel(z => ({ ...z, waffe: naechsteWaffe(arti.munition, z.waffe, 1) })); }, [arti.munition.join(','), ziel.waffe]);
@@ -158,48 +160,47 @@ export function ZielController({ arti, senden }: { arti: ArtiPrivat; senden(a: A
     };
   }, []);
 
-  const fahrtaste = (x: -1 | 1): React.JSX.Element => <button type="button" className={`br-steuertaste bt-fahrtaste${faehrt === x ? ' br-gedrueckt' : ''}`} disabled={!aktiv || arti.tank <= 0} aria-label={x < 0 ? 'Nach links fahren' : 'Nach rechts fahren'}
+  const fahrtaste = (x: -1 | 1): React.JSX.Element => <button type="button" className={`br-steuertaste bt-fahrtaste${faehrt === x ? ' br-gedrueckt' : ''}`} disabled={!aktiv || arti.tank <= 0} aria-label={x < 0 ? t('brotanks.fahren.links') : t('brotanks.fahren.rechts')}
     onPointerDown={e => { e.preventDefault(); e.currentTarget.setPointerCapture?.(e.pointerId); fuehlen(); fahrt.current.set(e.pointerId, x); fahrtSchicken(); }}
     onPointerUp={e => { if (fahrt.current.delete(e.pointerId)) fahrtSchicken(); }} onPointerCancel={e => { if (fahrt.current.delete(e.pointerId)) fahrtSchicken(); }}
     onLostPointerCapture={e => { if (fahrt.current.delete(e.pointerId)) fahrtSchicken(); }}
     onClick={e => { if (e.detail === 0 && aktivRef.current) { fahrt.current.set('a11y', x); fahrtSchicken(); setTimeout(() => { if (fahrt.current.delete('a11y')) fahrtSchicken(); }, TAKT_MS); } }}>
-    <BroIcon name={x < 0 ? "links" : "rechts"} />Fahren</button>;
+    <BroIcon name={x < 0 ? "links" : "rechts"} />{t('brotanks.fahren')}</button>;
   const feintaste = (feld: 'winkel' | 'staerke', r: 1 | -1, name: string): React.JSX.Element => <button type="button" className="bt-fein" disabled={!aktiv} aria-label={name}
     onPointerDown={e => { e.preventDefault(); e.currentTarget.setPointerCapture?.(e.pointerId); druecken(feld, r); }}
     onPointerUp={loslassen} onPointerCancel={loslassen} onLostPointerCapture={loslassen}
     onClick={e => { if (e.detail === 0) verstellen(feld, r); }}>{r < 0 ? '−' : '+'}</button>;
 
-  const waffe = WAFFEN[ziel.waffe] ?? WAFFEN[0];
   const vorrat = arti.munition[ziel.waffe];
-  const kopf = arti.phase === 'ende' ? (arti.gewonnen ? 'Gewonnen!' : `Platz ${arti.platz}`)
-    : arti.raus ? 'Du schaust zu'
-    : arti.phase === 'pause' ? 'Das Spiel pausiert'
-    : arti.phase === 'countdown' ? `Gleich geht es los · ${arti.rest}`
-    : darf ? (aktiv ? `Du bist dran · ${arti.rest} s` : 'Schuss unterwegs …')
-    : gefeuert === arti.zug ? 'Schuss unterwegs …'
-    : arti.inZuegen <= 1 ? 'Du bist als Nächstes dran' : `Du bist in ${arti.inZuegen} Zügen dran`;
-  const windText = arti.wind === 0 ? 'Windstill' : `${arti.wind < 0 ? '⟵' : '⟶'} ${Math.abs(arti.wind)}`;
+  const kopf = arti.phase === 'ende' ? (arti.gewonnen ? t('brotanks.stand.gewonnen') : tf('brotanks.stand.platz', { n: arti.platz }))
+    : arti.raus ? t('brotanks.stand.zuschauen')
+    : arti.phase === 'pause' ? t('brotanks.stand.pause')
+    : arti.phase === 'countdown' ? tf('brotanks.stand.gleich', { n: arti.rest })
+    : darf ? (aktiv ? tf('brotanks.stand.dran', { n: arti.rest }) : t('brotanks.unterwegs'))
+    : gefeuert === arti.zug ? t('brotanks.unterwegs')
+    : arti.inZuegen <= 1 ? t('brotanks.stand.naechster') : tf('brotanks.stand.inZuegen', { n: arti.inZuegen });
+  const windText = arti.wind === 0 ? t('brotanks.wind.still') : `${arti.wind < 0 ? '⟵' : '⟶'} ${Math.abs(arti.wind)}`;
 
   return <div className={`br-controller bt-controller${aktiv ? ' bt-amzug' : ''}`}>
-    <div className="bt-kopf" role="status"><strong>{kopf}</strong><span aria-label={`${arti.lp} Lebenspunkte`}>♥ {arti.lp}</span><span className="bt-wind" aria-label={`Wind ${arti.wind}`}><BroIcon name="wind" />{windText}</span></div>
-    {arti.phase === 'ende' ? <p className="bb-controllerpause">{arti.serie && !arti.serie.fertig ? `Partie ${arti.serie.runde} beendet. ${arti.serie.siege} Seriensiege. Der Gastgeber startet die nächste Partie.` : 'Der Gastgeber kann eine Revanche vorbereiten.'}</p> : <>
+    <div className="bt-kopf" role="status"><strong>{kopf}</strong><span aria-label={tf('brotanks.leben', { n: arti.lp })}>♥ {arti.lp}</span><span className="bt-wind" aria-label={`Wind ${arti.wind}`}><BroIcon name="wind" />{windText}</span></div>
+    {arti.phase === 'ende' ? <p className="bb-controllerpause">{arti.serie && !arti.serie.fertig ? tn('brotanks.ende.serie', arti.serie.siege, { runde: arti.serie.runde }) : t('brotanks.ende.revanche')}</p> : <>
       <div className="bt-zielfeld">
-        <label className="bt-regler"><span><BroIcon name="winkel" />Winkel <b>{ziel.winkel}°</b><i className="bt-rohrpfeil" style={{ transform: `rotate(${-ziel.winkel}deg)` }} aria-hidden="true">➝</i></span>
-          <span className="bt-reglerzeile">{feintaste('winkel', -1, 'Winkel kleiner')}<input type="range" min={0} max={180} step={1} value={ziel.winkel} disabled={!aktiv} aria-label="Winkel" onChange={e => setZiel(z => ({ ...z, winkel: klemmen(Number(e.target.value), 0, 180) }))} />{feintaste('winkel', 1, 'Winkel größer')}</span></label>
-        <label className="bt-regler"><span><BroIcon name="staerke" />Stärke <b>{ziel.staerke}</b></span>
-          <span className="bt-reglerzeile">{feintaste('staerke', -1, 'Stärke kleiner')}<input type="range" min={0} max={100} step={1} value={ziel.staerke} disabled={!aktiv} aria-label="Stärke" onChange={e => setZiel(z => ({ ...z, staerke: klemmen(Number(e.target.value), 0, 100) }))} />{feintaste('staerke', 1, 'Stärke größer')}</span></label>
+        <label className="bt-regler"><span><BroIcon name="winkel" />{t('brotanks.winkel')} <b>{ziel.winkel}°</b><i className="bt-rohrpfeil" style={{ transform: `rotate(${-ziel.winkel}deg)` }} aria-hidden="true">➝</i></span>
+          <span className="bt-reglerzeile">{feintaste('winkel', -1, t('brotanks.winkel.kleiner'))}<input type="range" min={0} max={180} step={1} value={ziel.winkel} disabled={!aktiv} aria-label={t('brotanks.winkel')} onChange={e => setZiel(z => ({ ...z, winkel: klemmen(Number(e.target.value), 0, 180) }))} />{feintaste('winkel', 1, t('brotanks.winkel.groesser'))}</span></label>
+        <label className="bt-regler"><span><BroIcon name="staerke" />{t('brotanks.staerke')} <b>{ziel.staerke}</b></span>
+          <span className="bt-reglerzeile">{feintaste('staerke', -1, t('brotanks.staerke.kleiner'))}<input type="range" min={0} max={100} step={1} value={ziel.staerke} disabled={!aktiv} aria-label={t('brotanks.staerke')} onChange={e => setZiel(z => ({ ...z, staerke: klemmen(Number(e.target.value), 0, 100) }))} />{feintaste('staerke', 1, t('brotanks.staerke.groesser'))}</span></label>
       </div>
-      <div className="bt-fahren">{fahrtaste(-1)}<div className="bt-tank" aria-label={`Tank ${arti.tank} Prozent`}><BroIcon name="tank" /><i><b style={{ width: `${arti.tank}%` }} /></i></div>{fahrtaste(1)}</div>
-      <div className="bt-waffenwahl" role="group" aria-label="Waffe wählen">
-        <button type="button" aria-label="Vorige Waffe" onClick={() => waffeWechseln(-1)}><BroIcon name="links" /></button>
-        <div className="bt-waffe"><img src={`/broremote/inventar/waffe-${ziel.waffe}.webp`} alt="" style={{width: 64, height: 56, objectFit: "cover", borderRadius: 12}} /><span><strong>{waffe.name}</strong><small>{vorrat < 0 ? '∞' : `${vorrat}×`} · {waffe.kurz}</small></span></div>
-        <button type="button" aria-label="Nächste Waffe" onClick={() => waffeWechseln(1)}><BroIcon name="rechts" /></button>
+      <div className="bt-fahren">{fahrtaste(-1)}<div className="bt-tank" aria-label={tf('brotanks.tank', { n: arti.tank })}><BroIcon name="tank" /><i><b style={{ width: `${arti.tank}%` }} /></i></div>{fahrtaste(1)}</div>
+      <div className="bt-waffenwahl" role="group" aria-label={t('brotanks.waffe.waehlen')}>
+        <button type="button" aria-label={t('brotanks.waffe.vorige')} onClick={() => waffeWechseln(-1)}><BroIcon name="links" /></button>
+        <div className="bt-waffe"><img src={`/broremote/inventar/waffe-${ziel.waffe}.webp`} alt="" style={{width: 64, height: 56, objectFit: "cover", borderRadius: 12}} /><span><strong>{waffenText(ziel.waffe, 'name')}</strong><small>{vorrat < 0 ? '∞' : `${vorrat}×`} · {waffenText(ziel.waffe, 'kurz')}</small></span></div>
+        <button type="button" aria-label={t('brotanks.waffe.naechste')} onClick={() => waffeWechseln(1)}><BroIcon name="rechts" /></button>
       </div>
-      <button type="button" className="br-steuertaste bt-feuer" disabled={!aktiv || vorrat === 0} onClick={feuern}><BroIcon name="feuer" />FEUER</button>
-      <details className="bt-arsenal"><summary>Arsenal öffnen · {arti.munition.filter(m => m !== 0).length} Waffen bereit</summary><div className="bt-inventar"><button type="button" className="bt-arsenal-schliessen" onClick={e => { const fach = e.currentTarget.closest('details'); if (fach) fach.open = false; }}>Arsenal schließen</button>{WAFFEN.map((w,i) => <button type="button" key={w.name} disabled={arti.munition[i] === undefined || arti.munition[i] === 0} aria-pressed={ziel.waffe === i} onClick={() => setZiel(z => ({...z, waffe:i}))}><img src={`/broremote/inventar/waffe-${i}.webp`} alt="" loading="lazy"/><strong>{w.name}</strong><small>{arti.munition[i] === -1 ? '∞' : arti.munition[i] ?? 0} verfügbar</small></button>)}</div></details>
-      {arti.items && <section className="bt-taktik" aria-label="Taktische Items"><div className="bt-taktikkopf"><strong>Taktische Reserve</strong><small>{arti.schild ? 'Schutzschild aktiv' : arti.itemGenutzt ? 'Item für diesen Zug genutzt' : 'Ein Item pro Zug'}</small></div><div className="bt-itemraster">{TAKTIK.map((t,i)=><button type="button" key={t.id} aria-label={`${t.name}: ${t.text}, Vorrat ${arti.items?.[i] ?? 0}`} disabled={!aktiv || !!arti.itemGenutzt || itemGesendet===arti.zug || !arti.items?.[i] || (i===0&&arti.lp>=100) || (i===1&&arti.schild) || (i===2&&!arti.teleportZiele?.length) || (i===3&&arti.tank>=100)} onClick={()=>{if(t.id==='teleport'){setLandung(arti.teleportZiele?.[0]??0);setTeleport(v=>!v);}else itemNutzen(t.id);}}><img src={`/broremote/taktik/${t.id}.webp`} alt=""/><strong>{t.name}</strong><small>{t.text}</small><b>{arti.items?.[i]}×</b></button>)}</div>
-      {teleport && aktiv && <div className="bt-teleport"><label>Landepunkt auf dem Schlachtfeld<select value={landung} onChange={e=>setLandung(Number(e.target.value))}>{arti.teleportZiele?.map(x=><option key={x} value={x}>{Math.round(x/64*100)} % von links</option>)}</select></label><p>Nur sichere, freie Plätze innerhalb von 14 Metern sind wählbar.</p><button type="button" className="br-knopf" onClick={()=>itemNutzen('teleport',landung)}>Hierhin teleportieren</button><button type="button" className="br-link" onClick={()=>setTeleport(false)}>Abbrechen</button></div>}</section>}
+      <button type="button" className="br-steuertaste bt-feuer" disabled={!aktiv || vorrat === 0} onClick={feuern}><BroIcon name="feuer" />{t('brotanks.feuer')}</button>
+      <details className="bt-arsenal"><summary>{tn('brotanks.arsenal', arti.munition.filter(m => m !== 0).length)}</summary><div className="bt-inventar"><button type="button" className="bt-arsenal-schliessen" onClick={e => { const fach = e.currentTarget.closest('details'); if (fach) fach.open = false; }}>{t('brotanks.arsenal.zu')}</button>{WAFFEN.map((_, i) => <button type="button" key={i} disabled={arti.munition[i] === undefined || arti.munition[i] === 0} aria-pressed={ziel.waffe === i} onClick={() => setZiel(z => ({...z, waffe:i}))}><img src={`/broremote/inventar/waffe-${i}.webp`} alt="" loading="lazy"/><strong>{waffenText(i, 'name')}</strong><small>{tf('brotanks.vorrat', { n: arti.munition[i] === -1 ? '∞' : arti.munition[i] ?? 0 })}</small></button>)}</div></details>
+      {arti.items && <section className="bt-taktik" aria-label={t('brotanks.taktik')}><div className="bt-taktikkopf"><strong>{t('brotanks.taktik.titel')}</strong><small>{arti.schild ? t('brotanks.taktik.schild') : arti.itemGenutzt ? t('brotanks.taktik.genutzt') : t('brotanks.taktik.jeZug')}</small></div><div className="bt-itemraster">{TANKS_ITEMS.map((id,i)=><button type="button" key={id} aria-label={tf('brotanks.taktik.knopf', { name: taktikText(id, 'name'), text: taktikText(id, 'text'), n: arti.items?.[i] ?? 0 })} disabled={!aktiv || !!arti.itemGenutzt || itemGesendet===arti.zug || !arti.items?.[i] || (i===0&&arti.lp>=100) || (i===1&&arti.schild) || (i===2&&!arti.teleportZiele?.length) || (i===3&&arti.tank>=100)} onClick={()=>{if(id==='teleport'){setLandung(arti.teleportZiele?.[0]??0);setTeleport(v=>!v);}else itemNutzen(id);}}><img src={`/broremote/taktik/${id}.webp`} alt=""/><strong>{taktikText(id, 'name')}</strong><small>{taktikText(id, 'text')}</small><b>{arti.items?.[i]}×</b></button>)}</div>
+      {teleport && aktiv && <div className="bt-teleport"><label>{t('brotanks.teleport.ziel')}<select value={landung} onChange={e=>setLandung(Number(e.target.value))}>{arti.teleportZiele?.map(x=><option key={x} value={x}>{tf('brotanks.teleport.stelle', { n: Math.round(x/64*100) })}</option>)}</select></label><p>{t('brotanks.teleport.hinweis')}</p><button type="button" className="br-knopf" onClick={()=>itemNutzen('teleport',landung)}>{t('brotanks.teleport.los')}</button><button type="button" className="br-link" onClick={()=>setTeleport(false)}>{t('broremote.abbrechen')}</button></div>}</section>}
     </>}
-    <div className="br-controllerfuss"><span>{aktiv ? 'Ziel einstellen, dann Feuer.' : 'Waffe schon vorwählen. Schau auf den großen Bildschirm.'}</span><button type="button" className="br-link" aria-pressed={summen} onClick={() => setSummen(s => !s)}>Haptik {summen ? 'an' : 'aus'}</button></div>
+    <div className="br-controllerfuss"><span>{aktiv ? t('brotanks.fuss.zielen') : t('brotanks.fuss.warten')}</span><button type="button" className="br-link" aria-pressed={summen} onClick={() => setSummen(s => !s)}>{summen ? t('broremote.steuer.haptikAn') : t('broremote.steuer.haptikAus')}</button></div>
   </div>;
 }

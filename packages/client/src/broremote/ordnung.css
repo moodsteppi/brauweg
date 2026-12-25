@@ -306,7 +306,7 @@
 .br-ordnung.br-gastgeber-spiel .bb-werkzeug .br-kicker {
   font-size: 9px;
 }
-.br-ordnung.br-gastgeber-spiel button[aria-label^="Große Bühne"] {
+.br-ordnung.br-gastgeber-spiel button.bb-kinoknopf {
   display: none;
 }
 .br-ordnung.br-gastgeber-spiel .bb-regel {

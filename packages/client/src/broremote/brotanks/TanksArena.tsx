@@ -3,14 +3,17 @@ import type { Aktion, Privat, Spieler, TanksOptionen } from '@brauweg/broremote-
 import { botSchuss, botTaktik, type BotTaktik, type BotSchuss } from './bot';
 import { BroIcon } from '../BroIcon';
 import { BroDialog } from '../BroDialog';
-import { KARTEN, karteAusSeed } from './gelaende';
-import { REGELN, WAFFEN } from './regeln';
+import { t } from '../../i18n';
+import { tf, tn } from '../../i18n/einsetzen';
+import { karteAusSeed } from './gelaende';
+import { REGELN } from './regeln';
 import { TanksPartie, type TanksSicht } from './partie';
 import { einschlagAnwenden, type Flugbahn } from './flug';
 import { flugNachrechnen, flugZeit } from './abspiel';
 import { zeichneBuehne, type Effekt } from './zeichnen';
 import { TanksSerie } from './serie';
 import { tanksKlang } from './klang';
+import { waffenText, weltText } from './texte';
 import '../building/building.css';
 import './brotanks.css';
 
@@ -20,9 +23,7 @@ type Eigenschaften = {
   eingaben: MutableRefObject<EingabeEmpfang | null>; privat(id: string, p: Privat): void; zurLobby(): void;
 };
 const R = REGELN;
-const GRUND: Record<TanksSicht['grund'], string> = {
-  '': '', letzter: 'Als Letzter noch auf der Insel.', gleichstand: 'Alle gleichzeitig vom Eis geholt: Gleichstand.', grenze: `Nach ${R.rundenMax} Runden entscheiden Lebenspunkte, dann Schaden.`,
-};
+const grundText = (grund: TanksSicht['grund']): string => grund ? tf(`brotanks.grund.${grund}`, { n: R.rundenMax }) : '';
 
 /** Ein laufender Flug, wie ihn die Bühne abspielt: eigene Geländekopie, auf die die Einschläge nach und nach wirken. */
 type Abspiel = { zug: number; bahn: Flugbahn; gelaende: Float32Array; angewandt: number };
@@ -49,7 +50,7 @@ export default function TanksArena(p: Eigenschaften): React.JSX.Element {
   const amZug = sicht?.bros.find(b => b.id === sicht.amZug);
   const fehlen = anfang.current.filter(s => fehlt(s.id) && !sicht?.bros.find(b => b.id === s.id)?.raus);
   const wartetAuf = amZug && !amZug.raus && sicht?.phase !== 'ende' && fehlt(amZug.id) ? amZug : undefined;
-  const pausenGrund = !p.verbunden ? 'Verbindung zum Gastgeber wird wiederhergestellt.' : wartetAuf ? `Warte auf ${wartetAuf.name}.` : verborgen ? 'Das Gastgeberfenster ist im Hintergrund.' : pause ? 'Eine kurze Feuerpause.' : '';
+  const pausenGrund = !p.verbunden ? t('broremote.buehne.verbindung') : wartetAuf ? tf('broremote.buehne.wartet', { name: wartetAuf.name }) : verborgen ? t('broremote.buehne.hintergrund') : pause ? t('brotanks.pause.kurz') : '';
   const pauseRef = useRef(pausenGrund); pauseRef.current = pausenGrund;
 
   const klang = (art: 'einschlag' | 'feuer', waffe: number): void => { if (tonAn.current && audio.current) tanksKlang(audio.current, waffe, art); };
@@ -74,7 +75,7 @@ export default function TanksArena(p: Eigenschaften): React.JSX.Element {
       if (!serie.current || serienId.current !== p.id) { serie.current = new TanksSerie(anfang.current, werte.current.seed, werte.current.optionen ?? { modus:'einzel', serie:1, karte:karteAusSeed(p.seed) }); serienId.current=p.id; }
       k = serie.current.partie();
     }
-    catch { setFehler('Bitte prüfe die Plätze und Teams in der Lobby.'); return; }
+    catch { setFehler(t('brotanks.fehler.plaetze')); return; }
     partie.current = k;
     p.eingaben.current = (id, a) => {
       // Loslassen gilt immer; alles andere nur, solange das Spiel läuft. Wer am Zug ist, prüft die Partie selbst.
@@ -95,12 +96,12 @@ export default function TanksArena(p: Eigenschaften): React.JSX.Element {
       }
       if (s.schuss && aufgeloest !== s.zug) {
         aufgeloest = s.zug;
-        for (const t of [...s.schuss.treffer, ...s.schuss.fall]) {
-          const b = s.bros.find(x => x.id === t.id); if (!b || t.schaden <= 0) continue;
-          effekte.push({ art: 'zahl', x: b.x, y: b.y, text: `−${t.schaden}`, farbe: b.farbe, seit: jetzt });
+        for (const h of [...s.schuss.treffer, ...s.schuss.fall]) {
+          const b = s.bros.find(x => x.id === h.id); if (!b || h.schaden <= 0) continue;
+          effekte.push({ art: 'zahl', x: b.x, y: b.y, text: `−${h.schaden}`, farbe: b.farbe, seit: jetzt });
         }
         for (const id of s.schuss.ausgeschieden) {
-          const b = s.bros.find(x => x.id === id); if (b) effekte.push({ art: 'zahl', x: b.x, y: b.y + 1.2, text: 'Raus!', farbe: '#ffffff', seit: jetzt + 250 });
+          const b = s.bros.find(x => x.id === id); if (b) effekte.push({ art: 'zahl', x: b.x, y: b.y + 1.2, text: t('brotanks.raus'), farbe: '#ffffff', seit: jetzt + 250 });
         }
       }
       return null;
@@ -129,10 +130,10 @@ export default function TanksArena(p: Eigenschaften): React.JSX.Element {
       }
       if (s.phase === 'ende') serie.current!.werten(s);
       const ab = verfolgen(s, jetzt);
-      let t = 0;
+      let flugT = 0;
       if (ab) {
-        t = flugZeit(ab.bahn, s.rest);
-        while (ab.angewandt < ab.bahn.einschlaege.length && ab.bahn.einschlaege[ab.angewandt].t <= t) {
+        flugT = flugZeit(ab.bahn, s.rest);
+        while (ab.angewandt < ab.bahn.einschlaege.length && ab.bahn.einschlaege[ab.angewandt].t <= flugT) {
           const e = ab.bahn.einschlaege[ab.angewandt++];
           einschlagAnwenden(ab.gelaende, e);
           effekte.push(e.art === 'huegel' ? { art: 'wehe', x: e.x, y: e.y, seit: jetzt } : { art: 'ring', x: e.sx, y: e.sy, r: Math.max(.8, e.sr), waffe:e.waffe, seit: jetzt });
@@ -147,7 +148,7 @@ export default function TanksArena(p: Eigenschaften): React.JSX.Element {
           karte: s.optionen.karte ?? karteAusSeed(p.seed),
           gelaende: ab ? ab.gelaende : s.gelaende, gelaendeSchluessel: ab ? `f${ab.zug}-${ab.angewandt}` : `s${s.gelaendeStand}`,
           meer: s.meer, wind: s.wind, bros: s.bros, amZug: s.phase === 'ende' ? undefined : s.amZug, zielen: s.phase === 'zielen',
-          flug: ab ? { bahn: ab.bahn, t } : undefined, effekte, jetzt, wackeln: Math.max(0, (wackelnBis - jetzt) / 300), ruhe: !!bewegung?.matches,
+          flug: ab ? { bahn: ab.bahn, t: flugT } : undefined, effekte, jetzt, wackeln: Math.max(0, (wackelnBis - jetzt) / 300), ruhe: !!bewegung?.matches,
         });
       }
       // Bei Zug- oder Phasenwechsel sofort, sonst viermal je Sekunde: Ein Handy soll seinen Zug nicht verpassen.
@@ -169,51 +170,55 @@ export default function TanksArena(p: Eigenschaften): React.JSX.Element {
   }, [p.id, serienRunde]);
 
   const zurueck = (): void => { if (sicht?.phase === 'ende') p.zurLobby(); else setAbbrechen(true); };
-  if (fehler) return <section className="br-panel"><p role="alert">{fehler}</p><button className="br-link" onClick={p.zurLobby}>Zur Lobby</button></section>;
-  if (!sicht) return <section className="br-panel br-zentriert"><div className="br-signal" /><h2>Die Insel taucht auf.</h2><p>Eure Bühne wird vorbereitet.</p></section>;
+  if (fehler) return <section className="br-panel"><p role="alert">{fehler}</p><button className="br-link" onClick={p.zurLobby}>{t('broremote.buehne.zurLobby')}</button></section>;
+  if (!sicht) return <section className="br-panel br-zentriert"><div className="br-signal" /><h2>{t('brotanks.laden')}</h2><p>{t('brotanks.laden.text')}</p></section>;
   const ergebnis = sicht.phase === 'ende';
   const unentschieden = sicht.grund === 'gleichstand' || (sicht.optionen.modus==='team' ? new Set(sicht.bros.filter(b=>sicht.gewinner.includes(b.id)).map(b=>b.team)).size>1 : sicht.gewinner.length>1);
   const serienEnde = !!serie.current?.fertig;
   const bestOf = serie.current?.optionen.serie === 3;
   const naechsteRunde = ():void => { if (serie.current?.weiter()) setSerienRunde(serie.current.runde); };
   const name = (id: string): string => sicht.bros.find(b => b.id === id)?.name ?? '';
+  /** Allein gegen Bots heißt der eigene Platz „Du“. Dafür gibt es eigene Sätze, sonst stünde dort „Du zielt“. */
+  const selbst = (id: string): boolean => !!p.lokal && id === 'du';
   const reihe = sicht.reihe.map(id => sicht.bros.find(b => b.id === id)!).filter(Boolean);
-  const zuginfo = sicht.phase === 'zielen' ? `${name(sicht.amZug)} zielt` : sicht.phase === 'flug' ? 'Schuss unterwegs …' : sicht.phase === 'nachlauf' ? 'Gleich ist der Nächste dran.' : '';
-  return <section className={`bb-arena bt-arena${kino ? ' bb-kino' : ''}`} aria-label="BroTanks Spielbühne">
-    <div className="bt-arena-hud"><div className="bb-werkzeug"><div><span className="br-kicker">BROTANKS · {KARTEN[sicht.optionen.karte ?? karteAusSeed(p.seed)]}</span><h2>{bestOf ? `Partie ${serie.current!.runde} von 3 · ` : ''}Runde {sicht.runde} / {R.rundenMax}</h2></div>
-      <span className="bb-uhr" aria-label="Verbleibende Zugzeit">{sicht.phase === 'zielen' ? `${Math.ceil(sicht.rest)} s` : '–'}</span>
-      <button className="bb-rund" aria-label={ton ? 'Ton ausschalten' : 'Ton einschalten'} aria-pressed={ton} onClick={() => {
+  const zuginfo = sicht.phase === 'zielen' ? selbst(sicht.amZug) ? t('brotanks.zielst') : tf('brotanks.zielt', { name: name(sicht.amZug) }) : sicht.phase === 'flug' ? t('brotanks.unterwegs') : sicht.phase === 'nachlauf' ? t('brotanks.nachlauf') : '';
+  return <section className={`bb-arena bt-arena${kino ? ' bb-kino' : ''}`} aria-label={t('brotanks.buehne')}>
+    <div className="bt-arena-hud"><div className="bb-werkzeug"><div><span className="br-kicker">BROTANKS · {weltText(sicht.optionen.karte ?? karteAusSeed(p.seed), 'name')}</span><h2>{bestOf ? `${tf('brotanks.partie', { n: serie.current!.runde })} · ` : ''}{tf('brotanks.runde', { n: sicht.runde, von: R.rundenMax })}</h2></div>
+      <span className="bb-uhr" aria-label={t('brotanks.zugzeit')}>{sicht.phase === 'zielen' ? `${Math.ceil(sicht.rest)} s` : '–'}</span>
+      <button className="bb-rund" aria-label={ton ? t('broremote.buehne.tonAus') : t('broremote.buehne.tonAn')} aria-pressed={ton} onClick={() => {
         if (!audio.current) audio.current = new AudioContext(); void audio.current.resume(); tonAn.current = !ton; setTon(!ton);
       }}><BroIcon name="ton" /></button>
-      <button className="bb-rund" disabled={ergebnis} aria-label={pause ? 'Weiterspielen' : 'Spiel pausieren'} onClick={() => setPause(!pause)}><img src={`/broremote/knoepfe/${pause ? "start" : "pause"}.webp`} alt="" /></button>
-      <button className="bb-rund" aria-label={kino ? 'Große Bühne schließen' : 'Große Bühne öffnen'} aria-pressed={kino} onClick={() => setKino(k => !k)}><BroIcon name={kino ? 'schliessen' : 'vollbild'} /></button>
+      <button className="bb-rund" disabled={ergebnis} aria-label={pause ? t('broremote.buehne.weiterspielen') : t('broremote.buehne.pausieren')} onClick={() => setPause(!pause)}><img src={`/broremote/knoepfe/${pause ? "start" : "pause"}.webp`} alt="" /></button>
+      <button className="bb-rund bb-kinoknopf" aria-label={kino ? t('broremote.buehne.grossZu') : t('broremote.buehne.grossAuf')} aria-pressed={kino} onClick={() => setKino(k => !k)}><BroIcon name={kino ? 'schliessen' : 'vollbild'} /></button>
     </div>
-    {amZug && <div className="bt-buehnenwaffe"><img src={`/broremote/inventar/waffe-${amZug.waffe}.webp`} alt=""/><span><small>{amZug.name} lädt</small><strong>{WAFFEN[amZug.waffe]?.name}</strong></span></div>}
-    <ol className="bt-zugleiste" aria-label="Zugfolge">
+    {amZug && <div className="bt-buehnenwaffe"><img src={`/broremote/inventar/waffe-${amZug.waffe}.webp`} alt=""/><span><small>{selbst(amZug.id) ? t('brotanks.waffe.deine') : tf('brotanks.waffe.von', { name: amZug.name })}</small><strong>{waffenText(amZug.waffe, 'name')}</strong></span></div>}
+    <ol className="bt-zugleiste" aria-label={t('brotanks.zugfolge')}>
       {reihe.map(b => <li key={b.id} className={`bt-portraet${b.id === sicht.amZug && !ergebnis ? ' bt-dran' : ''}${b.id === sicht.amZug && sicht.phase === 'zielen' && sicht.rest <= 5 ? ' bt-knapp' : ''}${b.raus ? ' bt-raus' : ''}`} style={{ '--spielerfarbe': b.farbe, '--teamfarbe': sicht.optionen.modus==='team' ? b.team===0?'#80e5cd':'#ffcd6e':b.farbe } as React.CSSProperties}>
         <span className="bt-gesicht" aria-hidden="true">{b.name.slice(0, 1).toUpperCase()}</span>
-        <span><strong>{b.name}{sicht.optionen.modus==='team' ? ` · Team ${b.team===0?'Türkis':'Gold'}` : ''}</strong>{bestOf && <small>{serie.current!.siegeVon(b.id)} Seriensiege</small>}<small>{b.raus ? b.aufgegeben ? 'Ausgestiegen' : 'Ausgeschieden' : `♥ ${b.lp} · ${b.schaden} Schaden`}</small><span className="bt-lp" aria-hidden="true"><i style={{ width: `${(b.lp / R.lebenspunkte) * 100}%` }} /></span></span>
+        <span><strong>{b.name}{sicht.optionen.modus==='team' ? ` · ${tf('brotanks.team', { farbe: b.team===0?t('broremote.team.tuerkis'):t('broremote.team.gold') })}` : ''}</strong>{bestOf && <small>{tn('brotanks.siege', serie.current!.siegeVon(b.id))}</small>}<small>{b.raus ? b.aufgegeben ? t('brotanks.ausgestiegen') : t('brotanks.ausgeschieden') : `♥ ${b.lp} · ${tf('brotanks.schaden', { n: b.schaden })}`}</small><span className="bt-lp" aria-hidden="true"><i style={{ width: `${(b.lp / R.lebenspunkte) * 100}%` }} /></span></span>
       </li>)}
     </ol></div>
     <div className="bt-buehne">
-      <canvas ref={leinwand} role="img" aria-label={`Insel mit ${sicht.bros.filter(b => !b.raus).length} Bros, Wind ${sicht.wind}`} />
+      <canvas ref={leinwand} role="img" aria-label={tn('brotanks.insel', sicht.bros.filter(b => !b.raus).length, { wind: sicht.wind })} />
       <div className="bt-landemarken" aria-hidden="true">{[0,25,50,75,100].map(n=><span key={n}>{n}%</span>)}</div>
       {zuginfo && !pausenGrund && <div className="bt-zuginfo" role="status">{zuginfo}</div>}
       {(sicht.phase === 'countdown' || pausenGrund) && !ergebnis && <div className="bb-overlay" role="status"><div>
-        <span className="br-kicker">{pausenGrund ? 'FEUERPAUSE' : 'MACHT EUCH BEREIT'}</span><strong>{pausenGrund ? 'Kurz durchatmen.' : Math.max(1, Math.ceil(sicht.rest))}</strong>
-        <p>{pausenGrund || `${name(sicht.amZug)} beginnt. ${p.lokal ? 'Die Steuerung findest du unter dem Spielfeld.' : 'Zielt mit dem Handy, feuert mit dem großen Knopf.'}`}</p>
-        {pause && <button className="br-knopf" onClick={() => setPause(false)}>Weiterspielen</button>}
-        {fehlen.length > 0 && p.verbunden && <button className="br-knopf br-sekundaer" onClick={() => { for (const s of fehlen) partie.current?.aufgeben(s.id); setOhne(a => [...a, ...fehlen.map(s => s.id)]); }}>Ohne fehlende Spieler weiterspielen</button>}
+        <span className="br-kicker">{pausenGrund ? t('brotanks.pause') : t('broremote.buehne.bereit')}</span><strong>{pausenGrund ? t('broremote.buehne.durchatmen') : Math.max(1, Math.ceil(sicht.rest))}</strong>
+        <p>{pausenGrund || `${selbst(sicht.amZug) ? t('brotanks.beginnst') : tf('brotanks.beginnt', { name: name(sicht.amZug) })} ${p.lokal ? t('brotanks.start.lokal') : t('brotanks.start.handy')}`}</p>
+        {pause && <button className="br-knopf" onClick={() => setPause(false)}>{t('broremote.buehne.weiterspielen')}</button>}
+        {fehlen.length > 0 && p.verbunden && <button className="br-knopf br-sekundaer" onClick={() => { for (const s of fehlen) partie.current?.aufgeben(s.id); setOhne(a => [...a, ...fehlen.map(s => s.id)]); }}>{t('broremote.buehne.ohneFehlende')}</button>}
       </div></div>}
       {ergebnis && !unentschieden && sicht.gewinner.length > 0 && <div className="bb-siegfunken" aria-hidden="true">{Array.from({ length: 12 }, (_, i) => <i key={i} style={{ '--i': i } as React.CSSProperties}>✦</i>)}</div>}
     </div>
-    {ergebnis && <div className="bb-ergebnis bt-ergebnis" role="status"><span className="br-kicker">{bestOf ? serienEnde ? 'SERIE ENTSCHIEDEN' : 'ZWISCHENSTAND' : 'DIE INSEL HAT ENTSCHIEDEN'}</span>
-      {bestOf && serienEnde && <h3>{serie.current!.gewinner.length ? `Seriensieg: ${serie.current!.gewinner.map(name).join(' & ')}` : 'Die Serie endet unentschieden.'}</h3>}
-      <h2>{unentschieden ? 'Unentschieden!' : sicht.gewinner.length ? `${sicht.gewinner.map(name).join(' & ')} ${sicht.gewinner.length === 1 ? 'gewinnt!' : 'gewinnen!'}` : 'Niemand hält die Insel.'}</h2><p>{GRUND[sicht.grund]}</p>
-      <ol>{[...sicht.bros].sort((a, b) => a.platz - b.platz).map(b => <li key={b.id} style={{ '--spielerfarbe': b.farbe } as React.CSSProperties}><span><i />{b.platz}. {b.name}</span><strong>{b.lp} ♥ · {b.schaden} Schaden</strong></li>)}</ol>
-      <div className="bt-knoepfe">{!serienEnde && <button className="br-knopf" onClick={naechsteRunde}>Nächste Partie starten</button>}<button className={serienEnde ? 'br-knopf' : 'br-link'} onClick={p.zurLobby}>{serienEnde ? 'Revanche vorbereiten' : 'Serie verlassen'}</button></div>
+    {ergebnis && <div className="bb-ergebnis bt-ergebnis" role="status"><span className="br-kicker">{bestOf ? serienEnde ? t('brotanks.ergebnis.serie') : t('brotanks.ergebnis.zwischenstand') : t('brotanks.ergebnis')}</span>
+      {bestOf && serienEnde && <h3>{serie.current!.gewinner.length ? tf('brotanks.ergebnis.seriensieg', { namen: serie.current!.gewinner.map(name).join(' & ') }) : t('brotanks.ergebnis.serieGleich')}</h3>}
+      <h2>{unentschieden ? t('brotanks.ergebnis.gleich') : !sicht.gewinner.length ? t('brotanks.ergebnis.niemand')
+        : sicht.gewinner.length > 1 ? tf('broremote.buehne.gewinnen', { namen: sicht.gewinner.map(name).join(' & ') })
+        : selbst(sicht.gewinner[0]) ? t('brotanks.ergebnis.duGewinnst') : tf('broremote.buehne.gewinnt', { name: name(sicht.gewinner[0]) })}</h2><p>{grundText(sicht.grund)}</p>
+      <ol>{[...sicht.bros].sort((a, b) => a.platz - b.platz).map(b => <li key={b.id} style={{ '--spielerfarbe': b.farbe } as React.CSSProperties}><span><i />{b.platz}. {b.name}</span><strong>{b.lp} ♥ · {tf('brotanks.schaden', { n: b.schaden })}</strong></li>)}</ol>
+      <div className="bt-knoepfe">{!serienEnde && <button className="br-knopf" onClick={naechsteRunde}>{t('brotanks.naechste')}</button>}<button className={serienEnde ? 'br-knopf' : 'br-link'} onClick={p.zurLobby}>{serienEnde ? t('broremote.buehne.revanche') : t('brotanks.serieVerlassen')}</button></div>
     </div>}
-    {abbrechen && <BroDialog frage={{ text: 'Diese Partie abbrechen?', bestaetigen: 'Zur Lobby', ausfuehren: p.zurLobby }} schliessen={() => setAbbrechen(false)} />}
-    <div className="bb-abschluss"><span>{p.lokal ? 'Du steuerst deinen Panzer unten. Bots spielen ihre Züge automatisch.' : 'Handys zielen. Dieser Bildschirm zeigt die Insel.'}</span><button className="br-link" onClick={zurueck}>Zur Lobby</button></div>
+    {abbrechen && <BroDialog frage={{ text: t('brotanks.abbrechen'), bestaetigen: t('broremote.buehne.zurLobby'), ausfuehren: p.zurLobby }} schliessen={() => setAbbrechen(false)} />}
+    <div className="bb-abschluss"><span>{p.lokal ? t('brotanks.hinweis.lokal') : t('brotanks.hinweis.handy')}</span><button className="br-link" onClick={zurueck}>{t('broremote.buehne.zurLobby')}</button></div>
   </section>;
 }
