@@ -276,6 +276,21 @@ describe('Rahmen', () => {
     t.takt(8);
     expect(t.eigen.aufgabe).toMatchObject({ verbunden: [expect.any(Number), null, null, null] });
   });
+  it('der Arm des Alien reicht auch hochkant bis zum Bildrand, wo immer der Finger ist', () => {
+    const unten = HOEHE / 2 + (BREITE * 844) / 390 / 2, oben = HOEHE - unten;
+    // Beim Drücken wird die ganze Hand bis auf 0,92 kleiner.
+    for (const art of SPIELE) {
+      new Tisch(art);
+      const hand = document.querySelector('.skm-hand')!;
+      const [, dreh, s] = /rotate\((.+?)\) scale\((.+?)\)/.exec(hand.firstElementChild!.getAttribute('transform')!)!.map(Number);
+      const lang = Number(/M-24 128V(\d+)H24/.exec(hand.innerHTML)![1]) * s * 0.92, w = (dreh * Math.PI) / 180;
+      for (const x of [0, BREITE / 2, BREITE]) for (const y of [oben, 0, HOEHE]) {
+        const ende = { x: x - Math.sin(w) * lang, y: y + Math.cos(w) * lang };
+        expect(ende.x < 0 || ende.x > BREITE || ende.y > unten, `${art} bei ${x}, ${Math.round(y)}`).toBe(true);
+      }
+      cleanup();
+    }
+  });
   it('der Finger landet auch neben der Kerbe und mit Rand oben an der richtigen Stelle', () => {
     expect(aufBuehne({ left: 47, top: 8, width: 750, height: 361 }, 47 + 375, 8 + 180.5)).toEqual({ x: 360, y: 180 });
     expect(aufBuehne({ left: 0, top: 0, width: 1440, height: 1000 }, 0, 140)).toEqual({ x: 0, y: 0 });
