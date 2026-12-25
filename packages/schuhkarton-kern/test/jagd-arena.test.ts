@@ -1,162 +1,149 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  AUTOMAT, BAHNHOF, EBENE, FEST, GLAESER, GLEIS, GLEIS_LAENGE, KLAPPEN, KLETTERSTELLEN, KNOPF_PLAETZE, LOKMASS, MOEBEL_FEST, PLATTFORMEN, RAND, STARTPLAETZE, STUETZEN, WAGENMASS,
-  flaecheUnter, gleisOrt, griffHoehen, istFrei, istVerdeckt, kanteBei, kreisGegen, liegtUeber, obersteFlaeche, passt, richtungVon, unterkante, zugFlaechen,
+  BEINE, DURCHGAENGE, FEST, GLAESER, GLASMASS, HANDSTART, INNEN, MOEBEL, PLATTE, RAEUME, RAUMNAMEN, STARTPLAETZE, TIEFE, TISCH, TUEREN, WAENDE, WAND,
+  flaecheUnter, gangOrt, griffHoehen, istFrei, istVerdeckt, kanteBei, kreisGegen, liegtUeber, obersteFlaeche, raumBei, unterkante,
 } from '../src/jagd/arena.js';
-import type { BauOrt, BauwerkArt, Flaeche } from '../src/jagd/typen.js';
-import { BAUWERKE, KANTE } from '../src/jagd/werte.js';
+import { netz } from '../src/jagd/bots/gemeinsam.js';
+import type { Flaeche, Raum } from '../src/jagd/typen.js';
+import { DURCHGANG, KANTE, MENSCH } from '../src/jagd/werte.js';
 
-const ort = (x: number, y: number, z: number, viertel: 0 | 1 | 2 | 3, hoehe = 0): BauOrt => ({ x, y, z, viertel, hoehe });
+const tisch = MOEBEL[0]!;
 
 test('Höhen: was unter und was über einem liegt', () => {
-  assert.equal(flaecheUnter(12, 7, 0)?.id, 'e0');
-  assert.equal(flaecheUnter(12, 7, 3)?.id, 'e1-insel');
-  assert.equal(flaecheUnter(12, 1, 5)?.id, 'e2-mitte');
-  assert.equal(obersteFlaeche(12, 1)?.y, 5);
-  assert.equal(obersteFlaeche(12, 0.3)?.y, RAND.y);
+  assert.equal(flaecheUnter(tisch.x, tisch.z, 0)?.id, 'boden');
+  assert.equal(flaecheUnter(tisch.x, tisch.z, 2)?.id, tisch.id);
+  assert.equal(obersteFlaeche(tisch.x, tisch.z)?.y, tisch.y);
   assert.equal(obersteFlaeche(-3, 5), null, 'über dem Schreibtisch');
-  assert.equal(flaecheUnter(12, 7, 9, [{ id: 'dach', x: 12, z: 7, b: 2, t: 2, y: 4, dicke: 0.1, deckt: true }])?.id, 'dach');
+  assert.equal(flaecheUnter(14.5, 6, -0.5), null, 'unter dem Boden');
 });
 
-test('unter jeder Plattform ist man verdeckt, auf ihr und unter dem Sims nicht', () => {
-  for (const p of PLATTFORMEN) assert.ok(istVerdeckt(p.x, p.y - 2.5, p.z), p.id);
-  assert.ok(!istVerdeckt(12, 2.5, 7), 'auf der Insel');
-  assert.ok(!istVerdeckt(12, 0, 11.7), 'an der vorderen Wand, nur der Sims darüber');
-  assert.ok(!istVerdeckt(6, 0, 11), 'freies Feld');
-  assert.ok(istVerdeckt(6, 0, 11, [{ id: 'dach', x: 6, z: 11, b: 2.4, t: 2.4, y: 1.7, dicke: 0.1, deckt: true }]), 'Pappdach');
+test('jede Stelle im Haus gehört zu genau einem Raum, auch in Wand und Tür', () => {
+  const zahl = new Map<Raum, number>();
+  for (let x = 0; x <= INNEN.x1; x += 0.25) for (let z = 0; z <= INNEN.z1; z += 0.25) {
+    const raum = raumBei(x, z);
+    assert.ok(raum, `${x} ${z}`);
+    const r = RAEUME[raum];
+    assert.ok(Math.abs(x - r.x) <= r.b / 2 + 1e-9 && Math.abs(z - r.z) <= r.t / 2 + 1e-9, `${x} ${z} liegt nicht in ${raum}`);
+    zahl.set(raum, (zahl.get(raum) ?? 0) + 1);
+  }
+  assert.deepEqual([...zahl.keys()].sort(), [...RAUMNAMEN].sort());
+  for (const [x, z] of [[-0.1, 5], [30.1, 5], [5, -0.1], [5, 18.1]] as const) assert.equal(raumBei(x, z), null);
 });
 
-test('die Hand kommt am Sims vorbei, an einer Plattform nicht', () => {
-  assert.deepEqual(griffHoehen(12, 11.7), [7.5, 0]);
-  assert.deepEqual(griffHoehen(12, 7), [2.5]);
-  assert.deepEqual(griffHoehen(1, 0.3), [7.5, 5]);
+test('unter Tisch, Bett und Bank ist man verdeckt, darauf und daneben nicht; unter dem Boden immer', () => {
+  const deckend = MOEBEL.filter((m) => m.deckt);
+  assert.deepEqual([...new Set(deckend.map((m) => m.art))].sort(), ['bank', 'bett', 'tisch']);
+  for (const m of deckend) {
+    assert.ok(istVerdeckt(m.x, 0, m.z) && !istVerdeckt(m.x, m.y, m.z), m.id);
+    assert.ok(unterkante(m) >= MENSCH.hoehe, `${m.id}: zu niedrig zum Stehen`);
+    assert.ok(istFrei(m.x, 0, m.z), `${m.id}: kein Platz darunter`);
+  }
+  for (const m of MOEBEL.filter((x) => !x.deckt)) assert.ok(!istVerdeckt(m.x, m.y, m.z));
+  assert.ok(istVerdeckt(14.5, -TIEFE, 6) && !istVerdeckt(14.5, 0, 6));
+});
+
+test('in jedem Raum gibt es ein Versteck, und im Startraum beginnen alle darin', () => {
+  for (const raum of RAUMNAMEN) assert.ok(MOEBEL.some((m) => m.deckt && raumBei(m.x, m.z) === raum), raum);
+  assert.equal(STARTPLAETZE.length, 3);
+  for (const p of STARTPLAETZE) assert.ok(istFrei(p.x, p.y, p.z) && istVerdeckt(p.x, p.y, p.z) && raumBei(p.x, p.z) === 'start');
+  for (const a of STARTPLAETZE) for (const b of STARTPLAETZE) assert.ok(a === b || Math.hypot(a.x - b.x, a.z - b.z) >= 2 * MENSCH.radius);
+  assert.equal(raumBei(HANDSTART.x, HANDSTART.z), 'start');
+  for (const g of GLAESER) assert.equal(raumBei(g.x, g.z), 'start');
+});
+
+test('die Hand kommt auf ein Möbel, aber nicht darunter', () => {
+  assert.deepEqual(griffHoehen(tisch.x, tisch.z), [tisch.y]);
+  assert.deepEqual(griffHoehen(14.5, 6), [0]);
+  const buecher = MOEBEL.find((m) => m.art === 'buecher')!;
+  assert.deepEqual(griffHoehen(buecher.x, buecher.z), [buecher.y, 0]);
   assert.deepEqual(griffHoehen(-5, 0), [0]);
 });
 
-test('zehn Möbel, keins im Weg: nicht ineinander, nicht auf dem Gleis, nicht vor Leitern und Klappen', () => {
-  assert.equal(MOEBEL_FEST.length, 10);
-  const boden = FEST.filter((f) => f.id.startsWith('moebel') || f.id.startsWith('glas'));
-  for (const a of boden) for (const b of boden) {
-    if (a !== b) assert.ok(Math.abs(a.x - b.x) >= (a.b + b.b) / 2 + 0.5 || Math.abs(a.z - b.z) >= (a.t + b.t) / 2 + 0.5, `${a.id} und ${b.id} lassen keinen Durchgang`);
+test('Möbel: nicht ineinander, an die Wand gerückt oder mit Platz dahinter, und keins führt auf eine Wand', () => {
+  const steht: Flaeche[] = [...MOEBEL, ...FEST.filter((f) => f.id.startsWith('glas'))], breit = 2 * MENSCH.radius;
+  /** Übereck stehen sie nur schräg voreinander: Das ist keine Lücke, in die jemand gerät. */
+  const luecke = (a: Flaeche, b: Flaeche): number => {
+    const x = Math.abs(a.x - b.x) - (a.b + b.b) / 2, z = Math.abs(a.z - b.z) - (a.t + b.t) / 2;
+    return x >= 0 && z >= 0 && Math.max(x, z) > 1e-9 ? Infinity : Math.max(x, z);
+  };
+  for (const a of steht) {
+    // Lehne und Sofa gehören zusammen und stehen aneinander.
+    for (const b of steht) if (a !== b && raumBei(a.x, a.z) === raumBei(b.x, b.z) && !(a.id.startsWith('moebel') && b.id.startsWith('moebel') && luecke(a, b) > -1e-9 && luecke(a, b) < 1e-9)) assert.ok(luecke(a, b) >= breit, `${a.id} und ${b.id}: ${luecke(a, b)}`);
+    // Die Querwand beginnt erst hinter der Längswand; dazwischen ist keine Lücke, sondern Wand.
+    for (const w of WAENDE) { const l = luecke(a, w); if (WAENDE.some((d) => d !== w && Math.abs(luecke(a, d)) < 1e-9 && luecke(d, w) < 1e-9)) continue; assert.ok(l > -1e-9 && (l < 0.35 || l >= breit), `${a.id} und ${w.id}: ${l}`); }
+    for (const l of [a.x - a.b / 2 - INNEN.x0, INNEN.x1 - a.x - a.b / 2, a.z - a.t / 2 - INNEN.z0, INNEN.z1 - a.z - a.t / 2]) assert.ok(l > -1e-9 && (l < 0.35 || l >= breit), `${a.id} am Rand: ${l}`);
   }
-  // Zwischen Wagen und Möbel passt eine Figur, sonst klemmt der Zug sie ein.
-  const platz = WAGENMASS.b / 2 + 0.5 - 1e-6;
-  for (let s = 0; s < GLEIS_LAENGE; s += 0.05) {
-    const g = gleisOrt(s);
-    for (const f of boden) assert.equal(kreisGegen(g.x, g.z, platz, f), null, `${f.id} zu nah am Gleis bei ${g.x} ${g.z}`);
-  }
-  for (const s of KLETTERSTELLEN) {
-    const zu = richtungVon(s.viertel);
-    assert.ok(istFrei(s.x - zu.x * 0.4, s.y0, s.z - zu.z * 0.4), `vor ${s.id}`);
-  }
-  for (const k of KLAPPEN) assert.ok(istFrei(Math.min(23, Math.max(1, k.x)), k.y, Math.max(1, k.z)), `Klappe ${k.nr}`);
-  for (const p of [...KNOPF_PLAETZE, ...STARTPLAETZE]) assert.ok(istFrei(p.x, p.y, p.z) && flaecheUnter(p.x, p.z, p.y)?.y === p.y, `${p.x} ${p.y} ${p.z}`);
-  assert.ok(STARTPLAETZE.every((p) => istVerdeckt(p.x, p.y, p.z)));
+  for (const m of MOEBEL) assert.ok(m.y + KANTE.hoehe <= WAND.hoehe - 1e-9, `${m.id} ist eine Treppe auf die Wand`);
+  assert.ok(GLASMASS.hoehe + KANTE.arme < WAND.hoehe);
+  assert.ok(MOEBEL.filter((m) => m.deckt).every((m) => m.dicke === PLATTE) && BEINE.length === 4 * MOEBEL.filter((m) => m.deckt).length);
 });
 
-test('auf E0 ist die nächste Deckung nie weiter als 3 m, also höchstens 6 m freies Feld dazwischen', () => {
-  const deckungen: Flaeche[] = [...PLATTFORMEN.filter((p) => p.y === 2.5), ...FEST.filter((f) => f.id.startsWith('moebel') || f.id.startsWith('glas'))];
-  let schlimmste = { weit: 0, x: 0, z: 0 };
-  for (let x = 0.25; x < 24; x += 0.25) for (let z = 0.25; z < 12; z += 0.25) {
-    if (deckungen.some((f) => liegtUeber(f, x, z))) continue;
-    const weit = Math.min(...deckungen.map((f) => Math.hypot(Math.max(0, Math.abs(x - f.x) - f.b / 2), Math.max(0, Math.abs(z - f.z) - f.t / 2))));
-    if (weit > schlimmste.weit) schlimmste = { weit, x, z };
+test('Türen: breit genug für zwei, und vor keiner steht etwas', () => {
+  assert.equal(TUEREN.length, 4);
+  for (const t of TUEREN) {
+    assert.ok(t.bis - t.von >= 4 * MENSCH.radius);
+    const m = (t.von + t.bis) / 2;
+    for (let q = -1.2; q <= 1.2; q += 0.2) {
+      const [x, z] = t.an === 'z' ? [m, 9 + q] : [(t.an === 'x1' ? 12 : 17) + q, m];
+      assert.ok(istFrei(x, 0, z), `${t.an} ${m}: ${x} ${z}`);
+    }
   }
-  assert.ok(schlimmste.weit <= 3, `${schlimmste.weit.toFixed(2)} m bei ${schlimmste.x} ${schlimmste.z}`);
 });
 
-test('das Gleis ist ein geschlossenes Rechteck, der Bahnhof liegt darauf', () => {
-  assert.equal(GLEIS_LAENGE, 51);
-  assert.deepEqual({ x: gleisOrt(0).x, z: gleisOrt(0).z }, BAHNHOF);
-  for (let s = -5; s < 60; s += 0.1) {
-    const a = gleisOrt(s), b = gleisOrt(s + 0.1);
-    assert.ok(Math.hypot(a.x - b.x, a.z - b.z) <= 0.1 + 1e-9);
-    assert.ok([GLEIS.x0, GLEIS.x1].some((x) => Math.abs(a.x - x) < 1e-9) || [GLEIS.z0, GLEIS.z1].some((z) => Math.abs(a.z - z) < 1e-9));
+test('Durchgänge: beide Enden frei, die inneren führen aus dem Startraum, die anderen aus dem Haus und keiner davon beginnt dort', () => {
+  assert.deepEqual(DURCHGAENGE.map((d) => [d.nr, d.art, d.hinaus]), [[0, 'spalt', false], [1, 'loch', false], [2, 'brett', false], [3, 'klappe', true], [4, 'fenster', true], [5, 'luke', true]]);
+  for (const d of DURCHGAENGE) {
+    assert.ok(istFrei(d.a.x, d.a.y, d.a.z) && flaecheUnter(d.a.x, d.a.z, d.a.y)?.y === d.a.y, `${d.art}: Anfang`);
+    if (d.hinaus) {
+      assert.equal(raumBei(d.b.x, d.b.z), null, `${d.art} endet im Haus`);
+      assert.ok(d.b.x > TISCH.x0 && d.b.x < TISCH.x1 && d.b.z > TISCH.z0 && d.b.z < TISCH.z1);
+      assert.ok(DURCHGANG.aufdruecken[d.art] > 0);
+      continue;
+    }
+    assert.ok(istFrei(d.b.x, d.b.y, d.b.z), `${d.art}: Ende`);
+    assert.deepEqual([raumBei(d.a.x, d.a.z), raumBei(d.b.x, d.b.z) !== 'start'], ['start', true]);
   }
-  const zug = { strecke: 3.15, vorher: 3, zustand: 'faehrt' as const, bis: 0, wagen: [{ teil: null, gehoben: false }, { teil: null, gehoben: true }, { teil: null, gehoben: false }] };
-  const w = zugFlaechen(zug);
-  assert.deepEqual(w.map((f) => f.id), ['wagen-0', 'wagen-2', 'lok'], 'der gehobene Wagen trägt niemanden');
-  assert.ok(Math.abs(w[0]!.vx! - 3) < 1e-9 && w[0]!.vz === 0);
+  const raeume = DURCHGAENGE.filter((d) => d.hinaus).map((d) => raumBei(d.a.x, d.a.z));
+  assert.equal(new Set(raeume).size, 3, 'je Raum höchstens ein Hausausgang');
+  assert.ok(!raeume.includes('start'));
 });
 
-test('die Lok fährt frei vor dem ersten Wagen, liegt in Fahrtrichtung, stößt nirgends an und ist keine Treppe nach E1', () => {
-  const wagen = [0, 1, 2].map(() => ({ teil: null, gehoben: false }));
-  for (let s = 0; s < GLEIS_LAENGE; s += 0.05) {
-    const flaechen = zugFlaechen({ strecke: s, vorher: s, zustand: 'faehrt', bis: 0, wagen }), lok = flaechen.at(-1)!, da = gleisOrt(s + LOKMASS.abstand);
-    assert.deepEqual([lok.id, lok.x, lok.z, lok.y, lok.deckt], ['lok', da.x, da.z, LOKMASS.h, false]);
-    const entlangX = Math.abs(Math.sin(da.winkel)) > 0.5;
-    assert.deepEqual([lok.b, lok.t], entlangX ? [LOKMASS.laengs, LOKMASS.quer] : [LOKMASS.quer, LOKMASS.laengs]);
-    // Auf der Geraden bleibt eine Lücke zum Wagen; in der Ecke schneiden sich auch die Wagen untereinander.
-    if (gleisOrt(s).winkel === da.winkel) assert.ok(Math.hypot(lok.x - flaechen[0]!.x, lok.z - flaechen[0]!.z) >= (LOKMASS.laengs + WAGENMASS.b) / 2 + 0.05);
-    for (const f of FEST) if (f.id !== 'e0') assert.ok(!(unterkante(f) < lok.y && Math.abs(f.x - lok.x) < (f.b + lok.b) / 2 && Math.abs(f.z - lok.z) < (f.t + lok.t) / 2), `${f.id} im Gleis bei ${s}`);
+test('der Weg durch einen Durchgang: von da, wo er steht, bis genau ans andere Ende, ohne Sprung, unten bleibt der Kopf unter dem Boden', () => {
+  for (const d of DURCHGAENGE) for (const rueck of d.hinaus ? [false] : [false, true]) {
+    const dauer = DURCHGANG.dauer[d.art], [ein, aus] = rueck ? [d.b, d.a] : [d.a, d.b], von = { x: ein.x + 0.3, y: ein.y, z: ein.z - 0.2 };
+    const bei = (t: number): ReturnType<typeof gangOrt> => gangOrt({ nr: d.nr, rueck, von, rest: dauer * (1 - t), dauer });
+    let vor = bei(0), tief = 0;
+    assert.ok(Math.hypot(vor.x - von.x, vor.y - von.y, vor.z - von.z) < 1e-9, d.art);
+    for (let t = 0.01; t <= 1.0001; t += 0.01) {
+      const p = bei(Math.min(1, t)), weit = Math.hypot(aus.x - ein.x, aus.z - ein.z) + 2 * TIEFE + 1;
+      assert.ok(Math.hypot(p.x - vor.x, p.y - vor.y, p.z - vor.z) < weit * 0.12, `${d.art} springt bei ${t}`);
+      tief = Math.min(tief, p.y);
+      vor = p;
+    }
+    assert.ok(Math.hypot(vor.x - aus.x, vor.y - aus.y, vor.z - aus.z) < 1e-9, d.art);
+    assert.equal(tief, d.unten ? -TIEFE : 0);
   }
-  assert.ok(LOKMASS.h + KANTE.hoehe < EBENE.e1);
-});
-
-test('die vier Stützen der Insel stehen im Kern, wo man sie sieht, und lassen Gleis, Startplätze und Laufwege frei', () => {
-  assert.deepEqual(STUETZEN.map((s) => [s.x, s.z]), [[9.8, 5.3], [14.2, 5.3], [9.8, 8.2], [14.2, 8.2]]);
-  for (const s of STUETZEN) {
-    assert.ok(FEST.includes(s) && s.rund && unterkante(s) === 0 && s.y === 2.35);
-    assert.equal(istFrei(s.x + 0.3, 0, s.z), false, 'man stößt daran');
-    // Ringsum kommt eine Figur vorbei; zum Gleis hin ist es eng, dort steht aber nur, wer dem Zug ausweichen muss.
-    for (let w = 0; w < 16; w++) assert.ok(istFrei(s.x + Math.sin((w * Math.PI) / 8) * 0.4, 0, s.z + Math.cos((w * Math.PI) / 8) * 0.4), `${s.id}, Richtung ${w}`);
-    for (const m of MOEBEL_FEST) assert.ok(Math.abs(s.x - m.x) - m.b / 2 >= 0.13 + 0.5 || Math.abs(s.z - m.z) - m.t / 2 >= 0.13 + 0.5, `${s.id} und ${m.id}`);
-    for (let g = 0; g < GLEIS_LAENGE; g += 0.05) assert.equal(kreisGegen(gleisOrt(g).x, gleisOrt(g).z, WAGENMASS.b / 2, s), null, `${s.id} im Gleis`);
-    // Aufs Netz und unter die Insel geht es zwischen ihnen hindurch.
-    for (const k of KLETTERSTELLEN) assert.ok(Math.hypot(k.x - s.x, k.z - s.z) > k.breite / 2 + 0.6, `${s.id} vor ${k.id}`);
-  }
+  assert.ok(TIEFE > MENSCH.hoehe);
 });
 
 test('Kanten: nur vor der Figur, nur in Reichweite, nur mit Platz oben', () => {
-  const klotz: Flaeche = { id: 'klotz', x: 12, z: 11, b: 1, t: 1, y: 1.5, dicke: 1.5, deckt: false };
-  const vor = { x: 11.2, z: 11 };
-  assert.equal(kanteBei(vor, { x: 1, z: 0 }, 1, 1.6, [klotz])?.y, 1.5);
-  assert.equal(kanteBei(vor, { x: -1, z: 0 }, 1, 1.6, [klotz]), null, 'schaut weg');
-  assert.equal(kanteBei(vor, { x: 1, z: 0 }, 1, 1.4, [klotz]), null, 'zu hoch');
-  assert.equal(kanteBei({ x: 10.8, z: 11 }, { x: 1, z: 0 }, 1, 1.6, [klotz]), null, 'zu weit weg');
-  assert.equal(kanteBei(vor, { x: 1, z: 0 }, 1, 1.6, [klotz, { ...klotz, id: 'deckel', y: 2.2, dicke: 0.2, b: 2 }]), null, 'kein Platz für den Kopf');
+  const klotz: Flaeche = { id: 'klotz', x: 14.5, z: 6, b: 1, t: 1, y: 1.5, dicke: 1.5, deckt: false };
+  const vor = { x: 13.7, z: 6 }, fest = [...FEST, klotz];
+  assert.equal(kanteBei(vor, { x: 1, z: 0 }, 1, 1.6, fest)?.y, 1.5);
+  assert.equal(kanteBei(vor, { x: -1, z: 0 }, 1, 1.6, fest), null, 'schaut weg');
+  assert.equal(kanteBei(vor, { x: 1, z: 0 }, 1, 1.4, fest), null, 'zu hoch');
+  assert.equal(kanteBei({ x: 13.3, z: 6 }, { x: 1, z: 0 }, 1, 1.6, fest), null, 'zu weit weg');
+  assert.equal(kanteBei(vor, { x: 1, z: 0 }, 1, 1.6, [...fest, { ...klotz, id: 'deckel', y: 2.2, dicke: 0.2, b: 2 }]), null, 'kein Platz für den Kopf');
 });
 
-test('Bauen: an jeder Kante, aber nicht auf Gleis, Möbeln, Gläsern oder im Leeren', () => {
-  const ja: [BauwerkArt, BauOrt][] = [
-    ['leiter', ort(9.2, 0, 6, 1, 2.5)], ['leiter', ort(6, 0, 2.6, 2, 2.5)], ['leiter', ort(2, 2.5, 3.3, 2, 2.5)],
-    // Von E2 auf den Rand: der Weg, den es nur gebaut gibt.
-    ['leiter', ort(12, 5, 0.9, 2, 2.5)], ['leiter', ort(0.9, 5, 1.8, 3, 2.5)],
-    ['hakenseil', ort(7, 2.5, 0.9, 2, 5)], ['sprungfeder', ort(12, 5, 1.2, 0)], ['blinklampe', ort(12, 2.5, 7, 0)],
-    ['pappdach', ort(12, 0, 10.7, 0)],
-  ];
-  for (const [art, o] of ja) assert.ok(passt(art, o), `${art} bei ${o.x} ${o.y} ${o.z}`);
-  const nein: [BauwerkArt, BauOrt, string][] = [
-    ['leiter', ort(9.2, 0, 6, 3, 2.5), 'keine Kante in dieser Richtung'], ['leiter', ort(9.2, 0, 6, 1, 2), 'falsche Höhe'],
-    ['leiter', ort(6, 0, 2.6, 2, 5), 'zu hoch für eine Leiter'], ['sprungfeder', ort(12, 0, 9, 0), 'auf dem Gleis'],
-    ['sprungfeder', ort(4, 1.8, 10.8, 0), 'auf dem Glas'], ['blinklampe', ort(6, 1, 11, 0), 'in der Luft'],
-    ['sprungfeder', ort(0.1, 0, 11, 0), 'in der Wand'],
-    ['sprungfeder', ort(4, 0, 9.9, 0), 'im Glas'], ['pappdach', ort(5, 0, 5.5, 0), 'im Möbel'],
-  ];
-  for (const [art, o, grund] of nein) assert.ok(!passt(art, o), `${art}: ${grund}`);
-  const lampe = { art: 'blinklampe' as const, ort: ort(12, 2.5, 7, 0) };
-  assert.ok(!passt('sprungfeder', ort(12.3, 2.5, 7, 0), [lampe]), 'besetzt');
-  assert.ok(passt('sprungfeder', ort(13.3, 2.5, 7, 0), [lampe]));
-});
-
-test('jedes Bauwerk findet in der Arena reichlich Plätze, auf den Rand kommt man mit vieren davon (Leiter, Seil, Rampe, Korb)', () => {
-  const zahl = {} as Record<BauwerkArt, number>, rand = {} as Record<string, number>;
-  for (const art of BAUWERKE) {
-    zahl[art] = 0;
-    for (const y of [0, 2.5, 5]) for (let x = 0.4; x < 24; x += 0.4) for (let z = 0.3; z < 12; z += 0.4) for (const v of [0, 1, 2, 3] as const) {
-      for (const h of art === 'sprungfeder' || art === 'blinklampe' || art === 'pappdach' ? [0] : [2.5, 5, 7.5]) {
-        if (!passt(art, ort(x, y, z, v, h))) continue;
-        zahl[art]++;
-        if (y + h === RAND.y) rand[art] = (rand[art] ?? 0) + 1;
-      }
-    }
+test('das Wegenetz verbindet jeden Raum und jeden Ausgang, und kein Knoten steckt in etwas', () => {
+  const { knoten } = netz(), gesehen = new Set<number>([knoten.find((k) => k.raum === 'start' && k.verdeckt)!.nr]), offen = [...gesehen];
+  while (offen.length) for (const k of knoten[offen.pop()!]!.kanten) if (!gesehen.has(k.nach)) { gesehen.add(k.nach); offen.push(k.nach); }
+  for (const raum of RAUMNAMEN) assert.ok(knoten.some((k) => k.raum === raum && gesehen.has(k.nr)), raum);
+  for (const d of DURCHGAENGE) assert.ok(knoten.some((k) => gesehen.has(k.nr) && Math.hypot(k.x - d.a.x, k.z - d.a.z) < 0.6 && Math.abs(k.y - d.a.y) < 0.1), d.art);
+  for (const k of knoten) {
+    assert.ok(istFrei(k.x, k.y, k.z) && FEST.some((f) => f.y === k.y && liegtUeber(f, k.x, k.z)));
+    assert.ok(WAENDE.every((w) => kreisGegen(k.x, k.z, MENSCH.radius, w) === null));
   }
-  for (const art of BAUWERKE) assert.ok(zahl[art] >= 20, `${art}: ${zahl[art]} Plätze`);
-  for (const art of ['leiter', 'hakenseil', 'rampe', 'ballonkorb']) assert.ok((rand[art] ?? 0) >= 5, `${art} auf den Rand: ${rand[art] ?? 0}`);
-});
-
-test('der Automat ist zu hoch zum Greifen, sonst wäre er eine Treppe nach E2', () => {
-  assert.ok(AUTOMAT.h > 1.7);
-  assert.equal(GLAESER.length, 2);
 });
