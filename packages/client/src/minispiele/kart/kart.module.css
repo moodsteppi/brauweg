@@ -1,14 +1,16 @@
 /* Probe des Pinguin-Kartrennens (ProbeKart.tsx). Schrift und Gold wie die neue Startseite. */
-/* Auch am Joystick selbst: Das Handy als Lenkrad (broremote/kart/KartController.tsx) zeigt ihn ohne `.seite` drumherum.
-   Fehlt das Gold, ist der Verlauf ungültig und vom Knauf bleibt nur der Schatten (25.12.2026). */
+/* Auch ohne `.seite` drumherum: `.werte` trägt die Kart-Bühne am Fernseher (broremote/kart/KartArena.tsx), sonst stand
+   das Endblatt dort in fremder Schrift und ohne Gold. Der Joystick bringt sie selbst mit, weil das Handy als Lenkrad
+   (KartController.tsx) nur ihn zeigt: Fehlt das Gold, bleibt vom Knauf nur der Schatten (25.12.2026). */
 .seite,
+.werte,
 .knaufRing {
   --k-gold: #ffd75a;
   --k-gold-tief: #e9a91a;
-}
-.seite {
   --k-anz: 'Lilita One', system-ui, sans-serif;
   --k-txt: 'Nunito Variable', 'Nunito', system-ui, sans-serif;
+}
+.seite {
   position: fixed;
   inset: 0;
   overflow: hidden;
@@ -728,15 +730,21 @@
   background: linear-gradient(180deg, rgba(58, 34, 12, 0.94), rgba(30, 17, 6, 0.96));
   box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
   text-align: center;
+  color: #fff;
+  font-family: var(--k-txt);
 }
-.blatt h1 {
+/* Doppelte Klasse: In BroRemote greift auch `.br-seite h1` bzw. `.br-seite p`, und bei gleichem Gewicht entschiede die
+   Reihenfolge, in der die Stylesheets geladen wurden. */
+.blatt.blatt h1 {
   margin: 2px 0 6px;
+  line-height: 1.2;
+  letter-spacing: normal;
   font-family: var(--k-anz);
   font-weight: 400;
   font-size: 34px;
   color: var(--k-gold);
 }
-.oben {
+.oben.oben {
   margin: 0;
   font-size: 11px;
   font-weight: 800;
@@ -1000,7 +1008,7 @@
   display: flex;
   flex-direction: column;
 }
-.cupblatt h1 {
+.cupblatt.cupblatt h1 {
   font-size: 26px;
   margin: 0 0 2px;
 }
@@ -1204,7 +1212,7 @@
     overflow-y: auto;
     padding: 16px 18px;
   }
-  .blatt h1 {
+  .blatt.blatt h1 {
     font-size: 28px;
   }
   /* Der Los-Knopf bleibt sichtbar, auch wenn das Blatt rollen muss. */
