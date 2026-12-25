@@ -89,6 +89,8 @@ export const SAMMELN = {
   jeArt: 1,
   /** Je Runde bis zu so viele Sekunden Vorliebe je Bauwerk, damit nicht jede Runde gleich verläuft und nicht immer das Seil gewinnt. */
   laune: 40,
+  /** Unter mehreren Plätzen für dasselbe Bauwerk zählt jeder Meter, den er höher liegt, so viel: Er fängt unten an. */
+  jeHoehe: 1.6,
   /** Für jedes, das schon stand und wieder weg ist. */
   schonGehabt: 12,
 } as const;

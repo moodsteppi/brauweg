@@ -87,7 +87,7 @@ function platzFuer(art: HinausArt, { m, s, k }: Bild, karte: Karte, egalWohin = 
   for (const p of bauplaetze()) {
     if (p.art !== art || (!egalWohin && !fuehrtHinaus(p)) || karte.dauer[p.knoten] === Infinity || (m.schlecht.get(schluessel(p.ort)) ?? 0) > k.zeit) continue;
     const gestoert = [...s.bauwerke, ...s.baustellen].some((b) => Math.abs(b.ort.y - p.ort.y) < 3 && weit(b.ort, p.ort) < 1.6);
-    const wert = (egalWohin ? karte.dauer[p.knoten]! : p.ort.y * 1.6 + Math.abs(p.ort.x - 9.3) * 0.3) + (gestoert ? 20 : 0);
+    const wert = (egalWohin ? karte.dauer[p.knoten]! : p.ort.y * SAMMELN.jeHoehe + Math.abs(p.ort.x - 9.3) * 0.3) + (gestoert ? 20 : 0);
     if (!beste || wert < beste.wert - 1e-9) beste = { ort: p.ort, knoten: p.knoten, wert };
   }
   return beste;

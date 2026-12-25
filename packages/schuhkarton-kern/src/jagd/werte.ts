@@ -13,7 +13,8 @@ export const EREIGNISSE_MERKEN = 200;
 
 export const RUNDE = { dauer: 360, endspurt: 60, /** Nachschub im Endspurt so viel schneller. */ endspurtFaktor: 2 } as const;
 
-const JE_ZAHL: Record<Menschenzahl, Omit<Zahlen, 'menschen'>> = {
+/** Je Besetzung. Exportiert, damit das Messwerkzeug auch diese Zahlen für einen Lauf umstellen kann. */
+export const JE_ZAHL: Record<Menschenzahl, Omit<Zahlen, 'menschen'>> = {
   1: { muessenEntkommen: 1, glasDauer: 12 },
   2: { muessenEntkommen: 1, glasDauer: 25 },
   3: { muessenEntkommen: 2, glasDauer: 25 },
