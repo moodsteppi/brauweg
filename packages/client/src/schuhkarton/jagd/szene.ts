@@ -10,7 +10,7 @@ import {
   type Material, type Mesh, MeshBasicMaterial, Object3D, PCFShadowMap, PerspectiveCamera, Scene, Vector3, WebGLRenderer,
 } from 'three';
 
-import { HANDSTART, INNEN, KLAPPEN, richtungVon } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { HANDSTART, INNEN, KLAPPEN, richtungVon, zugFlaechen } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { BauOrt, BauwerkArt, EreignisSicht, Punkt3, Rolle, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { ZUG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
@@ -58,6 +58,8 @@ const GEDULD = 200;
 /** So schnell zieht sich der Arm des Alien zurück und wieder vor (je Sekunde). Vor muss er da sein, ehe die Hand zupackt. */
 const ARM_WEG = 4, ARM_DA = 14;
 const VORLAUF = 15;
+/** Die Orte der anderen kommen auf Millimeter gerundet: Wer auf der Kante steht, steht trotzdem noch auf der Lok oder dem Wagen. */
+const AUF_KANTE = 0.01;
 /** Beide Stoffe der Bauwerke: Vorschau und fertig. */
 const LAGEN = ['geist_passt', 'fertig'] as const;
 
@@ -412,11 +414,11 @@ export class Szene {
     nachschub.automat(this.uhr < this.automatBis ? 'wirft' : n.automat.arbeitet ? 'rattert' : 'steht');
   }
 
-  /** Fährt der Zug im Bild weiter vorn als in der angezeigten Sicht, muss alles mit, was darauf liegt. */
-  private zugversatz(b: Ablaufbild, wagen: number): { x: number; z: number } {
+  /** Fährt der Zug im Bild weiter vorn als in der angezeigten Sicht, muss alles mit, was darauf liegt. `nr` wie in zugorte(), 0 ist die Lok. */
+  private zugversatz(b: Ablaufbild, nr: number): { x: number; z: number } {
     const o = b.von.nachschub.zug.strecke, n = b.bis.nachschub.zug.strecke, gezeigt = Math.abs(n - o) > 2 ? n : mische(o, n, b.t);
     if (Math.abs(gezeigt - b.zugStrecke) < 1e-4) return { x: 0, z: 0 };
-    const da = zugorte(b.zugStrecke)[wagen + 1]!, war = zugorte(gezeigt)[wagen + 1]!;
+    const da = zugorte(b.zugStrecke)[nr]!, war = zugorte(gezeigt)[nr]!;
     return { x: da.x - war.x, z: da.z - war.z };
   }
 
@@ -425,7 +427,7 @@ export class Szene {
     this.vorrat.teile.zustand(b.bis.teile.map((t) => {
       const alt = b.von === b.bis ? undefined : b.von.teile.find((e) => e.id === t.id);
       const f = !alt || Math.hypot(t.x - alt.x, t.y - alt.y, t.z - alt.z) > 1.5 ? 1 : b.t, a = alt ?? t;
-      const s = t.wagen === null ? { x: 0, z: 0 } : this.zugversatz(b, t.wagen);
+      const s = t.wagen === null ? { x: 0, z: 0 } : this.zugversatz(b, t.wagen + 1);
       const ort = { id: t.id, art: t.art, x: mische(a.x, t.x, f) + s.x, y: mische(a.y, t.y, f), z: mische(a.z, t.z, f) + s.z };
       if (!t.blinkt) return ort;
       // Der Server sagt nur, DASS es bald verschwindet; wie weit das Blinken ist, zählt jedes Gerät ab da selbst.
@@ -448,12 +450,17 @@ export class Szene {
     });
   }
 
+  /** Wer gerade mitfährt und worauf, `nr` wie in zugorte(). */
+  private mitfahrer = new Map<number, number>();
   private stelleMenschen(b: Ablaufbild, dt: number): void {
-    const zug = b.bis.nachschub.zug.strecke, orte = zugorte(zug);
-    this.figuren.stelle(b, dt, (id) => this.alien.haelt(id), (id) => kletterArt(b.bis, id), (x, y, z) => {
-      if (Math.abs(y - 0.5) > 0.15) return null;
-      for (let i = 0; i < ZUG.wagen; i++) if (Math.hypot(orte[i + 1]!.x - x, orte[i + 1]!.z - z) < 0.7) return this.zugversatz(b, i);
-      return null;
+    const zug = zugFlaechen(b.bis.nachschub.zug), bisher = this.mitfahrer, jetzt = this.mitfahrer = new Map<number, number>();
+    this.figuren.stelle(b, dt, (id) => this.alien.haelt(id), (id) => kletterArt(b.bis, id), ({ id, x, y, z, zustand }) => {
+      const k = zug.find((e) => Math.abs(y - e.y) <= 0.15 && Math.abs(x - e.x) <= e.b / 2 + AUF_KANTE && Math.abs(z - e.z) <= e.t / 2 + AUF_KANTE);
+      // Wer auf dem Zug hochspringt, fliegt mit dessen Tempo weiter und bleibt über ihm.
+      const nr = k ? (k.id === 'lok' ? 0 : Number(k.id.slice('wagen-'.length)) + 1) : zustand === 'springt' || zustand === 'faellt' ? bisher.get(id) : undefined;
+      if (nr === undefined) return null;
+      jetzt.set(id, nr);
+      return this.zugversatz(b, nr);
     }, this.eigeneZeigen, gebautIn(b.bis).flaechen);
     if (!this.flecken) return;
     const l = this.figuren.flecken;

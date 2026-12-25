@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { AUTOMAT, BAHNHOF, GLAESER, GLEIS_LAENGE, KNOPF_PLAETZE, WAGENMASS, gleisOrt, istFrei, zugFlaechen } from '../src/jagd/arena.js';
+import { AUTOMAT, BAHNHOF, GLAESER, GLEIS_LAENGE, KNOPF_PLAETZE, LOKMASS, WAGENMASS, gleisOrt, istFrei, zugFlaechen } from '../src/jagd/arena.js';
 import { menschSchritt, umfeldFuer } from '../src/jagd/bewegung.js';
 import { automatMit } from '../src/jagd/nachschub/automat.js';
 import { naechstesTeil } from '../src/jagd/nachschub/lager.js';
@@ -269,6 +269,28 @@ beide('Mitfahren: das Gerät sagt eine halbe Sekunde voraus exakt voraus, auch b
   }
   assert.ok(unterwegs > 900, `nur ${unterwegs} Takte auf dem Zug`);
   assert.ok(r.welt.nachschub.zug.strecke > 2 * GLEIS_LAENGE, 'und der Zug fuhr');
+});
+
+beide('Mitfahren auf der Lok: Ganz vorn bleibt man zwei Runden lang oben, und das Gerät sagt jeden Takt davon richtig voraus', () => {
+  const { r, wer: [f] } = buehne(), erwartet = new Map<number, Lauffigur>(), voraus = 10;
+  r.schritt();
+  const lok = zugFlaechen(r.welt.nachschub.zug).at(-1)!;
+  versetze(f!, { x: lok.x + 0.58, y: LOKMASS.h, z: lok.z + 0.3 });
+  for (let i = 0; i < 820; i++) {
+    const s = JSON.parse(JSON.stringify(r.sichtFuer(1))) as Sicht;
+    let figur = s.ich.figur!, { zug } = s.nachschub, { zeit } = s;
+    for (let n = 1; n <= voraus; n++) {
+      zeit = Math.round((zeit + DT) * 1000) / 1000;
+      zug = zugSchritt(zug, zeit, DT, s.uhr.phase === 'endspurt');
+      figur = menschSchritt(figur, E(), umfeldFuer({ ...s, zeit, nachschub: { zug } }, 0), DT).figur;
+    }
+    erwartet.set(s.takt + voraus, figur);
+    r.schritt();
+    assert.ok(f!.amBoden && f!.y === LOKMASS.h, `heruntergefallen bei ${r.welt.zeit}`);
+    const vorhergesagt = erwartet.get(r.welt.takt);
+    if (vorhergesagt) for (const n of ['x', 'y', 'z', 'vx', 'vz'] as const) nah(vorhergesagt[n], f![n], 1e-9);
+  }
+  assert.ok(r.welt.nachschub.zug.strecke >= 2 * GLEIS_LAENGE, 'und der Zug fuhr');
 });
 
 beide('Weggeschoben: das Gerät sagt auch das eine halbe Sekunde vorher bitgleich voraus, gegen Lok, Wagen und Stützen', () => {

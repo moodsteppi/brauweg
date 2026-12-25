@@ -9,7 +9,7 @@
  * dem letzten Stück nach oben. Die Hand reicht dort an ihm vorbei, siehe griffHoehen().
  */
 import type { BauOrt, BauwerkArt, Flaeche, GlasNr, KletterArt, Kletterstelle, Punkt, Punkt3, Rechteck, Viertel, Zug } from './typen.js';
-import { DT, KANTE, KLETTERN, MENSCH } from './werte.js';
+import { DT, KANTE, KLETTERN, MENSCH, ZUG } from './werte.js';
 
 export const INNEN = { x0: 0, x1: 24, z0: 0, z1: 12 } as const;
 /** Schreibtischfläche rundum; bis hierher reicht die Hand. */
@@ -145,15 +145,28 @@ export function gleisOrt(strecke: number): Punkt & { winkel: number } {
     rest -= l;
   }
 }
+/** Meter bis zur nächsten Ecke. Der Bahnhof ist keine. */
+function bisEcke({ x, z, winkel }: Punkt & { winkel: number }): number {
+  const rechts = Math.sin(winkel), vorn = Math.cos(winkel);
+  return Math.abs(rechts) > 0.5 ? Math.abs((rechts > 0 ? GLEIS.x1 : GLEIS.x0) - x) : Math.abs((vorn > 0 ? GLEIS.z1 : GLEIS.z0) - z);
+}
+/**
+ * In der Ecke liegt die Lok von einem Takt zum nächsten quer: Wer vorn oder hinten auf ihr stand, stünde dann neben ihr.
+ * Deshalb rückt er auf dem letzten Meter davor zur Mitte, je Meter Fahrt um so viele Meter.
+ */
+const EINRUECKEN = 0.25;
 /** Wagen und Lok als Flächen, auf denen man mitfährt und die einen zur Seite schieben. Die Lok steht hinten in der Liste. */
 export const zugFlaechen = (zug: Zug): Flaeche[] => {
   const koerper = (id: string, vor: number, quer: number, laengs: number, h: number): Flaeche => {
     const da = gleisOrt(zug.strecke + vor), vorher = gleisOrt(zug.vorher + vor), entlangX = Math.abs(Math.sin(da.winkel)) > 0.5;
     return { id, x: da.x, z: da.z, b: entlangX ? laengs : quer, t: entlangX ? quer : laengs, y: h, dicke: h, deckt: false, vx: (da.x - vorher.x) / DT, vz: (da.z - vorher.z) / DT };
   };
+  // Einen Takt vor der Ecke muss jeder eingerückt sein, der nächste führt schon um sie herum. Gemessen vom Ort vor diesem Takt:
+  // So gilt der enge Platz auch noch in dem Takt um die Ecke, für den, der sich gerade erst hinaufzieht.
+  const spielraum = LOKMASS.quer / 2 + Math.max(0, bisEcke(gleisOrt(zug.vorher + LOKMASS.abstand)) - 2 * ZUG.tempo * DT) * EINRUECKEN;
   return [
     ...zug.wagen.flatMap((w, i) => (w.gehoben ? [] : [koerper(`wagen-${i}`, -i * WAGENMASS.abstand, WAGENMASS.b, WAGENMASS.b, WAGENMASS.h)])),
-    koerper('lok', LOKMASS.abstand, LOKMASS.quer, LOKMASS.laengs, LOKMASS.h),
+    { ...koerper('lok', LOKMASS.abstand, LOKMASS.quer, LOKMASS.laengs, LOKMASS.h), spielraum },
   ];
 };
 

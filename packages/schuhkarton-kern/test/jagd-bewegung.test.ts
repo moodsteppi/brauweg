@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { GLEIS_LAENGE, INNEN, KLETTERSTELLEN, RAND, STARTPLAETZE, gleisOrt, grundriss, istFrei, passt, richtungVon, zugFlaechen } from '../src/jagd/arena.js';
+import { GLEIS_LAENGE, INNEN, KLETTERSTELLEN, LOKMASS, RAND, STARTPLAETZE, gleisOrt, grundriss, istFrei, passt, richtungVon, zugFlaechen } from '../src/jagd/arena.js';
 import { Eingabepuffer, lauffigurVon, menschSchritt, neueLauffigur, umfeldFuer } from '../src/jagd/bewegung.js';
 import { zugSchritt } from '../src/jagd/nachschub/zug.js';
 import type { Eingabe, Flaeche, Lauffigur, Zug } from '../src/jagd/typen.js';
-import { DT, KLETTERN, MENSCH } from '../src/jagd/werte.js';
+import { DT, KANTE, KLETTERN, MENSCH, ZUG } from '../src/jagd/werte.js';
 import { zufallAus } from '../src/zufall.js';
 import { E, fehlerhaft, klotz, runde, spiele, umfeld } from './jagd-hilfe.js';
 
@@ -167,6 +167,52 @@ test('auf dem Zug fährt man eine ganze Runde mit, auch um die Ecken', () => {
   assert.ok(s.verlauf.every((f) => f.y === 0.5), 'heruntergefallen');
   nah(s.f.x, start.x, 0.3);
   nah(s.f.z, start.z, 0.3);
+});
+
+/** Strecke der Lokmitte an den vier Ecken des Gleises. */
+const ECKEN = [10, 15.5, 35.5, 41];
+/** Wo man auf der Lok steht, wenn ihre Mitte so weit gefahren ist, in Metern in Fahrtrichtung und quer dazu. */
+const aufLok = (strecke: number, laengs: number, quer: number, y: number = LOKMASS.h): { x: number; y: number; z: number } => {
+  const g = gleisOrt(strecke), vx = Math.sin(g.winkel), vz = Math.cos(g.winkel);
+  return { x: g.x + vx * laengs + vz * quer, y, z: g.z + vz * laengs - vx * quer };
+};
+
+test('wer still auf der Lok steht, bleibt an jeder Stelle oben, auch um die Ecken, und rückt davor nur sacht zur Mitte', () => {
+  for (const ecke of ECKEN) for (const laengs of [-0.6, -0.45, 0, 0.45, 0.6]) for (const quer of [-0.33, 0, 0.33]) {
+    let strecke = ecke - 2, f = neueLauffigur(aufLok(strecke, laengs, quer)), auf: { x: number; z: number } | null = null;
+    for (let i = 0; i < 30; i++) {
+      strecke += ZUG.tempo * DT;
+      const u = umfeld(zugFlaechen(zugBei(strecke - LOKMASS.abstand, ZUG.tempo))), lok = u.flaechen.at(-1)!, was = `Ecke ${ecke}, ${laengs} vor und ${quer} neben der Mitte, Takt ${i}`;
+      f = menschSchritt(f, E(), u, DT).figur;
+      assert.ok(f.amBoden && f.y === LOKMASS.h, `${was}: heruntergefallen`);
+      assert.equal(fehlerhaft(f, u.flaechen), null, was);
+      // Wer hier abspringt, nimmt nur das Tempo des Zugs mit, nicht das Einrücken.
+      nah(f.vx, lok.vx!, 1e-9, was);
+      nah(f.vz, lok.vz!, 1e-9, was);
+      const jetzt = { x: f.x - lok.x, z: f.z - lok.z };
+      if (auf) assert.ok(Math.hypot(jetzt.x - auf.x, jetzt.z - auf.z) <= 0.04, `${was}: ein Satz`);
+      auf = jetzt;
+    }
+  }
+});
+
+test('der Bahnhof ist keine Ecke: Vorn auf der Lok bleibt man dort stehen, wo man steht', () => {
+  let strecke = GLEIS_LAENGE - 2;
+  const start = aufLok(strecke, 0.6, 0.3), n = 30;
+  const s = spiele(start, n, () => E(), () => { strecke += ZUG.tempo * DT; return umfeld(zugFlaechen(zugBei(strecke - LOKMASS.abstand, ZUG.tempo))); });
+  nah(s.f.x - start.x, n * ZUG.tempo * DT, 1e-6);
+  nah(s.f.z, start.z, 1e-6);
+});
+
+test('wer sich vor der Ecke auf die Lok zieht, steht danach oben', () => {
+  // 0,1 m vorher beginnt es im letzten Takt vor der Ecke, dann liegt die Lok schon im nächsten quer.
+  for (const ecke of ECKEN) for (const laengs of [-0.5, 0.5]) for (const davor of [0.5, 0.1]) {
+    let strecke = ecke - davor;
+    const von = aufLok(strecke, laengs, 0.6, 0.3), nach = aufLok(strecke, laengs, 0.1);
+    const f: Lauffigur = { ...neueLauffigur(von), amBoden: false, zustand: 'zieht_hoch', hochzug: { von, nach, rest: KANTE.dauer, dauer: KANTE.dauer, auf: 'lok' } };
+    const s = spiele(f, 15, () => E(), () => { strecke += ZUG.tempo * DT; return umfeld(zugFlaechen(zugBei(strecke - LOKMASS.abstand, ZUG.tempo))); });
+    assert.ok(s.f.hochzug === null && s.f.amBoden && s.f.y === LOKMASS.h, `${davor} m vor der Ecke ${ecke}, ${laengs}: ${s.f.y} m`);
+  }
 });
 
 test('wer still auf dem Gleis steht, wird zur Seite geschoben statt vor dem Zug her: höchstens 2,5 m, ohne Schaden, überall', (t) => {

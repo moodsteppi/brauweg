@@ -2,9 +2,10 @@
 import type { Material, Mesh, Object3D, PerspectiveCamera, Vector2, Vector4 } from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { gleisOrt, LOKMASS, WAGENMASS } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import type { Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { DT } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { DT, ZUG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 interface Uniformen { uFreiFigur: { value: Vector4 }; uFreiHand: { value: Vector4 }; uFreiNah: { value: Vector2 } }
 
@@ -179,6 +180,55 @@ describe('Ballonkorb', () => {
     b.bild(b.alt, 5);
     expect(abreissen).toHaveBeenCalledTimes(1);
     expect(abreissen).toHaveBeenCalledWith({ x: ORT.x, y: 4, z: ORT.z }, { boden: 3 });
+  });
+});
+
+describe('Mitspieler auf dem fahrenden Zug', () => {
+  /** `platz` wie in zugorte(): 0 ist die Lok, dann die Wagen. */
+  it.each([
+    ['mitten auf der Lok', 0, 0, 0, 1, 0], ['vorn auf der Lok', 0, 0.58, 0.3, 1, 0], ['hinten auf der Lok', 0, -0.58, -0.3, 1, 0],
+    ['hinten auf dem ersten Wagen', 1, -0.38, 0.38, 1, 0], ['hinten auf dem letzten Wagen', 3, -0.38, -0.38, 1, 0],
+    // So weit daneben kann das Runden den schieben, der genau auf der Kante steht.
+    ['einen halben Millimeter neben der Kante der Lok', 0, 0.6005, 0.3, 1, 0],
+    // Lok und Wagen fahren hier in verschiedene Richtungen, jeder muss mit seinem mit.
+    ['auf der Lok, sie ist schon um die Ecke', 0, 0.1, 0.3, 6.5, 0], ['auf dem ersten Wagen, die Lok ist schon um die Ecke', 1, 0.1, 0.3, 6.5, 0],
+    ['auf der Lok, gerade hochgesprungen', 0, 0.3, 0.1, 1, 0.9],
+  ])('%s: ist im Bild an derselben Stelle wie im Spiel', (_, platz, dx, dz, start, sprung) => {
+    const vor = platz === 0 ? LOKMASS.abstand : (1 - platz) * WAGENMASS.abstand;
+    let strecke = start, takt = 0;
+    const b = buehne('mensch', (s) => {
+      strecke += ZUG.tempo * DT;
+      s.nachschub.zug = { ...s.nachschub.zug, strecke, vorher: strecke - ZUG.tempo * DT, zustand: 'faehrt' };
+      const g = gleisOrt(strecke + vor);
+      const oben = sprung > 0 && ++takt > 15;
+      s.menschen.push({ ...s.menschen[0]!, id: 1, x: g.x + dx, y: (platz === 0 ? LOKMASS.h : WAGENMASS.h) + (oben ? sprung : 0), z: g.z + dz, amBoden: !oben, zustand: oben ? 'springt' : 'steht' });
+    });
+    const szene = b.alt as unknown as { vorrat: Jagdvorrat; figuren: { gruppeVon(id: number): Object3D | null }; zeichne(ms: number): void };
+    const zug = vi.spyOn(szene.vorrat.nachschub, 'zug');
+    b.bild(b.alt, 20);
+    // Ein Bild zwischen zwei Sichten: Da hängt die gezeigte Figur noch hinter dem Ort zurück, den der Kern zuletzt nannte.
+    const jetzt = performance.now() + (DT * 1000) / 2;
+    vi.spyOn(performance, 'now').mockImplementation(() => jetzt);
+    szene.zeichne(jetzt);
+    const wagen = zug.mock.lastCall![0]![platz]!, figur = szene.figuren.gruppeVon(1)!.position, sicht = gleisOrt(strecke + vor);
+    // Der Zug ist im Bild schon weiter als die Sicht, die gerade gezeigt wird. Sonst prüfte das hier nichts.
+    expect(Math.hypot(wagen.x - sicht.x, wagen.z - sicht.z)).toBeGreaterThan(0.1);
+    expect(figur.x - wagen.x).toBeCloseTo(dx, 2);
+    expect(figur.z - wagen.z).toBeCloseTo(dz, 2);
+  });
+
+  it('wer nur über den Zug hinwegspringt, wird im Bild nicht mitgezogen', () => {
+    let strecke = 1;
+    const ort = { x: gleisOrt(1 + 20 * ZUG.tempo * DT + LOKMASS.abstand).x, y: LOKMASS.h + 0.25, z: gleisOrt(0).z };
+    const b = buehne('mensch', (s) => {
+      strecke += ZUG.tempo * DT;
+      s.nachschub.zug = { ...s.nachschub.zug, strecke, vorher: strecke - ZUG.tempo * DT, zustand: 'faehrt' };
+      s.menschen.push({ ...s.menschen[0]!, id: 1, ...ort, amBoden: false, zustand: 'springt' });
+    });
+    b.bild(b.alt, 20);
+    const figur = (b.alt as unknown as { figuren: { gruppeVon(id: number): Object3D | null } }).figuren.gruppeVon(1)!.position;
+    expect(figur.x).toBeCloseTo(ort.x, 3);
+    expect(figur.z).toBeCloseTo(ort.z, 3);
   });
 });
 
