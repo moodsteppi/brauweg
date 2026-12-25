@@ -211,7 +211,9 @@
 .bt-garagenfach summary { cursor:pointer; font-weight:800; color:#c4e6de; }
 .bt-garagenfach .bt-garage { padding:12px; margin-bottom:0; }
 .bt-startzeile img { border-radius:50%; }
-@media(max-width:640px) { .bt-karte .bt-kartenbild { height:100%; aspect-ratio:auto; min-height:145px; } }
+/* Muss hinter der auto-fit-Regel oben stehen: Sonst gewinnt sie auch am Handy, und Bild (40 %) neben Text (60 %)
+   teilen sich eine halbe Spalte — der Text lief rechts aus der Karte. */
+@media(max-width:640px) { .bt-kartenraster { grid-template-columns:1fr; } .bt-karte .bt-kartenbild { height:100%; aspect-ratio:auto; min-height:145px; } }
 
 /* Die Anzeigen liegen im freien Himmel. So beginnt die Landschaft direkt unter
    der Verbindung, statt erst nach drei großen Kopfzeilen. Am Handy bleibt sie frei. */

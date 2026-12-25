@@ -246,7 +246,8 @@ export default function KartArena(p: Eigenschaften): React.JSX.Element {
         </div>
       )}
       {ende && (
-        <div className={stil.blatt} data-unten="" style={{ position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%,-50%)', maxWidth: 520, width: '90%' }}>
+        /* bottom:auto, weil data-unten sonst seinen unteren Rand mitbringt: Die Tafel endete am Handy vor der letzten Zeile. */
+        <div className={stil.blatt} data-unten="" style={{ position: 'absolute', left: '50%', top: '50%', bottom: 'auto', transform: 'translate(-50%,-50%)', maxWidth: 520, width: '90%' }}>
           <p className={stil.oben}>BroRemote · {streckenName(r.strecke.plan)}</p>
           <h1>{t('broremote.kart.tv.zieleinlauf')}</h1>
           <Ergebnisliste zeilen={zeilenAusRennen(r).map((z, i) => ({ ...z, ich: sitze.includes(i) }))} />
