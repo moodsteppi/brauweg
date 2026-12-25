@@ -1,8 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
+import { setzeSprachwahl } from '../i18n';
 import { dauer, kurz, sekunden } from './zahlen';
 
 describe('Manufaktur-Zahlen', () => {
+  afterEach(() => setzeSprachwahl('de'));
+
   it('zeigt ganze Zahlen, ab Mio. höchstens eine Nachkommastelle', () => {
     expect(kurz(0)).toBe('0');
     expect(kurz(12.5)).toBe('12');
@@ -32,5 +35,14 @@ describe('Manufaktur-Zahlen', () => {
     expect(dauer(30)).toBe('1 Min.');
     expect(dauer(3600)).toBe('1 Std.');
     expect(dauer(11_520)).toBe('3 Std. 12 Min.');
+  });
+
+  it('zeigt auf Englisch dieselben Werte mit englischen Trennern und Einheiten', () => {
+    setzeSprachwahl('en');
+    expect([0, 1240, 9999.9, 12_345, 999_999, 3_499_999, 34_900_000, 1.2e9, 5e12, 1e15, 7.5e18].map(kurz)).toEqual([
+      '0', '1,240', '9,999', '12K', '999K', '3.4M', '34M', '1.2B', '5T', '1 aa', '7.5 ab',
+    ]);
+    expect([4, 3.94, 13.3].map(sekunden)).toEqual(['4 sec', '3.9 sec', '13 sec']);
+    expect([30, 3600, 11_520].map(dauer)).toEqual(['1 min', '1 hr', '3 hr 12 min']);
   });
 });
