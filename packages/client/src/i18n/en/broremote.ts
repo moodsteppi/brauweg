@@ -384,7 +384,7 @@ export default {
   'broremote.kart.kreisel': 'Item roulette',
   'broremote.kart.keinItem': 'No item',
   'broremote.kart.kippen': 'Hold your phone sideways and tilt it like a steering wheel.',
-  'broremote.kart.driftHilfe': 'hold · at the start: rocket start',
+  'broremote.kart.driftHilfe': 'hold · press on “1”: rocket start',
   'broremote.kart.bremse': 'Brake',
   'broremote.kart.itemHilfe': 'with brake: throw behind',
 

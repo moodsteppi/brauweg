@@ -61,6 +61,7 @@ export default {
 
   // Am Filz.
   'poker.du': 'Du',
+  'poker.auswertung.du': '(du)',
   'poker.platz': 'Platz {nr}',
   'poker.duBistDran': 'Du bist dran',
   'poker.ueberlegt': '{name} überlegt…',

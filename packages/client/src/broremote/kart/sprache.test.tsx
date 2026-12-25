@@ -64,6 +64,8 @@ describe('Fernseher', () => {
   it('vom Start bis zum Zieleinlauf', () => {
     expect(streckeZumSeed(1)).toBe('wolkeninsel');
     aufbauen([bro('anna', 'Anna'), bro('bert', 'Bert', false)]);
+    // Wer fehlt, wird erst nach dem ersten Zeichnen zum Bot; im Spiel stößt die Bühne das nächste selbst an.
+    zeichnen(() => undefined);
     istEnglisch('Penguin kart race on the TV', 'Anna', 'Lap 1/3', 'Phone offline · Bot driving', 'Back to the lobby');
     zeichnen((r) => { r.zeit = 0.2; });
     istEnglisch('Go!');
@@ -92,7 +94,7 @@ describe('Handy als Lenkrad', () => {
     zeige({ phase: 'countdown' });
     istEnglisch('Go!');
     zeige();
-    istEnglisch('Place 2 · Lap 1/3', 'No item', 'hold · at the start: rocket start', 'Brake', 'with brake: throw behind');
+    istEnglisch('Place 2 · Lap 1/3', 'No item', 'hold · press on “1”: rocket start', 'Brake', 'with brake: throw behind');
     zeige({ item: 'kreisel' });
     istEnglisch('Item roulette');
     zeige({ item: 'oel' });

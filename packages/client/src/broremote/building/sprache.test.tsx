@@ -97,6 +97,10 @@ describe('Bühne', () => {
     ]));
     istEnglisch('Place 2', '4.2 / 16 m', 'Use your item to keep building', 'Anna: tower 4.2 meters high', '∞ supply · 5 placed', '4.2 m',
       'GOAL REACHED', 'Bert, hold your tower!', '1.3 / 3 s', 'Keep building! More on the way.');
+    // Der Schutzring um den Turm nimmt seinen Text aus dem Attribut, das Stylesheet kennt keine Sprache.
+    expect(document.querySelector('.bb-geschuetzt')).toBeNull();
+    await zeige(sicht([bahn({ anker: 3 }), bahn(BERT)]));
+    expect(Array.from(document.querySelectorAll('.bb-geschuetzt'), (el) => el.getAttribute('data-schutz'))).toEqual(['Tower Anchor']);
     // Der Handy-Stand trägt keine Sätze mehr: Jedes Handy spricht seine eigene Sprache.
     expect(privat).toHaveBeenCalled();
     for (const [, p] of privat.mock.calls) expect(p).not.toHaveProperty('hinweis');

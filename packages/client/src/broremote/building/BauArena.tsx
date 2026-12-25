@@ -11,7 +11,7 @@ import { zeichneBahn, setzeBaukameraZurueck } from './zeichnen';
 import { BauWertung } from './BauWertung';
 import { BauVorrat } from './BauVorrat';
 import { bauPrivat } from './privateSicht';
-import { hoeheText, modusText } from './texte';
+import { hoeheText, itemText, modusText } from './texte';
 import './building.css';
 import { messung } from '../messen';
 
@@ -99,7 +99,7 @@ export default function BauArena(p: Eigenschaften): React.JSX.Element {
     }}><BroIcon name="ton" /></button><button className="bb-rund" disabled={ergebnis} aria-label={pause ? t('broremote.buehne.weiterspielen') : t('broremote.buehne.pausieren')} onClick={() => setPause(!pause)}><BroIcon name={pause ? 'start' : 'pause'} /></button><button className="bb-rund bb-kinoknopf" aria-label={kino ? t('broremote.buehne.grossZu') : t('broremote.buehne.grossAuf')} aria-pressed={kino} onClick={() => setKino(k => !k)}><BroIcon name={kino ? 'schliessen' : 'vollbild'} /></button></div>
     <p className="bb-regel">{p.modus === 'rennen' ? t('broremote.bau.tv.regel.rennen') : t('broremote.bau.tv.regel.standfest')}</p>
     <div className={`bb-buehne bb-buehne-${sicht.bahnen.length}`}>
-      {sicht.bahnen.map(b => <article className={`bb-bahn${b.fertig ? ' bb-fertig' : ''}${sicht.gewinner.includes(b.id) ? ' bb-sieger' : ''}${b.anker > 0 ? ' bb-geschuetzt' : ''}`} key={b.id} style={{ '--spielerfarbe': b.farbe } as React.CSSProperties}>
+      {sicht.bahnen.map(b => <article className={`bb-bahn${b.fertig ? ' bb-fertig' : ''}${sicht.gewinner.includes(b.id) ? ' bb-sieger' : ''}${b.anker > 0 ? ' bb-geschuetzt' : ''}`} data-schutz={b.anker > 0 ? itemText('anker', 'name') : undefined} key={b.id} style={{ '--spielerfarbe': b.farbe } as React.CSSProperties}>
         <div className="bb-spielerkopf"><div className="bb-portraet"><img key={`${b.verloren}-${b.effekt}`} className={ergebnis && sicht.gewinner.includes(b.id) ? 'bb-pinguin-sieg' : b.verloren ? 'bb-pinguin-schreck' : 'bb-pinguin-baut'} src="/broremote/baumeister.webp" alt="" /><small aria-label={tf('broremote.bau.platz', { n: b.platz })}>{b.platz}</small></div><div className="bb-spielername"><strong>{b.name}</strong><span>{p.modus === 'standfest' ? `${'♥'.repeat(b.leben)}${'♡'.repeat(3 - b.leben)}` : `${hoeheText(b.hoehe)} / 16 m`}</span><div className="bb-fortschritt" aria-hidden="true"><i style={{ width: `${Math.min(100, (p.modus === 'standfest' ? b.gebaut / REGELN.bauteile : b.hoehe / REGELN.ziel) * 100)}%` }} /></div></div><BauVorrat form={b.naechster} item={b.item} itemIn={b.itemIn} ende={ergebnis || b.fertig} /></div>
         {b.item && !b.platzierung && !ergebnis && !b.fertig && <div className="bb-itempflicht"><BroIcon name="zufall" /> {t('broremote.bau.tv.itemPflicht')}</div>}
         <canvas ref={c => { if (c) bilder.current.set(b.id, c); else bilder.current.delete(b.id); }} aria-label={tf('broremote.bau.tv.turm', { name: b.name, n: hoeheText(b.hoehe) })} />

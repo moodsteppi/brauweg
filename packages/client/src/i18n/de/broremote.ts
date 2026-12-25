@@ -385,7 +385,7 @@ export default {
   'broremote.kart.kreisel': 'Kreisel',
   'broremote.kart.keinItem': 'Kein Item',
   'broremote.kart.kippen': 'Handy quer halten und wie ein Lenkrad kippen.',
-  'broremote.kart.driftHilfe': 'halten · am Start: Raketenstart',
+  'broremote.kart.driftHilfe': 'halten · bei „1“ drücken: Raketenstart',
   'broremote.kart.bremse': 'Bremse',
   'broremote.kart.itemHilfe': 'mit Bremse: nach hinten',
 
