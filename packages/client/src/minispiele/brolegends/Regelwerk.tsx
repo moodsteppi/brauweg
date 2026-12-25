@@ -15,7 +15,7 @@ import { Siegel } from './Siegel';
 import { Tippschicht, Wertmarke, Wirkmarke, Wirkmarken } from './Tipp';
 import { Zeichen } from './Zeichen';
 import { STEINE_HOECHSTENS, STUFEN_REIHE, stufenText } from './elementstand';
-import { faehigkeitWerte, gegenstandMarken } from './karteninfo';
+import { faehigkeitWerte, gegenstandMarken, monsterText } from './karteninfo';
 import { AUTOANGRIFFE, taktWort, weiteWort } from './kern/autoangriff';
 import { ELEMENTE, ELEMENT_REIHE, type Element, VORRAT, elementZeichen } from './kern/elemente';
 import { PLATZ_AB, PLATZ_NAMEN, PLATZ_TASTE, PLATZ_ULT, RANG_MAX, ULT_AB, beschreibe, faehigkeitPer } from './kern/faehigkeiten';
@@ -313,7 +313,7 @@ function Karte(): React.JSX.Element {
                 <h4>
                   {t(`brolegends.monster.${typ}`)} <small>{lager(typ) === 1 ? t('brolegends.buch.mitte') : tf('brolegends.buch.lager', { n: lager(typ) })}</small>
                 </h4>
-                <p>{t(`brolegends.monster.${typ}.text`)}</p>
+                <p>{monsterText(typ)}</p>
                 <p className={stil.teile}>
                   {tf(typ === 'drache' ? 'brolegends.buch.monster.erst' : 'brolegends.buch.monster', { hp: MONSTER[typ].hp, muenzen: LOHN[typ], xp: MONSTER[typ].xp, s: MONSTER[typ].wieder, ab: DRACHE_AB })}
                 </p>

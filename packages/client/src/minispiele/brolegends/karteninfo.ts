@@ -5,11 +5,12 @@
  * Draft, Händler, Übersicht und die Knöpfe im Spiel nehmen dasselbe.
  */
 
-import { t } from '../../i18n';
+import { hatText, t } from '../../i18n';
 import { tf } from '../../i18n/einsetzen';
 import { type Faehigkeit, RANG_MAX, angezeigteWeite, beschreibe, reichweiteWort, wirkzeitWort } from './kern/faehigkeiten';
 import { type Gegenstand, WERT_INFO, WERT_REIHE, plusWert } from './kern/laden';
-import { ziffern } from './kern/texte';
+import { prozent, ziffern } from './kern/texte';
+import { BEUTE, type MONSTER } from './kern/welt';
 import { zahlart } from './kern/wirkarten';
 
 export interface Markenwert {
@@ -29,6 +30,31 @@ const ZAHL = {
   jeSekunde: { zeichen: 'funken', farbe: '#ffb37a', name: () => t('brolegends.kern.karte.jeSekunde'), jeRang: (werte: string) => tf('brolegends.kern.karte.jeSekundeJeRang', { werte }) },
   heilung: { zeichen: 'wa-heilung', farbe: '#7dff9c', name: () => t('brolegends.kern.karte.heilung'), jeRang: (werte: string) => tf('brolegends.kern.karte.heilungJeRang', { werte }) },
 } as const;
+
+/** „dreimal" / „three times": kleine Anzahlen als Wort, darüber mit Ziffer. */
+export function malWort(n: number): string {
+  const key = `brolegends.mal.${n}`;
+  return hatText(key) ? t(key) : tf('brolegends.mal.mehr', { n: ziffern(n) });
+}
+
+/** Was ein erlegtes Monster bringt, in einem Satz. Die Zahlen kommen aus `BEUTE`, nie aus dem Wörterbuch. */
+export function monsterText(typ: keyof typeof MONSTER): string {
+  const { robbe, yeti, drache } = BEUTE;
+  switch (typ) {
+    case 'robbe':
+      return tf('brolegends.monster.robbe.text', { prozent: ziffern(prozent(robbe.heilung)) });
+    case 'yeti':
+      return tf('brolegends.monster.yeti.text', { dauer: ziffern(yeti.dauer), prozent: ziffern(prozent(yeti.faktor - 1)) });
+    case 'drache':
+      return tf('brolegends.monster.drache.text', { prozent: ziffern(prozent(drache.anteil)), mal: malWort(drache.hoechstens) });
+  }
+}
+
+/** Der Hinweis am Drachenfeuer: was je Drache dazukommt und was `stapel` Drachen gerade bringen. */
+export function drachenkraftText(stapel: number): string {
+  const { anteil, hoechstens } = BEUTE.drache;
+  return tf('brolegends.drachenkraft.text', { prozent: ziffern(prozent(anteil)), mal: malWort(hoechstens), n: ziffern(prozent(anteil * stapel)) });
+}
 
 /**
  * Die Wertmarken einer Fähigkeit auf `rang`: Schaden (oder Heilung), Abklingzeit, Wirkzeit, Reichweite.
