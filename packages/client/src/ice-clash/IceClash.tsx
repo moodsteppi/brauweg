@@ -4,11 +4,18 @@ import { api } from "../api";
 import type { Getragen } from "../api";
 import { Pinguin } from "../pinguin";
 import { spiele } from "../klang";
+import { hatText, t } from "../i18n";
+import { tf, tn } from "../i18n/einsetzen";
 import "./ice.css";
 import { EisArena } from "./EisArena";
 import type { Stand } from "./sicht";
 import { useZuletztMelden } from "../zuletzt";
 const farben = ["#4af2dc", "#ffcf63", "#bf9cff", "#ff8da4"];
+/** Absage des Servers. `grund` ist ihre Kennung; ohne Text dazu gilt der mitgeschickte Satz. */
+function fehlertext(n: { text: string; grund?: string }): string {
+  const key = `iceclash.fehler.${n.grund}`;
+  return hatText(key) ? t(key) : n.text;
+}
 export default function IceClash() {
   const [stand, setStand] = useState<Stand | null>(null),
     [avatar, setAvatar] = useState<Getragen>({}),
@@ -23,7 +30,7 @@ export default function IceClash() {
       }
     }),
     [name, setName] = useState(
-      () => localStorage.getItem("ice-name") ?? "Pinguin",
+      () => localStorage.getItem("ice-name") ?? t('iceclash.vorgabename'),
     ),
     [code, setCode] = useState(
       () => new URLSearchParams(location.search).get("raum") ?? "",
@@ -74,7 +81,7 @@ export default function IceClash() {
       }
       if (n.art === "pong") setPing(Math.max(0, Date.now() - n.zeit));
       if (n.art === "fehler") {
-        setFehler(n.text);
+        setFehler(fehlertext(n));
         if (n.fatal) {
           beenden.current = true;
           w.close();
@@ -103,7 +110,7 @@ export default function IceClash() {
     localStorage.setItem("ice-name", name);
     start.current = {
       art,
-      name: name.trim() || "Pinguin",
+      name: name.trim() || t('iceclash.vorgabename'),
       code: code.trim().toUpperCase(),
     };
     setAktiv(true);
@@ -148,7 +155,12 @@ export default function IceClash() {
       .then((me) => {
         if (lebt) {
           setAvatar(me.avatar);
-          setName((v) => (v === "Pinguin" ? me.displayName : v));
+          // Die Vorgabe kann aus einem Besuch in der anderen Sprache gespeichert sein.
+          setName((v) =>
+            v === "Pinguin" || v === t('iceclash.vorgabename')
+              ? me.displayName
+              : v,
+          );
         }
       })
       .catch(() => {})
@@ -204,14 +216,14 @@ export default function IceClash() {
     ? `${apiBase || location.origin}/ice-clash?raum=${stand.code}`
     : "";
   if (new URLSearchParams(location.search).get('heim') === '1' && (aktiv || fortsetzen) && (!stand || stand.phase === 'lobby') && !fehler) {
-    return <main className="ice-app ice-stube"><p role="status">Arena wird geöffnet …</p><a href="/">Startseite</a></main>;
+    return <main className="ice-app ice-stube"><p role="status">{t('iceclash.oeffnet')}</p><a href="/">{t('iceclash.startseite')}</a></main>;
   }
   return (
     <main className={"ice-app " + (spiel ? "ice-im-spiel" : "ice-stube")}>
       <header className="ice-kopf">
         <button
           onClick={() => (aktiv ? verlassen() : location.assign("/"))}
-          aria-label="Zurück"
+          aria-label={t('iceclash.zurueck')}
         >
           ‹
         </button>
@@ -220,10 +232,10 @@ export default function IceClash() {
           {aktiv
             ? verbunden
               ? `${ping} ms`
-              : "Verbinde erneut…"
-            : "ONLINE · 2–4 SPIELER"}
+              : t('iceclash.verbinde')
+            : t('iceclash.eckdaten')}
         </span>
-        <button onClick={() => setInfo(!info)} aria-label="Spielregeln">
+        <button onClick={() => setInfo(!info)} aria-label={t('iceclash.regeln')}>
           ?
         </button>
       </header>
@@ -234,22 +246,12 @@ export default function IceClash() {
       )}
       {info && (
         <aside className="ice-regeln">
-          <h2>Bleib auf dem Eis!</h2>
-          <p>
-            Zeichne mit einem Finger deine Richtung ein. Je länger der Pfeil,
-            desto stärker gleitest du. Du hast 15 Sekunden. „Festlegen“
-            bestätigt deinen Zug. Danach bewegen sich alle gleichzeitig. Dein
-            Plan bleibt bis dahin geheim. Ohne Eingabe bleibst du stehen. Ein
-            nicht bestätigter Pfeil wird beim Ablauf der Zeit automatisch
-            übernommen.
-          </p>
-          <p>
-            Wer fällt, schaut zu. Der letzte Pinguin gewinnt die Runde. Drei
-            Rundensiege gewinnen die Partie. Mit zwei Fingern kannst du die
-            Arena zoomen und verschieben. Items setzt du zusammen mit deinem Zug
-            ein.
-          </p>
-          <button onClick={() => setInfo(false)}>Verstanden</button>
+          <h2>{t('iceclash.regeln.titel')}</h2>
+          <p>{t('iceclash.regeln.zug')}</p>
+          <p>{t('iceclash.regeln.sieg')}</p>
+          <button onClick={() => setInfo(false)}>
+            {t('iceclash.regeln.verstanden')}
+          </button>
         </aside>
       )}
       {!aktiv && (
@@ -257,26 +259,26 @@ export default function IceClash() {
           <div className="ice-titelbild">
             <img
               src="/ice-clash/titel.webp"
-              alt="Pinguine schubsen sich auf einer brechenden Eisscholle"
+              alt={t('iceclash.start.bild')}
             />
             <div>
-              <span>DAS EIS WIRD DÜNN</span>
+              <span>{t('iceclash.start.spruch')}</span>
               <h1>
-                Ein Schubs.
+                {t('iceclash.start.titel.oben')}
                 <br />
-                Alles offen.
+                {t('iceclash.start.titel.unten')}
               </h1>
-              <p>Bleib cool. Bleib oben.</p>
+              <p>{t('iceclash.start.motto')}</p>
             </div>
           </div>
           <div className="ice-startwahl">
             {fortsetzen && (
               <button className="ice-gold" onClick={wiederaufnehmen}>
-                Zur laufenden Partie zurück
+                {t('iceclash.start.fortsetzen')}
               </button>
             )}
             <label>
-              Dein Name
+              {t('iceclash.start.name')}
               <input
                 maxLength={20}
                 value={name}
@@ -284,17 +286,17 @@ export default function IceClash() {
               />
             </label>
             <button className="ice-gold" onClick={() => los("online")}>
-              Online spielen{" "}
-              <small>Vier Spieler · freie Plätze nach 30 s mit Bots</small>
+              {t('iceclash.start.online')}{" "}
+              <small>{t('iceclash.start.online.text')}</small>
             </button>
             <button onClick={() => los("privat")}>
-              Mit Freunden · Raum erstellen
+              {t('iceclash.start.privat')}
             </button>
             <div className="ice-code">
               <input
-                aria-label="Einladungscode"
+                aria-label={t('iceclash.start.code')}
                 maxLength={8}
-                placeholder="Raumcode"
+                placeholder={t('iceclash.start.code.feld')}
                 value={code}
                 onChange={(e) => setCode(e.target.value.toUpperCase())}
               />
@@ -302,32 +304,34 @@ export default function IceClash() {
                 disabled={code.length !== 8}
                 onClick={() => los("beitreten")}
               >
-                Beitreten
+                {t('iceclash.start.beitreten')}
               </button>
             </div>
-            <button onClick={() => los("ueben")}>Gegen Bots üben</button>
-            <p>◉ Hochkant · Geheime Züge · Zuerst 3 Siege</p>
+            <button onClick={() => los("ueben")}>
+              {t('iceclash.start.ueben')}
+            </button>
+            <p>{t('iceclash.start.merkmale')}</p>
           </div>
         </section>
       )}
       {aktiv && !stand && (
         <section className="ice-warten">
           <img src="/ice-clash/pinguin.webp" alt="" />
-          <h2>Wir holen deine Eisscholle…</h2>
-          <button onClick={verlassen}>Abbrechen</button>
+          <h2>{t('iceclash.warten')}</h2>
+          <button onClick={verlassen}>{t('iceclash.warten.abbrechen')}</button>
         </section>
       )}
       {stand?.phase === "lobby" && (
         <section className="ice-lobby">
           <div className="ice-lobbytitel">
-            <span>DEINE EISCREW</span>
+            <span>{t('iceclash.lobby.kopf')}</span>
             <h1>
-              {stand.offen ? "Mitspieler werden gesucht" : "Zusammen aufs Eis"}
+              {stand.offen ? t('iceclash.lobby.suche') : t('iceclash.lobby.privat')}
             </h1>
             <p>
               {stand.offen
-                ? `Freie Plätze werden in ${stand.warte} Sekunden mit Bots gefüllt.`
-                : `Raum ${stand.code}`}
+                ? tn('iceclash.lobby.frist', stand.warte)
+                : tf('iceclash.lobby.raum', { code: stand.code })}
             </p>
           </div>
           <div className="ice-sitze">
@@ -343,23 +347,23 @@ export default function IceClash() {
                       <Pinguin
                         getragen={avatar}
                         groesse={5}
-                        titel="Dein Pinguin aus dem Kleiderschrank"
+                        titel={t('iceclash.lobby.deinPinguin')}
                       />
                     ) : (
                       <Pinguin getragen={{}} groesse={5} />
                     )}
                   </div>
-                  <h3>{p?.name ?? "Freier Platz"}</h3>
+                  <h3>{p?.name ?? t('iceclash.lobby.frei')}</h3>
                   <p>
                     {p
                       ? p.bot
-                        ? "Computer"
+                        ? t('iceclash.lobby.computer')
                         : !p.verbunden
-                          ? "Verbindung verloren"
+                          ? t('iceclash.lobby.getrennt')
                           : p.bereit
-                            ? "Bereit ✓"
-                            : "Noch nicht bereit"
-                      : "Wartet auf einen Freund"}
+                            ? t('iceclash.lobby.bereit')
+                            : t('iceclash.lobby.nichtBereit')
+                      : t('iceclash.lobby.wartet')}
                   </p>
                 </article>
               );
@@ -378,14 +382,14 @@ export default function IceClash() {
                         });
                       else {
                         await navigator.clipboard.writeText(link);
-                        setFehler("Einladungslink kopiert.");
+                        setFehler(t('iceclash.lobby.linkKopiert'));
                       }
                     } catch {
-                      setFehler(`Einladung: ${link}`);
+                      setFehler(tf('iceclash.lobby.link', { link }));
                     }
                   }}
                 >
-                  Freunde einladen ↗
+                  {t('iceclash.lobby.einladen')}
                 </button>
                 <button
                   className="ice-gold"
@@ -393,12 +397,12 @@ export default function IceClash() {
                     senden({ art: "bereit", bereit: !ich?.bereit })
                   }
                 >
-                  {ich?.bereit ? "Bereit ✓" : "Ich bin bereit"}
+                  {ich?.bereit ? t('iceclash.lobby.bereit') : t('iceclash.lobby.ichBereit')}
                 </button>
                 {stand.host === stand.ich && (
                   <>
                     <button onClick={() => senden({ art: "bots" })}>
-                      Bots auffüllen
+                      {t('iceclash.lobby.bots')}
                     </button>
                     <button
                       disabled={
@@ -407,13 +411,13 @@ export default function IceClash() {
                       }
                       onClick={() => senden({ art: "start" })}
                     >
-                      Runde starten
+                      {t('iceclash.lobby.starten')}
                     </button>
                   </>
                 )}
               </>
             )}
-            <button onClick={verlassen}>Verlassen</button>
+            <button onClick={verlassen}>{t('iceclash.lobby.verlassen')}</button>
           </div>
         </section>
       )}
@@ -422,19 +426,23 @@ export default function IceClash() {
       )}
       {stand?.phase === "ende" && (
         <section className="ice-ende">
-          <span>DEIN EISCHAMPION</span>
+          <span>{t('iceclash.ende.kopf')}</span>
           <div className="ice-siegerfigur">
             <Pinguin
               getragen={sieger?.id === stand.ich ? avatar : {}}
               groesse={7}
-              titel="Siegerpinguin"
+              titel={t('iceclash.ende.figur')}
             />
           </div>
           <h1>
-            {sieger?.name ?? stand.spieler.find((p) => p.siege >= 3)?.name}{" "}
-            gewinnt!
+            {tf('iceclash.ende.gewinnt', {
+              name:
+                sieger?.name ??
+                stand.spieler.find((p) => p.siege >= 3)?.name ??
+                "",
+            })}
           </h1>
-          <p>Drei Kronen. Eine eisige Meisterleistung.</p>
+          <p>{t('iceclash.ende.text')}</p>
           <div className="ice-ergebnis">
             {[...stand.spieler]
               .sort((a, b) => b.siege - a.siege)
@@ -446,7 +454,7 @@ export default function IceClash() {
               ))}
           </div>
           <button className="ice-gold" onClick={verlassen}>
-            Zur Spielseite
+            {t('iceclash.ende.spielseite')}
           </button>
         </section>
       )}

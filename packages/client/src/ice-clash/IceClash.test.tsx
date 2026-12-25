@@ -12,7 +12,8 @@ vi.mock("../api", () => ({
 }));
 vi.mock("../pinguin", () => ({ Pinguin: () => <span>Pinguin</span> }));
 vi.mock("../klang", () => ({ spiele: vi.fn() }));
-vi.mock("../laufzeit", () => ({
+vi.mock("../laufzeit", async () => ({
+  ...(await vi.importActual<typeof import("../laufzeit")>("../laufzeit")),
   apiBase: "https://staging.brauweg-spielen.de",
   wsUrl: () => "wss://staging.brauweg-spielen.de/ws",
 }));
