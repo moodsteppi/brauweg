@@ -1,8 +1,8 @@
 /** Stellt die Menschen hin: Ort, Haltung, was sie tragen, was sie zeigen. Regeln kennt diese Datei keine. */
 import { Group, type Object3D } from 'three';
 
-import { flaecheUnter, KLETTERSTELLEN } from '@brauweg/schuhkarton-kern/jagd/arena';
-import type { GrossTeil, KletterArt, MenschId, MenschSicht, MenschZustand, Sicht, Zeichen } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { flaecheUnter, hoeheAuf, KLETTERSTELLEN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import type { Flaeche, GrossTeil, KletterArt, MenschId, MenschSicht, MenschZustand, Sicht, Zeichen } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { KANTE, KLETTERN, MENSCH } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { KLETTERABSTAND } from '../modelle/mensch/klettern';
@@ -67,9 +67,9 @@ export class Figuren {
 
   /**
    * `haelt`: Das Alien hat sie in der Hand, dann bestimmt dessen Hand den Ort. `schub` ist, wie weit der vorhergesagte Zug
-   * vor dem angezeigten steht; wer mitfährt, muss mit.
+   * vor dem angezeigten steht; wer mitfährt, muss mit. `gebaut` sind die Flächen der Bauwerke, auf die ein Schatten fallen kann.
    */
-  stelle(b: Ablaufbild, dt: number, haelt: (id: number) => boolean, artVon: (id: string) => KletterArt, schub: (x: number, y: number, z: number) => { x: number; z: number } | null, eigeneZeigen: boolean): void {
+  stelle(b: Ablaufbild, dt: number, haelt: (id: number) => boolean, artVon: (id: string) => KletterArt, schub: (x: number, y: number, z: number) => { x: number; z: number } | null, eigeneZeigen: boolean, gebaut: readonly Flaeche[] = []): void {
     this.flecken.length = 0;
     const ich = b.neu.ich.mensch;
     for (const [id, f] of this.liste) {
@@ -85,13 +85,15 @@ export class Figuren {
       const l = eigen && !eigen.gefuehrt ? eigen.figur : m, klettert = l.zustand === 'klettert' && !inHand;
       f.rueck = klettert ? Math.min(1, f.rueck + dt / RUECKDAUER) : Math.max(0, f.rueck - dt / RUECKDAUER);
       const glas = m.imGlas === null ? undefined : b.bis.glaeser.find((g) => g.nr === m.imGlas);
+      let versatz = { x: 0, z: 0 };
       if (!inHand) {
         if (glas) {
           const [x, z] = GLASPLAETZE[glas.insassen.length]?.[glas.insassen.indexOf(id)] ?? [0, 0];
           gruppe.position.set(glas.x + x, GLASINNEN.boden, glas.z + z);
         } else {
-          const s = eigen ? null : schub(o.x, o.y, o.z), r = griffversatz(o.winkel, f.rueck);
-          gruppe.position.set(o.x + (s?.x ?? 0) + r.x, o.y, o.z + (s?.z ?? 0) + r.z);
+          const s = eigen ? null : schub(o.x, o.y, o.z);
+          versatz = griffversatz(o.winkel, f.rueck);
+          gruppe.position.set(o.x + (s?.x ?? 0) + versatz.x, o.y, o.z + (s?.z ?? 0) + versatz.z);
         }
         gruppe.rotation.y = o.winkel;
       }
@@ -104,7 +106,10 @@ export class Figuren {
       f.modell.aktualisieren(dt);
 
       if (gruppe.visible && !glas) {
-        const p = inHand ? null : gruppe.position, y = p && (l.amBoden ? p.y : flaecheUnter(p.x, p.z, p.y + 0.1)?.y ?? 0);
+        // Die Fläche gilt am Ort des Kerns: Zurückgerückt hängt man an der mittleren Leiter schon neben der Ebene, auf der sie steht.
+        const p = inHand ? null : gruppe.position, x = p ? p.x - versatz.x : 0, z = p ? p.z - versatz.z : 0;
+        const unter = p && !l.amBoden ? flaecheUnter(x, z, p.y + 0.1, gebaut) : null;
+        const y = p && (l.amBoden ? p.y : unter ? hoeheAuf(unter, x, z) : 0);
         // Je höher der Sprung, desto kleiner der Fleck: Daran sieht man, wie weit es hinabgeht.
         if (p && y !== null) this.flecken.push([p.x, y, p.z, 0.8 * Math.max(0.45, 1 - (p.y - y) * 0.16)]);
       }

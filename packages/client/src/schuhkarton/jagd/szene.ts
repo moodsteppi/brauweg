@@ -10,9 +10,8 @@ import {
   type Material, type Mesh, MeshBasicMaterial, Object3D, PCFShadowMap, PerspectiveCamera, Scene, Vector3, WebGLRenderer,
 } from 'three';
 
-import { HANDSTART, INNEN, KLAPPEN, KLETTERSTELLEN, richtungVon } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { umfeldFuer } from '@brauweg/schuhkarton-kern/jagd/bewegung';
-import type { BauOrt, BauwerkArt, EreignisSicht, Kletterstelle, Punkt3, Rolle, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { HANDSTART, INNEN, KLAPPEN, richtungVon } from '@brauweg/schuhkarton-kern/jagd/arena';
+import type { BauOrt, BauwerkArt, EreignisSicht, Punkt3, Rolle, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { ZUG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { mische } from '../abgleich';
@@ -21,9 +20,10 @@ import { FARBE } from '../farben';
 import { stosswert, type PflichtStufe } from '../modelle/alien/pflicht';
 import type { Guete } from '../modelle/schnittstellen';
 import { Alienfuehrung } from './alienfuehrung';
-import { Bauplatz } from './bauplatz';
+import { Bauplatz, hubIn } from './bauplatz';
 import { Figuren, kletterArt } from './figuren';
 import { Freiblick } from './freiblick';
+import { gebautIn } from './gebaut';
 import { Alienkamera, Menschkamera, strahlAufArena, type Kameralage } from './kamera';
 import type { Ohr } from './klang';
 import { JAGDMODELLE } from './modelle/auswahl';
@@ -95,7 +95,6 @@ export class Szene {
   private readonly p = new Vector3();
   private zeiger: Zeiger | null = null;
   private lage: Kameralage | null = null;
-  private stellen: { takt: number; liste: readonly Kletterstelle[] } = { takt: -1, liste: KLETTERSTELLEN };
   private automatBis = 0;
   private stoss = 0;
   private uhr = 0;
@@ -161,7 +160,7 @@ export class Szene {
       figur: (id) => this.figuren.gruppeVon(id),
       wagen: (nr) => this.wagen[nr]!,
       glasVon: (id) => { const s = v.ablauf.sicht; return s?.glaeser.find((g) => (g.insassen as number[]).includes(id)) ?? null; },
-      bauwerk: (id) => v.ablauf.sicht?.bauwerke.find((b) => b.id === id)?.ort ?? null,
+      bauwerk: (id) => { const b = v.ablauf.sicht?.bauwerke.find((e) => e.id === id); return b ? { ...b.ort, y: b.ort.y + b.hub } : null; },
       wackle: (x) => { this.kiste.position.x = x; },
     });
 
@@ -361,10 +360,10 @@ export class Szene {
 
   /** Vom Bildschirm in die Arena. Je Bild neu: Schiebt sich das Bild unter einem ruhenden Finger weiter, zeigt er woandershin. */
   private fuehreHand(): void {
-    const z = this.zeiger, r = this.rand;
+    const z = this.zeiger, r = this.rand, s = this.v.ablauf.sicht;
     if (!z || !this.lage || !this.v.ablauf.handFrei) return;
     this.p.set(((z.x - r.left) / r.width) * 2 - 1, 1 - ((z.y - r.top) / r.height) * 2, 0.5).unproject(this.kamera).sub(this.kamera.position).normalize();
-    const p = strahlAufArena(this.kamera.position, this.p);
+    const p = strahlAufArena(this.kamera.position, this.p, s ? gebautIn(s).flaechen : []);
     if (p) this.v.ablauf.fuehre(p, z.greift);
   }
 
@@ -377,7 +376,7 @@ export class Szene {
     for (; this.vorlauf > 0; this.vorlauf--) this.stelleAlien(b, 0.1);
     this.stelleNachschub(b);
     this.stelleTeile(b);
-    this.bauplatz.stelle(b.neu, dt, b.frisch);
+    this.bauplatz.stelle(b.neu, dt, b.frisch, (w) => hubIn(b, w));
     this.stelleGlaeser(b, dt);
     this.stelleMenschen(b, dt);
     this.stelleKamera(b, dt);
@@ -392,7 +391,7 @@ export class Szene {
     const s = b.hand ? b.neu : b.bis, a = s.alien;
     const hand = b.hand ?? { x: mische(b.von.alien.hand.x, a.hand.x, b.t), z: mische(b.von.alien.hand.z, a.hand.z, b.t) };
     this.alien.reissAnteil = a.reisst ? s.bauwerke.find((e) => e.id === a.reisst!.bauwerk)?.wackelt ?? 0 : 0;
-    this.alien.stelle(a, b.hand ? s.zeit : mische(b.von.zeit, s.zeit, b.t), hand, dt);
+    this.alien.stelle(a, b.hand ? s.zeit : mische(b.von.zeit, s.zeit, b.t), hand, dt, gebautIn(s).flaechen);
     this.gesten.aktualisieren(dt);
     this.vorrat.alien.aktualisieren(dt);
   }
@@ -455,7 +454,7 @@ export class Szene {
       if (Math.abs(y - 0.5) > 0.15) return null;
       for (let i = 0; i < ZUG.wagen; i++) if (Math.hypot(orte[i + 1]!.x - x, orte[i + 1]!.z - z) < 0.7) return this.zugversatz(b, i);
       return null;
-    }, this.eigeneZeigen);
+    }, this.eigeneZeigen, gebautIn(b.bis).flaechen);
     if (!this.flecken) return;
     const l = this.figuren.flecken;
     // Der Abstand hängt an der Entfernung: Aus der Übersicht flimmerte ein Fleck einen Zentimeter über dem Boden.
@@ -478,7 +477,8 @@ export class Szene {
       const k = this.kameraMensch.bild(dt, {
         x: ort.x, y: ort.y, z: ort.z, winkel: e.winkel, tempo: e.gefuehrt ? 0 : e.tempo, amBoden: f.amBoden && !inHand, klettert: haengt,
         wand: haengt ? this.wandVon(b.neu, f.klettertAn) ?? e.winkel : null,
-      });
+        // Die angezeigte Sicht und nicht die neueste: Dort steht der Korb höher als die Füße im Bild und zählte nicht als Boden.
+      }, gebautIn(b.bis).flaechen);
       this.eigeneZeigen = k.figurZeigen;
       l = k;
     } else {
@@ -518,11 +518,10 @@ export class Szene {
   }
   private seitenAlt = 0;
 
-  /** Richtung der Wand, an der eine Leiter lehnt. Auch gebaute Leitern zählen; die Liste gilt für eine Sicht. */
+  /** Richtung der Wand, an der eine Leiter lehnt. Auch gebaute Leitern zählen. */
   private wandVon(s: Sicht, id: string | null): number | null {
     if (id === null) return null;
-    if (this.stellen.takt !== s.takt) this.stellen = { takt: s.takt, liste: [...KLETTERSTELLEN, ...umfeldFuer(s).kletterstellen] };
-    const k = this.stellen.liste.find((e) => e.id === id);
+    const k = gebautIn(s).kletterstellen.find((e) => e.id === id);
     return k ? (k.viertel * Math.PI) / 2 : null;
   }
 }

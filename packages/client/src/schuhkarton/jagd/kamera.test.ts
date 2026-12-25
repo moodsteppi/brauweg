@@ -1,13 +1,17 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 
-import { HANDSTART, INNEN, TISCH } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { BAUMASS, grundriss, hoeheAuf, HANDSTART, INNEN, TISCH } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { menschSchritt, neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
+import { beitragVon } from '@brauweg/schuhkarton-kern/jagd/bauwerke';
+import type { BauOrt, BauwerkArt, Flaeche } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { DT as TAKT } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { Alienkamera, BILDBREITE, freierWeg, kurz, Menschkamera, richtungAus, stickZuWelt, strahlAufArena, type Figurenlage, type Kameralage } from './kamera';
 
 const DT = 1 / 60;
+/** Die Flächen, wie der Kern sie aus einem Bauwerk macht. */
+const baue = (art: BauwerkArt, ort: BauOrt, hub = 0): readonly Flaeche[] => beitragVon({ id: 7, art, ort, hub, pauseBis: 0 }, 0).flaechen;
 const lage = (m: Partial<Figurenlage> = {}): Figurenlage => ({ x: 9, y: 0, z: 7.5, winkel: 0, tempo: 0, amBoden: true, klettert: false, wand: null, ...m });
 const laufe = (k: Menschkamera, s: number, f: (t: number) => Partial<Figurenlage>) => {
   let b = k.bild(0, lage(f(0)));
@@ -309,6 +313,38 @@ describe('Kamera des Menschen', () => {
     expect(hoch - ruhig).toBeLessThan(0.68);
   });
 
+  it('auf dem Pappdach steht sie nie unter dem Dach, auch nicht beim Blick hinauf oder im Sprung', () => {
+    const dach = baue('pappdach', { x: 9, y: 0, z: 7.5, viertel: 0, hoehe: 0 }), oben = BAUMASS.pappdach.h;
+    for (const kipp of [-400, 0, 400]) for (const dz of [-1, 0, 1]) {
+      const k = new Menschkamera();
+      k.drehe(0, kipp);
+      for (let t = 0; t < 2; t += DT) {
+        const sprung = t > 1 ? Math.max(0, 6 * (t - 1) - 12 * (t - 1) ** 2) : 0;
+        const b = k.bild(DT, lage({ y: oben + sprung, z: 7.5 + dz, amBoden: sprung === 0 }), dach);
+        expect(b.ort.y, `Blick ${kipp}, ${dz} m neben der Mitte`).toBeGreaterThan(oben + 0.2);
+      }
+    }
+  });
+  it('unter dem Pappdach hebt das Dach sie nicht an', () => {
+    const dach = baue('pappdach', { x: 9, y: 0, z: 7.5, viertel: 0, hoehe: 0 }), k = new Menschkamera(), ohne = new Menschkamera();
+    for (let i = 0; i < 60; i++) expect(k.bild(DT, lage(), dach)).toEqual(ohne.bild(DT, lage()));
+  });
+  it('am Fuß der Rampe springt sie nicht auf deren Oberkante', () => {
+    // Steigt nach -z: Im Kern steht als Höhe dann das obere Ende.
+    const rampe = baue('rampe', { x: 9, y: 0, z: 5, viertel: 2, hoehe: 2.5 });
+    expect(rampe[0]!.y).toBe(2.5);
+    const fuss = rampe[0]!.z + rampe[0]!.t / 2;
+    for (const gier of [0, Math.PI / 2, Math.PI]) {
+      const k = new Menschkamera(), z = fuss - 0.2;
+      k.neu(gier);
+      // Steil hinauf geschaut, dann entscheidet allein der Boden über die Höhe.
+      k.drehe(0, -400);
+      let hoch = 0;
+      for (let i = 0; i < 60; i++) hoch = Math.max(hoch, k.bild(DT, lage({ y: hoeheAuf(rampe[0]!, 9, z), z, winkel: gier }), rampe).ort.y);
+      expect(hoch).toBeLessThan(1.3);
+    }
+  });
+
   it('nach vorn endet der Weg erst am Tisch', () => {
     const vor = freierWeg({ x: 12, y: 1, z: 11 }, { x: 0, y: 0, z: 1 }, 50);
     expect(11 + vor).toBeGreaterThan(INNEN.z1 + 2);
@@ -365,7 +401,35 @@ describe('Kamera des Alien', () => {
 describe('Sehstrahl auf die Arena', () => {
   /** Etwa dort steht die Kamera nah über der Mitte. */
   const von = { x: 12, y: 17, z: 15.9 };
-  const nach = (x: number, y: number, z: number) => { const l = Math.hypot(x - von.x, y - von.y, z - von.z); return strahlAufArena(von, { x: (x - von.x) / l, y: (y - von.y) / l, z: (z - von.z) / l }); };
+  const nach = (x: number, y: number, z: number, gebaut: readonly Flaeche[] = []) => { const l = Math.hypot(x - von.x, y - von.y, z - von.z); return strahlAufArena(von, { x: (x - von.x) / l, y: (y - von.y) / l, z: (z - von.z) / l }, gebaut); };
+  const daneben = (x: number, y: number, z: number, gebaut: readonly Flaeche[]): number => { const p = nach(x, y, z, gebaut)!; return Math.hypot(p.x - x, p.z - z); };
+  it('trifft Pappdach und schwebenden Korb dort, wo man sie sieht', () => {
+    const dach = baue('pappdach', { x: 8, y: 0, z: 6.5, viertel: 0, hoehe: 0 }), korb = baue('ballonkorb', { x: 7, y: 0, z: 1.3, viertel: 2, hoehe: 7.5 }, 5);
+    expect(daneben(8, 1.7, 6.5, dach)).toBeLessThan(0.05);
+    expect(daneben(7, 5, 1.3, korb)).toBeLessThan(0.05);
+    // Ohne die Flächen ginge es weit vorbei; der Kern verzeiht 0,8 m.
+    expect(daneben(8, 1.7, 6.5, [])).toBeGreaterThan(0.8);
+    expect(daneben(7, 5, 1.3, [])).toBeGreaterThan(0.8);
+    // Neben dem Dach bleibt es der Boden.
+    const p = nach(8, 0, 9, dach)!;
+    expect(Math.hypot(p.x - 8, p.z - 9)).toBeLessThan(1e-6);
+    expect(p).toEqual(nach(8, 0, 9));
+  });
+  // An Stellen, die man von hier frei sieht: Hinter dem Rand oder einem Glas träfe der Strahl zu Recht die.
+  it.each([[0, 8, 9], [1, 21, 6.3], [2, 5.9, 2.6], [3, 3, 6.3]] as const)('trifft die Rampe auf ihrer Schräge, Viertel %i', (viertel, ox, oz) => {
+    const ort: BauOrt = { x: ox, y: 0, z: oz, viertel, hoehe: 2.5 }, rampe = baue('rampe', ort), r = grundriss('rampe', ort);
+    for (const y of [0.5, 1.25, 2]) {
+      const teil = (rampe[0]!.schraege!.y1 > rampe[0]!.y ? y : 2.5 - y) / 2.5 - 0.5, laengsX = rampe[0]!.schraege!.achse === 'x';
+      const x = r.x + (laengsX ? teil * r.b : 0), z = r.z + (laengsX ? 0 : teil * r.t);
+      expect(hoeheAuf(rampe[0]!, x, z)).toBeCloseTo(y);
+      expect(daneben(x, y, z, rampe)).toBeLessThan(0.05);
+    }
+  });
+  it('das Nächste am Auge gewinnt: Plattform vor Dach darunter, Dach vor Plattform darunter', () => {
+    const unten = baue('pappdach', { x: 12, y: 0, z: 6.7, viertel: 0, hoehe: 0 }), drauf = baue('pappdach', { x: 12, y: 2.5, z: 6.7, viertel: 0, hoehe: 0 });
+    expect(daneben(12, 2.5, 6.7, unten)).toBeLessThan(0.05);
+    expect(daneben(12, 4.2, 6.7, drauf)).toBeLessThan(0.05);
+  });
   it('trifft die Plattform und nicht den Boden dahinter', () => {
     const p = nach(12, 2.5, 6)!;
     expect(p.x).toBeCloseTo(12);

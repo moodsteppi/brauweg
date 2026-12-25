@@ -50,8 +50,8 @@ export const SIMS: readonly Flaeche[] = [
 ];
 
 /**
- * Die vier Buntstifte unter den Ecken der Insel. Halbmesser und Einzug wie im Modell (STUETZE in jagd/modelle/arena.ts des
- * Clients): Woran man sichtbar stößt, daran stößt man auch.
+ * Die vier Buntstifte unter den Ecken der Insel. Das Modell (jagd/modelle/arena.ts des Clients) zeichnet sie aus dieser
+ * Liste: Woran man sichtbar stößt, daran stößt man auch.
  */
 export const STUETZE = { radius: 0.13, einzug: 0.3 } as const;
 export const STUETZEN: readonly Flaeche[] = PLATTFORMEN.filter((p) => p.id === 'e1-insel').flatMap((p) => [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([i, j], nr): Flaeche => ({

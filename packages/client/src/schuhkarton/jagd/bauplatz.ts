@@ -1,8 +1,9 @@
 /** Bauwerke und Baustellen auf der Bühne: hinstellen, wachsen lassen, zerfallen lassen, Modelle wiederverwenden. */
 import { Group } from 'three';
 
-import type { BauOrt, BauwerkArt, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { BauOrt, BauwerkArt, BauwerkSicht, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 
+import { mische } from '../abgleich';
 import type { Bauwerkmodell } from './modelle/auswahl';
 import { ZERFALLDAUER } from './modelle/bauwerke';
 
@@ -18,6 +19,15 @@ const hoeheVon = (art: BauwerkArt, ort: BauOrt): number | undefined => (AN_DER_K
 /** Der Ort und nicht die Nummer: Aus der Baustelle wird ein Bauwerk mit neuer Nummer, aber dasselbe Modell baut fertig. */
 const platz = (art: BauwerkArt, o: BauOrt): string => `${art}/${o.x.toFixed(2)}/${o.y.toFixed(2)}/${o.z.toFixed(2)}`;
 
+/**
+ * Wie hoch ein Bauwerk zwischen zwei Sichten schwebt. Fehlt es in beiden, ist es gerade erst fertig und die angezeigte Zeit noch
+ * nicht so weit: Dann steht es unten, sonst spränge der Korb erst hoch und gleich wieder hinab.
+ */
+export function hubIn({ von, bis, t }: { von: Sicht; bis: Sicht; t: number }, { id }: BauwerkSicht): number {
+  const nach = bis.bauwerke.find((b) => b.id === id)?.hub ?? 0;
+  return mische(von.bauwerke.find((b) => b.id === id)?.hub ?? nach, nach, t);
+}
+
 export class Bauplatz {
   readonly gruppe = new Group();
   private readonly stellen = new Map<string, Stelle>();
@@ -26,10 +36,12 @@ export class Bauplatz {
 
   constructor(private readonly lager: Bauwerklager, private readonly beimHinstellen: (g: Group) => void = () => undefined) {}
 
-  stelle(s: Sicht, dt: number, frisch: boolean): void {
+  /** `hub`: wie hoch ein Bauwerk im Bild steht. Die Sicht kommt nur zwanzigmal je Sekunde, damit allein stiege der Korb in Stufen. */
+  stelle(s: Sicht, dt: number, frisch: boolean, hub: (b: BauwerkSicht) => number = (b) => b.hub): void {
     for (const e of this.stellen.values()) e.da = false;
-    for (const b of s.baustellen) this.hole(b.id, b.art, b.ort).modell.zustand(b.fortschritt > 0 ? 'im_bau' : 'baustelle', { eingelegt: b.drin, fortschritt: b.fortschritt });
-    for (const b of s.bauwerke) this.hole(b.id, b.art, b.ort).modell.zustand(b.wackelt > 0 ? 'wackelt' : 'fertig', { fortschritt: b.wackelt });
+    for (const b of s.baustellen) this.hole(b.id, b.art, b.ort, 0).modell.zustand(b.fortschritt > 0 ? 'im_bau' : 'baustelle', { eingelegt: b.drin, fortschritt: b.fortschritt });
+    // Was gleich zerfällt, fehlt hier und bleibt damit auf seiner letzten Höhe.
+    for (const b of s.bauwerke) this.hole(b.id, b.art, b.ort, hub(b)).modell.zustand(b.wackelt > 0 ? 'wackelt' : 'fertig', { fortschritt: b.wackelt });
     for (const [k, e] of this.stellen) {
       if (e.da) { e.modell.aktualisieren(dt); continue; }
       this.stellen.delete(k);
@@ -59,11 +71,12 @@ export class Bauplatz {
 
   benutze(id: number): void { for (const e of this.stellen.values()) if (e.id === id) e.modell.benutzen(); }
 
-  private hole(id: number, art: BauwerkArt, ort: BauOrt): Stelle {
+  private hole(id: number, art: BauwerkArt, ort: BauOrt, hub: number): Stelle {
     const k = platz(art, ort);
     let e = this.stellen.get(k);
     if (!e) this.stellen.set(k, (e = this.neu(id, art, ort)));
     e.id = id;
+    e.modell.gruppe.position.y = ort.y + hub;
     e.da = true;
     return e;
   }

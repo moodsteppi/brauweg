@@ -3,6 +3,8 @@
  * Ursprung liegt am Boden genau unter der Kante, das Bauwerk steht davor bei +z, die Ebene beginnt bei −z. Die
  * freistehenden haben ihren Ursprung in der Mitte.
  */
+import { BAUMASS } from '@brauweg/schuhkarton-kern/jagd/arena';
+
 import { SPROSSE } from '../../../modelle/mensch/klettern';
 import { FARBE as F } from '../../../modelle/werkbank/farben';
 import { dreh, kugel, platte, quader, rundeck, schlauch, walze, type Punkt } from '../../../modelle/werkbank/netz';
@@ -35,8 +37,9 @@ export const leiter: Bauplan = (b, { hoehe }) => {
     const knoten = b.stueck('knoten', 2, ort, { haupt: k === 0 || k === zahl - 1 || k === Math.floor(zahl / 2) });
     for (const x of [-halb, halb]) knoten(kugel(0.085, 0.075, 0.095, b.n(7), b.w.fein ? 4 : 3), SCHNUR[k % 2]!, [x, ort[1], ort[2]], { linie: 0.7 });
   }
-  b.grundriss(1.15, 0.75, 0.42);
-  return { teile: ['brett', 'brett', 'schnur'], masse: { b: 0.88, t: 0.75, h: hoehe + ueber } };
+  const tiefe = BAUMASS.leiter.laengs;
+  b.grundriss(1.15, tiefe, tiefe / 2);
+  return { teile: ['brett', 'brett', 'schnur'], masse: { b: 0.88, t: tiefe, h: hoehe + ueber } };
 };
 
 export const rampe: Bauplan = (b, { hoehe, lauf }) => {
@@ -74,8 +77,8 @@ export const hakenseil: Bauplan = (b, { hoehe }) => {
     const knoten = (zahl - k) * SPROSSE, bis = k ? knoten + SPROSSE : oben, y = (knoten + bis) / 2, teil = k < zahl / 2 ? 1 : 2, erstes = k === 0 || k === Math.ceil(zahl / 2);
     const lege = b.stueck('seil', teil, [0, y, z], { haupt: erstes });
     lege(walze(0.05, bis - knoten + 0.01, b.n(8), 0.05, 0.004), SCHNUR[k % 2]!, [0, knoten, z], { linie: 0.8 });
-    // Knoten zum Festhalten; der in der Mitte ist dick, dort sind zwei Schnüre verbunden.
-    const dick = k === Math.ceil(zahl / 2) ? 1.35 : 1;
+    // Knoten zum Festhalten; dick ist der, unter dem die zweite Schnur beginnt.
+    const dick = k === Math.ceil(zahl / 2) - 1 ? 1.35 : 1;
     lege(kugel(0.105 * dick, 0.085 * dick, 0.105 * dick, b.n(9), 4), F.terrakottaTief, [0, knoten, z]);
   }
   const ende = b.stueck('seil', 2, [0, unten, z]);
