@@ -1,7 +1,7 @@
 /**
  * Alle Spielzahlen der Fangjagd an EINER Stelle; die Maße der Arena stehen in arena.ts. Wer eine Zahl in eine Regeldatei
  * schreibt, macht sie für das Ausbalancieren unsichtbar. Eingestellt sind sie mit Bots, noch
- * nicht mit Leuten: Menschen gewinnen dort 45 bis 55 %. Wer hier dreht, misst vorher und nachher (test/jagd-ausgleich-simulation.ts).
+ * nicht mit Leuten: Menschen gewinnen dort 43 bis 51 %, je nach Besetzung. Wer hier dreht, misst vorher und nachher (test/jagd-ausgleich-simulation.ts).
  */
 import type { BauwerkArt, Farbe, Form, GrossTeil, KleinTeil, Menschenzahl, Muster, SpielArt, TeilArt, Teilzahl, Zahlen } from './typen.js';
 
@@ -160,8 +160,9 @@ export const BAUEN = {
 } as const;
 
 /**
- * Teile, Bauzeit und wie lange das Alien zum Abreißen braucht. Das Seil baut man länger als die Leiter, sonst hinge
- * jede zweite Flucht daran. */
+ * Teile, Bauzeit und wie lange das Alien zum Abreißen braucht. Am Seil hängt gut die Hälfte aller Fluchten, zu dritt mehr.
+ * Deshalb baut man es länger als die Leiter.
+ */
 export const BAUWERK: Record<BauwerkArt, { teile: Teilzahl; bauzeit: number; abreissen: number }> = {
   leiter: { teile: { brett: 2, schnur: 1 }, bauzeit: 4, abreissen: 1.5 },
   hakenseil: { teile: { haken: 1, schnur: 2 }, bauzeit: 5.5, abreissen: 0.8 },
