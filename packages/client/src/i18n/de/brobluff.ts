@@ -1,9 +1,85 @@
 import type { Woerterbuch } from '../woerterbuch';
 
 /**
- * Deutsche Texte, Bereich „brobluff": Kopf des Tisches (screens/BroBluffTable.tsx).
+ * Deutsche Texte, Bereich „brobluff": Kopf des Tisches (screens/BroBluffTable.tsx) und
+ * beide Tische samt Anleitung (minispiele/brobluff).
  */
 export default {
   'brobluff.pinguin': 'Pinguin {n}',
   'brobluff.unter': 'Verdeckte Karten. Offene Zweifel.',
+
+  // Beide Tische (minispiele/brobluff/Brett.tsx und Taverne.tsx). `<b>…</b>` zeichnet `mitFett()` fett.
+  'brobluff.austeilung': 'Austeilung {n}',
+  'brobluff.sogehts': 'So geht’s',
+  'brobluff.halterungen.eins': '{n} Halterung übrig',
+  'brobluff.halterungen.mehr': '{n} Halterungen übrig',
+  'brobluff.zaehlt': 'Diese Runde zählt',
+  'brobluff.verdeckt.eins': '{n} verdeckte Karte',
+  'brobluff.verdeckt.mehr': '{n} verdeckte Karten',
+  'brobluff.behauptet.du': '<b>Du</b> behauptest:',
+  'brobluff.behauptet.andere': '<b>{name}</b> behauptet:',
+  'brobluff.ersteBehauptung': 'Wer legt die erste Behauptung?',
+  'brobluff.erwischt': 'Bluff erwischt!',
+  'brobluff.wahrheit': 'Das war die Wahrheit!',
+  'brobluff.folgt': 'Neue Karten folgen gleich…',
+  'brobluff.hand': 'Deine Handkarten',
+  'brobluff.handkarte': '{motiv}, Karte {n}',
+  'brobluff.zuschauer': 'Du schaust zu. Die Hände bleiben geheim.',
+  'brobluff.raus.hinweis': 'Du bist ausgeschieden und kannst weiter zuschauen.',
+  'brobluff.leer.hinweis': 'Keine Karten mehr. Deine letzte Ablage kann noch angezweifelt werden.',
+  'brobluff.bluff': 'Bluff!',
+  'brobluff.auswaehlen': 'Karten auswählen',
+  'brobluff.sieg.du': 'Du gewinnst Bro Bluff!',
+  'brobluff.sieg.andere': '{name} gewinnt Bro Bluff!',
+  'brobluff.sieg.text': 'Der letzte Pinguin auf seinem Stuhl.',
+  'brobluff.neuePartie': 'Neue Partie',
+
+  // Neuer Tisch (minispiele/brobluff/Taverne.tsx)
+  'brobluff.imWasser': 'im Wasser',
+  'brobluff.raus.du': '<b>Du</b> bist raus – Platsch ins Wasser!',
+  'brobluff.raus.andere': '<b>{name}</b> ist raus – Platsch ins Wasser!',
+  'brobluff.verlust.du': '<b>Du</b> verlierst eine Halterung · noch {n} von 3',
+  'brobluff.verlust.andere': '<b>{name}</b> verliert eine Halterung · noch {n} von 3',
+  'brobluff.dran.du': 'Du bist dran!',
+  'brobluff.dran.andere': '{name} ist am Zug …',
+  'brobluff.dran.glauben': 'Glauben und legen – oder „Bluff!“ rufen?',
+  'brobluff.dran.beginnen': 'Lege ein bis drei Karten.',
+  'brobluff.dran.letzter': 'Nur du hast noch Karten: Decke die letzte Ablage auf!',
+  'brobluff.legen.eins': '{n} Karte als {motiv} legen',
+  'brobluff.legen.mehr': '{n} Karten als {motiv} legen',
+
+  // Alter Tisch (minispiele/brobluff/Brett.tsx)
+  'brobluff.brett.aria': 'Bro-Bluff-Spieltisch',
+  'brobluff.brett.pinguin.stuhl': 'Pinguin auf seinem Stuhl',
+  'brobluff.brett.pinguin.wasser': 'Pinguin im Wasser',
+  'brobluff.brett.imWasser': 'Im Wasser',
+  'brobluff.brett.liegen': 'Die Karten liegen auf dem Tisch.',
+  'brobluff.brett.verlust.du': 'Du verlierst eine Halterung',
+  'brobluff.brett.verlust.andere': '{name} verliert eine Halterung',
+  'brobluff.brett.platsch': 'Platsch! Dieser Stuhl hat nachgegeben.',
+  'brobluff.brett.bleiben.eins': '{n} Halterung bleibt.',
+  'brobluff.brett.bleiben.mehr': '{n} Halterungen bleiben.',
+  'brobluff.brett.dran.andere': '{name} ist am Zug',
+  'brobluff.brett.dran.glauben': 'Du bist am Zug. Glauben oder Bluff rufen?',
+  'brobluff.brett.dran.beginnen': 'Du beginnst. Lege ein bis drei Karten.',
+  'brobluff.brett.dran.letzter': 'Nur du hast noch Karten. Decke die letzte Ablage auf!',
+  'brobluff.brett.legen.eins': '{n} Karte legen',
+  'brobluff.brett.legen.mehr': '{n} Karten legen',
+
+  // Anleitung in fünf Schritten (minispiele/brobluff/Brett.tsx)
+  'brobluff.regel.aria': 'Bro Bluff Anleitung',
+  'brobluff.regel.schliessen': 'Anleitung schließen',
+  'brobluff.regel.bild': 'Pinguine beim Bluffen',
+  'brobluff.regel.weiter': 'Weiter',
+  'brobluff.regel.verstanden': 'Verstanden',
+  'brobluff.regel.1.titel': 'Fünf Karten. Ein Geheimnis.',
+  'brobluff.regel.1.text': 'Nur du kennst deine Karten. In der Tischmitte steht das Motiv, das diese Runde zählt. Joker passen immer.',
+  'brobluff.regel.2.titel': 'Wahrheit oder Bluff?',
+  'brobluff.regel.2.text': 'Tippe ein bis drei Karten an und lege sie verdeckt. Damit behauptest du, dass alle zum Tischmotiv passen. Du darfst dabei lügen.',
+  'brobluff.regel.3.titel': 'Glauben oder aufdecken?',
+  'brobluff.regel.3.text': 'Der nächste Spieler legt selbst oder ruft „Bluff!“. Passt eine Karte nicht, verliert der Legende eine Halterung. Passen alle, trifft es den Zweifler.',
+  'brobluff.regel.4.titel': 'Bleib auf deinem Stuhl!',
+  'brobluff.regel.4.text': 'Nach drei Fehlern plumpst dein Pinguin ins Wasser. Der letzte auf seinem Stuhl gewinnt. Nach jedem Aufdecken wird neu ausgeteilt.',
+  'brobluff.regel.5.titel': 'Die letzte Karte zählt noch',
+  'brobluff.regel.5.text': 'Auch eine leere Hand schützt deine letzte Ablage nicht vor „Bluff!“. Danach setzt du bis zum nächsten Austeilen aus. Der letzte Spieler mit Karten muss anzweifeln.',
 } satisfies Woerterbuch;

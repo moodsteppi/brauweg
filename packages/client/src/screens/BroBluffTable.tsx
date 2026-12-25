@@ -27,7 +27,7 @@ export function BroBluffTable({ tableId, onLeave, onNeu }: { tableId: string; on
   useEffect(() => { if (nummer) spiele('karte-legen'); }, [nummer]);
   useEffect(() => { if (sieger !== null && sieger !== undefined) spiele(sieger === view?.view.meinSitz ? 'sieg' : 'niederlage'); }, [sieger]);
   if (!view && table?.status === 'waiting') return <Wartebereich tableId={tableId} table={table} error={error} spielerName={text=><span>{text}</span>} addBot={addBot} removeBot={removeBot} setBotLevel={setBotLevel} onLeave={onLeave}/>;
-  const name = (sitz: number) => sitz === view?.view.meinSitz ? 'Du' : table?.seats.find(s=>s.seat===sitz)?.displayName ?? tf('brobluff.pinguin', { n: sitz + 1 });
+  const name = (sitz: number) => sitz === view?.view.meinSitz ? t('tisch.online.du') : table?.seats.find(s=>s.seat===sitz)?.displayName ?? tf('brobluff.pinguin', { n: sitz + 1 });
   if (ktNeu) {
     return (
       <div className="doko kt kt--brobluff" style={{ '--zoom': 1 } as React.CSSProperties}>
