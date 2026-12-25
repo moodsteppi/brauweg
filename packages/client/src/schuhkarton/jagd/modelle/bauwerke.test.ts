@@ -111,8 +111,9 @@ describe('Regelwerk', () => {
         if (i) expect(Math.abs(o.y - orte[i - 1]!.y - SPROSSE), `${guete} Abstand ${i}`).toBeLessThan(0.02);
       }
       if (art === 'hakenseil') {
-        // Die untere Schnur trägt die halbe Zahl der Knoten; der dicke darüber verbindet sie mit der oberen.
-        const breite = haufen.map((l) => new Box3().setFromPoints(l).getSize(new Vector3()).x);
+        // Die untere Schnur trägt die halbe Zahl der Knoten; der dicke darüber verbindet sie mit der oberen. Der oberste
+        // Knoten zählt nicht mit: Auf seiner Höhe liegt die Öse des Hakens, und die ist breiter als jeder Knoten.
+        const breite = haufen.slice(0, -1).map((l) => new Box3().setFromPoints(l).getSize(new Vector3()).x);
         expect(breite.indexOf(Math.max(...breite)), `${guete} Naht`).toBe(zahl / 2);
       }
     }
