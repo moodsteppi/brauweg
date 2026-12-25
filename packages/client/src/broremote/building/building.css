@@ -38,6 +38,8 @@
 .bb-ergebnis h2 { font-family:'Lilita One',sans-serif; font-size:34px; color:var(--bb-gold); margin:5px 0 }
 .bb-ergebnis ol { list-style:none; padding:0; max-width:450px; margin:16px auto }
 .bb-ergebnis li { display:flex; justify-content:space-between; gap:12px; padding:10px 0; border-bottom:1px solid #c7dfff22 }
+.bb-ergebnis li span { min-width:0; text-align:left; overflow-wrap:anywhere }
+.bb-ergebnis li strong { flex:none }
 .bb-ergebnis .br-knopf { max-width:450px; margin:18px auto 0 }
 .bb-abschluss { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:12px 24px; font-size:12px; color:#a7bdd6 }
 .bb-training { max-width:460px; margin:auto; padding:0 15px }
