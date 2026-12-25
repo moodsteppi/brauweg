@@ -24,7 +24,7 @@ import { Bauplatz, hubIn } from './bauplatz';
 import { Figuren, kletterArt } from './figuren';
 import { Freiblick } from './freiblick';
 import { gebautIn } from './gebaut';
-import { Alienkamera, Menschkamera, strahlAufArena, type Kameralage } from './kamera';
+import { Alienkamera, haltVon, Menschkamera, strahlAufArena, type Kameralage } from './kamera';
 import type { Ohr } from './klang';
 import { JAGDMODELLE } from './modelle/auswahl';
 import { GLASINNEN } from './modelle/glas';
@@ -511,12 +511,12 @@ export class Szene {
     let l: Kameralage;
     if (e) {
       const inHand = this.alien.haelt(b.neu.ich.mensch!), g = this.figuren.gruppeVon(b.neu.ich.mensch!);
-      const f = e.figur, haengt = !e.gefuehrt && (f.klettertAn !== null || f.hochzug !== null);
+      const f = e.figur;
       const ort = inHand && g ? this.kiste.worldToLocal(g.getWorldPosition(this.p)) : e;
       if (b.frisch) this.kameraMensch.neu(e.winkel);
       const k = this.kameraMensch.bild(dt, {
-        x: ort.x, y: ort.y, z: ort.z, winkel: e.winkel, tempo: e.gefuehrt ? 0 : e.tempo, amBoden: f.amBoden && !inHand, klettert: haengt,
-        wand: haengt ? this.wandVon(b.neu, f.klettertAn) ?? e.winkel : null,
+        x: ort.x, y: ort.y, z: ort.z, winkel: e.winkel, tempo: e.gefuehrt ? 0 : e.tempo, amBoden: f.amBoden && !inHand,
+        ...(e.gefuehrt ? { klettert: false, wand: null } : haltVon(f, e.winkel, gebautIn(b.neu).kletterstellen)),
         // Die angezeigte Sicht und nicht die neueste: Dort steht der Korb höher als die Füße im Bild und zählte nicht als Boden.
       }, gebautIn(b.bis).flaechen);
       this.eigeneZeigen = k.figurZeigen;
@@ -565,12 +565,5 @@ export class Szene {
     const ruht = this.alien.ruht ? 1 : 0;
     this.armRuhe += (ruht - this.armRuhe) * (1 - Math.exp(-(ruht ? ARM_WEG : ARM_DA) * dt));
     frei.naehe(this.kamera, this.alien.ort ?? { ...HANDSTART, y: 0 }, alien.schuettelt !== null || alien.klopft !== null, this.armRuhe);
-  }
-
-  /** Richtung der Wand, an der eine Leiter lehnt. Auch gebaute Leitern zählen. */
-  private wandVon(s: Sicht, id: string | null): number | null {
-    if (id === null) return null;
-    const k = gebautIn(s).kletterstellen.find((e) => e.id === id);
-    return k ? (k.viertel * Math.PI) / 2 : null;
   }
 }

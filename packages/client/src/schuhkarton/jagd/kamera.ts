@@ -6,8 +6,8 @@
  * Alien: folgt der Hand mit rund 15 m Bildbreite, herausgezoomt zeigt sie die ganze Arena.
  */
 import { EBENE, FEST, flaecheUnter, hoeheAuf, INNEN, klemme, liegtUeber, TISCH } from '@brauweg/schuhkarton-kern/jagd/arena';
-import type { Flaeche, Punkt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { MENSCH } from '@brauweg/schuhkarton-kern/jagd/werte';
+import type { Flaeche, Kletterstelle, Lauffigur, Punkt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { KLETTERN, MENSCH } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 export interface Kameralage {
   ort: Punkt3;
@@ -38,10 +38,23 @@ export interface Figurenlage extends Punkt3 {
   winkel: number;
   tempo: number;
   amBoden: boolean;
-  /** Hängt an Leiter, Netz oder Seil oder zieht sich hoch. */
+  /** Hängt an Leiter, Netz oder Seil oder steigt oben gerade ab. Das Hochziehen an einer Kante zählt nicht, siehe `haltVon`. */
   klettert: boolean;
   /** Richtung der Wand, an der sie klettert; null, wenn es keine gibt. */
   wand: number | null;
+  /** Wie hoch es an dieser Leiter geht. Fehlt es, geht es weit genug hinauf, dass sich der Blick nach oben lohnt. */
+  bis?: number;
+}
+
+/**
+ * Woran die Figur für die Kamera hängt. Eine Kante ist in 0,35 s erklommen, und oben steht man, wo man vorher hinschaute: Zählte
+ * das als Klettern, kippte der Blick um 27 Grad hinauf und gleich wieder zurück und drehte sich rückwärts gehend zur Kante um.
+ * Oben an der Leiter zieht sie sich auch hoch, das gehört aber noch zum Klettern; unterscheiden lässt es sich nur an der Dauer.
+ */
+export function haltVon(f: Pick<Lauffigur, 'klettertAn' | 'hochzug'>, winkel: number, stellen: readonly Kletterstelle[]): Pick<Figurenlage, 'klettert' | 'wand' | 'bis'> {
+  if (f.klettertAn === null) return f.hochzug?.dauer === KLETTERN.aussteigen ? { klettert: true, wand: winkel, bis: f.hochzug.nach.y } : { klettert: false, wand: null };
+  const s = stellen.find((e) => e.id === f.klettertAn);
+  return { klettert: true, wand: s ? (s.viertel * Math.PI) / 2 : winkel, bis: s?.y1 };
 }
 
 const ABSTAND = 3.6;
@@ -50,6 +63,12 @@ const NEIGUNG = 0.28;
 /** Hinab fast senkrecht, damit man die Kante unter sich sieht; hinauf so weit, dass die nächste Ebene ins Bild kommt. */
 const NEIGUNG_VON = -0.75, NEIGUNG_BIS = 1.15;
 const NEIGUNG_KLETTERN = -0.42;
+/**
+ * Erst wenn es beim Zugreifen noch so viele Meter hinaufgeht und sie so weit gestiegen ist, schaut die Kamera nach oben. Wer von
+ * einem Dach aus mitten an die Leiter gerät, ist gleich oben oder will hinunter, und wer sie im Rückwärtsgehen nur streift, fällt
+ * wieder ab (gemessen nach bis zu 0,42 m): Jedes Mal tauchte der Blick für eine halbe Sekunde ab und kam zurück.
+ */
+const HINAUF_AB = 1.5, HINAUF_NACH = 0.6;
 const JE_PX = 0.0058;
 /** Nach dem Wischen bleibt der Blick erst einmal, wo man ihn hingestellt hat. */
 const RUHE = 0.9;
@@ -106,6 +125,11 @@ export class Menschkamera {
   private neigung = NEIGUNG;
   private ruhe = 1;
   private klettern = 0;
+  /** So hoch hing sie, als sie zugriff; null, solange sie nicht klettert. */
+  private griff: number | null = null;
+  private hinauf = false;
+  /** 1: Sie schaut beim Klettern ganz nach oben. */
+  private aufblick = 0;
   private laenge = ABSTAND;
   private boden = 0;
   private blick: Punkt3 | null = null;
@@ -158,7 +182,9 @@ export class Menschkamera {
   neu(gier?: number): void {
     this.blick = null;
     this.stick = null;
-    this.klettern = 0;
+    this.klettern = this.aufblick = 0;
+    this.griff = null;
+    this.hinauf = false;
     this.ruhe = 1;
     this.gestellt = false;
     this.neigung = this.neigungWar = NEIGUNG;
@@ -202,6 +228,11 @@ export class Menschkamera {
     else if (f.tempo > 0.5) this.gier = kurz(this.gier + Math.sin(f.winkel - this.gier) * klemme(f.tempo / MENSCH.tempo, 0, 1) * NACHSCHWENKEN * frei * (1 - this.enge) * dt);
 
     this.klettern = naehere(this.klettern, f.klettert ? 1 : 0, 3.5, dt);
+    if (!f.klettert) { this.griff = null; this.hinauf = false; } else {
+      this.griff ??= f.y;
+      this.hinauf ||= (f.bis ?? Infinity) - this.griff >= HINAUF_AB && f.y - this.griff >= HINAUF_NACH;
+    }
+    this.aufblick = naehere(this.aufblick, this.hinauf ? 1 : 0, 3.5, dt);
     const soll = { x: f.x, y: f.y + AUGE + 0.35 * this.klettern, z: f.z };
     const b = this.blick;
     const sofort = !b || Math.hypot(soll.x - b.x, soll.y - b.y, soll.z - b.z) > 4;
@@ -211,8 +242,8 @@ export class Menschkamera {
       // Die Höhe folgt träger: Beim Hüpfen soll die Figur springen und nicht das Zimmer.
       b.y = naehere(b.y, soll.y, 9, dt);
     }
-    const auge = this.blick!, k = this.klettern;
-    const neigung = klemme(this.neigung * (1 - k) + (NEIGUNG_KLETTERN + (this.neigung - NEIGUNG) * 0.7) * k, NEIGUNG_VON, NEIGUNG_BIS);
+    const auge = this.blick!, k = this.klettern, a = this.aufblick;
+    const neigung = klemme(this.neigung * (1 - a) + (NEIGUNG_KLETTERN + (this.neigung - NEIGUNG) * 0.7) * a, NEIGUNG_VON, NEIGUNG_BIS);
 
     // Auch senkrechtes Wischen bewegt die Kamera; zählte es nicht mit, hinkte das Bild dem Finger hinterher.
     const gewischt = Math.hypot(kurz(this.gier - this.gierWar), this.neigung - this.neigungWar);
