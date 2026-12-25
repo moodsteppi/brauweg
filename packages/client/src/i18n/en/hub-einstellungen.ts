@@ -134,4 +134,16 @@ export default {
   'spielerprofil.monat.10': 'October',
   'spielerprofil.monat.11': 'November',
   'spielerprofil.monat.12': 'December',
+
+  // Tarnname, nur für Admins (TarnnameAbschnitt.tsx)
+  'tarnname.titel': 'Admin: Alias',
+  'tarnname.schalter': 'Play under another name',
+  'tarnname.schalterAn': 'Play under another name (now: {name})',
+  'tarnname.text':
+    'Applies everywhere: at the table, in your group, with friends, in rankings and in your own bar at the bottom. Your profile picture is hidden for as long. Untick it and your old name is back.',
+  'tarnname.liste': 'Your own names (one per line; the first free one is used, empty = a bot name)',
+  'tarnname.beispiel': 'for example\ncardshark\nSchnitzel99',
+  'tarnname.umbenannt': 'You are now “{name}”. The app is reloading …',
+  'tarnname.gespeichert': 'Saved.',
+  'tarnname.fehler': "Couldn't save, please try again.",
 } satisfies Woerterbuch;
