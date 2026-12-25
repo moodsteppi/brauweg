@@ -38,14 +38,14 @@ kein Teil. Aus der Tasche fällt ein Teil je geöffnetem Glas, egal wie viele da
 Wer gefangen wird, verliert alles, auch die Knöpfe. Höchstens 24 Teile liegen lose da (ohne Knöpfe), sonst weicht das älteste.
 
 Vier kleine Teile passen in die Tasche, ein großes (Brett, Ballon) in die Arme. Federn und Ballons gibt es ab 40 s, Haken
-und Batterien ab 125 s, alles andere von Anfang an. Liegengebliebenes verschwindet nach 60 s.
+und Batterien ab 140 s, alles andere von Anfang an. Liegengebliebenes verschwindet nach 60 s.
 
 ### Bauwerke
 
 | Bauwerk | Teile | Bauen | Abreißen | Wirkung |
 | --- | --- | --- | --- | --- |
 | Leiter | 2 Bretter, 1 Schnur | 4 s | 1,5 s | eine Ebene hinauf, zwei zugleich |
-| Hakenseil | 1 Haken, 2 Schnüre | 4 s | 0,8 s | eine Ebene hinauf, einer, nicht mit großem Teil |
+| Hakenseil | 1 Haken, 2 Schnüre | 5,5 s | 0,8 s | eine Ebene hinauf, einer, nicht mit großem Teil |
 | Sprungfeder | 1 Feder, 1 Klebeband | 2 s | 0,8 s | wirft 3,4 m hoch, dann 1,5 s Pause |
 | Rampe | 3 Bretter, 2 Klammern | 6 s | 2,5 s | eine Ebene hinauf, auch mit großem Teil im Laufen |
 | Ballonkorb | 2 Ballons, 1 Schnur | 5 s | 0,6 s | trägt zwei mit 1,4 m/s nach oben |
@@ -66,7 +66,7 @@ Höchstens sechs zugleich. Wer mitbaut, bringt 0,6 dazu. Beim Abreißen kommt di
 
 ## Das Alien muss weg
 
-Viermal in einer Runde, manchmal fünfmal, ruft der Alltag des Alien. Es steht auf, erledigt ein Minispiel und kommt zurück. Solange
+Drei- bis viermal in einer vollen Runde ruft der Alltag des Alien. Es steht auf, erledigt ein Minispiel und kommt zurück. Solange
 haben die Menschen freie Bahn. Regeln in `jagd/pflicht.ts`, Zahlen in `WEG`.
 
 | Stufe | Dauer | Das Alien | Was gilt |
@@ -76,7 +76,7 @@ haben die Menschen freie Bahn. Regeln in `jagd/pflicht.ts`, Zahlen in `WEG`.
 | `weg` | 5 bis 16 s | spielt das Minispiel | Ist es fertig, kommt es, aber nie vor 5 s; nach 16 s lässt es alles liegen |
 | `kommt` | 2,5 s | setzt sich | sieht noch nichts |
 
-- Der erste Ruf kommt nach 50 bis 65 s, jeder weitere 45 bis 60 s nach der Rückkehr. In den letzten 40 s ruft nichts mehr.
+- Der erste Ruf kommt nach 50 bis 65 s, jeder weitere 55 bis 75 s nach der Rückkehr. In den letzten 40 s ruft nichts mehr.
   Läuft gerade ein Schütteln, wartet der Ruf.
 - Wen es beim Weggehen in der Hand hat, der ist frei (`entwischt`, Grund `losgelassen`). Das zählt nicht als Fang.
 - In weniger als 8 s fertig: Die Klopfpause ist weg. Sonst läuft sie weiter, sobald es zurück ist.
@@ -92,7 +92,7 @@ haben die Menschen freie Bahn. Regeln in `jagd/pflicht.ts`, Zahlen in `WEG`.
 | `socken` | Waschmaschine ist fertig | vier Paare aus neun Socken, Farbe **und** Muster | kein Paar | 0,25 s zwischen zwei guten Zügen |
 
 Gemessen mit einem gerechneten Spieler (100 Runden, siehe Messwerkzeuge): Er ist im Mittel 5,9 s im Minispiel, das Alien sieht
-je Mal 10,4 s und je Runde 45 s nichts. Wer gar nicht spielt, ist jedes Mal 20,5 s blind, je Runde 82 s.
+je Mal 10,4 s und je Runde 41 s nichts. Wer gar nicht spielt, ist jedes Mal 20,5 s blind, je Runde 67 s.
 
 ### Vertrag
 
@@ -238,7 +238,7 @@ die Szene von selbst auf `niedrig` (ohne Schattenkarte); ein Handy beginnt dort.
 | --- | --- | --- |
 | Serverlast und Leitung, durch das echte Gateway mit Bots | `node packages/server/dist/test/schuhkarton-rechenzeit.js [Runden]` | 0,95 ms Prozessorzeit je Takt, 3,8 kB/s je Leitung |
 | Wie oft und wie lange das Alien weg ist | `node packages/schuhkarton-kern/dist/test/jagd-weg-simulation.js [Runden] [gespielt\|niemand\|kosten]` | siehe „Das Alien muss weg“ |
-| Siegquote, Bots gegen Bots, je Besetzung und Stärke | `node packages/schuhkarton-kern/dist/test/jagd-ausgleich-simulation.js [Runden]` | Menschen gewinnen 54 % ± 4 (540 Runden), bei mittlerer Stärke 48 % in jeder Besetzung |
+| Siegquote, Bots gegen Bots, je Besetzung, mittlere Stärke | `node packages/schuhkarton-kern/dist/test/jagd-ausgleich-simulation.js 300 --ab 20001` | 25.12.2026: Menschen gewinnen allein 44 %, zu zweit 56 %, zu dritt 47 % (je 300 Runden, ± 6). Am Hakenseil hängen 38, 53 und 58 % der Fluchten, in die Zeit ohne Alien fallen 43, 36 und 43 % |
 | Zeichenaufrufe, Dreiecke, Bilder je Sekunde | `probe.szene.messung` in der Konsole von `runde.html` | Ziel siehe Modelle |
 | Lautheit der Klänge | `aussteuern()` aus `jagd/klang/probe.ts`, Aufruf steht im Kopf der Datei | Tafel in `jagd/klang/aussteuerung.ts` |
 
