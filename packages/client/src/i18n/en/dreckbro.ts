@@ -64,7 +64,7 @@ export default {
   'dreckbro.hinweis.passtNicht': 'This card fits nowhere right now – discard it.',
   'dreckbro.hinweis.zuschauen': 'You’re watching the others play.',
   'dreckbro.brett.platzSicher': 'Place {n} secured',
-  'dreckbro.brett.amZug': 'playing now',
+  'dreckbro.brett.amZug': 'up now',
   'dreckbro.brett.karten.eins': '{n} card',
   'dreckbro.brett.karten.mehr': '{n} cards',
   'dreckbro.brett.voll': '{n}/3 filthy',
