@@ -136,7 +136,6 @@ export default {
   'brochess.modi.nebel.satz': 'You only see your pieces and the squares they can reach. Capture the king to win.',
   'brochess.modi.nebel.hinweis': 'Each player only sees squares with their own pieces and squares one of their pieces could move or capture to – everything else is fog, including the opponent’s moves there. There is no check: you may leave your king in check or move into it, and whoever captures the king wins. Castling works even through attacked squares; en passant and promotion are as usual. Spectators only see what both sides see during the game; everything is revealed at the end.',
   'brochess.spielart.hinweis': 'Before the first move, each player secretly picks one of their own pieces except the king. It may also move like a queen – only then does the opponent see which one it was.',
-  'brochess.spielart.regelTitel': 'Check by the hidden queen',
   'brochess.spielart.regelAria': 'Rule',
   'brochess.spielart.vorgabe': 'Default',
 } satisfies Woerterbuch;
