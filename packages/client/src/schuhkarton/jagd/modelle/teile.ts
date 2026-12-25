@@ -16,7 +16,7 @@ import {
 } from 'three';
 
 import type { TeilArt } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { TEILE } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { TEIL, TEILE } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import type { Bauart, Guete, Modell } from '../../modelle/schnittstellen';
 import { FARBE as F } from '../../modelle/werkbank/farben';
@@ -51,7 +51,7 @@ export interface Teilmodell extends Modell {
 }
 
 /** So lange vor dem Verschwinden blinkt ein Teil. */
-export const BLINKDAUER = 8;
+export const BLINKDAUER = TEIL.blinken;
 
 // ------------------------------------------------------------------ Formen
 

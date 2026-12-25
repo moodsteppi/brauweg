@@ -16,7 +16,7 @@
  *   Lampe), geblendet, bauwerkAbgerissen, teilAbgelegt. Zahlen: WIRKUNG, BAUEN.zurueck; Maße: BAUMASS.
  */
 import { BAUMASS, PAPPE, grundriss, liegtUeber, richtungVon } from './arena.js';
-import type { Aktion, BauOrt, Bauwerk, BauwerkLage, Beitrag, Flaeche, Kontext, Mensch, RegelteilFabrik, TeilArt, Teilsicht, Teilzahl, Welt } from './typen.js';
+import type { Aktion, BauOrt, Baustelle, Bauwerk, BauwerkLage, Beitrag, Flaeche, Kontext, Mensch, RegelteilFabrik, TeilArt, Teilsicht, Teilzahl, Welt } from './typen.js';
 import { legeTeil, loesen } from './welt.js';
 import { BAUEN, BAUWERK, MENSCH, WIRKUNG } from './werte.js';
 
@@ -66,6 +66,16 @@ export function beitragVon(bauwerk: BauwerkLage, zeit: number): Beitrag {
 
 /** Alle Teile einzeln, in fester Reihenfolge. */
 export const teilliste = (teile: Teilzahl): TeilArt[] => (Object.entries(teile) as [TeilArt, number][]).flatMap(([art, n]) => Array.from({ length: n }, () => art));
+
+/** Was einer Baustelle noch fehlt, einzeln aufgezählt. */
+export function fehlendeTeile(b: Pick<Baustelle, 'art' | 'drin'>): TeilArt[] {
+  const drin = teilliste(b.drin);
+  return teilliste(BAUWERK[b.art].teile).filter((teil) => {
+    const i = drin.indexOf(teil);
+    if (i >= 0) drin.splice(i, 1);
+    return i < 0;
+  });
+}
 
 /** Lässt Teile dort fallen, wo ein Bauwerk oder eine Baustelle steht; ab da führt sie das Lager. */
 export function wirfHin(k: Kontext, arten: readonly TeilArt[], art: Bauwerk['art'], ort: BauOrt, hub = 0): void {

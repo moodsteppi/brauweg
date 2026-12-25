@@ -2,6 +2,7 @@
 import { useSyncExternalStore, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 
 import type { MenschId } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { GLASWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { t } from '../../../i18n';
 import { tf } from '../../../i18n/einsetzen';
@@ -11,8 +12,6 @@ import { fuehle, kannVibrieren, setzeVibration } from '../../oberflaeche/fuehlba
 import { Gesicht, Glasbild, Lebenbild, Menuebild, Paeckchenbild, Pfeilbild, Rausbild, Zugbild } from './Bilder';
 import type { Lage } from './lage';
 import { glasSatz, lebenSatz, nachschubSatz, nachschubZeit, richtungSatz, uhrzeit } from './texte';
-
-const LEBEN = [1, 2, 3] as const;
 
 export function Uhr({ lage, offen, onMenue }: { lage: Lage; offen: boolean; onMenue: () => void }): ReactNode {
   const zeit = uhrzeit(lage.rest), endspurt = lage.phase === 'endspurt';
@@ -25,7 +24,7 @@ export function Uhr({ lage, offen, onMenue }: { lage: Lage; offen: boolean; onMe
 }
 
 export const Leben = ({ n }: { n: number }): ReactNode => (
-  <p className="skj-pille skj-leben" role="img" aria-label={lebenSatz(n)}>{LEBEN.map((i) => <Lebenbild key={i} da={i <= n} />)}</p>
+  <p className="skj-pille skj-leben" role="img" aria-label={lebenSatz(n)}>{Array.from({ length: GLASWERTE.leben }, (_, i) => <Lebenbild key={i} da={i < n} />)}</p>
 );
 
 export function Uebersicht({ lage, name }: { lage: Lage; name: (id: MenschId) => string }): ReactNode {

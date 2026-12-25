@@ -13,6 +13,7 @@
  * Zusatz für die Anzeige (Sicht.zusatz.glas): `offenUm` je Glas die Sekunde, in der es von selbst aufgeht, sonst null.
  */
 import { GLASMASS, INNEN, istFrei, klemme } from './arena.js';
+import { reichtAnsGlas, tippenOffen } from './tun.js';
 import type { Aktion, Glas, Kontext, Mensch, MenschId, Punkt, Punkt3, RegelteilFabrik, Teilsicht, Welt } from './typen.js';
 import { beweglicheFlaechen, menschAnSitz, menschVon, versetze } from './welt.js';
 import { GLASWERTE, MENSCH } from './werte.js';
@@ -43,9 +44,6 @@ export function freieStelle(welt: Welt, ort: Punkt3, abstand = 0, besetzt: reado
 }
 
 const zuBefreien = (welt: Welt, g: Glas): Mensch[] => g.insassen.map((id) => menschVon(welt, id)!).filter((f) => !f.endgueltig);
-/** Auch von oben auf dem Deckel; auf den Stegen darüber ist man zu hoch. */
-const reichtAn = (f: Mensch, g: Glas): boolean =>
-  f.amBoden && f.y <= GLASMASS.hoehe + EPS && Math.hypot(f.x - g.x, f.z - g.z) - GLASMASS.radius <= GLASWERTE.reichweite;
 /** Wann es von selbst aufgeht: sobald der Erste seine Zeit abgesessen hat. */
 function offenUm({ welt, zahlen }: Kontext, g: Glas): number | null {
   const drin = zuBefreien(welt, g);
@@ -82,7 +80,7 @@ export const glas: RegelteilFabrik = () => {
       for (const g of welt.glaeser) {
         const amGlas = welt.menschen.filter((f) => f.tutAn?.art === 'glas' && f.tutAn.nr === g.nr);
         // Losgelaufen, gesprungen oder vom Wagen weggefahren: Den Zustand hat die Bewegung dann schon zurückgesetzt.
-        const befreier = zuBefreien(welt, g).length ? amGlas.filter((f) => f.zustand === 'befreit' && reichtAn(f, g)) : [];
+        const befreier = zuBefreien(welt, g).length ? amGlas.filter((f) => f.zustand === 'befreit' && reichtAnsGlas(f, g)) : [];
         for (const f of amGlas) if (!befreier.includes(f)) f.tutAn = null;
         g.befreier = befreier.map((f) => f.id);
         if (befreier.length) g.fortschritt += (dt * (1 + GLASWERTE.helfer * (befreier.length - 1))) / GLASWERTE.befreien;
@@ -102,16 +100,14 @@ export const glas: RegelteilFabrik = () => {
       if (aktion.art === 'zappeln') {
         const g = f.imGlas === null ? undefined : welt.glaeser[f.imGlas];
         if (!g || !g.befreier.length) return false;
-        // Der Vorteil gilt für das ganze Glas, nicht je Insasse.
-        const offen = 1 - g.insassen.reduce<number>((summe, id) => summe + menschVon(welt, id)!.zappeln, 0);
-        const mehr = Math.min(GLASWERTE.schritt / GLASWERTE.tippenHoechstens, offen);
-        if (mehr <= EPS) return false;
+        const mehr = Math.min(GLASWERTE.schritt / GLASWERTE.tippenHoechstens, tippenOffen(g.insassen.map((id) => menschVon(welt, id)!.zappeln)));
+        if (mehr <= 0) return false;
         f.zappeln += mehr;
         g.fortschritt += (mehr * GLASWERTE.tippenHoechstens) / GLASWERTE.befreien;
         return true;
       }
       if (aktion.art !== 'tun' || !aktion.an) return false;
-      const g = welt.glaeser.find((e) => reichtAn(f, e) && zuBefreien(welt, e).length > 0);
+      const g = welt.glaeser.find((e) => reichtAnsGlas(f, e) && zuBefreien(welt, e).length > 0);
       if (!g) return false;
       f.tutAn = { art: 'glas', nr: g.nr };
       f.zustand = 'befreit';

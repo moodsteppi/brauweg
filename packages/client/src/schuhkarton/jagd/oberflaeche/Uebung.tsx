@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
 
 import type { BauwerkArt, Rolle } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { GLASWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { t } from '../../../i18n';
 import { tf } from '../../../i18n/einsetzen';
@@ -121,7 +122,7 @@ function MenschSeite({ danachSpiel, onNochmal, onFertig }: Seite): ReactNode {
 
   const tat = u.tat(), f = u.figur, stick = eingabe.current.stick;
   const mensch: MenschLage = {
-    id: 0, leben: 3, drin: true, tasche: u.tasche, haende: f.haende, knoepfe: 0, tat, zeichen: null,
+    id: 0, leben: GLASWERTE.leben, drin: true, tasche: u.tasche, haende: f.haende, knoepfe: 0, tat, zeichen: null,
     plaene: u.plaene(), bauenVoll: false, frei: true, automat: null, schilder: [],
   };
   const ruf: Hinweis | null = u.ruf && { text: u.ruf.text, ton: u.ruf.text === 'gleichWeg' ? 'ruf' : 'gross' };

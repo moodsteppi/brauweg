@@ -3,7 +3,7 @@ import { AUTOMAT, EBENE, GLAESER, GLASMASS, KLAPPEN, RAND, grundriss } from '@br
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import type { Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { legeTeil, versetze } from '@brauweg/schuhkarton-kern/jagd/welt';
-import { BAUEN, BAUWERK, BAUWERKE } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { BAUEN, BAUWERK, BAUWERKE, GLASWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { setzeSprachwahl, t } from '../../../i18n';
@@ -32,6 +32,17 @@ describe('Tun sagt, was es tut', () => {
     expect(tatName(lage(s).mensch!.tat)).toBe('Take balloon');
     habe(s, [], 0, 'brett');
     expect(tatName(lage(s).mensch!.tat)).toBe('Drop board');
+  });
+
+  it('nennt die Zahl, wenn ein Druck mehrere Teile einlegt, und sagt halten, wenn danach nichts mehr fehlt', () => {
+    const s = frischeSicht('mensch'); stelle(s, E1); habe(s, ['schnur', 'batterie'], 0, 'brett');
+    baustelle(s, 'leiter', { ...E1, x: 7 }, {});
+    expect(lage(s).mensch!.tat).toMatchObject({ art: 'einlegen', zahl: 2, halten: false });
+    expect(tatName(lage(s).mensch!.tat)).toBe('2 Teile einlegen');
+    setzeSprachwahl('en');
+    expect(tatName(lage(s).mensch!.tat)).toBe('Add 2 parts');
+    s.baustellen[0]!.drin = { brett: 1 };
+    expect(lage(s).mensch!.tat).toMatchObject({ art: 'einlegen', zahl: 2, halten: true });
   });
 
   /** Dieselben Bedingungen wie im Kern, nicht nur dieselbe Reihenfolge: Sonst verspricht der Knopf etwas, und nichts geschieht. */
@@ -78,10 +89,7 @@ describe('Tun sagt, was es tut', () => {
     });
   });
 
-  /**
-   * Die Reihenfolge in tun.ts ist abgeschrieben. Hier spielt der echte Kern mit, damit sie nicht still auseinanderläuft.
-   * Lager, Klappen und Bauen sind im Kern noch leer; für sie gehört hier eine Zeile dazu, sobald es sie gibt.
-   */
+  /** Drei Stellen im Zusammenhang, mit der ganzen Anzeige. Jede Möglichkeit einzeln und ganze Runden: tun.test.ts. */
   describe('wie im echten Kern', () => {
     const runde = (): { r: Runde; f: Runde['welt']['menschen'][number]; was: () => string } => {
       const r = new Runde({ startwert: 5, sitze: [{ rolle: 'alien', name: 'A', bot: false }, { rolle: 'mensch', name: 'M', bot: false }, { rolle: 'mensch', name: 'N', bot: false }] });
@@ -92,17 +100,18 @@ describe('Tun sagt, was es tut', () => {
     const tippe = (r: Runde): void => { r.handeln(1, { art: 'tun', an: true }); r.schritt(); };
 
     it('Automat: auf und wieder zu, und ein Brett davor geht vor', () => {
-      const { r, was } = runde();
+      const { r, f, was } = runde();
       am(r, { x: AUTOMAT.x - 1, y: AUTOMAT.y, z: AUTOMAT.z });
       expect(was()).toBe('automat');
       tippe(r); r.handeln(1, { art: 'tun', an: false });
       expect(r.sichtFuer(1).zusatz.automat!.offen).toEqual([0]); expect(was()).toBe('automatZu');
       tippe(r); r.handeln(1, { art: 'tun', an: false });
       expect(r.sichtFuer(1).zusatz.automat!.offen).toEqual([]);
-      legeTeil(r.welt, 'brett', { x: AUTOMAT.x - 1, y: AUTOMAT.y, z: AUTOMAT.z });
-      expect(was()).toBe('nehmen');
+      const brett = legeTeil(r.welt, 'brett', { x: AUTOMAT.x - 1, y: AUTOMAT.y, z: AUTOMAT.z });
+      for (let i = 0; i < 20 && !brett.liegt; i++) r.schritt();
+      expect([brett.liegt, was()]).toEqual([true, 'nehmen']);
       tippe(r);
-      expect(r.sichtFuer(1).zusatz.automat!.offen).toEqual([]);
+      expect([f.haende, r.sichtFuer(1).zusatz.automat!.offen]).toEqual(['brett', []]);
     });
     it('Glas: befreien, solange jemand drinsitzt', () => {
       const { r, f, was } = runde(), g = GLAESER[0]!, drin = r.welt.menschen[1]!;
@@ -228,6 +237,24 @@ describe('Der eine Hinweis', () => {
     expect(text(vonBild('voll'))).toBe('schuettelnGleich');
     const s = bild('imGlas'); s.alien.schuettelt = { stufe: 'ankuendigung', seit: s.zeit };
     expect(lage(s).hinweis).toEqual({ text: 'imGlas', ton: 'ruhig', n: 17 });
+  });
+  it('im Glas: mittippen, solange es etwas bringt, danach nur noch warten', () => {
+    const s = bild('hilfe');
+    expect(text(lage(s))).toBe('wirdBefreit');
+    ich(s).zappeln = 1;
+    expect([lage(s).mensch!.tat.art, text(lage(s))]).toEqual(['warten', 'hilfeDa']);
+  });
+  it('wer nicht mehr herauskommt, hilft beim Öffnen trotzdem mit', () => {
+    const s = bild('endgueltig');
+    expect(text(lage(s))).toBe('endgueltig');
+    insGlas(s, 1, ich(s).imGlas!); s.glaeser[ich(s).imGlas!]!.fortschritt = 0.4;
+    expect(lage(s)).toMatchObject({ mensch: { tat: { art: 'helfen', stand: 0.4 } }, hinweis: { text: 'hilfMit' } });
+    ich(s).zappeln = 1;
+    expect([lage(s).mensch!.tat.art, text(lage(s))]).toEqual(['warten', 'endgueltig']);
+  });
+  it('„dein dritter Fang“ stimmt nur, solange es drei Leben gibt', () => {
+    expect(GLASWERTE.leben).toBe(3);
+    expect(hinweisSatz({ text: 'endgueltig', ton: 'ruhig' })).toContain('dritter Fang');
   });
   it('das Alien erfährt beim Ruf, was los ist, mit Bild', () => {
     for (const spiel of ['kessel', 'fliege', 'suppe', 'kabel', 'socken'] as const) {

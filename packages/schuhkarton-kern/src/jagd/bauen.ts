@@ -17,8 +17,9 @@
 import {
   BAUMASS, FEST, INNEN, KLETTERSTELLEN, PLATTFORMEN, RAND, SIMS, STUETZEN, flaecheUnter, grundriss, hoeheAuf, klemme, kreisGegen, passt, richtungVon, stehtImWeg, unterkante,
 } from './arena.js';
-import { beitragVon, teilliste, wirfHin } from './bauwerke.js';
+import { beitragVon, fehlendeTeile, teilliste, wirfHin } from './bauwerke.js';
 import { wirdGefuehrt } from './bewegung.js';
+import { naheBaustellen, passendeTeile, weitVonBaustelle } from './tun.js';
 import type {
   Aktion, Baustelle, BauOrt, Bauwerk, BauwerkArt, BauwerkLage, Flaeche, Kontext, Mensch, Punkt, Punkt3, Rechteck, RegelteilFabrik, TeilArt, Teilsicht, Viertel,
 } from './typen.js';
@@ -182,39 +183,22 @@ export function sucheBauplatz(figur: Bauender, art: BauwerkArt, lage: Baulage): 
 
 // ---------------------------------------------------------------- Teile
 
-/** Was noch fehlt, einzeln aufgezählt. Auch für die Anzeige an der Baustelle. */
-export function fehlendeTeile(b: Pick<Baustelle, 'art' | 'drin'>): TeilArt[] {
-  const drin = teilliste(b.drin);
-  return teilliste(BAUWERK[b.art].teile).filter((teil) => {
-    const i = drin.indexOf(teil);
-    if (i >= 0) drin.splice(i, 1);
-    return i < 0;
-  });
-}
-
 /** Legt alles Passende ein, die Tasche vor den Händen. Wie viele Teile es waren. */
 function legeEin(k: Kontext, f: Mensch, b: Baustelle): number {
-  let zahl = 0;
-  for (const teil of fehlendeTeile(b)) {
+  const passend = passendeTeile(f, b);
+  for (const teil of passend) {
     const i = (f.tasche as TeilArt[]).indexOf(teil);
     if (i >= 0) f.tasche.splice(i, 1);
-    else if (f.haende === teil) f.haende = null;
-    else continue;
+    else f.haende = null;
     b.drin[teil] = (b.drin[teil] ?? 0) + 1;
-    zahl++;
     k.melde({ art: 'teilEingelegt', id: b.id, mensch: f.id, teil, x: b.ort.x, y: b.ort.y, z: b.ort.z });
   }
-  return zahl;
+  return passend.length;
 }
 
 // ---------------------------------------------------------------- Der Regelteil
 
-/** Abstand der Figur zum Grundriss; Infinity, wenn sie nicht herankommt. */
-const weitVon = (f: Mensch, b: Baustelle): number => {
-  if (!f.amBoden || f.ort !== 'arena' || Math.abs(f.y - b.ort.y) > TEIL.reichweiteHoehe) return Infinity;
-  const weit = Math.max(0, abstand(grundriss(b.art, b.ort), { x: f.x, z: f.z, b: 0, t: 0 }));
-  return weit <= BAUEN.reichweite ? weit : Infinity;
-};
+const kommtHeran = (f: Mensch, b: Baustelle): boolean => f.ort === 'arena' && weitVonBaustelle(f, b) < Infinity;
 const hoertAuf = (f: Mensch): void => {
   if (f.tutAn?.art === 'baustelle') f.tutAn = null;
   if (f.zustand === 'baut') f.zustand = 'steht';
@@ -249,7 +233,7 @@ export const bauen: RegelteilFabrik = () => {
   const setze = (k: Kontext, f: Mensch, art: BauwerkArt, ort: BauOrt): boolean => {
     const { welt } = k;
     const da = welt.baustellen.find((b) => b.art === art && b.ort.viertel === ort.viertel && Math.hypot(b.ort.x - ort.x, b.ort.y - ort.y, b.ort.z - ort.z) < MM);
-    if (da) return welt.zeit - da.seit >= BAUEN.doppeldruck && weitVon(f, da) < Infinity && abbrechen(k, da.id);
+    if (da) return welt.zeit - da.seit >= BAUEN.doppeldruck && kommtHeran(f, da) && abbrechen(k, da.id);
     if (pruefeBauplatz(f, art, ort, welt) !== null) return false;
     const id = welt.naechsteId++;
     welt.baustellen.push({ id, art, ort: { ...ort }, von: f.id, drin: {}, baut: [], fortschritt: 0, seit: welt.zeit });
@@ -258,8 +242,8 @@ export const bauen: RegelteilFabrik = () => {
   };
 
   const arbeite = (k: Kontext, f: Mensch): boolean => {
-    const nahe = k.welt.baustellen.map((b) => ({ b, weit: weitVon(f, b) })).filter((n) => n.weit < Infinity).sort((a, b) => a.weit - b.weit);
-    for (const { b } of nahe) {
+    if (f.ort !== 'arena') return false;
+    for (const b of naheBaustellen(f, k.welt.baustellen)) {
       const eingelegt = legeEin(k, f, b) > 0;
       if (fehlendeTeile(b).length === 0) { f.tutAn = { art: 'baustelle', id: b.id }; f.zustand = 'baut'; return true; }
       if (eingelegt) return true;
@@ -283,7 +267,7 @@ export const bauen: RegelteilFabrik = () => {
     schritt(k: Kontext, dt: number): void {
       const { welt } = k;
       for (const b of [...welt.baustellen]) {
-        b.baut = welt.menschen.filter((f) => f.tutAn?.art === 'baustelle' && f.tutAn.id === b.id && f.zustand === 'baut' && weitVon(f, b) < Infinity).map((f) => f.id);
+        b.baut = welt.menschen.filter((f) => f.tutAn?.art === 'baustelle' && f.tutAn.id === b.id && f.zustand === 'baut' && kommtHeran(f, b)).map((f) => f.id);
         if (b.baut.length === 0) continue;
         b.fortschritt += (dt / BAUWERK[b.art].bauzeit) * (1 + BAUEN.helfer * (b.baut.length - 1));
         // Der Rest einer Rundung gilt als fertig, sonst dauert es einen Takt zu lang.

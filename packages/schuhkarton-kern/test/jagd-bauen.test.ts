@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BAUMASS, FEST, GLAESER, GLEIS, INNEN, KLETTERSTELLEN, RAND, WAGENMASS, flaecheUnter, grundriss, hoeheAuf, istFrei, passt, unterkante } from '../src/jagd/arena.js';
-import { abbrechen, fehlendeTeile, pruefeBauplatz, sucheBauplatz, type Bauender, type Baulage } from '../src/jagd/bauen.js';
-import { beitragVon, bleibtUebrig, reisseAb, teilliste } from '../src/jagd/bauwerke.js';
+import { abbrechen, pruefeBauplatz, sucheBauplatz, type Bauender, type Baulage } from '../src/jagd/bauen.js';
+import { beitragVon, bleibtUebrig, fehlendeTeile, reisseAb, teilliste } from '../src/jagd/bauwerke.js';
 import { menschSchritt, neueLauffigur, umfeldFuer } from '../src/jagd/bewegung.js';
 import { leseAktion } from '../src/jagd/protokoll.js';
 import type { Runde } from '../src/jagd/runde.js';

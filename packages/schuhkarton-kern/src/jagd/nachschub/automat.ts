@@ -15,9 +15,10 @@
  */
 import { AUTOMAT, KNOPF_PLAETZE } from '../arena.js';
 import { wirdGefuehrt } from '../bewegung.js';
+import { griffbereit, reichtAnAutomat } from '../tun.js';
 import type { Aktion, Kontext, Mensch, MenschId, Punkt3, RegelteilFabrik, Teilsicht, TeilArt, Welt } from '../typen.js';
 import { legeTeil, menschAnSitz, menschVon, nachschubKam } from '../welt.js';
-import { AUTOMATWERTE, RUNDE, TEIL, istGross } from '../werte.js';
+import { AUTOMATWERTE, RUNDE, TEIL } from '../werte.js';
 import { naechstesTeil } from './lager.js';
 
 /** Spiel für die Rundung beim Vergleichen von Zeiten. */
@@ -26,9 +27,9 @@ const EPS = 1e-6;
 const AUSWURF: Punkt3 = { x: AUTOMAT.x - AUTOMAT.b, y: AUTOMAT.y, z: AUTOMAT.z };
 
 const nahe = (a: Punkt3, b: Punkt3, weit: number): boolean => Math.hypot(a.x - b.x, a.z - b.z) <= weit && Math.abs(a.y - b.y) <= TEIL.reichweiteHoehe;
-const amAutomaten = (f: Mensch): boolean => f.ort === 'arena' && !wirdGefuehrt(f) && nahe(f, AUTOMAT, AUTOMATWERTE.reichweite);
+const amAutomaten = (f: Mensch): boolean => f.ort === 'arena' && !wirdGefuehrt(f) && reichtAnAutomat(f);
 /** Liegt etwas Großes griffbereit? Dann meint Tun das Brett vor dem Automaten und nicht ihn. */
-const willAufheben = (welt: Welt, f: Mensch): boolean => f.haende === null && welt.teile.some((t) => istGross(t.art) && nahe(f, t, TEIL.reichweiteTun));
+const willAufheben = (welt: Welt, f: Mensch): boolean => f.haende === null && griffbereit(f, welt.teile) !== undefined;
 
 /** Plätze ohne Knopf. Auch einer, der einem Gefangenen dort hingefallen ist, belegt den Platz. */
 const freiePlaetze = (welt: Welt): Punkt3[] => KNOPF_PLAETZE.filter((p) => !welt.teile.some((t) => t.art === 'knopf' && nahe(t, p, TEIL.reichweite)));

@@ -14,6 +14,7 @@
  */
 import { KLAPPEN, richtungVon } from '../arena.js';
 import { wirdGefuehrt } from '../bewegung.js';
+import { stehtVorKlappe } from '../tun.js';
 import type { Aktion, Klappe, Kontext, Mensch, Punkt3, RegelteilFabrik, Teilsicht } from '../typen.js';
 import { menschAnSitz, nachschubKam } from '../welt.js';
 import { KLAPPE, MENSCH, TEIL } from '../werte.js';
@@ -23,9 +24,7 @@ import { imTempo, wirfAb, ziehe } from './lager.js';
 const EPS = 1e-6;
 
 const ortVon = (nr: number): Punkt3 => { const { x, y, z } = KLAPPEN[nr]!; return { x, y, z }; };
-const weit = (f: Mensch, nr: number): number => Math.hypot(f.x - KLAPPEN[nr]!.x, f.z - KLAPPEN[nr]!.z);
-const stehtDavor = (f: Mensch, nr: number): boolean => f.ort === 'arena' && !wirdGefuehrt(f) && f.benommen <= 0 && f.klettertAn === null
-  && weit(f, nr) <= KLAPPE.reichweite && Math.abs(f.y - KLAPPEN[nr]!.y) <= TEIL.reichweiteHoehe;
+const stehtDavor = (f: Mensch, nr: number): boolean => f.ort === 'arena' && !wirdGefuehrt(f) && f.benommen <= 0 && stehtVorKlappe(f, nr);
 const arbeitetAn = (f: Mensch, nr: number): boolean => f.tutAn?.art === 'klappe' && f.tutAn.nr === nr;
 
 /** Nebeneinander vor die Klappe, so weit weg von der Wand, dass man noch davor steht und beides in Reichweite hat. */

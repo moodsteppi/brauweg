@@ -205,7 +205,10 @@ export function baueSicht({ welt, zahlen, sitze, sitz, ack, ereignisse, zusaetze
     menschen: welt.menschen.filter((f) => f.ort !== 'frei' && (!alien || siehtMensch(welt, f))).map((f) => menschSicht(welt, f, alien)),
     // Wer entkommt, meldet sich auch beim Alien, das gerade weg ist. Alles andere steht dort wie beim Weggehen.
     stand: welt.menschen.map((f) => (weg && f.ort !== 'frei' && welt.alien.pflicht!.stand.find((s) => s.id === f.id)) || standVon(f)).map((s) => ({ ...s })),
-    teile: welt.teile.filter(frei).map((t) => ({ id: t.id, art: t.art, ...p3(t), wagen: t.wagen, blinkt: t.liegt && t.wagen === null && welt.zeit > t.seit + TEIL.verschwindetNach - TEIL.blinken })),
+    teile: welt.teile.filter(frei).map((t) => ({
+      id: t.id, art: t.art, ...p3(t), wagen: t.wagen, blinkt: t.liegt && t.wagen === null && welt.zeit > t.seit + TEIL.verschwindetNach - TEIL.blinken,
+      ...(alien || t.liegt ? {} : { faellt: true as const }),
+    })),
     baustellen: welt.baustellen.filter((b) => frei(b.ort)).map((b) => ({
       id: b.id, art: b.art, ort: bauOrt(b.ort), drin: { ...b.drin }, fortschritt: r3(b.fortschritt), ...(alien ? {} : { baut: [...b.baut] }),
     })),

@@ -10,7 +10,7 @@ import { BAHNHOF, EBENE, KLAPPEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type {
   BauwerkArt, GrossTeil, KleinTeil, MenschId, MenschSicht, MenschStand, PflichtStufe, Phase, Punkt3, Sicht, SpielArt, TeilArt, Zeichen,
 } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { AUTOMATWERTE, BAUEN, BAUWERK, BAUWERKE, KLAPPE, KLOPFEN, SCHUETTELN } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { AUTOMATWERTE, BAUEN, BAUWERK, BAUWERKE, GLASWERTE, KLAPPE, KLOPFEN, SCHUETTELN } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { hinweisAlien, hinweisMensch, type Hinweis, type Seit } from './hinweis';
 import { automatOffen, fehlendes, wasTutTun, type Geist, type Tat } from './tun';
@@ -153,7 +153,6 @@ export interface Lage {
   alien: AlienLage | null;
 }
 
-const LEBEN = 3;
 /** Schilder über weiter entfernten Baustellen wären nur noch Gewimmel. */
 const SCHILDWEITE = 9;
 const sitzt = (s: MenschStand): boolean => s.lage === 'glas' || s.lage === 'endgueltig';
@@ -165,7 +164,7 @@ function menschLage(sicht: Sicht, id: MenschId, geist: Geist | null): MenschLage
   const frei = f !== null && !['zappeln', 'helfen', 'warten', 'benommen'].includes(tat.art);
   const { angebot = [], arbeitet } = sicht.nachschub.automat, knoepfe = f?.geheim?.knoepfe ?? 0;
   return {
-    id, leben: LEBEN - (stand?.faenge ?? 0), drin: f !== null,
+    id, leben: GLASWERTE.leben - (stand?.faenge ?? 0), drin: f !== null,
     tasche: f?.geheim?.tasche ?? [], haende: f?.haende ?? null, knoepfe,
     tat: { ...tat, stand: hundertstel(tat.stand) }, zeichen: f?.zeichen ?? null,
     plaene: f ? bauplaene(sicht, f) : [],
