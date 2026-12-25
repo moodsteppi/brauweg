@@ -1,7 +1,12 @@
 /* Probe des Pinguin-Kartrennens (ProbeKart.tsx). Schrift und Gold wie die neue Startseite. */
-.seite {
+/* Auch am Joystick selbst: Das Handy als Lenkrad (broremote/kart/KartController.tsx) zeigt ihn ohne `.seite` drumherum.
+   Fehlt das Gold, ist der Verlauf ungültig und vom Knauf bleibt nur der Schatten (25.12.2026). */
+.seite,
+.knaufRing {
   --k-gold: #ffd75a;
   --k-gold-tief: #e9a91a;
+}
+.seite {
   --k-anz: 'Lilita One', system-ui, sans-serif;
   --k-txt: 'Nunito Variable', 'Nunito', system-ui, sans-serif;
   position: fixed;
