@@ -1,7 +1,7 @@
-# Fangjagd: Flucht aus dem Haus (Entwurf und Bauplan)
+# Fangjagd: Flucht aus dem Haus (Entscheidungen)
 
-Stand 25.12.2026. Dieses Dokument ist die eine Quelle für den Umbau. Nach dem Umbau beschreibt
-[`SCHUHKARTON.md`](SCHUHKARTON.md) das fertige Spiel, hier bleibt stehen, was entschieden wurde und warum.
+Stand 25.12.2026, umgesetzt. Wie das Spiel heute ist, steht in [`SCHUHKARTON.md`](SCHUHKARTON.md). Hier steht, was entschieden
+wurde, von wem und warum.
 
 ## Der Auftrag
 
@@ -26,24 +26,29 @@ Zeit läuft man weg, und danach muss es einen wiederfinden. Die Anzeige soll am 
 
 - **Schütteln fällt weg.** Es warf Kletternde ab; ohne Leitern hat es keine Wirkung. Klopfen bleibt und scheucht Versteckte auf.
 - **Klettern an Leiter, Netz und Seil fällt weg**, ebenso die Zeichen-Auswahl (acht Gesten): In der neuen Anzeige ist kein Platz.
-- **Grundriss** (Meter, x nach rechts, z nach vorn zum Alien), Wände 3,2 m hoch und 0,4 m dick:
-
-  ```
-        x 0            12     17              30
-    z 0  +--------------+------+---------------+
-         | Kinderzimmer    Flur    Küche       | > Katzenklappe
-   Luke <|              |      |               |
-    z 9  +---Loch-------+      +----offen------+
-         | Startraum   Tür        Wohnzimmer   | > Fenster (über die Kommode)
-         | (Gläser)     |      |               |
-    z 18 +--------------+------+---------------+
-            Bodenbrett ~~~ Kriechgang ~~~>
-  ```
+- **Grundriss:** steht in `SCHUHKARTON.md`. Die Ausgänge ins Freie liegen in Flur, Wohnzimmer und Küche, keiner neben dem Startraum:
+  Man muss immer erst durchs Haus.
 - **Durchgänge** laufen geführt ab (wie das Hochziehen an Kanten): ein Druck auf den großen Knopf, dann dauert es seine Zeit.
   Je Runde sind zwei von drei Wegen aus dem Startraum und zwei von drei aus dem Haus offen; verschlossene sieht man als solche.
+- **Ausgänge ins Freie klemmen** und müssen aufgedrückt werden (26 bis 33 s allein). Ohne das war die Runde nach der ersten Aufgabe
+  des Alien vorbei: Alle liefen in einem Zug hinaus. Was geschafft ist, bleibt; Helfer machen es schneller. Es genügt ein Druck,
+  Weglaufen bricht ab. Dauerhaftes Tippen wäre am Handy die Hälfte der Runde.
+- **Alle müssen raus.** Vorher genügte zu dritt, dass zwei entkamen. Jetzt lohnt es sich zurückzugehen und jemanden zu befreien.
+- **Der dritte Fang derselben Person beendet die Runde.** Dass alle zugleich im Glas sitzen, beendet sie nicht mehr; dann geht das
+  erste Glas nach 8 s auf. Sonst wäre eine Runde zu zweit oft nach 30 Sekunden verloren.
 - **Unter dem Boden** kann die Hand niemanden greifen. Im Türspalt, im Loch, in Klappe und Fenster schon.
-- **Die Kamera der Menschen** schaut steiler hinab; Wände zwischen ihr und der Figur sind aufgeschnitten wie bei einem Puppenhaus.
-- **Der erste Ruf zur Aufgabe** kommt früh, damit die Flucht aus dem Startraum schnell losgeht.
+- **Klopfen scheucht auf:** 2,5 s lang schützt danach kein Versteck. Sonst säße man unter dem Tisch die Zeit ab.
+- **Zappeln** lohnt sich weit weg von den Gläsern: Vom fernsten Ausgang kommt man gerade noch los, aus dem Flur nicht.
+- **Läuft die Zeit ab,** während jemand durch einen Ausgang ins Freie steigt, wartet das Ende auf ihn.
+- **Der erste Ruf zur Aufgabe** kommt nach 14 bis 22 s, damit die Flucht aus dem Startraum schnell losgeht. Bis dahin bewacht das
+  Alien diesen Raum.
+- **Runde:** 240 statt 360 s, Endspurt 45 statt 60 s.
+- **Die Kamera der Menschen** schaut steiler hinab; Wände zwischen ihr und der Figur fallen weg wie bei einem Puppenhaus. Für das
+  Alien sind alle Wände auf Kniehöhe abgeschnitten.
+- **Anzeige:** Der große Knopf ist nur da, wenn es etwas zu tun gibt. Der zum Springen sitzt fest in der Ecke, damit der Daumen ihn
+  blind findet. Beim Alien liegt dort die Übersicht. Schleichen ist kein Knopf, sondern der halbe Ausschlag am Stick. Was das Alien
+  außerhalb des Bilds hört, zeigt ein Pfeil am Rand. Die fünf Aufgaben des Alien haben eine eigene Anordnung für hochkant.
+- **Name:** Das Spiel heißt weiter „Schuhkarton“, obwohl es jetzt ein Haus aus Pappe ist. Umbenennen war nicht gefragt.
 
 ## Aufbau
 
@@ -54,22 +59,22 @@ Zeit läuft man weg, und danach muss es einen wiederfinden. Die Anzeige soll am 
 | Geräusche | `.../geraeusch.ts` (neu) | Rennen und Knarren als ungenauer Ort für das Alien |
 | Sicht | `.../sicht.ts` | Das Alien sieht nur den Raum seiner Hand |
 | Bots | `.../bots/*` | Wege durch Räume, Verstecken, Suchen |
-| Haus | `client/.../jagd/modelle/haus.ts`, `moebel.ts`, `garten.ts` | ersetzt `arena.ts` |
+| Haus | `client/.../jagd/modelle/haus.ts` | Räume, Möbel, Garten und Ausgänge; ersetzt `arena.ts` |
 | Bild | `client/.../jagd/{szene,kamera,freiblick}.ts` | Aufgeschnittene Wände, dunkle Räume, Geräuschringe |
 | Anzeige | `client/.../jagd/oberflaeche/*` | wenige kleine Teile, hochkant und quer |
 
-## Schritte
+## Ausgleich
 
-Jeder Schritt endet mit grünen Tests des betroffenen Pakets und einem Commit.
+Gemessen mit Bots gegen Bots (`jagd-ausgleich-simulation.js`, 720 Runden). Vorher, in der Schachtel, gewannen die Menschen 54 % ± 4.
 
-1. **Kern: Haus statt Karton.** Karte, Bewegung ohne Klettern, Durchgänge, Sicht je Raum, Geräusche, Wertung über den Garten;
-   Bauen, Teile, Zug, Automat, Schütteln, Zeichen gelöscht. `PROTOKOLL` 3.
-2. **Kern: Bots und Ausgleich.** Menschen-Bot flieht, versteckt sich, befreit; Alien-Bot sucht Räume ab. Ziel 45 bis 55 % Siege
-   der Menschen über alle Besetzungen.
-3. **Client: Haus, Garten, Kamera, Dunkel.** Höchstens 60 Zeichenaufrufe und 120.000 Dreiecke am Handy.
-4. **Client: Anzeige, Übung, Anleitung, Ergebnis, Minispiele** in hochkant und quer, deutsch und englisch.
-5. **Server, Vorschauseiten, Doku.** Gelöschtes mit einer leeren Suche belegt.
-6. **Prüfen:** Bilder am Handy in beiden Lagen und Rollen, eine ganze Runde im echten Browser, alle Tests, Build.
+| Stärke | Siege der Menschen |
+|---|---|
+| leicht | 48 % |
+| mittel | 58 % ± 5 (allein 65, zu zweit 57, zu dritt 53) |
+| schwer | 45 % |
+
+Alle zusammen rund 50 %. Eine Runde dauert im Mittel 107 s, keine endete durch die Uhr, und das Alien ist je Runde etwa zweimal weg. Vier von
+zehn entkommen, während es weg ist. Mit Menschen ist das noch nicht erspielt; die Stellschrauben stehen in `werte.ts`.
 
 ## Worauf zu achten ist
 

@@ -131,7 +131,7 @@ export function entlang(halte: readonly (readonly [number, Ort])[], t: number): 
 // ---------------------------------------------------------------- Teile
 
 export const STRICH = { stroke: FARBE.tinte, strokeWidth: 3, strokeLinejoin: 'round', strokeLinecap: 'round' } as const;
-/** Haut des Alien, wie an der Hand in der Arena: pflaumenfarben mit rosa Fingerspitzen. */
+/** Haut des Alien, wie an der Hand über dem Haus: pflaumenfarben mit rosa Fingerspitzen. */
 const HAUT = { ton: '#8a3a63', hell: '#c67d92', tief: '#5a2341' } as const;
 
 /** Ein Stück Pappe oder Papier: Schatten, Fläche, Tintenrand. */

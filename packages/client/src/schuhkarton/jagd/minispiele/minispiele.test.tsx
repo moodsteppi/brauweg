@@ -258,9 +258,9 @@ describe('Rahmen', () => {
     expect(container.innerHTML).toBe('');
     expect(render(<Minispiel pflicht={null} zeit={0} tu={() => undefined} />).container.innerHTML).toBe('');
   });
-  it('beim Ruf bleibt die Arena frei, danach kommt die Seite und geht wieder', () => {
+  it('beim Ruf bleibt das Haus zu sehen, danach kommt die Seite und geht wieder', () => {
     const t = new Tisch('socken', 'ruf');
-    // Den Hinweis dazu zeigt die Anzeige. Ein zweiter Zettel von hier stand darüber und verdeckte die Uhr des Nachschubs.
+    // Den Hinweis dazu zeigt die Anzeige. Ein zweiter Zettel von hier stand darüber und verdeckte die Uhr.
     expect(document.body.textContent).toBe('');
     t.sekunden(WEG.dauer.ruf + 0.1);
     expect(document.querySelector<HTMLElement>('.skm')!.dataset.stufe).toBe('geht');

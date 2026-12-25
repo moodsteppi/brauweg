@@ -2,7 +2,7 @@
  * Bastelkasten für Haus und Tisch: Farben, gemalte Muster, Werkstoffe und der `Bastler`, der alles
  * in drei Netze legt.
  *
- * Warum drei Netze: Wände, Plattformen, Klebeband, Tassen und Geschenke wären einzeln weit über hundert
+ * Warum drei Netze: Wände, Möbel, Türen, Bilder und Tassen wären einzeln weit über hundert
  * Zeichenaufrufe, am Handy sind für das GANZE Bild sechzig erlaubt. So sind es je Modell drei:
  *   1. Flächen, mit Farbe an den Ecken und einem Muster aus einer Texturreihe,
  *   2. Tuschelinien, 3. weiche Flecken (Kontaktschatten, Mondlicht, Lampenschein).
@@ -25,7 +25,7 @@ export const FARBE = {
   band: '#ecd9a2', weiss: '#ffffff', loch: '#3a2c2a', lampe: '#ffd08a', laub: '#6f9f63', laubTief: '#527f55',
 } as const;
 
-/** Fester Zufall: Die Schachtel soll schief gebastelt sein, aber auf jedem Gerät gleich schief. */
+/** Fester Zufall: Das Haus soll schief gebastelt sein, aber auf jedem Gerät gleich schief. */
 export function wuerfel(start: number): () => number {
   let a = start >>> 0;
   return () => {
@@ -144,10 +144,6 @@ const SCHICHTEN: readonly { name: string; kachel: number; grund: string; bild?: 
     c.globalAlpha = 1;
   } },
   { name: 'tischholz', kachel: 13, grund: '#ffffff', male(c, z) { maserung(c, z, '#8a5426', 60, 0.004); maserung(c, z, '#fff3dc', 24, 0.005); } },
-  { name: 'karo', kachel: 0.8, grund: '#fbf7ec', male(c, z) {
-    c.fillStyle = '#2d2a32'; c.fillRect(0, 0, 0.5, 0.5); c.fillRect(0.5, 0.5, 0.5, 0.5);
-    schraffur(c, z, '#8d8478', 14, 0.008);
-  } },
   { name: 'matte', kachel: 2, grund: '#ffffff', male(c) {
     c.globalAlpha = 0.55;
     strich(c, '#ffffff', 0.02, 0, -0.1, 0, 1.1); strich(c, '#ffffff', 0.02, 1, -0.1, 1, 1.1);
@@ -186,7 +182,7 @@ const SCHICHTEN: readonly { name: string; kachel: number; grund: string; bild?: 
     strich(c, '#c2604f', 0.012, 0.72, 0.31, 0.78, 0.35, 0.8, 0.28);
   } },
 ];
-export type Muster = 'papier' | 'dielen' | 'pappe' | 'welle' | 'stift' | 'wohnen' | 'schlafen' | 'kueche' | 'band' | 'stoff' | 'tischholz' | 'karo' | 'matte' | 'wirDrei' | 'herz' | 'heftseite';
+export type Muster = 'papier' | 'dielen' | 'pappe' | 'welle' | 'stift' | 'wohnen' | 'schlafen' | 'kueche' | 'band' | 'stoff' | 'tischholz' | 'matte' | 'wirDrei' | 'herz' | 'heftseite';
 const SCHICHT = new Map(SCHICHTEN.map((s, i) => [s.name, { nummer: i, kachel: s.kachel, bild: s.bild === true }]));
 
 function maleMuster(guete: Guete): DataArrayTexture {
@@ -203,7 +199,7 @@ function maleMuster(guete: Guete): DataArrayTexture {
       c.fillStyle = s.grund;
       c.fillRect(0, 0, 1, 1);
       // Neunmal versetzt mit demselben Zufall: So geht jeder Strich über die Kachelkante nahtlos weiter.
-      for (let k = 0; k < (s.bild || s.name === 'karo' || s.name === 'wohnen' || s.name === 'kueche' || s.name === 'welle' ? 1 : 9); k++) {
+      for (let k = 0; k < (s.bild || s.name === 'wohnen' || s.name === 'kueche' || s.name === 'welle' ? 1 : 9); k++) {
         const dx = k === 0 ? 0 : ((k % 3) - 1), dy = k === 0 ? 0 : Math.floor(k / 3) - 1;
         if (k > 0 && dx === 0 && dy === 0) continue;
         c.setTransform(n, 0, 0, n, dx * n, dy * n);

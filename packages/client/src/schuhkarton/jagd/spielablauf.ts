@@ -13,7 +13,7 @@ import type { Vorfall } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { mische, mischeWinkel, VERSATZ, Zeitabgleich } from '../abgleich';
 import { Handfuehrung, Vorhersage, type Eigenbild } from './vorhersage';
 
-/** Ist das Alien vom Platz weg, sieht und steuert es nichts von der Arena. Beim Ruf spielt es noch weiter. */
+/** Ist das Alien vom Platz weg, sieht und steuert es nichts vom Haus. Beim Ruf spielt es noch weiter. */
 export const istFort = (s: Sicht): boolean => s.ich.rolle === 'alien' && s.alien.pflicht !== null && s.alien.pflicht.stufe !== 'ruf';
 
 const LAENGE = 40;

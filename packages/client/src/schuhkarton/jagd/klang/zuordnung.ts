@@ -2,8 +2,8 @@
  * Übersetzt die Vorfälle der Fangjagd in Klänge.
  *
  * Die Typen kommen aus dem Regelkern und stehen hier absichtlich NICHT noch einmal. Bis zum 23.12.2026 gab es eine
- * Abschrift; sie las `bauwerk` und `sieger`, wo der Kern `id` und `ergebnis` schickt. Beide Klänge blieben stumm, und
- * keine Prüfung merkte es. Jetzt bricht ein falscher Feldname die Typprüfung, ein Ereignis ohne Eintrag ebenso.
+ * Abschrift; sie las `sieger`, wo der Kern `ergebnis` schickt. Der Klang blieb stumm, und keine Prüfung merkte es. Jetzt
+ * bricht ein falscher Feldname die Typprüfung, ein Ereignis ohne Eintrag ebenso.
  *
  * Still bleiben darf ein Vorfall nur mit Grund: `{ stumm: '…' }`.
  */
