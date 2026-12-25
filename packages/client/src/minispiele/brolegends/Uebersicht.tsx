@@ -31,7 +31,7 @@ import { ziffern } from './kern/texte';
 import { faehigkeitWirkarten, gegenstandWirkarten } from './kern/wirkarten';
 import { Draftkarten, Elementzaehler } from './Auswahl';
 import { HOECHSTSTUFE, STEINE_HOECHSTENS, STUFEN_REIHE, elementQuellen, elementStand, grundangriff, naechsteStufe, stufeBei, stufenText } from './elementstand';
-import { faehigkeitTipp, faehigkeitWerte, gegenstandTipp } from './karteninfo';
+import { drachenkraftText, faehigkeitTipp, faehigkeitWerte, gegenstandTipp } from './karteninfo';
 import { Siegel } from './Siegel';
 import { Tippschicht, Wertmarke, Wirkmarken, tipp } from './Tipp';
 import { Zeichen } from './Zeichen';
@@ -421,7 +421,7 @@ function Heldenblatt({ h, breit, lernbar, onLerne }: { h: Held; breit: boolean; 
           </em>
         )}
         {h.drache > 0 && (
-          <em className={glas.zustand} style={{ '--farbe': '#a37bff' } as React.CSSProperties} {...tipp(tf('brolegends.drachenkraft.mal', { n: h.drache }), tf('brolegends.drachenkraft.text', { n: h.drache * 10 }))}>
+          <em className={glas.zustand} style={{ '--farbe': '#a37bff' } as React.CSSProperties} {...tipp(tf('brolegends.drachenkraft.mal', { n: h.drache }), drachenkraftText(h.drache))}>
             {tf('brolegends.drachenkraft', { n: h.drache })}
           </em>
         )}
