@@ -3,7 +3,7 @@ import { Group, Mesh, MeshToonMaterial, Object3D, PerspectiveCamera, Vector3, ty
 import { describe, expect, it, vi } from 'vitest';
 
 import { EBENE, FEST, KLETTERSTELLEN, richtungVon } from '@brauweg/schuhkarton-kern/jagd/arena';
-import type { AlienSicht, BauwerkArt, Flaeche, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { AlienSicht, BauwerkArt, Flaeche, Punkt3, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { BAUWERKE, KLETTERN } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { Alienfuehrung, gesteAus, type Buehne } from './alienfuehrung';
@@ -64,13 +64,13 @@ describe('Alien führen', () => {
     hand: { x: 8, y: 1.6, z: 7 }, greift: false, geste: 'frei', anlauf: null, traegt: null, reisst: null, klopft: null, schuettelt: null, geblendet: false, pflicht: null, tascheZahl: 0, ...m,
   } as AlienSicht);
   function stelle() {
-    const getan: string[] = [], figuren = new Map<number, Object3D>();
-    const gesten = new Proxy({} as Record<string, unknown>, { get: (_, n) => (...a: unknown[]) => { if (n !== 'fuehren') getan.push(n === 'tragen' ? 'tragen' : `${String(n)}`); return a.length; } });
+    const getan: string[] = [], griff: Punkt3[] = [], figuren = new Map<number, Object3D>();
+    const gesten = new Proxy({} as Record<string, unknown>, { get: (_, n) => (...a: unknown[]) => { if (n === 'abreissen') griff.push(a[0] as Punkt3); if (n !== 'fuehren') getan.push(n === 'tragen' ? 'tragen' : `${String(n)}`); return a.length; } });
     const modell = { blick: vi.fn(), pflicht: vi.fn() };
     let glas: { x: number; z: number } | null = null;
-    const b: Buehne = { figur: (id) => figuren.get(id) ?? null, wagen: () => new Object3D(), glasVon: () => glas, bauwerk: () => null, wackle: () => undefined };
+    const b: Buehne = { figur: (id) => figuren.get(id) ?? null, wagen: () => new Object3D(), glasVon: () => glas, bauwerk: () => ({ x: 8, y: 0, z: 7 }), wackle: () => undefined };
     const f = new Alienfuehrung(modell as never, gesten as never, b);
-    return { f, getan, figuren, modell, insGlas: () => { glas = { x: 1, z: 13 }; }, zeige: (a: AlienSicht, dt = 0.05, gebaut: readonly Flaeche[] = []) => f.stelle(a, 10, a.hand, dt, gebaut) };
+    return { f, getan, griff, figuren, modell, insGlas: () => { glas = { x: 1, z: 13 }; }, zeige: (a: AlienSicht, dt = 0.05, gebaut: readonly Flaeche[] = []) => f.stelle(a, 10, a.hand, dt, gebaut) };
   }
   it('hat für jede Tätigkeit ein Wort, und die Pflicht geht vor', () => {
     expect(gesteAus(alien())).toBe('frei');
@@ -118,6 +118,19 @@ describe('Alien führen', () => {
     s.f.neu();
     s.zeige(alien({ hand: { x: 12, y: 3, z: 10 } }), 0.05, [dach, rampe]);
     expect(s.f.ort!.y).toBeCloseTo(1.25);
+  });
+  it('packt Dach und Rampe von oben, eine Leiter an den Sprossen', () => {
+    const dach: Flaeche = { id: 'bauwerk-1', x: 8, z: 7, b: 2.4, t: 2.4, y: 1.7, dicke: 0.15, deckt: true, bauwerk: 1 };
+    const packe = (gebaut: readonly Flaeche[]): Punkt3 => { const s = stelle(); s.zeige(alien({ hand: { x: 9.2, y: 3.3, z: 7 }, reisst: { bauwerk: 1, seit: 9 } as never }), 0.05, gebaut); return s.griff[0]!; };
+    expect(packe([dach])).toMatchObject({ x: 9.2, z: 7 });
+    expect(packe([dach]).y).toBeCloseTo(1.8);
+    expect(packe([])).toEqual({ x: 8, y: 1, z: 7 });
+  });
+  it('bleibt an der Kante eines Bauwerks oben, wenn sie im Bild ein Haar daneben steht', () => {
+    const dach: Flaeche = { id: 'bauwerk-1', x: 8, z: 7, b: 2.4, t: 2.4, y: 1.7, dicke: 0.15, deckt: true, bauwerk: 1 };
+    const s = stelle(), hoeheBei = (x: number): number => { s.f.neu(); s.zeige(alien({ hand: { x, y: 3.3, z: 7 } }), 0.05, [dach]); return s.f.ort!.y; };
+    expect(hoeheBei(9.2002)).toBeCloseTo(1.7);
+    expect(hoeheBei(9.3)).toBe(0);
   });
   it('meldet dem Modell jede Stufe einmal und lässt die Hand los, wenn es geht', () => {
     const s = stelle();
@@ -284,6 +297,11 @@ describe('Freiblick', () => {
       expect(bleibt(new Vector3(12 - x, 0, 6 - z)), `Boden, Blick ${gier}`).toBe(true);
       // Dicht vor der Figur genauso wie dicht vor der Kamera.
       for (const m of [0.5, 2.5]) expect(bleibt(new Vector3(12 - x * m, 1, 6 - z * m)), `${m} m davor, Blick ${gier}`).toBe(false);
+      // Weit hinaufgeschaut steht die Kamera 0,3 m über dem Boden. Die Grenze lag einmal genau darauf, und er löste sich in Punkte auf.
+      k.position.y = 0.3; k.lookAt(12, 1.1, 6);
+      f.stelle(k, { x: 12, y: 0, z: 6 }, 800, 400);
+      expect(bleibt(new Vector3(12 - x * 2, 0.03, 6 - z * 2)), `Boden von unten, Blick ${gier}`).toBe(true);
+      expect(bleibt(new Vector3(12 - x * 2, 1, 6 - z * 2)), `Kiste von unten, Blick ${gier}`).toBe(false);
     }
   });
   it('steht auch in einem Stoff nur einmal, der seinen schon hergerichteten Grundstoff aufruft', () => {
