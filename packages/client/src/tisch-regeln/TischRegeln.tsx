@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { t } from '../i18n';
 import './tisch-regeln.css';
 
 /**
@@ -14,7 +15,7 @@ import './tisch-regeln.css';
  * Der Inhalt kommt vom jeweiligen Spiel und liest den Regelsatz aus der
  * Sicht, wo es einen gibt: So sagt das Blatt nie etwas anderes als der Tisch.
  */
-export function RegelKnopf({ onClick, label = 'Regeln' }: { onClick: () => void; label?: string }): React.JSX.Element {
+export function RegelKnopf({ onClick, label = t('tisch.regeln.knopf') }: { onClick: () => void; label?: string }): React.JSX.Element {
   return (
     <button type="button" className="tr-knopf" onClick={onClick}>
       {label}
@@ -25,7 +26,7 @@ export function RegelKnopf({ onClick, label = 'Regeln' }: { onClick: () => void;
 export function RegelBlattTisch({
   titel,
   onClose,
-  schliessen = 'Verstanden',
+  schliessen = t('tisch.regeln.verstanden'),
   children,
 }: {
   titel: string;

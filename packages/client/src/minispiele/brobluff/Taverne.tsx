@@ -14,14 +14,16 @@
 import { useEffect, useState } from 'react';
 import type { Aktion, Karte, Sicht } from '@brauweg/game-brobluff';
 
+import { t } from '../../i18n';
+import { tf, tn } from '../../i18n/einsetzen';
 import { KtEigenesBild, KtFigur, KtTisch } from '../../kartentisch/Kartentisch';
 import { haltungVon, useSitzHaltungen, type SitzSignal } from '../../kartentisch/haltung';
+import { mitFett } from '../../screens/ClanTeile';
 import type { Figur } from '../../startseite/lobby';
 import { slotFor } from '../../tisch';
 import './taverne.css';
 
 const ORDNER = '/kartentisch/brobluff';
-const NAMEN: Record<Karte['motiv'], string> = { krone: 'Krone', anker: 'Anker', diamant: 'Diamant', joker: 'Joker' };
 
 function Motiv({ motiv, klasse = 'tv-motiv' }: { motiv: Karte['motiv'] | 'ruecken'; klasse?: string }): React.JSX.Element {
   return <img className={klasse} src={`${ORDNER}/motiv-${motiv}.webp`} alt="" draggable={false} />;
@@ -33,7 +35,7 @@ function TvKarte({ karte }: { karte: Karte }): React.JSX.Element {
     <span className={`tv-karte tv-karte--${karte.motiv}`}>
       <Motiv motiv={karte.motiv} klasse="tv-karte-ecke" />
       <Motiv motiv={karte.motiv} />
-      <small>{NAMEN[karte.motiv]}</small>
+      <small>{t(`sammlung.brobluff.${karte.motiv}`)}</small>
     </span>
   );
 }
@@ -49,7 +51,7 @@ function Rueckseite(): React.JSX.Element {
 /** Die drei Halterungen eines Stuhls; gebrochene haengen schief. */
 function Halter({ fehler }: { fehler: number }): React.JSX.Element {
   return (
-    <span className="tv-halter" aria-label={`${Math.max(0, 3 - fehler)} Halterungen übrig`}>
+    <span className="tv-halter" aria-label={tn('brobluff.halterungen', Math.max(0, 3 - fehler))}>
       {[0, 1, 2].map((i) => (
         <i key={i} className={i < 3 - fehler ? '' : 'is-gebrochen'} />
       ))}
@@ -91,6 +93,7 @@ export function Taverne({
   const auf = s.aufdeckung;
   const zeigen = s.phase !== 'legen' && auf;
   const letzte = s.letzterZug;
+  const motiv = t(`sammlung.brobluff.${s.motiv}`);
   const aktiv = ich !== null && s.amZug === ich && s.phase === 'legen';
   const legen = legal.find(
     (a) => a.type === 'legen' && a.karten.length === auswahl.length && a.karten.every((id) => auswahl.includes(id)),
@@ -121,29 +124,31 @@ export function Taverne({
 
   // codex-Pruefung: „Du bist dran" als eigene Zeile, darunter was zu tun ist.
   let hinweis: React.ReactNode;
-  if (!verbunden) hinweis = 'Verbindung wird wiederhergestellt…';
-  else if (s.phase === 'aufdecken') hinweis = 'Neue Karten folgen gleich…';
+  if (!verbunden) hinweis = t('tisch.verbindung.stellt');
+  else if (s.phase === 'aufdecken') hinweis = t('brobluff.folgt');
   else if (aktiv)
     hinweis = (
       <>
-        <b>Du bist dran!</b>
+        <b>{t('brobluff.dran.du')}</b>
         <span>
-          {darfLegen
-            ? letzte
-              ? 'Glauben und legen – oder „Bluff!“ rufen?'
-              : 'Lege ein bis drei Karten.'
-            : 'Nur du hast noch Karten: Decke die letzte Ablage auf!'}
+          {t(
+            darfLegen
+              ? letzte
+                ? 'brobluff.dran.glauben'
+                : 'brobluff.dran.beginnen'
+              : 'brobluff.dran.letzter',
+          )}
         </span>
       </>
     );
-  else hinweis = s.amZug !== null ? `${name(s.amZug)} ist am Zug …` : '';
+  else hinweis = s.amZug !== null ? tf('brobluff.dran.andere', { name: name(s.amZug) }) : '';
 
   return (
     <div className="tv">
       <div className="tv-zeile">
-        <span>Austeilung {s.runde}</span>
+        <span>{tf('brobluff.austeilung', { n: s.runde })}</span>
         <button type="button" onClick={onHilfe}>
-          So geht’s
+          {t('brobluff.sogehts')}
         </button>
       </div>
 
@@ -195,17 +200,17 @@ export function Taverne({
                 <span className="kt-schild-name">{name(sitz)}</span>
                 <span className="kt-schild-zeile">
                   <Halter fehler={s.fehler[sitz] ?? 0} />
-                  {raus(sitz) && <b className="tv-zahl">im Wasser</b>}
+                  {raus(sitz) && <b className="tv-zahl">{t('brobluff.imWasser')}</b>}
                 </span>
               </div>
               {amZug && (
                 <span className="kt-schild-marken">
-                  <em className="kt-amzug">am Zug</em>
+                  <em className="kt-amzug">{t('tisch.amZug')}</em>
                 </span>
               )}
               {behauptet && (
                 <span className="doko-blase kt-blase tv-blase" key={s.zug}>
-                  {letzte.anzahl} × {NAMEN[s.motiv]}!
+                  {letzte.anzahl} × {motiv}!
                 </span>
               )}
             </div>
@@ -215,7 +220,7 @@ export function Taverne({
         <div className="tv-mitte">
           {zeigen ? (
             <section className={`tv-aufdeckung${auf.gelogen ? ' is-bluff' : ''}`} key={auf.nummer} aria-live="polite">
-              <span className="tv-kicker">{auf.gelogen ? 'Bluff erwischt!' : 'Das war die Wahrheit!'}</span>
+              <span className="tv-kicker">{t(auf.gelogen ? 'brobluff.erwischt' : 'brobluff.wahrheit')}</span>
               <div className="tv-aufkarten">
                 {auf.karten.map((k, i) => (
                   <span key={k.id} className="tv-aufkarte" style={{ animationDelay: `${i * 120}ms` }}>
@@ -225,22 +230,25 @@ export function Taverne({
               </div>
               {/* Die Folge als eigene, gleich grosse Zeile (codex-Pruefung). */}
               <p className="tv-folge">
-                <b>{name(auf.bestraft)}</b>{' '}
-                {raus(auf.bestraft)
-                  ? `${name(auf.bestraft) === 'Du' ? 'bist' : 'ist'} raus – Platsch ins Wasser!`
-                  : `${name(auf.bestraft) === 'Du' ? 'verlierst' : 'verliert'} eine Halterung · noch ${3 - (s.fehler[auf.bestraft] ?? 0)} von 3`}
+                {mitFett(
+                  tf(`brobluff.${raus(auf.bestraft) ? 'raus' : 'verlust'}.${auf.bestraft === ich ? 'du' : 'andere'}`, {
+                    name: name(auf.bestraft),
+                    n: 3 - (s.fehler[auf.bestraft] ?? 0),
+                  }),
+                  'b',
+                )}
               </p>
             </section>
           ) : (
             <>
               <div className="tv-trumpf">
-                <span>Diese Runde zählt</span>
+                <span>{t('brobluff.zaehlt')}</span>
                 <Motiv motiv={s.motiv} />
-                <b>{NAMEN[s.motiv]}</b>
+                <b>{motiv}</b>
               </div>
               {letzte && s.phase === 'legen' ? (
                 <div className="tv-behauptung" key={s.zug}>
-                  <span className="tv-stapel" data-von={letzte.sitz === basis ? 'bottom' : slotFor(letzte.sitz, basis, s.sitze)} aria-label={`${letzte.anzahl} verdeckte Karten`}>
+                  <span className="tv-stapel" data-von={letzte.sitz === basis ? 'bottom' : slotFor(letzte.sitz, basis, s.sitze)} aria-label={tn('brobluff.verdeckt', letzte.anzahl)}>
                     {Array.from({ length: letzte.anzahl }, (_, i) => (
                       <span key={i} style={{ animationDelay: `${i * 70}ms`, transform: `rotate(${(i - (letzte.anzahl - 1) / 2) * 12}deg)` }}>
                         <Rueckseite />
@@ -248,13 +256,16 @@ export function Taverne({
                     ))}
                   </span>
                   <p>
-                    <b>{name(letzte.sitz)}</b> {name(letzte.sitz) === 'Du' ? 'behauptest' : 'behauptet'}:
+                    {mitFett(
+                      letzte.sitz === ich ? t('brobluff.behauptet.du') : tf('brobluff.behauptet.andere', { name: name(letzte.sitz) }),
+                      'b',
+                    )}
                     <br />
-                    {letzte.anzahl} × {NAMEN[s.motiv]}
+                    {letzte.anzahl} × {motiv}
                   </p>
                 </div>
               ) : (
-                <p className="tv-leer">{s.phase === 'legen' ? 'Wer legt die erste Behauptung?' : ''}</p>
+                <p className="tv-leer">{s.phase === 'legen' ? t('brobluff.ersteBehauptung') : ''}</p>
               )}
             </>
           )}
@@ -265,12 +276,12 @@ export function Taverne({
         <section className="tv-ende" role="status">
           <KtEigenesBild figur={figurVon(s.sieger)} aktiv />
           <h2>
-            {name(s.sieger)} {name(s.sieger) === 'Du' ? 'gewinnst' : 'gewinnt'} Bro Bluff!
+            {s.sieger === ich ? t('brobluff.sieg.du') : tf('brobluff.sieg.andere', { name: name(s.sieger) })}
           </h2>
-          <p>Der letzte Pinguin auf seinem Stuhl.</p>
+          <p>{t('brobluff.sieg.text')}</p>
           {onNeu && (
             <button type="button" className="tv-haupt" onClick={onNeu}>
-              Neue Partie
+              {t('brobluff.neuePartie')}
             </button>
           )}
         </section>
@@ -283,7 +294,7 @@ export function Taverne({
                 <b>{name(ich)}</b>
                 <span>
                   <Halter fehler={s.fehler[ich] ?? 0} />
-                  {raus(ich) ? ' im Wasser' : ''}
+                  {raus(ich) ? ` ${t('brobluff.imWasser')}` : ''}
                 </span>
               </span>
             )}
@@ -293,12 +304,12 @@ export function Taverne({
           </div>
           {/* Auch beim Aufdecken stehen: sonst sprang der Tisch jedes Mal um die Hand. */}
           {
-            <div className="tv-hand" aria-label="Deine Handkarten">
+            <div className="tv-hand" aria-label={t('brobluff.hand')}>
               {s.hand.map((k) => (
                 <button
                   key={k.id}
                   type="button"
-                  aria-label={`${NAMEN[k.motiv]}, Karte ${k.id + 1}`}
+                  aria-label={tf('brobluff.handkarte', { motiv: t(`sammlung.brobluff.${k.motiv}`), n: k.id + 1 })}
                   aria-pressed={auswahl.includes(k.id)}
                   disabled={
                     s.phase !== 'legen' ||
@@ -313,12 +324,10 @@ export function Taverne({
                   <TvKarte karte={k} />
                 </button>
               ))}
-              {ich === null && <p className="tv-leer">Du schaust zu. Die Hände bleiben geheim.</p>}
+              {ich === null && <p className="tv-leer">{t('brobluff.zuschauer')}</p>}
               {ich !== null && s.hand.length === 0 && (
                 <p className="tv-leer">
-                  {raus(ich)
-                    ? 'Du bist ausgeschieden und kannst weiter zuschauen.'
-                    : 'Keine Karten mehr. Deine letzte Ablage kann noch angezweifelt werden.'}
+                  {t(raus(ich) ? 'brobluff.raus.hinweis' : 'brobluff.leer.hinweis')}
                 </p>
               )}
             </div>
@@ -326,7 +335,7 @@ export function Taverne({
           <div className="tv-aktionen">
             {darfBluff && (
               <button type="button" className="tv-bluff" disabled={gesendet || !verbunden} onClick={() => senden({ type: 'bluff' })}>
-                Bluff!
+                {t('brobluff.bluff')}
               </button>
             )}
             {darfLegen && (
@@ -336,9 +345,7 @@ export function Taverne({
                 disabled={!legen || gesendet || !verbunden}
                 onClick={() => legen && senden(legen)}
               >
-                {auswahl.length
-                  ? `${auswahl.length} ${auswahl.length === 1 ? 'Karte' : 'Karten'} als ${NAMEN[s.motiv]} legen`
-                  : 'Karten auswählen'}
+                {auswahl.length ? tn('brobluff.legen', auswahl.length, { motiv }) : t('brobluff.auswaehlen')}
               </button>
             )}
           </div>

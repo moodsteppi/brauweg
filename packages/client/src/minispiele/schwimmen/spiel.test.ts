@@ -86,5 +86,5 @@ it('wenn die letzten Schwimmer gleichzeitig ausscheiden würden, gibt es ein Ste
   s = spielen(spielen(s, { art: 'klopfen' }), { art: 'passen' });
   expect(s.phase).toBe('wertung');
   expect(s.sitze.map(p => p.leben)).toEqual([0, 0]);
-  expect(s.log.at(-1)).toContain('Stechen');
+  expect(s.log.at(-1)).toEqual({ art: 'stechen' });
 });
