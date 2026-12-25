@@ -1,4 +1,6 @@
 import { REGELN, ZAUBER, zellen, type BauForm } from '@brauweg/building-kern';
+import { t } from '../../i18n';
+import { tf } from '../../i18n/einsetzen';
 import type { BahnSicht } from './partie';
 import { kameraBedarf, kameraSchritt, type BauKamera } from './kamera';
 
@@ -71,13 +73,13 @@ export function zeichneBahn(canvas: HTMLCanvasElement, bahn: BahnSicht, ziel: bo
     c.strokeStyle = '#ffdf88ba'; c.lineWidth = 1; c.setLineDash([4, 7]); c.beginPath(); c.moveTo(33, yy); c.lineTo(w - 33, yy); c.stroke(); c.setLineDash([]);
     c.fillStyle = '#ffd98a';
     for (const xx of [30, w - 30]) { c.beginPath(); c.moveTo(xx, yy - 5); c.lineTo(xx + 4, yy); c.lineTo(xx, yy + 5); c.lineTo(xx - 4, yy); c.closePath(); c.fill(); }
-    c.font = 'bold 11px Nunito, sans-serif'; c.textAlign = 'right'; c.fillText('ZIEL · 16 m', w - 35, yy - 9); c.textAlign = 'left';
+    c.font = 'bold 11px Nunito, sans-serif'; c.textAlign = 'right'; c.fillText(t('broremote.bau.tv.ziellinie'), w - 35, yy - 9); c.textAlign = 'left';
   }
   if (aktiv) {
     const xx = x + aktiv.x * skala, yy = Math.max(0, py(aktiv.y));
     const g = c.createLinearGradient(0, yy, 0, boden); g.addColorStop(0, `${bahn.farbe}22`); g.addColorStop(1, `${bahn.farbe}00`);
     c.fillStyle = g; c.fillRect(xx - skala * 1.8, yy, skala * 3.6, Math.max(0, boden - yy));
-    if (py(aktiv.y) < 5) { c.fillStyle = bahn.farbe; c.font = 'bold 11px Nunito, sans-serif'; c.textAlign = 'center'; c.fillText('↓ Nachschub', Math.max(55, Math.min(w - 55, xx)), 18); c.textAlign = 'left'; }
+    if (py(aktiv.y) < 5) { c.fillStyle = bahn.farbe; c.font = 'bold 11px Nunito, sans-serif'; c.textAlign = 'center'; c.fillText(t('broremote.bau.tv.nachschub'), Math.max(55, Math.min(w - 55, xx)), 18); c.textAlign = 'left'; }
   }
 
   const halb = REGELN.bodenHalb * skala;
@@ -104,7 +106,7 @@ export function zeichneBahn(canvas: HTMLCanvasElement, bahn: BahnSicht, ziel: bo
       c.fillStyle = '#a8f6ec'; c.beginPath(); c.moveTo(xx, yy + 2); c.lineTo(xx + 4, yy + 6); c.lineTo(xx, yy + 10); c.lineTo(xx - 4, yy + 6); c.closePath(); c.fill();
     } else {
       c.fillStyle = frei ? '#c7ffe6' : '#ffc1cb'; c.font = 'bold 11px Nunito, sans-serif'; c.textAlign = 'center';
-      c.fillText(frei ? `Platzieren · ${bahn.platzierung!.rest} s` : 'Stelle belegt', Math.max(60, Math.min(w - 60, xx)), yy - 14);
+      c.fillText(frei ? tf('broremote.bau.tv.platzieren', { n: bahn.platzierung!.rest }) : t('broremote.bau.tv.belegt'), Math.max(60, Math.min(w - 60, xx)), yy - 14);
     }
     c.restore();
   }

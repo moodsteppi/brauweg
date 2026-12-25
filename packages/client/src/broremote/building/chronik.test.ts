@@ -16,6 +16,6 @@ it('Kontobelohnung stammt aus der Serverantwort, fehlgeschlagene Übertragung bl
   vi.mocked(api.bauStart).mockResolvedValue({ konto: 'a', partie: 'runde-online' });
   vi.mocked(api.bauErgebnis).mockRejectedValueOnce(new Error('Offline')).mockResolvedValue({ muenzen: 7, abzeichen: [], wiederholt: false });
   const buch = new BauBuch('runde-online', 'rennen');
-  expect(await buch.speichern(ergebnis, 'Anna')).toContain('erneut versuchen'); expect(chronikLesen()[0].konto).toBe('a');
+  expect(await buch.speichern(ergebnis, 'Anna')).toContain('Dein Konto war gerade nicht erreichbar'); expect(chronikLesen()[0].konto).toBe('a');
   expect(await buch.speichern(ergebnis, 'Anna')).toContain('+7 Münzen'); expect(chronikLesen()[0].muenzen).toBe(7);
 });
