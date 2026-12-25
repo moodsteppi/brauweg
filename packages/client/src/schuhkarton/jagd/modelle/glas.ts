@@ -25,7 +25,6 @@ export type Glaslage = 'leer' | 'besetzt' | 'aufschrauben' | 'springt_auf';
 export const GLASLAGEN: readonly Glaslage[] = ['leer', 'besetzt', 'aufschrauben', 'springt_auf'];
 export interface Glasmodell extends Modell {
   gruppe: Group;
-  masse: { b: number; t: number; h: number };
   /** Darf in jedem Bild gerufen werden; `fortschritt` 0 bis 1 zählt nur beim Aufschrauben. */
   zustand: (lage: Glaslage, angaben?: { fortschritt?: number }) => void;
 }
@@ -186,7 +185,6 @@ export function baueGlas({ guete }: Bauart): Glasmodell {
 
   return {
     gruppe,
-    masse: { b: 1.6, t: 1.6, h: HALS + 0.18 },
     zustand(neu, { fortschritt = 0 } = {}) {
       if (weg) return;
       if (neu !== lage || erstes) {
