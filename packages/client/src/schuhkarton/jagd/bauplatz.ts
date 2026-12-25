@@ -47,7 +47,7 @@ export class Bauplatz {
       this.stellen.delete(k);
       // Nach einer Lücke im Bild (das Alien war weg) ist es längst zerfallen.
       if (frisch) { this.zurueck(e); continue; }
-      // Unter einem Korb ist bis zu der Fläche, auf der er gebaut wurde, nichts im Weg: Sonst hätte er dort nicht gepasst.
+      // Gerade unter dem Korb ist bis zu seiner Baustelle Platz, sonst hätte er dort nicht gepasst. Was weiter zur Seite fliegt, achtet nicht auf Plattformen.
       e.modell.zustand('zerbricht', { tiefe: e.hub });
       e.faellt = zerfalldauer(e.hub);
       this.truemmer.push(e);
