@@ -291,4 +291,22 @@ export default {
   'broremote.motiv.blitz': 'Blitz',
   'broremote.motiv.mond': 'Mond',
   'broremote.motiv.herz': 'Herz',
+
+  // Bühne am großen Bildschirm, gemeinsam für die Spiele
+  'broremote.buehne.zurLobby': 'Zur Lobby',
+  'broremote.buehne.verbindung': 'Verbindung zum Gastgeber wird wiederhergestellt.',
+  'broremote.buehne.wartet': 'Warte auf {name}.',
+  'broremote.buehne.hintergrund': 'Das Gastgeberfenster ist im Hintergrund.',
+  'broremote.buehne.bereit': 'MACHT EUCH BEREIT',
+  'broremote.buehne.durchatmen': 'Kurz durchatmen.',
+  'broremote.buehne.pausieren': 'Spiel pausieren',
+  'broremote.buehne.weiterspielen': 'Weiterspielen',
+  'broremote.buehne.ohneFehlende': 'Ohne fehlende Spieler weiterspielen',
+  'broremote.buehne.tonAn': 'Ton einschalten',
+  'broremote.buehne.tonAus': 'Ton ausschalten',
+  'broremote.buehne.grossAuf': 'Große Bühne öffnen',
+  'broremote.buehne.grossZu': 'Große Bühne schließen',
+  'broremote.buehne.gewinnt': '{name} gewinnt!',
+  'broremote.buehne.gewinnen': '{namen} gewinnen!',
+  'broremote.buehne.revanche': 'Revanche vorbereiten',
 } satisfies Woerterbuch;

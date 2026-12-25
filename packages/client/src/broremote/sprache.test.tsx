@@ -1,6 +1,6 @@
 /**
  * BroRemote auf Englisch: Jede Ansicht dieses Bereichs einmal aufrufen und nach deutschen Resten absuchen.
- * Die Lobby von BroTanks (brotanks/TanksWerkstatt) und die Controller am Fernseher (kart/PadBeitritt) gehören nicht dazu.
+ * BroTanks hat eine eigene Probe (brotanks/sprache.test.tsx); die Controller am Fernseher (kart/PadBeitritt) gehören nicht dazu.
  */
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

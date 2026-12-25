@@ -290,4 +290,22 @@ export default {
   'broremote.motiv.blitz': 'Lightning',
   'broremote.motiv.mond': 'Moon',
   'broremote.motiv.herz': 'Heart',
+
+  // Bühne am großen Bildschirm, gemeinsam für die Spiele
+  'broremote.buehne.zurLobby': 'Back to the lobby',
+  'broremote.buehne.verbindung': 'Reconnecting to the host.',
+  'broremote.buehne.wartet': 'Waiting for {name}.',
+  'broremote.buehne.hintergrund': 'The host window is in the background.',
+  'broremote.buehne.bereit': 'GET READY',
+  'broremote.buehne.durchatmen': 'Take a breather.',
+  'broremote.buehne.pausieren': 'Pause the game',
+  'broremote.buehne.weiterspielen': 'Resume',
+  'broremote.buehne.ohneFehlende': 'Continue without the missing players',
+  'broremote.buehne.tonAn': 'Turn sound on',
+  'broremote.buehne.tonAus': 'Turn sound off',
+  'broremote.buehne.grossAuf': 'Open the big stage',
+  'broremote.buehne.grossZu': 'Close the big stage',
+  'broremote.buehne.gewinnt': '{name} wins!',
+  'broremote.buehne.gewinnen': '{namen} win!',
+  'broremote.buehne.revanche': 'Set up a rematch',
 } satisfies Woerterbuch;
