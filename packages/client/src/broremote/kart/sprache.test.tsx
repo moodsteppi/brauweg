@@ -75,6 +75,35 @@ describe('Fernseher', () => {
     istEnglisch('BroRemote · ', 'Cloud Island', 'Final standings');
   });
 
+  // Bei drei Fahrern blieb das vierte Feld schwarz; bei zwei und vier gibt es keins, dort darf auch nichts stehen.
+  it.each([[2, 0], [3, 1], [4, 0]])('%i Fahrer: %i Übersichten im freien Feld', (fahrer, listen) => {
+    aufbauen(['Maximilian-Alexander', 'Bert', 'Charlotte', 'Dora'].slice(0, fahrer).map((n) => bro(n, n)));
+    zeichnen(() => undefined);
+    expect(screen.queryAllByRole('list')).toHaveLength(listen);
+    if (!listen) return;
+    // Das ganze Feld steht drin, Bots eingeschlossen, nach Platz geordnet.
+    zeichnen((r) => { r.zeit = 90; r.fahrer[2]!.kart.ziel = 83.45; });
+    const zeilen = screen.getAllByRole('listitem').map((li) => li.textContent ?? '');
+    expect(zeilen.map((z) => z.slice(0, 2))).toEqual(['1.', '2.', '3.', '4.', '5.', '6.']);
+    expect(zeilen[0]).toBe(`1.${rennen().fahrer[2]!.name}1:23.45`);
+    expect(zeilen.join()).toContain('Maximilian-Alexander');
+    istEnglisch();
+  });
+
+  // Die schmale Tafel ist ein eigener Zweig und muss dasselbe sagen wie die breite.
+  it.each([[390, 'schmal'], [1400, 'breit']])('bei %i px (%s) stehen Name, Platz, Runde und Handy-weg in der Tafel', (breite) => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(breite);
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(844);
+    vi.stubGlobal('innerWidth', breite);
+    vi.stubGlobal('innerHeight', 844);
+    aufbauen([bro('anna', 'Maximilian-Alexander'), bro('bert', 'Bert', false), bro('carl', 'Carl')]);
+    zeichnen(() => undefined);
+    istEnglisch('Maximilian-Alexander', 'Lap 1/3', 'Phone offline · Bot driving');
+    expect(document.querySelectorAll('[class*="tafel"]')).toHaveLength(breite < 560 ? 3 : 0);
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
   it('ein Controller ohne Verbindung wird genannt', () => {
     Object.defineProperty(navigator, 'getGamepads', { value: () => [], configurable: true });
     aufbauen([bro('anna', 'Anna')], [0]);

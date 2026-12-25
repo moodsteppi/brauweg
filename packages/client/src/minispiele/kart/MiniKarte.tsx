@@ -25,7 +25,8 @@ function pfad(punkte: readonly { x: number; z: number }[], zu: boolean): string 
   return teile.join(' ') + (zu ? ' Z' : '');
 }
 
-export function MiniKarte({ strecke, rennen }: { strecke: Strecke; rennen: Rennen }): React.JSX.Element {
+/** `gross`: wessen Punkte hervorgehoben sind (sonst nur der eigene); `klasse` ersetzt die feste Ecke oben links. */
+export function MiniKarte({ strecke, rennen, gross = [rennen.ich], klasse = stil.karte }: { strecke: Strecke; rennen: Rennen; gross?: readonly number[]; klasse?: string | undefined }): React.JSX.Element {
   const karte = useMemo(() => {
     let x0 = Infinity;
     let x1 = -Infinity;
@@ -46,7 +47,7 @@ export function MiniKarte({ strecke, rennen }: { strecke: Strecke; rennen: Renne
     };
   }, [strecke]);
   return (
-    <svg className={stil.karte} viewBox={karte.box} aria-hidden>
+    <svg className={klasse} viewBox={karte.box} aria-hidden>
       <path d={karte.haupt} className={stil.karteRand} />
       <path d={karte.haupt} className={stil.karteBahn} />
       {karte.neben.map((d, i) => (
@@ -54,10 +55,13 @@ export function MiniKarte({ strecke, rennen }: { strecke: Strecke; rennen: Renne
       ))}
       <circle cx={karte.start.x} cy={karte.start.z} r={7} className={stil.karteStart} />
       {rennen.fahrer.map((f, i) =>
-        i === rennen.ich ? null : <circle key={i} cx={f.kart.x} cy={f.kart.z} r={9} fill={f.farbe} className={stil.kartePunkt} />,
+        gross.includes(i) ? null : <circle key={i} cx={f.kart.x} cy={f.kart.z} r={9} fill={f.farbe} className={stil.kartePunkt} />,
       )}
       {/* Das eigene Kart zuletzt, damit es oben liegt. */}
-      <circle cx={rennen.fahrer[rennen.ich]!.kart.x} cy={rennen.fahrer[rennen.ich]!.kart.z} r={13} fill={rennen.fahrer[rennen.ich]!.farbe} className={stil.karteIch} />
+      {gross.map((i) => {
+        const f = rennen.fahrer[i]!;
+        return <circle key={i} cx={f.kart.x} cy={f.kart.z} r={13} fill={f.farbe} className={stil.karteIch} />;
+      })}
     </svg>
   );
 }
