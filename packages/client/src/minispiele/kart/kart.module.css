@@ -817,16 +817,6 @@
   color: #fff;
   text-align: right;
 }
-.tipps {
-  margin: 14px 0;
-  padding: 0;
-  list-style: none;
-  text-align: left;
-  font-size: 12px;
-  color: #f1e2c6;
-  display: grid;
-  gap: 6px;
-}
 .blatt .los {
   width: 100%;
   min-height: 54px;
@@ -1212,10 +1202,7 @@
   .blatt h1 {
     font-size: 28px;
   }
-  .tipps {
-    margin: 10px 0;
-  }
-  /* Der Los-Knopf bleibt sichtbar, auch wenn die Tipps rollen müssen. */
+  /* Der Los-Knopf bleibt sichtbar, auch wenn das Blatt rollen muss. */
   .blatt .los {
     position: sticky;
     bottom: 0;

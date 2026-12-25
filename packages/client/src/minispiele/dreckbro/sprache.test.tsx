@@ -77,12 +77,12 @@ describe('Satz zum letzten Zug', () => {
     [
       { sitz: 1, art: 'robbenklau', eigen: 0, ziel: { sitz: 2, pinguin: 0 } },
       'Mia klaut mit der Robbe einen Pinguin von Ole.',
-      'Mia sent the seal to steal a penguin from Ole.',
+      'Mia sent the seal to steal a penguin. Target: Ole',
     ],
     [
       { sitz: 1, art: 'eisblitz', ziel: { sitz: 2, pinguin: 0 } },
       'Mia spielt Eisblitz auf einen Pinguin von Ole.',
-      'Mia played Ice Bolt against Ole.',
+      'Mia played Ice Bolt. Target: Ole',
     ],
     [{ sitz: 1, art: 'eisregen' }, 'Mia spielt Eisregen.', 'Mia played Freezing Rain.'],
   ];
@@ -125,7 +125,7 @@ describe.each([
     expect(screen.getByText('Tap one of your penguins.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Discard' })).toBeInTheDocument();
     expect(screen.getByLabelText('1 card in the pile')).toBeInTheDocument();
-    expect(container.textContent).toContain('Mia played Snowball against Du.');
+    expect(container.textContent).toContain('Mia played Snowball. Target: Du');
     if (neu) expect(container.textContent).toContain('1 card · 1/3 filthy');
     expect(texte(container)).not.toMatch(DEUTSCH);
   });

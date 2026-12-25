@@ -41,23 +41,6 @@ export type Item =
 /** Die Reihenfolge ist Teil des Funks (`itemKode` in funk.ts): Neue Items nur hinten anhängen. */
 export const ITEMS: readonly Item[] = ['fisch', 'fisch3', 'schneeball', 'schneeball3', 'oel', 'eisring', 'qualle', 'wolke', 'sturm', 'rutscher', 'moewe', 'gestoeber', 'feder'];
 
-/** Name fürs Fach und die Ansage. */
-export const ITEM_NAME: Record<Item, string> = {
-  fisch: 'Fischrakete',
-  fisch3: 'Fischrakete ×3',
-  schneeball: 'Schneeball',
-  schneeball3: 'Schneeball-Dreier',
-  oel: 'Ölfleck',
-  eisring: 'Eisring',
-  qualle: 'Quallenbombe',
-  wolke: 'Regenwolke',
-  sturm: 'Sturmflosse',
-  rutscher: 'Bauchrutscher',
-  moewe: 'Möwen-Klau',
-  gestoeber: 'Schneegestöber',
-  feder: 'Sprungfeder',
-};
-
 /** Wie oft man ein Item zünden kann. */
 const VORRAT: Record<Item, number> = {
   fisch: 1,

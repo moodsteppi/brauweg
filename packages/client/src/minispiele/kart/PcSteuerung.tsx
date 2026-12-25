@@ -10,6 +10,7 @@
 import { belegung, controllerFrei, padName, spielTasten, tastenName, type PadTaste } from '../../eingabe/belegung';
 import { FAMILIEN_NAME, type PadFamilie } from '../../eingabe/pads';
 import { t } from '../../i18n';
+import { tf } from '../../i18n/einsetzen';
 import stil from './kart.module.css';
 
 export interface Steuerzeile {
@@ -56,20 +57,22 @@ export function PcSteuerung({ familie }: { familie: PadFamilie | null }): React.
   const zeilen = steuerZeilen(familie);
   return (
     <div data-steuerung={familie ?? 'tastatur'}>
-      <p className={stil.frage}>{mitPad ? 'Tastatur / Controller anschließen' : 'Gelenkt wird mit der Tastatur'}</p>
+      <p className={stil.frage}>{t(mitPad ? 'kart.pc.kopf' : 'kart.pc.nurTastatur')}</p>
       <div className={stil.wahl} style={{ gridTemplateColumns: mitPad ? '1fr 1fr' : '1fr' }}>
         {/* Keine Knöpfe: Hier wählt man nichts, es zeigt nur, was gerade fährt. */}
         <span className={stil.geraet} data-an="">
-          ⌨️ Tastatur
+          ⌨️ {t('kart.pc.tastatur')}
         </span>
         {mitPad && (
           <span className={stil.geraet} data-an={familie ? '' : undefined}>
-            🎮 {familie ? `${FAMILIEN_NAME[familie]} erkannt` : 'Controller …'}
+            🎮 {familie ? tf('kart.pc.erkannt', { geraet: FAMILIEN_NAME[familie] }) : 'Controller …'}
           </span>
         )}
       </div>
-      <p className={stil.tastenKopf}>{familie ? (familie === 'andere' ? 'Knöpfe am Controller' : `Knöpfe am ${FAMILIEN_NAME[familie]}-Controller`) : 'Deine Tasten'}</p>
-      <dl className={stil.tastenliste} aria-label={familie ? 'Controller-Belegung' : 'Tastenbelegung'}>
+      <p className={stil.tastenKopf}>
+        {familie ? (familie === 'andere' ? t('kart.pc.knoepfe') : tf('kart.pc.knoepfeAm', { geraet: FAMILIEN_NAME[familie] })) : t('kart.pc.tasten')}
+      </p>
+      <dl className={stil.tastenliste} aria-label={t(familie ? 'kart.pc.belegung' : 'tasten.titel')}>
         {zeilen.map((z) => (
           <div key={z.aktion}>
             <dt>{z.aktion}</dt>
@@ -78,11 +81,7 @@ export function PcSteuerung({ familie }: { familie: PadFamilie | null }): React.
         ))}
       </dl>
       {mitPad && (
-        <p className={stil.klein}>
-          {familie
-            ? 'Die Tastatur fährt weiter mit. Umstellen: Einstellungen → Tastenbelegung.'
-            : 'Xbox-, PlayStation- oder Switch-Controller per USB oder Bluetooth anschließen und eine Taste drücken, dann stehen hier seine Knöpfe.'}
-        </p>
+        <p className={stil.klein}>{t(familie ? 'kart.pc.hinweisMit' : 'kart.pc.hinweisOhne')}</p>
       )}
     </div>
   );

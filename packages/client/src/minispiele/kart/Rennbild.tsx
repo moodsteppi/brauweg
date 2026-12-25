@@ -20,13 +20,17 @@ import { useTouchGeraet } from '../../eingabe/geraet';
 import { kartVomPad, usePadFamilie, usePadSchleife, type KartPad } from '../../eingabe/pads';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { t } from '../../i18n';
+import { tf } from '../../i18n/einsetzen';
 import { figurVonSkin } from '../../spind/skin';
 import { portraitVon } from '../../startseite/lobby';
+import { ansageSchlecht, ansageText } from './ansagen';
 import { abrufstand, type Anzeigestand, KartBuehne, type Steuerung } from './Buehne';
 import { START_FLUG } from './buehne/Kamera';
 import { ItemBild } from './ItemBild';
-import { ITEM_NAME, ITEMS } from './items';
+import { ITEMS } from './items';
 import { MiniKarte } from './MiniKarte';
+import { streckenName } from './namen';
 import { PcSteuerung } from './PcSteuerung';
 import { rundeVon } from './physik';
 import { fertig, plaetze, WIND_VOLL, type Rennen } from './rennen';
@@ -134,7 +138,7 @@ export function Lenkknauf({ onWert, gross = 132 }: { onWert: (x: number) => void
       className={stil.knaufRing}
       style={{ width: gross, height: gross }}
       role="slider"
-      aria-label="Lenken"
+      aria-label={t('kart.lenken')}
       aria-valuemin={-1}
       aria-valuemax={1}
       aria-valuenow={Math.round((x / weit) * 100) / 100}
@@ -157,10 +161,10 @@ export function Lenkknauf({ onWert, gross = 132 }: { onWert: (x: number) => void
   );
 }
 
-const LENKARTEN: readonly { art: Lenkart; text: string }[] = [
-  { art: 'joystick', text: '🕹️ Joystick' },
-  { art: 'tasten', text: '◀ ▶ Pfeile' },
-  { art: 'neigen', text: '📱 Neigen' },
+const LENKARTEN: readonly { art: Lenkart; zeichen: string }[] = [
+  { art: 'joystick', zeichen: '🕹️' },
+  { art: 'tasten', zeichen: '◀ ▶' },
+  { art: 'neigen', zeichen: '📱' },
 ];
 
 /**
@@ -174,38 +178,15 @@ export function Lenkwahl({ lenkart, onWahl }: { lenkart: Lenkart; onWahl: (a: Le
   if (familie || !touch) return <PcSteuerung familie={familie} />;
   return (
     <>
-      <p className={stil.frage}>Wie willst du lenken?</p>
+      <p className={stil.frage}>{t('kart.lenken.frage')}</p>
       <div className={stil.wahl} style={{ gridTemplateColumns: '1fr 1fr 1fr' }}>
         {LENKARTEN.map((l) => (
           <button key={l.art} type="button" data-an={lenkart === l.art ? '' : undefined} onClick={() => void lenkartWaehlen(l.art).then(onWahl)}>
-            {l.text}
+            {`${l.zeichen} ${t(`kart.lenken.${l.art}`)}`}
           </button>
         ))}
       </div>
     </>
-  );
-}
-
-/** Die kurze Anleitung fürs Startblatt. */
-export function Tipps(): React.JSX.Element {
-  return (
-    <ul className={stil.tipps}>
-      <li>
-        <b>Drift</b> halten und in die Kurve lenken: Funken werden blau, orange, lila. Gegenlenken macht den Drift weit, loslassen = Schub.
-        Antippen ist ein kleiner <b>Hüpfer</b> — an einer Schanze gibt er Schub.
-      </li>
-      <li>
-        <b>Raketenstart:</b> Drift drücken, kurz bevor die Ampel auf LOS springt. <b>Trick:</b> Drift antippen in der Luft.
-      </li>
-      <li>
-        Die <b>Bremse</b> (Pedal unten links) bremst und fährt rückwärts — raus aus jeder Ecke.
-      </li>
-      <li>
-        <b>Eiswürfel</b> geben ein Item — wer hinten liegt, bekommt Stärkeres. Der Item-Knopf zündet; <b>Bremse dabei halten</b> wirft nach
-        hinten.
-      </li>
-      <li>Orange Pfeile auf der Straße geben Turbo.</li>
-    </ul>
   );
 }
 
@@ -219,23 +200,6 @@ export interface Ergebniszeile {
 }
 
 /** Die Ergebnisliste mit Porträts. */
-/** Ansagen nach einem Treffer oder Fehler: rotes Band statt goldenem. */
-const ANSAGE_SCHLECHT = new Set([
-  'Schneeball!',
-  'Ausgerutscht!',
-  'Qualle!',
-  'Regen!',
-  'Weggewirbelt!',
-  'Umgerutscht!',
-  'Geklaut!',
-  'Zu früh!',
-  'Fallgitter!',
-  'Rums!',
-  'Muh!',
-  'Fass!',
-  'Heuwagen!',
-]);
-
 export function Ergebnisliste({ zeilen }: { zeilen: readonly Ergebniszeile[] }): React.JSX.Element {
   return (
     <ol className={stil.ergebnis}>
@@ -509,13 +473,13 @@ export function Rennbild({
         <KartBuehne key={lauf} rennen={rennen} steuerung={steuerung} onStand={setStand} laeuft={laeuft && (!hochkant || auto || online)} vorspann={flugAn} onGeladen={geladen} />
       </div>
 
-      {flugAn && <Ladebild kennung={r.strecke.plan.kennung} name={r.strecke.plan.name} ober={vorspann?.ober} fertig={bildDa === lauf} />}
+      {flugAn && <Ladebild kennung={r.strecke.plan.kennung} name={streckenName(r.strecke.plan)} ober={vorspann?.ober} fertig={bildDa === lauf} />}
       {flugAn && vorspann && bildDa === lauf && (
         <div className={stil.vorspann} aria-live="polite">
           {vorspann.bild && <img src={vorspann.bild} alt="" />}
           <div>
             {vorspann.ober && <small>{vorspann.ober}</small>}
-            <strong>{r.strecke.plan.name}</strong>
+            <strong>{streckenName(r.strecke.plan)}</strong>
           </div>
         </div>
       )}
@@ -534,7 +498,7 @@ export function Rennbild({
             </div>
             <div className={stil.mitte}>
               <span className={stil.runde}>
-                <small>Runde</small>
+                <small>{t('kart.runde')}</small>
                 <b>{runde}</b>/{strecke.plan.runden}
               </span>
               <span className={stil.zeit}>{zeitText(stand.zeit)}</span>
@@ -547,12 +511,12 @@ export function Rennbild({
                 </span>
               )}
               {ich.item && ich.itemDreh <= 0 && (
-                <span className={stil.fachZeichen} aria-label={ITEM_NAME[ich.item]}>
+                <span className={stil.fachZeichen} aria-label={t(`kart.item.${ich.item}`)}>
                   <ItemBild item={ich.item} gross={44} />
                 </span>
               )}
               {!ich.item && ich.kreisel > 0 && (
-                <span className={stil.fachZeichen} aria-label="Schneebälle">
+                <span className={stil.fachZeichen} aria-label={t('kart.schneebaelle')}>
                   <ItemBild item="schneeball" gross={44} />
                 </span>
               )}
@@ -571,13 +535,13 @@ export function Rennbild({
           )}
           {rundenBand !== null && (
             <div key={rundenBand} className={stil.rundenband} data-letzte={rundenBand === strecke.plan.runden ? '' : undefined}>
-              <b>{rundenBand === strecke.plan.runden ? 'Letzte Runde!' : `Runde ${rundenBand}`}</b>
+              <b>{rundenBand === strecke.plan.runden ? t('kart.letzteRunde') : tf('kart.runde.n', { n: rundenBand })}</b>
               {zwischenzeit !== null && <small data-besser={zwischenzeit < 0 ? '' : undefined}>{`${zwischenzeit < 0 ? '−' : '+'}${Math.abs(zwischenzeit).toFixed(2)}`}</small>}
             </div>
           )}
           {stand.ansage && (
-            <div key={stand.ansage} className={stil.ansage} data-art={ANSAGE_SCHLECHT.has(stand.ansage) ? 'schlecht' : undefined}>
-              <span>{stand.ansage}</span>
+            <div key={stand.ansage} className={stil.ansage} data-art={ansageSchlecht(stand.ansage) ? 'schlecht' : undefined}>
+              <span>{ansageText(stand.ansage)}</span>
             </div>
           )}
           {steuern && ich.falschUhr > 1 && (
@@ -588,13 +552,13 @@ export function Rennbild({
                 <path d="M11 24 V13 a5 5 0 0 1 10 0 V17" fill="none" stroke="#fff" strokeWidth="3.4" strokeLinecap="round" />
                 <path d="M16.5 15.5 L21 21 L25.5 15.5 Z" fill="#fff" />
               </svg>
-              Falsche Richtung!
+              {t('kart.falsch')}
             </div>
           )}
           {steuern && ich.windschatten > 0.1 && ich.kart.boost <= 0 && (
             // Windschatten lädt: Der Balken füllt sich, solange man hinten dranbleibt (Robin, 08.12.2026).
             <div className={stil.wind} role="status" style={{ '--wind': Math.min(1, ich.windschatten / WIND_VOLL) } as React.CSSProperties}>
-              <span>Windschatten</span>
+              <span>{t('kart.windschatten')}</span>
               <i />
             </div>
           )}
@@ -606,22 +570,22 @@ export function Rennbild({
                   <i key={n} data-an={ampel !== null && n <= 6 - ampel ? '' : undefined} />
                 ))}
               </div>
-              <b key={ampel ?? 'los'}>{ampel ?? 'LOS!'}</b>
+              <b key={ampel ?? 'los'}>{ampel ?? t('kart.los')}</b>
             </div>
           )}
 
           {steuern && fingerKnoepfe && (
             <div className={stil.steuerung}>
               <div className={stil.links}>
-                <button type="button" className={stil.bremsKnopf} aria-label="Bremsen" onPointerDown={bremse(true)} onPointerUp={bremse(false)} onPointerLeave={bremse(false)} onPointerCancel={bremse(false)}>
+                <button type="button" className={stil.bremsKnopf} aria-label={t('kart.bremsen')} onPointerDown={bremse(true)} onPointerUp={bremse(false)} onPointerLeave={bremse(false)} onPointerCancel={bremse(false)}>
                   <Bremspedal gross={32} />
                 </button>
                 {lenkart === 'tasten' ? (
                   <div className={stil.pfeile}>
-                    <button type="button" aria-label="Links" onPointerDown={halte('links', true)} onPointerUp={halte('links', false)} onPointerLeave={halte('links', false)} onPointerCancel={halte('links', false)}>
+                    <button type="button" aria-label={t('kart.links')} onPointerDown={halte('links', true)} onPointerUp={halte('links', false)} onPointerLeave={halte('links', false)} onPointerCancel={halte('links', false)}>
                       ◀
                     </button>
-                    <button type="button" aria-label="Rechts" onPointerDown={halte('rechts', true)} onPointerUp={halte('rechts', false)} onPointerLeave={halte('rechts', false)} onPointerCancel={halte('rechts', false)}>
+                    <button type="button" aria-label={t('kart.rechts')} onPointerDown={halte('rechts', true)} onPointerUp={halte('rechts', false)} onPointerLeave={halte('rechts', false)} onPointerCancel={halte('rechts', false)}>
                       ▶
                     </button>
                   </div>
@@ -633,7 +597,7 @@ export function Rennbild({
                     }}
                   />
                 ) : (
-                  <div className={stil.neigenHinweis}>📱 Handy kippen zum Lenken</div>
+                  <div className={stil.neigenHinweis}>📱 {t('kart.lenken.kippen')}</div>
                 )}
               </div>
               <div className={stil.rechts}>
@@ -681,8 +645,8 @@ export function Rennbild({
       {hochkant && !auto && (
         <div className={stil.drehen}>
           <span className={stil.drehenZeichen}>📱</span>
-          <b>Handy quer drehen</b>
-          <span>Das Kartrennen fährt man im Querformat.</span>
+          <b>{t('kart.drehen')}</b>
+          <span>{t('kart.drehen.text')}</span>
         </div>
       )}
     </div>

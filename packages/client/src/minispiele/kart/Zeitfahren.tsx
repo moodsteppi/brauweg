@@ -10,10 +10,13 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { api } from '../../api';
+import { t } from '../../i18n';
+import { tf } from '../../i18n/einsetzen';
 import { figurVonSkin } from '../../spind/skin';
 import { wahlLaden } from './baukasten';
 import { geistLaden, geistMerken, rundenzeiten } from './geist';
 import { klangWecken } from './klang';
+import { streckenName } from './namen';
 import { type Rennen, zeitfahrRennen } from './rennen';
 import { type Lenkart, lenkartLaden, Lenkwahl, querFesthalten, Rennbild, zeitText } from './Rennbild';
 import { baueStrecke } from './strecke';
@@ -34,21 +37,21 @@ export function Zeitfahren({ onZurueck, start = null }: { onZurueck: () => void;
   return (
     <div className={stil.seite} style={{ background: 'linear-gradient(rgba(10, 24, 40, 0.35), rgba(10, 24, 40, 0.55)), url(/hub/banner-kart.webp) center / cover, #4f9fe3' }}>
       <div className={stil.blatt}>
-        <p className={stil.oben}>Zeitfahren · gegen deinen Geist</p>
-        <h1>Strecke wählen</h1>
+        <p className={stil.oben}>{t('kart.zeit.kopf')}</p>
+        <h1>{t('kart.zeit.waehlen')}</h1>
         <div className={stil.zeitwahl}>
           {REIHE.map((k) => {
             const g = geistLaden(k);
             return (
               <button key={k} type="button" onClick={() => setKennung(k)}>
-                <b>{STRECKEN[k]!.name}</b>
+                <b>{streckenName(STRECKEN[k]!)}</b>
                 <em>{g ? zeitText(g.zeit) : '–:––.––'}</em>
               </button>
             );
           })}
         </div>
         <button type="button" className={stil.zurueck} onClick={onZurueck}>
-          Zurück
+          {t('tisch.zurueck')}
         </button>
       </div>
     </div>
@@ -61,13 +64,13 @@ function Lauf({ kennung, onWechsel, onZurueck }: { kennung: string; onWechsel: (
   const [lenkart, setLenkart] = useState<Lenkart>(lenkartLaden);
   const [lauf, setLauf] = useState(0);
   const [skin, setSkin] = useState(() => figurVonSkin(null));
-  const [name, setName] = useState('Du');
+  const [name, setName] = useState(() => t('tisch.online.du'));
   const [geflogen, setGeflogen] = useState(AUTO);
   const [mitGeist, setMitGeist] = useState(true);
   const [geist, setGeist] = useState(() => geistLaden(kennung));
   // Ergebnis der letzten Fahrt: Zeit, Rundenzeiten, Abstand zur alten Bestzeit.
   const [ergebnis, setErgebnis] = useState<{ zeit: number; runden: number[]; neu: boolean; vorher: number | null } | null>(null);
-  const rennen = useRef<Rennen>(zeitfahrRennen(strecke, 'Du', '#3d9a4a', AUTO, skin, wahlLaden(), geist));
+  const rennen = useRef<Rennen>(zeitfahrRennen(strecke, name, '#3d9a4a', AUTO, skin, wahlLaden(), geist));
   useEffect(() => {
     let weg = false;
     api
@@ -107,65 +110,65 @@ function Lauf({ kennung, onWechsel, onZurueck }: { kennung: string; onWechsel: (
   };
 
   return (
-    <Rennbild rennen={rennen} lauf={lauf} laeuft={phase === 'rennen'} zeigen={phase !== 'start'} lenkart={lenkart} auto={AUTO} onZiel={imZiel} vorspann={{ ober: 'Zeitfahren' }} onVorspannEnde={() => setGeflogen(true)}>
+    <Rennbild rennen={rennen} lauf={lauf} laeuft={phase === 'rennen'} zeigen={phase !== 'start'} lenkart={lenkart} auto={AUTO} onZiel={imZiel} vorspann={{ ober: t('kart.zeitfahren') }} onVorspannEnde={() => setGeflogen(true)}>
       {phase === 'start' && geflogen && (
         <div className={stil.blatt} data-unten="">
-          <p className={stil.oben}>Zeitfahren · 3 Runden</p>
-          <h1>{strecke.plan.name}</h1>
-          <p className={stil.klein}>{geist ? `Bestzeit ${zeitText(geist.zeit)} — dein Geist fährt mit.` : 'Noch keine Bestzeit. Deine erste Fahrt wird zum Geist.'}</p>
+          <p className={stil.oben}>{tf('kart.zeit.runden', { n: strecke.plan.runden })}</p>
+          <h1>{streckenName(strecke.plan)}</h1>
+          <p className={stil.klein}>{geist ? tf('kart.zeit.mitBestzeit', { zeit: zeitText(geist.zeit) }) : t('kart.zeit.ohneBestzeit')}</p>
           {geist && (
             <div className={stil.wahl} style={{ gridTemplateColumns: '1fr 1fr' }}>
               <button type="button" style={{ minHeight: 38 }} data-an={mitGeist ? '' : undefined} onClick={() => setMitGeist(true)}>
-                Mit Geist
+                {t('kart.zeit.mitGeist')}
               </button>
               <button type="button" style={{ minHeight: 38 }} data-an={!mitGeist ? '' : undefined} onClick={() => setMitGeist(false)}>
-                Ohne Geist
+                {t('kart.zeit.ohneGeist')}
               </button>
             </div>
           )}
           <Lenkwahl lenkart={lenkart} onWahl={setLenkart} />
           <button type="button" className={stil.los} onClick={starten}>
-            Los geht's
+            {t('kart.zeit.los')}
           </button>
           <button type="button" className={stil.zurueck} onClick={onWechsel}>
-            Andere Strecke
+            {t('kart.zeit.andere')}
           </button>
         </div>
       )}
 
       {phase === 'ziel' && (
         <div className={stil.blatt}>
-          <p className={stil.oben}>Ziel! · {strecke.plan.name}</p>
-          <h1 className={ergebnis?.neu ? stil.bestzeit : undefined}>{ergebnis?.neu ? 'Neue Bestzeit!' : ergebnis ? zeitText(ergebnis.zeit) : 'Ziel!'}</h1>
+          <p className={stil.oben}>{tf('kart.ziel.strecke', { strecke: streckenName(strecke.plan) })}</p>
+          <h1 className={ergebnis?.neu ? stil.bestzeit : undefined}>{ergebnis?.neu ? t('kart.zeit.neu') : ergebnis ? zeitText(ergebnis.zeit) : t('kart.ziel')}</h1>
           {ergebnis && (
             <>
               <ol className={stil.runden}>
-                {ergebnis.runden.map((t, i) => (
+                {ergebnis.runden.map((z, i) => (
                   <li key={i} style={{ '--i': i } as React.CSSProperties}>
-                    <span>Runde {i + 1}</span>
-                    <em>{zeitText(t)}</em>
+                    <span>{tf('kart.runde.n', { n: i + 1 })}</span>
+                    <em>{zeitText(z)}</em>
                   </li>
                 ))}
                 <li data-gesamt="" style={{ '--i': ergebnis.runden.length } as React.CSSProperties}>
-                  <span>Gesamt</span>
+                  <span>{t('kart.zeit.gesamt')}</span>
                   <em>{zeitText(ergebnis.zeit)}</em>
                 </li>
               </ol>
               {ergebnis.vorher !== null && (
                 <p className={stil.klein} data-besser={ergebnis.zeit < ergebnis.vorher ? '' : undefined}>
-                  {ergebnis.zeit < ergebnis.vorher ? `${(ergebnis.vorher - ergebnis.zeit).toFixed(2)} s schneller als dein Geist` : `${(ergebnis.zeit - ergebnis.vorher).toFixed(2)} s hinter deinem Geist`}
+                  {tf(ergebnis.zeit < ergebnis.vorher ? 'kart.zeit.schneller' : 'kart.zeit.langsamer', { s: Math.abs(ergebnis.vorher - ergebnis.zeit).toFixed(2) })}
                 </p>
               )}
             </>
           )}
           <button type="button" className={stil.los} onClick={starten}>
-            Nochmal
+            {t('kart.nochmal')}
           </button>
           <button type="button" className={stil.zurueck} onClick={onWechsel}>
-            Andere Strecke
+            {t('kart.zeit.andere')}
           </button>
           <button type="button" className={stil.zurueck} onClick={onZurueck}>
-            Zurück
+            {t('tisch.zurueck')}
           </button>
         </div>
       )}
