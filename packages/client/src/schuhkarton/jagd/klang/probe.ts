@@ -33,7 +33,7 @@ const LAGE = {
 type Grundstufe = keyof typeof LAGE;
 const istGrundstufe = (s: Musikstufe): s is Grundstufe => Object.hasOwn(LAGE, s);
 const bettSpiel = (s: Musikstufe): SpielArt | null => (s.startsWith('bett_') ? (s.slice(5) as SpielArt) : null);
-const pflicht = (stufe: NonNullable<JagdKlangSicht['alien']['pflicht']>['stufe'], spiel: SpielArt = 'kessel'): JagdKlangSicht => ({ bauwerke: [], alien: { pflicht: { stufe, spiel } } });
+const pflicht = (stufe: NonNullable<JagdKlangSicht['alien']['pflicht']>['stufe'], spiel: SpielArt = 'kessel'): JagdKlangSicht => ({ alien: { pflicht: { stufe, spiel } } });
 /** Bringt einen Klang in die Stufe. Betten gibt es nur beim Alien, `frei` nur beim Menschen. */
 const stelle = (k: { sicht(s: JagdKlangSicht): void; lage(l: JagdLage): void }, s: Musikstufe): void => {
   if (istGrundstufe(s)) { k.lage(LAGE[s]); return; }
@@ -87,7 +87,7 @@ export async function messeKlaenge(namen: readonly Klangname[] = KLANGNAMEN, ort
 /** Ein Klang aus sechs Richtungen, je 4 m weit: Lautheit, rechts gegen links und der Anteil über 3 kHz (alles dB). */
 export async function messeRichtung(name: Klangname = 'griff_anlauf'): Promise<{ wo: string; lautheit: number; rechtsVorLinks: number; hoehen: number }[]> {
   const orte: Record<string, Ort> = {
-    vorn: { x: 12, y: 0, z: 2 }, hinten: { x: 12, y: 0, z: 10 }, oben: { x: 12, y: 4, z: 6 }, links: { x: 8, y: 0, z: 6 }, rechts: { x: 16, y: 0, z: 6 }, unten: { x: 12, y: -4, z: 6 },
+    vorn: { x: 15, y: 0, z: 5 }, hinten: { x: 15, y: 0, z: 13 }, oben: { x: 15, y: 4, z: 9 }, links: { x: 11, y: 0, z: 9 }, rechts: { x: 19, y: 0, z: 9 }, unten: { x: 15, y: -4, z: 9 },
   };
   return Promise.all(Object.entries(orte).map(async ([wo, ort]) => {
     const { kanaele: [l, r] } = await nimmAuf(1.7, [{ um: VORLAUF, tu: (k) => k.ereignis(name, ort) }]);
@@ -170,7 +170,7 @@ export interface Abstand {
  * nur der Anlauf und einmal nur alles andere. Beide Male gilt dieselbe Absenkung, der Unterschied ist also echt.
  */
 export async function messeAnlauf(szenen = 4): Promise<Abstand[]> {
-  const orte: Record<string, Ort> = { ueber: { x: 12, y: 4, z: 6 }, hinten: { x: 12, y: 3, z: 12 }, links: { x: 6, y: 3, z: 6 }, fern: { x: 23, y: 3, z: 0 } };
+  const orte: Record<string, Ort> = { ueber: { x: 15, y: 4, z: 9 }, hinten: { x: 15, y: 3, z: 15 }, links: { x: 9, y: 3, z: 9 }, fern: { x: 29, y: 3, z: 1 } };
   const um = 3;
   return Promise.all(Object.entries(orte).map(async ([ort, wo]) => {
     let lauter = 0, mittel = 0, schlechtestes = Infinity, anfang = Infinity;
@@ -184,7 +184,7 @@ export async function messeAnlauf(szenen = 4): Promise<Abstand[]> {
         } }];
         for (let t = 0.5; t < 3.6; t += 0.07) {
           const name = KLANGNAMEN[Math.floor(r() * KLANGNAMEN.length)]!;
-          const o = { x: 8 + r() * 8, y: r() * 2, z: 2 + r() * 8 };
+          const o = { x: 11 + r() * 8, y: r() * 2, z: 5 + r() * 8 };
           if (name !== 'griff_anlauf') taten.push({ um: t, tu: (k) => k.ereignis(name, o) });
         }
         taten.push({ um, tu: (k) => k.ereignis('griff_anlauf', wo) });
@@ -208,10 +208,10 @@ export async function messeAnlauf(szenen = 4): Promise<Abstand[]> {
 
 // ---------------------------------------------------------------- Vorfälle und Weggehen
 
-/** Lautheit eines Vorfalls, so wie der Kern ihn schickt. Bauwerk 7 steht in der Sicht. `-Infinity` heißt stumm. */
-export async function messeVorfall(e: JagdEreignis, rolle: Rolle, bauwerk: JagdKlangSicht['bauwerke'][number]['art'] = 'leiter', stufe: 'weg' | null = null): Promise<number> {
+/** Lautheit eines Vorfalls, so wie der Kern ihn schickt. `-Infinity` heißt stumm. */
+export async function messeVorfall(e: JagdEreignis, rolle: Rolle, stufe: 'weg' | null = null): Promise<number> {
   const a = await nimmAuf(VORLAUF + 4.6, [
-    { um: 0, tu: (k) => k.sicht({ bauwerke: [{ id: 7, art: bauwerk }], alien: { pflicht: stufe && { stufe, spiel: 'kessel' } } }) }, { um: VORLAUF, tu: (k) => k.ereignis(e) },
+    { um: 0, tu: (k) => k.sicht({ alien: { pflicht: stufe && { stufe, spiel: 'kessel' } } }) }, { um: VORLAUF, tu: (k) => k.ereignis(e) },
   ], 1, false, rolle);
   return lautheit(a.kanaele);
 }
@@ -223,16 +223,16 @@ export async function messeVerlauf(name: Klangname): Promise<number[]> {
   return Array.from({ length: 5 }, (_, i) => lautheit(kanaele.map((x) => x.slice(VORLAUF * RATE + i * n, VORLAUF * RATE + (i + 1) * n)), 0.5));
 }
 
-/** Einmal Weggehen in echter Länge für eine Rolle; die Arena hämmert die ganze Zeit. */
+/** Einmal Weggehen in echter Länge für eine Rolle; im Haus rüttelt es die ganze Zeit. */
 export async function messeWeggehen(rolle: Rolle): Promise<{ wechsel: Aufnahme['wechsel']; verworfeneNoten: number; stimmen: number; spitze: number }> {
   const taten: Tat[] = [];
   const stufen = [[0, null], [2, 'ruf'], [6, 'geht'], [8, 'weg'], [15, 'kommt'], [17.5, null]] as const;
   const arten = { ruf: { art: 'alienRuf', spiel: 'suppe' }, geht: { art: 'alienGeht' }, kommt: { art: 'alienKommt' }, da: { art: 'alienDa' } } as const;
   for (let t = 0; t < 22; t += 0.05) taten.push({ um: t, tu: (k) => {
     const s = stufen.filter(([z]) => z <= t + 1e-6).at(-1)![1];
-    k.sicht(s ? pflicht(s, 'suppe') : { bauwerke: [], alien: { pflicht: null } });
+    k.sicht(s ? pflicht(s, 'suppe') : { alien: { pflicht: null } });
     k.lage(LAGE.jagd);
-    k.ereignis('haemmern', { x: 6, y: 0, z: 4 });
+    k.ereignis('ruettelt', { x: 6, y: 0, z: 4 });
   } });
   for (const [um, s] of stufen) if (um > 0 && s !== 'weg') taten.push({ um: um + 0.001, tu: (k) => k.ereignis(arten[s ?? 'da']) });
   const a = await nimmAuf(22, taten, 1, false, rolle);
@@ -257,10 +257,10 @@ export function knoepfe(): void {
     b.onclick = () => { void ktx.resume().then(tu); };
     kasten.append(b);
   };
-  const orte: Record<string, Ort | undefined> = { mitte: undefined, links: { x: 4, y: 0, z: 6 }, rechts: { x: 20, y: 0, z: 6 }, hinten: { x: 12, y: 0, z: 14 }, oben: { x: 12, y: 6, z: 6 } };
+  const orte: Record<string, Ort | undefined> = { mitte: undefined, links: { x: 7, y: 0, z: 9 }, rechts: { x: 23, y: 0, z: 9 }, hinten: { x: 15, y: 0, z: 17 }, oben: { x: 15, y: 6, z: 9 } };
   let ort: Ort | undefined;
   for (const [name, o] of Object.entries(orte)) knopf(`Ort: ${name}`, () => { ort = o; });
-  for (const s of MUSIKSTUFEN) knopf(`Musik: ${s}`, () => { musik = s; an = true; klang.sicht({ bauwerke: [], alien: { pflicht: null } }); });
+  for (const s of MUSIKSTUFEN) knopf(`Musik: ${s}`, () => { musik = s; an = true; klang.sicht({ alien: { pflicht: null } }); });
   for (const n of KLANGNAMEN) knopf(n, () => klang.ereignis(n, ort));
   document.body.prepend(kasten);
 }

@@ -5,7 +5,7 @@
  *   ab=ruf|geht|weg                          Stufe, in der es losgeht (Voreinstellung ruf)
  *   punkte=<n>                               so viele gute Züge sind schon getan
  *   fehler=1                                 immer wieder ein falscher Zug, für Bilder
- *   verzug=<ms je Richtung>   saat=<Zahl>   en=1   ohnearena=1
+ *   verzug=<ms je Richtung>   saat=<Zahl>   en=1   ohnehaus=1
  * Auf `window.probe` liegen die Runde, jeder gesendete Zug und die Zeiten.
  */
 import { useSyncExternalStore, type ReactNode } from 'react';
@@ -131,7 +131,7 @@ function Probe(): ReactNode {
   const z = probe.zeiten.at(-1);
   return (
     <div className="sk">
-      {!wahl.has('ohnearena') && <iframe id="arena" title="Arena" src="./arena.html?bild=alien" />}
+      {!wahl.has('ohnehaus') && <iframe id="haus" title="Haus" src="./runde.html?rolle=alien&nurbild=1" />}
       <div className="sk-spiel" style={{ background: 'none' }}>
         {!s && (
           <div className="wahl">

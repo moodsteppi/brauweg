@@ -2,7 +2,7 @@
  * Einer der drei Menschen. Von außen sagt man nur, was er tut; wie er sich dabei bewegt, steht hier:
  *
  *   zustaende.ts → Zielhaltung · gang.ts → Füße · pose.ts → weicher Wechsel · koerper.ts → Knochen
- *   jagdzustaende.ts, klettern.ts, landung.ts, last.ts → was die Fangjagd dazubringt
+ *   jagdzustaende.ts, landung.ts → was die Fangjagd dazubringt
  *
  * Ursprung zwischen den Füßen auf dem Boden, Blick nach +z, 1 Einheit = 1 Hausmeter.
  *
@@ -12,21 +12,18 @@
  *   m.zustand('laufen', 2.4);
  *   m.aktualisieren(dt);
  */
-import { Group, Vector3, type Object3D } from 'three';
+import { Group, Vector3 } from 'three';
 
-import { Blase } from './mensch/blase';
 import { FIGUREN, type FigurNummer } from './mensch/figuren';
 import { Gang } from './mensch/gang';
 import { Koerper, type Guete } from './mensch/koerper';
 import { Landung } from './mensch/landung';
-import { fasse, Last, LASTARME, type Trageart } from './mensch/last';
 import { lege, neuePose, RUHE, Uebergang } from './mensch/pose';
-import { stufe, wuerfel, zieh } from './mensch/rechnen';
+import { stufe, wuerfel } from './mensch/rechnen';
 import { baueWerkstoffe } from './mensch/werkstoffe';
-import { gestikuliere, type Zeichenname } from './mensch/zeichen';
 import { alsZustand, ZUSTAENDE, type MenschZustandsname, type Zustandsart, type Zustandsname } from './mensch/zustaende';
 
-export type { MenschZustandsname, Trageart, Zeichenname };
+export type { MenschZustandsname };
 
 export interface Menschauftrag { farbe: FigurNummer; guete: Guete }
 
@@ -34,21 +31,12 @@ export interface Menschfigur {
   gruppe: Group;
   /** Was die Figur gerade tut. Darf jedes Bild gerufen werden; `tempo` in Hausmetern je Sekunde. */
   zustand: (name: MenschZustandsname, tempo?: number) => void;
-  /**
-   * Gegenstand nehmen, `null` = loslassen. Zu Großes wird verkleinert. Wie er gehalten wird, sagt `art` oder
-   * sonst der Zustand (`traegt_brett`, `traegt_ballon`); das gilt dann auch im Sprung und im Fall weiter.
-   */
-  tragen: (objekt: Object3D | null, art?: Trageart) => void;
   /** Blinken über jedem Zustand, etwa zwei Sekunden nach der Befreiung. */
   unangreifbar: (an: boolean) => void;
-  /** Geste mit Sprechblase. Sie bleibt, solange der Name kommt, und noch kurz danach; `null` beendet sie. */
-  zeichen: (name: Zeichenname | null) => void;
   aktualisieren: (dt: number) => void;
   entsorgen: () => void;
 }
 
-/** So lange steht ein Zeichen nach dem letzten Aufruf. */
-const ZEICHENDAUER = 2.5;
 /** Mehr Weg in einem Bild ist ein Umsetzen und kein Schritt. */
 const SPRUNG = 0.7;
 /** So lange nach der letzten echten Bewegung gilt noch, was gemessen wurde. */
@@ -61,29 +49,22 @@ const BLINKTAKT = 2.5;
 export function baueMensch({ farbe, guete }: Menschauftrag): Menschfigur {
   const bau = FIGUREN[farbe], gruppe = new Group(), werkstoffe = baueWerkstoffe();
   gruppe.name = `mensch-${farbe}`;
-  const koerper = new Koerper(gruppe, bau, werkstoffe, guete), gang = new Gang(bau), uebergang = new Uebergang(), blase = new Blase();
-  gruppe.add(blase.netz);
+  const koerper = new Koerper(gruppe, bau, werkstoffe, guete), gang = new Gang(bau), uebergang = new Uebergang(), landung = new Landung();
 
   const soll = neuePose(), ablage = neuePose();
   let zustand: Zustandsname = 'stehen', art: Zustandsart = ZUSTAENDE.stehen, tempo = 0;
   let t = 0, zeit = 0;
-  let geste: Zeichenname | null = null, gesteT = 0, gesteRest = 0, gesteKraft = 0, blasengroesse = 0, blasentempo = 0;
-  const last = new Last(bau), landung = new Landung();
-  let lastWunsch: Trageart | undefined, lastKraft = 0;
   let blinktAn = false, licht = 0, lichtIst = 0;
 
   const ort = new Vector3(), gier = { ist: 0 };
   let kennt = false, bewegt = Infinity;
   /** Wo der Zustand begann, und was seither in der Höhe geschah. */
   const beginn = new Vector3();
-  let versatz = 0, still = 0, falltempo = 0;
+  let falltempo = 0;
 
-  /** Merkt sich das Falltempo und wie hoch geklettert wurde; bewegt niemand die Figur, klettert sie auf der Stelle. */
+  /** Merkt sich, wie schnell sie zuletzt fiel, für das Nachfedern. */
   function hoehe(dy: number, dt: number): void {
-    if (dt <= 0) return;
-    if (Math.abs(dy) > 1e-5) still = 0; else still += dt;
-    if (still >= MESSDAUER) versatz += tempo * dt;
-    falltempo = Math.max(Math.abs(dy) < SPRUNG ? -dy / dt : 0, falltempo * Math.exp(-9 * dt));
+    if (dt > 0) falltempo = Math.max(Math.abs(dy) < SPRUNG ? -dy / dt : 0, falltempo * Math.exp(-9 * dt));
   }
 
   /** Weg seit dem letzten Bild aus Sicht der Figur. Die Szene bestimmt, wohin sie geht; die Füße folgen dem. */
@@ -115,38 +96,9 @@ export function baueMensch({ farbe, guete }: Menschauftrag): Menschfigur {
     Object.assign(soll, RUHE);
     const p = gruppe.position, w = gruppe.rotation.y;
     art.haltung(soll, {
-      t, zeit, gang, bau, nummer: farbe, tempo, hoehe: p.y + versatz, last: last.objekt ? last.art : null,
+      t, zeit, gang, bau, nummer: farbe, tempo,
       hoch: p.y - beginn.y, vor: (p.x - beginn.x) * Math.sin(w) + (p.z - beginn.z) * Math.cos(w),
     });
-    if (lastKraft > 0.001) {
-      // Die Hände fassen die Last an den Seiten, egal was die Beine tun.
-      fasse(ablage, last.art, bau);
-      for (const s of LASTARME[last.art]) for (const k of ['x', 'y', 'z', 'ell', 'kopf', 'raum', 'finger', 'daumen', 'auf'] as const) {
-        const f = `hand${s}${k}` as const;
-        soll[f] += (ablage[f] - soll[f]) * lastKraft;
-      }
-    }
-    if (geste && gesteKraft > 0.001) {
-      gestikuliere(soll, geste, gesteT, gesteKraft, (art.geste ?? 1) * (1 - lastKraft), ablage);
-    }
-  }
-
-  function zeichenWeiter(dt: number): void {
-    gesteT += dt;
-    gesteRest -= dt;
-    const da = geste !== null && gesteRest > 0;
-    gesteKraft = zieh(gesteKraft, da ? 1 : 0, da ? 14 : 10, dt);
-    // Die Blase federt beim Aufgehen etwas über, das zieht den Blick.
-    if (da) {
-      for (let rest = Math.min(dt, 0.1); rest > 1e-6; rest -= 1 / 120) {
-        const h = Math.min(rest, 1 / 120);
-        blasentempo += (1 - blasengroesse) * 420 * h;
-        blasentempo *= Math.exp(-22 * h);
-        blasengroesse += blasentempo * h;
-      }
-    } else { blasentempo = 0; blasengroesse = zieh(blasengroesse, 0, 18, dt); }
-    if (!da && gesteKraft < 0.01 && blasengroesse < 0.01) geste = null;
-    blase.groesse(Math.max(0, blasengroesse));
   }
 
   function blinke(dt: number): void {
@@ -166,40 +118,17 @@ export function baueMensch({ farbe, guete }: Menschauftrag): Menschfigur {
       art = ZUSTAENDE[z];
       t = 0;
       beginn.copy(gruppe.position);
-      // Sonst brächte sie vom Laufen einen Versatz mit und griffe an der Leiter neben jede Sprosse.
-      versatz = still = 0;
       const landet = vorher.luft && !art.luft && !art.haengt;
       if (landet) landung.lande(falltempo > 0.5 ? falltempo : FALLTEMPO, art.gangart !== undefined && neu > 0.5);
       // Aus der Luft muss der Fuß beim Aufkommen schon unten sein.
       uebergang.wechsle(landet ? Math.max(24, art.haerte ?? 0) : art.haerte ?? 14);
     },
-    tragen(objekt, wunsch) {
-      lastWunsch = wunsch;
-      if (objekt === last.objekt) return;
-      last.gibAb();
-      if (objekt) last.nimm(objekt, wunsch ?? art.traegt ?? 'schulter', gruppe);
-    },
     unangreifbar(an) { blinktAn = an; },
-    zeichen(name) {
-      if (name === null) { gesteRest = 0; return; }
-      if (name !== geste || gesteRest <= 0) {
-        if (name !== geste) { gesteT = 0; uebergang.wechsle(16); blasengroesse *= 0.4; }
-        geste = name;
-        blase.zeige(name);
-      }
-      gesteRest = ZEICHENDAUER;
-    },
     aktualisieren(dt) {
       t += dt;
       zeit += dt;
       schritt(dt);
-      // Die Szene darf den Gegenstand auch vor dem Zustand melden; dann wird hier umgegriffen.
-      const griff = lastWunsch ?? art.traegt ?? last.art, was = last.objekt;
-      if (was && griff !== last.art) { last.gibAb(); last.nimm(was, griff, gruppe); }
-      lastKraft = zieh(lastKraft, was ? 1 : 0, 12, dt);
-      if (!was && lastKraft < 0.01) lastKraft = 0;
       blinke(dt);
-      zeichenWeiter(dt);
       haltung();
       const p = uebergang.rechne(soll, dt);
       lege(ablage, p);
@@ -207,13 +136,9 @@ export function baueMensch({ farbe, guete }: Menschauftrag): Menschfigur {
       ablage.auge *= blinzeln();
       gruppe.updateWorldMatrix(true, false);
       koerper.anwenden(ablage, t, dt);
-      blase.netz.position.copy(koerper.scheitel);
-      last.setze(koerper, gang.tempo * gang.richtungZ, Math.cos(gang.phase * Math.PI * 4) * gang.anteil, dt);
     },
     entsorgen() {
-      last.gibAb();
       koerper.entsorgen();
-      blase.entsorgen();
       werkstoffe.entsorgen();
       gruppe.removeFromParent();
       gruppe.clear();

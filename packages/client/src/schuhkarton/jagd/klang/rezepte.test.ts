@@ -10,7 +10,7 @@ import { instrumentRezept } from '../../klang/musik';
 import { handy, lautheit, wahreSpitze } from '../../klang/messen';
 import { STIMMEN_MUSIK } from '../../klang/pult';
 import { dbFaktor, gleichzeitig, laenge, zufallAus, type Bahn, type Rezept } from '../../klang/schicht';
-import { BAUWERKE, VORFAELLE } from './beispiele';
+import { VORFAELLE } from './beispiele';
 import { KLANG_DB, MUSIK_DB, SPITZE_HOECHSTENS, ZIEL } from './aussteuerung';
 import { JAGD_AB, MUSIKSTUFEN, RUHE_NACH, RUHE_UNTER, Stufenwahl, takt, TAKTE, TEMPO } from './musik';
 import { rechne } from './rechnen';
@@ -76,7 +76,7 @@ describe('Rezepte', () => {
   });
 
   it('Dauerklänge reihen sich ohne Lücke aneinander', () => {
-    for (const n of ['zug_rattert', 'haemmern', 'wackeln', 'aufschrauben', 'leiter', 'seil', 'zappeln'] as const) {
+    for (const n of ['ruettelt', 'aufschrauben', 'zappeln'] as const) {
       expect(KLAENGE[n].pause - laenge(KLAENGE[n].baue(zufallAus(1))), n).toBeLessThan(0.15);
     }
   });
@@ -103,9 +103,9 @@ describe('Anlauf der Hand', () => {
     expect(KLAENGE.griff_anlauf.stufe).toBe('vorn');
   });
 
-  it('nichts anderes steigt länger als 0,3 s an, nur die Warnung vor dem Schütteln', () => {
+  it('nichts anderes steigt länger als 0,3 s an', () => {
     for (const n of KLANGNAMEN) {
-      if (n === 'griff_anlauf' || n === 'schuetteln_warnung') continue;
+      if (n === 'griff_anlauf') continue;
       for (const s of KLAENGE[n].baue(zufallAus(1))) {
         if (!s.hoehe || s.dauer <= 0.3) continue;
         expect(s.hoehe.at(-1)![1] / s.hoehe[0]![1], n).toBeLessThan(1.7);
@@ -114,9 +114,8 @@ describe('Anlauf der Hand', () => {
   });
 });
 
-/** Alles, was ein Gerät von einem Vorfall hören kann: Vorfall, Seite, Bauwerk. */
-const FAELLE = VORFAELLE.flatMap((e) => (['mensch', 'alien'] as const).flatMap((rolle) => (e.art === 'bauwerkBenutzt' ? [...BAUWERKE, undefined] : [undefined])
-  .map((bauwerk) => ({ e, u: { rolle, bauwerk }, name: [e.art, 'weg' in e && e.weg, e.art === 'ende' && (e.ergebnis?.sieger ?? 'niemand'), e.art === 'bauwerkBenutzt' && (bauwerk ?? 'unbekannt')].filter(Boolean).join(' ') }))));
+/** Alles, was ein Gerät von einem Vorfall hören kann: Vorfall und Seite. */
+const FAELLE = VORFAELLE.flatMap((e) => (['mensch', 'alien'] as const).map((rolle) => ({ e, u: { rolle }, name: [e.art, 'quelle' in e && e.quelle, e.art === 'ende' && (e.ergebnis?.sieger ?? 'niemand')].filter(Boolean).join(' ') })));
 
 describe('Zuordnung', () => {
   it('kennt genau die Ereignisse des Kerns', () => {
@@ -131,11 +130,11 @@ describe('Zuordnung', () => {
       else expect(klaengeZu(e, u).length, name).toBeGreaterThan(0);
     }
     // Wer hier etwas ergänzt, hat entschieden, dass es still bleibt.
-    expect([...stumm].sort()).toEqual(['bauwerkBenutzt rampe', 'bauwerkBenutzt unbekannt', 'ende niemand', 'nachschubAngekuendigt tasche']);
+    expect([...stumm].sort()).toEqual(['ende niemand']);
   });
 
   it('jeder Klang wird gebraucht: von einem Vorfall oder einem Zustand', () => {
-    const da = new Set<string>(['zug_rattert', 'haemmern', 'aufschrauben', 'zappeln', ...FAELLE.flatMap(({ e, u }) => klaengeZu(e, u))]);
+    const da = new Set<string>(['ruettelt', 'aufschrauben', 'zappeln', ...FAELLE.flatMap(({ e, u }) => klaengeZu(e, u))]);
     expect(KLANGNAMEN.filter((n) => !da.has(n))).toEqual([]);
   });
 
@@ -151,7 +150,7 @@ describe('Zuordnung', () => {
   });
 
   it('Neues aus einem neueren Server bleibt still, statt zu werfen', () => {
-    for (const e of [{ art: 'gibtsnicht' }, { art: 'toString' }, { art: 'alienRuf', spiel: 'neu' }, { art: 'nachschubAngekuendigt', weg: 'neu' }]) expect(klaengeZu(e as never, { rolle: 'mensch' })).toEqual([]);
+    for (const e of [{ art: 'gibtsnicht' }, { art: 'toString' }, { art: 'alienRuf', spiel: 'neu' }, { art: 'geraeusch', quelle: 'neu' }, { art: 'durchgang', durchgang: 99 }]) expect(klaengeZu(e as never, { rolle: 'mensch' })).toEqual([]);
   });
 
   it('solange das Alien weg ist, hört es genau das, was auch der Kern ihm noch schickt', () => {

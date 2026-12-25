@@ -1,5 +1,5 @@
 /**
- * Bastelkasten für Arena und Schreibtisch: Farben, gemalte Muster, Werkstoffe und der `Bastler`, der alles
+ * Bastelkasten für Haus und Tisch: Farben, gemalte Muster, Werkstoffe und der `Bastler`, der alles
  * in drei Netze legt.
  *
  * Warum drei Netze: Wände, Plattformen, Klebeband, Tassen und Geschenke wären einzeln weit über hundert

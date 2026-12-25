@@ -46,11 +46,10 @@
   .skm-punkte i { width: 22px; height: 22px; border-width: 3px; }
   .skm-zeit { height: 9px; }
 }
-/* Hochkant bittet das Spiel ums Querhalten (.sk-quer liegt auf Ebene 3); der Hinweis muss über der Seite liegen, sonst liest ihn niemand. */
+/* Hochkant ist oben Platz, aber wenig Breite: der Satz über den Punkten. */
 @media (orientation: portrait) and (max-width: 600px) {
-  .skm { z-index: 2; }
-  .sk .skm-kopf { gap: 8px; padding-inline: 12px; }
-  .sk .skm-kopf p { font-size: 17px; }
+  .sk .skm-kopf { flex-direction: column; gap: 6px; padding: 8px 20px 16px; }
+  .sk .skm-kopf p { font-size: min(20px, 5.4vw); }
 }
 
 /* ------------------------------------------------ Gut und falsch */

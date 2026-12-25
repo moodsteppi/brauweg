@@ -3,7 +3,7 @@ import type { Woerterbuch } from '../woerterbuch';
 /** Englische Texte, Bereich „schuhkarton“. */
 export default {
   // Eingang
-  'schuhkarton.vorrede': 'A giant alien is grabbing for you. Build a way up and climb out of the box.',
+  'schuhkarton.vorrede': 'A giant alien is grabbing for you. Sneak out of the room, then get out of the house.',
   'schuhkarton.nichtHier': 'Shoebox is not available here yet.',
   'schuhkarton.titel': 'Shoebox',
   'schuhkarton.startseite': 'Back to the home page',
@@ -23,7 +23,7 @@ export default {
   'schuhkarton.anleitung': 'How to play',
   'schuhkarton.nochmalVersuchen': 'Try again',
   'schuhkarton.verbinde': 'Connecting …',
-  'schuhkarton.aufbau': 'Setting up the box …',
+  'schuhkarton.aufbau': 'Setting up the house …',
   // Warteraum
   'schuhkarton.verlassen': 'Leave',
   'schuhkarton.teilen': 'Share link',

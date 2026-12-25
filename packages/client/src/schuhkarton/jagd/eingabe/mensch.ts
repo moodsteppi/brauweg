@@ -1,7 +1,10 @@
 /**
  * Laufen und Umsehen. Handy: Der linke Daumen läuft (der Stick entsteht, wo er aufsetzt), rechts wischen dreht den Blick,
  * beides zugleich. PC: WASD oder Pfeile, Maus ziehen. Alle Knöpfe und die übrigen Tasten gehören der Anzeige
- * (oberflaeche/tasten.ts); hörten beide darauf, spränge die Figur zweimal und das Baurad ginge auf und sofort wieder zu.
+ * (oberflaeche/tasten.ts); hörten beide darauf, spränge die Figur zweimal.
+ *
+ * Schleichen: den Stick nur halb ziehen, am PC die Umschalttaste halten. Unter diesem Tempo hört das Alien niemanden; solange es
+ * reicht, ist der Knauf grün.
  */
 
 import { MENSCH } from '@brauweg/schuhkarton-kern/jagd/werte';
@@ -9,6 +12,10 @@ import { MENSCH } from '@brauweg/schuhkarton-kern/jagd/werte';
 /** Weg des Daumens bis zum vollen Tempo, in CSS-Pixeln. */
 const AUSSCHLAG = 52;
 const TOTPUNKT = 0.14;
+/** Bis zu diesem Teil des vollen Tempos ist man leise. */
+export const LEISE = MENSCH.leise / MENSCH.tempo;
+/** Mit der Taste eine Spur darunter, damit keine Rundung einen verrät. */
+const SCHLEICHEN = LEISE * 0.96;
 
 export interface MenschZiele {
   /** Blick drehen, in CSS-Pixeln. */
@@ -31,7 +38,7 @@ const tipptText = (ziel: EventTarget | null): boolean =>
 export function menschEingabe(flaeche: HTMLElement, z: MenschZiele): MenschEingabe {
   const unten = new Set<string>(), ab = new AbortController(), { signal } = ab;
   let lauf: { id: number; x: number; y: number; rechts: number; vor: number } | null = null;
-  let blick: { id: number; x: number; y: number } | null = null;
+  let blick: { id: number; x: number; y: number } | null = null, schleicht = false;
 
   const stick = document.createElement('div'), knauf = document.createElement('div');
   stick.className = 'sk-stick';
@@ -49,6 +56,7 @@ export function menschEingabe(flaeche: HTMLElement, z: MenschZiele): MenschEinga
     const kraft = l < TOTPUNKT ? 0 : (MENSCH.eingabeTot + ((1 - MENSCH.eingabeTot) * (Math.min(1, l) - TOTPUNKT)) / (1 - TOTPUNKT)) / l;
     lauf!.rechts = dx * kraft;
     lauf!.vor = -dy * kraft;
+    stick.toggleAttribute('data-leise', Math.min(1, l) * kraft < LEISE);
   };
   flaeche.addEventListener('pointerdown', (e) => {
     const r = flaeche.getBoundingClientRect(), links = e.pointerType !== 'mouse' && e.clientX - r.left < r.width * 0.5;
@@ -59,6 +67,7 @@ export function menschEingabe(flaeche: HTMLElement, z: MenschZiele): MenschEinga
     stick.style.left = `${((e.clientX - r.left) / r.width) * 100}%`;
     stick.style.top = `${((e.clientY - r.top) / r.height) * 100}%`;
     knauf.style.transform = '';
+    stick.toggleAttribute('data-leise', true);
     stick.hidden = false;
   }, { signal });
   flaeche.addEventListener('pointermove', (e) => {
@@ -79,11 +88,13 @@ export function menschEingabe(flaeche: HTMLElement, z: MenschZiele): MenschEinga
   window.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || tipptText(e.target)) return;
     if (TASTEN[e.code]) { unten.add(e.code); e.preventDefault(); }
+    if (e.key === 'Shift') schleicht = true;
   }, { signal });
-  window.addEventListener('keyup', (e) => { unten.delete(e.code); }, { signal });
+  window.addEventListener('keyup', (e) => { unten.delete(e.code); if (e.key === 'Shift') schleicht = false; }, { signal });
   /** Fenster verloren: Das Loslassen käme nie an, die Figur liefe weiter. */
   const allesLos = (): void => {
     unten.clear();
+    schleicht = false;
     lauf = blick = null;
     stick.hidden = true;
   };
@@ -93,7 +104,7 @@ export function menschEingabe(flaeche: HTMLElement, z: MenschZiele): MenschEinga
     richtung() {
       let rechts = lauf?.rechts ?? 0, vor = lauf?.vor ?? 0;
       for (const t of unten) { rechts += TASTEN[t]![0]; vor += TASTEN[t]![1]; }
-      const l = Math.max(1, Math.hypot(rechts, vor));
+      const l = Math.max(1, Math.hypot(rechts, vor) / (schleicht ? SCHLEICHEN : 1));
       return { rechts: rechts / l, vor: vor / l };
     },
     entsorgen() {

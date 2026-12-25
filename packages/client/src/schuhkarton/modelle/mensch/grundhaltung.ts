@@ -1,11 +1,10 @@
 /**
- * Was mehrere Zustände gemeinsam haben: Atmen, Umherschauen, Stehen, Gehen, Knien. Steht in einer eigenen
+ * Was mehrere Zustände gemeinsam haben: Atmen, Umherschauen, Stehen, Gehen. Steht in einer eigenen
  * Datei, damit zustaende.ts und jagdzustaende.ts beide darauf zugreifen, ohne sich gegenseitig zu laden.
  */
 import type { Koerperbau } from './figuren';
 import type { Gang, Gangart } from './gang';
-import type { Trageart } from './last';
-import { fuesse, fuss, haende, hand, lege, type Pose, type Seite } from './pose';
+import { fuss, haende, hand, lege, type Pose, type Seite } from './pose';
 import { klemme, mische, stufe, welle, wuerfel } from './rechnen';
 
 export interface Lauf {
@@ -21,10 +20,6 @@ export interface Lauf {
   /** Weg der Figur seit Beginn des Zustands, in Metern: nach oben und nach vorn. */
   hoch: number;
   vor: number;
-  /** Gekletterte Höhe in Metern; folgt der echten Höhe der Figur (klettern.ts). */
-  hoehe: number;
-  /** Was sie gerade in den Händen hat. */
-  last: Trageart | null;
 }
 
 export interface Zustandsart {
@@ -32,14 +27,10 @@ export interface Zustandsart {
   gangart?: Gangart;
   /** Wie hart der Übergang hinein ist; kleiner = langsamer. */
   haerte?: number;
-  /** Wie weit die Arme eine Geste mitmachen dürfen, 0 bis 1. */
-  geste?: number;
   /** Ohne Boden unter den Füßen. Wer daraus auf den Boden wechselt, federt nach (landung.ts). */
   luft?: boolean;
-  /** Hängt an etwas (Kante, Leiter, Alienhand): Wer aus der Luft hier hinein wechselt, landet nicht. */
+  /** Hängt an etwas (Kante, Alienhand): Wer aus der Luft hier hinein wechselt, landet nicht. */
   haengt?: boolean;
-  /** Wie die Last in diesem Zustand gehalten wird; gilt, bis sie losgelassen wird. */
-  traegt?: Trageart;
   /** Leuchtet pulsierend: Diese Figur kann gerade nicht gegriffen werden. */
   blinkt?: boolean;
 }
@@ -115,9 +106,4 @@ export function laufen(p: Pose, l: Lauf): void {
 
 export function anstrengung(p: Pose, l: Lauf, kraft: number): void {
   lege(p, { auge: mische(0.8, 0.12, klemme(kraft, 0, 1)), lid: 0.35, zorn: 0.9, braue: -0.25, mundBreit: 1.05 + welle(l.zeit * 7) * 0.04, mundBogen: -0.55, mundAuf: 0 });
-}
-
-export function knien(p: Pose): void {
-  lege(p, { beckenY: 0.5, beckenZ: -0.25 });
-  fuesse(p, { x: 1.2, y: 0.04, z: -0.85, kipp: 1.1, dreh: 0.1, knie: 0 });
 }

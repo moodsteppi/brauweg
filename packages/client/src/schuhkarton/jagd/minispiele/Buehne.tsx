@@ -1,19 +1,33 @@
 /**
- * Die gemeinsame Bühne der fünf Minispiele: ein Feld von 720 × 360, das in den Bereich neben der Kerbe passt und dessen Kulisse
- * darüber hinausläuft. Hier stehen der Finger, die Bildfolge und die Teile, die in mehreren Spielen vorkommen (Hand, Pappe,
- * Klebeband). Ziele sind mindestens 64 Einheiten groß: Bei 844 × 390 ist eine Einheit rund ein Pixel, auf dem kleinsten
- * Querformat (667 × 375) noch 0,9.
+ * Die gemeinsame Bühne der fünf Minispiele: ein Feld, das in den Bereich neben der Kerbe passt und dessen Kulisse darüber
+ * hinausläuft. Quer sind es 720 × 360, hochkant ein schmales hohes, in dem jedes Spiel seine Sachen untereinander statt
+ * nebeneinander stellt; bloß verkleinert wären sie dort halb so groß. Hier stehen der Finger, die Bildfolge und die Teile, die in
+ * mehreren Spielen vorkommen (Hand, Pappe, Klebeband). Ziele sind mindestens 64 Einheiten groß: Bei 844 × 390 wie bei 390 × 844 ist
+ * eine Einheit rund ein Pixel, auf den kleinsten Handys (667 × 375, 320 × 568) noch 0,9 und 0,75.
  */
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, type PointerEvent, type ReactNode, type Ref } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useSyncExternalStore, type PointerEvent, type ReactNode, type Ref } from 'react';
 
-import type { Farbe, SpielSicht, SpielZug } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { Farbe, SpielArt, SpielSicht, SpielZug } from '@brauweg/schuhkarton-kern/jagd/typen';
 import type { Urteil } from '@brauweg/schuhkarton-kern/jagd/spiele/index';
 
 import { FARBE } from '../../farben';
 import type { Offen, Regung } from './zugbuch';
 
-export const BREITE = 720, HOEHE = 360;
 export interface Ort { x: number; y: number }
+export interface Feld extends Ort { b: number; h: number }
+export const QUERFELD: Feld = { x: 0, y: 0, b: 720, h: 360 };
+/** Die Mitte ist in beiden Feldern dieselbe Stelle, x = 360. Nur der Kessel steht etwas links davon. */
+const HOCHFELD: Feld = { x: 160, y: -130, b: 400, h: 580 };
+export const feldFuer = (spiel: SpielArt, hoch: boolean): Feld => (!hoch ? QUERFELD : spiel === 'kessel' ? { ...HOCHFELD, x: 104, b: 424 } : HOCHFELD);
+export const MITTE: Ort = { x: 360, y: 180 };
+
+const HOCHKANT = '(max-aspect-ratio: 1/1)';
+const beiDrehung = (f: () => void): (() => void) => {
+  const frage = globalThis.matchMedia?.(HOCHKANT);
+  frage?.addEventListener('change', f);
+  return () => frage?.removeEventListener('change', f);
+};
+export const useHochkant = (): boolean => useSyncExternalStore(beiDrehung, () => globalThis.matchMedia?.(HOCHKANT).matches ?? false);
 
 /** Was der Rahmen jedem Spiel gibt. */
 export interface Spielteil<A extends SpielSicht> {
@@ -24,6 +38,7 @@ export interface Spielteil<A extends SpielSicht> {
   unterwegs: readonly Offen[];
   gesperrt: boolean;
   fertig: boolean;
+  hoch: boolean;
   /** Die Hand macht noch vor, was zu tun ist. */
   vormachen: boolean;
   /**
@@ -42,18 +57,20 @@ export const jetzt = (): number => performance.now() / 1000;
 export interface Finger { runter?(o: Ort): void; zieht?(o: Ort): void; hoch?(o: Ort): void }
 
 /** Rechnet Bildschirm in Bühne um. Beides kommt vom Browser in derselben Einheit, der PC-Zoom kürzt sich deshalb heraus. */
-export function aufBuehne(r: { left: number; top: number; width: number; height: number }, x: number, y: number): Ort {
-  const s = Math.min(r.width / BREITE, r.height / HOEHE) || 1;
-  return { x: (x - r.left - (r.width - BREITE * s) / 2) / s, y: (y - r.top - (r.height - HOEHE * s) / 2) / s };
+export function aufBuehne(r: { left: number; top: number; width: number; height: number }, x: number, y: number, f: Feld = QUERFELD): Ort {
+  const s = Math.min(r.width / f.b, r.height / f.h) || 1;
+  return { x: f.x + (x - r.left - (r.width - f.b * s) / 2) / s, y: f.y + (y - r.top - (r.height - f.h * s) / 2) / s };
 }
 
-/** Nimmt der Rahmen gerade Eingaben an, und was tut er bei der ersten? */
-export const Annahme = createContext<{ offen: boolean; beginnt(): void }>({ offen: false, beginnt: () => undefined });
+export const ausschnitt = (f: Feld): string => `${f.x} ${f.y} ${f.b} ${f.h}`;
+
+/** Nimmt der Rahmen gerade Eingaben an, was tut er bei der ersten, und welches Feld gilt? */
+export const Annahme = createContext<{ offen: boolean; beginnt(): void; feld: Feld }>({ offen: false, beginnt: () => undefined, feld: QUERFELD });
 
 export function Buehne({ finger, children }: { finger: Finger; children: ReactNode }): ReactNode {
-  const { offen, beginnt } = useContext(Annahme);
+  const { offen, beginnt, feld } = useContext(Annahme);
   const bild = useRef<SVGSVGElement>(null), einer = useRef<number | null>(null), letzter = useRef<Ort>({ x: 0, y: 0 });
-  const ort = (e: PointerEvent): Ort => (letzter.current = aufBuehne(bild.current!.getBoundingClientRect(), e.clientX, e.clientY));
+  const ort = (e: PointerEvent): Ort => (letzter.current = aufBuehne(bild.current!.getBoundingClientRect(), e.clientX, e.clientY, feld));
   // Endet das Spiel unter dem Finger, gilt er als gehoben; sonst hinge der Kessel weiter schief.
   const hoch = useRef(finger.hoch);
   hoch.current = finger.hoch;
@@ -82,7 +99,7 @@ export function Buehne({ finger, children }: { finger: Finger; children: ReactNo
       onLostPointerCapture={endet}
       onContextMenu={(e) => e.preventDefault()}
     >
-      <svg ref={bild} className="skm-bild" viewBox={`0 0 ${BREITE} ${HOEHE}`} preserveAspectRatio="xMidYMid meet" aria-hidden="true">{children}</svg>
+      <svg ref={bild} className="skm-bild" viewBox={ausschnitt(feld)} preserveAspectRatio="xMidYMid meet" aria-hidden="true">{children}</svg>
     </div>
   );
 }

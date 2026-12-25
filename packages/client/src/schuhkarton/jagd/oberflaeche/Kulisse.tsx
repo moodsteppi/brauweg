@@ -1,31 +1,24 @@
-/** Pappe, Leitern und Glas für die gezeichneten Szenen in Anleitung und Übung. Farben stehen in den Teilen, nicht im CSS. */
+/** Wände, Möbel und Glas für die gezeichneten Szenen in Anleitung und Übung. Farben stehen in den Teilen, nicht im CSS. */
 import type { ReactNode } from 'react';
 
 import { FARBE } from '../../farben';
 
 export const TINTE = { stroke: FARBE.tinte, strokeWidth: 3, strokeLinejoin: 'round', strokeLinecap: 'round' } as const;
-export const PAPPFARBE = { wand: '#ead9b6', welle: '#dfcba2', oben: '#dcb67c', kante: '#b58449', dunkel: '#8a6236' } as const;
+/** Tapeten zweier Zimmer mit ihren Streifen, Dielen, Schnittkante der Wände, draußen. */
+export const HAUSFARBE = {
+  tapete: '#ead9b6', streifen: '#dfcba2', tapete2: '#cfdcd8', streifen2: '#bfd0cb', dielen: '#dcb67c', kante: '#b58449', dunkel: '#8a6236',
+  loch: '#4a3f4d', himmel: '#dcebe6', wiese: '#a9cf8f',
+} as const;
 const HOLZ = '#d9a86c';
 
-/** Eine Pappfläche in der Schrägsicht: oben die Fläche (`t` hoch), darunter die Schnittkante. (x, y) ist die vordere Kante links. */
+/** Der Fußboden in der Schrägsicht: oben die Fläche (`t` hoch), darunter die Schnittkante. (x, y) ist die vordere Kante links. */
 export const Platte = ({ x, y, b, t, dicke = 14 }: { x: number; y: number; b: number; t: number; dicke?: number }): ReactNode => (
   <g>
-    <rect x={x} y={y - t} width={b} height={t} fill={PAPPFARBE.oben} {...TINTE} />
-    <rect x={x} y={y} width={b} height={dicke} fill={PAPPFARBE.kante} {...TINTE} />
-    <path d={`M${x + 8} ${y + dicke / 2}H${x + b - 8}`} stroke={PAPPFARBE.dunkel} strokeWidth="3" strokeDasharray="7 6" fill="none" />
+    <rect x={x} y={y - t} width={b} height={t} fill={HAUSFARBE.dielen} {...TINTE} />
+    <rect x={x} y={y} width={b} height={dicke} fill={HAUSFARBE.kante} {...TINTE} />
+    <path d={`M${x + 8} ${y + dicke / 2}H${x + b - 8}`} stroke={HAUSFARBE.dunkel} strokeWidth="3" strokeDasharray="7 6" fill="none" />
   </g>
 );
-
-/** Fuß in der Mitte bei (x, y). `stand` unter 1: erst so weit gebaut, von unten nach oben. */
-export function Leiterbild({ x, y, h, b = 56, stand = 1, blass }: { x: number; y: number; h: number; b?: number; stand?: number; blass?: boolean }): ReactNode {
-  const hoch = h * stand, d = `M${-b / 2} 0V${-hoch}M${b / 2} 0V${-hoch}${Array.from({ length: Math.floor(hoch / 34) }, (_, i) => `M${-b / 2} ${-20 - i * 34}H${b / 2}`).join('')}`;
-  return (
-    <g transform={`translate(${x} ${y})`} opacity={blass ? 0.45 : 1} fill="none" strokeLinecap="round">
-      <path d={d} stroke={FARBE.tinte} strokeWidth="14" strokeDasharray={blass ? '16 12' : undefined} />
-      {!blass && <path d={d} stroke={HOLZ} strokeWidth="8" />}
-    </g>
-  );
-}
 
 /** Umgedrehtes Einmachglas, Mitte des Bodens bei (x, y). Der Inhalt steckt dahinter. */
 export const Glas = ({ x, y, b = 190, h = 190, dreh = 0, children }: { x: number; y: number; b?: number; h?: number; dreh?: number; children?: ReactNode }): ReactNode => (
@@ -37,14 +30,54 @@ export const Glas = ({ x, y, b = 190, h = 190, dreh = 0, children }: { x: number
   </g>
 );
 
-/** Pappdach auf zwei Stützen, Mitte unten bei (x, y). */
-export const Dach = ({ x, y, b = 190, h = 130, children }: { x: number; y: number; b?: number; h?: number; children?: ReactNode }): ReactNode => (
+/** Ein Bett, unter das man kriechen kann, Mitte unten bei (x, y). */
+export const Bett = ({ x, y, b = 190, h = 110, children }: { x: number; y: number; b?: number; h?: number; children?: ReactNode }): ReactNode => (
   <g transform={`translate(${x} ${y})`}>
     <rect x={-b / 2 + 10} y={-h} width={b - 20} height={h} fill={FARBE.tinte} fillOpacity="0.72" />
     {children}
-    <path d={`M${-b / 2 + 10} 0V${-h}M${b / 2 - 10} 0V${-h}`} {...TINTE} strokeWidth="13" />
-    <path d={`M${-b / 2 + 10} 0V${-h}M${b / 2 - 10} 0V${-h}`} {...TINTE} stroke={HOLZ} strokeWidth="7" />
-    <path d={`M${-b / 2 - 14} ${-h + 6}L0 ${-h - 46}L${b / 2 + 14} ${-h + 6}l-8 14L0 ${-h - 24}L${-b / 2 - 6} ${-h + 20}Z`} fill={PAPPFARBE.kante} {...TINTE} />
+    <path d={`M${-b / 2 + 8} 0V${-h - 62}M${b / 2 - 8} 0V${-h - 18}`} {...TINTE} strokeWidth="17" />
+    <path d={`M${-b / 2 + 8} 0V${-h - 62}M${b / 2 - 8} 0V${-h - 18}`} {...TINTE} stroke={HOLZ} strokeWidth="11" />
+    <rect x={-b / 2 + 14} y={-h - 40} width={b - 28} height="42" rx="12" fill={FARBE.creme} {...TINTE} />
+    <path d={`M${-b / 2 + 74} ${-h - 42}H${b / 2 - 20}q10 0 10 12V${-h + 8}H${-b / 2 + 74}Z`} fill={FARBE.blaugrau} {...TINTE} />
+    <rect x={-b / 2 + 18} y={-h - 54} width="48" height="24" rx="11" fill={FARBE.senf} {...TINTE} />
+  </g>
+);
+
+/** Eine Wand von der Seite, unten durchbrochen. Mitte bei `x`, Fuß bei `y`; `h` hoch, die Öffnung ist `loch` hoch. */
+export const Wand = ({ x, y, h = 330, b = 44, loch = 128 }: { x: number; y: number; h?: number; b?: number; loch?: number }): ReactNode => (
+  <g transform={`translate(${x} ${y})`}>
+    <rect x={-b / 2} y={-loch} width={b} height={loch} fill={HAUSFARBE.loch} />
+    <path d={`M${-b / 2} ${-h}H${b / 2}V${-loch}L${b / 6} ${-loch + 9}L${-b / 8} ${-loch - 7}L${-b / 2} ${-loch + 5}Z`} fill={HAUSFARBE.kante} {...TINTE} strokeWidth="4" />
+    <path d={`M0 ${-h + 14}V${-loch - 20}`} stroke={HAUSFARBE.dunkel} strokeWidth="4" strokeDasharray="9 8" fill="none" />
+  </g>
+);
+
+/** Die Katzenklappe in einer solchen Wand: hängt oben und geht mit `auf` (0 bis 1) nach rechts auf. */
+export const Klappe = ({ x, y, auf, loch = 128 }: { x: number; y: number; auf: number; loch?: number }): ReactNode => (
+  <g transform={`translate(${x} ${y - loch}) rotate(${-auf * 74})`}><rect x="-9" y="0" width="18" height={loch - 4} rx="5" fill={HOLZ} {...TINTE} strokeWidth="4" /></g>
+);
+
+/** Das grüne Schild über den Ausgängen, wie im Spiel. */
+export const Fluchtschild = ({ x, y, s = 1 }: { x: number; y: number; s?: number }): ReactNode => (
+  <g transform={`translate(${x} ${y}) scale(${s})`}>
+    <rect x="-42" y="-24" width="84" height="48" rx="7" fill="#6fae4e" {...TINTE} strokeWidth="4" />
+    <circle cx="-9" cy="-11" r="5.5" fill={FARBE.creme} /><path d="M-10 -4L-16 7L-24 12M-10 -4L-1 5L-3 15M-10 -4L2 -4M12 0H30M23 -7L30 0L23 7" fill="none" stroke={FARBE.creme} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+  </g>
+);
+
+/** Himmel, Wiese und Sonne ab `x` nach rechts. */
+export const Garten = ({ x, y, b, h }: { x: number; y: number; b: number; h: number }): ReactNode => (
+  <g>
+    <rect x={x} y={y - h} width={b} height={h} fill={HAUSFARBE.himmel} />
+    <circle cx={x + Math.min(b * 0.6, 260)} cy={y - Math.min(h * 0.72, 380)} r="42" fill={FARBE.senf} {...TINTE} />
+    <path d={`M${x} ${y - 96}q${b * 0.25} -40 ${b * 0.5} -8t${b * 0.5} -4V${y + 900}H${x}Z`} fill={HAUSFARBE.wiese} {...TINTE} />
+  </g>
+);
+
+/** Wellen, die man hört, um (x, y). */
+export const Wellen = ({ x, y, s = 1, className }: { x: number; y: number; s?: number; className?: string }): ReactNode => (
+  <g transform={`translate(${x} ${y}) scale(${s})`} className={className} fill="none" stroke={FARBE.terrakotta} strokeWidth="6" strokeLinecap="round">
+    <path d="M-46 -16A50 18 0 0 0 -46 12M46 -16A50 18 0 0 1 46 12M-70 -24A78 30 0 0 0 -70 20M70 -24A78 30 0 0 1 70 20" />
   </g>
 );
 

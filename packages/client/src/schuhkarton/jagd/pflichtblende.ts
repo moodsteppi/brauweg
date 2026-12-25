@@ -1,5 +1,5 @@
 /**
- * Muss das Alien weg, darf es von der Arena nichts sehen (Regelwerk 8a). Diese Fläche liegt dann über dem Bild: dunkel beim
+ * Muss das Alien weg, darf es vom Haus nichts sehen (Regelwerk 8a). Diese Fläche liegt dann über dem Bild: dunkel beim
  * Gehen, hell wie Papier beim Wiederkommen. Auf ihr läuft das Minispiel; bis es da ist, bleibt sie leer.
  *
  * Sie geht erst auf, wenn dahinter ein frisches Bild gezeichnet ist. Sonst blitzte für einen Augenblick auf, wo die
@@ -26,7 +26,7 @@ export class Pflichtblende {
     halter.append(this.platz);
   }
 
-  /** Je Bild. Gibt zurück, ob die Arena gerade gezeichnet werden muss. */
+  /** Je Bild. Gibt zurück, ob das Haus gerade gezeichnet werden muss. */
   bild(dt: number, fort: boolean, stufe: PflichtStufe | null): boolean {
     // Wer mitten im Minispiel verbindet, hat noch gar kein Bild, das weich verschwinden könnte.
     if (fort) { this.dichte = this.erstes ? 1 : Math.min(1, this.dichte + dt / ZU); this.bilder = 0; }

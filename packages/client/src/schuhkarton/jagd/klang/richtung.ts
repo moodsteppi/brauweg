@@ -9,7 +9,7 @@
  *   7 kHz. An diesen Bändern ordnet das Ohr oben und hinten auch dann zu, wenn beide Ohren dasselbe hören.
  */
 
-/** Ort in Arenametern (Regelwerk, Abschnitt 3): x nach rechts, y nach oben, z zum Alien hin. */
+/** Ort in Hausmetern (jagd/arena.ts im Kern): x nach rechts, y nach oben, z zum Alien hin. */
 export interface Ort { x: number; y?: number; z?: number }
 export interface Ohr {
   x: number;
@@ -21,12 +21,12 @@ export interface Ohr {
 /** Aus Sicht des Ohrs, in Metern. */
 export interface Lage { rechts: number; hoch: number; vorn: number; weit: number }
 
-/** Mitte der Arena, Blick vom Alien zur Rückwand: So steht die Welt auf dem Bildschirm, wenn niemand ein Ohr meldet. */
-export const OHR_MITTE: Ohr = { x: 12, y: 0, z: 6, blick: { x: 0, z: -1 } };
+/** Mitte des Hauses, Blick vom Alien zur Rückwand: So steht die Welt auf dem Bildschirm, wenn niemand ein Ohr meldet. */
+export const OHR_MITTE: Ohr = { x: 15, y: 0, z: 9, blick: { x: 0, z: -1 } };
 /** Näher als das hat ein Klang keine Richtung: Die eigene Figur soll nicht um den Kopf springen. */
 const OHNE_RICHTUNG = 0.6;
-/** Ab hier ist es nicht mehr leiser. So lang ist die Arena. */
-const FERNE = 24;
+/** Ab hier ist es nicht mehr leiser. So lang ist das Haus. */
+const FERNE = 30;
 
 export function lageZu(ort: Ort, ohr: Ohr, hoeheOhneAngabe = 0): Lage {
   const dx = ort.x - ohr.x;
@@ -40,7 +40,7 @@ export function lageZu(ort: Ort, ohr: Ohr, hoeheOhneAngabe = 0): Lage {
 
 export const hatRichtung = (l: Lage): boolean => Number.isFinite(l.weit) && l.weit >= OHNE_RICHTUNG;
 
-/** 1 am Ohr, am anderen Ende der Arena `1 - verlust`. */
+/** 1 am Ohr, am anderen Ende des Hauses `1 - verlust`. */
 export const naeheFaktor = (l: Lage, verlust: number): number => 1 - verlust * Math.min(1, l.weit / FERNE);
 
 /** Die Ohrmuschel nimmt von vorn gut 3 dB weg (gemessen mit `messeRichtung`). Ohne Ausgleich stünde alles mit Ort zu weit hinten. */
