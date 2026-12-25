@@ -15,10 +15,10 @@
  * dazu, wie lange es noch wegbleibt und wie sein Minispiel steht.
  * Was niemand erfährt: was in einem geschlossenen Päckchen steckt und wann die nächste Klappe dran ist.
  */
-import { HANDSTART } from './arena.js';
+import { HANDSTART, grundriss } from './arena.js';
 import { lauffigurVon } from './bewegung.js';
 import type {
-  Alien, AlienGeste, AlienSicht, BauOrt, Ereignis, EreignisInhalt, EreignisSicht, Flaeche, Mensch, MenschSicht, MenschStand, NachschubSicht,
+  Alien, AlienGeste, AlienSicht, BauOrt, BauwerkArt, Ereignis, EreignisInhalt, EreignisSicht, Flaeche, Mensch, MenschSicht, MenschStand, NachschubSicht,
   PflichtSicht, Punkt3, Rolle, Sicht, Sitz, Spielaufgabe, SpielSicht, Teilsicht, Welt, Zahlen,
 } from './typen.js';
 import { fliegeOrt } from './spiele/fliege.js';
@@ -189,6 +189,16 @@ export function baueSicht({ welt, zahlen, sitze, sitz, ack, ereignisse, zusaetze
   const alien = sitz.rolle === 'alien', weg = alien && istWeg(welt);
   const flaechen: readonly Flaeche[] = alien && !weg ? beweglicheFlaechen(welt) : [];
   const frei = (p: Punkt3): boolean => !alien || (!weg && !verdecktIn(welt, p, flaechen));
+  /**
+   * Sieht das Alien, was hier steht? Ein Pappdach verdeckt seinen eigenen Fuß, zu sehen ist es trotzdem. Der Fuß einer Rampe liegt
+   * genau auf der Kante der Plattform und gilt damit als verdeckt; frei liegt sie aber davor, deshalb zählt bei ihr die Mitte.
+   * Sonst liefe für das Alien jemand durch die Luft, und seine Hand sänke durch die Rampe auf den Boden.
+   */
+  const siehtBau = (b: { id: number; art: BauwerkArt; ort: BauOrt }): boolean => {
+    if (!alien || weg) return !weg;
+    const { x, z } = b.art === 'rampe' ? grundriss(b.art, b.ort) : b.ort;
+    return !verdecktIn(welt, { x, y: b.ort.y, z }, flaechen.filter((f) => f.bauwerk !== b.id));
+  };
   const eigene = welt.menschen.find((f) => f.id === sitz.mensch && f.ort !== 'frei');
   const zusatz: Sicht['zusatz'] = {};
   for (const { name, sicht } of zusaetze) {
@@ -209,11 +219,10 @@ export function baueSicht({ welt, zahlen, sitze, sitz, ack, ereignisse, zusaetze
       id: t.id, art: t.art, ...p3(t), wagen: t.wagen, blinkt: t.liegt && t.wagen === null && welt.zeit > t.seit + TEIL.verschwindetNach - TEIL.blinken,
       ...(alien || t.liegt ? {} : { faellt: true as const }),
     })),
-    baustellen: welt.baustellen.filter((b) => frei(b.ort)).map((b) => ({
+    baustellen: welt.baustellen.filter(siehtBau).map((b) => ({
       id: b.id, art: b.art, ort: bauOrt(b.ort), drin: { ...b.drin }, fortschritt: r3(b.fortschritt), ...(alien ? {} : { baut: [...b.baut] }),
     })),
-    // Ein Pappdach verdeckt seinen eigenen Fuß, zu sehen ist es trotzdem.
-    bauwerke: welt.bauwerke.filter((b) => b.art === 'pappdach' && !weg ? !alien || !verdecktIn(welt, b.ort, flaechen.filter((f) => f.bauwerk !== b.id)) : frei(b.ort))
+    bauwerke: welt.bauwerke.filter(siehtBau)
       .map((b) => ({ id: b.id, art: b.art, ort: bauOrt(b.ort), pauseBis: b.pauseBis, hub: b.hub, wackelt: r3(b.wackelt) })),
     glaeser: welt.glaeser.map((g) => ({ nr: g.nr, x: g.x, z: g.z, insassen: weg ? [] : [...g.insassen], fortschritt: weg ? 0 : r3(g.fortschritt) })),
     alien: alienSicht(welt, alien),
