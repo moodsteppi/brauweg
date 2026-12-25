@@ -16,7 +16,10 @@
 
 import React, { useEffect, useState } from 'react';
 
+import { t } from '../../i18n';
+import { tf } from '../../i18n/einsetzen';
 import { kunstUrl } from './bilder';
+import { HOECHSTSTUFE, STUFEN_REIHE } from './elementstand';
 import { ELEMENTE, ELEMENT_REIHE, elementZeichen } from './kern/elemente';
 import { type Held, type Welt } from './kern/welt';
 import { useRechner } from './rechner';
@@ -123,7 +126,7 @@ export function Kunst({ name, className }: { name: string; className?: string })
 }
 
 /** Der Schriftzug: golden, mit einem Eiskristall darüber. */
-export function Logo({ unter = 'Die Pinguin-Arena', klein }: { unter?: string; klein?: boolean }): React.JSX.Element {
+export function Logo({ unter = t('brolegends.arena'), klein }: { unter?: string; klein?: boolean }): React.JSX.Element {
   return (
     <div className={stil.logo} data-klein={klein ? '' : undefined}>
       <svg className={stil.kristall} viewBox="0 0 120 24" aria-hidden="true">
@@ -141,23 +144,23 @@ export function Logo({ unter = 'Die Pinguin-Arena', klein }: { unter?: string; k
 // Ladebild
 // ---------------------------------------------------------------------------
 
-/** Tipps fürs Warten. `rechner` nur am Rechner, `handy` nur am Handy. */
+/** Tipps fürs Warten, als Schlüssel: Der Text kommt erst beim Zeichnen. `rechner` nur am Rechner, `handy` nur am Handy. */
 const TIPPS: readonly { text: string; nur?: 'rechner' | 'handy' }[] = [
-  { text: 'Gleiche Elemente verstärken sich: ab zwei gibt es einen Bonus, mit drei und vier die starken.' },
-  { text: 'Tab halten zeigt die Übersicht: beide Seiten, alle Zahlen und deinen nächsten Draft.', nur: 'rechner' },
-  { text: 'Rechtsklick auf die Minikarte schickt deinen Pinguin quer über die Karte.', nur: 'rechner' },
-  { text: 'Shift und Q, E, F oder R setzt einen Punkt, ohne zu suchen.', nur: 'rechner' },
-  { text: 'Tipp auf die Minikarte, und dein Pinguin läuft dorthin.', nur: 'handy' },
-  { text: 'Der Knopf „Übersicht" zeigt beide Seiten und deinen nächsten Draft.', nur: 'handy' },
-  { text: 'Meisterstücke liegen auf 1 bis 4 — manche kann man auslösen.' },
-  { text: 'Im Busch sieht dich niemand, außer ein Gegner oder ein Wachposten steht mit drin.' },
-  { text: 'Der Eisdrache in der Mitte macht dein ganzes Team stärker.' },
-  { text: 'Am Brunnen heilst du dich und kaufst beim Händler.' },
-  { text: 'Meisterstücke mit Element zählen wie eine Fähigkeit dieses Elements.' },
-  { text: 'Fähigkeiten brauchen einen Moment: Erst holt der Pinguin aus, dann wirkt es. Läufst du aus dem Kreis, trifft es dich nicht.' },
-  { text: 'Rote Kreise und Bahnen am Boden gehören dem Gegner. Füllt sich die Fläche, schlägt es ein — raus da.' },
-  { text: 'Betäubst du einen Gegner, während er ausholt, bricht sein Wurf ab.' },
-  { text: 'Schilde und Sprünge wirken sofort. Siehst du eine Ansage kommen, ist das deine Antwort.' },
+  { text: 'brolegends.tipp.elemente' },
+  { text: 'brolegends.tipp.tab', nur: 'rechner' },
+  { text: 'brolegends.tipp.minikarteMaus', nur: 'rechner' },
+  { text: 'brolegends.tipp.shift', nur: 'rechner' },
+  { text: 'brolegends.tipp.minikarteHand', nur: 'handy' },
+  { text: 'brolegends.tipp.uebersicht', nur: 'handy' },
+  { text: 'brolegends.tipp.meister' },
+  { text: 'brolegends.tipp.busch' },
+  { text: 'brolegends.tipp.drache' },
+  { text: 'brolegends.tipp.brunnen' },
+  { text: 'brolegends.tipp.stein' },
+  { text: 'brolegends.tipp.ausholen' },
+  { text: 'brolegends.tipp.rot' },
+  { text: 'brolegends.tipp.betaeuben' },
+  { text: 'brolegends.tipp.schild' },
 ];
 
 /**
@@ -166,30 +169,30 @@ const TIPPS: readonly { text: string; nur?: 'rechner' | 'handy' }[] = [
  */
 export function Ladebild({ geladen, zeile }: { geladen: boolean; zeile?: string }): React.JSX.Element | null {
   const rechner = useRechner();
-  const tipps = TIPPS.filter((t) => !t.nur || t.nur === (rechner ? 'rechner' : 'handy'));
+  const tipps = TIPPS.filter((x) => !x.nur || x.nur === (rechner ? 'rechner' : 'handy'));
   const [nr, setNr] = useState(() => Math.floor(Math.random() * tipps.length));
   const [stand, setStand] = useState(0.06);
   const [weg, setWeg] = useState(false);
   useEffect(() => {
     if (geladen) {
       setStand(1);
-      const t = setTimeout(() => setWeg(true), 650);
-      return () => clearTimeout(t);
+      const uhrwerk = setTimeout(() => setWeg(true), 650);
+      return () => clearTimeout(uhrwerk);
     }
     // Bis die Bühne meldet: langsam auf 92 % zu, nie ganz voll.
-    const t = setInterval(() => setStand((s) => s + (0.92 - s) * 0.06), 120);
-    return () => clearInterval(t);
+    const uhrwerk = setInterval(() => setStand((s) => s + (0.92 - s) * 0.06), 120);
+    return () => clearInterval(uhrwerk);
   }, [geladen]);
   useEffect(() => {
-    const t = setInterval(() => setNr((x) => (x + 1) % tipps.length), 4200);
-    return () => clearInterval(t);
+    const uhrwerk = setInterval(() => setNr((x) => (x + 1) % tipps.length), 4200);
+    return () => clearInterval(uhrwerk);
   }, [tipps.length]);
   if (weg) return null;
   return (
-    <div className={stil.laden} data-fertig={geladen ? '' : undefined} role="status" aria-live="polite" aria-label={geladen ? 'Geladen' : 'Lädt'}>
+    <div className={stil.laden} data-fertig={geladen ? '' : undefined} role="status" aria-live="polite" aria-label={geladen ? t('brolegends.laden.geladen') : t('brolegends.laden.laedt')}>
       <Kunst name="laden" />
       <div className={stil.ladeinhalt}>
-        <Logo unter={zeile ?? 'Die Pinguin-Arena'} />
+        <Logo unter={zeile ?? t('brolegends.arena')} />
         <ul className={stil.elementreihe} aria-hidden="true">
           {ELEMENT_REIHE.map((e, i) => (
             <li key={e} style={{ animationDelay: `${i * 0.18}s` }}>
@@ -200,9 +203,9 @@ export function Ladebild({ geladen, zeile }: { geladen: boolean; zeile?: string 
         <div className={stil.balken}>
           <i style={{ width: `${Math.round(stand * 100)}%` }} />
         </div>
-        <p className={stil.ladezeile}>{geladen ? 'Bereit' : 'Die Arena friert ein …'}</p>
+        <p className={stil.ladezeile}>{geladen ? t('brolegends.laden.bereit') : t('brolegends.laden.friert')}</p>
         <p className={stil.tipp} key={nr}>
-          <b>Tipp</b> {tipps[nr % tipps.length]!.text}
+          <b>{t('brolegends.laden.tipp')}</b> {tf(tipps[nr % tipps.length]!.text, { ab: STUFEN_REIHE[0]!, bis: HOECHSTSTUFE })}
         </p>
       </div>
     </div>
@@ -217,20 +220,20 @@ export function Ladebild({ geladen, zeile }: { geladen: boolean; zeile?: string 
 const uhr = (s: number): string => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 /** Auszeichnungen: wer in welcher Wertung vorn lag. Nur, wo es etwas zu zählen gab. */
-function auszeichnungen(helden: readonly Held[]): { titel: string; zeichen: string; h: Held; wert: string }[] {
+function auszeichnungen(helden: readonly Held[]): { id: string; titel: string; zeichen: string; h: Held; wert: string }[] {
   const bester = (f: (h: Held) => number): Held | null => {
     let b: Held | null = null;
     for (const h of helden) if (f(h) > 0 && (!b || f(h) > f(b))) b = h;
     return b;
   };
-  const liste: { titel: string; zeichen: string; h: Held | null; wert: (h: Held) => string }[] = [
-    { titel: 'Meiste Kills', zeichen: 'schwerter', h: bester((h) => h.kills), wert: (h) => `${h.kills}` },
-    { titel: 'Vasallenjäger', zeichen: 'klinge', h: bester((h) => h.vasallen), wert: (h) => `${h.vasallen}` },
-    { titel: 'Goldschatz', zeichen: 'muenze', h: bester((h) => h.verdient), wert: (h) => `${Math.floor(h.verdient)}` },
-    { titel: 'Drachentöter', zeichen: 'drache', h: bester((h) => h.drachen), wert: (h) => `${h.drachen}` },
-    { titel: 'Lagerräumer', zeichen: 'kraft', h: bester((h) => h.lager), wert: (h) => `${h.lager}` },
+  const liste: { id: string; zeichen: string; h: Held | null; wert: (h: Held) => string }[] = [
+    { id: 'kills', zeichen: 'schwerter', h: bester((h) => h.kills), wert: (h) => `${h.kills}` },
+    { id: 'vasallen', zeichen: 'klinge', h: bester((h) => h.vasallen), wert: (h) => `${h.vasallen}` },
+    { id: 'muenzen', zeichen: 'muenze', h: bester((h) => h.verdient), wert: (h) => `${Math.floor(h.verdient)}` },
+    { id: 'drachen', zeichen: 'drache', h: bester((h) => h.drachen), wert: (h) => `${h.drachen}` },
+    { id: 'lager', zeichen: 'kraft', h: bester((h) => h.lager), wert: (h) => `${h.lager}` },
   ];
-  return liste.filter((x): x is typeof x & { h: Held } => x.h !== null).map((x) => ({ titel: x.titel, zeichen: x.zeichen, h: x.h, wert: x.wert(x.h) }));
+  return liste.filter((x): x is typeof x & { h: Held } => x.h !== null).map((x) => ({ id: x.id, titel: t(`brolegends.ehre.${x.id}`), zeichen: x.zeichen, h: x.h, wert: x.wert(x.h) }));
 }
 
 export interface EndbildProps {
@@ -247,7 +250,7 @@ export interface EndbildProps {
 }
 
 /** Das Ende: großes Urteil oben, darunter alles wie auf Tab — wer was gekauft, gewählt und geschafft hat. */
-export function Endbild({ welt: w, ich, sieg, grund, kills, onNochmal, onZurueck, zurueckText = 'Zurück' }: EndbildProps): React.JSX.Element {
+export function Endbild({ welt: w, ich, sieg, grund, kills, onNochmal, onZurueck, zurueckText = t('tisch.zurueck') }: EndbildProps): React.JSX.Element {
   const rechner = useRechner();
   const h = w.helden[ich]!;
   const team = h.team;
@@ -256,37 +259,36 @@ export function Endbild({ welt: w, ich, sieg, grund, kills, onNochmal, onZurueck
   const ehren = auszeichnungen(w.helden);
   const art = sieg === null ? 'gleich' : sieg ? 'sieg' : 'niederlage';
   return (
-    <div className={stil.ende} data-art={art} role="dialog" aria-label={sieg === null ? 'Unentschieden' : sieg ? 'Sieg' : 'Niederlage'}>
+    <div className={stil.ende} data-art={art} role="dialog" aria-label={sieg === null ? t('brolegends.ende.gleich') : sieg ? t('brolegends.ende.sieg') : t('brolegends.ende.niederlage')}>
       <header className={stil.endkopf}>
         <Kunst name={sieg === false ? 'niederlage' : 'sieg'} className={stil.endkunst} />
         <div className={stil.urteil}>
           <p className={stil.grund}>{grund}</p>
-          <h1>{sieg === null ? 'Unentschieden' : sieg ? 'Sieg!' : 'Niederlage'}</h1>
+          <h1>{sieg === null ? t('brolegends.ende.gleich') : sieg ? t('brolegends.ende.siegRuf') : t('brolegends.ende.niederlage')}</h1>
           <div className={stil.endstand}>
             <span style={{ color: TEAMFARBE[team as 0 | 1] }}>
               {kills[0]}
-              <small>{meine.length > 1 ? 'dein Team' : 'du'}</small>
+              <small>{meine.length > 1 ? t('brolegends.ende.team') : t('brolegends.ende.du')}</small>
             </span>
             <i>:</i>
             <span style={{ color: TEAMFARBE[(1 - team) as 0 | 1] }}>
               {kills[1]}
-              <small>{gegner.length > 1 ? 'Gegner' : (gegner[0]?.name ?? 'Gegner')}</small>
+              <small>{gegner.length > 1 ? t('brolegends.gegner') : (gegner[0]?.name ?? t('brolegends.ende.gegnerEiner'))}</small>
             </span>
           </div>
-          <p className={stil.spielzeit}>Spielzeit {uhr(w.zeit)}</p>
+          <p className={stil.spielzeit}>{tf('brolegends.spielzeit', { zeit: uhr(w.zeit) })}</p>
         </div>
       </header>
 
       {ehren.length > 0 && (
         <ul className={stil.ehren}>
           {ehren.map((e) => (
-            <li key={e.titel} style={{ '--team': TEAMFARBE[e.h.team as 0 | 1] } as React.CSSProperties}>
+            <li key={e.id} style={{ '--team': TEAMFARBE[e.h.team as 0 | 1] } as React.CSSProperties}>
               <Zeichen name={e.zeichen} />
               <span>
                 <small>{e.titel}</small>
                 <b>
-                  {e.h.name}
-                  {e.h.sitz === ich ? ' (du)' : ''} · {e.wert}
+                  {e.h.sitz === ich ? tf('brolegends.nameDu', { name: e.h.name }) : e.h.name} · {e.wert}
                 </b>
               </span>
             </li>
@@ -311,7 +313,7 @@ export function Endbild({ welt: w, ich, sieg, grund, kills, onNochmal, onZurueck
       <footer className={stil.endfuss}>
         {onNochmal && (
           <button type="button" className={stil.nochmal} onClick={onNochmal}>
-            Noch eine Runde
+            {t('brolegends.ende.nochmal')}
           </button>
         )}
         <button type="button" className={stil.endzurueck} onClick={onZurueck}>

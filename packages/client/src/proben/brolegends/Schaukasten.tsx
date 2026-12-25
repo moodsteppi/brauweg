@@ -24,6 +24,7 @@
  *             `seite=1` zeigt dasselbe von der anderen Seite: als Gegner, mit der roten Ansage. `d=<m>` ist der
  *             Abstand zum Gegner, `sturz=<0–1>` zeigt beim Meteor den Fall nach dem Ausholen.
  *   breit   1 = Rechner-Ansicht (Maus und Tastatur), sonst Handy
+ *   sprache de oder en (Vorgabe: was das Gerät spricht)
  *   x, z    Ort für `blick` (fx, fz: Ort des Gegners, etwa unter dem Turm), `vor=<s>` lässt die Welt vorher so lange
  *           laufen, `tempo` ist der Zeitraffer (Vorgabe 4); `turm=<0–7>` wählt den Turm für `turm`
  *   einfach 1 = `karte` und `turm` mit dem alten, nur gemalten Boden (wie auf schwachen Geräten)
@@ -37,6 +38,9 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { NeutralToneMapping } from 'three';
 
 import '../../styles.css';
+import { setzeSprachwahl, t } from '../../i18n';
+import { tf } from '../../i18n/einsetzen';
+import { istSprache } from '../../i18n/sprachen';
 import { Auswahl } from '../../minispiele/brolegends/Auswahl';
 import { Haendler } from '../../minispiele/brolegends/Magie';
 import { Uebersicht } from '../../minispiele/brolegends/Uebersicht';
@@ -390,8 +394,8 @@ createRoot(document.getElementById('root')!).render(
     <div hidden={fall === 'spiel' || fall === 'lauf' || fall === 'blick' || fall === 'wirkt' || fall === 'startwahl' || fall === 'auto' || fall === 'null' || fall === 'begleiter' || fall === 'karte' || fall === 'aussen' || fall === 'turm' || fall === 'start' || fall === 'allein' || fall === 'regelwerk'} className={stil.spiel} data-rechner={breit ? '' : undefined} style={{ background: 'radial-gradient(circle at 50% 35%, #3b7fae, #16324f 70%, #0b1a2b)' }}>
       {(fall === 'draft' || fall === 'ult') && <Auswahl held={h} saat={w.saat} platz={fall === 'ult' ? 3 : 2} breit={breit} onWaehle={nichts} onSpaeter={nichts} />}
       {(fall === 'haendler' || fall === 'ring') && <Haendler held={h} offen breit={breit} onKaufe={nichts} onVerkaufe={nichts} onPosten={nichts} onZu={nichts} />}
-      {fall === 'laden' && <Ladebild geladen={false} zeile="Gegen Bot" />}
-      {(fall === 'ende' || fall === 'niederlage') && <Endbild welt={w} ich={0} sieg={fall === 'ende'} grund={fall === 'ende' ? 'Nexus zerstört' : '7 Kills erreicht'} kills={fall === 'ende' ? [3, 1] : [4, 7]} onNochmal={nichts} onZurueck={nichts} />}
+      {fall === 'laden' && <Ladebild geladen={false} zeile={tf('brolegends.gegen', { name: 'Bot' })} />}
+      {(fall === 'ende' || fall === 'niederlage') && <Endbild welt={w} ich={0} sieg={fall === 'ende'} grund={fall === 'ende' ? t('brolegends.grund.nexus') : tf('brolegends.grund.kills', { n: 7 })} kills={fall === 'ende' ? [3, 1] : [4, 7]} onNochmal={nichts} onZurueck={nichts} />}
       {(fall === 'tab' || fall === 'tabfrei') && <Uebersicht welt={w} ich={h} breit={breit} gehalten={breit} draftPlatz={fall === 'tab' ? 3 : -1} lernbar={(p) => p < 3 && h.rang[p]! < 5} onWaehle={nichts} onLerne={nichts} onZu={nichts} />}
     </div>
   </StrictMode>,

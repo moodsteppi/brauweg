@@ -23,23 +23,25 @@ import { LAGER } from './kern/karte';
 import { GEGENSTAENDE, type Gegenstand, LADEN_RADIUS, LOHN, MEISTER_MAX, POSTEN, TASCHE, VERKAUF_ANTEIL, gegenstandNr, postenWozu } from './kern/laden';
 import { DRACHE_AB, KILL_ZIEL, MONSTER, STUFE_MAX } from './kern/welt';
 import { WIRKARTEN, WIRKART_REIHE, faehigkeitWirkarten, gegenstandWirkarten } from './kern/wirkarten';
+import { prozent, ziffern } from './kern/texte';
+import { t } from '../../i18n';
+import { tf } from '../../i18n/einsetzen';
 import stil from './regelwerk.module.css';
 
-/** Die Reiter in der Reihenfolge, in der man sie liest. Exportiert für den Test. */
+/** Die Reiter in der Reihenfolge, in der man sie liest; der Name steht unter `brolegends.reiter.<id>`. Exportiert für den Test. */
 export const REITER = [
-  { id: 'start', name: 'So geht’s', zeichen: 'pokal' },
-  { id: 'elemente', name: 'Elemente', zeichen: 'funken' },
-  { id: 'faehigkeiten', name: 'Fähigkeiten', zeichen: 'zauberbuch' },
-  { id: 'auto', name: 'Auto-Angriffe', zeichen: 'schwerter' },
-  { id: 'haendler', name: 'Händler', zeichen: 'muenze' },
-  { id: 'karte', name: 'Karte', zeichen: 'drache' },
-  { id: 'wirkungen', name: 'Wirkungen', zeichen: 'sanduhr' },
+  { id: 'start', zeichen: 'pokal' },
+  { id: 'elemente', zeichen: 'funken' },
+  { id: 'faehigkeiten', zeichen: 'zauberbuch' },
+  { id: 'auto', zeichen: 'schwerter' },
+  { id: 'haendler', zeichen: 'muenze' },
+  { id: 'karte', zeichen: 'drache' },
+  { id: 'wirkungen', zeichen: 'sanduhr' },
 ] as const;
 export type Reiter = (typeof REITER)[number]['id'];
 
 const GOLD = '#ffe27a';
 const farbe = (e: Element): React.CSSProperties => ({ '--farbe': ELEMENTE[e].farbe }) as React.CSSProperties;
-const komma = (x: number): string => String(x).replace('.', ',');
 
 /** Alle Fähigkeiten eines Elements, je Platz (Q, E, F, R). Exportiert für den Test. */
 export const faehigkeitenVon = (e: Element): { platz: number; ids: readonly string[] }[] => VORRAT[e].map((ids, platz) => ({ platz, ids }));
@@ -51,12 +53,6 @@ const MEISTER_GRUPPEN: { element: Element | null; liste: Gegenstand[] }[] = [
   ...ELEMENT_REIHE.map((e) => ({ element: e as Element | null, liste: MEISTER.filter((g) => g.element === e) })),
   { element: null, liste: MEISTER.filter((g) => !g.element) },
 ].filter((gr) => gr.liste.length > 0);
-
-const MONSTER_TEXT = {
-  robbe: { name: 'Robbe', text: 'Heilt dich sofort um 15 % deines Lebens.' },
-  yeti: { name: 'Yeti', text: '45 Sekunden lang treffen deine Auto-Angriffe 20 % härter.' },
-  drache: { name: 'Eisdrache', text: 'Drachenfeuer für dein ganzes Team: je Drache 10 % mehr Schaden und Leben, bis zu dreimal, bis zum Ende.' },
-} as const;
 
 function Abschnitt({ titel, unter, children }: { titel: string; unter?: string; children: React.ReactNode }): React.JSX.Element {
   return (
@@ -73,22 +69,22 @@ function Abschnitt({ titel, unter, children }: { titel: string; unter?: string; 
 function Start(): React.JSX.Element {
   return (
     <>
-      <Abschnitt titel="Das Spiel in einer Minute">
+      <Abschnitt titel={t('brolegends.buch.minute')}>
         <Regeln />
       </Abschnitt>
-      <Abschnitt titel="Stufen und Ränge">
+      <Abschnitt titel={t('brolegends.buch.stufen')}>
         <ul className={stil.fakten}>
           <li>
-            Du startest auf Stufe 0 und wählst zuerst deinen Auto-Angriff. Er hat ein Element und zählt dafür mit wie eine Fähigkeit.
+            {t('brolegends.buch.stufe0')}
           </li>
           <li>
-            Bis Stufe {STUFE_MAX}. Jede Stufe bringt einen Punkt: für einen freien Platz eine neue Fähigkeit (drei zur Wahl), sonst einen Rang mehr.
+            {tf('brolegends.buch.punkte', { n: STUFE_MAX })}
           </li>
           <li>
-            Vier Plätze: {PLATZ_TASTE.slice(0, PLATZ_ULT).join(', ')} ab Stufe {PLATZ_AB[0]}, die Ult auf {PLATZ_TASTE[PLATZ_ULT]} ab Stufe {PLATZ_AB[PLATZ_ULT]}. Jede Fähigkeit hat {RANG_MAX} Ränge; die Ult steigt auf Stufe {ULT_AB.join(', ')}.
+            {tf('brolegends.buch.plaetze', { tasten: PLATZ_TASTE.slice(0, PLATZ_ULT).join(', '), ab: PLATZ_AB[0]!, ult: PLATZ_TASTE[PLATZ_ULT]!, ultAb: PLATZ_AB[PLATZ_ULT]!, raenge: RANG_MAX, stufen: ULT_AB.join(', ') })}
           </li>
           <li>
-            Gewonnen hat, wer zuerst {KILL_ZIEL} Kills hat oder den gegnerischen Nexus zerstört.
+            {tf('brolegends.buch.sieg', { n: KILL_ZIEL })}
           </li>
         </ul>
       </Abschnitt>
@@ -100,7 +96,7 @@ function Elemente({ onZeige }: { onZeige: (e: Element) => void }): React.JSX.Ele
   return (
     <>
       <p className={stil.vorwort}>
-        Sechs Elemente. Je mehr Steine eines Elements du hast, desto stärker sein Bonus: Fähigkeiten, dein Auto-Angriff und ein Meisterstück des Elements zählen je einen Stein, höchstens {STEINE_HOECHSTENS}.
+        {tf('brolegends.buch.elemente', { n: STEINE_HOECHSTENS })}
       </p>
       <div className={stil.elemente}>
         {ELEMENT_REIHE.map((e) => (
@@ -119,15 +115,15 @@ function Elemente({ onZeige }: { onZeige: (e: Element) => void }): React.JSX.Ele
                   <span>
                     {stufenText(e, n)
                       .split(' · ')
-                      .map((teil) => (
-                        <span key={teil}>{teil}</span>
+                      .map((teil, i) => (
+                        <span key={i}>{teil}</span>
                       ))}
                   </span>
                 </li>
               ))}
             </ol>
             <button type="button" className={stil.weiter} onClick={() => onZeige(e)}>
-              {VORRAT[e].reduce((s, l) => s + l.length, 0)} Fähigkeiten ansehen
+              {tf('brolegends.buch.ansehen', { n: VORRAT[e].reduce((s, l) => s + l.length, 0) })}
             </button>
           </article>
         ))}
@@ -141,7 +137,7 @@ function Faehigkeiten({ element, onElement }: { element: Element; onElement: (e:
   return (
     <>
       <div className={stil.filter}>
-        <div className={stil.chips} role="group" aria-label="Element">
+        <div className={stil.chips} role="group" aria-label={t('brolegends.element')}>
           {ELEMENT_REIHE.map((e) => (
             <button key={e} type="button" className={stil.chip} style={farbe(e)} aria-pressed={e === element} onClick={() => onElement(e)}>
               <Siegel gruppe="elemente" name={e} zeichen={elementZeichen(e)} farbe={ELEMENTE[e].farbe} groesse={26} form="rund" />
@@ -149,8 +145,8 @@ function Faehigkeiten({ element, onElement }: { element: Element; onElement: (e:
             </button>
           ))}
         </div>
-        <div className={stil.raenge} role="group" aria-label="Rang">
-          <span>Rang</span>
+        <div className={stil.raenge} role="group" aria-label={t('brolegends.rang')}>
+          <span>{t('brolegends.rang')}</span>
           {Array.from({ length: RANG_MAX }, (_, i) => i + 1).map((r) => (
             <button key={r} type="button" aria-pressed={r === rang} onClick={() => setRang(r)}>
               {r}
@@ -159,7 +155,7 @@ function Faehigkeiten({ element, onElement }: { element: Element; onElement: (e:
         </div>
       </div>
       {faehigkeitenVon(element).map(({ platz, ids }) => (
-        <Abschnitt key={platz} titel={`${PLATZ_TASTE[platz]} · ${PLATZ_NAMEN[platz]}${platz === PLATZ_ULT ? '' : ' Fähigkeit'}`} unter={`ab Stufe ${PLATZ_AB[platz]}`}>
+        <Abschnitt key={platz} titel={platz === PLATZ_ULT ? `${PLATZ_TASTE[platz]} · ${PLATZ_NAMEN[platz]}` : tf('brolegends.buch.platz', { taste: PLATZ_TASTE[platz]!, platz: PLATZ_NAMEN[platz]! })} unter={tf('brolegends.buch.abStufe', { n: PLATZ_AB[platz]! })}>
           <div className={stil.karten}>
             {ids.map((id) => {
               const f = faehigkeitPer(id);
@@ -191,7 +187,7 @@ function Auto(): React.JSX.Element {
   return (
     <>
       <p className={stil.vorwort}>
-        Dein Auto-Angriff ist die erste Wahl des Spiels, noch auf Stufe 0. Er trifft von selbst, was in Reichweite ist, hat eine eigene Wirkung und zählt als Stein für sein Element.
+        {t('brolegends.buch.auto')}
       </p>
       <div className={stil.karten}>
         {ELEMENT_REIHE.map((e) => {
@@ -205,9 +201,9 @@ function Auto(): React.JSX.Element {
                 </h4>
                 <p>{a.text}</p>
                 <div className={stil.marken}>
-                  <Wertmarke zeichen="funken" wert={String(a.schaden)} name="Schaden je Treffer" text={`+${komma(a.schadenJeStufe)} je Stufe ab Stufe 2`} farbe="#ffb37a" />
-                  <Wertmarke zeichen="sanduhr" wert={taktWort(a)} name="Zeit zwischen zwei Angriffen" />
-                  <Wertmarke zeichen="weite" wert={weiteWort(a)} name="Reichweite" farbe="#b6f08a" />
+                  <Wertmarke zeichen="funken" wert={String(a.schaden)} name={t('brolegends.buch.schaden')} text={tf('brolegends.buch.jeStufe', { n: ziffern(a.schadenJeStufe) })} farbe="#ffb37a" />
+                  <Wertmarke zeichen="sanduhr" wert={taktWort(a)} name={t('brolegends.buch.takt')} />
+                  <Wertmarke zeichen="weite" wert={weiteWort(a)} name={t('brolegends.reichweite')} farbe="#b6f08a" />
                 </div>
               </div>
             </article>
@@ -238,10 +234,10 @@ function Ding({ g }: { g: Gegenstand }): React.JSX.Element {
         )}
         {g.aktiv && (
           <p className={stil.wirkung}>
-            <b>{g.aktiv.name}</b> (auslösen, alle {komma(g.aktiv.abkling)} s): {g.aktiv.text}
+            <b>{g.aktiv.name}</b> {tf('brolegends.buch.ausloesen', { n: ziffern(g.aktiv.abkling) })}: {g.aktiv.text}
           </p>
         )}
-        {g.aus.length > 0 && <p className={stil.teile}>Gebaut aus: {g.aus.map((id) => GEGENSTAENDE[gegenstandNr(id)]?.name ?? id).join(' + ')}</p>}
+        {g.aus.length > 0 && <p className={stil.teile}>{tf('brolegends.buch.gebaut', { teile: g.aus.map((id) => GEGENSTAENDE[gegenstandNr(id)]?.name ?? id).join(' + ') })}</p>}
         <div className={stil.marken}>
           {gegenstandMarken(g).map((m) => (
             <Wertmarke key={m.name} {...m} />
@@ -256,25 +252,25 @@ function Ding({ g }: { g: Gegenstand }): React.JSX.Element {
 function Haendler(): React.JSX.Element {
   return (
     <>
-      <Abschnitt titel="So kaufst du ein">
+      <Abschnitt titel={t('brolegends.buch.einkauf')}>
         <ul className={stil.fakten}>
-          <li>Der Händler hat offen, solange du nah am eigenen Brunnen stehst (bis {LADEN_RADIUS} m, innerhalb der goldenen Linie).</li>
+          <li>{tf('brolegends.buch.offen', { n: LADEN_RADIUS })}</li>
           <li>
-            Du startest mit {LOHN.start} Münzen und bekommst jede Sekunde {LOHN.jeSekunde} dazu. Vasallen geben {LOHN.fern} bis {LOHN.belagerer}, ein Turm {LOHN.turm}, ein Kill {LOHN.kill}.
+            {tf('brolegends.buch.lohn', { start: LOHN.start, je: LOHN.jeSekunde, von: LOHN.fern, bis: LOHN.belagerer, turm: LOHN.turm, kill: LOHN.kill })}
           </li>
           <li>
-            Die Tasche hat {TASCHE} Plätze. Grundteile geben Werte; aus zwei oder drei Grundteilen baust du ein Meisterstück mit eigener Wirkung. Höchstens {MEISTER_MAX} Meisterstücke.
+            {tf('brolegends.buch.tasche', { n: TASCHE, max: MEISTER_MAX })}
           </li>
-          <li>Was du schon hast, wird beim Bauen verrechnet. Verkaufen bringt {Math.round(VERKAUF_ANTEIL * 100)} % des Preises zurück.</li>
-          <li>Ein Meisterstück mit Elementzeichen zählt als Stein für dieses Element.</li>
+          <li>{tf('brolegends.buch.verkauf', { n: prozent(VERKAUF_ANTEIL) })}</li>
+          <li>{t('brolegends.buch.stein')}</li>
         </ul>
       </Abschnitt>
-      <Abschnitt titel="Wachposten" unter={`${POSTEN.preis} Münzen`}>
+      <Abschnitt titel={t('brolegends.posten')} unter={tf('brolegends.muenzen', { n: POSTEN.preis })}>
         <p className={stil.vorwort}>
-          {postenWozu()} Bis zu {POSTEN.tasche} trägst du bei dir, {POSTEN.gestellt} dürfen gleichzeitig stehen.
+          {tf('brolegends.buch.posten', { wozu: postenWozu(), n: POSTEN.tasche, m: POSTEN.gestellt })}
         </p>
       </Abschnitt>
-      <Abschnitt titel="Grundteile" unter={`${GRUNDTEILE.length} Stück`}>
+      <Abschnitt titel={t('brolegends.grundteile')} unter={tf('brolegends.buch.stueck', { n: GRUNDTEILE.length })}>
         <div className={stil.karten}>
           {GRUNDTEILE.map((g) => (
             <Ding key={g.id} g={g} />
@@ -282,7 +278,7 @@ function Haendler(): React.JSX.Element {
         </div>
       </Abschnitt>
       {MEISTER_GRUPPEN.map(({ element, liste }) => (
-        <Abschnitt key={element ?? 'frei'} titel={element ? `Meisterstücke · ${ELEMENTE[element].name}` : 'Meisterstücke · für alle'} unter={`${liste.length} Stück`}>
+        <Abschnitt key={element ?? 'frei'} titel={element ? tf('brolegends.buch.meister', { el: ELEMENTE[element].name }) : t('brolegends.buch.meisterAlle')} unter={tf('brolegends.buch.stueck', { n: liste.length })}>
           <div className={stil.karten}>
             {liste.map((g) => (
               <Ding key={g.id} g={g} />
@@ -298,15 +294,15 @@ function Karte(): React.JSX.Element {
   const lager = (typ: keyof typeof MONSTER): number => LAGER.filter((l) => l.typ === typ).length;
   return (
     <>
-      <Abschnitt titel="Lanes, Türme, Nexus">
+      <Abschnitt titel={t('brolegends.buch.lanes')}>
         <ul className={stil.fakten}>
-          <li>Zwei Lanes führen von deinem Nexus zum gegnerischen. Auf jeder stehen Türme; erst wenn sie gefallen sind, ist der Nexus dran.</li>
-          <li>Vasallen laufen in Wellen beide Lanes hinunter. Geh mit deiner Welle vor: Türme schießen zuerst auf Vasallen.</li>
-          <li>Im hohen Gras bist du unsichtbar, bis jemand mit hineinläuft oder ein Wachposten daneben steht.</li>
-          <li>Am eigenen Brunnen heilst du und kaufst ein.</li>
+          <li>{t('brolegends.buch.lanes.weg')}</li>
+          <li>{t('brolegends.buch.lanes.vasallen')}</li>
+          <li>{t('brolegends.buch.lanes.gras')}</li>
+          <li>{t('brolegends.buch.lanes.brunnen')}</li>
         </ul>
       </Abschnitt>
-      <Abschnitt titel="Dschungel" unter="zwischen den Lanes und außen daneben">
+      <Abschnitt titel={t('brolegends.buch.dschungel')} unter={t('brolegends.buch.dschungel.wo')}>
         <div className={stil.karten}>
           {(Object.keys(MONSTER) as (keyof typeof MONSTER)[]).map((typ) => (
             <article key={typ} className={stil.karte} style={{ '--farbe': GOLD } as React.CSSProperties}>
@@ -315,12 +311,11 @@ function Karte(): React.JSX.Element {
               </span>
               <div>
                 <h4>
-                  {MONSTER_TEXT[typ].name} <small>{lager(typ) === 1 ? 'in der Mitte' : `${lager(typ)} Lager`}</small>
+                  {t(`brolegends.monster.${typ}`)} <small>{lager(typ) === 1 ? t('brolegends.buch.mitte') : tf('brolegends.buch.lager', { n: lager(typ) })}</small>
                 </h4>
-                <p>{MONSTER_TEXT[typ].text}</p>
+                <p>{t(`brolegends.monster.${typ}.text`)}</p>
                 <p className={stil.teile}>
-                  {MONSTER[typ].hp} Leben · {LOHN[typ]} Münzen · {MONSTER[typ].xp} Erfahrung · kommt nach {MONSTER[typ].wieder} s wieder
-                  {typ === 'drache' ? ` · erscheint zum ersten Mal nach ${DRACHE_AB} s` : ''}
+                  {tf(typ === 'drache' ? 'brolegends.buch.monster.erst' : 'brolegends.buch.monster', { hp: MONSTER[typ].hp, muenzen: LOHN[typ], xp: MONSTER[typ].xp, s: MONSTER[typ].wieder, ab: DRACHE_AB })}
                 </p>
               </div>
             </article>
@@ -334,7 +329,7 @@ function Karte(): React.JSX.Element {
 function Wirkungen(): React.JSX.Element {
   return (
     <>
-      <p className={stil.vorwort}>Diese Marken stehen an Fähigkeiten und Meisterstücken. Dieselben Wörter erscheinen im Spiel über dem Pinguin, solange die Wirkung anhält.</p>
+      <p className={stil.vorwort}>{t('brolegends.buch.wirkungen')}</p>
       <ul className={stil.wirkarten}>
         {WIRKART_REIHE.map((w) => (
           <li key={w}>
@@ -370,21 +365,21 @@ export function Regelwerk({ onZu, start = 'start', element: zuerst = 'eis' }: { 
   }, [reiter]);
   // Per Portal an <body>: Das Blatt vor dem Duell liegt in der Bühne, und dort bezöge sich `position: fixed` auf sie.
   return createPortal(
-    <div className={stil.schleier} role="dialog" aria-modal="true" aria-label="Regelwerk" data-regelwerk="" onClick={onZu}>
+    <div className={stil.schleier} role="dialog" aria-modal="true" aria-label={t('brolegends.regelwerk')} data-regelwerk="" onClick={onZu}>
       <div ref={blatt} className={stil.blatt} onClick={(e) => e.stopPropagation()}>
         <header className={stil.kopf}>
           <h2>
-            <Zeichen name="zauberbuch" farbe={GOLD} /> Regelwerk
+            <Zeichen name="zauberbuch" farbe={GOLD} /> {t('brolegends.regelwerk')}
           </h2>
           <button type="button" className={stil.zu} onClick={onZu}>
-            Schließen
+            {t('brolegends.regelwerk.schliessen')}
           </button>
         </header>
-        <nav className={stil.reiter} aria-label="Kapitel">
+        <nav className={stil.reiter} aria-label={t('brolegends.regelwerk.kapitel')}>
           {REITER.map((r) => (
             <button key={r.id} type="button" aria-pressed={r.id === reiter} data-reiter={r.id} onClick={() => zeige(r.id)}>
               <Zeichen name={r.zeichen} />
-              {r.name}
+              {t(`brolegends.reiter.${r.id}`)}
             </button>
           ))}
         </nav>
@@ -419,8 +414,8 @@ export function RegelwerkKnopf({ klein }: { klein?: boolean }): React.JSX.Elemen
       <button type="button" className={stil.knopf} data-klein={klein ? '' : undefined} data-regelwerk-knopf="" onClick={() => setOffen(true)}>
         <Zeichen name="zauberbuch" />
         <span>
-          <b>Regelwerk</b>
-          {!klein && <small>Elemente, Fähigkeiten, Auto-Angriffe, Händler</small>}
+          <b>{t('brolegends.regelwerk')}</b>
+          {!klein && <small>{t('brolegends.regelwerk.inhalt')}</small>}
         </span>
       </button>
       {offen && <Regelwerk onZu={() => setOffen(false)} />}

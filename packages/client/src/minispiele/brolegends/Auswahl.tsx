@@ -10,12 +10,15 @@
 
 import { useRef, useState } from 'react';
 
+import { t } from '../../i18n';
+import { tf } from '../../i18n/einsetzen';
 import { PLATZ_NAMEN, PLATZ_TASTE, PLATZ_ULT, beschreibe, faehigkeitPer } from './kern/faehigkeiten';
 import { ELEMENTE, ELEMENT_REIHE, type Element, angebot, bonusText, elementVon, elementZeichen, taschenElemente } from './kern/elemente';
 import type { Held } from './kern/welt';
 import { faehigkeitWirkarten } from './kern/wirkarten';
 import { HOECHSTSTUFE, STEINE_HOECHSTENS, STUFEN_REIHE, elementStand, elementVorschau } from './elementstand';
 import { faehigkeitTipp, faehigkeitWerte } from './karteninfo';
+import { Satz } from './Satz';
 import { Siegel } from './Siegel';
 import { Tippschicht, Wertmarke, Wirkmarken, tipp } from './Tipp';
 import stil from './auswahl.module.css';
@@ -56,11 +59,11 @@ export function Elementzaehler({ kit, tasche = [], auto = null, klein }: { kit: 
           className={stil.zaehlchip}
           data-aktiv={z[e] >= erste ? '' : undefined}
           style={{ '--farbe': ELEMENTE[e].farbe } as React.CSSProperties}
-          title={`${ELEMENTE[e].name}: ${z[e]}${auto === e ? ', der Auto-Angriff zählt mit' : ''}${steine.includes(e) ? ', eins davon ein Meisterstück' : ''}${z[e] >= erste ? ` — ${bonusText(e, z[e])}` : ''}`}
+          title={`${tf(auto === e ? (steine.includes(e) ? 'brolegends.zaehler.beides' : 'brolegends.zaehler.auto') : steine.includes(e) ? 'brolegends.zaehler.stein' : 'brolegends.zaehler', { el: ELEMENTE[e].name, n: z[e] })}${z[e] >= erste ? ` — ${bonusText(e, z[e])}` : ''}`}
         >
           <Siegel gruppe="elemente" name={e} zeichen={elementZeichen(e)} farbe={ELEMENTE[e].farbe} groesse={klein ? 26 : 32} />
           <b>{z[e]}</b>
-          {steine.includes(e) && <i className={stil.stein} aria-label="mit Meisterstück" />}
+          {steine.includes(e) && <i className={stil.stein} aria-label={t('brolegends.zaehler.mitStein')} />}
         </span>
       ))}
     </span>
@@ -106,11 +109,11 @@ export function Draftkarten({ held, saat, platz, breit, onWaehle }: Omit<Auswahl
         const v = elementVorschau(held, platz, id);
         if (!f || !v) return null;
         const el = ELEMENTE[v.element];
-        const text = v.nachher >= erste ? bonusText(v.element, v.nachher) : `Ab ${erste} ${el.name}: ${bonusText(v.element, erste)}`;
+        const text = v.nachher >= erste ? bonusText(v.element, v.nachher) : tf('brolegends.draft.ab', { n: erste, el: el.name, bonus: bonusText(v.element, erste) });
         const arten = faehigkeitWirkarten(f);
         const auf = offen === id;
         return (
-          <button key={id} type="button" className={stil.karte} style={{ '--farbe': el.farbe } as React.CSSProperties} onClick={() => onWaehle(id)} aria-label={`${f.name} wählen, Element ${el.name}`} data-tipp-maus="" {...tipp(f.name, `${faehigkeitTipp(f, 1)}\n\n${el.name} ${v.vorher} auf ${v.nachher}: ${text}`, { farbe: el.farbe, arten })}>
+          <button key={id} type="button" className={stil.karte} style={{ '--farbe': el.farbe } as React.CSSProperties} onClick={() => onWaehle(id)} aria-label={tf('brolegends.draft.waehlen', { name: f.name, el: el.name })} data-tipp-maus="" {...tipp(f.name, `${faehigkeitTipp(f, 1)}\n\n${tf('brolegends.draft.tipp', { el: el.name, vorher: v.vorher, nachher: v.nachher, bonus: text })}`, { farbe: el.farbe, arten })}>
             <span className={stil.band}>
               <Siegel gruppe="elemente" name={v.element} zeichen={elementZeichen(v.element)} farbe={el.farbe} groesse={breit ? 40 : 36} form="rund" />
               <b>{el.name}</b>
@@ -139,7 +142,7 @@ export function Draftkarten({ held, saat, platz, breit, onWaehle }: Omit<Auswahl
               <span className={stil.bonus} data-neu={v.nachher >= 2 && v.nachher > v.vorher ? '' : undefined}>
                 <span className={stil.bonuskopf}>
                   <span>
-                    {el.name} {v.vorher} <i>auf</i> {v.nachher}
+                    <Satz text="brolegends.draft.sprung" teile={{ el: el.name, vorher: v.vorher, auf: <i>{t('brolegends.draft.auf')}</i>, nachher: v.nachher }} />
                   </span>
                   <Stufenleiste e={v.element} vorher={v.vorher} nachher={v.nachher} />
                 </span>
@@ -162,9 +165,9 @@ export function Draftkarten({ held, saat, platz, breit, onWaehle }: Omit<Auswahl
                     setOffen(auf ? null : id);
                   }}
                 >
-                  {auf ? 'Weniger' : 'Was macht das?'}
+                  {auf ? t('brolegends.draft.weniger') : t('brolegends.draft.was')}
                 </span>
-                <span className={stil.waehlen}>Wählen</span>
+                <span className={stil.waehlen}>{t('brolegends.draft.nimm')}</span>
               </span>
             </span>
           </button>
@@ -187,23 +190,21 @@ export function Auswahl({ held, saat, platz, breit, onWaehle, onSpaeter }: Auswa
   const ult = platz === PLATZ_ULT;
   const blatt = useRef<HTMLDivElement>(null);
   return (
-    <div ref={blatt} className={stil.grund} role="dialog" aria-label={`Neue Fähigkeit für ${PLATZ_TASTE[platz]}`}>
+    <div ref={blatt} className={stil.grund} role="dialog" aria-label={tf('brolegends.draft.dialog', { taste: PLATZ_TASTE[platz]! })}>
       <div className={stil.tafel}>
         <header className={stil.kopf}>
           <div>
-            <h2>{ult ? 'Wähle deine Ult' : `Neue Magie auf ${PLATZ_TASTE[platz]}`}</h2>
-            <p>
-              Gleiche Elemente verstärken sich: ab {STUFEN_REIHE[0]} ein Bonus, bis {HOECHSTSTUFE} immer stärker. Auto-Angriff und Meisterstücke mit Element zählen mit.
-            </p>
+            <h2>{ult ? t('brolegends.draft.ult') : tf('brolegends.draft.titel', { taste: PLATZ_TASTE[platz]! })}</h2>
+            <p>{tf('brolegends.draft.erklaerung', { ab: STUFEN_REIHE[0]!, bis: HOECHSTSTUFE })}</p>
           </div>
           <Kitleiste kit={held.kit} platz={platz} />
         </header>
         <Draftkarten held={held} saat={saat} platz={platz} breit={breit} onWaehle={onWaehle} />
         <footer className={stil.fuss}>
           <Elementzaehler kit={held.kit} tasche={held.tasche} auto={held.auto} />
-          <span className={stil.hinweis}>{breit ? '1 · 2 · 3 wählen · Esc später' : 'Das Spiel läuft weiter.'}</span>
+          <span className={stil.hinweis}>{breit ? t('brolegends.draft.tasten') : t('brolegends.draft.weiter')}</span>
           <button type="button" className={stil.spaeter} onClick={onSpaeter}>
-            Später wählen
+            {t('brolegends.draft.spaeter')}
           </button>
         </footer>
       </div>

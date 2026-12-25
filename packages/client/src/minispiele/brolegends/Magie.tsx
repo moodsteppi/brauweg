@@ -13,13 +13,16 @@
 
 import { useRef, useState } from 'react';
 
+import { t } from '../../i18n';
+import { tf } from '../../i18n/einsetzen';
 import { ELEMENTE, type Element, bonusText, elementZeichen } from './kern/elemente';
-import { GEGENSTAENDE, type Gegenstand, MEISTER_MAX, POSTEN, VERKAUF_ANTEIL, WERT_INFO, WERT_REIHE, gegenstandNr, kaufPlan, taschenWerte, wirdZu, postenWozu } from './kern/laden';
+import { GEGENSTAENDE, type Gegenstand, MEISTER_MAX, POSTEN, VERKAUF_ANTEIL, WERT_INFO, WERT_REIHE, gegenstandNr, kaufPlan, plusWert, taschenWerte, wirdZu, postenWozu } from './kern/laden';
 import { BAU } from './kern/bot';
 import type { Held } from './kern/welt';
 import { gegenstandWirkarten } from './kern/wirkarten';
 import { STEINE_HOECHSTENS, STUFEN_REIHE, elementStand, hauptelement as hauptelementVon } from './elementstand';
 import { gegenstandMarken, gegenstandTipp } from './karteninfo';
+import { ziffern } from './kern/texte';
 import { klang } from './klang';
 import { Siegel } from './Siegel';
 import { Tippschicht, Wertmarke, Wirkmarken, tipp } from './Tipp';
@@ -28,7 +31,7 @@ import stil from './magie.module.css';
 import ls from './laden.module.css';
 
 /** 120 s als „2 min", 90 s als „90 s". */
-const abklingWort = (s: number): string => (s % 60 === 0 ? `${s / 60} min` : `${s} s`);
+const abklingWort = (s: number): string => (s % 60 === 0 ? tf('brolegends.minuten', { n: ziffern(s / 60) }) : tf('brolegends.kern.sekunden', { n: ziffern(s) }));
 const GOLD = '#ffe9a8';
 
 function Kopf({ titel, unter, rechts, onZu }: { titel: string; unter: React.ReactNode; rechts?: React.ReactNode; onZu: () => void }): React.JSX.Element {
@@ -39,7 +42,7 @@ function Kopf({ titel, unter, rechts, onZu }: { titel: string; unter: React.Reac
         <p>{unter}</p>
       </div>
       {rechts}
-      <button type="button" className={stil.zu} onClick={onZu} aria-label={`${titel} schließen`}>
+      <button type="button" className={stil.zu} onClick={onZu} aria-label={tf('brolegends.schliessen', { name: titel })}>
         ✕
       </button>
     </header>
@@ -84,12 +87,7 @@ interface Wahl {
  * Die Art kommt vom ersten Wert eines Gegenstands.
  */
 type Art = 'angriff' | 'magie' | 'abwehr' | 'stiefel';
-const ARTEN: readonly { art: Art; name: string }[] = [
-  { art: 'angriff', name: 'Angriff' },
-  { art: 'magie', name: 'Magie' },
-  { art: 'abwehr', name: 'Abwehr' },
-  { art: 'stiefel', name: 'Stiefel' },
-];
+const ARTEN: readonly Art[] = ['angriff', 'magie', 'abwehr', 'stiefel'];
 const ART_VON: Record<string, Art> = {
   angriff: 'angriff',
   angriffstempo: 'angriff',
@@ -102,10 +100,11 @@ const ART_VON: Record<string, Art> = {
   tempo: 'stiefel',
 };
 const artVon = (g: Gegenstand): Art => ART_VON[Object.keys(g.werte)[0] ?? ''] ?? 'abwehr';
-const geordnet = (meister: boolean): { art: Art; name: string; liste: { g: Gegenstand; nr: number }[] }[] => {
+const geordnet = (meister: boolean): { art: Art; liste: { g: Gegenstand; nr: number }[] }[] => {
   const alle = GEGENSTAENDE.map((g, nr) => ({ g, nr })).filter((x) => x.g.aus.length > 0 === meister);
-  return ARTEN.map((a) => ({ ...a, liste: alle.filter((x) => artVon(x.g) === a.art).sort((x, y) => x.g.preis - y.g.preis || x.nr - y.nr) })).filter((a) => a.liste.length > 0);
+  return ARTEN.map((art) => ({ art, liste: alle.filter((x) => artVon(x.g) === art).sort((x, y) => x.g.preis - y.g.preis || x.nr - y.nr) })).filter((a) => a.liste.length > 0);
 };
+// Nur Arten und Nummern, keine Namen: Die Überschrift kommt beim Zeichnen, in der Sprache von dann.
 const GRUNDTEILE = geordnet(false);
 const MEISTERSTUECKE = geordnet(true);
 
@@ -157,29 +156,29 @@ export function Haendler({ held, offen, onKaufe, onVerkaufe, onPosten, onZu, bre
     const nachher = ausTasche ? vorher : elementStand({ kit: held.kit, tasche: [...held.tasche, wahl.nr], auto: held.auto })[e];
     const erste = STUFEN_REIHE[0] ?? 0;
     let text: string;
-    if (ausTasche) text = `Zählt für ${el.name} mit: du hast ${el.name} ${vorher}.${vorher >= erste ? ` ${bonusText(e, vorher)}.` : ''}`;
-    else if (nachher > vorher) text = `${el.name} ${vorher} auf ${nachher}.${nachher >= erste ? ` ${bonusText(e, nachher)}.` : ` Ab ${erste} gibt es den ersten Bonus.`}`;
-    else if (vorher >= STEINE_HOECHSTENS) text = `Dein ${el.name} ist schon voll (${STEINE_HOECHSTENS}).`;
-    else text = `Du hast schon ein ${el.name}-Meisterstück, je Element zählt eins.`;
+    if (ausTasche) text = `${tf('brolegends.ware.zaehltMit', { el: el.name, n: vorher })}${vorher >= erste ? ` ${bonusText(e, vorher)}.` : ''}`;
+    else if (nachher > vorher) text = `${tf('brolegends.ware.sprung', { el: el.name, vorher, nachher })} ${nachher >= erste ? `${bonusText(e, nachher)}.` : tf('brolegends.ware.ersterBonus', { n: erste })}`;
+    else if (vorher >= STEINE_HOECHSTENS) text = tf('brolegends.ware.voll', { el: el.name, n: STEINE_HOECHSTENS });
+    else text = tf('brolegends.ware.schonEins', { el: el.name });
     return (
       <p className={ls.elementzeile}>
         <Siegel gruppe="elemente" name={e} zeichen={elementZeichen(e)} farbe={el.farbe} groesse={36} form="rund" lebendig={nachher > vorher} />
         <span>
-          <b>Zählt als eine {el.name}-Fähigkeit.</b> {text}
+          <b>{tf('brolegends.ware.zaehlt', { el: el.name })}</b> {text}
         </span>
       </p>
     );
   })();
 
   return (
-    <div ref={blatt} className={`${stil.blatt} ${ls.blatt} ${breit ? stil.breit : ''}`} role="dialog" aria-label="Händler">
+    <div ref={blatt} className={`${stil.blatt} ${ls.blatt} ${breit ? stil.breit : ''}`} role="dialog" aria-label={t('brolegends.haendler')}>
       <Kopf
-        titel="Händler"
-        unter={offen ? (breit ? 'Der Stand ist offen. Münzen gibt es für Vasallen, Monster, Türme und Kills.' : 'Der Stand ist offen.') : <b className={stil.geschlossen}>{breit ? 'Kaufen geht nur am eigenen Stützpunkt — oder solange du liegst.' : 'Nur am Stützpunkt — oder solange du liegst.'}</b>}
+        titel={t('brolegends.haendler')}
+        unter={offen ? (breit ? t('brolegends.haendler.offenLang') : t('brolegends.haendler.offen')) : <b className={stil.geschlossen}>{breit ? t('brolegends.haendler.zuLang') : t('brolegends.haendler.zu')}</b>}
         rechts={
           <>
-            {breit && <span className={stil.tastenhilfe}>B schließt · Doppelklick kauft</span>}
-            <span className={stil.beutel} aria-label={`${muenzen} Münzen`}>
+            {breit && <span className={stil.tastenhilfe}>{t('brolegends.haendler.tasten')}</span>}
+            <span className={stil.beutel} aria-label={tf('brolegends.muenzen', { n: muenzen })}>
               <Zeichen name="muenze" /> {muenzen}
             </span>
           </>
@@ -199,14 +198,14 @@ export function Haendler({ held, offen, onKaufe, onVerkaufe, onPosten, onZu, bre
               data-leer={ding ? undefined : ''}
               data-an={ausTasche && wahl.platz === platz ? '' : undefined}
               disabled={!ding}
-              aria-label={ding ? `Tasche, Platz ${platz + 1}: ${ding.name}` : `Tasche, Platz ${platz + 1}: leer`}
+              aria-label={ding ? tf('brolegends.tasche.platz', { n: platz + 1, name: ding.name }) : tf('brolegends.tasche.leer', { n: platz + 1 })}
               onClick={() => zeige(nr, platz)}
             >
               {ding && <Siegel gruppe="gegenstaende" name={ding.id} farbe={farbeVon(ding)} groesse={breit ? 52 : 40} />}
             </button>
           );
         })}
-        <button type="button" className={ls.posten} data-an={wahl.nr === WACHPOSTEN ? '' : undefined} onClick={() => zeige(WACHPOSTEN)} aria-label={`Wachposten, ${POSTEN.preis} Münzen, ${held.posten} in der Tasche`}>
+        <button type="button" className={ls.posten} data-an={wahl.nr === WACHPOSTEN ? '' : undefined} onClick={() => zeige(WACHPOSTEN)} aria-label={tf('brolegends.posten.aria', { preis: POSTEN.preis, n: held.posten })}>
           <Siegel gruppe="gegenstaende" name="wachposten" zeichen="auge" groesse={breit ? 40 : 34} form="rund" />
           <small>
             {held.posten}/{POSTEN.tasche}
@@ -216,18 +215,18 @@ export function Haendler({ held, offen, onKaufe, onVerkaufe, onPosten, onZu, bre
       {WERT_REIHE.some((k) => summe[k] > 0) && (
         <p className={ls.summe}>
           {WERT_REIHE.filter((k) => summe[k] > 0).map((k) => (
-            <Wertmarke key={k} zeichen={WERT_INFO[k].zeichen} wert={`+${String(summe[k]).replace('.', ',')}${WERT_INFO[k].prozent ? ' %' : ''}`} name={`${WERT_INFO[k].name} aus der Tasche`} text={WERT_INFO[k].text} />
+            <Wertmarke key={k} zeichen={WERT_INFO[k].zeichen} wert={plusWert(k, ziffern(summe[k]))} name={tf('brolegends.tasche.wert', { name: WERT_INFO[k].name })} text={WERT_INFO[k].text} />
           ))}
         </p>
       )}
 
       <div className={ls.markt}>
         {/* Links die Grundteile, schmal wie eine Seitenleiste. */}
-        <nav className={ls.grundteile} aria-label="Grundteile">
-          <h3 className={stil.gruppe}>Grundteile</h3>
-          {GRUNDTEILE.flatMap(({ art, name, liste }) => [
+        <nav className={ls.grundteile} aria-label={t('brolegends.grundteile')}>
+          <h3 className={stil.gruppe}>{t('brolegends.grundteile')}</h3>
+          {GRUNDTEILE.flatMap(({ art, liste }) => [
             <h4 key={art} className={ls.art}>
-              {name}
+              {t(`brolegends.ware.${art}`)}
             </h4>,
             ...liste.map(({ g: ding, nr }) => {
             const p = kaufPlan(held.tasche, nr);
@@ -240,7 +239,7 @@ export function Haendler({ held, offen, onKaufe, onVerkaufe, onPosten, onZu, bre
                 {...tipp(ding.name, `${gegenstandTipp(ding)}\n\n${ding.wozu}`)}
                 data-an={!ausTasche && wahl.nr === nr ? '' : undefined}
                 data-kaufbar={leistbar(nr) ? '' : undefined}
-                aria-label={`${ding.name}, ${p ? p.preis : ding.preis} Münzen`}
+                aria-label={tf('brolegends.ware.preis', { name: ding.name, n: p ? p.preis : ding.preis })}
                 onClick={() => zeige(nr)}
                 onDoubleClick={() => {
                   if (leistbar(nr)) onKaufe(nr);
@@ -264,14 +263,14 @@ export function Haendler({ held, offen, onKaufe, onVerkaufe, onPosten, onZu, bre
         </nav>
 
         {/* Rechts die Meisterstücke: große Karten, teuer nach Stärke. */}
-        <section className={ls.meister} aria-label="Meisterstücke">
+        <section className={ls.meister} aria-label={t('brolegends.meisterstuecke')}>
           <h3 className={stil.gruppe}>
-            Meisterstücke <small>{haupt ? `die Ecke markiert Tipps für ${ELEMENTE[haupt].name}` : 'aus Grundteilen gebaut'}</small>
+            {t('brolegends.meisterstuecke')} <small>{haupt ? tf('brolegends.haendler.ecke', { el: ELEMENTE[haupt].name }) : t('brolegends.haendler.gebaut')}</small>
           </h3>
           <div className={ls.karten}>
-            {MEISTERSTUECKE.flatMap(({ art, name, liste }) => [
+            {MEISTERSTUECKE.flatMap(({ art, liste }) => [
               <h4 key={art} className={ls.art}>
-                {name}
+                {t(`brolegends.ware.${art}`)}
               </h4>,
               ...liste.map(({ g: ding, nr }) => {
               const p = kaufPlan(held.tasche, nr);
@@ -289,7 +288,7 @@ export function Haendler({ held, offen, onKaufe, onVerkaufe, onPosten, onZu, bre
                   data-tipp-maus=""
                   {...tipp(ding.name, `${gegenstandTipp(ding)}\n\n${ding.wozu}`, { farbe: f, arten: gegenstandWirkarten(ding) })}
                   style={{ '--farbe': f } as React.CSSProperties}
-                  aria-label={`${ding.name}, ${preis} Münzen${habe(nr) > 0 ? ', in der Tasche' : ''}`}
+                  aria-label={tf(habe(nr) > 0 ? 'brolegends.ware.preisDa' : 'brolegends.ware.preis', { name: ding.name, n: preis })}
                   onClick={() => zeige(nr)}
                   onDoubleClick={() => {
                     if (leistbar(nr)) onKaufe(nr);
@@ -297,7 +296,7 @@ export function Haendler({ held, offen, onKaufe, onVerkaufe, onPosten, onZu, bre
                 >
                   <Siegel gruppe="gegenstaende" name={ding.id} farbe={f} groesse={breit ? 88 : 68} lebendig={an} />
                   <span className={ls.kartentext}>
-                    <b lang="de">{ding.name}</b>
+                    <b>{ding.name}</b>
                   </span>
                   {/* Auf einen Blick: Werte als Zeichen und Zahl, Wirkarten als Zeichen. Der Satz steht in der Einzelansicht. */}
                   <span className={ls.kartenmarken}>
@@ -311,7 +310,7 @@ export function Haendler({ held, offen, onKaufe, onVerkaufe, onPosten, onZu, bre
                     {preis < ding.preis && <s>{ding.preis}</s>}
                   </span>
                   {ding.element && (
-                    <span className={ls.elementecke} {...tipp(ELEMENTE[ding.element].name, `Zählt als ein Stein ${ELEMENTE[ding.element].name} — wie eine Fähigkeit. Je Element zählt nur ein Meisterstück.`, { farbe: f })}>
+                    <span className={ls.elementecke} {...tipp(ELEMENTE[ding.element].name, tf('brolegends.ware.ecke', { el: ELEMENTE[ding.element].name }), { farbe: f })}>
                       <Siegel gruppe="elemente" name={ding.element} zeichen={elementZeichen(ding.element)} farbe={f} groesse={breit ? 34 : 30} form="rund" />
                     </span>
                   )}
@@ -330,11 +329,11 @@ export function Haendler({ held, offen, onKaufe, onVerkaufe, onPosten, onZu, bre
             <div className={ls.detailkopf}>
               <Siegel gruppe="gegenstaende" name={g ? g.id : 'wachposten'} zeichen={g ? g.id : 'auge'} farbe={farbe} groesse={breit ? 96 : 72} lebendig />
               <div>
-                <h3>{g ? g.name : 'Wachposten'}</h3>
+                <h3>{g ? g.name : t('brolegends.posten')}</h3>
                 <small>
                   {g
-                    ? `${g.aus.length > 0 ? 'Meisterstück' : 'Grundteil'}${g.element ? ` · ${ELEMENTE[g.element].name}` : ''}${ausTasche ? ' · in deiner Tasche' : tipps.includes(wahl.nr) && haupt ? ` · Tipp für ${ELEMENTE[haupt].name}` : ''}`
-                    : `${held.posten} von ${POSTEN.tasche} in der Tasche`}
+                    ? `${g.aus.length > 0 ? t('brolegends.meisterstueck') : t('brolegends.grundteil')}${g.element ? ` · ${ELEMENTE[g.element].name}` : ''}${ausTasche ? ` · ${t('brolegends.ware.inTasche')}` : tipps.includes(wahl.nr) && haupt ? ` · ${tf('brolegends.ware.tipp', { el: ELEMENTE[haupt].name })}` : ''}`
+                    : tf('brolegends.posten.tasche', { n: held.posten, m: POSTEN.tasche })}
                 </small>
                 {g && (
                   <p className={ls.marken}>
@@ -354,9 +353,7 @@ export function Haendler({ held, offen, onKaufe, onVerkaufe, onPosten, onZu, bre
             {/* Zum Auslösen auf 1 bis 4 (Tom, 14.12.2026). */}
             {g?.aktiv && (
               <p className={ls.passiv} data-aktiv="">
-                <b>
-                  {g.aktiv.name} · auslösen, alle {abklingWort(g.aktiv.abkling)}
-                </b>{' '}
+                <b>{tf('brolegends.ware.ausloesen', { name: g.aktiv.name, dauer: abklingWort(g.aktiv.abkling) })}</b>{' '}
                 {g.aktiv.text}
               </p>
             )}
@@ -365,13 +362,13 @@ export function Haendler({ held, offen, onKaufe, onVerkaufe, onPosten, onZu, bre
             {/* Die Bauteile, jedes gleich hier zu kaufen, ohne umzuklicken (Tom, 14.12.2026). */}
             {teile.length > 0 && (
               <div className={ls.bauteile}>
-                <b>Bauteile</b>
+                <b>{t('brolegends.ware.bauteile')}</b>
                 {teile.map((nr, i) => {
                   const ding = GEGENSTAENDE[nr]!;
                   const kann = !teilDa[i] && leistbar(nr);
                   return (
                     <div key={`${nr}-${i}`} className={ls.bauteil} data-da={teilDa[i] ? '' : undefined}>
-                      <button type="button" className={ls.bauteilbild} onClick={() => zeige(nr)} aria-label={`${ding.name} ansehen`}>
+                      <button type="button" className={ls.bauteilbild} onClick={() => zeige(nr)} aria-label={tf('brolegends.ware.ansehen', { name: ding.name })}>
                         <Siegel gruppe="gegenstaende" name={ding.id} farbe={GOLD} groesse={40} matt={!teilDa[i]} />
                       </button>
                       <span>
@@ -383,13 +380,13 @@ export function Haendler({ held, offen, onKaufe, onVerkaufe, onPosten, onZu, bre
                         </span>
                       </span>
                       {teilDa[i] ? (
-                        <em>in der Tasche</em>
+                        <em>{t('brolegends.ware.da')}</em>
                       ) : (
                         <button
                           type="button"
                           className={ls.teilkauf}
                           disabled={!kann}
-                          aria-label={`${ding.name} kaufen, ${ding.preis} Münzen`}
+                          aria-label={tf('brolegends.ware.kaufen', { name: ding.name, n: ding.preis })}
                           onClick={() => {
                             klang.tipp();
                             onKaufe(nr);
@@ -401,12 +398,12 @@ export function Haendler({ held, offen, onKaufe, onVerkaufe, onPosten, onZu, bre
                     </div>
                   );
                 })}
-                <small>{teilDa.some(Boolean) ? 'Teile aus deiner Tasche werden verbaut und abgezogen.' : `Voller Preis ${g!.preis} — wer Teile schon hat, zahlt nur den Rest.`}</small>
+                <small>{teilDa.some(Boolean) ? t('brolegends.ware.verbaut') : tf('brolegends.ware.vollerPreis', { n: g!.preis })}</small>
               </div>
             )}
             {ausbau.length > 0 && (
               <div className={ls.rezept}>
-                <b>Wird zu</b>
+                <b>{t('brolegends.ware.wirdZu')}</b>
                 {ausbau.map((ziel) => (
                   <button key={ziel.id} type="button" onClick={() => zeige(gegenstandNr(ziel.id))} aria-label={ziel.name}>
                     <Siegel gruppe="gegenstaende" name={ziel.id} farbe={farbeVon(ziel)} groesse={40} />
@@ -425,7 +422,7 @@ export function Haendler({ held, offen, onKaufe, onVerkaufe, onPosten, onZu, bre
                 onVerkaufe(wahl.platz);
               }}
             >
-              Verkaufen · <Zeichen name="muenze" /> +{erloes}
+              {t('brolegends.ware.verkauf')} <Zeichen name="muenze" /> +{erloes}
             </button>
           ) : (
             <button
@@ -440,19 +437,19 @@ export function Haendler({ held, offen, onKaufe, onVerkaufe, onPosten, onZu, bre
             >
               {g ? (
                 plan && !plan.meister ? (
-                  `Schon ${MEISTER_MAX} Meisterstücke`
+                  tf('brolegends.ware.zuViele', { n: MEISTER_MAX })
                 ) : plan && !plan.platz ? (
-                  'Tasche voll'
+                  t('brolegends.ware.taschevoll')
                 ) : (
                   <>
-                    Kaufen · <Zeichen name="muenze" /> {plan ? plan.preis : g.preis}
+                    {t('brolegends.ware.kauf')} <Zeichen name="muenze" /> {plan ? plan.preis : g.preis}
                   </>
                 )
               ) : postenVoll ? (
-                'Tasche voll'
+                t('brolegends.ware.taschevoll')
               ) : (
                 <>
-                  Kaufen · <Zeichen name="muenze" /> {POSTEN.preis}
+                  {t('brolegends.ware.kauf')} <Zeichen name="muenze" /> {POSTEN.preis}
                 </>
               )}
             </button>
