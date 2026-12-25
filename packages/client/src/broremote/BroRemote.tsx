@@ -31,6 +31,7 @@ import { PadBeitritt } from './kart/PadBeitritt';
 import { BROREMOTE_STRECKEN, kartVorladenAnstossen } from '../minispiele/kart/streckewunsch';
 import { controllerFrei } from '../eingabe/belegung';
 import './ordnung.css';
+import { t } from '../i18n';
 
 const BauArena = lazy(() => import('./building/BauArena'));
 const TanksArena = lazy(() => import('./brotanks/TanksArena'));
@@ -260,7 +261,7 @@ export function BroRemote(): React.JSX.Element {
   const bauMenue = !sicht && spiel && gewaehlt === 'building' && (!nurBeitritt || bauScan);
   const bauRaum = sicht?.spiel === 'building' && art === 'lan';
   if (kartSolo) return <Suspense fallback={<p>Die Rennstrecke wird geladen.</p>}><Kartrennen onBack={() => setKartSolo(false)} /></Suspense>;
-  if (kegelSolo) return <Suspense fallback={<p>Die Kegelhalle wird geladen.</p>}><KegelnLokal onBack={() => setKegelSolo(false)} /></Suspense>;
+  if (kegelSolo) return <Suspense fallback={<p>{t('kegeln.tv.laden')}</p>}><KegelnLokal onBack={() => setKegelSolo(false)} /></Suspense>;
   if (tanksSolo) return <main className="br-seite br-ordnung br-spielt"><div className="br-inhalt"><TanksSolo zurueck={() => setTanksSolo(false)}/></div></main>;
 
   return <main className={`br-seite br-ordnung${bauMenue || bauRaum ? ' br-baupaar' : ''}${sicht?.phase === 'spiel' ? ' br-spielt' : ''}${sicht?.phase === 'spiel' && rolle === 'gastgeber' ? ' br-gastgeber-spiel' : ''}${sicht?.phase === 'spiel' && rolle === 'spieler' ? ' br-controlleransicht' : ''}`} ref={seite}>
@@ -356,7 +357,7 @@ export function BroRemote(): React.JSX.Element {
         </div>
         {tanks && sicht.phase==='lobby' && <details className="br-optionen"><summary>Waffen und Items ansehen</summary><TanksAusstattung/></details>}
         {sicht.phase === 'spiel' && sicht.partie && rolle === 'gastgeber' && tanks && <Suspense fallback={<p>Die Insel wird geladen.</p>}><TanksArena key={sicht.partie.id} id={sicht.partie.id} seed={sicht.partie.seed} optionen={sicht.partie.tanks} spieler={sicht.spieler} verbunden={verbunden} eingaben={spielEingaben} privat={(id, daten) => { if (sichtRef.current?.phase === 'spiel') kanal.current?.senden({ art: 'privat', spieler: id, abschnitt: sichtRef.current.abschnitt, daten }); }} zurLobby={() => senden({ art: 'lobby' })} /></Suspense>}
-        {sicht.phase === 'spiel' && sicht.partie && rolle === 'gastgeber' && kegeln && <Suspense fallback={<p>Die Kegelhalle wird geladen.</p>}><KegelArena key={sicht.partie.id} id={sicht.partie.id} seed={sicht.partie.seed} durchgaenge={kegelLaenge} spieler={sicht.spieler} verbunden={verbunden} eingaben={spielEingaben} privat={(id, daten) => { if (sichtRef.current?.phase === 'spiel') kanal.current?.senden({ art: 'privat', spieler: id, abschnitt: sichtRef.current.abschnitt, daten }); }} zurLobby={() => senden({ art: 'lobby' })} /></Suspense>}
+        {sicht.phase === 'spiel' && sicht.partie && rolle === 'gastgeber' && kegeln && <Suspense fallback={<p>{t('kegeln.tv.laden')}</p>}><KegelArena key={sicht.partie.id} id={sicht.partie.id} seed={sicht.partie.seed} durchgaenge={kegelLaenge} spieler={sicht.spieler} verbunden={verbunden} eingaben={spielEingaben} privat={(id, daten) => { if (sichtRef.current?.phase === 'spiel') kanal.current?.senden({ art: 'privat', spieler: id, abschnitt: sichtRef.current.abschnitt, daten }); }} zurLobby={() => senden({ art: 'lobby' })} /></Suspense>}
         {sicht.phase === 'spiel' && sicht.partie && rolle === 'gastgeber' && kart && <Suspense fallback={<p>Die Rennstrecke wird geladen.</p>}><KartArena key={sicht.partie.id} id={sicht.partie.id} seed={sicht.partie.seed} spieler={sicht.spieler} pads={controllerFrei() ? pads : []} verbunden={verbunden} eingaben={spielEingaben} privat={(id, daten) => { if (sichtRef.current?.phase === 'spiel') kanal.current?.senden({ art: 'privat', abschnitt: sichtRef.current.abschnitt, spieler: id, daten }); }} zurLobby={() => senden({ art: 'lobby' })} /></Suspense>}
         {sicht.phase === 'spiel' && sicht.partie && rolle === 'gastgeber' && !tanks && !kegeln && !kart && <Suspense fallback={<p>Die Bauwelt wird geladen.</p>}><BauArena key={sicht.partie.id} id={sicht.partie.id} seed={sicht.partie.seed} modus={sicht.partie.modus} spieler={sicht.spieler} verbunden={verbunden} eingaben={spielEingaben} privat={(id, daten) => { if (sichtRef.current?.phase === 'spiel') kanal.current?.senden({ art: 'privat', spieler: id, abschnitt: sichtRef.current.abschnitt, daten }); }} zurLobby={() => senden({ art: 'lobby' })} /></Suspense>}
         {sicht.phase === 'spiel' && rolle === 'spieler' && tanks && <section className="br-panel br-eigener-controller">

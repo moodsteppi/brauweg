@@ -1,13 +1,14 @@
 /** Der Bowling-Zettel: je Spieler eine Zeile mit allen Durchgängen. */
 import type { Bogen } from '@brauweg/game-kegeln/wertung';
+import { t } from '../../i18n';
 
 export function Zettel({ namen, farben, boegen, durchgaenge, amZug, kompakt = false }: {
   namen: readonly string[]; farben: readonly string[]; boegen: readonly Bogen[]; durchgaenge: number; amZug: number | null; kompakt?: boolean;
 }): React.JSX.Element {
   return (
-    <div className={`kg-zettel${kompakt ? ' ist-kompakt' : ''}`} role="table" aria-label="Spielstand" style={{ ['--dg' as string]: durchgaenge } as React.CSSProperties}>
+    <div className={`kg-zettel${kompakt ? ' ist-kompakt' : ''}`} role="table" aria-label={t('kegeln.stand')} style={{ ['--dg' as string]: durchgaenge } as React.CSSProperties}>
       <div className="kg-zettel-kopf" role="row">
-        <span role="columnheader">Spieler</span>
+        <span role="columnheader">{t('kegeln.stand.spieler')}</span>
         {Array.from({ length: durchgaenge }, (_, i) => <span role="columnheader" key={i}>{i + 1}</span>)}
         <span role="columnheader">Σ</span>
       </div>

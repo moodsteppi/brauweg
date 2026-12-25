@@ -1,7 +1,8 @@
 import type { Woerterbuch } from '../woerterbuch';
 
 /**
- * Deutsche Texte, Bereich „kegeln": Einstieg, Warteraum und Endstand (screens/Kegeln.tsx).
+ * Deutsche Texte, Bereich „kegeln": Einstieg, Warteraum und Endstand (screens/Kegeln.tsx),
+ * Partieansicht und Spiel an einem Gerät (minispiele/kegeln), BroRemote (broremote/kegeln).
  * Was zwischen zwei ** steht, zeichnet die Anleitung fett.
  */
 export default {
@@ -50,4 +51,95 @@ export default {
   'kegeln.ende.neueBest': 'Neue Bestleistung!',
   'kegeln.moment': 'Einen Moment …',
   'kegeln.nochmal': 'Nochmal',
+
+  // Partieansicht (minispiele/kegeln), auch am Online-Tisch und auf dem Fernseher
+  'kegeln.durchgang': 'Durchgang {n}',
+  'kegeln.durchgangVon': 'Durchgang {n}/{von}',
+  'kegeln.wurf': '{n}. Wurf',
+  'kegeln.tafel': '{name} · DURCHGANG {n}',
+  'kegeln.rest.eins': 'Noch {n} Sekunde',
+  'kegeln.rest.mehr': 'Noch {n} Sekunden',
+  'kegeln.stand': 'Spielstand',
+  'kegeln.stand.zeigen': 'Spielstand anzeigen',
+  'kegeln.stand.spieler': 'Spieler',
+  'kegeln.dran.du': 'bist dran',
+  'kegeln.dran.andere': 'ist dran',
+  'kegeln.wirft.du': 'wirfst',
+  'kegeln.wirft.andere': 'wirft',
+  'kegeln.banner.letzter': 'Letzter Durchgang',
+  'kegeln.banner.du': 'Du bist dran',
+  'kegeln.banner.andere': '{name} ist dran',
+  'kegeln.vorspulen': 'Tippen zum Vorspulen',
+  'kegeln.ansage.rinne': 'Rinne …',
+  'kegeln.ansage.daneben': 'Daneben',
+  'kegeln.ansage.kegel.eins': '{n} Kegel',
+  'kegeln.ansage.kegel.mehr': '{n} Kegel',
+  'kegeln.wisch.auf': 'Kugel nach oben wischen',
+  'kegeln.wisch.flaeche': 'Wurffläche: die Kugel nach oben wischen',
+  'kegeln.wisch.kurz': 'Länger wischen: von unten bis über die Mitte',
+  'kegeln.wisch.langsam': 'Schwungvoller wischen, dann rollt sie',
+  'kegeln.wisch.runter': 'Nach oben wischen, Richtung Kegel',
+  'kegeln.coach.wischen': '**Wischen** nach oben, Richtung Kegel: schneller = fester',
+  'kegeln.coach.schraeg': '**Schräg** wischen zielt, wo du aufsetzt, liegt die Kugel',
+  'kegeln.coach.bogen': '**Im Bogen** wischen gibt Drall: Die Kugel dreht ein',
+
+  // Pannen
+  'kegeln.panne': 'Die 3D-Halle ist ausgefallen ({grund}). Es geht ohne Bild weiter; neu laden holt sie zurück.',
+  'kegeln.panne.zu': 'Die 3D-Halle ließ sich auf diesem Gerät nicht öffnen ({grund}).',
+  'kegeln.panne.grafik': 'Grafikkontext verloren',
+  'kegeln.panne.physik': 'Physikfehler',
+  'kegeln.panne.physikLaden': 'Physik ließ sich nicht laden',
+  'kegeln.halt': 'Runde angehalten',
+  'kegeln.halt.kopf': 'RUNDE ANGEHALTEN',
+  'kegeln.halt.titel': 'Die Kegelphysik fehlt',
+  'kegeln.halt.weiter': 'Sie ließ sich auf diesem Gerät nicht laden. Gewertet wurde nichts Falsches. Nach dem Neuladen geht die Runde weiter.',
+  'kegeln.halt.vonVorn': 'Sie ließ sich auf diesem Gerät nicht laden. Gewertet wurde nichts Falsches. Neu laden beginnt die Runde von vorn.',
+  'kegeln.neuLaden': 'Neu laden',
+
+  // Endstand
+  'kegeln.ende.ergebnis': 'Ergebnis',
+  'kegeln.ende.kopf': 'SPIEL VORBEI',
+  'kegeln.ende.gegangen': '{name} (gegangen)',
+  'kegeln.ende.neueBestGeraet': 'Neue Bestleistung auf diesem Gerät!',
+
+  // An einem Gerät (minispiele/kegeln/Lokal.tsx)
+  'kegeln.geraet.kopf': 'AN EINEM GERÄT',
+  'kegeln.geraet.wer': 'Wer kegelt mit?',
+  'kegeln.geraet.name': 'Name von Spieler {n}',
+  'kegeln.geraet.art': 'Art von Spieler {n}',
+  'kegeln.geraet.mensch': 'Mensch',
+  'kegeln.geraet.entfernen': '{name} entfernen',
+  'kegeln.geraet.mehrere': 'Mehrere Menschen reichen das Handy weiter, wenn sie dran sind.',
+  'kegeln.geraet.wieLang': 'Wie lang?',
+  'kegeln.geraet.durchgaenge': 'Durchgänge',
+  'kegeln.geraet.anzahl': '{n} Durchgänge',
+  'kegeln.geraet.best.eins': 'Deine Bestleistung hier: {n} Punkt',
+  'kegeln.geraet.best.mehr': 'Deine Bestleistung hier: {n} Punkte',
+  'kegeln.geraet.los': 'Los geht’s',
+  'kegeln.geraet.ueberlegt': '{name} überlegt …',
+  'kegeln.geraet.weiterreichen': 'Handy weiterreichen',
+  'kegeln.geraet.weiterAn': 'Reich das Handy weiter an',
+  'kegeln.geraet.ichBin': 'Ich bin {name}',
+  'kegeln.geraet.andere': 'Andere Runde',
+  'kegeln.stufe.anfaenger': 'Anfänger',
+  'kegeln.stufe.standard': 'Normal',
+  'kegeln.stufe.experte': 'Profi',
+  'kegeln.stufe.genie': 'Meister',
+
+  // BroRemote: Fernseher (KegelArena) und Handy (KegelController)
+  'kegeln.tv.laden': 'Die Kegelhalle wird geladen.',
+  'kegeln.tv.verbindung': 'Verbindung zum Server wird wiederhergestellt …',
+  'kegeln.tv.warten': 'Warte auf {name} … (gleich wirft ein Bot)',
+  'kegeln.tv.zielt': '{name} zielt am Handy',
+  'kegeln.tv.lobby': 'Zurück in die Lobby',
+  'kegeln.handy.gewonnen': 'Gewonnen! 🏆',
+  'kegeln.handy.platz': 'Platz {n}',
+  'kegeln.handy.dran': 'Du bist dran!',
+  'kegeln.handy.rollt': 'Deine Kugel rollt!',
+  'kegeln.handy.stand.eins': 'Durchgang {durchgang}/{von} · {n} Punkt · Platz {platz}',
+  'kegeln.handy.stand.mehr': 'Durchgang {durchgang}/{von} · {n} Punkte · Platz {platz}',
+  'kegeln.handy.bahn': 'Bahn von oben',
+  'kegeln.handy.vorbei': 'Das Spiel ist vorbei. Schau auf den großen Bildschirm.',
+  'kegeln.handy.schau': 'Schau auf den großen Bildschirm!',
+  'kegeln.handy.wirft': '{name} wirft gerade.',
 } satisfies Woerterbuch;

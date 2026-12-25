@@ -7,6 +7,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { WurfEingabe } from '@brauweg/game-kegeln/bahn';
 import type { Bogen, Durchgaenge } from '@brauweg/game-kegeln/wertung';
+import { t } from '../../i18n';
+import { tf } from '../../i18n/einsetzen';
 import { Buehne, type Ansage, type BuehnenWurf } from './Buehne';
 import { VORGABE, Zielen } from './Zielen';
 import { FARBEN } from './farben';
@@ -110,12 +112,14 @@ export function Spielansicht({ lage, wurf, onWerfen, onWurfEnde, onWurfAbbruch, 
   const b = lage.boegen[dran];
   const durchgang = b ? Math.min(lage.durchgaenge, b.laufend + 1) : 1;
   const name = lage.namen[dran] ?? '';
-  const ichDran = lage.ich != null ? dran === lage.ich : name === 'Du';
-  const status = lage.hinweis ?? (lage.ichDarf && !wurf ? (ichDran ? 'bist dran' : 'ist dran') : (ichDran ? 'wirfst' : 'wirft'));
+  // An einem Gerät gibt es keinen eigenen Sitz; dort heißt der Gast selbst „Du“.
+  const binIch = (sitz: number) => (lage.ich != null ? sitz === lage.ich : lage.namen[sitz] === t('tisch.online.du'));
+  const ichDran = binIch(dran);
+  const status = lage.hinweis ?? (lage.ichDarf && !wurf ? t(ichDran ? 'kegeln.dran.du' : 'kegeln.dran.andere') : t(ichDran ? 'kegeln.wirft.du' : 'kegeln.wirft.andere'));
   // Banner beim Wechsel: erst, wenn keine Ansage und kein Wurf mehr läuft und die Bahn steht.
   const banner = useWechselbanner(lage.fertig || lage.amZug === null ? null : `${dran}:${durchgang}`, bereit && !ansage && !wurf);
   const mehrere = lage.namen.length > 1;
-  const tafel = { titel: lage.fertig ? 'SPIEL VORBEI' : `${name.toUpperCase()} · DURCHGANG ${durchgang}`, zeilen: lage.boegen.slice(0, 3).map((x, i) => `${lage.namen[i]}  ${x.gesamt}`) };
+  const tafel = { titel: lage.fertig ? t('kegeln.ende.kopf') : tf('kegeln.tafel', { name: name.toUpperCase(), n: durchgang }), zeilen: lage.boegen.slice(0, 3).map((x, i) => `${lage.namen[i]}  ${x.gesamt}`) };
 
   return (
     <main className={`kg kg-spiel${ansicht === 'fernseher' ? ' ist-fernseher' : ''}`}>
@@ -135,8 +139,8 @@ export function Spielansicht({ lage, wurf, onWerfen, onWurfEnde, onWurfAbbruch, 
           onPhase={setPhase}
           onPanne={setPanne}
         />}
-        {panne && !ohnePhysik && <div className="kg-panne" role="alert">{`Die 3D-Halle ist ausgefallen (${panne}). Es geht ohne Bild weiter; neu laden holt sie zurück.`}</div>}
-        {!bereit && !panne && <div className="kg-laden" role="status"><span className="kg-laden-kegel" aria-hidden="true" />Die Bahn wird geölt …</div>}
+        {panne && !ohnePhysik && <div className="kg-panne" role="alert">{tf('kegeln.panne', { grund: panne })}</div>}
+        {!bereit && !panne && <div className="kg-laden" role="status"><span className="kg-laden-kegel" aria-hidden="true" />{t('kegeln.laden')}</div>}
       </div>
 
       <header className="kg-kopf">
@@ -148,23 +152,23 @@ export function Spielansicht({ lage, wurf, onWerfen, onWurfEnde, onWurfAbbruch, 
       </header>
       {banner && !lage.fertig && (
         <Wechselbanner key={banner.n}
-          titel={banner.neuerDurchgang ? (banner.durchgang === lage.durchgaenge ? 'Letzter Durchgang' : `Durchgang ${banner.durchgang}`) : null}
+          titel={banner.neuerDurchgang ? (banner.durchgang === lage.durchgaenge ? t('kegeln.banner.letzter') : tf('kegeln.durchgang', { n: banner.durchgang })) : null}
           name={lage.namen[banner.sitz] ?? ''} bild={lage.bilder?.[banner.sitz]} farbe={lage.farben[banner.sitz] ?? FARBEN[0]!}
-          zeile={mehrere ? ((lage.ich != null ? banner.sitz === lage.ich : lage.namen[banner.sitz] === 'Du') ? 'Du bist dran' : `${lage.namen[banner.sitz]} ist dran`) : null} />
+          zeile={mehrere ? (binIch(banner.sitz) ? t('kegeln.banner.du') : tf('kegeln.banner.andere', { name: lage.namen[banner.sitz] ?? '' })) : null} />
       )}
       {zettelOffen && <div className="kg-zettel-blatt" onClick={() => setZettelOffen(false)}><div className="kg-zettel-scroll"><Zettel namen={lage.namen} farben={lage.farben} boegen={lage.boegen} durchgaenge={lage.durchgaenge} amZug={lage.amZug} /></div></div>}
       {ansage && <div key={ansage.n} className={`kg-ansage ist-${ansage.art}`} aria-live="assertive">{ansage.text}</div>}
-      {wurf && phase !== 'fertig' && <p className="kg-vorspulen">Tippen zum Vorspulen</p>}
+      {wurf && phase !== 'fertig' && <p className="kg-vorspulen">{t('kegeln.vorspulen')}</p>}
       {ansicht === 'handy' && <Zielen aktiv={darf} vorgabe={vorgabe} onAendern={aendern} onWerfen={werfen} />}
       {!lage.fertig && <Zeitbalken frist={lage.frist ?? null} />}
       {schluss}
       {ohnePhysik && (
         // Ohne Physik kann diese Runde nicht weiter: kontrolliert anhalten statt denselben Zug endlos zu wiederholen.
-        <div className="kg-ergebnis" role="alertdialog" aria-label="Runde angehalten">
-          <small>RUNDE ANGEHALTEN</small>
-          <h2>Die Kegelphysik fehlt</h2>
-          <p>Sie ließ sich auf diesem Gerät nicht laden. Gewertet wurde nichts Falsches. {ansicht === 'fernseher' ? 'Nach dem Neuladen geht die Runde weiter.' : 'Neu laden beginnt die Runde von vorn.'}</p>
-          <div className="kg-zeile"><button className="kg-gold" onClick={() => window.location.reload()}>Neu laden</button><button className="kg-zweit" onClick={onBack}>Zurück</button></div>
+        <div className="kg-ergebnis" role="alertdialog" aria-label={t('kegeln.halt')}>
+          <small>{t('kegeln.halt.kopf')}</small>
+          <h2>{t('kegeln.halt.titel')}</h2>
+          <p>{t(ansicht === 'fernseher' ? 'kegeln.halt.weiter' : 'kegeln.halt.vonVorn')}</p>
+          <div className="kg-zeile"><button className="kg-gold" onClick={() => window.location.reload()}>{t('kegeln.neuLaden')}</button><button className="kg-zweit" onClick={onBack}>{t('tisch.zurueck')}</button></div>
         </div>
       )}
     </main>

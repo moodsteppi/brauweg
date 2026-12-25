@@ -26,6 +26,7 @@ import './hub-neu.css';
 import type { BuehnenWurf } from '../minispiele/kegeln/Buehne';
 import { FARBEN } from '../minispiele/kegeln/farben';
 import { Endstand } from '../minispiele/kegeln/Endstand';
+import { mitFett } from '../minispiele/kegeln/fett';
 import '../minispiele/kegeln/kegeln.css';
 
 const KegelnLokal = lazy(() => import('../minispiele/kegeln/Lokal').then((m) => ({ default: m.KegelnLokal })));
@@ -54,7 +55,7 @@ export function Kegeln({ startTisch = null, onBack, kontoId, name }: { startTisc
     } catch { return false; } finally { nochmalLaeuft.current = false; }
   };
   if (tischId) return <NetzPartie key={tischId} tableId={tischId} kontoId={kontoId} onBack={() => { wechsel.current++; onBack(); }} onNochmal={nochmal} />;
-  if (lokal) return <Suspense fallback={<Laden />}><KegelnLokal name={name ?? 'Du'} onBack={() => setLokal(false)} /></Suspense>;
+  if (lokal) return <Suspense fallback={<Laden />}><KegelnLokal name={name} onBack={() => setLokal(false)} /></Suspense>;
   return <Menue onBack={onBack} onTisch={geheZu} onLokal={() => setLokal(true)} />;
 }
 
@@ -131,11 +132,6 @@ function Menue({ onBack, onTisch, onLokal }: { onBack: () => void; onTisch: (id:
       <Anleitung />
     </main>
   );
-}
-
-/** Was zwischen zwei ** steht, wird fett: So bleibt der Satz im Wörterbuch ganz, und jede Sprache setzt ihre Betonung selbst. */
-function mitFett(satz: string): React.ReactNode {
-  return satz.split('**').map((teil, i) => (i % 2 ? <b key={i}>{teil}</b> : teil));
 }
 
 /** Die Spielanleitung: kurz, mit kleinen Bildern statt Fließtext. */
