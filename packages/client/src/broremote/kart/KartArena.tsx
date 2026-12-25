@@ -41,6 +41,8 @@ import { STRECKEN } from '../../minispiele/kart/strecken';
 import { BROREMOTE_STRECKEN } from '../../minispiele/kart/streckewunsch';
 import { pcZoom } from '../../pc-gross';
 import stil from '../../minispiele/kart/kart.module.css';
+import arena from './arena.module.css';
+import { Uebersicht } from './Uebersicht';
 
 /** So viele Karts stehen am Start; was die Menschen nicht belegen, fahren Bots. */
 const FELD = 6;
@@ -48,6 +50,8 @@ const FELD = 6;
 const PRIVAT_MS = 250;
 /** Notbremse: Hängt jemand fest (Handy weg, kein Bot-Ersatz möglich), endet das Rennen trotzdem. */
 const HOECHSTENS_S = 6 * 60;
+/** Darunter (Layout-Pixel) passen Name, Platz, Runde und Item nicht mehr nebeneinander: Die Tafel wird zweizeilig. */
+const SCHMAL = 560;
 
 type Eigenschaften = {
   id: string; seed: number; spieler: Spieler[]; verbunden: boolean;
@@ -208,6 +212,7 @@ export default function KartArena(p: Eigenschaften): React.JSX.Element {
   const r = rennen.current;
   const platz = plaetze(r);
   const teile = ausschnitte(sichten.length, groesse.w, groesse.h);
+  const frei = sichten.length === 3 ? ausschnitte(4, groesse.w, groesse.h)[3] : undefined;
   // Die Ausschnitte sind Leinwandpixel (= Bildschirmpixel, pc-gross.ts); die
   // Tafeln darueber stehen im gezoomten Baum.
   const z = pcZoom();
@@ -220,26 +225,46 @@ export default function KartArena(p: Eigenschaften): React.JSX.Element {
         const f = r.fahrer[sichten[i]!]!;
         const k = f.kart;
         const item = (f.kreisel > 0 ? 'kreisel' : f.item) as Item | 'kreisel' | null;
+        const stand = k.ziel !== null ? tf('broremote.kart.tv.ziel', { zeit: zeitText(k.ziel) }) : tf('broremote.kart.runde', { n: rundeVon(k, r.strecke), von: r.strecke.plan.runden });
+        const weg = f.bot && k.ziel === null ? (menschen[i]?.pad !== undefined ? t('broremote.kart.tv.controllerWeg') : t('broremote.kart.tv.handyWeg')) : '';
+        const schmal = teil.w / z < SCHMAL;
         return (
           <div key={i} style={{ position: 'absolute', left: teil.x / z, bottom: teil.y / z, width: teil.w / z, height: teil.h / z, pointerEvents: 'none', overflow: 'hidden', boxShadow: 'inset 0 0 0 2px rgba(0,0,0,0.6)' }}>
             {/* Schneegestöber und Tauchgang wie am Handy, nur je Ausschnitt (das Lichtnetz ragt über den Rand, daher overflow). */}
             {f.frost > 0 && <div className={stil.frost} style={{ opacity: Math.min(1, f.frost / 0.8) }} aria-hidden="true" />}
             {k.tauchen && <div className={stil.unterwasser} aria-hidden="true" />}
-            <div style={{ position: 'absolute', left: 12, top: 10, display: 'flex', alignItems: 'center', gap: 10, padding: '6px 12px', borderRadius: 14, background: 'rgba(20,24,40,0.62)', color: '#fff', font: '700 18px Nunito, sans-serif' }}>
+            {schmal ? (
+              <div className={arena.tafel}>
+                <div className={arena.zeile}>
+                  <span className={arena.punkt} style={{ background: f.farbe }} />
+                  <span className={arena.name}>{f.name}</span>
+                </div>
+                <div className={arena.zeile}>
+                  <span className={arena.platz}>{platz[sichten[i]!]}.</span>
+                  <span>{stand}</span>
+                </div>
+                {weg && <div className={arena.weg}>{weg}</div>}
+              </div>
+            ) : <div style={{ position: 'absolute', left: 12, top: 10, display: 'flex', alignItems: 'center', gap: 10, padding: '6px 12px', borderRadius: 14, background: 'rgba(20,24,40,0.62)', color: '#fff', font: '700 18px Nunito, sans-serif' }}>
               <span style={{ width: 14, height: 14, borderRadius: '50%', background: f.farbe }} />
               <span>{f.name}</span>
               <span style={{ font: '900 26px Nunito, sans-serif', color: '#ffd25a' }}>{platz[sichten[i]!]}.</span>
-              <span style={{ opacity: 0.85 }}>{k.ziel !== null ? tf('broremote.kart.tv.ziel', { zeit: zeitText(k.ziel) }) : tf('broremote.kart.runde', { n: rundeVon(k, r.strecke), von: r.strecke.plan.runden })}</span>
-              {f.bot && k.ziel === null && <span style={{ color: '#ff9a8a' }}>{menschen[i]?.pad !== undefined ? t('broremote.kart.tv.controllerWeg') : t('broremote.kart.tv.handyWeg')}</span>}
-            </div>
+              <span style={{ opacity: 0.85 }}>{stand}</span>
+              {weg && <span style={{ color: '#ff9a8a' }}>{weg}</span>}
+            </div>}
             {item && item !== 'kreisel' && (
-              <div style={{ position: 'absolute', right: 12, top: 10, padding: 6, borderRadius: 14, background: 'rgba(20,24,40,0.62)' }}>
-                <ItemBild item={item} gross={48} />
+              <div className={schmal ? arena.item : undefined} style={schmal ? undefined : { position: 'absolute', right: 12, top: 10, padding: 6, borderRadius: 14, background: 'rgba(20,24,40,0.62)' }}>
+                <ItemBild item={item} gross={schmal ? 32 : 48} />
               </div>
             )}
           </div>
         );
       })}
+      {/* Drei Fahrer lassen das vierte Feld frei. */}
+      {frei && (
+        <Uebersicht rennen={r} platz={platz} sitze={sitze} schmal={frei.w / z < SCHMAL} hoch={frei.h > frei.w}
+          ort={{ left: frei.x / z, bottom: frei.y / z, width: frei.w / z, height: frei.h / z }} />
+      )}
       {countdown >= 0 && !ende && (
         <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', pointerEvents: 'none', font: '900 140px Nunito, sans-serif', color: '#ffd25a', textShadow: '0 6px 0 #7a4b00, 0 10px 30px rgba(0,0,0,0.5)' }}>
           {countdown > 0 ? countdown : t('broremote.kart.los')}
