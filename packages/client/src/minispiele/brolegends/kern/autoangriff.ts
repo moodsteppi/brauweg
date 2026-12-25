@@ -10,7 +10,10 @@
  * Grundwerten des Pinguins (`PINGUIN` in welt.ts) — das gibt es nur in der Startwahl und in Proben.
  */
 
+import { t } from '../../../i18n';
+import { tf } from '../../../i18n/einsetzen';
 import { ELEMENT_REIHE, type Element } from './elemente';
+import { type Zahlen, mitTextenJe, prozent, ziffern } from './texte';
 
 /** Die Geschosse der Auto-Angriffe (welt.ts, `GeschossArt`); Tier schlägt zu, ohne etwas zu werfen. */
 export type AutoGeschoss = 'splitter' | 'glut' | 'funke' | 'kiesel' | 'schatten';
@@ -57,13 +60,13 @@ export const AUTO = {
   dunkel: { heilung: 0.12 },
 } as const;
 
-const pz = (x: number): string => String(Math.round(x * 100));
+type Autodaten = Omit<Autoangriff, 'name' | 'kurz' | 'text'> & { readonly zahlen: Zahlen };
 
-export const AUTOANGRIFFE: Record<Element, Autoangriff> = {
+/** Name und Texte stehen im Wörterbuch (`brolegends-kern`), `zahlen` füllt die Lücken darin. */
+const DATEN: Readonly<Record<Element, Autodaten>> = {
   eis: {
     element: 'eis',
     id: 'auto-eis',
-    name: 'Eissplitter',
     schaden: 62,
     schadenJeStufe: 8,
     reichweite: 7,
@@ -71,13 +74,11 @@ export const AUTOANGRIFFE: Record<Element, Autoangriff> = {
     nah: false,
     geschoss: 'splitter',
     tempo: 22,
-    kurz: 'Jeder dritte Treffer macht langsam.',
-    text: `Ein Splitter aus Eis. Jeder ${AUTO.eis.jeder}. Treffer unterkühlt das Ziel: ${AUTO.eis.kalt} % langsamer für ${String(AUTO.eis.dauer).replace('.', ',')} s.`,
+    zahlen: { jeder: AUTO.eis.jeder, prozent: AUTO.eis.kalt, dauer: AUTO.eis.dauer },
   },
   feuer: {
     element: 'feuer',
     id: 'auto-feuer',
-    name: 'Glutwurf',
     schaden: 52,
     schadenJeStufe: 7,
     reichweite: 7,
@@ -85,13 +86,11 @@ export const AUTOANGRIFFE: Record<Element, Autoangriff> = {
     nah: false,
     geschoss: 'glut',
     tempo: 19,
-    kurz: 'Treffer brennen nach.',
-    text: `Ein Brocken Glut. Jeder Treffer brennt ${AUTO.feuer.brandDauer} s nach (${pz(AUTO.feuer.brandAnteil)} % des Treffers, stapelt nicht) — und wer brennt, nimmt von Angriffen mehr.`,
+    zahlen: { dauer: AUTO.feuer.brandDauer, prozent: prozent(AUTO.feuer.brandAnteil) },
   },
   blitz: {
     element: 'blitz',
     id: 'auto-blitz',
-    name: 'Funkenschlag',
     schaden: 48,
     schadenJeStufe: 6,
     reichweite: 6,
@@ -99,13 +98,11 @@ export const AUTOANGRIFFE: Record<Element, Autoangriff> = {
     nah: false,
     geschoss: 'funke',
     tempo: 30,
-    kurz: 'Schnell. Jeder vierte Treffer springt über.',
-    text: `Schnelle Funken, etwas kürzer. Jeder ${AUTO.blitz.jeder}. Treffer springt auf einen zweiten Gegner in der Nähe (${pz(AUTO.blitz.sprungAnteil)} % Schaden).`,
+    zahlen: { jeder: AUTO.blitz.jeder, prozent: prozent(AUTO.blitz.sprungAnteil) },
   },
   tier: {
     element: 'tier',
     id: 'auto-tier',
-    name: 'Flossenklatscher',
     schaden: 82,
     schadenJeStufe: 10,
     reichweite: 2.6,
@@ -113,13 +110,11 @@ export const AUTOANGRIFFE: Record<Element, Autoangriff> = {
     nah: true,
     geschoss: null,
     tempo: 0,
-    kurz: 'Nahkampf: harter Schlag, heilt etwas.',
-    text: `Nahkampf: ein Schlag mit der Flosse, deutlich härter als jeder Wurf. ${AUTO.tier.lebensraub} % Lebensraub.`,
+    zahlen: { prozent: AUTO.tier.lebensraub },
   },
   erde: {
     element: 'erde',
     id: 'auto-erde',
-    name: 'Kieselwurf',
     schaden: 88,
     schadenJeStufe: 10,
     reichweite: 5.5,
@@ -127,13 +122,11 @@ export const AUTOANGRIFFE: Record<Element, Autoangriff> = {
     nah: false,
     geschoss: 'kiesel',
     tempo: 17,
-    kurz: 'Schwer und langsam. Stark gegen Türme.',
-    text: `Ein schwerer Stein: kurze Reichweite, langsamer Takt, harter Treffer. Türme und Nexus nehmen ${pz(AUTO.erde.bauten - 1)} % mehr.`,
+    zahlen: { prozent: prozent(AUTO.erde.bauten - 1) },
   },
   dunkel: {
     element: 'dunkel',
     id: 'auto-dunkel',
-    name: 'Schattenbiss',
     schaden: 60,
     schadenJeStufe: 8,
     reichweite: 6.5,
@@ -141,10 +134,11 @@ export const AUTOANGRIFFE: Record<Element, Autoangriff> = {
     nah: false,
     geschoss: 'schatten',
     tempo: 21,
-    kurz: 'Jeder Treffer heilt dich ein wenig.',
-    text: `Ein Schatten, der zubeißt. Jeder Treffer heilt dich um ${pz(AUTO.dunkel.heilung)} % des Schadens.`,
+    zahlen: { prozent: prozent(AUTO.dunkel.heilung) },
   },
 };
+
+export const AUTOANGRIFFE: Readonly<Record<Element, Autoangriff>> = mitTextenJe<Element, Autodaten, 'name' | 'kurz' | 'text'>(DATEN, 'auto', ['name', 'kurz', 'text']);
 
 /** Der Auto-Angriff eines Pinguins, `null`, solange er keinen gewählt hat. */
 export const autoVon = (h: { readonly auto: Element | null }): Autoangriff | null => (h.auto ? AUTOANGRIFFE[h.auto] : null);
@@ -157,6 +151,6 @@ export const autoNr = (e: Element | null): number => (e ? ELEMENT_REIHE.indexOf(
 export const autoPer = (nr: number): Element | null => ELEMENT_REIHE[nr] ?? null;
 
 /** Takt als Wort für die Karte: „0,72 s". */
-export const taktWort = (a: Autoangriff): string => `${String(a.takt).replace('.', ',')} s`;
+export const taktWort = (a: Autoangriff): string => tf('brolegends.kern.sekunden', { n: ziffern(a.takt) });
 /** Reichweite als Wort: „7 m", im Nahkampf „Nahkampf". */
-export const weiteWort = (a: Autoangriff): string => (a.nah ? 'Nahkampf' : `${String(a.reichweite).replace('.', ',')} m`);
+export const weiteWort = (a: Autoangriff): string => (a.nah ? t('brolegends.kern.nahkampf') : tf('brolegends.kern.meter', { n: ziffern(a.reichweite) }));
