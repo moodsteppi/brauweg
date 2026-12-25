@@ -80,6 +80,8 @@ const SEITENWECHSEL = 0.5;
 const RESERVE = 0.08;
 /** Bogenmaß je Sekunde. */
 const SCHWENKTEMPO = 7;
+/** Dasselbe, solange man wischt: langsamer als ein zügiger Finger, sonst liefe ihm das Bild davon oder gar entgegen. */
+const SCHWENKTEMPO_WISCHEN = 2;
 /** Schneller als so viele Meter je Sekunde kommt sie nicht vom Fleck, außer man wischt selbst schneller. */
 const ORTSTEMPO = 16;
 /** Weiter verdreht (Bogenmaß) ist es eine neue Richtung am Stick und kein zitternder Daumen. */
@@ -87,8 +89,10 @@ const STICK_NEU = 0.8;
 /** Bogenmaß je Sekunde. Auch der weiteste Versatz ist damit nach 0,1 s weg; langsamer liefe man erst ein Stück an der Wand entlang. */
 const VERSATZ_WEG = 25;
 const OEFFNUNG = 62, OEFFNUNG_ENG = 72;
-/** Steiler schaut sie von selbst nie hinab (knapp 60 Grad): Darüber sieht man nur Haare und vom Weg nichts. */
+/** Steiler schaut sie von selbst nie hinab (knapp 60 Grad): Darüber sieht man nur Haare und vom Weg nichts. Wer hinabwischt, darf weiter. */
 const STEIL = 1.03;
+/** Um so viel schaut man über der Ausgangslage nach oben, bis die Figur an der Wand auch links nahe der Bildmitte bleiben muss. */
+const HOCH = 0.4;
 /** Ab hier wird das Bild weiter, damit bei steilem Blick auch die Füße hineinpassen. */
 const STEIL_AB = 0.6;
 /** Beim Gleiten an der Wand: So viele Meter darf die Figur links und rechts neben der Bildmitte stehen, und so weit die Kamera vor ihr. */
@@ -112,10 +116,12 @@ export class Menschkamera {
   private neben = 0;
   private mit = 0;
   private seite: 1 | -1 = 1;
-  /** Im Stehen hingewischt: Der Blick bleibt so, bis die Figur wieder läuft. */
+  /** Hingewischt: Der Blick bleibt so, bis die Figur woandershin läuft oder hinter ihr Platz ist. */
   private gestellt = false;
   /** 0: hinter der Figur ist Platz, 1: gar keiner. */
   private enge = 0;
+  /** Sie gleitet an der Wand und käme nicht weiter zur Seite, ohne dass die Figur aus dem Bild gerät. */
+  private amRand = false;
   private gierWar = 0;
   private neigungWar = NEIGUNG;
   private ort: Punkt3 | null = null;
@@ -171,7 +177,8 @@ export class Menschkamera {
     this.ruhe += dt;
     // Es fängt weich an, sonst risse es den Blick genau in dem Moment herum, in dem man ihn hingestellt hat.
     const frei = klemme((this.ruhe - RUHE) / 0.6, 0, 1);
-    if (f.tempo > 0.5 || f.klettert) this.gestellt = false;
+    // Wer dahin losläuft, wohin er schaut, behält den Blick: Die Wand ist gleich weg, und bis dahin risse es das Bild einmal hin und her.
+    if (f.klettert || (f.tempo > 0.5 && (this.enge === 0 || Math.cos(f.winkel - this.blickgier) < 0.5))) this.gestellt = false;
     if (f.klettert && f.wand !== null) this.gier = kurz(this.gier + kurz(f.wand - this.gier) * (1 - Math.exp(-3.5 * frei * dt)));
     // Der Sinus lässt sie in Ruhe, wenn man auf sie zuläuft: Sonst drehte sie sich mit, und aus Umkehren würde ein Kreis.
     // Solange sie ausweicht, steht sie: Der Stick hängt am ausgewichenen Bild, und wer ihn hält, drehte es sonst immer weiter.
@@ -191,15 +198,18 @@ export class Menschkamera {
     const neigung = klemme(this.neigung * (1 - k) + (NEIGUNG_KLETTERN + (this.neigung - NEIGUNG) * 0.7) * k, NEIGUNG_VON, NEIGUNG_BIS);
 
     // Auch senkrechtes Wischen bewegt die Kamera; zählte es nicht mit, hinkte das Bild dem Finger hinterher.
-    const gewischt = Math.hypot(kurz(this.gier - this.gierWar), this.neigung - this.neigungWar);
+    const neigungWar = this.neigungWar, gewischt = Math.hypot(kurz(this.gier - this.gierWar), this.neigung - neigungWar);
     this.gierWar = this.gier;
     this.neigungWar = this.neigung;
     const schwenk = this.ausweichen(auge, neigung) * (1 - k), neben = klemme(schwenk, -SEITLICH_RECHTS, SEITLICH);
     // Beim Seitenwechsel ist der Weg weit; ungebremst risse es das Bild herum.
-    const nach = (von: number, ziel: number, rate: number): number =>
-      sofort ? ziel : von + klemme(naehere(von, ziel, rate, dt) - von, -SCHWENKTEMPO * dt, SCHWENKTEMPO * dt);
+    const nach = (von: number, ziel: number, rate: number, tempo = SCHWENKTEMPO): number =>
+      sofort ? ziel : von + klemme(naehere(von, ziel, rate, dt) - von, -tempo * dt, tempo * dt);
     this.neben = nach(this.neben, neben, 5);
-    this.mit = nach(this.mit, schwenk - neben, this.gestellt ? 0 : 5 * frei);
+    // Ist hinter der laufenden Figur wieder Platz, geht das Bild auch beim Wischen zurück. Wer links läuft und rechts immer wieder
+    // wischt, liefe sonst auf Dauer schräg zum Bild.
+    const heraus = this.stick !== null && f.tempo > 0.5 && this.enge === 0;
+    this.mit = nach(this.mit, schwenk - neben, this.gestellt ? 0 : heraus ? 5 : 5 * frei, heraus && frei < 1 ? SCHWENKTEMPO_WISCHEN : SCHWENKTEMPO);
     // In der Ecke zeigt das ausgewichene Bild schräg in die Wand. Hielte der Versatz dort an, bliebe die Figur an ihr hängen; ginge
     // er nur so weit zurück wie das Bild, pendelte es. Ganz auf 0 läuft sie dahin, wohin der Spieler schaut, und das Bild kommt nach.
     if (this.stick) { const v = this.stick.versatz; this.stick.versatz = v - klemme(v, -VERSATZ_WEG * dt, VERSATZ_WEG * dt); }
@@ -213,7 +223,14 @@ export class Menschkamera {
     ort.y = Math.max(ort.y, this.boden + LUFT);
     this.bremse(ort, sofort ? Infinity : ORTSTEMPO * dt + gewischt * ABSTAND);
 
-    const steil = Math.min(Math.atan2(ort.y - auge.y, Math.max(0.12, Math.hypot(auge.x - ort.x, auge.z - ort.z))), Math.max(neigung, STEIL));
+    const roh = Math.atan2(ort.y - auge.y, Math.max(0.12, Math.hypot(auge.x - ort.x, auge.z - ort.z)));
+    const deckel = Math.max(neigung, Math.min(NEIGUNG_BIS, STEIL + Math.max(0, neigung - NEIGUNG))), steil = Math.min(roh, deckel);
+    // Am Deckel steht das Bild, und am Rand rückte die Kamera beim Hinaufwischen heran und kippte es hinab. Zählte das Wischen dort
+    // weiter, müsste man es erst unsichtbar zurückwischen, ehe sich wieder etwas rührt.
+    if (this.gestellt && (roh > deckel || this.amRand)) {
+      this.neigung = klemme(this.neigung, Math.min(neigungWar, NEIGUNG), roh > deckel ? Math.max(neigungWar, NEIGUNG + NEIGUNG_BIS - STEIL) : NEIGUNG_BIS);
+      this.neigungWar = this.neigung;
+    }
     const weiter = Math.max(Math.abs(this.neben) / (this.neben > 0 ? SEITLICH : SEITLICH_RECHTS), klemme((steil - Math.max(neigung, STEIL_AB)) / 0.3, 0, 1));
     return {
       ort, gier: this.blickgier, oeffnung: OEFFNUNG + (OEFFNUNG_ENG - OEFFNUNG) * weiter, neigung: steil,
@@ -234,16 +251,20 @@ export class Menschkamera {
   /**
    * Der Weg von der Kamera zur Figur, waagerecht. Sonst gerade nach hinten bis zur Wand; je enger es wird, desto mehr zählt
    * stattdessen der Ort, an dem sie ohne Wand stünde, an die Wand gedrückt. So gleitet sie beim Wischen an der Wand entlang um
-   * die Figur herum, statt ihr auf den Kopf zu steigen, aber nur so weit, dass die Figur im Bild bleibt.
+   * die Figur herum, statt ihr auf den Kopf zu steigen, aber nur so weit, dass die Figur im Bild bleibt. Schaut man nach oben, ist
+   * das Bild flacher und unten links weniger Platz; dann gilt dort dieselbe Grenze wie rechts.
    */
   private dahinter(auge: Punkt3, neigung: number): Punkt {
     const waagerecht = ABSTAND * Math.cos(neigung), b = this.blickgier, s = Math.sin(b), c = Math.cos(b);
     const w = b + this.neben, r = richtungAus(w, 0), g = kasten(auge), weg = freierWeg(auge, { x: -r.x, y: 0, z: -r.z }, waagerecht, g);
     const hinten = { x: r.x * weg, z: r.z * weg }, not = engpass(weg, waagerecht);
+    this.amRand = false;
     if (not === 0) return hinten;
     const wand = { x: auge.x - klemme(auge.x - r.x * waagerecht, g.x0, g.x1), z: auge.z - klemme(auge.z - r.z * waagerecht, g.z0, g.z1) };
-    const rechts = wand.z * s - wand.x * c, tief = wand.x * s + wand.z * c;
-    const zuWeit = Math.max((rechts - Math.tan(SEITLICH_RECHTS) * tief) / GLEIT_RECHTS, (-rechts - Math.tan(SEITLICH) * tief) / GLEIT_LINKS, -tief / GLEIT_VOR);
+    const rechts = wand.z * s - wand.x * c, tief = wand.x * s + wand.z * c, hoch = klemme((NEIGUNG - neigung) / HOCH, 0, 1);
+    const links = GLEIT_LINKS + (GLEIT_RECHTS - GLEIT_LINKS) * hoch, winkel = SEITLICH + (SEITLICH_RECHTS - SEITLICH) * hoch;
+    const zuWeit = Math.max((rechts - Math.tan(SEITLICH_RECHTS) * tief) / GLEIT_RECHTS, (-rechts - Math.tan(winkel) * tief) / links, -tief / GLEIT_VOR);
+    this.amRand = zuWeit > 1 && not > 0.5;
     const t = not / Math.max(1, zuWeit);
     return { x: hinten.x + (wand.x - hinten.x) * t, z: hinten.z + (wand.z - hinten.z) * t };
   }
