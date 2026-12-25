@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import type { Server } from "node:http";
 import { WebSocketServer, WebSocket } from "ws";
 import { EisPartie } from "./ice-kern.js";
+import { Absage } from "./absage.js";
 import { herkunftErlaubt } from "./ws-herkunft.js";
 type Raum = {
   code: string;
@@ -15,15 +16,6 @@ type Raum = {
   leitungen: Map<string, WebSocket>;
   schluessel: Map<string, string>;
 };
-/**
- * Absage mit Kennung. Der Client übersetzt sie über `iceclash.fehler.<grund>`;
- * `text` bleibt für ältere Apps, die nur ihn kennen.
- */
-class Absage extends Error {
-  constructor(readonly grund: string, text: string) {
-    super(text);
-  }
-}
 export class IceGateway {
   private wss = new WebSocketServer({ noServer: true, maxPayload: 2048 });
   private raeume = new Map<string, Raum>();
