@@ -1,51 +1,53 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { PLATTFORMEN } from '../src/jagd/arena.js';
+import { istVerdeckt, raumBei } from '../src/jagd/arena.js';
 import * as neu from '../src/jagd/protokoll.js';
 import { HANDELN, Runde, TAKTFOLGE } from '../src/jagd/runde.js';
-import { EREIGNIS_FUER } from '../src/jagd/sicht.js';
 import type { Aktion, Sicht } from '../src/jagd/typen.js';
-import { betaeuben, entkommen, legeTeil, verliertAlles, versetze } from '../src/jagd/welt.js';
+import { betaeuben, entkommen, versetze } from '../src/jagd/welt.js';
 import { DT, RUNDE, TAKT, zahlenFuer } from '../src/jagd/werte.js';
 import { zufallAus } from '../src/zufall.js';
 import { runde, sitze, takte } from './jagd-hilfe.js';
 
-test('die Uhr: 360 Sekunden, die letzten 60 sind Endspurt, dann gewinnt das Alien', () => {
-  assert.equal(RUNDE.dauer * TAKT, 7200);
+test('die Uhr: 240 Sekunden, die letzten 45 sind Endspurt, dann gewinnt das Alien', () => {
+  const ende = RUNDE.dauer * TAKT, spurt = (RUNDE.dauer - RUNDE.endspurt) * TAKT;
+  assert.deepEqual([ende, spurt], [4800, 3900]);
   const r = runde();
-  assert.deepEqual(r.sichtFuer(0).uhr, { phase: 'spiel', rest: 360, dauer: 360 });
-  takte(r, 5999);
+  assert.deepEqual(r.sichtFuer(0).uhr, { phase: 'spiel', rest: 240, dauer: 240 });
+  takte(r, spurt - 1);
   assert.equal(r.welt.uhr.phase, 'spiel');
   takte(r, 1);
   assert.equal(r.welt.uhr.phase, 'endspurt');
   assert.ok(r.welt.uhr.frisch);
-  assert.equal(r.welt.uhr.rest, 60);
-  takte(r, 1199);
+  assert.equal(r.welt.uhr.rest, 45);
+  takte(r, ende - spurt - 1);
   assert.ok(!r.vorbei);
   assert.equal(r.welt.uhr.rest, 0.05);
   takte(r, 1);
   assert.ok(r.vorbei);
   assert.deepEqual(r.sichtFuer(1).ergebnis, { sieger: 'alien', grund: 'zeitUm' });
-  assert.deepEqual(r.sichtFuer(1, 0).ereignisse.map((e) => [e.art, e.um]).filter(([a]) => a === 'endspurt' || a === 'ende'), [['endspurt', 300], ['ende', 360]]);
+  assert.deepEqual(r.sichtFuer(1, 0).ereignisse.map((e) => [e.art, e.um]).filter(([a]) => a === 'endspurt' || a === 'ende'), [['endspurt', 195], ['ende', 240]]);
   takte(r, 50);
-  assert.equal(r.welt.takt, 7200, 'danach steht die Welt');
-  assert.equal(r.handeln(1, { art: 'zeichen', zeichen: 'ja' }), false);
+  assert.equal(r.welt.takt, ende, 'danach steht die Welt');
+  assert.equal(r.handeln(1, { art: 'laufen', x: 1, z: 0, springen: false }), false);
 });
 
-test('Besetzung: ein Alien, ein bis drei Menschen; wie viele entkommen müssen', () => {
+test('Besetzung: ein Alien, ein bis drei Menschen; je mehr es sind, desto länger klemmen die Ausgänge', () => {
   assert.throws(() => new Runde({ startwert: 1, sitze: sitze(2).slice(1) }));
   assert.throws(() => new Runde({ startwert: 1, sitze: sitze(1).slice(0, 1) }));
   assert.throws(() => new Runde({ startwert: 1, sitze: [...sitze(3), ...sitze(1).slice(1)] }));
-  assert.deepEqual([1, 2, 3].map((n) => zahlenFuer(n as 1).muessenEntkommen), [1, 1, 2]);
+  const klemmt = [1, 2, 3].map((n) => zahlenFuer(n as 1).klemmt);
+  assert.ok(klemmt[0] === 1 && klemmt[1]! > 1 && klemmt[2]! > klemmt[1]!);
   assert.deepEqual(runde(3).sitze.map((s) => s.mensch), [null, 0, 1, 2]);
 });
 
 test('jede Kennung in HANDELN gibt es, und kein Regelteil fehlt darin', () => {
-  const teile = TAKTFOLGE.filter((n) => n !== 'bewegung' && !n.startsWith('bot-'));
+  // Diese drei nehmen keine Aktion entgegen: Die Hand führt runde.ts, die anderen beiden hören und zählen nur.
+  const teile = TAKTFOLGE.filter((n) => n !== 'bewegung' && !n.startsWith('bot-') && !['alien-hand', 'geraeusch', 'wertung'].includes(n));
   assert.deepEqual([...HANDELN].sort(), [...teile].sort());
   assert.equal(new Set(TAKTFOLGE).size, TAKTFOLGE.length);
-  assert.ok(TAKTFOLGE.indexOf('zug') < TAKTFOLGE.indexOf('bewegung') && TAKTFOLGE.at(-1) === 'wertung');
+  assert.ok(TAKTFOLGE.indexOf('pflicht') < TAKTFOLGE.indexOf('bewegung') && TAKTFOLGE.at(-1) === 'wertung');
 });
 
 /** Alle Sitze drücken wild drauflos; ergibt eine Spur der ganzen Runde. */
@@ -57,8 +59,8 @@ function wild(r: Runde, startwert: number, n: number, jedes: (r: Runde, i: numbe
       if (zufall() < 0.6) continue;
       const w = Math.floor(zufall() * 5);
       const a: Aktion = s.rolle === 'alien'
-        ? w === 0 ? { art: 'klopfen' } : w === 1 ? { art: 'schuetteln' } : { art: 'hand', x: zufall() * 24, z: zufall() * 12, greift: w === 2 }
-        : w === 0 ? { art: 'tun', an: zufall() < 0.5 } : w === 1 ? { art: 'zappeln' } : w === 2 ? { art: 'zeichen', zeichen: 'hilfe' } : { art: 'laufen', x: zahl(), z: zahl(), springen: zufall() < 0.5 };
+        ? w === 0 ? { art: 'klopfen' } : { art: 'hand', x: zufall() * 30, z: zufall() * 18, greift: w === 2 }
+        : w === 0 ? { art: 'tun' } : w === 1 ? { art: 'zappeln' } : { art: 'laufen', x: zahl(), z: zahl(), springen: zufall() < 0.5 };
       r.handeln(s.nr, a);
     }
     r.schritt();
@@ -88,14 +90,10 @@ test('nur wer darf: fremde Rolle, unbekannter Sitz, benommen, entkommen', () => 
   assert.equal(r.handeln(0, { art: 'laufen', x: 1, z: 0, springen: false }), false);
   assert.equal(r.handeln(1, { art: 'klopfen' }), false);
   assert.equal(r.handeln(9, { art: 'zappeln' }), false);
-  r.handeln(1, { art: 'tun', an: true });
-  assert.ok(f.tut);
-  assert.equal(r.handeln(1, { art: 'tun', an: false }), true);
-  assert.ok(!f.tut);
-  r.handeln(1, { art: 'zeichen', zeichen: 'hilfe' });
-  assert.equal(r.sichtFuer(2).menschen.find((m) => m.id === 0)?.zeichen, 'hilfe');
+  assert.equal(r.handeln(1, { art: 'tun' }), false, 'mitten im Raum gibt es nichts zu tun');
   betaeuben(f, 0.5);
   const x = f.x;
+  assert.equal(r.handeln(1, { art: 'tun' }), false);
   r.handeln(1, { art: 'laufen', x: 1, z: 0, springen: false });
   takte(r, 9);
   assert.equal(f.x, x);
@@ -107,19 +105,15 @@ test('nur wer darf: fremde Rolle, unbekannter Sitz, benommen, entkommen', () => 
   assert.equal(f.x, steht);
 });
 
-test('Handgriffe der Welt: versetzen, alles verlieren, entkommen', () => {
+test('Handgriffe der Welt: versetzen, entkommen', () => {
   const r = runde(), f = r.welt.menschen[0]!;
   const k = (r as unknown as { nach: { k: Parameters<typeof entkommen>[0] }[] }).nach[0]!.k;
-  r.welt.teile = [];
-  f.tasche = ['klebeband', 'schnur']; f.haende = 'brett'; f.knoepfe = 2;
-  verliertAlles(k, f);
-  assert.deepEqual(r.welt.teile.map((t) => t.art).sort(), ['brett', 'klebeband', 'knopf', 'knopf', 'schnur']);
-  assert.ok(f.tasche.length === 0 && f.haende === null && f.knoepfe === 0);
-  versetze(f, { x: 6, y: 0, z: 10.8 });
-  assert.deepEqual([f.x, f.z, f.id, f.zustand], [6, 10.8, 0, 'steht']);
+  versetze(f, { x: 14.5, y: 0, z: 6 });
+  assert.deepEqual([f.x, f.z, f.id, f.zustand], [14.5, 6, 0, 'steht']);
   entkommen(k, f);
   entkommen(k, f);
-  assert.equal(r.sichtFuer(0).entkommen, 1);
+  assert.equal(r.sichtFuer(1).ereignisse.filter((e) => e.art === 'entkommen').length, 1);
+  assert.deepEqual(r.sichtFuer(0).stand[0], { id: 0, lage: 'frei', faenge: 0 });
   assert.equal(r.sichtFuer(1).ich.figur, null);
   assert.ok(r.sichtFuer(2).menschen.every((m) => m.id !== 0));
   assert.equal(r.handeln(1, { art: 'laufen', x: 1, z: 0, springen: false }), false);
@@ -127,52 +121,23 @@ test('Handgriffe der Welt: versetzen, alles verlieren, entkommen', () => {
 
 // ---------------------------------------------------------------- Sicht
 
-const schluessel = (v: unknown, wege: Set<string> = new Set()): Set<string> => {
-  if (Array.isArray(v)) v.forEach((e) => schluessel(e, wege));
-  else if (v && typeof v === 'object') for (const [n, w] of Object.entries(v)) { wege.add(n); schluessel(w, wege); }
-  return wege;
-};
-
-test('das Alien sieht keine Taschen und keine Verdeckten', () => {
-  const r = runde(3), [a, b, c] = r.welt.menschen as [never, never, never] as unknown as typeof r.welt.menschen;
-  // Was es selbst dabei hat und was schon auf den Wagen liegt, darf es kennen; hier geht es um die Taschen der anderen.
-  r.welt.alien.tasche = []; r.welt.teile = [];
-  a!.tasche = ['klebeband']; a!.knoepfe = 3;
-  versetze(b!, { x: 6, y: 0, z: 10.8 });
-  b!.tasche = ['schnur'];
-  versetze(c!, { x: 12, y: 2.5, z: 7 });
-  legeTeil(r.welt, 'brett', { x: 12, y: 0, z: 7 });
-  legeTeil(r.welt, 'ballon', { x: 6, y: 0, z: 11 });
-  takte(r, 1);
-  const alien = r.sichtFuer(0), text = JSON.stringify(alien);
-  assert.deepEqual(alien.menschen.map((m) => m.id), [1, 2], 'a steht unter der Insel');
-  assert.deepEqual(alien.teile.filter((t) => t.art !== 'knopf').map((t) => t.art), ['ballon']);
-  assert.ok(!text.includes('klebeband') && !text.includes('schnur'));
-  for (const verboten of ['geheim', 'knoepfe', 'verdeckt', 'angebot', 'baut']) assert.ok(!schluessel(alien).has(verboten), verboten);
-  assert.equal(alien.ich.figur, null);
-  const mensch = r.sichtFuer(1);
-  assert.equal(mensch.menschen.length, 3);
-  assert.deepEqual(mensch.menschen[0]!.geheim, { tasche: ['klebeband'], knoepfe: 3, verdeckt: true });
-  assert.equal(mensch.alien.eigen, undefined, 'und die Menschen nicht seine Tasche');
-  assert.ok(alien.alien.eigen);
-  // Gefangen in der Hand sieht das Alien jeden, geblendet niemanden.
-  a!.zustand = 'zappelt';
-  assert.equal(r.sichtFuer(0).menschen.length, 3);
-  r.welt.alien.geblendetBis = r.welt.zeit + 1;
-  assert.equal(r.sichtFuer(0).menschen.length, 0);
-});
-
-test('nichts Verdecktes rutscht durch: 1.500 wilde Takte, jede Sicht und jedes Ereignis des Aliens geprüft', () => {
+test('nichts Verborgenes rutscht durch: 1.500 wilde Takte, jede Sicht und jedes Ereignis des Aliens geprüft', () => {
   const r = runde(3, 21);
-  let nr = 0, verdeckt = 0;
+  let nr = 0, verborgen = 0, gesehen = 0;
   wild(r, 9, 1500, () => {
-    const s: Sicht = r.sichtFuer(0, nr);
+    const s: Sicht = r.sichtFuer(0, nr), raum = raumBei(r.welt.alien.hand.x, r.welt.alien.hand.z);
     nr = r.letztesEreignis;
-    for (const m of s.menschen) assert.ok(!PLATTFORMEN.some((p) => p.y > m.y + 0.5 && Math.abs(m.x - p.x) < p.b / 2 - 0.01 && Math.abs(m.z - p.z) < p.t / 2 - 0.01), `Mensch ${m.id} unter einer Plattform`);
-    verdeckt += 3 - s.menschen.length;
-    for (const e of s.ereignisse) assert.notEqual(EREIGNIS_FUER[e.art], 'menschen');
+    for (const m of s.menschen) {
+      if (m.imGlas !== null || m.zustand === 'zappelt') continue;
+      gesehen++;
+      assert.equal(raumBei(m.x, m.z), raum, `Mensch ${m.id} in einem anderen Raum`);
+      const f = r.welt.menschen[m.id]!;
+      assert.ok(r.welt.zeit < f.aufgescheuchtBis || !istVerdeckt(m.x, m.y, m.z), `Mensch ${m.id} im Versteck`);
+    }
+    verborgen += 3 - s.menschen.length;
+    for (const m of s.menschen) assert.equal(m.geheim, undefined);
   });
-  assert.ok(verdeckt > 100, 'nie jemand verdeckt gewesen, der Test prüft nichts');
+  assert.ok(verborgen > 100 && gesehen > 100, `der Test prüft nichts: ${verborgen} ${gesehen}`);
 });
 
 test('die Sicht anzusehen verändert nichts, und sie teilt nichts mit der Welt', () => {
@@ -181,32 +146,28 @@ test('die Sicht anzusehen verändert nichts, und sie teilt nichts mit der Welt',
   const vorher = JSON.stringify(r.welt);
   const s = r.sichtFuer(1);
   s.ich.figur!.x = 99;
-  s.menschen[0]!.geheim!.tasche.push('haken');
-  s.nachschub.klappen[0]!.zustand = 'voll';
-  s.nachschub.zug.wagen[0]!.gehoben = true;
+  s.menschen[0]!.geheim!.verdeckt = false;
+  s.durchgaenge[0]!.zustand = 'zu';
   s.glaeser[0]!.insassen.push(1);
   assert.equal(JSON.stringify(r.welt), vorher);
 });
 
 // ---------------------------------------------------------------- Protokoll
 
-test('Protokoll: Fassung 1 war das Spiel mit Tag und Nacht, ein Gerät von damals wird abgewiesen', () => {
-  assert.ok(neu.PROTOKOLL > 1);
+test('Protokoll: Fassung 1 war das Spiel mit Tag und Nacht, 2 das Bauen im Schuhkarton; ein Gerät von damals wird abgewiesen', () => {
+  assert.equal(neu.PROTOKOLL, 3);
   assert.equal(neu.PFAD, '/ws/schuhkarton');
 });
 
 test('leseAktion lässt nur Sauberes durch', () => {
-  const ort = { x: 1.23456, y: 2.5, z: 3, viertel: 1, hoehe: 2.5 };
   assert.deepEqual(neu.leseAktion({ art: 'laufen', x: 3, z: 4, springen: true, folge: 2, boese: 1 }), { art: 'laufen', x: 0.6, z: 0.8, springen: true, folge: 2 });
-  assert.deepEqual(neu.leseAktion({ art: 'bauen', bauwerk: 'leiter', ort }), { art: 'bauen', bauwerk: 'leiter', ort: { ...ort, x: 1.235 } });
   assert.deepEqual(neu.leseAktion({ art: 'hand', x: 1e9, z: 0, greift: true })?.art, 'hand');
   assert.ok(Object.is((neu.leseAktion({ art: 'laufen', x: -0, z: 1, springen: false }) as { x: number }).x, 0));
-  for (const a of [{ art: 'tun', an: true }, { art: 'kaufen', teil: 'brett' }, { art: 'zappeln' }, { art: 'zeichen', zeichen: 'danke' }, { art: 'klopfen' }, { art: 'schuetteln' }]) assert.deepEqual(neu.leseAktion(a), a);
+  for (const a of [{ art: 'tun' }, { art: 'zappeln' }, { art: 'klopfen' }]) assert.deepEqual(neu.leseAktion(a), a);
   for (const a of [
     null, 1, 'laufen', [], {}, { art: 'fliegen' }, { art: 'laufen', x: NaN, z: 0, springen: false }, { art: 'laufen', x: 0, z: 0 },
-    { art: 'laufen', x: 0, z: 0, springen: false, folge: 0 }, { art: 'laufen', x: 0, z: 0, springen: false, folge: 1.5 }, { art: 'tun' },
-    { art: 'bauen', bauwerk: 'turm', ort }, { art: 'bauen', bauwerk: 'leiter', ort: { ...ort, viertel: 4 } }, { art: 'bauen', bauwerk: 'leiter', ort: { ...ort, x: '1' } },
-    { art: 'bauen', bauwerk: 'leiter' }, { art: 'kaufen', teil: 'haus' }, { art: 'zeichen', zeichen: 'x' }, { art: 'hand', x: 1, z: Infinity, greift: true },
+    { art: 'laufen', x: 0, z: 0, springen: false, folge: 0 }, { art: 'laufen', x: 0, z: 0, springen: false, folge: 1.5 }, // Das gab es in Fassung 2.
+    { art: 'bauen', bauwerk: 'leiter' }, { art: 'kaufen', teil: 'brett' }, { art: 'schuetteln' }, { art: 'hand', x: 1, z: Infinity, greift: true },
   ]) assert.equal(neu.leseAktion(a), null, JSON.stringify(a));
 });
 
@@ -229,7 +190,7 @@ test('Sichtsender: erst alles, dann nur Geändertes; das Gerät hat danach diese
 test('jagd/ holt von außen nur den Zufall und hält keinen Zustand auf der Modulebene', () => {
   const wurzel = new URL('../../src/jagd/', import.meta.url);
   const dateien = readdirSync(wurzel, { recursive: true }).map(String).filter((d) => d.endsWith('.ts'));
-  assert.ok(dateien.length >= 24, `${dateien.length}`);
+  assert.ok(dateien.length >= 20, `${dateien.length}`);
   for (const d of dateien) {
     const text = readFileSync(new URL(d.replaceAll('\\', '/'), wurzel), 'utf8');
     const tief = d.split(/[\\/]/).length;

@@ -1,4 +1,4 @@
-/** Die fünf Minispiele mit dem Finger gespielt, gegen eine echte Runde. Die Bühne liegt hier 1 : 1 im Bild (720 × 360 ab 0, 0). */
+/** Die fünf Minispiele mit dem Finger gespielt, gegen eine echte Runde, quer und hochkant. Die Bühne liegt hier 1 : 1 im Bild. */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import de from '../../../i18n/de/schuhkarton-minispiele';
 import en from '../../../i18n/en/schuhkarton-minispiele';
-import { BREITE, HOEHE, aufBuehne, type Ort } from './Buehne';
+import { QUERFELD, aufBuehne, feldFuer, type Feld, type Ort } from './Buehne';
 import { Minispiel } from './Minispiel';
 
 const STUFEN: readonly PflichtStufe[] = ['ruf', 'geht', 'weg', 'kommt'];
@@ -28,6 +28,7 @@ class Tisch {
   private readonly neu: (e: React.ReactElement) => void;
   private jetzige: Aktion[] = [];
   constructor(readonly art: SpielArt, ab: PflichtStufe = 'weg', private readonly leitung = 0) {
+    feld = feldFuer(art, hochkant);
     let startwert = runden.get(art) ?? 0;
     for (;; startwert++) {
       const r = new Runde({ startwert, sitze: [{ rolle: 'alien', name: 'A', bot: false }, { rolle: 'mensch', name: 'M', bot: true }, { rolle: 'mensch', name: 'N', bot: true }] });
@@ -69,11 +70,13 @@ const zieh = (o: Ort, mehr = {}): void => { fireEvent.pointerMove(flaeche(), an(
 const hoch = (o: Ort, mehr = {}): void => { fireEvent.pointerUp(flaeche(), an(o, mehr)); };
 const tippe = (o: Ort): void => { runter(o); hoch(o); };
 
+/** Hält jemand das Handy hochkant? Danach richten sich alle Stellen hier unten. */
+let hochkant = false, feld: Feld = QUERFELD;
 const KANNE: Ort = { x: 250, y: 150 };
-const fliegeBei = (a: { x: number; y: number }): Ort => ({ x: 120 + a.x * 480, y: 58 + a.y * 294 });
+const fliegeBei = (a: { x: number; y: number }): Ort => (hochkant ? { x: 195 + a.x * 330, y: -20 + a.y * 420 } : { x: 120 + a.x * 480, y: 58 + a.y * 294 });
 const imTopf = (w: number, weite = 70): Ort => ({ x: 360 + Math.cos(w) * weite, y: 206 + Math.sin(w) * weite });
-const kabel = (i: number): Ort => ({ x: 176, y: 100 + i * 70 }), stecker = (i: number): Ort => ({ x: 544, y: 100 + i * 70 });
-const socke = (i: number): Ort => (i < 5 ? { x: 96 + i * 126, y: 126 } : { x: 159 + (i - 5) * 126, y: 268 });
+const kabel = (i: number): Ort => (hochkant ? { x: 232, y: 50 + i * 100 } : { x: 176, y: 100 + i * 70 }), stecker = (i: number): Ort => (hochkant ? { x: 462, y: 50 + i * 100 } : { x: 544, y: 100 + i * 70 });
+const socke = (i: number): Ort => (hochkant ? { x: 232 + (i % 3) * 128, y: -34 + Math.floor(i / 3) * 166 } : i < 5 ? { x: 96 + i * 126, y: 126 } : { x: 159 + (i - 5) * 126, y: 268 });
 const paar = (a: Extract<SpielSicht, { art: 'socken' }>, gleich = true): [number, number] => {
   for (let i = 0; i < 9; i++) for (let j = i + 1; j < 9; j++) if (!a.socken[i]!.weg && !a.socken[j]!.weg && (a.socken[i]!.muster === a.socken[j]!.muster) === gleich) return [i, j];
   throw new Error('kein Paar');
@@ -109,17 +112,20 @@ function guterZug(t: Tisch): void {
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['performance', 'requestAnimationFrame', 'cancelAnimationFrame', 'setTimeout', 'clearTimeout', 'Date'] });
-  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: BREITE, height: HOEHE } as DOMRect);
+  hochkant = false;
+  vi.stubGlobal('matchMedia', () => ({ matches: hochkant, addEventListener: () => undefined, removeEventListener: () => undefined }));
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(() => ({ left: feld.x, top: feld.y, width: feld.b, height: feld.h }) as DOMRect);
 });
 afterEach(async () => {
-  cleanup(); vi.restoreAllMocks(); vi.useRealTimers();
+  cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers();
   // Die Uhr hier ist falsch, die Prüfungen laufen also ohne Pause durch. Auf einem vollen Rechner käme vitest sonst über eine
   // Minute nicht zu Wort und meldet „Timeout calling onTaskUpdate“, obwohl alles stimmt.
   await new Promise((r) => { setImmediate(r); });
 });
 
 describe.each(SPIELE)('%s', (art) => {
-  it.each([0, 3])('lässt sich mit einem Finger durchspielen (Leitung %i Takte je Richtung)', (leitung) => {
+  it.each([['quer', 0], ['quer', 3], ['hochkant', 3]] as const)('lässt sich %s mit einem Finger durchspielen (Leitung %i Takte je Richtung)', (wie, leitung) => {
+    hochkant = wie === 'hochkant';
     const t = new Tisch(art, 'weg', leitung);
     t.sekunden(0.5);
     for (let i = 0; i < 9 && !t.eigen.fertig && t.r.welt.alien.pflicht!.stufe === 'weg'; i++) { guterZug(t); t.takt(2 * leitung + 4); }
@@ -257,9 +263,9 @@ describe('Rahmen', () => {
     expect(container.innerHTML).toBe('');
     expect(render(<Minispiel pflicht={null} zeit={0} tu={() => undefined} />).container.innerHTML).toBe('');
   });
-  it('beim Ruf bleibt die Arena frei, danach kommt die Seite und geht wieder', () => {
+  it('beim Ruf bleibt das Haus zu sehen, danach kommt die Seite und geht wieder', () => {
     const t = new Tisch('socken', 'ruf');
-    // Den Hinweis dazu zeigt die Anzeige. Ein zweiter Zettel von hier stand darüber und verdeckte die Uhr des Nachschubs.
+    // Den Hinweis dazu zeigt die Anzeige. Ein zweiter Zettel von hier stand darüber und verdeckte die Uhr.
     expect(document.body.textContent).toBe('');
     t.sekunden(WEG.dauer.ruf + 0.1);
     expect(document.querySelector<HTMLElement>('.skm')!.dataset.stufe).toBe('geht');
@@ -281,24 +287,35 @@ describe('Rahmen', () => {
     t.takt(8);
     expect(t.eigen.aufgabe).toMatchObject({ verbunden: [expect.any(Number), null, null, null] });
   });
-  it('der Arm des Alien reicht auch hochkant bis zum Bildrand, wo immer der Finger ist', () => {
-    const unten = HOEHE / 2 + (BREITE * 844) / 390 / 2, oben = HOEHE - unten;
-    // Beim Drücken wird die ganze Hand bis auf 0,92 kleiner.
-    for (const art of SPIELE) {
+  it('der Arm des Alien reicht quer wie hochkant bis zum Bildrand, wo immer der Finger ist', () => {
+    for (const h of [false, true]) for (const art of SPIELE) {
+      hochkant = h;
       new Tisch(art);
+      // So weit reicht das Bild auf einem langen Handy über das Feld hinaus.
+      const mehr = h ? (feld.b * 844) / 390 - feld.h : 0, oben = feld.y - mehr / 2, unten = feld.y + feld.h + mehr / 2;
       const hand = document.querySelector('.skm-hand')!;
       const [, dreh, s] = /rotate\((.+?)\) scale\((.+?)\)/.exec(hand.firstElementChild!.getAttribute('transform')!)!.map(Number);
+      // Beim Drücken wird die ganze Hand bis auf 0,92 kleiner.
       const lang = Number(/M-24 128V(\d+)H24/.exec(hand.innerHTML)![1]) * s * 0.92, w = (dreh * Math.PI) / 180;
-      for (const x of [0, BREITE / 2, BREITE]) for (const y of [oben, 0, HOEHE]) {
+      for (const x of [feld.x, feld.x + feld.b / 2, feld.x + feld.b]) for (const y of [oben, feld.y, unten]) {
         const ende = { x: x - Math.sin(w) * lang, y: y + Math.cos(w) * lang };
-        expect(ende.x < 0 || ende.x > BREITE || ende.y > unten, `${art} bei ${x}, ${Math.round(y)}`).toBe(true);
+        expect(ende.x < feld.x || ende.x > feld.x + feld.b || ende.y > unten, `${art} ${h ? 'hochkant' : 'quer'} bei ${x}, ${Math.round(y)}`).toBe(true);
       }
       cleanup();
+    }
+  });
+  it('alles, was man treffen muss, liegt hochkant ganz im Feld', () => {
+    hochkant = true;
+    for (const art of SPIELE) {
+      const f = feldFuer(art, true), ziele = { kessel: [KANNE], fliege: [fliegeBei({ x: 0, y: 0 }), fliegeBei({ x: 1, y: 1 })], suppe: [imTopf(0, 116), imTopf(Math.PI, 116)], kabel: [0, 3].flatMap((i) => [kabel(i), stecker(i)]), socken: [0, 2, 6, 8].map(socke) }[art];
+      for (const z of ziele) expect(z.x - 32 >= f.x && z.x + 32 <= f.x + f.b && z.y - 32 >= f.y && z.y + 32 <= f.y + f.h, `${art} ${z.x}, ${z.y}`).toBe(true);
     }
   });
   it('der Finger landet auch neben der Kerbe und mit Rand oben an der richtigen Stelle', () => {
     expect(aufBuehne({ left: 47, top: 8, width: 750, height: 361 }, 47 + 375, 8 + 180.5)).toEqual({ x: 360, y: 180 });
     expect(aufBuehne({ left: 0, top: 0, width: 1440, height: 1000 }, 0, 140)).toEqual({ x: 0, y: 0 });
+    const hoch = feldFuer('socken', true), mitte = { x: hoch.x + hoch.b / 2, y: hoch.y + hoch.h / 2 };
+    expect(aufBuehne({ left: 10, top: 40, width: 370, height: 780 }, 195, 430, hoch)).toEqual(mitte);
   });
 });
 

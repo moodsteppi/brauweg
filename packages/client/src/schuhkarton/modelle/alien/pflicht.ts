@@ -108,7 +108,7 @@ const FELDER = Object.keys(LEER) as (keyof Pflichtbild)[];
 
 /** Ab diesem Versatz ist es durch die Tür und wird nicht mehr gezeichnet. */
 export const FORT = 49;
-/** So weit hebt es sich beim Aufstehen. Höher verschwände der Kopf für jeden auf E0 über dem Bildrand. */
+/** So weit hebt es sich beim Aufstehen. Höher verschwände der Kopf für jeden im Haus über dem Bildrand. */
 const HUB = 8;
 /** Weg vom Stuhl zur Tür: erst hinter dem Tisch entlang (Ecke bei x 35, z 24), dann hinaus. */
 const WEG: readonly (readonly [number, number])[] = [[0, 0], [20, 3], [38, -1], [53, -20]];
@@ -226,13 +226,13 @@ function kommt(b: Pflichtbild, t: number): void {
   // Es plumpst: kurz tiefer als der Sitz, dann federt es zurück.
   b.y = HUB * (1 - ab) - 1.1 * huepfer(t, 2.07, 0.16);
   b.steht = 1 - ab;
-  // Beim Hereinkommen sieht man schon sein Gesicht, zuletzt dreht es sich ganz zum Karton.
+  // Beim Hereinkommen sieht man schon sein Gesicht, zuletzt dreht es sich ganz zum Haus.
   b.dreh = 1.15 * stufe(1.75, 1.3, t);
   gehen(b, 'kommt', t, stufe(1.65, 1.45, t));
   b.stuetz = stufe(1.5, 1.85, t);
   b.lauschen = stufe(2.4, 1.6, t);
   stuhlFort(b, stufe(1.95, 1.45, t), 0);
-  // Im Sitzen fährt der erste Blick einmal quer durch die Arena.
+  // Im Sitzen fährt der erste Blick einmal quer durch das Haus.
   b.schau = stufe(2.5, 2.38, t);
   Object.assign(b, { schauX: 12 + 9 * Math.sin((t - 1.6) * 3.6), schauY: mische(14, 0.8, stufe(1.45, 1.75, t)), schauZ: mische(0, 5, ab) });
 }

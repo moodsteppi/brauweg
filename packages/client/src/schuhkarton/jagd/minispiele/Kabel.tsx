@@ -11,19 +11,25 @@ import { FARBE } from '../../farben';
 import { Band, Buehne, Druckring, Hand, Pappe, SPIELFARBE, STRICH, Wand, entlang, setze, useBilder, type Ort, type Spielteil } from './Buehne';
 import { kabelVoraus } from './voraus';
 
-const LINKS = 176, RECHTS = 544;
-const zeile = (i: number): number => 100 + i * 70;
-/** So weit neben der Mitte greift oder steckt es noch: Ziele von 150 × 70. */
-const NAH = { x: 75, y: 35 } as const;
+/** Wo die Enden sitzen und wie weit neben der Mitte es noch greift oder steckt: Ziele von 150 × 70, hochkant 150 × 96. */
+interface Kastenmass { links: number; rechts: number; oben: number; je: number; nahX: number; nahY: number; ruht: Ort }
+const QUER: Kastenmass = { links: 176, rechts: 544, oben: 100, je: 70, nahX: 75, nahY: 35, ruht: { x: 372, y: 326 } };
+const HOCH: Kastenmass = { links: 232, rechts: 462, oben: 50, je: 100, nahX: 75, nahY: 48, ruht: { x: 372, y: 430 } };
 const DUNKEL = [0.62, 0.5, 0.38, 0.24, 0] as const;
-const RUHT: Ort = { x: 372, y: 326 };
 
 const FORM: Record<Form, string> = {
   kreis: 'M0 -15A15 15 0 1 1 0 15A15 15 0 1 1 0 -15Z', dreieck: 'M0 -17L18 14H-18Z', quadrat: 'M-14 -14H14V14H-14Z',
   stern: 'M0 -19L5.6 -6.5L19 -5.6L8.6 3.2L12 16.5L0 9.4L-12 16.5L-8.6 3.2L-19 -5.6L-5.6 -6.5Z',
 };
 
-const Kasten = memo(function Kasten(): ReactNode {
+const Kasten = memo(function Kasten({ hoch }: { hoch: boolean }): ReactNode {
+  if (hoch) return (
+    <>
+      <Wand farbe="#a98f66" linie="#927850" />
+      <Pappe d="M166 -122H568V420H166Z" farbe={FARBE.blaugrau} /><path d="M180 -108H554V406H180Z" fill="#cbbd9b" {...STRICH} />
+      <Band x={172} y={-116} dreh={-40} /><Band x={174} y={414} dreh={42} />
+    </>
+  );
   return (
     <>
       <Wand farbe="#a98f66" linie="#927850" />
@@ -52,7 +58,8 @@ const schwung = (von: Ort, bis: Ort): string => {
   return `M${von.x.toFixed(1)} ${von.y.toFixed(1)}C${(von.x + w).toFixed(1)} ${(von.y + 14).toFixed(1)} ${(bis.x - w).toFixed(1)} ${(bis.y + 14).toFixed(1)} ${bis.x.toFixed(1)} ${bis.y.toFixed(1)}`;
 };
 
-export function Kabel({ aufgabe, punkte, unterwegs, gesperrt, fertig, vormachen, melde }: Spielteil<Extract<SpielSicht, { art: 'kabel' }>>): ReactNode {
+export function Kabel({ aufgabe, punkte, unterwegs, gesperrt, fertig, hoch, vormachen, melde }: Spielteil<Extract<SpielSicht, { art: 'kabel' }>>): ReactNode {
+  const { links: LINKS, rechts: RECHTS, oben, je, nahX, nahY, ruht: RUHT } = hoch ? HOCH : QUER, zeile = (i: number): number => oben + i * je;
   const nr = useId().replace(/\W/g, '');
   const hand = useRef<SVGGElement>(null), ring = useRef<SVGGElement>(null), lampe = useRef<SVGRadialGradientElement>(null), losesKabel = useRef<SVGGElement>(null);
   /** Das Kabel am Finger. Die Stelle liegt daneben in einem Ref, damit nicht jede Bewegung neu zeichnet. */
@@ -84,7 +91,7 @@ export function Kabel({ aufgabe, punkte, unterwegs, gesperrt, fertig, vormachen,
     }
   });
 
-  const nahe = (o: Ort, x: number): number => [0, 1, 2, 3].findIndex((i) => Math.abs(o.x - x) <= NAH.x && Math.abs(o.y - zeile(i)) <= NAH.y);
+  const nahe = (o: Ort, x: number): number => [0, 1, 2, 3].findIndex((i) => Math.abs(o.x - x) <= nahX && Math.abs(o.y - zeile(i)) <= nahY);
   const greift = (o: Ort): void => {
     const i = nahe(o, LINKS);
     if (!lage || gesperrt || i < 0 || lage.verbunden[i] !== null) return;
@@ -108,10 +115,10 @@ export function Kabel({ aufgabe, punkte, unterwegs, gesperrt, fertig, vormachen,
           <stop offset="0" stopColor="#141226" stopOpacity="0" /><stop offset="0.45" stopColor="#141226" stopOpacity="0.35" /><stop offset="1" stopColor="#141226" />
         </radialGradient>
       </defs>
-      <Kasten />
+      <Kasten hoch={hoch} />
       <rect className="skm-dunkel" x="-900" y="-700" width="2520" height="1760" fill={`url(#taschenlampe${nr})`} opacity={hell ? 0 : DUNKEL[Math.min(punkte, 4)]} />
       {hell && <g className="skm-licht"><circle cx="360" cy="200" r="560" fill="#fff0b3" opacity="0.4" /></g>}
-      <g className="skm-birne" data-an={hell || undefined}>
+      <g className="skm-birne" data-an={hell || undefined} transform={hoch ? 'translate(0 -204)' : undefined}>
         <circle className="skm-schein" cx="360" cy="170" r="66" fill="#ffe48a" opacity="0" />
         <path d="M348 104H372V134H348Z" fill={FARBE.senf} {...STRICH} /><circle cx="360" cy="162" r="30" fill={hell ? '#ffe48a' : '#8f8a97'} {...STRICH} strokeWidth="4" /><path d="M350 168L356 154L364 154L370 168" fill="none" {...STRICH} />
       </g>

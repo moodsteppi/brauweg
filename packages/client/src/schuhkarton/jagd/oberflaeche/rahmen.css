@@ -1,4 +1,4 @@
-/* Anleitung, Übung und Ergebnis der Fangjagd. Vorsilbe skj- wie in jagd.css; Schriftgrößen folgen der Höhe, das Handy liegt quer. */
+/* Anleitung, Übung und Ergebnis der Fangjagd, quer und hochkant. Vorsilbe skj- wie in jagd.css; Schriftgrößen folgen der Höhe. */
 /* Am PC vergrößert index.html die ganze Seite. Diese Schirme füllen das Fenster selbst und nehmen das zurück. */
 .skj-schirm { position: fixed; inset: 0; z-index: 2; box-sizing: border-box; zoom: calc(1 / var(--pc-zoom, 1)); background: var(--papier); overflow: hidden; }
 .skj-schirm > * { --pc-zoom: 1; }
@@ -27,34 +27,31 @@
 .skj-buehne { position: absolute; inset: 0; touch-action: none; overflow: hidden; }
 .skj-uebung[data-rolle='alien'] .skj-buehne { cursor: none; }
 .skj-uebung .skj-ebene { pointer-events: none; }
-.sk .skj-uebung .skj-schrittzahl { position: absolute; top: var(--oben); left: var(--links); display: grid; gap: 4px; padding: 6px 16px 8px; border-radius: 18px; }
+.sk .skj-uebung .skj-schrittzahl { position: absolute; top: var(--oben); left: var(--links); display: grid; gap: 4px; box-sizing: border-box; min-height: 44px; padding: 5px 16px 8px; border: 2px solid var(--tinte); border-radius: 18px; background: var(--creme); font-size: 17px; font-weight: 900; }
 .skj-schrittzahl > i { display: block; height: 7px; border-radius: 4px; background: #2d2a3233; overflow: hidden; }
 .skj-schrittzahl i i { display: block; height: 100%; background: var(--pflaume); transform-origin: left; }
-.sk .skj-uebung .skj-raus { position: absolute; top: var(--oben); right: var(--rechts); padding: 8px 18px; }
-.sk .skj-uebung .skj-hinweis { top: var(--oben); min-height: 56px; box-sizing: border-box; max-width: calc(100% - 370px); font-size: 20px; }
-.sk .skj-uebung .skj-hinweis[data-ton='gross'] { top: calc(var(--oben) + 62px); font-size: 42px; }
+.sk .skj-uebung .skj-raus { position: absolute; top: var(--oben); right: var(--rechts); min-height: 44px; padding: 4px 16px; }
+.skj-raus::after { content: ''; position: absolute; inset: -8px; }
+.sk .skj-uebung .skj-hinweis { max-width: calc(100% - 370px); font-size: 19px; }
+.sk .skj-uebung .skj-hinweis[data-ton='gross'] { font-size: 28px; }
 .sk .skj-uebung .skj-hinweis[data-ton='ruhig'] { animation: skj-herein 0.2s ease-out; }
-.sk .skj-uebung .skj-hinweis .skj-bild { width: 44px; height: 44px; }
-.skj-uebung .skj-knoepfe .skj-bauen { grid-column: 2; }
-.skj-uebung[data-rolle='alien'] .skj-knoepfe { display: block; }
-[data-ruft='bauen'] .skj-bauen { animation: skj-ruft 0.9s ease-in-out infinite; }
-.sk [data-ruft='bauen'] .skj-bauen { background: var(--senf); }
 .skj-stick { position: absolute; left: calc(var(--links) + 22px); bottom: calc(var(--unten) + 14px); width: 112px; height: 112px; box-sizing: border-box; border: 3px solid var(--tinte); border-radius: 50%; background: #fbf7ec99; }
 .skj-stick > i { position: absolute; inset: 30px; border: 3px solid var(--tinte); border-radius: 50%; background: var(--creme); }
+.skj-stick[data-leise] > i { background: var(--blattgruen); }
+.skj-stick > u { position: absolute; inset: -14px; border: 5px dashed #6fae4e; border-radius: 50%; }
 .skj-ebene .skj-stick kbd { top: -10px; left: calc(50% - 13px); }
 .skj-ebene .skj-stick kbd:nth-of-type(2) { top: calc(50% - 13px); left: -12px; }
 .skj-ebene .skj-stick kbd:nth-of-type(3) { top: auto; bottom: -10px; }
 .skj-ebene .skj-stick kbd:nth-of-type(4) { top: calc(50% - 13px); left: auto; right: -12px; }
 .skj-huepft { animation: skj-huepft 0.8s ease-in-out infinite alternate; }
-.skj-pulst { animation: skj-pulst 0.6s ease-in-out infinite alternate; }
+.skj-pulst { animation: skj-pulst 0.3s ease-in-out infinite alternate; }
 .skj-lauert { animation: skj-huepft 2.2s ease-in-out infinite alternate; }
 .skj-zwinkert { animation: skj-zwinkert 2.4s linear infinite; transform-box: fill-box; transform-origin: center; }
 @keyframes skj-huepft { to { translate: 0 -14px; } }
-@keyframes skj-pulst { to { opacity: 0.45; } }
+@keyframes skj-pulst { to { opacity: 0.35; } }
 @keyframes skj-zwinkert { 0%, 92%, 100% { scale: 1; } 96% { scale: 1 0.1; } }
-@keyframes skj-ruft { 50% { scale: 1.12; } }
-.skj-kessel { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding-top: 50px; box-sizing: border-box; background: #dfe3cf; }
-.sk .skj-kessel button { display: grid; place-items: center; width: min(52vh, 420px); height: min(52vh, 420px); border-width: 3px; border-radius: 50%; background: var(--creme); touch-action: none; animation: skj-warnen 0.18s ease-in-out infinite alternate; }
+.skj-kessel { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding-top: 96px; box-sizing: border-box; background: #dfe3cf; }
+.sk .skj-kessel button { display: grid; place-items: center; width: min(52vh, 72vw, 420px); height: min(52vh, 72vw, 420px); border-width: 3px; border-radius: 50%; background: var(--creme); touch-action: none; animation: skj-warnen 0.18s ease-in-out infinite alternate; }
 .sk .skj-kessel .skj-bild { width: 72%; height: 72%; }
 .skj-kessel p { display: flex; gap: 12px; }
 .skj-kessel i { width: 20px; height: 20px; border: 3px solid var(--tinte); border-radius: 50%; background: var(--creme); }
@@ -62,6 +59,7 @@
 .skj-schluss { position: absolute; inset: 0; display: grid; place-items: center; background: #2d2a3299; }
 .skj-schluss > div { display: grid; gap: 12px; width: min(360px, 86%); padding: 20px 24px 24px; border: 3px solid var(--tinte); border-radius: 24px; background: var(--creme); text-align: center; animation: skj-herein 0.25s ease-out; }
 .sk .skj-schluss h2 { font-size: 32px; font-weight: 900; line-height: 1.1; }
+@media (max-width: 700px) { .sk .skj-uebung .skj-hinweis { top: calc(var(--oben) + 56px); max-width: calc(100% - var(--links) - var(--rechts)); } }
 
 /* ------------------------------------------------ Ergebnis */
 .skj-ergebnis { display: grid; grid-template: minmax(0, 1fr) auto auto / minmax(0, 3.4fr) minmax(0, 7fr); gap: clamp(6px, 2vh, 28px) clamp(10px, 3vw, 56px); padding: calc(var(--oben) + 4px) calc(var(--rechts) + 10px) var(--unten) calc(var(--links) + 10px); animation: skj-kommt 0.35s 1.2s both; }
@@ -88,17 +86,17 @@
 .sk .skj-ergebnis footer p { font-size: clamp(18px, 2.6vh, 24px); font-weight: 800; }
 @keyframes skj-kommt { from { opacity: 0; visibility: hidden; } }
 @media (max-width: 780px) {
-  .skj-stick { bottom: calc(var(--unten) + 74px); }
-  .sk .skj-uebung .skj-hinweis { max-width: calc(100% - 392px); font-size: 18px; }
   .skj-ergebnis { grid-template-columns: minmax(0, 2.2fr) minmax(0, 7.3fr); }
   .sk .skj-ergebnis h2 { font-size: 25px; }
   .skj-ende-leute { grid-template-columns: minmax(0, 1fr); column-gap: 1px; }
   .skj-ende-leute li { font-size: 14px; }
   .skj-ende-leute li[data-lage='frei'] > span:last-child { padding: 1px 5px; }
 }
-/* Hochkant geht nur das Spiel nicht. Anleitung und Ergebnis öffnen sich auch aus dem Eingang, und der steht oft hochkant. */
+/* Hochkant: Anleitung als Liste, Ergebnis untereinander. */
 @media (orientation: portrait) and (max-width: 600px) {
   .skj-anleitung header { flex-direction: column; align-items: stretch; gap: 8px; text-align: center; }
+  .sk .skj-anleitung h2 { font-size: min(34px, 8.6vw); }
+  .sk .skj-schirm > footer button { padding-inline: 12px; font-size: clamp(16px, 5vw, 22px); }
   .skj-wahl button { flex: 1; }
   .skj-anleitung ol { grid-template-columns: minmax(0, 1fr); align-self: stretch; grid-auto-rows: minmax(0, 1fr); gap: 6px; min-height: 0; }
   .skj-anleitung li { grid-template: minmax(0, 1fr) / 34% minmax(0, 1fr); align-items: center; gap: 12px; min-height: 0; }
@@ -107,10 +105,10 @@
   .skj-ergebnis { grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr); padding-top: calc(var(--oben) + 16px); }
   .skj-ende-satz { text-align: center; }
   .sk .skj-ergebnis h2 { font-size: 34px; }
-  .skj-ende-leute { max-height: 200px; }
-  .skj-ende-leute li, .skj-ende-leute li[data-lage='frei'] > span:last-child { padding-inline: 1px; font-size: 13px; letter-spacing: -0.02em; }
+  .skj-ende-leute { max-height: 200px; column-gap: 4px; }
+  .skj-ende-leute li { font-size: min(14px, 3.5vw); letter-spacing: -0.02em; }
+  .skj-ende-leute b { hyphens: auto; }
+  .skj-ende-leute li[data-lage='frei'] > span:last-child { padding-inline: 4px; }
   .skj-preise { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (prefers-reduced-motion: reduce) { .skj-schirm, .skj-schirm * { animation: none !important; } }
-/* In der Übung stehen Satz und „Überspringen“ oben: Das Baurad macht ihnen am Handy Platz, statt darunterzurutschen. */
-@media (max-height: 480px) { .skj-uebung .skj-baurad { grid-auto-rows: 67px; } }

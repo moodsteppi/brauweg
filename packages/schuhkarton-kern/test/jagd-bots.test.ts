@@ -4,13 +4,13 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { KLAPPEN, PLATTFORMEN, RAND, STARTPLAETZE, istVerdeckt } from '../src/jagd/arena.js';
+import { DURCHGAENGE, GLAESER, MOEBEL, STARTPLAETZE, istVerdeckt, raumBei } from '../src/jagd/arena.js';
 import { botAlienMit } from '../src/jagd/bots/alien.js';
-import { HINAUS, bauKanten, bauplaetze, netz, sucheWege, wegNach, weit } from '../src/jagd/bots/gemeinsam.js';
+import { netz, raummitte, sucheWege, wegNach, weit } from '../src/jagd/bots/gemeinsam.js';
 import { botMenschMit } from '../src/jagd/bots/mensch.js';
-import { MENSCHEN, STAERKEN, type Staerke } from '../src/jagd/bots/werte.js';
+import { JAGD, MENSCHEN, STAERKEN, type Staerke } from '../src/jagd/bots/werte.js';
 import type { Runde } from '../src/jagd/runde.js';
-import type { Aktion, BotKontext, Ereignis, MenschId, Punkt, Punkt3, Regelteil, Sicht } from '../src/jagd/typen.js';
+import type { Aktion, BotKontext, Ereignis, MenschId, Punkt3, Regelteil, Sicht } from '../src/jagd/typen.js';
 import { versetze } from '../src/jagd/welt.js';
 import { DT } from '../src/jagd/werte.js';
 import { zufallAus } from '../src/zufall.js';
@@ -48,9 +48,8 @@ function lausche(r: Runde): () => Ereignis[] {
   };
 }
 
-const UNTER_LINKS: Punkt3 = { x: PLATTFORMEN[0]!.x, y: 0, z: PLATTFORMEN[0]!.z };
-const VERSTECKE = netz().knoten.filter((n) => n.y === 0 && istVerdeckt(n.x, n.y, n.z));
-const OFFEN = netz().knoten.filter((n) => n.y === 0 && !n.verdeckt);
+const verstecke = (raum: string): Punkt3[] => netz().knoten.filter((n) => n.raum === raum && n.y === 0 && istVerdeckt(n.x, n.y, n.z));
+const VERSTECKE = verstecke('start'), OFFEN = netz().knoten.filter((n) => n.raum === 'start' && n.y === 0 && !n.verdeckt);
 
 // ---------------------------------------------------------------- Nur die Sicht
 
@@ -63,14 +62,14 @@ test('Bots kommen an nichts als die Sicht: kein Import der Welt, der Runde oder 
 });
 
 test('der Alien-Bot weiß nicht, wo Versteckte sind: Zwei Runden mit anderem Versteck, dieselben Handgriffe', () => {
-  assert.ok(VERSTECKE.length > 20);
+  assert.ok(VERSTECKE.length > 5);
   for (const startwert of [3, 11, 29]) {
     const tat = [VERSTECKE[0]!, VERSTECKE[VERSTECKE.length >> 1]!, VERSTECKE.at(-1)!].map((ort) => {
       const r = runde(1, startwert);
       r.setzeBot(0, true);
       const zeilen = mitschrift(r, 0);
-      // Der Klopfer darf ihn treffen; stehen soll er trotzdem, wo er steht. Aufheben würde er sonst etwas anderes.
-      for (let i = 0; i < 30 / DT; i++) { versetze(r.welt.menschen[0]!, ort); r.welt.teile.length = 0; r.schritt(); }
+      // Geklopft wird höchstens irgendwohin, und danach sähe es ihn. Darum gilt der Vergleich, bis es zum ersten Mal klopft.
+      for (let i = 0; i < 30 / DT; i++) { versetze(r.welt.menschen[0]!, ort); r.welt.menschen[0]!.aufgescheuchtBis = 0; r.schritt(); }
       return zeilen;
     });
     assert.ok(tat[0]!.length > 100);
@@ -79,41 +78,80 @@ test('der Alien-Bot weiß nicht, wo Versteckte sind: Zwei Runden mit anderem Ver
   }
 });
 
-test('nach der Rückkehr kennt es nur, was es vorher sah: Es sucht dort und nicht, wo der Mensch jetzt steckt', () => {
-  const lauf = (startwert: number, jetzt: Punkt3): { zeilen: { um: number; aktion: Aktion }[]; naechste: number } => {
+test('nach der Rückkehr fängt es von vorn an: im Startraum, und wo die Menschen jetzt stecken, weiß es nicht', () => {
+  const lauf = (startwert: number, jetzt: Punkt3): { zeilen: { um: number; aktion: Aktion }[]; zuerst: string | null } => {
     const r = runde(1, startwert), f = r.welt.menschen[0]!;
     r.setzeBot(0, true);
-    const halte = (ort: Punkt3) => (): void => { versetze(f, ort); r.welt.teile.length = 0; };
-    const zuletzt = OFFEN[(startwert * 37) % OFFEN.length]!;
-    bis(r, () => stufe(r) === 'ruf', halte(UNTER_LINKS));
-    let imRuf = 0;
-    bis(r, () => stufe(r) !== 'ruf', () => halte(++imRuf > 72 ? zuletzt : UNTER_LINKS)());
+    const halte = (ort: Punkt3) => (): void => { versetze(f, ort); f.aufgescheuchtBis = 0; };
+    bis(r, () => stufe(r) === 'geht', halte(VERSTECKE[0]!));
     const zeilen = mitschrift(r, 0);
     bis(r, () => stufe(r) === null, halte(jetzt));
-    const da = r.welt.zeit;
+    const { hand } = r.welt.alien, zuerst = raumBei(hand.x, hand.z);
     for (let i = 0; i < 6 / DT; i++) { halte(jetzt)(); r.schritt(); }
-    const naechste = Math.min(...zeilen.filter((z) => z.um >= da).map(({ aktion: a }) => (a.art === 'hand' ? weit(a as Punkt, zuletzt) : Infinity)));
-    return { zeilen, naechste };
+    return { zeilen, zuerst };
   };
-  let dort = 0;
-  for (let s = 1; s <= 12; s++) {
-    const a = lauf(s, VERSTECKE[0]!);
-    assert.deepEqual(lauf(s, VERSTECKE.at(-1)!), a);
-    if (a.naechste < 1.5) dort++;
+  for (let s = 1; s <= 8; s++) {
+    const a = lauf(s, verstecke('kinder')[0]!);
+    assert.equal(a.zuerst, 'start');
+    assert.ok(a.zeilen.length > 50);
+    assert.deepEqual(lauf(s, verstecke('kueche')[0]!), a);
+    assert.deepEqual(lauf(s, verstecke('wohn')[0]!), a);
   }
-  // Nicht jedes Mal zuerst, es streift auch woanders umher; durch Zufall käme es auf eins oder zwei.
-  assert.ok(dort >= 6, `nur ${dort} von 12 Mal an der alten Stelle`);
 });
 
-test('von zweien gleich weit weg jagt es den mit dem weiteren Bau', () => {
-  for (const weiter of [0, 1] as const) for (let s = 1; s <= 5; s++) {
-    const r = runde(2, s), { hand } = r.welt.alien, orte = [-3, 3].map((dx) => ({ x: hand.x + dx, y: 0, z: 9.7 }));
+test('es sucht das Haus ab: Sieht und hört es niemanden, war es nach einer Minute in jedem Zimmer', () => {
+  for (let s = 1; s <= 5; s++) {
+    const r = runde(1, s), f = r.welt.menschen[0]!, war = new Set<string>(), ort = { x: 14.5, y: -1.3, z: 8 };
     r.setzeBot(0, true);
-    orte.forEach((o, i) => r.welt.baustellen.push({ id: 900 + i, art: 'leiter', ort: { ...o, z: o.z + 0.8, viertel: 0, hoehe: 2.5 }, von: r.welt.menschen[i]!.id, drin: i === weiter ? { brett: 2, schnur: 1 } : {}, baut: [], fortschritt: i === weiter ? 0.5 : 0, seit: 0 }));
+    // Unter dem Boden, damit ihn auch das Klopfen nicht aufscheucht.
+    const halte = (): void => { versetze(f, ort); f.gang = { nr: 2, rueck: false, von: ort, rest: 2.3, dauer: 4.6 }; };
+    bis(r, () => stufe(r) === 'kommt', halte);
+    for (let i = 0; i < 60 / DT; i++) { halte(); r.schritt(); if (stufe(r) === null) war.add(raumBei(r.welt.alien.hand.x, r.welt.alien.hand.z) ?? 'tisch'); }
+    for (const raum of ['kinder', 'flur', 'kueche', 'wohn']) assert.ok(war.has(raum), `Startwert ${s}: nie in ${raum}`);
+  }
+});
+
+test('es geht einem Geräusch nach, bevor es weitersucht', () => {
+  let dort = 0;
+  for (let s = 1; s <= 10; s++) {
+    const r = runde(1, s), f = r.welt.menschen[0]!, laut = raummitte(s % 2 ? 'kinder' : 'kueche');
+    r.setzeBot(0, true);
+    versetze(f, VERSTECKE[0]!);
+    const k = (r as unknown as { nach: { k: { melde(e: object): void } }[] }).nach[0]!.k;
+    bis(r, () => r.welt.zeit > 6, () => { versetze(f, VERSTECKE[0]!); f.aufgescheuchtBis = 0; });
+    k.melde({ art: 'geraeusch', quelle: 'poltern', x: laut.x, z: laut.z });
+    let nah = Infinity;
+    for (let i = 0; i < 4 / DT; i++) { versetze(f, VERSTECKE[0]!); f.aufgescheuchtBis = 0; r.schritt(); nah = Math.min(nah, weit(r.welt.alien.hand, laut)); }
+    if (nah < 1) dort++;
+  }
+  assert.ok(dort >= 9, `nur ${dort} von 10`);
+});
+
+test('von zweien gleich weit weg jagt es den, der gerade an etwas arbeitet', () => {
+  for (const wer of [0, 1] as const) for (let s = 1; s <= 5; s++) {
+    const r = runde(2, s), { hand } = r.welt.alien, orte = [-2.5, 2.5].map((dx) => ({ x: hand.x + dx, y: 0, z: hand.z }));
+    r.setzeBot(0, true);
     const zeilen = mitschrift(r, 0);
-    for (let i = 0; i < 20; i++) { orte.forEach((o, j) => versetze(r.welt.menschen[j]!, o)); r.schritt(); }
-    const ziele = zeilen.flatMap(({ aktion: a }) => (a.art === 'hand' ? [weit(a, orte[weiter]!) < weit(a, orte[1 - weiter]!)] : []));
-    assert.ok(ziele.length > 5 && ziele.every(Boolean), `Startwert ${s}, Bau bei ${weiter}: ${ziele}`);
+    for (let i = 0; i < 20; i++) { orte.forEach((o, j) => { const f = r.welt.menschen[j]!; versetze(f, o); if (j === wer) f.zustand = 'drueckt'; }); r.schritt(); }
+    const ziele = zeilen.flatMap(({ aktion: a }) => (a.art === 'hand' ? [weit(a, orte[wer]!) < weit(a, orte[1 - wer]!)] : []));
+    assert.ok(ziele.length > 5 && ziele.every(Boolean), `Startwert ${s}, ${wer} arbeitet: ${ziele}`);
+  }
+});
+
+test('es bewacht kein volles Glas: höchstens ein paar Sekunden am Stück ist es in der Nähe', () => {
+  for (let s = 1; s <= 5; s++) {
+    const r = runde(2, s), [f, g] = r.welt.menschen;
+    r.setzeBot(0, true);
+    let nah = 0, laengste = 0;
+    while (r.welt.zeit < 60) {
+      Object.assign(f!, { imGlas: 0, zustand: 'im_glas', imGlasSeit: r.welt.zeit, x: GLAESER[0]!.x, z: GLAESER[0]!.z });
+      r.welt.glaeser[0]!.insassen = [0];
+      versetze(g!, verstecke('wohn')[0]!); g!.aufgescheuchtBis = 0;
+      r.schritt();
+      nah = stufe(r) === null && weit(r.welt.alien.hand, GLAESER[0]!) < JAGD.glasnah ? nah + DT : 0;
+      laengste = Math.max(laengste, nah);
+    }
+    assert.ok(laengste < JAGD.bewachen + 2, `Startwert ${s}: ${laengste} s`);
   }
 });
 
@@ -166,28 +204,30 @@ test('Minispiele: jede Stärke braucht 7 bis 13 s, stärkere weniger, und manchm
 
 // ---------------------------------------------------------------- Wege
 
-test('das Wegenetz: Vom Start kommt man auf jede Ebene, oben aber nicht überallhin und auf den Rand nur über ein Bauwerk', () => {
+const suche = (start: number, zu: number[] = []): ReturnType<typeof sucheWege> => sucheWege(netz(), { start, zu: new Set(zu), gesperrt: new Set(), hand: null });
+
+test('das Wegenetz: Vom Start kommt man in jedes Zimmer und zu jedem Ausgang, solange einer der drei Wege offen ist', () => {
   const n = netz(), start = n.knoten.findIndex((k) => k.y === 0 && weit(k, STARTPLAETZE[0]!) < 0.6);
-  const karte = sucheWege(n, { start, traegt: false, bau: bauKanten(n, [], 0), voll: [], gesperrt: new Set(), hand: null });
-  const da = (y: number): number => n.knoten.filter((k) => k.y === y && Number.isFinite(karte.dauer[k.nr]!)).length / n.knoten.filter((k) => k.y === y).length;
-  for (const y of [0, 2.5]) assert.ok(da(y) > 0.95, `Ebene ${y}: nur ${da(y)}`);
-  // Nach ganz oben führt nur eine feste Leiter, und nur auf das Stück in der Mitte.
-  assert.ok(da(5) > 0.1 && da(5) < 1, `Ebene 5: ${da(5)}`);
-  assert.equal(da(RAND.y), 0);
-  const oben = n.knoten.find((k) => k.y === 5 && Number.isFinite(karte.dauer[k.nr]!))!;
-  assert.ok(wegNach(karte, oben.nr).some((w) => w.kante.art === 'klettern'));
+  for (const zu of [[0], [1], [2], [0, 1], [0, 2], [1, 2]]) {
+    const karte = suche(start, zu), unten = n.knoten.filter((k) => k.y === 0);
+    const da = unten.filter((k) => Number.isFinite(karte.dauer[k.nr]!)).length / unten.length;
+    assert.ok(da > 0.97, `${zu} versperrt: nur ${da}`);
+    for (const d of DURCHGAENGE.filter((x) => x.hinaus)) {
+      const vor = n.knoten.filter((k) => Math.abs(k.y - d.a.y) < 0.3 && weit(k, d.a) < 0.6);
+      assert.ok(vor.some((k) => Number.isFinite(karte.dauer[k.nr]!)), `${zu} versperrt: ${d.art} nicht erreichbar`);
+    }
+  }
+  const eingesperrt = suche(start, [0, 1, 2]);
+  assert.ok(n.knoten.every((k) => k.raum === 'start' || !Number.isFinite(eingesperrt.dauer[k.nr]!)), 'an allen drei Wegen vorbei aus dem Startraum');
 });
 
-test('für jedes Bauwerk, das hinausführt, kennen die Bots Plätze', () => {
-  for (const art of HINAUS) assert.ok(bauplaetze().some((p) => p.art === art), art);
-});
-
-test('jeden Platz, den die Bots kennen, nimmt bauen.ts auch an', () => {
-  for (const p of bauplaetze()) {
-    const r = runde(1);
-    r.schritt();
-    versetze(r.welt.menschen[0]!, netz().knoten[p.knoten]!);
-    assert.ok(r.handeln(1, { art: 'bauen', bauwerk: p.art, ort: p.ort }), `${p.art} bei ${p.ort.x} ${p.ort.y} ${p.ort.z}`);
+test('das Wegenetz kennt auch die Möbel: Auf jedes, das eine Fläche hat, führt ein Sprung', () => {
+  const n = netz(), start = n.knoten.findIndex((k) => k.y === 0 && weit(k, STARTPLAETZE[0]!) < 0.6), karte = suche(start);
+  const fenster = DURCHGAENGE.find((d) => d.art === 'fenster')!;
+  const oben = n.knoten.find((k) => Math.abs(k.y - fenster.a.y) < 0.01 && weit(k, fenster.a) < 0.6)!;
+  assert.ok(wegNach(karte, oben.nr).some((w) => w.kante.art === 'springen'), 'ans Fenster geht es nur über einen Sprung');
+  for (const m of MOEBEL.filter((x) => x.y <= 1.6 && x.b > 1.2 && x.t > 1.2)) {
+    assert.ok(n.knoten.some((k) => k.y === m.y && weit(k, m) < 1.5 && Number.isFinite(karte.dauer[k.nr]!)), `${m.art} bei ${m.x} ${m.z}`);
   }
 });
 
@@ -213,12 +253,17 @@ test('gilt ihm der Schatten, rennt er nach 0,25 bis 0,5 s los; übersieht er ihn
       },
       handeln: (sitz, a) => { jetzt.push(JSON.stringify(a)); return k.handeln(sitz, a); },
     };
+    // Die Hand ist woanders, sonst säße er bei AB schon im Versteck.
+    r.welt.alien.hand = { x: 26, y: 4.5, z: 14 };
+    r.handeln(0, { art: 'hand', x: 26, z: 14, greift: false });
     versetze(f, OFFEN[(s * 53) % OFFEN.length]!);
+    // Eingesperrt, sonst wäre er oft schon hindurch: Ohne Schatten steht er dann nur da.
+    for (const d of r.welt.durchgaenge.slice(0, 3)) d.zustand = 'zu';
     while (r.welt.zeit < AB + 1.2) {
       jetzt = [];
       wurf = 0;
       r.schritt();
-      if (r.welt.zeit >= AB && (f.verdeckt || !f.amBoden)) offen = false;
+      if (r.welt.zeit >= AB && (f.verdeckt || !f.amBoden || f.gang)) offen = false;
       aktionen.push(jetzt.join());
     }
     return { aktionen, offen };
@@ -244,6 +289,8 @@ test('ein Gefangener bleibt nicht allein: Der andere holt ihn heraus', () => {
   for (let s = 1; s <= 6; s++) {
     const r = runde(2, s), f = r.welt.menschen[0]!, g = r.welt.glaeser[s % 2]!, neu = lausche(r);
     r.setzeBot(2, true);
+    // Solange die Hand über dem Startraum hängt, geht niemand dorthin.
+    r.handeln(0, { art: 'hand', x: 26, z: 14, greift: false });
     r.schritt();
     versetze(f, { x: g.x, y: 0, z: g.z });
     f.imGlas = g.nr; f.zustand = 'im_glas'; f.imGlasSeit = r.welt.zeit; f.faenge = 1;
@@ -255,104 +302,44 @@ test('ein Gefangener bleibt nicht allein: Der andere holt ihn heraus', () => {
 });
 const geholtVon = (e: Ereignis[], wer: MenschId): boolean => e.some((x) => x.art === 'befreit' && x.von.includes(wer));
 
-// Nicht jede Runde: Gemessen kommt ein einzelner Bot auch ohne Alien nur in etwa zwei von dreien hinaus (220 Runden). Welche das
-// sind, verschiebt jede kleine Änderung am Kern; einzelne Startwerte zu verlangen hieße, sie jedes Mal neu auszusuchen.
-test('ohne Alien finden sie allein hinaus: sammeln, bauen, klettern, aussteigen', () => {
-  const gebaut = new Set<string>(), siege = new Map<string, number>();
-  for (const staerke of STAERKEN) for (const [menschen, s] of [[1, 3], [1, 8], [2, 5], [3, 6]] as const) {
+test('ohne Alien finden sie allein hinaus: aus dem Startraum, durchs Haus, durch einen Ausgang, in jeder Runde', () => {
+  const benutzt = new Set<string>();
+  for (const staerke of STAERKEN) for (const menschen of [1, 2, 3] as const) for (let s = 1; s <= 4; s++) {
     const r = runde(menschen, s, true), neu = lausche(r);
     r.setzeBot(0, false);
     mit(r, 'mittel', staerke);
-    while (!r.vorbei) { r.schritt(); for (const e of neu()) if (e.art === 'bauwerkFertig') gebaut.add(e.bauwerk); }
-    siege.set(staerke, (siege.get(staerke) ?? 0) + (r.welt.ergebnis!.sieger === 'menschen' ? 1 : 0));
+    while (!r.vorbei) { r.schritt(); for (const e of neu()) if (e.art === 'durchgang') benutzt.add(DURCHGAENGE[e.durchgang]!.art); }
+    assert.equal(r.welt.ergebnis!.sieger, 'menschen', `${staerke}, ${menschen} Menschen, Startwert ${s}`);
+    assert.ok(r.welt.zeit < 120, `${staerke}, ${menschen} Menschen, Startwert ${s}: ${r.welt.zeit} s`);
   }
-  for (const staerke of STAERKEN) assert.ok(siege.get(staerke)! >= 2, `${staerke}: nur ${siege.get(staerke)} von 4`);
-  assert.ok(gebaut.size >= 2, `nur ${[...gebaut]}`);
+  // Durch den Kriechgang geht nur, wer es muss oder sich nicht zeigen will: Er ist der längste Weg.
+  for (const art of ['spalt', 'loch', 'klappe', 'fenster', 'luke']) assert.ok(benutzt.has(art), `nur ${[...benutzt]}`);
 });
 
-test('auf einem Pappdach unter der Plattform bleibt er nicht stehen: Dort kennt das Wegenetz keine Stelle', () => {
+test('oben auf einem Glas bleibt er nicht stehen: Dort kennt das Wegenetz keine Stelle', () => {
   for (let s = 1; s <= 5; s++) {
-    const r = runde(1, s), f = r.welt.menschen[0]!;
-    r.welt.bauwerke.push({ id: 900, art: 'pappdach', ort: { x: 4.75, y: 0, z: 1.75, viertel: 2, hoehe: 0 }, seit: 0, wackelt: 0, pauseBis: 0, hub: 0 });
+    const r = runde(1, s), f = r.welt.menschen[0]!, g = GLAESER[s % 2]!;
     r.setzeBot(1, true);
-    versetze(f, { x: 4.4, y: 1.7, z: 2.85 });
+    versetze(f, { x: g.x + 0.3, y: 1.8, z: g.z });
     r.schritt();
-    assert.ok(f.y > 1.5, 'steht nicht auf dem Dach');
+    assert.ok(f.y > 1.5, 'steht nicht auf dem Glas');
     takte(r, 60);
-    assert.ok(f.y < 1 || f.y > 2, `Startwert ${s}: steht noch bei ${f.x} ${f.y} ${f.z}`);
+    assert.ok(f.y < 1.6, `Startwert ${s}: steht noch bei ${f.x} ${f.y} ${f.z}`);
   }
 });
 
-/** Ein Seil von E1 bis zum Rand und einer, der davorsteht. */
-function amSeil(menschen: 1 | 2, startwert: number): Runde {
-  const r = runde(menschen, startwert);
-  r.welt.bauwerke.push({ id: 900, art: 'hakenseil', ort: { x: 9.25, y: 2.5, z: 0.8, viertel: 2, hoehe: 5 }, seit: 0, wackelt: 0, pauseBis: 0, hub: 0 });
-  versetze(r.welt.menschen[0]!, { x: 9.25, y: 2.5, z: 2 });
-  r.setzeBot(1, true);
-  return r;
-}
-/** Wie lange er höchstens am Stück an einer Stelle steht. */
-function stehtHoechstens(r: Runde, sekunden: number): number {
-  const f = r.welt.menschen[0]!;
-  let ort = { x: f.x, y: f.y, z: f.z }, seit = r.welt.zeit, laengste = 0;
-  for (const bis = r.welt.zeit + sekunden; r.welt.zeit < bis;) {
-    r.schritt();
-    if (Math.hypot(f.x - ort.x, f.y - ort.y, f.z - ort.z) > 0.3) { ort = { x: f.x, y: f.y, z: f.z }; seit = r.welt.zeit; }
-    laengste = Math.max(laengste, r.welt.zeit - seit);
+test('kommt die Hand herein, verschwinden sie: in ein Versteck oder aus dem Zimmer', () => {
+  let weg = 0, n = 0;
+  for (const raum of ['kinder', 'flur', 'kueche', 'wohn'] as const) for (let s = 1; s <= 6; s++) {
+    const r = runde(1, s), f = r.welt.menschen[0]!, plaetze = netz().knoten.filter((k) => k.raum === raum && k.y === 0 && !k.verdeckt), hand = raummitte(raum);
+    versetze(f, plaetze[(s * 41) % plaetze.length]!);
+    r.setzeBot(1, true);
+    r.handeln(0, { art: 'hand', x: hand.x, z: hand.z, greift: false });
+    for (let i = 0; i < 4 / DT; i++) r.schritt();
+    n++;
+    if (f.verdeckt || raumBei(f.x, f.z) !== raum || f.gang) weg++;
   }
-  return laengste;
-}
-
-test('reißt das Alien ihm das Seil weg, drückt er nicht weiter gegen die Wand', () => {
-  for (let s = 1; s <= 5; s++) {
-    const r = amSeil(1, s), f = r.welt.menschen[0]!;
-    for (let i = 0; i < 100 && f.klettertAn === null; i++) r.schritt();
-    assert.equal(f.klettertAn, 'bauwerk-900', `Startwert ${s}: will nicht hinauf`);
-    r.welt.bauwerke.length = 0;
-    // Wieder unten sein und sich etwas Neues vornehmen dauert keine zwei Sekunden; vorher waren es fast fünf.
-    const steht = stehtHoechstens(r, 5);
-    assert.ok(steht < 2.5, `Startwert ${s}: ${steht} s`);
-  }
-});
-
-test('ist das Seil besetzt, läuft er nicht dahinter, und wird es frei, kommt er hinauf', () => {
-  for (let s = 1; s <= 5; s++) {
-    const r = amSeil(2, s), [f, anderer] = [r.welt.menschen[0]!, r.welt.menschen[1]!];
-    // Der andere greift das Seil erst, wenn er schon darauf zuläuft: Ist es von Anfang an voll, sucht er ohnehin einen anderen Weg.
-    let besetzt = false, dahinter = 0;
-    for (let i = 0; i < 120; i++) {
-      besetzt ||= f.z < 1.6;
-      if (besetzt) { versetze(anderer, { x: 9.25, y: 4.5, z: 0.95 }); anderer.klettertAn = 'bauwerk-900'; }
-      r.welt.teile.length = 0;
-      r.schritt();
-      if (f.z < 0.6 && Math.abs(f.x - 9.25) < 0.6) dahinter += DT;
-    }
-    assert.ok(besetzt, `Startwert ${s}: will nicht hinauf`);
-    assert.ok(dahinter < 1.5, `Startwert ${s}: steht ${dahinter} s hinter dem Seil`);
-    versetze(anderer, { x: 20, y: 0, z: 5 });
-    // Auf „klettert irgendwo“ zu warten genügt nicht: Auf dem Rückweg nimmt er auch das Netz.
-    for (let i = 0; i < 20 / DT && f.klettertAn !== 'bauwerk-900' && f.ort !== 'frei'; i++) { r.welt.teile.length = 0; r.schritt(); }
-    assert.equal(f.klettertAn, 'bauwerk-900', `Startwert ${s}: kommt nicht hinauf`);
-  }
-});
-
-test('kommt es zurück, stehen mehr in Deckung als sonst', () => {
-  const anteil = { sonst: [0, 0], kommt: [0, 0] };
-  for (let s = 1; s <= 6; s++) {
-    const r = runde(3, s, true);
-    r.setzeBot(0, false);
-    let vorher: string | null = null;
-    const zaehle = (a: number[]): void => { for (const f of r.welt.menschen) if (f.ort === 'arena' && f.imGlas === null) { a[1]!++; if (f.verdeckt) a[0]!++; } };
-    while (!r.vorbei) {
-      r.schritt();
-      const jetzt = stufe(r);
-      if (jetzt === 'weg' && vorher === 'weg' && r.welt.takt % 20 === 0) zaehle(anteil.sonst);
-      if (jetzt === null && vorher === 'kommt') zaehle(anteil.kommt);
-      vorher = jetzt;
-    }
-  }
-  const [sonst, kommt] = [anteil.sonst, anteil.kommt].map((a) => a[0]! / a[1]!) as [number, number];
-  assert.ok(anteil.kommt[1]! >= 20 && kommt > 0.6 && kommt > sonst + 0.15, `sonst ${sonst}, bei der Rückkehr ${kommt} (${anteil.kommt[1]})`);
+  assert.ok(weg / n > 0.85, `nur ${weg} von ${n}`);
 });
 
 // ---------------------------------------------------------------- Ganze Runden
@@ -360,7 +347,7 @@ test('kommt es zurück, stehen mehr in Deckung als sonst', () => {
 for (const menschen of [1, 2, 3] as const) test(`${menschen} gegen das Alien, ganze Runden: Niemand steht grundlos länger als 6 s, und kein Takt dauert zu lange`, () => {
   let kosten = Infinity, faenge = 0;
   for (let s = 1; s <= 4; s++) {
-    const r = runde(menschen, s, true), neu = lausche(r), steht = r.welt.menschen.map((f) => ({ x: f.x, y: f.y, z: f.z, ohne: 0 }));
+    const r = runde(menschen, s, true), neu = lausche(r), steht = r.welt.menschen.map((f) => ({ x: f.x, y: f.y, z: f.z, ohne: 0, hand: 0 }));
     let ms = 0;
     for (const { teil } of botsVon(r)) {
       const echt = teil.schritt.bind(teil);
@@ -370,11 +357,11 @@ for (const menschen of [1, 2, 3] as const) test(`${menschen} gegen das Alien, ga
       r.schritt();
       faenge += neu().filter((e) => e.art === 'imGlas').length;
       r.welt.menschen.forEach((f, i) => {
-        const a = steht[i]!;
-        if (Math.hypot(f.x - a.x, f.y - a.y, f.z - a.z) > 0.3 || f.ort === 'frei' || f.imGlas !== null || f.zustand === 'gehoben' || f.zustand === 'zappelt') { steht[i] = { x: f.x, y: f.y, z: f.z, ohne: 0 }; return; }
-        // Grund ist: Er arbeitet, ist benommen oder wartet vor einer Klappe, in der sich etwas rührt.
-        const klappe = r.welt.nachschub.klappen.some((x) => x.zustand !== 'zu' && weit(KLAPPEN[x.nr]!, f) < 1.2);
-        if (!f.tutAn && !(f.benommen > 0) && !klappe) a.ohne += DT;
+        const a = steht[i]!; const { hand } = r.welt.alien;
+        if (Math.hypot(f.x - a.x, f.y - a.y, f.z - a.z) > 0.3 || f.ort === 'frei' || f.imGlas !== null || f.zustand === 'zappelt') { steht[i] = { x: f.x, y: f.y, z: f.z, ohne: 0, hand: a.hand }; return; }
+        // Grund ist: Er arbeitet, ist benommen, oder die Hand ist im Zimmer (oder war es eben) und er hält sich versteckt.
+        if (stufe(r) === null && raumBei(hand.x, hand.z) === raumBei(f.x, f.z)) a.hand = r.welt.zeit;
+        if (!f.tutAn && !(f.benommen > 0) && r.welt.zeit - a.hand > 2) a.ohne += DT;
         assert.ok(a.ohne <= 6, `Startwert ${s}, ${f.id} steht bei ${f.x} ${f.y} ${f.z}, Zeit ${r.welt.zeit}`);
       });
     }
@@ -392,8 +379,8 @@ test('das Alien fängt, wer im Offenen steht, und greift anfangs nicht', () => {
     r.setzeBot(0, true);
     mit(r, staerke);
     versetze(f, OFFEN[OFFEN.length >> 1]!);
-    while (f.imGlas === null && r.welt.zeit < 40) r.schritt();
-    assert.ok(f.imGlas !== null && r.welt.zeit > 8, `${staerke}: ${r.welt.zeit}`);
+    while (f.imGlas === null && r.welt.zeit < 60) r.schritt();
+    assert.ok(f.imGlas !== null && r.welt.zeit > JAGD.anfang, `${staerke}: ${r.welt.zeit}`);
     assert.ok(neu().some((e) => e.art === 'imGlas'));
   }
 });
@@ -405,12 +392,15 @@ test('gleicher Startwert, gleiche Stärke: dieselbe Runde; anderer Startwert: ei
   assert.notEqual(lauf(5, 'leicht'), lauf(5, 'schwer'));
 });
 
-test('ein Bot übernimmt mitten in der Runde und gibt wieder ab, ohne etwas gedrückt zu lassen', () => {
+test('ein Bot übernimmt mitten in der Runde und gibt wieder ab, ohne dass die Figur weiterläuft', () => {
   const r = runde(2, 12);
   takte(r, 400);
   for (let i = 0; i < 6; i++) {
     for (const sitz of [0, 1, 2]) r.setzeBot(sitz, i % 2 === 0);
-    if (i % 2 === 1) assert.ok(r.welt.menschen.every((f) => !f.tut), 'der Knopf ist noch unten');
-    takte(r, 200);
+    takte(r, 100);
+    if (i % 2 === 0) continue;
+    const vorher = r.welt.menschen.map((f) => [f.x, f.z]);
+    takte(r, 40);
+    assert.deepEqual(r.welt.menschen.map((f) => [f.x, f.z]), vorher);
   }
 });

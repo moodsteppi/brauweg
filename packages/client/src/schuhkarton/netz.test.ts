@@ -105,8 +105,8 @@ describe('Netz', () => {
     let geweckt = 0, gesehen = 0;
     netz.abonnieren(() => geweckt++);
     netz.ablauf.beiEreignis = (e) => gehoert.push(e.art);
-    // Eine halbe Minute: Darin fallen Klappen, und das Alien greift.
-    for (let i = 0; i < 600; i++) {
+    // Eine Minute: Darin geht das Alien und kommt wieder, und dann klopft und greift es.
+    for (let i = 0; i < 1200; i++) {
       runde.schritt();
       const s = runde.sichtFuer(1, gesehen);
       gemeldet.push(...s.ereignisse.map((e) => e.art));
@@ -114,7 +114,7 @@ describe('Netz', () => {
       gesehen = runde.letztesEreignis;
     }
     expect(netz.stand.kopf).toEqual({ phase: runde.welt.uhr.phase, rolle: 'mensch', ergebnis: null });
-    // 600 Sichten, aber geweckt wird die Seite nur, wenn sie umschalten muss.
+    // 1200 Sichten, aber geweckt wird die Seite nur, wenn sie umschalten muss.
     expect(geweckt).toBeLessThan(4);
     expect(gemeldet.length).toBeGreaterThan(3);
     expect(gehoert.filter((a) => a !== 'landung')).toEqual(gemeldet.filter((a) => a !== 'landung'));

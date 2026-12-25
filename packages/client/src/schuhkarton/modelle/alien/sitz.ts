@@ -1,7 +1,7 @@
 /**
  * Wo das Alien sitzt und wie groß es dort ist.
  *
- * Kopf, Hals und Rumpf sind so groß, dass sie zu einer Arena von 24 × 12 × 7,5 m passen. Die HAND wächst NICHT mit:
+ * Kopf, Hals und Rumpf sind so groß, dass sie zu einem Haus von 30 × 18 m mit 3,2 m hohen Wänden passen. Die HAND wächst NICHT mit:
  * Eine größere verdeckte dem Alien, wonach es greift, und dem Menschen, wo genau sie zupackt.
  */
 
@@ -53,20 +53,20 @@ export interface Sitz {
 
 /** Die Maße von `kante` und `feld` sind die aus jagd/arena.ts im Kern. */
 export const SITZ_ARENA: Sitz = {
-  groesse: 1.5,
-  mitte: 12,
+  groesse: 1.7,
+  mitte: 15,
   folgen: 0.62,
-  rutschen: 9,
+  rutschen: 11,
   tempo: 2.6,
-  // So hoch, dass man von E0 aus bis etwa z = 5 beide Augen über der Vorderwand sieht.
-  kopf: { y: 15.6, z: 21.8 },
-  beginn: { y: -9, z: 33 },
-  rumpf: 29.4,
-  hals: { unten: { y: 3.9, z: 27.8 }, mitte: { y: 8.6, z: 27.4 }, laenge: 14 },
-  schulter: { x: 6.7, y: 4.4, z: 27.4 },
-  ruhe: { x: 9.4, y: 0.4, z: 15.6 },
-  jubel: { x: 9.6, y: 18.4, z: 20 },
-  blick: { x: 12, y: 0.8, z: 6 },
-  kante: { innen: 12, aussen: 12.35, hoehe: 7.5 },
-  feld: { x0: 0, x1: 24, z0: 0, z1: 12 },
+  // So hoch, dass man auch in der Küche ganz hinten beide Augen über den Wänden sieht.
+  kopf: { y: 16.4, z: 28.6 },
+  beginn: { y: -9, z: 41 },
+  rumpf: 37.4,
+  hals: { unten: { y: 3.2, z: 35.4 }, mitte: { y: 8.6, z: 35 }, laenge: 15.4 },
+  schulter: { x: 7.4, y: 4, z: 34.6 },
+  ruhe: { x: 9.4, y: -1.1, z: 23.4 },
+  jubel: { x: 10.4, y: 19.6, z: 26.6 },
+  blick: { x: 15, y: 0.8, z: 9 },
+  kante: { innen: 18, aussen: 18.4, hoehe: 3.2 },
+  feld: { x0: 0, x1: 30, z0: 0, z1: 18 },
 };

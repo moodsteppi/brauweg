@@ -24,8 +24,6 @@ export interface Gangart {
 
 export const GANGARTEN = {
   laufen: { boden: [0.6, 0.36], weite: [0.4, 0.4, 1.3], hub: 0.3, spur: 0.8, sprint: { ab: 3, voll: 4, boden: 0.2, weite: 1.4 } },
-  brett: { boden: [0.62, 0.42], weite: [0.36, 0.34, 1.0], hub: 0.26, spur: 1, sprint: { ab: 2.4, voll: 3.3, boden: 0.26, weite: 1.25 } },
-  ballon: { boden: [0.52, 0.34], weite: [0.42, 0.34, 1.2], hub: 0.42, spur: 0.75, sprint: { ab: 2.4, voll: 3.3, boden: 0.2, weite: 1.35 } },
 } as const satisfies Record<string, Gangart>;
 
 export interface Fuss { x: number; z: number; y: number; unten: boolean; abX: number; abZ: number; kipp: number; /** Drehung gegen den Körper: Ein stehender Fuß dreht in der Kurve nicht mit. */ dreh: number; abDreh: number }

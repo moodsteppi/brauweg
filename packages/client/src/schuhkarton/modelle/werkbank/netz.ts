@@ -2,9 +2,8 @@
  * Baut ein Teil als EINE Geometrie: Farbflächen und Umrisslinie zusammen.
  *
  * Warum die Linie mit hineinkommt: Am Handy sind für das ganze Bild sechzig
- * Zeichenaufrufe erlaubt, und in der Schachtel liegen über zwanzig Teile.
- * Eine zweite, aufgeblasene Hülle je Teil würde den Vorrat allein
- * aufbrauchen. Hier stecken dieselben Ecken ein zweites Mal mit umgekehrtem
+ * Zeichenaufrufe erlaubt, und ein Glas besteht aus einem Dutzend Formen.
+ * Eine zweite, aufgeblasene Hülle je Form kostete noch einmal so viele. Hier stecken dieselben Ecken ein zweites Mal mit umgekehrtem
  * Umlauf im selben Netz; `stoff.ts` schiebt sie nach außen und färbt sie dunkel.
  *
  * Voraussetzung: Jede Form ist rundum geschlossen und teilt sich ihre Ecken.
@@ -14,13 +13,10 @@
 import {
   BufferAttribute,
   BufferGeometry,
-  CatmullRomCurve3,
   Color,
   Euler,
   Matrix4,
   Quaternion,
-  ShapeUtils,
-  Vector2,
   Vector3,
 } from 'three';
 
@@ -151,82 +147,6 @@ export function dreh(profil: readonly (readonly [r: number, y: number])[], ecken
 /** Zylinder mit gebrochenen Kanten, Unterkante auf y = 0. */
 export const walze = (r: number, h: number, ecken: number, rOben = r, fase = Math.min(0.02, h * 0.3, r * 0.3)): Form =>
   dreh([[r - fase, 0], [r, fase], [rOben, h - fase], [rOben - fase, h]], ecken);
-
-/** Ellipsoid um den Ursprung. */
-export function kugel(rx: number, ry: number, rz: number, ecken: number, lagen = Math.max(4, Math.round(ecken / 2))): Form {
-  const profil = Array.from({ length: lagen - 1 }, (_, k) => {
-    const w = ((k + 1) / lagen) * Math.PI;
-    return [Math.sin(w), -Math.cos(w) * ry] as const;
-  });
-  const f = ringe(
-    profil.map(([r, y]) => Array.from({ length: ecken }, (_, k) => {
-      const w = (k / ecken) * Math.PI * 2;
-      return new Vector3(Math.sin(w) * r * rx, y, Math.cos(w) * r * rz);
-    })),
-    [new Vector3(0, -ry, 0), new Vector3(0, ry, 0)],
-  );
-  return f;
-}
-
-/** Schlauch entlang einer weichen Kurve; `radius` bekommt 0 bis 1 entlang des Wegs. */
-export function schlauch(weg: readonly Punkt[], radius: number | ((s: number) => number), ecken: number, lagen: number, geschlossen = false): Form {
-  const kurve = new CatmullRomCurve3(weg.map((w) => new Vector3(...w)), geschlossen);
-  const r = typeof radius === 'number' ? () => radius : radius;
-  const { normals, binormals } = kurve.computeFrenetFrames(lagen, geschlossen);
-  const ring = (s: number, k: number): Vector3[] => {
-    const m = kurve.getPointAt(s), rr = r(s);
-    return Array.from({ length: ecken }, (_, e) => {
-      const w = (e / ecken) * Math.PI * 2;
-      return m.clone().addScaledVector(normals[k]!, Math.cos(w) * rr).addScaledVector(binormals[k]!, Math.sin(w) * rr);
-    });
-  };
-  return ringe(Array.from({ length: lagen + 1 }, (_, k) => ring(k / lagen, k)));
-}
-
-/** Flache Platte aus einem Umriss in der x-z-Ebene, Dicke nach oben. */
-export function platte(umriss: readonly (readonly [x: number, z: number])[], h: number, fase = Math.min(0.012, h * 0.35)): Form {
-  const punkte = umriss.map(([x, z]) => new Vector2(x, z));
-  if (ShapeUtils.area(punkte) < 0) punkte.reverse();
-  const n = punkte.length;
-  const aussen = punkte.map((q, k) => {
-    const v = punkte[(k + n - 1) % n]!, w = punkte[(k + 1) % n]!;
-    const a = new Vector2(q.y - v.y, v.x - q.x).normalize(), b = new Vector2(w.y - q.y, q.x - w.x).normalize();
-    const s = a.clone().add(b).normalize();
-    // Gehrung, begrenzt: An spitzen Ecken liefe der Versatz sonst weit hinaus.
-    return s.multiplyScalar(1 / Math.max(0.5, s.dot(a)));
-  });
-  const p: Vector3[] = [], normalen: Vector3[] = [], i: number[] = [];
-  const lage = (y: number, ein: number, ny: number): void => punkte.forEach((q, k) => {
-    p.push(new Vector3(q.x - aussen[k]!.x * ein, y, q.y - aussen[k]!.y * ein));
-    normalen.push(ny !== 0 ? new Vector3(0, ny, 0) : new Vector3(aussen[k]!.x, 0, aussen[k]!.y).normalize());
-  });
-  lage(0, fase, -1);
-  lage(fase, 0, 0);
-  lage(h - fase, 0, 0);
-  lage(h, fase, 1);
-  for (let r = 0; r < 3; r++) for (let k = 0; k < n; k++) {
-    const a = r * n + k, b = r * n + ((k + 1) % n);
-    i.push(a, a + n, b, b, a + n, b + n);
-  }
-  const kappe = ShapeUtils.triangulateShape(punkte, []) as [number, number, number][];
-  for (const [a, b, c] of kappe) {
-    i.push(a, b, c);
-    i.push(3 * n + a, 3 * n + c, 3 * n + b);
-  }
-  return { p, n: normalen, i, knapp: () => kantig(punkte.map((q) => new Vector3(q.x, 0, q.y)), punkte.map((q) => new Vector3(q.x, h, q.y)), kappe) };
-}
-
-/** Umriss eines Rechtecks mit runden Ecken, für `platte`. */
-export function rundeck(b: number, t: number, r: number, je = 3): [number, number][] {
-  const aus: [number, number][] = [];
-  for (let e = 0; e < 4; e++) for (let k = 0; k <= je; k++) {
-    const w = ((e + k / je) * Math.PI) / 2, sx = e === 0 || e === 3 ? 1 : -1, sz = e < 2 ? 1 : -1;
-    aus.push([sx * (b / 2 - r) + Math.cos(w) * r, sz * (t / 2 - r) + Math.sin(w) * r]);
-  }
-  return aus;
-}
-export const oval = (rx: number, rz: number, n: number): [number, number][] =>
-  Array.from({ length: n }, (_, k) => [Math.cos((k / n) * Math.PI * 2) * rx, Math.sin((k / n) * Math.PI * 2) * rz]);
 
 // ------------------------------------------------------------------ Sammler
 

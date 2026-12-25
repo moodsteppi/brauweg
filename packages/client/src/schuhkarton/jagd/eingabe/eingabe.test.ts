@@ -4,7 +4,7 @@ import { menschSchritt, neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bew
 import { DT, MENSCH } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { alienEingabe, GREIFEN_MS, UEBER_DEM_FINGER, type AlienEingabe, type Zeiger } from './alien';
-import { menschEingabe, type MenschEingabe } from './mensch';
+import { LEISE, menschEingabe, type MenschEingabe } from './mensch';
 
 let flaeche: HTMLElement;
 /** jsdom kennt keine Zeigerdaten an allen Ereignissen; hier zählen nur diese Felder. */
@@ -50,8 +50,8 @@ describe('Mensch', () => {
   it('schon bei 16 % Ausschlag geht die Figur: Hinter der Totzone des Sticks liegt keine zweite', () => {
     zeiger('pointerdown', 1, 100, 200);
     zeiger('pointermove', 1, 100, 200 - 52 * 0.16);
-    const { rechts, vor } = e.richtung(), umfeld = { flaechen: [], kletterstellen: [], voll: [], schuettelt: false };
-    const { figur } = menschSchritt(neueLauffigur({ x: 9, y: 0, z: 7.5 }), { x: rechts, z: vor, springen: false }, umfeld, DT);
+    const { rechts, vor } = e.richtung();
+    const { figur } = menschSchritt(neueLauffigur({ x: 9, y: 0, z: 7.5 }), { x: rechts, z: vor, springen: false }, DT);
     expect(figur.tempo).toBeGreaterThan(0);
     expect(figur.tempo).toBeLessThan(MENSCH.tempo * 0.25);
     zeiger('pointermove', 1, 100, 100);
@@ -67,11 +67,28 @@ describe('Mensch', () => {
     expect(e.richtung().rechts).toBeLessThan(0.25);
   });
 
+  it('halb gezogen schleicht man, und der Knauf zeigt es; voll gezogen rennt man', () => {
+    const leise = (): boolean => flaeche.querySelector('.sk-stick')!.hasAttribute('data-leise');
+    zeiger('pointerdown', 1, 100, 200); zeiger('pointermove', 1, 126, 200);
+    expect([e.richtung().rechts < LEISE, leise()]).toEqual([true, true]);
+    zeiger('pointermove', 1, 180, 200);
+    expect(e.richtung().rechts).toBeCloseTo(1); expect(leise()).toBe(false);
+  });
+
+  it('am PC schleicht die Umschalttaste, auch schräg und auch, wenn sie erst im Laufen kommt', () => {
+    const shift = (art: 'keydown' | 'keyup'): boolean => window.dispatchEvent(new KeyboardEvent(art, { key: 'Shift', code: 'ShiftLeft' }));
+    const tempo = (): number => Math.hypot(e.richtung().rechts, e.richtung().vor);
+    taste('keydown', 'KeyW'); taste('keydown', 'KeyD');
+    expect(tempo()).toBeCloseTo(1);
+    shift('keydown'); expect(tempo()).toBeLessThan(LEISE); expect(tempo()).toBeGreaterThan(LEISE * 0.9);
+    shift('keyup'); expect(tempo()).toBeCloseTo(1);
+  });
+
   it('WASD schräg ist nicht schneller, und Tasten der Anzeige gehen durch', () => {
     taste('keydown', 'KeyW'); taste('keydown', 'KeyD');
     expect(e.richtung().vor).toBeCloseTo(Math.SQRT1_2);
-    // Leertaste, E, B, Q und Ziffern liest tasten.ts; hier verschluckt, täte dort nichts mehr etwas.
-    for (const c of ['Space', 'KeyE', 'KeyB', 'KeyQ', 'Digit1']) expect(taste('keydown', c)).toBe(true);
+    // Leertaste, E und Ziffern liest tasten.ts; hier verschluckt, täte dort nichts mehr etwas.
+    for (const c of ['Space', 'KeyE', 'Digit1']) expect(taste('keydown', c)).toBe(true);
   });
 
   it('die Maus dreht auch links im Bild, statt dort zu laufen', () => {

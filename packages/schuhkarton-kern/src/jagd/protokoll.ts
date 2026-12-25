@@ -2,18 +2,18 @@
  * Was über die Leitung /ws/schuhkarton geht. Der Server glaubt dem Gerät nichts außer dem Knopfdruck: `leseAktion` prüft jede
  * Aktion auf Form und Wertebereich, `rolleVon` sagt, wer sie auslösen darf.
  */
-import { INNEN, RAND, TISCH, klemme } from './arena.js';
-import type { Aktion, AlienAktion, BauOrt, BauwerkArt, Rolle, Sicht, SpielZug, TeilArt, Zeichen } from './typen.js';
+import { TISCH, klemme } from './arena.js';
+import type { Aktion, AlienAktion, Rolle, Sicht, SpielZug } from './typen.js';
 import type { Aenderung } from './sichtpost.js';
-import { BAUWERKE, SPIEL, TEILE } from './werte.js';
+import { SPIEL } from './werte.js';
 
 export { Sichtsender, sichtErgaenzen } from './sichtpost.js';
 
 /**
  * Bei jeder Änderung hochzählen, die ein altes Gerät nicht versteht. Der Server weist eine andere Version mit einer Meldung
- * ab, statt Unsinn zu rechnen. 1 war das Spiel mit Tag und Nacht.
+ * ab, statt Unsinn zu rechnen. 1 war das Spiel mit Tag und Nacht, 2 das Bauen im Schuhkarton.
  */
-export const PROTOKOLL = 2;
+export const PROTOKOLL = 3;
 export const PFAD = '/ws/schuhkarton';
 /** Raumcode: ohne 0, 1, I, L, O und U, weil Codes vorgelesen und abgetippt werden. */
 export const CODE_ZEICHEN = '23456789ABCDEFGHJKMNPQRSTVWXYZ';
@@ -69,23 +69,10 @@ export type AnClient =
 /** Schließgrund, wenn dieselbe Person auf einem anderen Gerät oder Reiter weiterspielt: nicht neu verbinden. */
 export const ERSETZT = 4002;
 
-const ZEICHEN: readonly Zeichen[] = ['hierher', 'achtung', 'hilfe', 'bauen', 'teil', 'ja', 'nein', 'danke'];
-
 const zahl = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
-/** Auf Millimeter: So steht der Ort in der Welt genau wie in der Sicht. `|| 0` macht aus -0 eine 0. */
-const mm = (v: number, a: number, b: number): number => klemme(Math.round(v * 1000) / 1000, a, b) || 0;
 
-const ALIEN_ARTEN: ReadonlySet<string> = new Set<AlienAktion['art']>(['hand', 'klopfen', 'schuetteln', 'spiel']);
+const ALIEN_ARTEN: ReadonlySet<string> = new Set<AlienAktion['art']>(['hand', 'klopfen', 'spiel']);
 export const rolleVon = (aktion: Aktion): Rolle => (ALIEN_ARTEN.has(aktion.art) ? 'alien' : 'mensch');
-
-function leseOrt(roh: unknown): BauOrt | null {
-  if (!roh || typeof roh !== 'object' || Array.isArray(roh)) return null;
-  const { x, y, z, viertel, hoehe } = roh as Record<string, unknown>;
-  if (!zahl(x) || !zahl(y) || !zahl(z) || !zahl(hoehe)) return null;
-  if (viertel !== 0 && viertel !== 1 && viertel !== 2 && viertel !== 3) return null;
-  // Ob es dort passt, entscheidet passt() in arena.ts; hier geht es nur um brauchbare Zahlen.
-  return { x: mm(x, INNEN.x0, INNEN.x1), y: mm(y, 0, RAND.y), z: mm(z, INNEN.z0, INNEN.z1), viertel, hoehe: mm(hoehe, 0, RAND.y) };
-}
 
 const stelle = (v: unknown, anzahl: number): v is number => zahl(v) && Number.isInteger(v) && v >= 0 && v < anzahl;
 
@@ -116,19 +103,12 @@ export function leseAktion(roh: unknown): Aktion | null {
       const lauf = { art: 'laufen' as const, x: n.x / l || 0, z: n.z / l || 0, springen: n.springen };
       return n.folge === undefined ? lauf : { ...lauf, folge: n.folge as number };
     }
-    case 'tun': return typeof n.an === 'boolean' ? { art: 'tun', an: n.an } : null;
-    case 'bauen': {
-      const ort = leseOrt(n.ort);
-      return ort && BAUWERKE.includes(n.bauwerk as BauwerkArt) ? { art: 'bauen', bauwerk: n.bauwerk as BauwerkArt, ort } : null;
-    }
-    case 'kaufen': return TEILE.includes(n.teil as TeilArt) ? { art: 'kaufen', teil: n.teil as TeilArt } : null;
+    case 'tun': return { art: 'tun' };
     case 'zappeln': return { art: 'zappeln' };
-    case 'zeichen': return ZEICHEN.includes(n.zeichen as Zeichen) ? { art: 'zeichen', zeichen: n.zeichen as Zeichen } : null;
     case 'hand':
       if (!zahl(n.x) || !zahl(n.z) || typeof n.greift !== 'boolean') return null;
       return { art: 'hand', x: klemme(n.x, TISCH.x0, TISCH.x1), z: klemme(n.z, TISCH.z0, TISCH.z1), greift: n.greift };
     case 'klopfen': return { art: 'klopfen' };
-    case 'schuetteln': return { art: 'schuetteln' };
     case 'spiel': {
       const zug = leseZug(n.zug);
       return zug && typeof n.nr === 'number' && Number.isSafeInteger(n.nr) && n.nr > 0 ? { art: 'spiel', nr: n.nr, zug } : null;

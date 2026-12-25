@@ -33,12 +33,12 @@ const Kueche = memo(function Kueche(): ReactNode {
       <path d="M112 328V320M152 328L158 322" {...STRICH} />
       <path d="M108 292H236" stroke={FARBE.tinte} strokeWidth="9" strokeLinecap="round" />
       <g className="skm-flamme"><path d="M128 288Q122 278 132 268Q134 276 142 272Q148 280 142 288ZM162 288Q154 276 168 262Q172 274 182 270Q188 280 180 288ZM200 288Q194 278 206 268Q208 276 214 274Q220 282 214 288Z" fill={FARBE.terrakotta} stroke={FARBE.senf} strokeWidth="3" strokeLinejoin="round" /></g>
-      {/* Tablett für die fertigen Tassen. */}
-      <Pappe d="M512 306H706L696 324H522Z" farbe={FARBE.blaugrau} />
     </>
   );
 });
 
+/** Hochkant steht das Tablett mit den fertigen Tassen vorn auf dem Tisch statt rechts daneben. */
+const TABLETT_VORN = 'translate(-300 124)';
 const Tasse = ({ x, voll }: { x: number; voll: boolean }): ReactNode => (
   <g transform={`translate(${x} 304)`}>
     {voll
@@ -55,7 +55,7 @@ const Tasse = ({ x, voll }: { x: number; voll: boolean }): ReactNode => (
   </g>
 );
 
-export function Kessel({ aufgabe, punkte, gesperrt, fertig, vormachen, melde, fehler }: Spielteil<Extract<SpielSicht, { art: 'kessel' }>>): ReactNode {
+export function Kessel({ aufgabe, punkte, gesperrt, fertig, hoch, vormachen, melde, fehler }: Spielteil<Extract<SpielSicht, { art: 'kessel' }>>): ReactNode {
   const nr = useId().replace(/\W/g, '');
   const kanne = useRef<SVGGElement>(null), hand = useRef<SVGGElement>(null), ring = useRef<SVGGElement>(null);
   const strahl = useRef<SVGPathElement>(null), tee = useRef<SVGPathElement>(null), spiegel = useRef<SVGPathElement>(null), feld = useRef<SVGGElement>(null), pfiff = useRef<SVGGElement>(null);
@@ -118,7 +118,10 @@ export function Kessel({ aufgabe, punkte, gesperrt, fertig, vormachen, melde, fe
   return (
     <Buehne finger={{ runter: () => { drueckt.current = true; }, hoch: laesstLos }}>
       <Kueche />
-      {[546, 609, 672].map((x, i) => <Tasse key={x} x={x} voll={i < punkte} />)}
+      <g transform={hoch ? TABLETT_VORN : undefined}>
+        <Pappe d="M512 306H706L696 324H522Z" farbe={FARBE.blaugrau} />
+        {[546, 609, 672].map((x, i) => <Tasse key={x} x={x} voll={i < punkte} />)}
+      </g>
       {dran && (
         <g key={punkte} className="skm-schiebt-ein">
           <clipPath id={`becher${nr}`}><path d={umriss} /></clipPath>
