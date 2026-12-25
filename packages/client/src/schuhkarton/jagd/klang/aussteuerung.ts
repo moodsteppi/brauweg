@@ -15,14 +15,14 @@ export const ZIEL_MUSIK: Record<Musikstufe, number> = {
 export const SPITZE_HOECHSTENS = -3.5;
 
 export const KLANG_DB: Partial<Record<Klangname, number>> = {
-  knarren: -8,
-  loch: -8,
-  dielen: -8,
-  klappe: -8,
+  knarren: -6.1,
+  loch: -16.6,
+  dielen: -9.2,
+  klappe: -9.7,
   ruettelt: -5.7,
   ausgang_offen: -13.7,
-  horch_schritte: -8,
-  horch_poltern: -8,
+  horch_schritte: -11,
+  horch_poltern: -10.3,
   griff_anlauf: -14,
   fehlgriff: -10.2,
   gegriffen: -11.3,
@@ -53,6 +53,7 @@ export const KLANG_DB: Partial<Record<Klangname, number>> = {
   spiel_fehler: -23.3,
   spiel_geschafft: -13.7,
 };
+
 export const MUSIK_DB: Partial<Record<Musikstufe, number>> = {
   ruhig: -12.6,
   jagd: -12.2,

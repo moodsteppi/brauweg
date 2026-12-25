@@ -44,8 +44,8 @@ const kopf = (a: Alien) => {
   a.gruppe.updateMatrixWorld(true);
   return a.gruppe.getObjectByName('kopf')!.matrixWorld.elements;
 };
-/** Wie viel vom Alien selbst zu sehen ist: alles außer Stuhl, der hinter z = 24 stehen bleibt. */
-const inDerArena = (p: Vector3[]) => p.filter((e) => e.z < 16 && e.distanceTo(p[0]!) > 1e-6).length;
+/** Wie viel vom Alien über dem Haus zu sehen ist: Der Stuhl bleibt weit dahinter stehen. */
+const ueberDemHaus = (p: Vector3[]) => p.filter((e) => e.z < 16 && e.distanceTo(p[0]!) > 1e-6).length;
 
 describe('Pflicht des Alien: Zahlen', () => {
   it('hat Stöße nur innerhalb ihrer Stufe, der Reihe nach', () => {
@@ -173,7 +173,7 @@ describe('Pflicht des Alien: Modell', () => {
   it('lässt den Platz leer: nur der Stuhl bleibt', () => {
     const a = jaeger();
     laufe(a, 2);
-    expect(inDerArena(ecken(a))).toBeGreaterThan(100);
+    expect(ueberDemHaus(ecken(a))).toBeGreaterThan(100);
     spieleBis(a, 'weg', 1);
     const da = ecken(a, 1);
     // Verstecktes fällt auf einen Punkt zusammen; was übrig ist, gehört zum Stuhl am Sitzplatz.
@@ -182,7 +182,7 @@ describe('Pflicht des Alien: Modell', () => {
     const uebrig = da.filter((p) => haufen.get(p.toArray().map((x) => x.toFixed(3)).join())! < 100);
     expect(uebrig.length).toBeGreaterThan(20);
     expect(uebrig.length).toBeLessThan(da.length * 0.08);
-    expect(uebrig.every((p) => p.z > 20 && p.x > -6 && p.x < 20)).toBe(true);
+    expect(uebrig.every((p) => p.z > SITZ_ARENA.kante.aussen + 5 && Math.abs(p.x - SITZ_ARENA.mitte) < 18)).toBe(true);
     expect(nebenraum(a).visible).toBe(true);
   });
 
@@ -210,20 +210,19 @@ describe('Pflicht des Alien: Modell', () => {
     b.pflicht({ stufe: 'geht', spiel: 'fliege', seit: 0 });
     for (let i = 0; i < 20; i++) {
       a.hand({ x: 3, y: 0, z: 3 }, 1);
-      a.zweite({ x: 5, y: 0, z: 3 }, 1);
       a.aktualisieren(BILD);
       b.aktualisieren(BILD);
     }
     expect(weiteste(ecken(a), ecken(b))).toBeLessThan(0.05);
   });
 
-  it('nimmt die Hand schnell aus der Arena', () => {
+  it('nimmt die Hand schnell aus dem Haus', () => {
     const a = jaeger();
     laufe(a, 2);
     spieleBis(a, 'ruf', 4);
     a.pflicht({ stufe: 'geht', spiel: 'kessel', seit: 0 });
     laufe(a, 0.5);
-    expect(ecken(a).filter((p) => p.z < 11.9 && p.y < 7 && p.x > 0 && p.x < 24)).toHaveLength(0);
+    expect(ecken(a).filter((p) => p.z < 17.9 && p.y < 3 && p.x > 0 && p.x < 30)).toHaveLength(0);
   });
 
   it('greift während des Rufens genauso genau wie sonst', () => {
@@ -307,12 +306,12 @@ describe('Pflicht des Alien: Modell', () => {
     }
   });
 
-  it('wendet den ersten Blick nach der Rückkehr in die Arena', () => {
+  it('wendet den ersten Blick nach der Rückkehr ins Haus', () => {
     const a = jaeger();
     laufe(a, 2);
     spieleBis(a, 'kommt', 2.3);
     const e = kopf(a);
-    // Die Nase zeigt zum Karton (nach -z) und nach unten, und der Kopf sitzt wieder über dem Platz.
+    // Die Nase zeigt zum Haus (nach -z) und nach unten, und der Kopf sitzt wieder über dem Platz.
     expect(e[10]!).toBeLessThan(-0.9);
     expect(e[9]!).toBeLessThan(0);
     expect(Math.abs(e[12]! - SITZ_ARENA.mitte)).toBeLessThan(5);

@@ -165,7 +165,7 @@ export class Alienkamera {
     this.gestellt = true;
     this.weite = naehere(this.weite, this.uebersicht ? 1 : 0, 6, dt);
 
-    const w = this.weite, breitAlles = INNEN.x1 - INNEN.x0 + 2, hochAlles = (INNEN.z1 - INNEN.z0 + 2) * s + OBERKANTE * c;
+    const w = this.weite, breitAlles = INNEN.x1 - INNEN.x0 + 2, hochAlles = (INNEN.z1 - INNEN.z0 + 2.6) * s + OBERKANTE * c;
     const nah = breit / (2 * HALB * seiten), alles = Math.max(breitAlles / seiten, hochAlles), fern = klemme(alles / (2 * HALB) + 2, nah, WEITWEG);
     const d = nah + (fern - nah) * w, halb = HALB + (Math.max(HALB, alles / (2 * (fern - 2))) - HALB) * w;
     const zx = this.x + (MITTE.x - this.x) * w, zz = this.z + (MITTE.z - 0.3 - this.z) * w;

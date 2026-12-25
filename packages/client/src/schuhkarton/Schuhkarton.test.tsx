@@ -105,7 +105,7 @@ describe('Sofort spielen', () => {
     await eingang();
     const vorher = Leitung.letzte;
     fireEvent.click(screen.getByRole('button', { name: 'Sofort spielen' }));
-    expect(screen.getByRole('dialog', { name: 'Anleitung' })).toHaveTextContent('Raus aus dem Karton!');
+    expect(screen.getByRole('dialog', { name: 'Anleitung' })).toHaveTextContent('Raus aus dem Haus!');
     expect(Leitung.letzte).toBe(vorher);
     fireEvent.click(screen.getByRole('button', { name: 'Spielen' }));
     verbinde();
@@ -174,15 +174,15 @@ describe('Runde', () => {
   it('Mensch: Uhr, Leben und Knöpfe, auch ohne WebGL', async () => {
     await hinein();
     zeige('mensch');
-    expect(screen.getByRole('timer')).toHaveTextContent('6:00');
+    expect(screen.getByRole('timer')).toHaveTextContent('4:00');
     expect(screen.getByText(/WebGL fehlt/)).toBeInTheDocument();
-    for (const name of [/Springen/, /Bauen/, /Zeichen/]) expect(screen.getByRole('button', { name })).toBeInTheDocument();
+    for (const name of [/Noch 3 Leben/, /Springen/]) expect(screen.getByRole('button', { name })).toBeInTheDocument();
   });
 
   it('Alien: Klopfen geht an den Server, Knöpfe der Menschen gibt es nicht', async () => {
     await hinein();
     zeige('alien');
-    expect(screen.queryByRole('button', { name: /Bauen/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Springen/ })).toBeNull();
     fireEvent.pointerDown(screen.getByRole('button', { name: /Klopfen/ }));
     expect(Leitung.letzte!.gesendet.at(-1)).toEqual({ t: 'tun', a: { art: 'klopfen' } });
   });
