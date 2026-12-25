@@ -18,6 +18,7 @@ import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useStat
 
 import { t } from '../../i18n';
 import { tf } from '../../i18n/einsetzen';
+import { zahl } from '../../i18n/format';
 import { type Faehigkeit, PLATZ_TASTE, RANG_MAX, ULT_AB, beschreibe, faehigkeit, rangAb, wirkzeitWort } from './kern/faehigkeiten';
 import { sieht } from './kern/blick';
 import { buschBei } from './kern/karte';
@@ -70,6 +71,8 @@ const STICK_RADIUS = 56;
 const ZIEH_AB = 14;
 const ZIEH_VOLL = 78;
 
+/** Unter einer Sekunde zählt das Zehntel, und es steht immer da: „0,5" im Deutschen, „0.5" im Englischen. */
+const zehntel = (s: number): string => zahl(s, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const zeit = (s: number): string => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 /** Bildschirmrichtung → Weltrichtung: Team 0 schaut nach +z, Team 1 nach −z (Buehne.tsx, Kamera). */
@@ -959,7 +962,7 @@ export function Spielbild({
                     </span>
                     {gelernt && ab > 0 && (
                       <span className={stil.abkling} style={{ background: `conic-gradient(rgba(6,14,26,0.78) ${(ab / gesamt) * 360}deg, transparent 0)` }}>
-                        {ab >= 1 ? Math.ceil(ab) : ab.toFixed(1)}
+                        {ab >= 1 ? Math.ceil(ab) : zehntel(ab)}
                       </span>
                     )}
                     {f.id === 'eisloch' && h.ankerUhr > 0 && ab <= 0 && <span className={stil.zurueckmarke}><Zeichen name="zurueck" /> {Math.ceil(h.ankerUhr)}</span>}
@@ -978,10 +981,7 @@ export function Spielbild({
                       type="button"
                       className={stil.plus}
                       aria-label={gelernt ? tf('brolegends.platz.ausbauen', { name: f.name }) : tf('brolegends.platz.lernen', { name: f.name })}
-                      onClick={() => {
-                        klang.tipp();
-                        steuer.lerne(platz);
-                      }}
+                      onClick={() => lerneTaste(platz)}
                     >
                       +
                     </button>
@@ -1042,7 +1042,7 @@ export function Spielbild({
               <Siegel gruppe="gegenstaende" name="engel" groesse={54} lebendig />
               <span>
                 {rechner ? tf('brolegends.engel.rufenTaste', { taste: engelNr + 1 }) : t('brolegends.engel.rufen')}
-                <small>{tf('brolegends.kern.sekunden', { n: h.engelUhr.toFixed(1) })}</small>
+                <small>{tf('brolegends.kern.sekunden', { n: zehntel(h.engelUhr) })}</small>
               </span>
             </button>
           )}

@@ -25,7 +25,7 @@ import { DRACHE_AB, KILL_ZIEL, MONSTER, STUFE_MAX } from './kern/welt';
 import { WIRKARTEN, WIRKART_REIHE, faehigkeitWirkarten, gegenstandWirkarten } from './kern/wirkarten';
 import { prozent, ziffern } from './kern/texte';
 import { t } from '../../i18n';
-import { tf } from '../../i18n/einsetzen';
+import { tf, tn } from '../../i18n/einsetzen';
 import stil from './regelwerk.module.css';
 
 /** Die Reiter in der Reihenfolge, in der man sie liest; der Name steht unter `brolegends.reiter.<id>`. Exportiert für den Test. */
@@ -270,7 +270,7 @@ function Haendler(): React.JSX.Element {
           {tf('brolegends.buch.posten', { wozu: postenWozu(), n: POSTEN.tasche, m: POSTEN.gestellt })}
         </p>
       </Abschnitt>
-      <Abschnitt titel={t('brolegends.grundteile')} unter={tf('brolegends.buch.stueck', { n: GRUNDTEILE.length })}>
+      <Abschnitt titel={t('brolegends.grundteile')} unter={tn('brolegends.buch.stueck', GRUNDTEILE.length)}>
         <div className={stil.karten}>
           {GRUNDTEILE.map((g) => (
             <Ding key={g.id} g={g} />
@@ -278,7 +278,7 @@ function Haendler(): React.JSX.Element {
         </div>
       </Abschnitt>
       {MEISTER_GRUPPEN.map(({ element, liste }) => (
-        <Abschnitt key={element ?? 'frei'} titel={element ? tf('brolegends.buch.meister', { el: ELEMENTE[element].name }) : t('brolegends.buch.meisterAlle')} unter={tf('brolegends.buch.stueck', { n: liste.length })}>
+        <Abschnitt key={element ?? 'frei'} titel={element ? tf('brolegends.buch.meister', { el: ELEMENTE[element].name }) : t('brolegends.buch.meisterAlle')} unter={tn('brolegends.buch.stueck', liste.length)}>
           <div className={stil.karten}>
             {liste.map((g) => (
               <Ding key={g.id} g={g} />

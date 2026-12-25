@@ -67,6 +67,8 @@ import { Vasallen } from '../../minispiele/brolegends/buehne/Vasallen';
 
 const suche = new URLSearchParams(location.search);
 const fall = suche.get('fall') ?? 'draft';
+const sprache = suche.get('sprache');
+if (istSprache(sprache)) setzeSprachwahl(sprache);
 const breit = suche.get('breit') === '1';
 const nichts = (): void => undefined;
 /** `fall=wirkt`: von welchem Sitz aus geschaut wird (0 = der Werfer, 1 = sein Gegner). */

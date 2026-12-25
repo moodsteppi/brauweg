@@ -28,6 +28,7 @@ vi.mock('../../useTable', () => ({ useTable: () => netz.stand }));
 
 import { api } from '../../api';
 import { setzeSprachwahl, type Sprache } from '../../i18n';
+import { tn } from '../../i18n/einsetzen';
 import { useSprache } from '../../i18n/useSprache';
 import { BroLegends } from '../../screens/BroLegends';
 import { Allein } from './Allein';
@@ -39,6 +40,7 @@ import { ZUSTAND_REIHE } from './kern/faehigkeiten';
 import { BUESCHE } from './kern/karte';
 import { gegenstandNr } from './kern/laden';
 import { E, type Held, type Welt, erzeugeWelt, lerne, startOrt } from './kern/welt';
+import { klang } from './klang';
 import { Haendler } from './Magie';
 import { Regeln } from './Regeln';
 import { REITER, Regelwerk, RegelwerkKnopf } from './Regelwerk';
@@ -622,4 +624,35 @@ it('die Ansage nach Shift + E nennt den Rang, den die Fähigkeit jetzt hat', asy
   taste('E', { shiftKey: true });
   expect(h.rang[1]).toBe(3);
   expect(document.querySelector('[aria-live] p')?.textContent).toMatch(/: Rank 3$/);
+});
+
+it('das Plus am Knopf nennt den neuen Rang wie Shift + E, und es tippt nur einmal', async () => {
+  setzeSprachwahl('en');
+  const { w, h } = duell();
+  const ton = vi.spyOn(klang, 'tipp');
+  await zeige(<Spiel w={w} steuer={{ ...stillSteuer, lerne: (platz) => void lerne(w, h, platz) }} />);
+  tipp('[data-platz="1"] > button[data-platz] + button');
+  expect(h.rang[1]).toBe(3);
+  expect(document.querySelector('[aria-live] p')?.textContent).toMatch(/: Rank 3$/);
+  expect(ton).toHaveBeenCalledTimes(1);
+  ton.mockRestore();
+});
+
+it('das letzte Zehntel der Abklingzeit steht mit Komma auf Deutsch und mit Punkt auf Englisch', async () => {
+  const { w, h } = duell();
+  h.abkling[0] = 0.5;
+  for (const [sprache, soll] of [['de', '0,5'], ['en', '0.5']] as const) {
+    cleanup();
+    setzeSprachwahl(sprache);
+    await zeige(<Spiel w={w} />);
+    expect(document.querySelector('button[data-platz="0"]')?.textContent).toContain(soll);
+  }
+});
+
+it('eins heißt Einzahl: Kills, Tode, Sekunden und Waren', () => {
+  const zeilen = (): string[] => ['kills', 'tode', 'start.frist', 'buch.stueck'].flatMap((k) => [1, 2].map((n) => tn(`brolegends.${k}`, n)));
+  setzeSprachwahl('de');
+  expect(zeilen()).toEqual(['1 Kill', '2 Kills', '1 Tod', '2 Tode', 'Noch 1 Sekunde', 'Noch 2 Sekunden', '1 Stück', '2 Stück']);
+  setzeSprachwahl('en');
+  expect(zeilen()).toEqual(['1 kill', '2 kills', '1 death', '2 deaths', '1 second left', '2 seconds left', '1 item', '2 items']);
 });
