@@ -8,17 +8,13 @@
 import type { BotWahl } from './rennen';
 
 const SCHLUESSEL = 'brauweg.kart.bots';
-export const BOT_WAHLEN: readonly { wert: BotWahl; name: string }[] = [
-  { wert: 'gemischt', name: 'Gemischt' },
-  { wert: 'leicht', name: 'Leicht' },
-  { wert: 'mittel', name: 'Mittel' },
-  { wert: 'schwer', name: 'Schwer' },
-];
+/** In der Reihenfolge der Knöpfe, benannt über `kart.bots.…`. */
+export const BOT_WAHLEN: readonly BotWahl[] = ['gemischt', 'leicht', 'mittel', 'schwer'];
 
 export function gemerkteBotWahl(): BotWahl {
   try {
     const w = globalThis.localStorage?.getItem(SCHLUESSEL);
-    return BOT_WAHLEN.some((b) => b.wert === w) ? (w as BotWahl) : 'gemischt';
+    return BOT_WAHLEN.some((b) => b === w) ? (w as BotWahl) : 'gemischt';
   } catch {
     return 'gemischt';
   }

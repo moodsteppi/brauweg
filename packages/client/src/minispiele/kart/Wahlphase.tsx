@@ -23,6 +23,9 @@ import { NeutralToneMapping, Vector3 } from 'three';
 import { api } from '../../api';
 import { useTouchGeraet } from '../../eingabe/geraet';
 import { usePadFamilie } from '../../eingabe/pads';
+import { t } from '../../i18n';
+import { tf } from '../../i18n/einsetzen';
+import { mitFett } from '../../screens/ClanTeile';
 import { balken, shopKennung, STANDARD_WAHL, type Teil, type Teilgruppe, TEILGRUPPEN, type Teilwahl, teileDer, teilMit, wahlLaden, wahlMerken, wahlWerte } from './baukasten';
 import { abrufstand } from './Buehne';
 import { BOT_WAHLEN } from './botwahl';
@@ -53,13 +56,8 @@ export function useKartBesitz(): ReadonlySet<string> | null {
   return besitz;
 }
 
-const GRUPPEN_NAME: Record<Teilgruppe, string> = { kart: 'Kart', reifen: 'Reifen', gleiter: 'Gleiter' };
-const WERTE: readonly { k: 'tempo' | 'beschleunigung' | 'gewicht' | 'kurven'; name: string }[] = [
-  { k: 'tempo', name: 'Tempo' },
-  { k: 'beschleunigung', name: 'Anzug' },
-  { k: 'gewicht', name: 'Gewicht' },
-  { k: 'kurven', name: 'Kurven' },
-];
+/** Die vier Balken, benannt über `kart.wert.…`. */
+const WERTE = ['tempo', 'beschleunigung', 'gewicht', 'kurven'] as const;
 
 export interface WahlFahrer {
   name: string;
@@ -140,32 +138,29 @@ function useLadeanteil(fertig: boolean): number {
 
 /** Eine Zeile des Baukastens: Gruppe, Pfeile, Name des Teils — der Name fliegt beim Wechsel neu ein. */
 function Teilzeile({ gruppe, teil, gesperrt, onSchritt, onFokus }: { gruppe: Teilgruppe; teil: Teil; gesperrt: boolean; onSchritt: (d: number) => void; onFokus: () => void }): React.JSX.Element {
+  const name = t(`shopneu.kart.gruppe.${gruppe}`);
   return (
     <div className={stil.zeile} data-gruppe={gruppe}>
-      <span className={stil.gruppe}>{GRUPPEN_NAME[gruppe]}</span>
-      <button type="button" className={stil.pfeil} aria-label={`${GRUPPEN_NAME[gruppe]}: vorheriges Teil`} onClick={() => { onFokus(); onSchritt(-1); }}>
+      <span className={stil.gruppe}>{name}</span>
+      <button type="button" className={stil.pfeil} aria-label={tf('kart.teil.vorheriges', { gruppe: name })} onClick={() => { onFokus(); onSchritt(-1); }}>
         ‹
       </button>
       <span key={teil.id} className={stil.teil} onClick={onFokus}>
         <img src={`/kart/teile/bild/${teil.id}.webp`} alt="" draggable={false} />
         <span>
           <b>{teil.name}</b>
-          <small>{gesperrt ? 'Im Shop · fährst du mit Standard' : teil.stil}</small>
+          <small>{gesperrt ? t('kart.teil.gesperrt') : teil.stil}</small>
         </span>
-        {gesperrt && <i className={stil.schloss} aria-label="nicht gekauft">🔒</i>}
+        {gesperrt && <i className={stil.schloss} aria-label={t('kart.teil.nichtGekauft')}>🔒</i>}
       </span>
-      <button type="button" className={stil.pfeil} aria-label={`${GRUPPEN_NAME[gruppe]}: nächstes Teil`} onClick={() => { onFokus(); onSchritt(1); }}>
+      <button type="button" className={stil.pfeil} aria-label={tf('kart.teil.naechstes', { gruppe: name })} onClick={() => { onFokus(); onSchritt(1); }}>
         ›
       </button>
     </div>
   );
 }
 
-const LENKARTEN: readonly { art: Lenkart; text: string }[] = [
-  { art: 'joystick', text: 'Joystick' },
-  { art: 'tasten', text: 'Pfeile' },
-  { art: 'neigen', text: 'Neigen' },
-];
+const LENKARTEN: readonly Lenkart[] = ['joystick', 'tasten', 'neigen'];
 
 /** Steuerung in drei Zeilen statt fünf Absätzen: Die ausführliche Anleitung kennt man nach dem ersten Rennen. */
 function Steuerkurz({ lenkart, onLenkart }: { lenkart: Lenkart; onLenkart: (a: Lenkart) => void }): React.JSX.Element {
@@ -182,22 +177,20 @@ function Steuerkurz({ lenkart, onLenkart }: { lenkart: Lenkart; onLenkart: (a: L
             </span>
           ))}
         </div>
-        <p className={stil.tipp}>Drift halten und lenken, loslassen = Schub. Eiswürfel geben Items.</p>
+        <p className={stil.tipp}>{t('kart.wahl.tipp.tasten')}</p>
       </div>
     );
   }
   return (
     <div className={stil.steuer}>
-      <div className={stil.lenkwahl} role="radiogroup" aria-label="Lenkung">
-        {LENKARTEN.map((l) => (
-          <button key={l.art} type="button" role="radio" aria-checked={lenkart === l.art} data-an={lenkart === l.art ? '' : undefined} onClick={() => void lenkartWaehlen(l.art).then(onLenkart)}>
-            {l.text}
+      <div className={stil.lenkwahl} role="radiogroup" aria-label={t('kart.lenken.aria')}>
+        {LENKARTEN.map((art) => (
+          <button key={art} type="button" role="radio" aria-checked={lenkart === art} data-an={lenkart === art ? '' : undefined} onClick={() => void lenkartWaehlen(art).then(onLenkart)}>
+            {t(`kart.lenken.${art}`)}
           </button>
         ))}
       </div>
-      <p className={stil.tipp}>
-        <b>Drift</b> halten und lenken, loslassen = Schub · antippen = Hüpfer · <b>Bremse</b> fährt rückwärts · Item mit Bremse = nach hinten
-      </p>
+      <p className={stil.tipp}>{mitFett(t('kart.wahl.tipp'), 'b')}</p>
     </div>
   );
 }
@@ -217,7 +210,7 @@ export function Wahlphase({
   frist = null,
   onBereit,
   onZurueck,
-  zurueckText = 'Zurück',
+  zurueckText,
   bots,
   onBots,
 }: {
@@ -245,6 +238,7 @@ export function Wahlphase({
   frist?: number | null;
   onBereit: (wahl: Teilwahl) => void;
   onZurueck?: () => void;
+  /** Ohne Angabe „Zurück“. */
   zurueckText?: string;
   /** Bot-Runden (allein, Probe): die Stärke der Bots (Robin, 09.12.2026). Online gibt es keine Wahl. */
   bots?: BotWahl;
@@ -254,10 +248,10 @@ export function Wahlphase({
   const [wahl, setWahl] = useState<Teilwahl>(() => wahlLaden());
   const [fokus, setFokus] = useState<Teilgruppe>('kart');
   const anteil = useLadeanteil(geladen);
-  const gesperrt = (t: Teil): boolean => !!t.shop && !(besitz?.has(shopKennung(t)) ?? false);
+  const gesperrt = (teil: Teil): boolean => !!teil.shop && !(besitz?.has(shopKennung(teil)) ?? false);
   const schritt = (g: Teilgruppe, d: number): void => {
     const liste = teileDer(g);
-    const i = liste.findIndex((t) => t.id === wahl[g]);
+    const i = liste.findIndex((teil) => teil.id === wahl[g]);
     const neu = { ...wahl, [g]: liste[(i + d + liste.length) % liste.length]!.id };
     setWahl(neu);
     wahlMerken(neu);
@@ -270,7 +264,13 @@ export function Wahlphase({
   }, [wahl, besitz]);
   const werte = wahlWerte(fahrbar);
   const hintergrund = `/kart/laden/${kennung}.webp`;
-  const knopfText = bereit ? (wartetext ?? 'Gleich geht’s los …') : geladen ? (frist !== null ? `Bereit! · ${frist}` : 'Bereit!') : 'Strecke lädt …';
+  const knopfText = bereit
+    ? (wartetext ?? t('kart.gleichLos'))
+    : !geladen
+      ? t('kart.wahl.laedt')
+      : frist !== null
+        ? tf('kart.wahl.bereitFrist', { n: frist })
+        : t('kart.wahl.bereit');
   const melden = (): void => {
     wahlMerken(wahl);
     onBereit(fahrbar);
@@ -285,7 +285,7 @@ export function Wahlphase({
   }, [knapp, geladen, bereit]);
 
   return (
-    <div className={stil.wahlphase} role="dialog" aria-label="Kart wählen">
+    <div className={stil.wahlphase} role="dialog" aria-label={t('kart.wahl.aria')}>
       <img className={stil.grund} src={hintergrund} alt="" onError={(e) => (e.currentTarget.style.display = 'none')} />
       <div className={stil.schleier} />
 
@@ -297,12 +297,12 @@ export function Wahlphase({
       <div className={stil.buehne}>
         <Vorschau wahl={wahl} skin={skin} farbe={farbe} gleiter={fokus === 'gleiter'} />
         <dl className={stil.werte}>
-          {WERTE.map((w) => (
-            <div key={w.k}>
-              <dt>{w.name}</dt>
+          {WERTE.map((k) => (
+            <div key={k}>
+              <dt>{t(`kart.wert.${k}`)}</dt>
               <dd>
                 {Array.from({ length: 7 }, (_, i) => (
-                  <i key={i} data-an={i < balken(werte[w.k]) ? '' : undefined} />
+                  <i key={i} data-an={i < balken(werte[k]) ? '' : undefined} />
                 ))}
               </dd>
             </div>
@@ -318,7 +318,7 @@ export function Wahlphase({
         </div>
 
         {fahrer && fahrer.length > 0 && (
-          <ul className={stil.fahrer} aria-label="Fahrer">
+          <ul className={stil.fahrer} aria-label={t('kart.wahl.fahrer')}>
             {fahrer.map((f, i) => (
               <li key={i} data-bereit={f.bereit ? '' : undefined} data-ich={f.ich ? '' : undefined}>
                 <i style={{ background: f.farbe }} />
@@ -329,11 +329,11 @@ export function Wahlphase({
         )}
 
         {bots && onBots && (
-          <div className={stil.botzeile} role="radiogroup" aria-label="Stärke der Bots">
-            <span className={stil.gruppe}>Bots</span>
+          <div className={stil.botzeile} role="radiogroup" aria-label={t('kart.bots.aria')}>
+            <span className={stil.gruppe}>{t('kart.bots')}</span>
             {BOT_WAHLEN.map((b) => (
-              <button key={b.wert} type="button" role="radio" aria-checked={bots === b.wert} data-an={bots === b.wert ? '' : undefined} onClick={() => onBots(b.wert)}>
-                {b.name}
+              <button key={b} type="button" role="radio" aria-checked={bots === b} data-an={bots === b ? '' : undefined} onClick={() => onBots(b)}>
+                {t(`kart.bots.${b}`)}
               </button>
             ))}
           </div>
@@ -344,7 +344,7 @@ export function Wahlphase({
         <div className={stil.knoepfe}>
           {onZurueck && (
             <button type="button" className={stil.zurueck} onClick={onZurueck}>
-              {zurueckText}
+              {zurueckText ?? t('tisch.zurueck')}
             </button>
           )}
           <button

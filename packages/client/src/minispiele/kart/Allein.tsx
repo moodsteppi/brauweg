@@ -8,6 +8,9 @@
 
 import { useEffect, useState } from 'react';
 
+import { t } from '../../i18n';
+import { tf } from '../../i18n/einsetzen';
+import { cupName, streckenName } from './namen';
 import { type AlleinPlan, ProbeKart } from './ProbeKart';
 import { POKALE, pokaleAbgleichen, pokalFrei, pokalStand, sterneGesamt, vorigerPokal, zufallsStrecken } from './pokal';
 import { STRECKEN } from './strecken';
@@ -39,17 +42,23 @@ export function Allein({ onZurueck }: { onZurueck: () => void }): React.JSX.Elem
   return (
     <div className={stil.seite} style={{ background: 'linear-gradient(rgba(10, 24, 40, 0.35), rgba(10, 24, 40, 0.55)), url(/hub/banner-kart.webp) center / cover, #4f9fe3' }}>
       <div className={stil.blatt}>
-        <p className={stil.oben}>Allein gegen Bots · Sterne {sterneGesamt()} von {POKALE.length * 3}</p>
-        <h1>Pokal oder Einzelrennen</h1>
+        <p className={stil.oben}>{tf('kart.allein.sterne', { n: sterneGesamt(), von: POKALE.length * 3 })}</p>
+        <h1>{t('kart.allein.titel')}</h1>
         <div className={stil.pokalwahl}>
           {POKALE.map((p) => {
             const frei = pokalFrei(p.name);
             const st = pokalStand(p.name);
             return (
               <button key={p.name} type="button" disabled={!frei} data-krone={st.krone ? '' : undefined} onClick={() => waehlen({ strecken: p.zufall ? zufallsStrecken() : p.strecken, pokal: p })}>
-                <b>{p.titel}</b>
-                <small>{p.zufall ? 'Vier zufällige Strecken, keine doppelt' : frei ? p.strecken.map((s) => STRECKEN[s]?.name ?? s).join(' · ') : `Frei mit einem Stern im ${vorigerPokal(p.name)?.titel ?? ''}`}</small>
-                <span aria-label={`${st.sterne} von 3 Sternen`}>
+                <b>{cupName(p.name)}</b>
+                <small>
+                  {p.zufall
+                    ? t('kart.allein.zufall')
+                    : frei
+                      ? p.strecken.map((s) => streckenName(STRECKEN[s] ?? { kennung: s, name: s })).join(' · ')
+                      : tf('kart.allein.gesperrt', { cup: cupName(vorigerPokal(p.name)?.name ?? p.name) })}
+                </small>
+                <span aria-label={tf('kart.sterne', { n: st.sterne })}>
                   {[1, 2, 3].map((n) => (
                     <i key={n} data-an={n <= st.sterne ? '' : undefined} />
                   ))}
@@ -59,17 +68,17 @@ export function Allein({ onZurueck }: { onZurueck: () => void }): React.JSX.Elem
           })}
         </div>
         <p className={`${stil.klein} ${stil.alleinZwischen}`}>
-          Einzelrennen
+          {t('kart.allein.einzel')}
         </p>
         <div className={`${stil.zeitwahl} ${stil.alleinEinzel}`}>
           {EINZEL.map((k) => (
             <button key={k} type="button" onClick={() => waehlen({ strecken: [k] })}>
-              <b>{STRECKEN[k]!.name}</b>
+              <b>{streckenName(STRECKEN[k]!)}</b>
             </button>
           ))}
         </div>
         <button type="button" className={stil.zurueck} onClick={onZurueck}>
-          Zurück
+          {t('tisch.zurueck')}
         </button>
       </div>
     </div>

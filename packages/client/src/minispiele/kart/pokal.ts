@@ -21,9 +21,8 @@ import { api } from '../../api';
 import type { BotWahl } from './rennen';
 
 export interface Pokal {
-  /** Kennung wie im Modul (`bro` → Spielart `cup-bro`). */
+  /** Kennung wie im Modul (`bro` → Spielart `cup-bro`). Der Titel dazu: `cupName` in namen.ts. */
   readonly name: string;
-  readonly titel: string;
   readonly strecken: readonly string[];
   /** Zufallscup: `strecken` ist leer, gezogen wird bei jedem Start neu (`zufallsStrecken`). */
   readonly zufall?: true;
@@ -33,10 +32,10 @@ export const POKALE: readonly Pokal[] = [
   // Robin, 12.12.2026: „einfach 4 zufällige maps als cup“ — und „wie Zufalls Map … der erste der Cups“. Immer frei:
   // Er ist kein Schritt auf dem Weg durch die Pokale (`KETTE`), sondern eine Abwechslung. Seine Sterne zählen für
   // sich (eigener Eintrag `zufall`).
-  { name: 'zufall', titel: 'Zufallscup', strecken: [], zufall: true },
-  { name: 'bro', titel: 'Bro-Cup', strecken: ['burghof', 'wolkeninsel', 'piratenbucht', 'bergwerk'] },
+  { name: 'zufall', strecken: [], zufall: true },
+  { name: 'bro', strecken: ['burghof', 'wolkeninsel', 'piratenbucht', 'bergwerk'] },
   // Dieselbe Reihenfolge wie CUPS.stern im Modul (Robin, 09.12.2026: vier Rennen).
-  { name: 'stern', titel: 'Stern-Cup', strecken: ['sofie', 'weihnachtsmarkt', 'eisberg', 'goettingen'] },
+  { name: 'stern', strecken: ['sofie', 'weihnachtsmarkt', 'eisberg', 'goettingen'] },
 ];
 
 /** Der Weg durch die Pokale: Jeder ist erst mit einem Stern im vorigen frei. Der Zufallscup steht nicht darin. */

@@ -15,11 +15,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { api } from '../../api';
+import { t } from '../../i18n';
+import { tf } from '../../i18n/einsetzen';
 import { figurVonSkin } from '../../spind/skin';
 import { klangWecken } from './klang';
 import { wahlLaden } from './baukasten';
 import { botWahlMerken, gemerkteBotWahl } from './botwahl';
 import { Cupwertung } from './Cupwertung';
+import { cupName, streckenName } from './namen';
 import { type Pokal, POKAL_PUNKTE, pokalEintragen, pokalFolge } from './pokal';
 import { botStaerkeSetzen, type BotWahl, figurenVerteilen, neuesRennen, plaetze, type Rennen, teileSetzen } from './rennen';
 import { Ergebnisliste, type Lenkart, lenkartLaden, querFesthalten, Rennbild, zeilenAusRennen } from './Rennbild';
@@ -62,11 +65,11 @@ export function ProbeKart({ onZurueck, plan }: { onZurueck?: () => void; plan?: 
   const [lenkart, setLenkart] = useState<Lenkart>(lenkartLaden);
   const [lauf, setLauf] = useState(0);
   const [skin, setSkin] = useState(() => figurVonSkin(SKIN_PROBE ? `skin-${SKIN_PROBE}` : null));
-  const [name, setName] = useState('Du');
+  const [name, setName] = useState(() => t('tisch.online.du'));
   /** Für welchen Lauf die Bühne steht; vorher bleibt „Bereit!“ ein Ladebalken. */
   const [geladenLauf, setGeladenLauf] = useState(-1);
   const [botWahl, setBotWahl] = useState(gemerkteBotWahl);
-  const rennen = useRef<Rennen>(neuesRennen(strecke, 'Du', '#3d9a4a', AUTO, skin, wahlLaden(), gemerkteBotWahl()));
+  const rennen = useRef<Rennen>(neuesRennen(strecke, name, '#3d9a4a', AUTO, skin, wahlLaden(), gemerkteBotWahl()));
   // Der eigene Skin fährt. Ohne Anmeldung (Probe) bleibt es beim Start-Pinguin.
   useEffect(() => {
     if (SKIN_PROBE) return;
@@ -142,13 +145,15 @@ export function ProbeKart({ onZurueck, plan }: { onZurueck?: () => void; plan?: 
   const r = rennen.current;
   const platz = plaetze(r)[r.ich] ?? r.fahrer.length;
   const letztes = nr === folge.length - 1;
-  const oben = pokal ? `${pokal.titel} · Rennen ${nr + 1} von ${folge.length}` : `${onZurueck ? 'Allein' : 'Probe'} · ${strecke.plan.runden} Runden · 3 Gegner`;
+  const oben = pokal
+    ? tf('kart.kopf.cup', { cup: cupName(pokal.name), n: nr + 1, von: folge.length })
+    : tf(onZurueck ? 'kart.kopf.allein' : 'kart.kopf.probe', { n: strecke.plan.runden });
 
   return (
     <Rennbild rennen={rennen} lauf={lauf} laeuft={phase === 'rennen'} zeigen={phase !== 'start'} lenkart={lenkart} auto={AUTO} onZiel={imZiel} onGeladen={() => setGeladenLauf(lauf)}>
       {phase === 'start' && (
         <Wahlphase
-          strecke={strecke.plan.name}
+          strecke={streckenName(strecke.plan)}
           ober={oben}
           kennung={strecke.plan.kennung}
           skin={skin}
@@ -171,30 +176,34 @@ export function ProbeKart({ onZurueck, plan }: { onZurueck?: () => void; plan?: 
       {phase === 'ziel' && pokal && cup && (
         <div className={`${stil.blatt} ${stil.cupblatt}`}>
           <p className={stil.oben}>
-            {pokal.titel} · {endstand ? 'Endwertung' : `Nach Rennen ${nr + 1} von ${folge.length}`}
+            {cupName(pokal.name)} · {endstand ? t('kart.endwertung') : tf('kart.nachRennen', { n: nr + 1, von: folge.length })}
           </p>
-          {endstand ? <h1>{endstand.folge[0] === r.ich ? `${pokal.titel} gewonnen!` : `Platz ${endstand.folge.indexOf(r.ich) + 1}`}</h1> : <h1>{platz === 1 ? 'Gewonnen!' : `Platz ${platz}`}</h1>}
+          {endstand ? (
+            <h1>{endstand.folge[0] === r.ich ? tf('kart.cupGewonnen', { cup: cupName(pokal.name) }) : tf('tisch.ende.platz', { platz: endstand.folge.indexOf(r.ich) + 1 })}</h1>
+          ) : (
+            <h1>{platz === 1 ? t('kart.gewonnen') : tf('tisch.ende.platz', { platz })}</h1>
+          )}
           {endstand && <Sterne ergebnis={endstand.ergebnis} />}
           <Cupwertung cup={cup} fahrer={r.fahrer} ich={r.ich} weg={[]} {...(endstand ? { folge: endstand.folge } : {})} />
           {!letztes ? (
             <>
               <button type="button" className={stil.los} onClick={() => neuAufbauen(nr + 1)}>
-                Weiter: {STRECKEN[folge[nr + 1] ?? '']?.name ?? 'nächstes Rennen'}
+                {tf('kart.pokal.weiter', { strecke: streckenName(STRECKEN[folge[nr + 1] ?? ''] ?? BURGHOF_RING) })}
               </button>
               {onZurueck && (
                 <button type="button" className={stil.zurueck} onClick={onZurueck}>
-                  Pokal verlassen
+                  {t('kart.pokal.verlassen')}
                 </button>
               )}
             </>
           ) : (
             <>
               <button type="button" className={stil.los} onClick={nochmal}>
-                Pokal nochmal
+                {t('kart.pokal.nochmal')}
               </button>
               {onZurueck && (
                 <button type="button" className={stil.zurueck} onClick={onZurueck}>
-                  Zurück
+                  {t('tisch.zurueck')}
                 </button>
               )}
             </>
@@ -204,15 +213,15 @@ export function ProbeKart({ onZurueck, plan }: { onZurueck?: () => void; plan?: 
 
       {phase === 'ziel' && !pokal && (
         <div className={stil.blatt}>
-          <p className={stil.oben}>Ziel!</p>
-          <h1>{platz === 1 ? 'Gewonnen!' : `Platz ${platz}`}</h1>
+          <p className={stil.oben}>{t('kart.ziel')}</p>
+          <h1>{platz === 1 ? t('kart.gewonnen') : tf('tisch.ende.platz', { platz })}</h1>
           <Ergebnisliste zeilen={zeilenAusRennen(r)} />
           <button type="button" className={stil.los} onClick={nochmal}>
-            Nochmal
+            {t('kart.nochmal')}
           </button>
           {onZurueck && (
             <button type="button" className={stil.zurueck} onClick={onZurueck}>
-              Zurück
+              {t('tisch.zurueck')}
             </button>
           )}
         </div>
@@ -225,14 +234,14 @@ export function ProbeKart({ onZurueck, plan }: { onZurueck?: () => void; plan?: 
 function Sterne({ ergebnis }: { ergebnis: ReturnType<typeof pokalEintragen> }): React.JSX.Element {
   return (
     <div className={stil.pokalsterne}>
-      <div aria-label={`${ergebnis.sterne} von 3 Sternen`}>
+      <div aria-label={tf('kart.sterne', { n: ergebnis.sterne })}>
         {[1, 2, 3].map((n) => (
           <i key={n} data-an={n <= ergebnis.sterne ? '' : undefined} style={{ '--i': n } as React.CSSProperties} />
         ))}
       </div>
-      {ergebnis.krone && <p>Krone! Gold gegen schwere Bots.</p>}
-      {!ergebnis.krone && ergebnis.mehr && <p>Neuer Rekord für diesen Pokal.</p>}
-      {ergebnis.frei && <p data-frei="">{ergebnis.frei.titel} freigeschaltet!</p>}
+      {ergebnis.krone && <p>{t('kart.pokal.krone')}</p>}
+      {!ergebnis.krone && ergebnis.mehr && <p>{t('kart.pokal.rekord')}</p>}
+      {ergebnis.frei && <p data-frei="">{tf('kart.pokal.frei', { cup: cupName(ergebnis.frei.name) })}</p>}
     </div>
   );
 }
