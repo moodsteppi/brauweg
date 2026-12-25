@@ -441,7 +441,7 @@ export function Partykiste({
             <span>
               <strong>{tz('menue.einstellungen')}</strong>
               <small>
-                {tz(trinkmodus ? 'menue.stand.trinken' : 'menue.stand.ohne', { n: runden, haerte: haerteName(haerte) })}
+                {tz(trinkmodus ? 'menue.stand.trinken' : 'menue.stand.ohne', { n: runden, haerte: haerteName(haerte) ?? '' })}
               </small>
             </span>
             <span className="hb-pf" aria-hidden="true">
