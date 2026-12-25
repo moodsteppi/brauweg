@@ -5,7 +5,7 @@
 import type { Object3D } from 'three';
 
 import { hoeheAuf, obersteFlaeche } from '@brauweg/schuhkarton-kern/jagd/arena';
-import type { AlienSicht, Punkt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { AlienSicht, Flaeche, Punkt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { ALIEN, KLOPFEN, SCHUETTELN, WIRKUNG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import type { Alien, Jagdgesten } from './modelle/auswahl';
@@ -29,7 +29,7 @@ const FEST = /^(greifen|fehlgriff|klopfen)/;
 /** So schnell gleitet die gezeigte Hand ihrem Ort nach (m/s); etwas flinker als im Kern, damit sie nie hinterherhinkt. */
 const HANDWEG = ALIEN.handTempo * 1.2;
 
-export const hoeheUnter = (p: Punkt): number => { const f = obersteFlaeche(p.x, p.z); return f ? hoeheAuf(f, p.x, p.z) : 0; };
+export const hoeheUnter = (p: Punkt, gebaut: readonly Flaeche[] = []): number => { const f = obersteFlaeche(p.x, p.z, gebaut); return f ? hoeheAuf(f, p.x, p.z) : 0; };
 
 export class Alienfuehrung {
   private ist = 'frei';
@@ -55,11 +55,12 @@ export class Alienfuehrung {
     this.ort = null;
   }
 
-  stelle(a: AlienSicht, zeit: number, hand: Punkt, dt: number): void {
+  /** `gebaut`: die Flächen der Bauwerke, damit die Hand auf dem Dach liegt und nicht darin steckt. */
+  stelle(a: AlienSicht, zeit: number, hand: Punkt, dt: number, gebaut: readonly Flaeche[] = []): void {
     this.uhr += dt;
     for (const [id, bis] of this.faellt) if (this.uhr >= bis) this.faellt.delete(id);
     this.stellePflicht(a);
-    const soll = gesteAus(a), p = { x: hand.x, y: hoeheUnter(hand), z: hand.z };
+    const soll = gesteAus(a), p = { x: hand.x, y: hoeheUnter(hand, gebaut), z: hand.z };
     if (soll !== this.ist) this.wechsle(a, soll, zeit, p);
     if (soll === 'fort') { this.ort = null; return; }
     this.gesten.fuehren(p);

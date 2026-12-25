@@ -3,17 +3,18 @@ import { Group, Mesh, MeshToonMaterial, Object3D, PerspectiveCamera, Vector3, ty
 import { describe, expect, it, vi } from 'vitest';
 
 import { FEST } from '@brauweg/schuhkarton-kern/jagd/arena';
-import type { AlienSicht, BauwerkArt, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { AlienSicht, BauwerkArt, Flaeche, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { Alienfuehrung, gesteAus, type Buehne } from './alienfuehrung';
-import { Bauplatz } from './bauplatz';
-import { haltungAus, kletterArt } from './figuren';
+import { Bauplatz, hubIn } from './bauplatz';
+import { Figuren, haltungAus, kletterArt } from './figuren';
 import { Freiblick, mitFreiblick } from './freiblick';
 import { Alienkamera } from './kamera';
 import { JAGDMODELLE } from './modelle/auswahl';
 import { BAUWERKARTEN, ZERFALLDAUER } from './modelle/bauwerke';
 import { Jagdvorrat } from './modelle/vorrat';
 import { Pflichtblende } from './pflichtblende';
+import type { Ablaufbild } from './spielablauf';
 
 describe('Pflichtblende', () => {
   const lauf = (b: Pflichtblende, n: number, fort: boolean, stufe: 'geht' | 'weg' | 'kommt' | null) => { let da = true; for (let i = 0; i < n; i++) da = b.bild(1 / 60, fort, stufe); return da; };
@@ -68,7 +69,7 @@ describe('Alien führen', () => {
     let glas: { x: number; z: number } | null = null;
     const b: Buehne = { figur: (id) => figuren.get(id) ?? null, wagen: () => new Object3D(), glasVon: () => glas, bauwerk: () => null, wackle: () => undefined };
     const f = new Alienfuehrung(modell as never, gesten as never, b);
-    return { f, getan, figuren, modell, insGlas: () => { glas = { x: 1, z: 13 }; }, zeige: (a: AlienSicht, dt = 0.05) => f.stelle(a, 10, a.hand, dt) };
+    return { f, getan, figuren, modell, insGlas: () => { glas = { x: 1, z: 13 }; }, zeige: (a: AlienSicht, dt = 0.05, gebaut: readonly Flaeche[] = []) => f.stelle(a, 10, a.hand, dt, gebaut) };
   }
   it('hat für jede Tätigkeit ein Wort, und die Pflicht geht vor', () => {
     expect(gesteAus(alien())).toBe('frei');
@@ -106,6 +107,16 @@ describe('Alien führen', () => {
     expect(s.f.ort!.x).toBeGreaterThan(8);
     for (let i = 0; i < 20; i++) s.zeige(alien({ hand: dort }));
     expect(s.f.ort!.x).toBeCloseTo(16);
+  });
+  it('über einem Pappdach liegt die Hand auf dem Dach, über einer Rampe auf deren Schräge', () => {
+    const dach: Flaeche = { id: 'bauwerk-1', x: 8, z: 7, b: 2.4, t: 2.4, y: 1.7, dicke: 0.15, deckt: true, bauwerk: 1 };
+    const rampe: Flaeche = { id: 'bauwerk-2', x: 12, z: 10, b: 3.6, t: 1.1, y: 2.5, dicke: 0, deckt: false, bauwerk: 2, schraege: { achse: 'x', y1: 0 } };
+    const s = stelle();
+    s.zeige(alien(), 0.05, [dach, rampe]);
+    expect(s.f.ort!.y).toBeCloseTo(1.7);
+    s.f.neu();
+    s.zeige(alien({ hand: { x: 12, y: 3, z: 10 } }), 0.05, [dach, rampe]);
+    expect(s.f.ort!.y).toBeCloseTo(1.25);
   });
   it('meldet dem Modell jede Stufe einmal und lässt die Hand los, wenn es geht', () => {
     const s = stelle();
@@ -147,6 +158,33 @@ describe('Bauplatz', () => {
       expect(b.gruppe.children).toHaveLength(0);
     }
   });
+  describe('Ballonkorb', () => {
+    const boden = { x: 4, y: 2.5, z: 6, viertel: 2 as const, hoehe: 5 };
+    const korb = (hub: number, id = 7): Sicht => sicht({ bauwerke: [{ id, art: 'ballonkorb', ort: boden, hub, wackelt: 0 }] });
+    const zeige = (b: Bauplatz, von: Sicht, bis: Sicht, t: number, neu = bis): void => b.stelle(neu, 0.016, false, (w) => hubIn({ von, bis, t }, w));
+    const hoehe = (b: Bauplatz): number => b.gruppe.children[0]!.position.y;
+
+    it('steht auf seiner Höhe und gleitet zwischen zwei Sichten', () => {
+      const { b } = bau();
+      b.stelle(korb(3), 0.016, false);
+      expect(hoehe(b)).toBeCloseTo(5.5);
+      const hoehen = [0, 0.25, 0.5, 1].map((t) => { zeige(b, korb(3), korb(3.07), t); return hoehe(b); });
+      hoehen.forEach((h, i) => expect(h).toBeCloseTo([5.5, 5.5175, 5.535, 5.57][i]!));
+    });
+    it('zerfällt, wo er war, und der nächste an derselben Stelle beginnt unten', () => {
+      const { b, zustaende } = bau();
+      zeige(b, korb(4), korb(4), 1);
+      zeige(b, korb(4), korb(4), 1, sicht({}));
+      expect(zustaende.at(-1)).toBe('zerbricht');
+      expect(hoehe(b)).toBeCloseTo(6.5);
+      b.stelle(sicht({ baustellen: [{ id: 8, art: 'ballonkorb', ort: boden, fortschritt: 0, drin: {} }] }), ZERFALLDAUER, false);
+      expect(b.gruppe.children).toHaveLength(1);
+      expect(hoehe(b)).toBeCloseTo(2.5);
+      // Die angezeigten Sichten hinken der neuesten nach und kennen ihn noch nicht.
+      zeige(b, sicht({}), sicht({}), 1, korb(0.07, 9));
+      expect(hoehe(b)).toBeCloseTo(2.5);
+    });
+  });
   it('der Geist wechselt das Modell nur mit der Art', () => {
     const { b, lager, zustaende } = bau();
     b.geist({ art: 'leiter', ort, passt: true });
@@ -156,6 +194,24 @@ describe('Bauplatz', () => {
     expect(lager.nimm).toHaveBeenCalledTimes(2);
     expect(lager.gib).toHaveBeenCalledTimes(2);
     expect(zustaende).toEqual(['geist_passt', 'geist_passt_nicht', 'geist_passt']);
+  });
+});
+
+describe('Schattenfleck im Sprung', () => {
+  it('liegt auf dem gebauten Dach und nicht auf dem Boden darunter', () => {
+    const v = new Jagdvorrat('niedrig');
+    while (v.schritt());
+    const f = new Figuren(v.menschen, 'niedrig');
+    const m = { id: 1, x: 8, y: 2.3, z: 7, winkel: 0, tempo: 0, vy: 1, amBoden: false, zustand: 'springt', klettertAn: null, haende: null, imGlas: null, blinkt: false, zeichen: null };
+    const s = { ich: { mensch: null }, menschen: [m], glaeser: [] } as unknown as Sicht;
+    const dach: Flaeche = { id: 'bauwerk-1', x: 8, z: 7, b: 2.4, t: 2.4, y: 1.7, dicke: 0.15, deckt: true, bauwerk: 1 };
+    const hoehe = (gebaut: readonly Flaeche[]): number => {
+      f.stelle({ von: s, bis: s, neu: s, t: 1, eigen: null } as unknown as Ablaufbild, 0.016, () => false, () => 'leiter', () => null, true, gebaut);
+      return f.flecken[0]![1];
+    };
+    expect(hoehe([])).toBe(0);
+    expect(hoehe([dach])).toBeCloseTo(1.7);
+    f.entsorgen(); v.entsorgen();
   });
 });
 

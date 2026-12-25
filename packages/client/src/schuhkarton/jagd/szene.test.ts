@@ -64,7 +64,7 @@ const halter = (): HTMLElement => {
 };
 function buehne(rolle: 'alien' | 'mensch', aendere: (s: Sicht) => void = () => undefined) {
   const sitz = rolle === 'alien' ? 0 : 1, r = new Runde({ startwert: 7, sitze: [{ rolle: 'alien', name: 'A', bot: false }, { rolle: 'mensch', name: 'M', bot: false }] });
-  const ablauf = new Spielablauf(() => undefined);
+  const ablauf = new Spielablauf((a) => { r.handeln(sitz, a); });
   let zeit = 1000;
   vi.spyOn(performance, 'now').mockImplementation(() => zeit);
   const alt = new Szene({ halter: halter(), guete: 'niedrig', rolle, ablauf });
@@ -141,6 +141,34 @@ describe('Umschalten der Güte', () => {
     neu.uebernimm(b.alt);
     const erstes = fuehre.mock.calls[0]![0];
     expect(Math.hypot(erstes.x - vorher.x, erstes.z - vorher.z)).toBeLessThan(0.1);
+  });
+});
+
+describe('Ballonkorb', () => {
+  const ORT = { x: 8, y: 0, z: 6.5, viertel: 0, hoehe: 0 };
+  const mitKorb = (hub: () => number) => (s: Sicht): void => { s.bauwerke = [{ id: 7, art: 'ballonkorb', ort: ORT, pauseBis: 0, hub: hub(), wackelt: 0 }] as unknown as Sicht['bauwerke']; };
+  const hoehe = (s: Szene): number => (s as unknown as { bauplatz: { gruppe: Object3D } }).bauplatz.gruppe.children[0]!.position.y;
+
+  it('steigt im Bild mit, in Bildern zwischen zwei Sichten auch dazwischen', () => {
+    let hub = 0;
+    const b = buehne('alien', mitKorb(() => (hub += 0.07)));
+    b.bild(b.alt, 30);
+    const vorher = hoehe(b.alt), jetzt = performance.now() + (DT * 1000) / 2;
+    expect(vorher).toBeGreaterThan(1);
+    expect(vorher).toBeLessThanOrEqual(hub);
+    vi.spyOn(performance, 'now').mockImplementation(() => jetzt);
+    (b.alt as unknown as { zeichne(ms: number): void }).zeichne(jetzt);
+    expect(hoehe(b.alt) - vorher).toBeGreaterThan(0.02);
+    expect(hoehe(b.alt) - vorher).toBeLessThan(0.05);
+  });
+  it('der Finger auf dem schwebenden Korb führt die Hand dorthin', () => {
+    const b = buehne('alien', mitKorb(() => 3)), fuehre = vi.spyOn(b.ablauf, 'fuehre');
+    b.bild(b.alt, 5);
+    for (let i = 0; i < 60; i++) { b.alt.zeige({ ...b.alt.aufSchirm({ x: ORT.x, y: 3, z: ORT.z })!, greift: false }); b.bild(b.alt); }
+    const ziel = fuehre.mock.lastCall![0];
+    expect(Math.hypot(ziel.x - ORT.x, ziel.z - ORT.z)).toBeLessThan(0.05);
+    // Auch die gezeigte Hand liegt in dieser Höhe und nicht am Boden.
+    expect((b.alt as unknown as { alien: { ort: { y: number } } }).alien.ort.y).toBeCloseTo(3);
   });
 });
 
