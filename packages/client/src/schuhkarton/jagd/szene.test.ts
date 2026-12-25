@@ -170,6 +170,16 @@ describe('Ballonkorb', () => {
     // Auch die gezeigte Hand liegt in dieser Höhe und nicht am Boden.
     expect((b.alt as unknown as { alien: { ort: { y: number } } }).alien.ort.y).toBeCloseTo(3);
   });
+  it('abgerissen wird er in der Höhe, in der er schwebt', () => {
+    let reisst = false;
+    const korb = mitKorb(() => 3), b = buehne('alien', (s) => { korb(s); if (reisst) s.alien.reisst = { bauwerk: 7 } as Sicht['alien']['reisst']; });
+    b.bild(b.alt, 3);
+    const abreissen = vi.spyOn((b.alt as unknown as { gesten: { abreissen(...a: unknown[]): void } }).gesten, 'abreissen');
+    reisst = true;
+    b.bild(b.alt, 5);
+    expect(abreissen).toHaveBeenCalledTimes(1);
+    expect(abreissen).toHaveBeenCalledWith({ x: ORT.x, y: 4, z: ORT.z }, { boden: 3 });
+  });
 });
 
 describe('Wer schon entkommen ist', () => {
