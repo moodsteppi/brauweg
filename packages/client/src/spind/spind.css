@@ -569,7 +569,8 @@
 
 .sp .sp-reiter {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  /* Nie schmaler als der Name: „Table emotes“ stand sonst am Handy über den Rand der Platte. */
+  grid-template-columns: repeat(4, minmax(min-content, 1fr));
   gap: 4px;
   padding: 8px 8px 4px;
 }
