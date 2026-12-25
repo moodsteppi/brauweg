@@ -22,7 +22,7 @@
 import { t } from '../../../i18n';
 import { tf } from '../../../i18n/einsetzen';
 import { GEGENSTAENDE } from './laden';
-import { mitTextenJe, prozent, ziffern } from './texte';
+import { type Zahlen, mitTextenJe, prozent, ziffern } from './texte';
 
 export type Element = 'eis' | 'feuer' | 'blitz' | 'tier' | 'erde' | 'dunkel';
 export const ELEMENT_REIHE: readonly Element[] = ['eis', 'feuer', 'blitz', 'tier', 'erde', 'dunkel'];
@@ -34,7 +34,7 @@ export interface Elementinfo {
   readonly kurz: string;
 }
 
-export const ELEMENTE: Readonly<Record<Element, Elementinfo>> = mitTextenJe<Element, { farbe: string }, 'name' | 'kurz'>(
+export const ELEMENTE: Readonly<Record<Element, Elementinfo>> = mitTextenJe<Element, { farbe: string; zahlen?: Zahlen }, 'name' | 'kurz'>(
   {
     eis: { farbe: '#8fd8ff' },
     feuer: { farbe: '#ff7a3d' },
