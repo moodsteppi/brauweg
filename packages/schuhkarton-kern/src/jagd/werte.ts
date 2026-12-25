@@ -1,7 +1,7 @@
 /**
  * Alle Spielzahlen der Fangjagd an EINER Stelle; die Maße der Arena stehen in arena.ts. Wer eine Zahl in eine Regeldatei
  * schreibt, macht sie für das Ausbalancieren unsichtbar. Eingestellt sind sie mit Bots, noch
- * nicht mit Leuten: Menschen gewinnen dort 45 bis 55 %. Wer hier dreht, misst vorher und nachher (test/jagd-ausgleich-simulation.ts).
+ * nicht mit Leuten: Menschen gewinnen dort 44 bis 56 %, je nach Besetzung. Wer hier dreht, misst vorher und nachher (test/jagd-ausgleich-simulation.ts).
  */
 import type { BauwerkArt, Farbe, Form, GrossTeil, KleinTeil, Menschenzahl, Muster, SpielArt, TeilArt, Teilzahl, Zahlen } from './typen.js';
 
@@ -13,7 +13,8 @@ export const EREIGNISSE_MERKEN = 200;
 
 export const RUNDE = { dauer: 360, endspurt: 60, /** Nachschub im Endspurt so viel schneller. */ endspurtFaktor: 2 } as const;
 
-const JE_ZAHL: Record<Menschenzahl, Omit<Zahlen, 'menschen'>> = {
+/** Je Besetzung. Exportiert, damit das Messwerkzeug auch diese Zahlen für einen Lauf umstellen kann. */
+export const JE_ZAHL: Record<Menschenzahl, Omit<Zahlen, 'menschen'>> = {
   1: { muessenEntkommen: 1, glasDauer: 12 },
   2: { muessenEntkommen: 1, glasDauer: 25 },
   3: { muessenEntkommen: 2, glasDauer: 25 },
@@ -110,14 +111,14 @@ export const LAGER = {
   /**
    * Ab dieser Sekunde kommen diese Arten dazu. Am Anfang nur vier, damit die erste Leiter nach 30 bis 50 s möglich ist. Feder
    * und Ballon folgen bald, damit es neben ihr weitere Wege nach oben gibt. Der Haken kommt spät, denn das Hakenseil ist der
-   * kürzeste Weg hinaus: Bei 75 s hing es zu zweit an vier von fünf Fluchten, und die Runde war nach 156 s vorbei. Viel später
-   * darf er nicht kommen: Bei 200 s war ein einzelner Bot bis dahin mit voller Tasche und sechs halben Baustellen
+   * kürzeste Weg hinaus: Bei 75 s hing es zu zweit an vier von fünf Fluchten, bei 125 s zu dritt noch an zwei von dreien.
+   * Viel später darf er nicht kommen: Bei 200 s war ein einzelner Bot bis dahin mit voller Tasche und sechs halben Baustellen
    * festgefahren und kam auch ohne Alien nur in jeder dritten Runde hinaus.
    */
   stufen: [
     { ab: 0, teile: ['brett', 'schnur', 'klammer', 'klebeband'] },
     { ab: 40, teile: ['feder', 'ballon'] },
-    { ab: 125, teile: ['haken', 'batterie'] },
+    { ab: 140, teile: ['haken', 'batterie'] },
   ] as readonly { ab: number; teile: readonly TeilArt[] }[],
   /** Auf diese Arten wartet niemand länger. */
   dringend: ['brett', 'schnur'] as readonly TeilArt[],
@@ -158,10 +159,13 @@ export const BAUEN = {
   doppeldruck: 1,
 } as const;
 
-/** Teile, Bauzeit und wie lange das Alien zum Abreißen braucht. */
+/**
+ * Teile, Bauzeit und wie lange das Alien zum Abreißen braucht. Am Seil hängt gut die Hälfte aller Fluchten, zu dritt mehr.
+ * Deshalb baut man es länger als die Leiter.
+ */
 export const BAUWERK: Record<BauwerkArt, { teile: Teilzahl; bauzeit: number; abreissen: number }> = {
   leiter: { teile: { brett: 2, schnur: 1 }, bauzeit: 4, abreissen: 1.5 },
-  hakenseil: { teile: { haken: 1, schnur: 2 }, bauzeit: 4, abreissen: 0.8 },
+  hakenseil: { teile: { haken: 1, schnur: 2 }, bauzeit: 5.5, abreissen: 0.8 },
   sprungfeder: { teile: { feder: 1, klebeband: 1 }, bauzeit: 2, abreissen: 0.8 },
   rampe: { teile: { brett: 3, klammer: 2 }, bauzeit: 6, abreissen: 2.5 },
   ballonkorb: { teile: { ballon: 2, schnur: 1 }, bauzeit: 5, abreissen: 0.6 },
@@ -231,7 +235,8 @@ export const SCHUETTELN = { pause: 60, ankuendigung: 1.5, dauer: 2 } as const;
 export const WEG = {
   /** Sekunden bis zum ersten Ruf und nach jeder Rückkehr bis zum nächsten. */
   ersterRuf: { von: 50, bis: 65 },
-  naechsterRuf: { von: 45, bis: 60 },
+  /** Mit 45 bis 60 fiel über die Hälfte der Fluchten in die Zeit ohne Alien. Seltener weg heißt mehr Fluchten unter seinen Augen. */
+  naechsterRuf: { von: 55, bis: 75 },
   /** In so vielen letzten Sekunden der Runde ruft nichts mehr. */
   keinRufVorEnde: 40,
   dauer: { ruf: 4, geht: 2, kommt: 2.5 },
