@@ -52,6 +52,7 @@ export default {
   'poker.warten.aktiv': '{n} players at the tables right now',
 
   'poker.du': 'You',
+  'poker.auswertung.du': '(you)',
   'poker.platz': 'Seat {nr}',
   'poker.duBistDran': 'Your turn',
   'poker.ueberlegt': '{name} is thinking…',

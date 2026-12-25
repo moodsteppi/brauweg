@@ -13421,7 +13421,7 @@ main.auth > .muted {
    ihn sonst doppelt (`-webkit-touch-callout` kennt nur iOS-WebKit). */
 @supports (-webkit-touch-callout: none) {
   .anbieter-nachfrage input[type='date'][data-leer]::before {
-    content: 'TT.MM.JJJJ';
+    content: attr(data-leer);
     opacity: 0.5;
   }
   .anbieter-nachfrage input[type='date'][data-leer]:focus::before { content: ''; }
@@ -13787,7 +13787,7 @@ html.tablet.tablet-quer {
   animation-delay: var(--zeile-ab, 0ms);
 }
 .poker-auswertung li[data-sieger] { animation: poker-auswertung-zeile 320ms ease-out both var(--zeile-ab, 0ms), poker-auswertung-sieger 500ms ease-out forwards var(--sieger-ab, 1400ms); }
-.poker-auswertung li[data-ich] .poker-auswertung-name::after { content: ' (du)'; opacity: 0.6; font-weight: 600; }
+.poker-auswertung li[data-ich] .poker-auswertung-name::after { content: ' ' attr(data-du); opacity: 0.6; font-weight: 600; }
 .poker-auswertung-name { grid-area: name; font: 800 13px/1.2 system-ui; }
 .poker-auswertung-karten { grid-area: karten; display: flex; gap: 3px; flex-wrap: wrap; }
 .poker-auswertung-gezogen { margin-left: 6px; }

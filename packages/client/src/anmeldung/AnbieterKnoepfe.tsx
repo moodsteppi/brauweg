@@ -644,7 +644,7 @@ function GeburtstagNachfrage({
             ref={datumFeld}
             type="date"
             value={datum}
-            data-leer={datum === '' ? '' : undefined}
+            data-leer={datum === '' ? t('anmeldung.nachfrage.datumLeer') : undefined}
             onChange={(e) => setDatum(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
