@@ -13,7 +13,7 @@ import { BAUWERK, BAUWERKE, KLETTERN } from '@brauweg/schuhkarton-kern/jagd/wert
 import { KLETTERABSTAND, SPROSSE } from '../../modelle/mensch/klettern';
 import type { Guete } from '../../modelle/schnittstellen';
 import { griffversatz } from '../figuren';
-import { baueBauwerk, BAUWERKLAGEN, ZERFALLDAUER, type Bauangaben, type Bauwerkmodell } from './bauwerke';
+import { baueBauwerk, BAUWERKLAGEN, ZERFALLDAUER, zerfalldauer, type Bauangaben, type Bauwerkmodell } from './bauwerke';
 
 const GUETEN: Guete[] = ['hoch', 'niedrig'];
 const DREIECKE: Record<Guete, number> = { hoch: 4500, niedrig: 2600 };
@@ -210,6 +210,24 @@ describe('Lagen', () => {
     // Hinter der Kante steht die Wand; dahinter wäre ein Bruchstück einfach verschluckt.
     if (AN_DER_KANTE.includes(art)) expect(kasten(m).min.z).toBeGreaterThan(-0.02);
     laufe(m, ZERFALLDAUER * 0.31);
+    expect(netze(m)).toHaveLength(0);
+  });
+
+  it.each([2.5, 7.5])('ein Ballonkorb in %s m Höhe fällt in Stücken bis auf den Boden darunter', (tiefe) => {
+    const m = fertig('ballonkorb'), dauer = zerfalldauer(tiefe);
+    laufe(m, 0.5);
+    m.zustand('zerbricht', { tiefe });
+    laufe(m, 1 / 60);
+    expect(kasten(m).max.y).toBeGreaterThan(1);
+    for (let t = 0; t < dauer - 0.45; t += 0.1) {
+      laufe(m, 0.1);
+      // Läge ein Stück außerhalb, verschwände der ganze Haufen, sobald der Korb oben aus dem Bild ist.
+      const { boundingSphere } = netze(m)[0]!;
+      expect(ecken(m).every((p) => boundingSphere!.containsPoint(p)), `nach ${t.toFixed(1)} s`).toBe(true);
+    }
+    expect(kasten(m).max.y).toBeLessThan(0.9 - tiefe);
+    expect(kasten(m).min.y).toBeGreaterThan(-0.02 - tiefe);
+    laufe(m, 0.5);
     expect(netze(m)).toHaveLength(0);
   });
 

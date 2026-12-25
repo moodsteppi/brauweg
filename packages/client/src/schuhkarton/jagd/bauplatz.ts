@@ -5,13 +5,13 @@ import type { BauOrt, BauwerkArt, BauwerkSicht, Sicht } from '@brauweg/schuhkart
 
 import { mische } from '../abgleich';
 import type { Bauwerkmodell } from './modelle/auswahl';
-import { ZERFALLDAUER } from './modelle/bauwerke';
+import { zerfalldauer } from './modelle/bauwerke';
 
 export interface Bauwerklager {
   nimm(art: BauwerkArt, hoehe?: number): Bauwerkmodell;
   gib(art: BauwerkArt, hoehe: number | undefined, m: Bauwerkmodell): void;
 }
-interface Stelle { modell: Bauwerkmodell; art: BauwerkArt; ort: BauOrt; hoehe: number | undefined; id: number; faellt: number; da: boolean }
+interface Stelle { modell: Bauwerkmodell; art: BauwerkArt; ort: BauOrt; hoehe: number | undefined; id: number; hub: number; faellt: number; da: boolean }
 
 /** Diese lehnen an einer Kante und richten sich nach deren Höhe. */
 const AN_DER_KANTE: ReadonlySet<BauwerkArt> = new Set(['leiter', 'hakenseil', 'rampe']);
@@ -40,15 +40,16 @@ export class Bauplatz {
   stelle(s: Sicht, dt: number, frisch: boolean, hub: (b: BauwerkSicht) => number = (b) => b.hub): void {
     for (const e of this.stellen.values()) e.da = false;
     for (const b of s.baustellen) this.hole(b.id, b.art, b.ort, 0).modell.zustand(b.fortschritt > 0 ? 'im_bau' : 'baustelle', { eingelegt: b.drin, fortschritt: b.fortschritt });
-    // Was gleich zerfällt, fehlt hier und bleibt damit auf seiner letzten Höhe.
+    // Was gleich zerfällt, fehlt hier und behält damit seine letzte Höhe. Von dort fallen die Stücke.
     for (const b of s.bauwerke) this.hole(b.id, b.art, b.ort, hub(b)).modell.zustand(b.wackelt > 0 ? 'wackelt' : 'fertig', { fortschritt: b.wackelt });
     for (const [k, e] of this.stellen) {
       if (e.da) { e.modell.aktualisieren(dt); continue; }
       this.stellen.delete(k);
       // Nach einer Lücke im Bild (das Alien war weg) ist es längst zerfallen.
       if (frisch) { this.zurueck(e); continue; }
-      e.modell.zustand('zerbricht');
-      e.faellt = ZERFALLDAUER;
+      // Gerade unter dem Korb ist bis zu seiner Baustelle Platz, sonst hätte er dort nicht gepasst. Was weiter zur Seite fliegt, achtet nicht auf Plattformen.
+      e.modell.zustand('zerbricht', { tiefe: e.hub });
+      e.faellt = zerfalldauer(e.hub);
       this.truemmer.push(e);
     }
     for (let i = this.truemmer.length - 1; i >= 0; i--) {
@@ -76,6 +77,7 @@ export class Bauplatz {
     let e = this.stellen.get(k);
     if (!e) this.stellen.set(k, (e = this.neu(id, art, ort)));
     e.id = id;
+    e.hub = hub;
     e.modell.gruppe.position.y = ort.y + hub;
     e.da = true;
     return e;
@@ -85,7 +87,7 @@ export class Bauplatz {
     this.beimHinstellen(modell.gruppe);
     this.gruppe.add(modell.gruppe);
     setze(modell.gruppe, ort);
-    return { modell, art, ort, hoehe, id, faellt: 0, da: true };
+    return { modell, art, ort, hoehe, id, hub: 0, faellt: 0, da: true };
   }
   private zurueck(e: Stelle): void {
     e.modell.gruppe.removeFromParent();

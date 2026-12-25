@@ -12,7 +12,7 @@ import { Figuren, haltungAus, kletterArt } from './figuren';
 import { Freiblick, mitFreiblick } from './freiblick';
 import { Alienkamera } from './kamera';
 import { JAGDMODELLE } from './modelle/auswahl';
-import { ZERFALLDAUER } from './modelle/bauwerke';
+import { ZERFALLDAUER, zerfalldauer, type Bauangaben } from './modelle/bauwerke';
 import { Jagdvorrat } from './modelle/vorrat';
 import { Pflichtblende } from './pflichtblende';
 import type { Ablaufbild } from './spielablauf';
@@ -132,11 +132,11 @@ describe('Alien führen', () => {
 describe('Bauplatz', () => {
   const ort = { x: 4, y: 0, z: 6, viertel: 2 as const, hoehe: 2.5 };
   function bau() {
-    const zustaende: string[] = [], lager = {
-      nimm: vi.fn(() => ({ gruppe: new Group(), zustand: (n: string) => zustaende.push(n), aktualisieren: () => undefined, benutzen: () => undefined, entsorgen: () => undefined }) as never),
+    const zustaende: string[] = [], tiefen: unknown[] = [], lager = {
+      nimm: vi.fn(() => ({ gruppe: new Group(), zustand: (n: string, a?: Bauangaben) => { zustaende.push(n); if (n === 'zerbricht') tiefen.push(a?.tiefe); }, aktualisieren: () => undefined, benutzen: () => undefined, entsorgen: () => undefined }) as never),
       gib: vi.fn(),
     };
-    return { b: new Bauplatz(lager), lager, zustaende };
+    return { b: new Bauplatz(lager), lager, zustaende, tiefen };
   }
   const sicht = (m: object): Sicht => ({ baustellen: [], bauwerke: [], ...m }) as unknown as Sicht;
   it('aus der Baustelle wird dasselbe Modell fertig, obwohl die Nummer wechselt', () => {
@@ -172,13 +172,17 @@ describe('Bauplatz', () => {
       const hoehen = [0, 0.25, 0.5, 1].map((t) => { zeige(b, korb(3), korb(3.07), t); return hoehe(b); });
       hoehen.forEach((h, i) => expect(h).toBeCloseTo([5.5, 5.5175, 5.535, 5.57][i]!));
     });
-    it('zerfällt, wo er war, und der nächste an derselben Stelle beginnt unten', () => {
-      const { b, zustaende } = bau();
+    it('zerfällt, wo er war, fällt bis auf seine Baustelle, und der nächste dort beginnt unten', () => {
+      const { b, zustaende, tiefen } = bau();
       zeige(b, korb(4), korb(4), 1);
       zeige(b, korb(4), korb(4), 1, sicht({}));
       expect(zustaende.at(-1)).toBe('zerbricht');
       expect(hoehe(b)).toBeCloseTo(6.5);
-      b.stelle(sicht({ baustellen: [{ id: 8, art: 'ballonkorb', ort: boden, fortschritt: 0, drin: {} }] }), ZERFALLDAUER, false);
+      expect(tiefen).toEqual([4]);
+      // Aus vier Metern fällt es länger, als ein Haufen am Boden zu sehen ist.
+      b.stelle(sicht({}), ZERFALLDAUER, false);
+      expect(b.gruppe.children).toHaveLength(1);
+      b.stelle(sicht({ baustellen: [{ id: 8, art: 'ballonkorb', ort: boden, fortschritt: 0, drin: {} }] }), zerfalldauer(4) - ZERFALLDAUER, false);
       expect(b.gruppe.children).toHaveLength(1);
       expect(hoehe(b)).toBeCloseTo(2.5);
       // Die angezeigten Sichten hinken der neuesten nach und kennen ihn noch nicht.

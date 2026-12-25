@@ -3,7 +3,7 @@
  * Körper und Griffe hat, ob Zug und Wand sich verhalten und was alles kostet. Verglichen wird die fertige Geometrie mit dem
  * Kern und nie eine Zahl mit einer Zahl: Eine Abschrift bliebe grün, während man an Unsichtbares stößt.
  */
-import { Box3, Vector3, type SkinnedMesh } from 'three';
+import { Box3, SkinnedMesh, Vector3 } from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
@@ -297,10 +297,17 @@ describe('Nachschub', () => {
     for (const p of e) expect(Math.hypot(p.x - AUTOMAT.x, p.z - AUTOMAT.z)).toBeLessThan(AUTOMAT.b * 0.62);
   });
 
-  it('das Glas ist kleiner gezeichnet als sein Körper, damit niemand mit dem Bauch in der Folie steckt', () => {
-    const { masse } = merke(baueGlas({ guete: 'niedrig' }));
-    expect(GLASMASS.radius - masse.b / 2).toBeCloseTo(0.1, 2);
-    expect(GLASMASS.hoehe - masse.h).toBeCloseTo(0.38, 2);
+  it.each(GUETEN)('das Glas ist kleiner gezeichnet als sein Körper, damit niemand mit dem Bauch in der Folie steckt (%s)', (guete) => {
+    const m = merke(baueGlas({ guete })), alle: Vector3[] = [];
+    // Geschlossen: Aufgeklappt ragt der Deckel mit Absicht hinten über den Rand.
+    m.zustand('besetzt');
+    m.gruppe.updateMatrixWorld(true);
+    m.gruppe.traverse((o) => {
+      if (o instanceof SkinnedMesh) for (let i = 0; i < o.geometry.getAttribute('position').count; i++) alle.push(o.getVertexPosition(i, new Vector3()).applyMatrix4(o.matrixWorld));
+    });
+    // Am weitesten draußen ist die breite Rippe am Deckel, am höchsten der Klebestreifen darauf.
+    expect(GLASMASS.radius - Math.max(...alle.map((p) => Math.hypot(p.x, p.z)))).toBeCloseTo(0.085, 2);
+    expect(GLASMASS.hoehe - Math.max(...alle.map((p) => p.y))).toBeCloseTo(0.374, 2);
   });
 
   it('Klappen gehen in 0,8 s auf und wieder zu', () => {

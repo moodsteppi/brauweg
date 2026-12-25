@@ -8,7 +8,7 @@
  *   b.zustand('im_bau', { fortschritt: 0.4 });
  *   b.zustand('fertig');  b.benutzen();                Feder schnellt, Lampe blitzt, Pappdach knickt
  *   b.zustand('wackelt', { fortschritt: 0.5 });        das Alien reißt gerade ab
- *   b.zustand('zerbricht');                            nach ZERFALLDAUER ist nichts mehr zu sehen
+ *   b.zustand('zerbricht', { tiefe: 4 });              hing es 4 m hoch; nach zerfalldauer(4) ist nichts mehr zu sehen
  *
  * Ursprung: Leiter, Hakenseil und Rampe am Boden genau unter der Kante, das Bauwerk steht davor bei +z.
  * Alle anderen in der Mitte ihrer Grundfläche.
@@ -33,6 +33,8 @@ export interface Bauangaben {
   eingelegt?: Partial<Record<TeilArt, number>>;
   /** Im Bau 0 bis 1; beim Wackeln, wie weit der Abriss ist. */
   fortschritt?: number;
+  /** Nur beim Zerbrechen: So weit unter dem Bauwerk liegt der Boden. Ohne Angabe steht es darauf. */
+  tiefe?: number;
 }
 export interface Bauwerkmodell extends Modell {
   gruppe: Group;
@@ -52,8 +54,11 @@ export interface Bauwerkwunsch extends Bauart {
   hoehe?: number;
 }
 
-/** So lange dauert es, bis ein zerbrochenes Bauwerk verschwunden ist. Danach darf die Szene es entsorgen. */
+const FALL = 9.5;
+/** So lange dauert es, bis ein zerbrochenes Bauwerk verschwunden ist, das am Boden stand. */
 export const ZERFALLDAUER = 1.5;
+/** Dasselbe für eines, das so hoch hing: Es fällt länger und bleibt danach genauso lange liegen. Dann darf die Szene es entsorgen. */
+export const zerfalldauer = (tiefe = 0): number => ZERFALLDAUER + Math.sqrt((2 * tiefe) / FALL);
 const PLAENE: Record<BauwerkArt, Bauplan> = plaene;
 const AN_DER_KANTE = new Set<BauwerkArt>(['leiter', 'hakenseil', 'rampe']);
 
@@ -118,7 +123,6 @@ function gibMuster(name: string): void {
 /** Fester Zufall je Stück: Alle Geräte sehen denselben Trümmerhaufen. */
 const wurf = (k: number, art: number): number => { const s = Math.sin(k * 127.1 + art * 311.7) * 43758.5453; return s - Math.floor(s); };
 
-const FALL = 9.5;
 /** Höhe über dem Boden nach `t` Sekunden: Wurf mit einem Aufprall, dann liegt es. */
 function fallhoehe(ab: number, boden: number, tempo: number, t: number): number {
   const auf = (tempo + Math.sqrt(tempo * tempo + 2 * FALL * Math.max(0, ab - boden))) / FALL;
@@ -137,14 +141,16 @@ export function baueBauwerk(art: BauwerkArt, { guete, hoehe = EBENE.e1 }: Bauwer
   gruppe.name = `bauwerk-${art}`;
   gruppe.add(traeger);
 
+  /** Vorbelegt und großzügig: three rechnete sie sonst einmal in der ersten Lage aus, und die Trümmer fielen am Bildrand weg. */
+  const umfang = (tiefe: number): Sphere =>
+    new Sphere(new Vector3(0, (plan.masse.h - tiefe) / 2, plan.masse.t / 2), Math.hypot(plan.masse.h, plan.masse.b, plan.masse.t) / 2 + 2 + tiefe / 2);
   interface Koerper { netz: SkinnedMesh; knochen: Bone[]; skelett: Skeleton }
   const koerper = (material: Material): Koerper => {
     const netz = new SkinnedMesh(geometrie, material), knochen = stuecke.map(() => new Bone());
     netz.add(...knochen);
     const skelett = new Skeleton(knochen, stuecke.map(({ ort: [x, y, z] }) => new Matrix4().makeTranslation(-x, -y, -z)));
     netz.bind(skelett, new Matrix4());
-    // Vorbelegt und großzügig: three rechnete sie sonst einmal in der ersten Lage aus, und die Trümmer fielen am Bildrand weg.
-    netz.boundingSphere = new Sphere(new Vector3(0, plan.masse.h / 2, plan.masse.t / 2), Math.hypot(plan.masse.h, plan.masse.b, plan.masse.t) / 2 + 2);
+    netz.boundingSphere = umfang(0);
     traeger.add(netz);
     return { netz, knochen, skelett };
   };
@@ -163,6 +169,8 @@ export function baueBauwerk(art: BauwerkArt, { guete, hoehe = EBENE.e1 }: Bauwer
   const liegt = plan.teile.map(() => -1);
 
   let lage: Bauwerklage = 'fertig', fortschritt = 0, zeit = 0, seitWechsel = 9, seit = Infinity, weg = false, erstes = true;
+  /** Beim Zerbrechen: wie tief die Stücke fallen und wann sie weg sind. */
+  let absturz = 0, dauer = ZERFALLDAUER;
   const leben: Leben = { zeit: 0, seit: Infinity };
   const pose: Pose = nullPose();
   const e = new Euler(), q = new Quaternion(), q2 = new Quaternion(), q3 = new Quaternion(), ort = new Vector3(), arm = new Vector3(), ecke = new Vector3(), OBEN = new Vector3(0, 1, 0);
@@ -200,7 +208,7 @@ export function baueBauwerk(art: BauwerkArt, { guete, hoehe = EBENE.e1 }: Bauwer
     if (s.legtSich) q2.setFromEuler(e.set(...s.legtSich));
     else q2.setFromUnitVectors(duenn, OBEN).premultiply(q3.setFromAxisAngle(OBEN, (c - 0.5) * 2.4));
     q.slerp(q2, weich(0, 0.55, t));
-    const rest = 1 - weich(ZERFALLDAUER - 0.45 + a * 0.15, ZERFALLDAUER - 0.08, t);
+    const rest = 1 - weich(dauer - 0.45 + a * 0.15, dauer - 0.08, t);
     let tief = 0, wand = 0;
     for (const p of punkte) { ecke.copy(p).applyQuaternion(q); tief = Math.max(tief, -ecke.y * rest); wand = Math.max(wand, -ecke.z * rest); }
     // Nach außen, nie durch die Wand hinter der Kante.
@@ -208,7 +216,8 @@ export function baueBauwerk(art: BauwerkArt, { guete, hoehe = EBENE.e1 }: Bauwer
     mitte.x += (mitte.x * 0.8 + (c - 0.5) * 1.2) * zug;
     mitte.z += hinten * zug;
     if (AN_DER_KANTE.has(art)) mitte.z = Math.max(mitte.z, (wand + 0.02) * weich(0, 0.4, t) + mitte.z * (1 - weich(0, 0.4, t)));
-    mitte.y = Math.max(tief + 0.01, fallhoehe(mitte.y, tief + 0.01, 0.6 + b * 1.6, t));
+    const boden = tief + 0.01 - absturz;
+    mitte.y = Math.max(boden, fallhoehe(mitte.y, boden, 0.6 + b * 1.6, t));
     mitte.sub(arm.applyQuaternion(q).multiplyScalar(rest));
     pose.x = mitte.x - s.ort[0]; pose.y = mitte.y - s.ort[1]; pose.z = mitte.z - s.ort[2];
     e.setFromQuaternion(q);
@@ -221,7 +230,7 @@ export function baueBauwerk(art: BauwerkArt, { guete, hoehe = EBENE.e1 }: Bauwer
     leben.seit = seit;
     const istGeist = lage === 'geist_passt' || lage === 'geist_passt_nicht';
     const fehlt = lage === 'baustelle' && liegt.some((t) => t < 0);
-    fest.netz.visible = !istGeist && !(lage === 'zerbricht' && seitWechsel >= ZERFALLDAUER);
+    fest.netz.visible = !istGeist && !(lage === 'zerbricht' && seitWechsel >= dauer);
     const g = istGeist || fehlt ? nimmGeist() : geist;
     if (g) g.netz.visible = istGeist || fehlt;
     if (g && g.netz.visible) {
@@ -280,12 +289,15 @@ export function baueBauwerk(art: BauwerkArt, { guete, hoehe = EBENE.e1 }: Bauwer
     gruppe,
     masse: { ...plan.masse },
     teile: plan.teile,
-    zustand(neu, { eingelegt, fortschritt: anteil } = {}) {
+    zustand(neu, { eingelegt, fortschritt: anteil, tiefe = 0 } = {}) {
       if (weg) return;
       if (neu !== lage || erstes) {
         // Den kleinen Satz macht nur, wer gerade fertig geworden ist, nicht wer beim Dazukommen schon dasteht.
         seitWechsel = neu === 'zerbricht' || (neu === 'fertig' && lage === 'im_bau' && !erstes) ? 0 : 9;
         if (neu === 'baustelle' || neu === 'im_bau' || neu.startsWith('geist')) seit = Infinity;
+        absturz = neu === 'zerbricht' ? tiefe : 0;
+        dauer = zerfalldauer(absturz);
+        fest.netz.boundingSphere = umfang(absturz);
         lage = neu;
         erstes = false;
       }
