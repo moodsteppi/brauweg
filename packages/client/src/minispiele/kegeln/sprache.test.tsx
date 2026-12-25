@@ -70,8 +70,8 @@ describe('Kegeln an einem Gerät', () => {
       expect(screen.getByRole('application', { name: 'Bowling area: swipe the ball up' })).toBeInTheDocument();
       expect(within(screen.getByRole('note')).getAllByRole('listitem').map((l) => l.textContent)).toEqual([
         'Swipe up towards the pins: faster = harder',
-        'At an angle aims; the ball sits where your finger lands',
-        'In a curve adds spin: the ball hooks',
+        'Swipe at an angle to aim; the ball sits where your finger lands',
+        'Swipe in a curve to add spin: the ball hooks',
       ]);
       expect(container.textContent).not.toMatch(DEUTSCH);
     }

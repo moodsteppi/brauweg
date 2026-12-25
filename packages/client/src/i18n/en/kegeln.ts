@@ -78,8 +78,8 @@ export default {
   'kegeln.wisch.langsam': 'Swipe with more swing to get it rolling',
   'kegeln.wisch.runter': 'Swipe up, towards the pins',
   'kegeln.coach.wischen': '**Swipe** up towards the pins: faster = harder',
-  'kegeln.coach.schraeg': '**At an angle** aims; the ball sits where your finger lands',
-  'kegeln.coach.bogen': '**In a curve** adds spin: the ball hooks',
+  'kegeln.coach.schraeg': 'Swipe **at an angle** to aim; the ball sits where your finger lands',
+  'kegeln.coach.bogen': 'Swipe **in a curve** to add spin: the ball hooks',
 
   // Pannen
   'kegeln.panne': 'The 3D bowling alley has failed ({grund}). The game goes on without a picture; reload to bring it back.',
