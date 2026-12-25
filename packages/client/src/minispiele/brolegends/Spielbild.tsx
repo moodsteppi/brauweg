@@ -434,9 +434,10 @@ export function Spielbild({
       setWahl(platz);
       return;
     }
+    // Vor `lerne` gelesen: Wer die Welt selbst rechnet, hat danach schon den neuen Rang — die Ansage nannte sonst einen zu viel.
+    const neuerRang = h.rang[platz]! + 1;
     steuerRef.current.lerne(platz);
     const f = faehigkeit(h, platz);
-    const neuerRang = h.rang[platz]! + 1;
     if (f) setAnsagen((x) => [...x, { nr: -100 - Math.round(performance.now()), text: () => tf('brolegends.ansage.rang', { name: f.name, n: neuerRang }), farbe: '#ffe27a' }].slice(-3));
   };
 
