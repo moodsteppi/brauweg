@@ -16,16 +16,8 @@ export default {
   'poker.regelnNachlesen': 'Regeln nachlesen',
   'poker.info': 'Info',
 
-  // Die drei fertigen Einsätze.
-  'poker.vorgabe.locker': 'Locker',
-  'poker.vorgabe.abend': 'Abend',
-  'poker.vorgabe.hoch': 'Hoch',
-
   'poker.fehler.jetons': 'Dafür fehlen dir BroJetons. Im Shop gibt es welche gegen Münzen.',
   'poker.fehler.aufmachen': 'Der Tisch liess sich nicht aufmachen. Noch einmal versuchen?',
-  'poker.fehler.suche': 'Die Suche ist fehlgeschlagen. Noch einmal versuchen?',
-  'poker.fehler.liste': 'Die Tischliste liess sich nicht laden.',
-  'poker.fehler.platzWeg': 'Der Platz ist weg. Einen anderen Tisch versuchen?',
 
   // Einsatz-Blatt.
   'poker.einsatz.titel': 'Einsatz einstellen',
@@ -40,30 +32,12 @@ export default {
   'poker.einsatz.kurz': '{einsatz} · Blinds {blinds}',
   'poker.einsatz.lang': 'Mindest-Einsatz {einsatz} · Blinds {blinds}',
 
-  // Online-Tisch (Lobby).
-  'poker.lobby.titel': 'Online-Tisch',
-  'poker.lobby.zurueck': 'Zurück zum Pokermenü',
-  'poker.lobby.suchen': 'Passenden Tisch suchen',
-  'poker.lobby.suchenUnter': 'gleicher Einsatz · sonst neu aufmachen',
-  'poker.lobby.eigener': 'Eigenen Tisch aufmachen',
-  'poker.lobby.eigenerUnter': '6 Plätze · deine Blinds',
-  'poker.lobby.offene': 'Offene Tische',
-  'poker.lobby.laedt': 'Tische werden geladen…',
-  'poker.lobby.leer': 'Gerade wartet niemand. Mach den ersten Tisch auf.',
-  'poker.lobby.tisch': 'Tisch',
-  'poker.lobby.zuHoch': 'Zu hoch',
-  'poker.lobby.beitreten': 'Beitreten',
-
   // Hauptmenü.
-  'poker.menue.sofort': 'Sofort spielen',
-  'poker.menue.sofortUnter': 'gegen den Computer · {n} Plätze',
-  'poker.menue.online': 'Online spielen',
   'poker.menue.fehltJetons': 'Für diesen Einsatz brauchst du {n} BroJetons. Im Shop gibt es welche gegen Münzen.',
   'poker.menue.name': 'Name',
   'poker.menue.namePlatzhalter': 'Name…',
   'poker.menue.nameAmTisch': 'Name am Tisch',
   'poker.menue.einsatz': 'Einsatz',
-  'poker.menue.eigenenEinsatz': 'Eigenen Einsatz…',
   'poker.menue.eigenerEinsatz': 'Eigener Einsatz',
   'poker.menue.spieler': 'Spieler',
   'poker.menue.spielerzahl': 'Spielerzahl',

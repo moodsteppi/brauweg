@@ -23,7 +23,6 @@ export default {
   'cambio.stapel.verdeckt.eins': 'Nachziehstapel, {n} Karte',
   'cambio.stapel.verdeckt.mehr': 'Nachziehstapel, {n} Karten',
   'cambio.stapel.ziehen': 'Ziehen',
-  'cambio.stapel.offen': 'Ablagestapel',
   'cambio.gezogen': 'Gezogen',
   'cambio.platz.verdeckt': 'Verdeckter Platz {nr}',
 

@@ -106,7 +106,6 @@ export default {
   'golf.menue.unter': '1-8 players · all at once',
   'golf.menue.text':
     'Minigolf from above, everyone on the same hole at once. Pull your ball back like a slingshot, let go - and whoever needs the fewest strokes over all holes wins.',
-  'golf.menue.online': 'Play online',
   'golf.menue.gegenBots': 'Against bots',
   'golf.menue.keineBahnen': 'No holes are built in yet - there is nothing to play so far.',
   'golf.menue.fehlerOnline': "Couldn't open the group. Try again?",

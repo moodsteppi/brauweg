@@ -108,7 +108,6 @@ export default {
   'golf.menue.unter': '1-8 Spieler · alle gleichzeitig',
   'golf.menue.text':
     'Minigolf von oben, alle gleichzeitig auf derselben Bahn. Zieh deinen Ball zurück wie einen Flitzebogen, lass los - und wer nach allen Löchern die wenigsten Schläge hat, gewinnt.',
-  'golf.menue.online': 'Online spielen',
   'golf.menue.gegenBots': 'Gegen Bots',
   'golf.menue.keineBahnen': 'Es sind noch keine Bahnen eingebaut - spielen lässt sich noch nicht.',
   'golf.menue.fehlerOnline': 'Die Gruppe ließ sich nicht öffnen. Noch einmal versuchen?',

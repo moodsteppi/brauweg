@@ -20,7 +20,6 @@ export default {
   'pc-client.updateJetzt': 'Restart now',
   // Querformat am PC: Freundesleiste rechts (screens/PcFreundesleiste.tsx).
   'pc-client.freunde': 'Friends',
-  'pc-client.clan': 'Clan',
   'pc-client.clanchat': 'Clan chat',
   'pc-client.online': '{n} online',
   'pc-client.status.online': 'Online',

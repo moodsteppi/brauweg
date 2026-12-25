@@ -14,10 +14,8 @@ export default {
   'eiland.abbrechen': 'Cancel',
   'eiland.menue.unter': '2 players · you move at the same time',
   'eiland.zurueckZurSpielseite': 'Back to all games',
-  'eiland.menue.suchen': 'Find online match…',
   'eiland.menue.text':
     'Claim land, collect ornaments and beat the other player to it. You both move at the same time – and whoever wants the same field has to outbid the other.',
-  'eiland.ki.spielen': 'Play against the AI',
   'eiland.anleitung': 'How to play',
   'eiland.anleitung.titel': 'How to play Eiland',
   'eiland.anleitung.unter': 'Rules and ornaments',
