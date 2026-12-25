@@ -168,7 +168,7 @@ export default {
   'error.manufakturHoechststufe': 'Höher geht es nicht.',
   'error.manufakturHatMeister': 'Dort arbeitet schon ein Meister.',
   'error.manufakturVoll': 'Mehr Pressen passen nicht in die Halle.',
-  'error.manufakturUmzugZuFrueh': 'Für den Umzug brauchst du alle acht Pressen.',
+  'error.manufakturUmzugZuFrueh': 'Für den Umzug brauchst du alle acht Pressen und mindestens eine Renovierung.',
   'error.manufakturKeinMeister': 'Dafür braucht es erst einen Meister.',
   'error.manufakturAbklingen': 'Der Meister ruht sich noch aus.',
   'error.manufakturLetzte': 'Das ist schon die größte Manufaktur.',
@@ -177,6 +177,14 @@ export default {
   'error.manufakturZuWenigLehrbriefe': 'Dafür fehlen noch Lehrbriefe. Du erhältst sie für Kundenaufträge.',
   'error.manufakturAusbildungWirkt': 'Warte, bis die laufende Fähigkeit beendet ist.',
   'error.manufakturAuftragOffen': 'Die Lieferung ist noch nicht vollständig.',
+  // Diese sechs wirft der Kern (aktionen.ts) schon immer, ein Text fehlte:
+  // Am Schirm stand der rohe Schlüssel.
+  'error.manufakturPoolVoll': 'Hier passt gerade kein weiterer Meister hinein.',
+  'error.manufakturZuWenigSiegel': 'Dafür fehlen noch Siegel.',
+  'error.manufakturZielOffen': 'Das Ziel ist noch nicht erreicht.',
+  'error.manufakturKeineBaustelle': 'Hier gibt es gerade nichts zu räumen.',
+  'error.manufakturBaustelle': 'Räum erst den Schutt weg, dann passt die nächste Presse hinein.',
+  'error.manufakturRenovierenZuFrueh': 'Zum Renovieren fehlen noch Sterne.',
   'error.manufakturUnbekannt': 'Diese Station gibt es nicht.',
   'error.manufakturBeschaeftigt': 'Gerade viel los - versuch es gleich noch einmal.',
   // Flying Bro (packages/server/src/flyingbro.ts) — auch die Codes, die der
