@@ -73,9 +73,43 @@ export type ServerNachricht =
   | { art: 'eingabe'; spieler: string; aktion: Aktion; folge: number; abschnitt: number }
   | { art: 'privat'; daten: Privat; abschnitt: number }
   | { art: 'einladung'; einladung: string; bis: number }
-  | { art: 'fehler'; text: string }
-  | { art: 'beendet'; text: string }
+  | { art: 'fehler'; text: string; grund?: Absage }
+  | { art: 'beendet'; text: string; grund?: Absage }
   | { art: 'pong'; zeit: number; kennung?: string };
+
+/**
+ * Warum der Raum etwas ablehnt oder endet. Die Kennung reist als `grund` mit, damit jedes Gerät den Satz in seiner
+ * eigenen Sprache zeigt (`broremote.absage.<grund>` im Client). Der deutsche Satz bleibt dabei, ältere Apps kennen nur ihn.
+ */
+export const ABSAGEN = {
+  voll: 'Die Lobby ist voll.',
+  name: 'Bitte wähle einen Namen mit 1 bis 24 Zeichen.',
+  einladung: 'Einladung ungültig, abgelaufen oder Lobby geschlossen. Bitte lass dir einen neuen QR-Code zeigen.',
+  keinZugang: 'Kein Zugang zu dieser Lobby. Bitte scanne einen aktuellen QR-Code.',
+  zuVieleLobbys: 'Gerade sind zu viele Lobbys offen. Bitte versuche es später erneut.',
+  entfernt: 'Du wurdest aus der Lobby entfernt.',
+  gastgeberBeendet: 'Der Gastgeber hat die Lobby beendet.',
+  gastgeberWeg: 'Der Gastgeber ist nicht mehr erreichbar. Bitte öffne eine neue Lobby.',
+  hintergrund: 'Die Gastgeber-App wurde in den Hintergrund gelegt. Bitte öffne eine neue Lobby.',
+  lokalBeendet: 'Die lokale Lobby wurde beendet.',
+  abgelaufen: 'Diese Lobby ist nach zwölf Stunden beendet. Öffne eine neue Lobby.',
+  neustart: 'Der Server wird neu gestartet. Bitte öffne danach eine neue Lobby.',
+  bereit: 'Alle Spieler müssen verbunden und bereit sein.',
+  plaetze: 'Alle vier Plätze sind belegt.',
+  einstellungen: 'Ungültige Partieeinstellungen.',
+  tanksZuWenige: 'Für BroTanks braucht ihr mindestens zwei Spieler oder Bots.',
+  tanksTeams: 'Für 2 gegen 2 braucht jedes Team genau zwei Spieler oder Bots.',
+  schlachtfeld: 'Unbekanntes Schlachtfeld.',
+  strecke: 'Unbekannte Strecke.',
+  privat: 'Ungültige persönliche Nachricht.',
+  befehl: 'Dieser Gastgeberbefehl ist nicht verfügbar.',
+  eingabe: 'Diese Eingabe passt nicht zum Controller.',
+} as const;
+export type Absage = keyof typeof ABSAGEN;
+/** `fehler` lässt die Leitung bestehen, `beendet` schließt sie. */
+export function absage(art: 'fehler' | 'beendet', grund: Absage): ServerNachricht {
+  return { art, grund, text: ABSAGEN[grund] };
+}
 
 export function objekt(wert: unknown): wert is Nachricht {
   return wert !== null && typeof wert === 'object' && !Array.isArray(wert);
@@ -233,7 +267,9 @@ export class BroRaum {
       spieler: this.sitze.map(({ id, name, farbe, verbunden, bereit, bot, team, design }) => ({ id, name, farbe, verbunden, bereit, ...(bot ? { bot } : {}), ...(team !== undefined ? { team } : {}), ...(design ? { design } : {}) })),
     };
   }
-  private fehler(v: string, text: string): void { this.o.senden(v, { art: 'fehler', text }); }
+  private fehler(v: string, grund: Absage): void { this.o.senden(v, absage('fehler', grund)); }
+  /** Nicht hineingelassen: Mit `beendet` hört das Gerät auf, es weiter zu versuchen, und behält den wahren Grund. */
+  private abweisen(v: string, grund: Absage): false { this.o.senden(v, absage('beendet', grund)); return false; }
   private verteilen(): void {
     const n: ServerNachricht = { art: 'raum', sicht: this.sicht() };
     for (const v of this.leitungen.keys()) this.o.senden(v, n);
@@ -256,12 +292,13 @@ export class BroRaum {
     if (n.art === 'fortsetzen' && geheimnis(n.schluessel)) sitz = this.sitze.find(s => !s.bot && s.schluessel === n.schluessel);
     else if (n.art === 'beitreten' && n.einladung === this.einladung && jetzt < this.einladungBis && !this.gesperrt && this.phase === 'lobby' && this.host) {
       const anzeige = name(n.name);
-      if (!anzeige || this.sitze.length >= (this.o.bauZugang === 'handypaar' ? 1 : 4)) { this.fehler(v, anzeige ? 'Die Lobby ist voll.' : 'Bitte wähle einen Namen mit 1 bis 24 Zeichen.'); return false; }
+      if (!anzeige) return this.abweisen(v, 'name');
+      if (this.sitze.length >= (this.o.bauZugang === 'handypaar' ? 1 : 4)) return this.abweisen(v, 'voll');
       const farbe = FARBEN.find(f => !this.sitze.some(s => s.farbe === f))!;
       sitz = { team: this.sitze.filter(s => s.team === 0).length <= this.sitze.filter(s => s.team === 1).length ? 0 : 1, id: this.o.zufall().slice(0, 12), name: anzeige, farbe, verbunden: false, bereit: false, schluessel: this.o.zufall(), folge: -1, letzteEingabe: 0, aktiv: false };
       this.sitze.push(sitz);
     }
-    if (!sitz) { this.fehler(v, 'Einladung ungültig, abgelaufen oder Lobby geschlossen. Bitte lass dir einen neuen QR-Code zeigen.'); return false; }
+    if (!sitz) return this.abweisen(v, 'einladung');
     if (sitz.verbindung) { const alt = sitz.verbindung; this.leitungen.delete(alt); this.o.trennen(alt); }
     this.reset(sitz);
     sitz.verbindung = v;
@@ -290,7 +327,7 @@ export class BroRaum {
       this.o.senden(v, { art: 'pong', zeit: jetzt, ...(kennung ? { kennung } : {}) }); return;
     }
     if (n.art === 'verlassen') {
-      if (l.gastgeber) this.schliessen('Der Gastgeber hat die Lobby beendet.');
+      if (l.gastgeber) this.schliessen('gastgeberBeendet');
       else { const s = l.spieler!; this.abmelden(v); this.sitze.splice(this.sitze.indexOf(s), 1); this.o.trennen(v); this.verteilen(); }
       return;
     }
@@ -303,13 +340,13 @@ export class BroRaum {
         const s = this.sitze.find(s => s.id === n.spieler);
         if (!s || this.phase !== 'lobby') return;
         this.reset(s);
-        if (s.verbindung) { const alt = s.verbindung; this.o.senden(alt, { art: 'beendet', text: 'Du wurdest aus der Lobby entfernt.' }); this.leitungen.delete(alt); this.o.trennen(alt); }
+        if (s.verbindung) { const alt = s.verbindung; this.o.senden(alt, absage('beendet', 'entfernt')); this.leitungen.delete(alt); this.o.trennen(alt); }
         this.sitze.splice(this.sitze.indexOf(s), 1);
         // Ein entfernter Gast kann mit einem alten QR nicht sofort zurückkommen.
         this.einladung = this.o.zufall(); this.einladungBis = jetzt + EINLADUNG_MS;
         this.o.senden(v, { art: 'einladung', einladung: this.einladung, bis: this.einladungBis });
       } else if (n.art === 'tanksoptionen' && this.phase === 'lobby' && this.spiel === 'brotanks') {
-        if ((n.modus !== 'einzel' && n.modus !== 'team') || (n.serie !== 1 && n.serie !== 3) || (n.karte !== undefined && !ganz(n.karte, -1, 4))) { this.fehler(v, 'Ungültige Partieeinstellungen.'); return; }
+        if ((n.modus !== 'einzel' && n.modus !== 'team') || (n.serie !== 1 && n.serie !== 3) || (n.karte !== undefined && !ganz(n.karte, -1, 4))) { this.fehler(v, 'einstellungen'); return; }
         this.tanks = { modus: n.modus, serie: n.serie, ...(typeof n.karte === 'number' && n.karte >= 0 ? { karte: n.karte } : {}) };
         for (const s of this.sitze) s.bereit = !!s.bot;
       } else if (n.art === 'bot' && this.phase === 'lobby' && this.spiel === 'brotanks') {
@@ -318,7 +355,7 @@ export class BroRaum {
         if (typeof n.spieler === 'string') {
           const s = this.sitze.find(s => s.id === n.spieler && s.bot); if (!s) return; s.bot = stufe;
         } else {
-          if (this.sitze.length >= 4) { this.fehler(v, 'Alle vier Plätze sind belegt.'); return; }
+          if (this.sitze.length >= 4) { this.fehler(v, 'plaetze'); return; }
           const farbe = FARBEN.find(f => !this.sitze.some(s => s.farbe === f))!;
           const i = FARBEN.indexOf(farbe);
           this.sitze.push({ id: this.o.zufall().slice(0, 12), name: ['Bot Bruno', 'Bot Frida', 'Bot Oskar', 'Bot Lotti'][i], farbe, bot: stufe, team: this.sitze.filter(s => s.team === 0).length <= this.sitze.filter(s => s.team === 1).length ? 0 : 1, verbunden: true, bereit: true, schluessel: '', folge: -1, letzteEingabe: 0, aktiv: false });
@@ -339,13 +376,13 @@ export class BroRaum {
         // Kartrennen fährt auch nur mit Controllern am Fernseher (`lokal`, Robin 07.12.2026): Die hängen am
         // Gastgeber und haben keinen Sitz im Raum, also darf der Raum dann leer sein.
         const nurPads = n.art === 'spielen' && this.spiel === 'kart' && ganz(n.lokal, 1, 4);
-        if ((!this.sitze.length && !nurPads) || this.sitze.some(s => !s.bereit || !s.verbunden)) { this.fehler(v, 'Alle verbundenen Spieler müssen bereit sein.'); return; }
+        if ((!this.sitze.length && !nurPads) || this.sitze.some(s => !s.bereit || !s.verbunden)) { this.fehler(v, 'bereit'); return; }
         const tanks = n.art === 'spielen' && this.spiel === 'brotanks';
-        if (tanks && this.sitze.length < 2) { this.fehler(v, 'Für BroTanks braucht ihr mindestens zwei Spieler oder Bots.'); return; }
-        if (tanks && n.karte !== undefined && !ganz(n.karte, 0, 4)) { this.fehler(v, 'Unbekanntes Schlachtfeld.'); return; }
-        if (tanks && this.tanks.modus === 'team' && (this.sitze.length !== 4 || this.sitze.filter(s => s.team === 0).length !== 2 || this.sitze.filter(s => s.team === 1).length !== 2)) { this.fehler(v, 'Für 2 gegen 2 braucht jedes Team genau zwei Spieler oder Bots.'); return; }
+        if (tanks && this.sitze.length < 2) { this.fehler(v, 'tanksZuWenige'); return; }
+        if (tanks && n.karte !== undefined && !ganz(n.karte, 0, 4)) { this.fehler(v, 'schlachtfeld'); return; }
+        if (tanks && this.tanks.modus === 'team' && (this.sitze.length !== 4 || this.sitze.filter(s => s.team === 0).length !== 2 || this.sitze.filter(s => s.team === 1).length !== 2)) { this.fehler(v, 'tanksTeams'); return; }
         const kart = n.art === 'spielen' && this.spiel === 'kart';
-        if (kart && n.karte !== undefined && !ganz(n.karte, 0, 5)) { this.fehler(v, 'Unbekannte Strecke.'); return; }
+        if (kart && n.karte !== undefined && !ganz(n.karte, 0, 5)) { this.fehler(v, 'strecke'); return; }
         this.phase = n.art === 'spielen' ? 'spiel' : 'test'; this.layout = tanks ? 'zielen' : n.art === 'spielen' && this.spiel === 'kegeln' ? 'kegeln' : kart ? 'kart' : 'bauen'; this.gesperrt = true;
         this.partie = n.art === 'spielen' ? { id: this.o.zufall(), seed: parseInt(this.o.zufall().slice(0, 8), 16) >>> 0, spiel: this.spiel, modus: this.baumodus, ...(tanks ? { tanks: { ...this.tanks, karte: typeof n.karte === 'number' ? n.karte : this.tanks.karte ?? (parseInt(this.o.zufall().slice(0, 8), 16) >>> 0) % 5 } } : {}) } : undefined;
         if (tanks && this.partie && typeof n.karte === 'number' && n.karte < 3) {
@@ -369,11 +406,11 @@ export class BroRaum {
         this.layout = n.layout; this.neuerAbschnitt();
       } else if (n.art === 'privat' && ganz(n.abschnitt, 0, 1e9) && n.abschnitt === this.abschnitt) {
         const s = this.sitze.find(s => s.id === n.spieler), daten = privatLesen(n.daten);
-        if (!s || !daten) { this.fehler(v, 'Ungültige persönliche Nachricht.'); return; }
+        if (!s || !daten) { this.fehler(v, 'privat'); return; }
         s.privat = daten;
         if (s.verbindung) this.o.senden(s.verbindung, { art: 'privat', daten, abschnitt: this.abschnitt });
         return;
-      } else { this.fehler(v, 'Dieser Gastgeberbefehl ist nicht verfügbar.'); return; }
+      } else { this.fehler(v, 'befehl'); return; }
       this.verteilen();
     } else {
       const s = l.spieler!;
@@ -381,7 +418,7 @@ export class BroRaum {
       else if (n.art === 'bereit' && this.phase === 'lobby' && typeof n.bereit === 'boolean') { s.bereit = n.bereit; this.verteilen(); }
       else if (n.art === 'eingabe' && (this.phase === 'test' || this.phase === 'spiel') && this.host && n.abschnitt === this.abschnitt && ganz(n.folge, 0, Number.MAX_SAFE_INTEGER) && n.folge > s.folge) {
         const aktion = aktionLesen(n.aktion, this.layout);
-        if (!aktion) { this.fehler(v, 'Diese Eingabe passt nicht zum Controller.'); return; }
+        if (!aktion) { this.fehler(v, 'eingabe'); return; }
         s.folge = n.folge; s.letzteEingabe = jetzt;
         s.aktiv = aktion.art === 'steuerung' && (aktion.x !== 0 || aktion.y !== 0 || aktion.tasten.length > 0);
         this.o.senden(this.host, { art: 'eingabe', spieler: s.id, aktion, folge: s.folge, abschnitt: this.abschnitt });
@@ -411,11 +448,11 @@ export class BroRaum {
     const jetzt = this.o.jetzt();
     for (const [v, l] of this.leitungen) if (jetzt - l.gesehen > 15_000) { this.abmelden(v); this.o.trennen(v); }
     for (const s of this.sitze) if (s.aktiv && jetzt - s.letzteEingabe > EINGABE_PAUSE_MS) this.reset(s);
-    if (this.hostVermisst !== null && jetzt - this.hostVermisst > GASTGEBER_PAUSE_MS) this.schliessen('Der Gastgeber ist nicht mehr erreichbar. Bitte öffne eine neue Lobby.');
+    if (this.hostVermisst !== null && jetzt - this.hostVermisst > GASTGEBER_PAUSE_MS) this.schliessen('gastgeberWeg');
   }
-  schliessen(text: string): void {
+  schliessen(grund: Absage): void {
     this.beendet = true;
-    for (const v of this.leitungen.keys()) { this.o.senden(v, { art: 'beendet', text }); this.o.trennen(v); }
+    for (const v of this.leitungen.keys()) { this.o.senden(v, absage('beendet', grund)); this.o.trennen(v); }
     this.leitungen.clear();
   }
 }
