@@ -51,6 +51,8 @@ const NEIGUNG = 0.28;
 const NEIGUNG_VON = -0.75, NEIGUNG_BIS = 1.15;
 const NEIGUNG_KLETTERN = -0.42;
 const JE_PX = 0.0058;
+/** So viel schneller geht es am Anschlag durch das Stück, auf dem sich im Bild nichts rührt. */
+const STUMM = 20;
 /** Nach dem Wischen bleibt der Blick erst einmal, wo man ihn hingestellt hat. */
 const RUHE = 0.9;
 /** Bogenmaß je Sekunde. Mehr, und wer nur zur Seite ausweicht, läuft im Kreis. */
@@ -124,6 +126,8 @@ export class Menschkamera {
   private amRand = false;
   /** Sie stünde so hoch, dass sie steiler schauen müsste, als sie darf. */
   private amDeckel = false;
+  /** So hoch schaute der Spieler, als sie an diesen Anschlag kam; null, solange sich beim Wischen etwas rührt. */
+  private oben: number | null = null;
   private gierWar = 0;
   private neigungWar = NEIGUNG;
   private ort: Punkt3 | null = null;
@@ -171,11 +175,13 @@ export class Menschkamera {
     this.gestellt = true;
     this.gier = kurz(this.gier - dx * JE_PX);
     // Am Anschlag steht das Bild, und am Rand rückte die Kamera beim Hinaufwischen heran und kippte es hinab. Zählte das Wischen dort
-    // weiter, müsste man es erst unsichtbar zurückwischen. Aus demselben Grund fängt an, wer noch vom Raum her hochschaut, wo sich
-    // beim Hinabwischen wieder etwas rührt. Die Grenze gilt vor dem Wischen: Zurückgenommen, zitterte und federte das Bild.
-    const von = this.amDeckel && dy > 0 ? Math.max(this.neigung, NEIGUNG) : this.neigung;
+    // weiter, müsste man es erst unsichtbar zurückwischen. Die Grenze gilt vor dem Wischen: Zurückgenommen, zitterte und federte das Bild.
+    // Wer noch vom Raum her hochschaut, kommt aus demselben Grund schnell dahin, wo sich wieder etwas rührt, und ebenso schnell zurück:
+    // Spränge er, ginge der Blick nach oben schon verloren, wenn der Finger einmal zittert. Beim Wischen zur Seite zählt es nur einfach.
+    this.oben = this.amDeckel && this.neigung < NEIGUNG ? this.oben ?? this.neigung : null;
+    const von = this.oben !== null && Math.abs(dy) * 2 > Math.abs(dx) ? klemme(this.neigung + dy * JE_PX * (STUMM - 1), this.oben, NEIGUNG) : this.neigung;
     this.neigungWar += von - this.neigung;
-    const hinauf = this.amDeckel || this.amRand ? Math.min(von, NEIGUNG) : NEIGUNG_VON;
+    const hinauf = this.oben ?? (this.amDeckel || this.amRand ? Math.min(von, NEIGUNG) : NEIGUNG_VON);
     const hinab = this.amDeckel ? Math.max(von, NEIGUNG + NEIGUNG_BIS - STEIL) : NEIGUNG_BIS;
     this.neigung = klemme(von + dy * JE_PX, hinauf, hinab);
     this.ruhe = 0;

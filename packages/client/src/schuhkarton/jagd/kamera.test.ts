@@ -423,6 +423,28 @@ describe('Kamera des Menschen', () => {
     }
   });
 
+  it.each<[string, (i: number) => [number, number]]>([
+    ['beim Umsehen', (i) => [8, [0, 0, 1, 0, 0, -1][i % 6]!]],
+    ['kaum merklich', (i) => [8, [0.3, 0, -0.3, 0][i % 4]!]],
+    ['beim Ruhen', (i) => [0, [1, -1][i % 2]!]],
+  ])('wer hochschaut und an der Wand steht, behält den Blick nach oben, auch wenn der Finger zittert (%s)', (_, finger) => {
+    for (const [x, z, gier] of AN_DER_WAND) {
+      const k = new Menschkamera(), wo = `x ${x}, z ${z}`;
+      const bild = (weg: number, teil: Partial<Figurenlage> = {}) => k.bild(DT, lage({ x: x + Math.sin(gier) * weg, z: z + Math.cos(gier) * weg, ...teil }));
+      k.neu(gier);
+      let b = bild(5);
+      for (let i = 0; i < 60; i++) b = bild(5);
+      for (let i = 0; i < 20; i++) { k.drehe(0, -6); b = bild(5); }
+      const hoch = b.neigung;
+      expect(hoch, wo).toBeLessThan(-0.2);
+      for (let i = 0; i < 75; i++) bild(5 * (1 - i / 75), { tempo: 4, winkel: gier + Math.PI });
+      stelle(k, () => bild(0), gier);
+      for (let i = 0; i < 60; i++) { k.drehe(...finger(i)); bild(0); }
+      for (let i = 0; i < 60; i++) b = bild(5);
+      expect(Math.abs(b.neigung - hoch), wo).toBeLessThan(0.1);
+    }
+  });
+
   it('am Anschlag zittert das Bild nicht, auch wenn der Finger ungleichmäßig wischt', () => {
     for (const [x, z, gier] of AN_DER_WAND) for (const schief of [0, 0.4, 0.6, 0.8]) for (const dy of [-15, -6, 15]) {
       const k = new Menschkamera(), bild = () => k.bild(DT, lage({ x, z })), neigungen: number[] = [];
