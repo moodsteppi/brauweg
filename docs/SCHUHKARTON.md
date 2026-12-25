@@ -238,7 +238,7 @@ die Szene von selbst auf `niedrig` (ohne Schattenkarte); ein Handy beginnt dort.
 | --- | --- | --- |
 | Serverlast und Leitung, durch das echte Gateway mit Bots | `node packages/server/dist/test/schuhkarton-rechenzeit.js [Runden]` | 0,95 ms Prozessorzeit je Takt, 3,8 kB/s je Leitung |
 | Wie oft und wie lange das Alien weg ist | `node packages/schuhkarton-kern/dist/test/jagd-weg-simulation.js [Runden] [gespielt\|niemand\|kosten]` | siehe „Das Alien muss weg“ |
-| Siegquote, Bots gegen Bots, je Besetzung, mittlere Stärke | `node packages/schuhkarton-kern/dist/test/jagd-ausgleich-simulation.js 300 --ab 20001` | 25.12.2026: Menschen gewinnen allein 43 %, zu zweit 51 %, zu dritt 49 % (je 300 Runden, ± 6). Am Hakenseil hängen 41, 45 und 61 % der Fluchten, in die Zeit ohne Alien fallen 43, 40 und 43 % |
+| Siegquote, Bots gegen Bots, je Besetzung, mittlere Stärke | `node packages/schuhkarton-kern/dist/test/jagd-ausgleich-simulation.js 300 --ab 20001` | 25.12.2026: Menschen gewinnen allein 44 %, zu zweit 56 %, zu dritt 47 % (je 300 Runden, ± 6). Am Hakenseil hängen 38, 53 und 58 % der Fluchten, in die Zeit ohne Alien fallen 43, 36 und 43 % |
 | Zeichenaufrufe, Dreiecke, Bilder je Sekunde | `probe.szene.messung` in der Konsole von `runde.html` | Ziel siehe Modelle |
 | Lautheit der Klänge | `aussteuern()` aus `jagd/klang/probe.ts`, Aufruf steht im Kopf der Datei | Tafel in `jagd/klang/aussteuerung.ts` |
 
