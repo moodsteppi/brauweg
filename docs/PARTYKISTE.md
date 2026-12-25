@@ -351,7 +351,9 @@ in der Sicht als `aufstellung.wechselbar`), `bereit` gibt frei. Ist Sitz 0
 ein Bot oder gegangen, endet die Aufstellung von selbst. Die erste Runde wird
 danach neu gebaut, weil ihre Reihum-Folge an den Lagern hängt. In
 Reihum-Spielen wechseln die Lager (A, B, A, B …; welches anfängt, wechselt je
-Runde — `reihumFolge`). Punkte und Schlücke zählen fürs Lager
+Runde — `reihumFolge`). Bei „10 Sekunden“ und Wellenlänge ist je Runde nur
+einer dran; dort wechseln die Lager über die Runden hinweg, in einer Folge,
+die sich nicht dreht (`sprecherFolge`). Punkte und Schlücke zählen fürs Lager
 (`lagerWertung`); entschieden wird der **Schnitt je Kopf**, damit das größere
 Lager nicht allein durch seine Größe gewinnt. Die Bots stimmen bei „Wer würde
 eher“ und beim Imposter für das andere Lager.
