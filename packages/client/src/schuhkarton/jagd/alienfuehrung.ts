@@ -69,7 +69,7 @@ export class Alienfuehrung {
     for (const [id, bis] of this.faellt) if (this.uhr >= bis) this.faellt.delete(id);
     this.stellePflicht(a);
     const soll = gesteAus(a), p = { x: hand.x, y: hoeheUnter(hand, gebaut), z: hand.z };
-    if (soll !== this.ist) this.wechsle(a, soll, zeit, p);
+    if (soll !== this.ist) this.wechsle(a, soll, zeit, p, gebaut);
     if (soll === 'fort') { this.ort = null; return; }
     this.gesten.fuehren(p);
     // Beim Zupacken und Danebengreifen bleibt die Hand, wo sie zugriff, auch wenn der Finger längst weiter ist.
@@ -97,7 +97,7 @@ export class Alienfuehrung {
     this.alien.pflicht(a.pflicht && { stufe: a.pflicht.stufe, spiel: a.pflicht.spiel, seit: mitten && stufe === 'weg' ? 5 : 0 });
   }
 
-  private wechsle(a: AlienSicht, soll: string, zeit: number, p: { x: number; y: number; z: number }): void {
+  private wechsle(a: AlienSicht, soll: string, zeit: number, p: Punkt3, gebaut: readonly Flaeche[]): void {
     const { gesten: g, buehne } = this, [war, nr] = this.ist.split(':'), id = Number(nr);
     this.ist = soll;
     if (war === 'abreissen') { if (buehne.bauwerk(id)) g.loslassen(); else g.fortschritt(1); }
@@ -118,8 +118,10 @@ export class Alienfuehrung {
       }
       case 'klopfen': g.klopfen({ ...a.klopft! }, { dauer: KLOPFEN.anlauf, radius: KLOPFEN.umkreis, seit: Math.max(0, zeit - a.klopft!.seit) }); break;
       case 'abreissen': {
-        const b = buehne.bauwerk(a.reisst!.bauwerk) ?? p;
-        g.abreissen({ x: b.x, y: b.y + 1, z: b.z }, { boden: b.y });
+        const nr = a.reisst!.bauwerk, b = buehne.bauwerk(nr) ?? p;
+        // Einen Meter über dem Fuß sind bei Leiter und Korb Sprossen und Rand. Dach und Rampe liegen höher: Die packt sie von oben, wo man hinzeigt.
+        const vonOben = gebaut.some((f) => f.bauwerk === nr && (f.deckt || f.schraege));
+        g.abreissen(vonOben ? { x: p.x, y: p.y + 0.1, z: p.z } : { x: b.x, y: b.y + 1, z: b.z }, { boden: vonOben ? p.y : b.y });
         break;
       }
       case 'mensch': { const f = buehne.figur(a.traegt!.art === 'mensch' ? a.traegt!.id : -1); if (f) g.tragen(f); else this.ist = 'frei'; break; }
