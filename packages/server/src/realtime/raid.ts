@@ -286,18 +286,27 @@ export class RaidGateway {
   private upgrade = (req: IncomingMessage, socket: Duplex, head: Buffer): void => {
     if (req.url?.split('?')[0] !== '/ws/raid') return;
     if (!herkunftErlaubt(req.headers.origin, req, this.origins)) {
-      socket.end('HTTP/1.1 403 Forbidden\r\n\r\n');
+      this.abweisen(socket, '403 Forbidden');
       return;
     }
     // Hinter Railways Proxy ist die echte Adresse die erste in x-forwarded-for (wie http/app.ts) – sonst zählten alle Spieler als eine Adresse
     const kette = [req.headers['x-forwarded-for']].flat()[0];
     const ip = kette?.split(',')[0]?.trim() || req.socket.remoteAddress || '';
     if (this.wss.clients.size >= 48 || (this.jeIp.get(ip) ?? 0) >= 8) {
-      socket.end('HTTP/1.1 429 Too Many Requests\r\n\r\n');
+      this.abweisen(socket, '429 Too Many Requests');
       return;
     }
     this.wss.handleUpgrade(req, socket, head, (ws) => this.verbinden(ws, ip));
   };
+
+  /**
+   * Hier gibt es noch kein ws, und Node nimmt dem Socket beim Upgrade seinen eigenen 'error'-Zuhörer ab: Bricht die Gegenstelle
+   * nach der Absage hart ab (ECONNRESET), endete daran der ganze Prozess. Angenommene Sockets versorgt ws selbst.
+   */
+  private abweisen(socket: Duplex, status: string): void {
+    socket.on('error', () => socket.destroy());
+    socket.end(`HTTP/1.1 ${status}\r\n\r\n`);
+  }
 
   /** Weltdaten einmalig laden; fehlen sie (Bau ohne Raid-Daten), bleibt das Gateway stumm statt abzustürzen. */
   private weltLaden(): Welt | null {

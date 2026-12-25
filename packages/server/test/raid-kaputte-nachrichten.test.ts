@@ -8,7 +8,7 @@
  */
 import assert from 'node:assert/strict';
 import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import { connect, type AddressInfo } from 'node:net';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -23,6 +23,7 @@ import { geoeffnet, geschlossen, kaputteRahmen, keinAbsturz } from './kaputt.js'
 const GRENZE = 8192;
 // aus dist/test gesehen: packages/client/public/raid
 const WELT = fileURLToPath(new URL('../../../client/public/raid', import.meta.url));
+const EIGENE = 'https://www.brauweg-spielen.de';
 const GIFT = { valueOf: 1, toString: 1 };
 
 let server: Server;
@@ -44,7 +45,7 @@ class Spieler {
     });
   }
   static async verbinden(): Promise<Spieler> {
-    const ws = new WebSocket(adresse);
+    const ws = new WebSocket(adresse, { origin: EIGENE });
     leitungen.push(ws);
     await geoeffnet(ws);
     return new Spieler(ws);
@@ -72,7 +73,8 @@ class Spieler {
 
 before(async () => {
   server = createServer();
-  new RaidGateway(server, [], [WELT]);
+  // Mit Herkunftsliste wie im Betrieb: Nur so gibt es unten eine fremde Herkunft abzuweisen.
+  new RaidGateway(server, [EIGENE], [WELT]);
   await new Promise<void>((r) => { server.listen(0, '127.0.0.1', r); });
   adresse = `ws://127.0.0.1:${(server.address() as AddressInfo).port}/ws/raid`;
   ehrlich = await Spieler.verbinden();
@@ -117,5 +119,36 @@ for (const [feld, wert] of Object.entries({
     keinAbsturz();
     // Die Eingabe selbst bleibt gueltig, nur das falsche Feld faellt weg: Der Absender spielt weiter.
     assert.equal(boese.ws.readyState, WebSocket.OPEN);
+  });
+}
+
+/**
+ * Vor `verbinden()` gibt es noch kein ws, nur den rohen Socket — und dem nimmt Node beim Upgrade
+ * seinen eigenen 'error'-Zuhoerer ab. Wer nach der Absage hart abbricht, traf damit alle.
+ */
+for (const [was, kopf, antwort] of [
+  ['fremde Herkunft', 'Origin: https://boese.example\r\n', /^HTTP\/1\.1 403 /],
+  ['zu viele Verbindungen', `Origin: ${EIGENE}\r\nX-Forwarded-For: 203.0.113.9\r\n`, /^HTTP\/1\.1 429 /],
+] as const) {
+  test(`abgewiesen (${was}) und hart abgebrochen: die Runde laeuft weiter`, async () => {
+    if (was === 'zu viele Verbindungen') {
+      for (let i = 0; i < 8; i++) {
+        const ws = new WebSocket(adresse, { origin: EIGENE, headers: { 'x-forwarded-for': '203.0.113.9' } });
+        leitungen.push(ws);
+        await geoeffnet(ws);
+      }
+    }
+    const serverseitig = new Promise<void>((r) => {
+      server.once('upgrade', (_anfrage, socket) => { socket.once('close', () => r()); });
+    });
+    const leitung = connect((server.address() as AddressInfo).port, '127.0.0.1');
+    leitung.on('error', () => {});
+    leitung.write(`GET /ws/raid HTTP/1.1\r\nHost: x\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n${kopf}\r\n`);
+    const gelesen = await new Promise<string>((r) => { leitung.once('data', (d) => r(d.toString())); });
+    assert.match(gelesen, antwort);
+    leitung.resetAndDestroy();
+    await serverseitig;
+    await ehrlich.verrechnet(ehrlich.eingabe());
+    keinAbsturz();
   });
 }
