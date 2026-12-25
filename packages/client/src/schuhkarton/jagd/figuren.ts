@@ -67,9 +67,10 @@ export class Figuren {
 
   /**
    * `haelt`: Das Alien hat sie in der Hand, dann bestimmt dessen Hand den Ort. `schub` ist, wie weit der vorhergesagte Zug
-   * vor dem angezeigten steht; wer mitfährt, muss mit. `gebaut` sind die Flächen der Bauwerke, auf die ein Schatten fallen kann.
+   * vor dem angezeigten steht; wer mitfährt, muss mit. Ob er das tut, sagt sein Ort im Kern, denn die gezeigte Figur hängt
+   * zwischen zwei Sichten hinter dem Zug her. `gebaut` sind die Flächen der Bauwerke, auf die ein Schatten fallen kann.
    */
-  stelle(b: Ablaufbild, dt: number, haelt: (id: number) => boolean, artVon: (id: string) => KletterArt, schub: (x: number, y: number, z: number) => { x: number; z: number } | null, eigeneZeigen: boolean, gebaut: readonly Flaeche[] = []): void {
+  stelle(b: Ablaufbild, dt: number, haelt: (id: number) => boolean, artVon: (id: string) => KletterArt, schub: (m: MenschSicht) => { x: number; z: number } | null, eigeneZeigen: boolean, gebaut: readonly Flaeche[] = []): void {
     this.flecken.length = 0;
     const ich = b.neu.ich.mensch;
     for (const [id, f] of this.liste) {
@@ -91,7 +92,7 @@ export class Figuren {
           const [x, z] = GLASPLAETZE[glas.insassen.length]?.[glas.insassen.indexOf(id)] ?? [0, 0];
           gruppe.position.set(glas.x + x, GLASINNEN.boden, glas.z + z);
         } else {
-          const s = eigen ? null : schub(o.x, o.y, o.z);
+          const s = eigen ? null : schub(m);
           versatz = griffversatz(o.winkel, f.rueck);
           gruppe.position.set(o.x + (s?.x ?? 0) + versatz.x, o.y, o.z + (s?.z ?? 0) + versatz.z);
         }

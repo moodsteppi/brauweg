@@ -39,6 +39,8 @@ export interface Flaeche extends Rechteck {
   /** Tempo eines bewegten Körpers; wer darauf steht, fährt mit. Lage und Tempo gelten für denselben Takt. */
   vx?: number;
   vz?: number;
+  /** Weiter als das von ihrer Mitte weg bleibt niemand stehen, der mitfährt. Fehlt, wo jeder Platz recht ist. */
+  spielraum?: number;
   /** Sprungfeder: So hoch schleudert sie, wer sie betritt. Fehlt in ihrer Pause. */
   feder?: number;
   /** Nummer des Bauwerks, zu dem die Fläche gehört. */

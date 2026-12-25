@@ -121,7 +121,9 @@ function hochziehen(f: Lauffigur, umfeld: Umfeld, dt: number): void {
   const h = f.hochzug!, ziel = FEST.find((k) => k.id === h.auf) ?? umfeld.flaechen.find((k) => k.id === h.auf);
   // Benommen (geklopft) oder die Kante ist weg (abgerissen, Wagen gehoben).
   if (!ziel || f.benommen > 0) { fallenLassen(f); return; }
-  for (const p of [h.von, h.nach]) { p.x += (ziel.vx ?? 0) * dt; p.z += (ziel.vz ?? 0) * dt; }
+  h.von.x += (ziel.vx ?? 0) * dt;
+  h.von.z += (ziel.vz ?? 0) * dt;
+  Object.assign(h.nach, mitgefahren(h.nach, ziel, dt));
   h.nach.y = hoeheAuf(ziel, h.nach.x, h.nach.z);
   h.rest = zaehle(h.rest, dt);
   // Erst hinauf, dann hinüber, sonst ginge die Figur durch die Kante.
@@ -305,14 +307,20 @@ function weicheAus(f: Lauffigur, stufe: number, zusatz: readonly Flaeche[], dt: 
   return true;
 }
 
-/** Das Tempo der bewegten Fläche, auf der die Figur vor diesem Takt stand. */
-function mitfahrt(f: Lauffigur, zusatz: readonly Flaeche[], dt: number): Punkt {
+/** Die bewegte Fläche, auf der die Figur vor diesem Takt stand. */
+function mitfahrt(f: Lauffigur, zusatz: readonly Flaeche[], dt: number): Flaeche | null {
   for (const k of zusatz) {
     if ((!k.vx && !k.vz) || Math.abs(k.y - f.y) > 0.02) continue;
     const vx = k.vx ?? 0, vz = k.vz ?? 0;
-    if (Math.abs(f.x + vx * dt - k.x) <= k.b / 2 + EPS && Math.abs(f.z + vz * dt - k.z) <= k.t / 2 + EPS) return { x: vx, z: vz };
+    if (Math.abs(f.x + vx * dt - k.x) <= k.b / 2 + EPS && Math.abs(f.z + vz * dt - k.z) <= k.t / 2 + EPS) return k;
   }
-  return { x: 0, z: 0 };
+  return null;
+}
+
+/** Wo eine Stelle auf der Fläche nach diesem Takt liegt: mitgefahren und, wo es nötig ist, zur Mitte gerückt. */
+function mitgefahren(p: Punkt, k: Flaeche, dt: number): Punkt {
+  const weit = k.spielraum ?? Infinity;
+  return { x: klemme(p.x + (k.vx ?? 0) * dt, k.x - weit, k.x + weit), z: klemme(p.z + (k.vz ?? 0) * dt, k.z - weit, k.z + weit) };
 }
 
 function gehenUndFallen(f: Lauffigur, lenkung: Punkt, umfeld: Umfeld, dt: number, vorfaelle: Vorfall[], wach: boolean): void {
@@ -321,10 +329,14 @@ function gehenUndFallen(f: Lauffigur, lenkung: Punkt, umfeld: Umfeld, dt: number
   const eigen = { x: lenkung.x * laufTempo, z: lenkung.z * laufTempo };
   let vx: number, vz: number;
   if (f.amBoden) {
-    const fahrt = mitfahrt(f, zusatz, dt);
-    if (fahrt.x || fahrt.z) Object.assign(f, freigeschoben(f.x + fahrt.x * dt, f.y, f.z + fahrt.z * dt, MENSCH.stufe, zusatz) ?? {});
-    f.vx = fahrt.x + eigen.x * (1 - MENSCH.luftSteuerung);
-    f.vz = fahrt.z + eigen.z * (1 - MENSCH.luftSteuerung);
+    const traeger = mitfahrt(f, zusatz, dt);
+    if (traeger) {
+      const { x, z } = mitgefahren(f, traeger, dt);
+      Object.assign(f, freigeschoben(x, f.y, z, MENSCH.stufe, zusatz) ?? {});
+    }
+    // Der Schwung kommt nur vom Zug: Wer beim Einrücken abspringt, fliegt so weit wie sonst.
+    f.vx = (traeger?.vx ?? 0) + eigen.x * (1 - MENSCH.luftSteuerung);
+    f.vz = (traeger?.vz ?? 0) + eigen.z * (1 - MENSCH.luftSteuerung);
     // Mitgefahren ist sie schon, also in diesem Takt nur noch der eigene Weg, auch wenn sie gleich abspringt.
     vx = eigen.x; vz = eigen.z;
   } else {
