@@ -1,4 +1,6 @@
 import { api } from '../../api';
+import { t } from '../../i18n';
+import { tf } from '../../i18n/einsetzen';
 import { bauAbzeichen, type BauErgebnis, type BauModus } from '@brauweg/building-kern';
 export type BauEintrag = { partie: string; am: string; name: string; ergebnis: BauErgebnis; muenzen?: number; konto?: string };
 const SCHLUESSEL = 'brauweg.building.chronik.v1';
@@ -18,13 +20,13 @@ export class BauBuch {
     const eintrag: BauEintrag = { partie: this.partie, am: new Date().toISOString(), name, ergebnis };
     const lokal = chronikSchreiben(eintrag);
     const start = await this.start;
-    if (!start) return lokal ? 'Auf diesem Gerät gespeichert. Kontomünzen benötigen eine Anmeldung und eine Onlineverbindung beim Rundenstart.' : 'Dein Gerät erlaubt gerade keine Speicherung.';
+    if (!start) return lokal ? t('broremote.bau.lohn.geraet') : t('broremote.bau.lohn.ohneSpeicher');
     eintrag.konto = start.konto; chronikSchreiben(eintrag);
     try {
       const antwort = await api.bauErgebnis(this.partie, ergebnis);
       chronikSchreiben({ ...eintrag, muenzen: antwort.muenzen });
-      return `Im Konto gespeichert. +${antwort.muenzen} Münzen${antwort.muenzen === 0 ? ' (Tageslimit oder keine gewertete Runde)' : ''}.`;
-    } catch { return 'Lokal gespeichert. Die Kontosynchronisierung kannst du in deinem Baualbum erneut versuchen.'; }
+      return antwort.muenzen === 0 ? t('broremote.bau.lohn.kontoLeer') : tf('broremote.bau.lohn.konto', { n: antwort.muenzen });
+    } catch { return t('broremote.bau.lohn.ohneKonto'); }
   }
 }
 export { bauAbzeichen };

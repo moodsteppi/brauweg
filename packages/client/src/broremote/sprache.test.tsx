@@ -1,6 +1,6 @@
 /**
  * BroRemote auf Englisch: Jede Ansicht dieses Bereichs einmal aufrufen und nach deutschen Resten absuchen.
- * BroTanks hat eine eigene Probe (brotanks/sprache.test.tsx); die Controller am Fernseher (kart/PadBeitritt) gehören nicht dazu.
+ * BroTanks, die Bühne von Bro Building Battle und das Kartrennen haben eigene Proben (sprache.test.tsx in brotanks/, building/ und kart/).
  */
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
