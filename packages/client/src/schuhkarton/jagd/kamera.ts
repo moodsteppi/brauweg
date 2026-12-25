@@ -51,8 +51,6 @@ const NEIGUNG = 0.28;
 const NEIGUNG_VON = -0.75, NEIGUNG_BIS = 1.15;
 const NEIGUNG_KLETTERN = -0.42;
 const JE_PX = 0.0058;
-/** So viel schneller geht es am Anschlag durch das Stück, auf dem sich im Bild nichts rührt. */
-const STUMM = 20;
 /** Nach dem Wischen bleibt der Blick erst einmal, wo man ihn hingestellt hat. */
 const RUHE = 0.9;
 /** Bogenmaß je Sekunde. Mehr, und wer nur zur Seite ausweicht, läuft im Kreis. */
@@ -126,7 +124,7 @@ export class Menschkamera {
   private amRand = false;
   /** Sie stünde so hoch, dass sie steiler schauen müsste, als sie darf. */
   private amDeckel = false;
-  /** So hoch schaute der Spieler, als sie an diesen Anschlag kam; null, solange sich beim Wischen etwas rührt. */
+  /** So hoch schaute der Spieler, als sie an den Rand oder den Deckel kam, höchstens die Ausgangslage; null, solange sie frei ist. */
   private oben: number | null = null;
   private gierWar = 0;
   private neigungWar = NEIGUNG;
@@ -158,6 +156,7 @@ export class Menschkamera {
     this.ruhe = 1;
     this.gestellt = false;
     this.neigung = NEIGUNG;
+    this.oben = null;
     if (gier !== undefined) this.gier = gier;
   }
 
@@ -174,16 +173,10 @@ export class Menschkamera {
     }
     this.gestellt = true;
     this.gier = kurz(this.gier - dx * JE_PX);
-    // Am Anschlag steht das Bild, und am Rand rückte die Kamera beim Hinaufwischen heran und kippte es hinab. Zählte das Wischen dort
+    // Am Deckel steht das Bild, und am Rand rückte die Kamera beim Hinaufwischen heran und kippte es hinab. Zählte das Wischen dort
     // weiter, müsste man es erst unsichtbar zurückwischen. Die Grenze gilt vor dem Wischen: Zurückgenommen, zitterte und federte das Bild.
-    // Wer noch vom Raum her hochschaut, kommt aus demselben Grund schnell dahin, wo sich wieder etwas rührt, und ebenso schnell zurück:
-    // Spränge er, ginge der Blick nach oben schon verloren, wenn der Finger einmal zittert. Beim Wischen zur Seite zählt es nur einfach.
-    this.oben = this.amDeckel && this.neigung < NEIGUNG ? this.oben ?? this.neigung : null;
-    const von = this.oben !== null && Math.abs(dy) * 2 > Math.abs(dx) ? klemme(this.neigung + dy * JE_PX * (STUMM - 1), this.oben, NEIGUNG) : this.neigung;
-    this.neigungWar += von - this.neigung;
-    const hinauf = this.oben ?? (this.amDeckel || this.amRand ? Math.min(von, NEIGUNG) : NEIGUNG_VON);
-    const hinab = this.amDeckel ? Math.max(von, NEIGUNG + NEIGUNG_BIS - STEIL) : NEIGUNG_BIS;
-    this.neigung = klemme(von + dy * JE_PX, hinauf, hinab);
+    const hinab = this.amDeckel ? Math.max(this.neigung, (this.oben ?? NEIGUNG) + NEIGUNG_BIS - STEIL) : NEIGUNG_BIS;
+    this.neigung = klemme(this.neigung + dy * JE_PX, this.oben ?? NEIGUNG_VON, hinab);
     this.ruhe = 0;
   }
 
@@ -240,10 +233,13 @@ export class Menschkamera {
     this.bremse(ort, sofort ? Infinity : ORTSTEMPO * dt + gewischt * ABSTAND);
 
     const roh = Math.atan2(ort.y - auge.y, Math.max(0.12, Math.hypot(auge.x - ort.x, auge.z - ort.z)));
-    const deckel = Math.max(neigung, Math.min(NEIGUNG_BIS, STEIL + Math.max(0, neigung - NEIGUNG))), steil = Math.min(roh, deckel);
     // Beim Klettern schaut sie anders; da gilt kein Anschlag.
-    this.amDeckel = roh > deckel && !f.klettert;
     this.amRand = this.amRand && !f.klettert;
+    // Am Deckel zählt, wie weit man seit dem Ankommen hinabgewischt hat. Zählte es ab der Ausgangslage, rührte sich lange nichts, wenn
+    // man vom Raum her noch hochschaut, und spränge die Neigung dorthin, ginge der Blick nach oben verloren.
+    this.oben = !f.klettert && (this.amRand || roh > Math.max(neigung, STEIL)) ? Math.min(this.oben ?? NEIGUNG, this.neigung) : null;
+    const deckel = Math.max(neigung, Math.min(NEIGUNG_BIS, STEIL + Math.max(0, neigung - (this.oben ?? NEIGUNG)))), steil = Math.min(roh, deckel);
+    this.amDeckel = roh > deckel && !f.klettert;
     const weiter = Math.max(Math.abs(this.neben) / (this.neben > 0 ? SEITLICH : SEITLICH_RECHTS), klemme((steil - Math.max(neigung, STEIL_AB)) / 0.3, 0, 1));
     return {
       ort, gier: this.blickgier, oeffnung: OEFFNUNG + (OEFFNUNG_ENG - OEFFNUNG) * weiter, neigung: steil,

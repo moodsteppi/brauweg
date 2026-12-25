@@ -427,7 +427,9 @@ describe('Kamera des Menschen', () => {
     ['beim Umsehen', (i) => [8, [0, 0, 1, 0, 0, -1][i % 6]!]],
     ['kaum merklich', (i) => [8, [0.3, 0, -0.3, 0][i % 4]!]],
     ['beim Ruhen', (i) => [0, [1, -1][i % 2]!]],
-  ])('wer hochschaut und an der Wand steht, behält den Blick nach oben, auch wenn der Finger zittert (%s)', (_, finger) => {
+    ['langsam und leicht schräg', (i) => [1, i % 6 === 5 ? 1 : 0]],
+    ['30 Punkte hinab und zurück', (i) => [0, i < 30 ? 1 : -1]],
+  ])('wer hochschaut und an der Wand steht, behält den Blick nach oben, wenn der Finger zittert oder zurückkommt (%s)', (_, finger) => {
     for (const [x, z, gier] of AN_DER_WAND) {
       const k = new Menschkamera(), wo = `x ${x}, z ${z}`;
       const bild = (weg: number, teil: Partial<Figurenlage> = {}) => k.bild(DT, lage({ x: x + Math.sin(gier) * weg, z: z + Math.cos(gier) * weg, ...teil }));
@@ -443,6 +445,24 @@ describe('Kamera des Menschen', () => {
       for (let i = 0; i < 60; i++) b = bild(5);
       expect(Math.abs(b.neigung - hoch), wo).toBeLessThan(0.1);
     }
+  });
+
+  it.each([[0.3, 0], [0.3, 0.8], [0.45, 0.5], [0.6, 0], [0.8, 0]])('wer hochschaut und %f m vor der Rückwand hinabwischt, kommt mit demselben Weg zurück: um %f verdreht', (z, schief) => {
+    const k = new Menschkamera(), bild = (weg: number, teil: Partial<Figurenlage> = {}) => k.bild(DT, lage({ x: 12, z: z + weg, ...teil }));
+    k.neu(0);
+    for (let i = 0; i < 60; i++) bild(5);
+    for (let i = 0; i < 20; i++) { k.drehe(0, -6); bild(5); }
+    for (let i = 0; i < 75; i++) bild(5 * (1 - i / 75), { tempo: 4, winkel: Math.PI });
+    stelle(k, () => bild(0), schief);
+    // Beim letzten Mal wischt man weiter hinauf, als man vorher hinab war: Das ändert nichts mehr.
+    const [vorher, hinab, zurueck, darueber] = [0, 2, -2, -2].map((dy) => {
+      let b = bild(0);
+      for (let i = 0; i < 80; i++) { if (i < 20) k.drehe(0, dy); b = bild(0); }
+      return b.neigung;
+    }) as [number, number, number, number];
+    expect(hinab - vorher).toBeGreaterThan(0.05);
+    expect(Math.abs(zurueck - vorher)).toBeLessThan(0.02);
+    expect(Math.abs(darueber - vorher)).toBeLessThan(0.02);
   });
 
   it('am Anschlag zittert das Bild nicht, auch wenn der Finger ungleichmäßig wischt', () => {
