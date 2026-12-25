@@ -34,4 +34,17 @@ export default {
   'kart.endstand': 'Endstand',
   'kart.imZiel': 'Ziel! Die anderen fahren noch …',
   'kart.gewonnen': 'Gewonnen!',
+
+  // Spielstile der Kartteile (minispiele/kart/baukasten.ts), im Shop und in der Wahl vor dem Rennen
+  'kart.stil.ausgewogen': 'Ausgewogen',
+  'kart.stil.eisbrecher': 'Schwer und schnell, träge in Kurven',
+  'kart.stil.federflitzer': 'Leicht und wendig',
+  'kart.stil.goldfisch': 'Für lange Geraden',
+  'kart.stil.schlitten': 'Zieht kräftig an',
+  'kart.stil.ballon': 'Griffig im Anzug, wiegt mehr',
+  'kart.stil.slick': 'Schnell und kurvenfest, zäh beim Anfahren',
+  'kart.stil.goldfelge': 'Flink, aber rutschig',
+  'kart.stil.moewe': 'Mehr Tempo, weniger Kurve',
+  'kart.stil.drachen': 'Leicht und spritzig',
+  'kart.stil.regenbogen': 'Kurvenstark',
 } satisfies Woerterbuch;

@@ -181,11 +181,11 @@ export function ClanwortBild({
   );
 
   return (
-    <div className="hb-voll bw bw-clanwort" role="dialog" aria-modal="true" aria-label="Clanwort">
+    <div className="hb-voll bw bw-clanwort" role="dialog" aria-modal="true" aria-label={t('clan.clanwort')}>
       <header className="hb-voll-kopf">
         <Schliessen onClick={onClose} />
         <div className="hb-voll-titel">
-          <h1>Clanwort</h1>
+          <h1>{t('clan.clanwort')}</h1>
           <span>
             {stand?.waehler
               ? stand.phase === 'waehlen'

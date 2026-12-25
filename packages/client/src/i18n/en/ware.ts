@@ -150,6 +150,7 @@ export default {
   'deck.schiefer.hint': 'Clean surfaces, chalk lines',
   'deck.pinguin': 'Penguin',
   'deck.pinguin.hint': 'Jack, Queen, King as penguins',
+  'deck.schach-pinguin': 'Penguins',
   'deck.zauberwald': 'Enchanted Forest',
   'deck.zauberwald.hint':
     'Painted, four realms: clubs in the forest, spades on the mountain, hearts in fire, diamonds in water. Every Zauberer and every Narr has its own picture.',

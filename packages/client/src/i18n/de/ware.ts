@@ -163,6 +163,7 @@ export default {
   'deck.schiefer.hint': 'Klare Flächen, Kreidelinien',
   'deck.pinguin': 'Pinguin',
   'deck.pinguin.hint': 'Bube, Dame, König als Pinguine',
+  'deck.schach-pinguin': 'Pinguine',
   'deck.zauberwald': 'Zauberwald',
   'deck.zauberwald.hint':
     'Gemalt, vier Reiche: Kreuz im Wald, Pik am Berg, Herz im Feuer, Karo im Wasser. Jeder Zauberer und jeder Narr hat ein eigenes Bild.',

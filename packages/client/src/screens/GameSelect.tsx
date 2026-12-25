@@ -526,7 +526,7 @@ export function GameSelect({
           </Suspense>
         )}
         {clanwortOffen && (
-          <Suspense fallback={<SoloLaedt name="Clanwort" onClose={() => setClanwortOffen(false)} />}>
+          <Suspense fallback={<SoloLaedt name={t('clan.clanwort')} onClose={() => setClanwortOffen(false)} />}>
             <Clanwort onClose={() => setClanwortOffen(false)} onGeaendert={onAvatarChange} />
           </Suspense>
         )}

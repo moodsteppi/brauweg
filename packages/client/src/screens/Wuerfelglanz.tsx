@@ -4,8 +4,8 @@ import type { Aktion, Kategorie, Sicht } from '@brauweg/game-wuerfelglanz';
 import { api, ApiError, type GameDefaults } from '../api';
 import { SuchWarten } from '../spielarten/SpielartKarten';
 import { useSchnellsuche } from '../spielarten/useSchnellsuche';
-import { t } from '../i18n';
-import { tf } from '../i18n/einsetzen';
+import { hatText, t } from '../i18n';
+import { tf, tn } from '../i18n/einsetzen';
 import { spiele } from '../klang';
 import { useTable } from '../useTable';
 import { useRueckfrage } from './HbBlatt';
@@ -13,6 +13,16 @@ import { EinstiegEcke } from './EinstiegEcke';
 import './hub-neu.css';
 import './spiel-einstieg.css';
 import './wuerfelglanz.css';
+
+/**
+ * Name und Hinweis eines Wertungsfelds in der Sprache des Spielers. Beides
+ * kommt vom Server auf Deutsch mit; nachgeschlagen wird über die Kennung.
+ * Kennt der Client ein Feld nicht, gilt der mitgeschickte Text.
+ */
+export function feldText(feld: { id: string; name: string; hinweis: string }): { name: string; hinweis: string } {
+  const key = `wuerfelglanz.feld.${feld.id}`;
+  return { name: hatText(key) ? t(key) : feld.name, hinweis: hatText(`${key}.hinweis`) ? t(`${key}.hinweis`) : feld.hinweis };
+}
 
 const AUGEN = [[], [4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]];
 const DREHUNG: Record<number, [number, number]> = { 1: [0, 0], 2: [0, -90], 3: [-90, 0], 4: [90, 0], 5: [0, 90], 6: [0, 180] };
@@ -96,7 +106,7 @@ export function WuerfelglanzMenue({ onBack, onTisch }: { onBack: () => void; onT
     <div className="wg-schnell">
       <button className="wg-gold" data-einstieg="quickplay" disabled={busy || suche.startet} onClick={() => void suche.starte(undefined)}>{t('einstieg.quickplay')}</button>
       <button className="wg-zweit" disabled={busy || !vorgabe?.seatCounts.includes(1)} onClick={() => erstellen(1)}>{busy ? t('wuerfelglanz.vorbereitet') : t('wuerfelglanz.allein')}</button>
-      <small>{rekord === null ? t('wuerfelglanz.allein.text') : tf('wuerfelglanz.best', { n: rekord })}</small>
+      <small>{rekord === null ? t('wuerfelglanz.allein.text') : tn('wuerfelglanz.best', rekord)}</small>
     </div>
     <section className="wg-modus wg-freunde"><h2>{t('wuerfelglanz.freunde')}</h2><div className="wg-sitzwahl" role="group" aria-label={t('tisch.online.spielerzahl')}>{(vorgabe?.seatCounts.filter(n => n > 1) ?? []).map(n => <button key={n} aria-pressed={sitze === n} onClick={() => setSitze(n)}>{n}</button>)}</div><button className="wg-gold" disabled={busy || !vorgabe || sitze === 0} onClick={() => erstellen(sitze)}>{tf('wuerfelglanz.tischFuer', { n: sitze })}</button><small>{t('wuerfelglanz.freunde.text')}</small></section>
     <details className="wg-regeln wg-code-klappe"><summary>{t('wuerfelglanz.hastCode')}</summary><form className="wg-code" onSubmit={e => { e.preventDefault(); void aktion(async () => { const v = await api.tischPerCode(code.trim().toUpperCase()); if (v.gameId !== 'wuerfelglanz') throw new Error('Anderes Spiel'); const res = await api.beitretenPerCode(code.trim().toUpperCase()); if (res.angefragt) throw new Error('Tisch wartet auf Zusage'); return res.tableId; }); }}><label htmlFor="wg-code" className="wg-unsichtbar">{t('tisch.online.tischcode')}</label><div><input id="wg-code" value={code} onChange={e => setCode(e.target.value.toUpperCase())} autoCapitalize="characters" autoCorrect="off" placeholder={t('tisch.online.tischcode')} maxLength={10} /><button disabled={busy || code.trim().length < 4}>{t('tisch.online.beitreten')}</button></div></form></details>
@@ -160,10 +170,12 @@ export function WuerfelglanzPartie({ sicht: s, namen, aktionen, verbunden = true
   const gesperrt = busy || rollt || !verbunden;
   const darfWurf = aktionen.some(a => a.art === 'wuerfeln');
   const darfEintragen = (k: Kategorie) => aktionen.some(a => a.art === 'eintragen' && a.kategorie === k);
+  const wahlFeld = s.kategorien.find(k => k.id === wahl);
+  const wahlName = wahlFeld ? feldText(wahlFeld).name : '';
   const bestaetigen = () => {
     if (!wahl || !darfEintragen(wahl) || gesperrt) return;
     const a: Aktion = { art: 'eintragen', kategorie: wahl };
-    if (s.moeglich[wahl] === 0) fragen({ titel: t('wuerfelglanz.streichen'), text: tf('wuerfelglanz.streichen.text', { feld: s.kategorien.find(k => k.id === wahl)?.name ?? '' }), ja: t('wuerfelglanz.streichen.ja') }, () => onAktion(a));
+    if (s.moeglich[wahl] === 0) fragen({ titel: t('wuerfelglanz.streichen'), text: tf('wuerfelglanz.streichen.text', { feld: wahlName }), ja: t('wuerfelglanz.streichen.ja') }, () => onAktion(a));
     else { spiele('stich-ein', .55); onAktion(a); }
   };
   const eigenerStand = s.staende[s.ich ?? bogen]!;
@@ -173,7 +185,7 @@ export function WuerfelglanzPartie({ sicht: s, namen, aktionen, verbunden = true
     setTablettOben(rand !== undefined && rand <= e.currentTarget.getBoundingClientRect().top);
   }}>
     {!verbunden && <p role="status" className="wg-fehler">{t('wuerfelglanz.verbindung')} <button onClick={onNeuVerbinden}>{t('tisch.verbindung.neu')}</button></p>}{fehler && <p role="alert" className="wg-fehler">{fehler}</p>}
-    {s.fertig && <section className="wg-ergebnis"><span>✦</span><small>{t('wuerfelglanz.ende')}</small><h2>{s.ich === null ? t('wuerfelglanz.ende.zuschauer') : s.sitze === 1 ? t('wuerfelglanz.ende.solo') : s.verlassen.includes(s.ich) ? t('wuerfelglanz.ende.verlassen') : platz === 1 ? t('wuerfelglanz.ende.sieg') : tf('wuerfelglanz.ende.platz', { n: platz })}</h2><strong>{eigenerStand.gesamt}<small>{t('wuerfelglanz.punkte')}{eigenerStand.bonus ? ` · ${t('wuerfelglanz.ende.bonus')}` : ''}</small></strong><button className="wg-gold" onClick={onBack}>{t('tisch.zurueck')}</button></section>}
+    {s.fertig && <section className="wg-ergebnis"><span>✦</span><small>{t('wuerfelglanz.ende')}</small><h2>{s.ich === null ? t('wuerfelglanz.ende.zuschauer') : s.sitze === 1 ? t('wuerfelglanz.ende.solo') : s.verlassen.includes(s.ich) ? t('wuerfelglanz.ende.verlassen') : platz === 1 ? t('wuerfelglanz.ende.sieg') : tf('wuerfelglanz.ende.platz', { n: platz })}</h2><strong>{eigenerStand.gesamt}<small>{tn('wuerfelglanz.punkte', eigenerStand.gesamt)}{eigenerStand.bonus ? ` · ${t('wuerfelglanz.ende.bonus')}` : ''}</small></strong><button className="wg-gold" onClick={onBack}>{t('tisch.zurueck')}</button></section>}
     {!s.fertig && <><div className="wg-zugstatus" role="status"><span className={dran ? 'wg-leuchtet' : ''} />{dran ? t('wuerfelglanz.dran') : tf('wuerfelglanz.andererWuerfelt', { name: name(s.amZug) })}<b>{tf('wuerfelglanz.wurf', { n: s.wurf })}</b></div>
       <section ref={tablett} className="wg-wuerfeltablett" aria-label={t('wuerfelglanz.deineWuerfel')}>{s.wurf === 0 ? <Wuerfelbecher /> : <div className="wg-wuerfelreihe">{s.wuerfel.map((wert, index) => <Wuerfel key={index} wert={wert} index={index} gehalten={s.gehalten[index]} rollt={rollt} disabled={!dran || gesperrt || !aktionen.some(a => a.art === 'halten' && a.index === index)} onHalten={() => { spiele('tipp'); onAktion({ art: 'halten', index }); }} />)}</div>}
         <p>{!dran ? tf('wuerfelglanz.hinweis.anderer', { name: name(s.amZug) }) : s.wurf === 0 ? t('wuerfelglanz.hinweis.erster') : s.wuerfel.every(w => w === s.wuerfel[0]) ? t('wuerfelglanz.hinweis.fuenfer') : s.wurf < 3 ? t('wuerfelglanz.hinweis.halten') : t('wuerfelglanz.hinweis.waehlen')}</p>
@@ -186,12 +198,12 @@ export function WuerfelglanzPartie({ sicht: s, namen, aktionen, verbunden = true
       </div>}</>}
     <div className="wg-boegen" role="tablist" aria-label={t('wuerfelglanz.boegen')}>{s.staende.map((stand, i) => <button role="tab" aria-selected={bogen === i} key={i} onClick={() => setBogen(i)} className={`${bogen === i ? 'ist-gewaehlt' : ''}${s.amZug === i && !s.fertig ? ' ist-am-zug' : ''}`}><span>{name(i)}{s.verlassen.includes(i) ? ` · ${t('wuerfelglanz.hatVerlassen')}` : ''}</span><b>{stand.gesamt}</b></button>)}</div>
     <section className="wg-wertungsbogen"><header><h2>{bogen === s.ich ? t('wuerfelglanz.deinBogen') : tf('wuerfelglanz.bogenVon', { name: name(bogen) })}</h2><small>{tf('wuerfelglanz.felder', { n: s.staende[bogen]!.felder })}</small></header>
-      {s.kategorien.map((k, i) => <div key={k.id}>{i === 6 && <div className="wg-bonus"><span>{t('wuerfelglanz.bonus')} <b>{s.staende[bogen]!.oben}/63</b></span><strong>{s.staende[bogen]!.bonus ? '+35 ✓' : t('wuerfelglanz.bonus.offen')}</strong><i style={{ width: `${Math.min(100, s.staende[bogen]!.oben / 63 * 100)}%` }} /></div>}<button className={`wg-wertungszeile${wahl === k.id ? ' ist-vorgemerkt' : ''}${s.boegen[bogen]![k.id] !== undefined ? ' ist-fest' : ''}`} disabled={bogen !== s.ich || !dran || gesperrt || !darfEintragen(k.id)} aria-pressed={wahl === k.id} aria-label={`${k.name}: ${k.hinweis}`} onClick={() => setWahl(k.id)}><span><strong>{k.name}</strong><small>{k.hinweis}</small></span><b>{s.boegen[bogen]![k.id] ?? (bogen === s.ich && dran && s.wurf > 0 ? `+${s.moeglich[k.id] ?? 0}` : '·')}</b></button></div>)}
-      <footer>{t('wuerfelglanz.gesamt')} <strong>{s.staende[bogen]!.gesamt}<small>{t('wuerfelglanz.punkte')}</small></strong></footer>
+      {s.kategorien.map((k, i) => { const feld = feldText(k); return <div key={k.id}>{i === 6 && <div className="wg-bonus"><span>{t('wuerfelglanz.bonus')} <b>{s.staende[bogen]!.oben}/63</b></span><strong>{s.staende[bogen]!.bonus ? '+35 ✓' : t('wuerfelglanz.bonus.offen')}</strong><i style={{ width: `${Math.min(100, s.staende[bogen]!.oben / 63 * 100)}%` }} /></div>}<button className={`wg-wertungszeile${wahl === k.id ? ' ist-vorgemerkt' : ''}${s.boegen[bogen]![k.id] !== undefined ? ' ist-fest' : ''}`} disabled={bogen !== s.ich || !dran || gesperrt || !darfEintragen(k.id)} aria-pressed={wahl === k.id} aria-label={`${feld.name}: ${feld.hinweis}`} onClick={() => setWahl(k.id)}><span><strong>{feld.name}</strong><small>{feld.hinweis}</small></span><b>{s.boegen[bogen]![k.id] ?? (bogen === s.ich && dran && s.wurf > 0 ? `+${s.moeglich[k.id] ?? 0}` : '·')}</b></button></div>; })}
+      <footer>{t('wuerfelglanz.gesamt')} <strong>{s.staende[bogen]!.gesamt}<small>{tn('wuerfelglanz.punkte', s.staende[bogen]!.gesamt)}</small></strong></footer>
     </section>
 
     {s.fertig && <p className="wg-abschluss">{s.sitze === 1 ? t('wuerfelglanz.schluss.solo') : t('wuerfelglanz.schluss.mehrere')}</p>}
   </div>
-    {dran && !s.fertig && bogen === s.ich && <div className="wg-eintragen"><span>{wahl ? s.kategorien.find(k => k.id === wahl)?.name : t('wuerfelglanz.eintragen.waehle')}</span><button className="wg-gold" disabled={!wahl || gesperrt || !darfEintragen(wahl)} onClick={bestaetigen}>{wahl ? tf('wuerfelglanz.eintragen.knopf', { n: s.moeglich[wahl] ?? 0 }) : t('wuerfelglanz.eintragen.feld')}</button></div>}
+    {dran && !s.fertig && bogen === s.ich && <div className="wg-eintragen"><span>{wahl ? wahlName : t('wuerfelglanz.eintragen.waehle')}</span><button className="wg-gold" disabled={!wahl || gesperrt || !darfEintragen(wahl)} onClick={bestaetigen}>{wahl ? tn('wuerfelglanz.eintragen.knopf', s.moeglich[wahl] ?? 0) : t('wuerfelglanz.eintragen.feld')}</button></div>}
   {rueckfrage}</main>;
 }

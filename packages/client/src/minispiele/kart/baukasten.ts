@@ -17,6 +17,8 @@
  * und ohne React, damit Modul-Vertrag und Tests es ohne Bühne laden können.
  */
 
+import { t } from '../../i18n';
+
 export type Teilgruppe = 'kart' | 'reifen' | 'gleiter';
 export const TEILGRUPPEN: readonly Teilgruppe[] = ['kart', 'reifen', 'gleiter'];
 
@@ -32,7 +34,7 @@ export interface Teil {
   readonly id: string;
   readonly gruppe: Teilgruppe;
   readonly name: string;
-  /** Ein Halbsatz für die Wahlphase: welcher Spielstil. */
+  /** Ein Halbsatz für Wahlphase und Shop: welcher Spielstil. Ein Getter, sonst fröre die Sprache beim Laden ein. */
   readonly stil: string;
   readonly werte: Teilwerte;
   /**
@@ -51,21 +53,21 @@ const w = (tempo: number, beschleunigung: number, gewicht: number, kurven: numbe
  */
 export const TEILE: readonly Teil[] = [
   // --- Karosserien ---------------------------------------------------------
-  { id: 'holz', gruppe: 'kart', name: 'Holzflitzer', stil: 'Ausgewogen', werte: w(0, 0, 0, 0) },
-  { id: 'eisbrecher', gruppe: 'kart', name: 'Eisbrecher', stil: 'Schwer und schnell, träge in Kurven', werte: w(1, -1, 2, -2) },
-  { id: 'federflitzer', gruppe: 'kart', name: 'Federflitzer', stil: 'Leicht und wendig', werte: w(-1, 1, -2, 2) },
-  { id: 'goldfisch', gruppe: 'kart', name: 'Goldfisch-Racer', stil: 'Für lange Geraden', werte: w(2, -1, 0, -1), shop: true },
-  { id: 'schlitten', gruppe: 'kart', name: 'Weihnachtsschlitten', stil: 'Zieht kräftig an', werte: w(-1, 2, -1, 0), shop: true },
+  { id: 'holz', gruppe: 'kart', name: 'Holzflitzer', get stil() { return t('kart.stil.ausgewogen'); }, werte: w(0, 0, 0, 0) },
+  { id: 'eisbrecher', gruppe: 'kart', name: 'Eisbrecher', get stil() { return t('kart.stil.eisbrecher'); }, werte: w(1, -1, 2, -2) },
+  { id: 'federflitzer', gruppe: 'kart', name: 'Federflitzer', get stil() { return t('kart.stil.federflitzer'); }, werte: w(-1, 1, -2, 2) },
+  { id: 'goldfisch', gruppe: 'kart', name: 'Goldfisch-Racer', get stil() { return t('kart.stil.goldfisch'); }, werte: w(2, -1, 0, -1), shop: true },
+  { id: 'schlitten', gruppe: 'kart', name: 'Weihnachtsschlitten', get stil() { return t('kart.stil.schlitten'); }, werte: w(-1, 2, -1, 0), shop: true },
   // --- Reifen ----------------------------------------------------------------
-  { id: 'standard', gruppe: 'reifen', name: 'Messingräder', stil: 'Ausgewogen', werte: w(0, 0, 0, 0) },
-  { id: 'ballon', gruppe: 'reifen', name: 'Ballonreifen', stil: 'Griffig im Anzug, wiegt mehr', werte: w(-1, 1, 1, -1) },
-  { id: 'slick', gruppe: 'reifen', name: 'Rennslicks', stil: 'Schnell und kurvenfest, zäh beim Anfahren', werte: w(1, -1, -1, 1) },
-  { id: 'goldfelge', gruppe: 'reifen', name: 'Goldfelgen', stil: 'Flink, aber rutschig', werte: w(1, 1, -1, -1), shop: true },
+  { id: 'standard', gruppe: 'reifen', name: 'Messingräder', get stil() { return t('kart.stil.ausgewogen'); }, werte: w(0, 0, 0, 0) },
+  { id: 'ballon', gruppe: 'reifen', name: 'Ballonreifen', get stil() { return t('kart.stil.ballon'); }, werte: w(-1, 1, 1, -1) },
+  { id: 'slick', gruppe: 'reifen', name: 'Rennslicks', get stil() { return t('kart.stil.slick'); }, werte: w(1, -1, -1, 1) },
+  { id: 'goldfelge', gruppe: 'reifen', name: 'Goldfelgen', get stil() { return t('kart.stil.goldfelge'); }, werte: w(1, 1, -1, -1), shop: true },
   // --- Gleiter ---------------------------------------------------------------
-  { id: 'schirm', gruppe: 'gleiter', name: 'Streifenschirm', stil: 'Ausgewogen', werte: w(0, 0, 0, 0) },
-  { id: 'moewe', gruppe: 'gleiter', name: 'Möwenflügel', stil: 'Mehr Tempo, weniger Kurve', werte: w(1, 0, 0, -1) },
-  { id: 'drachen', gruppe: 'gleiter', name: 'Papierdrachen', stil: 'Leicht und spritzig', werte: w(0, 1, -1, 0) },
-  { id: 'regenbogen', gruppe: 'gleiter', name: 'Regenbogenschirm', stil: 'Kurvenstark', werte: w(-1, 0, 0, 1), shop: true },
+  { id: 'schirm', gruppe: 'gleiter', name: 'Streifenschirm', get stil() { return t('kart.stil.ausgewogen'); }, werte: w(0, 0, 0, 0) },
+  { id: 'moewe', gruppe: 'gleiter', name: 'Möwenflügel', get stil() { return t('kart.stil.moewe'); }, werte: w(1, 0, 0, -1) },
+  { id: 'drachen', gruppe: 'gleiter', name: 'Papierdrachen', get stil() { return t('kart.stil.drachen'); }, werte: w(0, 1, -1, 0) },
+  { id: 'regenbogen', gruppe: 'gleiter', name: 'Regenbogenschirm', get stil() { return t('kart.stil.regenbogen'); }, werte: w(-1, 0, 0, 1), shop: true },
 ];
 
 export interface Teilwahl {

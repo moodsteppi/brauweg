@@ -140,6 +140,12 @@ export default {
   'spielwahl.prototyp': '{spanne} · Prototype',
   'spielwahl.geheimeZuege': '{spanne} · Secret moves',
 
+  // Unterzeilen im BroRemote-Regal (broremote/spiele.ts)
+  'spielwahl.broremote.building': '2 phones · App to app',
+  'spielwahl.broremote.brotanks': '2–4 players · Solo with bots',
+  'spielwahl.broremote.kegeln': '1–4 players · TV as the lane',
+  'spielwahl.broremote.kart': '1–4 players · Shared TV',
+
   // Kartenmotive von Bro Bluff im Album
   'sammlung.brobluff.krone': 'Crown',
   'sammlung.brobluff.anker': 'Anchor',

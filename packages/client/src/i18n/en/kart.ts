@@ -33,4 +33,17 @@ export default {
   'kart.endstand': 'Results',
   'kart.imZiel': 'Finished! The others are still racing …',
   'kart.gewonnen': 'You won!',
+
+  // Spielstile der Kartteile (minispiele/kart/baukasten.ts), im Shop und in der Wahl vor dem Rennen
+  'kart.stil.ausgewogen': 'Balanced',
+  'kart.stil.eisbrecher': 'Heavy and fast, sluggish in corners',
+  'kart.stil.federflitzer': 'Light and nimble',
+  'kart.stil.goldfisch': 'For long straights',
+  'kart.stil.schlitten': 'Strong acceleration',
+  'kart.stil.ballon': 'Grippy off the line, weighs more',
+  'kart.stil.slick': 'Fast and stable in corners, slow to start',
+  'kart.stil.goldfelge': 'Quick but slippery',
+  'kart.stil.moewe': 'More speed, less cornering',
+  'kart.stil.drachen': 'Light and lively',
+  'kart.stil.regenbogen': 'Strong in corners',
 } satisfies Woerterbuch;
