@@ -7,7 +7,7 @@
 
 import { t } from '../../i18n';
 import { tf } from '../../i18n/einsetzen';
-import { type Faehigkeit, RANG_MAX, beschreibe, reichweiteWort, wirkzeitWort } from './kern/faehigkeiten';
+import { type Faehigkeit, RANG_MAX, angezeigteWeite, beschreibe, reichweiteWort, wirkzeitWort } from './kern/faehigkeiten';
 import { type Gegenstand, WERT_INFO, WERT_REIHE, plusWert } from './kern/laden';
 import { ziffern } from './kern/texte';
 import { zahlart } from './kern/wirkarten';
@@ -59,7 +59,7 @@ export function faehigkeitWerte(f: Faehigkeit, rang: number, abkling?: number): 
     text: sofort ? t('brolegends.kern.karte.wirktSofort') : f.imLauf ? t('brolegends.kern.karte.ausholenLauf') : t('brolegends.kern.karte.ausholenSteht'),
     farbe: '#d9c7ff',
   });
-  const r = f.zielart === 'sofort' ? f.radius : f.reichweite;
+  const r = angezeigteWeite(f);
   marken.push({ zeichen: 'weite', wert: r <= 0 ? t('brolegends.kern.karte.selbst') : tf('brolegends.kern.meter', { n: zahl(r) }), name: t('brolegends.kern.karte.reichweite'), text: reichweiteWort(f), farbe: '#b6f08a' });
   return marken;
 }

@@ -8,6 +8,8 @@
 
 import { useMemo, useRef, useState } from 'react';
 
+import { t } from '../../i18n';
+import { tf } from '../../i18n/einsetzen';
 import { Elementvorschau } from './Auswahl';
 import { RegelwerkKnopf } from './Regelwerk';
 import { Endbild, Ladebild } from './Bildschirme';
@@ -20,7 +22,7 @@ import stil from './brolegends.module.css';
 const BOTNAMEN = ['Kalle', 'Fiete', 'Ida', 'Piet', 'Smilla', 'Ole'];
 const BOTFIGUREN = ['rennfahrer', 'astronaut', 'lebkuchen', 'kuh', 'weihnacht'];
 
-export function Allein({ name = 'Du', figur = 'basis', zuViert, onZurueck }: { name?: string; figur?: string; zuViert?: boolean; onZurueck: () => void }): React.JSX.Element {
+export function Allein({ name = t('brolegends.du'), figur = 'basis', zuViert, onZurueck }: { name?: string; figur?: string; zuViert?: boolean; onZurueck: () => void }): React.JSX.Element {
   const [runde, setRunde] = useState(0);
   // Die Probe kennt kein Menü: `?zu=4` schaltet dort auf 2 gegen 2.
   const vier = zuViert ?? new URLSearchParams(location.search).get('zu') === '4';
@@ -84,14 +86,16 @@ function Runde({ name, figur, zuViert, onZurueck, onNochmal }: { name: string; f
     [],
   );
   const w = welt.current;
+  // „Du" steht als Name in der Welt: Beim Umschalten der Sprache zieht er mit, die Runde läuft weiter.
+  w.helden[0]!.name = name;
   return (
     <Spielbild welt={welt} ich={0} laeuft={laeuft} steuer={steuer} onGeladen={() => setGeladen(true)}>
       {!laeuft && (
         <div className={stil.blatt} data-im-spiel="">
-          <p className={stil.oben}>{zuViert ? `Du und ${w.helden[2]!.name} gegen ${w.helden[1]!.name} und ${w.helden[3]!.name}` : `Allein gegen ${w.helden[1]!.name}`}</p>
+          <p className={stil.oben}>{zuViert ? tf('brolegends.allein.vier', { a: w.helden[2]!.name, b: w.helden[1]!.name, c: w.helden[3]!.name }) : tf('brolegends.allein.gegen', { name: w.helden[1]!.name })}</p>
           <h1>BroLegends</h1>
           {/* Keine Champions mehr: Jeder spielt den Pinguin, die Fähigkeiten kommen im Spiel aus dem Draft. */}
-          <p className={stil.unter}>Wähle im Spiel vier Fähigkeiten aus sechs Elementen. Gleiche Elemente verstärken sich.</p>
+          <p className={stil.unter}>{t('brolegends.waehle')}</p>
           <Elementvorschau />
           <RegelwerkKnopf klein />
           <button
@@ -103,23 +107,23 @@ function Runde({ name, figur, zuViert, onZurueck, onNochmal }: { name: string; f
               setLaeuft(true);
             }}
           >
-            {geladen ? 'Los geht’s!' : 'Lädt …'}
+            {geladen ? t('brolegends.allein.los') : t('brolegends.laedt')}
           </button>
           <button type="button" className={stil.zurueck} onClick={onZurueck}>
-            Zurück
+            {t('tisch.zurueck')}
           </button>
         </div>
       )}
       {laeuft && !ende && (
         <button type="button" className={stil.raus} onClick={() => (gehen ? onZurueck() : (setGehen(true), setTimeout(() => setGehen(false), 3000)))}>
-          {gehen ? 'Wirklich verlassen?' : '✕'}
+          {gehen ? t('brolegends.allein.verlassen') : '✕'}
         </button>
       )}
       {ende && w.ausgang && (
-        <Endbild welt={w} ich={0} sieg={w.ausgang.sieger === 0} grund={w.ausgang.grund === 'nexus' ? 'Nexus zerstört' : `${w.killZiel} Kills erreicht`} kills={[teamKills(w, 0), teamKills(w, 1)]} onNochmal={onNochmal} onZurueck={onZurueck} />
+        <Endbild welt={w} ich={0} sieg={w.ausgang.sieger === 0} grund={w.ausgang.grund === 'nexus' ? t('brolegends.grund.nexus') : tf('brolegends.grund.kills', { n: w.killZiel })} kills={[teamKills(w, 0), teamKills(w, 1)]} onNochmal={onNochmal} onZurueck={onZurueck} />
       )}
       {/* Das Ladebild liegt über allem, bis die Bühne zeichnet, und blendet dann aus. */}
-      <Ladebild geladen={geladen} zeile={zuViert ? '2 gegen 2' : `Gegen ${w.helden[1]!.name}`} />
+      <Ladebild geladen={geladen} zeile={zuViert ? t('brolegends.vier') : tf('brolegends.gegen', { name: w.helden[1]!.name })} />
     </Spielbild>
   );
 }

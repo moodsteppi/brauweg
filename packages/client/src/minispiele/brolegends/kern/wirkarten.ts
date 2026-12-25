@@ -205,7 +205,8 @@ export function faehigkeitWirkarten(f: Pick<Faehigkeit, 'id' | 'setzt' | 'radius
     const art = ZUSTAND_ART[z];
     if (art) arten.push(art);
   }
-  if (f.radius > 0 && f.schaden[0] > 0) arten.push('flaeche');
+  // Beim Möwenschwarm ist `radius` der Umkreis, in dem die Möwen Gegner bemerken; jede trifft genau einen.
+  if (f.radius > 0 && f.schaden[0] > 0 && f.id !== 'moewen') arten.push('flaeche');
   arten.push(...(ZUSATZ[f.id] ?? []));
   return geordnet(arten);
 }

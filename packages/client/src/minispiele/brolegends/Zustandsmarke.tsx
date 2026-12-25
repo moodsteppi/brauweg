@@ -1,3 +1,4 @@
+import { zahl } from '../../i18n/format';
 import { ZUSTAENDE, type Zustand } from './kern/faehigkeiten';
 import stil from './brolegends.module.css';
 
@@ -7,7 +8,7 @@ export function Zustandsmarke({ z, dauer }: { z: Zustand; dauer?: number }): Rea
   return (
     <em className={stil.zustand} style={{ '--farbe': k.farbe } as React.CSSProperties} title={k.text}>
       {k.wort}
-      {dauer !== undefined && dauer > 0 ? ` ${dauer >= 1 ? Math.ceil(dauer) : dauer.toFixed(1).replace('.', ',')}` : ''}
+      {dauer !== undefined && dauer > 0 ? ` ${dauer >= 1 ? Math.ceil(dauer) : zahl(dauer, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}` : ''}
     </em>
   );
 }

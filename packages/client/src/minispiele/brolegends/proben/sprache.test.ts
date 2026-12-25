@@ -13,12 +13,13 @@ import { setzeSprachwahl } from '../../../i18n';
 import de from '../../../i18n/de/brolegends-kern';
 import en from '../../../i18n/en/brolegends-kern';
 import { AUTOANGRIFFE } from '../kern/autoangriff';
-import { BEGLEITER } from '../kern/begleiter';
+import { ANZAHL, BEGLEITER } from '../kern/begleiter';
 import { ELEMENTE, ELEMENT_REIHE, bonusText } from '../kern/elemente';
 import { FAEHIGKEITEN, PLATZ_NAMEN, ZUSTAENDE, ZUSTAND_REIHE, beschreibe, faehigkeitPer } from '../kern/faehigkeiten';
-import { AKTIV, GEGENSTAENDE, WERT_INFO, WERT_REIHE, postenWozu } from '../kern/laden';
+import { AKTIV, GEGENSTAENDE, PASSIV, WERT_GRENZE, WERT_INFO, WERT_REIHE, postenWozu } from '../kern/laden';
 import { WIRKARTEN, WIRKART_REIHE, zahlart } from '../kern/wirkarten';
-import { EILE_FAKTOR, KOMBO, RUTSCH_DAUER, SAUG_REISST, SCHWACH_FAKTOR, STURM, WUND_FAKTOR } from '../kern/welt';
+import { ziffern } from '../kern/texte';
+import { EILE_FAKTOR, FEUER_DAUER, KAISER_DAUER, KOMBO, RUTSCH_DAUER, RUTSCH_TEMPO, SAUG_REISST, SCHILD_DAUER, SCHWACH_FAKTOR, STURM, WAND_DAUER, WUND_DAUER, WUND_FAKTOR, tempoVon } from '../kern/welt';
 import { bestand } from './bestand';
 import deutsch from './deutsch.json';
 
@@ -122,19 +123,60 @@ describe('Was die Texte über das Spiel sagen', () => {
     }
   });
 
-  it('die festen Zahlen im Satz sind die, mit denen die Welt rechnet', () => {
-    const z = (id: string): Readonly<Record<string, number>> => faehigkeitPer(id)!.zahlen!;
-    const mehr = (faktor: number): number => Math.round((faktor - 1) * 100);
-    expect(z('rutscher').dauer).toBe(RUTSCH_DAUER);
-    expect(z('meteor').mehr).toBe(mehr(KOMBO.eisAufGefroren));
-    expect(z('lawine').mehr).toBe(mehr(KOMBO.eisAufGefroren));
+  /** Stehen in kern/welt.ts nur als bloße Zahl im Ablauf; zu vergleichen ist da nichts. */
+  const UNGEPRUEFT = ['zap.stun', 'meteor.brand', 'halsschwung.langsam', 'galopp.langsam', 'riesenpanda.langsam', 'wurzelgriff.schwach'];
+  const mehr = (faktor: number): number => Math.round((faktor - 1) * 100);
+
+  it(`die festen Zahlen im Satz sind die, mit denen die Welt rechnet (nicht geprüft: ${UNGEPRUEFT.join(', ')} und das 1 % je Punkt Zauberstärke)`, () => {
+    const geprueft: Record<string, number> = {
+      'feuerfeld.dauer': FEUER_DAUER,
+      'eiswand.dauer': WAND_DAUER,
+      'rutscher.dauer': RUTSCH_DAUER,
+      'meteor.mehr': mehr(KOMBO.eisAufGefroren),
+      'lawine.mehr': mehr(KOMBO.eisAufGefroren),
+      'kaiser.dauer': KAISER_DAUER,
+      'donnerspeer.wund': WUND_DAUER,
+      'galopp.mehr': mehr(EILE_FAKTOR),
+      'bambussnack.dauer': SCHILD_DAUER,
+      'riesenpanda.dauer': KAISER_DAUER,
+      'wirbelsturm.sog': STURM.dauer,
+      'seelenstrahl.weit': SAUG_REISST,
+      'wurzelbrut.dauer': BEGLEITER.krabbe.dauer,
+      'irrlichter.brand': BEGLEITER.irrlicht.brand,
+    };
+    const imSatz = Object.fromEntries(FAEHIGKEITEN.flatMap((f) => Object.entries(f.zahlen ?? {}).map(([k, x]) => [`${f.id}.${k}`, x])));
+    // Kommt eine Zahl dazu, muss sie in eine der beiden Listen.
+    expect(Object.keys(imSatz).sort()).toEqual([...Object.keys(geprueft), ...UNGEPRUEFT].sort());
+    for (const [k, x] of Object.entries(geprueft)) expect(imSatz[k], k).toBe(x);
+
     expect(faehigkeitPer('blitz')!.wert[0]).toBe(mehr(KOMBO.blitzAufGeladen));
-    expect(z('galopp').mehr).toBe(mehr(EILE_FAKTOR));
-    expect(z('wirbelsturm').sog).toBe(STURM.dauer);
-    expect(z('seelenstrahl').weit).toBe(SAUG_REISST);
-    expect(z('wurzelbrut').dauer).toBe(BEGLEITER.krabbe.dauer);
+    expect(faehigkeitPer('rutscher')!.weg).toBe(RUTSCH_DAUER * RUTSCH_TEMPO);
     expect(ZUSTAENDE.schwach.text).toContain(`${-mehr(SCHWACH_FAKTOR)} %`);
     expect(ZUSTAENDE.wund.text).toContain(`${mehr(WUND_FAKTOR)} %`);
     expect(ZUSTAENDE.steinform.text).toContain(`${-mehr(AKTIV.fels.durchlass)} %`);
+    expect(ZUSTAENDE.langsam.text).toContain(`${-mehr(tempoVon({ langsam: 1, kalt: 0, kaltUhr: 0 }, 1))} %`);
+    expect(WERT_INFO.tempo.text).toContain(`${WERT_GRENZE.tempo} %`);
+    expect(WERT_INFO.lebensraub.text).toContain(`${WERT_GRENZE.lebensraub} %`);
+  });
+
+  it('Zahlen, die als Wort im Satz stehen, stimmen in beiden Sprachen: jede dritte, das Anderthalbfache, die Anzahl der Begleiter', () => {
+    const ware = (id: string): (typeof GEGENSTAENDE)[number] => GEGENSTAENDE.find((g) => g.id === id)!;
+    // Ändert sich hier eine Zahl, muss auch das Wort in den Sätzen darunter mit.
+    expect(PASSIV.entladung.jede).toBe(3);
+    expect(AKTIV.beben.faktor).toBe(1.5);
+    expect(ANZAHL).toEqual({ wurzelbrut: 3, moewen: 3, krabbennest: 2, irrlichter: 3 });
+    const saetze = (): string[] => [ware('donnerklinge').passiv!.text, ware('riesenmorgenstern').aktiv!.text, faehigkeitPer('wurzelbrut')!.text, faehigkeitPer('moewen')!.text, faehigkeitPer('irrlichter')!.text, ware('krabbennest').wozu, ware('krabbennest').aktiv!.text];
+    const pruefe = (worte: readonly string[]): void => saetze().forEach((satz, n) => expect(satz).toContain(worte[n]!));
+    pruefe(['Jede dritte', 'das Anderthalbfache', 'drei Holzkrabben', 'Drei Möwen', 'Drei Irrlichter', 'zwei Holzkrabben', 'Zwei Holzkrabben']);
+    setzeSprachwahl('en');
+    pruefe(['Every third', 'one and a half times', 'three wood crabs', 'Three seagulls', 'Three wisps', 'two wood crabs', 'Two wood crabs']);
+  });
+
+  it('merkt sich geschriebene Zahlen je Sprache', () => {
+    expect([ziffern(0.72), ziffern(1000)]).toEqual(['0,72', '1000']);
+    setzeSprachwahl('en');
+    expect([ziffern(0.72), ziffern(1000)]).toEqual(['0.72', '1000']);
+    setzeSprachwahl('de');
+    expect(ziffern(0.72)).toBe('0,72');
   });
 });

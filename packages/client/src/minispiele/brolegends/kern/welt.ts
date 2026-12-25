@@ -79,12 +79,12 @@ const SICHT = 7.5;
 const YETI_DAUER = 45;
 /** Kombos: so viel mehr Schaden macht die zweite Fähigkeit auf ein markiertes Ziel. */
 export const KOMBO = { blitzAufGeladen: 1.6, eisAufGefroren: 1.35, angriffAufBrennend: 1.25 } as const;
-const FEUER_DAUER = 4;
-const WAND_DAUER = 30;
+export const FEUER_DAUER = 4;
+export const WAND_DAUER = 30;
 const MAUER_DICKE = 0.7;
-const KAISER_DAUER = 8;
+export const KAISER_DAUER = 8;
 /** So lange hält ein Schild, der nicht an eine Verwandlung gebunden ist (Bambussnack). */
-const SCHILD_DAUER = 4;
+export const SCHILD_DAUER = 4;
 /** Galopp: so viel schneller läuft die Giraffe, solange er wirkt. */
 export const EILE_FAKTOR = 1.4;
 /** Mahlstrom: so schnell zieht er zur Mitte (m/s) — langsamer als ein Verlangsamter läuft, heraus kommt man also. */
@@ -99,7 +99,7 @@ const SCHWUNG_COS = Math.cos((65 * Math.PI) / 180);
 /** Zustände: so viel weniger teilt ein Schwacher aus, so viel mehr steckt ein Verwundbarer ein. */
 export const SCHWACH_FAKTOR = 0.7;
 export const WUND_FAKTOR = 1.25;
-const WUND_DAUER = 5;
+export const WUND_DAUER = 5;
 /** Mit gehaltenem Angriffsknopf setzt der Pinguin so weit über seine Reichweite hinaus nach. */
 const NACHSETZEN = 6;
 /**
