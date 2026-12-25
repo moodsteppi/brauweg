@@ -18,7 +18,7 @@
 import { aktionZuTaste, controllerFrei } from '../../eingabe/belegung';
 import { useTouchGeraet } from '../../eingabe/geraet';
 import { kartVomPad, usePadFamilie, usePadSchleife, type KartPad } from '../../eingabe/pads';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { t } from '../../i18n';
 import { tf } from '../../i18n/einsetzen';
@@ -34,6 +34,7 @@ import { streckenName } from './namen';
 import { PcSteuerung } from './PcSteuerung';
 import { rundeVon } from './physik';
 import { fertig, plaetze, WIND_VOLL, type Rennen } from './rennen';
+import { useZeitgeber } from '../../zeitgeber';
 import stil from './kart.module.css';
 
 export type Lenkart = 'joystick' | 'tasten' | 'neigen';
@@ -326,15 +327,19 @@ export function Rennbild({
   // Bis die Bühne fertig geladen hat, liegt beim Flug ein Schleier darüber: Sonst sah man im Überblick die kahle Karte,
   // in die erst nach und nach Bäume und Tiere wuchsen (09.12.2026).
   const [bildDa, setBildDa] = useState<number | null>(null);
+  const { starte, halte: stoppe } = useZeitgeber();
+  // Neue Bühne, neuer Flug: Die Uhr des alten beendete ihn sonst mittendrin. Als Layout-Effekt, damit das vor den
+  // Effekten der Bühne geschieht — danach träfe es die Uhr, die sie gerade erst gestartet hat.
+  useLayoutEffect(() => stoppe('flug'), [lauf, stoppe]);
   const geladen = useCallback(() => {
     setBildDa(lauf);
     onGeladen?.();
     // Ab dem ersten Bild läuft der Flug; das Startblatt kommt, wenn er gelandet ist.
-    setTimeout(() => {
+    starte('flug', START_FLUG * 1000, () => {
       setFlugLauf(null);
       vorspannEnde.current?.();
-    }, START_FLUG * 1000);
-  }, [onGeladen, lauf]);
+    });
+  }, [onGeladen, lauf, starte]);
   const hochkant = useHochkant();
   // Am Rechner (Maus/Tastatur) und mit Controller fährt niemand mit dem Finger: Joystick, Pfeile, Pedal, Drift- und
   // Item-Knopf verdeckten dort nur die Strecke (Robin, 08.12.2026). Das Item steht weiter oben rechts im Fach.
@@ -610,6 +615,8 @@ export function Rennbild({
                   // Loslassen fliegt das Item nach hinten (Robin, 07.12.).
                   onPointerDown={(e) => {
                     e.preventDefault();
+                    // Sonst drehte die Uhr des vorigen Wurfs den neuen Rückblick wieder nach vorn.
+                    stoppe('rueckblick');
                     wisch.current = e.clientY;
                     e.currentTarget.setPointerCapture?.(e.pointerId);
                   }}
@@ -622,7 +629,7 @@ export function Rennbild({
                     wisch.current = null;
                     steuerung.current.zuenden = true;
                     // Die Blickrichtung bleibt einen Takt stehen, damit `zuenden` sie noch sieht.
-                    if (steuerung.current.zurueck) window.setTimeout(() => (steuerung.current.zurueck = false), 120);
+                    if (steuerung.current.zurueck) starte('rueckblick', 120, () => (steuerung.current.zurueck = false));
                   }}
                   onPointerCancel={() => {
                     wisch.current = null;

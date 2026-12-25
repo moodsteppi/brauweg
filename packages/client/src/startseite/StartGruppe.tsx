@@ -8,6 +8,7 @@ import { bekannteSpielarten, spielartName, spielartText } from '../spielarten/Sp
 import type { GameDefaults, GameSummary, Spielart } from '../api';
 import { t } from '../i18n';
 import { tf, tn } from '../i18n/einsetzen';
+import { useZeitgeber } from '../zeitgeber';
 import { codeAusLink, linkFuer, useEchteGruppe } from './echteGruppe';
 import { aktuelleSaison } from './saison';
 import { bannerFuer } from '../screens/StartNeu';
@@ -312,17 +313,11 @@ export function StartGruppe({
   const [meldungen, setMeldungen] = useState<Meldung[]>([]);
   const [einladung, setEinladung] = useState<Freund | null>(null);
   const zaehler = useRef(0);
-  const uhren = useRef(new Set<number>());
-
-  useEffect(() => () => uhren.current.forEach((u) => window.clearTimeout(u)), []);
-  // Nur offene Uhren merken: Jede abgelaufene nimmt sich selbst wieder heraus.
-  const spaeter = useCallback((ms: number, f: () => void) => {
-    const id = window.setTimeout(() => {
-      uhren.current.delete(id);
-      f();
-    }, ms);
-    uhren.current.add(id);
-  }, []);
+  const { starte } = useZeitgeber();
+  const spaeterNr = useRef(0);
+  // Hier laufen mehrere Uhren nebeneinander (je Meldung, je Emote) — darum ein eigener Zweck je Aufruf.
+  // Eine Serverantwort nach dem Schließen startet keine mehr, das fängt der Hook.
+  const spaeter = useCallback((ms: number, f: () => void) => starte(`spaeter-${(spaeterNr.current += 1)}`, ms, f), [starte]);
 
   const melde = useCallback(
     (text: string, figur?: Figur) => {

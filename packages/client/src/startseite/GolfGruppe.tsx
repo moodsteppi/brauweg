@@ -7,6 +7,7 @@ import { Kreuz, Pfeil, Ueberlage, useHoehe } from './StartGruppe';
 import { GolfReise } from './GolfReise';
 import { Sterne, inselVon, useKurse } from './golfkurse';
 import type { Figur, Teil } from './lobby';
+import { useZeitgeber } from '../zeitgeber';
 
 /**
  * Golf in der Gruppe — KLICK-PROBE des neuen Golf-Einstiegs (Robin,
@@ -53,7 +54,7 @@ export function GolfGruppe({
   const [regeln, setRegeln] = useState(false);
   const [reise, setReise] = useState(false);
   const reihe = useRef<HTMLDivElement | null>(null);
-  const wischUhr = useRef<number | undefined>(undefined);
+  const { starte } = useZeitgeber();
   const erstesMal = useRef(true);
   const gewaehlt = kurse.find((k) => k.id === kurs) ?? kurse[0]!;
   useEffect(() => {
@@ -124,8 +125,7 @@ export function GolfGruppe({
         aria-label={t('sg.kurs')}
         ref={reihe}
         onScroll={() => {
-          window.clearTimeout(wischUhr.current);
-          wischUhr.current = window.setTimeout(() => {
+          starte('wischen', 140, () => {
             const el = reihe.current;
             if (!el) return;
             const mitte = el.scrollLeft + el.clientWidth / 2;
@@ -135,7 +135,7 @@ export function GolfGruppe({
             }
             const id = beste?.dataset.kurs;
             if (id && id !== kurs) onKurs(id);
-          }, 140);
+          });
         }}
       >
         {kurse.map((k) => {

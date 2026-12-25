@@ -34,6 +34,7 @@ import { BAHN_LAENGE, DT, KEGEL, KUGEL_R, startwerte, type WurfEingabe } from '@
 import { BILD_LAENGE, physikLaden, Wurf } from '@brauweg/game-kegeln/physik';
 import { ABRAEUMEN, ANLAUF, ansage, BILD_DAUER, buehnenZeit, phaseZu, physikZeit, STAUNEN, zwischenbild, type Phase, type Zeitplan } from './abspiel';
 import { baueHalle, baueKegel, BAHN_ABSTAND, KEHRER_Z, kugelNetz, kugelTextur, laden, schattenScheibe, schattenTextur } from './szene';
+import { useZeitgeber } from '../../zeitgeber';
 import { atmosphaere, fanfare, klack, publikum, quietsch, rollen, tonAus } from './ton';
 
 export interface BuehnenWurf {
@@ -88,6 +89,7 @@ type Ergebnis = 'strike' | 'spare' | 'rinne' | 'sonst';
 
 export function Buehne(props: BuehneProps): React.JSX.Element {
   const [panne, setPanne] = useState<string | null>(null);
+  const { starte } = useZeitgeber();
   const onPanne = useRef(props.onPanne); onPanne.current = props.onPanne;
   useEffect(() => { if (panne) onPanne.current?.(panne); }, [panne]);
   // Hallen-Atmosphäre, solange die Bühne steht.
@@ -111,7 +113,7 @@ export function Buehne(props: BuehneProps): React.JSX.Element {
         if (import.meta.env.DEV) Object.assign(window as object, { __kegelnGl: gl, __kegelnSzene: scene, __kegelnKamera: camera });
         gl.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); setPanne(PANNE.grafik()); });
         // Erst ein resize am Fenster lässt R3F die echte Größe messen (CLAUDE.md).
-        setTimeout(() => window.dispatchEvent(new Event('resize')), 60);
+        starte('groesse', 60, () => window.dispatchEvent(new Event('resize')));
       }}
     >
       <Szene {...props} />

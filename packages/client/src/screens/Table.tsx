@@ -35,6 +35,7 @@ import { aktionenAufteilen, armutKartenwahl } from '../tisch-armut';
 import { useTischklang } from '../tisch/klangtisch';
 import { useStichLiegen } from '../tisch/stich-liegen';
 import { type ConnectionStatus, useCountdown, useTable } from '../useTable';
+import { useZeitgeber } from '../zeitgeber';
 import { LernTipp } from '../lernen/LernTipp';
 import { KtEigenesBild, KtFigur, KtPlatz, KtRaum, KtTisch, kartentischNeu } from '../kartentisch/Kartentisch';
 import { haltungVon, useSitzHaltungen, type SitzSignal } from '../kartentisch/haltung';
@@ -227,6 +228,7 @@ export function Table({
     setVorgemerkt((v) => (v === cardId ? null : cardId));
   }, []);
 
+  const { starte } = useZeitgeber();
   const startPlay = useCallback(
     (cardId: number) => {
       if (flugRef.current !== null) return;
@@ -237,6 +239,8 @@ export function Table({
       const seat = view?.seat ?? 0;
       // Erst fliegen lassen, dann melden. Die 170 ms sind kuerzer als jede
       // Reaktionszeit und sorgen dafuer, dass man die Karte fallen sieht.
+      // Mit Absicht kein `starte`: Wer in diesen 170 ms den Tisch verlaesst,
+      // hat die Karte trotzdem gespielt - der Zug darf nicht verloren gehen.
       window.setTimeout(() => {
         selbstGelegt.current.add(cardId);
         // Liegt noch der volle letzte Stich, raeumt er sofort ab - sonst
@@ -250,22 +254,22 @@ export function Table({
         // Die Gleitanimation endet 400 ms nach dem Tipp - dann liegt die
         // Karte nahtlos im Stich, egal wie lange der Server braucht.
         const reveal = prefersReducedMotion() ? 0 : 380;
-        window.setTimeout(() => {
-          setPendingPlay((p) => p ?? { seat, card });
-        }, reveal);
+        starte('aufdecken', reveal, () => setPendingPlay((p) => p ?? { seat, card }));
       }
       // Sicherheitsnetz: Lehnte der Server den Zug doch ab, loest sich die
       // Sperre, die Karte kehrt sichtbar in die Hand zurueck und die
       // optimistische Kopie verschwindet.
-      window.setTimeout(() => {
+      // Je Karte ein eigenes Netz: Das der naechsten Karte darf dieses nicht
+      // abloesen, sonst bliebe die optimistische Kopie hier liegen.
+      starte(`netz-${cardId}`, 4000, () => {
         if (flugRef.current === cardId) {
           flugRef.current = null;
           setFlugState(null);
         }
         setPendingPlay((p) => (p && p.card.id === cardId ? null : p));
-      }, 4000);
+      });
     },
-    [send, view?.seat, skipFreeze],
+    [send, view?.seat, skipFreeze, starte],
   );
 
   // Der Server hat den Zug uebernommen, sobald die Karte aus der Hand
@@ -399,8 +403,8 @@ export function Table({
   const endDeal = useCallback(() => {
     setDealing(false);
     setHandJustDealt(true);
-    window.setTimeout(() => setHandJustDealt(false), 450);
-  }, []);
+    starte('ausgeteilt', 450, () => setHandJustDealt(false));
+  }, [starte]);
 
   // Neues Geben: Die Kartennummern werden neu vergeben; Marker, Vormerkung
   // und optimistische Karte der alten Runde waeren dann falsch.

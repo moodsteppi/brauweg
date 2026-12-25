@@ -37,6 +37,7 @@ import {
 import { abgleichen, loescheUeberall, sichere } from './oberflaeche/wolke';
 import stil from './oberflaeche/oberflaeche.module.css';
 import { apiBase } from '../../laufzeit';
+import { useZeitgeber } from '../../zeitgeber';
 
 /**
  * Nur auf staging (Webseite oder App gegen den staging-Server) und lokal: Im Startmenü steht ein
@@ -135,6 +136,10 @@ export function Brosiedler({
     return () => window.clearTimeout(z);
   }, [schirm.art]);
 
+  // Ein Zweck für beides: Es gibt nur einen Ladeschirm. Wer ihn in den 60 ms schließt, lässt den
+  // Spielstand unberührt — die Zeit seit der letzten Sicherung rechnet das nächste Laden nach.
+  const { starte } = useZeitgeber();
+
   const spielen = useCallback((platz: number) => {
     // Frisch aus dem Speicher, nicht aus der Menüliste: Hat ein zweiter Tab den Platz inzwischen neu
     // gesichert, passte sonst der alte Zeitstempel zum neuen Stand, und das Nachrechnen schriebe
@@ -147,7 +152,7 @@ export function Brosiedler({
     const grob = abwesenheit(p.kopf, p.kopf.takt, Date.now());
     setSchirm({ art: 'laden', text: grob >= NACHRECHNEN_AB ? t('brosiedler.lade.nachrechnen') : t('brosiedler.lade.welt') });
     // Erst zeichnen, dann rechnen (siehe Kopf).
-    window.setTimeout(() => {
+    starte('laden', 60, () => {
       try {
         const stand = laden(p.text);
         // Erst jetzt mit dem Takt des Stands: Passt der Kopf nicht dazu, wird nichts nachgerechnet.
@@ -163,8 +168,8 @@ export function Brosiedler({
       } catch {
         setSchirm({ art: 'menue', fehler: t('brosiedler.lade.fehler') });
       }
-    }, 60);
-  }, [neuLesen]);
+    });
+  }, [neuLesen, starte]);
 
   const gruende = useCallback(
     (e: KernEinstellungen) => {
@@ -173,7 +178,7 @@ export function Brosiedler({
         return;
       }
       setSchirm({ art: 'laden', text: t('brosiedler.lade.welt') });
-      window.setTimeout(() => {
+      starte('laden', 60, () => {
         try {
           const stand = neuesSpiel(e);
           const s = sichtFuer(stand, 0);
@@ -205,9 +210,9 @@ export function Brosiedler({
         } catch {
           setSchirm({ art: 'menue', fehler: t('brosiedler.lade.fehler') });
         }
-      }, 60);
+      });
     },
-    [neuLesen],
+    [neuLesen, starte],
   );
 
   return (
