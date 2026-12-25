@@ -28,7 +28,16 @@ const FEST = /^(greifen|fehlgriff|klopfen)/;
 /** So schnell gleitet die gezeigte Hand ihrem Ort nach (m/s); etwas flinker als im Kern, damit sie nie hinterherhinkt. */
 const HANDWEG = ALIEN.handTempo * 1.2;
 
-export const hoeheUnter = (p: Punkt, gebaut: readonly Flaeche[] = []): number => { const f = obersteFlaeche(p.x, p.z, gebaut); return f ? hoeheAuf(f, p.x, p.z) : 0; };
+/**
+ * Wer knapp neben ein Bauwerk zeigt, dem setzt der Kern die Hand genau auf dessen Kante. Im Bild gleitet sie dorthin und kommt
+ * ein Haar daneben an; ohne diesen Rand (m) fiele sie dort auf den Boden und die Finger steckten unter Dach oder Rampe.
+ */
+const KANTE = 0.03;
+
+export function hoeheUnter(p: Punkt, gebaut: readonly Flaeche[] = []): number {
+  const breiter = gebaut.map((g) => ({ ...g, b: g.b + 2 * KANTE, t: g.t + 2 * KANTE })), f = obersteFlaeche(p.x, p.z, breiter);
+  return f ? hoeheAuf(f, p.x, p.z) : 0;
+}
 
 export class Alienfuehrung {
   private ist = 'frei';

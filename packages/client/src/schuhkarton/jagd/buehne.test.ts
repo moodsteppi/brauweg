@@ -119,6 +119,12 @@ describe('Alien führen', () => {
     s.zeige(alien({ hand: { x: 12, y: 3, z: 10 } }), 0.05, [dach, rampe]);
     expect(s.f.ort!.y).toBeCloseTo(1.25);
   });
+  it('bleibt an der Kante eines Bauwerks oben, wenn sie im Bild ein Haar daneben steht', () => {
+    const dach: Flaeche = { id: 'bauwerk-1', x: 8, z: 7, b: 2.4, t: 2.4, y: 1.7, dicke: 0.15, deckt: true, bauwerk: 1 };
+    const s = stelle(), hoeheBei = (x: number): number => { s.f.neu(); s.zeige(alien({ hand: { x, y: 3.3, z: 7 } }), 0.05, [dach]); return s.f.ort!.y; };
+    expect(hoeheBei(9.2002)).toBeCloseTo(1.7);
+    expect(hoeheBei(9.3)).toBe(0);
+  });
   it('meldet dem Modell jede Stufe einmal und lässt die Hand los, wenn es geht', () => {
     const s = stelle();
     for (const stufe of ['ruf', 'ruf', 'geht', 'geht', 'weg', 'kommt'] as const) s.zeige(alien({ pflicht: { stufe, spiel: 'suppe' } as never }));
