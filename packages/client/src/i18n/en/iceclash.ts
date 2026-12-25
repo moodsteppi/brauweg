@@ -56,7 +56,7 @@ export default {
   'iceclash.lobby.einladen': 'Invite friends ↗',
   'iceclash.lobby.ichBereit': "I'm ready",
   'iceclash.lobby.bots': 'Fill up with bots',
-  'iceclash.lobby.starten': 'Start round',
+  'iceclash.lobby.starten': 'Start match',
   'iceclash.lobby.verlassen': 'Leave',
 
   'iceclash.ende.kopf': 'YOUR ICE CHAMPION',
@@ -85,8 +85,8 @@ export default {
   'iceclash.arena.niemand': 'Nobody',
   'iceclash.arena.gewinnt': '{name} wins this round',
   'iceclash.arena.zuschauen': "You're watching. You'll be back next round.",
-  'iceclash.arena.gleichGehtsLos': 'Your move is locked in. Here we go!',
-  'iceclash.arena.wischen': 'Swipe your direction. Longer = stronger.',
+  'iceclash.arena.gleichGehtsLos': 'Your move is locked in. Starting soon!',
+  'iceclash.arena.wischen': 'Swipe to aim. Longer = stronger.',
   'iceclash.arena.item': 'Use {item} with this move',
   'iceclash.item.anker': 'ice anchor',
   'iceclash.item.schneeball': 'snowball',
@@ -101,5 +101,5 @@ export default {
   'iceclash.fehler.veraltet': 'Please reload Ice Clash. The new version uses planned moves.',
   'iceclash.fehler.vorbei': 'This match is no longer available.',
   'iceclash.fehler.raumFehlt': "This room doesn't exist.",
-  'iceclash.fehler.voll': 'This round is already full or has started.',
+  'iceclash.fehler.voll': 'This match is already full or has already started.',
 } satisfies Woerterbuch;

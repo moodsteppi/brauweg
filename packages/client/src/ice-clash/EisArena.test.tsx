@@ -49,6 +49,38 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
 });
+describe("Anzeige über dem Eis", () => {
+  it("zeigt ein Emote über dem Pinguin, der es geschickt hat", () => {
+    const s = sicht();
+    const mit = (emote: string): Stand => ({
+      ...s,
+      spieler: s.spieler.map((p) => (p.id === "b" ? { ...p, emote } : p)),
+    });
+    const { container, rerender } = render(
+      <EisArena stand={mit("jubel")} verbunden senden={vi.fn()} />,
+    );
+    const blasen = () => [...container.querySelectorAll(".ice-emoteblase")];
+    expect(blasen().map((b) => b.getAttribute("href"))).toEqual([
+      "/ice-clash/emotes/jubel.webp",
+    ]);
+    rerender(<EisArena stand={mit("")} verbunden senden={vi.fn()} />);
+    expect(blasen()).toEqual([]);
+  });
+  it("kündigt den Bruch nur an, solange die Runde läuft", () => {
+    const s = { ...sicht(), warnung: true };
+    const { container, rerender } = render(
+      <EisArena stand={s} verbunden senden={vi.fn()} />,
+    );
+    const text = "Nach diesem Zug bricht der markierte Eisrand ab.";
+    expect(screen.getByText(text)).toBeTruthy();
+    expect(container.querySelector(".ice-riss")).not.toBeNull();
+    rerender(
+      <EisArena stand={{ ...s, phase: "pause" }} verbunden senden={vi.fn()} />,
+    );
+    expect(screen.queryByText(text)).toBeNull();
+    expect(container.querySelector(".ice-riss")).toBeNull();
+  });
+});
 describe("Planen mit Fingern", () => {
   it("übermittelt Wischrichtung erst beim Loslassen und bestätigt per Button", () => {
     const senden = vi.fn();

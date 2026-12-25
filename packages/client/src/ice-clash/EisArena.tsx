@@ -34,6 +34,8 @@ export function EisArena({
       : entwurf.zug === stand.zug
         ? entwurf
         : (stand.plan ?? { x: 0, y: 0, item: false });
+  // `warnung` gilt für den angekündigten Zug; in der Pause danach bricht nichts mehr.
+  const bricht = stand.warnung && stand.phase !== "pause";
   const offen =
     stand.phase === "planung" && ich?.lebt && !stand.plan?.fest && verbunden;
   const planRef = useRef(plan);
@@ -230,7 +232,7 @@ export function EisArena({
             stroke="#d4fdff"
             strokeWidth="4"
           />
-          {stand.warnung && (
+          {bricht && (
             <circle
               r={Math.max(0, stand.radius - 35)}
               fill="none"
@@ -312,7 +314,7 @@ export function EisArena({
                   </text>
                 </>
               )}
-              {p.emote && p.emote in emotes && (
+              {emotes.includes(p.emote) && (
                 <image
                   className="ice-emoteblase"
                   href={`/ice-clash/emotes/${p.emote}.webp`}
@@ -469,7 +471,7 @@ export function EisArena({
         ) : (
           <p>{t('iceclash.arena.gleichzeitig')}</p>
         )}
-        {stand.warnung && (
+        {bricht && (
           <small className="ice-eiswarnung">
             {t('iceclash.arena.warnung')}
           </small>

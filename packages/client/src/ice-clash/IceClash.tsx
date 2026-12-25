@@ -11,6 +11,8 @@ import { EisArena } from "./EisArena";
 import type { Stand } from "./sicht";
 import { useZuletztMelden } from "../zuletzt";
 const farben = ["#4af2dc", "#ffcf63", "#bf9cff", "#ff8da4"];
+/** Vorgabenamen aller Sprachen: Gespeichert sein kann auch der aus einer anderen. */
+const vorgabenamen = ["Pinguin", "Penguin"];
 /** Absage des Servers. `grund` ist ihre Kennung; ohne Text dazu gilt der mitgeschickte Satz. */
 function fehlertext(n: { text: string; grund?: string }): string {
   const key = `iceclash.fehler.${n.grund}`;
@@ -155,12 +157,7 @@ export default function IceClash() {
       .then((me) => {
         if (lebt) {
           setAvatar(me.avatar);
-          // Die Vorgabe kann aus einem Besuch in der anderen Sprache gespeichert sein.
-          setName((v) =>
-            v === "Pinguin" || v === t('iceclash.vorgabename')
-              ? me.displayName
-              : v,
-          );
+          setName((v) => (vorgabenamen.includes(v) ? me.displayName : v));
         }
       })
       .catch(() => {})

@@ -127,11 +127,23 @@ describe("Ice Clash: Einstieg und Raum", () => {
     if (sprache === "en") expect(document.body.textContent).not.toMatch(DEUTSCH);
   });
 
-  it("der Kontoname ersetzt auch eine auf Deutsch gespeicherte Vorgabe", async () => {
-    localStorage.setItem("ice-name", "Pinguin");
+  it.each([
+    ["Pinguin", "en", "Your name", "Ada"],
+    ["Penguin", "de", "Dein Name", "Ada"],
+    ["Flocke", "de", "Dein Name", "Flocke"],
+  ] as const)("gespeichert „%s“, Sprache %s: Kontoname nur statt der Vorgabe", async (gespeichert, sprache, feld, erwartet) => {
+    localStorage.setItem("ice-name", gespeichert);
     me.mockResolvedValue({ avatar: {}, displayName: "Ada" });
-    await einstieg("en");
-    expect(screen.getByLabelText("Your name")).toHaveValue("Ada");
+    await einstieg(sprache);
+    expect(screen.getByLabelText(feld)).toHaveValue(erwartet);
+  });
+
+  it("kennt die Vorgabe jeder Sprache", () => {
+    const vorgaben = (["de", "en"] as const).map((sprache) => {
+      setzeSprachwahl(sprache);
+      return t("iceclash.vorgabename");
+    });
+    expect(vorgaben).toEqual(["Pinguin", "Penguin"]);
   });
 
   it("Raum, Suche und Endstand auf Englisch", async () => {
@@ -143,7 +155,7 @@ describe("Ice Clash: Einstieg und Raum", () => {
       "Not ready yet", "Computer", "Connection lost", "Empty seat", "Waiting for a friend",
     ])
       expect(screen.getByText(text)).toBeTruthy();
-    for (const name of ["Invite friends ↗", "I'm ready", "Fill up with bots", "Start round", "Leave"])
+    for (const name of ["Invite friends ↗", "I'm ready", "Fill up with bots", "Start match", "Leave"])
       expect(knopf(name)).toBeTruthy();
     expect(document.body.textContent).not.toMatch(DEUTSCH);
 
@@ -166,7 +178,7 @@ describe("Ice Clash: Einstieg und Raum", () => {
   it("übersetzt eine Absage nach ihrer Kennung und zeigt sonst den Satz des Servers", async () => {
     await raumOeffnen();
     nachricht({ art: "fehler", grund: "voll", text: "Diese Runde ist bereits voll oder gestartet.", fatal: false });
-    expect(screen.getByRole("alert")).toHaveTextContent("This round is already full or has started.");
+    expect(screen.getByRole("alert")).toHaveTextContent("This match is already full or has already started.");
     nachricht({ art: "fehler", text: "Etwas anderes", fatal: false });
     expect(screen.getByRole("alert")).toHaveTextContent("Etwas anderes");
   });
@@ -184,7 +196,7 @@ describe("Ice Clash: Arena auf Englisch", () => {
     expect(screen.getAllByText("You").length).toBeGreaterThan(0);
     expect(screen.getByText("planning")).toBeTruthy();
     expect(screen.getByText("✓ ready")).toBeTruthy();
-    expect(screen.getByText("Swipe your direction. Longer = stronger.")).toBeTruthy();
+    expect(screen.getByText("Swipe to aim. Longer = stronger.")).toBeTruthy();
     expect(knopf("Use ice anchor with this move")).toBeTruthy();
     expect(knopf("Stay put & lock in")).toBeTruthy();
     expect(screen.getByText("After this move the marked edge of the ice breaks off.")).toBeTruthy();
@@ -195,7 +207,7 @@ describe("Ice Clash: Arena auf Englisch", () => {
 
     rerender(arena(stand({ plan: { x: 1, y: 0, item: false, fest: true } })));
     expect(knopf("Locked in ✓")).toBeDisabled();
-    expect(screen.getByText("Your move is locked in. Here we go!")).toBeTruthy();
+    expect(screen.getByText("Your move is locked in. Starting soon!")).toBeTruthy();
     rerender(arena(stand({ phase: "gleiten" })));
     expect(screen.getByText("Everyone slides")).toBeTruthy();
     expect(screen.getByText("All moves play out at the same time.")).toBeTruthy();
