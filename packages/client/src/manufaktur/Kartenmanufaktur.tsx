@@ -41,7 +41,7 @@ import { Ueberlagerung } from './Ueberlagerung';
 import { type Verkauf, Verkaeufe, useGeaendert, useZaehler } from './effekte';
 import type { Leitung } from './steuerung';
 import { useManufaktur } from './useManufaktur';
-import { kurz } from './zahlen';
+import { gezeigt, kurz, talerText } from './zahlen';
 import { useZuletztMelden } from '../zuletzt';
 import './manufaktur.css';
 import { pcZoom } from '../pc-gross';
@@ -302,13 +302,13 @@ export function Kartenmanufaktur({
             type="button"
             className={`mf-leerlauf${leerlauf <= 0 ? ' is-null' : ''}`}
             onClick={() => setBlatt({ art: 'leerlauf' })}
-            aria-label={tf('manufaktur.leerlauf.knopf', { n: kurz(leerlauf) })}
+            aria-label={tn('manufaktur.leerlauf.knopf', gezeigt(leerlauf), { n: kurz(leerlauf) })}
           >
             +{kurz(leerlauf)}/s
           </button>
         )}
         {debug && <span className="mf-bildrate">{Math.round(bildrate)} fps</span>}
-        <span className="mf-kasse" ref={kasse} aria-label={tf('manufaktur.taler', { n: kurz(stand.taler) })}>
+        <span className="mf-kasse" ref={kasse} aria-label={talerText(stand.taler)}>
           <i className="mf-taler is-gross" aria-hidden="true" />
           {kurz(talerAnzeige)}
         </span>

@@ -1,4 +1,4 @@
-import { tf } from '../i18n/einsetzen';
+import { tf, tn } from '../i18n/einsetzen';
 import { zahl } from '../i18n/format';
 
 /**
@@ -64,4 +64,15 @@ export function dauer(sekunden: number): string {
   const min = Math.floor((sekunden % 3600) / 60);
   if (std > 0) return min > 0 ? tf('manufaktur.zeit.stundenMinuten', { std, min }) : tf('manufaktur.zeit.stunden', { n: std });
   return tf('manufaktur.zeit.minuten', { n: Math.max(1, min) });
+}
+
+/**
+ * Welche Zahl `kurz` zeigt, fuer Einzahl oder Mehrzahl: 1,4 Taler stehen als „1" da, also „1 thaler" und nicht
+ * „1 thalers". Dieselbe Toleranz wie in `ab`, sonst liefen Zahl und Wort auseinander.
+ */
+export const gezeigt = (wert: number): number => Math.floor(wert + 1e-9);
+
+/** „1 Taler", „5.700 Taler" — die Zahl gekuerzt wie ueberall, das Wort passend dazu. */
+export function talerText(betrag: number): string {
+  return tn('manufaktur.taler', gezeigt(betrag), { n: kurz(betrag) });
 }

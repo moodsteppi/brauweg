@@ -26,6 +26,7 @@ vi.mock('./szene/Szene', () => ({ Szene: { erstelle: async () => null } }));
 import { LeerlaufBlatt } from './Blaetter';
 import { Kartenmanufaktur } from './Kartenmanufaktur';
 import { faehigkeitText, kartenart, manufakturName, rangName, stationName, zielText } from './namen';
+import { talerText } from './zahlen';
 
 // Namen, die auf Englisch absichtlich deutsch bleiben (Kopf von en/manufaktur.ts).
 const NAMEN = /Kartenmanufaktur|Doppelkopf|Zauberer|Schafkopf/g;
@@ -38,7 +39,8 @@ function sichtbares(): string {
     for (const name of ['aria-label', 'title', 'placeholder', 'alt']) teile.push(el.getAttribute(name) ?? '');
     for (const k of Array.from(el.childNodes)) if (k.nodeType === Node.TEXT_NODE) teile.push(k.textContent ?? '');
   }
-  return teile.filter((s) => s.trim()).join(' | ');
+  // Feste Leerzeichen („1\u00a0min") lesen sich wie gewöhnliche.
+  return teile.filter((s) => s.trim()).join(' | ').replaceAll('\u00a0', ' ');
 }
 function istEnglisch(...enthaelt: string[]): void {
   const text = sichtbares();
@@ -169,8 +171,8 @@ describe('Texte zum Kern', () => {
     expect(kartenart(7)).toBe('Gold deck');
     expect(stationName({ art: 'presse', index: 0 })).toBe('Press 1 · Skat deck');
     expect(rangName('ober')).toBe('Grand master');
-    expect(faehigkeitText(stand, 'versand', 'jung', 'tempo')).toBe('Walking speed ×3 for 1 min');
-    expect(faehigkeitText(stand, 'versand', 'jung', 'rabatt')).toBe('Upgrades −40% for 1 min');
+    expect(faehigkeitText(stand, 'versand', 'jung', 'tempo')).toBe('Walking speed ×3 for 1\u00a0min');
+    expect(faehigkeitText(stand, 'versand', 'jung', 'rabatt')).toBe('Upgrades −40% for 1\u00a0min');
   });
 });
 
@@ -296,6 +298,47 @@ describe('Blätter', () => {
     setzeSprachwahl(sprache);
     render(<LeerlaufBlatt stand={belegt(1)} ertrag={ertrag} onMeister={vi.fn()} onClose={vi.fn()} />);
     expect(screen.getByText(text)).toBeTruthy();
+  });
+
+  // Einzahl und Mehrzahl richten sich nach der Zahl, die dasteht: 1,4 zeigt „1".
+  it.each([
+    ['en', 1, '1 thaler'], ['en', 1.4, '1 thaler'], ['en', 2, '2 thalers'], ['en', 0, '0 thalers'],
+    ['de', 1, '1 Taler'], ['de', 2, '2 Taler'],
+  ] as const)('Betrag, %s: %d → „%s"', async (sprache, taler, text) => {
+    setzeSprachwahl(sprache);
+    expect(talerText(taler)).toBe(text);
+    // Derselbe Satz an den zwei Stellen, an denen kleine Beträge wirklich vorkommen: Kasse und „Willkommen zurück".
+    await oeffne(halle(1, { taler }), { offline: { sekunden: 3600, taler, produziert: 5 } });
+    const willkommen = await blatt(t('manufaktur.zurueck'));
+    expect(within(willkommen).getAllByText(text, { exact: false }).length).toBeGreaterThan(0);
+    expect(document.querySelector(`[aria-label="${text}"], [title="${text}"]`)).not.toBeNull();
+  });
+
+  it.each([
+    ['en', 2, 'Idle income 1 thaler per second, details'], ['en', 12, null],
+    ['de', 2, 'Leerlauf-Ertrag 1 Taler je Sekunde, Erklärung'], ['de', 12, null],
+  ] as const)('Knopf Leerlauf-Ertrag, %s, Stufe %d', async (sprache, stufe, text) => {
+    setzeSprachwahl(sprache);
+    const stand = mitPools(halle(1), { 'presse-0': [['jung', 'tempo']], paternoster: [['jung', 'tempo']], versand: [['jung', 'tempo']] });
+    stand.pressen[0]!.stufe = stufe;
+    stand.paternoster.stufe = stufe === 2 ? 1 : stufe;
+    stand.versand.stufe = stufe === 2 ? 1 : stufe;
+    await oeffne(stand);
+    const name = document.querySelector('[aria-label^="Idle income"], [aria-label^="Leerlauf-Ertrag"]')?.getAttribute('aria-label');
+    if (text) expect(name).toBe(text);
+    else expect(name).toMatch(sprache === 'en' ? /^Idle income (?!1 )\d+ thalers per second, details$/ : /^Leerlauf-Ertrag (?!1 )\d+ Taler je Sekunde, Erklärung$/);
+  });
+
+  it('Stau-Hinweis passt zu einer und zu mehreren fehlenden Stationen', () => {
+    setzeSprachwahl('de');
+    for (const [pools, wer] of [
+      [{ 'presse-0': [['jung', 'tempo']], versand: [['jung', 'tempo']] }, 'Paternoster'],
+      [{ 'presse-0': [['jung', 'tempo']] }, 'Versand und Paternoster'],
+    ] as [Record<string, Karte[]>, string][]) {
+      render(<LeerlaufBlatt stand={mitPools(halle(1), pools)} ertrag={0} onMeister={vi.fn()} onClose={vi.fn()} />);
+      expect(screen.getByText(`Während du weg bist, kommen keine neuen Karten beim Kunden an. Dafür fehlt noch ein Meister an: ${wer}.`)).toBeTruthy();
+      cleanup();
+    }
   });
 
   it('Meister: alle Stationen, Pool, laufende und ruhende Fähigkeit, voll', async () => {

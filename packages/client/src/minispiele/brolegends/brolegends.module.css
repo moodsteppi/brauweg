@@ -603,6 +603,8 @@
   color: #0a1420;
   background: var(--farbe);
   white-space: nowrap;
+  /* Neben einer höheren Marke zog die Zeile den Chip in die Länge, und die Schrift klebte oben. */
+  align-self: center;
 }
 .weite {
   color: #ffe9a8 !important;

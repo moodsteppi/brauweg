@@ -552,8 +552,16 @@
     font-size: 11px;
     line-height: 1.3;
   }
+  /* „Lightning 0 to 1" passt bei 667 px nur mit engen Rauten in eine Zeile. */
   .bonuskopf {
+    gap: 5px;
     font-size: 11px;
+  }
+  .bonuskopf > span:first-child {
+    white-space: nowrap;
+  }
+  .stufen {
+    gap: 1px;
   }
   .waehlen {
     top: 3px;

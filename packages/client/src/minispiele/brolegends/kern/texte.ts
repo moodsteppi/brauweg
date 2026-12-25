@@ -39,8 +39,11 @@ export function ziffern(x: number): string {
 /** Ein Anteil als Prozentzahl: 0,25 → 25. */
 export const prozent = (anteil: number): number => Math.round(anteil * 100);
 
+/** Zahl und Einheit bleiben in einer Zeile: Am Handy stand ein „s." sonst allein in der nächsten. */
+export const einheitFest = (text: string): string => text.replace(/([\d}]) (s|m|%)(?!\p{L})/gu, '$1\u00a0$2');
+
 function satz(key: string, zahlen: Zahlen): string {
-  return tf(key, Object.fromEntries(Object.entries(zahlen).map(([k, x]) => [k, ziffern(x)])));
+  return einheitFest(tf(key, Object.fromEntries(Object.entries(zahlen).map(([k, x]) => [k, ziffern(x)]))));
 }
 
 /**

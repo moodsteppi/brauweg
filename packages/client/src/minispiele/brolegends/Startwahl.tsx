@@ -19,6 +19,7 @@ import { ziffern } from './kern/texte';
 import { klang } from './klang';
 import { Satz } from './Satz';
 import { Siegel } from './Siegel';
+import { trennbar } from './trennung';
 import stil from './startwahl.module.css';
 
 export interface StartwahlProps {
@@ -95,7 +96,7 @@ export function Startwahl({ gewaehlt, rest, offen, breit, onWaehle }: StartwahlP
                 <span className={stil.bild}>
                   <Siegel gruppe="faehigkeiten" name={a.id} farbe={el.farbe} groesse={breit ? 84 : 56} lebendig={fest === e || !fest} />
                 </span>
-                <span className={stil.titel}>{a.name}</span>
+                <span className={stil.titel}>{trennbar(a.name)}</span>
                 <span className={stil.text}>{a.kurz}</span>
                 <span className={stil.zahlen}>
                   <span>

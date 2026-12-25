@@ -985,10 +985,13 @@
   .hilfe {
     display: none;
   }
+  /* 667 px sind auch „schmal": Reihenfolge und Dehnung von oben zurücknehmen, sonst steht das Kreuz mitten im Kopf. */
   .kopf h2 {
+    flex: 0 0 auto;
     font-size: 17px;
   }
   .stand {
+    order: 0;
     flex: 1 1 auto;
   }
 }
