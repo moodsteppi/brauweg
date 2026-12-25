@@ -557,6 +557,7 @@ export default {
   'partykiste.ui.menue.text.einzel': '{ansage} Jede Runde dasselbe Spiel - für 4 bis 12 Leute, die im selben Raum sitzen.',
   'partykiste.ui.menue.text.trinken': '{n} Minispiele, ein Turnier - für 4 bis 12 Leute, die im selben Raum sitzen. Wer verliert, trinkt; wer gewinnt, steht oben.',
   'partykiste.ui.menue.text.strafpunkte': '{n} Minispiele, ein Turnier - für 4 bis 12 Leute, die im selben Raum sitzen. Wer verliert, sammelt Strafpunkte; wer gewinnt, steht oben.',
+  'partykiste.ui.menue.teileDeutsch': 'Teile dieses Spiels sind auf Deutsch, etwa Fragen und Regeln.',
   'partykiste.ui.menue.einstellungen': 'Einstellungen und Themenpakete',
   'partykiste.ui.menue.stand.trinken': 'Trinkspiel · {n} Runden · {haerte}',
   'partykiste.ui.menue.stand.ohne': 'Alkoholfrei · {n} Runden · {haerte}',

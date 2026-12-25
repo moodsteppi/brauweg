@@ -548,6 +548,7 @@ export default {
   'partykiste.ui.menue.text.einzel': '{ansage} The same game every round - for 4 to 12 people in the same room.',
   'partykiste.ui.menue.text.trinken': '{n} minigames, one tournament - for 4 to 12 people in the same room. Losers drink; winners go to the top.',
   'partykiste.ui.menue.text.strafpunkte': '{n} minigames, one tournament - for 4 to 12 people in the same room. Losers collect penalties; winners go to the top.',
+  'partykiste.ui.menue.teileDeutsch': 'Parts of this game are in German, such as questions and rules.',
   'partykiste.ui.menue.einstellungen': 'Settings and theme packs',
   'partykiste.ui.menue.stand.trinken': 'Drinking game · {n} rounds · {haerte}',
   'partykiste.ui.menue.stand.ohne': 'Alcohol-free · {n} rounds · {haerte}',
