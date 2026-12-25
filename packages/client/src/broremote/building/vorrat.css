@@ -19,9 +19,9 @@
 .bb-spielerkopf { display:grid; grid-template-columns:46px minmax(0,1fr) auto; gap:9px; height:116px; padding:9px 12px }
 .bb-spielerkopf .bb-portraet { width:46px; height:60px }.bb-spielerkopf .bb-portraet img { width:48px; height:73px }
 .bb-controllerstand .bb-vorrat { gap:7px }.bb-controllerstand .bb-vorratplatz { width:72px }
-/* Englische Itemnamen sind zwei Wörter („Tower Anchor“) und passen nicht nebeneinander ins Fach. In die 17 px der
+/* Englische Itemnamen sind zwei Wörter („Tower Anchor“) und passen nicht nebeneinander ins Fach, weder am Handy noch auf der Bühne. In die 17 px der
    Namenszeile passen zwei Zeilen zu 8 px; deutsche Namen sind ein Wort und bleiben einzeilig. */
-.bb-controllerstand .bb-vorratitem>span:last-child { white-space:normal; text-align:center; line-height:8px!important; font-size:8.5px!important }
+.bb-vorratitem>span:last-child { white-space:normal; text-align:center; line-height:8px!important; font-size:8.5px!important }
 .bb-controllerstand:has(.bb-vorrat) { gap:10px; padding:12px }
 .br-eigener-controller .bb-controllerstand:has(.bb-vorrat) h3 { font-size:22px }
 .bb-controllerstand:has(.bb-vorrat) p { font-size:11px; line-height:1.5 }

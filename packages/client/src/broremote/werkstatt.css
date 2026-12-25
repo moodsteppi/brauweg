@@ -88,7 +88,8 @@
 @media(max-width:600px) { .bb-werkzeug { padding:12px; gap:7px }.bb-werkzeug h2 { font-size:21px!important }.bb-werkzeug .br-kicker { font-size:8px!important; letter-spacing:.5px }.bb-uhr { padding:5px 8px; font-size:21px }.bb-rund { width:36px; height:38px; border-radius:10px }.bb-rund .br-icon { width:19px; height:19px }.bb-kino .bb-buehne-3 .bb-bahn>canvas,.bb-kino .bb-buehne-4 .bb-bahn>canvas { height:260px } }
 
 /* Spieltasten und beide Zauber bleiben auch auf kurzen Handydisplays nah beieinander. */
-.br-minizurueck { display:grid; place-items:center; width:36px; height:36px; flex:none; border:1px solid #7997bd44; border-radius:10px; color:#dce9f6; background:#20334b }
+/* padding:0 wie bei .bb-rund: Mit dem Innenabstand des Browsers rutscht der Pfeil nach rechts. */
+.br-minizurueck { padding:0; display:grid; place-items:center; width:36px; height:36px; flex:none; border:1px solid #7997bd44; border-radius:10px; color:#dce9f6; background:#20334b }
 .br-spielt:has(.br-eigener-controller) .br-kopf { display:none }
 .br-spielt:has(.br-eigener-controller) .br-verbindungszeile { gap:8px }
 .br-spielt:has(.br-eigener-controller) .br-verbindungszeile>span { margin-right:auto }
