@@ -38,8 +38,13 @@ export function hinweisMensch(sicht: Sicht, ich: MenschSicht | null, tat: Tat | 
   if (stufe === 'ruf') return { text: 'gleichWeg', ton: 'ruf' };
 
   if (ich.imGlas !== null) {
-    if (sicht.stand.find((s) => s.id === ich.id)?.lage === 'endgueltig') return ruhig('endgueltig');
-    if (tat.art === 'helfen') return ruhig('wirdBefreit');
+    const endgueltig = sicht.stand.find((s) => s.id === ich.id)?.lage === 'endgueltig';
+    // Auch wer selbst drinbleibt, macht das Glas für die anderen mit Tippen schneller auf.
+    if (tat.art === 'helfen') return ruhig(endgueltig ? 'hilfMit' : 'wirdBefreit');
+    // Der Satz spricht vom dritten Fang, also von GLASWERTE.leben.
+    if (endgueltig) return ruhig('endgueltig');
+    // Mehr Tippen bringt nichts, aber draußen hält noch jemand: Dann zählt nicht die Uhr des Glases.
+    if ((sicht.glaeser.find((g) => g.nr === ich.imGlas)?.fortschritt ?? 0) > 0) return ruhig('hilfeDa');
     const um = sicht.zusatz.glas?.offenUm, offen = Array.isArray(um) ? um[ich.imGlas] : null;
     return typeof offen === 'number' ? ruhig('imGlas', Math.max(1, Math.ceil(offen - zeit))) : null;
   }

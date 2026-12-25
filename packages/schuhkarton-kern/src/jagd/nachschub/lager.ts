@@ -20,6 +20,7 @@
  */
 import { INNEN, KNOPF_PLAETZE, RAND, flaecheUnter, hoeheAuf, istFrei, klemme } from '../arena.js';
 import { wirdGefuehrt } from '../bewegung.js';
+import { griffbereit } from '../tun.js';
 import type { Aktion, Flaeche, Kontext, Mensch, NachschubWeg, Punkt3, RegelteilFabrik, Teil, TeilArt, Teilsicht, Welt } from '../typen.js';
 import { beweglicheFlaechen, entferneTeil, legeTeil, menschAnSitz, zaehltAlsLose } from '../welt.js';
 import { BAUWERK, KLAPPE, LAGER, MENSCH, RUNDE, TEIL, istGross, istKlein } from '../werte.js';
@@ -213,7 +214,7 @@ export const lager: RegelteilFabrik = () => {
       if (f.haende) return ablegen(k, f);
       // Am Seil und im Hochziehen sind beide Hände beschäftigt.
       if (f.klettertAn !== null || f.hochzug) return false;
-      const teil = naechster(k.welt.teile.filter((t) => t.liegt && istGross(t.art) && inReichweite(f, t, TEIL.reichweiteTun)), (t) => abstand(f, t));
+      const teil = griffbereit(f, k.welt.teile);
       return teil !== undefined && aufheben(k, f, teil);
     },
     sicht(_k: Kontext): Teilsicht | null { return null; },

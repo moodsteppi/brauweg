@@ -22,7 +22,6 @@ export interface Buehne {
   wackle(x: number): void;
 }
 
-const SCHLAG = (KLOPFEN as { anlauf?: number }).anlauf ?? 0.4;
 /** Vom Loslassen über dem Glas bis die Figur darin steht. */
 const EINWURF = 1;
 const FEST = /^(greifen|fehlgriff|klopfen)/;
@@ -108,7 +107,7 @@ export class Alienfuehrung {
         g.schuetteln({ dauer: SCHUETTELN.ankuendigung, wackeln: SCHUETTELN.dauer, seit: laeuft + Math.max(0, zeit - s.seit), beiVersatz: (x) => buehne.wackle(x) });
         break;
       }
-      case 'klopfen': g.klopfen({ ...a.klopft! }, { dauer: SCHLAG, radius: KLOPFEN.umkreis, seit: Math.max(0, zeit - a.klopft!.seit) }); break;
+      case 'klopfen': g.klopfen({ ...a.klopft! }, { dauer: KLOPFEN.anlauf, radius: KLOPFEN.umkreis, seit: Math.max(0, zeit - a.klopft!.seit) }); break;
       case 'abreissen': {
         const b = buehne.bauwerk(a.reisst!.bauwerk) ?? p;
         g.abreissen({ x: b.x, y: b.y + 1, z: b.z }, { boden: b.y });

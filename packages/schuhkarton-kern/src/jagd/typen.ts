@@ -539,7 +539,15 @@ export interface MenschSicht extends Punkt3 {
 /** Was beide Seiten über jeden Menschen wissen, auch wenn das Alien ihn gerade nicht sieht. */
 export interface MenschStand { id: MenschId; lage: 'arena' | 'glas' | 'endgueltig' | 'frei'; faenge: number }
 
-export interface TeilSicht extends Punkt3 { id: number; art: TeilArt; wagen: number | null; /** Verschwindet bald. */ blinkt: boolean }
+export interface TeilSicht extends Punkt3 {
+  id: number;
+  art: TeilArt;
+  wagen: number | null;
+  /** Verschwindet bald. */
+  blinkt: boolean;
+  /** Nur für Menschen und nur, solange es noch fällt: Bis es liegt, hebt es niemand auf. */
+  faellt?: true;
+}
 
 export interface BaustelleSicht {
   id: number;

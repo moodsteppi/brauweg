@@ -5,6 +5,7 @@
 import { EBENE, GLAESER, RAND } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import type { BaustelleSicht, BauwerkArt, KleinTeil, MenschSicht, PflichtStufe, Punkt3, Sicht, SpielArt, TeilArt, Teilzahl } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { GLASWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import type { Geist } from '../oberflaeche/tun';
 
@@ -39,7 +40,7 @@ export function baustelle(s: Sicht, art: BauwerkArt, ort: Punkt3, drin: Teilzahl
 }
 export function insGlas(s: Sicht, id: 0 | 1 | 2, glas: 0 | 1, endgueltig = false): void {
   s.glaeser.find((g) => g.nr === glas)!.insassen.push(id);
-  Object.assign(s.stand.find((x) => x.id === id)!, { lage: endgueltig ? 'endgueltig' : 'glas', faenge: endgueltig ? 3 : 1 });
+  Object.assign(s.stand.find((x) => x.id === id)!, { lage: endgueltig ? 'endgueltig' : 'glas', faenge: endgueltig ? GLASWERTE.leben : 1 });
   const m = s.menschen.find((x) => x.id === id);
   if (m) Object.assign(m, { x: GLAESER[glas]!.x, y: 0, z: GLAESER[glas]!.z, imGlas: glas, zustand: 'im_glas' });
 }

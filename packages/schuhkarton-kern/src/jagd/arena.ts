@@ -50,8 +50,8 @@ export const SIMS: readonly Flaeche[] = [
 ];
 
 /**
- * Die vier Buntstifte unter den Ecken der Insel. Das Modell (jagd/modelle/arena.ts des Clients) zeichnet sie aus dieser
- * Liste: Woran man sichtbar stößt, daran stößt man auch.
+ * Die vier Buntstifte unter den Ecken der Insel. Das Modell im Client zeichnet sie aus dieser Liste: Woran man sichtbar stößt,
+ * daran stößt man auch.
  */
 export const STUETZE = { radius: 0.13, einzug: 0.3 } as const;
 export const STUETZEN: readonly Flaeche[] = PLATTFORMEN.filter((p) => p.id === 'e1-insel').flatMap((p) => [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([i, j], nr): Flaeche => ({
@@ -126,8 +126,8 @@ export const BAHNHOF: Punkt = { x: 12, z: GLEIS.z1 };
 /** Quadratisch, damit niemand herunterfällt, wenn der Wagen um die Ecke fährt; `abstand` von Mitte zu Mitte. */
 export const WAGENMASS = { b: 0.8, h: 0.5, abstand: 0.95 } as const;
 /**
- * Die Lok vor dem ersten Wagen, Maße aus dem Modell (lok() in jagd/modelle/nachschub.ts des Clients). `h` ist die Oberkante des
- * Kessels und nicht das Dach des Führerhauses: Von dort oben griffe man die Kante von E1, und der Zug wäre ein Aufzug.
+ * Die Lok vor dem ersten Wagen; das Modell im Client baut nach diesen Maßen. `h` ist die Oberkante des Kessels und nicht das Dach
+ * des Führerhauses: Von dort oben griffe man die Kante von E1, und der Zug wäre ein Aufzug.
  */
 export const LOKMASS = { quer: 0.67, laengs: 1.2, h: 0.8, abstand: 1.1 } as const;
 /** Vom Bahnhof nach rechts, hinten herum und links zurück. */

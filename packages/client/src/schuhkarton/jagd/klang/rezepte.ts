@@ -9,6 +9,8 @@
  * länger als 0,3 s ansteigt, nimmt der Hand ihre Warnung. Gemeint ist die Tonhöhe: Die Schritte des Rückwegs werden
  * lauter, bleiben aber einzelne, tiefe Schläge.
  */
+import { ALIEN } from '@brauweg/schuhkarton-kern/jagd/werte';
+
 import { beben, bogen, midiHz, perk, streue, zisch, type Bahn, type Rezept, type Schicht, type Zufall } from '../../klang/schicht';
 
 export const KLANGNAMEN = [
@@ -30,7 +32,7 @@ export type Stufe = (typeof STUFEN)[number];
 /** Über allem, was sonst klingt (höchstens 5): Der Anlauf bekommt immer Platz und wird nie verdrängt. */
 export const WICHTIG_ANLAUF = 6;
 /** Anlauf der Hand (Regelwerk, Abschnitt 8), wenn das Ereignis keine Länge nennt. */
-export const ANLAUF_S = 0.45;
+export const ANLAUF_S = ALIEN.anlauf;
 
 export interface Klang {
   stufe: Stufe;

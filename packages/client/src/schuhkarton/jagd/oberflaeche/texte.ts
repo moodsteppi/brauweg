@@ -13,8 +13,10 @@ const teilImSatz = (art: TeilArt): string => (aktiveSprache() === 'de' ? teilNam
 export const bauwerkName = (art: BauwerkArt): string => t(`schuhkarton.jagd.bauwerk.${art}`);
 export const wirkungKurz = (art: BauwerkArt): string => t(`schuhkarton.jagd.wirkung.${art}`);
 export const zeichenName = (z: Zeichen): string => t(`schuhkarton.jagd.zeichen.${z}`);
-export const tatName = (tat: Pick<Tat, 'art' | 'teil'>): string =>
-  (tat.teil ? tf(`schuhkarton.jagd.tat.${tat.art}`, { teil: teilImSatz(tat.teil) }) : t(`schuhkarton.jagd.tat.${tat.art}`));
+export function tatName({ art, teil, zahl = 1 }: Pick<Tat, 'art' | 'teil' | 'zahl'>): string {
+  if (!teil) return t(`schuhkarton.jagd.tat.${art}`);
+  return zahl > 1 ? tf('schuhkarton.jagd.tat.einlegenMehrere', { n: zahl }) : tf(`schuhkarton.jagd.tat.${art}`, { teil: teilImSatz(teil) });
+}
 export const hinweisSatz = (h: Hinweis): string => tf(`schuhkarton.jagd.hinweis.${h.text}`, { n: h.n ?? 0 });
 export const uhrzeit = (sekunden: number): string => `${Math.floor(sekunden / 60)}:${String(sekunden % 60).padStart(2, '0')}`;
 

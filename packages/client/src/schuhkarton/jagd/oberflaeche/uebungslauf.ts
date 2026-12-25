@@ -2,16 +2,16 @@
  * Die Übung, gerechnet ohne Bildschirm: eine kleine Bühne, eine Aufgabe nach der anderen, höchstens 60 Sekunden.
  *
  * Der Mensch läuft mit menschSchritt(), also genau wie in der Runde: Wer hier die Leiter hochkommt, kommt es dort auch.
- * Dauern stammen aus werte.ts. Nur was drum herum geschieht (der Freund mit dem zweiten Brett, die Hand, die wegmuss),
+ * Dauern und Maße stammen aus werte.ts und arena.ts. Nur was drum herum geschieht (der Freund mit dem zweiten Brett, die Hand, die wegmuss),
  * spielt hier nach einem festen Ablauf, damit niemand warten oder verlieren kann.
  */
-import { EBENE, RAND } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { BAUMASS, EBENE, GLASMASS, RAND } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { menschSchritt, neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import type { Flaeche, KleinTeil, Kletterstelle, Lauffigur, Punkt3, TeilArt, Umfeld } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { AUSSTEIGEN, BAUEN, BAUWERK, BAUWERKE, KLOPFEN } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { ALIEN, AUSSTEIGEN, BAUEN, BAUWERK, BAUWERKE, KLOPFEN, WIRKUNG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import type { Bauplan } from './lage';
-import type { Geist, Tat } from './tun';
+import { fehlendes, type Geist, type Tat } from './tun';
 
 /** Länger übt niemand. Danach ist Schluss, auch mitten in einer Aufgabe. */
 export const UEBUNGSZEIT = 60;
@@ -54,6 +54,8 @@ const VORN_OBEN = FUSS + 0.3;
 
 export interface Eingabe { x: number; z: number; springen: boolean; tun: boolean }
 
+const allesDrin = (b: { brett: number; schnur: number }): boolean => fehlendes('leiter', b).length === 0;
+
 export class MenschUebung {
   readonly aufgaben = MENSCH_AUFGABEN;
   n = 0;
@@ -86,10 +88,11 @@ export class MenschUebung {
     if (this.geist) return tat(this.geist.passt ? 'hinstellen' : 'passtNicht');
     const b = this.baustelle;
     if (b && Math.hypot(f.x - b.x, f.z - FUSS) <= BAUEN.reichweite) {
-      if (b.brett >= 2 && b.schnur >= 1) return { art: 'bauen', teil: null, halten: true, stand: b.fortschritt };
+      if (allesDrin(b)) return { art: 'bauen', teil: null, halten: true, stand: b.fortschritt };
       if (f.haende) return tat('einlegen', f.haende);
       if (this.tasche.length) return tat('einlegen', this.tasche[0]!);
     }
+    // Absicht: 1,1 m statt TEIL.reichweiteTun. In der Übung darf das Greifen großzügiger sein als in der Runde.
     if (this.brettLiegt && !f.haende && f.y > EBENE.e2 - 0.1 && Math.hypot(f.x - BRETT.x, f.z - BRETT.z) < 1.1) return tat('nehmen', 'brett');
     return tat('nichts');
   }
@@ -110,7 +113,7 @@ export class MenschUebung {
     if (this.n >= this.aufgaben.length) this.ausgang = 'geschafft';
   }
   private umfeld(): Umfeld {
-    const kletterstellen: Kletterstelle[] = this.leiter === null ? [] : [{ id: 'uebung-leiter', art: 'leiter', x: this.leiter, z: FUSS, viertel: 2, breite: 0.8, y0: EBENE.e2, y1: RAND.y, platz: 2 }];
+    const kletterstellen: Kletterstelle[] = this.leiter === null ? [] : [{ id: 'uebung-leiter', art: 'leiter', x: this.leiter, z: FUSS, viertel: 2, breite: BAUMASS.leiter.quer, y0: EBENE.e2, y1: RAND.y, platz: WIRKUNG.leiter.platz }];
     return { flaechen: [VORPLATZ, KISTE], kletterstellen, voll: [], schuettelt: false };
   }
 
@@ -169,7 +172,7 @@ export class MenschUebung {
       case 'holen': return f.haende === 'brett';
       case 'waehlen': return false;
       case 'hinstellen': return this.baustelle !== null;
-      case 'einlegen': return this.baustelle !== null && this.baustelle.brett >= 2 && this.baustelle.schnur >= 1;
+      case 'einlegen': return this.baustelle !== null && allesDrin(this.baustelle);
       case 'bauen': return this.leiter !== null;
       case 'hoch': return f.amBoden && f.y >= RAND.y - 0.05;
       case 'aussteigen': return this.raus >= 1;
@@ -181,12 +184,12 @@ export class MenschUebung {
 
 /** Die Bühne des Alien ist flach: x nach rechts, y nach oben, in Metern. */
 export interface Punkt { x: number; y: number }
-export const TISCHGLAS = { x: 1.7, hoehe: 1.8 } as const;
+export const TISCHGLAS = { x: 1.7, hoehe: GLASMASS.hoehe } as const;
 export const DACH = { x: 6, b: 1.9 } as const;
-export const WANDLEITER = { x: 8.6, y1: 2.5 } as const;
+export const WANDLEITER = { x: 8.6, y1: EBENE.e1 } as const;
 export const KESSELTIPPS = 3;
-/** Anlauf der Hand; so lange muss sie auf dem Menschen ruhen. */
-const ANLAUF = 0.45, GREIFWEITE = 0.75;
+/** Absicht: weiter als ALIEN.griffWeite. Auf der flachen Bühne zielt ein Finger, und die Übung darf großzügiger sein. */
+const GREIFWEITE = 0.75;
 
 export type Opferlage = 'laeuft' | 'gehoben' | 'faellt' | 'glas';
 
@@ -231,7 +234,8 @@ export class AlienUebung {
 
     if (o.lage === 'laeuft') {
       const nah = e.greift && Math.abs(this.hand.x - o.x) < GREIFWEITE && this.hand.y < 1.9;
-      this.anlauf = nah ? this.anlauf + dt / ANLAUF : 0;
+      // So lange muss die Hand auf dem Menschen ruhen, wie in der Runde.
+      this.anlauf = nah ? this.anlauf + dt / ALIEN.anlauf : 0;
       // Unter der ruhenden Hand bleibt er vor Schreck fast stehen, sonst liefe er dem Finger davon.
       o.x += o.sinn * dt * (nah ? 0.2 : 0.8);
       if (o.x > 4.4) o.sinn = -1; else if (o.x < 3) o.sinn = 1;

@@ -15,8 +15,8 @@
  * Zusatz für die Anzeige (Sicht.zusatz.wertung): `auszeichnungen`, erst am Ende. Sie beruhen nur auf Gezähltem. Jede gibt es
  * höchstens einmal und jede Person bekommt höchstens eine; hat niemand etwas dafür getan, gibt es sie in dieser Runde nicht.
  */
-import { SIMS, liegtUeber } from './arena.js';
 import { wirdGefuehrt } from './bewegung.js';
+import { aufSims } from './tun.js';
 import type { Aktion, BauOrt, BauwerkArt, Ereignis, Kontext, Mensch, MenschId, Punkt3, RegelteilFabrik, Teilsicht, Welt } from './typen.js';
 import { entkommen, menschAnSitz, zahlEntkommen } from './welt.js';
 import { ALIEN, AUSSTEIGEN, MENSCH } from './werte.js';
@@ -25,8 +25,6 @@ import { ALIEN, AUSSTEIGEN, MENSCH } from './werte.js';
 const EPS = 1e-9;
 
 // ---------------------------------------------------------------- Aussteigen und Sieg
-
-const aufSims = (f: Mensch): boolean => f.amBoden && SIMS.some((s) => Math.abs(s.y - f.y) < 1e-3 && liegtUeber(s, f.x, f.z));
 
 function aussteigen(k: Kontext, dt: number): void {
   for (const f of k.welt.menschen) {

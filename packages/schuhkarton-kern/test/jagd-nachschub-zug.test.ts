@@ -26,12 +26,13 @@ const beide = (name: string, pruefe: () => void): void => {
 
 /**
  * Stellvertreter für lager.ts: hebt nur auf und führt sonst nichts. So prüft die Datei Zug und Automat für sich, egal was das
- * echte Lager gerade liefert.
+ * echte Lager gerade liefert. Fallen lässt er nichts, bei ihm liegt alles ab dem nächsten Takt; ohne das griffe niemand danach.
  */
 const stellvertreter = (): Regelteil => ({
   name: 'lager',
   start: () => {},
   schritt: (k) => {
+    for (const t of k.welt.teile) t.liegt = true;
     for (const f of k.welt.menschen) for (const t of [...k.welt.teile]) {
       if (!inReichweite(f, t, TEIL.reichweite)) continue;
       if (t.art === 'knopf' && f.knoepfe < TEIL.hoechstensKnoepfe) { entferneTeil(k.welt, t.id); f.knoepfe++; }
