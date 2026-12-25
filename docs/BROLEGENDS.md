@@ -470,6 +470,7 @@ Im Schaukasten: `fall=begleiter&was=wurzelbrut`, `moewen`, `schneemann`,
 | Schaukasten (Draft, Händler, Magie ohne Spiel; `fall=spiel` zeigt das angehaltene Spielbild mit Leiste und Engel-Fenster, `fall=karte` die ganze Karte von oben, `fall=turm` einen Eisturm aus der Nähe, mit `kaputt=1` gefallen; `einfach=1` zeigt beide mit dem nur gemalten Boden; `fall=wirkt&was=<Kennung>` zeigt eine Fähigkeit mitten im Ausholen — siehe „Wirkzeit“) | `packages/client/brolegends-schaukasten.html`, `src/proben/brolegends/Schaukasten.tsx` |
 | Wirkzeit: Ansagen am Boden, Aufbau am Werfer | `…/brolegends/buehne/Ansagen.tsx`, `…/brolegends/buehne/aufbau.ts` (Regeln: `WIRK` in `kern/welt.ts`) |
 | Balance messen | `werkzeug/brolegends-balance.ts` |
+| Texte des Kerns je Sprache (Namen und Sätze zu Fähigkeiten, Elementen, Zuständen, Gegenständen) | `packages/client/src/i18n/<sprache>/brolegends-kern.ts`, eingehängt über `…/brolegends/kern/texte.ts`; der deutsche Wortlaut steht fest in `…/brolegends/proben/deutsch.json` |
 
 ## Wer rechnet
 
@@ -494,7 +495,7 @@ Trophäen in der Produktion reicht es nicht.
 
 Die aktuelle Messung (Elemente, Draft, neuer Laden, 14.12.2026) steht in
 [BROLEGENDS-ELEMENTE.md](BROLEGENDS-ELEMENTE.md), Abschnitt „Balance“, und
-lässt sich mit `npx tsx werkzeug/brolegends-balance.ts` wiederholen. Die
+lässt sich mit `npx vite-node werkzeug/brolegends-balance.ts` wiederholen. Die
 Tabellen hier sind ältere Fassungen.
 
 Zwei Bots gegeneinander, je Runde zufällige Fähigkeiten (08.12.2026). Die
