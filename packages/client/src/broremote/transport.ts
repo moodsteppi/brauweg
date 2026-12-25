@@ -1,4 +1,5 @@
 import { BroRaum, lesen, type Nachricht, type ServerNachricht } from '@brauweg/broremote-kern';
+import { t } from '../i18n';
 
 type NativEreignis = { art: string; id?: string; text?: string; adressen?: string[]; host?: boolean };
 type NativFenster = Window & { BroRemoteNativ?: (daten: Record<string, unknown>) => void };
@@ -32,7 +33,7 @@ export function netzKanal(adresse: string, lokal: boolean, e: Ereignisse): Kanal
       if (n.art === 'text' && n.text) {
         const m = lesen(n.text); if (m) e.nachricht(m as unknown as ServerNachricht);
       }
-      if (n.art === 'wartet') e.fehler(n.text ?? 'Warte auf das lokale Netzwerk.');
+      if (n.art === 'wartet') e.fehler(n.text ?? t('broremote.fehler.wartetNetz'));
       if (n.art === 'zu') { aktiv = false; abmelden(); e.zu(); }
     });
     nativ({ art: 'verbinden', adresse, id });
@@ -47,7 +48,7 @@ export function netzKanal(adresse: string, lokal: boolean, e: Ereignisse): Kanal
     if (beendet || typeof m.data !== 'string') return;
     const n = lesen(m.data); if (n) e.nachricht(n as unknown as ServerNachricht);
   };
-  ws.onerror = () => e.fehler('Die Verbindung ist unterbrochen. Wir versuchen es erneut.');
+  ws.onerror = () => e.fehler(t('broremote.fehler.unterbrochen'));
   ws.onclose = () => { aktiv = false; if (!beendet) e.zu(); };
   return {
     senden(n) {
@@ -128,7 +129,7 @@ export class Verbindung implements Kanal {
     if (this.beendet) return;
     if (this.ausfallSeit !== null && Date.now() - this.ausfallSeit > 90_000) {
       this.schliessen(); this.e.status('beendet');
-      this.e.fehler('Die Lobby ist gerade nicht erreichbar. Du kannst die Verbindung erneut versuchen.'); return;
+      this.e.fehler(t('broremote.fehler.nichtErreichbar')); return;
     }
     this.kanal?.schliessen();
     const lauf = ++this.lauf;
@@ -212,12 +213,12 @@ export function lanGastgeber(e: SitzungsEreignisse, bereit: (adressen: string[])
     } else if (n.art === 'zu' && n.id) {
       clearTimeout(fristen.get(n.id)); fristen.delete(n.id); angemeldet.delete(n.id); raum?.abmelden(n.id);
     } else if (n.art === 'fehler') {
-      e.fehler(n.text ?? 'Lokale Lobby nicht verfügbar.'); e.status('beendet');
+      e.fehler(n.text ?? t('broremote.fehler.lanFehlt')); e.status('beendet');
       beenden();
     }
     else if (n.art === 'hintergrund' && n.host) {
       raum?.schliessen('Die Gastgeber-App wurde in den Hintergrund gelegt. Bitte öffne eine neue Lobby.');
-      e.status('beendet'); e.fehler('Die lokale Lobby wurde beendet. Lass die Gastgeber-App während des Spielens geöffnet.');
+      e.status('beendet'); e.fehler(t('broremote.fehler.lanBeendet'));
       beenden();
     }
   });

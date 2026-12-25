@@ -1,6 +1,9 @@
-import { FAHIGKEITEN, FORM_NAMEN, type BauForm, type BauItem, type BauZauber } from '@brauweg/building-kern';
+import type { BauForm, BauItem, BauZauber } from '@brauweg/building-kern';
+import { t } from '../../i18n';
+import { tf } from '../../i18n/einsetzen';
 import { BroIcon, type BroSymbol } from '../BroIcon';
 import { BauVorschau } from './BauVorschau';
+import { formName, itemText } from './texte';
 
 const symbole: Record<BauZauber, BroSymbol> = { anker: 'anker', plattform: 'plattform', stein: 'stein', schwere: 'gewicht', eis: 'eis' };
 export function ItemBild({ art }: { art?: BauZauber }): React.JSX.Element {
@@ -8,10 +11,10 @@ export function ItemBild({ art }: { art?: BauZauber }): React.JSX.Element {
 }
 /** Dieselbe Vorschau für Bühne, Solotraining und Handy. */
 export function BauVorrat({ form, item, itemIn = 0, ende = false }: { form: BauForm; item?: BauItem; itemIn?: number; ende?: boolean }): React.JSX.Element {
-  return <div className="bb-vorrat" aria-label="Dein Bauvorrat">
-    <div className="bb-vorratplatz bb-vorratteil" title={`Nächstes Bauteil: ${FORM_NAMEN[form]}`}><small>NÄCHSTES</small><BauVorschau form={form} /><span>{FORM_NAMEN[form]}</span></div>
-    <div className={`bb-vorratplatz bb-vorratitem${item ? ' bb-item-da' : ''}`} key={item?.nummer ?? 'leer'} title={item ? FAHIGKEITEN[item.art].beschreibung : 'Zufälliger Nachschub. Verwende dein Item, bevor ein neues kommt.'}>
-      <small>DEIN ITEM</small><ItemBild art={item?.art} /><span>{item ? FAHIGKEITEN[item.art].name : ende ? 'Runde vorbei' : `In ${itemIn} s`}</span>
+  return <div className="bb-vorrat" aria-label={t('broremote.vorrat')}>
+    <div className="bb-vorratplatz bb-vorratteil" title={tf('broremote.vorrat.teil', { name: formName(form) })}><small>{t('broremote.vorrat.naechstes')}</small><BauVorschau form={form} /><span>{formName(form)}</span></div>
+    <div className={`bb-vorratplatz bb-vorratitem${item ? ' bb-item-da' : ''}`} key={item?.nummer ?? 'leer'} title={item ? itemText(item.art, 'text') : t('broremote.vorrat.nachschub')}>
+      <small>{t('broremote.vorrat.item')}</small><ItemBild art={item?.art} /><span>{item ? itemText(item.art, 'name') : ende ? t('broremote.vorrat.vorbei') : tf('broremote.vorrat.in', { n: itemIn })}</span>
     </div>
   </div>;
 }
