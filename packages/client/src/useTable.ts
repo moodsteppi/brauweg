@@ -27,6 +27,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { t } from './i18n';
 import { inApp, wsProtokolle, wsUrl } from './laufzeit';
 /**
  * Die Verbindung schreibt mit, solange eine Partie aufgezeichnet wird
@@ -63,6 +64,7 @@ export interface TableConnection<V = GameView> {
   party: PartyMessage | null;
   /** Zustand des Tisches, auch bevor eine Partie laeuft. */
   table: TableMessage | null;
+  /** Letzte Absage des Servers als fertiger Satz in der gewählten Sprache. Den Schlüssel bekommt nur `beiAbweisung`. */
   error: string | null;
   connected: boolean;
   /** Fuer Statusanzeige und den „Neu verbinden"-Hinweis. */
@@ -738,7 +740,7 @@ export function useTable<V = GameView>(
     view,
     party,
     table,
-    error,
+    error: error === null ? null : t(error),
     connected: status === 'open',
     status,
     send,
