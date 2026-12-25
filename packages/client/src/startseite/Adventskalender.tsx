@@ -570,6 +570,7 @@ export function Adventskalender({
                 type="button"
                 key={tuer.tag}
                 className={`ak-tuer ak-tuer-${zustand}${wackelt === tuer.tag ? ' ak-wackel' : ''}`}
+                data-schild={zustand === 'morgen' ? t('kalender.marke.morgen') : undefined}
                 onClick={() => tippeTuer(tuer)}
                 aria-label={auf && tuer.spiel ? tf('kalender.tuerMitSpiel', { n: tuer.tag, spiel: spielName(tuer.spiel) }) : tf('kalender.tuer', { n: tuer.tag })}
               >

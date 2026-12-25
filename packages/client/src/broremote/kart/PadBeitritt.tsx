@@ -2,6 +2,8 @@ import { useRef, useState } from 'react';
 
 import { padName } from '../../eingabe/belegung';
 import { FAMILIEN_NAME, beitrittsKnoepfe, padFamilie, usePadSchleife, type PadFamilie } from '../../eingabe/pads';
+import { t } from '../../i18n';
+import { tf } from '../../i18n/einsetzen';
 
 /**
  * Controller am Fernseher treten dem Kartrennen bei wie an der Konsole
@@ -77,7 +79,7 @@ export function PadBeitritt({ pads, setzen, frei }: { pads: readonly number[]; s
 
   return (
     <div className="bb-moduswahl br-padbeitritt" data-pad-spiel="beitritt">
-      <span className="br-kicker">CONTROLLER AM FERNSEHER</span>
+      <span className="br-kicker">{t('broremote.kart.pad')}</span>
       {zeilen.length > 0 && (
         <ul className="br-padliste">
           {zeilen.map((v) => {
@@ -89,7 +91,7 @@ export function PadBeitritt({ pads, setzen, frei }: { pads: readonly number[]; s
                   🎮 {nr >= 0 ? `Controller ${nr + 1}` : FAMILIEN_NAME[v.familie]}
                   {nr >= 0 && v.familie !== 'andere' && <small> · {FAMILIEN_NAME[v.familie]}</small>}
                 </span>
-                <b>{nr >= 0 ? `fährt mit (${k.rausName} = raus)` : frei > 0 ? `${k.reinName} drücken` : 'kein Platz frei'}</b>
+                <b>{nr >= 0 ? tf('broremote.kart.pad.dabei', { knopf: k.rausName }) : frei > 0 ? tf('broremote.kart.pad.druecken', { knopf: k.reinName }) : t('broremote.kart.pad.keinPlatz')}</b>
               </li>
             );
           })}
@@ -97,12 +99,12 @@ export function PadBeitritt({ pads, setzen, frei }: { pads: readonly number[]; s
       )}
       <p className="br-leise">
         {frei <= 0 && !pads.length
-          ? 'Alle vier Plätze sind belegt.'
+          ? t('broremote.kart.pad.voll')
           : verbunden.length > pads.length
-            ? `Drück ${reinName} auf jedem Controller, der mitfahren soll. Jeder Controller fährt ein eigenes Kart.`
+            ? tf('broremote.kart.pad.rein', { knopf: reinName })
             : pads.length > 0
-              ? `Alle dabei? ${startName} startet das Rennen.`
-            : 'Xbox-, PlayStation- oder Switch-Controller per Bluetooth oder USB verbinden und auf jedem eine Taste drücken — erst dann zeigt der Browser ihn.'}
+              ? tf('broremote.kart.pad.alle', { knopf: startName })
+              : t('broremote.kart.pad.verbinden')}
       </p>
     </div>
   );

@@ -333,6 +333,7 @@ export default {
   'kalender.abTag': 'from Dec {n}',
   'kalender.alleOffen': 'All open',
   'kalender.marke.neu': 'new',
+  'kalender.marke.morgen': 'tomorrow',
   'kalender.neuInDerApp': 'New in the app',
   'kalender.heuteNeu': 'New today',
   'kalender.heuteWartet': 'A new game is waiting today',

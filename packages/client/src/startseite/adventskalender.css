@@ -491,7 +491,7 @@
   transform: rotateY(-14deg);
 }
 .ak-tuer-morgen::after {
-  content: 'morgen';
+  content: attr(data-schild);
   position: absolute;
   left: 50%;
   bottom: -7px;
