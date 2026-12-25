@@ -465,6 +465,48 @@ describe('Kamera des Menschen', () => {
     expect(Math.abs(darueber - vorher)).toBeLessThan(0.02);
   });
 
+  it('wer hochgeschaut hat und an der Wand weit hinabwischt, schaut danach auch im Raum hinab', () => {
+    for (const [x, z, gier] of AN_DER_WAND) {
+      const k = new Menschkamera();
+      const bild = (weg: number, teil: Partial<Figurenlage> = {}) => k.bild(DT, lage({ x: x + Math.sin(gier) * weg, z: z + Math.cos(gier) * weg, ...teil }));
+      k.neu(gier);
+      for (let i = 0; i < 60; i++) bild(5);
+      for (let i = 0; i < 20; i++) { k.drehe(0, -6); bild(5); }
+      for (let i = 0; i < 75; i++) bild(5 * (1 - i / 75), { tempo: 4, winkel: gier + Math.PI });
+      stelle(k, () => bild(0), gier);
+      for (let i = 0; i < 25; i++) { k.drehe(0, 8); bild(0); }
+      let b = bild(5);
+      for (let i = 0; i < 60; i++) b = bild(5);
+      expect(b.neigung, `x ${x}, z ${z}`).toBeGreaterThan(0.5);
+    }
+  });
+
+  it.each([0, 0.3])('wer hochschaut und sich an der Wand fünfmal im Daumenbogen umsieht, schaut im Raum so hoch wie vorher: um %f verdreht', (schief) => {
+    const orte: readonly (readonly [number, number, number])[] = [...AN_DER_WAND, [12, 0.6, 0], [12, 0.8, 0], [0.8, 0.4, 0.9]];
+    for (const [x, z, gier] of orte) {
+      const k = new Menschkamera();
+      const bild = (weg: number, teil: Partial<Figurenlage> = {}) => k.bild(DT, lage({ x: x + Math.sin(gier) * weg, z: z + Math.cos(gier) * weg, ...teil }));
+      k.neu(gier);
+      let b = bild(5);
+      for (let i = 0; i < 60; i++) b = bild(5);
+      for (let i = 0; i < 20; i++) { k.drehe(0, -6); b = bild(5); }
+      for (let i = 0; i < 30; i++) b = bild(5);
+      const hoch = b.neigung;
+      for (let i = 0; i < 75; i++) bild(5 * (1 - i / 75), { tempo: 4, winkel: gier + Math.PI });
+      stelle(k, () => bild(0), gier + schief);
+      // Der Daumen schwenkt um seine Wurzel, 250 Punkte entfernt: zur Seite und dabei etwas hinab, dann denselben Bogen zurück.
+      let war = { x: 0, y: 0 };
+      for (let i = 1; i <= 240; i++) {
+        const w = 0.35 * Math.sin((2 * Math.PI * i) / 48), ist = { x: 250 * Math.sin(w), y: 250 * (1 - Math.cos(w)) };
+        k.drehe(ist.x - war.x, ist.y - war.y);
+        war = ist;
+        bild(0);
+      }
+      for (let i = 0; i < 60; i++) b = bild(5);
+      expect(Math.abs(b.neigung - hoch), `x ${x}, z ${z}`).toBeLessThan(0.05);
+    }
+  });
+
   it('am Anschlag zittert das Bild nicht, auch wenn der Finger ungleichmäßig wischt', () => {
     for (const [x, z, gier] of AN_DER_WAND) for (const schief of [0, 0.4, 0.6, 0.8]) for (const dy of [-15, -6, 15]) {
       const k = new Menschkamera(), bild = () => k.bild(DT, lage({ x, z })), neigungen: number[] = [];

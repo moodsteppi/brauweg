@@ -122,10 +122,15 @@ export class Menschkamera {
   private enge = 0;
   /** Sie gleitet an der Wand und käme nicht weiter zur Seite, ohne dass die Figur aus dem Bild gerät. */
   private amRand = false;
-  /** Sie stünde so hoch, dass sie steiler schauen müsste, als sie darf. */
-  private amDeckel = false;
-  /** So hoch schaute der Spieler, als sie an den Rand oder den Deckel kam, höchstens die Ausgangslage; null, solange sie frei ist. */
+  /** Sie steht am Rand oder so hoch, dass sie steiler schauen müsste, als sie darf (am Deckel): Hinaufwischen hülfe nicht. */
+  private anschlag = false;
+  /**
+   * So hoch schaute der Spieler an dieser Wand schon, mindestens wie in der Ausgangslage: Weiter hinauf zählt am Anschlag nichts.
+   * Bleibt, auch wenn sie beim Umsehen kurz freikommt, sonst ginge mit jedem Mal ein Stück Blick verloren. null im freien Raum.
+   */
   private oben: number | null = null;
+  /** Um so viel schaut sie am Deckel steiler als von selbst, weil man hinabwischt. */
+  private ueber = 0;
   private gierWar = 0;
   private neigungWar = NEIGUNG;
   private ort: Punkt3 | null = null;
@@ -155,8 +160,10 @@ export class Menschkamera {
     this.klettern = 0;
     this.ruhe = 1;
     this.gestellt = false;
-    this.neigung = NEIGUNG;
+    this.neigung = this.neigungWar = NEIGUNG;
     this.oben = null;
+    this.ueber = 0;
+    this.anschlag = false;
     if (gier !== undefined) this.gier = gier;
   }
 
@@ -173,10 +180,10 @@ export class Menschkamera {
     }
     this.gestellt = true;
     this.gier = kurz(this.gier - dx * JE_PX);
-    // Am Deckel steht das Bild, und am Rand rückte die Kamera beim Hinaufwischen heran und kippte es hinab. Zählte das Wischen dort
-    // weiter, müsste man es erst unsichtbar zurückwischen. Die Grenze gilt vor dem Wischen: Zurückgenommen, zitterte und federte das Bild.
-    const hinab = this.amDeckel ? Math.max(this.neigung, (this.oben ?? NEIGUNG) + NEIGUNG_BIS - STEIL) : NEIGUNG_BIS;
-    this.neigung = klemme(this.neigung + dy * JE_PX, this.oben ?? NEIGUNG_VON, hinab);
+    // Hinab zählt der Finger immer ganz; wie steil sie am Deckel schaut, begrenzt erst `bild`. Hinauf steht das Bild am Deckel, und am
+    // Rand rückte die Kamera heran und kippte es hinab. Zählte das Wischen dort weiter, müsste man es erst unsichtbar zurückwischen.
+    // Die Grenze gilt vor dem Wischen: Zurückgenommen, zitterte und federte das Bild.
+    this.neigung = klemme(this.neigung + dy * JE_PX, (this.anschlag ? this.oben : null) ?? NEIGUNG_VON, NEIGUNG_BIS);
     this.ruhe = 0;
   }
 
@@ -208,6 +215,7 @@ export class Menschkamera {
 
     // Auch senkrechtes Wischen bewegt die Kamera; zählte es nicht mit, hinkte das Bild dem Finger hinterher.
     const gewischt = Math.hypot(kurz(this.gier - this.gierWar), this.neigung - this.neigungWar);
+    const hinab = this.neigung - this.neigungWar;
     this.gierWar = this.gier;
     this.neigungWar = this.neigung;
     const schwenk = this.ausweichen(auge, neigung) * (1 - k), neben = klemme(schwenk, -SEITLICH_RECHTS, SEITLICH);
@@ -234,12 +242,14 @@ export class Menschkamera {
 
     const roh = Math.atan2(ort.y - auge.y, Math.max(0.12, Math.hypot(auge.x - ort.x, auge.z - ort.z)));
     // Beim Klettern schaut sie anders; da gilt kein Anschlag.
-    this.amRand = this.amRand && !f.klettert;
-    // Am Deckel zählt, wie weit man seit dem Ankommen hinabgewischt hat. Zählte es ab der Ausgangslage, rührte sich lange nichts, wenn
-    // man vom Raum her noch hochschaut, und spränge die Neigung dorthin, ginge der Blick nach oben verloren.
-    this.oben = !f.klettert && (this.amRand || roh > Math.max(neigung, STEIL)) ? Math.min(this.oben ?? NEIGUNG, this.neigung) : null;
-    const deckel = Math.max(neigung, Math.min(NEIGUNG_BIS, STEIL + Math.max(0, neigung - (this.oben ?? NEIGUNG)))), steil = Math.min(roh, deckel);
-    this.amDeckel = roh > deckel && !f.klettert;
+    const amDeckel = !f.klettert && roh > Math.max(neigung, STEIL);
+    this.anschlag = amDeckel || (!f.klettert && this.amRand);
+    const bleibt = !f.klettert && (this.enge > 0 || (this.oben !== null && this.gestellt));
+    this.oben = this.anschlag || bleibt ? Math.min(this.oben ?? NEIGUNG, this.neigung) : null;
+    // Am Deckel folgt das Bild dem Finger ein Stück, hin wie zurück und sofort. Zählte es ab der Ausgangslage, rührte sich lange
+    // nichts, wenn man vom Raum her noch hochschaut; verstellte man die Neigung selbst, stünde der Blick danach im Raum falsch.
+    this.ueber = amDeckel ? klemme(this.ueber + hinab, 0, NEIGUNG_BIS - STEIL) : 0;
+    const steil = Math.min(roh, Math.max(neigung, STEIL + this.ueber));
     const weiter = Math.max(Math.abs(this.neben) / (this.neben > 0 ? SEITLICH : SEITLICH_RECHTS), klemme((steil - Math.max(neigung, STEIL_AB)) / 0.3, 0, 1));
     return {
       ort, gier: this.blickgier, oeffnung: OEFFNUNG + (OEFFNUNG_ENG - OEFFNUNG) * weiter, neigung: steil,
