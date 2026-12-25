@@ -164,4 +164,5 @@ export default {
   'tisch.online.starten': 'Mit den Anwesenden starten',
   'tisch.online.verlassen': 'Tisch verlassen',
   'tisch.online.nichtDabei': 'Du sitzt an diesem Tisch nicht mit.',
+  'tisch.online.tischFuer': 'Tisch für {n} öffnen',
 } satisfies Woerterbuch;

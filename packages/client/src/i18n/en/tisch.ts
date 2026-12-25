@@ -166,4 +166,5 @@ export default {
   'tisch.online.starten': 'Start with who’s here',
   'tisch.online.verlassen': 'Leave table',
   'tisch.online.nichtDabei': 'You don’t have a seat at this table.',
+  'tisch.online.tischFuer': 'Open table for {n}',
 } satisfies Woerterbuch;

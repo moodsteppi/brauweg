@@ -16,6 +16,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 
 import { api, ApiError } from '../api';
 import { t } from '../i18n';
+import { tf, tn } from '../i18n/einsetzen';
 import { figurVonSkin } from '../spind/skin';
 import { SuchWarten } from '../spielarten/SpielartKarten';
 import { useSchnellsuche } from '../spielarten/useSchnellsuche';
@@ -57,8 +58,8 @@ function Laden(): React.JSX.Element {
   return (
     <Huelle>
       <div className={stil.blatt}>
-        <p className={stil.oben}>Pinguin-Kartrennen</p>
-        <h1>Die Strecke wird gestreut …</h1>
+        <p className={stil.oben}>{t('game.kart')}</p>
+        <h1>{t('kart.laden')}</h1>
       </div>
     </Huelle>
   );
@@ -122,7 +123,7 @@ function Menue({ onBack, onTisch, onAllein, onZeitfahren }: { onBack: () => void
       }
       onTisch(id);
     } catch (e) {
-      setFehler(e instanceof ApiError ? t(e.messageKey) : 'Der Tisch ließ sich nicht öffnen. Bitte versuche es erneut.');
+      setFehler(e instanceof ApiError ? t(e.messageKey) : t('tisch.online.fehlerOeffnen'));
     } finally {
       sperre.current = false;
       if (lebt.current) setBusy(false);
@@ -130,12 +131,12 @@ function Menue({ onBack, onTisch, onAllein, onZeitfahren }: { onBack: () => void
   };
   // Kein config: Der Regelsatz kommt aus dem Modul (CLAUDE.md, „Was das Modul weiß, schreibt der Client nicht ab").
   const tisch = (n: number): void => void aktion(async () => (await api.createTable({ gameId: 'kart', seats: n, rounds: 1, visibility: 'public' })).id);
-  if (suche.suchstand) return <SuchWarten gameId="kart" stand={suche.suchstand} unter="Pinguin-Kartrennen" onAbbrechen={suche.brichAb} />;
+  if (suche.suchstand) return <SuchWarten gameId="kart" stand={suche.suchstand} unter={t('game.kart')} onAbbrechen={suche.brichAb} />;
   return (
     <Huelle>
       <div className={stil.blatt}>
-        <p className={stil.oben}>Burghof-Ring oder Wolkeninsel · 3 Runden · 1–8 Fahrer</p>
-        <h1>Pinguin-Kartrennen</h1>
+        <p className={stil.oben}>{t('kart.eckdaten')}</p>
+        <h1>{t('game.kart')}</h1>
         {fehler && (
           <p className={stil.fehler} role="alert">
             {fehler}
@@ -151,19 +152,19 @@ function Menue({ onBack, onTisch, onAllein, onZeitfahren }: { onBack: () => void
         </button>
         <div className={stil.menue}>
           <button type="button" data-einstieg="allein" disabled={gesperrt} onClick={onAllein}>
-            Allein gegen Bots
-            <small>Pokale mit Sternen oder ein Rennen auf jeder Strecke</small>
+            {t('kart.allein')}
+            <small>{t('kart.allein.text')}</small>
           </button>
           <button type="button" data-einstieg="zeitfahren" disabled={gesperrt} onClick={onZeitfahren}>
-            Zeitfahren
-            <small>Allein gegen die Uhr — deine Bestzeit fährt als Geist mit</small>
+            {t('kart.zeitfahren')}
+            <small>{t('kart.zeitfahren.text')}</small>
           </button>
           <button type="button" disabled={gesperrt} onClick={() => tisch(sitze)}>
-            Tisch für {sitze} öffnen
-            <small>Freunde kommen mit dem Tischcode dazu, freie Plätze füllen Bots</small>
+            {tf('tisch.online.tischFuer', { n: sitze })}
+            <small>{t('kart.tisch.text')}</small>
           </button>
         </div>
-        <div className={stil.wahl} role="group" aria-label="Fahrerzahl" style={{ gridTemplateColumns: 'repeat(7, 1fr)' }}>
+        <div className={stil.wahl} role="group" aria-label={t('kart.fahrerzahl')} style={{ gridTemplateColumns: 'repeat(7, 1fr)' }}>
           {[2, 3, 4, 5, 6, 7, 8].map((n) => (
             <button key={n} type="button" data-an={sitze === n ? '' : undefined} aria-pressed={sitze === n} onClick={() => setSitze(n)}>
               {n}
@@ -185,13 +186,13 @@ function Menue({ onBack, onTisch, onAllein, onZeitfahren }: { onBack: () => void
             });
           }}
         >
-          <input aria-label="Tischcode" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="Tischcode" maxLength={10} autoCapitalize="characters" />
+          <input aria-label={t('tisch.online.tischcode')} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder={t('tisch.online.tischcode')} maxLength={10} autoCapitalize="characters" />
           <button type="submit" disabled={gesperrt || code.trim().length < 4}>
-            Beitreten
+            {t('tisch.online.beitreten')}
           </button>
         </form>
         <button type="button" className={stil.zurueck} onClick={onBack}>
-          Zurück
+          {t('tisch.zurueck')}
         </button>
       </div>
     </Huelle>
@@ -207,7 +208,7 @@ function namenAus(seats: readonly { seat: number; displayName: string | null; is
   const namenlos = seats.filter((s) => s.isBot && !s.displayName).map((s) => s.seat);
   return Array.from({ length: anzahl }, (_, i) => {
     const s = seats.find((x) => x.seat === i);
-    return s?.displayName ?? (s?.isBot ? `Bot ${namenlos.indexOf(i) + 1}` : `Fahrer ${i + 1}`);
+    return s?.displayName ?? (s?.isBot ? tf('tisch.botNummer', { nummer: namenlos.indexOf(i) + 1 }) : tf('kart.fahrer', { n: i + 1 }));
   });
 }
 
@@ -347,31 +348,31 @@ function NetzRennen({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
     return (
       <Huelle>
         <div className={stil.blatt}>
-          <p className={stil.oben}>Dein Kart-Tisch</p>
-          <h1>Startaufstellung</h1>
+          <p className={stil.oben}>{t('kart.deinTisch')}</p>
+          <h1>{t('kart.aufstellung')}</h1>
           {code && (
             <p className={stil.klein}>
-              Tischcode: <b style={{ fontSize: 22, letterSpacing: '.12em', color: '#ffe27a' }}>{code}</b>
+              {t('tisch.online.tischcode')}: <b style={{ fontSize: 22, letterSpacing: '.12em', color: '#ffe27a' }}>{code}</b>
             </p>
           )}
           <ul className={stil.warte}>
             {netz.table.seats.map((s) => (
               <li key={s.seat}>
                 <span>{s.seat + 1}.</span>
-                <b>{s.displayName ?? (s.isBot ? 'Bot' : 'Freier Platz')}</b>
+                <b>{s.displayName ?? (s.isBot ? t('tisch.bot') : t('tisch.online.freierPlatz'))}</b>
                 {leiter && !s.accountId ? (
                   <button type="button" className={stil.zurueck} style={{ margin: 0, minHeight: 30, width: 'auto', padding: '0 10px' }} onClick={() => (s.isBot ? netz.removeBot(s.seat) : netz.addBot(s.seat))}>
-                    {s.isBot ? 'Entfernen' : 'Bot rein'}
+                    {s.isBot ? t('tisch.online.entfernen') : t('tisch.online.botRein')}
                   </button>
                 ) : (
-                  <em>{s.accountId || s.isBot ? 'da' : '…'}</em>
+                  <em>{s.accountId || s.isBot ? t('tisch.online.da') : '…'}</em>
                 )}
               </li>
             ))}
           </ul>
           {leiter && (
             <button type="button" className={stil.los} disabled={!netz.connected} onClick={() => netz.startNow()}>
-              Mit den Anwesenden starten
+              {t('tisch.online.starten')}
             </button>
           )}
           {netz.error && (
@@ -380,7 +381,7 @@ function NetzRennen({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
             </p>
           )}
           <button type="button" className={stil.zurueck} onClick={verlassen}>
-            Tisch verlassen
+            {t('tisch.online.verlassen')}
           </button>
         </div>
       </Huelle>
@@ -388,7 +389,7 @@ function NetzRennen({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
   }
 
   const r = rennen.current;
-  if (!r || ich === null) return <TischVerbindet fehler={netz.error ?? (ich === null ? 'Du sitzt an diesem Tisch nicht mit.' : null)} erneut={netz.reconnect} zurueck={verlassen} />;
+  if (!r || ich === null) return <TischVerbindet fehler={netz.error ?? (ich === null ? t('tisch.online.nichtDabei') : null)} erneut={netz.reconnect} zurueck={verlassen} />;
 
   const meldeBereit = (teile: Teilwahl): void => {
     // Die Geste für Ton und Querformat (iOS lässt beides nur aus einem Tippen heraus zu).
@@ -404,7 +405,7 @@ function NetzRennen({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
   const cup = sicht.cup;
   const cupName = cup ? spielartName('kart', `cup-${cup.name}`) : '';
   const cupBild = cup ? spielartBild('kart', `cup-${cup.name}`) : null;
-  const streckenName = (id: string): string => (STRECKEN[id] ?? BURGHOF_RING).name;
+  const streckenName = (id: string): string => t(`spielart.kart.${(STRECKEN[id] ?? BURGHOF_RING).kennung}.name`);
   const endstand: Ergebniszeile[] | null = sicht.ausgang && !cup
     ? sicht.ausgang.folge.map((sitz, i) => {
         const f = r.fahrer[sitz]!;
@@ -426,7 +427,7 @@ function NetzRennen({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
           style={{ position: 'absolute', left: '50%', bottom: 'max(10px, env(safe-area-inset-bottom))', transform: 'translateX(-50%)', width: 'auto', padding: '0 14px', minHeight: 32, background: 'rgba(0,0,0,0.35)' }}
           onClick={() => (gehen ? verlassen() : (setGehen(true), setTimeout(() => setGehen(false), 3000)))}
         >
-          {gehen ? 'Wirklich verlassen?' : '✕'}
+          {gehen ? t('kart.wirklich') : '✕'}
         </button>
       )}
 
@@ -435,7 +436,7 @@ function NetzRennen({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
       {!sicht.gestartet && (
         <Wahlphase
           strecke={streckenName(sicht.strecke)}
-          ober={cup ? `${cupName} · Rennen ${cup.nr + 1} von ${cup.strecken.length}` : `Online · ${sicht.runden} Runden`}
+          ober={cup ? tf('kart.kopf.cup', { cup: cupName, n: cup.nr + 1, von: cup.strecken.length }) : tf('kart.kopf.online', { n: sicht.runden })}
           kennung={r.strecke.plan.kennung}
           skin={r.fahrer[ich]!.figur}
           farbe={r.fahrer[ich]!.farbe}
@@ -450,14 +451,14 @@ function NetzRennen({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
           }))}
           wartetext={(() => {
             const offen = menschen.filter((i) => !sicht.bereit.includes(i)).length;
-            return offen ? `Warte auf ${offen} Fahrer …` : 'Gleich geht’s los …';
+            return offen ? tn('kart.warte', offen) : t('kart.gleichLos');
           })()}
           lenkart={lenkart}
           onLenkart={setLenkart}
           frist={frist}
           onBereit={meldeBereit}
           onZurueck={verlassen}
-          zurueckText="Verlassen"
+          zurueckText={t('kart.verlassen')}
         />
       )}
 
@@ -466,38 +467,38 @@ function NetzRennen({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
           <div className={stil.cupkopf}>
             {cupBild && <img src={cupBild} alt="" />}
             <p className={stil.oben}>
-              {cupName} · {sicht.ausgang ? 'Endwertung' : `Nach Rennen ${cup.nr + 1} von ${cup.strecken.length}`}
+              {cupName} · {sicht.ausgang ? t('kart.endwertung') : tf('kart.nachRennen', { n: cup.nr + 1, von: cup.strecken.length })}
             </p>
           </div>
           {sicht.ausgang ? (
-            <h1>{sicht.ausgang.folge[0] === ich ? `${cupName} gewonnen!` : `Platz ${sicht.ausgang.folge.indexOf(ich) + 1}`}</h1>
+            <h1>{sicht.ausgang.folge[0] === ich ? tf('kart.cupGewonnen', { cup: cupName }) : tf('tisch.ende.platz', { platz: sicht.ausgang.folge.indexOf(ich) + 1 })}</h1>
           ) : (
-            <h1>Zwischenwertung</h1>
+            <h1>{t('kart.zwischenwertung')}</h1>
           )}
           <Cupwertung cup={cup} fahrer={r.fahrer} ich={ich} weg={sicht.ausstiege} {...(sicht.ausgang ? { folge: sicht.ausgang.folge } : {})} />
           {sicht.ausgang ? (
             <button type="button" className={stil.los} onClick={verlassen}>
-              Zurück
+              {t('tisch.zurueck')}
             </button>
           ) : (
             <>
-              <p className={stil.klein}>Nächstes Rennen: {streckenName(cup.strecken[cup.nr + 1] ?? '')}</p>
+              <p className={stil.klein}>{tf('kart.naechstes', { strecke: streckenName(cup.strecken[cup.nr + 1] ?? '') })}</p>
               <button type="button" className={stil.los} disabled={sicht.weiter.includes(ich) || !netz.connected} onClick={() => netz.send({ art: 'weiter' })}>
-                {sicht.weiter.includes(ich) ? 'Gleich geht’s weiter …' : frist !== null ? `Weiter · ${frist}` : 'Weiter'}
+                {sicht.weiter.includes(ich) ? t('kart.gleichWeiter') : frist !== null ? `${t('kart.weiter')} · ${frist}` : t('kart.weiter')}
               </button>
               <button type="button" className={stil.zurueck} onClick={verlassen}>
-                Cup verlassen
+                {t('kart.cupVerlassen')}
               </button>
             </>
           )}
         </div>
       ) : (imZiel || endstand) && (
         <div className={stil.blatt}>
-          <p className={stil.oben}>{endstand ? 'Endstand' : 'Ziel! Die anderen fahren noch …'}</p>
-          <h1>{meinPlatz === 1 ? 'Gewonnen!' : `Platz ${meinPlatz}`}</h1>
+          <p className={stil.oben}>{endstand ? t('kart.endstand') : t('kart.imZiel')}</p>
+          <h1>{meinPlatz === 1 ? t('kart.gewonnen') : tf('tisch.ende.platz', { platz: meinPlatz })}</h1>
           <Ergebnisliste zeilen={endstand ?? zeilenAusRennen(r)} />
           <button type="button" className={stil.los} onClick={verlassen}>
-            Zurück
+            {t('tisch.zurueck')}
           </button>
         </div>
       )}

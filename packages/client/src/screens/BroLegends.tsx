@@ -15,6 +15,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { api, ApiError } from '../api';
 import { t } from '../i18n';
+import { tf } from '../i18n/einsetzen';
 import { figurVonSkin } from '../spind/skin';
 import { SuchWarten } from '../spielarten/SpielartKarten';
 import { useSchnellsuche } from '../spielarten/useSchnellsuche';
@@ -82,13 +83,13 @@ function Menue({ onBack, onTisch, onAllein }: { onBack: () => void; onTisch: (id
       }
       onTisch(id);
     } catch (e) {
-      setFehler(e instanceof ApiError ? t(e.messageKey) : 'Der Tisch ließ sich nicht öffnen. Bitte versuche es erneut.');
+      setFehler(e instanceof ApiError ? t(e.messageKey) : t('tisch.online.fehlerOeffnen'));
     } finally {
       sperre.current = false;
       if (lebt.current) setBusy(false);
     }
   };
-  if (suche.suchstand) return <SuchWarten gameId="brolegends" stand={suche.suchstand} unter="BroLegends" onAbbrechen={suche.brichAb} />;
+  if (suche.suchstand) return <SuchWarten gameId="brolegends" stand={suche.suchstand} unter={t('game.brolegends')} onAbbrechen={suche.brichAb} />;
   const allein = (sitze: 2 | 4): void => {
     klangWecken();
     onAllein(sitze);
@@ -99,7 +100,7 @@ function Menue({ onBack, onTisch, onAllein }: { onBack: () => void; onTisch: (id
     <div className={bs.start}>
       <Kunst name="titel" />
       <div className={bs.startinhalt}>
-        <Logo unter="Pinguin gegen Pinguin" />
+        <Logo unter={t('brolegends.unter')} />
         <div className={bs.modi}>
           {(fehler || suche.fehler) && (
             <p className={bs.startfehler} role="alert">
@@ -108,30 +109,30 @@ function Menue({ onBack, onTisch, onAllein }: { onBack: () => void; onTisch: (id
           )}
           <button type="button" className={bs.hauptmodus} data-einstieg="allein" disabled={gesperrt} onClick={() => allein(2)}>
             <Zeichen name="schwerter" />
-            <b>Gegen den Bot</b>
-            <small>1 gegen 1, sofort los</small>
+            <b>{t('brolegends.allein')}</b>
+            <small>{t('brolegends.allein.text')}</small>
           </button>
           <div className={bs.modusraster}>
             <button type="button" className={bs.modus} data-einstieg="quickplay" disabled={gesperrt} onClick={() => void suche.starte(undefined)}>
               <Zeichen name="auge" />
-              <b>Gegner suchen</b>
-              <small>1 gegen 1 online, sonst springt ein Bot ein</small>
+              <b>{t('brolegends.suchen')}</b>
+              <small>{t('brolegends.suchen.text')}</small>
             </button>
             <button type="button" className={bs.modus} data-einstieg="allein-vier" disabled={gesperrt} onClick={() => allein(4)}>
               <Zeichen name="kraft" />
-              <b>2 gegen 2</b>
-              <small>Du und ein Bot gegen zwei Bots</small>
+              <b>{t('brolegends.vier')}</b>
+              <small>{t('brolegends.vier.text')}</small>
             </button>
             {/* Kein config: Der Regelsatz kommt aus dem Modul (CLAUDE.md, „Was das Modul weiß, schreibt der Client nicht ab"). */}
             <button type="button" className={bs.modus} disabled={gesperrt} onClick={() => void aktion(async () => (await api.createTable({ gameId: 'brolegends', seats: 2, rounds: 1, visibility: 'public' })).id)}>
               <Zeichen name="pokal" />
-              <b>Freund herausfordern</b>
-              <small>1 gegen 1 mit Tischcode</small>
+              <b>{t('brolegends.freund')}</b>
+              <small>{t('brolegends.freund.text')}</small>
             </button>
             <button type="button" className={bs.modus} disabled={gesperrt} onClick={() => void aktion(async () => (await api.createTable({ gameId: 'brolegends', seats: 4, rounds: 1, visibility: 'public' })).id)}>
               <Zeichen name="herz" />
-              <b>2 gegen 2 mit Freunden</b>
-              <small>Vier Plätze, freie füllen Bots</small>
+              <b>{t('brolegends.freunde')}</b>
+              <small>{t('brolegends.freunde.text')}</small>
             </button>
           </div>
           {/* Tom, 19.12.2026: ein Regelwerk, bevor man in die Suche geht — alle Elemente, Fähigkeiten, Auto-Angriffe, der Händler. */}
@@ -152,15 +153,15 @@ function Menue({ onBack, onTisch, onAllein }: { onBack: () => void; onTisch: (id
               });
             }}
           >
-            <input aria-label="Tischcode" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="Tischcode" maxLength={10} autoCapitalize="characters" />
+            <input aria-label={t('tisch.online.tischcode')} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder={t('tisch.online.tischcode')} maxLength={10} autoCapitalize="characters" />
             <button type="submit" disabled={gesperrt || code.trim().length < 4}>
-              Beitreten
+              {t('tisch.online.beitreten')}
             </button>
           </form>
         </div>
       </div>
-      <button type="button" className={bs.startzurueck} onClick={onBack} aria-label="Zurück">
-        <Zeichen name="zurueck" /> Zurück
+      <button type="button" className={bs.startzurueck} onClick={onBack} aria-label={t('tisch.zurueck')}>
+        <Zeichen name="zurueck" /> {t('tisch.zurueck')}
       </button>
     </div>
   );
@@ -225,7 +226,7 @@ function NetzDuell({ tableId, onBack, kontoId }: { tableId: string; onBack: () =
       const s = seats.find((x) => x.seat === i);
       const bot = sicht.botSitze.includes(i);
       return {
-        name: s?.displayName ?? (bot ? `Bot ${namenlos.indexOf(i) + 1}` : `Spieler ${i + 1}`),
+        name: s?.displayName ?? (bot ? tf('tisch.botNummer', { nummer: namenlos.indexOf(i) + 1 }) : tf('tisch.online.spieler', { n: i + 1 })),
         // Ein Bot ohne Skin bekäme sonst immer den Standard-Bro: Er nimmt den Rennfahrer, damit man die beiden unterscheidet.
         figur: s?.skin ? figurVonSkin(s.skin) : bot ? 'rennfahrer' : 'basis',
         bot,
@@ -356,32 +357,32 @@ function NetzDuell({ tableId, onBack, kontoId }: { tableId: string; onBack: () =
     return (
       <Huelle>
         <div className={stil.blatt}>
-          <p className={stil.oben}>Dein Duell</p>
-          <h1>{netz.table.seats.length > 2 ? 'Warte auf die Runde' : 'Warte auf den Gegner'}</h1>
-          {netz.table.seats.length > 2 && <p className={stil.klein}>Blau gegen Rot: Platz 1 und 3 spielen zusammen, Platz 2 und 4 auch.</p>}
+          <p className={stil.oben}>{t('brolegends.deinDuell')}</p>
+          <h1>{netz.table.seats.length > 2 ? t('brolegends.warteRunde') : t('brolegends.warteGegner')}</h1>
+          {netz.table.seats.length > 2 && <p className={stil.klein}>{t('brolegends.teams')}</p>}
           {code && (
             <p className={stil.klein}>
-              Tischcode: <b style={{ fontSize: 24, letterSpacing: '.12em', color: '#ffe27a' }}>{code}</b>
+              {t('tisch.online.tischcode')}: <b style={{ fontSize: 24, letterSpacing: '.12em', color: '#ffe27a' }}>{code}</b>
             </p>
           )}
           <ul className={stil.warte}>
             {netz.table.seats.map((s) => (
               <li key={s.seat}>
                 <span style={{ width: 14, height: 14, borderRadius: '50%', background: TEAMFARBE[(s.seat % 2) as 0 | 1] }} />
-                <b>{s.displayName ?? (s.isBot ? 'Bot' : 'Freier Platz')}</b>
+                <b>{s.displayName ?? (s.isBot ? t('tisch.bot') : t('tisch.online.freierPlatz'))}</b>
                 {leiter && !s.accountId ? (
                   <button type="button" className={stil.zurueck} style={{ margin: 0, minHeight: 30, width: 'auto', padding: '0 10px' }} onClick={() => (s.isBot ? netz.removeBot(s.seat) : netz.addBot(s.seat))}>
-                    {s.isBot ? 'Entfernen' : 'Bot rein'}
+                    {s.isBot ? t('tisch.online.entfernen') : t('tisch.online.botRein')}
                   </button>
                 ) : (
-                  <em>{s.accountId || s.isBot ? 'da' : '…'}</em>
+                  <em>{s.accountId || s.isBot ? t('tisch.online.da') : '…'}</em>
                 )}
               </li>
             ))}
           </ul>
           {leiter && netz.table.seats.some((s) => s.isBot) && (
             <button type="button" className={stil.los} disabled={!netz.connected} onClick={() => netz.startNow()}>
-              {netz.table.seats.length > 2 ? 'Mit Bots starten' : 'Gegen den Bot starten'}
+              {netz.table.seats.length > 2 ? t('brolegends.startBots') : t('brolegends.startBot')}
             </button>
           )}
           {netz.error && (
@@ -390,7 +391,7 @@ function NetzDuell({ tableId, onBack, kontoId }: { tableId: string; onBack: () =
             </p>
           )}
           <button type="button" className={stil.zurueck} onClick={verlassen}>
-            Tisch verlassen
+            {t('tisch.online.verlassen')}
           </button>
         </div>
       </Huelle>
@@ -398,29 +399,29 @@ function NetzDuell({ tableId, onBack, kontoId }: { tableId: string; onBack: () =
   }
 
   const r = rolle.current;
-  if (!r || ich === null) return <TischVerbindet fehler={netz.error ?? (ich === null ? 'Du sitzt an diesem Tisch nicht mit.' : null)} erneut={netz.reconnect} zurueck={verlassen} />;
+  if (!r || ich === null) return <TischVerbindet fehler={netz.error ?? (ich === null ? t('tisch.online.nichtDabei') : null)} erneut={netz.reconnect} zurueck={verlassen} />;
 
   const w = r.welt;
   const binBereit = bereit || sicht.bereit.includes(ich);
   const team = ich % 2;
   const zuViert = w.helden.length > 2;
-  const gegnerName = zuViert ? 'die anderen' : w.helden[1 - ich]!.name;
+  const gegnerName = zuViert ? '' : w.helden[1 - ich]!.name;
   const laeuft = sicht.gestartet && !ausgang;
-  const grundText = (g: string): string => (g === 'nexus' ? 'Nexus zerstört' : g === 'kills' ? `${sicht.killZiel} Kills erreicht` : g === 'aufgabe' ? (zuViert ? 'Ein Team hat das Duell verlassen' : 'Der Gegner hat das Duell verlassen') : 'Zeit abgelaufen');
+  const grundText = (g: string): string => (g === 'nexus' ? t('brolegends.grund.nexus') : g === 'kills' ? tf('brolegends.grund.kills', { n: sicht.killZiel }) : g === 'aufgabe' ? (zuViert ? t('brolegends.grund.teamWeg') : t('brolegends.grund.gegnerWeg')) : t('brolegends.grund.zeit'));
 
   return (
     <Spielbild welt={welt} ich={ich} laeuft={laeuft} steuer={steuer} onGeladen={() => setGeladen(true)}>
       {laeuft && (
         <button type="button" className={stil.raus} onClick={() => (gehen ? verlassen() : (setGehen(true), setTimeout(() => setGehen(false), 3000)))}>
-          {gehen ? 'Wirklich aufgeben?' : '✕'}
+          {gehen ? t('brolegends.wirklich') : '✕'}
         </button>
       )}
-      {laeuft && r.gast && r.gast.spiegel.da && r.gast.stille > 4 && <p className={stil.fehler} style={{ position: 'absolute', top: '30%', left: 0, right: 0, textAlign: 'center' }}>Verbindung zum Gegner …</p>}
+      {laeuft && r.gast && r.gast.spiegel.da && r.gast.stille > 4 && <p className={stil.fehler} style={{ position: 'absolute', top: '30%', left: 0, right: 0, textAlign: 'center' }}>{t('brolegends.verbindung')}</p>}
 
       {!sicht.gestartet && !ausgang && (
         <div className={stil.blatt} data-im-spiel="">
-          <p className={stil.oben}>Online-Duell · bis {sicht.killZiel} Kills</p>
-          <h1>{binBereit ? 'Gleich geht’s los' : zuViert ? '2 gegen 2' : `Gegen ${gegnerName}`}</h1>
+          <p className={stil.oben}>{tf('brolegends.kopf', { n: sicht.killZiel })}</p>
+          <h1>{binBereit ? t('brolegends.gleichLos') : zuViert ? t('brolegends.vier') : tf('brolegends.gegen', { name: gegnerName })}</h1>
           <ul className={stil.warte}>
             {w.helden.map((h) => {
               const da = h.bot || sicht.bereit.includes(h.sitz) || (h.sitz === ich && binBereit);
@@ -428,20 +429,20 @@ function NetzDuell({ tableId, onBack, kontoId }: { tableId: string; onBack: () =
                 <li key={h.sitz} data-bereit={da ? '' : undefined}>
                   <span style={{ width: 14, height: 14, borderRadius: '50%', background: TEAMFARBE[h.team as 0 | 1] }} />
                   <b>{h.name}</b>
-                  <em>{da ? 'bereit' : 'lädt …'}</em>
+                  <em>{da ? t('brolegends.istBereit') : t('brolegends.laedtKlein')}</em>
                 </li>
               );
             })}
           </ul>
           {!binBereit && (
             <>
-              <p className={stil.unter}>Wähle im Spiel vier Fähigkeiten aus sechs Elementen. Gleiche Elemente verstärken sich.</p>
+              <p className={stil.unter}>{t('brolegends.waehle')}</p>
               <Elementvorschau />
               <RegelwerkKnopf klein />
             </>
           )}
           {binBereit ? (
-            <p className={stil.klein}>Warte auf {gegnerName} …</p>
+            <p className={stil.klein}>{zuViert ? t('brolegends.warteAndere') : tf('brolegends.warteAuf', { name: gegnerName })}</p>
           ) : (
             // Erst wenn die Bühne zeichnet: Wer vorher „bereit“ ist, startet ein Duell, das er noch nicht sieht.
             <button
@@ -455,11 +456,11 @@ function NetzDuell({ tableId, onBack, kontoId }: { tableId: string; onBack: () =
                 netz.send({ art: 'bereit' });
               }}
             >
-              {geladen ? 'Bereit!' : 'Lädt …'}
+              {geladen ? t('brolegends.bereit') : t('brolegends.laedt')}
             </button>
           )}
           <button type="button" className={stil.zurueck} onClick={verlassen}>
-            Tisch verlassen
+            {t('tisch.online.verlassen')}
           </button>
         </div>
       )}
@@ -473,10 +474,10 @@ function NetzDuell({ tableId, onBack, kontoId }: { tableId: string; onBack: () =
           // Bei Aufgabe und Frist meldet der Server keine Kills: Dann gilt, was dieses Gerät gesehen hat.
           kills={ausgang.grund === 'aufgabe' || ausgang.grund === 'frist' ? [teamKills(w, team), teamKills(w, 1 - team)] : [summe(ausgang.kills, team), summe(ausgang.kills, 1 - team)]}
           onZurueck={verlassen}
-          zurueckText="Tisch verlassen"
+          zurueckText={t('tisch.online.verlassen')}
         />
       )}
-      {!ausgang && <Ladebild geladen={geladen} zeile={zuViert ? '2 gegen 2' : `Gegen ${gegnerName}`} />}
+      {!ausgang && <Ladebild geladen={geladen} zeile={zuViert ? t('brolegends.vier') : tf('brolegends.gegen', { name: gegnerName })} />}
     </Spielbild>
   );
 }
