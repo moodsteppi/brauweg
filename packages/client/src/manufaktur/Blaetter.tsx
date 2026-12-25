@@ -40,6 +40,17 @@ import { dauer, kurz, proSekunde, sekunden } from './zahlen';
 
 const MENGEN: Menge[] = [1, 10, 50, 'max'];
 
+/**
+ * „Es fehlen … Taler" am gesperrten Knopf. Aufgerundet, weil `kurz` abrundet:
+ * Fehlte weniger als ein Taler, stand dort „Es fehlen 0 Taler". Der kleine
+ * Abzug ist die Toleranz, mit der auch der Kern bezahlen laesst — ohne ihn
+ * machte Gleitkomma aus 60 fehlenden Talern 61.
+ */
+function fehltText(betrag: number): string {
+  const n = Math.max(1, Math.ceil(betrag - 1e-9));
+  return tn('manufaktur.fehlen', n, { n: kurz(n) });
+}
+
 function kennwert(k: Pick<Kennzahl, 'einheit'>, wert: number): string {
   return k.einheit === 'sekunden' ? sekunden(wert) : kurz(wert);
 }
@@ -153,7 +164,7 @@ export function UpgradeBlatt({
               {v.rabatt > 0 && <s className="mf-alter-preis">{kurz(v.kostenOhneRabatt)}</s>} {kurz(v.kosten)}
             </>
           ) : (
-            tf('manufaktur.fehlen', { n: kurz(fehlt) })
+            fehltText(fehlt)
           )}
         </button>
       </div>
@@ -358,7 +369,8 @@ export function LeerlaufBlatt({
   return (
     <HbBlatt titel={t('manufaktur.leerlauf')} onClose={onClose} klasse="is-klein">
       <div className="mf-blatt">
-        <p className="mf-blatt-stufe">{tf('manufaktur.leerlauf.rate', { n: kurz(ertrag) })}</p>
+        {/* Einnahmen werden abgerundet wie ueberall (zahlen.ts) — die Form richtet sich nach der Zahl, die dasteht. */}
+        <p className="mf-blatt-stufe">{tn('manufaktur.leerlauf.rate', Math.floor(ertrag + 1e-9), { n: kurz(ertrag) })}</p>
         <p className="hb-text">
           {/* Der Deckel waechst mit der „Laengeren Nachtschicht" — fest „eine Stunde" war danach falsch. */}
           {tn('manufaktur.leerlauf.text', offlineMs(stand) / 3_600_000)}
@@ -514,7 +526,7 @@ export function ManufakturBlatt({
                     {t(r.istJubilaeum ? 'manufaktur.jubilaeum.feiern' : 'manufaktur.renovieren')} · <i className="mf-taler" aria-hidden="true" /> {kurz(r.kosten)}
                   </>
                 ) : (
-                  tf('manufaktur.fehlen', { n: kurz(r.kosten - stand.taler) })
+                  fehltText(r.kosten - stand.taler)
                 )}
               </button>
             </>
