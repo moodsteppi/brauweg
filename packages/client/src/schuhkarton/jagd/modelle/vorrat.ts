@@ -3,10 +3,12 @@
  * Start. Danach baut niemand mehr im Bildtakt. Von jedem Bauwerk steht ein Muster bereit; ein zweites derselben Art
  * entsteht erst, wenn es gebraucht wird, und nimmt dann Stoff und Programm vom Muster.
  */
+import { EBENE, GLAESER } from '@brauweg/schuhkarton-kern/jagd/arena';
+import type { BauwerkArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { BAUWERKE } from '@brauweg/schuhkarton-kern/jagd/werte';
+
 import type { Guete, Modell } from '../../modelle/schnittstellen';
 import { JAGDMODELLE, type Alien, type Arenamodell, type Bauwerkmodell, type Glasmodell, type Menschfigur, type Nachschubmodell, type Teilemodell } from './auswahl';
-import { GLAESER } from './arena';
-import { BAUWERKARTEN, type BauwerkArt } from './bauwerke';
 
 export class Jagdvorrat {
   arena!: Arenamodell;
@@ -31,7 +33,7 @@ export class Jagdvorrat {
       ...([0, 1, 2] as const).map((farbe) => () => { const m = JAGDMODELLE.mensch({ ...a, farbe }); this.menschen.set(farbe, m); return m; }),
       () => (this.teile = JAGDMODELLE.teile(a)),
       ...GLAESER.map(() => () => { const g = JAGDMODELLE.glas(a); this.glaeser.push(g); return g; }),
-      ...BAUWERKARTEN.map((art) => () => { const m = this.baue(art); this.gib(art, undefined, m); return { entsorgen: () => undefined }; }),
+      ...BAUWERKE.map((art) => () => { const m = this.baue(art); this.gib(art, undefined, m); return { entsorgen: () => undefined }; }),
     ];
   }
 
@@ -66,7 +68,7 @@ export class Jagdvorrat {
 }
 
 /** Alle Ebenen liegen gleich weit auseinander; nur wer davon abweicht, braucht ein eigenes Muster. */
-const platz = (art: BauwerkArt, hoehe?: number): string => (hoehe === undefined || Math.abs(hoehe - 2.5) < 0.01 ? art : `${art}/${hoehe.toFixed(2)}`);
+const platz = (art: BauwerkArt, hoehe?: number): string => (hoehe === undefined || Math.abs(hoehe - EBENE.e1) < 0.01 ? art : `${art}/${hoehe.toFixed(2)}`);
 
 let bereit: Jagdvorrat | null = null;
 

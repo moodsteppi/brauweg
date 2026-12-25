@@ -1,9 +1,11 @@
 /** Welche Modelle die Fangjagd benutzt, je Modell eine Zeile. Der Typ daneben prüft, ob ein getauschtes noch passt. */
+import type { BauwerkArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+
 import { baueAlien, baueJagdgesten, type Alien, type Jagdgesten } from '../../modelle/alien';
 import { baueMensch, type Menschauftrag, type Menschfigur } from '../../modelle/mensch';
 import type { Bauart, Modell } from '../../modelle/schnittstellen';
 import { baueArena, type Arenamodell } from './arena';
-import { baueBauwerk, type BauwerkArt, type Bauwerkmodell, type Bauwerkwunsch } from './bauwerke';
+import { baueBauwerk, type Bauwerkmodell, type Bauwerkwunsch } from './bauwerke';
 import { baueGlas, type Glasmodell } from './glas';
 import { baueNachschub, type Nachschubmodell } from './nachschub';
 import { baueTeile, type Teilemodell } from './teile';

@@ -4,10 +4,11 @@
  */
 import { MathUtils } from 'three';
 
+import type { TeilArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+
 import { FARBE as F } from '../../../modelle/werkbank/farben';
 import { quader, type Punkt } from '../../../modelle/werkbank/netz';
 import { Werkbank } from '../../../modelle/werkbank/werkbank';
-import type { TeilArt } from '../teile';
 import type { Lege } from './formen';
 
 /** Abweichung eines Stücks von seinem fertigen Platz, je Bild neu gefüllt. */

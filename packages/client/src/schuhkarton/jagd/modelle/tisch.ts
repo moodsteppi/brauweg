@@ -13,14 +13,14 @@
  */
 import { Group } from 'three';
 
+import { INNEN, TISCH } from '@brauweg/schuhkarton-kern/jagd/arena';
+
 import type { Bauart, Modell } from '../../modelle/schnittstellen';
 import { amBoden, Bastler, FARBE, FLECK, lage, schnitt, wuerfel, type Anstrich, type P2 } from '../../modelle/stil-haus';
-import { ARENA, TISCHTIEFE } from './arena';
+import { TISCHTIEFE } from './arena';
 
-// Dieselben Zahlen führt jagd/arena.ts in @brauweg/schuhkarton-kern, siehe den Hinweis in arena.ts.
-export const TISCH = { x0: -11, x1: 35, z0: -8, z1: 24 } as const;
 /** Hier legt sich die Vorderwand ab; nichts auf dem Tisch darf hineinragen. */
-export const ABLAGE = { x0: -0.5, x1: ARENA.b + 0.5, z0: ARENA.t, z1: 20.5 } as const;
+export const ABLAGE = { x0: -0.5, x1: INNEN.x1 + 0.5, z0: INNEN.z1, z1: 20.5 } as const;
 
 const MX = (TISCH.x0 + TISCH.x1) / 2, MZ = (TISCH.z0 + TISCH.z1) / 2, BREIT = TISCH.x1 - TISCH.x0, LANG = TISCH.z1 - TISCH.z0;
 /** Zimmerboden unter der Platte. */
@@ -41,7 +41,7 @@ function platte(k: Bastler, z: Zufall): void {
   k.bei(lage(MX, -1, MZ), () => k.quader(BREIT, 1, LANG, HOLZ));
   for (const x of [TISCH.x0 + 1.6, TISCH.x1 - 1.6]) for (const zz of [TISCH.z0 + 1.6, TISCH.z1 - 1.6]) k.bei(lage(x, TIEF, zz), () => k.quader(1.7, -TIEF - 1, 1.7, HOLZ));
   // Schneidematte. Der Karton steht darauf, die Vorderwand liegt darauf: So liest man beides als einen Bastelplatz.
-  k.bei(lage(ARENA.b / 2, 0, 9), () => k.quader(31, 0.004, 24, { farbe: '#7fa79b', muster: 'matte', linie: 1.2 }));
+  k.bei(lage(INNEN.x1 / 2, 0, 9), () => k.quader(31, 0.004, 24, { farbe: '#7fa79b', muster: 'matte', linie: 1.2 }));
 
   const toene = [FARBE.terrakotta, FARBE.blaugrau, FARBE.creme, FARBE.senf, FARBE.pflaume, FARBE.blattgruen];
   for (let i = 0; i < 34; i++) {
@@ -266,7 +266,7 @@ function pflanze(k: Bastler, z: Zufall, ecken: number): void {
 
 /** Pinnwand hinter dem Karton. Man sieht sie vom Rand aus und mit der Kamera des Aliens über die Rückwand hinweg. */
 function pinnwand(k: Bastler, z: Zufall): void {
-  k.bei(lage(ARENA.b / 2, 11, -26), () => {
+  k.bei(lage(INNEN.x1 / 2, 11, -26), () => {
     k.bei(lage(0, -9, -0.4), () => k.quader(40, 19, 0.4, { farbe: FARBE.pappe, muster: 'pappe', linie: 1.8 }));
     const leiste: Anstrich = { farbe: FARBE.holz, muster: 'dielen', linie: 1.6 };
     for (const y of [-9.6, 9.6]) k.bei(lage(0, y, 0), () => k.quader(41.4, 1, 1, leiste));

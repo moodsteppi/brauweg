@@ -11,11 +11,14 @@ import {
   PerspectiveCamera, Scene, Vector3, WebGLRenderer, type Object3D,
 } from 'three';
 
+import type { BauwerkArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { BAUWERKE, TEILE } from '@brauweg/schuhkarton-kern/jagd/werte';
+
 import { baueMensch, type Menschfigur } from '../../modelle/mensch';
 import type { Guete, Modell } from '../../modelle/schnittstellen';
-import { baueBauwerk, BAUWERKARTEN, BAUWERKLAGEN, type Bauangaben, type BauwerkArt, type Bauwerklage, type Bauwerkmodell } from '../modelle/bauwerke';
+import { baueBauwerk, BAUWERKLAGEN, type Bauangaben, type Bauwerklage, type Bauwerkmodell } from '../modelle/bauwerke';
 import { baueGlas, GLASINNEN, GLASLAGEN, GLASPLAETZE, type Glaslage, type Glasmodell } from '../modelle/glas';
-import { baueTeil, baueTeile, TEILARTEN, teilsymbol, type Teillage } from '../modelle/teile';
+import { baueTeil, baueTeile, teilsymbol, type Teillage } from '../modelle/teile';
 
 const frage = new URLSearchParams(location.search);
 const guete: Guete = frage.get('guete') === 'niedrig' ? 'niedrig' : 'hoch';
@@ -196,9 +199,9 @@ const zeitreihe = (art: BauwerkArt, zeiten: readonly number[]): Zelle[] => zeite
 function teiletafel(): void {
   boden();
   const m = dazu(baueTeile({ guete }), 0, 0, 0), spalten = 9, d = 1.5;
-  const orte = TEILARTEN.map((art, k): Teillage => ({ id: k + 1, art, x: ((k % spalten) - (spalten - 1) / 2) * d, y: 0, z: Math.floor(k / spalten) * d }));
+  const orte = TEILE.map((art, k): Teillage => ({ id: k + 1, art, x: ((k % spalten) - (spalten - 1) / 2) * d, y: 0, z: Math.floor(k / spalten) * d }));
   // Dahinter dieselben kurz vor dem Verschwinden, einmal in der hellen und einmal in der dunklen Hälfte des Takts.
-  const reihen = Math.ceil(TEILARTEN.length / spalten);
+  const reihen = Math.ceil(TEILE.length / spalten);
   const blink = orte.map((t): Teillage => ({ ...t, id: t.id + 100, z: t.z + reihen * d, rest: 3 }));
   m.zustand([...orte, ...blink]);
   const tief = reihen * 2 * d;
@@ -216,7 +219,7 @@ function arena(): void {
   ebene(16, 0, -3.4);
   const m = dazu(baueTeile({ guete }), 0, 0, 0);
   const lose = Array.from({ length: 32 }, (_, k): Teillage => {
-    const art = k < 24 ? TEILARTEN[k % 8]! : 'knopf', a = k * 2.39996, r = 1 + 0.62 * Math.sqrt(k) * 1.75;
+    const art = k < 24 ? TEILE[k % 8]! : 'knopf', a = k * 2.39996, r = 1 + 0.62 * Math.sqrt(k) * 1.75;
     return { id: k + 1, art, x: Math.cos(a) * r * 1.02, y: 0, z: 0.8 + Math.sin(a) * r * 0.42, ...(k % 11 === 0 ? { rest: 6 } : {}) };
   });
   m.zustand(lose);
@@ -266,7 +269,7 @@ function symbole(): void {
   for (const [px, grund] of [[24, '#fbf7ec'], [24, '#2d2a32'], [32, '#fbf7ec'], [48, '#fbf7ec'], [Math.min(96, innerWidth / 11), '#fbf7ec']] as const) {
     const zeile = document.createElement('div');
     zeile.style.background = grund;
-    for (const art of TEILARTEN) {
+    for (const art of TEILE) {
       const b = document.createElement('div');
       b.innerHTML = teilsymbol(art);
       b.style.cssText = `width:${px}px;height:${px}px`;
@@ -287,9 +290,9 @@ function messen(): void {
     const je = (['hoch', 'niedrig'] as const).map((g) => { const m = baue(g), z = zaehle([m]); m.entsorgen(); return `${z.aufrufe}, ${zahl(z.dreiecke)}`; });
     zeilen.push(`${name} | ${je.join(' | ')}`);
   };
-  for (const art of TEILARTEN) messe(`Teil ${art}`, (g) => baueTeil(art, { guete: g }));
-  for (const art of BAUWERKARTEN) messe(`Bauwerk ${art}`, (g) => { const m = baueBauwerk(art, { guete: g }); m.zustand('fertig'); return m; });
-  for (const art of BAUWERKARTEN) messe(`Baustelle ${art}, eins fehlt`, (g) => { const m = baueBauwerk(art, { guete: g }); m.zustand('baustelle', { eingelegt: TEILWEISE[art]! }); return m; });
+  for (const art of TEILE) messe(`Teil ${art}`, (g) => baueTeil(art, { guete: g }));
+  for (const art of BAUWERKE) messe(`Bauwerk ${art}`, (g) => { const m = baueBauwerk(art, { guete: g }); m.zustand('fertig'); return m; });
+  for (const art of BAUWERKE) messe(`Baustelle ${art}, eins fehlt`, (g) => { const m = baueBauwerk(art, { guete: g }); m.zustand('baustelle', { eingelegt: TEILWEISE[art]! }); return m; });
   messe('hakenseil 5 m', (g) => baueBauwerk('hakenseil', { guete: g, hoehe: 5 }));
   messe('Glas', (g) => baueGlas({ guete: g }));
   const text = zeilen.join('\n');
@@ -311,7 +314,7 @@ const BILDER: Record<string, () => void> = {
   zerfall2: () => raster(FREI.map(zerfallreihe), 'zerbricht'),
   wirkung: () => raster([zeitreihe('ballonkorb', [0.05, 0.2, 0.5, 1, 1.6, 2.4]), zeitreihe('pappdach', [0.05, 0.1, 0.18, 0.3, 0.5, 2]), zeitreihe('sprungfeder', [0.03, 0.07, 0.12, 0.2, 0.8, 1.6]), zeitreihe('blinklampe', [0.02, 0.08, 0.25, 0.5, 0.9, 2])], 'benutzt'),
 };
-for (const art of BAUWERKARTEN) BILDER[art] = () => raster([lagenreihe(art)], art);
+for (const art of BAUWERKE) BILDER[art] = () => raster([lagenreihe(art)], art);
 BILDER.kante = () => raster(KANTE.map(lagenreihe), 'an der Kante');
 BILDER.frei = () => raster(FREI.map(lagenreihe), 'freistehend');
 
@@ -319,7 +322,7 @@ BILDER.frei = () => raster(FREI.map(lagenreihe), 'freistehend');
 
 function einzeln(): void {
   boden();
-  const wahl = [...BAUWERKARTEN, 'glas'] as const;
+  const wahl = [...BAUWERKE, 'glas'] as const;
   type Wahl = (typeof wahl)[number];
   let art: Wahl = wahl.find((a) => a === frage.get('art')) ?? 'leiter', lage = 'fertig', zeit = 0, steigt = -1, kreis = 0.5, neigung = 0.45, weit = 11;
   const kante = [block(6, EBENE, 1, '#b98f5c', 0, EBENE / 2, -0.5)];

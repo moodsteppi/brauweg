@@ -17,15 +17,14 @@
  */
 import { Bone, Box3, Euler, Group, Matrix4, Quaternion, Skeleton, SkinnedMesh, Sphere, Vector3, type BufferGeometry, type Material } from 'three';
 
+import { BAUMASS, EBENE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import type { BauwerkArt, TeilArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+
 import type { Bauart, Guete, Modell } from '../../modelle/schnittstellen';
 import { Bauplatz, federnd, nullPose, weich, type Bauplan, type Leben, type Mass, type Plan, type Pose, type Stueck } from './basteln/bauplatz';
 import * as plaene from './basteln/plaene';
 import { baueGeist, gibBastelstoff, nimmBastelstoff, type Geist } from './basteln/stoff';
-import type { TeilArt } from './teile';
 
-/** Dieselben Namen wie im Regelkern (jagd/typen.ts). */
-export type BauwerkArt = 'leiter' | 'hakenseil' | 'sprungfeder' | 'rampe' | 'ballonkorb' | 'blinklampe' | 'pappdach';
-export const BAUWERKARTEN: readonly BauwerkArt[] = ['leiter', 'hakenseil', 'sprungfeder', 'rampe', 'ballonkorb', 'blinklampe', 'pappdach'];
 export type Bauwerklage = 'geist_passt' | 'geist_passt_nicht' | 'baustelle' | 'im_bau' | 'fertig' | 'wackelt' | 'zerbricht';
 export const BAUWERKLAGEN: readonly Bauwerklage[] = ['geist_passt', 'geist_passt_nicht', 'baustelle', 'im_bau', 'fertig', 'wackelt', 'zerbricht'];
 
@@ -51,13 +50,10 @@ export interface Bauwerkmodell extends Modell {
 export interface Bauwerkwunsch extends Bauart {
   /** Höhe der Ebene darüber. Nur Leiter, Hakenseil und Rampe richten sich danach. */
   hoehe?: number;
-  /** Nur Rampe: wie weit sie in den Raum reicht. */
-  lauf?: number;
 }
 
 /** So lange dauert es, bis ein zerbrochenes Bauwerk verschwunden ist. Danach darf die Szene es entsorgen. */
 export const ZERFALLDAUER = 1.5;
-const EBENE = 2.5;
 const PLAENE: Record<BauwerkArt, Bauplan> = plaene;
 const AN_DER_KANTE = new Set<BauwerkArt>(['leiter', 'hakenseil', 'rampe']);
 
@@ -131,9 +127,9 @@ function fallhoehe(ab: number, boden: number, tempo: number, t: number): number 
   return boden + Math.max(0, zweit * u - (FALL / 2) * u * u);
 }
 
-export function baueBauwerk(art: BauwerkArt, { guete, hoehe = EBENE, lauf }: Bauwerkwunsch): Bauwerkmodell {
-  const h = AN_DER_KANTE.has(art) ? Math.round(hoehe * 100) / 100 : EBENE;
-  const mass: Mass = { hoehe: h, lauf: art === 'rampe' ? Math.round((lauf ?? h * 1.36) * 100) / 100 : 0 };
+export function baueBauwerk(art: BauwerkArt, { guete, hoehe = EBENE.e1 }: Bauwerkwunsch): Bauwerkmodell {
+  const h = AN_DER_KANTE.has(art) ? Math.round(hoehe * 100) / 100 : EBENE.e1;
+  const mass: Mass = { hoehe: h, lauf: art === 'rampe' ? BAUMASS.rampe.laengs : 0 };
   const name = `${art}|${guete}|${mass.hoehe}|${mass.lauf}`;
   const { geometrie, plan, stuecke, liegen } = nimmMuster(name, art, guete, mass);
   const stoff = nimmBastelstoff();

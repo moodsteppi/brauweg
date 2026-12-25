@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { FEST } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { AlienSicht, BauwerkArt, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { BAUWERKE } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { Alienfuehrung, gesteAus, type Buehne } from './alienfuehrung';
 import { Bauplatz } from './bauplatz';
@@ -11,7 +12,7 @@ import { haltungAus, kletterArt } from './figuren';
 import { Freiblick, mitFreiblick } from './freiblick';
 import { Alienkamera } from './kamera';
 import { JAGDMODELLE } from './modelle/auswahl';
-import { BAUWERKARTEN, ZERFALLDAUER } from './modelle/bauwerke';
+import { ZERFALLDAUER } from './modelle/bauwerke';
 import { Jagdvorrat } from './modelle/vorrat';
 import { Pflichtblende } from './pflichtblende';
 
@@ -298,7 +299,7 @@ describe('Modelle', () => {
     let n = 1;
     while (v.schritt()) n++;
     expect(n).toBeGreaterThan(10);
-    expect([v.menschen.size, v.bauwerkmuster.length]).toEqual([3, BAUWERKARTEN.length]);
+    expect([v.menschen.size, v.bauwerkmuster.length]).toEqual([3, BAUWERKE.length]);
     const art: BauwerkArt = 'leiter', a = v.nimm(art);
     expect(v.nimm(art)).not.toBe(a);
     v.gib(art, 2.5, a);

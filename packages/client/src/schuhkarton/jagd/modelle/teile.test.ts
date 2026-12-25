@@ -6,9 +6,11 @@
 import { Color, InstancedMesh, Matrix4, Mesh, Quaternion, ShaderLib, Vector3, type BufferGeometry, type Material, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { TEILE } from '@brauweg/schuhkarton-kern/jagd/werte';
+
 import type { Guete, Modell } from '../../modelle/schnittstellen';
 import { baueGeist, baueGlasstoff, gibBastelstoff, nimmBastelstoff } from './basteln/stoff';
-import { baueTeil, baueTeile, BLINKDAUER, TEILARTEN, TEILFARBE, teilsymbol, teilsymbolAdresse, type Teilemodell, type Teillage } from './teile';
+import { baueTeil, baueTeile, BLINKDAUER, TEILFARBE, teilsymbol, teilsymbolAdresse, type Teilemodell, type Teillage } from './teile';
 
 const GUETEN: Guete[] = ['hoch', 'niedrig'];
 /** 32 Teile zugleich sollen am Handy höchstens ein Fünftel der 120.000 Dreiecke kosten. */
@@ -34,7 +36,7 @@ const groesse = (n: InstancedMesh, nr = 0): number => {
 };
 
 describe.each(GUETEN)('Teile in Güte %s', (guete) => {
-  it.each(TEILARTEN)('%s: Zahlen, Maß und Kosten stimmen', (art) => {
+  it.each(TEILE)('%s: Zahlen, Maß und Kosten stimmen', (art) => {
     const t = merke(baueTeil(art, { guete })), g = (t.gruppe.children[0] as Mesh).geometry as BufferGeometry;
     for (const name of ['position', 'normal', 'color', 'aLinie']) expect([...g.getAttribute(name).array].every(Number.isFinite), name).toBe(true);
     expect(g.getIndex()!.count / 3).toBeLessThan(DREIECKE[guete]);
@@ -45,8 +47,8 @@ describe.each(GUETEN)('Teile in Güte %s', (guete) => {
 
   it('volle Arena: ein Aufruf je Art und einer für das Licht', () => {
     const m = merke(baueTeile({ guete }));
-    m.zustand(Array.from({ length: 32 }, (_, k) => lage(k + 1, k < 24 ? TEILARTEN[k % 8]! : 'knopf')));
-    expect(reihen(m)).toHaveLength(TEILARTEN.length + 1);
+    m.zustand(Array.from({ length: 32 }, (_, k) => lage(k + 1, k < 24 ? TEILE[k % 8]! : 'knopf')));
+    expect(reihen(m)).toHaveLength(TEILE.length + 1);
     expect(reihe(m, 'knopf')!.count).toBe(8);
     expect(reihe(m, 'licht')!.count).toBe(32);
   });
@@ -54,9 +56,9 @@ describe.each(GUETEN)('Teile in Güte %s', (guete) => {
 
 describe('Lose Teile', () => {
   it('haben je Art eine eigene Farbe', () => {
-    const farben = TEILARTEN.map((a) => { const c = new Color(TEILFARBE[a]).convertLinearToSRGB(); return [c.r, c.g, c.b]; });
+    const farben = TEILE.map((a) => { const c = new Color(TEILFARBE[a]).convertLinearToSRGB(); return [c.r, c.g, c.b]; });
     farben.forEach((a, i) => farben.slice(i + 1).forEach((b, j) => {
-      expect(Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!), `${TEILARTEN[i]} gegen ${TEILARTEN[i + 1 + j]}`).toBeGreaterThan(0.12);
+      expect(Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!), `${TEILE[i]} gegen ${TEILE[i + 1 + j]}`).toBeGreaterThan(0.12);
     }));
   });
 
@@ -169,8 +171,8 @@ describe('Farbstoffe', () => {
 
 describe('Symbole', () => {
   it('gibt es für jede Art, jedes sieht anders aus und ist gültig verschachtelt', () => {
-    const alle = TEILARTEN.map(teilsymbol);
-    expect(new Set(alle).size).toBe(TEILARTEN.length);
+    const alle = TEILE.map(teilsymbol);
+    expect(new Set(alle).size).toBe(TEILE.length);
     for (const s of alle) {
       expect(s).not.toMatch(/undefined|NaN/);
       const stapel: string[] = [];

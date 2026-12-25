@@ -2,8 +2,9 @@
  * Kleine Bilder der Teile für Tasche, Baurad und Automat. Gleiche Umrisse und Farben wie die Modelle: Was am
  * Boden liegt, findet man in der Anzeige wieder. Entworfen für 24 Pixel, daher ein dicker Strich und wenig Innenleben.
  */
+import type { TeilArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+
 import { FARBE } from '../../../farben';
-import type { TeilArt } from '../teile';
 import { TEILFARBE as T } from './formen';
 
 const T_ROT = FARBE.terrakotta, HELL = FARBE.creme;
