@@ -15,6 +15,15 @@ type Raum = {
   leitungen: Map<string, WebSocket>;
   schluessel: Map<string, string>;
 };
+/**
+ * Absage mit Kennung. Der Client übersetzt sie über `iceclash.fehler.<grund>`;
+ * `text` bleibt für ältere Apps, die nur ihn kennen.
+ */
+class Absage extends Error {
+  constructor(readonly grund: string, text: string) {
+    super(text);
+  }
+}
 export class IceGateway {
   private wss = new WebSocketServer({ noServer: true, maxPayload: 2048 });
   private raeume = new Map<string, Raum>();
@@ -102,7 +111,7 @@ export class IceGateway {
   }
   private neuerRaum(offen: boolean): Raum {
     if (this.raeume.size >= 100)
-      throw Error("Gerade sind alle Arenen belegt.");
+      throw new Absage("belegt", "Gerade sind alle Arenen belegt.");
     const code = randomBytes(4).toString("hex").toUpperCase();
     const raum: Raum = {
       code,
@@ -182,14 +191,15 @@ export class IceGateway {
         }
         if (!raum) {
           if (n.version !== 2)
-            throw Error(
+            throw new Absage(
+              "veraltet",
               "Bitte lade Ice Clash neu. Die neue Version verwendet Planungszüge.",
             );
           if (n.art === "weiter") {
             const r = this.raeume.get(String(n.code));
             const sitz = r?.schluessel.get(String(n.token));
             if (!r || !sitz)
-              throw Error("Die Partie ist nicht mehr verfügbar.");
+              throw new Absage("vorbei", "Die Partie ist nicht mehr verfügbar.");
             raum = r;
             id = sitz;
             raum.leitungen.get(id)?.close();
@@ -208,7 +218,7 @@ export class IceGateway {
                     )
                   : undefined;
             if (n.art === "beitreten" && !raum)
-              throw Error("Diesen Raum gibt es nicht.");
+              throw new Absage("raumFehlt", "Diesen Raum gibt es nicht.");
             if (!raum) {
               raum = this.neuerRaum(n.art === "online");
             }
@@ -223,7 +233,7 @@ export class IceGateway {
               )
             ) {
               raum = undefined;
-              throw Error("Diese Runde ist bereits voll oder gestartet.");
+              throw new Absage("voll", "Diese Runde ist bereits voll oder gestartet.");
             }
             if (!raum.host) raum.host = id;
             const token = randomBytes(24).toString("hex");
@@ -279,6 +289,7 @@ export class IceGateway {
         this.senden(ws, {
           art: "fehler",
           text: e instanceof Error ? e.message : "Ungültige Nachricht",
+          ...(e instanceof Absage ? { grund: e.grund } : {}),
           fatal: !raum,
         });
       }

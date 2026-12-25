@@ -82,7 +82,12 @@ test("Ice Clash: gemeinsame Lobby, Hostrechte, Wiederaufnahme und geheime Sitzbe
   const falsch = await verbinden(url);
   leitungen.push(falsch.ws);
   falsch.senden({ art: "weiter", code: z.code, token: "falsch" });
-  assert.equal((await falsch.warten("fehler")).fatal, true);
+  assert.deepEqual(await falsch.warten("fehler"), {
+    art: "fehler",
+    text: "Die Partie ist nicht mehr verfügbar.",
+    grund: "vorbei",
+    fatal: true,
+  });
   neu.senden({ art: "bereit", bereit: true });
   b.senden({ art: "bereit", bereit: true });
   await neu.warten("stand", (s) => s.spieler.every((p: any) => p.bereit));
