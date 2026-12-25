@@ -367,7 +367,7 @@ export function BroRemote(): React.JSX.Element {
           <div className="br-zeile br-controllername"><img src="/broremote/controller-pinguin.webp" alt="" /><h2>{meiner?.name}</h2><span style={{ color: meiner?.farbe }}>{t('game.kegeln')}</span></div>
           {verbunden && sicht.gastgeberDa && privat?.kegel ? <KegelController key={`kegel-${sicht.abschnitt}`} kegel={privat.kegel} senden={eingabeSenden} /> : <p className="bb-controllerpause" role="status">{!verbunden || !sicht.gastgeberDa ? t('broremote.handy.wieder') : t('broremote.handy.gleich')}</p>}
         </section>}
-        {sicht.phase === 'spiel' && rolle === 'spieler' && kart && <section className="br-panel br-eigener-controller">
+        {sicht.phase === 'spiel' && rolle === 'spieler' && kart && <section className="br-panel br-eigener-controller br-kartfeld">
           <div className="br-zeile br-controllername"><img src="/broremote/controller-pinguin.webp" alt="" /><h2>{meiner?.name}</h2><span style={{ color: meiner?.farbe }}>{t('game.kart')}</span></div>
           {verbunden && sicht.gastgeberDa && privat?.kart ? <KartController key={`kart-${sicht.abschnitt}`} kart={privat.kart} senden={eingabeSenden} /> : <p className="bb-controllerpause" role="status">{!verbunden || !sicht.gastgeberDa ? t('broremote.handy.wieder') : t('broremote.handy.gleich')}</p>}
         </section>}

@@ -9,6 +9,9 @@
  *
  * Lenken per Joystick (Standard seit 08.12.2026), Pfeiltasten oder Neigen wie im Online-Rennen
  * (Lenkrad quer halten); die Wahl merkt sich das Gerät (lenkartLaden).
+ *
+ * Maße und Anordnung stehen in kartcontroller.css, nicht hier: Ein fester Stil am Element schlägt jede
+ * Medienabfrage, quer gehalten lagen Bremse und Item deshalb unter dem Bildrand (25.12.2026).
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -19,6 +22,7 @@ import { tf } from '../../i18n/einsetzen';
 import { ItemBild } from '../../minispiele/kart/ItemBild';
 import { ITEMS, type Item } from '../../minispiele/kart/items';
 import { type Lenkart, Lenkknauf, lenkartLaden, lenkartWaehlen } from '../../minispiele/kart/Rennbild';
+import './kartcontroller.css';
 
 const WIEDERHOLEN_MS = 150;
 
@@ -126,34 +130,36 @@ export function KartController({ kart, senden }: { kart: KartPrivat; senden: (a:
   const gross: React.CSSProperties = { touchAction: 'none', userSelect: 'none', WebkitUserSelect: 'none', borderRadius: 22, border: '3px solid rgba(255,255,255,0.25)', font: '900 22px Nunito, sans-serif', color: '#fff' };
   const an = (x: boolean, farbe: string): React.CSSProperties => ({ ...gross, background: x ? farbe : 'rgba(30,36,60,0.85)', transform: x ? 'scale(0.96)' : undefined });
   return (
-    <div className="br-kartcontroller" style={{ display: 'grid', gap: 12, userSelect: 'none' }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-        <strong style={{ font: '900 22px Nunito, sans-serif' }} role="status">
-          {kopf}
-        </strong>
-        <span style={{ minWidth: 56, minHeight: 56, display: 'grid', placeItems: 'center', borderRadius: 16, background: 'rgba(30,36,60,0.85)' }} aria-label={item ? tf('broremote.kart.item', { name: t(`kart.item.${item}`) }) : kart.item === 'kreisel' ? t('broremote.kart.kreisel') : t('broremote.kart.keinItem')}>
-          {item ? <ItemBild item={item} gross={44} /> : kart.item === 'kreisel' ? '🌀' : '·'}
-        </span>
+    <div className="br-kartcontroller">
+      <div className="br-kartoben">
+        <div className="br-kartkopf">
+          <strong className="br-kartstand" role="status">
+            {kopf}
+          </strong>
+          <span className="br-kartitem" aria-label={item ? tf('broremote.kart.item', { name: t(`kart.item.${item}`) }) : kart.item === 'kreisel' ? t('broremote.kart.kreisel') : t('broremote.kart.keinItem')}>
+            {item ? <ItemBild item={item} gross={44} /> : kart.item === 'kreisel' ? '🌀' : '·'}
+          </span>
+        </div>
+        <div className="br-modus" role="group" aria-label={t('kart.lenken')}>
+          {(['joystick', 'tasten', 'neigen'] as const).map((a) => (
+            <button key={a} type="button" aria-pressed={lenkart === a} onClick={() => void lenkartWaehlen(a).then(setLenkart)}>
+              {a === 'joystick' ? '🕹️' : a === 'tasten' ? '◀ ▶' : '📱'} {t(`kart.lenken.${a}`)}
+            </button>
+          ))}
+        </div>
       </div>
-      <div className="br-modus" role="group" aria-label={t('kart.lenken')}>
-        {(['joystick', 'tasten', 'neigen'] as const).map((a) => (
-          <button key={a} type="button" aria-pressed={lenkart === a} onClick={() => void lenkartWaehlen(a).then(setLenkart)}>
-            {a === 'joystick' ? '🕹️' : a === 'tasten' ? '◀ ▶' : '📱'} {t(`kart.lenken.${a}`)}
-          </button>
-        ))}
-      </div>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+      <div className="br-kartreihe">
         {lenkart === 'tasten' ? (
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-            <button type="button" aria-label={t('broremote.steuer.links')} style={{ ...an(gedrueckt.links, '#2f6fd0'), minHeight: 150, fontSize: 44 }} {...griff('links')}>
+          <div className="br-kartlenkung br-kartpfeile">
+            <button type="button" aria-label={t('broremote.steuer.links')} style={{ ...an(gedrueckt.links, '#2f6fd0'), fontSize: 44 }} {...griff('links')}>
               ◀
             </button>
-            <button type="button" aria-label={t('broremote.steuer.rechts')} style={{ ...an(gedrueckt.rechts, '#2f6fd0'), minHeight: 150, fontSize: 44 }} {...griff('rechts')}>
+            <button type="button" aria-label={t('broremote.steuer.rechts')} style={{ ...an(gedrueckt.rechts, '#2f6fd0'), fontSize: 44 }} {...griff('rechts')}>
               ▶
             </button>
           </div>
         ) : lenkart === 'joystick' ? (
-          <div style={{ display: 'grid', placeItems: 'center', minHeight: 150, background: '#1e243c', borderRadius: 16 }}>
+          <div className="br-kartlenkung br-kartknauf">
             <Lenkknauf
               gross={140}
               onWert={(w) => {
@@ -165,20 +171,20 @@ export function KartController({ kart, senden }: { kart: KartPrivat; senden: (a:
             />
           </div>
         ) : (
-          <p className="br-leise" style={{ alignSelf: 'center', margin: 0 }}>
+          <p className="br-leise br-kartlenkung br-kartkippen">
             {t('broremote.kart.kippen')}
           </p>
         )}
-        <button type="button" style={{ ...an(gedrueckt.drift, '#e08a1e'), minHeight: 150, background: gedrueckt.drift ? '#e08a1e' : 'linear-gradient(#ffd25a,#e0a21e)', color: '#5a3500' }} {...griff('drift')}>
+        <button type="button" className="br-kartdrift" style={{ ...an(gedrueckt.drift, '#e08a1e'), background: gedrueckt.drift ? '#e08a1e' : 'linear-gradient(#ffd25a,#e0a21e)', color: '#5a3500' }} {...griff('drift')}>
           DRIFT
           <small style={{ display: 'block', font: '700 12px Nunito, sans-serif' }}>{t('broremote.kart.driftHilfe')}</small>
         </button>
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-        <button type="button" style={{ ...an(gedrueckt.bremse, '#8c2a1a'), minHeight: 70 }} {...griff('bremse')}>
+      <div className="br-kartreihe">
+        <button type="button" className="br-kartbremse" style={an(gedrueckt.bremse, '#8c2a1a')} {...griff('bremse')}>
           {t('broremote.kart.bremse')}
         </button>
-        <button type="button" disabled={!item && kart.item !== 'kreisel'} style={{ ...an(gedrueckt.item, '#16a3a3'), minHeight: 70, opacity: item || kart.item === 'kreisel' ? 1 : 0.5 }} {...griff('item')}>
+        <button type="button" className="br-kartzuenden" disabled={!item && kart.item !== 'kreisel'} style={{ ...an(gedrueckt.item, '#16a3a3'), opacity: item || kart.item === 'kreisel' ? 1 : 0.5 }} {...griff('item')}>
           Item
           <small style={{ display: 'block', font: '700 12px Nunito, sans-serif' }}>{t('broremote.kart.itemHilfe')}</small>
         </button>
