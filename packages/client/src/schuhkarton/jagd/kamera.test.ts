@@ -217,9 +217,9 @@ describe('Kamera des Menschen', () => {
     k.neu(gier);
     let alt = neueLauffigur({ x, y: 0, z }, figurgier), neu = alt, rest = 0;
     const umfeld = { flaechen: [], kletterstellen: [], voll: [], schuettelt: false };
-    const bild = (haelt: boolean): Kameralage => {
+    const bild = (haelt: boolean, wohin = stick): Kameralage => {
       for (rest += DT; rest >= TAKT; rest -= TAKT) {
-        const r = haelt ? Math.sin(stick) : 0, v = haelt ? Math.cos(stick) : 0, w = stickZuWelt(r, v, k.stickgier(r, v));
+        const r = haelt ? Math.sin(wohin) : 0, v = haelt ? Math.cos(wohin) : 0, w = stickZuWelt(r, v, k.stickgier(r, v));
         alt = neu;
         neu = menschSchritt(neu, { ...w, springen: false }, umfeld, TAKT).figur;
       }
@@ -481,7 +481,18 @@ describe('Kamera des Menschen', () => {
     }
   });
 
-  it.each([0, 0.3])('wer hochschaut und sich an der Wand fünfmal im Daumenbogen umsieht, schaut im Raum so hoch wie vorher: um %f verdreht', (schief) => {
+  /** Der Daumen schwenkt um seine Wurzel, 250 Punkte entfernt: zur Seite und dabei etwas hinab, dann denselben Bogen zurück. */
+  const daumenbogen = (k: Menschkamera, male: number, seite: 1 | -1, bild: () => void): void => {
+    let war = { x: 0, y: 0 };
+    for (let i = 1; i <= male * 48; i++) {
+      const w = seite * 0.35 * Math.sin((2 * Math.PI * i) / 48), ist = { x: 250 * Math.sin(w), y: 250 * (1 - Math.cos(w)) };
+      k.drehe(ist.x - war.x, ist.y - war.y);
+      war = ist;
+      bild();
+    }
+  };
+
+  it.each([0, 0.45])('wer hochschaut und sich an der Wand fünfmal im Daumenbogen umsieht, schaut im Raum so hoch wie vorher: um %f verdreht', (schief) => {
     const orte: readonly (readonly [number, number, number])[] = [...AN_DER_WAND, [12, 0.6, 0], [12, 0.8, 0], [0.8, 0.4, 0.9]];
     for (const [x, z, gier] of orte) {
       const k = new Menschkamera();
@@ -494,17 +505,24 @@ describe('Kamera des Menschen', () => {
       const hoch = b.neigung;
       for (let i = 0; i < 75; i++) bild(5 * (1 - i / 75), { tempo: 4, winkel: gier + Math.PI });
       stelle(k, () => bild(0), gier + schief);
-      // Der Daumen schwenkt um seine Wurzel, 250 Punkte entfernt: zur Seite und dabei etwas hinab, dann denselben Bogen zurück.
-      let war = { x: 0, y: 0 };
-      for (let i = 1; i <= 240; i++) {
-        const w = 0.35 * Math.sin((2 * Math.PI * i) / 48), ist = { x: 250 * Math.sin(w), y: 250 * (1 - Math.cos(w)) };
-        k.drehe(ist.x - war.x, ist.y - war.y);
-        war = ist;
-        bild(0);
-      }
+      daumenbogen(k, 5, 1, () => bild(0));
       for (let i = 0; i < 60; i++) b = bild(5);
       expect(Math.abs(b.neigung - hoch), `x ${x}, z ${z}`).toBeLessThan(0.05);
     }
+  });
+
+  it.each([[2, 2, Math.PI / 4, Math.PI / 4], [12, 2, 0.8, -Math.PI / 4]])('auch wer dabei an der Wand entlangläuft, schaut danach so hoch, als hätte er sich nicht umgesehen: x %f, z %f', (x, z, gier, stick) => {
+    const danach = (male: number, seite: 1 | -1): number => {
+      const { k, bild } = laeufer(x, z, gier, stick);
+      for (let i = 0; i < 10; i++) bild(false);
+      for (let i = 0; i < 15; i++) { k.drehe(0, -6); bild(false); }
+      for (let i = 0; i < 30; i++) bild(false);
+      // Rückwärts an die Wand, dann schräg an ihr entlang.
+      for (let i = 0; i < 60; i++) bild(true, Math.PI);
+      if (male > 0) daumenbogen(k, male, seite, () => bild(true)); else for (let i = 0; i < 240; i++) bild(true);
+      return laufe(k, 2, () => ({ x: 12, z: 6.5 })).neigung;
+    };
+    for (const seite of [1, -1] as const) expect(Math.abs(danach(5, seite) - danach(0, seite))).toBeLessThan(0.05);
   });
 
   it('am Anschlag zittert das Bild nicht, auch wenn der Finger ungleichmäßig wischt', () => {

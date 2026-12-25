@@ -126,7 +126,8 @@ export class Menschkamera {
   private anschlag = false;
   /**
    * So hoch schaute der Spieler an dieser Wand schon, mindestens wie in der Ausgangslage: Weiter hinauf zählt am Anschlag nichts.
-   * Bleibt, auch wenn sie beim Umsehen kurz freikommt, sonst ginge mit jedem Mal ein Stück Blick verloren. null im freien Raum.
+   * Bleibt, auch wenn sie beim Umsehen oder Laufen kurz freikommt, sonst ginge mit jedem Mal ein Stück Blick verloren. null, sobald
+   * man im freien Raum läuft.
    */
   private oben: number | null = null;
   /** Um so viel schaut sie am Deckel steiler als von selbst, weil man hinabwischt. */
@@ -244,7 +245,8 @@ export class Menschkamera {
     // Beim Klettern schaut sie anders; da gilt kein Anschlag.
     const amDeckel = !f.klettert && roh > Math.max(neigung, STEIL);
     this.anschlag = amDeckel || (!f.klettert && this.amRand);
-    const bleibt = !f.klettert && (this.enge > 0 || (this.oben !== null && this.gestellt));
+    const weichtAus = Math.abs(this.neben) + Math.abs(this.mit) > 0.05;
+    const bleibt = !f.klettert && (this.enge > 0 || (this.oben !== null && (this.gestellt || weichtAus)));
     this.oben = this.anschlag || bleibt ? Math.min(this.oben ?? NEIGUNG, this.neigung) : null;
     // Am Deckel folgt das Bild dem Finger ein Stück, hin wie zurück und sofort. Zählte es ab der Ausgangslage, rührte sich lange
     // nichts, wenn man vom Raum her noch hochschaut; verstellte man die Neigung selbst, stünde der Blick danach im Raum falsch.
