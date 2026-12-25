@@ -116,7 +116,7 @@ export default {
   'schwimmen.regel.zaehlen.2': 'Three of a kind counts 30½.',
   'schwimmen.regel.zaehlen.3': 'A 31 ends the round at once.',
   'schwimmen.regel.asse.feuer': 'Three aces are fire: they count as 31 and everyone else loses a life.',
-  'schwimmen.regel.asse.verlust': 'Three aces are bad luck: whoever holds them when the cards are revealed loses a life.',
+  'schwimmen.regel.asse.verlust': 'Three aces are bad luck: the round ends at once and whoever holds them loses a life.',
   'schwimmen.regel.asse.drilling': 'Three aces are a normal three of a kind and count 30½.',
   'schwimmen.regel.leben': 'Knocking and lives',
   'schwimmen.regel.leben.1': 'After a knock, everyone else gets one more turn, then the cards are revealed.',

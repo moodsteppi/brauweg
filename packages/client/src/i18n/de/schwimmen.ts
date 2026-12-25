@@ -117,7 +117,7 @@ export default {
   'schwimmen.regel.zaehlen.2': 'Drei gleiche Werte (Drilling) zählen 30½.',
   'schwimmen.regel.zaehlen.3': 'Wer 31 hat, beendet die Runde sofort.',
   'schwimmen.regel.asse.feuer': 'Drei Asse sind Feuer: Sie zählen wie 31, alle anderen verlieren ein Leben.',
-  'schwimmen.regel.asse.verlust': 'Drei Asse sind Pech: Wer sie beim Aufdecken hat, verliert ein Leben.',
+  'schwimmen.regel.asse.verlust': 'Drei Asse sind Pech: Die Runde endet sofort, und wer sie hat, verliert ein Leben.',
   'schwimmen.regel.asse.drilling': 'Drei Asse sind ein normaler Drilling und zählen 30½.',
   'schwimmen.regel.leben': 'Klopfen und Leben',
   'schwimmen.regel.leben.1': 'Nach dem Klopfen hat jeder andere noch einen Zug, dann wird aufgedeckt.',

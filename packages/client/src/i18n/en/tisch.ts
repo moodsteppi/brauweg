@@ -53,6 +53,8 @@ export default {
   'tisch.letzterStich': 'Last trick',
   'tisch.letzterStich.an': 'Won by {name}.',
 
+  'tisch.regeln.knopf': 'Rules',
+  'tisch.regeln.verstanden': 'Got it',
   'tisch.regeln.titel': 'Rules at this table',
   'tisch.regeln.fehler': 'The rules could not be loaded.',
   'tisch.regeln.keine': 'No special rules. The basic game applies.',

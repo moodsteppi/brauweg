@@ -51,6 +51,9 @@ export default {
   'tisch.letzterStich': 'Letzter Stich',
   'tisch.letzterStich.an': 'Ging an {name}.',
 
+  // Regelknopf und Regelblatt am Online-Tisch (tisch-regeln/TischRegeln.tsx)
+  'tisch.regeln.knopf': 'Regeln',
+  'tisch.regeln.verstanden': 'Verstanden',
   'tisch.regeln.titel': 'Regeln an diesem Tisch',
   'tisch.regeln.fehler': 'Die Regeln ließen sich nicht laden.',
   'tisch.regeln.keine': 'Keine Sonderregeln. Es gilt das Grundspiel.',
