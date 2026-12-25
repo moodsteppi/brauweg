@@ -58,6 +58,8 @@ describe('BroLegends: Wirkarten (Tom, 19.12.2026)', () => {
     expect(faehigkeitWirkarten(faehigkeitPer('eisloch')!)).toEqual(['sprung', 'heilung']);
     // Die Eiswand hat ein Wirkfeld, macht aber keinen Schaden: keine Fläche.
     expect(faehigkeitWirkarten(faehigkeitPer('eiswand')!)).toEqual(['sperre']);
+    // Der Radius der Möwen ist ihre Aufmerksamkeit, kein Wirkfeld: Jede trifft genau einen.
+    expect(faehigkeitWirkarten(faehigkeitPer('moewen')!)).toEqual(['ruf']);
     expect(faehigkeitWirkarten(faehigkeitPer('treibsand')!)).toEqual(['langsam', 'flaeche', 'zug']);
     expect(gegenstandWirkarten(GEGENSTAENDE.find((g) => g.id === 'riesenmorgenstern')!)).toEqual(['betaeubt', 'flaeche', 'stoss']);
     expect(gegenstandWirkarten(GEGENSTAENDE.find((g) => g.id === 'ring')!)).toEqual(['unsichtbar', 'last']);
