@@ -38,6 +38,11 @@ Zeit läuft man weg, und danach muss es einen wiederfinden. Die Anzeige soll am 
   erste Glas nach 8 s auf. Sonst wäre eine Runde zu zweit oft nach 30 Sekunden verloren.
 - **Unter dem Boden** kann die Hand niemanden greifen. Im Türspalt, im Loch, in Klappe und Fenster schon.
 - **Klopfen scheucht auf:** 2,5 s lang schützt danach kein Versteck. Sonst säße man unter dem Tisch die Zeit ab.
+- **Zu Beginn klopft es 24 s lang nicht,** also bis zum ersten Ruf. Ein nachgestellter Neuling, der sich versteckt, solange die
+  Hand im Zimmer ist, saß sonst in 40 von 100 Runden im Glas, bevor das Alien auch nur einmal weg war. Jetzt in keiner, und er
+  gewinnt 71 von 100 Runden gegen das Alien der mittleren Stärke.
+- **Der erste Hinweis heißt „Versteck dich, bis es weg muss!“,** nicht „Raus aus dem Zimmer!“. Derselbe Neuling, der sofort losrennt,
+  gewinnt nur 15 von 100 Runden. Den Satz zum Zimmer gibt es, sobald das Alien weg ist.
 - **Zappeln** lohnt sich weit weg von den Gläsern: Vom fernsten Ausgang kommt man gerade noch los, aus dem Flur nicht.
 - **Läuft die Zeit ab,** während jemand durch einen Ausgang ins Freie steigt, wartet das Ende auf ihn.
 - **Der erste Ruf zur Aufgabe** kommt nach 14 bis 22 s, damit die Flucht aus dem Startraum schnell losgeht. Bis dahin bewacht das
@@ -69,12 +74,12 @@ Gemessen mit Bots gegen Bots (`jagd-ausgleich-simulation.js`, 720 Runden). Vorhe
 
 | Stärke | Siege der Menschen |
 |---|---|
-| leicht | 48 % |
-| mittel | 58 % ± 5 (allein 65, zu zweit 57, zu dritt 53) |
-| schwer | 45 % |
+| leicht | 55 % ± 6 (allein 50, zu zweit 58, zu dritt 59) |
+| mittel | 64 % ± 6 (allein 64, zu zweit 66, zu dritt 61) |
+| schwer | 50 % ± 6 (allein 49, zu zweit 51, zu dritt 50) |
 
-Alle zusammen rund 50 %. Eine Runde dauert im Mittel 107 s, keine endete durch die Uhr, und das Alien ist je Runde etwa zweimal weg. Vier von
-zehn entkommen, während es weg ist. Mit Menschen ist das noch nicht erspielt; die Stellschrauben stehen in `werte.ts`.
+Alle zusammen 56 % ± 4. Eine Runde dauert im Mittel 128 s, keine endete durch die Uhr, und das Alien ist je Runde etwa zweimal weg. Ein
+Drittel entkommt, während es weg ist. Mit Menschen ist das noch nicht erspielt; die Stellschrauben stehen in `werte.ts`.
 
 ## Worauf zu achten ist
 

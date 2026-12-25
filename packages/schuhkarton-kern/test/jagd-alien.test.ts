@@ -304,10 +304,20 @@ describe('Möbel und Wände', () => {
 });
 
 describe('Klopfen', () => {
+  /** Eine Runde nach dem Schutz am Anfang. */
+  const bereit = (menschen?: 1 | 2 | 3): Runde => { const r = runde(menschen); r.welt.alien.klopfPause = 0; return r; };
   const klopfe = (r: Runde): boolean => r.handeln(ALIENSITZ, { art: 'klopfen' });
 
+  it('zu Beginn ist der Tisch sicher: 24 s lang, also bis zum ersten Ruf', () => {
+    const r = runde();
+    assert.equal(klopfe(r), false);
+    takte(r, in_(WEG.ersterRuf.von) - 1);
+    assert.equal(klopfe(r), false);
+    assert.ok(KLOPFEN.anfangs > WEG.ersterRuf.bis, 'auch wenn der erste Ruf spät kommt');
+  });
+
   it('trifft nach 0,3 s alle im Umkreis, auch unter dem Tisch, für 0,7 s', () => {
-    const r = runde(), offen = stelle(r, 0, { x: 9.3, y: 0, z: 13.2 }), darunter = stelle(r, 1, { x: 7.4, y: 0, z: 13.2 });
+    const r = bereit(), offen = stelle(r, 0, { x: 9.3, y: 0, z: 13.2 }), darunter = stelle(r, 1, { x: 7.4, y: 0, z: 13.2 });
     handUeber(r, { x: 8, z: 13.2 });
     assert.equal(klopfe(r), true);
     takte(r, in_(KLOPFEN.anlauf) - 1);
@@ -323,7 +333,7 @@ describe('Klopfen', () => {
   });
 
   it('aufgescheucht ist man auch unter dem Tisch zu sehen und zu greifen, aber nur kurz', () => {
-    const r = runde(1), f = stelle(r, 0, { x: TISCH.x, y: 0, z: TISCH.z });
+    const r = bereit(1), f = stelle(r, 0, { x: TISCH.x, y: 0, z: TISCH.z });
     handUeber(r, TISCH);
     r.schritt();
     assert.equal(r.sichtFuer(ALIENSITZ).menschen.length, 0);
@@ -334,7 +344,7 @@ describe('Klopfen', () => {
     takte(r, 2 + in_(ALIEN.anlauf));
     assert.equal(r.welt.alien.traegt?.id, f.id);
 
-    const r2 = runde(1);
+    const r2 = bereit(1);
     stelle(r2, 0, { x: TISCH.x, y: 0, z: TISCH.z });
     handUeber(r2, TISCH);
     klopfe(r2);
@@ -346,7 +356,7 @@ describe('Klopfen', () => {
   });
 
   it('weiter weg, im Raum nebenan, unter dem Boden und im Durchgang spürt man nichts', () => {
-    const r = runde(3), fern = stelle(r, 0, { x: 14.5, y: 0, z: 9.2 }), nebenan = stelle(r, 1, { x: 11.2, y: 0, z: 6 }), imGang = stelle(r, 2, DURCHGAENGE[0]!.b);
+    const r = bereit(3), fern = stelle(r, 0, { x: 14.5, y: 0, z: 9.2 }), nebenan = stelle(r, 1, { x: 11.2, y: 0, z: 6 }), imGang = stelle(r, 2, DURCHGAENGE[0]!.b);
     handUeber(r, { x: 12.9, z: 6 });
     klopfe(r);
     takte(r, in_(KLOPFEN.anlauf));
@@ -362,7 +372,7 @@ describe('Klopfen', () => {
   });
 
   it('die Pause von 7 s hält auch bei hektischem Drücken', () => {
-    const r = runde();
+    const r = bereit();
     handUeber(r, FREI);
     for (let i = 0; i < 20 * TAKT; i++) { klopfe(r); r.schritt(); }
     const um = gemeldet(r, 'geklopft').map((e) => e.um);
@@ -371,7 +381,7 @@ describe('Klopfen', () => {
   });
 
   it('die Pause steht, solange das Alien weg ist, und läuft danach weiter', () => {
-    const r = runde(), a = r.welt.alien;
+    const r = bereit(), a = r.welt.alien;
     handUeber(r, FREI);
     assert.equal(klopfe(r), true);
     takte(r, in_(2));
@@ -386,7 +396,7 @@ describe('Klopfen', () => {
   });
 
   it('geht nicht, solange die Hand etwas hält oder greift, und während des Schlags greift sie nicht', () => {
-    const r = runde();
+    const r = bereit();
     stelle(r, 0, FREI);
     handUeber(r, FREI, true);
     r.schritt();
@@ -395,7 +405,7 @@ describe('Klopfen', () => {
     assert.equal(r.welt.alien.traegt?.id, 0);
     assert.equal(klopfe(r), false, 'mit einem Menschen');
 
-    const r2 = runde();
+    const r2 = bereit();
     handUeber(r2, FREI);
     klopfe(r2);
     hand(r2, FREI, true);
@@ -404,7 +414,7 @@ describe('Klopfen', () => {
   });
 
   it('über dem Schreibtisch geht der Schlag nicht los und kostet keine Pause', () => {
-    const r = runde();
+    const r = bereit();
     handUeber(r, { x: -4, z: 5 });
     assert.equal(klopfe(r), false);
     assert.equal(r.welt.alien.klopfPause, 0);

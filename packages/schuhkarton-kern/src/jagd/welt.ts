@@ -5,7 +5,7 @@
 import { DURCHGAENGE, GLAESER, HANDSTART, STARTPLAETZE, istVerdeckt } from './arena.js';
 import { fallenLassen, neueLauffigur } from './bewegung.js';
 import type { Kontext, Mensch, MenschId, Punkt3, Sitz, Welt } from './typen.js';
-import { RUNDE } from './werte.js';
+import { KLOPFEN, RUNDE } from './werte.js';
 
 export function neueWelt(sitze: readonly Sitz[]): Welt {
   return {
@@ -20,7 +20,7 @@ export function neueWelt(sitze: readonly Sitz[]): Welt {
     alien: {
       sitz: sitze.find((s) => s.rolle === 'alien')!.nr,
       hand: { ...HANDSTART }, handZiel: { x: HANDSTART.x, z: HANDSTART.z }, greift: false, anlauf: null, traegt: null,
-      klopft: null, griffPause: 0, klopfPause: 0, fehlgriffBis: 0, pflicht: null,
+      klopft: null, griffPause: 0, klopfPause: KLOPFEN.anfangs, fehlgriffBis: 0, pflicht: null,
     },
     glaeser: GLAESER.map((g) => ({ nr: g.nr, x: g.x, z: g.z, insassen: [], befreier: [], fortschritt: 0 })),
     // Was diese Runde offen ist, würfelt durchgang.ts.

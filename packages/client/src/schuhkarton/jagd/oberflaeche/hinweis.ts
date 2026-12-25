@@ -56,7 +56,9 @@ export function hinweisMensch(sicht: Sicht, ich: MenschSicht | null, tat: Tat | 
   if (tat.art === 'druecken' || tat.art === 'befreien') return ruhig(tat.laeuft ? 'bleibStehen' : tat.art === 'druecken' ? 'klemmt' : 'glasAnheben');
   if (seit.phase === 'endspurt' && zeit - seit.phaseSeit < KURZ.endspurt) return { text: 'endspurt', ton: 'ruf' };
   if (seit.hausSeit !== null && zeit - seit.hausSeit < KURZ.ziel) return ruhig('ausDemHaus');
-  if (seit.hausSeit === null && zeit < KURZ.ziel) return ruhig('ausDemZimmer');
+  // Erst verstecken, dann laufen: Wer sofort losrennt, während die Hand über dem Zimmer hängt, sitzt fast immer im Glas.
+  if (seit.hausSeit === null && zeit < KURZ.ziel) return ruhig('verstecken');
+  if (seit.hausSeit === null && stufe === 'weg' && zeit - seit.stufeSeit < KURZ.istWeg + KURZ.ziel) return ruhig('ausDemZimmer');
   return null;
 }
 

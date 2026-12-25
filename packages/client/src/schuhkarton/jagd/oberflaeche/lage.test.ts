@@ -39,10 +39,13 @@ describe('Wer rechts oben steht', () => {
 });
 
 describe('Der eine Hinweis', () => {
-  it('nennt zuerst das Zimmer, dann das Haus, je nur kurz', () => {
+  it('erst verstecken, ist das Alien weg, hinaus aus dem Zimmer, dann aus dem Haus, je nur kurz', () => {
     const { satz } = verlauf('mensch');
-    expect(satz(1)).toBe('ausDemZimmer');
+    expect(satz(1)).toBe('verstecken');
     expect(satz(1 + KURZ.ziel)).toBeUndefined();
+    expect(satz(10, (s) => pflicht(s, 'weg'))).toBe('istWeg');
+    expect(satz(10 + KURZ.istWeg)).toBe('ausDemZimmer');
+    expect(satz(10 + KURZ.istWeg + KURZ.ziel)).toBeUndefined();
     expect(satz(20, (s) => { Object.assign(ich(s), { x: 14, z: 9, gang: 0, zustand: 'quetscht' }); })).toBeUndefined();
     expect(satz(21, (s) => { ich(s).gang = null; ich(s).zustand = 'steht'; })).toBe('ausDemHaus');
     expect(satz(21 + KURZ.ziel)).toBeUndefined();
@@ -53,7 +56,7 @@ describe('Der eine Hinweis', () => {
   it('eine neue Runde fängt wieder von vorn an', () => {
     const { satz } = verlauf('mensch');
     satz(50, (s) => Object.assign(ich(s), { x: 14, z: 9 })); satz(80);
-    expect(satz(1, (s) => Object.assign(ich(s), { x: 5, z: 14 }))).toBe('ausDemZimmer');
+    expect(satz(1, (s) => Object.assign(ich(s), { x: 5, z: 14 }))).toBe('verstecken');
   });
   it('in der Hand geht vor allem anderen, dann kommt das Alien, dann der Knopf', () => {
     const s = bildsicht('drueckt');
@@ -89,10 +92,15 @@ describe('Der eine Hinweis', () => {
 describe('Knöpfe', () => {
   it('Klopfen: die Pause läuft als Ring ab', () => {
     const s = frischeSicht('alien');
+    s.zeit = 60;
     s.alien.eigen = { griffPause: 0, klopfPause: KLOPFEN.pause / 4 };
     expect(lage(s).alien!.klopfen).toEqual({ rest: Math.ceil(KLOPFEN.pause / 4), stand: 0.75 });
     s.alien.eigen.klopfPause = 0;
     expect(lage(s).alien!.klopfen).toEqual({ rest: 0, stand: 1 });
+    // Am Anfang ist sie länger, und der Ring läuft trotzdem von leer bis voll.
+    s.zeit = KLOPFEN.anfangs / 2;
+    s.alien.eigen.klopfPause = KLOPFEN.anfangs / 2;
+    expect(lage(s).alien!.klopfen).toEqual({ rest: KLOPFEN.anfangs / 2, stand: 0.5 });
   });
   it('gerundet: Eine Sicht ohne sichtbare Änderung ergibt dieselbe Lage', () => {
     const s = bildsicht('drueckt'), vorher = JSON.stringify(lage(s));

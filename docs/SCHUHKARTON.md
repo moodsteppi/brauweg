@@ -68,6 +68,7 @@ hier sind zum Nachlesen; weichen sie ab, gilt der Code.
 - **Glas.** Zwei Stück, beide im Startraum. Von außen 3 s anheben, von selbst geht es nach 25 s auf. Ist niemand mehr frei, schon 8 s
   nach dem letzten Fang.
 - **Klopfen.** Alle im Umkreis von 2,5 m sind 0,7 s benommen, und 2,5 s lang schützt sie kein Versteck. Pause 7 s.
+  Zu Beginn der Runde ist das Klopfen 24 s gesperrt: Bis das Alien das erste Mal gerufen wird, ist der Tisch im Startraum sicher.
 
 ## Das Alien muss weg
 
@@ -248,7 +249,7 @@ die Szene von selbst auf `niedrig` (ohne Schattenkarte); ein Handy beginnt dort.
 | --- | --- | --- |
 | Serverlast und Leitung, durch das echte Gateway mit Bots | `node packages/server/dist/test/schuhkarton-rechenzeit.js [Runden]` | 0,54 ms Prozessorzeit je Takt, 2,3 kB/s je Leitung |
 | Wie oft und wie lange das Alien weg ist | `node packages/schuhkarton-kern/dist/test/jagd-weg-simulation.js [Runden] [gespielt\|niemand\|kosten]` | siehe „Das Alien muss weg“ |
-| Siegquote, Bots gegen Bots, je Besetzung und Stärke | `node packages/schuhkarton-kern/dist/test/jagd-ausgleich-simulation.js [Runden]` | Menschen gewinnen rund 50 % (720 Runden), bei mittlerer Stärke 58 % ± 5; Tabelle im Hausplan |
+| Siegquote, Bots gegen Bots, je Besetzung und Stärke | `node packages/schuhkarton-kern/dist/test/jagd-ausgleich-simulation.js [Runden]` | Menschen gewinnen 56 % ± 4 (720 Runden), bei mittlerer Stärke 64 % ± 6; Tabelle im Hausplan |
 | Zeichenaufrufe, Dreiecke, Bilder je Sekunde | `probe.szene.messung` in der Konsole von `runde.html` | 11 bis 19 Aufrufe, 55.000 bis 73.000 Dreiecke bei `niedrig` |
 | Lautheit der Klänge | `aussteuern()` aus `jagd/klang/probe.ts`, Aufruf steht im Kopf der Datei | Tafel in `jagd/klang/aussteuerung.ts` |
 

@@ -136,6 +136,11 @@ export const KLOPFEN = {
   /** So lange schützt danach kein Versteck. */
   aufgescheucht: 2.5,
   pause: 7,
+  /**
+   * Zu Beginn: So lange ist der Tisch im Startraum sicher, bis das Alien das erste Mal gerufen wird. Ohne das saß fast die Hälfte
+   * derer, die sich erst einmal umsehen, im Glas, bevor sie auch nur eine Gelegenheit zum Weglaufen hatten.
+   */
+  anfangs: 24,
 } as const;
 
 // ---------------------------------------------------------------- Das Alien muss weg

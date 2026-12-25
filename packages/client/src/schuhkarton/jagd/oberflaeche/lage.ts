@@ -79,6 +79,9 @@ function menschLage(sicht: Sicht, id: MenschId, f: MenschSicht | null): MenschLa
 
 const ring = (rest: number, ganz: number): Pausenring => ({ rest: Math.ceil(rest), stand: hundertstel(1 - Math.min(1, rest / ganz)) });
 
+/** Am Anfang ist die Pause länger als sonst, siehe KLOPFEN.anfangs. Der Ring läuft trotzdem gleichmäßig zu. */
+const klopfring = (rest: number, zeit: number): Pausenring => ring(rest, zeit < KLOPFEN.anfangs ? KLOPFEN.anfangs : KLOPFEN.pause);
+
 /** Wie das eigene Bild gerade steht. */
 export interface Blick { gier: number; uebersicht: boolean }
 
@@ -95,7 +98,7 @@ export function lageAus(sicht: Sicht, seit: Seit, blick: Blick = { gier: Math.PI
     }),
     hinweis: istAlien ? hinweisAlien(sicht, seit) : hinweisMensch(sicht, f, mensch?.tat ?? null, seit),
     mensch,
-    alien: istAlien ? { weg: stufe !== null && stufe !== 'ruf', klopfen: ring(alien.eigen?.klopfPause ?? 0, KLOPFEN.pause), uebersicht: blick.uebersicht } : null,
+    alien: istAlien ? { weg: stufe !== null && stufe !== 'ruf', klopfen: klopfring(alien.eigen?.klopfPause ?? 0, sicht.zeit), uebersicht: blick.uebersicht } : null,
   };
 }
 

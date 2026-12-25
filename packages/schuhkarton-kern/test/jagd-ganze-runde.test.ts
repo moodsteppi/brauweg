@@ -50,12 +50,12 @@ function pruefeZahlen(r: Runde, wo: string): void {
   }
   for (const d of durchgaenge) {
     anteil(d.fortschritt, `Durchgang ${d.nr}`);
-    // Wen die Hand eben gepackt hat, der drückte in diesem Takt noch.
-    for (const f of menschen) assert.equal(d.drueckt.includes(f.id) && !wirdGefuehrt(f), f.tutAn?.art === 'ausgang' && f.tutAn.nr === d.nr, `${wo}: Mensch ${f.id} an Durchgang ${d.nr}`);
+    // Wen die Hand eben gepackt oder ein Schlag eben betäubt hat, der drückte in diesem Takt noch.
+    for (const f of menschen) assert.equal(d.drueckt.includes(f.id) && !wirdGefuehrt(f) && f.benommen !== KLOPFEN.benommen, f.tutAn?.art === 'ausgang' && f.tutAn.nr === d.nr, `${wo}: Mensch ${f.id} an Durchgang ${d.nr}`);
     if (d.zustand !== 'klemmt') assert.equal(d.drueckt.length, 0);
   }
   for (const hinaus of [false, true]) assert.equal(durchgaenge.filter((d) => DURCHGAENGE[d.nr]!.hinaus === hinaus && d.zustand !== 'zu').length, hinaus ? DURCHGANG.offenHaus : DURCHGANG.offenStart);
-  assert.ok(alien.griffPause >= 0 && alien.klopfPause >= 0 && alien.klopfPause <= KLOPFEN.pause, `${wo}: Pausen`);
+  assert.ok(alien.griffPause >= 0 && alien.klopfPause >= 0 && alien.klopfPause <= KLOPFEN.anfangs, `${wo}: Pausen`);
 }
 
 /** Kommt die Figur aus eigener Kraft weg? Gefragt mit derselben Bewegung wie im Spiel. */
