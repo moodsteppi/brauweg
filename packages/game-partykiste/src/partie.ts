@@ -722,6 +722,11 @@ export interface RundenKontext {
   /** Reihum-Folge (Team-Abend). Ohne sie: Sitzreihenfolge. */
   readonly folge?: readonly number[];
   /**
+   * Die Lager selbst (Team-Abend), fuer „10 Sekunden" und Wellenlaenge: Deren
+   * Reihe laeuft ueber die Runden, und `folge` dreht sich mit jeder Runde.
+   */
+  readonly lager?: readonly number[] | null;
+  /**
    * Die Botsitze (seit dem 23.09.2026, nur fuer „10 Sekunden"): Dort spricht
    * ein MENSCH, und wer das ist, haengt daran, wer Bot ist. Ohne sie: keiner.
    */
@@ -730,7 +735,12 @@ export interface RundenKontext {
 
 /** Der Kontext fuer Runde `nr` einer laufenden Partie. */
 function rundenKontext(partie: Pick<PartykistePartie, 'runden' | 'lager' | 'botSitze'>, nr: number): RundenKontext {
-  return { runden: partie.runden, folge: reihumFolge(partie.lager, nr), botSitze: partie.botSitze };
+  return {
+    runden: partie.runden,
+    folge: reihumFolge(partie.lager, nr),
+    lager: partie.lager,
+    botSitze: partie.botSitze,
+  };
 }
 
 /**
@@ -1031,7 +1041,7 @@ export function baueRunde(
         phase: 'spiel',
         aufgabeId: aufgabe.id,
         aufgabe: aufgabe.text,
-        sprecher: zehnSprecher(sitze, ausgestiegen, kontext.botSitze ?? [], versatz, wievielte),
+        sprecher: zehnSprecher(sitze, ausgestiegen, kontext.botSitze ?? [], versatz, wievielte, kontext.lager),
         ...zehnStart(sitze),
         inhaltsRueckfall: aufgaben.rueckfall,
       };
@@ -1082,7 +1092,7 @@ export function baueRunde(
         links: skala.links,
         rechts: skala.rechts,
         ziel,
-        geber: zehnSprecher(sitze, ausgestiegen, kontext.botSitze ?? [], versatz, wievielte),
+        geber: zehnSprecher(sitze, ausgestiegen, kontext.botSitze ?? [], versatz, wievielte, kontext.lager),
         schritt: 'hinweis',
         zeiger: Array.from({ length: sitze }, () => null),
         inhaltsRueckfall: skalen.rueckfall,

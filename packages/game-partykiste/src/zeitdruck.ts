@@ -42,6 +42,7 @@
 import type { KartenFolge } from './inhalte/koenigsbecher.js';
 import { koenigsbecherKarte } from './inhalte/koenigsbecher.js';
 import type { Karte, PartykistePartie, RundenBasis } from './partie.js';
+import { sprecherFolge } from './modi.js';
 import { naechsterImKreis, vorigerImKreis } from './ohne-uhr.js';
 import {
   BOMBE_MAX_MS,
@@ -259,6 +260,9 @@ export function zuendzeit(wurf: number): number {
  * Runden dieser Art (`versatz` aus der Saat, dazu die wievielte Runde).
  * Ein Bot kann nichts laut sagen, und niemand kann ueber etwas urteilen, das
  * nicht gesagt wurde — nur an einem Tisch ganz ohne Menschen spricht ein Bot.
+ *
+ * Im Team-Abend (`lager`) geht die Reihe im Wechsel der Lager (`sprecherFolge`
+ * in modi.ts), sonst Sitz fuer Sitz.
  */
 export function zehnSprecher(
   sitze: number,
@@ -266,12 +270,13 @@ export function zehnSprecher(
   botSitze: readonly number[],
   versatz: number,
   wievielte: number,
+  lager?: readonly number[] | null,
 ): number {
   const raus = new Set(ausgestiegen);
   const bots = new Set(botSitze);
   const anwesend = Array.from({ length: sitze }, (_, s) => s).filter((s) => !raus.has(s));
   const menschen = anwesend.filter((s) => !bots.has(s));
-  const kandidaten = menschen.length > 0 ? menschen : anwesend;
+  const kandidaten = sprecherFolge(lager, menschen.length > 0 ? menschen : anwesend);
   if (kandidaten.length === 0) return 0;
   return kandidaten[(versatz + wievielte) % kandidaten.length]!;
 }
