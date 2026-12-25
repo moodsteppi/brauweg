@@ -2,6 +2,7 @@ import { TischVerbindet } from '../tisch/TischVerbindet';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { api, type Me } from '../api';
+import { t } from '../i18n';
 import { tischFehler, useInhaltsSperren } from '../inhaltspakete';
 import { PartyAuswahl, usePartyAuswahl } from '../minispiele/partykiste/Auswahl';
 import { Einstellungen, OffeneRunde, Regler, type Angebot } from '../minispiele/partykiste/Einstellungen';
@@ -67,13 +68,6 @@ const SCHLUESSEL_HAERTE = 'partykiste.haerte';
 const SCHLUESSEL_TRINKMODUS = 'partykiste.trinkmodus';
 
 const STUFEN: readonly BotLevel[] = ['anfaenger', 'standard', 'experte', 'genie'];
-const STUFE_NAME: Record<BotLevel, string> = {
-  anfaenger: 'Anfänger',
-  standard: 'Normal',
-  experte: 'Experte',
-  genie: 'Profi',
-};
-
 /** Aus dem Browser lesen. Gesperrte Seitendaten sind kein Fehler, nur leer. */
 function gemerkt(schluessel: string, vorgabe: number, min: number, max: number): number {
   try {
@@ -268,7 +262,7 @@ export function Partykiste({
       });
       setTischId(id);
     } catch (e) {
-      setFehler(tischFehler(e, 'Die Runde ließ sich nicht öffnen. Noch einmal versuchen?'));
+      setFehler(tischFehler(e, tz('menue.fehler.runde')));
     } finally {
       setLaedt(false);
     }
@@ -308,7 +302,7 @@ export function Partykiste({
       setLaedt(false);
       await oeffneRunde();
     } catch {
-      setFehler('Die Runde ließ sich nicht öffnen. Noch einmal versuchen?');
+      setFehler(tz('menue.fehler.runde'));
     } finally {
       setLaedt(false);
     }
@@ -322,7 +316,7 @@ export function Partykiste({
       setAngebot(null);
       setTischId(id);
     } catch {
-      setFehler('Die Runde ist inzwischen voll oder weg. Noch einmal suchen?');
+      setFehler(tz('menue.fehler.voll'));
       setAngebot(null);
     } finally {
       setLaedt(false);
@@ -352,7 +346,7 @@ export function Partykiste({
       });
       setTischId(id);
     } catch (e) {
-      setFehler(tischFehler(e, 'Der Tisch ließ sich nicht aufmachen. Noch einmal versuchen?'));
+      setFehler(tischFehler(e, tz('menue.fehler.tisch')));
     } finally {
       setLaedt(false);
     }
@@ -381,11 +375,11 @@ export function Partykiste({
     return (
       <SpielRahmen
         gameId={einzel ? einzelKennung(einzel) : 'partykiste'}
-        titel={einzel ? einzelName(einzel) : 'Partykiste'}
-        unter={einzel ? 'Trinkspiel · 4 bis 12 Leute' : `${Object.keys(MINISPIEL_NAME).length} Minispiele · 4 bis 12 Leute`}
+        titel={einzel ? einzelName(einzel) : t('game.partykiste')}
+        unter={einzel ? tz('menue.unter.einzel') : tz('menue.unter', { n: Object.keys(MINISPIEL_NAME).length })}
         akzent={PARTY_AKZENT}
         onBack={onBack}
-        zurueckText="Zurück"
+        zurueckText={t('tisch.zurueck')}
         uebersicht="partykiste"
         fuss={
           angebot ? (
@@ -406,7 +400,7 @@ export function Partykiste({
                 onClick={() => void spieleOnline()}
                 disabled={laedt}
               >
-                Online spielen
+                {tz('menue.online')}
               </button>
               {/* „Gegen Bots" im Fuß wie in den anderen Einstiegen (28.11.2026
                   abends): Vorher stand er als Abschnitt unter den
@@ -418,7 +412,7 @@ export function Partykiste({
                 aria-expanded={botsOffen}
                 onClick={() => setBotsOffen((an) => !an)}
               >
-                Gegen Bots
+                {tz('menue.bots')}
               </button>
               <div className="spa-links">
                 <CodeBeitritt spiel="partykiste" onBeigetreten={setTischId} />
@@ -429,12 +423,11 @@ export function Partykiste({
       >
         {einzel ? (
           <p className="spe-text">
-            {ansageFuer(einzel, trinkmodus)} Jede Runde dasselbe Spiel - für 4 bis 12 Leute, die im selben Raum sitzen.
+            {tz('menue.text.einzel', { ansage: ansageFuer(einzel, trinkmodus) })}
           </p>
         ) : (
           <p className="spe-text">
-            {Object.keys(MINISPIEL_NAME).length} Minispiele, ein Turnier - für 4 bis 12 Leute, die im selben Raum sitzen.{' '}
-            {trinkmodus ? 'Wer verliert, trinkt' : 'Wer verliert, sammelt Strafpunkte'}; wer gewinnt, steht oben.
+            {tz(trinkmodus ? 'menue.text.trinken' : 'menue.text.strafpunkte', { n: Object.keys(MINISPIEL_NAME).length })}
           </p>
         )}
         {fehler ? <p className="hb-fehler">{fehler}</p> : null}
@@ -446,9 +439,9 @@ export function Partykiste({
         <details className="spe-klappe">
           <summary>
             <span>
-              <strong>Einstellungen und Themenpakete</strong>
+              <strong>{tz('menue.einstellungen')}</strong>
               <small>
-                {trinkmodus ? 'Trinkspiel' : 'Alkoholfrei'} · {runden} Runden · {haerteName(haerte)}
+                {tz(trinkmodus ? 'menue.stand.trinken' : 'menue.stand.ohne', { n: runden, haerte: haerteName(haerte) })}
               </small>
             </span>
             <span className="hb-pf" aria-hidden="true">
@@ -485,11 +478,11 @@ export function Partykiste({
         />
         </details>
         {botsOffen ? (
-          <SpielAbschnitt titel="Gegen Bots">
+          <SpielAbschnitt titel={tz('menue.bots')}>
             <div className="spe-karte">
               <Regler
                 neu
-                titel="Bots"
+                titel={tz('menue.botzahl')}
                 wert={bots}
                 min={3}
                 max={11}
@@ -499,8 +492,8 @@ export function Partykiste({
                 }}
               />
               <SpielWahl
-                name="Spielstärke der Bots"
-                werte={STUFEN.map((s) => ({ wert: s, text: STUFE_NAME[s] }))}
+                name={tz('menue.botstaerke')}
+                werte={STUFEN.map((s) => ({ wert: s, text: tz(`menue.stufe.${s}`) }))}
                 wert={stufe}
                 onWahl={(s) => {
                   setStufe(s);
@@ -514,7 +507,7 @@ export function Partykiste({
                 onClick={() => void spieleGegenBots()}
                 disabled={laedt}
               >
-                Los
+                {tz('menue.los')}
               </button>
             </div>
           </SpielAbschnitt>
@@ -581,7 +574,7 @@ export function Partykiste({
       <AktiveRegel sicht={sicht} sitze={sitze} sende={sende} />
 
       {!tisch.connected ? (
-        <p className="pk-fehler">Keine Verbindung - es wird neu aufgebaut …</p>
+        <p className="pk-fehler">{tz('menue.keineVerbindung')}</p>
       ) : null}
 
       {tafel ? (
@@ -755,11 +748,11 @@ export function Lobby({
   return (
     <SpielRahmen
       gameId="partykiste"
-      titel="Runde"
-      unter={`${anwesend.length} von ${sitze.length} da · ${runden} Minispiele`}
+      titel={tz('lobby.titel')}
+      unter={tz('lobby.unter', { da: anwesend.length, alle: sitze.length, n: runden })}
       akzent={PARTY_AKZENT}
       onBack={onZurueck}
-      zurueckText="Zurück"
+      zurueckText={t('tisch.zurueck')}
       fuss={
         binHost ? (
           <>
@@ -770,21 +763,21 @@ export function Lobby({
               onClick={onStart}
               disabled={!verbunden || !genug}
             >
-              Starten
+              {tz('lobby.starten')}
             </button>
-            {!genug ? <p className="hb-klein">Ab vier Leuten geht es los.</p> : null}
+            {!genug ? <p className="hb-klein">{tz('lobby.abVier')}</p> : null}
           </>
         ) : (
           <p className="hb-klein" aria-live="polite">
-            Warten, bis {host?.displayName ?? 'der Erste'} startet …
+            {tz('lobby.warten', { name: host?.displayName ?? tz('lobby.derErste') })}
           </p>
         )
       }
     >
       <LobbyRegelzeile />
-      {!verbunden ? <p className="hb-fehler">Keine Verbindung - es wird neu aufgebaut …</p> : null}
+      {!verbunden ? <p className="hb-fehler">{tz('menue.keineVerbindung')}</p> : null}
       <Einladung neu spiel="partykiste" />
-      <SpielAbschnitt titel="Am Tisch" zusatz={`${anwesend.length}/${sitze.length}`}>
+      <SpielAbschnitt titel={tz('tisch.spieler')} zusatz={`${anwesend.length}/${sitze.length}`}>
         <ul className="hb-liste spe-gruppe">
           {sitze.map((platz) => {
             const eigen = meineKennung !== null && platz.accountId === meineKennung;
@@ -798,9 +791,9 @@ export function Lobby({
                 data-eigen={eigen ? '' : undefined}
               >
                 <span>
-                  <strong>{leer ? 'frei' : (platz.displayName ?? (platz.isBot ? 'Bot' : 'Spieler'))}</strong>
+                  <strong>{leer ? t('tisch.frei') : (platz.displayName ?? (platz.isBot ? t('tisch.bot') : tz('lobby.spieler')))}</strong>
                 </span>
-                {eigen ? <span className="spe-marke">du</span> : null}
+                {eigen ? <span className="spe-marke">{tz('du')}</span> : null}
               </li>
             );
           })}

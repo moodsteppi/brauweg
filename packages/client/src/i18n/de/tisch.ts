@@ -145,4 +145,23 @@ export default {
   'tisch.geben.mischen.eins': 'Sammeln · Mischen · {n} Karte',
   'tisch.geben.mischen.mehr': 'Sammeln · Mischen · {n} Karten',
   'tisch.geben.austeilen': 'Austeilen…',
+
+  // Mehrere Spiele mit eigenem Tisch (Schwimmen, DreckBro, Bro Bluff, Kegeln, Würfelglanz, Kart, BroLegends)
+  'tisch.online.du': 'Du',
+  'tisch.online.spieler': 'Spieler {n}',
+  'tisch.online.tischcode': 'Tischcode',
+  'tisch.online.beitreten': 'Beitreten',
+  'tisch.online.spielerzahl': 'Spielerzahl',
+  'tisch.online.fehlerOeffnen': 'Der Tisch ließ sich nicht öffnen. Bitte versuche es erneut.',
+  'tisch.online.verbinde': 'Verbinde mit dem Tisch…',
+  'tisch.online.zurSpielauswahl': 'Zur Spielauswahl',
+  'tisch.online.sammelt': 'Die Runde sammelt sich',
+  'tisch.online.freierPlatz': 'Freier Platz',
+  'tisch.online.entfernen': 'Entfernen',
+  'tisch.online.mitBot': 'Mit Bot füllen',
+  'tisch.online.botRein': 'Bot rein',
+  'tisch.online.da': 'da',
+  'tisch.online.starten': 'Mit den Anwesenden starten',
+  'tisch.online.verlassen': 'Tisch verlassen',
+  'tisch.online.nichtDabei': 'Du sitzt an diesem Tisch nicht mit.',
 } satisfies Woerterbuch;

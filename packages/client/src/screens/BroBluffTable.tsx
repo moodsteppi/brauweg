@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Sicht, Aktion } from '@brauweg/game-brobluff';
+import { t } from '../i18n';
+import { tf } from '../i18n/einsetzen';
 import { useTable } from '../useTable';
 import { TurnClock, Wartebereich } from '../tisch';
 import { Ladekreis } from '../Ladekreis';
@@ -25,14 +27,14 @@ export function BroBluffTable({ tableId, onLeave, onNeu }: { tableId: string; on
   useEffect(() => { if (nummer) spiele('karte-legen'); }, [nummer]);
   useEffect(() => { if (sieger !== null && sieger !== undefined) spiele(sieger === view?.view.meinSitz ? 'sieg' : 'niederlage'); }, [sieger]);
   if (!view && table?.status === 'waiting') return <Wartebereich tableId={tableId} table={table} error={error} spielerName={text=><span>{text}</span>} addBot={addBot} removeBot={removeBot} setBotLevel={setBotLevel} onLeave={onLeave}/>;
-  const name = (sitz: number) => sitz === view?.view.meinSitz ? 'Du' : table?.seats.find(s=>s.seat===sitz)?.displayName ?? `Pinguin ${sitz+1}`;
+  const name = (sitz: number) => sitz === view?.view.meinSitz ? 'Du' : table?.seats.find(s=>s.seat===sitz)?.displayName ?? tf('brobluff.pinguin', { n: sitz + 1 });
   if (ktNeu) {
     return (
       <div className="doko kt kt--brobluff" style={{ '--zoom': 1 } as React.CSSProperties}>
         <KtRaum spiel="brobluff" />
         <header className="doko-top tv-kopf">
-          <button type="button" className="doko-icon" onClick={onLeave} aria-label="Zur Spielauswahl">‹</button>
-          <div className="tv-kopf-titel"><h1>Bro Bluff</h1><small>Verdeckte Karten. Offene Zweifel.</small></div>
+          <button type="button" className="doko-icon" onClick={onLeave} aria-label={t('tisch.online.zurSpielauswahl')}>‹</button>
+          <div className="tv-kopf-titel"><h1>Bro Bluff</h1><small>{t('brobluff.unter')}</small></div>
           {view && <TurnClock deadline={view.turnDeadline} />}
         </header>
         {view ? (
@@ -48,10 +50,10 @@ export function BroBluffTable({ tableId, onLeave, onNeu }: { tableId: string; on
             figurVon={(sitz) => ktFiguren.get(sitz) ?? 'basis'}
           />
         ) : (
-          <Ladekreis text={error ?? 'Verbinde mit dem Tisch…'} />
+          <Ladekreis text={error ?? t('tisch.online.verbinde')} />
         )}
       </div>
     );
   }
-  return <main className="bf-app"><header className="bf-kopf"><button onClick={onLeave} aria-label="Zur Spielauswahl">‹</button><div><h1>Bro Bluff</h1><small>Verdeckte Karten. Offene Zweifel.</small></div>{view && <TurnClock deadline={view.turnDeadline}/>}</header>{view ? <Brett sicht={view.view} legal={view.legalActions as unknown as Aktion[]} name={name} onZug={send} verbunden={connected} fehler={error} onNeu={onNeu}/> : <Ladekreis text={error??'Verbinde mit dem Tisch…'}/>}</main>;
+  return <main className="bf-app"><header className="bf-kopf"><button onClick={onLeave} aria-label={t('tisch.online.zurSpielauswahl')}>‹</button><div><h1>Bro Bluff</h1><small>{t('brobluff.unter')}</small></div>{view && <TurnClock deadline={view.turnDeadline}/>}</header>{view ? <Brett sicht={view.view} legal={view.legalActions as unknown as Aktion[]} name={name} onZug={send} verbunden={connected} fehler={error} onNeu={onNeu}/> : <Ladekreis text={error??t('tisch.online.verbinde')}/>}</main>;
 }

@@ -38,6 +38,7 @@ const LISTEN: Record<string, () => string[]> = {
   truhenoeffnung: () => ['zu', 'auf', 'fertig'].map((p) => t(`truhenoeffnung.hinweis.${p}`)),
   monate: () => Array.from({ length: 12 }, (_, i) => t(`spielerprofil.monat.${i + 1}`)),
   brobluffMotive: () => ['krone', 'anker', 'diamant', 'joker'].map((m) => t(`sammlung.brobluff.${m}`)),
+  partykisteStufen: () => ['anfaenger', 'standard', 'experte', 'genie'].map((s) => t(`partykiste.ui.menue.stufe.${s}`)),
 };
 
 describe('Namenslisten', () => {
