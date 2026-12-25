@@ -208,6 +208,7 @@ export class Szene {
     this.automatBis = alt.automatBis;
     this.stoss = alt.stoss;
     this.armRuhe = alt.armRuhe;
+    this.mitfahrer = alt.mitfahrer;
     this.eigeneZeigen = alt.eigeneZeigen;
     alt.springtBis.forEach((t, i) => { this.springtBis[i] = t; });
     for (const [id, seit] of alt.blinktSeit) this.blinktSeit.set(id, seit);
@@ -485,8 +486,10 @@ export class Szene {
       jetzt.set(id, { nr, rest, anteil, gezeigt });
       return gezeigt;
     };
-    this.eigenversatz = eigen && ich !== null && !eigen.gefuehrt && !this.alien.haelt(ich)
-      ? mitfahrt(ich, eigen, eigen.figur.zustand, zugFlaechen({ ...b.neu.nachschub.zug, strecke: b.zugStrecke, vorher: b.zugStrecke }), AUF_KANTE_EIGEN, (nr) => this.zugversatz(b, nr, true))
+    // Gepackt ist sie ein paar Bilder früher, als die Hand im Bild zugreift. Bis dahin gleitet sie vom Zug weg wie beim Absteigen.
+    const eigenerZug = eigen?.gefuehrt ? [] : zugFlaechen({ ...b.neu.nachschub.zug, strecke: b.zugStrecke, vorher: b.zugStrecke });
+    this.eigenversatz = eigen && ich !== null && !this.alien.haelt(ich)
+      ? mitfahrt(ich, eigen, eigen.figur.zustand, eigenerZug, AUF_KANTE_EIGEN, (nr) => this.zugversatz(b, nr, true))
       : { x: 0, z: 0 };
     const zug = zugFlaechen(b.bis.nachschub.zug);
     this.figuren.stelle(b, dt, (id) => this.alien.haelt(id), (id) => kletterArt(b.bis, id),
@@ -556,7 +559,9 @@ export class Szene {
   private seitenAlt = 0;
 
   /** Durch die Kamera des Alien schaut auch, wer entkommen ist: Auch dem läge der Arm sonst quer über der halben Arena. */
-  private kuerzeArm(frei: Freiblick, { neu: { alien } }: Ablaufbild, dt: number): void {
+  private kuerzeArm(frei: Freiblick, b: Ablaufbild, dt: number): void {
+    // Dieselbe Sicht wie in `stelleAlien`: Sonst fehlten die Hände am Rand, solange die Kiste im Bild noch wackelt.
+    const { alien } = b.hand ? b.neu : b.bis;
     const ruht = this.alien.ruht ? 1 : 0;
     this.armRuhe += (ruht - this.armRuhe) * (1 - Math.exp(-(ruht ? ARM_WEG : ARM_DA) * dt));
     frei.naehe(this.kamera, this.alien.ort ?? { ...HANDSTART, y: 0 }, alien.schuettelt !== null || alien.klopft !== null, this.armRuhe);

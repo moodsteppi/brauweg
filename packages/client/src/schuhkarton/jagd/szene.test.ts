@@ -237,9 +237,51 @@ describe('Die eigene Figur auf dem fahrenden Zug', () => {
     expect(daneben).toBeLessThan(0.06);
     expect(kameraDaneben).toBeLessThan(0.001);
   });
+
+  it('packt das Alien sie mitten im Bogen, gleitet sie vom Zug weg, statt zu springen', () => {
+    const gepackt = 26;
+    let takt = 0, ich = 0, sprung = 0, war: { x: number; z: number } | null = null;
+    const b = buehne('mensch', (s) => {
+      const strecke = vorEcke(LOKMASS.abstand, ++takt), haelt = takt >= gepackt, g = gleisOrt(vorEcke(LOKMASS.abstand, Math.min(takt, gepackt)) + LOKMASS.abstand);
+      const lage = { x: g.x + 0.1, y: LOKMASS.h, z: g.z + 0.1, amBoden: !haelt, zustand: haelt ? 'zappelt' : 'steht' } as const;
+      s.nachschub.zug = { ...s.nachschub.zug, strecke, vorher: vorEcke(LOKMASS.abstand, takt - 1), zustand: 'faehrt' };
+      ich = s.ich.mensch!;
+      Object.assign(s.ich.figur!, lage);
+      Object.assign(s.menschen.find((m) => m.id === ich)!, lage);
+    });
+    const szene = b.alt as unknown as Zugszene & { eigenversatz: { x: number; z: number } };
+    let versatz = 0;
+    b.bild(b.alt, 40, 5, () => {
+      const { x, z } = szene.figuren.gruppeVon(ich)!.position;
+      if (war && takt > 5) sprung = Math.max(sprung, Math.hypot(x - war.x, z - war.z));
+      war = { x, z };
+      if (takt === gepackt - 1) versatz = Math.hypot(szene.eigenversatz.x, szene.eigenversatz.z);
+    });
+    // So weit stand sie im Bild neben ihrem Ort, als es sie packte: Auf einmal wäre das ein Satz.
+    expect(versatz).toBeGreaterThan(0.15);
+    expect(szene.eigenversatz).toEqual({ x: 0, z: 0 });
+    expect(sprung).toBeLessThan(0.12);
+  });
 });
 
 describe('Mitspieler auf dem fahrenden Zug', () => {
+  it('wer beim Umschalten der Güte gerade über dem Zug in der Luft ist, bleibt über ihm', () => {
+    let strecke = 1, takt = 0;
+    const b = buehne('mensch', (s) => {
+      const oben = ++takt > 15, g = gleisOrt((strecke += ZUG.tempo * DT) + LOKMASS.abstand);
+      s.nachschub.zug = { ...s.nachschub.zug, strecke, vorher: strecke - ZUG.tempo * DT, zustand: 'faehrt' };
+      s.menschen.push({ ...s.menschen[0]!, id: 1, x: g.x + 0.3, y: LOKMASS.h + (oben ? 0.9 : 0), z: g.z + 0.1, amBoden: !oben, zustand: oben ? 'springt' : 'steht' });
+    });
+    b.bild(b.alt, 20);
+    const neu = b.neu();
+    for (const _ of neu.waermeVor());
+    const szene = neu as unknown as Zugszene, zug = vi.spyOn(szene.vorrat.nachschub, 'zug');
+    neu.uebernimm(b.alt);
+    const lok = zug.mock.lastCall![0]![0]!, figur = szene.figuren.gruppeVon(1)!.position;
+    expect(figur.x - lok.x).toBeCloseTo(0.3, 2);
+    expect(figur.z - lok.z).toBeCloseTo(0.1, 2);
+  });
+
   /** `platz` wie in zugorte(): 0 ist die Lok, dann die Wagen. */
   it.each([
     ['mitten auf der Lok', 0, 0, 0, 1, 0], ['vorn auf der Lok', 0, 0.58, 0.3, 1, 0], ['hinten auf der Lok', 0, -0.58, -0.3, 1, 0],
@@ -342,6 +384,22 @@ describe('Wer schon entkommen ist', () => {
     weg = false;
     b.bild(b.alt, 3);
     expect([arm.uFreiHand.value.w, arm.uFreiNah.value.y]).toEqual([0, 0]);
+  });
+  it('sieht beide Hände am Rand, solange die Kiste im Bild wackelt, und keinen Augenblick länger oder kürzer', () => {
+    let takt = 0;
+    const b = buehne('mensch', (s) => {
+      if (++takt > 3) { s.ich.figur = null; s.menschen = []; }
+      s.alien.schuettelt = takt > 10 && takt <= 20 ? { stufe: 'laeuft', seit: s.zeit - (takt - 11) * DT } : null;
+    });
+    b.bild(b.alt, 5);
+    const arm = Zeichner.alle[0]!.werte('schuhkarton-alien')[0]!, stelle = vi.spyOn((b.alt as unknown as { alien: { stelle(a: Sicht['alien']): void } }).alien, 'stelle');
+    let wackelt = 0;
+    b.bild(b.alt, 25, 5, () => {
+      const jetzt = stelle.mock.lastCall![0].schuettelt !== null;
+      wackelt += +jetzt;
+      expect(arm.uFreiHand.value.w === 0).toBe(jetzt);
+    });
+    expect(wackelt).toBeGreaterThan(30);
   });
   it('das Alien selbst sieht seinen Arm weiter gekürzt', () => {
     const b = buehne('alien');
