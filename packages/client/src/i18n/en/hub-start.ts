@@ -266,4 +266,9 @@ export default {
   'feedback.abbrechen': 'Cancel',
   'feedback.sendet': 'Sending…',
   'feedback.absenden': 'Send',
+
+  // Unsere Kanäle (SozialeKanaele.tsx)
+  'hub.sozial.titel': 'Community & socials',
+  'hub.sozial.verbunden': 'Stay in touch with us',
+  'hub.sozial.oeffnen': '{name}: open @broweggames',
 } satisfies Woerterbuch;

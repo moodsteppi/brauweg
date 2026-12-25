@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
+import { t } from '../i18n';
+
 /**
  * Blätter und Vollbilder des neuen Hubs („Nachtblau & Gold").
  *
@@ -71,7 +73,7 @@ export function HbSymbol({ children }: { children: React.ReactNode }): React.JSX
 }
 
 /** Runder Schließen-Knopf (44 pt), wie in „Heute" und am Trophäenweg. */
-export function Schliessen({ onClick, label = 'Schließen' }: { onClick: () => void; label?: string }): React.JSX.Element {
+export function Schliessen({ onClick, label = t('tisch.schliessen') }: { onClick: () => void; label?: string }): React.JSX.Element {
   return (
     <button type="button" className="hb-rund" onClick={onClick} aria-label={label}>
       <svg viewBox="0 0 24 24" className="hb-ic" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
@@ -82,7 +84,7 @@ export function Schliessen({ onClick, label = 'Schließen' }: { onClick: () => v
 }
 
 /** Runder Zurück-Knopf für Unterseiten, die im Reiter bleiben. */
-export function Zurueck({ onClick, label = 'Zurück' }: { onClick: () => void; label?: string }): React.JSX.Element {
+export function Zurueck({ onClick, label = t('tisch.zurueck') }: { onClick: () => void; label?: string }): React.JSX.Element {
   return (
     <button type="button" className="hb-rund" onClick={onClick} aria-label={label}>
       <svg viewBox="0 0 24 24" className="hb-ic" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
@@ -210,7 +212,7 @@ export function useRueckfrage(): [
           {offen.frage.ja}
         </button>
         <button type="button" className="hb-leise-knopf" onClick={abbrechen}>
-          Abbrechen
+          {t('eiland.abbrechen')}
         </button>
       </div>
     </HbBlatt>

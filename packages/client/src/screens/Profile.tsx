@@ -308,14 +308,11 @@ function FreundKnoepfe({
   }
 }
 
-const MONATE = [
-  'Januar', 'Februar', 'März', 'April', 'Mai', 'Juni',
-  'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember',
-];
-
 /** „2026-10" → „Oktober 2026". Was nicht passt, bleibt, wie es kam. */
 function monatJahr(jahrMonat: string): string {
   const [jahr, monat] = jahrMonat.split('-');
-  const name = MONATE[Number(monat) - 1];
-  return jahr && name ? `${name} ${jahr}` : jahrMonat;
+  const nr = Number(monat);
+  // Erst prüfen, dann nachschlagen: `t` gibt zu einem unbekannten Schlüssel den Schlüssel zurück.
+  if (!jahr || !Number.isInteger(nr) || nr < 1 || nr > 12) return jahrMonat;
+  return `${t(`spielerprofil.monat.${nr}`)} ${jahr}`;
 }

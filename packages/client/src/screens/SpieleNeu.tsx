@@ -51,7 +51,7 @@ interface Kategorie {
 }
 
 const KATEGORIEN: readonly Kategorie[] = [
-  { id: 'wuerfel', titel: 'Würfelspiele', einzahl: 'Würfelspiel', spiele: ['wuerfelglanz'], icon: <><rect x="4" y="4" width="16" height="16" rx="4" /><circle cx="8" cy="8" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="16" cy="16" r="1" /></> },
+  { id: 'wuerfel', titel: 'spielwahl.kategorie.wuerfel', einzahl: 'spielwahl.einzahl.wuerfel', spiele: ['wuerfelglanz'], icon: <><rect x="4" y="4" width="16" height="16" rx="4" /><circle cx="8" cy="8" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="16" cy="16" r="1" /></> },
   {
     id: 'karten',
     titel: 'spielwahl.kategorie.karten',
@@ -139,7 +139,7 @@ function KategorieZeichen({ id }: { id: string }): React.JSX.Element {
 export function chipsFuer(spielbar: readonly string[], app: boolean, baldAnzahl: number): readonly { id: string; titel: string }[] {
   // Mit Kalender (App) fehlen Arenen, BroRemote und „Kommt bald“, bis ihr Tuerchen aufgeht.
   const belegt = KATEGORIEN.filter((k) => (k.id === 'denken' && imKalender('ice-clash')) || spielbar.some((id) => k.spiele.includes(id)));
-  const chips = [...(broSpieleFrei().length > 0 ? [{ id: 'broremote', titel: 'BroRemote' }] : []), ...belegt.map((k) => ({ id: k.id, titel: k.id === 'trink' ? 'Partykiste' : t(k.titel) }))];
+  const chips = [...(broSpieleFrei().length > 0 ? [{ id: 'broremote', titel: 'BroRemote' }] : []), ...belegt.map((k) => ({ id: k.id, titel: k.id === 'trink' ? t('game.partykiste') : t(k.titel) }))];
   return app && !kalenderAktiv() && baldAnzahl > 0 ? [...chips, { id: 'bald', titel: t('spielwahl.kategorie.bald') }] : chips;
 }
 
@@ -587,9 +587,9 @@ export function SpieleNeu({
           if ((liste.length === 0 && !arenen && !mitSchwimmen && !mitRaid && !mitRoyale && !mitSchuhkarton) || !zeige(k.id)) return null;
           if (k.id === 'trink') {
             const party = liste[0]!;
-            return <section className="hb-blk" key={k.id}><h2 className="hb-ab"><Symbol>{k.icon}</Symbol>Partykiste</h2>
-              {filter === 'trink' && <button className="hb-chip" onClick={() => setFilter('alle')}>‹ Alle Spiele</button>}
-              <div className="hb-reihe"><button className="hb-sk" onClick={() => filter === 'trink' ? onPick(party.id) : setFilter('trink')}><span className="hb-sk-bild" style={{backgroundImage:`url(${bannerFuer(party.id)})`}}/><strong>{t(party.nameKey)}</strong><small>{filter === 'trink' ? 'Gemischte Runde' : `${EINZELSPIELE.length} Minispiele`}</small></button>
+            return <section className="hb-blk" key={k.id}><h2 className="hb-ab"><Symbol>{k.icon}</Symbol>{t('game.partykiste')}</h2>
+              {filter === 'trink' && <button className="hb-chip" onClick={() => setFilter('alle')}>{t('spielwahl.alleSpiele')}</button>}
+              <div className="hb-reihe"><button className="hb-sk" onClick={() => filter === 'trink' ? onPick(party.id) : setFilter('trink')}><span className="hb-sk-bild" style={{backgroundImage:`url(${bannerFuer(party.id)})`}}/><strong>{t(party.nameKey)}</strong><small>{filter === 'trink' ? t('spielwahl.gemischteRunde') : tf('spielwahl.minispiele', { n: EINZELSPIELE.length })}</small></button>
               {filter === 'trink' && EINZELSPIELE.map(m => <button className="hb-sk" key={m} data-pk-einzel={m} onClick={() => onPick(einzelKennung(m))}><span className="hb-sk-bild" style={{backgroundImage:`url(${bannerFuer(einzelKennung(m))})`}}/><strong>{einzelName(m)}</strong><small>{tf('spielwahl.spieler',{spanne:sitzSpanne(party.seatCounts)})}</small></button>)}
               </div></section>;
           }
@@ -600,10 +600,10 @@ export function SpieleNeu({
                 {t(k.titel)}
                 <span className="hb-ab-zusatz">{liste.length + Number(mitSchwimmen) + Number(mitRaid) + Number(mitRoyale) + Number(mitSchuhkarton) + (arenen ? 2 : 0)}</span>
               </h2>
-              <div className="hb-reihe">{mitRaid && <a className="hb-sk" data-raid href="/raid/" style={{textDecoration:'none',color:'inherit'}}><span className="hb-sk-bild" style={{backgroundImage:'url(/raid/titel.webp)'}}/><strong>Göttingen Raid</strong><small>1–24 · Prototyp</small></a>}{mitRoyale && <a className="hb-sk" data-royale href="/raid/br.html" style={{textDecoration:'none',color:'inherit'}}><span className="hb-sk-bild" style={{backgroundImage:'url(/raid/br-titel.webp)'}}/><strong>Göttingen Battle Royale</strong><small>1–10 · Prototyp</small></a>}{mitSchuhkarton && <a className="hb-sk" data-schuhkarton href="/schuhkarton" style={{textDecoration:'none',color:'inherit'}}><span className="hb-sk-bild" style={{backgroundImage:'url(/schuhkarton/titel.svg)'}}/><strong>{t('schuhkarton.titel')}</strong><small>1–4 · {t('spielwahl.zusatz.schuhkarton')}</small></a>}{arenen && <a className="hb-sk" href="/ice-clash" style={{textDecoration:'none',color:'inherit'}}><span className="hb-sk-bild" style={{backgroundImage:'url(/ice-clash/titel.webp)'}}/><strong>Bro Ice Clash</strong><small>2–4 · Geheime Züge</small></a>}{arenen && <a className="hb-sk" href="/tanks-online" style={{textDecoration:'none',color:'inherit'}}><span className="hb-sk-bild" style={{backgroundImage:'url(/broremote/ausbau/tanks.webp)'}}/><strong>BroTanks Online</strong><small>{tf('spielwahl.spieler', { spanne: '2–4' })}</small></a>}{liste.map(karte)}{mitSchwimmen && (
+              <div className="hb-reihe">{mitRaid && <a className="hb-sk" data-raid href="/raid/" style={{textDecoration:'none',color:'inherit'}}><span className="hb-sk-bild" style={{backgroundImage:'url(/raid/titel.webp)'}}/><strong>Göttingen Raid</strong><small>{tf('spielwahl.prototyp', { spanne: '1–24' })}</small></a>}{mitRoyale && <a className="hb-sk" data-royale href="/raid/br.html" style={{textDecoration:'none',color:'inherit'}}><span className="hb-sk-bild" style={{backgroundImage:'url(/raid/br-titel.webp)'}}/><strong>Göttingen Battle Royale</strong><small>{tf('spielwahl.prototyp', { spanne: '1–10' })}</small></a>}{mitSchuhkarton && <a className="hb-sk" data-schuhkarton href="/schuhkarton" style={{textDecoration:'none',color:'inherit'}}><span className="hb-sk-bild" style={{backgroundImage:'url(/schuhkarton/titel.svg)'}}/><strong>{t('schuhkarton.titel')}</strong><small>1–4 · {t('spielwahl.zusatz.schuhkarton')}</small></a>}{arenen && <a className="hb-sk" href="/ice-clash" style={{textDecoration:'none',color:'inherit'}}><span className="hb-sk-bild" style={{backgroundImage:'url(/ice-clash/titel.webp)'}}/><strong>Bro Ice Clash</strong><small>{tf('spielwahl.geheimeZuege', { spanne: '2–4' })}</small></a>}{arenen && <a className="hb-sk" href="/tanks-online" style={{textDecoration:'none',color:'inherit'}}><span className="hb-sk-bild" style={{backgroundImage:'url(/broremote/ausbau/tanks.webp)'}}/><strong>BroTanks Online</strong><small>{tf('spielwahl.spieler', { spanne: '2–4' })}</small></a>}{liste.map(karte)}{mitSchwimmen && (
                 <button className="hb-sk" onClick={() => onSolo('schwimmen')}>
                   <span className="hb-sk-bild" style={{ backgroundImage: 'url(/kartentisch/schwimmen/abend-am-see.webp)', backgroundSize: 'cover', backgroundPosition: '78% center' }}/>
-                  <strong>Schwimmen</strong><small>{tf('spielwahl.spieler', { spanne: '2–9' })}</small>
+                  <strong>{t('game.schwimmen')}</strong><small>{tf('spielwahl.spieler', { spanne: '2–9' })}</small>
                 </button>
               )}</div>
             </section>
@@ -619,13 +619,13 @@ export function SpieleNeu({
           </section>
         )}
 
-        {zeige('echtzeit') && imKalender('ice-clash') && <section className="hb-blk"><h2 className="hb-ab">Online-Arena</h2><div className="hb-reihe"><a className="hb-sk" href="/ice-clash"><span className="hb-sk-bild" style={{backgroundImage:'url(/ice-clash/titel.webp)'}}/><strong>Bro Ice Clash</strong><small>2–4 Spieler</small></a><a className="hb-sk" href="/tanks-online" style={{textDecoration:'none',color:'inherit'}}><span className="hb-sk-bild" style={{backgroundImage:'url(/broremote/ausbau/tanks.webp)'}}/><strong>BroTanks Online</strong><small>{tf('spielwahl.spieler', { spanne: '2–4' })}</small></a></div></section>}
+        {zeige('echtzeit') && imKalender('ice-clash') && <section className="hb-blk"><h2 className="hb-ab">{t('spielwahl.deine.arena')}</h2><div className="hb-reihe"><a className="hb-sk" href="/ice-clash"><span className="hb-sk-bild" style={{backgroundImage:'url(/ice-clash/titel.webp)'}}/><strong>Bro Ice Clash</strong><small>{tf('spielwahl.spieler', { spanne: '2–4' })}</small></a><a className="hb-sk" href="/tanks-online" style={{textDecoration:'none',color:'inherit'}}><span className="hb-sk-bild" style={{backgroundImage:'url(/broremote/ausbau/tanks.webp)'}}/><strong>BroTanks Online</strong><small>{tf('spielwahl.spieler', { spanne: '2–4' })}</small></a></div></section>}
         {zeige('solo') && soloDa && <section className="hb-blk"><h2 className="hb-ab">{t('spielwahl.allein')}</h2><div className="hb-reihe">
-          {!inApp && mitProSubway && <button className="hb-sk" onClick={() => onSolo('prosubway')}><span className="hb-sk-bild" style={{backgroundImage:'url(/hub/banner-prosubway.webp)'}}/><strong>{t('modus.prosubway')}</strong><small>Solo</small></button>}
-          {mitManufaktur && <button className="hb-sk" onClick={() => onSolo('kartenmanufaktur')}><span className="hb-sk-bild" style={{backgroundImage:'url(/manufaktur/werkstatt-hero.webp)'}}/><strong>Kartenmanufaktur</strong><small>Solo</small></button>}
-          {mitFlyingbro && <button className="hb-sk" onClick={() => onSolo('flyingbro')}><span className="hb-sk-bild" style={{backgroundImage:'url(/flyingbro/bro-pelle-flug.webp)',backgroundSize:'contain',backgroundRepeat:'no-repeat'}}/><strong>Flying Bro</strong><small>Solo</small></button>}
-          {mitBrowort && <button className="hb-sk" onClick={() => onSolo('browort')}><span className="hb-sk-bild" style={{backgroundImage:'url(/hub/browort-icon.webp)'}}/><strong>Browort</strong><small>Solo</small></button>}
-          {mitBrosiedler && <button className="hb-sk" data-solo="brosiedler" onClick={() => onSolo('brosiedler')}><span className="hb-sk-bild" style={{backgroundImage:'url(/brosiedler/titel.webp)'}}/><strong>Brosiedler</strong><small>Solo</small></button>}
+          {!inApp && mitProSubway && <button className="hb-sk" onClick={() => onSolo('prosubway')}><span className="hb-sk-bild" style={{backgroundImage:'url(/hub/banner-prosubway.webp)'}}/><strong>{t('modus.prosubway')}</strong><small>{t('spielwahl.deine.solo')}</small></button>}
+          {mitManufaktur && <button className="hb-sk" onClick={() => onSolo('kartenmanufaktur')}><span className="hb-sk-bild" style={{backgroundImage:'url(/manufaktur/werkstatt-hero.webp)'}}/><strong>Kartenmanufaktur</strong><small>{t('spielwahl.deine.solo')}</small></button>}
+          {mitFlyingbro && <button className="hb-sk" onClick={() => onSolo('flyingbro')}><span className="hb-sk-bild" style={{backgroundImage:'url(/flyingbro/bro-pelle-flug.webp)',backgroundSize:'contain',backgroundRepeat:'no-repeat'}}/><strong>Flying Bro</strong><small>{t('spielwahl.deine.solo')}</small></button>}
+          {mitBrowort && <button className="hb-sk" onClick={() => onSolo('browort')}><span className="hb-sk-bild" style={{backgroundImage:'url(/hub/browort-icon.webp)'}}/><strong>Browort</strong><small>{t('spielwahl.deine.solo')}</small></button>}
+          {mitBrosiedler && <button className="hb-sk" data-solo="brosiedler" onClick={() => onSolo('brosiedler')}><span className="hb-sk-bild" style={{backgroundImage:'url(/brosiedler/titel.webp)'}}/><strong>Brosiedler</strong><small>{t('spielwahl.deine.solo')}</small></button>}
         </div></section>}
 
         {/* Der Bock ist seit dem 28.11.2026 spielbar — dann auf Webseite UND in

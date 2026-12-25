@@ -93,4 +93,6 @@ export default {
   // Auge am Passwortfeld (PasswortFeld.tsx)
   'passwort.verbergen': 'Zeichen verbergen',
   'passwort.anzeigen': 'Zeichen anzeigen',
+  'startbild.bereit': 'Bereit für deine nächste Runde',
+  'startbild.vorbereitet': 'Deine Spiele werden vorbereitet',
 } satisfies Woerterbuch;

@@ -142,4 +142,19 @@ export default {
   'auswahl.filter': 'Filter',
   'inhaltspaket.gesperrt': 'Not unlocked',
   'inhaltspaket.imShop': '{preis} coins · See the shop: “Game Packs”',
+
+  // Spieleseite: Reihen ohne eigenes Modul
+  'spielwahl.kategorie.wuerfel': 'Dice games',
+  'spielwahl.einzahl.wuerfel': 'Dice game',
+  'spielwahl.alleSpiele': '‹ All games',
+  'spielwahl.gemischteRunde': 'Mixed round',
+  'spielwahl.minispiele': '{n} minigames',
+  'spielwahl.prototyp': '{spanne} · Prototype',
+  'spielwahl.geheimeZuege': '{spanne} · Secret moves',
+
+  // Kartenmotive von Bro Bluff im Album
+  'sammlung.brobluff.krone': 'Crown',
+  'sammlung.brobluff.anker': 'Anchor',
+  'sammlung.brobluff.diamant': 'Diamond',
+  'sammlung.brobluff.joker': 'Joker',
 } satisfies Woerterbuch;

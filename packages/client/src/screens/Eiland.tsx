@@ -541,7 +541,7 @@ export function Eiland({
         fuss={
           <>
             <button type="button" className="hb-kn is-blau is-breit" onClick={brichSucheAb}>
-              Abbrechen
+              {t('eiland.abbrechen')}
             </button>
             {spielerZeile}
           </>
@@ -681,7 +681,7 @@ export function Eiland({
         fuss={
           <>
             <button type="button" className="hb-kn is-blau is-breit" onClick={brichAb}>
-              Abbrechen
+              {t('eiland.abbrechen')}
             </button>
             {spielerZeile}
           </>

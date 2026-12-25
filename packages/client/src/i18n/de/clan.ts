@@ -156,4 +156,5 @@ export default {
   'clanchat.senden': 'Senden',
   'clanchat.geloescht': 'Nachricht gelöscht',
   'clanchat.loeschen.aria': 'Nachricht löschen',
+  'clan.clanwort': 'Clanwort',
 } satisfies Woerterbuch;

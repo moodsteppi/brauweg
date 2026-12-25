@@ -120,4 +120,18 @@ export default {
   // Kart-Startblatt am Rechner (PcSteuerung.tsx): beide Lenkrichtungen in einer Zeile
   'tasten.kart.lenken': 'Steering',
   'tasten.name.steuerkreuz': 'D-pad',
+
+  // Monat im Spielerprofil („Dabei seit Oktober 2026")
+  'spielerprofil.monat.1': 'January',
+  'spielerprofil.monat.2': 'February',
+  'spielerprofil.monat.3': 'March',
+  'spielerprofil.monat.4': 'April',
+  'spielerprofil.monat.5': 'May',
+  'spielerprofil.monat.6': 'June',
+  'spielerprofil.monat.7': 'July',
+  'spielerprofil.monat.8': 'August',
+  'spielerprofil.monat.9': 'September',
+  'spielerprofil.monat.10': 'October',
+  'spielerprofil.monat.11': 'November',
+  'spielerprofil.monat.12': 'December',
 } satisfies Woerterbuch;
