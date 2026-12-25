@@ -284,6 +284,11 @@ describe('Freiblick', () => {
       expect(bleibt(new Vector3(12 - x, 0, 6 - z)), `Boden, Blick ${gier}`).toBe(true);
       // Dicht vor der Figur genauso wie dicht vor der Kamera.
       for (const m of [0.5, 2.5]) expect(bleibt(new Vector3(12 - x * m, 1, 6 - z * m)), `${m} m davor, Blick ${gier}`).toBe(false);
+      // Weit hinaufgeschaut steht die Kamera 0,3 m über dem Boden. Die Grenze lag einmal genau darauf, und er löste sich in Punkte auf.
+      k.position.y = 0.3; k.lookAt(12, 1.1, 6);
+      f.stelle(k, { x: 12, y: 0, z: 6 }, 800, 400);
+      expect(bleibt(new Vector3(12 - x * 2, 0.03, 6 - z * 2)), `Boden von unten, Blick ${gier}`).toBe(true);
+      expect(bleibt(new Vector3(12 - x * 2, 1, 6 - z * 2)), `Kiste von unten, Blick ${gier}`).toBe(false);
     }
   });
   it('steht auch in einem Stoff nur einmal, der seinen schon hergerichteten Grundstoff aufruft', () => {

@@ -135,7 +135,8 @@ export class Freiblick {
     f.set(this.v.x, this.v.y, this.v.z, schwebt ? 0.01 : 0.36);
     this.v.set(0, 1, 0).transformDirection(kamera.matrixWorldInverse);
     // Der Boden unter den Füßen bleibt. Schaut die Kamera von unten herauf, zählt ihre eigene Höhe.
-    this.u.uFreiOben.value.set(this.v.x, this.v.y, this.v.z, schwebt ? -1e4 : Math.min(fuss.y + 0.06 - kamera.position.y, -0.3));
+    // Sie steht dann genau 0,3 m (`LUFT` in kamera.ts) über ihm: Eine Grenze bei 0,3 überließ ihn der Rundung, und er zerfiel in Punkte.
+    this.u.uFreiOben.value.set(this.v.x, this.v.y, this.v.z, schwebt ? -1e4 : Math.min(fuss.y + 0.06 - kamera.position.y, -0.22));
     // Sind beide im Karton, steht nie eine Wand zwischen ihnen. Von draußen muss der Blick durch sie hindurch; dann zählt die feste Stelle in der Mitte.
     const drin = innen(kamera.position) && innen(fuss), mitte = (INNEN.x0 + INNEN.x1) / 2;
     this.v.set(1, 0, 0).transformDirection(kamera.matrixWorldInverse).multiplyScalar(+drin);
