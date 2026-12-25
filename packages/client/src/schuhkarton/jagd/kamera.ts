@@ -5,8 +5,8 @@
  * Klettern nach oben. Plattformen halten sie nicht auf; was zwischen ihr und der Figur steht, blendet `freiblick.ts` aus.
  * Alien: folgt der Hand mit rund 15 m Bildbreite, herausgezoomt zeigt sie die ganze Arena.
  */
-import { EBENE, FEST, flaecheUnter, INNEN, klemme, liegtUeber, TISCH } from '@brauweg/schuhkarton-kern/jagd/arena';
-import type { Punkt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { EBENE, FEST, flaecheUnter, hoeheAuf, INNEN, klemme, liegtUeber, TISCH } from '@brauweg/schuhkarton-kern/jagd/arena';
+import type { Flaeche, Punkt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { MENSCH } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 export interface Kameralage {
@@ -141,7 +141,8 @@ export class Menschkamera {
     this.ruhe = 0;
   }
 
-  bild(dt: number, f: Figurenlage): Kameralage & { figurZeigen: boolean } {
+  /** `gebaut`: die Flächen der Bauwerke, siehe `gebaut.ts`. */
+  bild(dt: number, f: Figurenlage, gebaut: readonly Flaeche[] = []): Kameralage & { figurZeigen: boolean } {
     this.ruhe += dt;
     // Es fängt weich an, sonst risse es den Blick genau in dem Moment herum, in dem man ihn hingestellt hat.
     const frei = klemme((this.ruhe - RUHE) / 0.6, 0, 1);
@@ -154,7 +155,7 @@ export class Menschkamera {
     const soll = { x: f.x, y: f.y + AUGE + 0.35 * this.klettern, z: f.z };
     const b = this.blick;
     const sofort = !b || Math.hypot(soll.x - b.x, soll.y - b.y, soll.z - b.z) > 4;
-    if (sofort || !b) { this.blick = soll; this.boden = this.bodenUnter(f, soll); } else {
+    if (sofort || !b) { this.blick = soll; this.boden = this.bodenUnter(f, soll, gebaut); } else {
       b.x = naehere(b.x, soll.x, 18, dt);
       b.z = naehere(b.z, soll.z, 18, dt);
       // Die Höhe folgt träger: Beim Hüpfen soll die Figur springen und nicht das Zimmer.
@@ -182,7 +183,7 @@ export class Menschkamera {
     const l = this.laenge, ort = { x: auge.x - r.x * l, y: auge.y - r.y * l, z: auge.z - r.z * l };
     // Mit dem Rücken zur Wand steigt sie, statt der Figur in den Nacken zu kriechen.
     ort.y += (1 - l / ABSTAND) * 0.9;
-    this.boden = naehere(this.boden, this.bodenUnter(f, ort), 12, dt);
+    this.boden = naehere(this.boden, this.bodenUnter(f, ort, gebaut), 12, dt);
     ort.y = Math.max(ort.y, this.boden + LUFT);
     this.bremse(ort, sofort ? Infinity : ORTSTEMPO * dt + gewischt * ABSTAND);
 
@@ -227,8 +228,13 @@ export class Menschkamera {
   }
 
   /** Worunter sie nicht darf: die Fläche, auf der die Figur steht, sonst schaute sie von unten durch deren Pappe. */
-  private bodenUnter(f: Figurenlage, ort: Punkt): number {
-    return flaecheUnter(ort.x, ort.z, f.amBoden ? f.y + 0.2 : Math.min(f.y, this.boden) + 0.2)?.y ?? EBENE.e0;
+  private bodenUnter(f: Figurenlage, ort: Punkt, gebaut: readonly Flaeche[]): number {
+    const grenze = f.amBoden ? f.y + 0.2 : Math.min(f.y, this.boden) + 0.2;
+    // Bei einer Rampe zählt die Höhe an dieser Stelle: Ihr `y` ist eine Kante, an ihrem Fuß also womöglich die obere.
+    const unter = flaecheUnter(ort.x, ort.z, grenze, gebaut), boden = unter ? hoeheAuf(unter, ort.x, ort.z) : EBENE.e0;
+    // Ein Dach ist kleiner als der Abstand der Kamera: Sie hängt neben der Kante und sähe von dort die Pappe von unten.
+    const steht = flaecheUnter(f.x, f.z, grenze, gebaut);
+    return steht?.bauwerk !== undefined && !steht.schraege ? Math.max(boden, steht.y) : boden;
   }
 }
 
@@ -300,17 +306,33 @@ const zwischen = (w: number, a: number, b: number): number => (a > b ? (a + b) /
 const HOEHEN = [...new Set(FEST.map((f) => f.y))].sort((a, b) => b - a);
 /**
  * Worauf ein Sehstrahl zuerst trifft, als Ort für die Hand. Von oben nach unten: Wer auf die Plattform zeigt, meint die
- * Plattform und nicht den Boden dahinter, den eine einzige Ebene bei y = 0 träfe.
+ * Plattform und nicht den Boden dahinter, den eine einzige Ebene bei y = 0 träfe. Aus demselben Grund zählen die Bauwerke mit
+ * (`gebaut`): Unter einem Pappdach läge der Boden über einen Meter daneben, und so weit greift die Hand nicht.
  */
-export function strahlAufArena(ort: Punkt3, r: Punkt3): Punkt | null {
+export function strahlAufArena(ort: Punkt3, r: Punkt3, gebaut: readonly Flaeche[] = []): Punkt | null {
   if (r.y > -1e-3) return null;
+  let nah = Infinity, treffer: Punkt | null = null;
+  for (const f of gebaut) {
+    const t = wegBis(f, ort, r), x = ort.x + r.x * t, z = ort.z + r.z * t;
+    if (t > 0 && t < nah && liegtUeber(f, x, z)) { nah = t; treffer = { x, z }; }
+  }
   let boden: Punkt | null = null;
   for (const h of HOEHEN) {
     const t = (h - ort.y) / r.y;
     if (t <= 0) continue;
+    // Weiter unten kann nur noch kommen, was hinter dem Bauwerk liegt.
+    if (t >= nah) return treffer;
     const x = ort.x + r.x * t, z = ort.z + r.z * t;
     if (h > EBENE.e0 && FEST.some((f) => f.y === h && liegtUeber(f, x, z))) return { x, z };
     boden = { x, z };
   }
+  if (treffer) return treffer;
   return boden && { x: klemme(boden.x, TISCH.x0, TISCH.x1), z: klemme(boden.z, TISCH.z0, TISCH.z1) };
+}
+
+/** Wie weit es entlang des Strahls bis zur Oberseite ist, auch zu einer schrägen; `Infinity`, wenn er sie nicht von oben trifft. */
+function wegBis(f: Flaeche, ort: Punkt3, r: Punkt3): number {
+  const s = f.schraege, laengs = s?.achse ?? 'x', m = s ? (s.y1 - f.y) / (s.achse === 'x' ? f.b : f.t) : 0;
+  const mitte = s ? (f.y + s.y1) / 2 : f.y, sinkt = r.y - m * r[laengs];
+  return sinkt < -1e-3 ? (mitte + m * (ort[laengs] - f[laengs]) - ort.y) / sinkt : Infinity;
 }

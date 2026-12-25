@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { menschSchritt, neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
+import { DT, MENSCH } from '@brauweg/schuhkarton-kern/jagd/werte';
+
 import { alienEingabe, GREIFEN_MS, UEBER_DEM_FINGER, type AlienEingabe, type Zeiger } from './alien';
 import { menschEingabe, type MenschEingabe } from './mensch';
 
@@ -44,13 +47,24 @@ describe('Mensch', () => {
     expect(e.richtung()).toEqual({ rechts: 0, vor: 0 });
   });
 
+  it('schon bei 16 % Ausschlag geht die Figur: Hinter der Totzone des Sticks liegt keine zweite', () => {
+    zeiger('pointerdown', 1, 100, 200);
+    zeiger('pointermove', 1, 100, 200 - 52 * 0.16);
+    const { rechts, vor } = e.richtung(), umfeld = { flaechen: [], kletterstellen: [], voll: [], schuettelt: false };
+    const { figur } = menschSchritt(neueLauffigur({ x: 9, y: 0, z: 7.5 }), { x: rechts, z: vor, springen: false }, umfeld, DT);
+    expect(figur.tempo).toBeGreaterThan(0);
+    expect(figur.tempo).toBeLessThan(MENSCH.tempo * 0.25);
+    zeiger('pointermove', 1, 100, 100);
+    expect(e.richtung().vor).toBeCloseTo(1);
+  });
+
   it('läuft hinter dem Totpunkt sanft an', () => {
     zeiger('pointerdown', 1, 100, 200);
     zeiger('pointermove', 1, 105, 200);
     expect(Math.hypot(e.richtung().rechts, e.richtung().vor)).toBe(0);
     zeiger('pointermove', 1, 112, 200);
-    expect(e.richtung().rechts).toBeGreaterThan(0);
-    expect(e.richtung().rechts).toBeLessThan(0.2);
+    expect(e.richtung().rechts).toBeGreaterThan(MENSCH.eingabeTot);
+    expect(e.richtung().rechts).toBeLessThan(0.25);
   });
 
   it('WASD schräg ist nicht schneller, und Tasten der Anzeige gehen durch', () => {

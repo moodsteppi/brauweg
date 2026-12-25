@@ -1,8 +1,8 @@
 /** Stellt die Menschen hin: Ort, Haltung, was sie tragen, was sie zeigen. Regeln kennt diese Datei keine. */
 import { Group, type Object3D } from 'three';
 
-import { flaecheUnter, KLETTERSTELLEN } from '@brauweg/schuhkarton-kern/jagd/arena';
-import type { GrossTeil, KletterArt, MenschId, MenschSicht, MenschZustand, Sicht, Zeichen } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { flaecheUnter, hoeheAuf, KLETTERSTELLEN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import type { Flaeche, GrossTeil, KletterArt, MenschId, MenschSicht, MenschZustand, Sicht, Zeichen } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { MENSCH } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import type { MenschZustandsname, Zeichenname } from '../modelle/mensch';
@@ -59,9 +59,9 @@ export class Figuren {
 
   /**
    * `haelt`: Das Alien hat sie in der Hand, dann bestimmt dessen Hand den Ort. `schub` ist, wie weit der vorhergesagte Zug
-   * vor dem angezeigten steht; wer mitfährt, muss mit.
+   * vor dem angezeigten steht; wer mitfährt, muss mit. `gebaut` sind die Flächen der Bauwerke, auf die ein Schatten fallen kann.
    */
-  stelle(b: Ablaufbild, dt: number, haelt: (id: number) => boolean, artVon: (id: string) => KletterArt, schub: (x: number, y: number, z: number) => { x: number; z: number } | null, eigeneZeigen: boolean): void {
+  stelle(b: Ablaufbild, dt: number, haelt: (id: number) => boolean, artVon: (id: string) => KletterArt, schub: (x: number, y: number, z: number) => { x: number; z: number } | null, eigeneZeigen: boolean, gebaut: readonly Flaeche[] = []): void {
     this.flecken.length = 0;
     const ich = b.neu.ich.mensch;
     for (const [id, f] of this.liste) {
@@ -95,7 +95,8 @@ export class Figuren {
       f.modell.aktualisieren(dt);
 
       if (gruppe.visible && !glas) {
-        const p = inHand ? null : gruppe.position, y = p && (l.amBoden ? p.y : flaecheUnter(p.x, p.z, p.y + 0.1)?.y ?? 0);
+        const p = inHand ? null : gruppe.position, unter = p && !l.amBoden ? flaecheUnter(p.x, p.z, p.y + 0.1, gebaut) : null;
+        const y = p && (l.amBoden ? p.y : unter ? hoeheAuf(unter, p.x, p.z) : 0);
         // Je höher der Sprung, desto kleiner der Fleck: Daran sieht man, wie weit es hinabgeht.
         if (p && y !== null) this.flecken.push([p.x, y, p.z, 0.8 * Math.max(0.45, 1 - (p.y - y) * 0.16)]);
       }

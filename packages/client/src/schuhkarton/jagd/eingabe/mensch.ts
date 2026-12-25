@@ -4,6 +4,8 @@
  * (oberflaeche/tasten.ts); hörten beide darauf, spränge die Figur zweimal und das Baurad ginge auf und sofort wieder zu.
  */
 
+import { MENSCH } from '@brauweg/schuhkarton-kern/jagd/werte';
+
 /** Weg des Daumens bis zum vollen Tempo, in CSS-Pixeln. */
 const AUSSCHLAG = 52;
 const TOTPUNKT = 0.14;
@@ -42,8 +44,9 @@ export function menschEingabe(flaeche: HTMLElement, z: MenschZiele): MenschEinga
     const dx = (e.clientX - lauf!.x) / AUSSCHLAG, dy = (e.clientY - lauf!.y) / AUSSCHLAG;
     const l = Math.hypot(dx, dy), f = l > 1 ? 1 / l : 1;
     knauf.style.transform = `translate(${(dx * f * 50).toFixed(1)}%, ${(dy * f * 50).toFixed(1)}%)`;
-    // Hinter dem Totpunkt von null an, sonst springt die Figur mit dem ersten Ausschlag los.
-    const kraft = l < TOTPUNKT ? 0 : (Math.min(1, l) - TOTPUNKT) / (1 - TOTPUNKT) / l;
+    // Hinter dem Totpunkt beginnt es dort, wo der Kern zuhört, und nicht bei null: Was unter `eingabeTot` liegt, verwirft er,
+    // und der Daumen müsste erst durch eine zweite Totzone.
+    const kraft = l < TOTPUNKT ? 0 : (MENSCH.eingabeTot + ((1 - MENSCH.eingabeTot) * (Math.min(1, l) - TOTPUNKT)) / (1 - TOTPUNKT)) / l;
     lauf!.rechts = dx * kraft;
     lauf!.vor = -dy * kraft;
   };
