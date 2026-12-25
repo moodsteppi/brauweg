@@ -185,6 +185,9 @@ describe.each(GUETEN)('Arenamodell in Güte %s', (guete) => {
     expect(new Set(KLETTERSTELLEN.map((w) => w.art))).toEqual(new Set(['leiter', 'netz']));
     for (const w of KLETTERSTELLEN) {
       const h = w.y1 - w.y0, netz = w.art === 'netz', halb = w.breite / 2;
+      // Auch in der richtigen Richtung: Die Figur blickt zur Wand, zurück heißt von ihr weg.
+      const blick = (w.viertel * Math.PI) / 2, [x, z] = weltAus(w, 0, KLETTERN.abstand), rueck = griffversatz(blick);
+      expect(Math.hypot(x + rueck.x + Math.sin(blick) * KLETTERABSTAND - w.x, z + rueck.z + Math.cos(blick) * KLETTERABSTAND - w.z), w.id).toBeLessThan(1e-6);
       const hier = alle.map((p) => alsStelle(w, p)).filter((p) => p.y > 0.1 && p.y < h + 0.1 && p.z > -0.075 && p.z < 0.6);
       // Die Enden der Sprossen stehen seitlich über, dort liegt nichts anderes.
       const enden = hier.filter((p) => Math.abs(p.x) > halb + (netz ? 0.045 : 0.03) && Math.abs(p.x) < halb + (netz ? 0.25 : 0.08)), stufen = haeufe(enden);
