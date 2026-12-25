@@ -1,13 +1,13 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 
-import { BAUMASS, grundriss, hoeheAuf, HANDSTART, INNEN, TISCH } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { BAUMASS, grundriss, hoeheAuf, HANDSTART, INNEN, KLETTERSTELLEN, TISCH } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { menschSchritt, neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { beitragVon } from '@brauweg/schuhkarton-kern/jagd/bauwerke';
 import type { BauOrt, BauwerkArt, Flaeche } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { DT as TAKT } from '@brauweg/schuhkarton-kern/jagd/werte';
 
-import { Alienkamera, BILDBREITE, freierWeg, kurz, Menschkamera, richtungAus, stickZuWelt, strahlAufArena, type Figurenlage, type Kameralage } from './kamera';
+import { Alienkamera, BILDBREITE, freierWeg, haltVon, kurz, Menschkamera, richtungAus, stickZuWelt, strahlAufArena, type Figurenlage, type Kameralage } from './kamera';
 
 const DT = 1 / 60;
 /** So weit dreht ein Bildpunkt den Blick. */
@@ -589,6 +589,45 @@ describe('Kamera des Menschen', () => {
     const b = laufe(k, 3, (t) => ({ x: 5, y: Math.min(1.5, t), amBoden: false, klettert: true, wand: -Math.PI / 2 }));
     expect(b.neigung).toBeLessThan(-0.2);
     expect(b.gier).toBeCloseTo(-Math.PI / 2, 1);
+  });
+
+  /** Läuft mit gehaltenem Stick und der Bewegung des Kerns los und schreibt die Neigung jedes Bildes in Grad auf. */
+  const neigungen = (art: BauwerkArt | null, ort: BauOrt | null, start: { x: number; y: number; z: number }, blick: number, vor: 1 | -1, sekunden: number) => {
+    const flaechen = art && ort ? [...baue(art, ort)] : [], umfeld = { flaechen, kletterstellen: [], voll: [], schuettelt: false };
+    const k = new Menschkamera(), grad: number[] = [], halt = new Set<string>();
+    let f = neueLauffigur(start, blick);
+    k.neu(blick);
+    for (let i = 0; i < sekunden / DT; i++) {
+      const s = i < 30 ? 0 : vor;
+      if (i % 2 === 0) f = menschSchritt(f, { ...stickZuWelt(0, s, k.stickgier(0, s)), springen: false }, umfeld, TAKT).figur;
+      if (f.klettertAn) halt.add(f.klettertAn);
+      if (f.hochzug) halt.add(f.hochzug.auf);
+      const { x, y, z, winkel, tempo, amBoden } = f;
+      grad.push((k.bild(DT, { x, y, z, winkel, tempo, amBoden, ...haltVon(f, winkel, KLETTERSTELLEN) }, flaechen).neigung * 180) / Math.PI);
+    }
+    return { min: Math.min(...grad), max: Math.max(...grad), halt: [...halt] };
+  };
+  const DACH: BauOrt = { x: 3.8, y: 0, z: 7, viertel: 0, hoehe: 0 }, RAMPE: BauOrt = { x: 14.5, y: 0, z: 6.3, viertel: 3, hoehe: 2.5 };
+  /** `vorher`: So weit kippte der Blick in genau diesem Lauf, solange jeder kurze Halt als Klettern zählte. Ausgangslage sind 16 Grad. */
+  it.each([
+    { wo: 'rückwärts vom Pappdach, die Leiter nur gestreift', art: 'pappdach', ort: DACH, start: { x: 3.8, y: 1.7, z: 7 }, blick: 75, vor: -1, halt: 'leiter-links', vorher: -11 },
+    { wo: 'vom Pappdach über die Leiter auf E1', art: 'pappdach', ort: DACH, start: { x: 3.8, y: 1.7, z: 7 }, blick: -120, vor: 1, halt: 'e1-links', vorher: -10 },
+    { wo: 'vom Pappdach herunter an eine Kante', art: 'pappdach', ort: DACH, start: { x: 3.8, y: 1.7, z: 7 }, blick: 75, vor: 1, halt: 'moebel-3', vorher: -6 },
+    { wo: 'rückwärts von der Rampe über die Insel das Netz hinab', art: 'rampe', ort: RAMPE, start: { x: 14.9, y: 2.22, z: 6.3 }, blick: 120, vor: -1, halt: 'netz', vorher: -20 },
+    { wo: 'dasselbe schräger', art: 'rampe', ort: RAMPE, start: { x: 14.9, y: 2.22, z: 6.3 }, blick: 135, vor: -1, halt: 'netz', vorher: -20 },
+    { wo: 'rückwärts die Rampe hinab an die Leiter', art: 'rampe', ort: RAMPE, start: { x: 14.9, y: 2.22, z: 6.3 }, blick: -90, vor: -1, halt: 'leiter-rechts', vorher: -12 },
+  ] as const)('ein kurzer Halt kippt den Blick nicht nach oben: $wo (vorher bis $vorher Grad)', ({ art, ort, start, blick, vor, halt }) => {
+    const n = neigungen(art, ort, start, (blick * Math.PI) / 180, vor, 2.1);
+    // Ohne den Halt prüfte die Probe nichts.
+    expect(n.halt).toContain(halt);
+    expect(n.min).toBeGreaterThan(15.9);
+    // Hinab darf sie, wo eine Wand oder ein Dach hinter ihr steht, aber nur ein Stück.
+    expect(n.max).toBeLessThan(25);
+  });
+  it('eine ganze Leiter hinauf schaut sie weiter nach oben', () => {
+    const n = neigungen(null, null, { x: 5, y: 0, z: 6 }, -Math.PI / 2, 1, 3);
+    expect(n.halt).toEqual(['leiter-links', 'e1-links']);
+    expect(n.min).toBeLessThan(-15);
   });
 
   it('ein Sprung kommt im Bild gedämpft an', () => {

@@ -170,20 +170,28 @@ function bahnhof(k: Bastler, z: () => number): void {
   });
 }
 
-const RAD = 0.16, LOKMASSSTAB = 0.8;
+const RAD = 0.16, LOKMASSSTAB = 0.8, LOKBODEN = 0.04;
+/**
+ * Blick nach +z. Kessel aus einer Garnrolle, darüber wie ein Satteltank eine flache Schachtel, dahinter das Führerhaus aus einer
+ * Streichholzschachtel, vorn der Schlot aus einem Fingerhut.
+ *
+ * Tank und Dach enden beide in `LOKMASS.h`, denn dort steht der Kern überall auf der Lok. Ragte das Führerhaus höher, steckten die
+ * Beine im Dach; auf dem runden Kessel allein schwebten die Füße neben der Mitte. Nur der Schlot ragt heraus, möglichst weit vorn.
+ */
 function lok(k: Bastler, ecken: number): void {
-  // Blick nach +z. Kessel aus einer Garnrolle, Führerhaus aus einer Streichholzschachtel, Schlot ein Fingerhut.
+  const oben = (LOKMASS.h - LOKBODEN) / LOKMASSSTAB, dach = 0.07, tank = 0.17;
   k.bei(lage(0, 0.26, 0), () => k.quader(0.66, 0.12, 1.4, { farbe: FARBE.pflaume, muster: 'stift', linie: 1.1 }));
-  k.bei(lage(0, 0.66, -0.14, 0, Math.PI / 2), () => {
-    k.drehkoerper([[0, 0], [0.3, 0], [0.3, 0.74], [0.34, 0.76], [0.34, 0.86], [0, 0.86]], ecken, ROT);
+  k.bei(lage(0, 0.6, -0.14, 0, Math.PI / 2), () => {
+    k.drehkoerper([[0, 0], [0.3, 0], [0.3, 0.74], [0.33, 0.76], [0.33, 0.86], [0, 0.86]], ecken, ROT);
     for (const y of [0.22, 0.5]) k.bei(amBoden(0, y, 0), () => k.bogen(0, 0, 0.31, FARBE.creme, 2.4, 0, Math.PI * 2, ecken));
   });
-  k.bei(lage(0, 0.66, 0.725), () => { k.blatt(kreis(0.19, 10), { farbe: FARBE.lampe, licht: [0.5, 1], linie: 1.1 }); });
-  k.bei(lage(0, 0.38, -0.44), () => k.quader(0.7, 0.8, 0.5, { farbe: FARBE.blaugrau, muster: 'stift', linie: 1.2 }));
-  k.bei(lage(0, 1.18, -0.44), () => k.quader(0.84, 0.07, 0.66, { farbe: FARBE.senf, muster: 'stift', linie: 1.1 }));
-  for (const s of [-1, 1]) k.bei(lage(s * 0.352, 0.92, -0.44, s * Math.PI / 2), () => k.blatt(kreis(0.13, 8), { farbe: FARBE.creme, linie: 1 }));
-  k.bei(lage(0, 0.94, 0.42), () => {
-    k.drehkoerper([[0.1, 0], [0.11, 0.2], [0.19, 0.38], [0.14, 0.38], [0, 0.3]], 8, { farbe: FARBE.senf, linie: 1.1 });
+  k.bei(lage(0, 0.6, 0.725), () => { k.blatt(kreis(0.19, 10), { farbe: FARBE.lampe, licht: [0.5, 1], linie: 1.1 }); });
+  k.bei(lage(0, oben - tank, 0.305), () => k.quader(0.78, tank, 0.81, ROT));
+  k.bei(lage(0, 0.38, -0.44), () => k.quader(0.7, oben - dach - 0.38, 0.5, { farbe: FARBE.blaugrau, muster: 'stift', linie: 1.2 }));
+  k.bei(lage(0, oben - dach, -0.44), () => k.quader(0.84, dach, 0.66, { farbe: FARBE.senf, muster: 'stift', linie: 1.1 }));
+  for (const s of [-1, 1]) k.bei(lage(s * 0.352, 0.66, -0.44, s * Math.PI / 2), () => k.blatt(rechteck(0.28, 0.26, 0), { farbe: FARBE.creme, linie: 1 }));
+  k.bei(lage(0, oben - 0.01, 0.62), () => {
+    k.drehkoerper([[0.08, 0], [0.09, 0.2], [0.15, 0.38], [0.11, 0.38], [0, 0.3]], 8, { farbe: FARBE.senf, linie: 1.1 });
     for (const dreh of [0, Math.PI / 2]) k.bei(lage(0, 0.95, 0, dreh), () => k.fleck(FLECK.dampf, 0.4, 0.62, FARBE.creme, 0.75, 0.5));
   });
 }
@@ -306,7 +314,7 @@ export function baueNachschub({ guete, paeckchen: paeckchenzahl = 8, knoepfe: kn
   const wagenfarben = [FARBE.blaugrau, FARBE.blattgruen, FARBE.senf], tuecher = [FARBE.terrakotta, FARBE.pflaume, FARBE.creme];
   const zug = Array.from({ length: ZUG.wagen + 1 }, (_, i) => ({
     kasten: teil(`zug${i}`, () => {
-      if (i === 0) k.bei(lage(0, 0.04, 0).scale(new Vector3(LOKMASSSTAB, LOKMASSSTAB, LOKMASSSTAB)), () => lok(k, ecken)); else wagen(k, wagenfarben[i - 1]!);
+      if (i === 0) k.bei(lage(0, LOKBODEN, 0).scale(new Vector3(LOKMASSSTAB, LOKMASSSTAB, LOKMASSSTAB)), () => lok(k, ecken)); else wagen(k, wagenfarben[i - 1]!);
       k.bei(amBoden(0, 0.09, 0), () => k.fleck(FLECK.kasten, 0.6, i === 0 ? 0.75 : 0.6, FARBE.tinte, 0.55, 0.55));
     }),
     achsen: (i === 0 ? [0.34, -0.34] : [0.22, -0.22]).map((vor) => ({ vor, bone: teil(`achse${i}`, () => achse(k)) })),
