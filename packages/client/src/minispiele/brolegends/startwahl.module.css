@@ -244,6 +244,23 @@
   color: #fff4cf;
 }
 
+/* Schmales Handy hochkant (360 px): „0,72 s" braucht jeden Pixel des Kastens — die Karte gibt etwas Rand ab. */
+@media (orientation: portrait) and (max-width: 380px) {
+  .karte {
+    padding: 0 6px 8px;
+  }
+  .band {
+    margin: 0 -6px 5px;
+    padding: 4px 6px;
+  }
+  .zahlen {
+    gap: 3px;
+  }
+  .zahlen > span {
+    padding: 4px 0;
+  }
+}
+
 /* Quer am Handy: alle sechs nebeneinander, das Bild über dem Namen, alles knapper. */
 @media (orientation: landscape) {
   .karten {
@@ -283,6 +300,10 @@
   }
   .kopf p {
     font-size: 11px;
+  }
+  /* Engere Lücken: „LIGHTNING" hatte bei 667 px nur einen Pixel Luft neben der Taste. */
+  .karten {
+    gap: 5px;
   }
   .frist {
     width: 38px;

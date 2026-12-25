@@ -80,6 +80,8 @@
 .grundteile {
   grid-area: grund;
   display: grid;
+  /* Sonst wird die Spalte so breit wie der längste Name, und die Kacheln stehen rechts über. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 5px;
   align-content: start;
 }
@@ -334,7 +336,9 @@
   color: #b9a9e0;
 }
 .detailkopf .werte,
-.detailkopf p {
+.detailkopf p,
+/* Auch die Wirkarten: Sonst klebt ihre Zeile an den Werten darüber. */
+.detailkopf p + * {
   margin: 4px 0 0;
 }
 .passiv {
@@ -482,6 +486,9 @@
   .karten {
     grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
   }
+  .grundteil {
+    gap: 6px;
+  }
   .detailkopf h3 {
     font-size: 15px;
   }
@@ -576,7 +583,8 @@
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
-    padding-bottom: 8px;
+    /* Rechts Platz für das Zähl-Abzeichen an der Ecke, sonst ließe sich die Spalte seitlich wischen. */
+    padding: 0 4px 8px 0;
   }
   .detail {
     position: relative;
@@ -594,7 +602,7 @@
    breit genug für ihre Namen bleiben. */
 @media (orientation: landscape) and (max-height: 560px) and (max-width: 760px) {
   .markt {
-    grid-template-columns: 62px minmax(0, 1fr) minmax(210px, 250px);
+    grid-template-columns: 74px minmax(0, 1fr) minmax(210px, 250px);
     gap: 0 8px;
   }
   .grundteile > h3 {
@@ -766,6 +774,10 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   color: #cbbfe6;
+}
+/* `.marken` zielt auf das Feld der großen Karte; hier gibt es keins, und die Marken rutschten nach rechts. */
+.bauteil .marken {
+  grid-area: auto;
 }
 .bauteil > em {
   font-size: 11px;

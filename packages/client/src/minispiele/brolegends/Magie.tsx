@@ -23,6 +23,7 @@ import { gegenstandWirkarten } from './kern/wirkarten';
 import { STEINE_HOECHSTENS, STUFEN_REIHE, elementStand, hauptelement as hauptelementVon } from './elementstand';
 import { gegenstandMarken, gegenstandTipp } from './karteninfo';
 import { ziffern } from './kern/texte';
+import { trennbar } from './trennung';
 import { klang } from './klang';
 import { Siegel } from './Siegel';
 import { Tippschicht, Wertmarke, Wirkmarken, tipp } from './Tipp';
@@ -247,7 +248,7 @@ export function Haendler({ held, offen, onKaufe, onVerkaufe, onPosten, onZu, bre
               >
                 <Siegel gruppe="gegenstaende" name={ding.id} farbe={GOLD} groesse={breit ? 52 : 46} matt={!leistbar(nr)} />
                 <span className={ls.grundtext}>
-                  <b>{ding.name}</b>
+                  <b>{trennbar(ding.name)}</b>
                   <span className={ls.marken}>
                     {gegenstandMarken(ding).map((m) => (
                       <Wertmarke key={m.name} {...m} />
@@ -296,7 +297,7 @@ export function Haendler({ held, offen, onKaufe, onVerkaufe, onPosten, onZu, bre
                 >
                   <Siegel gruppe="gegenstaende" name={ding.id} farbe={f} groesse={breit ? 88 : 68} lebendig={an} />
                   <span className={ls.kartentext}>
-                    <b>{ding.name}</b>
+                    <b>{trennbar(ding.name)}</b>
                   </span>
                   {/* Auf einen Blick: Werte als Zeichen und Zahl, Wirkarten als Zeichen. Der Satz steht in der Einzelansicht. */}
                   <span className={ls.kartenmarken}>
@@ -372,7 +373,7 @@ export function Haendler({ held, offen, onKaufe, onVerkaufe, onPosten, onZu, bre
                         <Siegel gruppe="gegenstaende" name={ding.id} farbe={GOLD} groesse={40} matt={!teilDa[i]} />
                       </button>
                       <span>
-                        <b>{ding.name}</b>
+                        <b>{trennbar(ding.name)}</b>
                         <span className={ls.marken}>
                           {gegenstandMarken(ding).map((m) => (
                             <Wertmarke key={m.name} {...m} />

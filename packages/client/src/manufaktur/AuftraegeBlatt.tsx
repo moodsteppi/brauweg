@@ -3,7 +3,7 @@ import { t } from '../i18n';
 import { tf, tn } from '../i18n/einsetzen';
 import { HbBlatt } from '../screens/HbBlatt';
 import { siegelBild } from './bilder';
-import { kurz } from './zahlen';
+import { kurz, talerText } from './zahlen';
 
 export function AuftraegeBlatt({ stand, onAktion, onSchule, onChronik, onClose }: {
   onSchule: () => void; onChronik: () => void;
@@ -23,7 +23,7 @@ export function AuftraegeBlatt({ stand, onAktion, onSchule, onChronik, onClose }
         <h3>{t(`manufaktur.kunde.${aktiv.art}`)}</h3>
         <p>{tf('manufaktur.brett.verkauft', { a: kurz(aktiv.geliefert), b: kurz(aktiv.ziel) })}</p>
         <progress value={aktiv.geliefert} max={aktiv.ziel} aria-label={t('manufaktur.brett.fortschritt')} />
-        <p>{t('manufaktur.brett.praemie')}: <strong>{tf('manufaktur.taler', { n: kurz(aktiv.belohnung) })}</strong>{siegel > 0 && <> {tn('manufaktur.brett.siegelDazu', siegel)}</>}</p>
+        <p>{t('manufaktur.brett.praemie')}: <strong>{talerText(aktiv.belohnung)}</strong>{siegel > 0 && <> {tn('manufaktur.brett.siegelDazu', siegel)}</>}</p>
         <button type="button" className="hb-kn is-gold is-breit" disabled={!fertig} onClick={() => onAktion({ typ: 'auftrag-abholen' })}>
           {t(fertig ? 'manufaktur.brett.abholen' : 'manufaktur.brett.automatisch')}
         </button>
@@ -31,7 +31,7 @@ export function AuftraegeBlatt({ stand, onAktion, onSchule, onChronik, onClose }
       </section> : <div className="mf-auftrag-angebote">
         {angebote.map((a) => <section className="mf-auftrag-karte" key={a.art} aria-label={t(`manufaktur.kunde.${a.art}`)}>
           <small>{t(`manufaktur.kunde.${a.art}.umfang`)}</small><h3>{t(`manufaktur.kunde.${a.art}`)}</h3><p>{t(`manufaktur.kunde.${a.art}.text`)}</p>
-          <dl><div><dt>{t('manufaktur.brett.liefern')}</dt><dd>{tf('manufaktur.taler', { n: kurz(a.ziel) })}</dd></div><div><dt>{t('manufaktur.brett.praemie')}</dt><dd>+{tf('manufaktur.taler', { n: kurz(a.belohnung) })}</dd></div></dl>
+          <dl><div><dt>{t('manufaktur.brett.liefern')}</dt><dd>{talerText(a.ziel)}</dd></div><div><dt>{t('manufaktur.brett.praemie')}</dt><dd>+{talerText(a.belohnung)}</dd></div></dl>
           <button type="button" className="hb-kn is-gold is-breit" disabled={!a.frei} onClick={() => onAktion({ typ: 'auftrag-annehmen', art: a.art })} aria-label={tf('manufaktur.brett.annehmen.name', { kunde: t(`manufaktur.kunde.${a.art}`) })}>
             {a.frei ? t('manufaktur.brett.annehmen') : t(`manufaktur.kunde.${a.art}.ab`)}
           </button>

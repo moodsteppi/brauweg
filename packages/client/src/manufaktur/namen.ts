@@ -26,6 +26,9 @@ export function stationName(ziel: Ziel): string {
   return t(`manufaktur.station.${ziel.art}`);
 }
 
+/** In einer Aufzaehlung bricht die Zeile nur zwischen den Namen um, nicht mitten in „Presse 4 · Poker". */
+export const zusammen = (name: string): string => name.replaceAll(' ', '\u00a0');
+
 /** Name einer Station ohne die Kartenart — fuer die Knoepfe in der Welt. */
 export function stationKurz(ziel: Ziel): string {
   return ziel.art === 'presse' ? tf('manufaktur.station.presse.kurz', { n: ziel.index + 1 }) : t(`manufaktur.station.${ziel.art}`);

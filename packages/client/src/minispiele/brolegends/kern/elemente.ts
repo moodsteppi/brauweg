@@ -22,7 +22,7 @@
 import { t } from '../../../i18n';
 import { tf } from '../../../i18n/einsetzen';
 import { GEGENSTAENDE } from './laden';
-import { type Zahlen, mitTextenJe, prozent, ziffern } from './texte';
+import { einheitFest, mitTextenJe, prozent, type Zahlen, ziffern } from './texte';
 
 export type Element = 'eis' | 'feuer' | 'blitz' | 'tier' | 'erde' | 'dunkel';
 export const ELEMENT_REIHE: readonly Element[] = ['eis', 'feuer', 'blitz', 'tier', 'erde', 'dunkel'];
@@ -284,7 +284,7 @@ export function bonusText(e: Element, anzahl: number): string {
       break;
     }
   }
-  return teile.join(' · ');
+  return einheitFest(teile.join(' · '));
 }
 
 /** Die Stufen, die ein Element überhaupt hat — für die Übersicht und jede Leiste, die Stufen zeigt. */

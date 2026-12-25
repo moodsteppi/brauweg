@@ -35,8 +35,8 @@ import { t } from '../i18n';
 import { tf, tn } from '../i18n/einsetzen';
 import { HbBlatt } from '../screens/HbBlatt';
 import { abzeichenBild, buchBild, faehigkeitBild, siegelBild, sternBild, manufakturBild, medaillonBild, meisterBild } from './bilder';
-import { aufzaehlung, faehigkeitText, manufakturName, rangName, stationKennung, stationName } from './namen';
-import { dauer, kurz, proSekunde, sekunden } from './zahlen';
+import { aufzaehlung, faehigkeitText, manufakturName, rangName, stationKennung, stationName, zusammen } from './namen';
+import { dauer, gezeigt, kurz, proSekunde, sekunden, talerText } from './zahlen';
 
 const MENGEN: Menge[] = [1, 10, 50, 'max'];
 
@@ -370,7 +370,7 @@ export function LeerlaufBlatt({
     <HbBlatt titel={t('manufaktur.leerlauf')} onClose={onClose} klasse="is-klein">
       <div className="mf-blatt">
         {/* Einnahmen werden abgerundet wie ueberall (zahlen.ts) — die Form richtet sich nach der Zahl, die dasteht. */}
-        <p className="mf-blatt-stufe">{tn('manufaktur.leerlauf.rate', Math.floor(ertrag + 1e-9), { n: kurz(ertrag) })}</p>
+        <p className="mf-blatt-stufe">{tn('manufaktur.leerlauf.rate', gezeigt(ertrag), { n: kurz(ertrag) })}</p>
         <p className="hb-text">
           {/* Der Deckel waechst mit der „Laengeren Nachtschicht" — fest „eine Stunde" war danach falsch. */}
           {tn('manufaktur.leerlauf.text', offlineMs(stand) / 3_600_000)}
@@ -382,7 +382,7 @@ export function LeerlaufBlatt({
         )}
         {fehlen.length > 0 ? (
           <>
-            <p className="hb-text">{tf('manufaktur.leerlauf.fehlen', { wer: fehlen.map(stationName).join(', ') })}</p>
+            <p className="hb-text">{tf('manufaktur.leerlauf.fehlen', { wer: fehlen.map((z) => zusammen(stationName(z))).join(', ') })}</p>
             <button type="button" className="hb-kn is-haupt is-breit" onClick={onMeister}>
               {t('manufaktur.leerlauf.ansehen')}
             </button>
@@ -419,7 +419,7 @@ export function WillkommenBlatt({
       <div className="hb-rueckfrage">
         <p className="hb-text">{tf('manufaktur.zurueck.weg', { dauer: dauer(offline.sekunden) })}</p>
         <p className="mf-offline-betrag">
-          <i className="mf-taler is-gross" aria-hidden="true" />+{tf('manufaktur.taler', { n: kurz(offline.taler) })}
+          <i className="mf-taler is-gross" aria-hidden="true" />+{talerText(offline.taler)}
         </p>
         {stau ? (
           <>
@@ -485,8 +485,10 @@ export function ManufakturBlatt({
   const neuerOrt = naechste !== null && hoechsterOrt(stand) === stand.manufaktur;
   const fehltPressen = Math.max(0, MAX_PRESSEN - stand.pressen.length);
   const orte = Array.from({ length: hoechsterOrt(stand) }, (_, i) => i + 1);
+  // Bei 360 px passt der Titel nicht in eine Zeile: Die Zahl bleibt beim letzten Wort, statt allein darunter zu stehen.
+  const titel = `${manufakturName(stand.manufaktur)} · ${stand.manufaktur}/${MAX_MANUFAKTUR}`;
   return (
-    <HbBlatt titel={`${manufakturName(stand.manufaktur)} · ${stand.manufaktur}/${MAX_MANUFAKTUR}`} onClose={onClose} klasse="is-klein">
+    <HbBlatt titel={titel.replaceAll(' · ', '\u00a0·\u00a0')} label={titel} onClose={onClose} klasse="is-klein">
       <div className="mf-blatt">
         <section className="mf-renovieren" aria-label={t(r.istJubilaeum ? 'manufaktur.jubilaeum' : 'manufaktur.renovieren')}>
           <span className="mf-umzug-bild" style={{ backgroundImage: `url(${manufakturBild(stand.manufaktur)})` }}>
