@@ -8,6 +8,7 @@ import { Controller, MOTIVE } from './Controller';
 import { Verbindung, hatLan, lanGastgeber, nativ, nativLauschen, type Kanal, type Status, type Zugang, type SitzungsEreignisse, type Verbindungswerte } from './transport';
 import './broremote.css';
 import { BauWertung } from './building/BauWertung';
+import { bauOffeneNachmelden } from './building/chronik';
 import { BauVorrat } from './building/BauVorrat';
 import { itemText, modusText } from './building/texte';
 import { absageText, hinweisText, motivText } from './texte';
@@ -260,6 +261,7 @@ export function BroRemote(): React.JSX.Element {
   }, [rolle, sicht, verbunden]);
 
   const bauMenue = !sicht && spiel && gewaehlt === 'building' && (!nurBeitritt || bauScan);
+  useEffect(() => { if (bauMenue) void bauOffeneNachmelden(); }, [bauMenue]);
   const bauRaum = sicht?.spiel === 'building' && art === 'lan';
   if (kartSolo) return <Suspense fallback={<p>{t('broremote.laden.strecke')}</p>}><Kartrennen onBack={() => setKartSolo(false)} /></Suspense>;
   if (kegelSolo) return <Suspense fallback={<p>{t('kegeln.tv.laden')}</p>}><KegelnLokal onBack={() => setKegelSolo(false)} /></Suspense>;
