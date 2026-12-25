@@ -217,7 +217,7 @@ export function lanGastgeber(e: SitzungsEreignisse, bereit: (adressen: string[])
       beenden();
     }
     else if (n.art === 'hintergrund' && n.host) {
-      raum?.schliessen('Die Gastgeber-App wurde in den Hintergrund gelegt. Bitte öffne eine neue Lobby.');
+      raum?.schliessen('hintergrund');
       e.status('beendet'); e.fehler(t('broremote.fehler.lanBeendet'));
       beenden();
     }
@@ -226,7 +226,7 @@ export function lanGastgeber(e: SitzungsEreignisse, bereit: (adressen: string[])
   const beenden = (): void => {
     beendet = true; clearInterval(takt); abmelden();
     for (const t of fristen.values()) clearTimeout(t);
-    raum?.schliessen('Die lokale Lobby wurde beendet.'); nativ({ art: 'stop' });
+    raum?.schliessen('lokalBeendet'); nativ({ art: 'stop' });
   };
   e.status('verbinden'); nativ({ art: 'host' });
   return {
