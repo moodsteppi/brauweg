@@ -46,6 +46,7 @@ import { requireClubMember } from '../clubs/service.js';
 import type { AdminListe } from '../admin.js';
 import type { HausspielerTarnung } from '../hausrunden.js';
 import { APP_ORIGIN } from '../http/app.js';
+import { Fehlerprotokoll } from './fehlerprotokoll.js';
 import { FUNK_ANFANG, funkBremse, type FunkStand } from './funkbremse.js';
 import {
   ENVELOPE_VERSION,
@@ -442,6 +443,7 @@ export interface GatewayOptions {
 }
 
 export class Gateway {
+  private readonly fehler = new Fehlerprotokoll('Tischverbindung');
   private readonly wss: WebSocketServer;
   private readonly upgrade: (anfrage: IncomingMessage, socket: Duplex, kopf: Buffer) => void;
   private readonly httpServer: Server;
@@ -532,6 +534,12 @@ export class Gateway {
     server.on('upgrade', this.upgrade);
     const erlaubt = options.allowedOrigins ?? [];
     this.wss.on('connection', (socket, request) => {
+      // Als Erstes, noch vor der Herkunft: ws meldet kaputte Rahmen als 'error', und ohne Zuhoerer
+      // beendet Node daran den ganzen Prozess. Auch eine abgewiesene Verbindung liest noch mit.
+      socket.on('error', (fehler) => {
+        this.fehler.melden('Verbindung', fehler);
+        socket.terminate();
+      });
       const herkunft = request.headers.origin;
       if (herkunft && !herkunftErlaubt(herkunft, request, erlaubt)) {
         socket.close();
