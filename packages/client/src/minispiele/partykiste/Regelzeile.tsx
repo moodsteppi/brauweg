@@ -14,8 +14,9 @@
 
 import { createContext, useContext } from 'react';
 
+import { aktiveSprache } from '../../i18n';
 import { eskalationsHinweis, inhaltsChip, inhaltsHinweis, modusChip } from './modi';
-import { haerteName, MINISPIEL_NAME, type PartyRegelsatz } from './sicht';
+import { haerteName, MINISPIEL_NAME, type PartyMinispiel, type PartyRegelsatz } from './sicht';
 import { tz } from './text';
 
 export function Regelzeile({
@@ -69,6 +70,27 @@ export function Regelzeile({
 }
 
 /**
+ * Sagt Leuten, die nicht auf Deutsch spielen, dass Fragen und Regeln deutsch
+ * sind. Der Server schickt sie so, und alle am Tisch sehen dieselben. Ohne den
+ * Satz haelt man das fuer einen Fehler (wie `zeigeSprachhinweis` bei Browort).
+ *
+ * Er steht im Menue, im Wartesaal und in der ersten Runde: Wer von der
+ * Startseite oder aus der Suche kommt, sieht weder Menue noch Wartesaal.
+ * Nur Bus fahren kommt ohne Texte vom Server aus; der Koenigsbecher nicht,
+ * dort bringt der Bube eine Regel-Karte. `null` heisst: die ganze Kiste.
+ */
+export function FragenHinweis({
+  minispiele,
+  className = 'spe-text',
+}: {
+  minispiele: readonly PartyMinispiel[] | null;
+  className?: string;
+}): React.JSX.Element | null {
+  if (aktiveSprache() === 'de' || minispiele?.every((id) => id === 'busfahrer')) return null;
+  return <p className={className}>{tz('menue.teileDeutsch')}</p>;
+}
+
+/**
  * Der Regelsatz fuer den Wartesaal, per Kontext statt als Prop.
  *
  * Der Grund ist die Baustelle vom 22.09.2026: Am Wartesaal-Block in
@@ -84,5 +106,10 @@ export const RegelsatzKontext = createContext<{ regeln: PartyRegelsatz | null; r
 export function LobbyRegelzeile(): React.JSX.Element | null {
   const stand = useContext(RegelsatzKontext);
   if (!stand || !stand.regeln) return null;
-  return <Regelzeile regeln={stand.regeln} runden={stand.runden} />;
+  return (
+    <>
+      <Regelzeile regeln={stand.regeln} runden={stand.runden} />
+      <FragenHinweis minispiele={stand.regeln.minispiele} />
+    </>
+  );
 }

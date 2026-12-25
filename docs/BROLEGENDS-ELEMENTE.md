@@ -402,7 +402,7 @@ Gegenstände tragen ein Element und zählen für die Synergie mit. Gebaut so:
 
 ## 11. Balance, gemessen
 
-Gemessen mit `npx tsx werkzeug/brolegends-balance.ts [Runden] [Saat]`: Bot
+Gemessen mit `npx vite-node werkzeug/brolegends-balance.ts [Runden] [Saat]`: Bot
 gegen Bot, 1 gegen 1, alle 20 Paarungen aus zwei verschiedenen Elementen
 reihum. Jeder Bot wählt im Draft sein Element, wenn es im Angebot ist, und
 kauft das passende Meisterstück. Gezählt wird die Siegquote nach

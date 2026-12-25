@@ -338,6 +338,7 @@ export default {
   'kalender.abTag': 'ab {n}. Dez.',
   'kalender.alleOffen': 'Alle offen',
   'kalender.marke.neu': 'neu',
+  'kalender.marke.morgen': 'morgen',
   'kalender.neuInDerApp': 'Neu in der App',
   'kalender.heuteNeu': 'Heute neu',
   'kalender.heuteWartet': 'Heute wartet ein neues Spiel',

@@ -8,7 +8,7 @@
  * sondern eine Regel (Tausendertrenner, Dezimalzeichen, 12/24 Stunden), die
  * `Intl` je Sprache schon kennt.
  *
- * Spielinhalte (Kartenmanufaktur, Partykiste, Browort …) formatieren weiter
+ * Spielinhalte (Partykiste, Browort …) formatieren weiter
  * selbst; die gehören zur eigenen Schicht „Inhalte je Sprache".
  */
 

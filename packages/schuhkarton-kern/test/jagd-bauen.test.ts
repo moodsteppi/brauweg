@@ -209,6 +209,19 @@ test('Pappdach: deckt, hält ein Klopfen aus und ist dann kaputt', () => {
   assert.equal(verdecktIn(r.welt, darunter), false);
 });
 
+test('Rampe: Das Alien sieht sie, im Bau und fertig, obwohl ihr Fuß genau unter der Kante liegt', () => {
+  const r = runde(1), f = stelle(r, 0, { x: 15.6, y: 0, z: 6.25 }, 3), { alien } = r.welt;
+  Object.assign(alien.hand, { x: 22, z: 2 });
+  const b = setze(r, f, 'rampe');
+  assert.equal(verdecktIn(r.welt, b.ort), true, 'der Fuß liegt frei, der Test prüft nichts');
+  r.schritt();
+  assert.deepEqual(r.sichtFuer(0).baustellen.map((s) => s.art), ['rampe']);
+  fuelle(r, f, b);
+  for (let i = 0; i < 200 && r.welt.baustellen.includes(b); i++) r.schritt();
+  r.schritt();
+  assert.deepEqual(r.sichtFuer(0).bauwerke.map((s) => s.id), [b.id]);
+});
+
 // ---------------------------------------------------------------- Einrasten
 
 test('Einrasten: nennt den Grund, warum es nicht geht', () => {

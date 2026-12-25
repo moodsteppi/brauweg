@@ -1,0 +1,167 @@
+/* Handy als Lenkrad fürs Kartrennen (KartController.tsx). Hochkant untereinander, quer für zwei Daumen. */
+.br-kartcontroller {
+  display: grid;
+  gap: 12px;
+  -webkit-user-select: none;
+  user-select: none;
+}
+/* Hochkant gibt es diese Hülle nicht: Kopf und Lenkwahl bleiben eigene Zeilen. Quer wird sie zu einer einzigen. */
+.br-kartoben {
+  display: contents;
+}
+.br-kartkopf {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.br-kartstand {
+  font: 900 22px Nunito, sans-serif;
+}
+.br-kartitem {
+  min-width: 56px;
+  min-height: 56px;
+  display: grid;
+  place-items: center;
+  border-radius: 16px;
+  background: rgba(30, 36, 60, 0.85);
+}
+.br-kartreihe {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.br-kartpfeile {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.br-kartpfeile button,
+.br-kartknauf,
+.br-kartdrift {
+  min-height: 150px;
+}
+.br-kartknauf {
+  display: grid;
+  place-items: center;
+  background: #1e243c;
+  border-radius: 16px;
+}
+.br-kartcontroller .br-kartkippen {
+  align-self: center;
+  margin: 0;
+}
+.br-kartbremse,
+.br-kartzuenden {
+  min-height: 70px;
+}
+
+/*
+ * Quer: links die Lenkung über die ganze Höhe, rechts DRIFT und darunter Bremse und Item. Die Seite wird zur Spalte,
+ * und das Feld nimmt, was unter der Verbindungszeile übrig ist. So liegt nichts unter dem Bildrand, egal wie hoch
+ * das Handy ist. Der seitliche Rand der Aussparung kommt aus ordnung.css (.br-inhalt), der obere und untere aus
+ * .br-seite. Alles hängt an .br-kartfeld, damit Bau- und Panzer-Controller bleiben, wie sie sind.
+ */
+@media (orientation: landscape) and (max-height: 700px) {
+  .br-controlleransicht:has(.br-kartfeld) > .br-inhalt {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+  .br-controlleransicht:has(.br-kartfeld) > .br-inhalt > * {
+    flex: none;
+  }
+  .br-ordnung.br-controlleransicht > .br-inhalt > .br-kartfeld {
+    display: grid;
+    flex: 1 0 auto;
+    width: 100%;
+    max-height: 480px;
+    margin: 0;
+  }
+  .br-ordnung.br-controlleransicht .br-kartfeld .br-controllername {
+    top: 8px;
+    left: 14px;
+    height: 16px;
+    margin: 0;
+  }
+  .br-ordnung.br-controlleransicht .br-kartfeld .br-controllername h2 {
+    max-width: 160px;
+    overflow: hidden;
+    font-size: 12px;
+    line-height: 16px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .br-kartcontroller {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.25fr);
+    grid-template-rows: auto minmax(64px, 1fr) minmax(64px, auto);
+    gap: 8px;
+    min-width: 0;
+  }
+  .br-kartoben {
+    display: flex;
+    grid-column: 1 / -1;
+    align-items: center;
+    gap: 8px;
+  }
+  .br-kartkopf,
+  .br-kartreihe {
+    display: contents;
+  }
+  /* Über dem Stand bleibt die Zeile für den Namen frei, der dort absolut liegt. */
+  .br-kartstand {
+    flex: 1 0 auto;
+    min-width: 160px;
+    margin-top: 18px;
+    font-size: 18px;
+    line-height: 26px;
+    white-space: nowrap;
+  }
+  .br-kartitem {
+    order: 1;
+    min-width: 48px;
+    min-height: 48px;
+    border-radius: 12px;
+  }
+  .br-kartoben .br-modus {
+    flex: 0 1 420px;
+    margin: 0;
+    padding: 2px;
+    gap: 2px;
+  }
+  .br-kartoben .br-modus button {
+    min-height: 44px;
+    padding: 4px 6px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .br-kartlenkung {
+    grid-column: 1;
+    grid-row: 2 / 4;
+  }
+  .br-kartkippen {
+    justify-self: center;
+    text-align: center;
+  }
+  .br-kartpfeile button,
+  .br-kartdrift {
+    min-height: 0;
+  }
+  .br-kartdrift {
+    grid-column: 2 / 4;
+    grid-row: 2;
+  }
+  .br-kartbremse {
+    grid-column: 2;
+    grid-row: 3;
+  }
+  .br-kartzuenden {
+    grid-column: 3;
+    grid-row: 3;
+  }
+  .br-kartbremse,
+  .br-kartzuenden {
+    min-height: 64px;
+    padding: 2px 4px;
+  }
+}

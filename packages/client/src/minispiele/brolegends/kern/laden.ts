@@ -23,6 +23,11 @@
  * - Tempo und Angriffstempo in Prozent, Lebensraub als Anteil vom Schaden der eigenen Grundangriffe.
  */
 
+import { t } from '../../../i18n';
+import { tf } from '../../../i18n/einsetzen';
+import { BEGLEITER } from './begleiter';
+import { type Zahlen, mitTexten, mitTextenJe, prozent, ziffern } from './texte';
+
 export interface Werte {
   leben: number;
   angriff: number;
@@ -41,17 +46,18 @@ export interface Werte {
 export const WERT_REIHE = ['leben', 'angriff', 'ruestung', 'magieresistenz', 'zauberstaerke', 'tempo', 'faehigkeitstempo', 'angriffstempo', 'lebensraub'] as const satisfies readonly (keyof Werte)[];
 
 /** Wie ein Wert heißt, welches Zeichen er hat und ob hinter der Zahl ein Prozent steht. */
-export const WERT_INFO: Record<keyof Werte, { name: string; zeichen: string; prozent: boolean; text: string }> = {
-  leben: { name: 'Leben', zeichen: 'lebenskristall', prozent: false, text: 'So viel hältst du aus.' },
-  angriff: { name: 'Angriff', zeichen: 'schwert', prozent: false, text: 'Schaden deiner Grundangriffe.' },
-  ruestung: { name: 'Rüstung', zeichen: 'kettenhemd', prozent: false, text: 'Dämpft Grundangriffe von Pinguinen, Vasallen, Monstern und Türmen.' },
-  magieresistenz: { name: 'Magieresistenz', zeichen: 'runenmantel', prozent: false, text: 'Dämpft den Schaden gegnerischer Fähigkeiten.' },
-  zauberstaerke: { name: 'Zauberstärke', zeichen: 'zauberbuch', prozent: false, text: 'Je Punkt 1 % mehr Schaden deiner Fähigkeiten.' },
-  tempo: { name: 'Tempo', zeichen: 'windstiefel', prozent: true, text: 'Du läufst schneller.' },
-  faehigkeitstempo: { name: 'Fähigkeitstempo', zeichen: 'sanduhr', prozent: false, text: 'Deine Fähigkeiten sind schneller wieder bereit.' },
-  angriffstempo: { name: 'Angriffstempo', zeichen: 'kampfhandschuh', prozent: true, text: 'Du greifst öfter an.' },
-  lebensraub: { name: 'Lebensraub', zeichen: 'wildherz', prozent: true, text: 'So viel vom Schaden deiner Grundangriffe heilt dich.' },
+const WERT_DATEN: Readonly<Record<keyof Werte, { zeichen: string; prozent: boolean; zahlen?: Zahlen }>> = {
+  leben: { zeichen: 'lebenskristall', prozent: false },
+  angriff: { zeichen: 'schwert', prozent: false },
+  ruestung: { zeichen: 'kettenhemd', prozent: false },
+  magieresistenz: { zeichen: 'runenmantel', prozent: false },
+  zauberstaerke: { zeichen: 'zauberbuch', prozent: false, zahlen: { prozent: 1 } },
+  tempo: { zeichen: 'windstiefel', prozent: true },
+  faehigkeitstempo: { zeichen: 'sanduhr', prozent: false },
+  angriffstempo: { zeichen: 'kampfhandschuh', prozent: true },
+  lebensraub: { zeichen: 'wildherz', prozent: true },
 };
+export const WERT_INFO = mitTextenJe(WERT_DATEN, 'wert', ['name', 'text']);
 
 /** Mehr als das zählt nicht — sonst gewinnt, wer sechsmal dieselben Schuhe kauft. */
 export const WERT_GRENZE: Partial<Record<keyof Werte, number>> = { tempo: 30, angriffstempo: 120, lebensraub: 30 };
@@ -132,137 +138,154 @@ export const AKTIV = {
 /** Höchstens so viele Meisterstücke trägt ein Pinguin — sie liegen auf den Plätzen 1 bis 4 (Tom, 14.12.2026). */
 export const MEISTER_MAX = 4;
 
+/** Was davon in den Sätzen des Händlers steht: Zahlen für die Lücken im Wörterbuch, je Wirkung. */
+const PASSIV_ZAHLEN: Readonly<Record<Passiv, Zahlen>> = {
+  flaechenschlag: { radius: PASSIV.flaechenschlag.radius, prozent: prozent(PASSIV.flaechenschlag.anteil) },
+  zweitesLeben: { dauer: PASSIV.zweitesLeben.dauer },
+  eiseshauch: { prozent: PASSIV.eiseshauch.kalt, dauer: PASSIV.eiseshauch.dauer },
+  glut: { prozent: prozent(PASSIV.glut.faktor - 1) },
+  entladung: { schaden: PASSIV.entladung.schaden },
+  blutrausch: { schwelle: prozent(PASSIV.blutrausch.schwelle), prozent: PASSIV.blutrausch.angriffstempo },
+  dornen: { prozent: prozent(PASSIV.dornen.anteil) },
+  ultTempo: { prozent: prozent(1 - PASSIV.ultTempo.faktor) },
+  standfest: { prozent: prozent(PASSIV.standfest.anteil) },
+  last: { n: PASSIV.last.jeSekunde },
+};
+const AKTIV_ZAHLEN: Readonly<Record<Aktiv, Zahlen>> = {
+  engel: { dauer: PASSIV.zweitesLeben.dauer, prozent: prozent(PASSIV.zweitesLeben.leben) },
+  heilung: { prozent: prozent(AKTIV.heilung.anteil), dauer: AKTIV.heilung.eile },
+  unsichtbar: { dauer: AKTIV.unsichtbar.dauer },
+  beben: { radius: AKTIV.beben.radius, dauer: AKTIV.beben.stun },
+  frost: { radius: AKTIV.frost.radius, dauer: AKTIV.frost.dauer },
+  fels: { dauer: AKTIV.fels.dauer, prozent: prozent(1 - AKTIV.fels.durchlass) },
+  sprung: { weite: AKTIV.sprung.weite },
+  // Rang 3: so ruft das Krabbennest sie in kern/welt.ts (`case 'brut'`).
+  brut: { dauer: BEGLEITER.krabbe.dauer, rang: 3 },
+};
+
+/** Ein Gegenstand ohne seine Texte — die stehen im Wörterbuch (`brolegends-kern`) unter der Kennung. */
+type Rohgegenstand = Omit<Gegenstand, 'name' | 'wozu' | 'passiv' | 'aktiv'> & {
+  readonly passiv?: { readonly art: Passiv };
+  readonly aktiv?: { readonly art: Aktiv; readonly abkling: number };
+};
+
 /** Die Reihenfolge ist zugleich die Nummer, unter der ein Gegenstand in der Tasche liegt und durch den Funk reist. */
-export const GEGENSTAENDE: readonly Gegenstand[] = [
+const WAREN: readonly Rohgegenstand[] = [
   // ---- Grundteile (Tom: „Schwert, Rüstung, Magieresistenz, Leben, Zauberbuch …") ----
-  { id: 'schwert', name: 'Schwert', preis: 300, aus: [], werte: { angriff: 12 }, wozu: 'Deine Grundangriffe treffen härter: Vasallen, Monster und Türme fallen schneller. Drei davon stecken im Riesenmorgenstern.' },
-  { id: 'morgenstern', name: 'Morgenstern', preis: 450, aus: [], werte: { angriff: 20 }, wozu: 'Ein schwerer Schlag: viel Angriff auf einmal. Das Herzstück des Riesenmorgensterns.' },
-  { id: 'kettenhemd', name: 'Kettenhemd', preis: 250, aus: [], werte: { ruestung: 15 }, wozu: 'Rüstung gegen Grundangriffe — von Pinguinen, Vasallen, Monstern und Türmen.' },
-  { id: 'runenmantel', name: 'Runenmantel', preis: 250, aus: [], werte: { magieresistenz: 15 }, wozu: 'Magieresistenz gegen alles, was aus einer Fähigkeit kommt.' },
-  { id: 'lebenskristall', name: 'Lebenskristall', preis: 300, aus: [], werte: { leben: 150 }, wozu: 'Mehr Leben. Hilft gegen alles und steckt in vielen dicken Gegenständen.' },
-  { id: 'zauberbuch', name: 'Zauberbuch', preis: 300, aus: [], werte: { zauberstaerke: 20 }, wozu: 'Zauberstärke: Deine Fähigkeiten richten mehr Schaden an.' },
-  { id: 'windstiefel', name: 'Windstiefel', preis: 250, aus: [], werte: { tempo: 5 }, wozu: 'Schneller laufen: besser nachsetzen, leichter entkommen.' },
-  { id: 'sanduhr', name: 'Sanduhr', preis: 250, aus: [], werte: { faehigkeitstempo: 10 }, wozu: 'Deine Fähigkeiten sind früher wieder bereit.' },
-  { id: 'kampfhandschuh', name: 'Kampfhandschuh', preis: 250, aus: [], werte: { angriffstempo: 15 }, wozu: 'Du greifst öfter an.' },
+  { id: 'schwert', preis: 300, aus: [], werte: { angriff: 12 } },
+  { id: 'morgenstern', preis: 450, aus: [], werte: { angriff: 20 } },
+  { id: 'kettenhemd', preis: 250, aus: [], werte: { ruestung: 15 } },
+  { id: 'runenmantel', preis: 250, aus: [], werte: { magieresistenz: 15 } },
+  { id: 'lebenskristall', preis: 300, aus: [], werte: { leben: 150 } },
+  { id: 'zauberbuch', preis: 300, aus: [], werte: { zauberstaerke: 20 } },
+  { id: 'windstiefel', preis: 250, aus: [], werte: { tempo: 5 } },
+  { id: 'sanduhr', preis: 250, aus: [], werte: { faehigkeitstempo: 10 } },
+  { id: 'kampfhandschuh', preis: 250, aus: [], werte: { angriffstempo: 15 } },
   // ---- Spezial-Gegenstände ----
   {
     id: 'riesenmorgenstern',
-    name: 'Riesenmorgenstern',
     preis: 2100,
     aus: ['schwert', 'schwert', 'schwert', 'morgenstern'],
     werte: { angriff: 65 },
-    wozu: 'Der schwerste Schlag im Laden. Räumt ganze Vasallenwellen ab und trifft jeden, der neben deinem Ziel steht.',
-    passiv: { art: 'flaechenschlag', name: 'Flächenschlag', text: 'Deine Auto-Attacken treffen alle Gegner im Umkreis von 2,5 m um das Ziel mit 60 % Schaden.' },
-    aktiv: { art: 'beben', name: 'Erdstoß', text: 'Du rammst den Morgenstern in den Boden: Alle Gegner im Umkreis von 5 m nehmen das Anderthalbfache deines Angriffs, fliegen zurück und sind 0,6 s betäubt.', abkling: 90 },
+    passiv: { art: 'flaechenschlag' },
+    aktiv: { art: 'beben', abkling: 90 },
   },
   {
     id: 'engel',
-    name: 'Engel des Lebens',
     preis: 1900,
     aus: ['lebenskristall', 'runenmantel'],
     werte: { leben: 300, magieresistenz: 35 },
-    wozu: 'Ein zweites Leben. Wer dich erledigen will, muss es zweimal schaffen.',
-    passiv: { art: 'zweitesLeben', name: 'Zweites Leben', text: 'Ein tödlicher Treffer tötet dich nicht gleich: Du liegst 3 s am Boden, und niemand kann dir etwas tun.' },
-    aktiv: { art: 'engel', name: 'Aufstehen', text: 'Löst du den Engel in diesen 3 s aus, stehst du mit 40 % Leben wieder auf. Verpasst du es, bist du tot — der Engel bleibt dann geladen.', abkling: 180 },
+    passiv: { art: 'zweitesLeben' },
+    aktiv: { art: 'engel', abkling: 180 },
   },
   {
     id: 'frostzepter',
-    name: 'Frostzepter',
     preis: 1500,
     aus: ['zauberbuch', 'zauberbuch', 'sanduhr'],
     werte: { zauberstaerke: 60, faehigkeitstempo: 20 },
-    wozu: 'Für Zauberer, die ihre Gegner nicht mehr weglaufen lassen.',
-    passiv: { art: 'eiseshauch', name: 'Eiseshauch', text: 'Jeder Treffer deiner Fähigkeiten macht 2 s um 20 % langsamer. Mit dem Eis-Bonus zählt der stärkere.' },
-    aktiv: { art: 'frost', name: 'Frostnova', text: 'Alle Gegner im Umkreis von 6 m frieren 1,2 s ein: betäubt und gefroren.', abkling: 100 },
+    passiv: { art: 'eiseshauch' },
+    aktiv: { art: 'frost', abkling: 100 },
     element: 'eis',
   },
   {
     id: 'glutfoliant',
-    name: 'Glutfoliant',
     preis: 1800,
     aus: ['zauberbuch', 'zauberbuch', 'zauberbuch'],
     werte: { zauberstaerke: 75 },
-    wozu: 'Die meiste Zauberstärke im Laden. Am stärksten, wenn deine Gegner schon brennen.',
-    passiv: { art: 'glut', name: 'Glut', text: 'Brennende Gegner nehmen 25 % mehr Schaden von deinen Fähigkeiten.' },
+    passiv: { art: 'glut' },
     element: 'feuer',
   },
   {
     id: 'donnerklinge',
-    name: 'Donnerklinge',
     preis: 1700,
     aus: ['schwert', 'kampfhandschuh', 'windstiefel'],
     werte: { angriff: 25, angriffstempo: 30, tempo: 7 },
-    wozu: 'Schnell und gefährlich: Jeder dritte Schlag ist ein Blitz.',
-    passiv: { art: 'entladung', name: 'Entladung', text: 'Jede dritte Auto-Attacke entlädt einen Blitz: 50 Schaden obendrauf, und das Ziel ist geladen (der Blitz trifft es härter).' },
+    passiv: { art: 'entladung' },
     element: 'blitz',
   },
   {
     id: 'wildherz',
-    name: 'Wildherz',
     preis: 1700,
     aus: ['lebenskristall', 'lebenskristall', 'schwert'],
     werte: { leben: 350, angriff: 20, lebensraub: 10 },
-    wozu: 'Viel Leben, und jeder Schlag heilt. Je enger es wird, desto wilder schlägst du zu.',
-    passiv: { art: 'blutrausch', name: 'Blutrausch', text: 'Unter 40 % Leben greifst du 30 % schneller an.' },
-    aktiv: { art: 'heilung', name: 'Wilde Heilung', text: 'Heilt dich um 30 % deiner fehlenden Leben, und du läufst 3 s lang schneller.', abkling: 120 },
+    passiv: { art: 'blutrausch' },
+    aktiv: { art: 'heilung', abkling: 120 },
     element: 'tier',
   },
   {
     id: 'felsenpanzer',
-    name: 'Felsenpanzer',
     preis: 1600,
     aus: ['kettenhemd', 'kettenhemd', 'lebenskristall'],
     werte: { ruestung: 55, leben: 250 },
-    wozu: 'Wer dich schlägt, tut sich selbst weh. Gegen alle, die mit Auto-Attacken kommen.',
-    passiv: { art: 'dornen', name: 'Dornen', text: '25 % des Schadens gegnerischer Auto-Attacken gehen an den Angreifer zurück.' },
-    aktiv: { art: 'fels', name: 'Steinform', text: '4 s lang nimmst du 40 % weniger Schaden, und nichts schiebt dich weg.', abkling: 100 },
+    passiv: { art: 'dornen' },
+    aktiv: { art: 'fels', abkling: 100 },
     element: 'erde',
   },
   {
     id: 'sternenmantel',
-    name: 'Sternenmantel',
     preis: 1400,
     aus: ['sanduhr', 'sanduhr', 'runenmantel'],
     werte: { faehigkeitstempo: 30, magieresistenz: 30 },
-    wozu: 'Für alle, die von ihrer Ult leben.',
-    passiv: { art: 'ultTempo', name: 'Sternenlauf', text: 'Deine Ult ist 20 % schneller wieder bereit.' },
-    aktiv: { art: 'sprung', name: 'Sternensprung', text: 'Du springst 8 m in deine Laufrichtung, auch über Felsen.', abkling: 90 },
+    passiv: { art: 'ultTempo' },
+    aktiv: { art: 'sprung', abkling: 90 },
   },
-  { id: 'sturmstiefel', name: 'Sturmstiefel', preis: 900, aus: ['windstiefel', 'kampfhandschuh'], werte: { tempo: 12, angriffstempo: 25 }, wozu: 'Schnell auf den Beinen und schnell mit den Fäusten.' },
+  { id: 'sturmstiefel', preis: 900, aus: ['windstiefel', 'kampfhandschuh'], werte: { tempo: 12, angriffstempo: 25 } },
   {
     id: 'eisenstiefel',
-    name: 'Eisenstiefel',
     preis: 900,
     aus: ['windstiefel', 'kettenhemd'],
     werte: { tempo: 10, ruestung: 25 },
-    wozu: 'Schnell und gepanzert: hinein in den Kampf und heil wieder heraus.',
-    passiv: { art: 'standfest', name: 'Standfest', text: 'Betäubungen auf dir enden 20 % früher.' },
+    passiv: { art: 'standfest' },
   },
   // ---- Seit dem 14.12.2026 (Toms neunte Runde) — hinten angehängt, damit die Nummern der anderen bleiben ----
   {
     id: 'ring',
-    name: 'Ring der Macht',
     preis: 1500,
     aus: ['zauberbuch', 'runenmantel'],
     werte: { zauberstaerke: 60, faehigkeitstempo: 15 },
-    wozu: 'Er macht stark und unsichtbar — und zehrt dabei an dir.',
-    passiv: { art: 'last', name: 'Last', text: 'Solange du ihn trägst, kostet er dich 1 Leben je Sekunde. Daran stirbst du nicht.' },
-    aktiv: { art: 'unsichtbar', name: 'Unsichtbar', text: '5 s lang sieht dich kein Gegner, nur ein Wachposten oder wer dir auf den Füßen steht. Dein nächster Angriff oder deine nächste Fähigkeit beendet es.', abkling: 120 },
+    passiv: { art: 'last' },
+    aktiv: { art: 'unsichtbar', abkling: 120 },
     element: 'dunkel',
   },
   // Krabbennest (Tom, 19.12.2026: „ein Erde-Item oder eine Fähigkeit … und dann kommen kleine Holzkrabben aus dem
   // Boden"). Hinten angehängt: Die Nummern der anderen Gegenstände (so reisen sie durch den Funk) bleiben.
   {
     id: 'krabbennest',
-    name: 'Krabbennest',
     preis: 1500,
     aus: ['lebenskristall', 'kettenhemd', 'schwert'],
     werte: { leben: 250, ruestung: 25, angriff: 15 },
-    wozu: 'Ein Nest aus Wurzelholz. Wenn du es brauchst, krabbeln zwei Holzkrabben heraus und kämpfen für dich.',
-    aktiv: { art: 'brut', name: 'Brut', text: 'Zwei Holzkrabben schlüpfen neben dir, laufen dir nach und kämpfen 9 s lang für dich. Sie sind so zäh wie die der Wurzelbrut auf Rang 3.', abkling: 90 },
+    aktiv: { art: 'brut', abkling: 90 },
     element: 'erde',
   },
 ];
+export const GEGENSTAENDE: readonly Gegenstand[] = WAREN.map(({ passiv, aktiv, ...ware }) => {
+  const stelle = `ware.${ware.id}`;
+  const wirkungen = {
+    ...(passiv && { passiv: mitTexten(passiv, `${stelle}.passiv`, ['name', 'text'], PASSIV_ZAHLEN[passiv.art]) }),
+    ...(aktiv && { aktiv: mitTexten(aktiv, `${stelle}.aktiv`, ['name', 'text'], AKTIV_ZAHLEN[aktiv.art]) }),
+  };
+  return mitTexten({ ...ware, ...wirkungen }, stelle, ['name', 'wozu']);
+});
 
 const NACH_ID = new Map(GEGENSTAENDE.map((g, i) => [g.id, i] as const));
 
@@ -321,10 +344,12 @@ export function taschenWerte(tasche: readonly number[], dazu: Partial<Werte> = {
   return w;
 }
 
+/** Die Zahl eines Werts mit Plus und, wo es eins gibt, Prozent: „+40", „+12 %". `n` ist schon geschrieben. */
+export const plusWert = (k: keyof Werte, n: string): string => (WERT_INFO[k].prozent ? tf('brolegends.kern.plusProzent', { n }) : tf('brolegends.kern.plus', { n }));
+
 /** Ein Wert als Text: „+40 Rüstung", „+12 % Tempo". */
 export function wertText(k: keyof Werte, v: number): string {
-  const i = WERT_INFO[k];
-  return `+${String(v).replace('.', ',')}${i.prozent ? ' %' : ''} ${i.name}`;
+  return `${plusWert(k, ziffern(v))} ${WERT_INFO[k].name}`;
 }
 
 /** Alle Werte eines Gegenstands als Textzeilen. */
@@ -366,4 +391,5 @@ export const LADEN_RADIUS = 20;
  * kaputt schlägt. Zwei passen in die Tasche (eine eigene, neben den sechs Gegenständen), drei stehen je Pinguin zugleich.
  */
 export const POSTEN = { preis: 70, tasche: 2, gestellt: 3, hp: 160, weite: 7, lohn: 30 } as const;
-export const POSTEN_WOZU = 'Stell ihn hin, wo du sehen willst. Er deckt alles in seiner Nähe auf — auch im hohen Gras —, bis der Gegner ihn kaputt schlägt.';
+/** Eine Funktion, damit der Satz der Sprache folgt. */
+export const postenWozu = (): string => t('brolegends.kern.posten.wozu');

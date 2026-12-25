@@ -14,7 +14,7 @@
 import { useRef, useState } from 'react';
 
 import { ELEMENTE, type Element, bonusText, elementZeichen } from './kern/elemente';
-import { GEGENSTAENDE, type Gegenstand, MEISTER_MAX, POSTEN, POSTEN_WOZU, VERKAUF_ANTEIL, WERT_INFO, WERT_REIHE, gegenstandNr, kaufPlan, taschenWerte, wirdZu } from './kern/laden';
+import { GEGENSTAENDE, type Gegenstand, MEISTER_MAX, POSTEN, VERKAUF_ANTEIL, WERT_INFO, WERT_REIHE, gegenstandNr, kaufPlan, taschenWerte, wirdZu, postenWozu } from './kern/laden';
 import { BAU } from './kern/bot';
 import type { Held } from './kern/welt';
 import { gegenstandWirkarten } from './kern/wirkarten';
@@ -361,7 +361,7 @@ export function Haendler({ held, offen, onKaufe, onVerkaufe, onPosten, onZu, bre
               </p>
             )}
             {elementZeile}
-            <p className={ls.wozu}>{g ? g.wozu : POSTEN_WOZU}</p>
+            <p className={ls.wozu}>{g ? g.wozu : postenWozu()}</p>
             {/* Die Bauteile, jedes gleich hier zu kaufen, ohne umzuklicken (Tom, 14.12.2026). */}
             {teile.length > 0 && (
               <div className={ls.bauteile}>

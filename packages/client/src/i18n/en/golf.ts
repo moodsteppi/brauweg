@@ -4,9 +4,9 @@ import type { Woerterbuch } from '../woerterbuch';
  * Englische Texte, Bereich „golf". Vollständig gegen `de/golf.ts` — sonst
  * wird `i18n.test.ts` rot (siehe Kopf von `en/index.ts`).
  *
- * Golfwörter (Birdie, Bogey, Par) sind ohnehin englisch. Bahn-, Kurs- und
- * Themennamen stehen hier NICHT: Sie kommen aus den Bahndaten bzw. vom Modul
- * und sind Spielinhalt (Kopf von `../sprachen.ts`).
+ * Golfwörter (Birdie, Bogey, Par) sind ohnehin englisch. Die Themen stehen
+ * hier unter `golf.thema.*`, die Kurse bei den Spielarten (`spielart.golf.*`).
+ * Bahnnamen sind Eigennamen und kommen aus den Bahndaten.
  */
 export default {
   'golf.regelnUnbekannt': 'The rule set is missing or damaged.',
@@ -150,7 +150,18 @@ export default {
   'golf.bahnen.neueBahn': 'New hole',
   'golf.bahnen.schwierigkeit': 'Difficulty',
   'golf.bahnen.stufe': 'Level {n}',
+  'golf.bahnen.stufen': 'Levels {n}',
   'golf.bahnen.thema': 'Theme',
+  'golf.bahnen.nurThema': '{thema} only',
+  'golf.thema.sand': 'Sand',
+  'golf.thema.eis': 'Ice',
+  'golf.thema.wasser': 'Water',
+  'golf.thema.portal': 'Portals',
+  'golf.thema.bumper': 'Bumpers',
+  'golf.thema.strudel': 'Whirlpools',
+  'golf.thema.sprungfeld': 'Jump pads',
+  'golf.thema.drehkreuz': 'Turnstiles',
+  'golf.thema.beschleuniger': 'Boosters',
   'golf.bahnen.ohneFilter': 'Without a filter the game draws from all holes.',
   'golf.bahnen.keinFilterTreffer': 'No hole matches - the game will draw from all of them.',
   'golf.bahnen.treffer.eins':

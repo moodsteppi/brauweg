@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { api } from '../api';
 import { t } from '../i18n';
+import { tf } from '../i18n/einsetzen';
+import { zahl } from '../i18n/format';
 import { spiele } from '../klang';
 import type { ManufakturAntwort } from './sicht';
 import { type Leitung, NACHFRAGEN_MS, Steuerung } from './steuerung';
@@ -18,10 +20,11 @@ export function useManufaktur(
 ): {
   steuerung: Steuerung;
   bereit: boolean;
-  ladefehler: string | null;
+  /** Es gibt keinen Stand, weil die Leitung fehlt. Den Satz dazu schreibt der Bildschirm. */
+  ladefehler: boolean;
   nochmal: () => void;
   meldung: string | null;
-  melde: (text: string) => void;
+  melde: (text: () => string) => void;
   offline: ManufakturAntwort['offline'];
   schliesseOffline: () => void;
   umgezogen: number | null;
@@ -30,17 +33,19 @@ export function useManufaktur(
   gefeiert: number | null;
   schliesseFeier: () => void;
 } {
-  const [meldung, setMeldung] = useState<string | null>(null);
+  // Gemerkt wird, WIE der Satz entsteht, nicht der fertige Satz: So steht eine
+  // offene Meldung nach einem Sprachwechsel sofort in der neuen Sprache da.
+  const [meldung, setMeldung] = useState<{ text: () => string } | null>(null);
   const [offline, setOffline] = useState<ManufakturAntwort['offline']>(null);
   const [umgezogen, setUmgezogen] = useState<number | null>(null);
   const [gefeiert, setGefeiert] = useState<number | null>(null);
   const [bereit, setBereit] = useState(false);
-  const [ladefehler, setLadefehler] = useState<string | null>(null);
+  const [ladefehler, setLadefehler] = useState(false);
 
   const melde = useMemo(() => {
     let zuletzt: number | undefined;
-    return (text: string) => {
-      setMeldung(text);
+    return (text: () => string) => {
+      setMeldung({ text });
       window.clearTimeout(zuletzt);
       zuletzt = window.setTimeout(() => setMeldung(null), 2200);
     };
@@ -53,7 +58,7 @@ export function useManufaktur(
         {
           muenzen: (anzahl) => {
             spiele('kauf');
-            melde(`Meilenstein! +${anzahl} Münzen fürs Hub`);
+            melde(() => tf('manufaktur.meilenstein', { n: zahl(anzahl) }));
             onGeaendert();
           },
           offline: setOffline,
@@ -61,7 +66,7 @@ export function useManufaktur(
           renoviert: setGefeiert,
           fehler: (schluessel) => {
             spiele('fehler');
-            melde(schluessel ? t(schluessel) : 'Keine Verbindung.');
+            melde(() => t(schluessel ?? 'manufaktur.keineVerbindung'));
           },
         },
       ),
@@ -75,12 +80,12 @@ export function useManufaktur(
   useEffect(() => {
     let aus = false;
     const erst = (): void => {
-      setLadefehler(null);
+      setLadefehler(false);
       // Fehler meldet die Steuerung selbst; hier zaehlt nur, ob ein Stand da ist.
       void steuerung.laden().then(() => {
         if (aus) return;
         if (steuerung.bereit()) setBereit(true);
-        else setLadefehler('Keine Verbindung.');
+        else setLadefehler(true);
       });
     };
     erst();
@@ -102,7 +107,7 @@ export function useManufaktur(
     bereit,
     ladefehler,
     nochmal: () => setVersuch((v) => v + 1),
-    meldung,
+    meldung: meldung?.text() ?? null,
     melde,
     offline,
     schliesseOffline: () => setOffline(null),

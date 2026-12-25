@@ -20,7 +20,7 @@ import { AUTOANGRIFFE, taktWort, weiteWort } from './kern/autoangriff';
 import { ELEMENTE, ELEMENT_REIHE, type Element, VORRAT, elementZeichen } from './kern/elemente';
 import { PLATZ_AB, PLATZ_NAMEN, PLATZ_TASTE, PLATZ_ULT, RANG_MAX, ULT_AB, beschreibe, faehigkeitPer } from './kern/faehigkeiten';
 import { LAGER } from './kern/karte';
-import { GEGENSTAENDE, type Gegenstand, LADEN_RADIUS, LOHN, MEISTER_MAX, POSTEN, POSTEN_WOZU, TASCHE, VERKAUF_ANTEIL, gegenstandNr } from './kern/laden';
+import { GEGENSTAENDE, type Gegenstand, LADEN_RADIUS, LOHN, MEISTER_MAX, POSTEN, TASCHE, VERKAUF_ANTEIL, gegenstandNr, postenWozu } from './kern/laden';
 import { DRACHE_AB, KILL_ZIEL, MONSTER, STUFE_MAX } from './kern/welt';
 import { WIRKARTEN, WIRKART_REIHE, faehigkeitWirkarten, gegenstandWirkarten } from './kern/wirkarten';
 import stil from './regelwerk.module.css';
@@ -271,7 +271,7 @@ function Haendler(): React.JSX.Element {
       </Abschnitt>
       <Abschnitt titel="Wachposten" unter={`${POSTEN.preis} Münzen`}>
         <p className={stil.vorwort}>
-          {POSTEN_WOZU} Bis zu {POSTEN.tasche} trägst du bei dir, {POSTEN.gestellt} dürfen gleichzeitig stehen.
+          {postenWozu()} Bis zu {POSTEN.tasche} trägst du bei dir, {POSTEN.gestellt} dürfen gleichzeitig stehen.
         </p>
       </Abschnitt>
       <Abschnitt titel="Grundteile" unter={`${GRUNDTEILE.length} Stück`}>
