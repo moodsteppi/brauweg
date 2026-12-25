@@ -2,38 +2,50 @@ import { zeichnung } from '../illustrationen';
 import { useEffect, useState } from "react";
 import type { Spiel } from "@brauweg/broremote-kern";
 import { api } from "../api";
+import { t } from "../i18n";
 import { imKalender, imUmfang } from "../umfang";
 
-/** Dieselben Einstiege im Games-Tab und beim direkten Aufruf von BroRemote. */
+/**
+ * Dieselben Einstiege im Games-Tab und beim direkten Aufruf von BroRemote.
+ * `spieler` ist ein Getter: Als feste Zeichenkette fröre die Sprache beim Laden ein.
+ */
 export const BRO_SPIELE: readonly {
   id: Spiel;
   name: string;
   bild: string;
-  spieler: string;
+  readonly spieler: string;
 }[] = [
   {
     id: "building",
     name: "Bro Building Battle",
     bild: zeichnung("building") ?? "/broremote/baumeister.webp",
-    spieler: "2 Handys · App zu App",
+    get spieler() {
+      return t("spielwahl.broremote.building");
+    },
   },
   {
     id: "brotanks",
     name: "BroTanks",
     bild: zeichnung("brotanks") ?? "/broremote/ausbau/tanks.webp",
-    spieler: "2–4 Spieler · Solo mit Bots",
+    get spieler() {
+      return t("spielwahl.broremote.brotanks");
+    },
   },
   {
     id: "kegeln",
     name: "Pinguin-Kegeln",
     bild: zeichnung("kegeln") ?? "/kegeln/kachel.webp",
-    spieler: "1–4 Spieler · Fernseher als Bahn",
+    get spieler() {
+      return t("spielwahl.broremote.kegeln");
+    },
   },
   {
     id: "kart",
     name: "Pinguin-Kartrennen",
     bild: "/hub/banner-kart.webp",
-    spieler: "1–4 Spieler · geteilter Fernseher",
+    get spieler() {
+      return t("spielwahl.broremote.kart");
+    },
   },
 ];
 

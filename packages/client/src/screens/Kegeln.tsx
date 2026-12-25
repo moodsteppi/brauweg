@@ -19,7 +19,7 @@ import { api, ApiError } from '../api';
 import { SuchWarten } from '../spielarten/SpielartKarten';
 import { useSchnellsuche } from '../spielarten/useSchnellsuche';
 import { t } from '../i18n';
-import { tf } from '../i18n/einsetzen';
+import { tf, tn } from '../i18n/einsetzen';
 import { useTable } from '../useTable';
 import { useRueckfrage } from './HbBlatt';
 import './hub-neu.css';
@@ -366,7 +366,7 @@ function NetzPartie({ tableId, onBack, kontoId, onNochmal }: { tableId: string; 
           <>
             {sicht.fertig && !offen && !wurf && (
               <Endstand
-                titel={sicht.sitze === 1 ? tf('kegeln.ende.punkte', { n: sicht.boegen[0]!.gesamt }) : sieger.length === 0 ? t('kegeln.ende.vorbei') : sieger.length > 1 ? t('kegeln.ende.unentschieden') : sieger[0]!.sitz === sicht.meinSitz ? t('kegeln.ende.du') : tf('kegeln.ende.andere', { name: namen[sieger[0]!.sitz] ?? '' })}
+                titel={sicht.sitze === 1 ? tn('kegeln.ende.punkte', sicht.boegen[0]!.gesamt) : sieger.length === 0 ? t('kegeln.ende.vorbei') : sieger.length > 1 ? t('kegeln.ende.unentschieden') : sieger[0]!.sitz === sicht.meinSitz ? t('kegeln.ende.du') : tf('kegeln.ende.andere', { name: namen[sieger[0]!.sitz] ?? '' })}
                 untertitel={sicht.sitze === 1 ? (sicht.regeln.durchgaenge === 5 ? t('kegeln.ende.kurz') : t('kegeln.ende.klassisch')) : undefined}
                 hinweis={nochmalStand === 'fehler' ? t('kegeln.fehler.neuerTisch') : neueBest ? t('kegeln.ende.neueBest') : null}
                 feiern={neueBest || (sieger.length === 1 && sieger[0]!.sitz === sicht.meinSitz)}

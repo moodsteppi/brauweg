@@ -1,7 +1,11 @@
 import type { Woerterbuch } from '../woerterbuch';
 
 /**
- * Deutsche Texte, Bereich „dreckbro": Kopf, Verbindung und Ergebnis am Tisch (screens/DreckBroTable.tsx).
+ * Deutsche Texte, Bereich „dreckbro": Kopf, Verbindung und Ergebnis am Tisch
+ * (screens/DreckBroTable.tsx), Karten, Spielfeld und Regelblatt (minispiele/dreckbro).
+ *
+ * `{name}` und `{ziel}` sind Anzeigenamen oder das Wort für den Leser selbst
+ * („Du"): Kein Satz darf deshalb eine Beugung am Namen brauchen, wo „Du" stehen kann.
  */
 export default {
   'dreckbro.platz': 'Platz {n}',
@@ -16,4 +20,73 @@ export default {
   'dreckbro.unterbrochen': 'Verbindung unterbrochen - verbinde neu…',
   'dreckbro.platzierungen': 'Platzierungen',
   'dreckbro.platzZeile': 'Platz {n} · {name}',
+
+  // Karten: Name und Kartentext (KARTE in Brett.tsx), auch im Album der Sammlung
+  'dreckbro.karte.pfuetze': 'Pfütze',
+  'dreckbro.karte.pfuetze.text': 'Ein eigener Pinguin wird eine Stufe dreckiger.',
+  'dreckbro.karte.schlammrutsche': 'Schlammrutsche',
+  'dreckbro.karte.schlammrutsche.text': 'Alle deine blitzblanken Pinguine werden fleckig.',
+  'dreckbro.karte.schneeball': 'Schneeball',
+  'dreckbro.karte.schneeball.text': 'Ein fremder Pinguin wird eine Stufe sauberer.',
+  'dreckbro.karte.eisregen': 'Eisregen',
+  'dreckbro.karte.eisregen.text': 'Alle Pinguine ohne Iglu werden eine Stufe sauberer, auch deine.',
+  'dreckbro.karte.iglu': 'Iglu',
+  'dreckbro.karte.iglu.text': 'Hält Eisregen ab. Hier kannst du eine Tür einbauen.',
+  'dreckbro.karte.iglutuer': 'Iglu-Tür',
+  'dreckbro.karte.iglutuer.text': 'Verschließt ein eigenes Iglu. Stoppt Schneeball, Robbenklau und Tauwetter.',
+  'dreckbro.karte.eisblitz': 'Eisblitz',
+  'dreckbro.karte.eisblitz.text': 'Zerstört ein fremdes Iglu samt Tür. Ein Blitzableiter schützt davor.',
+  'dreckbro.karte.ableiter': 'Blitzableiter',
+  'dreckbro.karte.ableiter.text': 'Setze ihn auf dein Iglu. Er hält jeden Eisblitz ab.',
+  'dreckbro.karte.tauwetter': 'Tauwetter',
+  'dreckbro.karte.tauwetter.text': 'Schmilzt ein fremdes Iglu ohne Tür.',
+  'dreckbro.karte.robbenklau': 'Robbenklau',
+  'dreckbro.karte.robbenklau.text': 'Tausche einen eigenen Pinguin gegen einen dreckigeren.',
+
+  // Spielfeld (Brett.tsx)
+  'dreckbro.stufe.blitzblank': 'blitzblank',
+  'dreckbro.stufe.fleckig': 'fleckig',
+  'dreckbro.stufe.dreckbro': 'DreckBro',
+  'dreckbro.zug.start': 'Drei voll eingesaut? Dein Platz ist sicher, die anderen spielen weiter.',
+  'dreckbro.zug.abgeworfen': '{name} hat {karte} abgeworfen.',
+  'dreckbro.zug.abgeworfenOhne': '{name} hat eine Karte abgeworfen.',
+  'dreckbro.zug.robbe': '{name} klaut mit der Robbe einen Pinguin von {ziel}.',
+  'dreckbro.zug.aufZiel': '{name} spielt {karte} auf einen Pinguin von {ziel}.',
+  'dreckbro.zug.gespielt': '{name} spielt {karte}.',
+  'dreckbro.folge.tuer': '→ Das Iglu von Pinguin {n} ist verschlossen.',
+  'dreckbro.folge.ableiter': '→ Dieses Iglu ist vor Eisblitzen geschützt.',
+  'dreckbro.folge.iglu': '→ Pinguin {n} sitzt jetzt im Iglu.',
+  'dreckbro.folge.ohneIglu': '→ Pinguin {n} hat kein Iglu mehr.',
+  'dreckbro.folge.stufe': '→ Pinguin {n} ist jetzt {stufe}.',
+  'dreckbro.hinweis.anderer': '{name} ist am Zug …',
+  'dreckbro.hinweis.waehlen': 'Du bist dran: Wähle eine Karte.',
+  'dreckbro.hinweis.ohneZiel': 'Ausspielen oder abwerfen?',
+  'dreckbro.hinweis.hergeben': 'Welchen deiner Pinguine gibst du her?',
+  'dreckbro.hinweis.klauen': 'Und welchen Pinguin klaut die Robbe?',
+  'dreckbro.hinweis.eigen': 'Tippe einen deiner Pinguine an.',
+  'dreckbro.hinweis.fremd': 'Tippe einen fremden Pinguin an.',
+  'dreckbro.hinweis.passtNicht': 'Diese Karte passt gerade nirgends – wirf sie ab.',
+  'dreckbro.hinweis.zuschauen': 'Du schaust den übrigen Spielern zu.',
+  'dreckbro.brett.platzSicher': 'Platz {n} gesichert',
+  'dreckbro.brett.amZug': 'ist am Zug',
+  'dreckbro.brett.karten.eins': '{n} Karten',
+  'dreckbro.brett.karten.mehr': '{n} Karten',
+  'dreckbro.brett.voll': '{n}/3 voll',
+  'dreckbro.brett.stapel.eins': '{n} Karten im Stapel',
+  'dreckbro.brett.stapel.mehr': '{n} Karten im Stapel',
+  'dreckbro.brett.ablage': 'Ablage',
+  'dreckbro.brett.ausspielen': 'Ausspielen',
+  'dreckbro.brett.abwerfen': 'Abwerfen',
+  'dreckbro.brett.pinguin': 'Pinguin {n} von {name}: {stufe}',
+  'dreckbro.brett.imIgluZu': 'im verschlossenen Iglu',
+  'dreckbro.brett.imIglu': 'im Iglu',
+  'dreckbro.brett.mitAbleiter': 'mit Blitzableiter',
+
+  // Regelblatt (Regelwerk.tsx)
+  'dreckbro.regel.titel': 'So geht’s',
+  'dreckbro.regel.hand': 'Jeder hat drei Pinguine und drei Karten auf der Hand.',
+  'dreckbro.regel.ziel': 'Ein Pinguin ist blitzblank, fleckig oder DreckBro. Ziel: alle drei Pinguine auf DreckBro bringen.',
+  'dreckbro.regel.zug': 'Reihum spielst du genau eine Karte aus oder wirfst eine ab, dann ziehst du wieder auf drei.',
+  'dreckbro.regel.ende': 'Wer zuerst alle drei eingesaut hat, sichert sich Platz 1; die anderen spielen um die nächsten Plätze weiter.',
+  'dreckbro.regel.karten': 'Die Karten',
 } satisfies Woerterbuch;

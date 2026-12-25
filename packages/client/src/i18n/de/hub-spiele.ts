@@ -143,6 +143,12 @@ export default {
   'spielwahl.prototyp': '{spanne} · Prototyp',
   'spielwahl.geheimeZuege': '{spanne} · Geheime Züge',
 
+  // Unterzeilen im BroRemote-Regal (broremote/spiele.ts)
+  'spielwahl.broremote.building': '2 Handys · App zu App',
+  'spielwahl.broremote.brotanks': '2–4 Spieler · Solo mit Bots',
+  'spielwahl.broremote.kegeln': '1–4 Spieler · Fernseher als Bahn',
+  'spielwahl.broremote.kart': '1–4 Spieler · geteilter Fernseher',
+
   // Kartenmotive von Bro Bluff im Album
   'sammlung.brobluff.krone': 'Krone',
   'sammlung.brobluff.anker': 'Anker',
