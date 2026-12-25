@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { api } from '../api';
 import { t } from '../i18n';
 import { tf } from '../i18n/einsetzen';
 import { zahl } from '../i18n/format';
+import { useZeitgeber } from '../zeitgeber';
 import { spiele } from '../klang';
 import type { ManufakturAntwort } from './sicht';
 import { type Leitung, NACHFRAGEN_MS, Steuerung } from './steuerung';
@@ -42,14 +43,14 @@ export function useManufaktur(
   const [bereit, setBereit] = useState(false);
   const [ladefehler, setLadefehler] = useState(false);
 
-  const melde = useMemo(() => {
-    let zuletzt: number | undefined;
-    return (text: () => string) => {
+  const { starte } = useZeitgeber();
+  const melde = useCallback(
+    (text: () => string) => {
       setMeldung({ text });
-      window.clearTimeout(zuletzt);
-      zuletzt = window.setTimeout(() => setMeldung(null), 2200);
-    };
-  }, []);
+      starte('meldung', 2200, () => setMeldung(null));
+    },
+    [starte],
+  );
 
   const steuerung = useMemo(
     () =>

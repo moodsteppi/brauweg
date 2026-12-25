@@ -23,6 +23,7 @@ import { useSchnellsuche } from '../spielarten/useSchnellsuche';
 import { TischVerbindet } from '../tisch/TischVerbindet';
 import type { KartechoMessage, KartfunkMessage } from '../protocol';
 import { useCountdown, useTable } from '../useTable';
+import { useZeitgeber } from '../zeitgeber';
 import { Funk } from '../minispiele/kart/funk';
 import { Netzanzeige, netzAnzeigeAn } from '../minispiele/kart/Netzanzeige';
 import { klangWecken } from '../minispiele/kart/klang';
@@ -233,6 +234,7 @@ function NetzRennen({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
   const [geladenNr, setGeladenNr] = useState(-1);
   const [zielNr, setZielNr] = useState(-1);
   const [gehen, setGehen] = useState(false);
+  const { starte } = useZeitgeber();
   const [, setStand] = useState(0);
   const gebautFuer = useRef(-1);
   const blattSeit = useRef(Date.now());
@@ -425,7 +427,7 @@ function NetzRennen({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
           type="button"
           className={stil.zurueck}
           style={{ position: 'absolute', left: '50%', bottom: 'max(10px, env(safe-area-inset-bottom))', transform: 'translateX(-50%)', width: 'auto', padding: '0 14px', minHeight: 32, background: 'rgba(0,0,0,0.35)' }}
-          onClick={() => (gehen ? verlassen() : (setGehen(true), setTimeout(() => setGehen(false), 3000)))}
+          onClick={() => (gehen ? verlassen() : (setGehen(true), starte('gehen', 3000, () => setGehen(false))))}
         >
           {gehen ? t('kart.wirklich') : '✕'}
         </button>

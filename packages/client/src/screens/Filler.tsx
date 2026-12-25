@@ -1,4 +1,5 @@
 import { TischVerbindet } from '../tisch/TischVerbindet';
+import { useZeitgeber } from '../zeitgeber';
 import { Vorschaubrett } from '../minispiele/filler/Vorschaubrett';
 import { type Seite } from '../minispiele/filler/nachbarn';
 import { kopfReihenfolge, spiegelFuer, spiegle as spiegleAuf, weisseKanten } from '../minispiele/filler/brettlage';
@@ -1378,12 +1379,13 @@ export function Brett({
       zugRef.current = null;
     },
   };
+  const { starte } = useZeitgeber();
   /** Abbruch: Die Mauer federt zum Knopf zurueck, dann ist der Zug vorbei. */
   const brichZugAb = (): void => {
     const knopf = knopfRef.current?.getBoundingClientRect();
     if (knopf) schwebeAn(knopf.left + knopf.width / 2, knopf.top + knopf.height / 2);
     setZug({ ziel: null, zurueck: true });
-    window.setTimeout(() => setZug((alt) => (alt?.zurueck ? null : alt)), 260);
+    starte('zurueck', 260, () => setZug((alt) => (alt?.zurueck ? null : alt)));
   };
 
   /*

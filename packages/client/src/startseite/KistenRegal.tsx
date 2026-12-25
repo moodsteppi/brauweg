@@ -7,6 +7,7 @@ import { mitEdelsteinen } from '../laufzeit';
 import { KistenOeffnung } from '../kisten/KistenOeffnung';
 import { kistenBild, kistenName, restText } from '../kisten/kisten';
 import { HbBlatt } from '../screens/HbBlatt';
+import { useZeitgeber } from '../zeitgeber';
 
 /**
  * Das Kistenregal unter dem Pinguin (Kisten-Rework, Teil 3; Look von Robin
@@ -31,6 +32,7 @@ export function KistenRegal({ onGuthaben, gems }: { onGuthaben: () => void; gems
   const [fehler, setFehler] = useState<string | null>(null);
   const [laeuft, setLaeuft] = useState(false);
   const steine = mitEdelsteinen();
+  const { starte } = useZeitgeber();
 
   const laden = (): void => {
     void api
@@ -71,7 +73,8 @@ export function KistenRegal({ onGuthaben, gems }: { onGuthaben: () => void; gems
 
   const melde = (err: unknown): void => {
     setFehler(err instanceof ApiError ? t(err.messageKey) : t('kisten.fehler'));
-    window.setTimeout(() => setFehler(null), 3500);
+    // Ein zweiter Fehler steht wieder die volle Zeit: `starte` löscht die Uhr des ersten.
+    starte('meldung', 3500, () => setFehler(null));
   };
 
   const oeffnen = (anfrage: Promise<KistenFund>): void => {
