@@ -2156,7 +2156,7 @@
   column-gap: 8px;
   margin: 0 0 6px;
 }
-.sg .sg-modus-einstellung > :is(.sg-artvorschau, .gf-fun-wahl, [aria-label="Golf-Spielweise"]) {
+.sg .sg-modus-einstellung > :is(.sg-artvorschau, .gf-fun-wahl) {
   grid-column: 1 / -1;
 }
 .sg .sg-modus-einstellung > .sg-chips {

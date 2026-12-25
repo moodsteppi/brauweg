@@ -201,8 +201,8 @@
 /* Zettel in Dialogen: eigener waagerechter Scrollbereich (zehn Durchgänge sind breiter als ein Handy). */
 .kg-zettel-scroll { max-width: min(100%, 92vw); overflow-x: auto; touch-action: pan-x; }
 .kg-zettel-blatt .kg-zettel-scroll { max-width: 100%; }
-.kg-wahl[aria-label="Spielerzahl"] { grid-template-columns: repeat(auto-fit, minmax(38px, 1fr)) !important; }
-.kg-wahl[aria-label="Spielerzahl"] button { padding: 10px 0; }
+.kg-wahl.kg-spielerzahl { grid-template-columns: repeat(auto-fit, minmax(38px, 1fr)) !important; }
+.kg-wahl.kg-spielerzahl button { padding: 10px 0; }
 
 /* Menü (fertiges Spiel, 02.12.2026) */
 .kg-best { position: absolute; right: 10px; top: 10px; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px;

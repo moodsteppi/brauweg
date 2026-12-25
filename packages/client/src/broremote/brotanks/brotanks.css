@@ -197,7 +197,7 @@
  .bt-werkstattkopf { min-height:300px; } .bt-werkstattkopf>div { padding:25px 20px; max-width:68%; } .bt-werkstattkopf>img { object-position:60% center; }
  .bt-werkstattkopf p { font-size:13px; } .bt-werkstattkopf .bt-werkstattplakette { font-size:10px; }
  .bt-werkstattkopf h1 { font-size:38px; } .bt-einstellungsraster { grid-template-columns:1fr; }
- .bt-botstufen>div { grid-template-columns:1fr; } .bt-botstufen button { grid-template-columns:70px 1fr; align-items:center; }
+ .bt-botstufen>div { grid-template-columns:1fr; } .bt-botstufen button { grid-template-columns:84px 1fr; align-items:center; }
  .bt-ausstattung>div,.bt-lackierungen { grid-template-columns:repeat(2,1fr); } .bt-ausstattung,.bt-garage { padding:18px; }
  .bt-startzeile { flex-direction:column; } .bt-startzeile .br-knopf { width:100%; }
  .bt-lobby .br-plaetze { grid-template-columns:1fr 1fr; } .bt-lobby .br-platz { grid-template-columns:1fr; }

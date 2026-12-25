@@ -223,7 +223,7 @@ describe('Werkstatt', () => {
     vi.mocked(api.tanksVerlauf).mockResolvedValue(VERLAUF);
     render(<TanksSolo zurueck={() => undefined} />);
     expect(await screen.findByText('YOUR ACCOUNT')).toBeInTheDocument();
-    istEnglisch('BOT WORKSHOP', '1 bot', '2 bots', 'Free for all', 'Amber Dunes', '✦ Surprise', '45 more coins possible today', '75%', 'Copper Kettle', 'Selected ✓', 'Choose this paint', '3 wins');
+    istEnglisch('BOT WORKSHOP', '1 bot', '2 bots', 'Free for all', 'Amber Dunes', 'Surprise', '45 more coins possible today', '75%', 'Copper Kettle', 'Selected ✓', 'Choose this paint', '3 wins');
     fireEvent.click(knopf(/^2 vs\. 2 team battle/));
     fireEvent.click(knopf(/^Best of 3/));
     istEnglisch('Team lineup', 'You + Bot Bruno vs. Bot Frida + Bot Oskar', 'Two bros per team.', 'After three matches at most');

@@ -189,7 +189,7 @@ export default function TanksArena(p: Eigenschaften): React.JSX.Element {
         if (!audio.current) audio.current = new AudioContext(); void audio.current.resume(); tonAn.current = !ton; setTon(!ton);
       }}><BroIcon name="ton" /></button>
       <button className="bb-rund" disabled={ergebnis} aria-label={pause ? t('broremote.buehne.weiterspielen') : t('broremote.buehne.pausieren')} onClick={() => setPause(!pause)}><img src={`/broremote/knoepfe/${pause ? "start" : "pause"}.webp`} alt="" /></button>
-      <button className="bb-rund" aria-label={kino ? t('broremote.buehne.grossZu') : t('broremote.buehne.grossAuf')} aria-pressed={kino} onClick={() => setKino(k => !k)}><BroIcon name={kino ? 'schliessen' : 'vollbild'} /></button>
+      <button className="bb-rund bb-kinoknopf" aria-label={kino ? t('broremote.buehne.grossZu') : t('broremote.buehne.grossAuf')} aria-pressed={kino} onClick={() => setKino(k => !k)}><BroIcon name={kino ? 'schliessen' : 'vollbild'} /></button>
     </div>
     {amZug && <div className="bt-buehnenwaffe"><img src={`/broremote/inventar/waffe-${amZug.waffe}.webp`} alt=""/><span><small>{selbst(amZug.id) ? t('brotanks.waffe.deine') : tf('brotanks.waffe.von', { name: amZug.name })}</small><strong>{waffenText(amZug.waffe, 'name')}</strong></span></div>}
     <ol className="bt-zugleiste" aria-label={t('brotanks.zugfolge')}>

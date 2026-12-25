@@ -115,7 +115,7 @@ function Menue({ onBack, onTisch, onLokal }: { onBack: () => void; onTisch: (id:
       </div>
       <section className="kg-karte">
         <h2>{t('kegeln.freunde')}</h2>
-        <div className="kg-wahl" role="group" aria-label={t('tisch.online.spielerzahl')} style={{ gridTemplateColumns: 'repeat(7, 1fr)' }}>
+        <div className="kg-wahl kg-spielerzahl" role="group" aria-label={t('tisch.online.spielerzahl')} style={{ gridTemplateColumns: 'repeat(7, 1fr)' }}>
           {[2, 3, 4, 5, 6, 7, 8].map((n) => <button key={n} aria-pressed={sitze === n} onClick={() => setSitze(n)}><b>{n}</b></button>)}
         </div>
         <button className="kg-gold" disabled={gesperrt} onClick={() => tisch(sitze)}>{tf('tisch.online.tischFuer', { n: sitze })}</button>
