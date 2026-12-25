@@ -63,7 +63,11 @@ const LUFT = 0.3;
  * nur Haare und vom Weg nichts.
  */
 const ENG = 1.2, ENG_GANZ = 0.3, RAUM = 2.4;
-/** So weit neben der Bildmitte darf die Figur stehen; erst was darüber liegt, dreht den Blick mit. Der Weg nach vorn bleibt so im Bild. */
+/**
+ * So weit neben der Bildmitte darf die Figur stehen; erst was darüber liegt, dreht den Blick mit. Der Weg nach vorn bleibt so im
+ * Bild. Wer an einer Wand entlangläuft, sieht es deshalb bis zu 57 Grad schräg: Bei höchstens 30 stünde die Kamera statt 3,5 nur
+ * noch gut 1 m hinter der Figur, und vom Weg sähe man an der einen Seite gar nichts mehr.
+ */
 const SEITLICH = 0.65;
 /** Rechts im Bild liegen die Knöpfe. Muss die Figur dorthin, bleibt sie näher an der Mitte. */
 const SEITLICH_RECHTS = 0.3;
@@ -83,6 +87,12 @@ const STICK_NEU = 0.8;
 /** Bogenmaß je Sekunde. Auch der weiteste Versatz ist damit nach 0,1 s weg; langsamer liefe man erst ein Stück an der Wand entlang. */
 const VERSATZ_WEG = 25;
 const OEFFNUNG = 62, OEFFNUNG_ENG = 72;
+/** Steiler schaut sie von selbst nie hinab (knapp 60 Grad): Darüber sieht man nur Haare und vom Weg nichts. */
+const STEIL = 1.03;
+/** Ab hier wird das Bild weiter, damit bei steilem Blick auch die Füße hineinpassen. */
+const STEIL_AB = 0.6;
+/** Beim Gleiten an der Wand: So viele Meter darf die Figur links und rechts neben der Bildmitte stehen, und so weit die Kamera vor ihr. */
+const GLEIT_LINKS = 0.5, GLEIT_RECHTS = 0.3, GLEIT_VOR = 0.03;
 /** Näher am Kopf füllte die eigene Figur das Bild. */
 export const FIGUR_VERBERGEN = 0.8;
 
@@ -95,12 +105,17 @@ export class Menschkamera {
   private laenge = ABSTAND;
   private boden = 0;
   private blick: Punkt3 | null = null;
-  /** Um so viel steht die Kamera gerade neben dem Rücken der Figur; das Vorzeichen ist die Seite: Bei 1 steht die Figur links im Bild. */
-  private schwenk = 0;
+  /**
+   * Um so viel steht die Kamera gerade neben dem Rücken der Figur, in zwei Teilen: `neben` rückt die Figur nur aus der
+   * Bildmitte, `mit` dreht auch den Blick. Das Vorzeichen ist die Seite: Bei 1 steht die Figur links im Bild.
+   */
+  private neben = 0;
+  private mit = 0;
   private seite: 1 | -1 = 1;
+  /** Im Stehen hingewischt: Der Blick bleibt so, bis die Figur wieder läuft. */
+  private gestellt = false;
   /** 0: hinter der Figur ist Platz, 1: gar keiner. */
   private enge = 0;
-  private sollSchwenk = 0;
   private gierWar = 0;
   private neigungWar = NEIGUNG;
   private ort: Punkt3 | null = null;
@@ -116,13 +131,12 @@ export class Menschkamera {
   stickgier(rechts: number, vor: number): number {
     if (rechts === 0 && vor === 0) { this.stick = null; return this.blickgier; }
     const winkel = Math.atan2(rechts, vor);
-    if (!this.stick || Math.abs(kurz(winkel - this.stick.winkel)) > STICK_NEU) this.stick = { winkel, versatz: this.mitgedreht };
+    if (!this.stick || Math.abs(kurz(winkel - this.stick.winkel)) > STICK_NEU) this.stick = { winkel, versatz: this.mit };
     return kurz(this.gier + this.stick.versatz);
   }
 
   /** Wohin das Bild wirklich schaut. */
-  get blickgier(): number { return kurz(this.gier + this.mitgedreht); }
-  private get mitgedreht(): number { return this.schwenk > 0 ? Math.max(0, this.schwenk - SEITLICH) : Math.min(0, this.schwenk + SEITLICH_RECHTS); }
+  get blickgier(): number { return kurz(this.gier + this.mit); }
 
   /** Neue Runde, oder die Figur steht plötzlich woanders. */
   neu(gier?: number): void {
@@ -130,12 +144,23 @@ export class Menschkamera {
     this.stick = null;
     this.klettern = 0;
     this.ruhe = 1;
+    this.gestellt = false;
     this.neigung = NEIGUNG;
     if (gier !== undefined) this.gier = gier;
   }
 
-  /** Wischen oder ziehen, in Bildpunkten. */
+  /**
+   * Wischen oder ziehen, in Bildpunkten. Es dreht das Bild, das man sieht, auch wenn sie gerade ausweicht: Zählte es ab dem
+   * Rücken der Figur, höbe das Ausweichen es an der Wand wieder auf, und das Bild stünde oder kippte auf die andere Seite.
+   * Mit gehaltenem Stick bleibt der Rücken, was er ist, sonst liefe die Figur mitten im Wischen woandershin.
+   */
   drehe(dx: number, dy: number): void {
+    if (!this.stick) {
+      this.gier = kurz(this.gier + this.mit);
+      this.gierWar = kurz(this.gierWar + this.mit);
+      this.mit = 0;
+    }
+    this.gestellt = true;
     this.gier = kurz(this.gier - dx * JE_PX);
     this.neigung = klemme(this.neigung + dy * JE_PX, NEIGUNG_VON, NEIGUNG_BIS);
     this.ruhe = 0;
@@ -146,6 +171,7 @@ export class Menschkamera {
     this.ruhe += dt;
     // Es fängt weich an, sonst risse es den Blick genau in dem Moment herum, in dem man ihn hingestellt hat.
     const frei = klemme((this.ruhe - RUHE) / 0.6, 0, 1);
+    if (f.tempo > 0.5 || f.klettert) this.gestellt = false;
     if (f.klettert && f.wand !== null) this.gier = kurz(this.gier + kurz(f.wand - this.gier) * (1 - Math.exp(-3.5 * frei * dt)));
     // Der Sinus lässt sie in Ruhe, wenn man auf sie zuläuft: Sonst drehte sie sich mit, und aus Umkehren würde ein Kreis.
     // Solange sie ausweicht, steht sie: Der Stick hängt am ausgewichenen Bild, und wer ihn hält, drehte es sonst immer weiter.
@@ -164,33 +190,33 @@ export class Menschkamera {
     const auge = this.blick!, k = this.klettern;
     const neigung = klemme(this.neigung * (1 - k) + (NEIGUNG_KLETTERN + (this.neigung - NEIGUNG) * 0.7) * k, NEIGUNG_VON, NEIGUNG_BIS);
 
-    const soll2 = this.ausweichen(auge, neigung) * (1 - k), gedreht = Math.abs(kurz(this.gier - this.gierWar));
-    // Wer wischt, dreht die Kamera sonst erst einmal in die Wand, bis der Schwenk nachkommt.
-    if (!sofort) this.schwenk += klemme(soll2 - this.sollSchwenk, -gedreht, gedreht);
-    this.sollSchwenk = soll2;
     // Auch senkrechtes Wischen bewegt die Kamera; zählte es nicht mit, hinkte das Bild dem Finger hinterher.
-    const gewischt = Math.hypot(gedreht, this.neigung - this.neigungWar);
+    const gewischt = Math.hypot(kurz(this.gier - this.gierWar), this.neigung - this.neigungWar);
     this.gierWar = this.gier;
     this.neigungWar = this.neigung;
+    const schwenk = this.ausweichen(auge, neigung) * (1 - k), neben = klemme(schwenk, -SEITLICH_RECHTS, SEITLICH);
     // Beim Seitenwechsel ist der Weg weit; ungebremst risse es das Bild herum.
-    this.schwenk = sofort ? soll2 : this.schwenk + klemme(naehere(this.schwenk, soll2, 5, dt) - this.schwenk, -SCHWENKTEMPO * dt, SCHWENKTEMPO * dt);
+    const nach = (von: number, ziel: number, rate: number): number =>
+      sofort ? ziel : von + klemme(naehere(von, ziel, rate, dt) - von, -SCHWENKTEMPO * dt, SCHWENKTEMPO * dt);
+    this.neben = nach(this.neben, neben, 5);
+    this.mit = nach(this.mit, schwenk - neben, this.gestellt ? 0 : 5 * frei);
     // In der Ecke zeigt das ausgewichene Bild schräg in die Wand. Hielte der Versatz dort an, bliebe die Figur an ihr hängen; ginge
     // er nur so weit zurück wie das Bild, pendelte es. Ganz auf 0 läuft sie dahin, wohin der Spieler schaut, und das Bild kommt nach.
     if (this.stick) { const v = this.stick.versatz; this.stick.versatz = v - klemme(v, -VERSATZ_WEG * dt, VERSATZ_WEG * dt); }
-    const r = richtungAus(this.gier + this.schwenk, neigung), frei3 = freierWeg(auge, { x: -r.x, y: -r.y, z: -r.z }, ABSTAND);
+    const h = this.dahinter(auge, neigung), frei3 = Math.hypot(h.x, h.z) / Math.cos(neigung);
     // Heran sofort, sonst steckte sie ein paar Bilder lang in der Wand; zurück langsam, sonst pumpte das Bild an jeder Ecke.
     this.laenge = frei3 < this.laenge ? frei3 : naehere(this.laenge, frei3, 4, dt);
-    const l = this.laenge, ort = { x: auge.x - r.x * l, y: auge.y - r.y * l, z: auge.z - r.z * l };
+    const l = this.laenge, teil = frei3 > 1e-6 ? l / frei3 : 0, ort = { x: auge.x - h.x * teil, y: auge.y + Math.sin(neigung) * l, z: auge.z - h.z * teil };
     // Mit dem Rücken zur Wand steigt sie, statt der Figur in den Nacken zu kriechen.
     ort.y += (1 - l / ABSTAND) * 0.9;
     this.boden = naehere(this.boden, this.bodenUnter(f, ort, gebaut), 12, dt);
     ort.y = Math.max(ort.y, this.boden + LUFT);
     this.bremse(ort, sofort ? Infinity : ORTSTEMPO * dt + gewischt * ABSTAND);
 
-    const waagerecht = Math.hypot(auge.x - ort.x, auge.z - ort.z);
+    const steil = Math.min(Math.atan2(ort.y - auge.y, Math.max(0.12, Math.hypot(auge.x - ort.x, auge.z - ort.z))), Math.max(neigung, STEIL));
+    const weiter = Math.max(Math.abs(this.neben) / (this.neben > 0 ? SEITLICH : SEITLICH_RECHTS), klemme((steil - Math.max(neigung, STEIL_AB)) / 0.3, 0, 1));
     return {
-      ort, gier: this.blickgier, oeffnung: OEFFNUNG + (OEFFNUNG_ENG - OEFFNUNG) * klemme(Math.abs(this.schwenk) / 1.2, 0, 1),
-      neigung: Math.atan2(ort.y - auge.y, Math.max(0.12, waagerecht)),
+      ort, gier: this.blickgier, oeffnung: OEFFNUNG + (OEFFNUNG_ENG - OEFFNUNG) * weiter, neigung: steil,
       figurZeigen: Math.hypot(ort.x - f.x, ort.y - f.y - 0.6, ort.z - f.z) > FIGUR_VERBERGEN,
     };
   }
@@ -205,14 +231,30 @@ export class Menschkamera {
     this.ort = { ...ort };
   }
 
+  /**
+   * Der Weg von der Kamera zur Figur, waagerecht. Sonst gerade nach hinten bis zur Wand; je enger es wird, desto mehr zählt
+   * stattdessen der Ort, an dem sie ohne Wand stünde, an die Wand gedrückt. So gleitet sie beim Wischen an der Wand entlang um
+   * die Figur herum, statt ihr auf den Kopf zu steigen, aber nur so weit, dass die Figur im Bild bleibt.
+   */
+  private dahinter(auge: Punkt3, neigung: number): Punkt {
+    const waagerecht = ABSTAND * Math.cos(neigung), b = this.blickgier, s = Math.sin(b), c = Math.cos(b);
+    const w = b + this.neben, r = richtungAus(w, 0), g = kasten(auge), weg = freierWeg(auge, { x: -r.x, y: 0, z: -r.z }, waagerecht, g);
+    const hinten = { x: r.x * weg, z: r.z * weg }, not = engpass(weg, waagerecht);
+    if (not === 0) return hinten;
+    const wand = { x: auge.x - klemme(auge.x - r.x * waagerecht, g.x0, g.x1), z: auge.z - klemme(auge.z - r.z * waagerecht, g.z0, g.z1) };
+    const rechts = wand.z * s - wand.x * c, tief = wand.x * s + wand.z * c;
+    const zuWeit = Math.max((rechts - Math.tan(SEITLICH_RECHTS) * tief) / GLEIT_RECHTS, (-rechts - Math.tan(SEITLICH) * tief) / GLEIT_LINKS, -tief / GLEIT_VOR);
+    const t = not / Math.max(1, zuWeit);
+    return { x: hinten.x + (wand.x - hinten.x) * t, z: hinten.z + (wand.z - hinten.z) * t };
+  }
+
   /** Um wie viel die Kamera zur Seite muss, damit sie Platz hat; 0, solange hinter der Figur genug ist. */
   private ausweichen(auge: Punkt3, neigung: number): number {
-    const c = Math.cos(neigung), waagerecht = ABSTAND * c;
-    const platz = (w: number): number => freierWeg(auge, { x: -Math.sin(w), y: 0, z: -Math.cos(w) }, waagerecht);
-    // Wer steil hinabschaut, steht ohnehin fast über der Figur; das ist gewollt und kein Platzmangel.
-    const eng = Math.min(ENG, waagerecht * 0.8), not = klemme((eng - platz(this.gier)) / (eng - Math.min(ENG_GANZ, eng / 2)), 0, 1);
+    const waagerecht = ABSTAND * Math.cos(neigung), g = kasten(auge);
+    const platz = (w: number): number => freierWeg(auge, { x: -Math.sin(w), y: 0, z: -Math.cos(w) }, waagerecht, g);
+    const not = engpass(platz(this.gier), waagerecht);
     this.enge = not;
-    if (not === 0) { if (Math.abs(this.schwenk) < 0.05) this.seite = 1; return 0; }
+    if (not === 0) { if (Math.abs(this.neben) + Math.abs(this.mit) < 0.05) this.seite = 1; return 0; }
     const reicht = (w: number): boolean => platz(this.gier + w) >= Math.min(RAUM, waagerecht * 0.9);
     const suche = (seite: number): number => {
       let w = 0;
@@ -238,14 +280,25 @@ export class Menschkamera {
   }
 }
 
-/** Wie weit es von `von` in Richtung `r` geht, bis eine Wand kommt. Vorn hört die Arena auf, aber nicht das Zimmer. */
-export function freierWeg(von: Punkt3, r: Punkt3, weit: number): number {
-  // Wer dicht an der Wand steht, ist ihr näher als die Kamera darf; dann zählt sein eigener Platz als Grenze.
-  const grenze = (o: number, d: number, a: number, b: number): number =>
-    Math.abs(d) < 1e-6 ? weit : Math.max(0, ((d > 0 ? Math.max(b, o) : Math.min(a, o)) - o) / d);
-  const aussen = !(von.x >= INNEN.x0 && von.x <= INNEN.x1 && von.z >= INNEN.z0);
-  const x = aussen ? TISCH : INNEN;
-  return Math.min(weit, grenze(von.x, r.x, x.x0 + LUFT, x.x1 - LUFT), grenze(von.z, r.z, x.z0 + LUFT, TISCH.z1 - LUFT));
+/** 0: `frei` Meter genügen ihr, 1: da ist kein Platz. Wer steil hinabschaut, steht ohnehin fast über der Figur; das ist gewollt. */
+function engpass(frei: number, waagerecht: number): number {
+  const eng = Math.min(ENG, waagerecht * 0.8);
+  return klemme((eng - frei) / (eng - Math.min(ENG_GANZ, eng / 2)), 0, 1);
+}
+
+/**
+ * Wo sie stehen darf, wenn die Figur bei `von` ist. Vorn hört die Arena auf, aber nicht das Zimmer. Wer dicht an der Wand
+ * steht, ist ihr näher als die Kamera darf; dann zählt sein eigener Platz als Grenze.
+ */
+function kasten(von: Punkt): { x0: number; x1: number; z0: number; z1: number } {
+  const g = von.x >= INNEN.x0 && von.x <= INNEN.x1 && von.z >= INNEN.z0 ? INNEN : TISCH;
+  return { x0: Math.min(g.x0 + LUFT, von.x), x1: Math.max(g.x1 - LUFT, von.x), z0: Math.min(g.z0 + LUFT, von.z), z1: Math.max(TISCH.z1 - LUFT, von.z) };
+}
+
+/** Wie weit es von `von` in Richtung `r` geht, bis eine Wand kommt. */
+export function freierWeg(von: Punkt3, r: Punkt3, weit: number, g = kasten(von)): number {
+  const grenze = (o: number, d: number, a: number, b: number): number => Math.abs(d) < 1e-6 ? weit : Math.max(0, ((d > 0 ? b : a) - o) / d);
+  return Math.min(weit, grenze(von.x, r.x, g.x0, g.x1), grenze(von.z, r.z, g.z0, g.z1));
 }
 
 // ---------------------------------------------------------------- Alien

@@ -10,6 +10,10 @@ import { DT as TAKT } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { Alienkamera, BILDBREITE, freierWeg, kurz, Menschkamera, richtungAus, stickZuWelt, strahlAufArena, type Figurenlage, type Kameralage } from './kamera';
 
 const DT = 1 / 60;
+/** So weit dreht ein Bildpunkt den Blick. */
+const JE_PX = 0.0058;
+/** Steiler als 60 Grad sähe man nur noch Haare. */
+const STEIL = Math.PI / 3;
 /** Die Flächen, wie der Kern sie aus einem Bauwerk macht. */
 const baue = (art: BauwerkArt, ort: BauOrt, hub = 0): readonly Flaeche[] => beitragVon({ id: 7, art, ort, hub, pauseBis: 0 }, 0).flaechen;
 const lage = (m: Partial<Figurenlage> = {}): Figurenlage => ({ x: 9, y: 0, z: 7.5, winkel: 0, tempo: 0, amBoden: true, klettert: false, wand: null, ...m });
@@ -161,8 +165,36 @@ describe('Kamera des Menschen', () => {
     }
   });
 
+  const AN_DER_WAND = [[12, 0.3, 0], [0.3, 6, Math.PI / 2], [23.7, 6, -Math.PI / 2], [0.3, 0.3, Math.PI / 4], [23.7, 0.3, -Math.PI / 4]] as const;
+
+  it.each([-1, 1, -4, 4, -10, 10])('mit dem Rücken zur Wand folgt das Bild dem Finger einmal ganz herum, ohne zu stehen oder zu kippen: %i Punkte je Bild', (px) => {
+    for (const abstand of [0, 0.4]) for (const [ex, ez, gier] of AN_DER_WAND) for (const seiten of [844 / 390, 1400 / 900]) {
+      const x = ex + Math.sin(gier) * abstand, z = ez + Math.cos(gier) * abstand, k = new Menschkamera(), wo = `x ${x.toFixed(1)}, z ${z.toFixed(1)}`;
+      k.neu(gier);
+      let war = laufe(k, 2, () => ({ x, z }));
+      for (let i = 0; i < 1090 / Math.abs(px); i++) {
+        k.drehe(px, 0);
+        const b = k.bild(DT, lage({ x, z }));
+        expect(kurz(b.gier - war.gier), wo).toBeCloseTo(-px * JE_PX, 6);
+        expect(b.neigung, wo).toBeLessThan(STEIL);
+        expect(b.figurZeigen, wo).toBe(true);
+        expect(weit(b.ort, war.ort), wo).toBeLessThan(0.5);
+        expect(Math.min(b.ort.x - INNEN.x0, INNEN.x1 - b.ort.x, b.ort.z - INNEN.z0), wo).toBeGreaterThan(0.25);
+        // Die Figur und der Weg dahin, wohin man schaut.
+        for (const p of [{ x, y: 1.1, z }, { x, y: 0.1, z }, { x: x + Math.sin(b.gier) * 2, y: 0, z: z + Math.cos(b.gier) * 2 }]) {
+          const q = imBild(b, seiten, p);
+          expect(q.vorn, wo).toBe(true);
+          expect(Math.max(Math.abs(q.x), Math.abs(q.y)), wo).toBeLessThan(1);
+        }
+        war = b;
+      }
+      // Und dort bleibt es, solange man steht.
+      for (let i = 0; i < 180; i++) expect(kurz(k.bild(DT, lage({ x, z })).gier - war.gier), wo).toBeCloseTo(0, 6);
+    }
+  });
+
   it.each([-10, 10])('ein kleines Wischen von %i Punkten mit dem Rücken zur Wand lässt die Kamera an ihrem Ort', (px) => {
-    for (const [x, z, gier] of [[12, 0.3, 0], [0.3, 6, Math.PI / 2], [23.7, 6, -Math.PI / 2], [0.3, 0.3, Math.PI / 4], [23.7, 0.3, -Math.PI / 4]] as const) for (let schief = -0.2; schief <= 0.2; schief += 0.02) {
+    for (const [x, z, gier] of AN_DER_WAND) for (let schief = -0.2; schief <= 0.2; schief += 0.02) {
       const k = new Menschkamera();
       k.neu(gier + schief);
       let ort = laufe(k, 2, () => ({ x, z })).ort;
@@ -171,8 +203,9 @@ describe('Kamera des Menschen', () => {
       for (let i = 0; i < 60; i++) {
         const b = k.bild(DT, lage({ x, z }));
         expect(weit(b.ort, ort)).toBeLessThan(0.5);
+        expect(weit(b.ort, war)).toBeLessThan(0.5);
         // Nicht senkrecht über den Kopf, auch nicht für ein paar Bilder.
-        if (weit(war, b.ort) < 1.5) expect(b.neigung).toBeLessThan(0.7);
+        expect(b.neigung).toBeLessThan(0.7);
         ort = b.ort;
       }
     }
@@ -197,12 +230,13 @@ describe('Kamera des Menschen', () => {
   };
   const halte = (x: number, z: number, gier: number, stick: number, sekunden: number) => {
     const { k, bild, figur } = laeufer(x, z, gier, stick);
-    let seite = 0, wechsel = 0, letztes: Kameralage | null = null, unruhe = 0, sprung = 0, steht = 0;
+    let seite = 0, wechsel = 0, letztes: Kameralage | null = null, unruhe = 0, sprung = 0, steht = 0, steil = 0;
     for (let i = 0; i < 60; i++) bild(false);
     for (let i = 0; i < sekunden * 60; i++) {
       // Um so viel weicht das Bild gerade von dem ab, was der Spieler eingestellt hat; das Vorzeichen ist die Seite.
       const b = bild(true), aus = kurz(b.gier - k.gier);
       if (Math.abs(aus) > 0.15 && Math.sign(aus) !== seite) { if (seite !== 0) wechsel++; seite = Math.sign(aus); }
+      steil = Math.max(steil, b.neigung);
       if (letztes) {
         sprung = Math.max(sprung, weit(b.ort, letztes.ort));
         steht = figur().tempo < 0.05 ? steht + DT : 0;
@@ -210,7 +244,7 @@ describe('Kamera des Menschen', () => {
       }
       letztes = b;
     }
-    return { wechsel, unruhe, sprung };
+    return { wechsel, unruhe, sprung, steil };
   };
 
   it.each([
@@ -224,6 +258,8 @@ describe('Kamera des Menschen', () => {
       expect(sprung, wo).toBeLessThan(0.5);
       // Auch wer weiter hält, bekommt keinen zweiten, und eine Sekunde nachdem die Figur ansteht, steht auch das Bild.
       expect(lang.wechsel, wo).toBeLessThanOrEqual(1);
+      // Auch mitten im Seitenwechsel schaut sie der Figur nicht auf die Haare.
+      expect(lang.steil, wo).toBeLessThan(STEIL);
       expect(lang.unruhe, wo).toBeLessThan(0.05);
     }
   });
@@ -270,12 +306,14 @@ describe('Kamera des Menschen', () => {
       const { k, bild } = laeufer(12, 0.25, 0, stick), wo = `Stick ${stick.toFixed(2)}`;
       for (let i = 0; i < 60; i++) bild(false);
       expect(Math.abs(kurz(k.blickgier - k.gier)), wo).toBeGreaterThan(0.5);
-      let ort = bild(true).ort, vorher = Infinity;
+      let { ort, gier } = bild(true), vorher = Infinity;
       for (let i = 0; i < 120; i++) {
         if (i >= 30 && i < 60) k.drehe(px, 0);
         const b = bild(true), v = versatz(k, stick), m = kurz(b.gier - k.gier);
         expect(weit(b.ort, ort), wo).toBeLessThan(0.5);
-        ort = b.ort;
+        expect(b.neigung, wo).toBeLessThan(STEIL);
+        if (i >= 30 && i < 60) expect(kurz(b.gier - gier), wo).toBeCloseTo(-px * JE_PX, 6);
+        ({ ort, gier } = b);
         expect(Math.abs(v), wo).toBeLessThan(vorher + 1e-6);
         vorher = Math.abs(v);
         if (i >= 18) { expect(v, wo).toBeGreaterThan(Math.min(0, m) - 1e-6); expect(v, wo).toBeLessThan(Math.max(0, m) + 1e-6); }
