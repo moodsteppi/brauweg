@@ -20,12 +20,16 @@ import { AKTIV, GEGENSTAENDE, PASSIV, WERT_GRENZE, WERT_INFO, WERT_REIHE, posten
 import { WIRKARTEN, WIRKART_REIHE, zahlart } from '../kern/wirkarten';
 import { ziffern } from '../kern/texte';
 import { EILE_FAKTOR, FEUER_DAUER, KAISER_DAUER, KOMBO, RUTSCH_DAUER, RUTSCH_TEMPO, SAUG_REISST, SCHILD_DAUER, SCHWACH_FAKTOR, STURM, WAND_DAUER, WUND_DAUER, WUND_FAKTOR, tempoVon } from '../kern/welt';
-import { bestand } from './bestand';
+import { bestand as rohbestand } from './bestand';
 import deutsch from './deutsch.json';
 
 /** Deutsch im Englischen: Umlaute, die häufigsten Wörter und die Fachwörter aus diesen Texten. */
 const DEUTSCH =
   /[äöüß„]|\b(der|das|dem|und|oder|ein|eine|einen|einer|ist|sind|nicht|mit|für|von|vom|zum|zur|auf|bei|je|alle|jede|jeder|jedes|dich|dir|du|dein|deine|deiner|deinen|wer|wen|wo|wird|nimmt|macht|heilt|trifft|Treffer|Getroffene|Schaden|Leben|Angriff|Tempo|Rang|Schild|Gegner|Turm|Kombo|Heilung|Abklingzeit|Wirkzeit|Reichweite|sofort|selbst|Auslösen|Passiv|nah|kurz|mittel|weit|Erste|Zweite|Dritte|Eis|Feuer|Blitz|Tier|Erde|Dunkel|Stumm|Schwach|Brennt|Geladen|Nahkampf|Attacke)\b/;
+
+/** Das geschützte Leerzeichen zwischen Zahl und Einheit liest sich wie ein gewöhnliches; hier zählt der Wortlaut. */
+const lesbar = (text: string): string => text.replaceAll('\u00a0', ' ');
+const bestand = (): Record<string, string> => Object.fromEntries(Object.entries(rohbestand()).map(([k, x]) => [k, lesbar(x)]));
 
 beforeEach(() => setzeSprachwahl('de'));
 afterEach(() => setzeSprachwahl('de'));
@@ -33,6 +37,15 @@ afterEach(() => setzeSprachwahl('de'));
 describe('Deutsch', () => {
   it('steht Zeichen für Zeichen wie vor den Sprachen da', () => {
     expect(bestand()).toEqual(deutsch);
+  });
+});
+
+describe('Zahl und Einheit', () => {
+  it.each(['de', 'en'] as const)('stehen in den Sätzen des Kerns immer in einer Zeile (%s)', (sprache) => {
+    setzeSprachwahl(sprache);
+    const saetze = [...FAEHIGKEITEN.map((f) => beschreibe(f, 1)), ...ZUSTAND_REIHE.map((z) => ZUSTAENDE[z].text), ...ELEMENT_REIHE.map((e) => bonusText(e, 6)), ...GEGENSTAENDE.flatMap((g) => [g.passiv?.text ?? '', g.aktiv?.text ?? ''])];
+    expect(saetze.filter((s) => /\d\u00a0s/.test(s)).length).toBeGreaterThan(10);
+    expect(saetze.filter((s) => /\d (s|m|%)(?!\p{L})/u.test(s))).toEqual([]);
   });
 });
 
@@ -65,7 +78,7 @@ describe('Englisch', () => {
 
   it('schreibt Zahlen englisch', () => {
     setzeSprachwahl('en');
-    expect(beschreibe(faehigkeitPer('frostschock')!, 2)).toBe('Freezes one enemy: stunned for 1.3 s and 160 damage. Combo: Meteor and Avalanche hit frozen targets harder.');
+    expect(lesbar(beschreibe(faehigkeitPer('frostschock')!, 2))).toBe('Freezes one enemy: stunned for 1.3 s and 160 damage. Combo: Meteor and Avalanche hit frozen targets harder.');
     expect(bonusText('feuer', 2)).toBe('+15% ability damage, +5 magic resist');
   });
 });
@@ -151,12 +164,12 @@ describe('Was die Texte über das Spiel sagen', () => {
 
     expect(faehigkeitPer('blitz')!.wert[0]).toBe(mehr(KOMBO.blitzAufGeladen));
     expect(faehigkeitPer('rutscher')!.weg).toBe(RUTSCH_DAUER * RUTSCH_TEMPO);
-    expect(ZUSTAENDE.schwach.text).toContain(`${-mehr(SCHWACH_FAKTOR)} %`);
-    expect(ZUSTAENDE.wund.text).toContain(`${mehr(WUND_FAKTOR)} %`);
-    expect(ZUSTAENDE.steinform.text).toContain(`${-mehr(AKTIV.fels.durchlass)} %`);
-    expect(ZUSTAENDE.langsam.text).toContain(`${-mehr(tempoVon({ langsam: 1, kalt: 0, kaltUhr: 0 }, 1))} %`);
-    expect(WERT_INFO.tempo.text).toContain(`${WERT_GRENZE.tempo} %`);
-    expect(WERT_INFO.lebensraub.text).toContain(`${WERT_GRENZE.lebensraub} %`);
+    expect(lesbar(ZUSTAENDE.schwach.text)).toContain(`${-mehr(SCHWACH_FAKTOR)} %`);
+    expect(lesbar(ZUSTAENDE.wund.text)).toContain(`${mehr(WUND_FAKTOR)} %`);
+    expect(lesbar(ZUSTAENDE.steinform.text)).toContain(`${-mehr(AKTIV.fels.durchlass)} %`);
+    expect(lesbar(ZUSTAENDE.langsam.text)).toContain(`${-mehr(tempoVon({ langsam: 1, kalt: 0, kaltUhr: 0 }, 1))} %`);
+    expect(lesbar(WERT_INFO.tempo.text)).toContain(`${WERT_GRENZE.tempo} %`);
+    expect(lesbar(WERT_INFO.lebensraub.text)).toContain(`${WERT_GRENZE.lebensraub} %`);
   });
 
   it('Zahlen, die als Wort im Satz stehen, stimmen in beiden Sprachen: jede dritte, das Anderthalbfache, die Anzahl der Begleiter', () => {
