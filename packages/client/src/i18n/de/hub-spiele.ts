@@ -145,4 +145,19 @@ export default {
   'auswahl.filter': 'Filter',
   'inhaltspaket.gesperrt': 'Nicht freigeschaltet',
   'inhaltspaket.imShop': '{preis} Münzen · Im Shop ansehen: „Spielpakete“',
+
+  // Spieleseite: Reihen ohne eigenes Modul
+  'spielwahl.kategorie.wuerfel': 'Würfelspiele',
+  'spielwahl.einzahl.wuerfel': 'Würfelspiel',
+  'spielwahl.alleSpiele': '‹ Alle Spiele',
+  'spielwahl.gemischteRunde': 'Gemischte Runde',
+  'spielwahl.minispiele': '{n} Minispiele',
+  'spielwahl.prototyp': '{spanne} · Prototyp',
+  'spielwahl.geheimeZuege': '{spanne} · Geheime Züge',
+
+  // Kartenmotive von Bro Bluff im Album
+  'sammlung.brobluff.krone': 'Krone',
+  'sammlung.brobluff.anker': 'Anker',
+  'sammlung.brobluff.diamant': 'Diamant',
+  'sammlung.brobluff.joker': 'Joker',
 } satisfies Woerterbuch;

@@ -56,7 +56,7 @@ function bildMotive(spiel: string): { name: string; bild: string | null; text: s
   return spiel === 'dreckbro'
     ? Object.entries(KARTE).map(([id,k]) => ({ name:k.name, bild:'/kartentisch/dreckbro/karte-' + id + '.webp', text:k.text }))
     : spiel === 'tafelrunde' ? KATALOG.map(k => ({ name:k.name, bild:kartenBild(k.id), text:'' }))
-    : ['Krone','Anker','Diamant','Joker'].map(name => ({ name, bild:'/kartentisch/brobluff/motiv-' + name.toLowerCase() + '.webp', text:'' }));
+    : ['krone','anker','diamant','joker'].map(id => ({ name:t(`sammlung.brobluff.${id}`), bild:'/kartentisch/brobluff/motiv-' + id + '.webp', text:'' }));
 }
 
 /**

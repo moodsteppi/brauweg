@@ -142,4 +142,5 @@ export default {
   'clanchat.senden': 'Send',
   'clanchat.geloescht': 'Message deleted',
   'clanchat.loeschen.aria': 'Delete message',
+  'clan.clanwort': 'Clan Word',
 } satisfies Woerterbuch;

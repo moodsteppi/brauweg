@@ -1608,7 +1608,7 @@ function HalleNeu({
               <i>R</i>
             </span>
             <span>
-              <strong>Clanwort</strong>
+              <strong>{t('clan.clanwort')}</strong>
               <small>{t('clan.clanwort.text')}</small>
             </span>
             <span className="hb-pf" aria-hidden="true">

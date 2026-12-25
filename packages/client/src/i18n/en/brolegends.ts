@@ -1,0 +1,41 @@
+import type { Woerterbuch } from '../woerterbuch';
+
+/**
+ * Englische Texte, Bereich „brolegends" — Gegenstück zu `de/brolegends.ts`.
+ */
+export default {
+  'brolegends.unter': 'Penguin versus penguin',
+  'brolegends.allein': 'Versus bot',
+  'brolegends.allein.text': '1 on 1, start right away',
+  'brolegends.suchen': 'Find opponent',
+  'brolegends.suchen.text': '1 on 1 online, or a bot steps in',
+  'brolegends.vier': '2 on 2',
+  'brolegends.vier.text': 'You and a bot against two bots',
+  'brolegends.freund': 'Challenge a friend',
+  'brolegends.freund.text': '1 on 1 with a table code',
+  'brolegends.freunde': '2 on 2 with friends',
+  'brolegends.freunde.text': 'Four seats, bots fill the rest',
+  'brolegends.deinDuell': 'Your duel',
+  'brolegends.warteRunde': 'Waiting for players',
+  'brolegends.warteGegner': 'Waiting for an opponent',
+  'brolegends.teams': 'Blue versus red: seats 1 and 3 play together, and so do seats 2 and 4.',
+  'brolegends.startBots': 'Start with bots',
+  'brolegends.startBot': 'Start against the bot',
+  'brolegends.grund.nexus': 'Nexus destroyed',
+  'brolegends.grund.kills': '{n} kills reached',
+  'brolegends.grund.teamWeg': 'One team left the duel',
+  'brolegends.grund.gegnerWeg': 'Your opponent left the duel',
+  'brolegends.grund.zeit': 'Time is up',
+  'brolegends.wirklich': 'Really give up?',
+  'brolegends.verbindung': 'Connecting to your opponent …',
+  'brolegends.kopf': 'Online duel · first to {n} kills',
+  'brolegends.gleichLos': 'Starting soon',
+  'brolegends.gegen': 'Versus {name}',
+  'brolegends.istBereit': 'ready',
+  'brolegends.laedtKlein': 'loading …',
+  'brolegends.waehle': 'In the game, pick four abilities from six elements. Matching elements boost each other.',
+  'brolegends.warteAndere': 'Waiting for the others …',
+  'brolegends.warteAuf': 'Waiting for {name} …',
+  'brolegends.bereit': 'Ready!',
+  'brolegends.laedt': 'Loading …',
+} satisfies Woerterbuch;

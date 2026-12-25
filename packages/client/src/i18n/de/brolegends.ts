@@ -1,0 +1,41 @@
+import type { Woerterbuch } from '../woerterbuch';
+
+/**
+ * Deutsche Texte, Bereich „brolegends": Einstieg, Warteraum und Ende des Duells (screens/BroLegends.tsx).
+ */
+export default {
+  'brolegends.unter': 'Pinguin gegen Pinguin',
+  'brolegends.allein': 'Gegen den Bot',
+  'brolegends.allein.text': '1 gegen 1, sofort los',
+  'brolegends.suchen': 'Gegner suchen',
+  'brolegends.suchen.text': '1 gegen 1 online, sonst springt ein Bot ein',
+  'brolegends.vier': '2 gegen 2',
+  'brolegends.vier.text': 'Du und ein Bot gegen zwei Bots',
+  'brolegends.freund': 'Freund herausfordern',
+  'brolegends.freund.text': '1 gegen 1 mit Tischcode',
+  'brolegends.freunde': '2 gegen 2 mit Freunden',
+  'brolegends.freunde.text': 'Vier Plätze, freie füllen Bots',
+  'brolegends.deinDuell': 'Dein Duell',
+  'brolegends.warteRunde': 'Warte auf die Runde',
+  'brolegends.warteGegner': 'Warte auf den Gegner',
+  'brolegends.teams': 'Blau gegen Rot: Platz 1 und 3 spielen zusammen, Platz 2 und 4 auch.',
+  'brolegends.startBots': 'Mit Bots starten',
+  'brolegends.startBot': 'Gegen den Bot starten',
+  'brolegends.grund.nexus': 'Nexus zerstört',
+  'brolegends.grund.kills': '{n} Kills erreicht',
+  'brolegends.grund.teamWeg': 'Ein Team hat das Duell verlassen',
+  'brolegends.grund.gegnerWeg': 'Der Gegner hat das Duell verlassen',
+  'brolegends.grund.zeit': 'Zeit abgelaufen',
+  'brolegends.wirklich': 'Wirklich aufgeben?',
+  'brolegends.verbindung': 'Verbindung zum Gegner …',
+  'brolegends.kopf': 'Online-Duell · bis {n} Kills',
+  'brolegends.gleichLos': 'Gleich geht’s los',
+  'brolegends.gegen': 'Gegen {name}',
+  'brolegends.istBereit': 'bereit',
+  'brolegends.laedtKlein': 'lädt …',
+  'brolegends.waehle': 'Wähle im Spiel vier Fähigkeiten aus sechs Elementen. Gleiche Elemente verstärken sich.',
+  'brolegends.warteAndere': 'Warte auf die anderen …',
+  'brolegends.warteAuf': 'Warte auf {name} …',
+  'brolegends.bereit': 'Bereit!',
+  'brolegends.laedt': 'Lädt …',
+} satisfies Woerterbuch;

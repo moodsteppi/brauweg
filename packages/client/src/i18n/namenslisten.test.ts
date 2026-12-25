@@ -15,6 +15,7 @@ import { SPIELE_MIT_TASTEN, padName, tastenName } from '../eingabe/belegung';
 import { EMOTES } from '../emotes';
 import { MUSIK_NAMEN, PAKET_NAMEN } from '../klang';
 import { KURS_DATEN } from '../startseite/golfkurse';
+import { STRECKEN } from '../minispiele/kart/strecken';
 import { MODI, RAID_TEAMS } from '../startseite/lobby';
 import { SZENEN } from '../szenen';
 import { TRUHEN_STIL } from '../truhen-ablauf';
@@ -36,6 +37,10 @@ const LISTEN: Record<string, () => string[]> = {
     ),
   melden: () => ['beleidigung', 'unangemessen', 'betrug', 'spam', 'anderes'].map((g) => t(`melden.grund.${g}`)),
   truhenoeffnung: () => ['zu', 'auf', 'fertig'].map((p) => t(`truhenoeffnung.hinweis.${p}`)),
+  monate: () => Array.from({ length: 12 }, (_, i) => t(`spielerprofil.monat.${i + 1}`)),
+  brobluffMotive: () => ['krone', 'anker', 'diamant', 'joker'].map((m) => t(`sammlung.brobluff.${m}`)),
+  partykisteStufen: () => ['anfaenger', 'standard', 'experte', 'genie'].map((s) => t(`partykiste.ui.menue.stufe.${s}`)),
+  kartStrecken: () => Object.values(STRECKEN).map((s) => t(`spielart.kart.${s.kennung}.name`)),
 };
 
 describe('Namenslisten', () => {
@@ -60,6 +65,14 @@ describe('Namenslisten', () => {
     expect([tastenName('shift'), padName({ knopf: 12 }), padName({ knopf: 40 }), padName({ knopf: 8 })]).toEqual([
       'Shift', 'D-pad ↑', 'Button 40', 'Back',
     ]);
+  });
+});
+
+describe('Kart-Strecken', () => {
+  // Der Bildschirm nimmt den Namen aus dem Wörterbuch, der Bauplan trägt ihn weiter für Probe und Werkstatt.
+  it('heißen auf Deutsch im Wörterbuch wie im Bauplan', () => {
+    setzeSprachwahl('de');
+    for (const s of Object.values(STRECKEN)) expect(t(`spielart.kart.${s.kennung}.name`)).toBe(s.name);
   });
 });
 

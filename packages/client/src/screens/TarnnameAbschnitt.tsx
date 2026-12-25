@@ -19,6 +19,7 @@ import { useEffect, useState } from 'react';
 
 import { ApiError, api } from '../api';
 import { t } from '../i18n';
+import { tf } from '../i18n/einsetzen';
 
 type Stand = { an: boolean; eigene: string[]; name: string };
 
@@ -47,14 +48,14 @@ export function TarnnameAbschnitt({ neuLaden = () => window.location.reload() }:
       setStand(s);
       setText(s.eigene.join('\n'));
       if (s.name !== stand.name) {
-        setMeldung(`Du heißt jetzt „${s.name}“. Die App lädt neu …`);
+        setMeldung(tf('tarnname.umbenannt', { name: s.name }));
         window.setTimeout(neuLaden, 900);
       } else {
-        setMeldung('Gespeichert.');
+        setMeldung(t('tarnname.gespeichert'));
         setLaeuft(false);
       }
     }).catch((e: unknown) => {
-      setMeldung(e instanceof ApiError ? t(e.messageKey) : 'Speichern ging nicht, bitte noch einmal.');
+      setMeldung(e instanceof ApiError ? t(e.messageKey) : t('tarnname.fehler'));
       setLaeuft(false);
     });
   };
@@ -62,7 +63,7 @@ export function TarnnameAbschnitt({ neuLaden = () => window.location.reload() }:
 
   return (
     <section className="hb-blk">
-      <h2 className="hb-ab">Admin: Tarnname</h2>
+      <h2 className="hb-ab">{t('tarnname.titel')}</h2>
       <div className="hb-karte hb-einst-karte">
         <label className="hb-klein hb-ohne-rand" style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 44, cursor: 'pointer' }}>
           <input
@@ -72,13 +73,13 @@ export function TarnnameAbschnitt({ neuLaden = () => window.location.reload() }:
             onChange={(e) => speichern({ an: e.target.checked, eigene: eigeneAusText() })}
             style={{ width: 24, height: 24, flex: 'none' }}
           />
-          <span>Mit anderem Namen spielen{stand.an ? ` (gerade: ${stand.name})` : ''}</span>
+          <span>{stand.an ? tf('tarnname.schalterAn', { name: stand.name }) : t('tarnname.schalter')}</span>
         </label>
         <p className="hb-klein hb-ohne-rand">
-          Gilt überall: am Tisch, in der Gruppe, bei Freunden, in Ranglisten und unten in deiner Anzeige. Dein Profilbild ist so lange weg. Häkchen raus, und du heißt wieder wie vorher.
+          {t('tarnname.text')}
         </p>
         <label className="hb-klein hb-ohne-rand" htmlFor="tarnname-liste">
-          Eigene Namen (einer pro Zeile; der erste freie gilt, leer = ein Bot-Name)
+          {t('tarnname.liste')}
         </label>
         <textarea
           id="tarnname-liste"
@@ -91,7 +92,7 @@ export function TarnnameAbschnitt({ neuLaden = () => window.location.reload() }:
             const eigene = eigeneAusText();
             if (eigene.join('\n') !== stand.eigene.join('\n')) speichern({ an: stand.an, eigene });
           }}
-          placeholder={'zum Beispiel\nkartenhai\nSchnitzel99'}
+          placeholder={t('tarnname.beispiel')}
           style={{ width: '100%', boxSizing: 'border-box', fontSize: '1rem', padding: 10, borderRadius: 10, fontFamily: 'inherit' }}
         />
         {meldung && <p className="hb-klein hb-ohne-rand" role="status">{meldung}</p>}

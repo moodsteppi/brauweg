@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 
+import { t } from '../i18n';
+import { tf } from '../i18n/einsetzen';
 import { KtEigenesBild, KtRaum, kartentischNeu } from '../kartentisch/Kartentisch';
 import { figurenAmTisch } from '../kartentisch/pinguine';
 import { spiele } from '../klang';
@@ -93,7 +95,7 @@ export function DreckBroTable({
     return (
       <div className={`spe ${stil.tisch}`} style={HINTERGRUND(szene)}>
         <div className={stil.laedt}>
-          <Ladekreis text={error ?? 'Verbinde mit dem Tisch…'} />
+          <Ladekreis text={error ?? t('tisch.online.verbinde')} />
         </div>
       </div>
     );
@@ -101,10 +103,10 @@ export function DreckBroTable({
 
   const sicht = view.view;
   const name = (sitz: number): string => {
-    if (sitz === sicht.meinSitz) return 'Du';
+    if (sitz === sicht.meinSitz) return t('tisch.online.du');
     const platz = table?.seats.find((s) => s.seat === sitz);
-    const grund = platz?.displayName ?? (view.botSeats.includes(sitz) ? `Bot ${sitz + 1}` : `Platz ${sitz + 1}`);
-    return view.leftSeats.includes(sitz) ? `${grund} (weg)` : grund;
+    const grund = platz?.displayName ?? (view.botSeats.includes(sitz) ? tf('tisch.botNummer', { nummer: sitz + 1 }) : tf('dreckbro.platz', { n: sitz + 1 }));
+    return view.leftSeats.includes(sitz) ? tf('dreckbro.weg', { name: grund }) : grund;
   };
 
   const ende = sicht.ende;
@@ -112,31 +114,31 @@ export function DreckBroTable({
   if (ende) {
     const grund =
       ende.grund === 'zuggrenze'
-        ? `Nach ${sicht.zugGrenze} Zügen endet die Partie. Für offene Plätze zählen die Dreckstufen.`
-        : 'Alle Plätze stehen fest.';
-    if (ende.sieger === null) ergebnis = { titel: 'Unentschieden', grund };
-    else if (ende.sieger === sicht.meinSitz) ergebnis = { titel: 'Du bist der DreckBro!', grund };
-    else ergebnis = { titel: `${name(ende.sieger)} ist der DreckBro`, grund };
+        ? tf('dreckbro.ende.zuggrenze', { n: sicht.zugGrenze })
+        : t('dreckbro.ende.plaetze');
+    if (ende.sieger === null) ergebnis = { titel: t('dreckbro.ende.unentschieden'), grund };
+    else if (ende.sieger === sicht.meinSitz) ergebnis = { titel: t('dreckbro.ende.du'), grund };
+    else ergebnis = { titel: tf('dreckbro.ende.andere', { name: name(ende.sieger) }), grund };
   }
 
   return (
     <div className={`spe ${stil.tisch}${ktNeu ? ' kt kt--dreckbro' : ''}`} style={ktNeu ? undefined : HINTERGRUND(szene)}>
       {ktNeu && <KtRaum spiel="dreckbro" />}
       <header className={stil.kopf}>
-        <button type="button" className="hb-rund" onClick={onLeave} aria-label="Zurück">
+        <button type="button" className="hb-rund" onClick={onLeave} aria-label={t('tisch.zurueck')}>
           <svg viewBox="0 0 24 24" className="hb-ic" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M15 5l-7 7 7 7" />
           </svg>
         </button>
         <div className={stil.kopfTitel}>
           <h1>DreckBro</h1>
-          <span>{sicht.sitze} Spieler · Pinguine einsauen</span>
+          <span>{tf('dreckbro.kopf', { n: sicht.sitze })}</span>
         </div>
         <span style={{ marginLeft: 'auto' }}>{!ende && <TurnClock deadline={view.turnDeadline} />}</span>
         <RegelKnopf onClick={() => setRegelnOffen(true)} />
       </header>
       {regelnOffen && (
-        <RegelBlattTisch titel="DreckBro – Regeln" onClose={() => setRegelnOffen(false)}>
+        <RegelBlattTisch titel={t('dreckbro.regeln')} onClose={() => setRegelnOffen(false)}>
           <DreckBroRegelwerk />
         </RegelBlattTisch>
       )}
@@ -150,7 +152,7 @@ export function DreckBroTable({
         figurVon={ktNeu ? (sitz) => ktFiguren.get(sitz) ?? 'basis' : undefined}
       />
 
-      {!connected && <p className="hb-fehler">Verbindung unterbrochen - verbinde neu…</p>}
+      {!connected && <p className="hb-fehler">{t('dreckbro.unterbrochen')}</p>}
       {error && connected && <p className="hb-fehler">{error}</p>}
       {ergebnis && (
         <div className={`${stil.ergebnis}${ktNeu ? ' db-ergebnis' : ''}`} role="status">
@@ -159,9 +161,9 @@ export function DreckBroTable({
           )}
           <strong>{ergebnis.titel}</strong>
           <span>{ergebnis.grund}</span>
-          {ende?.plaetze && <ol aria-label="Platzierungen">{ende.plaetze.map(p => <li key={p.sitz}>Platz {p.platz} · {name(p.sitz)}</li>)}</ol>}
+          {ende?.plaetze && <ol aria-label={t('dreckbro.platzierungen')}>{ende.plaetze.map(p => <li key={p.sitz}>{tf('dreckbro.platzZeile', { n: p.platz, name: name(p.sitz) })}</li>)}</ol>}
           <button type="button" className="hb-kn is-gold is-haupt is-breit" onClick={onLeave}>
-            Zur Spielauswahl
+            {t('tisch.online.zurSpielauswahl')}
           </button>
         </div>
       )}

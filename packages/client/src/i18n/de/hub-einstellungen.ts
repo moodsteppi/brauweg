@@ -120,4 +120,34 @@ export default {
   'tasten.name.ruecktaste': 'Rücktaste',
   'tasten.name.kreuz': 'Kreuz {pfeil}',
   'tasten.name.knopf': 'Knopf {n}',
+
+  // Kart-Startblatt am Rechner (PcSteuerung.tsx): beide Lenkrichtungen in einer Zeile
+  'tasten.kart.lenken': 'Lenken',
+  'tasten.name.steuerkreuz': 'Steuerkreuz',
+
+  // Monat im Spielerprofil („Dabei seit Oktober 2026")
+  'spielerprofil.monat.1': 'Januar',
+  'spielerprofil.monat.2': 'Februar',
+  'spielerprofil.monat.3': 'März',
+  'spielerprofil.monat.4': 'April',
+  'spielerprofil.monat.5': 'Mai',
+  'spielerprofil.monat.6': 'Juni',
+  'spielerprofil.monat.7': 'Juli',
+  'spielerprofil.monat.8': 'August',
+  'spielerprofil.monat.9': 'September',
+  'spielerprofil.monat.10': 'Oktober',
+  'spielerprofil.monat.11': 'November',
+  'spielerprofil.monat.12': 'Dezember',
+
+  // Tarnname, nur für Admins (TarnnameAbschnitt.tsx)
+  'tarnname.titel': 'Admin: Tarnname',
+  'tarnname.schalter': 'Mit anderem Namen spielen',
+  'tarnname.schalterAn': 'Mit anderem Namen spielen (gerade: {name})',
+  'tarnname.text':
+    'Gilt überall: am Tisch, in der Gruppe, bei Freunden, in Ranglisten und unten in deiner Anzeige. Dein Profilbild ist so lange weg. Häkchen raus, und du heißt wieder wie vorher.',
+  'tarnname.liste': 'Eigene Namen (einer pro Zeile; der erste freie gilt, leer = ein Bot-Name)',
+  'tarnname.beispiel': 'zum Beispiel\nkartenhai\nSchnitzel99',
+  'tarnname.umbenannt': 'Du heißt jetzt „{name}“. Die App lädt neu …',
+  'tarnname.gespeichert': 'Gespeichert.',
+  'tarnname.fehler': 'Speichern ging nicht, bitte noch einmal.',
 } satisfies Woerterbuch;

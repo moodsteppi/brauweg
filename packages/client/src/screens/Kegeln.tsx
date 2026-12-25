@@ -19,6 +19,7 @@ import { api, ApiError } from '../api';
 import { SuchWarten } from '../spielarten/SpielartKarten';
 import { useSchnellsuche } from '../spielarten/useSchnellsuche';
 import { t } from '../i18n';
+import { tf } from '../i18n/einsetzen';
 import { useTable } from '../useTable';
 import { useRueckfrage } from './HbBlatt';
 import './hub-neu.css';
@@ -30,7 +31,7 @@ import '../minispiele/kegeln/kegeln.css';
 const KegelnLokal = lazy(() => import('../minispiele/kegeln/Lokal').then((m) => ({ default: m.KegelnLokal })));
 const Spielansicht = lazy(() => import('../minispiele/kegeln/Spielansicht').then((m) => ({ default: m.Spielansicht })));
 
-function Laden() { return <main className="kg"><div className="kg-laden" role="status"><span className="kg-laden-kegel" aria-hidden="true" />Die Bahn wird geölt …</div></main>; }
+function Laden() { return <main className="kg"><div className="kg-laden" role="status"><span className="kg-laden-kegel" aria-hidden="true" />{t('kegeln.laden')}</div></main>; }
 
 export function Kegeln({ startTisch = null, onBack, kontoId, name }: { startTisch?: string | null; onBack: () => void; kontoId?: string; name?: string }): React.JSX.Element {
   const [tischId, setTischId] = useState(startTisch);
@@ -82,67 +83,72 @@ function Menue({ onBack, onTisch, onLokal }: { onBack: () => void; onTisch: (id:
       // Inzwischen weg (an einem Gerät, Zurück): den Tisch nicht stehen lassen.
       if (!lebt.current) { void api.leaveTable(id).catch(() => {}); return; }
       onTisch(id);
-    } catch (e) { setFehler(e instanceof ApiError ? t(e.messageKey) : 'Der Tisch ließ sich nicht öffnen. Bitte versuche es erneut.'); }
+    } catch (e) { setFehler(e instanceof ApiError ? t(e.messageKey) : t('tisch.online.fehlerOeffnen')); }
     finally { sperre.current = false; if (lebt.current) setBusy(false); }
   };
   const tisch = (n: number) => void aktion(async () => (await api.createTable({ gameId: 'kegeln', seats: n, rounds: 1, config: { durchgaenge: lang }, visibility: n === 1 ? 'on_request' : 'public' })).id);
-  if (suche.suchstand) return <SuchWarten gameId="kegeln" stand={suche.suchstand} unter="Pinguin-Kegeln" onAbbrechen={suche.brichAb} />;
+  if (suche.suchstand) return <SuchWarten gameId="kegeln" stand={suche.suchstand} unter={t('game.kegeln')} onAbbrechen={suche.brichAb} />;
   const bestText = best.kurz === undefined && best.klassisch === undefined ? null
-    : [best.kurz !== undefined ? `Kurz ${best.kurz}` : null, best.klassisch !== undefined ? `Klassisch ${best.klassisch}` : null].filter(Boolean).join(' · ');
+    : [best.kurz !== undefined ? tf('kegeln.best.kurz', { n: best.kurz }) : null, best.klassisch !== undefined ? tf('kegeln.best.klassisch', { n: best.klassisch }) : null].filter(Boolean).join(' · ');
   return (
     <main className="kg kg-menue">
       <header className="kg-menue-kopf">
-        <button className="kg-zurueck" onClick={onBack} aria-label="Zurück"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg></button>
-        <div><small>STRIKE MIT PINGUINEN</small><h1>Pinguin-Kegeln</h1></div>
+        <button className="kg-zurueck" onClick={onBack} aria-label={t('tisch.zurueck')}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg></button>
+        <div><small>{t('kegeln.unter')}</small><h1>{t('game.kegeln')}</h1></div>
       </header>
       <div className="kg-held">
-        <img src="/hub/banner-kegeln.webp" alt="Ein Pinguin mit Schiebermütze wirft eine Kugel auf zehn nervöse Pinguin-Kegel" />
-        <span>10 KEGEL · STRIKE · SPARE · 1–8 SPIELER</span>
-        {bestText && <strong className="kg-best" aria-label={`Deine Bestleistung: ${bestText}`}><i aria-hidden="true">🏆</i>{bestText}</strong>}
+        <img src="/hub/banner-kegeln.webp" alt={t('kegeln.bild')} />
+        <span>{t('kegeln.eckdaten')}</span>
+        {bestText && <strong className="kg-best" aria-label={tf('kegeln.best.vorlesen', { best: bestText })}><i aria-hidden="true">🏆</i>{bestText}</strong>}
       </div>
       {fehler && <p className="kg-fehler" role="alert">{fehler}</p>}
       {suche.fehler && <p className="kg-fehler" role="alert">{t(suche.fehler)}</p>}
-      <div className="kg-wahl kg-laenge" role="group" aria-label="Länge">
-        <button aria-pressed={lang === 5} onClick={() => setLang(5)}><b>Kurz</b><small>5 Durchgänge · ~4 min</small></button>
-        <button aria-pressed={lang === 10} onClick={() => setLang(10)}><b>Klassisch</b><small>10 Durchgänge · ~8 min</small></button>
+      <div className="kg-wahl kg-laenge" role="group" aria-label={t('kegeln.laenge')}>
+        <button aria-pressed={lang === 5} onClick={() => setLang(5)}><b>{t('kegeln.kurz')}</b><small>{t('kegeln.kurz.text')}</small></button>
+        <button aria-pressed={lang === 10} onClick={() => setLang(10)}><b>{t('kegeln.klassisch')}</b><small>{t('kegeln.klassisch.text')}</small></button>
       </div>
       <button className="kg-gold" data-einstieg="quickplay" disabled={gesperrt} onClick={() => void suche.starte(lang === 5 ? undefined : { durchgaenge: 10, variante: 'klassisch' })}>{t('einstieg.quickplay')}</button>
       <div className="kg-zeile kg-zwei">
-        <button className="kg-zweit" data-einstieg="allein" disabled={gesperrt} onClick={() => tisch(1)}><b>Allein</b><small>um deine Bestleistung</small></button>
-        <button className="kg-zweit" data-einstieg="lokal" disabled={gesperrt} onClick={onLokal}><b>An einem Gerät</b><small>Bots · Handy weiterreichen</small></button>
+        <button className="kg-zweit" data-einstieg="allein" disabled={gesperrt} onClick={() => tisch(1)}><b>{t('kegeln.allein')}</b><small>{t('kegeln.allein.text')}</small></button>
+        <button className="kg-zweit" data-einstieg="lokal" disabled={gesperrt} onClick={onLokal}><b>{t('kegeln.lokal')}</b><small>{t('kegeln.lokal.text')}</small></button>
       </div>
       <section className="kg-karte">
-        <h2>Mit Freunden online</h2>
-        <div className="kg-wahl" role="group" aria-label="Spielerzahl" style={{ gridTemplateColumns: 'repeat(7, 1fr)' }}>
+        <h2>{t('kegeln.freunde')}</h2>
+        <div className="kg-wahl" role="group" aria-label={t('tisch.online.spielerzahl')} style={{ gridTemplateColumns: 'repeat(7, 1fr)' }}>
           {[2, 3, 4, 5, 6, 7, 8].map((n) => <button key={n} aria-pressed={sitze === n} onClick={() => setSitze(n)}><b>{n}</b></button>)}
         </div>
-        <button className="kg-gold" disabled={gesperrt} onClick={() => tisch(sitze)}>Tisch für {sitze} öffnen</button>
-        <small>Ihr werft reihum. Freie Plätze kannst du am Tisch mit Bots füllen.</small>
+        <button className="kg-gold" disabled={gesperrt} onClick={() => tisch(sitze)}>{tf('tisch.online.tischFuer', { n: sitze })}</button>
+        <small>{t('kegeln.freunde.text')}</small>
         <form className="kg-code" onSubmit={(e) => { e.preventDefault(); void aktion(async () => { const c = code.trim().toUpperCase(); const v = await api.tischPerCode(c); if (v.gameId !== 'kegeln') throw new Error('Anderes Spiel'); const res = await api.beitretenPerCode(c); if (res.angefragt) throw new Error('Tisch wartet auf Zusage'); return res.tableId; }); }}>
-          <input aria-label="Tischcode" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="Tischcode" maxLength={10} autoCapitalize="characters" />
-          <button className="kg-zweit" disabled={gesperrt || code.trim().length < 4}>Beitreten</button>
+          <input aria-label={t('tisch.online.tischcode')} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder={t('tisch.online.tischcode')} maxLength={10} autoCapitalize="characters" />
+          <button className="kg-zweit" disabled={gesperrt || code.trim().length < 4}>{t('tisch.online.beitreten')}</button>
         </form>
       </section>
       <a className="kg-karte kg-karte-bro" href="/broremote?spiel=kegeln" style={{ color: 'inherit', textDecoration: 'none' }}>
-        <h2>BroRemote: Fernseher als Bahn</h2>
-        <small>Die Halle läuft auf dem großen Bildschirm, alle werfen mit dem Handy.</small>
+        <h2>{t('kegeln.broremote')}</h2>
+        <small>{t('kegeln.broremote.text')}</small>
       </a>
       <Anleitung />
     </main>
   );
 }
 
+/** Was zwischen zwei ** steht, wird fett: So bleibt der Satz im Wörterbuch ganz, und jede Sprache setzt ihre Betonung selbst. */
+function mitFett(satz: string): React.ReactNode {
+  return satz.split('**').map((teil, i) => (i % 2 ? <b key={i}>{teil}</b> : teil));
+}
+
 /** Die Spielanleitung: kurz, mit kleinen Bildern statt Fließtext. */
 export function Anleitung({ offen = false }: { offen?: boolean }) {
   return (
     <details className="kg-karte kg-anleitung" open={offen}>
-      <summary><b>So spielst du</b></summary>
+      <summary><b>{t('kegeln.anleitung')}</b></summary>
       <ol>
-        <li><i aria-hidden="true">👆</i><span><b>Wischen.</b> Wisch die Kugel nach oben Richtung Kegel. Je schneller der Wisch, desto fester rollt sie. Schräg wischen zielt, und wo du den Finger aufsetzt, liegt die Kugel.</span></li>
-        <li><i aria-hidden="true">🌀</i><span><b>Drall.</b> Wischst du im Bogen, dreht die Kugel auf dem trockenen hinteren Teil der Bahn in diese Richtung ein.</span></li>
-        <li><i aria-hidden="true">🎯</i><span><b>Die Tasche.</b> Am meisten fällt, wenn die Kugel knapp neben dem vordersten Kegel einschlägt, mit etwas Kurve hinein.</span></li>
-        <li><i aria-hidden="true">✖️</i><span><b>Strike</b> (alle zehn mit dem ersten Wurf) zählt die nächsten zwei Würfe dazu, <b>Spare</b> (alle mit dem zweiten) den nächsten. Im letzten Durchgang gibt es dafür Zusatzwürfe.</span></li>
-        <li><i aria-hidden="true">⏩</i><span>Während die Kugel rollt: <b>Tippen spult vor</b>. Online hast du 90 s je Wurf, danach wirft ein Bot einmal für dich.</span></li>
+        <li><i aria-hidden="true">👆</i><span>{mitFett(t('kegeln.anleitung.wischen'))}</span></li>
+        <li><i aria-hidden="true">🌀</i><span>{mitFett(t('kegeln.anleitung.drall'))}</span></li>
+        <li><i aria-hidden="true">🎯</i><span>{mitFett(t('kegeln.anleitung.tasche'))}</span></li>
+        <li><i aria-hidden="true">✖️</i><span>{mitFett(t('kegeln.anleitung.strike'))}</span></li>
+        <li><i aria-hidden="true">⏩</i><span>{mitFett(t('kegeln.anleitung.vorspulen'))}</span></li>
       </ol>
     </details>
   );
@@ -282,12 +288,12 @@ function NetzPartie({ tableId, onBack, kontoId, onNochmal }: { tableId: string; 
     setGespielt((g) => (g === a.nr ? g + 1 : g));
   }, [auffrischen]);
 
-  const gehe = () => { void api.leaveTable(tableId).then(onBack).catch(() => setFehler('Der Tisch ließ sich nicht verlassen. Bitte prüfe die Verbindung.')); };
+  const gehe = () => { void api.leaveTable(tableId).then(onBack).catch(() => setFehler(t('kegeln.fehler.verlassen'))); };
   const verlassen = () => {
     if (netz.view?.finished || netz.table?.status === 'waiting') { gehe(); return; }
     // Mitten in der Partie nach dem Ja sofort zurück, wie am Endstand: Scheitert das Verlassen an der
     // Leitung, übernimmt am Tisch ein Bot — hängen bleiben wäre schlimmer (Robin, 05.12.2026).
-    fragen({ titel: 'Den Tisch verlassen?', text: 'Dein Platz wird als verlassen gewertet. Die anderen kegeln ohne dich weiter.', ja: 'Tisch verlassen', gefahr: true }, () => { void api.leaveTable(tableId).catch(() => {}); onBack(); });
+    fragen({ titel: t('kegeln.verlassen'), text: t('kegeln.verlassen.text'), ja: t('tisch.online.verlassen'), gefahr: true }, () => { void api.leaveTable(tableId).catch(() => {}); onBack(); });
   };
   // Die Rückfrage ist ein Hub-Blatt und nur unter `.hb`/`.spe` gestaltet. Das Kegeln hat keins von beiden,
   // ohne diese Ebene hing das Blatt ungestaltet unter der Bahn — der Zurück-Knopf tat scheinbar nichts.
@@ -299,19 +305,19 @@ function NetzPartie({ tableId, onBack, kontoId, onNochmal }: { tableId: string; 
     }
     return (
       <main className="kg kg-menue">
-        <header className="kg-menue-kopf"><button className="kg-zurueck" onClick={verlassen} aria-label="Zurück"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg></button><div><small>DEIN KEGELTISCH</small><h1>Pinguin-Kegeln</h1></div></header>
+        <header className="kg-menue-kopf"><button className="kg-zurueck" onClick={verlassen} aria-label={t('tisch.zurueck')}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg></button><div><small>{t('kegeln.deinTisch')}</small><h1>{t('game.kegeln')}</h1></div></header>
         <section className="kg-karte">
-            <h2>Die Runde sammelt sich</h2>
-            {code && <p>Tischcode: <b style={{ fontSize: 24, letterSpacing: '.12em', color: '#ffe27a' }}>{code}</b></p>}
+            <h2>{t('tisch.online.sammelt')}</h2>
+            {code && <p>{t('tisch.online.tischcode')}: <b style={{ fontSize: 24, letterSpacing: '.12em', color: '#ffe27a' }}>{code}</b></p>}
             {netz.table.seats.map((s) => (
-              <div key={s.seat} className="kg-warteplatz"><span className={s.accountId || s.isBot ? 'ist-da' : ''} /><b>{s.displayName ?? (s.isBot ? 'Kegel-Bot' : 'Freier Platz')}</b>
-                {netz.table?.seats[0]?.accountId === kontoId && !s.accountId && <button onClick={() => (s.isBot ? netz.removeBot(s.seat) : netz.addBot(s.seat))}>{s.isBot ? 'Entfernen' : 'Mit Bot füllen'}</button>}
+              <div key={s.seat} className="kg-warteplatz"><span className={s.accountId || s.isBot ? 'ist-da' : ''} /><b>{s.displayName ?? (s.isBot ? t('kegeln.bot') : t('tisch.online.freierPlatz'))}</b>
+                {netz.table?.seats[0]?.accountId === kontoId && !s.accountId && <button onClick={() => (s.isBot ? netz.removeBot(s.seat) : netz.addBot(s.seat))}>{s.isBot ? t('tisch.online.entfernen') : t('tisch.online.mitBot')}</button>}
               </div>
             ))}
-            {netz.table.seats[0]?.accountId === kontoId && <button className="kg-gold" disabled={!netz.connected} onClick={() => netz.startNow()}>Mit den Anwesenden starten</button>}
+            {netz.table.seats[0]?.accountId === kontoId && <button className="kg-gold" disabled={!netz.connected} onClick={() => netz.startNow()}>{t('tisch.online.starten')}</button>}
           </section>
         {(fehler || netz.error) && <p className="kg-fehler" role="alert">{fehler ?? netz.error}</p>}
-        <button className="kg-zweit" onClick={netz.reconnect}>Neu verbinden</button>
+        <button className="kg-zweit" onClick={netz.reconnect}>{t('tisch.verbindung.neu')}</button>
         {rueckfrageEbene}
       </main>
     );
@@ -320,7 +326,7 @@ function NetzPartie({ tableId, onBack, kontoId, onNochmal }: { tableId: string; 
   // Bots ohne Namen werden durchgezählt („Bot 1", „Bot 2" — wie in den anderen Spielen, #546):
   // Vier Schilder mit „Kegel-Bot" sagten nicht, wer wer ist.
   const namenlos = netz.table?.seats.filter((s) => s.isBot && !s.displayName).map((s) => s.seat) ?? [];
-  const namen = netz.table?.seats.map((s) => s.displayName ?? (s.isBot ? `Bot ${namenlos.indexOf(s.seat) + 1}` : `Spieler ${s.seat + 1}`)) ?? Array.from({ length: sicht.sitze }, (_, i) => `Spieler ${i + 1}`);
+  const namen = netz.table?.seats.map((s) => s.displayName ?? (s.isBot ? tf('tisch.botNummer', { nummer: namenlos.indexOf(s.seat) + 1 }) : tf('tisch.online.spieler', { n: s.seat + 1 }))) ?? Array.from({ length: sicht.sitze }, (_, i) => tf('tisch.online.spieler', { n: i + 1 }));
   // Solange noch Würfe nachzuspielen sind, zeigt die Bahn den Stand davor.
   const offen = gespielt >= 0 && gespielt < sicht.wurfNr;
   const naechster = protokoll.current[gespielt];
@@ -346,11 +352,11 @@ function NetzPartie({ tableId, onBack, kontoId, onNochmal }: { tableId: string; 
     <Suspense fallback={<Laden />}>
       <Spielansicht
         lage={{ namen, farben: FARBEN, boegen, durchgaenge: sicht.regeln.durchgaenge, amZug: dran, stehend, fertig: sicht.fertig && !offen, ichDarf,
-          hinweis: !netz.connected ? 'Verbindung wird wiederhergestellt …' : luecke ? 'Stand wird neu geladen …' : null,
+          hinweis: !netz.connected ? t('kegeln.verbindung') : luecke ? t('kegeln.standLaedt') : null,
           bilder: netz.table?.seats.map((s) => s.avatarUrl) ?? [], ich: sicht.meinSitz,
           // Die Frist gilt dem Sitz, den der Server am Zug sieht — während noch nachgespielt wird, nicht zeigen.
           frist: offen || sicht.fertig ? null : netz.view?.turnDeadline ?? null }}
-        kopfZusatz={!netz.connected || luecke ? <button className="kg-zurueck" onClick={netz.reconnect} aria-label="Neu verbinden" title="Neu verbinden">↻</button> : null}
+        kopfZusatz={!netz.connected || luecke ? <button className="kg-zurueck" onClick={netz.reconnect} aria-label={t('tisch.verbindung.neu')} title={t('tisch.verbindung.neu')}>↻</button> : null}
         wurf={wurf}
         onWerfen={werfen}
         onWurfEnde={ende}
@@ -360,9 +366,9 @@ function NetzPartie({ tableId, onBack, kontoId, onNochmal }: { tableId: string; 
           <>
             {sicht.fertig && !offen && !wurf && (
               <Endstand
-                titel={sicht.sitze === 1 ? `${sicht.boegen[0]!.gesamt} Punkte!` : sieger.length === 0 ? 'Spiel vorbei' : sieger.length > 1 ? 'Unentschieden!' : sieger[0]!.sitz === sicht.meinSitz ? 'Du gewinnst!' : `${namen[sieger[0]!.sitz]} gewinnt!`}
-                untertitel={sicht.sitze === 1 ? (sicht.regeln.durchgaenge === 5 ? 'Kurze Runde' : 'Klassische Runde') : undefined}
-                hinweis={nochmalStand === 'fehler' ? 'Der neue Tisch ließ sich nicht öffnen. Bitte versuche es erneut.' : neueBest ? 'Neue Bestleistung!' : null}
+                titel={sicht.sitze === 1 ? tf('kegeln.ende.punkte', { n: sicht.boegen[0]!.gesamt }) : sieger.length === 0 ? t('kegeln.ende.vorbei') : sieger.length > 1 ? t('kegeln.ende.unentschieden') : sieger[0]!.sitz === sicht.meinSitz ? t('kegeln.ende.du') : tf('kegeln.ende.andere', { name: namen[sieger[0]!.sitz] ?? '' })}
+                untertitel={sicht.sitze === 1 ? (sicht.regeln.durchgaenge === 5 ? t('kegeln.ende.kurz') : t('kegeln.ende.klassisch')) : undefined}
+                hinweis={nochmalStand === 'fehler' ? t('kegeln.fehler.neuerTisch') : neueBest ? t('kegeln.ende.neueBest') : null}
                 feiern={neueBest || (sieger.length === 1 && sieger[0]!.sitz === sicht.meinSitz)}
                 plaetze={rang.map((r) => ({ sitz: r.sitz, name: namen[r.sitz] ?? '', farbe: FARBEN[r.sitz % FARBEN.length]!, punkte: r.punkte, platz: r.platz, verlassen: r.verlassen }))}
                 boegen={sicht.boegen} durchgaenge={sicht.regeln.durchgaenge} namen={namen} farben={FARBEN}
@@ -371,9 +377,9 @@ function NetzPartie({ tableId, onBack, kontoId, onNochmal }: { tableId: string; 
                     setNochmalStand('laeuft');
                     void api.leaveTable(tableId).catch(() => {});
                     void onNochmal(sicht.regeln.durchgaenge).then((ok) => setNochmalStand(ok ? 'bereit' : 'fehler'));
-                  }}>{nochmalStand === 'laeuft' ? 'Einen Moment …' : 'Nochmal'}</button>}
+                  }}>{nochmalStand === 'laeuft' ? t('kegeln.moment') : t('kegeln.nochmal')}</button>}
                   {/* Am Ende ist der Tisch schon zu, Verlassen kann scheitern: trotzdem zurück (Robin, 30.11.2026). */}
-                  <button className={sicht.sitze === 1 ? 'kg-zweit' : 'kg-gold'} onClick={() => { void api.leaveTable(tableId).catch(() => {}); onBack(); }}>Zurück</button>
+                  <button className={sicht.sitze === 1 ? 'kg-zweit' : 'kg-gold'} onClick={() => { void api.leaveTable(tableId).catch(() => {}); onBack(); }}>{t('tisch.zurueck')}</button>
                 </>}
               />
             )}

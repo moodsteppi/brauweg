@@ -165,7 +165,7 @@ export function SammlungNeu({
   };
   const auswahlName = (id: string, art: SammelBereich, wert: string) =>
     id === "brochess"
-      ? (FIGURENSAETZE.find((s) => s.id === wert)?.name ?? "Klassisch")
+      ? (FIGURENSAETZE.find((s) => s.id === wert)?.name ?? t("deck.klassisch"))
       : marktName({ art, wert, nameKey: "" });
   const waehlen = (id: string, art: SammelBereich, wert: string) =>
     onThemeChange(
