@@ -2,8 +2,9 @@
 import { Group, Mesh, MeshToonMaterial, Object3D, PerspectiveCamera, Vector3, type Bone, type Material, type Vector2, type Vector4 } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 
-import { FEST } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { EBENE, FEST, KLETTERSTELLEN, richtungVon } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { AlienSicht, BauwerkArt, Flaeche, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { BAUWERKE, KLETTERN } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { Alienfuehrung, gesteAus, type Buehne } from './alienfuehrung';
 import { Bauplatz, hubIn } from './bauplatz';
@@ -11,7 +12,7 @@ import { Figuren, haltungAus, kletterArt } from './figuren';
 import { Freiblick, mitFreiblick } from './freiblick';
 import { Alienkamera } from './kamera';
 import { JAGDMODELLE } from './modelle/auswahl';
-import { BAUWERKARTEN, ZERFALLDAUER } from './modelle/bauwerke';
+import { ZERFALLDAUER } from './modelle/bauwerke';
 import { Jagdvorrat } from './modelle/vorrat';
 import { Pflichtblende } from './pflichtblende';
 import type { Ablaufbild } from './spielablauf';
@@ -213,6 +214,21 @@ describe('Schattenfleck im Sprung', () => {
     expect(hoehe([dach])).toBeCloseTo(1.7);
     f.entsorgen(); v.entsorgen();
   });
+  it('bleibt an der mittleren Leiter auf der Ebene, auf der sie steht, auch wenn die Figur im Bild zurückrückt', () => {
+    const v = new Jagdvorrat('niedrig');
+    while (v.schritt());
+    const f = new Figuren(v.menschen, 'niedrig'), w = KLETTERSTELLEN.find((k) => k.id === 'leiter-mitte')!, zu = richtungVon(w.viertel);
+    // Dort, wo der Kern sie hinstellt.
+    const ort = { x: w.x - zu.x * KLETTERN.abstand, y: w.y0 + 1, z: w.z - zu.z * KLETTERN.abstand, winkel: Math.atan2(zu.x, zu.z) };
+    const m = { id: 1, ...ort, tempo: 0, vy: 0, amBoden: false, zustand: 'klettert', klettertAn: w.id, haende: null, imGlas: null, blinkt: false, zeichen: null };
+    const s = { ich: { mensch: null }, menschen: [m], glaeser: [] } as unknown as Sicht;
+    // Eine Sekunde: Dann ist sie ganz zurückgerückt und steht im Bild neben der Ebene.
+    f.stelle({ von: s, bis: s, neu: s, t: 1, eigen: null } as unknown as Ablaufbild, 1, () => false, () => 'leiter', () => null, true);
+    const ebene = FEST.find((e) => e.id === 'e1-hinten')!, [, y, z] = f.flecken[0]!;
+    expect(z).toBeGreaterThan(ebene.z + ebene.t / 2);
+    expect(y).toBe(EBENE.e1);
+    f.entsorgen(); v.entsorgen();
+  });
 });
 
 describe('Freiblick', () => {
@@ -354,7 +370,7 @@ describe('Modelle', () => {
     let n = 1;
     while (v.schritt()) n++;
     expect(n).toBeGreaterThan(10);
-    expect([v.menschen.size, v.bauwerkmuster.length]).toEqual([3, BAUWERKARTEN.length]);
+    expect([v.menschen.size, v.bauwerkmuster.length]).toEqual([3, BAUWERKE.length]);
     const art: BauwerkArt = 'leiter', a = v.nimm(art);
     expect(v.nimm(art)).not.toBe(a);
     v.gib(art, 2.5, a);

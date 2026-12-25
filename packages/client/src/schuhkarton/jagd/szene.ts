@@ -10,8 +10,9 @@ import {
   type Material, type Mesh, MeshBasicMaterial, Object3D, PCFShadowMap, PerspectiveCamera, Scene, Vector3, WebGLRenderer,
 } from 'three';
 
-import { HANDSTART, INNEN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { HANDSTART, INNEN, KLAPPEN, richtungVon } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { BauOrt, BauwerkArt, EreignisSicht, Punkt3, Rolle, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { ZUG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { mische } from '../abgleich';
 import type { Zeiger } from './eingabe/alien';
@@ -28,7 +29,7 @@ import type { Ohr } from './klang';
 import { JAGDMODELLE } from './modelle/auswahl';
 import { GLASINNEN } from './modelle/glas';
 import { BLINKDAUER } from './modelle/teile';
-import { KLAPPEN, WAGEN, zugorte } from './modelle/nachschub';
+import { zugorte } from './modelle/nachschub';
 import { nimmVorrat, type Jagdvorrat } from './modelle/vorrat';
 import { Pflichtblende } from './pflichtblende';
 import type { Ablaufbild, Spielablauf } from './spielablauf';
@@ -142,7 +143,7 @@ export class Szene {
     this.bauplatz = new Bauplatz(vorrat, (g) => { if (mensch) this.frei.anwenden(g); });
     this.kiste.add(vorrat.arena.gruppe, vorrat.nachschub.gruppe, vorrat.teile.gruppe, this.figuren.gruppe, this.bauplatz.gruppe);
     vorrat.glaeser.forEach((g) => this.kiste.add(g.gruppe));
-    for (let i = 0; i < WAGEN; i++) { const w = new Object3D(); this.wagen.push(w); this.kiste.add(w); }
+    for (let i = 0; i < ZUG.wagen; i++) { const w = new Object3D(); this.wagen.push(w); this.kiste.add(w); }
     this.szene.add(vorrat.tisch.gruppe, vorrat.alien.gruppe);
     vorrat.arena.ansicht(rolle);
     // Der Handschatten schreibt Tiefe und käme sonst vor allem, was auf den Boden gemalt ist: Unter ihm fehlten dann die
@@ -399,8 +400,8 @@ export class Szene {
     const { nachschub } = this.vorrat, n = b.neu.nachschub;
     for (const k of n.klappen) {
       nachschub.klappe(k.nr, k.zustand === 'voll' ? 'auf' : k.zustand === 'angekuendigt' ? 'klappert' : 'zu');
-      const ort = KLAPPEN[k.nr];
-      nachschub.paeckchen(k.nr, k.zustand === 'voll' && ort ? { x: ort.x + Math.sin(ort.dreh) * 0.25, y: ort.y, z: ort.z + Math.cos(ort.dreh) * 0.25, dreh: ort.dreh } : null);
+      const ort = KLAPPEN[k.nr], hinein = ort && richtungVon(ort.viertel);
+      nachschub.paeckchen(k.nr, k.zustand === 'voll' && hinein ? { x: ort.x + hinein.x * 0.25, y: ort.y, z: ort.z + hinein.z * 0.25, dreh: Math.atan2(hinein.x, hinein.z) } : null);
     }
     const teile: { x: number; z: number; dreh: number; y?: number }[] = zugorte(b.zugStrecke);
     this.wagen.forEach((w, i) => {
@@ -451,7 +452,7 @@ export class Szene {
     const zug = b.bis.nachschub.zug.strecke, orte = zugorte(zug);
     this.figuren.stelle(b, dt, (id) => this.alien.haelt(id), (id) => kletterArt(b.bis, id), (x, y, z) => {
       if (Math.abs(y - 0.5) > 0.15) return null;
-      for (let i = 0; i < WAGEN; i++) if (Math.hypot(orte[i + 1]!.x - x, orte[i + 1]!.z - z) < 0.7) return this.zugversatz(b, i);
+      for (let i = 0; i < ZUG.wagen; i++) if (Math.hypot(orte[i + 1]!.x - x, orte[i + 1]!.z - z) < 0.7) return this.zugversatz(b, i);
       return null;
     }, this.eigeneZeigen, gebautIn(b.bis).flaechen);
     if (!this.flecken) return;

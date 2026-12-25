@@ -1,7 +1,8 @@
 /** Der Wechsel der Güte: nie mehr als ein Stück je Augenblick, und wer vorher geht, lässt nichts zurück. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { BAUWERKARTEN } from './modelle/bauwerke';
+import { BAUWERKE } from '@brauweg/schuhkarton-kern/jagd/werte';
+
 import { Jagdvorrat } from './modelle/vorrat';
 import { wechsle } from './umschalten';
 
@@ -37,7 +38,7 @@ describe('Wechsel der Güte', () => {
     const ab = wechsle({ vorrat: echt, szene: () => szene, waerme: function* () { yield; }, tausche: () => undefined, danach: () => echt.entsorgen() });
     for (let i = 1; i <= 5; i++) { vi.advanceTimersToNextTimer(); expect(schritt).toHaveBeenCalledTimes(i); }
     vi.runAllTimers();
-    expect(schritt.mock.calls.length).toBeGreaterThan(BAUWERKARTEN.length + 8);
+    expect(schritt.mock.calls.length).toBeGreaterThan(BAUWERKE.length + 8);
     expect(alles).not.toHaveBeenCalled();
     ab();
   });

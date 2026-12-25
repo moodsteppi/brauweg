@@ -3,6 +3,9 @@
  * Ursprung liegt am Boden genau unter der Kante, das Bauwerk steht davor bei +z, die Ebene beginnt bei −z. Die
  * freistehenden haben ihren Ursprung in der Mitte.
  */
+import { BAUMASS } from '@brauweg/schuhkarton-kern/jagd/arena';
+
+import { SPROSSE } from '../../../modelle/mensch/klettern';
 import { FARBE as F } from '../../../modelle/werkbank/farben';
 import { dreh, kugel, platte, quader, rundeck, schlauch, walze, type Punkt } from '../../../modelle/werkbank/netz';
 import { federnd, weich, type Bauplan } from './bauplatz';
@@ -15,7 +18,8 @@ const SCHNUR = [TEILFARBE.schnur, F.terrakottaHell] as const;
 // ------------------------------------------------------------------ an der Kante
 
 export const leiter: Bauplan = (b, { hoehe }) => {
-  const fuss = 0.6, kopf = 0.07, a = Math.atan((fuss - kopf) / hoehe), ueber = 0.42;
+  // Fast senkrecht und alle `SPROSSE` Meter eine Sprosse: Auf dieser Ebene und in diesem Abstand greifen die Hände.
+  const fuss = 0.075, kopf = 0.045, a = Math.atan((fuss - kopf) / hoehe), ueber = 0.42;
   const laenge = Math.hypot(hoehe, fuss - kopf) + ueber, halb = 0.34;
   /** Punkt auf der Leiter, `s` Meter vom Fuß. */
   const auf = (s: number, x = 0, vor = 0): Punkt => [x, s * Math.cos(a) + vor * Math.sin(a), fuss - s * Math.sin(a) + vor * Math.cos(a)];
@@ -25,24 +29,25 @@ export const leiter: Bauplan = (b, { hoehe }) => {
     // Aufrecht: Der Stiel liegt entlang z, das rote Ende bei −z kommt nach oben.
     lege(stiel(0.15, laenge, 0.075), stielton(laenge, HOLZ[s]), mitte, { dreh: [Math.PI / 2 - a, 0, 0] });
   }
-  const zahl = Math.max(3, Math.round(hoehe / 0.4));
+  const zahl = Math.floor(hoehe / SPROSSE + 1e-6);
   for (let k = 0; k < zahl; k++) {
-    const s = ((k + 0.75) / zahl) * (laenge - ueber), ort = auf(s, 0, 0.05);
-    b.stueck('sprosse', k % 2, ort)(walze(0.046, halb * 2 + 0.2, b.n(8)), F.holzHell, [ort[0] + halb + 0.1, ort[1], ort[2]], { dreh: [0, 0, Math.PI / 2] });
+    const ort = auf(((k + 1) * SPROSSE) / Math.cos(a));
+    b.stueck('sprosse', k % 2, ort)(walze(0.046, halb * 2 + 0.2, b.n(6)), F.holzHell, [ort[0] + halb + 0.1, ort[1], ort[2]], { dreh: [0, 0, Math.PI / 2] });
     // Die Schnur ist beim Einlegen schon an drei Stellen zu sehen, der Rest wird beim Bauen gewickelt.
     const knoten = b.stueck('knoten', 2, ort, { haupt: k === 0 || k === zahl - 1 || k === Math.floor(zahl / 2) });
-    for (const x of [-halb, halb]) knoten(kugel(0.085, 0.075, 0.095, b.n(9), 5), SCHNUR[k % 2]!, [x, ort[1], ort[2]], { linie: 0.7 });
+    for (const x of [-halb, halb]) knoten(kugel(0.085, 0.075, 0.095, b.n(7), b.w.fein ? 4 : 3), SCHNUR[k % 2]!, [x, ort[1], ort[2]], { linie: 0.7 });
   }
-  b.grundriss(1.15, 0.75, 0.42);
-  return { teile: ['brett', 'brett', 'schnur'], masse: { b: 0.88, t: 0.75, h: hoehe + ueber } };
+  const tiefe = BAUMASS.leiter.laengs;
+  b.grundriss(1.15, tiefe, tiefe / 2);
+  return { teile: ['brett', 'brett', 'schnur'], masse: { b: 0.88, t: tiefe, h: hoehe + ueber } };
 };
 
 export const rampe: Bauplan = (b, { hoehe, lauf }) => {
-  const a = Math.atan(hoehe / lauf), laenge = Math.hypot(hoehe, lauf) + 0.12, mitte: Punkt = [0, hoehe / 2, lauf / 2], breite = 0.365;
+  const a = Math.atan(hoehe / lauf), laenge = Math.hypot(hoehe, lauf), mitte: Punkt = [0, hoehe / 2, lauf / 2], breite = 0.365;
   for (const k of [0, 1, 2] as const) {
     const x = (k - 1) * (breite + 0.015);
     const lege = gestellt(b.stueck('planke', k, [x, mitte[1], mitte[2]], { haupt: true, lose: [[(k - 1) * 0.09, 0.02 + k * 0.03, k === 1 ? 0.12 : 0], [0, (k - 1) * -0.035, 0]], legtSich: [-a, (k - 1) * 0.3, 0] }), mitte, [a, 0, 0]);
-    const l = laenge - (k === 1 ? 0 : 0.12);
+    const l = laenge - (k === 1 ? 0 : 0.04);
     lege(stiel(breite, l, 0.075), stielton(l, HOLZ[k]), [x, -0.075, 0]);
   }
   const leisten = Math.round(laenge / 0.52);
@@ -62,21 +67,21 @@ export const rampe: Bauplan = (b, { hoehe, lauf }) => {
 };
 
 export const hakenseil: Bauplan = (b, { hoehe }) => {
-  const z = 0.13, oben = hoehe - 0.54, unten = 0.22, zahl = Math.max(4, Math.round((oben - unten) / 0.5)), schritt = (oben - unten) / zahl;
-  const haken = b.stueck('haken', 0, [0, hoehe + 0.1, z], { haupt: true, lose: [[0, 0, 0.05], [0, 0.35, 0.12]] });
+  // Das Seil hängt so dicht wie möglich an der Kante, denn dort greifen die Hände; auf jedem Griff sitzt ein Knoten.
+  const z = 0.05, oben = hoehe - 0.54, unten = SPROSSE, zahl = Math.floor(oben / SPROSSE + 1e-6);
+  const haken = b.stueck('haken', 0, [0, hoehe + 0.1, z + 0.03], { haupt: true, lose: [[0, 0, 0.05], [0, 0.35, 0.12]] });
   // Schräg über die Kante gedreht: Genau von vorn, also vom Alien aus, wäre der Bogen nur ein dunkler Balken.
-  hakenform(gestellt(gestellt(haken, [0, hoehe + 0.44, z], [0, -Math.PI / 2 + 0.8, 0], 1.15), [0, 0, 0], [0, 0, Math.PI]), b.n, 0.085);
+  hakenform(gestellt(gestellt(haken, [0, hoehe + 0.44, z + 0.03], [0, -Math.PI / 2 + 0.8, 0], 1.15), [0, 0, 0], [0, 0, Math.PI]), b.n, 0.085);
   for (let k = 0; k < zahl; k++) {
     // Von oben nach unten: erst hängt die eine Schnur, dann wird die zweite angeknotet.
-    const y = oben - (k + 0.5) * schritt, teil = k < zahl / 2 ? 1 : 2, erstes = k === 0 || k === Math.ceil(zahl / 2);
+    const knoten = (zahl - k) * SPROSSE, bis = k ? knoten + SPROSSE : oben, y = (knoten + bis) / 2, teil = k < zahl / 2 ? 1 : 2, erstes = k === 0 || k === Math.ceil(zahl / 2);
     const lege = b.stueck('seil', teil, [0, y, z], { haupt: erstes });
-    for (const s of [-1, 1]) lege(walze(0.05, schritt / 2 + 0.01, b.n(8), 0.05, 0.004), SCHNUR[s < 0 ? 0 : 1], [0, y + (s < 0 ? -schritt / 2 : 0), z], { linie: 0.8 });
-    // Knoten zum Festhalten; der in der Mitte ist dick, dort sind zwei Schnüre verbunden.
-    const dick = k === Math.ceil(zahl / 2) ? 1.35 : 1;
-    lege(kugel(0.105 * dick, 0.085 * dick, 0.105 * dick, b.n(10), 5), F.terrakottaTief, [0, y + schritt / 2, z]);
+    lege(walze(0.05, bis - knoten + 0.01, b.n(8), 0.05, 0.004), SCHNUR[k % 2]!, [0, knoten, z], { linie: 0.8 });
+    // Knoten zum Festhalten; dick ist der, unter dem die zweite Schnur beginnt.
+    const dick = k === Math.ceil(zahl / 2) - 1 ? 1.35 : 1;
+    lege(kugel(0.105 * dick, 0.085 * dick, 0.105 * dick, b.n(9), 4), F.terrakottaTief, [0, knoten, z]);
   }
   const ende = b.stueck('seil', 2, [0, unten, z]);
-  ende(kugel(0.12, 0.1, 0.12, b.n(10), 5), F.terrakottaTief, [0, unten, z]);
   ende(dreh([[0.11, 0], [0.09, 0.08], [0.045, 0.15]], b.n(9)), F.creme, [0, unten - 0.19, z]);
   b.grundriss(0.7, 0.6, 0.3);
   return {

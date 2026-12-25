@@ -4,10 +4,11 @@
  */
 import { MathUtils } from 'three';
 
+import type { TeilArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+
 import { FARBE as F } from '../../../modelle/werkbank/farben';
 import { quader, type Punkt } from '../../../modelle/werkbank/netz';
 import { Werkbank } from '../../../modelle/werkbank/werkbank';
-import type { TeilArt } from '../teile';
 import type { Lege } from './formen';
 
 /** Abweichung eines Stücks von seinem fertigen Platz, je Bild neu gefüllt. */
@@ -66,9 +67,11 @@ export class Bauplatz {
   /** Vier geklebte Ecken am Boden: Hier wird gebaut, auch wenn noch kein einziges Teil da ist. */
   grundriss(b: number, t: number, z = 0): void {
     const lege = this.stueck('grundriss', -1, [0, 0, z], { nur: 'baustelle', haupt: true });
+    // An der flachen Leiter stießen die Streifen einer Seite sonst ineinander.
+    const lang = Math.min(0.3, t / 2);
     for (const x of [-1, 1]) for (const v of [-1, 1]) {
       lege(quader(0.3, 0.014, 0.07, 0.004), F.creme, [x * (b / 2 - 0.15), 0.012, z + v * (t / 2)], { linie: 0.6 });
-      lege(quader(0.07, 0.014, 0.3, 0.004), F.creme, [x * (b / 2), 0.012, z + v * (t / 2 - 0.15)], { linie: 0.6 });
+      lege(quader(0.07, 0.014, lang, 0.004), F.creme, [x * (b / 2), 0.012, z + v * (t / 2 - lang / 2)], { linie: 0.6 });
     }
   }
 

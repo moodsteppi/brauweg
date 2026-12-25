@@ -10,9 +10,12 @@ import {
   Scene, SphereGeometry, Vector3, WebGLRenderer, type BufferGeometry, type Object3D,
 } from 'three';
 
+import { AUTOMAT, EBENE, GLAESER, GLASMASS, INNEN, KLAPPEN, WAGENMASS } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { ZUG } from '@brauweg/schuhkarton-kern/jagd/werte';
+
 import type { Guete } from '../../modelle/schnittstellen';
-import { ARENA, baueArena, EBENE, GLAESER } from '../modelle/arena';
-import { AUTOMAT, baueNachschub, KLAPPEN, WAGEN, WAGENMASS, zugorte, type Automatzustand, type Klappenzustand } from '../modelle/nachschub';
+import { baueArena } from '../modelle/arena';
+import { baueNachschub, zugorte, type Automatzustand, type Klappenzustand } from '../modelle/nachschub';
 import { baueTisch } from '../modelle/tisch';
 
 const frage = new URLSearchParams(location.search);
@@ -34,7 +37,7 @@ sonne.castShadow = guete === 'hoch';
 sonne.shadow.mapSize.setScalar(2048);
 Object.assign(sonne.shadow, { bias: -0.0006, normalBias: 0.03 });
 sonne.position.set(3, 26, 20);
-sonne.target.position.set(ARENA.b / 2, 0, ARENA.t / 2);
+sonne.target.position.set(INNEN.x1 / 2, 0, INNEN.z1 / 2);
 Object.assign(sonne.shadow.camera, { left: -18, right: 18, top: 14, bottom: -14, near: 1, far: 60 });
 szene.add(new HemisphereLight('#ffffff', '#c9b48c', 1.6), sonne, sonne.target);
 
@@ -60,7 +63,7 @@ const menschen = ['#c2604f', '#5f97a8', '#dba63c', '#6f9f63', '#7a3358'].map((to
   szene.add(g);
   return g;
 });
-for (const g of GLAESER) koerper(new CylinderGeometry(g.r, g.r * 0.92, 2, 20, 1, true), '#cfe6ea', g.x, 1, g.z, szene, 0.4);
+for (const g of GLAESER) koerper(new CylinderGeometry(GLASMASS.radius, GLASMASS.radius * 0.92, 2, 20, 1, true), '#cfe6ea', g.x, 1, g.z, szene, 0.4);
 const alien = koerper(new SphereGeometry(1, 24, 16), '#9a7fb5', 12, 9, 22, szene);
 alien.scale.set(5.5, 5, 4.5);
 for (const s of [-1, 1]) koerper(new SphereGeometry(0.24, 14, 10), '#fbf7ec', s * 0.4, 0.05, -0.86, alien);
@@ -76,12 +79,12 @@ function fahre(strecke: number): void {
 }
 
 /** Das Alien schaut schräg von oben. `breite` in Metern am Zielpunkt, ohne Angabe die ganze Arena. */
-function vonOben(breite?: number, zx = ARENA.b / 2, zz = 5.6): void {
+function vonOben(breite?: number, zx = INNEN.x1 / 2, zz = 5.6): void {
   const neigung = 0.98, seiten = innerWidth / innerHeight, halb = Math.tan(MathUtils.degToRad(18));
   let d = (breite ?? 0) / (2 * halb * seiten), ziel = 2.2;
   if (!breite) {
-    const hoch = 12.5 * Math.sin(neigung) + ARENA.h * Math.cos(neigung);
-    d = Math.max((ARENA.b + 1.6) / (2 * halb * seiten), hoch / (2 * halb)) + 6;
+    const hoch = 12.5 * Math.sin(neigung) + EBENE.rand * Math.cos(neigung);
+    d = Math.max((INNEN.x1 + 1.6) / (2 * halb * seiten), hoch / (2 * halb)) + 6;
     ziel = 3;
   }
   kamera.clearViewOffset();
@@ -97,7 +100,7 @@ function hinterMensch([x, y, z]: Ort, gier: number): void {
   const augen = new Vector3(x, y + 0.95, z), weg = new Vector3(-Math.sin(gier) * 3.6, 1.05, -Math.cos(gier) * 3.6);
   let t = 1;
   const grenze = (o: number, r: number, min: number, max: number): void => { if (o + r > max) t = Math.min(t, (max - o) / r); if (o + r < min) t = Math.min(t, (min - o) / r); };
-  if (y < ARENA.h - 0.1) { grenze(x, weg.x, 0.3, ARENA.b - 0.3); grenze(z, weg.z, 0.3, ARENA.t - 0.3); }
+  if (y < EBENE.rand - 0.1) { grenze(x, weg.x, 0.3, INNEN.x1 - 0.3); grenze(z, weg.z, 0.3, INNEN.z1 - 0.3); }
   kamera.clearViewOffset();
   Object.assign(kamera, { fov: 62, aspect: innerWidth / innerHeight, near: 0.12 });
   kamera.position.copy(augen).addScaledVector(weg, t);
@@ -125,7 +128,7 @@ const VERTEILT: Ort[] = [[8.6, 0, 9.9], [1.6, EBENE.e1, 5], [12.6, EBENE.e1, 6.6
 function belege(): void {
   stelle(...VERTEILT);
   fahre(1.5);
-  for (let i = 0; i < WAGEN; i++) nachschub.ladung(i, i !== 1);
+  for (let i = 0; i < ZUG.wagen; i++) nachschub.ladung(i, i !== 1);
   nachschub.klappe(0, 'klappert'); nachschub.klappe(1, 'auf'); nachschub.klappe(2, 'klappert'); nachschub.klappe(3, 'zu');
   nachschub.paeckchen(0, { x: 18, y: EBENE.e1, z: 1.7, dreh: 0.3 });
   nachschub.paeckchen(1, { x: 6.5, y: 0, z: 10.6, dreh: -0.4 }, true);

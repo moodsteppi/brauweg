@@ -232,6 +232,21 @@ it.each(['kabel', 'socken'] as const)('%s: Fällt der letzte Zug mit dem Zurück
 });
 
 describe('Rahmen', () => {
+  it('die Blattkante liegt nur beim Blättern über dem Inhalt und nimmt ihm keinen Platz', () => {
+    for (const stufe of ['geht', 'weg', 'kommt'] as const) {
+      new Tisch('kabel', stufe);
+      const kante = document.querySelector('.skm-seite > .skm-kante');
+      expect(kante !== null, stufe).toBe(stufe !== 'weg');
+      // Nach dem Spielfeld im Baum, sonst läge sie darunter.
+      if (kante) expect(kante.compareDocumentPosition(document.querySelector('.skm-ruettel')!) & Node.DOCUMENT_POSITION_PRECEDING, stufe).toBeTruthy();
+      cleanup();
+    }
+    const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'minispiele.css'), 'utf8');
+    expect(css).toMatch(/\.skm-kante \{[^}]*pointer-events: none/);
+    // Ein Rand an der Seite, auch ein durchsichtiger, verschmälert das Spiel und zeigt rechts den Hintergrund.
+    for (const [, regel] of css.matchAll(/\.skm-seite \{([^}]*)\}/g)) expect(regel).not.toMatch(/border/);
+  });
+
   it('ein Mensch sieht nichts davon', () => {
     const { container } = render(<Minispiel pflicht={{ stufe: 'weg', spiel: 'kabel' }} zeit={0} tu={() => undefined} />);
     expect(container.innerHTML).toBe('');

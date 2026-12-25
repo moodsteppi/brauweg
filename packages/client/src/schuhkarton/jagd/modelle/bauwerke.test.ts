@@ -6,21 +6,21 @@
 import { Box3, Mesh, Vector3, type BufferGeometry, type Material, type SkinnedMesh } from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { BAUMASS, EBENE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import type { BauwerkArt, TeilArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { BAUWERK, BAUWERKE, KLETTERN } from '@brauweg/schuhkarton-kern/jagd/werte';
+
+import { KLETTERABSTAND, SPROSSE } from '../../modelle/mensch/klettern';
 import type { Guete } from '../../modelle/schnittstellen';
-import { baueBauwerk, BAUWERKARTEN, BAUWERKLAGEN, ZERFALLDAUER, type Bauangaben, type BauwerkArt, type Bauwerkmodell } from './bauwerke';
-import type { TeilArt } from './teile';
+import { griffversatz } from '../figuren';
+import { baueBauwerk, BAUWERKLAGEN, ZERFALLDAUER, type Bauangaben, type Bauwerkmodell } from './bauwerke';
 
 const GUETEN: Guete[] = ['hoch', 'niedrig'];
 const DREIECKE: Record<Guete, number> = { hoch: 4500, niedrig: 2600 };
 const AN_DER_KANTE: BauwerkArt[] = ['leiter', 'hakenseil', 'rampe'];
-/** Abschrift aus dem Regelwerk, Abschnitt Bauwerke. Weicht das Modell ab, zeigt die Baustelle falsche Teile. */
-const REZEPT: Record<BauwerkArt, Partial<Record<TeilArt, number>>> = {
-  leiter: { brett: 2, schnur: 1 }, hakenseil: { haken: 1, schnur: 2 }, sprungfeder: { feder: 1, klebeband: 1 }, rampe: { brett: 3, klammer: 2 },
-  ballonkorb: { ballon: 2, schnur: 1 }, blinklampe: { batterie: 1, klammer: 1 }, pappdach: { brett: 1, klebeband: 1 },
-};
 
 const offen: Bauwerkmodell[] = [];
-const baue = (art: BauwerkArt, guete: Guete = 'niedrig', mehr: { hoehe?: number; lauf?: number } = {}): Bauwerkmodell => { const m = baueBauwerk(art, { guete, ...mehr }); offen.push(m); return m; };
+const baue = (art: BauwerkArt, guete: Guete = 'niedrig', mehr: { hoehe?: number } = {}): Bauwerkmodell => { const m = baueBauwerk(art, { guete, ...mehr }); offen.push(m); return m; };
 afterEach(() => { for (const m of offen.splice(0)) m.entsorgen(); });
 
 const netze = (m: Bauwerkmodell): SkinnedMesh[] => {
@@ -39,13 +39,18 @@ function ecken(m: Bauwerkmodell, nur: SkinnedMesh[] = netze(m)): Vector3[] {
     return [...da].map((e) => n.getVertexPosition(e, new Vector3()).applyMatrix4(n.matrixWorld)).filter((p) => p.y > -100);
   });
 }
+/** Der Knoten bei dieser Höhe: die Ecken, die weiter von der Seilachse weg sind als das Seil. */
+function dickste(p: Vector3[], y: number): Vector3[] {
+  const nah = p.filter((q) => Math.abs(q.y - y) < 0.105), achse = new Box3().setFromPoints(nah).getCenter(new Vector3());
+  return nah.filter((q) => Math.hypot(q.x - achse.x, q.z - achse.z) > 0.07);
+}
 const kasten = (m: Bauwerkmodell): Box3 => new Box3().setFromPoints(ecken(m));
 const deckend = (m: Bauwerkmodell): SkinnedMesh[] => netze(m).filter((n) => !(n.material as Material).transparent);
 const geister = (m: Bauwerkmodell): SkinnedMesh[] => netze(m).filter((n) => (n.material as Material).transparent);
 const fertig = (art: BauwerkArt, guete?: Guete): Bauwerkmodell => { const m = baue(art, guete); m.zustand('fertig'); return m; };
 
 describe.each(GUETEN)('Bauwerke in Güte %s', (guete) => {
-  it.each(BAUWERKARTEN)('%s: Zahlen, Kosten und Grundfläche stimmen', (art) => {
+  it.each(BAUWERKE)('%s: Zahlen, Kosten und Grundfläche stimmen', (art) => {
     const m = fertig(art, guete), g = netze(m)[0]!.geometry as BufferGeometry;
     expect(netze(m)).toHaveLength(1);
     for (const name of ['position', 'normal', 'color', 'aLinie']) expect([...g.getAttribute(name).array].every(Number.isFinite), name).toBe(true);
@@ -59,10 +64,10 @@ describe.each(GUETEN)('Bauwerke in Güte %s', (guete) => {
 });
 
 describe('Regelwerk', () => {
-  it.each(BAUWERKARTEN)('%s verlangt genau die Teile des Rezepts', (art) => {
+  it.each(BAUWERKE)('%s verlangt genau die Teile des Rezepts', (art) => {
     const zahl: Partial<Record<TeilArt, number>> = {};
     for (const t of baue(art).teile) zahl[t] = (zahl[t] ?? 0) + 1;
-    expect(zahl).toEqual(REZEPT[art]);
+    expect(zahl).toEqual(BAUWERK[art].teile);
   });
 
   it.each([['leiter', 2.5], ['hakenseil', 2.5], ['hakenseil', 5], ['rampe', 2.5]] as const)('%s reicht vom Boden bis auf %s m', (art, hoehe) => {
@@ -80,6 +85,51 @@ describe('Regelwerk', () => {
     expect(Math.max(...oben)).toBeLessThan(2.62);
   });
 
+  it('die Lauffläche der Rampe beginnt und endet mit der Fläche im Kern', () => {
+    for (const guete of GUETEN) {
+      const mitte = ecken(fertig('rampe', guete)).filter((p) => Math.abs(p.x) < 0.15), oben = mitte.reduce((a, p) => (p.y > a.y ? p : a)), unten = mitte.reduce((a, p) => (p.z > a.z ? p : a));
+      expect(Math.hypot(oben.y - EBENE.e1, oben.z), guete).toBeLessThan(0.05);
+      expect(Math.hypot(unten.y, unten.z - BAUMASS.rampe.laengs), guete).toBeLessThan(0.05);
+    }
+  });
+
+  // Dort halten die Hände: Der Kern stellt die Figur davor, das Bild rückt sie zurück, und das Modell greift nach vorn.
+  const griff = KLETTERN.abstand - griffversatz(0).z - KLETTERABSTAND;
+  it.each([['leiter', 2.5, 8], ['leiter', 5, 16], ['hakenseil', 2.5, 6], ['hakenseil', 5, 14]] as const)('%s bis %s m hat auf jedem Griff eine Sprosse oder einen Knoten', (art, hoehe, zahl) => {
+    for (const guete of GUETEN) {
+      const m = baue(art, guete, { hoehe });
+      m.zustand('fertig');
+      // Sprossen stehen seitlich über die Holme, Knoten sind dicker als das Seil.
+      const enden = ecken(m).filter((p) => (art === 'leiter' ? Math.abs(p.x) > 0.43 : p.y > 0.05 && p.y < hoehe - 0.4)), haufen: Vector3[][] = [];
+      if (art === 'leiter') for (const q of enden.sort((a, b) => a.y - b.y)) { const l = haufen.at(-1); if (l && q.y - l.at(-1)!.y < 0.06) l.push(q); else haufen.push([q]); }
+      else for (let i = 1; i <= zahl; i++) haufen.push(dickste(enden, i * SPROSSE));
+      expect(haufen, guete).toHaveLength(zahl);
+      const orte = haufen.map((l) => new Box3().setFromPoints(l).getCenter(new Vector3()));
+      for (const [i, o] of orte.entries()) {
+        expect(Math.abs(o.y - (i + 1) * SPROSSE), `${guete} ${i + 1}`).toBeLessThan(0.02);
+        if (art === 'leiter') expect(Math.abs(o.z - griff), `${guete} ${i + 1} vor der Hand`).toBeLessThan(0.08);
+        if (i) expect(Math.abs(o.y - orte[i - 1]!.y - SPROSSE), `${guete} Abstand ${i}`).toBeLessThan(0.02);
+      }
+      if (art === 'hakenseil') {
+        // Die untere Schnur trägt die halbe Zahl der Knoten; der dicke darüber verbindet sie mit der oberen. Der oberste
+        // Knoten zählt nicht mit: Auf seiner Höhe liegt die Öse des Hakens, und die ist breiter als jeder Knoten.
+        const breite = haufen.slice(0, -1).map((l) => new Box3().setFromPoints(l).getSize(new Vector3()).x);
+        expect(breite.indexOf(Math.max(...breite)), `${guete} Naht`).toBe(zahl / 2);
+      }
+    }
+  });
+
+  /**
+   * Was im Bild mit Absicht vom Körper im Kern abweicht, in Metern je Seite: Die Leiter hat breitere Sprossen und lehnt steiler, als der
+   * Kern Platz freihält; der Haken hängt schräg; die Körbe und Klammern ragen als Zierde vor. Größer soll es nicht werden.
+   */
+  const VOR: Record<BauwerkArt, number> = { leiter: 0.05, hakenseil: 0.2, sprungfeder: 0.03, rampe: 0.57, ballonkorb: 0.6, blinklampe: 0.14, pappdach: 0.04 };
+  it.each(BAUWERKE)('%s bleibt bis auf die benannte Zierde in seinem Grundriss', (art) => {
+    const { min, max } = kasten(fertig(art)), mass = BAUMASS[art], vorn = AN_DER_KANTE.includes(art) ? mass.laengs : mass.laengs / 2;
+    expect(Math.max(-min.x, max.x) - mass.quer / 2).toBeLessThan(VOR[art]);
+    expect(max.z - vorn).toBeLessThan(VOR[art]);
+  });
+
   it('unter dem Pappdach steht eine 1,1 m hohe Figur, auch wenn es geknickt ist', () => {
     const m = fertig('pappdach'), unter = (): number => Math.min(...ecken(m).filter((p) => Math.hypot(p.x, p.z) < 0.5 && p.y > 0.3).map((p) => p.y));
     expect(unter()).toBeGreaterThan(1.4);
@@ -89,7 +139,7 @@ describe('Regelwerk', () => {
 });
 
 describe('Lagen', () => {
-  it.each(BAUWERKARTEN)('%s: jede Lage hält Zahlen, und nichts taucht in den Boden', (art) => {
+  it.each(BAUWERKE)('%s: jede Lage hält Zahlen, und nichts taucht in den Boden', (art) => {
     for (const lage of BAUWERKLAGEN) {
       const m = fertig(art);
       laufe(m, 0.1);
@@ -105,7 +155,7 @@ describe('Lagen', () => {
     }
   });
 
-  it.each(BAUWERKARTEN)('%s: das Geistbild deckt sich mit dem fertigen Bauwerk', (art) => {
+  it.each(BAUWERKE)('%s: das Geistbild deckt sich mit dem fertigen Bauwerk', (art) => {
     const m = baue(art);
     for (const lage of ['geist_passt', 'geist_passt_nicht'] as const) {
       m.zustand(lage);
@@ -119,7 +169,7 @@ describe('Lagen', () => {
     }
   });
 
-  it.each(BAUWERKARTEN)('%s: jedes eingelegte Teil wandert vom Geist ins Feste', (art) => {
+  it.each(BAUWERKE)('%s: jedes eingelegte Teil wandert vom Geist ins Feste', (art) => {
     const m = baue(art), eingelegt: Partial<Record<TeilArt, number>> = {};
     // Gezählt werden sichtbare Knochen: versteckte liegen bei −500.
     const stuecke = (n: SkinnedMesh | undefined): number => n?.skeleton.bones.filter((b) => b.position.y > -100).length ?? 0;
@@ -135,7 +185,7 @@ describe('Lagen', () => {
     }
   });
 
-  it.each(BAUWERKARTEN)('%s: im Bau wächst es ohne Sprung bis zur fertigen Gestalt', (art) => {
+  it.each(BAUWERKE)('%s: im Bau wächst es ohne Sprung bis zur fertigen Gestalt', (art) => {
     const m = baue(art);
     const eckzahl = (f: number): number => { m.zustand('im_bau', { fortschritt: f }); return ecken(m).length; };
     let vorher = eckzahl(0);
@@ -149,7 +199,7 @@ describe('Lagen', () => {
     expect(Math.max(...ganz.map((p, k) => p.distanceTo(fast[k]!)))).toBeLessThan(1e-6);
   });
 
-  it.each(BAUWERKARTEN)('%s: zerbricht zu einem flachen Haufen und ist dann weg', (art) => {
+  it.each(BAUWERKE)('%s: zerbricht zu einem flachen Haufen und ist dann weg', (art) => {
     const m = fertig(art);
     laufe(m, 0.5);
     m.zustand('zerbricht');

@@ -15,6 +15,9 @@ import {
   BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, Euler, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, Quaternion, Vector3,
 } from 'three';
 
+import type { TeilArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { TEILE } from '@brauweg/schuhkarton-kern/jagd/werte';
+
 import type { Bauart, Guete, Modell } from '../../modelle/schnittstellen';
 import { FARBE as F } from '../../modelle/werkbank/farben';
 import { kugel, platte, oval, quader, schlauch, walze, type Punkt } from '../../modelle/werkbank/netz';
@@ -24,10 +27,6 @@ import { gibBastelstoff, nimmBastelstoff } from './basteln/stoff';
 
 export { TEILFARBE };
 export { teilsymbol, teilsymbolAdresse } from './basteln/symbole';
-
-/** Dieselben Namen wie im Regelkern (jagd/typen.ts). */
-export type TeilArt = 'brett' | 'schnur' | 'klammer' | 'feder' | 'haken' | 'klebeband' | 'batterie' | 'ballon' | 'knopf';
-export const TEILARTEN: readonly TeilArt[] = ['brett', 'schnur', 'klammer', 'feder', 'haken', 'klebeband', 'batterie', 'ballon', 'knopf'];
 
 /** Ein loses Teil. x, y, z ist der Punkt, auf dem es liegt; y steigt mit der Ebene. */
 export interface Teillage {
@@ -201,9 +200,9 @@ export function baueTeile({ guete }: Bauart): Teilemodell {
     n.renderOrder = 1;
     return n;
   };
-  const reihen = new Map(TEILARTEN.map((art) => [art, teilreihe(art, nimmMuster(art, guete), 12)]));
+  const reihen = new Map(TEILE.map((art) => [art, teilreihe(art, nimmMuster(art, guete), 12)]));
   let flecken = fleckreihe(40);
-  const farben = Object.fromEntries(TEILARTEN.map((a) => [a, new Color(TEILFARBE[a])])) as Record<TeilArt, Color>;
+  const farben = Object.fromEntries(TEILE.map((a) => [a, new Color(TEILFARBE[a])])) as Record<TeilArt, Color>;
   // Die Batterie ist fast schwarz; ihr Licht nimmt die Farbe der Kappe, sonst läge ein Schatten statt eines Lichts da.
   farben.batterie.set('#e08a3c');
   farben.haken.set('#b0558a');
@@ -213,7 +212,7 @@ export function baueTeile({ guete }: Bauart): Teilemodell {
   let zeit = 0, weg = false, erster = true;
 
   function setze(): void {
-    const zahl = Object.fromEntries(TEILARTEN.map((a) => [a, 0])) as Record<TeilArt, number>;
+    const zahl = Object.fromEntries(TEILE.map((a) => [a, 0])) as Record<TeilArt, number>;
     for (const t of da.values()) zahl[t.art]++;
     for (const [art, alt] of reihen) if (zahl[art] > alt.instanceMatrix.count) {
       reihen.set(art, teilreihe(art, alt.geometry, zahl[art] * 2));
@@ -226,7 +225,7 @@ export function baueTeile({ guete }: Bauart): Teilemodell {
       flecken = fleckreihe(da.size * 2);
     }
 
-    const nr = Object.fromEntries(TEILARTEN.map((a) => [a, 0])) as Record<TeilArt, number>;
+    const nr = Object.fromEntries(TEILE.map((a) => [a, 0])) as Record<TeilArt, number>;
     let f = 0;
     for (const t of da.values()) {
       const s = SCHWEBE[t.art], phase = t.id * 2.399;
