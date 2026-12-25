@@ -16,6 +16,9 @@
 
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { t } from '../../i18n';
+import { tf } from '../../i18n/einsetzen';
+import { zahl } from '../../i18n/format';
 import { type Faehigkeit, PLATZ_TASTE, RANG_MAX, ULT_AB, beschreibe, faehigkeit, rangAb, wirkzeitWort } from './kern/faehigkeiten';
 import { sieht } from './kern/blick';
 import { buschBei } from './kern/karte';
@@ -68,6 +71,8 @@ const STICK_RADIUS = 56;
 const ZIEH_AB = 14;
 const ZIEH_VOLL = 78;
 
+/** Unter einer Sekunde zählt das Zehntel, und es steht immer da: „0,5" im Deutschen, „0.5" im Englischen. */
+const zehntel = (s: number): string => zahl(s, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const zeit = (s: number): string => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 /** Bildschirmrichtung → Weltrichtung: Team 0 schaut nach +z, Team 1 nach −z (Buehne.tsx, Kamera). */
@@ -132,7 +137,8 @@ function folgeMaus(w: Welt, h: Held, b: Mausbefehl, dt: number): void {
 
 interface Ansage {
   nr: number;
-  text: string;
+  /** Erst beim Zeichnen nachgeschlagen: Wechselt die Sprache, zieht auch eine Ansage mit, die schon dasteht. */
+  text: () => string;
   farbe: string;
 }
 
@@ -203,10 +209,10 @@ export function Spielbild({
       const dt = Math.min(0.1, (jetzt - zuletzt) / 1000);
       zuletzt = jetzt;
       if (laeuftRef.current) {
-        const t = tasten.current;
+        const gedrueckt = tasten.current;
         if (!stick.current) {
-          const dx = (t.has('d') || t.has('arrowright') ? 1 : 0) - (t.has('a') || t.has('arrowleft') ? 1 : 0);
-          const dy = (t.has('s') || t.has('arrowdown') ? 1 : 0) - (t.has('w') || t.has('arrowup') ? 1 : 0);
+          const dx = (gedrueckt.has('d') || gedrueckt.has('arrowright') ? 1 : 0) - (gedrueckt.has('a') || gedrueckt.has('arrowleft') ? 1 : 0);
+          const dy = (gedrueckt.has('s') || gedrueckt.has('arrowdown') ? 1 : 0) - (gedrueckt.has('w') || gedrueckt.has('arrowup') ? 1 : 0);
           const hh = welt.current.helden[ich]!;
           const e = hh.eingabe;
           const m = maus.current;
@@ -252,35 +258,35 @@ export function Spielbild({
 
   // ---- Anzeige: zehnmal je Sekunde neu, dazu die Ansagen aus den Ereignissen --------------------------------
   useEffect(() => {
-    const t = setInterval(() => {
+    const uhr = setInterval(() => {
       const w = welt.current;
       const neu: Ansage[] = [];
       for (const e of w.ereignisse) {
         if (e.nr <= gelesen.current) continue;
         gelesen.current = e.nr;
-        const sage = (text: string, farbe = '#ffffff'): void => void neu.push({ nr: e.nr, text, farbe });
+        const sage = (text: () => string, farbe = '#ffffff'): void => void neu.push({ nr: e.nr, text, farbe });
         if (e.art === E.heldTod) {
           const opfer = w.helden[e.a]!;
-          if (e.a === ich) sage(e.b === 1 ? 'Du wurdest erwischt' : 'Du bist gefallen', '#ff8a7a');
-          else if (opfer.team === team) sage(`${opfer.name} ist gefallen`, '#ff8a7a');
-          else sage(e.b === 1 ? `${opfer.name} erledigt!` : `${opfer.name} ist gefallen`, '#ffe27a');
-        } else if (e.art === E.turmFall) sage(e.b === team ? 'Dein Turm ist gefallen' : 'Gegnerischer Turm zerstört!', e.b === team ? '#ff8a7a' : '#ffe27a');
-        else if (e.art === E.drache) sage('Der Eisdrache ist erwacht', '#c9b8ff');
-        else if (e.art === E.monsterTod && e.a === 4) sage(e.b === team ? 'Drachenfeuer: mehr Schaden und Leben!' : 'Der Gegner hat den Drachen erlegt', e.b === team ? '#ffe27a' : '#ff8a7a');
-        else if (e.art === E.geblockt) sage(e.a === ich ? 'Abgeprallt!' : 'Abgeprallt', w.helden[e.a]?.team === team ? '#e8f7ff' : '#ff8a7a');
-        else if (e.art === E.engel && e.a === ich) sage(e.b === 0 ? 'Der Engel fängt dich auf!' : 'Du stehst wieder', '#fff1b8');
-        else if (e.art === E.engel && e.b === 0) sage(`${w.helden[e.a]!.name}: Der Engel fängt ihn auf`, '#fff1b8');
-        else if (e.art === E.stufe && e.a === ich && e.b > 0) sage(e.b === ULT_AB[0] ? `Stufe ${e.b}: Ult frei` : e.b === ULT_AB[1] || e.b === ULT_AB[2] ? `Stufe ${e.b}: Ult ausbaubar` : `Stufe ${e.b}`, '#ffe27a');
+          if (e.a === ich) sage(() => (e.b === 1 ? t('brolegends.ansage.erwischt') : t('brolegends.ansage.duGefallen')), '#ff8a7a');
+          else if (opfer.team === team) sage(() => tf('brolegends.ansage.gefallen', { name: opfer.name }), '#ff8a7a');
+          else sage(() => (e.b === 1 ? tf('brolegends.ansage.erledigt', { name: opfer.name }) : tf('brolegends.ansage.gefallen', { name: opfer.name })), '#ffe27a');
+        } else if (e.art === E.turmFall) sage(() => (e.b === team ? t('brolegends.ansage.turmWeg') : t('brolegends.ansage.turmZerstoert')), e.b === team ? '#ff8a7a' : '#ffe27a');
+        else if (e.art === E.drache) sage(() => t('brolegends.ansage.drache'), '#c9b8ff');
+        else if (e.art === E.monsterTod && e.a === 4) sage(() => (e.b === team ? t('brolegends.ansage.drachenfeuer') : t('brolegends.ansage.drachenfeuerGegner')), e.b === team ? '#ffe27a' : '#ff8a7a');
+        else if (e.art === E.geblockt) sage(() => (e.a === ich ? t('brolegends.ansage.abgeprallt') : t('brolegends.ansage.abgepralltAnderer')), w.helden[e.a]?.team === team ? '#e8f7ff' : '#ff8a7a');
+        else if (e.art === E.engel && e.a === ich) sage(() => (e.b === 0 ? t('brolegends.ansage.engel') : t('brolegends.ansage.wiederDa')), '#fff1b8');
+        else if (e.art === E.engel && e.b === 0) sage(() => tf('brolegends.ansage.engelAnderer', { name: w.helden[e.a]!.name }), '#fff1b8');
+        else if (e.art === E.stufe && e.a === ich && e.b > 0) sage(() => (e.b === ULT_AB[0] ? tf('brolegends.ansage.ultFrei', { n: e.b }) : e.b === ULT_AB[1] || e.b === ULT_AB[2] ? tf('brolegends.ansage.ultAusbaubar', { n: e.b }) : tf('brolegends.stufe', { n: e.b })), '#ffe27a');
       }
       if (neu.length > 0) setAnsagen((a) => [...a, ...neu].slice(-3));
       setBild((x) => x + 1);
     }, 100);
-    return () => clearInterval(t);
+    return () => clearInterval(uhr);
   }, [ich, welt]);
   useEffect(() => {
     if (ansagen.length === 0) return;
-    const t = setTimeout(() => setAnsagen((a) => a.slice(1)), 2600);
-    return () => clearTimeout(t);
+    const uhr = setTimeout(() => setAnsagen((a) => a.slice(1)), 2600);
+    return () => clearTimeout(uhr);
   }, [ansagen]);
 
   // Zum Start öffnet der Draft für Q von selbst (der Effekt darunter); dazu ein Satz, wohin es geht — vom Brunnen
@@ -290,8 +296,9 @@ export function Spielbild({
   useEffect(() => {
     if (kampfLaeuft && !pfadGezeigt.current && held().rang.every((r) => r === 0)) {
       pfadGezeigt.current = true;
-      setAnsagen((x) => [...x, { nr: -1, text: held().punkte > 0 ? 'Wähl deine erste Fähigkeit, dann ab auf eine Lane!' : 'Ab auf eine Lane! Auf Stufe 1 gibt es die erste Fähigkeit.', farbe: '#ffe27a' }]);
-      if (rechner) setAnsagen((x) => [...x, { nr: -2, text: 'WASD oder Rechtsklick läuft · Q E F R zaubern · 1–4 Meisterstücke · B Händler · Tab Übersicht', farbe: '#e8f7ff' }]);
+      const hatPunkt = held().punkte > 0;
+      setAnsagen((x) => [...x, { nr: -1, text: () => (hatPunkt ? t('brolegends.ansage.ersteWahl') : t('brolegends.ansage.losLane')), farbe: '#ffe27a' }]);
+      if (rechner) setAnsagen((x) => [...x, { nr: -2, text: () => t('brolegends.ansage.tasten'), farbe: '#e8f7ff' }]);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kampfLaeuft]);
@@ -430,9 +437,11 @@ export function Spielbild({
       setWahl(platz);
       return;
     }
+    // Vor `lerne` gelesen: Wer die Welt selbst rechnet, hat danach schon den neuen Rang — die Ansage nannte sonst einen zu viel.
+    const neuerRang = h.rang[platz]! + 1;
     steuerRef.current.lerne(platz);
     const f = faehigkeit(h, platz);
-    if (f) setAnsagen((x) => [...x, { nr: -100 - Math.round(performance.now()), text: `${f.name}: Rang ${h.rang[platz]! + 1}`, farbe: '#ffe27a' }].slice(-3));
+    if (f) setAnsagen((x) => [...x, { nr: -100 - Math.round(performance.now()), text: () => tf('brolegends.ansage.rang', { name: f.name, n: neuerRang }), farbe: '#ffe27a' }].slice(-3));
   };
 
   /** Taste 1 bis 4 oder ein Tipp auf die Leiste: das Meisterstück auf diesem Platz auslösen. */
@@ -797,20 +806,20 @@ export function Spielbild({
       <div className={stil.kopf}>
         <span className={stil.seite} style={{ color: TEAMFARBE[team as 0 | 1] }}>
           <b>{teamKills(w, team)}</b>
-          <small>{zuViert ? `Dein Team · St. ${h.stufe}` : `${h.name} · St. ${h.stufe}`}</small>
+          <small>{tf('brolegends.spiel.stufe', { name: zuViert ? t('brolegends.team.dein') : h.name, n: h.stufe })}</small>
         </span>
         <span className={stil.uhr}>
           {zeit(w.zeit)}
-          <small>bis {w.killZiel} Kills</small>
+          <small>{tf('brolegends.spiel.bis', { n: w.killZiel })}</small>
         </span>
         <span className={stil.seite} style={{ color: TEAMFARBE[(1 - team) as 0 | 1] }}>
           <b>{teamKills(w, 1 - team)}</b>
-          <small>{zuViert ? 'Gegner' : `${gegnerListe[0]!.name} · St. ${gegnerListe[0]!.stufe}`}</small>
+          <small>{zuViert ? t('brolegends.gegner') : tf('brolegends.spiel.stufe', { name: gegnerListe[0]!.name, n: gegnerListe[0]!.stufe })}</small>
         </span>
       </div>
 
       {/* Infokarte: immer zu sehen, was der Gegner hat (Tom, 08.12.2026): Elemente, Fähigkeiten, Tasche. Antippen zeigt alles im Ganzen. */}
-      <button type="button" className={stil.gegner} onClick={() => setUeber('klick')} aria-label="Übersicht: was die Gegner haben">
+      <button type="button" className={stil.gegner} onClick={() => setUeber('klick')} aria-label={t('brolegends.spiel.gegnerkarte')}>
         {gegnerListe.map((gegner) => (
           <span key={gegner.sitz} className={stil.gegnerblock} data-tot={gegner.tot ? '' : undefined}>
             <span className={stil.gegnerlp}>
@@ -843,7 +852,7 @@ export function Spielbild({
                   </em>
                 ) : null;
               })}
-              {!zuViert && gegner.tasche.every((x) => x < 0) && <small>noch nichts gekauft</small>}
+              {!zuViert && gegner.tasche.every((x) => x < 0) && <small>{t('brolegends.spiel.nichtsGekauft')}</small>}
               {!gegner.tot && zustaende(gegner).map((z) => <Zustandsmarke key={z} z={z} dauer={zustandUhr(gegner, z)} />)}
             </span>
           </span>
@@ -855,15 +864,15 @@ export function Spielbild({
       {/* Stufenruf (Tom, 14.12.2026): Ein Punkt ist frei — gewählt wird, wann man will. */}
       {laeuft && !w.ausgang && h.punkte > 0 && (draftPlatz >= 0 || ausbaubar) && ueber === 'zu' && (
         <button type="button" className={stil.stufenruf} data-neu={draftPlatz >= 0 ? '' : undefined} onClick={() => setUeber('klick')}>
-          <b>{draftPlatz >= 0 ? (draftPlatz === 3 ? 'Ult frei!' : 'Neue Fähigkeit!') : 'Punkt frei'}</b>
-          <small>{rechner ? (draftPlatz >= 0 ? 'Tab drücken und wählen' : 'Shift + Q, E, F oder R') : 'antippen und wählen'}</small>
+          <b>{draftPlatz >= 0 ? (draftPlatz === 3 ? t('brolegends.ruf.ult') : t('brolegends.ruf.neu')) : t('brolegends.ruf.punkt')}</b>
+          <small>{rechner ? (draftPlatz >= 0 ? t('brolegends.ruf.tab') : t('brolegends.ruf.shift')) : t('brolegends.ruf.antippen')}</small>
         </button>
       )}
 
       <div className={stil.ansagen} aria-live="polite">
         {ansagen.map((a) => (
           <p key={a.nr} style={{ color: a.farbe }}>
-            {a.text}
+            {a.text()}
           </p>
         ))}
       </div>
@@ -871,7 +880,7 @@ export function Spielbild({
       {laeuft && h.tot && !w.ausgang && (
         <div className={stil.tot}>
           <b>{Math.ceil(h.wiederUhr)}</b>
-          Gleich stehst du am Brunnen wieder auf
+          {t('brolegends.spiel.tot')}
         </div>
       )}
 
@@ -902,8 +911,8 @@ export function Spielbild({
                       data-platz={platz}
                       data-leer=""
                       data-wahl={geht ? '' : undefined}
-                      aria-label={geht ? `Fähigkeit für ${PLATZ_TASTE[platz]} wählen` : `${PLATZ_TASTE[platz]}: noch frei`}
-                      title={rechner ? `${PLATZ_TASTE[platz]}: noch frei — ${zu ? `ab Stufe ${rangAb(platz, 0)}` : 'der nächste Punkt öffnet die Auswahl'}` : undefined}
+                      aria-label={geht ? tf('brolegends.platz.waehlen', { taste: PLATZ_TASTE[platz]! }) : tf('brolegends.platz.frei', { taste: PLATZ_TASTE[platz]! })}
+                      title={rechner ? (zu ? tf('brolegends.platz.freiAb', { taste: PLATZ_TASTE[platz]!, n: rangAb(platz, 0) }) : tf('brolegends.platz.freiPunkt', { taste: PLATZ_TASTE[platz]! })) : undefined}
                       onClick={() => {
                         if (!geht) return;
                         klang.tipp();
@@ -914,7 +923,7 @@ export function Spielbild({
                       <span className={stil.zeichen}>
                         <b className={stil.leerbuchstabe}>{geht ? '+' : PLATZ_TASTE[platz]}</b>
                       </span>
-                      {zu && <span className={stil.schloss}>St. {rangAb(platz, 0)}</span>}
+                      {zu && <span className={stil.schloss}>{tf('brolegends.spiel.stufeKurz', { n: rangAb(platz, 0) })}</span>}
                     </button>
                   </div>
                 );
@@ -936,8 +945,8 @@ export function Spielbild({
                     data-leer={gelernt ? undefined : ''}
                     data-bereit={gelernt && ab <= 0 && !h.tot ? '' : undefined}
                     data-wirkt={h.wirkPlatz === platz && !h.tot ? '' : undefined}
-                    aria-label={gelernt ? f.name : `${f.name}, noch nicht gelernt`}
-                    title={rechner ? `${f.name} (${PLATZ_TASTE[platz]}) — ${beschreibe(f, Math.max(1, rang))} (${wirkzeitWort(f)})` : undefined}
+                    aria-label={gelernt ? f.name : tf('brolegends.platz.nichtGelernt', { name: f.name })}
+                    title={rechner ? tf('brolegends.platz.tipp', { name: f.name, taste: PLATZ_TASTE[platz]!, text: beschreibe(f, Math.max(1, rang)), zeit: wirkzeitWort(f) }) : undefined}
                     style={{ '--farbe': element ? ELEMENTE[element].farbe : f.farbe } as React.CSSProperties}
                     onPointerDown={(e) => knopfRunter(platz, e)}
                     onPointerMove={knopfZug}
@@ -953,12 +962,12 @@ export function Spielbild({
                     </span>
                     {gelernt && ab > 0 && (
                       <span className={stil.abkling} style={{ background: `conic-gradient(rgba(6,14,26,0.78) ${(ab / gesamt) * 360}deg, transparent 0)` }}>
-                        {ab >= 1 ? Math.ceil(ab) : ab.toFixed(1)}
+                        {ab >= 1 ? Math.ceil(ab) : zehntel(ab)}
                       </span>
                     )}
                     {f.id === 'eisloch' && h.ankerUhr > 0 && ab <= 0 && <span className={stil.zurueckmarke}><Zeichen name="zurueck" /> {Math.ceil(h.ankerUhr)}</span>}
                     {zu ? (
-                      <span className={stil.schloss}>St. {rangAb(platz, 0)}</span>
+                      <span className={stil.schloss}>{tf('brolegends.spiel.stufeKurz', { n: rangAb(platz, 0) })}</span>
                     ) : (
                       <span className={stil.rang}>
                         {Array.from({ length: RANG_MAX }, (_, i) => (
@@ -971,11 +980,8 @@ export function Spielbild({
                     <button
                       type="button"
                       className={stil.plus}
-                      aria-label={`${f.name} ${gelernt ? 'ausbauen' : 'lernen'}`}
-                      onClick={() => {
-                        klang.tipp();
-                        steuer.lerne(platz);
-                      }}
+                      aria-label={gelernt ? tf('brolegends.platz.ausbauen', { name: f.name }) : tf('brolegends.platz.lernen', { name: f.name })}
+                      onClick={() => lerneTaste(platz)}
                     >
                       +
                     </button>
@@ -1013,8 +1019,8 @@ export function Spielbild({
                     data-aktiv={a ? '' : undefined}
                     data-bereit={bereit ? '' : undefined}
                     data-wartet={a?.art === 'engel' && h.engelUhr <= 0 && !engelZu ? '' : undefined}
-                    aria-label={a ? `${g.name}: ${a.name}` : g.name}
-                    title={rechner ? (a ? `${g.name} (${nr + 1}) — ${a.name}: ${a.text}` : `${g.name} — nichts zum Auslösen`) : undefined}
+                    aria-label={a ? tf('brolegends.wertMit', { name: g.name, wert: a.name }) : g.name}
+                    title={rechner ? (a ? tf('brolegends.stueck.tipp', { name: g.name, taste: nr + 1, aktiv: a.name, text: a.text }) : tf('brolegends.stueck.passiv', { name: g.name })) : undefined}
                     onClick={() => nutzeTaste(nr)}
                   >
                     {rechner && <kbd className={stil.taste}>{nr + 1}</kbd>}
@@ -1035,15 +1041,15 @@ export function Spielbild({
             <button type="button" className={stil.engelruf} onClick={() => nutzeTaste(engelNr)}>
               <Siegel gruppe="gegenstaende" name="engel" groesse={54} lebendig />
               <span>
-                Engel rufen{rechner ? ` (${engelNr + 1})` : ''}
-                <small>{h.engelUhr.toFixed(1)} s</small>
+                {rechner ? tf('brolegends.engel.rufenTaste', { taste: engelNr + 1 }) : t('brolegends.engel.rufen')}
+                <small>{tf('brolegends.kern.sekunden', { n: zehntel(h.engelUhr) })}</small>
               </span>
             </button>
           )}
 
           {zielPlatz >= 0 && (
             <button type="button" className={stil.abbruch} onClick={zielEnde}>
-              ✕ Abbrechen{rechner ? ' (Esc)' : ''}
+              ✕ {rechner ? t('brolegends.spiel.abbrechenEsc') : t('brolegends.spiel.abbrechen')}
             </button>
           )}
 
@@ -1051,7 +1057,7 @@ export function Spielbild({
           <button
             type="button"
             className={stil.angriff}
-            aria-label={`${auto ? `${auto.name}: ${auto.kurz} ` : ''}Angreifen: halten, um dem nächsten Gegner nachzusetzen`}
+            aria-label={auto ? tf('brolegends.spiel.angreifenAuto', { name: auto.name, kurz: auto.kurz }) : t('brolegends.spiel.angreifen')}
             style={auto ? { borderColor: ELEMENTE[auto.element].farbe } : undefined}
             onPointerDown={(e) => {
               klangWecken();
@@ -1068,32 +1074,32 @@ export function Spielbild({
             ) : (
               <Zeichen name="schwerter" />
             )}
-            <small>halten</small>
+            <small>{t('brolegends.spiel.halten')}</small>
           </button>
           {/* Am Rechner gibt es keinen Angriffsknopf: Dort zeigt eine kleine Marke über der Leiste den Auto-Angriff. */}
           {rechner && auto && (
-            <span className={autoStil.marke} style={{ '--farbe': ELEMENTE[auto.element].farbe } as React.CSSProperties} title={`${auto.name} (${ELEMENTE[auto.element].name}) — ${auto.text} Schaden ${Math.round(heldSchaden(h))}, Takt ${taktWort(auto)}, Reichweite ${weiteWort(auto)}.`}>
+            <span className={autoStil.marke} style={{ '--farbe': ELEMENTE[auto.element].farbe } as React.CSSProperties} title={tf('brolegends.spiel.autoTipp', { name: auto.name, el: ELEMENTE[auto.element].name, text: auto.text, schaden: Math.round(heldSchaden(h)), takt: taktWort(auto), weite: weiteWort(auto) })}>
               <Siegel gruppe="faehigkeiten" name={auto.id} farbe={ELEMENTE[auto.element].farbe} groesse={30} form="rund" />
               <span>
                 {auto.name}
-                <small>Auto-Angriff · {ELEMENTE[auto.element].name}</small>
+                <small>{tf('brolegends.spiel.auto', { el: ELEMENTE[auto.element].name })}</small>
               </span>
             </span>
           )}
 
           <button type="button" className={stil.pfadknopf} data-punkte={h.punkte > 0 && (draftPlatz >= 0 || ausbaubar) ? '' : undefined} onClick={() => setUeber((x) => (x === 'zu' ? 'klick' : 'zu'))}>
             {rechner && <kbd className={stil.taste}>Tab</kbd>}
-            {!rechner && draftPlatz >= 0 ? 'Neue Fähigkeit' : 'Übersicht'}
+            {!rechner && draftPlatz >= 0 ? t('brolegends.spiel.neueFaehigkeit') : t('brolegends.uebersicht')}
           </button>
           {/* Wachposten: stellt einen ein paar Meter voraus. Nur zu sehen, wenn einer in der Tasche ist. */}
           {h.posten > 0 && (
-            <button type="button" className={stil.postenknopf} data-an={zielPlatz === PLATZ_POSTEN ? '' : undefined} onClick={stellePosten} aria-label={`Wachposten stellen, ${h.posten} in der Tasche`}>
+            <button type="button" className={stil.postenknopf} data-an={zielPlatz === PLATZ_POSTEN ? '' : undefined} onClick={stellePosten} aria-label={tf('brolegends.spiel.posten', { n: h.posten })}>
               {rechner && <kbd className={stil.taste}>5</kbd>}
               <Zeichen name="auge" />
               <small>{h.posten}</small>
             </button>
           )}
-          <button type="button" className={stil.ladenknopf} data-kaufbar={kaufbar ? '' : undefined} data-offen={offen ? '' : undefined} onClick={() => setLaden(true)} aria-label={`Laden, ${Math.floor(h.muenzen)} Münzen`}>
+          <button type="button" className={stil.ladenknopf} data-kaufbar={kaufbar ? '' : undefined} data-offen={offen ? '' : undefined} onClick={() => setLaden(true)} aria-label={tf('brolegends.spiel.laden', { n: Math.floor(h.muenzen) })}>
             {rechner && <kbd className={stil.taste}>B</kbd>}
             <Zeichen name="muenze" /> {Math.floor(h.muenzen)}
           </button>
@@ -1115,29 +1121,29 @@ export function Spielbild({
             </div>
             <span className={stil.staerkung}>
               {h.drache > 0 && (
-                <em title="Drachenfeuer">
+                <em title={t('brolegends.kraft.drache')}>
                   <Zeichen name="drache" farbe="#c9b8ff" /> {h.drache}
                 </em>
               )}
               {h.yetiUhr > 0 && (
-                <em title="Yetikraft">
+                <em title={t('brolegends.kraft.yeti')}>
                   <Zeichen name="kraft" /> {Math.ceil(h.yetiUhr)}
                 </em>
               )}
               {h.kaiserUhr > 0 && (
-                <em title="Kaiserpinguin">
+                <em title={t('brolegends.kraft.kaiser')}>
                   <Zeichen name="kaiser" farbe="#ffe27a" /> {Math.ceil(h.kaiserUhr)}
                 </em>
               )}
               {engel && (
-                <em title="Engel des Lebens" data-bereit={h.engelAbkling <= 0 ? '' : undefined}>
-                  <Zeichen name="engel" farbe="#fff1b8" /> {h.engelUhr > 0 ? Math.ceil(h.engelUhr) : h.engelAbkling > 0 ? Math.ceil(h.engelAbkling) : 'bereit'}
+                <em title={t('brolegends.kraft.engel')} data-bereit={h.engelAbkling <= 0 ? '' : undefined}>
+                  <Zeichen name="engel" farbe="#fff1b8" /> {h.engelUhr > 0 ? Math.ceil(h.engelUhr) : h.engelAbkling > 0 ? Math.ceil(h.engelAbkling) : t('brolegends.istBereit')}
                 </em>
               )}
               <Elementzaehler kit={h.kit} tasche={h.tasche} auto={h.auto} klein />
               {versteckt && (
                 <em className={stil.versteckt}>
-                  <Zeichen name="blatt" /> Versteckt
+                  <Zeichen name="blatt" /> {t('brolegends.spiel.versteckt')}
                 </em>
               )}
               {!h.tot && meine.map((z) => <Zustandsmarke key={z} z={z} dauer={zustandUhr(h, z)} />)}
@@ -1237,14 +1243,14 @@ function Minikarte({
           g.stroke();
         }
       };
-      for (const t of w.tuerme) {
-        if (t.tot) continue;
+      for (const turm of w.tuerme) {
+        if (turm.tot) continue;
         const k = 5 * s;
-        g.fillStyle = TEAMFARBE[t.team as 0 | 1];
-        g.fillRect(X(t.x) - k, Z(t.z) - k, 2 * k, 2 * k);
+        g.fillStyle = TEAMFARBE[turm.team as 0 | 1];
+        g.fillRect(X(turm.x) - k, Z(turm.z) - k, 2 * k, 2 * k);
         g.strokeStyle = '#0b1a2a';
         g.lineWidth = 1.5 * s;
-        g.strokeRect(X(t.x) - k, Z(t.z) - k, 2 * k, 2 * k);
+        g.strokeRect(X(turm.x) - k, Z(turm.z) - k, 2 * k, 2 * k);
       }
       for (const n of w.nexus) if (!n.tot) punkt(n.x, n.z, 9, TEAMFARBE[n.team as 0 | 1], true);
       for (const m of w.monster) if (!m.tot) punkt(m.x, m.z, m.typ === 'drache' ? 7 : 4, m.typ === 'drache' ? '#a37bff' : '#f2c94c');
@@ -1274,8 +1280,8 @@ function Minikarte({
       for (const x of w.helden) if (!x.tot && sieht(w, team, x)) punkt(x.x, x.z, x === h ? 8 : 7, TEAMFARBE[x.team as 0 | 1], true);
     };
     male();
-    const t = setInterval(male, 150);
-    return () => clearInterval(t);
+    const uhr = setInterval(male, 150);
+    return () => clearInterval(uhr);
   }, [grund, team, welt, ich, maus]);
   // Klick auf die Karte: Rechts- oder Linksklick (am Handy ein Tipp) schickt den Pinguin dorthin.
   const runter = (e: React.PointerEvent<HTMLCanvasElement>): void => {
@@ -1302,7 +1308,7 @@ function Minikarte({
       style={{ width: breit, height: hoch, transform: team === 0 ? 'rotate(180deg)' : undefined }}
       onPointerDown={runter}
       onContextMenu={(e) => e.preventDefault()}
-      aria-label="Minikarte: antippen oder rechtsklicken, um dorthin zu laufen"
+      aria-label={t('brolegends.minikarte')}
       data-welt={`${BILD_X}x${BILD_Z}`}
     />
   );

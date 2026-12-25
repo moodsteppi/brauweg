@@ -289,6 +289,14 @@
     height: 38px;
     font-size: 17px;
   }
+  /* „LIGHTNING" ist das längste Element und muss bei 667 px Breite in ein Sechstel passen. */
+  .band {
+    gap: 4px;
+  }
+  .band b {
+    font-size: 10px;
+    letter-spacing: 0;
+  }
   .titel {
     font-size: 12.5px;
   }
@@ -306,7 +314,7 @@
     justify-content: space-between;
     align-items: baseline;
     justify-items: stretch;
-    padding: 2px 6px;
+    padding: 2px 4px; /* Sonst klebt „Interval" bei 667 px an der Zahl. */
   }
   .zahlen b {
     font-size: 12px;
