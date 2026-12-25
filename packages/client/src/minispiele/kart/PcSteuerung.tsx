@@ -9,6 +9,7 @@
 
 import { belegung, controllerFrei, padName, spielTasten, tastenName, type PadTaste } from '../../eingabe/belegung';
 import { FAMILIEN_NAME, type PadFamilie } from '../../eingabe/pads';
+import { t } from '../../i18n';
 import stil from './kart.module.css';
 
 export interface Steuerzeile {
@@ -19,7 +20,7 @@ export interface Steuerzeile {
 /** Links und rechts als ein Paar: dieselbe Stick-Achse heißt nur „L-Stick“, die Kreuz-Pfeile „Steuerkreuz“. */
 function lenkPaar(l: PadTaste, r: PadTaste, familie: PadFamilie): string {
   if ('achse' in l && 'achse' in r && l.achse === r.achse) return l.achse < 2 ? 'L-Stick' : 'R-Stick';
-  if ('knopf' in l && 'knopf' in r && l.knopf === 14 && r.knopf === 15) return 'Steuerkreuz';
+  if ('knopf' in l && 'knopf' in r && l.knopf === 14 && r.knopf === 15) return t('tasten.name.steuerkreuz');
   return `${padName(l, familie)} ${padName(r, familie)}`;
 }
 
@@ -36,15 +37,15 @@ export function steuerZeilen(familie: PadFamilie | null): Steuerzeile[] {
   const rechts = b.rechts!;
   if (familie) {
     const n = Math.min(links.pad.length, rechts.pad.length);
-    zeilen.push({ aktion: 'Lenken', tasten: Array.from({ length: n }, (_, i) => lenkPaar(links.pad[i]!, rechts.pad[i]!, familie)).join(' / ') });
+    zeilen.push({ aktion: t('tasten.kart.lenken'), tasten: Array.from({ length: n }, (_, i) => lenkPaar(links.pad[i]!, rechts.pad[i]!, familie)).join(' / ') });
   } else {
     const n = Math.min(links.tasten.length, rechts.tasten.length);
-    zeilen.push({ aktion: 'Lenken', tasten: Array.from({ length: n }, (_, i) => `${tastenName(links.tasten[i]!)} ${tastenName(rechts.tasten[i]!)}`).join(' / ') });
+    zeilen.push({ aktion: t('tasten.kart.lenken'), tasten: Array.from({ length: n }, (_, i) => `${tastenName(links.tasten[i]!)} ${tastenName(rechts.tasten[i]!)}`).join(' / ') });
   }
   for (const a of def.aktionen) {
     if (a.id === 'links' || a.id === 'rechts') continue;
-    const t = b[a.id]!;
-    const namen = familie ? t.pad.map((p) => padName(p, familie)) : t.tasten.map(tastenName);
+    const wahl = b[a.id]!;
+    const namen = familie ? wahl.pad.map((p) => padName(p, familie)) : wahl.tasten.map(tastenName);
     zeilen.push({ aktion: a.name, tasten: namen.join(' / ') });
   }
   return zeilen;

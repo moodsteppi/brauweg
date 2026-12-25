@@ -116,4 +116,8 @@ export default {
   'tasten.name.ruecktaste': 'Backspace',
   'tasten.name.kreuz': 'D-pad {pfeil}',
   'tasten.name.knopf': 'Button {n}',
+
+  // Kart-Startblatt am Rechner (PcSteuerung.tsx): beide Lenkrichtungen in einer Zeile
+  'tasten.kart.lenken': 'Steering',
+  'tasten.name.steuerkreuz': 'D-pad',
 } satisfies Woerterbuch;

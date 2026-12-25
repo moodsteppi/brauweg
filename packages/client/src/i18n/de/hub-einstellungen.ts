@@ -120,4 +120,8 @@ export default {
   'tasten.name.ruecktaste': 'Rücktaste',
   'tasten.name.kreuz': 'Kreuz {pfeil}',
   'tasten.name.knopf': 'Knopf {n}',
+
+  // Kart-Startblatt am Rechner (PcSteuerung.tsx): beide Lenkrichtungen in einer Zeile
+  'tasten.kart.lenken': 'Lenken',
+  'tasten.name.steuerkreuz': 'Steuerkreuz',
 } satisfies Woerterbuch;

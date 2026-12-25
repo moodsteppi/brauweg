@@ -19,6 +19,8 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { api, type RegalWare } from '../api';
 import { inApp } from '../laufzeit';
 import { Tafel } from '../hub';
+import { t } from '../i18n';
+import { tf } from '../i18n/einsetzen';
 import {
   MUSIK_NAMEN,
   PAKET_NAMEN,
@@ -40,8 +42,11 @@ import './holz-voll.css';
  * Nur auf der Webseite: Der Shop der App verkauft keine Klangpakete, und ein
  * Verweis auf Ware, die es dort nicht gibt, ist ein Fall für Apples
  * Guideline 2.1.
+ *
+ * Eine Funktion und keine Konstante: Auf Modulebene fröre die Sprache beim
+ * Laden ein.
  */
-const KAUFHINWEIS = inApp ? '' : 'Neue Stücke und Pakete gibt es im Shop - dort lassen sie sich vor dem Kauf anhören. ';
+const fussHinweis = (): string => (inApp ? '' : `${t('klanghalle.kaufhinweis')} `) + t('klanghalle.lautstaerke');
 
 export function Klanghalle({
   onClose,
@@ -94,13 +99,13 @@ export function Klanghalle({
         className="doko-sheet-card klanghalle"
         onClick={(event) => event.stopPropagation()}
       >
-        <h2>Klanghalle</h2>
+        <h2>{t('profil.klanghalle')}</h2>
 
         {ware === null ? (
-          <p className="muted">Einen Moment…</p>
+          <p className="muted">{t('klanghalle.moment')}</p>
         ) : (
           <>
-            <Tafel titel="Musik" zusatz={`${stuecke.length} im Besitz`}>
+            <Tafel titel={t('klanghalle.musik')} zusatz={tf('klanghalle.imBesitz', { n: stuecke.length })}>
               <div className="klanghalle-liste">
                 {/*
                   "Keine Musik" ist eine Wahl und kein Fehlen — deshalb steht
@@ -108,8 +113,8 @@ export function Klanghalle({
                   hört, sucht genau diese Zeile.
                 */}
                 <Zeile
-                  name="Keine Musik"
-                  hinweis="Nur die Spielgeräusche"
+                  name={t('klanghalle.keineMusik')}
+                  hinweis={t('klanghalle.nurGeraeusche')}
                   gewaehlt={werte.stueck === null}
                   onWaehlen={() => {
                     probeMusik(null);
@@ -120,7 +125,7 @@ export function Klanghalle({
                   <Zeile
                     key={w.id}
                     name={MUSIK_NAMEN[w.wert] ?? w.wert}
-                    hinweis={w.preis.coins === 0 ? 'Gehört allen' : 'Gekauft'}
+                    hinweis={w.preis.coins === 0 ? t('klanghalle.gehoertAllen') : t('klanghalle.gekauft')}
                     gewaehlt={werte.stueck === w.wert}
                     spielt={probeLaeuft === w.wert}
                     onHoeren={() => probeMusik(w.wert)}
@@ -133,7 +138,7 @@ export function Klanghalle({
               </div>
             </Tafel>
 
-            <Tafel titel="Klangpakete" zusatz={`${pakete.length} im Besitz`}>
+            <Tafel titel={t('klanghalle.pakete')} zusatz={tf('klanghalle.imBesitz', { n: pakete.length })}>
               <div className="klanghalle-liste">
                 {pakete.map((w) => {
                   // Der Grundsatz steht in den Einstellungen als `null`, im
@@ -144,7 +149,7 @@ export function Klanghalle({
                     <Zeile
                       key={w.id}
                       name={PAKET_NAMEN[w.wert] ?? w.wert}
-                      hinweis={istGrund ? 'Immer dabei' : 'Ersetzt einzelne Klänge'}
+                      hinweis={istGrund ? t('klanghalle.immerDabei') : t('klanghalle.ersetzt')}
                       gewaehlt={gewaehlt}
                       onHoeren={() => probePaket(w.wert)}
                       onWaehlen={() => {
@@ -159,14 +164,14 @@ export function Klanghalle({
             </Tafel>
 
             <p className="muted klanghalle-fuss">
-              {KAUFHINWEIS}Wie laut es ist, steht in den Einstellungen.
+              {fussHinweis()}
             </p>
           </>
         )}
 
         <div className="hub-knopfreihe hub-knopfreihe--a">
           <button className="hub-knopf hub-knopf--a" onClick={schliessen}>
-            Fertig
+            {t('klanghalle.fertig')}
           </button>
         </div>
       </div>
@@ -206,7 +211,7 @@ function Zeile({
         <button
           className="klanghalle-hoeren"
           onClick={onHoeren}
-          aria-label={spielt ? `${name} anhalten` : `${name} anhören`}
+          aria-label={spielt ? tf('klanghalle.anhalten', { name }) : tf('klanghalle.anhoeren', { name })}
         >
           {spielt ? '■' : '▶'}
         </button>
@@ -217,7 +222,7 @@ function Zeile({
         disabled={gewaehlt}
         onClick={onWaehlen}
       >
-        {gewaehlt ? 'Gewählt' : 'Wählen'}
+        {gewaehlt ? t('klanghalle.gewaehlt') : t('klanghalle.waehlen')}
       </button>
     </div>
   );
@@ -252,18 +257,18 @@ function KlanghalleNeu({
   const holz = startseiteNeu && imUmfang('startseite-gruppe');
 
   const gewaehltesStueck =
-    werte.stueck === null ? 'Keine Musik' : (MUSIK_NAMEN[werte.stueck] ?? werte.stueck);
+    werte.stueck === null ? t('klanghalle.keineMusik') : (MUSIK_NAMEN[werte.stueck] ?? werte.stueck);
   const gewaehltesPaket =
-    werte.paket === null ? PAKET_NAMEN.grund ?? 'Grundklang' : (PAKET_NAMEN[werte.paket] ?? werte.paket);
+    werte.paket === null ? PAKET_NAMEN.grund ?? t('klanghalle.grundklang') : (PAKET_NAMEN[werte.paket] ?? werte.paket);
   const laeuft = probeLaeuft !== null ? (MUSIK_NAMEN[probeLaeuft] ?? probeLaeuft) : null;
 
   return (
-    <div className={`hb-voll kh${holz ? ' holz-voll' : ''}`} role="dialog" aria-modal="true" aria-label="Klanghalle">
+    <div className={`hb-voll kh${holz ? ' holz-voll' : ''}`} role="dialog" aria-modal="true" aria-label={t('profil.klanghalle')}>
       <header className="hb-voll-kopf">
         <Schliessen onClick={onClose} />
         <div className="hb-voll-titel">
-          <h1>Klanghalle</h1>
-          <span>Was du am Tisch hörst</span>
+          <h1>{t('profil.klanghalle')}</h1>
+          <span>{t('klanghalle.untertitel')}</span>
         </div>
       </header>
 
@@ -274,26 +279,26 @@ function KlanghalleNeu({
           </span>
           <span className="kh-arm" aria-hidden="true" />
           <span className="kh-jetzt">
-            <small>{laeuft ? 'Hörprobe' : 'Gewählt'}</small>
+            <small>{laeuft ? t('klanghalle.hoerprobe') : t('klanghalle.gewaehlt')}</small>
             <strong>{laeuft ?? gewaehltesStueck}</strong>
-            <span>Klang: {gewaehltesPaket}</span>
+            <span>{tf('klanghalle.klang', { paket: gewaehltesPaket })}</span>
           </span>
         </div>
 
         {ware === null ? (
-          <p className="hb-klein hb-liste-leer">Einen Moment…</p>
+          <p className="hb-klein hb-liste-leer">{t('klanghalle.moment')}</p>
         ) : (
           <>
             <section className="hb-blk holz-tafel">
               <h2 className="hb-ab">
-                Musik
-                <span className="hb-ab-zusatz">{stuecke.length} im Besitz</span>
+                {t('klanghalle.musik')}
+                <span className="hb-ab-zusatz">{tf('klanghalle.imBesitz', { n: stuecke.length })}</span>
               </h2>
               <div className="kh-liste">
                 {/* „Keine Musik" ist eine Wahl, kein Fehlen (siehe oben). */}
                 <ZeileNeu
-                  name="Keine Musik"
-                  hinweis="Nur die Spielgeräusche"
+                  name={t('klanghalle.keineMusik')}
+                  hinweis={t('klanghalle.nurGeraeusche')}
                   gewaehlt={werte.stueck === null}
                   onWaehlen={() => {
                     probeMusik(null);
@@ -304,7 +309,7 @@ function KlanghalleNeu({
                   <ZeileNeu
                     key={w.id}
                     name={MUSIK_NAMEN[w.wert] ?? w.wert}
-                    hinweis={w.preis.coins === 0 ? 'Gehört allen' : 'Gekauft'}
+                    hinweis={w.preis.coins === 0 ? t('klanghalle.gehoertAllen') : t('klanghalle.gekauft')}
                     gewaehlt={werte.stueck === w.wert}
                     spielt={probeLaeuft === w.wert}
                     onHoeren={() => probeMusik(probeLaeuft === w.wert ? null : w.wert)}
@@ -319,8 +324,8 @@ function KlanghalleNeu({
 
             <section className="hb-blk holz-tafel">
               <h2 className="hb-ab">
-                Klangpakete
-                <span className="hb-ab-zusatz">{pakete.length} im Besitz</span>
+                {t('klanghalle.pakete')}
+                <span className="hb-ab-zusatz">{tf('klanghalle.imBesitz', { n: pakete.length })}</span>
               </h2>
               <div className="kh-liste">
                 {pakete.map((w) => {
@@ -331,7 +336,7 @@ function KlanghalleNeu({
                     <ZeileNeu
                       key={w.id}
                       name={PAKET_NAMEN[w.wert] ?? w.wert}
-                      hinweis={istGrund ? 'Immer dabei' : 'Ersetzt einzelne Klänge'}
+                      hinweis={istGrund ? t('klanghalle.immerDabei') : t('klanghalle.ersetzt')}
                       gewaehlt={gewaehlt}
                       onHoeren={() => probePaket(w.wert)}
                       onWaehlen={() => {
@@ -345,7 +350,7 @@ function KlanghalleNeu({
             </section>
 
             <p className="hb-klein hb-ohne-rand">
-              {KAUFHINWEIS}Wie laut es ist, steht in den Einstellungen.
+              {fussHinweis()}
             </p>
           </>
         )}
@@ -353,7 +358,7 @@ function KlanghalleNeu({
 
       <div className="kh-fuss">
         <button type="button" className="hb-kn is-gold is-haupt is-breit" onClick={onClose}>
-          Fertig
+          {t('klanghalle.fertig')}
         </button>
       </div>
     </div>
@@ -383,7 +388,7 @@ function ZeileNeu({
           type="button"
           className="kh-hoeren"
           onClick={onHoeren}
-          aria-label={spielt ? `${name} anhalten` : `${name} anhören`}
+          aria-label={spielt ? tf('klanghalle.anhalten', { name }) : tf('klanghalle.anhoeren', { name })}
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
             {spielt ? <rect x="7" y="7" width="10" height="10" rx="2" /> : <path d="M8 5.5v13l11-6.5z" />}
