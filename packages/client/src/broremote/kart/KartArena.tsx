@@ -218,7 +218,7 @@ export default function KartArena(p: Eigenschaften): React.JSX.Element {
   const z = pcZoom();
   const countdown = r.zeit < 0 ? Math.ceil(-r.zeit) : r.zeit < 0.8 ? 0 : -1;
   return (
-    <section style={{ position: 'fixed', inset: 0, zIndex: 50, background: '#000' }} aria-label={t('broremote.kart.tv.aria')} data-pad-spiel={!ende || undefined}>
+    <section className={stil.werte} style={{ position: 'fixed', inset: 0, zIndex: 50, background: '#000' }} aria-label={t('broremote.kart.tv.aria')} data-pad-spiel={!ende || undefined}>
       <KartBuehne rennen={rennen} steuerung={steuerung} onStand={() => setTick((n) => n + 1)} laeuft geteilt={sichten} />
       {/* Je Ausschnitt eine kleine Tafel: Name, Platz, Runde, Item — die große Anzeige gibt es nur am Handy. */}
       {teile.map((teil, i) => {
