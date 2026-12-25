@@ -10,7 +10,7 @@ import type { Truemmer } from './rammen/truemmer.ts';
 import { KACHEL, RASTER, kachelName, hoeheVon, type Gelaende } from '../../../raid-kern/src/welt.ts';
 import { WAHRZEICHEN_GLSL, WAHRZEICHEN_GRUPPEN, wahrzeichenGruppe, wahrzeichenStil } from './wahrzeichenstil.ts';
 import { UEBERGANGSFARBEN } from './uebergangsfarben.ts';
-import { LATERNEN_GLSL, fensterFinden, kachelLicht, kachelLichtWeg, lampenFinden, laternenUniforms, waendeFinden } from './laternen.ts';
+import { HAUSLICHT_GLSL, LATERNEN_GLSL, WANDLICHT_GLSL, fensterFinden, hausLichtUniforms, obenFinden, kachelLicht, kachelLichtWeg, lampenFinden, laternenUniforms, waendeFinden } from './laternen.ts';
 import { schilderLaden, schilderMesh } from './schilder.ts';
 import { fahnenLaden, fahnenMesh } from './fahnen.ts';
 import { INNEN_STREU, INNEN_HIMMEL } from './moebelbild.ts';
@@ -22,9 +22,10 @@ import type { Hausdetail } from './hausdetail/index.ts';
 /**
  * Nur in brauweg (23.12.2026): Ordner der Stadtkacheln mit Fassung im Namen. Die Kacheln seit dem 23.12. (GRK2) kann älterer Code
  * nicht lesen, und Bilder hält der Browser bis zu einer Stunde vor – unter dem alten Namen träfen neuer Code und alte Kacheln
- * aufeinander. Ändern sich Format oder Inhalt wieder, bekommt der Ordner eine neue Nummer (3: Bauformen, 36 Kacheln neu gebacken).
+ * aufeinander. Ändern sich Format oder Inhalt wieder, bekommt der Ordner eine neue Nummer (3: Bauformen, 36 Kacheln neu gebacken;
+ * 4: Weender Straße und Markt nach Foto, 3_5, 3_6 und 3_7 neu gebacken).
  */
-const KACHELORDNER = 'kacheln3';
+const KACHELORDNER = 'kacheln4';
 const SCHATTEN_STELLVERTRETER = typeof location === 'undefined' || !location.search.includes('ohneschattenstellvertreter');
 
 /** hausdetail: aufgewertete Häuser (hausdetail/index.ts) */
@@ -124,12 +125,48 @@ export function tuerLagen(tueren: readonly EchteTuer[], pos: ArrayLike<number>, 
   return aus;
 }
 
+// Kerzenlicht im aufgewerteten Fenster nach derselben Hausauswahl wie überall (der Baustein selbst ließ in jedem Haus 7 % der Fenster brennen)
+const KERZE_ALT = 'float kerze = step(0.93, licht) * uNacht;';
+/** Glas an Wahrzeichen und Fotohäusern: dieselbe Hausauswahl wie überall (vorher leuchtete dort nachts jede fünfte bis zweite Scheibe) */
+export const WAHRZEICHEN_NACHT = `
+if (rau < 0.3 && uNacht > 0.0) leuchten = hausAn(vStil.w) ? hausSchein(vStil.w) * min(1.0, leuchten.r * 1.6) : vec3(0.0);`;
+/** Fotohäuser: brennt im Haus etwas, dann hinter gut der Hälfte der Scheiben (vorher ein Fünftel, dafür in jedem Haus) */
+export const SCHEIBE_ALT = 'step(0.8, h21(floor(vec2(gu * 0.4, sohle)) + s * 31.0))';
+const SCHEIBE_NEU = 'step(0.45, h21(floor(vec2(gu * 0.4, sohle)) + s * 31.0))';
+
+// Endzeit an gewöhnlichen Häusern (Fotohäuser und Wahrzeichen bleiben sauber): jedes Haus verschieden stark, fleckig statt überall.
+// Brandhäuser: jedes siebte, darin einzelne ausgebrannte Fenster mit Rußfahne darüber; dort brennt nachts nie Licht.
+const BRAND_FENSTER = `
+    if (brandHaus && spalte) {
+      for (int k = 0; k < 2; k++) { // eigenes Geschoss und das darunter: die Fahne reicht ins nächste
+        float st = stock - float(k); if (st < 0.0 || h21(vec2(iu * 5.1 + st * 3.7, s * 29.0)) < 0.58) continue;
+        if (k == 0 && drin) { farbe = vec3(0.012, 0.011, 0.010) + 0.03 * step(abs(ruG), 0.03) * step(0.5, h21(vec2(iu, st + s))); rau = 0.96; leuchten = vec3(0.0); dMat = 0; }
+        float hoch = v - st * geschoss - sohle - hh, q = abs(ru) + 0.35 * (rauschen(vec2(u * 1.7, v * 0.9 + s * 9.0)) - 0.5);
+        russ = max(russ, smoothstep(b * 0.62 + 0.45 + 0.1 * hoch, b * 0.35, q) * smoothstep(-0.7, 0.05, hoch) * smoothstep(3.4, 0.2, hoch));
+      }
+      if (rahmen && !drin && h21(vec2(iu * 5.1 + stock * 3.7, s * 29.0)) >= 0.58) russ = max(russ, 0.75);
+    }`;
+const ENDZEIT_WAND = `
+  float glasW = dMat == 10 ? 1.0 : 0.0;
+  if (!foto && !fwFoto && !fwFarbe && !amt) {
+    float dreck = 0.45 + 0.55 * fract(vStil.w * 255.0 * 0.381966 + 0.2), hochT = traufH > 2.5 ? smoothstep(traufH * 0.25, traufH, v) : 0.4;
+    float gross = rauschen(vec2(wu * 0.31 + s * 40.0, v * 0.24 + s * 7.0)), fahne = rauschen(vec2(wu * 2.3 + s * 11.0, v * 0.13)), fein = rauschen(vec2(wu * 6.0, v * 1.1));
+    float m = 0.9 * smoothstep(0.46, 0.80, gross) + 1.0 * smoothstep(0.44, 0.78, fahne) * (0.25 + 0.75 * hochT) + 0.6 * smoothstep(1.5, 0.0, v + 1.1 * gross);
+    m = clamp(m * (0.75 + 0.5 * fein) * dreck, 0.0, 1.0) * (1.0 - 0.65 * glasW);
+    farbe *= mix(vec3(1.0), vec3(0.33, 0.29, 0.235), m); rau = mix(rau, 0.95, m * 0.8);
+  }
+  farbe = mix(farbe, vec3(0.022, 0.020, 0.018), clamp(russ, 0.0, 1.0) * 0.92); rau = mix(rau, 0.96, russ);
+  // Verdeckung: unter der Traufe und am Wandfuß kommt weniger Himmel an (Traufhöhe ist ganzzahlig gespeichert, daher + 0,5)
+  farbe *= (traufH > 2.5 && !giebelW ? 1.0 - 0.45 * smoothstep(1.5, 0.1, traufH + 0.5 - v) : 1.0) * (1.0 - 0.3 * exp(-max(v, 0.0) * 2.2));`;
+export const FENSTER_DETAIL = DETAIL_FENSTER.replace(KERZE_ALT, 'float kerze = licht > 0.45 && hausAn(vStil.w) ? uNacht * dot(hausSchein(vStil.w), vec3(0.6, 0.6, 0.0)) : 0.0;')
+  .replace('fen, tag * 1.15, 0.0);', 'fen, tag * 1.15, kerze * 1.4);');
+
 export function fassadenMaterial(nacht: { value: number }, wz = 0, detail = false) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0 });
   m.customProgramCacheKey = () => `fass-${wz}${detail ? '-hausdetail' : ''}`;
   m.onBeforeCompile = (sh) => {
     if (!wz) { sh.uniforms.uUeber = { value: UEBERGANGSFARBEN }; sh.uniforms.uGelH = GELAENDE_KARTE.hoehen; sh.uniforms.uGelR = GELAENDE_KARTE.raster; }
-    sh.uniforms.uNacht = nacht; sh.uniforms.tRausch = { value: rauschTabelle() }; sh.uniforms.tRelief = { value: R.reliefTafel() }; lochUniforms(sh.uniforms); laternenUniforms(sh.uniforms); if (detail) detailUniforms(sh.uniforms);
+    sh.uniforms.uNacht = nacht; sh.uniforms.tRausch = { value: rauschTabelle() }; sh.uniforms.tRelief = { value: R.reliefTafel() }; lochUniforms(sh.uniforms); laternenUniforms(sh.uniforms); hausLichtUniforms(sh.uniforms, FASSADEN_ZEIT); if (detail) detailUniforms(sh.uniforms);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', (detail ? '#include <common>\nattribute vec4 loch; varying vec4 vLoch;' : wz ? '#include <common>' : '#include <common>\nattribute vec4 tuer; varying vec4 vTuer;') + '\nattribute vec3 fass; attribute vec4 stil; attribute float art;\nvarying vec3 vFass; varying vec4 vStil; varying float vArt; varying vec3 vHausW;' + (wz ? '' : '\nflat varying vec3 vWand; // Lage von u = 0 auf der Weltachse längs der Wand, Wandnormale x/z'))
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFass = fass; vStil = stil; vArt = art;' + (detail ? ' vLoch = loch;' : wz ? '' : ' vTuer = tuer * 0.01;'))
@@ -137,7 +174,7 @@ export function fassadenMaterial(nacht: { value: number }, wz = 0, detail = fals
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <clipping_planes_fragment>', lochGlsl('vHausW'))
       .replace('#include <common>', `#include <common>
-${LOCH_KOPF}${LATERNEN_GLSL}
+${LOCH_KOPF}${LATERNEN_GLSL}${WANDLICHT_GLSL}${HAUSLICHT_GLSL}
 uniform float uNacht; uniform sampler2D tRelief;${wz ? '' : ` uniform vec3 uUeber[${UEBERGANGSFARBEN.length}];`}
 varying vec3 vFass; varying vec4 vStil; varying float vArt; varying vec3 vHausW;${wz || detail ? '' : ' varying vec4 vTuer;'}${wz ? '' : `
 flat varying vec3 vWand; uniform highp sampler2D uGelH; uniform vec4 uGelR;
@@ -182,7 +219,7 @@ ${detail ? `  { // hausdetail: Achsen aus der Wandnormale statt aus den Bildschi
   float art = floor(vArt + 0.5);
   vec3 farbe = vec3(0.5); float rau = 0.92;
   if (art > 15.5) {
-${wz > 0 ? wahrzeichenStil(wz) : `farbe = art == 49.0 || art == 50.0 || art == 51.0 || art == 67.0 || art == 68.0 || art == 90.0 ? vStil.rgb : uUeber[int(min(art, ${UEBERGANGSFARBEN.length - 1}.0))];`}
+${wz > 0 ? wahrzeichenStil(wz).replace(SCHEIBE_ALT, SCHEIBE_NEU) + WAHRZEICHEN_NACHT : `farbe = art == 49.0 || art == 50.0 || art == 51.0 || art == 67.0 || art == 68.0 || art == 90.0 ? vStil.rgb : uUeber[int(min(art, ${UEBERGANGSFARBEN.length - 1}.0))];`}
   } else { //HAUS
   bool fw = mod(art, 2.0) > 0.5, laden = mod(floor(art / 2.0), 2.0) > 0.5, neben = mod(floor(art / 4.0), 2.0) > 0.5; bool echt = mod(floor(art / 8.0), 2.0) > 0.5;
   // 12.12. spät: Epoche aus OSM-Baujahr (backen.ts, niedrigstes Bit von Rot/Grün): 2 = 1945–1989 schlicht, 3 = ab 1990 modern
@@ -191,7 +228,7 @@ ${wz > 0 ? wahrzeichenStil(wz) : `farbe = art == 49.0 || art == 50.0 || art == 5
   // Putzwände (über 14 m) in Hausabschnitte von ~9 m teilen – je Abschnitt eigener Stil-Samen (Fenstertakt, Fensterform, Schmuck,
   // Läden) und eigene Putzfarbe, dazwischen Fuge und Fallrohr; Abschnitt 0 bleibt wie bisher. Gleiche Rechnung im Backen
   // (backen.ts, Verdachungen). Nicht Fachwerk, Nebengebäude, Blöcke (Traufe > 13,5 m), Raster, Backstein
-  float segI = 0.0;
+  float segI = 0.0, russ = 0.0; bool brandHaus = false;
   // 22.12.: Haus nach der Fotoserie (backen.ts, haeuser_foto.ts) – Farbe und Schmuck stehen fest, nichts wird dazugewürfelt
   bool foto = !fw && !neben && s <= 0.998 && vStil.b >= 0.02 && epo > 0.5 && epo < 1.5;
   float fotoArt = foto ? mod(floor(vStil.b * 255.0 + 0.5), 4.0) : -1.0; // 0 schlicht, 1 Klappläden, 2 Gesimse, 3 Sandstein
@@ -210,6 +247,7 @@ ${wz > 0 ? wahrzeichenStil(wz) : `farbe = art == 49.0 || art == 50.0 || art == 5
   bool fwFarbe = fw && !neben && fwNr > 5.5 && fwNr < 21.0;
   const vec3 HOLZ_P[8] = vec3[8](vec3(0.27, 0.06, 0.055), vec3(0.2, 0.095, 0.07), vec3(0.22, 0.145, 0.095), vec3(0.082, 0.077, 0.076), vec3(0.36, 0.36, 0.34), vec3(0.1, 0.155, 0.12), vec3(0.19, 0.24, 0.31), vec3(0.17, 0.31, 0.4));
   const vec3 GEFACH_P[8] = vec3[8](vec3(0.92, 0.91, 0.88), vec3(0.88, 0.82, 0.68), vec3(0.88, 0.76, 0.48), vec3(0.87, 0.73, 0.69), vec3(0.74, 0.75, 0.74), vec3(0.67, 0.75, 0.63), vec3(0.72, 0.52, 0.31), vec3(0.56, 0.24, 0.19));
+  brandHaus = !foto && !fwFoto && !fwFarbe && !neben && s <= 0.998 && fract(s * 83.7) < 0.15 && !hausAn(vStil.w);
   float segFw = 0.0, segUfw = u, segLfw = L;
   if (fw && !neben && L > 14.0 && !fwFarbe) { float nfw = floor(L / 9.0 + 0.5); segLfw = L / nfw; segFw = min(nfw - 1.0, floor(u / segLfw)); segUfw = u - segFw * segLfw; }
   const vec3 PUTZ_P[12] = vec3[12](vec3(0.93, 0.89, 0.8), vec3(0.94, 0.93, 0.9), vec3(0.9, 0.66, 0.55), vec3(0.94, 0.76, 0.56), vec3(0.95, 0.88, 0.62), vec3(0.88, 0.72, 0.45),
@@ -419,7 +457,7 @@ ${wz > 0 ? wahrzeichenStil(wz) : `farbe = art == 49.0 || art == 50.0 || art == 5
         // 20.12.: Glas dunkler und matter – im Foto tiefe dunkle Fensterbänder, vorher spiegelte es den Himmel hellgrau
         farbe = mix(vec3(0.05, 0.065, 0.08), vec3(0.17, 0.2, 0.24), gy) + 0.03 * h21(vec2(floor(u / achse), floor(v / geschoss)));
         rau = 0.32; dMat = 10;
-        leuchten = vec3(1.0, 0.85, 0.6) * uNacht * 0.3 * step(0.75, h21(vec2(floor(u / achse), floor(v / geschoss) + s)));
+        // Rasterbauten: kein Strom, nachts dunkel
         // weißer Rahmen und Kippflügel oben (Foto: kein Mittelpfosten)
         float r = 0.055;
         if (fu < r || fu > fb - r || rv < 1.06 + r || rv > oben - r || abs(rv - (oben - 0.42)) < 0.03) { farbe = vec3(0.62, 0.62, 0.6); rau = 0.6; leuchten = vec3(0.0); dMat = 11; }
@@ -676,7 +714,7 @@ ${wz ? '' : `    if (unten && !laden && dEcht) {
         if (boden > 0.94 && ry < hh * 0.82 && fract(s * 71.0) >= 0.3) glas = vec3(0.5, 0.48, 0.44);
         glas *= 0.6;
         glas = mix(glas, vec3(0.42, 0.47, 0.52), 0.6 * smoothstep(hh * 0.3, hh, ry) + 0.12 + 0.08 * step(0.5, fract((ru + ry * 0.6) / 1.7)));
-        leuchten = vec3(1.0, 0.85, 0.6) * uNacht * 0.08 * step(0.7, h21(vec2(iu, s * 13.0)));
+        if (hausAn(vStil.w)) leuchten = hausSchein(vStil.w) * uNacht * (0.06 + 0.7 * glas) * mix(1.0, 0.5, ry / hh);
       }
       farbe = mix(glas, rahmenF, clamp(sprosse, 0.0, 1.0) * ((laden && unten) ? 0.0 : 1.0));
       rau = 0.06; dMat = sprosse > 0.5 && !(laden && unten) ? 11 : 10;
@@ -694,9 +732,9 @@ ${wz ? '' : `    if (unten && !laden && dEcht) {
         }
       }
       // Strom ist weg: nur hier und da Kerzenlicht
-      if (!(laden && unten)) leuchten = vec3(1.0, 0.62, 0.3) * step(0.93, licht) * uNacht * 0.7;
+      if (!(laden && unten) && dMat == 10 && licht > 0.45 && hausAn(vStil.w)) leuchten = hausSchein(vStil.w) * uNacht * (0.25 + 0.6 * smoothstep(sohle + hh, sohle, rv)) * (0.55 + 0.45 * licht);
     }
-${detail ? DETAIL_FENSTER : ''}
+${detail ? FENSTER_DETAIL : ''}${BRAND_FENSTER}
   }
   // Hausgrenze zwischen den Abschnitten: dunkle Fuge, daneben ein graues Fallrohr mit Schellen (ab 0,3 m über dem Boden)
   if (zerlegt && segI > 0.5) {
@@ -715,7 +753,7 @@ ${detail ? DETAIL_FENSTER : ''}
       farbe = vec3(0.32, 0.33, 0.33) * (lam < 0.45 ? 0.55 : 1.0) * ((abs(u - L * 0.5) > 0.38 || v < traufH - 0.91 || v > traufH - 0.39) ? 0.7 : 1.0); rau = 0.6; dMat = 6;
     }
   }
-${detail ? DETAIL_WAND : ''}
+${detail ? DETAIL_WAND : ''}${ENDZEIT_WAND}
   //HAUSENDE
   }
   diffuseColor.rgb = farbe;
@@ -723,8 +761,9 @@ ${detail ? DETAIL_WAND : ''}
 ${R.FASSADE_ENDE}
 }`)
       .replace('#include <normal_fragment_maps>', detail ? '#include <normal_fragment_maps>' : R.FASSADE_NORMALE) // hausdetail bringt eigene Normalen mit
-      .replace('#include <lights_fragment_end>', R.glasSpiegelt('glasig'))
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += leuchten + diffuseColor.rgb * laternenlicht(vHausW);');
+      // nachts spiegelt Glas die Tagesumgebung nicht mit: vorher standen in jedem zweiten dunklen Fenster helle Bäume und Himmel
+      .replace('#include <lights_fragment_end>', R.glasSpiegelt('glasig') + '\nreflectedLight.indirectSpecular *= 1.0 - 0.93 * uNacht * glasig;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += leuchten + diffuseColor.rgb * wandlicht(vHausW) * (1.0 - 0.8 * glasig);');
     if (detail) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(mat3(viewMatrix) * (dT * dN.x + dB * dN.y + dA * max(dN.z, 0.05)));');
     // 23.12. (`kalthaenger.cjs`): Wahrzeichen-Programme ohne den Normalhaus-Code (Art immer über 15) – beim ersten Zeichnen stand das
     // Bild je Programm 1–2,5 s, weil der Treiber alles mitübersetzte
@@ -740,7 +779,7 @@ ${R.FASSADE_ENDE}
 export function innenMaterial(nacht: { value: number }) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0 });
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uNacht = nacht; lochUniforms(sh.uniforms);
+    sh.uniforms.uNacht = nacht; lochUniforms(sh.uniforms); hausLichtUniforms(sh.uniforms, FASSADEN_ZEIT);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
 attribute vec3 fass; attribute vec4 stil; attribute float art;
@@ -751,7 +790,7 @@ vInW = (modelMatrix * vec4(transformed, 1.0)).xyz; vInN = normalize((modelMatrix
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <clipping_planes_fragment>', lochGlsl('vInW'))
       .replace('#include <common>', `#include <common>
-${LOCH_KOPF}
+${LOCH_KOPF}${HAUSLICHT_GLSL}
 uniform float uNacht;
 varying vec3 vFass; varying vec4 vStil; varying float vArt; varying vec3 vInW; varying vec3 vInN;
 float h21(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
@@ -798,7 +837,7 @@ vec3 aussenBlick(float vBoden) {
       if (st > 0.5 && fx < 0.55 && fy > 0.95 && fy < 2.35 && hoch < oben - 0.5) {
         bool holz = fx > 0.47 || fx < 0.03 || fy < 1.03 || fy > 2.27 || abs(fy - 1.85) < 0.03;
         vec3 glas = je < 0.25 ? vec3(0.6, 0.57, 0.52) : vec3(0.15, 0.17, 0.2) + 0.12 * (fy - 0.95); // Vorhang oder dunkle Scheibe
-        c = holz ? vec3(0.86, 0.85, 0.82) : mix(glas, vec3(0.95, 0.75, 0.42), uNacht * step(0.65, je));
+        c = holz ? vec3(0.86, 0.85, 0.82) : mix(glas, vec3(0.95, 0.75, 0.42), uNacht * step(0.5, je) * step(0.84, h21(vec2(hz, 23.0) + seed)));
       } else if (st < 0.5) {
         if (h3 > 0.45) { // Laden: Schaufenster zwischen Pfeilern, Schildband darüber
           if (fy > 2.45 && fy < 2.8 && lx > 0.5 && br - lx > 0.5) c = h4 < 0.33 ? vec3(0.2, 0.3, 0.25) : h4 < 0.66 ? vec3(0.45, 0.2, 0.18) : vec3(0.25, 0.28, 0.36);
@@ -823,6 +862,8 @@ vec3 leuchten = vec3(0.0);
   float s = vStil.w;
   vec3 farbe = vStil.rgb; float rau = 0.85;
   vec2 w = vFass.xy;
+  // Kein Strom: Deckenlampen sind aus. Nur in den Häusern, deren Fenster auch außen leuchten, brennt je 7-m-Feld ein Licht
+  float stilH = min(s, 254.0 / 255.0); bool an = uNacht > 0.01 && hausAn(stilH); vec3 schein = an ? hausSchein(stilH) * uNacht : vec3(0.0);
   if (flaeche < 0.5) { // Boden
     if (kat < 0.5) { // Parkett
       vec2 p = w / vec2(0.12, 0.9); p.y += h21(vec2(floor(p.x), 3.0));
@@ -951,7 +992,7 @@ vec3 leuchten = vec3(0.0);
       farbe = vec3(0.8, 0.76, 0.68) * (0.9 + 0.1 * rauschen(w * 2.0));
       if (bf < 0.24) farbe = vec3(0.24, 0.15, 0.08) * (0.8 + 0.3 * rauschen(vec2(w.x * 3.0, w.y * 12.0))) * (bf < 0.03 || bf > 0.21 ? 0.7 : 1.0);
       vec2 pl = vec2(fract(w.x / 1.8) - 0.75, fract(w.y / 2.6) - 0.5) * vec2(1.8, 2.6);
-      if (length(pl) < 0.16) { farbe = vec3(1.0, 0.86, 0.62); leuchten = vec3(1.0, 0.72, 0.4) * (0.3 + 1.1 * uNacht) * (h21(floor(w / vec2(1.8, 2.6)) + s) > 0.25 ? 1.0 : 0.05); }
+      if (length(pl) < 0.16) { farbe = vec3(1.0, 0.86, 0.62); leuchten = schein * step(max(mod(floor(w.x / 1.8), 4.0), mod(floor(w.y / 2.6), 3.0)), 0.5) * 1.2; }
       rau = 0.8;
     } else {
     if (laden) { // abgehängte Rasterdecke: Platten 60 cm, dünne Schienen, einzelne Platten verfärbt
@@ -961,7 +1002,7 @@ vec3 leuchten = vec3(0.0);
     }
     vec2 p = w / (laden ? 2.4 : 3.2); vec2 f = fract(p) - 0.5;
     float lampe = laden ? step(abs(f.x), 0.22) * step(abs(f.y), 0.06) : step(length(f), 0.07);
-    if (lampe > 0.5) { farbe = vec3(1.0); leuchten = vec3(1.0, 0.95, 0.85) * (0.35 + 1.4 * uNacht) * (h21(floor(p) + s) > 0.2 ? 1.0 : 0.05); }
+    if (lampe > 0.5) { farbe = vec3(1.0); leuchten = schein * step(max(mod(floor(p.x), 3.0), mod(floor(p.y), 3.0)), 0.5) * 1.3; }
     }
   } else { // Türrahmen und Schwelle
     farbe = laden ? vec3(0.16, 0.17, 0.18) : vec3(0.35, 0.24, 0.15); rau = 0.5;
@@ -970,7 +1011,13 @@ vec3 leuchten = vec3(0.0);
   roughnessFactor = rau;
   // Licht, das von Fenstern und Lampen im Raum herumstreut (statt echter Lichter)
   // Decke: bekommt kein Sonnenlicht ab, nur das vom Boden zurückgeworfene (22.12. heller, war dunkelgrau)
-  leuchten += farbe * vec3(${INNEN_STREU}) * (flaeche > 1.5 && flaeche < 2.5 ? 1.9 : 1.0) * (1.0 - 0.75 * uNacht);
+  leuchten += farbe * vec3(${INNEN_STREU}) * (flaeche > 1.5 && flaeche < 2.5 ? 1.9 : 1.0) * (1.0 - 0.87 * uNacht);
+  if (an) { // Schein im Raum: Boden und Decke hell um das Licht, Wände gleichmäßig
+    vec2 feld = laden ? vec2(7.2) : vec2(9.6), mitte = laden ? vec2(1.2) : vec2(1.6);
+    if (kat == 16.0 || ((kat == 4.0 || kat == 5.0) && s < 0.6)) { feld = vec2(7.2, 7.8); mitte = vec2(1.35, 1.3); }
+    vec2 zu = mod(w - mitte + feld * 0.5, feld) - feld * 0.5;
+    leuchten += farbe * schein * (flaeche < 0.5 || (flaeche > 1.5 && flaeche < 2.5) ? 0.03 + 0.24 / (1.0 + dot(zu, zu) * 0.55) : 0.10);
+  }
 }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 totalEmissiveRadiance += leuchten;`)
@@ -991,14 +1038,14 @@ export const BODEN_REGEN = { value: 0 };
 function bodenMaterial(luft: THREE.Texture, karte: THREE.Texture) {
   const m = new THREE.MeshStandardMaterial({ map: luft, roughness: 0.95, metalness: 0 });
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uKarte = { value: karte }; sh.uniforms.uNass = BODEN_NASS; sh.uniforms.uRegenNass = BODEN_REGEN; sh.uniforms.tRelief = { value: R.reliefTafel() }; laternenUniforms(sh.uniforms);
+    sh.uniforms.tRausch = { value: rauschTabelle() }; sh.uniforms.uKarte = { value: karte }; sh.uniforms.uNass = BODEN_NASS; sh.uniforms.uRegenNass = BODEN_REGEN; sh.uniforms.tRelief = { value: R.reliefTafel() }; laternenUniforms(sh.uniforms);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWelt;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWelt = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
 ${R.RELIEF_KOPF}
-uniform sampler2D uKarte; uniform float uNass, uRegenNass; varying vec3 vWelt;${LATERNEN_GLSL}
+uniform sampler2D uKarte, tRausch; uniform float uNass, uRegenNass; varying vec3 vWelt;${LATERNEN_GLSL}
 float h21(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 float rauschen(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
   return mix(mix(h21(i), h21(i+vec2(1,0)), f.x), mix(h21(i+vec2(0,1)), h21(i+vec2(1,1)), f.x), f.y); }
@@ -1203,6 +1250,11 @@ float bodenRau = 0.95, bodenAnteil = 0.0, bodenFilm = 0.0; ${R.BODEN_VORHER}
     // nasser Stein ist deutlich dunkler, in flachen Senken steht ein Film und spiegelt den Himmel (bodenFilm, unten bei den Lichtern)
     float film = smoothstep(0.45, 0.75, rauschen(w * 0.4 + 5.0));
     d *= 1.0 - (0.5 + 0.2 * film) * uRegenNass; rau = mix(rau, 0.36, uRegenNass); neig *= 1.0 - (0.5 + 0.3 * film) * uRegenNass; bodenFilm = (0.15 + 0.85 * film) * uRegenNass;
+  }
+  if (klasse != 4.0 && klasse != 10.0 && klasse != 5.0 && klasse != 6.0) { // seit Wochen fegt niemand: Staub, Asche und dunkle Flecken in großen Schlieren
+    vec2 fq = w * 0.17 + 23.0, fi = floor(fq); fq -= fi; // Rauschtabelle wie an den Fassaden: ein Zugriff statt vier Hashes, der Boden füllt das halbe Bild
+    float fl = textureLod(tRausch, (fi + fq * fq * (3.0 - 2.0 * fq) + 0.5) / 256.0, 0.0).r * 0.65 + wack.x * 0.35 + 0.175, asche = smoothstep(0.52, 0.78, fl), staub = smoothstep(0.46, 0.22, fl);
+    d *= mix(vec3(1.0), vec3(0.50, 0.47, 0.43), asche * 0.85); d = mix(d, vec3(0.40, 0.36, 0.30), staub * 0.4); rau = mix(rau, 0.95, max(asche, staub) * 0.5 * (1.0 - max(uNass, uRegenNass)));
   }
   anteil *= 1.0 - smoothstep(60.0, 220.0, dist);
   // Luftbild-Helligkeit (Schatten der Bäume, Flecken) etwas auf die Details übertragen
@@ -1696,8 +1748,9 @@ export class Stadt {
         wg.computeBoundingSphere();
         k.lampen = lampenFinden(wart, f.wpos as ArrayLike<number>, [42, 52]); this.lampenStand++;
         // 23.12.: Hauswände halten das Laternenlicht auf, beleuchtete Erdgeschosse werfen Licht vor ihre Fenster (laternen.ts)
-        kachelLicht(name, waendeFinden(f.wpos as ArrayLike<number>, idx, (x, z) => this.hoehe(x, -z)),
-          f.ipos && f.ipos.length ? fensterFinden(f.iart as ArrayLike<number>, f.ipos as ArrayLike<number>, f.inor as ArrayLike<number>, f.ifass as ArrayLike<number>, f.iidx as ArrayLike<number>) : []);
+        const licht = f.ipos && f.ipos.length ? fensterFinden(f.iart as ArrayLike<number>, f.ipos as ArrayLike<number>, f.inor as ArrayLike<number>, f.ifass as ArrayLike<number>, f.iidx as ArrayLike<number>, f.istil as ArrayLike<number>) : [];
+        licht.push(...obenFinden(f.wart as ArrayLike<number>, f.wpos as ArrayLike<number>, f.wnor as ArrayLike<number>, f.wfass as ArrayLike<number>, f.wstil as ArrayLike<number>, idx, licht));
+        kachelLicht(name, waendeFinden(f.wpos as ArrayLike<number>, idx, (x, z) => this.hoehe(x, -z)), licht);
         const waende = new THREE.Mesh(wg, this.wandMats);
         waende.castShadow = waende.receiveShadow = this.opt.schatten;
         k.gruppe.add(waende); this.opt.truemmer?.()?.kachelNeu(name, waende, x0, y0, KACHEL); // Straßenmöbel zum Umfahren

@@ -23,6 +23,32 @@ vec3 laternenlicht(vec3 w) {
   float fy = max(0.0, w.y - k.a / max(k.b, 1e-4)) / 1.6;
   return (vec3(1.0, 0.66, 0.34) * k.r / (1.0 + dy * dy) + vec3(1.0, 0.74, 0.45) * k.b / (1.0 + fy * fy * fy * fy)) * rand * uLatKraft;
 }`;
+/** Fassaden stehen bis auf einen Meter an der Lampe: dort lief die Wand samt Fenstern und Rahmen in eine gelbe Fläche zu. Weiche Schulter:
+ *  schwaches Licht bleibt, starkes nähert sich 0,75 der Wandfarbe, das Muster der Wand bleibt lesbar */
+export const WANDLICHT_GLSL = /* glsl */ `
+vec3 wandlicht(vec3 w) { vec3 l = laternenlicht(w); return l / (1.0 + 1.33 * max(l.r, max(l.g, l.b))); }`;
+
+// Die Stadt hat keinen Strom. Nachts brennt nur in jedem sechsten Haus etwas: Kerze, Notlicht oder eine flackernde Lampe. Außen am Fenster,
+// innen an der Decke und im Fensterlicht auf der Straße entscheidet dieselbe Zahl: der Stilwert des Hauses (Byte 0..254, backen.ts), den
+// Außen- und Innenwände gleich tragen. Der Versatz 0,41 ist gewählt, nicht gerechnet: so liegen an Markt, Weender Straße und Jacobi je zwei bis
+// drei beleuchtete Häuser im Blick, nicht alle in Nebenstraßen. 255 heißt außen Raster- oder Amtsbau, dort bleibt es dunkel.
+export const HAUS_LICHT_ANTEIL = 0.16;
+const bruch = (x: number) => x - Math.floor(x);
+/** brennt in diesem Haus nachts etwas? stil = Stilwert als Byte; dieselbe Rechnung wie hausAn im Shader (Test: laternen.test.ts) */
+export const hausHatLicht = (stil: number) => stil < 254.5 && bruch(stil * 0.618034 + 0.41) < HAUS_LICHT_ANTEIL;
+export const HAUSLICHT_GLSL = /* glsl */ `
+uniform float uHausZeit;
+bool hausAn(float stil) { float n = floor(stil * 255.0 + 0.5); return n < 254.5 && fract(n * 0.618034 + 0.41) < ${HAUS_LICHT_ANTEIL}; }
+// Farbe und Helligkeit dieses Augenblicks: Hälfte Kerzen, knapp ein Drittel Notlicht, der Rest eine Lampe mit Wackelkontakt
+vec3 hausSchein(float stil) {
+  float n = floor(stil * 255.0 + 0.5), k = fract(n * 0.754878 + 0.3), t = uHausZeit;
+  if (k < 0.5) return vec3(1.0, 0.42, 0.11) * (0.84 + 0.10 * sin(t * 6.3 + n) * sin(t * 2.7 + n * 1.7) + 0.06 * sin(t * 13.1 + n * 3.0));
+  if (k < 0.8) return vec3(0.80, 0.50, 0.19) * 0.8;
+  float schub = step(0.6, fract(sin(floor(t * 0.6) + n) * 437.585)), aus = step(0.5, fract(sin(floor(t * 5.0) + n * 1.3) * 437.585));
+  return vec3(1.0, 0.66, 0.32) * (1.0 - 0.65 * schub * aus);
+}`;
+export const hausLichtUniforms = (u: Record<string, { value: unknown }>, zeit: { value: number }) => { u.uHausZeit = zeit; };
+
 export const laternenUniforms = (u: Record<string, { value: unknown }>) => { u.uLatKarte = LATERNEN.karte; u.uLatMitte = LATERNEN.mitte; u.uLatKraft = LATERNEN.kraft; };
 
 const fertig = new WeakSet<THREE.Material>();
@@ -101,15 +127,16 @@ export function waendeFinden(pos: ArrayLike<number>, idx: ArrayLike<number>, hoe
   return new Float32Array(aus);
 }
 
-/** Fensterlicht: begehbare Erdgeschosse haben nachts brennende Deckenlampen (Innen-Shader in stadt.ts) – deren Licht fällt durch Fenster
- *  und Türen nach draußen. Aus den Innenwänden (Art & 3 = 1) mit Fensterraster (Wandlänge im Fassadenfeld z > 0, Brandwände haben 0)
+/** Fensterlicht: In begehbaren Erdgeschossen, in denen nachts etwas brennt (hausHatLicht), fällt das Licht durch Fenster und Türen nach
+ *  draußen. stil = vier Bytes je Ecke, das vierte der Stilwert des Hauses; ohne stil leuchten alle. Aus den Innenwänden (Art & 3 = 1) mit Fensterraster (Wandlänge im Fassadenfeld z > 0, Brandwände haben 0)
  *  alle 3 m ein Lichtpunkt 0,9 m vor der Außenseite, 1,5 m über dem Boden; vier von fünf brennen, unterschiedlich hell
  *  (fester Hash des Orts, auf jedem Rechner gleich). Je Punkt x, Höhe, z, Stärke, Richtung nach außen x, z. */
-export function fensterFinden(art: ArrayLike<number>, pos: ArrayLike<number>, nor: ArrayLike<number>, fass: ArrayLike<number>, idx: ArrayLike<number>): number[] {
+export function fensterFinden(art: ArrayLike<number>, pos: ArrayLike<number>, nor: ArrayLike<number>, fass: ArrayLike<number>, idx: ArrayLike<number>, stil?: ArrayLike<number>): number[] {
   const aus: number[] = [], gesehen = new Set<string>();
   for (let d = 0; d < idx.length; d += 3) {
     const a = idx[d], b = idx[d + 1], c = idx[d + 2];
     if ((Math.round(art[a]) & 3) !== 1 || fass[a * 3 + 2] < 0.5 || Math.abs(nor[a * 3 + 1]) > 0.3) continue;
+    if (stil && !hausHatLicht(Math.min(254, stil[a * 4 + 3]))) continue; // innen reicht der Stilwert bis 255 (backen.ts), außen bis 254
     let p = a, q = b, l = 0;
     for (const [i, j] of [[a, b], [a, c], [b, c]]) { const m = (pos[i * 3] - pos[j * 3]) ** 2 + (pos[i * 3 + 2] - pos[j * 3 + 2]) ** 2; if (m > l) { l = m; p = i; q = j; } }
     l = Math.sqrt(l); if (l < 1.2) continue;
@@ -119,6 +146,28 @@ export function fensterFinden(art: ArrayLike<number>, pos: ArrayLike<number>, no
       const k = `${Math.round(x)}|${Math.round(z)}`; if (gesehen.has(k)) continue; gesehen.add(k);
       const h = Math.abs(Math.sin(Math.round(x * 2) * 12.9898 + Math.round(z * 2) * 78.233) * 43758.5453) % 1;
       if (h < 0.8) aus.push(x, boden + 1.5, z, 0.6 + 0.5 * h, nx, nz);
+    }
+  }
+  return aus;
+}
+
+/** Licht aus den Obergeschossen: vor den Außenwänden der Häuser, in denen etwas brennt, alle 4 m ein schwacher Punkt (die Fenster selbst
+ *  wählt der Fassaden-Shader). `schon` = Punkte aus fensterFinden; wo einer im Umkreis von 2,5 m liegt, kommt keiner dazu. */
+export function obenFinden(art: ArrayLike<number>, pos: ArrayLike<number>, nor: ArrayLike<number>, fass: ArrayLike<number>, stil: ArrayLike<number>, idx: ArrayLike<number>, schon: number[]): number[] {
+  const aus: number[] = [];
+  for (let d = 0; d < idx.length; d += 3) {
+    const a = idx[d], b = idx[d + 1], c = idx[d + 2];
+    if (art[a] > 15.5 || !hausHatLicht(stil[a * 4 + 3]) || Math.abs(nor[a * 3 + 1]) > 0.1 || fass[a * 3 + 2] % 5000 < 2.2) continue; // Wahrzeichen; Erkerwangen
+    if (Math.min(fass[a * 3 + 1], fass[b * 3 + 1], fass[c * 3 + 1]) > 0.6) continue; // Wandstück beginnt nicht am Boden
+    let p = a, q = b, l = 0;
+    for (const [i, j] of [[a, b], [a, c], [b, c]]) { const m = (pos[i * 3] - pos[j * 3]) ** 2 + (pos[i * 3 + 2] - pos[j * 3 + 2]) ** 2; if (m > l) { l = m; p = i; q = j; } }
+    l = Math.sqrt(l); if (l < 2.2) continue;
+    const boden = Math.min(pos[a * 3 + 1], pos[b * 3 + 1], pos[c * 3 + 1]), nl = Math.hypot(nor[a * 3], nor[a * 3 + 2]) || 1, nx = nor[a * 3] / nl, nz = nor[a * 3 + 2] / nl, n = Math.max(1, Math.round(l / 4));
+    for (let t = 0; t < n; t++) {
+      const f = (t + 0.5) / n, x = pos[p * 3] + (pos[q * 3] - pos[p * 3]) * f + nx * 0.9, z = pos[p * 3 + 2] + (pos[q * 3 + 2] - pos[p * 3 + 2]) * f + nz * 0.9;
+      let nah = false;
+      for (const w of [schon, aus]) for (let i = 0; i < w.length && !nah; i += FENSTER_FELDER) nah = (w[i] - x) ** 2 + (w[i + 2] - z) ** 2 < 6.25;
+      if (!nah) aus.push(x, boden + 1.5, z, 0.45, nx, nz);
     }
   }
   return aus;

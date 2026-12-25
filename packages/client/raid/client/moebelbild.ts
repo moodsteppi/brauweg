@@ -955,7 +955,14 @@ if (vFl.z > 0.0 && vColor.r < 1.5) {
     return d;
   }
 
-  private bauen(h: number, grob: boolean) {
+  /** Zeit je Bild (ms) für den Möbelbau: ein volles Haus braucht 10–50 ms und stand sonst als ein einziger Ruckler im Bild.
+   *  Bis feinAn Meter vom Haus das Doppelte: dort sieht man durchs Fenster, ob die Möbel schon da sind */
+  budget = 4; uhr = () => performance.now();
+  /** laufender Bau: ein Haus zur Zeit, über mehrere Bilder; das alte Netz bleibt stehen, bis das neue fertig ist */
+  private bau?: { h: number; schritte: Generator<void, void> };
+
+  /** Bau in Schritten: nach jedem Möbel darf unterbrochen werden. Zufallsfolge und Reihenfolge wie am Stück, das Netz ist gleich */
+  private *bauen(h: number, grob: boolean): Generator<void, void> {
     const e = this.haeuser.einrichtung(h);
     const b = new Bauer(grob), zufall = zufallAus(h + 1);
     const kat = this.haeuser.art[h];
@@ -965,10 +972,12 @@ if (vFl.z > 0.0 && vColor.r < 1.5) {
     let fl = 0;
     for (let i = 0, j = ring.length / 2 - 1; i < ring.length / 2; j = i++) fl += ring[j * 2] * ring[i * 2 + 1] - ring[i * 2] * ring[j * 2 + 1];
     const laden = ladenart(kat, this.haeuser.sorte?.[h] ?? 0, st === undefined ? undefined : tapetenWahl(st / 255, kat));
-    for (const k of e.kaesten) stueck(b, k, this.haeuser.boden[h], zufall, kat, tuer ? [tuer.x, tuer.y] : undefined, st === undefined ? undefined : tapetenWahl(st / 255, kat), fl > 0 ? 1 : -1, this.haeuser.sorte?.[h] ?? 0, { hs: this.haeuser, h, kaesten: e.kaesten }, laden);
+    yield;
+    for (const k of e.kaesten) { stueck(b, k, this.haeuser.boden[h], zufall, kat, tuer ? [tuer.x, tuer.y] : undefined, st === undefined ? undefined : tapetenWahl(st / 255, kat), fl > 0 ? 1 : -1, this.haeuser.sorte?.[h] ?? 0, { hs: this.haeuser, h, kaesten: e.kaesten }, laden); yield; }
     tuerzargen(b, e.kaesten, this.haeuser.boden[h], st === undefined ? undefined : tapetenWahl(st / 255, kat), kat, st);
-    ausstattung(b, this.haeuser, h, e.kaesten, kat, laden);
-    pluenderspuren(b, this.haeuser, h, e.kaesten, kat, zufall);
+    yield;
+    ausstattung(b, this.haeuser, h, e.kaesten, kat, laden); yield;
+    pluenderspuren(b, this.haeuser, h, e.kaesten, kat, zufall); yield;
     const alt = this.gebaut.get(h);
     if (alt) { this.gruppe.remove(alt); alt.geometry.dispose(); }
     const m = new THREE.Mesh(b.geometrie(), this.mat);
@@ -977,24 +986,38 @@ if (vFl.z > 0.0 && vColor.r < 1.5) {
     this.gebaut.set(h, m); this.fein.set(h, !grob);
   }
 
+  /** Laufenden Bau weiterführen: am Stück oder bis das Zeitbudget dieses Bildes verbraucht ist */
+  private weiter(sofort: boolean, x: number, y: number) {
+    const t0 = this.uhr(), b = this.bau!, zeit = this.abstand(b.h, x, y) <= this.feinAn ? this.budget * 2 : this.budget;
+    do { if (b.schritte.next().done) { this.bau = undefined; return; } } while (sofort || this.uhr() - t0 < zeit);
+  }
+
+  /** So nah (m vom Umriss) darf kein Haus leer sein: ungebaut wird es sofort und am Stück gebaut (Einstieg, Ortswechsel) */
+  sofortBis = 4;
+
   aktualisieren(x: number, y: number) {
     const nahe = new Set(this.haeuser.nahe(x, y, this.radius));
     // 21.12.: ein Haus je Bild, das nächste zuerst (vorher bis zu sieben auf einmal = bis 117 ms Standbild in engen Gassen)
+    // 25.12.: auch das eine Haus nur noch scheibchenweise (budget), damit die Fahrt an vollen Läden vorbei nicht stockt
     // 23.12.: zwei Stufen – fein nur bis feinAn Meter vom Hausumriss, weiter weg grob (Wohnung Ø 12.800 → rund ein Drittel Dreiecke).
-    // Reihenfolge je Bild: erst ungebaute Häuser (nächstes zuerst), dann grob → fein für nahe, zuletzt fein → grob für entfernte
+    // Reihenfolge: erst ungebaute Häuser bis feinAn, dann grob → fein für nahe, dann ferne ungebaute, zuletzt fein → grob für entfernte
     let h = -1, bd = Infinity;
     for (const k of nahe) { if (this.gebaut.has(k)) continue; const t = this.haeuser.tuerVon(k), d = Math.hypot(t.x - x, t.y - y); if (d < bd) { bd = d; h = k; } }
-    if (h >= 0) this.bauen(h, this.abstand(h, x, y) > this.feinAn);
-    else {
+    const d = h >= 0 ? this.abstand(h, x, y) : Infinity, sofort = d <= this.sofortBis;
+    // ein angefangenes Haus erst fertig bauen, außer man steht schon vor einem anderen leeren oder ist längst weg
+    if (this.bau && ((sofort && this.bau.h !== h) || !nahe.has(this.bau.h))) this.bau = undefined;
+    if (!this.bau) {
       let auf = -1, ab = -1, da = Infinity;
-      for (const k of nahe) {
+      if (d > this.feinAn) for (const k of nahe) { // 25.12.: nahes grobes Haus vor fernem leeren – das ferne belegt jetzt mehrere Bilder
         const f = this.fein.get(k); if (f === undefined) continue;
-        const d = this.abstand(k, x, y);
-        if (!f && d <= this.feinAn && d < da) { da = d; auf = k; }
-        else if (f && d > this.feinAus && ab < 0) ab = k;
+        const dk = this.abstand(k, x, y);
+        if (!f && dk <= this.feinAn && dk < da) { da = dk; auf = k; }
+        else if (f && dk > this.feinAus && ab < 0) ab = k;
       }
-      if (auf >= 0) this.bauen(auf, false); else if (ab >= 0) this.bauen(ab, true);
+      const w = auf >= 0 ? auf : h >= 0 ? h : ab;
+      if (w >= 0) this.bau = { h: w, schritte: this.bauen(w, w === h ? d > this.feinAn : auf < 0) };
     }
+    if (this.bau) this.weiter(sofort, x, y);
     for (const [h, m] of this.gebaut) {
       if (nahe.has(h)) continue;
       // etwas weiter weg erst abbauen, damit es am Rand nicht flackert

@@ -13,7 +13,7 @@ import type { Stand } from './netz.ts';
 import { TaktAchse } from './taktachse.ts';
 import { sprungAb } from '../../../raid-kern/src/hordenlage.ts';
 import { imLaternenlicht, modellImLaternenlicht } from './laternen.ts';
-import { ruhtUnsichtbar } from './sparen.ts';
+import { knochenSparen, knochenVerbergen, ruhtUnsichtbar, schattenNoetig, weitesFeld, wieHaut } from './sparen.ts';
 import { bewegTakt, gedraengeRechnen, streuung, type Gedraenge, type Lage } from './gedraenge.ts';
 
 /** 12.12. Zombiearten im Bild: Größe (Koloss zusätzlich breiter), Farbton des Tripo-Modells je Art und Variante, Tempo der Clips.
@@ -91,6 +91,8 @@ interface Untoter {
   feuer?: number;
   /** 19.12. Abend: Merkmale der letzten Zeile (Bits, siehe ZombieZeile) */
   merk?: number;
+  /** 25.12.: Teile, die Schatten werfen, und ob sie es gerade tun */
+  wirft?: THREE.Object3D[]; schatten?: boolean;
   obj: THREE.Object3D; mixer?: THREE.AnimationMixer; aktionen: Map<Clip, THREE.AnimationAction>; jetzt?: Clip;
   gesehen: number; phase: number; trefferBis?: number; liegen: number; kipp: number;
   /** 20.12.: Tod vom Server gemeldet (performance.now) – fällt sofort, nicht erst, wenn die um 110 ms verzögerte Zeile „tot“ zeigt */
@@ -418,7 +420,7 @@ export class Zombies {
     innen.traverse((o) => { const s = o as THREE.SkinnedMesh; if (s.isSkinnedMesh && (!haut || s.geometry.attributes.position.count > haut.geometry.attributes.position.count)) haut = s; });
     const hg = haut && this.hautWeste(haut, pw.y - 0.07, pn.y - 0.05);
     if (haut && hg) {
-      const w = new THREE.SkinnedMesh(hg, this.westeTeile.haut); w.castShadow = true; w.frustumCulled = false;
+      const w = new THREE.SkinnedMesh(hg, this.westeTeile.haut); wieHaut(w, haut);
       haut.parent!.add(w); w.bind(haut.skeleton, haut.bindMatrix);
     } else {
       const mitte = po.y - 0.06;
@@ -471,7 +473,7 @@ export class Zombies {
     innen.traverse((o) => { const s = o as THREE.SkinnedMesh; if (s.isSkinnedMesh && (!haut || s.geometry.attributes.position.count > haut.geometry.attributes.position.count)) haut = s; });
     const hg = haut && this.hautWeste(haut, pw.y - 0.02, pn.y - 0.02, this.kolossGeo, 0.04);
     if (haut && hg) {
-      const w = new THREE.SkinnedMesh(hg, this.kolossTeile.haut); w.castShadow = true; w.frustumCulled = false;
+      const w = new THREE.SkinnedMesh(hg, this.kolossTeile.haut); wieHaut(w, haut);
       haut.parent!.add(w); w.bind(haut.skeleton, haut.bindMatrix);
     }
     // Augen an den Augenknochen (L_Eye/R_Eye), etwas vor die Augenhöhle; Rückfall: geschätzt vom Kopfknochen aus (Probe koloss/b_kopf_mark.png)
@@ -487,7 +489,7 @@ export class Zombies {
     // Schulterplatten: Haut an Oberarm/Schlüsselbein oberhalb der Achsel, 5 cm aufgedickt
     if (haut) {
       const sg = this.hautWeste(haut, pn.y - 0.2 * g, pn.y + 0.06 * g, this.kolossSchulter, 0.05, true);
-      if (sg) { const w = new THREE.SkinnedMesh(sg, this.kolossTeile.haut); w.castShadow = true; w.frustumCulled = false; haut.parent!.add(w); w.bind(haut.skeleton, haut.bindMatrix); }
+      if (sg) { const w = new THREE.SkinnedMesh(sg, this.kolossTeile.haut); wieHaut(w, haut); haut.parent!.add(w); w.bind(haut.skeleton, haut.bindMatrix); }
     }
   }
 
@@ -521,7 +523,7 @@ export class Zombies {
     const pw = wa.getWorldPosition(new THREE.Vector3()), pn = ne.getWorldPosition(new THREE.Vector3());
     const hg = this.hautWeste(haut, pw.y - 0.12, pn.y - 0.06, this.beulenGeo, 0.012);
     if (!hg) return;
-    const w = new THREE.SkinnedMesh(hg, this.beulenMat); w.frustumCulled = false; w.renderOrder = 2;
+    const w = new THREE.SkinnedMesh(hg, this.beulenMat); wieHaut(w, haut); w.renderOrder = 2;
     haut.parent!.add(w); w.bind(haut.skeleton, haut.bindMatrix);
   }
 
@@ -560,7 +562,7 @@ export class Zombies {
     const pw = wa.getWorldPosition(new THREE.Vector3()), pn = ne.getWorldPosition(new THREE.Vector3());
     const hg = this.hautWeste(haut, pw.y - 0.1, pn.y - 0.03, this.laufGeo, 0.014);
     if (!hg) return;
-    const w = new THREE.SkinnedMesh(hg, this.laufMat); w.castShadow = true; w.frustumCulled = false;
+    const w = new THREE.SkinnedMesh(hg, this.laufMat); wieHaut(w, haut);
     haut.parent!.add(w); w.bind(haut.skeleton, haut.bindMatrix);
   }
 
@@ -848,17 +850,24 @@ export class Zombies {
     u.streu = [0, 1, 2, 3, 4].map((k) => streuung(id, k));
     const alt = u.obj.updateMatrixWorld;
     u.obj.updateMatrixWorld = function (erzwingen?: boolean) { if (!u.ruht) alt.call(this, erzwingen); };
-    const skelette = new Set<THREE.Skeleton>();
     // Knochen: Mixer und Haltungen schreiben nur die Quaternion; den Euler-Abgleich dazu (`setFromRotationMatrix` je Knochen und Bild)
     // liest hier niemand – abgeschaltet, das bezahlt die Gedränge-Haltung (CPU-Profil 23.12., werkzeug/proben/gedraenge.cjs PROFIL=1)
     const still = () => {};
-    u.obj.traverse((o) => { const m = o as THREE.SkinnedMesh; if (m.isSkinnedMesh) skelette.add(m.skeleton); if ((o as THREE.Bone).isBone) o.quaternion._onChange(still); });
-    for (const sk of skelette) sk.update = function () { if (!u.ruht) THREE.Skeleton.prototype.update.call(this); };
+    u.obj.traverse((o) => { if ((o as THREE.Bone).isBone) o.quaternion._onChange(still); });
+    // 25.12.: Knochen ohne Haut nicht rechnen, und der Zeichner läuft die Knochen gar nicht erst ab (`sparen.ts`)
+    knochenSparen(u.obj, () => u.ruht === true); knochenVerbergen(u.obj);
+    u.obj.traverse((o) => { if (o.castShadow) (u.wirft ??= []).push(o); });
   }
 
   /** 23.12. Gedränge: Lagen des neuesten Server-Stands bis 50 m um die Kamera, Ergebnis je Zombie-Nummer in `gd` */
   private gdTick = -1; private gdLagen: Lage[] = []; private gd = new Map<number, Gedraenge>();
   private bildNr = 0; private blickFeld = new THREE.Frustum();
+  /** 25.12.: Schatten nur, wo er zu sehen ist (`schattenNoetig`): Richtung zur Sonne setzt haupt je Bild, `schattenWeit` je Gerät */
+  readonly licht = new THREE.Vector3(0, 1, 0); schattenWeit = Infinity; private schattenFeld = new THREE.Frustum();
+  private schattenSetzen(u: Untoter, d: number) {
+    const an = schattenNoetig(u.obj.position, 2 * (ZOMBIE_ARTEN[u.art]?.groesse ?? 1), this.licht, this.schattenFeld, d, this.schattenWeit);
+    if (an !== (u.schatten ?? true)) { u.schatten = an; for (const o of u.wirft ?? []) o.castShadow = an; }
+  }
   private gedraengeNeu(z: readonly ZombieZeile[], kx: number, kz: number) {
     let n = 0;
     for (const zb of z) {
@@ -1002,6 +1011,7 @@ export class Zombies {
     if (b.tick !== this.gdTick) { this.gdTick = b.tick; this.gedraengeNeu(b.z, kx, kz); }
     this.bildNr++;
     this.blickFeld.setFromProjectionMatrix(_m4.multiplyMatrices(kamera.projectionMatrix, kamera.matrixWorldInverse));
+    weitesFeld(this.schattenFeld, kamera.projectionMatrix, kamera.matrixWorldInverse, _m4);
     for (const zb of b.z) {
       let u = this.liste.get(zb[0]); const frisch = !u;
       const art = zb[7] ?? 0;
@@ -1010,6 +1020,7 @@ export class Zombies {
       if (!u) { u = this.neu(art, zb[0]); u.obj.rotation.order = 'YXZ'; this.liste.set(zb[0], u); this.gruppe.add(u.obj); }
       // 23.12.: fern oder außer Sicht nur jedes zweite bis dritte Bild bewegen; die ausgelassene Zeit holt das nächste Bild nach
       u.spar = (u.spar ?? 0) + dt;
+      if (!frisch) this.schattenSetzen(u, Math.hypot(u.obj.position.x - kx, u.obj.position.z - kz));
       if (!frisch && this.darfSparen(u, zb, jetzt)) {
         const p = u.obj.position; _kugel.center.set(p.x, p.y + 0.9, p.z); _kugel.radius = 1.6;
         const takt = bewegTakt(Math.hypot(p.x - kx, p.z - kz), this.blickFeld.intersectsSphere(_kugel));
@@ -1035,7 +1046,7 @@ export class Zombies {
       if (u.sturz) { u.sturz.t += dtU; u.liegen = Math.min(1, Math.max(0.01, u.sturz.t / u.sturz.T)); }
       // Mütze fliegt beim Umkippen vom Kopf (einmal), nach hinten-oben mit Drall
       if (u.muetze && !u.muetze.boden && u.liegen > 0.2) {
-        const m = u.muetze; this.gruppe.attach(m.o);
+        const m = u.muetze; this.gruppe.attach(m.o); m.o.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = true; if (u.wirft) u.wirft = u.wirft.filter((w) => w !== o); } });
         const bw = Math.PI - u.obj.rotation.y; // Blick (Welt): Mütze fliegt nach hinten
         // zur Seite (1,6–2,2 m/s) und etwas nach hinten – genau nach hinten landete sie unter dem Kopf des Liegenden (Probe polizist.cjs TOD)
         const sd = (Math.random() < 0.5 ? -1 : 1) * (1.6 + Math.random() * 0.6), cx = Math.cos(bw), sx = Math.sin(bw);

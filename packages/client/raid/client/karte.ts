@@ -58,6 +58,44 @@ interface Ansicht { cx: number; cy: number; s: number; W: number; H: number }
 type Kasten = [number, number, number, number];
 interface Zeichen { x: number; y: number; r: number; malen: (c: CanvasRenderingContext2D, x: number, y: number) => void; text?: string; tf?: string; px?: number; py?: number; ping?: number }
 
+// orte.json: Bahnhof (Carsharing) und Deutsches Theater (Taxistand).
+// strassen.json: Markt am mittleren Wegpunkt, Weender Straße beim Eintrag „Zahnarztpraxis am Weender Tor“.
+export const ORIENTIERUNG = [
+  { n: 'Bahnhof', x: -736.91, y: 858.48 },
+  { n: 'Weender Tor', x: -192.65, y: 959.38 },
+  { n: 'Markt', x: -143, y: 492.08 },
+  { n: 'Deutsches Theater', x: 250.41, y: 881.93 },
+];
+
+function frei(k: Kasten, belegt: Kasten[]) {
+  return !belegt.some(b => k[0] < b[2] && k[2] > b[0] && k[1] < b[3] && k[3] > b[1]);
+}
+
+// Der Zonenrand schneidet den Kasten, wenn der nächste und der fernste Punkt
+// auf verschiedenen Seiten des Kreises liegen. Auch die Strichbreite freihalten.
+function amRand([l, o, r, u]: Kasten, kreis: Kreis) {
+  const { x, y } = kreis;
+  const nah = Math.hypot(Math.max(l - x, 0, x - r), Math.max(o - y, 0, y - u));
+  const fern = Math.hypot(Math.max(x - l, r - x), Math.max(y - o, u - y));
+  return nah <= kreis.r + 2 && fern >= kreis.r - 2;
+}
+
+/** CSS-Pixel. Erst nahe am Ort suchen, bei Gedränge etwas weiter außen. */
+export function ortsnamePlatz(p: P, breite: number, W: number, H: number, belegt: Kasten[], kreise: Kreis[]): Kasten | undefined {
+  const w = breite / 2 + 3, h = 9;
+  for (const abstand of [5, 13, 21, 29, 37]) {
+    const oben = h + abstand, seite = w + abstand;
+    for (const [dx, dy] of [[0, -oben], [0, oben], [seite, 0], [-seite, 0],
+      [abstand, -oben], [-abstand, -oben], [abstand, oben], [-abstand, oben],
+      [seite, -abstand], [-seite, -abstand], [seite, abstand], [-seite, abstand]]) {
+      const x = p.x + dx, y = p.y + dy;
+      const k: Kasten = [x - w, y - h, x + w, y + h];
+      if (k[0] < 2 || k[1] < 2 || k[2] > W - 2 || k[3] > H - 2) continue;
+      if (frei(k, belegt) && !kreise.some(q => amRand(k, q))) return k;
+    }
+  }
+}
+
 export class Karte {
   gross = false;
   /** Zoom der großen Karte (1 = ganzes Spielgebiet) und Mitte der Ansicht */
@@ -73,6 +111,7 @@ export class Karte {
   dauer = 0;
   private c: CanvasRenderingContext2D;
   private grund = document.createElement('canvas'); private grundSchluessel = '';
+  private grundBelegt: Kasten[] = [];
   private mini: HTMLCanvasElement | null = null; private miniP = 0.8;
   private pfade: Path2D[] = [];
   private namen: { n: string; rang: number; ax: number; ay: number; bx: number; by: number; l: number; x0: number; y0: number; x1: number; y1: number }[] = [];
@@ -341,46 +380,46 @@ export class Karte {
     c.fillStyle = GRUND; c.fillRect(X(X0), Y(Y1), BREITE * v.s, HOEHE * v.s);
     this.strassenMalen(c, v.s, dpr * v.s, dpr * (v.W / 2 - v.cx * v.s), dpr * (v.H / 2 + v.cy * v.s));
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const belegt: Kasten[] = [], frei = (k: Kasten) => k[0] >= 2 && k[1] >= 2 && k[2] <= v.W - 2 && k[3] <= v.H - 2 && !belegt.some((b) => k[0] < b[2] && k[2] > b[0] && k[1] < b[3] && k[3] > b[1]);
+    const belegt: Kasten[] = this.grundBelegt = [];
+    const passt = (k: Kasten) => k[0] >= 2 && k[1] >= 2 && k[2] <= v.W - 2 && k[3] <= v.H - 2 && frei(k, belegt);
+    const namen = new Set(ORIENTIERUNG.map(o => o.n));
     const z = this.zoom;
     // bekannte Orte: Punkt und Name rechts (oder links)
     c.font = '600 11px system-ui, sans-serif'; c.textBaseline = 'middle'; c.lineJoin = 'round';
     for (const o of this.orte) {
-      if (z < ORT_ZOOM[o.rang]) continue;
+      if (z < ORT_ZOOM[o.rang] || namen.has(o.n)) continue;
       const x = X(o.x), y = Y(o.y);
       if (x < 0 || y < 0 || x > v.W || y > v.H) continue;
       const w = this.textBreite(c, o.n);
       const rechts: Kasten = [x - 4, y - 7, x + 7 + w, y + 7], links: Kasten = [x - 7 - w, y - 7, x + 4, y + 7];
-      const k = frei(rechts) ? rechts : frei(links) ? links : null;
+      const k = passt(rechts) ? rechts : passt(links) ? links : null;
       if (!k) continue;
+      namen.add(o.n);
       belegt.push(k);
       c.fillStyle = o.farbe; c.strokeStyle = '#000'; c.lineWidth = 1; c.beginPath(); c.arc(x, y, 3, 0, 7); c.fill(); c.stroke();
       c.textAlign = k === rechts ? 'left' : 'right';
       c.strokeStyle = '#111417e6'; c.lineWidth = 3; c.strokeText(o.n, k === rechts ? x + 6 : x - 6, y);
       c.fillStyle = o.farbe; c.fillText(o.n, k === rechts ? x + 6 : x - 6, y);
     }
-    // Straßennamen entlang des längsten geraden Abschnitts; gleicher Name höchstens alle 240 px
-    const gleich = new Map<string, [number, number][]>();
+    // Straßennamen entlang des längsten sichtbaren geraden Abschnitts, je Name einmal.
     c.textAlign = 'center';
     for (const n of this.namen) {
-      if (z < NAME_ZOOM[n.rang]) continue;
+      if (z < NAME_ZOOM[n.rang] || namen.has(n.n)) continue;
       if (X(n.x1) < 0 || X(n.x0) > v.W || Y(n.y0) < 0 || Y(n.y1) > v.H) continue;
       c.font = n.rang === 0 ? '600 12px system-ui, sans-serif' : '500 11px system-ui, sans-serif';
       const w = this.textBreite(c, n.n), l = n.l * v.s;
       if (l < w + 10) continue;
       const mx = X((n.ax + n.bx) / 2), my = Y((n.ay + n.by) / 2);
       if (mx < 0 || my < 0 || mx > v.W || my > v.H) continue;
-      const schon = gleich.get(n.n);
-      if (schon?.some(([x, y]) => Math.hypot(x - mx, y - my) < 240)) continue;
       let a = Math.atan2(-(n.by - n.ay), n.bx - n.ax);
       if (a > Math.PI / 2) a -= Math.PI; else if (a < -Math.PI / 2) a += Math.PI;
       const ca = Math.abs(Math.cos(a)), sa = Math.abs(Math.sin(a)), hx = ca * (w / 2 + 2) + sa * 7, hy = sa * (w / 2 + 2) + ca * 7;
       const k: Kasten = [mx - hx, my - hy, mx + hx, my + hy];
       // schräge Namen: der achsparallele Kasten wäre zu grob – mit drei Teilkästen entlang der Schrift prüfen
       const teile: Kasten[] = sa > 0.25 && ca > 0.25 ? [-1, 0, 1].map((t) => { const qx = mx + Math.cos(a) * t * w / 3, qy = my + Math.sin(a) * t * w / 3, r = Math.max(7, w / 6 + 2); return [qx - r, qy - r, qx + r, qy + r] as Kasten; }) : [k];
-      if (!teile.every(frei)) continue;
+      if (!teile.every(passt)) continue;
       belegt.push(...teile);
-      (schon ?? (gleich.set(n.n, []), gleich.get(n.n)!)).push([mx, my]);
+      namen.add(n.n);
       c.save(); c.translate(mx, my); c.rotate(a);
       c.strokeStyle = '#1c2024f0'; c.lineWidth = 3.2; c.strokeText(n.n, 0, 0.5);
       c.fillStyle = n.rang === 0 ? '#f0e6cf' : '#d4d9de'; c.fillText(n.n, 0, 0.5);
@@ -488,15 +527,15 @@ export class Karte {
     // eigene Figur und Team belegen ihren Platz zuerst (rücken nie aus)
     const belegt: Kasten[] = [[X(L.ix) - 7, Y(L.iy) - 7, X(L.ix) + 7, Y(L.iy) + 7]];
     for (const t of L.team) belegt.push([X(t.x) - 4, Y(t.y) - 4, X(t.x) + 4, Y(t.y) + 4]);
-    const frei = (q: Kasten) => !belegt.some((b) => q[0] < b[2] && q[2] > b[0] && q[1] < b[3] && q[3] > b[1]);
+    const platz = (q: Kasten) => frei(q, belegt);
     const gezeigt = z.filter((q) => sichtbar(q.x, q.y));
     for (const q of gezeigt) {
       let x = q.x, y = q.y;
       const box = (x: number, y: number): Kasten => [x - q.r, y - q.r, x + q.r, y + q.r];
-      if (g && !frei(box(x, y))) {
+      if (g && !platz(box(x, y))) {
         suche: for (let ring = 1; ring <= 3; ring++) for (let i = 0; i < 8; i++) {
           const w = (i / 8) * Math.PI * 2 - Math.PI / 2, d = ring * (q.r * 2 + 3), nx = q.x + Math.cos(w) * d, ny = q.y + Math.sin(w) * d;
-          if (frei(box(nx, ny))) { x = nx; y = ny; break suche; }
+          if (platz(box(nx, ny))) { x = nx; y = ny; break suche; }
         }
       }
       q.px = x; q.py = y; belegt.push(box(x, y));
@@ -516,12 +555,44 @@ export class Karte {
         [[x + r + 3, y - h, x + r + 3 + w, y + h], x + r + 3 + w / 2, y],
         [[x - r - 3 - w, y - h, x - r - 3, y + h], x - r - 3 - w / 2, y],
       ];
-      const st = stellen.find(([b]) => b[0] >= 0 && b[2] <= W && b[1] >= 0 && b[3] <= H && frei(b));
+      const st = stellen.find(([b]) => b[0] >= 0 && b[2] <= W && b[1] >= 0 && b[3] <= H && platz(b));
       if (!st) continue;
       belegt.push(st[0]);
       c.textAlign = 'center';
       c.strokeStyle = '#000c'; c.lineWidth = 3; c.strokeText(q.text, st[1], st[2]);
       c.fillStyle = q.tf ?? '#fff'; c.fillText(q.text, st[1], st[2]);
+    }
+    if (g) {
+      // Erst nach den beweglichen Zeichen platzieren. Die Straßen bleiben im zwischengespeicherten Grund.
+      const kreise = (zoneDa ? [q, zk] : [q]).map(t => ({ x: X(t.x), y: Y(t.y), r: t.r * k }));
+      const sperren: Kasten[] = [...this.grundBelegt, ...belegt];
+      for (const t of L.team) sperren.push([X(t.x) - 7, Y(t.y) - 7, X(t.x) + 7, Y(t.y) + 7]);
+      for (const t of gezeigt) {
+        const r = t.r + 3;
+        sperren.push([t.px! - r, t.py! - r, t.px! + r, t.py! + r]);
+      }
+      const knopf = document.getElementById('menueknopf')?.getBoundingClientRect();
+      if (knopf?.width) {
+        const rand = this.leinwand.getBoundingClientRect();
+        sperren.push([knopf.left - rand.left, knopf.top - rand.top, knopf.right - rand.left, knopf.bottom - rand.top]);
+      }
+      const punkte = ORIENTIERUNG.map(t => ({ n: t.n, x: X(t.x), y: Y(t.y) })).filter(t => sichtbar(t.x, t.y, 0));
+      for (const p of punkte) {
+        const punkt: Kasten = [p.x - 4, p.y - 4, p.x + 4, p.y + 4];
+        if (!frei(punkt, sperren) || kreise.some(t => amRand(punkt, t))) continue;
+        c.fillStyle = '#ffe3a9'; c.strokeStyle = '#111417'; c.lineWidth = 1;
+        c.beginPath(); c.arc(p.x, p.y, 3, 0, 7); c.fill(); c.stroke();
+        sperren.push(punkt);
+      }
+      c.font = 'bold 13px system-ui, sans-serif'; c.textAlign = 'center';
+      c.strokeStyle = '#111417'; c.lineWidth = 3; c.fillStyle = '#ffe3a9';
+      for (const p of punkte) {
+        const b = ortsnamePlatz(p, this.textBreite(c, p.n), W, H, sperren, kreise);
+        if (!b) continue;
+        sperren.push(b);
+        const x = (b[0] + b[2]) / 2, y = (b[1] + b[3]) / 2;
+        c.strokeText(p.n, x, y); c.fillText(p.n, x, y);
+      }
     }
     if (!g && a && sichtbar(X(a.x), Y(a.y))) { c.textAlign = 'center'; c.fillStyle = '#fff'; c.strokeStyle = '#000c'; c.lineWidth = 3; c.strokeText(a.kurz, X(a.x), Y(a.y) - 10); c.fillText(a.kurz, X(a.x), Y(a.y) - 10); }
     c.textBaseline = 'alphabetic';
