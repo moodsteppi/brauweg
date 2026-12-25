@@ -3,8 +3,9 @@
 /* ------------------------------------------------ Die Seite */
 .skm { position: absolute; inset: 0; z-index: 20; overflow: hidden; perspective: 260vw; perspective-origin: 50% 50%; }
 .skm-schleier { position: absolute; inset: 0; background: #14121f; }
-.skm-seite { position: absolute; inset: 0; overflow: hidden; background: #d9bd8b; transform-origin: 0 50%; backface-visibility: hidden; border-right: 6px solid var(--creme); }
-.skm[data-stufe='weg'] .skm-seite { border-right-color: transparent; }
+.skm-seite { position: absolute; inset: 0; overflow: hidden; background: #d9bd8b; transform-origin: 0 50%; backface-visibility: hidden; }
+/* Die Kante des Blatts liegt über dem Inhalt. Als Rand der Seite nähme sie ihm Breite weg, und im Spiel bliebe dort ein beiger Streifen. */
+.skm-kante { position: absolute; top: 0; bottom: 0; right: 0; width: 6px; background: var(--creme); pointer-events: none; }
 /* Licht, das beim Blättern über das Papier läuft. */
 .skm-licht-seite { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: linear-gradient(90deg, #0000 30%, #14121fb0); }
 .skm[data-stufe='geht'] .skm-schleier { animation: skm-blende 0.3s linear var(--skm-seit) both; }
