@@ -11,7 +11,7 @@ import {
 } from 'three';
 
 import { gleisOrt, HANDSTART, INNEN, KLAPPEN, LOKMASS, richtungVon, WAGENMASS, zugFlaechen } from '@brauweg/schuhkarton-kern/jagd/arena';
-import type { BauOrt, BauwerkArt, EreignisSicht, Punkt3, Rolle, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { BauOrt, BauwerkArt, EreignisSicht, Flaeche, MenschZustand, Punkt, Punkt3, Rolle, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { ZUG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { mische } from '../abgleich';
@@ -60,6 +60,14 @@ const ARM_WEG = 4, ARM_DA = 14;
 const VORLAUF = 15;
 /** Die Orte der anderen kommen auf Millimeter gerundet: Wer auf der Kante steht, steht trotzdem noch auf der Lok oder dem Wagen. */
 const AUF_KANTE = 0.01;
+/** Die eigene Figur gleitet zwischen zwei Takten. In dem Takt, in dem ein Wagen um die Ecke fährt, ist sie bis zu 4 cm neben ihm. */
+const AUF_KANTE_EIGEN = 0.06;
+/** Sekunden, in denen eine Figur beim Auf- und Absteigen zum Zug im Bild und wieder weg gleitet. */
+const AUFSTEIGEN = 0.1;
+/** So viele Meter vor der Mitte des ersten Wagens fährt Nummer `nr` aus zugorte(). */
+const vorDemErsten = (nr: number): number => (nr === 0 ? LOKMASS.abstand : (1 - nr) * WAGENMASS.abstand);
+/** `nr` wie in zugorte(), nichts neben dem Zug. Beim letzten Wechsel fehlten `rest` Meter bis zum neuen Platz, `anteil` davon noch. */
+interface Mitfahrt { nr: number | undefined; rest: Punkt; anteil: number; gezeigt: Punkt }
 /** Beide Stoffe der Bauwerke: Vorschau und fertig. */
 const LAGEN = ['geist_passt', 'fertig'] as const;
 
@@ -86,7 +94,7 @@ export class Szene {
   private readonly alien: Alienfuehrung;
   private readonly gesten: ReturnType<typeof JAGDMODELLE.gesten>;
   private readonly frei: Freiblick;
-  /** Nur für die Hand und nur, solange sie jemanden hält: Der vordere Finger verdeckt ihn sonst ganz. */
+  /** Für Hand und Arm des Alien. Hält die Hand jemanden, verdeckt ihn der vordere Finger sonst ganz; wer entkommen ist, sieht damit den Arm gekürzt. */
   private readonly freiInHand: Freiblick;
   private readonly flecken: InstancedMesh | null;
   /** Stellvertreter für einen Wagen in der Hand; das Zugmodell selbst bleibt, wo es ist, und stellt den Wagen dorthin. */
@@ -286,7 +294,14 @@ export class Szene {
       .flatMap((o) => (o === this.figuren.gruppe ? [...o.children] : einzeln ? netze(o) : [o]));
     // Nur die Bauwerke wechseln zwischen den Lagen den Stoff; alles andere steht nach der ersten Runde bereit.
     const jeLage = { geist_passt: stuecke, fertig: muster.flatMap((m) => netze(m.gruppe)) };
-    const stelle = (lage: 'geist_passt' | 'fertig'): void => { for (const m of muster) { m.zustand(lage); m.aktualisieren(0.05); } };
+    const stelle = (lage: 'geist_passt' | 'fertig'): void => {
+      for (const m of muster) {
+        m.zustand(lage);
+        m.aktualisieren(0.05);
+        // Den Stoff der Vorschau gibt es erst jetzt. Ohne den Freiblick wäre er für das Spiel umsonst übersetzt.
+        if (this.v.rolle === 'mensch') this.frei.anwenden(m.gruppe);
+      }
+    };
     // Von jeder Art ein Teil: Leere Reihen zeichnet three nicht, und ihr Programm fehlte dann.
     this.vorrat.teile.zustand([{ id: 0, art: 'brett', x: 12, y: 0, z: 6, rest: 1 }, { id: 1, art: 'knopf', x: 12, y: 0, z: 6 }]);
     this.kamera.position.set(12, 9, 16);
@@ -373,7 +388,7 @@ export class Szene {
 
   private stelle(b: Ablaufbild, dt: number): void {
     const { vorrat } = this;
-    if (b.frisch) { this.alien.neu(); this.blinktSeit.clear(); this.kiste.position.x = 0; }
+    if (b.frisch) { this.alien.neu(); this.blinktSeit.clear(); this.mitfahrer.clear(); this.kiste.position.x = 0; }
     this.stelleAlien(b, dt);
     for (; this.vorlauf > 0; this.vorlauf--) this.stelleAlien(b, 0.1);
     this.stelleNachschub(b);
@@ -416,12 +431,14 @@ export class Szene {
 
   /**
    * Fährt der Zug im Bild weiter vorn als in der angezeigten Sicht, muss alles mit, was darauf liegt. Außerdem fährt er im Bild
-   * einen Bogen um die Ecke, der Kern führt ihn und alles darauf scharf herum. `nr` wie in zugorte(), 0 ist die Lok.
+   * einen Bogen um die Ecke, der Kern führt ihn und alles darauf scharf herum. `nr` wie in zugorte(), 0 ist die Lok. `eigen`: Die
+   * eigene Figur ist vorhergesagt wie der Zug, ihr fehlt nur der Bogen.
    */
-  private zugversatz(b: Ablaufbild, nr: number): { x: number; z: number } {
-    const o = b.von.nachschub.zug.strecke, n = b.bis.nachschub.zug.strecke, gezeigt = Math.abs(n - o) > 2 ? n : mische(o, n, b.t);
-    const da = zugorte(b.zugStrecke)[nr]!, war = gleisOrt(gezeigt + (nr === 0 ? LOKMASS.abstand : (1 - nr) * WAGENMASS.abstand));
-    return { x: da.x - war.x, z: da.z - war.z };
+  private zugversatz(b: Ablaufbild, nr: number, eigen = false): Punkt {
+    const vor = vorDemErsten(nr), o = eigen ? b.zugStrecke : b.von.nachschub.zug.strecke, n = eigen ? b.zugStrecke : b.bis.nachschub.zug.strecke;
+    // Beide Orte und dann dazwischen, wie bei allem, was darauf liegt: In dem Takt um die Ecke geht das quer über sie hinweg.
+    const da = zugorte(b.zugStrecke)[nr]!, nach = gleisOrt(n + vor), von = Math.abs(n - o) > 2 ? nach : gleisOrt(o + vor);
+    return { x: da.x - mische(von.x, nach.x, b.t), z: da.z - mische(von.z, nach.z, b.t) };
   }
 
   private stelleTeile(b: Ablaufbild): void {
@@ -452,18 +469,29 @@ export class Szene {
     });
   }
 
-  /** Wer gerade mitfährt und worauf, `nr` wie in zugorte(). */
-  private mitfahrer = new Map<number, number>();
+  /** Alle, die im letzten Bild frei standen. Wer neu dazukommt, steht sofort richtig. */
+  private mitfahrer = new Map<number, Mitfahrt>();
+  /** So weit steht die eigene Figur im Bild neben ihrem Ort in der Vorhersage; die Kamera geht mit. */
+  private eigenversatz: Punkt = { x: 0, z: 0 };
   private stelleMenschen(b: Ablaufbild, dt: number): void {
-    const zug = zugFlaechen(b.bis.nachschub.zug), bisher = this.mitfahrer, jetzt = this.mitfahrer = new Map<number, number>();
-    this.figuren.stelle(b, dt, (id) => this.alien.haelt(id), (id) => kletterArt(b.bis, id), ({ id, x, y, z, zustand }) => {
-      const k = zug.find((e) => Math.abs(y - e.y) <= 0.15 && Math.abs(x - e.x) <= e.b / 2 + AUF_KANTE && Math.abs(z - e.z) <= e.t / 2 + AUF_KANTE);
+    const bisher = this.mitfahrer, jetzt = this.mitfahrer = new Map<number, Mitfahrt>(), { eigen } = b, ich = b.neu.ich.mensch;
+    const mitfahrt = (id: number, { x, y, z }: Punkt3, zustand: MenschZustand, zug: readonly Flaeche[], luft: number, versatz: (nr: number) => Punkt): Punkt => {
+      const war = bisher.get(id), k = zug.find((e) => Math.abs(y - e.y) <= 0.15 && Math.abs(x - e.x) <= e.b / 2 + luft && Math.abs(z - e.z) <= e.t / 2 + luft);
       // Wer auf dem Zug hochspringt, fliegt mit dessen Tempo weiter und bleibt über ihm.
-      const nr = k ? (k.id === 'lok' ? 0 : Number(k.id.slice('wagen-'.length)) + 1) : zustand === 'springt' || zustand === 'faellt' ? bisher.get(id) : undefined;
-      if (nr === undefined) return null;
-      jetzt.set(id, nr);
-      return this.zugversatz(b, nr);
-    }, this.eigeneZeigen, gebautIn(b.bis).flaechen);
+      const nr = k ? (k.id === 'lok' ? 0 : Number(k.id.slice('wagen-'.length)) + 1) : zustand === 'springt' || zustand === 'faellt' ? war?.nr : undefined;
+      const ziel = nr === undefined ? { x: 0, z: 0 } : versatz(nr), neu = war && war.nr !== nr ? war.gezeigt : null;
+      const rest = neu ? { x: neu.x - ziel.x, z: neu.z - ziel.z } : war?.rest ?? ziel, anteil = Math.max(0, (neu ? 1 : war?.anteil ?? 0) - dt / AUFSTEIGEN);
+      const gezeigt = { x: ziel.x + rest.x * anteil, z: ziel.z + rest.z * anteil };
+      jetzt.set(id, { nr, rest, anteil, gezeigt });
+      return gezeigt;
+    };
+    this.eigenversatz = eigen && ich !== null && !eigen.gefuehrt && !this.alien.haelt(ich)
+      ? mitfahrt(ich, eigen, eigen.figur.zustand, zugFlaechen({ ...b.neu.nachschub.zug, strecke: b.zugStrecke, vorher: b.zugStrecke }), AUF_KANTE_EIGEN, (nr) => this.zugversatz(b, nr, true))
+      : { x: 0, z: 0 };
+    const zug = zugFlaechen(b.bis.nachschub.zug);
+    this.figuren.stelle(b, dt, (id) => this.alien.haelt(id), (id) => kletterArt(b.bis, id),
+      (m) => (eigen && m.id === ich ? this.eigenversatz : mitfahrt(m.id, m, m.zustand, zug, AUF_KANTE, (nr) => this.zugversatz(b, nr))),
+      this.eigeneZeigen, gebautIn(b.bis).flaechen);
     if (!this.flecken) return;
     const l = this.figuren.flecken;
     // Der Abstand hängt an der Entfernung: Aus der Übersicht flimmerte ein Fleck einen Zentimeter über dem Boden.
@@ -476,7 +504,7 @@ export class Szene {
   private eigeneZeigen = true;
 
   private stelleKamera(b: Ablaufbild, dt: number): void {
-    const { kamera } = this, e = b.eigen;
+    const { kamera } = this, s = this.eigenversatz, e = b.eigen && { ...b.eigen, x: b.eigen.x + s.x, z: b.eigen.z + s.z };
     let l: Kameralage;
     if (e) {
       const inHand = this.alien.haelt(b.neu.ich.mensch!), g = this.figuren.gruppeVon(b.neu.ich.mensch!);
@@ -513,19 +541,26 @@ export class Szene {
       const fuss = { x: o.x, y: menschen.find((m) => m.id === ich.mensch)?.imGlas == null ? o.y : GLASINNEN.boden, z: o.z };
       this.frei.stelle(kamera, fuss, width, height);
       this.freiInHand.stelle(kamera, inHand ? fuss : null, width, height, true);
+      this.freiInHand.ganz();
     } else if (this.v.rolle === 'mensch') {
-      // Wer entkommen ist, schaut nur noch zu, und zwar auf den ganzen Karton. Hier hängt `frei` an der Arena und nicht am Arm.
+      // Wer entkommen ist, schaut nur noch zu, und zwar auf den ganzen Karton. `frei` hängt hier an der Arena; der Arm ist der andere.
       this.frei.stelle(kamera, null, width, height);
+      this.kuerzeArm(this.freiInHand, b, dt);
       this.freiInHand.stelle(kamera, null, width, height);
     } else {
       const t = b.neu.alien.traegt, g = t?.art === 'mensch' ? this.figuren.gruppeVon(t.id) : null;
-      const ruht = this.alien.ruht ? 1 : 0;
-      this.armRuhe += (ruht - this.armRuhe) * (1 - Math.exp(-(ruht ? ARM_WEG : ARM_DA) * dt));
-      this.frei.naehe(kamera, this.alien.ort ?? { ...HANDSTART, y: 0 }, b.neu.alien.schuettelt !== null || b.neu.alien.klopft !== null, this.armRuhe);
+      this.kuerzeArm(this.frei, b, dt);
       this.frei.stelle(kamera, g && t?.art === 'mensch' && this.alien.haelt(t.id) ? g.getWorldPosition(this.p) : null, width, height, true);
     }
   }
   private seitenAlt = 0;
+
+  /** Durch die Kamera des Alien schaut auch, wer entkommen ist: Auch dem läge der Arm sonst quer über der halben Arena. */
+  private kuerzeArm(frei: Freiblick, { neu: { alien } }: Ablaufbild, dt: number): void {
+    const ruht = this.alien.ruht ? 1 : 0;
+    this.armRuhe += (ruht - this.armRuhe) * (1 - Math.exp(-(ruht ? ARM_WEG : ARM_DA) * dt));
+    frei.naehe(this.kamera, this.alien.ort ?? { ...HANDSTART, y: 0 }, alien.schuettelt !== null || alien.klopft !== null, this.armRuhe);
+  }
 
   /** Richtung der Wand, an der eine Leiter lehnt. Auch gebaute Leitern zählen. */
   private wandVon(s: Sicht, id: string | null): number | null {

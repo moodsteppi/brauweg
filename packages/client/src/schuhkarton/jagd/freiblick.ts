@@ -50,8 +50,8 @@ const ARM_RUHT = 3.2;
  * Handschatten und Druckwelle stecken im selben Netz wie der Arm (`alien/zeichen.ts`) und haben als Einziges darin weniger als
  * volle Deckung. Für das Alien ist der Schatten die einzige Zielmarke. Er liegt auf der Fläche, viereinhalb Meter unter der
  * Hand, und verschwände sonst mit dem ruhenden Arm. Gefragt wird, ob der Arm überhaupt gekürzt wird, nach Tiefe oder nach Abstand:
- * In sehr flachen Fenstern steht die Kamera so nah am Sims, dass nur noch der Abstand kürzt. Beim Menschen (beides 0) gibt es
- * dafür keinen Grund.
+ * In sehr flachen Fenstern steht die Kamera so nah am Sims, dass nur noch der Abstand kürzt. Solange ein Mensch spielt (beides 0),
+ * gibt es dafür keinen Grund.
  */
 const ZEICHEN = 'if ((uFreiNah.y > 0.0 || uFreiHand.w > 0.0) && vDeckung < 0.95) return;';
 
@@ -120,6 +120,9 @@ export class Freiblick {
     p.set(ziel.x, ziel.y + HANDMITTE, ziel.z).applyMatrix4(kamera.matrixWorldInverse);
     this.u.uFreiHand.value.set(p.x, p.y, p.z, alles ? 0 : ARM + (ARM_RUHT - ARM) * ruhe);
   }
+
+  /** Nimmt `naehe` zurück: Von hier an steht wieder alles. */
+  ganz(): void { this.u.uFreiNah.value.set(0, 0); this.u.uFreiHand.value.w = 0; }
 
   /** Je Bild, nachdem die Kamera steht. `fuss` ist der Ort der Füße, `null` schaltet ab. `schwebt`: Es gibt keinen Boden, der stehen bleiben müsste. */
   stelle(kamera: PerspectiveCamera, fuss: { x: number; y: number; z: number } | null, breite: number, hoehe: number, schwebt = false): void {
