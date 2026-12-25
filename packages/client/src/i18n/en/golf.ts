@@ -4,9 +4,9 @@ import type { Woerterbuch } from '../woerterbuch';
  * Englische Texte, Bereich „golf". Vollständig gegen `de/golf.ts` — sonst
  * wird `i18n.test.ts` rot (siehe Kopf von `en/index.ts`).
  *
- * Golfwörter (Birdie, Bogey, Par) sind ohnehin englisch. Bahn-, Kurs- und
- * Themennamen stehen hier NICHT: Sie kommen aus den Bahndaten bzw. vom Modul
- * und sind Spielinhalt (Kopf von `../sprachen.ts`).
+ * Golfwörter (Birdie, Bogey, Par) sind ohnehin englisch. Die Themen stehen
+ * hier unter `golf.thema.*`, die Kurse bei den Spielarten (`spielart.golf.*`).
+ * Bahnnamen sind Eigennamen und kommen aus den Bahndaten.
  */
 export default {
   'golf.regelnUnbekannt': 'The rule set is missing or damaged.',

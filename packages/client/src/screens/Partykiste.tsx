@@ -8,7 +8,7 @@ import { PartyAuswahl, usePartyAuswahl } from '../minispiele/partykiste/Auswahl'
 import { Einstellungen, OffeneRunde, Regler, type Angebot } from '../minispiele/partykiste/Einstellungen';
 import { AufstellungSeite } from '../minispiele/partykiste/Lager';
 import { LetzterSchicht, useNeuerWurf } from '../minispiele/partykiste/LetzterWurf';
-import { LobbyRegelzeile, RegelsatzKontext, Regelzeile } from '../minispiele/partykiste/Regelzeile';
+import { FragenHinweis, LobbyRegelzeile, RegelsatzKontext, Regelzeile } from '../minispiele/partykiste/Regelzeile';
 import { Runde } from '../minispiele/partykiste/Runden';
 import { Szene } from '../minispiele/partykiste/Szene';
 import { AktiveRegel } from '../minispiele/partykiste/RundenOhneUhr';
@@ -430,6 +430,7 @@ export function Partykiste({
             {tz(trinkmodus ? 'menue.text.trinken' : 'menue.text.strafpunkte', { n: Object.keys(MINISPIEL_NAME).length })}
           </p>
         )}
+        <FragenHinweis minispiele={einzel ? [einzel] : null} />
         {fehler ? <p className="hb-fehler">{fehler}</p> : null}
         {/* Einstellungen und Themenpakete zugeklappt (28.11.2026 abends,
             Robin: „möglichst wenig Klicks ins Spiel", ohne Rollen). Die
@@ -570,6 +571,7 @@ export function Partykiste({
       <LetzterSchicht wurf={angesagt} sitze={sitze} ich={sicht.sitz} trinkmodus={sicht.trinkmodus} onZu={schliessen} />
       {/* Die Sicht traegt den Regelsatz selbst — sie passt auf PartyRegelsatz. */}
       <Regelzeile regeln={sicht} />
+      {sicht.rundeNr === 0 ? <FragenHinweis minispiele={sicht.minispiele} className="pk-ansage" /> : null}
       {/* Die geltende Regel-Karte steht ueber JEDER Runde — gebrochen wird sie in den anderen. */}
       <AktiveRegel sicht={sicht} sitze={sitze} sende={sende} />
 
