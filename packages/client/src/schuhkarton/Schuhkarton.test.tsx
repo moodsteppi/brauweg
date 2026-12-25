@@ -159,10 +159,10 @@ describe('Lobby', () => {
 });
 
 describe('Runde', () => {
-  const zeige = (rolle: 'mensch' | 'alien', bisEnde = false, mehr: Partial<Lobby> = {}, ohneWertung = false): void => {
+  const zeige = (rolle: 'mensch' | 'alien', bisEnde = false, mehr: Partial<Lobby> = {}, ohneWertung = false, dauer = 0): void => {
     // Bis zum Ende ohne Bots: Die spielen wirklich, und der Ausgang hinge an ihnen.
     const runde = new Runde({ startwert: 1, sitze: [{ rolle: 'alien', name: 'A', bot: !bisEnde && rolle !== 'alien' }, { rolle: 'mensch', name: 'M', bot: !bisEnde && rolle === 'alien' }] });
-    do runde.schritt(); while (bisEnde && !runde.vorbei);
+    do runde.schritt(); while ((bisEnde && !runde.vorbei) || runde.welt.zeit < dauer);
     sag(lobby({ laeuft: true, ...mehr }));
     const s = structuredClone(runde.sichtFuer(rolle === 'alien' ? 0 : 1));
     if (ohneWertung) { s.ergebnis = null; delete s.zusatz.wertung; }
@@ -183,7 +183,13 @@ describe('Runde', () => {
     await hinein();
     zeige('alien');
     expect(screen.queryByRole('button', { name: /Springen/ })).toBeNull();
-    fireEvent.pointerDown(screen.getByRole('button', { name: /Klopfen/ }));
+    const klopfe = (): boolean => fireEvent.pointerDown(screen.getByRole('button', { name: /Klopfen/ })), gesendet = (): number => Leitung.letzte!.gesendet.length, vorher = gesendet();
+    klopfe();
+    expect(gesendet(), 'am Anfang gesperrt').toBe(vorher);
+    // Nach dem ersten Ausflug des Alien. So lange es weg ist, steht die Pause.
+    zeige('alien', false, {}, false, 58);
+    await screen.findByRole('button', { name: 'Klopfen, bereit' });
+    klopfe();
     expect(Leitung.letzte!.gesendet.at(-1)).toEqual({ t: 'tun', a: { art: 'klopfen' } });
   });
 

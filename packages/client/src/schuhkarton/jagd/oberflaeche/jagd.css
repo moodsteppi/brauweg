@@ -75,7 +75,7 @@
 .skj-menue { position: absolute; top: calc(var(--oben) + 50px); left: var(--links); box-sizing: border-box; display: grid; gap: 6px; width: min(460px, calc(100% - var(--links) - var(--rechts))); padding: 10px 14px 12px; border: 2px solid var(--tinte); border-radius: 20px; background: var(--creme); pointer-events: auto; z-index: 1; }
 .sk .skj-menue p { font-size: 15px; line-height: 1.25; }
 .skj-menue label { display: grid; grid-template-columns: 6.5em 1fr; align-items: center; color: var(--tinte); font-weight: 800; }
-.sk .skj-menue input { width: 100%; min-height: 56px; margin: 0; padding: 0; border: 0; background: none; accent-color: var(--pflaume); touch-action: none; }
+.sk .skj-menue input { width: 100%; min-height: 44px; margin: 0; padding: 0; border: 0; background: none; accent-color: var(--pflaume); touch-action: none; }
 .skj-menue > div { display: flex; flex-wrap: wrap; gap: 8px; }
 .sk .skj-menue > div button { flex: 1 1 auto; min-height: 56px; padding: 8px 14px; }
 /* Hinter dem offenen Menü stört alles andere nur. */

@@ -50,7 +50,7 @@
 @keyframes skj-huepft { to { translate: 0 -14px; } }
 @keyframes skj-pulst { to { opacity: 0.35; } }
 @keyframes skj-zwinkert { 0%, 92%, 100% { scale: 1; } 96% { scale: 1 0.1; } }
-.skj-kessel { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding-top: 50px; box-sizing: border-box; background: #dfe3cf; }
+.skj-kessel { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding-top: 96px; box-sizing: border-box; background: #dfe3cf; }
 .sk .skj-kessel button { display: grid; place-items: center; width: min(52vh, 72vw, 420px); height: min(52vh, 72vw, 420px); border-width: 3px; border-radius: 50%; background: var(--creme); touch-action: none; animation: skj-warnen 0.18s ease-in-out infinite alternate; }
 .sk .skj-kessel .skj-bild { width: 72%; height: 72%; }
 .skj-kessel p { display: flex; gap: 12px; }

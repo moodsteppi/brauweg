@@ -213,6 +213,8 @@ for (const rolle of ['alien', 'mensch'] as const) {
     assert.deepEqual(s.sitze.filter((x) => !x.bot).map((x) => x.nr), [s.ich.sitz], 'alle anderen Sitze sind Bots');
     const { hand } = s.alien, runde = innen.raeume.get(code)!.runde!;
     if (rolle === 'alien') handInDieKueche(anna);
+    // Beim Alien-Bot hängt sie dort bis zum ersten Ruf, das wären gut 20 s Warten. In der Küche hält den Bot nichts.
+    else for (const x of s.sitze) if (x.bot && x.rolle === 'mensch') Object.assign(runde.welt.menschen.find((m) => m.id === runde.sitze[x.nr]!.mensch)!, { x: 25, z: 4 });
     await Promise.all([
       ...s.sitze.filter((x) => x.bot && x.rolle === 'mensch').map((x) => laeuftLos(anna, runde, x.nr)),
       rolle === 'mensch' && anna.bis('Alien-Bot bewegt die Hand', () => { const h = anna.stand.sicht!.alien.hand; return Math.hypot(h.x - hand.x, h.z - hand.z) > 0.5; }, 20_000),
