@@ -146,7 +146,7 @@ function Seite({ stufe, spiel, eigen, zeit, tu }: { stufe: 'geht' | 'weg' | 'kom
           {anzahl > 0 && <span className="skm-punkte" aria-hidden="true">{Array.from({ length: anzahl }, (_, i) => <i key={i} data-an={i < punkte || undefined} />)}</span>}
           {stufe !== 'kommt' && <span className="skm-zeit" aria-hidden="true"><i data-laeuft={stufe === 'weg' || undefined} data-steht={fertig || undefined} style={{ animationDuration: `${WEG.hoechstens}s` }} /></span>}
         </div>
-        {/* Nur solange geblättert wird: Liegt das Blatt, füllt das Spiel den Bildschirm bis zum Rand. */}
+        {/* Nur solange geblättert wird: Liegt das Blatt, füllt das Spiel den Bildschirm bis zum Rand. Wann genau, sagt minispiele.css. */}
         {stufe !== 'weg' && <div className="skm-kante" />}
         <div className="skm-licht-seite" />
       </div>
