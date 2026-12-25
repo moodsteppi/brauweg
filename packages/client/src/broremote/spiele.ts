@@ -7,11 +7,11 @@ import { imKalender, imUmfang } from "../umfang";
 
 /**
  * Dieselben Einstiege im Games-Tab und beim direkten Aufruf von BroRemote.
- * `spieler` ist ein Getter: Als feste Zeichenkette fröre die Sprache beim Laden ein.
+ * Übersetzte Texte sind Getter: Als feste Zeichenkette fröre die Sprache beim Laden ein.
  */
 export const BRO_SPIELE: readonly {
   id: Spiel;
-  name: string;
+  readonly name: string;
   bild: string;
   readonly spieler: string;
 }[] = [
@@ -33,7 +33,9 @@ export const BRO_SPIELE: readonly {
   },
   {
     id: "kegeln",
-    name: "Pinguin-Kegeln",
+    get name() {
+      return t("game.kegeln");
+    },
     bild: zeichnung("kegeln") ?? "/kegeln/kachel.webp",
     get spieler() {
       return t("spielwahl.broremote.kegeln");
@@ -41,13 +43,20 @@ export const BRO_SPIELE: readonly {
   },
   {
     id: "kart",
-    name: "Pinguin-Kartrennen",
+    get name() {
+      return t("game.kart");
+    },
     bild: "/hub/banner-kart.webp",
     get spieler() {
       return t("spielwahl.broremote.kart");
     },
   },
 ];
+
+/** Name eines Spiels in der Sprache des Geräts. Bro Building Battle und BroTanks heißen überall gleich. */
+export function spielName(spiel: Spiel): string {
+  return BRO_SPIELE.find((g) => g.id === spiel)?.name ?? "BroRemote";
+}
 
 /**
  * Welche BroRemote-Spiele es hier gerade gibt. Mit Kalender (App) hing bis

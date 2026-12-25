@@ -1,6 +1,8 @@
 import { useState } from "react";
 import type { Spiel } from "@brauweg/broremote-kern";
+import { t } from "../i18n";
 import { BroIcon, type BroSymbol } from "./BroIcon";
+import { spielName } from "./spiele";
 
 export function BroEinstieg({
   spiel,
@@ -23,33 +25,26 @@ export function BroEinstieg({
     klick(): void;
   }[] = [
     {
-      titel: "Lobby eröffnen",
-      text: "Dieses Gerät zeigt das Spiel.",
+      titel: t('broremote.eroeffnen'),
+      text: t('broremote.eroeffnen.text'),
       icon: "bildschirm",
       klick: eroeffnen,
     },
     {
-      titel: "Lobby beitreten",
-      text: "Dein Handy ist der Controller.",
+      titel: t('broremote.beitreten'),
+      text: t('broremote.beitreten.kurz'),
       icon: "qr",
       klick: beitreten,
     },
     {
       titel: "Solo Play",
-      text:
-        spiel === "building"
-          ? "Playground auf diesem Gerät."
-          : spiel === "kegeln"
-            ? "Auf diesem Gerät, allein oder gegen Bots."
-            : spiel === "kart"
-              ? "Normales Rennen auf diesem Gerät."
-              : "Auf diesem Gerät gegen Bots.",
+      text: t(`broremote.solo.${spiel}`),
       icon: "solo",
       klick: solo,
     },
     {
-      titel: "Spielanleitung",
-      text: "So funktioniert’s.",
+      titel: t('broremote.hilfe'),
+      text: t('broremote.hilfe.text'),
       icon: "anleitung",
       klick: () => setHilfe((v) => !v),
     },
@@ -76,36 +71,22 @@ export function BroEinstieg({
       </div>
       {hilfe && (
         <section className="br-anleitung br-panel" id="br-spielanleitung">
-          <h2>Zusammen spielen</h2>
+          <h2>{t('broremote.hilfe.titel')}</h2>
           <ol>
-            <li>Öffne die Lobby auf einem großen Bildschirm oder iPad.</li>
-            <li>
-              Alle scannen den QR-Code mit ihrem Handy und wählen einen Namen.
-            </li>
-            <li>
-              Auf den Handys „Ich bin bereit“ tippen. Der Gastgeber startet.
-            </li>
+            <li>{t('broremote.hilfe.schritt1')}</li>
+            <li>{t('broremote.hilfe.schritt2')}</li>
+            <li>{t('broremote.hilfe.schritt3')}</li>
           </ol>
-          <h3>{spiel === "building" ? "Bro Building Battle" : spiel === "kegeln" ? "Pinguin-Kegeln" : spiel === "kart" ? "Pinguin-Kartrennen" : "BroTanks"}</h3>
-          <p>
-            {spiel === "building"
-              ? "Verschiebe und drehe die Teile. Erreiche 16 Meter und halte deinen Turm drei Sekunden im Ziel. Ein erhaltenes Item setzt du ein, bevor du weiterbaust."
-              : spiel === "kegeln"
-                ? "Zieh am Handy nach unten und lass los: Je weiter, desto schneller die Kugel. Der Drall-Regler biegt sie hinten auf der Bahn ab. Ein Strike zählt die nächsten zwei Würfe dazu, ein Spare den nächsten."
-                : spiel === "kart"
-                  ? "Der große Bildschirm zeigt das Rennen, für jeden ein eigener Ausschnitt. Am Handy lenkst du mit den Pfeilen oder durch Neigen, DRIFT gehalten lädt einen Turbo, Item wirft, was du eingesammelt hast. Freie Plätze fahren Bots."
-                  : "Stelle Winkel und Stärke ein, wähle eine Waffe und feuere. Achte auf den Wind. Fahren und taktische Items helfen dir, deinen Panzer im Spiel zu halten."}
-          </p>
-          <p className="br-leise">
-            Du kannst den Controller hochkant oder quer halten.
-          </p>
+          <h3>{spielName(spiel)}</h3>
+          <p>{t(`broremote.hilfe.${spiel}`)}</p>
+          <p className="br-leise">{t('broremote.hilfe.halten')}</p>
           <button className="br-link" onClick={() => setHilfe(false)}>
-            Anleitung schließen
+            {t('broremote.hilfe.zu')}
           </button>
         </section>
       )}
       <details className="br-optionen">
-        <summary>Verbindung einstellen</summary>
+        <summary>{t('broremote.netzwerk')}</summary>
         {netzwerk}
       </details>
     </>
