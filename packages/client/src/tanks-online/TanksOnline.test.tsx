@@ -6,7 +6,10 @@ import {
   screen,
 } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import serverQuelle from '../../../server/src/realtime/tanks-online.ts?raw';
+import { setzeSprachwahl } from '../i18n';
 import TanksOnline from './TanksOnline';
+import { ABSAGEN_EN } from './text';
 import { TanksOnlineRaum } from '@brauweg/broremote-kern/tanks/online';
 import { api, ApiError, type Me } from '../api';
 vi.mock('../api', async () => ({
@@ -53,6 +56,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  setzeSprachwahl('de');
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -120,6 +124,27 @@ it('nimmt nach einer Unterbrechung denselben Sitz wieder auf und beendet ungült
   expect(sessionStorage.getItem('tanks-online')).toBeNull();
   act(() => vi.advanceTimersByTime(5000));
   expect(Leitung.alle).toHaveLength(2);
+});
+
+it.each([
+  [{ text: 'Diese Partie ist nicht mehr verfügbar.', grund: 'vorbei' }, 'This match is no longer available.'],
+  // Ein älterer Server schickt keine Kennung, ein neuerer vielleicht eine unbekannte.
+  [{ text: 'Neuer Satz.', grund: 'unbekannt' }, 'Neuer Satz.'],
+  [{ text: 'Alter Satz.' }, 'Alter Satz.'],
+])('zeigt eine Absage des Servers auf Englisch: %o', async (absage, satz) => {
+  setzeSprachwahl('en');
+  await act(async () => {
+    render(<TanksOnline />);
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Create a friends lobby' }));
+  const a = Leitung.alle[0];
+  act(() => a.onopen?.());
+  act(() => a.nachricht({ art: 'fehler', fatal: true, ...absage }));
+  expect(screen.getByRole('alert')).toHaveTextContent(satz);
+});
+it('kennt zu jeder Kennung des Servers einen englischen Satz', () => {
+  const gruende = [...serverQuelle.matchAll(/(?:new Absage\(\s*|grund: )'(\w+)'/g)].map((m) => m[1]!);
+  expect([...new Set(gruende)].sort()).toEqual(Object.keys(ABSAGEN_EN).sort());
 });
 
 it('wartet auf den Kontonamen und übernimmt ihn beim Beitreten ohne Namensfeld', async () => {

@@ -8,6 +8,8 @@
  * die reine Zeitrechnung dazu, ohne three und ohne React, damit sie sich
  * prüfen lässt.
  */
+import { t } from '../../i18n';
+import { tn } from '../../i18n/einsetzen';
 import { AUFNAHME_JEDER, BILD_LAENGE } from '@brauweg/game-kegeln/physik';
 import { DT } from '@brauweg/game-kegeln/bahn';
 
@@ -104,10 +106,10 @@ export function ansage(vorher: number, gefallen: number, ersterWurf: boolean, ri
   for (let i = 0; i < 10; i++) { if (vorher & (1 << i)) v++; if (gefallen & (1 << i)) g++; }
   if (g === v && v === 10 && ersterWurf) return { text: 'STRIKE!', art: 'strike' };
   if (g === v && v > 0) return { text: 'SPARE!', art: 'spare' };
-  if (rinne && g === 0) return { text: 'Rinne …', art: 'pech' };
-  if (g === 0) return { text: 'Daneben', art: 'pech' };
+  if (rinne && g === 0) return { text: t('kegeln.ansage.rinne'), art: 'pech' };
+  if (g === 0) return { text: t('kegeln.ansage.daneben'), art: 'pech' };
   if (ersterWurf && v === 10 && istSplit(vorher & ~gefallen)) return { text: `${g} · Split!`, art: 'zahl' };
-  return { text: g === 1 ? '1 Kegel' : `${g} Kegel`, art: 'zahl' };
+  return { text: tn('kegeln.ansage.kegel', g), art: 'zahl' };
 }
 
 /**

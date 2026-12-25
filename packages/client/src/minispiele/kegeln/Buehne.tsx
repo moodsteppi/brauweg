@@ -22,6 +22,8 @@
  * rendert die Bühne nur neu, wenn sich die Lage ändert (neuer Wurf, Ziel).
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { t } from '../../i18n';
+import { tf } from '../../i18n/einsetzen';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import {
   ACESFilmicToneMapping, Color, Fog, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, type MeshStandardMaterial, Object3D,
@@ -71,6 +73,13 @@ const ZUSCHAUER_URL = '/kegeln/zuschauer-klein.glb';
 /** Dauer der Eröffnungsfahrt (s): vom Kegelbett zurück zur Kugel. */
 const INTRO = 3.4;
 
+/** Gründe für eine Panne; als Funktion, damit die Sprache beim Auftreten zählt. */
+const PANNE = {
+  grafik: () => t('kegeln.panne.grafik'),
+  physik: () => t('kegeln.panne.physik'),
+  physikLaden: () => t('kegeln.panne.physikLaden'),
+};
+
 type Ergebnis = 'strike' | 'spare' | 'rinne' | 'sonst';
 
 // ---------------------------------------------------------------------------
@@ -83,7 +92,7 @@ export function Buehne(props: BuehneProps): React.JSX.Element {
   useEffect(() => { if (panne) onPanne.current?.(panne); }, [panne]);
   // Hallen-Atmosphäre, solange die Bühne steht.
   useEffect(() => { atmosphaere(true); return () => { atmosphaere(false); tonAus(); }; }, []);
-  if (panne) return <div className="kg-panne" role="alert">Die 3D-Halle ließ sich auf diesem Gerät nicht öffnen ({panne}).</div>;
+  if (panne) return <div className="kg-panne" role="alert">{tf('kegeln.panne.zu', { grund: panne })}</div>;
   return (
     <Canvas
       className="kg-leinwand"
@@ -100,7 +109,7 @@ export function Buehne(props: BuehneProps): React.JSX.Element {
         scene.fog = new Fog(0x0d0716, 14, 46);
         // Nur im Dev-Server: Zeichenaufrufe und Dreiecke für die Leistungsprüfung (docs/KEGELN.md).
         if (import.meta.env.DEV) Object.assign(window as object, { __kegelnGl: gl, __kegelnSzene: scene, __kegelnKamera: camera });
-        gl.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); setPanne('Grafikkontext verloren'); });
+        gl.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); setPanne(PANNE.grafik()); });
         // Erst ein resize am Fenster lässt R3F die echte Größe messen (CLAUDE.md).
         setTimeout(() => window.dispatchEvent(new Event('resize')), 60);
       }}
@@ -145,7 +154,7 @@ function Szene(p: BuehneProps): React.JSX.Element {
 
   useEffect(() => {
     let aus = false;
-    void physikLaden().then(() => { if (!aus) { setPhysikBereit(true); } }).catch(() => props.current.onPanne?.('Physik ließ sich nicht laden'));
+    void physikLaden().then(() => { if (!aus) { setPhysikBereit(true); } }).catch(() => props.current.onPanne?.(PANNE.physikLaden()));
     void Promise.all([laden('/kegeln/kegel.webp'), laden('/kegeln/wand.webp')]).then(([kegel, wand]) => { if (!aus) setTexturen({ kegel, wand }); else { kegel?.dispose(); wand?.dispose(); } });
     return () => { aus = true; };
   }, []);
@@ -195,7 +204,7 @@ function Szene(p: BuehneProps): React.JSX.Element {
     c.fillStyle = g; c.fillRect(0, 0, 1024, 6); c.fillRect(0, 250, 1024, 6);
     const [titel, ...zeilen] = tafelText.split('\n');
     c.textAlign = 'center'; c.fillStyle = '#ffe27a'; c.font = 'bold 64px Nunito Variable, system-ui, sans-serif';
-    c.fillText(titel || 'PINGUIN-KEGELN', 512, 84);
+    c.fillText(titel || t('game.kegeln').toUpperCase(), 512, 84);
     c.fillStyle = '#e9e4ff'; c.font = 'bold 44px Nunito Variable, system-ui, sans-serif';
     zeilen.slice(0, 3).forEach((z, i) => c.fillText(z, 512, 146 + i * 50));
     welt.halle.tafel.textur.needsUpdate = true;
@@ -229,7 +238,7 @@ function Szene(p: BuehneProps): React.JSX.Element {
     lauf.current?.wurf?.verwerfen();
     const ank = ankunftsZeit(w.eingabe);
     let neuerWurf: Wurf;
-    try { neuerWurf = new Wurf(w.eingabe, w.vorher); } catch { props.current.onPanne?.('Physikfehler'); return; }
+    try { neuerWurf = new Wurf(w.eingabe, w.vorher); } catch { props.current.onPanne?.(PANNE.physik()); return; }
     // Während der Eröffnungsfahrt wartet der Wurf (auch der eines Bots), bis sie vorbei ist.
     introStarten(uhr.current);
     const los = Math.max(uhr.current, (intro.current ?? uhr.current) + INTRO);
@@ -271,7 +280,7 @@ function Szene(p: BuehneProps): React.JSX.Element {
         while (!L0.wurf.fertig && performance.now() - start < 5) L0.wurf.rechne(12);
       } catch {
         // Physik gescheitert: melden, die Ansicht beendet den Wurf ohne Bild.
-        L0.wurf.verwerfen(); lauf.current = null; pr.onPanne?.('Physikfehler'); return;
+        L0.wurf.verwerfen(); lauf.current = null; pr.onPanne?.(PANNE.physik()); return;
       }
       if (L0.wurf.fertig) {
         const a = L0.wurf.aufnahme();

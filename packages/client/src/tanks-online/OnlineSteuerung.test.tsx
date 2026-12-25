@@ -4,9 +4,11 @@ import {
   fireEvent,
   render,
   screen,
+  within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { ArtiPrivat } from '@brauweg/broremote-kern';
+import { setzeSprachwahl } from '../i18n';
 import { OnlineSteuerung } from './OnlineSteuerung';
 const arti = (extra: Partial<ArtiPrivat> = {}): ArtiPrivat => ({
   phase: 'zielen',
@@ -31,6 +33,7 @@ const arti = (extra: Partial<ArtiPrivat> = {}): ArtiPrivat => ({
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
   cleanup();
+  setzeSprachwahl('de');
   vi.useRealTimers();
 });
 it('feuert genau einmal mit den zuletzt gewählten Werten und der Zugnummer', () => {
@@ -64,6 +67,14 @@ it('bei Abbruch der Verbindung sind Eingaben gesperrt; Fahren stoppt bei Loslass
   rerender(<OnlineSteuerung arti={arti()} verbunden={false} senden={senden} />);
   expect(screen.getByRole('button', { name: 'Festlegen' })).toBeDisabled();
   expect(screen.getByRole('button', { name: 'Winkel +1' })).toBeDisabled();
+});
+it('nennt die Waffen auf Englisch', () => {
+  setzeSprachwahl('en');
+  render(<OnlineSteuerung arti={arti()} verbunden senden={vi.fn()} />);
+  const waffen = within(screen.getByRole('group', { name: 'Weapons' })).getAllByRole('button');
+  expect(waffen.map((w) => [w.title, w.getAttribute('aria-label')])).toEqual(
+    ['Snowball', 'Herring Fan', 'Rumble Barrel'].map((name) => [name, name]),
+  );
 });
 it('fremde Züge und verbrauchte Items sind nicht bedienbar', () => {
   const senden = vi.fn();

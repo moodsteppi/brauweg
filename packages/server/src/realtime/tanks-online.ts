@@ -4,6 +4,7 @@ import type { Duplex } from 'node:stream';
 import { WebSocketServer, WebSocket } from 'ws';
 import { TanksOnlineRaum } from '@brauweg/broremote-kern/tanks/online';
 import type { TanksEingabe } from '@brauweg/broremote-kern/tanks/partie';
+import { Absage } from './absage.js';
 import { herkunftErlaubt } from './ws-herkunft.js';
 
 type Raum = {
@@ -70,6 +71,7 @@ export class TanksOnlineGateway {
             this.senden(ws, {
               art: 'fehler',
               text: 'Die Arena wurde geschlossen.',
+              grund: 'geschlossen',
               fatal: true,
             });
             ws.close();
@@ -119,7 +121,8 @@ export class TanksOnlineGateway {
   }
   private neuerRaum(offen: boolean): Raum {
     if (this.raeume.size >= 60)
-      throw Error(
+      throw new Absage(
+        'belegt',
         'Alle Arenen sind gerade belegt. Versuche es gleich noch einmal.',
       );
     let code: string;
@@ -192,14 +195,14 @@ export class TanksOnlineGateway {
         }
         if (!raum) {
           if (n.version !== 1)
-            throw Error('Bitte öffne BroTanks Online erneut.');
+            throw new Absage('veraltet', 'Bitte öffne BroTanks Online erneut.');
           let r: Raum | undefined;
           if (n.art === 'weiter') {
             r = this.raeume.get(String(n.code));
             token = String(n.token);
             id = r?.tokens.get(token) ?? '';
             if (!r || !id || !r.kern.spieler.some((p) => p.id === id))
-              throw Error('Diese Partie ist nicht mehr verfügbar.');
+              throw new Absage('vorbei', 'Diese Partie ist nicht mehr verfügbar.');
             r.leitungen.get(id)?.close();
           } else {
             if (!['online', 'privat', 'beitreten'].includes(n.art))
@@ -207,7 +210,7 @@ export class TanksOnlineGateway {
             if (n.art === 'beitreten') {
               r = this.raeume.get(String(n.code).toUpperCase());
               if (!r || r.kern.offen)
-                throw Error('Diese Freundeslobby wurde nicht gefunden.');
+                throw new Absage('raumFehlt', 'Diese Freundeslobby wurde nicht gefunden.');
             } else if (n.art === 'online')
               r = [...this.raeume.values()].find(
                 (r) =>
@@ -228,7 +231,8 @@ export class TanksOnlineGateway {
                 n.ohneBots === true,
               )
             )
-              throw Error(
+              throw new Absage(
+                'voll',
                 'Diese Lobby ist voll oder die Partie läuft bereits.',
               );
             r.tokens.set(token, id);
@@ -264,6 +268,7 @@ export class TanksOnlineGateway {
             this.senden(ws, {
               art: 'fehler',
               text: 'Zum Start müssen mindestens zwei Spieler verbunden sein oder Bots erlaubt werden.',
+              grund: 'zuWenige',
             });
           this.verteilen(raum);
           return;
@@ -274,6 +279,7 @@ export class TanksOnlineGateway {
         this.senden(ws, {
           art: 'fehler',
           text: e instanceof Error ? e.message : 'Bitte versuche es erneut.',
+          ...(e instanceof Absage ? { grund: e.grund } : {}),
           fatal: !raum,
         });
         if (!raum) ws.close(1008);

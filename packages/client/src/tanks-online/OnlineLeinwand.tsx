@@ -7,6 +7,7 @@ import {
 import { flugNachrechnen, flugZeit } from '../broremote/brotanks/abspiel';
 import { zeichneBuehne, type Effekt } from '../broremote/brotanks/zeichnen';
 import type { OnlineStand } from '@brauweg/broremote-kern/tanks/online';
+import { wort } from './text';
 export function OnlineLeinwand({
   partie,
   ich,
@@ -96,7 +97,7 @@ export function OnlineLeinwand({
     <canvas
       ref={canvas}
       className="to-leinwand"
-      aria-label="BroTanks Spielfeld"
+      aria-label={wort('BroTanks Spielfeld', 'BroTanks battlefield')}
     />
   );
 }

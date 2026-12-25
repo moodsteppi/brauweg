@@ -13,6 +13,8 @@ import { useEffect, useRef, useState } from 'react';
 import type { WurfEingabe } from '@brauweg/game-kegeln/bahn';
 import { startAus, wischAuswerten, type Punkt } from './wisch';
 import { pcZoom } from '../../pc-gross';
+import { t } from '../../i18n';
+import { mitFett } from './fett';
 
 export interface ZielenProps {
   aktiv: boolean;
@@ -40,10 +42,10 @@ function brumm(ms: number): void {
   try { navigator.vibrate?.(ms); } catch { /* manche Browser werfen ohne Nutzergeste */ }
 }
 
-const HINWEIS: Record<'kurz' | 'langsam' | 'runter', string> = {
-  kurz: 'Länger wischen: von unten bis über die Mitte',
-  langsam: 'Schwungvoller wischen, dann rollt sie',
-  runter: 'Nach oben wischen, Richtung Kegel',
+const HINWEIS: Record<'kurz' | 'langsam' | 'runter', () => string> = {
+  kurz: () => t('kegeln.wisch.kurz'),
+  langsam: () => t('kegeln.wisch.langsam'),
+  runter: () => t('kegeln.wisch.runter'),
 };
 
 export function Zielen({ aktiv, vorgabe, onAendern, onWerfen, controller = false }: ZielenProps): React.JSX.Element {
@@ -95,7 +97,7 @@ export function Zielen({ aktiv, vorgabe, onAendern, onWerfen, controller = false
     setSpur(null);
     if (!aktiv) return;
     const r = wischAuswerten(f.punkte, f.breite, f.hoehe);
-    if (!r.ok) { setHinweis(HINWEIS[r.grund]); return; }
+    if (!r.ok) { setHinweis(HINWEIS[r.grund]()); return; }
     brumm(25);
     if (coach) { coachMerken(); setCoach(false); }
     onWerfen(r.eingabe);
@@ -117,7 +119,7 @@ export function Zielen({ aktiv, vorgabe, onAendern, onWerfen, controller = false
         onPointerCancel={abbrechen}
         onLostPointerCapture={abbrechen}
         role="application"
-        aria-label="Wurffläche: die Kugel nach oben wischen"
+        aria-label={t('kegeln.wisch.flaeche')}
         aria-describedby={aktiv && coach ? 'kg-coach' : undefined}
       >
         {spur && <svg className="kg-wischspur" aria-hidden="true"><polyline points={spur} /></svg>}
@@ -125,12 +127,12 @@ export function Zielen({ aktiv, vorgabe, onAendern, onWerfen, controller = false
           <div className="kg-coach" id="kg-coach" role="note">
             <div className="kg-coach-hand" aria-hidden="true"><span>👆</span></div>
             <ol>
-              <li><b>Wischen</b> nach oben, Richtung Kegel: schneller = fester</li>
-              <li><b>Schräg</b> wischen zielt, wo du aufsetzt, liegt die Kugel</li>
-              <li><b>Im Bogen</b> wischen gibt Drall: Die Kugel dreht ein</li>
+              <li>{mitFett(t('kegeln.coach.wischen'))}</li>
+              <li>{mitFett(t('kegeln.coach.schraeg'))}</li>
+              <li>{mitFett(t('kegeln.coach.bogen'))}</li>
             </ol>
           </div>
-        ) : !spur && aktiv ? <p className="kg-hinweis">{hinweis ?? 'Kugel nach oben wischen'}</p> : null}
+        ) : !spur && aktiv ? <p className="kg-hinweis">{hinweis ?? t('kegeln.wisch.auf')}</p> : null}
       </div>
     </div>
   );
