@@ -1947,7 +1947,7 @@ function Auswertung({
               data-ich={sitz === eigenerSitz || undefined}
               style={{ '--zeile-ab': `${i * 220}ms`, '--sieger-ab': `${schlussAb}ms` } as React.CSSProperties}
             >
-              <span className="poker-auswertung-name">{namenVon(sitz)}</span>
+              <span className="poker-auswertung-name" data-du={sitz === eigenerSitz ? t('poker.auswertung.du') : undefined}>{namenVon(sitz)}</span>
               <span className="poker-auswertung-karten">
                 {(ergebnis.gezeigt[sitz] ?? []).map((karte) => (
                   <span key={karte.id} data-gewertet={gewertet.has(karte.id) && siegerKarten.has(karte.id) ? true : undefined}>

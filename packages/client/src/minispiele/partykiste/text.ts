@@ -11,13 +11,21 @@
  * jemand die Seite neu lädt.
  */
 
-import { aktiveSprache, t } from '../../i18n';
+import { aktiveSprache, hatText, t } from '../../i18n';
 
 /** Text zum Schlüssel `partykiste.ui.<key>`, `{name}` durch die Werte ersetzt. */
 export function tz(key: string, werte: Record<string, string | number> = {}): string {
   return t(`partykiste.ui.${key}`).replace(/\{(\w+)\}/g, (ganz, name: string) =>
     name in werte ? String(werte[name]) : ganz,
   );
+}
+
+/**
+ * Text zu etwas, das der Server auf Deutsch mitschickt. Kennt dieser Client
+ * den Schlüssel noch nicht (neue Karte, alte App), bleibt das Wort des Servers.
+ */
+export function tzOder(key: string, vomServer: string): string {
+  return hatText(`partykiste.ui.${key}`) ? tz(key) : vomServer;
 }
 
 /**

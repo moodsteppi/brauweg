@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { CanvasTexture, type Sprite, SRGBColorSpace } from 'three';
 
+import { aktiveSprache } from '../../../i18n';
 import { ZUSTAENDE, type Zustand } from '../kern/faehigkeiten';
 import { type Einheit, PINGUIN, type Welt, istHeld, zustaende } from '../kern/welt';
 import { zeige } from './sichtbar';
@@ -82,7 +83,8 @@ export function Zustandsschilder({ welt }: { welt: WeltRef }): React.JSX.Element
       const liste = e && !e.tot && zeige(w, e) ? zustaende(e) : [];
       s.visible = liste.length > 0;
       if (!e || liste.length === 0) continue;
-      const stand = liste.join(',');
+      // Die Sprache gehört dazu: Das Schild ist gemalt und bliebe nach einem Wechsel sonst in der alten stehen.
+      const stand = `${aktiveSprache()}:${liste.join(',')}`;
       const b = bilder[i]!;
       if (b.stand !== stand) {
         b.stand = stand;

@@ -28,7 +28,16 @@ const FEST = /^(greifen|fehlgriff|klopfen)/;
 /** So schnell gleitet die gezeigte Hand ihrem Ort nach (m/s); etwas flinker als im Kern, damit sie nie hinterherhinkt. */
 const HANDWEG = ALIEN.handTempo * 1.2;
 
-export const hoeheUnter = (p: Punkt, gebaut: readonly Flaeche[] = []): number => { const f = obersteFlaeche(p.x, p.z, gebaut); return f ? hoeheAuf(f, p.x, p.z) : 0; };
+/**
+ * Wer knapp neben ein Bauwerk zeigt, dem setzt der Kern die Hand genau auf dessen Kante. Im Bild gleitet sie dorthin und kommt
+ * ein Haar daneben an; ohne diesen Rand (m) fiele sie dort auf den Boden und die Finger steckten unter Dach oder Rampe.
+ */
+const KANTE = 0.03;
+
+export function hoeheUnter(p: Punkt, gebaut: readonly Flaeche[] = []): number {
+  const breiter = gebaut.map((g) => ({ ...g, b: g.b + 2 * KANTE, t: g.t + 2 * KANTE })), f = obersteFlaeche(p.x, p.z, breiter);
+  return f ? hoeheAuf(f, p.x, p.z) : 0;
+}
 
 export class Alienfuehrung {
   private ist = 'frei';
@@ -60,7 +69,7 @@ export class Alienfuehrung {
     for (const [id, bis] of this.faellt) if (this.uhr >= bis) this.faellt.delete(id);
     this.stellePflicht(a);
     const soll = gesteAus(a), p = { x: hand.x, y: hoeheUnter(hand, gebaut), z: hand.z };
-    if (soll !== this.ist) this.wechsle(a, soll, zeit, p);
+    if (soll !== this.ist) this.wechsle(a, soll, zeit, p, gebaut);
     if (soll === 'fort') { this.ort = null; return; }
     this.gesten.fuehren(p);
     // Beim Zupacken und Danebengreifen bleibt die Hand, wo sie zugriff, auch wenn der Finger längst weiter ist.
@@ -88,7 +97,7 @@ export class Alienfuehrung {
     this.alien.pflicht(a.pflicht && { stufe: a.pflicht.stufe, spiel: a.pflicht.spiel, seit: mitten && stufe === 'weg' ? 5 : 0 });
   }
 
-  private wechsle(a: AlienSicht, soll: string, zeit: number, p: { x: number; y: number; z: number }): void {
+  private wechsle(a: AlienSicht, soll: string, zeit: number, p: Punkt3, gebaut: readonly Flaeche[]): void {
     const { gesten: g, buehne } = this, [war, nr] = this.ist.split(':'), id = Number(nr);
     this.ist = soll;
     if (war === 'abreissen') { if (buehne.bauwerk(id)) g.loslassen(); else g.fortschritt(1); }
@@ -109,8 +118,10 @@ export class Alienfuehrung {
       }
       case 'klopfen': g.klopfen({ ...a.klopft! }, { dauer: KLOPFEN.anlauf, radius: KLOPFEN.umkreis, seit: Math.max(0, zeit - a.klopft!.seit) }); break;
       case 'abreissen': {
-        const b = buehne.bauwerk(a.reisst!.bauwerk) ?? p;
-        g.abreissen({ x: b.x, y: b.y + 1, z: b.z }, { boden: b.y });
+        const nr = a.reisst!.bauwerk, b = buehne.bauwerk(nr) ?? p;
+        // Einen Meter über dem Fuß sind bei Leiter und Korb Sprossen und Rand. Dach und Rampe liegen höher: Die packt sie von oben, wo man hinzeigt.
+        const vonOben = gebaut.some((f) => f.bauwerk === nr && (f.deckt || f.schraege));
+        g.abreissen(vonOben ? { x: p.x, y: p.y + 0.1, z: p.z } : { x: b.x, y: b.y + 1, z: b.z }, { boden: vonOben ? p.y : b.y });
         break;
       }
       case 'mensch': { const f = buehne.figur(a.traegt!.art === 'mensch' ? a.traegt!.id : -1); if (f) g.tragen(f); else this.ist = 'frei'; break; }

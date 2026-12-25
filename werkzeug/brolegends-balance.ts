@@ -5,7 +5,10 @@
  * wählen im Draft und kaufen nach ihrer Bauliste. Gezählt wird, wer gewinnt — nach Hauptelement am Ende, nach
  * Fähigkeit und nach Meisterstück in der Tasche. Paarungen, in denen beide dasselbe haben, zählen nicht mit.
  *
- *   npx tsx werkzeug/brolegends-balance.ts [Runden] [erste Saat]
+ *   npx vite-node werkzeug/brolegends-balance.ts [Runden] [erste Saat]
+ *
+ * `vite-node` statt `tsx`: Der Kern holt seine Texte aus dem Wörterbuch, und das sammelt seine Dateien mit
+ * `import.meta.glob` — das kennt nur Vite.
  *
  * Die Zahl misst auch, wie gut der **Bot** ein Element spielt — gegen Menschen ist nichts gemessen.
  */

@@ -5,8 +5,11 @@
  * Draft, Händler, Übersicht und die Knöpfe im Spiel nehmen dasselbe.
  */
 
+import { t } from '../../i18n';
+import { tf } from '../../i18n/einsetzen';
 import { type Faehigkeit, RANG_MAX, beschreibe, reichweiteWort, wirkzeitWort } from './kern/faehigkeiten';
-import { type Gegenstand, WERT_INFO, WERT_REIHE } from './kern/laden';
+import { type Gegenstand, WERT_INFO, WERT_REIHE, plusWert } from './kern/laden';
+import { ziffern } from './kern/texte';
 import { zahlart } from './kern/wirkarten';
 
 export interface Markenwert {
@@ -17,13 +20,14 @@ export interface Markenwert {
   farbe?: string;
 }
 
-const zahl = (x: number): string => String(Math.round(x * 10) / 10).replace('.', ',');
-const reihe = (werte: readonly number[], einheit = ''): string => werte.map((x) => zahl(x)).join(' / ') + einheit;
+const zahl = (x: number): string => ziffern(Math.round(x * 10) / 10);
+const reihe = (werte: readonly number[]): string => werte.map((x) => zahl(x)).join(' / ');
 
+/** Funktionen statt fester Wörter: Die Tabelle entsteht beim Laden, die Sprache kann danach wechseln. */
 const ZAHL = {
-  schaden: { zeichen: 'funken', name: 'Schaden', farbe: '#ffb37a', nach: '' },
-  jeSekunde: { zeichen: 'funken', name: 'Schaden je Sekunde', farbe: '#ffb37a', nach: '/s' },
-  heilung: { zeichen: 'wa-heilung', name: 'Heilung', farbe: '#7dff9c', nach: '' },
+  schaden: { zeichen: 'funken', farbe: '#ffb37a', name: () => t('brolegends.kern.karte.schaden'), jeRang: (werte: string) => tf('brolegends.kern.karte.schadenJeRang', { werte }) },
+  jeSekunde: { zeichen: 'funken', farbe: '#ffb37a', name: () => t('brolegends.kern.karte.jeSekunde'), jeRang: (werte: string) => tf('brolegends.kern.karte.jeSekundeJeRang', { werte }) },
+  heilung: { zeichen: 'wa-heilung', farbe: '#7dff9c', name: () => t('brolegends.kern.karte.heilung'), jeRang: (werte: string) => tf('brolegends.kern.karte.heilungJeRang', { werte }) },
 } as const;
 
 /**
@@ -36,21 +40,37 @@ export function faehigkeitWerte(f: Faehigkeit, rang: number, abkling?: number): 
   const art = zahlart(f);
   if (art !== 'keine') {
     const z = ZAHL[art];
-    marken.push({ zeichen: z.zeichen, wert: `${zahl(f.schaden[i]!)}${z.nach}`, name: z.name, text: `Je Rang: ${reihe(f.schaden)}`, farbe: z.farbe });
+    const n = zahl(f.schaden[i]!);
+    marken.push({ zeichen: z.zeichen, wert: art === 'jeSekunde' ? tf('brolegends.kern.karte.zahlJeSekunde', { n }) : n, name: z.name(), text: tf('brolegends.kern.karte.jeRang', { werte: reihe(f.schaden) }), farbe: z.farbe });
   }
-  marken.push({ zeichen: 'sanduhr', wert: `${zahl(abkling ?? f.abkling[i]!)} s`, name: 'Abklingzeit', text: `Je Rang: ${reihe(f.abkling, ' s')}${abkling !== undefined ? '\nMit deinem Fähigkeitstempo gerechnet.' : ''}`, farbe: '#9fd0ff' });
-  marken.push({ zeichen: 'uhr', wert: f.wirkzeit <= 0 ? 'sofort' : `${zahl(f.wirkzeit)} s`, name: 'Wirkzeit', text: f.wirkzeit <= 0 ? 'Wirkt sofort.' : `So lange holst du aus, bevor sie wirkt${f.imLauf ? ' — du läufst dabei weiter' : ' — du stehst dabei'}.`, farbe: '#d9c7ff' });
+  const jeRang = tf('brolegends.kern.karte.jeRangSekunden', { werte: reihe(f.abkling) });
+  marken.push({
+    zeichen: 'sanduhr',
+    wert: tf('brolegends.kern.sekunden', { n: zahl(abkling ?? f.abkling[i]!) }),
+    name: t('brolegends.kern.karte.abklingzeit'),
+    text: abkling !== undefined ? `${jeRang}\n${t('brolegends.kern.karte.mitTempo')}` : jeRang,
+    farbe: '#9fd0ff',
+  });
+  const sofort = f.wirkzeit <= 0;
+  marken.push({
+    zeichen: 'uhr',
+    wert: sofort ? t('brolegends.kern.sofort') : tf('brolegends.kern.sekunden', { n: zahl(f.wirkzeit) }),
+    name: t('brolegends.kern.karte.wirkzeit'),
+    text: sofort ? t('brolegends.kern.karte.wirktSofort') : f.imLauf ? t('brolegends.kern.karte.ausholenLauf') : t('brolegends.kern.karte.ausholenSteht'),
+    farbe: '#d9c7ff',
+  });
   const r = f.zielart === 'sofort' ? f.radius : f.reichweite;
-  marken.push({ zeichen: 'weite', wert: r <= 0 ? 'selbst' : `${zahl(r)} m`, name: 'Reichweite', text: reichweiteWort(f), farbe: '#b6f08a' });
+  marken.push({ zeichen: 'weite', wert: r <= 0 ? t('brolegends.kern.karte.selbst') : tf('brolegends.kern.meter', { n: zahl(r) }), name: t('brolegends.kern.karte.reichweite'), text: reichweiteWort(f), farbe: '#b6f08a' });
   return marken;
 }
 
 /** Der Hinweis einer Fähigkeit: der ganze Satz auf `rang`, darunter die Zahlen je Rang. */
 export function faehigkeitTipp(f: Faehigkeit, rang: number): string {
   const zeilen = [beschreibe(f, Math.max(1, rang)), ''];
-  if (zahlart(f) !== 'keine') zeilen.push(`${ZAHL[zahlart(f) as keyof typeof ZAHL].name} je Rang: ${reihe(f.schaden)}`);
-  zeilen.push(`Abklingzeit je Rang: ${reihe(f.abkling, ' s')}`);
-  zeilen.push(`Reichweite: ${reichweiteWort(f)} · ${wirkzeitWort(f)}`);
+  const art = zahlart(f);
+  if (art !== 'keine') zeilen.push(ZAHL[art].jeRang(reihe(f.schaden)));
+  zeilen.push(tf('brolegends.kern.karte.abklingJeRang', { werte: reihe(f.abkling) }));
+  zeilen.push(tf('brolegends.kern.karte.reichweiteZeile', { weite: reichweiteWort(f), wirkzeit: wirkzeitWort(f) }));
   return zeilen.join('\n');
 }
 
@@ -58,7 +78,7 @@ export function faehigkeitTipp(f: Faehigkeit, rang: number): string {
 export function gegenstandMarken(g: Gegenstand): Markenwert[] {
   return WERT_REIHE.filter((k) => g.werte[k]).map((k) => ({
     zeichen: WERT_INFO[k].zeichen,
-    wert: `+${zahl(g.werte[k]!)}${WERT_INFO[k].prozent ? ' %' : ''}`,
+    wert: plusWert(k, zahl(g.werte[k]!)),
     name: WERT_INFO[k].name,
     text: WERT_INFO[k].text,
   }));
@@ -69,8 +89,8 @@ export function gegenstandTipp(g: Gegenstand): string {
   const zeilen: string[] = [];
   const werte = gegenstandMarken(g).map((m) => `${m.wert} ${m.name}`);
   if (werte.length > 0) zeilen.push(werte.join(' · '));
-  if (g.passiv) zeilen.push(`Passiv — ${g.passiv.name}: ${g.passiv.text}`);
-  if (g.aktiv) zeilen.push(`Auslösen — ${g.aktiv.name} (${zahl(g.aktiv.abkling)} s): ${g.aktiv.text}`);
+  if (g.passiv) zeilen.push(tf('brolegends.kern.karte.passiv', { name: g.passiv.name, text: g.passiv.text }));
+  if (g.aktiv) zeilen.push(tf('brolegends.kern.karte.ausloesen', { name: g.aktiv.name, n: zahl(g.aktiv.abkling), text: g.aktiv.text }));
   if (zeilen.length === 0) zeilen.push(g.wozu);
   return zeilen.join('\n\n');
 }

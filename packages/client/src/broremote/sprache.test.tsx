@@ -1,10 +1,10 @@
 /**
  * BroRemote auf Englisch: Jede Ansicht dieses Bereichs einmal aufrufen und nach deutschen Resten absuchen.
- * BroTanks hat eine eigene Probe (brotanks/sprache.test.tsx); die Controller am Fernseher (kart/PadBeitritt) gehören nicht dazu.
+ * BroTanks, die Bühne von Bro Building Battle und das Kartrennen haben eigene Proben (sprache.test.tsx in brotanks/, building/ und kart/).
  */
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { BauPrivat, RaumSicht, Spieler } from '@brauweg/broremote-kern';
+import { ABSAGEN, type Absage, type BauPrivat, type RaumSicht, type Spieler } from '@brauweg/broremote-kern';
 import { FAHIGKEITEN, FORMEN, FORM_NAMEN, MODI, type BauModus, type BauZauber } from '@brauweg/building-kern';
 import { setzeSprachwahl } from '../i18n';
 import type { SitzungsEreignisse } from './transport';
@@ -24,6 +24,7 @@ vi.mock('./transport', () => ({
 import { BroRemote } from './BroRemote';
 import { formName, itemText, modusText } from './building/texte';
 import { BRO_SPIELE, spielName } from './spiele';
+import { absageText } from './texte';
 
 const DEUTSCH = /[äöüß„]|\b(du|dein|deine|euer|eure|der|das|ein|eine|und|oder|mit|auf|ist|noch|nicht|nur|bitte|warte|wartet|bereit|verbindung|verbinden|verlassen|starten|spiel|spieler|runde|platz|punkte|auswahl|zahl|teil|teile|turm|gegner|links|rechts|drehen|fallen|handy|handys|einladung|einladungslink)\b/i;
 /** Alles, was ein Mensch auf der Seite lesen oder vorgelesen bekommen kann. */
@@ -41,6 +42,7 @@ function istEnglisch(): void {
   // Ein Schlüssel ohne Text stünde roh auf der Seite.
   expect(text).not.toMatch(/\b(broremote|spielart|spielwahl|game|kegeln)\.\w/);
 }
+const GRUENDE = Object.keys(ABSAGEN) as Absage[];
 const knopf = (name: string | RegExp): HTMLElement => screen.getByRole('button', { name });
 const link = (): string => `https://staging.brauweg-spielen.de/broremote#t=relay&r=ABC12345&k=${'a'.repeat(32)}&b=${Date.now() + 600_000}`;
 const anna: Spieler = { id: 'anna', name: 'Anna', farbe: '#80e5cd', verbunden: true, bereit: true };
@@ -95,6 +97,10 @@ describe('auf Deutsch', () => {
     expect(FORMEN.map(formName)).toEqual(FORMEN.map((f) => FORM_NAMEN[f]));
   });
 
+  it('steht jede Absage wortgleich zum Raum im Wörterbuch', () => {
+    for (const grund of GRUENDE) expect(absageText({ grund, text: 'ohne Eintrag' })).toBe(ABSAGEN[grund]);
+  });
+
   it('heißen die Spiele wie bisher', () => {
     expect(BRO_SPIELE.map((g) => spielName(g.id))).toEqual(['Bro Building Battle', 'BroTanks', 'Pinguin-Kegeln', 'Pinguin-Kartrennen']);
   });
@@ -102,6 +108,26 @@ describe('auf Deutsch', () => {
 
 describe('auf Englisch', () => {
   beforeEach(() => setzeSprachwahl('en'));
+
+  it('hat jede Absage des Raums einen englischen Satz', () => {
+    for (const grund of GRUENDE) {
+      const satz = absageText({ grund, text: 'ohne Eintrag' });
+      expect(satz).not.toBe('ohne Eintrag');
+      expect(satz).not.toMatch(DEUTSCH);
+    }
+    // Ein neuerer Server kann einen Grund schicken, den dieses Gerät noch nicht kennt.
+    expect(absageText({ grund: 'neu', text: 'Satz vom Server' })).toBe('Satz vom Server');
+    expect(absageText({ text: 'Satz vom Server' })).toBe('Satz vom Server');
+  });
+
+  it('zeigt das Handy, warum es draußen ist', () => {
+    alsSpieler(raum({ spiel: 'kegeln' }));
+    act(() => draht.e!.nachricht({ art: 'fehler', grund: 'eingabe', text: ABSAGEN.eingabe }));
+    expect(screen.getByRole('alert')).toHaveTextContent('This input does not fit the controller.');
+    act(() => draht.e!.nachricht({ art: 'beendet', grund: 'entfernt', text: ABSAGEN.entfernt }));
+    expect(screen.getByRole('alert')).toHaveTextContent('You were removed from the lobby.');
+    istEnglisch();
+  });
 
   it('folgen Spielnamen und Bauteile der Sprache', () => {
     expect(BRO_SPIELE.map((g) => spielName(g.id))).toEqual(['Bro Building Battle', 'BroTanks', 'Penguin Bowling', 'Penguin Kart Racing']);
@@ -191,7 +217,7 @@ describe('auf Englisch', () => {
     expect(screen.getByText(/Choice: open/)).toBeInTheDocument();
     istEnglisch();
     fireEvent.click(screen.getAllByRole('button', { name: 'Test a private message' })[0]);
-    expect(draht.senden).toHaveBeenLastCalledWith(expect.objectContaining({ daten: expect.objectContaining({ hinweis: 'Hi Anna! Only your controller can see this message.', inventar: ['Star'] }) }));
+    expect(draht.senden).toHaveBeenLastCalledWith(expect.objectContaining({ daten: expect.objectContaining({ hinweis: 'hallo', inventar: ['stern'] }) }));
   });
 
   it('zeigt das Handy Lobby und Verbindungstest', () => {
@@ -201,7 +227,10 @@ describe('auf Englisch', () => {
     expect(knopf("I'm ready")).toBeInTheDocument();
     istEnglisch();
     zeige(raum({ phase: 'test', abschnitt: 2, layout: 'auswahl' }));
-    act(() => draht.e!.nachricht({ art: 'privat', abschnitt: 2, daten: { leben: 3, punkte: 42, amZug: true } }));
+    act(() => draht.e!.nachricht({ art: 'privat', abschnitt: 2, daten: { leben: 3, punkte: 42, amZug: true, hinweis: 'hallo', inventar: ['stern'] } }));
+    // Der große Bildschirm schickt Kennungen, das Handy spricht seine eigene Sprache.
+    expect(screen.getByText('Hi Anna! Only your controller can see this message.')).toBeInTheDocument();
+    expect(screen.getByText('Star', { selector: 'p' })).toBeInTheDocument();
     expect(knopf(/Lightning/)).toBeInTheDocument();
     expect(screen.getByText("♥ 3 · Points 42 · It's your turn")).toBeInTheDocument();
     istEnglisch();
