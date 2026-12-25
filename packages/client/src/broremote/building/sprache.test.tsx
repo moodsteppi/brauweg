@@ -19,7 +19,7 @@ vi.mock('./partie', async (echt) => ({
     aufgeben(id: string): void { buehne.aufgegeben.push(id); }
   },
 }));
-vi.mock('../../api', () => ({ api: { bauStart: vi.fn(), bauErgebnis: vi.fn() } }));
+vi.mock('../../api', async original => ({ ApiError: (await original<typeof import('../../api')>()).ApiError, api: { bauStart: vi.fn(), bauErgebnis: vi.fn() } }));
 import { api } from '../../api';
 import BauArena from './BauArena';
 import { BauWertung } from './BauWertung';
