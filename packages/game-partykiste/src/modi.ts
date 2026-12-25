@@ -408,6 +408,28 @@ export function folgeVon(partie: {
 }
 
 /**
+ * Die Reihe derer, von denen je Runde nur EINER dran ist („10 Sekunden",
+ * Wellenlaenge): die Kandidaten, im Team-Abend im Wechsel der Lager, sonst
+ * wie uebergeben nach Sitz.
+ *
+ * Bewusst NICHT `folgeVon`: Dort wechselt das Anfangslager mit jeder Runde.
+ * Eine Reihe, die UEBER die Runden laeuft, muss stehen bleiben — sonst zeigt
+ * dieselbe Stelle jede Runde auf einen anderen, und einer kaeme doppelt dran,
+ * ein anderer gar nicht. Deshalb immer die Folge der Runde 0.
+ *
+ * Erst filtern, dann mischen: Ein Bot, den man erst aus der fertigen Folge
+ * striche, liesse zwei aus demselben Lager nebeneinander stehen.
+ */
+export function sprecherFolge(
+  lager: readonly number[] | null | undefined,
+  kandidaten: readonly number[],
+): readonly number[] {
+  const dabei = new Set(kandidaten);
+  /* -1 ist kein Lager: Wer nicht in Frage kommt, faellt aus beiden heraus. */
+  return reihumFolge(lager?.map((l, sitz) => (dabei.has(sitz) ? l : -1)), 0) ?? kandidaten;
+}
+
+/**
  * Welche Sitze der Oeffner gerade ins andere Lager setzen darf: jeder, nur
  * nicht der letzte Anwesende eines Lagers. Ein Lager ohne einen einzigen
  * Anwesenden spielt nicht mit, sondern nur noch Punkte ab.
