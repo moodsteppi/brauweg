@@ -1,8 +1,10 @@
 /**
- * Misst den Ausgleich der Fangjagd: Bots gegen Bots, je Besetzung und Stärke. Aufruf nach dem Bauen:
- * `node dist/test/jagd-ausgleich-simulation.js [Runden] [--menschen 1,2,3] [--staerke leicht,mittel,schwer] [--alien schwer]
+ * Misst den Ausgleich der Fangjagd: Bots gegen Bots, je Besetzung. Aufruf nach dem Bauen:
+ * `node dist/test/jagd-ausgleich-simulation.js [Runden] [--menschen 1,2,3] [--staerke mittel] [--alien schwer]
  *  [--faeden 6] [--ab 1] [--setze '{"JAGD.geduld":4,"DURCHGANG.aufdruecken":6}']`.
  *
+ * Ohne `--staerke` nur mittel, denn im Spiel laufen Bots immer auf mittel. `--staerke leicht,mittel,schwer` rechnet alle drei;
+ *   der Ausgleich von leicht und schwer ruht, bis es eine Schwierigkeitswahl gibt.
  * `--setze` ändert Zahlen aus werte.ts und bots/werte.ts nur für diesen Lauf: So lassen sich Varianten nebeneinander messen,
  *   ohne den Quelltext anzufassen. `--ab` ist der erste Startwert; wer mit ihm eingestellt hat, prüft mit einem anderen nach.
  * Kein Test: Die Zahlen gehören zum Ausbalancieren.
@@ -26,6 +28,8 @@ interface Befund {
   sieg: boolean;
   grund: Endgrund;
   dauer: number;
+  /** Prozessorzeit dieser Runde in ms, ohne das Warten auf andere Fäden. */
+  rechenzeit: number;
   /** Wie oft jemand durch diesen Durchgang kam, je Nummer. */
   durch: number[];
   /** Wie viele Ausgänge aufgedrückt wurden. */
@@ -54,8 +58,11 @@ interface Befund {
 }
 
 const { DT } = WERTE;
+/** Kürzer soll eine Runde nicht sein, in Sekunden. */
+const KURZ = 60;
 
 function spiele(a: Auftrag): Befund {
+  const beginn = process.threadCpuUsage();
   const r = runde(a.menschen, a.startwert, true), { welt } = r;
   const innen = r as unknown as { bots: { teil: Regelteil<BotKontext>; k: BotKontext }[]; gemerkt: { ereignis: Ereignis }[] };
   // Die Runde selbst kennt keine Stärke, sie nimmt immer die mittlere.
@@ -64,7 +71,7 @@ function spiele(a: Auftrag): Befund {
     b.teil.start(b.k);
   }
   const zuletzt = new Map<MenschId, number>();
-  const b: Befund = { auftrag: a, sieg: false, grund: 'zeitUm', dauer: 0, durch: DURCHGAENGE.map(() => 0), aufgedrueckt: 0, ausStart: null, frei: 0, gesehen: 0, geklopft: 0, faenge: 0, griffe: 0, versuche: 0, daneben: 0, ruhe: [], entwischt: 0, fluchten: [], befreiungen: [], rufe: 0, weg: [] };
+  const b: Befund = { auftrag: a, sieg: false, grund: 'zeitUm', dauer: 0, rechenzeit: 0, durch: DURCHGAENGE.map(() => 0), aufgedrueckt: 0, ausStart: null, frei: 0, gesehen: 0, geklopft: 0, faenge: 0, griffe: 0, versuche: 0, daneben: 0, ruhe: [], entwischt: 0, fluchten: [], befreiungen: [], rufe: 0, weg: [] };
   let nr = 0, da = 0, wegSeit: number | null = null;
   while (!r.vorbei) {
     r.schritt();
@@ -95,6 +102,8 @@ function spiele(a: Auftrag): Befund {
   b.sieg = welt.ergebnis!.sieger === 'menschen';
   b.grund = welt.ergebnis!.grund;
   b.dauer = welt.zeit;
+  const verbraucht = process.threadCpuUsage(beginn);
+  b.rechenzeit = (verbraucht.user + verbraucht.system) / 1000;
   return b;
 }
 
@@ -112,9 +121,12 @@ function zeile(name: string, l: Befund[]): void {
   const wegAnteil = weg.reduce((a, b) => a + b, 0) / summe((b) => b.dauer);
   console.log(`\n${name} (${n} Runden)`);
   console.log(`  Menschen gewinnen ${prozent(l.filter((b) => b.sieg).length, n)} ${unsicher(l.filter((b) => b.sieg).length, n)} · Dauer ${mittel(l.map((b) => b.dauer)).toFixed(0)} s · ${gruende}`);
+  const kurz = l.filter((b) => b.dauer < KURZ), kuerzeste = l.reduce((a, b) => (b.dauer < a.dauer ? b : a));
+  const kurzNach = [...new Set(kurz.map((b) => b.grund))].map((g) => `, ${g} ${kurz.filter((b) => b.grund === g).length}`).join('');
+  console.log(`  unter ${KURZ} s ${prozent(kurz.length, n)} ${unsicher(kurz.length, n)} (${kurz.length} Runden${kurzNach}) · kürzeste ${kuerzeste.dauer.toFixed(0)} s (${kuerzeste.grund}, ${kuerzeste.auftrag.menschen} Menschen, Startwert ${kuerzeste.auftrag.startwert}) · Rechenzeit ${mittel(l.map((b) => b.rechenzeit)).toFixed(0)} ms je Runde`);
   console.log(`  je Runde: Griffe ${jeRunde((b) => b.griffe)} · entwischt ${jeRunde((b) => b.entwischt)} · Fänge ${jeRunde((b) => b.faenge)} · Befreiungen ${jeRunde((b) => b.befreiungen.length)} · Ausgänge aufgedrückt ${jeRunde((b) => b.aufgedrueckt)}`);
   console.log(`  Alien: ${jeRunde((b) => b.versuche)} Anläufe je Runde, ${jeRunde((b) => b.daneben)} daneben, einer alle ${mittel(l.flatMap((b) => b.ruhe)).toFixed(1)} s, geklopft ${jeRunde((b) => b.geklopft)}; sieht freie Menschen ${prozent(summe((b) => b.gesehen), summe((b) => b.frei)).trim()} der Zeit`);
-  console.log(`  weg: ${jeRunde((b) => b.rufe)} Rufe, je Mal ${mittel(weg).toFixed(1)} s, ${prozent(wegAnteil, 1).trim()} der Zeit · Fluchten dabei ${prozent(fluchten.filter((f) => f.weg).length, fluchten.length).trim()} von ${fluchten.length} · Befreiungen dabei ${prozent(frei.filter(Boolean).length, frei.length).trim()} von ${frei.length}`);
+  console.log(`  weg: ${jeRunde((b) => b.rufe)} Rufe, je Mal ${mittel(weg).toFixed(1)} s, ${prozent(wegAnteil, 1).trim()} der Zeit · Fluchten dabei ${prozent(fluchten.filter((f) => f.weg).length, fluchten.length).trim()} ${unsicher(fluchten.filter((f) => f.weg).length, fluchten.length)} von ${fluchten.length} · Befreiungen dabei ${prozent(frei.filter(Boolean).length, frei.length).trim()} von ${frei.length}`);
   const erste = l.flatMap((b) => (b.ausStart === null ? [] : [b.ausStart])), breit = (t: string): string => t.padStart(10);
   console.log(`  aus dem Startraum nach ${mittel(erste).toFixed(0)} s`);
   console.log(`  ${'Durchgang'.padEnd(14)}${DURCHGAENGE.map((d) => breit(d.art)).join('')}`);
@@ -143,7 +155,7 @@ if (!isMainThread) {
   setPriority(constants.priority.PRIORITY_BELOW_NORMAL);
   const wahl = (name: string, sonst: string): string => { const i = process.argv.indexOf(`--${name}`); return i < 0 ? sonst : process.argv[i + 1]!; };
   const anzahl = Number(process.argv[2] ?? 100), ab = Number(wahl('ab', '1')), zahlen = JSON.parse(wahl('setze', '{}')) as Record<string, unknown>;
-  const besetzungen = wahl('menschen', '1,2,3').split(',').map((s) => Number(s) as Menschenzahl), staerken = wahl('staerke', 'leicht,mittel,schwer').split(',') as Staerke[];
+  const besetzungen = wahl('menschen', '1,2,3').split(',').map((s) => Number(s) as Menschenzahl), staerken = wahl('staerke', 'mittel').split(',') as Staerke[];
   setze(zahlen);
   const auftraege: Auftrag[] = [];
   for (let i = 0; i < anzahl; i++) for (const staerke of staerken) for (const menschen of besetzungen) auftraege.push({ menschen, staerke, alien: wahl('alien', staerke) as Staerke, startwert: ab + i });

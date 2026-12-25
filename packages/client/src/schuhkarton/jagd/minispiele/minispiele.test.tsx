@@ -249,6 +249,11 @@ describe('Rahmen', () => {
     }
     const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'minispiele.css'), 'utf8');
     expect(css).toMatch(/\.skm-kante \{[^}]*pointer-events: none/);
+    // Die Stufen dauern länger als das Blättern. Liegt das Blatt schon oder noch flach, ist die Kante weg; sie läuft genau mit dem Blatt.
+    expect(css).toMatch(/\.skm-kante \{[^}]*visibility: hidden/);
+    expect(css).toMatch(/@keyframes skm-kante \{ from \{ visibility: hidden; \}.* to \{ visibility: hidden; \} \}/);
+    const uhr = (stufe: string, was: string): string | undefined => new RegExp(`data-stufe='${stufe}'\\] \\.skm-${was} \\{ animation: skm-\\w+ ([\\d.]+s) .*(calc\\(.*?s\\))`).exec(css)?.slice(1).join(' ');
+    for (const stufe of ['geht', 'kommt']) { expect(uhr(stufe, 'kante')).toBeTruthy(); expect(uhr(stufe, 'kante')).toBe(uhr(stufe, 'seite')); }
     // Ein Rand an der Seite, auch ein durchsichtiger, verschmälert das Spiel und zeigt rechts den Hintergrund.
     for (const [, regel] of css.matchAll(/\.skm-seite \{([^}]*)\}/g)) expect(regel).not.toMatch(/border/);
   });

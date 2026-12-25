@@ -76,15 +76,25 @@ const WELLE_AB = 5;
 const WELLE_TAKT = 25;
 /** Sichtweite der Vasallen: so weit entfernt lassen sie sich vom Weg ablenken. */
 const SICHT = 7.5;
-const YETI_DAUER = 45;
+/**
+ * Was ein erlegtes Monster bringt: Die Robbe heilt um diesen Anteil des vollen Lebens, der Yeti stärkt den
+ * Auto-Angriff für `dauer` Sekunden, jeder Drache bringt bleibend `anteil` mehr Schaden und Leben, höchstens
+ * `hoechstens`-mal. Das Regelwerk und die Übersicht füllen ihre Sätze hieraus (`karteninfo.ts`): Wer hier nachstellt,
+ * ändert die Erklärung in jeder Sprache mit.
+ */
+export const BEUTE = {
+  robbe: { heilung: 0.15 },
+  yeti: { dauer: 45, faktor: 1.2 },
+  drache: { anteil: 0.1, hoechstens: 3 },
+} as const;
 /** Kombos: so viel mehr Schaden macht die zweite Fähigkeit auf ein markiertes Ziel. */
 export const KOMBO = { blitzAufGeladen: 1.6, eisAufGefroren: 1.35, angriffAufBrennend: 1.25 } as const;
-const FEUER_DAUER = 4;
-const WAND_DAUER = 30;
+export const FEUER_DAUER = 4;
+export const WAND_DAUER = 30;
 const MAUER_DICKE = 0.7;
-const KAISER_DAUER = 8;
+export const KAISER_DAUER = 8;
 /** So lange hält ein Schild, der nicht an eine Verwandlung gebunden ist (Bambussnack). */
-const SCHILD_DAUER = 4;
+export const SCHILD_DAUER = 4;
 /** Galopp: so viel schneller läuft die Giraffe, solange er wirkt. */
 export const EILE_FAKTOR = 1.4;
 /** Mahlstrom: so schnell zieht er zur Mitte (m/s) — langsamer als ein Verlangsamter läuft, heraus kommt man also. */
@@ -99,7 +109,7 @@ const SCHWUNG_COS = Math.cos((65 * Math.PI) / 180);
 /** Zustände: so viel weniger teilt ein Schwacher aus, so viel mehr steckt ein Verwundbarer ein. */
 export const SCHWACH_FAKTOR = 0.7;
 export const WUND_FAKTOR = 1.25;
-const WUND_DAUER = 5;
+export const WUND_DAUER = 5;
 /** Mit gehaltenem Angriffsknopf setzt der Pinguin so weit über seine Reichweite hinaus nach. */
 const NACHSETZEN = 6;
 /**
@@ -251,7 +261,7 @@ export interface Held extends Einheit {
   /** Spiegeleis: so lange prallt die nächste gegnerische Fähigkeit ab; `bannHeil` heilt dabei. */
   bann: number;
   bannHeil: number;
-  /** Drachenfeuer: bleibende Stapel (bis 3). */
+  /** Drachenfeuer: bleibende Stapel (bis `BEUTE.drache.hoechstens`). */
   drache: number;
   /** Für die Übersicht auf Tab (Tom, 14.12.2026): letzte Schläge an Vasallen, leer geräumte Lager, erlegte Drachen, verdiente Münzen ohne den Sold je Sekunde. */
   vasallen: number;
@@ -747,19 +757,22 @@ export const anzahl = (h: Elementtraeger, e: Element): number => zaehleHeld(h)[e
 /** Stufe 0 und Stufe 1 haben dieselben Grundwerte: Der Aufstieg auf 1 bringt die erste Fähigkeit, nicht mehr Leben. */
 const stufenUeberEins = (h: Pick<Held, 'stufe'>): number => Math.max(0, h.stufe - 1);
 
+/** Drachenfeuer: der Faktor auf Schaden und Leben. */
+const drachenfeuer = (h: Pick<Held, 'drache'>): number => 1 + BEUTE.drache.anteil * h.drache;
+
 /** Schaden eines Grundangriffs: der Auto-Angriff (kern/autoangriff.ts), die Stufe, die Tasche und alles, was gerade stärkt. */
 export function heldSchaden(h: Held): number {
   const a = autoVon(h);
   let s = (a?.schaden ?? PINGUIN.schaden) + (a?.schadenJeStufe ?? PINGUIN.schadenJeStufe) * stufenUeberEins(h) + heldWerte(h).angriff;
-  s *= 1 + 0.1 * h.drache;
-  if (h.yetiUhr > 0) s *= 1.2;
+  s *= drachenfeuer(h);
+  if (h.yetiUhr > 0) s *= BEUTE.yeti.faktor;
   if (h.kaiserUhr > 0) s *= 1.35;
   return s;
 }
 
 export function heldMaxHp(h: Held): number {
   const tier = 1 + BONUS.tier.leben[anzahl(h, 'tier')]! / 100;
-  return Math.round((PINGUIN.hp + PINGUIN.hpJeStufe * stufenUeberEins(h) + heldWerte(h).leben) * (1 + 0.1 * h.drache) * tier);
+  return Math.round((PINGUIN.hp + PINGUIN.hpJeStufe * stufenUeberEins(h) + heldWerte(h).leben) * drachenfeuer(h) * tier);
 }
 
 /** Lauftempo mit Schuhen, Blitz-Bonus und Galopp, ohne Verlangsamung. */
@@ -1109,11 +1122,11 @@ function stirb(w: Welt, e: Einheit, quelle0: number): void {
     lohne(h, LOHN[e.typ]);
     if (e.typ === 'drache') h.drachen += 1;
     else if (w.monster.every((x) => x.lager !== e.lager || x.tot)) h.lager += 1;
-    if (e.typ === 'robbe') h.hp = Math.min(h.maxHp, h.hp + h.maxHp * 0.15);
-    if (e.typ === 'yeti') h.yetiUhr = YETI_DAUER;
+    if (e.typ === 'robbe') h.hp = Math.min(h.maxHp, h.hp + h.maxHp * BEUTE.robbe.heilung);
+    if (e.typ === 'yeti') h.yetiUhr = BEUTE.yeti.dauer;
     if (e.typ === 'drache') {
       for (const x of w.helden) {
-        if (x.team !== team || x.drache >= 3) continue;
+        if (x.team !== team || x.drache >= BEUTE.drache.hoechstens) continue;
         x.drache += 1;
         const neu = heldMaxHp(x);
         if (!x.tot) x.hp += neu - x.maxHp;
@@ -1935,7 +1948,7 @@ function loeseAus(w: Welt, h: Held, platz: number, f: Faehigkeit, wurf: Wurf): b
   const ziel = { x: wurf.zx, z: wurf.zz };
   const nr = faehigkeitNr(f.id);
   const i = Math.max(0, h.rang[platz]! - 1);
-  const schaden = f.schaden[i]! * (1 + 0.1 * h.drache) * (h.kaiserUhr > 0 ? 1.2 : 1) * zauberFaktor(h);
+  const schaden = f.schaden[i]! * drachenfeuer(h) * (h.kaiserUhr > 0 ? 1.2 : 1) * zauberFaktor(h);
   const wert = f.wert[i]!;
   switch (f.id) {
     case 'zap':

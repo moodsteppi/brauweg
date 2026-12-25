@@ -1,7 +1,9 @@
 import { type Aktion, type ManufakturStand, AUFTRAGSABZEICHEN, auftragsangebote, auftragFertig, auftragsSiegel } from '@brauweg/manufaktur-kern';
+import { t } from '../i18n';
+import { tf, tn } from '../i18n/einsetzen';
 import { HbBlatt } from '../screens/HbBlatt';
 import { siegelBild } from './bilder';
-import { kurz } from './zahlen';
+import { kurz, talerText } from './zahlen';
 
 export function AuftraegeBlatt({ stand, onAktion, onSchule, onChronik, onClose }: {
   onSchule: () => void; onChronik: () => void;
@@ -11,43 +13,42 @@ export function AuftraegeBlatt({ stand, onAktion, onSchule, onChronik, onClose }
   const aktiv = buch.aktiv;
   const fertig = auftragFertig(stand);
   const angebote = auftragsangebote(stand);
-  const kunde = angebote.find((a) => a.art === aktiv?.art);
   const siegel = auftragsSiegel(buch.erledigt + 1);
-  return <HbBlatt titel="Auftragsbrett" onClose={onClose}>
+  return <HbBlatt titel={t('manufaktur.brett')} onClose={onClose}>
     <div className="mf-auftraege">
-      <img className="mf-auftrag-hero" src="/manufaktur/auftragsbrett.webp" alt="Ein Pinguin-Postmeister mit versiegelten Kartenlieferungen" />
-      <p className="hb-text">Deine Karten sind gefragt! Wähle einen Kunden. Jeder Verkauf nach der Annahme zählt zum Auftrag - auch während deiner Pause.</p>
-      {aktiv ? <section className="mf-auftrag-karte is-aktiv" aria-label="Laufender Auftrag">
-        <small>{fertig ? 'Lieferung vollständig' : 'In Arbeit'}</small>
-        <h3>{kunde?.titel}</h3>
-        <p>Verkaufter Kartenwert: {kurz(aktiv.geliefert)} / {kurz(aktiv.ziel)} Taler</p>
-        <progress value={aktiv.geliefert} max={aktiv.ziel} aria-label="Lieferfortschritt" />
-        <p>Extra-Prämie: <strong>{kurz(aktiv.belohnung)} Taler</strong>{siegel > 0 && <> + {siegel} Siegel für deine nächste Auszeichnung</>}</p>
+      <img className="mf-auftrag-hero" src="/manufaktur/auftragsbrett.webp" alt={t('manufaktur.brett.bild')} />
+      <p className="hb-text">{t('manufaktur.brett.text')}</p>
+      {aktiv ? <section className="mf-auftrag-karte is-aktiv" aria-label={t('manufaktur.brett.laufend')}>
+        <small>{t(fertig ? 'manufaktur.brett.vollstaendig' : 'manufaktur.brett.inArbeit')}</small>
+        <h3>{t(`manufaktur.kunde.${aktiv.art}`)}</h3>
+        <p>{tf('manufaktur.brett.verkauft', { a: kurz(aktiv.geliefert), b: kurz(aktiv.ziel) })}</p>
+        <progress value={aktiv.geliefert} max={aktiv.ziel} aria-label={t('manufaktur.brett.fortschritt')} />
+        <p>{t('manufaktur.brett.praemie')}: <strong>{talerText(aktiv.belohnung)}</strong>{siegel > 0 && <> {tn('manufaktur.brett.siegelDazu', siegel)}</>}</p>
         <button type="button" className="hb-kn is-gold is-breit" disabled={!fertig} onClick={() => onAktion({ typ: 'auftrag-abholen' })}>
-          {fertig ? 'Prämie abholen' : 'Deine Werkstatt liefert automatisch'}
+          {t(fertig ? 'manufaktur.brett.abholen' : 'manufaktur.brett.automatisch')}
         </button>
-        <p className="mf-auftrag-leise">Keine Frist. Auftrag und Fortschritt bleiben beim Renovieren und Umziehen erhalten.</p>
+        <p className="mf-auftrag-leise">{t('manufaktur.brett.keineFrist')}</p>
       </section> : <div className="mf-auftrag-angebote">
-        {angebote.map((a) => <section className="mf-auftrag-karte" key={a.art} aria-label={a.titel}>
-          <small>{a.umfang}</small><h3>{a.titel}</h3><p>{a.text}</p>
-          <dl><div><dt>Kartenwert liefern</dt><dd>{kurz(a.ziel)} Taler</dd></div><div><dt>Extra-Prämie</dt><dd>+{kurz(a.belohnung)} Taler</dd></div></dl>
-          <button type="button" className="hb-kn is-gold is-breit" disabled={!a.frei} onClick={() => onAktion({ typ: 'auftrag-annehmen', art: a.art })} aria-label={`${a.titel}: Auftrag annehmen`}>
-            {a.frei ? 'Auftrag annehmen' : a.voraussetzung}
+        {angebote.map((a) => <section className="mf-auftrag-karte" key={a.art} aria-label={t(`manufaktur.kunde.${a.art}`)}>
+          <small>{t(`manufaktur.kunde.${a.art}.umfang`)}</small><h3>{t(`manufaktur.kunde.${a.art}`)}</h3><p>{t(`manufaktur.kunde.${a.art}.text`)}</p>
+          <dl><div><dt>{t('manufaktur.brett.liefern')}</dt><dd>{talerText(a.ziel)}</dd></div><div><dt>{t('manufaktur.brett.praemie')}</dt><dd>+{talerText(a.belohnung)}</dd></div></dl>
+          <button type="button" className="hb-kn is-gold is-breit" disabled={!a.frei} onClick={() => onAktion({ typ: 'auftrag-annehmen', art: a.art })} aria-label={tf('manufaktur.brett.annehmen.name', { kunde: t(`manufaktur.kunde.${a.art}`) })}>
+            {a.frei ? t('manufaktur.brett.annehmen') : t(`manufaktur.kunde.${a.art}.ab`)}
           </button>
         </section>)}
       </div>}
       <div className="mf-werkstatt-links">
-        <button type="button" className="hb-kn is-gold" onClick={onSchule}>Meisterschule</button>
-        <button type="button" className="hb-kn" onClick={onChronik}>Werkstatt-Chronik</button>
+        <button type="button" className="hb-kn is-gold" onClick={onSchule}>{t('manufaktur.schule')}</button>
+        <button type="button" className="hb-kn" onClick={onChronik}>{t('manufaktur.chronik')}</button>
       </div>
-      <p className="mf-auftrag-leise">Jeder abgeholte Auftrag gibt außerdem einen Lehrbrief für die Meisterschule.</p>
-      <section className="mf-auftrag-sammlung" aria-label="Lieferauszeichnungen">
-        <h3>Dein Ruf als Lieferant</h3><p>{buch.erledigt} {buch.erledigt === 1 ? 'Auftrag' : 'Aufträge'} abgeschlossen</p>
+      <p className="mf-auftrag-leise">{t('manufaktur.brett.lehrbrief')}</p>
+      <section className="mf-auftrag-sammlung" aria-label={t('manufaktur.brett.auszeichnungen')}>
+        <h3>{t('manufaktur.brett.ruf')}</h3><p>{tn('manufaktur.brett.erledigt', buch.erledigt)}</p>
         <div className="mf-auftrag-abzeichen">{AUFTRAGSABZEICHEN.map((a) => <div key={a.ab} className={buch.erledigt >= a.ab ? 'is-erreicht' : ''}>
           <span aria-hidden="true">{buch.erledigt >= a.ab ? '★' : '☆'}</span>
-          <strong>{a.titel}</strong><small>{a.ab} {a.ab === 1 ? 'Auftrag' : 'Aufträge'}{a.siegel > 0 && <> · <img src={siegelBild()} alt="" /> {a.siegel} Siegel</>}</small>
+          <strong>{t(`manufaktur.abzeichen.${a.ab}`)}</strong><small>{tn('manufaktur.brett.auftraege', a.ab)}{a.siegel > 0 && <> · <img src={siegelBild()} alt="" /> {tn('manufaktur.buch.siegel', a.siegel)}</>}</small>
         </div>)}</div>
-        <p className="mf-auftrag-leise">Auszeichnungen und Siegel erhältst du einmalig. Neue Kundenaufträge stehen nach jeder abgeholten Lieferung bereit.</p>
+        <p className="mf-auftrag-leise">{t('manufaktur.brett.einmalig')}</p>
       </section>
     </div>
   </HbBlatt>;

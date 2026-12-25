@@ -3,7 +3,7 @@ import type { IncomingMessage, Server } from 'node:http';
 import { join } from 'node:path';
 import type { Duplex } from 'node:stream';
 import { gunzipSync } from 'node:zlib';
-import { WebSocketServer, WebSocket } from 'ws';
+import { WebSocketServer, WebSocket, type RawData } from 'ws';
 import { Raum } from '@brauweg/raid-kern/raum';
 import { NETZ_FASSUNG, TAKT, TEAMGROESSE, type AnClient, type AnServer, type Modus, type SpielerTeil } from '@brauweg/raid-kern/protokoll';
 import { Wegenetz, type Strasse } from '@brauweg/raid-kern/wegnetz';
@@ -13,6 +13,8 @@ import { weltAus } from '@brauweg/raid-kern/weltLaden';
 import type { Stufe } from '@brauweg/raid-kern/stufen';
 import { SpielerSender, SPIELER_VOLL } from '@brauweg/raid-kern/spielerdaten';
 import { ZombieGedaechtnis, ZOMBIE_VOLL } from '@brauweg/raid-kern/zombies';
+import { Fehlerprotokoll } from './fehlerprotokoll.js';
+import { eingabeLesen } from './raid-eingabe.js';
 import { herkunftErlaubt } from './ws-herkunft.js';
 
 /**
@@ -109,7 +111,7 @@ class Runde {
 
   eingabe(ws: WebSocket, e: Parameters<Raum['eingabe']>[1]): void {
     const id = this.verbindungen.get(ws);
-    if (id !== undefined) this.raum.eingabe(id, e.slice(0, 10));
+    if (id !== undefined) this.raum.eingabe(id, e.slice(0, 10).map(eingabeLesen).filter((x) => x !== null));
   }
 
   /** Regeln und Grenzen stehen in pings.ts (Raum.ping), hier nur weiterreichen */
@@ -266,6 +268,7 @@ export class RaidGateway {
   private readonly wss = new WebSocketServer({ noServer: true, maxPayload: 8192, perMessageDeflate: { threshold: 1024, zlibDeflateOptions: { level: 1 }, serverNoContextTakeover: true, clientNoContextTakeover: true, concurrencyLimit: 10 } });
   private welt: Welt | null = null;
   private readonly runden = new Map<Modus, Runde>();
+  private readonly fehler = new Fehlerprotokoll('Raid');
   /** Verbindung → ihre Runde (eine Verbindung spielt genau eine Teamgröße; Wechsel = neu verbinden) */
   private readonly runde = new Map<WebSocket, Runde>();
   private readonly jeIp = new Map<string, number>();
@@ -283,18 +286,27 @@ export class RaidGateway {
   private upgrade = (req: IncomingMessage, socket: Duplex, head: Buffer): void => {
     if (req.url?.split('?')[0] !== '/ws/raid') return;
     if (!herkunftErlaubt(req.headers.origin, req, this.origins)) {
-      socket.end('HTTP/1.1 403 Forbidden\r\n\r\n');
+      this.abweisen(socket, '403 Forbidden');
       return;
     }
     // Hinter Railways Proxy ist die echte Adresse die erste in x-forwarded-for (wie http/app.ts) – sonst zählten alle Spieler als eine Adresse
     const kette = [req.headers['x-forwarded-for']].flat()[0];
     const ip = kette?.split(',')[0]?.trim() || req.socket.remoteAddress || '';
     if (this.wss.clients.size >= 48 || (this.jeIp.get(ip) ?? 0) >= 8) {
-      socket.end('HTTP/1.1 429 Too Many Requests\r\n\r\n');
+      this.abweisen(socket, '429 Too Many Requests');
       return;
     }
     this.wss.handleUpgrade(req, socket, head, (ws) => this.verbinden(ws, ip));
   };
+
+  /**
+   * Hier gibt es noch kein ws, und Node nimmt dem Socket beim Upgrade seinen eigenen 'error'-Zuhörer ab: Bricht die Gegenstelle
+   * nach der Absage hart ab (ECONNRESET), endete daran der ganze Prozess. Angenommene Sockets versorgt ws selbst.
+   */
+  private abweisen(socket: Duplex, status: string): void {
+    socket.on('error', () => socket.destroy());
+    socket.end(`HTTP/1.1 ${status}\r\n\r\n`);
+  }
 
   /** Weltdaten einmalig laden; fehlen sie (Bau ohne Raid-Daten), bleibt das Gateway stumm statt abzustürzen. */
   private weltLaden(): Welt | null {
@@ -344,7 +356,9 @@ export class RaidGateway {
 
   private verbinden(ws: WebSocket, ip: string): void {
     this.jeIp.set(ip, (this.jeIp.get(ip) ?? 0) + 1);
-    ws.on('message', (roh) => {
+    // ws meldet kaputte Rahmen als 'error'; ohne Zuhörer beendet Node daran den ganzen Prozess
+    ws.on('error', (e) => { this.fehler.melden('Verbindung', e); ws.terminate(); });
+    const nachricht = (roh: RawData) => {
       let n: AnServer;
       try { n = JSON.parse(roh.toString()) as AnServer; } catch { return; }
       if (!n || typeof n !== 'object') return; // `null` ist gültiges JSON – ohne die Prüfung riss eine einzige Nachricht den ganzen Server mit
@@ -374,6 +388,10 @@ export class RaidGateway {
       } else if (n.t === 'ein') {
         if (Array.isArray(n.e)) this.runde.get(ws)?.eingabe(ws, n.e);
       }
+    };
+    // Gültiges JSON mit Feldern falscher Art (ein Objekt als Name) wirft beim Umwandeln: Das trifft nur den Absender, nicht alle Runden
+    ws.on('message', (roh) => {
+      try { nachricht(roh); } catch (e) { this.fehler.melden('Nachricht', e); ws.terminate(); }
     });
     ws.on('close', () => {
       const rest = (this.jeIp.get(ip) ?? 1) - 1;

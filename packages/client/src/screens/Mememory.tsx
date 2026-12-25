@@ -29,6 +29,7 @@ import type { ReaktionMessage } from '../protocol';
 import { PfeilLinks } from '../zeichen';
 import { useSpielVorgabe } from '../spiel-vorgabe';
 import { useTable } from '../useTable';
+import { useZeitgeber } from '../zeitgeber';
 import { fuehlen } from '../fuehlen';
 import { GastHinweis } from '../tisch/GastHinweis';
 import { SpielAbschnitt, SpielRahmen } from './SpielEinstieg';
@@ -362,6 +363,7 @@ export function Mememory({
    */
   const eckeRef = useRef<(sitz: number) => Ecke>(() => 'or');
 
+  const { starte } = useZeitgeber();
   const zeigeFlieger = useCallback(
     (zeichen: number, ecke: Ecke, motiv?: string): void => {
       const id = (fliegerNr.current += 1);
@@ -376,9 +378,10 @@ export function Mememory({
       // Der Deckel ist kein Schoenheitsfehler: Ohne ihn haelt ein Dauerklicker
       // beliebig viele Knoten am Leben, und der Bildschirm ruckelt.
       setFlieger((alt) => [...alt, { id, zeichen, motiv, ecke, ab }].slice(-FLIEGER_MAX));
-      window.setTimeout(() => setFlieger((alt) => alt.filter((f) => f.id !== id)), 1450);
+      // Je Flieger ein eigener Zweck: Es sind mehrere zugleich unterwegs.
+      starte(`flieger-${id}`, 1450, () => setFlieger((alt) => alt.filter((f) => f.id !== id)));
     },
-    [],
+    [starte],
   );
 
   /**
@@ -1078,7 +1081,7 @@ export function Mememory({
           .map(Number)
           .filter((sitz) => sitz !== sicht.dran);
         const wer = wartende[Math.floor(Math.random() * wartende.length)];
-        if (wer !== undefined) window.setTimeout(() => wirfBotMeme(wer, 'patzer'), 350);
+        if (wer !== undefined) starte('patzer', 350, () => wirfBotMeme(wer, 'patzer'));
       } else if (sicht.pause === 'mischen') {
         // Dasselbe Geraeusch wie beim Umdrehen: Es ist derselbe Vorgang,
         // nur mit dem ganzen Brett auf einmal.
@@ -1094,7 +1097,7 @@ export function Mememory({
         if (sicht.sieger === eigenerSitz) fuehlen('sieg');
       }
     }
-  }, [sicht, eigenerSitz, motivNamen, melde, wirfBotMeme]);
+  }, [sicht, eigenerSitz, motivNamen, melde, wirfBotMeme, starte]);
 
   /**
    * Der Namensblitz raeumt sich selbst weg.

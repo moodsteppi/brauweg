@@ -19,7 +19,10 @@
  * Vorschläge.
  */
 
+import { t } from '../../../i18n';
+import { tf } from '../../../i18n/einsetzen';
 import { GEGENSTAENDE } from './laden';
+import { einheitFest, mitTextenJe, prozent, type Zahlen, ziffern } from './texte';
 
 export type Element = 'eis' | 'feuer' | 'blitz' | 'tier' | 'erde' | 'dunkel';
 export const ELEMENT_REIHE: readonly Element[] = ['eis', 'feuer', 'blitz', 'tier', 'erde', 'dunkel'];
@@ -31,14 +34,18 @@ export interface Elementinfo {
   readonly kurz: string;
 }
 
-export const ELEMENTE: Record<Element, Elementinfo> = {
-  eis: { name: 'Eis', farbe: '#8fd8ff', kurz: 'Verlangsamen und einfrieren.' },
-  feuer: { name: 'Feuer', farbe: '#ff7a3d', kurz: 'Mehr Schaden, alles brennt nach.' },
-  blitz: { name: 'Blitz', farbe: '#ffe14d', kurz: 'Tempo, und am Ende zappt jeder Angriff.' },
-  tier: { name: 'Tier', farbe: '#8fd16a', kurz: 'Leben, Lebensraub und ein Urinstinkt.' },
-  erde: { name: 'Erde', farbe: '#c49a6c', kurz: 'Rüstung, Felsschild und standfest.' },
-  dunkel: { name: 'Dunkel', farbe: '#a77bff', kurz: 'Leben stehlen, verfluchen, im Schatten verschwinden.' },
-};
+export const ELEMENTE: Readonly<Record<Element, Elementinfo>> = mitTextenJe<Element, { farbe: string; zahlen?: Zahlen }, 'name' | 'kurz'>(
+  {
+    eis: { farbe: '#8fd8ff' },
+    feuer: { farbe: '#ff7a3d' },
+    blitz: { farbe: '#ffe14d' },
+    tier: { farbe: '#8fd16a' },
+    erde: { farbe: '#c49a6c' },
+    dunkel: { farbe: '#a77bff' },
+  },
+  'element',
+  ['name', 'kurz'],
+);
 
 /** Das Zeichen eines Elements in `Zeichen.tsx` (die Fähigkeit „blitz" hat ihr eigenes). */
 export const elementZeichen = (e: Element): string => `el-${e}`;
@@ -228,22 +235,56 @@ export const hungerSchwelle = (dunkel: number): number => (dunkel >= BONUS.dunke
 export function bonusText(e: Element, anzahl: number): string {
   const n = Math.min(HOECHSTENS, anzahl);
   if (n < 2) return '';
-  const p = (x: number): string => `${String(x).replace('.', ',')}`;
-  const pz = (x: number): string => p(Math.round(x * 100));
+  const teile: string[] = [];
   switch (e) {
-    case 'eis':
-      return `Fähigkeitstreffer verlangsamen um ${BONUS.eis.kalt[n]} %${BONUS.eis.frieren[n]! > 0 ? ` · Frosthand: Nach jeder Fähigkeit friert die nächste Auto-Attacke ${p(BONUS.eis.frieren[n]!)} s ein` : ''}${n >= BONUS.eis.eiszeitAb ? ` · Eiszeit: Wen die Frosthand einfriert, der ist ${BONUS.eis.eiszeitWund} s verwundbar` : ''}`;
-    case 'feuer':
-      return `+${BONUS.feuer.schaden[n]} % Fähigkeitsschaden, +${BONUS.feuer.magieresistenz[n]} Magieresistenz${n >= BONUS.feuer.nachbrennenAb ? ` · Nachbrennen: Jeder Fähigkeitstreffer brennt ${BONUS.feuer.brandDauer} s` : ''}${n >= BONUS.feuer.brunstAb ? ` · Feuersbrunst: Das Nachbrennen macht ${pz(BONUS.feuer.brunstAnteil)} % des Treffers statt ${pz(BONUS.feuer.brandAnteil)} %` : ''}`;
-    case 'blitz':
-      return `+${BONUS.blitz.tempo[n]} % Tempo${BONUS.blitz.angriffstempo[n]! > 0 ? `, +${BONUS.blitz.angriffstempo[n]} % Angriffstempo` : ''}${n >= BONUS.blitz.entladungAb ? ' · Entladung: Jede Auto-Attacke zappt, betäubt ganz kurz und lädt auf' : ''}${n >= BONUS.blitz.ketteAb ? ` · Kettenblitz: Die Entladung springt auf bis zu ${BONUS.blitz.ketteZiele} weitere Gegner über` : ''}`;
-    case 'tier':
-      return `+${BONUS.tier.leben[n]} % Leben${BONUS.tier.lebensraub[n]! > 0 ? `, +${BONUS.tier.lebensraub[n]} % Lebensraub` : ''}${n >= BONUS.tier.urinstinktAb ? ` · Urinstinkt: Unter ${pz(BONUS.tier.schwelle)} % Leben ein Schild (alle ${n >= BONUS.tier.rudelAb ? BONUS.tier.rudelAbkling : BONUS.tier.abkling} s)` : ''}${n >= BONUS.tier.rudelAb ? ` · Rudelinstinkt: Der Urinstinkt heilt dazu ${pz(BONUS.tier.rudelHeil)} % der Leben` : ''}`;
-    case 'dunkel':
-      return `Fähigkeiten heilen dich um ${BONUS.dunkel.seelenraub[n]} % ihres Schadens${BONUS.dunkel.hunger[n]! > 0 ? ` · Seelenhunger: Wer unter ${pz(hungerSchwelle(n))} % Leben ist, nimmt ${BONUS.dunkel.hunger[n]} % mehr Fähigkeitsschaden` : ''}${n >= BONUS.dunkel.killHeilAb ? ` · Ein Kill heilt dich um ${pz(BONUS.dunkel.killHeil)} %` : ''}${n >= BONUS.dunkel.unersaettlichAb ? ` · Unersättlich: Der Seelenhunger gilt schon unter ${pz(BONUS.dunkel.schwelleGross)} % Leben` : ''}`;
-    case 'erde':
-      return `+${BONUS.erde.ruestung[n]} Rüstung, +${BONUS.erde.magieresistenz[n]} Magieresistenz${BONUS.erde.felshaut[n]! > 0 ? ` · Felshaut: Jede Fähigkeit gibt ${BONUS.erde.felshaut[n]} % Schild` : ''}${n >= BONUS.erde.standfestAb ? ` · Standfest: Kontrolle auf dir endet ${pz(BONUS.erde.standfest)} % früher` : ''}${n >= BONUS.erde.urgesteinAb ? ` · Urgestein: Solange ein Schild hält, nimmst du ${pz(1 - BONUS.erde.urgestein)} % weniger Schaden` : ''}`;
+    case 'eis': {
+      const b = BONUS.eis;
+      teile.push(tf('brolegends.kern.bonus.eis.kalt', { prozent: b.kalt[n]! }));
+      if (b.frieren[n]! > 0) teile.push(tf('brolegends.kern.bonus.eis.frosthand', { n: ziffern(b.frieren[n]!) }));
+      if (n >= b.eiszeitAb) teile.push(tf('brolegends.kern.bonus.eis.eiszeit', { n: ziffern(b.eiszeitWund) }));
+      break;
+    }
+    case 'feuer': {
+      const b = BONUS.feuer;
+      teile.push(tf('brolegends.kern.bonus.feuer.schaden', { prozent: b.schaden[n]!, n: b.magieresistenz[n]! }));
+      if (n >= b.nachbrennenAb) teile.push(tf('brolegends.kern.bonus.feuer.nachbrennen', { n: ziffern(b.brandDauer) }));
+      if (n >= b.brunstAb) teile.push(tf('brolegends.kern.bonus.feuer.brunst', { prozent: prozent(b.brunstAnteil), sonst: prozent(b.brandAnteil) }));
+      break;
+    }
+    case 'blitz': {
+      const b = BONUS.blitz;
+      if (b.angriffstempo[n]! > 0) teile.push(tf('brolegends.kern.bonus.blitz.tempoAngriff', { prozent: b.tempo[n]!, angriff: b.angriffstempo[n]! }));
+      else teile.push(tf('brolegends.kern.bonus.blitz.tempo', { prozent: b.tempo[n]! }));
+      if (n >= b.entladungAb) teile.push(t('brolegends.kern.bonus.blitz.entladung'));
+      if (n >= b.ketteAb) teile.push(tf('brolegends.kern.bonus.blitz.kette', { n: b.ketteZiele }));
+      break;
+    }
+    case 'tier': {
+      const b = BONUS.tier;
+      if (b.lebensraub[n]! > 0) teile.push(tf('brolegends.kern.bonus.tier.lebenRaub', { prozent: b.leben[n]!, raub: b.lebensraub[n]! }));
+      else teile.push(tf('brolegends.kern.bonus.tier.leben', { prozent: b.leben[n]! }));
+      if (n >= b.urinstinktAb) teile.push(tf('brolegends.kern.bonus.tier.urinstinkt', { prozent: prozent(b.schwelle), n: n >= b.rudelAb ? b.rudelAbkling : b.abkling }));
+      if (n >= b.rudelAb) teile.push(tf('brolegends.kern.bonus.tier.rudel', { prozent: prozent(b.rudelHeil) }));
+      break;
+    }
+    case 'dunkel': {
+      const b = BONUS.dunkel;
+      teile.push(tf('brolegends.kern.bonus.dunkel.seelenraub', { prozent: b.seelenraub[n]! }));
+      if (b.hunger[n]! > 0) teile.push(tf('brolegends.kern.bonus.dunkel.hunger', { schwelle: prozent(hungerSchwelle(n)), prozent: b.hunger[n]! }));
+      if (n >= b.killHeilAb) teile.push(tf('brolegends.kern.bonus.dunkel.kill', { prozent: prozent(b.killHeil) }));
+      if (n >= b.unersaettlichAb) teile.push(tf('brolegends.kern.bonus.dunkel.unersaettlich', { prozent: prozent(b.schwelleGross) }));
+      break;
+    }
+    case 'erde': {
+      const b = BONUS.erde;
+      teile.push(tf('brolegends.kern.bonus.erde.abwehr', { ruestung: b.ruestung[n]!, n: b.magieresistenz[n]! }));
+      if (b.felshaut[n]! > 0) teile.push(tf('brolegends.kern.bonus.erde.felshaut', { prozent: b.felshaut[n]! }));
+      if (n >= b.standfestAb) teile.push(tf('brolegends.kern.bonus.erde.standfest', { prozent: prozent(b.standfest) }));
+      if (n >= b.urgesteinAb) teile.push(tf('brolegends.kern.bonus.erde.urgestein', { prozent: prozent(1 - b.urgestein) }));
+      break;
+    }
   }
+  return einheitFest(teile.join(' · '));
 }
 
 /** Die Stufen, die ein Element überhaupt hat — für die Übersicht und jede Leiste, die Stufen zeigt. */

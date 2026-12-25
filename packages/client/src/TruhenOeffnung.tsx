@@ -5,6 +5,7 @@ import { tf } from './i18n/einsetzen';
 import { spiele } from './klang';
 import { truhenBild } from './truhenbild';
 import { TRUHEN_STIL, TRUHEN_ZEIT } from './truhen-ablauf';
+import { useZeitgeber } from './zeitgeber';
 import './truhen-oeffnung.css';
 export type { Grad } from './api';
 
@@ -72,6 +73,7 @@ export function TruhenOeffnung({ grad, muenzen, onFertig }: { grad: Grad; muenze
   const warten = useRef<HTMLVideoElement>(null);
   const auf = useRef<HTMLVideoElement>(null);
   const einmal = useRef(false);
+  const { starte } = useZeitgeber();
   const stil = TRUHEN_STIL[grad];
   const kaputt = useCallback(() => setErsatz(true), []);
 
@@ -112,7 +114,7 @@ export function TruhenOeffnung({ grad, muenzen, onFertig }: { grad: Grad; muenze
     <div className="truhe-film" aria-hidden="true" data-bild={phase === 'zu' ? bild : 'auf'}>
       {filme ? <>
         <video ref={landen} className="truhe-film-landen" src={film(grad, 'landen')} muted playsInline autoPlay preload="auto"
-          onPlaying={() => { if (phase === 'zu') window.setTimeout(() => spiele('truhe', 0.55), 330); }}
+          onPlaying={() => { if (phase === 'zu') starte('landen', 330, () => spiele('truhe', 0.55)); }}
           onEnded={gelandet} onError={kaputt} />
         <video ref={warten} className="truhe-film-warten" src={film(grad, 'warten')} muted playsInline loop preload="auto" onError={kaputt} />
         <video ref={auf} className="truhe-film-auf" src={film(grad, 'auf')} muted playsInline preload="auto" onError={kaputt} />

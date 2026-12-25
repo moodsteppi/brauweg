@@ -25,6 +25,8 @@ import {
 
 import type { Getragen } from '../api';
 import { t } from '../i18n';
+import { tf, tn } from '../i18n/einsetzen';
+import { useSprache } from '../i18n/useSprache';
 import { spiele } from '../klang';
 import { HbBlatt, Schliessen, useEscape, useRueckfrage } from '../screens/HbBlatt';
 import { type AnleitungsZiel, anleitungsSchritt } from './anleitung';
@@ -32,19 +34,17 @@ import { BuchBlatt, LeerlaufBlatt, ManufakturBlatt, MeisterBlatt, UpgradeBlatt, 
 import { Meisterschule, ChronikBlatt } from './Meisterschule';
 import { AuftraegeBlatt } from './AuftraegeBlatt';
 import { FINGER, RIG2_ORDNER, TIPP_RING, UI_ORDNER, manufakturBild } from './bilder';
-import { manufakturName } from './namen';
+import { manufakturName, zielText } from './namen';
 import type { Ausschnitt, Szene, SzenenEreignis } from './szene/Szene';
 import { type Rechteck, BREITE, ETAGE_HOEHE, etage, gesamtHoehe, halle } from './szene/layout';
 import { Ueberlagerung } from './Ueberlagerung';
 import { type Verkauf, Verkaeufe, useGeaendert, useZaehler } from './effekte';
 import type { Leitung } from './steuerung';
 import { useManufaktur } from './useManufaktur';
-import { kurz } from './zahlen';
+import { gezeigt, kurz, talerText } from './zahlen';
 import { useZuletztMelden } from '../zuletzt';
 import './manufaktur.css';
 import { pcZoom } from '../pc-gross';
-
-export { KARTENARTEN, MANUFAKTUREN } from './namen';
 
 /** So oft zeichnet das DOM neu — die Szene laeuft mit 60 Bildern, die Zahlen rechnet die Steuerung. */
 const ZEICHNEN_MS = 250;
@@ -102,6 +102,8 @@ export function Kartenmanufaktur({
   leitung?: Leitung;
 }): React.JSX.Element {
   useEscape(onClose);
+  // Ein Sprachwechsel im laufenden Spiel zeichnet alles neu, auch solange noch geladen wird.
+  useSprache();
   // „Zuletzt gespielt" (seit dem 28.11.2026) — nicht aus der Probe mit
   // nachgestelltem Server, dort spielt niemand.
   useZuletztMelden('kartenmanufaktur', leitung === undefined);
@@ -229,7 +231,7 @@ export function Kartenmanufaktur({
       if (ergebnis.ok) spiele(klang);
       else {
         spiele('fehler');
-        m.melde(t(`error.${ergebnis.code}`));
+        m.melde(() => t(`error.${ergebnis.code}`));
       }
       return ergebnis.ok;
     },
@@ -238,20 +240,20 @@ export function Kartenmanufaktur({
 
   if (!stand) {
     return (
-      <div className="hb-voll mf" role="dialog" aria-modal="true" aria-label="Kartenmanufaktur">
+      <div className="hb-voll mf" role="dialog" aria-modal="true" aria-label={t('manufaktur.name')}>
         <header className="mf-hud">
           <Schliessen onClick={onClose} />
         </header>
         <div className="mf-mitte">
           {m.ladefehler ? (
             <div className="hb-fehler">
-              {m.ladefehler}{' '}
+              {t('manufaktur.keineVerbindung')}{' '}
               <button type="button" className="hb-link" onClick={m.nochmal}>
-                Nochmal
+                {t('manufaktur.nochmal')}
               </button>
             </div>
           ) : (
-            <p className="hb-klein">Die Pressen laufen an…</p>
+            <p className="hb-klein">{t('manufaktur.laden')}</p>
           )}
         </div>
       </div>
@@ -291,7 +293,7 @@ export function Kartenmanufaktur({
       ref={wurzel}
       role="dialog"
       aria-modal="true"
-      aria-label={`Kartenmanufaktur, ${manufakturName(stand.manufaktur)}`}
+      aria-label={tf('manufaktur.name.ort', { ort: manufakturName(stand.manufaktur) })}
     >
       <header className="mf-hud">
         <Schliessen onClick={onClose} />
@@ -300,13 +302,13 @@ export function Kartenmanufaktur({
             type="button"
             className={`mf-leerlauf${leerlauf <= 0 ? ' is-null' : ''}`}
             onClick={() => setBlatt({ art: 'leerlauf' })}
-            aria-label={`Leerlauf-Ertrag ${kurz(leerlauf)} Taler je Sekunde, Erklärung`}
+            aria-label={tn('manufaktur.leerlauf.knopf', gezeigt(leerlauf), { n: kurz(leerlauf) })}
           >
             +{kurz(leerlauf)}/s
           </button>
         )}
         {debug && <span className="mf-bildrate">{Math.round(bildrate)} fps</span>}
-        <span className="mf-kasse" ref={kasse} aria-label={`${kurz(stand.taler)} Taler`}>
+        <span className="mf-kasse" ref={kasse} aria-label={talerText(stand.taler)}>
           <i className="mf-taler is-gross" aria-hidden="true" />
           {kurz(talerAnzeige)}
         </span>
@@ -319,13 +321,17 @@ export function Kartenmanufaktur({
           className={`mf-ziel${zielFertig ? ' is-fertig' : ''}`}
           disabled={!zielFertig}
           onClick={() => tue({ typ: 'ziel' }, 'kauf')}
-          aria-label={zielFertig ? `Ziel erreicht: ${kettenziel.text}. Abholen, ${kurz(zielBelohnung(stand))} Taler` : `Ziel: ${kettenziel.text}, ${zielStand.ist} von ${zielStand.soll}`}
+          aria-label={
+            zielFertig
+              ? tf('manufaktur.ziel.erreicht.name', { text: zielText(kettenziel.kennung), n: kurz(zielBelohnung(stand)) })
+              : tf('manufaktur.ziel.name', { text: zielText(kettenziel.kennung), ist: zielStand.ist, soll: zielStand.soll })
+          }
         >
-          <small>{zielFertig ? 'Ziel erreicht' : 'Ziel'}</small>
-          <span>{kettenziel.text}</span>
+          <small>{t(zielFertig ? 'manufaktur.ziel.erreicht' : 'manufaktur.ziel')}</small>
+          <span>{zielText(kettenziel.kennung)}</span>
           {zielFertig ? (
             <b>
-              Abholen · <i className="mf-taler" aria-hidden="true" /> {kurz(zielBelohnung(stand))}
+              {t('manufaktur.ziel.abholen')} · <i className="mf-taler" aria-hidden="true" /> {kurz(zielBelohnung(stand))}
             </b>
           ) : (
             zielStand.soll > 1 && (
@@ -340,8 +346,8 @@ export function Kartenmanufaktur({
       {!finger && (stand.pressen.length >= 3 || stand.auftraege.aktiv || stand.auftraege.erledigt > 0) && (
         <button type="button" className={`mf-auftragszugang${auftragFertig(stand) ? ' is-fertig' : ''}`} onClick={() => setBlatt({ art: 'auftraege' })}>
           <span aria-hidden="true">✉</span>
-          <span><strong>{auftragFertig(stand) ? 'Lieferung fertig · Prämie abholen' : 'Auftragsbrett'}</strong>
-            <small>{stand.auftraege.aktiv ? `${kurz(stand.auftraege.aktiv.geliefert)} / ${kurz(stand.auftraege.aktiv.ziel)} Taler geliefert` : 'Neue Kunden warten auf deine Karten'}</small>
+          <span><strong>{t(auftragFertig(stand) ? 'manufaktur.zugang.fertig' : 'manufaktur.brett')}</strong>
+            <small>{stand.auftraege.aktiv ? tf('manufaktur.zugang.stand', { a: kurz(stand.auftraege.aktiv.geliefert), b: kurz(stand.auftraege.aktiv.ziel) }) : t('manufaktur.zugang.neu')}</small>
           </span><span aria-hidden="true">›</span>
         </button>
       )}
@@ -404,10 +410,10 @@ export function Kartenmanufaktur({
         </div>
       </div>
 
-      <nav className="mf-unten" aria-label="Manufaktur">
+      <nav className="mf-unten" aria-label={t('manufaktur.leiste')}>
         <button type="button" className="mf-unten-knopf" onClick={() => setBlatt({ art: 'meister' })}>
           <Symbol art="meister" />
-          <span>Meister</span>
+          <span>{t('manufaktur.leiste.meister')}</span>
         </button>
         <button
           type="button"
@@ -417,23 +423,23 @@ export function Kartenmanufaktur({
           style={{ '--anteil': boostAnteil } as React.CSSProperties}
           aria-label={
             boostBereit
-              ? `Alle aktivieren: ${bereitZahl} Fähigkeiten auslösen`
+              ? tn('manufaktur.alle.ausloesen', bereitZahl)
               : naechsteBereit === null
-                ? 'Alle aktivieren: braucht einen Meister'
-                : `Nächste Fähigkeit bereit in ${Math.ceil(naechsteBereit / 1000)} Sekunden`
+                ? t('manufaktur.alle.ohneMeister')
+                : tn('manufaktur.alle.wartet', Math.ceil(naechsteBereit / 1000))
           }
         >
           <Symbol art="boost" />
-          <span>{boostBereit ? `Alle ×${bereitZahl}` : naechsteBereit !== null ? kurzeDauer(naechsteBereit) : 'Alle'}</span>
+          <span>{boostBereit ? tf('manufaktur.alle.anzahl', { n: bereitZahl }) : naechsteBereit !== null ? kurzeDauer(naechsteBereit) : t('manufaktur.alle')}</span>
         </button>
         <button
           type="button"
           className={`mf-unten-knopf mf-buch-knopf${buchLeistbar ? ' is-bereit' : ''}`}
           onClick={() => setBlatt({ art: 'buch' })}
-          aria-label={`Werkstattbuch, ${stand.siegel} Siegel`}
+          aria-label={tn('manufaktur.leiste.buch.name', stand.siegel)}
         >
           <img className="mf-symbol" src={buchSymbol} alt="" aria-hidden="true" draggable={false} />
-          <span>Buch</span>
+          <span>{t('manufaktur.leiste.buch')}</span>
         </button>
         <button type="button" className="mf-unten-knopf mf-ort" onClick={() => setBlatt({ art: 'manufaktur' })}>
           <Symbol art="haus" />
@@ -445,10 +451,10 @@ export function Kartenmanufaktur({
         {/* Rollen lohnt erst, wenn die Welt hoeher ist als der Bildschirm. */}
         {anzahl >= 3 && (
           <span className="mf-pfeile">
-            <button type="button" className="mf-unten-knopf is-pfeil" onClick={() => rolle(-1)} aria-label="Nach oben">
+            <button type="button" className="mf-unten-knopf is-pfeil" onClick={() => rolle(-1)} aria-label={t('manufaktur.leiste.hoch')}>
               <Symbol art="hoch" />
             </button>
-            <button type="button" className="mf-unten-knopf is-pfeil" onClick={() => rolle(1)} aria-label="Nach unten">
+            <button type="button" className="mf-unten-knopf is-pfeil" onClick={() => rolle(1)} aria-label={t('manufaktur.leiste.runter')}>
               <Symbol art="runter" />
             </button>
           </span>
@@ -496,9 +502,9 @@ export function Kartenmanufaktur({
           onRenovieren={() =>
             frage(
               {
-                titel: istJubilaeum(stand) ? 'Jubiläum feiern?' : 'Renovieren?',
-                text: `Stufen, Etagen und Taler beginnen neu - Meister, Werkstattbuch und Sterne bleiben. Danach leistet alles hier ×${kurz(renovierVorschau(stand).faktorNachher)}.`,
-                ja: istJubilaeum(stand) ? 'Feiern' : 'Renovieren',
+                titel: t(istJubilaeum(stand) ? 'manufaktur.frage.jubilaeum' : 'manufaktur.frage.renovieren'),
+                text: tf('manufaktur.frage.renovieren.text', { n: kurz(renovierVorschau(stand).faktorNachher) }),
+                ja: t(istJubilaeum(stand) ? 'manufaktur.frage.jubilaeum.ja' : 'manufaktur.renovieren'),
               },
               () => {
                 setBlatt(null);
@@ -509,9 +515,9 @@ export function Kartenmanufaktur({
           onWechseln={(nach) =>
             frage(
               {
-                titel: `Nach ${manufakturName(nach)}?`,
-                text: 'Die Halle dort beginnt neu (Stufen, Etagen, Taler). Meister, Werkstattbuch und die Sterne jedes Orts bleiben.',
-                ja: 'Wechseln',
+                titel: tf('manufaktur.frage.wechseln', { ort: manufakturName(nach) }),
+                text: t('manufaktur.frage.wechseln.text'),
+                ja: t('manufaktur.frage.wechseln.ja'),
               },
               () => {
                 setBlatt(null);
@@ -522,9 +528,9 @@ export function Kartenmanufaktur({
           onUmziehen={() =>
             frage(
               {
-                titel: 'Umziehen?',
-                text: 'Stufen, Etagen und Taler beginnen neu - Meister, Werkstattbuch und Sterne bleiben. Der neue Ort leistet doppelt so viel.',
-                ja: 'Umziehen',
+                titel: t('manufaktur.frage.umziehen'),
+                text: t('manufaktur.frage.umziehen.text'),
+                ja: t('manufaktur.umziehen'),
               },
               () => {
                 setBlatt(null);
@@ -550,27 +556,27 @@ export function Kartenmanufaktur({
         <HbBlatt titel={manufakturName(m.umgezogen)} onClose={m.schliesseUmzug} klasse="is-klein">
           <div className="hb-rueckfrage">
             <img className="mf-umzug-gross" src={manufakturBild(m.umgezogen)} alt="" draggable={false} />
-            <p className="hb-text">Neue Manufaktur, alles beginnt von vorn - und jede Station leistet doppelt so viel.</p>
+            <p className="hb-text">{t('manufaktur.umgezogen.text')}</p>
             <button type="button" className="hb-kn is-haupt is-breit is-gold" onClick={m.schliesseUmzug}>
-              Loslegen
+              {t('manufaktur.umgezogen.los')}
             </button>
           </div>
         </HbBlatt>
       )}
       {m.gefeiert !== null && (
         <HbBlatt
-          titel={m.gefeiert > MAX_RENOVIERUNG ? `${m.gefeiert - MAX_RENOVIERUNG}. Jubiläum` : `Renoviert · ${m.gefeiert} ${m.gefeiert === 1 ? 'Stern' : 'Sterne'}`}
+          titel={m.gefeiert > MAX_RENOVIERUNG ? tf('manufaktur.jubilaeum.nummer', { n: m.gefeiert - MAX_RENOVIERUNG }) : tn('manufaktur.renoviert', m.gefeiert)}
           onClose={m.schliesseFeier}
           klasse="is-klein"
         >
           <div className="hb-rueckfrage">
             <img className="mf-umzug-gross" src={manufakturBild(stand.manufaktur)} alt="" draggable={false} />
             <p className="hb-text">
-              {manufakturName(stand.manufaktur)} beginnt neu - und leistet jetzt für immer ×{kurz(renovierFaktor(m.gefeiert))}.
-              {m.gefeiert <= MAX_RENOVIERUNG && ' Die Siegel liegen im Werkstattbuch.'}
+              {tf('manufaktur.renoviert.text', { ort: manufakturName(stand.manufaktur), n: kurz(renovierFaktor(m.gefeiert)) })}
+              {m.gefeiert <= MAX_RENOVIERUNG && ` ${t('manufaktur.renoviert.siegel')}`}
             </p>
             <button type="button" className="hb-kn is-haupt is-breit is-gold" onClick={m.schliesseFeier}>
-              Weiter
+              {t('manufaktur.weiter')}
             </button>
           </div>
         </HbBlatt>

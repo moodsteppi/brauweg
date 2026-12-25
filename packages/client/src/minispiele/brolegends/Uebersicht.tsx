@@ -18,16 +18,20 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 
+import { t } from '../../i18n';
+import { tf, tn } from '../../i18n/einsetzen';
+import { zahl } from '../../i18n/format';
 import { sieht } from './kern/blick';
 import { PLATZ_NAMEN, PLATZ_TASTE, PLATZ_ULT, RANG_MAX, ZUSTAENDE, beschreibe, faehigkeit, rangAb, reichweiteWort, wirkzeitWort } from './kern/faehigkeiten';
 import { ELEMENTE, ELEMENT_REIHE, type Element, elementVon, elementZeichen } from './kern/elemente';
 import { BILD_X, BILD_Z, bildU, bildV, maleKarte } from './kern/kartenbild';
 import { GEGENSTAENDE, WERT_INFO, WERT_REIHE, gegenstandWerte, meisterPlaetze } from './kern/laden';
 import { type Held, type Welt, abklingFuer, heldMagieresistenz, heldReichweite, heldRuestung, heldSchaden, heldTakt, heldTempo, heldWerte, teamKills, xpBis, zustaende, zustandUhr } from './kern/welt';
+import { ziffern } from './kern/texte';
 import { faehigkeitWirkarten, gegenstandWirkarten } from './kern/wirkarten';
 import { Draftkarten, Elementzaehler } from './Auswahl';
 import { HOECHSTSTUFE, STEINE_HOECHSTENS, STUFEN_REIHE, elementQuellen, elementStand, grundangriff, naechsteStufe, stufeBei, stufenText } from './elementstand';
-import { faehigkeitTipp, faehigkeitWerte, gegenstandTipp } from './karteninfo';
+import { drachenkraftText, faehigkeitTipp, faehigkeitWerte, gegenstandTipp } from './karteninfo';
 import { Siegel } from './Siegel';
 import { Tippschicht, Wertmarke, Wirkmarken, tipp } from './Tipp';
 import { Zeichen } from './Zeichen';
@@ -37,13 +41,17 @@ import stil from './uebersicht.module.css';
 
 const PLAETZE = [0, 1, 2, 3] as const;
 
+/** Ein Wert mit oder ohne Prozentzeichen, so wie die Sprache es setzt. */
+const wertText = (k: (typeof WERT_REIHE)[number], v: number): string => (WERT_INFO[k].prozent ? tf('brolegends.prozent', { n: Math.round(v) }) : String(Math.round(v)));
+
 /** Die Werte eines Pinguins: Abwehr samt Grundwert, der Rest nur, wenn Tasche oder Elemente etwas bringen. */
-function wertzeilen(h: Held): { name: string; zeichen: string; wert: string; text: string }[] {
+function wertzeilen(h: Held): { k: string; name: string; zeichen: string; wert: string; text: string }[] {
   const w = heldWerte(h);
-  const zeile = (k: (typeof WERT_REIHE)[number], v: number): { name: string; zeichen: string; wert: string; text: string } => ({
+  const zeile = (k: (typeof WERT_REIHE)[number], v: number): { k: string; name: string; zeichen: string; wert: string; text: string } => ({
+    k,
     name: WERT_INFO[k].name,
     zeichen: WERT_INFO[k].zeichen,
-    wert: `${Math.round(v)}${WERT_INFO[k].prozent ? ' %' : ''}`,
+    wert: wertText(k, v),
     text: WERT_INFO[k].text,
   });
   return [
@@ -61,26 +69,26 @@ export function Seite({ h, du, breit, lernbar, onLerne }: { h: Held; du: boolean
       <header className={stil.seitenkopf}>
         <span className={stil.stufe}>{h.stufe}</span>
         <div>
-          <h3>{du ? `${h.name} (du)` : h.name}</h3>
+          <h3>{du ? tf('brolegends.nameDu', { name: h.name }) : h.name}</h3>
           <small>
-            {h.kills} Kills · {h.tode} Tode · <Zeichen name="muenze" /> {Math.floor(h.muenzen)}
+            {tn('brolegends.kills', h.kills)} · {tn('brolegends.tode', h.tode)} · <Zeichen name="muenze" /> {Math.floor(h.muenzen)}
           </small>
         </div>
         <Elementzaehler kit={h.kit} tasche={h.tasche} auto={h.auto} klein />
       </header>
       <div className={stil.lp}>
         <i style={{ width: `${(Math.max(0, h.hp) / h.maxHp) * 100}%` }} />
-        <span>{h.tot ? `liegt · ${Math.ceil(h.wiederUhr)} s` : `${Math.max(0, Math.round(h.hp))} / ${h.maxHp}`}</span>
+        <span>{h.tot ? tf('brolegends.liegt', { n: Math.ceil(h.wiederUhr) }) : `${Math.max(0, Math.round(h.hp))} / ${h.maxHp}`}</span>
       </div>
       <p className={stil.werte}>
-        <span title="Angriff">
+        <span title={t('brolegends.angriff')}>
           <Zeichen name="klinge" /> {Math.round(heldSchaden(h))}
         </span>
-        <span title="Tempo">
-          <Zeichen name="schuhe" /> {heldTempo(h).toFixed(1).replace('.', ',')}
+        <span title={t('brolegends.tempo')}>
+          <Zeichen name="schuhe" /> {komma(heldTempo(h))}
         </span>
         {wertzeilen(h).map((z) => (
-          <span key={z.name} title={`${z.name}: ${z.text}`}>
+          <span key={z.k} title={tf('brolegends.wertMit', { name: z.name, wert: z.text })}>
             <Zeichen name={z.zeichen} /> {z.wert}
           </span>
         ))}
@@ -95,7 +103,7 @@ export function Seite({ h, du, breit, lernbar, onLerne }: { h: Held; du: boolean
             return (
               <article key={platz} className={stil.karte} data-leer="">
                 <span className={stil.taste}>{PLATZ_TASTE[platz]}</span>
-                <p>{h.stufe < rangAb(platz, 0) ? `frei ab Stufe ${rangAb(platz, 0)}` : du && lernbar?.(platz) ? 'Neue Fähigkeit — unten wählen' : 'noch nicht gewählt'}</p>
+                <p>{h.stufe < rangAb(platz, 0) ? tf('brolegends.freiAb', { n: rangAb(platz, 0) }) : du && lernbar?.(platz) ? t('brolegends.neu.unten') : t('brolegends.nichtGewaehlt')}</p>
               </article>
             );
           }
@@ -110,7 +118,7 @@ export function Seite({ h, du, breit, lernbar, onLerne }: { h: Held; du: boolean
               <div>
                 <h4>
                   {f.name}
-                  <span className={stil.pips} aria-label={`Rang ${rang} von ${RANG_MAX}`}>
+                  <span className={stil.pips} aria-label={tf('brolegends.rang.von', { n: rang, m: RANG_MAX })}>
                     {Array.from({ length: RANG_MAX }, (_, i) => (
                       <i key={i} data-an={i < rang ? '' : undefined} />
                     ))}
@@ -119,12 +127,12 @@ export function Seite({ h, du, breit, lernbar, onLerne }: { h: Held; du: boolean
                 <p>{beschreibe(f, Math.max(1, rang))}</p>
                 <small>
                   {element ? `${ELEMENTE[element].name} · ` : ''}
-                  {reichweiteWort(f)} · {wirkzeitWort(f)} · {String(f.abkling[Math.max(0, rang - 1)]).replace('.', ',')} s Abklingzeit{platz === PLATZ_ULT ? ' · Ult' : ''}
+                  {reichweiteWort(f)} · {wirkzeitWort(f)} · {tf('brolegends.abklingzeit', { n: ziffern(f.abkling[Math.max(0, rang - 1)]!) })}{platz === PLATZ_ULT ? ` · ${t('brolegends.ult')}` : ''}
                 </small>
               </div>
               {kannPunkt && (
                 <button type="button" className={stil.punkt} onClick={() => onLerne?.(platz)}>
-                  Rang {rang + 1}
+                  {tf('brolegends.rang.knopf', { n: rang + 1 })}
                   {breit && <kbd>⇧ {PLATZ_TASTE[platz]}</kbd>}
                 </button>
               )}
@@ -138,7 +146,7 @@ export function Seite({ h, du, breit, lernbar, onLerne }: { h: Held; du: boolean
           const g = GEGENSTAENDE[nr];
           const taste = meister.indexOf(i);
           return (
-            <span key={i} className={stil.fach} data-leer={g ? undefined : ''} title={g ? `${g.name}: ${gegenstandWerte(g).join(', ')}` : 'leer'}>
+            <span key={i} className={stil.fach} data-leer={g ? undefined : ''} title={g ? tf('brolegends.wertMit', { name: g.name, wert: gegenstandWerte(g).join(', ') }) : t('brolegends.leer')}>
               {g && <Siegel gruppe="gegenstaende" name={g.id} groesse={breit ? 36 : 32} />}
               {g && taste >= 0 && <b className={stil.fachtaste}>{taste + 1}</b>}
               {g && <small>{g.name}</small>}
@@ -174,9 +182,9 @@ export function Vergleichstafel({ welt: w, team, glas: imGlas }: { welt: Welt; t
   const gegner = w.helden.filter((x) => x.team !== team);
   const summe = (liste: readonly Held[], k: 'vasallen' | 'lager' | 'drachen' | 'verdient'): number => Math.floor(liste.reduce((s, x) => s + x[k], 0));
   // Türme: Wer mehr gegnerische umgeworfen hat, und welche noch stehen — je Lane von außen nach innen.
-  const tuerme = (t: number): { id: number; tot: boolean }[] =>
+  const tuerme = (seite: number): { id: number; tot: boolean }[] =>
     w.tuerme
-      .filter((x) => x.team === t)
+      .filter((x) => x.team === seite)
       .slice()
       .sort((x, y) => x.lane - y.lane || x.stufe - y.stufe)
       .map((x) => ({ id: x.id, tot: x.tot }));
@@ -185,23 +193,23 @@ export function Vergleichstafel({ welt: w, team, glas: imGlas }: { welt: Welt; t
   return (
     <div className={stil.mitte} data-glas={imGlas ? '' : undefined} style={{ '--links': TEAMFARBE[team as 0 | 1], '--rechts': TEAMFARBE[(1 - team) as 0 | 1] } as React.CSSProperties}>
       <div className={stil.teams}>
-        <b style={{ color: TEAMFARBE[team as 0 | 1] }}>{meine.length > 1 ? 'Dein Team' : 'Du'}</b>
-        <span>gegen</span>
-        <b style={{ color: TEAMFARBE[(1 - team) as 0 | 1] }}>{gegner.length > 1 ? 'Gegner' : gegner[0]?.name}</b>
+        <b style={{ color: TEAMFARBE[team as 0 | 1] }}>{meine.length > 1 ? t('brolegends.team.dein') : t('brolegends.du')}</b>
+        <span>{t('brolegends.team.gegen')}</span>
+        <b style={{ color: TEAMFARBE[(1 - team) as 0 | 1] }}>{gegner.length > 1 ? t('brolegends.gegner') : gegner[0]?.name}</b>
       </div>
-      <Vergleich name="Kills" zeichen="schwerter" a={teamKills(w, team)} b={teamKills(w, 1 - team)} />
-      <Vergleich name="Vasallen" zeichen="klinge" a={summe(meine, 'vasallen')} b={summe(gegner, 'vasallen')} />
-      <Vergleich name="Verdient" zeichen="muenze" a={summe(meine, 'verdient')} b={summe(gegner, 'verdient')} />
-      <Vergleich name="Lager" zeichen="kraft" a={summe(meine, 'lager')} b={summe(gegner, 'lager')} />
-      <Vergleich name="Drachen" zeichen="drache" a={summe(meine, 'drachen')} b={summe(gegner, 'drachen')} />
-      <Vergleich name="Türme" zeichen="turm" a={gegnerTuerme.filter((t) => t.tot).length} b={meineTuerme.filter((t) => t.tot).length} />
+      <Vergleich name={t('brolegends.kills')} zeichen="schwerter" a={teamKills(w, team)} b={teamKills(w, 1 - team)} />
+      <Vergleich name={t('brolegends.vergleich.vasallen')} zeichen="klinge" a={summe(meine, 'vasallen')} b={summe(gegner, 'vasallen')} />
+      <Vergleich name={t('brolegends.vergleich.verdient')} zeichen="muenze" a={summe(meine, 'verdient')} b={summe(gegner, 'verdient')} />
+      <Vergleich name={t('brolegends.vergleich.lager')} zeichen="kraft" a={summe(meine, 'lager')} b={summe(gegner, 'lager')} />
+      <Vergleich name={t('brolegends.vergleich.drachen')} zeichen="drache" a={summe(meine, 'drachen')} b={summe(gegner, 'drachen')} />
+      <Vergleich name={t('brolegends.vergleich.tuerme')} zeichen="turm" a={gegnerTuerme.filter((x) => x.tot).length} b={meineTuerme.filter((x) => x.tot).length} />
       <div className={stil.turmreihen}>
         {[
-          { t: team, liste: meineTuerme },
-          { t: 1 - team, liste: gegnerTuerme },
-        ].map(({ t, liste }) => (
-          <p key={t} style={{ '--team': TEAMFARBE[t as 0 | 1] } as React.CSSProperties}>
-            <small>{t === team ? 'deine Türme' : 'ihre Türme'}</small>
+          { seite: team, liste: meineTuerme },
+          { seite: 1 - team, liste: gegnerTuerme },
+        ].map(({ seite, liste }) => (
+          <p key={seite} style={{ '--team': TEAMFARBE[seite as 0 | 1] } as React.CSSProperties}>
+            <small>{seite === team ? t('brolegends.vergleich.deineTuerme') : t('brolegends.vergleich.ihreTuerme')}</small>
             {liste.map((x) => (
               <i key={x.id} data-tot={x.tot ? '' : undefined} />
             ))}
@@ -217,7 +225,8 @@ export function Vergleichstafel({ welt: w, team, glas: imGlas }: { welt: Welt; t
 // ---------------------------------------------------------------------------
 
 const uhrzeit = (s: number): string => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-const komma = (x: number, stellen = 1): string => x.toFixed(stellen).replace('.', ',');
+/** Feste Nachkommastellen in der aktiven Sprache. Gerundet wird mit `toFixed`: `Intl` rundet Grenzfälle anders. */
+const komma = (x: number, stellen = 1): string => zahl(Number(x.toFixed(stellen)), { minimumFractionDigits: stellen, maximumFractionDigits: stellen, useGrouping: false });
 const farbeVon = (id: string, sonst: string): string => {
   const e = elementVon(id);
   return e ? ELEMENTE[e].farbe : sonst;
@@ -241,11 +250,11 @@ function alleWerte(h: Held): { k: (typeof WERT_REIHE)[number]; wert: string; lee
       case 'magieresistenz':
         return { k, wert: String(Math.round(heldMagieresistenz(h))), leer: false, text: info.text };
       case 'tempo':
-        return { k, wert: komma(heldTempo(h)), leer: false, text: `${info.text}\nSo viele Meter läufst du gerade je Sekunde. Aus der Tasche: +${Math.round(w.tempo)} %.` };
+        return { k, wert: komma(heldTempo(h)), leer: false, text: `${info.text}\n${tf('brolegends.wert.tempo', { n: Math.round(w.tempo) })}` };
       case 'angriffstempo':
-        return { k, wert: `${Math.round(w[k])} %`, leer: w[k] <= 0, text: `${info.text}\nGerade ein Angriff alle ${komma(heldTakt(h), 2)} s.` };
+        return { k, wert: wertText(k, w[k]), leer: w[k] <= 0, text: `${info.text}\n${tf('brolegends.wert.takt', { n: komma(heldTakt(h), 2) })}` };
       default:
-        return { k, wert: `${Math.round(w[k])}${info.prozent ? ' %' : ''}`, leer: w[k] <= 0, text: info.text };
+        return { k, wert: wertText(k, w[k]), leer: w[k] <= 0, text: info.text };
     }
   });
 }
@@ -253,7 +262,7 @@ function alleWerte(h: Held): { k: (typeof WERT_REIHE)[number]; wert: string; lee
 /** Die Rangpunkte einer Fähigkeit. */
 function Pips({ rang }: { rang: number }): React.JSX.Element {
   return (
-    <span className={glas.pips} aria-label={`Rang ${rang} von ${RANG_MAX}`}>
+    <span className={glas.pips} aria-label={tf('brolegends.rang.von', { n: rang, m: RANG_MAX })}>
       {Array.from({ length: RANG_MAX }, (_, i) => (
         <i key={i} data-an={i < rang ? '' : undefined} />
       ))}
@@ -275,32 +284,32 @@ function Heldenblatt({ h, breit, lernbar, onLerne }: { h: Held; breit: boolean; 
   return (
     <section className={`${glas.feld} ${glas.ich}`} style={{ '--team': TEAMFARBE[h.team as 0 | 1] } as React.CSSProperties}>
       <header className={glas.heldkopf}>
-        <span className={glas.stufe} {...tipp(`Stufe ${h.stufe}`, bis > 0 ? `Erfahrung: ${Math.floor(h.xp)} von ${bis} bis zur nächsten Stufe.` : 'Höchste Stufe erreicht.')}>
+        <span className={glas.stufe} {...tipp(tf('brolegends.stufe', { n: h.stufe }), bis > 0 ? tf('brolegends.blatt.erfahrung', { n: Math.floor(h.xp), m: bis }) : t('brolegends.blatt.stufeVoll'))}>
           {h.stufe}
         </span>
         <div className={glas.heldname}>
           <b>{h.name}</b>
           <small>
-            <span {...tipp('Kills und Tode', 'So oft hast du einen Pinguin besiegt und so oft lagst du selbst. Vorlagen zählt das Spiel noch nicht.')}>
+            <span {...tipp(t('brolegends.blatt.kills'), t('brolegends.blatt.kills.text'))}>
               <Zeichen name="schwerter" /> {h.kills} / {h.tode}
             </span>
-            <span {...tipp('Münzen', `Im Beutel: ${Math.floor(h.muenzen)}\nIn dieser Partie verdient: ${Math.floor(h.verdient)}`)}>
+            <span {...tipp(t('brolegends.blatt.muenzen'), tf('brolegends.blatt.muenzen.text', { n: Math.floor(h.muenzen), m: Math.floor(h.verdient) }))}>
               <Zeichen name="muenze" /> {Math.floor(h.muenzen)}
             </span>
-            <span {...tipp('Vasallen · Lager · Drachen', 'So viele Vasallen und Lager hast du geholt, so viele Drachen besiegt.')}>
+            <span {...tipp(t('brolegends.blatt.beute'), t('brolegends.blatt.beute.text'))}>
               <Zeichen name="klinge" /> {h.vasallen} · <Zeichen name="kraft" /> {h.lager} · <Zeichen name="drache" /> {h.drachen}
             </span>
           </small>
         </div>
       </header>
-      <div className={glas.lp} {...tipp('Leben', h.tot ? `Du liegst noch ${Math.ceil(h.wiederUhr)} s.` : `${Math.max(0, Math.round(h.hp))} von ${h.maxHp}${h.schild > 0 ? `\nSchild: ${Math.round(h.schild)}` : ''}`)}>
+      <div className={glas.lp} {...tipp(t('brolegends.leben'), h.tot ? tf('brolegends.leben.duLiegst', { n: Math.ceil(h.wiederUhr) }) : `${tf('brolegends.leben.von', { n: Math.max(0, Math.round(h.hp)), m: h.maxHp })}${h.schild > 0 ? `\n${tf('brolegends.leben.schild', { n: Math.round(h.schild) })}` : ''}`)}>
         <i style={{ width: `${(Math.max(0, h.hp) / h.maxHp) * 100}%` }} />
-        <span>{h.tot ? `liegt · ${Math.ceil(h.wiederUhr)} s` : `${Math.max(0, Math.round(h.hp))} / ${h.maxHp}`}</span>
+        <span>{h.tot ? tf('brolegends.liegt', { n: Math.ceil(h.wiederUhr) }) : `${Math.max(0, Math.round(h.hp))} / ${h.maxHp}`}</span>
       </div>
 
       <div className={glas.wertgitter}>
         {alleWerte(h).map((z) => (
-          <span key={z.k} className={glas.wertzelle} data-leer={z.leer ? '' : undefined} {...tipp(`${WERT_INFO[z.k].name}: ${z.wert}`, z.text)}>
+          <span key={z.k} className={glas.wertzelle} data-leer={z.leer ? '' : undefined} {...tipp(tf('brolegends.wertMit', { name: WERT_INFO[z.k].name, wert: z.wert }), z.text)}>
             <Zeichen name={WERT_INFO[z.k].zeichen} />
             <b>{z.wert}</b>
             <small>{trennbar(WERT_INFO[z.k].name)}</small>
@@ -309,17 +318,17 @@ function Heldenblatt({ h, breit, lernbar, onLerne }: { h: Held; breit: boolean; 
       </div>
 
       {/* >>> PLATZ FÜR DEN AUTO-ANGRIFF <<< Name, Zeichen und Element kommen aus `grundangriff` (elementstand.ts). */}
-      <div className={glas.angriff} data-platz="auto-angriff" {...tipp(angriff?.name ?? 'Grundangriff', `Dein Angriff ohne Fähigkeit: ${Math.round(heldSchaden(h))} Schaden, alle ${komma(heldTakt(h), 2)} s, auf ${komma(heldReichweite(h))} m.${angriff ? `\nZählt als ein Stein ${ELEMENTE[angriff.element].name}.` : '\nHat noch kein Element.'}`)}>
+      <div className={glas.angriff} data-platz="auto-angriff" {...tipp(angriff?.name ?? t('brolegends.grundangriff'), `${tf('brolegends.grundangriff.text', { schaden: Math.round(heldSchaden(h)), takt: komma(heldTakt(h), 2), weite: komma(heldReichweite(h)) })}\n${angriff ? tf('brolegends.grundangriff.stein', { el: ELEMENTE[angriff.element].name }) : t('brolegends.grundangriff.keinElement')}`)}>
         <span className={glas.angriffbild}>
           <Zeichen name={angriff?.zeichen ?? 'schwert'} />
         </span>
-        <b>{angriff?.name ?? 'Grundangriff'}</b>
+        <b>{angriff?.name ?? t('brolegends.grundangriff')}</b>
         <span className={glas.marken}>
-          <Wertmarke zeichen="funken" wert={String(Math.round(heldSchaden(h)))} name="Schaden" farbe="#ffb37a" />
-          <Wertmarke zeichen="sanduhr" wert={`${komma(heldTakt(h), 2)} s`} name="Takt" text="So lange dauert es von einem Angriff zum nächsten." farbe="#9fd0ff" />
-          <Wertmarke zeichen="weite" wert={`${komma(heldReichweite(h))} m`} name="Reichweite" farbe="#b6f08a" />
+          <Wertmarke zeichen="funken" wert={String(Math.round(heldSchaden(h)))} name={t('brolegends.schaden')} farbe="#ffb37a" />
+          <Wertmarke zeichen="sanduhr" wert={tf('brolegends.kern.sekunden', { n: komma(heldTakt(h), 2) })} name={t('brolegends.takt')} text={t('brolegends.grundangriff.takt')} farbe="#9fd0ff" />
+          <Wertmarke zeichen="weite" wert={tf('brolegends.kern.meter', { n: komma(heldReichweite(h)) })} name={t('brolegends.reichweite')} farbe="#b6f08a" />
         </span>
-        {angriff ? <Elementbild e={angriff.element} groesse={30} /> : <i className={glas.ohneElement} aria-label="ohne Element" />}
+        {angriff ? <Elementbild e={angriff.element} groesse={30} /> : <i className={glas.ohneElement} aria-label={t('brolegends.ohneElement')} />}
       </div>
 
       <div className={glas.faehigkeiten}>
@@ -333,7 +342,7 @@ function Heldenblatt({ h, breit, lernbar, onLerne }: { h: Held; breit: boolean; 
                 <span className={glas.leerbild}>
                   <b className={glas.taste}>{PLATZ_TASTE[platz]}</b>
                 </span>
-                <p>{h.stufe < rangAb(platz, 0) ? `${PLATZ_NAMEN[platz]}: frei ab Stufe ${rangAb(platz, 0)}` : lernbar(platz) ? 'Neue Fähigkeit — oben wählen' : 'noch nicht gewählt'}</p>
+                <p>{h.stufe < rangAb(platz, 0) ? tf('brolegends.freiAb.platz', { platz: PLATZ_NAMEN[platz]!, n: rangAb(platz, 0) }) : lernbar(platz) ? t('brolegends.neu.oben') : t('brolegends.nichtGewaehlt')}</p>
               </article>
             );
           }
@@ -342,22 +351,22 @@ function Heldenblatt({ h, breit, lernbar, onLerne }: { h: Held; breit: boolean; 
           const arten = faehigkeitWirkarten(f);
           return (
             <article key={platz} className={glas.zauber} data-zu={rang === 0 ? '' : undefined} data-punkt={kannPunkt ? '' : undefined} style={{ '--farbe': farbe } as React.CSSProperties}>
-              <span className={glas.zauberbild} {...tipp(`${f.name} · Rang ${rang} von ${RANG_MAX}`, faehigkeitTipp(f, rang), { farbe, arten })}>
+              <span className={glas.zauberbild} {...tipp(tf('brolegends.rang.name', { name: f.name, n: rang, m: RANG_MAX }), faehigkeitTipp(f, rang), { farbe, arten })}>
                 <Siegel gruppe="faehigkeiten" name={f.id} farbe={farbe} groesse={breit ? 58 : 54} />
                 <b className={glas.taste}>{PLATZ_TASTE[platz]}</b>
               </span>
               <div className={glas.zaubertext}>
                 <h4>
-                  <span {...tipp(`${f.name} · Rang ${rang} von ${RANG_MAX}`, faehigkeitTipp(f, rang), { farbe, arten })}>{f.name}</span>
+                  <span {...tipp(tf('brolegends.rang.name', { name: f.name, n: rang, m: RANG_MAX }), faehigkeitTipp(f, rang), { farbe, arten })}>{f.name}</span>
                   <Pips rang={rang} />
                   {element && (
-                    <span className={glas.zauberelement} {...tipp(ELEMENTE[element].name, `Zählt als ein Stein ${ELEMENTE[element].name}.`, { farbe })}>
+                    <span className={glas.zauberelement} {...tipp(ELEMENTE[element].name, tf('brolegends.grundangriff.stein', { el: ELEMENTE[element].name }), { farbe })}>
                       <Elementbild e={element} groesse={26} />
                     </span>
                   )}
                   {kannPunkt && (
                     <button type="button" className={glas.punkt} onClick={() => onLerne(platz)}>
-                      Rang {rang + 1}
+                      {tf('brolegends.rang.knopf', { n: rang + 1 })}
                       {breit && <kbd>⇧ {PLATZ_TASTE[platz]}</kbd>}
                     </button>
                   )}
@@ -378,10 +387,10 @@ function Heldenblatt({ h, breit, lernbar, onLerne }: { h: Held; breit: boolean; 
         {h.tasche.map((nr, i) => {
           const g = GEGENSTAENDE[nr];
           const taste = meister.indexOf(i);
-          if (!g) return <span key={i} className={glas.fach} data-leer="" {...tipp('Leerer Platz', 'Beim Händler am Brunnen füllst du ihn (B).')} />;
+          if (!g) return <span key={i} className={glas.fach} data-leer="" {...tipp(t('brolegends.tasche.leererPlatz'), t('brolegends.tasche.leererPlatz.text'))} />;
           const bereit = g.aktiv ? (h.aktivAbkling[i] ?? 0) : 0;
           return (
-            <span key={i} className={glas.fach} {...tipp(g.name, `${gegenstandTipp(g)}${g.aktiv && taste >= 0 ? `\n\nTaste ${taste + 1}${bereit > 0 ? ` · bereit in ${Math.ceil(bereit)} s` : ' · bereit'}` : ''}`, { farbe: g.element ? ELEMENTE[g.element].farbe : undefined, arten: gegenstandWirkarten(g) })}>
+            <span key={i} className={glas.fach} {...tipp(g.name, `${gegenstandTipp(g)}${g.aktiv && taste >= 0 ? `\n\n${bereit > 0 ? tf('brolegends.tasche.tasteIn', { n: taste + 1, s: Math.ceil(bereit) }) : tf('brolegends.tasche.taste', { n: taste + 1 })}` : ''}`, { farbe: g.element ? ELEMENTE[g.element].farbe : undefined, arten: gegenstandWirkarten(g) })}>
               <Siegel gruppe="gegenstaende" name={g.id} groesse={breit ? 46 : 44} />
               {taste >= 0 && g.aktiv && <b className={glas.taste}>{taste + 1}</b>}
               {g.element && (
@@ -392,28 +401,28 @@ function Heldenblatt({ h, breit, lernbar, onLerne }: { h: Held; breit: boolean; 
             </span>
           );
         })}
-        <span className={glas.fach} data-posten="" data-leer={h.posten > 0 ? undefined : ''} {...tipp(`Wachposten: ${h.posten}`, 'Gekauft und noch nicht gestellt. Ein Wachposten deckt alles in seiner Nähe auf.')}>
+        <span className={glas.fach} data-posten="" data-leer={h.posten > 0 ? undefined : ''} {...tipp(tf('brolegends.posten.zahl', { n: h.posten }), t('brolegends.posten.text'))}>
           <Zeichen name="auge" />
           <b className={glas.taste}>{h.posten}</b>
         </span>
       </div>
 
       <div className={glas.zustaende}>
-        <small>Zustände</small>
-        {da.length === 0 && h.schild <= 0 && h.drache <= 0 && <span className={glas.keine}>keine</span>}
+        <small>{t('brolegends.zustaende')}</small>
+        {da.length === 0 && h.schild <= 0 && h.drache <= 0 && <span className={glas.keine}>{t('brolegends.zustaende.keine')}</span>}
         {da.map((z) => (
-          <em key={z} className={glas.zustand} style={{ '--farbe': ZUSTAENDE[z].farbe } as React.CSSProperties} {...tipp(ZUSTAENDE[z].wort, `${ZUSTAENDE[z].text}\nNoch ${komma(zustandUhr(h, z))} s.`, { farbe: ZUSTAENDE[z].farbe })}>
+          <em key={z} className={glas.zustand} style={{ '--farbe': ZUSTAENDE[z].farbe } as React.CSSProperties} {...tipp(ZUSTAENDE[z].wort, `${ZUSTAENDE[z].text}\n${tf('brolegends.zustaende.noch', { n: komma(zustandUhr(h, z)) })}`, { farbe: ZUSTAENDE[z].farbe })}>
             {ZUSTAENDE[z].wort} {Math.ceil(zustandUhr(h, z))}
           </em>
         ))}
         {h.schild > 0 && (
-          <em className={glas.zustand} style={{ '--farbe': '#e8f7ff' } as React.CSSProperties} {...tipp('Schild', `Fängt noch ${Math.round(h.schild)} Schaden ab.`)}>
-            Schild {Math.round(h.schild)}
+          <em className={glas.zustand} style={{ '--farbe': '#e8f7ff' } as React.CSSProperties} {...tipp(t('brolegends.schild'), tf('brolegends.schild.text', { n: Math.round(h.schild) }))}>
+            {tf('brolegends.schild.zahl', { n: Math.round(h.schild) })}
           </em>
         )}
         {h.drache > 0 && (
-          <em className={glas.zustand} style={{ '--farbe': '#a37bff' } as React.CSSProperties} {...tipp(`Drachenkraft × ${h.drache}`, `Je besiegtem Drachen 10 % mehr Schaden deiner Fähigkeiten: gerade +${h.drache * 10} %.`)}>
-            Drachenkraft {h.drache}
+          <em className={glas.zustand} style={{ '--farbe': '#a37bff' } as React.CSSProperties} {...tipp(tf('brolegends.drachenkraft.mal', { n: h.drache }), drachenkraftText(h.drache))}>
+            {tf('brolegends.drachenkraft', { n: h.drache })}
           </em>
         )}
       </div>
@@ -430,15 +439,13 @@ function Elementtafel({ h, breit }: { h: Held; breit: boolean }): React.JSX.Elem
   return (
     <section className={`${glas.feld} ${glas.elemente}`}>
       <h3>
-        Elemente
-        <small>
-          Stufen bei {STUFEN_REIHE.join(', ')} Steinen · höchstens {STEINE_HOECHSTENS}
-        </small>
+        {t('brolegends.tafel')}
+        <small>{tf('brolegends.tafel.stufen', { liste: STUFEN_REIHE.join(', '), n: STEINE_HOECHSTENS })}</small>
       </h3>
       {/* >>> PLATZ FÜR DEN AUTO-ANGRIFF <<< Sobald `grundangriff` (elementstand.ts) ein Element liefert, steht es hier. */}
-      <p className={glas.angriffzeile} data-platz="auto-angriff" data-leer={angriff ? undefined : ''} {...tipp('Grundangriff', angriff ? `${angriff.name} zählt als ein Stein ${ELEMENTE[angriff.element].name}.` : 'Dein Grundangriff hat noch kein Element. Steine kommen aus deinen Fähigkeiten und aus einem Meisterstück je Element.')}>
+      <p className={glas.angriffzeile} data-platz="auto-angriff" data-leer={angriff ? undefined : ''} {...tipp(t('brolegends.grundangriff'), angriff ? tf('brolegends.tafel.auto', { name: angriff.name, el: ELEMENTE[angriff.element].name }) : t('brolegends.tafel.autoLeer'))}>
         <Zeichen name={angriff?.zeichen ?? 'schwert'} />
-        <span>{angriff ? `${angriff.name}: ${ELEMENTE[angriff.element].name}` : 'Grundangriff: ohne Element'}</span>
+        <span>{angriff ? tf('brolegends.wertMit', { name: angriff.name, wert: ELEMENTE[angriff.element].name }) : t('brolegends.tafel.autoOhne')}</span>
         {angriff && <Elementbild e={angriff.element} groesse={22} />}
       </p>
       {ELEMENT_REIHE.map((e) => {
@@ -456,33 +463,33 @@ function Elementtafel({ h, breit }: { h: Held; breit: boolean }): React.JSX.Elem
                 <b>{info.name}</b>
                 <small>{info.kurz}</small>
               </span>
-              <span className={glas.steine} aria-label={`${n} von ${STEINE_HOECHSTENS} Steinen`}>
+              <span className={glas.steine} aria-label={tf('brolegends.tafel.steine', { n, m: STEINE_HOECHSTENS })}>
                 {Array.from({ length: STEINE_HOECHSTENS }, (_, i) => (
                   <i key={i} data-an={i < n ? '' : undefined} data-stufe={STUFEN_REIHE.includes(i + 1) ? '' : undefined} />
                 ))}
               </span>
-              <b className={glas.anzahl} {...tipp(`${info.name}: ${n} von ${STEINE_HOECHSTENS} Steinen`, `${jetzt ? `Jetzt Stufe ${jetzt}: ${stufenText(e, jetzt)}` : 'Noch keine Stufe.'}\n\n${naechste ? `Nächste Stufe ${naechste} (noch ${naechste - n}): ${stufenText(e, naechste)}` : 'Höchste Stufe erreicht.'}\n\nHöchste Stufe: ${HOECHSTSTUFE}`, { farbe: info.farbe })}>
+              <b className={glas.anzahl} {...tipp(tf('brolegends.tafel.steineName', { el: info.name, n, m: STEINE_HOECHSTENS }), `${jetzt ? tf('brolegends.tafel.jetztStufe', { n: jetzt, bonus: stufenText(e, jetzt) }) : t('brolegends.tafel.keineStufe')}\n\n${naechste ? tf('brolegends.tafel.naechsteStufe', { n: naechste, x: naechste - n, bonus: stufenText(e, naechste) }) : t('brolegends.tafel.voll')}\n\n${tf('brolegends.tafel.hoechsteStufe', { n: HOECHSTSTUFE })}`, { farbe: info.farbe })}>
                 {n}
                 <small> / {STEINE_HOECHSTENS}</small>
               </b>
             </button>
             <div className={glas.elementstand} hidden={!offen}>
-              <span data-art="jetzt" {...tipp(`${info.name}: jetzt`, jetzt ? stufenText(e, jetzt) : `Noch keine Stufe. Die erste gibt es bei ${STUFEN_REIHE[0]} Steinen.`, { farbe: info.farbe })}>
-                <small>Jetzt</small>
-                <b>{jetzt ? `Stufe ${jetzt}` : 'keine'}</b>
+              <span data-art="jetzt" {...tipp(tf('brolegends.tafel.titelJetzt', { el: info.name }), jetzt ? stufenText(e, jetzt) : tf('brolegends.tafel.keineStufeAb', { n: STUFEN_REIHE[0]! }), { farbe: info.farbe })}>
+                <small>{t('brolegends.tafel.jetzt')}</small>
+                <b>{jetzt ? tf('brolegends.tafel.stufe', { n: jetzt }) : t('brolegends.tafel.keine')}</b>
               </span>
-              <span data-art="naechste" {...tipp(`${info.name}: nächste Stufe`, naechste ? `Stufe ${naechste} — noch ${naechste - n} ${naechste - n === 1 ? 'Stein' : 'Steine'}:\n${stufenText(e, naechste)}` : 'Du hast die höchste Stufe.', { farbe: info.farbe })}>
-                <small>Nächste</small>
-                <b>{naechste ? `Stufe ${naechste} · noch ${naechste - n}` : 'erreicht'}</b>
+              <span data-art="naechste" {...tipp(tf('brolegends.tafel.titelNaechste', { el: info.name }), naechste ? tn('brolegends.tafel.bisNaechste', naechste - n, { stufe: naechste, bonus: stufenText(e, naechste) }) : t('brolegends.tafel.duHastAlles'), { farbe: info.farbe })}>
+                <small>{t('brolegends.tafel.naechste')}</small>
+                <b>{naechste ? tf('brolegends.tafel.stufeNoch', { n: naechste, x: naechste - n }) : t('brolegends.tafel.erreicht')}</b>
               </span>
-              <span data-art="hoechste" {...tipp(`${info.name}: höchste Stufe`, `Stufe ${HOECHSTSTUFE}:\n${stufenText(e, HOECHSTSTUFE)}`, { farbe: info.farbe })}>
-                <small>Höchste</small>
-                <b>Stufe {HOECHSTSTUFE}</b>
+              <span data-art="hoechste" {...tipp(tf('brolegends.tafel.titelHoechste', { el: info.name }), tf('brolegends.tafel.stufeText', { n: HOECHSTSTUFE, bonus: stufenText(e, HOECHSTSTUFE) }), { farbe: info.farbe })}>
+                <small>{t('brolegends.tafel.hoechste')}</small>
+                <b>{tf('brolegends.tafel.stufe', { n: HOECHSTSTUFE })}</b>
               </span>
               {quellen.length > 0 && (
                 <span className={glas.quellen}>
                   {quellen.map((q) => (
-                    <i key={`${q.art}-${q.id}`} {...tipp(q.name, q.art === 'faehigkeit' ? `Fähigkeit: ein Stein ${info.name}.` : q.art === 'gegenstand' ? `Meisterstück: ein Stein ${info.name}. Je Element zählt nur eines.` : `Grundangriff: ein Stein ${info.name}.`, { farbe: info.farbe })}>
+                    <i key={`${q.art}-${q.id}`} {...tipp(q.name, tf(`brolegends.tafel.quelle.${q.art}`, { el: info.name }), { farbe: info.farbe })}>
                       {q.art === 'angriff' ? <Zeichen name={q.id} /> : <Siegel gruppe={q.art === 'faehigkeit' ? 'faehigkeiten' : 'gegenstaende'} name={q.id} farbe={info.farbe} groesse={30} />}
                     </i>
                   ))}
@@ -492,7 +499,7 @@ function Elementtafel({ h, breit }: { h: Held; breit: boolean }): React.JSX.Elem
             {offen && (
               <ol className={glas.stufen}>
                 {STUFEN_REIHE.map((s) => (
-                  <li key={s} data-an={n >= s ? '' : undefined} data-naechste={s === naechste ? '' : undefined} {...tipp(`${info.name} · Stufe ${s}`, `${stufenText(e, s)}\n\n${n >= s ? 'Erreicht.' : `Noch ${s - n} ${s - n === 1 ? 'Stein' : 'Steine'}.`}`, { farbe: info.farbe })}>
+                  <li key={s} data-an={n >= s ? '' : undefined} data-naechste={s === naechste ? '' : undefined} {...tipp(tf('brolegends.tafel.stufeName', { el: info.name, n: s }), `${stufenText(e, s)}\n\n${n >= s ? t('brolegends.tafel.erreicht.satz') : tn('brolegends.tafel.noch', s - n)}`, { farbe: info.farbe })}>
                     <b>{s}</b>
                     <span>{stufenText(e, s)}</span>
                   </li>
@@ -514,32 +521,32 @@ function Heldenzeile({ h, du, breit }: { h: Held; du: boolean; breit: boolean })
   return (
     <article className={glas.zeile} data-du={du ? '' : undefined} data-tot={h.tot ? '' : undefined} style={{ '--team': TEAMFARBE[h.team as 0 | 1] } as React.CSSProperties}>
       <header>
-        <span className={glas.stufe} data-klein="" {...tipp(`Stufe ${h.stufe}`)}>
+        <span className={glas.stufe} data-klein="" {...tipp(tf('brolegends.stufe', { n: h.stufe }))}>
           {h.stufe}
         </span>
         <b className={glas.name}>
           {h.name}
-          {du && <i>du</i>}
+          {du && <i>{t('brolegends.zeile.du')}</i>}
         </b>
-        <span {...tipp('Kills / Tode', 'Vorlagen zählt das Spiel noch nicht.')}>
+        <span {...tipp(t('brolegends.zeile.kills'), t('brolegends.zeile.kills.text'))}>
           <Zeichen name="schwerter" /> {h.kills} / {h.tode}
         </span>
-        <span {...tipp('Münzen', `Im Beutel: ${Math.floor(h.muenzen)}\nVerdient: ${Math.floor(h.verdient)}`)}>
+        <span {...tipp(t('brolegends.blatt.muenzen'), tf('brolegends.zeile.muenzen.text', { n: Math.floor(h.muenzen), m: Math.floor(h.verdient) }))}>
           <Zeichen name="muenze" /> {Math.floor(h.muenzen)}
         </span>
       </header>
-      <div className={glas.lp} data-schmal="" {...tipp('Leben', h.tot ? `Liegt noch ${Math.ceil(h.wiederUhr)} s.` : `${Math.max(0, Math.round(h.hp))} von ${h.maxHp}`)}>
+      <div className={glas.lp} data-schmal="" {...tipp(t('brolegends.leben'), h.tot ? tf('brolegends.leben.liegt', { n: Math.ceil(h.wiederUhr) }) : tf('brolegends.leben.von', { n: Math.max(0, Math.round(h.hp)), m: h.maxHp }))}>
         <i style={{ width: `${(Math.max(0, h.hp) / h.maxHp) * 100}%` }} />
-        <span>{h.tot ? `liegt · ${Math.ceil(h.wiederUhr)} s` : `${Math.max(0, Math.round(h.hp))} / ${h.maxHp}`}</span>
+        <span>{h.tot ? tf('brolegends.liegt', { n: Math.ceil(h.wiederUhr) }) : `${Math.max(0, Math.round(h.hp))} / ${h.maxHp}`}</span>
       </div>
       <div className={glas.kacheln}>
         {PLAETZE.map((platz) => {
           const f = faehigkeit(h, platz);
-          if (!f) return <span key={platz} className={glas.kachel} data-leer="" style={{ '--kante': `${kante}px` } as React.CSSProperties} {...tipp(`${PLATZ_NAMEN[platz]} (${PLATZ_TASTE[platz]})`, h.stufe < rangAb(platz, 0) ? `Frei ab Stufe ${rangAb(platz, 0)}.` : 'Noch nicht gewählt.')} />;
+          if (!f) return <span key={platz} className={glas.kachel} data-leer="" style={{ '--kante': `${kante}px` } as React.CSSProperties} {...tipp(tf('brolegends.zeile.platz', { platz: PLATZ_NAMEN[platz]!, taste: PLATZ_TASTE[platz]! }), h.stufe < rangAb(platz, 0) ? tf('brolegends.freiAb.satz', { n: rangAb(platz, 0) }) : t('brolegends.nichtGewaehlt.satz'))} />;
           const rang = h.rang[platz]!;
           const farbe = farbeVon(f.id, f.farbe);
           return (
-            <span key={platz} className={glas.kachel} data-zu={rang === 0 ? '' : undefined} style={{ '--kante': `${kante}px`, '--farbe': farbe } as React.CSSProperties} {...tipp(`${f.name} · Rang ${rang} von ${RANG_MAX}`, faehigkeitTipp(f, rang), { farbe, arten: faehigkeitWirkarten(f) })}>
+            <span key={platz} className={glas.kachel} data-zu={rang === 0 ? '' : undefined} style={{ '--kante': `${kante}px`, '--farbe': farbe } as React.CSSProperties} {...tipp(tf('brolegends.rang.name', { name: f.name, n: rang, m: RANG_MAX }), faehigkeitTipp(f, rang), { farbe, arten: faehigkeitWirkarten(f) })}>
               <Siegel gruppe="faehigkeiten" name={f.id} farbe={farbe} groesse={kante} />
               <Pips rang={rang} />
             </span>
@@ -547,7 +554,7 @@ function Heldenzeile({ h, du, breit }: { h: Held; du: boolean; breit: boolean })
         })}
         <span className={glas.zeilenelemente}>
           {ELEMENT_REIHE.filter((e) => stand[e] > 0).map((e) => (
-            <span key={e} className={glas.elchip} style={{ '--farbe': ELEMENTE[e].farbe } as React.CSSProperties} {...tipp(`${ELEMENTE[e].name}: ${stand[e]} von ${STEINE_HOECHSTENS}`, stufeBei(stand[e]) ? `Stufe ${stufeBei(stand[e])}: ${stufenText(e, stufeBei(stand[e]))}` : `Noch keine Stufe. Die erste gibt es bei ${STUFEN_REIHE[0]} Steinen.`, { farbe: ELEMENTE[e].farbe })}>
+            <span key={e} className={glas.elchip} style={{ '--farbe': ELEMENTE[e].farbe } as React.CSSProperties} {...tipp(tf('brolegends.tafel.steineKurz', { el: ELEMENTE[e].name, n: stand[e], m: STEINE_HOECHSTENS }), stufeBei(stand[e]) ? tf('brolegends.wertMit', { name: tf('brolegends.tafel.stufe', { n: stufeBei(stand[e]) }), wert: stufenText(e, stufeBei(stand[e])) }) : tf('brolegends.tafel.keineStufeAb', { n: STUFEN_REIHE[0]! }), { farbe: ELEMENTE[e].farbe })}>
               <Elementbild e={e} groesse={30} />
               <b>{stand[e]}</b>
             </span>
@@ -605,14 +612,14 @@ function Grosskarte({ welt: w, team, ich }: { welt: Welt; team: number; ich: Hel
         g.stroke();
       }
     };
-    for (const t of w.tuerme) {
-      if (t.tot) continue;
+    for (const turm of w.tuerme) {
+      if (turm.tot) continue;
       const k = 5 * s;
-      g.fillStyle = TEAMFARBE[t.team as 0 | 1];
-      g.fillRect(X(t.x) - k, Z(t.z) - k, 2 * k, 2 * k);
+      g.fillStyle = TEAMFARBE[turm.team as 0 | 1];
+      g.fillRect(X(turm.x) - k, Z(turm.z) - k, 2 * k, 2 * k);
       g.strokeStyle = '#0b1a2a';
       g.lineWidth = 1.5 * s;
-      g.strokeRect(X(t.x) - k, Z(t.z) - k, 2 * k, 2 * k);
+      g.strokeRect(X(turm.x) - k, Z(turm.z) - k, 2 * k, 2 * k);
     }
     for (const n of w.nexus) if (!n.tot) punkt(n.x, n.z, 9, TEAMFARBE[n.team as 0 | 1], true);
     for (const m of w.monster) if (!m.tot) punkt(m.x, m.z, m.typ === 'drache' ? 7 : 4, m.typ === 'drache' ? '#a37bff' : '#f2c94c');
@@ -620,22 +627,22 @@ function Grosskarte({ welt: w, team, ich }: { welt: Welt; team: number; ich: Hel
     for (const v of w.vasallen) if (sieht(w, team, v)) punkt(v.x, v.z, 2.6, TEAMFARBE[v.team as 0 | 1]);
     for (const x of w.helden) if (!x.tot && sieht(w, team, x)) punkt(x.x, x.z, x === ich ? 8.5 : 7, x === ich ? '#ffe27a' : TEAMFARBE[x.team as 0 | 1], true);
   });
-  const zeichen: { name: string; farbe: string; form: 'rund' | 'eck'; text: string }[] = [
-    { name: 'Du', farbe: '#ffe27a', form: 'rund', text: 'Dein Pinguin.' },
-    { name: 'Dein Team', farbe: TEAMFARBE[team as 0 | 1], form: 'rund', text: 'Pinguine, Vasallen und der Nexus deines Teams.' },
-    { name: 'Gegner', farbe: TEAMFARBE[(1 - team) as 0 | 1], form: 'rund', text: 'Nur, was dein Team gerade sieht.' },
-    { name: 'Turm', farbe: '#c9d6e8', form: 'eck', text: 'Stehende Türme, in der Farbe ihres Teams.' },
-    { name: 'Lager', farbe: '#f2c94c', form: 'rund', text: 'Monster im Dschungel: Münzen und Erfahrung.' },
-    { name: 'Drache', farbe: '#a37bff', form: 'rund', text: 'Wer ihn besiegt, wirkt stärker.' },
+  const zeichen: { id: string; name: string; farbe: string; form: 'rund' | 'eck'; text: string }[] = [
+    { id: 'du', name: t('brolegends.du'), farbe: '#ffe27a', form: 'rund', text: t('brolegends.karte.du') },
+    { id: 'team', name: t('brolegends.team.dein'), farbe: TEAMFARBE[team as 0 | 1], form: 'rund', text: t('brolegends.karte.team') },
+    { id: 'gegner', name: t('brolegends.gegner'), farbe: TEAMFARBE[(1 - team) as 0 | 1], form: 'rund', text: t('brolegends.karte.gegner') },
+    { id: 'turm', name: t('brolegends.karte.turm'), farbe: '#c9d6e8', form: 'eck', text: t('brolegends.karte.turm.text') },
+    { id: 'lager', name: t('brolegends.karte.lager'), farbe: '#f2c94c', form: 'rund', text: t('brolegends.karte.lager.text') },
+    { id: 'drache', name: t('brolegends.karte.drache'), farbe: '#a37bff', form: 'rund', text: t('brolegends.karte.drache.text') },
   ];
   return (
     <section className={`${glas.feld} ${glas.karte}`}>
-      <h3>Karte</h3>
+      <h3>{t('brolegends.karte')}</h3>
       <div className={glas.kartenrahmen}>
-        <canvas ref={leinwand} width={KARTE_B * 2} height={KARTE_H * 2} style={{ transform: team === 0 ? 'rotate(180deg)' : undefined }} aria-label="Karte" data-welt={`${BILD_X}x${BILD_Z}`} />
+        <canvas ref={leinwand} width={KARTE_B * 2} height={KARTE_H * 2} style={{ transform: team === 0 ? 'rotate(180deg)' : undefined }} aria-label={t('brolegends.karte')} data-welt={`${BILD_X}x${BILD_Z}`} />
         <ul className={glas.legende}>
           {zeichen.map((z) => (
-            <li key={z.name} {...tipp(z.name, z.text, { farbe: z.farbe })}>
+            <li key={z.id} {...tipp(z.name, z.text, { farbe: z.farbe })}>
               <i data-form={z.form} style={{ background: z.farbe }} />
               {z.name}
             </li>
@@ -665,32 +672,32 @@ export function Uebersicht({ welt: w, ich, breit, gehalten, draftPlatz, lernbar,
   const team = ich.team;
   const meine = w.helden.filter((x) => x.team === team);
   const gegner = w.helden.filter((x) => x.team !== team);
-  const gefallen = (t: number): number => w.tuerme.filter((x) => x.team === t && x.tot).length;
+  const gefallen = (seite: number): number => w.tuerme.filter((x) => x.team === seite && x.tot).length;
   return (
-    <div ref={blatt} className={glas.grund} role="dialog" aria-label="Übersicht" data-gehalten={gehalten ? '' : undefined} data-breit={breit ? '' : undefined}>
+    <div ref={blatt} className={glas.grund} role="dialog" aria-label={t('brolegends.uebersicht')} data-gehalten={gehalten ? '' : undefined} data-breit={breit ? '' : undefined}>
       <header className={glas.kopf}>
-        <h2>Übersicht</h2>
+        <h2>{t('brolegends.uebersicht')}</h2>
         <div className={glas.stand}>
-          <span {...tipp('Spielzeit', 'So lange läuft die Partie.')}>
+          <span {...tipp(t('brolegends.uebersicht.zeit'), t('brolegends.uebersicht.zeit.text'))}>
             <Zeichen name="uhr" /> <b>{uhrzeit(w.zeit)}</b>
           </span>
-          <span {...tipp('Kills', `Dein Team gegen den Gegner. Wer zuerst ${w.killZiel} hat oder den Nexus zerstört, gewinnt.`)}>
+          <span {...tipp(t('brolegends.kills'), tf('brolegends.uebersicht.kills.text', { n: w.killZiel }))}>
             <Zeichen name="schwerter" />{' '}
             <b>
               <u style={{ color: TEAMFARBE[team as 0 | 1] }}>{teamKills(w, team)}</u> : <u style={{ color: TEAMFARBE[(1 - team) as 0 | 1] }}>{teamKills(w, 1 - team)}</u>
             </b>
-            <small>bis {w.killZiel}</small>
+            <small>{tf('brolegends.uebersicht.bis', { n: w.killZiel })}</small>
           </span>
-          <span {...tipp('Gefallene Türme', 'Links: Türme des Gegners, die ihr umgeworfen habt. Rechts: eure, die gefallen sind.')}>
+          <span {...tipp(t('brolegends.uebersicht.tuerme'), t('brolegends.uebersicht.tuerme.text'))}>
             <Zeichen name="turm" />{' '}
             <b>
               <u style={{ color: TEAMFARBE[team as 0 | 1] }}>{gefallen(1 - team)}</u> : <u style={{ color: TEAMFARBE[(1 - team) as 0 | 1] }}>{gefallen(team)}</u>
             </b>
           </span>
         </div>
-        <span className={glas.hilfe}>{breit ? (gehalten ? 'Tab loslassen schließt · Shift + Q, E, F, R setzt einen Punkt · zeig auf alles' : 'Tab oder Esc schließt · zeig auf alles') : 'Tipp auf ein Bild oder eine Zahl erklärt sie'}</span>
+        <span className={glas.hilfe}>{breit ? (gehalten ? t('brolegends.uebersicht.hilfe.gehalten') : t('brolegends.uebersicht.hilfe.offen')) : t('brolegends.uebersicht.hilfe.hand')}</span>
         {!gehalten && (
-          <button type="button" className={glas.zu} onClick={onZu} aria-label="Übersicht schließen">
+          <button type="button" className={glas.zu} onClick={onZu} aria-label={t('brolegends.uebersicht.schliessen')}>
             ✕
           </button>
         )}
@@ -699,8 +706,8 @@ export function Uebersicht({ welt: w, ich, breit, gehalten, draftPlatz, lernbar,
       {draftPlatz >= 0 && (
         <section className={glas.draft}>
           <h3>
-            {draftPlatz === PLATZ_ULT ? 'Wähle deine Ult' : `Neue Fähigkeit auf ${PLATZ_TASTE[draftPlatz]}`}
-            <span>{breit ? '1 · 2 · 3 oder klicken' : 'antippen zum Wählen'}</span>
+            {draftPlatz === PLATZ_ULT ? t('brolegends.draft.ult') : tf('brolegends.draft.neuAuf', { taste: PLATZ_TASTE[draftPlatz]! })}
+            <span>{breit ? t('brolegends.draft.klicken') : t('brolegends.draft.antippen')}</span>
           </h3>
           <Draftkarten held={ich} saat={w.saat} platz={draftPlatz} breit={breit} onWaehle={(id) => onWaehle(draftPlatz, id)} />
         </section>
@@ -711,15 +718,15 @@ export function Uebersicht({ welt: w, ich, breit, gehalten, draftPlatz, lernbar,
         <Elementtafel h={ich} breit={breit} />
         <section className={`${glas.feld} ${glas.teams}`}>
           <h3>
-            {meine.length > 1 ? 'Dein Team' : 'Du'}
-            <small>{teamKills(w, team)} Kills</small>
+            {meine.length > 1 ? t('brolegends.team.dein') : t('brolegends.du')}
+            <small>{tn('brolegends.kills', teamKills(w, team))}</small>
           </h3>
           {meine.map((x) => (
             <Heldenzeile key={x.sitz} h={x} du={x === ich} breit={breit} />
           ))}
           <h3>
-            {gegner.length > 1 ? 'Gegner' : 'Gegner'}
-            <small>{teamKills(w, 1 - team)} Kills</small>
+            {gegner.length > 1 ? t('brolegends.gegner') : t('brolegends.ende.gegnerEiner')}
+            <small>{tn('brolegends.kills', teamKills(w, 1 - team))}</small>
           </h3>
           {gegner.map((x) => (
             <Heldenzeile key={x.sitz} h={x} du={false} breit={breit} />

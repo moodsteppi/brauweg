@@ -57,11 +57,14 @@ export function Mitteilungen({
     laden();
     // Kommt nach dem Erlauben ein Token, zaehlt das Geraet mit: kurz danach
     // neu laden, damit der Hinweis "bekommt nichts" verschwindet.
+    let uhr: number | undefined;
     const ab = beiPushToken(() => {
-      setTimeout(laden, 800);
+      window.clearTimeout(uhr);
+      uhr = window.setTimeout(laden, 800);
     });
     return () => {
       lebt = false;
+      window.clearTimeout(uhr);
       ab();
     };
   }, [versuch]);

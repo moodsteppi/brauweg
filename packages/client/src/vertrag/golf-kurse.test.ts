@@ -12,12 +12,15 @@ import { describe, expect, it } from 'vitest';
 import {
   type Bahnregeln,
   type Bahnwahl,
+  kursName,
   liesLobbydaten,
   regelnAusWahl,
+  themaName,
   varianteFuer as varianteImClient,
   wahlAusRegeln,
 } from '../minispiele/golf/bahnwahl';
 import { KARTEN } from '../minispiele/golf/karten';
+import { hatText } from '../i18n';
 
 /*
  * Vertrag der Bahnauswahl (seit dem 22.09.2026) zwischen Modul und Client.
@@ -89,6 +92,18 @@ describe('Vertrag Golf-Kurse', () => {
     }
     for (const regeln of faelle) {
       expect(varianteImClient(regeln as Bahnregeln, daten!), JSON.stringify(regeln)).toBe((varianteImModul(regeln as GolfRegeln)?.replace(/[–—]/g, '-') ?? null));
+    }
+  });
+
+  it('jeder Kurs und jedes Thema hat einen eigenen Text im Client, auf Deutsch derselbe Name', () => {
+    for (const kurs of daten!.kurse) {
+      expect(hatText(`spielart.golf.${kurs.kennung}.name`), kurs.kennung).toBe(true);
+      expect(hatText(`spielart.golf.${kurs.kennung}.text`), kurs.kennung).toBe(true);
+      expect(kursName(kurs)).toBe(kurs.name);
+    }
+    for (const thema of daten!.themen) {
+      expect(hatText(`golf.thema.${thema.kennung}`), thema.kennung).toBe(true);
+      expect(themaName(thema)).toBe(thema.name);
     }
   });
 

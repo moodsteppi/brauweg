@@ -10,6 +10,7 @@ import './broremote.css';
 import { BauWertung } from './building/BauWertung';
 import { BauVorrat } from './building/BauVorrat';
 import { itemText, modusText } from './building/texte';
+import { absageText, hinweisText, motivText } from './texte';
 import type { EingabeEmpfang } from './building/BauArena';
 import './building/building.css';
 import { messung } from './messen';
@@ -144,6 +145,8 @@ export function BroRemote(): React.JSX.Element {
     setFehler(''); setHinweis(''); setSicht(null); sichtRef.current = null; setPrivat(null); setTest({}); setSpiel(true); spielwahlNachziehen.current = null;
     setRolle(z.rolle); setArt(z.transport); setAdresse(z.adresse); setAdressen([]); folge.current = 0;
     let ersterRaum = true;
+    // Wer gar nicht erst hineinkam, behält den Schlüssel zu seinem alten Platz („Zur letzten Lobby zurück“).
+    let drin = Boolean(z.schluessel);
     const e: SitzungsEreignisse = {
       qualitaet(w) { if (lauf.current === generation) setNetz(w); },
       status(s) { if (lauf.current === generation) { setStatus(s); if (s === 'verbunden') { setFehler(''); folge.current = 0; } else if (s === 'beendet') messung?.trennen(); } },
@@ -151,7 +154,7 @@ export function BroRemote(): React.JSX.Element {
       merken(d) { if (lauf.current !== generation) return; try { sessionStorage.setItem(SPEICHER, JSON.stringify(d)); } catch { /* Sitzung funktioniert auch ohne Speicher. */ } setGespeichert(d); },
       nachricht(n: ServerNachricht) {
         if (lauf.current !== generation) return;
-        if (n.art === 'willkommen') { setRolle(n.rolle); setSpieler(n.spieler ?? ''); if (n.einladung) setEinladung(n.einladung); }
+        if (n.art === 'willkommen') { drin = true; setRolle(n.rolle); setSpieler(n.spieler ?? ''); if (n.einladung) setEinladung(n.einladung); }
         if (n.art === 'raum') {
           // Ein neu geladenes Gastgeberfenster besitzt die alte Physikwelt nicht.
           // Eine Netzunterbrechung im selben Fenster lässt sie dagegen bestehen.
@@ -166,8 +169,8 @@ export function BroRemote(): React.JSX.Element {
         if (n.art === 'einladung') setEinladung(n.einladung);
         if (n.art === 'privat' && n.abschnitt === sichtRef.current?.abschnitt) setPrivat(n.daten);
         if (n.art === 'pong' && !n.kennung) messung?.pong(n.zeit);
-        if (n.art === 'fehler') setFehler(n.text);
-        if (n.art === 'beendet') { messung?.trennen(); setFehler(n.text); setStatus('beendet'); vergessen(); }
+        if (n.art === 'fehler') setFehler(absageText(n));
+        if (n.art === 'beendet') { messung?.trennen(); setFehler(absageText(n)); setStatus('beendet'); if (drin) vergessen(); }
         if (n.art === 'eingabe' && sichtRef.current?.phase === 'spiel') {
           messung?.ankunft(n.spieler, n.folge, n.aktion.art);
           if (n.abschnitt === sichtRef.current.abschnitt) spielEingaben.current?.(n.spieler, n.aktion);
@@ -367,7 +370,7 @@ export function BroRemote(): React.JSX.Element {
           <div className="br-zeile br-controllername"><img src="/broremote/controller-pinguin.webp" alt="" /><h2>{meiner?.name}</h2><span style={{ color: meiner?.farbe }}>{t('game.kegeln')}</span></div>
           {verbunden && sicht.gastgeberDa && privat?.kegel ? <KegelController key={`kegel-${sicht.abschnitt}`} kegel={privat.kegel} senden={eingabeSenden} /> : <p className="bb-controllerpause" role="status">{!verbunden || !sicht.gastgeberDa ? t('broremote.handy.wieder') : t('broremote.handy.gleich')}</p>}
         </section>}
-        {sicht.phase === 'spiel' && rolle === 'spieler' && kart && <section className="br-panel br-eigener-controller">
+        {sicht.phase === 'spiel' && rolle === 'spieler' && kart && <section className="br-panel br-eigener-controller br-kartfeld">
           <div className="br-zeile br-controllername"><img src="/broremote/controller-pinguin.webp" alt="" /><h2>{meiner?.name}</h2><span style={{ color: meiner?.farbe }}>{t('game.kart')}</span></div>
           {verbunden && sicht.gastgeberDa && privat?.kart ? <KartController key={`kart-${sicht.abschnitt}`} kart={privat.kart} senden={eingabeSenden} /> : <p className="bb-controllerpause" role="status">{!verbunden || !sicht.gastgeberDa ? t('broremote.handy.wieder') : t('broremote.handy.gleich')}</p>}
         </section>}
@@ -385,12 +388,12 @@ export function BroRemote(): React.JSX.Element {
           <div className="br-modus"><button type="button" disabled={!verbunden} aria-pressed={sicht.layout === 'bauen'} onClick={() => senden({ art: 'layout', layout: 'bauen' })}>{t('broremote.test.bautasten')}</button><button type="button" disabled={!verbunden} aria-pressed={sicht.layout === 'auswahl'} onClick={() => senden({ art: 'layout', layout: 'auswahl' })}>{t('broremote.test.auswahl')}</button></div>
           <div className="br-testfelder">{sicht.spieler.map(s => { const p = test[s.id] ?? leer(); return <div className="br-testfeld" key={s.id} style={{ borderColor: s.farbe }}><strong>{s.name}</strong>
             {sicht.layout === 'bauen' ? <><div className="br-testflaeche"><div className="br-teststein" style={{ background: s.farbe, transform: `translate(${p.x * 45}px, ${p.y * 25}px) rotate(${p.winkel}deg)` }}>✦</div></div><span>{tf('broremote.test.gedreht', { gedreht: p.winkel / 90, gefallen: p.gefallen })}</span></> : <p>{tf('broremote.test.wahl', { wert: p.wahl === undefined ? t('broremote.test.offen') : t(`broremote.motiv.${MOTIVE[p.wahl]}`) })}<br />{tf('broremote.test.zahl', { wert: p.zahl ?? t('broremote.test.offen') })}<br />{p.bestaetigt ? t('broremote.test.bestaetigt') : t('broremote.test.wartet')}</p>}
-            <button type="button" className="br-link" disabled={!verbunden} onClick={() => senden({ art: 'privat', abschnitt: sicht.abschnitt, spieler: s.id, daten: { leben: 3, punkte: 42, hinweis: tf('broremote.test.hallo', { name: s.name }), inventar: [t('broremote.motiv.stern')], amZug: true } })}>{t('broremote.test.privat')}</button>
+            <button type="button" className="br-link" disabled={!verbunden} onClick={() => senden({ art: 'privat', abschnitt: sicht.abschnitt, spieler: s.id, daten: { leben: 3, punkte: 42, hinweis: 'hallo', inventar: ['stern'], amZug: true } })}>{t('broremote.test.privat')}</button>
           </div>; })}</div>
           <button type="button" className="br-knopf br-sekundaer" disabled={!verbunden} onClick={() => senden({ art: 'lobby' })}>{t('broremote.test.zurLobby')}</button>
         </section>}
         {sicht.phase === 'test' && rolle === 'spieler' && <section className="br-panel br-eigener-controller"><div className="br-zeile"><h2>{t('broremote.deinController')}</h2><span style={{ color: meiner?.farbe }}>{meiner?.name}</span></div>
-          {privat && <div className="br-privat"><small>{t('broremote.test.nurDu')}</small><p>{privat.hinweis}</p><span>♥ {privat.leben ?? 0} · {tf('broremote.test.punkte', { n: privat.punkte ?? 0 })}{privat.amZug ? ` · ${t('broremote.test.dran')}` : ''}</span>{privat.inventar?.length ? <p>{privat.inventar.join(' · ')}</p> : null}</div>}
+          {privat && <div className="br-privat"><small>{t('broremote.test.nurDu')}</small><p>{hinweisText(privat.hinweis, meiner?.name ?? '')}</p><span>♥ {privat.leben ?? 0} · {tf('broremote.test.punkte', { n: privat.punkte ?? 0 })}{privat.amZug ? ` · ${t('broremote.test.dran')}` : ''}</span>{privat.inventar?.length ? <p>{privat.inventar.map(motivText).join(' · ')}</p> : null}</div>}
           {verbunden && sicht.gastgeberDa ? <Controller key={`${sicht.abschnitt}-${sicht.layout}`} layout={sicht.layout} senden={eingabeSenden} /> : <p>{t('broremote.test.warte')}</p>}
         </section>}
         <button type="button" className="br-link br-verlassen" onClick={() => { if (!aktiv) schliessen(); else setFrage({ text: rolle === 'gastgeber' ? t('broremote.frage.alleBeenden') : t('broremote.frage.lobbyVerlassen'), bestaetigen: t('broremote.verlassen'), ausfuehren: schliessen }); }}>{rolle === 'gastgeber' ? t('broremote.lobbyBeenden') : t('broremote.lobbyVerlassen')}</button>

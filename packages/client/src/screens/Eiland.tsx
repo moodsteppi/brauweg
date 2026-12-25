@@ -842,6 +842,9 @@ export function Karte({
     setZettelZustand(LEER);
     beendeGeste();
   }, [sicht.runde]);
+  // Wer mit dem Finger auf der Karte den Tisch verlaesst, laesst nie los: Das
+  // Gedrueckthalten nahm sonst nach dem Schliessen noch eine Kachel zurueck.
+  useEffect(() => beendeGeste, []);
 
   const kontingent = sicht.kontingent[eigenerSitz] ?? 1;
   const binBereit = sicht.bereit[eigenerSitz] === true;

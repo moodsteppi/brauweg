@@ -1,8 +1,9 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { StrictMode } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '../api';
-import type { BrowortAnsicht } from './sicht';
+import type { BrowortAnsicht, ClanwortAnsicht } from './sicht';
 
 /*
  * Browort (Browort.tsx): Getippt wird mit der eigenen Tastatur, geraten auf
@@ -10,18 +11,21 @@ import type { BrowortAnsicht } from './sicht';
  * Zeile bleibt stehen. Am Ende stehen Loesung, Belohnung und Zahlen da.
  */
 
-const { browort, browortVersuch, quadorle, quadorleVersuch } = vi.hoisted(() => ({
+const { browort, browortVersuch, quadorle, quadorleVersuch, clanwort, clanwortVersuch } = vi.hoisted(() => ({
   browort: vi.fn(), browortVersuch: vi.fn(), quadorle: vi.fn(), quadorleVersuch: vi.fn(),
+  clanwort: vi.fn(), clanwortVersuch: vi.fn(),
 }));
 
 vi.mock('../api', async () => {
   const echt = await vi.importActual<typeof import('../api')>('../api');
-  return { ...echt, api: { ...echt.api, browort, browortVersuch, quadorle, quadorleVersuch } };
+  return { ...echt, api: { ...echt.api, browort, browortVersuch, quadorle, quadorleVersuch, clanwort, clanwortVersuch } };
 });
 vi.mock('../klang', () => ({ spiele: vi.fn() }));
 
 import { Browort } from './Browort';
+import { Clanwort } from './Clanwort';
 import { setzeSprachwahl } from '../i18n';
+import { spiele } from '../klang';
 
 function stand(teil: Partial<BrowortAnsicht> = {}): BrowortAnsicht {
   return {
@@ -152,4 +156,181 @@ describe('Browort', () => {
     await screen.findByText('1/4 gelöst');
   });
 
+});
+
+/*
+ * Die Zeitgeber der Worteingabe (useWortEingabe in Spielfeld.tsx). Sie liefen
+ * weiter, wenn die Seite schon zu war: In der CI feuerte das Aufdecken nach dem
+ * Abbau von jsdom („window is not defined") und färbte einen Lauf rot, dessen
+ * Proben alle grün waren.
+ */
+describe('Zeitgeber der Worteingabe', () => {
+  const versuch = (wort: string): BrowortAnsicht['versuche'][number] => ({ wort, farben: ['x', 'x', 'x', 'x', 'x'] });
+  const antwort = (...worte: string[]) => ({ ...stand({ versuche: worte.map(versuch) }), belohnung: null, geschuetzt: false });
+  const geloest = { fertig: true, geloest: true, loesung: 'KATZE', versuche: [versuch('KATZE')] };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    setzeSprachwahl('de');
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** Rendert und wartet die erste Antwort ab — ohne `findBy`, das bei gestellter Uhr hängt. */
+  async function oeffne(seite: React.JSX.Element): Promise<() => void> {
+    const { unmount } = render(seite);
+    await act(async () => {});
+    return unmount;
+  }
+  async function rate(wort: string): Promise<void> {
+    tippe(wort);
+    await act(async () => {
+      fireEvent.pointerDown(screen.getByRole('button', { name: 'Raten' }));
+    });
+  }
+  async function warte(ms: number): Promise<void> {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+  }
+  const dreht = (zeile: number): boolean =>
+    screen.getAllByRole('row')[zeile]!.querySelector('.is-dreht') !== null;
+  const wackelt = (): boolean => document.querySelector('.is-wackelt') !== null;
+
+  /** Eine Antwort, die erst kommt, wenn die Probe es sagt. */
+  function offeneAntwort<T>(): { zusage: Promise<T>; fertig: (wert: T) => void; scheitern: (err: Error) => void } {
+    let fertig!: (wert: T) => void;
+    let scheitern!: (err: Error) => void;
+    const zusage = new Promise<T>((ja, nein) => {
+      fertig = ja;
+      scheitern = nein;
+    });
+    return { zusage, fertig, scheitern };
+  }
+
+  it('lässt nach dem Raten und sofortigem Schließen keinen Zeitgeber offen', async () => {
+    browort.mockResolvedValue(stand());
+    browortVersuch.mockResolvedValue(antwort('KATZE'));
+    const schliesse = await oeffne(<Browort onClose={vi.fn()} onGeaendert={vi.fn()} />);
+    await rate('KATZE');
+    // Sonst prüfte die Null unten nichts.
+    expect(vi.getTimerCount()).toBe(1);
+    schliesse();
+    expect(vi.getTimerCount()).toBe(0);
+    await warte(5000);
+  });
+
+  it('lässt nach einer Meldung und sofortigem Schließen keinen Zeitgeber offen', async () => {
+    browort.mockResolvedValue(stand());
+    const schliesse = await oeffne(<Browort onClose={vi.fn()} onGeaendert={vi.fn()} />);
+    await rate('KAT');
+    expect(vi.getTimerCount()).toBe(2);
+    schliesse();
+    expect(vi.getTimerCount()).toBe(0);
+    await warte(5000);
+  });
+
+  it('deckt bei zwei schnellen Versuchen den zweiten seine volle Zeit auf', async () => {
+    browort.mockResolvedValue(stand());
+    browortVersuch.mockResolvedValueOnce(antwort('KATZE')).mockResolvedValueOnce(antwort('KATZE', 'PAPST'));
+    await oeffne(<Browort onClose={vi.fn()} onGeaendert={vi.fn()} />);
+    await rate('KATZE');
+    await warte(1000);
+    await rate('PAPST');
+    expect(dreht(1)).toBe(true);
+    // Hier liefe der Zeitgeber des ersten Versuchs ab (1300 ms nach dessen Antwort).
+    await warte(1299);
+    expect(dreht(1)).toBe(true);
+    await warte(1);
+    expect(dreht(1)).toBe(false);
+  });
+
+  it('lässt bei zwei schnellen Fehlversuchen Wackeln und Meldung die volle Zeit stehen', async () => {
+    browort.mockResolvedValue(stand());
+    await oeffne(<Browort onClose={vi.fn()} onGeaendert={vi.fn()} />);
+    await rate('KAT');
+    await warte(300);
+    await rate('');
+    await warte(449);
+    expect(wackelt()).toBe(true);
+    await warte(1);
+    expect(wackelt()).toBe(false);
+    // Die Meldung des zweiten Versuchs hat denselben Text wie die erste.
+    await warte(1349);
+    expect(screen.queryByRole('alert')).not.toBeNull();
+    await warte(1);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('Browort: eine Antwort nach dem Schließen macht keinen Ton und keinen Zeitgeber, meldet aber die fertige Runde', async () => {
+    browort.mockResolvedValue(stand());
+    const offen = offeneAntwort<unknown>();
+    browortVersuch.mockReturnValue(offen.zusage);
+    const onGeaendert = vi.fn();
+    const schliesse = await oeffne(<Browort onClose={vi.fn()} onGeaendert={onGeaendert} />);
+    await rate('KATZE');
+    schliesse();
+    vi.mocked(spiele).mockClear();
+    await act(async () => offen.fertig({ ...stand(geloest), belohnung: null, geschuetzt: false }));
+    expect(spiele).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+    // Münzen, XP und Serie sind gebucht — der Hub dahinter muss neu laden.
+    expect(onGeaendert).toHaveBeenCalledOnce();
+  });
+
+  it('Clanwort: eine Antwort nach dem Schließen macht keinen Ton und keinen Zeitgeber, meldet aber die fertige Runde', async () => {
+    const clan: ClanwortAnsicht = {
+      ...stand(),
+      clubId: 'clan-1',
+      phase: 'raten',
+      waehler: null,
+      zufall: true,
+      wahlBis: 12,
+      rangliste: [],
+    };
+    clanwort.mockResolvedValue({ clanwort: clan });
+    const offen = offeneAntwort<unknown>();
+    clanwortVersuch.mockReturnValue(offen.zusage);
+    const onGeaendert = vi.fn();
+    const schliesse = await oeffne(<Clanwort onClose={vi.fn()} onGeaendert={onGeaendert} />);
+    await rate('KATZE');
+    schliesse();
+    vi.mocked(spiele).mockClear();
+    await act(async () => offen.fertig({ clanwort: { ...clan, ...geloest }, belohnung: null }));
+    expect(spiele).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+    expect(onGeaendert).toHaveBeenCalledOnce();
+  });
+
+  it('ein Fehler nach dem Schließen macht keinen Ton und keinen Zeitgeber', async () => {
+    browort.mockResolvedValue(stand());
+    const offen = offeneAntwort<unknown>();
+    browortVersuch.mockReturnValue(offen.zusage);
+    const schliesse = await oeffne(<Browort onClose={vi.fn()} onGeaendert={vi.fn()} />);
+    await rate('KATZE');
+    schliesse();
+    vi.mocked(spiele).mockClear();
+    await act(async () => offen.scheitern(new Error('Netz weg')));
+    expect(spiele).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('spielt unter StrictMode weiter: Ton und Aufdecken kommen nach dem zweiten Einhängen', async () => {
+    browort.mockResolvedValue(stand());
+    browortVersuch.mockResolvedValue(antwort('KATZE'));
+    await oeffne(
+      <StrictMode>
+        <Browort onClose={vi.fn()} onGeaendert={vi.fn()} />
+      </StrictMode>,
+    );
+    await rate('KATZE');
+    expect(spiele).toHaveBeenCalledWith('karte-legen');
+    expect(dreht(0)).toBe(true);
+    await warte(1300);
+    expect(dreht(0)).toBe(false);
+    // Auch die Tasten sind wieder frei.
+    expect(screen.getByRole('button', { name: 'Raten' }).hasAttribute('disabled')).toBe(false);
+  });
 });

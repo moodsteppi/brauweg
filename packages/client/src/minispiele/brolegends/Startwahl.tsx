@@ -11,10 +11,15 @@
 
 import { useEffect, useState } from 'react';
 
+import { t } from '../../i18n';
+import { tf, tn } from '../../i18n/einsetzen';
 import { AUTOANGRIFFE, taktWort, weiteWort } from './kern/autoangriff';
 import { ELEMENTE, ELEMENT_REIHE, type Element, elementZeichen } from './kern/elemente';
+import { ziffern } from './kern/texte';
 import { klang } from './klang';
+import { Satz } from './Satz';
 import { Siegel } from './Siegel';
+import { trennbar } from './trennung';
 import stil from './startwahl.module.css';
 
 export interface StartwahlProps {
@@ -53,15 +58,15 @@ export function Startwahl({ gewaehlt, rest, offen, breit, onWaehle }: StartwahlP
   }, [breit, fest]);
 
   return (
-    <div className={stil.grund} role="dialog" aria-label="Auto-Angriff wählen" data-breit={breit ? '' : undefined}>
+    <div className={stil.grund} role="dialog" aria-label={t('brolegends.start.dialog')} data-breit={breit ? '' : undefined}>
       <div className={stil.tafel}>
         <header className={stil.kopf}>
           <div>
-            <h2>Wähle deinen Auto-Angriff</h2>
-            <p>Er hat ein Element und zählt für dessen Bonus mit. Du startest auf Stufe 0 — die erste Fähigkeit gibt es auf Stufe 1.</p>
+            <h2>{t('brolegends.start.titel')}</h2>
+            <p>{t('brolegends.start.vorsatz')}</p>
           </div>
           {rest !== null && !fest && (
-            <span className={stil.frist} data-knapp={rest <= 5 ? '' : undefined} aria-label={`Noch ${Math.ceil(rest)} Sekunden`}>
+            <span className={stil.frist} data-knapp={rest <= 5 ? '' : undefined} aria-label={tn('brolegends.start.frist', Math.ceil(rest))}>
               {Math.ceil(rest)}
             </span>
           )}
@@ -80,7 +85,7 @@ export function Startwahl({ gewaehlt, rest, offen, breit, onWaehle }: StartwahlP
                 data-matt={fest && fest !== e ? '' : undefined}
                 disabled={!!fest}
                 onClick={() => waehle(e)}
-                aria-label={`${a.name} wählen, Element ${el.name}: ${a.kurz} Schaden ${a.schaden}, Takt ${taktWort(a)}, Reichweite ${weiteWort(a)}`}
+                aria-label={tf('brolegends.start.karte', { name: a.name, el: el.name, kurz: a.kurz, schaden: a.schaden, takt: taktWort(a), weite: weiteWort(a) })}
                 title={breit ? a.text : undefined}
               >
                 <span className={stil.band}>
@@ -91,20 +96,20 @@ export function Startwahl({ gewaehlt, rest, offen, breit, onWaehle }: StartwahlP
                 <span className={stil.bild}>
                   <Siegel gruppe="faehigkeiten" name={a.id} farbe={el.farbe} groesse={breit ? 84 : 56} lebendig={fest === e || !fest} />
                 </span>
-                <span className={stil.titel}>{a.name}</span>
+                <span className={stil.titel}>{trennbar(a.name)}</span>
                 <span className={stil.text}>{a.kurz}</span>
                 <span className={stil.zahlen}>
                   <span>
-                    <small>Schaden</small>
+                    <small>{t('brolegends.schaden')}</small>
                     <b>{a.schaden}</b>
                   </span>
                   <span>
-                    <small>Takt</small>
+                    <small>{t('brolegends.takt')}</small>
                     <b>{taktWort(a)}</b>
                   </span>
                   <span>
-                    <small>{a.nah ? 'Nähe' : 'Weite'}</small>
-                    <b>{a.nah ? `${String(a.reichweite).replace('.', ',')} m` : weiteWort(a)}</b>
+                    <small>{a.nah ? t('brolegends.start.naehe') : t('brolegends.start.weite')}</small>
+                    <b>{a.nah ? tf('brolegends.kern.meter', { n: ziffern(a.reichweite) }) : weiteWort(a)}</b>
                   </span>
                 </span>
               </button>
@@ -114,10 +119,10 @@ export function Startwahl({ gewaehlt, rest, offen, breit, onWaehle }: StartwahlP
         <footer className={stil.fuss}>
           {fest ? (
             <span>
-              <b>{AUTOANGRIFFE[fest].name}</b> gewählt.{offen > 0 ? ` Warte auf ${offen === 1 ? 'den Gegner' : 'die anderen'} …` : ' Gleich geht es los.'}
+              <Satz text={offen > 1 ? 'brolegends.start.gewaehltAlle' : offen === 1 ? 'brolegends.start.gewaehltEiner' : 'brolegends.start.gewaehlt'} teile={{ name: <b>{AUTOANGRIFFE[fest].name}</b> }} />
             </span>
           ) : (
-            <span>{breit ? '1 bis 6 oder klicken.' : 'Tippe eine Karte an.'}{rest !== null ? ' Wer nicht wählt, bekommt einen zugelost.' : ''}</span>
+            <span>{breit ? t('brolegends.start.tasten') : t('brolegends.start.antippen')}{rest !== null ? ` ${t('brolegends.start.los')}` : ''}</span>
           )}
         </footer>
       </div>

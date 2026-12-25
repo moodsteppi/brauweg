@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BroRaum, lesen, aktionLesen, einladungLesen, einladungsLink, lokaleAdresse, EINLADUNG_MS, type Nachricht, type ServerNachricht } from '../src/index.js';
+import { ABSAGEN, BroRaum, lesen, aktionLesen, einladungLesen, einladungsLink, lokaleAdresse, EINLADUNG_MS, type Nachricht, type ServerNachricht } from '../src/index.js';
 
 function aufbau(bauZugang?: 'gesperrt' | 'handypaar') {
   let zeit = 100_000, zaehler = 1;
@@ -61,6 +61,24 @@ test('vier unabhängige Sitze, Farben und persönliche Schlüssel; fünfter Gast
   assert.equal(a.anmelden('5', { art: 'beitreten', einladung: a.host.einladung, name: 'Noch einer' }), false);
   const sicht = JSON.stringify(a.raum.sicht());
   for (const g of [...gaeste, a.host]) assert.equal(sicht.includes(g.schluessel), false);
+});
+
+test('jede Absage trägt ihren Grund; wer nicht hineinkommt, wird mit dem wahren Grund beendet', () => {
+  const a = aufbau(); ['1', '2', '3', '4'].forEach(a.gast);
+  const letzte = (v: string) => a.post.filter(p => p.v === v).at(-1)!.n;
+  const einladung = a.host.einladung;
+  a.anmelden('5', { art: 'beitreten', einladung, name: 'Noch einer' });
+  assert.deepEqual(letzte('5'), { art: 'beendet', grund: 'voll', text: 'Die Lobby ist voll.' });
+  a.anmelden('6', { art: 'beitreten', einladung, name: '   ' });
+  assert.deepEqual(letzte('6'), { art: 'beendet', grund: 'name', text: ABSAGEN.name });
+  a.anmelden('7', { art: 'beitreten', einladung: 'f'.repeat(32), name: 'Fremd' });
+  assert.deepEqual(letzte('7'), { art: 'beendet', grund: 'einladung', text: ABSAGEN.einladung });
+  a.senden('h', { art: 'starten' });
+  assert.deepEqual(letzte('h'), { art: 'fehler', grund: 'bereit', text: ABSAGEN.bereit });
+  a.senden('h', { art: 'entfernen', spieler: a.raum.sicht().spieler[3].id });
+  assert.deepEqual(letzte('4'), { art: 'beendet', grund: 'entfernt', text: ABSAGEN.entfernt });
+  a.senden('h', { art: 'verlassen' });
+  assert.deepEqual(letzte('1'), { art: 'beendet', grund: 'gastgeberBeendet', text: ABSAGEN.gastgeberBeendet });
 });
 
 test('nur Gastgeber sperrt und startet; alle müssen bereit und verbunden sein', () => {

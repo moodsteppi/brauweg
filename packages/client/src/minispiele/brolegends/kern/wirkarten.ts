@@ -17,6 +17,7 @@
  * Absicht locker getypt (`string` als Schlüssel): Eine neue Fähigkeit soll den Test rot machen, nicht den Bau.
  */
 
+import { t } from '../../../i18n';
 import { FAEHIGKEITEN, type Faehigkeit, ZUSTAENDE, type Zustand } from './faehigkeiten';
 import type { Gegenstand } from './laden';
 
@@ -56,31 +57,46 @@ export interface Wirkartinfo {
   readonly text: string;
 }
 
-export const WIRKARTEN: Record<Wirkart, Wirkartinfo> = {
-  betaeubt: { wort: 'Betäubt', farbe: '#ffe94d', text: ZUSTAENDE.betaeubt.text },
-  wurzel: { wort: 'Festgehalten', farbe: '#62e0c8', text: ZUSTAENDE.wurzel.text },
-  stumm: { wort: 'Stumm', farbe: '#d59bff', text: ZUSTAENDE.stumm.text },
-  langsam: { wort: 'Langsam', farbe: '#8ec5ff', text: 'Der Getroffene läuft langsamer.' },
-  schwach: { wort: 'Schwach', farbe: '#c9a27a', text: ZUSTAENDE.schwach.text },
-  wund: { wort: 'Verwundbar', farbe: '#ff7a9a', text: ZUSTAENDE.wund.text },
-  brennt: { wort: 'Brennt', farbe: '#ff8a3d', text: 'Setzt in Brand: Schaden über Zeit, und Grundangriffe treffen Brennende härter.' },
-  flaeche: { wort: 'Fläche', farbe: '#ff6657', text: 'Trifft alle Gegner im Feld oder auf der Bahn, nicht nur einen.' },
-  zug: { wort: 'Sog', farbe: '#9aa5ff', text: 'Zieht Gegner heran oder zur Mitte.' },
-  stoss: { wort: 'Stoß', farbe: '#ffb05c', text: 'Wirft Gegner zurück oder in die Luft.' },
-  kombo: { wort: 'Kombo', farbe: '#ffe9a8', text: 'Setzt eine Marke (geladen, gefroren), die eine andere Fähigkeit ausnutzt — oder nutzt selbst eine aus.' },
-  sperre: { wort: 'Sperre', farbe: '#c9e9ff', text: 'Versperrt den Weg, bis der Gegner es kaputt schlägt.' },
-  ruf: { wort: 'Begleiter', farbe: '#f2a6ff', text: 'Ruft einen Helfer, der mitkämpft.' },
-  sprung: { wort: 'Sprung', farbe: '#7cf0ff', text: 'Bringt dich schnell an einen anderen Ort, oft über Felsen hinweg.' },
-  tempo: { wort: 'Tempo', farbe: '#b6f08a', text: 'Du läufst, schlägst oder wirkst eine Zeit lang schneller.' },
-  unsichtbar: { wort: 'Unsichtbar', farbe: '#b99cff', text: ZUSTAENDE.unsichtbar.text },
-  schild: { wort: 'Schild', farbe: '#e8f7ff', text: 'Fängt Schaden ab oder lässt eine gegnerische Fähigkeit abprallen.' },
-  heilung: { wort: 'Heilung', farbe: '#7dff9c', text: 'Gibt dir Leben zurück.' },
-  rettung: { wort: 'Rettung', farbe: '#fff1b8', text: 'Ein tödlicher Treffer tötet nicht sofort.' },
-  standfest: { wort: 'Standfest', farbe: '#d6b48a', text: 'Kontrolle auf dir endet früher, oder nichts schiebt dich weg.' },
-  dornen: { wort: 'Dornen', farbe: '#a9d86a', text: 'Wer dich schlägt, bekommt einen Teil des Schadens zurück.' },
-  staerke: { wort: 'Stärke', farbe: '#ff9d6b', text: 'Du teilst eine Zeit lang oder unter einer Bedingung mehr Schaden aus.' },
-  last: { wort: 'Last', farbe: '#c08aa0', text: 'Hat einen Preis: kostet dich etwas, solange du es trägst.' },
+/** Wort und Satz stehen im Wörterbuch (`brolegends-kern`). Mit `zustand` ist der Satz der dieses Zustands. */
+const DATEN: Readonly<Record<Wirkart, { farbe: string; zustand?: Zustand }>> = {
+  betaeubt: { farbe: '#ffe94d', zustand: 'betaeubt' },
+  wurzel: { farbe: '#62e0c8', zustand: 'wurzel' },
+  stumm: { farbe: '#d59bff', zustand: 'stumm' },
+  langsam: { farbe: '#8ec5ff' },
+  schwach: { farbe: '#c9a27a', zustand: 'schwach' },
+  wund: { farbe: '#ff7a9a', zustand: 'wund' },
+  brennt: { farbe: '#ff8a3d' },
+  flaeche: { farbe: '#ff6657' },
+  zug: { farbe: '#9aa5ff' },
+  stoss: { farbe: '#ffb05c' },
+  kombo: { farbe: '#ffe9a8' },
+  sperre: { farbe: '#c9e9ff' },
+  ruf: { farbe: '#f2a6ff' },
+  sprung: { farbe: '#7cf0ff' },
+  tempo: { farbe: '#b6f08a' },
+  unsichtbar: { farbe: '#b99cff', zustand: 'unsichtbar' },
+  schild: { farbe: '#e8f7ff' },
+  heilung: { farbe: '#7dff9c' },
+  rettung: { farbe: '#fff1b8' },
+  standfest: { farbe: '#d6b48a' },
+  dornen: { farbe: '#a9d86a' },
+  staerke: { farbe: '#ff9d6b' },
+  last: { farbe: '#c08aa0' },
 };
+
+function info(w: Wirkart): Wirkartinfo {
+  const { farbe, zustand } = DATEN[w];
+  return {
+    farbe,
+    get wort() {
+      return t(`brolegends.kern.wirkart.${w}.wort`);
+    },
+    get text() {
+      return zustand ? ZUSTAENDE[zustand].text : t(`brolegends.kern.wirkart.${w}.text`);
+    },
+  };
+}
+export const WIRKARTEN = Object.fromEntries(WIRKART_REIHE.map((w) => [w, info(w)])) as Readonly<Record<Wirkart, Wirkartinfo>>;
 
 /** Der Name der Zeichnung einer Wirkart in `Zeichen.tsx`. */
 export const wirkartZeichen = (w: Wirkart): string => `wa-${w}`;
@@ -189,7 +205,8 @@ export function faehigkeitWirkarten(f: Pick<Faehigkeit, 'id' | 'setzt' | 'radius
     const art = ZUSTAND_ART[z];
     if (art) arten.push(art);
   }
-  if (f.radius > 0 && f.schaden[0] > 0) arten.push('flaeche');
+  // Beim Möwenschwarm ist `radius` der Umkreis, in dem die Möwen Gegner bemerken; jede trifft genau einen.
+  if (f.radius > 0 && f.schaden[0] > 0 && f.id !== 'moewen') arten.push('flaeche');
   arten.push(...(ZUSATZ[f.id] ?? []));
   return geordnet(arten);
 }
@@ -205,14 +222,16 @@ export function gegenstandWirkarten(g: Pick<Gegenstand, 'passiv' | 'aktiv'>): Wi
 /**
  * Was die Zahl `schaden` einer Fähigkeit bedeutet — für die Wertmarke auf der Karte. Meist Schaden; bei Feldern
  * Schaden je Sekunde; bei Eisloch, Steinhaut und Bambussnack ist es die Heilung (der Katalog hat dafür kein eigenes
- * Feld). Abgelesen am Satz der Fähigkeit, damit neue Fähigkeiten ohne Tabelle richtig stehen.
+ * Feld). Bis zu den Sprachen war das am deutschen Satz abgelesen; auf Englisch ginge das schief. Der Test vergleicht
+ * die Listen mit dem deutschen Satz, damit eine neue Fähigkeit nicht vergessen wird.
  */
 export type Zahlart = 'schaden' | 'jeSekunde' | 'heilung' | 'keine';
-export function zahlart(f: Pick<Faehigkeit, 'schaden' | 'text'>): Zahlart {
-  if (f.schaden[0] <= 0 || !f.text.includes('{s}')) return 'keine';
-  if (/heil\S*( dich)?( \S+)? um \{s\}/.test(f.text)) return 'heilung';
-  if (/\{s\} \S*[Ss]chaden je Sekunde/.test(f.text)) return 'jeSekunde';
-  return 'schaden';
+const HEILT: readonly string[] = ['eisloch', 'spiegeleis', 'bambussnack', 'steinhaut'];
+const JE_SEKUNDE: readonly string[] = ['feuerfeld', 'wirbel', 'treibsand'];
+export function zahlart(f: Pick<Faehigkeit, 'id' | 'schaden'>): Zahlart {
+  if (f.schaden[0] <= 0) return 'keine';
+  if (HEILT.includes(f.id)) return 'heilung';
+  return JE_SEKUNDE.includes(f.id) ? 'jeSekunde' : 'schaden';
 }
 
 /** Alle Fähigkeiten ohne Wirkart — für den Test und für eine Warnung beim Entwickeln. */

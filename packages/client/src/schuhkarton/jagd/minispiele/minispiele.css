@@ -5,7 +5,10 @@
 .skm-schleier { position: absolute; inset: 0; background: #14121f; }
 .skm-seite { position: absolute; inset: 0; overflow: hidden; background: #d9bd8b; transform-origin: 0 50%; backface-visibility: hidden; }
 /* Die Kante des Blatts liegt über dem Inhalt. Als Rand der Seite nähme sie ihm Breite weg, und im Spiel bliebe dort ein beiger Streifen. */
-.skm-kante { position: absolute; top: 0; bottom: 0; right: 0; width: 6px; background: var(--creme); pointer-events: none; }
+.skm-kante { position: absolute; top: 0; bottom: 0; right: 0; width: 6px; background: var(--creme); pointer-events: none; visibility: hidden; }
+/* Zu sehen nur, solange sich das Blatt dreht. Die Stufen dauern länger: Sonst stünde der Streifen eine Sekunde neben dem Spiel, das schon flach liegt. */
+.skm[data-stufe='geht'] .skm-kante { animation: skm-kante 0.85s linear calc(var(--skm-seit) + 0.15s) both; }
+.skm[data-stufe='kommt'] .skm-kante { animation: skm-kante 0.8s linear calc(var(--skm-seit) + 1.55s) both reverse; }
 /* Licht, das beim Blättern über das Papier läuft. */
 .skm-licht-seite { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: linear-gradient(90deg, #0000 30%, #14121fb0); }
 .skm[data-stufe='geht'] .skm-schleier { animation: skm-blende 0.3s linear var(--skm-seit) both; }
@@ -90,6 +93,7 @@
 
 @keyframes skm-ablauf { 0% { transform: scaleX(1); } 70% { background: var(--blaugrau); } 78% { background: var(--terrakotta); } 100% { transform: scaleX(0); background: var(--terrakotta); } }
 @keyframes skm-blende { from { opacity: 0; } to { opacity: 1; } }
+@keyframes skm-kante { from { visibility: hidden; } 1%, 99% { visibility: visible; } to { visibility: hidden; } }
 @keyframes skm-blaettern { from { transform: rotateY(-96deg); visibility: hidden; } 1% { visibility: visible; } to { transform: rotateY(0deg); visibility: visible; } }
 @keyframes skm-hupf { 40% { transform: scale(1.18) rotate(-2deg); } }
 @keyframes skm-punkt { from { transform: scale(0.2); } }
@@ -117,6 +121,6 @@
 @media (prefers-reduced-motion: reduce) {
   .skm[data-stufe='geht'] .skm-seite { animation: skm-blende 0.6s linear calc(var(--skm-seit) + 0.15s) both; }
   .skm[data-stufe='kommt'] .skm-seite { animation: skm-blende 0.6s linear calc(var(--skm-seit) + 1.75s) both reverse; }
-  .skm[data-stufe] .skm-licht-seite, .skm-ruettel[data-fehler], .skm-weht, .skm-nein, .skm-lampe, .skm-lampe[data-stoss], .skm-aua, .skm-pfiff, .skm-flamme path, .skm-schaum, .skm-blasen > g, .skm-dampf, .skm-kopf[data-fertig] p { animation: none; }
+  .skm[data-stufe] .skm-licht-seite, .skm[data-stufe] .skm-kante, .skm-ruettel[data-fehler], .skm-weht, .skm-nein, .skm-lampe, .skm-lampe[data-stoss], .skm-aua, .skm-pfiff, .skm-flamme path, .skm-schaum, .skm-blasen > g, .skm-dampf, .skm-kopf[data-fertig] p { animation: none; }
   .skm-schnipsel, .skm-taumelt { animation: skm-blende 0.4s linear both reverse; }
 }

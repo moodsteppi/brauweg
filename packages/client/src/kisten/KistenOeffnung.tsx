@@ -7,6 +7,7 @@ import { tf, tn } from '../i18n/einsetzen';
 import { spiele } from '../klang';
 import { mitEdelsteinen } from '../laufzeit';
 import { MarktBild, marktName } from '../screens/MarktBild';
+import { useZeitgeber } from '../zeitgeber';
 import {
   boostBild,
   boostName,
@@ -312,6 +313,7 @@ function TruhenFilm({
   const warten = useRef<HTMLVideoElement>(null);
   const auf = useRef<HTMLVideoElement>(null);
   const aktiv = useRef<HTMLVideoElement>(null);
+  const { starte } = useZeitgeber();
   useEffect(() => {
     if (offen) vonVorn(auf.current);
   }, [offen]);
@@ -330,7 +332,7 @@ function TruhenFilm({
         playsInline
         autoPlay
         preload="auto"
-        onPlaying={() => window.setTimeout(() => spiele('truhe', 0.55), 330)}
+        onPlaying={() => starte('landen', 330, () => spiele('truhe', 0.55))}
         onEnded={() => {
           setBild('warten');
           abspielen(warten.current);

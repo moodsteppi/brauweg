@@ -70,16 +70,18 @@ Zeit läuft man weg, und danach muss es einen wiederfinden. Die Anzeige soll am 
 
 ## Ausgleich
 
-Gemessen mit Bots gegen Bots (`jagd-ausgleich-simulation.js`, 720 Runden). Vorher, in der Schachtel, gewannen die Menschen 54 % ± 4.
+Im Spiel laufen Bots immer auf mittlerer Stärke, also zählt vor allem die. Gemessen mit Bots gegen Bots (`jagd-ausgleich-simulation.js
+300 --ab 20001`, je Besetzung 300 Runden). In der Schachtel gewannen die Menschen zuletzt allein 44 %, zu zweit 56 %, zu dritt 47 %.
 
-| Stärke | Siege der Menschen |
-|---|---|
-| leicht | 55 % ± 6 (allein 50, zu zweit 58, zu dritt 59) |
-| mittel | 64 % ± 6 (allein 64, zu zweit 66, zu dritt 61) |
-| schwer | 50 % ± 6 (allein 49, zu zweit 51, zu dritt 50) |
+| Besetzung | Siege der Menschen | Dauer im Mittel | Fluchten, während das Alien weg ist |
+|---|---|---|---|
+| allein | 63 % ± 6 | 117 s | 36 % |
+| zu zweit | 54 % ± 6 | 130 s | 39 % |
+| zu dritt | 56 % ± 6 | 134 s | 29 % |
 
-Alle zusammen 56 % ± 4. Eine Runde dauert im Mittel 128 s, keine endete durch die Uhr, und das Alien ist je Runde etwa zweimal weg. Ein
-Drittel entkommt, während es weg ist. Mit Menschen ist das noch nicht erspielt; die Stellschrauben stehen in `werte.ts`.
+Zusammen 58 % ± 3. Keine Runde endete durch die Uhr und keine vor 60 s, die kürzeste dauerte 71 s. Das Alien ist je Runde etwa zweimal weg.
+Leicht und schwer liegen bei 55 % und 50 % (je 240 Runden, ± 6). Den kleinen Vorsprung der Menschen lassen wir stehen: Wer neu ist,
+spielt schwächer als ein Bot. Mit Menschen ist das noch nicht erspielt; die Stellschrauben stehen in `werte.ts`.
 
 ## Worauf zu achten ist
 

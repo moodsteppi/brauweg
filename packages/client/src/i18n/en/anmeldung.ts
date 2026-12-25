@@ -67,6 +67,7 @@ export default {
   'anmeldung.nachfrage.text': "Just two more details and we'll create your account.",
   'anmeldung.nachfrage.spielername': 'Player name',
   'anmeldung.nachfrage.spielernameHinweis': 'This is how others see you at the table and on the leaderboards.',
+  'anmeldung.nachfrage.datumLeer': 'Choose a date',
   'anmeldung.nachfrage.abbrechen': 'Cancel',
 
   'anmeldung.arten.titel': 'Sign-in',

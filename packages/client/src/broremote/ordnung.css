@@ -349,9 +349,14 @@
   min-height: 40px;
   padding: 8px;
 }
+/* Nur so hoch wie der Inhalt, damit das fertige Spielfeld sichtbar bleibt; oben Kopfzeile, unten der Rückweg. */
 .br-ordnung.br-gastgeber-spiel .bb-ergebnis {
   position: absolute;
-  inset: 64px max(16px, 15%);
+  inset: 64px 16px auto;
+  box-sizing: border-box;
+  max-width: 520px;
+  max-height: calc(100% - 112px);
+  margin-inline: auto;
   z-index: 10;
   border: 1px solid #6b7e96;
   border-radius: 20px;
@@ -359,6 +364,141 @@
 }
 .br-ordnung.br-gastgeber-spiel .bb-itempflicht {
   top: 112px;
+}
+/* Building Battle: Die Türme stehen über die ganze Breite verteilt, eine schwebende Tafel verdeckte immer einen.
+   Quer steht sie deshalb neben der Bühne, hochkant darüber; BroTanks behält die schwebende Tafel. */
+.br-ordnung.br-gastgeber-spiel .bb-arena:not(.bt-arena):has(> .bb-ergebnis) {
+  --bb-tafel: clamp(270px, 30%, 420px);
+  background: linear-gradient(#101d32b3, #101d32b3),
+    url("/broremote/bauwelt.webp") center/cover;
+}
+.br-ordnung.br-gastgeber-spiel .bb-arena:has(> .bb-ergebnis) > .bb-regel {
+  display: none;
+}
+@media (orientation: landscape) {
+  .br-ordnung.br-gastgeber-spiel .bb-arena:not(.bt-arena) > .bb-buehne:has(~ .bb-ergebnis) {
+    margin-right: calc(var(--bb-tafel) + 24px);
+  }
+  .br-ordnung.br-gastgeber-spiel .bb-arena:not(.bt-arena) > .bb-ergebnis {
+    left: auto;
+    right: 12px;
+    width: var(--bb-tafel);
+  }
+}
+@media (orientation: portrait) {
+  .br-ordnung.br-gastgeber-spiel .bb-arena:not(.bt-arena) > .bb-ergebnis {
+    position: static;
+    order: 1;
+    flex: none;
+    width: calc(100% - 24px);
+    max-height: 50%;
+    margin: 8px auto;
+    padding: 14px 18px;
+  }
+  .br-ordnung.br-gastgeber-spiel .bb-arena:not(.bt-arena) > .bb-buehne {
+    order: 2;
+  }
+  .br-ordnung.br-gastgeber-spiel .bb-arena:not(.bt-arena) > .bb-abschluss {
+    order: 3;
+  }
+  .br-ordnung.br-gastgeber-spiel .bb-arena:not(.bt-arena) > .bb-ergebnis ol {
+    margin: 8px auto;
+  }
+  .br-ordnung.br-gastgeber-spiel .bb-arena:not(.bt-arena) > .bb-ergebnis li {
+    padding: 6px 0;
+  }
+  .br-ordnung.br-gastgeber-spiel .bb-arena:not(.bt-arena) > .bb-ergebnis .br-knopf {
+    margin-top: 10px;
+  }
+}
+/* Hochkant liegt die Insel oben und darunter ist alles leer: Dort verdeckt die Tafel am wenigsten. */
+@media (orientation: portrait) {
+  .br-ordnung.br-gastgeber-spiel .bt-ergebnis {
+    top: auto;
+    bottom: 48px;
+  }
+}
+/* Flaches Querformat: Der Knopf zum Weitermachen lag unter dem Rand der Tafel, wer das Rollen nicht bemerkte, saß fest.
+   Hier rollt nur die Rangliste, Kopf und Knöpfe bleiben stehen. */
+@media (orientation: landscape) and (max-height: 640px) {
+  .br-ordnung.br-gastgeber-spiel .bt-arena > .bt-ergebnis {
+    display: flex;
+    flex-direction: column;
+    padding: 10px 18px;
+  }
+  .br-ordnung.br-gastgeber-spiel .bt-ergebnis > :not(ol) {
+    flex: none;
+  }
+  .br-ordnung.br-gastgeber-spiel .bt-ergebnis > .br-kicker {
+    margin: 0;
+    font-size: 10px;
+    line-height: 1.4;
+  }
+  .br-ordnung.br-gastgeber-spiel .bt-ergebnis h3 {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.3;
+  }
+  .br-ordnung.br-gastgeber-spiel .bt-arena > .bt-ergebnis h2 {
+    margin: 0;
+    font-size: 22px;
+  }
+  .br-ordnung.br-gastgeber-spiel .bt-ergebnis > p {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.4;
+  }
+  .br-ordnung.br-gastgeber-spiel .bt-ergebnis > ol {
+    flex: 0 1 auto;
+    min-height: 0;
+    width: 100%;
+    margin: 4px auto 0;
+    overflow-y: auto;
+  }
+  .br-ordnung.br-gastgeber-spiel .bt-ergebnis li {
+    padding: 4px 0;
+    font-size: 14px;
+  }
+  /* Nebeneinander: Zwei Knöpfe übereinander ließen der Rangliste nur eine Zeile. */
+  .br-ordnung.br-gastgeber-spiel .bt-ergebnis > .bt-knoepfe {
+    display: flex;
+    gap: 12px;
+    width: 100%;
+    margin: 8px auto 0;
+  }
+  .br-ordnung.br-gastgeber-spiel .bt-ergebnis > .bt-knoepfe > button {
+    flex: 1;
+    min-height: 46px;
+    padding-block: 6px;
+  }
+}
+/* Am Handy frisst die große Überschrift sonst die halbe Tafel. Der Vorrat ist nach dem Ende bedeutungslos,
+   und nebeneinander statt zwei mal zwei bleibt jedem Turm genug Höhe. */
+@media (max-width: 760px), (max-height: 600px) {
+  .br-ordnung.br-gastgeber-spiel .bb-buehne:has(~ .bb-ergebnis) .bb-vorrat,
+  .br-ordnung.br-gastgeber-spiel .bb-buehne:has(~ .bb-ergebnis) .bb-portraet {
+    display: none;
+  }
+  .br-ordnung.br-gastgeber-spiel .bb-buehne:has(~ .bb-ergebnis) .bb-spielerkopf {
+    display: block;
+    height: auto;
+    min-height: 0;
+  }
+  .br-ordnung.br-gastgeber-spiel .bb-buehne-3:has(~ .bb-ergebnis) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .br-ordnung.br-gastgeber-spiel .bb-buehne-4:has(~ .bb-ergebnis) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .br-ordnung.br-gastgeber-spiel .bb-buehne:has(~ .bb-ergebnis) .bb-bahnfuss > span {
+    display: none;
+  }
+  .br-ordnung.br-gastgeber-spiel .bb-ergebnis {
+    padding: 14px 18px;
+  }
+  .br-ordnung.br-gastgeber-spiel .bb-ergebnis h2 {
+    font-size: 24px;
+  }
 }
 /* Tanks behalten ihre 1200×650-Welt: freie Fläche wird beim Zeichnen aufgefüllt, nie gestreckt. */
 .br-ordnung.br-gastgeber-spiel .bt-buehne {

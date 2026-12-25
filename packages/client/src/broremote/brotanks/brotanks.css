@@ -52,7 +52,7 @@
 .bt-buehne>canvas { display:block; width:100%; height:100% }
 .bt-zuginfo { position:absolute; left:16px; bottom:14px; padding:8px 14px; border-radius:14px; background:#0e2038d9; border:1px solid #d4b16a66; color:#ffe9b6; font-weight:900; font-size:14px; pointer-events:none }
 .bt-ergebnis li span { display:flex; align-items:center; gap:8px }
-.bt-ergebnis li i { width:12px; height:12px; border-radius:50%; background:var(--spielerfarbe); display:inline-block }
+.bt-ergebnis li i { flex:none; width:12px; height:12px; border-radius:50%; background:var(--spielerfarbe); display:inline-block }
 .bt-ergebnis .bt-knoepfe { display:grid; gap:8px; max-width:450px; margin:18px auto 0 }
 .bt-ergebnis .bt-knoepfe .br-knopf { margin:0 }
 .bb-kino .bt-buehne { max-height:none; width:min(100%,calc((100dvh - 140px) * 1200 / 650)) }
@@ -211,7 +211,9 @@
 .bt-garagenfach summary { cursor:pointer; font-weight:800; color:#c4e6de; }
 .bt-garagenfach .bt-garage { padding:12px; margin-bottom:0; }
 .bt-startzeile img { border-radius:50%; }
-@media(max-width:640px) { .bt-karte .bt-kartenbild { height:100%; aspect-ratio:auto; min-height:145px; } }
+/* Muss hinter der auto-fit-Regel oben stehen: Sonst gewinnt sie auch am Handy, und Bild (40 %) neben Text (60 %)
+   teilen sich eine halbe Spalte — der Text lief rechts aus der Karte. */
+@media(max-width:640px) { .bt-kartenraster { grid-template-columns:1fr; } .bt-karte .bt-kartenbild { height:100%; aspect-ratio:auto; min-height:145px; } }
 
 /* Die Anzeigen liegen im freien Himmel. So beginnt die Landschaft direkt unter
    der Verbindung, statt erst nach drei großen Kopfzeilen. Am Handy bleibt sie frei. */

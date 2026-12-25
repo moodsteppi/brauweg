@@ -1,7 +1,7 @@
 /**
  * Alle Spielzahlen der Fangjagd an EINER Stelle; die Maße des Hauses stehen in arena.ts. Wer eine Zahl in eine Regeldatei
  * schreibt, macht sie für das Ausbalancieren unsichtbar. Eingestellt sind sie mit Bots, noch
- * nicht mit Leuten: Menschen gewinnen dort 45 bis 55 %. Wer hier dreht, misst vorher und nachher (test/jagd-ausgleich-simulation.ts).
+ * nicht mit Leuten: Menschen gewinnen dort 54 bis 63 %, je nach Besetzung. Wer hier dreht, misst vorher und nachher (test/jagd-ausgleich-simulation.ts).
  */
 import type { DurchgangArt, Farbe, Form, Menschenzahl, Muster, SpielArt, Zahlen } from './typen.js';
 

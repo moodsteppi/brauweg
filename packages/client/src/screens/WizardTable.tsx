@@ -35,6 +35,7 @@ import { useTischklang } from '../tisch/klangtisch';
 import { DealCeremony, prefersReducedMotion } from '../DealCeremony';
 import { useStichLiegen } from '../tisch/stich-liegen';
 import { useTable, type TableConnection } from '../useTable';
+import { useZeitgeber } from '../zeitgeber';
 import { KtEigenesBild, KtFigur, KtPlatz, KtRaum, KtTisch, kartentischNeu } from '../kartentisch/Kartentisch';
 import { haltungVon, useSitzHaltungen, type SitzSignal } from '../kartentisch/haltung';
 import { figurenAmTisch } from '../kartentisch/pinguine';
@@ -159,6 +160,7 @@ export function ZaubererTisch({
     setVorgemerkt((v) => (v === cardId ? null : cardId));
   }, []);
 
+  const { starte } = useZeitgeber();
   const startPlay = useCallback(
     (cardId: number) => {
       if (flugRef.current !== null) return;
@@ -167,18 +169,19 @@ export function ZaubererTisch({
       setVorgemerkt(null);
       const seat = view?.seat ?? 0;
       // Erst fliegen lassen, dann melden: 170 ms, damit man die Karte fallen
-      // sieht.
+      // sieht. Mit Absicht kein `starte`: Wer in diesen 170 ms den Tisch
+      // verlaesst, hat die Karte trotzdem gespielt.
       window.setTimeout(() => send({ type: 'playCard', seat, cardId }), 170);
       // Sicherheitsnetz: Lehnte der Server den Zug doch ab, loest sich die
       // Sperre nach 4 s und die Karte kehrt sichtbar in die Hand zurueck.
-      window.setTimeout(() => {
+      starte('netz', 4000, () => {
         if (flugRef.current === cardId) {
           flugRef.current = null;
           setFlugState(null);
         }
-      }, 4000);
+      });
     },
-    [send, view?.seat],
+    [send, view?.seat, starte],
   );
 
   // Sobald die Karte die Hand verlaesst, hat der Server den Zug uebernommen:

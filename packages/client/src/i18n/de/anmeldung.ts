@@ -67,6 +67,7 @@ export default {
   'anmeldung.nachfrage.text': 'Noch zwei Angaben, dann legen wir dein Konto an.',
   'anmeldung.nachfrage.spielername': 'Spielername',
   'anmeldung.nachfrage.spielernameHinweis': 'So sehen dich die anderen am Tisch und in den Ranglisten.',
+  'anmeldung.nachfrage.datumLeer': 'TT.MM.JJJJ',
   'anmeldung.nachfrage.abbrechen': 'Abbrechen',
 
   'anmeldung.arten.titel': 'Anmeldung',
