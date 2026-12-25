@@ -122,6 +122,8 @@ export class Menschkamera {
   private enge = 0;
   /** Sie gleitet an der Wand und käme nicht weiter zur Seite, ohne dass die Figur aus dem Bild gerät. */
   private amRand = false;
+  /** Sie stünde so hoch, dass sie steiler schauen müsste, als sie darf. */
+  private amDeckel = false;
   private gierWar = 0;
   private neigungWar = NEIGUNG;
   private ort: Punkt3 | null = null;
@@ -168,7 +170,14 @@ export class Menschkamera {
     }
     this.gestellt = true;
     this.gier = kurz(this.gier - dx * JE_PX);
-    this.neigung = klemme(this.neigung + dy * JE_PX, NEIGUNG_VON, NEIGUNG_BIS);
+    // Am Anschlag steht das Bild, und am Rand rückte die Kamera beim Hinaufwischen heran und kippte es hinab. Zählte das Wischen dort
+    // weiter, müsste man es erst unsichtbar zurückwischen. Aus demselben Grund fängt an, wer noch vom Raum her hochschaut, wo sich
+    // beim Hinabwischen wieder etwas rührt. Die Grenze gilt vor dem Wischen: Zurückgenommen, zitterte und federte das Bild.
+    const von = this.amDeckel && dy > 0 ? Math.max(this.neigung, NEIGUNG) : this.neigung;
+    this.neigungWar += von - this.neigung;
+    const hinauf = this.amDeckel || this.amRand ? Math.min(von, NEIGUNG) : NEIGUNG_VON;
+    const hinab = this.amDeckel ? Math.max(von, NEIGUNG + NEIGUNG_BIS - STEIL) : NEIGUNG_BIS;
+    this.neigung = klemme(von + dy * JE_PX, hinauf, hinab);
     this.ruhe = 0;
   }
 
@@ -178,7 +187,8 @@ export class Menschkamera {
     // Es fängt weich an, sonst risse es den Blick genau in dem Moment herum, in dem man ihn hingestellt hat.
     const frei = klemme((this.ruhe - RUHE) / 0.6, 0, 1);
     // Wer dahin losläuft, wohin er schaut, behält den Blick: Die Wand ist gleich weg, und bis dahin risse es das Bild einmal hin und her.
-    if (f.klettert || (f.tempo > 0.5 && (this.enge === 0 || Math.cos(f.winkel - this.blickgier) < 0.5))) this.gestellt = false;
+    // Es zählt der Stick, nicht die Figur: Die dreht sich im ersten Bild noch dorthin.
+    if (f.klettert || (f.tempo > 0.5 && (this.enge === 0 || (this.stick !== null && Math.cos(this.stick.winkel) < 0.5)))) this.gestellt = false;
     if (f.klettert && f.wand !== null) this.gier = kurz(this.gier + kurz(f.wand - this.gier) * (1 - Math.exp(-3.5 * frei * dt)));
     // Der Sinus lässt sie in Ruhe, wenn man auf sie zuläuft: Sonst drehte sie sich mit, und aus Umkehren würde ein Kreis.
     // Solange sie ausweicht, steht sie: Der Stick hängt am ausgewichenen Bild, und wer ihn hält, drehte es sonst immer weiter.
@@ -198,7 +208,7 @@ export class Menschkamera {
     const neigung = klemme(this.neigung * (1 - k) + (NEIGUNG_KLETTERN + (this.neigung - NEIGUNG) * 0.7) * k, NEIGUNG_VON, NEIGUNG_BIS);
 
     // Auch senkrechtes Wischen bewegt die Kamera; zählte es nicht mit, hinkte das Bild dem Finger hinterher.
-    const neigungWar = this.neigungWar, gewischt = Math.hypot(kurz(this.gier - this.gierWar), this.neigung - neigungWar);
+    const gewischt = Math.hypot(kurz(this.gier - this.gierWar), this.neigung - this.neigungWar);
     this.gierWar = this.gier;
     this.neigungWar = this.neigung;
     const schwenk = this.ausweichen(auge, neigung) * (1 - k), neben = klemme(schwenk, -SEITLICH_RECHTS, SEITLICH);
@@ -225,12 +235,9 @@ export class Menschkamera {
 
     const roh = Math.atan2(ort.y - auge.y, Math.max(0.12, Math.hypot(auge.x - ort.x, auge.z - ort.z)));
     const deckel = Math.max(neigung, Math.min(NEIGUNG_BIS, STEIL + Math.max(0, neigung - NEIGUNG))), steil = Math.min(roh, deckel);
-    // Am Deckel steht das Bild, und am Rand rückte die Kamera beim Hinaufwischen heran und kippte es hinab. Zählte das Wischen dort
-    // weiter, müsste man es erst unsichtbar zurückwischen, ehe sich wieder etwas rührt.
-    if (this.gestellt && (roh > deckel || this.amRand)) {
-      this.neigung = klemme(this.neigung, Math.min(neigungWar, NEIGUNG), roh > deckel ? Math.max(neigungWar, NEIGUNG + NEIGUNG_BIS - STEIL) : NEIGUNG_BIS);
-      this.neigungWar = this.neigung;
-    }
+    // Beim Klettern schaut sie anders; da gilt kein Anschlag.
+    this.amDeckel = roh > deckel && !f.klettert;
+    this.amRand = this.amRand && !f.klettert;
     const weiter = Math.max(Math.abs(this.neben) / (this.neben > 0 ? SEITLICH : SEITLICH_RECHTS), klemme((steil - Math.max(neigung, STEIL_AB)) / 0.3, 0, 1));
     return {
       ort, gier: this.blickgier, oeffnung: OEFFNUNG + (OEFFNUNG_ENG - OEFFNUNG) * weiter, neigung: steil,

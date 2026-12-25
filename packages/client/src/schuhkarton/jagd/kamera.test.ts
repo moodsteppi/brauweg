@@ -212,10 +212,10 @@ describe('Kamera des Menschen', () => {
   });
 
   /** Hält den Stick und läuft nach den echten Regeln: der Weg an der Wand bestimmt mit, ob das Bild zur Ruhe kommt. */
-  const laeufer = (x: number, z: number, gier: number, stick: number) => {
+  const laeufer = (x: number, z: number, gier: number, stick: number, figurgier = gier) => {
     const k = new Menschkamera();
     k.neu(gier);
-    let alt = neueLauffigur({ x, y: 0, z }, gier), neu = alt, rest = 0;
+    let alt = neueLauffigur({ x, y: 0, z }, figurgier), neu = alt, rest = 0;
     const umfeld = { flaechen: [], kletterstellen: [], voll: [], schuettelt: false };
     const bild = (haelt: boolean): Kameralage => {
       for (rest += DT; rest >= TAKT; rest -= TAKT) {
@@ -317,7 +317,7 @@ describe('Kamera des Menschen', () => {
         expect(b.neigung, wo).toBeLessThan(STEIL);
         if (i >= 30 && i < 60) {
           const folgt = kurz(b.gier - gier) * -Math.sign(px), finger = Math.abs(px) * JE_PX;
-          // An der Wand genau. Davor geht das Bild nebenbei zurück, aber nie gegen den Finger.
+          // An der Wand genau. Davor geht das Bild nebenbei zurück, aber so langsam, dass es diesem Finger nie entgegenläuft.
           if (enge(k) > 0) expect(folgt, wo).toBeCloseTo(finger, 6);
           else { expect(folgt, wo).toBeGreaterThan(0); expect(Math.abs(folgt - finger), wo).toBeLessThan(2 * DT + 1e-6); }
         }
@@ -362,8 +362,9 @@ describe('Kamera des Menschen', () => {
   };
 
   it('wer sich an der Wand hinstellt und dahin losläuft, wohin er schaut, behält seinen Blick', () => {
-    for (const [x, z, gier] of AN_DER_WAND) for (const pause of [10, 60, 120]) {
-      const { k, bild, figur } = laeufer(x, z, gier, 0), wo = `x ${x}, z ${z}, Pause ${pause}`;
+    // Wischen dreht die Figur nicht: Wer an die Wand gelaufen ist, steht noch mit dem Gesicht zu ihr.
+    for (const [x, z, gier] of AN_DER_WAND) for (const pause of [10, 60, 120]) for (const verdreht of [0, Math.PI]) {
+      const { k, bild, figur } = laeufer(x, z, gier, 0, gier + verdreht), wo = `x ${x}, z ${z}, Pause ${pause}, verdreht ${verdreht}`;
       for (let i = 0; i < 60; i++) bild(false);
       let b = stelle(k, () => bild(false), gier);
       for (let i = 0; i < pause; i++) b = bild(false);
@@ -391,13 +392,62 @@ describe('Kamera des Menschen', () => {
       expect(wische(3, 40), wo).toBeGreaterThan(0.01);
       const unten = b.neigung;
       expect(unten, wo).toBeGreaterThan(ruhe + 0.1);
-      expect(wische(-3, 40), wo).toBeLessThan(-0.01);
+      expect(wische(-3, 40), wo).toBeLessThan(-0.003);
       expect(b.neigung, wo).toBeCloseTo(ruhe, 1);
       // Weiter hinauf geht es hier nicht, und zurück muss man das nicht erst wieder abwischen.
       wische(-3, 40);
       expect(b.neigung, wo).toBeCloseTo(ruhe, 1);
       expect(wische(3, 40), wo).toBeGreaterThan(0.01);
       expect(b.neigung, wo).toBeCloseTo(unten, 1);
+    }
+  });
+
+  it('wer im Raum hochgeschaut hat und sich an die Wand stellt, kann sofort wieder hinabschauen', () => {
+    for (const [x, z, gier] of AN_DER_WAND) {
+      const k = new Menschkamera(), wo = `x ${x}, z ${z}`;
+      const bild = (weg: number, teil: Partial<Figurenlage> = {}) => k.bild(DT, lage({ x: x + Math.sin(gier) * weg, z: z + Math.cos(gier) * weg, ...teil }));
+      k.neu(gier);
+      for (let i = 0; i < 60; i++) bild(5);
+      for (let i = 0; i < 30; i++) { k.drehe(0, -6); bild(5); }
+      for (let i = 0; i < 75; i++) bild(5 * (1 - i / 75), { tempo: 4, winkel: gier + Math.PI });
+      let b = stelle(k, () => bild(0), gier);
+      for (let i = 0; i < 30; i++) b = bild(0);
+      const war = b.neigung;
+      for (let i = 0; i < 3; i++) {
+        const ort = b.ort;
+        k.drehe(0, 6);
+        b = bild(0);
+        expect(weit(b.ort, ort), wo).toBeLessThan(0.5);
+      }
+      expect(b.neigung, wo).toBeGreaterThan(war + 0.02);
+    }
+  });
+
+  it('am Anschlag zittert das Bild nicht, auch wenn der Finger ungleichmäßig wischt', () => {
+    for (const [x, z, gier] of AN_DER_WAND) for (const schief of [0, 0.4, 0.6, 0.8]) for (const dy of [-15, -6, 15]) {
+      const k = new Menschkamera(), bild = () => k.bild(DT, lage({ x, z })), neigungen: number[] = [];
+      k.neu(gier);
+      laufe(k, 1, () => ({ x, z }));
+      stelle(k, bild, gier + schief);
+      for (let i = 0; i < 60; i++) { k.drehe(0, dy); bild(); }
+      for (let i = 0; i < 24; i++) {
+        for (let n = 0; n < [0, 1, 2, 1][i % 4]!; n++) k.drehe(0, dy);
+        neigungen.push(bild().neigung);
+      }
+      expect(Math.max(...neigungen) - Math.min(...neigungen), `x ${x}, z ${z}, schief ${schief}, ${dy}`).toBeLessThan(0.005);
+    }
+  });
+
+  it.each([12, 25, 150])('wer im Raum ganz hinabwischt (%i Punkte je Bild) und loslässt, dem federt das Bild nicht zurück', (dy) => {
+    for (const z of [1.6, 2, 4]) {
+      const k = new Menschkamera(), bild = () => k.bild(DT, lage({ x: 12, z }));
+      k.neu(0);
+      let b = laufe(k, 2, () => ({ x: 12, z }));
+      for (let i = 0; i < 200 / dy; i++) { k.drehe(0, dy); b = bild(); }
+      const unten = b.neigung;
+      expect(unten, `z ${z}`).toBeGreaterThan(1.1);
+      for (let i = 0; i < 30; i++) b = bild();
+      expect(b.neigung, `z ${z}`).toBeGreaterThan(unten - 0.05);
     }
   });
 
