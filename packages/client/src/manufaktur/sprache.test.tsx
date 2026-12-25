@@ -5,9 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   type Aktion, type FaehigkeitArt, type ManufakturStand, type Rang, type StationArt, type Ziel,
   AUFTRAGSABZEICHEN, AUFTRAGSARTEN, EINTRAEGE, MAX_MANUFAKTUR, MAX_PRESSEN, RAENGE, ZIELKETTE,
-  artenVon, auftragsangebote, ausbauVorschau, besetze, handle, neuePresse, neuerStand, werkstattChronik,
+  artenVon, auftragsangebote, ausbauVorschau, besetze, handle, neuePresse, neuerStand, renovierVorschau, werkstattChronik,
 } from '@brauweg/manufaktur-kern';
 import { hatText, setzeSprachwahl, t } from '../i18n';
+import { tn } from '../i18n/einsetzen';
 import de from '../i18n/de/manufaktur';
 import en from '../i18n/en/manufaktur';
 import deFehler from '../i18n/de/fehler';
@@ -22,6 +23,7 @@ vi.mock('../api', async () => {
 vi.mock('../klang', () => ({ spiele: vi.fn() }));
 vi.mock('./szene/Szene', () => ({ Szene: { erstelle: async () => null } }));
 
+import { LeerlaufBlatt } from './Blaetter';
 import { Kartenmanufaktur } from './Kartenmanufaktur';
 import { faehigkeitText, kartenart, manufakturName, rangName, stationName, zielText } from './namen';
 
@@ -144,6 +146,23 @@ describe('Texte zum Kern', () => {
     }
   });
 
+  // Bis zum 25.12.2026 stand in diesen Einzahlen die Mehrzahl („Noch 1 Lehrbriefe sammeln").
+  it('deutsche Einzahl steht bei 1 auch wirklich in der Einzahl', () => {
+    setzeSprachwahl('de');
+    for (const [schluessel, eins, zwei] of [
+      ['schule.sammeln', 'Noch 1 Lehrbrief sammeln', 'Noch 2 Lehrbriefe sammeln'],
+      ['schule.ausbilden', 'Ausbilden · 1 Lehrbrief', 'Ausbilden · 2 Lehrbriefe'],
+      ['schule.ausbilden.name', 'Versand: Meister 7 ausbilden, 1 Lehrbrief', 'Versand: Meister 7 ausbilden, 2 Lehrbriefe'],
+      ['erstPressen', 'Erst alle 8 Pressen (1 fehlt)', 'Erst alle 8 Pressen (2 fehlen)'],
+      ['alle.ausloesen', 'Alle aktivieren: 1 Fähigkeit auslösen', 'Alle aktivieren: 2 Fähigkeiten auslösen'],
+      ['alle.wartet', 'Nächste Fähigkeit bereit in 1 Sekunde', 'Nächste Fähigkeit bereit in 2 Sekunden'],
+      ['welt.schild.bezahlbar', '1 Stufe bezahlbar', '2 Stufen bezahlbar'],
+    ] as const) {
+      const werte = { station: 'Versand', id: 7 };
+      expect([tn(`manufaktur.${schluessel}`, 1, werte), tn(`manufaktur.${schluessel}`, 2, werte)]).toEqual([eins, zwei]);
+    }
+  });
+
   it('Namen und Fähigkeiten kommen auf Englisch heraus', () => {
     const stand = neuerStand(0);
     expect(manufakturName(5)).toBe('Card Palace');
@@ -251,6 +270,34 @@ describe('Blätter', () => {
     istEnglisch('Max level');
   });
 
+  // `kurz` rundet ab: Bei weniger als einem fehlenden Taler stand hier „0 thalers short".
+  it.each([
+    ['en', 0.4, '1 thaler short'], ['en', 1, '1 thaler short'], ['en', 1.2, '2 thalers short'],
+    ['de', 0.4, 'Es fehlt 1 Taler'], ['de', 1, 'Es fehlt 1 Taler'], ['de', 1.2, 'Es fehlen 2 Taler'],
+  ] as const)('fehlende Taler, %s: %d fehlen → „%s", am Ausbau und am Renovieren', async (sprache, luecke, text) => {
+    setzeSprachwahl(sprache);
+    const ausbau = halle(1);
+    ausbau.taler = ausbauVorschau(ausbau, { art: 'presse', index: 0 }, 1).kosten - luecke;
+    await oeffne(ausbau);
+    tippe(sprache === 'en' ? /^Press 1, level 1/ : /^Presse 1, Stufe 1/);
+    expect(knopf(text).hasAttribute('disabled')).toBe(true);
+    cleanup();
+    const renovieren = halle(MAX_PRESSEN);
+    renovieren.taler = renovierVorschau(renovieren).kosten - luecke;
+    await oeffne(renovieren);
+    tippe(sprache === 'en' ? /^Village Workshop/ : /^Werkstatt im Dorf/);
+    expect(knopf(text).hasAttribute('disabled')).toBe(true);
+  });
+
+  it.each([
+    ['en', 1.4, '1 thaler per second'], ['en', 2, '2 thalers per second'], ['en', 0, '0 thalers per second'],
+    ['de', 1.4, '1 Taler pro Sekunde'],
+  ] as const)('Leerlauf-Ertrag, %s: %d → „%s"', (sprache, ertrag, text) => {
+    setzeSprachwahl(sprache);
+    render(<LeerlaufBlatt stand={belegt(1)} ertrag={ertrag} onMeister={vi.fn()} onClose={vi.fn()} />);
+    expect(screen.getByText(text)).toBeTruthy();
+  });
+
   it('Meister: alle Stationen, Pool, laufende und ruhende Fähigkeit, voll', async () => {
     const stand = belegt(3, { taler: 1e9 });
     stand.belegschaft.versand!.pool.push(...[1, 2].map((n) => ({ ...stand.belegschaft.versand!.pool[1]!, id: 90 + n, abklingenBis: Date.now() + 90_000 })));
@@ -259,14 +306,14 @@ describe('Blätter', () => {
     const b = await blatt('Masters');
     istEnglisch('Junior master', 'Master', 'Grand master', 'Walking speed ×3 for 1 min', 'Assign', 'Sell +', 'Pool full (5)', 'Ready in 1:30', 'No master assigned', 'discount');
     fireEvent.click(within(b).getAllByRole('button', { name: 'Use' })[0]!);
-    await within(b).findByText(/^Active for/);
+    await within(b).findByText(/^Active · \d+:\d\d left$/);
     istEnglisch();
   });
 
   it('Leerlauf mit und ohne fehlende Meister', async () => {
     await oeffne(mitPools(halle(3), { 'presse-0': [['jung', 'tempo']] }));
     tippe(/^Idle income/);
-    istEnglisch('for one hour at most', 'Without a master at Shipping and Elevator', 'Masters missing at: Shipping, Elevator, Press 2');
+    istEnglisch('for one hour at most', 'no new cards reach your customers. These need a master first: Shipping and Elevator.', '0 thalers per second', 'Masters missing at: Shipping, Elevator, Press 2');
     cleanup();
     await oeffne(belegt(1, { werkstattbuch: { nachtschicht: 2 } }));
     tippe(/^Idle income/);
@@ -287,7 +334,7 @@ describe('Blätter', () => {
     await oeffne(belegt(3, { auftraege: { aktiv: null, erledigt: 2 } }));
     tippe(/^Order board/);
     const b = await blatt('Order board');
-    istEnglisch('The Game Shop', "The Players' Guild", 'From the Riverside Factory with 3 presses', '2 orders completed', 'Golden print shop', '4 seals');
+    istEnglisch('The Game Shop', "The Players' Guild", 'Needs 3 presses', 'Needs 3 presses, at the Riverside Factory or later', '2 orders completed', 'Golden print shop', '4 seals');
     fireEvent.click(within(b).getByRole('button', { name: 'The Game Shop: accept order' }));
     await within(b).findByRole('progressbar', { name: 'Delivery progress' });
     istEnglisch('In progress', 'Your workshop delivers automatically', '+ 1 seal for your next award', 'thalers delivered');
@@ -309,7 +356,7 @@ describe('Blätter', () => {
     await oeffne(belegt(3, { auftraege: { aktiv: null, erledigt: 1 } }));
     tippe('Masters');
     tippe('Open master school');
-    istEnglisch('1 apprentice letter', 'more letters', 'Highest rank reached', 'Followed by a');
+    istEnglisch('1 apprentice letter', 'more letters', 'Highest rank reached', 'Cooldown afterward: ');
     cleanup();
     await oeffne(handle(belegt(3, { auftraege: { aktiv: null, erledigt: 40 } }), { typ: 'faehigkeit', ziel: { art: 'versand' } }, Date.now()).stand);
     tippe('Masters');
@@ -333,7 +380,7 @@ describe('Renovieren, Umziehen, Rückkehr', () => {
   it('noch zu früh, dann Rückfrage und Fest', async () => {
     await oeffne(halle(7));
     tippe(/^Village Workshop/);
-    istEnglisch('Village Workshop · 1/5', 'All 8 presses first (1 missing)', 'Renovate once first', 'the base value is twice as high');
+    istEnglisch('Village Workshop · 1/5', 'Build all 8 presses (1 to go)', 'Renovate once first', 'the base value is twice as high');
     cleanup();
     await oeffne(halle(MAX_PRESSEN));
     tippe(/^Village Workshop/);
@@ -375,7 +422,7 @@ describe('Renovieren, Umziehen, Rückkehr', () => {
     tippe(/^Riverside Factory/);
     tippe('Go here');
     await blatt('Go to Village Workshop?');
-    istEnglisch('The hall there starts over');
+    istEnglisch('The hall there starts over, and you lose your current one');
     tippe('Go');
     await waitFor(() => expect(aktuell.manufaktur).toBe(1));
     istEnglisch();
@@ -388,11 +435,11 @@ describe('Renovieren, Umziehen, Rückkehr', () => {
     cleanup();
     await oeffne(halle(3), { offline: { sekunden: 1800, taler: 0, produziert: 4_800 } });
     await blatt('Welcome back');
-    istEnglisch('Your presses made 4,800, but Elevator and Shipping are asleep', 'Hire masters', 'Later');
+    istEnglisch('Your presses made cards worth 4,800 thalers, but the goods are piling up. Asleep: Elevator and Shipping.', 'Hire masters', 'Later');
     cleanup();
     await oeffne(mitPools(halle(3), { versand: [['jung', 'tempo']] }), { offline: { sekunden: 1800, taler: 0, produziert: 4_800 } });
     await blatt('Welcome back');
-    istEnglisch('Elevator is asleep');
+    istEnglisch('Asleep: Elevator.');
   });
 });
 

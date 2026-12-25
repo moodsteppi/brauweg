@@ -182,9 +182,9 @@ export default {
   'error.manufakturPoolVoll': 'Hier passt gerade kein weiterer Meister hinein.',
   'error.manufakturZuWenigSiegel': 'Dafür fehlen noch Siegel.',
   'error.manufakturZielOffen': 'Das Ziel ist noch nicht erreicht.',
-  'error.manufakturKeineBaustelle': 'Hier gibt es gerade nichts zu räumen.',
+  'error.manufakturKeineBaustelle': 'Hier ist gerade nichts zu räumen, oder der Bautrupp arbeitet schon.',
   'error.manufakturBaustelle': 'Räum erst den Schutt weg, dann passt die nächste Presse hinein.',
-  'error.manufakturRenovierenZuFrueh': 'Zum Renovieren fehlen noch Sterne.',
+  'error.manufakturRenovierenZuFrueh': 'Zum Renovieren brauchst du alle acht Pressen.',
   'error.manufakturUnbekannt': 'Diese Station gibt es nicht.',
   'error.manufakturBeschaeftigt': 'Gerade viel los - versuch es gleich noch einmal.',
   // Flying Bro (packages/server/src/flyingbro.ts) — auch die Codes, die der
