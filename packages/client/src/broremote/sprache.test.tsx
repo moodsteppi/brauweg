@@ -161,7 +161,7 @@ describe('auf Englisch', () => {
     expect(screen.getByText('Valid for 10 minutes')).toBeInTheDocument();
     expect(screen.getByText('Short · 5 frames')).toBeInTheDocument();
     expect(screen.getByText('Not ready yet')).toBeInTheDocument();
-    expect(screen.getByText('Slot 3')).toBeInTheDocument();
+    expect(screen.getByText('Seat 3')).toBeInTheDocument();
     istEnglisch();
     fireEvent.click(screen.getByLabelText('Remove Bert'));
     expect(screen.getByRole('heading', { name: 'Remove Bert from the lobby?' })).toBeInTheDocument();
