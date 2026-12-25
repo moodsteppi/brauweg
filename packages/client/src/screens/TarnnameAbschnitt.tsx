@@ -19,7 +19,7 @@ import { useEffect, useState } from 'react';
 
 import { ApiError, api } from '../api';
 import { t } from '../i18n';
-import { tf } from '../i18n/format';
+import { tf } from '../i18n/einsetzen';
 
 type Stand = { an: boolean; eigene: string[]; name: string };
 
