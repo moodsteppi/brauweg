@@ -126,8 +126,8 @@ export const BAHNHOF: Punkt = { x: 12, z: GLEIS.z1 };
 /** Quadratisch, damit niemand herunterfällt, wenn der Wagen um die Ecke fährt; `abstand` von Mitte zu Mitte. */
 export const WAGENMASS = { b: 0.8, h: 0.5, abstand: 0.95 } as const;
 /**
- * Die Lok vor dem ersten Wagen; das Modell im Client baut nach diesen Maßen. `h` ist die Oberkante des Kessels und nicht das Dach
- * des Führerhauses: Von dort oben griffe man die Kante von E1, und der Zug wäre ein Aufzug.
+ * Die Lok vor dem ersten Wagen; das Modell im Client baut nach diesen Maßen. `h` ist die Oberkante von Kessel und
+ * Führerhaus, nur der Schlot ragt darüber: Von weiter oben griffe man die Kante von E1, und der Zug wäre ein Aufzug.
  */
 export const LOKMASS = { quer: 0.67, laengs: 1.2, h: 0.8, abstand: 1.1 } as const;
 /** Vom Bahnhof nach rechts, hinten herum und links zurück. */

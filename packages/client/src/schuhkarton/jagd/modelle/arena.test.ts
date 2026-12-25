@@ -271,13 +271,33 @@ describe('Nachschub', () => {
       // Unten tragen ihn die Räder, die an eigenen Gelenken hängen.
       ist.min.y = soll.min.y;
       if (lok) {
-        // Dach und Schlot ragen mit Absicht über den Körper: Wäre er so hoch wie sie, käme man von der Lok auf E1 oder E2.
+        // Nur der Schlot ragt mit Absicht über den Körper: Wäre er so hoch, käme man von der Lok auf E1 oder E2.
         expect(ist.max.y - soll.max.y).toBeGreaterThan(0.2);
         expect(ist.max.y - soll.max.y).toBeLessThan(0.31);
         expect(soll.max.y).toBe(LOKMASS.h);
         ist.max.y = soll.max.y;
       }
       expect(daneben(ist, soll), k.id).toBeLessThan(0.03);
+    }
+  });
+
+  it.each(GUETEN)('auf Lok und Wagen steht man auf dem Modell: Überall ist seine Oberseite so hoch wie der Kern (%s)', (guete) => {
+    const m = merke(baueNachschub({ guete })), strecke = 5;
+    m.zug(zugorte(strecke));
+    for (const k of zugFlaechen(fahrend(strecke))) {
+      const { min, max } = alsKasten(k), rand = 0.04, lok = k.id === 'lok', vorn = gleisOrt(strecke + LOKMASS.abstand + LOKMASS.laengs / 2);
+      let geprueft = 0, schlot = 0;
+      for (let i = 0; i <= 12; i++) for (let j = 0; j <= 12; j++) {
+        // Leicht versetzt, damit kein Punkt genau auf der Kante zweier Dreiecke liegt: Dort träfe er keines.
+        const x = min.x + rand + ((max.x - min.x - 2 * rand) * (i + 0.013)) / 12.05, z = min.z + rand + ((max.z - min.z - 2 * rand) * (j + 0.031)) / 12.05;
+        geprueft++;
+        // Allein der Schlot steht im Weg: vorn in der Mitte und nirgends sonst.
+        if (lok && Math.hypot(x - vorn.x, z - vorn.z) < 0.24) { schlot++; continue; }
+        const hier = flaechenBei(m, x, z);
+        expect(Math.max(...hier), `${k.id} bei ${x.toFixed(2)} / ${z.toFixed(2)}`).toBeGreaterThan(k.y - 0.02);
+        expect(Math.max(...hier), `${k.id} bei ${x.toFixed(2)} / ${z.toFixed(2)}`).toBeLessThan(k.y + 0.02);
+      }
+      expect(schlot / geprueft).toBeLessThan(lok ? 0.13 : 0.001);
     }
   });
 

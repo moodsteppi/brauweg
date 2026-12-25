@@ -2,12 +2,14 @@
  * Eine Runde Fangjagd ohne Server, zum Spielen, Ansehen und Messen. Schalter in der Adresse:
  *   rolle=mensch|alien   menschen=1..3   guete=hoch|niedrig   startwert=<Zahl>
  *   lage=e0|klettern|e2|zug|hand|weit|voll|pflicht   stellt eine Szene, `weit` ist die Übersicht des Alien
+ *   lage=lok&vor=<Meter>   auf dem haltenden Zug, `vor` ab der Mitte des ersten Wagens: 1.35 Kessel, 0.75 Führerhaus, 0.52 hinterer Rand der Lok
  *   ab=<Sekunden>        so weit vorspulen
  *   verzug=<ms>          Weg zum Server und zurück, je Richtung      verlust=<Prozent> davon verspätet
  * Auf `window.probe` liegen Runde, Ablauf und Szene, zum Beispiel für `probe.szene.messung`.
  */
 import { createRoot } from 'react-dom/client';
 
+import { gleisOrt, LOKMASS, WAGENMASS } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { leseAktion } from '@brauweg/schuhkarton-kern/jagd/protokoll';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
@@ -49,7 +51,14 @@ const LAGEN: Record<string, () => (() => void) | void> = {
     welt.nachschub.zug.bis = 1;
     for (let i = 0; i < 30; i++) runde.schritt();
     const z = welt.nachschub.zug;
-    import('@brauweg/schuhkarton-kern/jagd/arena').then(({ gleisOrt }) => { const o = gleisOrt(z.strecke - 0.95); setze(0, o.x, 0.5, o.z, o.winkel); }).catch(() => undefined);
+    const o = gleisOrt(z.strecke - 0.95);
+    setze(0, o.x, 0.5, o.z, o.winkel);
+  },
+  lok: () => {
+    const z = welt.nachschub.zug, vor = zahl('vor', 1.35);
+    Object.assign(z, { strecke: 2, vorher: 2, zustand: 'haelt', bis: 1e6 });
+    const o = gleisOrt(z.strecke + vor);
+    setze(0, o.x, vor > 0.45 ? LOKMASS.h : WAGENMASS.h, o.z, zahl('blick', Math.PI));
   },
   // Vom linken Steg auf die Hand über dem Boden; im Wechsel schwebt sie, holt aus und greift daneben.
   hand: () => {
