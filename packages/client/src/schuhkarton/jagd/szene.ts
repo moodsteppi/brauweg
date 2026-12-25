@@ -10,7 +10,7 @@ import {
   type Material, type Mesh, MeshBasicMaterial, Object3D, PCFShadowMap, PerspectiveCamera, Scene, Vector3, WebGLRenderer,
 } from 'three';
 
-import { HANDSTART, INNEN, KLAPPEN, richtungVon, zugFlaechen } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { gleisOrt, HANDSTART, INNEN, KLAPPEN, LOKMASS, richtungVon, WAGENMASS, zugFlaechen } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { BauOrt, BauwerkArt, EreignisSicht, Punkt3, Rolle, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { ZUG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
@@ -414,11 +414,13 @@ export class Szene {
     nachschub.automat(this.uhr < this.automatBis ? 'wirft' : n.automat.arbeitet ? 'rattert' : 'steht');
   }
 
-  /** Fährt der Zug im Bild weiter vorn als in der angezeigten Sicht, muss alles mit, was darauf liegt. `nr` wie in zugorte(), 0 ist die Lok. */
+  /**
+   * Fährt der Zug im Bild weiter vorn als in der angezeigten Sicht, muss alles mit, was darauf liegt. Außerdem fährt er im Bild
+   * einen Bogen um die Ecke, der Kern führt ihn und alles darauf scharf herum. `nr` wie in zugorte(), 0 ist die Lok.
+   */
   private zugversatz(b: Ablaufbild, nr: number): { x: number; z: number } {
     const o = b.von.nachschub.zug.strecke, n = b.bis.nachschub.zug.strecke, gezeigt = Math.abs(n - o) > 2 ? n : mische(o, n, b.t);
-    if (Math.abs(gezeigt - b.zugStrecke) < 1e-4) return { x: 0, z: 0 };
-    const da = zugorte(b.zugStrecke)[nr]!, war = zugorte(gezeigt)[nr]!;
+    const da = zugorte(b.zugStrecke)[nr]!, war = gleisOrt(gezeigt + (nr === 0 ? LOKMASS.abstand : (1 - nr) * WAGENMASS.abstand));
     return { x: da.x - war.x, z: da.z - war.z };
   }
 

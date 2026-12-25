@@ -192,6 +192,8 @@ describe('Mitspieler auf dem fahrenden Zug', () => {
     ['einen halben Millimeter neben der Kante der Lok', 0, 0.6005, 0.3, 1, 0],
     // Lok und Wagen fahren hier in verschiedene Richtungen, jeder muss mit seinem mit.
     ['auf der Lok, sie ist schon um die Ecke', 0, 0.1, 0.3, 6.5, 0], ['auf dem ersten Wagen, die Lok ist schon um die Ecke', 1, 0.1, 0.3, 6.5, 0],
+    // Der Kern biegt scharf ab, im Bild fährt der Zug einen Bogen. Wer mitfährt, muss mit durch den Bogen.
+    ['auf der Lok mitten im Bogen', 0, 0.1, 0.3, 6.3, 0], ['auf dem ersten Wagen mitten im Bogen', 1, 0.1, 0.3, 7.4, 0],
     ['auf der Lok, gerade hochgesprungen', 0, 0.3, 0.1, 1, 0.9],
   ])('%s: ist im Bild an derselben Stelle wie im Spiel', (_, platz, dx, dz, start, sprung) => {
     const vor = platz === 0 ? LOKMASS.abstand : (1 - platz) * WAGENMASS.abstand;
