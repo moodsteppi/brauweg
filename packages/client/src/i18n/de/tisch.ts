@@ -32,6 +32,7 @@ export default {
   'tisch.verbindung.keine': 'Keine Verbindung',
   'tisch.verbindung.verbinde': 'Verbinde…',
   'tisch.verbindung.neu': 'Neu verbinden',
+  'tisch.verbindung.aufbau': 'Tisch wird aufgebaut',
   'tisch.laedt': 'Tisch wird geladen…',
   'tisch.zurueck': 'Zurück',
   'tisch.schliessen': 'Schließen',

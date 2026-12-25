@@ -34,6 +34,7 @@ export default {
   'tisch.verbindung.keine': 'No connection',
   'tisch.verbindung.verbinde': 'Connecting…',
   'tisch.verbindung.neu': 'Reconnect',
+  'tisch.verbindung.aufbau': 'Setting up the table',
   'tisch.laedt': 'Loading table…',
   'tisch.zurueck': 'Back',
   'tisch.schliessen': 'Close',
