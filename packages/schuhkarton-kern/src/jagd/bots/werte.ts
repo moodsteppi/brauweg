@@ -49,7 +49,7 @@ export interface AlienStaerke {
 }
 export const ALIENS: Record<Staerke, AlienStaerke> = {
   leicht: { reaktion: [0.6, 1.1], vorhalt: [-0.4, 0.6], streuung: 1.7, verschnaufen: [2.2, 3.6], minispiel: [9.2, 10.4], patzer: 0.5 },
-  mittel: { reaktion: [0.35, 0.7], vorhalt: [0, 0.8], streuung: 1.3, verschnaufen: [1.1, 2.2], minispiel: [8.5, 10.5], patzer: 0.3 },
+  mittel: { reaktion: [0.35, 0.7], vorhalt: [0, 0.8], streuung: 1.3, verschnaufen: [1.1, 2.2], minispiel: [8, 9.2], patzer: 0.3 },
   schwer: { reaktion: [0.25, 0.5], vorhalt: [0, 0.8], streuung: 1.15, verschnaufen: [1.2, 2.2], minispiel: [7.2, 8.6], patzer: 0.15 },
 };
 
@@ -89,6 +89,8 @@ export const SAMMELN = {
   jeArt: 1,
   /** Je Runde bis zu so viele Sekunden Vorliebe je Bauwerk, damit nicht jede Runde gleich verläuft und nicht immer das Seil gewinnt. */
   laune: 40,
+  /** Unter mehreren Plätzen für dasselbe Bauwerk zählt jeder Meter, den er höher liegt, so viel: Er fängt unten an. */
+  jeHoehe: 1.6,
   /** Für jedes, das schon stand und wieder weg ist. */
   schonGehabt: 12,
 } as const;
@@ -144,11 +146,11 @@ export const JAGD = {
   anfang: 8,
   /**
    * Die Atempause mal so viel bei 1, 2, 3 Menschen. Einem Einzelnen gilt jeder Griff, der käme sonst nie zum Bauen. Mit dieser
-   * Zahl stellt man ein, wie oft die Menschen gewinnen. Über 4 geht sie für einen Einzelnen nicht: Bei 7.8 stimmte die Quote
+   * Zahl stellt man ein, wie oft die Menschen gewinnen. Über 4 geht sie für einen Einzelnen nicht, und dort steht sie: Bei 7.8 stimmte die Quote
    * auch, aber das Alien griff nur alle 15 s zu statt alle 9 s und hing fast nur über dem Karton. Gewinnt er dann immer noch
    * zu selten, liegt es an etwas anderem, zuerst an LAGER.stufen.
    */
-  atem: [3.6, 1.6, 1.15] as readonly number[],
+  atem: [4, 2, 1.5] as readonly number[],
 } as const;
 
 /** Minispiele: So viele gute Züge braucht jedes, daraus wird das Tempo gerechnet. */
