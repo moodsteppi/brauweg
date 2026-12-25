@@ -11,7 +11,7 @@ export interface Bauwerklager {
   nimm(art: BauwerkArt, hoehe?: number): Bauwerkmodell;
   gib(art: BauwerkArt, hoehe: number | undefined, m: Bauwerkmodell): void;
 }
-interface Stelle { modell: Bauwerkmodell; art: BauwerkArt; ort: BauOrt; hoehe: number | undefined; id: number; hub: number; faellt: number; da: boolean }
+interface Stelle { modell: Bauwerkmodell; art: BauwerkArt; ort: BauOrt; hoehe: number | undefined; id: number; hub: number; faellt: number; da: boolean; /** Gerade erst hingestellt, noch ohne Zustand. */ roh: boolean }
 
 /** Diese lehnen an einer Kante und richten sich nach deren Höhe. */
 const AN_DER_KANTE: ReadonlySet<BauwerkArt> = new Set(['leiter', 'hakenseil', 'rampe']);
@@ -36,12 +36,23 @@ export class Bauplatz {
 
   constructor(private readonly lager: Bauwerklager, private readonly beimHinstellen: (g: Group) => void = () => undefined) {}
 
+  /**
+   * Erst der Zustand, dann herrichten: Den Stoff der Vorschau legt ein Modell erst an, wenn es sie zum ersten Mal zeigt. Wer
+   * vorher herrichtet, verfehlt ihn, und die Grafikkarte übersetzt ihn mitten im Spiel.
+   */
+  private zustand(e: Stelle, ...a: Parameters<Bauwerkmodell['zustand']>): void {
+    e.modell.zustand(...a);
+    if (!e.roh) return;
+    e.roh = false;
+    this.beimHinstellen(e.modell.gruppe);
+  }
+
   /** `hub`: wie hoch ein Bauwerk im Bild steht. Die Sicht kommt nur zwanzigmal je Sekunde, damit allein stiege der Korb in Stufen. */
   stelle(s: Sicht, dt: number, frisch: boolean, hub: (b: BauwerkSicht) => number = (b) => b.hub): void {
     for (const e of this.stellen.values()) e.da = false;
-    for (const b of s.baustellen) this.hole(b.id, b.art, b.ort, 0).modell.zustand(b.fortschritt > 0 ? 'im_bau' : 'baustelle', { eingelegt: b.drin, fortschritt: b.fortschritt });
+    for (const b of s.baustellen) this.zustand(this.hole(b.id, b.art, b.ort, 0), b.fortschritt > 0 ? 'im_bau' : 'baustelle', { eingelegt: b.drin, fortschritt: b.fortschritt });
     // Was gleich zerfällt, fehlt hier und behält damit seine letzte Höhe. Von dort fallen die Stücke.
-    for (const b of s.bauwerke) this.hole(b.id, b.art, b.ort, hub(b)).modell.zustand(b.wackelt > 0 ? 'wackelt' : 'fertig', { fortschritt: b.wackelt });
+    for (const b of s.bauwerke) this.zustand(this.hole(b.id, b.art, b.ort, hub(b)), b.wackelt > 0 ? 'wackelt' : 'fertig', { fortschritt: b.wackelt });
     for (const [k, e] of this.stellen) {
       if (e.da) { e.modell.aktualisieren(dt); continue; }
       this.stellen.delete(k);
@@ -67,7 +78,7 @@ export class Bauplatz {
     if (!g || p === null) return;
     this.geistStelle ??= { ...this.neu(-1, g.art, g.ort), platz: p };
     setze(this.geistStelle.modell.gruppe, g.ort);
-    this.geistStelle.modell.zustand(g.passt ? 'geist_passt' : 'geist_passt_nicht');
+    this.zustand(this.geistStelle, g.passt ? 'geist_passt' : 'geist_passt_nicht');
   }
 
   benutze(id: number): void { for (const e of this.stellen.values()) if (e.id === id) e.modell.benutzen(); }
@@ -84,10 +95,9 @@ export class Bauplatz {
   }
   private neu(id: number, art: BauwerkArt, ort: BauOrt): Stelle {
     const hoehe = hoeheVon(art, ort), modell = this.lager.nimm(art, hoehe);
-    this.beimHinstellen(modell.gruppe);
     this.gruppe.add(modell.gruppe);
     setze(modell.gruppe, ort);
-    return { modell, art, ort, hoehe, id, hub: 0, faellt: 0, da: true };
+    return { modell, art, ort, hoehe, id, hub: 0, faellt: 0, da: true, roh: true };
   }
   private zurueck(e: Stelle): void {
     e.modell.gruppe.removeFromParent();

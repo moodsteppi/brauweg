@@ -270,6 +270,22 @@ describe('Freiblick', () => {
     f.stelle(k, { x: -4, y: 0, z: 3 }, 800, 400);
     expect(welt(k, new Vector3(-0.05, 1.4, 2))).toEqual([12, 12]);
   });
+  it('lässt den Boden unter den Füßen stehen und nichts sonst, wohin man auch schaut', () => {
+    const stoff = new MeshToonMaterial(), f = new Freiblick(), g = new Group();
+    g.add(new Mesh(undefined, stoff)); f.anwenden(g);
+    const s = { uniforms: {} as Record<string, { value: Vector4 }>, fragmentShader: 'void main() {}' };
+    stoff.onBeforeCompile(s as never, null as never);
+    const k = new PerspectiveCamera(62, 2, 0.1, 100);
+    for (let gier = 0; gier < 6; gier += Math.PI / 4) {
+      const x = Math.sin(gier), z = Math.cos(gier);
+      k.position.set(12 - x * 3.4, 2.1, 6 - z * 3.4); k.lookAt(12, 1.1, 6);
+      f.stelle(k, { x: 12, y: 0, z: 6 }, 800, 400);
+      const oben = s.uniforms.uFreiOben!.value, bleibt = (p: Vector3) => { const q = p.applyMatrix4(k.matrixWorldInverse); return oben.x * q.x + oben.y * q.y + oben.z * q.z < oben.w; };
+      expect(bleibt(new Vector3(12 - x, 0, 6 - z)), `Boden, Blick ${gier}`).toBe(true);
+      // Dicht vor der Figur genauso wie dicht vor der Kamera.
+      for (const m of [0.5, 2.5]) expect(bleibt(new Vector3(12 - x * m, 1, 6 - z * m)), `${m} m davor, Blick ${gier}`).toBe(false);
+    }
+  });
   it('steht auch in einem Stoff nur einmal, der seinen schon hergerichteten Grundstoff aufruft', () => {
     // So ist die Bauvorschau gebaut. Doppelte Namen lehnt die Grafikkarte ab, und die Vorschau fehlt im Bild.
     const grund = new MeshToonMaterial(), geist = new MeshToonMaterial(), g = new Group(), f = new Freiblick();

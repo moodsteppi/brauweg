@@ -50,8 +50,8 @@ const ARM_RUHT = 3.2;
  * Handschatten und Druckwelle stecken im selben Netz wie der Arm (`alien/zeichen.ts`) und haben als Einziges darin weniger als
  * volle Deckung. Für das Alien ist der Schatten die einzige Zielmarke. Er liegt auf der Fläche, viereinhalb Meter unter der
  * Hand, und verschwände sonst mit dem ruhenden Arm. Gefragt wird, ob der Arm überhaupt gekürzt wird, nach Tiefe oder nach Abstand:
- * In sehr flachen Fenstern steht die Kamera so nah am Sims, dass nur noch der Abstand kürzt. Beim Menschen (beides 0) gibt es
- * dafür keinen Grund.
+ * In sehr flachen Fenstern steht die Kamera so nah am Sims, dass nur noch der Abstand kürzt. Solange ein Mensch spielt (beides 0),
+ * gibt es dafür keinen Grund.
  */
 const ZEICHEN = 'if ((uFreiNah.y > 0.0 || uFreiHand.w > 0.0) && vDeckung < 0.95) return;';
 
@@ -121,6 +121,9 @@ export class Freiblick {
     this.u.uFreiHand.value.set(p.x, p.y, p.z, alles ? 0 : ARM + (ARM_RUHT - ARM) * ruhe);
   }
 
+  /** Nimmt `naehe` zurück: Von hier an steht wieder alles. */
+  ganz(): void { this.u.uFreiNah.value.set(0, 0); this.u.uFreiHand.value.w = 0; }
+
   /** Je Bild, nachdem die Kamera steht. `fuss` ist der Ort der Füße, `null` schaltet ab. `schwebt`: Es gibt keinen Boden, der stehen bleiben müsste. */
   stelle(kamera: PerspectiveCamera, fuss: { x: number; y: number; z: number } | null, breite: number, hoehe: number, schwebt = false): void {
     const f = this.u.uFreiFigur.value, h = Math.tan((kamera.fov * Math.PI) / 360);
@@ -131,13 +134,13 @@ export class Freiblick {
     // Die Finger liegen an der Figur an; von ihnen darf nichts davor stehen bleiben.
     f.set(this.v.x, this.v.y, this.v.z, schwebt ? 0.01 : 0.36);
     this.v.set(0, 1, 0).transformDirection(kamera.matrixWorldInverse);
+    // Der Boden unter den Füßen bleibt. Schaut die Kamera von unten herauf, zählt ihre eigene Höhe.
+    this.u.uFreiOben.value.set(this.v.x, this.v.y, this.v.z, schwebt ? -1e4 : Math.min(fuss.y + 0.06 - kamera.position.y, -0.3));
     // Sind beide im Karton, steht nie eine Wand zwischen ihnen. Von draußen muss der Blick durch sie hindurch; dann zählt die feste Stelle in der Mitte.
     const drin = innen(kamera.position) && innen(fuss), mitte = (INNEN.x0 + INNEN.x1) / 2;
     this.v.set(1, 0, 0).transformDirection(kamera.matrixWorldInverse).multiplyScalar(+drin);
     this.u.uFreiX.value.set(this.v.x, this.v.y, this.v.z, drin ? kamera.position.x : mitte);
     this.v.set(0, 0, 1).transformDirection(kamera.matrixWorldInverse).multiplyScalar(+drin);
     this.u.uFreiZ.value.set(this.v.x, this.v.y, this.v.z, drin ? kamera.position.z : mitte);
-    // Der Boden unter den Füßen bleibt. Schaut die Kamera von unten herauf, zählt ihre eigene Höhe.
-    this.u.uFreiOben.value.set(this.v.x, this.v.y, this.v.z, schwebt ? -1e4 : Math.min(fuss.y + 0.06 - kamera.position.y, -0.3));
   }
 }

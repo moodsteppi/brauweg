@@ -2,7 +2,7 @@
 import type { Material, Mesh, Object3D, PerspectiveCamera, Vector2, Vector4 } from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { gleisOrt, LOKMASS, WAGENMASS } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { BAHNHOF, GLEIS, gleisOrt, LOKMASS, WAGENMASS } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import type { Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { DT, ZUG } from '@brauweg/schuhkarton-kern/jagd/werte';
@@ -38,6 +38,8 @@ class Zeichner {
     m.onBeforeCompile(s as never, this as never);
     da.uniformen = s.uniforms as Uniformen;
   }
+  /** Jeder Schlüssel, zu dem es hier schon ein Programm gibt. */
+  get programme(): Set<string> { return new Set([...this.stoffe.values()].flatMap((s) => [...s.programme])); }
   /** Die Werte, mit denen diese Zeichenfläche alle Stoffe mit diesem Schlüssel gerade zeichnet. */
   werte(schluessel: string): Uniformen[] {
     return [...this.stoffe].filter(([m]) => m.customProgramCacheKey().startsWith(schluessel)).map(([, s]) => s.uniformen);
@@ -72,15 +74,18 @@ function buehne(rolle: 'alien' | 'mensch', aendere: (s: Sicht) => void = () => u
   offen.push(alt);
   return {
     ablauf, alt,
-    /** Ein Takt vom Server und ein Bild der Szene. */
-    bild(szene: Szene, n = 1): void {
+    /** Ein Takt vom Server und ein Bild der Szene, mit `jeTakt` mehrere bis zum nächsten. `danach` sieht jedes einzelne. */
+    bild(szene: Szene, n = 1, jeTakt = 1, danach: () => void = () => undefined): void {
       for (let i = 0; i < n; i++) {
         r.schritt();
         const s = JSON.parse(JSON.stringify(r.sichtFuer(sitz))) as Sicht;
         aendere(s);
-        zeit += DT * 1000;
-        ablauf.empfange(s, zeit / 1000);
-        (szene as unknown as { zeichne(ms: number): void }).zeichne(zeit);
+        for (let j = 0; j < jeTakt; j++) {
+          zeit += (DT * 1000) / jeTakt;
+          if (j === 0) ablauf.empfange(s, zeit / 1000);
+          (szene as unknown as { zeichne(ms: number): void }).zeichne(zeit);
+          danach();
+        }
       }
     },
     neu(): Szene {
@@ -145,6 +150,23 @@ describe('Umschalten der Güte', () => {
   });
 });
 
+describe('Bauvorschau', () => {
+  const ORT = { x: 14, y: 0, z: 6, viertel: 0 as const, hoehe: 2.5 };
+  it.each([
+    ['die erste', () => undefined],
+    // Das vorbereitete Modell steht dann schon; die zweite entsteht erst jetzt, samt ihrem Stoff.
+    ['eine zweite Leiter', mitLeiter],
+  ])('ist nach dem Aufwärmen fertig übersetzt, sonst stockt das Bild beim Aufschlagen: %s', (_, aendere) => {
+    const b = buehne('mensch', aendere);
+    b.bild(b.alt, 3);
+    const vorher = Zeichner.alle[0]!.programme;
+    expect(vorher).toContain('schuhkarton-geist|frei');
+    b.alt.geist({ art: 'leiter', ort: ORT, passt: true });
+    b.bild(b.alt, 2);
+    expect([...Zeichner.alle[0]!.programme].filter((k) => !vorher.has(k))).toEqual([]);
+  });
+});
+
 describe('Ballonkorb', () => {
   const ORT = { x: 8, y: 0, z: 6.5, viertel: 0, hoehe: 0 };
   const mitKorb = (hub: () => number) => (s: Sicht): void => { s.bauwerke = [{ id: 7, art: 'ballonkorb', ort: ORT, pauseBis: 0, hub: hub(), wackelt: 0 }] as unknown as Sicht['bauwerke']; };
@@ -183,7 +205,83 @@ describe('Ballonkorb', () => {
   });
 });
 
+type Zugszene = { vorrat: Jagdvorrat; figuren: { gruppeVon(id: number): Object3D | null }; frei: { stelle(kamera: unknown, fuss: { x: number; z: number } | null): void } };
+/** Strecke des Zuges im Takt `n`: 25 Takte nach dem Anfang ist um die erste Ecke, was `vor` Meter vor dem ersten Wagen fährt, und zwar mitten in einem Takt. */
+const vorEcke = (vor: number, n: number): number => GLEIS.x1 - BAHNHOF.x - vor + (n - 25.5) * ZUG.tempo * DT;
+
+describe('Die eigene Figur auf dem fahrenden Zug', () => {
+  it.each([['der Lok', 0], ['dem letzten Wagen', 3]])('auf %s bleibt sie auch im Bogen auf ihrem Platz, und die Kamera fährt mit', (_, platz) => {
+    const vor = platz === 0 ? LOKMASS.abstand : (1 - platz) * WAGENMASS.abstand;
+    let takt = 0, ich = 0;
+    const b = buehne('mensch', (s) => {
+      const strecke = vorEcke(vor, ++takt), g = gleisOrt(strecke + vor);
+      const steht = { x: g.x + 0.1, y: platz === 0 ? LOKMASS.h : WAGENMASS.h, z: g.z + 0.1, amBoden: true, zustand: 'steht' } as const;
+      s.nachschub.zug = { ...s.nachschub.zug, strecke, vorher: vorEcke(vor, takt - 1), zustand: 'faehrt' };
+      ich = s.ich.mensch!;
+      Object.assign(s.ich.figur!, steht);
+      Object.assign(s.menschen.find((m) => m.id === ich)!, steht);
+    });
+    const szene = b.alt as unknown as Zugszene, zug = vi.spyOn(szene.vorrat.nachschub, 'zug');
+    const kamera = vi.spyOn(b.alt.kameraMensch, 'bild'), frei = vi.spyOn(szene.frei, 'stelle');
+    let daneben = 0, kameraDaneben = 0, ecke = Infinity;
+    b.bild(b.alt, 10, 5);
+    b.bild(b.alt, 25, 5, () => {
+      const wagen = zug.mock.lastCall![0]![platz]!, figur = szene.figuren.gruppeVon(ich)!.position;
+      daneben = Math.max(daneben, Math.hypot(figur.x - wagen.x - 0.1, figur.z - wagen.z - 0.1));
+      for (const p of [kamera.mock.lastCall![1], frei.mock.lastCall![1]!]) kameraDaneben = Math.max(kameraDaneben, Math.hypot(figur.x - p.x, figur.z - p.z));
+      ecke = Math.min(ecke, Math.hypot(wagen.x - GLEIS.x1, wagen.z - GLEIS.z1));
+    });
+    // Der Wagen schneidet die Ecke wirklich ab, in der ihn der Kern scharf herumführt.
+    expect(ecke).toBeGreaterThan(0.2);
+    expect(ecke).toBeLessThan(0.3);
+    expect(daneben).toBeLessThan(0.06);
+    expect(kameraDaneben).toBeLessThan(0.001);
+  });
+
+  it('packt das Alien sie mitten im Bogen, gleitet sie vom Zug weg, statt zu springen', () => {
+    const gepackt = 26;
+    let takt = 0, ich = 0, sprung = 0, war: { x: number; z: number } | null = null;
+    const b = buehne('mensch', (s) => {
+      const strecke = vorEcke(LOKMASS.abstand, ++takt), haelt = takt >= gepackt, g = gleisOrt(vorEcke(LOKMASS.abstand, Math.min(takt, gepackt)) + LOKMASS.abstand);
+      const lage = { x: g.x + 0.1, y: LOKMASS.h, z: g.z + 0.1, amBoden: !haelt, zustand: haelt ? 'zappelt' : 'steht' } as const;
+      s.nachschub.zug = { ...s.nachschub.zug, strecke, vorher: vorEcke(LOKMASS.abstand, takt - 1), zustand: 'faehrt' };
+      ich = s.ich.mensch!;
+      Object.assign(s.ich.figur!, lage);
+      Object.assign(s.menschen.find((m) => m.id === ich)!, lage);
+    });
+    const szene = b.alt as unknown as Zugszene & { eigenversatz: { x: number; z: number } };
+    let versatz = 0;
+    b.bild(b.alt, 40, 5, () => {
+      const { x, z } = szene.figuren.gruppeVon(ich)!.position;
+      if (war && takt > 5) sprung = Math.max(sprung, Math.hypot(x - war.x, z - war.z));
+      war = { x, z };
+      if (takt === gepackt - 1) versatz = Math.hypot(szene.eigenversatz.x, szene.eigenversatz.z);
+    });
+    // So weit stand sie im Bild neben ihrem Ort, als es sie packte: Auf einmal wäre das ein Satz.
+    expect(versatz).toBeGreaterThan(0.15);
+    expect(szene.eigenversatz).toEqual({ x: 0, z: 0 });
+    expect(sprung).toBeLessThan(0.12);
+  });
+});
+
 describe('Mitspieler auf dem fahrenden Zug', () => {
+  it('wer beim Umschalten der Güte gerade über dem Zug in der Luft ist, bleibt über ihm', () => {
+    let strecke = 1, takt = 0;
+    const b = buehne('mensch', (s) => {
+      const oben = ++takt > 15, g = gleisOrt((strecke += ZUG.tempo * DT) + LOKMASS.abstand);
+      s.nachschub.zug = { ...s.nachschub.zug, strecke, vorher: strecke - ZUG.tempo * DT, zustand: 'faehrt' };
+      s.menschen.push({ ...s.menschen[0]!, id: 1, x: g.x + 0.3, y: LOKMASS.h + (oben ? 0.9 : 0), z: g.z + 0.1, amBoden: !oben, zustand: oben ? 'springt' : 'steht' });
+    });
+    b.bild(b.alt, 20);
+    const neu = b.neu();
+    for (const _ of neu.waermeVor());
+    const szene = neu as unknown as Zugszene, zug = vi.spyOn(szene.vorrat.nachschub, 'zug');
+    neu.uebernimm(b.alt);
+    const lok = zug.mock.lastCall![0]![0]!, figur = szene.figuren.gruppeVon(1)!.position;
+    expect(figur.x - lok.x).toBeCloseTo(0.3, 2);
+    expect(figur.z - lok.z).toBeCloseTo(0.1, 2);
+  });
+
   /** `platz` wie in zugorte(): 0 ist die Lok, dann die Wagen. */
   it.each([
     ['mitten auf der Lok', 0, 0, 0, 1, 0], ['vorn auf der Lok', 0, 0.58, 0.3, 1, 0], ['hinten auf der Lok', 0, -0.58, -0.3, 1, 0],
@@ -219,6 +317,43 @@ describe('Mitspieler auf dem fahrenden Zug', () => {
     expect(figur.z - wagen.z).toBeCloseTo(dz, 2);
   });
 
+  it.each([['der Lok', 0], ['dem ersten Wagen', 1]])('auf %s bleibt er auch in dem Takt um die Ecke auf seinem Platz', (_, platz) => {
+    const vor = platz === 0 ? LOKMASS.abstand : 0;
+    let takt = 0, daneben = 0;
+    const b = buehne('mensch', (s) => {
+      const strecke = vorEcke(vor, ++takt), g = gleisOrt(strecke + vor);
+      s.nachschub.zug = { ...s.nachschub.zug, strecke, vorher: vorEcke(vor, takt - 1), zustand: 'faehrt' };
+      s.menschen.push({ ...s.menschen[0]!, id: 1, x: g.x + 0.1, y: platz === 0 ? LOKMASS.h : WAGENMASS.h, z: g.z + 0.1, amBoden: true, zustand: 'steht' });
+    });
+    const szene = b.alt as unknown as Zugszene, zug = vi.spyOn(szene.vorrat.nachschub, 'zug');
+    b.bild(b.alt, 35, 5, () => {
+      const wagen = zug.mock.lastCall![0]![platz]!, figur = szene.figuren.gruppeVon(1)!.position;
+      daneben = Math.max(daneben, Math.hypot(figur.x - wagen.x - 0.1, figur.z - wagen.z - 0.1));
+    });
+    expect(daneben).toBeLessThan(0.001);
+  });
+
+  it('wer auf- oder absteigt, gleitet zum Zug hinüber und wieder weg, statt zu springen', () => {
+    // Er steht im Weg des Zuges, fährt von Takt 15 bis 35 mit und bleibt dann zurück.
+    const auf = 15, ab = 35, strecke = (n: number): number => 1 + n * ZUG.tempo * DT;
+    let takt = 0, sprung = 0, x: number | null = null;
+    const b = buehne('mensch', (s) => {
+      takt++;
+      const g = gleisOrt(strecke(Math.min(ab, Math.max(auf, takt)))), oben = takt >= auf && takt < ab;
+      s.nachschub.zug = { ...s.nachschub.zug, strecke: strecke(takt), vorher: strecke(takt - 1), zustand: 'faehrt' };
+      s.menschen.push({ ...s.menschen[0]!, id: 1, x: g.x, y: oben ? WAGENMASS.h : 0, z: g.z, amBoden: true, zustand: 'steht' });
+    });
+    const szene = b.alt as unknown as Zugszene, zug = vi.spyOn(szene.vorrat.nachschub, 'zug');
+    const ort = (): number => szene.figuren.gruppeVon(1)!.position.x, danach = (): void => { if (x !== null) sprung = Math.max(sprung, Math.abs(ort() - x)); x = ort(); };
+    b.bild(b.alt, 30, 5, danach);
+    expect(ort()).toBeCloseTo(zug.mock.lastCall![0]![1]!.x, 3);
+    // Der Zug fährt im Bild vor der neuesten Sicht, gezeigt wird eine ältere: Auf einmal wäre das ein Satz von mehr als 18 cm.
+    expect(ort()).toBeGreaterThan(gleisOrt(strecke(takt)).x);
+    b.bild(b.alt, 20, 5, danach);
+    expect(ort()).toBeCloseTo(gleisOrt(strecke(ab)).x, 3);
+    expect(sprung).toBeLessThan(0.12);
+  });
+
   it('wer nur über den Zug hinwegspringt, wird im Bild nicht mitgezogen', () => {
     let strecke = 1;
     const ort = { x: gleisOrt(1 + 20 * ZUG.tempo * DT + LOKMASS.abstand).x, y: LOKMASS.h + 0.25, z: gleisOrt(0).z };
@@ -235,15 +370,36 @@ describe('Mitspieler auf dem fahrenden Zug', () => {
 });
 
 describe('Wer schon entkommen ist', () => {
-  it('sieht den ganzen Karton: Nur beim Alien löst sich auf, was weit von der Hand ist', () => {
+  it('sieht den ganzen Karton, und nur vom Arm des Alien löst sich auf, was weit von der Hand ist', () => {
     let weg = false;
     const b = buehne('mensch', (s) => { if (weg) { s.ich.figur = null; s.menschen = []; } });
     b.bild(b.alt, 3);
     weg = true;
     b.bild(b.alt, 5);
-    const gefiltert = Zeichner.alle[0]!.werte('').filter((u) => u.uFreiHand);
-    expect(gefiltert.length).toBeGreaterThan(1);
-    for (const u of gefiltert) expect([u.uFreiHand.value.w, Math.max(0, u.uFreiNah.value.y), u.uFreiFigur.value.w]).toEqual([0, 0, 0]);
+    const arm = Zeichner.alle[0]!.werte('schuhkarton-alien')[0]!, karton = Zeichner.alle[0]!.werte('').filter((u) => u.uFreiHand && u.uFreiHand !== arm.uFreiHand);
+    expect(karton.length).toBeGreaterThan(1);
+    for (const u of karton) expect([u.uFreiHand.value.w, Math.max(0, u.uFreiNah.value.y), u.uFreiFigur.value.w]).toEqual([0, 0, 0]);
+    expect([arm.uFreiHand.value.w > 0, arm.uFreiNah.value.y > 0, arm.uFreiFigur.value.w]).toEqual([true, true, 0]);
+    // Wieder im Spiel, steht der Arm ganz da: Wer vor ihm wegläuft, soll ihn kommen sehen.
+    weg = false;
+    b.bild(b.alt, 3);
+    expect([arm.uFreiHand.value.w, arm.uFreiNah.value.y]).toEqual([0, 0]);
+  });
+  it('sieht beide Hände am Rand, solange die Kiste im Bild wackelt, und keinen Augenblick länger oder kürzer', () => {
+    let takt = 0;
+    const b = buehne('mensch', (s) => {
+      if (++takt > 3) { s.ich.figur = null; s.menschen = []; }
+      s.alien.schuettelt = takt > 10 && takt <= 20 ? { stufe: 'laeuft', seit: s.zeit - (takt - 11) * DT } : null;
+    });
+    b.bild(b.alt, 5);
+    const arm = Zeichner.alle[0]!.werte('schuhkarton-alien')[0]!, stelle = vi.spyOn((b.alt as unknown as { alien: { stelle(a: Sicht['alien']): void } }).alien, 'stelle');
+    let wackelt = 0;
+    b.bild(b.alt, 25, 5, () => {
+      const jetzt = stelle.mock.lastCall![0].schuettelt !== null;
+      wackelt += +jetzt;
+      expect(arm.uFreiHand.value.w === 0).toBe(jetzt);
+    });
+    expect(wackelt).toBeGreaterThan(30);
   });
   it('das Alien selbst sieht seinen Arm weiter gekürzt', () => {
     const b = buehne('alien');
