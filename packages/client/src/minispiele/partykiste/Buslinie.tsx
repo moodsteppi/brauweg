@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 
+import { tz } from './text';
+
 /**
  * Die Buslinie über den Karten beim Bus fahren (Emile, 13.10.2026: das
  * erste Bus-Design „macht nicht so richtig Sinn").
@@ -13,8 +15,6 @@ import { useEffect, useState } from 'react';
  * Kein eigener Spielstand: `station` kommt aus der Sicht (`stufe` bzw. das
  * Ergebnis der letzten Fahrt), der Bildschirm rechnet nichts nach.
  */
-const HALTE = ['Start', 'Farbe', 'Höher / tiefer', 'Innen / außen'] as const;
-
 export function Buslinie({ station, panne }: { station: number; panne: boolean }): React.JSX.Element {
   // Räder drehen sich nur, während der Bus zur nächsten Station rollt.
   const [faehrt, setFaehrt] = useState(false);
@@ -27,7 +27,7 @@ export function Buslinie({ station, panne }: { station: number; panne: boolean }
 
   const ziel = Math.max(0, Math.min(3, station));
   return (
-    <div className="pk-linie" aria-label={`Bus an Station ${ziel} von 3`}>
+    <div className="pk-linie" aria-label={tz('bus.station', { n: ziel })}>
       <div className="pk-linie-strecke">
         <span className="pk-linie-gefahren" style={{ width: `${(ziel / 3) * 100}%` }} />
         {[0, 1, 2, 3].map((i) => (
@@ -67,9 +67,9 @@ export function Buslinie({ station, panne }: { station: number; panne: boolean }
       {/* Jede Beschriftung genau unter ihrer Haltestelle; zu lange brechen
           am Leerzeichen um, statt in die Nachbarin zu laufen. */}
       <div className="pk-linie-namen">
-        {HALTE.map((name, i) => (
-          <span key={name} data-erreicht={i <= ziel ? '' : undefined} style={{ left: `${(i / 3) * 100}%` }}>
-            {name}
+        {[0, 1, 2, 3].map((i) => (
+          <span key={i} data-erreicht={i <= ziel ? '' : undefined} style={{ left: `${(i / 3) * 100}%` }}>
+            {tz(`bus.halt.${i}`)}
           </span>
         ))}
       </div>
