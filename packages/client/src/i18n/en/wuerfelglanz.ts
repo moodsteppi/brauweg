@@ -52,7 +52,7 @@ export default {
   'wuerfelglanz.ende.solo': 'Your sheet shines',
   'wuerfelglanz.ende.verlassen': 'You left the game',
   'wuerfelglanz.ende.sieg': 'Right at the top!',
-  'wuerfelglanz.ende.platz': 'You came in at number {n}',
+  'wuerfelglanz.ende.platz': 'You’re number {n}',
   'wuerfelglanz.ende.bonus': 'including 35 bonus points',
   'wuerfelglanz.punkte': 'points',
   'wuerfelglanz.dran': 'It’s your turn',
