@@ -143,16 +143,17 @@ const FINGER: Record<Griff, readonly string[]> = {
 };
 
 /**
- * Hand des Alien mit Ringelärmel. Der Zeiger liegt bei (0, 0) der Gruppe, der Arm läuft nach unten aus dem Bild. `ref` bewegt
- * sie; gedreht wird innen, damit die Spiele nur einen Ort setzen müssen.
+ * Hand des Alien mit Ringelärmel. Der Zeiger liegt bei (0, 0) der Gruppe, der Arm läuft nach unten aus dem Bild, auch wenn das
+ * Handy hochkant steht und der Finger ganz oben ist. `ref` bewegt sie; gedreht wird innen, damit die Spiele nur einen Ort
+ * setzen müssen.
  */
 export function Hand({ ref, griff, dreh = -20, s = 1, className }: { ref?: Ref<SVGGElement>; griff: Griff; dreh?: number; s?: number; className?: string }): ReactNode {
   return (
     <g ref={ref} className="skm-hand">
       <g transform={`rotate(${dreh}) scale(${s})`}>
         <g className={className}>
-          <path d="M-24 128V820H24V128Z" fill={FARBE.blaugrau} {...STRICH} strokeWidth="4" />
-          {Array.from({ length: 13 }, (_, i) => <path key={i} d={`M-22 ${166 + i * 50}H22`} stroke={FARBE.creme} strokeWidth="17" />)}
+          <path d="M-24 128V2300H24V128Z" fill={FARBE.blaugrau} {...STRICH} strokeWidth="4" />
+          <path d="M0 157.5V2290" stroke={FARBE.creme} strokeWidth="44" strokeDasharray="17 33" />
           {FINGER[griff].map((d) => <path key={d} d={d} fill="none" stroke={FARBE.tinte} strokeWidth="27" strokeLinecap="round" />)}
           <path d="M-32 80C-34 56 -16 50 0 50C16 50 34 56 32 80C31 102 24 112 17 122H-17C-24 112 -31 102 -32 80Z" fill={HAUT.ton} {...STRICH} strokeWidth="4" />
           {FINGER[griff].map((d) => <path key={d} d={d} fill="none" stroke={HAUT.ton} strokeWidth="20" strokeLinecap="round" />)}
