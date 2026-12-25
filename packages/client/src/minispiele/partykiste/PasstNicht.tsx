@@ -19,6 +19,7 @@ import { ApiError, api } from '../../api';
 import { t } from '../../i18n';
 import { PASST_NICHT_FREITEXT_MAX, PASST_NICHT_GRUENDE, type PasstNichtGrund } from './passt-nicht';
 import type { PartyGezeigterInhalt } from './sicht';
+import { tz } from './text';
 
 /** Text einer Auswahlzeile — lange Aufgaben gekuerzt, damit das Blatt nicht scrollt. */
 function kurz(text: string): string {
@@ -45,7 +46,7 @@ export function PasstNicht({
     <>
       {gezeigt.length > 0 ? (
         <button type="button" className="pk-passtnicht" data-pk-passtnicht="" onClick={() => setOffen({ liste: [...gezeigt], stufe })}>
-          Passt nicht
+          {tz('passtNicht.titel')}
         </button>
       ) : null}
       {offen ? (
@@ -98,7 +99,7 @@ function PasstNichtBlatt({
         ...(stufe === 1 || stufe === 2 || stufe === 3 ? { stufe } : {}),
       })
       .then(() => setFertig(true))
-      .catch((err: unknown) => setFehler(err instanceof ApiError ? t(err.messageKey) : 'Verbindung fehlgeschlagen.'))
+      .catch((err: unknown) => setFehler(err instanceof ApiError ? t(err.messageKey) : tz('passtNicht.keineVerbindung')))
       .finally(() => setBusy(false));
   };
 
@@ -112,25 +113,25 @@ function PasstNichtBlatt({
         onClick={(event) => event.stopPropagation()}
         onSubmit={senden}
       >
-        <h2 id="pk-pn-titel">Passt nicht</h2>
+        <h2 id="pk-pn-titel">{tz('passtNicht.titel')}</h2>
         {fertig ? (
           <>
             <p role="status" className="pk-pn-danke">
-              Danke - ist notiert. Wir sehen uns den Eintrag an.
+              {tz('passtNicht.danke')}
             </p>
             <div className="pk-pn-knoepfe">
               <button type="button" className="pk-knopf is-haupt" onClick={onClose}>
-                Schließen
+                {tz('passtNicht.schliessen')}
               </button>
             </div>
           </>
         ) : (
           <>
             {gezeigt.length === 1 ? (
-              <p className="pk-pn-eintrag">„{kurz(gezeigt[0]!.text)}“</p>
+              <p className="pk-pn-eintrag">{tz('passtNicht.eintrag', { text: kurz(gezeigt[0]!.text) })}</p>
             ) : (
               <fieldset className="pk-pn-gruppe">
-                <legend>Welcher Eintrag?</legend>
+                <legend>{tz('passtNicht.welcher')}</legend>
                 {gezeigt.map((e, i) => (
                   <label key={`${e.katalog}/${e.kennung}`} className="pk-pn-option">
                     <input type="radio" name="pk-pn-eintrag" checked={wahl === i} onChange={() => setWahl(i)} />
@@ -140,7 +141,7 @@ function PasstNichtBlatt({
               </fieldset>
             )}
             <fieldset className="pk-pn-gruppe">
-              <legend>Was ist los?</legend>
+              <legend>{tz('passtNicht.wasIstLos')}</legend>
               {PASST_NICHT_GRUENDE.map((g) => (
                 <label key={g.wert} className="pk-pn-option">
                   <input type="radio" name="pk-pn-grund" value={g.wert} checked={grund === g.wert} onChange={() => setGrund(g.wert)} />
@@ -149,7 +150,7 @@ function PasstNichtBlatt({
               ))}
             </fieldset>
             <label className="pk-pn-frei">
-              Mehr dazu (freiwillig)
+              {tz('passtNicht.mehrDazu')}
               <textarea value={freitext} maxLength={PASST_NICHT_FREITEXT_MAX} rows={2} onChange={(e) => setFreitext(e.target.value)} />
             </label>
             {fehler ? (
@@ -159,10 +160,10 @@ function PasstNichtBlatt({
             ) : null}
             <div className="pk-pn-knoepfe">
               <button type="button" className="pk-knopf" onClick={onClose}>
-                Abbrechen
+                {tz('passtNicht.abbrechen')}
               </button>
               <button type="submit" className="pk-knopf is-haupt" disabled={busy || !eintrag || !grund}>
-                {busy ? 'Sende …' : 'Senden'}
+                {busy ? tz('passtNicht.sendet') : tz('passtNicht.senden')}
               </button>
             </div>
           </>

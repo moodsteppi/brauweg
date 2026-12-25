@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { Karte } from './Runden';
 import type { PartyKarte } from './sicht';
+import { tz, tzAnzahl } from './text';
 import './flasche.css';
 
 /**
@@ -45,9 +46,9 @@ export function Flasche({
   binDran: boolean;
   gelegt: number;
   sturz: { sitz: number; karten: number; kassiert: number; versatz: readonly number[]; nr: number } | null;
-  /** „Du" oder der Name dessen, der umgeworfen hat. */
+  /** Wen es trifft, als Satz: „Du trinkst", ohne Alkohol „Jan kassiert". */
   sturzName: string;
-  /** „Schlücke" oder „Strafpunkte", mit Zahl davor. */
+  /** „3 Schlücke" oder „3 Strafpunkte". */
   trinkWort: (zahl: number) => string;
   onLegen: (versatz: number) => void;
 }): React.JSX.Element {
@@ -100,7 +101,7 @@ export function Flasche({
       className="fl-flaschenbuehne"
       data-tippbar={binDran && offeneKarte && !gesendet ? '' : undefined}
       onClick={legen}
-      aria-label={binDran && offeneKarte ? 'Antippen, um die Karte abzulegen' : `Flasche mit ${hoehe} Karten`}
+      aria-label={binDran && offeneKarte ? tz('flasche.ablegen') : tzAnzahl('flasche.stapel', hoehe)}
       role={binDran && offeneKarte ? 'button' : undefined}
     >
       {/* Die pendelnde Karte über dem Stapel. */}
@@ -157,15 +158,15 @@ export function Flasche({
             />
           ))}
           <p className="fl-sturz-text">
-            Umgekippt! {sturzName} - {trinkWort(sturz.kassiert)}
+            {tz('flasche.umgekippt', { wer: sturzName, menge: trinkWort(sturz.kassiert) })}
           </p>
         </div>
       ) : null}
 
       {binDran && offeneKarte ? (
-        <p className="fl-hinweis">{gesendet ? 'Liegt …' : 'Tippen, wenn die Karte über der Flasche ist!'}</p>
+        <p className="fl-hinweis">{gesendet ? tz('flasche.liegt') : tz('flasche.tippen')}</p>
       ) : (
-        <p className="fl-hoehe">{hoehe === 0 ? 'Die Flasche ist leer' : `${hoehe} ${hoehe === 1 ? 'Karte' : 'Karten'} auf der Flasche`}</p>
+        <p className="fl-hoehe">{hoehe === 0 ? tz('flasche.leer') : tzAnzahl('flasche.hoehe', hoehe)}</p>
       )}
     </div>
   );

@@ -1,7 +1,8 @@
-import { type PartykisteSicht as ModulSicht, partykiste } from '@brauweg/game-partykiste';
+import { KOENIGSBECHER_KARTEN, type PartykisteSicht as ModulSicht, partykiste } from '@brauweg/game-partykiste';
 import { describe, expect, it } from 'vitest';
 
 import type { PartykisteSicht } from '../minispiele/partykiste/sicht';
+import { tz } from '../minispiele/partykiste/text';
 import {
   type Beweglich,
   type Leer,
@@ -93,5 +94,13 @@ describe('Vertrag Partykiste', () => {
 
   it('kommt durch echte Züge voran, statt sofort stehen zu bleiben', () => {
     expect(gesehen.schritte).toBeGreaterThan(2);
+  });
+
+  it('jede Karte des Königsbechers hat ihren Text auch im Client, auf Deutsch denselben', () => {
+    for (const karte of KOENIGSBECHER_KARTEN) {
+      expect(tz(`becher.karte.${karte.id}.titel`)).toBe(karte.titel);
+      // Im Client steht der kurze Strich, im Modul der lange.
+      expect(tz(`becher.karte.${karte.id}.text`)).toBe(karte.text.replace(/ — /g, ' - '));
+    }
   });
 });

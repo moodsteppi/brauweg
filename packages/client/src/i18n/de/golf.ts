@@ -131,8 +131,9 @@ export default {
   'golf.lobby.warten': 'Warten, bis {name} startet',
   'golf.lobby.derErste': 'der Erste',
   'golf.lobby.keineVerbindung': 'Keine Verbindung - es wird neu aufgebaut …',
-  // Bahnauswahl (minispiele/golf/Bahnauswahl.tsx, bahnwahl.ts). Kurs-,
-  // Themen- und Bahnnamen kommen aus den Daten und stehen hier nicht.
+  // Bahnauswahl (minispiele/golf/Bahnauswahl.tsx, bahnwahl.ts). Die Kurse
+  // stehen bei den Spielarten (`spielart.golf.*`), Bahnnamen sind Eigennamen
+  // und kommen aus den Daten.
   'golf.bahnen.titel': 'Bahnen',
   'golf.bahnen.auswahl': 'Bahnauswahl',
   'golf.bahnen.anzeige': 'Bahnen:',
@@ -154,7 +155,18 @@ export default {
   'golf.bahnen.neueBahn': 'Neue Bahn',
   'golf.bahnen.schwierigkeit': 'Schwierigkeit',
   'golf.bahnen.stufe': 'Stufe {n}',
+  'golf.bahnen.stufen': 'Stufe {n}',
   'golf.bahnen.thema': 'Thema',
+  'golf.bahnen.nurThema': 'Nur {thema}',
+  'golf.thema.sand': 'Sand',
+  'golf.thema.eis': 'Eis',
+  'golf.thema.wasser': 'Wasser',
+  'golf.thema.portal': 'Portale',
+  'golf.thema.bumper': 'Bumper',
+  'golf.thema.strudel': 'Strudel',
+  'golf.thema.sprungfeld': 'Sprungfelder',
+  'golf.thema.drehkreuz': 'Drehkreuze',
+  'golf.thema.beschleuniger': 'Beschleuniger',
   'golf.bahnen.ohneFilter': 'Ohne Filter zieht das Spiel aus allen Bahnen.',
   'golf.bahnen.keinFilterTreffer': 'Keine Bahn passt - gezogen wird dann aus allen.',
   'golf.bahnen.treffer.eins':
