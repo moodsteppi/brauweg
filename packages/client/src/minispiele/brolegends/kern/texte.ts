@@ -10,14 +10,31 @@
  * gefunkt wird immer die Kennung.
  */
 
+import { aktiveSprache } from '../../../i18n';
 import { tf } from '../../../i18n/einsetzen';
 import { zahl } from '../../../i18n/format';
 
 /** Zahlen für die Lücken eines Textes. */
 export type Zahlen = Readonly<Record<string, number>>;
 
+/**
+ * Schon geschriebene Zahlen, Schlüssel ist Sprache und Zahl. Ein offener Händler liest zehnmal je Sekunde alle Hinweise,
+ * und `zahl` bestimmt jedes Mal das Zahlenformat neu. Die Sprache gehört in den Schlüssel, sonst stünde nach einem
+ * Wechsel mitten im Spiel das alte Dezimalzeichen da. Es kommen nur Zahlen aus dem Katalog
+ * und auf eine Stelle gerundete vor, die Liste bleibt klein.
+ */
+const geschrieben = new Map<string, string>();
+
 /** Eine Zahl in der aktiven Sprache, ohne Tausendertrenner: „0,72" oder „0.72", und 1000 bleibt „1000". */
-export const ziffern = (x: number): string => zahl(x, { useGrouping: false });
+export function ziffern(x: number): string {
+  const schluessel = `${aktiveSprache()} ${x}`;
+  let text = geschrieben.get(schluessel);
+  if (text === undefined) {
+    text = zahl(x, { useGrouping: false });
+    geschrieben.set(schluessel, text);
+  }
+  return text;
+}
 
 /** Ein Anteil als Prozentzahl: 0,25 → 25. */
 export const prozent = (anteil: number): number => Math.round(anteil * 100);

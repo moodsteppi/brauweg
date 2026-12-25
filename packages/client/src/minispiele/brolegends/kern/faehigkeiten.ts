@@ -14,7 +14,7 @@
 
 import { t } from '../../../i18n';
 import { einsetzen, tf } from '../../../i18n/einsetzen';
-import { BEGLEITER } from './begleiter';
+import { BEGLEITER, BISS_HEILT } from './begleiter';
 import { type Zahlen, mitTexten, mitTextenJe, ziffern } from './texte';
 
 /** Wie eine Fähigkeit gezielt wird. */
@@ -26,6 +26,12 @@ export interface Faehigkeit {
   readonly zielart: Zielart;
   /** Reichweite in Metern (bei `sofort` 0). */
   readonly reichweite: number;
+  /**
+   * So weit kommt der Pinguin höchstens, wo die `reichweite` nur die Länge der Zielhilfe ist (Bauchrutscher: Der
+   * Pfeil ist 10 m lang, die Rutsche bis zu 42 m). Nur für die Anzeige. Als Zahl geschrieben, weil kern/welt.ts diese
+   * Datei holt und ein Rückweg ein Kreis wäre; `sprache.test.ts` rechnet sie nach.
+   */
+  readonly weg?: number;
   /** Radius des Wirkfelds am Ziel (für die Zielhilfe), 0 = keiner. */
   readonly radius: number;
   /**
@@ -115,7 +121,7 @@ const KATALOG: readonly Omit<Faehigkeit, 'name' | 'text'>[] = [
   { id: 'frostschock', zielart: 'einheit', reichweite: 7, radius: 0, wirkzeit: 0.4, abkling: [12, 11, 10], schaden: [115, 160, 205], wert: [1.0, 1.3, 1.6], farbe: '#8fb8ff', setzt: ['betaeubt', 'gefroren'] },
   { id: 'maulsperre', zielart: 'punkt', reichweite: 9.5, radius: 3, wirkzeit: 0.5, abkling: [15, 14, 13], schaden: [50, 75, 100], wert: [1.8, 2.2, 2.6], farbe: '#d59bff', setzt: ['stumm'] },
   { id: 'spiegeleis', zielart: 'sofort', reichweite: 0, radius: 0, wirkzeit: 0, abkling: [18, 16, 14], schaden: [60, 90, 120], wert: [3, 3.5, 4], farbe: '#e8f7ff', setzt: ['bann'] },
-  { id: 'rutscher', zielart: 'richtung', reichweite: 10, radius: 0, wirkzeit: 0, abkling: [16, 15, 14], schaden: [90, 130, 170], wert: [0.6, 0.8, 1], zahlen: { dauer: 4 }, farbe: '#9ad0ff', setzt: ['betaeubt'] },
+  { id: 'rutscher', zielart: 'richtung', reichweite: 10, weg: 42, radius: 0, wirkzeit: 0, abkling: [16, 15, 14], schaden: [90, 130, 170], wert: [0.6, 0.8, 1], zahlen: { dauer: 4 }, farbe: '#9ad0ff', setzt: ['betaeubt'] },
   { id: 'meteor', zielart: 'punkt', reichweite: 12, radius: 4.5, wirkzeit: 0.5, abkling: [50, 45, 40], schaden: [300, 420, 540], wert: [0.6, 0.6, 0.6], zahlen: { brand: 3, mehr: 35 }, farbe: '#ff6a3d', setzt: ['betaeubt', 'brennt'] },
   { id: 'lawine', zielart: 'richtung', reichweite: 16, radius: 0, wirkzeit: 0.6, abkling: [50, 45, 40], schaden: [300, 420, 540], wert: [4, 4, 4], zahlen: { mehr: 35 }, farbe: '#ffffff', setzt: [] },
   { id: 'kaiser', zielart: 'sofort', reichweite: 0, radius: 0, wirkzeit: 0, abkling: [60, 55, 50], schaden: [0, 0, 0], wert: [250, 400, 550], zahlen: { dauer: 8 }, farbe: '#ffe27a', setzt: [] },
@@ -148,10 +154,10 @@ const KATALOG: readonly Omit<Faehigkeit, 'name' | 'text'>[] = [
   // ---- Begleiter (Tom, 19.12.2026: „verrücktere Sachen … kleine Minions … Dinge mit Tieren, dass man Dinge spawnen
   //      kann"). Die Zahlen der Begleiter selbst stehen in kern/begleiter.ts. ----
   { id: 'wurzelbrut', zielart: 'punkt', reichweite: 8, radius: 3, wirkzeit: 0.6, abkling: [18, 17, 16], schaden: [45, 70, 95], wert: [1, 1.2, 1.4], zahlen: { dauer: BEGLEITER.krabbe.dauer }, farbe: '#8fbf5a', setzt: ['wurzel'] },
-  { id: 'moewen', zielart: 'sofort', reichweite: 0, radius: 6, wirkzeit: 0.3, imLauf: true, abkling: [18, 17, 16], schaden: [22, 31, 40], wert: [10, 10, 10], farbe: '#c9a27a', setzt: [] },
-  { id: 'schneemann', zielart: 'punkt', reichweite: 6, radius: 0, wirkzeit: 0.5, abkling: [20, 19, 18], schaden: [24, 34, 44], wert: [14, 14, 14], farbe: '#6fd0ff', setzt: ['langsam'] },
-  { id: 'irrlichter', zielart: 'sofort', reichweite: 0, radius: 4.5, wirkzeit: 0.3, imLauf: true, abkling: [16, 15, 14], schaden: [55, 80, 105], wert: [8, 8, 8], zahlen: { brand: BEGLEITER.irrlicht.brand }, farbe: '#ff8a3d', setzt: ['brennt'] },
-  { id: 'fledermaeuse', zielart: 'richtung', reichweite: 9, radius: 0, wirkzeit: 0.3, abkling: [9, 8.5, 8], schaden: [70, 100, 130], wert: [50, 50, 50], farbe: '#a77bff', setzt: [] },
+  { id: 'moewen', zielart: 'sofort', reichweite: 0, radius: 6, wirkzeit: 0.3, imLauf: true, abkling: [18, 17, 16], schaden: [22, 31, 40], wert: [BEGLEITER.moewe.dauer, BEGLEITER.moewe.dauer, BEGLEITER.moewe.dauer], farbe: '#c9a27a', setzt: [] },
+  { id: 'schneemann', zielart: 'punkt', reichweite: 6, radius: 0, wirkzeit: 0.5, abkling: [20, 19, 18], schaden: [24, 34, 44], wert: [BEGLEITER.schneemann.dauer, BEGLEITER.schneemann.dauer, BEGLEITER.schneemann.dauer], farbe: '#6fd0ff', setzt: ['langsam'] },
+  { id: 'irrlichter', zielart: 'sofort', reichweite: 0, radius: 4.5, wirkzeit: 0.3, imLauf: true, abkling: [16, 15, 14], schaden: [55, 80, 105], wert: [BEGLEITER.irrlicht.dauer, BEGLEITER.irrlicht.dauer, BEGLEITER.irrlicht.dauer], zahlen: { brand: BEGLEITER.irrlicht.brand }, farbe: '#ff8a3d', setzt: ['brennt'] },
+  { id: 'fledermaeuse', zielart: 'richtung', reichweite: 9, radius: 0, wirkzeit: 0.3, abkling: [9, 8.5, 8], schaden: [70, 100, 130], wert: [BISS_HEILT * 100, BISS_HEILT * 100, BISS_HEILT * 100], farbe: '#a77bff', setzt: [] },
 ];
 export const FAEHIGKEITEN: readonly Faehigkeit[] = KATALOG.map((f) => mitTexten(f, `faehigkeit.${f.id}`, ['name', 'text'], f.zahlen));
 
@@ -201,9 +207,12 @@ export function rangAb(platz: number, rang: number): number {
   return platz === PLATZ_ULT ? (ULT_AB[rang] ?? 99) : PLATZ_AB[platz] ?? 99;
 }
 
+/** Die Meter, die als Reichweite angezeigt werden: der Weg, sonst der Umkreis (`sofort`), sonst die Reichweite. */
+export const angezeigteWeite = (f: Pick<Faehigkeit, 'weg' | 'zielart' | 'radius' | 'reichweite'>): number => f.weg ?? (f.zielart === 'sofort' ? f.radius : f.reichweite);
+
 /** Reichweite in Worten — Tom, 08.12.2026: „manche weiter, manche nur kürzer". */
 export function reichweiteWort(f: Faehigkeit): string {
-  const r = f.zielart === 'sofort' ? f.radius : f.reichweite;
+  const r = angezeigteWeite(f);
   if (r <= 0) return t('brolegends.kern.weite.selbst');
   const n = ziffern(r);
   if (r < 6) return tf('brolegends.kern.weite.nah', { n });

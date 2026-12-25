@@ -45,6 +45,9 @@ export interface Werte {
 
 export const WERT_REIHE = ['leben', 'angriff', 'ruestung', 'magieresistenz', 'zauberstaerke', 'tempo', 'faehigkeitstempo', 'angriffstempo', 'lebensraub'] as const satisfies readonly (keyof Werte)[];
 
+/** Mehr als das zählt nicht — sonst gewinnt, wer sechsmal dieselben Schuhe kauft. Steht vor `WERT_DATEN`, weil die Sätze die Zahl nennen. */
+export const WERT_GRENZE: Readonly<Partial<Record<keyof Werte, number>> & { tempo: number; lebensraub: number }> = { tempo: 30, angriffstempo: 120, lebensraub: 30 };
+
 /** Wie ein Wert heißt, welches Zeichen er hat und ob hinter der Zahl ein Prozent steht. */
 const WERT_DATEN: Readonly<Record<keyof Werte, { zeichen: string; prozent: boolean; zahlen?: Zahlen }>> = {
   leben: { zeichen: 'lebenskristall', prozent: false },
@@ -52,15 +55,12 @@ const WERT_DATEN: Readonly<Record<keyof Werte, { zeichen: string; prozent: boole
   ruestung: { zeichen: 'kettenhemd', prozent: false },
   magieresistenz: { zeichen: 'runenmantel', prozent: false },
   zauberstaerke: { zeichen: 'zauberbuch', prozent: false, zahlen: { prozent: 1 } },
-  tempo: { zeichen: 'windstiefel', prozent: true },
+  tempo: { zeichen: 'windstiefel', prozent: true, zahlen: { grenze: WERT_GRENZE.tempo } },
   faehigkeitstempo: { zeichen: 'sanduhr', prozent: false },
   angriffstempo: { zeichen: 'kampfhandschuh', prozent: true },
-  lebensraub: { zeichen: 'wildherz', prozent: true },
+  lebensraub: { zeichen: 'wildherz', prozent: true, zahlen: { grenze: WERT_GRENZE.lebensraub } },
 };
 export const WERT_INFO = mitTextenJe(WERT_DATEN, 'wert', ['name', 'text']);
-
-/** Mehr als das zählt nicht — sonst gewinnt, wer sechsmal dieselben Schuhe kauft. */
-export const WERT_GRENZE: Partial<Record<keyof Werte, number>> = { tempo: 30, angriffstempo: 120, lebensraub: 30 };
 
 export const leereWerte = (): Werte => ({ leben: 0, angriff: 0, ruestung: 0, magieresistenz: 0, zauberstaerke: 0, tempo: 0, faehigkeitstempo: 0, angriffstempo: 0, lebensraub: 0 });
 
