@@ -158,6 +158,7 @@ Der Server nimmt den Kern aus `dist`, der Client aus der **Quelle** (Alias in `v
 Client importiert nur Unterpfade wie `@brauweg/schuhkarton-kern/jagd/arena`.
 
 Maße: 1 Einheit = 1 Meter, y nach oben, x nach rechts, z zum Alien hin. Der Innenboden reicht von 0 bis 24 und 0 bis 12.
+Orte und Maße stehen nur im Kern (`arena.ts`, `werte.ts`), die Modelle lesen sie von dort; `modelle/arena.test.ts` hält die gebaute Geometrie dagegen.
 
 ## Vertrag der Regelteile
 

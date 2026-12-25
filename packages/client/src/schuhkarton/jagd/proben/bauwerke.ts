@@ -11,6 +11,7 @@ import {
   PerspectiveCamera, Scene, Vector3, WebGLRenderer, type Object3D,
 } from 'three';
 
+import { EBENE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { BauwerkArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { BAUWERKE, TEILE } from '@brauweg/schuhkarton-kern/jagd/werte';
 
@@ -51,7 +52,7 @@ function sonneAuf(mitte: Vector3, halb: number): void {
   sonne.shadow.camera.updateProjectionMatrix();
 }
 
-const PAPPE = '#cfa873', EBENE = 2.5;
+const PAPPE = '#cfa873';
 function block(b: number, h: number, t: number, ton: string, x: number, y: number, z: number): Mesh {
   const m = new Mesh(new BoxGeometry(b, h, t), new MeshToonMaterial({ color: ton }));
   m.position.set(x, y, z);
@@ -61,7 +62,7 @@ function block(b: number, h: number, t: number, ton: string, x: number, y: numbe
 }
 const boden = (): Mesh => block(120, 0.2, 120, PAPPE, 0, -0.1, 0);
 /** Ein Stück Ebene, an dem Leiter, Seil und Rampe lehnen: hinten zu, oben begehbar. */
-const ebene = (b: number, x: number, z: number, h = EBENE): void => { block(b, h, 1, '#b98f5c', x, h / 2, z - 0.5); block(b, 0.06, 1.02, '#e0c08d', x, h - 0.03, z - 0.5); };
+const ebene = (b: number, x: number, z: number, h = EBENE.e1): void => { block(b, h, 1, '#b98f5c', x, h / 2, z - 0.5); block(b, 0.06, 1.02, '#e0c08d', x, h - 0.03, z - 0.5); };
 
 const laeuft: { aktualisieren: (dt: number) => void }[] = [], gezaehlt: Modell[] = [];
 function dazu<T extends Modell>(m: T, x: number, y: number, z: number): T {
@@ -165,7 +166,7 @@ function raster(zeilen: readonly (readonly Zelle[])[], titel: string): void {
     const zk = kante ? z - tiefe(reihe) / 2 + 1 : z;
     if (kante) ebene(spalten * dx, 0, zk);
     reihe.forEach((c, k) => {
-      const x = (k - (spalten - 1) / 2) * dx, m = dazu(baueBauwerk(c.art, { guete, hoehe: EBENE }), x, 0, zk);
+      const x = (k - (spalten - 1) / 2) * dx, m = dazu(baueBauwerk(c.art, { guete, hoehe: EBENE.e1 }), x, 0, zk);
       modelle.push([m, c]);
       orte.push([c.titel, x, zk + (kante ? m.masse.t + 0.15 : Math.max(0.6, m.masse.t / 2 + 0.1))]);
     });
@@ -325,7 +326,7 @@ function einzeln(): void {
   const wahl = [...BAUWERKE, 'glas'] as const;
   type Wahl = (typeof wahl)[number];
   let art: Wahl = wahl.find((a) => a === frage.get('art')) ?? 'leiter', lage = 'fertig', zeit = 0, steigt = -1, kreis = 0.5, neigung = 0.45, weit = 11;
-  const kante = [block(6, EBENE, 1, '#b98f5c', 0, EBENE / 2, -0.5)];
+  const kante = [block(6, EBENE.e1, 1, '#b98f5c', 0, EBENE.e1 / 2, -0.5)];
   mensch(1, 1.9, 0.9);
   let bau: Bauwerkmodell | null = null, glas: Glasmodell | null = null;
   const neu = (): void => {
@@ -368,7 +369,7 @@ function einzeln(): void {
       bau.zustand(lage as Bauwerklage, { eingelegt, fortschritt });
       // Der Korb steigt in der Szene, nicht im Modell; hier zum Ansehen genauso schnell wie im Spiel.
       if (steigt >= 0) steigt += dt;
-      bau.gruppe.position.y = art === 'ballonkorb' ? Math.min(2 * EBENE, Math.max(0, steigt) * 1.4) : 0;
+      bau.gruppe.position.y = art === 'ballonkorb' ? Math.min(2 * EBENE.e1, Math.max(0, steigt) * 1.4) : 0;
     }
     glas?.zustand(lage as Glaslage, { fortschritt });
     for (const m of laeuft) m.aktualisieren(dt);
