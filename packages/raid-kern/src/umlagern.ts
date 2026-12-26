@@ -2,7 +2,7 @@
 // Umlagern im Versteck (Tom, 22.12.: „kein richtiges Inventartransferieren möglich“): einzelne Sachen zwischen Mann und Lager bewegen.
 // Vorher nahm das Lager nur Beute, und nur alles auf einmal. Jetzt hat es zwei Teile: `lager` für Beute (zählt Punkte, Bauteile für den
 // Ausbau) und `fach` für Ausrüstung – Waffen, Heilung, Westen, Würfe, Munition, Bretter. Reine Rechnung ohne Raum, der Server ruft sie auf.
-import { DINGE, fernHand, herausnehmen, type Art, type Inventar, MAX_BRETTER, PLAETZE, STAPEL_MAX, waehlen } from './kampf.js';
+import { DINGE, fernHand, herausnehmen, type Art, type Inventar, MAX_BRETTER, PLAETZE, STAPEL_MAX, waehlen, zahlVon } from './kampf.js';
 
 /** ein Feld im Ausrüstungsfach; stapelbare Sorten liegen immer auf einem Feld zusammen */
 export interface FachStueck { art: Art; n: number; stufe: number; magazin: number }
@@ -69,6 +69,7 @@ export function entnehmen(i: Inventar, s: Speicher, art: Art, n: number, nr = -1
     if (q && m < f.n && !passtInsFach(s, q.art)) return nein('Lager voll'); // Tausch braucht ein freies Feld, wenn vom Stapel etwas liegen bleibt
     if (i.aktiv === ziel + 1) { i.laden = 0; i.heilen = 0; i.heilArt = null; }
     hinein(ziel, m); weg(m); if (q) insFach(s, { ...q });
+    if (i.heilArt && !zahlVon(i, i.heilArt)) { i.heilen = 0; i.heilArt = null; } // das Stück, das gerade angewendet wird, liegt jetzt im Lager
     return { ok: true, text: q ? `${DINGE[q.art].name} gegen ${DINGE[art].name} getauscht` : `${mitZahl(m, art)} geholt` };
   }
   let rest = Math.min(n, f.n); const wollte = rest;

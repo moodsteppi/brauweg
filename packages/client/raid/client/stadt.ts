@@ -23,9 +23,10 @@ import type { Hausdetail } from './hausdetail/index.ts';
  * Nur in brauweg (23.12.2026): Ordner der Stadtkacheln mit Fassung im Namen. Die Kacheln seit dem 23.12. (GRK2) kann älterer Code
  * nicht lesen, und Bilder hält der Browser bis zu einer Stunde vor – unter dem alten Namen träfen neuer Code und alte Kacheln
  * aufeinander. Ändern sich Format oder Inhalt wieder, bekommt der Ordner eine neue Nummer (3: Bauformen, 36 Kacheln neu gebacken;
- * 4: Weender Straße und Markt nach Foto, 3_5, 3_6 und 3_7 neu gebacken).
+ * 4: Weender Straße und Markt nach Foto, 3_5, 3_6 und 3_7 neu gebacken; 5: Barfüßerstraße, Theaterstraße und Carré nach Foto,
+ * 119 Kacheln neu gebacken).
  */
-const KACHELORDNER = 'kacheln4';
+const KACHELORDNER = 'kacheln5';
 const SCHATTEN_STELLVERTRETER = typeof location === 'undefined' || !location.search.includes('ohneschattenstellvertreter');
 
 /** hausdetail: aufgewertete Häuser (hausdetail/index.ts) */

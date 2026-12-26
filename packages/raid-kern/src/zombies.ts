@@ -324,6 +324,51 @@ export class Horde {
     return k;
   }
 
+  /** 25.12.: Kessel – n ruhende Zombies in drei Gruppen: die größte dort, wo die Beute hinläuft (`voraus`), je eine schräg von hinten links und rechts.
+   *  Wo es geht, kommen sie aus Haustüren (`haeuser`: Punkt drinnen, Punkt vor der Tür), sonst von der Straße, nie vor jemandes Augen. Zügig
+   *  (0,85 × Jagdtempo) auf dem Straßennetz zur Beute. Trägt ihre Kennungen in `ids` ein (für nachsetzen).
+   *  Ein Zombie je Schritt des Generators: der Raum verteilt die Wegsuchen auf die Takte (am Stück 25–130 ms) */
+  *kessel(x: number, y: number, n: number, voraus: number, haeuser: { innen: { x: number; y: number }; vor: { x: number; y: number } }[], ids: number[]): Generator<void> {
+    const wer = this.versetzbare(Math.floor(this.zufall() * this.zombies.length)), jeTuer = new Map<object, number>(), kz = this.wege.naechster(x, y);
+    if (kz < 0) return;
+    for (let i = 0; i < n; i++) {
+      yield;
+      const w0 = voraus + [0, 2.2, 0, -2.2][i % 4]!; let platz: { x: number; y: number; von: { x: number; y: number } } | null = null;
+      for (const h of haeuser) {
+        const d = Math.hypot(h.vor.x - x, h.vor.y - y), k = jeTuer.get(h) ?? 0;
+        if (d < 12 || d > 42 || k >= 3 || Math.abs(winkelDiff(Math.atan2(h.vor.x - x, h.vor.y - y), w0)) > 0.6) continue;
+        if (this.imBlick(h.innen.x, h.innen.y)) continue;
+        jeTuer.set(h, k + 1); platz = { x: h.innen.x + (k - 1) * 0.1, y: h.innen.y + (k - 1) * 0.1, von: h.vor }; break;
+      }
+      for (let v = 0; v < 8 && !platz; v++) {
+        const w = w0 + (this.zufall() - 0.5) * 0.9, r = 24 + this.zufall() * 26, kn = this.wege.naechster(x + Math.sin(w) * r, y + Math.cos(w) * r);
+        if (kn < 0) continue;
+        const px = this.wege.x[kn]!, py = this.wege.y[kn]!, d = Math.hypot(px - x, py - y);
+        if (d > 16 && d < 65 && !this.imBlick(px, py)) platz = { x: px, y: py, von: { x: px, y: py } };
+      }
+      if (!platz) continue;
+      const ks = this.wege.naechster(platz.von.x, platz.von.y), r = ks >= 0 ? this.wege.route(ks, kz) : null;
+      if (!r) continue;
+      let z = wer.next().value as Zombie | undefined; while (z && z.zustand !== Z.DOESEN && z.zustand !== Z.TOT) z = wer.next().value as Zombie | undefined; // inzwischen aufgewacht
+      if (!z) return;
+      Object.assign(z, { x: platz.x, y: platz.y, z: this.hoehe(platz.x, platz.y), vx: 0, vy: 0, lauer: false, ausbruchBis: undefined, umweg: undefined, zustand: Z.SUCHEN, leben: artVon(z).leben, opfer: -1, zielX: platz.von.x, zielY: platz.von.y, wachZeit: this.zeit, hetzBis: this.zeit + 30 });
+      this.suchWege.set(z.id, { punkte: [platz.von, ...r.map((k) => ({ x: this.wege.x[k]!, y: this.wege.y[k]! }))], x, y });
+      ids.push(z.id);
+    }
+  }
+  /** 25.12.: Kessel-Zombies, die noch suchen, zur neuen Stelle der Beute umlenken (sonst kommen sie dort an, wo sie vor 20 s war). Wer liegt oder abgehängt ist, fällt aus `ids`. Eine Wegsuche je Schritt */
+  *nachsetzen(ids: number[], x: number, y: number): Generator<void> {
+    const kz = this.wege.naechster(x, y);
+    for (const id of [...ids]) {
+      const z = this.zombies[id - 1]?.id === id ? this.zombies[id - 1]! : this.zombies.find((q) => q.id === id);
+      if (!z || z.zustand === Z.TOT || z.zustand === Z.DOESEN && Math.hypot(z.x - x, z.y - y) > 80) { const i = ids.indexOf(id); if (i >= 0) ids.splice(i, 1); continue; }
+      if (z.zustand === Z.JAGEN || z.zustand === Z.ANGRIFF || z.opfer >= 0 || kz < 0) continue;
+      yield;
+      const ks = this.wege.naechster(z.x, z.y), r = ks >= 0 ? this.wege.route(ks, kz) : null;
+      if (r) { this.suchWege.set(id, { punkte: r.map((k) => ({ x: this.wege.x[k]!, y: this.wege.y[k]! })), x, y }); z.zustand = Z.SUCHEN; z.wachZeit = this.zeit; z.hetzBis = this.zeit + 12; }
+    }
+  }
+
   /** Richtung (rad) unter acht, ab `r0`, in der im Ring die meisten Straßenstellen außer Sicht liegen; ist keine verdeckt, bleibt `r0` */
   private verdeckteRichtung(x: number, y: number, rMin: number, rMax: number, r0: number) {
     let best = r0, bv = 0;
@@ -443,14 +488,17 @@ export class Horde {
       const k = rk(z.x, z.y);
       (this.raster.get(k) ?? (this.raster.set(k, []), this.raster.get(k)!)).push(z);
     }
+    const nl = lebende.length, lx = new Float64Array(nl), ly = new Float64Array(nl); for (let i = 0; i < nl; i++) { lx[i] = lebende[i]!.x; ly[i] = lebende[i]!.y; }
     for (const z of this.zombies) {
       if (z.zustand === Z.TOT) {
         // Leichen verschwinden nach 20 s, ein neuer Zombie kommt woanders dazu
         if (this.zeit - z.totZeit > LIEGEZEIT) Object.assign(z, this.neu(z.id, lebende));
         continue;
       }
-      let naechste = Infinity;
-      for (const b of lebende) naechste = Math.min(naechste, Math.hypot(b.x - z.x, b.y - z.y));
+      // 25.12.: Quadrate aus flachen Feldern statt Math.hypot je Paar (600 × 24 je Takt, war ein Viertel der Rechenzeit)
+      let nq = Infinity; const zx = z.x, zy = z.y;
+      for (let i = 0; i < nl; i++) { const ax = lx[i]! - zx, ay = ly[i]! - zy, q = ax * ax + ay * ay; if (q < nq) nq = q; }
+      const naechste = Math.sqrt(nq);
       // weit weg von allen: nur selten und grob rechnen
       const wach = naechste < 90 || z.zustand !== Z.DOESEN;
       if (!wach && (this.zeit * 30 + z.id) % 15 > 1) continue;
@@ -626,7 +674,7 @@ export class Horde {
         else { const w = z.id * 2.4; this.welt.schieben(z, Math.sin(w) * ab * 0.5, Math.cos(w) * ab * 0.5, A.radius, z.z); }
       }
       // nicht in Spieler hineinstehen
-      for (const b of lebende) {
+      if (naechste < 8) for (const b of lebende) {
         const ax = z.x - b.x, ay = z.y - b.y, a = Math.hypot(ax, ay);
         const kp = KOERPER + A.radius - RADIUS;
         if (a > 0.01 && a < kp && Math.abs(b.z - z.z) < 1.5) this.welt.schieben(z, (ax / a) * (kp - a), (ay / a) * (kp - a), A.radius, z.z);

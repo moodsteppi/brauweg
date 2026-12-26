@@ -596,10 +596,11 @@ export function heilenStarten(i: Inventar, leben: number, wunsch?: HeilArt): boo
   i.heilArt = art; i.heilen = HEILEN[art].dauer; i.laden = 0; i.version++;
   return true;
 }
-/** Anwendung zu Ende: ein Stück weg, Weste auf den Schild; gibt zurück, was aufs Leben kommt */
+/** Anwendung zu Ende: ein Stück weg, Weste auf den Schild; gibt zurück, was aufs Leben kommt – nichts, wenn kein Stück mehr da ist (25.12.) */
 export function heilenFertig(i: Inventar): number {
   const art = i.heilArt!;
-  verbrauchen(i, art); i.heilen = 0; i.heilArt = null; i.version++;
+  const weg = verbrauchen(i, art); i.heilen = 0; i.heilArt = null; i.version++;
+  if (!weg) return 0;
   if (art !== 'weste') return HEILEN[art].plus;
   i.schild = Math.min(SCHILD_MAX, (i.schild ?? 0) + HEILEN.weste.plus);
   return 0;

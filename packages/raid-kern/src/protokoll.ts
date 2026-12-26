@@ -49,8 +49,9 @@ export interface Eingabe extends Absicht {
  * ohne Zombies weiter. Das Gateway lässt ihn stattdessen neu laden (raid.ts, `veraltet`).
  * Seit 3 hat welt/grundrisse.grk andere Wände (Bauformen): Beide Seiten rechnen damit Kollision und die Nummern der umfahrbaren
  * Gegenstände. Ein Tab von vor dem Deploy hätte die alte Welt im Speicher, liefe gegen andere Wände und fände kacheln2 nicht mehr.
+ * Seit 4 hat welt/grundrisse.grk wieder andere Wände (Barfüßerstraße, Theaterstraße, Carré), und die Kacheln heißen kacheln5.
  */
-export const NETZ_FASSUNG = 3;
+export const NETZ_FASSUNG = 4;
 
 export type AnServer =
   /** gruppe: Kennung der Broweg-Gruppe (Lobby) – alle mit derselben Kennung kommen ins selbe Team (12.12.) */

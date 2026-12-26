@@ -10,13 +10,14 @@ import { imHaus, waendeSammeln, wandBild, type WandBild } from './waende.ts';
 import { bodenFeld, geschuetzt, wandDinge, wandZeichen } from './flecken.ts';
 import { Dingstapel, LAMPEN, type Ding } from './dinge.ts';
 import { bodenSzenen, wandGewollt, wandSzenen } from './szenen.ts';
+import { szenenIm } from './fluchtspuren.ts';
 import { Luft } from './luft.ts';
 
 /** Kantenlänge eines Bodenfelds und eines Wandstücks (m) */
 const FELD = 24, STUECK = 12;
 /** Zeit fürs Setzen je Bild (ms): im Lauf knapp, nach Rundenbeginn oder Ortssprung großzügig, da steht ohnehin noch nichts */
 const ZEIT = 1.1, ZEIT_EILIG = 5;
-interface Stueck { x: number; y: number; laub: Pack[]; blatt: Pack[]; flach: Pack[]; strang: StrangPack[]; dinge: Ding[] }
+interface Stueck { x: number; y: number; laub: Pack[]; blatt: Pack[]; flach: Pack[]; strang: StrangPack[]; dinge: Ding[]; /** gehört zu den Fluchtspuren (fluchtspuren.ts) */ szene?: boolean }
 /** zeichen und szene werden nur einmal gerechnet: sie sperren danach selbst ihre Stelle */
 interface Wandstueck { b: WandBild; u0: number; u1: number; x: number; y: number; name: string; zeichen?: Pack[]; szene?: Ding[] }
 interface Kachel { netz: THREE.Mesh; x: number; y: number; r: number; stuecke: Wandstueck[]; fertig: boolean }
@@ -55,6 +56,8 @@ export class Apokalypse implements UmweltTeil {
     this.pause -= b.dt; b.kamera.getWorldDirection(this.blick);
     if (this.letzt.distanceTo(b.kamera.position) > this.vorlauf || this.blick.dot(this.blickAlt) < 0.95 || (this.neu && this.pause <= 0)) { this.vorlauf = Math.min(9, 3 + tempo * 0.15); this.fuellen(b.kamera.position); }
   }
+  /** Fluchtspuren der Innenstadt zeigen; Proben schalten das um und messen beide Stände in derselben Seite */
+  mitSzenen = true;
   private drinnen = false; private hier = 0; private boden = 0;
 
   /** Wandnetze der Stadt in der Szene finden (nur lesen). Einmal ganz durchsuchen, danach nur noch die Kachelgruppen */
@@ -92,6 +95,7 @@ export class Apokalypse implements UmweltTeil {
   private *feldBauen(i: number, j: number): Generator<void, void> {
     const s = this.leer((i + 0.5) * FELD, (j + 0.5) * FELD), f = yield* bodenFeld(this.k, i * FELD, j * FELD, FELD);
     for (const g of f.gewachsen) this.ablegen(s, g); s.dinge = [...f.dinge, ...(yield* bodenSzenen(this.k, i * FELD, j * FELD, FELD))]; this.stuecke.set(`f${i},${j}`, s); this.neu = true;
+    const sz = yield* szenenIm(this.k, i * FELD, j * FELD, FELD); if (sz) this.stuecke.set(`s${i},${j}`, { ...this.leer(s.x, s.y), ...sz, szene: true });
   }
   private *wandBauen(ws: Wandstueck): Generator<void, void> {
     const b = ws.b, w = b.w, s = this.leer(ws.x, ws.y), wuchs = new Wuchs();
@@ -120,7 +124,7 @@ export class Apokalypse implements UmweltTeil {
     const ab = (q: { x: number; y: number; z: number; r: number }) => { const dx = q.x - p.x, dy = q.y - p.y, dz = q.z - p.z, d = Math.hypot(dx, dy, dz); return d > q.r + vor * 2 && dx * v.x + dy * v.y + dz * v.z < d * 0.26 - q.r * 1.05 ? 1e9 : Math.max(0, d - q.r - vor); };
     const la: { p: Pack; d: number }[] = [], bl: { p: Pack; d: number }[] = [], fl: { p: Pack; d: number }[] = [], di: { q: Ding; d: number }[] = [], so = this.eilig > 0; this.strang.leeren();
     for (const { s, d: ds } of st) {
-      if (ds > this.weit + 30) break;
+      if (ds > this.weit + 30) break; if (s.szene && !this.mitSzenen) continue;
       for (const q of s.laub) { const d = ab(q); if (d < q.weit) la.push({ p: q, d }); } for (const q of s.blatt) { const d = ab(q); if (d < q.weit) bl.push({ p: q, d }); } for (const q of s.flach) { const d = ab(q); if (d < q.weit) fl.push({ p: q, d }); }
       for (const q of s.strang) { const d = ab(q); if (d < 42) this.strang.dazu(q, d); } for (const q of s.dinge) { const d = Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z); if (d < q.weit) di.push({ q, d }); }
     }

@@ -15,15 +15,16 @@ export const geschuetzt = (x: number, y: number) => { let k = 1; for (const [a, 
 const HART = (k: number) => k === 1 || k === 2 || k === 3 || k === 5 || k === 7 || k === 11 || k === 12 || k === 13 || k === 14;
 const LIEGT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2), OBEN = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), n3 = new THREE.Vector3();
 
+/** ein Bild flach auf den Boden legen, der Neigung nach */
+export function aufBoden(p: Packer, H: UmweltKontext['hoehe'], x: number, y: number, gr: number, dreh: number, feld: number, weit: number, hell = 1, breite = 1, hoehe = 1, a = 0.022) {
+  const e = gr * 0.35, hx = (H(x + e, y) - H(x - e, y)) / (2 * e), hy = (H(x, y + e) - H(x, y - e)) / (2 * e); if (Math.abs(hx) + Math.abs(hy) > 0.45) return; // Stufen, Mauern
+  q.setFromUnitVectors(OBEN, n3.set(-hx, 1, hy).normalize()).multiply(LIEGT); const l = lageAn(q, dreh, 0, 0); p.dazu(x, (H(x + e, y) + H(x - e, y) + H(x, y + e) + H(x, y - e)) / 4 + a, -y, gr, l, hell, hell, hell, weit, feld, 0, breite, hoehe);
+}
 /** ein Bodenfeld (Ecke x0, y0, Kante g): Generator, damit die Arbeit über Bilder verteilt läuft */
 export function* bodenFeld(k: UmweltKontext, x0: number, y0: number, g: number): Generator<void, { gewachsen: Gewachsenes[]; dinge: Ding[] }> {
   const flach = new Packer(), laub = new Packer(), H = k.hoehe, aus: Gewachsenes[] = [], dinge: Ding[] = [];
   const b = (x: number, y: number) => befall(x, y) * geschuetzt(x, y);
-  /** flach auf den Boden legen, der Neigung nach */
-  const legen = (x: number, y: number, gr: number, dreh: number, feld: number, weit: number, hell = 1, breite = 1, hoehe = 1, a = 0.022) => {
-    const e = gr * 0.35, hx = (H(x + e, y) - H(x - e, y)) / (2 * e), hy = (H(x, y + e) - H(x, y - e)) / (2 * e); if (Math.abs(hx) + Math.abs(hy) > 0.45) return; // Stufen, Mauern
-    q.setFromUnitVectors(OBEN, n3.set(-hx, 1, hy).normalize()).multiply(LIEGT); const p = lageAn(q, dreh, 0, 0); flach.dazu(x, (H(x + e, y) + H(x - e, y) + H(x, y + e) + H(x, y - e)) / 4 + a, -y, gr, p, hell, hell, hell, weit, feld, 0, breite, hoehe);
-  };
+  const legen = (x: number, y: number, gr: number, dreh: number, feld: number, weit: number, hell = 1, breite = 1, hoehe = 1, a = 0.022) => aufBoden(flach, H, x, y, gr, dreh, feld, weit, hell, breite, hoehe, a);
   /** Büschel aus zwei gekreuzten Karten, leicht nach hinten gelehnt */
   const kraut = (x: number, y: number, gr: number, feld: number, z: number, weit = 46) => {
     const t = 0.86 + z * 0.26, w = z * 6.28, h = H(x, y); for (let i = 0; i < 2; i++) { q2.setFromAxisAngle(OBEN, w + i * 1.57); laub.dazu(x, h + gr * 0.47, -y, gr, lageAn(q2, 0, -0.16, 0), t * 1.02, t, t * 0.92, i ? weit * 0.45 : weit, feld, 0.16); }

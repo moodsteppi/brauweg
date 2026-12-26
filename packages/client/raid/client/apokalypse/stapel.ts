@@ -2,6 +2,7 @@
 // Schatten wirft hier nichts: die Sonne arbeitet mit normalBias 0,6 m, was näher an der Wand liegt, hinterließe ohnehin keinen. Die
 // Tiefe an der Wand kommt aus gemalten Schattenflecken (FLACH.schatten) und aus der eingebackenen Verdeckung im Laubbild.
 import * as THREE from 'three';
+import { imLaternenlicht } from '../laternen.ts';
 
 /** Ausschnitte in pflanzen.webp (2048 × 1024) */
 export const LAUB = { efeuA: 0, efeuB: 1, efeuRand: 2, weinA: 3, weinRand: 4, haengA: 5, haengB: 6, haengC: 7, blattE: 8, blattW: 9, gras: 10, trocken: 11, loewenzahn: 12, ampfer: 13, nessel: 14, klee: 15 } as const;
@@ -108,7 +109,7 @@ export function flachMaterial(bild: THREE.Texture, naeher: { value: number }, la
       .replace('#include <map_fragment>', '{ vec4 t = texture2D(map, vF); diffuseColor = vec4(t.rgb * vTon, t.a * vSicht); if (diffuseColor.a < 0.004) discard; }')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * uHell * 0.6;');
   };
-  m.customProgramCacheKey = () => 'apo-flach3'; return m;
+  m.customProgramCacheKey = () => 'apo-flach3'; return imLaternenlicht(m); // Papier und Laub am Boden so hell wie das Pflaster darunter
 }
 /** Stränge: jede Instanz ein sich verjüngendes Rohrstück von iA nach iB (xyz, Halbmesser) */
 export function strangMaterial(): THREE.MeshStandardMaterial {

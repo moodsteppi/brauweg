@@ -2,15 +2,18 @@
 // hochgedrückte Platten, Schutt, Müllsäcke, Grablichter, Pilze – und seit dem 23.12. kleine Szenen (Kontrollstelle, Sammelstelle,
 // geplünderter Laden, verlassener Hauseingang, Gedenkstelle) samt Aushängen. Alles in einem Aufruf (BatchedMesh), Farbe an den Ecken,
 // Schrift aus einer im Code gemalten Leinwand (aushang.ts). Nichts davon hat Kollision: es bleibt niedrig, weich, liegt an der Wand
-// oder steht so, dass man darunter durchgeht (Pavillon).
+// oder steht so, dass man darunter durchgeht (Pavillon). Ab 29 stehen die Dinge der Fluchtspuren (fluchtspuren.ts, 25.12.).
 import * as THREE from 'three';
 import { LICHT } from './stapel.ts';
+import { imLaternenlicht } from '../laternen.ts';
 import { WEISS_UV, aushangBild, feldUv, type Feldname } from './aushang.ts';
 
 type F = [number, number, number];
 const rgb = (h: number): F => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
 const FARBE = { rot: rgb(0xa32a22), weiss: rgb(0xd9d5ca), gummi: rgb(0x1b1b1c), holz: rgb(0x7f6a50), holz2: rgb(0x6f5438), grau: rgb(0x8f8c86), ziegel: rgb(0x7d5243), beton: rgb(0x9b978d), erde: rgb(0x4a3d2e), blau: rgb(0x3d5f80), gruen: rgb(0x4a6a4d), draht: rgb(0x9ea3a6), nagel: rgb(0x5b5147), sack: rgb(0x1f2226), sack2: rgb(0x2c3f5a), hut: rgb(0xa08458), stiel: rgb(0xcfc3a4), gift: rgb(0x8f9c5a), leder: rgb(0x5a3a26), futter: rgb(0xb9a98c), kerze: rgb(0x8a2a24), gold: rgb(0xa8893f), dose: rgb(0xa9adb0), orange: rgb(0xc65a1e),
-  sand: rgb(0x8a7a58), metall: rgb(0x6f7376), glas: rgb(0xe8d9a8), warn: rgb(0xe08a1a), gelb: rgb(0xc9a227), zelt: rgb(0xcfd2cc), oliv: rgb(0x5a5f44), kanister: rgb(0x3e6a8c), karton: rgb(0xa58658), scherbe: rgb(0xb8c8c8), plastik: rgb(0xd8d8d2), teddy: rgb(0x8a6440), flamme: rgb(0xffc06a), papier: rgb(0xe6e2d6) };
+  sand: rgb(0x8a7a58), metall: rgb(0x6f7376), glas: rgb(0xe8d9a8), warn: rgb(0xe08a1a), gelb: rgb(0xc9a227), zelt: rgb(0xcfd2cc), oliv: rgb(0x5a5f44), kanister: rgb(0x3e6a8c), karton: rgb(0xa58658), scherbe: rgb(0xb8c8c8), plastik: rgb(0xd8d8d2), teddy: rgb(0x8a6440), flamme: rgb(0xffc06a), papier: rgb(0xe6e2d6),
+  // Fluchtspuren: eigene Namen, wo es den Ton oben schon anders gibt
+  lack: rgb(0x3a3f42), flecht: rgb(0x9a7c4e), porz: rgb(0xd2cdc0), tuch: rgb(0xb8a98a), pappe: rgb(0xa1814f), pappe2: rgb(0x86693e), wolle: rgb(0x77736a), wolle2: rgb(0x74403a), wolle3: rgb(0x4d5f6b), papierAlt: rgb(0xcfcabb), gelbAlt: rgb(0xc9b45a), rosa: rgb(0xb98a86), tinte: rgb(0x55524c), glasDunkel: rgb(0x15181b), pelz: rgb(0x8a6236), schild: rgb(0x2f7a4c) };
 const zuf = (s: number) => () => ((s = (s * 16807) % 2147483647) / 2147483647);
 
 /** sammelt Dreiecke; Wind 0…1 je Ecke (nur Band und Plane bewegen sich); glut: 0 nichts, 1 Laterne, 2 Kerze, 3 Warnleuchte */
@@ -68,7 +71,72 @@ function band(b: Bau, a: F, e: F, hang: number, frei: boolean, saat: number) {
 }
 
 export const DING = { bake: 0, bakeUm: 1, sperre: 2, kegel: 3, kegelUm: 4, bretter: 5, bretter2: 6, plane: 7, koffer: 8, wagen: 9, platten: 10, schutt: 11, saecke: 12, lichter: 13, pilze: 14, dosen: 15, planeBlau: 16,
-  kontrolle: 17, pavillon: 18, ware: 19, ware2: 20, karton: 21, bandX: 22, gepaeck: 23, zettel: 24, gedenk: 25, aushangA: 26, aushangB: 27, aushangC: 28 } as const;
+  kontrolle: 17, pavillon: 18, ware: 19, ware2: 20, karton: 21, bandX: 22, gepaeck: 23, zettel: 24, gedenk: 25, aushangA: 26, aushangB: 27, aushangC: 28,
+  // Fluchtspuren (25.12.). In der Werkstatt heißen 35 und 38 karton und zettel; die Namen sind hier vergeben
+  stuhl: 29, tischUm: 30, geschirr: 31, schirm: 32, tasche: 33, verloren: 34, umzugskarton: 35, decke: 36, kanister: 37, zettelwand: 38, gitter: 39, gitterSteht: 40, rad: 41, kofferZu: 42, kofferSteht: 43, teddy: 44, fernseher: 45, tafel: 46, pappe: 47 } as const;
+const ton = (f: F, k: number): F => [f[0] * k, f[1] * k, f[2] * k];
+/** Reif in der xy-Ebene (Räder, Tischrand) */
+const reif = (b: Bau, x: number, y: number, r: number, dick: number, n: number, f: F) => { for (let i = 0; i < n; i++) { const a = (i / n) * 6.2832, c = ((i + 1) / n) * 6.2832; b.stab([x + Math.cos(a) * r, y + Math.sin(a) * r, 0], [x + Math.cos(c) * r, y + Math.sin(c) * r, 0], dick, f); } };
+/** Absperrgitter in der xy-Ebene, 2,2 × 1,1 m; fuss = halbe Länge der Standbügel */
+const gitter = (b: Bau, fuss: number) => {
+  const X = 1.1, r = 0.019; b.stab([-X, 0.18, 0], [X, 0.18, 0], r, FARBE.draht).stab([-X, 1.1, 0], [X, 1.1, 0], r, FARBE.draht); for (const x of [-X, X]) b.stab([x, 0.03, 0], [x, 1.1, 0], r, FARBE.draht);
+  for (let i = 1; i < 15; i++) b.stab([-X + (2 * X * i) / 15, 0.18, 0], [-X + (2 * X * i) / 15, 1.1, 0], 0.008, FARBE.draht); for (const x of [-0.8, 0.8]) b.stab([x, 0.02, -fuss], [x, 0.02, fuss], 0.017, FARBE.draht).stab([x, 0.02, 0], [x, 0.18, 0], 0.017, FARBE.draht);
+};
+const koffer = (b: Bau, f: F) => { b.kiste(0.44, 0.64, 0.24, f); for (const y of [-0.2, 0, 0.2]) for (const s of [-1, 1]) b.stab([-0.21, y, s * 0.122], [0.21, y, s * 0.122], 0.008, ton(f, 0.6)); };
+/** Was die Fluchtspuren in der Innenstadt brauchen (fluchtspuren.ts). Alles klein, Marken und Namen stehen nirgends */
+function fluchtFormen(neu: (f: (b: Bau, z: () => number) => void) => void) {
+  neu((b) => { // Bistrostuhl, auf die Seite gefallen
+    b.lage(0, 0.23, 0, 0.04, 0, Math.PI / 2); const S = 0.2; for (const x of [-S, S]) { b.stab([x, -0.43, S + 0.03], [x, 0, S], 0.012, FARBE.lack).stab([x, -0.43, -S - 0.05], [x, 0, -S], 0.012, FARBE.lack).stab([x, 0, -S], [x, 0.43, -S - 0.08], 0.012, FARBE.lack); }
+    b.kiste(0.42, 0.025, 0.42, FARBE.flecht); for (const y of [0.16, 0.27, 0.38]) b.stab([-S, y, -S - y * 0.18], [S, y, -S - y * 0.18], 0.022, FARBE.flecht); b.stab([-S, -0.25, S], [S, -0.25, S], 0.009, FARBE.lack).stab([-S, -0.25, -S], [S, -0.25, -S], 0.009, FARBE.lack);
+  });
+  neu((b) => { // Bistrotisch, umgestoßen: steht auf der Kante der Platte
+    b.lage(0, 0.32, 0, 0, 0, Math.PI / 2 - 0.12); b.dreh([[0, 0.3], [0.32, 0.3], [0.33, 0.315], [0.32, 0.33], [0, 0.33]], 16, FARBE.wolle, 0, undefined, 0.2); b.stab([0, 0.3, 0], [0, -0.36, 0], 0.03, FARBE.lack); b.dreh([[0.2, -0.38], [0.2, -0.36], [0.05, -0.34], [0, -0.34]], 10, FARBE.lack);
+  });
+  neu((b, z) => { // Geschirr: Tassen, Teller, Scherben
+    for (let i = 0; i < 4; i++) { b.lage((z() - 0.5) * 1.1, 0.004, (z() - 0.5) * 1.1, i === 1 ? 0.12 : 0); b.dreh([[0.05, 0], [0.09, 0.012], [0.086, 0.015], [0, 0.007]], 12, FARBE.porz); }
+    for (let i = 0; i < 4; i++) { b.lage((z() - 0.5) * 1.2, 0.036, (z() - 0.5) * 1.2, Math.PI / 2, z() * 6); b.dreh([[0, -0.035], [0.022, -0.035], [0.037, 0.035], [0.033, 0.035], [0.02, -0.025]], 9, FARBE.porz); }
+    for (let i = 0; i < 16; i++) { const w = z() * 6.28, r = 0.03 + z() * 0.03; b.lage((z() - 0.5) * 1.3, 0.006 + z() * 0.008, (z() - 0.5) * 1.3, (z() - 0.5) * 0.4, w); b.drei([0, 0, r], [r, 0, -r * 0.6], [-r * 0.8, 0, -r], FARBE.porz); }
+  });
+  neu((b, z) => { b.lage(0, 0.11, 0, 0, 0, Math.PI / 2 - 0.02); b.stab([0, -1.2, 0], [0, 1.25, 0], 0.02, FARBE.holz2); b.dreh([[0.02, 1.15], [0.06, 0.9], [0.1, 0.4], [0.13, -0.15], [0.09, -0.45], [0.03, -0.42]], 11, (i) => ton(FARBE.tuch, i % 2 ? 0.92 : 1), 0.5, z, 0.4); }); // Sonnenschirm, zugeklappt, umgefallen
+  neu((b, z) => { b.lage(0, 0.1, 0, 0.35, 0.3, 0.06); b.kiste(0.36, 0.2, 0.13, FARBE.leder, 0.035, z); b.lage(0, 0.125, 0.045, 0.3, 0.3, 0.06); b.kiste(0.345, 0.13, 0.09, ton(FARBE.leder, 0.75), 0.02, z); b.lage(0, 0.1, 0, 0.35, 0.3, 0.06); for (const [p, q] of [[[-0.15, 0.09, 0], [-0.1, 0.16, 0.1]], [[-0.1, 0.16, 0.1], [0.08, 0.13, 0.17]], [[0.08, 0.13, 0.17], [0.15, 0.09, 0]]] as [F, F][]) b.stab(p, q, 0.011, ton(FARBE.leder, 0.6)); b.lage(0.34, 0.012, 0.14, 0, 0.7); b.kiste(0.16, 0.02, 0.09, FARBE.wolle2); b.lage(0.42, 0.006, -0.08, 0, 0.2); b.kiste(0.075, 0.009, 0.15, FARBE.glasDunkel); }); // Handtasche, Geldbörse und Telefon herausgefallen
+  neu((b, z) => { // beim Rennen verloren: Schuh, Schal, Zettel, Becher
+    b.lage(0.1, 0.035, 0.05, 0, 0.8, 0.1); b.kiste(0.27, 0.05, 0.1, FARBE.lack, 0.02, z); b.lage(0.05, 0.075, 0.09, 0, 0.8); b.kiste(0.12, 0.07, 0.085, FARBE.lack, 0.02, z);
+    b.lage(); let v: [F, F] | null = null; for (let i = 0; i <= 12; i++) { const t = i / 12, x = -0.55 + t * 0.95, y = 0.012 + (z() * 0.022), q = -0.28 + Math.sin(t * 7) * 0.1, k: [F, F] = [[x, y, q - 0.085], [x + 0.03, y * 0.7, q + 0.085]]; if (v) b.vier(v[1], k[1], k[0], v[0], i === 1 || i === 12 ? FARBE.wolle : FARBE.wolle3); v = k; }
+    for (let i = 0; i < 5; i++) { b.lage((z() - 0.5) * 1.5, 0.008 + z() * 0.012, (z() - 0.5) * 1.5, (z() - 0.5) * 0.16, z() * 6); b.kiste(0.15, 0.002, 0.21, ton(FARBE.papierAlt, 0.8 + z() * 0.2)); } b.lage(-0.3, 0.035, 0.42, Math.PI / 2, 1.1); b.dreh([[0, -0.05], [0.027, -0.05], [0.038, 0.05], [0.03, 0.05]], 9, FARBE.papierAlt);
+  });
+  neu((b, z) => { // offener Umzugskarton
+    const B = 0.25, T = 0.18, H = 0.28; b.lage(0, 0.01, 0); b.kiste(2 * B, 0.012, 2 * T, FARBE.pappe2); for (const s of [-1, 1]) { b.lage(0, H / 2, s * T); b.kiste(2 * B, H, 0.01, FARBE.pappe); b.lage(s * B, H / 2, 0); b.kiste(0.01, H, 2 * T, ton(FARBE.pappe, 0.9)); b.lage(0, H - 0.02 + z() * 0.03, s * (T + 0.075), s * (0.3 + z() * 0.5)); b.kiste(2 * B, 0.008, 0.16, FARBE.pappe); b.lage(s * (B + 0.075), H - 0.03, 0, 0, 0, -s * (0.3 + z() * 0.6)); b.kiste(0.16, 0.008, 2 * T, FARBE.pappe); }
+    for (let i = 0; i < 5; i++) { b.lage((z() - 0.5) * 0.3, 0.15 + z() * 0.06, (z() - 0.5) * 0.2, z(), z() * 6, z()); b.kiste(0.13, 0.13, 0.1, [FARBE.wolle, FARBE.papierAlt, FARBE.blau][i % 3]); }
+  });
+  neu((b, z) => { // Schlafplatz: Decke, halb zurückgeschlagen, mit Kissen
+    b.lage(0, 0.012, 0); b.kiste(1.92, 0.022, 0.74, FARBE.pappe2); b.lage(); const nx = 11, ny = 6, P = Array.from({ length: ny + 1 }, (_, j) => Array.from({ length: nx + 1 }, (_, i): F => { const rand = i === 0 || j === 0 || i === nx || j === ny; return [-0.55 + (i / nx) * 1.5 + (z() - 0.5) * 0.06, rand ? 0.012 : 0.045 + z() * 0.07, (j / ny - 0.5) * 0.98 + (z() - 0.5) * 0.08]; }));
+    b.rund = 0.6; for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) b.vier(P[j + 1][i], P[j + 1][i + 1], P[j][i + 1], P[j][i], ton(i === 2 || i === 9 ? FARBE.tuch : FARBE.wolle3, 0.85 + z() * 0.2)); b.rund = 0; b.lage(-0.76, 0.03, 0, 0, 0.15); b.dreh([[0.2, 0], [0.24, 0.035], [0.15, 0.08], [0, 0.085]], 8, FARBE.papierAlt, 0.15, z);
+  });
+  neu((b, z) => { for (const [x, zz, um] of [[-0.2, 0, 0], [0.08, 0.05, 0], [0.42, -0.1, 1]] as const) { if (um) b.lage(x, 0.11, zz, Math.PI / 2, 0.6 + z()); else b.lage(x, 0.15, zz, 0, z() * 0.5); b.kiste(0.24, 0.29, 0.2, ton(FARBE.blau, 0.95 + z() * 0.3), 0.02, z); b.dreh([[0.028, 0.14], [0.028, 0.185], [0, 0.185]], 7, FARBE.papierAlt); b.stab([-0.09, 0.15, -0.05], [-0.09, 0.2, 0.02], 0.012, FARBE.blau).stab([-0.09, 0.2, 0.02], [-0.09, 0.15, 0.09], 0.012, FARBE.blau); } }); // Wasserkanister
+  neu((b, z) => { // Zettelwand, schräg angelehnt: oben das Zeichen für den Sammelpunkt (vier Pfeile zur Mitte), darunter Suchzettel – nur Striche, keine Namen, keine Gesichter
+    b.lage(0, 0, -0.3, -0.19); for (const x of [-0.72, 0.72]) b.stab([x, 0, 0], [x, 1.5, 0], 0.024, FARBE.holz2); const tafel = (y: number) => { b.lage(0, Math.cos(0.19) * y, -0.3 - Math.sin(0.19) * y, -0.19); return b; };
+    tafel(0.78).kiste(1.56, 1.2, 0.022, ton(FARBE.futter, 0.8)); const S = (x0: number, y0: number, x1: number, y1: number, d: number, f: F) => b.vier([x0, y0, d], [x1, y0, d], [x1, y1, d], [x0, y1, d], f);
+    tafel(0.78); S(-0.76, 0.33, 0.76, 0.58, 0.014, FARBE.schild); for (const [sx, sy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { const p = (u: number, v: number): F => [sx * u, 0.455 + sy * v, 0.018]; b.drei(p(0.02, 0.018), p(0.075, 0.018), p(0.02, 0.066), FARBE.papierAlt).vier(p(0.05, 0.062), p(0.066, 0.045), p(0.12, 0.092), p(0.104, 0.109), FARBE.papierAlt); }
+    for (const x of [-0.45, 0.45]) S(x - 0.18, 0.44, x + 0.18, 0.47, 0.018, FARBE.papierAlt);
+    for (let j = 0; j < 3; j++) for (let i = 0; i < 6; i++) { if (z() < 0.16) continue; const x = -0.62 + i * 0.248 + (z() - 0.5) * 0.09, y = -0.42 + j * 0.285 + (z() - 0.5) * 0.08, w = (z() - 0.5) * 0.36, c = Math.cos(w), q = Math.sin(w), f = [FARBE.papierAlt, FARBE.papierAlt, FARBE.papierAlt, FARBE.gelbAlt, FARBE.papierAlt, FARBE.rosa][Math.floor(z() * 6)], k = 0.1 + z() * 0.03, h = k * 1.3, t = 0.015 + i * 0.0012, p = (u: number, v: number, d: number): F => [x + u * c - v * q, y + u * q + v * c, d];
+      b.vier(p(-k, -h, t + 0.012), p(k, -h, t + 0.004), p(k, h, t), p(-k, h, t), ton(f, 0.85 + z() * 0.2)); for (let n = 0; n < 4; n++) { const v = h * (0.62 - n * 0.36), l = k * (0.2 + z() * 0.6), d = n ? 0.0035 : 0.011; b.vier(p(-k * 0.78, v - d, t + 0.014), p(l, v - d, t + 0.014), p(l, v + d, t + 0.014), p(-k * 0.78, v + d, t + 0.014), ton(FARBE.tinte, 1.6)); } }
+  });
+  neu((b) => { b.lage(0, 0.05, 0.6, -Math.PI / 2 + 0.03); gitter(b, 0.09); b.lage(); band(b, [-1.0, 0.09, 0.2], [-2.1, 0.03, 0.75], 0, true, 6); }); // Absperrgitter, umgerannt, Bandrest daran
+  neu((b) => { b.lage(); gitter(b, 0.26); band(b, [-1.05, 0.98, 0.03], [1.05, 0.9, 0.03], 0.12, false, 9); }); // Absperrgitter, steht: nur wo ein fester Gegenstand den Weg ohnehin sperrt
+  neu((b) => { // Fahrrad, liegt auf der Seite
+    b.lage(0, 0.1, 0.35, -Math.PI / 2 + 0.16, 0, 0); const R = 0.33, h: F = [-0.52, R, 0], v: F = [0.54, R, 0], t: F = [-0.08, 0.3, 0], s: F = [-0.2, 0.8, 0], l: F = [0.36, 0.84, 0], f = FARBE.gruen; for (const q of [h, v]) { reif(b, q[0], q[1], R, 0.016, 14, FARBE.gummi); for (let i = 0; i < 6; i++) { const w = (i / 6) * Math.PI; b.stab([q[0] - Math.cos(w) * R, q[1] - Math.sin(w) * R, 0], [q[0] + Math.cos(w) * R, q[1] + Math.sin(w) * R, 0], 0.0028, FARBE.draht); } }
+    b.stab(h, t, 0.011, f).stab(h, [-0.18, 0.72, 0], 0.009, f).stab(t, s, 0.015, f).stab(t, [0.4, 0.7, 0], 0.017, f).stab([-0.18, 0.72, 0], l, 0.015, f).stab(v, [0.33, 0.95, 0], 0.013, f); b.stab([0.33, 0.95, -0.12], [0.33, 0.95, 0.26], 0.013, FARBE.lack).stab([t[0], t[1], -0.09], [t[0], t[1], 0.09], 0.02, FARBE.lack); b.lage(-0.215, 0.24, -0.5, -Math.PI / 2 + 0.16); b.kiste(0.23, 0.045, 0.1, FARBE.gummi);
+  });
+  neu((b) => { b.lage(0, 0.125, 0, Math.PI / 2, 0, 0); koffer(b, FARBE.wolle3); b.stab([-0.08, 0.32, 0], [-0.08, 0.38, 0], 0.01, FARBE.lack).stab([-0.08, 0.38, 0], [0.08, 0.38, 0], 0.012, FARBE.lack).stab([0.08, 0.38, 0], [0.08, 0.32, 0], 0.01, FARBE.lack); }); // Rollkoffer, umgefallen
+  neu((b) => { b.lage(0, 0.37, 0, 0.05); koffer(b, FARBE.wolle2); b.stab([-0.1, 0.3, -0.08], [-0.1, 0.57, -0.08], 0.009, FARBE.draht).stab([0.1, 0.3, -0.08], [0.1, 0.57, -0.08], 0.009, FARBE.draht).stab([-0.1, 0.57, -0.08], [0.1, 0.57, -0.08], 0.014, FARBE.lack); for (const x of [-0.16, 0.16]) b.stab([x - 0.015, -0.335, -0.08], [x + 0.015, -0.335, -0.08], 0.03, FARBE.gummi); }); // Rollkoffer, steht
+  neu((b) => { // Stofftier, sitzt
+    const kugel = (x: number, y: number, z: number, r: number, f: F) => { b.lage(x, y, z); b.dreh([[0, -r], [r * 0.7, -r * 0.7], [r, 0], [r * 0.7, r * 0.7], [0, r]], 9, f); };
+    kugel(0, 0.075, 0, 0.075, FARBE.pelz); kugel(0, 0.175, 0.01, 0.055, FARBE.pelz); kugel(0, 0.165, 0.055, 0.023, FARBE.tuch); for (const s of [-1, 1]) { kugel(s * 0.045, 0.22, 0, 0.02, FARBE.pelz); kugel(s * 0.06, 0.03, 0.08, 0.032, FARBE.pelz); kugel(s * 0.085, 0.1, 0.02, 0.027, FARBE.pelz); kugel(s * 0.02, 0.185, 0.06, 0.007, FARBE.glasDunkel); }
+  });
+  neu((b, z) => { b.lage(0, 0.045, 0, 0.02, 0, 0.03); b.kiste(1.02, 0.045, 0.6, FARBE.lack); b.lage(0, 0.07, 0, 0.02, 0, 0.03); b.kiste(0.98, 0.004, 0.55, FARBE.glasDunkel); for (let i = 0; i < 9; i++) { const w = (i / 9) * 6.28 + z() * 0.4, r = 0.12 + z() * 0.16; b.stab([0.12, 0.004, 0.03], [0.12 + Math.cos(w) * r, 0.004, 0.03 + Math.sin(w) * r * 0.8], 0.0022, FARBE.draht); } for (let i = 0; i < 9; i++) { const r = 0.02 + z() * 0.03; b.lage((z() - 0.5) * 1.5, 0.008, 0.4 + z() * 0.35, 0, z() * 6); b.drei([0, 0, r], [r, 0, -r], [-r, 0, -r * 0.5], FARBE.glasDunkel); } }); // Fernseher, fallen gelassen, Scheibe gesprungen
+  neu((b) => { b.lage(0, 0.03, 0); b.kiste(0.62, 0.03, 1.0, FARBE.holz2); b.lage(0, 0.047, 0); b.kiste(0.52, 0.006, 0.86, FARBE.glasDunkel); b.lage(0.02, 0.075, 0.03, 0, 0.09); b.kiste(0.62, 0.025, 1.0, FARBE.holz2); b.lage(0.02, 0.089, 0.03, 0, 0.09); b.kiste(0.52, 0.005, 0.86, FARBE.lack); for (const [y, l] of [[-0.3, 0.3], [-0.15, 0.38], [0, 0.25], [0.15, 0.34]]) b.stab([-0.2, 0.004, y], [-0.2 + l, 0.004, y], 0.006, FARBE.papierAlt); }); // Aufsteller, umgefallen, Kreide verwischt
+  neu((b, z) => { for (const [x, zz, w] of [[0, 0, 0.1], [0.42, 0.3, 1.2]] as const) { b.lage(x, 0.02 + x * 0.05, zz, (z() - 0.5) * 0.1, w, (z() - 0.5) * 0.1); b.kiste(0.62, 0.018, 0.4, FARBE.pappe, 0.02, z); b.lage(x, 0.035 + x * 0.05, zz, 0.12, w); b.kiste(0.5, 0.008, 0.2, FARBE.pappe2, 0.02, z); } }); // Kartons, platt getreten
+}
 function formen(): { aus: THREE.BufferGeometry[]; lichter: number[][][] } {
   const aus: THREE.BufferGeometry[] = [], lichter: number[][][] = [], neu = (f: (b: Bau, z: () => number) => void) => { const b = new Bau(); f(b, zuf(aus.length * 977 + 31)); aus.push(b.fertig()); lichter.push(b.lichter); };
   neu((b) => { b.lage(0, 0.045, 0); bake(b); });
@@ -180,12 +248,13 @@ function formen(): { aus: THREE.BufferGeometry[]; lichter: number[][][] } {
   neu((b, z) => { blatt(b, -0.38, 0, 0.42, 0.59, 'evakA', z, 0); blatt(b, 0.08, 0.13, 0.21, 0.3, 'such0', z, 1); blatt(b, 0.33, -0.05, 0.21, 0.3, 'such2', z, 2); blatt(b, 0.12, -0.2, 0.21, 0.3, 'such1', z, 3); }); // 26–28 Aushänge an der Wand
   neu((b, z) => { blatt(b, -0.3, 0, 0.42, 0.59, 'evakB', z, 0); blatt(b, 0.2, 0.08, 0.4, 0.4, 'wasser', z, 1); blatt(b, 0.52, -0.16, 0.21, 0.3, 'such3', z, 2); });
   neu((b, z) => { blatt(b, -0.2, 0, 0.42, 0.59, 'sperr', z, 0); blatt(b, 0.22, 0.1, 0.21, 0.3, 'such0', z, 1); blatt(b, 0.45, -0.08, 0.21, 0.3, 'such1', z, 2); });
+  fluchtFormen(neu);
   return { aus, lichter };
 }
 
 /** licht: je Lampe x, y, z (three), Art (1 Laterne, 2 Kerze, 3 Warnleuchte), Bodenhöhe – für den Schein in luft.ts und das Licht auf den Dingen */
 export interface Ding { art: number; m: THREE.Matrix4; x: number; y: number; z: number; weit: number; licht?: number[] }
-const WEITE = [70, 60, 85, 45, 40, 80, 80, 95, 45, 60, 45, 55, 60, 35, 18, 18, 95, 110, 150, 65, 65, 45, 80, 55, 30, 60, 45, 45, 45];
+const WEITE = [70, 60, 85, 45, 40, 80, 80, 95, 45, 60, 45, 55, 60, 35, 18, 18, 95, 110, 150, 65, 65, 45, 80, 55, 30, 60, 45, 45, 45, 55, 60, 20, 60, 32, 24, 45, 55, 40, 80, 60, 80, 60, 45, 60, 22, 40, 40, 32];
 let FORMEN: ReturnType<typeof formen> | null = null; const formenHolen = () => (FORMEN ??= formen());
 const lv = new THREE.Vector3();
 /** Lage aus Fußpunkt (three), Drehung um die Hochachse, Bodennormale und Streckung */
@@ -227,7 +296,7 @@ if (uNacht > 0.01) for (int i = 0; i < ${LAMPEN}; i++) { vec4 L = uLampen[i]; if
   vec3 f = L.w < 1.5 ? vec3(1.0, 0.68, 0.34) * 1.6 : L.w < 2.5 ? vec3(1.0, 0.6, 0.25) * 0.3 : vec3(1.0, 0.48, 0.1) * blink;
   totalEmissiveRadiance += diffuseColor.rgb * f * uNacht * max(0.15, dot(normal, normalize((viewMatrix * vec4(d, 0.0)).xyz))) / (1.0 + r2 * 2.0); }`);
     };
-    m.customProgramCacheKey = () => 'apo-ding4';
+    m.customProgramCacheKey = () => 'apo-ding4'; imLaternenlicht(m); // sonst lag unter der Laterne ein schwarzer Karton auf hellem Pflaster
     this.netz = new THREE.BatchedMesh(max, n, 0, m); this.netz.castShadow = schatten; this.netz.receiveShadow = true; this.netz.frustumCulled = false; this.netz.sortObjects = false;
     this.form = f.map((g) => this.netz.addGeometry(g)); const weg = new THREE.Matrix4().makeTranslation(0, -500, 0);
     for (let i = 0; i < max; i++) { const id = this.netz.addInstance(this.form[i % f.length]); this.netz.setMatrixAt(id, weg); this.netz.setVisibleAt(id, i === 0); this.ids.push(id); }

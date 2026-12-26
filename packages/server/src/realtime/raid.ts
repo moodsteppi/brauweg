@@ -97,7 +97,9 @@ class Runde {
     this.verbindungen.set(ws, t.id);
     this.wer.set(ws, { name: t.name, skin: t.skin, gruppe, platz });
     this.senden(ws, { t: 'willkommen', id: t.id, team: t.team, modus: raum.modus, spieler: raum.steckbriefe(), dinge: raum.dingZeilen(), runde: raum.rundeInfo(), umgerissen: [...raum.umgerissen] });
-    if (!alt) this.anAlle({ t: 'dazu', s: { id: t.id, name: t.name, skin: t.skin, team: t.team, bot: false } });
+    // Nur wirklich Neue melden: Ein Wiederkehrer steht bei den anderen noch, `wiederkommen` kann aber auch eine schon ausgeschiedene
+    // (und den anderen abgemeldete) Figur neu in die Runde setzen – die müssen sie wieder kennenlernen, sonst hat sie weder Name noch Team.
+    if (!vorher.has(t.id)) this.anAlle({ t: 'dazu', s: { id: t.id, name: t.name, skin: t.skin, team: t.team, bot: false } });
     this.senden(ws, { t: 'pings', p: raum.pings.fuerTeam(t.team, raum.tick / TAKT) }); // Wiederkehrer sehen die Pings ihres Teams gleich
     this.starten();
     return true;
@@ -263,12 +265,42 @@ class Runde {
   }
 }
 
+/**
+ * Tote Leitungen finden: Reißt am Handy das Netz ab, merkt der Server ohne Nachfrage lange nichts davon – die Figur stünde weiter
+ * als „verbunden“ in der Runde und hielte ihren Platz. Deshalb Ping an alle; wer mehrere Runden lang weder antwortet noch etwas
+ * schickt, wird getrennt und kann über seinen Platz zurückkommen. Gezählt werden Runden statt Sekunden: Steht der Server selbst
+ * eine Weile still (Weltdaten laden), fallen auch die Runden aus, und niemand fliegt für dessen Pause hinaus.
+ * Vorlage: goettingen-raid, src/server/sicher.ts.
+ */
+export class Lebenszeichen {
+  static readonly PAUSE_MS = 5000;
+  static readonly STUMM = 6;
+  private readonly stumm = new Map<WebSocket, number>();
+
+  dazu(ws: WebSocket): void {
+    this.stumm.set(ws, 0);
+    const da = () => { if (this.stumm.has(ws)) this.stumm.set(ws, 0); };
+    ws.on('pong', da);
+    ws.on('message', da);
+    ws.on('close', () => this.stumm.delete(ws));
+  }
+
+  runde(): void {
+    for (const [ws, n] of this.stumm) {
+      if (n >= Lebenszeichen.STUMM) { this.stumm.delete(ws); ws.terminate(); continue; }
+      this.stumm.set(ws, n + 1);
+      if (ws.readyState === WebSocket.OPEN) ws.ping();
+    }
+  }
+}
+
 export class RaidGateway {
   // 20.12.: Stände (~5 KB JSON) gepackt – Faktor 2,3, ~0,1 ms je Nachricht; Einstellungen wie im Haupt-Gateway (ohne Übertrag, Grenze 10)
   private readonly wss = new WebSocketServer({ noServer: true, maxPayload: 8192, perMessageDeflate: { threshold: 1024, zlibDeflateOptions: { level: 1 }, serverNoContextTakeover: true, clientNoContextTakeover: true, concurrencyLimit: 10 } });
   private welt: Welt | null = null;
   private readonly runden = new Map<Modus, Runde>();
   private readonly fehler = new Fehlerprotokoll('Raid');
+  private readonly lebenszeichen = new Lebenszeichen();
   /** Verbindung → ihre Runde (eine Verbindung spielt genau eine Teamgröße; Wechsel = neu verbinden) */
   private readonly runde = new Map<WebSocket, Runde>();
   private readonly jeIp = new Map<string, number>();
@@ -281,6 +313,7 @@ export class RaidGateway {
     private readonly datenOrdner: readonly string[],
   ) {
     server.on('upgrade', this.upgrade);
+    setInterval(() => this.lebenszeichen.runde(), Lebenszeichen.PAUSE_MS).unref(); // hält den Prozess nicht am Leben
   }
 
   private upgrade = (req: IncomingMessage, socket: Duplex, head: Buffer): void => {
@@ -358,6 +391,7 @@ export class RaidGateway {
     this.jeIp.set(ip, (this.jeIp.get(ip) ?? 0) + 1);
     // ws meldet kaputte Rahmen als 'error'; ohne Zuhörer beendet Node daran den ganzen Prozess
     ws.on('error', (e) => { this.fehler.melden('Verbindung', e); ws.terminate(); });
+    this.lebenszeichen.dazu(ws);
     const nachricht = (roh: RawData) => {
       let n: AnServer;
       try { n = JSON.parse(roh.toString()) as AnServer; } catch { return; }
