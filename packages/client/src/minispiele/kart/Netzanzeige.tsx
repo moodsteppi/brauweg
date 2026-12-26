@@ -3,20 +3,20 @@
  * Zittern und Aussetzern (Robin, 08.12.2026: beim Rennen mit Freunden sah jeder einen anderen Stand, und
  * niemand konnte sagen, ob es am Netz liegt).
  *
- * **Nur auf staging** (Webseite oder App gegen den staging-Server) und lokal, nie in der Produktion: Sie ist
+ * **Nur auf staging und dev** (Webseite oder App gegen deren Server) und lokal, nie in der Produktion: Sie ist
  * ein Messwerkzeug, kein Teil des Spiels.
  */
 import { useEffect, useState } from 'react';
 
 import { apiBase } from '../../laufzeit';
+import { istTestumgebung } from '../../testumgebung';
 import type { Funk, NetzStand } from './funk';
 
-/** Läuft diese Ausgabe gegen staging (oder lokal)? Dieselbe Weiche wie die Beispielsiedlung in Brosiedler. */
+/** Läuft diese Ausgabe gegen staging, dev (oder lokal)? Dieselbe Weiche wie die Beispielsiedlung in Brosiedler. */
 export function netzAnzeigeAn(): boolean {
   if (import.meta.env.DEV) return true;
   try {
-    const host = (apiBase ? new URL(apiBase).hostname : window.location.hostname).toLowerCase();
-    return host.startsWith('staging.') || host === 'localhost' || host === '127.0.0.1';
+    return istTestumgebung(apiBase ? new URL(apiBase).hostname : window.location.hostname);
   } catch {
     return false;
   }

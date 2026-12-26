@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import type { Spiel } from "@brauweg/broremote-kern";
 import { api } from "../api";
 import { t } from "../i18n";
+import { istTestumgebung } from "../testumgebung";
 import { imKalender, imUmfang } from "../umfang";
 
 /**
@@ -79,13 +80,13 @@ export function spielAusAdresse(): Spiel | null {
 }
 
 /**
- * Pinguin-Kegeln ist vorerst nur auf staging freigegeben (`imUmfang('kegeln')`).
+ * Pinguin-Kegeln ist vorerst nur auf staging und dev freigegeben (`imUmfang('kegeln')`).
  * BroRemote läuft auch ohne Anmeldung, und ohne `/api/me` kennt der Client den
  * Umfang nicht (imUmfang hieße dann „alles an“). Darum: bis `/api/me`
  * antwortet nur auf Vorschau-Adressen zeigen, danach gilt der Umfang.
  */
 export function vorschauAdresse(): boolean {
-  return /staging|localhost|127\.0\.0\.1/.test(window.location.hostname);
+  return istTestumgebung(window.location.hostname);
 }
 /**
  * Bro Building Battle steht auf Türchen 20 (Tom, 06.12.2026). In der App mit

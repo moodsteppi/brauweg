@@ -53,6 +53,10 @@ Der Deploy hängt an `main`: Was dorthin gemerged wird, ist nach etwa zwei
 Minuten live. `main` wird nur noch per Release-PR aus `staging` bedient
 (`ARBEITSREGELN.md`, Regel 1).
 
+Der dev-Weg (Aufgaben → `dev`, gebündelt → `staging`) ist seit dem 26.12.2026
+vorbereitet, aber noch **nicht eingeschaltet**: Die Umgebung fehlt noch
+([dev-umgebung.md](dev-umgebung.md)). Bis dahin gilt `staging`.
+
 ### Stand am 27. November 2026
 
 **Zweige.** `main` steht seit dem **10.11.2026** auf dem Release #399.

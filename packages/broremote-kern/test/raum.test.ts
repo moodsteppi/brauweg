@@ -175,6 +175,10 @@ test('QR enthält nur kurzlebige Einladung, erlaubte Ziele und funktioniert für
     assert.ok(link.length <= 213); assert.deepEqual(einladungLesen(link, 100_000), e);
     assert.equal(einladungLesen(link, 160_001), null);
     assert.equal(einladungLesen(link.replace(e.raum, '../fremd'), 100_000), null);
+    if (transport === 'relay') {
+      assert.equal(einladungLesen(link.replace('staging.', 'dev.'), 100_000)?.adresse, 'wss://dev.brauweg-spielen.de/ws/broremote');
+      assert.equal(einladungLesen(link.replace('staging.brauweg-spielen.de', 'dev.beispiel.de'), 100_000), null);
+    }
   }
   for (const url of ['ws://8.8.8.8:80/broremote', 'ws://127.0.0.1:80/broremote', 'ws://192.168.1.1:80/admin', 'ws://user@192.168.1.1:80/broremote', 'http://192.168.1.1:80/broremote']) assert.equal(lokaleAdresse(url), false, url);
 });
