@@ -313,11 +313,14 @@ export const FREIGABE: Readonly<Partial<Record<GameId, SpielFreigabe>>> = {
 // `nurIos` heißt seit dem 05.12.2026 „nur in den Apps": Würfelglanz darf auch
 // in die Android-Hülle (Teamentscheid vom 04.12. zum Play-Store-Start). Der
 // Name bleibt, bis die Plattform-Liste ihn ablöst — ein Umbenennen gehört
-// nicht in das laufende Release. Der Würfelglanz-Webtest ist nur auf der
-// Staging-Installation freigegeben.
+// nicht in das laufende Release. Der Würfelglanz-Webtest ist nur auf staging
+// und dev freigegeben (Gegenstück im Client: app-sichtbar.ts). Beides sind die
+// Namen der Railway-Umgebungen, nicht `STAGE` — das steht auf dev auf `staging`.
+const WEBTEST_UMGEBUNGEN: ReadonlySet<string | undefined> = new Set(['staging', 'dev']);
+
 export function plattformErlaubt(id: GameId, plattform: Plattform): boolean {
   if (!byId.get(id)?.meta.nurIos || plattform === 'app' || plattform === 'android') return true;
-  return id === 'wuerfelglanz' && plattform === 'web' && process.env.RAILWAY_ENVIRONMENT_NAME === 'staging';
+  return id === 'wuerfelglanz' && plattform === 'web' && WEBTEST_UMGEBUNGEN.has(process.env.RAILWAY_ENVIRONMENT_NAME);
 }
 
 /**

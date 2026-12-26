@@ -19,15 +19,17 @@
 import { t } from './i18n';
 import { tf } from './i18n/einsetzen';
 import { inApp, pcClient } from './laufzeit';
+import { istTestAdresse } from './testumgebung';
 
 /**
  * Fester Link auf den Installer (.github/workflows/pc-client.yml): Release
  * `pc-aktuell`, auf staging die Staging-Fassung aus `pc-staging` — die
  * Produktion kann die PC-Anmeldung erst ab dem nächsten Update-Tag, und wer
- * auf staging testet, braucht eine Hülle, die staging lädt.
+ * auf staging testet, braucht eine Hülle, die staging lädt. dev bekommt
+ * dieselbe: Eine eigene Hülle für dev gibt es nicht, sie lädt also staging.
  */
 export function pcDownloadAdresse(host: string): string {
-  return host.startsWith('staging.') || host === 'localhost'
+  return istTestAdresse(host) || host === 'localhost'
     ? 'https://github.com/moodsteppi/brauweg/releases/download/pc-staging/BroweGGames-Staging-Setup.exe'
     : 'https://github.com/moodsteppi/brauweg/releases/download/pc-aktuell/BroweGGames-Setup.exe';
 }

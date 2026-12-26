@@ -28,6 +28,11 @@ describe('Probetag des Kalenders', () => {
     expect(probe.probeKopf()).toEqual({});
   });
 
+  it('gegen dev wie gegen Staging, gegen eine fremde Adresse nicht', async () => {
+    expect((await mitServer('https://dev.brauweg-spielen.de')).probeErlaubt()).toBe(true);
+    expect((await mitServer('https://dev.beispiel.de')).probeErlaubt()).toBe(false);
+  });
+
   it('gegen die Produktion: nie eine Kopfzeile, auch wenn ein Wert liegen geblieben ist', async () => {
     // Der Speicher der App überlebt ein Update; die Produktion lehnte die Vorabfrage sonst ab.
     window.localStorage.setItem('brauweg.kalender.probe', '7');

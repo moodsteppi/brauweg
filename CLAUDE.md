@@ -100,7 +100,9 @@ am 06.09.2026 fiel es sonst erst Tage später am Release-Konflikt auf. Der
 Grund für die Automatik steht im Kopf von `rueckfluss.yml`: Solange der
 Rückfluss Arbeit war, wurde die Änderung stattdessen auf `staging`
 nachgetippt („Uebernahme von main <hash>"), und genau daraus entstanden die
-Konflikte.
+Konflikte. **Der dev-Weg (Aufgaben → `dev`, gebündelt → `staging`) ist
+vorbereitet, aber noch NICHT eingeschaltet** — bis dahin gilt `staging`
+(`docs/dev-umgebung.md`, 26.12.2026).
 
 **2. Alles auf Deutsch.** Bezeichner, Kommentare, Commit-Nachrichten,
 Oberflächentexte. Kommentare erklären das **Warum**, nicht das Was — und

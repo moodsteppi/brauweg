@@ -12,6 +12,7 @@
  * die App kaeme gar nicht mehr ins Netz.
  */
 import { apiBase } from '../laufzeit';
+import { istTestumgebung } from '../testumgebung';
 import { setzeKalenderGesehen } from './kalender-gesehen';
 
 const SCHLUESSEL = 'brauweg.kalender.probe';
@@ -27,10 +28,9 @@ function wirt(): string {
   }
 }
 
-/** Nur gegen Staging oder den eigenen Rechner — nie gegen die Produktion. */
+/** Nur gegen staging, dev oder den eigenen Rechner — nie gegen die Produktion. */
 export function probeErlaubt(): boolean {
-  const name = wirt();
-  return name === 'staging.brauweg-spielen.de' || name === 'localhost' || name === '127.0.0.1';
+  return istTestumgebung(wirt());
 }
 
 /** Der eingestellte Tag, sonst `null` (dann gilt das echte Datum). */

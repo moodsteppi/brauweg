@@ -17,6 +17,7 @@ import { useSprache } from './i18n/useSprache';
 import html2canvas from 'html2canvas';
 import { api } from './api';
 import { pcZoom, vh } from './pc-gross';
+import { istTestAdresse } from './testumgebung';
 
 const POSITION_SCHLUESSEL = 'front-feedback-pos';
 const STANDARD_POSITION = { top: 72, right: 12 };
@@ -54,7 +55,8 @@ async function screenshotMachen(): Promise<string> {
 export function stageAusApp(apiBase: string | undefined): 'staging' | null {
   if (!apiBase) return null;
   try {
-    return new URL(apiBase).hostname.toLowerCase().startsWith('staging.') ? 'staging' : null;
+    // Auch gegen dev „staging“: Der Wert ist die Stufe, und dev läuft mit STAGE=staging.
+    return istTestAdresse(new URL(apiBase).hostname) ? 'staging' : null;
   } catch {
     return null;
   }

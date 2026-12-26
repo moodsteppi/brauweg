@@ -23,9 +23,15 @@ name: CI
 # prueft denselben Baum ein zweites Mal. Auf `main` bleibt er: Dort landet der
 # Release-Merge, und das ist die Stelle, an der von Hand zusammengefuehrt wird,
 # ohne dass je ein PR lief.
+#
+# WARUM `dev` BEI DEN PULL REQUESTS STEHT (26.12.2026): Der dev-Weg (Aufgaben
+# nach `dev`, gebuendelt nach `staging`) wird vorbereitet. Fehlte `dev` hier,
+# haette ein Pull Request dorthin gar keine Pruefungen, und der Merge-Auftrag
+# des Orchestrators liefe ungeprueft durch. Unter `push` steht `dev` aus
+# demselben Grund nicht wie `staging`: Es waere derselbe Baum ein zweites Mal.
 on:
   pull_request:
-    branches: [main, staging]
+    branches: [main, staging, dev]
     # NUR-DOKU-AENDERUNGEN BAUEN NICHTS (20.09.2026, Kontingent-Diaet).
     #
     # Der volle Lauf dauert hier acht Minuten: zwoelf Spielpakete bauen, dann
