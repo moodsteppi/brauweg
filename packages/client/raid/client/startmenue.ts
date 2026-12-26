@@ -145,15 +145,16 @@ const CSS = `
 .sm-karte .band { position: absolute; top: 8px; left: 8px; display: flex; gap: 6px; align-items: center; }
 .sm-karte .name { padding: 10px 12px 0; font-size: 19px; font-weight: 850; letter-spacing: .1em; text-transform: uppercase; }
 .sm-karte[data-an] .name { color: var(--rd-gelb-hell); }
-.sm-karte .zeile { padding: 4px 12px 0; font-size: 13px; line-height: 1.35; color: var(--rd-blass); min-height: 35px; }
-.sm-karte .zahlen { display: flex; margin: 10px 12px 12px; border-radius: var(--rd-r-klein); overflow: hidden; border: 1px solid var(--rd-feld-rand); }
+.sm-karte .zeile { padding: 4px 12px 10px; font-size: 13px; line-height: 1.35; color: var(--rd-blass); min-height: 35px; }
+.sm-karte .zahlen { display: flex; margin: auto 12px 12px; border-radius: var(--rd-r-klein); overflow: hidden; border: 1px solid var(--rd-feld-rand); }
 .sm-karte .zahlen span { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 6px 2px; background: var(--rd-feld); }
 .sm-karte .zahlen span + span { border-left: 1px solid var(--rd-linie); }
 .sm-karte .zahlen small { font-size: 10px; color: var(--rd-blass); text-transform: uppercase; letter-spacing: .08em; }
 .sm-karte .zahlen b { font-size: 16px; color: var(--rd-gelb-hell); }
 .sm-gruppe { margin-top: 14px; padding: 8px 8px 8px 14px; min-height: 44px; box-sizing: border-box; font-size: 13px; line-height: 1.45; display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
 .sm-gruppe b { color: var(--rd-gelb-hell); }
-.sm-fuss { display: flex; gap: 10px; margin-top: 14px; align-items: stretch; }
+.sm-ziel { margin: 14px 0 0; text-align: center; font-size: 14px; line-height: 1.4; color: var(--rd-gelb-hell); }
+.sm-fuss { display: flex; gap: 10px; margin-top: 10px; align-items: stretch; }
 .sm-fuss .haupt { flex: 1; }
 .sm-hinweis { font-size: 12px; color: var(--rd-blass); margin-top: 10px; text-align: center; }
 @media (max-width: 760px) {
@@ -170,13 +171,21 @@ const CSS = `
 @media (max-height: 520px) and (min-width: 600px) {
   .sm-grund { align-items: flex-start; padding: 6px; }
   .sm-tafel { padding: 10px 14px 10px; }
-  .sm-karten { grid-template-columns: repeat(4, 1fr); gap: 8px; } .sm-karte .bild { aspect-ratio: 16 / 8.5; }
-  .sm-karte .zeile, .sm-kopf p, .sm-hinweis, .sm-karte kbd { display: none; }
+  .sm-karten { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .sm-karte .bild { height: clamp(44px, 18vh, 110px); aspect-ratio: auto; }
+  .sm-karte .bild svg { width: auto; margin: auto; }
+  .sm-karte .zeile { display: block; font-size: 12px; line-height: 1.25; padding: 3px 8px 4px; min-height: 0; }
+  .sm-hinweis, .sm-karte kbd { display: none; }
   .sm-karte .name { font-size: 15px; padding-top: 5px; }
-  .sm-karte .zahlen { margin: 5px 8px 7px; } .sm-karte .zahlen span { padding: 3px 2px; } .sm-karte .zahlen b { font-size: 13px; }
+  .sm-karte .zahlen { margin: auto 8px 7px; } .sm-karte .zahlen span { padding: 3px 2px; } .sm-karte .zahlen b { font-size: 13px; }
   .sm-kopf .rd-titel { font-size: 22px; } .sm-kopf { margin-bottom: 8px; }
+  .sm-kopf > div { display: flex; align-items: baseline; gap: 14px; }
+  .sm-kopf p { margin: 0; font-size: 12px; }
+  .sm-frist { min-width: 32px; height: 32px; font-size: 16px; }
   .sm-gruppe { margin-top: 8px; padding: 4px 6px 4px 10px; font-size: 12px; }
-  .sm-fuss { margin-top: 8px; }
+  .sm-gruppe span { flex: 1; }
+  .sm-ziel { margin-top: 7px; font-size: 13px; }
+  .sm-fuss { margin-top: 7px; }
 }
 /* Regelwerk */
 .rw-grund { position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; background: #000b; backdrop-filter: blur(4px); color: var(--rd-text); font-family: var(--rd-schrift); }
@@ -300,6 +309,25 @@ export interface StartArgs extends RegelArgs {
   gruppeLobby: number | null;
 }
 
+export function startInhalt(a: StartArgs): string {
+  const lobby = a.gruppeLobby !== null;
+  return `<div class="sm-tafel rd-tafel" role="dialog" aria-label="Teamgröße wählen">
+    <header class="sm-kopf"><div><h1 class="rd-titel">GÖTTINGEN <span>RAID</span></h1><p>Wähle deine Teamgröße. ${PLAETZE} Plätze pro Runde.</p></div>${lobby ? '<span class="sm-frist" aria-live="polite"></span>' : ''}</header>
+    <div class="sm-karten">${MODI.map((m, i) => `<button type="button" class="sm-karte" data-modus="${m.id}" aria-label="${m.name}: ${TEAMGROESSE[m.id]} je Team, ${PLAETZE / TEAMGROESSE[m.id]} Teams">
+      <span class="bild">${modusBild(TEAMGROESSE[m.id], m.id)}</span><span class="band"><kbd>${i + 1}</kbd></span>
+      <span class="name">${m.name}</span><span class="zeile">${m.zeile}</span>
+      <span class="zahlen"><span><small>Je Team</small><b>${TEAMGROESSE[m.id]}</b></span><span><small>Teams</small><b>${PLAETZE / TEAMGROESSE[m.id]}</b></span></span>
+    </button>`).join('')}</div>
+    <div class="sm-gruppe rd-feld">${lobby
+      ? `<span>Du kommst mit deiner <b>Gruppe${a.gruppeLobby ? ` (${a.gruppeLobby})` : ''}</b> aus der Lobby: ihr landet im selben Team. Wählt alle dieselbe Größe – sonst seid ihr in verschiedenen Runden.</span>`
+      : a.link ? `<span>Mit Freunden: Link teilen – wer ihn öffnet und <b>dieselbe Größe</b> wählt, kommt in dein Team. Mehr Freunde als Plätze bilden ein eigenes Team.</span><button class="rd-knopf klein" data-link>Link kopieren</button>`
+      : '<span>Freie Plätze füllen Bots.</span>'}</div>
+    <p class="sm-ziel">Überlebe beide Nächte und entkomme mit deiner Beute. Nur gerettete Beute zählt.</p>
+    <div class="sm-fuss"><button class="rd-knopf" data-regeln>Regelwerk</button><button class="rd-knopf haupt" data-los>Los</button></div>
+    <div class="sm-hinweis">1 bis 4 oder klicken · Enter startet</div>
+  </div>`;
+}
+
 /** Startmenü: Teamgröße wählen. Löst mit der Wahl auf (und merkt sie sich). */
 export function startmenue(a: StartArgs): Promise<Modus> {
   cssEinmal();
@@ -307,20 +335,7 @@ export function startmenue(a: StartArgs): Promise<Modus> {
     let wahl: Modus = a.vorwahl;
     const g = document.createElement('div'); g.className = 'sm-grund'; g.id = 'startmenue';
     const lobby = a.gruppeLobby !== null;
-    g.innerHTML = `<div class="sm-tafel rd-tafel" role="dialog" aria-label="Teamgröße wählen">
-      <header class="sm-kopf"><div><h1 class="rd-titel">GÖTTINGEN <span>RAID</span></h1><p>Wähle deine Teamgröße. Die Stadt lädt im Hintergrund.</p></div>${lobby ? '<span class="sm-frist" aria-live="polite"></span>' : ''}</header>
-      <div class="sm-karten">${MODI.map((m, i) => `<button type="button" class="sm-karte" data-modus="${m.id}" aria-label="${m.name}: ${TEAMGROESSE[m.id]} je Team, ${PLAETZE / TEAMGROESSE[m.id]} Teams">
-        <span class="bild">${modusBild(TEAMGROESSE[m.id], m.id)}</span><span class="band"><kbd>${i + 1}</kbd></span>
-        <span class="name">${m.name}</span><span class="zeile">${m.zeile}</span>
-        <span class="zahlen"><span><small>Je Team</small><b>${TEAMGROESSE[m.id]}</b></span><span><small>Teams</small><b>${PLAETZE / TEAMGROESSE[m.id]}</b></span><span><small>Plätze</small><b>${PLAETZE}</b></span></span>
-      </button>`).join('')}</div>
-      <div class="sm-gruppe rd-feld">${lobby
-        ? `<span>Du kommst mit deiner <b>Gruppe${a.gruppeLobby ? ` (${a.gruppeLobby})` : ''}</b> aus der Lobby: ihr landet im selben Team. Wählt alle dieselbe Größe – sonst seid ihr in verschiedenen Runden.</span>`
-        : a.link ? `<span>Mit Freunden: Link teilen – wer ihn öffnet und <b>dieselbe Größe</b> wählt, kommt in dein Team. Mehr Freunde als Plätze bilden ein eigenes Team.</span><button class="rd-knopf klein" data-link>Link kopieren</button>`
-        : '<span>Freie Plätze füllen Bots.</span>'}</div>
-      <div class="sm-fuss"><button class="rd-knopf" data-regeln>Regelwerk</button><button class="rd-knopf haupt" data-los>Los</button></div>
-      <div class="sm-hinweis">1 bis 4 oder klicken · Enter startet</div>
-    </div>`;
+    g.innerHTML = startInhalt(a);
     document.body.appendChild(g);
     const losKnopf = g.querySelector<HTMLElement>('[data-los]')!;
     const markieren = () => {
