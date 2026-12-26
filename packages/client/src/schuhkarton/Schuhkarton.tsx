@@ -1,7 +1,7 @@
 /** Einstieg /schuhkarton: Eingang, Lobby, Runde. Den Raum hält netz.ts, hier steht nur, was man sieht. */
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 
-import { NAME_LAENGE } from '@brauweg/schuhkarton-kern/jagd/protokoll';
+import { GRUPPE_MUSTER, NAME_LAENGE } from '@brauweg/schuhkarton-kern/jagd/protokoll';
 import type { Aktion, Rolle } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { api, ApiError } from '../api';
@@ -25,8 +25,16 @@ import './oberflaeche/rahmen/rahmen.css';
 /** So lange darf der Aufbau einer Runde dauern; danach zeigt die Seite wieder, wo man wirklich steht. */
 const AUFBAU_MS = 8000;
 const codeAusAdresse = (): string => saubererCode(new URLSearchParams(location.search).get('raum') ?? '');
+/** Start der Gruppe von der Startseite (startseite/StartGruppe.tsx, `schuhkartonAdresse`). */
+function gruppeAusAdresse(): { gruppe: string; chef: boolean } | null {
+  const q = new URLSearchParams(location.search), gruppe = q.get('gruppe') ?? '';
+  return GRUPPE_MUSTER.test(gruppe) ? { gruppe, chef: q.get('chef') === '1' } : null;
+}
 function setzeAdresse(code: string | null): void {
   const u = new URL(location.href);
+  // Die Gruppe führt genau einmal hinein; danach steht der eigene Platz in der Adresse.
+  u.searchParams.delete('gruppe');
+  u.searchParams.delete('chef');
   if (code) u.searchParams.set('raum', code); else u.searchParams.delete('raum');
   history.replaceState(history.state, '', u);
 }
@@ -37,6 +45,8 @@ export default function Schuhkarton(): ReactNode {
   const [name, setName] = useState<string | null>(null);
   const [gesperrt, setGesperrt] = useState(false);
   const [code, setCode] = useState(codeAusAdresse);
+  /** Mit der Gruppe unterwegs in ihren Raum: gesetzt, bis man dort ist oder abgewiesen wurde. */
+  const [gruppe, setGruppe] = useState(gruppeAusAdresse);
   /** Ein vergessener alter Platz ist keine Meldung wert, wenn niemand darum gebeten hat. */
   const vonSelbst = useRef(false);
   /** Räumt den Vorrat an Modellen auf, solange ihn keine Szene genommen hat. */
@@ -51,9 +61,19 @@ export default function Schuhkarton(): ReactNode {
     );
     // Neu geladen: zurück auf den eigenen Platz, außer der Link führt in einen anderen Raum.
     const alt = ladeZugang(), ziel = codeAusAdresse();
-    if (alt && (!ziel || ziel === alt.code)) { vonSelbst.current = true; netz.weiterspielen(); }
+    if (alt && !gruppe && (!ziel || ziel === alt.code)) { vonSelbst.current = true; netz.weiterspielen(); }
     return () => { da = false; netz.schliessen(); };
   }, [netz]);
+
+  useEffect(() => {
+    if (gruppe && name !== null && !gesperrt) netz.mitGruppe(name.trim() || t('schuhkarton.gast'), gruppe.gruppe, gruppe.chef);
+  }, [gesperrt, gruppe, name, netz]);
+  useEffect(() => {
+    if (!stand.lobby && !stand.grund) return;
+    setGruppe(null);
+    // War nur das Netz weg, hilft neu laden; dafür bleibt die Gruppe in der Adresse.
+    if (gruppe && stand.grund && stand.grund !== 'unerreichbar') setzeAdresse(null);
+  }, [gruppe, stand.grund, stand.lobby]);
 
   const raum = stand.lobby?.code ?? null;
   useEffect(() => { if (raum) setzeAdresse(raum); }, [raum]);
@@ -137,6 +157,8 @@ export default function Schuhkarton(): ReactNode {
           onAnleitung={() => setAnleitung({ rolle: 'mensch', danach: null })} />
       ) : gesperrt ? (
         <div className="sk-aufbau" role="status">{t('schuhkarton.nichtHier')}<a href={`${apiBase}/`}>{t('schuhkarton.startseite')}</a></div>
+      ) : gruppe ? (
+        <div className="sk-aufbau" role="status">{t('schuhkarton.verbinde')}</div>
       ) : (
         <Eingang name={name} setName={setName} code={code} setCode={setCode} beschaeftigt={stand.lage !== 'aus'} meldung={grund && grundText(grund)}
           onZurueckZumPlatz={grund === 'unerreichbar' && ladeZugang() ? () => { netz.weiterspielen(); } : null}

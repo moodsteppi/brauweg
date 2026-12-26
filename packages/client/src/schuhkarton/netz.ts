@@ -80,6 +80,9 @@ export class Netz {
   raumAufmachen(name: string, plaetze: Plaetze): void { this.betreten({ t: 'neu', v: PROTOKOLL, name: name.slice(0, NAME_LAENGE), plaetze }); }
   beitreten(name: string, code: string): void { this.betreten({ t: 'beitreten', v: PROTOKOLL, name: name.slice(0, NAME_LAENGE), code }); }
 
+  /** In den Raum der Gruppe von der Startseite; wer zuerst kommt, macht ihn auf. */
+  mitGruppe(name: string, gruppe: string, chef: boolean): void { this.betreten({ t: 'gruppe', v: PROTOKOLL, name: name.slice(0, NAME_LAENGE), gruppe, chef }); }
+
   /** Zurück auf den gemerkten Platz, etwa nach dem Neuladen. false = es gibt keinen. */
   weiterspielen(): boolean {
     this.zugang = ladeZugang();

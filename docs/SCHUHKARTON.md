@@ -203,6 +203,11 @@ nicht Gestaltung: Auch wer die Leitung mitliest, erfährt nichts.
 - Wer nach 45 s nicht zurück ist, dessen Platz spielt ein Bot. Kommt die Person später in derselben Runde zurück, bekommt
   sie ihn wieder.
 - „Alien auslosen“ würfelt über alle Plätze, auch die der Bots.
+- **Mit der Gruppe von der Startseite** gibt es keinen Code: Startet, wer führt, öffnen alle `/schuhkarton?gruppe=<Gruppe>.<Nummer>`
+  und landen im selben Warteraum. Wer die Gruppe führt, wird Gastgeber, auch wenn sein Gerät langsamer lädt; der Raum wächst
+  bis vier Plätze mit. Jeder Start hat eine neue Nummer und damit einen neuen Raum. Die Wahl selbst liegt in der Gruppe
+  (`GRUPPENZIELE` in `server/src/gruppe/dienst.ts`, `gruppenziel` im Client); ein Spiel mit eigener Seite, das dort fehlt, kann
+  eine Gruppe nicht wählen und bleibt auf dem Modus davor.
 - Den Ruf sagt nur die Anzeige an, mit einem Balken für die vier Sekunden. Das Minispiel legt sich erst ab „geht“ darüber.
 
 ## Protokoll `/ws/schuhkarton`
@@ -211,7 +216,7 @@ JSON über WebSocket; Typen in `jagd/protokoll.ts`. `PROTOKOLL` hochzählen, sob
 
 | Gerät → Server | Bedeutung |
 | --- | --- |
-| `neu {name, plaetze}`, `beitreten {name, code}`, `weiter {code, schluessel}` | erste Nachricht der Leitung |
+| `neu {name, plaetze}`, `beitreten {name, code}`, `gruppe {name, gruppe, chef}`, `weiter {code, schluessel}` | erste Nachricht der Leitung |
 | `plaetze`, `alien`, `start`, `nochmal` | nur Gastgeber |
 | `tun {a}` | eine Aktion der Runde |
 | `ping {z}`, `verlassen` | |

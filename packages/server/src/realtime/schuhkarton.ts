@@ -1,7 +1,7 @@
 /**
- * Schuhkarton: private Räume mit Code unter /ws/schuhkarton. Hier rechnet allein der Server; die Geräte
- * schicken Knopfdrücke und bekommen die gefilterte Sicht ihres Sitzes (packages/schuhkarton-kern),
- * und davon nur, was sie sich nicht selbst ausrechnen können (jagd/sichtpost.ts).
+ * Schuhkarton: private Räume mit Code, oder für eine Gruppe der Startseite, unter /ws/schuhkarton. Hier
+ * rechnet allein der Server; die Geräte schicken Knopfdrücke und bekommen die gefilterte Sicht ihres Sitzes
+ * (packages/schuhkarton-kern), und davon nur, was sie sich nicht selbst ausrechnen können (jagd/sichtpost.ts).
  *
  * Zwei Kennungen je Person: `id` kennt jeder im Raum (Lobby), der `schluessel` nur ihr Gerät. Nur der
  * Schlüssel führt auf den Platz zurück. Welcher Sitz handelt, bestimmt die Leitung, nie die Nachricht.
@@ -14,7 +14,7 @@ import type { IncomingMessage, Server } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { WebSocket, WebSocketServer } from 'ws';
 import {
-  CODE_LAENGE, CODE_MUSTER, CODE_ZEICHEN, ERSETZT, NAME_LAENGE, PFAD, PROTOKOLL, SCHLUESSEL_MUSTER,
+  CODE_LAENGE, CODE_MUSTER, CODE_ZEICHEN, ERSETZT, GRUPPE_MUSTER, NAME_LAENGE, PFAD, PROTOKOLL, SCHLUESSEL_MUSTER,
   Sichtsender, leseAktion, type AlienWahl, type AnClient, type Fehlergrund, type Lobby, type Plaetze,
 } from '@brauweg/schuhkarton-kern/jagd/protokoll';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
@@ -48,6 +48,8 @@ interface Person {
 }
 interface Raum {
   code: string;
+  /** Für welchen Start welcher Gruppe der Raum da ist; ihre Mitglieder kommen ohne Code herein. */
+  gruppe: string | null;
   ip: string;
   seit: number;
   leerSeit: number;
@@ -204,6 +206,12 @@ export class SchuhkartonGateway {
     } else if (n.t === 'beitreten' || n.t === 'weiter') {
       raum = CODE_MUSTER.test(code) ? this.raeume.get(code) : undefined;
       if (!raum) throw new Absage(n.t === 'weiter' ? 'platzWeg' : 'raumFehlt');
+    } else if (n.t === 'gruppe') {
+      const { gruppe } = n;
+      if (typeof gruppe !== 'string' || !GRUPPE_MUSTER.test(gruppe)) throw new Absage('ungueltig');
+      raum = [...this.raeume.values()].find((r) => r.gruppe === gruppe) ?? this.neuerRaum(ip, 3, gruppe);
+      // Der Raum wächst mit: Aus der Gruppe soll niemand vor der Tür stehen, weil ein Platz zu wenig eingestellt ist.
+      if (!raum.runde && raum.leute.size === raum.plaetze && raum.plaetze < 4) raum.plaetze = (raum.plaetze + 1) as Plaetze;
     } else throw new Absage('ungueltig');
 
     if (n.t === 'weiter') {
@@ -219,7 +227,7 @@ export class SchuhkartonGateway {
         ws: null, sender: new Sichtsender(), letztesEreignis: 0, wegSeit: 0, sitz: null,
       };
       raum.leute.set(person.id, person);
-      raum.gastgeber ||= person.id;
+      if (n.t === 'gruppe' && n.chef === true) raum.gastgeber = person.id; else raum.gastgeber ||= person.id;
       // Ein Bot als Alien braucht einen freien Platz.
       if (raum.alien === 'bot' && raum.leute.size === raum.plaetze) raum.alien = 'zufall';
     }
@@ -277,14 +285,14 @@ export class SchuhkartonGateway {
 
   // ------------------------------------------------------------ Räume
 
-  private neuerRaum(ip: string, plaetze: Plaetze): Raum {
+  private neuerRaum(ip: string, plaetze: Plaetze, gruppe: string | null = null): Raum {
     const eigene = [...this.raeume.values()].filter((r) => r.ip === ip).length;
     if (this.raeume.size >= GRENZEN.raeume || eigene >= GRENZEN.raeumeJeIp) throw new Absage('besetzt');
     let code: string;
     do code = Array.from({ length: CODE_LAENGE }, () => CODE_ZEICHEN[randomInt(CODE_ZEICHEN.length)]).join('');
     while (this.raeume.has(code));
     const jetzt = Date.now();
-    const raum: Raum = { code, ip, seit: jetzt, leerSeit: jetzt, gastgeber: '', plaetze, alien: 'zufall', leute: new Map(), runde: null };
+    const raum: Raum = { code, gruppe, ip, seit: jetzt, leerSeit: jetzt, gastgeber: '', plaetze, alien: 'zufall', leute: new Map(), runde: null };
     this.raeume.set(code, raum);
     return raum;
   }

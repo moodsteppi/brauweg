@@ -2013,12 +2013,15 @@ export interface GruppenSicht {
   /** Läuft eine gemeinsame Mitspielersuche: Restzeit und wie viele (mit Fremden) im Fenster. */
   /** `config`: Regelsatz des Suchfensters (seit dem 08.12.2026) — das Kartrennen liest daraus die Strecke zum Vorladen. */
   readonly suche: { gameId: string; restMs: number; suchende: number; config?: unknown } | null;
-  /** Spiel mit eigener Seite als Gruppenwahl (Göttingen Raid) und der Start dorthin — neue `nr` = alle gehen hin (12.12.2026). */
-  readonly ziel?: 'raid';
+  /** Spiel mit eigener Seite als Gruppenwahl (Göttingen Raid, Schuhkarton) und der Start dorthin — neue `nr` = alle gehen hin (12.12.2026). */
+  readonly ziel?: Gruppenziel;
   /** Teamgröße des Raids, im Modus-Blatt gewählt (20.12.2026); fehlt bei einem älteren Server. */
   readonly teamgroesse?: RaidTeamgroesse;
-  readonly ausflug?: { ziel: 'raid'; nr: number; teamgroesse?: RaidTeamgroesse };
+  readonly ausflug?: { ziel: Gruppenziel; nr: number; teamgroesse?: RaidTeamgroesse };
 }
+
+/** Spiele mit eigener Seite, die der Server als Gruppenwahl kennt (gruppe/dienst.ts, `GRUPPENZIELE`). */
+export type Gruppenziel = 'raid' | 'schuhkarton';
 
 /** Solo, Duo, Trio, Squad — dieselben Kennungen wie `?modus=` des Raids. */
 export type RaidTeamgroesse = 'solo' | 'duo' | 'trio' | 'squad';
@@ -2061,8 +2064,8 @@ export const gruppeApi = {
   emote: (emote: GruppenEmote) => post<GruppenSicht>('/gruppe/emote', { emote }),
   modus: (spiel: string, art: string | null, config?: unknown, auffuellen?: 'bots' | 'online' | 'keine', sitze?: number, runden?: number) =>
     put<GruppenSicht>('/gruppe/modus', { spiel, art, auffuellen, ...(config !== undefined ? { config } : {}), ...(sitze ? { sitze } : {}), ...(runden ? { runden } : {}) }),
-  /** Göttingen Raid als Gruppenwahl; `los` schickt alle Mitglieder mit der Gruppenkennung auf /raid/. */
-  ziel: (ziel: 'raid' | null, los = false, teamgroesse?: RaidTeamgroesse) =>
+  /** Spiel mit eigener Seite als Gruppenwahl; `los` schickt alle Mitglieder mit der Gruppenkennung dorthin. */
+  ziel: (ziel: Gruppenziel | null, los = false, teamgroesse?: RaidTeamgroesse) =>
     put<GruppenSicht>('/gruppe/ziel', { ziel, los, ...(teamgroesse ? { teamgroesse } : {}) }),
   /** Mit Modus: Wahl und Start in EINEM Aufruf, kein Wettlauf mit einem früheren Modus-Update. */
   start: (spiel?: string, art?: string | null, config?: unknown, auffuellen: 'bots' | 'online' | 'keine' = 'bots', countdown = false, sitze?: number, runden?: number) =>

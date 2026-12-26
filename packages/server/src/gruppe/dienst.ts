@@ -47,6 +47,15 @@ import { CODE_ZEICHEN, createTable, joinTable } from '../tables/service.js';
 export type Auffuellen = 'bots' | 'online' | 'keine';
 /** Teamgröße im Göttingen Raid — dieselben Kennungen wie `modus` in packages/raid-kern (protokoll.ts). */
 export type Teamgroesse = 'solo' | 'duo' | 'trio' | 'squad';
+/**
+ * Spiele mit eigener Seite statt Tisch, die eine Gruppe gemeinsam öffnet. Was hier fehlt, kann die Gruppe
+ * nicht wählen: Sie zeigt dann weiter den Modus dahinter, und der startet auch. So blieb sie bis zum
+ * 26.12.2026 bei der Wahl von Schuhkarton auf Golf stehen.
+ */
+export const GRUPPENZIELE = ['raid', 'schuhkarton'] as const;
+export type Gruppenziel = (typeof GRUPPENZIELE)[number];
+/** Mehr passen dort nicht zusammen; beim Raid teilt sich eine große Gruppe auf mehrere Teams auf. */
+const ZIEL_MAX: Partial<Record<Gruppenziel, number>> = { schuhkarton: 4 };
 export const GRUPPE_MAX = 12;
 /** Gilt als online, wer so lange zuletzt nachgefragt hat. */
 export const ONLINE_MS = 15_000;
@@ -107,14 +116,15 @@ interface Gruppe {
   /** Der zuletzt gestartete Tisch — die Clients der Teilnehmer gehen von selbst hin. */
   tisch: Tisch | null;
   /**
-   * Spiel mit eigener Seite statt Tisch (Göttingen Raid, /raid/): gewählt
+   * Spiel mit eigener Seite statt Tisch (Göttingen Raid, Schuhkarton): gewählt
    * (`ziel`) und gestartet (`ausflug`) — die Clients aller Mitglieder gehen
-   * dann mit der Gruppenkennung dorthin und landen im selben Team (12.12.2026).
+   * dann mit der Gruppenkennung dorthin und landen im selben Team oder Raum (12.12.2026).
    */
-  ziel?: 'raid';
+  ziel?: Gruppenziel;
   /** Teamgröße des Raids (Robin, 20.12.2026: Solo/Duo/Trio/Squad im Modus-Blatt, nicht im Raid selbst). */
   teamgroesse?: Teamgroesse;
-  ausflug?: { ziel: 'raid'; nr: number; am: number; teamgroesse?: Teamgroesse };
+  /** `teilnehmer`: wer beim Start dabei war und jetzt auf der Spielseite ist, siehe `amGruppentisch`. */
+  ausflug?: { ziel: Gruppenziel; nr: number; am: number; teilnehmer: readonly string[]; teamgroesse?: Teamgroesse };
   arena?: HeimArena;
   arenaSucheSeit?: number;
   arenaStart?: { spiel: HeimArena; am: number; sitze: Map<string, ArenaSitz> };
@@ -162,9 +172,9 @@ export interface GruppenSicht {
   readonly startFehler?: string;
   readonly tisch: { id: string; gameId: GameId; nr: number; teilnehmer: readonly string[] } | null;
   /** Gewähltes Spiel mit eigener Seite (statt `modus`), und der Start dorthin (`nr` neu = alle gehen hin). */
-  readonly ziel?: 'raid';
+  readonly ziel?: Gruppenziel;
   readonly teamgroesse?: Teamgroesse;
-  readonly ausflug?: { ziel: 'raid'; nr: number; teamgroesse?: Teamgroesse };
+  readonly ausflug?: { ziel: Gruppenziel; nr: number; teamgroesse?: Teamgroesse };
   /** Läuft eine gemeinsame Suche: wie lange noch, wie viele (mit Fremden) im Fenster. */
   /** `config`: der Regelsatz des Suchfensters (Suchstand in schlange.ts) — das Kartrennen lädt daraus die Strecke vor. */
   readonly suche: { gameId: GameId | HeimArena; restMs: number; suchende: number; config?: unknown } | null;
@@ -218,7 +228,7 @@ export function aussehenAus(zeilen: readonly { slot: string | null; itemId: stri
 
 export interface Abruf {
   readonly gruppe: GruppenSicht | null;
-  readonly einladungen: readonly { id: string; von: { id: string; name: string; skin: string | null }; groesse: number; modus: GameId | HeimArena }[];
+  readonly einladungen: readonly { id: string; von: { id: string; name: string; skin: string | null }; groesse: number; modus: GameId | HeimArena | Gruppenziel }[];
   readonly freunde: readonly FreundStand[];
   /**
    * Die Mitglieder des eigenen Clans, die (noch) keine Freunde sind — Robin,
@@ -307,7 +317,7 @@ export class GruppenDienst {
       .filter((e) => e.an === kontoId && this.gruppen.has(e.gruppeId) && e.gruppeId !== gruppe?.id)
       .map((e) => {
         const g = this.gruppen.get(e.gruppeId)!;
-        return { id: e.id, von: { id: e.von, name: frisch.get(e.von) ?? e.vonName, skin: this.skins.get(e.von) ?? null }, groesse: g.mitglieder.length, modus: g.arena ?? g.modus.spiel };
+        return { id: e.id, von: { id: e.von, name: frisch.get(e.von) ?? e.vonName, skin: this.skins.get(e.von) ?? null }, groesse: g.mitglieder.length, modus: g.ziel ?? g.arena ?? g.modus.spiel };
       });
 
     return {
@@ -480,21 +490,24 @@ export class GruppenDienst {
    * Spiel mit eigener Seite wählen (`los` = gleich starten): Wer führt, wählt;
    * mit `los` gehen alle Mitglieder hin (Sicht `ausflug`, 60 s gültig).
    */
-  zielWaehlen(kontoId: string, name: string, ziel: 'raid' | null, los: boolean, teamgroesse?: Teamgroesse): GruppenSicht {
+  zielWaehlen(kontoId: string, name: string, ziel: Gruppenziel | null, los: boolean, teamgroesse?: Teamgroesse): GruppenSicht {
     this.lebt(kontoId);
     const gruppe = this.eigeneOderNeue(kontoId, name);
     if (gruppe.fuehrt !== kontoId) throw forbidden('nichtFuehrend');
     if (gruppe.countdown || gruppe.startet || gruppe.suche || gruppe.arenaSucheSeit !== undefined) throw conflict('startLaeuft');
     if (ziel) {
+      // Einladen geht immer bis zur vollen Gruppe, darum zählt die Größe auch beim Start noch einmal.
+      if (gruppe.mitglieder.length > (ZIEL_MAX[ziel] ?? GRUPPE_MAX)) throw badRequest('gruppeZuGross');
       gruppe.ziel = ziel;
-      // Ohne Angabe bleibt die zuletzt gewählte Größe (ein älterer Client schickt keine mit).
-      if (teamgroesse) gruppe.teamgroesse = teamgroesse;
+      // Teams gibt es nur im Raid. Ohne Angabe bleibt die zuletzt gewählte Größe (ein älterer Client schickt keine mit).
+      if (ziel !== 'raid') delete gruppe.teamgroesse;
+      else if (teamgroesse) gruppe.teamgroesse = teamgroesse;
       delete gruppe.arena;
       delete gruppe.arenaStart;
     } else delete gruppe.ziel;
     if (ziel && los) {
       gruppe.zaehler += 1;
-      gruppe.ausflug = { ziel, nr: gruppe.zaehler, am: this.jetzt(), ...(gruppe.teamgroesse ? { teamgroesse: gruppe.teamgroesse } : {}) };
+      gruppe.ausflug = { ziel, nr: gruppe.zaehler, am: this.jetzt(), teilnehmer: gruppe.mitglieder.map((m) => m.kontoId), ...(gruppe.teamgroesse ? { teamgroesse: gruppe.teamgroesse } : {}) };
     }
     return this.sicht(gruppe, kontoId);
   }
@@ -542,6 +555,7 @@ export class GruppenDienst {
     if (wahl) {
       requireModule(wahl.spiel);
       delete gruppe.arena;
+      delete gruppe.ziel;
       gruppe.modus = { ...wahl, auffuellen };
     }
     const modus = { ...gruppe.modus };
@@ -886,11 +900,11 @@ export class GruppenDienst {
     }
   }
 
-  /** Sitzt er am Tisch, den die Gruppe gestartet hat, und die Partie ist jung genug? */
+  /** Sitzt er am Tisch oder ist er auf der Spielseite, wohin die Gruppe gestartet ist, und die Partie ist jung genug? */
   private amGruppentisch(gruppe: Gruppe, kontoId: string, jetzt: number): boolean {
     if (gruppe.arenaStart?.sitze.has(kontoId) && jetzt - gruppe.arenaStart.am <= SPIEL_SCHONFRIST_MS) return true;
-    const t = gruppe.tisch;
-    return !!t && t.teilnehmer.includes(kontoId) && jetzt - t.am <= SPIEL_SCHONFRIST_MS;
+    // Auf /raid/ und /schuhkarton fragt niemand nach der Gruppe; ohne das löste sie sich mitten in der Runde auf.
+    return [gruppe.tisch, gruppe.ausflug].some((t) => !!t && t.teilnehmer.includes(kontoId) && jetzt - t.am <= SPIEL_SCHONFRIST_MS);
   }
 
   private aufraeumen(): void {

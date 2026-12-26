@@ -78,7 +78,7 @@ export default {
   'sg.meldung.duNichtBereit': 'Nicht mehr bereit',
   'sg.meldung.zuViele.eins': '{spiel}: höchstens {n} Spieler — anderen Modus wählen',
   'sg.meldung.zuViele.mehr': '{spiel}: höchstens {n} Spieler — anderen Modus wählen',
-  'sg.meldung.raidStart': 'Der Raid konnte nicht starten. Bitte prüfe die Verbindung.',
+  'sg.meldung.zielStart': '{spiel} konnte nicht starten. Bitte prüfe die Verbindung.',
   'sg.meldung.golfStart': 'Der Golfkurs konnte nicht geöffnet werden.',
   'sg.meldung.serverFehlt': 'Für diesen Tisch wird eine Verbindung zum lokalen Spielserver benötigt.',
   'sg.meldung.mehrkampfStart': 'Der Mehrkampf konnte nicht starten. Bitte versuche es erneut.',

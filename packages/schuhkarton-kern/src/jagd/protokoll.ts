@@ -20,6 +20,8 @@ export const CODE_ZEICHEN = '23456789ABCDEFGHJKMNPQRSTVWXYZ';
 export const CODE_LAENGE = 6;
 export const CODE_MUSTER = new RegExp(`^[${CODE_ZEICHEN}]{${CODE_LAENGE}}$`);
 export const SCHLUESSEL_MUSTER = /^[a-f0-9]{48}$/;
+/** Gruppe der Startseite und Nummer ihres Starts: gleiche Kennung, gleicher Raum. Nur die Mitglieder kennen sie. */
+export const GRUPPE_MUSTER = /^[a-f0-9-]{36}\.\d{1,9}$/;
 export const NAME_LAENGE = 20;
 
 export type Plaetze = 2 | 3 | 4;
@@ -29,6 +31,8 @@ export type AlienWahl = 'zufall' | 'bot' | (string & {});
 export type AnServer =
   | { t: 'neu'; v: number; name: string; plaetze: Plaetze }
   | { t: 'beitreten'; v: number; name: string; code: string }
+  /** Mit der Gruppe von der Startseite: Wer zuerst da ist, macht den Raum auf; `chef` führt die Gruppe und wird Gastgeber. */
+  | { t: 'gruppe'; v: number; name: string; gruppe: string; chef: boolean }
   /** Wiederkommen auf den eigenen Platz. */
   | { t: 'weiter'; v: number; code: string; schluessel: string }
   | { t: 'plaetze'; plaetze: Plaetze }

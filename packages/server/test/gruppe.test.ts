@@ -140,6 +140,65 @@ test('Göttingen Raid als Gruppenwahl: alle sehen das Ziel, der Start schickt al
   assert.equal(skat.ziel, undefined);
 });
 
+test('Schuhkarton als Gruppenwahl: Die Gruppe bleibt nicht auf Golf stehen, und der Start schickt alle hin (26.12.2026)', async (t) => {
+  const a = await setup();
+  t.after(() => a.close());
+  const { code } = (await a.rufe(a.anna, 'POST', '/api/gruppe/code')).json() as { code: string };
+  await a.rufe(a.bert, 'POST', `/api/gruppe/beitreten/${code}`);
+  assert.equal((await a.rufe(a.bert, 'PUT', '/api/gruppe/ziel', { ziel: 'schuhkarton' })).statusCode, 403);
+  // Eine alte Raid-Wahl hängt dem Schuhkarton keine Teamgröße an.
+  await a.rufe(a.anna, 'PUT', '/api/gruppe/ziel', { ziel: 'raid', teamgroesse: 'duo' });
+  const gewaehlt = (await a.rufe(a.anna, 'PUT', '/api/gruppe/ziel', { ziel: 'schuhkarton' })).json() as GruppenSicht;
+  assert.deepEqual([gewaehlt.ziel, gewaehlt.teamgroesse, gewaehlt.ausflug], ['schuhkarton', undefined, undefined]);
+  assert.equal(((await a.rufe(a.bert, 'GET', '/api/gruppe')).json() as Abruf).gruppe?.ziel, 'schuhkarton');
+
+  const los = (await a.rufe(a.anna, 'PUT', '/api/gruppe/ziel', { ziel: 'schuhkarton', los: true })).json() as GruppenSicht;
+  const beiBert = (await a.rufe(a.bert, 'GET', '/api/gruppe')).json() as Abruf;
+  assert.equal(los.ausflug?.ziel, 'schuhkarton');
+  assert.deepEqual(beiBert.gruppe?.ausflug, los.ausflug, 'Bert bekommt denselben Start');
+});
+
+test('Schuhkarton hat vier Plätze: zu fünft lehnt der Server ihn ab, statt einen vor der Tür zu lassen', async (t) => {
+  const a = await setup();
+  t.after(() => a.close());
+  const { code } = (await a.rufe(a.anna, 'POST', '/api/gruppe/code')).json() as { code: string };
+  for (const wer of [a.bert, a.cara]) await a.rufe(wer, 'POST', `/api/gruppe/beitreten/${code}`);
+  const dazu = async (name: string) => {
+    const { accountId } = await createVerifiedAccount(a.ctx, name);
+    const token = await createSession(a.ctx.auth, accountId);
+    assert.equal((await a.rufe({ kopf: { authorization: `Bearer ${token}` } }, 'POST', `/api/gruppe/beitreten/${code}`)).statusCode, 200);
+  };
+  await dazu('Dora');
+  assert.equal((await a.rufe(a.anna, 'PUT', '/api/gruppe/ziel', { ziel: 'schuhkarton' })).statusCode, 200);
+  await dazu('Emil');
+  const los = await a.rufe(a.anna, 'PUT', '/api/gruppe/ziel', { ziel: 'schuhkarton', los: true });
+  assert.equal(los.statusCode, 400);
+  assert.match(los.body, /gruppeZuGross/);
+});
+
+test('Die Einladung nennt das Spiel mit eigener Seite, nicht die Golf-Vorgabe dahinter', async (t) => {
+  const a = await setup();
+  t.after(() => a.close());
+  await befreunden(a, a.anna, a.bert);
+  await a.rufe(a.anna, 'PUT', '/api/gruppe/ziel', { ziel: 'schuhkarton' });
+  assert.equal((await a.rufe(a.anna, 'POST', `/api/gruppe/einladen/${a.bert.id}`)).statusCode, 200);
+  assert.equal(((await a.rufe(a.bert, 'GET', '/api/gruppe')).json() as Abruf).einladungen[0]?.modus, 'schuhkarton');
+});
+
+test('Wer mit der Gruppe auf der Spielseite ist, fragt dort nicht nach und bleibt trotzdem in der Gruppe', async (t) => {
+  const a = await setup();
+  t.after(() => a.close());
+  const { code } = (await a.rufe(a.anna, 'POST', '/api/gruppe/code')).json() as { code: string };
+  await a.rufe(a.bert, 'POST', `/api/gruppe/beitreten/${code}`);
+  await a.rufe(a.anna, 'PUT', '/api/gruppe/ziel', { ziel: 'schuhkarton', los: true });
+  // Cara kommt erst danach dazu und ist nicht mitgegangen: Für sie gilt die Schonfrist nicht.
+  a.spule(61_000);
+  await a.rufe(a.cara, 'POST', `/api/gruppe/beitreten/${code}`);
+  a.spule(ABGANG_MS + 1_000);
+  const stand = (await a.rufe(a.anna, 'GET', '/api/gruppe')).json() as Abruf;
+  assert.deepEqual(stand.gruppe?.mitglieder.map((m) => m.name), ['Anna', 'Bert']);
+});
+
 test('wer lange nicht nachfragt, fällt aus der Gruppe', async (t) => {
   const a = await setup();
   t.after(() => a.close());

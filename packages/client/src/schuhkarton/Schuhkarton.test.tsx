@@ -1,6 +1,6 @@
-import type { AnClient, AnServer, Lobby } from '@brauweg/schuhkarton-kern/jagd/protokoll';
+import { PROTOKOLL, type AnClient, type AnServer, type Lobby } from '@brauweg/schuhkarton-kern/jagd/protokoll';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '../api';
@@ -73,6 +73,39 @@ describe('Eingang', () => {
 
   it('verzeiht Kleinbuchstaben und Leerzeichen im Code', () => {
     expect(saubererCode(' abc 234x9')).toBe('ABC234');
+  });
+});
+
+describe('Mit der Gruppe', () => {
+  const GRUPPE = '0b7f3a52-6a55-4c0e-9d0a-2f1f6f0c1d11.7';
+
+  it('geht ohne Zutun in den Raum der Gruppe, auch wenn das Gerät noch einen alten Platz kennt', async () => {
+    sessionStorage.setItem('schuhkarton', JSON.stringify({ code: 'XYZ789', schluessel: 'b'.repeat(48) }));
+    history.replaceState(null, '', `/schuhkarton?gruppe=${GRUPPE}&chef=1`);
+    Leitung.letzte = null;
+    render(<Schuhkarton />);
+    expect(screen.queryByRole('button', { name: 'Sofort spielen' })).toBeNull();
+    await waitFor(() => expect(Leitung.letzte).not.toBeNull());
+    act(() => Leitung.letzte!.onopen!());
+    expect(Leitung.letzte!.gesendet).toEqual([{ t: 'gruppe', v: PROTOKOLL, name: 'Bo', gruppe: GRUPPE, chef: true }]);
+    sag({ t: 'zugang', code: 'ABC234', schluessel: 'a'.repeat(48), ich: 'p1' });
+    sag(lobby());
+    expect(screen.getByRole('button', { name: 'Los gehts' })).toBeInTheDocument();
+    // Neu laden soll auf den eigenen Platz führen, nicht ein zweites Mal in den Raum.
+    expect(location.search).toBe('?raum=ABC234');
+  });
+
+  it('zeigt den Eingang mit dem Grund, wenn der Raum der Gruppe schon spielt', async () => {
+    history.replaceState(null, '', `/schuhkarton?gruppe=${GRUPPE}`);
+    Leitung.letzte = null;
+    render(<Schuhkarton />);
+    await waitFor(() => expect(Leitung.letzte).not.toBeNull());
+    act(() => Leitung.letzte!.onopen!());
+    expect(Leitung.letzte!.gesendet[0]).toMatchObject({ t: 'gruppe', chef: false });
+    sag({ t: 'fehler', grund: 'laeuftSchon', fatal: true });
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Sofort spielen' })).toBeEnabled();
+    expect(location.search).toBe('');
   });
 });
 

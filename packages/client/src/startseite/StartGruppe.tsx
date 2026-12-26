@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
-import { api, ApiError, gruppeApi, spielartenApi, type GruppenFreund, type Me } from '../api';
+import { api, ApiError, gruppeApi, spielartenApi, type GruppenFreund, type Gruppenziel, type Me, type RaidTeamgroesse } from '../api';
 import { heimspiele } from './heimspiele';
 import { einzelVon, einzelKennung, einzelName, EINZELSPIELE } from '../minispiele/partykiste/einzelspiele';
 import { bekannteSpielarten, spielartName, spielartText } from '../spielarten/SpielartKarten';
@@ -32,7 +32,7 @@ import type { Teil } from './lobby';
 import { inApp, mitEdelsteinen } from '../laufzeit';
 import { imUmfang } from '../umfang';
 import { lernTitel, type LernSpiel, hatLernpfad } from '../lernen/spiele';
-import { BEISPIEL_FREUNDE, EMOTES, GRUPPE_MAX, MODI, RAID_TEAMS, raidTeam, passtZu, plaetzeFuer, podestPlaetze, podestPlus, portraitVon, type Emote, type Figur, type Freund, type Modus } from './lobby';
+import { BEISPIEL_FREUNDE, EMOTES, GRUPPE_MAX, MODI, RAID_TEAMS, gruppenziel, raidTeam, passtZu, plaetzeFuer, podestPlaetze, podestPlus, portraitVon, type Emote, type Figur, type Freund, type Modus } from './lobby';
 
 import './startgruppe.css';
 import './kistenregal.css';
@@ -517,8 +517,8 @@ export function StartGruppe({
   // In der echten Gruppe gilt der bestätigte Gruppenmodus — für alle, auch für den, der gerade die Führung übernommen hat.
   const reise = allein && ichFuehre && modus.spiel === 'golf' && modus.reise === true;
   const eigenerEinstieg = reise || allein && ichFuehre && katalog.some(m => m.spiel === modus.spiel && m.ziel && m.kategorie !== 'arena');
-  // Göttingen Raid als Gruppenwahl (g.ziel) gilt für alle in der Gruppe (12.12.2026), samt Teamgröße (20.12.2026).
-  const gewuenscht = istEcht && g && g.ziel ? { spiel: g.ziel, art: g.teamgroesse ?? (modus.spiel === 'raid' ? modus.art : undefined) } : istEcht && g && !eigenerEinstieg ? { spiel: g.arena ?? g.modus.spiel, art: g.arena ? undefined : g.modus.art ?? undefined, config: g.arena ? undefined : g.modus.config, sitze: g.arena ? undefined : g.modus.sitze, runden: g.arena ? undefined : g.modus.runden } : modus;
+  // Ein Spiel mit eigener Seite als Gruppenwahl (g.ziel) gilt für alle in der Gruppe (12.12.2026), beim Raid samt Teamgröße (20.12.2026).
+  const gewuenscht = istEcht && g && g.ziel ? { spiel: g.ziel, art: g.ziel === 'raid' ? g.teamgroesse ?? (modus.spiel === 'raid' ? modus.art : undefined) : undefined } : istEcht && g && !eigenerEinstieg ? { spiel: g.arena ?? g.modus.spiel, art: g.arena ? undefined : g.modus.art ?? undefined, config: g.arena ? undefined : g.modus.config, sitze: g.arena ? undefined : g.modus.sitze, runden: g.arena ? undefined : g.modus.runden } : modus;
   // Dezember-Kalender (App): Ein Modus, dessen Türchen noch zu ist, gibt es nicht —
   // dann der erste, den es gibt (am 1.12. Doppelkopf). Der Server sperrt den Start sonst.
   const gewaehlt = katalog.find(m => m.spiel === gewuenscht.spiel) ?? katalog[0] ?? MODI[0]!;
@@ -551,41 +551,46 @@ export function StartGruppe({
    */
   const uebertragenFuer = useRef<string | null>(null);
   const gruppenId = g?.id ?? null;
-  const serverVorgabe = !!g && !g.arena && g.modus.spiel === 'golf' && g.modus.art === null && g.modus.config === undefined;
+  const serverVorgabe = !!g && !g.arena && !g.ziel && g.modus.spiel === 'golf' && g.modus.art === null && g.modus.config === undefined;
   useEffect(() => {
     if (!istEcht || !gruppenId || !ichFuehre || !serverVorgabe || uebertragenFuer.current === gruppenId) return;
     uebertragenFuer.current = gruppenId;
     const option = katalog.find((k) => k.spiel === modus.spiel);
-    // Eigene Einstiege (Kart, Reise …) sind kein Gruppenmodus; dann bleibt es bei der Vorgabe.
-    if (!option || (option.ziel && option.kategorie !== 'arena')) return;
+    const ziel = gruppenziel(modus.spiel);
+    // Andere eigene Einstiege (Browort, Reise …) sind für einen allein; dann bleibt es bei der Vorgabe.
+    if (!option || (option.ziel && option.kategorie !== 'arena' && !ziel)) return;
     const fuellen = auffuellenWahl ?? undefined;
-    const senden = option.kategorie === 'arena'
+    const senden = ziel ? gruppeApi.ziel(ziel, false, zielTeam(ziel, modus.art)) : option.kategorie === 'arena'
       ? gruppeApi.arena(modus.spiel, fuellen === 'keine' || fuellen === undefined ? 'bots' : fuellen)
       : gruppeApi.modus(modus.spiel, modus.art ?? null, modus.config, fuellen, modus.sitze, modus.runden);
     senden.then((stand) => { if (echt.abruf) echt.setze({ ...echt.abruf, gruppe: stand }); }).catch(() => undefined);
   }, [istEcht, gruppenId, ichFuehre, serverVorgabe]);
   const kapazitaet = Math.min(GRUPPE_MAX, gewaehlt.max);
   /*
-   * Göttingen Raid mit der Gruppe (12.12.2026): Startet, wer führt, kommt mit
-   * der Sicht ein neuer `ausflug` — jedes Mitglied geht mit der Gruppenkennung
-   * auf /raid/ und landet dort im selben Team. Jede Nummer nur einmal (zurück
-   * in der Lobby soll es nicht gleich wieder losgehen).
+   * Spiel mit eigener Seite für die Gruppe (Göttingen Raid 12.12.2026, Schuhkarton
+   * 26.12.2026): Startet, wer führt, kommt mit der Sicht ein neuer `ausflug` — jedes
+   * Mitglied geht mit der Gruppenkennung auf die Seite und landet dort im selben Team
+   * oder Raum. Jede Nummer nur einmal (zurück in der Lobby soll es nicht gleich wieder
+   * losgehen).
    */
-  const ausflugNr = istEcht && g?.ausflug?.ziel === 'raid' ? g.ausflug.nr : null;
+  const ausflugZiel = istEcht && g?.ausflug ? gruppenziel(g.ausflug.ziel) : null;
+  const ausflugNr = ausflugZiel ? g!.ausflug!.nr : null;
   // Die Größe gilt, mit der gestartet wurde — nicht, was danach im Blatt steht.
   const ausflugTeam = raidTeam(g?.ausflug?.teamgroesse ?? g?.teamgroesse);
   const meinName = mitglieder.find((m) => m.ich)?.name;
   const meineFigur = mitglieder.find((m) => m.ich)?.figur;
   useEffect(() => {
-    if (ausflugNr == null || !gruppenId) return;
-    const schluessel = `raid-ausflug:${gruppenId}:${ausflugNr}`;
+    if (ausflugNr == null || !ausflugZiel || !gruppenId) return;
+    const schluessel = `${ausflugZiel}-ausflug:${gruppenId}:${ausflugNr}`;
     try {
       if (sessionStorage.getItem(schluessel)) return;
       sessionStorage.setItem(schluessel, '1');
     } catch { /* ohne Speicher trotzdem los */ }
-    window.location.assign(raidAdresse(gruppenId, meinName, meineFigur, ausflugTeam));
-    // Die Teamgröße zählt nur beim Aufbruch, deshalb nicht in den Abhängigkeiten
-  }, [ausflugNr, gruppenId, meinName, meineFigur]);
+    window.location.assign(ausflugZiel === 'raid'
+      ? raidAdresse(gruppenId, meinName, meineFigur, ausflugTeam)
+      : schuhkartonAdresse(gruppenId, ausflugNr, ichFuehre));
+    // Teamgröße und Führung zählen nur beim Aufbruch, deshalb nicht in den Abhängigkeiten
+  }, [ausflugZiel, ausflugNr, gruppenId, meinName, meineFigur]);
   // Einladen geht immer bis zur vollen Gruppe, auch wenn das gewählte Spiel
   // weniger Plätze hat (Robin, 05.12.2026: „müsste trotzdem einladen können,
   // nur dann das Spiel ändern müssen“) — `passt.art === 'zuviel'` öffnet vor
@@ -697,12 +702,13 @@ export function StartGruppe({
       setBlatt('modus');
       return;
     }
-    // Göttingen Raid mit der Gruppe: der Server schickt alle Mitglieder hin (Sicht `ausflug`), siehe Effekt unten.
-    if (istEcht && g && gewaehlt.spiel === 'raid' && !allein) {
+    // Spiel mit eigener Seite und Gruppe: der Server schickt alle Mitglieder hin (Sicht `ausflug`), siehe Effekt oben.
+    const ziel = gruppenziel(gewaehlt.spiel);
+    if (istEcht && g && ziel && !allein) {
       setBeschaeftigt(true);
-      void gruppeApi.ziel('raid', true, raidTeam(sichtModus.art))
+      void gruppeApi.ziel(ziel, true, zielTeam(ziel, sichtModus.art))
         .then((stand) => { if (echt.abruf) echt.setze({ ...echt.abruf, gruppe: stand }); })
-        .catch((e) => melde(e instanceof ApiError ? t(e.problems?.[0]?.messageKey ?? e.messageKey) : t('sg.meldung.raidStart')))
+        .catch((e) => melde(e instanceof ApiError ? t(e.problems?.[0]?.messageKey ?? e.messageKey) : tf('sg.meldung.zielStart', { spiel: gewaehlt.name })))
         .finally(() => setBeschaeftigt(false));
       return;
     }
@@ -1128,9 +1134,10 @@ export function StartGruppe({
             setBeschaeftigt(true);
             try {
               const option = katalog.find(k => k.spiel === m.spiel);
-              // Raid als Gruppenwahl beim Server merken (sieht dann jeder in der Gruppe); eine andere Wahl hebt sie auf.
-              if (istEcht && m.spiel === 'raid') {
-                const stand = await gruppeApi.ziel('raid', false, raidTeam(m.art));
+              // Spiel mit eigener Seite als Gruppenwahl beim Server merken (sieht dann jeder in der Gruppe); eine andere Wahl hebt sie auf.
+              const ziel = gruppenziel(m.spiel);
+              if (istEcht && ziel) {
+                const stand = await gruppeApi.ziel(ziel, false, zielTeam(ziel, m.art));
                 if (echt.abruf) echt.setze({...echt.abruf, gruppe: stand});
               } else if (istEcht && g?.ziel && option?.ziel && option.kategorie !== 'arena') {
                 const stand = await gruppeApi.ziel(null);
@@ -1936,6 +1943,12 @@ function FreundZeile({
     </div>
   );
 }
+
+/** Nur der Raid kennt Teams. */
+const zielTeam = (ziel: Gruppenziel, art: string | undefined): RaidTeamgroesse | undefined => (ziel === 'raid' ? raidTeam(art) : undefined);
+
+/** Schuhkarton für eine Gruppe: gleiche Kennung = gleicher Raum; `chef` wird dort Gastgeber. Den Namen kennt die Seite selbst. */
+const schuhkartonAdresse = (gruppe: string, nr: number, chef: boolean): string => `/schuhkarton?gruppe=${gruppe}.${nr}${chef ? '&chef=1' : ''}`;
 
 /** Figuren, die der Raid als Modell hat (packages/client/public/raid/modelle); andere spielen als Kuh. */
 const RAID_FIGUREN: readonly string[] = ['kuh', 'basis', 'astronaut', 'lebkuchen', 'rennfahrer', 'weihnacht'];

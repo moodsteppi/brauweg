@@ -289,6 +289,36 @@ test('Ist das Alien weg, geht über seine Leitung nichts aus dem Haus; der Mensc
   assert.equal(ben.stand.sicht!.menschen.length, 1);
 });
 
+test('Eine Gruppe landet ohne Code im selben Raum; wer sie führt, ist Gastgeber, und der Raum wächst mit', async (t) => {
+  const { verbinden, innen } = await aufbau(t);
+  const gruppe = '0b7f3a52-6a55-4c0e-9d0a-2f1f6f0c1d11.7';
+  const komm = async (name: string, chef = false, wohin = gruppe) => {
+    const l = await verbinden();
+    l.senden({ t: 'gruppe', v, name, gruppe: wohin, chef });
+    return { l, zugang: await l.warte('zugang') };
+  };
+  // Der Chef lädt langsamer als Ben: Das Startrecht hängt trotzdem nicht daran, wer zuerst da ist.
+  const ben = await komm('Ben');
+  const anna = await komm('Anna', true);
+  assert.equal(anna.zugang.code, ben.zugang.code);
+  const { lobby } = await ben.l.warte('lobby', (n) => n.lobby.leute.length === 2);
+  assert.deepEqual([lobby.gastgeber, lobby.plaetze], [anna.zugang.ich, 3]);
+  await komm('Cara');
+  await komm('Dora');
+  assert.equal((await ben.l.warte('lobby', (n) => n.lobby.leute.length === 4)).lobby.plaetze, 4);
+  const emil = await verbinden();
+  emil.senden({ t: 'gruppe', v, name: 'Emil', gruppe, chef: false });
+  assert.equal((await emil.warte('fehler')).grund, 'voll');
+  // Der nächste Start der Gruppe ist ein neuer Raum: Im alten sitzt vielleicht noch jemand im Ergebnis.
+  assert.notEqual((await komm('Anna', true, gruppe.replace('.7', '.8'))).zugang.code, anna.zugang.code);
+  assert.equal(innen.raeume.size, 2);
+  for (const falsch of ['', 'x', gruppe + '1234567890', 7, null]) {
+    const l = await verbinden();
+    l.senden({ t: 'gruppe', v, name: 'X', gruppe: falsch as string, chef: true });
+    assert.equal((await l.warte('fehler')).grund, 'ungueltig');
+  }
+});
+
 test('Fremde Herkunft wird abgewiesen, und je Adresse gibt es höchstens 20 Leitungen', async (t) => {
   const { adresse, verbinden } = await aufbau(t);
   const status = (origin?: string): Promise<number> => new Promise((r) => {

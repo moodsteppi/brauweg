@@ -16,7 +16,7 @@
  */
 
 import { pinguinNeu } from './pinguin-schalter';
-import type { RaidTeamgroesse } from '../api';
+import type { Gruppenziel, RaidTeamgroesse } from '../api';
 import { t } from '../i18n';
 import { tf, tn } from '../i18n/einsetzen';
 
@@ -254,6 +254,15 @@ export const RAID_TEAMS: readonly { id: RaidTeamgroesse; name: string }[] = [
   { id: 'trio', get name() { return t('sg.team.trio'); } },
   { id: 'squad', get name() { return t('sg.team.squad'); } },
 ];
+
+/**
+ * Spiele mit eigener Seite (`ziel`), die die ganze Gruppe öffnen kann. Ein Spiel mit eigener Seite für mehr als
+ * einen gehört hierher (und in `GRUPPENZIELE` beim Server): Sonst erfährt die Gruppe von der Wahl nichts, zeigt
+ * weiter den Modus davor und startet ihn auch — so blieb sie bei Schuhkarton auf Golf (26.12.2026).
+ */
+export function gruppenziel(spiel: string): Gruppenziel | null {
+  return spiel === 'raid' || spiel === 'schuhkarton' ? spiel : null;
+}
 
 /** Gültige Teamgröße oder die Vorgabe Squad (vier je Team, wie vor dem 20.12.2026). */
 export function raidTeam(art: string | null | undefined): RaidTeamgroesse {

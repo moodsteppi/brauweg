@@ -29,13 +29,13 @@ import type { Db } from '../db/types.js';
 import { entitlementsFor } from '../entitlements.js';
 import { kalenderErlaubt, kalenderGilt } from '../kalender.js';
 import type { ArenaReservieren } from '../gruppe/dienst.js';
-import { forbidden } from '../errors.js';
+import { forbidden, notFound } from '../errors.js';
 import { registry, requireSpielbar, type Plattform } from '../games/registry.js';
-import { EMOTES, GruppenDienst, ZUBEHOER_PLAETZE, aussehenAus } from '../gruppe/dienst.js';
+import { EMOTES, GRUPPENZIELE, GruppenDienst, ZUBEHOER_PLAETZE, aussehenAus } from '../gruppe/dienst.js';
 import type { PartyRuntime } from '../runtime/party.js';
 import type { Vermittlung } from '../suche/vermittlung.js';
 import { darfBenutzen } from '../tischware.js';
-import type { Umfang } from '../umfang.js';
+import { imUmfang, type Umfang } from '../umfang.js';
 
 type Grenze = { max: number; timeWindow: string };
 
@@ -161,11 +161,12 @@ export function gruppenRouten(app: FastifyInstance, deps: GruppenRoutenDeps): Gr
     return reply.send(dienst.arenaWaehlen(k.id, k.name, spiel, auffuellen));
   });
 
-  // Spiel mit eigener Seite (Göttingen Raid) für die Gruppe wählen bzw. mit `los` alle hinschicken (12.12.2026).
+  // Spiel mit eigener Seite (Göttingen Raid, Schuhkarton) für die Gruppe wählen bzw. mit `los` alle hinschicken (12.12.2026).
   app.put('/api/gruppe/ziel', schreiben, async (request, reply) => {
     const k = await konto(request);
-    const { ziel, los, teamgroesse } = z.object({ ziel: z.enum(['raid']).nullable(), los: z.boolean().optional(),
+    const { ziel, los, teamgroesse } = z.object({ ziel: z.enum(GRUPPENZIELE).nullable(), los: z.boolean().optional(),
       teamgroesse: z.enum(['solo', 'duo', 'trio', 'squad']).optional() }).parse(request.body);
+    if (ziel && !imUmfang(deps.umfang, ziel)) throw notFound('nichtImUmfang');
     return reply.send(dienst.zielWaehlen(k.id, k.name, ziel, los === true, teamgroesse));
   });
 
