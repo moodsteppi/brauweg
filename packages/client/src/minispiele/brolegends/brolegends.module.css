@@ -721,12 +721,21 @@
 }
 
 /* ---- Leben ---- */
+/* Rahmen um Engelruf, Abbrechen, Meisterstücke und Leben: nur im Handy-Querformat eine Kiste (Ende der Datei). */
+.mitte {
+  display: contents;
+}
+/*
+ * Mittig, aber nie über dem Angriffsknopf (92 px, dazu 8 px Luft): Brechen die Marken um, wächst der Block nach oben
+ * neben den Knopf und verdeckte dort „HALTEN". Auf breiteren Geräten gewinnt immer die Mitte.
+ */
 .leben {
+  --breite: min(64vw, 330px);
   position: absolute;
-  left: 50%;
+  left: min(50%, calc(100% - max(18px, env(safe-area-inset-right)) - 100px - var(--breite) / 2));
   bottom: max(10px, env(safe-area-inset-bottom));
   transform: translateX(-50%);
-  width: min(64vw, 330px);
+  width: var(--breite);
   display: grid;
   grid-template-columns: auto 1fr;
   align-items: center;
@@ -1321,6 +1330,7 @@
   cursor: pointer;
 }
 .spiel[data-rechner] .leben {
+  left: 50%;
   width: 420px;
 }
 .spiel[data-rechner] .pfadknopf,
@@ -1535,4 +1545,164 @@
 }
 .spiel[data-rechner] .engelruf {
   cursor: pointer;
+}
+
+/*
+ * ---- Handy im Querformat ----
+ * Bei 375 px Höhe reichte der Knopfblock (2 × 2 über dem Angriff) bis unter den oberen Rand, mitten durch die
+ * Minikarte, und der Engelruf lag auf der Gegnerkarte. Hier stehen die Knöpfe um den Angriff herum: die Ult darüber,
+ * die anderen drei als Säule links daneben — gleich groß wie hochkant, nur anders gestellt. Kopf und Karten rücken
+ * zusammen.
+ *
+ * Rechts, von unten: Angriff 92, Luft und Rangpunkte 15, Ult 74, das „+" ragt 11 darüber = 192 über `--unten`. Erst
+ * darüber darf die Minikarte anfangen. Links von der Säule ist ab `--rechts` + 210 alles frei für Kopf und Mitte.
+ *
+ * `:not([data-rechner])`: Ein niedriges Fenster am Rechner behält seine eigene Leiste.
+ */
+@media (orientation: landscape) and (max-height: 560px) {
+  .spiel:not([data-rechner]) {
+    --oben: max(8px, env(safe-area-inset-top));
+    --unten: max(10px, env(safe-area-inset-bottom));
+    --links: max(10px, env(safe-area-inset-left));
+    --rechts: max(18px, env(safe-area-inset-right));
+  }
+  .spiel:not([data-rechner]) .mini {
+    /* !important: Die Maße stehen am Element (Spielbild.tsx, `MINI_B`). */
+    width: auto !important;
+    height: clamp(84px, calc(100% - var(--oben) - var(--unten) - 200px), 152px) !important;
+    aspect-ratio: 3 / 4;
+  }
+
+  /* Kopf, Gegnerkarte und Ansagen: zwischen den Knöpfen links und der Säule rechts. */
+  .spiel:not([data-rechner]) :is(.kopf, .gegner, .ansagen) {
+    left: calc(var(--links) + 100px);
+    right: calc(var(--rechts) + 218px);
+  }
+  .spiel:not([data-rechner]) .kopf {
+    padding: 3px 10px;
+  }
+  .spiel:not([data-rechner]) .seite b {
+    font-size: 22px;
+  }
+  .spiel:not([data-rechner]) .gegner {
+    top: calc(var(--oben) + 48px);
+  }
+  /* Zwei Gegner untereinander: breiter, wo Platz ist, und kleiner gezeichnet — sonst reichte die Karte bis zum Leben. */
+  .spiel:not([data-rechner]) .gegner[data-vier] {
+    max-width: 460px;
+  }
+  .spiel:not([data-rechner]) .gegner[data-vier] .gegnerblock {
+    zoom: 0.8;
+  }
+  .spiel:not([data-rechner]) .ansagen {
+    top: calc(var(--oben) + 140px);
+  }
+
+  /* Links rücken die Knöpfe nach oben, weg vom Stick; schmal genug, dass sie auch pulsierend neben der Karte bleiben. */
+  .spiel:not([data-rechner]) .pfadknopf {
+    top: calc(var(--oben) + 42px);
+    max-width: 88px;
+    line-height: 1.1;
+  }
+  .spiel:not([data-rechner]) .ladenknopf {
+    top: calc(var(--oben) + 92px);
+  }
+  .spiel:not([data-rechner]) .postenknopf {
+    top: calc(var(--oben) + 134px);
+  }
+  .spiel:not([data-rechner]) .stufenruf {
+    top: calc(var(--oben) + 190px);
+  }
+
+  .spiel:not([data-rechner]) .angriff {
+    right: var(--rechts);
+    bottom: var(--unten);
+  }
+  /* Der Block löst sich auf: Jeder Platz steht für sich, gemessen von der Ecke des Angriffs. */
+  .spiel:not([data-rechner]) .plaetze {
+    display: contents;
+  }
+  .spiel:not([data-rechner]) .platz {
+    position: absolute;
+    right: calc(var(--rechts) + 118px);
+  }
+  .spiel:not([data-rechner]) .platz[data-platz='0'] {
+    bottom: calc(var(--unten) + 4px);
+  }
+  .spiel:not([data-rechner]) .platz[data-platz='1'] {
+    bottom: calc(var(--unten) + 90px);
+  }
+  .spiel:not([data-rechner]) .platz[data-platz='2'] {
+    bottom: calc(var(--unten) + 176px);
+  }
+  .spiel:not([data-rechner]) .platz[data-platz='3'] {
+    right: calc(var(--rechts) + 9px);
+    bottom: calc(var(--unten) + 107px);
+  }
+
+  /* Die Mitte stapelt sich von unten: Leben, Meisterstücke, darüber der Engelruf oder Abbrechen. */
+  .spiel:not([data-rechner]) .mitte {
+    position: absolute;
+    left: calc(var(--links) + 152px);
+    right: calc(var(--rechts) + 212px);
+    bottom: max(6px, env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    pointer-events: none;
+    z-index: 3;
+  }
+  .spiel:not([data-rechner]) .mitte :is(.tot, .stuecke, .engelruf, .abbruch, .leben) {
+    position: relative;
+    inset: auto;
+    transform: none;
+  }
+  .spiel:not([data-rechner]) .mitte > * {
+    flex: none;
+  }
+  .spiel:not([data-rechner]) .mitte button {
+    pointer-events: auto;
+  }
+  .spiel:not([data-rechner]) :is(.tot, .engelruf, .abbruch) {
+    order: -1;
+  }
+  .spiel:not([data-rechner]) .engelruf {
+    animation-name: engelpulsQuer;
+  }
+  .spiel:not([data-rechner]) .leben {
+    width: min(100%, 330px);
+  }
+  /* Eine Zeile Marken weniger ist hier ein Fünftel des freien Bilds. */
+  .spiel:not([data-rechner]) .staerkung {
+    zoom: 0.85;
+  }
+  /*
+   * Viele Marken schöben den Knopf auf die Gegnerkarte. Beim Zielen bleibt ihnen darum eine Zeile, und für die drei
+   * Sekunden des großen Engelrufs treten sie ganz zurück. Die Zustände stehen weiter über dem Pinguin.
+   */
+  .spiel:not([data-rechner]) .mitte[data-ruf] .staerkung {
+    max-height: 24px;
+    overflow: hidden;
+  }
+  .spiel:not([data-rechner]) .mitte[data-ruf='engel'] .staerkung {
+    display: none;
+  }
+
+  /* Der Tod als Zeile im Stapel statt als Kasten auf der Gegnerkarte. */
+  .spiel:not([data-rechner]) .tot {
+    grid-auto-flow: column;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 16px;
+    text-align: left;
+  }
+  .spiel:not([data-rechner]) .tot b {
+    font-size: 30px;
+  }
+}
+@keyframes engelpulsQuer {
+  50% {
+    transform: scale(1.08);
+  }
 }

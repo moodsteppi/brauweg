@@ -24,6 +24,11 @@
  *             `seite=1` zeigt dasselbe von der anderen Seite: als Gegner, mit der roten Ansage. `d=<m>` ist der
  *             Abstand zum Gegner, `sturz=<0–1>` zeigt beim Meteor den Fall nach dem Ausholen.
  *   breit   1 = Rechner-Ansicht (Maus und Tastatur), sonst Handy
+ *   voll    1 = `spiel` im Ernstfall: alle Zustände und Stärkungen, freie Punkte, Wachposten, Gegner mit voller Tasche
+ *   engel   0 = `spiel` ohne Engelruf · tot 1 = `spiel`, während man auf die Rückkehr wartet
+ *   vier    1 = `spiel` zwei gegen zwei (zwei Zeilen in der Gegnerkarte)
+ *   handy   1 = tut so, als hätte das Gerät keine feine Maus. Ob Handy oder Rechner entscheidet das Gerät
+ *           (rechner.ts), nicht die Breite — am Rechner sähe man das Handy im Querformat sonst nie
  *   sprache de oder en (Vorgabe: was das Gerät spricht)
  *   x, z    Ort für `blick` (fx, fz: Ort des Gegners, etwa unter dem Turm), `vor=<s>` lässt die Welt vorher so lange
  *           laufen, `tempo` ist der Zeitraffer (Vorgabe 4); `turm=<0–7>` wählt den Turm für `turm`
@@ -70,6 +75,12 @@ const fall = suche.get('fall') ?? 'draft';
 const sprache = suche.get('sprache');
 if (istSprache(sprache)) setzeSprachwahl(sprache);
 const breit = suche.get('breit') === '1';
+const voll = suche.get('voll') === '1';
+if (suche.get('handy') === '1') {
+  const echt = window.matchMedia.bind(window);
+  // „not all" trifft nie zu: Die Frage nach der feinen Maus bekommt so auf jedem Gerät ein Nein.
+  window.matchMedia = (frage) => echt(frage.includes('pointer: fine') ? 'not all' : frage);
+}
 const nichts = (): void => undefined;
 /** `fall=wirkt`: von welchem Sitz aus geschaut wird (0 = der Werfer, 1 = sein Gegner). */
 const seite = suche.get('seite') === '1' ? 1 : 0;
@@ -80,6 +91,12 @@ const wasAuto = autoPer(autoNr((suche.get('was') ?? 'eis') as Element)) ?? 'eis'
 const w = erzeugeWelt(Number(suche.get('saat') ?? 11), [
   { name: 'Tom', figur: 'basis', bot: false, ...(fall === 'startwahl' ? {} : { auto: fall === 'auto' || fall === 'null' ? wasAuto : ('eis' as Element) }) },
   { name: 'Bot', figur: 'basis', bot: true, ...(fall === 'startwahl' ? {} : { auto: 'feuer' as Element }) },
+  ...(suche.get('vier') === '1'
+    ? [
+        { name: 'Robin', figur: 'basis', bot: true, auto: 'erde' as Element },
+        { name: 'Frostbart', figur: 'basis', bot: true, auto: 'dunkel' as Element },
+      ]
+    : []),
 ]);
 const h = w.helden[0]!;
 const start = startOrt(h.sitz);
@@ -181,7 +198,28 @@ if (fall === 'draft' || fall === 'ult') {
   if (fall === 'spiel') {
     h.aktivAbkling[2] = 47;
     h.hp = 1;
-    h.engelUhr = 2.1;
+    h.engelUhr = suche.get('engel') === '0' ? 0 : 2.1;
+    if (suche.get('tot') === '1') {
+      h.tot = true;
+      h.engelUhr = 0;
+      h.wiederUhr = 12;
+    }
+    if (voll) {
+      h.punkte = 2;
+      h.posten = 2;
+      h.drache = 2;
+      h.yetiUhr = 48;
+      h.kaiserUhr = 31;
+      h.langsam = h.schwach = h.wund = h.brennt = h.geladen = h.kaltUhr = 3.4;
+      for (const b of w.helden) {
+        if (b.team === h.team) continue;
+        b.stufe = 9;
+        b.kit = ['feuerball', 'feuerfeld', 'flammensprung', 'meteor'];
+        b.rang = [3, 2, 2, 1];
+        b.tasche = tasche(['ring', 'frostzepter', 'wildherz', 'felsenpanzer', 'zauberbuch', 'eisenstiefel']);
+        b.langsam = b.wund = b.brennt = 3.4;
+      }
+    }
   }
 } else {
   // Übersicht: drei Eis-Fähigkeiten, die Ult noch frei (Draft unten), gegen einen Dunkel-Bot mit vollem Inventar.

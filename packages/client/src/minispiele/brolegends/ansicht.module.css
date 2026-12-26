@@ -957,6 +957,24 @@
 
 /* ---- Schmal: Handy hoch ---- */
 @media (max-width: 699px) {
+  /*
+   * Name oben, Rangpunkte darunter, Stein und „Rang n" rechts über beide Zeilen. Als umbrechende Reihe rutschte der
+   * Knopf je nach Länge des Namens mal neben, mal unter ihn („Frostschock" bei 360 px).
+   */
+  .zaubertext h4 {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 2px 8px;
+  }
+  .zaubertext h4 > span:first-child {
+    overflow-wrap: anywhere;
+  }
+  .zaubertext h4 > .pips {
+    grid-area: 2 / 1;
+  }
+  .zaubertext h4 > :is(.zauberelement, .punkt) {
+    grid-row: 1 / 3;
+  }
   .hilfe {
     flex-basis: 100%;
     order: 5;
