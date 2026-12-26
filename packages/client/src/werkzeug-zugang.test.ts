@@ -40,6 +40,7 @@ describe('Proben und dev-Werkzeuge', () => {
     'broweggames.de',
     'irgendwas.up.railway.app',
     'staging.brauweg-spielen.de.boese.de',
+    'dev.beispiel.de',
   ])('bleiben auf %s zu, in jeder Schreibweise', async (host) => {
     const { istProbe, isDevFlag } = await lade();
     for (const pfad of ['/probe/manufaktur', '/#/probe/manufaktur', '/?probe=manufaktur']) {
@@ -50,7 +51,7 @@ describe('Proben und dev-Werkzeuge', () => {
     }
   });
 
-  it.each(['staging.brauweg-spielen.de', 'localhost', '127.0.0.1'])('gehen auf %s auf', async (host) => {
+  it.each(['staging.brauweg-spielen.de', 'dev.brauweg-spielen.de', 'localhost', '127.0.0.1'])('gehen auf %s auf', async (host) => {
     const { istProbe, isDevFlag } = await lade();
     for (const pfad of ['/probe/manufaktur', '/#/probe/manufaktur', '/?probe=manufaktur']) {
       expect(istProbe('manufaktur', ort(host, pfad)), pfad).toBe(true);

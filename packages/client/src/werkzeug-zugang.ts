@@ -4,7 +4,8 @@
  * Sie laufen ohne Anmeldung und fragen den Umfang nicht. In der Produktion
  * waren damit Teile erreichbar, die dort nicht freigegeben sind — der
  * Runner, die Tafelrunde-Oberflaeche (Release-Pruefung 27.10.2026). Deshalb
- * gibt es sie nur im Dev-Server, auf staging und auf dem eigenen Rechner.
+ * gibt es sie nur im Dev-Server, auf staging, auf dev und auf dem eigenen
+ * Rechner.
  *
  * **Eine Liste des Erlaubten, nicht des Verbotenen:** Die Produktion hat
  * mehrere Adressen (brauweg-spielen.de und broweggames.de, je mit und ohne
@@ -21,13 +22,10 @@
  * staging.
  */
 import { apiBase } from './laufzeit';
+import { istTestumgebung } from './testumgebung';
 
 /** Der Teil von `window.location`, der hier zaehlt — in Tests nachgestellt. */
 export type Ort = Pick<Location, 'hostname' | 'pathname' | 'search' | 'hash'>;
-
-function testHost(host: string): boolean {
-  return host === 'staging.brauweg-spielen.de' || host === 'localhost' || host === '127.0.0.1';
-}
 
 /**
  * Zuerst zaehlt, woher die SEITE kommt, erst danach der Server der App:
@@ -39,10 +37,10 @@ function testHost(host: string): boolean {
  */
 export function werkzeugeErlaubt(ort: Ort = window.location): boolean {
   if (import.meta.env.DEV) return true;
-  if (testHost(ort.hostname.toLowerCase())) return true;
+  if (istTestumgebung(ort.hostname)) return true;
   if (!apiBase) return false;
   try {
-    return testHost(new URL(apiBase).hostname.toLowerCase());
+    return istTestumgebung(new URL(apiBase).hostname);
   } catch {
     return false;
   }

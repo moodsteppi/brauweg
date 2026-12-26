@@ -24,6 +24,8 @@ describe('pcDownloadAdresse', () => {
   it('gibt auf staging die Staging-Fassung, sonst die echte', () => {
     // Die Produktion kann die PC-Anmeldung erst ab dem nächsten Update-Tag.
     expect(pcDownloadAdresse('staging.brauweg-spielen.de')).toContain('/pc-staging/BroweGGames-Staging-Setup.exe');
+    expect(pcDownloadAdresse('dev.brauweg-spielen.de')).toContain('/pc-staging/');
+    expect(pcDownloadAdresse('dev.beispiel.de')).toContain('/pc-aktuell/');
     expect(pcDownloadAdresse('www.brauweg-spielen.de')).toContain('/pc-aktuell/BroweGGames-Setup.exe');
     expect(pcDownloadAdresse('brauweg-spielen.de')).toContain('/pc-aktuell/');
   });

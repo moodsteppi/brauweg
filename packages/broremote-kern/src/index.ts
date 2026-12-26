@@ -481,7 +481,7 @@ export function einladungLesen(text: string, jetzt = Date.now()): Einladung | nu
     if (!raumkennung(raum) || !geheimnis(schluessel) || !Number.isSafeInteger(bis) || bis <= jetzt || bis > jetzt + EINLADUNG_MS + 60_000) return null;
     if (transport === 'lan' && lokaleAdresse(p.get('a') ?? '')) return { transport, raum, schluessel, bis, adresse: p.get('a')! };
     const lokal = u.protocol === 'http:' && (u.hostname === 'localhost' || u.hostname === '127.0.0.1');
-    const vertraut = u.protocol === 'https:' && ['www.brauweg-spielen.de', 'staging.brauweg-spielen.de'].includes(u.hostname) && !u.port;
+    const vertraut = u.protocol === 'https:' && ['www.brauweg-spielen.de', 'staging.brauweg-spielen.de', 'dev.brauweg-spielen.de'].includes(u.hostname) && !u.port;
     if (transport !== 'relay' || (!lokal && !vertraut)) return null;
     return { transport, raum, schluessel, bis, adresse: `${u.origin.replace(/^http/, 'ws')}/ws/broremote` };
   } catch { return null; }

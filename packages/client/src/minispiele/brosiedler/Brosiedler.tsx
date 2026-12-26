@@ -37,18 +37,18 @@ import {
 import { abgleichen, loescheUeberall, sichere } from './oberflaeche/wolke';
 import stil from './oberflaeche/oberflaeche.module.css';
 import { apiBase } from '../../laufzeit';
+import { istTestAdresse } from '../../testumgebung';
 import { useZeitgeber } from '../../zeitgeber';
 
 /**
- * Nur auf staging (Webseite oder App gegen den staging-Server) und lokal: Im Startmenü steht ein
+ * Nur auf staging und dev (Webseite oder App gegen deren Server) und im Dev-Server: Im Startmenü steht ein
  * Knopf für die Beispielsiedlung. Robin, 05.12.2026: In der Homescreen-App lässt sich kein
  * `?siedlerdemo` an die Adresse hängen. In der Produktion bleibt er weg.
  */
-function aufStaging(): boolean {
+function aufTestumgebung(): boolean {
   if (import.meta.env.DEV) return true;
   try {
-    const host = apiBase ? new URL(apiBase).hostname : window.location.hostname;
-    return host.toLowerCase().startsWith('staging.');
+    return istTestAdresse(apiBase ? new URL(apiBase).hostname : window.location.hostname);
   } catch {
     return false;
   }
@@ -230,7 +230,7 @@ export function Brosiedler({
             }}
             onEinstellungen={() => setEinstellungenOffen(true)}
             onZurueck={onSchliessen}
-            onBeispiel={aufStaging() ? legeBeispiel : undefined}
+            onBeispiel={aufTestumgebung() ? legeBeispiel : undefined}
           />
           {schirm.fehler && <div className={stil.meldungen}><div className={stil.meldung} data-ton="schlecht">{schirm.fehler}</div></div>}
           {!schirm.fehler && demoMeldung && <div className={stil.meldungen}><div className={stil.meldung}>{demoMeldung}</div></div>}
