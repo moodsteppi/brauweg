@@ -1890,6 +1890,7 @@ function bild(dt: number) {
   if (amSteuer && tempo > 2 && Math.abs(s.dreh) < 1e-4) { let dg = kurs - blick.gier; dg = Math.atan2(Math.sin(dg), Math.cos(dg)); blick.gier += dg * Math.min(1, dt * 2.2); }
   luftHinweis(); if (rundebild) rundebild.inDerLuft = (ich.luft ?? 0) > 0;
   andere.zeichnen(dt, { x: kamera.position.x, y: -kamera.position.z });
+  zombies.licht.copy(sonne.position).sub(sonne.target.position).normalize(); zombies.schattenWeit = HANDY || pixelDyn.wert < stufe.pixel - 0.01 ? 55 : 80; // 25.12.: Schatten ferner Zombies (Karte reicht 90 m)
   zombies.zeichnen(animDt, kamera); treffBogenZeichnen();
   for (const q of schussSpuren.splice(0)) q();
   kisten.zeichnen(dt, sichtOrt.x, sichtOrt.y);

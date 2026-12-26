@@ -51,6 +51,9 @@ const saeulenMat = (farbe: number) => new THREE.ShaderMaterial({
 });
 
 const farbe = new THREE.Color();
+/** Dunst je Meter: tags staubig, abends am dichtesten (warme Tiefe in den Straßen), nachts wie bisher. In 40 m bleibt immer über 90 % eines
+ *  Gegners stehen (exp(−(Dichte · Weg)²)) */
+export const nebelDichte = (d: number, glut: number) => THREE.MathUtils.lerp(0.0038, 0.0049, d) + 0.0018 * glut * (1 - d);
 export class Rundebild {
   readonly runde: Ablauf;
   readonly gruppe = new THREE.Group();
@@ -246,7 +249,7 @@ export class Rundebild {
     (this.sterne.material as THREE.PointsMaterial).opacity = Math.max(0, (d - 0.5) * 2);
     this.sterne.position.set(ix, 0, -iy);
     // Sonne und Mond stehen woanders: vor dem Wechsel (d = 0,5) ist das Licht der Sonne aus, danach kommt der Mond
-    L.sonne.intensity = tag ? 4 * (1 - THREE.MathUtils.smoothstep(d, 0.05, 0.5)) : 0.22 * THREE.MathUtils.smoothstep(d, 0.5, 0.75);
+    L.sonne.intensity = tag ? 4 * (1 + 0.35 * glut) * (1 - THREE.MathUtils.smoothstep(d, 0.05, 0.5)) : 0.45 * THREE.MathUtils.smoothstep(d, 0.5, 0.75);
     // 11.12.: Handy nachts – Mondschatten nur im Nahbereich (±45 statt ±90 m): der Schattenpass kostete nachts ~0,7 Mio. Dreiecke,
     // ferne Mondschatten sieht man nicht. Nur Kameragrenzen, kein castShadow-Wechsel (der würde alle Shader neu übersetzen)
     if (this.handy) {
@@ -255,7 +258,9 @@ export class Rundebild {
       if (sc.right !== ziel) { sc.left = sc.bottom = -ziel; sc.right = sc.top = ziel; sc.updateProjectionMatrix(); }
     }
     L.sonne.color.setHex(0xffeccc).lerp(farbe.setHex(tag ? 0xff8a42 : 0x9fb4ff), tag ? glut * 0.85 : 1);
-    L.hemi.intensity = THREE.MathUtils.lerp(1.5, 0.08, d) * (1 + 0.25 * glut);
+    // 25.12. (Endzeit): weniger Himmelslicht, damit Schatten Tiefe haben; abends übernimmt die tiefe Sonne statt grauem Licht von überall.
+    // Nachts doppelt so viel kühles Himmels- und Mondlicht wie vorher: es ersetzt das Fensterlicht der jetzt dunklen Häuser, Gegner bleiben erkennbar
+    L.hemi.intensity = THREE.MathUtils.lerp(1.2, 0.22, d) * (1 - 0.1 * glut);
     L.hemi.color.setHex(0xeee2cc).lerp(farbe.setHex(0xe3ab86), glut).lerp(farbe.setHex(0x9db0e0), d * (1 - glut));
     L.renderer.toneMappingExposure = THREE.MathUtils.lerp(BELICHTUNG_TAG, BELICHTUNG_NACHT, d);
     L.himmel.uGlut.value = glut;
@@ -263,9 +268,9 @@ export class Rundebild {
     L.himmel.turbidity.value = THREE.MathUtils.lerp(6, 1, d) + glut * 4;
     // in der Seuche: grüner, dichter Dunst
     const inSeuche = !this.inDerLuft && (!imKreis(this.kreis, ix, iy) || ix < SPIELGEBIET[0] || iy < SPIELGEBIET[1] || ix > SPIELGEBIET[2] || iy > SPIELGEBIET[3]); // 21.12.: im Flieger/Fall kein grüner Schleier
-    const ziel = new THREE.Color(inSeuche ? 0x6f8a46 : 0xcdd6de).lerp(farbe.setHex(0xd79a72), inSeuche ? 0 : glut * 0.8).lerp(new THREE.Color(0x0a0d14), d * (inSeuche ? 0.6 : 0.92));
+    const ziel = new THREE.Color(inSeuche ? 0x6f8a46 : 0xc6bfae).lerp(farbe.setHex(0xd39a72), inSeuche ? 0 : glut * 0.9).lerp(new THREE.Color(0x0a0d14), d * (inSeuche ? 0.6 : 0.92));
     L.fog.color.lerp(ziel, Math.min(1, dt * 2));
-    const dichte = (inSeuche ? 0.012 : 0.0009 + d * 0.004);
+    const dichte = inSeuche ? 0.012 : nebelDichte(d, glut);
     L.fog.density += (dichte - L.fog.density) * Math.min(1, dt * 2);
     this.el('seuche').style.opacity = inSeuche ? '1' : '0';
     // Taschenlampe nachts (und drinnen bei Dämmerung)

@@ -36,13 +36,21 @@ vec3 CustomToneMapping( vec3 color ) {
 /** Belichtung bei einer Dunkelheit von 0 (Tag) bis 1 (tiefe Nacht), als Zahl für den Shader */
 const beiNacht = (d: number) => THREE.MathUtils.lerp(BELICHTUNG_TAG, BELICHTUNG_NACHT, d).toFixed(4);
 
+/** Dunst deckt nie ganz: ferne Türme und Dächer bleiben als blasser Umriss vor dem Himmel stehen, statt in reiner Dunstfarbe (die nie genau die
+ *  des Himmels ist) als Pappschild dazustehen. Der dichte Nebel der Seuche (Dichte 0,012, rundebild.ts) deckt weiter voll. */
+export const DUNST_ZEILE = 'float fogFactor = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth );';
+export function dunstDeckeln() {
+  THREE.ShaderChunk.fog_fragment = THREE.ShaderChunk.fog_fragment.replace(DUNST_ZEILE, `${DUNST_ZEILE} fogFactor *= mix( 0.62, 1.0, smoothstep( 0.0075, 0.0115, fogDensity ) );`);
+}
+
 /** vor dem ersten Zeichnen aufrufen: danach übersetzte Programme kennen den Baustein. nachbild: grafik/nachbild.ts gibt danach selbst noch
  *  Kontrast und Farbe dazu – dann hier entsprechend weniger, sonst wird es doppelt kräftig und zu dunkel */
 export function filmEinlegen(renderer: THREE.WebGLRenderer, params: URLSearchParams, nachbild = false) {
   if (params.has('altefarben')) { renderer.toneMapping = THREE.ACESFilmicToneMapping; return; }
+  dunstDeckeln();
   const alt = 'vec3 CustomToneMapping( vec3 color ) { return color; }', stueck = THREE.ShaderChunk.tonemapping_pars_fragment;
   if (!stueck.includes(alt)) { renderer.toneMapping = THREE.ACESFilmicToneMapping; return; } // three geändert: lieber die alte Kurve als gar keine
-  THREE.ShaderChunk.tonemapping_pars_fragment = stueck.replace(alt, FILM.replace('FILM_BELICHTUNG', nachbild ? '1.55' : '1.4').replace('FILM_KONTRAST', nachbild ? '0.42' : '0.66').replace('FILM_FARBE', nachbild ? '1.02' : '1.16')
+  THREE.ShaderChunk.tonemapping_pars_fragment = stueck.replace(alt, FILM.replace('FILM_BELICHTUNG', nachbild ? '1.55' : '1.4').replace('FILM_KONTRAST', nachbild ? '0.58' : '0.82').replace('FILM_FARBE', nachbild ? '0.90' : '1.02')
     .replace('FILM_NACHT_AB', beiNacht(0.3)).replace('FILM_NACHT_GANZ', beiNacht(0.9)));
   renderer.toneMapping = THREE.CustomToneMapping;
 }
