@@ -819,7 +819,7 @@ export function Spielbild({
       </div>
 
       {/* Infokarte: immer zu sehen, was der Gegner hat (Tom, 08.12.2026): Elemente, Fähigkeiten, Tasche. Antippen zeigt alles im Ganzen. */}
-      <button type="button" className={stil.gegner} onClick={() => setUeber('klick')} aria-label={t('brolegends.spiel.gegnerkarte')}>
+      <button type="button" className={stil.gegner} data-vier={zuViert ? '' : undefined} onClick={() => setUeber('klick')} aria-label={t('brolegends.spiel.gegnerkarte')}>
         {gegnerListe.map((gegner) => (
           <span key={gegner.sitz} className={stil.gegnerblock} data-tot={gegner.tot ? '' : undefined}>
             <span className={stil.gegnerlp}>
@@ -876,13 +876,6 @@ export function Spielbild({
           </p>
         ))}
       </div>
-
-      {laeuft && h.tot && !w.ausgang && (
-        <div className={stil.tot}>
-          <b>{Math.ceil(h.wiederUhr)}</b>
-          {t('brolegends.spiel.tot')}
-        </div>
-      )}
 
       {laeuft && !w.ausgang && (
         <>
@@ -991,68 +984,6 @@ export function Spielbild({
             })}
           </div>
 
-          {/* Das Inventar (Tom, 14.12.2026): am Rechner unten links immer alle sechs Fächer in der Reihenfolge der Tasche,
-              die Meisterstücke tragen ihre Taste 1 bis 4. Am Handy nur die Meisterstücke über der Lebensleiste.
-              Tippen löst aus; ohne Auslöser (etwa Glutfoliant) steht das Stück nur da. */}
-          {(stuecke.length > 0 || rechner) && (
-            <div className={stil.stuecke}>
-              {h.tasche.map((tnr, platz) => {
-                const g = GEGENSTAENDE[tnr];
-                const nr = stuecke.findIndex((x) => x.platz === platz);
-                if (!g || nr < 0) {
-                  return (
-                    <span key={platz} className={stil.stueck} data-grund="" data-leer={g ? undefined : ''} title={rechner && g ? g.name : undefined}>
-                      {g && <Siegel gruppe="gegenstaende" name={g.id} groesse={rechner ? 38 : 30} />}
-                    </span>
-                  );
-                }
-                const a = g.aktiv;
-                const ab = h.aktivAbkling[platz] ?? 0;
-                const engelZu = a?.art === 'engel' && h.engelAbkling > 0;
-                const rest = a?.art === 'engel' ? h.engelAbkling : ab;
-                const bereit = !!a && rest <= 0 && !h.tot && (a.art !== 'engel' || h.engelUhr > 0);
-                return (
-                  <button
-                    key={platz}
-                    type="button"
-                    className={stil.stueck}
-                    data-aktiv={a ? '' : undefined}
-                    data-bereit={bereit ? '' : undefined}
-                    data-wartet={a?.art === 'engel' && h.engelUhr <= 0 && !engelZu ? '' : undefined}
-                    aria-label={a ? tf('brolegends.wertMit', { name: g.name, wert: a.name }) : g.name}
-                    title={rechner ? (a ? tf('brolegends.stueck.tipp', { name: g.name, taste: nr + 1, aktiv: a.name, text: a.text }) : tf('brolegends.stueck.passiv', { name: g.name })) : undefined}
-                    onClick={() => nutzeTaste(nr)}
-                  >
-                    {rechner && <kbd className={stil.taste}>{nr + 1}</kbd>}
-                    <Siegel gruppe="gegenstaende" name={g.id} groesse={rechner ? 40 : 34} matt={!a} />
-                    {a && rest > 0 && (
-                      <span className={stil.abkling} style={{ background: `conic-gradient(rgba(6,14,26,0.78) ${(rest / a.abkling) * 360}deg, transparent 0)` }}>
-                        {Math.ceil(rest)}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
-          {/* Vom Engel aufgefangen: drei Sekunden, um ihn zu rufen (Tom, 14.12.2026). */}
-          {h.engelUhr > 0 && engelNr >= 0 && (
-            <button type="button" className={stil.engelruf} onClick={() => nutzeTaste(engelNr)}>
-              <Siegel gruppe="gegenstaende" name="engel" groesse={54} lebendig />
-              <span>
-                {rechner ? tf('brolegends.engel.rufenTaste', { taste: engelNr + 1 }) : t('brolegends.engel.rufen')}
-                <small>{tf('brolegends.kern.sekunden', { n: zehntel(h.engelUhr) })}</small>
-              </span>
-            </button>
-          )}
-
-          {zielPlatz >= 0 && (
-            <button type="button" className={stil.abbruch} onClick={zielEnde}>
-              ✕ {rechner ? t('brolegends.spiel.abbrechenEsc') : t('brolegends.spiel.abbrechen')}
-            </button>
-          )}
-
           {/* Angriff unten rechts: halten = angreifen */}
           <button
             type="button"
@@ -1104,50 +1035,124 @@ export function Spielbild({
             <Zeichen name="muenze" /> {Math.floor(h.muenzen)}
           </button>
 
-          {/* Leben, Erfahrung, Stärkungen */}
-          <div className={stil.leben}>
-            <span className={stil.stufe}>{h.stufe}</span>
-            <div>
-              <div className={stil.lp}>
-                <i style={{ width: `${(Math.max(0, h.hp) / h.maxHp) * 100}%` }} />
-                {h.schild > 0 && <u style={{ width: `${Math.min(100, (h.schild / h.maxHp) * 100)}%` }} />}
+          {/* Die Mitte unten: Rückkehr, Engelruf, Abbrechen, Meisterstücke und Leben. Der Rahmen zählt nur am Handy im Querformat —
+              dort stapelt er sie, statt dass jedes für sich in eine Höhe greift, die es dort nicht gibt. Sonst ist
+              er `display: contents`, und jedes Teil steht wie eh und je an seinem eigenen Ort. */}
+          <div className={stil.mitte} data-ruf={h.engelUhr > 0 && engelNr >= 0 ? 'engel' : zielPlatz >= 0 ? 'ziel' : undefined}>
+            {h.tot && (
+              <div className={stil.tot}>
+                <b>{Math.ceil(h.wiederUhr)}</b>
+                {t('brolegends.spiel.tot')}
+              </div>
+            )}
+
+            {/* Das Inventar (Tom, 14.12.2026): am Rechner unten links immer alle sechs Fächer in der Reihenfolge der Tasche,
+                die Meisterstücke tragen ihre Taste 1 bis 4. Am Handy nur die Meisterstücke über der Lebensleiste.
+                Tippen löst aus; ohne Auslöser (etwa Glutfoliant) steht das Stück nur da. */}
+            {(stuecke.length > 0 || rechner) && (
+              <div className={stil.stuecke}>
+                {h.tasche.map((tnr, platz) => {
+                  const g = GEGENSTAENDE[tnr];
+                  const nr = stuecke.findIndex((x) => x.platz === platz);
+                  if (!g || nr < 0) {
+                    return (
+                      <span key={platz} className={stil.stueck} data-grund="" data-leer={g ? undefined : ''} title={rechner && g ? g.name : undefined}>
+                        {g && <Siegel gruppe="gegenstaende" name={g.id} groesse={rechner ? 38 : 30} />}
+                      </span>
+                    );
+                  }
+                  const a = g.aktiv;
+                  const ab = h.aktivAbkling[platz] ?? 0;
+                  const engelZu = a?.art === 'engel' && h.engelAbkling > 0;
+                  const rest = a?.art === 'engel' ? h.engelAbkling : ab;
+                  const bereit = !!a && rest <= 0 && !h.tot && (a.art !== 'engel' || h.engelUhr > 0);
+                  return (
+                    <button
+                      key={platz}
+                      type="button"
+                      className={stil.stueck}
+                      data-aktiv={a ? '' : undefined}
+                      data-bereit={bereit ? '' : undefined}
+                      data-wartet={a?.art === 'engel' && h.engelUhr <= 0 && !engelZu ? '' : undefined}
+                      aria-label={a ? tf('brolegends.wertMit', { name: g.name, wert: a.name }) : g.name}
+                      title={rechner ? (a ? tf('brolegends.stueck.tipp', { name: g.name, taste: nr + 1, aktiv: a.name, text: a.text }) : tf('brolegends.stueck.passiv', { name: g.name })) : undefined}
+                      onClick={() => nutzeTaste(nr)}
+                    >
+                      {rechner && <kbd className={stil.taste}>{nr + 1}</kbd>}
+                      <Siegel gruppe="gegenstaende" name={g.id} groesse={rechner ? 40 : 34} matt={!a} />
+                      {a && rest > 0 && (
+                        <span className={stil.abkling} style={{ background: `conic-gradient(rgba(6,14,26,0.78) ${(rest / a.abkling) * 360}deg, transparent 0)` }}>
+                          {Math.ceil(rest)}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Vom Engel aufgefangen: drei Sekunden, um ihn zu rufen (Tom, 14.12.2026). */}
+            {h.engelUhr > 0 && engelNr >= 0 && (
+              <button type="button" className={stil.engelruf} onClick={() => nutzeTaste(engelNr)}>
+                <Siegel gruppe="gegenstaende" name="engel" groesse={54} lebendig />
                 <span>
-                  {Math.max(0, Math.round(h.hp))} / {h.maxHp}
+                  {rechner ? tf('brolegends.engel.rufenTaste', { taste: engelNr + 1 }) : t('brolegends.engel.rufen')}
+                  <small>{tf('brolegends.kern.sekunden', { n: zehntel(h.engelUhr) })}</small>
                 </span>
+              </button>
+            )}
+
+            {zielPlatz >= 0 && (
+              <button type="button" className={stil.abbruch} onClick={zielEnde}>
+                ✕ {rechner ? t('brolegends.spiel.abbrechenEsc') : t('brolegends.spiel.abbrechen')}
+              </button>
+            )}
+
+            {/* Leben, Erfahrung, Stärkungen */}
+            <div className={stil.leben}>
+              <span className={stil.stufe}>{h.stufe}</span>
+              <div>
+                <div className={stil.lp}>
+                  <i style={{ width: `${(Math.max(0, h.hp) / h.maxHp) * 100}%` }} />
+                  {h.schild > 0 && <u style={{ width: `${Math.min(100, (h.schild / h.maxHp) * 100)}%` }} />}
+                  <span>
+                    {Math.max(0, Math.round(h.hp))} / {h.maxHp}
+                  </span>
+                </div>
+                <div className={stil.xp}>
+                  <i style={{ width: `${h.stufe >= STUFE_MAX ? 100 : (h.xp / xpBis(h.stufe)) * 100}%` }} />
+                </div>
               </div>
-              <div className={stil.xp}>
-                <i style={{ width: `${h.stufe >= STUFE_MAX ? 100 : (h.xp / xpBis(h.stufe)) * 100}%` }} />
-              </div>
+              <span className={stil.staerkung}>
+                {h.drache > 0 && (
+                  <em title={t('brolegends.kraft.drache')}>
+                    <Zeichen name="drache" farbe="#c9b8ff" /> {h.drache}
+                  </em>
+                )}
+                {h.yetiUhr > 0 && (
+                  <em title={t('brolegends.kraft.yeti')}>
+                    <Zeichen name="kraft" /> {Math.ceil(h.yetiUhr)}
+                  </em>
+                )}
+                {h.kaiserUhr > 0 && (
+                  <em title={t('brolegends.kraft.kaiser')}>
+                    <Zeichen name="kaiser" farbe="#ffe27a" /> {Math.ceil(h.kaiserUhr)}
+                  </em>
+                )}
+                {engel && (
+                  <em title={t('brolegends.kraft.engel')} data-bereit={h.engelAbkling <= 0 ? '' : undefined}>
+                    <Zeichen name="engel" farbe="#fff1b8" /> {h.engelUhr > 0 ? Math.ceil(h.engelUhr) : h.engelAbkling > 0 ? Math.ceil(h.engelAbkling) : t('brolegends.istBereit')}
+                  </em>
+                )}
+                <Elementzaehler kit={h.kit} tasche={h.tasche} auto={h.auto} klein />
+                {versteckt && (
+                  <em className={stil.versteckt}>
+                    <Zeichen name="blatt" /> {t('brolegends.spiel.versteckt')}
+                  </em>
+                )}
+                {!h.tot && meine.map((z) => <Zustandsmarke key={z} z={z} dauer={zustandUhr(h, z)} />)}
+              </span>
             </div>
-            <span className={stil.staerkung}>
-              {h.drache > 0 && (
-                <em title={t('brolegends.kraft.drache')}>
-                  <Zeichen name="drache" farbe="#c9b8ff" /> {h.drache}
-                </em>
-              )}
-              {h.yetiUhr > 0 && (
-                <em title={t('brolegends.kraft.yeti')}>
-                  <Zeichen name="kraft" /> {Math.ceil(h.yetiUhr)}
-                </em>
-              )}
-              {h.kaiserUhr > 0 && (
-                <em title={t('brolegends.kraft.kaiser')}>
-                  <Zeichen name="kaiser" farbe="#ffe27a" /> {Math.ceil(h.kaiserUhr)}
-                </em>
-              )}
-              {engel && (
-                <em title={t('brolegends.kraft.engel')} data-bereit={h.engelAbkling <= 0 ? '' : undefined}>
-                  <Zeichen name="engel" farbe="#fff1b8" /> {h.engelUhr > 0 ? Math.ceil(h.engelUhr) : h.engelAbkling > 0 ? Math.ceil(h.engelAbkling) : t('brolegends.istBereit')}
-                </em>
-              )}
-              <Elementzaehler kit={h.kit} tasche={h.tasche} auto={h.auto} klein />
-              {versteckt && (
-                <em className={stil.versteckt}>
-                  <Zeichen name="blatt" /> {t('brolegends.spiel.versteckt')}
-                </em>
-              )}
-              {!h.tot && meine.map((z) => <Zustandsmarke key={z} z={z} dauer={zustandUhr(h, z)} />)}
-            </span>
           </div>
         </>
       )}
@@ -1191,7 +1196,8 @@ export function Spielbild({
  * vorher 1:2 bei 92 und 150 px Breite). Am Handy klein oben rechts, am Rechner groß unten rechts (Tom,
  * 14.12.2026). Die Breiten sind so gewählt, dass sie so viel Bildschirm bedeckt wie vorher — breiter, dafür
  * niedriger. Wer `MINI_B` ändert, ändert auch den Platz, den Kopf, Ansagen und Gegnerkarte ihr im CSS lassen
- * (`MINI_B` + 8).
+ * (`MINI_B` + 8). Am Handy im Querformat schrumpft das CSS sie, wenn darunter der Platz für die Knöpfe fehlt; der
+ * Tipp rechnet mit der gezeigten Größe und trifft trotzdem.
  */
 const MINI_B = 114;
 const MINI_B_GROSS = 186;

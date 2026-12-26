@@ -314,43 +314,46 @@ export function Kartenmanufaktur({
         </span>
       </header>
       <Verkaeufe liste={verkaeufe} />
-      {/* Zielkette (Phase 5): immer ein Ziel; erreicht wird es zum Abholen-Knopf. Nicht neben der Fingeranleitung. */}
-      {kettenziel && !finger && (
-        <button
-          type="button"
-          className={`mf-ziel${zielFertig ? ' is-fertig' : ''}`}
-          disabled={!zielFertig}
-          onClick={() => tue({ typ: 'ziel' }, 'kauf')}
-          aria-label={
-            zielFertig
-              ? tf('manufaktur.ziel.erreicht.name', { text: zielText(kettenziel.kennung), n: kurz(zielBelohnung(stand)) })
-              : tf('manufaktur.ziel.name', { text: zielText(kettenziel.kennung), ist: zielStand.ist, soll: zielStand.soll })
-          }
-        >
-          <small>{t(zielFertig ? 'manufaktur.ziel.erreicht' : 'manufaktur.ziel')}</small>
-          <span>{zielText(kettenziel.kennung)}</span>
-          {zielFertig ? (
-            <b>
-              {t('manufaktur.ziel.abholen')} · <i className="mf-taler" aria-hidden="true" /> {kurz(zielBelohnung(stand))}
-            </b>
-          ) : (
-            zielStand.soll > 1 && (
-              <span className="mf-ziel-balken" aria-hidden="true">
-                <i style={{ width: `${(zielStand.ist / zielStand.soll) * 100}%` }} />
-              </span>
-            )
-          )}
-        </button>
-      )}
+      {/* Ziel und Auftragsbrett: im Handy-Querformat eine Zeile ueber dem Feld, sonst ohne eigene Kiste (manufaktur.css). */}
+      <div className="mf-zeile">
+        {/* Zielkette (Phase 5): immer ein Ziel; erreicht wird es zum Abholen-Knopf. Nicht neben der Fingeranleitung. */}
+        {kettenziel && !finger && (
+          <button
+            type="button"
+            className={`mf-ziel${zielFertig ? ' is-fertig' : ''}`}
+            disabled={!zielFertig}
+            onClick={() => tue({ typ: 'ziel' }, 'kauf')}
+            aria-label={
+              zielFertig
+                ? tf('manufaktur.ziel.erreicht.name', { text: zielText(kettenziel.kennung), n: kurz(zielBelohnung(stand)) })
+                : tf('manufaktur.ziel.name', { text: zielText(kettenziel.kennung), ist: zielStand.ist, soll: zielStand.soll })
+            }
+          >
+            <small>{t(zielFertig ? 'manufaktur.ziel.erreicht' : 'manufaktur.ziel')}</small>
+            <span>{zielText(kettenziel.kennung)}</span>
+            {zielFertig ? (
+              <b>
+                {t('manufaktur.ziel.abholen')} · <i className="mf-taler" aria-hidden="true" /> {kurz(zielBelohnung(stand))}
+              </b>
+            ) : (
+              zielStand.soll > 1 && (
+                <span className="mf-ziel-balken" aria-hidden="true">
+                  <i style={{ width: `${(zielStand.ist / zielStand.soll) * 100}%` }} />
+                </span>
+              )
+            )}
+          </button>
+        )}
 
-      {!finger && (stand.pressen.length >= 3 || stand.auftraege.aktiv || stand.auftraege.erledigt > 0) && (
-        <button type="button" className={`mf-auftragszugang${auftragFertig(stand) ? ' is-fertig' : ''}`} onClick={() => setBlatt({ art: 'auftraege' })}>
-          <span aria-hidden="true">✉</span>
-          <span><strong>{t(auftragFertig(stand) ? 'manufaktur.zugang.fertig' : 'manufaktur.brett')}</strong>
-            <small>{stand.auftraege.aktiv ? tf('manufaktur.zugang.stand', { a: kurz(stand.auftraege.aktiv.geliefert), b: kurz(stand.auftraege.aktiv.ziel) }) : t('manufaktur.zugang.neu')}</small>
-          </span><span aria-hidden="true">›</span>
-        </button>
-      )}
+        {!finger && (stand.pressen.length >= 3 || stand.auftraege.aktiv || stand.auftraege.erledigt > 0) && (
+          <button type="button" className={`mf-auftragszugang${auftragFertig(stand) ? ' is-fertig' : ''}`} onClick={() => setBlatt({ art: 'auftraege' })}>
+            <span aria-hidden="true">✉</span>
+            <span><strong>{t(auftragFertig(stand) ? 'manufaktur.zugang.fertig' : 'manufaktur.brett')}</strong>
+              <small>{stand.auftraege.aktiv ? tf('manufaktur.zugang.stand', { a: kurz(stand.auftraege.aktiv.geliefert), b: kurz(stand.auftraege.aktiv.ziel) }) : t('manufaktur.zugang.neu')}</small>
+            </span><span aria-hidden="true">›</span>
+          </button>
+        )}
+      </div>
       {blatt?.art === 'auftraege' && <AuftraegeBlatt stand={stand} onSchule={() => setBlatt({ art: 'schule' })} onChronik={() => setBlatt({ art: 'chronik' })} onAktion={(aktion) => tue(aktion, 'kauf')} onClose={() => setBlatt(null)} />}
 
       {blatt?.art === 'schule' && <Meisterschule stand={stand} jetzt={jetzt} onAktion={(a) => tue(a, 'kauf')} onClose={() => setBlatt(null)} />}
