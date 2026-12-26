@@ -58,7 +58,7 @@ export default function Schuhkarton(): ReactNode {
   const raum = stand.lobby?.code ?? null;
   useEffect(() => { if (raum) setzeAdresse(raum); }, [raum]);
 
-  // Modelle schon im Warteraum bauen: Beim Rundenstart und beim ersten Bauwerk soll nichts mehr stocken.
+  // Modelle schon im Warteraum bauen: Beim Rundenstart soll nichts mehr stocken.
   const wartet = raum !== null && stand.kopf === null;
   useEffect(() => (raum ? () => vorrat.current?.() : undefined), [raum]);
   useEffect(() => { if (wartet) vorrat.current = bereiteVor(ersteGuete()); }, [wartet]);

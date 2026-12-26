@@ -2,20 +2,20 @@
  * Prüft die fertigen Figuren von außen: Jede Prüfung baut sie, lässt sie laufen und misst die Ecken und
  * Knochen, die auch gezeichnet würden. Wie es aussieht, zeigt nur die Probeseite (jagd/proben/mensch.html).
  */
-import { BoxGeometry, Bone, Group, Mesh, MeshBasicMaterial, SkinnedMesh, Vector3, type Object3D } from 'three';
+import { Bone, Group, Mesh, MeshBasicMaterial, SkinnedMesh, Vector3, type Object3D } from 'three';
 import { describe, expect, it, vi } from 'vitest';
+
+import { TIEFE } from '@brauweg/schuhkarton-kern/jagd/arena';
 
 import { baueMensch, type Menschfigur, type MenschZustandsname } from '../mensch';
 import { FIGUREN, type FigurNummer } from './figuren';
-import { AUSSTIEG, JAGDZUSTAENDE, KANTENABSTAND, ZIEHDAUER } from './jagdzustaende';
-import { KLETTERABSTAND, KLETTERARTEN, kletterlage } from './klettern';
-import { ZEICHEN, type Zeichenname } from './zeichen';
+import { JAGDZUSTAENDE, KANTENABSTAND, ZIEHDAUER } from './jagdzustaende';
 import { KERNZUSTAENDE, ZUSTAENDE, type Zustandsname } from './zustaende';
 
 const BILD = 1 / 60;
 const NUMMERN: readonly FigurNummer[] = [0, 1, 2];
 const zustandsnamen = Object.keys(ZUSTAENDE) as Zustandsname[];
-const TEMPO: Partial<Record<Zustandsname, number>> = { laufen: 2.4, klettert_leiter: 2.8, klettert_netz: 2.8, klettert_seil: 2.2, traegt_brett: 3.4, traegt_ballon: 3.4, unangreifbar: 4.2 };
+const TEMPO: Partial<Record<Zustandsname, number>> = { laufen: 2.4, quetscht: 1, kriecht: 2, unangreifbar: 4.2 };
 
 const rechne = (m: Menschfigur, sekunden: number, dt = BILD): void => { for (let n = Math.round(sekunden / dt); n > 0; n--) m.aktualisieren(dt); };
 const netze = (m: Menschfigur): SkinnedMesh[] => m.gruppe.children.filter((k): k is SkinnedMesh => k instanceof SkinnedMesh);
@@ -79,7 +79,6 @@ describe('Mensch: Füße', () => {
     ['langsam', 'laufen', gerade(0.7)], ['normal', 'laufen', gerade(1.6)], ['schnell', 'laufen', gerade(2.6)], ['Flucht', 'laufen', gerade(3.6)],
     ['rückwärts', 'laufen', gerade(-0.7)], ['in der Kurve', 'laufen', kreis(2, 1.2)], ['seitwärts', 'laufen', (t, g) => g.position.set(1.2 * t, 0, 0)],
     ['Fangjagd', 'laufen', gerade(4.2), 0.006], ['Fangjagd, enge Kurve', 'laufen', kreis(4.2, 2.5), 0.006], ['Fangjagd, unangreifbar', 'unangreifbar', gerade(4.2), 0.006],
-    ['mit Brett', 'traegt_brett', gerade(3.4)], ['mit Ballon', 'traegt_ballon', gerade(3.4)],
     ['mit wechselndem Tempo', 'laufen', (t, g) => g.position.set(0, 0, 1.8 * t - 0.35 * Math.cos(t * 3))],
   ];
   for (const [name, zustand, bahn, grenze = 0.004] of faelle) it(`rutschen nicht: ${name}`, () => {
@@ -133,8 +132,6 @@ describe('Mensch: Haltungen', () => {
   it('kein Zustandswechsel springt', () => {
     // Größter Weg eines sichtbaren Knochens in einem Bild, über alle Paare. Zum Vergleich: Beim Zappeln und
     // Laufen selbst sind es bis 0,11; gemessen wurden beim Wechsel höchstens 0,16. Ein Sprung läge bei 0,4 und mehr.
-    // In der Jagd sind es bis 0,217: Lässt sie den Ballon los, schlägt der Ellbogen um, die Hand selbst kommt auf 0,16.
-    // Wie viel genau, hängt daran, in welchem Augenblick des Schritts sie loslässt (über 60 Augenblicke gemessen: 0,058 bis 0,217).
     const m = baueMensch({ farbe: 1, guete: 'niedrig' }), knochen = m.gruppe.children.filter((k): k is Bone => k instanceof Bone);
     const lage = (): (Vector3 | null)[] => knochen.map((k) => (k.matrix.getMaxScaleOnAxis() > 0.05 ? new Vector3().setFromMatrixPosition(k.matrix) : null));
     let schlimmster = 0, schlimmsterJagd = 0, wo = '', woJagd = '';
@@ -174,29 +171,7 @@ describe('Mensch: Haltungen', () => {
   it('versteht die Namen des Auftrags und die des Regelkerns', () => {
     const m = baueMensch({ farbe: 2, guete: 'niedrig' });
     for (const z of [...zustandsnamen, ...Object.keys(KERNZUSTAENDE)] as MenschZustandsname[]) { m.zustand(z, 1); m.aktualisieren(BILD); }
-    for (const z of Object.keys(ZEICHEN) as Zeichenname[]) { m.zeichen(z); m.aktualisieren(BILD); }
     for (const p of ecken(m, 9)) expect(Number.isFinite(p.x + p.y + p.z)).toBe(true);
-    m.entsorgen();
-  });
-});
-
-describe('Mensch: Zeichen', () => {
-  const blase = (m: Menschfigur): Mesh => m.gruppe.children.find((k): k is Mesh => k instanceof Mesh && !(k instanceof SkinnedMesh))!;
-
-  it('die Sprechblase geht auf, bleibt nach dem letzten Ruf kurz stehen und verschwindet', () => {
-    const m = baueMensch({ farbe: 0, guete: 'niedrig' });
-    rechne(m, 0.2);
-    expect(blase(m).visible).toBe(false);
-    m.zeichen('hilf');
-    rechne(m, 1);
-    expect(blase(m).visible).toBe(true);
-    rechne(m, 3);
-    expect(blase(m).visible).toBe(false);
-    m.zeichen('ja');
-    rechne(m, 0.5);
-    m.zeichen(null);
-    rechne(m, 1);
-    expect(blase(m).visible).toBe(false);
     m.entsorgen();
   });
 });
@@ -205,56 +180,21 @@ describe('Mensch: Fangjagd', () => {
   const punkt = (m: Menschfigur, name: string): Vector3 => { m.gruppe.updateMatrixWorld(true); return new Vector3().setFromMatrixPosition(m.gruppe.getObjectByName(name)!.matrixWorld); };
   const HAENDE = ['handL', 'handR'] as const;
 
-  it.each([['leiter', 2.8], ['netz', 2.8], ['seil', 2.2]] as const)('klettert an %s: Hände und Füße greifen im Wechsel und rutschen nicht', (art, tempo) => {
-    for (const n of NUMMERN) {
-      const m = baueMensch({ farbe: n, guete: 'niedrig' }), bau = FIGUREN[n];
-      // Erst ein Stück laufen: Was dabei gemessen wird, darf den Griff an der Leiter nicht verschieben.
-      for (let i = 0; i < 60; i++) { m.gruppe.position.x = i * 0.07; m.zustand('laufen', 4.2); m.aktualisieren(BILD); }
-      let vorher: Vector3[] = [], fest = 0, schlimmstes = 0, daneben = 0, beideLos = 0;
-      const gegriffen = [0, 0];
-      let losVorher = [false, false];
-      for (let i = 0; i < 180; i++) {
-        const y = (i * tempo) / 60, k = kletterlage(bau, KLETTERARTEN[art], y);
-        m.gruppe.position.y = y;
-        m.zustand(`klettert_${art}`, tempo);
-        m.aktualisieren(BILD);
-        const jetzt = HAENDE.map((h) => punkt(m, h)), los = [k.haende.L.los > 0, k.haende.R.los > 0];
-        // Die erste halbe Sekunde ist der Wechsel aus dem Stand.
-        if (i > 30) {
-          if (los[0] && los[1]) beideLos++;
-          jetzt.forEach((p, s) => {
-            if (!los[s] && losVorher[s]) gegriffen[s]!++;
-            if (los[s] || losVorher[s]) return;
-            fest++;
-            schlimmstes = Math.max(schlimmstes, Math.abs(p.y - vorher[s]!.y));
-            daneben = Math.max(daneben, Math.abs(p.y - y - [k.haende.L.y, k.haende.R.y][s]!));
-          });
-        }
-        vorher = jetzt;
-        losVorher = los;
-      }
-      m.entsorgen();
-      expect(fest, `Figur ${n}: Hände halten auch einmal fest`).toBeGreaterThan(60);
-      expect(schlimmstes, `Figur ${n}: Weg einer haltenden Hand je Bild`).toBeLessThan(0.015);
-      expect(daneben, `Figur ${n}: Hand neben der Sprosse`).toBeLessThan(0.02);
-      expect(gegriffen[0]).toBeGreaterThan(5);
-      expect(Math.abs(gegriffen[0]! - gegriffen[1]!)).toBeLessThanOrEqual(1);
-      expect(beideLos / 149, `Figur ${n}: Anteil ohne Griff`).toBeLessThan(0.5);
-    }
-  });
-
-  it('hängt still, wenn sie auf der Leiter anhält, und die Hände liegen an der Sprosse', () => {
+  it('macht sich in Türspalt und Kriechgang klein genug für das Haus', () => {
+    const umriss = (m: Menschfigur) => { const e = ecken(m, 3); return { hoch: Math.max(...e.map((p) => p.y)), breit: Math.max(...e.map((p) => p.x)) - Math.min(...e.map((p) => p.x)) }; };
     for (const n of NUMMERN) {
       const m = baueMensch({ farbe: n, guete: 'niedrig' });
-      m.gruppe.position.y = 1;
-      m.zustand('klettert_leiter', 0);
-      rechne(m, 1.5);
-      const vorher = HAENDE.map((h) => punkt(m, h));
-      rechne(m, 0.5);
-      HAENDE.forEach((h, i) => {
-        expect(punkt(m, h).distanceTo(vorher[i]!)).toBeLessThan(0.005);
-        expect(Math.abs(punkt(m, h).z - KLETTERABSTAND)).toBeLessThan(0.12);
-      });
+      rechne(m, 1);
+      const steht = umriss(m);
+      m.zustand('kriecht', 2);
+      rechne(m, 1);
+      let hoch = 0;
+      for (let i = 0; i < 30; i++) { rechne(m, BILD); hoch = Math.max(hoch, umriss(m).hoch); }
+      // Sonst schaute die Haartolle oben aus den Dielen.
+      expect(hoch, `Figur ${n} kriecht`).toBeLessThan(TIEFE - 0.25);
+      m.zustand('quetscht', 1);
+      rechne(m, 1);
+      expect(umriss(m).breit, `Figur ${n} quetscht sich`).toBeLessThan(steht.breit);
       m.entsorgen();
     }
   });
@@ -303,23 +243,6 @@ describe('Mensch: Fangjagd', () => {
     expect(tief).toBeGreaterThan(flach * 1.25);
   });
 
-  it('steigt mit beiden Füßen über den Rand', () => {
-    for (const n of NUMMERN) {
-      const m = baueMensch({ farbe: n, guete: 'niedrig' });
-      rechne(m, 0.5);
-      const hoch = [0, 0];
-      m.zustand('steigt_aus');
-      for (let i = 1; i <= 60; i++) {
-        m.gruppe.position.z = (AUSSTIEG.weg * i) / 60;
-        m.aktualisieren(BILD);
-        // Auf halbem Weg liegt der Rand. Gemessen wird, wo der Schuh ihn überquert.
-        ['schuhL', 'schuhR'].forEach((s, k) => { const p = punkt(m, s); if (Math.abs(p.z - AUSSTIEG.weg / 2) < 0.09) hoch[k] = Math.max(hoch[k]!, p.y); });
-      }
-      for (const h of hoch) expect(h, `Figur ${n}`).toBeGreaterThan(AUSSTIEG.rand);
-      m.entsorgen();
-    }
-  });
-
   it('blinkt nur, solange sie unangreifbar ist, und hat danach wieder ihre eigenen Farben', () => {
     const m = baueMensch({ farbe: 0, guete: 'niedrig' });
     const licht = (): number => (netze(m)[0]!.material as unknown as { emissive: { r: number } }).emissive.r;
@@ -346,35 +269,11 @@ describe('Mensch: Fangjagd', () => {
     m.entsorgen();
   });
 
-  it('trägt das Brett neben dem Kopf und den Ballon darüber, auch im Sprung, und gibt beide unverändert zurück', () => {
-    for (const n of NUMMERN) {
-      const m = baueMensch({ farbe: n, guete: 'niedrig' }), brett = new Mesh(new BoxGeometry(2, 0.06, 0.3)), ballon = new Mesh(new BoxGeometry(0.6, 1.2, 0.6));
-      for (const [last, zustand] of [[brett, 'traegt_brett'], [ballon, 'traegt_ballon']] as const) {
-        m.tragen(last);
-        m.zustand(zustand, 3.4);
-        rechne(m, 1);
-        for (const z of [zustand, 'springt', 'faellt'] as const) {
-          m.zustand(z, 3.4);
-          rechne(m, 0.4);
-          m.gruppe.updateMatrixWorld(true);
-          const mitte = last.getWorldPosition(new Vector3()), kopf = Math.max(...ecken(m, 9).map((p) => p.y));
-          expect(last.parent, z).toBe(m.gruppe);
-          if (last === brett) expect(Math.abs(mitte.x), `Figur ${n}, ${z}`).toBeGreaterThan(FIGUREN[n].kopf[0]);
-          else expect(mitte.y + 0.2, `Figur ${n}, ${z}`).toBeGreaterThan(kopf);
-        }
-        m.tragen(null);
-        expect(last.parent).toBeNull();
-        expect(last.scale.x).toBe(1);
-        expect(last.quaternion.w).toBe(1);
-      }
-      m.entsorgen();
-    }
-  });
 });
 
 describe('Mensch: Last fürs Gerät', () => {
   it('keine Figur hat mehr Dreiecke als vor der Fangjagd', () => {
-    // Gemessen am Stand davor, Farbe und Umriss zusammen. Hammer, Klebeband und Sterne sind an anderer Stelle eingespart.
+    // Gemessen am Stand davor, Farbe und Umriss zusammen.
     const vorher = { hoch: [12_864, 12_592, 14_340], niedrig: [6_456, 6_552, 7_172] };
     for (const guete of ['hoch', 'niedrig'] as const) for (const farbe of NUMMERN) {
       const m = baueMensch({ farbe, guete }), zahl = netze(m).reduce((a, k) => a + (k.geometry.index?.count ?? 0) / 3, 0);
@@ -398,7 +297,6 @@ describe('Mensch: Last fürs Gerät', () => {
   it('entsorgen gibt Geometrie, Werkstoffe und Skelett frei und nimmt die Figur aus der Szene', () => {
     const m = baueMensch({ farbe: 1, guete: 'hoch' }), szene = new Group();
     szene.add(m.gruppe);
-    m.zeichen('ja');
     m.aktualisieren(BILD);
     const frei = vi.fn(), teile = m.gruppe.children.filter((k): k is Mesh => k instanceof Mesh);
     const quellen = new Set(teile.flatMap((k) => [k.geometry, ...[k.material].flat()]));

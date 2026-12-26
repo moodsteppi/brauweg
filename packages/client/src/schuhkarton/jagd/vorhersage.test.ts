@@ -4,9 +4,9 @@
  * verloren. Die Leitung ist eine WebSocket, also TCP: Verlorenes kommt später noch einmal, und alles dahinter wartet so lange.
  * Eine zweite Leitung verschluckt Nachrichten wirklich; so schlecht ist keine echte, aber auch sie darf nichts umwerfen.
  */
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import { gleisOrt, WAGENMASS } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DURCHGAENGE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import type { Aktion, Eingabe, Lauffigur, Punkt3, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
@@ -14,22 +14,13 @@ import { DT } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { Handfuehrung, Vorhersage } from './vorhersage';
 
-// Solange der Kern noch keine Bauwerke beiträgt (Aufgabe 9), steht die Feder hier, für Server und Gerät dieselbe.
-vi.mock('@brauweg/schuhkarton-kern/jagd/bauwerke', async (echt) => {
-  const kern = await echt<typeof import('@brauweg/schuhkarton-kern/jagd/bauwerke')>();
-  const beitragVon: typeof kern.beitragVon = (b, zeit) => {
-    const vom = kern.beitragVon(b, zeit);
-    if (b.art !== 'sprungfeder' || vom.flaechen.length > 0) return vom;
-    return { kletterstellen: [], flaechen: [{ id: `bauwerk-${b.id}`, x: b.ort.x, z: b.ort.z, b: 0.9, t: 0.9, y: 0.35, dicke: 0.35, deckt: false, bauwerk: b.id, feder: 2.9 }] };
-  };
-  return { ...kern, beitragVon };
-});
-
 interface Fahrt {
   start: Punkt3;
   winkel?: number;
   sekunden: number;
   eingabe: (t: number, ort: Punkt3, figur: Lauffigur) => Partial<Eingabe>;
+  /** Zu dieser Zeit drückt der Daumen einmal den großen Knopf. */
+  tun?: number;
   vorbereiten?: (r: Runde) => void;
   /** Sekunden je Richtung. */
   weg?: number;
@@ -63,16 +54,17 @@ function fahre(f: Fahrt) {
   const hin = new Leitung<Aktion>(weg, verlust, zufall, verschluckt), her = new Leitung<string>(weg, verlust, zufall, verschluckt);
   const v = new Vorhersage();
   let serverzeit = 0, gesendet = 0;
-  const dt = 1 / bilder, verlauf: (Punkt3 & { t: number; amBoden: boolean; zug: number; zustand: string })[] = [];
+  const dt = 1 / bilder, verlauf: (Punkt3 & { t: number; amBoden: boolean; gang: boolean })[] = [];
   for (let t = 0; t < f.sekunden; t += dt) {
     // Bis die erste Bestätigung da war, kennt das Gerät die Länge der Leitung nicht; dieser eine Satz zählt nicht mit.
     if (t < 0.4) Object.assign(v.messung, { groesster: 0, anzahl: 0, ueber5cm: 0 });
     for (const a of hin.hole(t)) r.handeln(1, JSON.parse(JSON.stringify(a)) as Aktion);
     while (serverzeit <= t) { serverzeit += DT; r.schritt(); her.schicke(t, JSON.stringify(r.sichtFuer(1, r.letztesEreignis))); }
     for (const s of her.hole(t)) v.abgleich(JSON.parse(s) as Sicht);
+    if (f.tun !== undefined && t >= f.tun && t - dt < f.tun) hin.schicke(t, { art: 'tun' });
     const ort = verlauf.at(-1) ?? f.start;
     const b = v.bild(dt, () => ({ x: 0, z: 0, springen: false, ...f.eingabe(t, ort, v.stand!) }), null, (a) => { gesendet++; hin.schicke(t, a); });
-    if (b) verlauf.push({ t, x: b.x, y: b.y, z: b.z, amBoden: b.figur.amBoden, zug: b.zugStrecke, zustand: b.figur.zustand });
+    if (b) verlauf.push({ t, x: b.x, y: b.y, z: b.z, amBoden: b.figur.amBoden, gang: b.figur.gang !== null });
   }
   /** Größter Unterschied zwischen zwei aufeinanderfolgenden Bildwegen: Das ist, was man als Ruckeln sieht. */
   let ruck = 0;
@@ -107,58 +99,35 @@ const flucht = (t: number): Partial<Eingabe> => {
 
 describe('eigene Figur bei 120 ms und 5 % Verlust', () => {
   it('läuft und springt am Boden', () => {
-    const f = pruefe('Boden', { start: { x: 7, y: 0, z: 6.6 }, sekunden: 20, eingabe: flucht });
+    const f = pruefe('Boden', { start: { x: 6, y: 0, z: 13 }, sekunden: 20, eingabe: flucht });
     // Der größte Wert hängt an einer Hausecke: Auf dem Gerät stieß die Figur an, beim Server kam sie vorbei.
     expect(f.groesster).toBeLessThan(2.8);
     expect(f.daneben).toBeLessThan(0.025);
   });
 
-  const auf = gleisOrt(-WAGENMASS.abstand);
-  const zug: Fahrt = { start: { x: auf.x, y: WAGENMASS.h, z: auf.z }, sekunden: 14, eingabe: () => ({}), vorbereiten: (r) => { r.welt.nachschub.zug.bis = 1; } };
-  it('steht auf dem fahrenden Zug still und rutscht nicht vom Wagen', () => {
-    const f = pruefe('Zug, stehend', zug);
-    for (const { verlauf } of f.fahrten) {
-      expect(verlauf.at(-1)!.zug).toBeGreaterThan(20);
-      for (const b of verlauf) {
-        const w = gleisOrt(b.zug - WAGENMASS.abstand);
-        // In der Ecke fährt der Wagen quer weiter, die Figur schneidet sie höchstens um das ab, was ein Bild ausmacht.
-        expect(Math.hypot(b.x - w.x, b.z - w.z)).toBeLessThan(0.25);
-        expect(b.y).toBeGreaterThan(WAGENMASS.h - 0.02);
-      }
-    }
-    expect(f.daneben).toBeLessThan(0.02);
-  });
-  it('springt auf dem fahrenden Zug', () => {
-    const f = pruefe('Zug, springend', { ...zug, sekunden: 8, eingabe: (t) => ({ springen: t % 1.5 > 1.38 }) });
-    expect(f.groesster).toBeLessThan(0.9);
-    expect(f.daneben).toBeLessThan(0.06);
+  it('springt auf die Kommode am Fenster und wieder herunter', () => {
+    const f = pruefe('Möbel', { start: { x: 27, y: 0, z: 13.8 }, sekunden: 14, eingabe: (t) => ({ x: t % 3 < 1.6 ? 1 : -1, springen: t % 0.8 < 0.1 }) });
+    for (const x of f.fahrten) expect(Math.max(...x.verlauf.map((b) => b.y))).toBeGreaterThan(1);
+    expect(f.groesster).toBeLessThan(2.8);
+    expect(f.daneben).toBeLessThan(0.03);
   });
 
-  it('klettert die Leiter hinauf', () => {
-    const f = pruefe('Leiter', { start: { x: 4.6, y: 0, z: 6 }, sekunden: 5, eingabe: (_t, o) => (o.y < 2.4 ? { x: -1 } : {}) });
-    for (const x of f.fahrten) {
-      expect(x.verlauf.some((b) => b.zustand === 'klettert')).toBe(true);
-      expect(x.server.y).toBeCloseTo(2.5, 1);
-    }
-    expect(f.groesster).toBeLessThan(0.3);
-    expect(f.daneben).toBeLessThan(0.04);
-  });
-
-  it('fliegt von der Sprungfeder', () => {
-    const f = pruefe('Sprungfeder', {
-      start: { x: 8, y: 1.5, z: 7 }, sekunden: 6,
-      vorbereiten: (r) => {
-        r.welt.bauwerke.push({ id: 900, art: 'sprungfeder', ort: { x: 8, y: 0, z: 7, viertel: 0, hoehe: 2.5 }, pauseBis: 0, hub: 0, wackelt: 0 } as never);
-      },
-      eingabe: (t) => ({ z: Math.sin(t * 5) * 0.4 }),
+  it.each(DURCHGAENGE.filter((d) => !d.hinaus))('durch: $art', ({ nr, a, b }) => {
+    const f = pruefe('Durchgang', {
+      start: a, sekunden: 7, tun: 0.6, eingabe: () => ({}),
+      vorbereiten: (r) => { r.welt.durchgaenge[nr]!.zustand = 'offen'; },
     });
-    for (const x of f.fahrten) expect(Math.max(...x.verlauf.map((b) => b.y))).toBeGreaterThan(2.5);
-    expect(f.groesster).toBeLessThan(0.9);
-    expect(f.daneben).toBeLessThan(0.06);
+    for (const x of f.fahrten) {
+      expect(x.verlauf.some((v) => v.gang)).toBe(true);
+      const ende = x.verlauf.at(-1)!;
+      expect(Math.hypot(ende.x - b.x, ende.z - b.z)).toBeLessThan(0.05);
+    }
+    // Hineingehen entscheidet der Server. Bis die Antwort da ist, steht die Figur; danach läuft sie von selbst, ohne Ruck.
+    expect(f.mehrRuck).toBeLessThan(0.05);
   });
 
   it('kommt auch bei wirklich verschluckten Nachrichten wieder zusammen', () => {
-    const f = fahre({ start: { x: 7, y: 0, z: 6.6 }, sekunden: 20, eingabe: (t) => (t < 17 ? flucht(t) : {}), verschluckt: true });
+    const f = fahre({ start: { x: 6, y: 0, z: 13 }, sekunden: 20, eingabe: (t) => (t < 17 ? flucht(t) : {}), verschluckt: true });
     console.info(`Verschluckt: größter Versatz ${cm(f.messung.groesster)}`);
     const b = f.verlauf.at(-1)!;
     expect(Math.hypot(b.x - f.server.x, b.y - f.server.y, b.z - f.server.z)).toBeLessThan(0.02);

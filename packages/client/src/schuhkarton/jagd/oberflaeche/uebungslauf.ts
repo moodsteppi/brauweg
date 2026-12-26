@@ -1,25 +1,24 @@
 /**
  * Die Übung, gerechnet ohne Bildschirm: eine kleine Bühne, eine Aufgabe nach der anderen, höchstens 60 Sekunden.
  *
- * Der Mensch läuft mit menschSchritt(), also genau wie in der Runde: Wer hier die Leiter hochkommt, kommt es dort auch.
- * Dauern und Maße stammen aus werte.ts und arena.ts. Nur was drum herum geschieht (der Freund mit dem zweiten Brett, die Hand, die wegmuss),
- * spielt hier nach einem festen Ablauf, damit niemand warten oder verlieren kann.
+ * Der Mensch läuft mit menschSchritt(), also genau wie in der Runde: Wer hier auf die Kiste kommt, kommt es dort auch. Nur was
+ * drum herum geschieht (das Loch, die Klappe, die Hand, die wegmuss), spielt nach einem festen Ablauf, damit niemand warten oder
+ * verlieren kann.
  */
-import { BAUMASS, EBENE, GLASMASS, RAND } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { GLASMASS } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { menschSchritt, neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
-import type { Flaeche, KleinTeil, Kletterstelle, Lauffigur, Punkt3, TeilArt, Umfeld } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { ALIEN, AUSSTEIGEN, BAUEN, BAUWERK, BAUWERKE, KLOPFEN, WIRKUNG } from '@brauweg/schuhkarton-kern/jagd/werte';
+import type { Flaeche, Lauffigur } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { ALIEN, DURCHGANG, KLOPFEN, MENSCH } from '@brauweg/schuhkarton-kern/jagd/werte';
 
-import type { Bauplan } from './lage';
-import { fehlendes, type Geist, type Tat } from './tun';
+import type { Tat } from './tun';
 
 /** Länger übt niemand. Danach ist Schluss, auch mitten in einer Aufgabe. */
 export const UEBUNGSZEIT = 60;
 /** So lange stehen die kurzen Rufe zwischendurch (Sekunden). */
 const RUFDAUER = 2;
 
-export const MENSCH_AUFGABEN = ['laufen', 'springen', 'klettern', 'holen', 'waehlen', 'hinstellen', 'einlegen', 'bauen', 'hoch', 'aussteigen'] as const;
-export const ALIEN_AUFGABEN = ['greifen', 'glas', 'klopfen', 'abreissen', 'kessel'] as const;
+export const MENSCH_AUFGABEN = ['laufen', 'springen', 'loch', 'schleichen', 'druecken'] as const;
+export const ALIEN_AUFGABEN = ['greifen', 'glas', 'klopfen', 'kessel'] as const;
 export type Aufgabe = (typeof MENSCH_AUFGABEN)[number] | (typeof ALIEN_AUFGABEN)[number];
 export type Ausgang = 'geschafft' | 'zeitUm' | null;
 
@@ -28,154 +27,103 @@ const naeher = (von: number, nach: number, um: number): number => (Math.abs(nach
 
 // ---------------------------------------------------------------- Mensch
 
-export const STERN = { x: 7.6, z: 3 } as const;
-export const KISTE: Flaeche = { id: 'uebung-kiste', x: 9.2, z: 3, b: 1.3, t: 1.1, y: EBENE.e1 + 0.9, dicke: 0.9, deckt: false };
-/** Der Platz vor der hinteren Plattform, damit in der Übung niemand hinunterfällt. */
-export const VORPLATZ: Flaeche = { id: 'uebung-vorplatz', x: 10, z: 3.3, b: 14, t: 1.5, y: EBENE.e1, dicke: 0.2, deckt: false };
-export const BRETT: Punkt3 = { x: 11, y: EBENE.e2, z: 1.2 };
-export const MITTELLEITER = { x: 12, z: 2.4 } as const;
-/**
- * Weiter nach hinten geht es unten nicht: So bleibt die Figur immer vor der Mittelleiter. Nicht näher: Der Kern greift erst nach dem
- * Schritt (23 cm), und wer dichter davorsteht, läuft an den Sprossen vorbei darunter.
- */
-const VORN = MITTELLEITER.z + 0.3;
-const FREUND_START = 13.3;
-/**
- * So nah an der Rückwand rastet die Leiter ein, und dort steht dann ihr Fuß. Näher als 0,8 darf er nicht: Der letzte
- * Kletterschritt endet 0,55 hinter den Sprossen, und dort muss die Figur noch vor der Wand stehen können.
- */
-const WANDNAEHE = 1.35;
-export const FUSS = 0.85;
-/**
- * Dasselbe wie VORN, nur oben: Wer beim Bauen weiter nach hinten drückt, stünde sonst an der Wand und die fertige Leiter vor ihm.
- * Muss kleiner als WANDNAEHE bleiben, sonst rastet sie nie ein.
- */
-const VORN_OBEN = FUSS + 0.3;
+/** Die Bühne von der Seite: x nach rechts, z in die Tiefe, in Metern. Links ein Zimmer, dann das nächste, rechts der Garten. */
+export const STERN = { x: 5.6, z: 2 } as const;
+/** Mitten auf diesen Linien steht eine Wand; hindurch geht es nur unten. */
+export const LOCHWAND = 10, HAUSWAND = 15.5;
+const BODEN: Flaeche = { id: 'uebung-boden', x: 10, z: 2, b: 40, t: 8, y: 0, dicke: 0.2, deckt: false };
+export const KISTE: Flaeche = { id: 'uebung-kiste', x: 7.8, z: 2, b: 1.3, t: 1.4, y: 0.9, dicke: 0.9, deckt: false };
+const FEST = [BODEN, KISTE] as const;
+/** So nah bleibt die Figur an der Wand stehen. */
+const WANDABSTAND = 0.55;
+/** So lange dauert das Aufdrücken hier. In der Runde ist es ein Vielfaches davon, aber das übt sich nicht. */
+const DRUECKDAUER = 3;
+/** So weit muss man am Stück leise laufen. */
+const LEISER_WEG = 1.2;
 
-export interface Eingabe { x: number; z: number; springen: boolean; tun: boolean }
-
-const allesDrin = (b: { brett: number; schnur: number }): boolean => fehlendes('leiter', b).length === 0;
+export interface Eingabe { x: number; z: number; springen: boolean }
 
 export class MenschUebung {
   readonly aufgaben = MENSCH_AUFGABEN;
   n = 0;
   zeit = 0;
   ausgang: Ausgang = null;
-  figur: Lauffigur = neueLauffigur({ x: 6, y: EBENE.e1, z: 3 }, Math.PI / 2);
-  tasche: KleinTeil[] = ['schnur'];
-  brettLiegt = true;
-  freundX = FREUND_START;
-  freundHatBrett = true;
-  gewaehlt = false;
-  baustelle: { x: number; brett: number; schnur: number; fortschritt: number } | null = null;
-  /** Wo die fertige Leiter steht. */
-  leiter: number | null = null;
-  raus = 0;
+  figur: Lauffigur = neueLauffigur({ x: 3.6, y: 0, z: 2 }, Math.PI / 2);
+  /** Unterwegs durch eine Wand; `teil` läuft von 0 bis 1. */
+  gang: { von: number; nach: number; teil: number; dauer: number } | null = null;
+  /** Wie weit die Klappe schon auf ist, 0 bis 1. */
+  klappe = 0;
+  drueckt = false;
+  leise = 0;
   /** 0: Die Hand ist da, 1: Sie ist weg. */
   handWeg = 0;
   /** Der kurze Ruf, der die Aufgabe für einen Augenblick verdrängt; es steht immer nur ein Satz da. */
-  ruf: { text: 'gleichWeg' | 'istWeg' | 'kommt'; rest: number } | null = null;
-  private tunUnten = false;
-  private kam = false;
+  ruf: { text: 'istWeg' | 'zuLaut'; rest: number } | null = null;
 
   get aufgabe(): (typeof MENSCH_AUFGABEN)[number] { return this.aufgaben[Math.min(this.n, this.aufgaben.length - 1)]!; }
-  get geist(): Geist | null { return this.gewaehlt ? { bauwerk: 'leiter', passt: this.figur.z <= WANDNAEHE } : null; }
-  get geistX(): number { return klemme(this.figur.x, 10.6, 12.6); }
 
   tat(): Tat {
-    const f = this.figur, tat = (art: Tat['art'], teil: TeilArt | null = null): Tat => ({ art, teil, halten: false, stand: 0 });
-    if (f.amBoden && f.y >= RAND.y - 0.1) return { art: 'aussteigen', teil: null, halten: true, stand: this.raus };
-    if (this.geist) return tat(this.geist.passt ? 'hinstellen' : 'passtNicht');
-    const b = this.baustelle;
-    if (b && Math.hypot(f.x - b.x, f.z - FUSS) <= BAUEN.reichweite) {
-      if (allesDrin(b)) return { art: 'bauen', teil: null, halten: true, stand: b.fortschritt };
-      if (f.haende) return tat('einlegen', f.haende);
-      if (this.tasche.length) return tat('einlegen', this.tasche[0]!);
-    }
-    // Absicht: 1,1 m statt TEIL.reichweiteTun. In der Übung darf das Greifen großzügiger sein als in der Runde.
-    if (this.brettLiegt && !f.haende && f.y > EBENE.e2 - 0.1 && Math.hypot(f.x - BRETT.x, f.z - BRETT.z) < 1.1) return tat('nehmen', 'brett');
-    return tat('nichts');
+    const f = this.figur, nah = (wand: number): boolean => f.amBoden && f.y < DURCHGANG.hoehe && Math.abs(f.x - (wand - WANDABSTAND)) <= DURCHGANG.reichweite;
+    if (this.gang) return { art: 'unterwegs', stand: null, laeuft: false };
+    if (this.aufgabe === 'loch' && nah(LOCHWAND)) return { art: 'loch', stand: null, laeuft: false };
+    if (this.aufgabe === 'druecken' && nah(HAUSWAND)) return { art: 'druecken', stand: this.klappe, laeuft: this.drueckt };
+    return { art: 'nichts', stand: null, laeuft: false };
+  }
+  tun(): void {
+    const { art } = this.tat();
+    if (art === 'loch') this.gehe(LOCHWAND, DURCHGANG.dauer.loch);
+    if (art === 'druecken') this.drueckt = true;
   }
 
-  /** Was fürs Baurad zählt: Hände, Tasche und das Brett, das der Freund bereithält. */
-  plaene(): Bauplan[] {
-    const da: Partial<Record<TeilArt, number>> = { brett: (this.figur.haende ? 1 : 0) + (this.freundHatBrett ? 1 : 0), schnur: this.tasche.length };
-    return BAUWERKE.map((art, i) => {
-      const teile = (Object.entries(BAUWERK[art].teile) as [TeilArt, number][]).map(([teil, soll]) => ({ art: teil, soll, da: Math.min(soll, da[teil] ?? 0) }));
-      return { art, ziffer: i + 1, teile, baubar: teile.every((t) => t.da >= t.soll) };
-    });
-  }
-  get darfWaehlen(): boolean { return this.aufgabe === 'waehlen'; }
-  waehle(): void { if (this.darfWaehlen) { this.gewaehlt = true; this.weiter(); } }
-
+  private gehe(wand: number, dauer: number): void { this.gang = { von: this.figur.x, nach: wand + WANDABSTAND, teil: 0, dauer }; }
   private weiter(): void {
     this.n++;
     if (this.n >= this.aufgaben.length) this.ausgang = 'geschafft';
-  }
-  private umfeld(): Umfeld {
-    const kletterstellen: Kletterstelle[] = this.leiter === null ? [] : [{ id: 'uebung-leiter', art: 'leiter', x: this.leiter, z: FUSS, viertel: 2, breite: BAUMASS.leiter.quer, y0: EBENE.e2, y1: RAND.y, platz: WIRKUNG.leiter.platz }];
-    return { flaechen: [VORPLATZ, KISTE], kletterstellen, voll: [], schuettelt: false };
+    else if (this.aufgabe === 'druecken') this.ruf = { text: 'istWeg', rest: RUFDAUER };
   }
 
   schritt(dt: number, e: Eingabe): void {
     if (this.ausgang) return;
     this.zeit += dt;
     if (this.ruf && (this.ruf.rest -= dt) <= 0) this.ruf = null;
-    const f = this.figur = menschSchritt(this.figur, { x: e.x, z: e.z, springen: e.springen }, this.umfeld(), dt).figur;
-    // Unsichtbare Wände: In der Übung soll niemand daneben fallen und von vorn anfangen.
-    if (f.y >= EBENE.e2 - 0.01 && f.klettertAn === null) {
-      f.x = klemme(f.x, 10.3, 13.7);
-      // Oben auf dem Rand und beim Hochziehen gehört die Figur hinter die Leiter, darunter immer davor.
-      f.z = klemme(f.z, f.hochzug || f.y >= RAND.y - 0.1 ? 0 : VORN_OBEN, 1.95);
-    }
-    // Unter der Plattform stünde man hinter der Leiter: „nach hinten“ führt dort nur noch gegen die Wand, und das flache Bild zeigt es nicht.
-    else if (f.klettertAn === null && !f.hochzug) f.z = Math.max(f.z, VORN);
-    f.x = klemme(f.x, 5.2, 13.7); f.z = klemme(f.z, 0.25, 3.7);
-
-    const gedrueckt = e.tun && !this.tunUnten, tat = this.tat();
-    this.tunUnten = e.tun;
-    if (gedrueckt && tat.art === 'nehmen') { this.brettLiegt = false; f.haende = 'brett'; }
-    if (gedrueckt && tat.art === 'hinstellen') { this.baustelle = { x: this.geistX, brett: 0, schnur: 0, fortschritt: 0 }; this.gewaehlt = false; }
-    if (gedrueckt && tat.art === 'einlegen' && this.baustelle) {
-      if (tat.teil === 'brett') { f.haende = null; this.baustelle.brett++; } else { this.tasche = []; this.baustelle.schnur++; }
-    }
-    if (this.baustelle) {
-      this.freundX = naeher(this.freundX, this.baustelle.x + 0.9, 3 * dt);
-      if (this.freundHatBrett && this.freundX === this.baustelle.x + 0.9) { this.freundHatBrett = false; this.baustelle.brett++; }
-    }
-    this.baue(dt, e.tun && tat.art === 'bauen');
-    this.raus = e.tun && tat.art === 'aussteigen' ? this.raus + dt / AUSSTEIGEN.dauer : 0;
-    this.handWeg = naeher(this.handWeg, this.leiter !== null && !this.kam ? 1 : 0, dt * 1.5);
+    this.handWeg = naeher(this.handWeg, this.aufgabe === 'druecken' ? 1 : 0, dt * 1.5);
+    if (this.gang) this.hindurch(dt); else this.laufe(dt, e);
+    if (this.aufgabe === 'schleichen') this.horche(dt);
     if (this.geschafft()) this.weiter();
-    // Geschafft zählt vor der Uhr: Wer in der letzten Sekunde aussteigt, hat es geschafft.
+    // Geschafft zählt vor der Uhr: Wer in der letzten Sekunde draußen ist, hat es geschafft.
     if (!this.ausgang && this.zeit >= UEBUNGSZEIT) this.ausgang = 'zeitUm';
   }
 
-  private baue(dt: number, haelt: boolean): void {
-    const b = this.baustelle;
-    if (b && haelt) {
-      const vorher = b.fortschritt;
-      b.fortschritt += dt / BAUWERK.leiter.bauzeit;
-      if (vorher < 0.3 && b.fortschritt >= 0.3) this.ruf = { text: 'gleichWeg', rest: RUFDAUER };
-      if (b.fortschritt >= 1) { this.leiter = b.x; this.baustelle = null; this.ruf = { text: 'istWeg', rest: RUFDAUER }; }
-    }
-    // Zurück kommt sie, wenn der Rand schon zu sehen ist: knapp, aber immer noch früh genug.
-    if (this.leiter !== null && !this.kam && this.figur.y > EBENE.e2 + 1.2) { this.kam = true; this.ruf = { text: 'kommt', rest: RUFDAUER * 0.6 }; }
+  private laufe(dt: number, e: Eingabe): void {
+    const f = this.figur = menschSchritt(this.figur, e, dt, FEST).figur;
+    // Die Wände der Bühne, und vorn und hinten ist auch Schluss: In der Übung soll niemand aus dem Bild laufen.
+    f.x = f.x < LOCHWAND ? klemme(f.x, 3, LOCHWAND - WANDABSTAND) : klemme(f.x, LOCHWAND + WANDABSTAND, HAUSWAND - WANDABSTAND);
+    f.z = klemme(f.z, 0.8, 3.2);
+    if (!this.drueckt) return;
+    // Wie in der Runde: Wer losläuft, hört auf, und was geschafft ist, bleibt.
+    if (Math.hypot(e.x, e.z) >= MENSCH.eingabeTot || this.tat().art !== 'druecken') { this.drueckt = false; return; }
+    this.klappe = Math.min(1, this.klappe + dt / DRUECKDAUER);
+    if (this.klappe >= 1) { this.drueckt = false; this.gehe(HAUSWAND, DURCHGANG.dauer.klappe); }
+  }
+  private hindurch(dt: number): void {
+    const g = this.gang!;
+    g.teil = Math.min(1, g.teil + dt / g.dauer);
+    this.figur = neueLauffigur({ x: g.von + (g.nach - g.von) * g.teil, y: 0, z: this.figur.z }, Math.PI / 2);
+    if (g.teil >= 1) this.gang = null;
+  }
+  private horche(dt: number): void {
+    const { tempo } = this.figur;
+    if (tempo > MENSCH.leise) { this.leise = 0; this.ruf = { text: 'zuLaut', rest: RUFDAUER / 2 }; } else this.leise += tempo * dt;
   }
 
   private geschafft(): boolean {
     const f = this.figur;
     switch (this.aufgabe) {
       case 'laufen': return Math.abs(f.x - STERN.x) < 0.5;
-      case 'springen': return f.amBoden && f.y > KISTE.y - 0.05 && f.y < EBENE.e2 - 0.5;
-      case 'klettern': return f.amBoden && f.y >= EBENE.e2 - 0.05;
-      case 'holen': return f.haende === 'brett';
-      case 'waehlen': return false;
-      case 'hinstellen': return this.baustelle !== null;
-      case 'einlegen': return this.baustelle !== null && allesDrin(this.baustelle);
-      case 'bauen': return this.leiter !== null;
-      case 'hoch': return f.amBoden && f.y >= RAND.y - 0.05;
-      case 'aussteigen': return this.raus >= 1;
+      case 'springen': return f.amBoden && f.y > KISTE.y - 0.05;
+      case 'loch': return !this.gang && f.x > LOCHWAND;
+      case 'schleichen': return this.leise >= LEISER_WEG;
+      case 'druecken': return !this.gang && f.x > HAUSWAND;
     }
   }
 }
@@ -184,9 +132,10 @@ export class MenschUebung {
 
 /** Die Bühne des Alien ist flach: x nach rechts, y nach oben, in Metern. */
 export interface Punkt { x: number; y: number }
+export const ALIENBREITE = 7.8;
 export const TISCHGLAS = { x: 1.7, hoehe: GLASMASS.hoehe } as const;
-export const DACH = { x: 6, b: 1.9 } as const;
-export const WANDLEITER = { x: 8.6, y1: EBENE.e1 } as const;
+/** Darunter versteckt sich jemand. */
+export const BETT = { x: 6.2, b: 1.9 } as const;
 export const KESSELTIPPS = 3;
 /** Absicht: weiter als ALIEN.griffWeite. Auf der flachen Bühne zielt ein Finger, und die Übung darf großzügiger sein. */
 const GREIFWEITE = 0.75;
@@ -201,12 +150,10 @@ export class AlienUebung {
   hand: Punkt = { x: 5, y: 3.2 };
   opfer: Punkt & { lage: Opferlage; sinn: 1 | -1 } = { x: 3.4, y: 0, lage: 'laeuft', sinn: 1 };
   anlauf = 0;
-  /** Wie weit der Versteckte unter dem Dach hervorgeflogen ist, 0 bis 1; null: Er steckt noch darunter. */
+  /** Wie weit der Versteckte unter dem Bett hervorgeflogen ist, 0 bis 1; null: Er steckt noch darunter. */
   heraus: number | null = null;
-  /** Kurz nach dem Klopfen: So lange wackelt der Tisch noch. */
+  /** Kurz nach dem Klopfen: So lange wackelt der Boden noch. */
   bebt = 0;
-  riss = 0;
-  leiterDa = true;
   /** Der Ruf zum Kessel: erst der Satz, dann der Kessel selbst. */
   rufRest = 0;
   getippt = 0;
@@ -225,7 +172,7 @@ export class AlienUebung {
   schritt(dt: number, e: { hand: Punkt | null; greift: boolean }): void {
     if (this.ausgang) return;
     this.zeit += dt;
-    if (e.hand) this.hand = { x: klemme(e.hand.x, 0.3, 11.7), y: klemme(e.hand.y, 0.2, 5) };
+    if (e.hand) this.hand = { x: klemme(e.hand.x, 0.3, ALIENBREITE - 0.3), y: klemme(e.hand.y, 0.2, 5) };
     const loslassen = this.greift && !e.greift, o = this.opfer;
     this.greift = e.greift;
     this.bebt = Math.max(0, this.bebt - dt);
@@ -253,19 +200,13 @@ export class AlienUebung {
         else { o.lage = 'laeuft'; o.x = klemme(o.x, 3, 4.4); if (this.aufgabe === 'glas') this.n--; }
       }
     }
-
-    if (this.aufgabe === 'abreissen') {
-      const anLeiter = e.greift && Math.abs(this.hand.x - WANDLEITER.x) < 0.9 && this.hand.y < WANDLEITER.y1 + 1;
-      this.riss = anLeiter ? this.riss + dt / BAUWERK.leiter.abreissen : 0;
-      if (this.riss >= 1) { this.leiterDa = false; this.weiter(); }
-    }
     if (!this.ausgang && this.zeit >= UEBUNGSZEIT) this.ausgang = 'zeitUm';
   }
 
   /** Meldet, ob es jemanden getroffen hat; sonst war die Hand zu weit weg. */
   klopfe(): boolean {
     this.bebt = 0.35;
-    if (this.aufgabe !== 'klopfen' || Math.abs(this.hand.x - DACH.x) > KLOPFEN.umkreis) return false;
+    if (this.aufgabe !== 'klopfen' || Math.abs(this.hand.x - BETT.x) > KLOPFEN.umkreis) return false;
     this.heraus = 0;
     this.weiter();
     return true;

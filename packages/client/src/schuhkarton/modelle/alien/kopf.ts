@@ -79,8 +79,6 @@ export class Kopf {
   private readonly e = new Euler();
   private readonly inv = new Matrix4();
 
-  /** 0 = sieht normal, 1 = Augen fest zu (geblendet). Schließt weiter als jede Stimmung. */
-  blende = 0;
 
   constructor(netz: Netzbauer, wurzel: Object3D, fein: boolean, private readonly groesse = 1) {
     const kopf = netz.neuerKnochen(wurzel);
@@ -385,9 +383,7 @@ export class Kopf {
     this.v.subVectors(this.blickAuge, this.ort);
     const gier = klemme(Math.atan2(this.v.x, -this.v.z), -1.05, 1.05) * 0.8;
     const neige = klemme(Math.atan2(-this.v.y, Math.hypot(this.v.x, this.v.z)), -0.4, 1.1) * 0.72;
-    // Geblendet dreht es sich vom Karton weg, zur jeweils ferneren Seite.
-    const weg = h.wegdrehen * (gier > 0.25 ? -1 : 1);
-    this.gier = zieh(this.gier, gier + weg, 4.2, dt);
+    this.gier = zieh(this.gier, gier, 4.2, dt);
     this.neige = zieh(this.neige, neige + h.nicken, 4.2, dt);
     this.e.set(this.neige + atem * 0.05, Math.PI - this.gier, h.neigung + Math.sin(this.zeit * 0.7) * 0.014, 'YXZ');
     this.dreh.setFromEuler(this.e);
@@ -430,7 +426,6 @@ export class Kopf {
         zu = 0;
       }
     }
-    zu = Math.max(zu, this.blende);
 
     this.inv.copy(this.lage).invert();
     const winkel = this.augen.map((a) => {

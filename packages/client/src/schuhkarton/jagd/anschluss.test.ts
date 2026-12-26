@@ -2,10 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { EreignisSicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 
-const szenen = vi.hoisted(() => [] as { ereignis: ReturnType<typeof vi.fn>; zeige: ReturnType<typeof vi.fn>; entsorgen: ReturnType<typeof vi.fn>; kameraMensch: { blickgier: number; drehe: ReturnType<typeof vi.fn> }; kameraAlien: { uebersicht: boolean }; ohr(): object; v: { zuLangsam(): void; abloesung?: { von: object } }; uebernimm: ReturnType<typeof vi.fn> }[]);
+const szenen = vi.hoisted(() => [] as { ereignis: ReturnType<typeof vi.fn>; zeige: ReturnType<typeof vi.fn>; entsorgen: ReturnType<typeof vi.fn>; kameraMensch: { gier: number; drehe: ReturnType<typeof vi.fn> }; kameraAlien: { uebersicht: boolean }; ohr(): object; v: { zuLangsam(): void; abloesung?: { von: object } }; uebernimm: ReturnType<typeof vi.fn> }[]);
 const klang = vi.hoisted(() => ({ verbinde: vi.fn(), weg: vi.fn(), gehoert: [] as string[] }));
 // jsdom hat keine Grafikkarte und keinen Lautsprecher; hier geht es nur darum, was wohin läuft.
-vi.mock('./szene', () => ({ Szene: class { constructor(v: object) { Object.assign(this, { v, uebernimm: vi.fn(), waermeVor: function* () { yield; }, ereignis: vi.fn(), zeige: vi.fn(), entsorgen: vi.fn(), kameraMensch: { blickgier: 0, stickgier() { return this.blickgier; }, drehe: vi.fn() }, kameraAlien: { uebersicht: false }, ohr: () => ({ x: 1 }) }); szenen.push(this as never); } } }));
+vi.mock('./szene', () => ({ Szene: class { constructor(v: object) { Object.assign(this, { v, uebernimm: vi.fn(), waermeVor: function* () { yield; }, ereignis: vi.fn(), zeige: vi.fn(), entsorgen: vi.fn(), kameraMensch: { gier: 0, stickgier() { return this.gier; }, drehe: vi.fn() }, kameraAlien: { uebersicht: false }, ohr: () => ({ x: 1 }) }); szenen.push(this as never); } } }));
 vi.mock('./klang/anschluss', () => ({ verbindeJagdKlang: klang.verbinde }));
 
 // Was der Wechsel wann baut, prüft umschalten.test.ts.
@@ -42,7 +42,7 @@ describe('Anschluss', () => {
     const j = starteJagd({ flaeche, rolle: 'mensch', guete: 'niedrig', ablauf, klang: false });
     expect(klang.verbinde).not.toHaveBeenCalled();
     window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' }));
-    szenen[0]!.kameraMensch.blickgier = Math.PI / 2;
+    szenen[0]!.kameraMensch.gier = Math.PI / 2;
     expect(ablauf.richtung().x).toBeCloseTo(1);
     j.entsorgen();
     expect(ablauf.richtung()).toEqual({ x: 0, z: 0 });
@@ -63,7 +63,7 @@ describe('Anschluss', () => {
     expect(neu.uebernimm).toHaveBeenCalledExactlyOnceWith(alt);
     expect(beiWechsel).toHaveBeenCalledExactlyOnceWith(neu);
     expect([j.szene === (neu as object), alt.entsorgen.mock.calls.length, halter()]).toEqual([true, 1, 1]);
-    neu.kameraMensch.blickgier = Math.PI / 2;
+    neu.kameraMensch.gier = Math.PI / 2;
     expect(ablauf.richtung().x).toBeCloseTo(1);
     ablauf.beiEreignis!({ art: 'sprung', um: 1, x: 0, y: 0, z: 0, mensch: 0 } as EreignisSicht);
     expect([neu.ereignis.mock.calls.length, alt.ereignis.mock.calls.length, klang.verbinde.mock.calls.length]).toEqual([1, 0, 1]);

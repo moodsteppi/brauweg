@@ -15,7 +15,7 @@ export const STIMMUNGEN = [
 export type Stimmung = (typeof STIMMUNGEN)[number];
 
 /** Was die freie linke Hand tut. */
-export type Nebenhand = 'tisch' | 'jubel' | 'trommeln' | 'augen';
+export type Nebenhand = 'tisch' | 'jubel' | 'trommeln';
 
 export interface Haltung {
   /** Lidkanten in Grad über bzw. unter der Augenmitte. */
@@ -35,12 +35,11 @@ export interface Haltung {
   fuehlerKringel: number;
   fuehlerWippen: number;
   fuehlerTakt: number;
-  /** Kopf: Verschiebung zum Karton hin, Höhe, Neigung, Nicken, Wegdrehen. */
+  /** Kopf: Verschiebung zum Haus hin, Höhe, Neigung, Nicken. */
   naehe: number;
   hoehe: number;
   neigung: number;
   nicken: number;
-  wegdrehen: number;
   wangen: number;
   atemTakt: number;
   atemTiefe: number;
@@ -70,7 +69,6 @@ const RUHIG: Haltung = {
   hoehe: 0,
   neigung: 0,
   nicken: 0,
-  wegdrehen: 0,
   wangen: 0.25,
   atemTakt: 1.5,
   atemTiefe: 0.07,
@@ -148,29 +146,6 @@ export const BILDER: Record<Stimmung, Stimmungsbild> = {
     atemTiefe: 0.13,
   }),
 };
-
-/** Von der Blinklampe erwischt. Keine Stimmung: Es legt sich über jede und geht von selbst vorbei. */
-export const GEBLENDET: Stimmungsbild = bild(FARBE.creme, 'augen', {
-  lidOben: -12,
-  lidUnten: -18,
-  lidNeigung: 6,
-  pupille: 0.6,
-  mundBreite: 0.6,
-  mundBogen: -0.2,
-  mundOffen: 0.45,
-  mundSchief: 0.12,
-  fuehlerAussen: 0.9,
-  fuehlerVor: -0.9,
-  fuehlerKringel: 0.6,
-  fuehlerWippen: 0.12,
-  fuehlerTakt: 14,
-  naehe: -1.4,
-  hoehe: 0.5,
-  neigung: 0.16,
-  nicken: -0.12,
-  wegdrehen: 0.28,
-  atemTakt: 4,
-});
 
 /**
  * Name aus Netz oder Oberfläche in eine Stimmung übersetzen. Unbekanntes wird

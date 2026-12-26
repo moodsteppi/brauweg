@@ -1,47 +1,37 @@
 /**
- * Alles, was während der Fangjagd über dem Bild liegt. Immer da sind nur Uhr, Leben, Übersicht, Tasche und die Knöpfe; Baurad,
- * Zeichen, Automat und Menü kommen auf Verlangen, und immer nur eins davon. Die Runde läuft hinter allem weiter.
+ * Alles, was während der Fangjagd über dem Bild liegt, und das ist mit Absicht wenig: ein Schild mit der Zeit, unter dem rechten
+ * Daumen höchstens zwei Knöpfe. Alles andere erscheint nur, solange es gilt, und verschwindet wieder. Hochkant wie quer.
  *
  * Laufen, Umsehen und die Hand des Alien gehören der Eingabe. Sie hängt an der Fläche darunter: Alles hier lässt Finger
  * durch, was kein Knopf ist.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
-import type { Aktion, BauwerkArt, MenschId, TeilArt, Zeichen } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { Aktion, MenschId } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { WEG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { t } from '../../../i18n';
 import { fuehle, vibrationAn } from '../../oberflaeche/fuehlbar';
-import { AlienTeil } from './AlienTeil';
-import { Automat } from './Automat';
-import { Baurad } from './Baurad';
 import { RufBild } from './Bilder';
 import type { Hinweis } from './hinweis';
+import { Horchpfeile } from './Horchpfeile';
 import './jagd.css';
-import { Leben, Menue, Uebersicht, Uhr } from './Kopf';
+import { AlienKnoepfe, MenschKnoepfe } from './Knoepfe';
+import { AndereReihe, Menue, Stand } from './Kopf';
 import { useLage, type Spielquelle } from './lage';
-import { Habe, Knoepfe, ZEICHEN, Zeichenfeld } from './MenschTeil';
-import { Schilder } from './Schilder';
 import { verbindeTasten, type Tasten } from './tasten';
 import { hinweisSatz } from './texte';
-import type { Geist } from './tun';
+import { hatKnopf, istTippen } from './tun';
 
 export interface AnzeigeProps {
   quelle: Spielquelle;
   verbunden: boolean;
-  /** Das ausgewählte Bauwerk vor der Figur; die Szene rastet es ein und sagt, ob es passt. */
-  geist: Geist | null;
   tu: (a: Aktion) => void;
   springen: (an: boolean) => void;
-  /** Bauwerk gewählt oder (null) wieder weggelegt. */
-  onWaehle: (bauwerk: BauwerkArt | null) => void;
-  /** Das Geistbild wird zur Baustelle. Den Ort kennt nur die Szene, deshalb schickt sie die Aktion. */
-  onSetzen: () => void;
+  /** Nur beim Alien: das ganze Haus oder die Hand von nah. */
+  onUebersicht: (an: boolean) => void;
   onVerlassen: () => void;
 }
-type Feld = 'baurad' | 'zeichen' | 'menue';
-
-const ZEICHENFELD_MS = 5000;
 
 /** So lange darf die Hand noch zu Ende bringen, was sie tut. Läuft vom ersten Blick an von selbst weiter, sonst ruckte es mit jeder Sicht. */
 function Rufuhr({ quelle }: { quelle: Spielquelle }): ReactNode {
@@ -57,74 +47,38 @@ function Hinweiszeile({ hinweis, quelle }: { hinweis: Hinweis; quelle: Spielquel
   );
 }
 
-export function Anzeige({ quelle, verbunden, geist, tu, springen, onWaehle, onSetzen, onVerlassen }: AnzeigeProps): ReactNode {
-  const lage = useLage(quelle, geist);
-  const [feld, setFeld] = useState<Feld | null>(null), [vibration, setVibration] = useState(vibrationAn);
-  /** Läuft ein `tun an`? Nur dann gehört beim Loslassen ein `aus` dazu. */
-  const gehalten = useRef(false);
-  const mensch = lage?.mensch ?? null, alien = lage?.alien ?? null, ende = lage?.phase === 'ende', frei = !ende && mensch?.frei === true;
-  const dabei = mensch !== null && mensch.drin && !ende;
+export function Anzeige({ quelle, verbunden, tu, springen, onUebersicht, onVerlassen }: AnzeigeProps): ReactNode {
+  const lage = useLage(quelle);
+  const [menue, setMenue] = useState(false), [vibration, setVibration] = useState(vibrationAn);
+  const mensch = lage?.mensch ?? null, alien = lage?.alien ?? null, ende = lage?.phase === 'ende', dabei = mensch !== null && mensch.drin && !ende;
 
-  const um = (f: Feld): void => { fuehle('druck'); setFeld((x) => (x === f ? null : f)); };
-  const lassLos = (): void => { if (gehalten.current) { gehalten.current = false; tu({ art: 'tun', an: false }); } };
-  const tun = (an: boolean): void => {
-    if (!an) { lassLos(); return; }
+  const tun = (): void => {
     if (!mensch || !dabei) return;
-    switch (mensch.tat.art) {
-      case 'zappeln': case 'helfen': fuehle('druck'); tu({ art: 'zappeln' }); return;
-      case 'hinstellen': fuehle('halten'); onSetzen(); return;
-      case 'passtNicht': case 'benommen': fuehle('gesperrt'); return;
-      case 'warten': return;
-      // Auch „nichts“ geht an den Server: Vielleicht liegt dort seit einem Augenblick etwas, das dieses Gerät noch nicht sieht.
-      default: fuehle('druck'); lassLos(); gehalten.current = true; tu({ art: 'tun', an: true });
-    }
+    if (istTippen(mensch.tat.art)) { fuehle('druck'); tu({ art: 'zappeln' }); return; }
+    if (mensch.tat.art === 'warten' || mensch.tat.art === 'benommen' || mensch.tat.art === 'unterwegs') return;
+    // Auch „nichts“ geht mit der Taste an den Server: Vielleicht steht man dort schon vor etwas, das dieses Gerät noch nicht sieht.
+    if (hatKnopf(mensch.tat.art)) fuehle('halten');
+    tu({ art: 'tun' });
   };
   const huepfen = (an: boolean): void => {
-    if (an && (mensch?.tat.art === 'zappeln' || mensch?.tat.art === 'helfen')) { tun(true); return; }
-    if (an) { if (!frei) return; fuehle('druck'); }
+    if (an && mensch && istTippen(mensch.tat.art)) { tun(); return; }
+    if (an) { if (!dabei || !mensch.frei) return; fuehle('druck'); }
     springen(an);
   };
-  const bauen = (): void => {
-    if (!frei) return;
-    if (geist) { fuehle('druck'); onWaehle(null); } else um('baurad');
-  };
-  const waehle = (art: BauwerkArt): void => {
-    if (mensch?.bauenVoll) { fuehle('gesperrt'); return; }
-    fuehle('halten'); setFeld(null); onWaehle(art);
-  };
-  const zeige = (z: Zeichen): void => { fuehle('druck'); setFeld(null); tu({ art: 'zeichen', zeichen: z }); };
-  const kaufe = (teil: TeilArt): void => { fuehle('halten'); tu({ art: 'kaufen', teil }); };
-  const schlag = (art: 'klopfen' | 'schuetteln'): void => {
+  const klopfen = (): void => {
     if (!alien || ende || alien.weg) return;
-    if (alien[art].rest > 0 || (art === 'schuetteln' && alien.gerufen)) { fuehle('gesperrt'); return; }
-    fuehle('halten'); tu({ art });
+    if (alien.klopfen.rest > 0) { fuehle('gesperrt'); return; }
+    fuehle('halten'); tu({ art: 'klopfen' });
   };
-  const automat = feld === null && !geist && !ende ? mensch?.automat ?? null : null;
+  const uebersicht = (): void => { if (alien && !alien.weg) { fuehle('druck'); onUebersicht(!alien.uebersicht); } };
 
   const tasten = useRef<Tasten | null>(null);
   tasten.current = {
-    tun, springen: huepfen, bauen,
-    zeichen: () => { if (dabei && mensch?.tat.art !== 'zappeln') um('zeichen'); },
-    zurueck: () => { if (feld) setFeld(null); else if (geist) onWaehle(null); else setFeld('menue'); },
-    ziffer: (n) => {
-      if (alien) { const art = (['klopfen', 'schuetteln'] as const)[n - 1]; if (art) schlag(art); return art !== undefined; }
-      if (feld === 'baurad') { const plan = mensch?.plaene.find((p) => p.ziffer === n); if (plan) waehle(plan.art); return plan !== undefined; }
-      if (feld === 'zeichen') { const z = ZEICHEN[n - 1]; if (z) zeige(z); return z !== undefined; }
-      const teil = automat?.angebot[n - 1];
-      if (teil && automat && !automat.arbeitet && automat.fehlt === 0) kaufe(teil);
-      return teil !== undefined;
-    },
+    tun, springen: huepfen,
+    zurueck: () => setMenue((an) => !an),
+    ziffer: (n) => { if (!alien || n > 2) return false; if (n === 1) klopfen(); else uebersicht(); return true; },
   };
   useEffect(() => verbindeTasten(() => tasten.current!), []);
-
-  // Wer gepackt wird oder entkommt, hat kein Baurad mehr vor sich, und eine Auswahl von eben gilt nicht mehr.
-  const waehltAb = useRef(onWaehle);
-  waehltAb.current = onWaehle;
-  // Vor der ersten Sicht ist niemand unfrei, nur noch nichts bekannt: Eine Auswahl darf dann stehen bleiben.
-  const unfrei = lage !== null && !frei;
-  useEffect(() => { if (unfrei) { setFeld((f) => (f === 'baurad' ? null : f)); waehltAb.current(null); } }, [unfrei]);
-  useEffect(() => { if (!dabei) setFeld((f) => (f === 'zeichen' ? null : f)); }, [dabei]);
-  useEffect(() => { if (feld !== 'zeichen') return; const u = setTimeout(() => setFeld(null), ZEICHENFELD_MS); return () => clearTimeout(u); }, [feld]);
 
   // Was gerade dringend wird, spürt man auch, wenn man woanders hinsieht.
   const hinweis = lage?.hinweis ?? null, dringend = hinweis && hinweis.ton !== 'ruhig' ? hinweis.text : null;
@@ -135,28 +89,16 @@ export function Anzeige({ quelle, verbunden, geist, tu, springen, onWaehle, onSe
 
   if (!lage) return null;
   return (
-    <div className="skj-anzeige" data-rolle={lage.rolle} data-feld={feld ?? (automat ? 'automat' : undefined)} data-weg={alien?.weg || undefined}>
-      {mensch && <Schilder schilder={ende ? [] : mensch.schilder} quelle={quelle} />}
+    <div className="skj-anzeige" data-rolle={lage.rolle} data-weg={alien?.weg || undefined} data-menue={menue || undefined}>
+      {alien && !alien.weg && !ende && <Horchpfeile quelle={quelle} />}
       <div className="skj-ebene">
-        <div className="skj-links">
-          <Uhr lage={lage} offen={feld === 'menue'} onMenue={() => um('menue')} />
-          {mensch && <Leben n={mensch.leben} />}
-        </div>
-        <Uebersicht lage={lage} name={name} />
+        {!alien?.weg && <Stand lage={lage} offen={menue} onMenue={() => { fuehle('druck'); setMenue((an) => !an); }} />}
+        {!alien?.weg && <AndereReihe andere={lage.andere} name={name} />}
         {!verbunden ? <p className="skj-hinweis" data-ton="ruhig" role="status"><span>{t('schuhkarton.spiel.verbindungWeg')}</span></p> : hinweis && <Hinweiszeile hinweis={hinweis} quelle={quelle} />}
-
-        {dabei && <Habe tasche={mensch.tasche} haende={mensch.haende} knoepfe={mensch.knoepfe} />}
-        {dabei && feld !== 'baurad' && (
-          <Knoepfe mensch={mensch} geist={geist} zeichenOffen={feld === 'zeichen'} onTun={tun} onSpringen={huepfen} onBauen={bauen} onZeichenUm={() => um('zeichen')} onZeichen={zeige} />
-        )}
-        {dabei && feld === 'zeichen' && <Zeichenfeld onWahl={zeige} />}
-        {frei && feld === 'baurad' && mensch && <Baurad plaene={mensch.plaene} voll={mensch.bauenVoll} onWahl={waehle} onZu={() => um('baurad')} />}
-        {automat && <Automat automat={automat} onKauf={kaufe} />}
-        {alien && !alien.weg && !ende && <AlienTeil alien={alien} onKlopfen={() => schlag('klopfen')} onSchuetteln={() => schlag('schuetteln')} />}
-        {feld === 'menue' && <Menue vibration={vibration} onVibration={setVibration} onZu={() => setFeld(null)} onVerlassen={onVerlassen} />}
+        {dabei && <MenschKnoepfe mensch={mensch} onTun={tun} onSpringen={huepfen} />}
+        {alien && !alien.weg && !ende && <AlienKnoepfe alien={alien} onKlopfen={klopfen} onUebersicht={uebersicht} />}
+        {menue && <Menue vibration={vibration} onVibration={setVibration} onZu={() => setMenue(false)} onVerlassen={onVerlassen} />}
       </div>
-      {/* Hochkant lägen die Knöpfe auf der Tasche. Sichtbar nur dort, siehe schuhkarton.css. */}
-      <p className="sk-quer">{t('schuhkarton.spiel.quer')}</p>
     </div>
   );
 }

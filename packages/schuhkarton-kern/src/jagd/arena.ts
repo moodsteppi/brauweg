@@ -1,174 +1,189 @@
 /**
- * Die Arena: alle Maße und die reine Geometrie darüber. Server, Vorhersage, Szene und Bots lesen dieselben Listen, damit
+ * Das Haus: alle Maße und die reine Geometrie darüber. Server, Vorhersage, Szene und Bots lesen dieselben Listen, damit
  * niemand gegen etwas läuft, das er nicht sieht.
  *
- * Innenboden x 0 bis 24, z 0 bis 12. Die Ebenen sind feste Plattformen, keine Vollböden. Was Bauwerke und der Zug dazu
- * beisteuern, steht nicht hier: Jede Hilfe nimmt es als Liste `zusatz` entgegen (umfeldFuer() in bewegung.ts sammelt es ein).
+ *                    Klappe
+ *   x 0            12   ^  17              30
+ * z 0  +--------------+------+---------------+
+ *      | Kinderzimmer    Flur    Küche  Luke | >
+ *      |              |      |               |
+ * z 9  +--------Loch--+      +-------offen---+
+ *      | Startraum    |          Wohnzimmer  | > Fenster (über die Kommode)
+ *      | (Gläser)   Spalt    |               |
+ * z 18 +--------------+------+---------------+
+ *              Brett ~~~~~~~~~> (Kriechgang unter dem Boden)
  *
- * Der Sims am Rand deckt NICHT, obwohl er über einem hängt: Sonst wäre jeder sicher, der sich an eine Wand drückt, auch auf
- * dem letzten Stück nach oben. Die Hand reicht dort an ihm vorbei, siehe griffHoehen().
+ * Alles liegt auf einem Boden der Höhe 0. Die Innenwände sind Körper wie die Möbel, die Außenwände sind der Rand von INNEN.
+ * Offene Türen sind Lücken in der Wand; alles Engere ist ein Durchgang, den bewegung.ts führt.
  */
-import type { BauOrt, BauwerkArt, Flaeche, GlasNr, KletterArt, Kletterstelle, Punkt, Punkt3, Rechteck, Viertel, Zug } from './typen.js';
-import { DT, KANTE, KLETTERN, MENSCH, ZUG } from './werte.js';
+import type { Durchgang, DurchgangArt, Flaeche, Gang, GlasNr, Punkt, Punkt3, Raum, Rechteck } from './typen.js';
+import { KANTE, MENSCH } from './werte.js';
 
-export const INNEN = { x0: 0, x1: 24, z0: 0, z1: 12 } as const;
+export const INNEN = { x0: 0, x1: 30, z0: 0, z1: 18 } as const;
 /** Schreibtischfläche rundum; bis hierher reicht die Hand. */
-export const TISCH = { x0: -11, x1: 35, z0: -8, z1: 24 } as const;
-export const EBENE = { e0: 0, e1: 2.5, e2: 5, rand: 7.5 } as const;
-export const RAND = { y: EBENE.rand, breite: 0.6 } as const;
-/** Pappstärke von Plattformen und Sims. */
-export const PAPPE = 0.15;
+export const TISCH = { x0: -12, x1: 42, z0: -9, z1: 30 } as const;
+/** Höher, als sich jemand vom höchsten Möbel aus hinaufziehen kann. */
+export const WAND = { dicke: 0.4, hoehe: 3.2 } as const;
+/** Die beiden Wandlinien längs und die eine quer. */
+export const LINIE = { x1: 12, x2: 17, z: 9 } as const;
+/** So tief unter dem Boden liegen Kriechgang und Kellerluke; der Kopf bleibt darunter. */
+export const TIEFE = 1.3;
 
 /** So viel Spiel hat jeder Höhenvergleich, sonst entscheidet die Rundung. */
 const EPS = 1e-6;
 
 export const klemme = (v: number, a: number, b: number): number => (v < a ? a : v > b ? b : v);
-const RICHTUNGEN: readonly Punkt[] = [{ x: 0, z: 1 }, { x: 1, z: 0 }, { x: 0, z: -1 }, { x: -1, z: 0 }];
-export const richtungVon = (viertel: Viertel): Punkt => RICHTUNGEN[viertel]!;
+
+// ---------------------------------------------------------------- Räume
+
+const von = (x0: number, x1: number, z0: number, z1: number): Rechteck => ({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, b: x1 - x0, t: z1 - z0 });
+/** Bis zur Mitte der Wände, damit jede Stelle im Haus zu genau einem Raum gehört. */
+export const RAEUME: Record<Raum, Rechteck> = {
+  start: von(INNEN.x0, LINIE.x1, LINIE.z, INNEN.z1),
+  kinder: von(INNEN.x0, LINIE.x1, INNEN.z0, LINIE.z),
+  flur: von(LINIE.x1, LINIE.x2, INNEN.z0, INNEN.z1),
+  kueche: von(LINIE.x2, INNEN.x1, INNEN.z0, LINIE.z),
+  wohn: von(LINIE.x2, INNEN.x1, LINIE.z, INNEN.z1),
+};
+export const RAUMNAMEN = Object.keys(RAEUME) as readonly Raum[];
+
+/** null außerhalb des Hauses. */
+export function raumBei(x: number, z: number): Raum | null {
+  if (x < INNEN.x0 || x > INNEN.x1 || z < INNEN.z0 || z > INNEN.z1) return null;
+  if (x >= LINIE.x1 && x < LINIE.x2) return 'flur';
+  return x < LINIE.x1 ? (z < LINIE.z ? 'kinder' : 'start') : z < LINIE.z ? 'kueche' : 'wohn';
+}
 
 // ---------------------------------------------------------------- Was fest steht
 
-const von = (x0: number, x1: number, z0: number, z1: number): Rechteck => ({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, b: x1 - x0, t: z1 - z0 });
-export const unterkante = (f: Flaeche): number => Math.min(f.y, f.schraege?.y1 ?? f.y) - f.dicke;
-const platte = (id: string, y: number, r: Rechteck, deckt = true): Flaeche => ({ id, y, dicke: PAPPE, deckt, ...r });
+export const unterkante = (f: Flaeche): number => f.y - f.dicke;
 
-export const BODEN: Flaeche = { id: 'e0', y: EBENE.e0, dicke: 1, deckt: false, ...von(INNEN.x0, INNEN.x1, INNEN.z0, INNEN.z1) };
-export const PLATTFORMEN: readonly Flaeche[] = [
-  platte('e1-hinten', EBENE.e1, von(0, 24, 0, 2.6)),
-  platte('e1-links', EBENE.e1, von(0, 3, 2.6, 9)),
-  platte('e1-rechts', EBENE.e1, von(21, 24, 2.6, 9)),
-  platte('e1-insel', EBENE.e1, von(9.5, 14.5, 5, 8.5)),
-  platte('e2-links', EBENE.e2, von(0, 5, 0, 3)),
-  platte('e2-rechts', EBENE.e2, von(19, 24, 0, 3)),
-  platte('e2-mitte', EBENE.e2, von(10, 14, 0, 2.2)),
-];
-export const SIMS: readonly Flaeche[] = [
-  platte('rand-hinten', RAND.y, von(0, 24, 0, RAND.breite), false),
-  platte('rand-vorn', RAND.y, von(0, 24, 12 - RAND.breite, 12), false),
-  platte('rand-links', RAND.y, von(0, RAND.breite, RAND.breite, 12 - RAND.breite), false),
-  platte('rand-rechts', RAND.y, von(24 - RAND.breite, 24, RAND.breite, 12 - RAND.breite), false),
-];
+/** Er deckt, wer unter ihm kriecht. */
+export const BODEN: Flaeche = { id: 'boden', y: 0, dicke: 0.1, deckt: true, ...von(INNEN.x0, INNEN.x1, INNEN.z0, INNEN.z1) };
 
+/** Offene Türen: Lücken in einer Wandlinie, von `von` bis `bis`. */
+export const TUEREN: readonly { an: 'x1' | 'x2' | 'z'; von: number; bis: number }[] = [
+  { an: 'x1', von: 3.2, bis: 5.2 },
+  { an: 'x2', von: 5.6, bis: 7.6 },
+  { an: 'x2', von: 11.2, bis: 13.2 },
+  { an: 'z', von: 25.4, bis: 27.6 },
+];
+function wandstuecke(): Flaeche[] {
+  const halb = WAND.dicke / 2, aus: Flaeche[] = [];
+  const reihe = (an: 'x1' | 'x2' | 'z', a: number, b: number): void => {
+    const luecken = TUEREN.filter((t) => t.an === an).sort((s, t) => s.von - t.von);
+    let ab = a;
+    for (const { von: v, bis } of [...luecken, { von: b, bis: b }]) {
+      const r = an === 'z' ? von(ab, v, LINIE.z - halb, LINIE.z + halb) : von(LINIE[an] - halb, LINIE[an] + halb, ab, v);
+      aus.push({ id: `wand-${aus.length}`, y: WAND.hoehe, dicke: WAND.hoehe, deckt: false, ...r });
+      ab = bis;
+    }
+  };
+  reihe('x1', INNEN.z0, INNEN.z1);
+  reihe('x2', INNEN.z0, INNEN.z1);
+  // Der Flur ist durchgehend; die Querwand hat deshalb zwei Teile.
+  aus.push({ id: `wand-${aus.length}`, y: WAND.hoehe, dicke: WAND.hoehe, deckt: false, ...von(INNEN.x0, LINIE.x1 - halb, LINIE.z - halb, LINIE.z + halb) });
+  reihe('z', LINIE.x2 + halb, INNEN.x1);
+  return aus;
+}
+export const WAENDE: readonly Flaeche[] = wandstuecke();
+
+/** `tisch`, `bett` und `bank` stehen auf Beinen: Darunter versteckt man sich. Alles andere ist massiv. */
+export type MoebelArt = 'tisch' | 'bett' | 'bank' | 'zeile' | 'sofa' | 'lehne' | 'kommode' | 'buecher' | 'streichholz' | 'garnrolle' | 'radiergummi' | 'wuerfel';
+export interface Moebel extends Flaeche { art: MoebelArt }
+const AUF_BEINEN: ReadonlySet<MoebelArt> = new Set<MoebelArt>(['tisch', 'bett', 'bank']);
+/** So dick ist eine Platte auf Beinen. Darunter bleibt Platz für eine stehende Figur. */
+export const PLATTE = 0.2;
 /**
- * Die vier Buntstifte unter den Ecken der Insel. Das Modell im Client zeichnet sie aus dieser Liste: Woran man sichtbar stößt,
- * daran stößt man auch.
+ * Zwei Regeln für jedes neue Möbel: höchstens WAND.hoehe - KANTE.hoehe hoch, sonst zieht sich jemand auf eine Wand; und entweder dicht
+ * an der Wand oder so weit davon weg, dass eine Figur dazwischenpasst, sonst fällt jemand in den Spalt.
  */
-export const STUETZE = { radius: 0.13, einzug: 0.3 } as const;
-export const STUETZEN: readonly Flaeche[] = PLATTFORMEN.filter((p) => p.id === 'e1-insel').flatMap((p) => [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([i, j], nr): Flaeche => ({
-  id: `stuetze-${nr}`, x: p.x + i! * (p.b / 2 - STUETZE.einzug), z: p.z + j! * (p.t / 2 - STUETZE.einzug), b: 2 * STUETZE.radius, t: 2 * STUETZE.radius,
-  y: unterkante(p), dicke: unterkante(p), rund: true, deckt: false,
+const moebel = (art: MoebelArt, x: number, z: number, b: number, t: number, h: number, rund = false): Moebel =>
+  ({ id: '', art, x, z, b, t, y: h, dicke: AUF_BEINEN.has(art) ? PLATTE : h, deckt: AUF_BEINEN.has(art), ...(rund ? { rund } : {}) });
+export const MOEBEL: readonly Moebel[] = [
+  // Startraum. Unter dem Tisch beginnen alle.
+  moebel('tisch', 6.6, 13.2, 3.6, 2.4, 1.5),
+  moebel('buecher', 10.9, 10.7, 1.8, 1.3, 1.0),
+  moebel('streichholz', 5.4, 17.55, 1.6, 0.9, 0.8),
+  // Kinderzimmer
+  moebel('bett', 2.1, 6.7, 4.2, 2.4, 1.5),
+  moebel('tisch', 8.2, 5.0, 2.4, 1.8, 1.4),
+  moebel('wuerfel', 9.2, 1.4, 1, 1, 1.4),
+  moebel('radiergummi', 6.0, 1.0, 1.5, 0.7, 0.6),
+  moebel('garnrolle', 11.35, 8.35, 0.9, 0.9, 1.2, true),
+  // Flur
+  moebel('bank', 16.25, 1.9, 1.1, 2.6, 1.4),
+  moebel('tisch', 13.1, 17.1, 1.8, 1.8, 1.4),
+  moebel('wuerfel', 16.3, 9.4, 1, 1, 1.4),
+  // Küche
+  moebel('zeile', 23.4, 0.7, 8.0, 1.4, 1.4),
+  moebel('tisch', 22.6, 5.2, 3.8, 2.2, 1.5),
+  moebel('radiergummi', 29.25, 7.9, 1.5, 0.7, 0.6),
+  moebel('garnrolle', 17.65, 0.45, 0.9, 0.9, 1.2, true),
+  // Wohnzimmer
+  moebel('sofa', 23.4, 16.8, 4.2, 1.2, 0.8),
+  moebel('lehne', 23.4, 17.7, 4.2, 0.6, 1.4),
+  moebel('tisch', 23.4, 13.4, 3.0, 1.8, 1.4),
+  moebel('kommode', 29.2, 13.8, 1.6, 2.8, 1.2),
+  moebel('tisch', 21.0, 10.0, 2.4, 1.6, 1.4),
+  moebel('buecher', 29.1, 17.35, 1.8, 1.3, 1.0),
+].map((m, i) => ({ ...m, id: `moebel-${i}` }));
+
+/** Die Beine. Das Modell im Client zeichnet sie aus dieser Liste: Woran man sichtbar stößt, daran stößt man auch. */
+export const BEIN = { radius: 0.12, einzug: 0.26 } as const;
+export const BEINE: readonly Flaeche[] = MOEBEL.filter((m) => m.deckt).flatMap((m) => [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([i, j], nr): Flaeche => ({
+  id: `bein-${m.id}-${nr}`, x: m.x + i! * (m.b / 2 - BEIN.einzug), z: m.z + j! * (m.t / 2 - BEIN.einzug), b: 2 * BEIN.radius, t: 2 * BEIN.radius,
+  y: unterkante(m), dicke: unterkante(m), rund: true, deckt: false,
 })));
 
-export type MoebelArt = 'buecher' | 'streichholz' | 'garnrolle' | 'radiergummi' | 'wuerfel';
-const MOEBELMASS: Record<MoebelArt, { b: number; t: number; h: number; rund?: boolean }> = {
-  buecher: { b: 1.8, t: 1.3, h: 1.0 },
-  streichholz: { b: 1.6, t: 0.9, h: 0.8 },
-  garnrolle: { b: 0.9, t: 0.9, h: 1.2, rund: true },
-  radiergummi: { b: 1.5, t: 0.7, h: 0.6 },
-  wuerfel: { b: 1, t: 1, h: 1.4 },
-};
-const MOEBELPLAETZE: readonly [MoebelArt, number, number][] = [
-  // Die Würfel stehen so, dass man von ihnen aus die Kante der seitlichen Stege greifen kann.
-  // Zwischen ihnen bleibt je eine Gasse zur Insel und zum seitlichen Steg frei, breit genug für eine Rampe.
-  ['wuerfel', 4.6, 4.9], ['buecher', 7.6, 5.05], ['garnrolle', 5.6, 7.65], ['radiergummi', 8, 7.75], ['streichholz', 8.6, 10.9],
-  ['wuerfel', 19.4, 4.9], ['buecher', 16.4, 5.05], ['garnrolle', 18.4, 7.65], ['radiergummi', 16, 7.75], ['streichholz', 15.4, 10.9],
-];
-export const MOEBEL_FEST: readonly (Flaeche & { art: MoebelArt })[] = MOEBELPLAETZE.map(([art, x, z], i) => {
-  const { h, ...m } = MOEBELMASS[art];
-  return { id: `moebel-${i}`, art, x, z, y: h, dicke: h, deckt: false, ...m };
-});
-
 export const GLASMASS = { radius: 0.9, hoehe: 1.8 } as const;
-export const GLAESER: readonly (Punkt & { nr: GlasNr })[] = [{ nr: 0, x: 4, z: 10.8 }, { nr: 1, x: 20, z: 10.8 }];
+export const GLAESER: readonly (Punkt & { nr: GlasNr })[] = [{ nr: 0, x: 2.2, z: 11.6 }, { nr: 1, x: 2.2, z: 15.8 }];
 
-/** Zu hoch zum Greifen, sonst käme man über ihn ohne Leiter auf E2. */
-export const AUTOMAT = { x: 23, y: EBENE.e1, z: 4, b: 0.9, t: 0.9, h: 1.8 } as const;
-
-/** x, y, z: Mitte der Klappe unten an der Wand; `viertel` zeigt in den Raum. */
-export const KLAPPEN: readonly (Punkt3 & { nr: number; viertel: Viertel })[] = [
-  { nr: 0, x: 6, y: EBENE.e1, z: 0, viertel: 0 },
-  { nr: 1, x: 18, y: EBENE.e1, z: 0, viertel: 0 },
-  { nr: 2, x: 0, y: EBENE.e0, z: 6, viertel: 1 },
-  { nr: 3, x: 24, y: EBENE.e0, z: 6, viertel: 3 },
-];
-
-/** Hier liegen die Knöpfe; es sind mehr Plätze als Knöpfe, damit sie nicht am selben Fleck nachwachsen. */
-export const KNOPF_PLAETZE: readonly Punkt3[] = [
-  { x: 1.2, y: EBENE.e0, z: 10.5 }, { x: 22.8, y: EBENE.e0, z: 10.5 }, { x: 12, y: EBENE.e0, z: 11 }, { x: 6.2, y: EBENE.e0, z: 6.6 },
-  { x: 17.8, y: EBENE.e0, z: 6.6 }, { x: 12, y: EBENE.e0, z: 1.3 }, { x: 1.5, y: EBENE.e1, z: 7.5 }, { x: 22, y: EBENE.e1, z: 7.5 },
-  { x: 10.2, y: EBENE.e1, z: 6 }, { x: 8, y: EBENE.e1, z: 1.4 }, { x: 16, y: EBENE.e1, z: 1.4 }, { x: 3.5, y: EBENE.e2, z: 1.8 },
-];
-
-/** Unter der Insel, also verdeckt: Niemand wird im ersten Takt gegriffen. */
-export const STARTPLAETZE: readonly Punkt3[] = [{ x: 12, y: 0, z: 6.4 }, { x: 10.7, y: 0, z: 7 }, { x: 13.3, y: 0, z: 7 }];
-export const HANDSTART: Punkt3 = { x: 12, y: 9, z: 14 };
+/** Unter dem Tisch im Startraum, also verdeckt: Niemand wird im ersten Takt gegriffen. */
+export const STARTPLAETZE: readonly Punkt3[] = [{ x: 6.6, y: 0, z: 13.4 }, { x: 5.7, y: 0, z: 13 }, { x: 7.5, y: 0, z: 13 }];
+/** Über dem Startraum: Hier beginnt das Alien, auch nach jeder Aufgabe. */
+export const HANDSTART: Punkt3 = { x: 6, y: 4.5, z: 15.6 };
 
 /** Alles Feste, woran man stößt und worauf man steht. */
 export const FEST: readonly Flaeche[] = [
-  BODEN, ...PLATTFORMEN, ...SIMS, ...STUETZEN, ...MOEBEL_FEST,
+  BODEN, ...WAENDE, ...MOEBEL, ...BEINE,
   ...GLAESER.map((g): Flaeche => ({ id: `glas-${g.nr}`, x: g.x, z: g.z, b: 2 * GLASMASS.radius, t: 2 * GLASMASS.radius, y: GLASMASS.hoehe, dicke: GLASMASS.hoehe, rund: true, deckt: false })),
-  { id: 'automat', x: AUTOMAT.x, z: AUTOMAT.z, b: AUTOMAT.b, t: AUTOMAT.t, y: AUTOMAT.y + AUTOMAT.h, dicke: AUTOMAT.h, deckt: false },
 ];
 
-const klettern = (id: string, art: KletterArt, x: number, z: number, viertel: Viertel, breite: number, y0: number): Kletterstelle => ({ id, art, x, z, viertel, breite, y0, y1: y0 + EBENE.e1, platz: art === 'netz' ? 3 : 2 });
-export const KLETTERSTELLEN: readonly Kletterstelle[] = [
-  klettern('leiter-links', 'leiter', 3.2, 6, 3, 0.8, EBENE.e0),
-  klettern('leiter-rechts', 'leiter', 20.8, 6, 1, 0.8, EBENE.e0),
-  // Zehn Zentimeter vor der Vorderkante der Insel, sonst steckte die Figur beim Klettern in der Pappe.
-  klettern('netz', 'netz', 12, 8.6, 2, 2, EBENE.e0),
-  klettern('leiter-mitte', 'leiter', 12, 2.4, 2, 0.8, EBENE.e1),
-];
+// ---------------------------------------------------------------- Durchgänge
 
-// ---------------------------------------------------------------- Gleis
+/** So weit vor der Wand liegt ein Ende. */
+const VOR = WAND.dicke / 2 + 0.35;
+const durchgang = (art: DurchgangArt, a: Punkt3, b: Punkt3): Omit<Durchgang, 'nr'> => ({
+  art, a, b, hinaus: art === 'klappe' || art === 'fenster' || art === 'luke', unten: art === 'brett' || art === 'luke',
+});
+export const DURCHGAENGE: readonly Durchgang[] = [
+  durchgang('spalt', { x: LINIE.x1 - VOR, y: 0, z: 14.6 }, { x: LINIE.x1 + VOR, y: 0, z: 14.6 }),
+  durchgang('loch', { x: 7.4, y: 0, z: LINIE.z + VOR }, { x: 7.4, y: 0, z: LINIE.z - VOR }),
+  durchgang('brett', { x: 9.4, y: 0, z: 16.8 }, { x: 19.2, y: 0, z: 16.2 }),
+  // Aus dem Haus: jeder in einem anderen Raum, keiner neben dem Startraum. In der Haustür am Ende des Flurs ist eine Katzenklappe.
+  durchgang('klappe', { x: 14.2, y: 0, z: INNEN.z0 + 0.4 }, { x: 14.2, y: 0, z: INNEN.z0 - 2 }),
+  // Von der Kommode aus: Dafür ist der Sprung da.
+  durchgang('fenster', { x: INNEN.x1 - 0.5, y: 1.2, z: 13.8 }, { x: INNEN.x1 + 2.2, y: 0, z: 13.8 }),
+  durchgang('luke', { x: 28.6, y: 0, z: 2.4 }, { x: INNEN.x1 + 2.6, y: 0, z: 2.4 }),
+].map((d, nr) => ({ ...d, nr }));
 
-export const GLEIS = { x0: 2, x1: 22, z0: 3.5, z1: 9 } as const;
-export const BAHNHOF: Punkt = { x: 12, z: GLEIS.z1 };
-/** Quadratisch, damit niemand herunterfällt, wenn der Wagen um die Ecke fährt; `abstand` von Mitte zu Mitte. */
-export const WAGENMASS = { b: 0.8, h: 0.5, abstand: 0.95 } as const;
 /**
- * Die Lok vor dem ersten Wagen; das Modell im Client baut nach diesen Maßen. `h` ist die Oberkante von Kessel und
- * Führerhaus, nur der Schlot ragt darüber: Von weiter oben griffe man die Kante von E1, und der Zug wäre ein Aufzug.
+ * Wo jemand ist, der sich seit `gang.dauer - gang.rest` Sekunden durch diesen Durchgang bewegt. Zuerst an das Ende heran, an dem
+ * er losging, dann hindurch: unter dem Boden oder, am Fenster, über das Fensterbrett.
  */
-export const LOKMASS = { quer: 0.67, laengs: 1.2, h: 0.8, abstand: 1.1 } as const;
-/** Vom Bahnhof nach rechts, hinten herum und links zurück. */
-const GLEISECKEN: readonly Punkt[] = [BAHNHOF, { x: GLEIS.x1, z: GLEIS.z1 }, { x: GLEIS.x1, z: GLEIS.z0 }, { x: GLEIS.x0, z: GLEIS.z0 }, { x: GLEIS.x0, z: GLEIS.z1 }, BAHNHOF];
-export const GLEIS_LAENGE = 2 * (GLEIS.x1 - GLEIS.x0) + 2 * (GLEIS.z1 - GLEIS.z0);
-
-/** Ort und Fahrtrichtung nach so vielen Metern ab dem Bahnhof; auch negativ (hintere Wagen). */
-export function gleisOrt(strecke: number): Punkt & { winkel: number } {
-  let rest = ((strecke % GLEIS_LAENGE) + GLEIS_LAENGE) % GLEIS_LAENGE;
-  for (let i = 1; ; i++) {
-    const a = GLEISECKEN[i - 1]!, b = GLEISECKEN[i]!, l = Math.abs(b.x - a.x) + Math.abs(b.z - a.z);
-    if (rest <= l || i === GLEISECKEN.length - 1) {
-      return { x: a.x + ((b.x - a.x) * rest) / l, z: a.z + ((b.z - a.z) * rest) / l, winkel: Math.atan2(b.x - a.x, b.z - a.z) };
-    }
-    rest -= l;
-  }
-}
-/** Meter bis zur nächsten Ecke. Der Bahnhof ist keine. */
-function bisEcke({ x, z, winkel }: Punkt & { winkel: number }): number {
-  const rechts = Math.sin(winkel), vorn = Math.cos(winkel);
-  return Math.abs(rechts) > 0.5 ? Math.abs((rechts > 0 ? GLEIS.x1 : GLEIS.x0) - x) : Math.abs((vorn > 0 ? GLEIS.z1 : GLEIS.z0) - z);
-}
-/**
- * In der Ecke liegt die Lok von einem Takt zum nächsten quer: Wer vorn oder hinten auf ihr stand, stünde dann neben ihr.
- * Deshalb rückt er auf dem letzten Meter davor zur Mitte, je Meter Fahrt um so viele Meter.
- */
-const EINRUECKEN = 0.25;
-/** Wagen und Lok als Flächen, auf denen man mitfährt und die einen zur Seite schieben. Die Lok steht hinten in der Liste. */
-export const zugFlaechen = (zug: Zug): Flaeche[] => {
-  const koerper = (id: string, vor: number, quer: number, laengs: number, h: number): Flaeche => {
-    const da = gleisOrt(zug.strecke + vor), vorher = gleisOrt(zug.vorher + vor), entlangX = Math.abs(Math.sin(da.winkel)) > 0.5;
-    return { id, x: da.x, z: da.z, b: entlangX ? laengs : quer, t: entlangX ? quer : laengs, y: h, dicke: h, deckt: false, vx: (da.x - vorher.x) / DT, vz: (da.z - vorher.z) / DT };
-  };
-  // Einen Takt vor der Ecke muss jeder eingerückt sein, der nächste führt schon um sie herum. Gemessen vom Ort vor diesem Takt:
-  // So gilt der enge Platz auch noch in dem Takt um die Ecke, für den, der sich gerade erst hinaufzieht.
-  const spielraum = LOKMASS.quer / 2 + Math.max(0, bisEcke(gleisOrt(zug.vorher + LOKMASS.abstand)) - 2 * ZUG.tempo * DT) * EINRUECKEN;
-  return [
-    ...zug.wagen.flatMap((w, i) => (w.gehoben ? [] : [koerper(`wagen-${i}`, -i * WAGENMASS.abstand, WAGENMASS.b, WAGENMASS.b, WAGENMASS.h)])),
-    { ...koerper('lok', LOKMASS.abstand, LOKMASS.quer, LOKMASS.laengs, LOKMASS.h), spielraum },
+export function gangOrt(gang: Gang): Punkt3 & { winkel: number } {
+  const d = DURCHGAENGE[gang.nr]!, [ein, aus] = gang.rueck ? [d.b, d.a] : [d.a, d.b], anteil = 1 - gang.rest / gang.dauer;
+  const wand = d.art === 'fenster' ? 1.45 : null;
+  const wege: (Punkt3 & { bei: number })[] = [
+    { ...gang.von, bei: 0 }, { ...ein, bei: 0.12 },
+    ...(d.unten ? [{ ...ein, y: -TIEFE, bei: 0.24 }, { ...aus, y: -TIEFE, bei: 0.86 }] : []),
+    ...(wand !== null ? [{ x: INNEN.x1 - 0.1, y: wand, z: ein.z, bei: 0.4 }, { x: INNEN.x1 + 0.6, y: wand, z: ein.z, bei: 0.62 }] : []),
+    { ...aus, bei: 1 },
   ];
-};
+  const i = Math.max(1, wege.findIndex((w) => w.bei >= anteil)), a = wege[i - 1]!, b = wege[i]!, t = klemme((anteil - a.bei) / (b.bei - a.bei), 0, 1);
+  return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t, winkel: Math.atan2(aus.x - ein.x, aus.z - ein.z) };
+}
 
 // ---------------------------------------------------------------- Höhen
 
@@ -177,36 +192,23 @@ export const liegtUeber = (f: Flaeche, x: number, z: number): boolean => (f.rund
   ? Math.hypot(x - f.x, z - f.z) <= f.b / 2 + EPS
   : Math.abs(x - f.x) <= f.b / 2 + EPS && Math.abs(z - f.z) <= f.t / 2 + EPS);
 
-/** Höhe der Oberseite an dieser Stelle; außerhalb gilt der nächste Punkt der Fläche. */
-export function hoeheAuf(f: Flaeche, x: number, z: number): number {
-  if (!f.schraege) return f.y;
-  const t = f.schraege.achse === 'x' ? (x - f.x) / f.b + 0.5 : (z - f.z) / f.t + 0.5;
-  return f.y + (f.schraege.y1 - f.y) * klemme(t, 0, 1);
-}
-
-function hoechste(x: number, z: number, y: number, listen: readonly (readonly Flaeche[])[]): Flaeche | null {
-  let beste: Flaeche | null = null, hoehe = -Infinity;
-  for (const liste of listen) for (const f of liste) {
-    if (!liegtUeber(f, x, z)) continue;
-    const h = hoeheAuf(f, x, z);
-    if (h <= y + EPS && h > hoehe) { beste = f; hoehe = h; }
-  }
+/** Die höchste Fläche an dieser Stelle, die nicht über y liegt. null nur außerhalb des Hauses oder unter dem Boden. */
+export function flaecheUnter(x: number, z: number, y: number, fest: readonly Flaeche[] = FEST): Flaeche | null {
+  let beste: Flaeche | null = null;
+  for (const f of fest) if (f.y <= y + EPS && (!beste || f.y > beste.y) && liegtUeber(f, x, z)) beste = f;
   return beste;
 }
-/** Die höchste Fläche an dieser Stelle, die nicht über y liegt. null nur außerhalb des Kartons. */
-export const flaecheUnter = (x: number, z: number, y: number, zusatz: readonly Flaeche[] = []): Flaeche | null => hoechste(x, z, y, [FEST, zusatz]);
 /** Worüber die Hand schwebt. null über dem Schreibtisch, dort gilt Höhe 0. */
-export const obersteFlaeche = (x: number, z: number, zusatz: readonly Flaeche[] = []): Flaeche | null => flaecheUnter(x, z, Infinity, zusatz);
+export const obersteFlaeche = (x: number, z: number): Flaeche | null => flaecheUnter(x, z, Infinity);
 
-/** Liegt der Punkt (Füße einer Figur, ein Teil) unter etwas Deckendem? Dann greift die Hand dort nicht und das Alien sieht ihn nicht. */
-export const istVerdeckt = (x: number, y: number, z: number, zusatz: readonly Flaeche[] = []): boolean =>
-  [FEST, zusatz].some((liste) => liste.some((f) => f.deckt && hoeheAuf(f, x, z) > y + 0.5 && liegtUeber(f, x, z)));
+/** Liegt der Punkt (Füße einer Figur) unter etwas Deckendem, einem Tisch oder dem Boden? Dann greift die Hand dort nicht und das Alien sieht ihn nicht. */
+export const istVerdeckt = (x: number, y: number, z: number): boolean => FEST.some((f) => f.deckt && f.y > y + 0.5 && liegtUeber(f, x, z));
 
 /** In diesen Höhen kann die Hand hier zupacken, von oben nach unten: alles bis einschließlich der ersten deckenden Fläche. */
-export function griffHoehen(x: number, z: number, zusatz: readonly Flaeche[] = []): number[] {
+export function griffHoehen(x: number, z: number): number[] {
   const hoehen: number[] = [];
-  for (let f = obersteFlaeche(x, z, zusatz); f; f = flaecheUnter(x, z, hoehen.at(-1)! - 0.01, zusatz)) {
-    hoehen.push(hoeheAuf(f, x, z));
+  for (let f = obersteFlaeche(x, z); f; f = flaecheUnter(x, z, f.y - 0.01)) {
+    hoehen.push(f.y);
     if (f.deckt) break;
   }
   return hoehen.length ? hoehen : [0];
@@ -232,30 +234,29 @@ export function kreisGegen(x: number, z: number, r: number, f: Flaeche): Punkt |
 }
 
 /** Steht dieser Körper einer Figur mit den Füßen auf y im Weg? Was höchstens `stufe` höher ist, tritt sie hinauf. */
-export const stehtImWeg = (f: Flaeche, x: number, z: number, y: number, stufe: number): boolean =>
-  hoeheAuf(f, x, z) > y + stufe + EPS && unterkante(f) < y + MENSCH.hoehe - EPS;
+export const stehtImWeg = (f: Flaeche, y: number, stufe: number): boolean => f.y > y + stufe + EPS && unterkante(f) < y + MENSCH.hoehe - EPS;
 
-const imKarton = (x: number, z: number, r: number): boolean => x >= INNEN.x0 + r - EPS && x <= INNEN.x1 - r + EPS && z >= INNEN.z0 + r - EPS && z <= INNEN.z1 - r + EPS;
+const imHaus = (x: number, z: number, r: number): boolean => x >= INNEN.x0 + r - EPS && x <= INNEN.x1 - r + EPS && z >= INNEN.z0 + r - EPS && z <= INNEN.z1 - r + EPS;
 
 /** Passt eine Figur mit den Füßen auf y hierher, ohne in etwas zu stecken? */
-export const istFrei = (x: number, y: number, z: number, zusatz: readonly Flaeche[] = []): boolean =>
-  imKarton(x, z, MENSCH.radius)
+export const istFrei = (x: number, y: number, z: number, fest: readonly Flaeche[] = FEST): boolean =>
+  imHaus(x, z, MENSCH.radius)
   // Ein Tausendstel kleiner, sonst gilt eine gerade herausgeschobene Figur durch Rundung weiter als drin.
-  && ![FEST, zusatz].some((liste) => liste.some((f) => stehtImWeg(f, x, z, y, 0) && kreisGegen(x, z, MENSCH.radius - 1e-3, f) !== null));
+  && !fest.some((f) => stehtImWeg(f, y, 0) && kreisGegen(x, z, MENSCH.radius - 1e-3, f) !== null);
 
 // ---------------------------------------------------------------- Kanten
 
-export interface Kante { flaeche: Flaeche; y: number; /** Hier steht, wer sich hochgezogen hat. */ nach: Punkt3 }
+export interface Kante { y: number; /** Hier steht, wer sich hochgezogen hat. */ nach: Punkt3 }
 
 /**
  * Die höchste Kante in Reichweite, die zwischen den Höhen `ab` (ausschließlich) und `bis` liegt und in Richtung `richtung`
  * (Länge 1) vor der Figur, und auf der auch Platz für sie ist.
  */
-export function kanteBei(ort: Punkt, richtung: Punkt, ab: number, bis: number, zusatz: readonly Flaeche[] = []): Kante | null {
+export function kanteBei(ort: Punkt, richtung: Punkt, ab: number, bis: number, fest: readonly Flaeche[] = FEST): Kante | null {
   let beste: Kante | null = null;
   const r = MENSCH.radius + KANTE.naehe;
-  for (const liste of [FEST, zusatz]) for (const f of liste) {
-    if (f.schraege || f.y <= ab + EPS || f.y > bis + EPS || (beste && f.y <= beste.y)) continue;
+  for (const f of fest) {
+    if (f.y <= ab + EPS || f.y > bis + EPS || (beste && f.y <= beste.y)) continue;
     // Nächster Punkt am Grundriss und die Richtung dorthin.
     let nx: number, nz: number;
     if (f.rund) {
@@ -270,70 +271,8 @@ export function kanteBei(ort: Punkt, richtung: Punkt, ab: number, bis: number, z
     if (d > r || d < EPS || liegtUeber(f, ort.x, ort.z)) continue;
     if ((dx * richtung.x + dz * richtung.z) / d < 0.3) continue;
     const nach = { x: nx + (dx / d) * KANTE.dahinter, y: f.y, z: nz + (dz / d) * KANTE.dahinter };
-    if (flaecheUnter(nach.x, nach.z, f.y, zusatz)?.y !== f.y || !istFrei(nach.x, nach.y, nach.z, zusatz)) continue;
-    beste = { flaeche: f, y: f.y, nach };
+    if (flaecheUnter(nach.x, nach.z, f.y, fest)?.y !== f.y || !istFrei(nach.x, nach.y, nach.z, fest)) continue;
+    beste = { y: f.y, nach };
   }
   return beste;
-}
-
-// ---------------------------------------------------------------- Bauen: passt es hier?
-
-/** Grundriss (quer und längs zur Blickrichtung) und Höhe; `hoch` ist der größte Höhenunterschied, den es überbrückt. */
-export const BAUMASS: Record<BauwerkArt, { quer: number; laengs: number; h: number; hoch: number }> = {
-  // Einen halben Meter tief: So passt der Fuß noch zwischen den hinteren Steg und das Gleis.
-  leiter: { quer: 0.8, laengs: 0.5, h: 0, hoch: EBENE.e1 },
-  hakenseil: { quer: 0.5, laengs: 0.5, h: 0, hoch: EBENE.e2 },
-  sprungfeder: { quer: 0.9, laengs: 0.9, h: 0.2, hoch: 0 },
-  rampe: { quer: 1.1, laengs: 3.6, h: 0, hoch: EBENE.e1 },
-  ballonkorb: { quer: 1.4, laengs: 1.4, h: 0.3, hoch: EBENE.rand },
-  blinklampe: { quer: 0.5, laengs: 0.5, h: 0.9, hoch: 0 },
-  pappdach: { quer: 2.4, laengs: 2.4, h: 1.7, hoch: 0 },
-};
-
-/** Welche Fläche ein Bauwerk am Boden belegt. Was an einer Kante hochführt, reicht vom Fuß rückwärts, der Rest liegt mittig. */
-export function grundriss(art: BauwerkArt, ort: BauOrt): Rechteck {
-  const { quer, laengs } = BAUMASS[art], r = richtungVon(ort.viertel);
-  const zurueck = art === 'leiter' || art === 'hakenseil' || art === 'rampe' ? laengs / 2 : 0;
-  return { x: ort.x - r.x * zurueck, z: ort.z - r.z * zurueck, b: r.x ? laengs : quer, t: r.x ? quer : laengs };
-}
-
-const ueberlappen = (a: Rechteck, b: Rechteck): boolean => Math.abs(a.x - b.x) < (a.b + b.b) / 2 - EPS && Math.abs(a.z - b.z) < (a.t + b.t) / 2 - EPS;
-/** Ragt nichts in den Raum über diesem Grundriss zwischen den beiden Höhen? */
-const raumFrei = (r: Rechteck, y0: number, y1: number, zusatz: readonly Flaeche[]): boolean => ![FEST, zusatz].some((liste) =>
-  liste.some((f) => Math.max(f.y, f.schraege?.y1 ?? f.y) > y0 + 0.02 && unterkante(f) < y1 - EPS && ueberlappen(r, f)));
-const aufGleis = (r: Rechteck): boolean => {
-  const halb = WAGENMASS.b / 2, { x0, x1, z0, z1 } = GLEIS;
-  return [von(x0 - halb, x1 + halb, z0 - halb, z0 + halb), von(x0 - halb, x1 + halb, z1 - halb, z1 + halb), von(x0 - halb, x0 + halb, z0, z1), von(x1 - halb, x1 + halb, z0, z1)]
-    .some((g) => ueberlappen(r, g));
-};
-
-/**
- * Geht dieses Bauwerk genau hier? Geprüft wird nur die Geometrie; Anzahl und Reichweite prüft bauen.ts.
- * `belegt`: vorhandene Bauwerke und Baustellen. `zusatz`: Flächen der Bauwerke, ohne den Zug.
- */
-export function passt(
-  bauwerk: BauwerkArt, ort: BauOrt, belegt: readonly { art: BauwerkArt; ort: BauOrt }[] = [], zusatz: readonly Flaeche[] = [],
-): boolean {
-  const mass = BAUMASS[bauwerk], r = grundriss(bauwerk, ort), vor = richtungVon(ort.viertel);
-  if (r.x - r.b / 2 < INNEN.x0 - EPS || r.x + r.b / 2 > INNEN.x1 + EPS || r.z - r.t / 2 < INNEN.z0 - EPS || r.z + r.t / 2 > INNEN.z1 + EPS) return false;
-  // Eben und getragen: Mitte und Ecken stehen auf derselben Höhe.
-  for (const [i, j] of [[0, 0], [-1, -1], [-1, 1], [1, -1], [1, 1]] as const) {
-    const x = r.x + i * (r.b / 2 - 0.05), z = r.z + j * (r.t / 2 - 0.05), f = flaecheUnter(x, z, ort.y + 0.02, zusatz);
-    // Auf dem Glas nicht: Dort setzt die Hand Gefangene ab.
-    if (!f || f.schraege || Math.abs(f.y - ort.y) > 0.02 || f.id.startsWith('glas-')) return false;
-  }
-  if (ort.y < 0.02 && aufGleis(r)) return false;
-  const oben = ort.y + ort.hoehe;
-  if (mass.hoch === 0 ? Math.abs(ort.hoehe) > 0.01 : ort.hoehe < 0.5 || ort.hoehe > mass.hoch + 0.01) return false;
-  if (mass.hoch > 0) {
-    // Oben muss eine Fläche sein, auf die man von hier aus tritt.
-    if (bauwerk === 'ballonkorb' && Math.abs(oben - RAND.y) > 0.01) return false;
-    const weit = bauwerk === 'ballonkorb' ? mass.laengs / 2 + KLETTERN.dahinter - MENSCH.radius : KLETTERN.dahinter;
-    const x = ort.x + vor.x * weit, z = ort.z + vor.z * weit, ziel = flaecheUnter(x, z, oben + 0.01, zusatz);
-    if (!ziel || Math.abs(hoeheAuf(ziel, x, z) - oben) > 0.01 || !istFrei(x, ziel.y, z, zusatz)) return false;
-  }
-  // Rampe und Korb brauchen auch über dem oberen Ende Platz für einen Kopf.
-  const raum = oben + mass.h + (bauwerk === 'rampe' || bauwerk === 'ballonkorb' ? MENSCH.hoehe : 0);
-  if (!raumFrei(r, ort.y, raum, zusatz)) return false;
-  return !belegt.some((b) => ueberlappen(r, grundriss(b.art, b.ort)) && ort.y < b.ort.y + b.ort.hoehe + BAUMASS[b.art].h && b.ort.y < raum);
 }

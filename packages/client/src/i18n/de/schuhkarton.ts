@@ -3,7 +3,7 @@ import type { Woerterbuch } from '../woerterbuch';
 /** Deutsche Texte, Bereich „schuhkarton“: Eingang, Warteraum, Anleitung und Ergebnis. */
 export default {
   // Eingang
-  'schuhkarton.vorrede': 'Ein riesiges Alien greift nach euch. Baut euch einen Weg und klettert aus der Schachtel.',
+  'schuhkarton.vorrede': 'Ein riesiges Alien greift nach euch. Schleicht euch aus dem Zimmer und dann raus aus dem Haus.',
   'schuhkarton.nichtHier': 'Schuhkarton gibt es hier noch nicht.',
   'schuhkarton.titel': 'Schuhkarton',
   'schuhkarton.startseite': 'Zurück zur Startseite',
@@ -23,7 +23,7 @@ export default {
   'schuhkarton.anleitung': 'Anleitung',
   'schuhkarton.nochmalVersuchen': 'Noch einmal versuchen',
   'schuhkarton.verbinde': 'Verbinde …',
-  'schuhkarton.aufbau': 'Die Schachtel wird aufgebaut …',
+  'schuhkarton.aufbau': 'Das Haus wird aufgebaut …',
   // Warteraum
   'schuhkarton.verlassen': 'Verlassen',
   'schuhkarton.teilen': 'Link teilen',

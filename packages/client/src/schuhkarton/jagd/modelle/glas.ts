@@ -17,9 +17,8 @@ import { FARBE as F } from '../../modelle/werkbank/farben';
 import { dreh, quader, walze, type Form, type Punkt } from '../../modelle/werkbank/netz';
 import { Werkbank } from '../../modelle/werkbank/werkbank';
 import type { Bauart, Guete, Modell } from '../../modelle/schnittstellen';
-import { federnd, weich } from './basteln/bauplatz';
-import { gestellt, reif, TEILFARBE, type Lege } from './basteln/formen';
-import { baueGlasstoff, gibBastelstoff, nimmBastelstoff } from './basteln/stoff';
+import { federnd, gestellt, KLEBEBAND, reif, weich, type Lege } from './glasform';
+import { baueGlasstoff, gibRandstoff, nimmRandstoff } from './glasstoff';
 
 export type Glaslage = 'leer' | 'besetzt' | 'aufschrauben' | 'springt_auf';
 export const GLASLAGEN: readonly Glaslage[] = ['leer', 'besetzt', 'aufschrauben', 'springt_auf'];
@@ -90,16 +89,16 @@ function baue(guete: Guete): { fest: BufferGeometry; klar: BufferGeometry } {
   glas(walze(0.77, 0.065, n(32)), F.creme, [0, 0, 0]);
   glas(reif(0.71, 0.75, 0.04, n(28), 0.008), F.creme, [0, HALS - 0.01, 0], { linie: 0.7 });
   // Ein Streifen Klebeband hält den Deckel, wenn er offen steht.
-  glas(quader(0.24, 0.16, 0.03, 0.008), TEILFARBE.klebeband, [0, HALS - 0.05, -0.745]);
+  glas(quader(0.24, 0.16, 0.03, 0.008), KLEBEBAND, [0, HALS - 0.05, -0.745]);
 
   deckel(reif(0.685, 0.79, 0.15, n(32), 0.018), F.terrakotta, [0, 0, 0]);
   // Rippen am Rand: An ihnen sieht man, dass sich der Deckel dreht. Eine ist breit und gelb, sie zählt die Umdrehung.
   const rippen = f.fein ? 14 : 10;
   for (let j = 0; j < rippen; j++) {
     const w = (j / rippen) * Math.PI * 2;
-    deckel(quader(j ? 0.075 : 0.2, 0.1, 0.05, 0.012), j ? F.creme : TEILFARBE.klebeband, [Math.sin(w) * 0.785, 0.025, Math.cos(w) * 0.785], { dreh: [0, w, 0], linie: 0.6 });
+    deckel(quader(j ? 0.075 : 0.2, 0.1, 0.05, 0.012), j ? F.creme : KLEBEBAND, [Math.sin(w) * 0.785, 0.025, Math.cos(w) * 0.785], { dreh: [0, w, 0], linie: 0.6 });
     // Von oben zählt nur, was auf der Oberseite liegt.
-    deckel(quader(j ? 0.05 : 0.16, 0.008, 0.085, 0.002), j ? F.creme : TEILFARBE.klebeband, [Math.sin(w) * 0.738, 0.148, Math.cos(w) * 0.738], { dreh: [0, w, 0], linie: 0 });
+    deckel(quader(j ? 0.05 : 0.16, 0.008, 0.085, 0.002), j ? F.creme : KLEBEBAND, [Math.sin(w) * 0.738, 0.148, Math.cos(w) * 0.738], { dreh: [0, w, 0], linie: 0 });
   }
 
   const wand = auf(k, 0), haut = gestellt(auf(k, 1), DECKEL);
@@ -137,7 +136,7 @@ function gibMuster(guete: Guete): void {
 const ZUKLAPPEN = 0.38;
 
 export function baueGlas({ guete }: Bauart): Glasmodell {
-  const muster = nimmMuster(guete), stoff = nimmBastelstoff();
+  const muster = nimmMuster(guete), stoff = nimmRandstoff();
   const gruppe = new Group(), traeger = new Group(), rumpf = new Bone(), deckel = new Bone();
   gruppe.name = 'glas';
   gruppe.add(traeger);
@@ -148,7 +147,7 @@ export function baueGlas({ guete }: Bauart): Glasmodell {
     netz.bind(skelett, new Matrix4());
     netz.boundingSphere = new Sphere(new Vector3(0, 1.4, 0), 2.6);
     if (geometrie === muster.fest) { netz.castShadow = netz.receiveShadow = true; netz.customDepthMaterial = stoff.schatten; }
-    // Nach den Figuren und nach den Geistbildern, damit alles darin und dahinter zu sehen ist.
+    // Nach den Figuren, damit alles darin und dahinter zu sehen ist.
     else netz.renderOrder = 3;
     traeger.add(netz);
   }
@@ -211,7 +210,7 @@ export function baueGlas({ guete }: Bauart): Glasmodell {
       weg = true;
       skelett.dispose();
       gibMuster(guete);
-      gibBastelstoff();
+      gibRandstoff();
     },
   };
 }

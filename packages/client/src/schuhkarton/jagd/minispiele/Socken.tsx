@@ -8,23 +8,26 @@ import { FARBE } from '../../farben';
 import { Band, Buehne, Druckring, Hand, Pappe, SPIELFARBE, STRICH, Wand, entlang, jetzt, setze, useBilder, type Ort, type Spielteil } from './Buehne';
 import { sockenVoraus } from './voraus';
 
-/** Oben fünf, unten vier auf Lücke. Der Punkt ist die Wäscheklammer. */
-const PLATZ: readonly Ort[] = Array.from({ length: 9 }, (_, i) => (i < 5 ? { x: 96 + i * 126, y: 74 + Math.abs(i - 2) * -3 } : { x: 159 + (i - 5) * 126, y: 214 + Math.abs(i - 6.5) * -3 }));
+/** Quer oben fünf, unten vier auf Lücke; hochkant drei Leinen zu dreien. Der Punkt ist die Wäscheklammer. */
+const QUER: readonly Ort[] = Array.from({ length: 9 }, (_, i) => (i < 5 ? { x: 96 + i * 126, y: 74 + Math.abs(i - 2) * -3 } : { x: 159 + (i - 5) * 126, y: 214 + Math.abs(i - 6.5) * -3 }));
 /** Trefferfeld um die Mitte der Socke: 124 × 138. */
 const NAH = { x: 62, y: 69 } as const;
-const KORB: Ort = { x: 662, y: 300 }, RUHT: Ort = { x: 584, y: 330 };
+const LEINEN_HOCH = [-92, 74, 240] as const;
+const HOCH: readonly Ort[] = Array.from({ length: 9 }, (_, i) => ({ x: 232 + (i % 3) * 128, y: LEINEN_HOCH[Math.floor(i / 3)]! }));
+const KORB_QUER: Ort = { x: 662, y: 300 }, KORB_HOCH: Ort = { x: 470, y: 410 }, RUHT_QUER: Ort = { x: 584, y: 330 }, RUHT_HOCH: Ort = { x: 420, y: 440 };
 const SOCKE = 'M-23 2H23V62C23 70 30 76 40 82C54 90 50 112 32 112H4C-14 112 -23 100 -23 84Z';
 
-const Hof = memo(function Hof(): ReactNode {
+const Hof = memo(function Hof({ hoch }: { hoch: boolean }): ReactNode {
+  const leinen = hoch ? LEINEN_HOCH.map((y) => `M-900 ${y - 34}Q360 ${y + 26} 1620 ${y - 34}`).join('') : 'M-900 40Q360 100 1620 40M-900 176Q360 244 1620 176';
   return (
     <>
       <Wand farbe="#bcd6d8" linie="#a8c7ca" />
-      <path d="M-900 330Q-200 296 360 326T1620 318V1060H-900Z" fill={FARBE.blattgruen} {...STRICH} />
+      <path d="M-900 330Q-200 296 360 326T1620 318V1060H-900Z" transform={hoch ? 'translate(0 56)' : undefined} fill={FARBE.blattgruen} {...STRICH} />
       <Pappe d="M560 -8q14 -28 44 -20q22 -26 52 -4q34 -4 34 26q-4 20 -34 18H584q-30 0 -24 -20Z" farbe={FARBE.creme} schatten={3} />
       <Pappe d="M-34 66q14 -24 40 -16q20 -22 44 -2q26 0 24 22q-4 14 -26 14H-10q-28 0 -24 -18Z" farbe={FARBE.creme} schatten={3} />
-      <path d="M-900 40Q360 100 1620 40M-900 176Q360 244 1620 176" fill="none" stroke={FARBE.tinte} strokeWidth="6" />
-      <path d="M-900 40Q360 100 1620 40M-900 176Q360 244 1620 176" fill="none" stroke={FARBE.creme} strokeWidth="2.4" />
-      <Band x={-30} y={62} dreh={-14} lang={46} /><Band x={748} y={62} dreh={14} lang={46} />
+      <path d={leinen} fill="none" stroke={FARBE.tinte} strokeWidth="6" />
+      <path d={leinen} fill="none" stroke={FARBE.creme} strokeWidth="2.4" />
+      {!hoch && <><Band x={-30} y={62} dreh={-14} lang={46} /><Band x={748} y={62} dreh={14} lang={46} /></>}
     </>
   );
 });
@@ -42,7 +45,8 @@ const Stoff = ({ id, muster }: { id: string; muster: Muster }): ReactNode => {
   return <pattern id={id} width="30" height="30" patternUnits="userSpaceOnUse"><path d="M15 3L18.4 11L27 11.6L20.4 17L22.6 25.6L15 21L7.4 25.6L9.6 17L3 11.6L11.6 11Z" fill={FARBE.creme} /></pattern>;
 };
 
-export function Socken({ aufgabe, unterwegs, gesperrt, fertig, vormachen, melde }: Spielteil<Extract<SpielSicht, { art: 'socken' }>>): ReactNode {
+export function Socken({ aufgabe, unterwegs, gesperrt, fertig, hoch, vormachen, melde }: Spielteil<Extract<SpielSicht, { art: 'socken' }>>): ReactNode {
+  const PLATZ = hoch ? HOCH : QUER, KORB = hoch ? KORB_HOCH : KORB_QUER, RUHT = hoch ? RUHT_HOCH : RUHT_QUER;
   const nr = useId().replace(/\W/g, '');
   const hand = useRef<SVGGElement>(null), ring = useRef<SVGGElement>(null), handOrt = useRef<Ort>(RUHT), tippt = useRef<{ wo: Ort; um: number } | null>(null);
   const [gewaehlt, waehle] = useState<number | null>(null);
@@ -88,7 +92,7 @@ export function Socken({ aufgabe, unterwegs, gesperrt, fertig, vormachen, melde 
 
   return (
     <Buehne finger={{ runter: tipptAn }}>
-      <Hof />
+      <Hof hoch={hoch} />
       {lage && lage.socken.map((s, i) => {
         const weg = lage.weg[i]!, p = PLATZ[i]!, id = `stoff${nr}${i}`, an = gewaehlt === i && !weg;
         return (
@@ -105,7 +109,7 @@ export function Socken({ aufgabe, unterwegs, gesperrt, fertig, vormachen, melde 
           </g>
         );
       })}
-      <Korb />
+      <g transform={hoch ? `translate(${KORB.x - KORB_QUER.x} ${KORB.y - KORB_QUER.y})` : undefined}><Korb /></g>
       <Druckring ref={ring} />
       <Hand ref={hand} griff="zeigt" dreh={-24} s={0.84} />
     </Buehne>

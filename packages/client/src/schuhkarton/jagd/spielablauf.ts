@@ -6,14 +6,14 @@
  * nach der Rückkehr ein Bild von vor zehn Sekunden in das neue, und eine Figur blitzte dort auf, wo sie längst nicht mehr ist.
  */
 import type {
-  Aktion, BauOrt, BauwerkArt, Eingabe, EreignisSicht, Punkt, Punkt3, Sicht, SpielZug, TeilArt, Zeichen,
+  Aktion, EreignisSicht, Punkt, Punkt3, Sicht, SpielZug,
 } from '@brauweg/schuhkarton-kern/jagd/typen';
 import type { Vorfall } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 
 import { mische, mischeWinkel, VERSATZ, Zeitabgleich } from '../abgleich';
 import { Handfuehrung, Vorhersage, type Eigenbild } from './vorhersage';
 
-/** Ist das Alien vom Platz weg, sieht und steuert es nichts von der Arena. Beim Ruf spielt es noch weiter. */
+/** Ist das Alien vom Platz weg, sieht und steuert es nichts vom Haus. Beim Ruf spielt es noch weiter. */
 export const istFort = (s: Sicht): boolean => s.ich.rolle === 'alien' && s.alien.pflicht !== null && s.alien.pflicht.stufe !== 'ruf';
 
 const LAENGE = 40;
@@ -54,9 +54,7 @@ export interface Ablaufbild {
   eigen: Eigenbild | null;
   /** Nur beim Alien: die eigene Hand, waagerecht. */
   hand: Punkt | null;
-  /** Wo der Zug im Bild steht. Beim Menschen vorhergesagt, damit er unter den eigenen Füßen bleibt. */
-  zugStrecke: number;
-  /** Die Arena ist nicht zu sehen; die Szene lässt stehen, was sie zuletzt gezeigt hat. */
+  /** Das Haus ist nicht zu sehen; die Szene lässt stehen, was sie zuletzt gezeigt hat. */
   fort: boolean;
   /** Erstes Bild einer neuen Folge: alles sofort hinstellen, nichts hingleiten lassen. */
   frisch: boolean;
@@ -124,7 +122,7 @@ export class Spielablauf {
   springen(an: boolean): void {
     if (an && !this.gedrueckt) {
       const ich = this.ich();
-      if (ich && (ich.zustand === 'zappelt' || ich.zustand === 'gehoben' || ich.imGlas !== null)) {
+      if (ich && (ich.zustand === 'zappelt' || ich.imGlas !== null)) {
         if (this.zeit - this.gezappelt < ZAPPEL_PAUSE) return;
         this.gezappelt = this.zeit;
         this.senden({ art: 'zappeln' });
@@ -135,15 +133,12 @@ export class Spielablauf {
     }
     this.gedrueckt = an;
   }
-  tun(an: boolean): void { this.senden({ art: 'tun', an }); }
-  zeichen(zeichen: Zeichen): void { this.senden({ art: 'zeichen', zeichen }); }
-  bauen(bauwerk: BauwerkArt, ort: BauOrt): void { this.senden({ art: 'bauen', bauwerk, ort }); }
-  kaufen(teil: TeilArt): void { this.senden({ art: 'kaufen', teil }); }
+  /** Ein Druck genügt. Befreien und Aufdrücken laufen dann von selbst, bis man weitergeht. */
+  tun(): void { this.senden({ art: 'tun' }); }
 
   fuehre(p: Punkt, greift: boolean): void { if (this.handFrei) this.hand.fuehre(p, greift); }
   loslassen(): void { this.hand.loslassen(); }
   klopfen(): void { if (this.handFrei) this.senden({ art: 'klopfen' }); }
-  schuetteln(): void { if (this.handFrei) this.senden({ art: 'schuetteln' }); }
   /** Ein Zug im Minispiel. Der Server verlangt steigende Nummern; doppelt Angekommenes verwirft er daran. */
   spielzug(zug: SpielZug): void {
     if (this.sicht?.alien.pflicht?.stufe !== 'weg') return;
@@ -173,15 +168,11 @@ export class Spielablauf {
     } else if (!fort) {
       const a = b.von.alien, n = b.bis.alien;
       hand = this.hand.bild(dt, { x: mische(a.hand.x, n.hand.x, b.t), z: mische(a.hand.z, n.hand.z, b.t) },
-        n.anlauf !== null || n.reisst !== null || n.klopft !== null || n.schuettelt !== null || n.geblendet, this.senden);
+        n.anlauf !== null || n.klopft !== null, this.senden);
     }
-    const strecke = b.von.nachschub.zug.strecke, bis = b.bis.nachschub.zug.strecke;
     const frisch = this.frisch;
     this.frisch = false;
-    return {
-      ...b, neu, eigen, hand, fort, frisch,
-      zugStrecke: eigen ? eigen.zugStrecke : Math.abs(bis - strecke) > 2 ? bis : mische(strecke, bis, b.t),
-    };
+    return { ...b, neu, eigen, hand, fort, frisch };
   }
 
   private ich() { const s = this.sicht; return s?.menschen.find((m) => m.id === s.ich.mensch) ?? null; }

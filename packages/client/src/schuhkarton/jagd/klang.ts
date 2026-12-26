@@ -4,14 +4,13 @@
  *
  *     const klang = klangJagd(pult, { rolle: 'mensch' });
  *     klang.sicht(s);                              // jede neue Sicht, VOR ihren Ereignissen
- *     klang.ereignis(e);                           // e aus der Sicht des Servers; Ort in Arenametern, falls es keinen nennt
+ *     klang.ereignis(e);                           // e aus der Sicht des Servers; Ort in Hausmetern, falls es keinen nennt
  *     klang.lage({ naehe, imGlas, endspurt, ohr }); // jedes Bild erlaubt
  *     klang.entsorgen();                           // danach für die nächste Runde neu bauen
  *
  * Was andauert, hat kein Ereignis. Dafür nimmt `ereignis` auch den Namen eines Klangs, und die Szene ruft ihn
  * jedes Bild, solange der Zustand gilt; die Klänge reihen sich von selbst aneinander:
- * `zug_rattert` (Zug fährt), `haemmern` (Zustand baut), `aufschrauben` (befreit), `leiter` und `seil` (klettert),
- * `wackeln` (Alien reißt ab), `zappeln` (je Tippen).
+ * `ruettelt` (Zustand drueckt), `aufschrauben` (befreit), `zappeln` (je Tippen).
  *
  * Das Pult bringt der Aufrufer mit, samt Regler, Kontext und Wecken nach der ersten Berührung. Es bleibt nach
  * `entsorgen()` heil. Kein Aufruf wirft.
@@ -19,9 +18,9 @@
  * Der Anlauf der Hand hat Vorfahrt, denn wer ihn überhört, wird gefangen: Er verdrängt jeden anderen Klang, läuft
  * an der Absenkung vorbei, und solange er steigt, treten Musik, Geräusche und die Stimme des Aliens zurück.
  *
- * Muss das Alien weg (Regelwerk, Abschnitt 8a), ist sein Gerät für die Arena TAUB: Zu hören ist nur, was im Rezept
+ * Muss das Alien weg (Regelwerk, Abschnitt 8a), ist sein Gerät für das Puppenhaus TAUB: Zu hören ist nur, was im Rezept
  * `imHaus` trägt, dazu das Bett seines Minispiels. Der Server schickt ihm so lange ohnehin nichts; hier steht es noch
- * einmal, weil auch ein schon klingendes Hämmern und die Dauerklänge der Szene verstummen müssen.
+ * einmal, weil auch ein schon klingendes Rütteln und die Dauerklänge der Szene verstummen müssen.
  */
 import type { PflichtSicht, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { holeEinstellungen } from '../../klang';
@@ -33,7 +32,7 @@ import { KLANG_DB } from './klang/aussteuerung';
 import { JagdMusik, Stufenwahl, type Musikstufe, type Wechsel } from './klang/musik';
 import { KLAENGE, type Klangname } from './klang/rezepte';
 import { AUSGLEICH_DB, baueWeg, hatRichtung, ladeOhrmuschel, lageZu, naeheFaktor, OHR_MITTE, type Ohr, type Ort, type Richtungsweg } from './klang/richtung';
-import { klaengeZu, STIMME_ZU, type BauwerkArt, type JagdEreignis, type Rolle } from './klang/zuordnung';
+import { klaengeZu, STIMME_ZU, type JagdEreignis, type Rolle } from './klang/zuordnung';
 
 export type { Klangname } from './klang/rezepte';
 export type { Ohr, Ort } from './klang/richtung';
@@ -45,13 +44,12 @@ export interface JagdLage {
   /** Sitzt jemand im Glas? Eine Zahl zählt die Gefangenen. */
   imGlas: boolean | number;
   endspurt: boolean;
-  /** Wo man hinhört: die Kamera oder die eigene Figur. Ohne Angabe bleibt das letzte, anfangs die Mitte der Arena. */
+  /** Wo man hinhört: die Kamera oder die eigene Figur. Ohne Angabe bleibt das letzte, anfangs die Mitte des Hauses. */
   ohr?: Ohr;
 }
 
 /** Was der Klang aus der Sicht braucht. Eine ganze Sicht passt darauf. */
 export interface JagdKlangSicht {
-  bauwerke: readonly Pick<Sicht['bauwerke'][number], 'id' | 'art'>[];
   alien: { pflicht: Pick<PflichtSicht, 'stufe' | 'spiel'> | null };
 }
 
@@ -76,10 +74,10 @@ const TAKT_MS = 50;
 /** So weit treten Geräusche und Musik beim Anlauf zurück (10 und 12 dB). */
 const ZURUECK = 0.32;
 const MUSIK_ZURUECK = 0.25;
-/** Am anderen Ende der Arena halb so laut. Der Anlauf verliert kaum etwas: Auch die ferne Hand ist eine Nachricht. */
+/** Am anderen Ende des Hauses halb so laut. Der Anlauf verliert kaum etwas: Auch die ferne Hand ist eine Nachricht. */
 const VERLUST = 0.5;
 const VERLUST_ANLAUF = 0.15;
-/** So schnell (s) verstummt für das Alien die Arena, wenn es geht. */
+/** So schnell (s) verstummt für das Alien das Haus, wenn es geht. */
 const TAUB_IN = 0.3;
 
 const klemme = (w: number): number => (Number.isFinite(w) ? Math.min(1, Math.max(0, w)) : 0);
@@ -106,10 +104,8 @@ export class Jagdklang implements JagdKlang {
   private ohr: Ohr = OHR_MITTE;
   private wege: { weg: Richtungsweg; lauf: Lauf }[] = [];
   private zuletzt = new Map<Klangname, number>();
-  /** Bauwerke, die es nicht mehr gibt, bleiben darin: Ein einmaliges ist beim Benutzen oft im selben Takt schon weg. */
-  private bauwerke = new Map<number, BauwerkArt>();
   private pflicht: JagdKlangSicht['alien']['pflicht'] = null;
-  /** Laufende Klänge aus der Arena, also alle ohne `imHaus`. */
+  /** Laufende Klänge aus dem Haus, also alle ohne `imHaus`. */
   private arena = new Set<Lauf>();
   private anlaufBis = -Infinity;
   private vorbei = false;
@@ -133,7 +129,6 @@ export class Jagdklang implements JagdKlang {
 
   sicht(s: JagdKlangSicht): void {
     if (this.zu) return;
-    for (const b of s.bauwerke) this.bauwerke.set(b.id, b.art);
     const vorher = this.taub;
     this.pflicht = s.alien.pflicht;
     if (!this.taub || vorher) return;
@@ -148,13 +143,10 @@ export class Jagdklang implements JagdKlang {
       if (Object.hasOwn(KLAENGE, e)) this.spiele(e, ort);
       return;
     }
-    // Aufgebaut und benutzt zwischen zwei Sichten: Dann nennt nur das Ereignis die Art.
-    if (e.art === 'bauwerkFertig') this.bauwerke.set(e.id, e.bauwerk);
     // Auch bei stummen Tönen: Die Musik hat ihren eigenen Regler und soll trotzdem enden.
     if (e.art === 'ende') { this.vorbei = true; this.musik.halt(); }
-    const bauwerk = e.art === 'bauwerkBenutzt' ? this.bauwerke.get(e.id) : undefined;
-    const wo = 'x' in e ? { x: e.x, y: e.y, z: e.z } : ort;
-    for (const name of klaengeZu(e, { rolle: this.rolle, bauwerk })) this.spiele(name, wo, e.art === 'griffAnlauf' ? e.dauer : undefined);
+    const wo = 'x' in e ? { x: e.x, y: 'y' in e ? e.y : 0, z: e.z } : ort;
+    for (const name of klaengeZu(e, { rolle: this.rolle })) this.spiele(name, wo, e.art === 'griffAnlauf' ? e.dauer : undefined);
     const laut = STIMME_ZU[e.art];
     if (laut) this.sprich(laut);
   }

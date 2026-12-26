@@ -2,7 +2,7 @@
  * Was die Hand auf den Boden zeichnet: ihr Schatten und die Druckwelle beim
  * Klopfen.
  *
- * Der Handschatten ist Spielinhalt: Ein Mensch auf E0 sieht die Hand selbst oft
+ * Der Handschatten ist Spielinhalt: Ein Mensch im Haus sieht die Hand selbst oft
  * nicht, weil sie über dem Bildrand schwebt. Den Fleck vor seinen Füßen sieht
  * er. Beim Anlauf wird er kleiner und dunkler, bis er genau den Umkreis zeigt,
  * in dem sie zupackt. Der echte Schatten der Sonne taugt dafür nicht: Er
@@ -112,66 +112,5 @@ export class Bodenzeichen {
     this.uniformen.uWelle.value = 0.9 * (1 - t * t);
     const { x, y, z } = this.wellenort;
     this.lege(this.ring, x, y, z, mische(0.5, this.wellenradius, 1 - (1 - t) ** 3));
-  }
-}
-
-const KNOPF_LIEGT = 1.6;
-
-/**
- * Der Knopf, der bei einem Fehlgriff aus dem Täschchen fällt: ein starres Teil
- * im Netz des Aliens, also ohne eigenen Aufruf. Was die Menschen aufheben
- * können, legt das Spiel hin; das hier ist nur der Fall dorthin.
- */
-export class Fundknopf {
-  private readonly knochen: Bone;
-  private readonly ort = new Vector3();
-  private readonly tempo = new Vector3();
-  private readonly dreh = new Quaternion();
-  private readonly mass = new Vector3();
-  private readonly achse = new Vector3(0.6, 0.2, 0.77).normalize();
-  private boden = 0;
-  private winkel = 0;
-  private zeit = -1;
-  private liegt = 0;
-
-  constructor(netz: Netzbauer, wurzel: Object3D) {
-    const k = netz.neuerKnochen(wurzel);
-    this.knochen = k.knochen;
-    this.knochen.name = 'fundknopf';
-    netz.kugel(k.nummer, new Vector3(), new Vector3(0.3, 0.09, 0.3), [5, 12], { farbe: () => farbe(FARBE.senf), eigenlicht: 0.3 });
-    this.weg();
-  }
-
-  private weg(): void {
-    this.zeit = -1;
-    this.knochen.matrix.makeScale(0, 0, 0);
-    this.knochen.matrixWorldNeedsUpdate = true;
-  }
-
-  fallen(von: Vector3, boden: number): void {
-    this.ort.copy(von);
-    this.boden = boden + 0.1;
-    this.tempo.set(1.1, 2.4, -0.7);
-    this.winkel = 0;
-    this.liegt = 0;
-    this.zeit = 0;
-  }
-
-  aktualisieren(dt: number): void {
-    if (this.zeit < 0) return;
-    this.zeit += dt;
-    this.tempo.y -= 22 * dt;
-    this.ort.addScaledVector(this.tempo, dt);
-    if (this.ort.y < this.boden) {
-      this.ort.y = this.boden;
-      // Zwei kleine Hüpfer, dann liegt er flach.
-      this.tempo.set(this.tempo.x * 0.4, this.tempo.y < -2.5 ? this.tempo.y * -0.35 : 0, this.tempo.z * 0.4);
-    }
-    const ruht = this.ort.y === this.boden && this.tempo.y === 0;
-    if (ruht) this.liegt += dt;
-    else this.winkel += 9 * dt;
-    if (this.liegt > KNOPF_LIEGT) return this.weg();
-    this.dreh.setFromAxisAngle(this.achse, ruht ? 0 : this.winkel);
-    setzeKnochen(this.knochen, this.ort, this.dreh, this.mass.setScalar(Math.max(0.001, stufe(KNOPF_LIEGT, KNOPF_LIEGT - 0.25, this.liegt))));
   }
 }

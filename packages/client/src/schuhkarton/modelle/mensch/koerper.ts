@@ -46,8 +46,6 @@ const tang = new Vector3(), tangVor = new Vector3();
 export class Koerper {
   readonly farbnetz: SkinnedMesh;
   readonly umrissnetz: SkinnedMesh;
-  /** Punkt über dem Kopf für die Sprechblase. */
-  readonly scheitel = new Vector3();
   /** Handmitten im Raum der Gruppe. */
   readonly haende = { L: new Vector3(), R: new Vector3() };
   /** Knöchelunterseite, für Prüfungen. */
@@ -68,9 +66,6 @@ export class Koerper {
   private readonly mund: number[];
   private readonly mundOffen: number;
   private readonly sterne: number[];
-  private readonly hammer: number;
-  private readonly rolle: number;
-  private readonly streifen: number;
   /** Eigene Uhr für die Sterne: Beim Zustandswechsel springt `t` auf 0 und sie sprängen mit. */
   private uhr = 0;
   private readonly schmuck: number[];
@@ -185,18 +180,6 @@ export class Koerper {
         { farbe: () => c, gewicht: () => [[k, 1]], umriss: 0.7 }, new Vector3(0, 0, -0.018), new Vector3(0, 0, 0.018));
       return k;
     });
-    this.hammer = n.neuerKnochen();
-    saeule(this.hammer, '#c9a06a', fein ? 6 : 4, [[-0.05, 0.014], [0.2, 0.014]]);
-    // Der Kopf liegt quer zum Stiel, entlang z.
-    saeule(this.hammer, '#5f97a8', fein ? 8 : 6, [[-0.07, 0.036], [0.07, 0.036]], (p) => p.set(p.x, 0.2 + p.z, p.y));
-    this.rolle = n.neuerKnochen();
-    const um = fein ? 8 : 6, quer = fein ? 4 : 3, band = farbton('#dba63c');
-    n.ringe(Array.from({ length: um + 1 }, (_, i) => Array.from({ length: quer }, (_, j) => {
-      const w = (i / um) * Math.PI * 2, q = ((j + 0.5) / quer) * Math.PI * 2, r = 0.05 + Math.cos(q) * 0.024;
-      return new Vector3(Math.cos(w) * r, Math.sin(w) * r, Math.sin(q) * 0.034);
-    })), { farbe: () => band, gewicht: () => [[this.rolle, 1]], umriss: 0.8 });
-    this.streifen = n.neuerKnochen();
-    saeule(this.streifen, '#f3dc9a', 4, [[0, 0.03], [1, 0.03]], (p) => p.set(p.x, p.y, p.z * 0.12), 0.5);
 
     const geometrie = n.fertig(), skelett = new Skeleton(n.knochen, n.bindelagen);
     const netz = (stoff: Werkstoffe['farbe'] | Werkstoffe['umriss']): SkinnedMesh => {
@@ -364,7 +347,7 @@ export class Koerper {
     this.greife(p, inGruppe, 'L');
     this.greife(p, inGruppe, 'R');
     this.uhr += dt;
-    this.werkzeug(p, v6.copy(this.rumpforte[1]!));
+    this.sternenkranz(p, v6.copy(this.rumpforte[1]!));
   }
 
   private lauf(p: Pose, inGruppe: (v: Vector3) => Vector3, s: Seite): void {
@@ -525,7 +508,6 @@ export class Koerper {
       raus(v4.set(weg.x * 0.4, ky * 0.72 + 0.17 + weg.y * 0.3, kz * 0.28 - 0.02 + weg.z * 0.4));
       raus(v5.set(0.02 + weg.x, ky * 0.72 + 0.15 + weg.y, kz * 0.28 + 0.13 + weg.z));
       this.lege(schmuck, v3, v4, v5, 0.19);
-      this.scheitel.set(0, ky + 0.14, 0);
     } else if (bau.schmuck === 'knoten') {
       schmuck.forEach((k, i) => {
         const m = i === 0 ? 1 : -1;
@@ -535,7 +517,6 @@ export class Koerper {
         qt.setFromUnitVectors(HOCH, v3);
         this.setzeAmKopf(k, v1, qt, 1, 1);
       });
-      this.scheitel.set(0, ky + 0.12, 0);
     } else {
       raus(v3.set(0, ky * 0.62, -kz * 0.2));
       raus(v4.set(weg.x * 0.3, ky * 0.62 + 0.29 + weg.y * 0.25, -kz * 0.2 - 0.05 + weg.z * 0.3));
@@ -548,14 +529,12 @@ export class Koerper {
       v5.y = Math.max(v5.y, 0.07);
       this.lege(schmuck.slice(0, GLIEDKNOCHEN), v3, v4, v5, 0.36);
       this.setze(schmuck[GLIEDKNOCHEN]!, v5, qt);
-      this.scheitel.set(0, ky + 0.2, 0);
     }
-    raus(this.scheitel);
   }
 
-  /** Sterne, Hammer und Klebeband. Weggesteckt sind sie winzig und stecken im Rumpf. */
-  private werkzeug(p: Pose, weg: Vector3): void {
-    const { bau } = this, [kx, ky, kz] = bau.kopf, h = klemme(p.hammer, 0, 1), r = klemme(p.rolle, 0, 1), b = klemme(p.streifen, 0, 1), st = klemme(p.sterne, 0, 1);
+  /** Sterne um den Kopf. Weggesteckt sind sie winzig und stecken im Rumpf. */
+  private sternenkranz(p: Pose, weg: Vector3): void {
+    const { bau } = this, [kx, ky, kz] = bau.kopf, st = klemme(p.sterne, 0, 1);
     this.sterne.forEach((nr, i) => {
       const w = this.uhr * 5.2 + (i * Math.PI * 2) / 3;
       // Waagerechter Kranz um den Scheitel, leicht schräg: von oben ein Ring, von der Seite ein Auf und Ab.
@@ -564,18 +543,6 @@ export class Koerper {
       qt.setFromEuler(eul.set(-1.05, Math.PI / 2 - w, w * 1.5));
       this.setze(nr, st > 0.02 ? v1 : weg, qt, st);
     });
-    // Hammer: der Stiel steht zwischen Daumen und Fingern, wie eine Faust ihn hält.
-    mt.copy(this.netz.knochen[this.arme.R.hand]!.matrix).extractBasis(v3, v4, v5);
-    v3.normalize().multiplyScalar(0.8).addScaledVector(v4.normalize(), 0.6).normalize();
-    v4.addScaledVector(v3, -v4.dot(v3)).normalize();
-    qt.setFromRotationMatrix(mu.makeBasis(v5.crossVectors(v3, v4), v3, v4));
-    this.setze(this.hammer, h > 0.02 ? this.haende.R : weg, qt, h);
-    qt.slerpQuaternions(qw, qr, 0.5);
-    this.setze(this.rolle, r > 0.02 ? this.haende.L : weg, qt, r);
-    v3.subVectors(this.haende.R, this.haende.L);
-    const lang = v3.length();
-    qt.setFromUnitVectors(HOCH, v3.divideScalar(lang || 1));
-    this.setze(this.streifen, b > 0.02 ? this.haende.L : weg, qt, b, b * lang, b);
   }
 
   entsorgen(): void {

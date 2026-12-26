@@ -1,19 +1,19 @@
 /**
- * Die Handbewegungen der Fangjagd: schweben, zugreifen, daneben greifen, tragen, ins Glas werfen, klopfen,
- * Bauwerke abreißen, die Kiste schütteln und geblendet zurückzucken.
+ * Die Handbewegungen der Fangjagd: schweben, zugreifen, daneben greifen, tragen, ins Glas werfen und klopfen.
  *
  * Eine Reihe gibt es nicht: Es läuft immer genau eine, und eine neue löst die alte ab. Der Server sagt, was geschieht; jede Geste nimmt deshalb `seit` entgegen und
  * steigt dort ein, statt bei schlechter Verbindung hinterherzulaufen.
  *
- * Die Zeiten sind die der Spielregeln (TEIL B). Wer sie dort ändert, gibt sie als `dauer` mit.
+ * Die Zeiten sind die der Spielregeln. Wer sie dort ändert, gibt sie als `dauer` mit.
  */
 import { Vector3, type Object3D } from 'three';
 
 import type { Alien, HandAngaben, Punkt } from '../alien';
-import { RAND_TIEF, type Handform } from './arm';
+import type { Handform } from './arm';
 import { klemme, mische, stufe } from './netz';
+import { SITZ_ARENA } from './sitz';
 
-export type Jagdgeste = 'greifen' | 'tragen' | 'klopfen' | 'abreissen' | 'schuetteln' | 'geblendet' | 'fehlgriff';
+export type Jagdgeste = 'greifen' | 'tragen' | 'klopfen' | 'fehlgriff';
 
 export interface Zeitangaben {
   /** So lange dauert der Abschnitt bis zum Ereignis, Sekunden. */
@@ -27,7 +27,7 @@ export interface Jagdgesten {
   fuehren(p: Punkt): void;
   /** Anlauf mit Schatten, dann Zupacken bei `dauer`. Die Hand bleibt unten, bis Tragen, Fehlgriff oder Führen folgt. */
   greifen(p: Punkt, a?: Zeitangaben & { beiZugriff?: () => void }): void;
-  /** Leer zugepackt: Die Hand schüttelt sich, und aus dem Täschchen fällt ein Knopf. */
+  /** Leer zugepackt: Die Hand schüttelt sich. */
   fehlgriff(p: Punkt, a?: Zeitangaben): void;
   /** Hält `objekt` und schwebt; wohin, sagt danach `fuehren`. Das Gehaltene zappelt um den Anteil `zappeln`. */
   tragen(objekt: Object3D, zappeln?: number): void;
@@ -35,14 +35,6 @@ export interface Jagdgesten {
   einwerfen(glas: Punkt, a?: Zeitangaben & { rand?: number; beiEinwurf?: () => void }): void;
   /** Mit den Knöcheln auf die Fläche; die Druckwelle geht beim Aufschlag los. */
   klopfen(p: Punkt, a?: Zeitangaben & { radius?: number; beiSchlag?: () => void }): void;
-  /** Packt ein Bauwerk bei `p` und rüttelt, bis `fortschritt(1)` es abreißt oder `loslassen()` abbricht. */
-  abreissen(p: Punkt, a?: { boden?: number; beiVersatz?: (x: number, z: number) => void; objekt?: Object3D }): void;
-  fortschritt(anteil: number): void;
-  loslassen(): void;
-  /** Beide Hände auf den Rand: `dauer` Ankündigung, dann `wackeln` Sekunden. `beiVersatz` bewegt die Kiste. */
-  schuetteln(a?: Zeitangaben & { wackeln?: number; beiVersatz?: (x: number) => void }): void;
-  /** Augen zu, Hand zurück, Gehaltenes fällt sofort. */
-  geblendet(a?: Zeitangaben): void;
   /** Alles beenden, Gehaltenes loslassen, Hand auf den Tisch. */
   abbrechen(): void;
   readonly laeuft: Jagdgeste | null;
@@ -58,15 +50,12 @@ const TRAGEN = 2.6;
 const HOECHSTENS = 10.2;
 /** Das Zustoßen am Ende des Anlaufs, gleich lang bei kurzem und langem Anlauf. */
 const STOSS = 0.15;
-const KISTE = { breite: 5.5, y: 7.5 - RAND_TIEF, z: 12.175 } as const;
 
 interface Lauf {
   name: Jagdgeste;
   t: number;
   /** Je Bild; `false` beendet die Geste, die Hand schwebt dann weiter. */
   bild: (t: number, dt: number) => boolean;
-  /** Läuft immer, auch wenn eine andere Geste dazwischenkommt: Was verstellt wurde, geht zurück. */
-  ende?: () => void;
 }
 
 /** Je Zeile einmal: ruft `was`, sobald die Zeit `wann` erreicht ist. */
@@ -79,20 +68,15 @@ function einmal(wann: number, was: () => void): (t: number) => void {
   };
 }
 
-export function baueJagdgesten(
-  alien: Pick<Alien, 'hand' | 'zweite' | 'halten' | 'welle' | 'verliere' | 'blenden'>,
-  { mitte = 12, breite = KISTE.breite, y: randY = KISTE.y, z: randZ = KISTE.z }: { mitte?: number; breite?: number; y?: number; z?: number } = {},
-): Jagdgesten {
+export function baueJagdgesten(alien: Pick<Alien, 'hand' | 'halten' | 'welle'>): Jagdgesten {
   let lauf: Lauf | null = null;
   let last: Object3D | null = null;
   let zappeln = 0;
   let zeit = 0;
   /** Wo die Hand zuletzt war und über welcher Fläche. */
-  const ort = new Vector3(mitte, SCHWEBEN, 9);
-  const flaeche = new Vector3(mitte, 0, 9);
+  const ort = new Vector3(SITZ_ARENA.blick.x, SCHWEBEN, SITZ_ARENA.blick.z);
+  const flaeche = new Vector3(SITZ_ARENA.blick.x, 0, SITZ_ARENA.blick.z);
   let fuehrt = false;
-  let fort = 0;
-  let lose = false;
 
   const v = new Vector3();
   const zahl = (x: number | undefined, ersatz: number) => (x !== undefined && Number.isFinite(x) ? x : ersatz);
@@ -101,9 +85,6 @@ export function baueJagdgesten(
     alien.hand(ort, griff, { form, boden: flaeche.y, ...mehr });
 
   function starte(neu: Lauf, seit: number | undefined): void {
-    const alt = lauf;
-    lauf = null;
-    alt?.ende?.();
     fuehrt = false;
     neu.t = Math.max(0, zahl(seit, 0));
     lauf = neu;
@@ -155,7 +136,6 @@ export function baueJagdgesten(
       lasse();
       const ziel = new Vector3(p.x, p.y, p.z);
       const von = ort.clone();
-      const faellt = einmal(0.32, () => alien.verliere(ziel.y));
       starte({
         name: 'fehlgriff', t: 0,
         bild(t) {
@@ -170,7 +150,6 @@ export function baueJagdgesten(
           );
           // Die Finger schnappen zu, bleiben kurz leer geschlossen und gehen beim Schütteln wieder auf.
           zeige(1 - 0.9 * stufe(0.45, 0.8, t), 'greifen', { tempo: 26 });
-          faellt(t);
           return t < dauer;
         },
       }, seit);
@@ -249,119 +228,8 @@ export function baueJagdgesten(
       }, seit);
     },
 
-    abreissen(p, { boden = 0, beiVersatz, objekt } = {}) {
-      lasse();
-      const von = ort.clone(), ziel = new Vector3(p.x, p.y, p.z);
-      fort = 0;
-      lose = false;
-      let ab = -1, los = -1;
-      starte({
-        name: 'abreissen', t: 0,
-        bild(t) {
-          flaeche.set(ziel.x, boden, ziel.z);
-          const da = stufe(0, 0.22, t);
-          ort.lerpVectors(von, ziel, da);
-          if (fort >= 1 && ab < 0 && !lose) {
-            ab = t;
-            beiVersatz?.(0, 0);
-            if (objekt) {
-              last = objekt;
-              alien.halten(objekt);
-            }
-          }
-          if (lose && los < 0 && ab < 0) {
-            los = t;
-            beiVersatz?.(0, 0);
-          }
-          if (ab >= 0) {
-            // Der Ruck: nach oben und zu sich heran, dann lässt sie den Fang fallen.
-            const r = stufe(0, 0.22, t - ab);
-            ort.y = Math.min(HOECHSTENS, ort.y + 2.6 * r);
-            ort.z += 0.9 * r;
-            if (t - ab > 0.4) lasse();
-            zeige(t - ab > 0.4 ? 0 : 1, 'greifen', { tempo: 24, neigung: 0.35 * r });
-            return t - ab < 0.8;
-          }
-          if (los >= 0) {
-            ort.y = Math.min(HOECHSTENS, ort.y + 1.6 * stufe(0, 0.3, t - los));
-            zeige(0);
-            return t - los < 0.35;
-          }
-          // Mit dem Fortschritt weiter und schneller: Man sieht der Hand an, wie viel noch hält.
-          const weit = da * (0.12 + 0.36 * fort);
-          const takt = t * (17 + 13 * fort);
-          const [dx, dz] = [Math.sin(takt) * weit, Math.sin(takt * 0.63 + 1) * weit * 0.35];
-          ort.x += dx;
-          ort.z += dz;
-          beiVersatz?.(dx, dz);
-          zeige(da, 'greifen', { tempo: 30 });
-          return true;
-        },
-        ende() {
-          // Loslassen mitten im Rütteln: Das Bauwerk darf nicht schief stehen bleiben.
-          if (ab < 0) beiVersatz?.(0, 0);
-          if (objekt && last === objekt) lasse();
-        },
-      }, 0);
-    },
-    fortschritt(anteil) {
-      fort = klemme(zahl(anteil, 0), 0, 1);
-    },
-    loslassen() {
-      lose = true;
-    },
-
-    schuetteln({ dauer = 1.5, wackeln = 2, seit, beiVersatz } = {}) {
-      lasse();
-      const von = ort.clone();
-      const links = new Vector3();
-      starte({
-        name: 'schuetteln', t: 0,
-        bild(t) {
-          // Erst über den Rand, dann klatschen beide Hände zugleich darauf: Das ist das Erste, was man unten sieht.
-          const da = stufe(0, 0.42, t), drauf = klemme((t - 0.42) / 0.13, 0, 1) ** 2;
-          // Ankündigung: erst hinlegen, dann mit wachsendem Zittern Kraft sammeln.
-          const zittern = 0.09 * stufe(0.55, dauer, t) * Math.sin(t * 46);
-          const an = stufe(dauer, dauer + 0.15, t) * stufe(dauer + wackeln, dauer + wackeln - 0.3, t);
-          const x = zittern + an * 0.55 * Math.sin((t - dauer) * 15);
-          ort.set(mische(von.x, mitte + breite, da) + x, mische(von.y, randY + 2.4, da) - 2.4 * drauf, mische(von.z, randZ, da));
-          links.set(mitte - breite + x, ort.y, randZ);
-          alien.hand(ort, 0, { form: 'rand', tempo: 26 });
-          alien.zweite(links, 0, { form: 'rand', tempo: 26 });
-          beiVersatz?.(drauf < 1 ? 0 : x);
-          return t < dauer + wackeln;
-        },
-        ende() {
-          beiVersatz?.(0);
-          alien.zweite(null, 0);
-          ort.set(mitte + breite, HOECHSTENS, 9);
-          flaeche.set(ort.x, 0, 9);
-        },
-      }, seit);
-    },
-
-    geblendet({ dauer = 2.5, seit } = {}) {
-      lasse();
-      starte({
-        name: 'geblendet', t: 0,
-        bild(t) {
-          alien.hand(null, 0);
-          // Gut die Hälfte fest zu, dann blinzelt es dreimal, jedes Mal länger offen.
-          const rest = klemme((t - dauer * 0.56) / (dauer * 0.44), 0, 1);
-          const blinzelt = rest <= 0 ? 1 : 0.5 + 0.5 * Math.cos(rest * Math.PI * 6);
-          alien.blenden(Math.max(0.02, blinzelt * (1 - 0.35 * rest)));
-          return t < dauer;
-        },
-        ende() {
-          alien.blenden(0);
-        },
-      }, seit);
-    },
-
     abbrechen() {
-      const alt = lauf;
       lauf = null;
-      alt?.ende?.();
       lasse();
       fuehrt = false;
       alien.hand(null, 0);
@@ -381,7 +249,6 @@ export function baueJagdgesten(
         // Ein Rückruf darf die nächste Geste schon gestartet haben; dann gehört das Wort ihr.
         if (weiter || lauf !== jetzt) return;
         lauf = null;
-        jetzt.ende?.();
         return;
       }
       if (fuehrt) zeige(0.2);

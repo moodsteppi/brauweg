@@ -1,8 +1,8 @@
-/** Das Titelbild: ein offener Schuhkarton mit zwei Ebenen, eine Hand von oben und drei, die hinauswollen. */
+/** Das Titelbild: ein aufgeschnittenes Haus, darüber das Alien. Eine sitzt im Glas, eine quetscht sich durchs Loch, einer ist draußen. */
 import type { ReactNode } from 'react';
 
 import { FARBE } from '../../farben';
-import { Leiterbild, PAPPFARBE, Platte } from '../../jagd/oberflaeche/Kulisse';
+import { Bett, Fluchtschild, Glas, HAUSFARBE, Wand } from '../../jagd/oberflaeche/Kulisse';
 import { AlienArm, AlienG, MenschG } from './Figuren';
 
 const STRICH = { stroke: FARBE.tinte, strokeWidth: 5, strokeLinejoin: 'round', strokeLinecap: 'round' } as const;
@@ -22,23 +22,21 @@ export function Titelbild({ insel }: { insel?: boolean }): ReactNode {
           <path d="M-10 452H810V610H-10Z" fill={FARBE.blaugrau} {...STRICH} />
         </>
       )}
-      <AlienG x={350} y={166} s={1.3} laune="suchend" blick={[8, 10]} />
-      <path d="M130 238L52 296L78 340L150 300ZM670 238L748 296L722 340L650 300Z" fill={PAPPFARBE.oben} {...STRICH} />
-      <path d="M130 238H670V520H130Z" fill={PAPPFARBE.wand} {...STRICH} strokeWidth="6" />
-      <path d="M170 244V516M230 244V516M290 244V516M350 244V516M410 244V516M470 244V516M530 244V516M590 244V516M640 244V516" stroke={PAPPFARBE.welle} strokeWidth="16" />
-      <path d="M130 238H670" {...STRICH} stroke={PAPPFARBE.kante} strokeWidth="14" />
-      <path d="M130 231H670M130 245H670" {...STRICH} strokeWidth="3" />
-      <Platte x={133} y={372} b={250} t={22} dicke={16} />
-      <Platte x={133} y={516} b={534} t={40} dicke={8} />
-      <Leiterbild x={176} y={360} h={138} b={50} />
-      <Leiterbild x={430} y={502} h={250} b={58} />
-      <MenschG id={0} x={226} y={238} s={0.84} haltung="jubelt" />
-      <MenschG id={1} x={430} y={448} s={0.84} haltung="jubelt" miene="erschrocken" />
-      <path d="M212 404H376V420H212Z" fill="#d9a86c" {...STRICH} strokeWidth="4" />
-      <MenschG id={2} x={294} y={506} s={0.84} haltung="traegt" />
-      <AlienArm x={540} y={372} s={1.35} laenge={420} />
-      <path d="M116 520H684V556H116Z" fill={PAPPFARBE.kante} {...STRICH} strokeWidth="6" />
-      <path d="M134 538H666" fill="none" stroke={PAPPFARBE.dunkel} strokeWidth="4" strokeDasharray="10 8" />
+      <AlienG x={262} y={150} s={1.25} laune="suchend" blick={[8, 10]} />
+      <path d="M96 222L132 172H560L596 222Z" fill={FARBE.terrakotta} {...STRICH} strokeWidth="6" />
+      <path d="M150 197H544M128 222L160 172M216 222L236 172M304 222L312 172M392 222L386 172M480 222L462 172M566 222L536 172" fill="none" stroke={FARBE.tinte} strokeWidth="3" opacity="0.45" />
+      <path d="M116 222H352V520H116Z" fill={HAUSFARBE.tapete} {...STRICH} /><path d="M352 222H576V520H352Z" fill={HAUSFARBE.tapete2} {...STRICH} />
+      <path d="M152 225V476M208 225V476M264 225V476M318 225V476" stroke={HAUSFARBE.streifen} strokeWidth="16" /><path d="M392 225V476M448 225V476M504 225V476M546 225V476" stroke={HAUSFARBE.streifen2} strokeWidth="16" />
+      <path d="M116 476H576V520H116Z" fill={HAUSFARBE.dielen} {...STRICH} />
+      <Bett x={484} y={504} b={150} h={74} />
+      <Glas x={190} y={506} b={112} h={150}><MenschG id={2} x={0} y={-6} s={0.72} miene="erschrocken" /></Glas>
+      <Wand x={352} y={516} h={294} b={28} loch={132} />
+      <MenschG id={1} x={398} y={512} s={0.76} haltung="zieht" />
+      <AlienArm x={300} y={398} s={1.05} laenge={260} />
+      <Wand x={576} y={516} h={294} b={28} loch={126} /><Fluchtschild x={520} y={344} s={0.8} />
+      <path d="M96 520H596V552H96Z" fill={HAUSFARBE.kante} {...STRICH} strokeWidth="6" /><path d="M114 536H580" fill="none" stroke={HAUSFARBE.dunkel} strokeWidth="4" strokeDasharray="10 8" />
+      <path d="M598 552V522Q640 496 690 510T760 500V552Z" fill={HAUSFARBE.wiese} {...STRICH} />
+      <MenschG id={0} x={668} y={514} s={0.92} haltung="jubelt" />
     </svg>
   );
 }

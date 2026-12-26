@@ -1,10 +1,10 @@
 /**
  * Was das Alien erledigen muss, auf dem Gerät. Hinein geht `sicht.alien.pflicht` samt Serverzeit, heraus ein Aufruf je Zug; keine
- * eigene Verbindung, keine eigene Wertung. Liegt über der Arena und braucht einen Elternteil mit `.sk` und fester Fläche:
+ * eigene Verbindung, keine eigene Wertung. Liegt über dem Haus und braucht einen Elternteil mit `.sk` und fester Fläche:
  *
  *   <Minispiel pflicht={sicht.alien.pflicht} zeit={sicht.zeit} tu={tu} />
  *
- * `ruf`   noch nichts: Die Arena bleibt frei und bedienbar, den Hinweis dazu zeigt die Anzeige (oberflaeche/hinweis.ts)
+ * `ruf`   noch nichts: Das Haus bleibt frei und bedienbar, den Hinweis dazu zeigt die Anzeige (oberflaeche/hinweis.ts)
  * `geht`  das Bild klappt um wie eine Buchseite
  * `weg`   das Spiel; gute Züge und Fehler spürt man sofort, die Sicht korrigiert (zugbuch.ts)
  * `kommt` kurz das Ergebnis, dann klappt die Seite zurück
@@ -20,7 +20,7 @@ import { WEG } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { t } from '../../../i18n';
 import { FARBE } from '../../farben';
 import { fuehle } from '../../oberflaeche/fuehlbar';
-import { Annahme, BREITE, HOEHE, jetzt, useBilder, type Ort, type Spielteil } from './Buehne';
+import { Annahme, MITTE, ausschnitt, feldFuer, jetzt, useBilder, useHochkant, type Ort, type Spielteil } from './Buehne';
 import { Fliege } from './Fliege';
 import { Kabel } from './Kabel';
 import { Kessel } from './Kessel';
@@ -100,7 +100,7 @@ function Seite({ stufe, spiel, eigen, zeit, tu }: { stufe: 'geht' | 'weg' | 'kom
   useLayoutEffect(() => {
     if (!buch) return;
     const regung = buch.sicht(eigen, jetzt());
-    if (regung) zeige(regung, { x: BREITE / 2, y: HOEHE / 2 });
+    if (regung) zeige(regung, MITTE);
   }, [buch, eigen, zeige]);
   useBilder((um) => buch?.schicke(um));
 
@@ -114,13 +114,14 @@ function Seite({ stufe, spiel, eigen, zeit, tu }: { stufe: 'geht' | 'weg' | 'kom
   }, [gesperrt, fehlerNr]);
   useEffect(() => { if (fertig) fuehle('erfuellt'); }, [fertig]);
 
-  const melde = useCallback((zug: SpielZug, urteil: Urteil, wo: Ort = { x: BREITE / 2, y: HOEHE / 2 }, ziel?: number): Regung => {
+  const melde = useCallback((zug: SpielZug, urteil: Urteil, wo: Ort = MITTE, ziel?: number): Regung => {
     const regung = buch?.zug(zug, urteil, jetzt(), ziel) ?? null;
     if (regung) zeige(regung, wo);
     return regung;
   }, [buch, zeige]);
   const fehler = useCallback((): void => { const regung = buch?.fehler(jetzt()); if (regung) zeige(regung, { x: 0, y: 0 }); }, [buch, zeige]);
-  const annahme = useMemo(() => ({ offen, beginnt: () => faengtAn(true) }), [offen]);
+  const hoch = useHochkant(), feld = feldFuer(spiel, hoch);
+  const annahme = useMemo(() => ({ offen, beginnt: () => faengtAn(true), feld: feldFuer(spiel, hoch) }), [offen, spiel, hoch]);
 
   const Teil = SPIEL_TEIL[spiel];
   const satz = fertig ? t('schuhkarton.minispiel.geschafft') : stufe === 'kommt' ? t('schuhkarton.minispiel.liegenlassen') : t(SATZ[spiel]);
@@ -130,9 +131,9 @@ function Seite({ stufe, spiel, eigen, zeit, tu }: { stufe: 'geht' | 'weg' | 'kom
       <div className="skm-seite" data-spiel={spiel}>
         <div className="skm-ruettel" data-fehler={fehlerNr === 0 ? undefined : fehlerNr % 2 ? 'a' : 'b'}>
           <Annahme.Provider value={annahme}>
-            <Teil aufgabe={aufgabe} punkte={punkte} unterwegs={unterwegs} gesperrt={gesperrt} fertig={fertig} vormachen={!angefangen && !fertig && stufe !== 'kommt'} melde={melde} fehler={fehler} />
+            <Teil aufgabe={aufgabe} punkte={punkte} unterwegs={unterwegs} gesperrt={gesperrt} fertig={fertig} hoch={hoch} vormachen={!angefangen && !fertig && stufe !== 'kommt'} melde={melde} fehler={fehler} />
           </Annahme.Provider>
-          <svg className="skm-bild skm-funken" viewBox={`0 0 ${BREITE} ${HOEHE}`} aria-hidden="true">
+          <svg className="skm-bild skm-funken" viewBox={ausschnitt(feld)} aria-hidden="true">
             {funken.map((f) => (
               <g key={f.nr} transform={`translate(${f.x} ${f.y})`}>
                 {Array.from({ length: 9 }, (_, i) => <g key={i} transform={`rotate(${i * 40 + 12})`}><path className="skm-schnipsel" d={i % 2 ? 'M-6 -7L7 -4L4 8L-8 5Z' : 'M0 -9L8 6L-8 6Z'} fill={SCHNIPSEL[i % SCHNIPSEL.length]} stroke={FARBE.tinte} strokeWidth="2" /></g>)}

@@ -6,6 +6,7 @@ import {
   type Alien, type Guete, type Punkt,
 } from '../alien';
 import { hautVorn, kopfFeld } from './kopfform';
+import { SITZ_ARENA } from './sitz';
 import { stimmungAus } from './stimmungen';
 
 const laufe = (a: { aktualisieren(dt: number): void }, sekunden: number, bild = 1 / 60) => {
@@ -48,12 +49,12 @@ describe('Alien', () => {
     a.entsorgen();
   });
 
-  it('sitzt hinter dem Karton, höher als der Rand', () => {
-    const a = arena();
+  it('sitzt hinter dem Haus und schaut über dessen Wände', () => {
+    const a = amHaus();
     laufe(a, 4);
     const k = knochen(a, 'kopf').matrix.elements;
-    expect(k[14]).toBeGreaterThan(16);
-    expect(k[13]).toBeGreaterThan(12);
+    expect(k[14]).toBeGreaterThan(WAND.aussen + 6);
+    expect(k[13]).toBeGreaterThan(WAND.hoehe * 3);
   });
 
   it.each(['hoch', 'niedrig'] as const)('rechnet in jeder Stimmung gültige Lagen (%s)', (guete) => {
@@ -68,7 +69,7 @@ describe('Alien', () => {
   });
 
   it('nimmt ein Objekt auf und hängt es beim Loslassen zurück, ohne dass es springt', () => {
-    const a = arena();
+    const a = amHaus();
     const zimmer = new Group();
     zimmer.position.set(6, 0.2, 0);
     zimmer.rotation.y = 0.4;
@@ -92,7 +93,7 @@ describe('Alien', () => {
   });
 
   it('lässt los, wenn jemand anders das Objekt umhängt', () => {
-    const a = arena();
+    const a = amHaus();
     const welt = new Group();
     const ding = kiste(1, 1, 1);
     welt.add(ding);
@@ -106,7 +107,7 @@ describe('Alien', () => {
   });
 
   it('schaut dorthin, wohin es schauen soll — erst die Augen, dann der Kopf', () => {
-    const a = arena();
+    const a = amHaus();
     a.blick({ x: 12, y: 0.8, z: 5 });
     laufe(a, 4);
     // Mittlere Verschiebung der dunklen Pupillenecken gegenüber dem Kopf.
@@ -138,7 +139,7 @@ describe('Alien', () => {
   });
 
   it('hat sofort in der Hand, was vorher nirgends hing, statt es heranfliegen zu lassen', () => {
-    const a = arena();
+    const a = amHaus();
     a.hand({ x: 12, y: 4, z: 3 }, 1);
     laufe(a, 2);
     const fund = kiste(1, 1, 1);
@@ -150,7 +151,7 @@ describe('Alien', () => {
   });
 
   it('greift und fasst auch dann richtig zu, wenn die Szene es gedreht hat', () => {
-    const a = arena();
+    const a = amHaus();
     const dreher = new Group().add(a.gruppe);
     dreher.rotation.y = Math.PI / 2;
     dreher.position.set(2, 0, 14);
@@ -171,7 +172,7 @@ describe('Alien', () => {
   });
 
   it('läuft bei 30 und 120 Bildern gleich schnell', () => {
-    const [a, b] = [arena(), arena()];
+    const [a, b] = [amHaus(), amHaus()];
     for (const [x, bild] of [[a, 1 / 30], [b, 1 / 120]] as const) {
       x.hand({ x: 4, y: 1, z: 2 }, 0.5);
       laufe(x, 0.3 - bild / 2, bild);
@@ -183,7 +184,7 @@ describe('Alien', () => {
 
   it('räumt auf und gibt Gehaltenes zurück', () => {
     const szene = new Group();
-    const a = arena();
+    const a = amHaus();
     szene.add(a.gruppe);
     const ding = kiste(1, 1, 1);
     szene.add(ding);
@@ -209,9 +210,8 @@ describe('Kleinteile', () => {
   });
 });
 
-/** Maße der Vorderwand aus dem Regelwerk der Fangjagd. */
-const WAND = { innen: 12, aussen: 12.35, hoehe: 7.5 };
-const arena = (guete: Guete = 'niedrig') => baueAlien({ guete });
+const { kante: WAND, feld: FELD } = SITZ_ARENA;
+const amHaus = (guete: Guete = 'niedrig') => baueAlien({ guete });
 
 /** Zählt Ecken eines Arms in der Vorderwand und im Kopf und misst den Abstand der Haut zu `ziel`. */
 function armPruefer(a: Alien, seite: 1 | -1 = 1) {
@@ -235,7 +235,7 @@ function armPruefer(a: Alien, seite: 1 | -1 = 1) {
     for (const i of eigene) {
       m.applyBoneTransform(i, v.fromBufferAttribute(lage, i));
       aus.nah = Math.min(aus.nah, v.distanceTo(ziel));
-      if (v.z > WAND.innen && v.z < WAND.aussen && v.y < WAND.hoehe && v.x > -0.35 && v.x < 24.35) aus.wand++;
+      if (v.z > WAND.innen && v.z < WAND.aussen && v.y < WAND.hoehe && v.x > FELD.x0 - 0.35 && v.x < FELD.x1 + 0.35) aus.wand++;
       v.applyMatrix4(zumKopf);
       if (kopfFeld(v.x, v.y, v.z) < 0) aus.kopf++;
     }
@@ -246,15 +246,15 @@ const knochen = (a: Alien, name: string) => koerper(a).skeleton.bones.find((b) =
 /** Halbmesser eines Bodenzeichens; 0 = nicht zu sehen. */
 const weite = (a: Alien, name: string) => new Vector3().setFromMatrixScale(knochen(a, name).matrix).x;
 
-describe('Greifen in der Arena', () => {
+describe('Greifen im Haus', () => {
   it('erreicht jeden Punkt des Felds, ohne durch Vorderwand oder Gesicht zu greifen', () => {
-    const a = arena();
+    const a = amHaus();
     const miss = armPruefer(a);
     const ziel = new Vector3();
     const fehler: string[] = [];
-    for (const x of [-0.6, 2, 7, 12, 17, 22, 24.6]) {
-      for (const z of [-0.6, 1.5, 5, 9, 10.8, 11.4]) {
-        for (const y of [0, 2.5, 5, 7.5, 9]) {
+    for (const x of [-0.6, 2, 8, 15, 22, 28, 30.6]) {
+      for (const z of [-0.6, 1.5, 6, 11, 16, 17.4]) {
+        for (const y of [0, 0.8, 1.5, 3.2]) {
           ziel.set(x, y, z);
           a.blick(ziel);
           a.hand(ziel, 1);
@@ -268,11 +268,11 @@ describe('Greifen in der Arena', () => {
   });
 
   it('legt die Hand auf den Rand, wenn das Ziel in der Vorderwand läge', () => {
-    const a = arena();
+    const a = amHaus();
     const miss = armPruefer(a);
-    for (const z of [12.1, 12.6]) {
-      for (const x of [-0.6, 12, 24.6]) {
-        for (const y of [0, 5, 9]) {
+    for (const z of [18.1, 18.6]) {
+      for (const x of [-0.6, 15, 30.6]) {
+        for (const y of [0, 2, 5]) {
           const ziel = new Vector3(x, y, z);
           a.blick(ziel);
           a.hand(ziel, 1);
@@ -288,7 +288,7 @@ describe('Greifen in der Arena', () => {
   it('schaut beim Jagen der Hand nach und sonst dem Blickziel', () => {
     // Die Nase zeigt in Blickrichtung; ihr x-Anteil sagt, zu welcher Seite.
     const nase = (stimmung: string) => {
-      const a = arena();
+      const a = amHaus();
       a.stimmung(stimmung);
       a.blick({ x: 2, y: 0, z: 3 });
       a.hand({ x: 12, y: 3, z: 6 }, 0);
@@ -299,26 +299,11 @@ describe('Greifen in der Arena', () => {
     expect(Math.abs(nase('jagt') - nase('triumphiert'))).toBeGreaterThan(0.15);
   });
 
-  it('kneift geblendet die Augen zu und sieht danach wieder', () => {
-    const a = arena();
-    const g = baueJagdgesten(a);
-    const beide = { aktualisieren: (dt: number) => (g.aktualisieren(dt), a.aktualisieren(dt)) };
-    a.stimmung('jagt');
-    laufe(beide, 2);
-    const offen = ecken(a);
-    g.geblendet();
-    laufe(beide, 1);
-    const zu = ecken(a);
-    expect(g.laeuft).toBe('geblendet');
-    expect(Math.max(...zu.map((p, i) => p.distanceTo(offen[i]!)))).toBeGreaterThan(3);
-    laufe(beide, 1.6);
-    expect(g.laeuft).toBeNull();
-  });
 });
 
 describe('Jagdgesten', () => {
   function spiel() {
-    const a = arena();
+    const a = amHaus();
     a.stimmung('jagt');
     const g = baueJagdgesten(a);
     const beide = { aktualisieren: (dt: number) => (g.aktualisieren(dt), a.aktualisieren(dt)) };
@@ -331,7 +316,7 @@ describe('Jagdgesten', () => {
       return m;
     };
     for (let i = 0; i < 90; i++) (g.fuehren({ x: 8, y: 0, z: 5 }), beide.aktualisieren(1 / 60));
-    return { a, g, beide, szene, mensch, handY: () => new Vector3().setFromMatrixPosition(knochen(a, 'handschatten').matrix) };
+    return { a, g, beide, szene, mensch };
   }
 
   it('macht den Handschatten im Anlauf Bild für Bild kleiner, lange vor dem Zupacken', () => {
@@ -403,14 +388,14 @@ describe('Jagdgesten', () => {
     expect(g.laeuft).toBeNull();
   });
 
-  it('lässt den Menschen sofort los, wenn es geblendet wird', () => {
+  it('lässt den Menschen sofort los, wenn alles abgebrochen wird', () => {
     const { g, beide, mensch, szene } = spiel();
     const m = mensch({ x: 8, y: 0, z: 5 });
     g.tragen(m);
     laufe(beide, 0.3);
-    g.geblendet();
+    g.abbrechen();
     expect(m.parent).toBe(szene);
-    expect(g.laeuft).toBe('geblendet');
+    expect(g.laeuft).toBeNull();
   });
 
   it('klopft mit einer Druckwelle, die am Regelradius stehen bleibt', () => {
@@ -426,81 +411,20 @@ describe('Jagdgesten', () => {
     expect(weite(a, 'druckwelle')).toBe(0);
   });
 
-  it('verliert beim Fehlgriff einen Knopf, der liegen bleibt und wieder verschwindet', () => {
+  it('schüttelt nach dem Fehlgriff die leere Hand und schwebt dann weiter', () => {
     const { a, g, beide } = spiel();
-    const lage = () => knochen(a, 'fundknopf').matrix.elements;
     g.fehlgriff({ x: 8, y: 0, z: 5 });
     laufe(beide, 0.2);
-    expect(weite(a, 'fundknopf')).toBe(0);
+    expect(g.laeuft).toBe('fehlgriff');
     laufe(beide, 1.1);
     expect(g.laeuft).toBeNull();
-    // Er hüpft noch zweimal, wenn die Hand schon weiterzieht.
-    laufe(beide, 0.7);
-    expect(weite(a, 'fundknopf')).toBeGreaterThan(0.5);
-    expect(lage()[13]).toBeLessThan(0.2);
-    laufe(beide, 3);
-    expect(weite(a, 'fundknopf')).toBe(0);
-  });
-
-  it('rüttelt mit dem Fortschritt stärker und reißt erst bei 1 ab', () => {
-    const { g, beide, mensch, szene } = spiel();
-    const leiter = mensch({ x: 3.2, y: 0, z: 6 });
-    let weit = 0;
-    g.abreissen({ x: 3.2, y: 2.9, z: 6 }, { objekt: leiter, beiVersatz: (x) => (weit = Math.max(weit, Math.abs(x))) });
-    g.fortschritt(0.1);
-    laufe(beide, 1);
-    const anfangs = weit;
-    g.fortschritt(0.95);
-    laufe(beide, 1);
-    expect(weit).toBeGreaterThan(anfangs * 2);
-    expect(leiter.parent).toBe(szene);
-    g.fortschritt(1);
-    laufe(beide, 0.1);
-    expect(leiter.parent).not.toBe(szene);
-    laufe(beide, 1);
-    expect(leiter.parent).toBe(szene);
-    expect(g.laeuft).toBeNull();
-  });
-
-  it.each(['loslassen', 'abbrechen', 'geblendet'] as const)('stellt das Bauwerk nach %s wieder gerade', (wie) => {
-    const { g, beide } = spiel();
-    let stand = [9, 9];
-    g.abreissen({ x: 3.2, y: 2.9, z: 6 }, { beiVersatz: (x, z) => (stand = [x, z]) });
-    g.fortschritt(0.7);
-    laufe(beide, 0.63);
-    expect(stand).not.toEqual([0, 0]);
-    g[wie]();
-    laufe(beide, 0.5);
-    expect(stand).toEqual([0, 0]);
-  });
-
-  it('kündigt das Schütteln an, packt den Rand mit beiden Händen und stellt die Kiste zurück', () => {
-    const { a, g, beide } = spiel();
-    const [rechts, links] = [armPruefer(a), armPruefer(a, -1)];
-    let versatz = 0, groesster = 0;
-    g.schuetteln({ beiVersatz: (x) => ((versatz = x), (groesster = Math.max(groesster, Math.abs(x)))) });
-    laufe(beide, 1.45);
-    expect(groesster).toBeLessThan(0.12);
-    const y = WAND.hoehe - 0.9;
-    // Je eine Kuppe auf der Innenseite der Wand, keine in ihr.
-    for (const [miss, x] of [[rechts, 17.5], [links, 6.5]] as const) {
-      const m = miss(new Vector3(x, y, WAND.innen));
-      expect(m.nah).toBeLessThan(0.3);
-      expect(m.wand).toBe(0);
-    }
-    laufe(beide, 1);
-    expect(groesster).toBeGreaterThan(0.4);
-    laufe(beide, 1.2);
-    expect(versatz).toBe(0);
-    expect(g.laeuft).toBeNull();
+    expect(weite(a, 'handschatten')).toBeGreaterThan(0.5);
   });
 
   it('verdaut unsinnige Angaben', () => {
     const { a, g, beide } = spiel();
     g.greifen({ x: Number.NaN, y: 0, z: 1 }, { seit: Number.NaN });
     laufe(beide, 0.2);
-    g.fortschritt(Number.NaN);
-    g.loslassen();
     g.einwerfen({ x: 4, y: 0, z: 10.8 });
     g.aktualisieren(Number.NaN);
     laufe(beide, 1.5);

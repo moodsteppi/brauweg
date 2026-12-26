@@ -1,17 +1,17 @@
 /**
- * Das Alien muss weg: Immer wieder ruft etwas im Haus, es steht auf, erledigt ein Minispiel und kommt zurück. So lange sieht es
- * die Arena nicht, und die Menschen haben freie Bahn.
+ * Das Alien muss weg: Immer wieder ruft etwas, es steht auf, erledigt ein Minispiel und kommt zurück. So lange sieht es das Haus
+ * nicht, und die Menschen haben freie Bahn. Danach muss es sie wiederfinden, angefangen im Startraum.
  *
- * Stufen: ruf (es hört, was los ist) → geht (Hände leer, die Arena ist schon weg) → weg (Minispiel) → kommt → wieder da.
+ * Stufen: ruf (es hört, was los ist) → geht (Hände leer, das Haus ist schon dunkel) → weg (Minispiel) → kommt → wieder da.
  * Aktionen: { art: 'spiel', nr, zug }, nur in der Stufe `weg`. true heißt gewertet, auch als Fehler; false heißt ohne Wirkung:
  *   verbrauchte Nummer, gesperrt, zu schnell nach dem letzten guten Zug oder kein möglicher Zug.
- * Schreibt: alien.pflicht; mit `geht` leert es die Hand (alien.handZiel, greift, anlauf, traegt, reisst, klopft, Wagen.gehoben,
- *   Bauwerk.wackelt, die getragene Figur) und zieht sie aus der Arena; alien.klopfPause, wenn das Spiel schnell fertig war.
+ * Schreibt: alien.pflicht; mit `geht` leert es die Hand (alien.handZiel, greift, anlauf, traegt, klopft, die getragene Figur) und
+ *   zieht sie aus dem Haus; mit `kommt` hängt sie wieder über dem Startraum; alien.klopfPause, wenn das Spiel schnell fertig war.
  * Meldet: alienRuf, alienGeht, alienKommt, alienDa, spielZug, spielFertig, entwischt.
- * Dass Hand, Klopfen und Schütteln so lange nichts tun, steht in runde.ts, was das Alien so lange erfährt, in sicht.ts.
+ * Dass Hand und Klopfen so lange nichts tun, steht in runde.ts, was das Alien so lange erfährt, in sicht.ts.
  * Wann der nächste Ruf kommt, bleibt als Merker hier und steht in keiner Sicht. Zahlen: WEG, SPIEL.
  */
-import { HANDSTART, TISCH } from './arena.js';
+import { HANDSTART, TISCH, WAND } from './arena.js';
 import { fallenLassen } from './bewegung.js';
 import { freieStelle } from './glas.js';
 import { standVon } from './sicht.js';
@@ -24,27 +24,22 @@ import { SPIEL, SPIELE, WEG } from './werte.js';
 const EPS = 1e-6;
 const zwischen = (k: Kontext, { von, bis }: { von: number; bis: number }): number => von + k.zufall() * (bis - von);
 
-/** Alles aus der Hand. Die Figur fällt dort, wo sie gerade hängt; ist die Hand in einer Wand oder über dem Tisch, an der nächsten freien Stelle. */
+/** Alles aus der Hand. Die Figur fällt dort, wo sie gerade hängt; ist die Hand über einer Wand oder dem Tisch, an der nächsten freien Stelle. */
 function haendeLeeren(k: Kontext): void {
   const { welt } = k, a = welt.alien;
-  if (a.traegt?.art === 'mensch') {
+  if (a.traegt) {
     const f = menschVon(welt, a.traegt.id);
     if (f) {
       loesen(f);
-      Object.assign(f, freieStelle(welt, f));
+      Object.assign(f, freieStelle({ x: f.x, y: Math.min(f.y, WAND.hoehe - 1), z: f.z }));
       fallenLassen(f);
       f.zappeln = 0;
       k.melde({ art: 'entwischt', mensch: f.id, grund: 'losgelassen', x: f.x, y: f.y, z: f.z });
     }
-  } else if (a.traegt) {
-    const wagen = welt.nachschub.zug.wagen[a.traegt.nr];
-    if (wagen) wagen.gehoben = false;
   }
-  const bauwerk = a.reisst && welt.bauwerke.find((b) => b.id === a.reisst!.bauwerk);
-  if (bauwerk) bauwerk.wackelt = 0;
-  a.traegt = a.reisst = a.anlauf = a.klopft = null;
+  a.traegt = a.anlauf = a.klopft = null;
   a.greift = false;
-  // Weg von der Arena: Sonst löste die leere Hand noch eine Blinklampe aus oder lauerte an einem Glas.
+  // Weg vom Haus, das Zimmer darunter wird dunkel.
   a.handZiel = { x: HANDSTART.x, z: TISCH.z1 };
 }
 
@@ -56,9 +51,8 @@ export const pflicht: RegelteilFabrik = () => {
 
   function rufen(k: Kontext): void {
     const { welt } = k;
-    // Zu spät in der Runde: Dann kommt keiner mehr, auch nicht nach einem Schütteln, auf das der Ruf warten musste.
+    // Zu spät in der Runde: Dann kommt keiner mehr.
     if (welt.uhr.rest < WEG.keinRufVorEnde) { rufUm = Infinity; return; }
-    if (welt.alien.schuettelt) return;
     const wahl = SPIELE.filter((s) => s !== zuletzt), spiel = wahl[Math.floor(k.zufall() * wahl.length)]!;
     zuletzt = spiel;
     welt.alien.pflicht = { stufe: 'ruf', spiel, seit: welt.zeit, aufgabe: null, nr: 0, zugUm: welt.zeit, gesperrtBis: 0, fertigUm: null, stand: [] };

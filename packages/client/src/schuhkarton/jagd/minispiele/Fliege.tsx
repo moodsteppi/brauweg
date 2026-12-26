@@ -4,14 +4,15 @@ import { memo, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { SpielSicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { FARBE } from '../../farben';
-import { Band, Buehne, Druckring, Hand, Pappe, STRICH, Wand, entlang, jetzt, setze, useBilder, type Ort, type Spielteil } from './Buehne';
+import { Band, Buehne, Druckring, Hand, Pappe, STRICH, Wand, entlang, jetzt, setze, useBilder, type Feld, type Ort, type Spielteil } from './Buehne';
 
-/** Das Flugfeld der Regeln (0 bis 1) auf der Bühne. Breiter als hoch: Der Umkreis ist dort eine Ellipse von rund 115 × 70. */
-const FELD = { x: 120, y: 58, b: 480, h: 294 } as const;
-const ausFeld = (o: Ort): Ort => ({ x: FELD.x + o.x * FELD.b, y: FELD.y + o.y * FELD.h });
+/** Das Flugfeld der Regeln (0 bis 1) auf der Bühne. Der Umkreis ist dort eine Ellipse, quer rund 115 × 70, hochkant 80 × 100. */
+const FLUG_QUER: Feld = { x: 120, y: 58, b: 480, h: 294 }, FLUG_HOCH: Feld = { x: 195, y: -20, b: 330, h: 420 };
+const flugfeld = (hoch: boolean): Feld => (hoch ? FLUG_HOCH : FLUG_QUER);
+const ausFeld = (f: Feld, o: Ort): Ort => ({ x: f.x + o.x * f.b, y: f.y + o.y * f.h });
 const klemme = (v: number): number => Math.min(1, Math.max(0, v));
-const insFeld = (o: Ort): Ort => ({ x: klemme((o.x - FELD.x) / FELD.b), y: klemme((o.y - FELD.y) / FELD.h) });
-const RUHT: Ort = { x: 640, y: 306 };
+const insFeld = (f: Feld, o: Ort): Ort => ({ x: klemme((o.x - f.x) / f.b), y: klemme((o.y - f.y) / f.h) });
+const RUHT_QUER: Ort = { x: 640, y: 306 }, RUHT_HOCH: Ort = { x: 520, y: 440 };
 /** So lange liegt die Hand nach einem Schlag auf. */
 const SCHLAG = 0.3;
 
@@ -36,7 +37,8 @@ const Fluegeltier = (): ReactNode => (
   </>
 );
 
-export function Fliege({ aufgabe, punkte, gesperrt, fertig, vormachen, melde }: Spielteil<Extract<SpielSicht, { art: 'fliege' }>>): ReactNode {
+export function Fliege({ aufgabe, punkte, gesperrt, fertig, hoch, vormachen, melde }: Spielteil<Extract<SpielSicht, { art: 'fliege' }>>): ReactNode {
+  const RUHT = hoch ? RUHT_HOCH : RUHT_QUER, flugraum = flugfeld(hoch);
   const tier = useRef<SVGGElement>(null), hand = useRef<SVGGElement>(null), ring = useRef<SVGGElement>(null);
   const flug = useRef<{ runde: number; von: Ort; bis: Ort; um: number; dauer: number } | null>(null), ort = useRef<Ort>({ x: 0.5, y: 0.5 });
   const schlag = useRef<{ wo: Ort; um: number } | null>(null), handOrt = useRef<Ort>(RUHT);
@@ -59,7 +61,7 @@ export function Fliege({ aufgabe, punkte, gesperrt, fertig, vormachen, melde }: 
       const k = Math.min(1, (t - f.um) / f.dauer);
       ort.current = { x: f.von.x + (f.bis.x - f.von.x) * k, y: f.von.y + (f.bis.y - f.von.y) * k };
     }
-    const da = ausFeld(ort.current);
+    const da = ausFeld(flugraum, ort.current);
     setze(tier.current, { x: da.x + Math.sin(t * 31) * 1.6, y: da.y + Math.cos(t * 37) * 1.6 }, ` rotate(${(Math.sin(t * 5) * 14).toFixed(1)})`);
     const s = schlag.current, h = handOrt.current;
     let ziel = RUHT, druck = 0;
@@ -79,10 +81,10 @@ export function Fliege({ aufgabe, punkte, gesperrt, fertig, vormachen, melde }: 
   const schlaegt = (wo: Ort): void => {
     schlag.current = { wo, um: jetzt() };
     if (!aufgabe || !fliegt || gesperrt) return;
-    const da = insFeld(wo), hier = ort.current;
+    const da = insFeld(flugraum, wo), hier = ort.current;
     const trifft = Math.hypot(da.x - hier.x, da.y - hier.y) <= aufgabe.umkreis;
     const regung = melde({ spiel: 'fliege', ...da }, trifft ? 'gut' : 'falsch', wo);
-    if (regung === 'gut') setzeGetroffen({ nr: punkte, wo: ausFeld(hier) });
+    if (regung === 'gut') setzeGetroffen({ nr: punkte, wo: ausFeld(flugraum, hier) });
   };
 
   return (

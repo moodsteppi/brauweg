@@ -77,14 +77,14 @@ export class Stuhl {
         return new Vector3(s * 8.4 + Math.cos(w) * r, y, LEHNE + Math.sin(w) * r);
       })), FARBE.terrakotta);
     }
-    // Drei Sprossen, nach hinten gewölbt; die oberste ist breit, die sieht man auch vom Boden der Arena aus.
+    // Drei Sprossen, nach hinten gewölbt; die oberste ist breit, die sieht man auch vom Boden des Hauses aus.
     for (const [y, h] of [[9.9, 1.7], [5.4, 1.1], [1.4, 1.1]] as const) {
       teil([-8.2, -4, 0, 4, 8.2].map((x) => {
         const z = LEHNE + 0.9 * (1 - (x / 8.2) ** 2), hh = h * (1 + 0.25 * (1 - (x / 8.2) ** 2));
         return [new Vector3(x, y - h, z - 0.4), new Vector3(x, y - h, z + 0.4), new Vector3(x, y + hh, z + 0.4), new Vector3(x, y + hh, z - 0.4)];
       }), FARBE.senf);
     }
-    // Sitzfläche. Von der Arena aus verdeckt sie der Tisch, beim Herumfahren mit der Kamera nicht.
+    // Sitzfläche. Vom Haus aus verdeckt sie der Tisch, beim Herumfahren mit der Kamera nicht.
     teil([-8.8, 8.8].map((x) => [new Vector3(x, -15, -6), new Vector3(x, -15, 7), new Vector3(x, -13.6, 7), new Vector3(x, -13.6, -6)]), FARBE.senf);
   }
 

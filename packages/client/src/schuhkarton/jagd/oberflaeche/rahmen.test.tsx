@@ -7,7 +7,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { setzeSprachwahl } from '../../../i18n';
-import { frischeSicht, insGlas } from '../proben/spielbilder';
+import { frischeSicht, insGlas, istFrei } from '../proben/spielbilder';
 import { Anleitung } from './Anleitung';
 import { Ergebnis, auszeichnungen } from './Ergebnis';
 import { Uebung } from './Uebung';
@@ -25,10 +25,10 @@ describe('Anleitung', () => {
     for (const b of bilder) {
       expect(b.querySelector('svg')).not.toBeNull();
       const satz = b.querySelector('p')!.textContent!;
-      expect(satz).not.toContain('schuhkarton.'); expect(satz.split(/\s+/).length, satz).toBeLessThanOrEqual(10);
+      expect(satz).not.toContain('schuhkarton.'); expect(satz.split(/\s+/).length, satz).toBeLessThanOrEqual(12);
     }
     // Das Alien muss weg: kommt in beiden Rollen vor.
-    expect(bilder.at(-1)!.textContent).toMatch(rolle === 'mensch' ? /Muss das Alien weg|alien/i : /Ruft dich|calls|leave/i);
+    expect(bilder.at(-1)!.textContent).toMatch(rolle === 'mensch' ? /wenn das Alien weg ist|while the alien is away/i : /Ruft dich|calls|leave/i);
   });
   it('wechselt die Rolle, Escape schließt, „Kurz üben“ öffnet die Übung dieser Rolle', () => {
     const fertig = vi.fn();
@@ -77,20 +77,25 @@ describe('Ergebnis', () => {
     const s = frischeSicht(rolle);
     s.uhr.phase = 'ende';
     s.ergebnis = { sieger, grund: sieger === 'alien' ? 'zeitUm' : 'entkommen' } as Sicht['ergebnis'];
-    if (sieger === 'menschen') { s.stand[0]!.lage = 'frei'; s.stand[1]!.lage = 'frei'; s.entkommen = 2; }
-    insGlas(s, 2, 0);
-    s.zusatz.wertung = { auszeichnungen: [{ sitz: 1, titel: { de: 'Schnellste Leiter', en: 'Fastest ladder' } }, { sitz: 'x' }, null, { sitz: 2 }] } as never;
+    istFrei(s, 0);
+    if (sieger === 'menschen') { istFrei(s, 1); istFrei(s, 2); } else insGlas(s, 2, 0);
+    s.zusatz.wertung = { auszeichnungen: [{ sitz: 1, titel: { de: 'Türöffner', en: 'Door opener' } }, { sitz: 'x' }, null, { sitz: 2 }] } as never;
     return s;
   };
   it('sagt, wer gewonnen hat, wer entkommen ist und wer was bekommt', () => {
     const nochmal = vi.fn();
     render(<Ergebnis sicht={ende('menschen')} gastgeber={null} onNochmal={nochmal} onVerlassen={() => undefined} />);
-    screen.getByRole('heading', { name: 'Die Menschen sind raus!' }); screen.getByText('Gewonnen'); screen.getByText('2 sind entkommen. Das reicht.');
+    screen.getByRole('heading', { name: 'Die Menschen sind raus!' }); screen.getByText('Gewonnen'); screen.getByText('Alle sind entkommen.');
     const leute = screen.getAllByRole('listitem').map((e) => e.textContent);
-    expect(leute.slice(0, 4)).toEqual(['KarlaAlien', 'Miaentkommen', 'Oleentkommen', 'Fritziim Glas']);
-    expect(within(screen.getByRole('list', { name: 'Auszeichnungen' })).getAllByRole('listitem').map((e) => e.textContent)).toEqual(['Schnellste LeiterMia']);
+    expect(leute.slice(0, 4)).toEqual(['KarlaAlien', 'Miaentkommen', 'Oleentkommen', 'Fritzientkommen']);
+    expect(within(screen.getByRole('list', { name: 'Auszeichnungen' })).getAllByRole('listitem').map((e) => e.textContent)).toEqual(['TüröffnerMia']);
     fireEvent.click(screen.getByRole('button', { name: 'Noch mal' }));
     expect(nochmal).toHaveBeenCalledTimes(1);
+  });
+  it('gewinnt das Alien, steht bei jedem, wo er zuletzt war', () => {
+    render(<Ergebnis sicht={ende('alien')} gastgeber={null} onNochmal={() => undefined} onVerlassen={() => undefined} />);
+    screen.getByText('Verloren'); screen.getByText('Die Zeit ist um.');
+    expect(screen.getAllByRole('listitem').map((e) => e.textContent).slice(0, 4)).toEqual(['KarlaAlien', 'Miaentkommen', 'Olenoch im Haus', 'Fritziim Glas']);
   });
   it('für das Alien ist derselbe Ausgang verloren, und Gäste warten auf den Gastgeber', () => {
     render(<Ergebnis sicht={ende('menschen', 'alien')} gastgeber="Mia" onNochmal={() => undefined} onVerlassen={() => undefined} />);
@@ -99,18 +104,23 @@ describe('Ergebnis', () => {
   });
   it('kaputte Auszeichnungen fallen weg, die Sprache stimmt', () => {
     setzeSprachwahl('en');
-    expect(auszeichnungen(ende('alien').zusatz)).toEqual([{ sitz: 1, titel: 'Fastest ladder' }]);
+    expect(auszeichnungen(ende('alien').zusatz)).toEqual([{ sitz: 1, titel: 'Door opener' }]);
     expect(auszeichnungen({})).toEqual([]);
   });
 });
-
-it('Übung: hochkant bittet sie, das Handy zu drehen', () => { render(<Uebung rolle="mensch" onFertig={() => undefined} />); expect(document.querySelector('.sk-quer')!.textContent).toBe('Dreh dein Handy quer.'); });
 
 describe('Lesbar und zu treffen', () => {
   const css = (p: string): string => readFileSync(resolve(process.cwd(), 'src/schuhkarton', p), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
   const grund = css('schuhkarton.css'), jagd = css('jagd/oberflaeche/jagd.css') + css('jagd/oberflaeche/rahmen.css');
   const farben = Object.fromEntries([...grund.matchAll(/--([a-z]+):\s*(#[0-9a-f]{3,6})\b/gi)].map((m) => [m[1]!, m[2]!]));
-  const hex = (wert: string): string => { const v = /var\(--([a-z]+)/.exec(wert), h = v ? farben[v[1]!]! : wert.trim(); return h.length === 4 ? `#${[...h.slice(1)].map((c) => c + c).join('')}` : h; };
+  const hex = (wert: string): string => { 
+    const v = /var\(--([a-z]+)/.exec(wert), h = v ? farben[v[1]!]! : wert.trim();
+    if (h.length === 4) return `#${[...h.slice(1)].map((c) => c + c).join('')}`;
+    if (h.length < 9) return h;
+    // Durchscheinend: Schlimmstenfalls liegt etwas Weißes darunter.
+    const deckt = parseInt(h.slice(7), 16) / 255;
+    return `#${[1, 3, 5].map((i) => Math.round(parseInt(h.slice(i, i + 2), 16) * deckt + 255 * (1 - deckt)).toString(16).padStart(2, '0')).join('')}`;
+  };
   const hell = (h: string): number => {
     const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)) as [number, number, number];
     return 0.2126 * r + 0.7152 * g + 0.0722 * b;
@@ -119,19 +129,19 @@ describe('Lesbar und zu treffen', () => {
 
   it('jede Regel, die Schrift und Grund selbst setzt, hat mindestens 4,5 zu 1', () => {
     const regeln = [...jagd.matchAll(/([^{}]+)\{([^{}]*)\}/g)].flatMap(([, wo, was]) => {
-      const farbe = /(?:^|;|\s)color:\s*(var\(--[a-z]+\)|#[0-9a-f]{3,6})\s*;/i.exec(was!), flaeche = /background:\s*(var\(--[a-z]+\)|#[0-9a-f]{3,6})\s*;/i.exec(was!);
+      const farbe = /(?:^|;|\s)color:\s*(var\(--[a-z]+\)|#[0-9a-f]{3,8})\s*;/i.exec(was!), flaeche = /background:\s*(var\(--[a-z]+\)|#[0-9a-f]{3,8})\s*;/i.exec(was!);
       return farbe && flaeche ? [{ wo: wo!.trim(), wert: kontrast(farbe[1]!, flaeche[1]!) }] : [];
     });
-    expect(regeln.length).toBeGreaterThan(6);
+    expect(regeln.length).toBeGreaterThan(5);
     for (const r of regeln) expect(r.wert, r.wo).toBeGreaterThanOrEqual(4.5);
   });
   it.each([
     ['#2d2a32', 'var(--senf)'], ['#2d2a32', 'var(--creme)'], ['#2d2a32', 'var(--papier)'], ['#2d2a32', 'var(--blattgruen)'], ['#2d2a32', '#e3d6b8'],
-    ['#8c2a12', '#d9ccb0'], ['#8f3526', 'var(--papier)'], ['#3a6322', 'var(--papier)'], ['var(--pflaume)', 'var(--creme)'],
+    ['#8f3526', 'var(--papier)'], ['#3a6322', 'var(--papier)'], ['var(--pflaume)', 'var(--creme)'],
   ])('%s auf %s', (schrift, flaeche) => expect(kontrast(schrift, flaeche)).toBeGreaterThanOrEqual(4.5));
   it('kein Knopf wird irgendwo kleiner als 56 px gemacht', () => {
     for (const [, wo, was] of jagd.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-      if (!/button|skj-(?:klein|tun|springen|schlag|bauplan|uhr|zu|raus)\b(?!.*(?:svg|\.skj-bild| b| i| small|::))/.test(wo!)) continue;
+      if (!/button|skj-(?:klein|gross|tun|springen|schlag|uebersicht)\b(?!.*(?:svg|\.skj-bild| b| i| small|::))/.test(wo!)) continue;
       if (/button[^,]* \S/.test(wo!.trim())) continue;
       for (const [, px] of was!.matchAll(/(?:^|;|\s)(?:min-)?(?:height|width):\s*(\d+)px/g)) expect(Number(px), wo!.trim()).toBeGreaterThanOrEqual(56);
     }

@@ -15,7 +15,4 @@ export default {
   'schuhkarton.spiel.botUebernimmt': 'Wenn du gehst, spielt ein Bot für dich weiter.',
   'schuhkarton.spiel.verbindungWeg': 'Verbindung weg. Ich hole dich zurück …',
   'schuhkarton.spiel.ohneWebgl': 'Dieses Gerät kann die Szene nicht zeichnen (WebGL fehlt).',
-  'schuhkarton.spiel.quer': 'Dreh dein Handy quer.',
-  // Zeichen
-  'schuhkarton.spiel.zeichen': 'Zeichen',
 } satisfies Woerterbuch;

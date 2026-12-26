@@ -76,16 +76,16 @@ test('Zwei Geräte spielen im selben Raum Alien und Mensch, jedes mit seiner Sic
   assert.deepEqual([sa.ich.rolle, sb.ich.rolle], ['alien', 'mensch']);
   assert.ok(sa.alien.eigen && !sb.alien.eigen);
   const { x, z } = sb.menschen[0]!, weit = () => { const f = ben.stand.sicht!.menschen[0]!; return Math.hypot(f.x - x, f.z - z); };
-  for (let folge = 1; folge <= 10; folge++) ben.senden({ t: 'tun', a: { art: 'laufen', x: 12 - x, z: 6 - z, springen: false, folge } });
+  for (let folge = 1; folge <= 10; folge++) ben.senden({ t: 'tun', a: { art: 'laufen', x: 0, z: 1, springen: false, folge } });
   await ben.bis('Schritt bestätigt', () => ben.stand.sicht!.ich.ack === 10);
   assert.ok(weit() > 0.3, `${weit()}`);
-  // Die Runde beginnt unter einer Plattform. Anna sieht Ben erst, wenn er darunter hervorkommt, und nie, was er bei sich hat.
+  // Die Runde beginnt unter dem Tisch im Startraum. Anna sieht Ben erst, wenn er darunter hervorkommt.
   assert.equal(sa.menschen.length, 0);
   let folge = 10;
   const laeuft = setInterval(() => ben.senden({ t: 'tun', a: { art: 'laufen', x: 0, z: 1, springen: false, folge: ++folge } }), 50);
   t.after(() => clearInterval(laeuft));
   const bensFigur = await anna.bis('Anna sieht Ben', () => anna.stand.sicht!.menschen[0]);
-  assert.ok(!bensFigur.geheim && ben.stand.sicht!.menschen[0]!.geheim, 'die Taschen kennen nur die Menschen');
+  assert.ok(!bensFigur.geheim && ben.stand.sicht!.menschen[0]!.geheim, 'ob er gerade verdeckt ist, erfahren nur die Menschen');
 
   // Die Leitung bestimmt den Sitz: Ben kann die Hand des Alien nicht führen.
   const hand = anna.stand.sicht!.alien.hand.x;
@@ -190,47 +190,47 @@ test('Lobby: nur der Gastgeber stellt ein, Bots füllen auf, voll ist voll', asy
   assert.deepEqual(s.sitze.map((x) => [x.rolle, x.bot]), [['mensch', false], ['mensch', false], ['alien', true], ['mensch', true]]);
 });
 
-/** Ob sich eine Figur mindestens so weit bewegt. Wer gerade verdeckt ist, fehlt beim Alien; gemessen wird ab dem ersten Blick auf sie. */
-const laeuftLos = (l: Leitung, sitz: number, weit = 0.5) => {
-  // Figuren zählen ab 0 in der Reihenfolge der Menschensitze.
-  const id = l.stand.sicht!.sitze.filter((x) => x.rolle === 'mensch').findIndex((x) => x.nr === sitz);
-  let von: { x: number; z: number } | undefined;
-  return l.bis(`Bot auf Sitz ${sitz} läuft`, () => {
-    const f = l.stand.sicht!.menschen.find((m) => m.id === id);
-    von ??= f;
-    return f && Math.hypot(f.x - von!.x, f.z - von!.z) > weit;
-  }, 20_000);
+/** Ob sich eine Figur mindestens so weit bewegt. Gefragt wird der Server: Das Alien sieht sie nur, wenn sie offen im Raum seiner Hand steht. */
+const laeuftLos = (l: Leitung, runde: Runde, sitz: number, weit = 0.5) => {
+  const f = runde.welt.menschen.find((m) => m.id === runde.sitze[sitz]!.mensch)!, { x, z } = f;
+  return l.bis(`Bot auf Sitz ${sitz} läuft`, () => Math.hypot(f.x - x, f.z - z) > weit, 20_000);
 };
+/** Solange die Hand über dem Startraum hängt, bleiben Bots klugerweise unter dem Tisch. */
+const handInDieKueche = (alien: Leitung) => alien.senden({ t: 'tun', a: { art: 'hand', x: 25, z: 4, greift: false } });
 
 for (const rolle of ['alien', 'mensch'] as const) {
   test(`Sofort spielen: Eine einzelne Person als ${rolle} hat gleich eine volle Runde, und die Bots spielen`, async (t) => {
-    const { verbinden } = await aufbau(t);
+    const { verbinden, innen } = await aufbau(t);
     const anna = await verbinden();
     // Dieselben Nachrichten, die der Knopf im Client schickt.
     anna.senden({ t: 'neu', v, name: 'Anna', plaetze: 3 });
-    const { ich } = await anna.warte('zugang');
+    const { ich, code } = await anna.warte('zugang');
     anna.senden({ t: 'alien', wer: rolle === 'alien' ? ich : 'bot' });
     anna.senden({ t: 'start' });
     const s = await anna.bis('Sicht', () => anna.stand.sicht);
     assert.equal(s.ich.rolle, rolle);
     assert.deepEqual(s.sitze.map((x) => x.rolle).sort(), ['alien', 'mensch', 'mensch']);
     assert.deepEqual(s.sitze.filter((x) => !x.bot).map((x) => x.nr), [s.ich.sitz], 'alle anderen Sitze sind Bots');
-    const { hand } = s.alien;
+    const { hand } = s.alien, runde = innen.raeume.get(code)!.runde!;
+    if (rolle === 'alien') handInDieKueche(anna);
+    // Beim Alien-Bot hängt sie dort bis zum ersten Ruf, das wären gut 20 s Warten. In der Küche hält den Bot nichts.
+    else for (const x of s.sitze) if (x.bot && x.rolle === 'mensch') Object.assign(runde.welt.menschen.find((m) => m.id === runde.sitze[x.nr]!.mensch)!, { x: 25, z: 4 });
     await Promise.all([
-      ...s.sitze.filter((x) => x.bot && x.rolle === 'mensch').map((x) => laeuftLos(anna, x.nr)),
+      ...s.sitze.filter((x) => x.bot && x.rolle === 'mensch').map((x) => laeuftLos(anna, runde, x.nr)),
       rolle === 'mensch' && anna.bis('Alien-Bot bewegt die Hand', () => { const h = anna.stand.sicht!.alien.hand; return Math.hypot(h.x - hand.x, h.z - hand.z) > 0.5; }, 20_000),
     ]);
   });
 }
 
 test('Verlassen: Der Bot spielt die Figur sofort weiter', async (t) => {
-  const { verbinden } = await aufbau(t);
-  const { anna, ben, sb } = await zuZweit(verbinden);
+  const { verbinden, innen } = await aufbau(t);
+  const { anna, ben, za, sb } = await zuZweit(verbinden);
   await new Promise((r) => { setTimeout(r, 300); });
   assert.equal(ben.stand.sicht!.menschen[0]!.tempo, 0, 'ohne Eingabe steht sie');
   ben.senden({ t: 'verlassen' });
   await anna.bis('Bot', () => anna.stand.sicht!.sitze[sb.ich.sitz]!.bot);
-  await laeuftLos(anna, sb.ich.sitz);
+  handInDieKueche(anna);
+  await laeuftLos(anna, innen.raeume.get(za.code)!.runde!, sb.ich.sitz);
 });
 
 test('Verlassen: Der Bot übernimmt sofort, der Gastgeber wechselt, der letzte schließt den Raum', async (t) => {
@@ -261,15 +261,15 @@ test('Unsinn schadet nicht, zu viel davon trennt', async (t) => {
   await anna.bis('zu groß', () => anna.stand.zu === 1009);
 });
 
-test('Ist das Alien weg, geht über seine Leitung nichts aus der Arena; der Mensch sieht sie weiter', async (t) => {
+test('Ist das Alien weg, geht über seine Leitung nichts aus dem Haus; der Mensch sieht es weiter', async (t) => {
   const { verbinden, innen } = await aufbau(t);
   const { anna, ben, za } = await zuZweit(verbinden);
   const { welt } = innen.raeume.get(za.code)!.runde!;
   const post: string[] = [];
   anna.ws.on('message', (roh) => { if (anna.stand.sicht!.alien.pflicht && anna.stand.sicht!.alien.pflicht.stufe !== 'ruf') post.push(String(roh)); });
-  // Etwas zu verraten muss da sein: Ben läuft im Freien kleine Kreise, Teile liegen herum. Vom Startplatz unter der Insel aus
-  // stieße er an eine Stütze und bliebe verdeckt, dann gäbe es beim Weggehen nichts zu leeren.
-  Object.assign(welt.menschen[0]!, { x: 12, y: 0, z: 10.6 });
+  // Etwas zu verraten muss da sein: Ben läuft kleine Kreise, offen im Startraum, über dem die Hand hängt. Unter dem Tisch
+  // bliebe er verdeckt, dann gäbe es beim Weggehen nichts zu leeren.
+  Object.assign(welt.menschen[0]!, { x: 9.5, y: 0, z: 15 });
   let folge = 0;
   const laeuft = setInterval(() => { ben.senden({ t: 'tun', a: { art: 'laufen', x: Math.sin(folge / 3), z: Math.cos(folge / 3), springen: false, folge: ++folge } }); }, 50);
   t.after(() => clearInterval(laeuft));
@@ -281,12 +281,12 @@ test('Ist das Alien weg, geht über seine Leitung nichts aus der Arena; der Mens
   welt.alien.pflicht!.fertigUm = welt.zeit;
   await anna.bis('wieder da', () => !weg(), 12_000);
   assert.ok(post.length > 100, `${post.length} Nachrichten`);
-  // Die erste räumt auf: leere Listen, die Hand liegt auf dem Tisch, aber kein Ort und kein Teil.
-  assert.match(post[0]!, /"menschen":\{"#":0\}.*"teile":\{"#":0\}/);
-  assert.doesNotMatch(post[0]!, /"(?:x|z|zustand|tut)":|"(?:teil|haelt)":"/);
-  // Die letzte ist schon die Rückkehr. Dazwischen wird kein Feld der Arena auch nur genannt.
-  assert.deepEqual(post.slice(1, -1).filter((n) => /"(?:menschen|teile|baustellen|bauwerke|zusatz|hand|nachschub|glaeser)":/.test(n)), []);
-  assert.ok(ben.stand.sicht!.teile.length > 0 && ben.stand.sicht!.menschen.length === 1);
+  // Die erste räumt auf: niemand mehr da, die Hand liegt auf dem Tisch, aber kein Ort.
+  assert.match(post[0]!, /"menschen":\{"#":0\}/);
+  assert.doesNotMatch(post[0]!, /"(?:x|z|zustand)":/);
+  // Die letzte ist schon die Rückkehr. Dazwischen wird kein Feld des Hauses auch nur genannt.
+  assert.deepEqual(post.slice(1, -1).filter((n) => /"(?:menschen|durchgaenge|zusatz|hand|glaeser)":/.test(n)), []);
+  assert.equal(ben.stand.sicht!.menschen.length, 1);
 });
 
 test('Fremde Herkunft wird abgewiesen, und je Adresse gibt es höchstens 20 Leitungen', async (t) => {

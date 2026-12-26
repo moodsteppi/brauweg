@@ -32,24 +32,20 @@ describe('Was die Sicht hergibt', () => {
     // Entkommen oder nichts zu sehen: keine Gefahr und keine kaputte Zahl.
     expect(lageAus(sicht('mensch', (s) => { s.menschen = []; })).naehe).toBe(0);
   });
-  it('zählt Gefangene, aber keine endgültigen', () => {
-    expect(lageAus(sicht('mensch', (s) => { s.stand[0]!.lage = 'glas'; s.stand[1]!.lage = 'endgueltig'; })).imGlas).toBe(1);
+  it('zählt, wer im Glas sitzt', () => {
+    expect(lageAus(sicht('mensch', (s) => { s.stand[0]!.lage = 'glas'; s.stand[1]!.lage = 'frei'; })).imGlas).toBe(1);
   });
   it('findet den Ort des Glases', () => {
     const s = sicht('mensch', (n) => { n.menschen[0]!.imGlas = 1; });
     const g = { x: GLAESER[1]!.x, y: 0, z: GLAESER[1]!.z };
     expect(ortZu(mit({ art: 'imGlas', mensch: 0, glas: 1, faenge: 1 }), s)).toEqual(g);
     expect(ortZu(mit({ art: 'befreit', mensch: 0, glas: 1, von: [] }), s)).toEqual(g);
-    expect(ortZu(mit({ art: 'endgueltig', mensch: 0 }), s)).toEqual(g);
     expect(ortZu(mit({ art: 'endspurt' }), s)).toBeUndefined();
   });
   it('macht aus Zuständen Dauerklänge', () => {
-    const namen = (f: (s: Sicht) => void, vorher: Sicht | null = null) => dauerklaenge(sicht('mensch', (s) => { s.nachschub.zug.zustand = 'haelt'; f(s); }), vorher).map((r) => r.name);
+    const namen = (f: (s: Sicht) => void, vorher: Sicht | null = null) => dauerklaenge(sicht('mensch', f), vorher).map((r) => r.name);
     expect(namen(() => {})).toEqual([]);
-    expect(namen((s) => { s.nachschub.zug.zustand = 'faehrt'; })).toEqual(['zug_rattert']);
-    expect(namen((s) => { s.menschen[0]!.zustand = 'baut'; s.menschen[1]!.zustand = 'befreit'; })).toEqual(['haemmern', 'aufschrauben']);
-    expect(namen((s) => { Object.assign(s.menschen[0]!, { klettertAn: 'leiter-links', tempo: 2 }); Object.assign(s.menschen[1]!, { klettertAn: 'netz', tempo: 2 }); })).toEqual(['leiter', 'seil']);
-    expect(namen((s) => { Object.assign(s.menschen[0]!, { klettertAn: 'leiter-links', tempo: 0 }); })).toEqual([]);
+    expect(namen((s) => { s.menschen[0]!.zustand = 'drueckt'; s.menschen[1]!.zustand = 'befreit'; })).toEqual(['ruettelt', 'aufschrauben']);
     expect(namen((s) => { s.menschen[0]!.zappeln = 0.4; }, sicht())).toEqual(['zappeln']);
   });
 });
@@ -74,7 +70,7 @@ describe('Anschluss', () => {
     expect(klaenge.gebaut).toHaveLength(0);
     const ab = anPult!({} as never), [k] = klaenge.gebaut;
     expect(k!.rolle).toBe('mensch');
-    const e = mit({ art: 'bauwerkBenutzt', id: 1, mensch: 0, x: 1, y: 0, z: 1 });
+    const e = mit({ art: 'ausgangOffen', durchgang: 3, x: 1, y: 0, z: 1 });
     melde!(e);
     expect(k!.sicht).toHaveBeenLastCalledWith(ablauf.sicht);
     expect(k!.sicht.mock.invocationCallOrder[0]).toBeLessThan(k!.ereignis.mock.invocationCallOrder.at(-1)!);

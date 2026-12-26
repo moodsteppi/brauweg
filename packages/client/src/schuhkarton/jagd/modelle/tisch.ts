@@ -1,26 +1,21 @@
 /**
- * Der Schreibtisch unter der großen Arena und das Kinderzimmer dahinter.
+ * Der Schreibtisch unter dem Haus und das Kinderzimmer dahinter.
  *
- * Koordinaten der Welt wie in arena.ts: Der Innenboden des Kartons liegt bei y = 0, die Tischplatte deshalb
- * bei y = −TISCHTIEFE. Platte x −11 bis 35, z −8 bis 24.
+ * Koordinaten der Welt wie in haus.ts: Der Fußboden des Hauses liegt bei y = 0, die Tischplatte deshalb
+ * bei y = −TISCHTIEFE.
  *
- * Auf dem Tisch wird nicht mehr gespielt; was hier steht, ist Kulisse. Zwei Flächen bleiben trotzdem leer:
- * vor dem Karton bis z = 20,5, dorthin klappt die Vorderwand, und davor die Mitte, dort liegen die Arme
- * des Aliens. Karo und grüne Pfeile fehlen mit Absicht: Sie heißen „hier hinaus“, und hinaus geht es jetzt
- * über den Rand des Kartons, nicht über die Tischkante.
+ * Auf dem Tisch wird nicht gespielt; was hier steht, ist Kulisse. Die Mitte vor dem Haus bleibt trotzdem leer: Dort liegen
+ * die Arme des Aliens. Grüne Pfeile fehlen mit Absicht: Sie heißen „hier hinaus“, und das Ziel ist der Garten.
  *
  * Kosten: drei Zeichenaufrufe (stil-haus.ts), mit Schattenkarte einer mehr.
  */
 import { Group } from 'three';
 
-import { INNEN, TISCH } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { TISCH } from '@brauweg/schuhkarton-kern/jagd/arena';
 
 import type { Bauart, Modell } from '../../modelle/schnittstellen';
 import { amBoden, Bastler, FARBE, FLECK, lage, schnitt, wuerfel, type Anstrich, type P2 } from '../../modelle/stil-haus';
-import { TISCHTIEFE } from './arena';
-
-/** Hier legt sich die Vorderwand ab; nichts auf dem Tisch darf hineinragen. */
-export const ABLAGE = { x0: -0.5, x1: INNEN.x1 + 0.5, z0: INNEN.z1, z1: 20.5 } as const;
+import { PODEST, TISCHTIEFE } from './haus';
 
 const MX = (TISCH.x0 + TISCH.x1) / 2, MZ = (TISCH.z0 + TISCH.z1) / 2, BREIT = TISCH.x1 - TISCH.x0, LANG = TISCH.z1 - TISCH.z0;
 /** Zimmerboden unter der Platte. */
@@ -40,14 +35,14 @@ const schatten = (k: Bastler, form: number, x: number, z: number, b: number, t: 
 function platte(k: Bastler, z: Zufall): void {
   k.bei(lage(MX, -1, MZ), () => k.quader(BREIT, 1, LANG, HOLZ));
   for (const x of [TISCH.x0 + 1.6, TISCH.x1 - 1.6]) for (const zz of [TISCH.z0 + 1.6, TISCH.z1 - 1.6]) k.bei(lage(x, TIEF, zz), () => k.quader(1.7, -TIEF - 1, 1.7, HOLZ));
-  // Schneidematte. Der Karton steht darauf, die Vorderwand liegt darauf: So liest man beides als einen Bastelplatz.
-  k.bei(lage(INNEN.x1 / 2, 0, 9), () => k.quader(31, 0.004, 24, { farbe: '#7fa79b', muster: 'matte', linie: 1.2 }));
+  // Schneidematte. Das Haus steht darauf: So liest man alles als einen Bastelplatz.
+  k.bei(lage((PODEST.x0 + PODEST.x1) / 2, 0, (PODEST.z0 + PODEST.z1) / 2 + 1), () => k.quader(PODEST.x1 - PODEST.x0 + 3.4, 0.004, PODEST.z1 - PODEST.z0 + 4.4, { farbe: '#7fa79b', muster: 'matte', linie: 1.2 }));
 
   const toene = [FARBE.terrakotta, FARBE.blaugrau, FARBE.creme, FARBE.senf, FARBE.pflaume, FARBE.blattgruen];
   for (let i = 0; i < 34; i++) {
-    // Papierreste liegen neben und hinter dem Karton und an der Vorderkante, nie auf der Ablage.
-    const seite = i % 3, x = seite === 0 ? -9.5 + z() * 5 : seite === 1 ? 28.5 + z() * 5 : -2 + z() * 28;
-    const zz = seite === 2 ? (i % 2 ? -6.8 + z() * 4 : 21.2 + z() * 1.8) : -6 + z() * 28;
+    // Papierreste liegen rund um das Haus.
+    const seite = i % 3, x = seite === 0 ? -9.5 + z() * 5 : seite === 1 ? 36.5 + z() * 4 : 1 + z() * 32;
+    const zz = seite === 2 ? (i % 2 ? -8.2 + z() * 2 : 22 + z() * 5) : -7 + z() * 34;
     const r = 0.18 + z() * 0.26, ecken = 3 + (i % 3);
     k.bei(amBoden(x, 0.016 + i * 0.0004, zz, z() * 6), () => k.blatt(Array.from({ length: ecken }, (_, j): P2 => {
       const w = (j / ecken) * 2 * Math.PI, l = r * (0.7 + z() * 0.6);
@@ -55,17 +50,17 @@ function platte(k: Bastler, z: Zufall): void {
     }), { farbe: toene[i % toene.length]!, muster: 'papier', linie: 0.8 }));
   }
   // Lineal vor der Rückkante.
-  k.bei(lage(7, 0.01, -5.4, 0.06), () => {
+  k.bei(lage(7, 0.01, -7.2, 0.03), () => {
     k.quader(14, 0.05, 1.2, { farbe: FARBE.senf, muster: 'stift' });
     for (let i = 0; i < 28; i++) k.linie([-6.8 + i * 0.5, 0.056, 0.6], [-6.8 + i * 0.5, 0.056, i % 4 ? 0.34 : 0.1], 1);
   });
-  // Die drei Fensterstücke, die das Alien aus der Vorderwand geschnitten hat.
-  for (const [i, dreh] of [0.25, -0.12, 0.4].entries()) k.bei(amBoden(18.5 + i * 0.9, 0.05 + i * 0.03, -4.8 + i * 0.25, dreh), () => {
+  // Pappstücke, die beim Bauen übrig blieben.
+  for (const [i, dreh] of [0.25, -0.12, 0.4].entries()) k.bei(amBoden(-8 + i * 0.7, 0.05 + i * 0.03, 24.4 + i * 0.25, dreh), () => {
     k.blatt(schnitt(-2.2, -1.5, 2.2, 1.5, z, 0.05), { farbe: i % 2 ? FARBE.pappeHell : FARBE.pappeTief, muster: 'pappe', linie: 1.2 });
   });
 }
 
-// ---------------------------------------------------------------- Dinge links und rechts vom Karton
+// ---------------------------------------------------------------- Dinge links und rechts vom Haus
 
 function lampe(k: Bastler, ecken: number): void {
   const x = -7.4, z = -3;
@@ -84,7 +79,7 @@ function lampe(k: Bastler, ecken: number): void {
   });
 }
 
-/** Becher voller Stifte: Er ist höher als der Karton, und an ihm sieht man, wie klein man ist. */
+/** Becher voller Stifte: Er ist höher als das Haus, und an ihm sieht man, wie klein man ist. */
 function stiftebecher(k: Bastler, ecken: number): void {
   const x = -7, z = 6;
   schatten(k, FLECK.rund, x, z, 2.8, 2.6);
@@ -132,14 +127,14 @@ function buch(k: Bastler, b: number, h: number, t: number, farbe: string, dekor:
   k.quader(b, deckel, t, einband);
   k.bei(lage(0, h - deckel, 0), () => k.quader(b, deckel, t, einband));
   k.bei(lage(0.06, deckel, 0), () => k.quader(b - 0.2, h - 2 * deckel, t - 0.24, { farbe: FARBE.creme, muster: 'papier', linie: 0 }));
-  // Der Rücken zeigt zum Karton.
+  // Der Rücken zeigt zum Haus.
   k.bei(lage(-b / 2 + 0.05, 0, 0), () => k.quader(0.1, h, t, einband));
   k.bei(lage(-b / 2 - 0.008, h / 2, 0, -Math.PI / 2), () => { for (const x of [-t * 0.36, t * 0.36]) k.zug([[x, -h * 0.4], [x, h * 0.4]], dekor, 3.4); });
 }
 
 function rechteSeite(k: Bastler, z: Zufall, ecken: number, fein: boolean): void {
-  schatten(k, FLECK.kasten, 30.7, -2.6, 3.4, 4);
-  k.bei(lage(30.7, 0, -2.6), () => {
+  schatten(k, FLECK.kasten, 38.6, -4.6, 3.4, 4);
+  k.bei(lage(38.6, 0, -4.6), () => {
     buch(k, 5, 1.1, 6.4, FARBE.pflaume, FARBE.senf);
     k.bei(lage(0.1, 1.1, 0, 0.06), () => buch(k, 4.6, 0.9, 5.8, FARBE.senf, FARBE.creme));
     k.bei(lage(-0.1, 2, 0.1, -0.09), () => {
@@ -152,8 +147,8 @@ function rechteSeite(k: Bastler, z: Zufall, ecken: number, fein: boolean): void 
   });
 
   // Aufgeschlagenes Heft mit dem Bauplan.
-  schatten(k, FLECK.kasten, 31, 6.2, 3, 3.6);
-  k.bei(lage(31, 0, 6.2, -0.1), () => {
+  schatten(k, FLECK.kasten, 38.8, 6.2, 3, 3.6);
+  k.bei(lage(38.8, 0, 6.2, -0.1), () => {
     k.quader(4.8, 0.12, 6, { farbe: FARBE.pflaume, muster: 'stift', linie: 1.2 });
     k.bei(lage(0, 0.12, 0), () => k.quader(4.6, 0.5, 5.8, { farbe: FARBE.creme, muster: 'papier', linie: 1 }));
     k.bei(amBoden(0, 0.626, 0), () => k.blatt(rechteck(4.5, 5.7), { muster: 'heftseite', linie: 0.9 }));
@@ -165,8 +160,8 @@ function rechteSeite(k: Bastler, z: Zufall, ecken: number, fein: boolean): void 
   });
 
   // Leimflasche. Ohne sie hielte hier gar nichts.
-  schatten(k, FLECK.rund, 30.4, 13.4, 2, 2);
-  k.bei(lage(30.4, 0, 13.4), () => {
+  schatten(k, FLECK.rund, 38.4, 13.4, 2, 2);
+  k.bei(lage(38.4, 0, 13.4), () => {
     k.drehkoerper([[0, 0], [1.3, 0], [1.4, 0.2], [1.4, 3.4], [1.1, 4.1], [0.55, 4.4], [0, 4.4]], ecken, { farbe: FARBE.creme, muster: 'papier', linie: 1.4 });
     k.drehkoerper([[1.415, 0.8], [1.415, 2.7]], ecken, { farbe: FARBE.blaugrau, muster: 'stift', linie: 1 });
     k.drehkoerper([[0.62, 4.3], [0.62, 4.8], [0.3, 5.1], [0.14, 6.1], [0, 6.15]], 8, { farbe: FARBE.terrakotta, linie: 1.2 });
@@ -174,8 +169,8 @@ function rechteSeite(k: Bastler, z: Zufall, ecken: number, fein: boolean): void 
   });
 
   // Drei Stifte, zwei unten, einer darauf.
-  schatten(k, FLECK.kasten, 30.6, 19.4, 3.6, 1.1);
-  const stift = (y: number, zz: number, farbe: string, s: 1 | -1): void => k.bei(lage(30.6, y, 19.4 + zz, (s > 0 ? 0 : Math.PI) + (z() - 0.5) * 0.1), () => {
+  schatten(k, FLECK.kasten, 38.4, 19.4, 3.6, 1.1);
+  const stift = (y: number, zz: number, farbe: string, s: 1 | -1): void => k.bei(lage(38.4, y, 19.4 + zz, (s > 0 ? 0 : Math.PI) + (z() - 0.5) * 0.1), () => {
     k.schlauch([[-3, 0, 0], [2.1, 0, 0]], 0.25, 6, { farbe, muster: 'papier', linie: 1.1 });
     k.schlauch([[2.1, 0, 0], [2.8, 0, 0]], (t) => 0.25 * (1 - t * 0.68), 6, { farbe: FARBE.holz, linie: 1.1 });
     k.schlauch([[2.8, 0, 0], [3.1, 0, 0]], (t) => 0.08 * (1 - t * 0.9), 6, { farbe, linie: 1 });
@@ -207,7 +202,7 @@ function geschenk(k: Bastler, b: number, h: number, t: number, farbe: string, ba
 /** Hinter dem Alien. Von E0 aus schaut man flach hinüber, vom Rand aus darüber hinweg; das Regal reicht für beides. */
 function regal(k: Bastler): void {
   const b = 38, hoch = 27;
-  k.bei(lage(9, 0, 42), () => {
+  k.bei(lage(12, 0, 50), () => {
     for (const x of [-b / 2, b / 2]) k.bei(lage(x, TIEF, 0), () => k.quader(1, hoch - TIEF, 6, REGALHOLZ));
     k.bei(lage(0, TIEF, 3), () => k.quader(b, hoch - TIEF, 0.2, { farbe: '#8d6a50', muster: 'tischholz', linie: 0 }));
     for (const y of [-9, -2.5, 4, 11, 18.5, 26.4]) k.bei(lage(0, y, 0), () => k.quader(b, 0.7, 6, REGALHOLZ));
@@ -231,7 +226,7 @@ function regal(k: Bastler): void {
 
 function fenster(k: Bastler): void {
   // Die Zeichenebene schaut zum Tisch, also nach −z; ihr x läuft deshalb nach links.
-  k.bei(lage(41, 15, 44, Math.PI), () => {
+  k.bei(lage(44, 15, 52, Math.PI), () => {
     k.blatt(rechteck(15, 17), { farbe: '#9cc4cf', licht: [0.42, 0.1] });
     k.bei(lage(3, 3.6, 0.02), () => k.blatt(kreis(2.2, 20), { farbe: FARBE.creme, licht: [0.3, 1.15], linie: 0 }));
     for (const [x, y, b] of [[-3.6, 4.4, 2.6], [1.6, -3, 3.2]] as const) for (const [dx, r] of [[-0.6, 0.42], [0, 0.62], [0.6, 0.4]] as const) {
@@ -245,7 +240,7 @@ function fenster(k: Bastler): void {
 }
 
 function pflanze(k: Bastler, z: Zufall, ecken: number): void {
-  k.bei(lage(-19, 0, 31), () => {
+  k.bei(lage(-20, 0, 37), () => {
     k.bei(lage(0, TIEF, 0), () => k.drehkoerper([[4, 0], [4, 0.5], [1.2, 1.2], [1.1, 13], [4.2, 14], [4.2, 14.6], [0, 14.6]], ecken, REGALHOLZ));
     k.drehkoerper([[0, -3.4], [2.7, -3.4], [3.5, 1.8], [4, 1.9], [4, 3.1], [3.5, 3.2], [3.4, 2.6], [0, 2.6]], ecken + 2, { farbe: FARBE.terrakotta, muster: 'stift', linie: 1.8 });
     const halb: P2[] = [[0, 0], [0.24, 0.12], [0.36, 0.36], [0.33, 0.62], [0.18, 0.86], [0, 1]];
@@ -264,9 +259,9 @@ function pflanze(k: Bastler, z: Zufall, ecken: number): void {
   });
 }
 
-/** Pinnwand hinter dem Karton. Man sieht sie vom Rand aus und mit der Kamera des Aliens über die Rückwand hinweg. */
+/** Pinnwand hinter dem Haus. Man sieht sie über die Rückwand hinweg. */
 function pinnwand(k: Bastler, z: Zufall): void {
-  k.bei(lage(INNEN.x1 / 2, 11, -26), () => {
+  k.bei(lage(MX, 11, -26), () => {
     k.bei(lage(0, -9, -0.4), () => k.quader(40, 19, 0.4, { farbe: FARBE.pappe, muster: 'pappe', linie: 1.8 }));
     const leiste: Anstrich = { farbe: FARBE.holz, muster: 'dielen', linie: 1.6 };
     for (const y of [-9.6, 9.6]) k.bei(lage(0, y, 0), () => k.quader(41.4, 1, 1, leiste));

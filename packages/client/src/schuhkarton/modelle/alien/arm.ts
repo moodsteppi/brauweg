@@ -13,11 +13,8 @@ import { FARBE, farbe } from './farben';
 import { bezier, klemme, mische, Schlauch, setzeKnochen, stufe, zieh, ziehVektor, type Netzbauer } from './netz';
 import type { Feld, Kante } from './sitz';
 
-/** So weit reichen die Finger unter die Oberkante, wenn die Hand die Vorderwand packt. */
-export const RAND_TIEF = 0.95;
-
 /** Form der Hand. `greifen` ist der Normalfall, `klopfen` die Faust: Der Greifpunkt liegt dann unter den Knöcheln. */
-export type Handform = 'greifen' | 'tippen' | 'flach' | 'klopfen' | 'rand';
+export type Handform = 'greifen' | 'tippen' | 'flach' | 'klopfen';
 
 const KUPPE = 0.36;
 const FINGER_GELENKE = 4;
@@ -56,19 +53,16 @@ export interface Armbau {
   dicke: { schulter: number; ende: number; bund: number; oben: number; gelenk: number };
   /** Ringe zur Hand hin dichter setzen: Dort biegt sich der lange Arm am stärksten. */
   teilung: (u: number) => number;
-  /** Täschchen am Handgelenk (der vierte Weg des Nachschubs). */
-  tasche: boolean;
   kante: Kante;
 }
 
-/** Lang und dünn: Er soll dem Alien nicht die halbe Arena verdecken. */
+/** Lang und dünn: Er soll dem Alien nicht das halbe Haus verdecken. */
 export const armArena = (kante: Kante): Armbau => ({
   gelenke: 19,
-  laenge: 28,
+  laenge: 34,
   aermel: 0.6,
   dicke: { schulter: 1.15, ende: 0.62, bund: 0.86, oben: 0.5, gelenk: 0.1 },
   teilung: (u) => u * (1.35 - 0.35 * u),
-  tasche: true,
   kante,
 });
 
@@ -102,7 +96,6 @@ export class Arm {
   private flach = 0;
   private faust = 0;
   /** Die Zange sitzt rittlings auf der Vorderwand. */
-  private rand = 0;
   private achse = 0;
   private hatOrt = false;
 
@@ -137,7 +130,7 @@ export class Arm {
   constructor(
     netz: Netzbauer,
     wurzel: Object3D,
-    /** +1 = Hand bei größerem x (aus der Arena gesehen links). */
+    /** +1 = Hand bei größerem x (vom Haus aus gesehen links). */
     private readonly seite: 1 | -1,
     fein: boolean,
     private readonly bau: Armbau,
@@ -169,14 +162,6 @@ export class Arm {
       farbe: () => farbe(FARBE.pflaume),
       eigenlicht: 0.08,
     });
-    if (bau.tasche) {
-      const fassung: [number, number] = fein ? [8, 14] : [6, 10];
-      netz.kugel(teller.nummer, new Vector3(0, 1.3, 0), new Vector3(0.58, 0.24, 0.58), fassung, { farbe: () => farbe(FARBE.creme) });
-      netz.kugel(teller.nummer, new Vector3(...TASCHE), new Vector3(0.3, 0.44, 0.42), fassung, {
-        // Klappe oben, Beutel unten.
-        farbe: (p) => farbe(p.y > TASCHE[1] + 0.05 ? FARBE.terrakotta : FARBE.senf),
-      });
-    }
     for (let i = 0; i < 3; i++) {
       this.finger.push(
         new Schlauch(netz, wurzel, {
@@ -199,11 +184,6 @@ export class Arm {
 
   get haelt(): Object3D | null {
     return this.last;
-  }
-
-  /** Öffnung des Täschchens am Handgelenk, in Gruppenmaßen. */
-  taschenort(aus: Vector3): Vector3 {
-    return aus.set(TASCHE[0] + 0.25, TASCHE[1] + 0.2, TASCHE[2]).applyMatrix4(this.hand);
   }
 
   /**
@@ -259,14 +239,13 @@ export class Arm {
       this.richtung.copy(ziel.richtung);
       this.hatOrt = true;
     }
-    ziehVektor(this.greifpunkt, ziel.form !== 'rand' ? this.umDieWand(ziel.ort, this.bau.kante) : ziel.ort, ziel.tempo ?? 11, dt);
+    ziehVektor(this.greifpunkt, this.umDieWand(ziel.ort, this.bau.kante), ziel.tempo ?? 11, dt);
     ziehVektor(this.richtung, ziel.richtung, 9, dt);
     if (this.richtung.lengthSq() < 1e-4) this.richtung.set(0, -1, 0);
     this.griff = zieh(this.griff, klemme(ziel.griff, 0, 1), 15, dt);
     this.tippen = zieh(this.tippen, ziel.form === 'tippen' ? 1 : 0, 12, dt);
     this.flach = zieh(this.flach, ziel.form === 'flach' ? 1 : 0, 10, dt);
     this.faust = zieh(this.faust, ziel.form === 'klopfen' ? 1 : 0, 16, dt);
-    this.rand = zieh(this.rand, ziel.form === 'rand' ? 1 : 0, 16, dt);
 
     // --- Handgestell: Y zeigt zum Handgelenk, X ist die Zangenachse.
     this.Y.copy(this.richtung).normalize().negate();
@@ -275,13 +254,10 @@ export class Arm {
     if (ziel.achse !== undefined) soll = ziel.achse;
     if (this.last && this.lastAchse !== null) soll = this.lastAchse;
     // Nicht einfach der kürzere Weg, obwohl Zange und Gegenzange gleich sind: Der dritte Finger zeigt immer von der Vorderwand weg, sonst steckte er in ihr.
-    if (ziel.form === 'rand') soll = Math.PI / 2; // quer zur Wand: je ein Finger auf jeder Seite
-    else {
-      if (Math.cos(soll) > 0) soll += Math.PI;
-      // Dicht an der Wand liegt die Zange längs zu ihr.
-      soll -= 2 * Math.PI * Math.round((soll - Math.PI) / (2 * Math.PI));
-      soll = mische(soll, Math.PI, stufe(this.bau.kante.innen - 2.2, this.bau.kante.innen - 0.8, this.greifpunkt.z));
-    }
+    if (Math.cos(soll) > 0) soll += Math.PI;
+    // Dicht an der Wand liegt die Zange längs zu ihr.
+    soll -= 2 * Math.PI * Math.round((soll - Math.PI) / (2 * Math.PI));
+    soll = mische(soll, Math.PI, stufe(this.bau.kante.innen - 2.2, this.bau.kante.innen - 0.8, this.greifpunkt.z));
     const wende = 2 * Math.PI;
     while (soll - this.achse > wende / 2) soll -= wende;
     while (soll - this.achse < -wende / 2) soll += wende;
@@ -317,8 +293,7 @@ export class Arm {
 
   private bewegeFinger(unruhe: number): void {
     const breite = this.last ? this.lastBreite : 0;
-    const wand = (this.bau.kante.aussen - this.bau.kante.innen) / 2 + 0.06;
-    const luecke = mische((this.last ? breite : 1.9 * (1 - this.griff)) / 2, wand, this.rand) + KUPPE * (0.94 + 0.06 * this.rand);
+    const luecke = (this.last ? breite : 1.9 * (1 - this.griff)) / 2 + KUPPE * 0.94;
     const R = -REICHWEITE;
     // Je Finger: Knöchel am Teller und Kuppe für jede der drei Formen.
     // Finger 3 greift nicht mit, er steht abgespreizt daneben.
@@ -328,8 +303,7 @@ export class Arm {
       [[0.6, -0.4, -0.22], [luecke, R, 0], [0, R + KUPPE, 0], [0.2, -2.3, -0.35]],
       [
         [0.3, -0.38, 0.58],
-        // Auf dem Rand liegt der dritte Finger oben auf der Kante, zwischen den beiden anderen.
-        [mische(0.35 + luecke * 0.4 * breit, 0, this.rand), mische(-1.78 - 0.3 * breit, R + RAND_TIEF + KUPPE + 0.04, this.rand), mische(1.25 + 0.5 * breit, 1.5, this.rand)],
+        [0.35 + luecke * 0.4 * breit, -1.78 - 0.3 * breit, 1.25 + 0.5 * breit],
         [0.62, -1.15, 0.75],
         [1.2, -1.95, 0.5],
       ],
@@ -343,7 +317,7 @@ export class Arm {
       a.set(...knoechel);
       d.set(
         greifen[0] * wg + tippen[0] * wt + flach[0] * wf,
-        greifen[1] * wg + tippen[1] * wt + flach[1] * wf + (i === 2 ? unruhe * 0.25 * (1 - this.rand) : unruhe * 0.05),
+        greifen[1] * wg + tippen[1] * wt + flach[1] * wf + unruhe * (i === 2 ? 0.25 : 0.05),
         greifen[2] * wg + tippen[2] * wt + flach[2] * wf,
       );
       // Finger wölben sich nach außen: rund und weich statt wie eine Kralle.
@@ -442,9 +416,6 @@ export class Arm {
 }
 
 type Vector3Tuple = [number, number, number];
-
-/** Täschchen im Raum des Handtellers: seitlich, damit es aus beiden Kameras zu sehen ist. */
-const TASCHE = [0.66, 1.42, 0] as const;
 
 /** Rumpf im Strickpullover: großer weicher Hügel hinter der Tischkante. */
 export function baueRumpf(netz: Netzbauer, wurzel: Object3D, fein: boolean, groesse: number): Bone {

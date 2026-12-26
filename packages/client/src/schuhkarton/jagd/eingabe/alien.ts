@@ -1,9 +1,9 @@
 /**
  * Steuerung des Alien. Handy: Ein Finger führt die Hand; ruht er kurz, greift sie zu und lässt erst mit dem Finger wieder los.
- * Zwei Finger zusammen: die ganze Arena, auseinander: wieder nah. PC: Die Hand folgt der Maus, linke Taste greift, das
- * Mausrad zoomt. Klopfen und Schütteln, Knöpfe wie Tasten, gehören der Anzeige.
+ * Zwei Finger zusammen: das ganze Haus, auseinander: wieder nah. PC: Die Hand folgt der Maus, linke Taste greift, das
+ * Mausrad zoomt. Klopfen und der Knopf für die Übersicht gehören der Anzeige.
  *
- * Weitergegeben wird die Stelle auf dem Bildschirm, nicht der Punkt in der Arena: Die Kamera fährt der Hand nach, und unter
+ * Weitergegeben wird die Stelle auf dem Bildschirm, nicht der Punkt im Haus: Die Kamera fährt der Hand nach, und unter
  * einem ruhenden Finger liegt im nächsten Bild ein anderer Ort. Den rechnet die Szene je Bild.
  */
 /** So lange muss der Finger ruhen, bis die Hand zugreift. */

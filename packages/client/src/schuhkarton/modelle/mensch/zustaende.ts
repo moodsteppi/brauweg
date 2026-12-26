@@ -59,18 +59,17 @@ export const ZUSTAENDE = {
   stehen: { haltung: stehen },
   laufen: { haltung: laufen, gangart: GANGARTEN.laufen },
   gehoben: { haltung: gehoben, haerte: 12, haengt: true },
-  zappeln: { haltung: zappeln, geste: 0.6, haerte: 16, haengt: true },
+  zappeln: { haltung: zappeln, haerte: 16, haengt: true },
   jubeln: { haltung: jubeln, haerte: 15 },
   ...JAGDZUSTAENDE,
 } as const satisfies Record<string, Zustandsart>;
 export type Zustandsname = keyof typeof ZUSTAENDE;
 
 /**
- * Die Namen aus dem Regelkern (`MenschZustand` in schuhkarton-kern), soweit sie hier anders heißen. Wer `traegt`, hat
- * ein Brett oder einen Ballon, und dafür gibt es eigene Haltungen; ohne Last in der Hand läuft er einfach.
+ * Die Namen aus dem Regelkern (`MenschZustand` in schuhkarton-kern), soweit sie hier anders heißen.
  */
 export const KERNZUSTAENDE = {
-  steht: 'stehen', laeuft: 'laufen', traegt: 'laufen', zappelt: 'zappeln', jubelt: 'jubeln',
+  steht: 'stehen', laeuft: 'laufen', zappelt: 'zappeln', jubelt: 'jubeln',
 } as const satisfies Record<string, Zustandsname>;
 export type MenschZustandsname = Zustandsname | keyof typeof KERNZUSTAENDE;
 
