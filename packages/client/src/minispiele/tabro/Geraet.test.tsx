@@ -6,6 +6,7 @@ vi.mock('../../klang', () => ({ spiele: vi.fn(), ladeVor: vi.fn() }));
 import { punkte } from '@brauweg/game-tabro';
 
 import { spiele } from '../../klang';
+import { ZURUECK_EREIGNIS } from '../../zuruecktaste';
 import { TabroGeraet } from './Geraet';
 import { gemerkt, gibAb, kannAbgeben, korrigiere, los, merke, STANDARD_AUFBAU, starte, stelleUhr, tippe } from './geraet-partie';
 
@@ -123,6 +124,21 @@ it('ein Doppeltipp zählt einmal, und nur die letzten Sekunden ticken', () => {
   expect(spiele).toHaveBeenCalledWith('runde-ende');
 });
 
+it('auch der erste Tipp nach „Los!" und „Weiterspielen" ist kurz gesperrt', () => {
+  render(<TabroGeraet onZurueck={() => undefined} />);
+  fireEvent.click(knopf('Spiel starten'));
+  klick('Los!');
+  const karte = offeneKarte();
+  fireEvent.click(knopf('Erraten'));
+  expect(offeneKarte()).toBe(karte);
+  fireEvent.click(knopf('Anhalten'));
+  klick('Weiterspielen');
+  fireEvent.click(knopf('Erraten'));
+  expect(offeneKarte()).toBe(karte);
+  klick('Erraten');
+  expect(offeneKarte()).not.toBe(karte);
+});
+
 it('Partie abbrechen fragt nach und führt zur Aufstellung mit denselben Namen', () => {
   render(<TabroGeraet onZurueck={() => undefined} />);
   fireEvent.change(screen.getByLabelText('Name von Team 1'), { target: { value: 'Füchse' } });
@@ -153,4 +169,57 @@ it('ein unlesbarer Stand auf dem Gerät führt zur Aufstellung statt zu einem Fe
   expect(gemerkt().lauf).toBeNull();
   merke({ aufbau: STANDARD_AUFBAU, lauf: null });
   expect(gemerkt().aufbau).toEqual(STANDARD_AUFBAU);
+});
+
+/** Drückt Zurück wie die Android-Hülle; `false` hieße, sie geht selbst im Verlauf zurück. */
+function zurueck(): boolean {
+  let verarbeitet = false;
+  act(() => { verarbeitet = !window.dispatchEvent(new Event(ZURUECK_EREIGNIS, { cancelable: true })); });
+  return verarbeitet;
+}
+
+it('Android-Zurück ohne die App dahinter: vor dem Start hinaus, in der Partie bleibt alles stehen', () => {
+  const onZurueck = vi.fn();
+  render(<TabroGeraet onZurueck={onZurueck} />);
+  expect(zurueck()).toBe(true);
+  expect(onZurueck).toHaveBeenCalledTimes(1);
+
+  fireEvent.click(knopf('Spiel starten'));
+  expect(zurueck()).toBe(true);
+  expect(knopf('Los!')).toBeInTheDocument();
+  klick('Los!');
+  const karte = offeneKarte();
+  expect(zurueck()).toBe(true);
+  expect(offeneKarte()).toBe(karte);
+  expect(screen.getByRole('timer')).toBeInTheDocument();
+  expect(onZurueck).toHaveBeenCalledTimes(1);
+});
+
+it('Android-Zurück schließt zuerst das Regelblatt', () => {
+  const onZurueck = vi.fn();
+  render(<TabroGeraet onZurueck={onZurueck} />);
+  fireEvent.click(document.querySelector('.tr-knopf')!);
+  expect(screen.getByRole('dialog')).toBeInTheDocument();
+  expect(zurueck()).toBe(true);
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(onZurueck).not.toHaveBeenCalled();
+});
+
+it('Android-Zurück führt aus dem Endbild hinaus, aber nicht aus der letzten Korrektur', () => {
+  const onZurueck = vi.fn();
+  render(<TabroGeraet onZurueck={onZurueck} />);
+  fireEvent.click(knopf('Eine Runde weniger'));
+  fireEvent.click(knopf('Eine Runde weniger'));
+  fireEvent.click(knopf('Spiel starten'));
+  for (const weiter of ['Handy weitergeben', 'Zum Endstand']) {
+    klick('Los!');
+    vor(60_000);
+    vor(800);
+    expect(zurueck()).toBe(true);
+    klick(weiter);
+  }
+  expect(onZurueck).not.toHaveBeenCalled();
+  expect(knopf('Revanche')).toBeInTheDocument();
+  expect(zurueck()).toBe(true);
+  expect(onZurueck).toHaveBeenCalledOnce();
 });

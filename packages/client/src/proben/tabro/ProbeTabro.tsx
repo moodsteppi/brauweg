@@ -29,7 +29,7 @@ const LETZTER: TabroSicht['letzterZug'] = {
   ],
 };
 
-const FAELLE: Record<string, { sicht: TabroSicht; zuege: TabroZug[] }> = {
+const FAELLE: Record<string, { sicht: TabroSicht; zuege: TabroZug[]; abgebrochen?: boolean }> = {
   erklaeren: { sicht: GRUND, zuege: [{ art: 'erraten', karte: 14 }, { art: 'weiter', karte: 14 }] },
   waechter: { sicht: { ...GRUND, ich: 1, rolle: 'waechter' }, zuege: [{ art: 'verboten', karte: 14 }] },
   rater: { sicht: { ...GRUND, ich: 2, rolle: 'rater', karte: null }, zuege: [] },
@@ -39,6 +39,7 @@ const FAELLE: Record<string, { sicht: TabroSicht; zuege: TabroZug[] }> = {
   },
   bereit: { sicht: { ...GRUND, phase: 'bereit', karte: null, letzte: null, letzterZug: LETZTER }, zuege: [{ art: 'los' }, { art: 'auslassen' }] },
   warten: { sicht: { ...GRUND, ich: 1, rolle: 'waechter', phase: 'bereit', karte: null, letzte: null, letzterZug: LETZTER, erklaerer: 2, zuWenige: [false, true] }, zuege: [] },
+  abbruch: { sicht: { ...GRUND, phase: 'bereit', karte: null, letzte: null, letzterZug: LETZTER, erklaerer: 2, rolle: 'rater', ausgestiegen: [3] }, zuege: [], abgebrochen: true },
   ende: { sicht: { ...GRUND, phase: 'ende', karte: null, letzte: null, erklaerer: null, letzterZug: LETZTER, sieger: 0, fertig: true, punkte: [11, 8] }, zuege: [] },
 };
 
@@ -58,7 +59,7 @@ export function ProbeTabro(): React.JSX.Element {
           {['einstieg', ...Object.keys(FAELLE)].map((k) => <option key={k}>{k}</option>)}
         </select>
       </header>
-      <TabroBrett key={fall} sicht={f.sicht} zuege={f.zuege} frist={f.sicht.phase === 'erklaeren' || f.sicht.phase === 'bereit' ? frist : null}
+      <TabroBrett key={fall} sicht={f.sicht} zuege={f.zuege} abgebrochen={f.abgebrochen} frist={f.sicht.phase === 'erklaeren' || f.sicht.phase === 'bereit' ? frist : null}
         name={(s) => NAMEN[s] ?? `Platz ${s + 1}`} onZug={(z) => setGesendet(JSON.stringify(z))} onEnde={() => setGesendet('Ende')} />
     </main>
   );

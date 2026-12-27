@@ -22,8 +22,11 @@ export function TabroTable({ tableId, onLeave }: { tableId: string; onLeave: () 
   const [regeln, setRegeln] = useState(false);
   const v = view?.view ?? null;
 
-  const erklaereIch = v?.phase === 'bereit' && v.rolle === 'erklaerer';
-  useTischwache({ aktiv: v !== null && !v.fertig, dranSchluessel: erklaereIch ? `zug:${v.zug}` : null });
+  // Geht jemand, beendet der Server die Partie von außen: Das Modul erfährt davon nichts und bliebe in „bereit".
+  const abgebrochen = view?.finished === true && v?.fertig === false;
+
+  const erklaereIch = !abgebrochen && v?.phase === 'bereit' && v.rolle === 'erklaerer';
+  useTischwache({ aktiv: v !== null && !v.fertig && !abgebrochen, dranSchluessel: erklaereIch ? `zug:${v.zug}` : null });
 
   const meinTeam = v && v.ich !== null ? v.teams[v.ich] : undefined;
   const ausgang = !v?.fertig || v.sieger === null || meinTeam === undefined ? null : v.sieger === meinTeam ? 'sieg' : 'niederlage';
@@ -68,6 +71,7 @@ export function TabroTable({ tableId, onLeave }: { tableId: string; onLeave: () 
           sicht={v}
           zuege={view.legalActions as unknown as TabroZug[]}
           frist={v.phase === 'erklaeren' ? view.interludeDeadline : v.phase === 'bereit' ? (view.phaseDeadline ?? null) : null}
+          abgebrochen={abgebrochen}
           name={name}
           onZug={(zug) => send(zug as never)}
           trophaeen={trophaeen}
