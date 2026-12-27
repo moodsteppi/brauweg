@@ -577,6 +577,20 @@
   gap: 6px;
   animation: start-klein-auf 220ms ease-out;
 }
+/*
+ * Der Streifen schwebt, die Lobby macht ihm unten Platz: Bis zum 27.12.2026 lag
+ * er auf „Spielen“ bzw. „Bereit?“ und ließ nur den oberen Rand davon frei. Am PC
+ * steht er oben links (pc-rahmen.css), dort braucht es das nicht.
+ */
+html:not(.hub-breit) .hb:has(.start-weiter-klein) .sg,
+html.tablet .hb:has(.start-weiter-klein) .sg {
+  padding-bottom: 106px;
+}
+/* Mit der Fehlerzeile ist er eine Zeile höher. */
+html:not(.hub-breit) .hb:has(.start-weiter-klein > .start-weiter-fehler) .sg,
+html.tablet .hb:has(.start-weiter-klein > .start-weiter-fehler) .sg {
+  padding-bottom: 130px;
+}
 /* Der ganze Streifen ist der Zurück-Knopf; das X steht außen daneben. */
 .hb .start-weiter-klein-knopf {
   flex: 1;

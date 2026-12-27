@@ -244,6 +244,11 @@
     right: auto;
     width: min(26rem, calc(100% - 19rem - 48px));
   }
+  /* Sein rotes X lag auf dem linken Rand der Kopfmeldung: Solange er da ist,
+     beginnt sie unter ihm. */
+  html.hub-breit:not(.tablet) .hb:has(.start-weiter-klein) .sg > .sg-meldungen {
+    top: 100px;
+  }
 
   /* ---------- Start: der Raum über die ganze Breite ----------
      Neben der Bühne stand bis zum 09.12.2026 dasselbe Hochformatbild noch
@@ -287,6 +292,17 @@
   html.hub-breit:not(.tablet) .hb > .pcf {
     grid-row: 2;
     grid-column: 2;
+  }
+}
+
+/* Unter 1400 px reicht der Streifen „Zurück an den Tisch“ bis in die Mitte und
+   lag auf dem Schild „Gruppe 2/8“: Schild und Kopfmeldung rücken darunter. */
+@media (orientation: landscape) and (min-width: 1100px) and (max-width: 1399px) {
+  html.hub-breit:not(.tablet) .hb:has(.start-weiter-klein) .sg .sg-buehne-schild {
+    top: 150px;
+  }
+  html.hub-breit:not(.tablet) .hb:has(.start-weiter-klein) .sg > .sg-meldungen {
+    top: 138px;
   }
 }
 
