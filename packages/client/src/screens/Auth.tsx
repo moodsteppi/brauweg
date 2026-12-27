@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { PasswortFeld } from '../PasswortFeld';
 
 import { AnbieterKnoepfe } from '../anmeldung/AnbieterKnoepfe';
-import { analyseNeuFragen, analyseNotiere } from '../analyse';
+import { analyseEinstellbar, analyseNeuFragen, analyseNotiere, beobachteWahl } from '../analyse';
 import { meldeSchritt } from '../statistik-ereignis';
 import { ApiError, api } from '../api';
 import { t } from '../i18n';
@@ -418,6 +418,7 @@ export function Rechtliches(): React.JSX.Element {
    * Seiten liegen im App-Paket und fuehren mit „Zurück zu Brauweg" zurueck.
    */
   const neuesFenster = inApp ? {} : { target: '_blank', rel: 'noreferrer' };
+  const einstellbar = useSyncExternalStore(beobachteWahl, analyseEinstellbar);
   return (
     <p className="rechtliches">
       <a href="/rechtliches/impressum.html" {...neuesFenster}>
@@ -427,12 +428,16 @@ export function Rechtliches(): React.JSX.Element {
       <a href="/rechtliches/datenschutz.html" {...neuesFenster}>
         {t('anmeldung.datenschutz')}
       </a>
-      <span aria-hidden="true"> · </span>
       {/* Die Wahl der Nutzungsanalyse jederzeit aendern: holt das Banner
           zurueck, und „Ablehnen“ loescht dann auch beim Server (analyse.ts). */}
-      <button type="button" className="rechtliches-knopf" onClick={analyseNeuFragen}>
-        {t('analyse.einstellungen')}
-      </button>
+      {einstellbar ? (
+        <>
+          <span aria-hidden="true"> · </span>
+          <button type="button" className="rechtliches-knopf" onClick={analyseNeuFragen}>
+            {t('analyse.einstellungen')}
+          </button>
+        </>
+      ) : null}
     </p>
   );
 }

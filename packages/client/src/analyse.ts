@@ -64,9 +64,28 @@ export function analyseWahl(): AnalyseWahl | null {
  */
 let neuGefragt = false;
 
+/**
+ * Kennt der Server die Nutzungsanalyse? Auf der Webseite immer: Sie kommt von
+ * ihm. Eine neue App laeuft aber bis zum Update-Tag gegen die alte Produktion,
+ * auch in Apples Pruefung — und die kennt weder die Routen noch den Abschnitt
+ * im Datenschutztext, auf den das Banner verweist. Dort wird deshalb erst
+ * gefragt, wenn der Server es zusagt (`analyse` in `/api/health`).
+ * `null` = er hat noch nichts gesagt.
+ */
+let zugesagt: boolean | null = null;
+
+function serverKennt(): boolean {
+  return zugesagt ?? !inApp;
+}
+
 /** Soll das Banner sichtbar sein? */
 export function bannerOffen(): boolean {
-  return neuGefragt || analyseWahl() === null;
+  return neuGefragt || (serverKennt() && analyseWahl() === null);
+}
+
+/** Gibt es etwas einzustellen? Wer schon gewaehlt hat, kommt immer an seine Wahl. */
+export function analyseEinstellbar(): boolean {
+  return serverKennt() || analyseWahl() !== null;
 }
 
 function neueKennung(): string {
@@ -182,6 +201,15 @@ function anhalten(): void {
 export function analyseEinrichten(herkunftsTopf: Quelle): void {
   quelle = herkunftsTopf;
   if (aktiv()) starten();
+  if (!inApp) return;
+  // Ohne Antwort (Netz weg) bleibt es bei „nicht fragen“ — bis zum naechsten Start.
+  api
+    .gesundheit()
+    .then((antwort) => {
+      zugesagt = antwort.analyse === true;
+      beobachter.forEach((f) => f());
+    })
+    .catch(() => undefined);
 }
 
 /** Die Antwort aus dem Banner oder den Einstellungen. */
@@ -223,7 +251,7 @@ export function analyseNeuFragen(): void {
   beobachter.forEach((f) => f());
 }
 
-/** Fuer das Banner: wird bei jeder Aenderung der Wahl gerufen. */
+/** Fuer Banner und Einstellungen: gerufen, wenn sich die Wahl oder die Zusage des Servers aendert. */
 export function beobachteWahl(f: () => void): () => void {
   beobachter.add(f);
   return () => beobachter.delete(f);

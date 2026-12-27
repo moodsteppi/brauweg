@@ -3,7 +3,8 @@ import type { BockSuchstand } from './bock/api';
 import { Suspense, lazy, useEffect, useState } from 'react';
 
 import { ApiError, api, type Me } from './api';
-import { setzeSprachwahl, t } from './i18n';
+import { t } from './i18n';
+import { uebernimmKontoSprache } from './i18n/konto-sprache';
 import { useSprache } from './i18n/useSprache';
 import { Ladekreis } from './Ladekreis';
 import { inApp } from './laufzeit';
@@ -385,14 +386,13 @@ export function App(): React.JSX.Element {
   /*
    * Die Wahl am Konto gilt, sobald `/api/me` da ist — sie ist die, die auf
    * jedem Geraet gleich sein soll. Am Wert und nicht an `me`: `reload()`
-   * ersetzt das Objekt nach jeder Partie. `undefined` heisst aelterer Server
-   * ohne das Feld; dann bleibt, was im Geraet steht.
+   * ersetzt das Objekt nach jeder Partie. Ausnahme: eine Wahl, die am Konto
+   * noch nicht angekommen ist (i18n/konto-sprache.ts).
    */
   const kontoSprache = me?.sprache;
   useEffect(() => {
-    if (kontoSprache === undefined) return;
-    setzeSprachwahl(kontoSprache ?? 'auto');
-  }, [kontoSprache]);
+    if (kontoId) uebernimmKontoSprache(kontoId, kontoSprache);
+  }, [kontoId, kontoSprache]);
 
   /**
    * Der Tafelrunde-Link fuehrt am Server vorbei in den Schirm. Ist Tafelrunde

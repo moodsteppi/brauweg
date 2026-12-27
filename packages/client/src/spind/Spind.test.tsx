@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-import { api, type RegalStueck, type Shop } from '../api';
+import { api, type Me, type RegalStueck, type Shop } from '../api';
 import { setzeSprachwahl } from '../i18n';
 import { probeKonto } from '../screens/probe-konto';
 import { Spind } from './Spind';
@@ -29,7 +29,7 @@ const skin = (id: string, gems: number, besessen: boolean, seltenheit: RegalStue
 
 const SHOP = {
   regale: [
-    { slot: 'skin', stuecke: [skin('skin-basis', 0, true, 'gewoehnlich'), skin('skin-mia', 300, false), skin('skin-robin', 300, true)] },
+    { slot: 'skin', stuecke: [skin('skin-basis', 0, true, 'gewoehnlich'), skin('skin-kuh', 300, false), skin('skin-lebkuchen', 300, true)] },
     { slot: 'hut', stuecke: [{ id: 'hut-strohhut', slot: 'hut', nameKey: 'kosmetik.hut-strohhut', seltenheit: 'gewoehnlich', preis: { coins: 120, gems: 8 }, besessen: false, geschenk: false }] },
     { slot: 'brille', stuecke: [] },
   ],
@@ -53,18 +53,18 @@ afterEach(() => {
   window.localStorage.clear();
 });
 
-function zeige(gems = 500): { onGeaendert: ReturnType<typeof vi.fn> } {
+function zeige(gems = 500, avatar: Me['avatar'] = {}): { onGeaendert: ReturnType<typeof vi.fn> } {
   const onGeaendert = vi.fn();
-  render(<Spind me={probeKonto({ gems, avatar: {} })} onClose={vi.fn()} onGeaendert={onGeaendert} />);
+  render(<Spind me={probeKonto({ gems, avatar })} onClose={vi.fn()} onGeaendert={onGeaendert} />);
   return { onGeaendert };
 }
 
 it('kauft einen Skin erst nach Rückfrage in Edelsteinen und zieht ihn gleich an', async () => {
-  const kauf = vi.spyOn(api, 'buyItem').mockResolvedValue({ itemId: 'skin-mia', bezahlt: 300, waehrung: 'gems', stand: 200 });
-  const an = vi.spyOn(api, 'wear').mockResolvedValue({ ok: true, avatar: { skin: 'skin-mia' } });
+  const kauf = vi.spyOn(api, 'buyItem').mockResolvedValue({ itemId: 'skin-kuh', bezahlt: 300, waehrung: 'gems', stand: 200 });
+  const an = vi.spyOn(api, 'wear').mockResolvedValue({ ok: true, avatar: { skin: 'skin-kuh' } });
   const { onGeaendert } = zeige();
 
-  fireEvent.click(await screen.findByRole('button', { name: /Anne, 300 Edelsteine/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /Kuh-Bro, 300 Edelsteine/ }));
   fireEvent.click(screen.getByRole('button', { name: 'Kaufen' }));
   // Ein Tipp bucht nichts ab — erst die Rückfrage.
   expect(kauf).not.toHaveBeenCalled();
@@ -73,14 +73,14 @@ it('kauft einen Skin erst nach Rückfrage in Edelsteinen und zieht ihn gleich an
   fireEvent.click(screen.getAllByRole('button', { name: 'Kaufen' }).at(-1)!);
 
   await waitFor(() => expect(onGeaendert).toHaveBeenCalled());
-  expect(kauf).toHaveBeenCalledWith('skin-mia', 'gems');
-  expect(an).toHaveBeenCalledWith('skin', 'skin-mia');
+  expect(kauf).toHaveBeenCalledWith('skin-kuh', 'gems');
+  expect(an).toHaveBeenCalledWith('skin', 'skin-kuh');
 });
 
 it('ohne genug Edelsteine bleibt der Kaufknopf der Rückfrage gesperrt', async () => {
   const kauf = vi.spyOn(api, 'buyItem');
   zeige(35);
-  fireEvent.click(await screen.findByRole('button', { name: /Anne, 300 Edelsteine/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /Kuh-Bro, 300 Edelsteine/ }));
   fireEvent.click(screen.getByRole('button', { name: 'Kaufen' }));
   expect(screen.getByText('Dafür reicht es noch nicht.')).toBeTruthy();
   const knopf = screen.getAllByRole('button', { name: 'Kaufen' }).at(-1)! as HTMLButtonElement;
@@ -90,11 +90,11 @@ it('ohne genug Edelsteine bleibt der Kaufknopf der Rückfrage gesperrt', async (
 
 it('zieht einen schon gekauften Skin ohne Kauf an', async () => {
   const kauf = vi.spyOn(api, 'buyItem');
-  const an = vi.spyOn(api, 'wear').mockResolvedValue({ ok: true, avatar: { skin: 'skin-robin' } });
+  const an = vi.spyOn(api, 'wear').mockResolvedValue({ ok: true, avatar: { skin: 'skin-lebkuchen' } });
   zeige();
-  fireEvent.click(await screen.findByRole('button', { name: /Fiete, gekauft/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /Lebkuchen-Bro, gekauft/ }));
   fireEvent.click(screen.getByRole('button', { name: 'Anziehen' }));
-  await waitFor(() => expect(an).toHaveBeenCalledWith('skin', 'skin-robin'));
+  await waitFor(() => expect(an).toHaveBeenCalledWith('skin', 'skin-lebkuchen'));
   expect(kauf).not.toHaveBeenCalled();
 });
 
@@ -103,18 +103,29 @@ it('der Start-Pinguin gehört allen und ist ohne Skin angezogen', async () => {
   expect(await screen.findByRole('button', { name: 'Bro, angezogen' })).toBeTruthy();
 });
 
+it('ein alter Server verkauft noch die alten Skins — die App bietet sie nicht an', async () => {
+  // Die App hat dazu kein Bild mehr: Wer sie kaufte, bekäme den Bro.
+  const alt = [skin('skin-basis', 0, true, 'gewoehnlich'), skin('skin-jonas', 300, false), skin('skin-lea', 300, true)];
+  vi.spyOn(api, 'shop').mockResolvedValue({ ...SHOP, regale: [{ slot: 'skin', stuecke: alt }] } as unknown as Shop);
+  // Wer einen davon trägt, sieht überall den Bro — also ist hier auch der Bro angezogen.
+  zeige(500, { skin: 'skin-lea' });
+  expect(await screen.findByRole('button', { name: 'Bro, angezogen' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /Jonas/ })).toBeNull();
+  expect(screen.queryByRole('button', { name: /Luisa/ })).toBeNull();
+});
+
 it('hat nur noch die Reiter Skins und Emotes', async () => {
   // Seit dem 05.12.2026 (Robin): Hüte, Brillen und Oberteile sind raus, auch
   // wenn der Shop sie noch als Regal schickt.
   zeige();
-  await screen.findByRole('button', { name: /Anne/ });
+  await screen.findByRole('button', { name: /Kuh-Bro/ });
   const reiter = screen.getByRole('navigation', { name: 'Fächer' });
   expect([...reiter.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Skins', 'Emotes']);
 });
 
 it('merkt sich das Öffnen, damit das Fähnchen „Neu“ im Profil verschwindet', async () => {
   zeige();
-  await screen.findByRole('button', { name: /Anne/ });
+  await screen.findByRole('button', { name: /Kuh-Bro/ });
   expect(window.localStorage.getItem('brauweg.spind.gesehen')).toBe('1');
 });
 
@@ -143,8 +154,8 @@ it('freie Emotes führt man ohne Kauf vor', async () => {
 });
 
 it.each([
-  ['de', 'Spind', /^Anne, 300 Edelsteine$/, 'Kaufen', 'Kostet 300 Edelsteine — du hast 500.'],
-  ['en', 'Locker', /^Anne, 300 gems$/, 'Buy', 'Costs 300 gems — you have 500.'],
+  ['de', 'Spind', /^Kuh-Bro, 300 Edelsteine$/, 'Kaufen', 'Kostet 300 Edelsteine — du hast 500.'],
+  ['en', 'Locker', /^Cow Bro, 300 gems$/, 'Buy', 'Costs 300 gems — you have 500.'],
 ] as const)('auf %s heißt er „%s", und die Rückfrage ist ein ganzer Satz', async (sprache, titel, kachel, kaufen, satz) => {
   setzeSprachwahl(sprache);
   zeige();

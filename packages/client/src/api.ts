@@ -1079,6 +1079,8 @@ export const api = {
       body: JSON.stringify(sendung),
       keepalive,
     }),
+  /** Lebt der Server? `analyse` fehlt bei einem, der die Nutzungsanalyse noch nicht kennt. */
+  gesundheit: () => request<{ ok: true; analyse?: boolean }>('/health'),
   analyseWiderruf: (geraet: string) => post<{ ok: true }>('/analyse/widerruf', { geraet }),
   /** Nur fuer die Aufsicht (Staff): Trichter und Wege (screens/AnalyseUebersicht.tsx). */
   analyseUebersicht: (tage: number) => request<AnalyseUebersichtAntwort>(`/analyse/uebersicht?tage=${tage}`),
