@@ -639,7 +639,7 @@ test('Cup-Dev-Bereich: nur außerhalb der Produktion, nur mit Kennwort, beliebig
     payload: { spiel: 'doppelkopf', platz: 1, gegner: 'menschen', tag: '2027-01-01' },
   });
   assert.equal(runde.statusCode, 200, runde.body);
-  assert.deepEqual(runde.json(), { tag: '2027-01-01', boost: 2, pokale: 60, sitze: 4, platz: 1 });
+  assert.deepEqual(runde.json(), { tag: '2027-01-01', boost: 2, pokale: 60, plus: 60, sitze: 4, platz: 1 });
   const zeilen = await a.ctx.db.select().from(s.cupPokal);
   assert.equal(zeilen.length, 4, 'Anna und drei Hausspieler gebucht');
 });
