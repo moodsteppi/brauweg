@@ -430,6 +430,36 @@ test('Suche: nach 30 Sekunden zu viert mit Bot, drei verschiedene Stationen; Ver
   assert.equal(tisch!.status, 'abandoned');
 });
 
+test('Allein mit Bots: Wer an der Golf-Station geht, bekommt sie nicht noch als Sieg abgerechnet', async (t) => {
+  const a = await setup({ lebensfristMs: 60_000, stilleMs: 120_000 });
+  t.after(() => a.close());
+  const anna = a.konten[0]!;
+  // Golf soll offen bleiben, bis Anna geht; der Prüfstand schließt Pausen sonst sofort.
+  (a.runtime as unknown as { opts: { interludeMaxMs: number } }).opts.interludeMaxMs = 60_000;
+
+  const lobby = (await a.app.inject({ method: 'POST', url: '/api/bock', headers: anna.kopf() })).json() as BockSicht;
+  const plan = await a.app.inject({ method: 'PUT', url: `/api/bock/${lobby.id}/plan`, headers: anna.kopf(), payload: { plan: ['golf', 'skat'] } });
+  assert.equal(plan.statusCode, 200, plan.body);
+  const start = await a.app.inject({ method: 'POST', url: `/api/bock/${lobby.id}/start`, headers: anna.kopf() });
+  assert.equal(start.statusCode, 200, start.body);
+  const tableId = (start.json() as BockSicht).tisch!.tableId;
+  // Ein Schlag, damit die Partie als gespielt gilt.
+  await a.runtime.act(tableId, anna.id, { art: 'zug', zug: { takt: 1, nr: 0, rx: 1, ry: 0, kraft: 0.5 } });
+  assert.equal(a.runtime.get(tableId)?.finished, false);
+
+  const weg = await a.app.inject({ method: 'POST', url: `/api/bock/${lobby.id}/verlassen`, headers: anna.kopf() });
+  assert.equal(weg.statusCode, 200, weg.body);
+
+  const [zeile] = await a.ctx.db.select().from(s.bock).where(eq(s.bock.id, lobby.id));
+  assert.equal(zeile!.zustand, 'fertig');
+  const { table } = await tischMitSitzen(a, tableId);
+  assert.equal(table.status, 'abandoned', 'weggeworfen, nicht abgerechnet');
+  const [station] = await a.ctx.db.select().from(s.bockStation).where(and(eq(s.bockStation.bockId, lobby.id), eq(s.bockStation.nr, 1)));
+  assert.equal(station!.platzierung, null);
+  const siege = await a.ctx.db.select().from(s.statCounter).where(and(eq(s.statCounter.accountId, anna.id), eq(s.statCounter.key, 'wins')));
+  assert.deepEqual(siege, []);
+});
+
 test('Suche abbrechen; ohne `mehrkampf` im Umfang gibt es keinen Bock', async (t) => {
   const a = await setup();
   t.after(() => a.close());

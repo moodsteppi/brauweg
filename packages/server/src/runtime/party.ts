@@ -1990,8 +1990,11 @@ export class PartyRuntime {
         trophies: stat?.trophies ?? 0,
         highestCheckpoint: stat?.highestCheckpoint ?? 0,
       };
+      // Gerundet wie im Kontobuch: Teilen sich mehrere einen hinteren Platz, geht
+      // der Mittelwert nicht immer auf (Tabro zu viert, alle weg: −2,25), und die
+      // Spalte nimmt nur ganze Zahlen — die Abrechnung bräche mittendrin ab.
       // Nur die Verlassen-Strafe durchbricht den Checkpoint-Schutz.
-      const next = applyDelta(current, award.delta, award.reason === 'leave_penalty');
+      const next = applyDelta(current, Math.round(award.delta), award.reason === 'leave_penalty');
 
       const isWin =
         !nichtGespielt(party) && standings.find((st) => st.seat === award.seat)?.place === 1;

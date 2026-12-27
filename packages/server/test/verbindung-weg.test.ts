@@ -96,3 +96,35 @@ for (const weg of ['Leitung stirbt', 'verlassen', 'Tischwechsel'] as const) {
     for (const c of [alt, neu, z]) c.close();
   });
 }
+
+for (const wann of ['während der Sitzungsprüfung', 'während des Beitritts'] as const) {
+  test(`Leitung stirbt ${wann}: das Konto gilt danach nicht als verbunden`, async (t) => {
+    // Die verzögerte Sitzungsprüfung weitet die Lücke, in der `close` vor der Verbindung kommt.
+    const h = await startHarness({}, wann === 'während der Sitzungsprüfung' ? 200 : 0);
+    t.after(() => h.close());
+    const { accounts, table } = await tableWithFourHumans(h);
+    const [konto, zeuge] = [accounts[0]!.accountId, accounts[1]!.accountId];
+    const z = await verbinde(h, zeuge, table.id);
+    const party = h.runtime.get(table.id)!;
+    const sitz = (id: string): number => party.seats.find((s) => s.accountId === id)!.index;
+
+    // Für den Beitritt steht die Leitung schon: Das Konto schaut an einem anderen Tisch zu.
+    const anderer = await createTable(h.ctx.db, {
+      accountId: (await createVerifiedAccount(h.ctx, 'Emil')).accountId,
+      gameId: 'doppelkopf', config: CONFIG, seats: 4, rounds: 4,
+    });
+    // Mehrere Anläufe: Wo genau die Leitung abreißt, entscheidet der Zufall.
+    for (let i = 0; i < 5; i++) {
+      const c = wann === 'während des Beitritts'
+        ? await verbinde(h, konto, anderer.id)
+        : await TestClient.connect(h.wsUrl, await h.cookieFor(konto));
+      c.passive = true;
+      c.join(table.id);
+      c.close();
+    }
+    await pause(800);
+    assert.equal(party.online.has(sitz(konto)), false);
+    assert.ok(party.online.has(sitz(zeuge)));
+    z.close();
+  });
+}

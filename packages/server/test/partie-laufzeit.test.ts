@@ -219,6 +219,28 @@ test('Tabro zu viert ohne Bots: einer geht, nach dem nächsten Zug ist die Parti
   assert.deepEqual(await pokalKonten(x), []);
 });
 
+test('Tabro zu viert: gehen alle, wird trotz geteiltem Platz jedes Konto mit ganzen Trophäen abgerechnet', async (t) => {
+  const x = await tisch(t, 'tabro', 4, { runden: 2 });
+  await aufgestellt(x);
+  // Ein Vorrat, sonst fiele jedes Minus auf die Null zurück und nichts wäre zu sehen.
+  await x.h.ctx.db.insert(s.accountGameStat).values(
+    x.konten.map((accountId) => ({ accountId, gameId: 'tabro' as const, trophies: 40 })),
+  );
+  for (const k of x.konten) await x.h.runtime.verlasseLaufendenTisch(x.id, k);
+  await bis(() => vorbei(x), 'Abrechnung');
+
+  // Alle vier teilen sich Platz 2: (3 − 3 − 9) / 4 = −2,25, gebucht wird −2, dazu −10 fürs Gehen.
+  const zeilen = await x.h.ctx.db.select().from(s.accountGameStat);
+  assert.deepEqual(
+    zeilen.map((z) => [z.accountId, z.trophies, z.parties, z.wins]).sort(),
+    x.konten.map((k) => [k, 28, 1, 0]).sort(),
+  );
+  const buch = await x.h.ctx.db.select().from(s.trophyLedger);
+  for (const k of x.konten) {
+    assert.deepEqual(buch.filter((z) => z.accountId === k).map((z) => z.delta).sort((a, b) => a - b), [-10, -2]);
+  }
+});
+
 test('Tabro: verpasste Fristen machen niemanden abwesend, ein Verbindungsverlust schon', async (t) => {
   const x = await tisch(t, 'tabro', 6, { verbunden: 6, optionen: { absenceMs: 0 } });
   // Auch die abgelaufene Aufstellung stellt keine Abwesenheitsuhr.

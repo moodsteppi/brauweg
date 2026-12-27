@@ -703,6 +703,13 @@ export class Gateway {
         admin: (await this.admins?.istAdmin(session.accountId)) ?? false,
         vordergrund: true,
       };
+      // Schon wieder weg, bevor die Sitzung geprüft war: `close` lief dann ohne
+      // `connection` durch, und niemand räumte diese Verbindung je wieder ab.
+      if (socket.readyState !== socket.OPEN) {
+        rejected = true;
+        queued.length = 0;
+        return;
+      }
       this.connections.add(accepted);
       connection = accepted;
 
@@ -883,6 +890,11 @@ export class Gateway {
         throw forbidden('notSeated');
       }
     }
+
+    // Während der Abfragen oben kann die Leitung gestorben sein. Ihr Abgang ist
+    // dann schon verbucht (`drop`), ein Eintrag hier bliebe für immer stehen und
+    // das Konto gälte als verbunden. Ab hier bis `setPresence` kein `await`.
+    if (connection.socket.readyState !== connection.socket.OPEN) return;
 
     // Alten Raum verlassen. Ohne das blieb die Verbindung nach einem
     // Tischwechsel im vorherigen Raum eingetragen, bekam dessen Rundrufe
