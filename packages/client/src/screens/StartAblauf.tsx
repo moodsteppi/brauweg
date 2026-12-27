@@ -105,7 +105,9 @@ export function useStartAblauf({
   }, [meSchluessel]);
 
   const [grossOffen, setGrossOffen] = useState(false);
-  const [verlassenOffen, setVerlassenOffen] = useState(false);
+  // Die Kennung, nicht nur an oder aus: Endet die Runde hinter der offenen Rückfrage „Tisch verlassen?“, darf dieselbe
+  // Rückfrage nicht später für einen anderen Tisch dastehen. Ein „Ja“ kostete dort Trophäen.
+  const [verlassenBei, setVerlassenBei] = useState<string | null>(null);
   const [verlassenFehler, setVerlassenFehler] = useState(false);
   const [suche, setSuche] = useState<{ gameId: string; stand: Suchstand } | null>(null);
   const [auswahlOffen, setAuswahlOffen] = useState(false);
@@ -117,13 +119,14 @@ export function useStartAblauf({
   const aktuell = useRef({ me, aufStart, onKontoNeu });
   aktuell.current = { me, aufStart, onKontoNeu };
   const pruefNr = useRef(0);
-
   /**
-   * `nurAuffrischen`: Die Frage steht schon da und wird nur nachgeprüft. Die
-   * Antwort darf sie dann wegnehmen, aber nicht wieder aufmachen — wer
-   * inzwischen „Nein, später“ getippt hat, bekäme sie sonst gleich noch einmal.
+   * Prüfungen bis zu dieser Nummer dürfen das große Pop-up nur noch wegnehmen,
+   * nicht mehr aufmachen: Wer „Nein, später“ tippt oder gerade geht, bekäme die
+   * Frage sonst gleich noch einmal, sobald eine laufende Prüfung antwortet.
    */
-  const pruefen = useCallback(async (nurAuffrischen = false): Promise<void> => {
+  const ohneFrageBis = useRef(0);
+
+  const pruefen = useCallback(async (): Promise<void> => {
     const nr = ++pruefNr.current;
     let frisch: ActiveTable | null;
     try {
@@ -144,7 +147,8 @@ export function useStartAblauf({
     if (nr !== pruefNr.current || !aktuell.current.aufStart) return;
     setTisch(frisch);
     const fragen = Boolean(frisch && inAppSichtbar(frisch.gameId));
-    setGrossOffen((offen) => fragen && (offen || !nurAuffrischen));
+    const darfOeffnen = nr > ohneFrageBis.current;
+    setGrossOffen((offen) => fragen && (offen || darfOeffnen));
   }, []);
 
   // Robin (A3): jedes Mal, wenn der Start sichtbar wird.
@@ -165,7 +169,14 @@ export function useStartAblauf({
     return () => document.removeEventListener('visibilitychange', sichtbar);
   }, [pruefen]);
 
+  const frageBeantwortet = (): void => {
+    // max: Läuft gerade ein Verlassen, gilt dessen Sperre weiter.
+    ohneFrageBis.current = Math.max(ohneFrageBis.current, pruefNr.current);
+    setGrossOffen(false);
+  };
+
   const sichtbarerTisch = tisch && inAppSichtbar(tisch.gameId) ? tisch : null;
+  const verlassenOffen = verlassenBei !== null && verlassenBei === sichtbarerTisch?.tableId;
   // Gesperrt ist nur der LAUFENDE Tisch: Einen wartenden verlässt der Server
   // bei einer neuen Suche selbst (`leaveOtherWaitingTables`), am laufenden
   // säße man sonst an zwei Tischen.
@@ -173,7 +184,7 @@ export function useStartAblauf({
 
   const zurueckAnDenTisch = (): void => {
     if (!sichtbarerTisch) return;
-    setGrossOffen(false);
+    frageBeantwortet();
     onResume(sichtbarerTisch.gameId, sichtbarerTisch.tableId);
   };
 
@@ -219,20 +230,25 @@ export function useStartAblauf({
 
   const verlassen = (): void => {
     const weg = sichtbarerTisch;
-    setVerlassenOffen(false);
-    // Wer geht, wird nicht mehr nach dem Tisch gefragt: Während der Rückfrage kann ein App-Wechsel das große
-    // Pop-up vorgemerkt haben, und eine noch laufende Prüfung kennt den Tisch noch. Es verdeckte auch die Fehlermeldung.
-    pruefNr.current++;
-    setGrossOffen(false);
+    setVerlassenBei(null);
+    frageBeantwortet();
     if (!weg) return;
     setVerlassenFehler(false);
+    // Bis die Antwort da ist, fragt auch eine neue Prüfung nicht (App-Wechsel bei schlechtem Netz): Der Server kennt
+    // den Tisch dann noch, und das große Pop-up verdeckte die Fehlermeldung im kleinen Streifen.
+    ohneFrageBis.current = Infinity;
     // Laufend: ausdrücklich endgültig, sonst lehnt der Server ab und der Tisch bleibt stehen.
     (weg.status === 'running' ? api.leaveTableEndgueltig(weg.tableId) : api.leaveTable(weg.tableId))
       .then(() => {
+        // Eine Prüfung von vorher brächte den verlassenen Tisch sonst zurück.
+        pruefNr.current++;
         setTisch(null);
         onKontoNeu();
       })
-      .catch(() => setVerlassenFehler(true));
+      .catch(() => setVerlassenFehler(true))
+      .finally(() => {
+        ohneFrageBis.current = pruefNr.current;
+      });
   };
 
   // Dasselbe für die eigenen Blätter: Sie liegen über dem großen Pop-up, und
@@ -246,20 +262,20 @@ export function useStartAblauf({
   useEffect(() => {
     const wirdFrei = warZugedeckt.current && !zugedeckt;
     warZugedeckt.current = zugedeckt;
-    if (wirdFrei && aufStart && grossOffen) void pruefen(true);
+    if (wirdFrei && aufStart && grossOffen) void pruefen();
   }, [zugedeckt, aufStart, grossOffen, pruefen]);
 
   const ebenen = (
     <>
       {aufStart && !verdeckt && !eigenesBlatt && sichtbarerTisch && grossOffen && (
-        <WeiterGross tisch={sichtbarerTisch} onJa={zurueckAnDenTisch} onNein={() => setGrossOffen(false)} />
+        <WeiterGross tisch={sichtbarerTisch} onJa={zurueckAnDenTisch} onNein={frageBeantwortet} />
       )}
       {aufStart && sichtbarerTisch && !grossOffen && (
         <WeiterKlein
           tisch={sichtbarerTisch}
           fehler={verlassenFehler}
           onZurueck={zurueckAnDenTisch}
-          onVerlassen={() => setVerlassenOffen(true)}
+          onVerlassen={() => setVerlassenBei(sichtbarerTisch.tableId)}
         />
       )}
       {verlassenOffen && sichtbarerTisch && (
@@ -268,7 +284,7 @@ export function useStartAblauf({
           // ungewertet (countsForRanking am Server, `gewertet`).
           mitStrafe={sichtbarerTisch.status === 'running' && sichtbarerTisch.gewertet !== false}
           onJa={verlassen}
-          onClose={() => setVerlassenOffen(false)}
+          onClose={() => setVerlassenBei(null)}
         />
       )}
       {suche && (
