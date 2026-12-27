@@ -573,8 +573,9 @@ export function StartGruppe({
   // dann der erste, den es gibt (am 1.12. Doppelkopf). Der Server sperrt den Start sonst.
   const gewaehlt = katalog.find(m => m.spiel === gewuenscht.spiel) ?? katalog[0] ?? MODI[0]!;
   // Führt jemand im Web und wählt Poker, ist `gewaehlt` in der App nur ein Ersatz, den niemand gewählt hat.
-  // Während einer Suche gilt das auch für die Führung: Geht die im Web, erbt die App eine laufende Pokersuche.
-  const fehltHier = !allein && (!ichFuehre || !!g?.suche) && !gibtEsHier(gewuenscht.spiel);
+  // Während einer Suche gilt das für alle: Eine im Web begonnene Pokersuche läuft weiter, wenn die Führung geht
+  // oder jemand allein vom Web in die App wechselt.
+  const fehltHier = ((!allein && !ichFuehre) || !!g?.suche) && !gibtEsHier(gewuenscht.spiel);
   const spielZeile = fehltHier ? t('sg.wahl.fehltHier') : gewaehlt.name;
   const sichtModusRoh = gewaehlt.spiel === gewuenscht.spiel ? gewuenscht : {spiel: gewaehlt.spiel, art: gewaehlt.arten?.[0]?.id};
   // Raid ohne gültige Teamgröße heißt Squad, nicht die erste Art (Solo).
@@ -667,6 +668,9 @@ export function StartGruppe({
   // „Nur wir“ geht erst zu zweit — allein gäbe es keinen Tisch. Dann wie gewohnt online.
   const auffuellen: Auffuellen = auffuellenRoh === 'keine' && mitglieder.length < 2 ? 'online' : auffuellenRoh;
 
+  // Der Server startet nur, was jedes Gerät in der Gruppe spielen kann (Poker nicht, sobald jemand in der App sitzt).
+  const nichtUeberall = (e: unknown): boolean => !allein && e instanceof ApiError && e.messageKey === 'error.gameNotPlayable';
+
   /** Wer führt: Modus an den Server, ein Tisch für alle, und selbst gleich hin. */
   const starteGruppe = async (spiel: string, art: string | null, auffuellen: Auffuellen = 'online', countdown = true): Promise<void> => {
     if (beschaeftigt) return;
@@ -692,9 +696,7 @@ export function StartGruppe({
       else echt.neu();
       if (sicht.tisch && !sicht.suche && sicht.countdownRest == null) zumTisch(sicht.tisch, sicht.ich);
     } catch (e) {
-      // Der Server startet nur, was jedes Gerät in der Gruppe spielen kann (Poker nicht, sobald jemand in der App sitzt).
-      const gesperrt = !allein && e instanceof ApiError && e.messageKey === 'error.gameNotPlayable';
-      melde(t(gesperrt ? 'sg.vorschlag.hindernis.spielGesperrt' : 'sg.meldung.tischArt'));
+      melde(t(nichtUeberall(e) ? 'sg.vorschlag.hindernis.spielGesperrt' : 'sg.meldung.tischArt'));
     } finally {
       setBeschaeftigt(false);
     }
@@ -738,7 +740,8 @@ export function StartGruppe({
         else echt.neu();
         if (sicht.tisch && !sicht.suche && sicht.countdownRest == null) zumTisch(sicht.tisch, sicht.ich);
       } catch (e) {
-        melde(e instanceof ApiError ? t(e.problems?.[0]?.messageKey ?? e.messageKey) : t('sg.meldung.tischVerbindung'));
+        if (nichtUeberall(e)) melde(t('sg.vorschlag.hindernis.spielGesperrt'));
+        else melde(e instanceof ApiError ? t(e.problems?.[0]?.messageKey ?? e.messageKey) : t('sg.meldung.tischVerbindung'));
       } finally {
         setBeschaeftigt(false);
       }
@@ -815,8 +818,9 @@ export function StartGruppe({
     // Ab zwei Leuten ist der große Knopf für alle „Bereit?“; wer schon zugesagt hat, nimmt zurück.
     if (!allein && (ichBereit || !ichFuehre)) {
       // Für ein Spiel, das es hier nicht gibt, sagt niemand zu: Der Start setzte einen an einen Tisch, den man nicht sieht.
-      if (fehltHier && !ichBereit) melde(t('sg.meldung.fehltHier'));
-      else setzeBereit(!ichBereit);
+      // Zurücknehmen geht, hilft am alten Server aber nicht: Der startet auch ohne Zusagen. Darum steht der Ausweg immer da.
+      if (fehltHier) melde(t('sg.meldung.fehltHier'));
+      if (ichBereit || !fehltHier) setzeBereit(!ichBereit);
       return;
     }
     if (passt.art === 'zuviel') {
