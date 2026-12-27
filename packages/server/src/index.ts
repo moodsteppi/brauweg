@@ -15,7 +15,7 @@ import { connect } from './db/connect.js';
 import * as s from './db/schema.js';
 import { waehleMailer } from './mail/index.js';
 import { APP_ORIGIN, APP_ORIGINS, buildApp } from './http/app.js';
-import { appInhaltAusUmgebung, umfangKennungen } from './games/registry.js';
+import { umfangKennungen } from './games/registry.js';
 import { imUmfang, umfangAusUmgebung, umfangZeile } from './umfang.js';
 import { kalenderAusUmgebung, kalenderZeile } from './kalender.js';
 import { siegMerker } from './kalender-belohnung.js';
@@ -132,16 +132,6 @@ async function main(): Promise<void> {
    */
   const bestaetigungPflicht = mailer.art === 'resend' || config.env !== 'production';
   const runtime = new PartyRuntime(db);
-  /* Rueckweg fuer die App, Vorgabe AUS (App = Web) — siehe AppInhalt in
-     games/registry.ts. Beim Start einmal sagen, wenn er an ist: Sonst sucht
-     man spaeter, warum in der App kein Glas mehr steht. */
-  const appInhalt = appInhaltAusUmgebung();
-  if (appInhalt.trinkmodusAus || appInhalt.haerteMax < 3) {
-    // eslint-disable-next-line no-console
-    console.log(
-      `App-Rueckweg aktiv: Partykiste ${appInhalt.trinkmodusAus ? 'ohne Trinkmodus' : 'mit Trinkmodus'}, Textschaerfe hoechstens ${appInhalt.haerteMax}`,
-    );
-  }
   /* Was diese Ausgabe anbietet (src/umfang.ts) — ohne UMFANG alles. Immer
      eine Zeile: Fehlt auf der Produktion ein Spiel, ist das die erste Stelle,
      an der man nachsieht, und ein vertippter Name steht gleich mit da. */
@@ -238,7 +228,6 @@ async function main(): Promise<void> {
     teamSchluessel: config.teamSchluessel,
     googleClientId: config.googleClientId,
     googleIosClientId: config.googleIosClientId,
-    appInhalt,
     umfang,
     appVerknuepfung: appVerknuepfungAusUmgebung(),
     appleClientId: config.appleClientId,
@@ -275,7 +264,6 @@ async function main(): Promise<void> {
       config.env === 'development' ? [] : [config.publicUrl, ...APP_ORIGINS],
     appOrigins: APP_ORIGINS,
     iosOrigin: APP_ORIGIN,
-    appInhalt,
     push,
     hausspielerTarnen: hausspielerTarnung(config.stage),
     admins,

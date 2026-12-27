@@ -89,6 +89,7 @@ export const BOCK_FORMAT: Readonly<Record<GameId, StationsFormat | undefined>> =
   romme: undefined,
   // Seit dem 05.12.2026 ein Modul; als Bock-Station noch nicht ausgemessen.
   schwimmen: { aus: 'Noch nicht als Station ausgemessen.' },
+  tabro: { aus: 'Braucht Leute, die miteinander reden — mit Fremden aus der Suche und Bots geht es nicht.' },
   backgammon: undefined,
   werwolf: undefined,
   phase10: undefined,

@@ -57,6 +57,7 @@ const pakete = [
   'mememory',
   'partykiste',
   'skat',
+  'tabro',
   'tafelrunde',
   'wizard',
   'wuerfelglanz',

@@ -1,5 +1,11 @@
 # Bestellung: BroweGGames-Cup (Grafiken für ChatGPT)
 
+**Nachtrag 27.12.2026:** Aus dem Weihnachtsturnier ist der Neujahrscup geworden
+(1.–7.1.2027, Tom). Der Reiter trägt seitdem die „Drachenparade" aus
+eigenen Zeichnungen (`cup/CupKopfbild.tsx`, `public/hub/cup-drache/`), ohne
+Weihnachtsschmuck. Die Motive unten sind noch die weihnachtlichen und damit
+überholt; vor einer neuen Bestellung klären, ob überhaupt noch etwas fehlt.
+
 **Stand 21.12.2026.** Der Cup-Reiter läuft auf staging (`packages/client/src/screens/Cup.tsx`,
 `screens/cup.css`). Heute ist dort alles gezeichnet: Pokal als SVG (`cup/CupPokal.tsx`),
 Schnee und Girlande in CSS, Podest aus Kästen, Boost-Kärtchen aus den Spielbannern.
@@ -7,7 +13,7 @@ Funktioniert, sieht aber nach Baukasten aus. Diese Bestellung ersetzt die Stelle
 denen man es merkt.
 
 **Reihenfolge, falls die Zeit knapp wird:** C1 → C2 → C3 → C4 → C7. C5 und C6 sind schön,
-aber der Cup läuft auch ohne sie. Einbau bis zum 23.12. abends, damit es am 24. live ist.
+aber der Cup läuft auch ohne sie. Einbau, bevor der App-Build für den 1.1. entsteht (docs/APP-RELEASE.md).
 
 ---
 
@@ -36,7 +42,7 @@ Henkelpokal, **Schneehaube auf dem Rand, Stechpalme mit drei roten Beeren vorn**
 | Hintergrund | **Echt transparent** (PNG mit Alphakanal). Kein Schachbrett, kein Weiß, kein Schein, der hart am Bildrand endet. |
 | Freihalten | Sockelvorderseite glatt: Die App schreibt dort nichts, aber eine Gravur sähe nach Text aus. |
 | Datei | `public/cup/pokal.webp` (≤ 120 kB nach dem Wandeln, `karten`-Profil) |
-| Wird gezeigt | 72–110 pt im Kopf, links neben „BroweGGames-Cup". Muss auch bei 72 pt als Pokal lesbar sein: klare Silhouette, keine Feinheiten, die verschwimmen. |
+| Wird gezeigt | 72–110 pt im Kopf, links neben „Neujahrscup". Muss auch bei 72 pt als Pokal lesbar sein: klare Silhouette, keine Feinheiten, die verschwimmen. |
 
 Die **kleinen** Pokale neben den Zahlen (16–34 pt) bleiben das SVG. Dafür also kein Bild.
 
@@ -88,7 +94,7 @@ Klebt oben rechts auf den Spielbanner-Kärtchen („×2" / „×1,5" setzt die A
 | Inhalt | Ein leeres, verschneites Podest. Daneben putzt ein Pinguin mit einem Tuch den Pokal. Ruhige Stimmung: „Hier ist noch Platz". |
 | Format | **1200 × 750 px**, transparent oder auf `#0c1716` |
 | Datei | `public/cup/leer.webp` (≤ 120 kB) |
-| Wird gezeigt | Vor dem 24.12. und solange noch niemand Pokale hat. |
+| Wird gezeigt | Vor dem 1.1. und solange noch niemand Pokale hat. |
 
 ## C7 — „+ Pokale" am Partie-Ende
 

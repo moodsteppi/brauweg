@@ -1,19 +1,19 @@
 import type { Woerterbuch } from '../woerterbuch';
 
 /**
- * Deutsche Texte, Bereich „cup": der BroweGGames-Cup (Weihnachten 2026),
+ * Deutsche Texte, Bereich „cup": der Neujahrscup (1.–7.1.2027),
  * Reiter „Cup" mit Rangliste, Boost-Plan und Regeln (screens/Cup.tsx).
  */
 const cup: Woerterbuch = {
-  'cup.titel': 'BroweGGames-Cup',
-  'cup.unterzeile': 'Das Weihnachtsturnier · 24.–31.12.',
+  'cup.titel': 'Neujahrscup',
+  'cup.unterzeile': 'Das BroweGGames-Turnier · 1.–7. Januar',
   'cup.laedt': 'Der Cup wird geladen …',
   'cup.fehler': 'Der Cup ließ sich nicht laden.',
   'cup.nochmal': 'Erneut versuchen',
   'cup.probe': 'Probebetrieb: gewertet als {tag}',
 
   'cup.phase.vorher': 'Startet in',
-  'cup.phase.laeuft': 'Tag {tag} von 8',
+  'cup.phase.laeuft': 'Tag {tag} von {von}',
   'cup.phase.vorbei': 'Endstand',
   'cup.phase.restTage.eins': 'noch {n} Tag',
   'cup.phase.restTage.mehr': 'noch {n} Tage',
@@ -25,12 +25,25 @@ const cup: Woerterbuch = {
   'cup.dein.platz': 'Platz {platz}',
   'cup.dein.heute': '+{n} heute',
   'cup.dein.losgehts': 'Spiel eine Runde, und du stehst in der Rangliste.',
-  'cup.dein.vorher': 'Ab dem 24.12. bringt jede beendete Runde Pokale.',
+  'cup.dein.vorher': 'Ab dem 1. Januar bringt jede beendete Runde Pokale.',
   'cup.du': 'Du',
 
   'cup.ende.pokale': '+{n} Cup-Pokale',
+  'cup.ende.plus': '+{n} für heute',
+  'cup.ende.bleibt': 'Deine drei besten Runden in {spiel} bleiben',
+  'cup.ende.runde': 'Diese Runde: {n} Pokale',
   'cup.ende.boost': 'Boost ×{f} heute',
-  'cup.ende.unterzeile': 'BroweGGames-Cup',
+  'cup.ende.unterzeile': 'Neujahrscup',
+
+  'cup.stand.aria': '{n} von {von} Runden gespielt',
+  'cup.alle.titel': 'Alle Cup-Spiele',
+  'cup.lobby.boost': 'Heute Cup-Boost',
+  'cup.verlauf.titel': 'Dein Verlauf',
+  'cup.verlauf.leer': 'Noch keine Cup-Runde. Nach deiner ersten steht sie hier.',
+  'cup.verlauf.fehler': 'Dein Verlauf ließ sich nicht laden.',
+  'cup.verlauf.boost': 'Boost ×{f}',
+  'cup.verlauf.ersetzt': 'zählt nicht mehr',
+  'cup.verlauf.mehr': 'Mehr anzeigen',
 
   'cup.gast.titel': 'Als Gast nicht in der Rangliste',
   'cup.gast.text': 'Deine Pokale zählen erst mit eigenem Konto. Leg es jetzt an, dann stehst du sofort mit allen gesammelten Pokalen drin.',
@@ -50,21 +63,19 @@ const cup: Woerterbuch = {
   'cup.rangliste.teilnehmer.eins': '{n} Teilnehmer',
   'cup.rangliste.teilnehmer.mehr': '{n} Teilnehmer',
   'cup.rangliste.leer': 'Noch hat niemand Pokale. Die erste Runde holt Platz 1.',
-  'cup.rangliste.leerVorher': 'Die Rangliste füllt sich ab dem 24.12.',
+  'cup.rangliste.leerVorher': 'Die Rangliste füllt sich ab dem 1. Januar.',
   'cup.rangliste.aria': 'Platz {platz}: {name}, {pokale} Pokale',
 
-  'cup.spiele.titel': 'Deine Spiele im Cup',
   'cup.spiele.platz': 'Platz {platz} von {von}',
-  'cup.spiele.leer': 'Sobald du eine Runde beendest, siehst du hier deinen Platz je Spiel.',
 
   'cup.regeln.titel': 'So gibt es Pokale',
-  'cup.regeln.1': 'Jede beendete Runde in einem Spiel gibt Pokale, mindestens 1. Es gibt nur Plus, nie Minus.',
-  'cup.regeln.2': 'Ein besserer Platz gibt mehr: 2 Pokale fürs Mitspielen, bis zu 8 dazu für Platz 1.',
-  'cup.regeln.3': 'Mehr Gegner geben mehr. Bots und Gäste zählen halb so viel wie ein Mensch, ein Tisch ganz ohne menschliche Gegner gibt die Hälfte.',
-  'cup.regeln.4': 'Lange Spiele wie Doppelkopf, Skat und Zauberer zählen ×1,5, kurze wie Filler ×0,5.',
-  'cup.regeln.5': 'Geboostete Spiele geben ×1,5 oder ×2.',
-  'cup.regeln.6': 'Je Spiel und Tag zählen die ersten 10 Runden voll, die nächsten 10 halb, danach ein Viertel.',
-  'cup.regeln.7': 'Gewertet wird vom 24.12., 0 Uhr, bis zum 31.12., 23:59 Uhr.',
+  'cup.regeln.1': 'Je Spiel und Tag zählen deine drei besten Runden. Wer mehr will, spielt andere Spiele.',
+  'cup.regeln.2': 'Eine schwächere Runde nimmt nichts weg. Es gibt nur Plus.',
+  'cup.regeln.3': 'Ein besserer Platz gibt mehr: 2 Pokale fürs Mitspielen, bis zu 8 dazu für Platz 1.',
+  'cup.regeln.4': 'Mehr Gegner geben mehr. Bots und Gäste zählen halb, ohne menschliche Gegner gibt es die Hälfte.',
+  'cup.regeln.5': 'Lange Spiele wie Skat zählen ×1,5, kurze wie {filler} ×0,5.',
+  'cup.regeln.6': 'Geboostete Spiele geben ×1,5 oder ×2.',
+  'cup.regeln.7': 'Gewertet wird vom 1. Januar, 0 Uhr, bis zum 7. Januar, 23:59 Uhr.',
 
   'cup.tag.0': 'So',
   'cup.tag.1': 'Mo',

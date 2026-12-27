@@ -1,5 +1,9 @@
 /**
- * BroweGGames-Cup — das Weihnachtsturnier vom 24. bis 31.12.2026 (Tom, 19.12.2026).
+ * BroweGGames-Cup — der Neujahrscup vom 1. bis 7.1.2027 (Tom, 27.12.2026).
+ *
+ * Geplant war er als Weihnachtsturnier vom 24. bis 31.12.2026 (Tom,
+ * 19.12.2026). Verschoben, weil der Cup zum 24.12. nicht in der Produktion
+ * war: Ein Turnier, dessen erste Tage niemand spielen konnte, wäre keins.
  *
  * Reine Regeln ohne Datenbank: Zeitfenster, Boost-Plan, Pokal-Formel. Gebucht
  * wird in `cup-dienst.ts`, gezeigt über `GET /api/cup` (http/cup-routen.ts),
@@ -10,6 +14,22 @@
  * gibt es dort nur Plus (Tom: „nie Minus"). Würde der Cup Trophäen
  * mitbuchen, verschöbe ein Boost-Tag die Dauerrangliste für immer.
  *
+ * Gewertet (Tom, 27.12.2026: „Top 3 Spiele pro Tag … aus einem Spiel würden
+ * zählen"): Je Konto, Cup-Tag und Spiel zählen die DREI BESTEN Runden
+ * (`RUNDEN_JE_SPIEL`); die Zahl der Spiele ist nicht begrenzt. Der Cup-Stand
+ * ist die Summe davon über alle Tage und Spiele. Vorher zählte jede Runde,
+ * mit halbem Ertrag ab der elften — wer ein Spiel sehr oft spielte, kam
+ * trotzdem nach vorn. Gewollt ist Abwechslung, ohne Zehnkampf-Pflicht.
+ *
+ * Gebucht wird weiter jede Runde; ausgewählt wird erst beim Lesen
+ * (`cup-dienst.ts`). Eine schwächere Runde nimmt deshalb nichts weg, sie
+ * zählt nur nicht.
+ *
+ * Gleichstände: Unter gleich hohen Runden zählt die früher gebuchte (dann die
+ * kleinere Partie-Kennung) — eine gleich gute neue Runde verdrängt also keine.
+ * In der Rangliste teilen sich gleiche Pokale einen Platz („1, 2, 2, 4"),
+ * untereinander stehen sie nach Name, dann Kontokennung.
+ *
  * Quelle für Platz und Teilnehmer ist dieselbe wie bei den Trophäen:
  * `standings` des Moduls am Partie-Ende (runtime/party.ts). Damit gelten die
  * Sonderfälle aus CLAUDE.md von selbst: BroCooked setzt alle auf Platz 1 —
@@ -19,11 +39,11 @@
  */
 
 /** Erster gewerteter Tag (Berliner Zeit, ab 0 Uhr). */
-export const CUP_START = '2026-12-24';
+export const CUP_START = '2027-01-01';
 /** Letzter gewerteter Tag (Berliner Zeit, bis 23:59). */
-export const CUP_ENDE = '2026-12-31';
+export const CUP_ENDE = '2027-01-07';
 /** Bis einschließlich dieses Tages steht der Reiter mit dem Endstand da. */
-export const CUP_SICHTBAR_BIS = '2027-01-04';
+export const CUP_SICHTBAR_BIS = '2027-01-11';
 
 export type CupPhase = 'vorher' | 'laeuft' | 'vorbei' | 'aus';
 
@@ -42,9 +62,9 @@ const DATUM = /^\d{4}-\d{2}-\d{2}$/;
 /**
  * Der Cup-Tag „heute".
  *
- * `CUP_HEUTE=2026-12-24` stellt den Tag fest — nach dem Muster von
+ * `CUP_HEUTE=2027-01-01` stellt den Tag fest — nach dem Muster von
  * `UMFANG_KALENDER_HEUTE` (kalender.ts). Gesetzt NUR auf staging, damit der
- * Cup dort schon vor dem 24.12. Pokale bucht und man Boosts und Rangliste
+ * Cup dort schon vor dem 1.1. Pokale bucht und man Boosts und Rangliste
  * ausprobieren kann. **Vor jedem Prod-Release muss die Variable weg** — auf
  * einer echten Ausgabe verschöbe sie das Turnier. Ein unbrauchbarer Wert
  * zählt nicht (lieber der echte Tag als ein Fantasietag).
@@ -69,10 +89,10 @@ export function cupPhase(tag: string): CupPhase {
   return 'aus';
 }
 
-/** Die acht Cup-Tage in Reihenfolge. */
+/** Die sieben Cup-Tage in Reihenfolge. */
 export function cupTage(): string[] {
   const tage: string[] = [];
-  for (let d = 24; d <= 31; d++) tage.push(`2026-12-${d}`);
+  for (let d = 1; d <= 7; d++) tage.push(`2027-01-0${d}`);
   return tage;
 }
 
@@ -99,45 +119,50 @@ export interface Boost {
  * staging), Kartrennen und BroLegends (in der App „Bald") sowie alles ohne
  * Tisch (Solo-Spiele), weil der Cup am Partie-Ende des Tisches bucht.
  *
+ * Im Januar sind alle Türchen offen (`kalenderTag`, kalender.ts).
+ *
+ * Beim Verschieben auf Januar (27.12.2026) sind die Tage in derselben
+ * Reihenfolge geblieben: 24.–30.12. liegt jetzt auf 1.–7.1. Weggefallen ist
+ * der achte Tag (Golf, Zauberer, Skat) — er brachte nur Spiele, die an
+ * einem anderen Tag schon geboostet sind, so bleibt jedes einmal dran.
+ * Am 6.1. steht Zauberer an der Stelle von Poker: Poker gibt es in der App
+ * nicht mehr (Tom, 27.12.2026), und ein Boost, den nur die Webseite spielen
+ * kann, wäre unfair.
+ *
  * Wer den Plan ändert: `cup.test.ts` prüft Länge, Faktoren und Spiele.
  */
 export const BOOST_PLAN: Readonly<Record<string, readonly Boost[]>> = {
-  '2026-12-24': [
+  '2027-01-01': [
     { spiel: 'doppelkopf', faktor: 2 },
     { spiel: 'wizard', faktor: 1.5 },
     { spiel: 'golf', faktor: 2 },
   ],
-  '2026-12-25': [
+  '2027-01-02': [
     { spiel: 'skat', faktor: 1.5 },
     { spiel: 'filler', faktor: 2 },
   ],
-  '2026-12-26': [
+  '2027-01-03': [
     { spiel: 'tafelrunde', faktor: 2 },
     { spiel: 'maumau', faktor: 1.5 },
     { spiel: 'brochess', faktor: 2 },
   ],
-  '2026-12-27': [
+  '2027-01-04': [
     { spiel: 'cambio', faktor: 1.5 },
     { spiel: 'schwimmen', faktor: 2 },
   ],
-  '2026-12-28': [
+  '2027-01-05': [
     { spiel: 'dreckbro', faktor: 2 },
     { spiel: 'bauernskat', faktor: 1.5 },
     { spiel: 'mememory', faktor: 2 },
   ],
-  '2026-12-29': [
-    { spiel: 'easypoker', faktor: 1.5 },
+  '2027-01-06': [
+    { spiel: 'wizard', faktor: 1.5 },
     { spiel: 'kegeln', faktor: 2 },
   ],
-  '2026-12-30': [
+  '2027-01-07': [
     { spiel: 'brobluff', faktor: 2 },
     { spiel: 'eiland', faktor: 1.5 },
     { spiel: 'doppelkopf', faktor: 2 },
-  ],
-  '2026-12-31': [
-    { spiel: 'golf', faktor: 1.5 },
-    { spiel: 'wizard', faktor: 2 },
-    { spiel: 'skat', faktor: 1.5 },
   ],
 };
 
@@ -183,6 +208,7 @@ export const LAENGE: Readonly<Record<string, number>> = {
   dreckbro: 1,
   partykiste: 1,
   brocooked: 1,
+  tabro: 1,
   maumau: 0.75,
   schwimmen: 0.75,
   brobluff: 0.75,
@@ -212,7 +238,7 @@ export const GAST_GEWICHT = BOT_GEWICHT;
  * Ein Tisch ohne einen einzigen menschlichen Gegner gibt die Hälfte
  * (21.12.2026). Trophäen zählen Bot-Tische gar nicht (`countsForRanking`);
  * der Cup soll auch allein spielbar bleiben, aber ohne diesen Faktor brachte
- * ein Doppelkopf-Sieg gegen drei Bots am 24.12. 38 Pokale — wer abends
+ * ein Doppelkopf-Sieg gegen drei Bots an einem Tag mit Boost ×2 38 Pokale — wer abends
  * Bots abspielt, hätte die Rangliste angeführt.
  */
 export const OHNE_MENSCHEN = 0.5;
@@ -227,15 +253,15 @@ export function gegnerFaktor(gegnerMenschen: number, gegnerBots: number): number
   return Math.min(3, Math.max(0.5, 0.5 + 0.5 * wert));
 }
 
-/**
- * Schutz gegen Farmen: abnehmender Ertrag je Spiel und Cup-Tag.
- * Runde 1–10 voll, 11–20 halb, danach ein Viertel. Das Minimum von einem
- * Pokal bleibt immer (nur Plus).
- */
-export function abnahmeFaktor(rundeHeute: number): number {
-  if (rundeHeute <= 10) return 1;
-  if (rundeHeute <= 20) return 0.5;
-  return 0.25;
+/** So viele Runden zählen je Konto, Cup-Tag und Spiel — die besten. */
+export const RUNDEN_JE_SPIEL = 3;
+
+/** Was aus den Runden EINES Spiels an EINEM Tag in den Stand eingeht. */
+export function zaehlendeSumme(pokale: readonly number[]): number {
+  return [...pokale]
+    .sort((a, b) => b - a)
+    .slice(0, RUNDEN_JE_SPIEL)
+    .reduce((n, p) => n + p, 0);
 }
 
 /**
@@ -263,8 +289,6 @@ export interface CupRunde {
   readonly gegnerMenschen: number;
   /** Bots, Hausspieler und Gäste unter den Gegnern. */
   readonly gegnerBots: number;
-  /** Die wievielte Runde dieses Spiels heute für dieses Konto (1 = erste). */
-  readonly rundeHeute: number;
   /** Boost des Tages (1, 1,5 oder 2). */
   readonly boost: number;
 }
@@ -276,8 +300,11 @@ export const GRUND_PLATZ = 8;
 /**
  * Pokale für eine beendete Runde:
  *
- *   (2 + 8 · Platzanteil) · Gegnerfaktor · Länge · Boost · Abnahme
+ *   (2 + 8 · Platzanteil) · Gegnerfaktor · Länge · Boost
  *   · (½ ohne menschlichen Gegner), gerundet, mindestens 1.
+ *
+ * Kein abnehmender Ertrag mehr: Gegen das Farmen wirkt, dass je Spiel und
+ * Tag nur die besten Runden zählen (`zaehlendeSumme`).
  */
 export function pokaleFuer(r: CupRunde): number {
   const roh =
@@ -285,7 +312,6 @@ export function pokaleFuer(r: CupRunde): number {
     gegnerFaktor(r.gegnerMenschen, r.gegnerBots) *
     laengeFaktor(r.spiel) *
     r.boost *
-    abnahmeFaktor(r.rundeHeute) *
     (r.gegnerMenschen > 0 ? 1 : OHNE_MENSCHEN);
   return Math.max(1, Math.round(roh));
 }

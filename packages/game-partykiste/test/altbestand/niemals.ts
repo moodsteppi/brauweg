@@ -100,7 +100,7 @@ export const NIEMALS_SPRUECHE: readonly Spruch[] = [
   { id: 'n087', text: 'Ich hab noch nie bei einem Spieleabend so lange geschummelt, bis es endlich aufgefallen ist.' },
   { id: 'n088', text: 'Ich bin noch nie im völlig falschen Kostüm auf einer Mottoparty aufgetaucht.' },
   { id: 'n089', text: 'Ich hab noch nie auf einer Feier versehentlich das Namensschild einer fremden Person getragen.' },
-  { id: 'n090', text: 'Ich hab noch nie beim Anstoßen ein fremdes Glas erwischt und trotzdem seelenruhig getrunken.' },
+  { id: 'n090', haerte: 2, text: 'Ich hab noch nie beim Anstoßen ein fremdes Glas erwischt und trotzdem seelenruhig getrunken.' },
   { id: 'n091', text: 'Ich hab noch nie eine Party verlassen, ohne mich zu verabschieden, weil ich einfach zu müde war.' },
   { id: 'n092', text: 'Ich hab noch nie einen Kommentar unter dem völlig falschen Beitrag gepostet.' },
   { id: 'n093', text: 'Ich hab noch nie jemandem aus Versehen ein Like gegeben und es danach panisch wieder entfernt.' },

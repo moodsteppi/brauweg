@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 
 import { FIGUREN } from '../startseite/lobby';
-import { eigeneFigur, figurVonSkin, kachelBild, skinKennung } from './skin';
+import { eigeneFigur, figurVonSkin, kachelBild, skinBekannt, skinKennung } from './skin';
 
 /*
  * Die Zuordnung Skin-Kennung ↔ Figur. Am Server heißen die Skins
@@ -25,6 +25,12 @@ it('unbekannte Kennungen zeigen den Start-Pinguin', () => {
   expect(figurVonSkin('skin-gibtesnicht')).toBe('basis');
   expect(figurVonSkin('hut-krone')).toBe('basis');
   expect(figurVonSkin(null)).toBe('basis');
+});
+
+it('bekannt sind genau die Skins, zu denen es eine Figur gibt', () => {
+  for (const figur of FIGUREN) expect(skinBekannt(skinKennung(figur))).toBe(true);
+  for (const alt of ['lea', 'mia', 'robin', 'eisvogel', 'tom', 'jonas']) expect(skinBekannt(`skin-${alt}`)).toBe(false);
+  expect(skinBekannt('hut-krone')).toBe(false);
 });
 
 it('jede Seltenheit hat ihre gemalte Kachel, Unbekanntes die gewöhnliche', () => {

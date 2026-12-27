@@ -7,7 +7,7 @@ import { tf } from '../i18n/einsetzen';
 import { LobbyFigur } from '../startseite/LobbyFigur';
 import { AnprobeFigur } from './AnprobeFigur';
 import { portraitVon } from '../startseite/lobby';
-import { eigeneFigur, teileVon } from './skin';
+import { eigeneFigur, skinKennung, teileVon } from './skin';
 import { spindGesehen, type Reiter } from './spind-merker';
 
 import './spind.css';
@@ -86,7 +86,8 @@ export function ProfilNeu({
     };
   }, [anzahl]);
 
-  const skinName = t(`kosmetik.${me.avatar.skin ?? 'skin-basis'}`);
+  // Der Name zur gezeigten Figur, nicht zur gespeicherten Kennung (alte Skins sind der Bro).
+  const skinName = t(`kosmetik.${skinKennung(figur)}`);
 
   return (
     <div className="sp sp-profil">

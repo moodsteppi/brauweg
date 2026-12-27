@@ -209,7 +209,7 @@
     { "id": "s301", "haerte": 1, "paket": ["studenten"], "stufe": 2, "frage": "Wie viele Milligramm Koffein stecken in einer Dose Red Bull (250 ml)?", "antwort": 80, "einheit": "Milligramm" },
     { "id": "s302", "haerte": 1, "stufe": 2, "frage": "Wie viel Gramm Zucker stecken in einem Liter Coca-Cola (klassisch)?", "antwort": 106, "einheit": "Gramm" },
     { "id": "s303", "haerte": 1, "stufe": 3, "frage": "Wie viele Zentimeter Durchmesser darf eine echte neapolitanische Pizza höchstens haben?", "antwort": 35, "einheit": "Zentimeter" },
-    { "id": "s304", "haerte": 1, "stufe": 1, "frage": "Wie viel Prozent Alkohol darf alkoholfreies Bier in Deutschland höchstens haben?", "antwort": 0.5, "einheit": "Prozent" },
+    { "id": "s304", "haerte": 2, "stufe": 1, "frage": "Wie viel Prozent Alkohol darf alkoholfreies Bier in Deutschland höchstens haben?", "antwort": 0.5, "einheit": "Prozent" },
     { "id": "s305", "haerte": 1, "stufe": 2, "frage": "Wie lang ist ein Fußballfeld bei einer WM?", "antwort": 105, "einheit": "Meter" },
     { "id": "s306", "haerte": 1, "stufe": 1, "frage": "Wie viele Minuten dauert die Halbzeitpause im Fußball?", "antwort": 15, "einheit": "Minuten" },
     { "id": "s307", "haerte": 1, "stufe": 3, "frage": "In welcher Minute schoss Mario Götze das Siegtor im WM-Finale 2014?", "antwort": 113, "einheit": "Minute" },

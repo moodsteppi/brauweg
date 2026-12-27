@@ -23,7 +23,7 @@ import { apiBase, inApp, sessionToken, setSessionToken } from './laufzeit';
 import { probeKopf } from './startseite/kalender-probe';
 import { herkunft } from './herkunft';
 import type { Quelle } from './herkunft-topf';
-import type { CupStand } from './cup/sicht';
+import type { CupStand, CupVerlauf } from './cup/sicht';
 
 /** Die Trichterschritte (Server: TRICHTER_SCHRITTE in http/statistik-routen.ts). */
 export type TrichterSchritt =
@@ -66,7 +66,8 @@ export interface AnalyseUebersichtAntwort {
     letzte: AnalyseSitzungKurz[];
   };
 }
-import { setzeKalenderFrei, setzeUmfang } from './umfang';
+import { gibtEsHier, setzeKalenderFrei, setzeNichtHier, setzeUmfang } from './umfang';
+import { appZaehmt, jugendfrei, spielartErlaubt } from './app-inhalt';
 
 export class ApiError extends Error {
   constructor(
@@ -278,6 +279,8 @@ export interface Me {
    * (aelterer Server), gilt ebenfalls Automatisch.
    */
   sprache?: Sprache | null;
+  /** Der Server kennt den Cup (`/api/cup`). Fehlt bei älteren Servern — dann kein Cup-Reiter. */
+  cup?: boolean;
   displayName: string;
   coins: number;
   /**
@@ -382,6 +385,8 @@ export interface Me {
   umfang?: string[] | null;
   /** Dezember-Kalender, nur App: was hinter offenen Tuerchen steht (`null` = kein Kalender). */
   kalenderFrei?: string[] | null;
+  /** Was es auf dieser Plattform nicht gibt (Poker in der App). Optional: ein älterer Server kennt es nicht. */
+  nichtHier?: string[];
 }
 
 export interface RankingEntry {
@@ -1030,6 +1035,15 @@ export interface KalenderSicht {
   tueren: KalenderTuer[];
 }
 
+/**
+ * Der Regelsatz für einen neuen Tisch. In der App braucht die Partykiste immer
+ * einen, auch wo sonst die Vorgabe des Moduls gälte: Die hat Trinkmodus.
+ */
+async function appRegelsatz(gameId: string, config: unknown): Promise<unknown> {
+  if (!appZaehmt(gameId)) return config;
+  return jugendfrei(gameId, config ?? (await api.defaults(gameId)).config);
+}
+
 export const api = {
   tanksStart: (partie: string, modus: import('@brauweg/broremote-kern').TanksModus) => bauAnfrage<{konto:string;partie:string}>('/brotanks/start',{partie,modus}),
   tanksErgebnis: (partie:string, ergebnis:import('@brauweg/broremote-kern').TanksErgebnis) => bauAnfrage<{muenzen:number;wiederholt:boolean}>('/brotanks/ergebnis',{partie,ergebnis}),
@@ -1065,6 +1079,8 @@ export const api = {
       body: JSON.stringify(sendung),
       keepalive,
     }),
+  /** Lebt der Server? `analyse` fehlt bei einem, der die Nutzungsanalyse noch nicht kennt. */
+  gesundheit: () => request<{ ok: true; analyse?: boolean }>('/health'),
   analyseWiderruf: (geraet: string) => post<{ ok: true }>('/analyse/widerruf', { geraet }),
   /** Nur fuer die Aufsicht (Staff): Trichter und Wege (screens/AnalyseUebersicht.tsx). */
   analyseUebersicht: (tage: number) => request<AnalyseUebersichtAntwort>(`/analyse/uebersicht?tage=${tage}`),
@@ -1245,6 +1261,7 @@ export const api = {
     request<Me>('/me').then((me) => {
       setzeUmfang(me.umfang);
       setzeKalenderFrei(me.kalenderFrei);
+      setzeNichtHier(me.nichtHier);
       return me;
     }),
   /** Kartenblatt oder Szenerie eines Spiels setzen. */
@@ -1432,7 +1449,8 @@ export const api = {
   loeschcodeAnfordern: () =>
     post<{ ok: true; versandt: boolean; mailVersand: 'resend' | 'log' }>('/me/loeschcode'),
 
-  games: () => request<GameSummary[]>('/games'),
+  // Ein alter Server nennt der App noch Spiele, die es dort nicht mehr gibt (umfang.ts, `nichtHier`).
+  games: () => request<GameSummary[]>('/games').then((liste) => liste.filter((g) => gibtEsHier(g.id))),
   /** Der Dezember-Kalender (`UMFANG_KALENDER`, server/src/kalender.ts). Nur in der App `aktiv`. */
   kalender: () => request<KalenderSicht>('/kalender'),
   /** Die Belohnung eines Tuerchens abholen — nach dem ersten Sieg im Spiel. */
@@ -1459,8 +1477,9 @@ export const api = {
    * — hoert der Client damit auf (Netz weg, Tab zu), faellt er von selbst aus
    * der Schlange.
    */
-  sucheStarten: (gameId: string, config?: unknown, sitze?: number) =>
-    post<Suchstand>(
+  sucheStarten: async (gameId: string, roh?: unknown, sitze?: number) => {
+    const config = await appRegelsatz(gameId, roh);
+    return post<Suchstand>(
       `/suche/${gameId}`,
       // `sitze` nur, wenn ein Bildschirm die Tischgroesse waehlen laesst
       // (Filler Extreme 1v1 oder 1v1v1v1); sonst sucht der Server die
@@ -1468,7 +1487,8 @@ export const api = {
       config === undefined && sitze === undefined
         ? undefined
         : { config, ...(sitze === undefined ? {} : { sitze }) },
-    ),
+    );
+  },
   sucheStand: (gameId: string) => request<Suchstand>(`/suche/${gameId}`),
   sucheAbbrechen: (gameId: string) => post<{ ok: true }>(`/suche/${gameId}/abbrechen`),
 
@@ -1515,7 +1535,11 @@ export const api = {
     /* Die Antwort traegt den Beitrittscode gleich mit — ihn danach ueber
        `/tables/:id` nachzuholen waere ein zweiter Ruf fuer eine Zeile, die
        schon vorliegt. */
-  }) => post<{ id: string; joinCode: string | null }>('/tables', body),
+  }) =>
+    // Ohne Zähmung unverändert und sofort — nur die App holt für die Partykiste etwas nach.
+    appZaehmt(body.gameId)
+      ? appRegelsatz(body.gameId, body.config).then((config) => post<{ id: string; joinCode: string | null }>('/tables', { ...body, config }))
+      : post<{ id: string; joinCode: string | null }>('/tables', body),
   /**
    * `angefragt`: Der Tisch ist nicht öffentlich, man sitzt noch nicht, der
    * Gastgeber muss zusagen (Server: tables/anfragen.ts). Dann wartet der
@@ -1633,12 +1657,13 @@ export const api = {
   overallRanking: () => request<RankingEntry[]>('/rankings'),
   /** BroweGGames-Cup: Rangliste, Boost-Plan, eigener Stand (server: src/cup-dienst.ts). */
   cup: () => request<CupStand>('/cup'),
+  cupVerlauf: (vor?: string) => request<CupVerlauf>(`/cup/verlauf${vor ? `?vor=${encodeURIComponent(vor)}` : ''}`),
   /** Dev-Bereich des Cups (`/dev/cup`, nur staging): Stand an einem beliebigen Tag. */
   cupDev: (kennwort: string, tag: string) =>
     request<CupStand>(`/cup/dev?tag=${encodeURIComponent(tag)}`, { headers: { 'x-dev-passwort': kennwort } }),
   /** Dev-Bereich: eine Testrunde für sich selbst buchen. */
   cupDevRunde: (kennwort: string, runde: { spiel: string; platz: number; gegner: 'bots' | 'menschen'; tag: string }) =>
-    request<{ tag: string; boost: number; pokale: number; sitze: number; platz: number }>('/cup/dev/runde', {
+    request<{ tag: string; boost: number; pokale: number; sitze: number; platz: number; plus: number }>('/cup/dev/runde', {
       method: 'POST',
       body: JSON.stringify(runde),
       headers: { 'x-dev-passwort': kennwort },
@@ -1686,6 +1711,8 @@ export const api = {
   melden: (accountId: string, grund: Meldegrund, text?: string) =>
     post<{ ok: true }>(`/players/${accountId}/report`, { grund, ...(text ? { text } : {}) }),
 
+  freundescode: () => request<{ code: string }>('/friends/code'),
+  anfrageMitCode: (code: string) => post<{ status: 'pending' | 'accepted'; name: string }>('/friends/code', { code }),
   requestFriend: (accountId: string) =>
     post<{ status: 'pending' | 'accepted' }>(`/friends/${accountId}/request`),
   acceptFriend: (accountId: string) => post<{ ok: true }>(`/friends/${accountId}/accept`),
@@ -1974,7 +2001,11 @@ export interface Spielart {
  */
 export const spielartenApi = {
   /** Die Spielarten eines Spiels; leer, wenn es keine hat. Die erste ist die Vorgabe. */
-  liste: (gameId: string) => request<{ spielarten: Spielart[] }>(`/games/${gameId}/spielarten`),
+  liste: (gameId: string) =>
+    request<{ spielarten: Spielart[] }>(`/games/${gameId}/spielarten`).then((a) => ({
+      ...a,
+      spielarten: a.spielarten.filter((art) => spielartErlaubt(gameId, art.id)),
+    })),
 };
 
 // ---------------------------------------------------------------------------
@@ -1994,6 +2025,7 @@ export interface GruppenSicht {
     bereit: boolean;
     online: boolean;
     emote: { art: GruppenEmote; nr: number } | null;
+    vorschlag?: GruppenVorschlag;
     /** Der getragene Skin (`skin-<figur>`) oder null — `figurVonSkin` (spind/skin.ts) macht die Figur daraus. */
     skin: string | null;
     /**
@@ -2013,6 +2045,8 @@ export interface GruppenSicht {
   /** Läuft eine gemeinsame Mitspielersuche: Restzeit und wie viele (mit Fremden) im Fenster. */
   /** `config`: Regelsatz des Suchfensters (seit dem 08.12.2026) — das Kartrennen liest daraus die Strecke zum Vorladen. */
   readonly suche: { gameId: string; restMs: number; suchende: number; config?: unknown } | null;
+  /** Nur beim Betroffenen: Nummer des zuletzt abgelehnten Vorschlags. */
+  readonly vorschlagAbgelehnt?: number;
   /** Spiel mit eigener Seite als Gruppenwahl (Göttingen Raid, Schuhkarton) und der Start dorthin — neue `nr` = alle gehen hin (12.12.2026). */
   readonly ziel?: Gruppenziel;
   /** Teamgröße des Raids, im Modus-Blatt gewählt (20.12.2026); fehlt bei einem älteren Server. */
@@ -2025,6 +2059,21 @@ export type Gruppenziel = 'raid' | 'schuhkarton';
 
 /** Solo, Duo, Trio, Squad — dieselben Kennungen wie `?modus=` des Raids. */
 export type RaidTeamgroesse = 'solo' | 'duo' | 'trio' | 'squad';
+
+/** Was ein Mitglied, das nicht führt, gern spielen würde (gruppe/dienst.ts). */
+export interface GruppenWunsch {
+  readonly spiel: string;
+  readonly art?: string | null;
+  readonly config?: unknown;
+  readonly auffuellen?: 'bots' | 'online' | 'keine';
+  readonly sitze?: number;
+  readonly runden?: number;
+  readonly teamgroesse?: RaidTeamgroesse;
+}
+export interface GruppenVorschlag extends GruppenWunsch {
+  readonly nr: number;
+  readonly hindernis?: 'gruppeZuGross' | 'spielGesperrt' | 'einstellungen';
+}
 
 export interface GruppenAbruf {
   readonly gruppe: GruppenSicht | null;
@@ -2063,13 +2112,19 @@ export const gruppeApi = {
   bereit: (bereit: boolean) => post<GruppenSicht>('/gruppe/bereit', { bereit }),
   emote: (emote: GruppenEmote) => post<GruppenSicht>('/gruppe/emote', { emote }),
   modus: (spiel: string, art: string | null, config?: unknown, auffuellen?: 'bots' | 'online' | 'keine', sitze?: number, runden?: number) =>
-    put<GruppenSicht>('/gruppe/modus', { spiel, art, auffuellen, ...(config !== undefined ? { config } : {}), ...(sitze ? { sitze } : {}), ...(runden ? { runden } : {}) }),
+    put<GruppenSicht>('/gruppe/modus', { spiel, art, auffuellen, ...(config !== undefined ? { config: jugendfrei(spiel, config) } : {}), ...(sitze ? { sitze } : {}), ...(runden ? { runden } : {}) }),
   /** Spiel mit eigener Seite als Gruppenwahl; `los` schickt alle Mitglieder mit der Gruppenkennung dorthin. */
-  ziel: (ziel: Gruppenziel | null, los = false, teamgroesse?: RaidTeamgroesse) =>
-    put<GruppenSicht>('/gruppe/ziel', { ziel, los, ...(teamgroesse ? { teamgroesse } : {}) }),
+  ziel: (ziel: Gruppenziel | null, los = false, teamgroesse?: RaidTeamgroesse, countdown = false) =>
+    put<GruppenSicht>('/gruppe/ziel', { ziel, los, ...(teamgroesse ? { teamgroesse } : {}), ...(countdown ? { countdown } : {}) }),
+  vorschlag: (wunsch: GruppenWunsch) => put<GruppenSicht>('/gruppe/vorschlag', wunsch),
+  vorschlagZuruecknehmen: () => post<GruppenSicht>('/gruppe/vorschlag/zuruecknehmen'),
+  vorschlagUebernehmen: (von: string, nr: number) => post<GruppenSicht>(`/gruppe/vorschlag/${von}/uebernehmen`, { nr }),
+  vorschlagAblehnen: (von: string, nr: number) => post<GruppenSicht>(`/gruppe/vorschlag/${von}/ablehnen`, { nr }),
   /** Mit Modus: Wahl und Start in EINEM Aufruf, kein Wettlauf mit einem früheren Modus-Update. */
-  start: (spiel?: string, art?: string | null, config?: unknown, auffuellen: 'bots' | 'online' | 'keine' = 'bots', countdown = false, sitze?: number, runden?: number) =>
-    post<GruppenSicht>('/gruppe/start', { ...(spiel ? { spiel, art: art ?? null } : {}), ...(config !== undefined ? { config } : {}), auffuellen, countdown, ...(sitze && spiel ? { sitze } : {}), ...(runden && spiel ? { runden } : {}) }),
+  start: async (spiel?: string, art?: string | null, roh?: unknown, auffuellen: 'bots' | 'online' | 'keine' = 'bots', countdown = false, sitze?: number, runden?: number) => {
+    const config = spiel ? await appRegelsatz(spiel, roh) : roh;
+    return post<GruppenSicht>('/gruppe/start', { ...(spiel ? { spiel, art: art ?? null } : {}), ...(config !== undefined ? { config } : {}), auffuellen, countdown, ...(sitze && spiel ? { sitze } : {}), ...(runden && spiel ? { runden } : {}) });
+  },
   /** Wer führt: die gemeinsame Mitspielersuche abbrechen. */
   countdownAbbrechen: () => post<GruppenSicht>('/gruppe/countdown/abbrechen'),
   sucheAbbrechen: () => post<GruppenSicht>('/gruppe/suche/abbrechen'),

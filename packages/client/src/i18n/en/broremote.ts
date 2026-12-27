@@ -391,7 +391,7 @@ export default {
   'broremote.bau.abzeichen.standhaft': 'Unshakable',
 
   // Kartrennen am Fernseher (kart/KartArena)
-  'broremote.kart.tv.aria': 'Penguin kart race on the TV',
+  'broremote.kart.tv.aria': 'Kart race on the TV',
   'broremote.kart.tv.ziel': 'Finish · {zeit}',
   'broremote.kart.tv.handyWeg': 'Phone offline · Bot driving',
   'broremote.kart.tv.controllerWeg': 'Controller offline · Bot driving',

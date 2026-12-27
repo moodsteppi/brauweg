@@ -15,11 +15,15 @@ import { readFileSync } from 'node:fs';
 import { ENTWEDER_ODER } from '../src/inhalte/entweder.js';
 import { IDENTITAETEN } from '../src/inhalte/identitaeten.js';
 import { IMPOSTER_WOERTER } from '../src/inhalte/imposter.js';
+import { KATEGORIEN } from '../src/inhalte/kategorien.js';
+import { MEHRHEITSFRAGEN } from '../src/inhalte/mehrheit.js';
 import { NIEMALS_SPRUECHE } from '../src/inhalte/niemals.js';
 import { QUIZ_FRAGEN } from '../src/inhalte/quiz.js';
 import { SCHAETZ_FRAGEN } from '../src/inhalte/schaetzen.js';
 import { AUFGABEN } from '../src/inhalte/wahrheitpflicht.js';
+import { REGELKARTEN } from '../src/inhalte/regelkarten.js';
 import { WER_EHER_SPRUECHE } from '../src/inhalte/wereher.js';
+import { ZEHN_SEKUNDEN } from '../src/inhalte/zehnsekunden.js';
 import { SKALEN } from '../src/inhalte/skalen.js';
 import { ZEITSTRAHL } from '../src/inhalte/zeitstrahl.js';
 import {
@@ -389,4 +393,34 @@ test('jede Stufe traegt allein einen Abend — so viele Eintraege, wie das Regel
       assert.ok(!erreicht, `${name}: das Ziel ist erreicht — OFFEN_JE_STUFE-Eintrag streichen`);
     }
   }
+});
+
+/**
+ * Die App zeigt nur Stufe 1 und ist fuer Juengere freigegeben (Tom, 27.12.2026).
+ * Ein einziger Bier-Eintrag auf "harmlos" stuende dort also vor Kindern — und
+ * auffallen wuerde er erst Apple. Gesucht wird am Wortanfang oder -ende, damit
+ * Schwein, Beutel und Drogerie durchgehen.
+ */
+const ALKOHOL = new RegExp(
+  [
+    '(?<!\\p{L})(alkohol|bier|schnaps|schnäps|wodka|whisk|cocktail|champagner|prosecco|tequila|aperol|mojito|grappa|absinth|martini|jägermeister|lillet|ballermann|oktoberfest|kneipe|promille|besoffen|betrunken|verkatert|sex and the city)',
+    '(bier|(?<!sch)wein|likör|schnaps|kneipe|alkohol|cocktail)(?!\\p{L})',
+    '(?<!\\p{L})(rum|gin|korn|pils|kölsch|altbier|sekt|maß|anstoßen|saufen|kiffen|bekifft|joint)(?!\\p{L})',
+  ].join('|'),
+  'iu',
+);
+
+test('Stufe 1 ist jugendfrei: kein Alkohol, kein Trinken, kein „Sex and the City"', () => {
+  const treffer: string[] = [];
+  const pruefe = (e: { id: string; haerte?: number }) => {
+    if ((e.haerte ?? 1) !== 1) return;
+    const { id, haerte: _h, ...rest } = e as Record<string, unknown> & { id: string };
+    const text = Object.values(rest).flat().join(' | ');
+    /* "… ohne Alkohol" ist genau das, was die Stufe will. */
+    const fund = ALKOHOL.exec(text.replace(/(Cocktails|Getränke) ohne Alkohol/g, ''));
+    if (fund) treffer.push(`${id}: ${fund[0]} in "${text}"`);
+  };
+  for (const name of KATALOGE) HEUTE[name].forEach(pruefe);
+  for (const liste of [KATEGORIEN, REGELKARTEN, ZEHN_SEKUNDEN, MEHRHEITSFRAGEN]) liste.forEach(pruefe);
+  assert.deepEqual(treffer, []);
 });

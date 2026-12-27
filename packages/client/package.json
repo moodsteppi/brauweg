@@ -29,7 +29,8 @@
     "react-dom": "^19.2.0",
     "three": "^0.185.1",
     "@brauweg/game-brobluff": "*",
-    "@brauweg/game-kegeln": "*"
+    "@brauweg/game-kegeln": "*",
+    "@brauweg/game-tabro": "*"
   },
   "devDependencies": {
     "@brauweg/game-brochess": "*",

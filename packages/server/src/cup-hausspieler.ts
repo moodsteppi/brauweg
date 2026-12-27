@@ -4,8 +4,10 @@
  * Dieselben Konten wie in den Hausrunden (`account.hausspieler`, Namen und
  * Profilbilder aus hausrunden.ts) sammeln über den Tag verteilt Cup-Pokale —
  * nach derselben Formel wie echte Spieler (`pokaleFuer`), mit Platz, Gegnern,
- * Boost und Abnahme. Gespielt wird dafür nichts: Es entsteht nur die Zeile in
- * `cup_pokal`, die eine echte Partie auch hinterließe.
+ * und Boost. Gespielt wird dafür nichts: Es entsteht nur die Zeile in
+ * `cup_pokal`, die eine echte Partie auch hinterließe. Auch für sie zählen
+ * nur die drei besten Runden je Spiel und Tag (cup-dienst.ts) — Vielspieler
+ * wachsen deshalb langsamer, als ihr Profil vermuten lässt.
  *
  * Zusätzlich setzen sie sich an echte Tische: Findet die Online-Suche
  * während des Cups keine Mitspieler, nehmen Cup-Hausspieler die Bot-Plätze
@@ -54,7 +56,7 @@ export const PROFILE: readonly number[] = [
   22, 18, 16, 14, 12, 11, 10, 9, 8, 8, 7, 7, 6, 6, 5, 5, 5, 4, 4, 4, 3, 3, 3, 2, 2, 2, 1, 1,
 ];
 
-/** Gewicht je Berliner Stunde 0–23: Weihnachten wird auch tagsüber gespielt, abends am meisten. */
+/** Gewicht je Berliner Stunde 0–23: In den Ferien wird auch tagsüber gespielt, abends am meisten. */
 export const TAGESKURVE: readonly number[] = [
   0.8, 0.4, 0.2, 0.1, 0.1, 0.1, 0.2, 0.4, 0.7, 1, 1.2, 1.4, 1.5, 1.5, 1.6, 1.8, 2, 2.3, 2.6, 2.8, 2.8, 2.5, 2, 1.4,
 ];
@@ -192,12 +194,6 @@ export async function pflegeCupHausspieler(
 
     for (let k = 0; k < offen; k++) {
       const runde = denkeRundeAus(i, tag, zufall);
-      const [bisher] = await db
-        .select({ n: count() })
-        .from(s.cupPokal)
-        .where(
-          and(eq(s.cupPokal.accountId, konto.id), eq(s.cupPokal.gameId, runde.spiel as GameId), eq(s.cupPokal.tag, tag)),
-        );
       const boost = boostFaktor(tag, runde.spiel);
       const pokale = pokaleFuer({
         spiel: runde.spiel,
@@ -205,7 +201,6 @@ export async function pflegeCupHausspieler(
         plaetze: Array.from({ length: runde.sitze }, (_, p) => p + 1),
         gegnerMenschen: runde.gegnerMenschen,
         gegnerBots: runde.sitze - 1 - runde.gegnerMenschen,
-        rundeHeute: (bisher?.n ?? 0) + 1,
         boost,
       });
       await db.insert(s.cupPokal).values({

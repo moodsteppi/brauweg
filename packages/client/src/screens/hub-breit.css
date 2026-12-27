@@ -34,7 +34,7 @@
     grid-template-columns: repeat(5, 7.5rem);
     justify-content: center;
   }
-  /* Cup-Reiter bis 04.01.2027: sechs Spalten (screens/Cup.tsx). */
+  /* Cup-Reiter bis 11.01.2027: sechs Spalten (screens/Cup.tsx). */
   html.hub-breit:not(.tablet) .hb .hb-tabs.is-sechs {
     grid-template-columns: repeat(6, 7.5rem);
   }
