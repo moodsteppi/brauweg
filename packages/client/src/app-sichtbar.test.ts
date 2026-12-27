@@ -65,8 +65,9 @@ it('App gegen einen alten Server: Im Kalender steht statt Poker eine Überraschu
     { tag: 27, zustand: 'heute' },
   ];
   vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ aktiv: true, tag: 27, jahr: 2026, tueren }) })));
-  const { api } = await import('./api');
+  // Zuerst umfang.ts: Laedt api.ts es ueber das echte laufzeit.ts, sieht es `inApp` noch als falsch.
   const { setzeNichtHier } = await import('./umfang');
+  const { api } = await import('./api');
   const ohnePoker = [tueren[0], { tag: 9, zustand: 'offen' }, tueren[2]];
   expect((await api.kalender()).tueren).toEqual(ohnePoker);
   expect((await api.kalenderBelohnung('skat')).tueren).toEqual(ohnePoker);
