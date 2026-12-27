@@ -410,20 +410,10 @@ const ALKOHOL = new RegExp(
   'iu',
 );
 
-/**
- * Bewusst harmlos, obwohl ein Wort anschlaegt: Essig und Weihnachtsgeschichte,
- * jeweils nur in einer falschen Antwort.
- */
-const HARMLOS_TROTZDEM: ReadonlySet<string> = new Set([
-  'q135', // Balsamico: "Apfelwein", "Reiswein"
-  'q229', // Gaben der Heiligen Drei Koenige: "Brot, Wein und Salz"
-  'q358', // Surimi: "ein Reiswein"
-]);
-
 test('Stufe 1 ist jugendfrei: kein Alkohol, kein Trinken, kein „Sex and the City"', () => {
   const treffer: string[] = [];
   const pruefe = (e: { id: string; haerte?: number }) => {
-    if ((e.haerte ?? 1) !== 1 || HARMLOS_TROTZDEM.has(e.id)) return;
+    if ((e.haerte ?? 1) !== 1) return;
     const { id, haerte: _h, ...rest } = e as Record<string, unknown> & { id: string };
     const text = Object.values(rest).flat().join(' | ');
     /* "… ohne Alkohol" ist genau das, was die Stufe will. */

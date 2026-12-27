@@ -144,7 +144,7 @@ export const QUIZ_FRAGEN: readonly QuizFrage[] = [
   { id: 'q132', frage: 'Welches Element hat die Ordnungszahl 1 im Periodensystem?', antworten: ['Helium', 'Sauerstoff', 'Kohlenstoff', 'Wasserstoff'], richtig: 3 },
   { id: 'q133', frage: 'In welcher Wintersportart nennt man die Abfahrtsstrecke \'Piste\'?', antworten: ['Skifahren', 'Eishockey', 'Rodeln', 'Biathlon'], richtig: 0 },
   { id: 'q134', stufe: 1, frage: 'Wie heißt Harrys bester Freund in \'Harry Potter\'?', antworten: ['Neville Longbottom', 'Ron Weasley', 'Draco Malfoy', 'Seamus Finnigan'], richtig: 1 },
-  { id: 'q135', stufe: 3, frage: 'Woraus wird traditioneller Balsamico-Essig hergestellt?', antworten: ['Apfelwein', 'Malzessig', 'Traubenmost', 'Reiswein'], richtig: 2 },
+  { id: 'q135', stufe: 3, frage: 'Woraus wird traditioneller Balsamico-Essig hergestellt?', antworten: ['Apfelsaft', 'Malzessig', 'Traubenmost', 'Reismehl'], richtig: 2 },
   { id: 'q136', stufe: 1, frage: 'Welches Tier wird umgangssprachlich als \'Wüstenschiff\' bezeichnet?', antworten: ['der Esel', 'das Zebra', 'das Lama', 'das Kamel'], richtig: 3 },
   { id: 'q137', frage: 'Welche Wüste in Asien ist eine der größten der Welt?', antworten: ['die Gobi', 'die Sahara', 'die Kalahari', 'die Atacama'], richtig: 0 },
   { id: 'q138', frage: 'Wie nennt man den direkten Übergang von fest zu gasförmig?', antworten: ['Kondensation', 'Sublimation', 'Verdunstung', 'Erstarrung'], richtig: 1 },
