@@ -313,6 +313,14 @@ describe('Weiterspielen', () => {
     expect(onAvatarChange).toHaveBeenCalled();
   });
 
+  it('lädt das Konto neu, wenn inzwischen der neue Server antwortet — am alten nicht', async () => {
+    const neu = await zeige({ cup: undefined }, { frisch: { cup: true } });
+    expect(neu.onAvatarChange).toHaveBeenCalled();
+    cleanup();
+    const alt = await zeige({ cup: undefined });
+    expect(alt.onAvatarChange).not.toHaveBeenCalled();
+  });
+
   it('nennt einen wartenden Tisch beim Namen', async () => {
     await zeige({ activeTable: WARTET });
     expect(screen.getByRole('dialog', { name: 'Du wartest noch an einem Tisch' })).toBeInTheDocument();
