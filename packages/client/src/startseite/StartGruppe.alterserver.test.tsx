@@ -1,0 +1,144 @@
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+
+import type { GruppenAbruf, GruppenSicht, KalenderSicht } from '../api';
+import { api, ApiError, gruppeApi, spielartenApi } from '../api';
+import { probeKonto } from '../screens/probe-konto';
+import { Freundescode } from './Codekaesten';
+import { StartGruppe } from './StartGruppe';
+
+/*
+ * Die App 1.4 läuft bis zum Update-Tag gegen die Produktion vom 07.12.2026.
+ * Dort ist die Führung immer schon bereit, `bereit` startet nichts, und
+ * Vorschläge und Freundescodes gibt es nicht. Erkannt wird sie daran, dass
+ * `cup` in `/api/me` fehlt.
+ */
+
+const stand = vi.hoisted(() => ({ abruf: null as GruppenAbruf | null }));
+
+vi.mock('./echteGruppe', async (original) => {
+  const echt = await original<typeof import('./echteGruppe')>();
+  return {
+    ...echt,
+    useEchteGruppe: () => ({ art: 'echt', abruf: stand.abruf, neu: vi.fn(), setze: vi.fn() }),
+  };
+});
+
+/** So kommt die Gruppe vom alten Server: k1 führt und steht ohne eigenes Zutun auf bereit. */
+function gruppe(ich: 'k1' | 'k2', tomBereit: boolean, mehr: Partial<GruppenSicht> = {}): GruppenSicht {
+  const sicht: GruppenSicht = {
+    id: 'g1',
+    code: 'ABCDE',
+    fuehrt: 'k1',
+    ich,
+    mitglieder: [
+      { id: 'k1', name: 'Eisvogel', bereit: true, online: true, emote: null, skin: null },
+      { id: 'k2', name: 'Tom', bereit: tomBereit, online: true, emote: null, skin: null },
+    ],
+    modus: { spiel: 'doppelkopf', art: null, auffuellen: 'online' },
+    tisch: null,
+    suche: null,
+    ...mehr,
+  };
+  stand.abruf = { gruppe: sicht, einladungen: [], freunde: [], clan: null };
+  return sicht;
+}
+
+function zeige(): HTMLButtonElement {
+  render(<StartGruppe me={probeKonto({ displayName: 'Eisvogel', cup: undefined })} onPick={vi.fn()} onHeute={vi.fn()} onBelohnungen={vi.fn()} onShop={vi.fn()} />);
+  return document.querySelector<HTMLButtonElement>('.sg-spielen')!;
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.spyOn(Math, 'random').mockReturnValue(0.5);
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  window.localStorage.clear();
+  stand.abruf = null;
+});
+
+it('ein Tipp der Führung startet, sobald die anderen bereit sind', async () => {
+  const sicht = gruppe('k1', true);
+  const start = vi.spyOn(gruppeApi, 'start').mockResolvedValue(sicht);
+  const bereit = vi.spyOn(gruppeApi, 'bereit').mockResolvedValue(sicht);
+  const knopf = zeige();
+  expect(knopf.textContent).toContain('Bereit?');
+  expect(screen.queryByText('Alle bereit')).toBeNull();
+  await act(async () => { fireEvent.click(knopf); });
+  expect(start).toHaveBeenCalledTimes(1);
+  expect(bereit).not.toHaveBeenCalled();
+});
+
+it('fehlt noch jemand, sagt der Knopf das, statt ohne ihn zu starten', async () => {
+  gruppe('k1', false);
+  const start = vi.spyOn(gruppeApi, 'start');
+  const knopf = zeige();
+  await act(async () => { fireEvent.click(knopf); });
+  expect(start).not.toHaveBeenCalled();
+  expect(screen.getByText('Noch nicht alle in der Gruppe sind bereit.')).toBeTruthy();
+});
+
+it('auch hinter einem Kalendertürchen startet die Führung nicht ohne die anderen', async () => {
+  // Hier zählt nur der Ablauf; `findBy…` braucht die echte Uhr.
+  vi.useRealTimers();
+  gruppe('k1', false);
+  vi.spyOn(api, 'kalender').mockResolvedValue({
+    aktiv: true,
+    tag: 3,
+    tueren: [
+      { tag: 1, zustand: 'offen', spiel: 'doppelkopf' },
+      { tag: 3, zustand: 'heute', spiel: 'skat' },
+    ],
+  } as KalenderSicht);
+  vi.spyOn(api, 'games').mockRejectedValue(new Error('offline'));
+  vi.spyOn(spielartenApi, 'liste').mockResolvedValue({ spielarten: [] } as never);
+  const start = vi.spyOn(gruppeApi, 'start');
+  zeige();
+  fireEvent.click(await screen.findByRole('button', { name: 'Türchen 3 öffnen' }, { timeout: 20_000 }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Jetzt spielen' }));
+  expect(await screen.findByText('Noch nicht alle in der Gruppe sind bereit.')).toBeTruthy();
+  expect(start).not.toHaveBeenCalled();
+});
+
+it('ruft „Alle bereit!“ nicht aus, wenn die Führung mit einer alten App ohne Zusagen gestartet hat', () => {
+  gruppe('k1', false, { countdownRest: 4000 });
+  zeige();
+  expect(screen.queryByText('Alle bereit!')).toBeNull();
+  expect(screen.getByText('1 von 2 bereit')).toBeTruthy();
+});
+
+it('wer nicht führt, wartet auf die Führung und kann kein Spiel vorschlagen', () => {
+  gruppe('k2', true);
+  const knopf = zeige();
+  expect(knopf.textContent).toContain('Warte auf Eisvogel');
+  expect((screen.getByRole('button', { name: 'Modus ändern' }) as HTMLButtonElement).disabled).toBe(true);
+});
+
+it('im Countdown verspricht der Knopf nur der Führung das Abbrechen', () => {
+  gruppe('k2', true, { countdownRest: 4000 });
+  const mitglied = zeige();
+  expect(mitglied.disabled).toBe(true);
+  expect(mitglied.textContent).not.toContain('Tippen zum Abbrechen');
+  expect(screen.getByText('Alle bereit!')).toBeTruthy();
+  // Mit ihrem Start hat auch die Führung zugesagt.
+  expect(screen.getByText('Alle bereit')).toBeTruthy();
+  cleanup();
+  gruppe('k1', true, { countdownRest: 4000 });
+  const fuehrung = zeige();
+  expect(fuehrung.disabled).toBe(false);
+  expect(fuehrung.textContent).toContain('Tippen zum Abbrechen');
+});
+
+it('ohne Freundescodes am Server fehlen beide Kästen, bei einem Netzfehler bleiben sie', async () => {
+  const abruf = vi.spyOn(api, 'freundescode').mockRejectedValue(new ApiError('not_found', 'error.notFound', 404));
+  await act(async () => { render(<Freundescode echt />); });
+  expect(document.querySelector('.sg-codekasten')).toBeNull();
+  cleanup();
+  abruf.mockRejectedValue(new TypeError('Failed to fetch'));
+  await act(async () => { render(<Freundescode echt />); });
+  expect(document.querySelectorAll('.sg-codekasten')).toHaveLength(2);
+});
