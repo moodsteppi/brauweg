@@ -454,8 +454,9 @@ export function App(): React.JSX.Element {
   useEffect(() => {
     if (!kontoId || !inApp) return;
     return horcheAufAntippen(({ tableId, gameId }) => {
-      // Dasselbe Konto spielt im Web vielleicht Poker. In der App gibt es das nicht, also auch keinen Weg dorthin.
-      if (!gibtEsHier(gameId)) return setScreen({ name: 'games' });
+      // Dasselbe Konto spielt im Web vielleicht Poker. In der App gibt es das nicht. Dann bleibt offen, was offen ist,
+      // auch ein laufender Tisch.
+      if (!gibtEsHier(gameId)) return;
       /*
        * Erst einen Platz nehmen, dann an den Tisch: Eine Tisch-Einladung
        * (Server: tables/tischeinladung.ts) soll mit einem Tipp am Tisch
