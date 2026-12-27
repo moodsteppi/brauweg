@@ -635,6 +635,10 @@ export function routenMuster(request: FastifyRequest): string {
   return request.routeOptions?.url ?? '(ohne Route)';
 }
 
+/** Steht dieses Feld im Rumpf — auch wenn es `null` ist? */
+const hatFeld = (rumpf: unknown, feld: string): boolean =>
+  typeof rumpf === 'object' && rumpf !== null && feld in rumpf;
+
 export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const app = Fastify({ logger: false, bodyLimit: BODY_LIMIT });
   const umfang = deps.umfang ?? ALLES;
@@ -972,6 +976,9 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     }
     for (const [funktion, route, methode] of FUNKTION_ZU_ROUTE) {
       if (methode !== undefined && request.method !== methode) continue;
+      // An derselben Route haengt die Sprache. Zu ist nur das Bild, sonst
+      // liesse sich ohne `profilbild` im Umfang die Sprache nicht speichern.
+      if (funktion === 'profilbild' && !hatFeld(request.body, 'avatar')) continue;
       if (route.test(muster) && (!imUmfang(umfang, funktion) || !kalenderErlaubt(kalenderHier, true, funktion, false))) {
         throw notFound('nichtImUmfang');
       }
@@ -3805,7 +3812,9 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     return reply.send({ zufall: body.an });
   });
 
-  app.get('/api/health', async (_request, reply) => reply.send({ ok: true }));
+  // `analyse`: Dieser Server kennt die Nutzungsanalyse samt Abschnitt im
+  // Datenschutztext. Die App fragt erst dann nach der Einwilligung (client/src/analyse.ts).
+  app.get('/api/health', async (_request, reply) => reply.send({ ok: true, analyse: true }));
 
   /**
    * Feedback vom Staging-Widget (nur `me.stage === 'staging'` zeigt es im
