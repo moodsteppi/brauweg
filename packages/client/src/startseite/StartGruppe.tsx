@@ -631,11 +631,17 @@ export function StartGruppe({
       if (sessionStorage.getItem(schluessel)) return;
       sessionStorage.setItem(schluessel, '1');
     } catch { /* ohne Speicher trotzdem los */ }
+    // Den App-Bündeln fehlt der Raid absichtlich (web-uebernehmen.mjs, web-einbauen.sh), die App lüde dort nur
+    // sich selbst neu. Der PC-Client lädt die Webseite und gilt nicht als `inApp`: Er geht mit.
+    if (inApp && ausflugZiel === 'raid') {
+      melde(t('sg.meldung.raidNichtInApp'));
+      return;
+    }
     window.location.assign(ausflugZiel === 'raid'
       ? raidAdresse(gruppenId, meinName, meineFigur, ausflugTeam)
       : schuhkartonAdresse(gruppenId, ausflugNr, ichFuehre));
     // Teamgröße und Führung zählen nur beim Aufbruch, deshalb nicht in den Abhängigkeiten
-  }, [ausflugZiel, ausflugNr, gruppenId, meinName, meineFigur]);
+  }, [ausflugZiel, ausflugNr, gruppenId, meinName, meineFigur, melde]);
   // Einladen geht immer bis zur vollen Gruppe, auch wenn das gewählte Spiel
   // weniger Plätze hat (Robin, 05.12.2026: „müsste trotzdem einladen können,
   // nur dann das Spiel ändern müssen“) — `passt.art === 'zuviel'` öffnet vor
@@ -775,6 +781,8 @@ export function StartGruppe({
 
   /** Zusagen oder zurücknehmen. Die Führung sagt beim Zusagen mit dem Start-Aufruf zu (unten), alle anderen hierüber. */
   const setzeBereit = (an: boolean): void => {
+    // Solange die Antwort aussteht, ist der Knopf gesperrt: Ein zweiter Tipp schickte dasselbe noch einmal.
+    if (beschaeftigt) return;
     if (an) {
       klang('schalter');
       fuehlen('bereit');
@@ -783,10 +791,12 @@ export function StartGruppe({
       setGruppe((alt) => alt.map((m) => (m.ich ? { ...m, bereit: an } : m)));
       return;
     }
+    setBeschaeftigt(true);
     void gruppeApi
       .bereit(an)
       .then(uebernimm)
-      .catch((e) => melde(fehlerText(e, t('sg.meldung.tischVerbindung'))));
+      .catch((e) => melde(fehlerText(e, t('sg.meldung.tischVerbindung'))))
+      .finally(() => setBeschaeftigt(false));
   };
 
   const spielen = (): void => {
@@ -1014,10 +1024,13 @@ export function StartGruppe({
     if (istEcht) {
       void gruppeApi
         .verlassen()
-        .then(() => echt.neu())
-        .catch(() => undefined);
-      setEingeladen(new Set());
-      melde(t('sg.meldung.verlassen'));
+        .then(() => {
+          setEingeladen(new Set());
+          echt.neu();
+          melde(t('sg.meldung.verlassen'));
+        })
+        // Wer noch drin ist, muss es wissen: Der nächste Start zöge ihn sonst ungefragt an den Tisch.
+        .catch((e: unknown) => melde(fehlerText(e, t('sg.meldung.verbindung'))));
       return;
     }
     setGruppe([ich]);
@@ -1036,8 +1049,11 @@ export function StartGruppe({
       melde(nurCode ? t('sg.meldung.codeKopiert') : t('sg.meldung.linkKopiert'));
       return;
     }
+    let c = g?.code;
+    const zeigeCode = (bekannt: string): void =>
+      melde(nurCode ? tf('sg.meldung.deinCode', { code: bekannt }) : tf('sg.meldung.deinLink', { link: linkFuer(bekannt) }));
     try {
-      const c = g?.code ?? (await gruppeApi.code()).code;
+      c ??= (await gruppeApi.code()).code;
       setCode(c);
       echt.neu();
       const text = nurCode ? c : linkFuer(c);
@@ -1048,10 +1064,13 @@ export function StartGruppe({
         melde(nurCode ? tf('sg.meldung.codeKopiertMit', { code: c }) : t('sg.meldung.linkKopiert'));
       } else {
         // Weder Teilen noch Zwischenablage (alte Browser): dann wenigstens zeigen, statt „kopiert“ zu behaupten (codex).
-        melde(nurCode ? tf('sg.meldung.deinCode', { code: c }) : tf('sg.meldung.deinLink', { link: text }));
+        zeigeCode(c);
       }
-    } catch {
-      /* abgebrochen */
+    } catch (e) {
+      // Den Teilen-Dialog zu schließen ist kein Fehler. Alles andere (Browser lehnt ab, Server weg) schon.
+      if ((e as { name?: string } | null)?.name === 'AbortError') return;
+      if (c) zeigeCode(c);
+      else melde(fehlerText(e, t('sg.meldung.verbindung')));
     }
   };
 
@@ -1062,7 +1081,11 @@ export function StartGruppe({
     void gruppeApi
       .sucheAbbrechen()
       .then(() => echt.neu())
-      .catch(() => undefined);
+      .catch((e: unknown) => {
+        melde(fehlerText(e, t('sg.meldung.verbindung')));
+        // Vielleicht steht der Tisch schon oder die Suche ist doch zu Ende: den echten Stand holen.
+        echt.neu();
+      });
   const mitBotsStarten = (): void => {
     if (!g) return;
     void starteGruppe(g.arena ?? g.modus.spiel, g.arena ? null : g.modus.art, 'bots', false);
@@ -1098,6 +1121,7 @@ export function StartGruppe({
       onBlase={setVorschlagVon}
     />
   );
+  const kopfmeldungen = meldungen.filter((m) => !m.bei).map((m) => <Kopfmeldung key={m.nr} text={m.text} />);
   return (
     <div className="sg" data-startseite="neu" data-regal={regalAn || undefined}>
       <div className="sg-oben">
@@ -1256,11 +1280,16 @@ export function StartGruppe({
       </div>
 
       {/* Immer da, damit Vorleser die neue Zeile bemerken. */}
-      <div className="sg-meldungen" aria-live="polite">
-        {meldungen.filter((m) => !m.bei).map((m) => (
-          <Kopfmeldung key={m.nr} text={m.text} />
-        ))}
+      <div className="sg-meldungen" aria-live="polite" data-verdeckt={!!blatt || undefined}>
+        {kopfmeldungen}
       </div>
+      {/* Einladen- und Freundesseite decken die Lobby ab. Darüber liegt nur ein Abbild: Zöge der Behälter
+          selbst an `<body>` um, wäre er für Vorleser neu und die Zeile bliebe ungelesen. */}
+      {blatt && kopfmeldungen.length > 0 && (
+        <Ueberlage>
+          <div className="sg-meldungen" aria-hidden="true">{kopfmeldungen}</div>
+        </Ueberlage>
+      )}
 
       {echteEinladung && (
         <div className="sg-einladung" role="dialog" aria-label={t('sg.einladung')}>
