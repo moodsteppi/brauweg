@@ -7,3 +7,8 @@ export function cupDatum(tag: string): string {
   const wt = new Date(Date.UTC(j, m - 1, d)).getUTCDay();
   return tf('cup.datum', { wt: t(`cup.tag.${wt}`), d, m });
 }
+
+/** Der Cup-Tag jetzt als JJJJ-MM-TT — nach Berliner Uhr wie am Server (`berlinerTag`), egal wo das Gerät steht. */
+export function berlinerTag(jetzt: Date = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit' }).format(jetzt);
+}

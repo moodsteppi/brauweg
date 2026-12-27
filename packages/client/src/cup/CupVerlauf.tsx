@@ -5,10 +5,19 @@ import { tf } from '../i18n/einsetzen';
 import { Fehler, Leer } from '../screens/Zustand';
 import { CupPokal } from './CupPokal';
 import { cupDatum } from './datum';
-import type { CupVerlaufEintrag } from './sicht';
+import type { CupStand, CupVerlauf as VerlaufSeite, CupVerlaufEintrag } from './sicht';
 
 /** So viele Zeilen stehen da, bevor jemand „Mehr anzeigen" tippt. */
 const ERST = 5;
+
+/**
+ * Bringt die frisch geladene erste Seite nichts Neues? Verglichen wird nur ihr
+ * Stück der Liste, denn dahinter können schon ältere Seiten hängen.
+ */
+function unveraendert(alt: readonly CupVerlaufEintrag[] | null, neu: VerlaufSeite): boolean {
+  if (!alt || (alt.length > neu.runden.length && neu.weiter === null)) return false;
+  return JSON.stringify(alt.slice(0, neu.runden.length)) === JSON.stringify(neu.runden);
+}
 
 /**
  * „Dein Verlauf": alle eigenen Cup-Runden, neueste zuerst, nach Tagen (Tom,
@@ -18,7 +27,7 @@ const ERST = 5;
  */
 export function CupVerlauf({ stand }: {
   /** Neues Objekt je geladenem Cup-Stand: Der Verlauf lädt mit, sonst fehlt oben die eben gespielte Runde. */
-  stand: unknown;
+  stand: CupStand;
 }): React.JSX.Element {
   const [runden, setRunden] = useState<readonly CupVerlaufEintrag[] | null>(null);
   const [weiter, setWeiter] = useState<string | null>(null);
@@ -27,6 +36,8 @@ export function CupVerlauf({ stand }: {
   const [laedt, setLaedt] = useState(false);
   /** Nur die jüngste Anfrage darf schreiben: Eine späte alte Seite hinge sonst doppelt an der neuen Liste. */
   const lauf = useRef(0);
+  /** Dasselbe wie `runden`, zum Vergleichen beim Neuladen. */
+  const da = useRef<readonly CupVerlaufEintrag[] | null>(null);
 
   const holen = useCallback((vor?: string) => {
     const nr = ++lauf.current;
@@ -36,7 +47,12 @@ export function CupVerlauf({ stand }: {
       .cupVerlauf(vor)
       .then((v) => {
         if (nr !== lauf.current) return;
-        setRunden((alt) => (vor && alt ? [...alt, ...v.runden] : v.runden));
+        const alt = da.current;
+        // Der Stand lädt auch beim Zurückkommen in die App: Ohne neue Runde bleibt der Verlauf aufgeklappt.
+        if (!vor && unveraendert(alt, v)) return;
+        if (!vor) setOffen(ERST);
+        da.current = vor && alt ? [...alt, ...v.runden] : v.runden;
+        setRunden(da.current);
         setWeiter(v.weiter);
       })
       .catch(() => nr === lauf.current && setFehler(true))
@@ -44,7 +60,6 @@ export function CupVerlauf({ stand }: {
   }, []);
 
   useEffect(() => {
-    setOffen(ERST);
     holen();
     return () => {
       lauf.current++;
@@ -63,7 +78,7 @@ export function CupVerlauf({ stand }: {
   return (
     <section className="cup-abschnitt cup-verlauf">
       <h2 className="cup-h2">{t('cup.verlauf.titel')}</h2>
-      {runden?.length === 0 && <Leer text={t('cup.verlauf.leer')} />}
+      {runden?.length === 0 && <Leer text={t(stand.phase === 'laeuft' ? 'cup.verlauf.leer' : 'cup.vorbei')} />}
       {tage.map((d) => (
         <div key={d.tag} className="cup-verlauf-tag">
           <h3>{cupDatum(d.tag)}</h3>
