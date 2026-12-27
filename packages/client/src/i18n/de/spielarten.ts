@@ -160,7 +160,7 @@ export default {
 
   // Partykiste
   'spielart.partykiste.turnier.name': 'Turnier',
-  'spielart.partykiste.turnier.text': 'Alle Minispiele gemischt, wer verliert, trinkt.',
+  'spielart.partykiste.turnier.text': 'Alle Minispiele gemischt, wer verliert, kassiert.',
   'spielart.partykiste.eskalation.name': 'Eskalation',
   'spielart.partykiste.eskalation.text': 'Die Fragen werden mit jeder Runde schärfer.',
   'spielart.partykiste.themenabend.name': 'Themenabend',

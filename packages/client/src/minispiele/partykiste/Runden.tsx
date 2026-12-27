@@ -735,7 +735,7 @@ function EntwederRunde({ sicht, sitze, sende }: RundenProps): React.JSX.Element 
             {daten.a} <span className="muted">{tz('entweder.oder')}</span> {daten.b}?
           </span>
         }
-        unten={auf ? <span>{zaehlA === zaehlB ? tz('entweder.gleichstand') : tz('entweder.minderheit')}</span> : undefined}
+        unten={auf ? <span>{tz(`entweder.${zaehlA === zaehlB ? 'gleichstand' : 'minderheit'}${sicht.trinkmodus ? '' : 'Ohne'}`)}</span> : undefined}
       />
       <Wahl>
         <button

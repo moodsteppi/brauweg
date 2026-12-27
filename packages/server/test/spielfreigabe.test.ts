@@ -351,7 +351,7 @@ test('Abstimmung: eine Stimme pro Konto und Spiel, nach neuem Abruf erhalten', a
   assert.ok(offen.json().every((g: { meineStimme: boolean }) => !g.meineStimme));
 });
 
-test('alle 12 sichtbaren Bald-Einträge der App sind kontogebunden abstimmbar', async t => {
+test('alle 11 sichtbaren Bald-Einträge der App sind kontogebunden abstimmbar', async t => {
   const s = await setup(); t.after(() => s.close());
   const bald = (await spiele(s, 'app')).filter(g => g.availability === 'preview' && g.id !== 'partykiste');
   // 18 seit dem 04.11.2026: Die Vorschau „Drecksau“ ist als DreckBro spielbar geworden.
@@ -367,7 +367,8 @@ test('alle 12 sichtbaren Bald-Einträge der App sind kontogebunden abstimmbar', 
   // 10 seit dem 05.12.2026: Mau-Mau hat ein Modul (Tom).
   // 11 seit dem 06.12.2026: Das Kartrennen steht in der App auf „Bald“ (registry.ts, FREIGABE).
   // 12 seit dem 08.12.2026: BroLegends steht in der App auf „Bald“ (registry.ts, FREIGABE).
-  assert.equal(bald.length, 12);
+  // 11 seit dem 27.12.2026: Poker gibt es in der App nicht mehr (Tom).
+  assert.equal(bald.length, 11);
   for (const spiel of bald) {
     assert.equal(spiel.abstimmbar, true, spiel.id);
     const res = await s.app.inject({ method: 'POST', url: `/api/games/${spiel.id}/vote`, headers: s.anna('app') });

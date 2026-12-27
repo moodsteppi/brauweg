@@ -1,6 +1,7 @@
 import { StrictMode, Suspense, lazy } from 'react';
 import { createRoot } from 'react-dom/client';
 
+import { Altersabfrage } from './Altersabfrage';
 import { App } from './App';
 import { api } from './api';
 import { merkeHerkunft } from './herkunft';
@@ -308,16 +309,21 @@ const werkzeug = devCup ? (
 createRoot(root).render(
   <StrictMode>
     <Schirmschutz>
+    {/* Vor allem, was die Webseite zeigt — nur nicht vor den Werkzeugen und Proben. */}
+    {werkzeug ? (
+      <Suspense fallback={<p className="muted">Werkzeug wird geladen…</p>}>{werkzeug}</Suspense>
+    ) : (
+    <Altersabfrage>
     {window.location.pathname === '/tanks-online' ? (<Suspense fallback={<p>{tf('app.laedtSpiel', { spiel: 'BroTanks Online' })}</p>}><TanksOnline /></Suspense>) : window.location.pathname === '/ice-clash' ? (<Suspense fallback={<p>{t('app.laedtEisscholle')}</p>}><IceClash /></Suspense>) : window.location.pathname === '/schuhkarton' ? (<Suspense fallback={<p>{tf('app.laedtSpiel', { spiel: t('schuhkarton.titel') })}</p>}><Schuhkarton /></Suspense>) : window.location.pathname === '/broremote' ? (
       <Suspense fallback={<p className="muted">{tf('app.laedtSpiel', { spiel: 'BroRemote' })}</p>}><BroRemote /></Suspense>
-    ) : werkzeug ? (
-      <Suspense fallback={<p className="muted">Werkzeug wird geladen…</p>}>{werkzeug}</Suspense>
     ) : (
       <>
         <App />
         <FeedbackWidget />
         <EinwilligungsBanner />
       </>
+    )}
+    </Altersabfrage>
     )}
     </Schirmschutz>
   </StrictMode>,

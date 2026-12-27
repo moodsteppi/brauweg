@@ -31,14 +31,15 @@ import {
   setSeatColor,
   setTableBotLevel,
   setzeTischregeln,
+  tableRules,
   sitzfarbWuensche,
   tableBotLevel,
   tableWithSeats,
 } from '../tables/service.js';
 import {
-  APP_INHALT_WIE_WEB,
-  type AppInhalt,
   appRegeln,
+  appZaehmt,
+  taugtFuerApp,
   plattformErlaubt,
   requireModule,
 } from '../games/registry.js';
@@ -404,7 +405,8 @@ export interface GatewayOptions {
   readonly lookupSession?: (token: string | undefined) => Promise<SessionInfo | null>;
   /**
    * Herkuenfte der App (`APP_ORIGINS` in http/app.ts). Nur damit weiss der
-   * Gateway, welche Verbindung aus der App kommt — fuer `appInhalt`.
+   * Gateway, welche Verbindung aus der App kommt — die
+   * App ist jugendfrei (`APP_JUGENDFREI` in games/registry.ts).
    */
   readonly appOrigins?: readonly string[];
   readonly iosOrigin?: string;
@@ -420,12 +422,6 @@ export interface GatewayOptions {
    * niemand Admin, und `vertreten` wird abgewiesen.
    */
   readonly admins?: Pick<AdminListe, 'istAdmin'>;
-  /**
-   * Rueckweg fuer die App (`AppInhalt` in games/registry.ts): Stellt jemand
-   * aus der App die Regeln eines wartenden Tisches um, wird der Regelsatz
-   * gezaehmt. Vorgabe: App = Web.
-   */
-  readonly appInhalt?: AppInhalt;
   /**
    * Push-Mitteilungen (push/anlaesse.ts): Der Gateway meldet, wenn eine
    * Partie anlaeuft — nur er startet sie (`ensureStarted`).
@@ -454,7 +450,6 @@ export class Gateway {
   private readonly appOrigins: readonly string[];
   private readonly hausspielerTarnen: HausspielerTarnung;
   private readonly admins: GatewayOptions['admins'];
-  private readonly appInhalt: AppInhalt;
   private readonly push: GatewayOptions['push'];
   private readonly funkUhr: () => number;
 
@@ -470,7 +465,6 @@ export class Gateway {
     const tarnung = options.hausspielerTarnen;
     this.hausspielerTarnen =
       typeof tarnung === 'object' ? tarnung : { web: tarnung === true, ios: tarnung === true };
-    this.appInhalt = options.appInhalt ?? APP_INHALT_WIE_WEB;
     this.admins = options.admins;
     this.push = options.push;
     this.funkUhr = options.funkUhr ?? Date.now;
@@ -833,6 +827,11 @@ export class Gateway {
     // Mindestversion wird beim Beitritt erzwungen, nicht mitten in der Partie.
     const module = requireModule(table.gameId);
     if (!plattformErlaubt(table.gameId, connection.ausIos ? 'app' : connection.ausApp ? 'android' : 'web')) throw forbidden('gameNotPlayable');
+    // Hier und nicht nur beim Beitritt: Wer schon sitzt (auf der Webseite
+    // hingesetzt, dann die App geoeffnet) kaeme sonst doch vor den Trinkmodus.
+    if (connection.ausApp && appZaehmt(table.gameId) && !taugtFuerApp(table.gameId, await tableRules(this.db, table.id))) {
+      throw conflict('tischNichtInDerApp');
+    }
     const expected = module.protocolVersion;
     if (!moduleVersionAccepted(message.moduleVersion, expected)) {
       send(connection.socket, errorMessage('clientTooOld'));
@@ -1211,7 +1210,7 @@ export class Gateway {
     config: Record<string, unknown>,
   ): Promise<void> {
     const regeln = connection.ausApp
-      ? appRegeln((await tableWithSeats(this.db, tableId)).table.gameId, config, this.appInhalt)
+      ? appRegeln((await tableWithSeats(this.db, tableId)).table.gameId, config)
       : config;
     await setzeTischregeln(this.db, tableId, regeln, connection.accountId);
     await this.broadcast(tableId);

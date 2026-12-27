@@ -28,7 +28,7 @@ export const ENTWEDER_ODER: readonly EntwederOder[] = [
   { id: 'e017', a: 'Cola', b: 'Fanta' },
   { id: 'e018', a: 'Chips', b: 'Popcorn' },
   { id: 'e019', a: 'Wandern', b: 'Schwimmen' },
-  { id: 'e020', a: 'Wein', b: 'Bier' },
+  { id: 'e020', haerte: 2, a: 'Wein', b: 'Bier' },
   { id: 'e021', a: 'Handschrift', b: 'Tippen' },
   { id: 'e022', a: 'Serie', b: 'Film' },
   { id: 'e023', a: 'Musik laut', b: 'Musik leise' },

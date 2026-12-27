@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, type Shop, type Truhen } from '../../api';
 import { probeKonto } from '../probe-konto';
 import { probeTagesmarkt } from '../probe-tagesmarkt';
+import { setzeNichtHier } from '../../umfang';
 import { ShopNeu, type ShopZiel } from './ShopNeu';
 
 vi.mock('../Aufgaben', () => ({ FundBlatt: ({ fund }: { fund: { coins: number } }) => <div role="dialog" aria-label="Truhenfund">{fund.coins} Münzen</div> }));
@@ -43,7 +44,7 @@ beforeEach(() => {
   vi.spyOn(api, 'buyAngebot').mockResolvedValue({ angebotId: 'paket-winter', waehrung: 'gems', bezahlt: 129, stuecke: [], muenzen: 500, stand: STAND });
   vi.spyOn(api, 'startgeschenk').mockResolvedValue({ gems: 50, stand: STAND });
 });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+afterEach(() => { cleanup(); setzeNichtHier(null); vi.restoreAllMocks(); });
 const zeige = (ziel: ShopZiel = { spiel: 'alle' }) =>
   render(<ShopNeu me={probeKonto({ coins: 5000, gems: 400 })} ziel={ziel} onGuthaben={vi.fn()} onSammlung={vi.fn()} />);
 
@@ -105,6 +106,18 @@ describe('Gemeinsame Angebotsseite', () => {
     fireEvent.click(within(document.getElementById(`markt-${angebot.id}`)!).getByRole('button'));
     fireEvent.click(screen.getByRole('button', { name: `${angebot.preis} Münzen zahlen` }));
     await waitFor(() => expect(api.buyItem).toHaveBeenCalledExactlyOnceWith(angebot.artikel!.id, 'coins', m.tag));
+  });
+
+  it('zeigt BroJetons nur, wo es Poker gibt', async () => {
+    zeige();
+    expect(await screen.findByRole('heading', { name: /BroJetons/ })).toBeInTheDocument();
+    cleanup();
+
+    // Der (ältere) Server schickt die Pakete weiter mit, der Laden zeigt sie trotzdem nicht.
+    setzeNichtHier(['easypoker']);
+    zeige();
+    expect(await screen.findByRole('heading', { name: 'Kaminabend' })).toBeInTheDocument();
+    expect(screen.queryByText(/BroJetons|Pokertisch/)).toBeNull();
   });
 
   it('zeigt in der App keine Edelsteine: kein Geschenk, kein Edelsteinpaket, kein Regal', async () => {
