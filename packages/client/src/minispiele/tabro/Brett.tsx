@@ -57,7 +57,7 @@ export function TabroBrett({ sicht: v, zuege, frist, abgebrochen = false, name, 
   /** `aria-disabled` statt `disabled`: Das nähme dem gedrückten Knopf den Fokus, und der Controller landete auf dem „‹" (PadNavigation.tsx). Sperren muss darum der Klick selbst. */
   const sperre = (tu: () => void) => ({ 'aria-disabled': gesperrt || undefined, onClick: () => { if (!gesperrt) tu(); } });
 
-  // Eigenes Endbild statt `fertig`: Einen Sieger gibt es hier nicht, und null hieße dort „Unentschieden".
+  // Eigenes Endbild statt `fertig`: Das Modul nennt hier keinen Sieger, und null hieße dort „Unentschieden". Der Server bucht trotzdem Sieg und Trophäen, darum stehen sie an den Teams.
   if (abgebrochen) {
     return (
       <div className="tab-brett">
@@ -65,6 +65,7 @@ export function TabroBrett({ sicht: v, zuege, frist, abgebrochen = false, name, 
         <section className="tab-sieg ist-mitte" role="status">
           <h2>{t('tabro.abgebrochen')}</h2>
         </section>
+        <Teams v={v} name={name} zuege={[]} onZug={onZug} trophaeen={trophaeen} />
         <div className="tab-fuss">
           <button type="button" className="tab-knopf ist-gold" {...sperre(onEnde)}>{t('tisch.ende.zurLobby')}</button>
         </div>
