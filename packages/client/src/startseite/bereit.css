@@ -1,0 +1,280 @@
+/*
+ * Bereitmelden und Vorschläge in der Lobby (Tom, 27.12.2026).
+ * Eigene Datei, damit startgruppe.css für parallele Arbeiten ruhig bleibt.
+ * Bewegt wird nur mit `transform` und `opacity` — das bleibt auch auf alten
+ * iPhones flüssig.
+ */
+
+/* ---------- Abzeichen am Pinguin ---------- */
+.sg .sg-abzeichen {
+  position: absolute;
+  z-index: 2;
+  /* Mittig über dem Kopf: Seitlich versetzt stand er zwischen zwei Pinguinen, und man las ihn beim falschen. */
+  --zeichen: clamp(26px, calc(var(--h) * 0.22), 48px);
+  left: calc(50% - var(--zeichen) / 2);
+  top: calc(var(--h) * 0.1);
+  width: var(--zeichen);
+  aspect-ratio: 1;
+  pointer-events: none;
+}
+.sg .sg-platz[data-vorschlag] .sg-abzeichen { top: calc(var(--h) * 0.56); } /* Kopf gehört dann der Sprechblase. */
+.sg .sg-abzeichen > svg:not(.sg-funkeln) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.45));
+}
+.sg .sg-abzeichen:not([data-bereit]) { opacity: 0.92; transform: scale(0.82); }
+.sg .sg-abzeichen[data-bereit] { animation: sg-einrasten 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
+.sg .sg-funkeln {
+  position: absolute;
+  inset: -30%;
+  width: 160%;
+  height: 160%;
+  opacity: 0;
+  animation: sg-funkeln 0.9s 0.25s ease-out;
+}
+@keyframes sg-einrasten {
+  from { transform: scale(0.2) rotate(-50deg); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes sg-funkeln {
+  0% { opacity: 0; transform: scale(0.5); }
+  40% { opacity: 1; }
+  100% { opacity: 0; transform: scale(1.15); }
+}
+
+/* ---------- warmes Licht unter dem Platz ---------- */
+.sg .sg-platz[data-bereit]::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  left: 50%;
+  bottom: 4px;
+  width: calc(var(--h) * 0.95);
+  height: calc(var(--h) * 0.34);
+  transform: translateX(-50%);
+  background: radial-gradient(closest-side, rgba(255, 205, 90, 0.75), rgba(255, 170, 40, 0.28) 60%, transparent);
+  pointer-events: none;
+  animation: sg-licht 0.5s ease-out;
+}
+.sg [data-allebereit] .sg-platz[data-bereit]::before { animation: sg-puls 0.9s ease-in-out 2; }
+@keyframes sg-licht { from { opacity: 0; } }
+@keyframes sg-puls { 50% { opacity: 0.55; transform: translateX(-50%) scale(1.25); } }
+
+/* „Alle bereit!“ über der Bühne, solange der Countdown läuft. */
+.sg .sg-allebereit {
+  position: absolute;
+  z-index: 3;
+  top: 108px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: 4px 18px 6px;
+  border-radius: 10px;
+  border: 1.5px solid #8a5a12;
+  background: linear-gradient(180deg, #ffe27a, #f5c02e 55%, #e29a12);
+  color: #3a2208;
+  font: 400 19px var(--sg-anz);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  animation: sg-banner-rein 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+@keyframes sg-banner-rein { from { transform: translateX(-50%) scale(0.4); opacity: 0; } }
+
+/* Namen: so breit, wie der Platz hergibt, statt fest 120 px (am PC war „Toms Claude …“ abgeschnitten). */
+.sg .sg-platz .sg-name { max-width: var(--namebreite, 120px); }
+
+/* ---------- Knopf ---------- */
+/* „Bereit!“: dunkle Schrift auf Gold. Vorher hellgrün auf Gold, mit grünen
+   Ecken vom Knopf darunter, die um die schmalere Holzplatte herausschauten. */
+.sg .sg-unten .sg-spielen[data-bereit] {
+  border-image: none;
+  border: 2px solid #8a5a12;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #ffe58a, #f5c02e 55%, #dd9410);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 4px 10px rgba(0, 0, 0, 0.4);
+  color: #3a2208;
+  text-shadow: none;
+}
+.sg .sg-unten .sg-spielen[data-bereit] :is(strong, small, em) { color: #3a2208; text-shadow: none; }
+.sg .sg-unten .sg-spielen strong .sg-haken {
+  width: 30px;
+  height: 30px;
+  margin-left: 8px;
+  vertical-align: -6px;
+}
+
+/* ---------- Sprechblase ---------- */
+.sg .sg-blase {
+  position: absolute;
+  z-index: 3;
+  transform: translate(-50%, -100%);
+  width: 52px;
+  height: 46px;
+  padding: 3px;
+  border-radius: 14px;
+  border: 2px solid #8a5a12;
+  background: #fff6e3;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
+  animation: sg-blase-rein 0.35s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+.sg .sg-blase::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -8px;
+  width: 11px;
+  height: 11px;
+  transform: translateX(-50%) rotate(45deg);
+  background: #fff6e3;
+  border-right: 2px solid #8a5a12;
+  border-bottom: 2px solid #8a5a12;
+}
+.sg .sg-blase img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 9px; }
+.sg .sg-blase[data-hindernis] { border-color: #c0392b; }
+@keyframes sg-blase-rein { from { transform: translate(-50%, -80%) scale(0.3); opacity: 0; } }
+
+/* ---------- Vorschlagsfenster ---------- */
+.sg .sg-vorschlag-schleier { display: flex; align-items: center; justify-content: center; padding: 16px; }
+.sg .sg-vorschlag-fenster {
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 24rem);
+  max-height: min(100%, 38rem);
+  border-radius: 18px;
+  border: 2px solid var(--sg-gold);
+  background: linear-gradient(180deg, #6b4428, #2e1d10);
+  color: var(--sg-text);
+  box-shadow: 0 16px 34px rgba(0, 0, 0, 0.6);
+}
+.sg .sg-vorschlag-fenster header { flex: none; padding: 12px 14px 8px; text-align: center; }
+.sg .sg-vorschlag-fenster header img { width: 100%; height: clamp(64px, 14dvh, 120px); object-fit: cover; border-radius: 12px; }
+.sg .sg-vorschlag-fenster h2 { margin: 8px 0 0; font: 400 19px var(--sg-anz); overflow-wrap: anywhere; }
+.sg .sg-vorschlag-fenster header p { margin: 6px 0 0; color: #ffb4a8; font: 800 13px var(--sg-txt); }
+.sg .sg-vorschlag-rolle { position: relative; flex: 1 1 auto; min-height: 0; display: flex; }
+.sg .sg-vorschlag-liste { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 14px 6px; }
+/* Weicher Verlauf: Es kommen noch Regeln. */
+.sg .sg-vorschlag-rolle[data-mehr]::after {
+  content: '';
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  bottom: 0;
+  height: 36px;
+  background: linear-gradient(transparent, #3b2414);
+  pointer-events: none;
+}
+.sg .sg-vorschlag-liste dl { margin: 0; }
+.sg .sg-vorschlag-liste dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 8px;
+  border-bottom: 1px solid rgba(255, 246, 227, 0.14);
+  font: 700 13px var(--sg-txt);
+}
+.sg .sg-vorschlag-liste dd { margin: 0; flex: none; text-align: right; color: var(--sg-leise); }
+.sg .sg-vorschlag-liste dl > div[data-abweichend] { background: rgba(245, 192, 46, 0.2); border-radius: 8px; }
+.sg .sg-vorschlag-liste dl > div[data-abweichend] dd { color: var(--sg-gold-hell); font-weight: 900; }
+.sg .sg-vorschlag-fenster footer { flex: none; display: flex; gap: 8px; padding: 10px 14px 12px; }
+.sg .sg-vorschlag-fenster footer button { flex: 1; }
+.sg .sg-uebernehmen { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.sg .sg-uebernehmen .sg-haken { width: 28px; height: 28px; }
+
+/* ---------- Code-Kästen (Einladen, Freunde) ---------- */
+.sg .sg-codekasten {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1.5px solid #c9973e;
+  background: linear-gradient(180deg, #5a3a22, #2e1d10);
+}
+.sg .sg-codekasten strong { font: 400 17px var(--sg-anz); }
+.sg .sg-codekasten .sg-code-eingabe { margin: 0; }
+.sg .sg-eigencode { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.sg .sg-eigencode output { flex: 1; font: 900 22px var(--sg-txt); letter-spacing: 0.08em; color: var(--sg-gold-hell); user-select: all; -webkit-user-select: all; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sg :is(.sg-abzeichen, .sg-blase, .sg-allebereit, .sg-platz::before) { animation: none !important; }
+  .sg .sg-funkeln { display: none; }
+}
+
+/*
+ * Die Lobby darf sich nicht verschieben lassen (27.12.2026): Am PC reicht das
+ * Raumbild (`.sg-regalbuehne::before`, 3440 px) über die Spalte hinaus. Mit
+ * `overflow: hidden` darüber blieb die Seite per Fokus oder `scrollIntoView`
+ * trotzdem rollbar und stand dann 430 px nach links versetzt. `clip` rollt nie.
+ */
+html.hub-breit:not(.tablet) .sg { overflow-x: clip; }
+.hb .hb-reiterplatz.is-start { overflow: clip; }
+/* Am PC steht die Zeile in einer schmalen Spalte und brach sonst dreimal um. */
+.sg .sg-status > span { white-space: nowrap; }
+
+/* ---------- Meldungen als Sprechblase (Entwurf 3) ---------- */
+/* Gleiche Farben wie die Vorschlagsblase: Beide sollen aus einem Guss sein. */
+.sg .sg-sprech,
+.sg .sg-meldungen .sg-meldung {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px 8px 10px;
+  border: 3px solid #8a5a12;
+  border-radius: 24px;
+  background: #fff6e3;
+  color: #3a2208;
+  text-shadow: none;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.5);
+  font: 800 15px/1.3 var(--sg-txt);
+}
+.sg .sg-meldungen { align-items: center; }
+.sg .sg-meldungen .sg-meldung { max-width: min(100%, 21rem); }
+.sg .sg-meldung > span {
+  min-width: 0;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+.sg .sg-meldung[data-link] > span { -webkit-line-clamp: unset; }
+.sg .sg-sprech-zeichen { flex: none; width: 34px; height: 34px; }
+.sg .sg-sprech {
+  position: absolute;
+  z-index: 6;
+  box-sizing: border-box;
+  transform: translateY(-100%);
+  transform-origin: var(--spitze) calc(100% + 16px);
+  pointer-events: none;
+  animation: sg-plopp 0.4s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+.sg .sg-sprech::before,
+.sg .sg-sprech::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: calc(var(--spitze) - 12px);
+  width: 24px;
+  height: 19px;
+  background: #8a5a12;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+.sg .sg-sprech::after {
+  left: calc(var(--spitze) - 8px);
+  width: 16px;
+  height: 14px;
+  margin-top: -1px;
+  background: #fff6e3;
+}
+.sg .sg-sprech-text { flex: 1; min-width: 0; }
+.sg .sg-sprech-text > * { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sg .sg-sprech-text > strong { font: 400 20px/1.2 var(--sg-anz); }
+.sg .sg-sprech-text > span { font-size: 15px; }
+@keyframes sg-plopp { from { transform: translateY(-100%) scale(0.2); opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .sg .sg-sprech, .sg .sg-meldungen .sg-meldung { animation: none !important; }
+}
+.sg .sg-sprech[data-eng]::before, .sg .sg-sprech[data-eng]::after { display: none; }

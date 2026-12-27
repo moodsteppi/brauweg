@@ -435,6 +435,13 @@
       "when": 1797192000000,
       "tag": "0062_herkunft_direktkonten",
       "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1797278400000,
+      "tag": "0063_freundescode",
+      "breakpoints": true
     }
   ]
 }

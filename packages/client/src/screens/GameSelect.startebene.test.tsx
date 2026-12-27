@@ -8,7 +8,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
  * zwischen beiden am echten Hub, nicht der Rückruf für sich.
  */
 
-const a = vi.hoisted(() => ({ me: vi.fn(), kalender: vi.fn() }));
+const a = vi.hoisted(() => {
+  const probe = { art: 'probe', abruf: null as unknown, neu: () => {}, setze: () => {} };
+  return { me: vi.fn(), kalender: vi.fn(), probe, gruppe: probe };
+});
 
 vi.mock('../api', async () => {
   const echt = await vi.importActual<typeof import('../api')>('../api');
@@ -24,7 +27,7 @@ vi.mock('../startseite/schalter', async () => {
 });
 vi.mock('../startseite/echteGruppe', async () => {
   const echt = await vi.importActual<typeof import('../startseite/echteGruppe')>('../startseite/echteGruppe');
-  return { ...echt, useEchteGruppe: () => ({ art: 'probe', abruf: null, neu: vi.fn(), setze: vi.fn() }) };
+  return { ...echt, useEchteGruppe: () => a.gruppe };
 });
 
 import type { ActiveTable, KalenderSicht, Me } from '../api';
@@ -78,6 +81,7 @@ const wiederDa = (): Promise<void> => act(async () => { document.dispatchEvent(n
 beforeEach(() => {
   a.me.mockResolvedValue(KONTO);
   a.kalender.mockRejectedValue(new Error('kein Kalender'));
+  a.gruppe = a.probe;
 });
 afterEach(() => {
   cleanup();
@@ -133,6 +137,36 @@ describe('Frage „Zurück an den Tisch?“ über den Blättern der neuen Starts
     expect(blattMit('Adventskalender')).toBeNull();
     expect(frage()).toBeInTheDocument();
   });
+
+  it('wartet hinter dem Vorschlag eines Mitglieds, und Escape schließt ihn beim ersten Druck', async () => {
+    const mitglied = { bereit: false, online: true, emote: null, skin: null };
+    a.gruppe = {
+      ...a.probe,
+      art: 'da',
+      abruf: {
+        gruppe: {
+          id: 'g1', code: 'AB2CD', ich: 'k1', fuehrt: 'k1', modus: { spiel: 'skat', art: null }, auffuellen: 'bots', countdownRest: null, tisch: null, suche: null,
+          mitglieder: [
+            { ...mitglied, id: 'k1', name: 'Eisvogel' },
+            { ...mitglied, id: 'k2', name: 'Tom', vorschlag: { nr: 3, spiel: 'doppelkopf', art: null, auffuellen: 'online' } },
+          ],
+        },
+        einladungen: [],
+        freunde: [],
+      },
+    };
+    await zeige();
+    await spaeterAntworten();
+    fireEvent.click(await screen.findByLabelText(/^Tom schlägt .* vor$/, { selector: 'button' }, GEDULD));
+    const fenster = (): HTMLElement | null => document.querySelector('.sg-vorschlag-fenster');
+    expect(fenster()).toBeInTheDocument();
+    await wiederDa();
+    expect(frage()).toBeNull();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(fenster()).toBeNull();
+    expect(frage()).toBeInTheDocument();
+  });
+
   it('wartet hinter der Tagestür, die beim ersten Besuch am Tag von selbst aufgeht', async () => {
     a.kalender.mockResolvedValue(KALENDER);
     let antworten: (konto: Me) => void = () => {};

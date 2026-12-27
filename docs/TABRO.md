@@ -1,8 +1,17 @@
 # Tabro — Begriffe umschreiben
 
 Arbeitstitel und Kennung `tabro`. Erste Fassung vom 27.12.2026, gedacht für
-das App-Update 1.4 vor dem Neujahrscup. Zwei Teams, 4–12 Leute, jeder am
-eigenen Handy im selben Raum (oder am Telefon — geredet wird außerhalb der App).
+das App-Update 1.4 vor dem Neujahrscup. Zwei Teams, 4–12 Leute, die zusammen in
+einem Raum sitzen; geredet wird außerhalb der App.
+
+## Zwei Wege
+
+Beide stehen auf der Spielseite gleichwertig nebeneinander (Tom, 27.12.2026):
+
+- **Ein Handy für alle:** Ein Gerät geht herum. Kein Tisch, kein Code, kein
+  Server. Siehe „Ein Handy für alle" unten.
+- **Jeder mit seinem Handy:** der Tisch über den Server. Jeder Bildschirm sagt
+  in einem Satz, was diese Person gerade tut: erklären, raten, aufpassen, warten.
 
 ## Der Name
 
@@ -32,6 +41,31 @@ Prinzip ist eine Marke und kommt in keinem sichtbaren Text vor.
 - **Ende:** Mehr Punkte gewinnen, das ganze Team teilt sich Platz 1.
   Gleichstand bleibt ein Unentschieden.
 
+## Ein Handy für alle
+
+`packages/client/src/minispiele/tabro/`: `geraet-partie.ts` (reine Funktionen),
+`Geraet.tsx` (Bildschirm und Uhr), `GeraetSeite.tsx` (Adresse `/tabro`).
+
+- **Regeln, Punkte und Karten kommen aus dem Modul**, der Client rechnet es aus
+  der Quelle mit (`vite.config.ts`, wie Kegeln). Nur für diesen Weg gibt es
+  dort `korrigiere`, `revanche` und feste `teams` in `erzeugePartie`; am Tisch
+  sind sie über keine Aktion erreichbar.
+- **Ohne Anmeldung:** `/tabro` liegt vor der Anmeldung, der Link steht auf der
+  Anmeldeseite, sobald `/api/games` Tabro als spielbar nennt. Die letzte Antwort
+  merkt sich das Gerät, damit es ohne Netz geht (`geraet-freigabe.ts`). In der
+  App liegt alles im Paket. Im Browser muss die Seite einmal geladen sein, einen
+  Service Worker gibt es nicht.
+- **Ein Team ohne Namen hat einen Sitz**, mit Namen je Person einen. So geht das
+  Modul reihum, und das Handy nennt den Nächsten.
+- **Die Karte** wird erst nach „Los!" gezeichnet. App im Hintergrund,
+  Bildschirmsperre, Neuladen: Die Uhr steht, die Karte ist zu, die Partie liegt
+  in `localStorage` (`brauweg.tabro.geraet`). Wer `Lauf` oder `TabroPartie`
+  umbaut, zählt dort `FASSUNG` hoch.
+- **Zugabschluss:** Jedes Ergebnis lässt sich ändern, der Zug wird ganz neu
+  gerechnet. Der Sieger steht erst danach fest.
+- **Keine Cup-Punkte, Trophäen, Münzen und XP:** Der Server erfährt von der
+  Partie nichts. Das steht auf der Spielseite und in der Aufstellung.
+
 ## Wer was sieht
 
 Die Karte steht nur in der Sicht des Erklärers und des Teams, das zuhört
@@ -47,7 +81,7 @@ weniger als zwei Menschen, steht das sichtbar am Tisch, gesperrt wird nichts.
 Ein Team ganz ohne Menschen setzt aus; dann gibt es keinen Sieger und alle
 stehen auf Platz 1 — sonst gewönne, wer allein gegen Bots „Erraten" durchtippt.
 
-Deshalb gibt es im Einstieg nur „Mit Freunden", kein Quick-Play und kein „Gegen
+Deshalb gibt es im Einstieg nur die zwei Wege, kein Quick-Play und kein „Gegen
 Bots" (`NUR_FREUNDE` in `Lobby.tsx`, `OHNE_SCHNELLSPIEL` in `registry.ts`).
 Der Wartebereich startet ab vier Besetzten ohne Auffüllen.
 
@@ -88,8 +122,8 @@ steht nicht im Boost-Plan.
 
 ## Ansehen ohne Anmeldung
 
-`/probe/tabro?fall=erklaeren|waechter|rater|aufstellung|bereit|warten|ende` zeigt
-das echte Brett mit festen Ständen.
+`/probe/tabro?fall=einstieg|erklaeren|waechter|rater|aufstellung|bereit|warten|ende` zeigt
+das echte Brett mit festen Ständen. `/tabro` ist der Weg mit einem Handy, ganz spielbar.
 
 ## Offen
 

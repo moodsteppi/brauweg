@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 
 import { STUFEN_SPIELE, vorgabeStufe } from '../bot-stufen';
 import { ApiError, api, type GameDefaults } from '../api';
@@ -23,6 +23,7 @@ import { useSpezialModi } from '../minispiele/brochess/SpezialModi';
 import { EinzelKarte, SpielartKarten, SuchWarten, quickplayUnter, spielartName } from '../spielarten/SpielartKarten';
 import { useSchnellsuche } from '../spielarten/useSchnellsuche';
 import { useSpielarten } from '../spielarten/useSpielarten';
+import { geraetFrei } from '../minispiele/tabro/geraet-freigabe';
 
 /**
  * Der Spieleinstieg der Lobby-Spiele (Doppelkopf, Skat, Zauberer, Cambio,
@@ -161,6 +162,9 @@ function fussnote(gameId: string, visibility: Sichtbarkeit): string {
  */
 const NUR_FREUNDE: ReadonlySet<string> = new Set(['tabro']);
 
+/* `lazy`: bringt das Spielmodul mit allen Karten mit, das braucht nur dieser Weg. */
+const TabroGeraet = lazy(() => import('../minispiele/tabro/Geraet').then((m) => ({ default: m.TabroGeraet })));
+
 /** Boolesche Regeln und die Blattwahl — das, was das Regelblatt umschaltet. */
 function schalter(config: Record<string, unknown>): [string, unknown][] {
   return Object.entries(config).filter(([key, value]) => typeof value === 'boolean' || (key === 'deck' && typeof value === 'string'));
@@ -184,7 +188,16 @@ export function Lobby({
   const [config, setConfig] = useState<Record<string, unknown> | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [regelnOffen, setRegelnOffen] = useState(false);
-  const [ansicht, setAnsicht] = useState<'start' | 'freunde' | 'bot'>('start');
+  const [ansicht, setAnsicht] = useState<'start' | 'freunde' | 'bot' | 'geraet'>('start');
+  // Eigene Adresse, solange am Gerät gespielt wird: Neuladen landet so wieder in der Partie (main.tsx, `/tabro`).
+  const amGeraet = ansicht === 'geraet';
+  useEffect(() => {
+    if (!amGeraet) return;
+    const vorher = window.location.pathname + window.location.search;
+    window.history.replaceState(null, '', '/tabro');
+    void geraetFrei(); // merkt die Freigabe fürs Spielen ohne Netz
+    return () => window.history.replaceState(null, '', vorher);
+  }, [amGeraet]);
 
   const istSchach = gameId === 'brochess';
   /**
@@ -514,6 +527,8 @@ export function Lobby({
     );
   }
 
+  if (amGeraet) return <Suspense fallback={null}><TabroGeraet onZurueck={() => setAnsicht('start')} /></Suspense>;
+
   const unterQuick = quickplayUnter(gameId, art);
   return (
     <SpielRahmen
@@ -525,11 +540,7 @@ export function Lobby({
       uebersicht={gameId}
       fuss={
         <>
-          {NUR_FREUNDE.has(gameId) ? (
-            <button type="button" className="hb-kn is-gold is-haupt is-breit" data-einstieg="freunde" onClick={() => oeffneFreunde(false)}>
-              {t('einstieg.freunde')}
-            </button>
-          ) : (<>
+          {!NUR_FREUNDE.has(gameId) && (<>
           <button
             type="button"
             className="hb-kn is-gold is-haupt is-breit spe-kn-unter"
@@ -586,7 +597,25 @@ export function Lobby({
             onWahl={wahl.waehle}
           />
         </SpielAbschnitt>
-      ) : wahl.spielarten !== null && (gameId === 'brobluff' || gameId === 'dreckbro' || gameId === 'tabro') ? (
+      ) : wahl.spielarten !== null && gameId === 'tabro' ? (
+        <>
+          <p className="spe-text">{t('einstieg.kurz.tabro')}</p>
+          <SpielAbschnitt titel={t('tabro.weg.frage')}>
+            <div className="spe-wege">
+              <button type="button" data-einstieg="geraet" onClick={() => setAnsicht('geraet')}>
+                <svg viewBox="0 0 64 48" aria-hidden="true"><rect x="22" y="4" width="20" height="40" rx="4" /><path d="M29 38h6M50 17l7 7-7 7M14 17l-7 7 7 7" /></svg>
+                <strong>{t('tabro.weg.geraet')}</strong>
+                <small>{t('tabro.weg.geraet.text')}</small>
+              </button>
+              <button type="button" data-einstieg="freunde" onClick={() => oeffneFreunde(false)}>
+                <svg viewBox="0 0 64 48" aria-hidden="true"><rect x="3" y="12" width="15" height="28" rx="3" /><rect x="24.5" y="6" width="15" height="28" rx="3" /><rect x="46" y="12" width="15" height="28" rx="3" /><path d="M9 35h3M30.5 29h3M52 35h3" /></svg>
+                <strong>{t('tabro.weg.jeder')}</strong>
+                <small>{t('tabro.weg.jeder.text')}</small>
+              </button>
+            </div>
+          </SpielAbschnitt>
+        </>
+      ) : wahl.spielarten !== null && (gameId === 'brobluff' || gameId === 'dreckbro') ? (
         <p className="spe-text">{t(`einstieg.kurz.${gameId}`)}</p>
       ) : wahl.spielarten !== null ? (
         <EinzelKarte gameId={gameId} />

@@ -787,6 +787,26 @@ td {
   z-index: 400;
   font-size: 0.82rem;
 }
+/*
+ * An den Kartentischen mit Pause bleibt die Zeile an ihrem Platz im Fluss,
+ * zwischen Filz und eigenem Namen. Die Regel `.doko > *` weiter unten macht
+ * sie naemlich `relative`, und das `bottom` von oben schob sie dadurch als
+ * Balken ueber die gelegten Karten. Eine abgelehnte Pause steht bis zum
+ * naechsten Versuch da, sie darf den Stich nicht verdecken.
+ */
+.doko-error--tisch {
+  bottom: 0;
+  left: 0;
+  transform: none;
+  align-self: center;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0;
+  border-radius: 1rem;
+  text-align: center;
+}
+/* Heller als --danger: Das Rot ist auf dem Holz des Blatts kaum zu lesen. */
+.doko-sheet--pause .error { color: #ffab9f; }
 
 /* Overlays: Pflichtansage, Kartenauswahl */
 .doko-sheet {

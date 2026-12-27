@@ -11,7 +11,8 @@ der Schnittstelle), DreckBro (Pinguine einsauen, 2–5 Spieler, seit dem
 und der **Server rechnet jeden Wurf nach**, siehe `docs/KEGELN.md`),
 **Tabro** (Begriffe umschreiben in zwei Teams, 4–12 Leute, seit dem
 27.12.2026, Arbeitstitel; während erklärt wird, ist `currentActor` null und
-die Minute läuft als `interludeMs`, `docs/TABRO.md`), BroBluff und
+die Minute läuft als `interludeMs`; „Ein Handy für alle" unter `/tabro`
+läuft ohne Server auf dem Gerät, `docs/TABRO.md`), BroBluff und
 Bauernskat (Skat zu zweit mit offener Auslage, seit dem 04.12.2026 für
 Türchen 23 — hält sich an jede Annahme der Schnittstelle, `legalActions` ist
 vollständig). Seit dem 08.12.2026 gibt es dazu **BroLegends** (Pinguin-Duell auf

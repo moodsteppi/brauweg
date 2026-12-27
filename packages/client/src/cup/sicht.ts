@@ -100,6 +100,12 @@ export function cupReiterSichtbar(jetzt: number = Date.now()): boolean {
   return jetzt < CUP_REITER_BIS;
 }
 
+/** Boost des Spiels am heutigen Cup-Tag, 1 ohne und außerhalb der Cup-Tage. */
+export function cupBoostHeute(stand: CupStand | null, spiel: string): number {
+  if (stand?.phase !== 'laeuft') return 1;
+  return stand.plan.find((p) => p.tag === stand.heute)?.boosts.find((b) => b.spiel === spiel)?.faktor ?? 1;
+}
+
 export type LeistenReiter = 'shop' | 'spiele' | 'spielen' | 'cup' | 'blatt' | 'clan';
 
 /**

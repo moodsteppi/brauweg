@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { t } from '../../i18n';
 import { TabroBrett } from '../../minispiele/tabro/Brett';
 import type { TabroSicht, TabroZug } from '../../minispiele/tabro/sicht';
+import { Lobby } from '../../screens/Lobby';
 
 /**
  * Probe unter `/probe/tabro?fall=…`: das ECHTE Brett mit festen Ständen, ohne
@@ -45,6 +46,8 @@ export function ProbeTabro(): React.JSX.Element {
   const [fall, setFall] = useState(() => new URLSearchParams(window.location.search).get('fall') ?? 'erklaeren');
   const [frist] = useState(() => Date.now() + 47_000);
   const [gesendet, setGesendet] = useState('');
+  // Die Spielseite mit den zwei Wegen; „Ein Handy für alle" ist hier ganz spielbar.
+  if (fall === 'einstieg') return <Lobby gameId="tabro" onEnter={() => undefined} onBack={() => setFall('erklaeren')} />;
   const f = FAELLE[fall] ?? FAELLE.erklaeren!;
   return (
     <main className="tab-tisch">
@@ -52,7 +55,7 @@ export function ProbeTabro(): React.JSX.Element {
         <span />
         <div><h1>{t('game.tabro')}</h1><small>{gesendet || 'Probe'}</small></div>
         <select value={fall} onChange={(e) => setFall(e.target.value)} aria-label="Fall">
-          {Object.keys(FAELLE).map((k) => <option key={k}>{k}</option>)}
+          {['einstieg', ...Object.keys(FAELLE)].map((k) => <option key={k}>{k}</option>)}
         </select>
       </header>
       <TabroBrett key={fall} sicht={f.sicht} zuege={f.zuege} frist={f.sicht.phase === 'erklaeren' || f.sicht.phase === 'bereit' ? frist : null}

@@ -10,6 +10,11 @@ export function TabroRegelwerk(): React.JSX.Element {
         <li>{t('tabro.regel.ablauf.2')}</li>
         <li>{t('tabro.regel.ablauf.3')}</li>
       </ul>
+      <h3>{t('tabro.regel.wege')}</h3>
+      <ul>
+        <li>{t('tabro.regel.wege.1')}</li>
+        <li>{t('tabro.regel.wege.2')}</li>
+      </ul>
       <h3>{t('tabro.regel.punkte')}</h3>
       <ul>
         <li>{t('tabro.regel.punkte.1')}</li>

@@ -437,6 +437,18 @@
   z-index: 20;
   pointer-events: none;
 }
+/* Unter einem offenen Blatt nur noch für Vorleser; zu sehen ist das Abbild darüber. */
+.sg .sg-meldungen[data-verdeckt] {
+  opacity: 0;
+}
+/* Über einem offenen Blatt (70) oder einer Seite (65), so breit wie diese. */
+.sg.sg-portal > .sg-meldungen {
+  position: fixed;
+  top: calc(56px + env(safe-area-inset-top));
+  z-index: 75;
+  max-width: calc(var(--app-breite, 30rem) - 28px);
+  margin: 0 auto;
+}
 :is(.sg, .gg) .sg-meldung {
   display: flex;
   align-items: center;
