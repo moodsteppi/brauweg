@@ -189,3 +189,15 @@
   /* Die Meldung nimmt keine Höhe mehr weg: Sie steht in der Luft zwischen Karte und Knöpfen. */
   .tab-meldung { min-height: 0; height: 0; line-height: 28px; }
 }
+/*
+ * Handy quer (nur im Browser, die Apps halten den Schirm hochkant): Karte
+ * links, Uhr und Knöpfe rechts. Untereinander passte kein verbotenes Wort hin.
+ */
+@media (max-height: 420px) and (orientation: landscape) {
+  .tab-tisch:has(.tab-karte) { max-width: none; }
+  .tab-brett:has(> .tab-karte) { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto 1fr; column-gap: 14px; }
+  .tab-brett > * { min-width: 0; }
+  .tab-brett:has(> .tab-karte) > * { grid-column: 2; }
+  .tab-brett:has(> .tab-karte) > .tab-karte { grid-column: 1; grid-row: 1 / -1; align-self: start; }
+  .tab-brett:has(> .tab-karte) > .tab-stand { display: none; }
+}
