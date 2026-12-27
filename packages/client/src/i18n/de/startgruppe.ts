@@ -72,6 +72,7 @@ export default {
   'sg.meldung.nichtEingeladen': '{name} konnte nicht eingeladen werden',
   'sg.meldung.tischArt': 'Der Tisch ließ sich nicht öffnen. Bitte prüfe die Verbindung und die gewählte Spielart.',
   'sg.meldung.tischVerbindung': 'Der Tisch ließ sich nicht öffnen. Bitte prüfe die Verbindung.',
+  'sg.meldung.nurFuehrungWaehlt': '{spiel} kann nur {name} auswählen, sag kurz Bescheid',
   'sg.meldung.nurFuehrung': 'Starten kann nur, wer die Gruppe führt',
   'sg.meldung.nichtAlleBereit': 'Noch nicht alle bereit: Warte auf {name}',
   'sg.meldung.duBereit': 'Du bist bereit — es geht los, sobald die Gruppe startet',

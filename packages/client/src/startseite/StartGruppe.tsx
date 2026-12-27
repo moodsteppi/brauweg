@@ -17,6 +17,8 @@ import { spielartBild } from '../spielarten/bilder';
 import { PokerModusWahl } from './PokerModusWahl';
 import { MauEinstellungen } from '../minispiele/maumau/Einstellungen';
 import { MINISPIEL_ZEICHEN } from '../minispiele/partykiste/wahl';
+import { CupStern } from '../cup/CupStern';
+import { useCupBoost } from '../cup/useCupBoost';
 import { istNeueSpielart } from '../minispiele/golf/neu/filter';
 import { Abschnitt, artZeichen, Chipwahl, Kachelwahl, Regelkacheln } from './Einstellungsteile';
 import { liesGedaechtnis, merkeRegeln, zuletzt } from './regelgedaechtnis';
@@ -200,6 +202,12 @@ export function modusBild(spiel: string): string {
   return spiel === 'golf' ? '/golf/neu/titel.webp' : bannerFuer(spiel);
 }
 
+/** Die Spielarten, die man heute wählen kann: Golf nur mit den neuen Kursen, sonst alles, was dieser Client kennt. */
+async function waehlbareArten(spiel: string): Promise<readonly Spielart[]> {
+  const { spielarten } = await spielartenApi.liste(spiel);
+  return spiel === 'golf' ? spielarten.filter(istNeueSpielart) : bekannteSpielarten(spiel, spielarten);
+}
+
 /** Wie lange ein Beispiel-Freund braucht, um eine Einladung anzunehmen. */
 const BEITRITT_MS = [1400, 2600] as const;
 
@@ -214,8 +222,18 @@ export function StartGruppe({
   onBock,
   onLernen,
   onGuthaben,
+  vorwahl = null,
+  onVorwahlDa,
 }: {
   me: Me;
+  /**
+   * Ein Spiel, das schon eingestellt sein soll, wenn die Lobby aufgeht (Karten
+   * im Cup-Reiter, Tom, 27.12.2026). Gestartet wird es nicht: Man lädt noch
+   * Freunde ein oder tippt selbst auf „Spielen".
+   */
+  vorwahl?: string | null;
+  /** Die Vorwahl ist angekommen (oder abgelehnt) und soll nicht noch einmal gelten. */
+  onVorwahlDa?: () => void;
   /** Nach Öffnen oder Abkürzen einer Kiste: `/api/me` neu laden (Guthaben, Zahlen). */
   onGuthaben?: () => void;
   /**
@@ -292,9 +310,11 @@ export function StartGruppe({
   // Der Start selbst steht weiter unten (braucht Gruppe und Katalog) — hier nur der Griff dorthin.
   const kalenderStart = useRef<(spiel: string) => void>(onPick);
   const [spieleliste, setSpieleliste] = useState<GameSummary[] | null>(null);
+  /** Die Liste ist beantwortet, auch mit einem Fehler — vorher weiß niemand, ob ein Spiel in die Lobby gehört. */
+  const [listeDa, setListeDa] = useState(false);
   useEffect(() => {
     let aktiv = true;
-    api.games().then(liste => { if (aktiv) setSpieleliste(liste); }).catch(() => undefined);
+    api.games().then(liste => { if (aktiv) setSpieleliste(liste); }).catch(() => undefined).finally(() => { if (aktiv) setListeDa(true); });
     return () => { aktiv = false; };
   }, []);
   const katalog = heimspiele(spieleliste, !!onBock);
@@ -532,6 +552,7 @@ export function StartGruppe({
    * eine Spielart gibt und „Eiland · Klar" nach einem Modus aussah.
    */
   const [artZahl, setArtZahl] = useState<{ spiel: string; zahl: number } | null>(null);
+  const cupBoost = useCupBoost(gewaehlt.spiel, me.cup === true);
   const artSpiel = gewaehlt.ziel ? null : gewaehlt.spiel;
   useEffect(() => {
     if (!artSpiel) return;
@@ -658,8 +679,7 @@ export function StartGruppe({
     setBeschaeftigt(true);
     void (async () => {
       try {
-        const liste = await spielartenApi.liste(spiel);
-        const arten = spiel === 'golf' ? liste.spielarten.filter(istNeueSpielart) : bekannteSpielarten(spiel, liste.spielarten);
+        const arten = await waehlbareArten(spiel);
         const gemerkt = zuletzt(gedaechtnis, spiel, undefined, arten.map((a) => a.id));
         const art = arten.find((a) => a.id === gemerkt?.art) ?? arten[0];
         const wahl: StartWahl = gemerkt && gemerkt.art === art?.id ? gemerkt : { spiel, art: art?.id };
@@ -676,6 +696,41 @@ export function StartGruppe({
       }
     })();
   };
+
+  /*
+   * Vorwahl aus dem Cup-Reiter: das Spiel mit der ersten Spielart des Moduls
+   * und Online-Suche, also dort, wo die meisten warten. Anders als beim
+   * Türchen zählen gemerkte Hausregeln hier nicht — mit ihnen sucht man lange.
+   * Der Regelsatz bleibt offen; beim Start holt ihn `starteGruppe` vom Server.
+   */
+  useEffect(() => {
+    if (!vorwahl || !listeDa || echt.art === 'pruefe' || beschaeftigt) return;
+    onVorwahlDa?.();
+    const option = katalog.find((k) => k.spiel === vorwahl);
+    if (!option || option.ziel) return onPick(vorwahl);
+    // Mitglieder wählen nicht für die Gruppe, sie sagen es dem Chef.
+    if (!ichFuehre) return melde(tf('sg.meldung.nurFuehrungWaehlt', { spiel: option.name, name: fuehrerName }));
+    setBeschaeftigt(true);
+    void (async () => {
+      try {
+        const art = (await waehlbareArten(vorwahl))[0]?.id;
+        if (istEcht) {
+          const stand = await gruppeApi.modus(vorwahl, art ?? null, undefined, 'online');
+          if (echt.abruf) echt.setze({ ...echt.abruf, gruppe: stand });
+          else echt.neu();
+        }
+        const wahl: StartWahl = { spiel: vorwahl, art };
+        try { localStorage.setItem(wahlSchluessel, JSON.stringify(wahl)); } catch { /* Sitzung bleibt spielbar. */ }
+        setModus(wahl);
+        setAuffuellenWahl('online');
+      } catch (e) {
+        melde(e instanceof ApiError ? t(e.problems?.[0]?.messageKey ?? e.messageKey) : t('sg.meldung.wahlNichtGespeichert'));
+      } finally {
+        setBeschaeftigt(false);
+      }
+    })();
+    // Nur eine neue Vorwahl oder das Ende des Ladens löst aus; Gruppe und Katalog kommen im Takt neu.
+  }, [vorwahl, listeDa, echt.art, beschaeftigt]);
 
   const spielen = (): void => {
     if (!ichFuehre) {
@@ -986,6 +1041,11 @@ export function StartGruppe({
           daneben ein kleiner Holzknopf zum Wechseln. Kein eigener Kasten mit Doppelrahmen mehr. */}
       <div className="sg-unten">
         <div className="sg-knoepfe">
+          {cupBoost > 1 && (
+            <p className="sg-cupboost">
+              {t('cup.lobby.boost')} <CupStern faktor={cupBoost} />
+            </p>
+          )}
           <button
             type="button"
             className="sg-spielen"

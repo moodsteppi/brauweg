@@ -67,6 +67,7 @@ export default {
   'sg.meldung.nichtEingeladen': 'Couldn’t invite {name}',
   'sg.meldung.tischArt': 'Couldn’t open the table. Please check your connection and the selected mode.',
   'sg.meldung.tischVerbindung': 'Couldn’t open the table. Please check your connection.',
+  'sg.meldung.nurFuehrungWaehlt': 'Only {name} can pick {spiel}, so give them a nudge',
   'sg.meldung.nurFuehrung': 'Only the party leader can start',
   'sg.meldung.nichtAlleBereit': 'Not everyone is ready: waiting for {name}',
   'sg.meldung.duBereit': 'You’re ready – it starts as soon as the leader does',

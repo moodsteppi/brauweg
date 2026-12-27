@@ -1661,7 +1661,7 @@ export const api = {
     request<CupStand>(`/cup/dev?tag=${encodeURIComponent(tag)}`, { headers: { 'x-dev-passwort': kennwort } }),
   /** Dev-Bereich: eine Testrunde für sich selbst buchen. */
   cupDevRunde: (kennwort: string, runde: { spiel: string; platz: number; gegner: 'bots' | 'menschen'; tag: string }) =>
-    request<{ tag: string; boost: number; pokale: number; plus: number; sitze: number; platz: number }>('/cup/dev/runde', {
+    request<{ tag: string; boost: number; pokale: number; sitze: number; platz: number; plus: number }>('/cup/dev/runde', {
       method: 'POST',
       body: JSON.stringify(runde),
       headers: { 'x-dev-passwort': kennwort },

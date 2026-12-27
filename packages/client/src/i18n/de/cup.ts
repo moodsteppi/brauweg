@@ -35,10 +35,15 @@ const cup: Woerterbuch = {
   'cup.ende.boost': 'Boost ×{f} heute',
   'cup.ende.unterzeile': 'Neujahrscup',
 
-  'cup.heute.titel': 'Heute gezählt',
-  'cup.heute.gezaehlt': '{n} von {von} Runden gezählt',
-  'cup.heute.kurz': '{n} von {von}',
-  'cup.heute.leer': 'Heute noch keine Runde. Je Spiel zählen deine drei besten.',
+  'cup.stand.aria': '{n} von {von} Runden gespielt',
+  'cup.alle.titel': 'Alle Cup-Spiele',
+  'cup.lobby.boost': 'Heute Cup-Boost',
+  'cup.verlauf.titel': 'Dein Verlauf',
+  'cup.verlauf.leer': 'Noch keine Cup-Runde. Nach deiner ersten steht sie hier.',
+  'cup.verlauf.fehler': 'Dein Verlauf ließ sich nicht laden.',
+  'cup.verlauf.boost': 'Boost ×{f}',
+  'cup.verlauf.ersetzt': 'zählt nicht mehr',
+  'cup.verlauf.mehr': 'Mehr anzeigen',
 
   'cup.gast.titel': 'Als Gast nicht in der Rangliste',
   'cup.gast.text': 'Deine Pokale zählen erst mit eigenem Konto. Leg es jetzt an, dann stehst du sofort mit allen gesammelten Pokalen drin.',
@@ -61,9 +66,7 @@ const cup: Woerterbuch = {
   'cup.rangliste.leerVorher': 'Die Rangliste füllt sich ab dem 1. Januar.',
   'cup.rangliste.aria': 'Platz {platz}: {name}, {pokale} Pokale',
 
-  'cup.spiele.titel': 'Deine Spiele im Cup',
   'cup.spiele.platz': 'Platz {platz} von {von}',
-  'cup.spiele.leer': 'Sobald du eine Runde beendest, siehst du hier deinen Platz je Spiel.',
 
   'cup.regeln.titel': 'So gibt es Pokale',
   'cup.regeln.1': 'Je Spiel und Tag zählen deine drei besten Runden. Wer mehr will, spielt andere Spiele.',
