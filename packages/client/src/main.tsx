@@ -247,6 +247,8 @@ const ProbeKegeln = lazy(() => import('./proben/kegeln/ProbeKegeln').then((m) =>
 const IceClash = lazy(() => import('./ice-clash/IceClash'));
 /* `lazy`: three.js und der Regelkern gehoeren nur zu dieser Seite (docs/SCHUHKARTON.md). */
 const Schuhkarton = lazy(() => import('./schuhkarton/Schuhkarton'));
+/* `lazy`: Das Modul mit allen Karten braucht nur, wer Tabro an einem Handy spielt (docs/TABRO.md). */
+const TabroGeraetSeite = lazy(() => import('./minispiele/tabro/GeraetSeite'));
 const BroRemote = lazy(() => import('./broremote/BroRemote').then(m => ({ default: m.BroRemote })));
 
 const SchwimmenProbe = lazy(() => import('./minispiele/schwimmen/Schwimmen'));
@@ -314,7 +316,7 @@ createRoot(root).render(
       <Suspense fallback={<p className="muted">Werkzeug wird geladen…</p>}>{werkzeug}</Suspense>
     ) : (
     <Altersabfrage>
-    {window.location.pathname === '/tanks-online' ? (<Suspense fallback={<p>{tf('app.laedtSpiel', { spiel: 'BroTanks Online' })}</p>}><TanksOnline /></Suspense>) : window.location.pathname === '/ice-clash' ? (<Suspense fallback={<p>{t('app.laedtEisscholle')}</p>}><IceClash /></Suspense>) : window.location.pathname === '/schuhkarton' ? (<Suspense fallback={<p>{tf('app.laedtSpiel', { spiel: t('schuhkarton.titel') })}</p>}><Schuhkarton /></Suspense>) : window.location.pathname === '/broremote' ? (
+    {window.location.pathname === '/tanks-online' ? (<Suspense fallback={<p>{tf('app.laedtSpiel', { spiel: 'BroTanks Online' })}</p>}><TanksOnline /></Suspense>) : window.location.pathname === '/ice-clash' ? (<Suspense fallback={<p>{t('app.laedtEisscholle')}</p>}><IceClash /></Suspense>) : window.location.pathname === '/schuhkarton' ? (<Suspense fallback={<p>{tf('app.laedtSpiel', { spiel: t('schuhkarton.titel') })}</p>}><Schuhkarton /></Suspense>) : /^\/tabro\/?$/.test(window.location.pathname) ? (<Suspense fallback={<p>{tf('app.laedtSpiel', { spiel: t('game.tabro') })}</p>}><TabroGeraetSeite /></Suspense>) : window.location.pathname === '/broremote' ? (
       <Suspense fallback={<p className="muted">{tf('app.laedtSpiel', { spiel: 'BroRemote' })}</p>}><BroRemote /></Suspense>
     ) : (
       <>

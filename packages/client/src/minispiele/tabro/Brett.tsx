@@ -7,8 +7,8 @@ import type { KartenArt, TabroSicht, TabroZug, Team, ZugErgebnis } from './sicht
 import './tabro.css';
 
 /** +2, 0, −1 — mit echtem Minuszeichen, sonst liest sich „-1" als Strich. */
-const vorzeichen = (n: number): string => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
-const teamName = (team: Team): string => t(team === 0 ? 'tabro.team.0' : 'tabro.team.1');
+export const vorzeichen = (n: number): string => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
+export const teamName = (team: Team): string => t(team === 0 ? 'tabro.team.0' : 'tabro.team.1');
 
 /**
  * Das Spielfeld von Tabro ohne Netz: Sicht, erlaubte Züge und Frist kommen
@@ -40,7 +40,7 @@ export function TabroBrett({ sicht: v, zuege, frist, name, onZug, trophaeen, onE
       {v.phase === 'aufstellung' && (
         <>
           <h2 className="tab-frage">{t('tabro.aufstellung')}</h2>
-          <p className="tab-leise">{t('tabro.aufstellung.text')}</p>
+          <p className="tab-leise">{t(v.rolle === 'zuschauer' ? 'tabro.gleich.zuschauer' : kann('los') ? 'tabro.aufstellung.leiter' : 'tabro.aufstellung.text')}</p>
           <Teams v={v} name={name} zuege={zuege} onZug={onZug} />
           <Mangel v={v} />
           <div className="tab-fuss">
@@ -83,11 +83,7 @@ export function TabroBrett({ sicht: v, zuege, frist, name, onZug, trophaeen, onE
           </div>
           <p className="tab-rolle">{v.rolle === 'erklaerer' ? t('tabro.rolle.erklaerer') : tf(`tabro.rolle.${v.rolle}`, { name: erklaerer })}</p>
           {v.karte ? (
-            <article className="tab-karte" key={v.karteNr}>
-              <h2 lang="de">{v.karte.begriff}</h2>
-              <p>{t('tabro.nichtSagen')}</p>
-              <ul lang="de">{v.karte.verboten.map((wort) => <li key={wort}>{wort}</li>)}</ul>
-            </article>
+            <KartenBild karte={v.karte} key={v.karteNr} />
           ) : (
             <div className="tab-raten"><Sprechblase /><strong>{t(v.rolle === 'rater' ? 'tabro.rateLaut' : 'tabro.zuschauen')}</strong></div>
           )}
@@ -106,6 +102,7 @@ export function TabroBrett({ sicht: v, zuege, frist, name, onZug, trophaeen, onE
           <section className="tab-sieg" data-team={v.sieger ?? undefined}>
             <Pokal />
             <h2>{v.sieger === null ? t('tabro.unentschieden') : tf('tabro.gewinnt', { team: teamName(v.sieger) })}</h2>
+            <p className="tab-leise">{t('tabro.ende')}</p>
           </section>
           <Teams v={v} name={name} zuege={[]} onZug={onZug} trophaeen={trophaeen} />
           {v.letzterZug && <Rueckblick zug={v.letzterZug} name={name} />}
@@ -118,12 +115,23 @@ export function TabroBrett({ sicht: v, zuege, frist, name, onZug, trophaeen, onE
   );
 }
 
-function Stand({ v }: { v: TabroSicht }): React.JSX.Element {
+export function KartenBild({ karte }: { karte: NonNullable<TabroSicht['karte']> }): React.JSX.Element {
+  return (
+    <article className="tab-karte">
+      <h2 lang="de">{karte.begriff}</h2>
+      <p>{t('tabro.nichtSagen')}</p>
+      <ul lang="de">{karte.verboten.map((wort) => <li key={wort}>{wort}</li>)}</ul>
+    </article>
+  );
+}
+
+/** Der Punktestand. `team` benennt die Teams um (an einem Handy geben sie sich eigene Namen, und „Dein Team" gibt es dort nicht). */
+export function Stand({ v, team: eigen }: { v: TabroSicht; team?: (team: Team) => string }): React.JSX.Element {
   return (
     <div className="tab-stand">
       {([0, 1] as const).map((team) => (
         <div key={team} data-team={team} data-dran={!v.fertig && v.amTeam === team ? '' : undefined}>
-          <span>{teamName(team)}{v.ich !== null && v.teams[v.ich] === team && <em>{t('tabro.deinTeam')}</em>}</span>
+          <span>{(eigen ?? teamName)(team)}{!eigen && v.ich !== null && v.teams[v.ich] === team && <em>{t('tabro.deinTeam')}</em>}</span>
           <b>{vorzeichen(v.punkte[team]).replace('+', '')}</b>
         </div>
       ))}
@@ -222,7 +230,7 @@ function KartenKnopf({ art, v, onClick }: { art: KartenArt; v: TabroSicht; onCli
 const Tausch = (): React.JSX.Element => (
   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h14l-4-4M20 16H6l4 4" /></svg>
 );
-const Pokal = (): React.JSX.Element => (
+export const Pokal = (): React.JSX.Element => (
   <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M18 8h28v14a14 14 0 0 1-28 0zM18 12H8c0 10 4 14 11 15M46 12h10c0 10-4 14-11 15M32 36v10M20 54h24M24 54c0-5 4-8 8-8s8 3 8 8" /></svg>
 );
 const Sprechblase = (): React.JSX.Element => (

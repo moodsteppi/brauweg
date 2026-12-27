@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { KARTEN, karte, menschenIm, tabro, type TabroPartie } from '../src/index.js';
+import { KARTEN, beendeZug, erzeugePartie, karte, korrigiere, menschenIm, punkte, revanche, tabro, verarbeite, type TabroPartie } from '../src/index.js';
 
 const neu = (seats = 6, rounds = 2, botSeats: number[] = [], seed = 7): TabroPartie =>
   tabro.createParty({ config: {}, seats, rounds, seed, botSeats });
@@ -154,4 +154,42 @@ test('steigt der Erklärer mitten im Zug aus, zählt der Zug und es geht weiter'
   assert.deepEqual(tabro.legalActions(p, weg), []);
   while (!tabro.isFinished(p)) p = p.phase === 'erklaeren' ? tabro.advanceInterlude!(p) : los(p);
   assert.ok(p.verlauf.slice(1).every((z) => z.erklaerer !== weg));
+});
+
+test('ein Handy: feste Teams, ein Platz je Team genügt', () => {
+  let p = erzeugePartie({ saat: 'a', sitze: 2, runden: 1, botSitze: [], teams: [0, 1] });
+  assert.deepEqual(p.teams, [0, 1]);
+  p = verarbeite(p, 0, { art: 'los' });
+  assert.equal(p.teams[p.erklaerer!], p.amTeam);
+});
+
+test('Korrektur: der Zug wird neu gerechnet, auch welches „Weiter" kostet', () => {
+  let p = imZug(neu(6, 1));
+  const team = p.amTeam;
+  for (const art of ['weiter', 'weiter', 'weiter', 'weiter', 'erraten'] as const) p = tabro.act(p, p.erklaerer!, { art, karte: p.karteNr });
+  assert.equal(korrigiere(p, 0, 'erraten'), p, 'im laufenden Zug gibt es nichts zu korrigieren');
+  p = beendeZug(p);
+  assert.deepEqual(p.verlauf.at(-1)!.karten.map((k) => k.wert), [0, 0, 0, -1, 1, 0]);
+  p = korrigiere(p, 0, 'erraten');
+  assert.deepEqual(p.verlauf.at(-1)!.karten.map((k) => k.wert), [1, 0, 0, 0, 1, 0]);
+  assert.equal(punkte(p)[team], 2);
+  // Die letzte Karte: gerade noch erraten, und wieder zurück.
+  p = korrigiere(p, 5, 'erraten');
+  assert.equal(punkte(p)[team], 3);
+  p = korrigiere(p, 5, 'offen');
+  assert.equal(punkte(p)[team], 2);
+  assert.equal(korrigiere(p, 0, 'offen'), p);
+  assert.equal(korrigiere(p, 9, 'erraten'), p);
+});
+
+test('Revanche: gleiche Teams, das andere Team beginnt, erst die ungesehenen Karten', () => {
+  let p = imZug(neu(6, 1));
+  p = tabro.act(p, p.erklaerer!, { art: 'erraten', karte: p.karteNr });
+  p = beendeZug(p);
+  const q = revanche(p, 'neu');
+  assert.deepEqual([q.phase, q.verlauf.length, q.karteNr], ['aufstellung', 0, 0]);
+  assert.deepEqual(q.teams, p.teams);
+  assert.notEqual(q.startTeam, p.startTeam);
+  assert.equal(karte(q), karte(p));
+  assert.equal(new Set(q.stapel).size, KARTEN.length);
 });

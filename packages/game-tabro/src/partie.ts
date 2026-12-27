@@ -72,6 +72,8 @@ export function erzeugePartie(o: {
   sitze: number;
   runden: number;
   botSitze: readonly number[];
+  /** Feste Aufteilung statt Auslosen (Spiel an einem Handy: dort sitzen die Teams schon zusammen). */
+  teams?: readonly Team[];
 }): TabroPartie {
   const startTeam: Team = ganzzahl(baueZufall(`${o.saat}|start`), 2) === 0 ? 0 : 1;
   return {
@@ -80,7 +82,7 @@ export function erzeugePartie(o: {
     runden: o.runden,
     botSitze: o.botSitze,
     ausgestiegen: [],
-    teams: teile(o.saat, 0, o.sitze, o.botSitze),
+    teams: o.teams ?? teile(o.saat, 0, o.sitze, o.botSitze),
     mischungen: 0,
     phase: 'aufstellung',
     runde: 1,
@@ -208,12 +210,17 @@ export function verarbeite(p: TabroPartie, sitz: number, aktion: TabroAktion): T
   }
 }
 
+/** Was eine Karte zählt. Die einzige Stelle mit den Punkten; `weiterVorher` ist die Zahl der „Weiter" davor im selben Zug. */
+function wert(art: GespielteKarte['art'], weiterVorher: number): number {
+  if (art === 'erraten') return 1;
+  return art === 'verboten' || (art === 'weiter' && weiterVorher >= WEITER_FREI) ? -1 : 0;
+}
+
 /** Die offene Karte abrechnen und die nächste aufdecken. */
 function lege(p: TabroPartie, art: KartenArt): TabroPartie {
-  const kostet = art === 'verboten' || (art === 'weiter' && p.weiterBenutzt >= WEITER_FREI);
   return {
     ...p,
-    zugKarten: [...p.zugKarten, { begriff: karte(p).begriff, art, wert: art === 'erraten' ? 1 : kostet ? -1 : 0 }],
+    zugKarten: [...p.zugKarten, { begriff: karte(p).begriff, art, wert: wert(art, p.weiterBenutzt) }],
     weiterBenutzt: p.weiterBenutzt + (art === 'weiter' ? 1 : 0),
     karteNr: p.karteNr + 1,
   };
@@ -276,4 +283,35 @@ export function siegerTeam(p: TabroPartie): Team | null {
   if (!p.verlauf.some((z) => z.team === 0) || !p.verlauf.some((z) => z.team === 1)) return null;
   const [a, b] = punkte(p);
   return a === b ? null : a > b ? 0 : 1;
+}
+
+/**
+ * Einen Fehltipp im zuletzt beendeten Zug richtigstellen. Nur für das Spiel an
+ * einem Handy: Am Tisch mit eigenen Handys gibt es dafür keine Aktion, dort
+ * änderte sonst einer allein den Punktestand aller. Gerechnet wird der ganze
+ * Zug neu, denn ein „Weiter" mehr oder weniger verschiebt, welches etwas kostet.
+ */
+export function korrigiere(p: TabroPartie, stelle: number, art: GespielteKarte['art']): TabroPartie {
+  const zug = p.verlauf.at(-1);
+  if (!zug || (p.phase !== 'bereit' && p.phase !== 'ende') || !zug.karten[stelle]) return p;
+  // „Zeit um" gibt es nur für die Karte, die am Schluss noch dalag.
+  if (art === 'offen' && stelle !== zug.karten.length - 1) return p;
+  let weiter = 0;
+  const karten = zug.karten.map((k, i): GespielteKarte => {
+    const neu = i === stelle ? art : k.art;
+    return { begriff: k.begriff, art: neu, wert: wert(neu, neu === 'weiter' ? weiter++ : weiter) };
+  });
+  return { ...p, verlauf: [...p.verlauf.slice(0, -1), { ...zug, karten, punkte: summe(karten) }] };
+}
+
+/** Dieselben Teams noch einmal: Das andere Team fängt an, und zuerst kommen die Karten, die noch niemand gesehen hat. */
+export function revanche(p: TabroPartie, saat: string): TabroPartie {
+  const startTeam = gegner(p.startTeam);
+  const ab = p.karteNr % p.stapel.length;
+  return {
+    ...erzeugePartie({ saat, sitze: p.sitze, runden: p.runden, botSitze: p.botSitze, teams: p.teams }),
+    startTeam,
+    amTeam: startTeam,
+    stapel: [...p.stapel.slice(ab), ...p.stapel.slice(0, ab)],
+  };
 }

@@ -134,6 +134,7 @@
   font: 700 0.94rem var(--anm-schrift);
   cursor: pointer;
 }
+.anm-tabro { box-sizing: border-box; display: grid; place-items: center; text-decoration: none; }
 
 .anm-hinweis,
 .anm-fehler {

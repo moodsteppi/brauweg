@@ -10,6 +10,8 @@ import { inApp } from '../laufzeit';
 import '@fontsource-variable/nunito';
 import './anmeldung.css';
 import { imUmfang } from '../umfang';
+import { geraetFrei } from '../minispiele/tabro/geraet-freigabe';
+import { tf } from '../i18n/einsetzen';
 
 /**
  * `wahl` ist die Eingangsseite (Entwurf „Nachtblau & Gold", 26.09.2026):
@@ -45,6 +47,9 @@ export function Auth({ onSignedIn }: { onSignedIn: () => void }): React.JSX.Elem
   /** Fehlerschluessel des Servers, um gezielt einen Ausweg anzubieten. */
   const [errorCode, setErrorCode] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Tabro mit einem Handy geht ohne Konto und ohne Netz — angeboten, sobald der Server das Spiel freigibt. */
+  const [tabroFrei, setTabroFrei] = useState(false);
+  useEffect(() => { void geraetFrei().then((frei) => setTabroFrei(frei === 'ja')); }, []);
   // Trichter (11.12.2026, docs/TRACKING.md): jeder Wechsel der Ansicht ist
   // ein Schritt auf dem Weg — oder die Stelle, an der jemand aufhoert.
   useEffect(() => {
@@ -214,6 +219,7 @@ export function Auth({ onSignedIn }: { onSignedIn: () => void }): React.JSX.Elem
           <button type="button" className="anm-gast" onClick={() => wechsle('gast')}>
             {t('anmeldung.ohneKonto')}
           </button>
+          {tabroFrei && <a className="anm-gast anm-tabro" href="/tabro">{tf('tabro.weg.anmeldung', { spiel: t('game.tabro') })}</a>}
           <Rechtliches />
         </div>
       </main>

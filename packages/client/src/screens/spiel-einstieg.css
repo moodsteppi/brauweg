@@ -928,3 +928,25 @@
 .spe p.hb-klein {
   margin: 0;
 }
+
+/* Zwei gleichwertige Wege in ein Spiel nebeneinander (Tabro: ein Handy oder jeder sein eigenes). */
+.spe-wege { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem; }
+.spe .spe-wege button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 1rem 0.7rem;
+  border: 2px solid var(--hb-gold);
+  border-radius: 1rem;
+  background: #182b5c;
+  color: var(--hb-tinte);
+  font-family: var(--hb-txt);
+  text-align: center;
+  cursor: pointer;
+}
+.spe-wege svg { width: 64px; fill: none; stroke: var(--hb-gold); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.spe-wege strong { font-size: 1.05rem; line-height: 1.2; }
+.spe-wege small { font-size: 0.85rem; font-weight: 600; line-height: 1.35; }
+.spe-wege button:focus-visible { outline: 3px solid var(--hb-tinte); outline-offset: 2px; }
