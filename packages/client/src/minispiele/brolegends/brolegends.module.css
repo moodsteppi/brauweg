@@ -1682,7 +1682,7 @@
 /* Beim Zielen enden die Marken unter „Abbrechen" (246 über `--unten`, sie beginnen bei 96); der Elementzähler wartet. */
 @media (orientation: portrait) {
   .spiel:not([data-rechner])[data-zielt] .staerkung {
-    max-height: 146px;
+    max-height: 134px;
     overflow: hidden;
   }
   .spiel:not([data-rechner])[data-zielt] .staerkung > :not(em) {
@@ -1773,10 +1773,6 @@
   .spiel:not([data-rechner]) .staerkung .zustand ~ .zustand ~ .zustand ~ :not(em) {
     display: none;
   }
-  /* Der Elementzähler ist das höchste Teil der Karte; was der Gegner spielt, sagen auch seine Fähigkeiten. */
-  .spiel:not([data-rechner]) .gegner[data-vier] .gegnerzeile > :not(em, u, small) {
-    display: none;
-  }
   .spiel:not([data-rechner])[data-zielt] .gegner[data-vier] .gegnerzeile :is(u, u ~ *) {
     display: none;
   }
@@ -1818,6 +1814,88 @@
     display: none;
   }
 }
+/*
+ * Der Elementzähler ist das höchste Teil der Gegnerkarte; was der Gegner spielt, sagen auch seine Fähigkeiten. Er
+ * entfällt, wo die Karte sonst auf F läge: bei zwei Gegnern unter 540 px und auf schmalen Geräten bis 611 (320 × 568,
+ * 360 × 540), unter 500 px auch bei einem.
+ */
+@media (orientation: portrait) and (max-height: 539px), (orientation: portrait) and (max-height: 611px) and (max-width: 374px) {
+  .spiel:not([data-rechner]) .gegner[data-vier] .gegnerzeile > :not(em, u, small) {
+    display: none;
+  }
+}
+@media (orientation: portrait) and (max-height: 499px) {
+  .spiel:not([data-rechner]) .gegner .gegnerzeile > :not(em, u, small) {
+    display: none;
+  }
+}
+/*
+ * Der Stufenruf steht über den eigenen Marken und bekommt seinen Platz von ihnen: vier Zeilen bleiben bis 611 px, sechs
+ * bis 690. Ohne Ruf dürfen sie bis unter das „+" von F wachsen (neun Zeilen). Ist es eng, weicht der Elementzähler.
+ */
+@media (orientation: portrait) and (min-height: 540px) and (max-height: 690px) {
+  .spiel:not([data-rechner]):not([data-zielt]) .staerkung {
+    max-height: 201px;
+    overflow: hidden;
+  }
+}
+@media (orientation: portrait) and (min-height: 540px) and (max-height: 690px) and (min-width: 341px) {
+  .spiel:not([data-rechner]):not([data-zielt]) .stufenruf ~ .mitte .staerkung {
+    max-height: 134px;
+  }
+  .spiel:not([data-rechner]) .stufenruf ~ .mitte .staerkung .zustand ~ :not(em) {
+    display: none;
+  }
+}
+@media (orientation: portrait) and (min-height: 540px) and (max-height: 611px) and (min-width: 341px) {
+  .spiel:not([data-rechner]):not([data-zielt]) .stufenruf ~ .mitte .staerkung {
+    max-height: 89px;
+  }
+}
+/* Auf 320 px reicht der Ruf bis auf Q und F. Er entfällt wie unter 540 px Höhe: Die Übersicht pulst und öffnet dasselbe. */
+@media (orientation: portrait) and (max-height: 690px) and (max-width: 340px) {
+  .spiel:not([data-rechner]) .stufenruf {
+    display: none;
+  }
+  .spiel:not([data-rechner]) .staerkung .zustand ~ .zustand ~ .zustand ~ :not(em) {
+    display: none;
+  }
+}
+/*
+ * Schmale Handys: Neben der Uhr passen die Namen nicht mehr („Dein Team · St. 9" lief in „bis 7 Kills"). Sie stehen
+ * darunter in einer eigenen Zeile und teilen sie sich: Der rechte nimmt, was er braucht, höchstens die Hälfte.
+ */
+@media (orientation: portrait) and (max-width: 400px) {
+  .spiel:not([data-rechner]) .kopf {
+    grid-template-columns: minmax(0, 1fr) fit-content(50%);
+    gap: 2px 6px;
+    padding-inline: 6px;
+  }
+  .spiel:not([data-rechner]) .seite {
+    display: contents;
+  }
+  .spiel:not([data-rechner]) .seite b {
+    grid-area: 1 / 1 / 2 / 3;
+    justify-self: start;
+    margin-inline: 8px;
+  }
+  .spiel:not([data-rechner]) .uhr ~ .seite b {
+    justify-self: end;
+  }
+  .spiel:not([data-rechner]) .uhr {
+    grid-area: 1 / 1 / 2 / 3;
+    justify-self: center;
+    line-height: 1.05;
+  }
+  .spiel:not([data-rechner]) .seite small {
+    grid-row: 2;
+    max-width: 100%;
+    margin-top: 0;
+    font-size: 9px;
+    line-height: 1.1;
+  }
+}
+
 /* Unter 682 px träfen sich Stufenruf und „Abbrechen" am linken Rand. Wer zielt, wählt gerade nichts: Der Ruf wartet.
    Quer bis hinunter zu 561 ebenso — darunter hat das Querformat eigene Plätze für beide. */
 @media (orientation: portrait) and (max-height: 690px), (min-height: 561px) and (max-height: 690px) {
