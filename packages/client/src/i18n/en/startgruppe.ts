@@ -85,6 +85,7 @@ export default {
   'sg.meldung.nichtEingeladen': 'Couldn’t invite {name}',
   'sg.meldung.tischArt': 'Couldn’t open the table. Please check your connection and the selected mode.',
   'sg.meldung.tischVerbindung': 'Couldn’t open the table. Please check your connection.',
+  'sg.meldung.nurFuehrungWaehlt': 'Only {name} can pick {spiel}, so give them a nudge',
   'sg.meldung.zuViele.eins': '{spiel}: {n} player max – pick another mode',
   'sg.meldung.zuViele.mehr': '{spiel}: {n} players max – pick another mode',
   'sg.meldung.zielStart': 'Couldn’t start {spiel}. Please check your connection.',

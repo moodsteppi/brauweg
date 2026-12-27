@@ -32,10 +32,15 @@ const cup: Woerterbuch = {
   'cup.ende.boost': 'Boost ×{f} today',
   'cup.ende.unterzeile': 'New Year’s Cup',
 
-  'cup.heute.titel': 'Counted today',
-  'cup.heute.gezaehlt': '{n} of {von} rounds counted',
-  'cup.heute.kurz': '{n} of {von}',
-  'cup.heute.leer': 'No round yet today. Your three best per game count.',
+  'cup.stand.aria': '{n} of {von} rounds played',
+  'cup.alle.titel': 'All cup games',
+  'cup.lobby.boost': 'Cup boost today',
+  'cup.verlauf.titel': 'Your rounds',
+  'cup.verlauf.leer': 'No cup round yet. Your first one will show up here.',
+  'cup.verlauf.fehler': 'Your rounds couldn’t be loaded.',
+  'cup.verlauf.boost': 'Boost ×{f}',
+  'cup.verlauf.ersetzt': 'no longer counts',
+  'cup.verlauf.mehr': 'Show more',
 
   'cup.gast.titel': 'Guests are not on the leaderboard',
   'cup.gast.text': 'Your trophies count once you have an account. Create it now and you are in right away, with everything you collected.',
@@ -58,9 +63,7 @@ const cup: Woerterbuch = {
   'cup.rangliste.leerVorher': 'The leaderboard fills up from January 1.',
   'cup.rangliste.aria': 'Rank {platz}: {name}, {pokale} trophies',
 
-  'cup.spiele.titel': 'Your games in the cup',
   'cup.spiele.platz': 'Rank {platz} of {von}',
-  'cup.spiele.leer': 'Finish a round and you will see your rank per game here.',
 
   'cup.regeln.titel': 'How to earn trophies',
   'cup.regeln.1': 'Per game and day your three best rounds count. Want more? Play other games.',

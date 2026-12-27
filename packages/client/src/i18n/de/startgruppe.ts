@@ -90,6 +90,7 @@ export default {
   'sg.vorschlag.hindernis.gruppeZuGross': 'Geht nicht: Das Spiel hat zu wenig Plätze für eure Gruppe.',
   'sg.vorschlag.hindernis.spielGesperrt': 'Geht nicht: Nicht alle können das auf ihrem Gerät spielen.',
   'sg.vorschlag.hindernis.einstellungen': 'Geht nicht: Diese Einstellungen passen nicht zu eurer Gruppe.',
+  'sg.meldung.nurFuehrungWaehlt': '{spiel} kann nur {name} auswählen, sag kurz Bescheid',
   'sg.meldung.zuViele.eins': '{spiel}: höchstens {n} Spieler — anderen Modus wählen',
   'sg.meldung.zuViele.mehr': '{spiel}: höchstens {n} Spieler — anderen Modus wählen',
   'sg.meldung.zielStart': '{spiel} konnte nicht starten. Bitte prüfe die Verbindung.',
