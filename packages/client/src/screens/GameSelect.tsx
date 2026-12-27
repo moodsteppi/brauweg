@@ -1026,6 +1026,10 @@ export function KontoBereich({
  * Konten ohne Passwort (seit dem 23.09.2026, Apple 5.1.1(v)): Wer nur ueber
  * Google oder Apple hereinkam, fordert einen Code an die eigene Adresse an;
  * ein Gast tippt LÖSCHEN. Welcher Weg gilt, sagt der Server (`loeschenPer`).
+ *
+ * Auf Englisch heißt das Wort DELETE. Ein älterer Server kennt nur LÖSCHEN, und
+ * die App läuft bis zum Update-Tag gegen die alte Produktion (auch bei Apples
+ * Prüfung). Deshalb geht DELETE als LÖSCHEN hinaus: Das nimmt jeder Server an.
  */
 export function KontoLoeschenBlatt({
   name,
@@ -1069,8 +1073,9 @@ export function KontoLoeschenBlatt({
     if (busy) return;
     setBusy(true);
     setFehler(null);
+    const wort = passwort.trim().toUpperCase() === 'DELETE' ? 'LÖSCHEN' : passwort;
     const nachweis =
-      weg === 'code' ? { code: passwort } : weg === 'bestaetigung' ? { bestaetigung: passwort } : passwort;
+      weg === 'code' ? { code: passwort } : weg === 'bestaetigung' ? { bestaetigung: wort } : passwort;
     void api.deleteMe(nachweis).then(onDeleted, (err: unknown) => {
       // Der allgemeine Schluessel nennt E-Mail und Passwort. Hier wurde nur
       // ein Passwort eingegeben - also auch nur davon sprechen.

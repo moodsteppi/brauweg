@@ -208,6 +208,7 @@ export const LAENGE: Readonly<Record<string, number>> = {
   dreckbro: 1,
   partykiste: 1,
   brocooked: 1,
+  tabro: 1,
   maumau: 0.75,
   schwimmen: 0.75,
   brobluff: 0.75,

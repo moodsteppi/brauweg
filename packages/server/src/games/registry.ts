@@ -26,6 +26,7 @@ import { brobluff } from '@brauweg/game-brobluff';
 import { bauernskat } from '@brauweg/game-bauernskat';
 import { maumau } from '@brauweg/game-maumau';
 import { schwimmen } from '@brauweg/game-schwimmen';
+import { tabro } from '@brauweg/game-tabro';
 import { kegeln } from '@brauweg/game-kegeln';
 import { kart } from '@brauweg/game-kart';
 import { brolegends } from '@brauweg/game-brolegends';
@@ -68,6 +69,7 @@ const MODULES: readonly AnyGameModule[] = [
   bauernskat as unknown as AnyGameModule,
   maumau as unknown as AnyGameModule,
   schwimmen as unknown as AnyGameModule,
+  tabro as unknown as AnyGameModule,
 ];
 
 /**
@@ -289,6 +291,12 @@ export const FREIGABE: Readonly<Partial<Record<GameId, SpielFreigabe>>> = {
   /* Seit dem 05.12.2026 auch am Tisch mit mehreren Geräten (Tom: „schwimmen
      geht aktuell nicht Multiplayer“). Das Spiel auf einem Gerät bleibt im Client. */
   schwimmen: { web: 'spielbar', app: 'spielbar' },
+  /* Tabro (27.12.2026, docs/TABRO.md): Begriffe umschreiben, jugendfrei, fuer
+     das App-Update 1.4. In der Produktion braucht es ein offenes Tuerchen in
+     UMFANG_KALENDER: Solange die Variable gesetzt ist, ist ohne Tuerchen alles
+     `aus` (freigabeAuf unten), im Web mit UMFANG_KALENDER_WEB ebenso — auch im
+     Januar. UMFANG allein genuegt erst, wenn es keinen Kalender mehr gibt. */
+  tabro: { web: 'spielbar', app: 'spielbar' },
   wuerfelglanz: { web: 'spielbar', app: 'spielbar' },
   /* Pinguin-Kegeln, seit dem 30.11.2026 (docs/KEGELN.md). Seit dem 02.12.2026
      auch in der App spielbar (Robin: „Kegeln fertig machen“ fuer das Update am
@@ -417,8 +425,10 @@ export function spieleFuer(
  * - `tafelrunde`: Tom, 03.12.2026: in der App freigegeben, aber nicht fuers
  *   Schnellspiel. Eine Partie dauert bis einer uebrig ist (~7 min) und gehoert
  *   nicht in eine Zufallssuche.
+ * - `tabro`: Man muss miteinander reden. Mit Fremden an verschiedenen Orten
+ *   und mit Bots, die nicht raten koennen, gibt es nichts zu spielen.
  */
-export const OHNE_SCHNELLSPIEL: ReadonlySet<GameId> = new Set<GameId>(['feldherr' as GameId, 'tafelrunde' as GameId]);
+export const OHNE_SCHNELLSPIEL: ReadonlySet<GameId> = new Set<GameId>(['feldherr', 'tafelrunde', 'tabro']);
 
 // ---------------------------------------------------------------------------
 // Die App ist jugendfrei: Partykiste ohne Trinkmodus, nur harmlose Texte
