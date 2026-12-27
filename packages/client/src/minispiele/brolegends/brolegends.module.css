@@ -1618,8 +1618,9 @@
   /* Ein Stück nach links: Auf 360 px reichte der große Knopf (216 breit, pulsierend 234) sonst bis auf den Laden. */
   .spiel:not([data-rechner]) :is(.engelruf, .tot) {
     left: min(50%, calc(100% - var(--rechts) - 230px));
-    /* Ohne feste Breite bräche der Text um, sobald die Mitte nach links rückt. */
+    /* Ohne feste Breite bräche der Text um, sobald die Mitte nach links rückt; länger als der Platz bricht er doch. */
     width: max-content;
+    max-width: min(calc(100% - 20px), calc(200% - 2 * var(--rechts) - 480px));
   }
 
   .spiel:not([data-rechner]) .leben {
