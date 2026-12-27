@@ -39,6 +39,7 @@ import {
 } from './wahl';
 import { SpielAbschnitt } from '../../screens/SpielEinstieg';
 import { ansageFuer, type PartyMinispiel } from './sicht';
+import { spielartErlaubt } from '../../app-inhalt';
 import { tz } from './text';
 import { ThemenChips } from './ThemenChips';
 
@@ -90,6 +91,7 @@ export function PartyAuswahl({
   paketSperre,
   neu = false,
   einzel = false,
+  jugendfrei = false,
 }: {
   vorgabe: Record<string, unknown> | null;
   wahl: PartyWahl;
@@ -113,6 +115,8 @@ export function PartyAuswahl({
    * Turnier — Modus und Minispielwahl entfallen, Pakete und Inhalte bleiben.
    */
   einzel?: boolean;
+  /** In der App gibt es nur harmlose Texte — dann ist da nichts zu wählen. */
+  jugendfrei?: boolean;
 }): React.JSX.Element {
   /* Welche der vier Inhalte-Kacheln gilt (harmlos · pikant · derb · gemischt). */
   const kachel = wirksameInhaltsKachel(vorgabe, wahl, gast);
@@ -129,7 +133,7 @@ export function PartyAuswahl({
             <AuswahlRaster
               label={tz('auswahl.modus')}
               spalten={2}
-              eintraege={MODI.map((m) => ({ kennung: m.kennung, titel: m.titel, untertitel: m.text }))}
+              eintraege={MODI.filter((m) => spielartErlaubt('partykiste', m.kennung)).map((m) => ({ kennung: m.kennung, titel: m.titel, untertitel: m.text }))}
               gewaehlt={modus}
               onWahl={(kennung) => onWahl({ ...wahl, modus: kennung })}
             />
@@ -175,7 +179,7 @@ export function PartyAuswahl({
         </SpielAbschnitt>
 
         {/* „Inhalte“, nicht „Härte“ — die Härte ist der Schluck-Regler in den Einstellungen. */}
-        <SpielAbschnitt titel={inhaltTitel()}>
+        {jugendfrei ? null : <SpielAbschnitt titel={inhaltTitel()}>
           <AuswahlRaster
             label={inhaltTitel()}
             spalten={2}
@@ -183,7 +187,7 @@ export function PartyAuswahl({
             gewaehlt={kachel}
             onWahl={(kennung) => onWahl({ ...wahl, inhaltsHaerte: inhaltsWahlAus(kennung) })}
           />
-        </SpielAbschnitt>
+        </SpielAbschnitt>}
 
         {einzel ? null : (
           <MinispielAuswahl neu vorgabe={vorgabe} wahl={wahl} trinkmodus={trinkmodus} onWahl={onWahl} />
@@ -206,7 +210,7 @@ export function PartyAuswahl({
           <AuswahlRaster
             label={tz('auswahl.modus')}
             spalten={2}
-            eintraege={MODI.map((m) => ({ kennung: m.kennung, titel: m.titel, untertitel: m.text }))}
+            eintraege={MODI.filter((m) => spielartErlaubt('partykiste', m.kennung)).map((m) => ({ kennung: m.kennung, titel: m.titel, untertitel: m.text }))}
             gewaehlt={modus}
             onWahl={(kennung) => onWahl({ ...wahl, modus: kennung })}
           />

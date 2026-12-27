@@ -8,6 +8,13 @@ in Produktion begrenzt durch `UMFANG`, `docs/APP-RELEASE.md`). Die
 22.10.2026) — sie steht deshalb in keinem Text mehr. Alle anderen Spiele
 stehen in der App unter „Kommt bald".
 
+**Ab Version 1.4** (Tom, 27.12.2026) ist die Partykiste wieder in der App, ohne
+Trinkmodus und nur mit harmlosen Texten. In die Texte darf sie erst, wenn 1.4
+draußen und ihr Türchen in der Produktion offen ist. Dann heißt sie dort
+**„Partyspiel", nie „Trinkspiel"**: Das Wort verspräche etwas, das die App nicht
+hat, und passt nicht zur Altersstufe 13+. Poker gehört in keinen Text, das gibt
+es nur auf der Webseite (ab 18).
+
 Es gibt in der App **keine Käufe** (nur erspielte Münzen, `nurMuenzenInApp`)
 und keine Werbung. Anmeldung mit Mail und Passwort, **„Mit Apple anmelden"**
 (nativ, `docs/APP-RELEASE.md`) oder als Gast; Google gibt es in der App nicht.
@@ -46,7 +53,7 @@ entschieden von Niklas am 10.11.2026 (`CHECKLISTE.md`, C9).
 | Kategorie Google Play | Spiel → **Karten** |
 | Preis | kostenlos, keine In-App-Käufe |
 | Copyright (Apple) | `2026 Tom Justus Tiedtke` — Toms Name, solange das Konto Individual ist |
-| Altersfreigabe | siehe `ALTERSFREIGABE.md`: nach Apples Fragebogen (Robin 27.10.2026, CHECKLISTE C1/C2). Stand 24.12.2026: 18+ mit Poker, 13+ ohne |
+| Altersfreigabe | siehe `ALTERSFREIGABE.md`: nach Apples Fragebogen (Robin 27.10.2026, CHECKLISTE C1/C2). Stand 27.12.2026: erwartet 13+ (Poker ist nicht in der App, die Partykiste läuft dort ohne Trinkmodus) |
 | Verfügbarkeit | Deutschland, Österreich, Schweiz (Robin, 23.09.2026). Begründet war das mit „die Texte der App sind nur deutsch" — das gilt seit der Sprachumstellung (November 2026) nicht mehr; ob die Verfügbarkeit erweitert wird, ist offen und eine Entscheidung, keine Textfrage |
 
 ---
@@ -343,7 +350,7 @@ Brauweg requires an internet connection.
   in den Schlüsselwörtern (Apple: keine Wiederholung von App-Name und
   Firmenname).
 - **Kein „Trinkspiel" mehr.** Das Suchwort (Robin, 23.09.2026) gehörte zur
-  Partykiste. Die ist in der App nicht mehr erreichbar; ein Suchwort für
+  Partykiste. Die kommt mit 1.4 zurück, aber ohne Trinkmodus; ein Suchwort für
   etwas, das die App nicht hat, wäre Apple 2.3.7 (irreführende Metadaten).
 - **„Doko" als Suchwort.** So sucht, wer Doppelkopf spielt. „Doppelkopf"
   selbst steht im Namen und wird deshalb nicht wiederholt.

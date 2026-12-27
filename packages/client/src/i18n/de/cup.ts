@@ -29,8 +29,16 @@ const cup: Woerterbuch = {
   'cup.du': 'Du',
 
   'cup.ende.pokale': '+{n} Cup-Pokale',
+  'cup.ende.plus': '+{n} für heute',
+  'cup.ende.bleibt': 'Deine drei besten Runden in {spiel} bleiben',
+  'cup.ende.runde': 'Diese Runde: {n} Pokale',
   'cup.ende.boost': 'Boost ×{f} heute',
   'cup.ende.unterzeile': 'Neujahrscup',
+
+  'cup.heute.titel': 'Heute gezählt',
+  'cup.heute.gezaehlt': '{n} von {von} Runden gezählt',
+  'cup.heute.kurz': '{n} von {von}',
+  'cup.heute.leer': 'Heute noch keine Runde. Je Spiel zählen deine drei besten.',
 
   'cup.gast.titel': 'Als Gast nicht in der Rangliste',
   'cup.gast.text': 'Deine Pokale zählen erst mit eigenem Konto. Leg es jetzt an, dann stehst du sofort mit allen gesammelten Pokalen drin.',
@@ -58,12 +66,12 @@ const cup: Woerterbuch = {
   'cup.spiele.leer': 'Sobald du eine Runde beendest, siehst du hier deinen Platz je Spiel.',
 
   'cup.regeln.titel': 'So gibt es Pokale',
-  'cup.regeln.1': 'Jede beendete Runde in einem Spiel gibt Pokale, mindestens 1. Es gibt nur Plus, nie Minus.',
-  'cup.regeln.2': 'Ein besserer Platz gibt mehr: 2 Pokale fürs Mitspielen, bis zu 8 dazu für Platz 1.',
-  'cup.regeln.3': 'Mehr Gegner geben mehr. Bots und Gäste zählen halb so viel wie ein Mensch, ein Tisch ganz ohne menschliche Gegner gibt die Hälfte.',
-  'cup.regeln.4': 'Lange Spiele wie Doppelkopf, Skat und Zauberer zählen ×1,5, kurze wie Filler ×0,5.',
-  'cup.regeln.5': 'Geboostete Spiele geben ×1,5 oder ×2.',
-  'cup.regeln.6': 'Je Spiel und Tag zählen die ersten 10 Runden voll, die nächsten 10 halb, danach ein Viertel.',
+  'cup.regeln.1': 'Je Spiel und Tag zählen deine drei besten Runden. Wer mehr will, spielt andere Spiele.',
+  'cup.regeln.2': 'Eine schwächere Runde nimmt nichts weg. Es gibt nur Plus.',
+  'cup.regeln.3': 'Ein besserer Platz gibt mehr: 2 Pokale fürs Mitspielen, bis zu 8 dazu für Platz 1.',
+  'cup.regeln.4': 'Mehr Gegner geben mehr. Bots und Gäste zählen halb, ohne menschliche Gegner gibt es die Hälfte.',
+  'cup.regeln.5': 'Lange Spiele wie Skat zählen ×1,5, kurze wie Filler ×0,5.',
+  'cup.regeln.6': 'Geboostete Spiele geben ×1,5 oder ×2.',
   'cup.regeln.7': 'Gewertet wird vom 1. Januar, 0 Uhr, bis zum 7. Januar, 23:59 Uhr.',
 
   'cup.tag.0': 'So',

@@ -49,6 +49,7 @@
     "@brauweg/game-mememory": "*",
     "@brauweg/game-partykiste": "*",
     "@brauweg/game-skat": "*",
+    "@brauweg/game-tabro": "*",
     "@brauweg/game-tafelrunde": "*",
     "@brauweg/game-wizard": "*",
     "@testing-library/jest-dom": "^7.0.1",

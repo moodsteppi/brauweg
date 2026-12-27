@@ -12,6 +12,7 @@ export default {
   'einstieg.unter': '{spanne} players · {spielart}',
   'einstieg.unterOhne': '{spanne} players',
   'einstieg.kostet': 'Costs {n} BroJetons',
+  'einstieg.kurz.tabro': 'Describe words to your team without saying the forbidden ones. Four people or more, everyone on their own phone.',
   'einstieg.kurz.brobluff': 'Lay cards face down and claim they match the table symbol. Call a bluff if you doubt the last player.',
   'einstieg.kurz.maumau': 'Match the top card by suit or rank. Seven: draw two, eight: skip, jack: wish a suit. First to empty their hand wins.',
   'einstieg.kurz.bauernskat': 'Skat for two without bidding: all cards lie in front of you, half of them face up. Whoever names trump needs 61 points.',
@@ -137,7 +138,7 @@ export default {
   'spielart.brochess.spezial.text': '10 minutes per player. Play a randomly chosen variant such as Chess960, Three-check or Fog of War.',
 
   'spielart.partykiste.turnier.name': 'Tournament',
-  'spielart.partykiste.turnier.text': 'All minigames mixed, the loser drinks.',
+  'spielart.partykiste.turnier.text': 'All minigames mixed, the loser takes a penalty.',
   'spielart.partykiste.eskalation.name': 'Escalation',
   'spielart.partykiste.eskalation.text': 'The questions get spicier every round.',
   'spielart.partykiste.themenabend.name': 'Theme night',

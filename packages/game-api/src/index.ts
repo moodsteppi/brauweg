@@ -198,7 +198,9 @@ export type GameId =
    * Umwandlung. Der Bildschirm hebt daraus die Zielfelder hervor.
    */
   | 'brochess'
-  | 'wuerfelglanz';
+  | 'wuerfelglanz'
+  /** Begriffe umschreiben in zwei Teams (27.12.2026, docs/TABRO.md). */
+  | 'tabro';
 
 /**
  * Zustand eines Spiels im Produkt. Vorschau-Spiele werden in der Lobby

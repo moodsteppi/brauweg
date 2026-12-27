@@ -55,7 +55,7 @@ it('der Name steht in einer eigenen Spanne, damit nur er gekürzt wird und nicht
 
 it('ein Kacheltitel wird nur kleiner, wenn ein einzelnes Wort zu lang ist', () => {
   expect(hatLangesWort('Kartenmanufaktur')).toBe(true);
-  for (const name of ['Göttingen Raid', 'BroTanks Online', 'Bro Ice Clash', 'Pinguin-Kartrennen']) expect(hatLangesWort(name)).toBe(false);
+  for (const name of ['Göttingen Raid', 'BroTanks Online', 'Bro Ice Clash', 'Pinguin-Kegeln', 'Kartrennen']) expect(hatLangesWort(name)).toBe(false);
   zeige();
   fireEvent.click(screen.getByRole('button', { name: 'Modus ändern' }));
   const klein = [...document.querySelectorAll('.sg-modus-kachel strong[data-langer-name]')].map((e) => e.textContent);

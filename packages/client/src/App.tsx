@@ -95,6 +95,7 @@ const BauernskatTable = lazy(() =>
 const MauMauTable = lazy(() =>
   import('./screens/MauMauTable').then((m) => ({ default: m.MauMauTable })),
 );
+const TabroTable = lazy(() => import('./screens/TabroTable').then((m) => ({ default: m.TabroTable })));
 const SchwimmenTable = lazy(() =>
   import('./screens/SchwimmenTable').then((m) => ({ default: m.SchwimmenTable })),
 );
@@ -234,7 +235,7 @@ type Screen =
 const START_REITER: Screen = { name: 'games', tab: 'spielen' };
 
 /** Spiele, deren `lobby` die gewoehnliche Kartenlobby ist (siehe useZuruecktaste unten). */
-const MIT_KARTENLOBBY: ReadonlySet<string> = new Set(['doppelkopf', 'skat', 'wizard', 'cambio', 'brochess', 'dreckbro', 'brobluff', 'bauernskat', 'maumau', 'schwimmen']);
+const MIT_KARTENLOBBY: ReadonlySet<string> = new Set(['doppelkopf', 'skat', 'wizard', 'cambio', 'brochess', 'dreckbro', 'brobluff', 'bauernskat', 'maumau', 'schwimmen', 'tabro']);
 
 /**
  * Der Lade-Zustand des Clients.
@@ -919,6 +920,9 @@ export function App(): React.JSX.Element {
       // „Text" zuruecksetzen wuerde.
       // DreckBro zeichnet Pinguine und Karten selbst (minispiele/dreckbro),
       // ein Kartenblatt aus der Sammlung gibt es dafuer nicht.
+      if (screen.gameId === 'tabro') {
+        return <TabroTable tableId={screen.tableId} onLeave={zurueckZumStart} />;
+      }
       if (screen.gameId === 'brobluff') {
         return <BroBluffTable tableId={screen.tableId} onNeu={zurueckZumStart} onLeave={zurueckZumStart} />;
       }
