@@ -21,14 +21,16 @@ Stand 27.12. abends, nach dem Merge von `origin/staging` (`9ab7688e`) in
 Version: `MARKETING_VERSION` 1.4 (`apps/ios/project.yml`),
 `apps/android/VERSION` 1.4.0.
 
-## Termine (Vorschlag, Tom entscheidet)
+## Termine (Tom, 27.12.2026)
 
-Damit der Cup am 1.1. zählt, müssen App und Server vorher draußen sein.
+Tom hat den Stichtag vorgezogen: **Eingereicht wird spätestens am Mo 28.12.
+abends** (bisher 29.12.), live bleibt **Do 31.12.** Damit der Cup am 1.1. zählt,
+müssen App und Server vorher draußen sein.
 
 | Wann | Was |
 | --- | --- |
-| Mo 28.12. | TestFlight gegen staging (Bro umschreibt und Cup-Design sind seit 27.12. auf `staging`) |
-| **Di 29.12. (Stichtag)** | `release/cup-0101` steht, Build gegen die Produktion, einreichen mit manueller Veröffentlichung |
+| Mo 28.12. tagsüber | Emil und Robin programmieren und testen die Reste, TestFlight gegen staging (Bro umschreibt und Cup-Design sind seit 27.12. auf `staging`) |
+| **Mo 28.12. abends (Stichtag)** | `release/cup-0101` steht, Build gegen die Produktion, Tom reicht ein, mit manueller Veröffentlichung |
 | **Do 31.12. (Update-Tag)** | nach Apples Freigabe alles zugleich |
 
 Das ist eng (Feiertage). Kommt die Freigabe nicht rechtzeitig, fehlen dem Cup
@@ -60,28 +62,43 @@ ausprobiert):
 - [x] `/raid/` und `/raid/br.html` folgen dem `UMFANG` (`http/app.ts`).
 - [x] Android auf 1.4.0.
 
-**Offen:**
+### Offen: muss vor dem Einreichen (Mo 28.12. abends)
 
 - [ ] **Adventskalender in der App kann am alten Server noch „Poker“ zeigen.**
       `startseite/Adventskalender.tsx` zeigt, was `/api/kalender` nennt, und
       fragt `gibtEsHier` nicht; in der Produktion ist Türchen 9 offen. Aus dem
-      Code gelesen, nicht am alten Server angesehen.
+      Code gelesen, nicht am alten Server angesehen. (Emil/Robin)
+- [ ] `docs/store/PRUEFHINWEISE.md` beschreibt noch 1.0 (Reiter, Spiele).
+      (Emil/Robin)
+- [ ] In die Prüfhinweise: **Bro umschreibt, Cup und Google-Anmeldung sieht der
+      Prüfer nicht**, alles kommt vom neuen Server. „Was ist neu“ nennt sie
+      trotzdem (Apple 2.1, 2.3.1). Schreiben, dass sie zum 31.12. serverseitig
+      freigeschaltet werden, mit Bildschirmfotos oder Video als Anhang.
+      Alternative mit Ausnahme von Regel 8: Server vor der Prüfung nach Prod.
+      (Tom entscheidet)
+- [ ] TestFlight-Probe am iPhone. (Emil, Robin, Tom)
+- [ ] Release-PR `release/cup-0101` → `main` anlegen, **nicht mergen**, CI grün.
+- [ ] Build aus dem letzten Commit des Zweigs gegen die Produktion, kurz gegen
+      den Prod-Server ansehen. (Tom)
+- [ ] App Store Connect: „Was ist neu“, Altersfreigabe (`ALTERSFREIGABE.md`),
+      Datenschutz-Angaben samt Zweck „Analyse“ (CHECKLISTE E3, E4), neue
+      Screenshots (A4), manuelle Veröffentlichung wählen, einreichen. (Tom)
+
+### Offen: kann bis 31.12. warten
+
 - [ ] **Bro umschreibt bietet auf der Startseite „Online“-Suche und „Gegen
       Bots“ an**, obwohl es nur mit Leuten in einem Raum geht (`docs/TABRO.md`).
       Die Suche setzte im Probelauf vier Gäste an einen Tisch. Stand so schon
-      auf `staging`.
-- [ ] **Bro umschreibt, Cup und Google-Anmeldung sieht der Prüfer nicht**: Alles
-      kommt vom neuen Server. „Was ist neu“ nennt sie trotzdem (Apple 2.1,
-      2.3.1). In die Prüfhinweise schreiben, dass sie zum 31.12. serverseitig
-      freigeschaltet werden, mit Bildschirmfotos oder Video als Anhang.
-      Alternative mit Ausnahme von Regel 8: Server vor der Prüfung nach Prod.
-- [ ] Google-Knopf fehlt in der Prüfung (keine `iosClientId`). Kein Fehler,
-      Apple-Anmeldung steht da.
-- [ ] `docs/store/PRUEFHINWEISE.md` beschreibt noch 1.0 (Reiter, Spiele).
-- [ ] App Store Connect: Altersfreigabe (`ALTERSFREIGABE.md`), Datenschutz-Angaben
-      samt Zweck „Analyse“ (CHECKLISTE E3, E4), neue Screenshots (A4).
-- Unauffällig: Partykiste (ohne Türchen ausgeblendet), Raid, Battle Royale,
-  Schuhkarton, BroLegends, Kisten (nicht im Umfang bzw. nicht in der App).
+      auf `staging`. Die Suche lässt sich am Server sperren; die **Knöpfe in der
+      App ändern sich nur mit diesem Build** (sonst erst mit der nächsten
+      Version).
+- [ ] `GOOGLE_IOS_CLIENT_ID`, `UMFANG`, `UMFANG_KALENDER` in Railway (Tom, am
+      Update-Tag, Reihenfolge unten). Bis dahin fehlt in der Prüfung der
+      Google-Knopf; kein Fehler, Apple-Anmeldung steht da.
+- [ ] Android-AAB in die Play Console (baut mit dem Push auf `release/**`).
+
+Unauffällig: Partykiste (ohne Türchen ausgeblendet), Raid, Battle Royale,
+Schuhkarton, BroLegends, Kisten (nicht im Umfang bzw. nicht in der App).
 
 ## Was mit dem Deploy in der Produktion neu sichtbar wird
 
