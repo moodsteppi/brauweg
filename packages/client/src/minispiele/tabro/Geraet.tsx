@@ -109,7 +109,7 @@ function Aufstellung({ aufbau, setAufbau, onStart }: {
         </div>
       </section>
       <section className="tab-wahl" role="group" aria-label={t('tabro.geraet.runden')}>
-        <h3>{t('tabro.geraet.runden')}</h3>
+        <h3>{t('tabro.geraet.runden')} <small>{t('tabro.geraet.rundenText')}</small></h3>
         <div className="ist-zaehler">
           <button type="button" disabled={aufbau.runden <= 1} aria-label={t('tabro.geraet.rundeWeniger')} onClick={() => setAufbau({ ...aufbau, runden: aufbau.runden - 1 })}>−</button>
           <b aria-live="polite">{aufbau.runden}</b>

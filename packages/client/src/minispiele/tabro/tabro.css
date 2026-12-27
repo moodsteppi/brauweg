@@ -130,6 +130,7 @@
 .tab-dazu input { flex: 1; padding: 4px 10px; }
 .tab-dazu button { flex: none; width: 44px; border: 1px solid var(--tab-kontur); border-radius: 10px; background: #0e1a3d; color: inherit; font-size: 22px; }
 .tab-wahl h3 { font: 800 15px/1.3 inherit; font-family: inherit; margin-bottom: 6px; }
+.tab-wahl h3 small { color: var(--tab-leise); font-size: 13px; font-weight: 600; }
 .tab-wahl > div { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
 .tab-wahl button { min-height: 44px; padding: 0; border: 1px solid var(--tab-kontur); border-radius: 10px; background: var(--tab-flaeche); color: inherit; font-weight: 800; font-size: 16px; }
 .tab-wahl button[aria-pressed='true'] { border-color: var(--tab-gold); background: #3b3413; color: #ffe08a; }
@@ -148,7 +149,7 @@
 .tab-abbruch { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .tab-rueckblick.ist-lang ul { max-height: none; }
 .tab-rueckblick.ist-lang li { align-items: center; }
-.tab-rueckblick select { flex: 0 0 auto; padding: 0 8px; font-size: 14px; }
+.tab-tisch .tab-rueckblick select { flex: none; width: 11.5em; padding: 0 8px; font-size: 14px; }
 .tab-sieg.ist-mitte { margin: auto 0; }
 
 @media (prefers-reduced-motion: no-preference) {

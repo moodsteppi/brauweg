@@ -122,7 +122,7 @@ steht nicht im Boost-Plan.
 
 ## Ansehen ohne Anmeldung
 
-`/probe/tabro?fall=erklaeren|waechter|rater|aufstellung|bereit|warten|ende` zeigt
+`/probe/tabro?fall=einstieg|erklaeren|waechter|rater|aufstellung|bereit|warten|ende` zeigt
 das echte Brett mit festen Ständen. `/tabro` ist der Weg mit einem Handy, ganz spielbar.
 
 ## Offen
