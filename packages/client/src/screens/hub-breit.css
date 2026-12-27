@@ -69,11 +69,20 @@
     /* Das Bild von Buehne und Regal ist 2 : 3. Die Mitte wird so breit, dass
        es in die Hoehe zwischen Kopf und Reiterleiste passt. */
     --sg-mitte: clamp(26rem, calc((100dvh - 150px) / 1.36), 40rem);
+    --sg-spalt: clamp(16px, 3vw, 56px);
+    --sg-links: 13rem;
     display: grid;
-    grid-template-columns: minmax(13rem, 21rem) var(--sg-mitte) minmax(13rem, 21rem);
+    /* Neben der Freundesleiste (pc-rahmen.css, 19rem) bleibt weniger als das
+       Fenster: Die Mitte gibt deshalb nach, bevor die Knoepfe rechts unter die
+       Leiste geraten. Bei 1100 px waren „Bereit?“ halb und „Verlassen“ ganz
+       verdeckt (27.12.2026). */
+    grid-template-columns:
+      minmax(var(--sg-links), 21rem)
+      min(var(--sg-mitte), calc(100% - var(--sg-links) - 13rem - 2 * var(--sg-spalt)))
+      minmax(13rem, 21rem);
     grid-template-rows: minmax(0, 1fr) auto auto minmax(0, 1fr);
     justify-content: center;
-    column-gap: clamp(16px, 3vw, 56px);
+    column-gap: var(--sg-spalt);
     row-gap: 12px;
     padding: 4px 24px 12px;
   }
@@ -142,6 +151,13 @@
   html.hub-breit:not(.tablet) .hb .sg > .sg-status {
     grid-column: 3;
     grid-row: 2;
+    /* So breit wie die Knoepfe darunter. Passt „Verlassen“ nicht mehr daneben,
+       rutscht es in eine eigene Zeile, statt unter die Freundesleiste. */
+    justify-self: start;
+    box-sizing: border-box;
+    width: min(100%, 20rem);
+    padding-left: 16px;
+    flex-wrap: wrap;
   }
   html.hub-breit:not(.tablet) .hb .sg > .sg-unten {
     grid-column: 3;
@@ -178,5 +194,25 @@
      stehen ihre Knoepfe scheinbar bedienbar neben der Seite. */
   html.hub-breit:not(.tablet) :is(.sg-seite, .spe, .ak, .ag-seite, .sp-spind, .spielwahl, .front, .anleitung-blatt) {
     box-shadow: 0 0 0 100vmax rgba(5, 12, 10, 0.72);
+  }
+}
+
+/* Schmales Querfenster: Links stehen nur kurze Woerter, dort ist der Platz am
+   ehesten uebrig. So bleibt die Buehne gross genug. */
+@media (orientation: landscape) and (min-width: 1100px) and (max-width: 1239px) {
+  html.hub-breit:not(.tablet) .hb .sg {
+    --sg-spalt: 16px;
+    --sg-links: 10.5rem;
+    padding-inline: 12px;
+  }
+  html.hub-breit:not(.tablet) .hb .sg > .sg-oben :is(.sg-pille, .sg-rund) {
+    padding: 0 12px 0 8px;
+    font-size: 16px;
+  }
+}
+/* In der schmalsten Spalte (13rem) brach „Searching“ mitten im Wort um. */
+@media (orientation: landscape) and (min-width: 1100px) and (max-width: 1339px) {
+  html.hub-breit:not(.tablet) .hb .sg > .sg-unten .sg-spielen strong {
+    font-size: 21px;
   }
 }
