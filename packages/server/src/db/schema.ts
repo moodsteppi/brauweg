@@ -2203,7 +2203,7 @@ export const adminTarnname = pgTable('admin_tarnname', {
 });
 
 // ---------------------------------------------------------------------------
-// BroweGGames-Cup (Weihnachten 2026) — src/cup.ts, src/cup-dienst.ts, Migration 0061
+// BroweGGames-Cup (Neujahrscup, 1.–7.1.2027) — src/cup.ts, src/cup-dienst.ts, Migration 0061
 // ---------------------------------------------------------------------------
 
 /**

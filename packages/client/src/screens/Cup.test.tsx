@@ -17,15 +17,15 @@ const ICH = { id: 'ich', displayName: 'Robin', avatar: {} } as unknown as Me;
 function basis(teil: Partial<CupStand> = {}): CupStand {
   return {
     phase: 'laeuft',
-    heute: '2026-12-26',
-    start: '2026-12-24',
-    ende: '2026-12-31',
-    sichtbarBis: '2027-01-04',
+    heute: '2027-01-03',
+    start: '2027-01-01',
+    ende: '2027-01-07',
+    sichtbarBis: '2027-01-11',
     probeTag: null,
-    plan: ['24', '25', '26', '27', '28', '29', '30', '31'].map((d) => ({
-      tag: `2026-12-${d}`,
-      heute: d === '26',
-      boosts: d === '26' ? [{ spiel: 'tafelrunde', faktor: 2 }, { spiel: 'maumau', faktor: 1.5 }] : [{ spiel: 'skat', faktor: 1.5 }, { spiel: 'golf', faktor: 2 }],
+    plan: ['01', '02', '03', '04', '05', '06', '07'].map((d) => ({
+      tag: `2027-01-${d}`,
+      heute: d === '03',
+      boosts: d === '03' ? [{ spiel: 'tafelrunde', faktor: 2 }, { spiel: 'maumau', faktor: 1.5 }] : [{ spiel: 'skat', faktor: 1.5 }, { spiel: 'golf', faktor: 2 }],
     })),
     teilnehmer: 5,
     rangliste: [
@@ -53,7 +53,7 @@ describe('Cup-Reiter', () => {
       'Platz 1: Kiebitz, 300 Pokale',
       'Platz 3: Anne, 150 Pokale',
     ]);
-    expect(screen.getByText('Tag 3 von 8')).toBeInTheDocument();
+    expect(screen.getByText('Tag 3 von 7')).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('Platz 4');
     expect(screen.getByRole('status')).toHaveTextContent('+30 heute');
     expect(screen.getByRole('button', { name: /Tafelrunde/ })).toHaveTextContent('×2');
@@ -77,14 +77,14 @@ describe('Cup-Reiter', () => {
     render(<Cup me={ICH} aktiv onPick={() => {}} onSichern={() => {}} />);
     expect(await screen.findByText('Startet in')).toBeInTheDocument();
     expect(screen.getByText('Zum Start geboostet')).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByText('Die Rangliste füllt sich ab dem 24.12.')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('Die Rangliste füllt sich ab dem 1. Januar.')).toBeInTheDocument());
   });
 
   it('zeigt beim Ladefehler Titel, Satz und einen Knopf, der wirklich neu lädt', async () => {
     const laden = vi.fn<() => Promise<CupStand>>().mockRejectedValueOnce(new Error('Funkloch')).mockResolvedValue(basis());
     render(<Cup me={ICH} aktiv laden={laden} onPick={() => {}} onSichern={() => {}} />);
     const meldung = await screen.findByRole('alert');
-    expect(screen.getByRole('heading', { name: 'BroweGGames-Cup' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Neujahrscup' })).toBeInTheDocument();
     // „Zieh gleich noch einmal" beschrieb eine Geste, die es nicht gibt: Der Satz passt jetzt zum Knopf.
     expect(meldung).not.toHaveTextContent(/zieh/i);
     fireEvent.click(within(meldung).getByRole('button', { name: 'Erneut versuchen' }));
@@ -102,8 +102,8 @@ describe('Cup-Reiter', () => {
     expect(within(zeile).getByText('Du')).toBeInTheDocument();
   });
 
-  it('der Reiter verschwindet nach dem 04.01.2027', () => {
-    expect(cupReiterSichtbar(Date.parse('2027-01-04T22:59:00Z'))).toBe(true);
-    expect(cupReiterSichtbar(Date.parse('2027-01-04T23:00:00Z'))).toBe(false);
+  it('der Reiter verschwindet nach dem 11.01.2027', () => {
+    expect(cupReiterSichtbar(Date.parse('2027-01-11T22:59:00Z'))).toBe(true);
+    expect(cupReiterSichtbar(Date.parse('2027-01-11T23:00:00Z'))).toBe(false);
   });
 });

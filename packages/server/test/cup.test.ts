@@ -51,22 +51,22 @@ import { TestClient } from './client.js';
 // Zeitfenster und Testschalter
 // ---------------------------------------------------------------------------
 
-test('Cup: Phasen nach Berliner Tag, Ende bis 04.01. sichtbar', () => {
-  assert.equal(cupPhase('2026-12-20'), 'vorher');
-  assert.equal(cupPhase('2026-12-24'), 'laeuft');
-  assert.equal(cupPhase('2026-12-31'), 'laeuft');
-  assert.equal(cupPhase('2027-01-01'), 'vorbei');
-  assert.equal(cupPhase('2027-01-04'), 'vorbei');
-  assert.equal(cupPhase('2027-01-05'), 'aus');
-  // 23.12. 23:30 UTC ist in Berlin schon der 24.12.
-  assert.equal(cupHeute(new Date('2026-12-23T23:30:00Z'), {}), '2026-12-24');
-  assert.equal(cupHeute(new Date('2026-12-31T22:59:00Z'), {}), '2026-12-31');
-  assert.equal(cupHeute(new Date('2026-12-31T23:00:00Z'), {}), '2027-01-01');
+test('Cup: Phasen nach Berliner Tag, Ende bis 11.01. sichtbar', () => {
+  assert.equal(cupPhase('2026-12-31'), 'vorher');
+  assert.equal(cupPhase('2027-01-01'), 'laeuft');
+  assert.equal(cupPhase('2027-01-07'), 'laeuft');
+  assert.equal(cupPhase('2027-01-08'), 'vorbei');
+  assert.equal(cupPhase('2027-01-11'), 'vorbei');
+  assert.equal(cupPhase('2027-01-12'), 'aus');
+  // 31.12. 23:30 UTC ist in Berlin schon der 1.1.
+  assert.equal(cupHeute(new Date('2026-12-31T23:30:00Z'), {}), '2027-01-01');
+  assert.equal(cupHeute(new Date('2027-01-07T22:59:00Z'), {}), '2027-01-07');
+  assert.equal(cupHeute(new Date('2027-01-07T23:00:00Z'), {}), '2027-01-08');
 });
 
 test('Cup: CUP_HEUTE stellt den Tag fest, Unsinn zählt nicht', () => {
   const jetzt = new Date('2026-12-20T09:00:00Z');
-  assert.equal(cupHeute(jetzt, { CUP_HEUTE: '2026-12-26' }), '2026-12-26');
+  assert.equal(cupHeute(jetzt, { CUP_HEUTE: '2027-01-03' }), '2027-01-03');
   assert.equal(cupHeute(jetzt, { CUP_HEUTE: 'morgen' }), '2026-12-20');
   assert.equal(cupHeute(jetzt, { CUP_HEUTE: '' }), '2026-12-20');
 });
@@ -102,9 +102,9 @@ test('Boost-Plan: nur Spiele, die in App und Webseite spielbar sind und im Kalen
       assert.notEqual(spiel, 'wuerfelglanz', 'Würfelglanz gibt es nur in der App');
     }
   }
-  assert.equal(boostFaktor('2026-12-24', 'doppelkopf'), 2);
-  assert.equal(boostFaktor('2026-12-24', 'wizard'), 1.5);
-  assert.equal(boostFaktor('2026-12-24', 'skat'), 1);
+  assert.equal(boostFaktor('2027-01-01', 'doppelkopf'), 2);
+  assert.equal(boostFaktor('2027-01-01', 'wizard'), 1.5);
+  assert.equal(boostFaktor('2027-01-01', 'skat'), 1);
   assert.equal(boostFaktor('2026-12-20', 'doppelkopf'), 1, 'vor dem Cup kein Boost');
 });
 
@@ -193,7 +193,7 @@ async function aufbau() {
   };
 }
 
-const AM_24 = new Date('2026-12-24T12:00:00Z');
+const AM_ERSTEN = new Date('2027-01-01T12:00:00Z');
 
 test('Cup-Buchung: nur Plus, Bots und Verlassene ohne Pokale, doppelt gebucht zählt einmal', async (t) => {
   const a = await aufbau();
@@ -214,10 +214,10 @@ test('Cup-Buchung: nur Plus, Bots und Verlassene ohne Pokale, doppelt gebucht z�
       { seat: 2, place: 3, left: true },
       { seat: 3, place: 4, left: false },
     ],
-    jetzt: AM_24,
+    jetzt: AM_ERSTEN,
   };
   const gebucht = await cupBuchen(a.ctx.db, runde);
-  // Doppelkopf ist am 24.12. ×2 geboostet. Gegner für Anna: Ben voll, Gustav
+  // Doppelkopf ist am 1.1. ×2 geboostet. Gegner für Anna: Ben voll, Gustav
   // (Gast) und der Bot je halb = 2 → Faktor 1,5.
   // Anna: (2 + 8) · 1,5 · 1,5 · 2 = 45. Ben: (2 + 8 · 2/3) · 1,5 · 1,5 · 2 = 33.
   assert.deepEqual(gebucht, [
@@ -249,7 +249,7 @@ test('Cup-Rangliste: Gäste nicht drin, eigener Platz und Platz je Spiel', async
         { seat: 0, place, left: false },
         { seat: 1, place: place === 1 ? 2 : 1, left: false },
       ],
-      jetzt: AM_24,
+      jetzt: AM_ERSTEN,
     });
   await buche(a.anna, 'brochess', 1);
   await buche(a.anna, 'skat', 2);
@@ -259,7 +259,7 @@ test('Cup-Rangliste: Gäste nicht drin, eigener Platz und Platz je Spiel', async
   await buche(a.gast, 'brochess', 1);
   await buche(a.gast, 'brochess', 1);
 
-  const stand = await cupStand(a.ctx.db, a.anna, AM_24);
+  const stand = await cupStand(a.ctx.db, a.anna, AM_ERSTEN);
   assert.deepEqual(stand.rangliste.map((z) => z.name), ['Ben', 'Anna'], 'Gustav ist Gast');
   assert.equal(stand.rangliste[0]!.platz, 1);
   assert.equal(stand.ich.platz, 2);
@@ -270,7 +270,7 @@ test('Cup-Rangliste: Gäste nicht drin, eigener Platz und Platz je Spiel', async
     ['skat:1/1', 'brochess:2/2'],
   );
 
-  const gast = await cupStand(a.ctx.db, a.gast, AM_24);
+  const gast = await cupStand(a.ctx.db, a.gast, AM_ERSTEN);
   assert.equal(gast.ich.gast, true);
   assert.equal(gast.ich.platz, null);
   assert.equal(gast.ich.runden, 3, 'der Gast sieht, was er gesammelt hat');
@@ -279,13 +279,13 @@ test('Cup-Rangliste: Gäste nicht drin, eigener Platz und Platz je Spiel', async
   const antwort = await a.app.inject({ method: 'GET', url: '/api/cup', headers: await a.kopf(a.anna) });
   assert.equal(antwort.statusCode, 200, antwort.body);
   const json = antwort.json() as { plan: unknown[]; phase: string };
-  assert.equal(json.plan.length, 8);
+  assert.equal(json.plan.length, 7);
   assert.equal((await a.app.inject({ method: 'GET', url: '/api/cup' })).statusCode, 401);
 });
 
 test('Cup am Tisch: eine echte Partie bucht Pokale für beide Menschen', async (t) => {
   const vorher = process.env.CUP_HEUTE;
-  process.env.CUP_HEUTE = '2026-12-25';
+  process.env.CUP_HEUTE = '2027-01-02';
   t.after(() => {
     if (vorher === undefined) delete process.env.CUP_HEUTE;
     else process.env.CUP_HEUTE = vorher;
@@ -306,7 +306,7 @@ test('Cup am Tisch: eine echte Partie bucht Pokale für beide Menschen', async (
     if (zeilen.length < 2) await new Promise((r) => setTimeout(r, 50));
   }
   assert.equal(zeilen.length, 2, 'je eine Zeile für Anna und Bert');
-  assert.ok(zeilen.every((z) => z.pokale >= 1 && z.tag === '2026-12-25' && z.gameId === 'doppelkopf'));
+  assert.ok(zeilen.every((z) => z.pokale >= 1 && z.tag === '2027-01-02' && z.gameId === 'doppelkopf'));
   // Und die Geräte erfahren es mit der Schlussnachricht („+x Cup-Pokale").
   let schluss: { cupPokale?: { seat: number; pokale: number }[] } | undefined;
   for (let i = 0; i < 50 && !schluss; i++) {
@@ -337,7 +337,7 @@ test('Cup-Buchung: ein Gast als Gegner zählt wie ein Bot, bucht selbst aber vol
       { seat: 0, place: 1, left: false },
       { seat: 1, place: 2, left: false },
     ],
-    jetzt: AM_24,
+    jetzt: AM_ERSTEN,
   });
   // Anna gegen einen Gast: Gegner halb (0,75) und kein menschlicher Gegner (½):
   // 10 · 0,75 · 1 · ½ = 3,75 → 4. Gustav hatte Anna als echte Gegnerin: 2 · 1 · 1 = 2.
@@ -359,13 +359,13 @@ test('Cup-Hausspieler: Schalter wie die Tarnung — staging an, Produktion aus',
 });
 
 test('Cup-Hausspieler: Tageskurve und Berliner Mitternacht', () => {
-  // 23:00 UTC am 23.12. ist Mitternacht in Berlin (Winterzeit, +1).
-  assert.equal(tagesAnteil(new Date('2026-12-23T23:00:00Z')), 0);
-  assert.ok(tagesAnteil(new Date('2026-12-24T11:00:00Z')) < tagesAnteil(new Date('2026-12-24T19:00:00Z')));
-  assert.ok(tagesAnteil(new Date('2026-12-24T22:59:00Z')) > 0.97);
-  assert.equal(berlinerMitternacht(new Date('2026-12-24T19:30:15Z')).toISOString(), '2026-12-23T23:00:00.000Z');
+  // 23:00 UTC am 31.12. ist Mitternacht in Berlin (Winterzeit, +1).
+  assert.equal(tagesAnteil(new Date('2026-12-31T23:00:00Z')), 0);
+  assert.ok(tagesAnteil(new Date('2027-01-01T11:00:00Z')) < tagesAnteil(new Date('2027-01-01T19:00:00Z')));
+  assert.ok(tagesAnteil(new Date('2027-01-01T22:59:00Z')) > 0.97);
+  assert.equal(berlinerMitternacht(new Date('2027-01-01T19:30:15Z')).toISOString(), '2026-12-31T23:00:00.000Z');
   for (const id of ['a', 'b', 'c']) {
-    const laune = tagesLaune(id, '2026-12-24');
+    const laune = tagesLaune(id, '2027-01-01');
     assert.ok(laune >= 0.6 && laune <= 1.3);
   }
 });
@@ -374,7 +374,7 @@ test('Cup-Hausspieler: ausgedachte Runden bleiben im Rahmen des Spiels', () => {
   let n = 0;
   const zufall = (grenze: number) => (n++ * 7919) % grenze;
   for (let konto = 0; konto < 28; konto++) {
-    const r = denkeRundeAus(konto, '2026-12-24', zufall);
+    const r = denkeRundeAus(konto, '2027-01-01', zufall);
     assert.ok(CUP_SPIELE.includes(r.spiel), r.spiel);
     assert.ok(r.platz >= 1 && r.platz <= r.sitze);
     assert.ok(r.gegnerMenschen >= 0 && r.gegnerMenschen <= r.sitze - 1);
@@ -384,7 +384,7 @@ test('Cup-Hausspieler: ausgedachte Runden bleiben im Rahmen des Spiels', () => {
 test('Cup-Hausspieler: Takt bucht nach Profil, Rangliste zeigt sie nur mit Schalter', async (t) => {
   const a = await aufbau();
   t.after(() => a.close());
-  const abends = new Date('2026-12-24T19:00:00Z'); // 20 Uhr in Berlin
+  const abends = new Date('2027-01-01T19:00:00Z'); // 20 Uhr in Berlin
   let n = 0;
   const zufall = (grenze: number) => (n++ * 104729) % grenze;
 
@@ -395,7 +395,7 @@ test('Cup-Hausspieler: Takt bucht nach Profil, Rangliste zeigt sie nur mit Schal
   assert.ok(erster <= PROFILE.length * JE_TAKT, 'je Takt höchstens JE_TAKT Runden je Konto');
   const zeilen = await a.ctx.db.select().from(s.cupPokal);
   assert.equal(zeilen.length, erster);
-  assert.ok(zeilen.every((z) => z.pokale >= 1 && z.tag === '2026-12-24'));
+  assert.ok(zeilen.every((z) => z.pokale >= 1 && z.tag === '2027-01-01'));
 
   // Ohne Schalter bleiben sie draußen, mit Schalter stehen sie drin.
   const ohne = await cupStand(a.ctx.db, a.anna, abends);
@@ -438,23 +438,23 @@ test('Cup-Hausspieler am Suchtisch: freie Plätze werden Hausspieler, als Bot un
 
   // Im Cup: Skat zu dritt, Anna sitzt, zwei Plätze gehen an Hausspieler.
   const skat = await tisch('skat', a.ben, 3);
-  assert.equal(await cupHausspielerSetzen(a.ctx.db, skat.id, 'skat', AM_24), 2);
+  assert.equal(await cupHausspielerSetzen(a.ctx.db, skat.id, 'skat', AM_ERSTEN), 2);
   const sitze = await sitzeVon(skat.id);
   const haus = sitze.filter((x) => x.isBot && x.accountId);
   assert.equal(haus.length, 2, 'zwei Hausspieler als Bot mit Konto');
   const konten = await a.ctx.db.select().from(s.account).where(eq(s.account.hausspieler, true));
   assert.ok(haus.every((x) => konten.some((k) => k.id === x.accountId)));
-  assert.equal(await cupHausspielerSetzen(a.ctx.db, skat.id, 'skat', AM_24), 0, 'voll ist voll');
+  assert.equal(await cupHausspielerSetzen(a.ctx.db, skat.id, 'skat', AM_ERSTEN), 0, 'voll ist voll');
 
   // Wer schon an einem Tisch sitzt, kommt nicht an einen zweiten.
   const zweiter = await tisch('skat', a.anna, 3);
-  await cupHausspielerSetzen(a.ctx.db, zweiter.id, 'skat', AM_24);
+  await cupHausspielerSetzen(a.ctx.db, zweiter.id, 'skat', AM_ERSTEN);
   const ids = (await sitzeVon(zweiter.id)).filter((x) => x.isBot && x.accountId).map((x) => x.accountId);
   assert.ok(ids.every((id) => !haus.some((x) => x.accountId === id)), 'keiner sitzt doppelt');
 
   // Golf bleibt bei den Bots der Suche.
   const golf = await tisch('golf', a.gast, 2);
-  assert.equal(await cupHausspielerSetzen(a.ctx.db, golf.id, 'golf', AM_24), 0);
+  assert.equal(await cupHausspielerSetzen(a.ctx.db, golf.id, 'golf', AM_ERSTEN), 0);
 });
 
 test('Cup-Dev-Bereich: nur außerhalb der Produktion, nur mit Kennwort, beliebiger Tag', async (t) => {
@@ -462,7 +462,7 @@ test('Cup-Dev-Bereich: nur außerhalb der Produktion, nur mit Kennwort, beliebig
   t.after(() => a.close());
   // aufbau() baut ohne `stage`, also als Produktion: die Routen gibt es nicht.
   const kopf = await a.kopf(a.anna);
-  assert.equal((await a.app.inject({ method: 'GET', url: '/api/cup/dev?tag=2026-12-27', headers: { ...kopf, 'x-dev-passwort': '420' } })).statusCode, 404);
+  assert.equal((await a.app.inject({ method: 'GET', url: '/api/cup/dev?tag=2027-01-04', headers: { ...kopf, 'x-dev-passwort': '420' } })).statusCode, 404);
 
   const runtime = new PartyRuntime(a.ctx.db, { botDelayMs: 0 });
   const staging = await buildApp({ db: a.ctx.db, runtime, auth: a.ctx.auth, cookieSecure: false, sessionTtlDays: 30, stage: 'staging' });
@@ -470,27 +470,27 @@ test('Cup-Dev-Bereich: nur außerhalb der Produktion, nur mit Kennwort, beliebig
     runtime.shutdown();
     await staging.close();
   });
-  const ohne = await staging.inject({ method: 'GET', url: '/api/cup/dev?tag=2026-12-27', headers: kopf });
+  const ohne = await staging.inject({ method: 'GET', url: '/api/cup/dev?tag=2027-01-04', headers: kopf });
   assert.equal(ohne.statusCode, 403, 'ohne Kennwort');
   const falsch = await staging.inject({ method: 'GET', url: '/api/cup/dev', headers: { ...kopf, 'x-dev-passwort': '419' } });
   assert.equal(falsch.statusCode, 403);
 
-  const mit = await staging.inject({ method: 'GET', url: '/api/cup/dev?tag=2026-12-27', headers: { ...kopf, 'x-dev-passwort': '420' } });
+  const mit = await staging.inject({ method: 'GET', url: '/api/cup/dev?tag=2027-01-04', headers: { ...kopf, 'x-dev-passwort': '420' } });
   assert.equal(mit.statusCode, 200, mit.body);
   const stand = mit.json() as { heute: string; phase: string; probeTag: string };
-  assert.equal(stand.heute, '2026-12-27');
+  assert.equal(stand.heute, '2027-01-04');
   assert.equal(stand.phase, 'laeuft');
-  assert.equal(stand.probeTag, '2026-12-27', 'der Bildschirm zeigt „Probebetrieb“');
+  assert.equal(stand.probeTag, '2027-01-04', 'der Bildschirm zeigt „Probebetrieb“');
 
-  // Testrunde: Doppelkopf am 24.12. gegen Hausspieler, Platz 1 → wie unter Menschen, ×2.
+  // Testrunde: Doppelkopf am 1.1. gegen Hausspieler, Platz 1 → wie unter Menschen, ×2.
   const runde = await staging.inject({
     method: 'POST',
     url: '/api/cup/dev/runde',
     headers: { ...kopf, 'x-dev-passwort': '420' },
-    payload: { spiel: 'doppelkopf', platz: 1, gegner: 'menschen', tag: '2026-12-24' },
+    payload: { spiel: 'doppelkopf', platz: 1, gegner: 'menschen', tag: '2027-01-01' },
   });
   assert.equal(runde.statusCode, 200, runde.body);
-  assert.deepEqual(runde.json(), { tag: '2026-12-24', boost: 2, pokale: 60, sitze: 4, platz: 1 });
+  assert.deepEqual(runde.json(), { tag: '2027-01-01', boost: 2, pokale: 60, sitze: 4, platz: 1 });
   const zeilen = await a.ctx.db.select().from(s.cupPokal);
   assert.equal(zeilen.length, 4, 'Anna und drei Hausspieler gebucht');
 });
@@ -513,17 +513,17 @@ test('Probe-Cup: für das eine Konto ist überall der gewählte Tag, für alle a
     method: 'POST',
     url: '/api/cup/dev/probe',
     headers: { ...kopf, 'x-dev-passwort': '420' },
-    payload: { tag: '2026-12-24' },
+    payload: { tag: '2027-01-01' },
   });
   assert.equal(an.statusCode, 200, an.body);
 
-  // Der normale Reiter (nicht der Dev-Stand) zeigt Anna den 24.12.
+  // Der normale Reiter (nicht der Dev-Stand) zeigt Anna den 1.1.
   const reiter = (await staging.inject({ method: 'GET', url: '/api/cup', headers: kopf })).json() as { heute: string; phase: string };
-  assert.equal(reiter.heute, '2026-12-24');
+  assert.equal(reiter.heute, '2027-01-01');
   assert.equal(reiter.phase, 'laeuft');
 
-  // Eine echte Partie am 21.12. bucht für Annas Tisch auf den 24.12. …
-  const vorher = new Date('2026-12-21T12:00:00+01:00');
+  // Eine echte Partie am 28.12. bucht für Annas Tisch auf den 1.1. …
+  const vorher = new Date('2026-12-28T12:00:00+01:00');
   const partie1 = randomUUID();
   const mit = await cupBuchen(a.ctx.db, {
     partyId: partie1,
@@ -534,7 +534,7 @@ test('Probe-Cup: für das eine Konto ist überall der gewählte Tag, für alle a
   });
   assert.equal(mit.length, 1);
   const [zeile] = await a.ctx.db.select().from(s.cupPokal).where(eq(s.cupPokal.partyId, partie1));
-  assert.equal(zeile?.tag, '2026-12-24');
+  assert.equal(zeile?.tag, '2027-01-01');
   // … ein Tisch ohne sie nicht.
   const ohne = await cupBuchen(a.ctx.db, {
     partyId: randomUUID(),
@@ -548,7 +548,7 @@ test('Probe-Cup: für das eine Konto ist überall der gewählte Tag, für alle a
   // Aus: wieder das echte Datum.
   await staging.inject({ method: 'POST', url: '/api/cup/dev/probe', headers: { ...kopf, 'x-dev-passwort': '420' }, payload: { tag: null } });
   const danach = (await staging.inject({ method: 'GET', url: '/api/cup', headers: kopf })).json() as { probeTag: string | null };
-  assert.notEqual(danach.probeTag, '2026-12-24');
+  assert.notEqual(danach.probeTag, '2027-01-01');
 });
 
 test('Cup-Dev: der Takt-Stand für den Countdown, nur mit Kennwort', async (t) => {

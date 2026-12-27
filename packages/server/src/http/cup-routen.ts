@@ -8,7 +8,7 @@
  * nicht in der Rangliste.
  *
  * Dazu der Dev-Bereich (Seite `/dev/cup`, 21.12.2026), um das Turnier vor dem
- * 24.12. auf staging durchzuspielen:
+ * 1.1. auf staging durchzuspielen:
  *
  *   GET  /api/cup/dev?tag=JJJJ-MM-TT   der Stand, als wäre dieser Tag heute
  *   POST /api/cup/dev/runde            eine Testrunde für sich selbst buchen

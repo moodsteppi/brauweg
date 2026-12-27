@@ -47,11 +47,13 @@ export interface CupStand {
 }
 
 /**
- * Der Reiter steht ab sofort bis einschließlich 04.01.2027 (Berliner Zeit) da
- * (Tom, 19.12.2026). Am Gerät entschieden und nicht erst nach `/api/cup`,
- * damit die Leiste beim Start nicht springt.
+ * Der Reiter steht ab sofort bis einschließlich 11.01.2027 (Berliner Zeit) da:
+ * vier Tage Endstand nach dem Neujahrscup (Tom, 27.12.2026). Vorher war es der
+ * 04.01. — verschoben, weil der Cup zum 24.12. nicht in der Produktion war. Am
+ * Gerät entschieden und nicht erst nach `/api/cup`, damit die Leiste beim
+ * Start nicht springt.
  */
-export const CUP_REITER_BIS = Date.parse('2027-01-05T00:00:00+01:00');
+export const CUP_REITER_BIS = Date.parse('2027-01-12T00:00:00+01:00');
 
 export function cupReiterSichtbar(jetzt: number = Date.now()): boolean {
   return jetzt < CUP_REITER_BIS;
@@ -73,5 +75,5 @@ export function reiterFolge(cupSichtbar: boolean, neueStartseite: boolean): Leis
     : ['shop', 'spiele', 'spielen', 'cup', 'blatt', 'clan'];
 }
 
-/** Start des Cups: 24.12.2026, 0 Uhr Berlin. */
-export const CUP_START_MS = Date.parse('2026-12-24T00:00:00+01:00');
+/** Start des Cups: 1.1.2027, 0 Uhr Berlin (`CUP_START` in server/src/cup.ts). */
+export const CUP_START_MS = Date.parse('2027-01-01T00:00:00+01:00');

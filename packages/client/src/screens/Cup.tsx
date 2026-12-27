@@ -11,7 +11,8 @@ import { Fehler, Laedt, Leer } from './Zustand';
 import './cup.css';
 
 /**
- * Reiter „Cup": der BroweGGames-Cup vom 24. bis 31.12.2026 (Tom, 19.12.2026).
+ * Reiter „Cup": der Neujahrscup vom 1. bis 7.1.2027 (Tom, 27.12.2026;
+ * verschoben vom 24.–31.12., weil er zum 24.12. nicht in der Produktion war).
  *
  * Gezeigt wird nur, was der Server liefert (`GET /api/cup`, src/cup-dienst.ts):
  * Rangliste, eigener Platz, Platz je Spiel, Boost-Plan. Die Pokal-Formel
@@ -19,7 +20,8 @@ import './cup.css';
  *
  * Gestaltung nach DESIGN.md („Nachtblau & Gold"), weihnachtlich über eigene
  * Zeichnungen (Pokal mit Stechpalme, Schnee, Girlande) statt Emojis. Die
- * eigene Zeile klebt unten, damit man sich nie suchen muss.
+ * eigene Zeile klebt unten, damit man sich nie suchen muss. Der Schmuck
+ * stammt noch vom Weihnachtsturnier und ist beim Verschieben geblieben.
  */
 
 function datum(tag: string): string {
@@ -100,7 +102,7 @@ function Kopf({ stand }: { stand: CupStand | null }): React.JSX.Element {
         )}
         {stand.phase === 'laeuft' && (
           <>
-            <span className="cup-oberzeile">{tf('cup.phase.laeuft', { tag: tagNr })}</span>
+            <span className="cup-oberzeile">{tf('cup.phase.laeuft', { tag: tagNr, von: stand.plan.length })}</span>
             <strong className="cup-uhr">{rest > 0 ? tn('cup.phase.restTage', rest) : t('cup.phase.letzterTag')}</strong>
           </>
         )}
@@ -207,11 +209,11 @@ export function Cup({
   return (
     <div className="cup">
       {/* Nur auf staging und nicht im Dev-Bereich selbst: der Weg in den
-          Probe-Cup (/dev/cup), um das Turnier vor dem 24.12. zu spielen.
+          Probe-Cup (/dev/cup), um das Turnier vor dem 1.1. zu spielen.
           Kein i18n-Text, weil er nie vor Spielern steht. */}
       {me.stage === 'staging' && !ladenVon && (
         <a className="cup-dev-knopf" href="/dev/cup">
-          {stand.probeTag ? `Dev-Modus · Probe-Cup ${stand.probeTag.slice(8, 10)}.12. an` : 'Dev-Modus'}
+          {stand.probeTag ? `Dev-Modus · Probe-Cup ${stand.probeTag.slice(8, 10)}.${stand.probeTag.slice(5, 7)}. an` : 'Dev-Modus'}
         </a>
       )}
       <Kopf stand={stand} />

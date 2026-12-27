@@ -19,16 +19,19 @@ import './cup-dev.css';
  * Das Kennwort prüft der SERVER (`x-dev-passwort`, http/cup-routen.ts); hier
  * wird es nur gemerkt, damit man es je Sitzung einmal eingibt. Der gewählte
  * Tag ist zugleich der Probe-Tag des Kontos (cup-probe.ts): Wer hier den
- * 24.12. sieht, spielt in der App auch am 24.12.
+ * 1.1. sieht, spielt in der App auch am 1.1.
  */
 
 const SCHLUESSEL = 'brauweg.cupdev';
 
-/** Vor dem Start, die acht Cup-Tage, und ein Tag im Endstand. */
+/** Der erste Cup-Tag (`CUP_START` in server/src/cup.ts). */
+const ERSTER_TAG = '2027-01-01';
+
+/** Vor dem Start, die sieben Cup-Tage, und ein Tag im Endstand. */
 const TAGE: readonly { tag: string; text: string }[] = [
-  { tag: '2026-12-23', text: 'Vorher' },
-  ...Array.from({ length: 8 }, (_, i) => ({ tag: `2026-12-${24 + i}`, text: `${24 + i}.12.` })),
-  { tag: '2027-01-02', text: 'Endstand' },
+  { tag: '2026-12-31', text: 'Vorher' },
+  ...Array.from({ length: 7 }, (_, i) => ({ tag: `2027-01-0${1 + i}`, text: `${1 + i}.1.` })),
+  { tag: '2027-01-09', text: 'Endstand' },
 ];
 
 type TaktStand = Awaited<ReturnType<typeof api.cupDevTaktStand>>;
@@ -57,7 +60,7 @@ export function CupDev(): React.JSX.Element {
   const [offen, setOffen] = useState(false);
   const [falsch, setFalsch] = useState(false);
   const [torMeldung, setTorMeldung] = useState<string | null>(null);
-  const [tag, setTag] = useState('2026-12-24');
+  const [tag, setTag] = useState(ERSTER_TAG);
   const [stand, setStand] = useState<CupStand | null>(null);
   const [fassung, setFassung] = useState(0);
   const [probe, setProbe] = useState<string | null>(null);
@@ -81,7 +84,7 @@ export function CupDev(): React.JSX.Element {
 
   const pruefen = useCallback(async (wort: string) => {
     try {
-      await api.cupDev(wort, '2026-12-24');
+      await api.cupDev(wort, ERSTER_TAG);
       try {
         sessionStorage.setItem(SCHLUESSEL, wort);
       } catch {
@@ -221,7 +224,7 @@ export function CupDev(): React.JSX.Element {
       setRundeMeldung(
         r.pokale > 0
           ? `Platz ${r.platz} von ${r.sitze} am ${datum(r.tag)} · Boost ×${r.boost} → +${r.pokale} Pokale`
-          : 'Nichts gebucht: Nur am 24.–31.12. gibt es Pokale.',
+          : 'Nichts gebucht: Nur vom 1. bis 7.1. gibt es Pokale.',
       );
       if (r.pokale > 0) {
         // Derselbe Weg wie nach einer echten Partie (useTable → CupPokaleHinweis).
@@ -251,7 +254,7 @@ export function CupDev(): React.JSX.Element {
       const r = await api.cupDevTakt(kennwort, tag);
       setFakeMeldung(
         !r.imCup
-          ? 'Vor dem 24.12. und nach dem 31.12. spielen sie nicht — oben einen Cup-Tag wählen.'
+          ? 'Vor dem 1.1. und nach dem 7.1. spielen sie nicht — oben einen Cup-Tag wählen.'
           : r.gebucht > 0
             ? `${runden(r.gebucht)} am ${datum(r.tag)} gebucht.`
             : 'Schon auf Stand: Für diese Uhrzeit haben sie ihr Tagesziel erreicht.',

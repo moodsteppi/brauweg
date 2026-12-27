@@ -152,13 +152,14 @@ function reiter(): HTMLElement {
 }
 
 /*
- * Die Leiste richtet sich nach der Uhr: Der Cup-Reiter trägt vom 24. bis zum
- * 31.12.2026 den Zusatz „läuft" und verschwindet am 05.01.2027. Mit der echten
- * Uhr wurden deshalb am 24.12.2026 um 0 Uhr zwei Tests auf jedem Zweig rot,
- * ohne dass jemand etwas geändert hatte. Hier steht die Uhr fest.
+ * Die Leiste richtet sich nach der Uhr: Der Cup-Reiter trägt vom 1. bis zum
+ * 7.1.2027 den Zusatz „läuft" und verschwindet am 12.01.2027. Mit der echten
+ * Uhr wurden deshalb am 24.12.2026 um 0 Uhr (dem damals geplanten Start) zwei
+ * Tests auf jedem Zweig rot, ohne dass jemand etwas geändert hatte. Hier
+ * steht die Uhr fest.
  */
 const TAG_VOR_DEM_CUP = new Date('2026-12-23T12:00:00+01:00');
-const WAEHREND_DES_CUPS = new Date('2026-12-27T12:00:00+01:00');
+const WAEHREND_DES_CUPS = new Date('2027-01-04T12:00:00+01:00');
 
 describe('Neues Hub', () => {
   beforeEach(() => {
@@ -208,7 +209,7 @@ describe('Neues Hub', () => {
     const namen = within(reiter())
       .getAllByRole('button')
       .map((b) => b.textContent);
-    // Bis zum 04.01.2027 steht der Cup rechts neben Start (screens/Cup.tsx).
+    // Bis zum 11.01.2027 steht der Cup rechts neben Start (screens/Cup.tsx).
     expect(namen).toEqual(['Shop', 'Spiele', 'Start', 'Cup', 'Sammlung', 'Clan']);
     expect(within(reiter()).getByRole('button', { name: /^Start/ })).toHaveAttribute('aria-current', 'page');
   });
