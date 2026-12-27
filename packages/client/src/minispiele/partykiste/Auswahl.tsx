@@ -90,6 +90,7 @@ export function PartyAuswahl({
   paketSperre,
   neu = false,
   einzel = false,
+  jugendfrei = false,
 }: {
   vorgabe: Record<string, unknown> | null;
   wahl: PartyWahl;
@@ -113,6 +114,8 @@ export function PartyAuswahl({
    * Turnier — Modus und Minispielwahl entfallen, Pakete und Inhalte bleiben.
    */
   einzel?: boolean;
+  /** In der App gibt es nur harmlose Texte — dann ist da nichts zu wählen. */
+  jugendfrei?: boolean;
 }): React.JSX.Element {
   /* Welche der vier Inhalte-Kacheln gilt (harmlos · pikant · derb · gemischt). */
   const kachel = wirksameInhaltsKachel(vorgabe, wahl, gast);
@@ -175,7 +178,7 @@ export function PartyAuswahl({
         </SpielAbschnitt>
 
         {/* „Inhalte“, nicht „Härte“ — die Härte ist der Schluck-Regler in den Einstellungen. */}
-        <SpielAbschnitt titel={inhaltTitel()}>
+        {jugendfrei ? null : <SpielAbschnitt titel={inhaltTitel()}>
           <AuswahlRaster
             label={inhaltTitel()}
             spalten={2}
@@ -183,7 +186,7 @@ export function PartyAuswahl({
             gewaehlt={kachel}
             onWahl={(kennung) => onWahl({ ...wahl, inhaltsHaerte: inhaltsWahlAus(kennung) })}
           />
-        </SpielAbschnitt>
+        </SpielAbschnitt>}
 
         {einzel ? null : (
           <MinispielAuswahl neu vorgabe={vorgabe} wahl={wahl} trinkmodus={trinkmodus} onWahl={onWahl} />

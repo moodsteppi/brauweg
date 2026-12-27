@@ -227,14 +227,11 @@ export interface SpielFreigabe {
 export const FREIGABE: Readonly<Partial<Record<GameId, SpielFreigabe>>> = {
   doppelkopf: { web: 'spielbar', app: 'spielbar' },
   skat: { web: 'spielbar', app: 'spielbar' },
-  /* In der App seit dem 21.10.2026 „Kommt bald" (Emile): Die erste
-     iOS-Fassung geht ohne Trinkspiele an den Start. Vorher lief sie dort wie
-     auf der Webseite mit Trinkmodus (Robins Entscheidung, Risiko Apple
-     1.4.3). Zurueck in die App ist es diese eine Zeile; fuer eine Fassung
-     ohne Trinkmodus stehen APP_PARTYKISTE_TRINKMODUS und
-     APP_PARTYKISTE_HAERTE_MAX bereit (appInhaltAusUmgebung, weiter unten in
-     dieser Datei). */
-  partykiste: { web: 'spielbar', app: 'bald' },
+  /* Seit dem 27.12.2026 wieder in der App (Tom: „App 12 plus, Webseite 18
+     plus“) — aber nur jugendfrei: ohne Trinkmodus und nur mit harmlosen
+     Texten (APP_JUGENDFREI weiter unten in dieser Datei). Vom 21.10. bis
+     dahin stand sie dort auf „Kommt bald“, weil sie ein Trinkspiel war. */
+  partykiste: { web: 'spielbar', app: 'spielbar' },
   /* Seit dem 04.12.2026 in der App spielbar: Zauberer ist Tuerchen 8 des
      Adventskalenders (08.12.) und kommt mit dem Update am 07.12. Bis dahin
      haette es dort nur das offene Tuerchen freigeschaltet — und nach dem
@@ -244,7 +241,11 @@ export const FREIGABE: Readonly<Partial<Record<GameId, SpielFreigabe>>> = {
   /* Seit dem 01.12.2026 in der App spielbar (Emile: „Cambio ist soweit fertig") —
      dort ab seinem Kalender-Tuerchen (UMFANG_KALENDER, src/kalender.ts). */
   cambio: { web: 'spielbar', app: 'spielbar' },
-  easypoker: { web: 'spielbar', app: 'bald' },
+  /* In der App `aus` (Tom, 27.12.2026): Haeufiges simuliertes Gluecksspiel
+     hebt die App bei Apple auf 18+. `aus` und nicht „bald“, denn ein offenes
+     Tuerchen (Nr. 9) machte aus „bald“ wieder „spielbar“ (freigabeAuf). Auf
+     der Webseite bleibt Poker, dort fragt der Client das Alter ab. */
+  easypoker: { web: 'spielbar', app: 'aus' },
   mememory: { web: 'spielbar', app: 'bald' },
   /* In der App unter dem Namen „Farbduell" (APP_NAMEN in client/src/i18n/index.ts, Emile,
      13.10.2026) — die erste iOS-Fassung: Doppelkopf, Skat,
@@ -318,7 +319,14 @@ export const FREIGABE: Readonly<Partial<Record<GameId, SpielFreigabe>>> = {
 // Namen der Railway-Umgebungen, nicht `STAGE` — das steht auf dev auf `staging`.
 const WEBTEST_UMGEBUNGEN: ReadonlySet<string | undefined> = new Set(['staging', 'dev']);
 
+/**
+ * Gibt es dieses Spiel auf dieser Plattform ueberhaupt? Anders als
+ * `freigabeAuf` unabhaengig von Umfang und Kalender — deshalb fragt auch das
+ * Gateway danach: An einen Pokertisch, den jemand auf der Webseite gebaut hat,
+ * kommt aus der App niemand, auch nicht ueber eine Gruppe.
+ */
 export function plattformErlaubt(id: GameId, plattform: Plattform): boolean {
+  if (plattform !== 'web' && FREIGABE[id]?.app === 'aus') return false;
   if (!byId.get(id)?.meta.nurIos || plattform === 'app' || plattform === 'android') return true;
   return id === 'wuerfelglanz' && plattform === 'web' && WEBTEST_UMGEBUNGEN.has(process.env.RAILWAY_ENVIRONMENT_NAME);
 }
@@ -413,28 +421,22 @@ export function spieleFuer(
 export const OHNE_SCHNELLSPIEL: ReadonlySet<GameId> = new Set<GameId>(['feldherr' as GameId, 'tafelrunde' as GameId]);
 
 // ---------------------------------------------------------------------------
-// Rueckweg fuer die App: Partykiste ohne Trinkmodus, ohne neuen Build
+// Die App ist jugendfrei: Partykiste ohne Trinkmodus, nur harmlose Texte
 // ---------------------------------------------------------------------------
 
 /**
  * Wie zahm Inhalte in der App sein muessen.
  *
- * Robin hat am 23.09.2026 entschieden: Die Partykiste laeuft in der App wie
- * auf der Webseite, MIT Trinkmodus — das Risiko bei Apple (Richtlinie 1.4.3,
- * "Foerderung uebermaessigen Alkoholkonsums") kennt er. Lehnt Apple deshalb
- * ab, soll die Antwort ein Deploy sein und kein neuer Build samt neuer
- * Pruefung. Dafuer steht dieser Schalter bereit, VORGABE AUS (App = Web):
+ * Tom hat am 27.12.2026 entschieden: Die App bleibt jugendfrei, die Webseite
+ * ist ab 18. In der App zaehlt die Partykiste deshalb Strafpunkte statt
+ * Schlucke (`trinkmodus: false`: kein Glas, kein Schluck-Text, derselbe
+ * Ablauf) und nimmt nur Eintraege der Stufe 1 (harmlos).
  *
- * - `APP_PARTYKISTE_TRINKMODUS=aus` — Tische, die aus der App angelegt oder
- *   umgestellt werden, zaehlen Strafpunkte statt Schlucke. Das Modul kennt
- *   das schon (`trinkmodus: false`: kein Glas, kein Schluck-Text, derselbe
- *   Ablauf).
- * - `APP_PARTYKISTE_HAERTE_MAX=2` bzw. `=1` — Obergrenze der Textschaerfe.
- *   `2` ist pikant; `1` (harmlos) nimmt auch alle 16 Kiffer-Eintraege
- *   heraus, denn die stehen alle auf pikant (niemals n101–n110,
- *   wereher w101–w108). Ein eigener Filter NUR fuer diese Eintraege
- *   braeuchte eine Marke am Inhalt und eine Aenderung im Modul — das ist
- *   hier bewusst nicht geschehen (docs/APP-RELEASE.md, offene Punkte).
+ * Fest im Code und nicht mehr ueber Railway-Variablen
+ * (`APP_PARTYKISTE_TRINKMODUS`, `APP_PARTYKISTE_HAERTE_MAX` bis zum
+ * 27.12.2026): Die Altersfreigabe bei Apple und Google haengt daran
+ * (docs/store/ALTERSFREIGABE.md). Eine vergessene Variable auf der Produktion
+ * haette die Angaben im Store falsch gemacht, ohne dass es jemand merkt.
  *
  * Und in die andere Richtung: An einen Tisch, der diese Grenzen
  * ueberschreitet (auf der Webseite angelegt, mit Trinkmodus), kommt aus der
@@ -446,16 +448,8 @@ export interface AppInhalt {
   readonly haerteMax: 1 | 2 | 3;
 }
 
-/** Vorgabe: Die App sieht dasselbe wie die Webseite. */
-export const APP_INHALT_WIE_WEB: AppInhalt = { trinkmodusAus: false, haerteMax: 3 };
-
-export function appInhaltAusUmgebung(env: NodeJS.ProcessEnv = process.env): AppInhalt {
-  const haerte = Number(env.APP_PARTYKISTE_HAERTE_MAX);
-  return {
-    trinkmodusAus: (env.APP_PARTYKISTE_TRINKMODUS ?? '').trim().toLowerCase() === 'aus',
-    haerteMax: haerte === 1 || haerte === 2 ? haerte : 3,
-  };
-}
+/** Was in der App gilt. Lockern hiesse, die Altersfreigabe im Store zu aendern. */
+export const APP_JUGENDFREI: AppInhalt = { trinkmodusAus: true, haerteMax: 1 };
 
 type Regelsatz = Record<string, unknown>;
 
@@ -481,13 +475,21 @@ const istRegelsatz = (x: unknown): x is Regelsatz =>
   typeof x === 'object' && x !== null && !Array.isArray(x);
 
 /**
- * Der Regelsatz, mit dem ein Tisch aus der App angelegt oder umgestellt
- * wird. Ohne Schalter oder fuer ein anderes Spiel: unveraendert, auch ein
- * fehlender Regelsatz bleibt fehlend (dann gilt die Vorgabe des Moduls).
+ * Hat dieses Spiel in der App andere Inhalte als auf der Webseite? Nur dann
+ * lohnt es sich, den Regelsatz eines Tisches nachzulesen.
  */
-export function appRegeln(gameId: GameId, config: unknown, s: AppInhalt): unknown {
+export function appZaehmt(gameId: GameId): boolean {
+  return APP_ZAEHMUNG[gameId] !== undefined;
+}
+
+/**
+ * Der Regelsatz, mit dem ein Tisch aus der App angelegt oder umgestellt
+ * wird. Fuer ein Spiel ohne Zaehmung unveraendert, auch ein fehlender
+ * Regelsatz bleibt fehlend (dann gilt die Vorgabe des Moduls).
+ */
+export function appRegeln(gameId: GameId, config: unknown, s: AppInhalt = APP_JUGENDFREI): unknown {
   const zaehmung = APP_ZAEHMUNG[gameId];
-  if (!zaehmung || (!s.trinkmodusAus && s.haerteMax === 3)) return config;
+  if (!zaehmung) return config;
   const basis = istRegelsatz(config)
     ? config
     : (requireModule(gameId).defaultConfig() as Regelsatz);
@@ -495,7 +497,7 @@ export function appRegeln(gameId: GameId, config: unknown, s: AppInhalt): unknow
 }
 
 /** Darf ein App-Nutzer an einen Tisch mit diesem Regelsatz? */
-export function taugtFuerApp(gameId: GameId, config: unknown, s: AppInhalt): boolean {
+export function taugtFuerApp(gameId: GameId, config: unknown, s: AppInhalt = APP_JUGENDFREI): boolean {
   if (!istRegelsatz(config)) return true;
   const gezaehmt = appRegeln(gameId, config, s);
   return JSON.stringify(gezaehmt) === JSON.stringify(config);

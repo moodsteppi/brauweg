@@ -40,6 +40,21 @@ export function setzeUmfang(liste: readonly string[] | null | undefined): void {
  */
 let kalenderFrei: ReadonlySet<string> | null = null;
 
+/**
+ * Was es auf dieser Plattform gar nicht gibt (`nichtHier` in `/api/me`), egal
+ * was Umfang und Tuerchen sagen: seit dem 27.12.2026 Poker in der App, sie ist
+ * jugendfrei (Tom). Ein aelterer Server kennt das Feld nicht — dann nichts.
+ */
+let nichtHier: ReadonlySet<string> = new Set();
+
+export function setzeNichtHier(liste: readonly string[] | null | undefined): void {
+  nichtHier = new Set(Array.isArray(liste) ? liste : []);
+}
+
+export function gibtEsHier(kennung: string): boolean {
+  return !nichtHier.has(kennung);
+}
+
 /** Was die Kalender-Sperre betrifft: Spiele und Solo-Spiele — nicht Shop, Clan, Profil, Lernpfad. */
 const KEIN_SPIEL: ReadonlySet<string> = new Set([
   'clankrieg', 'clanchat', 'shop', 'abstimmung', 'profilbild', 'figur', 'geburtstag', 'startseite-gruppe', 'lernpfad',
@@ -61,16 +76,8 @@ export function kalenderAktiv(): boolean {
  * nur hinter einem offenen Tuerchen — fuer alles, was ein Spiel ist; die
  * Funktionen in KEIN_SPIEL fragt der Kalender nicht.
  */
-/**
- * Steht diese Kennung hinter einem OFFENEN Türchen? Anders als `imKalender`
- * ohne Kalender nein — für Dinge, die die App nur mit Türchen zeigt
- * (Partykiste auf Tür 24, Tom 06.12.2026).
- */
-export function tuerOffen(kennung: string): boolean {
-  return kalenderFrei !== null && kalenderFrei.has(kennung);
-}
-
 export function imKalender(kennung: string): boolean {
+  if (!gibtEsHier(kennung)) return false;
   return kalenderFrei === null || KEIN_SPIEL.has(kennung) || kalenderFrei.has(kennung);
 }
 

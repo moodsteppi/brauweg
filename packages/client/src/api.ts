@@ -66,7 +66,7 @@ export interface AnalyseUebersichtAntwort {
     letzte: AnalyseSitzungKurz[];
   };
 }
-import { setzeKalenderFrei, setzeUmfang } from './umfang';
+import { setzeKalenderFrei, setzeNichtHier, setzeUmfang } from './umfang';
 
 export class ApiError extends Error {
   constructor(
@@ -382,6 +382,8 @@ export interface Me {
   umfang?: string[] | null;
   /** Dezember-Kalender, nur App: was hinter offenen Tuerchen steht (`null` = kein Kalender). */
   kalenderFrei?: string[] | null;
+  /** Was es auf dieser Plattform nicht gibt (Poker in der App). Optional: ein älterer Server kennt es nicht. */
+  nichtHier?: string[];
 }
 
 export interface RankingEntry {
@@ -1245,6 +1247,7 @@ export const api = {
     request<Me>('/me').then((me) => {
       setzeUmfang(me.umfang);
       setzeKalenderFrei(me.kalenderFrei);
+      setzeNichtHier(me.nichtHier);
       return me;
     }),
   /** Kartenblatt oder Szenerie eines Spiels setzen. */

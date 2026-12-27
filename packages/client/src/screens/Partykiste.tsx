@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { api, type Me } from '../api';
 import { t } from '../i18n';
+import { inApp } from '../laufzeit';
 import { tischFehler, useInhaltsSperren } from '../inhaltspakete';
 import { PartyAuswahl, usePartyAuswahl } from '../minispiele/partykiste/Auswahl';
 import { Einstellungen, OffeneRunde, Regler, type Angebot } from '../minispiele/partykiste/Einstellungen';
@@ -132,7 +133,10 @@ export function Partykiste({
   const [bots, setBots] = useState(() => gemerkt(SCHLUESSEL_BOTS, 3, 3, 11));
   const [runden, setRunden] = useState(() => gemerkt(SCHLUESSEL_RUNDEN, 6, 3, 15));
   const [haerte, setHaerte] = useState(() => gemerkt(SCHLUESSEL_HAERTE, 1, 1, 3));
-  const [trinkmodus, setTrinkmodus] = useState(gemerkterTrinkmodus);
+  /* Die App ist jugendfrei (`APP_JUGENDFREI` im Server, der es auch erzwingt):
+     kein Trinkmodus, kein Schalter dafür, nur harmlose Texte. */
+  const [trinkWahl, setTrinkmodus] = useState(gemerkterTrinkmodus);
+  const trinkmodus = trinkWahl && !inApp;
   const [stufe, setStufe] = useState<BotLevel>(gemerkteStufe);
   const [angebot, setAngebot] = useState<Angebot | null>(null);
   const [tischRegeln, setTischRegeln] = useState<PartyRegelsatz | null>(null);
@@ -376,7 +380,7 @@ export function Partykiste({
       <SpielRahmen
         gameId={einzel ? einzelKennung(einzel) : 'partykiste'}
         titel={einzel ? einzelName(einzel) : t('game.partykiste')}
-        unter={einzel ? tz('menue.unter.einzel') : tz('menue.unter', { n: Object.keys(MINISPIEL_NAME).length })}
+        unter={einzel ? tz(trinkmodus ? 'menue.unter.einzel' : 'menue.unter.einzelOhne') : tz('menue.unter', { n: Object.keys(MINISPIEL_NAME).length })}
         akzent={PARTY_AKZENT}
         onBack={onBack}
         zurueckText={t('tisch.zurueck')}
@@ -442,7 +446,7 @@ export function Partykiste({
             <span>
               <strong>{tz('menue.einstellungen')}</strong>
               <small>
-                {tz(trinkmodus ? 'menue.stand.trinken' : 'menue.stand.ohne', { n: runden, haerte: haerteName(haerte) ?? '' })}
+                {tz(trinkmodus ? 'menue.stand.trinken' : inApp ? 'menue.stand.app' : 'menue.stand.ohne', { n: runden, haerte: haerteName(haerte) ?? '' })}
               </small>
             </span>
             <span className="hb-pf" aria-hidden="true">
@@ -451,6 +455,7 @@ export function Partykiste({
           </summary>
         <Einstellungen
           neu
+          jugendfrei={inApp}
           runden={runden}
           haerte={haerte}
           trinkmodus={trinkmodus}
@@ -469,6 +474,7 @@ export function Partykiste({
         />
         <PartyAuswahl
           neu
+          jugendfrei={inApp}
           einzel={einzel !== null}
           vorgabe={auswahl.vorgabe}
           wahl={auswahl.wahl}

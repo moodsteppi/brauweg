@@ -246,6 +246,12 @@ export interface GruppenOptionen {
   readonly jetzt?: () => number;
   /** Die Mitspielersuche — ohne sie gibt es nur „freie Plätze: Bots“. */
   readonly vermittlung?: Vermittlung;
+  /**
+   * Der Regelsatz, mit dem diese Gruppe wirklich startet — gefragt mit allen
+   * Konten, weil in einer Gruppe App und Webseite zusammen sitzen und die App
+   * jugendfrei ist. Wirft, wenn das Spiel fuer eines der Konten nicht geht.
+   */
+  readonly regelnFuer?: (spiel: GameId, config: unknown, kontoIds: readonly string[]) => unknown;
 }
 
 export class GruppenDienst {
@@ -560,6 +566,9 @@ export class GruppenDienst {
     }
     const modus = { ...gruppe.modus };
     const besetzung = gruppe.mitglieder.map((m) => m.kontoId);
+    if (!gruppe.arena && this.optionen.regelnFuer) {
+      modus.config = this.optionen.regelnFuer(modus.spiel, modus.config, besetzung);
+    }
     if (mitCountdown) {
       const countdown = { bis: this.jetzt() + 5000, auffuellen, name };
       gruppe.countdown = countdown;
