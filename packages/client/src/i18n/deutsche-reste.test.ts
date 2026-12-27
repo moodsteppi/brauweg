@@ -41,6 +41,7 @@ const AUSNAHMEN: Readonly<Record<string, string>> = {
   "Texas Hold'em": 'heißt in beiden Sprachen so',
   'Season Pass': 'heißt in beiden Sprachen so',
   Blackjack: 'heißt in beiden Sprachen so',
+  'Team Orange': 'Teamname im Umschreib-Spiel (tabro.ts), Orange heißt in beiden Sprachen so',
   // Wörter, die der Spieler genau so braucht
   'brauweg-spielen': 'unsere Webadresse',
 };

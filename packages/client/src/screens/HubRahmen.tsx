@@ -39,8 +39,8 @@ const REITER_BILD: Record<Exclude<Reiter, 'cup'>, HubMotiv> = {
   shop: 'shop', spiele: 'games', spielen: 'home', blatt: 'collection', clan: 'clan', profil: 'menu',
 };
 
-/** Der Cup zählt vom 24. bis zum 31.12.2026 einschließlich (`CUP_ENDE` in server/src/cup.ts); der Reiter steht länger. */
-const CUP_VORBEI_MS = Date.parse('2027-01-01T00:00:00+01:00');
+/** Der Cup zählt vom 1. bis zum 7.1.2027 einschließlich (`CUP_ENDE` in server/src/cup.ts); der Reiter steht länger. */
+const CUP_VORBEI_MS = Date.parse('2027-01-08T00:00:00+01:00');
 
 export function cupLaeuft(jetzt: number = Date.now()): boolean {
   return jetzt >= CUP_START_MS && jetzt < CUP_VORBEI_MS;
@@ -49,7 +49,7 @@ export function cupLaeuft(jetzt: number = Date.now()): boolean {
 function ReiterBild({ reiter }: { reiter: Reiter }): React.JSX.Element {
   // Der Cup hat kein Motiv im Atlas, aber ein gemaltes Bild in derselben grün-goldenen Art
   // (Tom, 20.12.2026: „im gleichen Stil wie die anderen“). Ein Einzelbild statt Atlas-Platz,
-  // weil der Reiter am 04.01.2027 wieder verschwindet.
+  // weil der Reiter nach dem 11.01.2027 wieder verschwindet.
   if (reiter === 'cup') return <img className="hb-nav-bild" src="/hub/navigation/cup.webp" alt="" />;
   return <HubBildIcon motiv={REITER_BILD[reiter]} className="hb-nav-bild" />;
 }

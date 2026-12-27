@@ -3431,7 +3431,7 @@
   color: #ff6b78;
 }
 
-/* Cup-Reiter (screens/Cup.tsx, bis 04.01.2027): sechs Plätze statt fünf. */
+/* Cup-Reiter (screens/Cup.tsx, bis 11.01.2027): sechs Plätze statt fünf. */
 .hb .hb-tabs.is-sechs {
   grid-template-columns: repeat(6, 1fr);
   padding-left: 2px;

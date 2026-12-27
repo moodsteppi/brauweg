@@ -66,7 +66,7 @@ describe('Fernseher', () => {
     aufbauen([bro('anna', 'Anna'), bro('bert', 'Bert', false)]);
     // Wer fehlt, wird erst nach dem ersten Zeichnen zum Bot; im Spiel stößt die Bühne das nächste selbst an.
     zeichnen(() => undefined);
-    istEnglisch('Penguin kart race on the TV', 'Anna', 'Lap 1/3', 'Phone offline · Bot driving', 'Back to the lobby');
+    istEnglisch('Kart race on the TV', 'Anna', 'Lap 1/3', 'Phone offline · Bot driving', 'Back to the lobby');
     zeichnen((r) => { r.zeit = 0.2; });
     istEnglisch('Go!');
     zeichnen((r) => { r.zeit = 90; for (const [i, f] of r.fahrer.entries()) f.kart.ziel = 80 + i; });

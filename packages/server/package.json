@@ -35,6 +35,7 @@
     "@brauweg/game-mememory": "*",
     "@brauweg/game-partykiste": "*",
     "@brauweg/game-skat": "*",
+    "@brauweg/game-tabro": "*",
     "@brauweg/game-tafelrunde": "*",
     "@brauweg/game-wizard": "*",
     "@brauweg/manufaktur-kern": "*",

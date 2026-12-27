@@ -133,22 +133,32 @@ for (const weg of EDELSTEIN_WEGE) {
   });
 }
 
-test('BroJeton-Pakete kosten Muenzen und gehen auch aus der App', async (t) => {
-  // Dieselbe Route wie die Muenzpakete: Die Sperre haengt an der Waehrung des
-  // Pakets, nicht am Weg.
+test('BroJeton-Pakete kosten Muenzen: auf der Webseite wie bisher, aus der App abgewiesen', async (t) => {
+  // Tom, 27.12.2026: Die App ist jugendfrei und hat kein Poker, die Webseite ist
+  // ab 18. BroJetons taugen nur fuer den Pokertisch, deshalb verkauft die App
+  // sie nicht mehr — auch nicht an eine aeltere Fassung, die das Regal noch
+  // zeigt. Muenzen als Waehrung bleiben erlaubt; die Ablehnung kommt nicht von
+  // der Edelstein-Sperre, sondern davon, dass Poker hier nicht zum Umfang zaehlt.
   const s = await setup();
   t.after(() => s.close());
-  for (const origin of APP_ORIGINS) {
-    for (const paket of JETONPAKETE) {
-      const vorher = await s.stand();
-      const res = await s.post(`/api/shop/pakete/${paket.id}/buy`, origin);
-      assert.equal(res.statusCode, 200, `${origin} ${paket.id}: ${res.body}`);
-      assert.deepEqual(await s.stand(), {
-        coins: vorher.coins - paket.coins!,
-        gems: vorher.gems,
-        broJetons: vorher.broJetons + paket.gibt!.betrag,
-      });
+  assert.ok(JETONPAKETE.length > 0);
+  for (const paket of JETONPAKETE) {
+    const url = `/api/shop/pakete/${paket.id}/buy`;
+    const vorher = await s.zustand();
+    for (const origin of APP_ORIGINS) {
+      const res = await s.post(url, origin);
+      assert.equal(res.statusCode, 404, `${origin} ${paket.id}: ${res.body}`);
+      assert.equal(res.json().code, 'nichtImUmfang', `${origin} ${paket.id}`);
     }
+    assert.deepEqual(await s.zustand(), vorher, `${paket.id}: nichts abgebucht, nichts gutgeschrieben`);
+
+    const web = await s.post(url, WEB);
+    assert.equal(web.statusCode, 200, `${paket.id}: ${web.body}`);
+    assert.deepEqual(await s.stand(), {
+      coins: vorher.stand.coins - paket.coins!,
+      gems: vorher.stand.gems,
+      broJetons: vorher.stand.broJetons + paket.gibt!.betrag,
+    });
   }
 });
 

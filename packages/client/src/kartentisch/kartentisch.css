@@ -1437,6 +1437,21 @@
 @media (orientation: landscape) and (max-height: 560px) {
   .doko.kt--zauberer > .doko-me.doko-me { left: auto; right: max(0.4rem, env(safe-area-inset-right)); }
   .kt--zauberer .kt-req--rechts { display: none; }
+  /* Die Fehlerzeile schwebt wie das eigene Schild ueber der Tischkante. Eine
+     eigene Zeile nahm dem flachen Filz 37 Punkt Hoehe: Beim Skat rutschten die
+     Stichkarten ueber das „Kontra", beim Zauberer der Trumpf ueber die Punkte
+     des Nachbarn. Die Breite endet rechts vom Stich. */
+  .doko.kt > .doko-error--tisch.doko-error--tisch {
+    position: absolute;
+    left: auto;
+    right: max(0.4rem, env(safe-area-inset-right));
+    bottom: calc(var(--hw) * var(--pc-ratio) + 1.1rem);
+    max-width: calc(50% - 5rem);
+  }
+  /* Beim Zauberer steht rechts schon das eigene Schild: darueber. */
+  .doko.kt--zauberer > .doko-error--tisch.doko-error--tisch {
+    bottom: calc(var(--hw) * var(--pc-ratio) + 4.3rem);
+  }
 }
 
 /* Poker, Handy quer: Knopfleiste flach, eigener Sitz links unten auf dem

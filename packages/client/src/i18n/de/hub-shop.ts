@@ -35,7 +35,7 @@ export default {
   'shopneu.frage.markt': 'Heute im Angebot, morgen vielleicht nicht mehr.',
   'shopneu.frage.paket': 'Alles zusammen, einmal je Konto.',
   'shopneu.kart.titel': 'Kart-Teile',
-  'shopneu.kart.zusatz': 'Fürs Pinguin-Kartrennen',
+  'shopneu.kart.zusatz': 'Fürs Kartrennen',
   'shopneu.kart.gruppe.kart': 'Kart',
   'shopneu.kart.gruppe.reifen': 'Reifen',
   'shopneu.kart.gruppe.gleiter': 'Gleiter',

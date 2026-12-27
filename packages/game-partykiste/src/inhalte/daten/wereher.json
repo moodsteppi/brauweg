@@ -62,7 +62,7 @@
     { "id": "w078", "text": "Wer würde eher am längsten für ein einziges Gruppenfoto posieren?" },
     { "id": "w080", "text": "Wer würde eher versehentlich die falsche Jacke von einer Party mit nach Hause nehmen?" },
     { "id": "w081", "text": "Wer würde eher ein Rennen ernst nehmen, das eigentlich niemand ernst gemeint hat?" },
-    { "id": "w084", "text": "Wer würde eher beim Anstoßen das falsche Glas erwischen und es den ganzen Abend nicht merken?" },
+    { "id": "w084", "haerte": 2, "text": "Wer würde eher beim Anstoßen das falsche Glas erwischen und es den ganzen Abend nicht merken?" },
     { "id": "w085", "text": "Wer würde eher sich an einem kniffligen Rätsel die ganze Nacht festbeißen?" },
     { "id": "w089", "text": "Wer würde eher sich für eine Verspätung eine besonders kreative Ausrede ausdenken?" },
     { "id": "w090", "text": "Wer würde eher bei einer Wanderung freiwillig das schwerste Gepäck übernehmen?" },

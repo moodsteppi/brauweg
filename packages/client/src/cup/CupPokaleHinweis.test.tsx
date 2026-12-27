@@ -38,6 +38,14 @@ describe('CupPokaleHinweis', () => {
     expect(text).toContain('×2');
   });
 
+  it('sagt, was die Runde für den Stand bedeutet', () => {
+    render(<CupPokaleHinweis accountId="ich" />);
+    funk(party('t4', [{ seat: 0, pokale: 9, boost: 1, plus: 6 }]));
+    expect(screen.getByRole('status').textContent).toContain('+6 für heute');
+    funk(party('t5', [{ seat: 0, pokale: 3, boost: 1, plus: 0 }]));
+    expect(screen.getByRole('status').textContent).toContain('Deine drei besten Runden in Doppelkopf bleiben');
+  });
+
   it('meldet denselben Tisch nicht zweimal (Wiederverbinden)', () => {
     render(<CupPokaleHinweis accountId="ich" />);
     funk(party('t3', [{ seat: 0, pokale: 5, boost: 1 }]));

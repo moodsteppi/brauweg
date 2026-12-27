@@ -41,7 +41,10 @@ function zeige(gruppe: GruppenSicht | null = sicht()): void {
   render(<StartGruppe me={probeKonto({ displayName: 'Tom' })} onPick={vi.fn()} onHeute={vi.fn()} onBelohnungen={vi.fn()} onShop={vi.fn()} />);
 }
 const spielen = (): HTMLButtonElement => document.querySelector<HTMLButtonElement>('.sg-spielen')!;
-const meldungen = (): (string | null)[] => [...document.querySelectorAll('.sg-meldung')].map((m) => m.textContent);
+// Der Behälter für Vorleser; über einem offenen Blatt liegt zusätzlich ein sichtbares Abbild.
+const vorleser = (): HTMLElement => document.querySelector<HTMLElement>('.sg-meldungen[aria-live]')!;
+const texte = (ort: ParentNode): (string | null)[] => [...ort.querySelectorAll('.sg-meldung')].map((m) => m.textContent);
+const meldungen = (): (string | null)[] => texte(vorleser());
 const klick = (knopf: HTMLElement): Promise<void> => act(async () => { fireEvent.click(knopf); });
 const netzWeg = new TypeError('Failed to fetch');
 
@@ -60,11 +63,11 @@ afterEach(() => {
   Reflect.deleteProperty(navigator, 'clipboard');
 });
 
-it('Bereit melden scheitert ohne Netz: Verbindungshinweis statt „Du bist bereit“', async () => {
+it('Bereit melden scheitert ohne Netz: Hinweis, und der Knopf geht wieder', async () => {
   vi.spyOn(gruppeApi, 'bereit').mockRejectedValue(netzWeg);
   zeige();
   await klick(spielen());
-  expect(meldungen()).toEqual([t('sg.meldung.verbindung')]);
+  expect(meldungen()).toEqual([t('sg.meldung.tischVerbindung')]);
   expect(spielen().disabled).toBe(false);
 });
 
@@ -75,18 +78,19 @@ it('Bereit melden scheitert am Server: dessen Satz steht da', async () => {
   expect(meldungen()).toEqual([t('error.keineGruppe')]);
 });
 
-it('Bereit melden sperrt den Knopf bis zur Antwort, meldet erst dann und übernimmt die Sicht', async () => {
+it('Bereit melden: ein zweiter Tipp vor der Antwort schickt nichts, danach gilt die gelieferte Sicht', async () => {
   let antworte!: (s: GruppenSicht) => void;
   const bereit = vi.spyOn(gruppeApi, 'bereit').mockReturnValue(new Promise((ok) => { antworte = ok; }));
   zeige();
   await klick(spielen());
+  await klick(spielen());
+  expect(bereit).toHaveBeenCalledTimes(1);
   expect(bereit).toHaveBeenCalledWith(true);
-  expect(meldungen()).toEqual([]);
   expect(spielen().disabled).toBe(true);
   const neu = sicht({ code: 'NEU1' });
   await act(async () => antworte(neu));
-  expect(meldungen()).toEqual([t('sg.meldung.duBereit')]);
   expect(stand.setze).toHaveBeenCalledWith(expect.objectContaining({ gruppe: neu }));
+  expect(meldungen()).toEqual([]);
   expect(spielen().disabled).toBe(false);
 });
 
@@ -122,11 +126,15 @@ const teilenLehntAb = (name: string): void => {
 it('Teilen vom Browser abgelehnt: der Link steht da, über der offenen Einladen-Seite', async () => {
   teilenLehntAb('NotAllowedError');
   zeige();
+  const behaelter = vorleser();
   await einladenOeffnen();
   await linkTeilen();
-  expect(meldungen()).toEqual([tf('sg.meldung.deinLink', { link: linkFuer('ABCD') })]);
-  // Die Seite liegt an <body> und deckt die Startseite ab; dort bliebe die Meldung unsichtbar.
-  expect(document.querySelector('.sg-portal > .sg-meldungen')).not.toBeNull();
+  const link = [tf('sg.meldung.deinLink', { link: linkFuer('ABCD') })];
+  // Die Seite liegt an <body> und deckt die Startseite ab: Zu sehen ist das Abbild darüber.
+  expect(texte(document.querySelector('.sg-portal > .sg-meldungen[aria-hidden]')!)).toEqual(link);
+  // Vorleser behalten denselben Behälter, sonst bliebe die neue Zeile ungelesen.
+  expect(vorleser()).toBe(behaelter);
+  expect(meldungen()).toEqual(link);
 });
 
 it('Code kopieren abgelehnt: der Code steht da', async () => {

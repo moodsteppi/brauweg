@@ -1,0 +1,90 @@
+/* Altersabfrage der Webseite (Altersabfrage.tsx). Farben wie das
+   Einwilligungsbanner, damit beides nach demselben Haus aussieht. */
+.alter {
+  position: fixed;
+  inset: 0;
+  overflow-y: auto;
+  display: grid;
+  place-items: center;
+  padding: max(1rem, env(safe-area-inset-top, 0px)) 1rem max(1rem, env(safe-area-inset-bottom, 0px));
+  background: radial-gradient(circle at 50% 30%, #24503f, #0b1813 75%);
+  color: #fff6e3;
+  /* Steht vor der App und erbte sonst die Systemschrift. */
+  font-family: 'Nunito Variable', 'Nunito', system-ui, sans-serif;
+}
+
+.alter-karte {
+  width: min(26rem, 100%);
+  padding: 1.6rem 1.25rem 0.75rem;
+  border-radius: 1.1rem;
+  border: 2px solid #8a5a2c;
+  background: linear-gradient(180deg, #1d3b2f, #10231c);
+  box-shadow: 0 0.75rem 2.4rem rgba(0, 0, 0, 0.5);
+  text-align: center;
+}
+
+.alter-marke {
+  display: inline-grid;
+  place-items: center;
+  width: 4rem;
+  height: 4rem;
+  border-radius: 50%;
+  border: 3px solid #ffd75a;
+  color: #ffd75a;
+  font-size: 1.3rem;
+  font-weight: 900;
+}
+
+.alter h1 {
+  margin: 0.9rem 0 0.4rem;
+  font-size: 1.5rem;
+  line-height: 1.2;
+}
+
+.alter p {
+  margin: 0 0 1.1rem;
+  line-height: 1.45;
+}
+
+.alter-knoepfe {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.alter-knopf {
+  width: 100%;
+  min-height: 3rem;
+  border-radius: 0.7rem;
+  border: 1.5px solid #c9973e;
+  background: linear-gradient(180deg, #5a3a22, #3a2413);
+  color: inherit;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.alter-knopf.is-ja {
+  background: linear-gradient(180deg, #ffd75a, #d99a24);
+  color: #2b1a08;
+}
+
+.alter-knopf:focus-visible,
+.alter-recht a:focus-visible {
+  outline: 3px solid #fff6e3;
+  outline-offset: 2px;
+}
+
+.alter .alter-recht {
+  display: flex;
+  justify-content: center;
+  gap: 1.25rem;
+  margin: 0.6rem 0 0;
+  font-size: 0.875rem;
+}
+
+.alter-recht a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: #ffd75a;
+}

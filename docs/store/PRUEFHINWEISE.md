@@ -45,10 +45,11 @@ Stand 27.10.2026, belegt am Code auf staging `7599bdd` (nach #330). Wege und
 Beschriftungen sind wörtlich aus dem Client; vor dem Einreichen einmal in
 TestFlight nachklicken.
 
-**Veraltet, Stand 24.12.2026:** Der Block beschreibt Version 1.0. Seitdem sind
+**Veraltet, Stand 27.12.2026:** Der Block beschreibt Version 1.0. Seitdem sind
 Spiele dazugekommen (Liste in `ALTERSFREIGABE.md`, „Welche Spiele zählen"),
-darunter Poker mit Spielgeld, solange sein Türchen offen ist. Spieleliste und
-Reiter vor der nächsten Einreichung nachziehen. Der Satz „no free-text chat"
+und mit Version 1.4 kommt die Partykiste dazu. Poker gibt es in der App
+nicht, es gehört in keinen Hinweis. Spieleliste und Reiter vor der nächsten
+Einreichung nachziehen und den Absatz „PARTY GAME" unten einfügen. Der Satz „no free-text chat"
 gilt nur, solange `clanchat` nicht im `UMFANG` der Produktion steht.
 
 ```text
@@ -83,6 +84,14 @@ VIRTUAL CURRENCY
 Coins ("Münzen") are earned by playing (daily quests, chests, Browort) and can only be spent on cosmetics such as card designs, table designs and clothes for the penguin avatar. They have no real-money value and cannot be bought.
 ```
 
+**Zusätzlich ab Version 1.4** (vor „CLANS" einfügen, sobald die Partykiste in
+der Produktion offen ist, sonst sucht der Prüfer ein Spiel, das er nicht findet):
+
+```text
+PARTY GAME
+"Partykiste" is a party game for 4 to 12 people in the same room (quiz, estimating, "who is most likely to", truth or dare). In the app it only uses harmless prompts and counts penalty points. There is no drinking mode in the app and no setting to enable one. Our website offers additional content for adults and asks visitors to confirm that they are 18 or older; that content cannot be reached from the app. There is no gambling or simulated gambling in the app.
+```
+
 Die Zeile **„reviewed within 24 hours"** bleibt: Tom, Inhaber des
 Developer-Kontos, bearbeitet die Meldungen binnen 24 Stunden (Robin,
 23.09.2026, CHECKLISTE C7). Fällt das weg, die Zeile streichen — eine falsche
@@ -106,8 +115,10 @@ Zusage ist schlimmer als keine.
   Menschen, der reagiert. Der Ort muss so beschrieben sein, dass ein Prüfer
   ihn ohne Suchen findet. Am Farbduell-Tisch gibt es keinen Profil-Link,
   deshalb ist er nicht genannt.
-- **Partykiste, Trinkmodus, 18+ und Edelsteine sind raus** (Stand 1.0): Die
-  Partykiste ist in der App nicht erreichbar (seit 22.10.2026; am 24.12.2026
-  nachgeprüft, in der Produktion ohne Türchen), Edelsteine
-  sind in der App ausgeblendet (`laufzeit.ts`). Die alten Absätze dazu
+- **Partykiste ausdrücklich erklärt (ab 1.4).** Bis 1.3 war sie in der App
+  nicht erreichbar. Seit dem 27.12.2026 ist sie es, aber fest ohne Trinkmodus
+  und nur mit harmlosen Texten (`APP_JUGENDFREI`, `registry.ts`). Wer den Namen
+  im Netz sucht, findet die Webseite mit Trinkmodus; deshalb sagen wir vorher,
+  dass die App davon nichts zeigt (Apple 1.4.3). Edelsteine sind in der App
+  weiter ausgeblendet (`laufzeit.ts`). Die alten Absätze zu Trinkmodus und 18+
   gehören nicht mehr in die Hinweise.

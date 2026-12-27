@@ -15,8 +15,8 @@ describe('Cup in der unteren Leiste', () => {
     expect(reiterFolge(true, false)).toEqual(['shop', 'spiele', 'spielen', 'cup', 'blatt', 'clan']);
   });
 
-  it('steht bis einschließlich 04.01.2027 Berliner Zeit', () => {
-    expect(cupReiterSichtbar(Date.parse('2027-01-04T23:59:00+01:00'))).toBe(true);
+  it('steht bis einschließlich 11.01.2027 Berliner Zeit', () => {
+    expect(cupReiterSichtbar(Date.parse('2027-01-11T23:59:00+01:00'))).toBe(true);
     expect(cupReiterSichtbar(CUP_REITER_BIS)).toBe(false);
   });
 });

@@ -47,7 +47,10 @@ stehen nur Konstanten, nie Kennungen, Adressen oder freie Texte.
 - **Banner** `EinwilligungsBanner.tsx`, unten, ohne Sperre, Ablehnen und
   Zulassen gleich groß. Ohne Antwort läuft nur Stufe 1. Die Wahl liegt unter
   `brauweg:analyse-wahl` (mit Fassung `WAHL_FASSUNG` — wer den Bannertext
-  wesentlich ändert, erhöht sie, dann wird neu gefragt).
+  wesentlich ändert, erhöht sie, dann wird neu gefragt). In der App erst,
+  wenn der Server die Nutzungsanalyse zusagt (`analyse` in `/api/health`):
+  Eine neue App läuft bis zum Update-Tag gegen die alte Produktion, und deren
+  Datenschutztext kennt den Abschnitt noch nicht.
 - **Client** `analyse.ts`: erst bei „ja“ eine Zufallskennung
   `brauweg:analyse-geraet`; je Seitenaufruf eine Sitzung. Erfasst werden
   `ansicht` (Auth-Modus, App-Schirm), `klick` (Knopf über `data-analyse="…"`,

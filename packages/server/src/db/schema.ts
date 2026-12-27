@@ -2203,7 +2203,7 @@ export const adminTarnname = pgTable('admin_tarnname', {
 });
 
 // ---------------------------------------------------------------------------
-// BroweGGames-Cup (Weihnachten 2026) — src/cup.ts, src/cup-dienst.ts, Migration 0061
+// BroweGGames-Cup (Neujahrscup, 1.–7.1.2027) — src/cup.ts, src/cup-dienst.ts, Migration 0061
 // ---------------------------------------------------------------------------
 
 /**
@@ -2236,3 +2236,10 @@ export const cupPokal = pgTable(
     index('cup_pokal_tag_spiel').on(t.tag, t.gameId, t.accountId),
   ],
 );
+
+/** Freundescode (src/social/freundescode.ts): fest je Konto, erst beim ersten Ansehen angelegt. */
+export const freundescode = pgTable('freundescode', {
+  accountId: uuid().primaryKey().references(() => account.id, { onDelete: 'cascade' }),
+  code: text().notNull().unique(),
+  angelegt: createdAt(),
+});
