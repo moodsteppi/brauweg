@@ -1685,8 +1685,11 @@
  * Minikarte und Fähigkeiten: Der Wachposten lag auf der Ult, und ein Tipp auf sie stellte ihn auf. Darum steht er hier
  * links neben der Minikarte — die ist so klein, dass bis zum Kopf und zur Gegnerkarte (122 vom Rand) 59 frei sind,
  * auch bei zwei Gegnern. Übersicht und Laden rücken zusammen und bleiben 8 über dem „+" der Ult (346 + 18 vom Rand).
+ *
+ * Quer gilt dasselbe zwischen 561 und 611 (Tablet mit Browserleisten: 1184 × 585): Der Block darüber stapelt dort
+ * genauso, und erst ab 560 abwärts übernimmt das Querformat weiter unten.
  */
-@media (orientation: portrait) and (max-height: 611px) {
+@media (orientation: portrait) and (max-height: 611px), (min-height: 561px) and (max-height: 611px) {
   .spiel:not([data-rechner]) {
     --karte: clamp(76px, calc(100% - var(--oben) - max(18px, env(safe-area-inset-bottom)) - 450px), 84px);
   }
