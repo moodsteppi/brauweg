@@ -1708,8 +1708,9 @@
     padding-inline: 4px;
   }
 }
-/* Unter 682 px träfen sich Stufenruf und „Abbrechen" am linken Rand. Wer zielt, wählt gerade nichts: Der Ruf wartet. */
-@media (orientation: portrait) and (max-height: 690px) {
+/* Unter 682 px träfen sich Stufenruf und „Abbrechen" am linken Rand. Wer zielt, wählt gerade nichts: Der Ruf wartet.
+   Quer bis hinunter zu 561 ebenso — darunter hat das Querformat eigene Plätze für beide. */
+@media (orientation: portrait) and (max-height: 690px), (min-height: 561px) and (max-height: 690px) {
   .spiel:not([data-rechner])[data-zielt] .stufenruf {
     display: none;
   }
