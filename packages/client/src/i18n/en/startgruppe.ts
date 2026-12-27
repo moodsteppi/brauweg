@@ -66,7 +66,6 @@ export default {
   'sg.spielen': 'Play',
   'sg.spielen.aria': 'Play · {spiel}',
   'sg.bereit.aria': 'Ready · {spiel}',
-  'sg.bereit.melden': 'Ready up',
   'sg.bereit.meldenAria': 'Ready up · {spiel}',
   'sg.mitspielersuche': 'Finding players',
   'sg.gegenBots': 'Play against bots',

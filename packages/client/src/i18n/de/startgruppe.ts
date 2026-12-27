@@ -53,7 +53,6 @@ export default {
   'sg.bereit.zuruecknehmen': 'Tippen zum Zurücknehmen',
   'sg.bereit.zuruecknehmenWarte': 'Warte auf {name} · tippen: zurück',
   'sg.bereit.aria': 'Bereit · {spiel}',
-  'sg.bereit.melden': 'Bereit melden',
   'sg.bereit.meldenAria': 'Bereit melden · {spiel}',
   'sg.mitspielersuche': 'Mitspielersuche',
   'sg.gegenBots': 'Gegen Bots spielen',
