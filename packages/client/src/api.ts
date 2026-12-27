@@ -279,6 +279,8 @@ export interface Me {
    * (aelterer Server), gilt ebenfalls Automatisch.
    */
   sprache?: Sprache | null;
+  /** Der Server kennt den Cup (`/api/cup`). Fehlt bei älteren Servern — dann kein Cup-Reiter. */
+  cup?: boolean;
   displayName: string;
   coins: number;
   /**
