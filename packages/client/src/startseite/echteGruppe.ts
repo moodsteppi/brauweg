@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { gruppeApi, type GruppenAbruf } from '../api';
+import { apiBase, inApp } from '../laufzeit';
 
 /**
  * Die echte Gruppe vom Server (src/gruppe/dienst.ts) — im Takt abgefragt.
@@ -91,7 +92,16 @@ export function codeAusLink(): string | null {
   }
 }
 
-/** Der Link, mit dem jemand ohne Freundschaft in die Gruppe kommt. */
+/**
+ * Der Link, mit dem jemand ohne Freundschaft in die Gruppe kommt.
+ *
+ * In den Apps ist `location.origin` keine oeffentliche Adresse (iOS
+ * `brauweg://app`, Android `https://appassets.androidplatform.net`). Dort steht
+ * der Server unter `apiBase`, und der liefert auch den Web-Client aus
+ * (dasselbe wie `einladungsLink` der Partykiste und `beitrittsLink` der
+ * Tafelrunde).
+ */
 export function linkFuer(code: string): string {
-  return `${window.location.origin}/?gruppe=${encodeURIComponent(code)}`;
+  const basis = inApp && apiBase ? apiBase : window.location.origin;
+  return `${basis}/?gruppe=${encodeURIComponent(code)}`;
 }
