@@ -424,6 +424,14 @@ describe('Weiterspielen', () => {
     });
     expect(screen.queryByRole('dialog', { name: 'Tisch verlassen?' })).toBeNull();
     expect(screen.getByRole('dialog', { name: 'Du wartest noch an einem Tisch' })).toBeInTheDocument();
+    fireEvent.click(knopf('Nein, später'));
+    // Der erste Tisch ist wieder da (ein pausierter Clantisch): Das X hat dafür niemand noch einmal getippt.
+    a.me.mockResolvedValue(probeKonto({ activeTable: LAEUFT }));
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(screen.queryByRole('dialog', { name: 'Tisch verlassen?' })).toBeNull();
+    expect(screen.getByRole('dialog', { name: 'Du bist noch in einer Runde' })).toBeInTheDocument();
   });
 
   it('fragt nach „Ja, verlassen“ nicht noch einmal groß, und ein Fehler steht lesbar im kleinen Streifen', async () => {

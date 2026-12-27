@@ -35,11 +35,14 @@ export function useTischPause(
     if (!table || laeuft) return;
     setLaeuft(true);
     setFehler(null);
-    void (table.paused ? api.resumeTable(tableId) : api.pauseTable(tableId))
+    const pausiert = table.paused;
+    void (pausiert ? api.resumeTable(tableId) : api.pauseTable(tableId))
       .catch((err: unknown) =>
         setFehler({
           stand,
-          schluessel: err instanceof ApiError ? err.messageKey : 'tisch.pause.verbindung',
+          // Der Satz bleibt stehen, auch wenn die Leitung längst wieder da ist: Er sagt, was nicht
+          // geklappt hat, und nicht „Keine Verbindung“.
+          schluessel: err instanceof ApiError ? err.messageKey : pausiert ? 'tisch.pause.fortsetzenFehler' : 'tisch.pause.pausierenFehler',
         }),
       )
       .finally(() => setLaeuft(false));
