@@ -1659,7 +1659,7 @@
   /* Links über dem Stick: In der Mitte läge der Knopf auf der Fähigkeit, mit der man gerade zielt. */
   .spiel:not([data-rechner]) .abbruch {
     left: max(10px, env(safe-area-inset-left));
-    bottom: calc(var(--unten) + 236px);
+    bottom: calc(var(--unten) + 246px);
     transform: none;
     z-index: 2;
   }
