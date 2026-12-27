@@ -59,6 +59,7 @@ vi.mock('./screens/Partykiste', () => ({
 import { ApiError } from './api';
 import { App } from './App';
 import { fehlschlagLesen, fehlschlagVergessen } from './minispiele/partykiste/einladungslink';
+import { setzeNichtHier } from './umfang';
 
 const KONTO = { id: 'konto-1', gast: true, themes: {}, entitlements: { staff: false } };
 
@@ -73,6 +74,7 @@ beforeEach(() => {
 
 afterEach(() => {
   window.history.pushState(null, '', '/');
+  setzeNichtHier(null);
 });
 
 describe('Einladungslink /beitritt/<CODE>', () => {
@@ -120,6 +122,18 @@ describe('Einladungslink /beitritt/<CODE>', () => {
     await waitFor(() =>
       expect(fehlschlagLesen()).toEqual({ code: 'K7X9MQ', messageKey: 'error.tableAlreadyStarted' }),
     );
+  });
+
+  it('belegt keinen Platz an einem Tisch, dessen Spiel es hier nicht gibt', async () => {
+    setzeNichtHier(['easypoker']);
+    me.mockResolvedValue(KONTO);
+    tischPerCode.mockResolvedValue({ tableId: 't-9', gameId: 'easypoker' });
+
+    render(<App />);
+
+    expect(await screen.findByText('Partykiste-Attrappe ohne Tisch')).toBeInTheDocument();
+    expect(beitretenPerCode).not.toHaveBeenCalled();
+    expect(fehlschlagLesen()).toEqual({ code: 'K7X9MQ', messageKey: 'error.gameNotPlayable' });
   });
 
   it('laesst die Startseite in Ruhe, wenn kein Link geoeffnet wurde', async () => {

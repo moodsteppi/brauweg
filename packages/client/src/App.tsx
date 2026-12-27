@@ -8,7 +8,7 @@ import { uebernimmKontoSprache } from './i18n/konto-sprache';
 import { useSprache } from './i18n/useSprache';
 import { Ladekreis } from './Ladekreis';
 import { inApp } from './laufzeit';
-import { imUmfang } from './umfang';
+import { gibtEsHier, imUmfang } from './umfang';
 import { deckForGame, deckMitRuecken } from './decks';
 import { Auth } from './screens/Auth';
 import { GameSelect, type Tab } from './screens/GameSelect';
@@ -417,6 +417,8 @@ export function App(): React.JSX.Element {
     void (async () => {
       try {
         const vorschau = await api.tischPerCode(einladung);
+        // Vor dem Beitritt: Sonst belegt man einen Platz an einem Tisch, den es hier nicht gibt (Poker in der App).
+        if (!gibtEsHier(vorschau.gameId)) throw new ApiError('gameNotPlayable', 'error.gameNotPlayable', 404);
         const { tableId, angefragt } = await api.beitretenPerCode(einladung);
         if (!lebt) return;
         // Privater Tisch: Der Gastgeber muss zusagen (tisch/Anfragen.tsx).
@@ -452,6 +454,8 @@ export function App(): React.JSX.Element {
   useEffect(() => {
     if (!kontoId || !inApp) return;
     return horcheAufAntippen(({ tableId, gameId }) => {
+      // Dasselbe Konto spielt im Web vielleicht Poker. In der App gibt es das nicht, also auch keinen Weg dorthin.
+      if (!gibtEsHier(gameId)) return setScreen({ name: 'games' });
       /*
        * Erst einen Platz nehmen, dann an den Tisch: Eine Tisch-Einladung
        * (Server: tables/tischeinladung.ts) soll mit einem Tipp am Tisch
