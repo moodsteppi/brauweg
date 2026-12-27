@@ -740,6 +740,9 @@ export class GruppenDienst {
       // oft den Regelsatz der Spielart, den der Gruppenstand noch nicht kannte.
       if (wechsel && this.wahlVon(gruppe) !== vorher) this.verwerfeBereitschaft(gruppe);
     }
+    // Vor dem Warten auf die anderen gefragt, damit ein Spiel, das für jemanden nicht geht, beim Drücken
+    // abgelehnt wird und nicht erst, wenn der Countdown abläuft.
+    if (!gruppe.arena) this.optionen.regelnFuer?.(gruppe.modus.spiel, gruppe.modus.config, gruppe.mitglieder.map((m) => m.kontoId));
     const wunsch = { auffuellen, name };
     if (!sucheLief && gruppe.mitglieder.length > 1) {
       // Der Start-Aufruf der Führung ist ihre Zusage (App 1.3 kennt keine andere).
@@ -751,9 +754,6 @@ export class GruppenDienst {
         return { ...this.sicht(gruppe, kontoId), tisch: null };
       }
     }
-    // Schon hier gefragt, damit ein Spiel, das für jemanden nicht geht, beim Drücken
-    // abgelehnt wird und nicht erst, wenn der Countdown abläuft.
-    if (!gruppe.arena) this.optionen.regelnFuer?.(gruppe.modus.spiel, gruppe.modus.config, gruppe.mitglieder.map((m) => m.kontoId));
     if (mitCountdown) {
       this.countdownStarten(gruppe, wunsch);
       return this.sicht(gruppe, kontoId);
