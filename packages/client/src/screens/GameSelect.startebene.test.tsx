@@ -61,10 +61,18 @@ async function zeige(): Promise<void> {
       onDeleted={vi.fn()}
     />,
   );
-  await screen.findByRole('button', { name: 'Freunde' }, GEDULD);
+  await screen.findByLabelText('Freunde', { selector: 'button' }, GEDULD);
 }
 
-const frage = (): HTMLElement | null => screen.queryByRole('button', { name: 'Ja, zurück an den Tisch' });
+/*
+ * Gesucht wird über Beschriftung und Text statt über die Rolle: Die Rollensuche
+ * rechnet auf der vollen Startseite jedes Element durch, und auf einem
+ * ausgelasteten Rechner riss der Kalenderfall daran die 30-Sekunden-Grenze.
+ */
+const knopf = (name: string): HTMLElement => screen.getAllByLabelText(name, { selector: 'button' })[0]!;
+const blattMit = (name: string): HTMLElement | null => screen.queryByLabelText(name, { selector: '[role="dialog"]' });
+const frage = (): HTMLElement | null => screen.queryByText('Ja, zurück an den Tisch');
+const spaeterAntworten = async (): Promise<void> => { fireEvent.click(await screen.findByText('Nein, später')); };
 const wiederDa = (): Promise<void> => act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
 
 beforeEach(() => {
@@ -80,7 +88,7 @@ afterEach(() => {
 describe('Frage „Zurück an den Tisch?“ über den Blättern der neuen Startseite', () => {
   it('kommt ohne offenes Blatt sofort, auch nach dem Wiedereinblenden', async () => {
     await zeige();
-    fireEvent.click(await screen.findByRole('button', { name: 'Nein, später' }));
+    await spaeterAntworten();
     expect(frage()).toBeNull();
     await wiederDa();
     expect(frage()).toBeInTheDocument();
@@ -90,24 +98,24 @@ describe('Frage „Zurück an den Tisch?“ über den Blättern der neuen Starts
     let antworten: (konto: Me) => void = () => {};
     a.me.mockReturnValue(new Promise<Me>((fertig) => { antworten = fertig; }));
     await zeige();
-    fireEvent.click(screen.getByRole('button', { name: 'Freunde' }));
-    const blatt = screen.getByRole('dialog', { name: 'Freunde' });
+    fireEvent.click(knopf('Freunde'));
+    const blatt = blattMit('Freunde')!;
 
     await act(async () => antworten(KONTO));
     expect(frage()).toBeNull();
 
-    fireEvent.click(within(blatt).getByRole('button', { name: 'Zurück' }));
+    fireEvent.click(within(blatt).getByLabelText('Zurück'));
     expect(frage()).toBeInTheDocument();
   });
 
   it('wartet beim Wiedereinblenden hinter der Moduswahl', async () => {
     await zeige();
-    fireEvent.click(await screen.findByRole('button', { name: 'Nein, später' }));
-    fireEvent.click(screen.getAllByRole('button', { name: 'Modus ändern' })[0]!);
-    const blatt = screen.getByRole('dialog');
+    await spaeterAntworten();
+    fireEvent.click(knopf('Modus ändern'));
+    const blatt = document.querySelector<HTMLElement>('[role="dialog"]')!;
     await wiederDa();
     expect(frage()).toBeNull();
-    fireEvent.click(within(blatt).getAllByRole('button', { name: 'Schließen' })[0]!);
+    fireEvent.click(within(blatt).getAllByLabelText('Schließen')[0]!);
     expect(frage()).toBeInTheDocument();
   });
 
@@ -116,13 +124,13 @@ describe('Frage „Zurück an den Tisch?“ über den Blättern der neuen Starts
     window.localStorage.setItem('brauweg.kalender.gesehen', '3');
     a.kalender.mockResolvedValue(KALENDER);
     await zeige();
-    fireEvent.click(await screen.findByRole('button', { name: 'Nein, später' }));
-    fireEvent.click(await screen.findByRole('button', { name: /^Adventskalender/ }, GEDULD));
-    await screen.findByRole('dialog', { name: 'Adventskalender' }, GEDULD);
+    await spaeterAntworten();
+    fireEvent.click(await screen.findByLabelText(/^Adventskalender/, { selector: 'button' }, GEDULD));
+    expect(blattMit('Adventskalender')).toBeInTheDocument();
     await wiederDa();
     expect(frage()).toBeNull();
     fireEvent.keyDown(window, { key: 'Escape' });
-    expect(screen.queryByRole('dialog', { name: 'Adventskalender' })).toBeNull();
+    expect(blattMit('Adventskalender')).toBeNull();
     expect(frage()).toBeInTheDocument();
   });
   it('wartet hinter der Tagestür, die beim ersten Besuch am Tag von selbst aufgeht', async () => {
@@ -130,7 +138,7 @@ describe('Frage „Zurück an den Tisch?“ über den Blättern der neuen Starts
     let antworten: (konto: Me) => void = () => {};
     a.me.mockReturnValue(new Promise<Me>((fertig) => { antworten = fertig; }));
     await zeige();
-    const spaeter = await screen.findByRole('button', { name: t('kalender.spaeter') }, GEDULD);
+    const spaeter = await screen.findByText(t('kalender.spaeter'), {}, GEDULD);
     await act(async () => antworten(KONTO));
     expect(frage()).toBeNull();
     fireEvent.click(spaeter);

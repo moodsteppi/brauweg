@@ -285,6 +285,9 @@ describe('Neues Hub', () => {
    */
   const jaZurueck = (): HTMLElement | null => screen.queryByRole('button', { name: 'Ja, zurück an den Tisch' });
 
+  // Browort ist ein eigenes Bündel; auf einem vollen Rechner dauert das Laden länger als die voreingestellte Sekunde.
+  const NACHLADEN = { timeout: 20_000 };
+
   it('fragt sofort nach dem Tisch, wenn /api/me spät antwortet und nichts offen liegt', async () => {
     let antworten: (konto: Me) => void = () => {};
     await zeige(me, new Promise<Me>((fertig) => { antworten = fertig; }));
@@ -297,7 +300,7 @@ describe('Neues Hub', () => {
     let antworten: (konto: Me) => void = () => {};
     await zeige(me, new Promise<Me>((fertig) => { antworten = fertig; }));
     fireEvent.click(screen.getByRole('button', { name: /^Browort\./ }));
-    const spiel = await screen.findByRole('dialog', { name: 'Browort' });
+    const spiel = await screen.findByRole('dialog', { name: 'Browort' }, NACHLADEN);
 
     await act(async () => antworten(me));
     expect(jaZurueck()).toBeNull();
@@ -311,7 +314,7 @@ describe('Neues Hub', () => {
     await zeige();
     fireEvent.click(screen.getByRole('button', { name: 'Nein, später' }));
     fireEvent.click(screen.getByRole('button', { name: /^Browort\./ }));
-    await screen.findByRole('dialog', { name: 'Browort' });
+    await screen.findByRole('dialog', { name: 'Browort' }, NACHLADEN);
 
     await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
     expect(jaZurueck()).toBeNull();
