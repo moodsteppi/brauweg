@@ -1333,6 +1333,17 @@
   left: 50%;
   width: 420px;
 }
+/*
+ * Die Leiste ist fest verankert, nur die Marken wachsen — und zwar nach oben ins Freie: Darunter gehängt schoben
+ * sie bei vielen Marken das Leben mitten auf die Fähigkeiten. 230 über der Leiste liegt über Knöpfen, „+" und der
+ * Angriffsmarke (startwahl.module.css, `.marke`, bis 234 vom unteren Rand).
+ */
+.spiel[data-rechner] .staerkung {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 230px;
+}
 .spiel[data-rechner] .pfadknopf,
 .spiel[data-rechner] .ladenknopf,
 .spiel[data-rechner] .postenknopf {
@@ -1361,8 +1372,11 @@
   animation: none;
   box-shadow: 0 0 16px rgba(255, 196, 0, 0.9);
 }
+/* Neben der Angriffsmarke: Mittig läge der Knopf auf ihr und auf dem „+" der inneren Fähigkeiten. */
 .spiel[data-rechner] .abbruch {
-  bottom: 168px;
+  left: calc(50% + 130px);
+  bottom: 194px;
+  transform: none;
   cursor: pointer;
 }
 .spiel[data-rechner] .stufenruf {
@@ -1548,6 +1562,109 @@
 }
 
 /*
+ * ---- Handy hochkant (und jedes andere Gerät ohne Maus, das nicht flach liegt) ----
+ * Drei Dinge lagen bei vollem Stand übereinander: Übersicht und Laden auf der Gegnerkarte, die eigenen Marken auf den
+ * Meisterstücken, und bei zwei Gegnern reichte die Karte bis zum Stufenruf. Darum hat jetzt jedes seinen Ort:
+ * Rechts stehen die Knöpfe unter der Minikarte — die Gegnerkarte links darf wachsen, ohne dass etwas springt.
+ * Unten stapelt es sich fest von unten: Leben (10 bis 48), Meisterstücke (54 bis 100), darüber wachsen die Marken.
+ *
+ * Die Bedingung ist das genaue Gegenteil der Querformat-Regel darunter; wer die eine ändert, ändert die andere mit.
+ */
+@media (orientation: portrait), (min-height: 561px) {
+  .spiel:not([data-rechner]) {
+    --oben: max(8px, env(safe-area-inset-top));
+    --unten: max(10px, env(safe-area-inset-bottom));
+    --rechts: max(8px, env(safe-area-inset-right));
+    /*
+     * Zwischen Minikarte und Fähigkeiten müssen drei Knöpfe zu 44 passen (mit Luft 156). Die Fähigkeiten samt „+"
+     * reichen 346 über den Rand hinaus, der den Angriff trägt. Auf kurzen Handys gibt die Minikarte die Höhe her.
+     */
+    --karte: clamp(84px, calc(100% - var(--oben) - max(18px, env(safe-area-inset-bottom)) - 502px), 152px);
+    /* Die dritte Grenze hält auf 320 px den linken Rand frei. */
+    --leben: min(64vw, 330px, calc(100vw - 128px));
+    --lebensmitte: min(50%, calc(100% - max(18px, env(safe-area-inset-right)) - 100px - var(--leben) / 2));
+  }
+  .spiel:not([data-rechner]) .mini {
+    /* !important: Die Maße stehen am Element (Spielbild.tsx, `MINI_B`). */
+    width: auto !important;
+    height: var(--karte) !important;
+    aspect-ratio: 3 / 4;
+  }
+
+  .spiel:not([data-rechner]) :is(.pfadknopf, .ladenknopf, .postenknopf) {
+    left: auto;
+    right: var(--rechts);
+    min-height: 44px;
+    /* Schmaler als die Minikarte: Pulsierend wächst der Knopf um ein Sechstel und bliebe sonst nicht neben der Karte. */
+    max-width: 104px;
+    line-height: 1.1;
+  }
+  .spiel:not([data-rechner]) .pfadknopf {
+    top: calc(var(--oben) + var(--karte) + 8px);
+  }
+  .spiel:not([data-rechner]) .ladenknopf {
+    top: calc(var(--oben) + var(--karte) + 58px);
+  }
+  .spiel:not([data-rechner]) .postenknopf {
+    top: calc(var(--oben) + var(--karte) + 108px);
+  }
+  .spiel:not([data-rechner]) .gegner[data-vier] .gegnerblock {
+    zoom: 0.8;
+  }
+  /* Unter der Mitte, in der Engelruf und Todesanzeige stehen (38 %, halbe Höhe bis 58). */
+  .spiel:not([data-rechner]) .stufenruf {
+    top: calc(38% + 64px);
+  }
+  /* Ein Stück nach links: Auf 360 px reichte der große Knopf (216 breit, pulsierend 234) sonst bis auf den Laden. */
+  .spiel:not([data-rechner]) :is(.engelruf, .tot) {
+    left: min(50%, calc(100% - var(--rechts) - 230px));
+    /* Ohne feste Breite bräche der Text um, sobald die Mitte nach links rückt. */
+    width: max-content;
+  }
+
+  .spiel:not([data-rechner]) .leben {
+    --breite: var(--leben);
+    left: var(--lebensmitte);
+  }
+  .spiel:not([data-rechner]) .stuecke {
+    left: var(--lebensmitte);
+    bottom: calc(var(--unten) + 44px);
+    transform: translateX(-50%);
+  }
+  /*
+   * Die Marken wachsen nach oben. Rechts daneben steht ab der vierten Zeile die Fähigkeit Q (172 vom Rand, die Leiste
+   * endet bei 118) — 58 schmaler, und sie treffen sich nie, egal wie viele Marken es sind. Ohne Meisterstücke
+   * rücken sie an die Leiste heran.
+   */
+  .spiel:not([data-rechner]) .staerkung {
+    position: absolute;
+    left: 0;
+    right: 58px;
+    bottom: calc(100% + 6px);
+    flex-wrap: wrap-reverse;
+    justify-content: flex-start;
+    gap: 3px 4px;
+  }
+  .spiel:not([data-rechner]) .stuecke ~ .leben .staerkung {
+    bottom: calc(100% + 58px);
+  }
+  .spiel:not([data-rechner]) .staerkung em {
+    zoom: 0.85;
+  }
+  /* Der Stick ruht über den Meisterstücken; aufsetzen darf der Daumen weiter überall in der Ecke. */
+  .spiel:not([data-rechner]) .stickruhe {
+    bottom: calc(var(--unten) + 96px);
+  }
+  /* Links über dem Stick: In der Mitte läge der Knopf auf der Fähigkeit, mit der man gerade zielt. */
+  .spiel:not([data-rechner]) .abbruch {
+    left: max(10px, env(safe-area-inset-left));
+    bottom: calc(var(--unten) + 236px);
+    transform: none;
+    z-index: 2;
+  }
+}
+
+/*
  * ---- Handy im Querformat ----
  * Bei 375 px Höhe reichte der Knopfblock (2 × 2 über dem Angriff) bis unter den oberen Rand, mitten durch die
  * Minikarte, und der Engelruf lag auf der Gegnerkarte. Hier stehen die Knöpfe um den Angriff herum: die Ult darüber,
@@ -1687,6 +1804,21 @@
   }
   .spiel:not([data-rechner]) .mitte[data-ruf='engel'] .staerkung {
     display: none;
+  }
+
+  /* Zwei Gegner und volle Marken: Der Rand der Karte und der Stapel darunter rücken zusammen, sonst berühren sie sich. */
+  .spiel:not([data-rechner]) .gegner[data-vier] {
+    padding-block: 3px;
+  }
+  .spiel:not([data-rechner]) .gegner[data-vier] ~ .mitte {
+    gap: 3px;
+    bottom: max(3px, env(safe-area-inset-bottom));
+  }
+  .spiel:not([data-rechner]) .gegner[data-vier] ~ .mitte .leben {
+    row-gap: 3px;
+  }
+  .spiel:not([data-rechner]) .gegner[data-vier] ~ .mitte .staerkung {
+    row-gap: 2px;
   }
 
   /* Der Tod als Zeile im Stapel statt als Kasten auf der Gegnerkarte. */
