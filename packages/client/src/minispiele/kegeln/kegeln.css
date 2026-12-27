@@ -245,9 +245,10 @@
 
 /* Flaches Querformat: Ab vier Spielern schob die Liste unter dem Treppchen die Knöpfe aus dem Bild.
    Die Knopfzeile klebt deshalb unten, der Rest rollt darunter durch. Flex statt Grid, weil ein
-   klebendes Kind im Grid seine eigene Zeile nicht verlassen kann. */
+   klebendes Kind im Grid seine eigene Zeile nicht verlassen kann. `safe`, weil schlichtes `center`
+   bei Überlänge den Kopf über den oberen Rand schiebt, wohin man nicht rollen kann. */
 @media (orientation: landscape) and (max-height: 640px) {
-  .kg-endstand { display: flex; flex-direction: column; align-items: center; gap: 8px; padding-top: calc(env(safe-area-inset-top, 0px) + 16px); padding-bottom: 0; }
+  .kg-endstand { display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 8px; padding-top: calc(env(safe-area-inset-top, 0px) + 16px); padding-bottom: 0; }
   .kg-endstand > * { flex: none; }
   .kg-endstand h2 { font-size: 28px; }
   .kg-endstand .kg-zeile { position: sticky; bottom: 0; z-index: 1; width: 100%; padding: 8px 0 calc(env(safe-area-inset-bottom, 0px) + 12px); background: #0d0716; }

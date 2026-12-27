@@ -9516,6 +9516,11 @@ main.auth > .muted {
 }
 .poker-ende-text { margin: 0; font: 500 12px/1.5 system-ui; color: var(--muted); }
 
+/* Flaches Querformat: Mit vielen Spielern rollt das Blatt, der Knopf klebt deshalb unten darin. */
+@media (orientation: landscape) and (max-height: 640px) {
+  .poker-ende-blatt .poker-hauptknopf { position: sticky; bottom: 0; min-height: calc(46px / min(1, var(--pc-zoom, 1))); }
+}
+
 /* --- Weniger Bewegung ------------------------------------------------------ */
 
 /*

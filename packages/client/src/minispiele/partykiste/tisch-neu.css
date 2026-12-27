@@ -752,6 +752,13 @@
 .pk-tisch .pkn-stufe[data-rang='2'] .pkn-sockel { height: 80px; box-shadow: inset 0 0 0 2px var(--pkn-messing), inset 0 5px 0 #cfd8e2, 0 4px 0 #1a0f06; }
 .pk-tisch .pkn-stufe[data-rang='3'] .pkn-sockel { height: 60px; box-shadow: inset 0 0 0 2px var(--pkn-messing), inset 0 5px 0 #c98a52, 0 4px 0 #1a0f06; }
 .pk-tisch .pkn-fuss { margin-top: 4px; }
+/* Flaches Querformat: Treppchen und Tabelle sind höher als das Bild, „Fertig“ klebt deshalb unten.
+   `clip` statt `hidden` (szenen.css), weil `hidden` die Seite selbst zum Rollbereich macht und
+   dann nichts am Bildrand klebt. `[data-szene]` überstimmt dort `position: relative` für alle Kinder. */
+@media (orientation: landscape) and (max-height: 640px) {
+  .pk-tisch.pkn-endstand[data-szene] { overflow-x: clip; }
+  .pk-tisch.pkn-endstand[data-szene] > .pkn-fuss { position: sticky; bottom: max(10px, env(safe-area-inset-bottom)); z-index: 2; }
+}
 
 /* ---------------------------------------------------------------------------
  * Weniger Bewegung: alles steht, das Intro blendet nur.
