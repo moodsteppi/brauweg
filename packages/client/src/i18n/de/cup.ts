@@ -26,6 +26,7 @@ const cup: Woerterbuch = {
   'cup.dein.heute': '+{n} heute',
   'cup.dein.losgehts': 'Spiel eine Runde, und du stehst in der Rangliste.',
   'cup.dein.vorher': 'Ab dem 1. Januar bringt jede beendete Runde Pokale.',
+  'cup.vorbei': 'Der Cup ist vorbei.',
   'cup.du': 'Du',
 
   'cup.ende.pokale': '+{n} Cup-Pokale',
@@ -75,7 +76,7 @@ const cup: Woerterbuch = {
   'cup.regeln.4': 'Mehr Gegner geben mehr. Bots und Gäste zählen halb, ohne menschliche Gegner gibt es die Hälfte.',
   'cup.regeln.5': 'Lange Spiele wie Skat zählen ×1,5, kurze wie {filler} ×0,5.',
   'cup.regeln.6': 'Geboostete Spiele geben ×1,5 oder ×2.',
-  'cup.regeln.7': 'Gewertet wird vom 1. Januar, 0 Uhr, bis zum 7. Januar, 23:59 Uhr.',
+  'cup.regeln.7': 'Gewertet wird vom 1. Januar, 0 Uhr, bis zum 7. Januar, 23:59 Uhr. Es zählt, wann die Runde endet.',
 
   'cup.tag.0': 'So',
   'cup.tag.1': 'Mo',
