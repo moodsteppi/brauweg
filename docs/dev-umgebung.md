@@ -63,7 +63,6 @@ zum DNS (STRATO). Vorbild ist staging, siehe [STAGING.md](STAGING.md).
 | `DIAGNOSE_SCHLUESSEL` | Abruf der Feldherr-Mitschnitte ohne Testkonto |
 | `UMFANG`, `UMFANG_KALENDER`, `UMFANG_KALENDER_WEB`, `UMFANG_KALENDER_HEUTE` | Welche Spiele und Türchen offen sind. Ohne `UMFANG` läuft alles |
 | `CUP_HEUTE`, `CUP_HAUSSPIELER`, `HAUSRUNDEN`, `HAUSSPIELER_TARNEN`, `HAUSSPIELER_TARNEN_IOS` | Cup-Datum und Hausspieler |
-| `APP_PARTYKISTE_HAERTE_MAX`, `APP_PARTYKISTE_TRINKMODUS` | Grenzen der Partykiste in der App |
 | `PUSH_AUS` | Einzelne Push-Anlässe abschalten; ohne Push-Schlüssel unnötig |
 | `SESSION_TTL_DAYS`, `BROWORT_SALZ` | Sitzungsdauer; Mischung des Tagesworts |
 | `VITE_KLANG_BASIS`, `VITE_GRAFIKSTIL` | Beim Bauen gelesen: Ablageort der Musik, Grafikstil |

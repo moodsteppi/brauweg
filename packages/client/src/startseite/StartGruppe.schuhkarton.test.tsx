@@ -26,7 +26,7 @@ function sicht(mehr: Partial<GruppenSicht> = {}): GruppenSicht {
   return {
     id: 'g1', code: 'ABCD', fuehrt: 'k1', ich: 'k1',
     mitglieder: [
-      { id: 'k1', name: 'Eisvogel', bereit: true, online: true, emote: null, skin: null },
+      { id: 'k1', name: 'Eisvogel', bereit: false, online: true, emote: null, skin: null },
       { id: 'k2', name: 'Tom', bereit: true, online: true, emote: null, skin: null },
     ],
     modus: { spiel: 'golf', art: 'burghof' }, tisch: null, suche: null, ...mehr,
@@ -72,7 +72,8 @@ it('Spielen startet Schuhkarton, nicht Golf, und nimmt alle in denselben Raum mi
   const ziel = vi.spyOn(gruppeApi, 'ziel').mockResolvedValue(sicht({ ziel: 'schuhkarton', ausflug: { ziel: 'schuhkarton', nr: 7 } }));
   const neu = zeige();
   await act(async () => { fireEvent.click(spielen()); });
-  expect(ziel.mock.calls).toEqual([['schuhkarton', true, undefined]]);
+  // Der Druck ist die Zusage der Führung; `countdown` lässt den Server alle mitzählen.
+  expect(ziel.mock.calls).toEqual([['schuhkarton', true, undefined, true]]);
   expect(start).not.toHaveBeenCalled();
   neu();
   expect(gehe.mock.calls).toEqual([['/schuhkarton?gruppe=g1.7&chef=1']]);

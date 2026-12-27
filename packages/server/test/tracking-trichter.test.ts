@@ -55,6 +55,13 @@ async function aufbau(t: { after(fn: () => unknown): void }) {
   return { ctx, app };
 }
 
+test('die Gesundheitsprobe sagt der App, dass es die Nutzungsanalyse gibt', async (t) => {
+  // Erst darauf zeigt die App das Banner (client/src/analyse.ts).
+  const { app } = await aufbau(t);
+  const antwort = await app.inject({ method: 'GET', url: '/api/health' });
+  assert.deepEqual(antwort.json(), { ok: true, analyse: true });
+});
+
 test('Stufen: Klicks und Zeit nur als feste Stufe', () => {
   assert.equal(klickStufe(0), '1-2');
   assert.equal(klickStufe(2), '1-2');

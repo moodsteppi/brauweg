@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { PasswortFeld } from '../PasswortFeld';
 
 import { AnbieterKnoepfe } from '../anmeldung/AnbieterKnoepfe';
-import { analyseNeuFragen, analyseNotiere } from '../analyse';
+import { analyseEinstellbar, analyseNeuFragen, analyseNotiere, beobachteWahl } from '../analyse';
 import { meldeSchritt } from '../statistik-ereignis';
 import { ApiError, api } from '../api';
 import { t } from '../i18n';
@@ -10,6 +10,8 @@ import { inApp } from '../laufzeit';
 import '@fontsource-variable/nunito';
 import './anmeldung.css';
 import { imUmfang } from '../umfang';
+import { geraetFrei } from '../minispiele/tabro/geraet-freigabe';
+import { tf } from '../i18n/einsetzen';
 
 /**
  * `wahl` ist die Eingangsseite (Entwurf „Nachtblau & Gold", 26.09.2026):
@@ -45,6 +47,9 @@ export function Auth({ onSignedIn }: { onSignedIn: () => void }): React.JSX.Elem
   /** Fehlerschluessel des Servers, um gezielt einen Ausweg anzubieten. */
   const [errorCode, setErrorCode] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Tabro mit einem Handy geht ohne Konto und ohne Netz — angeboten, sobald der Server das Spiel freigibt. */
+  const [tabroFrei, setTabroFrei] = useState(false);
+  useEffect(() => { void geraetFrei().then((frei) => setTabroFrei(frei === 'ja')); }, []);
   // Trichter (11.12.2026, docs/TRACKING.md): jeder Wechsel der Ansicht ist
   // ein Schritt auf dem Weg — oder die Stelle, an der jemand aufhoert.
   useEffect(() => {
@@ -214,6 +219,7 @@ export function Auth({ onSignedIn }: { onSignedIn: () => void }): React.JSX.Elem
           <button type="button" className="anm-gast" onClick={() => wechsle('gast')}>
             {t('anmeldung.ohneKonto')}
           </button>
+          {tabroFrei && <a className="anm-gast anm-tabro" href="/tabro">{tf('tabro.weg.anmeldung', { spiel: t('game.tabro') })}</a>}
           <Rechtliches />
         </div>
       </main>
@@ -418,6 +424,7 @@ export function Rechtliches(): React.JSX.Element {
    * Seiten liegen im App-Paket und fuehren mit „Zurück zu Brauweg" zurueck.
    */
   const neuesFenster = inApp ? {} : { target: '_blank', rel: 'noreferrer' };
+  const einstellbar = useSyncExternalStore(beobachteWahl, analyseEinstellbar);
   return (
     <p className="rechtliches">
       <a href="/rechtliches/impressum.html" {...neuesFenster}>
@@ -427,12 +434,16 @@ export function Rechtliches(): React.JSX.Element {
       <a href="/rechtliches/datenschutz.html" {...neuesFenster}>
         {t('anmeldung.datenschutz')}
       </a>
-      <span aria-hidden="true"> · </span>
       {/* Die Wahl der Nutzungsanalyse jederzeit aendern: holt das Banner
           zurueck, und „Ablehnen“ loescht dann auch beim Server (analyse.ts). */}
-      <button type="button" className="rechtliches-knopf" onClick={analyseNeuFragen}>
-        {t('analyse.einstellungen')}
-      </button>
+      {einstellbar ? (
+        <>
+          <span aria-hidden="true"> · </span>
+          <button type="button" className="rechtliches-knopf" onClick={analyseNeuFragen}>
+            {t('analyse.einstellungen')}
+          </button>
+        </>
+      ) : null}
     </p>
   );
 }

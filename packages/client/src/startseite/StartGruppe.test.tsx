@@ -39,7 +39,8 @@ it('ein eingeladener Freund tritt bei und steht dann auf der Bühne', () => {
   act(() => {
     vi.advanceTimersByTime(4000);
   });
-  expect(screen.getByText(/Fiete ist der Gruppe beigetreten/)).toBeTruthy();
+  // Die Zusage kommt kurz nach dem Beitritt und ersetzt dessen Blase: je Pinguin nur eine.
+  expect(document.querySelector('.sg-sprech')).toHaveTextContent(/Fiete (ist bereit|ist der Gruppe beigetreten)!/);
   expect(screen.getByRole('region', { name: /Gruppe 2 von 8/ })).toBeTruthy();
 });
 

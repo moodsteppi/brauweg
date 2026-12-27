@@ -35,6 +35,7 @@ export function Einstellungen({
   onRunden,
   onHaerte,
   onTrinkmodus,
+  jugendfrei = false,
   neu = false,
 }: {
   runden: number;
@@ -43,6 +44,8 @@ export function Einstellungen({
   onRunden: (w: number) => void;
   onHaerte: (w: number) => void;
   onTrinkmodus: (an: boolean) => void;
+  /** In der App: ohne Trinkmodus-Schalter und ohne ein Wort vom Trinken. */
+  jugendfrei?: boolean;
   /** Neues Hub: im Spieleinstieg-Baukasten (DESIGN.md, „Spieleinstieg“). */
   neu?: boolean;
 }): React.JSX.Element {
@@ -50,7 +53,7 @@ export function Einstellungen({
     <>
       {trinkmodus
         ? tz('einstellungen.hinweisTrinken')
-        : tz('einstellungen.hinweisOhne')}{' '}
+        : tz(jugendfrei ? 'einstellungen.hinweisApp' : 'einstellungen.hinweisOhne')}{' '}
       {tz('einstellungen.hinweisGilt')}
     </>
   );
@@ -58,7 +61,7 @@ export function Einstellungen({
     return (
       <SpielAbschnitt titel={tz('einstellungen.titel')}>
         <div className="spe-karte" data-pk-einstellungen="">
-          <SpielWahl
+          {jugendfrei ? null : <SpielWahl
             name={tz('einstellungen.trinkmodus')}
             werte={[
               { wert: 'an' as const, text: tz('einstellungen.trinkspiel') },
@@ -66,7 +69,7 @@ export function Einstellungen({
             ]}
             wert={trinkmodus ? 'an' : 'aus'}
             onWahl={(w) => onTrinkmodus(w === 'an')}
-          />
+          />}
           <Regler neu titel={tz('einstellungen.runden')} wert={runden} min={3} max={15} onWahl={onRunden} />
           <Regler neu titel={tz('einstellungen.haerte')} wert={haerte} min={1} max={3} zusatz={haerteName(haerte)} onWahl={onHaerte} />
           <p className="hb-klein">{hinweis}</p>

@@ -81,12 +81,13 @@ unverändert**, und nichts davon braucht einen neuen App-Build.
   Bald-Spiel ist abstimmbar), sofern `UMFANG` die Funktion `abstimmung` hat.
 - `aus` — gar nicht zu sehen (nur App).
 
-**Stand 24.12.2026 — maßgeblich ist immer `FREIGABE` selbst**, diese Liste
+**Stand 27.12.2026 — maßgeblich ist immer `FREIGABE` selbst**, diese Liste
 ist nur ihre Abschrift. In der App nicht spielbar sind:
 
-- auf „Bald": Partykiste, Poker, Mememory, Eiland, Feldherr, BroCooked,
-  Kartrennen und BroLegends;
-- `aus`: Werwolf.
+- auf „Bald": Mememory, Eiland, Feldherr, BroCooked, Kartrennen und
+  BroLegends;
+- `aus`: Poker (Tom, 27.12.2026, siehe „App jugendfrei, Webseite ab 18") und
+  Werwolf.
 
 Alle anderen Module sind in der App spielbar. Filler heißt dort „Farbduell"
 (`APP_NAMEN` in `packages/client/src/i18n/index.ts`). Der Dezember-Kalender
@@ -143,28 +144,34 @@ Anmeldung in der iOS-App also: Apple, Google (unter diesen Bedingungen),
 E-Mail + Passwort oder als Gast. Die Android-App hat weder den Apple- noch
 den Google-Knopf.
 
-### Partykiste: Trinkmodus — und der Rückweg
+### App jugendfrei, Webseite ab 18
 
-**In der App ist die Partykiste zurzeit nicht spielbar:** `FREIGABE` sagt dort
-`bald` (seit dem 21.10.2026, erste iOS-Fassung ohne Trinkspiele), und der
-Client blendet sie in der App ganz aus (`app-sichtbar.ts`), bis ein Türchen im
-Dezember-Kalender sie öffnet. In der Produktion hat sie keins (Tom,
-06.12.2026).
+Entschieden von Tom am 27.12.2026: Die App soll bei Apple in der Stufe 13+
+bleiben (die frühere 12+ gibt es nicht mehr), die Webseite ist ab 18. Häufiges
+simuliertes Glücksspiel und häufige Alkoholbezüge heben eine App auf 18+,
+deshalb gibt es beides nur auf der Webseite
+(`docs/store/ALTERSFREIGABE.md`).
 
-Kommt sie in die App, dann nach Robins Entscheidung vom 23.09.2026 **wie auf
-der Webseite, mit Trinkmodus** (das Risiko bei Apple 1.4.3 ist bekannt), und
-die Altersfreigabe ist vorher neu zu beantworten
-(`docs/store/ALTERSFREIGABE.md`). Lehnt Apple deshalb ab, genügt ein Deploy mit
-einer Umgebungsvariablen — kein neuer Build:
+| | App (iOS, Android) | Webseite (auch PC-Client) |
+| --- | --- | --- |
+| Poker | `aus`, auch hinter Türchen 9 | spielbar |
+| Partykiste | ohne Trinkmodus, nur harmlose Texte | mit Trinkmodus, alle Stufen |
+| Altersabfrage | keine | „Bist du 18 oder älter?" beim ersten Besuch (`alter.ts`, `Altersabfrage.tsx`) |
 
-| Variable | Wirkung (nur für Anfragen aus der App) |
-| --- | --- |
-| `APP_PARTYKISTE_TRINKMODUS=aus` | Tische aus der App zählen Strafpunkte statt Schlucke; an Trinktische der Webseite kommt aus der App niemand. |
-| `APP_PARTYKISTE_HAERTE_MAX=2` | Textschärfe höchstens „pikant". |
-| `APP_PARTYKISTE_HAERTE_MAX=1` | höchstens „harmlos" — nimmt auch alle 16 Kiffer-Einträge heraus (alle stehen auf pikant). |
-
-Vorgabe: beide nicht gesetzt = Inhalte wie im Web. Der Server sagt beim Start eine
-Zeile, wenn der Rückweg aktiv ist.
+- **Die Grenze steht im Code** (`APP_JUGENDFREI` in `games/registry.ts`). Die
+  Railway-Variablen `APP_PARTYKISTE_TRINKMODUS` und `APP_PARTYKISTE_HAERTE_MAX`
+  gibt es nicht mehr. Ein Schalter, der die App ohne neue Altersfreigabe
+  lockern kann, wäre eine Falle.
+- **Der Server erzwingt sie an jedem Einstieg:** Tisch anlegen, beitreten
+  (`tischNichtInDerApp`), Suche, Quick-Play und Gruppe. Sitzt ein Gruppenmitglied
+  in der App, spielen alle die jugendfreie Fassung. An einen Trinktisch der
+  Webseite kommt aus der App niemand.
+- **Robins Entscheidung vom 23.09.2026** (Partykiste in der App mit Trinkmodus)
+  ist damit abgelöst.
+- **Reihenfolge in der Produktion:** Die Partykiste hat dort heute kein
+  Türchen. `partykiste` erst als Türchen 24 in `UMFANG_KALENDER` eintragen,
+  **wenn App 1.4 freigegeben und der zugehörige Server in der Produktion ist**.
+  Version 1.3 auf den Geräten hat noch Poker und die Trinkmodus-Schalter.
 
 ### Umfang der Ausgabe: `UMFANG`
 
@@ -287,7 +294,8 @@ für iOS. Die weiteren kommen mit dem nächsten Update.)
   eines Spiels. Shop, Clan, Profil und Lernpfad bleiben.
 - **Offenes Türchen:** Das Spiel ist in der App `spielbar`, auch wenn
   `UMFANG` es nicht nennt und `FREIGABE` es dort auf „Bald“ stellt. `aus`
-  in `FREIGABE` (Werwolf) und `nurIos` bleiben.
+  in `FREIGABE` (Poker, Werwolf) und `nurIos` bleiben: Türchen 9 öffnet Poker
+  deshalb nur auf der Webseite.
 - Gesperrt wird im **Server** (`freigabeAuf`, preHandler der Routen,
   Gruppenstart, `/api/tagesmarkt`, `/api/shop`). Der Client blendet nach
   `kalenderFrei` aus `/api/me` aus (`imKalender` in `client/src/umfang.ts`).
@@ -322,6 +330,20 @@ war. Damit er zum 1.1. zählt, müssen **App-Version und Prod-Deploy vorher drau
 sein**. Der Reiter steht bis zum 11.01.2027
 in App und Webseite auf dem Platz von BroRemote (Tom, 20.12.2026: „Cup ersetzt
 BroRemote, nur 5 Tabs“); danach kommt BroRemote zurück. Gewertet wird nach Berliner Datum.
+
+**Wertung** (Tom, 27.12.2026): Je Konto, Cup-Tag und Spiel zählen die drei
+besten Runden, ohne Grenze bei der Zahl der Spiele; der Stand ist die Summe
+über alle Tage. Pokale je Runde: `(2 + 8 · Platzanteil) · Gegnerfaktor ·
+Länge · Boost · (½ ohne menschlichen Gegner)`, gerundet, mindestens 1. Jede
+Runde wird gebucht (`cup_pokal`), ausgewählt wird beim Lesen
+(`cup-dienst.ts`); bei gleich hohen Runden zählt die früher gebuchte, gleiche
+Stände teilen sich den Platz. Die Regeltexte stecken im Client — eine
+App-Version ohne diesen Stand zeigt noch die alten.
+
+`GET /api/cup` liefert unter `cupSpiele` jedes Spiel, das die anfragende
+Plattform starten darf (in der App ohne Poker), mit dem eigenen Tagesstand;
+`GET /api/cup/verlauf` die eigenen Runden, neueste zuerst, geblättert über
+`vor`. Gezählt wird jede abgeschlossene Tischrunde, egal wo gestartet.
 
 - **`CUP_HEUTE=2027-01-01`** stellt den Cup-Tag fest — nach dem Muster von
   `UMFANG_KALENDER_HEUTE`. **Nur auf staging gesetzt** (seit 20.12.2026), damit
@@ -435,12 +457,11 @@ Anderer Server oder Push an: `API_BASE=…` bzw. `PUSH=YES` in `ios-lokal.env`.
   spielen' auf dem Anmeldeschirm."
 - „Die App braucht eine Internetverbindung. Freie Plätze am Tisch lassen sich
   mit Bots füllen — Doppelkopf: Tisch anlegen, ‚Mit Bots auffüllen'."
-  (Die Partykiste gehört nicht in die Hinweise: Sie ist in der App nicht
-  spielbar.)
+  (Zur Partykiste gehört ab 1.4 ein eigener Absatz hinein, dass es in der App
+  keinen Trinkmodus gibt: `docs/store/PRUEFHINWEISE.md`.)
 - „Es gibt keine Käufe. Münzen und Edelsteine sind Spielwährung ohne
-  Echtgeld-Wert; Poker wird mit Spielgeld gespielt." (Der Poker-Halbsatz gilt
-  nur, solange Poker über sein Türchen offen ist, siehe
-  `docs/store/ALTERSFREIGABE.md`.)
+  Echtgeld-Wert." (Kein Wort zu Poker: Das gibt es in der App seit dem
+  27.12.2026 nicht mehr.)
 - „Konto löschen: Profil-Tab ganz unten. Melden/Blockieren: Tipp auf einen
   Spielernamen am Tisch → Profil."
 
@@ -880,7 +901,8 @@ alten Android-Version gehen, bis 100 % erreicht sind.
 ### Fertig (in diesem Repo)
 
 - Spiel-Freigabe je Plattform, serverseitig, mit Robins Werten.
-- Rückweg Partykiste ohne Trinkmodus (Umgebungsvariablen, aus).
+- Partykiste in der App fest ohne Trinkmodus und nur harmlos (`APP_JUGENDFREI`,
+  seit 27.12.2026; vorher ein Rückweg über Umgebungsvariablen).
 - Keine Käufe, keine Anbieter-Logins in der App.
 - Profilbilder, Tafelrunde-Link, Rechtstexte funktionieren in der App.
 - Melden/Blockieren; Clan-Chat und Bild-Upload in der App aus.

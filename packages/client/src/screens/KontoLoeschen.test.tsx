@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /*
  * Kontoloeschung ohne Passwort (23.09.2026, Apple 5.1.1(v)).
@@ -22,12 +22,15 @@ vi.mock('../api', async () => {
   return { ...echt, api: { ...echt.api, deleteMe, loeschcodeAnfordern } };
 });
 
+import { setzeSprachwahl } from '../i18n';
 import { KontoLoeschenBlatt } from './GameSelect';
 
 beforeEach(() => {
   deleteMe.mockReset().mockResolvedValue({ ok: true });
   loeschcodeAnfordern.mockReset().mockResolvedValue({ ok: true, versandt: true, mailVersand: 'log' });
 });
+
+afterEach(() => setzeSprachwahl('de'));
 
 function blatt(weg: 'passwort' | 'code' | 'bestaetigung') {
   const onDeleted = vi.fn();
@@ -63,5 +66,22 @@ describe('Konto loeschen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Endgültig löschen' }));
     await waitFor(() => expect(onDeleted).toHaveBeenCalled());
     expect(deleteMe).toHaveBeenCalledWith({ bestaetigung: 'LÖSCHEN' });
+  });
+
+  // Die alte Produktion nimmt nur LÖSCHEN an, die App läuft bis zum Update-Tag dagegen.
+  it.each(['DELETE', ' delete '])('als Gast auf Englisch: „%s" geht als LÖSCHEN hinaus', async (eingabe) => {
+    setzeSprachwahl('en');
+    const onDeleted = blatt('bestaetigung');
+    fireEvent.change(screen.getByLabelText(/Type DELETE/), { target: { value: eingabe } });
+    fireEvent.submit(screen.getByLabelText(/Type DELETE/).closest('form')!);
+    await waitFor(() => expect(onDeleted).toHaveBeenCalled());
+    expect(deleteMe).toHaveBeenCalledWith({ bestaetigung: 'LÖSCHEN' });
+  });
+
+  it('ein falsches Wort geht unverändert hinaus, der Server lehnt es ab', async () => {
+    blatt('bestaetigung');
+    fireEvent.change(screen.getByLabelText(/Tippe LÖSCHEN ein/), { target: { value: 'WEG' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Endgültig löschen' }));
+    await waitFor(() => expect(deleteMe).toHaveBeenCalledWith({ bestaetigung: 'WEG' }));
   });
 });

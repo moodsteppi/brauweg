@@ -702,6 +702,12 @@ test('im Altbestand traegt nur eine Haerte, was die Kiffer-Sprueche sind oder di
     ) as { umstufen: { id: string; nach: number }[] };
     for (const u of protokoll.umstufen) umgestuft.set(u.id, u.nach);
   }
+  /* Seit dem 27.12.2026 (Tom: App jugendfrei, Webseite ab 18) ist Stufe 1 auch frei von
+     Alkohol, Trinken und Sex-Serien, weil die App nur diese Stufe zeigt. Die Eintraege
+     sind auf pikant gehoben statt gestrichen: Auf der Webseite bleiben sie spielbar. */
+  const jugendfrei =
+    'e020 n090 w084 i025 i026 i110 i111 i112 q018 q032 q092';
+  for (const id of jugendfrei.split(' ')) umgestuft.set(id, 2);
   for (const katalog of Object.values(KATALOGE)) {
     for (const i of katalog) {
       if (!ALTE_KENNUNGEN.has(i.id)) continue;
