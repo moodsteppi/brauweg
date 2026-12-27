@@ -154,6 +154,56 @@ it('geht nicht an den Tisch der Gruppe, wenn es das Spiel hier nicht gibt, und s
   expect(onResume).toHaveBeenCalledWith('doppelkopf', 't2');
 });
 
+it('wählt die Führung ein Spiel, das es hier nicht gibt, steht kein anderes am Knopf, und niemand sagt zu', async () => {
+  setzeNichtHier(['easypoker']);
+  const bereit = vi.spyOn(gruppeApi, 'bereit');
+  const me = probeKonto({ displayName: 'Tom', cup: undefined });
+  const seite = (): React.JSX.Element => (
+    <StartGruppe me={me} onPick={vi.fn()} onHeute={vi.fn()} onBelohnungen={vi.fn()} onShop={vi.fn()} />
+  );
+  gruppe('k2', false);
+  const { rerender } = render(seite());
+  const knopf = document.querySelector<HTMLButtonElement>('.sg-spielen')!;
+  expect(knopf.textContent).toContain('Doppelkopf');
+  gruppe('k2', false, { modus: { spiel: 'easypoker', art: null, auffuellen: 'online' } });
+  rerender(seite());
+  expect(knopf.textContent).toContain('Dieses Spiel fehlt hier');
+  expect(knopf.textContent).not.toContain('Doppelkopf');
+  // Auch die kleine Zeile darunter rechnete mit dem Ersatzspiel.
+  expect(knopf.textContent).not.toContain('Mitspielersuche');
+  expect(screen.getByText('wählt ein Spiel, das hier fehlt')).toBeTruthy();
+  await act(async () => { fireEvent.click(knopf); });
+  expect(bereit).not.toHaveBeenCalled();
+  expect(screen.getByText('Dieses Spiel gibt es hier nicht. Bitte um ein anderes oder verlass die Gruppe.')).toBeTruthy();
+});
+
+// Der alte Server lässt die Zusage stehen, wenn die Führung das Spiel wechselt.
+it('wer schon zugesagt hat, sieht es auch und kann die Zusage zurücknehmen', async () => {
+  setzeNichtHier(['easypoker']);
+  const sicht = gruppe('k2', true, { modus: { spiel: 'easypoker', art: null, auffuellen: 'online' } });
+  const bereit = vi.spyOn(gruppeApi, 'bereit').mockResolvedValue(sicht);
+  const knopf = zeige();
+  expect(knopf.textContent).toContain('Dieses Spiel fehlt hier');
+  await act(async () => { fireEvent.click(knopf); });
+  expect(bereit).toHaveBeenCalledWith(false);
+  // Der alte Server startet auch ohne Zusage. Nur Verlassen hilft, und das steht da.
+  expect(screen.getByText('Dieses Spiel gibt es hier nicht. Bitte um ein anderes oder verlass die Gruppe.')).toBeTruthy();
+});
+
+it.each([['k2', 2], ['k1', 2], ['k1', 1]] as const)('auch in der Suche steht nur, dass es das Spiel hier nicht gibt (%s von %i)', (ich, anzahl) => {
+  setzeNichtHier(['easypoker']);
+  gruppe(ich, true, {
+    mitglieder: gruppe(ich, true).mitglieder.slice(0, anzahl),
+    modus: { spiel: 'easypoker', art: null, auffuellen: 'online' },
+    suche: { gameId: 'easypoker', restMs: 15_000, suchende: 2 },
+  });
+  const knopf = zeige();
+  expect(knopf.querySelector('small')?.textContent).toBe('Dieses Spiel fehlt hier');
+  // Wer die Führung geerbt hat oder allein vom Web in die App wechselt, kann abbrechen, aber keinen Pokertisch mit Bots öffnen.
+  expect(knopf.disabled).toBe(ich === 'k2');
+  if (ich === 'k1') expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Gegen Bots spielen' }).disabled).toBe(true);
+});
+
 it.each([
   ['doppelkopf', '2 in der Gruppe · Doppelkopf'],
   ['easypoker', 'In einer Gruppe mit 2 Spielern'],
