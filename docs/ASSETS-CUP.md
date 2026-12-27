@@ -1,8 +1,10 @@
 # Bestellung: BroweGGames-Cup (Grafiken für ChatGPT)
 
 **Nachtrag 27.12.2026:** Aus dem Weihnachtsturnier ist der Neujahrscup geworden
-(1.–7.1.2027, Tom). Termine unten sind angepasst, die Motive sind noch die
-weihnachtlichen — vor einer neuen Bestellung klären, ob sie so bleiben sollen.
+(1.–7.1.2027, Tom). Der Reiter trägt seitdem die „Drachenparade" aus
+eigenen Zeichnungen (`cup/CupKopfbild.tsx`, `public/hub/cup-drache/`), ohne
+Weihnachtsschmuck. Die Motive unten sind noch die weihnachtlichen und damit
+überholt; vor einer neuen Bestellung klären, ob überhaupt noch etwas fehlt.
 
 **Stand 21.12.2026.** Der Cup-Reiter läuft auf staging (`packages/client/src/screens/Cup.tsx`,
 `screens/cup.css`). Heute ist dort alles gezeichnet: Pokal als SVG (`cup/CupPokal.tsx`),

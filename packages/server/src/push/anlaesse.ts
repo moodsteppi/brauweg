@@ -27,8 +27,11 @@
 
 import { asc, eq, inArray } from 'drizzle-orm';
 
+import type { GameId } from '@brauweg/game-api';
+
 import type { Db } from '../db/types.js';
 import * as s from '../db/schema.js';
+import { plattformErlaubt } from '../games/registry.js';
 import type { LiveParty } from '../runtime/party.js';
 import { deaktiviereGeraete, geraeteFuer } from './geraete.js';
 import { type Anlass, ZUGSPIELE } from './kennungen.js';
@@ -240,7 +243,7 @@ export class PushAnlaesse {
     gastId: string,
   ): Promise<'benachrichtigt' | 'nichtErreichbar'> {
     if (this.aus.has('tischeinladung')) return 'nichtErreichbar';
-    const geraete = await geraeteFuer(this.db, [gastId], 'tischeinladung');
+    const geraete = await this.geraeteMitSpiel([gastId], 'tischeinladung', gameId);
     if (geraete.length === 0) return 'nichtErreichbar';
     await this.zustellen('tischeinladung', [gastId], tableId, gameId, einladerName, { trotzVordergrund: true });
     return 'benachrichtigt';
@@ -290,7 +293,7 @@ export class PushAnlaesse {
     }
     if (empfaenger.length === 0) return;
 
-    const geraete = await geraeteFuer(this.db, empfaenger, anlass);
+    const geraete = await this.geraeteMitSpiel(empfaenger, anlass, gameId);
     if (geraete.length === 0) return;
 
     // Je Empfaenger in SEINER Sprache: An einem Tisch sitzen Deutsch und
@@ -316,6 +319,16 @@ export class PushAnlaesse {
       }),
     );
     await deaktiviereGeraete(this.db, tot);
+  }
+
+  /**
+   * Nur Geraete, auf denen es das Spiel gibt: Wer auf der Webseite pokert und
+   * die App auf dem Telefon hat, bekaeme sonst einen Ruf an einen Tisch, den
+   * die App nicht oeffnet (Poker, `FREIGABE` in games/registry.ts).
+   */
+  private async geraeteMitSpiel(konten: readonly string[], anlass: Anlass, gameId: string) {
+    const geraete = await geraeteFuer(this.db, konten, anlass);
+    return geraete.filter((g) => plattformErlaubt(gameId as GameId, g.plattform === 'ios' ? 'app' : 'android'));
   }
 
   /** Gespeicherte Sprachwahl je Konto (`account.sprache`, NULL = automatisch). */

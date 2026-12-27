@@ -30,6 +30,7 @@ import { haltungVon, useSitzHaltungen, type SitzSignal } from '../kartentisch/ha
 import { figurenAmTisch } from '../kartentisch/pinguine';
 import type { Figur } from '../startseite/lobby';
 import { useStichLiegen } from '../tisch/stich-liegen';
+import { TischFehlerzeile, useTischPause } from '../tisch/tisch-pause';
 import { SkatTipp } from '../lernen/SkatTipp';
 
 /** Grenzen der Tischgroesse — dieselben wie am Doppelkopf- und Zaubertisch. */
@@ -143,14 +144,7 @@ export function SkatTable({
 
   const [zeigeRegeln, setZeigeRegeln] = useState(false);
   const [zeigeLetzten, setZeigeLetzten] = useState(false);
-  const [pauseBusy, setPauseBusy] = useState(false);
-
-  const togglePause = (): void => {
-    if (!table || pauseBusy) return;
-    setPauseBusy(true);
-    const call = table.paused ? api.resumeTable(tableId) : api.pauseTable(tableId);
-    void call.catch(() => undefined).finally(() => setPauseBusy(false));
-  };
+  const pause = useTischPause(tableId, table);
 
   const round: SkatRoundView | null = view?.view.round ?? null;
 
@@ -271,7 +265,7 @@ export function SkatTable({
     return (
       <div className="doko">
         <img className="doko-bg" src={szeneBild(szene)} alt="" draggable={false} />
-        <Ladekreis text={error ?? t('skat.verbinde')} />
+        <Ladekreis text={t(error ?? 'skat.verbinde')} />
       </div>
     );
   }
@@ -348,11 +342,11 @@ export function SkatTable({
         {/* Dieselben Werkzeuge wie am Doppelkopftisch: Sie fehlten hier
             schlicht, nicht weil Skat sie nicht braeuchte. */}
         {table?.paused && <span className="doko-badge doko-badge--pause">{t('skat.pausiert')}</span>}
-        {table?.visibility === 'club_only' && (
+        {table?.visibility === 'club_only' && view.seat !== null && (
           <button
             className="doko-icon"
-            onClick={togglePause}
-            disabled={pauseBusy}
+            onClick={pause.umschalten}
+            disabled={pause.laeuft}
             aria-label={t(table.paused ? 'skat.tischFortsetzen' : 'skat.tischPausieren')}
             title={t(table.paused ? 'skat.fortsetzen' : 'skat.pausieren')}
           >
@@ -520,7 +514,7 @@ export function SkatTable({
         </div>
       )}
 
-      {error && <p className="doko-error">{error}</p>}
+      <TischFehlerzeile schluessel={[pause.fehler, error]} />
 
       <div className="doko-me">
         <span className="doko-me-avatar">

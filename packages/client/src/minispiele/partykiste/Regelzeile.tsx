@@ -17,6 +17,7 @@ import { createContext, useContext } from 'react';
 import { aktiveSprache } from '../../i18n';
 import { eskalationsHinweis, inhaltsChip, inhaltsHinweis, modusChip } from './modi';
 import { haerteName, MINISPIEL_NAME, type PartyMinispiel, type PartyRegelsatz } from './sicht';
+import { inApp } from '../../laufzeit';
 import { tz } from './text';
 
 export function Regelzeile({
@@ -56,14 +57,17 @@ export function Regelzeile({
       <span className="pk-regelchip">
         {tz('regelzeile.haerte', { wert: haerte === null ? tz('regelzeile.steigt') : (haerteName(haerte) ?? haerte) })}
       </span>
-      {inhalte ? (
+      {inhalte && !inApp ? (
         <span className="pk-regelchip" data-pk-inhalte={regeln.inhaltsMischung ?? ''}>
           {inhalte}
         </span>
       ) : null}
-      <span className="pk-regelchip" data-alkoholfrei={regeln.trinkmodus ? undefined : ''}>
-        {regeln.trinkmodus ? tz('regelzeile.trinkmodus') : tz('regelzeile.alkoholfrei')}
-      </span>
+      {/* In der App ist nichts davon wählbar, also steht es dort auch nicht. */}
+      {inApp ? null : (
+        <span className="pk-regelchip" data-alkoholfrei={regeln.trinkmodus ? undefined : ''}>
+          {regeln.trinkmodus ? tz('regelzeile.trinkmodus') : tz('regelzeile.alkoholfrei')}
+        </span>
+      )}
       {hinweis ? <span className="pk-regelhinweis">{hinweis}</span> : null}
     </p>
   );

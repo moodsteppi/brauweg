@@ -4,8 +4,10 @@
  * Dieselben Konten wie in den Hausrunden (`account.hausspieler`, Namen und
  * Profilbilder aus hausrunden.ts) sammeln über den Tag verteilt Cup-Pokale —
  * nach derselben Formel wie echte Spieler (`pokaleFuer`), mit Platz, Gegnern,
- * Boost und Abnahme. Gespielt wird dafür nichts: Es entsteht nur die Zeile in
- * `cup_pokal`, die eine echte Partie auch hinterließe.
+ * und Boost. Gespielt wird dafür nichts: Es entsteht nur die Zeile in
+ * `cup_pokal`, die eine echte Partie auch hinterließe. Auch für sie zählen
+ * nur die drei besten Runden je Spiel und Tag (cup-dienst.ts) — Vielspieler
+ * wachsen deshalb langsamer, als ihr Profil vermuten lässt.
  *
  * Zusätzlich setzen sie sich an echte Tische: Findet die Online-Suche
  * während des Cups keine Mitspieler, nehmen Cup-Hausspieler die Bot-Plätze
@@ -192,12 +194,6 @@ export async function pflegeCupHausspieler(
 
     for (let k = 0; k < offen; k++) {
       const runde = denkeRundeAus(i, tag, zufall);
-      const [bisher] = await db
-        .select({ n: count() })
-        .from(s.cupPokal)
-        .where(
-          and(eq(s.cupPokal.accountId, konto.id), eq(s.cupPokal.gameId, runde.spiel as GameId), eq(s.cupPokal.tag, tag)),
-        );
       const boost = boostFaktor(tag, runde.spiel);
       const pokale = pokaleFuer({
         spiel: runde.spiel,
@@ -205,7 +201,6 @@ export async function pflegeCupHausspieler(
         plaetze: Array.from({ length: runde.sitze }, (_, p) => p + 1),
         gegnerMenschen: runde.gegnerMenschen,
         gegnerBots: runde.sitze - 1 - runde.gegnerMenschen,
-        rundeHeute: (bisher?.n ?? 0) + 1,
         boost,
       });
       await db.insert(s.cupPokal).values({

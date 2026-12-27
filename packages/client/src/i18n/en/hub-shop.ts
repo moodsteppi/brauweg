@@ -31,7 +31,7 @@ export default {
   'shopneu.frage.markt': 'On offer today, maybe gone tomorrow.',
   'shopneu.frage.paket': 'All of it together, once per account.',
   'shopneu.kart.titel': 'Kart parts',
-  'shopneu.kart.zusatz': 'For the penguin kart race',
+  'shopneu.kart.zusatz': 'For the kart race',
   'shopneu.kart.gruppe.kart': 'Kart',
   'shopneu.kart.gruppe.reifen': 'Tyres',
   'shopneu.kart.gruppe.gleiter': 'Glider',

@@ -33,6 +33,16 @@ export function figurVonSkin(kennung: string | undefined | null): Figur {
 }
 
 /**
+ * Hat diese App ein Bild zu dem Skin? Alles andere wäre im Spind der
+ * Start-Pinguin unter fremdem Namen — und gegen Geld zu haben. Der Fall ist
+ * echt: Die App läuft bis zum Update-Tag gegen die alte Produktion, und die
+ * verkauft noch die sechs Skins, die es seit dem 07.12.2026 nicht mehr gibt.
+ */
+export function skinBekannt(kennung: string): boolean {
+  return FIGUREN.some((figur) => skinKennung(figur) === kennung);
+}
+
+/**
  * Der eigene Pinguin — für Lobby, Profil und Spind.
  *
  * Nimmt nur `avatar`, damit auch ein Mitspieler mit seinem `Getragen`

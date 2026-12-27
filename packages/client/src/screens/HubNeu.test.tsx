@@ -214,6 +214,16 @@ describe('Neues Hub', () => {
     expect(within(reiter()).getByRole('button', { name: /^Start/ })).toHaveAttribute('aria-current', 'page');
   });
 
+  it('lässt den Cup-Reiter weg, wenn der Server den Cup nicht kennt', async () => {
+    // Die alte Produktion schickt `cup` in /api/me nicht mit und antwortet auf /api/cup mit 404.
+    vi.setSystemTime(WAEHREND_DES_CUPS);
+    await zeige({ ...me, cup: undefined });
+    const namen = within(reiter())
+      .getAllByRole('button')
+      .map((b) => b.textContent);
+    expect(namen).toEqual(['Shop', 'Spiele', 'Start', 'Sammlung', 'Clan']);
+  });
+
   it('trägt am Cup-Reiter den Zusatz „läuft", solange der Cup läuft', async () => {
     vi.setSystemTime(WAEHREND_DES_CUPS);
     await zeige();

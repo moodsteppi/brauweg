@@ -102,7 +102,7 @@ describe('auf Deutsch', () => {
   });
 
   it('heißen die Spiele wie bisher', () => {
-    expect(BRO_SPIELE.map((g) => spielName(g.id))).toEqual(['Bro Building Battle', 'BroTanks', 'Pinguin-Kegeln', 'Pinguin-Kartrennen']);
+    expect(BRO_SPIELE.map((g) => spielName(g.id))).toEqual(['Bro Building Battle', 'BroTanks', 'Pinguin-Kegeln', 'Kartrennen']);
   });
 });
 
@@ -130,11 +130,11 @@ describe('auf Englisch', () => {
   });
 
   it('folgen Spielnamen und Bauteile der Sprache', () => {
-    expect(BRO_SPIELE.map((g) => spielName(g.id))).toEqual(['Bro Building Battle', 'BroTanks', 'Penguin Bowling', 'Penguin Kart Racing']);
+    expect(BRO_SPIELE.map((g) => spielName(g.id))).toEqual(['Bro Building Battle', 'BroTanks', 'Penguin Bowling', 'Kart Racing']);
     expect(FORMEN.map(formName)).toEqual(['Beam', 'Square', 'Stairs', 'Crown', 'Hook', 'Corner', 'Step']);
   });
 
-  it.each([['kegeln', 'Penguin Bowling'], ['kart', 'Penguin Kart Racing'], ['brotanks', 'BroTanks']])('führt der Einstieg von %s samt Anleitung durch die Lobby', (spiel, name) => {
+  it.each([['kegeln', 'Penguin Bowling'], ['kart', 'Kart Racing'], ['brotanks', 'BroTanks']])('führt der Einstieg von %s samt Anleitung durch die Lobby', (spiel, name) => {
     render(<BroRemote />);
     istEnglisch();
     fireEvent.click(knopf(new RegExp(name)));

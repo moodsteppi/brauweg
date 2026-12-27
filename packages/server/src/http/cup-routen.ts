@@ -1,7 +1,8 @@
 /**
  * BroweGGames-Cup — der Stand für den Reiter „Cup" (src/cup.ts, src/cup-dienst.ts).
  *
- *   GET /api/cup   { phase, heute, plan, rangliste, ich, … }
+ *   GET /api/cup   { phase, heute, plan, rangliste, cupSpiele, ich, … }
+ *   GET /api/cup/verlauf?vor=…&anzahl=…   die EIGENEN Runden, seitenweise
  *
  * Nur lesen: Gebucht wird ausschließlich am Partie-Ende im Server. Gäste
  * dürfen fragen (sie sehen den Reiter und ihren eigenen Stand), stehen aber
@@ -29,11 +30,12 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 
 import type { Db } from '../db/types.js';
-import { cupBuchen, cupStand } from '../cup-dienst.js';
+import { VERLAUF_SEITE_MAX, cupBuchen, cupSpieleAuf, cupStand, cupVerlauf } from '../cup-dienst.js';
 import { cupProbeSetzen, cupProbeTag } from '../cup-probe.js';
 import { CUP_ENDE, CUP_START, boostFaktor, cupHeute } from '../cup.js';
 import { CUP_SPIELE, TAKT_MS, cupTaktStand, pflegeCupHausspieler } from '../cup-hausspieler.js';
-import { requireModule } from '../games/registry.js';
+import { requireModule, type Plattform } from '../games/registry.js';
+import type { Umfang } from '../umfang.js';
 import { hausspielerKonten } from '../hausrunden.js';
 import type { GameId } from '@brauweg/game-api';
 
@@ -48,6 +50,9 @@ export interface CupRoutenDeps {
   /** Der Dev-Bereich existiert nur außerhalb der Produktion. */
   readonly stage?: 'production' | 'staging' | 'development';
   readonly env?: NodeJS.ProcessEnv;
+  /** Für die Liste der wählbaren Spiele: kein Poker in der App. */
+  readonly plattform: (request: FastifyRequest) => Plattform;
+  readonly umfang?: Umfang;
 }
 
 const DATUM = /^\d{4}-\d{2}-\d{2}$/;
@@ -59,12 +64,31 @@ const RundeSchema = z.object({
   tag: z.string().regex(DATUM).optional(),
 });
 
+const VerlaufSchema = z.object({
+  vor: z.string().uuid().optional(),
+  anzahl: z.coerce.number().int().min(1).max(VERLAUF_SEITE_MAX).optional(),
+});
+
 export function cupRouten(app: FastifyInstance, deps: CupRoutenDeps): void {
+  const spieleFuerAnfrage = (request: FastifyRequest) => cupSpieleAuf(deps.plattform(request), deps.umfang);
+
+  // Nur das eigene Konto: Es gibt bewusst keinen Parameter für ein anderes.
+  app.get('/api/cup/verlauf', { config: { rateLimit: deps.limitAllgemein } }, async (request, reply) => {
+    const accountId = await deps.requireAccount(request);
+    return reply.send(await cupVerlauf(deps.db, accountId, VerlaufSchema.parse(request.query)));
+  });
+
   app.get('/api/cup', { config: { rateLimit: deps.limitAllgemein } }, async (request, reply) => {
     const accountId = await deps.requireAccount(request);
     // Probe-Cup (cup-probe.ts): Auf der Produktion ist die Tabelle immer leer.
     const heute = cupProbeTag(accountId);
-    return reply.send(await cupStand(deps.db, accountId, undefined, { mitHausspielern: deps.mitHausspielern, heute }));
+    return reply.send(
+      await cupStand(deps.db, accountId, undefined, {
+        mitHausspielern: deps.mitHausspielern,
+        heute,
+        spiele: spieleFuerAnfrage(request),
+      }),
+    );
   });
 
   if ((deps.stage ?? 'production') === 'production') return;
@@ -86,7 +110,13 @@ export function cupRouten(app: FastifyInstance, deps: CupRoutenDeps): void {
     if (!accountId) return reply;
     const tag = (request.query as { tag?: string }).tag;
     const heute = tag && DATUM.test(tag) ? tag : undefined;
-    return reply.send(await cupStand(deps.db, accountId, undefined, { mitHausspielern: deps.mitHausspielern, heute }));
+    return reply.send(
+      await cupStand(deps.db, accountId, undefined, {
+        mitHausspielern: deps.mitHausspielern,
+        heute,
+        spiele: spieleFuerAnfrage(request),
+      }),
+    );
   });
 
   app.post('/api/cup/dev/runde', { config: { rateLimit: deps.limitAllgemein } }, async (request, reply) => {
@@ -121,7 +151,7 @@ export function cupRouten(app: FastifyInstance, deps: CupRoutenDeps): void {
       ],
     });
     const meine = gebucht.find((g) => g.seat === 0);
-    return reply.send({ tag, boost: boostFaktor(tag, wunsch.spiel), pokale: meine?.pokale ?? 0, sitze, platz });
+    return reply.send({ tag, boost: boostFaktor(tag, wunsch.spiel), pokale: meine?.pokale ?? 0, plus: meine?.plus ?? 0, sitze, platz });
   });
 
   app.post('/api/cup/dev/takt', { config: { rateLimit: deps.limitAllgemein } }, async (request, reply) => {

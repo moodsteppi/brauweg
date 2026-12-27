@@ -635,7 +635,7 @@
     { "id": "a679", "art": "pflicht", "haerte": 1, "text": "Spiel nach, wie du nachts eine Spinne an der Zimmerdecke entdeckst." },
     { "id": "a680", "art": "pflicht", "haerte": 1, "text": "Zeig ohne Worte, wo du zuletzt im Urlaub warst — die Runde rät." },
     { "id": "a681", "art": "pflicht", "haerte": 1, "text": "Tipp deinen Lieblingsfilm nur in Emojis ins Handy und lass die Runde raten." },
-    { "id": "a682", "art": "pflicht", "haerte": 1, "text": "Sing den Refrain eines Ballermann-Hits, als wäre es ein trauriges Abschiedslied." },
+    { "id": "a682", "art": "pflicht", "haerte": 2, "text": "Sing den Refrain eines Ballermann-Hits, als wäre es ein trauriges Abschiedslied." },
     { "id": "a683", "art": "pflicht", "haerte": 1, "text": "Sing eine Zeile aus „Atemlos durch die Nacht“ im Stil eines Deutschrappers." },
     { "id": "a684", "art": "pflicht", "haerte": 1, "text": "Rede 30 Sekunden mit der Person links nur in Fragen — wer zuerst eine Aussage macht, verliert." },
     { "id": "a685", "art": "pflicht", "haerte": 1, "text": "Bring die Person gegenüber in 15 Sekunden nur mit deinem Blick zum Lachen." },

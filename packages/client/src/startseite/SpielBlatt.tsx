@@ -55,7 +55,8 @@ export function SpielBlatt({
       const sicht = await gruppeApi.start(gameId, art?.id ?? null, art?.config, 'online');
       if (sicht.tisch && !sicht.suche && sicht.tisch.teilnehmer.includes(sicht.ich)) onResume?.(sicht.tisch.gameId, sicht.tisch.id);
       onZu();
-      if (sicht.suche) onSuche?.();
+      // Suche, Countdown oder „wartet auf die anderen“: Das alles zeigt die Lobby.
+      if (sicht.suche || sicht.countdownRest != null || !sicht.tisch) onSuche?.();
     } catch (e) {
       const code = (e as { code?: string }).code;
       setFehler(code === 'gruppeZuGross' ? tf('sg.blatt.zuWenigPlaetze', { spiel: name, n }) : t('sg.blatt.tischFehler'));
@@ -94,7 +95,23 @@ export function SpielBlatt({
             </span>
           </button>
         ) : (
-          <p className="sg-leise sg-hinweis">{tf('sg.blatt.nurFuehrer', { name: fuehrer })}</p>
+          <>
+            <p className="sg-leise sg-hinweis">{tf('sg.blatt.nurFuehrer', { name: fuehrer })}</p>
+            <button
+              type="button"
+              className="sg-gold sg-breit"
+              disabled={startet}
+              onClick={() => {
+                const art = arten.gewaehlt;
+                void gruppeApi
+                  .vorschlag({ spiel: gameId, art: art?.id ?? null, config: art?.config, auffuellen: 'online' })
+                  .then(() => { onZu(); onSuche?.(); })
+                  .catch(() => setFehler(t('sg.blatt.tischFehler')));
+              }}
+            >
+              {t('sg.wahl.vorschlagen')}
+            </button>
+          </>
         )}
         <button type="button" className="sg-holz sg-breit" onClick={onEinstieg}>
           {t('sg.blatt.allein')}

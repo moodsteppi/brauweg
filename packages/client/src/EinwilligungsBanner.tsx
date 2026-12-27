@@ -16,7 +16,7 @@
  * Banner gehoert vor jede davon.
  */
 
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
 
 import { analyseWaehlen, bannerOffen, beobachteWahl } from './analyse';
 import { t } from './i18n';
@@ -24,9 +24,7 @@ import { inApp } from './laufzeit';
 import './einwilligung.css';
 
 export function EinwilligungsBanner(): React.JSX.Element | null {
-  const [offen, setOffen] = useState(bannerOffen);
-
-  useEffect(() => beobachteWahl(() => setOffen(bannerOffen())), []);
+  const offen = useSyncExternalStore(beobachteWahl, bannerOffen);
 
   if (!offen) return null;
   return (
