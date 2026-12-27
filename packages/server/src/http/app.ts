@@ -8,6 +8,7 @@ import { tagesmarktFuer, marktAufdecken, marktKaufen, marktGratis } from '../tag
  */
 
 import { timingSafeEqual } from 'node:crypto';
+import { posix } from 'node:path';
 
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import cookie from '@fastify/cookie';
@@ -1539,6 +1540,14 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
        * trotzdem hier, siehe den preHandler-Haken oben.
        */
       umfang: umfangFuerClient(umfang),
+      /**
+       * Dieser Server kennt `/api/cup`. Die App 1.4 läuft bis zum Update-Tag
+       * gegen die alte Produktion (auch bei Apples Prüfung): Dort fehlt das
+       * Feld, und der Cup-Reiter bleibt weg, statt „ließ sich nicht laden" zu
+       * zeigen. Hier in `/api/me` und nicht über eine 404-Probe auf `/api/cup`,
+       * weil die Leiste dann schon beim ersten Zeichnen stimmt und nicht springt.
+       */
+      cup: true,
       /**
        * Dezember-Kalender, nur in der App: was hinter offenen Tuerchen steht.
        * `null` = kein Kalender. Der Client blendet danach Spiele, Solo-Teile
@@ -3854,6 +3863,25 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
    */
   if (deps.clientDir) {
     void app.register(fastifyStatic, { root: deps.clientDir });
+
+    /*
+     * Die Raid-Seiten liegen fertig gebaut im Client und wären sonst in der
+     * Produktion per Adresse erreichbar, obwohl ihr Gateway dort gar nicht
+     * läuft. Dieselbe Frage wie in realtime/umfang-gateways.ts (ohne UMFANG,
+     * also staging und lokal, ist alles an). Nur die Seiten selbst: Die
+     * Titelbilder und übrigen Dateien unter /raid/ bleiben erreichbar.
+     * Geprüft wird der Dateipfad, den die Auslieferung sieht (entschlüsselt,
+     * ohne doppelte Striche und `..`), sonst käme `//raid/` daran vorbei.
+     */
+    app.addHook('onRequest', async (request, reply) => {
+      const datei = (request.params as { '*'?: string } | undefined)?.['*'];
+      if (datei === undefined) return;
+      const pfad = posix.normalize(`/${datei}`).toLowerCase();
+      if (!pfad.startsWith('/raid/') || !(pfad.endsWith('/') || pfad.endsWith('.html'))) return;
+      if (!imUmfang(umfang, pfad === '/raid/br.html' ? 'royale' : 'raid')) {
+        return reply.status(404).send({ code: 'notFound', messageKey: 'error.notFound' });
+      }
+    });
 
     // Caching des Clients steuern.
     //
