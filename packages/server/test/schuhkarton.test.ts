@@ -3,7 +3,6 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { test, type TestContext } from 'node:test';
 import { WebSocket } from 'ws';
-import { HANDSTART } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { PFAD, PROTOKOLL, sichtErgaenzen, type AnClient, type AnServer } from '@brauweg/schuhkarton-kern/jagd/protokoll';
 import type { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import type { Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
@@ -55,11 +54,12 @@ async function aufbau(t: TestContext, wiederkommen = 45_000) {
 }
 type Leitung = Awaited<ReturnType<Awaited<ReturnType<typeof aufbau>>['verbinden']>>;
 
-/** Als wäre das Alien schon zurück: Die Hand hängt mitten im Haus, und der Mensch steht offen darunter. */
+/** Mitten in der Werkstatt, fünf Meter ringsum steht nichts. */
+const FREI = { x: 45.5, y: 0, z: 11 };
+/** Als wäre das Alien schon zurück: Die Hand hängt über freiem Boden, und der Mensch steht offen darunter. */
 function alienIstDa({ welt }: Runde): void {
-  const { x, z } = HANDSTART;
-  Object.assign(welt.alien, { pflicht: null, hand: { ...HANDSTART }, handZiel: { x, z } });
-  Object.assign(welt.menschen[0]!, { x, y: 0, z });
+  Object.assign(welt.alien, { pflicht: null, hand: { ...FREI, y: 2 }, handZiel: { x: FREI.x, z: FREI.z } });
+  Object.assign(welt.menschen[0]!, FREI);
 }
 
 /** Anna (Alien, Gastgeberin) und Ben (Mensch) in einer laufenden Runde. */
@@ -98,11 +98,11 @@ test('Zwei Geräte spielen im selben Raum Alien und Mensch, jedes mit seiner Sic
 
   // Die Leitung bestimmt den Sitz: Ben kann die Hand des Alien nicht führen.
   const hand = anna.stand.sicht!.alien.hand.x;
-  ben.senden({ t: 'tun', a: { art: 'hand', x: hand + 5, z: 1, greift: true } });
+  ben.senden({ t: 'tun', a: { art: 'greifen', x: hand + 4, z: FREI.z } });
   await new Promise((r) => { setTimeout(r, 150); });
   assert.equal(anna.stand.sicht!.alien.hand.x, hand);
-  anna.senden({ t: 'tun', a: { art: 'hand', x: hand + 5, z: 1, greift: true } });
-  await ben.bis('Ben sieht die Hand', () => ben.stand.sicht!.alien.hand.x > hand && ben.stand.sicht!.alien.greift);
+  anna.senden({ t: 'tun', a: { art: 'greifen', x: hand + 4, z: FREI.z } });
+  await ben.bis('Ben sieht die Hand ausholen', () => ben.stand.sicht!.alien.hand.x > hand && ben.stand.sicht!.alien.anlauf !== null);
 });
 
 test('Die Uhr läuft in Echtzeit', async (t) => {
@@ -199,13 +199,13 @@ test('Lobby: nur der Gastgeber stellt ein, Bots füllen auf, voll ist voll', asy
   assert.deepEqual(s.sitze.map((x) => [x.rolle, x.bot]), [['mensch', false], ['mensch', false], ['alien', true], ['mensch', true]]);
 });
 
-/** Ob sich eine Figur mindestens so weit bewegt. Gefragt wird der Server: Das Alien sieht sie nur, wenn sie offen im Raum seiner Hand steht. */
+/** Ob sich eine Figur mindestens so weit bewegt. Gefragt wird der Server: Das Alien sieht sie nur, wenn sie offen im Licht seiner Hand steht. */
 const laeuftLos = (l: Leitung, runde: Runde, sitz: number, weit = 0.5) => {
   const f = runde.welt.menschen.find((m) => m.id === runde.sitze[sitz]!.mensch)!, { x, z } = f;
   return l.bis(`Bot auf Sitz ${sitz} läuft`, () => Math.hypot(f.x - x, f.z - z) > weit, 20_000);
 };
-/** Solange die Hand über dem Startraum hängt, bleiben Bots klugerweise unter dem Tisch. */
-const handInDieKueche = (alien: Leitung) => alien.senden({ t: 'tun', a: { art: 'hand', x: 25, z: 4, greift: false } });
+/** Solange die Hand über ihnen hängt, bleiben Bots klugerweise im Versteck. */
+const handWeitWeg = (alien: Leitung) => alien.senden({ t: 'tun', a: { art: 'hand', x: 58, z: 21 } });
 
 for (const rolle of ['alien', 'mensch'] as const) {
   test(`Sofort spielen: Eine einzelne Person als ${rolle} hat gleich eine volle Runde, und die Bots spielen`, async (t) => {
@@ -221,9 +221,7 @@ for (const rolle of ['alien', 'mensch'] as const) {
     assert.deepEqual(s.sitze.map((x) => x.rolle).sort(), ['alien', 'mensch', 'mensch']);
     assert.deepEqual(s.sitze.filter((x) => !x.bot).map((x) => x.nr), [s.ich.sitz], 'alle anderen Sitze sind Bots');
     const { hand } = s.alien, runde = innen.raeume.get(code)!.runde!;
-    if (rolle === 'alien') handInDieKueche(anna);
-    // Beim Alien-Bot hängt sie dort bis zum ersten Ruf, das wären gut 20 s Warten. In der Küche hält den Bot nichts.
-    else for (const x of s.sitze) if (x.bot && x.rolle === 'mensch') Object.assign(runde.welt.menschen.find((m) => m.id === runde.sitze[x.nr]!.mensch)!, { x: 25, z: 4 });
+    if (rolle === 'alien') handWeitWeg(anna);
     await Promise.all([
       ...s.sitze.filter((x) => x.bot && x.rolle === 'mensch').map((x) => laeuftLos(anna, runde, x.nr)),
       rolle === 'mensch' && anna.bis('Alien-Bot bewegt die Hand', () => { const h = anna.stand.sicht!.alien.hand; return Math.hypot(h.x - hand.x, h.z - hand.z) > 0.5; }, 20_000),
@@ -238,7 +236,7 @@ test('Verlassen: Der Bot spielt die Figur sofort weiter', async (t) => {
   assert.equal(ben.stand.sicht!.menschen[0]!.tempo, 0, 'ohne Eingabe steht sie');
   ben.senden({ t: 'verlassen' });
   await anna.bis('Bot', () => anna.stand.sicht!.sitze[sb.ich.sitz]!.bot);
-  handInDieKueche(anna);
+  handWeitWeg(anna);
   await laeuftLos(anna, innen.raeume.get(za.code)!.runde!, sb.ich.sitz);
 });
 
@@ -275,28 +273,28 @@ test('Ist das Alien weg, geht über seine Leitung nichts aus dem Haus; der Mensc
   const { anna, ben, za } = await zuZweit(verbinden);
   const runde = innen.raeume.get(za.code)!.runde!, { welt } = runde;
   const post: string[] = [];
-  anna.ws.on('message', (roh) => { if (anna.stand.sicht!.alien.pflicht && anna.stand.sicht!.alien.pflicht.stufe !== 'ruf') post.push(String(roh)); });
+  anna.ws.on('message', (roh) => { if (anna.stand.sicht!.alien.pflicht) post.push(String(roh)); });
   // Etwas zu verraten muss da sein: Ben läuft kleine Kreise, offen unter der Hand. Verdeckt gäbe es beim Weggehen nichts zu leeren.
   alienIstDa(runde);
   let folge = 0;
   const laeuft = setInterval(() => { ben.senden({ t: 'tun', a: { art: 'laufen', x: Math.sin(folge / 3), z: Math.cos(folge / 3), springen: false, folge: ++folge } }); }, 50);
   t.after(() => clearInterval(laeuft));
-  // Der erste Ruf kommt erst nach dem Vorsprung und einer Weile. Vorgezogen wird nur er, der Ablauf danach läuft in Echtzeit.
-  welt.alien.pflicht = { stufe: 'ruf', spiel: 'kessel', seit: welt.zeit - 3, aufgabe: null, nr: 0, zugUm: welt.zeit, gesperrtBis: 0, fertigUm: null, stand: [] };
   const weg = () => anna.stand.sicht!.alien.pflicht?.stufe;
-  // Beim Anpfiff war es auch schon weg; gezählt wird erst ab hier.
-  await anna.bis('gerufen', () => weg() === 'ruf' && anna.stand.sicht!.menschen.length === 1);
+  // Beim Anpfiff war es auch schon weg; gezählt wird erst ab hier. Vorgezogen wird nur die Panne, der Ablauf danach läuft in Echtzeit.
+  welt.alien.pannen = [{ spiel: 'kessel', seit: welt.zeit }];
+  await anna.bis('wieder da, etwas ist kaputt', () => !weg() && anna.stand.sicht!.alien.pannen.length === 1 && anna.stand.sicht!.menschen.length === 1);
   post.length = 0;
+  anna.senden({ t: 'tun', a: { art: 'reparieren', spiel: 'kessel' } });
   await anna.bis('weg', () => weg() === 'weg', 10_000);
   // Als hätte Anna das Minispiel gleich geschafft; sonst dauerte es bis zur Höchstzeit.
   welt.alien.pflicht!.fertigUm = welt.zeit;
   await anna.bis('wieder da', () => !weg(), 12_000);
   assert.ok(post.length > 100, `${post.length} Nachrichten`);
-  // Die erste räumt auf: niemand mehr da, die Hand liegt auf dem Tisch, aber kein Ort.
+  // Die erste räumt auf: niemand mehr da, die eigene Hand ist beim Kessel, sonst kein Ort.
   assert.match(post[0]!, /"menschen":\{"#":0\}/);
-  assert.doesNotMatch(post[0]!, /"(?:x|z|zustand)":/);
+  assert.doesNotMatch(post[0]!.replace(/"hand":\{[^}]*\}/, ''), /"(?:x|z|zustand)":/);
   // Die letzte ist schon die Rückkehr. Dazwischen wird kein Feld des Hauses auch nur genannt.
-  assert.deepEqual(post.slice(1, -1).filter((n) => /"(?:menschen|durchgaenge|zusatz|hand|glaeser)":/.test(n)), []);
+  assert.deepEqual(post.slice(1, -1).filter((n) => /"(?:menschen|durchgaenge|kaesten|spuren|zusatz|hand|glaeser)":/.test(n)), []);
   assert.equal(ben.stand.sicht!.menschen.length, 1);
 });
 

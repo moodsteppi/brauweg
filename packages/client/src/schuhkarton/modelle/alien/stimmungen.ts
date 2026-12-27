@@ -14,8 +14,8 @@ export const STIMMUNGEN = [
 
 export type Stimmung = (typeof STIMMUNGEN)[number];
 
-/** Was die freie linke Hand tut. */
-export type Nebenhand = 'tisch' | 'jubel' | 'trommeln';
+/** Was die freie linke Hand tut: hängen, die Faust recken oder sich in die Hüfte stemmen. */
+export type Nebenhand = 'haengt' | 'jubel' | 'huefte';
 
 export interface Haltung {
   /** Lidkanten in Grad über bzw. unter der Augenmitte. */
@@ -35,7 +35,7 @@ export interface Haltung {
   fuehlerKringel: number;
   fuehlerWippen: number;
   fuehlerTakt: number;
-  /** Kopf: Verschiebung zum Haus hin, Höhe, Neigung, Nicken. */
+  /** Kopf: vorgereckt, Höhe, Neigung, Nicken. */
   naehe: number;
   hoehe: number;
   neigung: number;
@@ -81,12 +81,12 @@ const bild = (farbe: string, nebenhand: Nebenhand, h: Partial<Haltung>): Stimmun
 });
 
 export const BILDER: Record<Stimmung, Stimmungsbild> = {
-  ruhig: bild(FARBE.senf, 'tisch', {}),
+  ruhig: bild(FARBE.senf, 'haengt', {}),
   // Konzentriert wie eine Katze vor dem Wollknäuel: große Pupillen, Fühler nach vorn, ein kleines Lächeln.
-  jagt: bild(FARBE.terrakotta, 'tisch', {
-    lidOben: 36,
-    lidUnten: -34,
-    lidNeigung: 5,
+  jagt: bild(FARBE.terrakotta, 'haengt', {
+    lidOben: 52,
+    lidUnten: -44,
+    lidNeigung: 8,
     pupille: 1.22,
     mundBreite: 0.72,
     mundBogen: 0.26,
@@ -124,9 +124,9 @@ export const BILDER: Record<Stimmung, Stimmungsbild> = {
     atemTakt: 3.2,
     atemTiefe: 0.1,
   }),
-  // Schmollen statt Wut: aufgeblasene Backen, Mundwinkel unten, trommelnde Finger. Die Lider stehen
+  // Schmollen statt Wut: aufgeblasene Backen, Mundwinkel unten, die Faust in der Hüfte. Die Lider stehen
   // schräg, aber die Pupillen bleiben groß; eng und schräg zugleich sähe böse aus.
-  veraergert: bild('#d2783c', 'trommeln', {
+  veraergert: bild('#d2783c', 'huefte', {
     lidOben: 13,
     lidUnten: -36,
     lidNeigung: 15,
@@ -146,13 +146,3 @@ export const BILDER: Record<Stimmung, Stimmungsbild> = {
     atemTiefe: 0.13,
   }),
 };
-
-/**
- * Name aus Netz oder Oberfläche in eine Stimmung übersetzen. Unbekanntes wird
- * ruhig statt zum Absturz — ein neuer Servername darf kein Alien ohne Gesicht
- * erzeugen.
- */
-export function stimmungAus(name: string): Stimmung {
-  const n = name.trim().toLowerCase();
-  return (STIMMUNGEN as readonly string[]).includes(n) ? (n as Stimmung) : 'ruhig';
-}

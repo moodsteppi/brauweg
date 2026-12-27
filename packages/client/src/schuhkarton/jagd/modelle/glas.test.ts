@@ -1,13 +1,13 @@
 // @vitest-environment node
 /** Wacht über das Marmeladenglas: Die Figur passt hinein, der Deckel tut, was die Lage sagt, und es kostet zwei Aufrufe. */
-import { Bone, Mesh, Quaternion, Ray, SkinnedMesh, Triangle, Vector3, type Material } from 'three';
+import { Bone, Mesh, PerspectiveCamera, Quaternion, Ray, SkinnedMesh, Triangle, Vector3, type LOD, type Material } from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { Guete } from '../../modelle/schnittstellen';
 import { baueGlas, GLASINNEN, GLASLAGEN, GLASPLAETZE, type Glasmodell } from './glas';
 
 const GUETEN: Guete[] = ['hoch', 'niedrig'];
-const DREIECKE: Record<Guete, number> = { hoch: 5200, niedrig: 2500 };
+const DREIECKE: Record<Guete, number> = { hoch: 4200, niedrig: 1900 };
 /** Figur aus dem Regelwerk. */
 const FIGUR = { hoch: 1.1, radius: 0.25 };
 
@@ -118,11 +118,30 @@ describe('Deckel', () => {
       const m = baue();
       m.zustand(lage);
       let groesster = 0;
-      for (let k = 0; k < 300; k++) { m.aktualisieren(1 / 60); groesster = Math.max(groesster, Math.abs(m.gruppe.children[0]!.rotation.z)); }
+      for (let k = 0; k < 300; k++) { m.aktualisieren(1 / 60); groesster = Math.max(groesster, Math.abs(deckel(m).parent!.rotation.z)); }
       return groesster;
     };
     expect(wackelt('besetzt')).toBeGreaterThan(0.02);
     expect(wackelt('leer')).toBe(0);
+  });
+});
+
+describe('Kamera', () => {
+  it('sieht es aus der Ferne, aber hängt nie im offenen Deckel', () => {
+    const m = baue(), zimmer = m.gruppe.children[0] as LOD, schau = (x: number, y: number, z: number, nach: readonly [number, number] = [27.4, 34.6]): number => {
+      const k = new PerspectiveCamera(62, 2, 0.1, 140);
+      k.position.set(x, y, z);
+      k.lookAt(nach[0], 1, nach[1]);
+      k.updateMatrixWorld();
+      zimmer.update(k);
+      return netze(m).length;
+    };
+    m.gruppe.position.set(27.4, 0, 34.6);
+    m.gruppe.updateMatrixWorld(true);
+    expect(schau(27.4, 3, 40)).toBe(2);
+    expect(schau(27.4, 2.8, 32.6)).toBe(0);
+    // Aus dem Schlafzimmer mit dem Rücken zur Tür.
+    expect(schau(20, 3, 10, [10, 0])).toBe(0);
   });
 });
 

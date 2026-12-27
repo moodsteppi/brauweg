@@ -1,32 +1,17 @@
-/** Was im Haus fest steht: schwere Möbel und die Kästchen mit den Schlüsseln. Jedes ist oben genau so hoch, wie man darauf steht. */
+/** Was im Haus fest steht und den Menschen passt, dazu die Kästchen mit den Schlüsseln. Jedes ist oben genau so hoch, wie man darauf steht. Die Möbel des Alien: riesenmoebel.ts. */
 import { Matrix4, type Bone } from 'three';
 
-import { KAESTEN, KASTENMASS, type Moebel, type MoebelArt } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { KAESTEN, KASTENMASS, MOEBEL, type Moebel, type MoebelArt } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { KastenSicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 
-import { amBoden, Bastler, FARBE, FLECK, klemme, lage, type Anstrich, type P2 } from '../../modelle/stil-haus';
-import { HOLZ, kasten, kreis, SPURFARBEN } from './formen';
-import { Schlossreihe } from './schloesser';
+import { amBoden, Bastler, FARBE, FLECK, klemme, lage, type Anstrich, type P2, type Saeule } from '../../modelle/stil-haus';
+import { abteilBei, HOLZ, kasten, kreis, sichthoehe, SPURFARBEN, type Haus } from './formen';
+import { RIESENBAU } from './riesenmoebel';
+import { istWeg, Schlossreihe } from './schloesser';
 
 const SCHNEEWEISS: Anstrich = { farbe: '#f7fbfd', muster: 'papier', linie: 0.8, linienfarbe: '#a9c3cf' };
 
-const MOEBELBAU: Record<MoebelArt, (k: Bastler, m: Moebel, ecken: number, nr: number) => void> = {
-  zeile(k, { b, t, y: h }, ecken) {
-    k.quader(b, h - 0.12, t - 0.1, { farbe: '#f1e6cc', muster: 'stift', linie: 1.2 });
-    k.bei(lage(0, h - 0.12, 0), () => k.quader(b, 0.12, t, { ...HOLZ, muster: 'tischholz' }));
-    k.bei(lage(0, 0, t / 2 - 0.05 + 0.008), () => {
-      const n = 6, s = b / n;
-      for (let i = 0; i < n; i++) {
-        const x = -b / 2 + s * (i + 0.5);
-        k.blatt([[x - s * 0.44, 0.14], [x + s * 0.44, 0.14], [x + s * 0.44, h - 0.22], [x - s * 0.44, h - 0.22]], { farbe: i === 1 ? '#5f6a72' : '#e2c98f', muster: 'stift', linie: 1 });
-        if (i === 1) k.blatt([[x - s * 0.32, 0.36], [x + s * 0.32, 0.36], [x + s * 0.32, h - 0.44], [x - s * 0.32, h - 0.44]], { farbe: '#2f3438', linie: 1.2, linienfarbe: FARBE.creme }, [], 0.006);
-        k.zug([[x - s * 0.18, h - 0.32], [x + s * 0.18, h - 0.32]], FARBE.terrakotta, 5);
-      }
-    });
-    k.bei(amBoden(-b * 0.25, h + 0.008, 0), () => { for (const [x, y] of [[-0.4, 0.26], [0.4, 0.26], [-0.4, -0.3], [0.4, -0.3]] as const) { k.blatt(kreis(0.24, 12).map(([p, q]): P2 => [p + x, q + y]), { farbe: '#4a4f55', linie: 1 }); k.bogen(x, y, 0.13, FARBE.terrakotta, 3, 0, 6.3, 10); } });
-    k.bei(amBoden(b * 0.22, h + 0.008, 0), () => { k.blatt(kasten(1.3, 0.8), { farbe: '#9fb6bb', linie: 1.2 }); k.blatt(kasten(1.1, 0.6), { farbe: '#c9dbdd', linie: 0.8 }, [], 0.004); });
-    k.bei(lage(b * 0.22, h, -t * 0.34), () => k.schlauch([[0, 0, 0], [0, 0.5, 0], [0, 0.6, 0.16], [0, 0.46, 0.3]], 0.06, Math.min(6, ecken), { farbe: '#c9d3d3', linie: 0.9 }));
-  },
+const MOEBELBAU: Partial<Record<MoebelArt, (k: Bastler, m: Moebel, ecken: number, nr: number) => void>> = {
   /** Die Gefriertruhe steht offen; der Schnee darin quillt über. */
   truhe(k, { b, t, y: h }, ecken) {
     const blech: Anstrich = { farbe: '#dfeaee', muster: 'stift', linie: 1.3 };
@@ -144,9 +129,19 @@ const MOEBELBAU: Record<MoebelArt, (k: Bastler, m: Moebel, ecken: number, nr: nu
   },
 };
 
-export function moebel(k: Bastler, m: Moebel, ecken: number, nr: number): void {
-  k.bei(amBoden(m.x, 0.024, m.z), () => k.fleck(FLECK.kasten, m.b / 2 + 0.4, m.t / 2 + 0.4, FARBE.tinte, 0.5, 0.5));
-  k.bei(lage(m.x, 0, m.z), () => MOEBELBAU[m.art](k, m, ecken, nr));
+/** Ein Gelenk, das ein zu hohes Möbel für das Alien auf diesen Anteil zusammendrückt. */
+export interface Presse { bone: Bone; anteil: number }
+export function baueMoebel(h: Haus, ecken: number): Presse[] {
+  const pressen: Presse[] = [], je = new Map<string, Bone>();
+  MOEBEL.forEach((m, nr) => {
+    const { k, fest, oben } = abteilBei(h, m.x, m.z), anteil = sichthoehe(m) / m.y, riese = RIESENBAU[m.art];
+    k.an(fest, () => k.bei(amBoden(m.x, 0.024, m.z), () => k.fleck(m.rund ? FLECK.rund : FLECK.kasten, m.b / 2 + 0.5, m.t / 2 + 0.5, FARBE.tinte, 0.5, 0.5)));
+    // Alles gleich Hohe in einem Zimmer teilt sich ein Gelenk: Gedrückt wird es ab dem Boden, wo es steht, ist gleich.
+    const art = `${fest.name}-${m.y}`;
+    if (anteil < 1 && !je.has(art)) { const bone = k.gelenk(`presse-${art}`); je.set(art, bone); pressen.push({ bone, anteil }); }
+    k.an(anteil < 1 ? je.get(art)! : fest, () => k.bei(lage(m.x, 0, m.z), () => (riese ? riese(k, m, ecken, oben) : MOEBELBAU[m.art]!(k, m, ecken, nr))));
+  });
+  return pressen;
 }
 
 // ---------------------------------------------------------------- Kästchen
@@ -163,7 +158,7 @@ export function schluesselform(k: Bastler, g: number): void {
 /** Sekunden, bis der Deckel offen ist, und so lange steigt der Schlüssel danach noch heraus. */
 const AUFKLAPPEN = 0.35, HERAUS = 0.9;
 const { b: KB, t: KT, h: KH } = KASTENMASS;
-interface Kasten { deckel: Bone; schluessel: Bone; reihe: Schlossreihe; offen: number; ziel: number; heraus: number; zustand: KastenSicht['zustand'] | null }
+interface Kasten { deckel: Bone; schluessel: Bone; reihe: Schlossreihe; offen: number; ziel: number; heraus: number; da: boolean | null; zustand: KastenSicht['zustand'] | null }
 
 /** Über jedem verschlossenen Kästchen dreht sich ein großer Schlüssel: In einem Haus voller Kram fände man es sonst nicht. */
 export class Kaesten {
@@ -171,15 +166,17 @@ export class Kaesten {
   private uhr = 0;
   private readonly m = new Matrix4();
 
-  constructor(k: Bastler) {
+  constructor(h: Haus) {
     const holz: Anstrich = { farbe: '#b5714a', muster: 'tischholz', linie: 1.3 }, band: Anstrich = { farbe: FARBE.senf, muster: 'stift', linie: 0.9 };
     this.liste = KAESTEN.map(({ nr, x, z }) => {
-      const deckel = k.gelenk(`kasten-deckel-${nr}`), schluessel = k.gelenk(`kasten-schluessel-${nr}`), tief = KH - 0.12;
-      k.bei(amBoden(x, 0.024, z), () => k.fleck(FLECK.kasten, KB / 2 + 0.3, KT / 2 + 0.3, FARBE.tinte, 0.5, 0.5));
-      k.bei(lage(x, 0, z), () => {
-        k.quader(KB, tief, KT, holz);
-        for (const s of [-1, 1]) k.bei(lage(s * KB * 0.36, 0, 0), () => k.quader(0.1, tief + 0.01, KT + 0.02, band));
-        k.bei(amBoden(0, tief + 0.008, 0), () => k.blatt(kasten(KB - 0.14, KT - 0.14), { farbe: '#3a2622', linie: 1 }));
+      const { k, fest } = abteilBei(h, x, z), deckel = k.gelenk(`kasten-deckel-${nr}`), schluessel = k.gelenk(`kasten-schluessel-${nr}`), tief = KH - 0.12;
+      k.an(fest, () => {
+        k.bei(amBoden(x, 0.03, z), () => k.fleck(FLECK.kasten, KB / 2 + 0.3, KT / 2 + 0.3, FARBE.tinte, 0.5, 0.5));
+        k.bei(lage(x, 0, z), () => {
+          k.quader(KB, tief, KT, holz);
+          for (const s of [-1, 1]) k.bei(lage(s * KB * 0.36, 0, 0), () => k.quader(0.1, tief + 0.01, KT + 0.02, band));
+          k.bei(amBoden(0, tief + 0.008, 0), () => k.blatt(kasten(KB - 0.14, KT - 0.14), { farbe: '#3a2622', linie: 1 }));
+        });
       });
       // Der Deckel klappt nach hinten auf, die Schlösser hängen vorn.
       k.an(deckel, () => k.bei(lage(0, 0, KT / 2), () => {
@@ -188,7 +185,7 @@ export class Kaesten {
       }));
       const reihe = new Schlossreihe(k, `kasten-${nr}`, lage(x, KH - 0.14, z + KT / 2 + 0.05), 2, 0.34, 0.8);
       k.an(schluessel, () => schluesselform(k, 0.75));
-      return { deckel, schluessel, reihe, offen: 0, ziel: 0, heraus: 0, zustand: null };
+      return { deckel, schluessel, reihe, offen: 0, ziel: 0, heraus: 0, da: null, zustand: null };
     });
     this.liste.forEach((_, nr) => this.stelle(nr));
   }
@@ -209,15 +206,25 @@ export class Kaesten {
   }
   neu(): void { for (const l of this.liste) { l.zustand = null; l.heraus = 0; l.reihe.neu(); } }
 
-  aktualisieren(dt: number): void {
+  /** Was sich bewegt, bleibt über seinem Kästchen; am höchsten steigt der Schlüssel. */
+  *bereiche(): Generator<readonly [Bone, Saeule]> { for (const [nr, l] of this.liste.entries()) for (const b of [l.deckel, l.schluessel, ...l.reihe.gelenke]) yield [b, { x: KAESTEN[nr]!.x, z: KAESTEN[nr]!.z, weit: 1.7, oben: KH + 2.8 }]; }
+  /** Schlüssel und Schlösser, die es gerade nicht gibt. */
+  *verborgen(): Generator<Bone> { for (const l of this.liste) for (const b of [l.schluessel, ...l.reihe.gelenke]) if (istWeg(b)) yield b; }
+  /** Liefert, ob etwas dazukam oder wegfiel. */
+  aktualisieren(dt: number): boolean {
+    let neu = false;
     this.uhr += dt;
     this.liste.forEach((l, nr) => {
-      l.reihe.aktualisieren(dt);
+      if (l.reihe.aktualisieren(dt)) neu = true;
       l.heraus = Math.max(0, l.heraus - dt);
-      if (l.zustand === 'leer' && l.offen === l.ziel) return;
-      l.offen += klemme(l.ziel - l.offen, -dt / AUFKLAPPEN, dt / AUFKLAPPEN);
-      this.stelle(nr);
+      if (l.zustand !== 'leer' || l.offen !== l.ziel) {
+        l.offen += klemme(l.ziel - l.offen, -dt / AUFKLAPPEN, dt / AUFKLAPPEN);
+        this.stelle(nr);
+      }
+      const da = !istWeg(l.schluessel);
+      if (da !== l.da) { l.da = da; neu = true; }
     });
+    return neu;
   }
   private stelle(nr: number): void {
     const l = this.liste[nr]!, { x, z } = KAESTEN[nr]!, o = l.offen * l.offen * (3 - 2 * l.offen);

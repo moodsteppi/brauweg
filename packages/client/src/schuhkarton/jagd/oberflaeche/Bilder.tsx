@@ -44,8 +44,8 @@ const TAT: Partial<Record<TatArt, ReactNode>> = {
 };
 export const TatBild = ({ art }: { art: TatArt }): ReactNode => (hatKnopf(art) ? <Bild>{TAT[art]}</Bild> : null);
 
-/** Was das Alien gerade aus dem Haus ruft. */
-const RUF: Record<SpielArt, ReactNode> = {
+/** Was im Haus kaputtgehen kann. */
+const PANNE: Record<SpielArt, ReactNode> = {
   kessel: <><path d="M9 26a13 11 0 0 1 26 0l3 17H6Z" fill={blaugrau} /><path d="M36 32c4-1 5-6 9-9M14 17c0-12 16-12 16 0" /><path d="M22 14v-3" strokeWidth="5" /><path d="M40 16c-3-4 3-6 0-10" /></>,
   fliege: <><path d="M22 22C10 5 0 14 8 21s14 3 14 1Zm4 0C38 5 48 14 40 21s-14 3-14 1Z" fill={GLAS} /><path d="M17 27a7 8 0 0 1 14 0v7a7 8 0 0 1-14 0Z" fill={pflaume} /><path d="M20 21h.1M28 21h.1" stroke={terrakotta} strokeWidth="6" /><path d="m16 31-7 4m23-4 7 4" /></>,
   suppe: <><path d="M7 21h34v16a6 6 0 0 1-6 6H13a6 6 0 0 1-6-6Z" fill={blaugrau} /><path d="M5 21c0-7 6-9 9-6 3-5 9-5 11 0 4-5 9-3 10 0 4-2 9 1 8 6-2 3-4 1-5 3s0 7-3 7-2-7-4-9c-3 1-20 0-22 1s0 6-2 6-2-7-2-8Z" fill={terrakotta} /></>,
@@ -57,8 +57,8 @@ const Gruppe = ({ x, y, s = 1, children }: { x: number; y: number; s?: number; c
   <g transform={`translate(${x} ${y}) scale(${s}) translate(-24 -24)`} fill="none" stroke={FARBE.tinte} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">{children}</g>
 );
 type Lage = { x: number; y: number; s?: number };
-export const RufG = ({ spiel, ...lage }: Lage & { spiel: SpielArt }): ReactNode => <Gruppe {...lage}>{RUF[spiel]}</Gruppe>;
-export const RufBild = ({ spiel }: { spiel: SpielArt }): ReactNode => <Bild>{RUF[spiel]}</Bild>;
+export const PannenG = ({ spiel, ...lage }: Lage & { spiel: SpielArt }): ReactNode => <Gruppe {...lage}>{PANNE[spiel]}</Gruppe>;
+export const Pannenbild = ({ spiel }: { spiel: SpielArt }): ReactNode => <Bild>{PANNE[spiel]}</Bild>;
 
 export const Glasbild = (): ReactNode => <Bild><Glasform /></Bild>;
 /** Draußen im Garten. */
@@ -72,8 +72,17 @@ export const Versteckbild = (): ReactNode => <Bild><path d="M4 25Q24 6 44 25 24 
 export const Springbild = (): ReactNode => <Bild><Kerl x={24} y={9} />{pfeil(9, 40, 0, -20)}{pfeil(39, 40, 0, -20)}<path d="M15 43h18" strokeDasharray="4 5" /></Bild>;
 /** Das ganze Haus auf einmal, für die Übersicht des Alien. */
 export const Hausbild = (): ReactNode => <Bild><path d="M4 21 24 5l20 16v22H4Z" fill={WAND} /><path d="M4 30h40M19 30v13M30 14v16" /></Bild>;
-/** Die Hand ganz nah, zurück aus der Übersicht. */
-export const Nahbild = (): ReactNode => <Bild><g transform="translate(2 0) scale(0.92)"><Hand /></g></Bild>;
+/** Die Hand ganz nah: zugreifen oder zurück aus der Übersicht. */
+export const Handbild = (): ReactNode => <Bild><g transform="translate(2 0) scale(0.92)"><Hand /></g></Bild>;
+/** Etwas sinkt auf den Boden. */
+export const Abstellbild = (): ReactNode => <Bild><rect x="12" y="20" width="24" height="18" rx="3" fill={HOLZ} />{pfeil(24, 2, 0, 13)}<path d="M4 43h40" strokeWidth="5" /></Bild>;
+/** Die Faust auf dem Boden, darunter Risse. */
+export const Faustbild = (): ReactNode => (
+  <Bild>
+    <path d="M17 13V3h14v10" fill={creme} /><path d="M10 17a5 5 0 0 1 5-5h17a6 6 0 0 1 6 6v8a7 7 0 0 1-7 7H17a7 7 0 0 1-7-7Z" fill={creme} />
+    <path d="M17 33v-8m7 8v-8m7 8v-8M10 21h12" /><path d="M24 38v7M14 38 7 44M34 38l7 6M4 35H1M44 35h3" stroke={terrakotta} strokeWidth="4" />
+  </Bild>
+);
 export const Menuebild = (): ReactNode => <Bild><path d="M8 14h32M8 24h32M8 34h32" strokeWidth="5" /></Bild>;
 
 /** Zeigt, wohin es geht. */

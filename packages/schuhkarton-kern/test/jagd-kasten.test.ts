@@ -1,13 +1,13 @@
 /** Kästchen und Schlüssel: was ausgelost wird, wann sich ein Ausgang knacken lässt und was das Alien davon erfährt. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DURCHGAENGE, KAESTEN, KASTENMASS, istFrei, raumBei } from '../src/jagd/arena.js';
+import { DURCHGAENGE, KAESTEN, KASTENMASS, freieSicht, istFrei, raumBei } from '../src/jagd/arena.js';
 import type { Runde } from '../src/jagd/runde.js';
 import { alleSchluessel } from '../src/jagd/tun.js';
 import type { Menschenzahl, Punkt3 } from '../src/jagd/typen.js';
 import { versetze } from '../src/jagd/welt.js';
 import { ALIEN, zahlenFuer } from '../src/jagd/werte.js';
-import { HAUS, gemeldet, knackeBis, runde, rundeMitAlien, takte } from './jagd-hilfe.js';
+import { HAUS, gemeldet, handUeber, knackeBis, runde, rundeMitAlien, takte } from './jagd-hilfe.js';
 
 const davor = (nr: number): Punkt3 => {
   const k = KAESTEN[nr]!, tief = KASTENMASS.t / 2 + 0.5;
@@ -36,7 +36,7 @@ test('ausgelost: So viele Kästchen, wie die Leute brauchen, sind zu, und jedes 
 });
 
 test('die Schlüssel zählen für alle, und erst mit dem letzten lässt sich ein Ausgang knacken', () => {
-  const r = runde(2), { kaesten, schluessel, durchgaenge } = r.welt, klappe = DURCHGAENGE[2]!;
+  const r = runde(2), { kaesten, schluessel, durchgaenge } = r.welt, klappe = DURCHGAENGE.find((d) => d.art === 'klappe')!;
   durchgaenge[klappe.nr]!.zustand = 'verriegelt';
   const amAusgang = (): boolean => { versetze(r.welt.menschen[0]!, klappe.a); return r.handeln(1, { art: 'tun' }); };
   const zu = kaesten.filter((k) => k.zustand === 'zu').map((k) => k.nr);
@@ -77,8 +77,8 @@ test('das Alien weiß, wie viele Schlüssel da sind, aber nicht, wo gearbeitet w
     schluessel.da = 1;
     const sicht = (sitz: number): Map<number, object> => new Map(r.sichtFuer(sitz).kaesten.map((k) => [k.nr, k]));
     for (const k of [a!, b!, c!]) for (const weit of [ALIEN.licht - 0.2, ALIEN.licht + 0.2]) {
-      const { x, z } = KAESTEN[k.nr]!, seite = raumBei(x + weit, z) ? 1 : -1;
-      r.welt.alien.hand = { x: x + weit * seite, y: ALIEN.schweben, z };
+      const { x, z } = KAESTEN[k.nr]!, seite = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => ({ x: x + weit * dx!, z: z + weit * dz! })).find((p) => raumBei(p.x, p.z) && freieSicht(p, KAESTEN[k.nr]!))!;
+      r.welt.alien.hand = { ...seite, y: ALIEN.schweben };
       const offen = { nr: k.nr, zustand: k.zustand, riegel, auf: k.auf, fortschritt: k.fortschritt };
       assert.deepEqual(sicht(0).get(k.nr), weit < ALIEN.licht ? offen : { nr: k.nr, zustand: 'zu', riegel, auf: 0, fortschritt: 0 }, `Kästchen ${k.nr} aus ${weit} m`);
       assert.deepEqual(sicht(1).get(k.nr), offen);
@@ -92,8 +92,7 @@ test('das Alien weiß, wie viele Schlüssel da sind, aber nicht, wo gearbeitet w
 test('von Riegel und Schlüssel im Dunkeln erfährt es nur, was es hört', () => {
   for (const hell of [true, false]) {
     const r = rundeMitAlien(1), nr = r.welt.kaesten.find((k) => k.zustand === 'zu')!.nr, k = KAESTEN[nr]!;
-    r.welt.alien.hand = hell ? { x: k.x, y: ALIEN.schweben, z: k.z + 3 } : { x: k.x < 24 ? 46 : 2, y: ALIEN.schweben, z: k.z };
-    r.handeln(0, { art: 'hand', x: r.welt.alien.hand.x, z: r.welt.alien.hand.z, greift: false });
+    handUeber(r, hell ? { x: k.x, z: k.z + (k.z > 40 ? -3 : 3) } : { x: k.x < 34 ? 60 : 24, z: k.z < 23 ? 40 : 12 });
     const ab = r.letztesEreignis;
     oeffne(r, nr, [1]);
     const arten = new Set(r.sichtFuer(0, ab).ereignisse.map((e) => e.art));

@@ -154,19 +154,21 @@ export function AlienG({ x = 0, y = 0, s = 1, laune = 'ruhig', blick = [0, 5], c
   );
 }
 
-/** Arm von oben mit Ringelärmel; die Fingerspitzen liegen bei (x, y). */
-export function AlienArm({ x, y, s = 1, laenge = 200, className }: { x: number; y: number; s?: number; laenge?: number; className?: string }): ReactNode {
+/** Arm von oben mit Ringelärmel; die Fingerspitzen liegen bei (x, y), mit `faust` die Knöchel. */
+export function AlienArm({ x, y, s = 1, laenge = 200, faust = false, className }: { x: number; y: number; s?: number; laenge?: number; faust?: boolean; className?: string }): ReactNode {
   const oben = -58 - laenge;
   return (
     <g transform={`translate(${x} ${y}) scale(${s})`}>
       <g className={className}>
-        {[-20, 0, 20].map((f) => (
+        {!faust && [-20, 0, 20].map((f) => (
           <path key={f} d={`M${f * 0.8} -40Q${f * 1.5} -22 ${f} -8`} fill="none" stroke={FARBE.tinte} strokeWidth="19" strokeLinecap="round" />
         ))}
         <path d={`M-20 ${oben}V-60C-26 -46 -22 -32 0 -32C22 -32 26 -46 20 -60V${oben}Z`} fill={FARBE.pflaume} {...STRICH} strokeWidth="4" />
-        {[-20, 0, 20].map((f) => (
-          <path key={f} d={`M${f * 0.8} -42Q${f * 1.5} -22 ${f} -8`} fill="none" stroke={f === 0 ? ALIEN.hell : FARBE.pflaume} strokeWidth="12.5" strokeLinecap="round" />
-        ))}
+        {faust
+          ? <><rect x="-40" y="-58" width="80" height="58" rx="24" fill={FARBE.pflaume} {...STRICH} strokeWidth="4" /><path d="M-15 -30V-4M13 -30V-4M-30 -34Q0 -44 30 -34" fill="none" {...STRICH} /></>
+          : [-20, 0, 20].map((f) => (
+            <path key={f} d={`M${f * 0.8} -42Q${f * 1.5} -22 ${f} -8`} fill="none" stroke={f === 0 ? ALIEN.hell : FARBE.pflaume} strokeWidth="12.5" strokeLinecap="round" />
+          ))}
         <path d={`M-25 ${oben}V-86H25V${oben}Z`} fill={FARBE.blaugrau} {...STRICH} strokeWidth="4" />
         {Array.from({ length: Math.ceil(laenge / 52) }, (_, i) => <rect key={i} x="-23" y={-104 - i * 52} width="46" height="16" fill={FARBE.creme} />)}
         <path d={`M-25 ${oben}V-86H25V${oben}`} fill="none" {...STRICH} strokeWidth="4" />

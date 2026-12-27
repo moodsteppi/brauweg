@@ -2,7 +2,8 @@
  * Die Minispiele des Alien zum Selbstspielen: Dahinter läuft eine echte Runde, jeder Zug geht durch `leseAktion` wie über die
  * Leitung. Ohne Schalter wählt man unten ein Spiel und sieht danach Zeit und Fehler. Schalter in der Adresse:
  *   spiel=kessel|fliege|suppe|kabel|socken   sofort dieses
- *   ab=ruf|geht|weg                          Stufe, in der es losgeht (Voreinstellung ruf)
+ *   ab=geht|weg                              Stufe, in der es losgeht (Voreinstellung geht)
+ *   anpfiff=1                                das erste der Runde: Da ist noch nichts kaputt, und es ist schon dort (nicht mit kabel, damit beginnt keine)
  *   punkte=<n>                               so viele gute Züge sind schon getan
  *   fehler=1                                 immer wieder ein falscher Zug, für Bilder
  *   verzug=<ms je Richtung>   saat=<Zahl>   en=1   ohnehaus=1
@@ -13,7 +14,7 @@ import { createRoot } from 'react-dom/client';
 
 import { leseAktion } from '@brauweg/schuhkarton-kern/jagd/protokoll';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
-import type { Aktion, PflichtStufe, Sicht, SpielArt, SpielSicht, SpielZug } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { Aktion, Sicht, SpielArt, SpielSicht, SpielZug } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { SPIELE, TAKT } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import '@fontsource-variable/nunito';
@@ -27,16 +28,20 @@ const verzug = Math.max(0, Number(wahl.get('verzug')) || 0);
 // Ausdrücklich auch Deutsch: Die Wahl bleibt im Speicher des Browsers liegen.
 setzeSprachwahl(wahl.has('en') ? 'en' : 'de');
 const NAMEN: Record<SpielArt, string> = { kessel: 'Kessel', fliege: 'Fliege', suppe: 'Suppe', kabel: 'Kabel', socken: 'Socken' };
-const STUFEN: readonly PflichtStufe[] = ['ruf', 'geht', 'weg', 'kommt'];
+type Ab = 'geht' | 'weg';
 
 let saat = Number(wahl.get('saat')) || 1;
-/** Eine Runde, in der dieses Spiel als Erstes ruft, vorgespult bis zur gewünschten Stufe. */
-function rundeMit(art: SpielArt, ab: PflichtStufe): Runde {
+/** Eine Runde, in der das Alien gerade diese Panne repariert, vorgespult bis zur gewünschten Stufe. */
+function rundeMit(art: SpielArt, ab: Ab): Runde {
   for (;;) {
     const r = new Runde({ startwert: saat++, sitze: [{ rolle: 'alien', name: 'Alien', bot: false }, { rolle: 'mensch', name: 'Mensch', bot: true }, { rolle: 'mensch', name: 'Mensch', bot: true }] });
-    while (!r.welt.alien.pflicht && !r.vorbei) r.schritt();
-    if (r.welt.alien.pflicht?.spiel !== art) continue;
-    while (STUFEN.indexOf(r.welt.alien.pflicht!.stufe) < STUFEN.indexOf(ab)) r.schritt();
+    const { alien } = r.welt;
+    r.schritt();
+    if (wahl.has('anpfiff') && art !== 'kabel') { if (alien.pflicht?.spiel !== art) continue; return r; }
+    while (alien.pflicht && !r.vorbei) r.schritt();
+    alien.pannen = [{ spiel: art, seit: r.welt.zeit }];
+    if (!r.handeln(0, { art: 'reparieren', spiel: art })) continue;
+    while (ab === 'weg' && alien.pflicht?.stufe === 'geht') r.schritt();
     return r;
   }
 }
@@ -75,7 +80,7 @@ function spieleVor(r: Runde, punkte: number): void {
 }
 
 interface Zeit { spiel: SpielArt; sekunden: number | null; fehler: number }
-const probe: { runde: Runde | null; getan: { a: Aktion; um: number }[]; zeiten: Zeit[]; starte(art: SpielArt, ab?: PflichtStufe): void } = { runde: null, getan: [], zeiten: [], starte };
+const probe: { runde: Runde | null; getan: { a: Aktion; um: number }[]; zeiten: Zeit[]; starte(art: SpielArt, ab?: Ab): void } = { runde: null, getan: [], zeiten: [], starte };
 Object.assign(window, { probe });
 
 let sicht: Sicht | null = null, fehler = 0, wegSeit = 0, gesperrt = false, beendet = false;
@@ -88,7 +93,7 @@ const tu = (a: Aktion): void => {
   spaeter(() => { const sauber = leseAktion(JSON.parse(JSON.stringify(a))); if (sauber && r === probe.runde) r?.handeln(0, sauber); });
 };
 
-function starte(art: SpielArt, ab: PflichtStufe = 'ruf'): void {
+function starte(art: SpielArt, ab: Ab = 'geht'): void {
   const r = rundeMit(art, ab);
   spieleVor(r, Number(wahl.get('punkte')) || 0);
   // Die vorige Seite muss weg, sonst spielt sie mit ihrem alten Stand weiter.
@@ -139,11 +144,11 @@ function Probe(): ReactNode {
             {SPIELE.map((art) => <button key={art} type="button" data-spiel={art} onClick={() => starte(art)}>{NAMEN[art]}</button>)}
           </div>
         )}
-        {s && <Minispiel pflicht={s.alien.pflicht} zeit={s.zeit} tu={tu} />}
+        {s && <Minispiel pflicht={s.alien.pflicht} pannen={s.alien.pannen} zeit={s.zeit} tu={tu} />}
       </div>
     </div>
   );
 }
-const erstes = SPIELE.find((a) => a === wahl.get('spiel')), ab = STUFEN.find((a) => a === wahl.get('ab'));
+const erstes = SPIELE.find((a) => a === wahl.get('spiel')), ab = wahl.get('ab') === 'weg' ? 'weg' : 'geht';
 if (erstes) starte(erstes, ab);
 createRoot(document.getElementById('root')!).render(<Probe />);

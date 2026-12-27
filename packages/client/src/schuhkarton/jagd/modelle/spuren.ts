@@ -41,14 +41,18 @@ export function baueSpuren(): Spurenmodell {
   return {
     netz,
     stelle(spuren, zeit) {
+      let bis = 0;
       for (let i = 0; i < SPUR.plaetze; i++) {
         const s = spuren[i], rest = s ? 1 - (zeit - s.um) / spurDauer(s.farbe) : 0;
         if (!s || rest <= 0) { netz.setMatrixAt(i, m.makeScale(0, 0, 0)); continue; }
+        bis = i + 1;
         const blass = Math.min(1, rest / VERGEHEN), g = mische(0.55, 1.25, blass);
         // Über dem Schnee, der ein wenig höher liegt als der Boden.
         netz.setMatrixAt(i, m.copy(lage(s.x, 0.046, s.z, s.winkel)).scale({ x: s.links ? -g : g, y: 1, z: g } as never));
         netz.setColorAt(i, farbe.copy(FARBEN[s.farbe] ?? FARBEN[0]!).lerp(SCHNEE.some((f) => aufFleck(f, s.x, s.z)) ? SCHNEEHELL : PAPPE, 0.55 * (1 - blass)));
       }
+      // Leere Plätze am Ende kosten sonst so viel wie volle.
+      netz.count = bis;
       netz.instanceMatrix.needsUpdate = true;
       netz.instanceColor!.needsUpdate = true;
     },

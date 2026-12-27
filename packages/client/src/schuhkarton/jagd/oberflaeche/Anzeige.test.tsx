@@ -1,5 +1,5 @@
 /** Die Anzeige bedient wie ein Mensch: Finger, Tasten, Vorlesename. Feste Sichten kommen aus derselben Quelle wie die Probeseite. */
-import type { Aktion, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { Aktion, Sicht, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -8,16 +8,17 @@ import { setzeSprachwahl } from '../../../i18n';
 import de from '../../../i18n/de/schuhkarton-jagd';
 import en from '../../../i18n/en/schuhkarton-jagd';
 import { vergissVibration } from '../../oberflaeche/fuehlbar';
-import { SPIELBILDER, alleSchluessel, bildsicht, insGlas, istFrei, pflicht, vor, type Bildname } from '../proben/spielbilder';
+import { SPIELBILDER, alleSchluessel, bildsicht, insGlas, istFrei, kaputt, pflicht, vor, type Bildname } from '../proben/spielbilder';
 import { Anzeige } from './Anzeige';
 import { LAUT_MS } from './Horchpfeile';
 import type { Laut, Spielquelle } from './lage';
 
-let getan: Aktion[], gehuepft: boolean[], jetzt: Sicht | null, laute: Laut[], uebersicht: boolean, imBild: boolean;
+let getan: Aktion[], hand: string[], gehuepft: boolean[], jetzt: Sicht | null, laute: Laut[], uebersicht: boolean, imBild: boolean;
 
 function Spiel({ verbunden = true, knackt }: { verbunden?: boolean; knackt?: boolean }): ReactNode {
   const [quelle] = useState<Spielquelle>(() => ({ sicht: () => jetzt, blick: () => ({ gier: Math.PI, uebersicht }), laute: () => laute, imBild: () => imBild }));
-  return <Anzeige quelle={quelle} verbunden={verbunden} knackt={knackt} tu={(a) => getan.push(a)} springen={(an) => gehuepft.push(an)} onUebersicht={(an) => { uebersicht = an; }} onVerlassen={() => undefined} />;
+  return <Anzeige quelle={quelle} verbunden={verbunden} knackt={knackt} tu={(a) => getan.push(a)} springen={(an) => gehuepft.push(an)}
+    onGreifen={() => hand.push('greifen')} onSchlag={() => hand.push('schlag')} onReparieren={(spiel: SpielArt) => hand.push(spiel)} onUebersicht={(an) => { uebersicht = an; }} onVerlassen={() => undefined} />;
 }
 function zeige(name: Bildname, mehr: { verbunden?: boolean; knackt?: boolean } = {}): void {
   jetzt = bildsicht(name);
@@ -34,7 +35,7 @@ const hinweise = (): string[] => [...document.querySelectorAll('.skj-hinweis')].
 const knoepfe = (): (string | null)[] => [...document.querySelectorAll('.skj-knoepfe button')].map((e) => e.getAttribute('aria-label') ?? e.querySelector('b')!.textContent);
 
 beforeEach(() => {
-  getan = []; gehuepft = []; laute = []; uebersicht = false; imBild = true;
+  getan = []; hand = []; gehuepft = []; laute = []; uebersicht = false; imBild = true;
   localStorage.clear(); vergissVibration(); setzeSprachwahl('de'); vi.useFakeTimers();
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
@@ -44,15 +45,15 @@ describe('Wenig auf dem Schirm', () => {
     zeige('mensch');
     spaeter((s) => { s.zeit = 30; });
     expect(screen.getByRole('timer').textContent).toBe('3:35');
-    expect(screen.getAllByRole('button').map((e) => e.getAttribute('aria-label'))).toEqual(['Noch 3:35, Noch 3 Leben, 0 von 8 Schlüsseln. Menü', 'Springen']);
+    expect(screen.getAllByRole('button').map((e) => e.getAttribute('aria-label'))).toEqual([`Noch 3:35, Noch 3 Leben, 0 von ${jetzt!.schluessel.noetig} Schlüsseln. Menü`, 'Springen']);
     expect(hinweise()).toEqual([]);
     expect(screen.getAllByRole('img').map((e) => e.getAttribute('aria-label'))).toEqual([expect.stringMatching(/^Zum nächsten Kästchen: /)]);
   });
-  it('in keinem Bild mehr als zwei Knöpfe unter dem Daumen und nie zwei Sätze, in keiner Sprache ein roher Schlüssel', () => {
+  it('in keinem Bild mehr als zwei Knöpfe unter dem Daumen, beim Alien drei und nie zwei Sätze, in keiner Sprache ein roher Schlüssel', () => {
     for (const sprache of ['de', 'en'] as const) for (const name of Object.keys(SPIELBILDER) as Bildname[]) {
       setzeSprachwahl(sprache);
       zeige(name);
-      expect(knoepfe().length, name).toBeLessThanOrEqual(2);
+      expect(knoepfe().length, name).toBeLessThanOrEqual(name.startsWith('alien') ? 3 : 2);
       expect(hinweise().length, name).toBeLessThanOrEqual(1);
       const alles = document.body.innerHTML;
       expect(alles, name).not.toContain('schuhkarton.'); expect(alles, name).not.toMatch(/\{[a-z]+\}/);
@@ -69,7 +70,7 @@ describe('Mensch', () => {
   it.each<[Bildname, string[]]>([
     ['mensch', ['Springen']], ['zu', ['Springen']], ['schluesselFehlen', ['Springen']], ['kasten', ['Knacken', 'Springen']], ['riegel', ['Knacken', 'Springen']], ['brett', ['Runter', 'Springen']],
     ['klappe', ['Raus!', 'Springen']], ['fenster', ['Raus!', 'Springen']], ['luke', ['Raus!', 'Springen']], ['gitter', ['Raus!', 'Springen']],
-    ['befreien', ['Befreien', 'Springen']], ['hand', ['Zappeln']], ['hilfe', ['Helfen']], ['imGlas', []], ['unterwegs', []], ['frei', []],
+    ['befreien', ['Befreien', 'Springen']], ['hand', ['Zappeln']], ['hilfe', ['Helfen']], ['imGlas', []], ['unterwegs', []], ['liegt', []], ['frei', []],
   ])('%s: %j', (name, soll) => { zeige(name); expect(knoepfe()).toEqual(soll); });
 
   it('ein Druck genügt, mit Finger wie mit E, und Festhalten zählt nicht noch einmal', () => {
@@ -86,7 +87,8 @@ describe('Mensch', () => {
   });
   it('am Knopf steht, wie weit die Schlösser schon sind', () => {
     zeige('riegel');
-    expect(Number(document.querySelector<SVGElement>('.skj-ring-stand')!.style.strokeDashoffset)).toBeCloseTo(1 - 1.5 / 4, 1);
+    const { riegel } = jetzt!.durchgaenge.find((d) => d.zustand === 'verriegelt' && d.auf === 1)!;
+    expect(Number(document.querySelector<SVGElement>('.skj-ring-stand')!.style.strokeDashoffset)).toBeCloseTo(1 - 1.5 / riegel, 1);
   });
   it('beim Knacken gehört der Platz unter dem Daumen der Karte', () => {
     zeige('schloss', { knackt: true });
@@ -100,9 +102,10 @@ describe('Mensch', () => {
   });
   it('der Schlüsselzähler wird grün, wenn es reicht, und zählt nicht darüber hinaus', () => {
     zeige('mensch');
-    expect(document.querySelector('.skj-schluessel')!.textContent).toBe('0/8');
+    const n = jetzt!.schluessel.noetig;
+    expect(document.querySelector('.skj-schluessel')!.textContent).toBe(`0/${n}`);
     spaeter((s) => { alleSchluessel(s); s.schluessel.da++; });
-    expect(document.querySelector('.skj-schluessel')!.textContent).toBe('8/8'); expect(document.querySelector('.skj-schluessel')!.hasAttribute('data-alle')).toBe(true);
+    expect(document.querySelector('.skj-schluessel')!.textContent).toBe(`${n}/${n}`); expect(document.querySelector('.skj-schluessel')!.hasAttribute('data-alle')).toBe(true);
   });
   it('in der Hand gibt es nur einen Knopf, und jeder Druck zappelt', () => {
     zeige('hand');
@@ -125,18 +128,19 @@ describe('Mensch', () => {
 describe('Hinweise', () => {
   it('erst die Schlüssel, dann der Ausgang; dazwischen ist Ruhe', () => {
     zeige('mensch');
-    expect(hinweise()).toEqual(['Sucht 8 Schlüssel! Folge dem Pfeil.']);
+    expect(hinweise()).toEqual([`Sucht ${jetzt!.schluessel.noetig} Schlüssel! Folge dem Pfeil.`]);
     spaeter((s) => { s.zeit = 12; }); expect(hinweise()).toEqual([]);
     spaeter((s) => { s.zeit = 60; alleSchluessel(s); }); expect(hinweise()).toEqual(['Alle Schlüssel da! Knackt einen Ausgang.']);
     spaeter((s) => { s.zeit = 70; }); expect(hinweise()).toEqual([]);
   });
-  it('das Alien muss weg: Ruf, groß „Es ist weg! Los!“, Rückkehr', () => {
+  it('eine Panne beim Alien: erst was los ist, dann groß „Es repariert, lauf!“, dann die Rückkehr', () => {
     zeige('mensch');
-    spaeter((s) => { s.zeit = 30; pflicht(s, 'ruf'); }); expect(hinweise()).toEqual(['Das Alien muss gleich weg!']);
-    spaeter((s) => pflicht(s, 'geht')); expect(hinweise()).toEqual(['Es ist weg! Los!']);
+    spaeter((s) => { s.zeit = 30; kaputt(s, 'kabel'); }); expect(hinweise()).toEqual([de['schuhkarton.jagd.hinweis.panne.kabel']]);
+    expect(document.querySelector('.skj-hinweis svg')).not.toBeNull();
+    spaeter((s) => pflicht(s, 'geht')); expect(hinweise()).toEqual(['Es repariert, lauf!']);
     expect(document.querySelector('.skj-hinweis')!.getAttribute('data-ton')).toBe('gross');
-    spaeter((s) => pflicht(s, 'weg')); spaeter((s) => { s.zeit += 3; }); expect(hinweise()).toEqual([]);
-    spaeter((s) => pflicht(s, 'kommt')); expect(hinweise()).toEqual(['Es kommt zurück! Versteck dich!']);
+    spaeter((s) => pflicht(s, 'weg')); spaeter((s) => { s.zeit += 5; }); expect(hinweise()).toEqual([]);
+    spaeter((s) => pflicht(s, 'kommt')); expect(hinweise()).toEqual(['Es kommt wieder! Versteck dich!']);
   });
   it('ohne Verbindung steht nur das da', () => {
     zeige('voll', { verbunden: false });
@@ -164,13 +168,37 @@ describe('Alien', () => {
   it('im Minispiel gehört der Schirm dem Minispiel', () => {
     zeige('alienWeg');
     expect(screen.queryAllByRole('button')).toEqual([]); expect(hinweise()).toEqual([]);
-    taste('Digit1'); taste('Digit2');
-    expect(getan).toEqual([]); expect(uebersicht).toBe(false);
+    taste('Digit1'); taste('Digit2'); taste('KeyE'); taste('Space');
+    expect(getan).toEqual([]); expect(hand).toEqual([]); expect(uebersicht).toBe(false);
   });
-  it('beim Ruf läuft eine Uhr mit', () => {
-    zeige('alienRuf');
-    expect(hinweise()).toEqual(['Die Waschmaschine ist fertig! Du musst kurz weg.']);
-    expect(document.querySelector<HTMLElement>('.skj-rufuhr')!.style.animationDuration).toBe('4s');
+  it('greift und schlägt mit Knopf oder Taste, je Druck einmal', () => {
+    zeige('alien');
+    expect(knoepfe()).toEqual(['Ganzes Haus', 'Schlag', 'Greifen']);
+    druecke(/Greifen/); lass(/Greifen/); taste('KeyE'); taste('KeyE', { repeat: true });
+    druecke(/Schlag/); lass(/Schlag/); taste('Space'); hoch('Space');
+    expect(hand).toEqual(['greifen', 'greifen', 'schlag', 'schlag']); expect(gehuepft).toEqual([]);
+  });
+  it('mit voller Hand heißt der große Knopf Abstellen, und die Faust ruht', () => {
+    zeige('alienTraegt');
+    expect(knoepfe()).toEqual(['Ganzes Haus', 'Schlag', 'Abstellen']);
+    druecke(/Schlag/); taste('Space'); druecke(/Abstellen/);
+    expect(hand).toEqual(['greifen']); expect(knopf(/Schlag/).getAttribute('aria-disabled')).toBe('true');
+  });
+  it('nach dem Schlag läuft ein Ring, und so lange tut der Knopf nichts', () => {
+    zeige('alienFaust');
+    const ring = (): number => Number(document.querySelector<SVGElement>('.skj-schlag .skj-ring-stand')!.style.strokeDashoffset);
+    expect(ring()).toBe(1);
+    druecke(/Schlag/); expect(hand).toEqual([]);
+    spaeter((s) => { s.zeit += 4; s.alien.eigen!.schlagPause /= 2; }); expect(ring()).toBeCloseTo(0.5);
+    spaeter((s) => { s.alien.eigen!.schlagPause = 0; }); expect(document.querySelector('.skj-schlag .skj-ring')).toBeNull();
+    druecke(/Schlag/); expect(hand).toEqual(['schlag']);
+  });
+  it('je Panne eine Plakette, die sagt, was sie kostet; ein Tipp schickt es zum Reparieren', () => {
+    zeige('alienPannen');
+    expect([...document.querySelectorAll('.skj-pannen p span')].map((e) => e.textContent)).toEqual([de['schuhkarton.jagd.panne.fliege'], de['schuhkarton.jagd.panne.socken']]);
+    druecke(`Reparieren: ${de['schuhkarton.jagd.panne.socken']}`);
+    expect(hand).toEqual(['socken']);
+    spaeter((s) => pflicht(s, 'geht', 'socken')); expect(document.querySelector('.skj-pannen')).toBeNull();
   });
   it('was es hört, aber nicht sieht, zeigt ein Pfeil; er vergeht wieder', () => {
     zeige('alien');

@@ -17,7 +17,9 @@ import { klemme, mische, setzeKnochen, starr, stufe, type Netzbauer } from './ne
 import type { ZeichenUniformen } from './werkstoffe';
 
 /** Halbmesser und Deckkraft: weit oben und beim Zupacken. */
-const SCHATTEN = { weit: 1.9, nah: 0.62, blass: 0.26, dunkel: 0.84 } as const;
+const SCHATTEN = { weit: 1.9, nah: 0.9, blass: 0.26, dunkel: 0.84 } as const;
+/** Der Schatten der Faust: Er beginnt klein und wächst, bis er zeigt, wen es umwirft. */
+const FAUST = { klein: 1.1, blass: 0.3, dunkel: 0.62 } as const;
 /** Ab dieser Höhe über der Fläche ist er ganz blass, darunter wird er auch ohne Anlauf dunkler. */
 const HOCH = 4.4;
 const WELLE_DAUER = 0.55;
@@ -84,11 +86,18 @@ export class Bodenzeichen {
     this.wellenzeit = 0;
   }
 
-  /** `flaeche` ist die Höhe unter der Hand; null = dort liegt nichts, also kein Schatten. */
-  aktualisieren(dt: number, hand: Vector3, ziel: Vector3, flaeche: number | null, anlauf: number): void {
+  /**
+   * `flaeche` ist die Höhe unter der Hand; null = dort liegt nichts, also kein Schatten. `gefahr`: Eine Faust kommt herunter, und so
+   * weit reicht ihre Welle.
+   */
+  aktualisieren(dt: number, hand: Vector3, ziel: Vector3, flaeche: number | null, anlauf: number, gefahr?: number): void {
     if (flaeche === null) {
       this.uniformen.uSchatten.value = 0;
       this.weg(this.schatten);
+    } else if (gefahr !== undefined) {
+      this.nah = this.anlauf = 0;
+      this.uniformen.uSchatten.value = mische(FAUST.blass, FAUST.dunkel, anlauf);
+      this.lege(this.schatten, ziel.x, flaeche, ziel.z, mische(FAUST.klein, gefahr, anlauf));
     } else {
       let nah = Math.max(anlauf, 0.75 * stufe(HOCH, 0.6, hand.y - flaeche));
       if (anlauf > 0 && anlauf >= this.anlauf) nah = Math.max(nah, this.nah);

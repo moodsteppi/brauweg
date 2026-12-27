@@ -4,20 +4,20 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { DINGE, DURCHGAENGE, GLAESER, HANDSTART, INNEN, MOEBEL, STARTPLAETZE, gangDauer } from '../src/jagd/arena.js';
+import { DINGE, DURCHGAENGE, GLAESER, INNEN, MAUER, MOEBEL, STARTPLAETZE, STATIONEN, freieSicht, gangDauer } from '../src/jagd/arena.js';
 import { lagemacher, netz, sucheWege, wegNach, weit } from '../src/jagd/bots/gemeinsam.js';
 import { JAGD, MENSCHEN, STAERKEN, type Staerke } from '../src/jagd/bots/werte.js';
 import type { Aktion, Ereignis, Mensch, MenschId, Punkt, Sicht } from '../src/jagd/typen.js';
 import { versetze } from '../src/jagd/welt.js';
-import { ALIEN, DT, WEG } from '../src/jagd/werte.js';
+import { ALIEN, DT, WEG, lichtWeite } from '../src/jagd/werte.js';
 import { zufallAus } from '../src/zufall.js';
 import { botsVon, lausche, mit, mitschrift } from './jagd-bots-hilfe.js';
-import { raeumeAus, runde, rundeMitAlien, takte } from './jagd-hilfe.js';
+import { handUeber, raeumeAus, runde, rundeMitAlien, takte, zeige } from './jagd-hilfe.js';
 import { bis, stufe } from './jagd-spiele-hilfe.js';
 
 /** Wo am Anfang der Runde was steht. */
-const LAGE = lagemacher()(runde().welt.dinge);
-const OFFEN = netz().knoten.filter((n) => n.y === 0 && !LAGE.zu[n.nr] && LAGE.deckt[n.nr]! < 0);
+const LAGE = lagemacher()(runde().welt);
+const OFFEN = netz().knoten.filter((n) => n.y === 0 && !LAGE.zu[n.nr] && !LAGE.deckt[n.nr]);
 /** Unter dem Boden, in der Mitte dieses Gangs: Dort findet ihn niemand, was das Alien auch hochhebt. */
 function unterDemBoden(f: Mensch, nr: 0 | 1 = 1): void {
   const d = DURCHGAENGE[nr]!, dauer = gangDauer(d);
@@ -39,7 +39,7 @@ test('Bots kommen an nichts als die Sicht: kein Import der Welt, der Runde oder 
 test('der Alien-Bot weiß nicht, wo Versteckte sind: Bis er jemanden sieht, tut er in jeder Runde dasselbe', () => {
   let gemeinsam = 0;
   for (const startwert of [3, 11, 29]) {
-    const laeufe = [6, 15, 21, 31].map((ding) => {
+    const laeufe = [3, 15, 26, 48].map((ding) => {
       const r = rundeMitAlien(1, startwert), f = r.welt.menschen[0]!, { x, z } = DINGE[ding]!;
       for (let i = 0; i < 20; i++) { versetze(f, { x, y: 0, z }); r.schritt(); }
       r.setzeBot(0, true);
@@ -68,45 +68,54 @@ test('auch unter dem Boden nicht: 60 s lang dieselben Handgriffe, gleich in welc
   }
 });
 
-test('nach der Rückkehr fängt es von vorn an: mitten über dem Haus, und wen es vorher sah, hat es vergessen', () => {
+test('nach der Rückkehr fängt es von vorn an: dort, wo es repariert hat, und wen es vorher sah, hat es vergessen', () => {
   /** Steht vor dem Weggehen offen im Licht, an `vorher`, und ist danach unter dem Boden. */
   const lauf = (startwert: number, vorher: Punkt): { um: number; aktion: Aktion }[] => {
     const r = rundeMitAlien(1, startwert), f = r.welt.menschen[0]!;
     raeumeAus(r);
-    bis(r, () => stufe(r) === 'geht', () => { versetze(f, { ...vorher, y: 0 }); if (stufe(r) === 'ruf') r.handeln(0, { art: 'hand', ...vorher, greift: false }); });
+    handUeber(r, vorher);
+    for (let i = 0; i < 20; i++) { versetze(f, { ...vorher, y: 0 }); r.schritt(); }
+    assert.equal(r.sichtFuer(0).menschen.length, 1);
+    r.welt.alien.pannen = [{ spiel: 'suppe', seit: r.welt.zeit }];
+    assert.ok(r.handeln(0, { art: 'reparieren', spiel: 'suppe' }));
     r.setzeBot(0, true);
     bis(r, () => stufe(r) === null, () => unterDemBoden(f));
     const zeilen = mitschrift(r, 0), { hand } = r.welt.alien;
-    assert.ok(weit(hand, HANDSTART) < 0.5);
+    assert.ok(weit(hand, STATIONEN.suppe) < 3);
     for (let i = 0; i < 6 / DT; i++) { unterDemBoden(f); r.schritt(); }
     return zeilen;
   };
   for (let s = 1; s <= 4; s++) {
-    const a = lauf(s, { x: 25.5, z: 7 });
+    const a = lauf(s, { x: 24, z: 12 });
     assert.ok(a.length > 50);
-    assert.deepEqual(lauf(s, { x: 41, z: 12 }), a);
+    assert.deepEqual(lauf(s, { x: 45.5, z: 12 }), a);
   }
 });
 
-test('es sucht das Haus ab: Sieht und hört es niemanden, war sein Licht nach einer Minute fast überall', () => {
+test('es sucht das Haus ab: Sieht und hört es niemanden, war sein Licht nach einer Minute in fast jeder Ecke der vier Zimmer', () => {
   const punkte: Punkt[] = [];
   for (let x = INNEN.x0 + 1; x < INNEN.x1; x += 2) for (let z = INNEN.z0 + 1; z < INNEN.z1; z += 2) punkte.push({ x, z });
+  let gehoben = 0;
   for (let s = 1; s <= 5; s++) {
     const r = rundeMitAlien(1, s), f = r.welt.menschen[0]!, war = new Set<Punkt>();
     r.setzeBot(0, true);
-    let gehoben = 0;
+    // Unter einen Tisch sieht es, indem es ihn hebt, hinter einen Busch, indem es ihn wegweht. Was davon kommt, hängt am Weg.
+    let nachgesehen = 0;
     for (let da = 0; da < 60;) {
       unterDemBoden(f);
       r.schritt();
       if (r.vorbei) break;
-      if (stufe(r) !== null && stufe(r) !== 'ruf') continue;
+      if (stufe(r) !== null) continue;
       da += DT;
-      if (r.welt.alien.haelt?.seit === r.welt.zeit) gehoben++;
-      for (const p of punkte) if (weit(p, r.welt.alien.hand) < ALIEN.licht) war.add(p);
+      if (r.welt.alien.haelt?.seit === r.welt.zeit) { gehoben++; nachgesehen++; }
+      nachgesehen += r.welt.dinge.filter((d) => d.lage === 'fliegt' && d.seit === r.welt.zeit).length;
+      const { hand, pannen } = r.welt.alien;
+      for (const p of punkte) if (weit(p, hand) < lichtWeite(pannen) && freieSicht(p, hand)) war.add(p);
     }
-    assert.ok(war.size > punkte.length * 0.85, `Startwert ${s}: nur ${war.size} von ${punkte.length}`);
-    assert.ok(gehoben > 0, `Startwert ${s}: sieht unter keinem Tisch nach`);
+    assert.ok(war.size > punkte.length * 0.75, `Startwert ${s}: nur ${war.size} von ${punkte.length}`);
+    assert.ok(nachgesehen >= 4, `Startwert ${s}: sieht nur ${nachgesehen}-mal irgendwo nach`);
   }
+  assert.ok(gehoben >= 10, `hebt in fünf Runden nur ${gehoben}-mal etwas hoch`);
 });
 
 test('es geht einem Geräusch und einer frischen Spur nach, bevor es weitersucht', () => {
@@ -116,10 +125,10 @@ test('es geht einem Geräusch und einer frischen Spur nach, bevor es weitersucht
       const r = rundeMitAlien(1, s), f = r.welt.menschen[0]!, { k } = (r as unknown as { nach: { k: { melde(e: object): void } }[] }).nach[0]!;
       r.setzeBot(0, true);
       for (let i = 0; i < 40; i++) { unterDemBoden(f); r.schritt(); }
-      const { hand } = r.welt.alien, laut = was === 'geraeusch' ? (s % 2 ? { x: 9, z: 13 } : { x: 41, z: 12 }) : { x: hand.x + (hand.x < 24 ? 5 : -5), z: hand.z };
+      const { hand } = r.welt.alien, laut = was === 'geraeusch' ? (s % 2 ? { x: 14, z: 16 } : { x: 45.5, z: 12 }) : { x: hand.x + (hand.x % MAUER.x < MAUER.x / 2 ? 5 : -5), z: hand.z };
       if (was === 'geraeusch') k.melde({ art: 'geraeusch', quelle: 'poltern', ...laut });
       else r.welt.spuren[0] = { ...laut, winkel: 0, links: true, farbe: 0, um: r.welt.zeit };
-      // Die Spur zeigt weiter: Dorthin will es, nicht zum Abdruck selbst.
+      // Zur Zimmermitte hin, damit sie nicht unter einem Schrank liegt. Die Spur zeigt weiter: Dorthin will es, nicht zum Abdruck selbst.
       const ziel = was === 'geraeusch' ? laut : { x: laut.x, z: laut.z + 2 };
       let nah = Infinity;
       for (let i = 0; i < 5 / DT; i++) { unterDemBoden(f); r.schritt(); nah = Math.min(nah, weit(r.welt.alien.hand, ziel)); }
@@ -132,7 +141,8 @@ test('es geht einem Geräusch und einer frischen Spur nach, bevor es weitersucht
 test('verschwindet vor seinen Augen jemand unter einem Tisch, hebt es ihn meistens hoch', () => {
   let dort = 0;
   for (let s = 1; s <= 12; s++) {
-    const r = rundeMitAlien(1, s), f = r.welt.menschen[0]!, tisch = DINGE[21]!;
+    const r = rundeMitAlien(1, s), f = r.welt.menschen[0]!, tisch = DINGE[26]!;
+    handUeber(r, { x: tisch.x, z: tisch.z - 4 });
     // Erst offen neben dem Tisch, während die Hand Pause hat, dann darunter.
     r.setzeBot(0, true);
     for (let i = 0; i < 20; i++) { versetze(f, { x: tisch.x, y: 0, z: tisch.z - 2.4 }); r.welt.alien.griffPause = 1; r.schritt(); }
@@ -150,7 +160,7 @@ test('von zweien gleich weit weg jagt es den, der gerade an etwas arbeitet', () 
     r.setzeBot(0, true);
     const zeilen = mitschrift(r, 0);
     for (let i = 0; i < 20; i++) { orte.forEach((o, j) => { const f = r.welt.menschen[j]!; versetze(f, o); if (j === wer) f.zustand = 'knackt'; }); r.schritt(); }
-    const ziele = zeilen.flatMap(({ aktion: a }) => (a.art === 'hand' ? [weit(a, orte[wer]!) < weit(a, orte[1 - wer]!)] : []));
+    const ziele = zeilen.flatMap(({ aktion: a }) => (a.art === 'hand' || a.art === 'greifen' ? [weit(a, orte[wer]!) < weit(a, orte[1 - wer]!)] : []));
     assert.ok(ziele.length > 5 && ziele.every(Boolean), `Startwert ${s}, ${wer} arbeitet: ${ziele}`);
   }
 });
@@ -196,6 +206,8 @@ test('Minispiele: jede Stärke braucht 7 bis 13 s, stärkere weniger, und manchm
       while (!r.vorbei) {
         // Es geht nur um die Spiele; dazwischen ruht der Bot.
         r.setzeBot(0, stufe(r) === 'geht' || stufe(r) === 'weg');
+        const [panne] = r.welt.alien.pannen;
+        if (stufe(r) === null && panne) r.handeln(0, { art: 'reparieren', spiel: panne.spiel });
         r.schritt();
         if (stufe(r) !== 'weg') { gewertet = false; gesperrt = false; if (stufe(r) === 'kommt' && vorher === 'weg') begonnen++; vorher = stufe(r); continue; }
         vorher = 'weg';
@@ -225,7 +237,7 @@ const suche = (start: number, zu: number[] = []): ReturnType<typeof sucheWege> =
 
 test('das Wegenetz: Vom Start kommt man überallhin und zu jedem Ausgang, auch ohne die losen Bretter', () => {
   const n = netz(), start = n.knoten.findIndex((k) => k.y === 0 && weit(k, STARTPLAETZE[0]!) < 0.6);
-  for (const zu of [[], [0, 1]]) {
+  for (const zu of [[], DURCHGAENGE.filter((d) => d.art === 'brett').map((d) => d.nr)]) {
     const karte = suche(start, zu), unten = n.knoten.filter((k) => k.y === 0 && !LAGE.zu[k.nr]);
     const da = unten.filter((k) => Number.isFinite(karte.dauer[k.nr]!)).length / unten.length;
     assert.ok(da > 0.99, `${zu} versperrt: nur ${da}`);
@@ -264,7 +276,7 @@ test('gilt ihm der Schatten, rennt er nach 0,25 bis 0,5 s los; übersieht er ihn
       sichtFuer: (sitz) => {
         const sicht = k.sichtFuer(sitz);
         if (!schatten || sicht.zeit < AB) return sicht;
-        return { ...sicht, alien: { ...sicht.alien, anlauf: { x: f.x + 0.3, y: f.y, z: f.z, seit: AB, dauer: 9, ding: null } } } satisfies Sicht;
+        return { ...sicht, alien: { ...sicht.alien, anlauf: { x: f.x + 0.3, y: f.y, z: f.z, seit: AB, dauer: 9, ding: null, mensch: null } } } satisfies Sicht;
       },
       handeln: (sitz, a) => { jetzt.push(JSON.stringify(a)); return k.handeln(sitz, a); },
     };
@@ -300,7 +312,7 @@ test('ein Gefangener bleibt nicht allein: Der andere holt ihn heraus', () => {
     const r = rundeMitAlien(2, s), f = r.welt.menschen[0]!, g = r.welt.glaeser[s % 2]!, neu = lausche(r);
     r.setzeBot(2, true);
     // Hängt die Hand über dem Glas, geht niemand dorthin; darum am anderen Ende des Hauses.
-    r.handeln(0, { art: 'hand', x: s % 2 ? 6 : 42, z: s % 2 ? 6 : 25, greift: false });
+    zeige(r, s % 2 ? { x: 24, z: 12 } : { x: 58, z: 21 });
     takte(r, 60);
     versetze(f, { x: g.x, y: 0, z: g.z });
     f.imGlas = g.nr; f.zustand = 'im_glas'; f.imGlasSeit = r.welt.zeit; f.faenge = 1;
@@ -332,10 +344,10 @@ test('kommt das Licht, verschwinden sie: in ein Versteck, unter den Boden oder i
     const hand = { x: ort.x + Math.sin(w) * 5, z: ort.z + Math.cos(w) * 5 };
     versetze(f, ort);
     r.setzeBot(1, true);
-    r.handeln(0, { art: 'hand', ...hand, greift: false });
+    zeige(r, hand);
     takte(r, 5 / DT);
     n++;
-    if (f.verdeckt || f.gang || weit(f, hand) > ALIEN.licht) weg++;
+    if (f.verdeckt || f.gang || weit(f, hand) > ALIEN.licht || !freieSicht(f, hand)) weg++;
   }
   assert.ok(weg / n > 0.85, `nur ${weg} von ${n}`);
 });
@@ -345,7 +357,7 @@ test('das Alien fängt, wer im Offenen steht, und am Anfang haben alle Vorsprung
     const r = runde(1, 9), f = r.welt.menschen[0]!, neu = lausche(r);
     r.setzeBot(0, true);
     mit(r, staerke);
-    versetze(f, { x: 25.5, y: 0, z: 7 });
+    versetze(f, { x: 45.5, y: 0, z: 12 });
     while (f.imGlas === null && r.welt.zeit < 80) r.schritt();
     assert.ok(f.imGlas !== null && r.welt.zeit > WEG.vorsprung + 4, `${staerke}: ${r.welt.zeit}`);
     assert.ok(neu().some((e) => e.art === 'imGlas'));

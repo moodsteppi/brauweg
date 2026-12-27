@@ -10,10 +10,10 @@
  *    Takten und Bestätigungen; ohne das läge die Figur nach jedem verspäteten Paket bis zu drei Schritte zu weit vorn.
  *  - Eine Abweichung verschwindet weich. Was davon übrig bleibt, misst `messung`.
  */
-import { festmacher } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { amHohenVorbei, festmacher, handweg } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { menschSchritt, wirdGefuehrt, type Vorfall } from '@brauweg/schuhkarton-kern/jagd/bewegung';
-import type { Aktion, Eingabe, Lauffigur, Punkt, Punkt3, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { ALIEN, DT } from '@brauweg/schuhkarton-kern/jagd/werte';
+import type { Aktion, AlienSicht, Eingabe, Lauffigur, Punkt, Punkt3, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { ALIEN, DT, PANNE } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { kurz } from './kamera';
 
@@ -52,7 +52,7 @@ export interface Versatzmessung { letzter: number; groesster: number; anzahl: nu
 interface Offen { folge: number; eingabe: Eingabe; gesendet: boolean }
 
 export class Vorhersage {
-  /** Woran man stößt: Möbel und alles, was gerade steht. */
+  /** Woran man stößt: Möbel, die Wände, die noch heil sind, und alles, was gerade steht. */
   private readonly fest = festmacher();
   private sicht: Sicht | null = null;
   private offen: Offen[] = [];
@@ -114,7 +114,7 @@ export class Vorhersage {
       }
       if (o.gesendet) { e = letzte = { ...e, springen: e.springen || sprung }; sprung = false; }
       this.vorher = stand;
-      stand = menschSchritt(stand, e, DT, this.fest(s.dinge)).figur;
+      stand = menschSchritt(stand, e, DT, this.fest(s)).figur;
     }
     this.jetzt = stand;
     if (war) this.gleicheAus(war);
@@ -172,7 +172,7 @@ export class Vorhersage {
     this.offen.push({ folge: this.folge, eingabe: e, gesendet });
     if (this.offen.length > HOECHSTENS_OFFEN) this.offen.shift();
     this.vorher = this.jetzt;
-    const { figur, vorfaelle } = menschSchritt(this.jetzt!, e, DT, this.fest(this.sicht!.dinge));
+    const { figur, vorfaelle } = menschSchritt(this.jetzt!, e, DT, this.fest(this.sicht!));
     this.jetzt = figur;
     if (vorfall) for (const v of vorfaelle) vorfall(v, figur);
   }
@@ -217,50 +217,77 @@ export class Vorhersage {
 
 /** Steht die Hand so lange still und der Server zeigt sie woanders, hat er recht. */
 const NACHGEBEN = 0.5;
+/** Ab so vielen Metern gilt das, je nachdem, ob noch ein Finger darauf besteht. */
+const UNEINS = { gefuehrt: 0.3, frei: 0.05 } as const;
+/** So lange wartet sie nach dem Schlagknopf auf die Antwort des Servers. */
+const FAUSTFRIST = 0.5;
+
+/** Was die Hand laut Server gerade tut. */
+export type Handstand = Pick<AlienSicht, 'anlauf' | 'schlag' | 'traegt' | 'haelt' | 'pannen'>;
 
 /**
  * Die eigene Hand folgt dem Finger sofort. Nur waagerecht: Die Höhe ergibt sich aus der Fläche darunter, und sobald sie
- * zupackt, zählt allein der Server.
+ * zupackt oder zuschlägt, zählt allein der Server.
  */
 export class Handfuehrung {
   private ziel: Punkt | null = null;
-  private greift = false;
+  private gefuehrt = false;
   private ort: Punkt | null = null;
-  private gesendet: { x: number; z: number; greift: boolean } | null = null;
+  private gesendet: Punkt | null = null;
+  /**
+   * Getippt, aber der Server hat noch nicht geantwortet. So lange geht sie dorthin, auch wenn Finger oder Maus schon weiter sind; dort tut
+   * sie es ja auch. `art`: Eilig ist nur ein Griff.
+   */
+  private auftrag: (Punkt & { art: 'greifen' | 'abstellen' | 'schlagen'; rest: number }) | null = null;
   private rest = 0;
   private still = 0;
   /** 0: der Finger hat recht, 1: der Server. */
   private nach = 0;
 
-  neu(): void { this.ziel = this.ort = this.gesendet = null; this.greift = false; this.rest = this.still = this.nach = 0; }
+  neu(): void { this.ziel = this.ort = this.gesendet = this.auftrag = null; this.gefuehrt = false; this.rest = this.still = this.nach = 0; }
 
   get wohin(): Punkt | null { return this.ziel; }
 
-  fuehre(p: Punkt, greift: boolean): void { this.ziel = p; this.greift = greift; }
-  loslassen(): void { this.greift = false; }
+  fuehre(p: Punkt): void { this.ziel = p; this.gefuehrt = true; }
+  loslassen(): void { this.gefuehrt = false; }
+  /** Schießt sofort hin; liefert die Stelle, wie sie hinausgeht. */
+  greife(p: Punkt, voll: boolean): Punkt {
+    const ort = gerundet(p);
+    this.ziel = this.gesendet = ort;
+    this.auftrag = { ...ort, art: voll ? 'abstellen' : 'greifen', rest: voll ? ALIEN.ablageFrist : ALIEN.griffFrist };
+    return { ...ort };
+  }
+  /** Bleibt für den Faustschlag, wo sie ist. */
+  halte(): void { if (this.ort) this.auftrag = { ...this.ort, art: 'schlagen', rest: FAUSTFRIST }; }
 
-  /** `server`: wo sie laut Verlauf ist. `gebunden`: Sie tut gerade etwas, das der Server führt. */
-  bild(dt: number, server: Punkt, gebunden: boolean, senden: (a: Aktion) => void): Punkt {
+  /** `server`: wo sie laut Verlauf ist. */
+  bild(dt: number, server: Punkt, stand: Handstand, senden: (a: Aktion) => void): Punkt {
     this.rest += Math.min(dt, HOECHSTENS_NACHHOLEN);
     if (this.rest >= DT && this.ziel) {
       this.rest %= DT;
-      const n = { x: rund(this.ziel.x), z: rund(this.ziel.z), greift: this.greift }, g = this.gesendet;
-      if (!g || g.x !== n.x || g.z !== n.z || g.greift !== n.greift) { this.gesendet = n; senden({ art: 'hand', ...n }); }
+      const n = gerundet(this.ziel), g = this.gesendet;
+      if (!g || g.x !== n.x || g.z !== n.z) { this.gesendet = n; senden({ art: 'hand', ...n }); }
     }
-    const o = (this.ort ??= { x: server.x, z: server.z });
-    if (gebunden || !this.ziel) {
+    const o = (this.ort ??= { x: server.x, z: server.z }), gebunden = stand.anlauf !== null || stand.schlag !== null;
+    const a = this.auftrag;
+    if (a && ((a.rest -= dt) <= 0 || (a.art === 'abstellen' ? !stand.traegt && !stand.haelt : gebunden))) this.auftrag = null;
+    const wohin = this.auftrag ?? this.ziel;
+    if (gebunden || !wohin) {
       const f = 1 - Math.exp(-dt * GLAETTEN);
       o.x += (server.x - o.x) * f;
       o.z += (server.z - o.z) * f;
       this.still = this.nach = 0;
       return { ...o };
     }
-    const dx = this.ziel.x - o.x, dz = this.ziel.z - o.z, d = Math.hypot(dx, dz), weg = Math.min(d, ALIEN.handTempo * dt);
-    if (d > 1e-6) { o.x += (dx / d) * weg; o.z += (dz / d) * weg; }
+    // Wie im Kern: durch die Tür ins andere Zimmer, auf einen Griff hin schneller, mit nassen Socken langsamer.
+    const ziel = handweg(o, amHohenVorbei(wohin)), dx = ziel.x - o.x, dz = ziel.z - o.z, d = Math.hypot(dx, dz);
+    const tempo = ALIEN.handTempo * (this.auftrag?.art === 'greifen' ? ALIEN.sprint : 1) * (stand.pannen.some((p) => p.spiel === 'socken') ? PANNE.kalt : 1);
+    if (d > 1e-6) { const f = Math.min(1, (tempo * dt) / d); Object.assign(o, amHohenVorbei({ x: o.x + dx * f, z: o.z + dz * f })); }
     this.still = d < 0.02 ? this.still + dt : 0;
-    const uneins = this.still > NACHGEBEN && Math.hypot(server.x - o.x, server.z - o.z) > 0.3;
+    const uneins = this.still > NACHGEBEN && Math.hypot(server.x - o.x, server.z - o.z) > (this.gefuehrt ? UNEINS.gefuehrt : UNEINS.frei);
     this.nach += ((uneins ? 1 : 0) - this.nach) * (1 - Math.exp(-dt * 6));
     return { x: o.x + (server.x - o.x) * this.nach, z: o.z + (server.z - o.z) * this.nach };
   }
 }
 const rund = (w: number): number => Math.round(w * 100) / 100 + 0;
+const gerundet = (p: Punkt): Punkt => ({ x: rund(p.x), z: rund(p.z) });

@@ -8,7 +8,7 @@
  * Still bleiben darf ein Vorfall nur mit Grund: `{ stumm: '…' }`.
  */
 import { DINGE, DURCHGAENGE } from '@brauweg/schuhkarton-kern/jagd/arena';
-import type { DurchgangArt, EreignisInhalt, Geraeusch, Rolle, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { DingArt, DurchgangArt, EreignisInhalt, Geraeusch, Rolle, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import type { Stimmung } from '../../klang/stimme';
 import type { Klangname } from './rezepte';
 
@@ -29,9 +29,16 @@ const GEHOERT: Record<Geraeusch, Klangname> = {
 };
 /** Der Karton ist aus Pappe, alles andere zum Heben aus Holz. */
 const istKarton = (ding: number): boolean => DINGE[ding]?.art === 'karton';
-const RUF: Record<SpielArt, Klangname> = {
-  kessel: 'ruf_kessel', fliege: 'ruf_fliege', suppe: 'ruf_suppe', kabel: 'ruf_kabel', socken: 'ruf_socken',
+const PANNE: Record<SpielArt, Klangname> = {
+  kessel: 'panne_kessel', fliege: 'panne_fliege', suppe: 'panne_suppe', kabel: 'panne_kabel', socken: 'panne_socken',
 };
+/** Wie es klingt, wenn die Faust es trifft. */
+const BRUCH: Record<DingArt, Klangname> = {
+  tisch: 'holz_bricht', bett: 'holz_bricht', bank: 'holz_bricht', hocker: 'holz_bricht', karton: 'pappe_reisst', papier: 'pappe_reisst', zeitung: 'pappe_reisst',
+  busch: 'pappe_reisst', schuh: 'stoff_platzt', kissen: 'stoff_platzt', tasse: 'tasse_zerspringt',
+};
+/** Trifft sie vieles auf einmal, klingen davon höchstens so viele Arten: Mehr wäre nur noch Rauschen. */
+const BRUECHE = 2;
 
 export const ZUORDNUNG: Zuordnung = {
   griffAnlauf: 'griff_anlauf',
@@ -53,10 +60,15 @@ export const ZUORDNUNG: Zuordnung = {
   bekleckst: 'bekleckst',
   geraeusch: (e) => GEHOERT[e.quelle],
   entkommen: 'entkommen',
-  alienRuf: (e) => RUF[e.spiel],
-  alienGeht: ['aufstehen', 'schritte_weg'],
-  alienKommt: 'schritte_zurueck',
-  alienDa: 'hinsetzen',
+  schlagAnlauf: 'schlag_anlauf',
+  // Die Wände des kleinen Hauses sind aus Pappe.
+  schlag: ({ dinge, waende }) => ['einschlag', ...[...new Set<Klangname>([...waende.map((): Klangname => 'pappe_reisst'), ...dinge.flatMap((nr) => (DINGE[nr] ? [BRUCH[DINGE[nr].art]] : []))])].slice(0, BRUECHE)],
+  geworfen: 'geworfen',
+  panne: (e) => PANNE[e.spiel],
+  behoben: (e, u) => (u.rolle === 'alien' ? { stumm: 'Sein Minispiel hat im selben Augenblick schon gejubelt.' } : 'behoben'),
+  alienGeht: 'alien_geht',
+  alienKommt: 'alien_kommt',
+  alienDa: 'alien_da',
   spielZug: (e) => (e.gut ? 'spiel_gut' : 'spiel_fehler'),
   spielFertig: 'spiel_geschafft',
   endspurt: 'endspurt',

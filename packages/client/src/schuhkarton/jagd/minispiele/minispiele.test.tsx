@@ -15,11 +15,11 @@ import en from '../../../i18n/en/schuhkarton-minispiele';
 import { QUERFELD, aufBuehne, feldFuer, type Feld, type Ort } from './Buehne';
 import { Minispiel } from './Minispiel';
 
-const STUFEN: readonly PflichtStufe[] = ['ruf', 'geht', 'weg', 'kommt'];
+const STUFEN: readonly PflichtStufe[] = ['geht', 'weg', 'kommt'];
 type Eigen = NonNullable<PflichtSicht['eigen']>;
 const runden = new Map<string, number>();
 
-/** Eine Runde an der gewünschten Stufe, dazu der Bildschirm des Alien. Eine Sicht kommt um `leitung` Takte verspätet an. */
+/** Eine Runde, in der das Alien gerade diese Panne repariert, an der gewünschten Stufe, dazu der Bildschirm des Alien. Eine Sicht kommt um `leitung` Takte verspätet an. */
 class Tisch {
   readonly r: Runde;
   readonly getan: Aktion[] = [];
@@ -27,18 +27,23 @@ class Tisch {
   private readonly sichten: ReturnType<Runde['sichtFuer']>[] = [];
   private readonly neu: (e: React.ReactElement) => void;
   private jetzige: Aktion[] = [];
-  constructor(readonly art: SpielArt, ab: PflichtStufe = 'weg', private readonly leitung = 0) {
+  constructor(readonly art: SpielArt, ab: PflichtStufe = 'weg', private readonly leitung = 0, anpfiff = false) {
     feld = feldFuer(art, hochkant);
-    // Jede Runde beginnt mitten in einer Aufgabe. Wie eine anfängt, sieht man erst an der nächsten.
-    const vonVorn = STUFEN.indexOf(ab) < STUFEN.indexOf('weg'), merke = `${art}-${vonVorn}`;
+    // Jede Runde beginnt mitten in einer Aufgabe, und da ist noch nichts kaputt.
+    const merke = `${art}-${anpfiff}`;
     let startwert = runden.get(merke) ?? 0;
     for (;; startwert++) {
       const r = new Runde({ startwert, sitze: [{ rolle: 'alien', name: 'A', bot: false }, { rolle: 'mensch', name: 'M', bot: false }, { rolle: 'mensch', name: 'N', bot: false }] });
-      while (vonVorn && r.welt.alien.pflicht && !r.vorbei) r.schritt();
-      while (!r.welt.alien.pflicht && !r.vorbei) r.schritt();
-      if (r.welt.alien.pflicht?.spiel !== art) continue;
+      const { alien } = r.welt;
+      r.schritt();
+      if (!anpfiff) {
+        while (alien.pflicht && !r.vorbei) r.schritt();
+        alien.pannen = [{ spiel: art, seit: r.welt.zeit }];
+        r.handeln(0, { art: 'reparieren', spiel: art });
+      }
+      if (alien.pflicht?.spiel !== art) continue;
       runden.set(merke, startwert);
-      while (STUFEN.indexOf(r.welt.alien.pflicht.stufe) < STUFEN.indexOf(ab)) r.schritt();
+      while (STUFEN.indexOf(alien.pflicht.stufe) < STUFEN.indexOf(ab)) r.schritt();
       this.r = r;
       break;
     }
@@ -47,7 +52,7 @@ class Tisch {
   private bild(): React.ReactElement {
     this.sichten.push(structuredClone(this.r.sichtFuer(0, this.r.letztesEreignis)));
     const s = this.sichten[Math.max(0, this.sichten.length - 1 - this.leitung)]!;
-    return <Minispiel pflicht={s.alien.pflicht} zeit={s.zeit} tu={(a) => { this.getan.push(a); this.jetzige.push(a); }} />;
+    return <Minispiel pflicht={s.alien.pflicht} pannen={s.alien.pannen} zeit={s.zeit} tu={(a) => { this.getan.push(a); this.jetzige.push(a); }} />;
   }
   takt(n = 1): void {
     for (let i = 0; i < n; i++) {
@@ -133,13 +138,27 @@ describe.each(SPIELE)('%s', (art) => {
     t.sekunden(0.5);
     for (let i = 0; i < 9 && !t.eigen.fertig && t.r.welt.alien.pflicht!.stufe === 'weg'; i++) { guterZug(t); t.takt(2 * leitung + 4); }
     expect(t.eigen.fertig).toBe(true);
-    expect(document.querySelector('.skm-kopf')!.textContent).toBe(de['schuhkarton.minispiel.geschafft']);
+    expect(document.querySelector('.skm-kopf')!.textContent).toBe(de[`schuhkarton.minispiel.heil.${art}`]);
     expect(t.punkte).toBe(document.querySelectorAll('.skm-punkte i').length);
     expect(t.getan.every((a) => leseAktion(JSON.parse(JSON.stringify(a))) !== null)).toBe(true);
     const nr = t.getan.map((a) => (a as Extract<Aktion, { art: 'spiel' }>).nr);
     expect(nr).toEqual([...new Set(nr)].sort((a, b) => a - b));
   });
 
+  it('sagt dazu, wozu man es tut: Es repariert eine Panne; nur vor dem Anpfiff ist noch nichts kaputt', () => {
+    new Tisch(art);
+    expect(document.querySelector('.skm-kopf')!.textContent).toContain(de[`schuhkarton.minispiel.panne.${art}`]);
+    // Der Balken zeigt, wie lange es höchstens bleibt; vor dem Anpfiff ist das kürzer.
+    const balken = (): string => document.querySelector<HTMLElement>('.skm-zeit i')!.style.animationDuration;
+    expect(balken()).toBe(`${WEG.hoechstens}s`);
+    cleanup();
+    // Mit dem Sicherungskasten beginnt keine Runde.
+    if (art === 'kabel') return;
+    new Tisch(art, 'weg', 0, true);
+    expect(document.querySelector('.skm-kopf')!.textContent).toContain(de['schuhkarton.minispiel.vorher']);
+    expect(document.querySelector('.skm-kopf')!.textContent).not.toContain(de[`schuhkarton.minispiel.panne.${art}`]);
+    expect(balken()).toBe(`${WEG.vorsprungHoechstens}s`);
+  });
   it('zeigt vorher, wie es geht, und hört auf, sobald man selbst anfängt', () => {
     const t = new Tisch(art);
     const ringe = (): string[] => { const r: string[] = []; for (let i = 0; i < 60; i++) { t.takt(); r.push(document.querySelector<SVGGElement>('.skm-ring')!.style.opacity); } return r; };
@@ -262,19 +281,17 @@ describe('Rahmen', () => {
   });
 
   it('ein Mensch sieht nichts davon', () => {
-    const { container } = render(<Minispiel pflicht={{ stufe: 'weg', spiel: 'kabel' }} zeit={0} tu={() => undefined} />);
+    const { container } = render(<Minispiel pflicht={{ stufe: 'weg', spiel: 'kabel' }} pannen={[]} zeit={0} tu={() => undefined} />);
     expect(container.innerHTML).toBe('');
-    expect(render(<Minispiel pflicht={null} zeit={0} tu={() => undefined} />).container.innerHTML).toBe('');
+    expect(render(<Minispiel pflicht={null} pannen={[]} zeit={0} tu={() => undefined} />).container.innerHTML).toBe('');
   });
-  it('beim Ruf bleibt das Haus zu sehen, danach kommt die Seite und geht wieder', () => {
-    const t = new Tisch('socken', 'ruf');
-    // Den Hinweis dazu zeigt die Anzeige. Ein zweiter Zettel von hier stand darüber und verdeckte die Uhr.
-    expect(document.body.textContent).toBe('');
-    t.sekunden(WEG.dauer.ruf + 0.1);
+  it('mit dem Losgehen kommt die Seite und geht mit der Rückkehr wieder; was liegen bleibt, ist weiter kaputt', () => {
+    const t = new Tisch('socken', 'geht');
     expect(document.querySelector<HTMLElement>('.skm')!.dataset.stufe).toBe('geht');
+    expect(document.querySelector('.skm-kopf')!.textContent).toContain(de['schuhkarton.minispiel.panne.socken']);
     t.sekunden(WEG.dauer.geht + WEG.hoechstens + 0.1);
     expect(document.querySelector<HTMLElement>('.skm')!.dataset.stufe).toBe('kommt');
-    expect(document.querySelector('.skm-kopf')!.textContent).toBe(de['schuhkarton.minispiel.liegenlassen']);
+    expect(document.querySelector('.skm-kopf')!.textContent).toBe(de['schuhkarton.minispiel.bleibtKaputt']);
     // Die Leine hängt noch voll, auch wenn die Sicht keine Aufgabe mehr nennt.
     expect(document.querySelectorAll('.skm-socke')).toHaveLength(9);
     t.sekunden(WEG.dauer.kommt + 0.1);

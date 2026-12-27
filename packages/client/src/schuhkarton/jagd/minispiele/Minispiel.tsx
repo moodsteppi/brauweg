@@ -1,10 +1,9 @@
 /**
- * Was das Alien erledigen muss, auf dem Gerät. Hinein geht `sicht.alien.pflicht` samt Serverzeit, heraus ein Aufruf je Zug; keine
+ * Was das Alien repariert, auf dem Gerät. Hinein geht `sicht.alien.pflicht` samt Serverzeit, heraus ein Aufruf je Zug; keine
  * eigene Verbindung, keine eigene Wertung. Liegt über dem Haus und braucht einen Elternteil mit `.sk` und fester Fläche:
  *
- *   <Minispiel pflicht={sicht.alien.pflicht} zeit={sicht.zeit} tu={tu} />
+ *   <Minispiel pflicht={sicht.alien.pflicht} pannen={sicht.alien.pannen} zeit={sicht.zeit} tu={tu} />
  *
- * `ruf`   noch nichts: Das Haus bleibt frei und bedienbar, den Hinweis dazu zeigt die Anzeige (oberflaeche/hinweis.ts)
  * `geht`  das Bild klappt um wie eine Buchseite
  * `weg`   das Spiel; gute Züge und Fehler spürt man sofort, die Sicht korrigiert (zugbuch.ts)
  * `kommt` kurz das Ergebnis, dann klappt die Seite zurück
@@ -13,7 +12,7 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from 'react';
 
-import type { Aktion, PflichtSicht, SpielArt, SpielSicht, SpielZug } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { Aktion, Panne, PflichtSicht, PflichtStufe, SpielArt, SpielSicht, SpielZug } from '@brauweg/schuhkarton-kern/jagd/typen';
 import type { Urteil } from '@brauweg/schuhkarton-kern/jagd/spiele/index';
 import { WEG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
@@ -34,22 +33,20 @@ type Eigen = NonNullable<PflichtSicht['eigen']>;
 /** Der Rahmen reicht jedem Spiel nur die eigene Aufgabe; das weiß der Übersetzer hier nicht mehr. */
 const SPIEL_TEIL = { kessel: Kessel, fliege: Fliege, suppe: Suppe, kabel: Kabel, socken: Socken } as unknown as Record<SpielArt, ComponentType<Spielteil<SpielSicht>>>;
 
-const SATZ: Record<SpielArt, string> = {
-  kessel: 'schuhkarton.minispiel.satz.kessel', fliege: 'schuhkarton.minispiel.satz.fliege', suppe: 'schuhkarton.minispiel.satz.suppe',
-  kabel: 'schuhkarton.minispiel.satz.kabel', socken: 'schuhkarton.minispiel.satz.socken',
-};
 
 export interface MinispielVorgabe {
   pflicht: PflichtSicht | null | undefined;
+  /** `sicht.alien.pannen` derselben Sicht. */
+  pannen: readonly Panne[];
   /** `sicht.zeit` derselben Sicht. */
   zeit: number;
   tu(a: Extract<Aktion, { art: 'spiel' }>): void;
 }
 
-export function Minispiel({ pflicht, zeit, tu }: MinispielVorgabe): ReactNode {
+export function Minispiel({ pflicht, pannen, zeit, tu }: MinispielVorgabe): ReactNode {
   // Ohne `eigen` ist es die Sicht eines Menschen: Der erfährt nicht, was das Alien gerade tut.
-  if (!pflicht?.eigen || pflicht.stufe === 'ruf') return null;
-  return <Seite key={pflicht.spiel} stufe={pflicht.stufe} spiel={pflicht.spiel} eigen={pflicht.eigen} zeit={zeit} tu={tu} />;
+  if (!pflicht?.eigen) return null;
+  return <Seite key={pflicht.spiel} stufe={pflicht.stufe} spiel={pflicht.spiel} kaputt={pannen.some((p) => p.spiel === pflicht.spiel)} eigen={pflicht.eigen} zeit={zeit} tu={tu} />;
 }
 
 /** Wie weit eine Stufe beim ersten Blick schon war. Danach zählen die Bewegungen selbst weiter, sonst ruckten sie mit jeder Sicht. */
@@ -57,9 +54,11 @@ const versatz = (sekunden: number): CSSProperties => ({ '--skm-seit': `${-Math.m
 
 interface Funke extends Ort { nr: number }
 
-function Seite({ stufe, spiel, eigen, zeit, tu }: { stufe: 'geht' | 'weg' | 'kommt'; spiel: SpielArt; eigen: Eigen; zeit: number; tu: MinispielVorgabe['tu'] }): ReactNode {
+function Seite({ stufe, spiel, kaputt, eigen, zeit, tu }: { stufe: PflichtStufe; spiel: SpielArt; kaputt: boolean; eigen: Eigen; zeit: number; tu: MinispielVorgabe['tu'] }): ReactNode {
   const [, zeichneNeu] = useState(0);
   const [angefangen, faengtAn] = useState(false);
+  /** Ist es eine Panne oder nur das vor dem Anpfiff? Der erste Blick zählt: Mit dem letzten guten Zug ist sie behoben und steht in keiner Sicht mehr. */
+  const [panne] = useState(kaputt);
   const [funken, setzeFunken] = useState<readonly Funke[]>([]);
   const [fehlerNr, setzeFehlerNr] = useState(0);
   const tuJetzt = useRef(tu);
@@ -124,7 +123,8 @@ function Seite({ stufe, spiel, eigen, zeit, tu }: { stufe: 'geht' | 'weg' | 'kom
   const annahme = useMemo(() => ({ offen, beginnt: () => faengtAn(true), feld: feldFuer(spiel, hoch) }), [offen, spiel, hoch]);
 
   const Teil = SPIEL_TEIL[spiel];
-  const satz = fertig ? t('schuhkarton.minispiel.geschafft') : stufe === 'kommt' ? t('schuhkarton.minispiel.liegenlassen') : t(SATZ[spiel]);
+  const satz = t(`schuhkarton.minispiel.${fertig ? (panne ? `heil.${spiel}` : 'geschafft') : stufe !== 'kommt' ? `satz.${spiel}` : panne ? 'bleibtKaputt' : 'liegenlassen'}`);
+  const wozu = fertig || stufe === 'kommt' ? null : t(`schuhkarton.minispiel.${panne ? `panne.${spiel}` : 'vorher'}`);
   return (
     <div className="skm" data-stufe={stufe} style={stil}>
       <div className="skm-schleier" />
@@ -143,9 +143,9 @@ function Seite({ stufe, spiel, eigen, zeit, tu }: { stufe: 'geht' | 'weg' | 'kom
         </div>
         <div className="skm-warnrand" data-an={gesperrt || undefined} />
         <div className="skm-kopf" data-fertig={fertig || undefined}>
-          <p role="status">{satz}</p>
+          <div>{wozu && <small>{wozu}</small>}<p role="status">{satz}</p></div>
           {anzahl > 0 && <span className="skm-punkte" aria-hidden="true">{Array.from({ length: anzahl }, (_, i) => <i key={i} data-an={i < punkte || undefined} />)}</span>}
-          {stufe !== 'kommt' && <span className="skm-zeit" aria-hidden="true"><i data-laeuft={stufe === 'weg' || undefined} data-steht={fertig || undefined} style={{ animationDuration: `${WEG.hoechstens}s` }} /></span>}
+          {stufe !== 'kommt' && <span className="skm-zeit" aria-hidden="true"><i data-laeuft={stufe === 'weg' || undefined} data-steht={fertig || undefined} style={{ animationDuration: `${panne ? WEG.hoechstens : WEG.vorsprungHoechstens}s` }} /></span>}
         </div>
         {/* Nur solange geblättert wird: Liegt das Blatt, füllt das Spiel den Bildschirm bis zum Rand. Wann genau, sagt minispiele.css. */}
         {stufe !== 'weg' && <div className="skm-kante" />}

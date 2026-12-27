@@ -45,6 +45,43 @@ function faellt(p: Pose, l: Lauf): void {
   lege(p, { auge: 1.35, blickY: -0.7, braue: 1, zorn: -0.8, mundBreit: 0.75, mundBogen: -0.1, mundAuf: 0.3 + panik * 0.5 });
 }
 
+/** Vom Faustschlag weggeworfen: rücklings, Arme und Beine rudern um die Wette. */
+function fliegt(p: Pose, l: Lauf): void {
+  const kippt = stufe(0, 0.34, l.t), w = l.t * 2.6, a = welle(w), b = welle(w + 0.25);
+  lege(p, { beckenY: 1, kipp: -0.35 - kippt * 0.75, roll: a * 0.22, wurzelY: 0.12 });
+  p.beuge += 0.3 + b * 0.12;
+  p.brustGier += a * 0.35;
+  p.kopfNick += 0.3;
+  for (const [s, g] of [['L', 1], ['R', -1]] as const) {
+    hand(p, s, { x: 0.7, y: 0.2 + g * a * 0.65, z: 0.15 + g * b * 0.6, ell: 0.8 });
+    fuss(p, s, { x: 1.5, dreh: 0.25, knie: 0.2, kipp: 0.35 - g * b * 0.4, y: 0.24 - g * a * 0.2, z: 0.34 + g * b * 0.42 });
+  }
+  lege(p, { auge: 1.4, braue: 1, zorn: -0.9, mundBreit: 0.85, mundBogen: -0.2, mundAuf: 0.85 });
+}
+
+/** So lange vor dem Ende setzt sie sich auf und kommt auf die Beine. */
+const AUFRAPPELN = 0.42;
+/**
+ * Alle viere von sich gestreckt, über dem Kopf kreisen Sterne; am Ende rappelt sie sich auf. Wie lange sie noch liegt, sagt das `tempo`
+ * in Sekunden: Mit dem letzten Bild muss sie stehen, denn ab da darf sie laufen.
+ */
+function liegt(p: Pose, l: Lauf): void {
+  const B = l.bau.bein, auf = 1 - stufe(0, AUFRAPPELN, l.tempo), a = welle(l.t * 0.9), b = welle(l.t * 0.9 + 0.25);
+  // Erst sitzt sie, dann schiebt sie sich über die Hocke hoch.
+  const sitzt = stufe(0, 0.45, auf), steht = stufe(0.4, 1, auf), ruecken = l.bau.profil[1]![1] * l.bau.tiefe;
+  // Beim Aufprall federt sie einmal vom Boden ab.
+  const prall = Math.max(0, Math.sin(Math.min(1, l.t / 0.2) * Math.PI)) * 0.16;
+  lege(p, { beckenY: mische(0.97, 0.9, sitzt * (1 - steht)), kipp: mische(-1.5, 0, stufe(0.05, 0.75, auf)), wurzelY: mische(ruecken / B - 0.97 + prall, 0, steht), roll: a * 0.04 * (1 - auf) });
+  p.beuge += sitzt * (1 - steht) * 0.7;
+  p.kopfRoll += a * 0.3 * (1 - steht);
+  p.kopfNick += 0.12 + b * 0.12;
+  hand(p, 'L', { x: mische(0.92, 0.45, sitzt), y: mische(0.12 + a * 0.05, -0.75, sitzt), z: mische(-0.12, -0.35 * (1 - steht), sitzt), ell: 0.4, auf: 0.4 * (1 - steht) });
+  hand(p, 'R', { x: mische(0.86, 0.45, sitzt), y: mische(-0.32 - a * 0.05, -0.75, sitzt), z: mische(-0.12, -0.35 * (1 - steht), sitzt), ell: 0.4, auf: 0.4 * (1 - steht) });
+  fuss(p, 'L', { x: mische(2.3, 1.2, sitzt), z: mische(-0.05, 0.35 * (1 - steht), sitzt), y: mische(0, 0.3 * (1 - steht), sitzt), dreh: 0.45, knie: 0.3 });
+  fuss(p, 'R', { x: mische(1.9, 1.2, sitzt), z: mische(0.12, 0.1 * (1 - steht), sitzt), y: mische(0.16, 0.3 * (1 - steht), sitzt), dreh: 0.45, knie: 0.3 });
+  lege(p, { sterne: 1 - stufe(0.5, 0.9, auf), auge: 0.5 + 0.4 * steht, blickX: a * 0.9 * (1 - steht), blickY: b * 0.7 * (1 - steht), zorn: -0.7, braue: 0.6, mundBreit: 0.6, mundBogen: -0.35, mundAuf: 0.26 });
+}
+
 /** So lange dauert das Hochziehen an einer Kante. */
 export const ZIEHDAUER = 0.35;
 /** Wie weit vor dem Ursprung die Kante beim Greifen liegt. */
@@ -174,6 +211,9 @@ function befreit(p: Pose, l: Lauf): void {
 export const JAGDZUSTAENDE = {
   springt: { haltung: springt, haerte: 26, luft: true },
   faellt: { haltung: faellt, haerte: 15, luft: true },
+  // `haengt`: Beim Aufprall federt sie nicht in den Knien, sie liegt ja.
+  fliegt: { haltung: fliegt, haerte: 24, luft: true },
+  liegt: { haltung: liegt, haerte: 22, haengt: true },
   zieht_hoch: { haltung: ziehtHoch, haerte: 30, haengt: true },
   quetscht: { haltung: quetscht, haerte: 18, haengt: true },
   kriecht: { haltung: kriecht, haerte: 18, haengt: true },

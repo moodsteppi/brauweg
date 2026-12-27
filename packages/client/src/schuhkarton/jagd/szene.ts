@@ -7,26 +7,27 @@
  */
 import {
   CircleGeometry, Color, DirectionalLight, DynamicDrawUsage, HemisphereLight, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, PCFShadowMap,
-  PerspectiveCamera, RingGeometry, Scene, Vector3, WebGLRenderer, type Material, type Object3D,
+  PerspectiveCamera, Quaternion, Scene, Vector3, WebGLRenderer, type Material, type Object3D,
 } from 'three';
 
-import { festmacher, HANDSTART, INNEN } from '@brauweg/schuhkarton-kern/jagd/arena';
-import type { EreignisSicht, Geraeusch, Punkt, Punkt3, Rolle } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { ALIEN } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { DINGE, DINGMASS, festmacher, freieSicht, INNEN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import type { EreignisSicht, Geraeusch, MenschId, Punkt, Punkt3, Rolle } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { ALIEN, lichtWeite, MENSCH, SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { mische } from '../abgleich';
-import { FARBE } from '../farben';
-import { stosswert, type PflichtStufe } from '../modelle/alien/pflicht';
+import { FARBE } from '../modelle/stil-haus';
+import { SCHWEBEN } from '../modelle/alien/jagdgesten';
 import type { Guete } from '../modelle/schnittstellen';
 import { Alienfuehrung } from './alienfuehrung';
 import type { Zeiger } from './eingabe/alien';
 import { Figuren } from './figuren';
 import { Freiblick } from './freiblick';
-import { Alienkamera, hoeheUnter, Menschkamera, strahlAufArena, zeigeflaechen, type Kameralage } from './kamera';
+import { Alienkamera, ausDerFerne, hoeheUnter, Menschkamera, strahlAufArena, Wackeln, zeigeflaechen, type Kameralage } from './kamera';
 import type { Ohr } from './klang';
 import { JAGDMODELLE } from './modelle/auswahl';
 import { GLASINNEN } from './modelle/glas';
 import { nimmVorrat, type Jagdvorrat } from './modelle/vorrat';
+import { Ringe } from './modelle/wirkung';
 import { Pflichtblende } from './pflichtblende';
 import type { Ablaufbild, Spielablauf } from './spielablauf';
 
@@ -37,6 +38,8 @@ export interface SzeneVorgabe {
   guete: Guete;
   rolle: Rolle;
   ablauf: Spielablauf;
+  /** Bei jedem Schritt des Alien, sobald der Fuß aufstampft; `staerke` von 0 bis 1. */
+  beiAlienschritt?: (ort: Punkt3, staerke: number) => void;
   /** Einmalig, wenn das Gerät die Güte dauerhaft nicht schafft. */
   zuLangsam?: () => void;
   /**
@@ -47,8 +50,28 @@ export interface SzeneVorgabe {
 }
 
 const HOECHSTENS_FLECKEN = 4;
-/** Setzt das Alien in der Nähe einen Tisch ab, hüpft das Bild um so viele Meter; aus dieser Entfernung spürt man es noch. */
-const RUMMS = { hub: 0.08, weit: 9 } as const;
+/** Wie kräftig das Bild wackelt (0 bis 1), und bis zu welcher Entfernung von der eigenen Figur (Meter). Dem Alien zittert bei jedem Schritt nur eben die Hand. */
+const BEBEN = {
+  schlag: { kraft: 1, nah: 3, weit: 26 }, schlagSelbst: 0.85,
+  schritt: { kraft: 0.42, nah: 4, weit: 22 }, schrittSelbst: 0.1,
+  ding: { kraft: 0.55, nah: 2, weit: 14 }, dingSelbst: 0.3,
+} as const;
+/** Im Augenblick des Einschlags steht alles, was nur Zierde ist, so lange fast still; Orte und Regeln laufen weiter. */
+const STEHT = 0.06;
+/** Um so viel heller wird es beim Einschlag, und so schnell vergeht das. */
+const BLITZ = { hell: 1.1, fall: 16 } as const;
+/** Fingerbreit (CSS-Pixel): Wer so nah am Finger zu sehen ist, ist gemeint. */
+const FINGER = 56;
+/** Der Knopf greift nach dem Nächsten, der höchstens so weit von der Hand weg ist. */
+const NAECHSTER = 6;
+/** So durchsichtig ist die eigene Hand, solange sie nur schwebt. Sonst sieht man nicht, wonach man greift. */
+const DURCHSICHT = 0.65;
+/**
+ * Wer umgeworfen daliegt, streckt sich der Kamera entgegen und liegt oft dicht an dem, woran er stieß. So weit hinter ihm (Meter) endet
+ * dann der freie Blick; sonst bliebe genau das stehen, was ihn verdeckt.
+ */
+const LIEGT = 0.35;
+const HIMMEL = 1.6;
 const MITTE = { x: (INNEN.x0 + INNEN.x1) / 2, z: (INNEN.z0 + INNEN.z1) / 2 } as const;
 /** So oft fragt das Aufwärmen höchstens nach, ob die Programme übersetzt sind; danach zeichnet es trotzdem. */
 const GEDULD = 200;
@@ -65,7 +88,7 @@ const HOERT: Record<Geraeusch, { farbe: string; weit: number; dauer: number }> =
   fluestern: { farbe: FARBE.blaugrau, weit: 3, dauer: 3 },
 };
 const HOECHSTENS_RINGE = 4;
-interface Ring { netz: Mesh; stoff: MeshBasicMaterial; seit: number; quelle: Geraeusch }
+interface Ring { x: number; z: number; seit: number; quelle: Geraeusch }
 
 /** Die Netze unter `o`, jedes für sich. Hängt eines an einem anderen, bleibt `o` ganz: Versteckt man das obere, wäre das untere mit weg. */
 function netze(o: Object3D): Object3D[] {
@@ -80,7 +103,7 @@ export class Szene {
   readonly blende: Pflichtblende;
   private readonly renderer: WebGLRenderer;
   private readonly szene = new Scene();
-  private readonly kamera = new PerspectiveCamera(50, 1, 0.12, 140);
+  private readonly kamera = new PerspectiveCamera(50, 1, 0.12, 190);
   private readonly sonne = new DirectionalLight('#fff3da', 2);
   private readonly vorrat: Jagdvorrat;
   private readonly figuren: Figuren;
@@ -91,15 +114,28 @@ export class Szene {
   private readonly freiInHand: Freiblick;
   private readonly fest = festmacher();
   private readonly zeigbar = zeigeflaechen();
-  private readonly ringe: Ring[] = [];
-  private naechsterRing = 0;
+  /** Geräusche und Zielzeichen des Alien, über allem. */
+  private readonly ringe: Ringe | null;
+  private readonly toene: Ring[] = [];
+  private readonly himmel = new HemisphereLight('#ffffff', '#c9b48c', HIMMEL);
   private readonly flecken: InstancedMesh | null;
   private readonly waechter: ResizeObserver;
   private readonly m = new Matrix4();
   private readonly p = new Vector3();
   private zeiger: Zeiger | null = null;
   private lage: Kameralage | null = null;
-  private stoss = 0;
+  /** Am Gerät ist weniger Bewegung eingestellt. */
+  private readonly sanft = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  private readonly wackeln = new Wackeln(this.sanft);
+  /** Blickrichtung ohne das Wackeln: Gezielt wird mit ruhigem Bild. */
+  private readonly ruhig = new Quaternion();
+  /** Kommt erst auf das Bild, wenn dessen Zeit so weit ist: Es zeigt das Haus ein wenig später, als die Meldung eintrifft. */
+  private wartet: EreignisSicht[] = [];
+  private steht = 0;
+  private blitz = 0;
+  /** Wohin der Finger gerade zeigt, im Haus. */
+  private ziel: Punkt | null = null;
+  private umrandet: MenschId | null = null;
   private uhr = 0;
   private readonly springtBis = [0, 0];
   private rand = { left: 0, top: 0, width: 1, height: 1 };
@@ -130,22 +166,23 @@ export class Szene {
     this.blende = abloesung?.von.blende ?? new Pflichtblende(halter);
 
     this.szene.background = new Color(FARBE.papier);
-    this.sonne.position.set(MITTE.x - 9, 26, MITTE.z + 14);
+    // Steil: Die Mauern sind zwölf Meter hoch und legten sonst das halbe Zimmer in den Schatten.
+    this.sonne.position.set(MITTE.x - 10, 52, MITTE.z + 15);
     this.sonne.target.position.set(MITTE.x, 0, MITTE.z);
     this.sonne.castShadow = fein;
     this.sonne.shadow.mapSize.setScalar(2048);
     Object.assign(this.sonne.shadow, { bias: -0.0006, normalBias: 0.03 });
-    Object.assign(this.sonne.shadow.camera, { left: -31, right: 31, top: 23, bottom: -23, near: 1, far: 80 });
-    this.szene.add(new HemisphereLight('#ffffff', '#c9b48c', 1.6), this.sonne, this.sonne.target);
+    Object.assign(this.sonne.shadow.camera, { left: -37, right: 37, top: 30, bottom: -30, near: 1, far: 90 });
+    this.szene.add(this.himmel, this.sonne, this.sonne.target);
 
     const vorrat = (this.vorrat = abloesung?.vorrat ?? nimmVorrat(guete));
     this.figuren = new Figuren(vorrat.menschen);
     const mensch = rolle === 'mensch';
-    this.szene.add(vorrat.haus.gruppe, vorrat.dinge.gruppe, vorrat.spuren.netz, vorrat.tisch.gruppe, vorrat.alien.gruppe, this.figuren.gruppe, ...vorrat.glaeser.map((g) => g.gruppe));
+    this.szene.add(vorrat.haus.gruppe, vorrat.dinge.gruppe, vorrat.spuren.netz, vorrat.alien.gruppe, vorrat.wirkung.gruppe, this.figuren.gruppe, ...vorrat.glaeser.map((g) => g.gruppe));
     vorrat.haus.ansicht(rolle);
     // Der Handschatten schreibt Tiefe und käme sonst vor allem, was auf den Boden gemalt ist: Unter ihm fehlten dann die
     // Schatten der Möbel, und er sähe heller aus als seine Umgebung.
-    for (const g of [vorrat.haus, vorrat.dinge, vorrat.tisch]) g.gruppe.traverse((o) => {
+    for (const g of [vorrat.haus, vorrat.dinge]) g.gruppe.traverse((o) => {
       const m = (o as Mesh).material as Material | undefined;
       if (m?.transparent && !m.depthWrite) o.renderOrder = -2;
     });
@@ -154,7 +191,8 @@ export class Szene {
     for (const g of [vorrat.haus.gruppe, vorrat.dinge.gruppe]) this.frei.anwenden(g);
     if (!mensch) for (const g of [vorrat.spuren.netz, ...vorrat.glaeser.map((e) => e.gruppe)]) this.frei.anwenden(g);
 
-    this.gesten = JAGDMODELLE.gesten(vorrat.alien);
+    this.gesten = JAGDMODELLE.gesten(vorrat.alien, mensch ? SCHWEBEN.fuerMenschen : SCHWEBEN.fuerSich);
+    vorrat.alien.beiAufsetzen = (ort, staerke) => this.tritt(ort, staerke);
     this.alien = new Alienfuehrung(vorrat.alien, this.gesten, {
       figur: (id) => this.figuren.gruppeVon(id),
       glasVon: (id) => { const s = v.ablauf.sicht; return s?.glaeser.find((g) => (g.insassen as number[]).includes(id)) ?? null; },
@@ -170,7 +208,8 @@ export class Szene {
       this.flecken.renderOrder = -2;
       this.szene.add(this.flecken);
     }
-    if (!mensch) for (let i = 0; i < HOECHSTENS_RINGE; i++) this.ringe.push(this.baueRing());
+    this.ringe = mensch ? null : new Ringe(HOECHSTENS_RINGE + 3, true);
+    if (this.ringe) this.szene.add(this.ringe.netz);
 
     this.waechter = new ResizeObserver(() => this.groesse());
     this.waechter.observe(halter);
@@ -193,7 +232,8 @@ export class Szene {
     this.zeiger = alt.zeiger;
     this.lage = alt.lage;
     this.uhr = alt.uhr;
-    this.stoss = alt.stoss;
+    this.wartet = alt.wartet;
+    this.ziel = alt.ziel;
     this.armRuhe = alt.armRuhe;
     this.eigeneZeigen = alt.eigeneZeigen;
     alt.springtBis.forEach((t, i) => { this.springtBis[i] = t; });
@@ -201,14 +241,15 @@ export class Szene {
     this.groesse();
     // Hier steht noch die Probekamera vom Aufwärmen, und die Hand zielt, bevor das Bild seine Kamera stellt.
     this.kamera.position.copy(alt.kamera.position);
-    this.kamera.quaternion.copy(alt.kamera.quaternion);
+    this.kamera.quaternion.copy(alt.ruhig);
+    this.ruhig.copy(alt.ruhig);
     Object.assign(this.kamera, { fov: alt.kamera.fov, near: alt.kamera.near });
     this.kamera.updateProjectionMatrix();
     this.kamera.updateMatrixWorld();
     this.vorlauf = VORLAUF;
     this.zeichne(performance.now());
   }
-  /** So viele Schritte holt das Alien vor dem ersten Bild nach; sonst glitte seine Hand sichtbar vom Tisch an ihren Ort. */
+  /** So viele Schritte holt das Alien vor dem ersten Bild nach; sonst glitte seine Hand sichtbar quer durchs Haus an ihren Ort. */
   private vorlauf = 0;
 
   // ------------------------------------------------------------ Von außen
@@ -225,8 +266,24 @@ export class Szene {
   /** Zeiger des Alien in CSS-Pixeln; `null`, wenn kein Finger liegt. Bleibt er stehen, wandert die Hand mit dem Bild weiter. */
   zeige(z: Zeiger | null): void {
     this.zeiger = z;
-    if (!z) this.v.ablauf.loslassen();
+    if (z) return;
+    this.ziel = null;
+    this.v.ablauf.loslassen();
   }
+  /** Getippt: Liegt ein Mensch am Finger, gilt er, sonst die Stelle darunter. */
+  greifeBei(z: Zeiger): void {
+    const m = this.menschBei(z), p = m === null ? this.strahl(z) : this.ortVon(m);
+    if (p) this.v.ablauf.greife(p);
+  }
+  /** Für den Knopf: der nächste sichtbare Mensch um die Hand, sonst dort, wo sie ist. */
+  greifeNaechsten(): void {
+    const hand = this.alien.ort;
+    if (!hand) return;
+    const m = this.naechster(hand, NAECHSTER);
+    this.v.ablauf.greife(m === null ? { x: hand.x, z: hand.z } : this.ortVon(m)!);
+  }
+  /** Liegt an dieser Stelle des Bildschirms, großzügig gemessen, ein sichtbarer Mensch? */
+  aufMensch(z: Zeiger): boolean { return this.menschBei(z) !== null; }
   /** Ort im Haus auf der Zeichenfläche, in CSS-Pixeln ab ihrer linken oberen Ecke; `null` hinter der Kamera. */
   aufSchirm(ort: Punkt3): { x: number; y: number } | null {
     this.p.set(ort.x, ort.y, ort.z).project(this.kamera);
@@ -241,10 +298,7 @@ export class Szene {
   /** Was einmal geschieht und in keiner Sicht als Zustand steht. */
   ereignis(e: EreignisSicht): void {
     if (e.art === 'geraeusch') this.zeigeGeraeusch(e.quelle, e.x, e.z);
-    if (e.art === 'dingHin') {
-      const l = this.lage?.ort;
-      if (l && this.v.rolle === 'mensch') this.stoss = Math.max(0, 1 - Math.hypot(e.x - l.x, e.y - l.y, e.z - l.z) / RUMMS.weit);
-    }
+    if (e.art === 'schlag' || e.art === 'dingHin') this.wartet.push(e);
     if (e.art === 'befreit') this.springtBis[e.glas] = this.uhr + 1.2;
   }
 
@@ -256,7 +310,7 @@ export class Szene {
     if (this.vorn) this.blende.entsorgen();
     this.vorrat.entsorgen();
     if (this.flecken) { this.flecken.geometry.dispose(); (this.flecken.material as MeshBasicMaterial).dispose(); this.flecken.dispose(); }
-    for (const g of this.ringe) { g.netz.geometry.dispose(); g.stoff.dispose(); }
+    this.ringe?.entsorgen();
     this.sonne.dispose();
     this.renderer.dispose();
     // Browser erlauben nur wenige Zeichenflächen zugleich; ohne das hier bliebe diese bis zum Aufräumen belegt.
@@ -274,8 +328,8 @@ export class Szene {
    * nebenher, und erst wenn sie steht, wird gezeichnet; andersherum hielte das erste Zeichnen das Bild an.
    */
   *waermeVor(einzeln = true): Generator<void, void> {
-    const { haus, dinge, spuren, tisch, alien, glaeser } = this.vorrat;
-    const stuecke = [haus.gruppe, dinge.gruppe, spuren.netz, tisch.gruppe, alien.gruppe, ...glaeser.map((g) => g.gruppe), ...this.figuren.gruppe.children, ...this.ringe.map((g) => g.netz), ...(this.flecken ? [this.flecken] : [])]
+    const { haus, dinge, spuren, alien, wirkung, glaeser } = this.vorrat;
+    const stuecke = [haus.gruppe, dinge.gruppe, spuren.netz, alien.gruppe, wirkung.gruppe, ...glaeser.map((g) => g.gruppe), ...this.figuren.gruppe.children, ...(this.ringe ? [this.ringe.netz] : []), ...(this.flecken ? [this.flecken] : [])]
       .flatMap((o) => (einzeln && o.parent !== this.figuren.gruppe ? netze(o) : [o]));
     this.kamera.position.set(MITTE.x, 16, INNEN.z1 + 12);
     this.kamera.lookAt(MITTE.x, 0, MITTE.z);
@@ -316,6 +370,9 @@ export class Szene {
     if (!this.blende.bild(dt, b.fort, b.neu.alien.pflicht?.stufe ?? null)) return;
     this.stelle(b, dt);
     this.renderer.render(this.szene, this.kamera);
+    // Bis zum nächsten Bild zählt wieder die ruhige Kamera: für den Finger und für alles, was über einer Figur steht.
+    this.kamera.quaternion.copy(this.ruhig);
+    this.kamera.updateMatrixWorld();
   };
 
   private miss(dt: number): void {
@@ -340,30 +397,112 @@ export class Szene {
 
   /** Vom Bildschirm ins Haus. Je Bild neu: Schiebt sich das Bild unter einem ruhenden Finger weiter, zeigt er woandershin. */
   private fuehreHand(): void {
-    const z = this.zeiger, r = this.rand;
-    if (!z || !this.lage || !this.v.ablauf.handFrei) return;
+    if (!this.zeiger || !this.v.ablauf.handFrei) return;
+    this.ziel = this.strahl(this.zeiger);
+    if (this.ziel) this.v.ablauf.fuehre(this.ziel);
+  }
+  private strahl(z: Zeiger): Punkt | null {
+    const r = this.rand;
+    if (!this.lage) return null;
     this.p.set(((z.x - r.left) / r.width) * 2 - 1, 1 - ((z.y - r.top) / r.height) * 2, 0.5).unproject(this.kamera).sub(this.kamera.position).normalize();
-    const p = strahlAufArena(this.kamera.position, this.p, this.zeigbar(this.v.ablauf.sicht?.dinge ?? []));
-    if (p) this.v.ablauf.fuehre(p, z.greift);
+    return strahlAufArena(this.kamera.position, this.p, this.zeigbar(this.v.ablauf.sicht?.dinge ?? []));
+  }
+
+  /** Wen das Alien greifen kann, so wie er gerade zu sehen ist. */
+  private greifbare(): MenschId[] {
+    return (this.v.ablauf.sicht?.menschen ?? []).filter((m) => m.imGlas === null && !m.blinkt && !this.alien.haelt(m.id) && this.figuren.gruppeVon(m.id)).map((m) => m.id);
+  }
+  private ortVon(id: MenschId): Punkt3 | null { const g = this.figuren.gruppeVon(id); return g && { x: g.position.x, y: g.position.y, z: g.position.z }; }
+  private menschBei(z: Zeiger): MenschId | null {
+    let bester: MenschId | null = null, weit: number = FINGER;
+    for (const id of this.greifbare()) {
+      const o = this.ortVon(id)!;
+      // Von den Füßen bis zum Scheitel: Wer auf den Kopf tippt, meint ihn auch.
+      for (const hoch of [0.1, 0.6, 1.1]) {
+        const p = this.aufSchirm({ x: o.x, y: o.y + hoch, z: o.z }), d = p ? Math.hypot(p.x + this.rand.left - z.x, p.y + this.rand.top - z.y) : Infinity;
+        if (d < weit) { weit = d; bester = id; }
+      }
+    }
+    return bester;
+  }
+  private naechster(p: Punkt, weit: number): MenschId | null {
+    let bester: MenschId | null = null;
+    for (const id of this.greifbare()) {
+      const o = this.ortVon(id)!, d = Math.hypot(o.x - p.x, o.z - p.z);
+      if (d <= weit && freieSicht(p, o)) { weit = d; bester = id; }
+    }
+    return bester;
   }
 
   // ------------------------------------------------------------ Stellen
 
   private stelle(b: Ablaufbild, dt: number): void {
-    const { vorrat } = this;
-    if (b.frisch) { this.alien.neu(); vorrat.haus.neu(); for (const g of this.ringe) g.netz.visible = false; }
-    this.stelleAlien(b, dt);
+    const { vorrat } = this, zeit = mische(b.von.zeit, b.bis.zeit, b.t);
+    if (b.frisch) {
+      this.alien.neu();
+      vorrat.haus.neu();
+      vorrat.wirkung.neu();
+      this.wackeln.neu();
+      this.toene.length = 0;
+      this.wartet.length = 0;
+    }
+    this.trage(b.hand ? b.neu.zeit : zeit);
+    this.steht = Math.max(0, this.steht - dt);
+    const zier = this.steht > 0 ? dt * 0.08 : dt;
+    this.stelleAlien(b, zier);
     for (; this.vorlauf > 0; this.vorlauf--) this.stelleAlien(b, 0.1);
     vorrat.haus.durchgaenge(b.bis.durchgaenge);
     vorrat.haus.kaesten(b.bis.kaesten);
+    vorrat.haus.waende(b.bis.waende, zeit);
+    vorrat.haus.krater(b.bis.krater, zeit);
     vorrat.spuren.stelle(b.bis.spuren, b.bis.zeit);
     this.stelleGlaeser(b, dt);
-    this.stelleMenschen(b, dt);
+    this.stelleMenschen(b, zier);
     this.stelleKamera(b, dt);
-    this.stelleRinge(dt);
+    this.stelleZeichen(b, dt);
+    this.blitz *= Math.exp(-BLITZ.fall * dt);
+    this.himmel.intensity = HIMMEL + BLITZ.hell * this.blitz;
     vorrat.haus.aktualisieren(dt);
     vorrat.dinge.aktualisieren(dt);
-    vorrat.tisch.aktualisieren(dt);
+    vorrat.wirkung.aktualisieren(zier);
+  }
+
+  /** Was inzwischen auf dem Bild geschehen ist: Einschläge und abgestellte Möbel. */
+  private trage(zeit: number): void {
+    if (this.wartet.length === 0) return;
+    const jetzt = this.wartet.filter((e) => e.um <= zeit);
+    this.wartet = this.wartet.filter((e) => e.um > zeit);
+    const { wirkung, dinge } = this.vorrat;
+    for (const e of jetzt) {
+      if (e.art === 'schlag') {
+        wirkung.einschlag({ ort: e, umkreis: SCHLAG.umkreis, bruch: [...e.dinge.map((nr) => DINGE[nr]!.art), ...e.waende.map(() => 'wand' as const)] });
+        dinge.huepfe(e, SCHLAG.umkreis);
+        this.bebe(e, BEBEN.schlag, BEBEN.schlagSelbst);
+        const nah = this.v.rolle === 'alien' ? 0.7 : ausDerFerne(this.weitWeg(e), 3, 18);
+        this.blitz = this.sanft ? 0 : nah;
+        if (nah > 0) this.steht = STEHT;
+      } else if (e.art === 'dingHin') {
+        const { b, t } = DINGMASS[DINGE[e.ding]!.art], schwer = Math.min(1, (b * t) / 3);
+        wirkung.staub(e, 0.4 + 0.6 * schwer);
+        this.bebe(e, { ...BEBEN.ding, kraft: BEBEN.ding.kraft * (0.4 + 0.6 * schwer) }, BEBEN.dingSelbst * schwer);
+      }
+    }
+  }
+  /** Wie weit ist das von dem weg, dem man zusieht? */
+  private weitWeg(ort: Punkt3): number {
+    const f = this.v.ablauf.sicht?.ich.figur ?? this.lage?.ort;
+    return f ? Math.hypot(ort.x - f.x, ort.z - f.z) : Infinity;
+  }
+  private bebe(ort: Punkt3, { kraft, nah, weit }: { kraft: number; nah: number; weit: number }, selbst: number): void {
+    // Wer mit den Augen des Alien zuschaut, spürt es wie das Alien.
+    if (this.v.rolle === 'alien' || !this.v.ablauf.sicht?.ich.figur) this.wackeln.stoss(selbst);
+    else this.wackeln.stoss(kraft * ausDerFerne(this.weitWeg(ort), nah, weit));
+  }
+  private tritt(ort: Punkt3, staerke: number): void {
+    this.bebe(ort, { ...BEBEN.schritt, kraft: BEBEN.schritt.kraft * (0.55 + 0.45 * staerke) }, BEBEN.schrittSelbst * staerke);
+    // Seine eigenen Füße sieht es nicht; Staub aus dem Nichts verstünde niemand.
+    if (this.v.rolle === 'mensch' && this.weitWeg(ort) < 24) this.vorrat.wirkung.staub(ort, staerke);
+    this.v.beiAlienschritt?.(ort, staerke);
   }
 
   private stelleAlien(b: Ablaufbild, dt: number): void {
@@ -374,6 +513,8 @@ export class Szene {
     this.alien.stelle(a, s.dinge, zeit, hand, dt);
     this.vorrat.dinge.stelle({ dinge: s.dinge, zeit, hand: this.alien.ort, gemeint: a.anlauf?.ding ?? null });
     this.gesten.aktualisieren(dt);
+    // Wer mit seinen Augen schaut, sieht nur Hand und Unterarm.
+    this.vorrat.alien.nurHand(this.v.rolle === 'alien' || b.eigen === null);
     this.vorrat.alien.aktualisieren(dt);
   }
 
@@ -389,7 +530,7 @@ export class Szene {
   }
 
   private stelleMenschen(b: Ablaufbild, dt: number): void {
-    this.figuren.stelle(b, dt, (id) => this.alien.haelt(id), this.eigeneZeigen, this.fest(b.bis.dinge));
+    this.figuren.stelle(b, dt, (id) => this.alien.haelt(id), this.eigeneZeigen, this.fest(b.bis));
     if (!this.flecken) return;
     const l = this.figuren.flecken;
     // Der Abstand hängt an der Entfernung: Aus der Übersicht flimmerte ein Fleck einen Zentimeter über dem Boden.
@@ -412,15 +553,16 @@ export class Szene {
       this.eigeneZeigen = k.figurZeigen;
       l = k;
     } else {
-      if (b.frisch) this.kameraAlien.halte();
+      if (b.frisch) this.kameraAlien.springe();
       l = this.kameraAlien.bild(dt, b.hand ?? alien.hand, kamera.aspect);
     }
 
     this.lage = l;
-    const pf = this.alien.pflicht, beben = this.v.rolle === 'mensch' && pf ? stosswert(pf.stufe as PflichtStufe, pf.t) * 0.06 : 0;
-    this.stoss = Math.max(0, this.stoss - dt * 3);
-    kamera.position.set(l.ort.x, l.ort.y + beben + Math.sin(this.uhr * 60) * this.stoss * RUMMS.hub, l.ort.z);
+    kamera.position.set(l.ort.x, l.ort.y, l.ort.z);
     kamera.rotation.set(-l.neigung, l.gier + Math.PI, 0, 'YXZ');
+    this.ruhig.copy(kamera.quaternion);
+    const w = this.wackeln.bild(dt), auf = (l.oeffnung * Math.PI) / 180;
+    kamera.rotation.set(-l.neigung + w.neigung * auf, l.gier + Math.PI + w.gier * auf, w.kippen, 'YXZ');
     const nah = e ? 0.12 : 1;
     if (kamera.fov !== l.oeffnung || kamera.near !== nah || this.seitenAlt !== kamera.aspect) {
       Object.assign(kamera, { fov: l.oeffnung, near: nah });
@@ -431,57 +573,79 @@ export class Szene {
     // Wer entkommen ist, schaut mit den Augen des Alien zu, aber ohne dessen Dunkelheit: Verraten kann er nichts mehr.
     const zuschauer = this.v.rolle === 'mensch' && !e;
     this.vorrat.haus.ansicht(this.v.rolle === 'alien' || zuschauer ? 'alien' : 'mensch');
-    this.frei.licht(this.v.rolle === 'alien' && b.neu.uhr.phase !== 'ende' ? b.hand ?? alien.hand : null, ALIEN.licht, sofort);
+    this.frei.licht(this.v.rolle === 'alien' && b.neu.uhr.phase !== 'ende' ? b.hand ?? alien.hand : null, lichtWeite(alien.pannen), sofort);
     if (e) {
       const o = inHand && g ? g.getWorldPosition(this.p) : e;
       const fuss = { x: o.x, y: menschen.find((m) => m.id === ich.mensch)?.imGlas == null ? o.y : GLASINNEN.boden, z: o.z };
-      this.frei.stelle(kamera, fuss, width, height, false, sofort);
+      const liegt = !inHand && (e.gefuehrt ? menschen.find((m) => m.id === ich.mensch) : e.figur)?.zustand === 'geworfen' ? LIEGT : 0;
+      this.liegt = b.frisch ? liegt : this.liegt + (liegt - this.liegt) * (1 - Math.exp(-9 * dt));
+      this.frei.stelle(kamera, { x: fuss.x + Math.sin(l.gier) * this.liegt, y: fuss.y, z: fuss.z + Math.cos(l.gier) * this.liegt }, width, height, false, sofort);
       this.freiInHand.stelle(kamera, fuss, width, height, true);
       this.freiInHand.vorDerKamera(kamera, fuss);
+      this.freiInHand.durchsicht(0);
     } else {
       const t = this.v.rolle === 'alien' ? alien.traegt : null, f = t && this.alien.haelt(t.id) ? this.figuren.gruppeVon(t.id) : null;
       this.frei.stelle(kamera, null, width, height);
       this.kuerzeArm(this.freiInHand, b, dt);
+      this.freiInHand.durchsicht(DURCHSICHT * this.armRuhe);
       this.freiInHand.stelle(kamera, f ? f.getWorldPosition(this.p) : null, width, height, true);
     }
   }
   private seitenAlt = 0;
+  private liegt = 0;
 
   /** Durch die Kamera des Alien schaut auch, wer entkommen ist: Auch dem läge der Arm sonst quer über dem halben Haus. */
   private kuerzeArm(frei: Freiblick, b: Ablaufbild, dt: number): void {
     const { alien } = b.hand ? b.neu : b.bis, ruht = this.alien.ruht ? 1 : 0;
     this.armRuhe += (ruht - this.armRuhe) * (1 - Math.exp(-(ruht ? ARM_WEG : ARM_DA) * dt));
-    frei.naehe(this.kamera, this.alien.ort ?? { ...HANDSTART, y: 0 }, alien.geste === 'wehen', this.armRuhe);
+    frei.naehe(this.kamera, this.alien.ort ?? { ...MITTE, y: 0 }, alien.geste === 'wehen', this.armRuhe);
   }
 
-  // ------------------------------------------------------------ Geräusche
+  // ------------------------------------------------------------ Zeichen für das Alien
 
-  private baueRing(): Ring {
-    const stoff = new MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false }), netz = new Mesh(new RingGeometry(0.84, 1, 36).rotateX(-Math.PI / 2), stoff);
-    netz.visible = false;
-    // Über Wänden und Möbeln: Man hört ja nicht, was dazwischensteht.
-    netz.renderOrder = 5;
-    this.szene.add(netz);
-    return { netz, stoff, seit: 0, quelle: 'schritte' };
-  }
   private zeigeGeraeusch(quelle: Geraeusch, x: number, z: number): void {
-    const g = this.ringe[this.naechsterRing++ % Math.max(1, this.ringe.length)];
-    if (!g) return;
-    Object.assign(g, { seit: 0, quelle });
-    g.stoff.color.set(HOERT[quelle].farbe);
-    g.netz.position.set(x, 0.12, z);
-    g.netz.visible = true;
+    if (!this.ringe) return;
+    this.toene.push({ seit: 0, quelle, x, z });
+    if (this.toene.length > HOECHSTENS_RINGE) this.toene.shift();
   }
-  private stelleRinge(dt: number): void {
-    for (const g of this.ringe) {
-      if (!g.netz.visible) continue;
+  /** Ringe über allem: was es hört, wohin es zielt und wen es gleich hätte. */
+  private stelleZeichen(b: Ablaufbild, dt: number): void {
+    const { ringe } = this;
+    if (!ringe) return;
+    ringe.beginne();
+    for (const g of this.toene) {
       g.seit += dt;
-      const { weit, dauer } = HOERT[g.quelle], t = g.seit / dauer;
-      if (t >= 1) { g.netz.visible = false; continue; }
+      const { farbe, weit, dauer } = HOERT[g.quelle], t = g.seit / dauer;
       // Zwei Wellen je Geräusch: Eine allein übersieht man, wenn die Hand gerade davor ist.
       const u = (t * 2) % 1;
-      g.netz.scale.setScalar(0.3 + weit * Math.sqrt(u));
-      g.stoff.opacity = 0.95 * (1 - u) * (1 - t * 0.4);
+      if (t < 1) ringe.ring({ x: g.x, y: 0.12, z: g.z, radius: 0.3 + weit * Math.sqrt(u), dick: 0.16, farbe, deckung: 0.95 * (1 - u) * (1 - t * 0.4) });
     }
+    for (let i = this.toene.length - 1; i >= 0; i--) if (this.toene[i]!.seit >= HOERT[this.toene[i]!.quelle].dauer) this.toene.splice(i, 1);
+    this.stelleZiel(ringe, b);
+    ringe.fertig();
   }
+  private stelleZiel(ringe: Ringe, { neu }: Ablaufbild): void {
+    const { alien } = neu, hand = this.alien.ort, p = alien.anlauf ?? this.ziel ?? hand;
+    let wen: MenschId | null = null;
+    if (p && hand && neu.uhr.phase !== 'ende') {
+      const y = hoeheUnter(p, this.zeigbar(neu.dinge)) + 0.06, pause = alien.eigen?.griffPause ?? 0, voll = alien.traegt !== null || alien.haelt !== null;
+      if (!voll && alien.schlag === null) wen = alien.anlauf ? alien.anlauf.mensch : (this.zeiger ? this.menschBei(this.zeiger) : null) ?? this.naechster(p, ALIEN.umkreis + MENSCH.radius);
+      if (pause > 0) this.pauseVon = Math.max(this.pauseVon, pause); else this.pauseVon = 0;
+      // Ist sie gesperrt, läuft der Kreis wie eine Uhr wieder voll. Mit voller Hand zeigt er, wo sie abstellt.
+      const frei = pause <= 0;
+      ringe.ring({
+        x: p.x, y, z: p.z, radius: voll ? 0.9 : ALIEN.umkreis, dick: 0.12, farbe: frei ? (wen !== null || alien.anlauf ? FARBE.senf : FARBE.creme) : FARBE.terrakotta,
+        deckung: frei ? 0.9 : 0.8, anteil: frei ? 1 : 1 - pause / this.pauseVon,
+      });
+      ringe.ring({ x: p.x, y, z: p.z, radius: 0.14, dick: 1, farbe: frei ? FARBE.creme : FARBE.terrakotta, deckung: 0.9 });
+      const m = wen === null ? null : this.ortVon(wen);
+      if (m) ringe.ring({ x: m.x, y: m.y + 0.05, z: m.z, radius: 0.78 + 0.07 * Math.sin(this.uhr * 9), dick: 0.24, farbe: FARBE.lampe, deckung: 1 });
+    }
+    if (wen === this.umrandet) return;
+    if (this.umrandet !== null) this.vorrat.menschen.get(this.umrandet)?.umrande(false);
+    if (wen !== null) this.vorrat.menschen.get(wen)?.umrande(true);
+    this.umrandet = wen;
+  }
+  /** Länge der laufenden Pause, damit die Uhr im Zielkreis bei null beginnt. */
+  private pauseVon = 0;
 }

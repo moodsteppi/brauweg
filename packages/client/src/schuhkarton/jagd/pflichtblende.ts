@@ -1,6 +1,6 @@
 /**
- * Muss das Alien weg, darf es vom Haus nichts sehen (Regelwerk 8a). Diese Fläche liegt dann über dem Bild: dunkel beim
- * Gehen, hell wie Papier beim Wiederkommen. Auf ihr läuft das Minispiel; bis es da ist, bleibt sie leer.
+ * Solange das Alien etwas repariert, darf es vom Haus nichts sehen. Diese Fläche liegt dann über dem Bild: dunkel beim
+ * Hingehen, hell wie Papier, wenn es fertig ist. Auf ihr läuft das Minispiel; bis es da ist, bleibt sie leer.
  *
  * Sie geht erst auf, wenn dahinter ein frisches Bild gezeichnet ist. Sonst blitzte für einen Augenblick auf, wo die
  * Menschen vor zehn Sekunden standen.

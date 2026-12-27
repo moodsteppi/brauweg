@@ -6,10 +6,12 @@
  * Aktionen: { art: 'zappeln' } von dem, der in der Hand ist. Im Glas liefert es false, dann bekommt es glas.ts.
  * Schreibt: Ort der getragenen Figur (sie hängt an alien.hand), zappeln, faenge, imGlas, imGlasSeit,
  *   Glas.insassen, alien.traegt (leeren).
+ * Wann die Hand loslässt, sagt laesstLos() in alien-hand.ts: über einem Glas von allein, sonst dort, wohin getippt wurde.
  * - Losgelassen über einem Glas: imGlas, zustand 'im_glas', faenge + 1. Beim letzten Leben beendet wertung.ts die Runde.
  * - Losgelassen daneben oder zu lange getragen: fallenLassen() aus bewegung.ts.
  * Meldet: entwischt (mit Grund), imGlas. Zahlen: TRAGEN. Orte: GLAESER, GLASMASS.
  */
+import { laesstLos } from './alien-hand.js';
 import { GLASMASS, WAND } from './arena.js';
 import { fallenLassen } from './bewegung.js';
 import { freieStelle } from './glas.js';
@@ -36,7 +38,7 @@ export const fangen: RegelteilFabrik = () => {
   }
 
   function entwischt(k: Kontext, f: Mensch, grund: Grund): void {
-    // Die Hand reicht über den Tisch und schwebt über Wände; die Figur darf weder draußen noch oben auf einer Wand landen.
+    // Die Hand schwebt über den Wänden des kleinen Hauses; die Figur darf nicht oben auf einer landen.
     Object.assign(f, freieStelle(k.fest, { x: f.x, y: Math.min(f.y, WAND.hoehe - 1), z: f.z }));
     fallenLassen(f);
     f.zappeln = 0;
@@ -73,7 +75,7 @@ export const fangen: RegelteilFabrik = () => {
       }
       haengeAnHand(welt, f);
       const hoechstens = TRAGEN.hoechstens - f.zappeln * (TRAGEN.hoechstens - TRAGEN.mindestens);
-      const grund: Grund | null = welt.zeit - t.seit >= hoechstens - EPS ? 'gezappelt' : !a.greift ? 'losgelassen' : null;
+      const grund: Grund | null = welt.zeit - t.seit >= hoechstens - EPS ? 'gezappelt' : laesstLos(welt) ? 'losgelassen' : null;
       if (!grund) return;
       a.traegt = null;
       const g = grund === 'losgelassen' && welt.glaeser.find((e) => Math.hypot(e.x - a.hand.x, e.z - a.hand.z) <= GLASMASS.radius);

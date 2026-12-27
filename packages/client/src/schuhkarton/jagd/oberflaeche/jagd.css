@@ -34,31 +34,49 @@
 .skj-pfeil path { transform-origin: 24px 24px; }
 
 /* ------------------------------------------------ Der eine Hinweis: quer in der Zeile der Uhr, hochkant darunter */
-.sk .skj-hinweis { position: absolute; top: var(--oben); left: 50%; translate: -50% 0; box-sizing: border-box; width: max-content; max-width: min(400px, calc(100% - 380px)); min-height: 40px; display: flex; align-items: center; gap: 8px; padding: 7px 16px; border-radius: 20px; background: #2d2a32e0; color: var(--creme); font-size: 16px; font-weight: 800; line-height: 1.2; text-align: center; text-wrap: balance; }
-.sk .skj-hinweis[data-ton='ruf'] { border: 3px solid var(--tinte); background: var(--senf); color: var(--tinte); font-size: 18px; animation: skj-herein 0.25s ease-out; }
+.sk .skj-hinweis { position: absolute; top: var(--oben); left: 50%; translate: -50% 0; box-sizing: border-box; width: max-content; max-width: min(400px, calc(100% - 2 * (var(--links) + var(--schild, 162px) + 8px))); min-height: 40px; display: flex; align-items: center; gap: 8px; padding: 7px 16px; border-radius: 20px; background: #2d2a32e0; color: var(--creme); font-size: 16px; font-weight: 800; line-height: 1.2; text-align: center; text-wrap: balance; }
+.sk .skj-hinweis[data-ton='wichtig'] { border: 3px solid var(--tinte); background: var(--senf); color: var(--tinte); font-size: 18px; animation: skj-herein 0.25s ease-out; }
 .sk .skj-hinweis[data-ton='warnung'] { border: 3px solid var(--creme); background: #a83a1c; color: #fff; font-size: 18px; animation: skj-warnen 0.35s ease-in-out infinite alternate; }
 .sk .skj-hinweis[data-ton='gross'] { border: 3px solid var(--tinte); background: var(--creme); color: var(--tinte); font-size: 22px; font-weight: 900; line-height: 1.1; animation: skj-herein 0.25s ease-out; }
 .sk .skj-hinweis .skj-bild { width: 40px; height: 40px; }
-@media (max-width: 700px) {
+/* So breit ist das Schild oben links; bei Menschen kommen die Leben dazu. Der Satz steht in der Mitte und darf es nicht verdecken. */
+.skj-ebene:has(.skj-leben) { --schild: 228px; }
+@media (max-width: 760px) {
   .sk .skj-hinweis { top: calc(var(--oben) + 50px); max-width: calc(100% - var(--links) - var(--rechts)); }
-  /* Stehen rechts mehrere Schildchen untereinander, rückt der Satz darunter. */
-  .sk .skj-ebene:has(.skj-andere[data-reihen='2']) .skj-hinweis { top: calc(var(--oben) + 94px); }
-  .sk .skj-ebene:has(.skj-andere[data-reihen='3']) .skj-hinweis { top: calc(var(--oben) + 138px); }
+  /* Stehen rechts mehrere Schildchen untereinander oder links Pannen, rückt der Satz darunter. */
+  .sk .skj-ebene:has(.skj-andere[data-reihen='2'], .skj-pannen) .skj-hinweis { top: calc(var(--oben) + 94px); }
+  .sk .skj-ebene:has(.skj-andere[data-reihen='3'], .skj-pannen p + p) .skj-hinweis { top: calc(var(--oben) + 138px); }
 }
-.skj-hinweis:has(> .skj-rufuhr) { overflow: hidden; padding-bottom: 12px; }
-.skj-rufuhr { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; background: var(--terrakotta); transform-origin: left; animation: skj-leeren linear both; }
-@keyframes skj-leeren { to { transform: scaleX(0); } }
 @keyframes skj-herein { from { scale: 0.7; opacity: 0; } }
 @keyframes skj-warnen { to { scale: 1.04; } }
 
-/* ------------------------------------------------ Höchstens zwei Knöpfe unter dem Daumen */
-.skj-knoepfe { position: absolute; right: calc(var(--rechts) + 4px); bottom: calc(var(--unten) + 4px); display: flex; align-items: end; gap: 12px; }
+/* ------------------------------------------------ Was beim Alien kaputt ist: unter dem Schild, eine Zeile je Panne */
+.skj-pannen { position: absolute; top: calc(var(--oben) + 47px); left: var(--links); display: grid; justify-items: start; gap: 5px; }
+.skj-pannen p { display: flex; align-items: center; gap: 5px; box-sizing: border-box; min-height: 38px; padding: 0 3px 0 8px; border: 2px solid var(--tinte); border-radius: 999px; background: var(--creme); font-size: 14px; font-weight: 800; line-height: 1; white-space: nowrap; animation: skj-herein 0.25s ease-out; }
+.sk .skj-pannen .skj-bild { width: 24px; height: 24px; }
+.sk .skj-pannen button, .sk .skj-pannen button:hover { min-height: 30px; margin-left: 3px; padding: 0 10px; border-radius: 999px; background: var(--senf); font-size: 14px; font-weight: 900; line-height: 1; }
+/* Getroffen wird die ganze Zeile, und rechts daneben. */
+.skj-pannen button::after { content: ''; position: absolute; inset: -7px -14px -7px -9em; }
+
+/* ------------------------------------------------ Die Knöpfe unter dem Daumen */
+.skj-knoepfe { position: absolute; right: calc(var(--rechts) + 4px); bottom: calc(var(--unten) + 4px); display: flex; align-items: end; gap: 12px; pointer-events: none; }
 .sk .skj-knoepfe button { box-sizing: border-box; display: grid; justify-items: center; align-content: center; padding: 0; border-radius: 50%; line-height: 1.05; }
 .sk .skj-knoepfe button:active { transform: scale(0.94); }
 .sk .skj-knoepfe .skj-klein, .sk .skj-knoepfe .skj-klein:hover { width: 60px; height: 60px; background: #fbf7ecc8; }
 .sk .skj-knoepfe .skj-gross { width: 92px; height: 92px; border-width: 3px; gap: 1px; }
 .sk .skj-gross .skj-bild { width: 38px; height: 38px; }
 .skj-gross b { max-width: 6em; font-size: 14px; font-weight: 900; text-align: center; }
+/* Beim Alien liegt die Übersicht über dem großen Knopf: Nebeneinander ragten drei hochkant bis zur Mitte. */
+.sk .skj-hand .skj-uebersicht, .sk .skj-hand .skj-uebersicht:hover { position: absolute; right: 18px; bottom: calc(100% + 14px); width: 56px; height: 56px; }
+.sk .skj-hand .skj-uebersicht .skj-bild { width: 30px; height: 30px; }
+.sk .skj-hand .skj-schlag, .sk .skj-hand .skj-schlag:hover { width: 74px; height: 74px; border-width: 3px; background: #fbf7ece6; }
+.sk .skj-schlag .skj-bild { width: 32px; height: 32px; }
+.skj-schlag b { font-size: 13px; font-weight: 900; }
+.skj-schlag[aria-disabled='true'] > :is(.skj-bild, b) { opacity: 0.4; }
+.sk .skj-schlag .skj-ring { inset: -7px; }
+.skj-schlag .skj-ring-stand { transition-duration: 0.5s; }
+.sk .skj-hand .skj-greifen, .sk .skj-hand .skj-greifen:hover { background: var(--senf); }
+.sk .skj-hand .skj-greifen[data-voll], .sk .skj-hand .skj-greifen[data-voll]:hover { background: var(--blattgruen); }
 /* Er springt ins Auge, wenn es etwas zu tun gibt; sonst ist er nicht da. */
 .skj-tun { animation: skj-herein 0.18s ease-out; }
 .sk .skj-knoepfe .skj-tun, .sk .skj-knoepfe .skj-tun:hover:not(:disabled) { background: var(--senf); }
@@ -86,10 +104,9 @@
 .skj-menue > div { display: flex; flex-wrap: wrap; gap: 8px; }
 .sk .skj-menue > div button { flex: 1 1 auto; min-height: 56px; padding: 8px 14px; }
 /* Hinter dem offenen Menü stört alles andere nur. */
-[data-menue] :is(.skj-hinweis, .skj-knoepfe, .skj-versteckt) { visibility: hidden; }
+[data-menue] :is(.skj-hinweis, .skj-knoepfe, .skj-versteckt, .skj-pannen) { visibility: hidden; }
 
 /* ------------------------------------------------ Anpassen */
 /* Großer Bildschirm: weiter weg, also größer. */
 @media (min-width: 1200px) and (min-height: 640px) { .skj-ebene { zoom: calc(1.25 / var(--pc-zoom, 1)); } }
-/* Die Rufuhr bleibt: Sie ist eine Uhr, kein Schmuck. */
-@media (prefers-reduced-motion: reduce) { .skj-anzeige *:not(.skj-rufuhr) { animation: none !important; transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { .skj-anzeige * { animation: none !important; transition: none !important; } }

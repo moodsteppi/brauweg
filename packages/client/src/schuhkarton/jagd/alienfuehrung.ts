@@ -6,7 +6,7 @@ import type { Object3D } from 'three';
 
 import { DINGE, DINGMASS } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { AlienSicht, DingStand, Punkt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { ALIEN } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { ALIEN, SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import type { Alien, Jagdgesten } from './modelle/auswahl';
 import { HEBEHOEHE } from './modelle/dinge';
@@ -23,14 +23,15 @@ export interface Buehne {
 
 /** Vom Loslassen über dem Glas bis die Figur darin steht. */
 const EINWURF = 1;
-const FEST = /^(greifen|fehlgriff|wehen)/;
+const FEST = /^(greifen|fehlgriff|wehen|schlagen)/;
 /** So schnell gleitet die gezeigte Hand ihrem Ort nach (m/s); etwas flinker als im Kern, damit sie nie hinterherhinkt. */
 const HANDWEG = ALIEN.handTempo * 1.2;
 
 export class Alienfuehrung {
   private ist = 'frei';
   private stufe: string | null = null;
-  private stufeSeit = 0;
+  /** Bis wann es sich freut oder ärgert; danach jagt es wieder. */
+  private launeBis = 0;
   private readonly faellt = new Map<number, number>();
   private uhr = 0;
 
@@ -40,11 +41,10 @@ export class Alienfuehrung {
   haelt(id: number): boolean { return this.ist === `mensch:${id}` || this.faellt.has(id); }
   /** Schwebt die Hand nur über dem Haus? */
   get ruht(): boolean { return this.ist === 'frei'; }
-  /** Stufe der Pflicht und Sekunden darin, für das Beben beim Aufstehen. */
-  get pflicht(): { stufe: string; t: number } | null { return this.stufe === null ? null : { stufe: this.stufe, t: this.uhr - this.stufeSeit }; }
 
   neu(): void {
     this.gesten.abbrechen();
+    this.alien.neu();
     this.faellt.clear();
     this.ist = 'frei';
     this.ort = null;
@@ -54,6 +54,7 @@ export class Alienfuehrung {
     this.uhr += dt;
     for (const [id, bis] of this.faellt) if (this.uhr >= bis) this.faellt.delete(id);
     this.stellePflicht(a);
+    if (this.uhr >= this.launeBis) this.alien.stimmung('jagt');
     const soll = gesteAus(a), p = { x: hand.x, y: this.buehne.hoeheUnter(hand), z: hand.z };
     if (soll !== this.ist) this.wechsle(a, dinge, soll, zeit, p);
     if (soll === 'fort') { this.ort = null; return; }
@@ -72,13 +73,12 @@ export class Alienfuehrung {
   private stellePflicht(a: AlienSicht): void {
     const stufe = a.pflicht?.stufe ?? null;
     if (stufe === this.stufe) return;
-    // Wer erst dazukommt, während der Platz leer ist, soll das Alien nicht noch hinausgehen sehen.
-    const mitten = this.stufe === null && (stufe === 'weg' || stufe === 'kommt');
-    if (stufe !== null && stufe !== 'ruf') { this.gesten.abbrechen(); this.ist = 'fort'; }
+    if (stufe !== null) { this.gesten.abbrechen(); this.ist = 'fort'; }
     this.stufe = stufe;
-    this.stufeSeit = this.uhr;
-    this.alien.pflicht(a.pflicht && { stufe: a.pflicht.stufe, spiel: a.pflicht.spiel, seit: mitten && stufe === 'weg' ? 5 : 0 });
+    this.alien.pflicht(a.pflicht && { stufe: a.pflicht.stufe, spiel: a.pflicht.spiel });
   }
+
+  private laune(name: 'triumphiert' | 'veraergert', dauer: number): void { this.launeBis = this.uhr + dauer; this.alien.stimmung(name); }
 
   private wechsle(a: AlienSicht, dinge: readonly DingStand[], soll: string, zeit: number, p: { x: number; y: number; z: number }): void {
     const { gesten: g, buehne } = this, [war, nr] = this.ist.split(':'), id = Number(nr);
@@ -99,9 +99,17 @@ export class Alienfuehrung {
         if (d) g.wehen({ x: d.von.x, y: 0.4, z: d.von.z }, { x: d.x - d.von.x, z: d.z - d.von.z }, { seit: Math.max(0, zeit - d.seit) });
         break;
       }
-      case 'mensch': { const f = buehne.figur(a.traegt!.id); if (f) g.tragen(f); else this.ist = 'frei'; break; }
+      case 'mensch': { const f = buehne.figur(a.traegt!.id); if (f) { g.tragen(f); this.laune('triumphiert', 2.4); } else this.ist = 'frei'; break; }
       case 'greifen': g.greifen({ ...a.anlauf! }, { dauer: a.anlauf!.dauer, seit: Math.max(0, zeit - a.anlauf!.seit) }); break;
-      case 'fehlgriff': g.fehlgriff(p); break;
+      case 'fehlgriff': g.fehlgriff(p); this.laune('veraergert', 1.6); break;
+      // Nach dem Aufschlag heißt sie nur noch `schlagen`: Die Geste von eben läuft dann weiter.
+      case 'schlagen': {
+        const s = a.schlag;
+        if (!s) break;
+        this.ort = { x: s.x, y: s.y, z: s.z };
+        g.schlagen(this.ort, { dauer: s.dauer, umkreis: SCHLAG.umkreis, seit: Math.max(0, zeit - s.seit) });
+        break;
+      }
       default:
     }
   }
@@ -109,9 +117,10 @@ export class Alienfuehrung {
 
 /** Ein Wort je Tätigkeit; ändert es sich, beginnt eine neue Geste. */
 export function gesteAus(a: AlienSicht): string {
-  if (a.pflicht && a.pflicht.stufe !== 'ruf') return 'fort';
+  if (a.pflicht) return 'fort';
   if (a.traegt) return `mensch:${a.traegt.id}`;
   if (a.haelt) return `heben:${a.haelt.nr}`;
   if (a.anlauf) return `greifen:${a.anlauf.seit}`;
-  return a.geste === 'fehlgriff' || a.geste === 'wehen' ? a.geste : 'frei';
+  if (a.schlag) return `schlagen:${a.schlag.seit}`;
+  return a.geste === 'fehlgriff' || a.geste === 'wehen' || a.geste === 'schlagen' ? a.geste : 'frei';
 }

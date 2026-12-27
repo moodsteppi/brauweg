@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DINGE, INNEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import type { Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { ALIEN, DT } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { DT, lichtWeite } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 interface Uniformen { uFreiFigur: { value: Vector4 }; uFreiHand: { value: Vector4 }; uFreiNah: { value: Vector2 }; uFreiLicht: { value: Vector4 } }
 
@@ -134,7 +134,7 @@ describe('Umschalten der Güte', () => {
   it('die Hand des Alien zielt auch im Bild des Tauschs dorthin, wohin der Finger zeigt', () => {
     const b = buehne('alien'), fuehre = vi.spyOn(b.ablauf, 'fuehre');
     b.bild(b.alt, 5);
-    b.alt.zeige({ x: 500, y: 200, greift: false });
+    b.alt.zeige({ x: 500, y: 200 });
     b.bild(b.alt, 60);
     const vorher = fuehre.mock.lastCall![0], neu = b.neu();
     for (const _ of neu.waermeVor());
@@ -150,10 +150,10 @@ describe('Übersetzen', () => {
     let takt = 0;
     const b = buehne(rolle, (s) => {
       const m = s.menschen[0];
-      if (++takt === 10) s.ereignisse.push({ art: 'geraeusch', quelle: 'ruetteln', um: s.zeit, x: 6, z: 14 } as never);
+      if (++takt === 10) s.ereignisse.push({ art: 'geraeusch', quelle: 'ruetteln', um: s.zeit, x: 27, z: 34 } as never);
       // Durch einen Ausgang, dann in der Hand und im Glas.
       s.durchgaenge.forEach((d) => { d.zustand = takt % 20 < 10 ? 'offen' : 'verriegelt'; });
-      if (takt === 12) s.spuren = [{ x: 6, z: 14, winkel: 0, links: true, farbe: 1, um: s.zeit }];
+      if (takt === 12) s.spuren = [{ x: 27, z: 34, winkel: 0, links: true, farbe: 1, um: s.zeit }];
       if (m && takt > 20) Object.assign(m, takt < 40 ? { zustand: 'zappelt' } : { zustand: 'im_glas', imGlas: 0 });
       if (m && takt > 20 && takt < 40) s.alien.traegt = { id: m.id, seit: s.zeit };
       if (m && takt >= 40) s.glaeser[0]!.insassen = [m.id];
@@ -168,15 +168,15 @@ describe('Übersetzen', () => {
 describe('Das Licht um die Hand', () => {
   const licht = (): number[] => Zeichner.alle[0]!.werte(HAUS)[0]!.uFreiLicht.value.toArray();
   it('das Alien sieht nur den Kreis hell, in dem ihm der Server auch jemanden schickt', () => {
-    let hand = { x: 6, z: 14 };
+    let hand = { x: 27, z: 34 };
     const b = buehne('alien', (s) => { Object.assign(s.alien.hand, hand); });
-    for (const ort of [{ x: 6, z: 14 }, { x: 34, z: 9 }]) {
+    for (const ort of [{ x: 27, z: 34 }, { x: 40, z: 12 }]) {
       hand = ort;
       b.ablauf.loslassen();
       b.bild(b.alt, 80);
       const [x, z, radius, dunkel] = licht();
       expect(Math.hypot(x! - ort.x, z! - ort.z)).toBeLessThan(0.3);
-      expect([radius, dunkel! > 0.95]).toEqual([ALIEN.licht, true]);
+      expect([radius, dunkel! > 0.95]).toEqual([lichtWeite([]), true]);
     }
   });
   it('der Mensch sieht überall Licht', () => {
@@ -188,23 +188,96 @@ describe('Das Licht um die Hand', () => {
 
 describe('Die Hand und der Finger', () => {
   it('ein Finger auf dem Tisch führt die Hand auf den Tisch', () => {
-    const tisch = DINGE.find((d) => d.art === 'tisch' && d.x > 20 && d.x < 30 && d.z < 20)!;
-    const b = buehne('alien'), fuehre = vi.spyOn(b.ablauf, 'fuehre'), ziel = { x: tisch.x + 0.5, y: 1.5, z: tisch.z + 0.3 };
+    const tisch = DINGE.find((d) => d.art === 'bank')!;
+    const b = buehne('alien'), fuehre = vi.spyOn(b.ablauf, 'fuehre'), ziel = { x: tisch.x + 0.5, y: 1.4, z: tisch.z + 0.3 };
     b.bild(b.alt, 5);
-    for (let i = 0; i < 60; i++) { b.alt.zeige({ ...b.alt.aufSchirm(ziel)!, greift: false }); b.bild(b.alt); }
+    for (let i = 0; i < 60; i++) { b.alt.zeige(b.alt.aufSchirm(ziel)!); b.bild(b.alt); }
     const p = fuehre.mock.lastCall![0];
     expect(Math.hypot(p.x - ziel.x, p.z - ziel.z)).toBeLessThan(0.05);
     expect((b.alt as unknown as { alien: { ort: { y: number } } }).alien.ort.y).toBeCloseTo(ziel.y);
   });
   it('ein Geräusch zeigt sich als Ring am Boden und vergeht wieder; der Mensch sieht keinen', () => {
     for (const rolle of ['alien', 'mensch'] as const) {
-      const b = buehne(rolle), ringe = (b.alt as unknown as { ringe: { netz: Mesh }[] }).ringe;
+      const b = buehne(rolle), ringe = (b.alt as unknown as { ringe: { netz: { count: number } } | null }).ringe;
       b.bild(b.alt, 3);
+      const vorher = ringe?.netz.count ?? 0;
       b.alt.ereignis({ art: 'geraeusch', quelle: 'schritte', x: 20, z: 5 } as never);
-      expect(ringe.filter((r) => r.netz.visible)).toHaveLength(rolle === 'alien' ? 1 : 0);
+      b.bild(b.alt);
+      expect((ringe?.netz.count ?? 0) - vorher).toBe(rolle === 'alien' ? 1 : 0);
       b.bild(b.alt, 40);
-      expect(ringe.filter((r) => r.netz.visible)).toHaveLength(0);
+      expect(ringe?.netz.count ?? 0).toBe(vorher);
     }
+  });
+});
+
+describe('Wen das Alien meint', () => {
+  /** Zwei Menschen im Wohnzimmer, dicht beieinander, dazu wer sonst noch da ist. Die Hand steht daneben. */
+  const zuZweit = (mehr: (s: Sicht) => void = () => undefined) => {
+    const b = buehne('alien', (s) => {
+      const m = s.menschen[0] ?? menschVorlage;
+      s.alien.hand = { x: 27, y: 0, z: 31 };
+      s.menschen = [{ ...m, id: 0, x: 25, y: 0, z: 31, zustand: 'steht', gang: null, imGlas: null, blinkt: false }, { ...m, id: 1, x: 28.6, y: 0, z: 31.4, zustand: 'steht', gang: null, imGlas: null, blinkt: false }];
+      mehr(s);
+    });
+    b.bild(b.alt, 20);
+    const greife = vi.spyOn(b.ablauf, 'greife').mockImplementation(() => undefined);
+    return { b, greife, bei: (x: number, z: number, dx = 0, dy = 0) => { const p = b.alt.aufSchirm({ x, y: 0.6, z })!; return { x: p.x + dx, y: p.y + dy }; } };
+  };
+  const menschVorlage = { id: 0, x: 0, y: 0, z: 0, winkel: 0, tempo: 0, vy: 0, amBoden: true, zustand: 'steht', gang: null, imGlas: null, blinkt: false } as unknown as Sicht['menschen'][number];
+
+  it('ein Finger daneben trifft trotzdem, und immer den näheren', () => {
+    const { b, greife, bei } = zuZweit();
+    for (const [dx, dy] of [[0, 0], [-40, 0], [0, 45], [-30, -30]] as const) {
+      expect(b.alt.aufMensch(bei(25, 31, dx, dy)), `${dx}/${dy}`).toBe(true);
+      b.alt.greifeBei(bei(25, 31, dx, dy));
+      expect(greife.mock.lastCall![0]).toMatchObject({ x: expect.closeTo(25, 1) as number, z: expect.closeTo(31, 1) as number });
+    }
+    b.alt.greifeBei(bei(28.6, 31.4, 20, 10));
+    expect(greife.mock.lastCall![0].x).toBeCloseTo(28.6, 1);
+  });
+  it('weit daneben zählt die Stelle unter dem Finger', () => {
+    const { b, greife, bei } = zuZweit(), z = bei(25, 31, -140, 0);
+    expect(b.alt.aufMensch(z)).toBe(false);
+    b.alt.greifeBei(z);
+    expect(greife.mock.lastCall![0].x).toBeLessThan(23);
+  });
+  it('wer blinkt oder im Glas sitzt, ist nicht gemeint', () => {
+    for (const m of [{ blinkt: true }, { imGlas: 0, zustand: 'im_glas' }]) {
+      const { b, bei } = zuZweit((s) => { Object.assign(s.menschen[0]!, m); });
+      expect(b.alt.aufMensch(bei(25, 31))).toBe(false);
+    }
+  });
+  it('der Knopf nimmt den Nächsten um die Hand, und ist niemand da, die Stelle unter ihr', () => {
+    const { b, greife } = zuZweit();
+    b.alt.greifeNaechsten();
+    expect(greife.mock.lastCall![0].x).toBeCloseTo(28.6, 1);
+    const leer = zuZweit((s) => { s.menschen = []; });
+    leer.b.alt.greifeNaechsten();
+    expect(leer.greife.mock.lastCall![0]).toMatchObject({ x: expect.closeTo(27, 1) as number, z: expect.closeTo(31, 1) as number });
+  });
+  it('hinter der Mauer greift der Knopf nicht hin', () => {
+    const { b, greife } = zuZweit((s) => { s.alien.hand = { x: 32, y: 0, z: 40 }; s.menschen = [{ ...s.menschen[0]!, x: 35.4, z: 40 }]; });
+    b.alt.greifeNaechsten();
+    expect(greife.mock.lastCall![0].x).toBeCloseTo(32, 0);
+  });
+});
+
+describe('Der Faustschlag im Bild', () => {
+  const schlag = (um: number, x: number, z: number) => ({ art: 'schlag', um, x, y: 0, z, dinge: [], waende: [], menschen: [] }) as never;
+  it('kommt erst, wenn das Bild so weit ist, und wackelt in der Nähe mehr als von weitem', () => {
+    const stoesse = (weit: number): number[] => {
+      const b = buehne('mensch');
+      b.bild(b.alt, 5);
+      const stoss = vi.spyOn((b.alt as unknown as { wackeln: { stoss(s: number): void } }).wackeln, 'stoss'), ich = b.ablauf.sicht!.ich.figur!, zeit = b.ablauf.sicht!.zeit;
+      b.alt.ereignis(schlag(zeit + 0.5, ich.x + weit, ich.z));
+      b.bild(b.alt, 4);
+      expect(stoss.mock.calls.filter(([s]) => s > 0.3)).toEqual([]);
+      b.bild(b.alt, 20);
+      return stoss.mock.calls.map(([s]) => s);
+    };
+    const [nah, fern] = [Math.max(...stoesse(2)), Math.max(0, ...stoesse(20))];
+    expect(nah).toBeGreaterThan(0.95);
+    expect(fern).toBeLessThan(nah * 0.5);
   });
 });
 
@@ -229,7 +302,11 @@ describe('Wer schon entkommen ist', () => {
     b.bild(b.alt, 5);
     const arm = Zeichner.alle[0]!.werte('schuhkarton-alien')[0]!, karton = Zeichner.alle[0]!.werte('').filter((u) => u.uFreiHand && u.uFreiHand !== arm.uFreiHand);
     expect(karton.length).toBeGreaterThan(1);
-    for (const u of karton) expect([u.uFreiHand.value.w, Math.max(0, u.uFreiNah.value.y), u.uFreiFigur.value.w]).toEqual([0, 0, 0]);
+    for (const u of karton) {
+      expect([u.uFreiHand.value.w, u.uFreiFigur.value.w]).toEqual([0, 0]);
+      // Die Kamera steht dort über zwanzig Meter weg; so nah ist ihr nichts vom Haus.
+      expect(u.uFreiNah.value.y).toBeLessThan(4);
+    }
     expect([arm.uFreiHand.value.w > 0, arm.uFreiNah.value.y > 0, arm.uFreiFigur.value.w]).toEqual([true, true, 0]);
     // Wieder im Spiel, steht der Arm da: Wer vor ihm wegläuft, soll ihn kommen sehen.
     weg = false;

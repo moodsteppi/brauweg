@@ -77,7 +77,8 @@ afterEach(() => { klang.entsorgen(); vi.useRealTimers(); });
 
 describe('Ereignisse', () => {
   it('jeder Vorfall und jeder Klangname macht Ton', () => {
-    klang.sicht({ alien: { pflicht: null } });
+    // Man steht daneben: Leise Klänge reichen nicht durchs ganze Haus.
+    klang.sicht({ alien: { pflicht: null } }); klang.lage({ ...RUHIG, ohr: { x: 21, y: 0, z: 15, blick: { x: 0, z: -1 } } });
     for (const e of VORFAELLE) {
       const n = ktx.quellen.length, stumm = klaengeZu(e, { rolle: 'mensch' }).length === 0;
       klang.ereignis(e);
@@ -108,6 +109,7 @@ describe('Ereignisse', () => {
   });
 
   it('ein Dauerklang darf jedes Bild gerufen werden und reiht sich aneinander', () => {
+    klang.lage({ ...RUHIG, ohr: { x: 21, y: 0, z: 15, blick: { x: 0, z: -1 } } });
     for (let i = 0; i < 120; i += 1) { klang.ereignis('nesteln', { x: 20, y: 0, z: 12 }); ktx.currentTime += 1 / 60; }
     expect(ktx.quellen.length).toBe(4 * KLAENGE.nesteln.baue(zufallAus(1)).length);
   });
@@ -215,6 +217,29 @@ describe('Reichweite', () => {
   });
 });
 
+describe('Schritte des Alien', () => {
+  const ohr: Ohr = { x: 10, y: 0, z: 15, blick: { x: 0, z: -1 } };
+
+  it('ein Mensch hört, wo es auftritt; das Alien hört seine eigenen Füße nur aus der Mitte', () => {
+    klang.lage({ ...RUHIG, ohr });
+    klang.schritt({ x: 18, y: 0, z: 15 }, 1);
+    expect(ktx.panner.at(-1)!.positionX.value).toBeCloseTo(1);
+    expect(ktx.quellen).toHaveLength(KLAENGE.alien_schritt.baue(zufallAus(1)).length);
+    klang.entsorgen();
+    klang = new Jagdklang(pult, { zufall: 1, rolle: 'alien' });
+    klang.lage({ ...RUHIG, ohr });
+    const n = ktx.panner.length, m = ktx.quellen.length;
+    klang.schritt({ x: 18, y: 0, z: 15 }, 1);
+    expect(ktx.panner).toHaveLength(n);
+    expect(ktx.quellen.length - m).toBe(KLAENGE.alien_schritt_selbst.baue(zufallAus(1)).length);
+  });
+
+  it('kaputte oder stumme Schritte werfen nicht und machen keinen Ton', () => {
+    klang.schritt({ x: 18, y: 0, z: 15 }, 0); klang.schritt({ x: 18, y: 0, z: 15 }, NaN);
+    expect(ktx.quellen).toHaveLength(0);
+  });
+});
+
 describe('Musik', () => {
   it('schweigt bis zur ersten Lage', () => {
     laufe(2);
@@ -266,13 +291,13 @@ describe('Musik', () => {
   });
 });
 
-describe('Das Alien muss weg', () => {
-  const stelle = (stufe: 'ruf' | 'geht' | 'weg' | 'kommt' | null, spiel: SpielArt = 'fliege'): void => klang.sicht({ alien: { pflicht: stufe && { stufe, spiel } } });
+describe('Das Alien repariert', () => {
+  const stelle = (stufe: 'geht' | 'weg' | 'kommt' | null, spiel: SpielArt = 'fliege'): void => klang.sicht({ alien: { pflicht: stufe && { stufe, spiel } } });
   const als = (rolle: Rolle): void => { klang.entsorgen(); klang = new Jagdklang(pult, { zufall: 1, rolle }); };
   const stufen = (): (string | null)[] => klang.stand().wechsel.map((w) => w.stufe);
 
   it('für die Menschen wird die Musik frei und kippt mit der Rückkehr auf dem nächsten Schlag zurück', () => {
-    laufe(3, JAGD); stelle('ruf'); laufe(4, JAGD);
+    laufe(7, JAGD);
     expect(stufen()).toEqual(['jagd']);
     stelle('geht'); laufe(2, JAGD); stelle('weg'); laufe(8.3, ENDSPURT);
     expect(stufen()).toEqual(['jagd', 'frei']);
@@ -305,11 +330,11 @@ describe('Das Alien muss weg', () => {
     expect(pult.verworfeneNoten).toBe(0);
   });
 
-  it('das Alien ist für das Haus taub, bis es wieder sitzt; nur sein Zimmer, sein Spiel, die Uhr und das Entkommen kommen durch', () => {
+  it('das Alien ist für das Haus taub, bis es wieder greift; nur was es selbst tut, sein Spiel, die Uhr und das Entkommen kommen durch', () => {
     regler.musik = 0;
     als('alien');
     const klingt = (tu: () => void): boolean => { const n = ktx.quellen.length; tu(); ktx.currentTime += 5; return ktx.quellen.length > n; };
-    stelle('ruf');
+    stelle(null);
     expect(klingt(() => klang.ereignis('nesteln'))).toBe(true);
     for (const stufe of ['geht', 'weg', 'kommt'] as const) {
       stelle(stufe);
@@ -324,16 +349,17 @@ describe('Das Alien muss weg', () => {
     expect(klingt(() => klang.ereignis('nesteln'))).toBe(true);
   });
 
-  it('was im Haus gerade klingt, verstummt mit dem Weggehen, der Ruf nicht', () => {
+  it('was im Haus gerade klingt, verstummt mit dem Weggehen, die Panne nicht', () => {
     regler.musik = 0;
     als('alien');
     klang.ereignis('gitter');
     const arena = [...ktx.quellen];
-    klang.ereignis({ art: 'alienRuf', spiel: 'kessel' });
-    const ruf = ktx.quellen.slice(arena.length);
+    klang.ereignis({ art: 'panne', spiel: 'kessel' });
+    const panne = ktx.quellen.slice(arena.length).filter((q) => q.bis - q.von > 1);
     ktx.currentTime += 0.2; stelle('geht');
     for (const q of arena) expect(q.bis).toBeLessThanOrEqual(ktx.currentTime + 0.31);
-    for (const q of ruf) expect(q.bis).toBeGreaterThan(ktx.currentTime + 1);
+    expect(panne.length).toBeGreaterThan(0);
+    for (const q of panne) expect(q.bis).toBeGreaterThan(ktx.currentTime + 1);
   });
 
   it('die Menschen hören alles weiter', () => {

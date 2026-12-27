@@ -27,8 +27,8 @@ describe('Anleitung', () => {
       const satz = b.querySelector('p')!.textContent!;
       expect(satz).not.toContain('schuhkarton.'); expect(satz.split(/\s+/).length, satz).toBeLessThanOrEqual(12);
     }
-    // Zuletzt, worauf es ankommt: der Weg hinaus, und dass das Alien zwischendurch wegmuss.
-    expect(bilder.at(-1)!.textContent).toMatch(rolle === 'mensch' ? /Ausgang|exit/i : /Ruft dich|calls|leave/i);
+    // Zuletzt, worauf es ankommt: der Weg hinaus, und dass sich Pannen reparieren lassen.
+    expect(bilder.at(-1)!.textContent).toMatch(rolle === 'mensch' ? /Ausgang|exit/i : /Reparier|fix/i);
   });
   it('wechselt die Rolle, Escape schließt, „Kurz üben“ öffnet die Übung dieser Rolle', () => {
     const fertig = vi.fn();
@@ -55,6 +55,16 @@ describe('Übung', () => {
     expect(document.querySelectorAll('.skj-hinweis')).toHaveLength(0);
   }, 30_000);
 
+  it('Alien: die Hand folgt dem Finger, und nur ein kurzer Tipp greift', () => {
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'setTimeout', 'clearTimeout'] });
+    render(<Uebung rolle="alien" onFertig={() => undefined} />);
+    const ebene = document.querySelector('[data-aufgabe]')!, dran = (): string | null => ebene.getAttribute('data-aufgabe');
+    const bilder = (ms: number): void => { act(() => { vi.advanceTimersByTime(ms); }); };
+    expect(dran()).toBe('greifen');
+    expect([...document.querySelectorAll('.skj-knoepfe button b')].map((e) => e.textContent)).toEqual(['Schlag', 'Greifen']);
+    fireEvent.pointerDown(screen.getByRole('button', { name: /Greifen/ }), { button: 0, pointerId: 4 }); bilder(1500);
+    expect(dran()).toBe('glas');
+  });
   it('ein zweiter Finger auf Springen lässt den Stick des ersten stehen', () => {
     vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
     render(<Uebung rolle="mensch" onFertig={() => undefined} />);
@@ -142,8 +152,13 @@ describe('Lesbar und zu treffen', () => {
   it('kein Knopf wird irgendwo kleiner als 56 px gemacht', () => {
     for (const [, wo, was] of jagd.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
       if (!/button|skj-(?:klein|gross|tun|springen|schlag|uebersicht)\b(?!.*(?:svg|\.skj-bild| b| i| small|::))/.test(wo!)) continue;
-      if (/button[^,]* \S/.test(wo!.trim())) continue;
+      // Die Plaketten sind mit Absicht schmal; getroffen wird die ganze Zeile, siehe unten.
+      if (/button[^,]* \S/.test(wo!.trim()) || /skj-pannen/.test(wo!)) continue;
       for (const [, px] of was!.matchAll(/(?:^|;|\s)(?:min-)?(?:height|width):\s*(\d+)px/g)) expect(Number(px), wo!.trim()).toBeGreaterThanOrEqual(56);
     }
+  });
+  it('eine Plakette ist schmal, aber zu treffen: Die Fläche um ihren Knopf ist 44 px hoch und reicht über den ganzen Satz', () => {
+    const hoehe = /\.skj-pannen button[^{]*\{ min-height: (\d+)px/.exec(jagd)![1], [, oben, , unten, links] = /\.skj-pannen button::after \{[^}]*inset: -(\d+)px -(\d+)px -(\d+)px -(\d+)em/.exec(jagd)!;
+    expect(Number(hoehe) + Number(oben) + Number(unten)).toBeGreaterThanOrEqual(44); expect(Number(links)).toBeGreaterThanOrEqual(8);
   });
 });

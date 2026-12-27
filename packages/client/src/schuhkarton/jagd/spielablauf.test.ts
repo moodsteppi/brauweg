@@ -1,12 +1,12 @@
 // @vitest-environment node
-/** Der Spielablauf gegen den echten Regelkern, vor allem das Weggehen und Wiederkommen des Alien (Regelwerk 8a). */
+/** Der Spielablauf gegen den echten Regelkern, vor allem das Weggehen und Wiederkommen des Alien. */
 import { describe, expect, it } from 'vitest';
 
-import { HANDSTART } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
-import type { Aktion, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { DT } from '@brauweg/schuhkarton-kern/jagd/werte';
+import type { Aktion, Punkt, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { ALIEN, DT, SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { ortVon, Spielablauf, type Ablaufbild } from './spielablauf';
 
@@ -28,66 +28,120 @@ function spiele(sitz: 0 | 1) {
   };
 }
 
-describe('Das Alien geht weg', () => {
+type Spiel = ReturnType<typeof spiele>;
+const stufe = (s: Spiel): string | undefined => s.r.welt.alien.pflicht?.stufe;
+/** Der Anpfiff ist vorbei, das Alien steht mitten im Wohnzimmer. */
+function imWohnzimmer(sitz: 0 | 1 = 0, hand: Punkt = { x: 27, z: 34 }): Spiel {
+  const s = spiele(sitz);
+  s.bis(() => stufe(s) === undefined);
+  Object.assign(s.r.welt.alien, { hand: { ...hand, y: ALIEN.schweben }, handZiel: { ...hand } });
+  for (let i = 0; i < 6; i++) s.takt();
+  s.gesendet.length = 0;
+  return s;
+}
+const stell = (s: Spiel, p: Punkt): void => { Object.assign(s.r.welt.menschen[0]!, neueLauffigur({ ...p, y: 0 }, 0)); };
+
+describe('Das Alien repariert', () => {
   it('zeigt danach nie eine Figur, wo sie vorher stand, und die Hand liegt, wo der Server sie hat', () => {
-    const s = spiele(0), m = s.r.welt.menschen[0]!, stufe = () => s.r.welt.alien.pflicht?.stufe;
-    // Am Anfang ist es schon fort. Hier geht es ums Weggehen, also um den ersten Ruf danach. Die Figur steht im Licht seiner Hand.
-    s.bis(() => stufe() === undefined);
-    s.bis(() => stufe() === 'ruf');
-    Object.assign(m, neueLauffigur({ x: HANDSTART.x + 3, y: 0, z: HANDSTART.z - 2 }, 0));
-    s.a.fuehre({ x: HANDSTART.x - 3, z: HANDSTART.z }, true);
+    const s = imWohnzimmer(), m = s.r.welt.menschen[0]!, dort = STATIONEN.fliege;
+    stell(s, { x: 30, z: 32 });
+    s.a.fuehre({ x: 24, z: 34 });
     s.takt();
     expect(s.a.handFrei).toBe(true);
-    s.bilder.length = 0;
-    s.bis(() => stufe() === 'geht');
+    s.r.welt.alien.pannen = [{ spiel: 'fliege', seit: s.r.welt.zeit }];
     s.takt();
-    // In dem Moment, in dem es aufsteht, ist nichts mehr da, auch nichts aus dem Verlauf.
+    s.a.repariere('fliege');
+    expect(s.gesendet.at(-1)).toEqual({ art: 'reparieren', spiel: 'fliege' });
+    s.bilder.length = 0;
+    s.takt(); s.takt();
+    // In dem Moment, in dem es losgeht, ist nichts mehr da, auch nichts aus dem Verlauf.
     s.bilder.splice(0, s.bilder.findIndex((b) => b.fort));
     expect(s.bilder.every((b) => b.fort && b.neu.menschen.length === 0 && b.von.menschen.length === 0 && b.hand === null)).toBe(true);
     expect(s.bilder.filter((b) => b.frisch)).toHaveLength(1);
 
     expect(s.a.handFrei).toBe(false);
     s.gesendet.length = 0;
-    s.a.fuehre({ x: 3, z: 3 }, true);
+    s.a.fuehre({ x: 3, z: 3 }); s.a.greife({ x: 3, z: 3 }); s.a.schlage(); s.a.repariere('fliege');
     s.takt();
     expect(s.gesendet).toEqual([]);
 
-    Object.assign(m, neueLauffigur({ x: HANDSTART.x + 2, y: 0, z: HANDSTART.z - 4 }, 0));
-    s.bis(() => stufe() === 'kommt');
+    s.bis(() => stufe(s) === 'kommt');
     s.takt();
     expect(s.a.handFrei).toBe(false);
-    s.bis(() => stufe() === undefined);
+    stell(s, { x: dort.x + 2, z: dort.z + 1 });
+    s.bis(() => stufe(s) === undefined);
     for (let i = 0; i < 10; i++) s.takt();
     s.bilder.splice(0, s.bilder.map((b) => b.fort).lastIndexOf(true) + 1);
     expect(s.bilder.filter((b) => b.frisch)).toHaveLength(1);
     expect(s.bilder[0]!.frisch).toBe(true);
     for (const b of s.bilder) {
-      expect(ortVon(b.von, b.bis, b.t, m.id)!.x).toBeCloseTo(HANDSTART.x + 2, 1);
-      expect(b.hand!.x).toBeCloseTo(HANDSTART.x, 1);
-      expect(b.hand!.z).toBeCloseTo(HANDSTART.z, 1);
+      expect(ortVon(b.von, b.bis, b.t, m.id)!.x).toBeCloseTo(dort.x + 2, 1);
+      expect(Math.hypot(b.hand!.x - dort.x, b.hand!.z - dort.z)).toBeLessThan(0.1);
     }
     // Das alte Ziel von vor dem Weggehen darf die Hand nicht wieder holen.
     expect(s.gesendet.filter((x) => x.art === 'hand')).toEqual([]);
   });
 
-  it('Züge im Minispiel gehen nur in `weg` hinaus und zählen je Pflicht von vorn', () => {
-    const s = spiele(0), stufe = () => s.r.welt.alien.pflicht?.stufe;
-    s.bis(() => stufe() === 'geht'); s.takt();
-    s.a.spielzug({ art: 'tipp' } as never);
-    expect(s.gesendet).toEqual([]);
-    s.bis(() => stufe() === 'weg'); s.takt();
-    s.a.spielzug({ art: 'tipp' } as never); s.a.spielzug({ art: 'tipp' } as never);
-    expect(s.gesendet.map((a) => (a.art === 'spiel' ? a.nr : 0))).toEqual([1, 2]);
+  it('Züge im Minispiel gehen nur in `weg` hinaus und zählen je Reparatur von vorn', () => {
+    const s = imWohnzimmer();
+    for (let mal = 0; mal < 2; mal++) {
+      s.r.welt.alien.pannen = [{ spiel: 'kabel', seit: s.r.welt.zeit }]; s.takt();
+      s.a.repariere('kabel'); s.takt();
+      expect(stufe(s)).toBe('geht');
+      s.gesendet.length = 0;
+      s.a.spielzug({ art: 'tipp' } as never);
+      expect(s.gesendet).toEqual([]);
+      s.bis(() => stufe(s) === 'weg'); s.takt();
+      s.a.spielzug({ art: 'tipp' } as never); s.a.spielzug({ art: 'tipp' } as never);
+      expect(s.gesendet.map((a) => (a.art === 'spiel' ? a.nr : 0))).toEqual([1, 2]);
+      s.bis(() => stufe(s) === undefined); s.takt();
+    }
   });
 
   it('für den Menschen läuft alles weiter', () => {
-    const s = spiele(1), stufe = () => s.r.welt.alien.pflicht?.stufe;
-    s.bis(() => stufe() === 'ruf');
+    const s = imWohnzimmer(1);
+    s.r.welt.alien.pannen = [{ spiel: 'kabel', seit: s.r.welt.zeit }];
+    s.r.handeln(0, { art: 'reparieren', spiel: 'kabel' });
     s.bilder.length = 0;
-    s.bis(() => stufe() === 'weg');
+    s.bis(() => stufe(s) === 'weg');
     expect(s.bilder.some((x) => x.fort)).toBe(false);
     expect(s.bilder.some((x) => x.frisch)).toBe(false);
     expect(s.takt().eigen).not.toBeNull();
+  });
+});
+
+describe('Greifen und schlagen', () => {
+  it('je Tipp genau ein Griff, dorthin, wo getippt wurde; Ziehen schickt nie einen', () => {
+    const s = imWohnzimmer();
+    for (let i = 0; i < 20; i++) { s.a.fuehre({ x: 27 + i * 0.1, z: 34 }); s.takt(); }
+    expect(new Set(s.gesendet.map((a) => a.art))).toEqual(new Set(['hand']));
+    s.gesendet.length = 0;
+    s.a.greife({ x: 29.123, z: 35 });
+    for (let i = 0; i < 20; i++) s.takt();
+    expect(s.gesendet).toEqual([{ art: 'greifen', x: 29.12, z: 35 }]);
+  });
+  it('ein Tipp auf einen Menschen fängt ihn, der nächste stellt ihn dort ab', () => {
+    const s = imWohnzimmer(), { alien } = s.r.welt;
+    stell(s, { x: 29, z: 35 }); s.takt();
+    s.a.greife({ x: 29, z: 35 });
+    s.bis(() => alien.traegt !== null); s.takt();
+    expect(s.a.haeltEtwas).toBe(true);
+    for (let i = 0; i < 6; i++) s.takt();
+    s.a.greife({ x: 25, z: 30 });
+    s.bis(() => alien.traegt === null);
+    const m = s.r.welt.menschen[0]!;
+    expect(Math.hypot(m.x - 25, m.z - 30)).toBeLessThan(1);
+    expect(s.gesendet.filter((a) => a.art === 'greifen')).toHaveLength(2);
+  });
+  it('die Hand auf dem Schirm steht beim Zuschlagen still und bleibt beim Server', () => {
+    const s = imWohnzimmer(), { alien } = s.r.welt;
+    s.a.fuehre({ x: 27, z: 34 }); for (let i = 0; i < 6; i++) s.takt();
+    s.a.schlage();
+    s.a.fuehre({ x: 31, z: 40 });
+    s.bilder.length = 0;
+    for (let i = 0; i < Math.floor(SCHLAG.anlauf / DT); i++) s.takt();
+    for (const b of s.bilder) expect(Math.hypot(b.hand!.x - alien.hand.x, b.hand!.z - alien.hand.z)).toBeLessThan(0.3);
+    expect(s.gesendet.filter((a) => a.art === 'schlag')).toHaveLength(1);
   });
 });
 
@@ -110,6 +164,20 @@ describe('Eingaben', () => {
     expect(m.vy).toBe(0);
   });
 
+  it('vom Schlag umgeworfen: Die eigene Figur fliegt und liegt wie beim Server, und erst danach läuft sie wieder', () => {
+    const s = imWohnzimmer(1), m = s.r.welt.menschen[0]!, { alien } = s.r.welt;
+    stell(s, { x: 29, z: 34 });
+    for (let i = 0; i < 10; i++) s.takt();
+    s.a.richtung = () => ({ x: 1, z: 0 });
+    s.r.handeln(0, { art: 'schlag' });
+    s.bis(() => m.liegt > 0 && !alien.schlag);
+    s.takt();
+    for (let i = 0; i < 60; i++) {
+      const { eigen } = s.takt(), daneben = Math.hypot(eigen!.x - m.x, eigen!.y - m.y, eigen!.z - m.z);
+      expect(daneben, `${i} Takte danach`).toBeLessThan(0.5);
+    }
+    expect(m.liegt).toBe(0); expect(m.tempo).toBeGreaterThan(1);
+  });
   it('eine neue Runde beginnt mit leerem Verlauf', () => {
     const s = spiele(1);
     for (let i = 0; i < 60; i++) s.takt();

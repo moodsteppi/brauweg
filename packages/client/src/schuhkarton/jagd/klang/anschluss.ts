@@ -9,6 +9,7 @@
  *
  * Alles Hörbare steht in der Sicht dieses Geräts; mehr als sein Bildschirm darf auch der Lautsprecher nicht verraten.
  */
+import { STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { EreignisSicht, MenschSicht, Rolle, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { SchuhkartonKlang, type Pult } from '../../klang';
 import { klangJagd, type JagdKlang, type JagdLage } from '../klang';
@@ -19,6 +20,9 @@ import type { Ohr, Ort } from './richtung';
 const TAKT_MS = 50;
 /** Abstand der Hand in der Ebene (m): Ab `nah` ist die Gefahr voll da, ab `fern` keine mehr. */
 const HAND = { nah: 1.5, fern: 8 } as const;
+
+/** So lange klingt `panne_kessel` allein (s). */
+const KESSELBEGINN = 1.4;
 
 const eigene = (s: Sicht): MenschSicht | undefined => s.menschen.find((m) => m.id === s.ich.mensch);
 
@@ -43,6 +47,9 @@ export function ortZu(e: EreignisSicht, s: Sicht | null): Ort | undefined {
 /** Was gerade andauert. Jedes Bild gerufen, reihen sich die Klänge von selbst aneinander. */
 export function dauerklaenge(s: Sicht, vorher: Sicht | null): { name: Klangname; ort: Ort }[] {
   const rufe: { name: Klangname; ort: Ort }[] = [];
+  // Den Anfang macht das Ereignis, und der pfeift eine Weile allein.
+  const kessel = s.alien.pannen.find((p) => p.spiel === 'kessel');
+  if (kessel && s.zeit - kessel.seit > KESSELBEGINN) rufe.push({ name: 'kessel_pfeift', ort: STATIONEN.kessel });
   for (const m of s.menschen) {
     if (m.zustand === 'knackt') rufe.push({ name: 'nesteln', ort: m });
     if (m.zustand === 'befreit') rufe.push({ name: 'aufschrauben', ort: m });
@@ -64,6 +71,8 @@ export function ohrAus(s: Sicht, kamera?: Ohr): Ohr | undefined {
 
 export interface Jagdquelle {
   beiEreignis(f: (e: EreignisSicht) => void): () => void;
+  /** Meldet jeden Fuß, den das Alien im Bild aufsetzt. Fehlt, wo es kein Bild gibt. */
+  beiAlienschritt?(f: (ort: Ort, staerke: number) => void): () => void;
   readonly ablauf: { readonly sicht: Sicht | null };
 }
 export interface Anschlusswahl {
@@ -102,6 +111,7 @@ export function verbindeJagdKlang(netz: Jagdquelle, rolle: Rolle, wahl: Anschlus
     sieh();
     klang?.ereignis(e, ortZu(e, netz.ablauf.sicht));
   });
+  const abSchritt = netz.beiAlienschritt?.((ort, staerke) => klang?.schritt(ort, staerke));
   const uhr = setInterval(sieh, TAKT_MS);
-  return () => { clearInterval(uhr); abNetz(); abPult(); geraet.entsorgen(); };
+  return () => { clearInterval(uhr); abNetz(); abSchritt?.(); abPult(); geraet.entsorgen(); };
 }

@@ -2,10 +2,10 @@
  * Eine neue Welt anlegen und die Handgriffe, die mehrere Regelteile brauchen. Was hier steht, soll kein Regelteil noch einmal
  * selbst schreiben.
  */
-import { DINGE, DURCHGAENGE, GLAESER, HANDSTART, KAESTEN, STARTPLAETZE, istVerdeckt } from './arena.js';
+import { DINGE, DURCHGAENGE, GLAESER, KAESTEN, STARTPLAETZE, STATIONEN, WAENDE, istVerdeckt } from './arena.js';
 import { fallenLassen, neueLauffigur } from './bewegung.js';
-import type { Kontext, Mensch, Menschenzahl, MenschId, Punkt3, Sitz, Welt } from './typen.js';
-import { MENSCH, RUNDE, SPUR, zahlenFuer } from './werte.js';
+import type { Kontext, Mensch, Menschenzahl, MenschId, Punkt, Punkt3, Sitz, Welt } from './typen.js';
+import { ALIEN, MENSCH, RUNDE, SCHLAG, SPUR, zahlenFuer } from './werte.js';
 
 export function neueWelt(sitze: readonly Sitz[]): Welt {
   const { riegel, kastenRiegel, schluessel } = zahlenFuer(sitze.filter((s) => s.rolle === 'mensch').length as Menschenzahl);
@@ -20,8 +20,9 @@ export function neueWelt(sitze: readonly Sitz[]): Welt {
     }])),
     alien: {
       sitz: sitze.find((s) => s.rolle === 'alien')!.nr,
-      hand: { ...HANDSTART }, handZiel: { x: HANDSTART.x, z: HANDSTART.z }, greift: false, anlauf: null, traegt: null,
-      haelt: null, griffPause: 0, fehlgriffBis: 0, wehtBis: 0, pflicht: null,
+      // Wo es wirklich beginnt, entscheidet pflicht.ts: Beim Anpfiff ist es am Reparieren.
+      hand: { ...STATIONEN.fliege, y: ALIEN.schweben }, handZiel: { ...STATIONEN.fliege }, griff: null, ablage: null, anlauf: null, traegt: null,
+      haelt: null, schlag: null, griffPause: 0, schlagPause: 0, fehlgriffBis: 0, wehtBis: 0, schlagBis: 0, pannen: [], pflicht: null,
     },
     glaeser: GLAESER.map((g) => ({ nr: g.nr, x: g.x, z: g.z, insassen: [], befreier: [], fortschritt: 0 })),
     // Welcher Ausgang diese Runde vernagelt ist, würfelt durchgang.ts.
@@ -30,6 +31,8 @@ export function neueWelt(sitze: readonly Sitz[]): Welt {
     kaesten: KAESTEN.map((x) => ({ nr: x.nr, zustand: 'zu', riegel: kastenRiegel, auf: 0, fortschritt: 0, knackt: [] })),
     schluessel: { da: 0, noetig: schluessel },
     dinge: DINGE.map((d) => ({ nr: d.nr, x: d.x, z: d.z, lage: 'steht', von: { x: d.x, z: d.z }, seit: 0 })),
+    waende: WAENDE.map(() => 0),
+    krater: [],
     spuren: Array.from({ length: SPUR.plaetze }, () => null),
     ergebnis: null,
   };
@@ -40,7 +43,8 @@ export const menschAnSitz = (welt: Welt, sitz: number): Mensch | undefined => we
 
 /** Stellt fest, ob den Menschen gerade ein Ding oder der Boden verbirgt. Dann sieht ihn das Alien nicht und greift ihn nicht. */
 export function deckungPruefen(welt: Welt, f: Mensch): void {
-  if (!istVerdeckt(f.x, f.y, f.z, welt.dinge)) f.deckungSeit = null;
+  // Wer von der Schockwelle umgeworfen daliegt, den verbirgt nichts, auch wenn er unter einen Tisch rutscht.
+  if (f.liegt > 0 || !istVerdeckt(f.x, f.y, f.z, welt.dinge)) f.deckungSeit = null;
   else f.deckungSeit ??= welt.zeit;
   f.verdeckt = f.deckungSeit !== null && (f.y < -0.5 || welt.zeit - f.deckungSeit >= MENSCH.untertauchen - 1e-6);
 }
@@ -60,6 +64,17 @@ export function versetze(f: Mensch, ort: Punkt3): void {
   loesen(f);
   const { sprungUnten } = f;
   Object.assign(f, neueLauffigur(ort, f.winkel), { sprungUnten });
+}
+
+/** Eine Schockwelle von `ort`: Sie fliegt davon weg und bleibt einen Augenblick liegen. `naehe`: 1 dicht daran, 0 am Rand. */
+export function wirfUm(f: Mensch, ort: Punkt, naehe: number): void {
+  loesen(f);
+  const dx = f.x - ort.x, dz = f.z - ort.z, d = Math.hypot(dx, dz), { nah, fern, hoch } = SCHLAG.wurf, tempo = fern + (nah - fern) * naehe;
+  // Genau darunter gibt es kein Weg-davon; dann nach vorn.
+  Object.assign(f, {
+    vx: d > 1e-3 ? (dx / d) * tempo : 0, vz: d > 1e-3 ? (dz / d) * tempo : tempo, vy: hoch, amBoden: false, nachsicht: 0, sprungWunsch: 0, absprungY: f.y, kanteBis: f.y,
+    liegt: SCHLAG.liegen, zustand: 'geworfen',
+  });
 }
 
 /** Im Garten. Zählt ab jetzt für den Sieg; den Schluss daraus zieht wertung.ts. */

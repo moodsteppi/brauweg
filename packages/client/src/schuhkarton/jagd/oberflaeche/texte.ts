@@ -1,4 +1,6 @@
 /** Aus Werten werden Sätze. Alles mit zusammengesetztem Schlüssel steht hier, damit die Bauteile nur Wörter bekommen. */
+import type { SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+
 import { t } from '../../../i18n';
 import { tf, tn } from '../../../i18n/einsetzen';
 import type { Hinweis } from './hinweis';
@@ -6,6 +8,8 @@ import type { Andere, Ziel } from './lage';
 import type { TatArt } from './tun';
 
 export const tatName = (art: TatArt): string => t(`schuhkarton.jagd.tat.${art}`);
+/** Was die Panne das Alien kostet. */
+export const pannenSatz = (spiel: SpielArt): string => t(`schuhkarton.jagd.panne.${spiel}`);
 export const hinweisSatz = (h: Hinweis): string => tf(`schuhkarton.jagd.hinweis.${h.text}`, { n: h.n ?? 0 });
 export const uhrzeit = (sekunden: number): string => `${Math.floor(sekunden / 60)}:${String(sekunden % 60).padStart(2, '0')}`;
 export const lebenSatz = (n: number): string => tn('schuhkarton.jagd.leben', n);

@@ -2,10 +2,11 @@
  * Die zwei Kameras der Fangjagd. Nur Rechnen: kein three.js, kein Browser, damit jede Regel hier geprüft werden kann.
  *
  * Mensch: schräg von hinten und frei drehbar, sie schwenkt beim Laufen sanft nach. Wände halten sie nicht auf: Was zwischen ihr und
- * der Figur steht, nimmt `freiblick.ts` weg. Im Schuhkarton stünde sie sonst ständig an einer Wand und kröche der Figur in den Nacken.
- * Alien: folgt der Hand; wie breit ihr Bild ist, hängt am Seitenverhältnis. Herausgezoomt zeigt sie das ganze Haus.
+ * der Figur steht, nimmt `freiblick.ts` weg. Im kleinen Haus stünde sie sonst ständig an einer Wand und kröche der Figur in den Nacken.
+ * Alien: folgt der Hand; wie breit ihr Bild ist, hängt am Seitenverhältnis. Herausgezoomt zeigt sie alle vier Zimmer.
+ * Wackeln: Erschütterungen legen sich über beide.
  */
-import { dingFlaeche, FEST, flaecheUnter, INNEN, klemme, liegtUeber, TISCH, WAENDE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { dingFlaeche, FEST, INNEN, klemme, liegtUeber, obersteFlaeche } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { DingStand, Flaeche, Punkt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { MENSCH } from '@brauweg/schuhkarton-kern/jagd/werte';
 
@@ -40,11 +41,12 @@ const ABSTAND = 4.3;
 /** Hochkant ist das Bild schmal; aus größerer Entfernung sieht man links und rechts genug. */
 const ABSTAND_HOCHKANT = 5.4;
 const AUGE = 1.1;
-const NEIGUNG = 0.46;
+/** Flach genug, dass der Boden vor der Figur und darüber noch ein Stück vom Alien im Bild ist. Steiler sähe man nur seine Füße. */
+const NEIGUNG = 0.33;
 /** Hochkant ist über und unter der Figur viel Platz: steiler, damit der Boden ihn füllt und nicht die Wand. */
-const NEIGUNG_HOCHKANT = 0.64;
+const NEIGUNG_HOCHKANT = 0.5;
 /** Gegen diese Lage zählt das senkrechte Wischen: hinab fast senkrecht, hinauf bis knapp über den Fußboden. */
-const WISCHEN_VON = -0.55, WISCHEN_BIS = 0.7;
+const WISCHEN_VON = -0.62, WISCHEN_BIS = 0.85;
 const JE_PX = 0.0058;
 /** Nach dem Wischen bleibt der Blick erst einmal, wo man ihn hingestellt hat. */
 const RUHE = 0.9;
@@ -102,24 +104,76 @@ export class Menschkamera {
       b.y = naehere(b.y, soll.y, 9, dt);
     }
     const auge = this.blick!, l = ABSTAND + (ABSTAND_HOCHKANT - ABSTAND) * hoch;
-    const neigung = klemme(NEIGUNG + (NEIGUNG_HOCHKANT - NEIGUNG) * hoch + this.gewischt, -0.1, 1.3), r = richtungAus(this.gier, neigung);
+    const neigung = NEIGUNG + (NEIGUNG_HOCHKANT - NEIGUNG) * hoch + this.gewischt, r = richtungAus(this.gier, neigung);
     const ort = { x: auge.x - r.x * l, y: Math.max(LUFT, auge.y - r.y * l), z: auge.z - r.z * l };
     const oeffnung = klemme((2 * Math.atan(Math.tan((MINDESTBREITE * GRAD) / 2) / seiten)) / GRAD, OEFFNUNG, OEFFNUNG_HOECHSTENS);
     return {
-      ort, gier: this.gier, oeffnung,
-      neigung: Math.atan2(ort.y - auge.y, Math.hypot(auge.x - ort.x, auge.z - ort.z)),
+      // Steht sie schon dicht über den Dielen, schaut sie trotzdem weiter hinauf: Das Alien ist elf Meter hoch.
+      ort, gier: this.gier, neigung, oeffnung,
       figurZeigen: Math.hypot(ort.x - f.x, ort.y - f.y - 0.6, ort.z - f.z) > FIGUR_VERBERGEN,
     };
   }
 }
+
+// ---------------------------------------------------------------- Wackeln
+
+/** Weiches Rauschen von −1 bis 1. Anders als ein Sinus wiederholt es sich nicht, und das Auge erkennt keinen Takt darin. */
+function rauschen(t: number, reihe: number): number {
+  const wert = (n: number): number => { const s = Math.sin(n * 127.1 + reihe * 311.7) * 43758.5453; return (s - Math.floor(s)) * 2 - 1; };
+  const n = Math.floor(t), f = t - n;
+  return wert(n) + (wert(n + 1) - wert(n)) * f * f * (3 - 2 * f);
+}
+
+/** Ausschlag bei voller Kraft, als Anteil der Bildhöhe; das Kippen in Bogenmaß. */
+const AUSSCHLAG = { seite: 0.045, hoch: 0.055, kippen: 0.05, ruck: 0.07 } as const;
+/** So viele Stöße je Sekunde stecken im Rauschen, und so viel Kraft verliert es je Sekunde. */
+const ZITTERN = 17, ABKLINGEN = 1.7;
+/** Wer am Gerät weniger Bewegung eingestellt hat, spürt nur diesen Teil. */
+const WENIGER = 0.15;
+
+export interface Wackelbild { gier: number; neigung: number; kippen: number }
+/**
+ * Erschütterung der Kamera. Jeder Stoß lädt eine Kraft auf, die gleichmäßig abfließt; zu sehen ist ihr Quadrat: Ein schwacher Stoß ist
+ * kaum zu merken, ein starker reißt am Bild, und das Ende läuft weich aus. Dazu ein Ruck nach unten, damit man den Schlag spürt, bevor es
+ * zittert. Gerechnet in Anteilen des Bilds: So wackelt es für beide Rollen gleich stark, ob die Kamera drei Meter weg steht oder fünfzig.
+ */
+export class Wackeln {
+  private kraft = 0;
+  private ruck = 0;
+  private uhr = 0;
+  private readonly mass: number;
+  constructor(ruhig = false) { this.mass = ruhig ? WENIGER : 1; }
+
+  /** `staerke` 0 bis 1. Mehrere Stöße zugleich werden nicht beliebig stark. */
+  stoss(staerke: number): void {
+    const s = klemme(staerke, 0, 1);
+    this.kraft = Math.min(1, Math.max(this.kraft, s) + 0.3 * Math.min(this.kraft, s));
+    this.ruck = Math.max(this.ruck, s * s);
+  }
+  neu(): void { this.kraft = this.ruck = 0; }
+
+  bild(dt: number): Wackelbild {
+    this.uhr += dt;
+    this.kraft = Math.max(0, this.kraft - ABKLINGEN * dt);
+    this.ruck *= Math.exp(-13 * dt);
+    const k = this.kraft * this.kraft * this.mass, t = this.uhr * ZITTERN;
+    return {
+      gier: k * AUSSCHLAG.seite * rauschen(t, 1),
+      neigung: k * AUSSCHLAG.hoch * rauschen(t, 2) - this.ruck * AUSSCHLAG.ruck * this.mass,
+      kippen: k * AUSSCHLAG.kippen * rauschen(t * 0.8, 3),
+    };
+  }
+}
+/** Wie viel von einem Stoß aus dieser Entfernung noch ankommt: in der Nähe alles, ab `weit` nichts. */
+export const ausDerFerne = (entfernung: number, nah: number, weit: number): number => klemme((weit - entfernung) / (weit - nah), 0, 1);
 
 // ---------------------------------------------------------------- Alien
 
 const ALIEN_NEIGUNG = 0.98;
 /** Eng und dafür weit weg: Die Hand ist fünf Meter hoch und füllte aus der Nähe das halbe Bild. */
 const ALIEN_OEFFNUNG = 22;
-/** So viele Meter ist das Bild breit. Hochkant weniger, sonst wären die Figuren kaum größer als ein Reiskorn. */
-export const bildbreite = (seiten: number): number => klemme(9 + 4.2 * seiten, 11.5, 18);
+/** So viele Meter ist das Bild breit: quer der ganze Lichtkreis. Hochkant weniger, sonst wären die Figuren kaum größer als ein Reiskorn. */
+export const bildbreite = (seiten: number): number => klemme(11 + 5 * seiten, 13.5, 22);
 /** Auf dieser Höhe gilt die Breite: Möbelhöhe, dort wird am meisten gegriffen. */
 const ZIELHOEHE = 0.8;
 /** So hoch wie die abgeschnittenen Wände, und etwas Garten darüber. */
@@ -129,59 +183,50 @@ const RUHEFELD = 0.42;
 /** Senkrecht nach oben enger als nach unten: Die Hand schwebt über der Stelle, auf die sie zeigt, und soll mit ins Bild. */
 const RUHE_OBEN = 0.2, RUHE_UNTEN = 0.5;
 const HALB = Math.tan((ALIEN_OEFFNUNG * Math.PI) / 360);
-/** Weiter weg steht sie auch in der Übersicht nicht, sonst stünde sie hinter der Zimmerwand. Hochkant geht dafür das Bild weiter auf. */
-const WEITWEG = 60;
+/** Weiter weg steht sie auch in der Übersicht nicht; hochkant geht dafür das Bild etwas weiter auf. */
+const WEITWEG = 130;
+/** Hochkant schaut die Übersicht steiler hinab: So wird das Haus im hohen Bild größer, und über dem Garten steht kein leerer Himmel. */
+const STEIL = 1.28;
 const MITTE = { x: (INNEN.x0 + INNEN.x1) / 2, z: (INNEN.z0 + INNEN.z1) / 2 } as const;
 /** Darauf schaut die Übersicht, und so viel Luft bleibt ringsum. */
 const UEBERSICHT_Z = MITTE.z + 1.1, RAND = 1.03;
 
-/** Ab diesem Abstand zu ihrem Ziel gilt sie als unterwegs; die letzten Zentimeter schleicht sie nur noch hinein. */
-const FAEHRT = 0.25;
-
 export class Alienkamera {
   uebersicht = false;
-  /** Zieht sie der Hand gerade nach? In der Übersicht steht sie. */
-  faehrt = false;
   private x: number = MITTE.x;
   private z: number = MITTE.z;
   private weite = 0;
   private gestellt = false;
 
-  private haelt = false;
-
-  neu(): void { this.gestellt = this.haelt = this.faehrt = false; this.uebersicht = false; this.weite = 0; }
-  /**
-   * Bleibt stehen, bis die Hand wieder in ihrem Bild ist. Nach der Rückkehr liegt sie über der Hausmitte, geschaut hat man aber
-   * zuletzt woandershin.
-   */
-  halte(): void { this.haelt = this.gestellt; }
+  neu(): void { this.gestellt = false; this.uebersicht = false; this.weite = 0; }
+  /** Steht im nächsten Bild sofort bei der Hand: Nach einer Reparatur ist die an der Station, oft drei Zimmer weiter. */
+  springe(): void { this.gestellt = false; }
 
   bild(dt: number, hand: Punkt, seiten: number): Kameralage {
     const breit = bildbreite(seiten), hoch = breit / seiten, s = Math.sin(ALIEN_NEIGUNG), c = Math.cos(ALIEN_NEIGUNG);
     const halbB = (breit / 2) * RUHEFELD, halbT = hoch / 2 / s;
+    if (!this.gestellt) { this.x = hand.x; this.z = hand.z; }
     let x = klemme(this.x, hand.x - halbB, hand.x + halbB), z = klemme(this.z, hand.z - halbT * RUHE_UNTEN, hand.z + halbT * RUHE_OBEN);
-    if (this.haelt && x === this.x && z === this.z) this.haelt = false;
-    if (this.haelt) { x = this.x; z = this.z; }
     // Der Rand hält sie an: Ein Streifen Garten bleibt sichtbar, mehr nicht.
     x = zwischen(x, INNEN.x0 - 0.8 + breit / 2, INNEN.x1 + 0.8 - breit / 2);
     z = zwischen(z, INNEN.z0 - bisZumRand(hoch, OBERKANTE + 1.2, 1), INNEN.z1 + 0.6 - bisZumRand(hoch, 0, -1));
-    this.faehrt = this.gestellt && !this.uebersicht && Math.hypot(x - this.x, z - this.z) > FAEHRT;
     const folge = this.gestellt ? 3.2 : Infinity;
     this.x = folge === Infinity ? x : naehere(this.x, x, folge, dt);
     this.z = folge === Infinity ? z : naehere(this.z, z, folge, dt);
     this.gestellt = true;
     this.weite = naehere(this.weite, this.uebersicht ? 1 : 0, 6, dt);
 
-    const w = this.weite, breitAlles = INNEN.x1 - INNEN.x0 + 2, hochAlles = (INNEN.z1 - INNEN.z0 + 2.6) * s + OBERKANTE * c;
+    const w = this.weite, steil = ALIEN_NEIGUNG + (STEIL - ALIEN_NEIGUNG) * hochkant(seiten), neigung = ALIEN_NEIGUNG + (steil - ALIEN_NEIGUNG) * w;
+    const breitAlles = INNEN.x1 - INNEN.x0 + 2, hochAlles = (INNEN.z1 - INNEN.z0 + 2.6) * Math.sin(steil) + OBERKANTE * Math.cos(steil);
     const nah = breit / (2 * HALB * seiten), alles = Math.max(breitAlles / seiten, hochAlles), fern = klemme(alles / (2 * HALB) + 2, nah, WEITWEG);
-    const d = nah + (fern - nah) * w, halb = HALB + (Math.max(HALB, oeffnungFuer(fern, seiten)) - HALB) * w;
+    const d = nah + (fern - nah) * w, halb = HALB + (Math.max(HALB, oeffnungFuer(fern, seiten, steil)) - HALB) * w;
     const zx = this.x + (MITTE.x - this.x) * w, zz = this.z + (UEBERSICHT_Z - this.z) * w;
-    return { ort: { x: zx, y: ZIELHOEHE + d * s, z: zz + d * c }, gier: Math.PI, neigung: ALIEN_NEIGUNG, oeffnung: Math.atan(halb) / (GRAD / 2) };
+    return { ort: { x: zx, y: ZIELHOEHE + d * Math.sin(neigung), z: zz + d * Math.cos(neigung) }, gier: Math.PI, neigung, oeffnung: Math.atan(halb) / (GRAD / 2) };
   }
 }
 /** Die vier Ecken des Hauses, wie sie aus der Übersicht gerade noch hineinmüssen. Vorn ist es der Kamera näher und deshalb breiter. */
-function oeffnungFuer(d: number, seiten: number): number {
-  const s = Math.sin(ALIEN_NEIGUNG), c = Math.cos(ALIEN_NEIGUNG);
+function oeffnungFuer(d: number, seiten: number, neigung: number): number {
+  const s = Math.sin(neigung), c = Math.cos(neigung);
   return Math.max(...[[0, INNEN.z1], [OBERKANTE, INNEN.z0]].map(([y, z]) => {
     const auf = y! - ZIELHOEHE, vor = z! - UEBERSICHT_Z, tief = d - auf * s - vor * c;
     return (Math.max(Math.abs(auf * c - vor * s), (INNEN.x1 - INNEN.x0) / 2 / seiten) * RAND) / tief;
@@ -195,8 +240,11 @@ function bisZumRand(hoch: number, y: number, rand: 1 | -1): number {
 /** Passt der Bereich nicht hinein, gilt seine Mitte. */
 const zwischen = (w: number, a: number, b: number): number => (a > b ? (a + b) / 2 : klemme(w, a, b));
 
-/** Die Wände sind für das Alien abgeschnitten: Weder zeigt es auf ihre Oberkante, noch liegt die Hand darauf. */
-const MOEBELOBEN = FEST.filter((f) => !WAENDE.includes(f));
+/**
+ * Nur, worüber die Hand auch schwebt. Mauern und alles Hohe sind für das Alien abgeschnitten, Tischplatten hoch über den Menschen sieht es
+ * gar nicht: Darauf zeigt niemand.
+ */
+const MOEBELOBEN = FEST.filter((f) => obersteFlaeche(f.x, f.z, [f]) !== null);
 /**
  * Worauf das Alien zeigen kann: Möbel und alles, was gerade steht. Anders als beim Stoßen (`festmacher`) zählen auch Büsche und
  * Kartons, sonst griffe die Hand hinter ihnen auf den Boden. Je Gerät einmal: Gemerkt wird die Liste zum letzten Stand.
@@ -210,7 +258,7 @@ export function zeigeflaechen(): (dinge: readonly DingStand[]) => readonly Flaec
   };
 }
 /** Worüber die Hand an dieser Stelle schwebt: Tisch, Schrank oder Boden, nie eine Wand. */
-export const hoeheUnter = (p: Punkt, flaechen: readonly Flaeche[]): number => flaecheUnter(p.x, p.z, Infinity, flaechen)?.y ?? 0;
+export const hoeheUnter = (p: Punkt, flaechen: readonly Flaeche[]): number => obersteFlaeche(p.x, p.z, flaechen)?.y ?? 0;
 /**
  * Worauf ein Sehstrahl zuerst trifft, als Ort für die Hand. Wer auf den Tisch zeigt, meint den Tisch und nicht den Boden dahinter,
  * den eine einzige Ebene bei y = 0 träfe.
@@ -224,5 +272,5 @@ export function strahlAufArena(ort: Punkt3, r: Punkt3, flaechen: readonly Flaech
     const p = auf(f.y);
     if (p.t > 0 && p.t < best.t && liegtUeber(f, p.x, p.z)) best = p;
   }
-  return { x: klemme(best.x, TISCH.x0, TISCH.x1), z: klemme(best.z, TISCH.z0, TISCH.z1) };
+  return { x: klemme(best.x, INNEN.x0, INNEN.x1), z: klemme(best.z, INNEN.z0, INNEN.z1) };
 }

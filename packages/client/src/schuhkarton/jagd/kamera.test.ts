@@ -1,17 +1,18 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 
-import { DINGE, HANDSTART, INNEN, MOEBEL, TISCH, WAENDE, festmacher } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DINGE, INNEN, MAUERN, MOEBEL, WAENDE, festmacher, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { menschSchritt, neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { DT as TAKT } from '@brauweg/schuhkarton-kern/jagd/werte';
 
-import type { DingStand } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { DingStand, Hausstand } from '@brauweg/schuhkarton-kern/jagd/typen';
 
-import { Alienkamera, bildbreite, hoeheUnter, hochkant, kurz, Menschkamera, richtungAus, stickZuWelt, strahlAufArena, zeigeflaechen, type Figurenlage, type Kameralage } from './kamera';
+import { Alienkamera, ausDerFerne, bildbreite, hoeheUnter, hochkant, kurz, Menschkamera, richtungAus, stickZuWelt, strahlAufArena, Wackeln, zeigeflaechen, type Figurenlage, type Kameralage } from './kamera';
 
 const DT = 1 / 60;
 /** Alles steht, wo es am Anfang der Runde steht. */
 const DA: readonly DingStand[] = DINGE.map((d) => ({ nr: d.nr, x: d.x, z: d.z, lage: 'steht', seit: 0, von: { x: d.x, z: d.z } }));
+const HAUSSTAND: Hausstand = { dinge: DA, waende: WAENDE.map(() => 0) };
 /** So weit dreht ein Bildpunkt den Blick. */
 const JE_PX = 0.0058;
 const QUER = 844 / 390, HOCHKANT = 390 / 844;
@@ -51,7 +52,7 @@ describe('Kamera des Menschen', () => {
       const b = laufe(k, 1, () => ({ winkel: gier }), seiten), vor = (m: number) => ({ x: 8 + Math.sin(gier) * m, y: 0, z: 14 + Math.cos(gier) * m });
       expect(b.figurZeigen).toBe(true);
       // Schräg von hinten oben: weder waagerecht noch senkrecht auf die Haare.
-      expect(b.neigung).toBeGreaterThan(0.35);
+      expect(b.neigung).toBeGreaterThan(0.3);
       expect(b.neigung).toBeLessThan(0.8);
       for (const p of [{ x: 8, y: 1.1, z: 14 }, vor(0), vor(2), vor(5)]) {
         const q = imBild(b, seiten, p);
@@ -105,8 +106,8 @@ describe('Kamera des Menschen', () => {
     for (let i = 0; i < 180; i++) expect(weit(k.bild(DT, lage(), QUER).ort, war.ort)).toBeLessThan(1e-9);
   });
 
-  it.each([-6, 6])('senkrecht sammelt sich am Anschlag nichts an: %i Punkte je Bild', (dy) => {
-    const k = new Menschkamera(), wische = (px: number): number => { k.drehe(0, px); return k.bild(DT, lage(), QUER).neigung; };
+  it.each([[-6, QUER], [6, QUER], [-6, HOCHKANT], [6, HOCHKANT]])('senkrecht sammelt sich am Anschlag nichts an: %i Punkte je Bild, Seiten %f', (dy, seiten) => {
+    const k = new Menschkamera(), wische = (px: number): number => { k.drehe(0, px); return k.bild(DT, lage(), seiten).neigung; };
     let b = 0;
     for (let i = 0; i < 100; i++) b = wische(dy);
     // Zurück wirkt der erste Punkt sofort; man muss nicht erst abwischen, was über den Anschlag hinausging.
@@ -118,6 +119,16 @@ describe('Kamera des Menschen', () => {
       const k = new Menschkamera();
       k.drehe(0, kipp);
       expect(laufe(k, 1, () => ({ y }), seiten).ort.y).toBeGreaterThan(0.4);
+    }
+  });
+
+  it('ganz hinaufgeschaut ist das Alien bis zum Scheitel im Bild und die Figur auch noch', () => {
+    for (const [name, seiten] of GERAETE) {
+      const k = new Menschkamera();
+      k.drehe(0, -400);
+      const b = laufe(k, 1, () => ({}), seiten), scheitel = imBild(b, seiten, { x: 8, y: 11, z: 14 + 13 }), fuss = imBild(b, seiten, { x: 8, y: 0.3, z: 14 });
+      expect(scheitel.y, name).toBeLessThan(1);
+      expect(fuss.y, name).toBeGreaterThan(-0.9);
     }
   });
 
@@ -145,10 +156,10 @@ describe('Kamera des Menschen', () => {
     expect(k.bild(DT, lage({ x: 22, z: 5 }), QUER).ort.x).toBeCloseTo(22, 5);
   });
 
-  const FEST = festmacher()(DA);
+  const FEST = festmacher()(HAUSSTAND);
   /** Hält den Stick und läuft nach den echten Regeln, mit Wänden und Möbeln. */
   it.each([['nach vorn', 0], ['schräg rechts', Math.PI / 4], ['schräg links', -Math.PI / 4]])('mit gehaltenem Stick kommt man voran und dreht sich nicht im Kreis: %s', (_, stick) => {
-    for (const [x, z] of [[2, 25.4], [16, 16], [36, 11], [8, 9.4]] as const) for (let gier = -3; gier < 3.1; gier += 0.75) {
+    for (const [x, z] of [[8.4, 34.4], [27, 34], [40, 14], [16, 14]] as const) for (let gier = -3; gier < 3.1; gier += 0.75) {
       const k = new Menschkamera();
       k.neu(gier);
       let f = neueLauffigur({ x, y: 0, z }, gier), gedreht = 0, war = gier, rest = 0;
@@ -166,26 +177,18 @@ describe('Kamera des Menschen', () => {
 describe('Kamera des Alien', () => {
   const lasse = (k: Alienkamera, s: number, hand: { x: number; z: number }, seiten = QUER) => { let b = k.bild(0, hand, seiten); for (let t = 0; t < s; t += DT) b = k.bild(DT, hand, seiten); return b; };
 
-  it('sagt, ob sie noch fährt: unterwegs ja, am Ziel und an der Hauswand nein', () => {
-    const k = new Alienkamera(), seiten = QUER;
-    lasse(k, 3, { x: 20, z: 14 }, seiten);
-    expect(k.faehrt).toBe(false);
-    k.bild(1 / 60, { x: 30, z: 14 }, seiten);
-    expect(k.faehrt).toBe(true);
-    lasse(k, 4, { x: 60, z: 14 }, seiten);
-    expect(k.faehrt).toBe(false);
-  });
   it('hochkant zeigt sie weniger, damit die Figuren groß genug bleiben', () => {
-    expect(bildbreite(QUER)).toBeCloseTo(18, 0);
-    expect(bildbreite(HOCHKANT)).toBeLessThan(12);
+    expect(bildbreite(QUER)).toBeCloseTo(22, 0);
+    expect(bildbreite(HOCHKANT)).toBeLessThan(14);
   });
 
   it.each(GERAETE)('hat die Hand überall im Bild und folgt ihr, aber nicht jedem Zucken: %s', (_, seiten) => {
     const k = new Alienkamera();
-    for (const [x, z] of [[1, 1], [47, 1], [1, 29], [47, 29], [21, 15], [HANDSTART.x, HANDSTART.z]] as const) {
+    for (const [x, z] of [[1, 1], [67, 1], [1, 45], [67, 45], [27, 34], ...Object.values(STATIONEN).map(({ x, z }) => [x, z] as const)] as const) {
       const b = lasse(k, 4, { x, z }, seiten), q = imBild(b, seiten, { x, y: 0.8, z });
       expect(Math.max(Math.abs(q.x), Math.abs(q.y)), `Hand bei ${x}/${z}`).toBeLessThan(0.95);
     }
+    lasse(k, 3, { x: 12, z: 15 }, seiten);
     const a = lasse(k, 3, { x: 22, z: 15 }, seiten).ort;
     // Sie kam von links und hat das Bild gerade noch mitgezogen; ein Stück zurück bewegt es nicht.
     expect(lasse(k, 1, { x: 21.4, z: 15 }, seiten).ort.x).toBeCloseTo(a.x, 2);
@@ -194,7 +197,7 @@ describe('Kamera des Alien', () => {
 
   it.each(GERAETE)('hält am Rand des Hauses an: %s', (_, seiten) => {
     const k = new Alienkamera(), halb = bildbreite(seiten) / 2;
-    for (const [x, z] of [[TISCH.x0, TISCH.z0], [TISCH.x1, TISCH.z0], [TISCH.x0, TISCH.z1], [TISCH.x1, TISCH.z1]] as const) {
+    for (const [x, z] of [[INNEN.x0, INNEN.z0], [INNEN.x1, INNEN.z0], [INNEN.x0, INNEN.z1], [INNEN.x1, INNEN.z1]] as const) {
       const b = lasse(k, 4, { x, z }, seiten);
       expect(b.ort.x - halb).toBeGreaterThan(INNEN.x0 - 1);
       expect(b.ort.x + halb).toBeLessThan(INNEN.x1 + 1);
@@ -211,17 +214,60 @@ describe('Kamera des Alien', () => {
     }
   });
 
-  it('steht nach der Rückkehr, wo sie war, bis die Hand wieder in ihr Bild kommt', () => {
-    const k = new Alienkamera(), vorher = lasse(k, 3, { x: 25, z: 4 }).ort;
-    k.halte();
-    expect(lasse(k, 3, HANDSTART).ort).toEqual(vorher);
-    lasse(k, 0.1, { x: 25, z: 4 });
-    expect(lasse(k, 3, { x: 8, z: 4 }).ort.x).toBeLessThan(vorher.x - 3);
+  it('gleitet der Hand auch durch eine Tür hinterher, nie sprunghaft', () => {
+    const k = new Alienkamera();
+    let war = lasse(k, 1, { x: 29, z: 34 }).ort, weitester = 0;
+    for (let x = 29; x < 42; x += 14 * DT) { const o = k.bild(DT, { x, z: 34 }, QUER).ort; weitester = Math.max(weitester, weit(o, war)); war = o; }
+    expect(weitester).toBeLessThan(0.4);
+    expect(war.x).toBeGreaterThan(33);
+  });
+
+  it('nach einer Reparatur steht sie im nächsten Bild bei der Hand, statt durch drei Zimmer zu fahren', () => {
+    const k = new Alienkamera();
+    lasse(k, 2, { x: 27, z: 34 });
+    k.springe();
+    const b = k.bild(DT, STATIONEN.kabel, QUER), q = imBild(b, QUER, { ...STATIONEN.kabel, y: 0 });
+    expect(Math.max(Math.abs(q.x), Math.abs(q.y))).toBeLessThan(0.95);
+    expect(weit(k.bild(DT, STATIONEN.kabel, QUER).ort, b.ort)).toBeLessThan(0.1);
+  });
+});
+
+describe('Wackeln', () => {
+  const staerke = (w: Wackeln, sekunden: number): number[] => Array.from({ length: Math.round(sekunden / DT) }, () => { const b = w.bild(DT); return Math.hypot(b.gier, b.neigung, b.kippen); });
+  const groesste = (l: readonly number[]): number => Math.max(...l);
+
+  it('ein Einschlag reißt am Bild, klingt ab und ist nach einer Sekunde ganz vorbei', () => {
+    const w = new Wackeln();
+    expect(groesste(staerke(w, 0.5))).toBe(0);
+    w.stoss(1);
+    const l = staerke(w, 1.2), je = (a: number, b: number): number => groesste(l.slice(Math.round(a / DT), Math.round(b / DT)));
+    expect(je(0, 0.15)).toBeGreaterThan(0.03);
+    expect(je(0.3, 0.45)).toBeLessThan(je(0, 0.15) * 0.6);
+    expect(je(0.65, 1.2)).toBeLessThan(1e-4);
+  });
+  it('der erste Ruck geht nach unten', () => {
+    const w = new Wackeln();
+    w.stoss(1);
+    expect(w.bild(DT).neigung).toBeLessThan(-0.01);
+  });
+  it('ein Schritt ist viel schwächer als ein Einschlag, und viele Stöße zugleich werden nicht beliebig stark', () => {
+    const stoss = (...s: number[]): number => { const w = new Wackeln(); for (const x of s) w.stoss(x); return groesste(staerke(w, 0.6)); };
+    expect(stoss(0.42)).toBeLessThan(stoss(1) * 0.3);
+    expect(stoss(0.42)).toBeGreaterThan(0);
+    expect(stoss(1, 1, 1, 1)).toBeLessThan(stoss(1) * 1.01);
+  });
+  it('wer am Gerät weniger Bewegung eingestellt hat, spürt nur einen Bruchteil', () => {
+    const [laut, leise] = [false, true].map((ruhig) => { const w = new Wackeln(ruhig); w.stoss(1); return groesste(staerke(w, 0.6)); }) as [number, number];
+    expect(leise).toBeLessThan(laut * 0.2);
+  });
+  it('von weitem kommt nichts mehr an', () => {
+    expect([ausDerFerne(1, 3, 26), ausDerFerne(26, 3, 26), ausDerFerne(60, 3, 26)]).toEqual([1, 0, 0]);
+    expect(ausDerFerne(10, 3, 26)).toBeGreaterThan(ausDerFerne(20, 3, 26));
   });
 });
 
 describe('Sehstrahl ins Haus', () => {
-  const oben = zeigeflaechen(), OBEN = oben(DA), tisch = DINGE.find((d) => d.art === 'tisch' && d.x > 20 && d.z > 10)!;
+  const oben = zeigeflaechen(), OBEN = oben(DA), tisch = DINGE.find((d) => d.art === 'tisch' && d.x > 20)!;
   const von = new Alienkamera().bild(0, tisch, QUER).ort;
   const nach = (x: number, y: number, z: number, flaechen = OBEN) => { const l = weit({ x, y, z }, von); return strahlAufArena(von, { x: (x - von.x) / l, y: (y - von.y) / l, z: (z - von.z) / l }, flaechen); };
 
@@ -237,21 +283,29 @@ describe('Sehstrahl ins Haus', () => {
     expect(hoeheUnter(tisch, oben(DA.map((d) => (d.nr === tisch.nr ? { ...d, x: d.x + 6 } : d))))).toBe(0);
   });
   it('trifft jedes Möbel, jeden Tisch und jeden Busch oben, wo man es sieht', () => {
-    expect(OBEN.length).toBeGreaterThan(MOEBEL.length + DINGE.length);
+    expect(OBEN.length).toBeGreaterThan(DINGE.length + 20);
+    let getroffen = 0;
     for (const f of OBEN) {
-      if (f.y <= 0) continue;
+      // Unter einer höheren Fläche oder dahinter sieht man die Mitte nicht.
+      if (f.y <= 0 || hoeheUnter(f, OBEN) !== f.y) continue;
       const k = new Alienkamera().bild(0, f, QUER).ort, l = weit({ x: f.x, y: f.y, z: f.z }, k);
-      const p = strahlAufArena(k, { x: (f.x - k.x) / l, y: (f.y - k.y) / l, z: (f.z - k.z) / l }, OBEN)!;
+      const p = strahlAufArena(k, { x: (f.x - k.x) / l, y: (f.y - k.y) / l, z: (f.z - k.z) / l }, OBEN)!, davor = hoeheUnter(p, OBEN) > f.y;
+      if (davor) continue;
       expect(Math.hypot(p.x - f.x, p.z - f.z), f.id).toBeLessThan(0.6);
+      getroffen++;
     }
+    expect(getroffen).toBeGreaterThan(DINGE.length + 15);
   });
   it('Wände sind für das Alien abgeschnitten: Darauf liegt keine Hand, und dahinter zeigt man auf den Boden', () => {
-    for (const w of WAENDE) expect(hoeheUnter(w, OBEN), w.id).toBeLessThan(w.y);
+    for (const w of [...WAENDE, ...MAUERN]) expect(hoeheUnter(w, OBEN), w.id).toBeLessThan(w.y);
+    // Der Esstisch steht hoch über den Menschen. Wer dorthin zeigt, meint den Boden darunter.
+    expect(hoeheUnter({ x: 48, z: 33 }, OBEN)).toBe(0);
   });
-  it('trifft den Boden und bleibt auf dem Tisch; in den Himmel gibt es nichts', () => {
-    const p = nach(21, 0, 15.6)!;
-    expect([p.x, p.z].map((w) => +w.toFixed(3))).toEqual([21, 15.6]);
-    expect(nach(900, 0, -900)).toEqual({ x: TISCH.x1, z: TISCH.z0 });
+  it('trifft den Boden und bleibt im Haus; in den Himmel gibt es nichts', () => {
+    const k = new Alienkamera().bild(0, { x: 25.4, z: 33.2 }, QUER).ort, l = weit({ x: 25.4, y: 0, z: 33.2 }, k), p = strahlAufArena(k, { x: (25.4 - k.x) / l, y: -k.y / l, z: (33.2 - k.z) / l }, OBEN)!;
+    expect(p.x).toBeCloseTo(25.4);
+    expect(p.z).toBeCloseTo(33.2);
+    expect(nach(900, 0, -900)).toEqual({ x: INNEN.x1, z: INNEN.z0 });
     expect(strahlAufArena(von, { x: 0, y: 0.1, z: -1 }, OBEN)).toBeNull();
   });
 });

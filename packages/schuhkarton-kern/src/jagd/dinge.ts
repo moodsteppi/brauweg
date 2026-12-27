@@ -1,19 +1,25 @@
 /**
- * Dinge heben, abstellen und wegwehen. Darunter und darin versteckt man sich; das Alien muss sie bewegen, um jemanden zu finden.
+ * Dinge heben, abstellen und wegwehen. Darunter und darin versteckt man sich; das Alien muss sie bewegen, um jemanden zu finden. Kaputt
+ * machen kann sie nur die Faust (schlag.ts).
  *
  * Aktionen: keine. Wann es geschieht, entscheidet alien-hand.ts (heben, wehen, stelleAb) und pflicht.ts (stelleAb, wenn es gehen muss).
  * Schreibt: welt.dinge, alien.haelt, alien.griffPause, alien.wehtBis. Meldet: dingHoch, dingHin, dingWeg.
  * Der eigene Takt lässt nur Fliegendes landen. Zahlen: DINGWERTE, Maße: DINGMASS.
  */
-import { DINGE, DINGMASS, platzFuerDing } from './arena.js';
+import { DINGE, DINGMASS, freieSicht, platzFuerDing } from './arena.js';
+import { pause } from './alien-hand.js';
+import { siehtMensch } from './sicht.js';
 import type { Aktion, DingStand, Kontext, Punkt, RegelteilFabrik, Teilsicht, Welt } from './typen.js';
 import { DINGWERTE } from './werte.js';
 
 const EPS = 1e-6;
 export const dingweise = (nr: number): 'heben' | 'wehen' => DINGMASS[DINGE[nr]!.art].weise;
 
-/** Wer gerade in der Luft oder an einer Kante hängt, steckte sonst in der Platte, die dort hinkommt. */
-const luftig = (welt: Welt): Punkt[] => welt.menschen.filter((f) => f.ort === 'haus' && f.imGlas === null && !f.gang && f.y > 0.15 && f.zustand !== 'zappelt');
+/**
+ * Hier soll kein Ding hin. Wer gerade in der Luft oder an einer Kante hängt, steckte sonst in der Platte. Und wen das Alien sieht, den soll es
+ * nicht aus Versehen wieder verstecken.
+ */
+const freizuhalten = (welt: Welt): Punkt[] => welt.menschen.filter((f) => f.ort === 'haus' && f.imGlas === null && !f.gang && f.zustand !== 'zappelt' && (f.y > 0.15 || siehtMensch(welt, f)));
 const ortVon = (d: DingStand): Punkt => ({ x: d.x, z: d.z });
 
 /** In die Hand. Wer darunter war, steht ab jetzt im Licht, und wer darauf stand, fällt. */
@@ -30,14 +36,14 @@ export function hebe(k: Kontext, nr: number): void {
 export function stelleAb(k: Kontext): void {
   const { welt } = k, a = welt.alien;
   if (!a.haelt) return;
-  const d = welt.dinge[a.haelt.nr]!, ort = platzFuerDing(d.nr, a.hand, welt.dinge, luftig(welt)) ?? d.von;
+  const d = welt.dinge[a.haelt.nr]!, ort = platzFuerDing(d.nr, a.hand, welt.dinge, freizuhalten(welt)) ?? d.von;
   d.lage = 'steht';
   d.von = { x: a.hand.x, z: a.hand.z };
   d.x = ort.x;
   d.z = ort.z;
   d.seit = welt.zeit;
   a.haelt = null;
-  a.griffPause = Math.max(a.griffPause, DINGWERTE.abstellen);
+  a.griffPause = Math.max(a.griffPause, pause(welt, DINGWERTE.abstellen));
   k.melde({ art: 'dingHin', ding: d.nr, x: d.x, y: 0, z: d.z });
 }
 
@@ -50,7 +56,7 @@ export function wehe(k: Kontext, nr: number): void {
   let ziel: Punkt = von, wert = Infinity;
   for (let i = 0; i < 8; i++) {
     const w = ab + (i * Math.PI) / 4, soll = { x: von.x + Math.sin(w) * weit, z: von.z + Math.cos(w) * weit }, p = platzFuerDing(nr, soll, welt.dinge);
-    if (!p) continue;
+    if (!p || !freieSicht(von, p)) continue;
     const umweg = Math.hypot(p.x - soll.x, p.z - soll.z) + (Math.hypot(p.x - von.x, p.z - von.z) < weite.von * 0.75 ? 10 : 0);
     if (umweg < wert) { wert = umweg; ziel = p; }
     if (umweg < 0.5) break;
@@ -60,7 +66,7 @@ export function wehe(k: Kontext, nr: number): void {
   d.x = ziel.x;
   d.z = ziel.z;
   d.seit = welt.zeit;
-  a.griffPause = Math.max(a.griffPause, DINGWERTE.wehen);
+  a.griffPause = Math.max(a.griffPause, pause(welt, DINGWERTE.wehen));
   a.wehtBis = welt.zeit + DINGWERTE.geste;
 }
 

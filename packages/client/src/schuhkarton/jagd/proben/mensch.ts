@@ -17,6 +17,8 @@ import {
   PCFShadowMap, PerspectiveCamera, PlaneGeometry, Scene, TorusGeometry, Vector3, WebGLRenderer, type Object3D,
 } from 'three';
 
+import { SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
+
 import { baueMensch, type Menschfigur } from '../../modelle/mensch';
 import { JAGDZUSTAENDE, KANTENABSTAND, SCHEIBENABSTAND, ZIEHDAUER } from '../../modelle/mensch/jagdzustaende';
 import { ZUSTAENDE, type Zustandsname } from '../../modelle/mensch/zustaende';
@@ -27,6 +29,8 @@ const bild = frage.get('bild');
 const BILD = 1 / 60;
 
 const TEMPO: Partial<Record<Zustandsname, number>> = { laufen: 2.4, unangreifbar: 4.2, zieht_hoch: 2 };
+/** Beim Liegen ist das Tempo die Zeit, die noch bleibt. */
+const tempoBei = (z: Zustandsname, t: number): number => (z === 'liegt' ? Math.max(0, SCHLAG.liegen - t) : TEMPO[z] ?? 0);
 /** Wann die vier Bilder entstehen: Beginn und Abstand in Sekunden. */
 const TAKT: Partial<Record<Zustandsname, readonly [number, number]>> = {
   stehen: [1, 1.7], laufen: [1, 0.09], gehoben: [1, 0.6], zappeln: [1, 0.08], jubeln: [0.9, 0.12],
@@ -40,6 +44,7 @@ const PHASEN: Record<Jagdname, { zeiten: readonly [number, number, number, numbe
   quetscht: { zeiten: [0.3, 0.5, 0.7, 0.9], zeigt: 1 }, kriecht: { zeiten: [0.8, 0.95, 1.1, 1.25], zeigt: 1 }, knackt: { zeiten: [0.8, 1, 1.2, 1.4], zeigt: 1 },
   im_glas: { zeiten: [0.8, 1, 3.1, 4.1], zeigt: 0 }, befreit: { zeiten: [0.9, 1.2, 1.5, 1.68], zeigt: 1 },
   unangreifbar: { zeiten: [0.8, 0.9, 1, 1.1], zeigt: 2 },
+  fliegt: { zeiten: [0.05, 0.15, 0.27, 0.4], zeigt: 1 }, liegt: { zeiten: [0.06, 0.4, 0.98, 1.12], zeigt: 1 },
 };
 const SCHWERE = 22, FALLHOEHE = 1.6, KANTE = 0.7;
 
@@ -107,7 +112,8 @@ function fahre(z: Jagdname, t: number, g: Object3D): Zustandsname {
   else if (z === 'faellt') {
     g.position.y = Math.max(0, FALLHOEHE - (SCHWERE / 2) * t * t);
     if (g.position.y === 0) return 'stehen';
-  } else if (z === 'zieht_hoch') {
+  } else if (z === 'fliegt') g.position.y = Math.max(0, 5 * t - (SCHWERE / 2) * t * t);
+  else if (z === 'zieht_hoch') {
     const u = Math.min(1, t / ZIEHDAUER), w = u * u * (3 - 2 * u);
     g.position.set(0, KANTE * w, (KANTENABSTAND + 0.12) * Math.max(0, w * 1.6 - 0.6));
   }
@@ -116,7 +122,7 @@ function fahre(z: Jagdname, t: number, g: Object3D): Zustandsname {
 /** Spielt den Ablauf von `von` bis `bis` in festen Schritten. */
 function spiele(z: Jagdname, von: number, bis: number): void {
   for (let n = Math.round(von / BILD) + 1; n <= Math.round(bis / BILD); n++) for (const p of plaetze) {
-    p.figur.zustand(fahre(z, n * BILD, p.figur.gruppe), TEMPO[z] ?? 0);
+    p.figur.zustand(fahre(z, n * BILD, p.figur.gruppe), tempoBei(z, n * BILD));
     p.figur.aktualisieren(BILD);
   }
 }
@@ -143,7 +149,7 @@ function stelle(z: Zustandsname): void {
     p.beiwerk = requisite(z);
     if (p.beiwerk) p.traeger.add(p.beiwerk);
     p.figur.gruppe.position.set(0, 0, 0);
-    p.figur.zustand(z, TEMPO[z] ?? 0);
+    p.figur.zustand(z, tempoBei(z, 0));
     p.figur.gruppe.position.y = z === 'gehoben' || z === 'zappeln' ? 0.55 : 0;
   });
 }
@@ -333,9 +339,9 @@ function zumAnfassen(): void {
     for (const p of plaetze) {
       if (istJagd(jetzt)) {
         // Jeder Ablauf beginnt nach kurzer Pause von vorn; was keinen Anfang hat, läuft einfach weiter.
-        const einmalig = ['springt', 'faellt', 'zieht_hoch'].includes(jetzt), t = einmalig ? ablauf % 1.8 : ablauf;
-        const da = fahre(jetzt, t, p.figur.gruppe), unten = einmalig && t > 0.4 && (jetzt === 'zieht_hoch' ? t > 1.1 : p.figur.gruppe.position.y === 0);
-        p.figur.zustand(unten ? 'stehen' : da, TEMPO[jetzt] ?? 0);
+        const einmalig = ['springt', 'faellt', 'zieht_hoch', 'fliegt', 'liegt'].includes(jetzt), t = einmalig ? ablauf % 1.8 : ablauf;
+        const da = fahre(jetzt, t, p.figur.gruppe), unten = einmalig && t > 0.4 && (jetzt === 'zieht_hoch' ? t > 1.1 : jetzt === 'liegt' ? t > SCHLAG.liegen : p.figur.gruppe.position.y === 0);
+        p.figur.zustand(unten ? 'stehen' : da, tempoBei(jetzt, t));
       }
       p.figur.aktualisieren(dt);
     }

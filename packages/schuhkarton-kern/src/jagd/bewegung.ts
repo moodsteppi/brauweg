@@ -37,7 +37,7 @@ const zaehle = (rest: number, dt: number): number => (rest - dt < EPS ? 0 : rest
 
 export const neueLauffigur = (ort: Punkt3, winkel = 0): Lauffigur => ({
   x: ort.x, y: ort.y, z: ort.z, vx: 0, vz: 0, vy: 0, winkel, tempo: 0, amBoden: true, zustand: 'steht',
-  absprungY: ort.y, kanteBis: ort.y, hochzug: null, gang: null, sprungWunsch: 0, nachsicht: 0, sprungUnten: false,
+  absprungY: ort.y, kanteBis: ort.y, hochzug: null, gang: null, sprungWunsch: 0, nachsicht: 0, sprungUnten: false, liegt: 0,
 });
 
 /** Nur die Felder der Bewegung, als Kopie. So geht die eigene Figur an das Gerät. */
@@ -46,11 +46,12 @@ export const lauffigurVon = (f: Lauffigur): Lauffigur => ({
   absprungY: f.absprungY, kanteBis: f.kanteBis,
   hochzug: f.hochzug && { ...f.hochzug, von: { ...f.hochzug.von }, nach: { ...f.hochzug.nach } },
   gang: f.gang && { ...f.gang, von: { ...f.gang.von } },
-  sprungWunsch: f.sprungWunsch, nachsicht: f.nachsicht, sprungUnten: f.sprungUnten,
+  sprungWunsch: f.sprungWunsch, nachsicht: f.nachsicht, sprungUnten: f.sprungUnten, liegt: f.liegt,
 });
 
 /** Lässt eine Figur dort fallen, wo sie ist, etwa aus der Hand entwischt. Ändert sie unmittelbar. */
 export function fallenLassen(f: Lauffigur): void {
+  f.liegt = 0;
   f.hochzug = null;
   f.gang = null;
   f.vx = f.vz = f.vy = 0;
@@ -69,15 +70,17 @@ export function menschSchritt(alt: Lauffigur, eingabe: Eingabe, dt: number, fest
   const gedrueckt = eingabe.springen && !f.sprungUnten;
   f.sprungUnten = eingabe.springen;
   if (wirdGefuehrt(f)) { f.tempo = 0; f.sprungWunsch = 0; return { figur: f, vorfaelle }; }
-  if (gedrueckt) f.sprungWunsch = MENSCH.vorlauf;
+  // Wer umgeworfen ist, kann nichts tun, bis er wieder steht.
+  if (gedrueckt && f.liegt === 0) f.sprungWunsch = MENSCH.vorlauf;
 
-  const lenkung = gelesen(eingabe);
+  const lenkung = f.liegt > 0 ? { x: 0, z: 0 } : gelesen(eingabe);
   if (f.gang) hindurch(f, dt, vorfaelle);
   else if (f.hochzug) hochziehen(f, fest, dt);
   else gehenUndFallen(f, lenkung, fest, dt, vorfaelle);
 
   // Erst nach dem Prüfen herunterzählen, sonst wäre der Vorlauf um einen Takt kürzer als angegeben.
   f.sprungWunsch = zaehle(f.sprungWunsch, dt);
+  f.liegt = zaehle(f.liegt, dt);
   f.zustand = zustandVon(f, lenkung);
   return { figur: f, vorfaelle };
 }
@@ -90,6 +93,7 @@ function gelesen(e: Punkt): Punkt {
 }
 
 function zustandVon(f: Lauffigur, lenkung: Punkt): MenschZustand {
+  if (f.liegt > 0) return 'geworfen';
   if (f.gang) return DURCHGAENGE[f.gang.nr]!.art === 'gitter' ? 'quetscht' : 'kriecht';
   if (f.hochzug) return 'zieht_hoch';
   if (!f.amBoden) return f.vy > 0 ? 'springt' : 'faellt';
@@ -190,7 +194,11 @@ function freiDaneben(f: Punkt3, fest: readonly Flaeche[]): Punkt | null {
 function gehenUndFallen(f: Lauffigur, lenkung: Punkt, fest: readonly Flaeche[], dt: number, vorfaelle: Vorfall[]): void {
   const eigen = { x: lenkung.x * MENSCH.tempo, z: lenkung.z * MENSCH.tempo };
   let vx = eigen.x, vz = eigen.z;
-  if (f.amBoden) {
+  if (f.amBoden && f.liegt > 0) {
+    const rest = Math.exp(-MENSCH.reibung * dt);
+    vx = f.vx; vz = f.vz;
+    f.vx *= rest; f.vz *= rest;
+  } else if (f.amBoden) {
     f.vx = eigen.x * (1 - MENSCH.luftSteuerung);
     f.vz = eigen.z * (1 - MENSCH.luftSteuerung);
   } else {
