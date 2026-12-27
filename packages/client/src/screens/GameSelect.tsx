@@ -323,6 +323,8 @@ export function GameSelect({
                 onEbene={setStartEbeneOffen}
                 vorwahl={vorwahl}
                 onVorwahlDa={() => setVorwahl(null)}
+                weggeschoben={tab !== 'spielen'}
+                verdeckt={ebeneOffen}
               />
             </Suspense>
           );

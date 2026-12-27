@@ -98,16 +98,19 @@ export function useStartAblauf({
    */
   const [tisch, setTisch] = useState<ActiveTable | null>(me.activeTable);
   const meSchluessel = tischSchluessel(me.activeTable);
+  // Die Kennung, nicht nur an oder aus: Endet die Runde hinter der offenen Rückfrage „Tisch verlassen?“, darf dieselbe
+  // Rückfrage nicht später für einen anderen Tisch dastehen. Ein „Ja“ kostete dort Trophäen.
+  const [verlassenBei, setVerlassenBei] = useState<string | null>(null);
+  /** Liegt ein anderer Tisch vor, ist die Rückfrage erledigt. Sie käme sonst von selbst wieder, sobald der alte zurückkommt. */
+  const nurBei = (jetzt: ActiveTable | null): void => setVerlassenBei((bei) => (bei === jetzt?.tableId ? bei : null));
   useEffect(() => {
     setTisch(me.activeTable);
+    nurBei(me.activeTable);
     // An der Kennung hängen, nicht am Objekt (CLAUDE.md).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [meSchluessel]);
 
   const [grossOffen, setGrossOffen] = useState(false);
-  // Die Kennung, nicht nur an oder aus: Endet die Runde hinter der offenen Rückfrage „Tisch verlassen?“, darf dieselbe
-  // Rückfrage nicht später für einen anderen Tisch dastehen. Ein „Ja“ kostete dort Trophäen.
-  const [verlassenBei, setVerlassenBei] = useState<string | null>(null);
   const [verlassenFehler, setVerlassenFehler] = useState(false);
   const [suche, setSuche] = useState<{ gameId: string; stand: Suchstand } | null>(null);
   const [auswahlOffen, setAuswahlOffen] = useState(false);
@@ -146,6 +149,7 @@ export function useStartAblauf({
     // Eine spätere Prüfung oder ein Reiterwechsel war schneller.
     if (nr !== pruefNr.current || !aktuell.current.aufStart) return;
     setTisch(frisch);
+    nurBei(frisch);
     const fragen = Boolean(frisch && inAppSichtbar(frisch.gameId));
     const darfOeffnen = nr > ohneFrageBis.current;
     setGrossOffen((offen) => fragen && (offen || darfOeffnen));
