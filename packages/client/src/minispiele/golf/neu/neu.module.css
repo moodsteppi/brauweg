@@ -1536,6 +1536,30 @@
   padding-top: 4px;
 }
 
+/* Flaches Querformat: Podest und Tafel sind zusammen höher als das Bild, die Knöpfe
+   standen erst nach dem Rollen da. Sie kleben unten nebeneinander, der Rest rollt. */
+@media (orientation: landscape) and (max-height: 640px) {
+  .abschluss {
+    padding-bottom: 0;
+  }
+
+  .abschlussFuss {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    flex-direction: row;
+    padding: 8px 0 calc(env(safe-area-inset-bottom, 0px) + 10px);
+    background: #1c120a;
+  }
+
+  /* Am PC verkleinert --pc-zoom flache Fenster; 44 px müssen danach noch übrig sein. */
+  .abschlussFuss > button {
+    flex: 1 1 0;
+    margin: 0;
+    min-height: calc(46px / min(1, var(--pc-zoom, 1)));
+  }
+}
+
 /* --- Ladebild ----------------------------------------------------------- */
 
 .ladebild {
