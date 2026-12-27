@@ -52,9 +52,10 @@
   background: var(--tab-flaeche); color: var(--tab-tinte); font-weight: 800; font-size: 17px;
 }
 .tab-knopf small { display: block; font-size: 13px; font-weight: 700; opacity: 0.9; }
-.tab-knopf:active { transform: translateY(1px); }
+/* Gesperrt ist er über `aria-disabled` (Brett.tsx), nicht `disabled`: Dort dimmt styles.css zusätzlich auf 0.4. */
+.tab-knopf:active:not([aria-disabled='true']) { transform: translateY(1px); }
 /* Kurz gesperrt nach einem Kartenwechsel. Kein opacity: Die Leiste klebt unten, darunter schiene der Inhalt durch. */
-.tab-knopf:disabled { filter: grayscale(0.7) brightness(0.6); cursor: default; transform: none; }
+.tab-knopf[aria-disabled='true'] { filter: grayscale(0.7) brightness(0.6); cursor: default; }
 .tab-knopf.ist-gold { border-color: #ffd75a; background: linear-gradient(180deg, #ffd75a, #e9a91a); color: #2a1a02; font: 400 21px/1.1 var(--tab-anz); }
 .tab-knopf.ist-erraten { min-height: 76px; border-color: #58d183; background: #1f7a40; font: 400 26px/1.1 var(--tab-anz); }
 .tab-knopf.ist-verboten { min-height: 108px; border-color: #ff8a92; background: #b32f3a; font: 400 28px/1.2 var(--tab-anz); }

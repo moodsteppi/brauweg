@@ -57,12 +57,14 @@ it.each([['Erraten', 'erraten'], [/^Weiter/, 'weiter'], [/Verboten!/, 'verboten'
   const onZug = vi.fn();
   const { rerender } = render(brett(p, sitz, onZug));
   const knopf = (): HTMLElement => screen.getByRole('button', { name });
+  knopf().focus();
   fireEvent.click(knopf()); // gleich nach dem ersten Zeichnen geht es
   expect(onZug).toHaveBeenCalledTimes(1);
 
   const danach = tabro.act(p, sitz, { art, karte: 0 });
   rerender(brett(danach, sitz, onZug));
-  expect(knopf()).toBeDisabled();
+  expect(knopf()).toHaveAttribute('aria-disabled', 'true');
+  expect(knopf()).toHaveFocus(); // sonst führt das nächste A am Controller aus dem Tisch
   fireEvent.click(knopf());
   act(() => { vi.advanceTimersByTime(TIPPSPERRE_MS - 100); });
   // Ein neuer Funk mit derselben Karte verlängert die Sperre nicht.
@@ -71,6 +73,7 @@ it.each([['Erraten', 'erraten'], [/^Weiter/, 'weiter'], [/Verboten!/, 'verboten'
   expect(onZug).toHaveBeenCalledTimes(1);
 
   act(() => { vi.advanceTimersByTime(100); });
+  expect(knopf()).not.toHaveAttribute('aria-disabled');
   fireEvent.click(knopf());
   expect(onZug).toHaveBeenLastCalledWith({ art, karte: 1 });
 });
@@ -93,8 +96,26 @@ it('auch ein Phasenwechsel sperrt: „Los!" liegt dort, wo eben „Erraten" lag'
 it('„Jemand anders soll erklären" steht nur da, wenn der Server es erlaubt', () => {
   const p = tabro.advanceInterlude!(imZug());
   const { rerender } = render(brett(p, p.erklaerer!, vi.fn(), [{ art: 'los' }, { art: 'auslassen' }]));
-  expect(screen.getByRole('button', { name: 'Jemand anders soll erklären' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Jemand anders soll erklären' })).not.toHaveAttribute('aria-disabled');
   rerender(brett(p, p.erklaerer!, vi.fn(), [{ art: 'los' }]));
   expect(screen.getByRole('button', { name: 'Los!' })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Jemand anders soll erklären' })).toBeNull();
+});
+
+it.each([[true], [false]])('„Zurück zur Lobby" ist kurz gesperrt (abgebrochen: %s)', (abgebrochen) => {
+  vi.useFakeTimers();
+  const onEnde = vi.fn();
+  const sicht = tabro.viewFor(imZug(), 0) as unknown as TabroSicht;
+  const zeichne = (v: TabroSicht, ab: boolean) => (
+    <TabroBrett sicht={v} zuege={[]} frist={null} abgebrochen={ab} name={(s) => `Platz ${s}`} onZug={vi.fn()} onEnde={onEnde} />
+  );
+  const { rerender } = render(zeichne(sicht, false));
+  rerender(abgebrochen ? zeichne(sicht, true) : zeichne({ ...sicht, phase: 'ende', karte: null, fertig: true, sieger: 0 }, false));
+  const knopf = screen.getByRole('button', { name: 'Zurück zur Lobby' });
+  expect(knopf).toHaveAttribute('aria-disabled', 'true');
+  fireEvent.click(knopf);
+  expect(onEnde).not.toHaveBeenCalled();
+  act(() => { vi.advanceTimersByTime(TIPPSPERRE_MS); });
+  fireEvent.click(knopf);
+  expect(onEnde).toHaveBeenCalledOnce();
 });

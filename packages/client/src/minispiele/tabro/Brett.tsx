@@ -54,6 +54,8 @@ export function TabroBrett({ sicht: v, zuege, frist, abgebrochen = false, name, 
   const kann = (art: TabroZug['art']): TabroZug | undefined => zuege.find((z) => z.art === art);
   const erklaerer = v.erklaerer === null ? '' : name(v.erklaerer);
   const gesperrt = useTippsperre(`${v.phase}:${v.karteNr}:${abgebrochen}`);
+  /** `aria-disabled` statt `disabled`: Das nähme dem gedrückten Knopf den Fokus, und der Controller landete auf dem „‹" (PadNavigation.tsx). Sperren muss darum der Klick selbst. */
+  const sperre = (tu: () => void) => ({ 'aria-disabled': gesperrt || undefined, onClick: () => { if (!gesperrt) tu(); } });
 
   // Eigenes Endbild statt `fertig`: Einen Sieger gibt es hier nicht, und null hieße dort „Unentschieden".
   if (abgebrochen) {
@@ -64,7 +66,7 @@ export function TabroBrett({ sicht: v, zuege, frist, abgebrochen = false, name, 
           <h2>{t('tabro.abgebrochen')}</h2>
         </section>
         <div className="tab-fuss">
-          <button type="button" className="tab-knopf ist-gold" disabled={gesperrt} onClick={onEnde}>{t('tisch.ende.zurLobby')}</button>
+          <button type="button" className="tab-knopf ist-gold" {...sperre(onEnde)}>{t('tisch.ende.zurLobby')}</button>
         </div>
       </div>
     );
@@ -103,8 +105,8 @@ export function TabroBrett({ sicht: v, zuege, frist, abgebrochen = false, name, 
           <div className="tab-fuss">
             {kann('los') ? (
               <>
-                <button type="button" className="tab-knopf ist-gold" disabled={gesperrt} onClick={() => onZug({ art: 'los' })}>{t('tabro.los')}</button>
-                {kann('auslassen') && <button type="button" className="tab-knopf" disabled={gesperrt} onClick={() => onZug({ art: 'auslassen' })}>{t('tabro.abgeben')}</button>}
+                <button type="button" className="tab-knopf ist-gold" {...sperre(() => onZug({ art: 'los' }))}>{t('tabro.los')}</button>
+                {kann('auslassen') && <button type="button" className="tab-knopf" {...sperre(() => onZug({ art: 'auslassen' }))}>{t('tabro.abgeben')}</button>}
               </>
             ) : <p className="tab-leise">{tf('tabro.wartetAuf', { name: erklaerer })}</p>}
             {rest !== null && <p className="tab-leise">{tf('tabro.sonstNaechster', { n: rest })}</p>}
@@ -128,7 +130,7 @@ export function TabroBrett({ sicht: v, zuege, frist, abgebrochen = false, name, 
           <div className="tab-fuss">
             {(['erraten', 'weiter', 'verboten'] as const).map((art) => {
               const zug = kann(art);
-              return zug && <KartenKnopf key={art} art={art} v={v} gesperrt={gesperrt} onClick={() => onZug(zug)} />;
+              return zug && <KartenKnopf key={art} art={art} v={v} tippen={sperre(() => onZug(zug))} />;
             })}
           </div>
         </>
@@ -144,7 +146,7 @@ export function TabroBrett({ sicht: v, zuege, frist, abgebrochen = false, name, 
           <Teams v={v} name={name} zuege={[]} onZug={onZug} trophaeen={trophaeen} />
           {v.letzterZug && <Rueckblick zug={v.letzterZug} name={name} />}
           <div className="tab-fuss">
-            <button type="button" className="tab-knopf ist-gold" disabled={gesperrt} onClick={onEnde}>{t('tisch.ende.zurLobby')}</button>
+            <button type="button" className="tab-knopf ist-gold" {...sperre(onEnde)}>{t('tisch.ende.zurLobby')}</button>
           </div>
         </>
       )}
@@ -255,10 +257,10 @@ function Meldung({ v }: { v: TabroSicht }): React.JSX.Element {
   );
 }
 
-function KartenKnopf({ art, v, gesperrt, onClick }: { art: KartenArt; v: TabroSicht; gesperrt: boolean; onClick: () => void }): React.JSX.Element {
+function KartenKnopf({ art, v, tippen }: { art: KartenArt; v: TabroSicht; tippen: { 'aria-disabled': true | undefined; onClick: () => void } }): React.JSX.Element {
   const unter = art === 'weiter' ? (v.weiterFrei > 0 ? tf('tabro.weiterFrei', { n: v.weiterFrei }) : t('tabro.weiterKostet')) : art === 'verboten' ? t('tabro.summer.unter') : null;
   return (
-    <button type="button" className={`tab-knopf ist-${art}`} disabled={gesperrt} onClick={onClick}>
+    <button type="button" className={`tab-knopf ist-${art}`} {...tippen}>
       {t(`tabro.knopf.${art}`)}{unter && <small>{unter}</small>}
     </button>
   );
