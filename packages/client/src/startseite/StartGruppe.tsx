@@ -1177,7 +1177,7 @@ export function StartGruppe({
       onBlase={setVorschlagVon}
     />
   );
-  const kopfmeldungen = meldungen.filter((m) => !m.bei).map((m) => <Kopfmeldung key={m.nr} text={m.text} />);
+  const kopfzeilen = meldungen.filter((m) => !m.bei);
   const ueberall = meldungen.some((m) => m.ueberall);
   const meldungenDarueber = !!blatt || (ueberall && (weggeschoben || verdeckt || ebeneOffen));
   return (
@@ -1341,17 +1341,22 @@ export function StartGruppe({
 
       {/* Immer da, damit Vorleser die neue Zeile bemerken. */}
       <div className="sg-meldungen" aria-live="polite" data-verdeckt={meldungenDarueber || undefined}>
-        {kopfmeldungen}
+        {kopfzeilen.map((m) => <Kopfmeldung key={m.nr} text={m.text} />)}
       </div>
       {/* Einladen- und Freundesseite decken die Lobby ab, für die Zeilen mit `ueberall` zählt auch jede andere
           Ebene. Darüber liegt nur ein Abbild: Zöge der Behälter selbst an `<body>` um, wäre er für Vorleser neu
           und die Zeile bliebe ungelesen. Ist ein anderer Reiter offen, ist der Behälter mit dem ganzen Start
-          stumm; dann liest das Abbild selbst vor. */}
-      {meldungenDarueber && kopfmeldungen.length > 0 && (
-        <Ueberlage>
-          <div className="sg-meldungen" {...(ueberall && weggeschoben ? { role: 'alert' } : { 'aria-hidden': true })}>{kopfmeldungen}</div>
+          stumm; dann liest das Abbild selbst vor.
+          Zeilen mit `ueberall` bekommen ein eigenes, höheres Abbild: Sie kommen nur einmal und müssen auch über
+          Kistenöffnung, Kalendertür und Schwimmen liegen. Jedes hält den Platz der anderen Zeilen unsichtbar
+          frei, sonst lägen beide aufeinander. */}
+      {meldungenDarueber && [false, true].map((hoch) => kopfzeilen.some((m) => !!m.ueberall === hoch) && (
+        <Ueberlage key={String(hoch)}>
+          <div className="sg-meldungen" data-ueberall={hoch || undefined} {...(ueberall && weggeschoben ? { role: 'alert' } : { 'aria-hidden': true })}>
+            {kopfzeilen.map((m) => <Kopfmeldung key={m.nr} text={m.text} platzhalter={!!m.ueberall !== hoch} />)}
+          </div>
         </Ueberlage>
-      )}
+      ))}
 
       {echteEinladung && (
         <div className="sg-einladung" role="dialog" aria-label={t('sg.einladung')}>

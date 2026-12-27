@@ -514,6 +514,7 @@ export function SkatTable({
         </div>
       )}
 
+      {/* Skat hat kein Pausenblatt. Anders als bei Doppelkopf und Zauberer steht der Pausenfehler deshalb immer hier. */}
       <TischFehlerzeile schluessel={[pause.fehler, error]} />
 
       <div className="doko-me">

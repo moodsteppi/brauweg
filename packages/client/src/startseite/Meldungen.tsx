@@ -63,10 +63,10 @@ export function Sprechblase({
   );
 }
 
-export function Kopfmeldung({ text }: { text: string }): React.JSX.Element {
+export function Kopfmeldung({ text, platzhalter }: { text: string; platzhalter?: boolean }): React.JSX.Element {
   return (
     // Ein Link, den man abschreiben muss, wird nie gekürzt.
-    <div className="sg-meldung" data-link={text.includes('://') || undefined}>
+    <div className="sg-meldung" data-link={text.includes('://') || undefined} style={platzhalter ? { visibility: 'hidden' } : undefined}>
       <Zeichen art="hinweis" />
       <span>{text}</span>
     </div>

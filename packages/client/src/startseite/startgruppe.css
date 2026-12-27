@@ -444,6 +444,11 @@
   max-width: calc(var(--app-breite, 30rem) - 28px);
   margin: 0 auto;
 }
+/* Was nur einmal kommt (Raid in der App), liegt auch über Kistenöffnung (300), Kalendertür (80) und den
+   Spielen, die den ganzen Bildschirm decken (Schwimmen 1100), aber unter der Einwilligung (9000). */
+.sg.sg-portal > .sg-meldungen[data-ueberall] {
+  z-index: 5000;
+}
 :is(.sg, .gg) .sg-meldung {
   display: flex;
   align-items: center;
