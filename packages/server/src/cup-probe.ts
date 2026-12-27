@@ -3,7 +3,7 @@
  * (`/dev/cup`, http/cup-routen.ts) einschaltet, ist überall „heute" ein
  * gewählter Cup-Tag — der Reiter, die Buchung am Partie-Ende und die
  * Hausspieler an seinem Suchtisch. So lässt sich das Turnier auf staging vor
- * dem 24.12. genau so spielen, wie es dann laufen wird, ohne `CUP_HEUTE` für
+ * dem 1.1. genau so spielen, wie es dann laufen wird, ohne `CUP_HEUTE` für
  * alle umzustellen.
  *
  * Bewusst nur im Speicher: Gefüllt wird die Tabelle allein über die

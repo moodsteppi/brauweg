@@ -54,7 +54,7 @@ export const PROFILE: readonly number[] = [
   22, 18, 16, 14, 12, 11, 10, 9, 8, 8, 7, 7, 6, 6, 5, 5, 5, 4, 4, 4, 3, 3, 3, 2, 2, 2, 1, 1,
 ];
 
-/** Gewicht je Berliner Stunde 0–23: Weihnachten wird auch tagsüber gespielt, abends am meisten. */
+/** Gewicht je Berliner Stunde 0–23: In den Ferien wird auch tagsüber gespielt, abends am meisten. */
 export const TAGESKURVE: readonly number[] = [
   0.8, 0.4, 0.2, 0.1, 0.1, 0.1, 0.2, 0.4, 0.7, 1, 1.2, 1.4, 1.5, 1.5, 1.6, 1.8, 2, 2.3, 2.6, 2.8, 2.8, 2.5, 2, 1.4,
 ];

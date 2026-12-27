@@ -1,5 +1,9 @@
 /**
- * BroweGGames-Cup — das Weihnachtsturnier vom 24. bis 31.12.2026 (Tom, 19.12.2026).
+ * BroweGGames-Cup — der Neujahrscup vom 1. bis 7.1.2027 (Tom, 27.12.2026).
+ *
+ * Geplant war er als Weihnachtsturnier vom 24. bis 31.12.2026 (Tom,
+ * 19.12.2026). Verschoben, weil der Cup zum 24.12. nicht in der Produktion
+ * war: Ein Turnier, dessen erste Tage niemand spielen konnte, wäre keins.
  *
  * Reine Regeln ohne Datenbank: Zeitfenster, Boost-Plan, Pokal-Formel. Gebucht
  * wird in `cup-dienst.ts`, gezeigt über `GET /api/cup` (http/cup-routen.ts),
@@ -19,11 +23,11 @@
  */
 
 /** Erster gewerteter Tag (Berliner Zeit, ab 0 Uhr). */
-export const CUP_START = '2026-12-24';
+export const CUP_START = '2027-01-01';
 /** Letzter gewerteter Tag (Berliner Zeit, bis 23:59). */
-export const CUP_ENDE = '2026-12-31';
+export const CUP_ENDE = '2027-01-07';
 /** Bis einschließlich dieses Tages steht der Reiter mit dem Endstand da. */
-export const CUP_SICHTBAR_BIS = '2027-01-04';
+export const CUP_SICHTBAR_BIS = '2027-01-11';
 
 export type CupPhase = 'vorher' | 'laeuft' | 'vorbei' | 'aus';
 
@@ -42,9 +46,9 @@ const DATUM = /^\d{4}-\d{2}-\d{2}$/;
 /**
  * Der Cup-Tag „heute".
  *
- * `CUP_HEUTE=2026-12-24` stellt den Tag fest — nach dem Muster von
+ * `CUP_HEUTE=2027-01-01` stellt den Tag fest — nach dem Muster von
  * `UMFANG_KALENDER_HEUTE` (kalender.ts). Gesetzt NUR auf staging, damit der
- * Cup dort schon vor dem 24.12. Pokale bucht und man Boosts und Rangliste
+ * Cup dort schon vor dem 1.1. Pokale bucht und man Boosts und Rangliste
  * ausprobieren kann. **Vor jedem Prod-Release muss die Variable weg** — auf
  * einer echten Ausgabe verschöbe sie das Turnier. Ein unbrauchbarer Wert
  * zählt nicht (lieber der echte Tag als ein Fantasietag).
@@ -69,10 +73,10 @@ export function cupPhase(tag: string): CupPhase {
   return 'aus';
 }
 
-/** Die acht Cup-Tage in Reihenfolge. */
+/** Die sieben Cup-Tage in Reihenfolge. */
 export function cupTage(): string[] {
   const tage: string[] = [];
-  for (let d = 24; d <= 31; d++) tage.push(`2026-12-${d}`);
+  for (let d = 1; d <= 7; d++) tage.push(`2027-01-0${d}`);
   return tage;
 }
 
@@ -99,45 +103,47 @@ export interface Boost {
  * staging), Kartrennen und BroLegends (in der App „Bald") sowie alles ohne
  * Tisch (Solo-Spiele), weil der Cup am Partie-Ende des Tisches bucht.
  *
+ * Im Januar sind alle Türchen offen (`kalenderTag`, kalender.ts).
+ *
+ * Beim Verschieben auf Januar (27.12.2026) sind die Tage in derselben
+ * Reihenfolge geblieben: 24.–30.12. liegt jetzt auf 1.–7.1. Weggefallen ist
+ * der achte Tag (Golf, Zauberer, Skat) — er brachte nur Spiele, die an
+ * einem anderen Tag schon geboostet sind, so bleibt jedes einmal dran.
+ *
  * Wer den Plan ändert: `cup.test.ts` prüft Länge, Faktoren und Spiele.
  */
 export const BOOST_PLAN: Readonly<Record<string, readonly Boost[]>> = {
-  '2026-12-24': [
+  '2027-01-01': [
     { spiel: 'doppelkopf', faktor: 2 },
     { spiel: 'wizard', faktor: 1.5 },
     { spiel: 'golf', faktor: 2 },
   ],
-  '2026-12-25': [
+  '2027-01-02': [
     { spiel: 'skat', faktor: 1.5 },
     { spiel: 'filler', faktor: 2 },
   ],
-  '2026-12-26': [
+  '2027-01-03': [
     { spiel: 'tafelrunde', faktor: 2 },
     { spiel: 'maumau', faktor: 1.5 },
     { spiel: 'brochess', faktor: 2 },
   ],
-  '2026-12-27': [
+  '2027-01-04': [
     { spiel: 'cambio', faktor: 1.5 },
     { spiel: 'schwimmen', faktor: 2 },
   ],
-  '2026-12-28': [
+  '2027-01-05': [
     { spiel: 'dreckbro', faktor: 2 },
     { spiel: 'bauernskat', faktor: 1.5 },
     { spiel: 'mememory', faktor: 2 },
   ],
-  '2026-12-29': [
+  '2027-01-06': [
     { spiel: 'easypoker', faktor: 1.5 },
     { spiel: 'kegeln', faktor: 2 },
   ],
-  '2026-12-30': [
+  '2027-01-07': [
     { spiel: 'brobluff', faktor: 2 },
     { spiel: 'eiland', faktor: 1.5 },
     { spiel: 'doppelkopf', faktor: 2 },
-  ],
-  '2026-12-31': [
-    { spiel: 'golf', faktor: 1.5 },
-    { spiel: 'wizard', faktor: 2 },
-    { spiel: 'skat', faktor: 1.5 },
   ],
 };
 
@@ -212,7 +218,7 @@ export const GAST_GEWICHT = BOT_GEWICHT;
  * Ein Tisch ohne einen einzigen menschlichen Gegner gibt die Hälfte
  * (21.12.2026). Trophäen zählen Bot-Tische gar nicht (`countsForRanking`);
  * der Cup soll auch allein spielbar bleiben, aber ohne diesen Faktor brachte
- * ein Doppelkopf-Sieg gegen drei Bots am 24.12. 38 Pokale — wer abends
+ * ein Doppelkopf-Sieg gegen drei Bots an einem Tag mit Boost ×2 38 Pokale — wer abends
  * Bots abspielt, hätte die Rangliste angeführt.
  */
 export const OHNE_MENSCHEN = 0.5;

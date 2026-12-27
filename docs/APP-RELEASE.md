@@ -315,14 +315,17 @@ für iOS. Die weiteren kommen mit dem nächsten Update.)
 
 ### BroweGGames-Cup: `CUP_HEUTE`
 
-Weihnachtsturnier vom 24. bis 31.12.2026 (Tom, 19.12.2026; `packages/server/src/cup.ts`,
-Reiter `packages/client/src/screens/Cup.tsx`). Der Reiter steht bis zum 04.01.2027
+Neujahrscup vom 1. bis 7.1.2027 (Tom, 27.12.2026; `packages/server/src/cup.ts`,
+Reiter `packages/client/src/screens/Cup.tsx`). Geplant war er als Weihnachtsturnier
+vom 24. bis 31.12.2026; verschoben, weil der Cup zum 24.12. nicht in der Produktion
+war. Damit er zum 1.1. zählt, müssen **App-Version und Prod-Deploy vorher draußen
+sein**. Der Reiter steht bis zum 11.01.2027
 in App und Webseite auf dem Platz von BroRemote (Tom, 20.12.2026: „Cup ersetzt
 BroRemote, nur 5 Tabs“); danach kommt BroRemote zurück. Gewertet wird nach Berliner Datum.
 
-- **`CUP_HEUTE=2026-12-24`** stellt den Cup-Tag fest — nach dem Muster von
+- **`CUP_HEUTE=2027-01-01`** stellt den Cup-Tag fest — nach dem Muster von
   `UMFANG_KALENDER_HEUTE`. **Nur auf staging gesetzt** (seit 20.12.2026), damit
-  man dort schon vor dem 24.12. Pokale sammeln und Boosts ausprobieren kann.
+  man dort schon vor dem 1.1. Pokale sammeln und Boosts ausprobieren kann.
 - **Vor jedem Prod-Release muss sie weg — und auf der Produktion darf sie nie
   stehen:** Dort verschöbe sie das ganze Turnier. Entfernen in Railway →
   Projekt „Brauweg-spielen.de" → Umgebung `staging` → Dienst `@brauweg/server`
@@ -330,7 +333,8 @@ BroRemote, nur 5 Tabs“); danach kommt BroRemote zurück. Gewertet wird nach Be
   echte Tag.
 - Pokale, die auf staging mit dem Testschalter gebucht wurden, tragen den
   festgestellten Tag und bleiben in der Staging-Datenbank stehen. Die
-  Produktion sieht davon nichts.
+  Produktion sieht davon nichts. Pokale mit Dezember-Tagen (aus der Probe vor dem
+  Verschieben) zählen in der Rangliste nicht mehr mit.
 - Der Boost-Plan steht fest in `BOOST_PLAN` (`cup.ts`); `cup.test.ts` prüft,
   dass jedes geboostete Spiel in App und Web hinter einem offenen Türchen steht.
 
