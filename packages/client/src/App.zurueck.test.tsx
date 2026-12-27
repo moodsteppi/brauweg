@@ -30,11 +30,11 @@ vi.mock('./screens/Startbildschirm', async () => {
 import { App } from './App';
 import { ZURUECK_EREIGNIS } from './zuruecktaste';
 
-/** Drückt die Taste wie die App-Hülle; `true` heißt, es wurde geblättert. */
+/** Drückt die Taste wie die App-Hülle; `true` heißt, jemand hat sie verarbeitet; bei `false` geht die Hülle selbst zurück. */
 async function zurueck(): Promise<boolean> {
-  let geblaettert = false;
-  await act(async () => { geblaettert = !window.dispatchEvent(new Event(ZURUECK_EREIGNIS, { cancelable: true })); });
-  return geblaettert;
+  let verarbeitet = false;
+  await act(async () => { verarbeitet = !window.dispatchEvent(new Event(ZURUECK_EREIGNIS, { cancelable: true })); });
+  return verarbeitet;
 }
 
 it('blättert aus der Lobby zurück, aber nicht aus dem Spiel an einem Handy', async () => {
@@ -43,7 +43,7 @@ it('blättert aus der Lobby zurück, aber nicht aus dem Spiel an einem Handy', a
   fireEvent.click(await screen.findByRole('button', { name: /Ein Handy für alle/ }, { timeout: 5000 }));
   fireEvent.click(await screen.findByRole('button', { name: 'Spiel starten' }, { timeout: 5000 }));
   fireEvent.click(screen.getByRole('button', { name: 'Los!' }));
-  expect(await zurueck()).toBe(false);
+  expect(await zurueck()).toBe(true);
   expect(screen.getByRole('timer')).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('button', { name: 'Zurück' }));
